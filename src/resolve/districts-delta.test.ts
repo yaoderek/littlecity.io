@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import type { World } from '@/core/world';
 import { obstacleColumns } from '@/rules/life/ship-routes';
+import { waterMask } from '@/rules/life/waterway';
 import { randomEdit } from '@/scenario/edits';
 import { generateOneWorld, type OneWorld } from '@/townmaker/oneworld';
 import { packRuin } from '@/world/damage';
@@ -40,6 +41,7 @@ function poured(shape: ShapePlan): void {
     expect(wrong, name).toBe(0);
   }
   expect(Buffer.compare(obstacleColumns(shape.terrain, shape.kinds), obstacleColumns(shape.terrain, new Map(shape.kinds)))).toBe(0);
+  expect(Buffer.compare(waterMask({ terrain: shape.terrain, kinds: shape.kinds }), waterMask({ terrain: shape.terrain, kinds: new Map(shape.kinds) }))).toBe(0);
   for (const k of [-1, 5, 2 ** 25]) expect(shape.structureAt.get(k)).toBe(undefined);
 }
 

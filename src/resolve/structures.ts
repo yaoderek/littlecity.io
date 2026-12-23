@@ -16,6 +16,7 @@
 //   fence, wall          runs: cell pieces side by side, edge pieces meeting at a
 //                        corner, and an edge piece on a side of a cell piece
 //   tree, fountain, stall  never merge
+//   brickworks, factory  the squares laid as one (src/core/whole.ts), never two that stand side by side
 // Floors: connected cells of one floor kind, side by side at one level, or
 // one level apart where both lie on terrain (a path up a terrace is one path;
 // a playing field is the exception: it stays on one level, see R-G03).
@@ -45,6 +46,7 @@ import {
 } from '@/core/grid';
 import { KINDS, type Kind, type StructureKind } from '@/core/kinds';
 import { hash } from '@/core/rand';
+import { isWhole, wholeFirst } from '@/core/whole';
 import type { Terrain, World } from '@/core/world';
 import { EDGE_ID_BASE, FLOOR_ID_BASE, type Structure, type StructureId } from './plan';
 
@@ -133,6 +135,7 @@ function blocksMerge(w: World, kind: Kind, a: CellKey, b: CellKey, dir: Dir4 | '
       return dir === 'up';
     case 'run':
       if (kind === 'arch') return true;
+      if (isWhole(kind)) return ba.rot === bb.rot && wholeFirst(kind, a, ba.color, ba.rot) === wholeFirst(kind, b, bb.color, bb.rot);
       if (kind === 'fence' || kind === 'wall') return dir !== 'up';
       if (kind === 'stairs') {
         if (ba.rot !== bb.rot || dir === 'up') return false;

@@ -758,14 +758,14 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   d.sink = battle?.sink ?? 0;
   const wasInLane = d.inLane;
   d.inLane = false;
-  const helm = battle ?? (d.kind === 'skiff' ? show.helmed(d.id) : null);
+  const helm = battle;
   let want: Pose;
   let sailing = false;
   let kept = false;
   if (helm) d.leg = null;
   if (helm) {
     want = { x: helm.x, z: helm.z, yaw: (helm.heading * Math.PI) / 180 + Math.PI };
-    sailing = Math.abs(helm.speed) > 0.15 || helm.throttle !== 0;
+    sailing = !helm.furl && (Math.abs(helm.speed) > 0.15 || helm.throttle !== 0);
     d.speed = helm.speed;
   } else if (d.ply && !d.out) {
     want = plyPose(d);

@@ -709,7 +709,8 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
     st.sail = cloth;
   }
   // (Slice 05b) A sails moment lets her sail fall where she lies, to show it larger.
-  const want = struck ? 0 : v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)), dressed.dress.sailOut());
+  // (Sea 37: sailing in to moor, it comes down at once.)
+  const want = struck || v.sailingIn ? 0 : v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)), dressed.dress.sailOut());
   st.set += (want - st.set) * Math.min(1, dt * (struck ? 4.5 : 2.2));
   // (Slice 05) Her upgrades: iron bands and guns on her hull, her canvas larger.
   dressed.dress.pose(st.m);
@@ -734,7 +735,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const still = mulInto(st.m3, fly(x, SEA_Y - 0.03, z, yaw, 0, 0, 1, STEADY), place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   st.drawn = { x: still[12]!, y: still[13]! + 0.5, z: still[14]! };
   // The helmsman at the tiller while she is sailed, comes in, or is launched.
-  const aboard = v.helm || v.launching || v.mooring !== null;
+  const aboard = v.helm || v.launching;
   if (aboard && st.helmsman) {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     st.helmsman.at({ x: x + s * RIG.seat.z, y: y + RIG.seat.y + swell.heave * 0.2, z: z + c * RIG.seat.z }, yaw);
@@ -801,7 +802,9 @@ function drawFollowing(st: State, dt: number, seconds: number, w: { dirX: number
   const d = e ? contentOf(e, duel) : null;
   const sink = d?.goingShare('first') ?? null;
   const going = sink !== null ? d!.sinkings.find((k) => k.key === 'first') : undefined;
-  const f = going ?? (e ? contentOf(e, fleet)?.ships().find((s) => s.ship === 'first') : undefined);
+  const rec = e ? contentOf(e, fleet)?.ships().find((s) => s.ship === 'first') : undefined;
+  // (Sea 37) Not out with the fleet, she lies where the voyage has her (her berth), not at the rules' spot round the pier.
+  const f = going ?? (rec && !rec.out && st.show ? st.show.voyage.first : rec);
   if (!f || !Number.isFinite(f.x) || !Number.isFinite(f.z)) return false;
   const was = st.follow;
   const moved = was ? Math.hypot(f.x - was.x, f.z - was.z) : 0;

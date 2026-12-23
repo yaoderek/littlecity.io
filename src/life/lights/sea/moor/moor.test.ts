@@ -94,11 +94,11 @@ describe('her boat lies still alongside her new dock (Sea 23)', () => {
         expect(pb).toBeTruthy();
         // On her way: never deeper in a dock than a hair, and she is moored within 40 s.
         let worst = 0, t = 0;
-        for (; t < 40 && (t < 0.2 || v.coming || v.launching || v.mooring); t += DT) {
+        for (; t < 40 && (t < 0.2 || v.coming || v.launching); t += DT) {
           v.step(DT, CALM);
           worst = Math.max(worst, depth(v));
         }
-        expect(v.coming || v.launching || v.mooring, `seed ${seed}: moored within 40 s`).toBeFalsy();
+        expect(v.coming || v.launching, `seed ${seed}: moored within 40 s`).toBeFalsy();
         expect(worst, `seed ${seed}: never in a dock on her way`).toBeLessThanOrEqual(0.05);
         // Alongside: at her berth by the pier (either way round), her hull clear of every dock's cells.
         expect(Math.hypot(v.first.x - pb.x, v.first.z - pb.z), `seed ${seed}: at her berth`).toBeLessThan(0.3);
@@ -133,11 +133,11 @@ describe('her boat lies still alongside her new dock (Sea 23)', () => {
       const docks = (x: number, z: number): boolean => (st.b.world.blocks.get(key(Math.floor(x), 0, Math.floor(z))) as { kind?: string } | undefined)?.kind === 'dock';
       const inDock = (): number => depthIn(docks, { x: v.first.x, z: v.first.z, heading: v.first.heading, long: LONG, beam: BEAM });
       let worst = inDock(), t = 0;
-      for (; t < 60 && (v.coming || v.launching || v.mooring); t += DT) {
+      for (; t < 60 && (v.coming || v.launching); t += DT) {
         v.step(DT, CALM);
         worst = Math.max(worst, inDock());
       }
-      expect(v.coming || v.launching || v.mooring, `seed ${seed}: moored within 60 s`).toBeFalsy();
+      expect(v.coming || v.launching, `seed ${seed}: moored within 60 s`).toBeFalsy();
       expect(worst, `seed ${seed}: never in a dock`).toBeLessThanOrEqual(0.05);
       const pb = st.e.pierBerth()!;
       // (Seed 12: met by the pier mid-way out, her way alongside is held up at its corner, and she lies at anchor off

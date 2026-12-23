@@ -9,22 +9,21 @@
 //     water from the player's quay (the towns' trader's landing) to a friendly town's pier;
 //   - registers the taps: a shipyard opens its card, a ship of the player's hers (the Ships owner's cards,
 //     src/ui/lights/shipyard.ts, through `openYard` / `openShip`);
-//   - a skiff: a second small boat at the helm (src/empire/jobs/helm.ts, the Voyage owner's job, given her own
-//     voyage: she sails and sees as the boat does, within the skiff's band); kept where the helm left her;
+//   - (Sea 37) a skiff is a ship like any other: the sea's own voyage has her helm. She had a voyage of her own, a
+//     second owner of where she lay, and no mooring at all; an old save's place for her is told to her fleet, once;
 //   - marks the map: each ship on a route as a small hull where she is, her route a faint dotted line;
 //   - (Sea 22) a launch: her name on a plate as she splashes in and one line offering her helm (./launch-plate.ts);
-//     `helm(id)` takes any idle ship's helm, every kind (the sea's own voyage, as her pier's tag does), the skiff
-//     her own as before.
+//     `helm(id)` takes any idle ship's helm, every kind (the sea's own voyage, as her pier's tag does).
 //
-// Kept with the empire (`state.ships`): where each idle ship lies ('yard' or 'quay') and the skiff's place.
+// Kept with the empire (`state.ships`): where each idle ship lies ('yard' or 'quay') and (an old save) the skiff's place.
 
 import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
-import { askHelm, type HelmTarget } from '@/empire/jobs/helm';
+import { askHelm } from '@/empire/jobs/helm';
 import { headingOf, type SeaWind } from '@/empire/voyage/sailing';
-import { createVoyage, sweep, type Voyage, type VoyageField } from '@/empire/voyage/voyage';
+import { sweep, type Voyage, type VoyageField } from '@/empire/voyage/voyage';
 import { seaBuilt } from '@/empire/voyage/solid';
 import type { TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
@@ -38,6 +37,8 @@ import { landingFor, type Landing } from '../towns/landing';
 import { Director } from './director';
 import { fleetOf } from './fleet.system';
 import { dockShips, dockSquares, type DockShip } from './dock';
+import { contentOf } from '@/empire/lights/shared/content';
+import fleetRules from '../fighting/fleet/fleet.rules';
 import { hoveredShip, setShipTap } from '../fighting/fleet/pier-helm';
 import { startLaunches } from './launch-plate';
 import { setYardHooks } from './hooks';
@@ -57,7 +58,7 @@ export interface ShipsHost {
   height: Uint8Array;
   material: Uint8Array;
   empire: Empire;
-  /** The light field (the skiff looks and sees through it as the boat does). */
+  /** The light field (what ships under way explore). */
   field: VoyageField;
   /** Clear by the player's own light (where her crew may step ashore). */
   landClear(x: number, z: number): boolean;
@@ -97,7 +98,7 @@ export function nearestLamps<T extends { x: number; z: number }>(ships: readonly
 export interface Ships {
   readonly director: Director;
   frame(dt: number): void;
-  /** Takes a ship's helm: the skiff her own, any other the sea's (false: not now). */
+  /** Takes a ship's helm (false: not now). */
   helm(id: number): boolean;
   /** Over a yard's slip (its card stands beside it), or null. */
   yardTop(key: string): { x: number; y: number; z: number } | null;
@@ -132,6 +133,7 @@ interface Kept {
   lying?: Record<number, 'yard' | 'quay'>;
   /** (A scene's) Ships opened under way: how far along their routes. */
   under?: Record<number, number>;
+  /** (An old save's) Where a skiff's own voyage left her. */
   skiff?: { id: number; x: number; z: number; heading: number };
 }
 
@@ -154,12 +156,12 @@ export function startShips(host: ShipsHost): Ships {
     if (atSea && w === world && empire.realm?.laid === laid) return atSea;
     world = w;
     quayAt = null;
-    // (Platform 33) The same set while nothing on the water changed: her skiff's sea is not worked out again for a house.
+    // (Platform 33) The same set while nothing on the water changed: the ways are not worked out again for a house.
     const from = builtNow(w);
     if (atSea && from === atSeaFrom && empire.realm?.laid === laid) return atSea;
     atSeaFrom = from;
     laid = empire.realm?.laid;
-    // (Sea 19) Everything built on the water, at any height: solid to the skiff, and kept off by the ways.
+    // (Sea 19) Everything built on the water, at any height: kept off by the ways.
     // (Home 18) Her great works with it.
     atSea = new Set([...from, ...(empire.realm?.stood(size) ?? [])]);
     return atSea;
@@ -203,32 +205,6 @@ export function startShips(host: ShipsHost): Ships {
     return best;
   };
 
-  // ── the skiff at the helm: her own voyage ──
-  let skiff: { id: number; voyage: Voyage; world: World } | null = null;
-  const skiffRules = {
-    get chapter() {
-      return empire.chapter;
-    },
-    get gold() {
-      return empire.gold;
-    },
-    boat: { repaired: true, cost: 0 },
-    relightBlock: (id: string) => empire.relightBlock(id),
-    found: (id: string) => empire.found(id),
-    relight: (id: string) => empire.relight(id),
-    finds: () => empire.finds(),
-  };
-  const makeSkiff = (id: number, at: { x: number; z: number; yaw: number }): void => {
-    const saved = kept.skiff?.id === id ? kept.skiff : { x: at.x, z: at.z, heading: headingOf(Math.sin(at.yaw), Math.cos(at.yaw)) };
-    const voyage = createVoyage({ plan, height: host.height, material: host.material, atSea: seaBlocks(), field: host.field, rules: skiffRules, saved, wreck: null });
-    skiff = { id, voyage, world: host.world() };
-  };
-  const keepSkiff = (): void => {
-    if (!skiff) return;
-    const b = skiff.voyage.boat;
-    kept.skiff = { id: skiff.id, x: b.x, z: b.z, heading: b.heading };
-    host.keep();
-  };
   // ── ships under way part the cloud: their tracks explored for good, a live clearing round the nearest three ──
   const tracks = new Map<string, { x: number; z: number }>();
   let exploredAt = 0;
@@ -236,8 +212,7 @@ export function startShips(host: ShipsHost): Ships {
   const partCloud = (dt: number): void => {
     const movers: { id: string; x: number; z: number; heading?: number }[] = [];
     for (const s of fleetOf(view.stage)) {
-      const helmed = s.kind === 'skiff' && skiff?.id === s.id && Math.abs(skiff.voyage.boat.speed) > 0.05;
-      if (s.doing === 'lying' && !helmed) continue;
+      if (s.doing === 'lying') continue;
       movers.push({ id: `s${s.id}`, x: s.x, z: s.z, heading: headingOf(Math.sin(s.yaw), Math.cos(s.yaw)) });
     }
     // Down the ways and coming to rest (the yard's own drawing until she is handed over).
@@ -269,9 +244,12 @@ export function startShips(host: ShipsHost): Ships {
     }
   };
 
-  const offJob = host.jobs.frame.onChange((a) => {
-    if (a === null) keepSkiff();
-  });
+  // (Sea 37) An older save's skiff, left lying where her own voyage had her: her fleet has her there, moored, so she stays.
+  if (kept.skiff) {
+    const k = kept.skiff, f = contentOf(empire, fleetRules);
+    if (f?.ships().some((x) => x.ship === k.id && !x.out)) f.tie(k.id, k.x, k.z, k.heading);
+    delete kept.skiff;
+  }
 
   const pieceYards = pieceYardsOf();
   const show: ShipsShow = {
@@ -282,7 +260,6 @@ export function startShips(host: ShipsHost): Ships {
     open: (x, z) => x >= 0 && z >= 0 && x < size && z < size && host.height[x + z * size]! <= 0,
     size,
     lit: (x, z) => host.landClear(Math.floor(x), Math.floor(z)),
-    helmed: (id) => (skiff && skiff.id === id ? skiff.voyage.boat : null),
     lying: kept.lying,
     ...(kept.under ? { under: kept.under } : {}),
     keep: () => host.keep(),
@@ -416,7 +393,7 @@ export function startShips(host: ShipsHost): Ships {
     }
   };
 
-  // (Sea 22) A ship of any kind but the skiff: the sea's voyage takes her (`askHelm` and the sea's wheel, as her
+  // (Sea 22) A ship of any kind: the sea's voyage takes her (`askHelm` and the sea's wheel, as her
   // pier's tag does); at a helm already, the voyage goes over to her at once (the ship left lies or follows as now).
   const seaHelm = (id: number): boolean => {
     const sea = (globalThis as { __lc?: { sea?: { voyage?: Voyage | null; takeHelm?(): boolean } | null } }).__lc?.sea;
@@ -425,24 +402,10 @@ export function startShips(host: ShipsHost): Ships {
     if (v.helm) return v.takeHelm(id);
     return askHelm(v, id) && sea.takeHelm();
   };
-  const skiffHelm = (id: number): boolean => {
-    if (!skiff || skiff.id !== id) return false;
-    const v = skiff.voyage;
-    const target: HelmTarget = {
-      voyage: v,
-      aspect: () => view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight),
-      follow: (x, z) => view.setCamera({ target: [x, 0.5, z] }),
-      brail: () => undefined,
-      ground: (x, z) => (x >= 0 && z >= 0 && x < size && z < size ? (host.height[x + z * size] ?? 0) : 0),
-      find: (fid) => plan.finds.find((f) => f.id === fid) ?? null,
-      touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
-    };
-    return host.jobs.frame.start('helm', target);
-  };
   const helm = (id: number): boolean => {
     const s = director.ships.find((x) => x.id === id);
     if (!s || s.state === 'building') return false;
-    return s.kind === 'skiff' ? skiffHelm(id) || seaHelm(id) : seaHelm(id);
+    return seaHelm(id);
   };
   /** (Slice 05) The first boat's helm: at a helm, the voyage goes over to her; else the sea's wheel takes her. */
   const firstHelm = (): boolean => {
@@ -472,23 +435,6 @@ export function startShips(host: ShipsHost): Ships {
     },
     frame(dt) {
       director.refresh();
-      // A skiff lying where she came to rest gets her own voyage (the helm is hers from then on).
-      if (!skiff) {
-        const s = director.ships.find((x) => x.kind === 'skiff' && x.state === 'idle' && !director.onSlip(x.id));
-        const drawn = s ? fleetOf(view.stage).find((f) => f.id === s.id) : null;
-        if (s && drawn && drawn.doing === 'lying') makeSkiff(s.id, drawn);
-      }
-      if (skiff) {
-        // (Sea 19) Told whenever her own last word is not this world: `seaBlocks()` moving on for a route set out
-        // in between no longer leaves the skiff's sea without the dock built since.
-        const w = host.world();
-        if (w !== skiff.world) {
-          skiff.voyage.world(seaBlocks());
-          skiff.world = w;
-        }
-        const b = skiff.voyage.boat;
-        skiff.voyage.step(dt, host.wind(b.x, b.z));
-      }
       const cam = view.getCamera();
       const r = view.canvas.getBoundingClientRect();
       onMap = !view.getEyeCamera() && cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
@@ -540,11 +486,8 @@ export function startShips(host: ShipsHost): Ships {
       window.removeEventListener('pointermove', onMove);
       setShipTap(view.stage, null);
       yardHover.dispose();
-      offJob();
       launches.dispose();
       view.setLamps?.([]);
-      if (skiff && host.jobs.frame.active === 'helm') host.jobs.frame.leave();
-      keepSkiff();
       setYardHooks(view.stage, null);
       useShips(view.stage, null);
       director.dispose();

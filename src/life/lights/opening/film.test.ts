@@ -35,7 +35,7 @@ function page(search: string) {
     removeEventListener: (k: string, f: Fn) => void listeners.get(k)?.delete(f),
   };
   vi.stubGlobal('window', win);
-  vi.stubGlobal('document', { createElement: el, body: { append: (...els: { isConnected: boolean }[]) => els.forEach((e) => (e.isConnected = true)) }, documentElement: { classList: { toggle: () => {} } } });
+  vi.stubGlobal('document', { createElement: el, body: { append: (...els: { isConnected: boolean }[]) => els.forEach((e) => (e.isConnected = true)) }, documentElement: { classList: { contains: () => false, toggle: () => {} } } });
   vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f));
   vi.stubGlobal('getComputedStyle', () => ({ fontFamily: 'serif' }));
   vi.spyOn(performance, 'now').mockImplementation(() => now);

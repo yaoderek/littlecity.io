@@ -12,7 +12,8 @@
 // where "see" means a boat of half-width `clear` swept along the straight
 // line touches only open water.
 
-import { columnIndex, keyX, keyY, keyZ, SIZE_X, SIZE_Z, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
+import { columnIndex, SIZE_X, SIZE_Z, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
+import { markColumns } from '@/resolve/layers';
 import type { DockBase } from '../roles/dock-shape';
 
 export type Pt = readonly [number, number];
@@ -31,7 +32,7 @@ export function waterMask(f: DockBase): Uint8Array {
   // at sea level or one storey up: the same bytes as asking freeWater of every column, without a look-up in the
   // kinds for each of a 256 world's 65,536.)
   const m = seaOf(f.terrain).slice();
-  for (const c of f.kinds.keys()) if (keyY(c) <= 1) m[columnIndex(keyX(c), keyZ(c))] = 0;
+  markColumns(f.kinds, m, 0, 1);
   if (shutHere) for (const c of shutHere) m[c] = 0;
   masks.set(f, { m, kinds: f.kinds.size, terrain: f.terrain });
   return m;

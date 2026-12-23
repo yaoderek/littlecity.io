@@ -1,18 +1,23 @@
 // A block works laid by one click (Home 18): the Sawpit, the Quarry and the Brickworks on the build bar. Owner: Home. Pure.
 //
-// A works is a small House with two squares of Path beside it, joined to nothing (src/rules/roles/work-yard.lib.ts), and a
-// Brickworks has its kiln, a Tower, at the end of the two squares. One click lays the whole of it. The square under the
+// A Sawpit or a Quarry is a small House with two squares of Path beside it, joined to nothing
+// (src/rules/roles/work-yard.lib.ts). One click lays the whole of it. The square under the
 // pointer may be any of its squares (the house first, so the house stands where she points), and it turns whichever way the
 // ground is best: a quarry's yard finds the rock beside it, a sawpit's the woods. Trees on its squares are felled.
 //
-//      H Y Y        H Y        H Y Y T
+//      H Y Y        H Y
 //                     Y
-//      sawpit, quarry          brickworks
+//      sawpit, quarry
+//
+// (Home 19) The Brickworks and the Factory are pieces of their own, one by two squares and two by three (@/core/whole.ts):
+// bare level ground is all they ask. They stand the way they are turned (R), and until then whichever way there is room,
+// the open side toward the usual view first.
 //
 // Nothing here decides what a works is: the last word is the resolved town's (`isWorks`), as it is once laid.
 
 import { above, columnIndex, DIR4, inBounds, inColumnBounds, key, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import { PALETTE_SIZE } from '@/core/kinds';
+import { isWhole, wholeCells, wholeFirst, wholeSize, type WholeKind } from '@/core/whole';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { WorkKind } from '@/empire/lights/home/works';
 import { groundAt } from '@/empire/lights/home/ground';
@@ -34,16 +39,17 @@ export interface Stamp extends Run {
   yard: readonly CellKey[];
   /** Why it does not fit, when it does not. */
   no: NoWorks | null;
+  /** The way a Brickworks or a Factory runs. */
+  turn?: Dir4;
 }
 
 interface Shape {
   house: CellKey;
   yard: [CellKey, CellKey];
-  kiln: CellKey | null;
 }
 
-/** The shapes with the pointed square as one of their squares: the house first, then the yard, then the kiln. */
-function shapesAt(kind: WorkKind, at: CellKey): Shape[] {
+/** The shapes with the pointed square as one of their squares: the house first, then the yard. */
+function shapesAt(at: CellKey): Shape[] {
   const out: Shape[] = [];
   const dirs: Dir4[] = [1, 2, 3, 0];
   const step = (c: CellKey, d: Dir4, n = 1): CellKey => {
@@ -52,13 +58,12 @@ function shapesAt(kind: WorkKind, at: CellKey): Shape[] {
   };
   const add = (house: CellKey, d: Dir4, turn: Dir4): void => {
     const a = step(house, d), b = a === NO_CELL ? a : step(a, turn);
-    const kiln = kind === 'brickworks' ? (b === NO_CELL ? b : step(b, turn)) : null;
-    if ([house, a, b, kiln].includes(NO_CELL)) return;
-    out.push({ house, yard: [a, b], kiln });
+    if ([house, a, b].includes(NO_CELL)) return;
+    out.push({ house, yard: [a, b] });
   };
   const back = (d: Dir4): Dir4 => ((d + 2) & 3) as Dir4;
-  const turns = (d: Dir4): Dir4[] => (kind === 'brickworks' ? [d] : [d, ((d + 1) & 3) as Dir4, ((d + 3) & 3) as Dir4]);
-  for (const place of [0, 1, 2, 3])
+  const turns = (d: Dir4): Dir4[] => [d, ((d + 1) & 3) as Dir4, ((d + 3) & 3) as Dir4];
+  for (const place of [0, 1, 2])
     for (const straight of [true, false])
       for (const d of dirs)
         for (const turn of turns(d)) {
@@ -66,16 +71,15 @@ function shapesAt(kind: WorkKind, at: CellKey): Shape[] {
           if (place === 0) add(at, d, turn);
           else if (place === 1) add(step(at, back(d)), d, turn);
           else if (place === 2) add(step(step(at, back(turn)), back(d)), d, turn);
-          else if (kind === 'brickworks') add(step(at, back(d), 3), d, turn);
         }
   return out;
 }
 
 const isTree = (w: World, c: CellKey): boolean => w.blocks.get(c)?.kind === 'tree';
 
-/** Is every square of it bare ground at one level, with nothing beside its yard or its kiln to join it? */
+/** Is every square of it bare ground at one level, with nothing beside its yard to join it? */
 function clear(w: World, height: ArrayLike<number>, s: Shape): boolean {
-  const mine = [s.house, ...s.yard, ...(s.kiln === null ? [] : [s.kiln])];
+  const mine = [s.house, ...s.yard];
   const y = keyY(s.house);
   for (const c of mine) {
     const x = keyX(c), z = keyZ(c);
@@ -85,7 +89,7 @@ function clear(w: World, height: ArrayLike<number>, s: Shape): boolean {
     if (up !== NO_CELL && w.blocks.has(up)) return false;
   }
   // A path beside another path is one path; a house beside the yard could be taken for its house.
-  for (const c of [...s.yard, ...(s.kiln === null ? [] : [s.kiln])])
+  for (const c of s.yard)
     for (const [dx, dz] of DIR4)
       for (let dy = -1; dy <= 1; dy++) {
         const x = keyX(c) + dx, z = keyZ(c) + dz;
@@ -123,12 +127,11 @@ function lay(w: World, t: Terrain, s: Shape): { edits: Edit[]; world: World } | 
     edits.push(e);
     return null;
   };
-  const cells = [s.house, ...s.yard, ...(s.kiln === null ? [] : [s.kiln])];
+  const cells = [s.house, ...s.yard];
   const all: Edit[] = [
     ...cells.filter((c) => isTree(w, c)).map((cell): Edit => ({ type: 'eraseBlock', cell })),
     { type: 'placeBlock', cell: s.house, kind: 'house', color: colourAt(w, s.house), from: null },
     ...s.yard.map((cell): Edit => ({ type: 'placeFloor', cell, floor: 'path' })),
-    ...(s.kiln === null ? [] : [{ type: 'placeBlock', cell: s.kiln, kind: 'tower', color: bareGroundColor(w.seed, s.kiln, 'tower'), from: null } as Edit]),
   ];
   for (const e of all) {
     const reason = put(e);
@@ -143,11 +146,53 @@ function factsWithout(facts: ShapePlan['facts'], w: World, gone: readonly CellKe
   return Object.create(facts, { kinds: { value: kinds } }) as ShapePlan['facts'];
 }
 
+/** The ways each stands before it is turned: its open side toward the usual view, from the south-east, first. */
+const WAYS: Readonly<Record<WholeKind, readonly Dir4[]>> = { brickworks: [1, 0, 3, 2], factory: [2, 1, 0, 3] };
+
+/** A Brickworks or a Factory with the pointed square as one of its squares; null: no room for it there. */
+function stampWhole(kind: WholeKind, at: CellKey, world: World, terrain: Terrain, height: ArrayLike<number>, facts: ShapePlan['facts'], turn: Dir4 | null, kept: (c: CellKey) => boolean): Stamp | null {
+  const y = keyY(at);
+  const bare = (c: CellKey): boolean => {
+    const x = keyX(c), z = keyZ(c), up = above(c);
+    return inColumnBounds(x, z) && !kept(c) && height[columnIndex(x, z)] === y && (!world.blocks.has(c) || isTree(world, c)) && !world.floors.has(c) && !(up !== NO_CELL && world.blocks.has(up));
+  };
+  let refusal: string | null = null;
+  for (let part = 0; part < wholeSize(kind); part++)
+    for (const rot of turn === null ? WAYS[kind] : [turn]) {
+      const first = wholeFirst(kind, at, part, rot);
+      const cells = wholeCells(kind, first, rot);
+      if (!cells?.every(bare)) continue;
+      const edits: Edit[] = [
+        ...cells.filter((c) => isTree(world, c)).map((cell): Edit => ({ type: 'eraseBlock', cell })),
+        ...cells.map((cell, color): Edit => ({ type: 'placeBlock', cell, kind, color, rot, from: null })),
+      ];
+      let now = world, why: string | null = null;
+      for (const e of edits) {
+        const v = canApply(now, terrain, e);
+        if (!v.ok) {
+          why = v.reason;
+          break;
+        }
+        now = applyEdit(now, terrain, e);
+      }
+      if (why !== null) {
+        refusal ??= why;
+        continue;
+      }
+      // (Its producer is known by its smallest square: src/empire/lights/home/gold.ts.)
+      const house = Math.min(...cells) as CellKey;
+      const good = groundAt(kind, factsWithout(facts, world, cells), cells).good;
+      return { kind, edits, world: now, dir: null, placed: 1, wanted: 1, at: house, refusal: null, good, house, yard: cells.filter((c) => c !== house), no: null, turn: rot };
+    }
+  return refusal === null ? null : { kind, edits: [], world, dir: null, placed: 0, wanted: 1, at, refusal, good: false, house: NO_CELL, yard: [], no: 'rule' };
+}
+
 /**
  * The works laid at the pointed square: the first shape that fits its ground, the best ground before the rest. `isWorks`
- * asks the resolved town whether what is laid is one (the caller's preview); a shape it says no to is passed over.
+ * asks the resolved town whether what is laid is one (the caller's preview); a shape it says no to is passed over. `turn`: the
+ * way she turned it (a Brickworks, a Factory); null: whichever way there is room. `kept`: squares nothing is laid on (the landing's fire, a great work's own: ../gate.ts).
  */
-export function stampWorks(kind: WorkKind, at: CellKey, world: World, terrain: Terrain, facts: ShapePlan['facts'], isWorks: (after: World, house: CellKey) => boolean = () => true): Stamp {
+export function stampWorks(kind: WorkKind, at: CellKey, world: World, terrain: Terrain, facts: ShapePlan['facts'], isWorks: (after: World, house: CellKey) => boolean = () => true, turn: Dir4 | null = null, kept: (c: CellKey) => boolean = () => false): Stamp {
   const none = (no: NoWorks, refusal: string | null = null): Stamp => ({ kind, edits: [], world, dir: null, placed: 0, wanted: 1, at, refusal: refusal ?? no, good: false, house: NO_CELL, yard: [], no });
   if (at === NO_CELL) return none('rule');
   const height = islandOf(world, terrain).height;
@@ -157,12 +202,13 @@ export function stampWorks(kind: WorkKind, at: CellKey, world: World, terrain: T
   if (h <= 0) return none('flat');
   at = key(x, h, z);
   if (world.blocks.has(at) && !isTree(world, at)) return none('flat');
+  if (isWhole(kind)) return stampWhole(kind, at, world, terrain, height, facts, turn, kept) ?? none('room');
   const fits: { s: Shape; good: boolean }[] = [];
   let room = false, rockBy = false;
-  for (const s of shapesAt(kind, at)) {
-    if (!clear(world, height, s)) continue;
+  for (const s of shapesAt(at)) {
+    if ([s.house, ...s.yard].some(kept) || !clear(world, height, s)) continue;
     room = true;
-    const felled = [s.house, ...s.yard, ...(s.kiln === null ? [] : [s.kiln])];
+    const felled = [s.house, ...s.yard];
     const g = groundAt(kind, factsWithout(facts, world, felled), s.yard);
     if (kind === 'sawpit' && !g.fits && faceOf(facts, s.yard)) rockBy = true;
     if (g.fits) fits.push({ s, good: g.good });

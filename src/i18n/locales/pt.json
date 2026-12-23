@@ -383,7 +383,9 @@
   "Sawpit": "Fosso de serrar",
   "Quarry": "Pedreira",
   "Brickworks": "Olaria",
-  "Lay two squares of Path in a line from a small house, with a Tower at the far end for a kiln. It bakes you Blocks, and bakes more of them by the water.": "Ponha dois quadrados de Caminho em linha a partir de uma casa pequena, com uma Torre na ponta servindo de forno. Ela assa Blocos para você, e mais ainda perto da água.",
+  "Factory": "Fábrica",
+  "Buy it on the Build bar and set it on two squares of level ground; R turns it. It bakes you Blocks, and more of them by the water.": "Compre-a na barra de construção e coloque-a em dois quadrados de chão plano; R gira. Ela assa blocos para você, e mais deles perto da água.",
+  "Buy it on the Build bar once a Brickworks is working, and set it on level ground, two squares by three. It makes Blocks in bulk.": "Compre-a na barra de construção quando uma olaria já estiver trabalhando e coloque-a em chão plano, dois quadrados por três. Ela faz blocos em quantidade.",
   "Smithy": "Ferraria",
   "Bandstand": "Coreto",
   "Theatre": "Teatro",
@@ -638,6 +640,7 @@
   "a dock or a bridge stands on this water": "há uma doca ou uma ponte nesta água",
   "it would push something past the top of the world": "isso empurraria algo para além do topo do mundo",
   "something above is in the way": "algo em cima está no caminho",
+  "a building stands on this ground": "há um edifício neste chão",
   "something beside it is in the way": "algo ao lado está no caminho",
   "a dock stays on the water": "uma doca fica na água",
   "that edit could not be read": "não foi possível ler essa edição",
@@ -666,6 +669,7 @@
   "a {kind} cannot change into a {into}": "a peça {kind} não pode virar {into}",
   "it is already a {kind}": "já é uma peça {kind}",
   "only stairs turn": "só a escada gira",
+  "it has one colour": "só tem uma cor",
   "unknown damage": "dano desconhecido",
   "it is not damaged": "não está danificado",
   "unknown edit": "edição desconhecida",
@@ -1001,5 +1005,6 @@
   "River town": "Cidade ribeirinha",
   "Farming village": "Vilarejo agrícola",
   "Hill town": "Cidade na colina",
-  "Garden town": "Cidade de jardins"
+  "Garden town": "Cidade de jardins",
+  "Turn (R)": "Girar (R)"
 }

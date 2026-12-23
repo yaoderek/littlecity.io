@@ -375,7 +375,9 @@
   "Sawpit": "木挽き場",
   "Quarry": "石切り場",
   "Brickworks": "れんが工場",
-  "Lay two squares of Path in a line from a small house, with a Tower at the far end for a kiln. It bakes you Blocks, and bakes more of them by the water.": "小さな家からまっすぐに道を2マス敷き、その先に窯になる塔を建てましょう。ブロックを焼いてくれます。水辺ならもっとたくさん焼けます。",
+  "Factory": "工場",
+  "Buy it on the Build bar and set it on two squares of level ground; R turns it. It bakes you Blocks, and more of them by the water.": "「建物」から買って、平らな地面の2マスに置きます。Rで向きが変わります。ブロックを焼いてくれて、水辺ならもっと多く焼けます。",
+  "Buy it on the Build bar once a Brickworks is working, and set it on level ground, two squares by three. It makes Blocks in bulk.": "れんが工場が動いていれば、「建物」から買えます。平らな地面に2×3マスで置くと、ブロックをたくさん作ります。",
   "Smithy": "かじ屋",
   "Bandstand": "音楽堂",
   "Theatre": "劇場",
@@ -622,6 +624,7 @@
   "a dock or a bridge stands on this water": "この水の上には桟橋か橋があります",
   "it would push something past the top of the world": "何かが世界のてっぺんより上に押し出されてしまいます",
   "something above is in the way": "上にあるものがじゃまです",
+  "a building stands on this ground": "この地面には建物が立っています",
   "something beside it is in the way": "となりにあるものがじゃまです",
   "a dock stays on the water": "桟橋は水の上にないといけません",
   "that edit could not be read": "その編集は読み取れませんでした",
@@ -650,6 +653,7 @@
   "a {kind} cannot change into a {into}": "「{kind}」は「{into}」に変えられません",
   "it is already a {kind}": "もう「{kind}」です",
   "only stairs turn": "回せるのは階段だけです",
+  "it has one colour": "色はひとつだけです",
   "unknown damage": "不明なこわれ方です",
   "it is not damaged": "こわれていません",
   "unknown edit": "不明な編集です",
@@ -985,5 +989,6 @@
   "River town": "川の町",
   "Farming village": "農村",
   "Hill town": "丘の町",
-  "Garden town": "庭の町"
+  "Garden town": "庭の町",
+  "Turn (R)": "回す (R)"
 }

@@ -12,7 +12,7 @@
 //
 // Nothing here can be written to: a map of these is as fixed as the plans it reads.
 
-import { keyX, keyZ, SIZE_X, SIZE_Z, type CellKey } from '@/core/grid';
+import { columnIndex, keyX, keyY, keyZ, SIZE_X, SIZE_Y, SIZE_Z, type CellKey } from '@/core/grid';
 
 type Box = readonly [x0: number, z0: number, x1: number, z1: number];
 
@@ -21,6 +21,10 @@ export abstract class Layers<K, V> implements ReadonlyMap<K, V> {
   private count = -1;
   constructor(protected readonly maps: readonly ReadonlyMap<K, V>[]) {}
   abstract get(k: K): V | undefined;
+  /** The maps it reads, in order. */
+  parts(): readonly ReadonlyMap<K, V>[] {
+    return this.maps;
+  }
   has(k: K): boolean {
     return this.get(k) !== undefined;
   }
@@ -46,6 +50,28 @@ export abstract class Layers<K, V> implements ReadonlyMap<K, V> {
   [Symbol.iterator](): MapIterator<[K, V]> {
     return this.entries();
   }
+}
+
+/** The columns with something at or below a level, of maps asked once (a district's own, which never change). */
+const builtLow = new WeakMap<object, Map<number, Int32Array>>();
+function lowOf(m: ReadonlyMap<CellKey, unknown>, top: number): Int32Array {
+  let by = builtLow.get(m);
+  if (!by) builtLow.set(m, (by = new Map()));
+  let got = by.get(top);
+  if (!got) {
+    const set = new Set<number>();
+    m.forEach((_, c) => {
+      if (keyY(c) <= top) set.add(columnIndex(keyX(c), keyZ(c)));
+    });
+    by.set(top, (got = Int32Array.from(set)));
+  }
+  return got;
+}
+
+/** Writes `v` at every column of `out` where the map has something at level `top` or below: of a joined map, each district's columns worked out once and kept with it. */
+export function markColumns(kinds: ReadonlyMap<CellKey, unknown>, out: Uint8Array, v: number, top = SIZE_Y): void {
+  if (kinds instanceof Layers) for (const m of kinds.parts() as readonly ReadonlyMap<CellKey, unknown>[]) for (const i of lowOf(m, top)) out[i] = v;
+  else for (const c of kinds.keys()) if (keyY(c) <= top) out[columnIndex(keyX(c), keyZ(c))] = v;
 }
 
 /** Tiles of 2⁴ columns a side. */

@@ -334,7 +334,7 @@ export const lyingOf = (v: Voyage): Lying => ({
   x: v.first.x,
   z: v.first.z,
   helm: v.helm && v.craft.kind === 'first',
-  moving: !v.repaired || !!v.mooring || v.launching,
+  moving: !v.repaired || !!v.sailingIn || v.launching,
   berth: v.berth,
 });
 

@@ -4,7 +4,8 @@
 //
 //   the works    a sawpit, a quarry and a brickworks each make Blocks: 1, 2, then 4 a minute by level (WORKS.level), a
 //                level bought with gold and Blocks (WORKS.up). On its best ground one more a minute (../home/ground.ts).
-//   one more     of the same kind in the same town pays less than the one before (FURTHER; a yard halves): said before it
+//   the factory  (Home 19) Blocks in bulk for a great deal of gold, two levels of its own, any ground (FACTORY).
+//   one more     of the same kind in the same town pays less than the one before (FURTHER; a yard halves, a factory from the third): said before it
 //                is placed (`nextShare`). So no one building is the only right answer, and a new town is worth having.
 //   the market   buys and sells Blocks. One number, `lean`: up as she buys, down as she sells, a step home a minute.
 //                Selling pays a little under what buying costs at every step, so no gold is made of trading (works.test.ts).
@@ -13,11 +14,13 @@
 
 import type { ProducerKind } from '../../lights-api';
 import { BLOCK_PRICE } from '../shared/tuning';
-import { FURTHER, MARKET, RATE, WORKS } from './tuning';
+import { FACTORY, FURTHER, MARKET, RATE, WORKS } from './tuning';
 
-export type WorkKind = 'sawpit' | 'quarry' | 'brickworks';
-export const WORK_KINDS: readonly WorkKind[] = ['sawpit', 'quarry', 'brickworks'];
+export type WorkKind = 'sawpit' | 'quarry' | 'brickworks' | 'factory';
+export const WORK_KINDS: readonly WorkKind[] = ['sawpit', 'quarry', 'brickworks', 'factory'];
 export const isWork = (k: string): k is WorkKind => (WORK_KINDS as readonly string[]).includes(k);
+/** Its highest level. */
+export const topLevel = (kind: WorkKind): 2 | 3 => (kind === 'factory' ? 2 : 3);
 
 /** What the save keeps (`state.content[WORKS_BAG]`). */
 export interface WorksBag {
@@ -44,7 +47,10 @@ const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFi
 export function readWorks(saved: unknown, old: boolean, nextSeq: number): WorksBag {
   const o = saved && typeof saved === 'object' ? (saved as Record<string, unknown>) : null;
   const level: WorksBag['level'] = {};
-  if (o?.level && typeof o.level === 'object') for (const [k, v] of Object.entries(o.level)) if ((v === 2 || v === 3) && isWork(k.slice(0, k.indexOf('@')))) level[k] = v;
+  if (o?.level && typeof o.level === 'object') for (const [k, v] of Object.entries(o.level)) {
+    const kind = k.slice(0, k.indexOf('@'));
+    if ((v === 2 || v === 3) && isWork(kind)) level[k] = Math.min(v, topLevel(kind)) as 2 | 3;
+  }
   return { level, kept: o ? (o.kept === -1 ? nextSeq : num(o.kept)) : old ? nextSeq : null, post: o?.post === true, sold: num(o?.sold) ?? 0, eased: num(o?.eased) ?? 0 };
 }
 
@@ -52,7 +58,7 @@ const cents = (x: number): number => Math.round(x * 100) / 100;
 
 /** What share of its full pay the `n`-th of a kind in a town pays (n from 0). */
 export function shareOf(kind: ProducerKind, n: number): number {
-  if (isWork(kind)) return WORKS.fall ** n;
+  if (isWork(kind) && kind !== 'factory') return WORKS.fall ** n;
   return n < FURTHER.full ? 1 : Math.max(FURTHER.least, FURTHER.fall ** (n - FURTHER.full + 1));
 }
 
@@ -61,12 +67,13 @@ export const paidAt = (full: number, share: number): number => (full <= 0 ? 0 : 
 
 /** Blocks a minute a yard makes. */
 export function blocksAt(kind: WorkKind, level: 1 | 2 | 3, good: boolean, share = 1): number {
+  if (kind === 'factory') return cents(FACTORY.level[Math.min(level, 2) - 1]! * share);
   return cents((WORKS.level[level - 1]! * WORKS.size[kind] + (good ? WORKS.ground : 0)) * share);
 }
 
 /** What a yard's next level costs, or null at the top. */
 export function levelPrice(kind: WorkKind, level: 1 | 2 | 3): { gold: number; blocks: number } | null {
-  const u = WORKS.up[level - 1];
+  const u = kind === 'factory' ? FACTORY.up[level - 1] : WORKS.up[level - 1];
   return u ? { gold: Math.round(u.gold * WORKS.size[kind]), blocks: Math.round(u.blocks * WORKS.size[kind]) } : null;
 }
 

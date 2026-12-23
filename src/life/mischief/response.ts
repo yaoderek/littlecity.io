@@ -26,7 +26,7 @@
 //
 // Pure of the clock: time comes from `step`, chance from rand(seed, …).
 
-import { CELL_H, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { CELL_H, columnIndex, DIR4, inBounds, inColumnBounds, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
 import type { StructureId } from '@/resolve/plan';
 import { ruinMending } from '@/world/damage';
@@ -300,10 +300,15 @@ export function fireChain(given?: Director): FireChain {
     if (!shape || !board.nav) return null;
     const posts = [...board.posts('water'), ...board.posts('activity').filter((p) => p.role === 'fetch-water')].filter((p) => board.nav!.nodeAt.has(p.cell));
     if (posts.length === 0) return null;
-    const houses: CellKey[] = [];
-    for (const [cell, k] of shape.kinds) if (k === 'house' && keyY(cell) <= 3) houses.push(cell);
-    const score = (c: CellKey): number => houses.filter((h) => Math.abs(keyX(h) - keyX(c)) + Math.abs(keyZ(h) - keyZ(c)) <= 8).length;
-    const best = [...posts].sort((a, b) => score(b.cell) - score(a.cell) || a.cell - b.cell)[0]!;
+    // (Platform 33) The houses round each post asked of their places, once: it went through every piece of the town.
+    const score = new Map<CellKey, number>();
+    for (const { cell: c } of posts) {
+      let n = 0;
+      for (let dz = -8; dz <= 8; dz++)
+        for (let dx = Math.abs(dz) - 8; dx <= 8 - Math.abs(dz); dx++) for (let y = 0; y <= 3; y++) if (inBounds(keyX(c) + dx, y, keyZ(c) + dz) && shape.kinds.get(key(keyX(c) + dx, y, keyZ(c) + dz)) === 'house') n++;
+      score.set(c, n);
+    }
+    const best = [...posts].sort((a, b) => score.get(b.cell)! - score.get(a.cell)! || a.cell - b.cell)[0]!;
     const c = middle(board, best.cell);
     const [dx, dz] = best.dir !== undefined ? DIR4[best.dir]! : [0, 1];
     // Beside the well, a little to one side, shafts out.

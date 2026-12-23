@@ -14,9 +14,9 @@ import type { Kind } from '@/core/kinds';
 import type { NavGraph, ShapePlan } from '@/resolve/plan';
 import { ruinStage } from '@/world/damage';
 
-const SOLID: ReadonlySet<Kind> = new Set<Kind>(['house', 'tower', 'lighthouse', 'marble', 'pillar', 'windmill', 'dock', 'wall', 'arch', 'stairs', 'stall', 'fountain']);
+const SOLID: ReadonlySet<Kind> = new Set<Kind>(['house', 'tower', 'lighthouse', 'marble', 'pillar', 'windmill', 'dock', 'wall', 'arch', 'stairs', 'stall', 'fountain', 'brickworks', 'factory']);
 /** How high a building's roof rises over its top storey at the middle of the cell (world units). */
-const ROOF: Partial<Record<Kind, number>> = { house: 0.55, tower: 0.7, lighthouse: 0.5, windmill: 0.5 };
+const ROOF: Partial<Record<Kind, number>> = { house: 0.55, tower: 0.7, lighthouse: 0.5, windmill: 0.5, brickworks: 0.5, factory: 0.7 };
 
 export interface Surface {
   /** The height of the top (world units). */

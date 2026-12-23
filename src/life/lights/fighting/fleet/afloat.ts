@@ -17,6 +17,8 @@ export interface FleetPose {
   /** 0 afloat to 1 under (she settles by the stern and lists), and which way she lists. */
   sink: number;
   list: number;
+  /** (Sea 37) Sailing in to moor: her sails come down while she still has way. */
+  furl?: boolean;
 }
 
 const poses = new WeakMap<LifeStage, (id: number) => FleetPose | null>();

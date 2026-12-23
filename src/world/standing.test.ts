@@ -1,6 +1,7 @@
 // (Platform 33) What is kept of a world along its edits is what a walk through that world finds, in its order.
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { columnIndex, key, keyX, keyZ, setMapSize, SIZE_X, SIZE_Z } from '@/core/grid';
+import { wholeCells } from '@/core/whole';
 import type { World } from '@/core/world';
 import { spentIn } from '@/empire/lights/shared/blocks';
 import { hersIn } from '@/empire/lights/shared/own';
@@ -92,4 +93,26 @@ test('keptWhile: the same thing until a cell it minds is touched', () => {
     expect(docks(w)).toEqual({ n: 2, docks: first.docks - 1 });
   }
   expect(docks({ ...w }).docks).toBe(docks(w).docks);
+});
+
+test('a building laid whole, erased by any square: every square it stood on is told', () => {
+  let w = ow.world, laid = 0;
+  for (let i = 0; i < SIZE_X * SIZE_Z && laid < 3; i += 7) {
+    const cells = wholeCells('factory', key(i % SIZE_X, ow.terrain.height[i]!, Math.floor(i / SIZE_X)), 1);
+    if (!cells || cells.some((c) => w.blocks.has(c))) continue;
+    let next: World | null = w;
+    for (const [part, cell] of cells.entries()) {
+      const e = { type: 'placeBlock' as const, cell, kind: 'factory' as const, color: part, rot: 1 as const, from: null };
+      next = next && canApply(next, ow.terrain, e).ok ? applyEdit(next, ow.terrain, e) : null;
+    }
+    if (!next) continue;
+    laid++;
+    w = next;
+    expect(cellsOfKind(w, 'factory')).toEqual([...w.blocks].filter(([, b]) => b.kind === 'factory').map(([c]) => c));
+    const low = groundCells(w).length;
+    w = applyEdit(w, ow.terrain, { type: 'eraseBlock', cell: cells[3]! });
+    expect(cellsOfKind(w, 'factory')).toEqual([]);
+    expect(groundCells(w).length).toBe(low - 6);
+  }
+  expect(laid).toBeGreaterThan(0);
 });

@@ -31,7 +31,7 @@ import { chapter5 } from './ships';
 export type BattleSceneId = 'fleet' | 'seafight' | 'relight';
 
 export const BATTLE_SCENES: readonly (Scene & { id: BattleSceneId })[] = [
-  { id: 'fleet', name: 'The fleet', sees: 'Chapter 6: at the helm of her first boat just off her own pier, her three cogs in her line astern, the Red Sails weakened. Cast off and her ships follow her.' },
+  { id: 'fleet', name: 'The fleet', sees: 'Chapter 6: at the helm of her first boat just off her own pier, her three cogs in her line astern, the Red Sails weakened. Sail off and her ships follow her.' },
   { id: 'seafight', name: 'The sea fight', sees: 'Opens as “Fleet against five longships” (fleet-fort): at the helm, her ships in her line astern, five longships just out in the mist.' },
   { id: 'relight', name: 'Relight their beacon', sees: 'Opens as “The Red Fort, the Red Sails beaten” (red-fort-won): the fort hers, its great beacon lit.' },
 ];
