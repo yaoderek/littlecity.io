@@ -1,4 +1,4 @@
-// The Brickworks and the Factory, laid whole (Home 19), and what each grows at its levels. Meshes only. Owner: Home.
+// The Brickworks and the Factory (Home 19), the Sawpit and the Quarry (Home 19b), laid whole, and what each grows at its levels. Meshes only. Owner: Home.
 // Frames: on the floor, the middle of the first square at the origin, +Z the way it runs (@/core/whole.ts). The Factory's
 // squares lie to −X of that line, so its own middle line is x = −0.5; `drawFactory` and its parts are drawn round x = 0
 // and the caller moves them (FACTORY_X).
@@ -12,6 +12,12 @@
 //                at the back, a great flywheel turning on each side wall; before it the loading bay: the big doors, a belt
 //                that carries bricks out of the wall, crates, a wagon
 //      level 2   a third chimney, taller and ringed in white; a travelling hoist over the bay with a crate on its hook
+//   sawpit       an open shed along the back of both squares, its roof falling away behind: under it the logs stacked, their
+//                round ends to the front, and the sawn planks; before it the pit, and the log on its trestles that the two
+//                sawyers saw (./work-yard.ts drawSawing, moved to SAWING). Its open side is −X.
+//      level 2   a loading crane at its near end, a log in the sling
+//      level 3   the wind engine over the shed, its wheel to the front (./brick-yard.ts)
+//   quarry       the rail and the sledge on the first square, the cut face and its shear-legs on the second (./work-yard.ts)
 
 import { CELL_H, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { compose, rotationX, rotationY, rotationZ, translation, type Vec3 } from '@/core/mat4';
@@ -20,7 +26,7 @@ import { flat, stick } from '@/parts/actors/boats/hull';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { cached } from './art';
 import { BRICK, brickStack } from './brick-yard';
-import { YARD } from './work-yard';
+import { drawCutFace, drawLog, drawSawing, drawStoneCart, YARD } from './work-yard';
 
 const IRON = PALETTE.metal, SLATE = RAMPS.roof[4]!, STONE = RAMPS.stone[1]!, SOOT = '#5a4b4b', CREAM = '#f3ead7';
 /** The hall's brick: a shade warmer and lighter than the furnace's, so its size does not weigh on the town. */
@@ -130,6 +136,102 @@ export function brickworksStackMesh(): MeshData {
     chimney(b, x, 1.07, z, y, 0.17, 0.115, 'stack', true);
     return b.build();
   });
+}
+
+// ── the sawpit ───────────────────────────────────────────────────────────
+
+/** Where the sawing stands in the Sawpit's frame (./work-yard.ts draws it round the yard's own line). */
+export const SAWING = { x: -0.22, z: 0.12 } as const;
+/** The wind engine's foot, on the shed's roof, and how far it is turned so its wheel faces the open side. */
+export const SAW_ENGINE = { x: 0.24, z: 0.98, yaw: Math.PI / 2 } as const;
+/** Where the sawn planks are stacked. */
+export const SAW_PLANKS: Vec3 = [0.23, 0.03, 0.98];
+const SHED = { back: 0.45, front: 0.04, z0: -0.42, z1: 1.42, low: 0.76, high: 1.04 } as const;
+
+export function drawSawpit(b: MeshBuilder): void {
+  const { back, front, z0, z1, low, high } = SHED;
+  b.with({ color: PALETTE.dirt, pattern: PATTERN.earth, ink: 'ground' }, () => b.box([-0.48, 0, -0.48], [0.48, 0.02, 1.48], { skip: ['bottom'] }));
+  b.at(translation(SAWING.x, 0.02, SAWING.z), () => drawSawing(b, 0.4));
+  // The shed: posts, the plates they carry, a brace at each front post, boards up its back.
+  const posts = [z0 + 0.03, (z0 + z1) / 2, z1 - 0.03];
+  b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'shed-frame' }, () => {
+    for (const z of posts) {
+      b.box([front - 0.03, 0.02, z - 0.03], [front + 0.03, high, z + 0.03], { skip: ['bottom'] });
+      b.box([back - 0.05, 0.02, z - 0.03], [back, low, z + 0.03], { skip: ['bottom'] });
+    }
+    b.box([front - 0.035, high - 0.06, z0 - 0.02], [front + 0.035, high, z1 + 0.02]);
+    for (const [z, s] of [[posts[0]!, 1], [posts[1]!, 1], [posts[1]!, -1], [posts[2]!, -1]] as const) stick(b, [front, high - 0.26, z], [front, high - 0.04, z + s * 0.22], 0.024);
+  });
+  b.with({ color: RAMPS.wood[2]!, pattern: PATTERN.planks, ink: 'shed-back' }, () => b.box([back - 0.03, 0.02, z0 + 0.03], [back - 0.005, low, z1 - 0.03], { skip: ['bottom'] }));
+  b.with({ color: RAMPS.roof[3]!, pattern: PATTERN.shingles, ink: 'shed-roof' }, () => {
+    const xf = front - 0.13, xb = back + 0.07, k = (high - low) / (back - front), yf = high + 0.13 * k, yb = low - 0.07 * k, t = 0.045, a = z0 - 0.07, e = z1 + 0.07;
+    flat(b, [[xf, yf + t, a], [xf, yf + t, e], [xb, yb + t, e], [xb, yb + t, a]], [0.5, 1, 0]);
+    flat(b, [[xf, yf, a], [xf, yf, e], [xb, yb, e], [xb, yb, a]], [-0.5, -1, 0]);
+    flat(b, [[xf, yf, a], [xf, yf, e], [xf, yf + t, e], [xf, yf + t, a]], [-1, 0, 0]);
+    flat(b, [[xb, yb, a], [xb, yb, e], [xb, yb + t, e], [xb, yb + t, a]], [1, 0, 0]);
+    for (const [z, s] of [[a, -1], [e, 1]] as const) flat(b, [[xf, yf, z], [xb, yb, z], [xb, yb + t, z], [xf, yf + t, z]], [0, 0, s]);
+  });
+  // The logs waiting, stacked with their round ends to the front.
+  const r = 0.078;
+  for (const [row, n] of [4, 3, 2].entries())
+    for (let i = 0; i < n; i++)
+      b.at(compose(translation(0.4, 0.02 + r + row * r * 1.74, 0.02 + (i - (n - 1) / 2) * r * 2.02), rotationY(-Math.PI / 2)), () => drawLog(b, 0, 0, 0, 0.38 - ((i + row) % 2) * 0.03, r));
+}
+
+/** The sawn planks under the shed: two stacks, `n` (0–6) courses on the two they never fall below. */
+export function sawnPlanksMesh(n: number): MeshData {
+  const k = 2 + Math.max(0, Math.min(6, Math.round(n)));
+  return cached(`sawpit-planks-${k}`, () => {
+    const b = new MeshBuilder({ ink: 'sawpit-planks' });
+    b.with({ color: YARD.timber, pattern: PATTERN.none, ink: 'bearers' }, () => { for (const z of [-0.24, 0.24]) b.box([-0.16, 0, z - 0.025], [0.16, 0.035, z + 0.025], { skip: ['bottom'] }); });
+    for (let i = 0; i < k; i++)
+      b.with({ color: i % 2 ? YARD.sawnDark : YARD.sawn, pattern: PATTERN.none, ink: `course${i}` }, () => {
+        const y = 0.035 + i * 0.042, s = (i % 2) * 0.025;
+        for (const x of [-0.105, 0, 0.105]) b.box([x - 0.048, y, -0.35 + s], [x + 0.048, y + 0.034, 0.33 + s]);
+      });
+    return b.build();
+  });
+}
+
+/** Level 2: the loading crane at the near end, its jib along the log, the next one in its sling. */
+export function sawpitCraneMesh(): MeshData {
+  return cached('sawpit-crane', () => {
+    const b = new MeshBuilder({ ink: 'sawpit-crane' });
+    const x = SAWING.x, z = -0.4, top = 1.86, end = 0.36;
+    b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'crane' }, () => {
+      b.box([x - 0.045, 0.02, z - 0.045], [x + 0.045, top, z + 0.045], { skip: ['bottom'] });
+      stick(b, [x, top - 0.08, z - 0.06], [x, top + 0.06, end + 0.06], 0.045);
+      stick(b, [x, top - 0.56, z], [x, top, 0.12], 0.03);
+      for (const s of [-1, 1]) stick(b, [x + s * 0.18, 0.02, z], [x, 0.42, z], 0.028);
+    });
+    b.with({ color: '#d9c7a0', pattern: PATTERN.none, ink: 'sling' }, () => {
+      stick(b, [x, top + 0.04, end], [x, 1.66, end], 0.014);
+      for (const s of [-1, 1]) stick(b, [x, 1.66, end], [x, 1.5, end + s * 0.24], 0.012);
+    });
+    drawLog(b, x, 1.45, end - 0.4, end + 0.4, 0.075);
+    return b.build();
+  });
+}
+/** Level 3: the timber deck on the shed's roof that the wind engine stands on. */
+export function sawpitDeckMesh(): MeshData {
+  return cached('sawpit-deck', () => {
+    const b = new MeshBuilder({ ink: 'sawpit-deck' });
+    const { x, z } = SAW_ENGINE;
+    b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'deck' }, () => {
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box([x + sx * 0.2 - 0.03, sx < 0 ? 1.03 : 0.79, z + sz * 0.2 - 0.03], [x + sx * 0.2 + 0.03, 1.12, z + sz * 0.2 + 0.03]);
+      b.box([x - 0.26, 1.1, z - 0.26], [x + 0.26, 1.15, z + 0.26]);
+    });
+    return b.build();
+  });
+}
+
+// ── the quarry ───────────────────────────────────────────────────────────
+
+/** `rise`: how many levels the rock stands over it. */
+export function drawQuarry(b: MeshBuilder, rise: number): void {
+  b.with({ color: YARD.dust, pattern: PATTERN.sand, ink: 'ground' }, () => b.box([-0.48, 0, -0.48], [0.48, 0.012, 1.3], { skip: ['bottom'] }));
+  drawStoneCart(b, 0.4);
+  b.at(translation(0, 0, 1), () => drawCutFace(b, rise, 0.4));
 }
 
 // ── the factory ──────────────────────────────────────────────────────────

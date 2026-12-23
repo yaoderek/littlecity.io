@@ -22,8 +22,8 @@ const can = (w: World, kind: PlacedKind, x: number, y: number, z: number): boole
 describe('the kind table', () => {
   test('Free build’s kinds are the fourteen they always were, in the same order', () => {
     expect(ALL_KINDS).toEqual(['house', 'tower', 'lighthouse', 'arch', 'dock', 'marble', 'pillar', 'stairs', 'windmill', 'tree', 'fountain', 'stall', 'fence', 'wall']);
-    expect(EMPIRE_KINDS).toEqual(['cannon', 'flag', 'monument', 'brickworks', 'factory']);
-    expect(EVERY_KIND).toEqual([...ALL_KINDS, 'cannon', 'flag', 'monument', 'brickworks', 'factory']);
+    expect(EMPIRE_KINDS).toEqual(['cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry']);
+    expect(EVERY_KIND).toEqual([...ALL_KINDS, 'cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry']);
     for (const k of ALL_KINDS) expect(KINDS[k].empireOnly, k).toBe(false);
     for (const k of EMPIRE_KINDS) expect(isEmpireKind(k)).toBe(true);
     expect(isEmpireKind('auto')).toBe(false);
@@ -85,7 +85,7 @@ describe('placing them', () => {
 describe('laid whole: the Brickworks and the Factory', () => {
   const whole = (w: World, kind: WholeKind, x: number, z: number, rot: Dir4): World =>
     wholeCells(kind, key(x, 1, z), rot)!.reduce((now, cell, color) => applyEdit(now, flat, { type: 'placeBlock', cell, kind, color, rot, from: null }), w);
-  const KINDS_WHOLE = [['brickworks', 2], ['factory', 6]] as const;
+  const KINDS_WHOLE = [['brickworks', 2], ['factory', 6], ['sawpit', 2], ['quarry', 2]] as const;
 
   test('every square knows the first, whichever way it runs', () => {
     for (const [kind, n] of KINDS_WHOLE) {

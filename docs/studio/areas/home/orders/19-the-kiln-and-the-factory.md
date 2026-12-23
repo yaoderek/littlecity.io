@@ -80,3 +80,43 @@ the big world's `001-010`. Types and lint clean. Free's digest unchanged (`78d81
 - Nobody has played it. The Factory's price and the minute it comes are from the model.
 - The eight languages beside English are my own translations, not read by a native speaker.
 - A fourth brickworks says "0.09 Blocks a minute" on the bar: the halving rule for each one after the first, as it was.
+
+# Home 19b: the Sawpit and the Quarry the same way
+
+The director, 2026-12-22, on the Result above: the sawpit's cottage would draw the same complaint, so both the same way. The Sawpit one
+open saw shed, the saw and logs in plain view, the wind engine kept; the Quarry only its cutting gear and crane at the rock
+face; both for gold, the Sawpit the cheapest; old ones in saves stand, work and pay.
+
+## Result
+
+**What changed**
+- **The Sawpit** is one open shed of 1×2: the logs stacked with their round ends to the front, sawn planks beside them, and before
+  the shed the pit, the long log on its trestles and the two sawyers at the saw. No cottage. R or the Turn button turns it. Level 2
+  adds a loading crane with a log in its sling, level 3 the wind engine on the shed's roof. **100 gold**, no Blocks.
+- **The Quarry** is 1×2: the rail and its sledge, the cut face, the shear-legs and the two quarrymen. No cottage. It turns to the rock
+  by itself, so it has no Turn button. Its gantry and treadwheel crane come at levels 2 and 3 as before. **120 gold**, no Blocks.
+- Where they go is as it was: a Sawpit by three trees, a Quarry at a rock face two levels high. One thing is easier: a Sawpit may
+  stand by rock now ("Too close to the rock" is gone, in all nine languages). Once bought, each keeps working even if its trees
+  are felled; only the extra Block for deep woods goes.
+- The Almanac's two entries say how to buy and place them, with new pictures.
+- A cut log's ends are pale wood, as they were meant to be: they were drawn facing inwards, on the old sawpit too.
+
+| | Costs | Blocks a minute | Pays for itself |
+|---|---|---|---|
+| Sawpit | 100 gold | 1, 2, 4 by level (1 more in deep woods) | 7.1 minutes |
+| Quarry | 120 gold | 1, 2, 4 by level (1 more under a high face) | 8.6 minutes |
+| Brickworks | 160 gold | 1.5, 3, 6 by level (1 more by water) | 7.6 minutes |
+
+**Scenes** (`?empire=new&ready=…`): `sawpit`, `quarry` (three levels of each, and gold for one more), `block-works`. `&at=night` for night.
+
+**Pictures**: `.context/home-19/` on this Mac, not in the commit: `sawpit-*`, `quarry-*` (three levels, night, the ghost, laid, a phone),
+`block-works-b-zoom`, `block-works-town`.
+
+**Tests**: prices and pay-back, the no-free-gold proof, the middle game's model, a cottage sawpit and quarry of an older save (they keep
+their level and pay), a Quarry's turning to its rock, both scenes, the guide, the words in nine languages, `free-graph`, the opening's
+`before.test.ts`, the big world's `001-010`. Types and lint clean, Free's digest unchanged (`78d81893`). In the page, on a desktop and
+on a phone, each was laid for its gold and no Blocks. The whole suite was not run (the rule).
+
+**Not done**
+- `perf:edit` was not run for 19b: the Mac was swapping, and it was far over its budget on the base commit too. It wants a quiet Mac.
+- Nobody has played it. The eight translations are mine, not read by a native speaker.
