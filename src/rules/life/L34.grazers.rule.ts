@@ -13,6 +13,8 @@ import { distToStructure } from '@/resolve/facts/distance.fact';
 import { wildGrass } from '@/resolve/facts/grass.fact';
 import { defineFact, type Facts } from '@/resolve/facts/api';
 import { joinable } from '@/resolve/joined';
+import { partValues } from '@/resolve/parts';
+import type { ShapePlan } from '@/resolve/plan';
 
 /** Meadow: wild grass this far (columns) from any structure. */
 export const MEADOW_CLEAR = 4;
@@ -23,6 +25,21 @@ const CHICKENS = 8;
 export function meadowOf(facts: Facts): CellKey[] {
   return meadow(facts);
 }
+
+/**
+ * (Platform 33) The meadow has this cell (a column's ground): looked up in each district's own list. The whole world's
+ * put together, sorted and made a set of after every house was 10 ms, for a sheep that asks after one place in ten seconds.
+ */
+export const onMeadow = (shape: ShapePlan, c: CellKey): boolean =>
+  partValues(shape, meadow).some((cells) => {
+    let a = 0, b = cells.length;
+    while (a < b) {
+      const m = (a + b) >> 1;
+      if (cells[m]! < c) a = m + 1;
+      else b = m;
+    }
+    return cells[a] === c;
+  });
 
 /**
  * The meadow as a fact. A world resolved district by district joins its districts' meadows

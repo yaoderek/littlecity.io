@@ -47,7 +47,7 @@ import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
 import { joinOf, type AsOne } from './joined';
 import { setDressingDelta } from './dressing-delta';
-import { dressedPart, setDressingParts, setShapeParts } from './parts';
+import { dressedPart, setDressingParts, setPartValues, setShapeParts } from './parts';
 import { giveFacts, joinedValue, letFactsGo, nextDistrict, shapeFrom, type DistrictWorker } from './district-work';
 import { ownLand, type OwnLand } from './own-land';
 import { CellLayers, NameLayers, OwnedLayers, placesOf, type Found } from './layers';
@@ -157,10 +157,10 @@ const boxDistance = (b: readonly [number, number, number, number], x: number, z:
 
 /** The last partition worked out, kept while the land and built columns are the same. */
 let lastSolid: Uint8Array | null = null;
-let lastParts: { list: DistrictSpec[]; owner: Int32Array } | null = null;
+let lastParts: { list: DistrictSpec[]; owner: Int32Array; solid: Uint8Array } | null = null;
 
-/** The districts of a world on its (reshaped) island, and which district owns each column (−1: none). */
-export function districtsOf(w: World, t: Terrain): { list: DistrictSpec[]; owner: Int32Array } {
+/** The districts of a world on its (reshaped) island, which district owns each column (−1: none), and which columns are land or built on. */
+export function districtsOf(w: World, t: Terrain): { list: DistrictSpec[]; owner: Int32Array; solid: Uint8Array } {
   const n = SIZE_X * SIZE_Z;
   const solid = new Uint8Array(n);
   for (let i = 0; i < n; i++) if (t.height[i]! > 0) solid[i] = 1;
@@ -176,7 +176,7 @@ export function districtsOf(w: World, t: Terrain): { list: DistrictSpec[]; owner
     if (same) return lastParts;
   }
   lastSolid = solid;
-  return (lastParts = partition(solid));
+  return (lastParts = { ...partition(solid), solid });
 }
 
 /**
@@ -541,7 +541,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   };
 
   /** (Platform 33) How the world of `shape` divides into districts, and the island it stands on. */
-  let divided: { world: World; island: Terrain; list: DistrictSpec[]; owner: Int32Array } | null = null;
+  let divided: { world: World; island: Terrain; list: DistrictSpec[]; owner: Int32Array; solid: Uint8Array } | null = null;
   /**
    * (Platform 33) `partsFor` when the world is the shape's own but for the few pieces an edit touched (@/world/delta),
    * and the districts are the same ones (a column newly built on, or no more, may move their bounds: ./districts-shift.ts):
@@ -549,19 +549,19 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
    * out (in the order the world holds them). Null: not known, or a district that waited is wanted now; the whole world
    * is gone through then.
    */
-  const fewParts = (world: World, island: Terrain, keep: Map<string, Part>, extra: readonly Part[], wait?: Wait, later?: Part[]): { parts: Part[]; list: DistrictSpec[]; owner: () => Int32Array } | null => {
+  const fewParts = (world: World, island: Terrain, keep: Map<string, Part>, extra: readonly Part[], wait?: Wait, later?: Part[]): { parts: Part[]; list: DistrictSpec[]; owner: () => Int32Array; solid: () => Uint8Array } | null => {
     if (!divided || divided.island !== island) return null;
-    const { world: was, list, owner } = divided;
+    const { world: was, list, owner, solid } = divided;
     const d = deltaBetween(was, world);
     const pieces = d && piecesMoved(was, world, d);
     if (!pieces) return null;
     /** The districts touched, each with the pieces it is given or loses. */
     const touched = new Map<number, PiecesMoved>();
-    const solid = (w: World, col: number): boolean => island.height[col]! > 0 || builtOn(w, col % SIZE_X, Math.floor(col / SIZE_X));
     const touchedCols = new Set([...pieces.blocks, ...pieces.floors, ...pieces.edges.map((e) => e >> 1)].map((c) => columnIndex(keyX(c), keyZ(c))));
-    const turned = [...touchedCols].filter((col) => solid(was, col) !== solid(world, col));
+    // (Only a column touched may be another now: the rest of the water round it is known, not looked through level by level.)
+    const turned = [...touchedCols].filter((col) => (solid[col] === 1) !== (island.height[col]! > 0 || builtOn(world, col % SIZE_X, Math.floor(col / SIZE_X))));
     if (turned.length > MOST_TURNED) return null;
-    const shift = turned.length ? shiftDistricts(list, owner, turned, (col) => solid(world, col), DISTRICT_JOIN, DISTRICT_REACH, !!later) : null;
+    const shift = turned.length ? shiftDistricts(list, owner, turned, (col) => (solid[col] === 1) !== turned.includes(col), DISTRICT_JOIN, DISTRICT_REACH, !!later) : null;
     if (turned.length && !shift) return null;
     /** The district a piece is given to, or taken from (`there`: it stands in the world now). */
     const of = (c: CellKey, there: boolean): PiecesMoved | null => {
@@ -631,7 +631,13 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       shift.owner.forEach((p, col) => (next[col] = p));
       return next;
     };
-    return { parts: out, list: shift ? shift.list : list, owner: all };
+    const stood = (): Uint8Array => {
+      if (!turned.length) return solid;
+      const next = solid.slice();
+      for (const col of turned) next[col] = solid[col] ? 0 : 1;
+      return next;
+    };
+    return { parts: out, list: shift ? shift.list : list, owner: all, solid: stood };
   };
   /**
    * The districts of a world, each with its shape (resolved now when it changed). (Platform 14d) With `wait`, a
@@ -644,12 +650,12 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     const island = islandOf(world, base);
     const few = fewParts(world, island, keep, extra, wait, later);
     if (few) {
-      if (!ghost) divided = { world, island, list: few.list, owner: few.owner() };
+      if (!ghost) divided = { world, island, list: few.list, owner: few.owner(), solid: few.solid() };
       return few.parts;
     }
     walks++;
-    const { list, owner } = districtsOf(world, island);
-    if (!ghost) divided = { world, island, list, owner };
+    const { list, owner, solid } = districtsOf(world, island);
+    if (!ghost) divided = { world, island, list, owner, solid };
     const blocks = list.map(() => new Map<CellKey, Block>());
     const floors = list.map(() => new Map<CellKey, FloorKind>());
     const edges = list.map(() => new Map<EdgeKey, EdgeKind>());
@@ -1122,20 +1128,23 @@ export function joinShapes(world: World, terrain: Terrain, shapes: readonly Shap
     get claims() { return claims(); },
   };
   const facts = createFacts(maps);
+  let each: ((fact: Fact<unknown>) => readonly unknown[]) | null = null;
   if (boxes && boxes.length === shapes.length) {
     const whole = facts.get.bind(facts);
     const joined = new Map<Fact<unknown>, unknown>();
     const one: AsOne = { cells: (all) => new CellLayers(all, places), names: (all) => new OwnedLayers(all, homes, homeOf) };
+    each = (fact) => shapes.map((s, i) => withScanBox(boxes[i]![0], boxes[i]![1], boxes[i]![2], boxes[i]![3], () => joinedValue(s, fact)));
     facts.get = <T>(fact: Fact<T>): T => {
       const join = joinOf(fact as Fact<unknown>);
       if (!join) return whole(fact);
-      if (!joined.has(fact as Fact<unknown>)) joined.set(fact as Fact<unknown>, join(shapes.map((s, i) => withScanBox(boxes[i]![0], boxes[i]![1], boxes[i]![2], boxes[i]![3], () => joinedValue(s, fact))), one));
+      if (!joined.has(fact as Fact<unknown>)) joined.set(fact as Fact<unknown>, join(each!(fact as Fact<unknown>), one));
       return joined.get(fact as Fact<unknown>) as T;
     };
   }
   const plan: ShapePlan = Object.assign(maps, { facts });
   facts.attachShape(plan);
   setShapeParts(plan, [...shapes]);
+  if (each) setPartValues(plan, each);
   return plan;
 }
 

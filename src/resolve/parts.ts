@@ -5,6 +5,7 @@
 // Kept apart so the rules read it without the resolver.
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
+import type { Fact } from './facts/api';
 import type { DressingPlan, ShapePlan, Socket, Structure } from './plan';
 
 export interface DressedPart {
@@ -21,6 +22,11 @@ export const setDressingParts = (joined: DressingPlan, parts: readonly DressedPa
 
 /** The districts' shapes a plan was joined from, in its order; a plan not joined is its own one part. */
 export const shapeParts = (shape: ShapePlan): readonly ShapePlan[] => shapes.get(shape) ?? [shape];
+
+const values = new WeakMap<ShapePlan, (fact: Fact<unknown>) => readonly unknown[]>();
+export const setPartValues = (joined: ShapePlan, of: (fact: Fact<unknown>) => readonly unknown[]): void => void values.set(joined, of);
+/** A joining fact (./joined.ts) as each district has it, in the plan's order: for who asks after one place, not the whole world's put together. */
+export const partValues = <T>(shape: ShapePlan, fact: Fact<T>): readonly T[] => (values.get(shape)?.(fact as Fact<unknown>) as readonly T[] | undefined) ?? [shape.facts.get(fact)];
 
 /** The districts of `next` that are not in `prev` as they are: where the two plans may differ (none taken away is said). */
 export function newParts(prev: ShapePlan, next: ShapePlan): readonly ShapePlan[] {
