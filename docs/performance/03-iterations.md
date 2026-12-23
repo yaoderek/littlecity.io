@@ -120,6 +120,37 @@ dropped is under them. Two tools: `tools/frame-stutter.mjs --suite` (every scene
 **All sessions on `bb7ceaae0` (the town on step 79), the Mac quiet, 2560 × 1440 at 1x, 60 Hz:** town 0 and 1 frames over 20 ms in 40 s, voyage 0, fight 1, cards 1 in 45 s each; p99 16.8 ms in all; script p50 4.0 to 5.0 ms.
 **The same build at a laptop's 1512 × 860 at 2x, 60 Hz:** town, voyage, fight and cards, 33 to 35 s each: no frame over 20 ms in any; script p50 6.8, 4.7, 4.0, 3.9 ms.
 
+**From here on the Mac was on its battery in Low Power Mode**, which runs its processor at about half speed and lets it drift
+from run to run. So the figures below are not to be set beside those above, only beside each other: old and new build back to
+back, at one speed of the processor (`play.mjs` times a fixed piece of work between frames since `b1d72df50`). An ordinary
+frame of the full harbour costs 12 to 13 ms of script there, against 5 to 6 on the mains: a refresh is 16.7, so anything an
+edit adds is a late frame. It is what a slower laptop has always. The check is the director's own (`--sessions houses`: 24
+clicks for houses in the full harbour, one after another, then ten undos).
+
+81. `dc47107e7` What the rules look at after an edit: bare grass told by column, far districts, floors and trees not walked again.
+82. `5caeed836` The page was laid out in the middle of a frame by whoever asked how big a card or a tag is, and where the mouse was: the browser tells sizes itself, the mouse's own event what is under it, and the chart's names are drawn on a canvas. Fight worst frame 50.2 → 35.4; town 55 → 42 frames over 20 ms, worst script 43.4 → 33.9.
+83. `f6a376424` A preview asked for while far districts wait to be handed on looked at the whole world; it looks at its own district.
+84. `8c4700864` What stands, for the map, was read from every cell after each edit (15 ms): a district at a time, in steps, and the land goes to its worker only when it is another.
+85. `f30a00347` Birds, boats and sheep each read a new town in the frame it came (13 ms together): by turns, in the frames after.
+86. `98d93bafc` The preview over water, and a sheep's next step, had all the world's meadows and shores put together first (10 ms): each asks after its own place.
+87. `cb31a0083` The little boats' lane was made again whole in the frame after a house by the water (12 ms): a millisecond a frame, the old lane sailed till then.
+88. `a135c6c81` What stands by her pier was found by going through every block of the world (24 ms, once a pier or a house near it): by the columns there. A tag that finds no place is given up at once.
+89. `12fb7ee59` The first house of a visit had the whole sea laid again (20 ms and more): it is the one the world opened with.
+90. `0856aa852` An undo was priced by sorting every cell of both towns (14 ms): by the few cells it changes.
+91. `67b52689d` The rules' look after an edit was 14 to 19 ms in one frame: what it asks for is made in the frames before it, a piece at a time, each piece still checked by what it was made from. The look is no longer among the long frames.
+92. `b1d72df50` Every raider that sails had all its owner's ships listed anew at each tick (1,400 look-ups a frame), every foe was measured against each of her ships before the distance was looked at, and the wind's picture made a thousand objects: an ordinary frame 13.4 → 12.9.
+93. `6acd146bb` **What may wait had a fixed 8 ms of each frame**, whatever the machine. The frame now learns what its ordinary work takes from each of its stages on, and gives what may wait only what is left of the refresh: more on the mains, less here. Frames over 20 ms 32 and 35 → 14 and 12, p95 33.3 → 16.8, and a click to the changed picture 36 → 31.
+94. `e84c67341` A ship's way into a harbour was planned in a few big steps, the straightening of it in one (58 ms, on this processor with the stopwatch on): in small ones, as many as the frame has time for. The same ways.
+95. `e18cf60da` A dressing knew only what it changed from the one before; when a newer edit's was there already and one was passed over, everything in the world was gone through again (20 ms, twice in 24 houses). Any two are told apart by their districts. Script p99 25.5 → 20.3.
+
+96. `9ebebfa88` A visiting ship's hull, crew, escort and steam were all made in the frame she set out (16 to 29 ms with the stopwatch on): in three frames. A way in planned before the water changed is planned again.
+97. `6c430f054` A tower's pieces were already worked out a little a frame; a keep's and a house's were cut in one go (9 ms, 24 in the browser), the heap and the falling bulk drawn in the frame they flew. All in steps under 2 ms, the same pieces, and no more steps than the frame has left.
+98. `2cc6aa67f` After an edit the layout took every socket and prop of the district out by name and put it back, twice (1.5 + 3 ms in the harbour's biggest): only what differs (0.45 + 0.85). The steps to the nearest quay, square or house are city-block distances: two passes over the grid, no queue (five a house, a fifth of its shape's time). The land's share of a column's key is kept while the land is.
+
+Of 96 to 98 together, four pairs in the order old, new, new, old: worst script in a frame, houses 31 and 30 → 29 and 27, towers 35 and 40 → 31 and 32, fight 63 → 34; worst frame 50 to 83 → 33 to 50. The number of frames over 20 ms is the same (15 to 20 of 725): those are the clicks themselves, 12 ms of an ordinary frame and 8 to 10 of a new town.
+
+A fault found on the way, `8ab991f07`: several rules numbered a column x + z × 64, which on the Empire's 1024 chart is another column: no cobbles or net racks along a quay, no braces under a dock, a ford's stones laid elsewhere. A column has a number of its own now.
+
 ## Tried and dropped
 
 - **Lean vertex inputs:** 24 numbers a vertex down to 12 (pattern, cut and ink in one tag; the slot's numbers, the normal and
