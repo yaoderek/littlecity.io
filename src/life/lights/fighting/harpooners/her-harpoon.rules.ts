@@ -43,6 +43,8 @@ export const HERS = {
   round: 3,
   /** Edge to edge: they are aboard. */
   board: 0.9,
+  /** Seconds her men fight on its deck before it is hers to rob (27b: seen, ./boarders.draw.ts). */
+  fight: 3,
   /** What boarding does: a share of its hits, at least so many; and the gold brought back. */
   blow: 0.35,
   least: 4,
@@ -55,7 +57,7 @@ export const HERS = {
 } as const;
 
 export interface HersTold {
-  what: 'throw' | 'bite' | 'miss' | 'stuck' | 'crash' | 'aground' | 'aboard' | 'parted' | 'loaded';
+  what: 'throw' | 'bite' | 'miss' | 'stuck' | 'crash' | 'aground' | 'over' | 'aboard' | 'parted' | 'loaded';
   at: number;
   x: number;
   z: number;
@@ -74,7 +76,7 @@ export interface HerHarpoon {
   /** Thrown at the nearest enemy she can reach (a phone's button with nothing pointed at). */
   throwNear(): boolean;
   readonly bolt: Readonly<{ x: number; z: number; ux: number; uz: number; run: number }> | null;
-  readonly rope: Readonly<{ foe: string; len: number; strain: number }> | null;
+  readonly rope: Readonly<{ foe: string; len: number; strain: number; /** Seconds her men have been aboard it (0: not yet). */ aboard: number }> | null;
   readonly told: readonly HersTold[];
 }
 
@@ -94,7 +96,7 @@ export default defineRules<Record<string, never>, HerHarpoon>({
     let her: Readonly<Her> | null = null;
     let loading = 0;
     let bolt: { x: number; z: number; ux: number; uz: number; run: number } | null = null;
-    let rope: { foe: string; len: number; strain: number; stuck: number; near: number } | null = null;
+    let rope: { foe: string; len: number; strain: number; stuck: number; near: number; aboard: number } | null = null;
     const has = (): boolean => harpoonersOf(ctx)?.harpoon === true;
     const box = (h: Readonly<Her>): HullBox => boxOfShip({ x: h.x, z: h.z, heading: h.heading, craft: { kind: h.kind } });
     const can = (): boolean => has() && !!her?.helm && her.kind !== 'dinghy' && loading <= 0 && !bolt && !rope && !goneOf(ctx, atHelmOf(ctx)?.craft ?? { kind: her.kind, ship: null });
@@ -148,7 +150,7 @@ export default defineRules<Record<string, never>, HerHarpoon>({
           if (!still) return free(HERS.load);
           // (Drawn a hair, to know whether any rope can.)
           if (still.afloat && !still.passes && moveFoe(ctx, id, still.x, still.z, still.heading ?? 0)) {
-            rope = { foe: id, len: Math.hypot(still.x - her!.x, still.z - her!.z), strain: 1, stuck: 0, near: 0 };
+            rope = { foe: id, len: Math.hypot(still.x - her!.x, still.z - her!.z), strain: 1, stuck: 0, near: 0, aboard: 0 };
             bolt = null;
             return;
           }
@@ -180,8 +182,13 @@ export default defineRules<Record<string, never>, HerHarpoon>({
       const gap = hullGap(now, mine), [fx, fz] = directionOf(h.heading);
       const along = -(dx * fx + dz * fz), across = -(dx * -fz + dz * fx), near = gap < HERS.beside;
       r.near = near ? r.near + dt : 0;
-      if (gap <= HERS.board && (Math.abs(across) > Math.abs(along) * 1.2 || r.near > HERS.round)) {
-        // Alongside: her crew are aboard it.
+      if (r.aboard > 0 || (gap <= HERS.board && (Math.abs(across) > Math.abs(along) * 1.2 || r.near > HERS.round))) {
+        // Alongside: her crew go over to it, and it lies held while they fight.
+        if (r.aboard === 0) tell('over', f, { foe: f.id });
+        r.aboard = near ? r.aboard + dt : 0;
+        slowFoe(ctx, f.id, 0.1, s.played + 0.4);
+      }
+      if (r.aboard >= HERS.fight) {
         const n = Math.max(HERS.least, Math.ceil(f.hits * HERS.blow));
         const g = coin(ctx, f.x, f.z, HERS.gold + n);
         tell('aboard', f, { foe: f.id, n: g });

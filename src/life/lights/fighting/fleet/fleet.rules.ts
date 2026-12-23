@@ -468,8 +468,8 @@ export default defineRules<FleetBag, Fleet>({
         const p2 = k2 === key ? null : whereOf(k2);
         if (p2 && Math.hypot(p2.x - o.x, p2.z - o.z) <= near) rooms.push(roomIf(key, k2, boxOf(k2, p2.x, p2.z, p2.heading)));
       }
-      // (Fighting 27) Nor her hull itself deeper into a foe's: how deep two rooms lie says less than it seems of the hulls in them.
-      return rooms.every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9) && clearOfFoes(key, o, { x, z, heading: h });
+      // (Fighting 27) Nor her hull itself deeper into a foe's or a consort's: how deep two rooms lie says less than it seems of the hulls in them.
+      return rooms.every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9) && clearOfFoes(key, o, { x, z, heading: h }) && clearOfOurs(key, o, { x, z, heading: h });
     };
     /** (Fighting 27) Her hull at `to` no deeper in any foe's hull than at `o` (no room kept). */
     const clearOfFoes = (key: string, o: { x: number; z: number; heading: number }, to: { x: number; z: number; heading: number }): boolean => {
@@ -477,6 +477,16 @@ export default defineRules<FleetBag, Fleet>({
       if (!near.length) return true;
       const now = drawn(key, o), next = drawn(key, to);
       return near.map((f) => boxOfFoe(f)).every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9);
+    };
+    /** (Fighting 27) The same for her other ships' hulls. */
+    const clearOfOurs = (key: string, o: { x: number; z: number; heading: number }, to: { x: number; z: number; heading: number }): boolean => {
+      const now = drawn(key, o), next = drawn(key, to);
+      return [...afloat()].every((k2) => {
+        const p = k2 === key ? null : whereOf(k2);
+        if (!p || Math.hypot(p.x - to.x, p.z - to.z) >= 14) return true;
+        const m = drawn(k2, p);
+        return overlapOf(next, m) <= overlapOf(now, m) + 1e-9;
+      });
     };
     /** (Fighting 27) As she is dragged: her hull no deeper in any hull, or in anything built or ashore, than it lies now (no room kept). */
     const draggedOk = (key: string, o: { x: number; z: number; heading: number }, x: number, z: number, h: number): boolean => {
@@ -623,7 +633,7 @@ export default defineRules<FleetBag, Fleet>({
     };
     /** (Lighthouses 08c) Each ship's nearest yet to the point she sails for, and since when (seconds of play). */
     const gaining = new Map<string, { tx: number; tz: number; best: number; since: number }>();
-    const ways = new Map<string, { tx: number; tz: number; solid: Solid; way: PointWay; lane: Lane; keeper: Keeper; walled: boolean; astern: number; held: number; clear: { moves: { heading: number; by: number }[]; wait: number } | null; quit: boolean }>();
+    const ways = new Map<string, { tx: number; tz: number; solid: Solid; way: PointWay; lane: Lane; keeper: Keeper; walled: boolean; astern: number; held: number; clear: { moves: { heading: number; by: number }[]; wait: number } | null; quit: boolean; shift: { x: number; z: number }; laid: number }>();
 
     // ── her ships, for the foes to see ──
     function seenByFoes(): ShipClaim[] {
@@ -860,6 +870,12 @@ export default defineRules<FleetBag, Fleet>({
         w.astern = -1;
       }
       const moved = w ? Math.hypot(w.tx - tx, w.tz - tz) : Infinity;
+      // (Fighting 27) Eased off a hull by a hair (every tick, two of hers close by), her way is shifted with her, not laid
+      // anew: a whole laying a tick for each cost the game its frames. Laid again within a second, or a column off.
+      if (w && s.played - w.laid < 1 && w.way.length - w.keeper.s > 2) {
+        const nx = w.shift.x + o.x - w.keeper.x, nz = w.shift.z + o.z - w.keeper.z;
+        if (Math.hypot(nx, nz) < 1) [w.shift.x, w.shift.z, w.keeper.x, w.keeper.z, w.keeper.heading] = [nx, nz, o.x, o.z, o.heading];
+      }
       if (!w || w.solid !== solid || moved > Math.max(1, 0.1 * Math.hypot(tx - o.x, tz - o.z)) || w.astern < 0 || Math.hypot(w.keeper.x - o.x, w.keeper.z - o.z) > 1e-6) {
         const held = w && w.solid === solid && moved <= 1 ? w.held : 0;
         // Held, her ships lying still near her are laid round too (never herself, never one under way: they move).
@@ -876,12 +892,16 @@ export default defineRules<FleetBag, Fleet>({
             if (p && Math.hypot(p.x - o.x, p.z - o.z) <= 40) lying.push(boxOf(k2, p.x, p.z, p.heading));
           }
         const r = wayRound(o, { x: tx, z: tz }, withHulls(solid, lying), box.long, box.beam, undefined, false, held > 0);
-        const way = new PointWay(r.points), lane = laneOf(way);
+        const way = new PointWay(r.points), straight = laneOf(way), shift = { x: 0, z: 0 };
+        const lane: Lane = (at) => {
+          const q = straight(at);
+          return { ...q, x: q.x + shift.x, z: q.z + shift.z };
+        };
         const keeper = new Keeper(box.long, box.beam, lane, 0, o.heading);
         [keeper.x, keeper.z] = [o.x, o.z];
         // (She lies hard against something: she comes clear first, unless a ship of hers kept her from it just now.)
         const clear = r.clear && !w?.quit ? { moves: r.clear.map((m) => ({ ...m })), wait: 0 } : null;
-        w = { tx, tz, solid, way, lane, keeper, walled: r.walled, astern: 0, held, clear, quit: false };
+        w = { tx, tz, solid, way, lane, keeper, walled: r.walled, astern: 0, held, clear, quit: false, shift, laid: s.played };
         ways.set(key, w);
         if (clear) return false;
       }
@@ -914,7 +934,7 @@ export default defineRules<FleetBag, Fleet>({
       }
       // (Fighting 27) Whatever room she has lost already (a foe hard alongside), her hull itself goes no deeper into any: the
       // room's measure is the deepest of them all, and one hull close by let her sail into another.
-      if (!clearOfFoes(key, o, at)) {
+      if (!clearOfFoes(key, o, at) || !clearOfOurs(key, o, at)) {
         Object.assign(k, was, { waited: was.waited + dt });
         at = { ...at, x: o.x, z: o.z, heading: o.heading, s: was.s };
       }
@@ -1376,7 +1396,7 @@ export default defineRules<FleetBag, Fleet>({
               let eased = false;
               for (const [vx, vz] of [[ux, uz], [-uz, ux], [uz, -ux]] as const) {
                 const x = o.x + vx * step, z = o.z + vz * step;
-                if (water(x, z) && hullOk(k, o, x, z, o.heading) && clearOfFoes(k, o, { x, z, heading: o.heading }) && hullGap(drawn(k, { x, z, heading: o.heading }), drawn(m, p)) > gap) {
+                if (water(x, z) && hullOk(k, o, x, z, o.heading) && clearOfFoes(k, o, { x, z, heading: o.heading }) && clearOfOurs(k, o, { x, z, heading: o.heading }) && hullGap(drawn(k, { x, z, heading: o.heading }), drawn(m, p)) > gap) {
                   [o.x, o.z] = [x, z];
                   changed = true;
                   eased = true;
@@ -1389,7 +1409,7 @@ export default defineRules<FleetBag, Fleet>({
               if (q && (!eased || hullGap(drawn(k, o), drawn(m, q)) < FLEET.clear / 2))
                 for (const [vx, vz] of [[-ux, -uz], [uz, -ux], [-uz, ux]] as const) {
                   const x = q.x + vx * step, z = q.z + vz * step;
-                  if (water(x, z) && hullOk(m, q, x, z, q.heading) && clearOfFoes(m, q, { x, z, heading: q.heading }) && hullGap(drawn(m, { x, z, heading: q.heading }), drawn(k, o)) > gap) {
+                  if (water(x, z) && hullOk(m, q, x, z, q.heading) && clearOfFoes(m, q, { x, z, heading: q.heading }) && clearOfOurs(m, q, { x, z, heading: q.heading }) && hullGap(drawn(m, { x, z, heading: q.heading }), drawn(k, o)) > gap) {
                     [q.x, q.z] = [x, z];
                     changed = true;
                     break;

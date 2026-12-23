@@ -31,7 +31,7 @@ export function atSea(kit: SceneKit, prep: Prep | null, kinds: readonly string[]
 export default defineScene({
   id: 'harpooner',
   name: 'A Harpooner hunts her',
-  sees: 'At the helm of her cog on open water by day: a black ship off her bow turns on her with a low horn and comes. In range its harpoon gun swings and a line shows on the water: turn out of it. Hit, she is hauled in by a rope: sail hard away and shoot the winch or the rope. Alongside they hook on, fire and board: fire to cut loose. Beaten, it leaves gold and, the first time, its harpoon.',
+  sees: 'At the helm of her cog on open water by day: a black ship off her bow turns on her with a low horn and comes. The day goes dark round it, black cloud travels with it, its lanterns burn red, the music dies to a drum. In range its harpoon gun swings and a line shows on the water: turn out of it. Hit, she is hauled in by a rope: sail hard away and shoot the winch or the rope. Alongside they hook on, fire and board: fire to cut loose. Beaten, it leaves gold and, the first time, its harpoon.',
   from: 'voyage',
   make: (kit) => atSea(kit, 'near'),
   up: (lc) => void lc.sea?.takeHelm(),

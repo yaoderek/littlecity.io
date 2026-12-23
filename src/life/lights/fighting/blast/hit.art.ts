@@ -74,7 +74,7 @@ export function burstMesh(): MeshData {
 export function bangMesh(): MeshData {
   return cached('hit-bang', () => {
     const b = new MeshBuilder({ ink: 'hit-bang' });
-    b.setPattern(airborne(PATTERN.none));
+    b.setPattern(airborne(PATTERN.glow));
     // A bar wider at the top, a little round dot under it.
     const bar = (g: number): P2[] => [[-0.08 - g, 0.3 - g], [0.08 + g, 0.3 - g], [0.13 + g, 1 + g], [-0.13 - g, 1 + g]];
     twoFaced(b, () => {

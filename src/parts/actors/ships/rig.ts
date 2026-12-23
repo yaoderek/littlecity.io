@@ -550,8 +550,9 @@ function brig(): ShipRig {
  */
 export const HARPOONER_LOOK = 8821;
 export const isHarpoonerLook = (look: number): boolean => look === HARPOONER_LOOK;
-/** Stations along her of her gun's pivot and her winch's drum, and how high over the water each one's axle stands. */
-export const HARPOONER_PLAN = { gun: 0.9, gunY: 1.16, winch: 0.47, winchY: 0.66 } as const;
+/** Stations along her of her gun's pivot and her winch's drum; how high over the water the gun's bed lies and the drum's axle
+ * stands; and its three decks (27b: it stands high out of the water, over any ship it hunts). */
+export const HARPOONER_PLAN = { gun: 0.93, gunBed: 1.03, winch: 0.47, winchY: 0.96, waist: 0.7, fore: 0.98, poop: 1.26 } as const;
 
 function harpooner(): ShipRig {
   const spec: ShipHullSpec = {
@@ -567,17 +568,17 @@ function harpooner(): ShipRig {
     round: 0.3,
     vee: 0.76,
     tumble: 0.06,
-    rail: (t) => railOf(0.56, 0.8, 0.15, 0.74, 0.79)(t) + 0.12 * smooth((t - 0.85) / 0.15),
+    rail: (t) => railOf(0.86, 1.38, 0.15, 1.04, 0.79)(t) + 0.16 * smooth((t - 0.85) / 0.15),
     decks: [
-      { t0: 0, t1: 0.15, y: 0.68 },
-      { t0: 0.15, t1: 0.79, y: 0.4 },
-      { t0: 0.79, t1: 1, y: 0.68 },
+      { t0: 0, t1: 0.15, y: HARPOONER_PLAN.poop },
+      { t0: 0.15, t1: 0.79, y: HARPOONER_PLAN.waist },
+      { t0: 0.79, t1: 1, y: HARPOONER_PLAN.fore },
     ],
     skin: 0.05,
     stations: [0, 0.04, 0.09, 0.15, 0.2, 0.26, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72, 0.79, 0.84, 0.88, 0.92, 0.96, 1],
   };
   const hull = shipShape(spec);
-  const masts = [mast(hull, 0.69, 3.75, 0.075, 2.4, 0.1), mast(hull, 0.25, 3.7, 0.08, null, 0.15)];
+  const masts = [mast(hull, 0.69, 4.85, 0.085, 3.15, 0.12), mast(hull, 0.25, 4.7, 0.09, null, 0.18)];
   const [fore, main] = masts as [Mast, Mast];
   const sternZ = hull.z(0, spec.rail(0));
   return {
@@ -585,20 +586,20 @@ function harpooner(): ShipRig {
     spec,
     hull,
     stern: hull.z(0, 0) - 0.05,
-    bow: hull.z(1, 0.3) + 0.36,
+    bow: hull.z(1, 0.6) + 0.42,
     halfBeam: spec.beam / 2,
     masts,
     sails: [
-      { kind: 'square', mast: 0, at: onMast(fore, 2.3), head: 1.75, foot: 2.05, drop: 1.12, belly: 0.32, order: 1 },
-      { kind: 'square', mast: 0, at: onMast(fore, 3.4), head: 1.05, foot: 1.55, drop: 0.95, belly: 0.24, order: 0 },
-      { kind: 'lateen', mast: 1, at: onMast(main, 2.75), head: 0, foot: 0, drop: 0, belly: 0.3, yardFore: [0, -1.0, 1.15], yardAft: [0, 1.25, -1.75], order: 2 },
+      { kind: 'square', mast: 0, at: onMast(fore, 3.0), head: 2.0, foot: 2.35, drop: 1.4, belly: 0.36, order: 1 },
+      { kind: 'square', mast: 0, at: onMast(fore, 4.45), head: 1.2, foot: 1.8, drop: 1.25, belly: 0.28, order: 0 },
+      { kind: 'lateen', mast: 1, at: onMast(main, 3.55), head: 0, foot: 0, drop: 0, belly: 0.32, yardFore: [0, -1.25, 1.3], yardAft: [0, 1.55, -2.0], order: 2 },
     ],
     pennant: { at: onMast(main, main.head - 0.02), length: 1.7 },
     ensign: { at: [0, spec.rail(0) + 0.5, sternZ - 0.1], length: 0.55 },
-    gangway: [hull.outer(0.5, spec.rail(0.5)), spec.rail(0.5), hull.z(0.5, 0.4)],
+    gangway: [hull.outer(0.5, spec.rail(0.5)), spec.rail(0.5), hull.z(0.5, HARPOONER_PLAN.waist)],
     lanterns: [],
     oars: null,
-    crew: [[0.4, 0.4, hull.z(HARPOONER_PLAN.winch, 0.4)], [-0.4, 0.4, hull.z(HARPOONER_PLAN.winch, 0.4)], [0, 0.68, hull.z(0.07, 0.68)], [0, 0.68, hull.z(0.82, 0.68)]],
+    crew: [[0.4, HARPOONER_PLAN.waist, hull.z(HARPOONER_PLAN.winch, 0.7)], [-0.4, HARPOONER_PLAN.waist, hull.z(HARPOONER_PLAN.winch, 0.7)], [0, HARPOONER_PLAN.poop, hull.z(0.07, 1.2)], [0, HARPOONER_PLAN.fore, hull.z(0.82, 0.98)]],
   };
 }
 
