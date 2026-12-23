@@ -112,7 +112,6 @@ export function ballAt(e: Ball & { slot: number }, slots: Float32Array, out: Flo
   out[3] = e.r * (3 * most - s < 1e-3 * s ? Math.sqrt(most) * 1.001 : Math.sqrt(s));
   return true;
 }
-const at = new Float64Array(4);
 
 /**
  * The entries of a pool a view sees, as runs. `slots`: the slot table's numbers, as the shaders read them; `margin`:
@@ -123,12 +122,29 @@ export function cullPool(pool: VertexPool, sides: Sides, slots: Float32Array, ma
   solid.clear();
   beams.clear();
   cut.clear();
-  for (const e of pool.inOrder()) {
-    if (e.count === 0) continue;
-    if (!ballAt(e, slots, at) || inside(sides, at[0]!, at[1]!, at[2]!) < -at[3]! - margin) continue;
-    if (e.solid) solid.add(e.offset, e.count);
-    if (e.beams) beams.add(e.offset, e.count);
-    if (e.slot > 0 && slots[e.slot * SLOT_FLOATS + 15]! < -1.5) cut.add(e.offset, e.count);
+  // (Thousands of entries at every frame: flat numbers, `ballAt` written out, and no side asked once one has shut it out.)
+  const { n, ball, what } = pool.laid();
+  const a0 = sides[0]!, b0 = sides[1]!, c0 = sides[2]!, d0 = sides[3]! + margin, a1 = sides[4]!, b1 = sides[5]!, c1 = sides[6]!, d1 = sides[7]! + margin;
+  const a2 = sides[8]!, b2 = sides[9]!, c2 = sides[10]!, d2 = sides[11]! + margin, a3 = sides[12]!, b3 = sides[13]!, c3 = sides[14]!, d3 = sides[15]! + margin;
+  for (let k = 0; k < 4 * n; k += 4) {
+    let x = ball[k]!, y = ball[k + 1]!, z = ball[k + 2]!, r = ball[k + 3]!;
+    const slot = what[k + 2]!, o = slot * SLOT_FLOATS;
+    if (slot !== 0) {
+      const a = slots[o]!, b = slots[o + 1]!, c = slots[o + 2]!, d = slots[o + 4]!, f = slots[o + 5]!, g = slots[o + 6]!, h = slots[o + 8]!, i = slots[o + 9]!, j = slots[o + 10]!;
+      const p = a * a + d * d + h * h, q = b * b + f * f + i * i, t = c * c + g * g + j * j, s = p + q + t;
+      if (s === 0) continue;
+      const bx = x, by = y, bz = z;
+      x = a * bx + b * by + c * bz + slots[o + 3]!;
+      y = d * bx + f * by + g * bz + slots[o + 7]!;
+      z = h * bx + i * by + j * bz + slots[o + 11]!;
+      const most = p > q ? (p > t ? p : t) : q > t ? q : t;
+      r *= 3 * most - s < 1e-3 * s ? Math.sqrt(most) * 1.001 : Math.sqrt(s);
+    }
+    if (a0 * x + b0 * y + c0 * z + d0 < -r || a1 * x + b1 * y + c1 * z + d1 < -r || a2 * x + b2 * y + c2 * z + d2 < -r || a3 * x + b3 * y + c3 * z + d3 < -r) continue;
+    const start = what[k]!, count = what[k + 1]!, is = what[k + 3]!;
+    if (is & 1) solid.add(start, count);
+    if (is & 2) beams.add(start, count);
+    if (slot > 0 && slots[o + 15]! < -1.5) cut.add(start, count);
   }
 }
 

@@ -287,6 +287,15 @@ export function hullGap(a: HullBox, b: HullBox): number {
   return cornerGap(CB, CA, cornerGap(CA, CB, Infinity));
 }
 
+/**
+ * (Platform 33) `hullGap(a, b) < gap`, told at once when the rings round the two hulls are farther apart than that
+ * (the ships of a sea ask it of one another at every frame, and most lie far off).
+ */
+export function hullsWithin(a: HullBox, b: HullBox, gap: number): boolean {
+  if (Math.hypot(b.x - a.x, b.z - a.z) - (Math.hypot(a.long, a.beam) + Math.hypot(b.long, b.beam)) / 2 > gap + 1e-6) return false;
+  return hullGap(a, b) < gap;
+}
+
 /** (Sea 14) The deepest any of `hulls` lies in `her`; 0 when she touches none. */
 export function deepestIn(her: HullBox, hulls: readonly HullBox[]): number {
   let d = 0;

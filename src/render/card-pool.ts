@@ -60,6 +60,7 @@ export class CardPool extends VertexPool {
 
   override compact(): void {
     if (this.garbage === 0) return;
+    this.flatIs = false;
     let at = 0;
     for (const e of this.inOrder()) {
       if (e.offset !== at) {

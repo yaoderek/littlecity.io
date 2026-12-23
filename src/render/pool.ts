@@ -53,6 +53,15 @@ export interface Change {
   r: number;
 }
 
+/** (Platform 33) A pool's entries that hold anything, in their order in the arrays, four numbers each in two lists. */
+export interface Laid {
+  n: number;
+  /** x, y, z, r (as `PoolEntry`). */
+  ball: Float64Array;
+  /** First vertex, vertex count, slot, and 1 for solid + 2 for beams. */
+  what: Int32Array;
+}
+
 /** A dirty span of vertices: [start, end). */
 export type Span = [start: number, end: number];
 
@@ -98,6 +107,9 @@ export class VertexPool {
   woke: (() => void) | null = null;
   /** (Platform 33) The entries in the order they lie in the arrays, as `inOrder` last gave them; null: to be made again. */
   protected order: PoolEntry[] | null = null;
+  /** (Platform 33) What `laid` last gave, and that it is so still (no entry come, gone, moved in the arrays or pointed at another slot). */
+  private flat: Laid = { n: 0, ball: new Float64Array(0), what: new Int32Array(0) };
+  protected flatIs = false;
 
   protected dirty: Span[] = [];
   protected slotDirty: Span[] = [];
@@ -151,6 +163,7 @@ export class VertexPool {
       if (old.slot !== 0) this.slotted--;
       this.entries.delete(key); // before reserve(), so a compaction reclaims its range
       this.order = null;
+      this.flatIs = false;
     }
     this.reserve(n);
     return [this.count, keepSlot];
@@ -163,6 +176,7 @@ export class VertexPool {
     const entry: PoolEntry = { key, hash, offset, count: n, slot, beams, solid, x: 0, y: 0, z: 0, r: 0 };
     this.entries.set(key, entry);
     this.order = null;
+    this.flatIs = false;
     if (slot !== 0) this.slotted++;
     if (beams) this.beamEntries++;
     if (solid) this.solidEntries++;
@@ -197,6 +211,34 @@ export class VertexPool {
     return (this.order ??= [...this.entries.values()].sort((a, b) => a.offset - b.offset));
   }
 
+  /** (Platform 33) `inOrder` as flat numbers, for who goes through them all several times a frame (./cull.ts). */
+  laid(): Readonly<Laid> {
+    const f = this.flat;
+    if (this.flatIs) return f;
+    const list = this.inOrder();
+    if (f.what.length < list.length * 4) {
+      const room = Math.ceil(list.length * 1.25) * 4;
+      f.ball = new Float64Array(room);
+      f.what = new Int32Array(room);
+    }
+    let n = 0;
+    for (const e of list) {
+      if (e.count === 0) continue;
+      const o = 4 * n++;
+      f.ball[o] = e.x;
+      f.ball[o + 1] = e.y;
+      f.ball[o + 2] = e.z;
+      f.ball[o + 3] = e.r;
+      f.what[o] = e.offset;
+      f.what[o + 1] = e.count;
+      f.what[o + 2] = e.slot;
+      f.what[o + 3] = (e.solid ? 1 : 0) | (e.beams ? 2 : 0);
+    }
+    f.n = n;
+    this.flatIs = true;
+    return f;
+  }
+
   remove(key: string): boolean {
     const old = this.entries.get(key);
     if (!old) return false;
@@ -205,6 +247,7 @@ export class VertexPool {
     if (old.slot !== 0) this.slotted--;
     this.entries.delete(key);
     this.order = null;
+    this.flatIs = false;
     this.maybeCompact();
     return true;
   }
@@ -216,6 +259,7 @@ export class VertexPool {
     if (this.entries.get(entry.key) === entry) this.slotted += (slot !== 0 ? 1 : 0) - (entry.slot !== 0 ? 1 : 0);
     this.note(entry);
     entry.slot = slot;
+    this.flatIs = false;
     this.note(entry);
     this.slot.fill(slot, entry.offset, entry.offset + entry.count);
     this.mark(this.slotDirty, entry.offset, entry.offset + entry.count);
@@ -239,6 +283,7 @@ export class VertexPool {
   /** Squeezes retired ranges out. Offsets change; slots and keys do not. */
   compact(): void {
     if (this.garbage === 0) return;
+    this.flatIs = false;
     const live = [...this.entries.values()].sort((a, b) => a.offset - b.offset);
     let at = 0;
     /** (Platform 23) The first vertex that moved: what lies before it is as it was, on the card too. */
@@ -324,6 +369,7 @@ export class VertexPool {
     if (this.changes) for (const e of this.entries.values()) this.note(e);
     this.entries.clear();
     this.order = null;
+    this.flatIs = false;
     this.slotted = 0;
     this.count = 0;
     this.garbage = 0;
@@ -422,6 +468,7 @@ export class VertexPool {
       }
       e.offset = to;
     });
+    this.flatIs = false;
     const before = this.count;
     this.position = position;
     this.normal = normal;

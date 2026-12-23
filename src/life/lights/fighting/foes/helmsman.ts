@@ -14,7 +14,7 @@
 
 import type { Ctx } from '@/empire/lights/shared/context';
 import { paceOf, type SeenShip } from '@/empire/lights/fighting/foes';
-import { directionOf, headingOf, hullGap, turnFrom, type HullBox } from '@/empire/voyage/sailing';
+import { directionOf, headingOf, hullGap, hullsWithin, turnFrom, type HullBox } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
 import { boxOfShip } from '../duel/duel.rules';
 
@@ -83,8 +83,7 @@ export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: num
     const now = boxOf(sh);
     const ok = (b: HullBox): boolean => {
       if (Math.abs(b.x - next.x) > 14 || Math.abs(b.z - next.z) > 14) return true;
-      const g = hullGap(next, b);
-      return g >= room || g >= hullGap(now, b) - 1e-9;
+      return !hullsWithin(next, b, room) || hullGap(next, b) >= hullGap(now, b) - 1e-9;
     };
     for (const [oid, o] of fleet()) if (oid !== id && !ok(boxOf(o))) return false;
     for (const o of seen) if (!ok(boxOfShip(o))) return false;

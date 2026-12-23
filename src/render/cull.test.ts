@@ -4,7 +4,8 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { MeshBuilder, PATTERN } from '@/gen/mesh';
-import { CULL_GAP, CULL_MARGIN, cullPool, Runs, seenRuns, sidesOf } from './cull';
+import { ballAt, CULL_GAP, CULL_MARGIN, cullPool, Runs, seenRuns, sidesOf } from './cull';
+import { CardPool } from './card-pool';
 import { VertexPool } from './pool';
 import { SlotTable } from './slots';
 
@@ -91,6 +92,39 @@ describe('what an eye sees of a pool', () => {
     expect([out.beams.starts[0], out.beams.total]).toEqual([at('beam').offset, at('beam').count]);
     expect([out.cut.starts[0], out.cut.total]).toEqual([at('ship').offset, at('ship').count]);
     expect(out.solid.total).toBe(pool.count);   // (The beam between the two is less than a gap: one run.)
+  });
+
+  test.each([['the page', VertexPool], ['the card', CardPool]] as const)('the very runs a walk entry by entry gives, as entries come, go, move in the arrays and change slot (a pool of %s)', (_, Pool) => {
+    const pool = new Pool(), slots = new SlotTable(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), ball = new Float64Array(4);
+    const place = (s: number): void => slots.setMatrix(s, m.compose(new THREE.Vector3(rnd() * 100, rnd() * 8, rnd() * 100), q.setFromEuler(new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6)), new THREE.Vector3(1 + rnd() * 2, 1, rnd() < 0.5 ? 1 : 0.3 + rnd())).elements);
+    const all = Array.from({ length: 40 }, () => slots.alloc());
+    all.forEach(place);
+    let seen = 0;
+    for (let k = 0; k < 400; k++) {
+      const key = `k${Math.floor(rnd() * 160)}`, what = rnd(), e = pool.entries.get(key);
+      if (what < 0.5) pool.put(key, k, what < 0.06 ? box(rnd() * 100, 0, rnd() * 100, PATTERN.beam) : piece(rnd() * 100, rnd() * 8, rnd() * 100), rnd() < 0.4 ? all[Math.floor(rnd() * 40)] : 0);
+      else if (what < 0.75) pool.remove(key);
+      else if (what < 0.85 && e) pool.setSlot(e, rnd() < 0.5 ? 0 : all[Math.floor(rnd() * 40)]!);
+      else if (what < 0.9) place(all[Math.floor(rnd() * 40)]!);
+      else if (what < 0.93) slots.setVisible(all[Math.floor(rnd() * 40)]!, rnd() < 0.5);
+      else if (what < 0.96) slots.setParams(all[Math.floor(rnd() * 40)]!, 1, 0, 0, rnd() < 0.5 ? -2 : 0);
+      else if (what < 0.98) pool.fit(0);
+      const eye = eyes[k % 2]![1], sides = sidesOf(new THREE.Matrix4().multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).elements), out = seenRuns(), was = seenRuns();
+      cullPool(pool, sides, slots.data, 1, out);
+      for (const x of [...pool.entries.values()].sort((a, b) => a.offset - b.offset)) {
+        if (x.count === 0 || !ballAt(x, slots.data, ball)) continue;
+        if ([0, 4, 8, 12].some((i) => sides[i]! * ball[0]! + sides[i + 1]! * ball[1]! + sides[i + 2]! * ball[2]! + sides[i + 3]! < -ball[3]! - 1)) continue;
+        if (x.solid) was.solid.add(x.offset, x.count);
+        if (x.beams) was.beams.add(x.offset, x.count);
+        if (x.slot > 0 && slots.data[x.slot * 16 + 15]! < -1.5) was.cut.add(x.offset, x.count);
+      }
+      for (const r of ['solid', 'beams', 'cut'] as const) {
+        const list = (o: typeof out): number[] => [o[r].total, ...o[r].starts.subarray(0, o[r].n), ...o[r].counts.subarray(0, o[r].n)];
+        expect(list(out), `${k} ${r}`).toEqual(list(was));
+      }
+      seen += out.solid.n;
+    }
+    expect(seen).toBeGreaterThan(1000);
   });
 
   test('runs grow past the room they began with', () => {
