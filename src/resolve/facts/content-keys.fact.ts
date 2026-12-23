@@ -20,6 +20,8 @@
 // The memo is pure from the outside: same content, same value.
 
 import { columnIndex, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey, type EdgeKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
+import type { Terrain } from '@/core/world';
+import { OwnLand } from '../own-land';
 import { defineFact, type Facts } from './api';
 
 function mix(h: number, k: number): number {
@@ -74,6 +76,31 @@ export function saltKey(k: RegionKey, n: number): RegionKey {
   return k;
 }
 
+/** Lands whose lanes are kept: the district being built in and a few beside it. */
+const LANDS_MOST = 4;
+let lands: { land: Terrain; box: readonly number[]; seed: number; lanes: readonly [Int32Array, Int32Array] }[] = [];
+/**
+ * The land's share of the scan box's column keys. (Platform 33) A district's own land is the same object until it is dug,
+ * and never written to (../own-land.ts): its share, more than half of the work, is kept for the houses laid on it.
+ */
+function landLanes(t: Terrain, seed: number): readonly [Int32Array, Int32Array] {
+  const box = [SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1];
+  const had = lands.find((l) => l.land === t && l.seed === seed && l.box.every((v, i) => v === box[i]));
+  if (had) return had.lanes;
+  const n = Math.max(0, SCAN_X1 - SCAN_X0) * Math.max(0, SCAN_Z1 - SCAN_Z0), a = new Int32Array(n), b = new Int32Array(n);
+  const { height, material } = t;
+  for (let z = SCAN_Z0, j = 0; z < SCAN_Z1; z++) {
+    for (let x = SCAN_X0; x < SCAN_X1; x++, j++) {
+      const col = columnIndex(x, z);
+      a[j] = mix(mix(mix(mix(SEED_A, seed), col), height[col]!), material[col]!);
+      b[j] = mix(mix(mix(mix(SEED_B, material[col]!), height[col]!), col), seed);
+    }
+  }
+  const lanes = [a, b] as const;
+  if (t instanceof OwnLand) lands = [{ land: t, box, seed, lanes }, ...lands.slice(0, LANDS_MOST - 1)];
+  return lanes;
+}
+
 export const contentKeys = defineFact<ContentKeys>('contentKeys', (f) => buildContentKeys(f));
 
 function buildContentKeys(f: Facts): ContentKeys {
@@ -115,15 +142,12 @@ function buildContentKeys(f: Facts): ContentKeys {
   const W = bw + 1;
   const pa = new Int32Array(W * (bh + 1));
   const pb = new Int32Array(W * (bh + 1));
-  for (let z = Z0; z < Z1; z++) {
-    for (let x = X0; x < X1; x++) {
-      const col = columnIndex(x, z);
-      const j = (z - Z0) * bw + (x - X0);
-      const ha = fmix(mix(mix(mix(mix(mix(SEED_A, seed), col), t.height[col]!), t.material[col]!), accA[j]!));
-      const hb = fmix(mix(mix(mix(mix(mix(SEED_B, accB[j]!), t.material[col]!), t.height[col]!), col), seed));
-      const i = (z + 1 - Z0) * W + x + 1 - X0;
-      pa[i] = ha ^ pa[i - 1]! ^ pa[i - W]! ^ pa[i - W - 1]!;
-      pb[i] = hb ^ pb[i - 1]! ^ pb[i - W]! ^ pb[i - W - 1]!;
+  const [la, lb] = landLanes(t, seed);
+  for (let z = 0, j = 0, i = W + 1; z < bh; z++, i++) {
+    // (`ra`, `rb`: the row's own columns so far.)
+    for (let x = 0, ra = 0, rb = 0; x < bw; x++, j++, i++) {
+      pa[i] = (ra ^= fmix(mix(la[j]!, accA[j]!))) ^ pa[i - W]!;
+      pb[i] = (rb ^= fmix(mix(lb[j]!, accB[j]!))) ^ pb[i - W]!;
     }
   }
   /** The whole-map prefix table's entry at prefix column px, row pz. */

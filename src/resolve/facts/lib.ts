@@ -144,10 +144,6 @@ export interface ColumnDistance {
 }
 export const NONE = 0xffff;
 
-/** columnDistance's queues, one per depth of call (see there). */
-const queues: Int32Array[] = [];
-let queueDepth = 0;
-
 export function columnDistance(isSource: (x: number, z: number) => boolean): ColumnDistance {
   // (Platform 18) The grid is the scan box's, not the map's: a district of the big world's 1024 chart made a 2 MB
   // grid (filled, so all of it touched) for each distance, five or more a district. Outside the box the map's
@@ -156,47 +152,33 @@ export function columnDistance(isSource: (x: number, z: number) => boolean): Col
   const bw = Math.max(0, X1 - X0), bh = Math.max(0, Z1 - Z0);
   const n = bw * bh;
   const grid = new Uint16Array(n).fill(NONE);
-  // (Perf, Lights: the queue is a typed array kept between calls, and nothing is made per column: on a 256
-  // world this made about 8 MB of garbage an edit. A column is queued once at most, so n is room enough; one
-  // kept per depth of call, for an isSource that asks another distance.)
-  let queue = queues[queueDepth];
-  if (!queue || queue.length < n) queue = queues[queueDepth] = new Int32Array(n);
-  queueDepth++;
-  let tail = 0;
-  try {
-    for (let z = Z0; z < Z1; z++) {
-      for (let x = X0; x < X1; x++) {
-        if (isSource(x, z)) {
-          const j = (z - Z0) * bw + (x - X0);
-          grid[j] = 0;
-          queue[tail++] = j;
-        }
+  // (Platform 33) Nothing stands in the way of a step within the box, so the steps to the nearest source are the
+  // columns between, over and along: two passes over the grid have them all, one from each corner (Rosenfeld and
+  // Pfaltz's distance transform). They went out from the sources by a queue, five times what this takes, and a house laid
+  // asks for five of these.
+  let any = false;
+  for (let z = Z0, j = 0; z < Z1; z++) {
+    for (let x = X0; x < X1; x++, j++) {
+      if (!isSource(x, z)) continue;
+      grid[j] = 0;
+      any = true;
+    }
+  }
+  if (any) {
+    for (let z = 0, j = 0; z < bh; z++) {
+      // (`d`: the distance of the column before in the row; one further than any there can be before the first.)
+      for (let x = 0, d = NONE; x < bw; x++, j++) {
+        const up = z > 0 ? grid[j - bw]! : NONE, own = grid[j]!;
+        d = Math.min(own, d + 1, up + 1);
+        if (d < own) grid[j] = d;
       }
     }
-  } finally {
-    queueDepth--;
-  }
-  for (let q = 0; q < tail; q++) {
-    const i = queue[q]!;
-    const x = i % bw;
-    const z = (i / bw) | 0;
-    const d = grid[i]! + 1;
-    // Within the scan box (the whole map, or one district of a big world).
-    if (x > 0 && grid[i - 1]! > d) {
-      grid[i - 1] = d;
-      queue[tail++] = i - 1;
-    }
-    if (x < bw - 1 && grid[i + 1]! > d) {
-      grid[i + 1] = d;
-      queue[tail++] = i + 1;
-    }
-    if (z > 0 && grid[i - bw]! > d) {
-      grid[i - bw] = d;
-      queue[tail++] = i - bw;
-    }
-    if (z < bh - 1 && grid[i + bw]! > d) {
-      grid[i + bw] = d;
-      queue[tail++] = i + bw;
+    for (let z = bh - 1, j = n - 1; z >= 0; z--) {
+      for (let x = bw - 1, d = NONE; x >= 0; x--, j--) {
+        const down = z < bh - 1 ? grid[j + bw]! : NONE, own = grid[j]!;
+        d = Math.min(own, d + 1, down + 1);
+        if (d < own) grid[j] = d;
+      }
     }
   }
   return { at: (x, z) => (x >= X0 && x < X1 && z >= Z0 && z < Z1 ? grid[(z - Z0) * bw + (x - X0)]! : NONE) };

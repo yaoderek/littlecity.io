@@ -44,11 +44,16 @@ export interface LayoutInput {
 /** Things by name, of several lists that come and go, each entry the last one's to name it. */
 class Named<T extends { id: string }> {
   private readonly all = new Map<string, T>();
+  /** `same`: two of a name say the same, whichever list they are of. */
+  constructor(readonly same: (a: T, b: T) => boolean) {}
   get(id: string): T | undefined {
     return this.all.get(id);
   }
   drop(list: readonly T[]): void {
-    for (const x of list) if (this.all.get(x.id) === x) this.all.delete(x.id);
+    for (const x of list) {
+      const has = this.all.get(x.id);
+      if (has && (has === x || this.same(has, x))) this.all.delete(x.id);
+    }
   }
   add(list: readonly T[]): void {
     for (const x of list) this.all.set(x.id, x);
@@ -57,13 +62,55 @@ class Named<T extends { id: string }> {
     this.all.clear();
   }
 }
-/** The lists of `next` in place of those of `was`: only what is not in both is touched. */
-function follow<P, T extends { id: string }>(was: ReadonlySet<P>, next: ReadonlySet<P>, into: Named<T>, of: (p: P) => readonly T[]): void {
-  let same = 0;
-  for (const p of was) if (next.has(p)) same++;
-  if (same === 0) into.clear();
-  else for (const p of was) if (!next.has(p)) into.drop(of(p));
-  for (const p of next) if (same === 0 || !was.has(p)) into.add(of(p));
+const sameThing = (a: Prop | Actor, b: Prop | Actor): boolean => a.hash === b.hash && a.id === b.id;
+const sameSocket = (a: Socket, b: Socket): boolean => a.cell === b.cell && a.dir === b.dir && a.id === b.id && a.type === b.type && a.owner === b.owner && a.name === b.name;
+/** How far on a list is looked through for where it goes on as the other does. */
+const LOOK_ON = 24;
+/** What is in the one list and not the other, both in their order (what only changed its place may be in both). */
+function between<T>(was: readonly T[], next: readonly T[], same: (a: T, b: T) => boolean): { gone: T[]; come: T[] } {
+  const gone: T[] = [], come: T[] = [];
+  let i = 0, j = 0;
+  while (i < was.length && j < next.length) {
+    const a = was[i]!, b = next[j]!;
+    if (a === b || same(a, b)) {
+      i++;
+      j++;
+      continue;
+    }
+    let k = 1;
+    for (; k <= LOOK_ON; k++) {
+      if (j + k < next.length && same(a, next[j + k]!)) {
+        while (k-- > 0) come.push(next[j++]!);
+        break;
+      }
+      if (i + k < was.length && same(was[i + k]!, b)) {
+        while (k-- > 0) gone.push(was[i++]!);
+        break;
+      }
+    }
+    if (k > LOOK_ON) {
+      gone.push(was[i++]!);
+      come.push(next[j++]!);
+    }
+  }
+  while (i < was.length) gone.push(was[i++]!);
+  while (j < next.length) come.push(next[j++]!);
+  return { gone, come };
+}
+/**
+ * The lists of `next` in place of those of `was`: only what is not in both is touched. A district edited is another
+ * list of nearly the same things, each made again: of two that take each other's place only what differs is taken out
+ * and put in (all of a crowded one's was, by name, 4 to 9 ms after every edit and again with its dressing).
+ */
+function follow<P, T extends { id: string }>(was: ReadonlySet<P>, next: ReadonlySet<P>, into: Named<T>, ...of: ((p: P) => readonly T[])[]): void {
+  const old = [...was].filter((p) => !next.has(p)), now = [...next].filter((p) => !was.has(p));
+  const gone = old.flatMap((p) => of.map((f) => f(p))), come = now.flatMap((p) => of.map((f) => f(p)));
+  if (old.length === was.size) into.clear();
+  else {
+    if (gone.length === come.length) gone.forEach((list, k) => ({ gone: gone[k], come: come[k] } = between(list, come[k]!, into.same)));
+    for (const list of gone) into.drop(list);
+  }
+  for (const list of come) into.add(list);
 }
 
 export function createLayout(input: LayoutInput): Layout {
@@ -73,13 +120,13 @@ export function createLayout(input: LayoutInput): Layout {
       : (id: string): Mat4Like | undefined => (input.anchors as Record<string, Mat4Like>)[id];
 
   // (The dressing's sockets before the shape's own, should both name one.)
-  const own = new Named<Socket>(), dressed = new Named<Socket>();
-  const items = new Named<Prop | Actor>(), props = new Named<Prop>();
+  const own = new Named<Socket>(sameSocket), dressed = new Named<Socket>(sameSocket);
+  const items = new Named<Prop | Actor>(sameThing), props = new Named<Prop>(sameThing);
   let shapes: ReadonlySet<ShapePlan> = new Set(), dressings: ReadonlySet<DressingPlan> = new Set();
   const dress = (next: ReadonlySet<DressingPlan>): void => {
     follow(dressings, next, dressed, (d) => d.sockets);
     follow(dressings, next, props, (d) => d.props);
-    follow(dressings, next, items, (d) => [...d.props, ...d.actors]);
+    follow(dressings, next, items, (d) => d.props, (d) => d.actors);
     dressings = next;
   };
   const read = (shape: ShapePlan, dressing: DressingPlan | null): void => {
