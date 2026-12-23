@@ -2,7 +2,9 @@
 // player's she can reach along its side, else on the landing beach by the fire.
 import { describe, expect, test } from 'vitest';
 import { CELL_H } from '@/core/grid';
-import { landingFor } from './landing';
+import { hash } from '@/core/rand';
+import { TRADER_CLEAR } from '@/world/big/towns';
+import { landingFor, openSea } from './landing';
 
 const size = 64;
 /** Land west of x = 20 (the player's landing, the fire at 10, 32), open sea east of it. */
@@ -35,5 +37,32 @@ describe('where she lies at the player’s shore', () => {
   test('a pier in the dark (not lit) is not hers to use', () => {
     const docks = new Set<number>([40 + 10 * size, 41 + 10 * size]);
     expect(landingFor(plan, shore(), docks, lit, docks)!.pier).toBe(false);
+  });
+});
+
+describe('the open sea she may reach', () => {
+  test('is every column beside another of it, a row at a time or one by one', () => {
+    for (let k = 0; k < 60; k++) {
+      const h = new Uint8Array(size * size), atSea = new Set<number>(), from = 33 + 31 * size;
+      // Islands, and piers and breakwaters all over the water, right to the chart's edges.
+      for (let i = 0; i < 5; i++) h[hash(k, 'x', i) % (size * size)] = 1;
+      for (let i = 0; i < 40; i++) {
+        const x = hash(k, 'wx', i) % size, z = hash(k, 'wz', i) % size, n = hash(k, 'wn', i) % 24, along = i % 2 === 0;
+        for (let d = 0; d < n; d++) if (along ? x + d < size : z + d < size) atSea.add(along ? x + d + z * size : x + (z + d) * size);
+      }
+      const { dl, reach } = openSea(h, size, from, atSea);
+      const want = new Uint8Array(size * size), q = [from];
+      want[from] = 1;
+      for (let i = 0; i < q.length; i++) {
+        const x = q[i]! % size, z = Math.floor(q[i]! / size);
+        for (const [mx, mz] of [[x - 1, z], [x + 1, z], [x, z - 1], [x, z + 1]] as const) {
+          const m = mx + mz * size;
+          if (mx < 0 || mz < 0 || mx >= size || mz >= size || want[m] || h[m] !== 0 || dl[m]! < TRADER_CLEAR || atSea.has(m)) continue;
+          want[m] = 1;
+          q.push(m);
+        }
+      }
+      expect(reach).toEqual(want);
+    }
   });
 });

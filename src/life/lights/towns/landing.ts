@@ -22,26 +22,44 @@ export interface Landing {
  * (Platform 33) How far each column is from land, and the open sea a cog may reach (TRADER_CLEAR off land), from the
  * seaway's start. The whole chart is read for them, so they are kept: the first while the heights are the same, the
  * second while the same columns are built on (`atSea`, the same set for as long as nothing on the water changed).
+ * `may`: open water that far off land, whatever is built.
  */
-let far: { height: Uint8Array; size: number; dl: Uint8Array } | null = null;
+let far: { height: Uint8Array; size: number; dl: Uint8Array; may: Uint8Array } | null = null;
 let sea: { height: Uint8Array; atSea: ReadonlySet<number>; blocks: number; from: number; reach: Uint8Array } | null = null;
-function openSea(height: Uint8Array, size: number, from: number, atSea: ReadonlySet<number>): { dl: Uint8Array; reach: Uint8Array } {
+/** (Exported for its test.) */
+export function openSea(height: Uint8Array, size: number, from: number, atSea: ReadonlySet<number>): { dl: Uint8Array; reach: Uint8Array } {
   if (far?.height !== height || far.size !== size) {
-    far = { height, size, dl: distanceToLand(height, size) };
+    const dl = distanceToLand(height, size), may = new Uint8Array(size * size);
+    for (let c = 0; c < may.length; c++) if (height[c] === 0 && dl[c]! >= TRADER_CLEAR) may[c] = 1;
+    far = { height, size, dl, may };
     sea = null;
   }
   const { dl } = far;
   if (sea?.height === height && sea.atSea === atSea && sea.blocks === atSea.size && sea.from === from) return { dl, reach: sea.reach };
-  const reach = new Uint8Array(size * size);
+  // (Platform 33) A row's run of open water at a time, over a mask of where she may go: a list made for each of the
+  // million columns, and the set asked for each, took 28 ms of the frame a ship set out in; this takes 3.
+  const n = size * size, may = far.may.slice(), reach = new Uint8Array(n);
+  for (const c of atSea) if (c >= 0 && c < n) may[c] = 0;
+  may[from] = 1;
   const q = [from];
-  reach[from] = 1;
-  for (let h = 0; h < q.length; h++) {
-    const c = q[h]!;
-    const x = c % size;
-    for (const m of [x > 0 ? c - 1 : -1, x < size - 1 ? c + 1 : -1, c - size, c + size]) {
-      if (m < 0 || m >= size * size || reach[m] || height[m] !== 0 || dl[m]! < TRADER_CLEAR || atSea.has(m)) continue;
-      reach[m] = 1;
-      q.push(m);
+  while (q.length > 0) {
+    const c = q.pop()!;
+    if (may[c] === 0) continue;
+    // (Looked for within its row: past it the next shut column may be the whole chart away.)
+    const x = c % size, row = c - x, line = may.subarray(row, row + size), shut = line.indexOf(0, x);
+    const a = line.lastIndexOf(0, x) + 1, b = shut < 0 ? size : shut;
+    line.fill(0, a, b);
+    reach.fill(1, row + a, row + b);
+    // The runs beside it in the rows above and below, each by a column of it.
+    for (const by of [row - size, row + size]) {
+      if (by < 0 || by >= n) continue;
+      const beside = may.subarray(by, by + size);
+      for (let m = beside.indexOf(1, a); m >= 0 && m < b; ) {
+        q.push(by + m);
+        const end = beside.indexOf(0, m);
+        if (end < 0) break;
+        m = beside.indexOf(1, end);
+      }
     }
   }
   sea = { height, atSea, blocks: atSea.size, from, reach };
