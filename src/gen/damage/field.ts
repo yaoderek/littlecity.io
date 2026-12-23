@@ -13,6 +13,7 @@ import type { StructureKind } from '@/core/kinds';
 import { rand } from '@/core/rand';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 import { RUIN } from '@/style/damage';
+import { SHAFT_KINDS } from '@/world/rubble';
 import { MEND_STEPS, unpackRuin, type DamageCause, type DamageStage } from '@/world/damage';
 
 /**
@@ -77,6 +78,8 @@ export interface Column {
   phases: MendPhases;
   /** Any damage at all (stage ≥ 1, or mending). */
   damaged: boolean;
+  /** How far its rubble heap spreads: out over the ground round it, or, broken off high up, only as far as its walls hold it. */
+  heapR: number;
 }
 
 export interface Plane {
@@ -118,7 +121,7 @@ export function profileOf(s: Structure, plan: ShapePlan): Profile {
     const k = colKey(x, z);
     let col = columns.get(k);
     if (!col) {
-      col = { x, z, base: y * CELL_H, top: (y + 1) * CELL_H, wreckBase: Infinity, stage: 0, cause: 'fire', mending: false, settling: false, progress: 0, phases: DONE, damaged: false };
+      col = { x, z, base: y * CELL_H, top: (y + 1) * CELL_H, wreckBase: Infinity, stage: 0, cause: 'fire', mending: false, settling: false, progress: 0, phases: DONE, damaged: false, heapR: 0.62 };
       columns.set(k, col);
     }
     col.base = Math.min(col.base, y * CELL_H);
@@ -140,6 +143,7 @@ export function profileOf(s: Structure, plan: ShapePlan): Profile {
   for (const col of columns.values()) {
     if (!Number.isFinite(col.wreckBase)) col.wreckBase = col.top;
     if (col.mending) col.phases = mendPhases(col.stage, col.progress);
+    if (col.wreckBase > col.base + 1e-6) col.heapR = SHAFT_KINDS.has(s.kind) ? 0.33 : 0.5;
     damaged ||= col.damaged;
   }
   const columnNear = (x: number, z: number): Column | null => {
@@ -250,7 +254,17 @@ export function cutField(prof: Profile, mode: FieldMode = 'now'): (ix: number, i
     return plane;
   };
 
+  /** Stone (and any tower) breaks along its courses: level steps, never a slant. */
   function tilePlane(col: Column, ix: number, iz: number, cx: number, cz: number): Plane | null {
+    const p = slantPlane(col, ix, iz, cx, cz);
+    if (!p || !(stoneish || SHAFT_KINDS.has(prof.s.kind)) || prof.s.kind === 'dock' || (p.gx === 0 && p.gz === 0)) return p;
+    const course = CELL_H / 4;
+    const k = Math.max(1, Math.round((p.h - col.base) / course));
+    // At least one course is always left of a stub, and at least one gone from under the top.
+    return { h: Math.max(col.base + 0.08, Math.min(col.base + k * course, col.top - course)), gx: 0, gz: 0, cx, cz };
+  }
+
+  function slantPlane(col: Column, ix: number, iz: number, cx: number, cz: number): Plane | null {
     const r1 = rand(seed, 'tile', ix, iz);
     const r2 = rand(seed, 'tile-gx', ix, iz) - 0.5;
     const r3 = rand(seed, 'tile-gz', ix, iz) - 0.5;

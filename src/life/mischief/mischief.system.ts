@@ -13,10 +13,13 @@ import { lifeLow, phoneSized } from '../quality';
 import { CELL_H, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { compose, multiply, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
-import { blastChunks, roofSamplerOfMesh, type withDamage } from '@/gen/damage/damage';
-import { chunkMatrix, type Chunk } from '@/gen/damage/debris';
+import { blastChunks, heapsOf, roofSamplerOfMesh, type withDamage } from '@/gen/damage/damage';
+import { chunkMatrix, flightMatrix, landsAt, restMatrix, restsAt, type Chunk } from '@/gen/damage/debris';
+import { pathOf, sectionAt } from '@/gen/damage/fall';
+import { placed } from '@/gen/damage/settle';
+import { DAMAGE_COLORS, rgb } from '@/style/damage';
 import { AIRBORNE } from '@/gen/airborne';
-import { Soup } from '@/gen/damage/poly';
+import { clonePoly, Soup, tint } from '@/gen/damage/poly';
 import { allGenerators, allParts } from '@/gen/discover';
 import type { MeshData } from '@/gen/mesh';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
@@ -129,6 +132,13 @@ interface Flight {
   arcs: { h: number; spin: number; delay: number; dur: number }[];
   /** Pieces that have come down (each lands once, with a thump of dust). */
   landed: boolean[];
+  /** The rubble heap coming up under them (drawn with the building once all is down), and when it starts. */
+  heap: InstanceHandle | null;
+  heapAt: number;
+  /** The small pieces a phone does not fly one by one: one mesh, with the falling body until it strikes. */
+  bulk: InstanceHandle | null;
+  /** The falling body has struck the ground (dust along it, once). */
+  struck: boolean;
 }
 interface Shake {
   id: StructureId;
@@ -243,9 +253,16 @@ function settlingOf(shape: ShapePlan, id: StructureId): boolean {
   return false;
 }
 
-function chunkMesh(ch: Chunk): MeshData {
+/** Chunks as one mesh, dusty as the pieces of the heap they become are. */
+function chunkMesh(chunks: readonly Chunk[]): MeshData {
   const soup = new Soup();
-  for (const p of ch.polys) soup.add({ ...p, pattern: p.pattern | AIRBORNE });
+  const dust = rgb(DAMAGE_COLORS.dust);
+  for (const ch of chunks) for (const p of ch.polys) {
+    const q = clonePoly(p);
+    tint(q, dust, 0.12);
+    q.pattern |= AIRBORNE;
+    soup.add(q);
+  }
   return soup.build();
 }
 
@@ -262,7 +279,7 @@ function centreOf(ch: Chunk): [number, number, number] {
 }
 
 /** Chunks of one structure in the air at once, at most (desktop; a phone or the roughest levels). */
-const FLY_MAX = 48;
+const FLY_MAX = 72;
 const FLY_PHONE = 18;
 
 /** Every k-th chunk, so a big break throws a few pieces from all over it. */
@@ -272,21 +289,32 @@ export function capChunks<T>(chunks: readonly T[], max: number): T[] {
   return Array.from({ length: max }, (_, i) => chunks[Math.floor(i * step)]!);
 }
 
-function startFlight(st: State, stage: LifeStage, id: StructureId): void {
+function startFlight(st: State, stage: LifeStage, id: StructureId, prev: ShapePlan | null): void {
   const shape = st.shape;
   const s = shape?.structures.get(id);
   if (!shape || !s) return;
-  const reg = allGenerators() as ReturnType<typeof allGenerators> & { intact?: ReturnType<typeof allGenerators> };
-  const intact = (reg.intact ?? reg).build(s, shape, allParts());
-  // A big structure broken in many places (a quay, a port) throws only a share of its pieces; the rest are
-  // simply gone from the hole they leave (cheap on phones).
-  const chunks = capChunks(blastChunks(intact.mesh, s, shape), phoneSized() || lifeLow() ? FLY_PHONE : FLY_MAX);
-  if (chunks.length === 0) return;
+  const reg = allGenerators() as ReturnType<typeof allGenerators> & Partial<Pick<ReturnType<typeof withDamage>, 'intact' | 'peek'>>;
+  const sound = (reg.peek?.(id)?.sound ?? (reg.intact ?? reg).build(s, shape, allParts())).mesh;
+  const all = blastChunks(sound, s, shape);
+  if (all.length === 0) return;
   const old = st.flights.get(id);
-  if (old) for (const h of old.handles) h.release();
-  const flight: Flight = { chunks, handles: [], age: 0, arcs: [], landed: chunks.map(() => false) };
+  fromWhereTheyLie(all, old, sound, prev, id);
+  // The biggest fly one by one; what is over the most a flight has (fewer on phones) goes down as one.
+  const most = phoneSized() || lifeLow() ? FLY_PHONE : FLY_MAX;
+  const paths = all.some((c) => c.path);
+  const chunks = paths ? [...all].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, most) : capChunks(all, most);
+  if (old) endFlight(st, id);
+  const heap = paths ? heapsOf(sound, s, shape) : null;
+  const flight: Flight = { chunks, handles: [], age: 0, arcs: [], landed: chunks.map(() => false), heap: null, heapAt: Infinity, bulk: null, struck: false };
+  if (heap) {
+    for (let i = 0; i < heap.pattern.length; i++) heap.pattern[i]! |= AIRBORNE;
+    flight.heap = st.own.stage.spawnMesh(heap, HIDDEN);
+    const lands = all.filter((c) => c.path).map((c) => landsAt(c.path!)).sort((a, b) => a - b);
+    flight.heapAt = lands[Math.floor(lands.length * 0.2)] ?? 0;
+  }
+  if (paths && chunks.length < all.length && chunks[0]!.body) flight.bulk = st.own.stage.spawnMesh(chunkMesh(all.filter((c) => !chunks.includes(c))), HIDDEN);
   for (const ch of chunks) {
-    const h = st.own.stage.spawnMesh(chunkMesh(ch), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const h = st.own.stage.spawnMesh(chunkMesh([ch]), ch.path ? flightMatrix(ch, 0) : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     flight.handles.push(h);
     const r = (n: string): number => rand(ch.key, n);
     flight.arcs.push({
@@ -299,10 +327,35 @@ function startFlight(st: State, stage: LifeStage, id: StructureId): void {
   st.flights.set(id, flight);
 }
 
+/**
+ * Rubble already down when a building is hit again stays down: a piece lying there (or still on its way from the
+ * last hit) goes on from where it is, never back up to where it stood.
+ */
+function fromWhereTheyLie(chunks: readonly Chunk[], old: Flight | undefined, sound: MeshData, prev: ShapePlan | null, id: StructureId): void {
+  const was = prev?.structures.get(id);
+  if (!was || !chunks.some((c) => c.path)) return;
+  if (!was.cells.some((c) => ruinStage(prev!.world.blocks.get(c)?.ruin) === 3 && ruinCause(prev!.world.blocks.get(c)?.ruin) === 'blast')) return;
+  const lay = new Map<number, { m: Mat4; from: readonly number[] }>();
+  for (const c of old ? old.chunks : blastChunks(sound, was, prev!)) {
+    if (!c.path || c.gone) continue;
+    lay.set(c.key, { m: old ? flightMatrix(c, old.age) : restMatrix(c), from: c.from });
+  }
+  for (const c of chunks) {
+    const l = lay.get(c.key);
+    if (!l || !c.path) continue;
+    const m = l.m, [x, y, z] = c.from;
+    const p0: [number, number, number] = [m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, m[2]! * x + m[6]! * y + m[10]! * z + m[14]!];
+    const r0 = [m[0]!, m[1]!, m[2]!, m[4]!, m[5]!, m[6]!, m[8]!, m[9]!, m[10]!];
+    c.path = { ...pathOf({ loose: old ? 0 : (c.body?.strike ?? 0.3) * 0.8, p0, r0, up: 0.3, to: c.to, r1: c.lie!, hop: 0.02, sunk: c.gone === 'sunk' }), held: true };
+  }
+}
+
 function endFlight(st: State, id: StructureId): void {
   const f = st.flights.get(id);
   if (!f) return;
   for (const h of f.handles) h.release();
+  f.heap?.release();
+  f.bulk?.release();
   st.flights.delete(id);
 }
 
@@ -516,7 +569,7 @@ export default defineSystem<State>({
     // Chunks fly once the town shows the building broken (and without its heap); they land as the heap.
     for (const id of st.toFly) {
       if (settlingOf(next.shape, id)) {
-        startFlight(st, ctx.stage, id);
+        startFlight(st, ctx.stage, id, _prev?.shape ?? null);
         st.toFly.delete(id);
       }
     }
@@ -927,7 +980,49 @@ export default defineSystem<State>({
     // ── chunks in the air ───────────────────────────────────────────────
     for (const f of st.flights.values()) {
       f.age += dt;
+      const body = f.chunks[0]?.body;
+      if (body && !f.struck && f.age >= body.strike) {
+        // It strikes along its whole length: dust all down it.
+        f.struck = true;
+        const top = f.chunks.reduce((a, c) => Math.max(a, c.from[1]), 0);
+        const n = Math.min(LIGHT ? 4 : 9, 2 + Math.ceil(top - body.hinge[1]));
+        for (let k = 0; k < n; k++) {
+          const h = body.slid[body.slid.length - 1]! + ((top - body.hinge[1] - body.slid[body.slid.length - 1]!) * (k + 0.5)) / n;
+          const { at } = sectionAt(body, body.strike, [body.hinge[0], body.hinge[1] + h, body.hinge[2]]);
+          addDust(st, stage, at[0], Math.max(SEA_Y, at[1] - 0.2), at[2], LIGHT ? 1 : 2, 0.55, f.chunks[0]!.key + k);
+        }
+      }
+      if (f.bulk) {
+        const on = !!body && f.age < body.strike;
+        if (on) {
+          const b = sectionAt(body, f.age, [0, 0, 0]);
+          f.bulk.setMatrix(placed(b.turn, [0, 0, 0], b.at));
+        }
+        f.bulk.setVisible(on);
+      }
+      if (f.heap && f.age >= f.heapAt) {
+        const u = Math.min(1, (f.age - f.heapAt) / 0.4);
+        f.heap.setMatrix(translation(0, -0.36 * (1 - u) ** 2, 0));
+        f.heap.setVisible(true);
+      }
       f.chunks.forEach((ch, i) => {
+        if (ch.path) {
+          const h = f.handles[i]!;
+          const land = landsAt(ch.path);
+          if (!f.landed[i] && f.age >= land) {
+            f.landed[i] = true;
+            const [x, y, z] = ch.path.p1;
+            if (ch.gone === 'sunk') {
+              if ((ch.size ?? 0) > 0.6 && st.spouts.length < 8) st.spouts.push({ h: st.own.stage.spawnMesh(spoutMesh(), HIDDEN), age: 0, x, z });
+            } else if ((ch.size ?? 0) > 0.3 && i % (LIGHT ? 4 : 2) === 0) addDust(st, stage, x, y - 0.1, z, 1, 0.15, ch.key);
+          }
+          if (ch.gone && f.age >= (ch.gone === 'dust' ? land + 0.06 : restsAt(ch.path))) h.setVisible(false);
+          else if (f.age - dt < restsAt(ch.path) || ch.path.held) {
+            h.setMatrix(flightMatrix(ch, f.age));
+            h.setVisible(true);
+          }
+          return;
+        }
         const arc = f.arcs[i]!;
         const t = Math.max(0, Math.min(1, (f.age - arc.delay) / arc.dur));
         // After landing: one heavy bounce, a quarter of a second.
@@ -995,7 +1090,7 @@ export default defineSystem<State>({
     for (const e of st.embers.values()) e.h.release();
     for (const sl of st.sails.values()) sl.h.release();
     for (const h of st.lights.values()) h.release();
-    for (const f of st.flights.values()) for (const h of f.handles) h.release();
+    for (const id of [...st.flights.keys()]) endFlight(st, id);
     for (const b of st.bombs.values()) b.h.release();
     for (const s of st.spouts) s.h.release();
     for (const s of st.shakes) s.h?.release();

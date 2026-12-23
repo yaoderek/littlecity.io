@@ -33,9 +33,10 @@ import { mergeMeshes, MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 import { DAMAGE_COLORS, RUIN, rgb } from '@/style/damage';
 import { PALETTE } from '@/style/palette';
-import { afloatTopple, chunkMatrix, debrisOf, restMatrix, WATER_Y, type Chunk } from './debris';
+import { afloatTopple, chunkMatrix, debrisOf, restMatrix, shaftColors, WATER_Y, type Chunk, type Look } from './debris';
 import { ashFloor, beam, crackShape, fallenBeams, groundColour, heap, raftersOn, scorchRing, sootShape, studsOn } from './extras';
 import { cutField, profileOf, STONE_KINDS, type Column, type Plane, type Profile } from './field';
+import { isWall, mergeQuads, SHAFT_WALL, shaftOf, solidWall } from './masonry';
 import { area, backOf, bounds, centroid, clip, clonePoly, normalOf, polysOf as polysOfMesh, Soup, tint, transformPoly, vert, type Poly, type Vert } from './poly';
 import { scaffold } from './scaffold';
 
@@ -356,8 +357,28 @@ export function blastChunks(intact: MeshData, s: Structure, plan: ShapePlan): Ch
   }
   const field = cutField(prof, 'now');
   if (s.kind === 'tree') return treeChunks(intact, prof);
-  const { removed } = breakPolys(polysOfMesh(intact), field, true);
-  return debrisOf(debrisPart(removed, prof), prof);
+  const polys = facesOf(intact, prof);
+  const { removed } = breakPolys(polys, field, true);
+  return debrisOf(debrisPart(removed, prof), prof, lookOf(polys, prof, field));
+}
+
+/** The building's faces to break: a tower's put back together as the four-sided faces they were drawn as. */
+const facesOf = (intact: MeshData, prof: Profile): Poly[] => (shaftOf(prof) ? mergeQuads(polysOfMesh(intact)) : polysOfMesh(intact));
+
+function lookOf(polys: readonly Poly[], prof: Profile, field: Field): Look {
+  const walls = wallInks(polys);
+  return { walls, wall: averageColor(polys, walls), field, shaft: shaftOf(prof) };
+}
+
+/** The rubble heaps of a structure's columns blown down, as they lie once its pieces have landed (the flight raises them as the pieces come in). Null if there are none. */
+export function heapsOf(intact: MeshData, s: Structure, plan: ShapePlan): MeshData | null {
+  const prof = profileOf(s, plan);
+  if (s.kind === 'dock' || s.kind === 'tree' || afloat(prof)) return null;
+  const polys = polysOfMesh(intact);
+  const color = mix3(averageColor(polys, wallInks(polys)), rgb(DAMAGE_COLORS.rubble), 0.55);
+  const b = new MeshBuilder({ ink: s.id });
+  for (const col of prof.columns.values()) if (col.stage === 3 && col.cause === 'blast' && !col.mending) heap(b, col, hash(s.seed, col.x, col.z), color);
+  return b.vertexCount > 0 ? b.build() : null;
 }
 
 /** What of the removed geometry turns into flying chunks: blast damage that is not being mended. */
@@ -381,9 +402,10 @@ export function damageOutput(out: GenOutput, s: Structure, plan: ShapePlan): Gen
 function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshData {
   const { s, plan } = prof;
   const seed = s.seed;
-  const polys = polysOfMesh(intact);
+  const polys = facesOf(intact, prof);
   const field = cutField(prof, 'now');
   const broken = breakPolys(polys, field, true);
+  const shaft = shaftOf(prof);
   const extras = new MeshBuilder({ ink: s.id });
   const soup = new Soup();
   const walls = wallInks(polys);
@@ -436,6 +458,8 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
     kept = next;
   }
 
+  /** A broken tower's standing wall, closed below to its real thickness. */
+  const shell: Poly[] = [];
   // ── what is left: tinted by its damage ─────────────────────────────────
   for (const p of kept) {
     const col = colAt(p);
@@ -461,14 +485,21 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
     if (col && open.has(col) && !OPEN_WORK.has(s.kind)) {
       const [, ny] = normalOf(p);
       const c = centroid(p);
-      if (walls.has(p.ink) && Math.abs(ny) < 0.2) soup.add({ ...backOf(p, RUIN.wallThickness, insideOf(col)), pattern: PATTERN.none });
+      if (shaft && isWall(p, shaft, walls)) shell.push(p);
+      else if (walls.has(p.ink) && Math.abs(ny) < 0.2) soup.add({ ...backOf(p, RUIN.wallThickness, insideOf(col)), pattern: PATTERN.none });
       else if (ny > 0.25 && c[1] > col.top - 0.05) soup.add({ ...backOf(p, 0.03, insideOf(col)), pattern: PATTERN.none });
     }
   }
 
+  if (shaft && shell.length > 0) {
+    const c = shaft.col;
+    const colors = { broken: c.mending ? C.fresh : c.cause === 'fire' && !stone ? C.char : shaftColors(wallColor).broken, inside: insideOf(c) };
+    for (const p of solidWall(shell, shaft, SHAFT_WALL, colors, shell[0]!.ink, (a, b) => Math.max(a[1]!, b[1]!) < c.base + 0.3 && a[1] === b[1])) soup.add(p);
+  }
+
   // ── broken wall tops ────────────────────────────────────────────────────
   for (const { a, b, src } of broken.caps) {
-    if (!walls.has(src.ink)) continue;
+    if (!walls.has(src.ink) || (shaft && shell.length > 0)) continue;
     const [nx, ny, nz] = normalOf(src);
     if (Math.abs(ny) > 0.2) continue;
     const col = colAt(src);
@@ -577,9 +608,11 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
     return r ? [r.v[0]![6]!, r.v[0]![7]!, r.v[0]![8]!] : null;
   })();
   if (!settling && rubble) {
-    const chunks = debrisOf(debrisPart(broken.removed, prof), prof);
+    const mending = [...prof.columns.values()].some((c) => c.mending);
+    // (What was thrown out along the ground is cleared first, as the mending begins.)
+    const chunks = debrisOf(debrisPart(broken.removed, prof), prof, { walls, wall: wallColor, field, shaft }).filter((ch) => !ch.gone && !(mending && ch.thrown));
     for (const [i, ch] of chunks.entries()) {
-      const col = prof.columnNear(ch.to[0], ch.to[2]);
+      const col = prof.columnNear(ch.from[0], ch.from[2]);
       // Carried away a piece at a time while the rubble is cleared.
       if (col?.mending && i >= Math.round(chunks.length * (1 - col.phases.clear))) continue;
       const m = restMatrix(ch);
@@ -714,10 +747,12 @@ function snapField(col: Column, seed: number): Field {
   return (ix, iz) => ({ h: col.base + 0.16 + rand(seed, 'snap', ix, iz) * 0.06, gx: 0.6, gz: -0.4, cx: (ix + 0.5) * RUIN.tile, cz: (iz + 0.5) * RUIN.tile });
 }
 
+const NO_LOOK: Look = { walls: new Set(), wall: [0, 0, 0], field: () => null, shaft: null };
+
 function treeChunks(intact: MeshData, prof: Profile): Chunk[] {
   const col = [...prof.columns.values()][0]!;
   if (col.cause !== 'blast' || col.stage !== 3 || col.mending) return [];
-  return debrisOf(breakPolys(polysOfMesh(intact), snapField(col, prof.s.seed), true).removed, prof);
+  return debrisOf(breakPolys(polysOfMesh(intact), snapField(col, prof.s.seed), true).removed, prof, NO_LOOK);
 }
 
 function treeDamage(intact: MeshData, prof: Profile): MeshData {
@@ -805,7 +840,7 @@ function treeDamage(intact: MeshData, prof: Profile): MeshData {
       }
       const settling = col.settling;
       if (!settling) {
-        for (const ch of debrisOf(br.removed, prof)) {
+        for (const ch of debrisOf(br.removed, prof, NO_LOOK)) {
           const m = restMatrix(ch);
           for (const p of ch.polys) {
             const q = clonePoly(p);
@@ -966,7 +1001,7 @@ function meshFloats(m: MeshData): number {
 }
 
 /** Wraps a generator registry so every structure is drawn with its damage. */
-export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact: GeneratorRegistry; peek: (sid: number) => { hash: number; out: GenOutput } | null } {
+export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact: GeneratorRegistry; peek: (sid: number) => { hash: number; out: GenOutput; sound: GenOutput } | null } {
   // A damaged structure's sound drawing, kept while only its ruin changes (a char or mend step).
   const cache = new Map<number, { key: number; style: number; parts: unknown; intact: GenOutput; floats: number; hash: number; out: GenOutput }>();
   let floats = 0;
@@ -1010,7 +1045,7 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
     // The latest damaged drawing, without building one (null for a sound or never-drawn structure).
     peek: (sid) => {
       const e = cache.get(sid);
-      return e ? { hash: e.hash, out: e.out } : null;
+      return e ? { hash: e.hash, out: e.out, sound: e.intact } : null;
     },
   };
 }

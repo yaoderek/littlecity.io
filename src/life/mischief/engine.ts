@@ -18,13 +18,15 @@
 // Same town, same calls at the same steps, same seed: the same fire.
 
 import { CELL_H, columnIndex, DIR4, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, SIZE_Y, type CellKey, type Dir4 } from '@/core/grid';
-import type { Kind } from '@/core/kinds';
+import type { Kind, StructureKind } from '@/core/kinds';
 import { rand } from '@/core/rand';
 import type { Edit, World } from '@/core/world';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { structureStyle } from '@/resolve/structures';
 import { BLAST, FIRE } from '@/style/damage';
 import { styleVersion } from '@/core/style';
+import { fallSeconds } from '@/gen/damage/fall';
+import { SHAFT_KINDS } from '@/world/rubble';
 import { MEND_STEPS, packRuin, ruinCause, ruinMending, ruinSettling, ruinStage, unpackRuin, type DamageCause, type DamageStage } from '@/world/damage';
 
 /** Fixed simulation step, seconds. */
@@ -207,18 +209,74 @@ export function createMischiefEngine(seed: number): MischiefEngine {
     const keepCause = stage <= cur ? ruinCause(now) : cause;
     const d = unpackRuin(now);
     setRuin(cell, packRuin({ stage: s, cause: keepCause, settling: settle || ruinSettling(now), fall, mending: burnsSite, progress: burnsSite ? d.progress : 0 }));
-    if (settle) settling.set(cell, tick + Math.round(BLAST.settle / STEP));
+    if (settle) {
+      settling.set(cell, tick + Math.round(BLAST.settle / STEP));
+      const sid = shape?.structureAt.get(cell);
+      if (sid !== undefined) dropped.add(sid);
+    }
     return true;
   };
 
+  /** Buildings with new pieces in the air, until `timeFalls` has said for how long. */
+  const dropped = new Set<StructureId>();
+  /**
+   * A building's pieces all land together: its rubble stays back until the last of them is down (a tall tower takes
+   * longer to come down than a cottage).
+   */
+  const timeFalls = (): void => {
+    if (!shape || dropped.size === 0) return;
+    for (const sid of dropped) {
+      const s = shape.structures.get(sid);
+      if (!s) continue;
+      const whole = !SHAFT_KINDS.has(s.kind);
+      let low = Infinity, top = 0, foot = Infinity;
+      for (const c of s.cells) {
+        const y = keyY(c);
+        foot = Math.min(foot, y);
+        if (ruinStage(ruinOf(c)) !== 3) continue;
+        low = Math.min(low, y);
+        top = Math.max(top, y + 1);
+      }
+      if (low === Infinity) continue;
+      const ground = Math.min(...DIR4.map(([dx, dz]) => shape!.terrain.height[columnIndex(keyX(s.cells[0]!) + dx, keyZ(s.cells[0]!) + dz)] ?? foot));
+      const at = tick + Math.ceil(fallSeconds(!whole, (top - low) * CELL_H + 1, Math.max(0, low - Math.min(foot, ground)) * CELL_H) / STEP);
+      for (const c of s.cells) if (settling.has(c)) settling.set(c, Math.max(settling.get(c)!, at));
+    }
+    dropped.clear();
+  };
+
+  /**
+   * The way a tower goes over (1–4 = N, E, S, W + 1): toward the side it was hit on, or, with no open ground there,
+   * the nearest side that has some; 0 if it is walled in all round (it comes down in its own foot). `away`: a
+   * shockwave lays it down the way it blows.
+   */
+  const leanFrom = (cell: CellKey, ox: number, oz: number, away: boolean): number => {
+    const k = kindOf(cell);
+    const s = shape?.structureAt.get(cell);
+    if (!shape || s === undefined || !k || !SHAFT_KINDS.has(k as StructureKind)) return 0;
+    const g = away ? 1 : -1;
+    const foot = Math.min(...shape.structures.get(s)!.cells.map((c) => keyY(c)));
+    const x = keyX(cell), z = keyZ(cell);
+    const open = (d: number): boolean => {
+      const [dx, dz] = DIR4[d]!;
+      if (!inColumnBounds(x + dx, z + dz)) return false;
+      const h = shape!.terrain.height[columnIndex(x + dx, z + dz)]!;
+      if (h > foot) return false;
+      for (let y = h; y <= foot; y++) if (shape!.kinds.has(key(x + dx, y, z + dz))) return false;
+      return true;
+    };
+    const sides = [0, 1, 2, 3].map((d) => ({ d, on: DIR4[d]![0] * ox * g + DIR4[d]![1] * oz * g })).sort((a, b) => b.on - a.on || a.d - b.d);
+    return (sides.find((q) => open(q.d))?.d ?? -1) + 1;
+  };
+
   /** A destroyed block brings down what stands on it in the same building. */
-  const collapse = (cell: CellKey, cause: DamageCause, settle: boolean): void => {
+  const collapse = (cell: CellKey, cause: DamageCause, settle: boolean, fall = 0): void => {
     if (!shape) return;
     const sid = shape.structureAt.get(cell);
     for (let y = keyY(cell) + 1; ; y++) {
       const up = key(keyX(cell), y, keyZ(cell));
       if (y >= SIZE_Y || shape.structureAt.get(up) !== sid || sid === undefined) break;
-      worsen(up, cause, 3, settle);
+      worsen(up, cause, 3, settle, fall);
     }
   };
 
@@ -467,9 +525,10 @@ export function createMischiefEngine(seed: number): MischiefEngine {
         // Something on stilts that goes over always falls in the open (it is one piece, drawn going over).
         const fly = stage >= 2 && (d <= (opts.fly ?? Infinity) || afloatAt(cell));
         const ox = keyX(cell) + 0.5 - point[0], oz = keyZ(cell) + 0.5 - point[2];
-        if (worsen(cell, 'blast', stage, fly, fallFrom(cell, ox, oz))) {
+        const fall = fallFrom(cell, ox, oz) || (stage === 3 ? leanFrom(cell, ox, oz, false) : 0);
+        if (worsen(cell, 'blast', stage, fly, fall)) {
           ev.hit.push({ cell, stage });
-          if (stage === 3) collapse(cell, 'blast', fly);
+          if (stage === 3) collapse(cell, 'blast', fly, fall);
         }
         // A blast puts out what it flattens.
         const f = fires.get(cell);
@@ -485,6 +544,7 @@ export function createMischiefEngine(seed: number): MischiefEngine {
         if (catchOf(cell) < 0.5 || ruinStage(ruinOf(cell)) >= 3) continue;
         if (rand(seed, 'blast-fire', cell, tick) < BLAST.igniteChance && light(cell)) ev.lit.push(cell);
       }
+      timeFalls();
       return ev;
     },
     blastPlan(point, power = 1, opts = {}) {
@@ -508,7 +568,7 @@ export function createMischiefEngine(seed: number): MischiefEngine {
           if (d > shake) continue;
           const k = stoneAt(cell) ? BLAST.stone : 1;
           const stage: DamageStage = d <= BLAST.rubble * power * k ? 3 : d <= BLAST.wreck * power * k ? 2 : 1;
-          const fall = fallFrom(cell, ox, oz);
+          const fall = fallFrom(cell, ox, oz) || (stage === 3 ? leanFrom(cell, ox, oz, true) : 0);
           const inRim = opts.rim ? d >= BLAST.rubble * power && d <= BLAST.wreck * power * 1.15 : d <= BLAST.ignite * power;
           const light = inRim && catchOf(cell) >= 0.5 && stage < 3 && rand(seed, 'blast-fire', cell, tick) < BLAST.igniteChance;
           out.hits.push({ cell, d, stage, fly: stage >= 2 && (d <= (opts.fly ?? Infinity) || afloatAt(cell)), fall, light });
@@ -520,7 +580,8 @@ export function createMischiefEngine(seed: number): MischiefEngine {
     hit(h) {
       if (!world?.blocks.has(h.cell)) return false;
       const done = worsen(h.cell, 'blast', h.stage, h.fly, h.fall);
-      if (done && h.stage === 3) collapse(h.cell, 'blast', h.fly);
+      if (done && h.stage === 3) collapse(h.cell, 'blast', h.fly, h.fall);
+      timeFalls();
       const f = fires.get(h.cell);
       if (f && h.stage === 3) {
         f.burning = false;
@@ -538,6 +599,7 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       const stage = Math.min(cap, cur + amount) as DamageStage;
       const done = worsen(cell, cause, stage, cause === 'blast' && stage >= 2);
       if (done && stage === 3) collapse(cell, cause, cause === 'blast');
+      timeFalls();
       return done;
     },
     repair(cell, amount = 1) {
@@ -620,6 +682,7 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       nears.clear();
       pending.clear();
       settling.clear();
+      dropped.clear();
       acc = 0;
     },
     get tick() {

@@ -2,9 +2,10 @@
 // generator may read": the structure hash covers exactly that, so equal hash
 // means identical geometry and the renderer can skip the rebuild.
 
-import { above, below, columnIndex, DIR4, inColumnBounds, keyX, keyZ, neighbor, NO_CELL, type CellKey } from '@/core/grid';
+import { above, below, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import { ALL_KINDS, EMPIRE_KINDS } from '@/core/kinds';
 import { hashCombine, hashString } from '@/core/rand';
+import { rubbleColumns, shaftFall } from '@/world/rubble';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, Structure, Support } from '../plan';
 import { structureStyle } from '../structures';
 
@@ -157,6 +158,15 @@ export function hashStructure(s: Structure, plan: ShapePlan, ignoreRuin = false)
     }
   }
   for (const e of s.edges) h = mix(mix(h, e), code(ix, world.edges.get(e) ?? ''));
+  // A tower blown down lies along the ground a few columns out: what is on them says where (src/world/rubble.ts).
+  const fell = ignoreRuin ? -1 : shaftFall(s, world);
+  if (fell >= 0) {
+    const foot = s.cells.reduce((a, c) => Math.min(a, keyY(c)), 63);
+    for (const [x, z] of rubbleColumns(s.cells[0]!, fell as Dir4)) {
+      h = mix(h, height(x, z));
+      if (inColumnBounds(x, z)) for (let y = height(x, z); y <= foot; y++) h = mix(h, kinds.has(key(x, y, z)) ? 1 : 0);
+    }
+  }
 
   const role = plan.roles.get(s.id);
   h = mix(h, role ? code(ix, role.role) : 0);
