@@ -7,7 +7,7 @@
 //   look      the shell's `update` after the edit: the lights, the field, the rules' see()
 //   dress     the resolver's poll (the dressing), the frame after
 //   dressed   the shell's `dressed`: the rules' see() with the dressing
-//   mist      the view's mist field made again round what changed (mistFieldPatch, revealOf)
+//   mist      the view's mist field made again round what changed (src/render/mist-fields.ts)
 //
 // Timed on this thread's CPU clock where Node has one (24 here and on the gate), so a busy machine does not
 // move the numbers much; the page runs the same code about a third faster than Node does here.
@@ -19,7 +19,7 @@ import type { Edit } from '@/core/world';
 import { createGame } from '@/app/game';
 import { readyBoot } from '@/app/lights-ready';
 import { runLights, skyNow } from '@/app/lights';
-import { mistField, mistFieldPatch, revealOf } from '@/render/mist';
+import { MistFields } from '@/render/mist-fields';
 import { layerEdits } from '@/world/over';
 import { setBuildGate } from '@/world/world';
 import { districtsDressed, districtsShaped } from '@/resolve/districts';
@@ -83,9 +83,7 @@ export function measure(scene: string, edits = 12, warm = 3, hooks: Hooks = {}, 
   }
   // The view's mist, as setMist keeps it.
   const size = run.field.size;
-  let mistBytes = run.field.bytes.slice();
-  let mistNow = mistField(size, mistBytes);
-  let mistLights = run.lights.map((l) => ({ ...l }));
+  const mist = new MistFields(size, run.field.bytes, run.lights);
 
   // Free cells nearest the fire where a house may go, each with room round it.
   const fire = boot.plan.landing.fire;
@@ -141,13 +139,7 @@ export function measure(scene: string, edits = 12, warm = 3, hooks: Hooks = {}, 
     if (ready) run.dressed(game.world, ready.shape, ready.dressing);
     const t4 = clockMs();
     const f = run.field;
-    if (f.version >= 0) {
-      const bytes = f.bytes;
-      mistNow = mistFieldPatch(size, bytes, mistBytes, mistNow);
-      revealOf(size, mistBytes, bytes, mistLights, run.lights);
-      mistBytes = bytes.slice();
-      mistLights = run.lights.map((l) => ({ ...l }));
-    }
+    if (f.version >= 0) mist.change(f.bytes, run.lights, clock / 1000);
     const t5 = clockMs();
     clock += 700;
     run.frame(0.016);

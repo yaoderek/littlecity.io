@@ -293,9 +293,13 @@ export function seenPatch(size: number, bytes: Uint8Array, field: Uint8Array, ch
   return [x0, z0, x1, z1];
 }
 
-/** The explored channel (g) of `from` copied into `into` (fields of one size): what is explored never waits for a light's front. */
-export function exploredInto(into: Uint8Array, from: Uint8Array): void {
-  for (let i = 1; i < into.length; i += 4) into[i] = from[i]!;
+/** Columns of the map: x0, z0, x1, z1, the end exclusive. */
+export type MistRect = readonly [number, number, number, number];
+
+/** The explored channel (g) of `from` copied into `into` within `rect` (fields of one size): what is explored never waits for a light's front. */
+export function exploredInto(size: number, into: Uint8Array, from: Uint8Array, rect: MistRect): void {
+  const [x0, z0, x1, z1] = rect;
+  for (let z = z0; z < z1; z++) for (let i = (z * size + x0) * 4 + 1, end = (z * size + x1) * 4; i < end; i += 4) into[i] = from[i]!;
 }
 
 /** The columns where two masks differ (end exclusive), and whether any of them changed being clear; null if none. */
@@ -402,20 +406,20 @@ const REACH = Math.max(EDGE_REACH, 3 * Math.max(GLOW_SOFT, SEEN_SOFT)) + 1;
  * columns, as the trunk's mistField has them.)
  */
 export function mistFieldPatch(size: number, bytes: Uint8Array, before: Uint8Array, field: Uint8Array): Uint8Array {
-  let x0 = size, z0 = size, x1 = -1, z1 = -1;
-  for (let i = 0; i < size * size; i++) {
-    if (bytes[i] === before[i]) continue;
-    const x = i % size, z = (i - x) / size;
-    if (x < x0) x0 = x;
-    if (x > x1) x1 = x;
-    if (z < z0) z0 = z;
-    if (z > z1) z1 = z;
-  }
-  const out = field.slice();
-  if (x1 < 0) return out;
+  const out = field.slice(), ch = maskChange(size, before, bytes);
+  if (ch) patchField(size, bytes, ch.rect, out);
+  return out;
+}
+
+/**
+ * The same in place: `field` made again as far as a change of the mask within `changed` reaches. Returns the columns
+ * written. (Platform 33: the view keeps its field and patches it; a copy of a big world's was 4 MB at every house.)
+ */
+export function patchField(size: number, bytes: Uint8Array, changed: MistRect, field: Uint8Array): MistRect {
+  const [x0, z0, x1, z1] = changed;
   // Worked in a window twice the reach round the change; written only within the reach, where it is exact.
-  const wx0 = Math.max(0, x0 - 2 * REACH), wz0 = Math.max(0, z0 - 2 * REACH), wx1 = Math.min(size - 1, x1 + 2 * REACH), wz1 = Math.min(size - 1, z1 + 2 * REACH);
-  const w = wx1 - wx0 + 1, h = wz1 - wz0 + 1;
+  const wx0 = Math.max(0, x0 - 2 * REACH), wz0 = Math.max(0, z0 - 2 * REACH), wx1 = Math.min(size, x1 + 2 * REACH), wz1 = Math.min(size, z1 + 2 * REACH);
+  const w = wx1 - wx0, h = wz1 - wz0;
   const clearOf = new Uint8Array(w * h), glow = new Float32Array(w * h), seen = new Float32Array(w * h);
   for (let z = 0; z < h; z++) {
     for (let x = 0; x < w; x++) {
@@ -431,31 +435,47 @@ export function mistFieldPatch(size: number, bytes: Uint8Array, before: Uint8Arr
   blurRect(glow, w, h, GLOW_SOFT);
   blurRect(seen, w, h, SEEN_SOFT);
   const lim = 127 / EDGE_SCALE;
-  const rx0 = Math.max(0, x0 - REACH), rz0 = Math.max(0, z0 - REACH), rx1 = Math.min(size - 1, x1 + REACH), rz1 = Math.min(size - 1, z1 + REACH);
-  const R = Math.ceil(lim + 1);
-  for (let z = rz0; z <= rz1; z++) {
-    for (let x = rx0; x <= rx1; x++) {
+  const rect: MistRect = [Math.max(0, x0 - REACH), Math.max(0, z0 - REACH), Math.min(size, x1 + REACH), Math.min(size, z1 + REACH)];
+  const R = Math.ceil(lim + 1), cap = (lim + 1) ** 2;
+  // (Platform 33) How far up or down its own line of the map the nearest clear column is, and the nearest that is not
+  // (more than R: none in reach); the nearest of all is then looked for along the row alone, not over the whole square.
+  const toClear = steps(clearOf, w, h, 1, R + 1), toDark = steps(clearOf, w, h, 0, R + 1);
+  for (let z = rect[1]; z < rect[3]; z++) {
+    for (let x = rect[0]; x < rect[2]; x++) {
       const j = (z - wz0) * w + (x - wx0), i = z * size + x;
       const open = edgeOpen(size, x + 0.5, z + 0.5);
       const c = clearOf[j]!;
       // The light's edge as edgeDistance has it: the distance to the nearest column of the other kind,
       // capped (exact within the cap: the window holds every column that near).
-      let best = lim + 1;
-      for (let dz = -R; dz <= R; dz++) {
-        const zz = z + dz - wz0;
-        if (zz < 0 || zz >= h) continue;
-        for (let dx = -R; dx <= R; dx++) {
-          const xx = x + dx - wx0;
-          if (xx < 0 || xx >= w || clearOf[zz * w + xx] === c) continue;
-          const d = Math.hypot(dx, dz);
-          if (d < best) best = d;
-        }
+      const other = c ? toDark : toClear;
+      let best = cap;
+      for (let xx = Math.max(0, x - wx0 - R), end = Math.min(w - 1, x - wx0 + R), row = (z - wz0) * w; xx <= end; xx++) {
+        const up = other[row + xx]!;
+        if (up > R) continue;
+        const dx = xx + wx0 - x, d = dx * dx + up * up;
+        if (d < best) best = d;
       }
-      const edge = Math.max(-lim, Math.min(lim, c ? -(best - 0.5) : best - 0.5));
-      out[i * 4] = Math.max(0, Math.min(255, Math.round(128 + edge * EDGE_SCALE)));
-      out[i * 4 + 1] = Math.round(Math.max(c, seen[j]! * open) * 255);
-      out[i * 4 + 2] = Math.round(Math.min(1, glow[j]! * 2) * open * 255);
-      out[i * 4 + 3] = c ? 255 : 0;
+      const far = Math.sqrt(best) - 0.5;
+      const edge = Math.max(-lim, Math.min(lim, c ? -far : far));
+      field[i * 4] = Math.max(0, Math.min(255, Math.round(128 + edge * EDGE_SCALE)));
+      field[i * 4 + 1] = Math.round(Math.max(c, seen[j]! * open) * 255);
+      field[i * 4 + 2] = Math.round(Math.min(1, glow[j]! * 2) * open * 255);
+      field[i * 4 + 3] = c ? 255 : 0;
+    }
+  }
+  return rect;
+}
+
+/** For each place of a w × h table, the steps along z to the nearest that holds `kind`; `most` if none is nearer. */
+function steps(table: Uint8Array, w: number, h: number, kind: number, most: number): Uint8Array {
+  const out = new Uint8Array(w * h);
+  for (let x = 0; x < w; x++) {
+    let n = most;
+    for (let i = x; i < w * h; i += w) out[i] = n = table[i] === kind ? 0 : Math.min(most, n + 1);
+    n = most;
+    for (let i = (h - 1) * w + x; i >= 0; i -= w) {
+      n = table[i] === kind ? 0 : Math.min(most, n + 1);
+      if (n < out[i]!) out[i] = n;
     }
   }
   return out;
@@ -552,7 +572,8 @@ const lightKey = (l: MistLight): string => `${l.id ?? `${l.x},${l.z},${l.great ?
 /**
  * What changed between two masks, and where it spreads from: a light added (great before small) is
  * where the light grows from; a light taken away is where the mist closes in to. Told of no lights, the
- * middle of what changed stands in. Null if no column was cleared or lost its light.
+ * middle of what changed stands in. Null if no column was cleared or lost its light. The masks differ only within the
+ * columns given (maskChange's; all of them unless told).
  */
 export function revealOf(
   size: number,
@@ -560,30 +581,28 @@ export function revealOf(
   after: Uint8Array,
   lightsBefore: readonly MistLight[] = [],
   lightsAfter: readonly MistLight[] = [],
+  [x0, z0, x1, z1]: MistRect = [0, 0, size, size],
 ): Reveal | null {
   let gained = 0, lost = 0, sx = 0, sz = 0;
-  for (let i = 0; i < size * size; i++) {
-    const a = before[i] === 2, b = after[i] === 2;
-    if (a === b) continue;
-    if (b) gained++;
-    else lost++;
-    sx += (i % size) + 0.5;
-    sz += Math.floor(i / size) + 0.5;
-  }
+  const turned: number[] = [];
+  for (let zz = z0; zz < z1; zz++)
+    for (let xx = x0; xx < x1; xx++) {
+      const i = zz * size + xx, b = after[i] === 2;
+      if ((before[i] === 2) === b) continue;
+      if (b) gained++;
+      else lost++;
+      sx += xx + 0.5;
+      sz += zz + 0.5;
+      turned.push(xx, zz);
+    }
   if (gained + lost === 0) return null;
   const grow = gained >= lost;
-  const was = new Set(lightsBefore.map(lightKey)), is = new Set(lightsAfter.map(lightKey));
-  const pick = (from: readonly MistLight[], not: Set<string>): MistLight | undefined => {
-    const changed = from.filter((l) => !not.has(lightKey(l)));
-    return changed.find((l) => l.great) ?? changed[0];
-  };
-  const lamp = grow ? pick(lightsAfter, was) : pick(lightsBefore, is);
+  const not = new Set((grow ? lightsBefore : lightsAfter).map(lightKey));
+  const changed = (grow ? lightsAfter : lightsBefore).filter((l) => !not.has(lightKey(l)));
+  const lamp = changed.find((l) => l.great) ?? changed[0];
   const x = lamp ? lamp.x + 0.5 : sx / (gained + lost), z = lamp ? lamp.z + 0.5 : sz / (gained + lost);
   let far = 0;
-  for (let i = 0; i < size * size; i++) {
-    if ((before[i] === 2) === (after[i] === 2)) continue;
-    far = Math.max(far, Math.hypot((i % size) + 0.5 - x, Math.floor(i / size) + 0.5 - z));
-  }
+  for (let i = 0; i < turned.length; i += 2) far = Math.max(far, Math.hypot(turned[i]! + 0.5 - x, turned[i + 1]! + 0.5 - z));
   // The soft field reaches a few columns past the clear ones.
   const reach = far + 2 * CLEAR_SOFT + 1;
   const great = lamp ? !!lamp.great : reach > 12;
@@ -606,14 +625,15 @@ export function newShare(r: Reveal, radius: number, d: number): number {
   return r.grow ? 1 - k : k;
 }
 
-/** The field part-way through a reveal (when another change comes before it is done): before and after blended. */
-export function blendField(size: number, before: Uint8Array, after: Uint8Array, r: Reveal, radius: number): Uint8Array {
-  const out = new Uint8Array(after.length);
-  for (let i = 0; i < size * size; i++) {
-    const k = newShare(r, radius, Math.hypot((i % size) + 0.5 - r.x, Math.floor(i / size) + 0.5 - r.z));
-    for (let c = 0; c < 4; c++) out[i * 4 + c] = Math.round(before[i * 4 + c]! + (after[i * 4 + c]! - before[i * 4 + c]!) * k);
-  }
-  return out;
+/** A field brought on, within `rect`, to where a reveal has got: `into`, the one before, blended in place toward `to` (another change comes before it is done). */
+export function blendField(size: number, into: Uint8Array, to: Uint8Array, r: Reveal, radius: number, [x0, z0, x1, z1]: MistRect = [0, 0, size, size]): void {
+  for (let z = z0; z < z1; z++)
+    for (let x = x0; x < x1; x++) {
+      const k = newShare(r, radius, Math.hypot(x + 0.5 - r.x, z + 0.5 - r.z));
+      if (k === 0) continue;
+      const i = (z * size + x) * 4;
+      for (let c = i; c < i + 4; c++) into[c] = Math.round(into[c]! + (to[c]! - into[c]!) * k);
+    }
 }
 
 /**

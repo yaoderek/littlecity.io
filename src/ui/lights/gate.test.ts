@@ -143,6 +143,44 @@ describe('the hand through the Empire', () => {
   });
 });
 
+describe('the Empire looks a frame after an edit (Platform 33)', () => {
+  /** What was laid is paid for only when the Empire looks at the town, as main.ts has it look. */
+  const later = (blocks: number) => {
+    const { empire, spend } = fakeEmpire({ blocks, gold: 0 });
+    const { game, done } = fakeGame();
+    let seen = 0;
+    const look = (): void => void spend(done.slice(seen, (seen = done.length)));
+    const said: LightsRefusal[] = [];
+    return { empire, done, said, hand: lightsGame(game, () => empire, (r) => said.push(r), () => null, look) };
+  };
+
+  test('two clicks in one frame with one Block left: the second is refused', () => {
+    const { empire, done, said, hand } = later(1);
+    expect(hand.edit(house(1)).ok).toBe(true);
+    expect(hand.edit(house(2)).ok).toBe(false);
+    expect(done).toEqual([house(1)]);
+    expect(said).toEqual([{ why: 'blocks' }]);
+    expect(empire.blocks).toBe(0);
+  });
+
+  test('a run after a click is cut to what the click left', () => {
+    const { done, hand } = later(3);
+    expect(hand.edit(house(1)).ok).toBe(true);
+    expect(hand.editAll([house(2), house(3), house(4)])).toBe(2);
+    expect(done).toEqual([house(1), house(2), house(3)]);
+  });
+
+  test('a redo right after a click asks for what the click left', () => {
+    const { empire, spend } = fakeEmpire({ blocks: 1, gold: 0 });
+    const laid = (cells: number[]): World => ({ blocks: new Map(cells.map((c) => [c, { kind: 'house' }])), edges: new Map(), floors: new Map() }) as unknown as World;
+    let owed: Edit[] = [house(1)], redone = 0;
+    const game = { ...fakeGame().game, world: laid([1]), peek: () => laid([1, 2]), redo: () => (redone++, true) } as unknown as Game;
+    const hand = lightsGame(game, () => empire, () => {}, () => null, () => (spend(owed), (owed = []), undefined));
+    expect(hand.redo()).toBe(false);
+    expect(redone).toBe(0);
+  });
+});
+
 describe('undo and redo through the Empire', () => {
   const world = (cells: number[]): World =>
     ({ version: 1, seed: 1, nextSeq: 1, blocks: new Map(cells.map((c) => [c, { kind: 'house', color: 0, rot: 0, seq: 1 }])), floors: new Map(), edges: new Map() }) as unknown as World;
