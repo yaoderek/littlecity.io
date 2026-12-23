@@ -1,6 +1,7 @@
 // One world, step 1 (docs/empire/requests/oneworld.md): the "nothing moved" proof.
 // A digest of everything a 48-column world makes, to compare against the commit before.
 //   node tools/digest.mjs [filter] > out.txt     (before and after, then diff)
+//   node tools/digest.mjs --part 0/3             (every third line of it: three at once, then sort both and diff)
 // Per scenario: the shape and dressing hashes, a hash of every structure's and
 // layer's mesh and of every prop and actor part, the share code and the walking
 // graph. Then generator 1 and 2 islands (heights, materials, starting world's
@@ -20,8 +21,9 @@ function arr(h: number, a: ArrayLike<number>): number {
   return h;
 }
 
-export function main(filter: string | undefined, log: (s: string) => void): void {
-  const entries = allScenarios().filter((e) => !filter || e.scenario.name.includes(filter));
+export function main(filter: string | undefined, log: (s: string) => void, part: readonly [number, number] = [0, 1]): void {
+  const mine = (_: unknown, i: number): boolean => i % part[1] === part[0];
+  const entries = allScenarios().filter((e) => !filter || e.scenario.name.includes(filter)).filter(mine);
   for (const { scenario } of entries) {
     try {
       const r = resolveScenario(scenario);
@@ -46,6 +48,7 @@ export function main(filter: string | undefined, log: (s: string) => void): void
   }
   if (filter) return;
   for (let seed = 1; seed <= 40; seed++) {
+    if (!mine(0, seed)) continue;
     for (const gen of [1, 2] as const) {
       const t = generateTerrain(seed, gen);
       const w = initialWorld(seed, t, gen);
