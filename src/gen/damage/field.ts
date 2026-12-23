@@ -100,7 +100,7 @@ export interface Profile {
   s: Structure;
   plan: ShapePlan;
   columns: Map<number, Column>;
-  /** Column key: x | z << 6. */
+  /** A column's own number, on the Empire's big map too (it was x | z << 6, which there gave neighbours one number). */
   colKey(x: number, z: number): number;
   /** The structure's column nearest to a point (eaves reach past the walls), or null if none is close. */
   columnNear(x: number, z: number): Column | null;
@@ -112,7 +112,7 @@ export interface Profile {
 
 export function profileOf(s: Structure, plan: ShapePlan): Profile {
   const columns = new Map<number, Column>();
-  const colKey = (x: number, z: number): number => x | (z << 6);
+  const colKey = (x: number, z: number): number => x + z * 4096;
   const stone = STONE_KINDS.has(s.kind);
   for (const c of s.cells as CellKey[]) {
     const x = keyX(c);

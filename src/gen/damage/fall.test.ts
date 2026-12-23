@@ -1,7 +1,7 @@
 // How a building comes down (Look 06): what its pieces are, how they lie, and that mending gives it back whole.
 
 import { describe, expect, test } from 'vitest';
-import { CELL_H, DIR4, keyY, SEA_Y, type Dir4 } from '@/core/grid';
+import { CELL_H, DIR4, keyY, SEA_Y, setMapSize, type Dir4 } from '@/core/grid';
 import type { PlacedKind } from '@/core/kinds';
 import type { MeshData } from '@/gen/mesh';
 import { allGenerators, allParts } from '@/gen/discover';
@@ -12,7 +12,8 @@ import { emptyWorld } from '@/world/world';
 import { blastChunks } from './damage';
 import { flightMatrix, restMatrix, type Chunk } from './debris';
 import { fallSeconds, landsAt, restsAt } from './fall';
-import { bounds, type Poly } from './poly';
+import { profileOf } from './field';
+import { type Poly } from './poly';
 
 const land = flatTerrain(3);
 const SHAFTS: PlacedKind[] = ['tower', 'lighthouse', 'windmill'];
@@ -137,6 +138,21 @@ describe('a tower brought down', () => {
   test('a ruin of an old save (no way said) breaks and lies too', () => {
     for (const kind of SHAFTS) expect(fell(kind, 4, 0, 0).chunks.length).toBeGreaterThan(6);
   });
+});
+
+test('on the Empire’s big map a building’s columns are told apart (told as one, rubble on land went under as if in water)', () => {
+  setMapSize(640);
+  try {
+    const b = new TownBuilder(emptyWorld(3), { ...land, height: new Uint8Array(640 * 640).fill(1), material: new Uint8Array(640 * 640).fill(2) } as typeof land);
+    b.stack('tower', 314, 311, { floors: 2, color: 2 });
+    const shape = resolveShape(b.world, b.terrain);
+    const profile = profileOf([...shape.structures.values()][0]!, shape);
+    const seen = new Set<number>();
+    for (let x = 306; x < 322; x++) for (let z = 304; z < 318; z++) seen.add(profile.colKey(x, z));
+    expect(seen.size).toBe(16 * 14);
+  } finally {
+    setMapSize(48);
+  }
 });
 
 test('a house’s pieces lie on the ground or on each other', () => {

@@ -1,8 +1,9 @@
 // The mischief engine, at fixed steps with no drawing and no people.
 
 import { describe, expect, test } from 'vitest';
-import { key, type CellKey } from '@/core/grid';
+import { CELL_H, key, type CellKey } from '@/core/grid';
 import type { Edit, Terrain, World } from '@/core/world';
+import { allGenerators, allParts } from '@/gen/discover';
 import { resolveShape } from '@/resolve/index';
 import { buildScenario, flatTerrain, TownBuilder } from '@/scenario';
 import { ruinCause, ruinFall, ruinMending, ruinProgress, ruinStage } from '@/world/damage';
@@ -264,4 +265,32 @@ describe('a big fire, the town worked out the quick way', () => {
     };
     expect(run(true)).toBe(run(false));
   }, 120_000);
+});
+
+test('a tower shot down is the same tower again once mended, from low, middle and high', () => {
+  const reg = allGenerators(), parts = allParts();
+  for (const floor of [1, 3, 6]) {
+    const sim = town((b) => void b.tower(20, 20, { floors: 6, color: 1 }));
+    const drawn = (): number[] => {
+      const shape = resolveShape(sim.world, sim.terrain);
+      return Array.from(reg.build([...shape.structures.values()][0]!, shape, parts).mesh.position);
+    };
+    const whole = drawn();
+    // Hit on its west side: it comes down that way.
+    sim.engine.blast([20.02, (floor + 0.5) * CELL_H, 20.5], 1);
+    sim.flush();
+    const down = [1, 2, 3, 4, 5, 6].map((y) => sim.stage(20, y, 20));
+    expect(down[floor - 1]).toBe(3);
+    expect(down.slice(floor).every((v) => v === 3)).toBe(true);
+    if (floor === 6) expect(down[0]).toBe(0);
+    expect(ruinFall(sim.world.blocks.get(key(20, floor, 20))!.ruin)).toBe(3);
+    sim.run(6, CALM);
+    expect(sim.world.blocks.get(key(20, floor, 20))!.ruin! & 16).toBe(0); // all of it lies still
+    expect(sim.engine.busy).toBe(false);
+    for (let y = 1; y <= 6; y++) for (let i = 0; i < 10 && sim.world.blocks.get(key(20, y, 20))?.ruin; i++) {
+      sim.engine.repair(key(20, y, 20), 8);
+      sim.flush();
+    }
+    expect(drawn()).toEqual(whole);
+  }
 });

@@ -335,7 +335,7 @@ function groundOf(prof: Profile, look: Look, along: Dir4 | -1): { ground: Ground
         return p && edge ? Math.max(h, planeAt(p, x, z)) : h;
       });
     }
-    if (col.stage >= 2) for (const [dx, dz] of DIR4) beside(col.x + dx, col.z + dz, col.base);
+    if (col.stage >= 2) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx !== 0 || dz !== 0) beside(col.x + dx, col.z + dz, col.base);
   }
   let open = 0;
   if (along >= 0) {
@@ -440,8 +440,8 @@ export function debrisOf(removed: readonly Poly[], prof: Profile, look: Look): C
       for (let i = 0; i < 5; i++) places.push([col.x - s + (1 + 2 * s) * tri(`tx${i}`), col.z - s + (1 + 2 * s) * tri(`tz${i}`)]);
       // A big one slides off, out on its own side, and lies against it.
       const a0 = Math.atan2(dz, dx);
-      if (ch.size! > 0.45) for (let i = 0; i < 6; i++) {
-        const a = a0 + (r(`oa${i}`) - 0.5) * (0.8 + i * 0.6), d = 0.62 + r(`od${i}`) * 0.4;
+      if (ch.size! > 0.45) for (let i = 0; i < 9; i++) {
+        const a = a0 + (r(`oa${i}`) - 0.5) * (0.8 + i * 0.7), d = 0.62 + r(`od${i}`) * 0.4;
         places.push([col.x + 0.5 + Math.cos(a) * d, col.z + 0.5 + Math.sin(a) * d]);
       }
     }

@@ -15,7 +15,7 @@ import { compose, multiply, rotationX, rotationY, rotationZ, scaling, translatio
 import { hash, rand } from '@/core/rand';
 import { blastChunks, heapsOf, roofSamplerOfMesh, type withDamage } from '@/gen/damage/damage';
 import { chunkMatrix, flightMatrix, landsAt, restMatrix, restsAt, type Chunk } from '@/gen/damage/debris';
-import { pathOf, sectionAt } from '@/gen/damage/fall';
+import { CRACK, pathOf, sectionAt } from '@/gen/damage/fall';
 import { placed } from '@/gen/damage/settle';
 import { DAMAGE_COLORS, rgb } from '@/style/damage';
 import { AIRBORNE } from '@/gen/airborne';
@@ -23,7 +23,8 @@ import { clonePoly, Soup, tint } from '@/gen/damage/poly';
 import { allGenerators, allParts } from '@/gen/discover';
 import type { MeshData } from '@/gen/mesh';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
-import { ruinCause, ruinSettling, ruinStage, ruinUninhabitable } from '@/world/damage';
+import { ruinCause, ruinMending, ruinSettling, ruinStage, ruinUninhabitable } from '@/world/damage';
+import { shaftFall, SHAFT_KINDS } from '@/world/rubble';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SpawnSpec } from '../api';
 import { scaresOf } from '../birds/scare';
 import { fxOf } from '../fx/fx';
@@ -139,6 +140,9 @@ interface Flight {
   bulk: InstanceHandle | null;
   /** The falling body has struck the ground (dust along it, once). */
   struck: boolean;
+  /** Seconds it has waited for the town to be drawn broken (it shudders where it stands till then), and, once its rubble is baked, for that to be drawn (-1: not yet). */
+  waited: number;
+  ending: number;
 }
 interface Shake {
   id: StructureId;
@@ -169,6 +173,8 @@ interface State {
   shakes: Shake[];
   toShake: { id: StructureId; amp: number }[];
   spouts: Spout[];
+  /** Rubble strewn along the ground being carried off as the mending begins: each piece, how it lies, and when it goes. */
+  clears: { h: InstanceHandle; lie: Mat4; at: readonly number[]; wait: number; age: number }[];
   pools: Map<string, Pool>;
   smokeAcc: Map<StructureId, number>;
   /** A wrecked windmill's sails, down on the ground beside it (falling there when it happens). */
@@ -289,6 +295,18 @@ export function capChunks<T>(chunks: readonly T[], max: number): T[] {
   return Array.from({ length: max }, (_, i) => chunks[Math.floor(i * step)]!);
 }
 
+/** The town shows this building as it is now (its redraw may wait its turn a few frames: src/render, spread rebuilds). */
+function shownNow(st: State, id: StructureId): boolean {
+  const s = st.shape?.structures.get(id);
+  if (!s) return true;
+  const reg = allGenerators() as ReturnType<typeof allGenerators> & Partial<Pick<ReturnType<typeof withDamage>, 'peek'>>;
+  return reg.peek?.(id)?.hash === s.hash;
+}
+
+/** The longest its pieces wait on a redraw, at the start and at the end (seconds): a building too far off to be drawn whole never comes. */
+const WAIT_START = 0.3;
+const WAIT_END = 2;
+
 function startFlight(st: State, stage: LifeStage, id: StructureId, prev: ShapePlan | null): void {
   const shape = st.shape;
   const s = shape?.structures.get(id);
@@ -305,7 +323,7 @@ function startFlight(st: State, stage: LifeStage, id: StructureId, prev: ShapePl
   const chunks = paths ? [...all].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, most) : capChunks(all, most);
   if (old) endFlight(st, id);
   const heap = paths ? heapsOf(sound, s, shape) : null;
-  const flight: Flight = { chunks, handles: [], age: 0, arcs: [], landed: chunks.map(() => false), heap: null, heapAt: Infinity, bulk: null, struck: false };
+  const flight: Flight = { chunks, handles: [], age: 0, arcs: [], landed: chunks.map(() => false), heap: null, heapAt: Infinity, bulk: null, struck: false, waited: 0, ending: -1 };
   if (heap) {
     for (let i = 0; i < heap.pattern.length; i++) heap.pattern[i]! |= AIRBORNE;
     flight.heap = st.own.stage.spawnMesh(heap, HIDDEN);
@@ -350,6 +368,27 @@ function fromWhereTheyLie(chunks: readonly Chunk[], old: Flight | undefined, sou
   }
 }
 
+/** What a fallen tower strewed along the ground is no longer drawn once its mending begins: it is carried off, a piece at a time. */
+function clearStrewn(st: State, prev: ShapePlan, next: ShapePlan): void {
+  for (const s of next.structures.values()) {
+    if (!SHAFT_KINDS.has(s.kind) || !s.cells.some((c) => ruinMending(next.world.blocks.get(c)?.ruin))) continue;
+    const was = prev.structures.get(s.id);
+    if (!was || shaftFall(was, prev.world) < 0 || st.flights.has(s.id)) continue;
+    const reg = allGenerators() as ReturnType<typeof allGenerators> & Partial<Pick<ReturnType<typeof withDamage>, 'peek'>>;
+    // (Never drawn: too far off to be seen going.)
+    const sound = reg.peek?.(s.id)?.sound.mesh;
+    if (!sound) continue;
+    const strewn = blastChunks(sound, was, prev).filter((c) => c.thrown && !c.gone).sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, phoneSized() || lifeLow() ? FLY_PHONE : FLY_MAX);
+    for (const c of strewn) {
+      const lie = restMatrix(c);
+      st.clears.push({ h: st.own.stage.spawnMesh(chunkMesh([c]), lie), lie, at: c.to, wait: rand(c.key, 'clear') * CLEAR_S, age: 0 });
+    }
+  }
+}
+/** The strewn rubble is gone in this many seconds, each piece in a quarter of one. */
+const CLEAR_S = 2.5;
+const CLEAR_EACH = 0.25;
+
 function endFlight(st: State, id: StructureId): void {
   const f = st.flights.get(id);
   if (!f) return;
@@ -365,7 +404,8 @@ function onEvent(st: State, stage: LifeStage, signals: Signals, e: MischiefEvent
     // at once. (Flames, firelight, embers and fallen sails follow the town and the fires, and go with them.)
     for (const p of st.puffs) for (const h of [p.ink, p.mist]) h.release();
     for (const d of st.dust) for (const h of [d.ink, d.mist]) h.release();
-    for (const x of [...st.sparks, ...st.spouts, ...st.bombs.values()]) x.h.release();
+    for (const x of [...st.sparks, ...st.spouts, ...st.clears, ...st.bombs.values()]) x.h.release();
+    st.clears = [];
     for (const s of st.shakes) s.h?.release();
     for (const id of [...st.flights.keys()]) endFlight(st, id);
     st.puffs = [];
@@ -548,6 +588,7 @@ export default defineSystem<State>({
       shakes: [],
       toShake: [],
       spouts: [],
+      clears: [],
       pools: new Map(),
       smokeAcc: new Map(),
       sails: new Map(),
@@ -573,7 +614,13 @@ export default defineSystem<State>({
         st.toFly.delete(id);
       }
     }
-    for (const id of [...st.flights.keys()]) if (!settlingOf(next.shape, id)) endFlight(st, id);
+    for (const id of [...st.flights.keys()]) if (!settlingOf(next.shape, id)) {
+      // Its pieces lie there until the town draws them as its rubble, so nothing blinks out between.
+      const f = st.flights.get(id)!;
+      if (!next.shape.structures.has(id)) endFlight(st, id);
+      else if (f.ending < 0) f.ending = 0;
+    }
+    if (_prev) clearStrewn(st, _prev.shape, next.shape);
     // Neighbours shaken by a blast wobble once they are redrawn.
     for (const s of st.toShake) {
       if (!next.shape.structures.has(s.id)) continue;
@@ -978,9 +1025,18 @@ export default defineSystem<State>({
     }
 
     // ── chunks in the air ───────────────────────────────────────────────
-    for (const f of st.flights.values()) {
-      f.age += dt;
+    for (const [id, f] of st.flights) {
+      if (f.ending >= 0) {
+        f.ending += dt;
+        if (f.ending > WAIT_END || shownNow(st, id)) {
+          endFlight(st, id);
+          continue;
+        }
+      }
       const body = f.chunks[0]?.body;
+      // Till the town shows the stub, the tower only shudders where it stood.
+      if (body && f.age + dt >= CRACK && f.waited < WAIT_START && f.ending < 0 && !shownNow(st, id)) f.waited += dt;
+      else f.age += dt;
       if (body && !f.struck && f.age >= body.strike) {
         // It strikes along its whole length: dust all down it.
         f.struck = true;
@@ -1061,6 +1117,22 @@ export default defineSystem<State>({
       });
     }
 
+    // ── strewn rubble carried off ───────────────────────────────────────
+    kept = 0;
+    for (const c of st.clears) {
+      c.age += dt;
+      const k = 1 - (c.age - c.wait) / CLEAR_EACH;
+      if (k <= 0) {
+        c.h.release();
+        continue;
+      }
+      st.clears[kept++] = c;
+      if (k >= 1) continue;
+      const [x, y, z] = c.at as [number, number, number];
+      c.h.setMatrix(multiply(compose(translation(x, y + (1 - k) * 0.25, z), scaling(k), translation(-x, -y, -z)), c.lie));
+    }
+    st.clears.length = kept;
+
     // ── shaken neighbours ───────────────────────────────────────────────
     kept = 0;
     for (const s of st.shakes) {
@@ -1093,7 +1165,7 @@ export default defineSystem<State>({
     for (const h of st.lights.values()) h.release();
     for (const id of [...st.flights.keys()]) endFlight(st, id);
     for (const b of st.bombs.values()) b.h.release();
-    for (const s of st.spouts) s.h.release();
+    for (const s of [...st.spouts, ...st.clears]) s.h.release();
     for (const s of st.shakes) s.h?.release();
     for (const p of st.pools.values()) p.dispose();
     // And whatever is still out (a window glow, a scorch, a puff in some list): none of it outlives the town.

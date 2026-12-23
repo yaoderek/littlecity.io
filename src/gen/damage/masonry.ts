@@ -212,18 +212,20 @@ export function solidWall(wall: readonly Poly[], sh: { cx: number; cz: number },
     const f = Math.max(0.1, 1 - t / d);
     return [sh.cx + (v[0]! - sh.cx) * f, v[1]!, sh.cz + (v[2]! - sh.cz) * f];
   };
-  const flat = (p: Poly): [number, number, number] => {
+  const flat = (p: Poly): [number, number, number] | null => {
     const [nx, , nz] = faceNormal(p);
-    const l = Math.hypot(nx, nz) || 1;
-    return [nx / l, 0, nz / l];
+    const l = Math.hypot(nx, nz);
+    return l < 1e-6 ? null : [nx / l, 0, nz / l]; // (null: cut to nothing)
   };
   for (const p of wall) {
     const n = flat(p);
+    if (!n) continue;
     out.push({ v: p.v.slice().reverse().map((v) => vert(inner(v, n), [-n[0], 0, -n[2]], colors.inside)), pattern: PATTERN.none, ink });
   }
   for (const { a, b, poly } of openEdges(wall)) {
     if (keepOpen(a, b)) continue;
     const n = flat(poly);
+    if (!n) continue;
     const ring = [[b[0]!, b[1]!, b[2]!], [a[0]!, a[1]!, a[2]!], inner(a, n), inner(b, n)];
     const m = cross(sub(ring[1]!, ring[0]!), sub(ring[2]!, ring[1]!));
     const l = Math.hypot(...m);
