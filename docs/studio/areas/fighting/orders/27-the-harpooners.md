@@ -104,7 +104,7 @@ still won 0, careful won 6, mostly in about 85 seconds; a galleon and four, stan
 **Frames.** Her fleet laid a whole new way every tick for each ship that was eased a hair off another: up to 20 ms a frame in a
 crowded fight, and there before this order. A nudge now shifts the way with her (207 layings to 62 in one fight).
 The rules' worst frame there fell from 22 to 33 ms to 8 to 10. `frame-stutter`, 2560 × 1440, the Mac shared, two runs: 4 and 9 of
-about 560 frames over 25 ms, against 16 and 14 before; the plain fight beside it had 5 in the second run. The Harpooners' own
+about 560 frames over 25 ms, against 16 and 14 before; the plain fight beside it had 16 and 5. The Harpooners' own
 drawing: 1 ms at worst.
 
 **Not known.** Nobody has played it by hand or listened to the new sounds. "No frame over 25 ms added" cannot be shown strictly on a
