@@ -34,7 +34,7 @@ mending restores the building exactly. Pictures before and after, side by side.
 
 ## Result
 
-**Free's digest moved: `78d81893…` → `a3a8703f…`, by broken buildings only.** Of 401 lines (321 of them Free scenarios, 80
+**Free's digest moved: `78d81893…` → `a3a8703f…`, by broken buildings only.** Of 399 lines (319 Free scenarios, 80
 islands) five changed, all towns with ruins in them: `bandstand-ruins`, `mischief-ruins-houses`, `mischief-ruins-kinds`,
 `mischief-ruins-tall`, and `orchard-ruins` (its shape number only; its mesh is the same). Dressing, parts, walking and
 share code are the same in all five. Building by building in the four whose mesh moved: all 85 whole ones identical, 77
@@ -45,7 +45,7 @@ standing on end, hanging in the air or sunk in the ground; rubble that blinked o
 through a castle to the grass behind; on the Empire's big map, splashes on dry land.
 
 **What it does now**
-- **A tower** (round, square, lighthouse, windmill) hit low cracks, leans away from the blast, goes over whole, and breaks
+- **A tower** (round, square, lighthouse, windmill) hit low cracks, leans toward the side it was hit on (or the nearest open side), goes over whole, and breaks
   as it lands into wall sections with real thickness and stone courses, plus crumbs. Hit high, the top storey and roof
   tumble down the side. The stump ends in a stepped edge of courses. In the sea it goes over into the water and sinks.
 - **Every piece lies on something**: laid one by one on the ground, the heap and each other; none held by an edge alone.
@@ -56,8 +56,8 @@ through a castle to the grass behind; on the Empire's big map, splashes on dry l
 - **Mending** carries the strewn part off piece by piece, then builds as before. Old ruins load as they are; they say no
   fall direction, so a tower's lies beside its foot. The direction is kept in spare bits of `Block.ruin`.
 
-**Cost on this Mac** (load 23, tests running beside it): 8 falls, tall tower and lighthouse. 5 had no frame over 25 ms;
-3 dropped one or two (33 ms; one of 67 ms). The game's own work in the worst frame of a fall: 12 to 23 ms in 6 falls, 32
+**Cost on this Mac** (load 23, tests running beside it): 8 falls, tall tower and lighthouse. 4 had no frame over 25 ms;
+4 dropped one or two (33 ms; one of 67 ms). The game's own work in the worst frame of a fall: 12 to 23 ms in 6 falls, 32
 and 37 ms in 2. Nothing left flying after. A phone flies at most 18 pieces. **`perf:edit` fails its budget here, and fails it
 just as much on the old code**: best of five, a town edit 139 ms now, 145 before (budget 52). Not run on a quiet Mac.
 
