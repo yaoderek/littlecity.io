@@ -28,7 +28,6 @@ export interface OfferFacts {
 const FIRST: Readonly<Record<string, Idea>> = {
   orchard: 'people',
   sawpit: 'buying',
-  quarry: 'buying',
   'wheat-field': 'buying',
   windmill: 'buying',
   bakery: 'buying',
@@ -50,6 +49,7 @@ export const LATER: readonly (readonly string[])[] = [
 export function offered(thing: string, f: OfferFacts): boolean | undefined {
   if (thing === 'stall') return true;
   if (thing === 'orchard' && f.built.has('stall')) return true;
+  if (thing === 'quarry') return f.built.has(thing) || offered('sawpit', f);   // with the Sawpit, always: rules.ts worksOffered
   if (thing === 'brickworks') return f.built.has(thing) || f.built.has('sawpit') || f.built.has('quarry');
   if (thing === 'factory') return f.built.has(thing) || f.built.has('brickworks');
   if (BREAD.has(thing) && f.built.has('orchard')) return true;

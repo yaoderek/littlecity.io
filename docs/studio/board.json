@@ -1065,10 +1065,20 @@
       "id": "lk06",
       "area": "Look",
       "ref": "Look 06",
-      "state": "building",
+      "state": "review",
       "title": "Towers break like real towers",
-      "what": "Heavy blocks and falling tops, not sharp shards.",
-      "updated": "2026-12-23T02:33:36.000Z"
+      "what": "Hit low, a tower leans, falls whole and breaks into thick blocks as it lands. Hit high, its top tumbles down the side. No more shards. The Free game gets this too, when you say so.",
+      "updated": "2026-12-23T05:18:47.000Z",
+      "links": [
+        {
+          "label": "Five towers to shoot",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=105&empire=new&ready=tower-falls"
+        },
+        {
+          "label": "A town to wreck",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=105&scenario=empire.tower-falls&mischief"
+        }
+      ]
     },
     {
       "id": "f27a",
