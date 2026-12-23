@@ -47,6 +47,7 @@ import { withoutRuinedDressing } from './ruins';
 import type { StagedResolver } from './staged';
 import { joinOf } from './joined';
 import { setDressingDelta } from './dressing-delta';
+import { dressedPart, setDressingParts, setShapeParts } from './parts';
 import { giveFacts, joinedValue, letFactsGo, nextDistrict, shapeFrom, type DistrictWorker } from './district-work';
 import { ownLand, type OwnLand } from './own-land';
 
@@ -767,6 +768,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       const ds: DressingPlan[] = [];
       for (const p of order) if (p.dressing) ds.push(p.dressing);
       const dressing = joinDressings(ds);
+      if (ds.length > 1) setDressingParts(dressing, order.flatMap((p) => (p.dressing ? [dressedPart(p.dressing, p.shape)] : [])));
       if (!fresh) {
         handedOn(helper);
         byDistance.add(dressing);
@@ -841,6 +843,7 @@ export function joinShapes(world: World, terrain: Terrain, shapes: readonly Shap
   }
   const plan: ShapePlan = { world, terrain, kinds, structures, structureAt, floorAt, edgeAt, supports, facts, roles, tags, features, featuresByStructure, sockets, socketsByOwner, claims, trace, hash };
   facts.attachShape(plan);
+  setShapeParts(plan, [...shapes]);
   return plan;
 }
 

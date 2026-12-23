@@ -37,6 +37,8 @@ export interface Owner {
   mine(cells: readonly CellKey[]): boolean;
   /** A place of the dressing counts: on the player's land, within 2 columns of something of the player's. */
   near(c: CellKey): boolean;
+  /** (Platform 33) Whether anything within these columns (ends in) could be hers or beside hers: false says none is. */
+  about(x0: number, z0: number, x1: number, z1: number): boolean;
 }
 
 export function ownerOf(
@@ -75,13 +77,21 @@ export function ownerOf(
     if (!isWorlds(b.seq, mine)) cols.add(keyX(c) | (keyZ(c) << 10));
   });
   for (const c of world.floors.keys()) if (clear(c) && !worlds(c)) cols.add(keyX(c) | (keyZ(c) << 10));
+  /** Hers in squares of 16 columns, for `about`. */
+  const coarse = new Set<number>();
+  for (const c of cols) coarse.add(((c & 1023) >> 4) | ((c >> 14) << 10));
+  const off = (p: { x: number; z: number }, x0: number, z0: number, x1: number, z1: number) => Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1));
+  const about = (x0: number, z0: number, x1: number, z1: number): boolean => {
+    for (let z = Math.max(0, z0 - 2) >> 4; z <= (z1 + 2) >> 4; z++) for (let x = Math.max(0, x0 - 2) >> 4; x <= (x1 + 2) >> 4; x++) if (coarse.has(x | (z << 10))) return true;
+    return mended.some((p) => off(p, x0, z0, x1, z1) <= MEND_NEAR) || allies.some((p) => off(p, x0, z0, x1, z1) <= ALLY_REACH);
+  };
   const near = (c: CellKey) => {
     if (!clear(c)) return false;
     const x = keyX(c), z = keyZ(c);
     for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (cols.has((x + dx) | ((z + dz) << 10))) return true;
     return within(c, mended, MEND_NEAR) || within(c, allies, ALLY_REACH);
   };
-  return { clear, owns, mine: (cells) => cells.length > 0 && clear(cells[0]!) && owns(cells), near };
+  return { clear, owns, mine: (cells) => cells.length > 0 && clear(cells[0]!) && owns(cells), near, about };
 }
 
 /** Where a thing of the dressing stands, or null (a thing with no place never counts). */

@@ -1,0 +1,61 @@
+// (Platform 33) What a joined plan was joined from (./districts.ts): each district's own shape, and each district's
+// dressing with the shape it dressed. A district that did not change keeps its plans from join to join, so what a
+// reader makes of one can be kept by it, and only a district that is new is read again: the world's plans are read
+// after every edit and every district that comes near, and nearly all of them are the same as the time before.
+// Kept apart so the rules read it without the resolver.
+
+import { keyX, keyZ } from '@/core/grid';
+import type { DressingPlan, ShapePlan } from './plan';
+
+export interface DressedPart {
+  dressing: DressingPlan;
+  /** The shape it dressed. */
+  shape: ShapePlan;
+}
+
+const shapes = new WeakMap<ShapePlan, readonly ShapePlan[]>();
+const dressings = new WeakMap<DressingPlan, readonly DressedPart[]>();
+
+export const setShapeParts = (joined: ShapePlan, parts: readonly ShapePlan[]): void => void shapes.set(joined, parts);
+export const setDressingParts = (joined: DressingPlan, parts: readonly DressedPart[]): void => void dressings.set(joined, parts);
+
+/** The districts' shapes a plan was joined from, in its order; a plan not joined is its own one part. */
+export const shapeParts = (shape: ShapePlan): readonly ShapePlan[] => shapes.get(shape) ?? [shape];
+
+/** The districts' dressings a dressing was joined from, in its order; one not joined is one part, read with `shape`. */
+export const dressingParts = (dressing: DressingPlan, shape: ShapePlan): readonly DressedPart[] => dressings.get(dressing) ?? [dressedPart(dressing, shape)];
+
+const pairs = new WeakMap<DressingPlan, DressedPart>();
+/** A dressing with the shape it dressed: the same object every time, so what is made of it can be kept by it. */
+export function dressedPart(dressing: DressingPlan, shape: ShapePlan): DressedPart {
+  const had = pairs.get(dressing);
+  if (had && had.shape === shape) return had;
+  const p: DressedPart = { dressing, shape };
+  pairs.set(dressing, p);
+  return p;
+}
+
+/** The columns a district's buildings and grounds stand in, ends in (none: an empty box). */
+export const partBox = keptBy((shape: ShapePlan): readonly [number, number, number, number] => {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  shape.structures.forEach((s) => {
+    for (const c of s.cells) {
+      const x = keyX(c), z = keyZ(c);
+      if (x < x0) x0 = x;
+      if (z < z0) z0 = z;
+      if (x > x1) x1 = x;
+      if (z > z1) z1 = z;
+    }
+  });
+  return [x0, z0, x1, z1];
+});
+
+/** `read` of a plan, worked out once and kept for as long as the plan is. */
+export function keptBy<P extends object, T>(read: (plan: P) => T): (plan: P) => T {
+  const kept = new WeakMap<P, { v: T }>();
+  return (plan) => {
+    let k = kept.get(plan);
+    if (!k) kept.set(plan, (k = { v: read(plan) }));
+    return k.v;
+  };
+}

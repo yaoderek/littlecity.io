@@ -8,15 +8,17 @@
 // land, Auto blocks the player placed, and the dressing's props and actors on clear land. The almanac's
 // `holds` decides, on contents read that way (src/guide/proof.ts's `contentsOf`, narrowed).
 
-import { below, MAP_DEFAULT, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
+import { below, keyX, keyZ, MAP_DEFAULT, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
 import { COLLECTION } from '@/guide/collection';
 import { guideScenario, type GuideEntry } from '@/guide/entries';
 import { holds, type TownContents } from '@/guide/proof';
-import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import { dressingParts, keptBy, partBox, shapeParts, type DressedPart } from '@/resolve/parts';
+import type { DressingPlan, ShapePlan, Structure } from '@/resolve/plan';
 import { buildScenario } from '@/scenario';
 import type { LightMask } from '../../light';
 import type { SpecialPiece } from '../../lights-api';
 import { blockCost, squaresToBlocks } from '../shared/blocks';
+import { piecesOf } from '../shared/pieces';
 import { isWorlds, ownerOf, placeOf, socketCells, type Mine, type Owner } from '../shared/own';
 import { BEFORE_GOLD, PENCIL, PRIZE_BLOCKS_MAX, PRIZE_BLOCKS_MIN, PRIZE_GOLD_PER_BLOCK, PRIZE_PER_BLOCK_SPENT } from '../tuning';
 
@@ -74,48 +76,94 @@ export function prizeOf(entry: GuideEntry): { blocks: number; gold: number } {
 }
 
 
-/** The props part of the contents, kept for the dressing it was read from (props are many; see() is often). */
-let propsFor: { dressing: DressingPlan; owner: Owner; props: Set<string> } | null = null;
+/** (Platform 33) A district's buildings by their role, read once and kept with it (@/resolve/parts). */
+const byRole = keptBy((part: ShapePlan): ReadonlyMap<string, readonly Structure[]> => {
+  const out = new Map<string, Structure[]>();
+  part.roles.forEach((r, id) => {
+    const s = part.structures.get(id);
+    if (!s) return;
+    const list = out.get(r.role);
+    if (list) list.push(s);
+    else out.set(r.role, [s]);
+  });
+  return out;
+});
+
+/** What a district's dressing proves, and in which columns each thing that proves it stands. */
+interface Placed {
+  /** The proofs (one or two: `rule`, `rule|type`) of each kind of thing, and a cell for every column one stands in. */
+  things: readonly { proofs: readonly string[]; at: readonly CellKey[] }[];
+  /** The columns they lie in, ends in. */
+  box: readonly [number, number, number, number];
+}
+
+/** Every thing of a dressing with its place (one that cannot be placed counts nowhere). */
+function placedIn(dressing: DressingPlan, shapeSockets: readonly { id: string; cell: CellKey }[], structures: ShapePlan['structures']): Placed {
+  const sockets = socketCells(dressing, shapeSockets);
+  const things = new Map<string, { proofs: readonly string[]; at: Map<number, CellKey> }>();
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  const put = (lead: string, rule: string, type: string | null, at: CellKey | null): void => {
+    if (at === null) return;
+    const x = keyX(at), z = keyZ(at), one = lead + rule, two = type === null ? one : `${one}|${type}`;
+    let t = things.get(two);
+    if (!t) things.set(two, (t = { proofs: type === null ? [one] : [one, two], at: new Map() }));
+    t.at.set(x | (z << 10), at);
+    x0 = Math.min(x0, x);
+    z0 = Math.min(z0, z);
+    x1 = Math.max(x1, x);
+    z1 = Math.max(z1, z);
+  };
+  for (const p of dressing.props) put('', p.rule, p.type, placeOf(p.at, sockets));
+  for (const a of dressing.actors) put('actor:', a.rule, a.type, placeOf(a.at, sockets, a.home !== undefined ? (structures.get(a.home)?.cells[0] ?? null) : null));
+  for (const so of dressing.sockets) put('socket:', so.rule, null, so.cell);
+  return { things: [...things.values()].map((t) => ({ proofs: t.proofs, at: [...t.at.values()] })), box: [x0, z0, x1, z1] };
+}
+const placedOf = keptBy((p: DressedPart) => placedIn(p.dressing, p.shape.sockets, p.shape.structures));
+
+/** Those of them on the player's land beside something of the player's. */
+function provenBy(own: Owner, placed: Placed): readonly string[] {
+  if (placed.things.length === 0 || !own.about(...placed.box)) return [];
+  return placed.things.filter((t) => t.at.some((c) => own.near(c))).flatMap((t) => t.proofs);
+}
+
+/** What each district holds of an owner's, kept with the owner (one look's to the next while neither the world nor her light changes). */
+const heldBy = keptBy((own: Owner) => ({
+  roles: keptBy((part: ShapePlan): readonly string[] => [...byRole(part)].filter(([, list]) => list.some((s) => own.mine(s.cells))).map(([role]) => role)),
+  props: keptBy((p: DressedPart): readonly string[] => provenBy(own, placedOf(p))),
+}));
 
 /** What the player's own town contains, for the almanac's proofs. */
 export function playerContents(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null, mine: Mine, owner: Owner | null = null): TownContents {
   // Only the player's own (own.ts): without an owner given, the player's pieces on the player's land.
   const own = owner ?? ownerOf(shape.world, mask, mine, []);
+  const held = heldBy(own);
+  const parts = shapeParts(shape);
   const roles = new Set<string>();
-  // (Platform 33) forEach: a for-of made a pair for every piece of the whole world, every look.
-  shape.roles.forEach((r, id) => {
-    if (roles.has(r.role)) return;
-    const s = shape.structures.get(id);
-    if (s && own.mine(s.cells)) roles.add(r.role);
-  });
+  for (const part of parts) for (const r of held.roles(part)) roles.add(r);
   const autoKinds = new Set<string>();
-  shape.world.blocks.forEach((b, cell) => {
-    if (b.kind !== 'auto' || !own.mine([cell])) return;
+  for (const cell of piecesOf(shape.world).autos) {
+    if (!own.mine([cell])) continue;
     const k = shape.kinds.get(cell);
     if (k) autoKinds.add(k);
-  });
+  }
   let props: Set<string> | null = null;
   if (dressing) {
     // A thing of the dressing counts only where it can be placed, on the player's land, beside the player's own.
-    if (propsFor && propsFor.dressing === dressing && propsFor.owner === own) props = propsFor.props;
-    else {
-      props = new Set();
-      const sockets = socketCells(dressing, shape.sockets);
-      for (const p of dressing.props) {
-        const at = placeOf(p.at, sockets);
-        if (at === null || !own.near(at)) continue;
-        props.add(p.rule);
-        props.add(`${p.rule}|${p.type}`);
+    props = new Set();
+    const now = new Set(parts);
+    const stale: DressedPart[] = [];
+    for (const p of dressingParts(dressing, shape)) {
+      if (now.delete(p.shape)) for (const x of held.props(p)) props.add(x);
+      else stale.push(p);
+    }
+    // Between an edit and its dressing: a district dressed as it was, its sockets where they are now.
+    if (stale.length > 0) {
+      for (const p of stale) {
+        const [x0, z0, x1, z1] = partBox(p.shape);
+        if (!own.about(x0 - 2, z0 - 2, x1 + 2, z1 + 2)) continue;
+        const sockets = [...now].filter((part) => { const b = partBox(part); return b[0] <= x1 && b[2] >= x0 && b[1] <= z1 && b[3] >= z0; }).flatMap((part) => part.sockets);
+        for (const x of provenBy(own, placedIn(p.dressing, sockets, shape.structures))) props.add(x);
       }
-      for (const a of dressing.actors) {
-        const home = a.home !== undefined ? (shape.structures.get(a.home)?.cells[0] ?? null) : null;
-        const at = placeOf(a.at, sockets, home);
-        if (at === null || !own.near(at)) continue;
-        props.add(`actor:${a.rule}`);
-        props.add(`actor:${a.rule}|${a.type}`);
-      }
-      for (const so of dressing.sockets) if (own.near(so.cell)) props.add(`socket:${so.rule}`);
-      propsFor = { dressing, owner: own, props };
     }
   }
   return { roles, autoKinds, props };

@@ -1,35 +1,81 @@
 // The look (see()): what the town is now, read from the world, its shape and dressing, and the light. Every
 // area's standing things are found here in one pass, in a fixed order. Owner: Platform.
 
-import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
+import { type CellKey, key, keyX, keyZ } from '@/core/grid';
 import type { World } from '@/core/world';
-import type { DressingPlan, ShapePlan } from '@/resolve/plan';
-import { ruinedStructures } from '@/resolve/ruins';
+import type { DressingPlan, ShapePlan, Structure, StructureId } from '@/resolve/plan';
+import { keptBy, partBox, shapeParts } from '@/resolve/parts';
 import { householdOf } from '@/rules/life/people.lib';
 import type { LightMask } from '../../light';
 import { findProducers } from '../home/gold';
 import { homesFor } from '../home/staff';
 import { FLAG_TOWN, TIMBER_STAND } from '../tuning';
-import { seeYards } from '../sea/yard';
+import { seeYards, type KeptYard, type SeenYard } from '../sea/yard';
 import { edgesOf, spentIn } from './blocks';
 import type { Ctx } from './context';
-import { isWorlds, ownerOf } from './own';
+import { isWorlds, ownerOf, type Owner } from './own';
+import { piecesOf } from './pieces';
 import { takenOf } from '../places/taken';
 import { wonderSlotOf } from '../lighthouses/goals';
 import { CHART_SIZE, slotBox, slotOf } from '@/world/big/chart';
 
 const GREAT_SLOT = slotOf('great-lighthouse') ?? null;
 
+// (Platform 33) The look is taken after every edit, and every time a district is dressed or let go by distance (two or
+// three times a second under sail): then the world and what is hers are the same as the look before, and every district
+// but one is too. So what a look reads of the world is kept while the world and her land are the same, and what it reads
+// of a district is kept with the district (@/resolve/parts). What is found is the same, look for look.
+
+/** A district's homes, shipyards, town halls and warehouses, in its own order. */
+const buildingsOf = keptBy((part: ShapePlan) => {
+  const houses: Structure[] = [], yards: { st: Structure; slip: boolean }[] = [], halls: Structure[] = [], stores: Structure[] = [];
+  const ways = new Set<StructureId>();
+  for (const ft of part.features) if (ft.type === 'slipway' && ft.variant === 'way') ways.add(ft.structure);
+  part.structures.forEach((st) => {
+    if (st.kind === 'house' && st.cells.length > 0) houses.push(st);
+  });
+  part.roles.forEach((r, id) => {
+    const st = part.structures.get(id);
+    if (!st || st.cells.length === 0) return;
+    if (r.role === 'shipyard') yards.push({ st, slip: ways.has(id) });
+    else if (r.role === 'town-hall') halls.push(st);
+    else if (r.role === 'warehouse') stores.push(st);
+  });
+  return { houses, yards, halls, stores };
+});
+/** An owner's own houses of a district. */
+const ownHouses = keptBy((own: Owner) =>
+  keptBy((part: ShapePlan): readonly Structure[] => {
+    const all = buildingsOf(part).houses;
+    return all.length > 0 && own.about(...partBox(part)) ? all.filter((st) => own.owns(st.cells)) : [];
+  }),
+);
+
+/** What `make` made last, while everything in `of` is what it was then. */
+function whileSame<T>(): (of: readonly unknown[], make: () => T) => T {
+  let was: readonly unknown[] | null = null, v: T;
+  return (of, make) => {
+    if (!was || was.length !== of.length || of.some((x, i) => x !== was![i])) {
+      v = make();
+      was = of;
+    }
+    return v;
+  };
+}
+
 export function installLook(ctx: Ctx): void {
   const s = ctx.s;
   const emit = ctx.emit;
+  const spentWhile = whileSame<ReturnType<typeof spentIn>>(), bridgesWhile = whileSame<Set<number>>(), docksWhile = whileSame<number>(), treesWhile = whileSame<CellKey[]>();
+  let yardsSeen: { of: readonly unknown[]; kept: KeptYard[]; yards: SeenYard[] } | null = null;
   function see(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
     if (s.baseSeq === null) {
       s.baseSeq = w.nextSeq;
       s.naturalEdges = edgesOf(w);
       ctx.natural = new Set(s.naturalEdges);
     }
-    const now = spentIn(w, s, ctx.natural);
+    const laid = `${s.baseSeq}|${s.laid.length}|${s.laid[s.laid.length - 1]?.[1] ?? 0}`;
+    const now = spentWhile([w, ctx.natural, laid], () => spentIn(w, s, ctx.natural));
     // A ruin of the player's that is gone now was erased: its cost is written off, not given back.
     if (ctx.spent)
       for (const [cell, c] of ctx.spent.ruins) {
@@ -38,7 +84,13 @@ export function installLook(ctx: Ctx): void {
       }
     ctx.spent = now;
     ctx.world = w;
-    const ruined = ruinedStructures(shape);
+    const pieces = piecesOf(w);
+    const parts = shapeParts(shape);
+    const ruined = new Set<StructureId>();
+    for (const c of pieces.ruins) {
+      const id = shape.structureAt.get(c);
+      if (id !== undefined) ruined.add(id);
+    }
     // Only the player's own things count (own.ts): the player's pieces, a mended ruin, an ally's town.
     // The same world, light and mends: the same owner (its readings of the dressing are kept).
     const joinedAt = [
@@ -70,7 +122,7 @@ export function installLook(ctx: Ctx): void {
     }
     const own = ctx.owner;
     // Every producer of the player's, and those on clear land: one under mist (a lost light) sleeps, keeping what it had made.
-    const all = findProducers(shape, dressing, null, ruined).filter((p) => own.owns(p.structure !== null ? (shape.structures.get(p.structure)?.cells ?? p.cells) : p.cells));
+    const all = findProducers(shape, dressing, null, ruined, own.owns);
     ctx.found = mask ? all.filter((p) => mask.clear(keyX(p.anchor), keyZ(p.anchor))) : all;
     if (dressing) {
       // What belonged to buildings no longer there is let go (not while the dressing is pending: hives and quays need it).
@@ -81,17 +133,15 @@ export function installLook(ctx: Ctx): void {
     }
     ctx.homes = 0;
     ctx.homesAll = 0;
-    for (const st of shape.structures.values()) {
-      if (st.kind !== 'house' || st.cells.length === 0 || !own.owns(st.cells)) continue;
+    const houses = parts.flatMap(ownHouses(own));
+    for (const st of houses) {
       const n = householdOf(st);
       // Every house of the player's standing, ruins too: a burnt house's people wait for its mend.
       ctx.homesAll += n;
       if (!ruined.has(st.id) && own.clear(st.cells[0]!)) ctx.homes += n;
     }
     // The homes on clear land, with their doors.
-    const awakeHouses = [...shape.structures.values()].filter(
-      (st) => st.kind === 'house' && st.cells.length > 0 && !ruined.has(st.id) && own.mine(st.cells),
-    );
+    const awakeHouses = houses.filter((st) => !ruined.has(st.id) && own.clear(st.cells[0]!));
     ctx.homeList = homesFor(awakeHouses, dressing?.nav ?? null);
     // Stage 4: the player's own towns: the landing, and each town that joined more than FLAG_TOWN.apart columns
     // from every town before it (the Flag that once founded one is cut, Slice 03b). A building belongs to the
@@ -121,46 +171,50 @@ export function installLook(ctx: Ctx): void {
     ctx.houseTown = new Map(awakeHouses.map((h) => [h.id, nearestTown(keyX(h.cells[0]!), keyZ(h.cells[0]!))]));
     ctx.producerTown = new Map(ctx.found.map((p) => [p.key, nearestTown(keyX(p.anchor), keyZ(p.anchor))]));
     // Shipyards (the base game's, recognised as now) and their slips: the way itself (not the side decks).
-    const slips = new Map<number, number>();
-    for (const ft of shape.features) if (ft.type === 'slipway' && ft.variant === 'way') slips.set(ft.structure, (slips.get(ft.structure) ?? 0) + 1);
     ctx.yardList = [];
     const oldYard = new Set<CellKey>();
-    shape.roles.forEach((r, id) => {
-      if (r.role !== 'shipyard' || ruined.has(id)) return;
-      const st = shape.structures.get(id);
-      if (!st || st.cells.length === 0 || !own.mine(st.cells)) return;
-      const anchor = Math.min(...st.cells);
-      // (Sea 24) The base game's yard: a slip and its warehouse, a yard of two tiers (the skiff and the cog).
-      ctx.yardList.push({ key: `yard@${anchor}`, at: anchor, slip: (slips.get(id) ?? 0) > 0 ? 2 : 0 });
-      for (const c of st.cells) oldYard.add(c);
-    });
+    for (const part of parts)
+      for (const { st, slip } of buildingsOf(part).yards) {
+        if (ruined.has(st.id) || !own.mine(st.cells)) continue;
+        const anchor = Math.min(...st.cells);
+        // (Sea 24) The base game's yard: a slip and its warehouse, a yard of two tiers (the skiff and the cog).
+        ctx.yardList.push({ key: `yard@${anchor}`, at: anchor, slip: slip ? 2 : 0 });
+        for (const c of st.cells) oldYard.add(c);
+      }
     // Sea 06: the shipyards of pieces (slip, timber shed, long slip, quay, sail loft set touching), ../sea/yard.ts.
     // Sea 24: grown tier by tier, each with where its next tier goes. Sea 28: kept, once seen, until its slip is taken up.
     if (ctx.isWater) {
       const water = ctx.isWater, ground = ctx.ground;
-      const seen = seeYards(s.sea.yards, w, {
-        water,
-        level: (x, z) => ground?.(x, z) ?? (water(x, z) ? 0 : 1),
-        mine: own.mine,
-        may: (x, z) => !mask || mask.clear(x, z),
-        taken: oldYard,
-      });
-      s.sea.yards = seen.kept;
-      for (const y of seen.yards) ctx.yardList.push({ key: y.key, at: y.at, slip: y.slip, grow: y.grow, pieces: y.pieces });
+      const yards: SeenYard[] = [];
+      const of = [own, water, ground, [...oldYard].join()];
+      if (!yardsSeen || yardsSeen.kept !== s.sea.yards || of.some((x, i) => x !== yardsSeen!.of[i])) {
+        const was = s.sea.yards;
+        const seen = seeYards(was, { blocks: w.blocks, docks: pieces.docks, bases: pieces.bases }, {
+          water,
+          level: (x, z) => ground?.(x, z) ?? (water(x, z) ? 0 : 1),
+          mine: own.mine,
+          may: (x, z) => !mask || mask.clear(x, z),
+          taken: oldYard,
+        });
+        s.sea.yards = seen.kept;
+        // (Kept for the next look only when reading them again would read the same: a yard learns its parts as it is read.)
+        yardsSeen = JSON.stringify(was) === JSON.stringify(seen.kept) ? { of, kept: seen.kept, yards: seen.yards } : null;
+        for (const y of seen.yards) yards.push(y);
+      } else yards.push(...yardsSeen.yards);
+      for (const y of yards) ctx.yardList.push({ key: y.key, at: y.at, slip: y.slip, grow: y.grow, pieces: y.pieces });
     }
     // Bridges: the player's Path, Plaza or Arch over water; a span's squares past six cost gold, taken (or given
     // back) as they are seen.
-    ctx.bridgeSquares = new Set();
-    if (ctx.isWater) {
-      const water = ctx.isWater;
+    ctx.bridgeSquares = bridgesWhile([own, ctx.isWater, laid], () => {
+      const out = new Set<number>(), water = ctx.isWater;
+      if (!water) return out;
       // (Platform 18) Walks over the whole world's pieces as forEach: a for-of made a pair for every piece, every look.
       w.floors.forEach((f, c) => {
-        if ((f === 'path' || f === 'plaza') && water(keyX(c), keyZ(c)) && own.mine([c])) ctx.bridgeSquares.add(ctx.colOf(c));
+        if ((f === 'path' || f === 'plaza') && water(keyX(c), keyZ(c)) && own.mine([c])) out.add(ctx.colOf(c));
       });
-      w.blocks.forEach((b, c) => {
-        if (b.kind === 'arch' && water(keyX(c), keyZ(c)) && !isWorlds(b.seq, s)) ctx.bridgeSquares.add(ctx.colOf(c));
-      });
-    }
+      for (const c of pieces.arches) if (water(keyX(c), keyZ(c)) && !isWorlds(w.blocks.get(c)!.seq, s)) out.add(ctx.colOf(c));
+      return out;
+    });
     if (ctx.bridgeSquares.size > 0) s.bridgeBuilt = true;
     const owed = ctx.bridgeGold(ctx.bridgeSquares);
     if (owed !== s.bridgeCharged) {
@@ -168,33 +222,27 @@ export function installLook(ctx: Ctx): void {
       s.bridgeCharged = owed;
     }
     // (Slice 04) Her Docks cost gold besides their Block (sea/rules.ts `dockCharge`).
-    if (ctx.isWater) {
-      let docks = 0;
-      w.blocks.forEach((b, c) => {
-        if (b.kind === 'dock' && keyY(c) === 0 && !b.ruin && !isWorlds(b.seq, s) && own.mine([c])) docks++;
-      });
-      ctx.dockCharge(docks);
-    }
+    if (ctx.isWater) ctx.dockCharge(docksWhile([own, laid], () => pieces.docks.reduce((n, c) => (!isWorlds(w.blocks.get(c)!.seq, s) && own.mine([c]) ? n + 1 : n), 0)));
     // Trees she may fell: in the light, not part of a producer (an orchard's trees) and not a find's
     // good timber (that is salvage's).
-    const working = new Set<CellKey>();
-    for (const p of all) for (const c of p.cells) working.add(c);
     const timber = [...ctx.findsById.values()].filter((f) => f.kind === 'timber');
-    ctx.trees = [];
-    const trees = ctx.trees;
-    w.blocks.forEach((b, cell) => {
-      if (b.kind !== 'tree' || b.ruin || working.has(cell) || (mask && !mask.clear(keyX(cell), keyZ(cell)))) return;
-      if (timber.some((f) => (keyX(cell) - f.x) ** 2 + (keyZ(cell) - f.z) ** 2 <= TIMBER_STAND ** 2)) return;
-      trees.push(cell);
+    const orchards = all.filter((p) => p.kind === 'orchard');
+    ctx.trees = treesWhile([own, orchards.map((p) => `${p.key}:${p.cells.length}`).join(), timber.map((f) => `${f.x},${f.z}`).join()], () => {
+      const working = new Set<CellKey>();
+      for (const p of all) for (const c of p.cells) working.add(c);
+      return pieces.trees.filter((cell) => {
+        if (working.has(cell) || !own.clear(cell)) return false;
+        return !timber.some((f) => (keyX(cell) - f.x) ** 2 + (keyZ(cell) - f.z) ** 2 <= TIMBER_STAND ** 2);
+      });
     });
     ctx.lastMask = mask;
     ctx.halls = 0;
     ctx.warehouses = 0;
-    shape.roles.forEach((r, id) => {
-      if ((r.role !== 'town-hall' && r.role !== 'warehouse') || ruined.has(id) || !own.mine(shape.structures.get(id)?.cells ?? [])) return;
-      if (r.role === 'town-hall') ctx.halls++;
-      else ctx.warehouses++;
-    });
+    for (const part of parts) {
+      const b = buildingsOf(part);
+      for (const st of b.halls) if (!ruined.has(st.id) && own.mine(st.cells)) ctx.halls++;
+      for (const st of b.stores) if (!ruined.has(st.id) && own.mine(st.cells)) ctx.warehouses++;
+    }
     ctx.seen = true;
     // A raid's ruins all mended answer it.
     ctx.firstHome = awakeHouses[0]?.cells[0] ?? null;

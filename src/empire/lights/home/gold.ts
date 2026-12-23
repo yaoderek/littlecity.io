@@ -26,13 +26,14 @@
 
 import { above, columnIndex, DIR4_NAMES, inColumnBounds, key, keyX, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import type { DressingPlan, ShapePlan, Structure, StructureId } from '@/resolve/plan';
+import { dressingParts, keptBy, shapeParts } from '@/resolve/parts';
 import { ruinedStructures } from '@/resolve/ruins';
 import { housedPeople } from '@/rules/life/people.lib';
 import { landUse } from '@/rules/urban/land-use.fact';
 import { orchards } from '@/rules/urban/orchards.fact';
 import type { LightMask } from '../../light';
 import type { ProducerKind } from '../../lights-api';
-import { groundAt, yardCells } from './ground';
+import { groundAt, yardAt } from './ground';
 import { isWork } from './works';
 import { RATE } from '../tuning';
 
@@ -75,17 +76,56 @@ const BERTH_RULES = new Set(['L38.galleon', 'L39.cog', 'L40.galley']);
 /** Quay berths that earn, at most (the first build's number: a harbour is not a gold mine). */
 const QUAY_BERTHS = 3;
 
-/** The shops that bake: tagged shop:bakery, given a baker by L23, or holding the bread chain's bakery post; (Slice 04e) every Mill house. */
-function bakeriesOf(shape: ShapePlan, dressing: DressingPlan | null): Set<StructureId> {
-  const out = new Set<StructureId>();
-  for (const [id, r] of shape.roles) if ((r.role === 'shop' && shape.tags.get(id)?.has('shop:bakery' as never)) || r.role === 'mill-house') out.add(id);
-  for (const s of dressing?.sockets ?? []) {
-    if (s.structure === undefined || shape.roles.get(s.structure)?.role !== 'shop') continue;
-    const name = s.name ?? '';
-    if ((s.type === 'workplace' && name.startsWith('baker|')) || (s.type === 'errand' && name.startsWith('bread|bakery|'))) out.add(s.structure);
-  }
-  return out;
+/** (Platform 33) What a district's shape has that may make gold, read once and kept with it (@/resolve/parts). */
+interface Makers {
+  /** In the shape's order, with what each is by its shape alone; a shop may prove a bakery by the dressing. */
+  list: readonly { s: Structure; kind: ProducerKind; yard?: CellKey }[];
 }
+const makersOf = keptBy((shape: ShapePlan): Makers => {
+  const piers = new Set<StructureId>();
+  const yards = new Map<StructureId, CellKey>();
+  for (const s of shape.sockets) {
+    if (s.structure === undefined) continue;
+    if (s.type === 'fishing-spot') piers.add(s.structure);
+    else if (s.type === 'work-yard' && !yards.has(s.structure)) yards.set(s.structure, s.cell);
+  }
+  const list: { s: Structure; kind: ProducerKind; yard?: CellKey }[] = [];
+  shape.structures.forEach((s) => {
+    if (s.cells.length === 0) return;
+    const role = shape.roles.get(s.id)?.role as string | undefined;
+    // The shops that bake: tagged shop:bakery; (Slice 04e) every Mill house. (Those the dressing shows: `bakersOf`.)
+    const kind: ProducerKind | undefined =
+      role === 'mill-house' || (role === 'shop' && shape.tags.get(s.id)?.has('shop:bakery' as never)) ? 'bakery'
+      : s.kind === 'stall' ? 'stall'
+      : s.kind === 'windmill' ? 'windmill'
+      : s.kind === 'dock' && piers.has(s.id) ? 'pier'
+      : role ? BY_ROLE[role]
+      : undefined;
+    if (kind) list.push({ s, kind, ...(isWork(kind) && yards.has(s.id) ? { yard: yards.get(s.id)! } : {}) });
+  });
+  return { list };
+});
+
+/** (Platform 33) What a district's dressing has that makes gold, or shows that a shop bakes, read once and kept with it. */
+interface Dressed {
+  /** Structures given a baker by L23, or holding the bread chain's bakery post: a bakery, if a shop. */
+  bakers: readonly StructureId[];
+  hives: readonly CellKey[];
+  berths: readonly { x: number; z: number }[];
+}
+const dressedOf = keptBy((d: DressingPlan): Dressed => {
+  const bakers: StructureId[] = [];
+  for (const s of d.sockets) {
+    if (s.structure === undefined || (s.type !== 'workplace' && s.type !== 'errand')) continue;
+    const name = s.name ?? '';
+    if (name.startsWith(s.type === 'workplace' ? 'baker|' : 'bread|bakery|')) bakers.push(s.structure);
+  }
+  const hives: CellKey[] = [];
+  for (const p of d.props) if (p.type === 'beehive' && 'cell' in p.at) hives.push(p.at.cell);
+  const berths: { x: number; z: number }[] = [];
+  for (const a of d.actors) if (a.type === 'ship-call' && BERTH_RULES.has(a.rule)) berths.push(a.params as { x: number; z: number });
+  return { bakers, hives, berths };
+});
 
 function minCell(cells: readonly CellKey[]): CellKey {
   let m = Infinity;
@@ -94,21 +134,16 @@ function minCell(cells: readonly CellKey[]): CellKey {
 }
 
 /** Where a building's gold is drawn: outside its main door (the first door socket's node). */
-function doorsOf(dressing: DressingPlan | null): Map<StructureId, CellKey> {
-  const out = new Map<StructureId, CellKey>();
-  if (!dressing) return out;
-  const nav = dressing.nav;
-  for (const [s, doors] of nav.doorsOf) {
-    let best: number | undefined;
-    for (const i of doors) {
-      const d = nav.doors[i]!;
-      if (d.node < 0) continue;
-      if (best === undefined || d.main) best = i;
-      if (d.main) break;
-    }
-    if (best !== undefined) out.set(s, nav.nodes[nav.doors[best]!.node]!.cell);
+function doorAt(dressing: DressingPlan | null, s: StructureId): CellKey | undefined {
+  const nav = dressing?.nav;
+  let best: number | undefined;
+  for (const i of nav?.doorsOf.get(s) ?? []) {
+    const d = nav!.doors[i]!;
+    if (d.node < 0) continue;
+    if (best === undefined || d.main) best = i;
+    if (d.main) break;
   }
-  return out;
+  return best === undefined ? undefined : nav!.nodes[nav!.doors[best]!.node]!.cell;
 }
 
 /**
@@ -174,60 +209,58 @@ function ageOf(shape: ShapePlan, cells: readonly CellKey[]): number {
 
 const lit = (mask: LightMask | null, c: CellKey): boolean => !mask || mask.clear(keyX(c), keyZ(c));
 
-/** Every producer of a town that stands sound on clear land. `dressing` may be null (between an edit and its dressing). */
-export function findProducers(shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null, ruined: ReadonlySet<StructureId> = ruinedStructures(shape)): Found[] {
+/**
+ * Every producer of a town that stands sound on clear land. `dressing` may be null (between an edit and its dressing).
+ * `only`: those whose cells it says yes to (the look's: the player's own), asked before anything more is worked out.
+ */
+export function findProducers(
+  shape: ShapePlan,
+  dressing: DressingPlan | null,
+  mask: LightMask | null,
+  ruined: ReadonlySet<StructureId> = ruinedStructures(shape),
+  only?: (cells: readonly CellKey[]) => boolean,
+): Found[] {
   const out: Found[] = [];
-  const door = doorsOf(dressing);
-  const add = (kind: ProducerKind, cells: readonly CellKey[], at: CellKey | undefined, structure: StructureId | null) => {
+  const add = (kind: ProducerKind, cells: readonly CellKey[], at: (() => CellKey | undefined) | null, structure: StructureId | null): Found | null => {
     const anchor = minCell(cells);
-    if (!lit(mask, anchor)) return;
-    out.push({ key: `${kind}@${anchor}`, kind, anchor, at: at ?? anchor, base: RATE[kind], age: ageOf(shape, cells), cells, structure });
+    if (!lit(mask, anchor) || (only && !only(cells))) return null;
+    const f: Found = { key: `${kind}@${anchor}`, kind, anchor, at: at?.() ?? anchor, base: RATE[kind], age: ageOf(shape, cells), cells, structure };
+    out.push(f);
+    return f;
   };
-  const piers = new Set<StructureId>();
-  for (const s of shape.sockets) {
-    if (s.type !== 'fishing-spot' || s.structure === undefined) continue;
-    if (shape.structures.get(s.structure)?.kind === 'dock') piers.add(s.structure);
-  }
-  const bakeries = bakeriesOf(shape, dressing);
+  const dressed = dressing ? dressingParts(dressing, shape).map((p) => dressedOf(p.dressing)) : [];
+  const baking = new Set<StructureId>();
+  for (const d of dressed) for (const id of d.bakers) if (shape.roles.get(id)?.role === 'shop') baking.add(id);
   const land = landOf(shape);
-  for (const s of shape.structures.values()) {
-    if (s.cells.length === 0 || ruined.has(s.id)) continue;
-    if (bakeries.has(s.id)) add('bakery', s.cells, door.get(s.id), s.id);
-    else if (s.kind === 'stall') add('stall', s.cells, stallFront(shape, s), s.id);
-    else if (s.kind === 'windmill') add('windmill', s.cells, door.get(s.id), s.id);
-    else if (piers.has(s.id)) add('pier', s.cells, pierHead(s.cells, land), s.id);
-    else {
-      const role = shape.roles.get(s.id)?.role as string | undefined;
-      const kind = role ? BY_ROLE[role] : undefined;
-      if (!kind) continue;
-      const n = out.length;
-      add(kind, s.cells, door.get(s.id), s.id);
-      if (isWork(kind) && out.length > n) out[n]!.good = groundAt(kind, shape.facts, yardCells(shape, s)).good;
+  for (const part of shapeParts(shape))
+    for (const m of makersOf(part).list) {
+      const s = m.s;
+      if (ruined.has(s.id)) continue;
+      const kind = baking.has(s.id) ? 'bakery' : m.kind;
+      const f = add(kind, s.cells, kind === 'stall' ? () => stallFront(shape, s) : kind === 'pier' ? () => pierHead(s.cells, land) : () => doorAt(dressing, s.id), s.id);
+      if (f && isWork(kind)) f.good = groundAt(kind, shape.facts, yardAt(shape, s, m.yard)).good;
     }
-  }
   for (const o of orchards(shape.facts).list) {
     let hurt = false;
-    for (const t of o.trees) {
-      const st = shape.structureAt.get(t);
-      if (st !== undefined && ruined.has(st)) hurt = true;
-    }
-    if (!hurt) add('orchard', o.trees, undefined, null);
+    if (ruined.size > 0)
+      for (const t of o.trees) {
+        const st = shape.structureAt.get(t);
+        if (st !== undefined && ruined.has(st)) hurt = true;
+      }
+    if (!hurt) add('orchard', o.trees, null, null);
   }
-  for (const f of landUse(shape.facts).fields) if (f.kind === 'paddock' && f.cells.length > 0) add('paddock', f.cells, undefined, null);
-  if (dressing) {
-    const hives = new Set<CellKey>();
-    for (const p of dressing.props) if (p.type === 'beehive' && 'cell' in p.at) hives.add(p.at.cell);
-    for (const c of hives) add('hives', [c], c, null);
-    const berths = new Set<string>();
-    for (const a of dressing.actors) {
-      if (a.type !== 'ship-call' || !BERTH_RULES.has(a.rule) || berths.size >= QUAY_BERTHS) continue;
-      const p = a.params as { x: number; z: number };
+  for (const f of landUse(shape.facts).fields) if (f.kind === 'paddock' && f.cells.length > 0) add('paddock', f.cells, null, null);
+  const hives = new Set<CellKey>();
+  for (const d of dressed) for (const c of d.hives) hives.add(c);
+  for (const c of hives) add('hives', [c], () => c, null);
+  const berths = new Set<string>();
+  for (const d of dressed)
+    for (const p of d.berths) {
       const k = `${p.x},${p.z}`;
-      if (berths.has(k)) continue;
+      if (berths.size >= QUAY_BERTHS || berths.has(k)) continue;
       berths.add(k);
-      add('quay', [key(p.x, 0, p.z)], undefined, null);
+      add('quay', [key(p.x, 0, p.z)], null, null);
     }
-  }
   out.sort((a, b) => a.age - b.age || a.anchor - b.anchor || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
   return out;
 }
