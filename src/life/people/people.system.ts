@@ -51,6 +51,7 @@ import { bikePose, createBikeArt, rollFigure, type BikeArt } from './bike-art';
 import { inBasket, type Bikes } from './bikes';
 import { BIKE } from '@/style/people';
 import { TINY_SIZE, tinyKind } from '../tiny';
+import { Turn } from '../turns';
 import { empireOf } from '../lights/empire'; // a seam: types and a WeakMap only (Free build never sets an empire)
 
 declare module '@/life/api' {
@@ -521,6 +522,9 @@ function hideFigure(d: Drawn): void {
   d.bubble = null;
 }
 
+/** (Platform 33) The people made in a frame. */
+const making = new Turn(3);
+
 function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
   // At the water or the map's edge people climb up into view or step down out of it; elsewhere they fade.
   const edge = p.edgeX !== 0 || p.edgeZ !== 0;
@@ -534,7 +538,16 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
   const wrapped = sky.cold > 0.4 + 0.3 * rand(0, p.id, 'wrap-at') && p.costume === null;
   // Mischief: thrown, and the hat knocked off (it lies on the ground until they pick it up).
   const hatless = p.tumble?.hatless === true;
-  if (d.costume !== p.costume || (d.wrapped ?? false) !== wrapped || (d.hatless ?? false) !== hatless) {
+  const dresses = d.costume !== p.costume || (d.wrapped ?? false) !== wrapped || (d.hatless ?? false) !== hatless;
+  // (Platform 33) Empire: a few of them made a frame (a dozen first seen together, or all in their winter things at once,
+  // took 15 ms and more of one); until then not seen yet, or in what they had on. A raider at once: the raid has just let
+  // go of its own drawing of them.
+  const waits = (dresses || !d.handles) && !p.raider && !making.room();
+  if (waits && !d.handles) {
+    hideFigure(d);
+    return;
+  }
+  if (dresses && !waits) {
     // L57: dressed for the wedding (or back in everyday clothes): drawn afresh.
     d.costume = p.costume;
     d.wrapped = wrapped;
@@ -847,6 +860,7 @@ export default defineSystem<State>({
     markCensusReady(ctx.signals);
   },
   update(state, dt, signals, ctx) {
+    making.begin();
     // Whatever else touches the plan's instances (pop-in, a re-sync), the stand-ins stay hidden.
     for (const h of state.standIns) h.setVisible(false);
     // (Platform 27) Empire: settlers moved in or out since: the crowd chosen again (newcomers come out of their doors).
