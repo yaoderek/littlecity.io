@@ -34,6 +34,8 @@ import { Walker } from '../walker';
 import { drawingOf, lookOf } from './director';
 import type { PieceYardDrawn } from './piece-geo';
 import { shipsOf, type ShipsShow } from './show';
+import { keptBy, shapeParts } from '@/resolve/parts';
+import type { ShapePlan } from '@/resolve/plan';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Seconds the board takes to go up. */
@@ -369,6 +371,9 @@ function stepLaunch(st: State, d: Drawn, l: Launch, dt: number): void {
   }
 }
 
+/** Where a district's docks have a crane of their own, read once and kept with it (Platform 33). */
+const cranesIn = keptBy((part: ShapePlan): readonly string[] => part.features.flatMap((f) => (f.type === 'dock-crane' && f.cell !== undefined ? [`${keyX(f.cell)},${keyZ(f.cell)}`] : [])));
+
 export default defineSystem<State>({
   id: 'lights.piece-yards',
   order: 44,
@@ -379,7 +384,7 @@ export default defineSystem<State>({
   },
   sync(st, next) {
     const cranes = new Set<string>();
-    for (const f of next.shape.features) if (f.type === 'dock-crane' && f.cell !== undefined) cranes.add(`${keyX(f.cell)},${keyZ(f.cell)}`);
+    for (const part of shapeParts(next.shape)) for (const at of cranesIn(part)) cranes.add(at);
     if ([...cranes].join() === [...st.cranes].join()) return;
     st.cranes = cranes;
     // (Drawn again with or without their own crane.)

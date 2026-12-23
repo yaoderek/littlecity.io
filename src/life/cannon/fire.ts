@@ -14,6 +14,7 @@ import { CELL_H, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, SIZE
 import { KINDS } from '@/core/kinds';
 import { positionOf } from '@/core/mat4';
 import { rand } from '@/core/rand';
+import { keptBy, shapeParts, structuresOf } from '@/resolve/parts';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { muzzleFrame } from '@/gen/cannon/draw';
 import { readAim } from '@/rules/roles/cannon-aim';
@@ -36,16 +37,17 @@ function muzzleLocal(elevation?: number): [rise: number, ahead: number] {
   return [y, z];
 }
 
-export function gunsOf(shape: ShapePlan): Gun[] {
+/** Every cannon of a town. (Platform 33: a district's, read once and kept with it.) */
+export const gunsOf = (shape: ShapePlan): readonly Gun[] => shapeParts(shape).flatMap(gunsIn);
+const gunsIn = keptBy((shape: ShapePlan): readonly Gun[] => {
   const out: Gun[] = [];
-  for (const s of shape.structures.values()) {
-    if (s.kind !== 'cannon') continue;
+  for (const s of structuresOf(shape, 'cannon')) {
     const cell = s.cells[0]!;
     const aim = readAim(shape.tags.get(s.id)) ?? 8;
     out.push({ id: s.id, cell, x: keyX(cell) + 0.5, y: keyY(cell) * CELL_H, z: keyZ(cell) + 0.5, rest: (aim * Math.PI) / 8 });
   }
   return out;
-}
+});
 
 export const headingTo = (gun: Gun, x: number, z: number): number => Math.atan2(x - gun.x, -(z - gun.z));
 export const distTo = (gun: Gun, x: number, z: number): number => Math.hypot(x - gun.x, z - gun.z);

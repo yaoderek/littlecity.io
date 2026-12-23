@@ -8,6 +8,7 @@
 //   3. the fallback from its cell and dir (socketFallbackFrame).
 
 import { multiply, type Mat4, type Mat4Like } from '@/core/mat4';
+import { dressingParts, shapeParts } from '@/resolve/parts';
 import type { Actor, DressingPlan, Prop, ShapePlan, Socket } from '@/resolve/plan';
 import type { PartOutput } from './api';
 import { anchorFrame, socketFallbackFrame, type Placement } from './frames';
@@ -24,6 +25,11 @@ export interface Layout {
    * none of them another's anchor): what the others' were worked out to stays.
    */
   change(added: readonly DressingPlan[], dropped: readonly DressingPlan[]): void;
+  /**
+   * (Platform 33) Another town, or the same one edited: as if made afresh for it, with the same anchors. Only the
+   * districts that are not in both are read; what was worked out is forgotten (what was rebuilt may have moved any of it).
+   */
+  again(shape: ShapePlan, dressing: DressingPlan | null): void;
 }
 
 export interface LayoutInput {
@@ -35,26 +41,54 @@ export interface LayoutInput {
   propOutput?(p: Prop, span: number): PartOutput | null;
 }
 
+/** Things by name, of several lists that come and go, each entry the last one's to name it. */
+class Named<T extends { id: string }> {
+  private readonly all = new Map<string, T>();
+  get(id: string): T | undefined {
+    return this.all.get(id);
+  }
+  drop(list: readonly T[]): void {
+    for (const x of list) if (this.all.get(x.id) === x) this.all.delete(x.id);
+  }
+  add(list: readonly T[]): void {
+    for (const x of list) this.all.set(x.id, x);
+  }
+  clear(): void {
+    this.all.clear();
+  }
+}
+/** The lists of `next` in place of those of `was`: only what is not in both is touched. */
+function follow<P, T extends { id: string }>(was: ReadonlySet<P>, next: ReadonlySet<P>, into: Named<T>, of: (p: P) => readonly T[]): void {
+  let same = 0;
+  for (const p of was) if (next.has(p)) same++;
+  if (same === 0) into.clear();
+  else for (const p of was) if (!next.has(p)) into.drop(of(p));
+  for (const p of next) if (same === 0 || !was.has(p)) into.add(of(p));
+}
+
 export function createLayout(input: LayoutInput): Layout {
-  const { shape } = input;
   const anchorOf =
     input.anchors instanceof Map
       ? (id: string): Mat4Like | undefined => (input.anchors as ReadonlyMap<string, Mat4Like>).get(id)
       : (id: string): Mat4Like | undefined => (input.anchors as Record<string, Mat4Like>)[id];
 
-  const sockets = new Map<string, Socket>();
-  for (const s of shape.sockets) sockets.set(s.id, s);
-  const items = new Map<string, Prop | Actor>();
-  const props = new Map<string, Prop>();
-  const add = (dressing: DressingPlan): void => {
-    for (const s of dressing.sockets) sockets.set(s.id, s);
-    for (const p of dressing.props) {
-      items.set(p.id, p);
-      props.set(p.id, p);
-    }
-    for (const a of dressing.actors) items.set(a.id, a);
+  // (The dressing's sockets before the shape's own, should both name one.)
+  const own = new Named<Socket>(), dressed = new Named<Socket>();
+  const items = new Named<Prop | Actor>(), props = new Named<Prop>();
+  let shapes: ReadonlySet<ShapePlan> = new Set(), dressings: ReadonlySet<DressingPlan> = new Set();
+  const dress = (next: ReadonlySet<DressingPlan>): void => {
+    follow(dressings, next, dressed, (d) => d.sockets);
+    follow(dressings, next, props, (d) => d.props);
+    follow(dressings, next, items, (d) => [...d.props, ...d.actors]);
+    dressings = next;
   };
-  if (input.dressing) add(input.dressing);
+  const read = (shape: ShapePlan, dressing: DressingPlan | null): void => {
+    const next = new Set(shapeParts(shape));
+    follow(shapes, next, own, (s) => s.sockets);
+    shapes = next;
+    dress(new Set(dressing ? dressingParts(dressing, shape).map((p) => p.dressing) : []));
+  };
+  read(input.shape, input.dressing);
 
   const socketCache = new Map<string, Mat4 | null>();
   const itemCache = new Map<string, Placement | null>();
@@ -63,7 +97,7 @@ export function createLayout(input: LayoutInput): Layout {
   const socket = (id: string): Mat4 | null => {
     const hit = socketCache.get(id);
     if (hit !== undefined) return hit;
-    const s = sockets.get(id);
+    const s = dressed.get(id) ?? own.get(id);
     let result: Mat4 | null = null;
     if (s && !busy.has(`s:${id}`)) {
       busy.add(`s:${id}`);
@@ -105,25 +139,11 @@ export function createLayout(input: LayoutInput): Layout {
   };
 
   const change = (added: readonly DressingPlan[], dropped: readonly DressingPlan[]): void => {
-    for (const d of dropped) {
-      for (const s of d.sockets) {
-        sockets.delete(s.id);
-        socketCache.delete(s.id);
-      }
-      for (const p of d.props) {
-        items.delete(p.id);
-        props.delete(p.id);
-        itemCache.delete(p.id);
-      }
-      for (const a of d.actors) {
-        items.delete(a.id);
-        itemCache.delete(a.id);
-      }
-    }
-    // (The shape's own sockets stay, should a dropped dressing have named one too.)
-    if (dropped.length > 0) for (const s of shape.sockets) if (!sockets.has(s.id)) sockets.set(s.id, s);
-    for (const d of added) {
-      add(d);
+    const next = new Set(dressings);
+    for (const d of dropped) next.delete(d);
+    for (const d of added) next.add(d);
+    dress(next);
+    for (const d of [...dropped, ...added]) {
       forget(
         d.sockets.map((s) => s.id),
         [...d.props, ...d.actors].map((it) => it.id),
@@ -131,5 +151,11 @@ export function createLayout(input: LayoutInput): Layout {
     }
   };
 
-  return { socket, item, forget, change };
+  const again = (shape: ShapePlan, dressing: DressingPlan | null): void => {
+    read(shape, dressing);
+    socketCache.clear();
+    itemCache.clear();
+  };
+
+  return { socket, item, forget, change, again };
 }

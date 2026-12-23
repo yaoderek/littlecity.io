@@ -372,6 +372,10 @@ if (lightsBoot && mineNow) {
 
 /** (Platform 31) Life's sync after an edit, a few systems a frame (Empire). */
 let editLife: Generator<number, void> | null = null;
+/** (Platform 33) When the first edit came that not all of life knows of yet; 0: all know. */
+let untold = 0;
+/** Edits that keep coming (a fire, a blast's wave, a frame apart) put life off so long (ms), then it is told of all at once. */
+const UNTOLD = 250;
 /**
  * (Platform 33) A newer town to follow: what was still following the last one is left where it is. Life's systems each
  * know the town they were last told of (src/life/runtime.ts), so nobody misses what came between. Only districts she
@@ -398,9 +402,15 @@ const game = createGame(tiered(start), {
     // (Platform 31) Empire: a piece placed is drawn at once and life follows it over the next frames, a few systems a
     // frame (as a district handed on does), not all in the click (its whole sync was a fifth of an edit's freeze).
     leaveFollowing();
-    // (The landing is told now, in the first step: the piece falls from its first frame on.)
-    if (lightsBoot && landed !== null) (editLife = life.syncSteps({ shape, dressing: null })).next();
-    else life.sync({ shape, dressing: null });
+    // (The landing is told now, in the first step: the piece falls from its first frame on. So is mischief: a blast, and
+    // every step of the mending after it, twice a second, told all of life in the frame that worked the town out.)
+    if (lightsBoot && (landed !== null || fromMischief) && !(untold && t - untold > UNTOLD)) {
+      untold ||= t;
+      (editLife = life.syncSteps({ shape, dressing: null })).next();
+    } else {
+      life.sync({ shape, dressing: null });
+      untold = 0;
+    }
     townShown(shape, landed !== null);
     for (const e of landed ? [landed, ...(more ?? [])] : []) {
       if (e.type === 'placeBlock') signals.emit('blockLanded', e.cell);
@@ -1442,6 +1452,7 @@ function frame(now: number): void {
       const step = (): void => {
         for (let r = steps.next(); !r.done; r = steps.next()) if (performance.now() - t0 + (owed += r.value) >= ms) return;
         h.life = null;
+        untold = 0;
       };
       if (h.settled) asSettled(step);
       else step();
@@ -1551,7 +1562,10 @@ function frame(now: number): void {
     let owed = 0;
     while (editLife && performance.now() - from + owed < ms) {
       const step = editLife.next();
-      if (step.done) editLife = null;
+      if (step.done) {
+        editLife = null;
+        untold = 0;
+      }
       else owed += step.value;
     }
   }

@@ -134,8 +134,8 @@ export default defineSystem<State>({
       clear(st);
       st.house = house;
       if (house !== null) {
-        for (const f of shape.features) {
-          if (f.type !== 'window' || f.structure !== house) continue;
+        for (const f of shape.featuresByStructure.get(house) ?? []) {
+          if (f.type !== 'window') continue;
           const pts = paneOf(f.variant);
           if (!pts) continue;
           let y0 = Infinity, y1 = -Infinity;

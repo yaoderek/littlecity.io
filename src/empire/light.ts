@@ -21,7 +21,7 @@ import type { Edit, EditResult, World } from '@/core/world';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { ruinStage } from '@/world/damage';
 import { SLOTS, slotBox } from '@/world/big/chart';
-import { cellsOfKind, ruinedCells } from '@/world/standing';
+import { cellsOfKind, laidCells, ruinedCells } from '@/world/standing';
 import { keptBy, shapeParts } from '@/resolve/parts';
 
 /** How far a small light reaches. */
@@ -455,8 +455,7 @@ export function bridgeColumns(world: World, shape: ShapePlan): [number, number][
     const x = keyX(c), z = keyZ(c);
     if (water(x, z)) cols.set(x | (z << 10), [x, z]);
   }
-  for (const [c, f] of world.floors) {
-    if (f !== 'path' && f !== 'plaza') continue;
+  for (const c of laidCells(world)) {
     const x = keyX(c), z = keyZ(c);
     if (water(x, z)) cols.set(x | (z << 10), [x, z]);
   }

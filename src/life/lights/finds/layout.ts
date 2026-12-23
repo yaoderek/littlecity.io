@@ -12,6 +12,7 @@
 
 import { CELL_H, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
+import { structuresOf } from '@/resolve/parts';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { damagedCells } from '@/resolve/ruins';
 import type { Find } from './finds';
@@ -221,8 +222,7 @@ export const TIMBER_NEAR = 2.6;
 /** The cells of the trees of the good timber's stand still standing. */
 export function timberTrees(shape: ShapePlan, f: Find): CellKey[] {
   const out: CellKey[] = [];
-  for (const s of shape.structures.values()) {
-    if (s.kind !== 'tree') continue;
+  for (const s of structuresOf(shape, 'tree')) {
     const c = s.cells[0]!;
     if (Math.hypot(keyX(c) - f.x, keyZ(c) - f.z) <= TIMBER_NEAR) out.push(c);
   }

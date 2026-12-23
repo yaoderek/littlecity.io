@@ -81,6 +81,13 @@ export function keptWhile<T>(read: (w: World) => T, minds: (w: World, c: CellKey
   };
 }
 
+const laid = (w: World, c: CellKey): boolean => {
+  const f = w.floors.get(c);
+  return f === 'path' || f === 'plaza';
+};
+/** The squares of Path and Plaza, in the order the world holds them. */
+export const laidCells = keptWhile((w): readonly CellKey[] => [...w.floors.keys()].filter((c) => laid(w, c)), laid);
+
 /** How many blocks each column of one world holds, that world's: put right from world to world as they are asked for. */
 let counted: { w: World; n: Uint8Array } | null = null;
 function countsOf(w: World): Uint8Array {

@@ -35,6 +35,7 @@ import { MeshBuilder, parseColor, transformMesh, type MeshData } from '@/gen/mes
 import type { InstanceHandle, LifeStage, Signals, SpawnSpec } from '@/life/api';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, Structure, StructureId } from '@/resolve/plan';
 import { dressingDelta, type DressingDelta } from '@/resolve/dressing-delta';
+import { dressingParts, keptBy, shapeParts, type DressedPart } from '@/resolve/parts';
 import { seasonOf, weatherOf } from '@/life/season';
 import { GRADE, LOOK } from '@/style/look';
 import { WINDMILL } from '@/style/houses';
@@ -1369,6 +1370,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   let dressing: DressingPlan | null = null;
   let layout: Layout | null = null;
+  /** (Platform 33) The layout before this town's, taken up again for it: only the districts that changed are read. */
+  let lastLayout: Layout | null = null;
   const anchorFrames = new Map<string, Mat4Like>();
   let registries: Registries | null = null;
   let seenStyle = styleVersion();
@@ -1578,7 +1581,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     items.clear();
     unseen.clear();
     anchorFrames.clear();
-    layout = null;
+    layout = lastLayout = null;
   };
 
   /**
@@ -2517,91 +2520,66 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const focusLift = (): number => (eyePose ? (eyePose.stream ?? eyeFocus(eyePose.eye, eyePose.yaw))[2] : 0);
   /** The props and actors standing in each chunk (on a structure: the structure's chunk), for the dressing to follow a chunk. */
   type InChunk = { props: Prop[]; actors: Actor[]; sockets: string[] };
-  type ItemIndex = { shape: ShapePlan; dressing: DressingPlan; by: Map<string, InChunk>; sockets: Map<string, Socket> };
-  let itemIndex: ItemIndex | null = null;
   /** The chunk an item stands in (on a structure: the structure's chunk), or a socket. */
-  const chunkOfSocket = (ix: ItemIndex, id: string): string | null => {
-    const so = ix.sockets.get(id);
+  const chunkOfSocket = (sh: ShapePlan, so: Socket | undefined): string | null => {
     if (!so) return null;
-    const st = so.structure !== undefined ? ix.shape.structures.get(so.structure) : undefined;
+    const st = so.structure !== undefined ? sh.structures.get(so.structure) : undefined;
     return st ? structureChunk(st) : chunkKeyOf(keyX(so.cell), keyZ(so.cell));
   };
-  const chunkOfAnchor = (ix: ItemIndex, at: Anchor | null): string | null =>
-    !at ? null : 'socket' in at ? chunkOfSocket(ix, at.socket) : 'cell' in at ? chunkKeyOf(keyX(at.cell), keyZ(at.cell)) : chunkOfSocket(ix, at.from);
+  const chunkOfAnchor = (sh: ShapePlan, sockets: ReadonlyMap<string, Socket>, at: Anchor | null): string | null =>
+    !at ? null : 'cell' in at ? chunkKeyOf(keyX(at.cell), keyZ(at.cell)) : chunkOfSocket(sh, sockets.get('socket' in at ? at.socket : at.from));
   /** (Platform 33) The chunk a line's other end stands in, if another: a line follows whichever of its ends moved. */
-  const otherChunk = (ix: ItemIndex, at: Anchor | null): string | null => {
+  const otherChunk = (sh: ShapePlan, sockets: ReadonlyMap<string, Socket>, at: Anchor | null): string | null => {
     if (!at || !('to' in at)) return null;
-    const c = chunkOfSocket(ix, at.to);
-    return c === chunkOfSocket(ix, at.from) ? null : c;
+    const c = chunkOfSocket(sh, sockets.get(at.to));
+    return c === chunkOfSocket(sh, sockets.get(at.from)) ? null : c;
   };
-  const inChunk = (ix: ItemIndex, c: string): InChunk => {
-    let e = ix.by.get(c);
-    if (!e) ix.by.set(c, (e = { props: [], actors: [], sockets: [] }));
+  const inChunk = (by: Map<string, InChunk>, c: string): InChunk => {
+    let e = by.get(c);
+    if (!e) by.set(c, (e = { props: [], actors: [], sockets: [] }));
     return e;
   };
-  /** Indexes a dressing's (or a district's dressing's) sockets, props and actors by chunk. */
-  const indexItems = (ix: ItemIndex, d: { sockets: readonly Socket[]; props: readonly Prop[]; actors: readonly Actor[] }): void => {
+  /**
+   * (Platform 33) What stands in each chunk, a district at a time and kept with it: every socket, prop and actor of the
+   * world was gone through again after every edit, for the one or two chunks it drew.
+   */
+  const socketChunks = keptBy((part: ShapePlan): ReadonlyMap<string, InChunk> => {
+    const by = new Map<string, InChunk>();
+    for (const so of part.sockets) {
+      const c = chunkOfSocket(part, so);
+      if (c) inChunk(by, c).sockets.push(so.id);
+    }
+    return by;
+  });
+  const itemChunks = keptBy(({ dressing: d, shape: sh }: DressedPart): ReadonlyMap<string, InChunk> => {
+    const by = new Map<string, InChunk>();
+    // (The dressing's own before the shape's, should both name one.)
+    const all = new Map([...sh.sockets, ...d.sockets].map((so) => [so.id, so] as const));
     for (const so of d.sockets) {
-      const c = chunkOfSocket(ix, so.id);
-      if (c) inChunk(ix, c).sockets.push(so.id);
+      const c = chunkOfSocket(sh, so);
+      if (c) inChunk(by, c).sockets.push(so.id);
     }
-    for (const p of d.props) {
-      const c = chunkOfAnchor(ix, p.at), o = otherChunk(ix, p.at);
-      if (c) inChunk(ix, c).props.push(p);
-      if (o) inChunk(ix, o).props.push(p);
-    }
-    for (const ac of d.actors) {
-      const c = chunkOfAnchor(ix, ac.at), o = otherChunk(ix, ac.at);
-      if (c) inChunk(ix, c).actors.push(ac);
-      if (o) inChunk(ix, o).actors.push(ac);
-    }
-  };
+    const put = <T extends Prop | Actor>(it: T, list: (e: InChunk) => T[]): void => {
+      const c = chunkOfAnchor(sh, all, it.at), o = otherChunk(sh, all, it.at);
+      if (c) list(inChunk(by, c)).push(it);
+      if (o) list(inChunk(by, o)).push(it);
+    };
+    for (const it of d.props) put(it, (e) => e.props);
+    for (const it of d.actors) put(it, (e) => e.actors);
+    return by;
+  });
   const itemsIn = (k: string): InChunk | undefined => {
     if (!shape || !dressing) return undefined;
-    if (!itemIndex || itemIndex.shape !== shape || itemIndex.dressing !== dressing) {
-      const sockets = new Map<string, Socket>();
-      for (const so of shape.sockets) sockets.set(so.id, so);
-      for (const so of dressing.sockets) sockets.set(so.id, so);
-      itemIndex = { shape, dressing, by: new Map(), sockets };
-      indexItems(itemIndex, { sockets: [...sockets.values()], props: dressing.props, actors: dressing.actors });
-    }
-    return itemIndex.by.get(k);
-  };
-  /** (Platform 14c) The index follows districts' dressings coming and going, without indexing the rest again. */
-  const changeIndex = (next: DressingPlan, delta: DressingDelta): void => {
-    const ix = itemIndex;
-    if (!ix || ix.shape !== shape || ix.dressing !== delta.from) return;
-    const goneItems = new Set<Prop | Actor>();
-    const goneSockets = new Set<string>();
-    const touched = new Set<string>();
-    for (const d of delta.dropped) {
-      for (const so of d.sockets) {
-        const c = chunkOfSocket(ix, so.id);
-        if (c) touched.add(c);
-        goneSockets.add(so.id);
-      }
-      for (const it of [...d.props, ...d.actors]) {
-        const c = chunkOfAnchor(ix, it.at), o = otherChunk(ix, it.at);
-        if (c) touched.add(c);
-        if (o) touched.add(o);
-        goneItems.add(it);
-      }
-    }
-    for (const c of touched) {
-      const e = ix.by.get(c);
-      if (!e) continue;
-      e.props = e.props.filter((p) => !goneItems.has(p));
-      e.actors = e.actors.filter((a) => !goneItems.has(a));
-      e.sockets = e.sockets.filter((id) => !goneSockets.has(id));
-    }
-    for (const id of goneSockets) ix.sockets.delete(id);
-    // (A socket of the shape's own a dropped dressing named too stays, as itself.)
-    const back = goneSockets.size > 0 ? shape!.sockets.filter((so) => goneSockets.has(so.id)) : [];
-    for (const so of back) ix.sockets.set(so.id, so);
-    indexItems(ix, { sockets: back, props: [], actors: [] });
-    for (const d of delta.added) for (const so of d.sockets) ix.sockets.set(so.id, so);
-    for (const d of delta.added) indexItems(ix, d);
-    ix.dressing = next;
+    const out: InChunk = { props: [], actors: [], sockets: [] };
+    const add = (e: InChunk | undefined): void => {
+      if (!e) return;
+      out.props.push(...e.props);
+      out.actors.push(...e.actors);
+      out.sockets.push(...e.sockets);
+    };
+    for (const p of shapeParts(shape)) add(socketChunks(p).get(k));
+    for (const p of dressingParts(dressing, shape)) add(itemChunks(p).get(k));
+    return out;
   };
   /** A frame's streaming: far chunks sent back, near ones brought in (at once within SNAP after a jump). */
   /**
@@ -2776,9 +2754,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * returned are kept in one standing map (`anchorFrames`) that changes only with what was rebuilt.
    */
   const rebuildLayout = (): void => {
+    lastLayout = layout ?? lastLayout;
     layout = null;
   };
   const getLayout = (): Layout | null => {
+    if (!layout && shape && lastLayout) {
+      layout = lastLayout;
+      layout.again(shape, dressing);
+    }
     if (!layout && shape) layout = createLayout({ shape, dressing, anchors: anchorFrames, propOutput: (p, span) => propOutput(p, 'prop', span) });
     return layout;
   };
@@ -2908,7 +2891,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         actors.push(a);
       }
     }
-    changeIndex(next, delta);
     dressing = next;
     layout?.change(delta.added, delta.dropped);
     for (const d of delta.dropped) {
