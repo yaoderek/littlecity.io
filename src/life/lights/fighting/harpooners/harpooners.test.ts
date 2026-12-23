@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { rand } from '@/core/rand';
 import { foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
+import { drawnHullOf } from '@/empire/voyage/sailing';
 import { SOLID_TOL } from '@/empire/voyage/solid';
 import { harpoonSea, playWell, SEA, steerTo, type HarpoonSea, type SeaOptions } from './harpooners.sea';
-import harpooners, { HUNT, LANCE, TAKE } from './harpooners.rules';
-import { bandFor, hitsOf } from './band';
+import harpooners, { HOOK, HUNT, LANCE, TAKE } from './harpooners.rules';
+import { bandFor, hitsOf, hullOfKind, sizeFor } from './band';
 
 /** Everything told, in order, while `run` runs. */
 const watch = (s: HarpoonSea) => {
@@ -60,6 +61,19 @@ describe('a real threat, at every strength', () => {
     expect(bandFor(5)).toEqual(['big']);
     expect(bandFor(20)).toEqual(['flagship', 'hunter', 'hunter']);
     expect(hitsOf('big', 6)).toBeGreaterThan(hitsOf('big', 1));
+  });
+});
+
+describe('what comes is bigger than her', () => {
+  it('at every strength, every one of them is longer and broader than the ship she sails', () => {
+    for (const kind of ['first', 'cog', 'frigate', 'galleon'] as const) {
+      const [long, beam] = drawnHullOf(kind);
+      for (const pirate of ['hunter', 'big', 'flagship'] as const) {
+        const d = hullOfKind(pirate, sizeFor(pirate, long));
+        expect(d.long, `${pirate} against ${kind}`).toBeGreaterThan(long * 1.4);
+        expect(d.beam, `${pirate} against ${kind}`).toBeGreaterThan(beam);
+      }
+    }
   });
 });
 
@@ -250,13 +264,34 @@ describe('the winch and the rope', () => {
     expect(w.has('hook')).toBe(true);
     expect(s.deep.hulls).toBe(0);
   });
-  it('sailing hard away slows the winch', () => {
-    const till = (sail: boolean): number => {
-      const s = held(), p = s.h.hunt!.pirates[0]!, from = s.played(), away = (Math.atan2(-(s.boat.x - p.x), -(s.boat.z - p.z)) * 180) / Math.PI;
-      Object.assign(s.boat, { heading: away });
-      s.run(40, () => sail && steerTo(s, away), () => p.phase === 'hook');
-      return s.played() - from;
-    };
-    expect(till(true)).toBeGreaterThan(till(false) * 2);
+  it('from the bite to alongside: about nine seconds if she lies there, twelve to sixteen if she sails hard away', () => {
+    for (const f of [{ kind: 'cog' as const }, { kind: 'frigate' as const, up: UP }]) {
+      const till = (sail: boolean): number => {
+        const s = harpoonSea({ ...f, prep: 'near', bag: {} });
+        const mine = () => s.h.hunt?.pirates.find((p) => p.lances.some((l) => l.phase === 'held'));
+        s.run(60, undefined, () => !!mine());
+        const p = mine()!, from = s.played();
+        s.run(40, () => sail && steerTo(s, (Math.atan2(-(s.boat.x - p.x), -(s.boat.z - p.z)) * 180) / Math.PI), () => p.phase === 'hook');
+        expect(p.phase).toBe('hook');
+        expect(s.deep.hulls).toBe(0);
+        return s.played() - from;
+      };
+      const idle = till(false), fought = till(true);
+      expect(idle, f.kind).toBeGreaterThan(7);
+      expect(idle, f.kind).toBeLessThan(11);
+      expect(fought, f.kind).toBeGreaterThan(12);
+      expect(fought, f.kind).toBeLessThan(17);
+    }
+  });
+  it('boarded, they lie alongside while they carry the gold off, then make off with it', () => {
+    const s = harpoonSea({ kind: 'cog', prep: 'drag', bag: {} }), w = watch(s);
+    s.run(40, w.look, () => w.has('boarded'));
+    const p = s.h.hunt!.pirates.find((q) => q.hook)!, from = s.played();
+    expect(p.hook!.robbed).toBe(true);
+    expect(s.h.holdsHer).toBe(true);
+    s.run(10, undefined, () => !p.hook);
+    expect(s.played() - from).toBeGreaterThan(HOOK.back - 0.3);
+    expect(s.played() - from).toBeLessThan(HOOK.back + 1);
+    expect(s.h.holdsHer).toBe(false);
   });
 });

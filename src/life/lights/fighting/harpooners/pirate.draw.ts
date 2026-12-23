@@ -35,6 +35,8 @@ export interface PirateLook {
   id: string;
   i: number;
   kind: PirateKind;
+  /** Against the frigate drawn at 1. */
+  size: number;
   x: number;
   z: number;
   heading: number;
@@ -82,8 +84,8 @@ export class PirateDrawing {
     this.yaw = Math.atan2(fx, fz);
     this.x = p.x;
     this.z = p.z;
-    this.k = KINDS[p.kind].scale;
-    this.dims = hullOfKind(p.kind);
+    this.k = p.size;
+    this.dims = hullOfKind(p.kind, p.size);
   }
 
   /** A point of its own frame, in the world. */

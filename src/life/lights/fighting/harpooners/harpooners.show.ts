@@ -139,7 +139,7 @@ const inShip = (s: Afloat, along: number, across: number): { x: number; z: numbe
 function lookOf(p: Readonly<Pirate>, st: State, hunt: Readonly<Hunt>, far: number): PirateLook {
   const hooked = p.hook ? shipBy(st, p.hook.on, hunt) : null;
   return {
-    id: p.id, i: p.i, kind: p.kind, x: p.x, z: p.z, heading: p.heading, way: p.way, sunk: p.phase === 'sunk', moored: p.phase === 'lair',
+    id: p.id, i: p.i, kind: p.kind, size: p.size, x: p.x, z: p.z, heading: p.heading, way: p.way, sunk: p.phase === 'sunk', moored: p.phase === 'lair',
     winchBroken: p.winch.broken, winds: p.winds, far,
     hook: p.hook && hooked ? { x: hooked.x, z: hooked.z, gone: Math.min(1, p.pt / HOOK.board) } : null,
     guns: p.lances.map((l) => {
@@ -505,7 +505,7 @@ export default defineSystem<State>({
     }
     for (const g of h.guards()) {
       if (far(g.x, g.z) > NEAR) continue;
-      pirate({ id: `guard-${g.ship}`, i: g.ship % 3, kind: g.kind, x: g.x, z: g.z, heading: g.heading, way: 0, sunk: false, moored: true, winchBroken: false, winds: 0, guns: [], hook: null, far: far(g.x, g.z) });
+      pirate({ id: `guard-${g.ship}`, i: g.ship % 3, kind: g.kind, size: g.size, x: g.x, z: g.z, heading: g.heading, way: 0, sunk: false, moored: true, winchBroken: false, winds: 0, guns: [], hook: null, far: far(g.x, g.z) });
     }
     for (const [id, d] of st.pirates) {
       if (live.has(id)) continue;
