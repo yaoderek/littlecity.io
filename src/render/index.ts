@@ -73,6 +73,7 @@ import { firstCorner } from './first-corner';
 import { GroundPatch, texelsOf } from './ground-patch';
 import { PoolMesh } from './poolmesh';
 import { createPrecip } from './precip';
+import { createFirstDraws, type FirstDraw, type FirstDraws } from './first-draws';
 import { stillScene } from './still-scene';
 import { blendField, exploredInto, frontAt, maskChange, mistField, mistFieldPatch, revealOf, seenPatch, SEEN_EASE, type MistLight, type Reveal } from './mist';
 import type { PieceMaker } from './pieces';
@@ -160,6 +161,8 @@ const FIT_STILL_MS = 3000;
 const FIT_SHARE = 0.03;
 /** Longest the loader waits for a big map's first dressing to come (ms). */
 const FIRST_WAIT_MS = 2000;
+/** (Platform 33) The loader waits no longer than this for what is drawn once ahead of its time (./first-draws.ts): the rest follows, a frame each. */
+const FIRST_DRAWS_MS = 5000;
 
 export type { CameraPose, Ghost, Ray, TownView, ViewOptions, ViewStats, EyePose, MistMask } from './api';
 export { overrideRegistries, registriesFor } from './registries';
@@ -586,6 +589,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uniforms: surfaceUniforms,
     side: THREE.BackSide,
   });
+  // (Platform 33) ... and without it from the start where the shell knows no opening will be told.
+  if (seaDepthOn && opts.storm === false) for (const m of [surfaceMaterial, bareMaterial, moverMaterial]) m.defines = withStorm(m.defines as Defines, false);
   let bareOn = false;
   let groundBare = 0;
   const overlayMaterial = new THREE.RawShaderMaterial({
@@ -3180,7 +3185,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * and none looks different (nothing told, nothing drawn). Both twins are kept (`keep`), so a change either way later
    * finds its program built. Where programs cannot be built in the background the storm's code stays in, as before.
    */
-  let stormCode = seaDepthOn;
+  let stormCode = seaDepthOn && opts.storm !== false;
   const stormKept = new Map<THREE.RawShaderMaterial, { calm: THREE.RawShaderMaterial; stormy: THREE.RawShaderMaterial }>();
   const stormMaterials = (): THREE.RawShaderMaterial[] => [surfaceMaterial, bareMaterial, moverMaterial, ...(persp ? [persp.surface, persp.bare, persp.movers] : [])];
   const keepStorm = (m: THREE.RawShaderMaterial): { calm: THREE.RawShaderMaterial; stormy: THREE.RawShaderMaterial } => {
@@ -3216,6 +3221,59 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       m.needsUpdate = true;
     }
   }
+
+  /** (Platform 33) What is drawn once behind the loader (./first-draws.ts), and until when the loader waits for it. */
+  let firsts: FirstDraws | null = null;
+  let firstsTill = 0;
+  /** Asked for, and not begun: the page's shaders are not what they will be until the mist is laid. */
+  let firstsAsked: { hover: boolean } | null = null;
+  /** A triangle of nothing laid out as the pools' geometry is, to be drawn with any of the town's materials. */
+  let speck: PoolMesh | null = null;
+  const firstList = (hover: boolean): FirstDraw[] => {
+    if (!speck) {
+      speck = new PoolMesh(surfaceMaterial, overlayMaterial, false, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null);
+      speck.pool.put('speck', 0, new MeshBuilder({ ink: 'ghost' }).box([0, 0, 0], [0.01, 0.01, 0.01]).build(), 0);
+      speck.sync();
+    }
+    const small = townTarget(4, 4, THREE.UnsignedIntType).draw, eyed = townTarget(4, 4, revz ? THREE.FloatType : THREE.UnsignedIntType).draw;
+    const town = (m: THREE.Material): THREE.Scene => stillScene().add(speck!.addView(m));
+    const out: FirstDraw[] = [];
+    const add = (name: string, drawn: THREE.Scene, target: THREE.WebGLRenderTarget | null, atEyeToo = false): void => void out.push({ name, scene: drawn, camera: atEyeToo ? perspCamera : camera, target, ...(atEyeToo && revz ? { reversed: true } : {}) });
+    const page = (name: string, m: THREE.Material): void => add(name, stillScene().add(screenMesh(m)), null);
+    const eyes = perspMaterials();
+    // The builder's own that a first frame may not hold (nothing of the kind in sight), and its twins without the storm.
+    if (stormCode) for (const m of stormMaterials()) if (m !== bareMaterial && m !== eyes.bare) add('calm', town(keepStorm(m).calm), m === eyes.surface || m === eyes.movers ? eyed : small, m === eyes.surface || m === eyes.movers);
+    add('caps', town(capMaterial), small);
+    add('beams', town(overlayMaterial), null);
+    // The eye's: the helm and the survey.
+    add('eye sky', stillScene().add(screenMesh(eyes.sky)), eyed, true);
+    add('eye town', town(eyes.surface), eyed, true);
+    add('eye movers', town(eyes.movers), eyed, true);
+    add('eye caps', town(eyes.cap), eyed, true);
+    if (mistTex && mistBlocks) for (const d of mistBlocks.passes(true)) out.push({ name: 'eye mist', camera: postCamera, ...d });
+    page('eye page', eyes.composite);
+    add('eye beams', town(eyes.overlay), null, true);
+    if (bareOn) add('eye bare', town(eyes.bare), eyed, true);
+    // The page a step of the sharpness up and down from here (three keeps a material's programs by its defines, so
+    // these are the very ones a step finds).
+    for (const at of [level - 1, level + 1]) {
+      const q = levels[at];
+      if (!q || q.rough || (q.halfInk === halfInk && q.superSample > 1 === superSample > 1)) continue;
+      const d = pageDefines({ halfInk: q.halfInk, fine: q.superSample > 1, mist: mistTex !== null, big: bigWorld, blocks: blocksMist });
+      page('next page', post(d));
+      page('next eye page', post(atEye(d, revz)));
+    }
+    // Rain and snow, from above and at the eye (one shader for both).
+    for (const m of precip.materials(atEye({}, revz))) add('rain', stillScene().add(new THREE.Mesh(precip.few, m)), null, m !== precip.materials()[0]);
+    // The piece in hand, for a pointer that hovers.
+    if (hover) {
+      const g = new THREE.WebGLRenderTarget(4, 4, { count: 2, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, generateMipmaps: false, depthBuffer: true, stencilBuffer: false, colorSpace: THREE.NoColorSpace });
+      g.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+      add('piece', town(ghostMaterial), g);
+      page('piece page', ghostComposite);
+    }
+    return out;
+  };
 
   let drawCalls = 0;
   let triangles = 0;
@@ -3442,6 +3500,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       renderer.setRenderTarget(was);
       return eyeReady;
     },
+    drawAhead(o) {
+      // (Where a shader cannot be linked in the background, and where the packed target has its own order of things
+      // (Windows: `starting`), as before.)
+      if (!firsts && !packed && buildsAhead) firstsAsked = o;
+    },
     prepareGhost() {
       if (ghostPrepared) return;
       ghostPrepared = true;
@@ -3649,12 +3712,19 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Platform 14b) ... and the first build no longer than that again: in a busy scene (the guns scenes) what
       // comes into view kept it going, and the loader stood over her play. The rest is drawn a few ms a frame.
       if (firstBuild === 'building' && now - firstAsked >= 2 * FIRST_WAIT_MS) firstBuild = 'done';
-      const yes = starting === null && firstBuild !== 'building';
+      // (Platform 33) ... and for what is drawn once before it is needed: each of these stood the game still later on.
+      if ((firsts || firstsAsked) && !firstsTill) firstsTill = now + FIRST_DRAWS_MS;
+      const yes = starting === null && firstBuild !== 'building' && ((!firstsAsked && (!firsts || firsts.done())) || now > firstsTill);
       // (Once the shell has been told so, the loader is gone: a first dressing after that builds whole, as it is seen.)
       if (yes) shownYet = true;
       return yes;
     },
     render(signals: Signals) {
+      if (firstsAsked && mistTex) {
+        firsts = createFirstDraws(renderer);
+        firsts.add(firstList(firstsAsked.hover));
+        firstsAsked = null;
+      }
       // Packed: nothing is drawn, and nothing waited for, until the first frame's shaders are built.
       if (!shadersReady()) return;
       // (Sea 26, Platform 28) The helm chart's picture read back, if the card is done with it: first, before this frame draws.
@@ -4122,7 +4192,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
             // is compiled, and one made for the frame's own target was made again at the first M (25 to 60 ms).
             const was = renderer.getRenderTarget();
             renderer.setRenderTarget(null);
-            void renderer.compileAsync(wm.pass.scene, wm.pass.camera).catch(() => undefined);
+            if (firsts) {
+              // (Platform 33) And drawn once, with its marks, under a frame's own picture (./first-draws.ts).
+              const marks = (mapMarks ??= createMapMarks());
+              firsts.add([{ name: 'map', scene: wm.pass.scene, camera: wm.pass.camera, target: null }, { name: 'marks', scene: marks.scene, camera: marks.camera, target: null }]);
+            } else void renderer.compileAsync(wm.pass.scene, wm.pass.camera).catch(() => undefined);
             renderer.setRenderTarget(was);
           }
         }
@@ -4177,6 +4251,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         drawGround();
         mark('ground');
       }
+      // (Platform 33) The next of what is drawn once ahead of its time: under this frame's own picture.
+      if (firsts && !firsts.done()) firsts.step();
       surfaceUniforms.uSlab.value = TERRAIN.slabRadius;
       const eyeCamera = lens ? perspCamera : camera;
       // (Platform 33) From here the pools draw only what this eye sees (./cull.ts); the grounding picture above is of everything.

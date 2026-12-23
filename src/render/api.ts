@@ -134,6 +134,8 @@ export interface ViewOptions {
   pixelRatio?: number;
   /** Keep the drawing buffer readable (screenshots, postcard export). Default false. */
   preserveDrawingBuffer?: boolean;
+  /** Added by Platform 33 (Empire). False: the opening's storm is not told in this visit, so its code is left out of the sea from the start. */
+  storm?: boolean;
   /**
    * Added by Look (Stage 1). Where the ink lines are computed: 'full' at the
    * canvas resolution, 'half' at half of it (softer lines, far cheaper; the
@@ -222,6 +224,12 @@ export interface TownView {
    * does not stall a frame. Call when the page is idle; harmless twice.
    */
   prepareGhost?(): void;
+  /**
+   * Added by Platform 33 (Empire). What later first shows itself in the middle of play (the helm's eye, the piece in hand,
+   * the map, rain, a step of the sharpness) is drawn once behind the loader, which waits for it (`started`): the first
+   * drawing of a shader stops the picture for 60 to 400 ms (src/render/first-draws.ts). Call before the first frame.
+   */
+  drawAhead?(o: { /** The pointer hovers: the piece in hand is shown under it. */ hover: boolean }): void;
   /**
    * False while the first frame is still waiting for its shaders to be built (Windows: seconds, in the
    * background): render draws nothing until then. Absent or true: what render drew is on screen.

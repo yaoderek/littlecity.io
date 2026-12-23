@@ -60,6 +60,9 @@ export interface Precip {
    */
   perspective(defines: Record<string, number> | null): void;
   readonly scene: THREE.Scene;
+  /** (Platform 33) What it is drawn with from above, and at the eye with these defines; and a triangle to draw with them ahead of time (./first-draws.ts). */
+  materials(defines?: Record<string, number>): THREE.Material[];
+  readonly few: THREE.BufferGeometry;
   /** Particles shown this frame (for the benchmark). */
   readonly shown: number;
   dispose(): void;
@@ -147,8 +150,20 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
   const drift = { rain: [0, 0], snow: [0, 0] };
   let shown = 0;
 
+  /** (Platform 33) A triangle of it, to draw it once ahead of its time (./first-draws.ts). */
+  const few = new THREE.BufferGeometry();
+  few.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 1));
+  few.boundingSphere = geometry.boundingSphere;
+
   return {
     scene,
+    few,
+    materials(defines) {
+      if (!defines) return [rain.material];
+      this.perspective(defines);
+      this.perspective(null);
+      return [rain.material, rain.twin!];
+    },
     get shown() {
       return shown;
     },

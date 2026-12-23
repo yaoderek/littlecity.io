@@ -267,6 +267,8 @@ const drawParam = params.get('draw');
 const view = createTownView(canvas, {
   ink: inkParam === 'full' || inkParam === 'half' ? inkParam : 'auto',
   ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
+  // (Platform 33) No opening, no storm in the sea's shaders.
+  ...(lightsBoot && !lightsBoot.fresh ? { storm: false } : {}),
 });
 startMark('view');
 // (Platform 31) In the Empire, life too small to be seen at this zoom sleeps hidden (src/life/tiny.ts).
@@ -1563,6 +1565,8 @@ function frame(now: number): void {
   census('notes');
   requestAnimationFrame(frame);
 }
+// (Platform 33) Empire: the helm, the piece in hand, the map, the rain are drawn once behind the loader.
+if (lightsBoot) view.drawAhead?.({ hover: matchMedia('(hover: hover)').matches });
 requestAnimationFrame(frame);
 // The Lights, until the Light owner's mask exists: ?size=256&mist=1 lays the mist over the one world with a
 // stand-in light (clear within 30 columns of the view's first middle), for looking at it.

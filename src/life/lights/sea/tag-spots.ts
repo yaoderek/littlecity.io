@@ -41,32 +41,50 @@ export function outline(pts: readonly Pt[]): Pt[] {
   return lo.slice(0, -1).concat(hi.slice(0, -1));
 }
 
+/**
+ * (Platform 33) An outline as `depthIn` asks of it: along each of its ways (across, down, and square to each side) how
+ * far it reaches. Worked out once an outline, not once for every spot tried: hundreds a frame, for each ship in sight.
+ */
+interface Reach { ways: Float64Array; n: number }
+const reaches = new WeakMap<readonly Pt[], Reach>();
+function reachOf(poly: readonly Pt[]): Reach {
+  const had = reaches.get(poly);
+  if (had) return had;
+  const ways = new Float64Array((poly.length + 2) * 4);
+  let n = 0;
+  const way = (ax: number, ay: number): void => {
+    let p0 = Infinity, p1 = -Infinity;
+    for (const p of poly) {
+      const d = p[0] * ax + p[1] * ay;
+      if (d < p0) p0 = d;
+      if (d > p1) p1 = d;
+    }
+    ways.set([ax, ay, p0, p1], 4 * n++);
+  };
+  way(1, 0);
+  way(0, 1);
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i]!, c = poly[(i + 1) % poly.length]!;
+    const ex = c[0] - a[0], ey = c[1] - a[1], len = Math.hypot(ex, ey);
+    if (len > 1e-6) way(-ey / len, ex / len);
+  }
+  const r = { ways, n };
+  reaches.set(poly, r);
+  return r;
+}
+
 /** How deep a box lies in a convex outline (pixels; 0: clear). */
 export function depthIn(b: Box, poly: readonly Pt[]): number {
   if (poly.length < 3) return 0;
-  const corners: Pt[] = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]];
+  const { ways, n } = reachOf(poly);
   let least = Infinity;
-  const axes: Pt[] = [[1, 0], [0, 1]];
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i]!, c = poly[(i + 1) % poly.length]!;
-    const ex = c[0] - a[0], ey = c[1] - a[1], n = Math.hypot(ex, ey);
-    if (n > 1e-6) axes.push([-ey / n, ex / n]);
-  }
-  for (const [ax, ay] of axes) {
-    let p0 = Infinity, p1 = -Infinity, q0 = Infinity, q1 = -Infinity;
-    for (const [x, y] of poly) {
-      const d = x * ax + y * ay;
-      p0 = Math.min(p0, d);
-      p1 = Math.max(p1, d);
-    }
-    for (const [x, y] of corners) {
-      const d = x * ax + y * ay;
-      q0 = Math.min(q0, d);
-      q1 = Math.max(q1, d);
-    }
-    const over = Math.min(p1, q1) - Math.max(p0, q0);
+  for (let i = 0; i < n * 4; i += 4) {
+    const ax = ways[i]!, ay = ways[i + 1]!, p0 = ways[i + 2]!, p1 = ways[i + 3]!;
+    // (The box's own reach along the way: at the corner each side of the way points to.)
+    const q0 = (ax < 0 ? b.x1 : b.x0) * ax + (ay < 0 ? b.y1 : b.y0) * ay, q1 = (ax < 0 ? b.x0 : b.x1) * ax + (ay < 0 ? b.y0 : b.y1) * ay;
+    const over = (p1 < q1 ? p1 : q1) - (p0 > q0 ? p0 : q0);
     if (over <= 0) return 0;
-    least = Math.min(least, over);
+    if (over < least) least = over;
   }
   return least;
 }
@@ -97,6 +115,9 @@ export function overAt(sx: number, sy: number, tall: number, s: Spot, above: num
   return { x0: mid - 12, x1: mid + 12, y0: top - above, y1: top };
 }
 
+/** What a spot costs with nothing in its way: no spot costs less. */
+const bareCost = (s: Spot): number => s.lift + Math.abs(s.fly) * 0.35 + Math.abs(s.lean) * 0.5;
+
 /** How bad a spot is: anything under it counts far more than a longer stalk or a step aside. */
 export function costOf(sx: number, sy: number, wide: number, tall: number, s: Spot, way: InTheWay, above = 0): number {
   let over = 0;
@@ -120,8 +141,12 @@ export function costOf(sx: number, sy: number, wide: number, tall: number, s: Sp
   return over * 100 + crossed * 2000 + stalk * 10 + s.lift + Math.abs(s.fly) * 0.35 + Math.abs(s.lean) * 0.5;
 }
 
+/** (Platform 33) The spots for a width, kept: the same few tags ask every frame. */
+const tried = new Map<string, readonly Spot[]>();
 /** The spots tried for a tag `wide` across: low and straight over the crate first, then aside and up. */
-export function spotsFor(wide: number, longest = STALK): Spot[] {
+export function spotsFor(wide: number, longest = STALK): readonly Spot[] {
+  const key = `${wide}|${longest}`, had = tried.get(key);
+  if (had) return had;
   const out: Spot[] = [];
   const slack = Math.max(0, wide / 2 - END);
   for (let lift = 8; lift <= longest; lift += 4) {
@@ -133,6 +158,8 @@ export function spotsFor(wide: number, longest = STALK): Spot[] {
       if (fly > 0) out.push({ fly: -fly, lift, lean: -lean });
     }
   }
+  if (tried.size > 64) tried.clear();
+  tried.set(key, out);
   return out;
 }
 
@@ -149,6 +176,8 @@ export function spotFor(sx: number, sy: number, wide: number, tall: number, all:
   if (last && lastCost < 100) return last;
   let best: Spot = { fly: 0, lift: 8, lean: 0 }, cost = Infinity;
   for (const s of spotsFor(wide)) {
+    // (Platform 33) One that would cost as much with nothing in its way is not looked at.
+    if (bareCost(s) >= cost) continue;
     const c = costOf(sx, sy, wide, tall, s, way, above);
     if (c < cost) {
       cost = c;
@@ -158,7 +187,7 @@ export function spotFor(sx: number, sy: number, wide: number, tall: number, all:
   // (Sea 16j) Nothing clear within the short stalk: a longer one, so the text never covers a hull, a beacon or a roof.
   if (cost >= 100)
     for (const s of spotsFor(wide, STALK_FAR)) {
-      if (Math.hypot(s.lean, s.lift) <= STALK + 0.5) continue;
+      if (bareCost(s) >= cost || Math.hypot(s.lean, s.lift) <= STALK + 0.5) continue;
       const c = costOf(sx, sy, wide, tall, s, way, above);
       if (c < cost) {
         cost = c;
