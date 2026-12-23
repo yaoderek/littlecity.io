@@ -141,6 +141,9 @@ export const HAND_ON_EVERY = 400;
 let shapeCalls = 0;
 /** Districts whose shape was worked out so far, in all (districts-far.test.ts). */
 export const districtsShaped = (): number => shapeCalls;
+let walks = 0;
+/** (Platform 33) How often the whole world was gone through to divide it, in all (districts-far.test.ts). */
+export const worldsWalked = (): number => walks;
 /** Dressings handed on only because districts came near (no new shape): their things were always there. */
 const byDistance = new WeakSet<DressingPlan>();
 /** This dressing only adds districts she came near, or lets far ones go (nothing was built or changed). */
@@ -477,6 +480,8 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   let waiting = new Map<string, Waiting>();
   /** (Platform 14d) Worked out since the last hand-on, not in the shape yet. */
   let grown: Part[] = [];
+  /** The districts not in the shape: those still to be worked out, and those that are and wait to be handed on. */
+  const waitingNow = (): Map<string, Waiting> => (grown.length ? new Map([...waiting, ...grown.map((p): [string, Waiting] => [p.key, { ...p, steps: null, done: p, rank: p.rank ?? 0 }])]) : waiting);
   /** (Platform 14d) Where to work shapes out round: the focus, when this resolver may leave far ones waiting. */
   const lazyAt = (): { x: number; z: number } | null => {
     const f = focusOf();
@@ -642,6 +647,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       if (!ghost) divided = { world, island, list: few.list, owner: few.owner() };
       return few.parts;
     }
+    walks++;
     const { list, owner } = districtsOf(world, island);
     if (!ghost) divided = { world, island, list, owner };
     const blocks = list.map(() => new Map<CellKey, Block>());
@@ -724,7 +730,9 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   function* previewSteps(world: World, coming = false): Generator<void, ShapePlan> {
     const at = lazyAt(), later: Part[] = [];
     // (Platform 14d) The far districts still waiting are left out of the ghost's shape too (nothing is placed there).
-    const next = partsFor(world, parts, grown, at ? { into: new Map(), had: waiting, at } : undefined, later);
+    // (Those worked out and not yet handed on wait with them, done: given apart, as they were, the quick way through an
+    // edit (fewParts) did not know them, and every square the pointer crossed went through the whole world meanwhile.)
+    const next = partsFor(world, parts, at ? [] : grown, at ? { into: new Map(), had: waitingNow(), at } : undefined, later);
     begun = later;
     yield;
     for (const p of later) while (!stepOn(p)) yield;
@@ -892,7 +900,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       // (Platform 14e) The first update takes what a ready scene's Stage lent: worked out, and waiting.
       const took = shape || lends ? null : borrow(base, opts);
       // (Platform 14d) Those worked out but not yet handed on are as good as the shape's own.
-      const had = new Map([...(took?.waiting ?? []).map((w): [string, Waiting] => [w.key, w]), ...waiting, ...grown.map((p): [string, Waiting] => [p.key, { ...p, steps: null, done: p, rank: p.rank ?? 0 }])]);
+      const had = new Map([...(took?.waiting ?? []).map((w): [string, Waiting] => [w.key, w]), ...waitingNow()]);
       const into = new Map<string, Waiting>();
       const next = partsFor(world, parts, [...previewParts, ...comingParts, ...(took?.parts ?? [])], at ? { into, had, at } : undefined);
       waiting = into;

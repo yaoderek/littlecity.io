@@ -6,7 +6,11 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { keyX, keyZ, setMapSize } from '@/core/grid';
 import { generateOneWorld } from '@/townmaker/oneworld';
-import { createDistrictResolver, districtsOf, districtsShaped, setDressFocus, SHAPE_NEAR } from './districts';
+import { createDistrictResolver, districtsOf, districtsShaped, setDressFocus, SHAPE_NEAR, worldsWalked } from './districts';
+import { shapeParts } from './parts';
+import { layerEdits } from '@/world/over';
+import { applyEdit } from '@/world/world';
+import { randomEdit } from '@/scenario/edits';
 
 afterEach(() => {
   setDressFocus(null);
@@ -106,6 +110,45 @@ describe('far districts worked out after the start', () => {
     expect(r.shape!.world).toBe(next);
     expect(r.shape!.hash).toBe(whole.hash);
   }, 120_000);
+
+  test('a preview while some are worked out and not yet handed on looks at its own district only, and shows the same', () => {
+    setMapSize(512);
+    const ow = generateOneWorld(3, 512);
+    const at = { x: 40, z: 40 };
+    let clock = 0;
+    setDressFocus({ at: () => at, lazyShapes: true, slice: { ms: 20, now: () => clock++ } });
+    layerEdits(true);
+    const r = createDistrictResolver(ow.terrain);
+    r.update(ow.world);
+    r.poll();
+    let looked = 0, held = 0;
+    for (let i = 0; i < 400; i++) {
+      const shaped = districtsShaped(), was = r.shape;
+      r.poll();
+      // (One more is done, and the shape is as it was: it waits to be handed on.)
+      if (districtsShaped() === shaped || r.shape !== was) continue;
+      held++;
+      // (An edit where she is.)
+      let e: ReturnType<typeof randomEdit> = null;
+      for (let k = 0; k < 60 && !e; k++) {
+        const x = randomEdit(ow.world, ow.terrain, 5, i * 60 + k);
+        if (x && 'cell' in x && Math.hypot(keyX(x.cell) - at.x, keyZ(x.cell) - at.z) < 150) e = x;
+      }
+      if (!e) continue;
+      const next = applyEdit(ow.world, ow.terrain, e), before = worldsWalked();
+      const ghost = r.preview(next);
+      if (worldsWalked() === before) looked++;
+      // (A copy was made by no edit: the whole world is gone through for it.)
+      const walked = worldsWalked();
+      // (One held over open water is a district of its own, the last of them the quick way: told by their own hashes.)
+      const hashes = (s: typeof ghost): number[] => shapeParts(s).map((p) => p.hash).sort((a, b) => a - b);
+      expect(hashes(ghost), `${e.type} ${i}`).toEqual(hashes(r.preview({ ...next })));
+      expect(worldsWalked()).toBeGreaterThan(walked);
+    }
+    layerEdits(false);
+    expect(held).toBeGreaterThan(2);
+    expect(looked).toBeGreaterThan(2);
+  }, 60_000);
 
   test('far districts lent worked out (a ready scene) wait too, and come in with the first polls at no cost', () => {
     setMapSize(512);
