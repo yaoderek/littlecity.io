@@ -625,8 +625,8 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
     return out;
   };
 
-  /** Ends a visit (the ship is out beyond the edge, or gone in a puff): its pieces go; goods stay. */
-  const finish = (ship: Ship): void => {
+  /** What there is of her is put away: she is not in the picture any more. */
+  const strip = (ship: Ship): void => {
     ship.body?.release();
     ship.body = null;
     ship.crew?.release();
@@ -640,6 +640,10 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
     ship.escort = null;
     ship.tug?.release();
     ship.tug = null;
+  };
+  /** Ends a visit (the ship is out beyond the edge, or gone in a puff): its pieces go; goods stay. */
+  const finish = (ship: Ship): void => {
+    strip(ship);
     ship.held = false;
     ship.voyage = null;
     ship.visits++;
@@ -720,29 +724,39 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
    * window was 40 to 60 ms in one frame), with what its berth's turn needs once it is known. Meanwhile no other
    * visit begins. On the island it is worked out whole, as before (`begin`).
    */
-  let coming: { ship: Ship; k: string; steps: Generator<void, Voyage | null>; fits: Ship[]; total: number } | null = null;
-  /** Her visit begins on the way in planned (`begin`, or `coming` once worked out): false if it cannot now. */
+  let coming: { ship: Ship; k: string; steps: Generator<void, Voyage | null>; fits: Ship[]; total: number; outfit: Generator<void, void> | null } | null = null;
+  /** Her visit begins on the way in planned (`begin`): false if it cannot now. */
   const beginWith = (ship: Ship, v: Voyage | null): boolean => {
+    if (!mayBegin(ship, v)) return false;
+    runToEnd(outfit(ship, v));
+    return true;
+  };
+  const mayBegin = (ship: Ship, v: Voyage | null): v is Voyage => {
     // No way in, or another ship is under way across it: it waits offshore, out of sight beyond the edge.
     if (!v || lanesCross(ship, v, 0)) return false;
     // (Empire: nor while a ship of the player's lies at its berth.)
     if (hersAt(stage, { ...ship.mooring, stern: ship.hull.stern, bow: ship.hull.bow, halfBeam: ship.hull.halfBeam })) return false;
     // In a window on a big map, its way starts out at sea, not beyond the map's wall: it waits while that is in view.
     const p0 = pathAt(v.path, 0);
-    if (windowOf(ship) && !outOfSight(p0.x, p0.z)) return false;
+    return !windowOf(ship) || outOfSight(p0.x, p0.z);
+  };
+  /** (Platform 33) Her hull, what sails with her, her crew, each in a frame of its own (17 ms together the first time), then she sets out. */
+  function* outfit(ship: Ship, v: Voyage): Generator<void, void> {
+    ship.body = new ShipBody(stage, ship.kind, ship.look, HIDDEN, 1);
+    yield;
+    ship.escort = new Escort(stage, seed, ship.id);
+    yield;
+    steamer(ship);
+    aboard(ship);
+    yield;
     ship.voyage = v;
     ship.s = 0;
     ship.speed = SHIPS.sailSpeed * 0.8;
     ship.cameFrom = v.edge.side;
     const p = pathAt(v.path, 0);
     ship.pose = { x: p.x, z: p.z, yaw: p.yaw };
-    ship.body = new ShipBody(stage, ship.kind, ship.look, HIDDEN, 1);
-    ship.escort = new Escort(stage, seed, ship.id);
-    steamer(ship);
-    aboard(ship);
     setPhase(ship, 'arriving');
-    return true;
-  };
+  }
 
   /** Lies at the berth right away (a town opened with a ship in). */
   const moorNow = (ship: Ship, into: number): void => {
@@ -1365,6 +1379,9 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
       if (!changed) return;
       checkPiles(nextShape);
       if (seaSame) return;
+      // (Platform 33) A way in worked out on the water as it was: begun again on what it is now.
+      if (coming?.outfit) strip(coming.ship);
+      coming = null;
       // ── the town changed: check every ship under it ──
       for (const ship of ships) {
         if (ship.phase === 'idle' || !ship.body) continue;
@@ -1450,8 +1467,13 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
         // (Platform 23) A way in being worked out: a step of it, and no other visit begins meanwhile.
         const c = coming;
         const turn = turns.get(c.k);
-        if (!shape || !turn || !ships.includes(c.ship) || c.ship.orphan || c.ship.phase !== 'idle') coming = null;
-        else {
+        if (!shape || !turn || !ships.includes(c.ship) || c.ship.orphan || c.ship.phase !== 'idle') {
+          if (c.outfit && c.ship.phase === 'idle') strip(c.ship);
+          coming = null;
+        } else if (c.outfit) {
+          started++;
+          if (c.outfit.next().done) coming = null;
+        } else {
           started++;
           const s = planned(c.ship, () => {
             let at = c.steps.next();
@@ -1459,8 +1481,10 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
             return at;
           });
           if (s.done) {
-            coming = null;
-            turnDone(c.k, turn, c.ship, c.fits, c.total, beginWith(c.ship, s.value));
+            const v = s.value, came = mayBegin(c.ship, v);
+            c.outfit = came ? outfit(c.ship, v) : null;
+            if (!came) coming = null;
+            turnDone(c.k, turn, c.ship, c.fits, c.total, came);
           }
         }
       }
@@ -1492,7 +1516,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
         if (windowOf(chosen)) {
           // (Platform 23) A big map: its way in a step an update (`coming`), its turn ended once known.
           const field = fieldFor(chosen);
-          coming = { ship: chosen, k, steps: arrivalSteps(field, chosen.hull, chosen.mooring, SHIPS.edgeIn, SEA_MARGIN, r(chosen, 'entry')), fits, total };
+          coming = { ship: chosen, k, steps: arrivalSteps(field, chosen.hull, chosen.mooring, SHIPS.edgeIn, SEA_MARGIN, r(chosen, 'entry')), fits, total, outfit: null };
           started++;
           continue;
         }
@@ -1507,6 +1531,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
           if (ship.phase === 'leaving' && ship.voyage && ship.voyage.path.length - ship.s <= 1e-6) finish(ship);
           continue;
         }
+        if (coming?.outfit && coming.ship === ship) continue;
         stepShip(ship, dt, signals);
         if (ship.body && ship.phase !== 'idle') {
           news.ships.push({ x: ship.pose.x, z: ship.pose.z, yaw: ship.pose.yaw, stern: ship.hull.stern, bow: ship.hull.bow, halfBeam: ship.hull.halfBeam, speed: ship.phase === 'arriving' || ship.phase === 'leaving' ? ship.speed : 0 });
