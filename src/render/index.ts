@@ -2907,27 +2907,30 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * were keeps whatever pose and visibility life gave it.
    */
   const syncDressing = (next: DressingPlan, onlyMoved = false, only?: { props: readonly Prop[]; actors: readonly Actor[] }): void => {
-    const seen = new Set<string>();
-    const live = new Set<string>();
+    // (What is here, and what of the parts is still in use: only a sync of everything asks.)
+    const seen = only ? null : new Set<string>(), live = only ? null : new Set<string>();
     const where = getLayout()!;
     const visit = (item: Prop | Actor, category: 'prop' | 'actor'): void => {
-      seen.add(item.id);
+      seen?.add(item.id);
       const placed = where.item(item.id);
       const span = placed?.span ?? 0;
       const base = placed?.frame ?? identity();
-      const out = `${category}:${item.id}:${item.hash}:${span.toFixed(3)}`;
-      live.add(out);
+      const hash = item.hash * 31 + Math.round(span * 1000);
       let it = items.get(item.id);
       if (!it) {
         const mover = category === 'actor';
         const slot = slots.alloc(mover);
-        const entry: DrawnItem = { hash: NaN, drawn: false, mover, slot, base, handle: null as unknown as InstanceHandle, out };
+        const entry: DrawnItem = { hash: NaN, drawn: false, mover, slot, base, handle: null as unknown as InstanceHandle, out: '' };
         entry.handle = itemHandle(item.id, entry);
         items.set(item.id, (it = entry));
       }
-      if (only && it.out !== out) partOutputs.delete(it.out);
-      it.out = out;
-      const hash = item.hash * 31 + Math.round(span * 1000);
+      // (Platform 33: a district dressed anew has a thousand things that are as they were: their keys are not written out again.)
+      if (!only || it.hash !== hash) {
+        const out = `${category}:${item.id}:${item.hash}:${span.toFixed(3)}`;
+        live?.add(out);
+        if (only && it.out !== out) partOutputs.delete(it.out);
+        it.out = out;
+      }
       const same = it.hash === hash && sameKeys(it.base, base);
       if (it.hash !== hash) {
         it.hash = hash;
@@ -2944,7 +2947,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const p of only?.props ?? next.props) visit(p, 'prop');
     for (const a of only?.actors ?? next.actors) visit(a, 'actor');
     // (Only some of them: the rest stand as they were.)
-    if (only) return;
+    if (!seen || !live) return;
     for (const [id, it] of items) {
       if (seen.has(id)) continue;
       removeItem(id, it);

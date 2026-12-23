@@ -92,15 +92,16 @@ export function createLayout(input: LayoutInput): Layout {
 
   const socketCache = new Map<string, Mat4 | null>();
   const itemCache = new Map<string, Placement | null>();
-  const busy = new Set<string>();
+  /** Those being worked out now (a socket on a prop at that socket: neither has a place). */
+  const socketsOn = new Set<string>(), itemsOn = new Set<string>();
 
   const socket = (id: string): Mat4 | null => {
     const hit = socketCache.get(id);
     if (hit !== undefined) return hit;
     const s = dressed.get(id) ?? own.get(id);
     let result: Mat4 | null = null;
-    if (s && !busy.has(`s:${id}`)) {
-      busy.add(`s:${id}`);
+    if (s && !socketsOn.has(id)) {
+      socketsOn.add(id);
       const fromGenerator = anchorOf(id);
       if (fromGenerator) {
         result = Array.from(fromGenerator);
@@ -113,7 +114,7 @@ export function createLayout(input: LayoutInput): Layout {
         }
         result ??= socketFallbackFrame(s);
       }
-      busy.delete(`s:${id}`);
+      socketsOn.delete(id);
     }
     socketCache.set(id, result);
     return result;
@@ -124,10 +125,10 @@ export function createLayout(input: LayoutInput): Layout {
     if (hit !== undefined) return hit;
     const it = items.get(id);
     let result: Placement | null = null;
-    if (it && it.at && !busy.has(`i:${id}`)) {
-      busy.add(`i:${id}`);
+    if (it && it.at && !itemsOn.has(id)) {
+      itemsOn.add(id);
       result = anchorFrame(it.at, socket);
-      busy.delete(`i:${id}`);
+      itemsOn.delete(id);
     }
     itemCache.set(id, result);
     return result;
