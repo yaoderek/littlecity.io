@@ -99,8 +99,12 @@ const ARCS = {
 } as const;
 type ArcKind = keyof typeof ARCS;
 
-/** The whale: how often in the deep, how far off, its size (the drawing is 4.4 long). */
-export const WHALE = { first: 3, again: [90, 180], near: 8, far: 13, show: 10.5, breach: 0.35, size: 1.6, pace: 0.9 } as const;
+/**
+ * The whale: how often in the deep, how far off, its size (the drawing is 4.4 long). A sight, not company: the first
+ * after a good minute of deep water each time the town is opened (it was 3 s), and `clear` columns or more off the line
+ * she is sailing, so she never runs over it.
+ */
+export const WHALE = { first: [50, 110], again: [200, 380], near: 11, far: 16, clear: 6, show: 10.5, breach: 0.35, size: 1.6, pace: 0.9 } as const;
 /** Flying fish: how often under way, how many. */
 export const FLYERS = { first: 6, again: [28, 64], n: [2, 3], way: 1.2 } as const;
 /** (Sea 31) A pod is this many dolphins (Life 01: three to five), its pool of drawings the most of them. */
@@ -427,11 +431,12 @@ function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number
   const [fx, fz] = forward(b.yaw);
   for (let i = 0; i < 12; i++) {
     const side = rand(st.seed, 'sealife', 'whale-side', st.whales, i) < 0.5 ? -1 : 1;
-    const ang = side * (0.2 + rand(st.seed, 'sealife', 'whale-a', st.whales, i) * 0.45);
+    const ang = side * (0.2 + rand(st.seed, 'sealife', 'whale-a', st.whales, i) * 0.6);
     const dist = WHALE.near + rand(st.seed, 'sealife', 'whale-d', st.whales, i) * (WHALE.far - WHALE.near);
     const c = Math.cos(ang), s = Math.sin(ang);
     const dx = fx * c + fz * s, dz = -fx * s + fz * c;
     const x = b.x + dx * dist, z = b.z + dz * dist;
+    if (dist * Math.abs(Math.sin(ang)) < WHALE.clear) continue; // too near the line she is sailing
     if (!w.water(x, z) || w.band(x, z) !== 'deep' || !w.open(x, z, 4)) continue;
     // It swims across her sight, so she sees it side on (its long back, a breach's whole length), the way that takes
     // it further from where she will be: never under her.
@@ -663,7 +668,7 @@ export default defineSystem<State>({
       whale: null,
       whaleH: null,
       whaleWait: 0,
-      whaleDue: WHALE.first,
+      whaleDue: -1,
       whales: 0,
       flyers: [],
       flyWait: 0,
@@ -726,9 +731,10 @@ export default defineSystem<State>({
     drawPod(st, w, b, t, dt, pods?.rush ?? 0);
     // The whale.
     if (!st.whale) {
+      if (st.whaleDue < 0) st.whaleDue = between(st.seed, WHALE.first, 'whale-first', 0);
       if (w.band(b.x, b.z) === 'deep') st.whaleWait += dt;
       if (soon.has('whale') || soon.has('breach')) st.whaleWait = st.whaleDue = 1;
-      if (!quiet) st.whaleWait = 0;
+      else if (!quiet || seaOf(st.stage)?.fighting) st.whaleWait = Math.min(st.whaleWait, st.whaleDue - 10); // none comes up in a fight, nor the moment it ends
       if (st.whaleWait >= st.whaleDue) {
         st.whaleWait = 0;
         const breach = soon.delete('breach');

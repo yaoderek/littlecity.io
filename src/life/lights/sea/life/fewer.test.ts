@@ -40,7 +40,9 @@ test('half as many of every animal, half as often; the floes as they were', () =
   rows.push(`whale   every ${mean([45, 90])} s -> ${mean(WHALE.again)} s of deep water`);
   rows.push(`flyers  every ${mean([14, 32])} s -> ${mean(FLYERS.again)} s under way; ${mean([4, 6])} -> ${mean(FLYERS.n)} fish`);
   expect(mean(POD.again)).toBe(2 * 75);
-  expect(mean(WHALE.again)).toBe(2 * 67.5);
+  // (2026-12-24: whales rarer again, and none in her first minute: they came up beside her every time the town was opened.)
+  expect(mean(WHALE.again)).toBeGreaterThanOrEqual(4 * 67.5);
+  expect(WHALE.first[0]).toBeGreaterThanOrEqual(45);
   expect(mean(FLYERS.again)).toBe(2 * 23);
   expect(mean(POD_N) / 4).toBeLessThan(0.65);
   expect(mean(FLYERS.n)).toBe(5 / 2);
