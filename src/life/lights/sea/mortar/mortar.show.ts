@@ -54,8 +54,8 @@ interface State {
   warmed: boolean;
 }
 
-/** The small nuke where a shell came down (`y`: what stood there, or the sea). */
-function smallNuke(st: State, f: ShellFall, e: Partial<Pick<Empire, 'foes'>>): void {
+/** The small nuke where a shell came down (`y`: what stood there, or the sea). (Sea 43) A fire ship goes up in it too. */
+export function smallNuke(st: { fx: Fx; stage: LifeStage }, f: Pick<ShellFall, 'x' | 'y' | 'z' | 'foes'>, e: Partial<Pick<Empire, 'foes'>>): void {
   const fx = st.fx, x = f.x, z = f.z, y = f.y ?? SEA_Y;
   // (Fighting 23) Into the sea it is no fireball: a great burst of water, a ring of spray round it, white mist.
   if (f.y === undefined) return waterBurst(st, f, e);
@@ -109,7 +109,7 @@ function smallNuke(st: State, f: ShellFall, e: Partial<Pick<Empire, 'foes'>>): v
 
 /** (Fighting 23) A shell into the sea: a tall column of water, a ring of splashes thrown out round it, the shock ring
  * racing over the water, white spray settling; every hull struck shows the hit. */
-function waterBurst(st: State, f: ShellFall, e: Partial<Pick<Empire, 'foes'>>): void {
+function waterBurst(st: { fx: Fx; stage: LifeStage }, f: Pick<ShellFall, 'x' | 'z' | 'foes'>, e: Partial<Pick<Empire, 'foes'>>): void {
   const fx = st.fx, x = f.x, z = f.z;
   splashAt(fx, st.stage, x, z, 3.2);
   for (let i = 0; i < ARCS; i++) {

@@ -14,6 +14,7 @@
 // Its bag (`state.content.wreckage`): the wreckage afloat (where, since when, what it is worth) and a counter for
 // its ids. What was taken is kept a few seconds for the drawing, not saved.
 
+import { boatOf } from '@/empire/lights/sea/boats';
 import { key } from '@/core/grid';
 import { foesOf, prizesOf, shipsSeen } from '@/empire/lights/fighting/foes';
 import type { Ctx } from '@/empire/lights/shared/context';
@@ -198,9 +199,11 @@ export default defineRules<WreckageBag, Wreckage>({
             const by = ships.find((o) => Math.hypot(o.x - w.x, o.z - w.z) <= WRECK.pick);
             if (by) {
               const at = key(Math.max(0, Math.floor(w.x)), 0, Math.max(0, Math.floor(w.z)));
-              if (w.gold > 0) ctx.payGold(w.gold, at, 'salvage');
-              if (w.blocks > 0) ctx.addBlocks(w.blocks, at, 'salvage');
-              taken.push({ wreck: w, by: by.key, at: s.played });
+              // (Sea 43) A salvage barge gets more out of it.
+              const n = boatOf(by.craft.kind)?.wreckage ?? 1, got = n > 1 ? { ...w, gold: w.gold * n, blocks: w.blocks * n } : w;
+              if (got.gold > 0) ctx.payGold(got.gold, at, 'salvage');
+              if (got.blocks > 0) ctx.addBlocks(got.blocks, at, 'salvage');
+              taken.push({ wreck: got, by: by.key, at: s.played });
               changed = true;
             } else if (s.played - w.at >= WRECK.floats) changed = true;
             else left.push(w);

@@ -13,19 +13,21 @@
 import { above, columnIndex, DIR4, inColumnBounds, key, keyX, keyZ, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import { wholeCells, wholeFirst, wholeSize } from '@/core/whole';
 import type { Edit, Terrain, World } from '@/core/world';
-import type { WorkKind } from '@/empire/lights/home/works';
+import { isWork, type WorkKind } from '@/empire/lights/home/works';
 import { groundAt } from '@/empire/lights/home/ground';
 import { FACE_RISE } from '@/rules/roles/work-yard.lib';
 import type { ShapePlan } from '@/resolve/plan';
 import { applyEdit, canApply } from '@/world/world';
 import { islandOf } from '@/terrain/land';
 import type { Run } from '../../length';
+import { stampBoatyard } from '../boatyard/stamp';
 
 /** Why no works goes here. `rule`: the game's own reason, in `Stamp.refusal`. */
-export type NoWorks = 'flat' | 'room' | 'woods' | 'rock' | 'rule';
+export type NoWorks = 'flat' | 'room' | 'woods' | 'rock' | 'shore' | 'rule';
 
 export interface Stamp extends Run {
-  kind: WorkKind;
+  /** The works, or (Sea 43) the Boatyard (../boatyard/stamp.ts). */
+  kind: WorkKind | 'boatyard';
   /** It stands on its best ground (src/empire/lights/home/ground.ts). */
   good: boolean;
   /** Its smallest square (its producer is known by it: src/empire/lights/home/gold.ts) and the rest, when it fits. */
@@ -53,7 +55,8 @@ const WAYS: Readonly<Record<WorkKind, readonly Dir4[]>> = { sawpit: [1, 0, 3, 2]
  * she turned it; null: whichever way there is room. `kept`: squares nothing is laid on (the landing's fire, a great work's
  * own: ../gate.ts).
  */
-export function stampWorks(kind: WorkKind, at: CellKey, world: World, terrain: Terrain, facts: ShapePlan['facts'], turn: Dir4 | null = null, kept: (c: CellKey) => boolean = () => false): Stamp {
+export function stampWorks(kind: Stamp['kind'], at: CellKey, world: World, terrain: Terrain, facts: ShapePlan['facts'], turn: Dir4 | null = null, kept: (c: CellKey) => boolean = () => false): Stamp {
+  if (!isWork(kind)) return stampBoatyard(at, world, terrain, turn, kept);
   const none = (no: NoWorks, refusal: string | null = null): Stamp => ({ kind, edits: [], world, dir: null, placed: 0, wanted: 1, at, refusal: refusal ?? no, good: false, house: NO_CELL, yard: [], no });
   if (at === NO_CELL) return none('rule');
   const height = islandOf(world, terrain).height;

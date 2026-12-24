@@ -213,6 +213,8 @@ interface Registry {
   gone: ((craft: FoeCraft) => boolean) | null;
   ships: Map<string, () => readonly ShipClaim[]>;
   veils: Map<string, () => readonly Veil[]>;
+  /** (Sea 43) Who says which ships of hers no foe sees (`hideShips`). */
+  hidden?: Map<string, (key: string) => boolean>;
   /** (Platform 25) Each owner's list as it last gave it: the same list given again is one whose foes may be kept. (Platform 33) And what was made of each claim, by its place. */
   lists: Map<string, { list: readonly FoeClaim[]; made: (Made | undefined)[] }>;
   /** (Sea 29) Foes whose sails chain shot tore: their share of pace, and until when. */
@@ -635,10 +637,13 @@ export function claimShips(ctx: Ctx, name: string, list: () => readonly ShipClai
 
 /**
  * Every ship of hers a foe sees now, wherever she is: her ship at the helm first (`helm`), then every claimed one,
- * by owner's name; one entry a craft (the helm's wins). A list that throws or lies gives none.
+ * by owner's name; one entry a craft (the helm's wins). A list that throws or lies gives none. (Sea 43) `all`: those
+ * hidden from every foe too (`hideShips`: under water, on a tug's rope).
  */
-export function shipsSeen(ctx: Ctx): SeenShip[] {
+export function shipsSeen(ctx: Ctx, all = false): SeenShip[] {
   const reg = registryOf(ctx);
+  const hid = !all && reg.hidden?.size ? [...reg.hidden.values()] : null;
+  const unseen = (key: string): boolean => hid !== null && hid.some((f) => f(key));
   const out: SeenShip[] = [];
   const keys = new Set<string>();
   const h = atHelmOf(ctx);
@@ -646,7 +651,7 @@ export function shipsSeen(ctx: Ctx): SeenShip[] {
     const craft = h.craft ?? { kind: 'first', ship: null };
     const key = craftKey(craft);
     keys.add(key);
-    out.push({ craft, key, x: h.x, z: h.z, heading: h.heading, helm: true });
+    if (!unseen(key)) out.push({ craft, key, x: h.x, z: h.z, heading: h.heading, helm: true });
   }
   for (const name of [...reg.ships.keys()].sort()) {
     let list: readonly ShipClaim[];
@@ -661,10 +666,16 @@ export function shipsSeen(ctx: Ctx): SeenShip[] {
       const key = craftKey(craft);
       if (keys.has(key)) continue;
       keys.add(key);
+      if (unseen(key)) continue;
       out.push({ craft, key, x: c.x, z: c.z, heading: finite(c.heading, 0), helm: false });
     }
   }
   return out;
+}
+
+/** (Sea 43) A rules says which of her ships (by `craftKey`) no foe sees now; a second of one name replaces the first. */
+export function hideShips(ctx: Ctx, name: string, hid: (key: string) => boolean): void {
+  (registryOf(ctx).hidden ??= new Map()).set(name, hid);
 }
 
 /** A rules (the fog power) claims its veils, asked whenever wanted; a second claim of one name replaces the first. */

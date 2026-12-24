@@ -46,6 +46,7 @@ import type { Mat4, Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { stick } from '@/parts/actors/boats/hull';
+import { BOAT_HULLS, type BoatHull } from '@/parts/actors/ships/boats';
 import { rigOf, type ShipKind } from '@/parts/actors/ships/rig';
 import type { ActorOf, DressingPlan, ShapePlan } from '@/resolve/plan';
 import { findBerths, hullSize, planningField, planningMask, SEA_MARGIN, type Berth } from '@/rules/life/berths.fact';
@@ -209,9 +210,11 @@ const NEAR = 0.1;
 export const HARBOUR_WINDOW = 96;
 /** Radians a second a ship swings at the quay. */
 const SWING_RATE = 0.085;
+/** (Sea 43) The same for each of the Boatyard's boats: Empire's only, they never call at a town. */
+const hers = <T>(v: T): Record<BoatHull, T> => Object.fromEntries(BOAT_HULLS.map((k) => [k, v])) as Record<BoatHull, T>;
 /** How often each kind is chosen when it fits (the biggest most often). */
-const WEIGHT: Record<ShipKind, () => number> = { galleon: () => 5, galley: () => 3, cog: () => 2, barge: () => 0, freighter: () => PORT.freighterWeight, pathfinder: () => 0, frigate: () => 0, ironclad: () => 0, bellship: () => 0, isleship: () => 0, greenship: () => 0 };
-const STAY: Record<ShipKind, () => number> = { galleon: () => SHIPS.galleonStay, cog: () => SHIPS.cogStay, galley: () => SHIPS.galleyStay, barge: () => 30, freighter: () => PORT.freighterStay, pathfinder: () => 30, frigate: () => 30, ironclad: () => 30, bellship: () => 30, isleship: () => 30, greenship: () => 30 };
+const WEIGHT: Record<ShipKind, () => number> = { galleon: () => 5, galley: () => 3, cog: () => 2, barge: () => 0, freighter: () => PORT.freighterWeight, pathfinder: () => 0, frigate: () => 0, ironclad: () => 0, bellship: () => 0, isleship: () => 0, greenship: () => 0, ...hers(() => 0) };
+const STAY: Record<ShipKind, () => number> = { galleon: () => SHIPS.galleonStay, cog: () => SHIPS.cogStay, galley: () => SHIPS.galleyStay, barge: () => 30, freighter: () => PORT.freighterStay, pathfinder: () => 30, frigate: () => 30, ironclad: () => 30, bellship: () => 30, isleship: () => 30, greenship: () => 30, ...hers(() => 30) };
 const GAP: Record<ShipKind, () => [number, number]> = {
   galleon: () => [SHIPS.galleonGapMin, SHIPS.galleonGapMax],
   cog: () => [SHIPS.cogGapMin, SHIPS.cogGapMax],
@@ -224,9 +227,10 @@ const GAP: Record<ShipKind, () => [number, number]> = {
   bellship: () => [30, 60],
   isleship: () => [30, 60],
   greenship: () => [30, 60],
+  ...hers((): [number, number] => [30, 60]),
 };
-const CREW: Record<ShipKind, number> = { galleon: 3, cog: 2, galley: 2, barge: 1, freighter: 2, pathfinder: 2, frigate: 3, ironclad: 3, bellship: 3, isleship: 2, greenship: 3 };
-const SIZE: Record<ShipKind, number> = { galleon: 0, galley: 1, cog: 2, barge: 3, freighter: -1, pathfinder: 4, frigate: 5, ironclad: 6, bellship: 7, isleship: 8, greenship: 9 };
+const CREW: Record<ShipKind, number> = { galleon: 3, cog: 2, galley: 2, barge: 1, freighter: 2, pathfinder: 2, frigate: 3, ironclad: 3, bellship: 3, isleship: 2, greenship: 3, ...hers(2) };
+const SIZE: Record<ShipKind, number> = { galleon: 0, galley: 1, cog: 2, barge: 3, freighter: -1, pathfinder: 4, frigate: 5, ironclad: 6, bellship: 7, isleship: 8, greenship: 9, ...hers(10) };
 
 /** The berth a call names (the same numbers berths.fact.ts gives it). */
 export function berthOfCall(call: ActorOf<'ship-call'>, berths: readonly Berth[]): Berth | null {

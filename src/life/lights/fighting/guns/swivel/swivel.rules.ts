@@ -7,7 +7,7 @@ import { defineGun } from '../define';
 export default defineGun({
   name: 'swivel',
   price: 120,
-  fits: ['first', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad', 'bellship', 'greenship'],
+  fits: ['first', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad', 'bellship', 'greenship', 'explorer', 'steamer'],
   reach: 6,
   bears: { kind: 'round' },
   lay: 1.0,

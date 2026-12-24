@@ -28,7 +28,9 @@ import { isGift } from '@/empire/lights/sea/gifts';
 import { hyp } from '@/core/hyp';
 import type { ShipKind } from '@/empire/lights-api';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
+import { BOAT_HULLS, BOATS_DRAWN, type BoatHull } from '@/parts/actors/ships/boats';
 import { rigOf } from '@/parts/actors/ships/rig';
+import { isBoat } from '@/empire/lights/sea/boats';
 import { BOATS } from '@/style/boats';
 import { depthIn, SOLID_TOL } from './solid';
 
@@ -92,7 +94,8 @@ export const IRONCLAD_SCALE = 1.42;
 export const GIFT_SCALE = 1.1;
 
 /** The drawing a ship of this kind is built and sails in, and its scale (src/life/lights/ships draws her by it). */
-export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | GiftHull; scale: number } {
+export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | GiftHull | BoatHull; scale: number } {
+  if (isBoat(kind)) return { hull: kind, scale: 1 };
   if (isGift(kind)) return { hull: kind, scale: GIFT_SCALE };
   if (kind === 'pathfinder' || kind === 'frigate') return { hull: kind, scale: 1 };
   if (kind === 'ironclad') return { hull: kind, scale: IRONCLAD_SCALE };
@@ -115,6 +118,7 @@ const PAST_RIG = {
   bellship: GIFTS_DRAWN.bellship.past,
   isleship: GIFTS_DRAWN.isleship.past,
   greenship: GIFTS_DRAWN.greenship.past,
+  ...(Object.fromEntries(BOAT_HULLS.map((k) => [k, BOATS_DRAWN[k].past])) as Record<BoatHull, { stern: number; bow: number; beam: number }>),
 } as const;
 
 /** Her drawn hull, bow and stern along her (+ ahead of where she is drawn from) and its beam, columns at her scale. */
@@ -447,7 +451,12 @@ export interface StepOptions {
   hull?: readonly [length: number, beam: number];
   /** (2026-12-15) She builds a run on a straight course in open water (MOMENTUM): her own ship at the helm only. */
   momentum?: boolean;
+  /** (Sea 43) Wheels or a screw, no sails: no wind to ask, full way at once ahead or astern, and she turns as she lies. */
+  engine?: boolean;
 }
+
+/** (Sea 43) What an engine does: how quickly she gathers and loses way (a second), astern's share of her top, her turn's when still. */
+const ENGINE = { quick: 6, back: 0.85, still: 0.9 } as const;
 
 /** What a tick may ask of where she may lie: land as before, and the other hulls (Sea 14). */
 interface Room {
@@ -550,7 +559,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   const full = (opts.turn ?? HELM.turn) * (boat.turn ?? 1);
   const limit = opts.limit?.(boat.x, boat.z) ?? 0;
   const way = Math.min(1, Math.abs(boat.speed) / Math.max(0.1, base));
-  const least = (full * HELM.minTurn) / HELM.turn;
+  const least = opts.engine ? full * ENGINE.still : (full * HELM.minTurn) / HELM.turn;
   const rate = least + (full - least) * way;
   // A key held hard over while a shore holds her (Sea order 03b): after `SLIDE.patience` seconds of it the slide
   // has her for `SLIDE.carry` seconds, toward the side the key asks first, and then the helm is the key's again.
@@ -627,8 +636,8 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   }
   if (opts.momentum) runOn(boat, steer, base, solid, dt, Math.max(HULL[1], ownB) / 2, limit);
   else if (boat.run) boat.run = 0;
-  const goal = targetSpeed(boat, wind, top);
-  const rateIn = boat.throttle > 0 && goal >= boat.speed ? HELM.accel : boat.throttle < 0 ? HELM.slow : HELM.glide;
+  const goal = opts.engine ? top * Math.max(-ENGINE.back, Math.min(1, boat.throttle)) : targetSpeed(boat, wind, top);
+  const rateIn = opts.engine && boat.throttle !== 0 ? ENGINE.quick : boat.throttle > 0 && goal >= boat.speed ? HELM.accel : boat.throttle < 0 ? HELM.slow : HELM.glide;
   const k = 1 - Math.exp(-rateIn * dt);
   boat.speed += (goal - boat.speed) * k;
   if (boat.speed > stop) boat.speed = Math.max(stop, boat.speed - HELM.brake * 4 * dt);

@@ -9,7 +9,7 @@ import { AT } from '@/life/lights/sea/open-sea.scene';
 import lineup, { type LineupGroup, type LineupMode } from './lineup.rules';
 
 /** Half the line's length (columns) for each group, and the room either side of it. */
-const HALF = { hers: 26, others: 29, all: 53, iron: 17, gifts: 17 } as const;
+const HALF = { hers: 26, others: 29, all: 53, iron: 17, gifts: 17, boats: 14 } as const;
 const FORE_AFT = 5;
 /** (The helm's scene) open water this far either side of the line, for her boat to lie in. */
 const HELM_ROOM = 14;

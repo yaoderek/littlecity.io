@@ -393,7 +393,7 @@ export function createDockUi(o: {
     sayOver(ship, lines.line(`dock.up-${what}` as 'dock.up-guns', { name: dockName(ship), n }), level >= UPGRADE_TOP ? lines.line('dock.up-top') : null, level >= UPGRADE_TOP);
   };
   /** (Sea 24) Her best shipyard's tier (0: none): levels 2 and 3 need a bigger yard (src/empire/lights/sea/upgrades.ts). */
-  const yardTier = (): number => Math.max(0, ...o.empire().yards().map((y) => y.slip));
+  const yardTier = (): number => Math.max(0, ...o.empire().yards().map((y) => y.slip), ...(o.empire().boatyards?.() ?? []).map((y) => y.slip));
   /** (Sea 29) Her number for an upgrade now and at the next level, in words, and its bar. */
   const statLine = (s: DockShip, what: Upgrade, l: Levels, st: ShipStats): HTMLElement => {
     const next = l[what] < UPGRADE_TOP ? { ...l, [what]: l[what] + 1 } : null;

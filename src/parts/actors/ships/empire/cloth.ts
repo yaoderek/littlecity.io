@@ -37,7 +37,7 @@ function markOf(mark: number, nu: number, nv: number): (i: number, j: number) =>
  * Lofts a sheet: `flatAt(u, v)` the cloth laid flat, bellied along `out` by `depth(u, v)`, both faces with soft
  * steepened normals; `colorOf` its cloths; pencil seams down each line of constant u (`seamsAcross` also across).
  */
-function sheet(b: MeshBuilder, nu: number, nv: number, flatAt: (u: number, v: number) => Vec3, out: Vec3, depth: (u: number, v: number) => number, colorOf: (i: number, j: number) => ColorInput, seam: ColorInput, ink: string, sway: (y: number) => number, sewn?: { color: ColorInput; draw: (quad: (pts: readonly (readonly [number, number])[]) => void) => void }): void {
+export function sheet(b: MeshBuilder, nu: number, nv: number, flatAt: (u: number, v: number) => Vec3, out: Vec3, depth: (u: number, v: number) => number, colorOf: (i: number, j: number) => ColorInput, seam: ColorInput, ink: string, sway: (y: number) => number, sewn?: { color: ColorInput; draw: (quad: (pts: readonly (readonly [number, number])[]) => void) => void }): void {
   const at = (u: number, v: number, s: number, lift = 0): Vec3 => {
     const q = flatAt(u, v), d = depth(u, v) + s * (GAP + lift);
     return [q[0] + out[0] * d, q[1] + out[1] * d, q[2] + out[2] * d];

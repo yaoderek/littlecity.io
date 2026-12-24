@@ -19,7 +19,7 @@
 // y = 0 the waterline). Meshes are made when asked for and cached a few at a
 // time (a galleon's full drawing is big; the stages are cheap to cut from it).
 
-import type { Vec3 } from '@/core/mat4';
+import { translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { tube } from '@/parts/ground/kit';
 import { RAMPS } from '@/style/palette';
@@ -29,19 +29,21 @@ import { drawFrigate } from './frigate.part';
 import { drawGalleon } from './galleon.part';
 import { drawHerIronclad } from './ironclad.part';
 import { drawPathfinder } from './pathfinder.part';
+import { BOAT_HULLS, boatLivery, BOATS_DRAWN, isBoatHull, type BoatHull } from './boats';
 import { livery } from './empire/livery';
+import { shipShape } from './hull';
 import { giftLivery, GIFTS_DRAWN, isGiftHull, type GiftHull } from './gifts';
 import { shipPaint } from './paint';
 import { rigOf } from './rig';
 
 /** (Sea 22) The pathfinder and the frigate are Little Empire's own; Free build's yard builds only the first two. */
-export type YardKind = 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | GiftHull;
+export type YardKind = 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | GiftHull | BoatHull;
 
 /** The ink namespace of every stage's drawing (one, so a stage and the next share their surfaces). */
 const INK = 'shipyard-hull';
 
 /** How many ribs each kind is framed with, and how many strakes it is planked in. */
-const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13, pathfinder: 11, frigate: 13, ironclad: 15, bellship: 13, isleship: 11, greenship: 13 };
+const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13, pathfinder: 11, frigate: 13, ironclad: 15, bellship: 13, isleship: 11, greenship: 13, ...(Object.fromEntries(BOAT_HULLS.map((k) => [k, 9])) as Record<BoatHull, number>) };
 const STRAKES = 7;
 /** The paint goes on to these heights (hull frame), one band a step: none, bottom and boot, to the wale, the upper works, all. */
 const PAINT = [-9, 0.08, 0.3, 0.62, 9];
@@ -100,7 +102,8 @@ function full(kind: YardKind, look: number, style = 0): Full {
   const rig = rigOf(kind, look);
   // (Look 02) A ship of hers on the Empire's slip is painted as she will sail: the Empire's style, her livery.
   const liv = style ? livery(style) : null;
-  if (kind === 'ironclad') drawHerIronclad(b, rig);
+  if (isBoatHull(kind)) BOATS_DRAWN[kind].draw(b, rig, boatLivery(kind));
+  else if (kind === 'ironclad') drawHerIronclad(b, rig);
   else if (isGiftHull(kind)) GIFTS_DRAWN[kind].draw(b, rig, giftLivery(kind));
   else if (liv) {
     if (kind === 'cog') drawCog(b, rig, liv, true);
@@ -117,6 +120,7 @@ function full(kind: YardKind, look: number, style = 0): Full {
   if (kind === 'ironclad') for (let i = 0; i < 2; i++) rigNames.push(`funnel-foot${i}`, `funnel${i}`, `funnel-band${i}`, `funnel-ring${i}`, `funnel-top${i}`, `steam-pipe${i}`, `funnel-stays${i}`);
   if (isGiftHull(kind)) rigNames.push(...(GIFTS_DRAWN[kind].lastUp ?? []));
   for (let i = 0; i < 3; i++) rigNames.push(`mast${i}`, `mast${i}-top`, `lantern${i}-iron`, `lantern${i}-glow`);
+  if (isBoatHull(kind)) rigNames.push(...(BOATS_DRAWN[kind].lastUp ?? []));
   f = { mesh: b.build(), skin, rig: new Set(rigNames.map((n) => b.inkOf(n))) };
   // Only the last two kinds and looks asked for are kept: a yard builds one ship at a time (two on a desktop).
   if (fulls.size >= 2) fulls.delete(fulls.keys().next().value!);
@@ -128,9 +132,15 @@ function full(kind: YardKind, look: number, style = 0): Full {
 function frame(kind: YardKind, look: number, ribs: number, keel: boolean): MeshData {
   const b = new MeshBuilder({ ink: INK });
   const rig = rigOf(kind, look);
-  const h = rig.hull;
+  // (Sea 43) A boat of two hulls: each framed on its own cradle.
+  const h = rig.twin ? shipShape(rig.spec) : rig.hull;
   const ts = h.spec.stations;
   const foot = cradleFoot(kind);
+  const each = (draw: () => void): void => {
+    if (!rig.twin) return draw();
+    for (const s of [1, -1]) b.at(translation(s * rig.twin, 0, 0), draw);
+  };
+  each(() => {
   // ── the cradle: blocks under the keel down to the ways, and the two sliding ways along it ──
   b.with({ color: RAMPS.wood[7]!, ink: 'cradle' }, () => {
     for (const t of [0.12, 0.3, 0.48, 0.66, 0.84]) {
@@ -140,7 +150,7 @@ function frame(kind: YardKind, look: number, ribs: number, keel: boolean): MeshD
     const z0 = h.z(0.06, 0), z1 = h.z(0.92, 0);
     for (const x of [-SHIPYARD.wayApart, SHIPYARD.wayApart]) b.box([x - 0.07, foot, z0], [x + 0.07, foot + 0.035, z1]);
   });
-  if (!keel) return b.build();
+    if (!keel) return;
   // ── the keel, and the posts at either end ──
   b.with({ color: kind === 'ironclad' ? IRON_RIB : RAMPS.wood[3]!, ink: 'keel' }, () => {
     const along: Vec3[] = ts.map((t) => [0, -h.keel(t) + 0.03, h.z(t, -h.keel(t))]);
@@ -169,6 +179,7 @@ function frame(kind: YardKind, look: number, ribs: number, keel: boolean): MeshD
       const right = side(1), left = side(-1).reverse();
       tube(b, [...right, [0, bottom + 0.02, h.z(t, bottom)], ...left], 0.026, { seg: 4, capStart: true, capEnd: true });
     }
+  });
   });
   return b.build();
 }

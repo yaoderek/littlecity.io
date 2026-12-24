@@ -384,6 +384,7 @@
   "Quarry": "Pedreira",
   "Brickworks": "Olaria",
   "Factory": "Fábrica",
+  "Boatyard": "Oficina de barcos",
   "Buy it under Buildings and set it on two squares of level ground; R turns it. It bakes you Blocks, and more of them by the water.": "Compre-a em “Edifícios” e coloque-a em dois quadrados de chão plano; R gira. Ela assa blocos para você, e mais deles perto da água.",
   "Buy it under Buildings once a Brickworks is working, and set it on level ground, two squares by three. It makes Blocks in bulk.": "Compre-a em “Edifícios” quando uma olaria já estiver trabalhando e coloque-a em chão plano, dois quadrados por três. Ela faz blocos em quantidade.",
   "Smithy": "Ferraria",

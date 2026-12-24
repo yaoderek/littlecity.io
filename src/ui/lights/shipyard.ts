@@ -52,14 +52,18 @@ import { shipBlocks } from '@/empire/lights/sea/tuning';
 import { isGift } from '@/empire/lights/sea/gifts';
 import giftLines from '@/life/lights/fighting/wonder-gifts/gifts.lines';
 import { blockIcon } from './block-icon';
-import { buildStageOf, CRAFT, LAMP, quickOf, SHIP_KINDS, SHIP_WAR, SHIPS, type BuildStage } from '@/empire/lights/tuning';
+import { isBoat } from '@/empire/lights/sea/boats';
+import { buildStageOf, CRAFT, LAMP, quickOf, SHIP_KINDS, SHIP_WAR, SHIPS, YARD_KINDS, type BuildStage } from '@/empire/lights/tuning';
 import { herName } from '@/life/lights/ships/names';
 import { t } from '@/i18n';
 import { el, iconButton } from '../dom';
+import { boatBars, boatFor, boatName, boatRole, boatyardCardOf, boatyardTitle, growTitle, turningWord } from './boatyard/card';
+import { BOAT_ART } from './boatyard/art';
 import { cardBandIn } from './bounds';
 import { COIN } from './count';
 import { LOCK } from './gear-icons';
 import { attr } from '@/life/page';
+import type { Boatyard } from '@/empire/lights-api';
 import type { Empire, Ship, ShipKind, TownState, Yard } from './api';
 import './shipyard.css';
 import dockLines from './dock.lines';
@@ -114,6 +118,7 @@ const BLUE = '#3f6fa8';
 
 /** A small drawn picture of each ship, 32 × 24: her hull on a line of water, her masts and sails. */
 const ART: Record<ShipKind, string> = {
+  ...BOAT_ART,
   skiff:
     `<path d="M3 21c4 1.2 22 1.2 26 0" fill="none" ${INK} opacity=".45"/>` +
     `<path d="M8 16h16l-2.5 4h-11z" fill="${HULL}" ${INK}/><path d="M16 16V5" fill="none" ${INK}/>` +
@@ -180,6 +185,7 @@ export function shipPicture(kind: ShipKind): string {
 
 /** A ship's name as the cards write it. */
 export function shipName(kind: ShipKind): string {
+  if (isBoat(kind)) return boatName(kind);
   if (isGift(kind)) return giftLines.line(`gift.${kind}`);
   if (kind === 'ironclad') return yardLines.line('yard.ironclad');
   return kind === 'skiff' ? t('Skiff') : kind === 'cog' ? t('Cog') : kind === 'galleon' ? t('Galleon') : kind === 'pathfinder' ? t('Pathfinder') : t('Frigate');
@@ -187,6 +193,7 @@ export function shipName(kind: ShipKind): string {
 
 /** What each ship is for, in one line. */
 export function shipFor(kind: ShipKind): string {
+  if (isBoat(kind)) return boatFor(kind);
   if (isGift(kind)) return giftLines.line(`gift.for-${kind}`);
   if (kind === 'ironclad') return yardLines.line('yard.for-ironclad');
   if (kind === 'pathfinder') return t('Sails far into the dark');
@@ -257,7 +264,7 @@ export function ladderOf(y: Pick<Yard, 'slip' | 'tier' | 'top'>): Rung[] {
   return partsOf((y.top ?? TOP_TIER) > TOP_TIER).map((part, i) => ({
     tier: i + 1,
     part,
-    ship: SHIP_KINDS.find((k) => !isGift(k) && SHIPS[k].slip === i + 1) ?? null,
+    ship: YARD_KINDS.find((k) => SHIPS[k].slip === i + 1) ?? null,
     state: i + 1 <= tier ? 'done' : i === tier ? 'next' : 'later',
   }));
 }
@@ -276,6 +283,7 @@ export { herName } from '@/life/lights/ships/names';
 
 /** (Sea 34) What each ship is for, in two words, on her tile. */
 export function shipRole(kind: ShipKind): string {
+  if (isBoat(kind)) return boatRole(kind);
   if (isGift(kind)) return giftLines.line(`gift.role-${kind}`);
   return yardLines.line(`yard.role-${kind}` as 'yard.role-skiff');
 }
@@ -408,7 +416,9 @@ export function createShipyardUi(o: {
     void b.offsetWidth;
     b.classList.add('lc-shake');
   };
-  const yardOf = (k: string): Yard | null => o.empire().yards().find((y) => y.key === k) ?? null;
+  /** Her shipyards and (Sea 43) her Boatyards: one card for both. */
+  const allYards = (): readonly (Yard | Boatyard)[] => [...o.empire().yards(), ...(o.empire().boatyards?.() ?? [])];
+  const yardOf = (k: string): Yard | Boatyard | null => allYards().find((y) => y.key === k) ?? null;
   const shipOf = (id: number): Ship | null => o.empire().ships().find((s) => s.id === id) ?? null;
   /** The slip as the yard is drawn (its ways' cells), else the rules' count. */
   const slipOf = (y: Yard): number => o.source.slip?.(y.key) ?? y.slip;
@@ -448,9 +458,13 @@ export function createShipyardUi(o: {
   // ── the shipyard's card ──────────────────────────────────────────────
   /** (Sea 22) Her three plain bars, each with its word over it. */
   const barsOf = (kind: ShipKind, among: readonly ShipKind[]): HTMLElement => {
-    const b = shipBars(kind, among);
     const bar = (what: string, word: string, k: number): HTMLElement =>
       el('span', { class: 'lc-ship-bar', attrs: { 'data-bar': what } }, [el('span', { class: 'lc-ship-bar-word', text: word }), el('span', { class: 'lc-ship-bar-track' }, [el('span', { class: 'lc-ship-bar-fill', attrs: { style: `width:${Math.round(Math.max(0, Math.min(1, k)) * 100)}%` } })])]);
+    if (isBoat(kind)) {
+      const k = boatBars(kind, among);
+      return el('p', { class: 'lc-ship-bars' }, [bar('speed', t('Speed'), k.speed), bar('turning', turningWord(), k.turning), bar('sight', t('Sight'), k.sight)]);
+    }
+    const b = shipBars(kind, among);
     return el('p', { class: 'lc-ship-bars' }, [bar('speed', t('Speed'), b.speed), bar('guns', t('Guns'), b.guns), bar('sight', t('Sight'), b.sight)]);
   };
   /** (Sea 34) The ship launched from each yard lately, while she is new (the slip's "Gull is launched"). */
@@ -461,7 +475,7 @@ export function createShipyardUi(o: {
   const LAUNCHED_S = 90;
   const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const watchSlips = (): void => {
-    for (const y of o.empire().yards()) {
+    for (const y of allYards()) {
       const was = onSlipSeen.get(y.key);
       if (y.building !== null) onSlipSeen.set(y.key, y.building);
       else if (was !== undefined) {
@@ -576,16 +590,16 @@ export function createShipyardUi(o: {
     const y = yardOf(k);
     if (!y) return void api.close();
     const e = o.empire();
-    const c = yardCardOf({ ...y, slip: slipOf(y), tier: slipOf(y) }, e.gold, e.ships(), launchedOf(k), e.blocks);
+    const c = 'house' in y ? boatyardCardOf(y, e.gold, e.ships(), launchedOf(k)) : yardCardOf({ ...y, slip: slipOf(y), tier: slipOf(y) }, e.gold, e.ships(), launchedOf(k), e.blocks);
     // (The slip's bar moves every frame, the card is written again only when what it says changes.)
     if (c.slip.state === 'building' && slipFill) slipFill.style.width = `${(Math.max(0, Math.min(1, c.slip.progress)) * 100).toFixed(1)}%`;
     const said = shortSaid && now() < shortSaid.until ? shortSaid.kind : '';
     const fleetN = o.fleetSize?.() ?? 0;
-    const st = `y|${k}|${c.level}|${c.slip.state === 'building' ? `${c.slip.id}:${slipLine(c.slip.kind, c.slip.progress)}` : c.slip.state === 'launched' ? `L${c.slip.id}` : '-'}|${c.tiles.map((x) => `${x.kind}${x.can ? 1 : 0}${x.short > 0 ? 1 : 0}${x.shortBlocks > 0 ? 1 : 0}${x.show ? 1 : 0}`).join(',')}|${said}|${y.grow?.part ?? ''}|${y.grow?.cols.length ?? 0}|${y.grow?.moved ? 1 : 0}|${y.grow?.cramped ? 1 : 0}|${fleetN}`;
+    const st = `y|${k}|${c.level}|${c.slip.state === 'building' ? `${c.slip.id}:${slipLine(c.slip.kind, c.slip.progress)}` : c.slip.state === 'launched' ? `L${c.slip.id}` : '-'}|${c.tiles.map((x) => `${x.kind}${x.can ? 1 : 0}${x.short > 0 ? 1 : 0}${x.shortBlocks > 0 ? 1 : 0}${x.show ? 1 : 0}`).join(',')}|${said}|${y.grow?.part ?? ''}|${y.grow?.cols.length ?? 0}|${y.grow?.moved ? 1 : 0}|${y.grow?.cramped ? 1 : 0}|${'house' in y ? y.onto.length : ''}|${fleetN}`;
     if (st === key) return;
     key = st;
     card.dataset.yard = k;
-    title.replaceChildren(el('span', { text: yardLines.line('yard.level', { n: c.level, of: c.of }) }));
+    title.replaceChildren(el('span', { text: 'house' in y ? boatyardTitle(c) : yardLines.line('yard.level', { n: c.level, of: c.of }) }));
     const rows: HTMLElement[] = [slipRow(c)];
     rows.push(el('div', { class: 'lc-yard-tiles', attrs: { 'data-ui': 'yard-tiles' } }, c.tiles.map((x) => tileOf(y, c, x))));
     rows.push(...growRows(y, c));
@@ -596,7 +610,7 @@ export function createShipyardUi(o: {
   /** (Sea 34) "Grow your shipyard": only its next step, what it opens, and "Show me"; at the top, that it is whole. */
   const growRows = (y: Yard, c: YardCard): HTMLElement[] => {
     const box: HTMLElement[] = [];
-    if (!c.grow.top) box.push(el('p', { class: 'lc-ship-row', attrs: { 'data-row': 'grow' }, text: yardLines.line(y.grow?.part === 'works' ? 'yard.works' : 'yard.grow') }));
+    if (!c.grow.top) box.push(el('p', { class: 'lc-ship-row', attrs: { 'data-row': 'grow' }, text: 'house' in y ? growTitle() : yardLines.line(y.grow?.part === 'works' ? 'yard.works' : 'yard.grow') }));
     if (c.grow.said) box.push(el('p', { class: 'lc-deal-line lc-yard-next', attrs: { 'data-ui': 'yard-next', 'data-part': c.grow.top ? 'top' : (y.grow?.part ?? '') }, text: c.grow.said }));
     // ("Show me", and beside it, when its usual place is taken, that its squares are beside the yard where it fits.)
     const moved = y.grow?.moved && !c.grow.top ? el('p', { class: 'lc-deal-line lc-yard-moved', attrs: { 'data-ui': 'yard-moved' }, text: yardLines.line('yard.moved') }) : null;

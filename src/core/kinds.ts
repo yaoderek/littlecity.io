@@ -26,7 +26,8 @@ export type Kind =
   | 'brickworks' // Empire's own (Home 19): one building on 1 × 2 squares (./whole.ts)
   | 'factory' // Empire's own (Home 19): one building on 2 × 3 squares
   | 'sawpit' // Empire's own (Home 19b): an open saw shed on 1 × 2 squares
-  | 'quarry'; // Empire's own (Home 19b): the cutting gear at a rock face, on 1 × 2 squares
+  | 'quarry' // Empire's own (Home 19b): the cutting gear at a rock face, on 1 × 2 squares
+  | 'boatyard'; // Empire's own (Sea 43): the light boats' yard at the shore, on 2 × 3 squares
 /** What is stored in the save: a kind, or 'auto' ("decide for me"). */
 export type PlacedKind = Kind | 'auto';
 export type FloorKind = 'path' | 'plaza' | 'garden' | 'field';
@@ -111,6 +112,7 @@ export const KINDS: Record<Kind, KindInfo> = {
   factory: { ...base, building: true, merge: 'run', needsWalkableTop: true, empireOnly: true },
   sawpit: { ...base, building: true, merge: 'run', needsWalkableTop: true, empireOnly: true },
   quarry: { ...base, building: true, merge: 'run', needsWalkableTop: true, empireOnly: true },
+  boatyard: { ...base, building: true, merge: 'run', needsWalkableTop: true, empireOnly: true },
 };
 
 /** The same facts for an unresolved Auto block: solid, a building block, varied colour. */
@@ -132,7 +134,7 @@ export const EMPIRE_KINDS = (Object.keys(KINDS) as Kind[]).filter((k) => KINDS[k
 export const EVERY_KIND: readonly Kind[] = [...ALL_KINDS, ...EMPIRE_KINDS];
 /** A kind of Empire only (never on Free build's tray or in its share code). */
 export function isEmpireKind(kind: PlacedKind | string): boolean {
-  return kind === 'cannon' || kind === 'flag' || kind === 'monument' || kind === 'brickworks' || kind === 'factory' || kind === 'sawpit' || kind === 'quarry';
+  return kind === 'cannon' || kind === 'flag' || kind === 'monument' || kind === 'brickworks' || kind === 'factory' || kind === 'sawpit' || kind === 'quarry' || kind === 'boatyard';
 }
 /** The kinds Auto can become, in Change-tool order (Auto → these → Auto). */
 export const AUTO_KINDS: readonly Kind[] = ['house', 'tower', 'lighthouse', 'arch', 'dock'];

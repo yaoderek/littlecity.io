@@ -35,6 +35,7 @@ const BLOCK: Readonly<Record<string, readonly [wall: string, top: string]>> = {
   factory: [PALETTE.brick, RAMPS.roof[1]!],
   sawpit: [RAMPS.wood[3]!, RAMPS.roof[3]!],
   quarry: [RAMPS.stone[1]!, STONE],
+  boatyard: [RAMPS.wall[5]!, RAMPS.roof[3]!],
   fence: [RAMPS.wood[3]!, WOOD],
 };
 const FLAT: Readonly<Record<string, string>> = { garden: PALETTE.garden, field: PALETTE.yellow, path: PALETTE.path, plaza: PALETTE.plaza, floor: PALETTE.grass };

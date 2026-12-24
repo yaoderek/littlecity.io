@@ -80,7 +80,7 @@
 /* (Sea 34) The yard's card made plain (./shipyard.ts): the slip first, one grid of ship tiles, the next step to grow it,
    and "Your fleet (3)" and "Shop" at the foot. The same frame, fonts and sizes as before (the trader's card's width);
    a tile is the old row's picture, name, bars and button stood upright, two a row. */
-.lc-yard-slip { margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px dashed rgba(58, 47, 42, 0.22); }
+.lc-yard-slip { margin: 0 0 8px; padding: 0; }
 .lc-yard-card p.lc-yard-slip-free { margin: 0 0 8px; font-size: 12.5px; font-style: italic; opacity: 0.7; }
 .lc-yard-slip .lc-deal-head { gap: 7px; }
 .lc-yard-slip .lc-deal-head .lc-ship-pic { width: 36px; height: 27px; }

@@ -16,6 +16,8 @@ export interface Pieces {
   trees: readonly CellKey[];
   arches: readonly CellKey[];
   autos: readonly CellKey[];
+  /** (Sea 43) Every square of a Boatyard's house. */
+  boatyards: readonly CellKey[];
 }
 
 const kept = new WeakMap<World, { v: Pieces; along: boolean }>();
@@ -29,7 +31,7 @@ export function piecesOf(world: World): Pieces {
   // (Asked again once edits are laid over, behind the loader: the lists are kept along them from then on. Not asked
   // until the first edit, they were four walks through the whole world in its frame.)
   if (had && (had.along || !along)) return had.v;
-  const out: Pieces = { docks: docksOf(world), bases: basesOf(world), trees: treesOf(world), arches: cellsOfKind(world, 'arch'), autos: cellsOfKind(world, 'auto') };
+  const out: Pieces = { docks: docksOf(world), bases: basesOf(world), trees: treesOf(world), arches: cellsOfKind(world, 'arch'), autos: cellsOfKind(world, 'auto'), boatyards: cellsOfKind(world, 'boatyard') };
   kept.set(world, { v: out, along });
   return out;
 }

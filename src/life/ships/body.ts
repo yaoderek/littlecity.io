@@ -202,7 +202,7 @@ export class ShipBody {
         }
       } else {
         const L = lateenFrame(def);
-        const sw = this.swing;
+        const sw = def.cut?.stay ? 0 : this.swing;
         const c = Math.cos(sw), sn = Math.sin(sw);
         // T(at) · Ry(swing) · L
         m.fill(0);

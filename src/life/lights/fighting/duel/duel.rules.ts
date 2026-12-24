@@ -55,7 +55,9 @@ import { bumpsOf, clearHeading, hullsRound, hullsOf, hullWhat, mayLie, ram, ROOM
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
+import { boatOf, isBoat } from '@/empire/lights/sea/boats';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
+import { ofBoats } from '@/empire/lights/sea/boats';
 import { isGift, ofGifts } from '@/empire/lights/sea/gifts';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
@@ -79,7 +81,7 @@ export const DUEL = {
   flight: 0.9,
   hit: 0.9,
   /** Hits her hull takes, by her kind (a skiff and the dinghy are not in the order: kept small). */
-  hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10, ironclad: 30, ...ofGifts((g) => g.hits) } as Record<string, number>,
+  hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10, ironclad: 30, ...ofGifts((g) => g.hits), ...ofBoats((b) => b.hits) } as Record<string, number>,
   /** (Fighting 19) A ship of hers within this many columns of her ship at the helm as it goes down takes command. */
   pass: 40,
   /** (Fighting 19) Seconds a pass waits for the shell to take it; not taken by then, she is carried home as before. */
@@ -391,7 +393,7 @@ export const hurtShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => {
   return true;
 };
 
-/** (Fighting 31) Mends hits off one of her ships whatever goes on round her (the living ship). False: she is whole, or going down. */
+/** (Sea 43, Fighting 31) Mends hits off one of her ships whatever goes on round her (a tug's crew, the living ship). False: she is whole, or going down. */
 const mendBy = new WeakMap<Ctx, (c: FoeCraft, n: number) => boolean>();
 export const mendShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => mendBy.get(ctx)?.(craft, n) ?? false;
 
@@ -543,7 +545,7 @@ export default defineRules<DuelBag, Duel>({
     hurtBy.set(ctx, (c, n) => hurt(c, n));
     mendBy.set(ctx, (c, n) => {
       const key = craftKey(c), had = bag.hits[key] ?? 0;
-      if (had <= 0 || gone(c)) return false;
+      if (!(had > 0) || !(n > 0) || gone(c)) return false;
       if (had <= n) delete bag.hits[key];
       else bag.hits[key] = had - n;
       ctx.emit('changed', null);
@@ -574,8 +576,8 @@ export default defineRules<DuelBag, Duel>({
     /** Never stuck: no ship at all, and no yard or not the gold for the cheapest ship a yard of hers may build. */
     const stuck = (): 'yard' | 'gold' | null => {
       if (!bag.firstLost || bag.sinking || s.ships.length > 0) return null;
-      if (!ctx.yardList.length) return 'yard';
-      const cheapest = Math.min(...ctx.yardList.flatMap((y) => SHIP_KINDS.filter((k) => !isGift(k) && y.slip >= SHIPS[k].slip).map((k) => SHIPS[k].price)));
+      if (!ctx.yardList.length && !ctx.boatyards.length) return 'yard';
+      const cheapest = Math.min(...[...ctx.yardList.map((y) => ({ slip: y.slip, boats: false })), ...ctx.boatyards.map((y) => ({ slip: y.level, boats: true }))].flatMap((y) => SHIP_KINDS.filter((k) => !isGift(k) && isBoat(k) === y.boats && y.slip >= SHIPS[k].slip).map((k) => SHIPS[k].price)));
       return s.gold >= cheapest ? null : 'gold';
     };
     // (Sea 19b) The water as a craft sees it: no column anything is built in (a pier, a quay, a span). When it
@@ -1147,7 +1149,9 @@ export default defineRules<DuelBag, Duel>({
           for (const k of Object.keys(bag.hits)) {
             // (Lighthouses 10) The World Tree's light mends every ship of hers so, pumps or none; the quicker of the two.
             const pumps = pumpsEvery(s.content.shop, k === 'first' ? 'first' : k.slice(k.lastIndexOf('-') + 1)), tree = powerOf(s, 'mend');
-            const every = pumps === null ? tree : tree === null ? pumps : Math.min(pumps, tree);
+            // (Sea 43) The explorer mends herself so, with nothing fitted.
+            const own = boatOf(k.slice(0, Math.max(0, k.lastIndexOf('-'))))?.mends ?? null;
+            const least = Math.min(pumps ?? Infinity, tree ?? Infinity, own ?? Infinity), every = least === Infinity ? null : least;
             const n = bag.hits[k]!;
             const p = pumping.get(k);
             if (every === null || sunkKeys.has(k)) {

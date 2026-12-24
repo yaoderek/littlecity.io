@@ -3,7 +3,7 @@ import { type CellKey, key } from '@/core/grid';
 import type { Block } from '@/core/world';
 import { isGift } from './gifts';
 import { findPieceYards, growOf, onPieceSlip, slipOf, TOP_TIER } from './yard';
-import { SHIP_KINDS, SHIPS } from './tuning';
+import { YARD_KINDS, SHIPS } from './tuning';
 
 /** A shore: land where z < 10, water from z = 10 (turned a quarter for `turn`). */
 type Turn = (x: number, z: number) => [number, number];
@@ -148,7 +148,7 @@ describe('(Sea 24) the small first yard, grown tier by tier', () => {
     });
 
   it('each tier builds a bigger ship: the skiff, the cog, the pathfinder, the frigate, the galleon', () => {
-    const first = (tier: number) => SHIP_KINDS.filter((k) => SHIPS[k].slip === tier && !isGift(k));
+    const first = (tier: number) => YARD_KINDS.filter((k) => SHIPS[k].slip === tier);
     expect([1, 2, 3, 4, 5].map(first)).toEqual([['skiff'], ['cog'], ['pathfinder'], ['frigate'], ['galleon']]);
   });
 

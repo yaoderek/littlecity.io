@@ -6,13 +6,13 @@
 import { defineScene } from '@/app/ready/scene';
 import { mayBuild } from '@/empire/light';
 import { findPieceYards, onPieceSlip, slipOf } from '@/empire/lights/sea/yard';
-import { SHIP_KINDS, SHIPS } from '@/empire/lights/sea/tuning';
+import { YARD_KINDS, SHIPS } from '@/empire/lights/sea/tuning';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { setBuildGate } from '@/world/world';
 import { key } from '@/core/grid';
 
 /** The slipway every kind can be built on (the longest a kind wants, in whole sixes). */
-export const LONG_SLIP = Math.ceil(Math.max(...SHIP_KINDS.map((k) => SHIPS[k].slip)) / 6) * 6;
+export const LONG_SLIP = Math.ceil(Math.max(...YARD_KINDS.map((k) => SHIPS[k].slip)) / 6) * 6;
 
 export default defineScene({
   id: 'yard',
