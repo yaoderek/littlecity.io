@@ -83,9 +83,13 @@ export const HULL: readonly [length: number, beam: number] = [3.1, 1.25];
 /** A skiff is drawn as a small cog: a single mast, her castles low. */
 export const SKIFF_SCALE = 0.72;
 
+/** (Sea 40) Her ironclad is drawn this much larger than the Iron Fleet's: longer than her galleon by more than two columns, and broader: from her helm's high eye she is plainly the biggest. */
+export const IRONCLAD_SCALE = 1.42;
+
 /** The drawing a ship of this kind is built and sails in, and its scale (src/life/lights/ships draws her by it). */
-export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate'; scale: number } {
+export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad'; scale: number } {
   if (kind === 'pathfinder' || kind === 'frigate') return { hull: kind, scale: 1 };
+  if (kind === 'ironclad') return { hull: kind, scale: IRONCLAD_SCALE };
   return kind === 'galleon' ? { hull: 'galleon', scale: 1 } : { hull: 'cog', scale: kind === 'skiff' ? SKIFF_SCALE : 1 };
 }
 
@@ -100,6 +104,8 @@ const PAST_RIG = {
   // (Sea 22) The pathfinder's rudder and stem; the frigate's rudder and short beak.
   pathfinder: { stern: 0.26, bow: 0.12, beam: 0.05 },
   frigate: { stern: 0.17, bow: 0.1, beam: 0.06 },
+  // (Sea 40) Her ironclad's rudder; her ram is in her rig's bow already.
+  ironclad: { stern: 0.17, bow: 0.03, beam: 0.06 },
 } as const;
 
 /** Her drawn hull, bow and stern along her (+ ahead of where she is drawn from) and its beam, columns at her scale. */

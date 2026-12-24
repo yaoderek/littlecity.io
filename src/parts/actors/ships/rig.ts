@@ -15,7 +15,7 @@ import { freighterRig } from './freighter-rig';
 import { shipShape, smooth, type ShipHull, type ShipHullSpec } from './hull';
 
 // (Sea 22) The pathfinder and the frigate, Little Empire's yard ships, come last: the parts carry a kind as its index.
-export const SHIP_KINDS = ['galleon', 'cog', 'galley', 'barge', 'freighter', 'pathfinder', 'frigate'] as const;
+export const SHIP_KINDS = ['galleon', 'cog', 'galley', 'barge', 'freighter', 'pathfinder', 'frigate', 'ironclad'] as const;
 export type ShipKind = (typeof SHIP_KINDS)[number];
 
 export interface Mast {
@@ -667,22 +667,26 @@ export function ironFunnelsOf(look: number): readonly IronFunnel[] {
   return look === IRON_LOOK.turret ? IRON_PLAN.turret.funnels : IRON_PLAN.ironclad.funnels;
 }
 
-/** Funnels' tops of each iron look (afloat frame): where its smoke comes out. */
-export function ironFunnels(look: number): Vec3[] {
-  const h = rigOf('frigate', look).hull;
+/** Funnels' tops of each iron look (afloat frame): where its smoke comes out. `kind` 'ironclad': (Sea 40) her own. */
+export function ironFunnels(look: number, kind: 'frigate' | 'ironclad' = 'frigate'): Vec3[] {
+  const h = rigOf(kind, look).hull;
   return ironFunnelsOf(look).map((f): Vec3 => [0, f.foot + Math.cos(f.rake) * f.h, h.z(f.t, f.foot) - Math.sin(f.rake) * f.h]);
 }
 
-function ironclad(): ShipRig {
+/** (Sea 40) Hers is this much longer on the water than the Iron Fleet's (and drawn larger: src/empire/voyage/sailing.ts IRONCLAD_SCALE). */
+const HER_IRONCLAD = 1.1;
+
+/** `kind` 'ironclad': (Sea 40) hers, built in her own yard (./ironclad.part.ts); else the Iron Fleet's, on the frigate's part. */
+function ironclad(kind: 'frigate' | 'ironclad' = 'frigate'): ShipRig {
   // (Its length on the water and its beam are World 13's: the rules' hull is unchanged.)
-  const spec = ironSpec(6.9 - 0.06 * 0.7 - 0.22 * 0.66, 1.95, railOf(0.74, 0.86, 0.14, 0.88, 0.86), [0.14, 0.86], 0.16);
+  const spec = ironSpec((6.9 - 0.06 * 0.7 - 0.22 * 0.66) * (kind === 'ironclad' ? HER_IRONCLAD : 1), 1.95, railOf(0.74, 0.86, 0.14, 0.88, 0.86), [0.14, 0.86], 0.16);
   const hull = shipShape(spec);
   const masts = [mast(hull, 0.76, 4.0, 0.075, 2.55, 0.04), mast(hull, 0.25, 3.7, 0.07, 2.35, 0.06)];
   const [fore, main] = masts as [Mast, Mast];
   const sternZ = hull.z(0, spec.rail(0));
   const deck = spec.decks[1]!.y;
   return {
-    kind: 'frigate',
+    kind,
     spec,
     hull,
     stern: hull.z(0, 0) - 0.05,
@@ -748,6 +752,7 @@ export function rigOf(kind: ShipKind, look = 0): ShipRig {
       : kind === 'galley' ? galley(look)
       : kind === 'freighter' ? freighterRig(look)
       : kind === 'pathfinder' ? pathfinder(look)
+      : kind === 'ironclad' ? ironclad('ironclad')
       : kind === 'frigate' ? (look === GREY_LOOK.line ? shipOfTheLine() : look === RED_LOOK.brig ? brig() : isHarpoonerLook(look) ? harpooner() : look === IRON_LOOK.ironclad ? ironclad() : look === IRON_LOOK.turret ? turretShip() : frigate(look))
       : barge(look);
     RIGS.set(k, rig);

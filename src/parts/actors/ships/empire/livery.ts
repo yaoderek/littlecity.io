@@ -90,3 +90,13 @@ export function livery(style: number): Livery {
       };
   }
 }
+
+/**
+ * (Sea 40) Her ironclad's: her own blue and cream (the Hope's) on the armour belt and the battery, over bare iron from
+ * the water to the wale; a cream wale and strake, brass left to the ram and the gun rings' cream trim, her red round
+ * each funnel. Her decks are iron plate, pale: from her helm's high eye, where only decks show, no wooden ship looks like her.
+ */
+export function ironOfHers(): Livery {
+  const her = livery(EMPIRE_STYLE.hers);
+  return { ...her, boot: her.bottom, hull: '#4b4a55', deck: '#a9adb9', wale: RAMPS.wall[5]!, rail: '#c9a24c', trim: '#e2c983', spar: RAMPS.wood[5]!, lid: PALETTE.red, band: null };
+}

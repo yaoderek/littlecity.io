@@ -55,6 +55,9 @@ declare module '@/core/vocab' {
     'frigate': true;
     'frigate.look': number;
     'frigate.lost': number; // (Fighting 15) masts shot away, a bitmask: fore 1, main 2, mizzen 4 (the Grey Court's)
+    // (Sea 40) Empire's yard only: her own ironclad, steam and sail, once the Iron City is hers.
+    'ironclad': true;
+    'ironclad.look': number;
     // A sail, or the yard it is furled on. Frame: the middle of its yard, on the mast's fore side.
     'ship-sail': true;
     'ship-sail/cloth': true; //  the cloth, hanging from the yard (scaled down to furl it)
