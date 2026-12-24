@@ -46,7 +46,7 @@ these, and the Boatyard no ships. A boat is built on the slip, slides down it, a
 | Boat | Gold | Level | Top speed | Turn | Hits | Guns a side | Slots | Lamp | Best at | Bad at |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Racing sloop | 450 | 1 | 3.9 | 48 | 2 | 0 | 1 | 50 | the fastest afloat; heels hard, thin straight wake | no guns, two hits |
-| Catamaran | 900 | 2 | 3.3 | 95 | 3 | 0 | 2 | 60 | turns in her own length, a third faster over shallows | no guns |
+| Catamaran | 900 | 2 | 3.0 (3.3 until the races were timed) | 95 | 3 | 0 | 2 | 60 | turns in her own length, a third faster over shallows | no guns |
 | Explorer | 1,600 | 3 | 2.5 | 42 | 6 | 1 | 2 | 180 | sees furthest of the three, mends herself at sea, rides rough water | slow to turn, one gun |
 
 **Numbers.** Dev server, 2560 x 1440, median / 95th percentile frame, ms: `voyage` (before) 16.6 / 21.2; `boat-sloop` 16.6 / 18.2;
@@ -106,3 +106,72 @@ berth for a big ship or a fishing boat, and no rowboat is moored off the slip's 
 any Dock for a pier, and lay at its head unchecked when no berth fitted. She now takes a berth, the quay or the beach only where her whole hull is clear of what is built and of the ships there;
 with no such place she stays home, and if something is built there while she is on her way she comes about (`towns/way-in.ts`, out of `towns/start.ts`). A raider's longship already
 keeps off every Dock. Tests: `towns/boatyard-berth.test.ts`, on the shores of seeds 7, 1 and 12.
+
+## Result, third batch: the Shop, the races, and the table
+**The races** (`ready=race`). Six striped buoys and a gold start buoy with a chequered flag lie on the open water nearest her Boatyard; the Heron, a sloop under red sails, waits by the
+start. At the start buoy E (on a phone, the Race button) counts 3, 2, 1. A gold arrow stands over the next buoy, or at the edge of the screen when it is out of sight; one pill shows the time, the buoy and
+1st or 2nd. First home wins: 150 gold, then 300, then 600, then 40 a race; the Heron sails harder after each of the first two wins. Any boat may race. She sails by the helm's own step: same wind,
+turn and shores. The course and her best time are saved; built over, the course is laid somewhere else.
+
+**The Shop** (`ready=shop-new`, `shop-aid`, `shop-hull`). Five shelves: Sailing, and so on by what a thing is for. Fourteen new things, a picture and one line each. Eight are used at the helm with the
+number keys 1 to 5 (buttons on a phone), four work by themselves, and sail colours and lanterns take no slot.
+
+### Every ship and boat: a race and a fight
+Race: seconds round the course (78 to 124 columns, by the room there is; here the largest), the same helmsman, the mean of four winds, nothing fitted. Fight: side by side, every ball striking, no hand aiming: worked out from hits, guns and
+reload, not played. `race/balance.test.ts` holds that of any two, each is better at something.
+
+| Ship | Gold | Race | Hits | Guns | Slots | Best at | Bad at | Against its nearest neighbour |
+|---|---|---|---|---|---|---|---|---|
+| Skiff | 150 | 30.1 | 3 | 0 | 1 | cheap and quick | no guns | 4.4 s behind a sloop |
+| Fishing smack | 300 | 35.6 | 4 | 0 | 1 | nets, 2.5 times the gold | slow, no guns | 5.5 s behind a skiff |
+| Cog | 400 | 39.6 | 4 | 1 | 2 | trades | slow | loses to an explorer, which keeps 33% of its hull |
+| Sloop | 450 | 25.7 | 2 | 0 | 1 | quickest on deep water | two hits sink her | beats a catamaran by 0.7 s on the deep |
+| Harpoon longboat | 700 | 28.9 | 3 | 0 | 1 | her own harpoon | three hits, no guns | beats a skiff by 1.2 s |
+| Fire ship | 800 | 30.8 | 2 | 0 | 0 | half an enemy's hits in one go | gone after it | 0.7 s behind a skiff |
+| Catamaran | 900 | 26.4 | 3 | 0 | 2 | quickest over shallows (21.9), turns quickest | no guns | beats a sloop by 3.8 s in the shallows |
+| Tug | 1,100 | 35.3 | 8 | 0 | 1 | tows and mends | slow, no guns | 1.0 s ahead of a submersible; an explorer's one gun sinks her |
+| Paddle steamer | 1,400 | 32.9 | 7 | 2 | 2 | no wind needed, steady in rough water | turns slowly | beats an explorer, 14% of her hull left |
+| Explorer | 1,600 | 35.2 | 6 | 1 | 2 | sees twice as far, mends at sea | slow, one gun | beats a cog, 33% left |
+| Pathfinder | 1,800 | 32.0 | 4 | 2 | 2 | quickest ship with guns | four hits | beats a steamer by 0.9 s, loses to it in a fight |
+| Salvage barge | 2,200 | 44.0 | 6 | 0 | 2 | raises sunken ships | the slowest boat | 8.7 s behind a tug |
+| Frigate | 2,400 | 36.5 | 10 | 8 | 3 | quick reload, quick for a warship | dear, no trade | beats a galleon, 10% left |
+| Submersible | 4,000 | 36.3 | 5 | 0 | 1 | unseen, 6 hits under each keel | no guns when up | 1 s behind a tug |
+| Galleon | 5,000 | 46.2 | 10 | 12 | 4 | four slots, trades | slowest of all | loses to a frigate side by side |
+| Ironclad | 12,000 | 44.0 | 30 | 16 | 5 | wins every fight | the dearest, turns slowest | beats a frigate, 72% left |
+
+Changed because of it: the catamaran beat the sloop on deep water too (24.8 to 25.7 s), so her speed there is 3.0, not 3.3; and the Heron's third pace is 94% of a sloop's, so that a catamaran can beat her as well.
+
+### The new things
+Races are a frigate's (36.5 s with nothing fitted). Fights are her side against a Grey Court frigate of 80 hits (84 s with nothing fitted), worked out the same way. The older things are there to compare.
+
+| Thing | Unlock / each | Best at | Bad at | Against its nearest neighbour |
+|---|---|---|---|---|
+| Copper (older) | 60 / 35 | always on | small | 33.4 s |
+| Topsails (older) | 260 / 130 | always on | turns 10% slower | 32.7 s |
+| Rudder (older) | 90 / 50 | every bend | no faster straight | 34.3 s |
+| Kite sail | 380 / 180 | the straights | 6 s in 24 | 31.7 s: beats topsails by 1.0 s |
+| Drag anchor | 140 / 70 | a hairpin | loses way | 33.2 s: beats the rudder by 1.1 s |
+| Oars | 80 / 45 | turns lying still: right about in 5.0 s, not 6.7 | nothing in a race (36.5 s) | loses to the rudder under way |
+| Storm keel | 320 / 160 | rough water, whirlpools | nothing in a calm | no race: storms only |
+| Diving bell | 280 / 140 | 30 gold and 1.5 a hit from each sunken ship | she must lie still | the net earns anywhere, the bell only over a wreck |
+| Heavy shot (older) | 400 / 180 | every hit counts 1.5 | guns only | 56 s |
+| Swivels (older) | 500 / 220 | loads in 0.7 of the time | guns only | 59 s |
+| Mines | 350 / 160 | 7 hits; needs no guns | only astern, and may be missed | 12 to sink her: the ram needs 14 |
+| Iron ram | 200 / 100 | 6 hits; needs no guns | bow on, at speed, under their guns | 14 to sink her |
+| Grapnel | 420 / 200 | ends it at 40% of its hits, and pays | only a weak ship; not the giants | 50 s: beats heavy shot by 6 s |
+| Smoke | 260 / 130 | 8 s unseen by all | ends when she fires; 32 s to load | the raft lasts longer |
+| Decoy raft | 450 / 200 | 18 s, and she may fire | 10 hits sink it | twice smoke's time, dearer |
+| Signal rocket | 350 / 150 | calls every ship within 140 columns | nothing if she is alone | no neighbour |
+| Figurehead | 900 / 400 | the last hit leaves her half whole | once in 300 s, dear | plating (220 / 110) gives 4 hits every time and costs 10% speed |
+| Sail colours, lanterns | 150, 200 / 0 | looks; no slot | do nothing else | |
+
+**Checks.** Typecheck and lint clean; targeted tests pass, `free-graph` and the nine languages with them, not the whole suite. Free digest unchanged. `starts.mjs`: no page errors in all four.
+Frames at 2560 x 1440 under sail, median / 95th percentile, ms: `race` 16.6 / 19.2; `shop-new` 16.6 / 18.4. A whole race was sailed by a script in the real page, start to win, no page errors.
+
+**Found on the way, fixed.** The Shop's sail colours did not show on the Boatyard's boats: their sails are cut their own way and took no dye (`parts/actors/ships/sail.part.ts`, with a test).
+
+**Shared files changed.** The Shop: `empire/lights/home/middle.ts`, `empire/lights/sea/gear.ts`, `empire/voyage/sailing.ts` (oars, ram); in `life/lights`: `fighting/duel/duel.rules.ts` (`spareShips`), `sea/hostile/carry.ts`,
+`sea/start.ts`, `sea/treasure/worn.ts`, `ships/dress.ts`; `parts/actors/ships/empire/canvas.ts`; `ui/lights/{dock.ts,dock.css,gear-icons.ts}`. The races: `sea/start.ts` (the race mounted, her pace held at the line, the Heron
+among the hulls), `sea/touch/{controls,pictures,touch.lines}.ts`, `parts/actors/ships/{sail.part,ships.test}.ts`. `sea/yard.ts` and `jobs/helm.ts` are untouched.
+
+**Not done.** Nobody has played a whole game through these prices. The fights in the table are worked out, not played. The figurehead saving her is tested, not pictured. The Shop's phone buttons were seen, not tapped.

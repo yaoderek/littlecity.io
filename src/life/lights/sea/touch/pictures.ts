@@ -102,6 +102,9 @@ const ART: Record<string, string> = {
   treasure:
     `<path d="M7.4 12.4 L18 9.2 L30.4 12.2 L41 8.8 L40.2 22 L41.4 36.2 L30.2 39.4 L18.2 36.4 L7 39.6 L8.2 25 Z" fill="#f1dfae"/><path ${thin} d="M18 9.4 L18.2 36.2 M30.4 12.4 L30.2 39.2" opacity="0.45"/>` +
     `<path stroke="${DARKWOOD}" stroke-width="2.4" stroke-dasharray="4 4.4" d="M11.6 32.6 Q14 22 22.4 25.2"/><path stroke="${RED}" stroke-width="3.8" d="M27 17.4 L36 27.4 M36.2 17.6 L26.8 27.2"/>`,
+  // (Sea 43) The start's chequered flag.
+  race:
+    `<path stroke="${DARKWOOD}" stroke-width="4" d="M11 42 L11 7"/><path d="M12 8.4 Q20 5.4 26 8.6 T40.6 8.4 L40.2 28 Q33 31 26.4 28 T12.2 28.4 Z" fill="${WHITE}"/><path stroke="none" fill="#3c3a44" d="M12.4 8.6 L19.2 7 L19.2 13.4 L12.4 14.6 Z M26.2 8.6 L33.4 9.8 L33.4 16.2 L26.2 15 Z M19.2 13.4 L26.2 15 L26.2 21.6 L19.2 20.2 Z M33.4 16.2 L40.4 15 L40.3 21.4 L33.4 22.8 Z M12.4 21.2 L19.2 20.2 L19.2 27 L12.4 28 Z M26.2 21.6 L33.4 22.8 L33.4 29.4 L26.2 28 Z"/>`,
   // A spyglass: a place looked into, a wonder looked round.
   place:
     `<path d="M6.8 31.4 L10.4 37.8 L21 32.4 L17 25.2 Z" fill="${DARKWOOD}"/><path d="M16.4 25 L21.4 33.6 L32.4 27 L27.6 18.4 Z" fill="${WOOD}"/><path d="M26.6 17.4 L33 28.8 L43 22.4 L36.2 9.8 Z" fill="${GOLD}"/><path ${thin} d="M36.8 10.6 Q42.8 14.6 43 22"/>`,

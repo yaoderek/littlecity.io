@@ -42,7 +42,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { chartShare, fitsKind, GEAR, GEAR_FX, GEAR_IDS, hullShare, lampShare, paceShare, reloadShare, SLOTS, SLOTTED, turnShare, type GearId, type GearKind } from '@/empire/lights/sea/gear';
+import { chartShare, DYES, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hullShare, lampShare, LOOKS, paceShare, reloadShare, SLOTS, SLOTTED, turnShare, USED, type GearId, type GearKind } from '@/empire/lights/sea/gear';
 import { CRAFT, LAMP } from '@/empire/lights/sea/tuning';
 import { levelsOf, paceWith, shipKey, tierFor, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -61,6 +61,7 @@ import { giftRow } from './gifts';
 import lines from './dock.lines';
 import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
+import { DYED } from '@/parts/actors/ships/empire/canvas';
 import { gearIcon, LOCK } from './gear-icons';
 import { touchLook } from './phone/look';
 import { routeRow, routeRows, routesKey, trades, type RoutesFrom } from './works/routes-tab';
@@ -686,10 +687,13 @@ export function createDockUi(o: {
     const fittedHere = forShip ? sh.on(forShip.ship).includes(id) : false;
     // (Fighting 23) The spear: how many she carries.
     const aboard = id === 'spear' && forShip ? sh.spears(forShip.ship) : 0;
-    const sub = [gearWhat(id), ...(kinds ? [kinds] : []), ...(aboard > 0 ? [shopLines.line('shop.aboard', { n: aboard })] : []), ...(n > 0 ? [shopLines.line('shop.in-store', { n })] : [])].join(' · ');
+    const sub = [gearWhat(id), ...(USED[id] !== undefined ? [shopLines.line('shop.used')] : []), ...(kinds ? [kinds] : []), ...(aboard > 0 ? [shopLines.line('shop.aboard', { n: aboard })] : []), ...(n > 0 ? [shopLines.line('shop.in-store', { n })] : [])].join(' · ');
     // (Fighting 23) On her: said plainly, with Take off; in the store and free to go on her: Fit.
     const here: HTMLElement[] = [];
-    if (forShip && isOpen && id !== 'spear') {
+    const looks = LOOKS.includes(id);
+    if (looks && isOpen) {
+      if (forShip) here.push(lookRow(id, forShip.ship));
+    } else if (forShip && isOpen && id !== 'spear') {
       if (fittedHere) {
         const off = el('button', { class: 'lc-dock-slot-off', text: lines.line('dock.off'), attrs: { type: 'button', 'data-act': `off-${id}` } });
         off.addEventListener('click', () => {
@@ -705,20 +709,42 @@ export function createDockUi(o: {
       }
     }
     return el('div', { class: `lc-deal lc-dock-up lc-dock-gear${isOpen ? '' : ' lc-dock-gear-locked'}${fittedHere ? ' lc-dock-gear-on' : ''}`, attrs: { 'data-gear': id } }, [
-      el('div', { class: 'lc-deal-words' }, [el('p', { class: 'lc-deal-head' }, [pic, el('span', { class: 'lc-ship-name lc-dock-gear-name', text: gearName(id) }), btn]), el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: sub }), ...here]),
+      el('div', { class: 'lc-deal-words' }, [el('p', { class: 'lc-deal-head' }, [pic, el('span', { class: 'lc-ship-name lc-dock-gear-name', text: gearName(id) }), ...(looks && isOpen ? [] : [btn])]), el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: sub }), ...here]),
     ]);
+  };
+  /** (Sea 43) How she looks, for nothing once it is unlocked: a swatch for each sail colour, her lanterns on or off. */
+  const lookRow = (id: GearId, ship: ShipRef): HTMLElement => {
+    const sh = shop()!, now = sh.look(ship);
+    const wear = (l: { dye?: number; lanterns?: boolean }): void => {
+      if (!sh.wear(ship, l)) return;
+      o.track?.('empire_ship_look', l.dye !== undefined ? { dye: l.dye } : { lanterns: l.lanterns ? 1 : 0 });
+      key = '';
+      fill();
+    };
+    if (id === 'lanterns') {
+      const b = el('button', { class: 'lc-dock-slot-off', text: lines.line(now.lanterns ? 'dock.off' : 'dock.fit'), attrs: { type: 'button', 'data-act': 'lanterns' } });
+      b.addEventListener('click', () => wear({ lanterns: !now.lanterns }));
+      return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-here' }, [b]);
+    }
+    return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-dyes' }, Array.from({ length: DYES }, (_, d) => {
+      const on = (now.dye ?? 0) === d;
+      const b = el('button', { class: `lc-dock-dye${on ? ' lc-dock-dye-on' : ''}`, attrs: { type: 'button', 'data-dye': String(d), 'aria-pressed': String(on), ...(d ? {} : { title: shopLines.line('shop.own-canvas'), 'aria-label': shopLines.line('shop.own-canvas') }) } });
+      b.style.setProperty('--dye', d ? DYED[d - 1]!.cloth : '#f7ecd2');
+      b.addEventListener('click', () => wear({ dye: d }));
+      return b;
+    }));
   };
   const fillShop = (): void => {
     const sh = shop();
     const e = o.empire();
     const forShip = on !== null ? find(on) : null;
-    const k = `s|${forShip?.ship ?? '-'}|${forShip && sh ? sh.spears(forShip.ship) : 0}|${sh ? GEAR_IDS.map((id) => `${sh.open(id) ? 1 : 0}${sh.stock(id)}${e.gold >= (sh.open(id) ? GEAR[id].price : GEAR[id].unlock) ? 1 : 0}`).join('') : ''}|${forShip && sh ? sh.on(forShip.ship).join(',') : ''}`;
+    const k = `s|${forShip?.ship ?? '-'}|${forShip && sh ? sh.spears(forShip.ship) : 0}|${sh ? GEAR_IDS.map((id) => `${sh.open(id) ? 1 : 0}${sh.stock(id)}${e.gold >= (sh.open(id) ? GEAR[id].price : GEAR[id].unlock) ? 1 : 0}`).join('') : ''}|${forShip && sh ? `${sh.on(forShip.ship).join(',')}|${sh.look(forShip.ship).dye ?? 0}${sh.look(forShip.ship).lanterns ? 1 : 0}` : ''}`;
     if (k === key) return;
     key = k;
     if (!sh) return void body.replaceChildren();
     const head: HTMLElement[] = [el('p', { class: 'lc-deal-line lc-dock-rule', text: shopLines.line('shop.lead') })];
     if (forShip) head.push(el('p', { class: 'lc-deal-line lc-dock-rule lc-dock-for', text: shopLines.line('shop.for', { name: dockName(forShip.ship) }) }));
-    body.replaceChildren(...head, ...GEAR_IDS.map((id) => shopRow(id, e.gold, forShip)));
+    body.replaceChildren(...head, ...GEAR_GROUPS.flatMap((g) => [el('p', { class: 'lc-dock-shelf', text: shopLines.line(`shop.g-${g.id}`), attrs: { 'data-shelf': g.id } }), ...g.items.map((id) => shopRow(id, e.gold, forShip))]));
   };
 
   // ── Trade (Home 18): her routes, and every pair of harbours a ship may be sent between (./works/routes-tab.ts) ──

@@ -4,7 +4,9 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
 import type { LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
+import { canvasOfDye } from '@/parts/actors/ships/empire/canvas';
 import { seaOf } from '../show';
+import shop from '../shop/shop.rules';
 import { huntOf } from './hunt';
 import type { Keepsake } from './maps';
 import treasure from './treasure.rules';
@@ -21,10 +23,10 @@ export function wornBy(stage: LifeStage, e: object, ship: 'first' | number): rea
   return held ? t.worn().filter((k) => k !== held) : t.worn();
 }
 
-/** The canvas this ship of hers is under: 0 her own, 1 the stripes, 2 the ghost's (src/parts/actors/ships/empire/canvas.ts). */
+/** The canvas this ship of hers is under: 0 her own, 1 the stripes, 2 the ghost's, then (Sea 43) the Shop's dyes (src/parts/actors/ships/empire/canvas.ts). */
 export function canvasOn(stage: LifeStage, ship: 'first' | number): number {
   const e = empireOf(stage);
   if (!e) return 0;
   const worn = wornBy(stage, e, ship);
-  return worn.includes('stripes') ? 1 : worn.includes('ghost') ? 2 : 0;
+  return worn.includes('stripes') ? 1 : worn.includes('ghost') ? 2 : canvasOfDye(contentOf(e, shop)?.look(ship).dye ?? 0);
 }

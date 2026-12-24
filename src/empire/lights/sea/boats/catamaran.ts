@@ -6,7 +6,7 @@ export const catamaran: BoatDef = {
   level: 2,
   price: 900,
   minutes: 0.5,
-  top: 3.3,
+  top: 3,
   turn: 95,
   lamp: 60,
   rides: false,

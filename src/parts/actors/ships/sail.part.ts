@@ -94,9 +94,10 @@ export default definePart({
     const furled = item.variant === 'yard';
     if (sail.cut) {
       // (Sea 43) The Boatyard's boats' sails, cut to their corners, in each boat's own colours.
-      const liv = isBoatHull(kind) ? boatLivery(kind) : livery(style);
+      // (And in a canvas she was given: a dye of the Shop's in place of her own cloth and stripes.)
+      const canvas = Math.round(item.params?.canvas ?? 0), liv = onCanvas(isBoatHull(kind) ? boatLivery(kind) : livery(style), canvas);
       if (furled) cutFurl(b, sail, liv);
-      else cutCloth(b, sail, liv, (item.params?.side ?? 1) < 0 ? -1 : 1, isBoatHull(kind) && !sail.cut.stay ? BOAT_STRIPES[kind] : undefined);
+      else cutCloth(b, sail, liv, (item.params?.side ?? 1) < 0 ? -1 : 1, isBoatHull(kind) && !sail.cut.stay && !canvas ? BOAT_STRIPES[kind] : undefined);
     } else if (style) {
       // (Look 02) The Empire's canvas: cut to fill, soft light across it, seams and the side's mark (./empire/cloth.ts).
       // (Sea 42) `canvas`: a treasure's cloth on her yards instead (./empire/canvas.ts).

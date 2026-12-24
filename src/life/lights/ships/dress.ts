@@ -42,6 +42,7 @@ import { figureheadMesh } from '../fighting/serpent/scale.mesh';
 import serpentRules from '../fighting/serpent/serpent.rules';
 import { airborne } from '@/gen/airborne';
 import { contentOf } from '@/empire/lights/shared/content';
+import { BELT_HULL, beltHullPiece, beltPiece } from '../sea/shop/belt/pieces';
 import shopRules from '../sea/shop/shop.rules';
 import { keepsakeMesh, WORN_AT } from '../sea/treasure/keepsakes';
 import { isCloth, KEEPSAKES, type Cloth, type Keepsake } from '../sea/treasure/maps';
@@ -145,8 +146,8 @@ function gearOf(e: object, ship: 'first' | number, stage: LifeStage): readonly F
   const on: readonly Fitting[] = sh?.on(ship) ?? [], spear = sh !== null && sh.spears(ship) > 0;
   const head = hasScale(contentOf(e, serpentRules)) && craftUpKey(seaOf(stage)?.voyage.craft) === shipKey(ship);
   // (Sea 42) A golden figurehead stands where the serpent's does: the one or the other.
-  const worn = wornBy(stage, e, ship);
-  return spear || head || worn.length ? [...on, ...(spear ? (['spear'] as const) : []), ...(head && !worn.includes('goldhead') ? (['figurehead'] as const) : []), ...worn.filter((k): k is Worn => !isCloth(k))] : on;
+  const worn = wornBy(stage, e, ship), lights = sh?.look(ship).lanterns ?? false;
+  return spear || head || lights || worn.length ? [...on, ...(lights ? (['lanterns'] as const) : []), ...(spear ? (['spear'] as const) : []), ...(head && !worn.includes('goldhead') ? (['figurehead'] as const) : []), ...worn.filter((k): k is Worn => !isCloth(k))] : on;
 }
 
 /** A big ship's hull (src/parts/actors/ships: her rig's), as the dress needs it. */
@@ -292,7 +293,7 @@ export interface GearSpot {
 }
 
 /** Each piece's station along her (0 stern, 1 bow), its side (+1 starboard, 0 the centre line), and its size. */
-const GEAR_AT: Record<Exclude<Fitting, Worn>, { t: number; side: number; size: number; deck?: boolean; dx?: number }> = {
+const GEAR_AT: Record<Exclude<Fitting, Worn | 'dye'>, { t: number; side: number; size: number; deck?: boolean; dx?: number }> = {
   net: { t: 0.34, side: 0, size: 1 },
   // (Fighting 23 §5) Copper and plating lie along her whole hull (`HULL_GEAR`: their spot is her hull's own frame).
   copper: { t: 0.5, side: 0, size: 1 },
@@ -311,11 +312,25 @@ const GEAR_AT: Record<Exclude<Fitting, Worn>, { t: number; side: number; size: n
   spear: { t: 0.8, side: 0, size: 1, deck: true },
   mortar: { t: 0.58, side: 0, size: 1.15, deck: true },
   figurehead: { t: 1, side: 0, size: 0.9 },
+  // (Sea 43) (../sea/shop/belt/pieces.ts; oars, the ram and the lanterns lie along her hull.)
+  oars: { t: 0.5, side: 0, size: 1 },
+  ram: { t: 1, side: 0, size: 1 },
+  lanterns: { t: 0.5, side: 0, size: 1 },
+  kitesail: { t: 0.82, side: 0, size: 0.95, deck: true },
+  anchor: { t: 0.84, side: 1, size: 1 },
+  keel: { t: 0.72, side: 0, size: 1, deck: true },
+  bell: { t: 0.2, side: 0, size: 1.1, deck: true },
+  mines: { t: 0.08, side: 0, size: 1, deck: true },
+  grapnel: { t: 0.62, side: 1, size: 1 },
+  smoke: { t: 0.18, side: 0, size: 0.9, deck: true, dx: -0.55 },
+  decoy: { t: 0.36, side: 0, size: 0.95, deck: true, dx: 0.45 },
+  maiden: { t: 1, side: 0, size: 1.1 },
+  rocket: { t: 0.32, side: 0, size: 0.9, deck: true, dx: -0.5 },
 };
 
 /** (Sea 29) A piece's spot on a hull. */
 export function gearSpot(h: DressHull, id: Fitting): GearSpot {
-  const a = isWorn(id) ? WORN_AT[id]! : GEAR_AT[id];
+  const a = isWorn(id) ? WORN_AT[id]! : GEAR_AT[id === 'dye' ? 'lanterns' : id];
   const top = h.top(a.t);
   const fz = Math.sign(h.z(1, top) - h.z(0, top)) || 1;
   // (On her deck: a little under her rail; on her rail; over the side, just outside it.)
@@ -352,7 +367,7 @@ const ballAt = (b: MeshBuilder, x: number, y: number, z: number, r: number): voi
 };
 
 /** (Fighting 23 §5) The fittings drawn along her whole hull, in her hull's own frame (made for each hull shape). */
-const HULL_GEAR: ReadonlySet<Fitting> = new Set<Fitting>(['copper', 'plating']);
+const HULL_GEAR: ReadonlySet<Fitting> = new Set<Fitting>(['copper', 'plating', ...BELT_HULL]);
 const COPPER = '#c47a48', VERDIGRIS = '#7fb39c', PLATE = '#5d5a63';
 /** (Fighting 23 §5) Her canvas this much larger with topsails (about a sails level and a half). */
 const TOPSAILS = 0.16;
@@ -361,6 +376,7 @@ const TOPSAILS = 0.16;
 function hullGearMesh(h: DressHull, id: Fitting): MeshData {
   return cached(`dress-hull-gear:3:${h.name}:${id}`, () => {
     const b = new MeshBuilder({ ink: `dress-${id}` });
+    if (beltHullPiece(b, h, id)) return b.build(); // (Sea 43)
     const n = 14, hb = h.halfBeam;
     const at = (side: number, t: number, y: number, out: number): Vec3 => [side * (h.outer(t, Math.min(y, h.top(t))) + out), y, h.z(t, y)];
     const strip = (side: number, t0: number, t1: number, ya: (t: number) => number, yb: (t: number) => number, out: number): void => {
@@ -398,6 +414,7 @@ function gearMesh(id: Fitting): MeshData {
   if (isWorn(id)) return keepsakeMesh(id);
   return cached(`dress-gear:3:${id}`, () => {
     const b = new MeshBuilder({ ink: `dress-gear-${id}` });
+    if (beltPiece(b, id)) return b.build(); // (Sea 43)
     if (id === 'topsails') {
       // (Fighting 23 §5) Topsails show on her own canvas (set larger: `Dress.sail`); here only their sign, a long red
       // swallowtail pennant streaming aft from her masthead.

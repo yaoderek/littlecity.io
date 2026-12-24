@@ -352,6 +352,10 @@ export interface Boat {
   turn?: number;
   /** (2026-12-15) Her run built up on a straight course in open water, 0 to 1 (MOMENTUM). Left out: none. Never saved. */
   run?: number;
+  /** (Sea 43) Oars out: she turns as she lies, and backs nearly as fast as she sails; as the shell reads it. Never saved. */
+  oars?: boolean;
+  /** (Sea 43) An iron ram at her bow: she does not lose way for a hull ahead of her (nor pass through it); as the shell reads it. Never saved. */
+  ram?: boolean;
 }
 
 /** The wind where she is: the way it blows toward, and how hard (0–1.2). */
@@ -559,7 +563,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   const full = (opts.turn ?? HELM.turn) * (boat.turn ?? 1);
   const limit = opts.limit?.(boat.x, boat.z) ?? 0;
   const way = Math.min(1, Math.abs(boat.speed) / Math.max(0.1, base));
-  const least = opts.engine ? full * ENGINE.still : (full * HELM.minTurn) / HELM.turn;
+  const least = opts.engine || boat.oars ? full * ENGINE.still : (full * HELM.minTurn) / HELM.turn;
   const rate = least + (full - least) * way;
   // A key held hard over while a shore holds her (Sea order 03b): after `SLIDE.patience` seconds of it the slide
   // has her for `SLIDE.carry` seconds, toward the side the key asks first, and then the helm is the key's again.
@@ -630,14 +634,14 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
     const [hl, hb] = room.size;
     const hbow = hl / 2 + 0.3;
     const hAhead = hullAhead(room.near, boat.x, boat.z, boat.heading, hbow + (top * top) / (2 * HELM.brake) + 1, hb / 2);
-    stop = Math.min(stop, Math.sqrt(2 * HELM.brake * Math.max(0, hAhead - hbow)));
+    if (!boat.ram) stop = Math.min(stop, Math.sqrt(2 * HELM.brake * Math.max(0, hAhead - hbow)));
     const hAstern = hullAhead(room.near, boat.x, boat.z, boat.heading + 180, hbow + 3, hb / 2);
     stopBack = Math.min(stopBack, Math.sqrt(2 * HELM.brake * Math.max(0, hAstern - hbow)));
   }
   if (opts.momentum) runOn(boat, steer, base, solid, dt, Math.max(HULL[1], ownB) / 2, limit);
   else if (boat.run) boat.run = 0;
-  const goal = opts.engine ? top * Math.max(-ENGINE.back, Math.min(1, boat.throttle)) : targetSpeed(boat, wind, top);
-  const rateIn = opts.engine && boat.throttle !== 0 ? ENGINE.quick : boat.throttle > 0 && goal >= boat.speed ? HELM.accel : boat.throttle < 0 ? HELM.slow : HELM.glide;
+  const goal = opts.engine || (boat.oars && boat.throttle < 0) ? top * Math.max(-ENGINE.back, Math.min(1, boat.throttle)) : targetSpeed(boat, wind, top);
+  const rateIn = (opts.engine && boat.throttle !== 0) || (boat.oars && boat.throttle < 0) ? ENGINE.quick : boat.throttle > 0 && goal >= boat.speed ? HELM.accel : boat.throttle < 0 ? HELM.slow : HELM.glide;
   const k = 1 - Math.exp(-rateIn * dt);
   boat.speed += (goal - boat.speed) * k;
   if (boat.speed > stop) boat.speed = Math.max(stop, boat.speed - HELM.brake * 4 * dt);

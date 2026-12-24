@@ -398,6 +398,10 @@ export const hurtShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => {
 const mendBy = new WeakMap<Ctx, (c: FoeCraft, n: number) => boolean>();
 export const mendShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => mendBy.get(ctx)?.(craft, n) ?? false;
 
+/** (Sea 43) Asked at the hit that would sink a ship of hers (not one boarded): true, and she is left half whole instead (a figurehead's blessing). */
+const spares = new WeakMap<Ctx, (c: FoeCraft) => boolean>();
+export const spareShips = (ctx: Ctx, ask: (c: FoeCraft) => boolean): void => void spares.set(ctx, ask);
+
 /** (Fighting 15) Hits each of her craft has taken and takes, for another rules (a foe choosing her weakest ship). */
 const hullsBy = new WeakMap<Ctx, (c: FoeCraft) => { hits: number; of: number }>();
 export const hullLeft = (ctx: Ctx, craft: FoeCraft): { hits: number; of: number } | null => hullsBy.get(ctx)?.(craft) ?? null;
@@ -541,7 +545,10 @@ export default defineRules<DuelBag, Duel>({
       // (Slice 06: nor in the moment's grace after a film.)
       if (gone(c) || spared(ctx)) return;
       bag.hits[key] = Math.min(of, (bag.hits[key] ?? 0) + n);
-      if (bag.hits[key]! >= of) sink(c, boarded);
+      if (bag.hits[key]! >= of) {
+        if (!boarded && of > 1 && spares.get(ctx)?.(c)) bag.hits[key] = Math.floor(of / 2);
+        else sink(c, boarded);
+      }
       ctx.emit('changed', null);
     };
     hurtBy.set(ctx, (c, n) => hurt(c, n));
