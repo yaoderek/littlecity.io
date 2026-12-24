@@ -55,6 +55,45 @@ describe('life follows the view', () => {
     life.dispose();
   });
 
+  test('(Platform 33) awake at every frame are just those within the reach, however the view moves and its reach changes', () => {
+    const terrain = flatTerrain(9);
+    const rule = defineRule<{ socket: string }>({
+      id: 'L-F.smoke', part: 'life', tier: 1, priority: 40,
+      find: ({ facts }) => socketsOfType(facts, 'chimney-top').map((s) => ({ anchor: s.cell, structure: s.structure, data: { socket: s.id } })),
+      apply: (c, out) => void out.actor({ type: 'smoke', at: { socket: c.data.socket }, home: c.structure }),
+    });
+    const b = new TownBuilder(emptyWorld(9), terrain);
+    for (let x = 4; x < 44; x += 5) for (let z = 4; z < 44; z += 5) b.house(x, z);
+    const t = resolveTown(b.world, terrain, { rules: [...demoRules.filter((r) => r.id !== 'L-X01.demo-smoke'), rule] });
+    const stepped = new Set<string>(), all = new Map<string, readonly [number, number]>();
+    const smoke = defineBehaviour({
+      actor: 'smoke',
+      create: (item, ctx) => void all.set(item.id, [ctx.instance.base[12]!, ctx.instance.base[14]!]),
+      update: (_s, _dt, _sig, ctx) => void stepped.add(ctx.item.id),
+    });
+    const rec = recordingStage(t);
+    const signals = createSignals(9);
+    const life = createLife(rec.stage, signals, { behaviours: [smoke], systems: [] });
+    life.sync(t);
+    expect(all.size).toBeGreaterThan(50);
+    let seed = 5, seen = 0;
+    const r = (): number => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+    let x = 30, z = 30, reach = 14;
+    for (let i = 0; i < 400; i++) {
+      // (A drift, now and then a jump, a reach that breathes and sometimes there is none.)
+      [x, z] = r() < 0.03 ? [r() * 48, r() * 48] : [x + r() * 2 - 1, z + r() * 2 - 1];
+      reach = r() < 0.02 ? Infinity : reach === Infinity || r() < 0.03 ? 6 + r() * 25 : Math.max(2, reach + r() - 0.5);
+      setLifeFocus(x, z, reach);
+      stepped.clear();
+      step(life, signals, 1 / 60);
+      const want = [...all].filter(([, [px, pz]]) => !asleepAt(px, pz)).map(([id]) => id);
+      expect([...stepped].sort()).toEqual(want.sort());
+      seen += want.length;
+    }
+    expect(seen).toBeGreaterThan(400);
+    life.dispose();
+  });
+
   test('(Sea 25) a free-roaming actor (a gull: its item stands nowhere) sleeps by where it flies, never by the origin', () => {
     const terrain = flatTerrain(9);
     // Two gulls, each circling its own spot: one by (30, 40), one by (200, 200), far from the origin and each other.

@@ -20,6 +20,13 @@ export function setLifeFocus(x: number, z: number, wake = Infinity): void {
   set = true;
 }
 
+/** (Platform 33) The middle of the view and the reach as they are now, into `out` (nothing made): an infinite reach where nothing sleeps. */
+export function lifeReach(out: { x: number; z: number; reach: number }): void {
+  out.x = fx;
+  out.z = fz;
+  out.reach = set ? reach : Infinity;
+}
+
 /** Something at (x, z) (columns) is too far from the view to be awake (Empire: see `setLifeFocus`). */
 export function asleepAt(x: number, z: number): boolean {
   if (!set || reach === Infinity) return false;

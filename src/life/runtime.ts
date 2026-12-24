@@ -45,7 +45,7 @@ import type {
   Town,
 } from './api';
 import { allBehaviours, allSystems } from './discover';
-import { asleepAt } from './focus';
+import { asleepAt, lifeReach } from './focus';
 import { newReading } from './seen';
 
 export interface LifeOptions {
@@ -58,6 +58,8 @@ export interface LifeOptions {
 
 /** What a system's first update after a sync is taken to cost before one was seen, milliseconds. */
 const AFTER_SYNC = 0.3;
+/** (Platform 33) Columns the view may move before those that may be awake are listed again, and in how many frames all the others are asked whether they are too small to be seen. */
+const STIR = 12, REST_TURNS = 32;
 /** Systems up to this order (the landing's, src/life/feedback) are told of a town in the first step of a sync. */
 const AT_ONCE = 10;
 
@@ -252,6 +254,48 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
     active = [...running.values()];
   };
 
+  /**
+   * (Platform 33) Those of `active` that may be awake: what roams, and what stood within the view's reach and STIR columns
+   * more when they were last listed. The view (or its reach) must have changed by STIR before another could wake: only then
+   * are they listed again. (Every frame went through all that stand in the world, thousands, to find the hundred awake.)
+   * `rest`: the others of a kind that is hidden when tiny; those are asked a few a frame.
+   */
+  let near: Running[] = [], rest: Running[] = [], listed: Running[] | null = null, turn = 0;
+  const was = { x: 0, z: 0, reach: Infinity }, now = { x: 0, z: 0, reach: Infinity };
+  const relist = (): void => {
+    lifeReach(now);
+    if (listed === active && (now.reach === Infinity ? was.reach === Infinity : Math.hypot(now.x - was.x, now.z - was.z) + Math.abs(now.reach - was.reach) <= STIR)) return;
+    listed = active;
+    [was.x, was.z, was.reach] = [now.x, now.z, now.reach];
+    rest = [];
+    if (now.reach === Infinity) {
+      near = active;
+      return;
+    }
+    near = [];
+    const far = (now.reach + STIR) ** 2;
+    for (const r of active) {
+      const dx = r.x - now.x, dz = r.z - now.z;
+      if (r.ctx.item.at === null || !(dx * dx + dz * dz > far)) near.push(r);
+      else if (TINY_SIZE[r.behaviour.type] !== undefined) rest.push(r);
+    }
+  };
+  const kinds = new Map<string, boolean | null>();
+  /** (Platform 31) Whether it is too small to be seen now, and then hidden. `asked`: what each kind was found to be this frame. */
+  const tooSmall = (r: Running, asked: Map<string, boolean | null>): boolean => {
+    const size = TINY_SIZE[r.behaviour.type];
+    if (size === undefined) return false;
+    let tiny = asked.get(r.behaviour.type);
+    if (tiny === undefined) asked.set(r.behaviour.type, (tiny = tinyKind(stage, size)));
+    if (tiny === null) {
+      const inst = r.ctx.instance as Posed;
+      const [px, pz] = r.ctx.item.at === null && inst instanceof Posed ? inst.posedAt() : [r.x, r.z];
+      tiny = Number.isFinite(px) && tinyAt(stage, size, px, 1, pz);
+    }
+    if (r.ctx.instance instanceof Posed) r.ctx.instance.cull(tiny);
+    return tiny;
+  };
+
   /** One system's sync a step (see LifeRuntime.syncSteps). */
   function* syncSteps(next: Town): Generator<number, void> {
     if (!systemCtx) {
@@ -321,22 +365,13 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       }
       let broken = false;
       // (Platform 31) Each kind too small to be seen sleeps hidden: one check a kind in the builder's view.
-      const tinyNow = tinyCullOn() ? new Map<string, boolean | null>() : null;
-      for (let i = 0; i < active.length; i++) {
-        const r = active[i]!;
-        const size = tinyNow ? TINY_SIZE[r.behaviour.type] : undefined;
-        if (size !== undefined && tinyNow) {
-          let kind = tinyNow.get(r.behaviour.type);
-          if (kind === undefined) tinyNow.set(r.behaviour.type, (kind = tinyKind(stage, size)));
-          let tiny = kind;
-          if (tiny === null) {
-            const inst = r.ctx.instance as Posed;
-            const [px, pz] = r.ctx.item.at === null && inst instanceof Posed ? inst.posedAt() : [r.x, r.z];
-            tiny = Number.isFinite(px) && tinyAt(stage, size, px, 1, pz);
-          }
-          if (r.ctx.instance instanceof Posed) r.ctx.instance.cull(tiny);
-          if (tiny) continue;
-        }
+      const tinyNow = tinyCullOn() ? kinds : null;
+      kinds.clear();
+      relist();
+      if (tinyNow && rest.length > 0) for (let n = Math.ceil(rest.length / REST_TURNS); n > 0; n--) tooSmall(rest[(turn = (turn + 1) % rest.length)]!, tinyNow);
+      for (let i = 0; i < near.length; i++) {
+        const r = near[i]!;
+        if (tinyNow && tooSmall(r, tinyNow)) continue;
         // Empire: far from the view it sleeps (src/life/focus.ts); it takes up where it was when the view comes near.
         // (Sea 25) A free-roaming actor (a gull, a swift: its item stands nowhere, its instance at the world's origin)
         // sleeps by where its behaviour last put it: by its item's place every gull of a far town slept for good, frozen
@@ -372,6 +407,8 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
           }
         }
       }
+      near = rest = [];
+      listed = null;
       systemState.clear();
       systemCtx = null;
       told.clear();

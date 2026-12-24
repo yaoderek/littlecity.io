@@ -102,6 +102,29 @@ export function chunkDistance(c: Chunk, x: number, z: number, lift = 0): number 
 
 const keysOf = new WeakMap<readonly Chunk[], string[]>();
 
+/** A list of chunks that is a whole grid, row by row from the origin (as the world's is), and each one's place in it by its key; null: it is not. */
+interface Grid {
+  wide: number;
+  high: number;
+  side: number;
+  at: Map<string, number>;
+}
+const grids = new WeakMap<readonly Chunk[], Grid | null>();
+function gridOf(chunks: readonly Chunk[]): Grid | null {
+  let grid = grids.get(chunks);
+  if (grid !== undefined) return grid;
+  grid = null;
+  const last = chunks[chunks.length - 1];
+  if (last) {
+    const wide = last.cx + 1, high = last.cz + 1, side = last.x1 + 1 - last.x0;
+    if (wide * high === chunks.length && chunks.every((c, i) => c.cx === i % wide && c.cz === Math.floor(i / wide) && c.x0 === c.cx * side && c.z0 === c.cz * side && c.x1 === c.x0 + side - 1 && c.z1 === c.z0 + side - 1)) {
+      grid = { wide, high, side, at: new Map(chunks.map((c, i) => [chunkKey(c), i])) };
+    }
+  }
+  grids.set(chunks, grid);
+  return grid;
+}
+
 /** What streamPlan hands back; pass the same one every frame and it is filled again (nothing made a frame). */
 export interface StreamPlan {
   enter: Chunk[];
@@ -139,20 +162,45 @@ export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, 
   let keys = keysOf.get(chunks);
   if (!keys) keysOf.set(chunks, (keys = chunks.map(chunkKey)));
   let m = 0;
-  for (let i = 0; i < n; i++) {
-    const g = chunkDistance(chunks[i]!, x, z);
-    const d = lift > 0 ? Math.sqrt(g * g + lift * lift) : g;
-    const k = keys[i]!;
-    if (full.has(k)) {
-      if (d > far && !(ahead && chunkDistance(chunks[i]!, ahead.x, ahead.z) <= NEAR)) leave.push(k);
-    } else if (d <= near) {
-      dist[i] = d;
-      order[m++] = i;
-    } else if (ahead) {
-      const a = chunkDistance(chunks[i]!, ahead.x, ahead.z);
-      if (a > SNAP) continue;
-      dist[i] = near + a;
-      order[m++] = i;
+  const grid = gridOf(chunks);
+  if (grid && !ahead) {
+    // (Platform 33) The chunks whose square comes within `near`, row by row (the list's order), and of the full ones, which are
+    // few, those too far. (All 4,096 were measured at every frame.)
+    const { wide, high, side, at } = grid;
+    if (lift <= near) {
+      const z1 = Math.min(high - 1, Math.floor((z + near) / side)), x1 = Math.min(wide - 1, Math.floor((x + near) / side));
+      for (let cz = Math.max(0, Math.ceil((z - near) / side) - 1); cz <= z1; cz++) {
+        for (let cx = Math.max(0, Math.ceil((x - near) / side) - 1); cx <= x1; cx++) {
+          const i = cz * wide + cx, g = chunkDistance(chunks[i]!, x, z), d = lift > 0 ? Math.sqrt(g * g + lift * lift) : g;
+          if (d > near || full.has(keys[i]!)) continue;
+          dist[i] = d;
+          order[m++] = i;
+        }
+      }
+    }
+    let gone = 0;
+    for (const k of full) {
+      const i = at.get(k);
+      if (i !== undefined && chunkDistance(chunks[i]!, x, z, Math.max(0, lift)) > far) plan.spare![gone++] = i;
+    }
+    // (In the list's order too: they leave a few a frame, the first of them first.)
+    if (gone > 0) for (const i of plan.spare!.subarray(0, gone).sort()) leave.push(keys[i]!);
+  } else {
+    for (let i = 0; i < n; i++) {
+      const g = chunkDistance(chunks[i]!, x, z);
+      const d = lift > 0 ? Math.sqrt(g * g + lift * lift) : g;
+      const k = keys[i]!;
+      if (full.has(k)) {
+        if (d > far && !(ahead && chunkDistance(chunks[i]!, ahead.x, ahead.z) <= NEAR)) leave.push(k);
+      } else if (d <= near) {
+        dist[i] = d;
+        order[m++] = i;
+      } else if (ahead) {
+        const a = chunkDistance(chunks[i]!, ahead.x, ahead.z);
+        if (a > SNAP) continue;
+        dist[i] = near + a;
+        order[m++] = i;
+      }
     }
   }
   const sorted = sortIndicesBy(order, m, dist, plan.spare!);

@@ -91,6 +91,11 @@ describe('the stream plan reused (Tiles 5)', () => {
       const d = (c: Chunk): number => Math.hypot(chunkDistance(c, x, z), lift);
       const want = chunks.filter((c) => !full.has(chunkKey(c)) && d(c) <= Math.max(40, Math.min(NEAR, focal / 6))).sort((a, b) => d(a) - d(b));
       expect(again.enter.map(chunkKey)).toEqual(want.map(chunkKey));
+      const far = Math.max(40, Math.min(NEAR, focal / 6)) * (FAR / NEAR);
+      expect(again.leave).toEqual(chunks.filter((c) => full.has(chunkKey(c)) && d(c) > far).map(chunkKey));
+      // (Platform 33) A list that is no whole grid is gone through as it is: the same plan.
+      const some = chunks.slice(1), slow = streamPlan(some, full, x, z, lift, focal);
+      expect(slow.enter.map(chunkKey)).toEqual(want.filter((c) => c !== chunks[0]).map(chunkKey));
     }
   });
 });

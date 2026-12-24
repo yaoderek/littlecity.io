@@ -282,9 +282,17 @@ export function startSea(host: SeaHost): Sea {
     out.push(...raidHulls(raidsOf(view.stage).list), ...fleetHulls(view.stage));
     return out;
   };
+  /**
+   * (Platform 33) Listed once by the rules' tick and once by her own frame after it (`relist`): whatever is drawn after
+   * that in the same frame (her fleet, the callers, what floats) reads the same list, not one each.
+   */
+  let listed: Afloat[] | null = null;
+  const relist = (): void => void (listed = null);
+  const hullsNow = (): Afloat[] => (listed ??= hullsAfloat());
   /** (Sea 37) Every hull on the water and the small boats too: what a raider keeps off. */
   const crowd = (): Afloat[] => {
-    const out = [...(afloatNow?.afloat() ?? hullsAfloat())];
+    relist();
+    const out = [...(afloatNow?.afloat() ?? hullsNow())];
     for (const [id, f] of floatsOf(view.stage)) {
       const mid = (f.stern + f.bow) / 2;
       out.push({ what: `float:${id}`, x: f.x + Math.sin(f.yaw) * mid, z: f.z + Math.cos(f.yaw) * mid, heading: (f.yaw * 180) / Math.PI - 180, long: f.bow - f.stern, beam: 2 * f.halfBeam });
@@ -295,7 +303,7 @@ export function startSea(host: SeaHost): Sea {
   raidsOf(view.stage).keep = seaKeep(crowd);
   // (Sea 37) And they keep off hers: small boats stand aside, callers slow, and none comes in to a berth she lies at.
   tellHers(view.stage, () =>
-    (afloatNow?.afloat() ?? hullsAfloat())
+    (afloatNow?.afloat() ?? hullsNow())
       .filter((h) => !h.what.startsWith('caller:'))
       .map((h) => ({ x: h.x, z: h.z, yaw: (h.heading * Math.PI) / 180 + Math.PI, stern: -h.long / 2, bow: h.long / 2, halfBeam: h.beam / 2, speed: 0 })),
   );
@@ -304,7 +312,7 @@ export function startSea(host: SeaHost): Sea {
   const lies: WreckPose | null = host.wreck ? { ...host.wreck } : null;
   const laidFor: { x: number; z: number; yaw?: number } | null = host.wreck ? { x: host.wreck.x, z: host.wreck.z, yaw: host.wreck.yaw } : null;
   const voyage = createVoyage({
-    hulls: hullsAfloat,
+    hulls: hullsNow,
     plan,
     height: host.height,
     material: host.material,
@@ -1593,6 +1601,7 @@ export function startSea(host: SeaHost): Sea {
     helm,
     takeHelm,
     frame(dt) {
+      relist();
       const w = host.world();
       if (w !== world || empire.realm?.laid !== laid) {
         world = w;

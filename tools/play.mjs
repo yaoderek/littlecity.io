@@ -742,7 +742,7 @@ function stalls(beats, long, names, most) {
 }
 /** Chrome's own account of every input (its making to its picture on the glass) and of every frame, from its trace. */
 async function startTrace(cdp) {
-  const live = new Map(), inputs = [], frames = {}, page = {}, long = [], beats = [], names = new Map(), forced = new Map(), turns = [];
+  const live = new Map(), inputs = [], frames = {}, page = {}, long = [], beats = [], names = new Map(), forced = new Map(), turns = [], threads = new Map();
   const take = (e) => {
     for (const ev of e.value) {
       if (flags.stalls) {
@@ -751,6 +751,14 @@ async function startTrace(cdp) {
         if (ev.ph === 'X' && ev.dur > (/^(V8|v8)/.test(ev.name) ? 700 : 3000)) long.push(ev);
       }
       // (--page: what the browser itself does for the page, which no script's time holds.)
+      if (flags.page && ev.ph === 'M' && ev.name === 'thread_name') names.set(`${ev.pid}:${ev.tid}`, ev.args.name);
+      // (And by thread: a worker's turns, in the processor's time.)
+      if (flags.page && ev.ph === 'X' && /^(TimerFire|HandlePostMessage|FireAnimationFrame)$/.test(ev.name)) {
+        const id = `${ev.pid}:${ev.tid}`, t = threads.get(id) ?? threads.set(id, [0, 0, new Map()]).get(id), ms = (ev.tdur ?? ev.dur ?? 0) / 1000, five = Math.floor(ev.ts / 5e6);
+        t[0]++;
+        t[1] += ms;
+        t[2].set(five, (t[2].get(five) ?? 0) + ms);
+      }
       if (ev.ph === 'X' && PAGE.has(ev.name)) {
         const p = (page[ev.name] ??= [0, 0, 0]);
         p[0]++;
@@ -790,7 +798,7 @@ async function startTrace(cdp) {
     await cdp.send('Tracing.end');
     await done;
     cdp.off('Tracing.dataCollected', take);
-    return { inputs, frames, page, forced, turns, stalls: flags.stalls ? stalls(beats, long, names, Number(flags.stalls) || 30) : [] };
+    return { inputs, frames, page, forced, turns, threads: [...threads].map(([id, [n, ms, by]]) => [names.get(id) ?? id, n, ms, [...by].sort((a, b) => a[0] - b[0]).map(([, v]) => v)]), stalls: flags.stalls ? stalls(beats, long, names, Number(flags.stalls) || 30) : [] };
   };
 }
 
@@ -879,6 +887,7 @@ for (const name of wanted) {
     }
     for (const g of trace.stalls) console.log(`  a gap of ${g.ms.toFixed(0)} ms at ${g.at.toFixed(1)} s\n      ${g.who.join('\n      ')}`);
     if (flags.page) console.log(`  the browser's own work for the page, a frame: ${Object.entries(trace.page).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, ms, most]]) => `${k} ${(ms / got.frames.length).toFixed(3)} ms (${(n / got.frames.length).toFixed(2)}, worst ${most.toFixed(1)})`).join(', ')}`);
+    if (flags.page) console.log(`  by thread, the processor's time a frame: ${trace.threads.sort((a, b) => b[2] - a[2]).map(([who, n, ms, by]) => `${who} ${(ms / got.frames.length).toFixed(2)} ms (${n} turns; of every five seconds ${by.map((v) => (v / 1000).toFixed(2)).join(' ')})`).join(', ')}`);
     // (--page: a frame's script by the clock, and by the processor's own count of this thread: what lies between, it stood
     // waiting, for another thread or because the Mac had given its place to something else.)
     if (trace.turns.length) {

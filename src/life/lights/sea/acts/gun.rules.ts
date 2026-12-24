@@ -377,6 +377,8 @@ export default defineRules<GunBag, Gun>({
       return trail;
     };
     const ringOf = (id: string): number => {
+      // (Platform 33) A foe no gun is held on: the wide ring, whatever weapon would bear. Asked for every foe at every frame.
+      if (!((held.get(id) ?? 0) > 0)) return GUN.wide;
       const f = foe(id);
       const g = f && her ? aimOf(her, f) : null;
       return GUN.wide + (GUN.tight - GUN.wide) * Math.min(1, (held.get(id) ?? 0) / (g ?? LONG).lay);
