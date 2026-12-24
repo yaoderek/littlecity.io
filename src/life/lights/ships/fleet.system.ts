@@ -44,7 +44,7 @@ import { seaOf } from '../sea/show';
 import { SeaRoute } from '../towns/trader';
 import { capFor, rough } from '../view';
 import { BOAT_KINDS, isBoat } from '@/empire/lights/sea/boats';
-import { BoatMotion, MOVES } from './boats/motion';
+import { BoatMotion, DIVE_DEPTH, diveOf, MOVES } from './boats/motion';
 import { Walker, type Pt } from '../walker';
 import { drawingOf, lookOf } from './director';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -950,7 +950,8 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   const crest = waveSwellOf(st.stage, d.x, d.z, d.yaw);
   const calm = (lying ? 0.45 : 0.6) * (isBoat(d.kind) ? MOVES[d.kind].swell : 1);
   const boat = isBoat(d.kind) && !d.sink ? (d.boat ??= new BoatMotion(st.stage, d.kind)) : null;
-  boat?.step({ x: d.x, z: d.z, yaw: d.yaw, speed: d.speed, canvas: d.body.canvas }, w, dt);
+  const dive = d.kind === 'submersible' ? diveOf(st.stage, d.id) : 0;
+  boat?.step({ x: d.x, z: d.z, yaw: d.yaw, speed: d.speed, canvas: d.body.canvas, dive }, w, dt);
   const heel = boat ? boat.heel : -0.05 * Math.min(1, w.strength) * d.body.canvas * (w.dirX * cos - w.dirZ * sin);
   // (Battle, marked: a ship going down settles by the stern and lists, under the water, never shrunk.)
   const sk = d.sink ?? 0;
@@ -962,7 +963,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   d.dress ??= new Dress(st.stage, rigHull(d.body.rig));
   d.dress.set(up, dt);
   const kick = d.dress.kick();
-  fly(dx, SEA_Y + (boat?.rise ?? 0) + d.swell.heave * calm + seas.heave + crest.heave - sk * sk * 3.2 + kick.heave * d.scale, dz, d.yaw, d.swell.pitch * calm + seas.pitch + crest.pitch - (boat ? boat.bow : way * 0.02) - sk * 0.3 + kick.pitch, d.swell.roll * calm + seas.roll + crest.roll + heel + sk * (battle?.list ?? 1) * 0.45 + kick.roll, d.scale, d.m);
+  fly(dx, SEA_Y + (boat?.rise ?? 0) - dive * DIVE_DEPTH + d.swell.heave * calm + seas.heave + crest.heave - sk * sk * 3.2 + kick.heave * d.scale, dz, d.yaw, d.swell.pitch * calm + seas.pitch + crest.pitch - (boat ? boat.bow : way * 0.02) - sk * 0.3 + kick.pitch, d.swell.roll * calm + seas.roll + crest.roll + heel + sk * (battle?.list ?? 1) * 0.45 + kick.roll, d.scale, d.m);
   d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
   d.dress.pose(d.m);
   // (Look 01) Her canvas grown by the dress, and filling, breathing and luffing with the wind and her way (./billow.ts).
@@ -985,7 +986,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
       wakeRing(st.stage, d.x - sin * back * d.scale, d.z - cos * back * d.scale, (0.4 + way * 0.3) * wide, (2.8 + way) * wide, 2.4);
     }
   }
-  if (d.kind === 'ironclad' && sk === 0) stepFunnels(st, d, dt, lying, w);
+  if (sk === 0 && (d.kind === 'ironclad' || (boat && d.body.rig.funnel))) stepFunnels(st, d, dt, lying, w);
   stepDeck(st, d);
   stepCrew(st, d, dt);
 }
@@ -996,9 +997,11 @@ function stepFunnels(st: State, d: Drawn, dt: number, lying: boolean, wind: { di
   if (d.smoke > 0) return;
   d.smoke = (lying ? FUNNEL.lying : FUNNEL.way) / 2;
   if (!smokeSeen(d.x, d.z)) return;
+  // (Sea 43) A Boatyard's steamer has one, and smaller.
+  const one = d.kind === 'ironclad' ? null : d.body.rig.funnel;
   funnels ??= ironFunnels(IRON_LOOK.ironclad, 'ironclad');
-  const p = onHull(d, funnels[d.puffs % funnels.length]!);
-  smokePuff(st.stage, p.x, p.y, p.z, wind, d.puffs++, FUNNEL.size * (lying ? 0.6 : 1), FUNNEL.rise, FUNNEL.life);
+  const p = onHull(d, one ?? funnels[d.puffs % funnels.length]!);
+  smokePuff(st.stage, p.x, p.y, p.z, wind, d.puffs++, FUNNEL.size * (lying ? 0.6 : 1) * (one ? 0.7 : 1), FUNNEL.rise, FUNNEL.life);
 }
 
 function angleTo(from: number, to: number): number {

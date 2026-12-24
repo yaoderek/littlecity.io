@@ -70,16 +70,20 @@ export function growBoatyard(st: Stage, yardKey: string, level: number): boolean
   return st.e.boatyards().some((b) => b.key === yardKey && b.slip >= level);
 }
 
-/** Boats lying idle, of her first Boatyard (WRITTEN into the save, as if built there and launched). Their ids. */
-export function writtenBoats(st: Stage, kinds: readonly BoatKind[]): number[] {
+/** Boats (or ships) lying idle, of her first Boatyard (WRITTEN into the save, as if built there and launched), each with `hits` taken. Their ids. */
+export function writtenBoats(st: Stage, kinds: readonly (BoatKind | 'cog' | 'frigate')[], hits = 0): number[] {
   const yard = st.e.boatyards()[0];
   if (!yard) return [];
-  const s = st.e.snapshot() as { ships: { id: number; kind: string; state: string; startedAt: number; yard: string; route: null }[]; nextShip: number };
+  const s = st.e.snapshot() as { ships: { id: number; kind: string; state: string; startedAt: number; yard: string; route: null }[]; nextShip: number; content?: Record<string, unknown> };
   const ids = kinds.map((kind) => {
     const id = s.nextShip++;
     s.ships.push({ id, kind, state: 'idle', startedAt: 0, yard: yard.key, route: null });
     return id;
   });
+  if (hits > 0) {
+    const duel = { ...(s.content?.duel as { hits?: Record<string, number> } | undefined) };
+    s.content = { ...s.content, duel: { ...duel, hits: { ...duel.hits, ...Object.fromEntries(kinds.map((k, i) => [`${k}-${ids[i]}`, hits])) } } };
+  }
   st.e = st.fresh(s as unknown as Record<string, unknown>);
   st.look();
   return ids;

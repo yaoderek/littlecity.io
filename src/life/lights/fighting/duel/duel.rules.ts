@@ -379,6 +379,10 @@ export const hurtShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => {
   return true;
 };
 
+/** (Sea 43) A ship of hers mended by `n` hits by another rules (a tug's crew). False: whole already, or gone. */
+const mendBy = new WeakMap<Ctx, (c: FoeCraft, n: number) => boolean>();
+export const mendShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => mendBy.get(ctx)?.(craft, n) ?? false;
+
 /** (Fighting 15) Hits each of her craft has taken and takes, for another rules (a foe choosing her weakest ship). */
 const hullsBy = new WeakMap<Ctx, (c: FoeCraft) => { hits: number; of: number }>();
 export const hullLeft = (ctx: Ctx, craft: FoeCraft): { hits: number; of: number } | null => hullsBy.get(ctx)?.(craft) ?? null;
@@ -518,6 +522,14 @@ export default defineRules<DuelBag, Duel>({
       ctx.emit('changed', null);
     };
     hurtBy.set(ctx, (c, n) => hurt(c, n));
+    mendBy.set(ctx, (c, n) => {
+      const key = craftKey(c), had = bag.hits[key] ?? 0;
+      if (gone(c) || !(had > 0) || !(n > 0)) return false;
+      if (had - n > 0) bag.hits[key] = had - Math.floor(n);
+      else delete bag.hits[key];
+      ctx.emit('changed', null);
+      return true;
+    });
     // A craft crippled in a save from before order 12 (all its hits taken, her Hull upgrades counted) loads whole; the
     // first boat at her berth.
     for (const [k, v] of Object.entries(bag.hits)) {

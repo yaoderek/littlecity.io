@@ -7,11 +7,18 @@ import { rigOf } from '../rig';
 import { catamaran, CATAMARAN_STRIPES } from './catamaran/catamaran';
 import type { BoatDrawing } from './define';
 import { explorer } from './explorer/explorer';
+import { fireship } from './fireship/fireship';
+import { salvager } from './salvager/salvager';
 import { sloop } from './sloop/sloop';
+import { smack } from './smack/smack';
+import { steamer } from './steamer/steamer';
+import { submersible } from './submersible/submersible';
+import { towboat } from './towboat/towboat';
+import { whaler } from './whaler/whaler';
 
-export const BOAT_HULLS = ['sloop', 'catamaran', 'explorer'] as const;
+export const BOAT_HULLS = ['sloop', 'smack', 'catamaran', 'whaler', 'explorer', 'steamer', 'towboat', 'salvager', 'fireship', 'submersible'] as const;
 export type BoatHull = (typeof BOAT_HULLS)[number];
-export const BOATS_DRAWN: Readonly<Record<BoatHull, BoatDrawing>> = { sloop, catamaran, explorer };
+export const BOATS_DRAWN: Readonly<Record<BoatHull, BoatDrawing>> = { sloop, smack, catamaran, whaler, explorer, steamer, towboat, salvager, fireship, submersible };
 export const isBoatHull = (kind: string): kind is BoatHull => (BOAT_HULLS as readonly string[]).includes(kind);
 
 /** Her mainsail's cloths from the foot up, where she has stripes of her own. */

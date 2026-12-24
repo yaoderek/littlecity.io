@@ -39,7 +39,7 @@ Speed was hard won: 60 frames a second at 2560x1440. No allocation every frame, 
 Branch `yaoderek/boats-and-new-dock`. Scenes: `ready=boatyard`, `boats` (side by side at sea), `boat-sloop`, `boat-catamaran`, `boat-explorer` (at the helm).
 
 **The Boatyard.** An ordinary building on the Buildings tab, 250 gold (half as much again for each more), offered once her first boat is mended.
-The boathouse comes with its slip; the slip turns to the shore under the pointer. Docks built onto it make it grow: 4 for level 2, 9 for level 3.
+The boathouse comes with its slip; the slip turns to the shore under the pointer. Docks built onto it make it grow: 4 for level 2, 8 for level 3 (13 and 18 for levels 4 and 5, second batch).
 Its card has every boat it builds, a line on what each is best at, three bars, a price, and what the next one needs. The shipyard builds none of
 these, and the Boatyard no ships. A boat is built on the slip, slides down it, and lies in a row off its end.
 
@@ -68,3 +68,31 @@ the rules of `duel`, `kraken` and the guns in `life/lights/fighting`, `life/ligh
 
 **Not done yet.** Seven more boats, the races, the Shop's new things, and the table of races and fights between neighbours. Nobody has yet played from the first
 mended boat to the third level in one sitting. Pictures: `.context/boats/` in this workspace.
+
+## Result, second batch: seven more boats, each with a job
+Scenes: `ready=boats` (all ten, a skiff and a cog for size), `boat-smack`, `boat-whaler`, `boat-steamer`, `boat-towboat`, `boat-salvager`, `boat-fireship`, `boat-submersible`.
+Each opens beside what she is for. F does her job; its word stands over what it is done to. A phone's thumb button does the same.
+
+| Boat | Gold | Level | Top speed | Turn | Hits | Guns a side | Slots | Lamp | Best at | Bad at |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Fishing smack | 300 | 1 | 2.4 | 45 | 4 | 0 | 1 | 60 | two great nets of her own: fishes at full speed, 2.5 times the gold | slow, no guns |
+| Harpoon longboat | 700 | 2 | 2.9 | 70 | 3 | 0 | 1 | 50 | a harpoon from the first day, loaded in half the time; oars | three hits, no guns |
+| Paddle steamer | 1,400 | 3 | 2.9 | 40 | 7 | 2 | 2 | 90 | asks no wind: full speed at once, ahead or astern; feels 15% of a rough sea or a whirlpool | turns slowly |
+| Tug | 1,100 | 3 | 2.3 | 60 | 8 | 0 | 1 | 70 | tows a hurt ship: no enemy sees it, and a hit is mended every 2.5 s | slow, no guns |
+| Salvage barge | 2,200 | 4 | 1.9 | 34 | 6 | 0 | 2 | 70 | lifts a sunken ship of hers, half whole, with what was fitted to it; wreckage pays 3 times | the slowest afloat |
+| Fire ship | 800 | 4 | 3.0 | 45 | 2 | 0 | 0 | 50 | lit, blows up on an enemy: half its hits, and it burns on | spent in one go |
+| Submersible | 4,000 | 5 | 2.2 | 55 | 5 | 0 | 1 | 60 | 22 s under water, unseen; a charge of 6 hits under each enemy she passes beneath | slow; no guns when up |
+
+**Checks.** Typecheck and lint clean. The tests of what changed pass (boats' jobs, ships' drawings, fleet, duel, guns, harpoon, kraken, wreckage, sailing, fishing, Shop,
+nine languages, `free-graph`), not the whole suite. Free digest unchanged. `starts.mjs`: no page errors in all four.
+Frames at 2560 x 1440 under sail, median / 95th percentile, ms: `boats` 16.6 / 21.3; `boat-smack` 16.5 / 20.9; `boat-steamer` 16.6 / 18.4; `boat-fireship` 16.6 / 18.6; `boat-submersible` 16.7 / 18.2.
+
+**Found on the way, fixed.** Her ironclad, left out at sea, was dropped from the fleet's save and came back at home (`fleet.rules.ts` listed the old kinds only).
+
+**Shared files changed.** `empire/lights/fighting/foes.ts` (ships hidden from foes); `empire/voyage/{sailing,voyage}.ts` (engines); in `life/lights/fighting`: `duel/duel.rules.ts` (`mendShip`),
+`fleet/fleet.rules.ts` (the save), `guns/{define,long-gun,bow-chaser,swivel}`, `harpooners/her-harpoon.rules.ts`, `wreckage/wreckage.rules.ts`, `kraken/kraken.rules.ts` (weights);
+in `life/lights/sea`: `start.ts` (F), `fishing/*`, `hostile/carry.ts`, `mortar/mortar.show.ts` (its blast, lent), `moor/ropes.system.ts`, `shop/shop.show.ts`, `touch/*`;
+`life/lights/{tag/tag,ships/fleet.system,look/lineup/*}.ts`; `parts/actors/ships/{rig,ships.test}.ts`; `rules/life/berths.fact.ts`; `vocab/ships.vocab.ts`. `sea/yard.ts` and `jobs/helm.ts` are untouched.
+
+**Not done yet.** The races, the Shop's new things, and the table of races and fights between neighbours. The fire ship's hit on an enemy is tested, not pictured. No whole game has been
+played through these prices yet. Pictures: `.context/boats/`.

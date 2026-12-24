@@ -17,7 +17,7 @@ import { COIN_PICTURE } from '../sea/touch/pictures';
 import { holds } from '../boxes';
 import './tag.css';
 
-export type How = 'e' | 'q' | 'click';
+export type How = 'e' | 'q' | 'f' | 'click';
 
 /** The click mark: a pointer hand's fingertip with two short taps above it, 10 px, in the ink at 60 %. */
 export const CLICK_MARK =

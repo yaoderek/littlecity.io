@@ -26,6 +26,9 @@
 import { hyp } from '@/core/hyp';
 import { bigShipsOf, floatsOf, tellHers } from '@/life/ships/news';
 import { boatOf } from '@/empire/lights/sea/boats';
+import burnRules, { BURN } from './boatyard/fireship/burn.rules';
+import { mountSpecial } from './boatyard/special.tag';
+import diveRules from './boatyard/submersible/dive.rules';
 import { setShoals } from '@/life/lights/ships/boats/motion';
 import { bandOf } from './life/waters';
 import { findPieceYards } from '@/empire/lights/sea/yard';
@@ -68,7 +71,7 @@ import { addTapTargets, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
 import type { ActTarget } from './acts/act';
-import { eyeRay, eyeToScreen as projectEye } from './eye';
+import { eyeRay, eyeToScreen as projectEye, seenOnScreen } from './eye';
 import gun, { flightOf, type Gun } from './acts/gun.rules';
 import gunLines from './acts/gun.lines';
 import { cornersOf, createFightView, edgeOf, FIGHT, hides, secondOf, touchMargins, type Held, type Second } from './fight-view';
@@ -317,7 +320,8 @@ export function startSea(host: SeaHost): Sea {
   const lies: WreckPose | null = host.wreck ? { ...host.wreck } : null;
   const laidFor: { x: number; z: number; yaw?: number } | null = host.wreck ? { x: host.wreck.x, z: host.wreck.z, yaw: host.wreck.yaw } : null;
   const voyage = createVoyage({
-    hulls: hullsNow,
+    // (Sea 43) Under water she passes beneath every hull.
+    hulls: () => (contentOf(empire, diveRules)?.down ? [] : hullsNow()),
     plan,
     height: host.height,
     material: host.material,
@@ -1491,13 +1495,16 @@ export function startSea(host: SeaHost): Sea {
         return fired;
       },
       weapon: () => void (mortarHere() && changeWeapon()),
-      act: () => void (contentOf(empire, krakenRules)?.canSpear ? contentOf(empire, krakenRules)?.throwSpear() : doOffer(ringedNow())),
+      act: () => void (contentOf(empire, krakenRules)?.canSpear ? contentOf(empire, krakenRules)?.throwSpear() : ringedNow() ? doOffer(ringedNow()) : special.press() || throwHarpoon()),
     });
   /** (Look 04) What an act costs, for the context button. */
   const priceOfOffer = (o: Offer): number | null => (o.act.name === 'join' ? neighboursOf(empire).joinPrice(o.target.id) : null);
   const touchAct = (cur: Offer | null): TouchAct | null => {
     const k = contentOf(empire, krakenRules);
     if (k?.canSpear) return { name: 'spear', can: true, count: k.spears };
+    // (Sea 43) A boat with a job of her own: the thumb does it, unless something is offered here and now.
+    const own = special.now();
+    if (own && !cur) return { name: own.name === 'lifting' ? 'lift' : own.name, can: own.can };
     // (Fighting 27) Her harpoon, while a foe lies in its reach and nothing else is offered.
     if (!cur) return contentOf(empire, herHarpoonRules)?.near ? { name: 'harpoon', can: true } : null;
     const price = priceOfOffer(cur);
@@ -1509,11 +1516,13 @@ export function startSea(host: SeaHost): Sea {
     const p = eye && !touch ? aimTarget(eyeRay(eye, ...aimPoint(), W(), H())) : null;
     return h ? (p ? h.throwAt(p) : h.throwNear()) : false;
   };
+  /** (Sea 43) What F does at the helm of a boat with a job of her own: tow, lift, light, dive (./boatyard/special.ts). */
+  const special = mountSpecial(layer, empire, touch);
   const onMortarKey = (e: KeyboardEvent): boolean => {
     // (Fighting 23) F at the helm throws a kraken spear while a kraken is up and she carries one.
     if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm) {
       // (Fighting 27) Else her harpoon, thrown where her circle lies.
-      if (!contentOf(empire, krakenRules)?.throwSpear() && !throwHarpoon()) return false;
+      if (!contentOf(empire, krakenRules)?.throwSpear() && !special.press() && !throwHarpoon()) return false;
       e.preventDefault();
       return true;
     }
@@ -1659,12 +1668,14 @@ export function startSea(host: SeaHost): Sea {
       }
       // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
       // (Sea 30) Rough water takes a share of it too. (Sea 36) Dolphins at her bow carry her along quicker.
-      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
+      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z, voyage.craft.kind) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * scaleTurn(contentOf(empire, serpent));
       // (Sea 43) A catamaran runs quicker where the water is shallow.
       const shallows = boatOf(voyage.craft.kind)?.shallows;
       if (shallows && voyage.helm && shoal(b.x, b.z)) (b as Boat).pace! *= shallows;
+      // (And a fire ship, alight, runs for it.)
+      if (contentOf(empire, burnRules)?.lit != null) (b as Boat).pace! *= BURN.pace;
       voyage.step(dt, wind);
       // (Sea 35) Let go of the helm, she glides to a stop: her fleet's record follows her, so she is drawn where she
       // lies and is taken there again.
@@ -1693,6 +1704,7 @@ export function startSea(host: SeaHost): Sea {
         steps.length = 0;
         for (const q of stepsOf) if (q.at && host.field.seen(q.f.x, q.f.z)) steps.push(q.at);
       }
+      special.step(atHelm && voyage.helm && !host.jobs.frame.gliding ? { kind: voyage.craft.kind, x: b.x, z: b.z } : null, (p) => seenOnScreen(view, p));
       if (atHelm) helmBack = false;
       // (Fighting 12) Sunk: once the view is dark she leaves the helm and is at her own pier, on foot; what went
       // down with her is said once; with no ship to sail, the shipyard is named.

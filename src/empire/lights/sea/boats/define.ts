@@ -2,7 +2,7 @@
 // every table of the ships reads (speed, lamp, hull, slots, prices), so a new boat is one file here and its drawing.
 
 /** The Boatyard's boats. */
-export type BoatKind = 'sloop' | 'catamaran' | 'explorer';
+export type BoatKind = 'sloop' | 'smack' | 'catamaran' | 'whaler' | 'explorer' | 'steamer' | 'towboat' | 'salvager' | 'fireship' | 'submersible';
 
 export interface BoatDef {
   /** The Boatyard's level that builds her (./yard.ts LEVELS). */
@@ -32,4 +32,14 @@ export interface BoatDef {
   sees?: number;
   /** At sea and out of a fight she mends a hit every so many seconds. */
   mends?: number;
+  /** Great nets of her own: she fishes with nothing bought, at any pace, and hauls this many times as much. */
+  nets?: number;
+  /** A harpoon of her own at her bow, loaded in this share of the time a bought one takes. */
+  harpoon?: number;
+  /** An engine, no sails: full way at once ahead or astern, and she turns where she lies. */
+  engine?: true;
+  /** The share of a rough sea and of a whirlpool's pull she feels. */
+  steady?: number;
+  /** Wreckage she sails through is worth this many times as much. */
+  wreckage?: number;
 }

@@ -230,4 +230,4 @@ export function mountHelmTouch(parent: HTMLElement, hooks: TouchHooks): HelmTouc
 }
 
 /** The acts with a word and a picture of their own (one added later shows the spyglass). */
-export const KNOWN: ReadonlySet<string> = new Set(['relight', 'raise', 'moor', 'hail', 'join', 'spear', 'harpoon', 'mend', 'salvage', 'take', 'castaways', 'cast-off', 'read', 'place']);
+export const KNOWN: ReadonlySet<string> = new Set(['relight', 'raise', 'moor', 'hail', 'join', 'spear', 'harpoon', 'mend', 'salvage', 'take', 'castaways', 'cast-off', 'read', 'place', 'tow', 'loose', 'lift', 'light', 'dive', 'surface']);

@@ -65,6 +65,20 @@ declare module '@/core/vocab' {
     'catamaran.look': number;
     'explorer': true;
     'explorer.look': number;
+    'smack': true;
+    'smack.look': number;
+    'whaler': true;
+    'whaler.look': number;
+    'steamer': true;
+    'steamer.look': number;
+    'towboat': true;
+    'towboat.look': number;
+    'salvager': true;
+    'salvager.look': number;
+    'fireship': true;
+    'fireship.look': number;
+    'submersible': true;
+    'submersible.look': number;
     // A sail, or the yard it is furled on. Frame: the middle of its yard, on the mast's fore side.
     'ship-sail': true;
     'ship-sail/cloth': true; //  the cloth, hanging from the yard (scaled down to furl it)

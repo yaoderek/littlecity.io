@@ -40,6 +40,7 @@
 //
 // No clock and no chance: time comes in through `step(dt, …)`.
 
+import { boatOf } from '@/empire/lights/sea/boats';
 import type { Light } from '@/empire/light';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { layered } from '@/world/over';
@@ -1015,7 +1016,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     }
     // (Sea 33) The chart's edge is a line no craft crosses outward; with wrecks off a rough patch's taking holds her too.
     const limit = kind === 'dinghy' || sinks() ? edgeAt : (x: number, z: number) => Math.max(edgeAt(x, z), feelAt(x, z, kind).taking);
-    held = stepBoat(boat, steer, wind, solid, t, { top, turn: c.turn, limit, hull: hullOf(kind), hulls: v.hulls(), momentum: kind !== 'dinghy' && !course });
+    held = stepBoat(boat, steer, wind, solid, t, { top, turn: c.turn, limit, hull: hullOf(kind), hulls: v.hulls(), momentum: kind !== 'dinghy' && !course, engine: boatOf(kind)?.engine });
     felt = feelAt(boat.x, boat.z, kind);
     edge = edgeAt(boat.x, boat.z);
     if (kind !== 'dinghy' && felt.taking >= 1 && sinks()) founder();

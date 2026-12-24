@@ -18,6 +18,7 @@ import { hullsOf } from '@/empire/lights/fighting/hulls';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, headingOf, hullGap, HULL_GAP, overlapOf, turnFrom, type HullBox } from '@/empire/voyage/sailing';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
+import { boatOf } from '@/empire/lights/sea/boats';
 import { boxOfFoe, boxOfShip } from '../duel/duel.rules';
 import { isHarpooner, harpoonersOf } from './harpooners.rules';
 import { Told } from '../wonder-fights/fights';
@@ -97,7 +98,9 @@ export default defineRules<Record<string, never>, HerHarpoon>({
     let loading = 0;
     let bolt: { x: number; z: number; ux: number; uz: number; run: number } | null = null;
     let rope: { foe: string; len: number; strain: number; stuck: number; near: number; aboard: number } | null = null;
-    const has = (): boolean => harpoonersOf(ctx)?.harpoon === true;
+    /** (Sea 43) The harpoon longboat's own, whoever has won theirs, and loaded quicker. */
+    const own = (): number | null => (her?.helm ? (boatOf(her.kind)?.harpoon ?? null) : null);
+    const has = (): boolean => own() !== null || harpoonersOf(ctx)?.harpoon === true;
     const box = (h: Readonly<Her>): HullBox => boxOfShip({ x: h.x, z: h.z, heading: h.heading, craft: { kind: h.kind } });
     const can = (): boolean => has() && !!her?.helm && her.kind !== 'dinghy' && loading <= 0 && !bolt && !rope && !goneOf(ctx, atHelmOf(ctx)?.craft ?? { kind: her.kind, ship: null });
     const bow = (h: Readonly<Her>): { x: number; z: number } => {
@@ -131,7 +134,7 @@ export default defineRules<Record<string, never>, HerHarpoon>({
     const free = (load: number): void => {
       rope = null;
       bolt = null;
-      loading = load;
+      loading = load * (own() ?? 1);
     };
     const fly = (dt: number): void => {
       const b = bolt!;

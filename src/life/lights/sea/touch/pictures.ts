@@ -13,6 +13,23 @@ const thin = 'stroke-width="1.4"';
 const wave = (y: number): string => `<path stroke="#5f8fc4" d="M6 ${y} q3 -2.8 6 0 t6 0 t6 0 t6 0 t6 0 t6 0"/>`;
 
 const ART: Record<string, string> = {
+  // (Sea 43) A tug's rope, made fast to a bow; let go.
+  tow:
+    `<path d="M4 25 L17.4 25 L15.6 33.4 L6 33.4 Z" fill="${RED}"/><path d="M8 25 L8.2 18.6 L13.4 18.6 L13.6 25" fill="${WHITE}"/><path d="M28 20.6 L44.6 20.6 L41.6 33.4 L31.6 33.4 Z" fill="${WOOD}"/><path d="M36 20.6 L36 8.6"/>` +
+    `<path stroke="#c79a5b" stroke-width="3" d="M17 25.6 Q23 31.4 29.4 24"/>` + wave(39),
+  loose:
+    `<path d="M28 20.6 L44.6 20.6 L41.6 33.4 L31.6 33.4 Z" fill="${WOOD}"/><path d="M36 20.6 L36 8.6"/><path stroke="#c79a5b" stroke-width="3" d="M29.4 24 Q22 32.6 15 28.6 T7 33"/>` + wave(39),
+  // A hull hanging from a crane's hook.
+  lift:
+    `<path stroke-width="3.4" stroke="${RED}" d="M7 40 L31 6.6"/><path d="M31 6.6 L31 19.4 Q31 23.6 27 22"/><path d="M19 26 L43.4 23.6 L40 35.6 L23 36.4 Z" fill="${WOOD}"/><path d="M31.6 24.6 L30.8 20"/>` + wave(41.6),
+  // A torch.
+  light:
+    `<path stroke-width="4.2" stroke="${DARKWOOD}" d="M12.6 42 L23.4 26"/><path d="M24.6 28.4 Q15.6 22 23.6 5.6 Q35.6 11.6 33.6 21.6 Q32 28.4 24.6 28.4 Z" fill="#f4803c"/><path d="M25.4 27 Q20.8 22.4 26 14.6 Q31 19.6 29.4 24 Z" fill="${GOLD}" ${thin}/>`,
+  // A copper fish going down; coming up.
+  dive:
+    wave(9) + `<path d="M8.6 30.6 L4.4 24.6 L4.6 37 Z" fill="${SEA}"/><ellipse cx="24" cy="30.4" rx="15.6" ry="7.8" fill="${WOOD}"/><circle cx="32.6" cy="29.8" r="3.6" fill="${GOLD}"/><path stroke-width="2.8" d="M24 13 L24 20 M20.6 16.8 L24 20.4 L27.4 16.8"/>`,
+  surface:
+    wave(9) + `<path d="M8.6 30.6 L4.4 24.6 L4.6 37 Z" fill="${SEA}"/><ellipse cx="24" cy="30.4" rx="15.6" ry="7.8" fill="${WOOD}"/><circle cx="32.6" cy="29.8" r="3.6" fill="${GOLD}"/><path stroke-width="2.8" d="M24 20.4 L24 13.4 M20.6 16.6 L24 13 L27.4 16.6"/>`,
   // A ship's gun on its red carriage, a ball leaving it.
   guns:
     `<path d="M11.6 31 L27.6 30 L29.4 36.4 L9.8 37 Z" fill="${RED}"/>` +

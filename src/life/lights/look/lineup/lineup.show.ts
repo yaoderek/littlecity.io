@@ -90,6 +90,8 @@ interface Drawn {
   e: Entry;
   /** Its middle's offset along the line from the row's middle (columns, + ahead). */
   off: number;
+  /** (Sea 43) Columns to the side of the line: a second row. */
+  side?: number;
   body: ShipBody | null;
   meshes: InstanceHandle[];
   vessel: Vessel | null;
@@ -155,6 +157,18 @@ export default defineSystem<State>({
           st.drawn.push(make(st, e, x - e.len / 2, i));
           x -= e.len;
         });
+        // (Sea 43) The Boatyard's boats are too many for one line on a screen: three rows, side by side.
+        if (l?.group === 'boats') {
+          const n = Math.ceil(all.length / 3);
+          for (const [from, side] of [[0, -6.5], [n, 0], [2 * n, 6.5]] as const) {
+            const row = all.slice(from, from + n), long = row.reduce((s, e) => s + e.len, 0);
+            let at0 = long / 2;
+            row.forEach((e, i) => {
+              Object.assign(st.drawn[from + i]!, { off: at0 - e.len / 2, side });
+              at0 -= e.len;
+            });
+          }
+        }
       }
     }
     if (!at || !l) return;
@@ -171,7 +185,7 @@ export default defineSystem<State>({
     // The wind's direction in the world (it blows toward): along her heading, or against it.
     const downwind = luff ? yaw + Math.PI : yaw;
     for (const [i, d] of st.drawn.entries()) {
-      const x = at.x + ax * d.off, z = at.z + az * d.off;
+      const x = at.x + ax * d.off + az * (d.side ?? 0), z = at.z + az * d.off - ax * (d.side ?? 0);
       swellAt(t, (i * 0.137) % 1, 2, 0.4, d.swell);
       const e = d.e;
       if (d.body && e.what === 'body') {

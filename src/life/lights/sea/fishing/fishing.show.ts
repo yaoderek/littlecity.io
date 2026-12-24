@@ -13,6 +13,7 @@
 //
 // Caps: shoals drawn 4/3/2; each its wash, 4 shadows, 3 leaping fish, 2 gulls (Sea 31: it was 3).
 
+import { boatOf } from '@/empire/lights/sea/boats';
 import { SEA_Y } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -46,12 +47,12 @@ import { seaLayer } from '@/life/page';
  * The first shoal's Missions row ("Fish here: sail slowly through the shoal") till the first catch. (Neighbours 09) Only
  * with a net aboard: without one the Missions say "Buy a fishing net" (../shop), never a step she cannot do yet.
  */
-export function fishingTodos(first: { x: number; z: number } | null, caught: number, net: boolean): TodoLine[] {
-  return first && caught === 0 && net ? [{ id: 'fishing-first', text: lines.line('fishing.row'), picture: 'town-harbour', at: { x: Math.floor(first.x), z: Math.floor(first.z) }, hint: lines.line('fishing.hint') }] : [];
+export function fishingTodos(first: { x: number; z: number } | null, caught: number, net: boolean, smack = false): TodoLine[] {
+  return first && caught === 0 && net ? [{ id: 'fishing-first', text: lines.line(smack ? 'fishing.row-nets' : 'fishing.row'), picture: 'town-harbour', at: { x: Math.floor(first.x), z: Math.floor(first.z) }, hint: lines.line(smack ? 'fishing.hint-nets' : 'fishing.hint') }] : [];
 }
 
 /** Seconds in a shoal, slow, for the net to fill; her speed (columns a second) at most for it to fill. */
-export const HAUL = { fill: 2.6, slow: 1.45, up: 1.6, pill: 2.8 } as const;
+export const HAUL = { fill: 2.6, /** (Sea 43) A smack's, crossing at full speed; and how much wider her nets reach. */ smack: 0.7, wide: 1.2, slow: 1.45, up: 1.6, pill: 2.8 } as const;
 /** Columns from her within which the first shoal she sees gives its Missions row. */
 const FIRST_SEEN = 32;
 /** (Sea 31) Gulls wheeling over a full shoal (Life 01 had three). */
@@ -86,6 +87,9 @@ interface State {
   fill: number;
   told: { noNet: boolean; slow: boolean };
   floats: InstanceHandle | null;
+  /** (Sea 43) A smack's second net, on her other side. */
+  floats2: InstanceHandle | null;
+  haul2: Partial<Record<Catch, InstanceHandle>>;
   floatsK: number;
   haul: { h: InstanceHandle; fish: Catch; t: number; x: number; z: number } | null;
   hauls: Partial<Record<Catch, InstanceHandle>>;
@@ -224,6 +228,8 @@ function hideAll(st: State): void {
   for (const d of st.drawn.values()) drop(d);
   st.drawn.clear();
   st.floats?.setMatrix(HIDDEN);
+  st.floats2?.setMatrix(HIDDEN);
+  for (const h of Object.values(st.haul2)) h?.setMatrix(HIDDEN);
   for (const h of Object.values(st.hauls)) h?.setMatrix(HIDDEN);
   st.haul = null;
   st.in = null;
@@ -247,6 +253,8 @@ export default defineSystem<State>({
       fill: 0,
       told: { noNet: false, slow: false },
       floats: null,
+      floats2: null,
+      haul2: {},
       floatsK: 0,
       haul: null,
       hauls: {},
@@ -297,18 +305,23 @@ export default defineSystem<State>({
       }
       if (st.first && !st.drawn.has(st.first.id)) st.first = st.near.find((r) => !rules.thin(r.id)) ?? null;
     }
-    st.untodo ??= addTodos(st.stage, () => fishingTodos(st.first, rules.caught, hasNet(seaOf(st.stage)?.voyage?.craft.ship ?? null)));
+    st.untodo ??= addTodos(st.stage, () => {
+      const craft = seaOf(st.stage)?.voyage?.craft, smack = !!boatOf(craft?.kind ?? '')?.nets;
+      return fishingTodos(st.first, rules.caught, smack || hasNet(craft?.ship ?? null), smack);
+    });
     for (const d of st.drawn.values()) drawSpot(st, d, t, dt, rules.thin(d.r.id), v.boat);
+    // (Sea 43) A fishing smack has great nets of her own, one either side, and never lets go of them, whatever her pace.
+    const nets = boatOf(v.craft.kind)?.nets ?? null;
     // Is she in one?
     let inside: Drawn | null = null;
-    for (const d of st.drawn.values()) if (Math.hypot(d.r.x - boat.x, d.r.z - boat.z) <= SPOTS.radius && !rules.thin(d.r.id)) inside = d;
+    for (const d of st.drawn.values()) if (Math.hypot(d.r.x - boat.x, d.r.z - boat.z) <= SPOTS.radius + (nets === null ? 0 : HAUL.wide) && !rules.thin(d.r.id)) inside = d;
     const id = inside?.r.id ?? null;
     if (id !== st.in) {
       st.in = id;
       st.fill = 0;
       st.told = { noNet: false, slow: false };
     }
-    const net = hasNet(v.craft.ship ?? null);
+    const net = nets !== null || hasNet(v.craft.ship ?? null);
     const yaw = (boat.heading * Math.PI) / 180 + Math.PI;
     let beam = 0.9;
     try {
@@ -324,16 +337,16 @@ export default defineSystem<State>({
           say(st, 'fishing.no-net', boat.x, boat.z);
           st.told.noNet = true;
         }
-      } else if (Math.abs(boat.speed) > HAUL.slow) {
+      } else if (nets === null && Math.abs(boat.speed) > HAUL.slow) {
         st.fill = Math.max(0, st.fill - dt / HAUL.fill);
         if (!st.told.slow) {
           say(st, 'fishing.slower', boat.x, boat.z);
           st.told.slow = true;
         }
       } else {
-        st.fill += dt / HAUL.fill;
+        st.fill += dt / (nets === null ? HAUL.fill : HAUL.smack);
         if (st.fill >= 1) {
-          const gold = rules.haul(inside.r.id, inside.r.x, inside.r.z, inside.fish);
+          const gold = rules.haul(inside.r.id, inside.r.x, inside.r.z, inside.fish, nets ?? 1);
           st.fill = 0;
           if (gold > 0) {
             const h = (st.hauls[inside.fish] ??= st.stage.spawnMesh(haulMesh(inside.fish), HIDDEN));
@@ -350,6 +363,12 @@ export default defineSystem<State>({
     st.floatsK += (want - st.floatsK) * Math.min(1, dt * 3);
     st.floats ??= st.stage.spawnMesh(floatsMesh(), HIDDEN);
     st.floats.setMatrix(st.floatsK > 0.03 ? fly(sx, SEA_Y + Math.sin(t * 2.2) * 0.02, sz, yaw + Math.sin(t * 0.7) * 0.08, 0, Math.sin(t * 1.7) * 0.04, 0.4 + 0.6 * st.floatsK, M) : HIDDEN);
+    // (Sea 43) A smack's other net, on her other side.
+    const px = 2 * boat.x - sx, pz = 2 * boat.z - sz;
+    if (nets !== null || st.floats2) {
+      st.floats2 ??= st.stage.spawnMesh(floatsMesh(), HIDDEN);
+      st.floats2.setMatrix(nets !== null && st.floatsK > 0.03 ? fly(px, SEA_Y + Math.sin(t * 2.2 + 1.3) * 0.02, pz, yaw + Math.PI + Math.sin(t * 0.7 + 1) * 0.08, 0, Math.sin(t * 1.7 + 1) * 0.04, 0.4 + 0.6 * st.floatsK, M) : HIDDEN);
+    }
     // The haul: up out of the water beside her, swung aboard, into her hold.
     if (st.haul) {
       const hl = st.haul;
@@ -362,14 +381,21 @@ export default defineSystem<State>({
       const y = SEA_Y - 0.6 + up * 1.45 - swing * 0.25;
       const s = 0.85 * (1 - gone * 0.8);
       hl.h.setMatrix(k >= 1 ? HIDDEN : fly(hx, y, hz, yaw + k * 1.5, 0, Math.sin(k * 9) * 0.12 * (1 - k), s, M));
+      if (nets !== null || st.haul2[hl.fish]) {
+        const h2 = (st.haul2[hl.fish] ??= st.stage.spawnMesh(haulMesh(hl.fish), HIDDEN));
+        h2.setMatrix(k >= 1 || nets === null ? HIDDEN : fly(px + (boat.x - px) * swing, y, pz + (boat.z - pz) * swing, yaw - k * 1.5, 0, Math.sin(k * 9 + 1) * 0.12 * (1 - k), s, M));
+      }
       if (k >= 1) st.haul = null;
     }
     for (const f of CATCHES) if (st.hauls[f] && st.haul?.fish !== f) st.hauls[f]!.setMatrix(HIDDEN);
+    for (const f of CATCHES) if (st.haul2[f] && st.haul?.fish !== f) st.haul2[f]!.setMatrix(HIDDEN);
   },
   dispose(st) {
     for (const d of st.drawn.values()) drop(d);
     st.fx.release();
     st.floats?.release();
+    st.floats2?.release();
+    for (const h of Object.values(st.haul2)) h?.release();
     for (const h of Object.values(st.hauls)) h?.release();
     st.pill?.el.remove();
     st.untodo?.();

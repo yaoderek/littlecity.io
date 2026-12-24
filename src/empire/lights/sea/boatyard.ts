@@ -17,7 +17,7 @@ import { BOAT_KINDS, BOATS, type BoatKind } from './boats';
 import type { YardPiece } from './yard';
 
 /** Docks beyond the slip's own for each level, the first level none. */
-export const LEVELS = [0, 4, 9, 15, 22] as const;
+export const LEVELS = [0, 4, 8, 13, 18] as const;
 /** The slip's length, columns; it is two wide. */
 export const SLIP = 5;
 /** A Dock farther than this from the slip's middle is not the Boatyard's (a long harbour is not all one yard). */

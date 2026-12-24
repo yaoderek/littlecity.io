@@ -7,6 +7,13 @@
 //   catamaran  flat; lifted out of the water on her two hulls, two white lines astern; hard over she picks one hull up. In
 //              the shallows, where she is quickest, water flies off both her bows
 //   explorer   steady: she takes half the swell others do, and pushes a broad slow bow wave out either side
+//   smack      bobs like a cork, her nets' two short lines astern
+//   whaler     flat and light, a hair of a wake
+//   steamer    level whatever the sea does, a broad churned road astern of each wheel, smoke over it
+//   towboat    bow up, a fat boil of white under her stern
+//   salvager   hardly stirs: a slow wave pushed ahead of a flat bow
+//   fireship   like any old hull
+//   submersible low, her bow down
 
 import { SEA_Y } from '@/core/grid';
 import { rand } from '@/core/rand';
@@ -41,6 +48,13 @@ export const MOVES: Readonly<Record<BoatKind, Move>> = {
   sloop: { heel: 0.4, lean: 0.0035, rise: 0, bow: 0.03, swell: 0.7, lines: { off: 0, wide: 0.13, life: 3.4 }, spray: { per: 1.5, far: 0.8, both: false }, push: 0.5 },
   catamaran: { heel: 0.03, lean: 0.0028, rise: 0.09, bow: 0.05, swell: 0.5, lines: { off: 0.86, wide: 0.12, life: 2.4 }, spray: { per: 0.5, far: 0.6, both: true }, push: 0 },
   explorer: { heel: 0.05, lean: 0.0008, rise: 0, bow: 0.015, swell: 0.5, lines: { off: 0, wide: 0.2, life: 2 }, spray: { per: 0, far: 0, both: true }, push: 1.1 },
+  smack: { heel: 0.1, lean: 0.002, rise: 0, bow: 0.02, swell: 1.25, lines: { off: 0.9, wide: 0.09, life: 1.4 }, spray: { per: 0, far: 0, both: true }, push: 0.6 },
+  whaler: { heel: 0.04, lean: 0.0025, rise: 0.02, bow: 0.06, swell: 1.1, lines: { off: 0, wide: 0.07, life: 1.8 }, spray: { per: 0.4, far: 0.4, both: true }, push: 0 },
+  steamer: { heel: 0, lean: 0.0012, rise: 0, bow: 0.01, swell: 0.4, lines: { off: 0.8, wide: 0.42, life: 3.2 }, spray: { per: 0, far: 0, both: true }, push: 0.7 },
+  towboat: { heel: 0, lean: 0.0025, rise: 0, bow: 0.05, swell: 0.8, lines: { off: 0, wide: 0.5, life: 1.8 }, spray: { per: 0.6, far: 0.4, both: true }, push: 0.9 },
+  salvager: { heel: 0, lean: 0.0005, rise: 0, bow: 0, swell: 0.45, lines: { off: 0.85, wide: 0.12, life: 1.2 }, spray: { per: 0, far: 0, both: true }, push: 1.3 },
+  fireship: { heel: 0.12, lean: 0.002, rise: 0, bow: 0.02, swell: 1, lines: { off: 0, wide: 0.16, life: 1.8 }, spray: { per: 0, far: 0, both: true }, push: 0.5 },
+  submersible: { heel: 0, lean: 0.004, rise: -0.05, bow: -0.03, swell: 0.6, lines: { off: 0, wide: 0.28, life: 1.6 }, spray: { per: 0, far: 0, both: true }, push: 0.4 },
 };
 
 /** Columns run between one stretch of a wake's line and the next. */
@@ -51,6 +65,16 @@ const shoals = new WeakMap<LifeStage, (x: number, z: number) => boolean>();
 /** The shell tells where the water is shallow (../../sea/start.ts), so a catamaran there throws it up. */
 export const setShoals = (stage: LifeStage, at: ((x: number, z: number) => boolean) | null): void => void (at ? shoals.set(stage, at) : shoals.delete(stage));
 
+const dives = new WeakMap<LifeStage, { id: number; k: number }>();
+/** How far under water this submersible of hers is now, 0 (afloat) to 1 (../../sea/boatyard/submersible/dive.show.ts tells; one at a time). */
+export const setDive = (stage: LifeStage, id: number, k: number): void => void dives.set(stage, { id, k });
+export function diveOf(stage: LifeStage, id: number): number {
+  const d = dives.get(stage);
+  return d && d.id === id ? d.k : 0;
+}
+/** Columns she goes down: her periscope stays out. */
+export const DIVE_DEPTH = 1.25;
+
 export interface Under {
   x: number;
   z: number;
@@ -58,6 +82,8 @@ export interface Under {
   speed: number;
   /** How much of her canvas is set, 0–1. */
   canvas: number;
+  /** Under water, 0–1: only her periscope cuts the surface. */
+  dive?: number;
 }
 
 const angle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -112,11 +138,13 @@ export class BoatMotion {
     const moved = Math.hypot(d.x - this.x, d.z - this.z);
     [this.x, this.z] = [d.x, d.z];
     if (moved > 3 || Math.abs(d.speed) < 0.3 || rough() || capFor(2, 1, 0) === 0) return;
+    const deep = (d.dive ?? 0) > 0.5;
     this.run += moved;
     if (this.run >= EVERY) {
       this.wake(d, sin, cos, way);
       this.run = 0;
     }
+    if (deep) return;
     const shoal = m.spray.both && (shoals.get(this.stage)?.(d.x, d.z) ?? false);
     this.flung += moved * m.spray.per * (shoal ? 5 : 1) * way * way * capFor(1, 0.5, 0);
     while (this.flung >= 1) {
@@ -133,12 +161,12 @@ export class BoatMotion {
       const was = this.ends[i], len = was ? Math.hypot(was.x - x, was.z - z) : 0;
       this.ends[i] = { x, z };
       if (!was || len < 0.05 || len > 3) return;
-      const yaw = Math.atan2(was.x - x, was.z - z), wide = m.lines.wide * (0.6 + 0.5 * way), sx = Math.sin(yaw), sz = Math.cos(yaw), over = len * 0.45;
+      const yaw = Math.atan2(was.x - x, was.z - z), wide = m.lines.wide * (0.6 + 0.5 * way) * ((d.dive ?? 0) > 0.5 ? 0.3 : 1), sx = Math.sin(yaw), sz = Math.cos(yaw), over = len * (m.lines.wide > 0.24 ? 1.5 : 0.45);
       this.fx.play('boat-wake', strokeMesh, m.lines.life, (t, o) => {
         place(x - sx * over, SEA_Y + 0.014 - (1 - Math.min(1, t * 30)) * 0.03 - t * t * 0.045, z - sz * over, yaw, wide * (1 + 0.8 * t), 1, len + 2 * over, o);
       });
     });
-    if (m.push === 0) return;
+    if (m.push === 0 || (d.dive ?? 0) > 0.5) return;
     for (const side of [1, -1]) {
       const x0 = d.x + sin * long * 0.7 + cos * side * half * 0.35, z0 = d.z + cos * long * 0.7 - sin * side * half * 0.35;
       const yaw = d.yaw + Math.PI - side * 0.45, out = 0.35 + 0.35 * way, len = m.push * (0.5 + 0.6 * way), wide = 0.09 + 0.05 * m.push;

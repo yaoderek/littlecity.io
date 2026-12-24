@@ -16,7 +16,7 @@ import { BOATS_DRAWN, isBoatHull, type BoatHull } from './boats';
 import { shipShape, smooth, type ShipHull, type ShipHullSpec } from './hull';
 
 // (Sea 22) The pathfinder and the frigate, Little Empire's yard ships, come last: the parts carry a kind as its index.
-export const SHIP_KINDS = ['galleon', 'cog', 'galley', 'barge', 'freighter', 'pathfinder', 'frigate', 'ironclad', 'sloop', 'catamaran', 'explorer'] as const;
+export const SHIP_KINDS = ['galleon', 'cog', 'galley', 'barge', 'freighter', 'pathfinder', 'frigate', 'ironclad', 'sloop', 'smack', 'catamaran', 'whaler', 'explorer', 'steamer', 'towboat', 'salvager', 'fireship', 'submersible'] as const;
 export type ShipKind = Exclude<(typeof SHIP_KINDS)[number], BoatHull> | BoatHull;
 
 export interface Mast {

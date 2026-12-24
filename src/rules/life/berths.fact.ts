@@ -73,7 +73,7 @@ export interface Harbour {
 }
 
 /** The hull each ship keeps clear with (its drawn hull plus a little; see rig.ts). */
-export function hullSize(ship: BigShip | 'barge' | 'pathfinder' | 'frigate' | 'ironclad' | 'sloop' | 'catamaran' | 'explorer'): HullSize {
+export function hullSize(ship: BigShip | 'barge' | 'pathfinder' | 'frigate' | 'ironclad' | 'sloop' | 'smack' | 'catamaran' | 'whaler' | 'explorer' | 'steamer' | 'towboat' | 'salvager' | 'fireship' | 'submersible'): HullSize {
   switch (ship) {
     // (Sea 22) Empire's built ships only, never a caller in a town: their rigs' ends (rig.ts) with the cog's margin.
     case 'pathfinder':
@@ -90,6 +90,20 @@ export function hullSize(ship: BigShip | 'barge' | 'pathfinder' | 'frigate' | 'i
       return { stern: -2.4, bow: 2.4, halfBeam: 1.2 };
     case 'explorer':
       return { stern: -2.6, bow: 2.8, halfBeam: 0.9 };
+    case 'smack':
+      return { stern: -2, bow: 2.6, halfBeam: 0.8 };
+    case 'whaler':
+      return { stern: -2.9, bow: 2.6, halfBeam: 0.6 };
+    case 'steamer':
+      return { stern: -3, bow: 2.9, halfBeam: 1.2 };
+    case 'towboat':
+      return { stern: -1.9, bow: 2, halfBeam: 1 };
+    case 'salvager':
+      return { stern: -2.5, bow: 2.9, halfBeam: 1.1 };
+    case 'fireship':
+      return { stern: -2.4, bow: 2.3, halfBeam: 0.7 };
+    case 'submersible':
+      return { stern: -2.2, bow: 2.1, halfBeam: 0.9 };
     case 'galleon':
       return { stern: -2.85, bow: 3.55, halfBeam: SHIPS.galleonBeam / 2 };
     case 'cog':
