@@ -65,7 +65,7 @@ export const SERPENT = {
   /** A hull of fewer hits than this is no match for it (a blow would take over a quarter). */
   leastHull: 4,
   // ── its size and health ──
-  size: { first: 1, dinghy: 1, skiff: 1, cog: 1, pathfinder: 1.05, frigate: 1.12, galleon: 1.2 } as Readonly<Record<string, number>>,
+  size: { first: 1, dinghy: 1, skiff: 1, cog: 1, pathfinder: 1.05, frigate: 1.12, galleon: 1.2, ironclad: 1.25 } as Readonly<Record<string, number>>,
   /** Its health against one gun, and more for each gun of hers beyond it, at most; a ball on its body, on its head. */
   health: 10,
   gun: 9,

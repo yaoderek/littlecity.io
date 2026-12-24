@@ -48,7 +48,7 @@ export const SLOTTED: readonly GearId[] = GEAR_IDS.filter((id) => !COUNTED.inclu
 export const SPEAR = { most: 3 } as const;
 
 /** A ship's kind as the card names her: the first boat, or a shipyard kind. */
-export type GearKind = 'first' | 'skiff' | 'cog' | 'pathfinder' | 'frigate' | 'galleon';
+export type GearKind = 'first' | 'skiff' | 'cog' | 'pathfinder' | 'frigate' | 'galleon' | 'ironclad';
 
 export interface GearDef {
   /** Gold, once: the item is unlocked in the Shop. */
@@ -80,7 +80,7 @@ export const GEAR: Readonly<Record<GearId, GearDef>> = {
   swivel: { unlock: 500, price: 220 },
   fire: { unlock: 600, price: 250 },
   spear: { unlock: 300, price: 50 },
-  mortar: { unlock: 2500, price: 1000, kinds: ['frigate', 'galleon'] },
+  mortar: { unlock: 2500, price: 1000, kinds: ['frigate', 'galleon', 'ironclad'] },
 };
 
 /** What each does, in numbers (see the header). */
@@ -100,8 +100,8 @@ export const GEAR_FX = {
   hold: 1.5,
 } as const;
 
-/** Slots by kind: a skiff 1, a cog 2, a frigate 3, a galleon 4 (the first boat 1, the pathfinder 2). */
-export const SLOTS: Readonly<Record<GearKind, number>> = { first: 1, skiff: 1, cog: 2, pathfinder: 2, frigate: 3, galleon: 4 };
+/** Slots by kind: a skiff 1, a cog 2, a frigate 3, a galleon 4, (Sea 40) the ironclad 5 (the first boat 1, the pathfinder 2). */
+export const SLOTS: Readonly<Record<GearKind, number>> = { first: 1, skiff: 1, cog: 2, pathfinder: 2, frigate: 3, galleon: 4, ironclad: 5 };
 
 export interface GearBag {
   open: GearId[];

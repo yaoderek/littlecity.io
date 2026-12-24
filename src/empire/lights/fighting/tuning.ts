@@ -94,13 +94,15 @@ export const POWER = { lightning: 60, bomb: 200, 'big-one': 1000, growth: 1.15 }
  * A cog carries one gun; a galleon six a side. The player at the helm aims the flagship's guns: they count twice.
  */
 export const SHIP_WAR = {
-  guns: { skiff: 0, cog: 1, galleon: 12, pathfinder: 2, frigate: 8 },
+  guns: { skiff: 0, cog: 1, galleon: 12, pathfinder: 2, frigate: 8, ironclad: 16 },
   helm: 2,
   /**
    * (Sea 22) Her guns reload this much sooner than the rest (a share of the reload): the frigate's crews are drilled
    * for it. With her faster turn it is what makes her beat a galleon one on one (src/life/lights/fighting/foes/warship/warship.test.ts).
    */
-  quick: { frigate: 0.6 } as Partial<Record<'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate', number>>,
+  quick: { frigate: 0.6 } as Partial<Record<'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad', number>>,
+  /** (Sea 40) Columns her guns reach further than any other ship's: the ironclad's long rifles. */
+  further: { ironclad: 5 } as Partial<Record<string, number>>,
 } as const;
 
 /** (Sea 22) A ship with two guns or more carries them half a side, each side loaded on its own (a broadside). */
@@ -111,6 +113,11 @@ export function broadside(kind: string): boolean {
 /** (Sea 22) Her reload, seconds: the gun's own, shortened on a quick ship. */
 export function reloadOf(kind: string, seconds: number): number {
   return seconds * quickOf(kind);
+}
+
+/** (Sea 40) Columns her kind's guns reach further than the long gun (0: no further). */
+export function furtherOf(kind: string): number {
+  return SHIP_WAR.further[kind] ?? 0;
 }
 
 /** (Sea 22) Her share of a reload (1: as any ship; the frigate's less). */

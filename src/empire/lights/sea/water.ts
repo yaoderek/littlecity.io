@@ -57,7 +57,7 @@ export function lampOf(kind: CraftKind): number {
 
 /** A cog, a galleon, a pathfinder and a frigate ride a rough patch. */
 export function ridesRough(kind: CraftKind): boolean {
-  return kind === 'cog' || kind === 'galleon' || kind === 'frigate' || kind === 'pathfinder';
+  return kind === 'cog' || kind === 'galleon' || kind === 'frigate' || kind === 'pathfinder' || kind === 'ironclad';
 }
 
 /** Speed and turn at the helm by kind. */
