@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { SEA_Y } from '@/core/grid';
+import { rand } from '@/core/rand';
 import { parseColor } from '@/gen/mesh';
 import { PALETTE } from '@/style/palette';
 import type { Grade } from './grade';
@@ -13,10 +14,10 @@ import { sheetsFragment, sheetsVertex } from './shaders/sheets';
 import { stillScene } from './still-scene';
 
 /** What falls, on a desktop and on a phone: strokes a tile, drops on her and round her; and the tiles (a side, columns each). */
-const FULL = { per: 46, drops: 620 } as const;
+const FULL = { per: 42, drops: 520 } as const;
 const PHONE = { per: 16, drops: 160 } as const;
 const TILES = 17, TILE = 5;
-/** The curtains: sheets at once, and cards along each of a sheet's two rows (5.6 columns apart: shaders/sheets.ts WIDE). */
+/** The curtains: sheets at once, and cards along one (5.6 columns apart: shaders/sheets.ts WIDE). */
 const BANDS = 4, CARDS = 16, CARD = 5.6;
 /** Farther than this past the storm's rim (columns) nothing of it is drawn. */
 const FAR = 170;
@@ -28,6 +29,28 @@ const rgb = (hex: string): readonly number[] => {
 const INK = rgb(PALETTE.ink);
 const VEIL = [0.71, 0.74, 0.83], PALE = [0.95, 0.97, 1];
 const GRAPHITE = INK.map((c, i) => c * 0.6 + [0.42, 0.48, 0.62][i]! * 0.4);
+
+/** A curtain's washes (r) and strokes (g) along it, baked once: it comes round again after 32 columns. */
+function streaks(): THREE.DataTexture {
+  const n = 512, px = new Uint8Array(n * 4);
+  const noise = (at: number, cells: number, seed: number): number => {
+    const x = (at / n) * cells, i = Math.floor(x), t = x - i;
+    return rand(7, 'sheet', seed, i) + (rand(7, 'sheet', seed, (i + 1) % cells) - rand(7, 'sheet', seed, i)) * t * t * (3 - 2 * t);
+  };
+  const step = (a: number, b: number, v: number): number => Math.min(1, Math.max(0, (v - a) / (b - a)));
+  for (let i = 0; i < n; i++) {
+    px[i * 4] = 255 * (0.45 + 0.55 * step(0.38, 0.58, noise(i, 29, 1) * 0.6 + noise(i, 86, 2) * 0.4));
+    px[i * 4 + 1] = 255 * step(0.7, 0.82, noise(i, 220, 3));
+    px[i * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(px, n, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.wrapS = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
 
 export interface SheetRain {
   readonly scene: THREE.Scene;
@@ -41,7 +64,7 @@ export interface SheetRain {
 
 export function createSheetRain(shared: PrecipTargets, phone: boolean, pixelRatio: number): SheetRain {
   const { per, drops } = phone ? PHONE : FULL;
-  const curtains = BANDS * CARDS * 2, strokes = TILES * TILES * per;
+  const curtains = BANDS * CARDS, strokes = TILES * TILES * per;
   const ids = new Float32Array((curtains + strokes + drops) * 6);
   for (let i = 0; i < ids.length; i++) ids[i] = i;
   const geometry = new THREE.BufferGeometry();
@@ -60,6 +83,7 @@ export function createSheetRain(shared: PrecipTargets, phone: boolean, pixelRati
     uCount: { value: new THREE.Vector4(curtains, strokes, drops, per) },
     uTiles: { value: new THREE.Vector4(0, 0, TILES, TILE) },
     uCards: { value: new THREE.Vector4(0, BANDS, CARDS, 0) },
+    tStreaks: { value: streaks() },
     uFlash: { value: 0 },
     uVeil: { value: new THREE.Vector3() },
     uPale: { value: new THREE.Vector3() },
@@ -126,6 +150,7 @@ export function createSheetRain(shared: PrecipTargets, phone: boolean, pixelRati
       geometry.dispose();
       material.dispose();
       twin?.dispose();
+      u.tStreaks.value.dispose();
     },
   };
 }

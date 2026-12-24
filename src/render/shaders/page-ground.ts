@@ -179,17 +179,24 @@ vec3 seaWild(vec3 c, vec2 xz){
     gWildCalm = 1.0 - rough * 0.6;
   }
   // (Sea 41) Under a sheet of rain the water is beaten pale, and white with drops: small bursts, each somewhere new.
-  if (uSheet.w > 0.0) {
-    float wet = sheetAt(xz + (n2(xz * 0.9) - 0.5) * 2.4);
+  vec2 inStorm = xz - uSheet.xy;
+  if (uSheet.w > 0.0 && dot(inStorm, inStorm) < (uSheet.z + 12.0) * (uSheet.z + 12.0)) {
+    float mottled = n2(xz * 0.7 + 3.0);
+    float wet = sheetAt(xz + (mottled - 0.5) * 2.6);
     if (wet > 0.01) {
-      float thickly = smoothstep(0.35, 0.65, n2(xz * vec2(0.55, 0.7) + 3.0));
+      float thickly = smoothstep(0.35, 0.65, mottled);
       c = mix(c, dot(uFoam, vec3(0.3333)) * vec3(0.46, 0.68, 0.98), wet * (0.4 + 0.26 * thickly));
-      vec2 dp = xz * 3.7, di = floor(dp);
-      float beat = uTime * 3.1 + h1(di + 4.1) * 9.0, now = floor(beat), gone = beat - now;
-      float who = h1(di + now * 1.7);
-      vec2 df = dp - di - 0.5 - (vec2(h1(di + now + 1.3), h1(di + now + 8.2)) - 0.5) * 0.5;
-      float dot1 = 1.0 - smoothstep(0.05, 0.13, abs(length(df * vec2(1.0, 1.5)) - 0.26 * gone));
-      gWildFoam = max(gWildFoam, dot1 * step(1.0 - wet * (0.3 + 0.6 * thickly), who) * (1.0 - gone * gone) * fade(0.27) * 0.95);
+      float plain = fade(0.27);
+      if (plain > 0.0) {
+        vec2 dp = xz * 3.7, di = floor(dp);
+        float beat = uTime * 3.1 + fract(dot(di, vec2(0.7548, 0.5698))) * 9.0, now = floor(beat), gone = beat - now;
+        float who = h1(di + now * 1.7);
+        if (who > 1.0 - wet * (0.3 + 0.6 * thickly)) {
+          vec2 df = dp - di - 0.5 - (vec2(fract(who * 57.0), fract(who * 131.0)) - 0.5) * 0.5;
+          float drop = 1.0 - smoothstep(0.05, 0.13, abs(length(df * vec2(1.0, 1.5)) - 0.26 * gone));
+          gWildFoam = max(gWildFoam, drop * (1.0 - gone * gone) * plain * 0.95);
+        }
+      }
       gWildCalm *= 1.0 - 0.7 * wet;
     }
   }

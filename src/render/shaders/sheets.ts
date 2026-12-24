@@ -1,7 +1,7 @@
 // (Sea 41) A storm's rain, falling in sheets (../rain-sheets.ts tells where; ../sheet-rain.ts draws it). Empire only.
 //
 // One draw of three things, each made from its vertex's number as the season's rain is (./weather.ts):
-//   curtains  each sheet far off: tall cards standing along it, gliding with it, streaked as rain is and leaning with
+//   curtains  each sheet far off: cards standing along it, gliding with it, streaked as rain is and leaning with
 //             the wind. A curtain veils what lies far behind it and hardly what is near it, so the far islands grey out
 //             while a ship in the rain, a foe or a masthead's glow stays plain.
 //   strokes   the rain itself: long pencil strokes, thick in a sheet, few between two.
@@ -86,7 +86,7 @@ vec4 rnd(ivec2 at, int j){
 float heightOver(vec2 xz){ return uMap.w - textureLod(tHeight, (xz - uMap.xy) * uMap.z, 0.0).x * uMapRange; }
 
 const float SPEED = 15.0;
-const float TALL = 15.0;    // a curtain's height
+const float TALL = 12.5;    // a curtain's height
 const float WIDE = 5.6;     // half its width
 
 void main(){
@@ -106,30 +106,29 @@ void main(){
   if (slot < curtains) {
 #ifdef PERSP
     int across = int(uCards.z + 0.5);
-    int k = slot / (across * 2), rest = slot - k * across * 2;
-    int row = rest / across, j = rest - row * across;
+    int k = slot / across, j = slot - k * across;
     if (k >= int(uCards.y + 0.5)) return;
     float n = uCards.x + float(k);
-    vec4 r = rnd(ivec2(int(n), int(uCards.w) + j), row + 7);
+    vec4 r = rnd(ivec2(int(n), int(uCards.w) + j), 7);
     // Its place in the sheet, from the first front (back) and the first line across (aside); then in the world.
-    float aside = (uCards.w + float(j) + 0.5 * float(row) + 0.5 * r.x) * WIDE;
-    float back = n * ${f(SHEET.every)} + (row == 0 ? 3.2 : 8.4) + r.y * 2.0
+    float aside = (uCards.w + float(j) + 0.5 * r.x) * WIDE;
+    float back = n * ${f(SHEET.every)} + 3.5 + r.y * 5.0
                + 2.2 * sin(aside * 0.13 + 0.7) + 1.1 * sin(aside * 0.31 + 2.1);
     vec2 at = uSheet.xy + way * (-back - uSheetWay.z) + side * (aside - uSheetWay.w);
     float thick = sheetAt(at);
     if (thick < 0.02) return;
     vec2 to = at - uZOrigin.xz;
     float far = length(to);
-    float seen = smoothstep(11.0, 24.0, far);
+    float seen = smoothstep(13.0, 27.0, far);
     if (seen <= 0.0) return;
     vec2 wide = vec2(-to.y, to.x) / max(far, 1e-3);
     float up = corner.y * 0.5 + 0.5;
     vec3 p = vec3(at.x, uSea + up * TALL, at.y);
-    p.xz += wide * corner.x * WIDE * 1.25 - way * (uLean / SPEED) * up * TALL;
+    p.xz += wide * corner.x * WIDE * 1.15 - way * (uLean / SPEED) * up * TALL;
     vLin = dot(p - uZOrigin, uZAxis);
     if (vLin < uClip.x + 0.1) return;
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-    vS = vec2(aside * 1.7 + float(row) * 31.0 + corner.x * WIDE * 1.25, up * TALL);
+    vS = vec2(aside * 1.7 + corner.x * WIDE * 1.15, up * TALL);
     vA = thick * seen;
     vTone = r.z;
 #endif
@@ -171,8 +170,9 @@ void main(){
   ivec2 tile = ivec2(floor(uTiles.xy + 0.5)) + ivec2(t - (t / tiles) * tiles, t / tiles);
   vec4 r = rnd(tile, j);
   vec2 at = (vec2(tile) + r.xz) * uTiles.w;
-  float thick = sheetAt(at);
   float rim = uSheet.w * (1.0 - smoothstep(uSheet.z - 4.0, uSheet.z + ${f(SHEET.past)}, length(at - uSheet.xy)));
+  if (r.w >= rim) return;
+  float thick = sheetAt(at);
   if (r.w >= max(thick, 0.1 * rim)) return;
   const float TOP = 11.0;
   float H = TOP - uSea;
@@ -217,6 +217,7 @@ uniform sampler2D tDepth;
 uniform vec2 uCanvas;
 uniform float uTime;
 uniform float uFlash;
+uniform sampler2D tStreaks;   // (../sheet-rain.ts) a curtain's washes and strokes along it, 32 columns round
 uniform vec3 uVeil;        // a curtain's colour (sRGB, already graded)
 uniform vec3 uPale;        // a stroke in the light, a drop
 uniform vec3 uGraphite;
@@ -225,8 +226,6 @@ in float vLin;
 uniform vec2 uClip;
 ${LINE_OF}
 #endif
-float h(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
-float n1(float x){ float i = floor(x), u = x - i; return mix(h(i), h(i + 1.0), u * u * (3.0 - 2.0 * u)); }
 void main(){
 #ifdef PERSP
   float lz = lineOf(texelFetch(tDepth, ivec2(gl_FragCoord.xy / uCanvas * vec2(textureSize(tDepth, 0))), 0).x);
@@ -235,16 +234,12 @@ void main(){
     // A curtain: washes of rain side by side, each its own strength, a few strokes running down it; the rain's own
     // unevenness falling through. Thin before what is near behind it, thicker the farther that is.
     float behind = 0.14 + 0.86 * smoothstep(0.0, 28.0, lz - vLin);
-    float wash = n1(vS.x * 0.9) * 0.6 + n1(vS.x * 2.7 + 9.0) * 0.4;
-    wash = 0.5 + 0.5 * smoothstep(0.38, 0.56, wash);
-    float fall = n1(vS.x * 1.3 + 40.0) * 5.0;
-    wash *= 0.78 + 0.22 * smoothstep(0.35, 0.65, n1(vS.y * 0.32 + uTime * 2.6 + fall));
-    float reach = fwidth(vS.x);
-    float thread = smoothstep(0.7, 0.8, n1(vS.x * 7.0)) * (1.0 - smoothstep(0.05, 0.16, reach));
-    float edge = 1.0 - vC.x * vC.x;
-    float top = 1.0 - smoothstep(0.1, 1.0, vC.y);
-    float a = vA * behind * edge * top * (wash * 0.78 + thread * 0.18) * (1.0 + 0.7 * uFlash);
-    a = min(a, 0.72);
+    vec2 streak = texture(tStreaks, vec2(vS.x * 0.03125, 0.25)).rg;   // how strong its wash is here, and its strokes
+    float fall = texture(tStreaks, vec2(vS.y * 0.011 + uTime * 0.09 + streak.r * 0.4, 0.25)).r;
+    float wash = streak.r * (0.76 + 0.24 * fall);
+    float a = vA * behind * (1.0 - vC.x * vC.x) * (1.0 - smoothstep(-0.2, 1.0, vC.y)) * (wash * 1.25 + streak.g * 0.3) * (1.0 + 0.6 * uFlash);
+    a = min(a, 0.66);
+    float thread = streak.g;
     oColor = vec4(mix(uVeil * (0.96 + 0.08 * vTone), uPale, max(thread * 0.5, uFlash * 0.8)) * a, a);
     return;
   }
