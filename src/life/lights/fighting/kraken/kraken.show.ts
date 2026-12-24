@@ -20,7 +20,7 @@
 import { SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
-import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
+import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { wakeRing } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
@@ -36,7 +36,7 @@ import { barOfKraken, krakenBar } from './kraken.bar';
 import { claimFlesh, type FleshHit } from './flesh';
 import lines from './kraken.lines';
 import { Body, type Doings } from './kraken.body';
-import { bubbleMesh, dropMesh, inkMesh, spearMesh } from './kraken.meshes';
+import { bubbleMesh, dropMesh, headForm, inkMesh, spearMesh } from './kraken.meshes';
 import { KrakenSigns } from './kraken.signs';
 import { soundAt } from '../../sound/hooks';
 import { ropeMesh } from '../duel/duel.show';
@@ -80,6 +80,9 @@ interface State {
   kr: Kraken | null;
   /** Everything put away (nothing to draw till it is up again). */
   hidden: boolean;
+  /** Its head is modelled already; seconds at the helm with none up. */
+  ready: boolean;
+  quiet: number;
   /** Scratch: a foot's footprint, a ray's hit. */
   foot: { dir: number; long: number };
   ray: FleshHit;
@@ -509,6 +512,8 @@ export default defineSystem<State>({
       inked: false,
       kr: null,
       hidden: false,
+      ready: false,
+      quiet: 0,
       foot: { dir: 0, long: 0 },
       ray: { x: 0, y: 0, z: 0, t: 0 },
       spear: null,
@@ -556,6 +561,11 @@ export default defineSystem<State>({
     const k = kr.now;
     sayTold(st, kr, k);
     const voyage = seaOf(st.stage)?.voyage;
+    // (Its head is slow to model: made in a quiet moment at sea, long before one rises.)
+    if (!k && !st.ready && voyage?.helm && (st.quiet += dt) > 4) {
+      st.ready = true;
+      headForm();
+    }
     if (!k || !voyage) {
       hideAll(st);
       hideSpear(st);

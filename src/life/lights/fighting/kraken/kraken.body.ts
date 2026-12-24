@@ -37,7 +37,7 @@ const STRIPS = 9;
 const FACE = 0.66;
 const WOUNDS = 6;
 /** Meshes made a frame, at most. */
-const MAKE = 9;
+const MAKE = 6;
 
 const hash = (a: number, b: number): number => {
   const x = Math.sin(a * 91.7 + b * 47.3) * 43758.5453;
@@ -77,11 +77,18 @@ class Sprung {
 }
 
 /** One made piece: its handle, and the look it was made in. */
-interface Made {
-  h: InstanceHandle | null;
-  look: number;
+class Made {
+  h: InstanceHandle | null = null;
+  look = -1;
+  /** Drawn now (put away once, not every frame). */
+  on = false;
+  at(m: Mat4Like | null): void {
+    if (!this.h || (!m && !this.on)) return;
+    this.on = m !== null;
+    this.h.setMatrix(m ?? HIDDEN);
+  }
 }
-const made = (n: number): Made[] => Array.from({ length: n }, () => ({ h: null, look: -1 }));
+const made = (n: number): Made[] => Array.from({ length: n }, () => new Made());
 
 interface Wound {
   h: InstanceHandle;
@@ -130,7 +137,7 @@ class Limb {
   sore = 8;
   shown = false;
   /** It streams out behind its head as it swims (the dark of it comes to a point). */
-  trails = false;
+  trails = 1;
   /** The dark of it is drawn. */
   dark = false;
   len: number;
@@ -191,6 +198,7 @@ export class Body {
   private blinkIn = 3;
   private foam = 0;
   private budget = 0;
+  private frame = 0;
   private hidden = true;
   private slapping: Limb | null = null;
   /** Its head's frame, where it is drawn, its size as drawn. */
@@ -216,6 +224,7 @@ export class Body {
     m.h?.release();
     m.h = this.stage.spawnMesh(mesh(), HIDDEN);
     m.look = look;
+    m.on = false;
     return true;
   }
   /** Its meshes for what it is now, those of what shows first. */
@@ -278,6 +287,8 @@ export class Body {
     this.hidden = true;
     this.shown = false;
     for (const h of this.all()) h.setMatrix(HIDDEN);
+    for (const set of [this.head, this.sack, this.eyes, this.lids, ...this.limbs.map((v) => v.pieces), ...this.limbs.map((v) => v.root)]) for (const m of set) m.on = false;
+    for (const v of this.limbs) v.shown = v.dark = false;
   }
   private *all(): Generator<InstanceHandle> {
     for (const set of [this.head, this.sack, this.eyes, this.lids, ...this.limbs.map((v) => v.pieces), ...this.limbs.map((v) => v.root)]) for (const m of set) if (m.h) yield m.h;
@@ -302,6 +313,7 @@ export class Body {
   step(k: KrakenNow, her: Readonly<{ x: number; z: number }>, t: number, dt: number): void {
     if (this.n !== k.n) this.begin(k);
     this.hidden = false;
+    this.frame++;
     this.prepare(k);
     this.drawHead(k, k.head, her, t, dt);
     this.roots(k, t, dt);
@@ -320,8 +332,9 @@ export class Body {
     const under = a.phase === 'under' || a.phase === 'wait' || a.phase === 'gone';
     let fx = a.x, fz = a.z;
     // (Its stump gone under, the dark of it draws back to its head.)
-    const draws = a.phase === 'beaten' && p > 1.9;
-    v.trails = k.turning !== null || draws;
+    const draws = (a.phase === 'beaten' && p > 1.9) || (a.phase === 'dive' && k.ending === 'won' && p > KRAKEN.dying * 0.62);
+    // (Under, the dark of it runs to a point; it fills out to its foot as the arm comes up.)
+    v.trails += ((k.turning !== null || draws || under ? 1 : 0) - v.trails) * Math.min(1, dt * 3.5);
     if (draws) [fx, fz] = [k.head.x, k.head.z];
     if (!draws && (k.turning !== null || (under && a.fresh))) {
       const g = v.way, o = (k.turning !== null ? 6.4 - 0.5 * Math.abs(((a.i * 3) % ROOTS) - 3.5) : 2.6) * z;
@@ -481,7 +494,8 @@ export class Body {
             pull = PULL.rear;
           } else {
             this.bend(w, 0.9, 2.4, -0.5, 0.06, 3, 1.6);
-            yaw = a.yaw + (a.i % 2 ? 0.8 : -0.8);
+            // (Away from her, never across her deck.)
+            yaw = a.yaw + (a.i % 2 ? 2.4 : -2.4) * easeInOut(clamp01((e - 0.3) / 0.12));
             flat = 1 - clamp01((e - 0.62) / 0.12);
             pull = PULL.die;
             lift -= easeIn(clamp01((e - 0.58) / 0.42)) * 2.6 * z;
@@ -509,7 +523,7 @@ export class Body {
     if (!shown) {
       if (v.shown) {
         v.shown = false;
-        for (const m of v.pieces) m.h?.setMatrix(HIDDEN);
+        for (const m of v.pieces) m.at(null);
         for (const q of v.wounds) q.h.setMatrix(HIDDEN);
         for (const h of v.raws) h.setMatrix(HIDDEN);
         v.collar?.setMatrix(HIDDEN);
@@ -627,7 +641,7 @@ export class Body {
         const m = v.pieces[i]!, o = i * 3, rr = r * girth(CUTS[i]!);
         const f = s.piece(i, rr);
         const wet = s.q[o + 1]! < SEA_Y - rr - 0.05 && s.q[o + 4]! < SEA_Y - rr - 0.05;
-        m.h?.setMatrix(wet ? HIDDEN : f);
+        m.at(wet ? null : f);
         for (const w of v.wounds) if (w.piece === i) w.h.setMatrix(wet ? HIDDEN : woundFrame(this.m2, f, w, rr));
         if (loosed && i === from) v.raws[1]?.setMatrix(capFrame(this.m1, f, rr, -1));
         if (!loosed && v.at < P && i === to - 1) v.raws[0]?.setMatrix(wet ? HIDDEN : capFrame(this.m1, f, r * girth(CUTS[to]!), 1));
@@ -682,7 +696,7 @@ export class Body {
       v.way = wrapA(ways[i]!);
       const fx = Math.sin(v.way), fz = Math.cos(v.way), ph = i * 1.9, hy = this.y - SEA_Y;
       if (dead) {
-        for (const m of v.root) m.h?.setMatrix(HIDDEN);
+        for (const m of v.root) m.at(null);
         v.stump?.setMatrix(HIDDEN);
         continue;
       }
@@ -699,7 +713,7 @@ export class Body {
       s.face(-fx * 0.2, -1, -fz * 0.2);
       for (let q = 0; q < n; q++) {
         const r = ROOT.r * z * rootGirth((q / n) * short), f = s.piece(q, r);
-        v.root[q]!.h?.setMatrix(s.q[q * 3 + 1]! < SEA_Y - r - 0.05 && s.q[q * 3 + 4]! < SEA_Y - r - 0.05 ? HIDDEN : f);
+        v.root[q]!.at(s.q[q * 3 + 1]! < SEA_Y - r - 0.05 && s.q[q * 3 + 4]! < SEA_Y - r - 0.05 ? null : f);
         if (gone && q === n - 1) (v.stump ??= this.stage.spawnMesh(rawMesh(i), HIDDEN)).setMatrix(capFrame(this.m1, f, r * 0.99, 1));
       }
       if (!gone) v.stump?.setMatrix(HIDDEN);
@@ -708,6 +722,8 @@ export class Body {
 
   /** The dark of an arm under the water, from its root's end to its foot. */
   private link(v: Limb, on: boolean, much: number, z: number, t: number): void {
+    // (It wavers slowly: each is laid again every other frame.)
+    if (v.dark && on && (this.frame + v.i) % 2 === 1) return;
     while (v.strips.length < STRIPS * 4) v.strips.push(this.stage.spawnMesh(underMesh(), HIDDEN));
     const s = (HIP.r * HEAD + ROOT.len * 0.42) * z, x0 = this.x + Math.sin(v.way) * s, z0 = this.z + Math.cos(v.way) * s;
     const dx = v.x - x0, dz = v.z - z0, d = Math.hypot(dx, dz);
@@ -730,7 +746,7 @@ export class Body {
       let ax = 0, az = 0, bx = 0, bz = 0;
       for (let i = 0; i <= STRIPS; i++) {
         const j = Math.max(0, i - 1) * 2, l = Math.min(STRIPS, i + 1) * 2, ex = q[l]! - q[j]!, ez = q[l + 1]! - q[j + 1]!, e = Math.hypot(ex, ez) || 1e-4;
-        const w = v.r * z * (v.trails ? 1.3 - 1.22 * (i / STRIPS) : 1.35 - 0.35 * (i / STRIPS)) * (layer ? 0.78 : 1.22) * (i === 0 ? 0.8 : 1), nx = (ez / e) * w, nz = (-ex / e) * w;
+        const w = v.r * z * (1.35 - 0.05 * v.trails - (0.35 + 0.87 * v.trails) * (i / STRIPS)) * (layer ? 0.78 : 1.22) * (i === 0 ? 0.8 : 1), nx = (ez / e) * w, nz = (-ex / e) * w;
         const cx1 = q[i * 2]! - nx, cz1 = q[i * 2 + 1]! - nz, dx1 = q[i * 2]! + nx, dz1 = q[i * 2 + 1]! + nz;
         if (i > 0) {
           this.corner(v.strips[n++]!, ax, az, bx, bz, cx1, cz1, (layer ? 0.36 : 0.26) * much, layer * 0.008 + v.i * 0.0008);
@@ -952,7 +968,7 @@ export class Body {
     } else this.shade!.setMatrix(HIDDEN);
     if (!shown) {
       if (this.shown) {
-        for (const set of [this.head, this.sack, this.eyes, this.lids]) for (const m of set) m.h?.setMatrix(HIDDEN);
+        for (const set of [this.head, this.sack, this.eyes, this.lids]) for (const m of set) m.at(null);
         for (const w of this.faceWounds) w.h.setMatrix(HIDDEN);
         this.jaw!.setMatrix(HIDDEN);
         this.halo!.setMatrix(HIDDEN);
@@ -963,9 +979,9 @@ export class Body {
     }
     this.shown = true;
     const m = fly(h.x, SEA_Y + y, h.z, h.yaw, this.lean.x, this.roll.x, size, this.m);
-    this.head[0]!.h?.setMatrix(m);
+    this.head[0]!.at(m);
     this.drawSack(k, t, dt, ax, az, breath);
-    this.jaw!.setMatrix(mulInto(this.m2, m, fly(0, JAW.y, JAW.z, 0, -Math.max(0, this.open.x) * 0.8, 0, 1, this.m1)));
+    this.jaw!.setMatrix(mulInto(this.m2, m, fly(0, JAW.y, JAW.z, 0, -Math.max(0, this.open.x) * 0.34, 0, 1, this.m1)));
     // Foam round it at the water.
     const wide = 1.2 * size * (1 + 0.02 * Math.sin(t * 2)) * Math.max(0.55, 1 - Math.max(0, y) * 0.09);
     if (y < -1.2 * size) this.halo!.setMatrix(HIDDEN);
@@ -1006,7 +1022,7 @@ export class Body {
     msk.face(m[8]!, m[9]!, m[10]!);
     for (let i = 0; i < n; i++) {
       const u = i / n, b = 1 + (0.035 + (k.head.phase === 'after' ? 0.03 : 0)) * Math.sin(t * (k.head.phase === 'after' ? 5.2 : 1.6) - i * 0.3) + this.swell.x * Math.sin(Math.min(1, u * 1.15) * Math.PI);
-      this.sack[i]!.h?.setMatrix(msk.piece(i, sackR(i) * this.scale * b));
+      this.sack[i]!.at(msk.piece(i, sackR(i) * this.scale * b));
     }
   }
 
@@ -1024,11 +1040,11 @@ export class Body {
     const glare = (k.angry !== null ? 0.44 : 0.27) * (1 - clamp01((o - 0.8) * 4));
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? -1 : 1, X = s * EYES.x;
-      this.eyes[i]!.h?.setMatrix(mulInto(this.m2, m, fly(X, EYES.y, EYES.z, s * 0.16 + gx, 0.3 + gy, 0, 1, this.m1)));
+      this.eyes[i]!.at(mulInto(this.m2, m, fly(X, EYES.y, EYES.z, s * 0.16 + gx, 0.3 + gy, 0, 1, this.m1)));
       this.eyes[i]!.h?.setParams(1, 0, 0, k.angry !== null ? 2 : 0);
       // (Its upper lid's edge from over the ball down to its middle and past it; its lower comes up to meet it. Low at its nose: a glare.)
-      this.lids[i]!.h?.setMatrix(mulInto(this.m2, m, fly(X, EYES.y, EYES.z, s * EYES.out, EYES.up - 0.42 + 1.2 * o, s * glare, 1, this.m1)));
-      this.lids[i + 2]!.h?.setMatrix(mulInto(this.m2, m, fly(X, EYES.y, EYES.z, s * EYES.out, EYES.up - 0.5 - 0.62 * Math.max(0, o), Math.PI + s * glare * 0.4, 1, this.m1)));
+      this.lids[i]!.at(mulInto(this.m2, m, fly(X, EYES.y, EYES.z, s * EYES.out, EYES.up - 0.42 + 1.2 * o, s * glare, 1, this.m1)));
+      this.lids[i + 2]!.at(mulInto(this.m2, m, fly(X, EYES.y, EYES.z, s * EYES.out, EYES.up - 0.5 - 0.62 * Math.max(0, o), Math.PI + s * glare * 0.4, 1, this.m1)));
     }
   }
 
@@ -1076,7 +1092,7 @@ export class Body {
     }
     const j = far * 3, nx = mesh.normal[j]!, ny = mesh.normal[j + 1]!, nz = mesh.normal[j + 2]!;
     const bl = Math.hypot(nz, nx) || 1, bx = nz / bl, bz = -nx / bl, ux = ny * bz, uy = nz * bx - nx * bz, uz = -ny * bx, s = 0.42;
-    this.faceWounds.push({ h: this.stage.spawnMesh(woundMesh(n % 3), HIDDEN), local: [bx * s, 0, bz * s, 0, ux * s, uy * s, uz * s, 0, nx * s, ny * s, nz * s, 0, mesh.position[j]! + nx * 0.05, mesh.position[j + 1]! + ny * 0.05, mesh.position[j + 2]! + nz * 0.05, 1] });
+    this.faceWounds.push({ h: this.stage.spawnMesh(woundMesh(n % 3), HIDDEN), local: [bx * s, 0, bz * s, 0, ux * s, uy * s, uz * s, 0, nx * s, ny * s, nz * s, 0, mesh.position[j]! + nx * 0.1, mesh.position[j + 1]! + ny * 0.1, mesh.position[j + 2]! + nz * 0.1, 1] });
   }
 
   // ── where a ball or her aim meets it ──

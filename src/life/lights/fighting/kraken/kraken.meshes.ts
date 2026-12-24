@@ -13,7 +13,7 @@
 
 import type { Vec3 } from '@/core/mat4';
 import { airborne, MIST } from '@/gen/airborne';
-import { MeshBuilder, parseColor, PATTERN, type MeshData } from '@/gen/mesh';
+import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { soft } from '@/gen/soft';
 import { flat } from '@/parts/actors/boats/hull';
 import { lump, mixColor, tube } from '@/parts/ground/kit';
@@ -298,8 +298,10 @@ function paint(m: MeshData, ink: number, fn: (x: number, y: number, z: number, n
   return m;
 }
 
-export function headMesh(look: Look): MeshData {
-  return cached(`kraken28-head-${lookKey(look)}`, () => {
+/** Its head, whole: modelled once (it is slow to), painted again for each look. Its skin's ink, and its lip's. */
+let headInk = -1, lipInk = -1;
+export function headForm(): MeshData {
+  return cached('kraken28-head-form', () => {
     const b = new MeshBuilder({ ink: 'kraken-head' });
     b.setPattern(NONE);
     const id = b.inkOf('skin');
@@ -317,7 +319,9 @@ export function headMesh(look: Look): MeshData {
     });
     // Its mouth: a lip all round it, dark within.
     const lip = 16;
-    b.setInk('lip').setColor(now(mixColor(HUE.flank, HUE.spot, 0.4), look));
+    headInk = id;
+    lipInk = b.inkOf('lip');
+    b.setInk('lip').setColor(mixColor(HUE.flank, HUE.spot, 0.4));
     const ring: Vec3[] = [];
     for (let i = 0; i <= lip; i++) ring.push([Math.cos((i / lip) * TAU) * 0.52, JAW.y + 0.04 + Math.sin((i / lip) * TAU) * 0.4, JAW.z + 0.1 - 0.12 * Math.cos((i / lip) * TAU) ** 2]);
     for (let i = 0; i < lip; i++) tube(b, [ring[i]!, ring[i + 1]!], 0.14, { seg: 10 });
@@ -326,9 +330,15 @@ export function headMesh(look: Look): MeshData {
     // Its upper beak: a great hooked horn over its mouth, a pale edge to it.
     b.setInk('beak');
     hook(b, [[0, JAW.y + 0.16, JAW.z - 0.2], [0, JAW.y + 0.27, JAW.z + 0.12], [0, JAW.y + 0.24, JAW.z + 0.4], [0, JAW.y + 0.02, JAW.z + 0.6], [0, JAW.y - 0.3, JAW.z + 0.56]], [0.34, 0.36, 0.31, 0.19, 0.01]);
-    const m = b.build();
+    return b.build();
+  });
+}
+export function headMesh(look: Look): MeshData {
+  return cached(`kraken28-head-${lookKey(look)}`, () => {
+    const form = headForm(), m: MeshData = { ...form, color: form.color.slice() }, lip = mixColor(HUE.flank, HUE.spot, 0.4);
+    paint(m, lipInk, () => now(lip, look));
     // Its skin: wine over its crown and brows, coral down its cheeks, cream round its mouth and at the water.
-    return paint(m, id, (x, y, z) => {
+    return paint(m, headInk, (x, y, z) => {
       const low = smooth(0.45, -0.25, y), front = smooth(0.6, 1.5, z);
       let c = mixColor(HUE.skin, HUE.back, 0.75 * smooth(0.55, 1.45, y) * (0.5 + 0.5 * smooth(0.4, 1.1, Math.abs(x))));
       c = mixColor(c, HUE.flank, 0.75 * low);
