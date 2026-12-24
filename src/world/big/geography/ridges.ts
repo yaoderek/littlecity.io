@@ -234,6 +234,7 @@ export function raiseRidges(o: RidgeInput): void {
       if (d < 12) net[x + z * S]! *= 1 - 0.4 * (1 - (d / 12) ** 2) ** 2;
     }
   }
+  const high: number[] = [];
   for (let z = 0; z < S; z++) {
     for (let x = 0; x < S; x++) {
       const k = x + z * S, was = land[k]!;
@@ -250,6 +251,16 @@ export function raiseRidges(o: RidgeInput): void {
       const v = stay[k]!;
       if (v) e += (was - e) * v;
       land[k] = Math.max(0.05, e);
+      if (e > 4 && !v) high.push(k);
     }
   }
+  // No column stands alone over all four beside it (a ridge line running slantwise left a row of them, like battlements): it
+  // is lowered to the highest of them, so a crest is one edge. A summit, over all eight round it, keeps its point.
+  const level = (k: number): number => Math.ceil(land[k]!);
+  const lone = high.filter((k) => {
+    const y = level(k);
+    return Math.max(level(k - 1), level(k + 1), level(k - S), level(k + S)) < y && Math.max(level(k - S - 1), level(k - S + 1), level(k + S - 1), level(k + S + 1)) >= y;
+  });
+  const to = lone.map((k) => Math.max(land[k - 1]!, land[k + 1]!, land[k - S]!, land[k + S]!));
+  lone.forEach((k, i) => (land[k] = to[i]!));
 }
