@@ -33,7 +33,7 @@ function paint(s, x, y, z, n) {
 
 // (Each solid is kept as carved, by what it answers at a few thousand points: only what was changed is carved again.)
 const KEPT = new URL('../../.context/tmp/clay/', import.meta.url);
-const VERSION = 5;
+const VERSION = 6;
 function markOf(s, others, h) {
   const m = createHash('sha1').update(JSON.stringify([VERSION, s.part, s.name, s.hue, HUE, s.lo, s.hi, h, s.keep, s.deep ?? 0]));
   const v = new Float32Array(9000);
@@ -79,7 +79,7 @@ export function carve({ only = null, fast = false } = {}) {
       }
       idx.push(j);
     }
-    const made = { part: s.part, name: s.name, pos, nor: nn, col, idx };
+    const made = { part: s.part, name: s.name, hue: s.hue, pos, nor: nn, col, idx };
     fs.mkdirSync(KEPT, { recursive: true });
     fs.writeFileSync(kept, JSON.stringify(made));
     if (Date.now() - from > 1500) console.log(`  ${s.part}/${s.name}: ${Date.now() - from} ms`);
@@ -87,7 +87,7 @@ export function carve({ only = null, fast = false } = {}) {
   }
   for (const { part, name, faces } of hard) {
     if (only && !only.some((o) => part.startsWith(o))) continue;
-    const m = { part, name, pos: [], nor: [], col: [], idx: [] };
+    const m = { part, name, hue: name.replace(/\d+$/, ''), pos: [], nor: [], col: [], idx: [] };
     for (const [[a, b, c, d], col] of faces) {
       const p = [0, 1, 2].map((i) => c[i] - a[i]), q = [0, 1, 2].map((i) => d[i] - b[i]), n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], l = Math.hypot(...n) || 1, at = m.pos.length / 3;
       for (const v of [a, b, c, d]) { m.pos.push(...v); m.nor.push(n[0] / l, n[1] / l, n[2] / l); m.col.push(...col); }

@@ -175,13 +175,16 @@ const muscle = (L, a, b) => join(0.7, cap([0, 0.1, 0], [0, -L, 0], a, b));
     add(`upper-${side}`, 'arm', upper, 'skin', [-3, -U - 2, -3], [3, 2.6, 3], 0.17, 1500);
     add(`upper-${side}`, 'band', join(0.1, ring([0, -U * 0.36, 0], [0, 1, 0], 1.86, 0.3), ring([0, -U * 0.36 - 0.5, 0], [0, 1, 0], 1.86, 0.2)), 'gold', [-2.8, -U * 0.36 - 1.2, -2.8], [2.8, -U * 0.36 + 0.8, 2.8], 0.1, 900);
     // The shoulder's plates, lapped like a lobster's: the west one is its fighting arm.
-    const w = side === 'west' ? -1 : 1, plates = [];
-    for (let i = 0; i < 4; i++) plates.push(both(0.12, put(less(0.05, ell(0, 0, 0, 2.95 - i * 0.12, 2.6, 2.85 - i * 0.1), ell(0, -0.3, 0, 2.6 - i * 0.12, 2.35, 2.5 - i * 0.1)), [w * 0.15 * i, 0.55 - i * 1.0, 0], [0, 0, w * 0.1 * i]), half(0, -1, 0, 0.1 + i * 1.0 + 0.5)));
-    if (side === 'west') add('upper-west', 'pauldron', join(0, ...plates), 'bronze', [-4, -4.6, -3.6], [4, 3.6, 3.6], 0.12, 2600);
+    const plates = [];
+    for (let i = 0; i < 4; i++) {
+      const y0 = 0.6 - i * 1.15, r = 2.75 - i * 0.16;
+      plates.push((x, y, z) => { const d = Math.hypot(x, z) , top = i ? 0 : Math.max(0, y - 0.6), q = Math.hypot(d, top * 1.15) - r - 0.22 * clamp(y0 - y, 0, 1.6); return Math.max(Math.abs(q) - 0.17, y0 - 1.5 + 0.25 * Math.cos(Math.atan2(z, x) * 2) - y, i ? y - y0 - 0.2 : -9) * 0.9; });
+    }
+    if (side === 'west') add('upper-west', 'pauldron', join(0, ...plates), 'bronze', [-3.6, -5.2, -3.6], [3.6, 3.6, 3.6], 0.12, 3000);
     // Forearm: a bracer of bronze from under the elbow to the wrist, gold at both ends.
-    const fore = join(0.6, ell(0, 0, 0, 1.45, 1.45, 1.5), cap([0, -0.8, 0], [0, -F, 0], 1.6, 1.0), ell(0.1, -F * 0.3, 0.1, 1.7, 2.1, 1.65));
+    const fore = join(0.6, ell(0, 0, 0, 1.45, 1.45, 1.5), cap([0, -0.8, 0], [0, -F, 0], 1.6, 1.0), ell(0, -F * 0.28, 0, 1.6, 1.9, 1.6));
     add(`fore-${side}`, 'arm', fore, 'skin', [-2.6, -F - 1.6, -2.6], [2.6, 2, 2.6], 0.17, 1000);
-    const cuff = (x, y, z) => { const u = clamp((-y - 1.9) / (F - 2.5), 0, 1), r = mix(1.98, 1.32, u) - 0.12 * Math.sin(u * Math.PI); return Math.max(Math.hypot(x, z) - r - 0.08 * Math.cos(Math.atan2(z, x) * 8), Math.abs(y + (1.9 + F - 0.6) / 2) - (F - 2.5) / 2); };
+    const cuff = (x, y, z) => { const u = clamp((-y - 1.9) / (F - 2.5), 0, 1), r = mix(2.0, 1.36, u) - 0.02 * Math.sin(u * Math.PI); return Math.max(Math.hypot(x, z) - r - 0.08 * Math.cos(Math.atan2(z, x) * 8), Math.abs(y + (1.9 + F - 0.6) / 2) - (F - 2.5) / 2); };
     add(`fore-${side}`, 'bracer', cuff, 'bronze', [-2.6, -F, -2.6], [2.6, -1.4, 2.6], 0.13, 1300);
     add(`fore-${side}`, 'rims', join(0, ring([0, -1.95, 0], [0, 1, 0], 2.0, 0.24), ring([0, -F + 0.65, 0], [0, 1, 0], 1.38, 0.22)), 'gold', [-2.6, -F - 0.2, -2.6], [2.6, -1.4, 2.6], 0.1, 900);
   }
@@ -297,12 +300,12 @@ const ladder = (part, n, pts, side, wide = 0.3) => make(part, `ladder${n}`, [0, 
 {
   cottage('chest', 1, [4.0, 11.15, 1.6], 0.35, 1, 1);
   cottage('chest', 2, [2.75, 11.35, 2.3], -0.2, 0.9, 2);
-  ladder('chest', 1, [[3.4, 10.9, 3.2], [3.6, 10.0, 4.3], [3.7, 4, 5.8], [3.4, -4, 7.6], [3.2, -12, 7.9]], [1, 0, 0]);
+  ladder('chest', 1, [[3.4, 11.2, 3.0], [3.5, 10.2, 4.05], [3.5, 4, 4.75], [3.0, -4, 6.3], [2.5, -13, 7.1]], [1, 0, 0]);
   ladder('shin-east', 2, [[0.4, -0.2, 2.35], [0.4, -3, 2.75], [0.4, -6, 2.3], [0.4, -11.2, 1.9]], [1, 0, 0]);
   cottage('foot-west', 3, [0.1, 0.02, -2.35], 0.3, 0.9);
 }
 // Birds have built on it: a nest on its crown's band, one in the crook of its shoulder.
-for (const [part, x, y, z, k] of [['head', 1.0, 6.75, 1.4, 1], ['upper-west', -0.6, 3.15, 0.2, 1.15]]) {
+for (const [part, x, y, z, k] of [['head', 1.0, 6.75, 1.4, 1], ['upper-west', 0.2, 2.95, 0.2, 1.15]]) {
   add(part, 'nest', less(0.08, join(0.05, ring([x, y, z], [0, 1, 0], 0.62 * k, 0.24 * k), ring([x + 0.05, y + 0.16, z], [0.1, 0.99, 0], 0.68 * k, 0.17 * k), ell(x, y - 0.1, z, 0.75 * k, 0.24 * k, 0.75 * k)), ell(x, y + 0.45, z, 0.5 * k, 0.45 * k, 0.5 * k)), 'straw', [x - 1.2, y - 0.6, z - 1.2], [x + 1.2, y + 0.7, z + 1.2], 0.07, 420);
   add(part, 'eggs', join(0, ell(x - 0.15, y + 0.1, z, 0.19 * k, 0.24 * k, 0.19 * k), ell(x + 0.2, y + 0.08, z + 0.1, 0.19 * k, 0.24 * k, 0.19 * k)), 'egg', [x - 0.6, y - 0.3, z - 0.5], [x + 0.7, y + 0.5, z + 0.5], 0.06, 160);
 }
