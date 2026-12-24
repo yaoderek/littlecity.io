@@ -11,11 +11,11 @@ import roughSea, { ROUGH } from './rough-sea.rules';
 /** The patch the scenes lie in (ROUGH.anchors), and where in it she is laid (columns off its middle). */
 export const ROUGH_SCENE = { patch: 2, off: { x: -6, z: 4 } } as const;
 
-/** Her ships at the helm in the heart of rough water, a patch held there at its fullest: the look, or null. */
-export function inRough(kit: SceneKit, id: string, kinds: readonly string[]): { her: { x: number; z: number; heading: number }; look: SceneKit['look'] } | null {
+/** Her ships at the helm in the heart of rough water, a patch held there at its fullest, her bow the way `bow` points: the look, or null. */
+export function inRough(kit: SceneKit, id: string, kinds: readonly string[], bow = { x: 1, z: -0.55 }): { her: { x: number; z: number; heading: number }; look: SceneKit['look'] } | null {
   const a = ROUGH.anchors[ROUGH_SCENE.patch]!;
   const at = { x: a.x + ROUGH_SCENE.off.x, z: a.z + ROUGH_SCENE.off.z };
-  const r = helmScene(kit, id, kinds, at, { x: at.x + 40, z: at.z - 22 }, { hull: 1, guns: 1, sails: 0 });
+  const r = helmScene(kit, id, kinds, at, { x: at.x + bow.x * 40, z: at.z + bow.z * 40 }, { hull: 1, guns: 1, sails: 0 });
   if (!r) return null;
   contentOf(kit.st.e, roughSea)?.prepareRough(r.her.x, r.her.z);
   return r;

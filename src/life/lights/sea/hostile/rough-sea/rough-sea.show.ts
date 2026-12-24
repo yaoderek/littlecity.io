@@ -5,10 +5,10 @@
 // drawings), spray thrown over her bow as it comes down into one. The sky is the game's own weather, told what the sea
 // is where she is (the season's weather, src/life/season.ts, leaned on, never replaced): in rough water the cloud closes
 // in to its warm rain colours and a little rain falls; in a storm it broods (the cloud's storm look) and the rain comes
-// down hard, and each bolt flashes the whole picture through the game's own lightning (Home 13's flicker and thunder).
+// down in sheets (Sea 41: ./sheets.ts), and each bolt flashes the whole picture through the game's own lightning (Home 13's flicker and thunder).
 //
 // A strike: its tell first, a pale glow gathering at the struck ship's masthead with a crackle of small sparks round
-// it; then Home 13's forked bolt from the cloud down onto her masthead, the hit's burst and splinters on her
+// it; then a forked bolt out of the sky, past the picture's top, down onto her masthead (./bolt.ts), the hit's burst and splinters on her
 // (../../../fighting/blast/hit.ts), and the flash.
 //
 // Said: rough water met (once a while), the storm coming, a strike, the storm passed; the Missions at the helm while she
@@ -36,7 +36,9 @@ import { fly, place } from '@/life/motion/pose';
 import type { WeatherSignal } from '@/life/season';
 import { cached } from '@/parts/lights/art';
 import { tellWild } from '../wild';
+import { BOLT, boltHaloMesh, boltPose, skyBoltMesh } from './bolt';
 import lines from './rough-sea.lines';
+import { clearSheets, noSheets, stepSheets, type Sheets } from './sheets';
 import roughSea, { STORM, type RoughSea, type Strike } from './rough-sea.rules';
 
 /** The weather leaned on: at the heart of rough water, and in a storm (cloud, rain, wind); seconds to ease. */
@@ -44,6 +46,7 @@ export const SKY = { rough: { cloud: 0.75, rain: 0, gust: 0.55 }, storm: { cloud
 /** Rough water said again only after this many seconds; spray over her bow at least this rough. */
 export const SAID = { rough: 90, spray: 0.3, life: 4.5 } as const;
 
+const KEPT = { dirX: 1, dirZ: 0 };
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
 /** The tell's glow at a masthead: a soft pale ball, self-lit, its rim warm. */
@@ -64,6 +67,8 @@ interface State {
   bolts: { core: InstanceHandle; glow: InstanceHandle }[];
   m: number[];
   t: number;
+  /** The storm's rain (Sea 41). */
+  sheets: Sheets;
   /** The weather leaned on now (eased): cloud, rain, wind. */
   sky: { cloud: number; rain: number; gust: number };
   heard: WeakSet<Strike>;
@@ -114,6 +119,7 @@ export default defineSystem<State>({
     bolts: [],
     m: new Array<number>(16).fill(0),
     t: 0,
+    sheets: noSheets(),
     sky: { cloud: 0, rain: 0, gust: 0 },
     heard: new WeakSet(),
     struck: new WeakSet(),
@@ -135,7 +141,7 @@ export default defineSystem<State>({
     if (!st.glow) {
       st.glow = st.stage.spawnMesh(glowMesh(), HIDDEN);
       for (let i = 0; i < 3; i++) st.sparks.push(st.stage.spawnMesh(boltMesh(i, false), HIDDEN));
-      for (let i = 0; i < 3; i++) st.bolts.push({ core: st.stage.spawnMesh(boltMesh(i, false), HIDDEN), glow: st.stage.spawnMesh(boltMesh(i, true), HIDDEN) });
+      for (let i = 0; i < 3; i++) st.bolts.push({ core: st.stage.spawnMesh(skyBoltMesh(i), HIDDEN), glow: st.stage.spawnMesh(boltHaloMesh(i), HIDDEN) });
       warmHits(st.fx);
     }
     // ── the water: the patches and the storm told to the sea's shader ──
@@ -170,6 +176,9 @@ export default defineSystem<State>({
       flash = Math.max(flash, boltLight(u) * FLASH_AMOUNT * (0.4 + 0.6 * stormHere), u > THUNDER.after && u < THUNDER.after + THUNDER.long ? THUNDER.amount * stormHere : 0);
     }
     const w = (signals as { weather?: WeatherSignal }).weather;
+    // (Sea 41) The storm's rain falls in sheets, wherever the view is; the season's own gives way to it inside.
+    // (The wind is asked once, as a storm begins: it is kept.)
+    if (at) stepSheets(st.sheets, storm, at, storm && storm.n !== st.sheets.n ? signals.wind(at.x, at.z) : KEPT, (w?.rain ?? 0) * (1 - stormHere), flash, st.t, dt);
     if (w && !Object.isFrozen(w)) {
       w.cloud = Math.max(w.cloud, st.sky.cloud);
       w.rain = Math.max(w.rain, st.sky.rain);
@@ -214,9 +223,10 @@ export default defineSystem<State>({
       const on = boltLight(u);
       if (on > 0 && u < FLASH_SECONDS) {
         const b = st.bolts[k.n % st.bolts.length]!;
-        const yaw = face(here.x, here.z);
-        b.core.setMatrix(on > 0.2 ? place(here.x, top, here.z, yaw, 1, 1, 1, st.m) : HIDDEN);
-        b.glow.setMatrix(on > 0.55 ? place(here.x, top, here.z, yaw, 1, 1, 1, st.m) : HIDDEN);
+        const seen = boltPose(appView(), here.x, top, here.z, st.m);
+        b.core.setMatrix(seen && on > 0.2 ? st.m : HIDDEN);
+        b.glow.setMatrix(seen ? st.m : HIDDEN);
+        b.glow.setParams(BOLT.light * on, 0, 0, 0);
       }
     }
     if (tell) {
@@ -265,5 +275,6 @@ export default defineSystem<State>({
     st.fx?.release();
     st.untodo?.();
     tellWild('rough', []);
+    clearSheets(st.sheets);
   },
 });
