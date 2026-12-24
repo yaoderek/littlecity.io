@@ -112,3 +112,23 @@ test('a broken dock of hers is a broken pier; one mended, or scorched only, is n
   const ctx = (stage: 0 | 1 | 2) => ({ spent: { ruins: new Map([[at, 1]]) }, world: { blocks: new Map([[at, { kind: 'dock', ...(stage ? { ruin: packRuin({ stage, cause: 'blast' }) } : {}) }]]) } }) as never;
   expect([0, 1, 2].map((s) => pierBroken(ctx(s as 0 | 1 | 2)))).toEqual([false, false, true]);
 });
+
+test('a ship on the slip waits while its yard is broken, and goes on from there once it is mended', () => {
+  const { ctx } = rig();
+  const at = [...ctx.world!.blocks.keys()][0]!, yard = `yard@${at}`;
+  const slip = (n: number): void => void (ctx.yardList = [{ key: yard, at, slip: n }]);
+  ctx.s.ships.push({ id: 9, kind: 'cog', state: 'building', startedAt: ctx.s.now, yard, route: null } as never);
+  const ship = ctx.s.ships.at(-1)!, wait = (min: number): boolean => ((ctx.s.now += min * 60_000), ctx.shipTick());
+  slip(1);
+  wait(0.001);
+  const part = ctx.shipProgress(ship);
+  breakAt(ctx, at, 2);
+  slip(0);
+  expect(wait(600)).toBe(false);
+  expect(ship.state).toBe('building');
+  expect(ctx.shipProgress(ship)).toBeCloseTo(part, 5);
+  breakAt(ctx, at, 0);
+  slip(1);
+  expect(wait(600)).toBe(true);
+  expect(ship.state).toBe('idle');
+});
