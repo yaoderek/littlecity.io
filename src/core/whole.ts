@@ -83,3 +83,22 @@ export function wholeAt(blocks: { get(c: CellKey): Part | undefined }, cell: Cel
     return o?.kind === kind && o.rot === rot && o.color === part;
   });
 }
+
+/** (Home 30) Where a building on her harbour's water stands, for its drawing. */
+export interface Site {
+  /** The footprint's shore side: its middle, on the line between two columns or in one's middle. */
+  x: number;
+  z: number;
+  /** Straight out to sea. */
+  dx: number;
+  dz: number;
+}
+
+/** The site a whole with its first square at `first`, running `rot`, stands on. */
+export function siteOf(kind: WaterKind, first: CellKey, rot: Dir4): Site {
+  const [dx, dz] = DIR4[rot]!, [sx, sz] = DIR4[((rot + 1) & 3) as Dir4]!, half = (WATER_SIZE[kind].w - 1) / 2;
+  return { x: keyX(first) + 0.5 + sx * half - dx * 0.5, z: keyZ(first) + 0.5 + sz * half - dz * 0.5, dx, dz };
+}
+
+/** The turn (about Y) that lays a drawing's +Z the site's way out. */
+export const siteYaw = (s: Site): number => Math.atan2(s.dx, s.dz);

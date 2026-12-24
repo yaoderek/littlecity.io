@@ -5,16 +5,9 @@
 // A site is the middle of the shore side of the footprint and the way straight out from it.
 
 import { DIR4, key, NO_CELL, inColumnBounds, keyX, keyZ, type CellKey, type Dir4 } from '@/core/grid';
-import { WATER_SIZE, wholeCells, wholeFirst, type WaterKind } from '@/core/whole';
+import { siteOf, siteYaw, WATER_SIZE, wholeCells, wholeFirst, type Site, type WaterKind } from '@/core/whole';
 
-export interface Site {
-  /** The footprint's shore side: its middle, on the line between two columns or in one's middle. */
-  x: number;
-  z: number;
-  /** Straight out to sea. */
-  dx: number;
-  dz: number;
-}
+export { siteOf, siteYaw, type Site };
 
 /** A pier or a slip: its shore end's middle, the way out, its length and width. */
 export interface Way {
@@ -36,15 +29,6 @@ export interface Harbourside {
 
 /** Why it does not stand there: 'water' not all on open water; 'shore' its back not on the shore; 'taken' something built or lying there, or out of her light; 'open' too near the shore (a fort); 'way' in the way of her ships. */
 export type NoSite = 'water' | 'shore' | 'taken' | 'open' | 'way';
-
-/** The site a whole with its first square at `first`, running `rot`, stands on. */
-export function siteOf(kind: WaterKind, first: CellKey, rot: Dir4): Site {
-  const [dx, dz] = DIR4[rot]!, [sx, sz] = DIR4[((rot + 1) & 3) as Dir4]!, half = (WATER_SIZE[kind].w - 1) / 2;
-  return { x: keyX(first) + 0.5 + sx * half - dx * 0.5, z: keyZ(first) + 0.5 + sz * half - dz * 0.5, dx, dz };
-}
-
-/** The turn (about Y) that lays a drawing's +Z the site's way out. */
-export const siteYaw = (s: Site): number => Math.atan2(s.dx, s.dz);
 
 /** Columns of open water a fort keeps between it and the shore. */
 const OFFING = 2;

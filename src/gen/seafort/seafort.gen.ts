@@ -3,8 +3,7 @@
 
 import { type Dir4 } from '@/core/grid';
 import { compose, rotationY, translation } from '@/core/mat4';
-import { wholeFirst } from '@/core/whole';
-import { siteOf, siteYaw } from '@/empire/lights/home/great-sites';
+import { siteOf, siteYaw, wholeFirst } from '@/core/whole';
 import { defineGenerator } from '@/gen/api';
 import { MeshBuilder } from '@/gen/mesh';
 import { drawGreat } from '@/parts/lights/great-works';
