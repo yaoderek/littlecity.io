@@ -104,6 +104,8 @@ export interface GuideEntry {
   name: string;
   /** How to get it, in one plain sentence (two at most). */
   how: string;
+  /** (Fighting 29) How to get it in the Empire, where that differs. */
+  empireHow?: string;
   /** For something that happens by itself: when, in a few words ("Summer, fair weather, by day"; "At dusk"). Shown over `how`. */
   when?: string;
   proof: Proof;
@@ -1131,6 +1133,7 @@ const LISTED: readonly GuideEntry[] = [
     group: 'green',
     name: 'Orchard',
     how: 'Plant six or more trees in rows, two squares apart each way: they become an orchard, with ladders, baskets of apples and beehives.',
+    empireHow: 'Plant four or more trees in rows, two squares apart each way: they become an orchard, with ladders, baskets of apples and beehives.',
     proof: { prop: { rule: 'U18.orchard', type: 'ladder' } },
     seed: 7655,
     build(b) {

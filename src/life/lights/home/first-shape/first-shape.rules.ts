@@ -25,7 +25,7 @@ import { key, keyX, keyY, keyZ } from '@/core/grid';
 import { defineRules } from '@/empire/lights/shared/content';
 import { isWorlds, hersIn } from '@/empire/lights/shared/own';
 
-// (Slice 04b) The first pays four: with trees costing a Block each, the first orchard's six trees are hers after
+// (Slice 04b) The first pays four: with trees costing a Block each, the first orchard's four trees are hers after
 // the second house and the stall (6 - 1 - 1 + 4 - 2 = 6).
 export const PAY = { first: 4, next: 2 } as const;
 /** The rules' own Discoveries begin with the town's third Block (the first roof and the first shape come before). */

@@ -123,7 +123,7 @@ export function goalWords(e: GoalFacts): string {
 /** An almanac entry's name, how-to line and picture id, or null if the almanac has no such entry. */
 export function entryOf(id: string): { id: string; name: string; how: string } | null {
   const e = [...ENTRIES, ...EMPIRE_ENTRIES].find((x) => x.id === id);
-  return e ? { id: e.id, name: t(e.name), how: t(e.how) } : null;
+  return e ? { id: e.id, name: t(e.name), how: t(e.empireHow ?? e.how) } : null;
 }
 
 // ── the tray ─────────────────────────────────────────────────────────────

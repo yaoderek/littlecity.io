@@ -16,6 +16,7 @@ import { barOf } from './grey-navy.show';
 import patrolScene from './grey-patrol.scene';
 import loneScene from './grey-patrol-lone.scene';
 import limpingScene from './grey-limping.scene';
+import hardScene from '../../sizing/hard-fight.scene';
 import { FULL } from '../../../../../../tests/helpers/tier';
 
 beforeAll(async () => {
@@ -193,7 +194,7 @@ describe('the Grey Court navy', () => {
   });
 
   test.runIf(FULL)('its scenes open as the shell opens them: at her helm in the Court’s water, the patrol laid ahead', () => {
-    for (const sc of [patrolScene, loneScene, limpingScene]) {
+    for (const sc of [patrolScene, hardScene, loneScene, limpingScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
       expect(r.look).toMatchObject({ on: 'boat' });
       const saved = JSON.parse(JSON.stringify(r.boot.state.empire)) as { content: Record<string, { ships?: Record<string, { kind: string; x: number; z: number; mode: string; taken: number }> }> };

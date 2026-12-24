@@ -1110,8 +1110,8 @@ export function startSea(host: SeaHost): Sea {
   const aimPulse = aimPath('lc-sea-aim-pulse');
   aimSvg.append(aimReach, aimUnder, aimEmpty, aimLine, aimFresh, aimCross, aimDot, aimPulse);
   layer.appendChild(aimSvg);
-  /** The reticle's ticks round its ring, the gap between two (radians), the crosshair's ticks (shares of its radius), the centre's, a fresh tick's and the pulse's seconds. */
-  const RETICLE = { ticks: 12, gap: 0.16, crossOut: 0.82, crossIn: 0.56, dot: 0.13, fresh: 0.28, pulse: 0.5, pulseGrow: 0.55 } as const;
+  /** The reticle's ticks round its ring, the gap between two (radians), the crosshair's ticks (shares of its radius), the centre's, a fresh tick's and the pulse's seconds. `grow` (Fighting 29, Derek: "bigger and bolder"): drawn this many times wider than the balls fall, for the eye alone. */
+  const RETICLE = { ticks: 12, gap: 0.16, crossOut: 0.82, crossIn: 0.56, dot: 0.13, fresh: 0.28, pulse: 0.5, pulseGrow: 0.55, grow: 1.6 } as const;
   /** (Sea 39) An aim this many times past her guns' reach is a look, not a shot. */
   const LOOKS_FAR = 1.5;
   /** The reticle's clock (seconds), the ticks filled last frame, when the newest filled and when it was last loaded. */
@@ -1192,7 +1192,8 @@ export function startSea(host: SeaHost): Sea {
       else reticle.freshAt = reticle.t;
     }
     reticle.filled = filled;
-    const tick = (i: number, r = a.r): string | null => waterLine(eye, arcOf(a.x, a.z, r, far + i * step + RETICLE.gap / 2, step - RETICLE.gap, 6), false, ringY);
+    const shown = a.r * RETICLE.grow;
+    const tick = (i: number, r = shown): string | null => waterLine(eye, arcOf(a.x, a.z, r, far + i * step + RETICLE.gap / 2, step - RETICLE.gap, 6), false, ringY);
     let loadedD = '', emptyD = '', freshD = '';
     for (let i = 0; i < n; i++) {
       const d = tick(i);
@@ -1206,11 +1207,11 @@ export function startSea(host: SeaHost): Sea {
     for (let k = 0; k < 4; k++) {
       const ang = far + (k * Math.PI) / 2;
       const c = Math.cos(ang), sn = Math.sin(ang);
-      const d = waterLine(eye, [[a.x + c * a.r * RETICLE.crossOut, a.z + sn * a.r * RETICLE.crossOut], [a.x + c * a.r * RETICLE.crossIn, a.z + sn * a.r * RETICLE.crossIn]], false, ringY);
+      const d = waterLine(eye, [[a.x + c * shown * RETICLE.crossOut, a.z + sn * shown * RETICLE.crossOut], [a.x + c * shown * RETICLE.crossIn, a.z + sn * shown * RETICLE.crossIn]], false, ringY);
       if (d === null) return hide();
       crossD += d;
     }
-    const dot = waterLine(eye, arcOf(a.x, a.z, a.r * RETICLE.dot, far, Math.PI * 2, 14), true, ringY);
+    const dot = waterLine(eye, arcOf(a.x, a.z, shown * RETICLE.dot, far, Math.PI * 2, 14), true, ringY);
     if (dot === null) return hide();
     const bearing = Math.atan2(a.z - b.z, a.x - b.x);
     const edge = atReach ? waterLine(eye, arcOf(b.x, b.z, reach, bearing - 0.5, 1, 20), false) : null;
@@ -1223,7 +1224,7 @@ export function startSea(host: SeaHost): Sea {
     aimDot.setAttribute('d', dot);
     // Loaded: one ring swells out from it and fades (once), and the centre lights.
     const pu = (reticle.t - reticle.readyAt) / RETICLE.pulse;
-    const pulse = pu >= 0 && pu < 1 && part >= 1 ? waterLine(eye, arcOf(a.x, a.z, a.r * (1 + RETICLE.pulseGrow * (1 - (1 - pu) ** 2)), far, Math.PI * 2, 40), true, ringY) : null;
+    const pulse = pu >= 0 && pu < 1 && part >= 1 ? waterLine(eye, arcOf(a.x, a.z, shown * (1 + RETICLE.pulseGrow * (1 - (1 - pu) ** 2)), far, Math.PI * 2, 40), true, ringY) : null;
     aimPulse.setAttribute('d', pulse ?? '');
     if (pulse) aimPulse.style.opacity = (1 - pu).toFixed(2);
     aimSvg.classList.toggle('lc-sea-aim-loading', part < 1);

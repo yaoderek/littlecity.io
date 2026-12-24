@@ -40,7 +40,7 @@ const PINNED: Record<number, unknown> = {
 };
 
 describe.each([7, 1, 12])('the Orchard\'s plot, seed %i', (seed) => {
-  test('on lit grass, off the strand, clear of the wreck and the fire, on no tree or building; its six marked squares planted, the Orchard is found', () => {
+  test('on lit grass, off the strand, clear of the wreck and the fire, on no tree or building; its four marked squares planted, the Orchard is found', () => {
     const boot = readyBoot(new URLSearchParams(`empire=new&ready=settlers&seed=${seed}`), NOW, []);
     let clock = NOW + 300;
     const resolver = createDistrictResolver(boot.terrain);
@@ -84,11 +84,11 @@ describe.each([7, 1, 12])('the Orchard\'s plot, seed %i', (seed) => {
     expect(Math.max(plot.x0 - keyX(at!), keyX(at!) - plot.x1, plot.z0 - keyZ(at!), keyZ(at!) - plot.z1), why).toBeLessThanOrEqual(14);
 
     const trees = plotTrees(plot);
-    expect(trees).toHaveLength(6);
+    expect(trees).toHaveLength(4);
     trees.forEach((q, i) => {
       expect(q.x >= plot.x0 && q.x <= plot.x1 && q.z >= plot.z0 && q.z <= plot.z1, why).toBe(true);
       // Not before the last one (or the last but one, where a wild tree stands on the plot's own grid: seed 7).
-      if (i < 5) expect(e.knows('orchard'), `${why} after ${i} trees`).toBe(false);
+      if (i < 2) expect(e.knows('orchard'), `${why} after ${i} trees`).toBe(false);
       const y = boot.terrain.height[columnIndex(q.x, q.z)]!;
       world = applyEdit(world, boot.terrain, { type: 'placeBlock', cell: key(q.x, y, q.z), kind: 'tree', color: 'auto', from: null });
       shape = resolver.update(world);
@@ -105,9 +105,9 @@ describe.each([7, 1, 12])('the Orchard\'s plot, seed %i', (seed) => {
     expect(told.filter((d) => d === 'orchard')).toHaveLength(1);
     // (Home 06a4) On every seed: the rules were asked before the plot was pencilled (seed 12's lay across a step in 06a2).
     expect(e.knows('orchard'), why).toBe(true);
-    // Level under its six trees, whatever the outline's size (the recipe's six by five, or the six squares' own five by three).
+    // Level under its four trees, the outline their own three by three (Fighting 29).
     expect(new Set(trees.map((q) => boot.terrain.height[columnIndex(q.x, q.z)])).size, why).toBe(1);
-    expect([30, 15], why).toContain((plot.x1 - plot.x0 + 1) * (plot.z1 - plot.z0 + 1));
+    expect((plot.x1 - plot.x0 + 1) * (plot.z1 - plot.z0 + 1), why).toBe(9);
   });
 });
 
@@ -148,22 +148,22 @@ describe('seeds 7, 1 and 12 land where they always have (Home 06a6)', () => {
 
 describe('asked before pencilling (Home 06a4)', () => {
   const flat = { height: () => 1, grass: () => true, taken: () => false, tree: () => false };
-  const plot = { x0: 10, z0: 10, x1: 14, z1: 12 };
+  const plot = { x0: 10, z0: 10, x1: 12, z1: 12 };
 
-  test('six squares on one level of open grass with no tree beside them would be an Orchard', () => {
+  test('four squares on one level of open grass with no tree beside them would be an Orchard', () => {
     expect(orchardWouldBe(plot, flat)).toBe(true);
     expect(orchardWouldBe({ x0: 10, z0: 10, x1: 15, z1: 14 }, flat)).toBe(true);
   });
 
   test('a step under one square, the strand, a thing standing on one, a wild tree right beside one: no Orchard, so no plot there', () => {
-    expect(orchardWouldBe(plot, { ...flat, height: (x, z) => (x === 14 && z === 12 ? 2 : 1) })).toBe(false);
+    expect(orchardWouldBe(plot, { ...flat, height: (x, z) => (x === 12 && z === 12 ? 2 : 1) })).toBe(false);
     expect(orchardWouldBe(plot, { ...flat, grass: (x) => x !== 12 })).toBe(false);
     expect(orchardWouldBe(plot, { ...flat, taken: (x, z) => x === 10 && z === 10 })).toBe(false);
     expect(orchardWouldBe(plot, { ...flat, tree: (x, z) => x === 11 && z === 10 })).toBe(false);
-    // A step, or a tree, between the rows is no harm: only the six squares are planted.
-    expect(orchardWouldBe(plot, { ...flat, height: (x, z) => (z === 11 && x === 13 ? 2 : 1), tree: (x, z) => x === 13 && z === 13 })).toBe(true);
-    // A plot too small for its six squares.
-    expect(orchardWouldBe({ x0: 10, z0: 10, x1: 13, z1: 12 }, flat)).toBe(false);
+    // A step, or a tree, between the rows is no harm: only the four squares are planted.
+    expect(orchardWouldBe(plot, { ...flat, height: (x, z) => (z === 11 && x === 11 ? 2 : 1), tree: (x, z) => x === 13 && z === 13 })).toBe(true);
+    // A plot too small for its four squares.
+    expect(orchardWouldBe({ x0: 10, z0: 10, x1: 11, z1: 12 }, flat)).toBe(false);
   });
 
   test.each([7, 1, 12])('seed %i: with part of the screen behind the bar, the plot is laid on ground in sight', (seed) => {

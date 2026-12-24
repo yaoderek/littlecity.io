@@ -17,7 +17,8 @@
 //      without its cannons, and its sea light (`place:<id>`) moves with it.
 //   6. Outer `seen` and outer land edits go (those under her pieces are in her ground already).
 //   7. Ships whose saved pose lies beyond the near sea open at her home berth (their pose is forgotten).
-//   (Fighting 25) 6's `seen` and 7 are spared a save whose outer sea differs only in a wonder's recipe (`BEFORE`).
+//   (Fighting 25) A save whose outer sea differs only in a wonder's recipe (`BEFORE`) keeps all but that wonder's own water
+//   as it was saved: the world's pieces, her digging, what she had seen, her ships.
 //
 // Nothing of the world's is stamped on a column where a piece of hers stands. Floors and edges beyond the near sea
 // carry no number: those on a column of hers are kept, the rest are the world's and go.
@@ -41,10 +42,13 @@ export type Ground = [number, number, number];
 
 /**
  * (Fighting 25) Recipe versions as they were on today's very chart and land: a save on one of these had only what is
- * named here built otherwise. It is laid anew as any other, but no land moved, so what she had seen stays seen and
- * her ships lie where they lay, but for those in the changed wonder's own water.
+ * named here built otherwise. No land moved, so only the changed wonder's own water is laid anew.
  */
-const BEFORE: readonly Readonly<Record<string, number>>[] = [{ cathedral: 1 }];
+const BEFORE: readonly Readonly<Record<string, number>>[] = [
+  { cathedral: 1, colossus: 1 },
+  // (World 18: the Colossus sculpted; its land is as it was.)
+  { colossus: 1 },
+];
 
 /** The wonders built otherwise in a save of this outer sea, all else being as today; null: more has changed than that. */
 export function onlyRecipes(outer: unknown, landing: number): readonly string[] | null {
@@ -147,29 +151,32 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   const isHers = (seq: number): boolean => baseSeq !== null && !worldsSeq(seq, baseSeq, laid);
   const w = read.world;
   const recipes = onlyRecipes(state.outer, shape);
+  // What stays as saved: the near sea; and when only a wonder's recipe changed, all but that wonder's own water, her
+  // digging and the wreckage out there too (no land moved, so there is nothing to lay anew).
+  const changed = recipes?.map((id) => slotBox(SLOTS.find((q) => q.id === id)!));
+  const stays = (x: number, z: number): boolean => near(x, z) || (!!changed && !changed.some(([x0, z0, x1, z1]) => x >= x0 && z >= z0 && x < x1 && z < z1));
+  const keptCell = (c: CellKey): boolean => stays(keyX(c), keyZ(c));
 
   // 1, 2. The near sea as saved; beyond it, her pieces only.
   const blocks = new Map<CellKey, Block>();
   const cols = new Set<number>();
   for (const [c, b] of w.blocks) {
-    if (nearCell(c)) blocks.set(c, b);
-    else if (isHers(b.seq)) {
-      blocks.set(c, b);
-      cols.add(keyX(c) + keyZ(c) * size);
-    }
+    const hers = !nearCell(c) && isHers(b.seq);
+    if (hers || keptCell(c)) blocks.set(c, b);
+    if (hers) cols.add(keyX(c) + keyZ(c) * size);
   }
   const colOf = (c: CellKey): number => keyX(c) + keyZ(c) * size;
   const floors = new Map<CellKey, FloorKind>();
-  for (const [c, f] of w.floors) if (nearCell(c) || cols.has(colOf(c))) floors.set(c, f);
+  for (const [c, f] of w.floors) if (keptCell(c) || cols.has(colOf(c))) floors.set(c, f);
   const edges = new Map<number, EdgeKind>();
-  for (const [e, k] of w.edges) if (nearCell(e >> 1) || cols.has(colOf(e >> 1))) edges.set(e, k);
+  for (const [e, k] of w.edges) if (keptCell(e >> 1) || cols.has(colOf(e >> 1))) edges.set(e, k);
 
   // 4, 6. Her ground beyond the near sea (her land edits there merged in); every other outer land edit goes.
   const saved = new Map<number, [number, number]>();
   for (const [i, h, m] of read.ground) saved.set(i, [h, m]);
   const land = new Map<number, number>();
   const ground: Ground[] = [];
-  for (const [i, h] of w.terrainEdits ?? []) if (near(i % size, Math.floor(i / size))) land.set(i, h);
+  for (const [i, h] of w.terrainEdits ?? []) if (stays(i % size, Math.floor(i / size))) land.set(i, h);
   for (const i of [...cols].sort((a, b) => a - b)) {
     let [h, m] = saved.get(i) ?? (shape === 4 ? ground4(i % size, Math.floor(i / size)) : [g.terrain.height[i]!, g.terrain.material[i]!]);
     const edit = w.terrainEdits?.get(i);
@@ -200,23 +207,23 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   // 3. The outer sea stamped anew, numbered on from the record's.
   const from = w.nextSeq;
   let seq = from;
-  const outer = [...g.world.blocks].filter(([c]) => !nearCell(c)).sort((a, b) => a[1].seq - b[1].seq);
+  const outer = [...g.world.blocks].filter(([c]) => !keptCell(c)).sort((a, b) => a[1].seq - b[1].seq);
   for (const [c, b] of outer) {
     if (cols.has(colOf(c)) || (b.kind === 'cannon' && inGunless(c))) continue;
     // (World 08) A done raider camp's tents lie as its blast left them.
     blocks.set(c, b.kind === 'stall' && inCamp(c) ? { ...b, seq: seq++, ruin: packRuin({ stage: 3, cause: 'blast' }) } : { ...b, seq: seq++ });
   }
-  for (const [c, f] of g.world.floors) if (!nearCell(c) && !cols.has(colOf(c))) floors.set(c, f);
+  for (const [c, f] of g.world.floors) if (!keptCell(c) && !cols.has(colOf(c))) floors.set(c, f);
   const stampedEdges: number[] = [];
   for (const [e, k] of g.world.edges) {
-    if (nearCell(e >> 1) || cols.has(colOf(e >> 1))) continue;
+    if (keptCell(e >> 1) || cols.has(colOf(e >> 1))) continue;
     edges.set(e, k);
     stampedEdges.push(e);
   }
   // (World 07) The outer sea's own fences and walls (a fishing village's nets) are the world's, not hers: her
   // `naturalEdges` are the near sea's as saved, and the outer sea's as stamped now.
   if (empire && Array.isArray(empire.naturalEdges)) {
-    const kept = (empire.naturalEdges as unknown[]).filter((e): e is number => typeof e === 'number' && (nearCell(e >> 1) || cols.has(colOf(e >> 1))));
+    const kept = (empire.naturalEdges as unknown[]).filter((e): e is number => typeof e === 'number' && (keptCell(e >> 1) || cols.has(colOf(e >> 1))));
     empire.naturalEdges = [...kept, ...stampedEdges].sort((a, b) => a - b);
   }
   if (empire && seq > from) empire.laid = [...laid, [from, seq]];
@@ -261,12 +268,9 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   const voyage = rec(state.voyage);
   if (voyage) {
     const v: Record<string, unknown> = { ...voyage };
-    const boxes = recipes?.map((id) => slotBox(SLOTS.find((q) => q.id === id)!));
     const away = (p: unknown): boolean => {
       const o = rec(p);
-      if (!o || !isNum(o.x) || !isNum(o.z) || near(Math.floor(o.x), Math.floor(o.z))) return false;
-      const { x, z } = o;
-      return !boxes || boxes.some(([x0, z0, x1, z1]) => x >= x0 && z >= z0 && x < x1 && z < z1);
+      return !!o && isNum(o.x) && isNum(o.z) && !stays(Math.floor(o.x), Math.floor(o.z));
     };
     if (away(v)) {
       delete v.x;

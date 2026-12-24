@@ -353,6 +353,32 @@ vec3 rockLook(vec3 c, bool top, out float pen){
   pen = max(max(line * 0.4, crack * 0.5), scratch * 0.26 * fadeAt(0.3)) * fadeAt(0.25);
   return c;
 }
+#ifdef SEA_DEPTH
+// (World 17b) Steep rock, drawn as slanted faces (src/gen/terrain/crag.ts): the pencil runs down each face, not along
+// its level. \`hollow\` 0 on a buttress to 1 in a gully.
+vec3 cragLook(vec3 c, vec3 n, vec2 across, float hollow, out float pen){
+  float a = dot(vW.xz, across);
+  float face = h1(floor(n.xz * 9.0) + 3.0);
+  c *= 0.8 + 0.27 * smoothstep(-0.8, 0.8, dot(n, normalize(vec3(uLight.x, 0.25, uLight.z))));   // cut by the light
+  c *= 0.965 + 0.06 * face;                                        // each face its own tone
+  c *= 0.95 + 0.1 * n2(vec2(a * 0.7, vW.y * 0.55) + face * 7.0);
+  c *= mix(vec3(1.03), vec3(0.88, 0.885, 0.93), smoothstep(0.35, 0.95, hollow));
+  // Cracks down the fall: each wanders, breaks off and starts again.
+  float cx = a * 1.15 + face * 5.0, ci = floor(cx), cr = h1(vec2(ci, 9.0 + face));
+  float wob = (n2(vec2(vW.y * 1.1 + ci * 5.0, ci)) - 0.5) * 0.5 + (n2(vec2(vW.y * 4.7, ci * 3.0)) - 0.5) * 0.12;
+  float d = abs(fract(cx) - 0.5 - wob) / 1.15, w = fwidth(cx) / 1.15 * 1.2 + 1e-4;
+  float reach = smoothstep(0.42, 0.6, n2(vec2(ci * 7.0, vW.y * 0.7 + cr * 9.0)));
+  float crack = (1.0 - smoothstep(0.016 - w, 0.016 + w, d)) * step(0.3, cr) * reach;
+  // Short strokes beside them, leaning with the fall.
+  vec2 sp = vec2(a * 3.1 + vW.y * 0.35, vW.y * 1.15 + h1(vec2(floor(a * 3.1 + vW.y * 0.35), 2.0)) * 4.0), si = floor(sp), sf = fract(sp) - 0.5;
+  float stroke = lineAA(abs(sf.x + (h1(si) - 0.5) * 0.5), 0.045) * step(abs(sf.y), 0.36) * step(0.66, h1(si + 3.0));
+  // A broken ledge here and there.
+  float ly = vW.y * 0.62 + a * 0.21 + n2(vec2(a * 0.8, face * 3.0)) * 0.3, li = floor(ly);
+  float ledge = lineAA(abs(fract(ly) - 0.5), 0.012) * smoothstep(0.62, 0.74, n2(vec2(a * 0.75 + li * 5.3, li * 1.9)));
+  pen = max(crack * 0.55 * fadeAt(0.3), max(stroke * 0.3 * fadeAt(0.22), ledge * 0.42 * fadeAt(0.5)));
+  return c;
+}
+#endif
 float band(float d, float w){ float fw = fwidth(d) * 1.2; return 1.0 - smoothstep(w - fw, w + fw, abs(d)); }
 // Marks whose period shrinks to a couple of pixels fade out instead of turning to noise.
 float fade(float period){ return clamp((period * PX - 2.5) / 4.0, 0.0, 1.0); }
@@ -936,6 +962,12 @@ ${STORM_UNDER}
         col = mix(ec, rc, rk);
         pen = mix(penE, penR, rk) + (1.0 - smoothstep(0.7, 1.7, abs(e - 0.5) / fw)) * 0.42;
       }
+#ifdef SEA_DEPTH
+    } else if (pat == 42) {
+      // ── steep rock (World 17b)
+      col = cragLook(col, n, tang, vEdge, pen);
+      hatchable = 0.6;
+#endif
     } else if (pat == 12) {
       // ── plaster: almost flat, a few flecks
       vec2 p = wall * vec2(4.0, 7.0); vec2 c = floor(p); vec2 f = fract(p) - 0.5;
@@ -1066,6 +1098,18 @@ ${STORM_UNDER}
     float hs = (vW.y - 7.8 - 3.6 * min(snowWarm, 0.5) - (n2(vW.xz * 0.045) - 0.5) * 1.9 - (n2(vW.xz * 0.19 + 5.0) - 0.5) * 0.55) / 0.7
              + (n2(vW.xz * 1.7) - 0.5) * 0.5 * step(0.6, n.y) - 6.0 * smoothstep(0.55, 0.7, snowWarm);
     float hfw = max(fwidth(hs), 1e-4);
+    // (World 17b) On slanted rock it lies where rock holds it: on the gentler faces, in the gullies, on the lee side; the
+    // buttresses and the steep weather side stand bare.
+    float crHold = min(hs, 1.15) * 0.7 + (n.y - 0.5) * 2.4 + (vEdge - 0.45) * 1.7 + dot(n.xz, vec2(0.45, 0.35)) + (n2(vec2(along * 1.1, vW.y * 0.8)) - 0.5) * 0.7;
+    float crW = max(fwidth(crHold), 1e-4);
+    if (pat == 42 && snowWarm < 0.7 && vW.y > 5.5) {
+      vec3 cool = uSnowShade / max(uSnowCol, vec3(1e-3));
+      vec3 white = uSnowCol * mix(s, 1.0, 0.45) * mix(vec3(1.0), cool, clamp((1.0 - smoothstep(0.0, 1.0, s)) * 2.6, 0.0, 1.0));
+      float cov = smoothstep(0.5 - crW, 0.5 + crW, crHold);
+      col = mix(col, white, cov);
+      pen = pen * (1.0 - cov * 0.75) + (1.0 - smoothstep(0.7, 1.7, abs(crHold - 0.5) / crW)) * uSnowEdge * fade(0.4);
+      hatchable *= 1.0 - 0.5 * cov;
+    }
     if ((pat == 1 || pat == 3 || pat == 10) && snowWarm < 0.7 && vW.y > 6.8) {
       float sc0 = smoothstep(0.0, 1.0, s);
       vec3 cool = uSnowShade / max(uSnowCol, vec3(1e-3));

@@ -47,8 +47,9 @@ import { craftUpKey, levelsOf, UPGRADE_TOP } from '@/empire/lights/sea/upgrades'
 import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
 import { SEA_Y } from '@/core/grid';
 import { GREY_LOOK, rigOf } from '@/parts/actors/ships/rig';
-import { hullLeft } from '../../duel/duel.rules';
-import { helmsman } from '../helmsman';
+import { hullLeft, liesStill } from '../../duel/duel.rules';
+import { aroundHer, helmsman, nearestTo } from '../helmsman';
+import { MUSTER, moreFor, strengthOf } from '../muster';
 import { answerTowerCalls } from '../../towers/towers.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 
@@ -72,8 +73,8 @@ interface KindDef {
 
 export const NAVY = {
   kinds: {
-    frigate: { hits: 60, arms: { reach: 17, volley: 4, lay: 2, wait: 11, reload: 10 }, speed: 2.25, turn: 32, look: GREY_LOOK.frigate, scale: 1, stand: 2.5, wreck: { pieces: 3, gold: 80, blocks: 6 } },
-    line: { hits: 140, arms: { reach: 19, volley: 6, lay: 2.4, wait: 13, reload: 12 }, speed: 1.8, turn: 20, look: GREY_LOOK.line, scale: 1.08, stand: 2, wreck: { pieces: 5, gold: 120, blocks: 10 } },
+    frigate: { hits: 80, arms: { reach: 17, volley: 5, lay: 2, wait: 9.5, reload: 9, drilled: true }, speed: 2.25, turn: 32, look: GREY_LOOK.frigate, scale: 1, stand: 2.5, wreck: { pieces: 3, gold: 80, blocks: 6 } },
+    line: { hits: 180, arms: { reach: 19, volley: 7, lay: 2.4, wait: 12, reload: 11, drilled: true }, speed: 1.8, turn: 20, look: GREY_LOOK.line, scale: 1.08, stand: 2, wreck: { pieces: 5, gold: 120, blocks: 10 } },
   } as Record<NavyKind, KindDef>,
   /** A ship of hers within this many columns of one of its ships (inside its waters): the patrol has seen her. */
   sight: 32,
@@ -84,7 +85,7 @@ export const NAVY = {
   /** Share of its slowest ship's pace a patrol cruises at. */
   cruise: 0.7,
   /** Share of its hull left at which a ship leaves the fight for its harbour. */
-  withdraw: 0.4,
+  withdraw: 0.25,
   /** Seconds of play in harbour for a hit mended. */
   mend: 4,
   /** Shares of its hits taken at which a mast is shot away (the mizzen, then the foremast), and the pace each costs. */
@@ -99,10 +100,16 @@ export const NAVY = {
   room: 1.2,
   /** Within this many columns of its station a ship holds it (turns its side, eases its pace). */
   station: 3,
-  /** Its fleet's stations in a fight: degrees round her from the line toward the patrol's middle, by slot. */
-  fan: [0, -32, 32, 62],
+  /**
+   * Its ships' stations in a fight: degrees round her from the line toward its first ship, by slot. (Fighting 29) The line
+   * holds her in front while the next two sail wide round her flanks, one a side: whichever way she turns, one of them
+   * has its side to her.
+   */
+  fan: [0, -72, 72, 34, -34, 108],
+  /** (Fighting 29) Seconds its mates turn on the ship of hers nearest one that limps away, so it gets clear. */
+  cover: 14,
   /** Formation while patrolling: [across, along] the leader's bow (columns), by escort slot. */
-  formation: [[0, 10], [-6, -6], [6, -6], [0, -14]] as readonly (readonly [number, number])[],
+  formation: [[0, 10], [-6, -6], [6, -6], [0, -14], [-6, -19], [6, -19]] as readonly (readonly [number, number])[],
   /** The world's patrols (World 10's chart): a route of points (a loop), a harbour, ships by kind. */
   patrols: [
     { id: 'court', route: [[810, 525], [800, 625], [805, 720], [775, 770], [758, 640], [772, 522]], harbour: [826, 632], ships: ['line', 'frigate', 'frigate', 'frigate'] },
@@ -136,6 +143,8 @@ export interface Patrol {
   called: { x: number; z: number; at: number } | null;
   /** In a fight now (not saved across a load: a fight begins again when she is seen). */
   fight: boolean;
+  /** (Fighting 29) The ship of its own it covers as it limps away, till when (seconds of play). Not saved. */
+  cover?: { ship: string; till: number } | null;
 }
 
 export interface NavyBag {
@@ -279,12 +288,13 @@ export default defineRules<NavyBag, Navy>({
     let told: NavyTold[] = [];
     /** Not saved: each ship's way and the side it last veered to round land; each patrol's ships seen last tick. */
     let claims: FoeClaim[] = [];
-    let mends = 0;
+    let mends = 0, mustered = -Infinity;
     const tell = (what: NavyTold['what'], ship: string | null, patrol: string | null, x: number, z: number, n?: number): void => {
       told.push({ what, at: s.played, ship, patrol, x, z, ...(n === undefined ? {} : { n }) });
     };
     const dims = { frigate: hullOfKind('frigate'), line: hullOfKind('line') };
     const ofHits = (sh: NavyShip): number => NAVY.kinds[sh.kind].hits;
+    const all = (patrol: string): NavyShip[] => Object.values(bag.ships).filter((sh) => sh.patrol === patrol);
     const afloat = (): [string, NavyShip][] => Object.entries(bag.ships).filter(([, sh]) => !sh.sunk);
 
     // ── the water and the helm (../helmsman.ts) ──
@@ -343,7 +353,8 @@ export default defineRules<NavyBag, Navy>({
         const dd = Math.hypot(o.x - x, o.z - z);
         if (dd > r) continue;
         const h = hullLeft(ctx, o.craft);
-        const l = h ? h.of - h.hits : 1;
+        // (Fighting 29) Her ship staying in one place is everybody's mark before any other.
+        const l = (h ? h.of - h.hits : 1) - (liesStill(ctx, o.key) ? 1000 : 0);
         if (l < left - 1e-9 || (Math.abs(l - left) < 1e-9 && dd < d)) [best, left, d] = [o, l, dd];
       }
       return best;
@@ -351,17 +362,19 @@ export default defineRules<NavyBag, Navy>({
     const inWater = (p: Patrol, x: number, z: number): boolean => Math.hypot(x - p.water.x, z - p.water.z) <= p.water.r;
 
     /** Its fight: each ship in the line at its station round her weakest, its side to her. */
-    const fightStation = (id: string, sh: NavyShip, target: SeenShip, centre: { x: number; z: number }, n: number, dt: number): void => {
+    const fightStation = (id: string, sh: NavyShip, target: SeenShip, from: { x: number; z: number }, n: number, dt: number): void => {
       const k = NAVY.kinds[sh.kind];
       const stand = k.arms.reach - k.stand;
-      const base = headingOf(centre.x - target.x, centre.z - target.z);
-      const fan = sh.kind === 'line' ? 0 : NAVY.fan[Math.min(NAVY.fan.length - 1, 1 + (n % (NAVY.fan.length - 1)))]!;
+      const base = headingOf(from.x - target.x, from.z - target.z);
+      const fan = NAVY.fan[n % NAVY.fan.length]!;
       const [dx, dz] = directionOf(base + fan);
       const at = { x: target.x + dx * stand, z: target.z + dz * stand };
       const d = Math.hypot(at.x - sh.x, at.z - sh.z);
       const pace = paceOf(sh);
-      if (d > NAVY.station) {
-        steer(id, sh, headingOf(at.x - sh.x, at.z - sh.z), pace, dt);
+      // (Fighting 29) The first of the line never backs away: come in under its guns and it stands there, its side to her.
+      const stands = n === 0 && Math.hypot(target.x - sh.x, target.z - sh.z) <= stand + NAVY.station;
+      if (d > NAVY.station && !stands) {
+        steer(id, sh, aroundHer(sh, target, at, stand), pace, dt);
         return;
       }
       // At its station: its side to her, bent toward her or away to keep its distance, under easy sail.
@@ -369,7 +382,7 @@ export default defineRules<NavyBag, Navy>({
       const a = (b + 90) % 360, c = (b + 270) % 360;
       const side = Math.abs(turnFrom(sh.heading, a)) <= Math.abs(turnFrom(sh.heading, c)) ? a : c;
       const off = Math.hypot(target.x - sh.x, target.z - sh.z) - stand;
-      const bend = Math.max(-30, Math.min(30, off * 15));
+      const bend = Math.max(stands ? 0 : -30, Math.min(30, off * 15));
       steer(id, sh, (side + Math.sign(turnFrom(side, b)) * bend + 360) % 360, pace * 0.4, dt);
     };
 
@@ -524,6 +537,9 @@ export default defineRules<NavyBag, Navy>({
         const mendNow = mends >= NAVY.mend;
         if (mendNow) mends -= NAVY.mend;
         targets.clear();
+        // (Fighting 29) A patrol at peace is as strong as her fleet asks for: a frigate more puts out of its harbour.
+        const muster = t - mustered >= MUSTER.every ? moreFor(MUSTER.court, strengthOf(ctx)) : 0;
+        if (t - mustered >= MUSTER.every) mustered = t;
         for (const [pid, p] of Object.entries(bag.patrols)) {
           const mine = ships.filter(([, sh]) => sh.patrol === pid).sort((a, b) => a[1].slot - b[1].slot);
           if (!mine.length) continue;
@@ -552,8 +568,18 @@ export default defineRules<NavyBag, Navy>({
             p.leg = best;
           }
           const centre = inLine.length ? { x: inLine.reduce((a, [, sh]) => a + sh.x, 0) / inLine.length, z: inLine.reduce((a, [, sh]) => a + sh.z, 0) / inLine.length } : mine[0]![1];
-          const target = p.fight ? weakest(near(NAVY.lose), centre.x, centre.z, Infinity) : null;
+          // (Fighting 29) A ship of its own limping away is covered: their guns turn on the ship of hers nearest it.
+          const hurt = p.fight && p.cover && t < p.cover.till ? bag.ships[p.cover.ship] : undefined;
+          const target = !p.fight ? null : ((hurt && !hurt.sunk ? nearestTo(near(NAVY.lose), hurt) : null) ?? weakest(near(NAVY.lose), centre.x, centre.z, Infinity));
           targets.set(pid, target?.key ?? null);
+          if (muster > 0 && !p.fight && NAVY.patrols.some((q) => q.id === pid && all(pid).length < q.ships.length + muster) && all(pid).every((sh) => !sh.sunk) && !near(MUSTER.off).length) {
+            const slot = all(pid).length, out = openNear(p.harbour.x, p.harbour.z, 3);
+            if (out && !seen.some((o) => Math.hypot(o.x - out.x, o.z - out.z) < MUSTER.off)) {
+              const l = inLine[0]?.[1] ?? out;
+              bag.ships[`${pid}-${slot}`] = { kind: 'frigate', patrol: pid, slot, x: out.x, z: out.z, heading: headingOf(l.x - out.x, l.z - out.z), taken: 0, sunk: false, mode: 'rejoin' };
+              changed = true;
+            }
+          }
           // Its leader: the first in the line (the ship of the line while it sails).
           const lead = inLine[0];
           const cruise = Math.min(...inLine.map(([, sh]) => paceOf(sh))) * NAVY.cruise;
@@ -563,6 +589,7 @@ export default defineRules<NavyBag, Navy>({
             // What it is about.
             if (sh.mode === 'line' && of - sh.taken <= of * NAVY.withdraw) {
               sh.mode = 'home';
+              p.cover = { ship: id, till: t + NAVY.cover };
               tell('withdraws', id, pid, sh.x, sh.z);
               changed = true;
             } else if (sh.mode === 'home' && Math.hypot(p.harbour.x - sh.x, p.harbour.z - sh.z) <= 4 + sh.slot * 4) {
@@ -600,7 +627,7 @@ export default defineRules<NavyBag, Navy>({
               continue;
             }
             if (target) {
-              fightStation(id, sh, target, centre, sh.kind === 'line' ? 0 : escort++, dt);
+              fightStation(id, sh, target, lead![1], lead![0] === id ? 0 : ++escort, dt);
               continue;
             }
             if (lead && lead[0] !== id) {
