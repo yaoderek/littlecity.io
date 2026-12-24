@@ -13,8 +13,13 @@ import { NOISE } from './surface';
 
 /** Pixels of the page a side, to a block. */
 export const MIST_BLOCK = 4;
-/** How far four neighbours may differ and what lies between them still be laid: tone, cover, the light's edge (columns), the explored. */
-export const MIST_EASY = { tone: 0.035, cover: 0.05, edge: 0.3, seen: 0.12, lamps: 0.05 } as const;
+/**
+ * How far four neighbours may differ and what lies between them still be laid: tone, cover, the light's edge (columns), the
+ * explored, the ships' clearings. (The last and the edge are smooth slopes, and what they do to the picture is told by the
+ * tone and the cover: held to a sixth of this, the ring round a ship and the light's whole border were worked out pixel by
+ * pixel for a difference of two in 255 at most.)
+ */
+export const MIST_EASY = { tone: 0.035, cover: 0.05, edge: 0.6, seen: 0.12, lamps: 0.3 } as const;
 
 /** What the page and the pass share. */
 export const MIST_PAGE = /* glsl */ `
