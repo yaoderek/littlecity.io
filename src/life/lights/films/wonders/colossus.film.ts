@@ -38,7 +38,7 @@ export default defineWonder({
       { till: 12, move: 'rest', from: { eye: by(9, 2.2, 47), at: by(0, 25, 0), fov: 58 }, to: { eye: by(8, 2.6, 52), at: by(0, 25, 0), fov: 58 } },
     ];
   },
-  plays(k, s) {
+  plays(k) {
     const asleep = atRest(), fx = new Fx(k.stage), M = PLACE.middle, b = herPlace(k.stage, k.voyage);
     // The way to her from him, to his west, as far as a neck goes.
     const way = Math.max(-0.6, Math.min(0.6, Math.atan2(M.x - b.x, M.z - b.z)));

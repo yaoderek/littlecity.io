@@ -1,8 +1,9 @@
 // Where the wonders' prepared scenes begin (Slice 06): her frigate at the helm by day, just inside a wonder's sight on the side
 // of home, her bow on it; every other wonder seen already.
-import type { SceneKit } from '@/app/ready/scene';
 import { slotOf } from '@/world/big/chart';
 import { firstSightScene } from '../../sea/first-sight/first-sight.scene';
+
+type SceneKit = Parameters<typeof firstSightScene>[0];
 
 /** The chart's middle, about where home is. */
 const HOME = { x: 384, z: 384 } as const;

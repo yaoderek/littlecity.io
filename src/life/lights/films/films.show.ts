@@ -31,6 +31,8 @@ import { eyeAt, type Frame, type Shot } from './shots';
 export const PAPER = { close: 0.3, leave: 0.26, part: 0.5, off: 0.45 } as const;
 /** Seconds the paper stays shut at the most, where it happened and seen again (a far place is laid out first), and at the least. */
 const WAIT = { here: 1.6, again: 7, least: 0.12 } as const;
+/** Frames each shot is drawn for behind the paper. */
+const TRIED = 3;
 /** Seconds of the still shown to someone who wants less motion. */
 const STILL = 2.8;
 /** Seen again: how far round it the water is lit (columns). */
@@ -72,6 +74,8 @@ interface Reel {
   craft: HerCraft | null;
   her: StandIn | null;
   kit: FilmKit | null;
+  /** Frames drawn behind the paper of the shots to come. */
+  tried: number;
 }
 
 interface State {
@@ -137,7 +141,7 @@ function begin(st: State, films: Films, film: Film, place: Place, again: HerCraf
   const ui = document.querySelector<HTMLElement>('.lc-ui') ?? document.body;
   const still = lessMotion(), touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const reel: Reel = {
-    film, place, again: !!again, craft: again, her: null, kit: null, phase: 'closing', pt: 0, t: 0, frame: { ...place, side: 1 }, playing: null, shots: [], still, skipped: false, title: '', camera: null, eye: false,
+    film, place, again: !!again, craft: again, her: null, kit: null, tried: 0, phase: 'closing', pt: 0, t: 0, frame: { ...place, side: 1 }, playing: null, shots: [], still, skipped: false, title: '', camera: null, eye: false,
     bars: mountBars(document.body, getComputedStyle(ui).fontFamily, lines.line(touch ? 'films.skip-tap' : 'films.skip'), still),
     free: () => {},
   };
@@ -229,6 +233,12 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
         return;
       }
       if (r.pt < WAIT.least || (r.playing!.ready?.() === false && r.pt < (r.again ? WAIT.again : WAIT.here))) return;
+      // (Each shot is drawn a moment behind the paper first: what a cut shows is on the card before it is cut to.)
+      if (!r.still && r.tried < r.shots.length * TRIED) {
+        const i = Math.floor(r.tried++ / TRIED) + 1;
+        look(st, r, i < r.shots.length ? r.shots[i - 1]!.till + 0.01 : 0);
+        return;
+      }
       if (r.still) r.bars.set(1);
       go('playing');
       return;
@@ -248,11 +258,10 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
     case 'leaving': {
       // (The last shot goes on behind the closing paper.)
       if (r.playing && r.pt < PAPER.leave) {
-        if (!r.still) {
-          r.t += dt;
-          r.playing.step(r.t, dt, signals);
-          look(st, r, Math.min(r.t, r.film.seconds + PAPER.leave));
-        }
+        if (!r.still) r.t += dt;
+        // (Less motion: the still stays as it is under the paper.)
+        r.playing.step(r.still ? r.film.still : r.t, dt, signals);
+        look(st, r, r.still ? r.film.still : Math.min(r.t, r.film.seconds + PAPER.leave));
         paper(0.5 + 0.5 * easeIn(r.pt / PAPER.leave));
         const gone = 1 - ease(r.pt / (PAPER.leave * 0.6));
         r.bars.name(r.title, Math.min(1, gone));
