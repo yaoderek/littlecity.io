@@ -112,7 +112,6 @@ import './sea.css';
 import { createLead, HELP, helpFoe, wordsIn } from './touch/aim-help';
 import { mountHelmTouch, type HelmTouch, type TouchAct } from './touch/controls';
 import { touchPicture } from './touch/pictures';
-import { outline, standAll, type Box, type Pt, type Spot } from './tag-spots';
 import { onPage } from '@/life/page';
 import { builtColumns } from '@/world/standing';
 import { piecesOf } from '@/empire/lights/shared/pieces';
@@ -395,18 +394,15 @@ export function startSea(host: SeaHost): Sea {
     while (out.length < n) out.push({ x: (wr?.x ?? bx) + 1.2 + out.length * 0.7, y: wr?.y ?? SEA_Y, z: (wr?.z ?? bz) + 0.6 });
     return out;
   };
-  /** (Sea 16j) What is built by the pier (houses, beacons, anything over the ground or the planks): its column, from the ground to its top. */
-  let builtByPier: { x: number; z: number; y0: number; y1: number }[] = [];
   /** The pier is laid out for the world as it is. */
   let pierLaid = true;
   const layPier = (w: World): void => {
     // (Platform 33: looked for once, not four times over.)
-    const about = allByBerth(w), kit = crateSpots(w, 3, about);
-    const cols = kit;
+    const about = allByBerth(w), cols = crateSpots(w, 3, about);
     const at = about[0];
     const dx = at ? voyage.berth.x - at.x : 0, dz = at ? voyage.berth.z - at.z : 0;
     const d = hyp(dx, dz);
-    // (Sea 16j) The quay: the dry shore nearest the pier's column (not one the crates or the gun's price use),
+    // (Sea 16j) The quay: the dry shore nearest the pier's column (not one the crates use),
     // inshore of every berth.
     let quay: { x: number; z: number; y: number } | null = null;
     if (at && d > 1e-6) {
@@ -423,25 +419,6 @@ export function startSea(host: SeaHost): Sea {
           if (far < best) [best, quay] = [far, { x: x + 0.5, z: z + 0.5, y: h * CELL_H }];
         }
     }
-    const builtCols = new Map<number, { x: number; z: number; y0: number; y1: number }>();
-    if (at) {
-      // (Platform 33: the columns round it read, not every block of the world: the pier's head moves as she builds by it.)
-      const up = builtColumns(w), ax = Math.floor(at.x), az = Math.floor(at.z);
-      for (let z = Math.max(0, az - 10); z <= Math.min(plan.size - 1, az + 10); z++)
-        for (let x = Math.max(0, ax - 10); x <= Math.min(plan.size - 1, ax + 10); x++) {
-          const c = x + z * plan.size, h = host.height[c] ?? 0;
-          for (let y = 0, n = up.count(c); n > 0 && y < SIZE_Y; y++) {
-            if (!w.blocks.has(key(x, y, z))) continue;
-            n--;
-            // (The pier's own planks and the ground are not in the way: only what stands on them.)
-            if (y < Math.max(h, 1)) continue;
-            const was = builtCols.get(c);
-            if (was) was.y1 = y;
-            else builtCols.set(c, { x, z, y0: y, y1: y });
-          }
-        }
-    }
-    builtByPier = [...builtCols.values()];
     show.pier = at && d > 1e-6 ? { x: at.x, z: at.z, seaward: { x: dx / d, z: dz / d }, quay: quay ? { x: quay.x, z: quay.z } : null } : null;
   };
 
@@ -1081,11 +1058,6 @@ export function startSea(host: SeaHost): Sea {
     if (!voyage.repaired || voyage.launching || host.jobs.frame.active !== null) return;
     void takeHelm();
   });
-  // (Sea 16i) Each pier tag's spot (tag-spots.ts): the one it keeps, and the one it is drawn at now, eased toward it.
-  const keptSpot = new Map<HTMLElement, Spot>();
-  const drawnSpot = new Map<HTMLElement, Spot>();
-  /** (Platform 33) Seconds since their places were last looked for, and for which tags. */
-  let sinceStood = 0, stoodFor = '';
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
     const at = voyage.reached;
     const why = voyage.relight();

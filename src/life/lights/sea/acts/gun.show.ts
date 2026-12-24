@@ -258,6 +258,13 @@ export const lyingOf = (v: Voyage): Lying => ({
   moving: !v.repaired || !!v.sailingIn || v.launching,
   berth: v.berth,
 });
+/** (Home 30) The first boat's gun while she has none, for her card (src/ui/lights/dock.ts): its price, and fitting it where she lies. */
+export function firstGun(stage: LifeStage): { price: number; fit(): boolean } | null {
+  const empire = empireOf(stage), v = seaOf(stage)?.voyage;
+  const g = empire ? contentOf(empire, gun) : null;
+  if (!g || !v || g.unfit(lyingOf(v)) === 'fitted') return null;
+  return { price: g.price, fit: () => g.fit(lyingOf(v)) };
+}
 
 /**
  * (Fighting 19) One of her balls come down, as it is seen: on a hull (her own fleet's or a town's too) the hit at the

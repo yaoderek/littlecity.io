@@ -92,6 +92,8 @@ export interface DockSource {
   helm(ship: ShipRef): boolean;
   /** (Sea 29) The ship of hers glowing under the pointer in the builder's view, or null. */
   hovered?(): ShipRef | null;
+  /** (Home 30) The first boat's gun while she has none: its price, and fitting it (false: not where she lies now, or not the gold). */
+  gun?(): { price: number; fit(): boolean } | null;
   /** (Home 18) The world's towns, by name (the Trade tab's). */
   towns?: readonly { id: string; name: string }[];
 }
