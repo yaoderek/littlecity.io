@@ -81,3 +81,44 @@ Everything is built the same way now: pick it on the bar, see it whole and what 
 ### Old saves
 What stands goes on standing. A harbour building half paid for is finished as a gift, set down where it stood (`old-works.ts`). A Fallen
 Tower half raised stands whole. Works that already stood side by side never make less than before.
+
+### Numbers
+- Free digest `a3a8703fb59950ff03cc9336e7dadfab8110c48a`, unchanged; `tools/free-graph.test.ts` passes.
+- 2560 × 1440, headless, one reading of seven seconds each, script time in a frame (middle / 95th of a hundred), before → after:
+  `harbour-full` 5.1 / 7.8 → 5.9 / 8.5 ms; `great-work` 4.2 / 6.6 → 3.4 / 5.2 ms. `one-way` 4.3 / 6.4 ms, and with a Dry dock in the hand
+  and the pointer moving 6.1 / 10.9 ms (the worst hundredth 23 ms). Frames 16.7 ms apart in all of them. The Mac was shared, so a difference
+  under a millisecond says little.
+- `tools/starts.mjs`: Free, a new Empire, `harbour-full` and `voyage` all start with no page errors.
+
+### Tests
+Types and lint clean. Passing: the works, the great sites, the realm, the middle game's model, the yard (kept, any shape), the shipyard card,
+the guide, Missions, the Fallen Tower, the lines in nine languages, `empire-kinds`, the guide's list. New: `old-works.test.ts`, `joined.test.ts`.
+In `townmaker.test.ts` one test failed for want of the new names on its list; it was run again alone after the mend, the rest passed before it.
+
+### Pictures
+In `.context/home-30/` of this workspace (1440 × 900): the Dry dock in the hand and rising, the second Market post, the Great market, the
+Sea fort, the yard saying "3 more: shipyard level 4, Frigate", two brickworks becoming one, the Gun's row, the Fallen Tower rising.
+
+### Not done
+- No phone pictures. The bar has up to thirteen Buildings now; how it scrolls on a phone wants a look.
+- The new translations have not been read by a native speaker.
+- Not walked through from a new game to the first ship by hand: the start's order is held by the guide's tests only.
+- With a Dock in the hand, a click on the shipyard itself still opens its card, so water hidden behind its house cannot be built on without
+  turning the view.
+- Prices of the four harbour buildings and the raising of the tower (300, free before) are mine: for Derek to feel.
+
+### To merge
+Sea 40 is on `lights/main` already. A trial merge (nothing written) conflicts in five files: `lights-api.ts`, `sea/yard.ts`,
+`ships/yard-hover.ts`, `guide/half-hour.ts`, `shipyard.ts`. Keep both sides, and:
+- its part `works` belongs in `GROWN` and `SHAPE`: the any-shape counting then takes twelve Houses for it by itself;
+- `PieceKind` keeps both `'works'` and `'more'`; `YARD_ASK.works` may use `yard.grow-house`;
+- `becomesLine` should read the level from `partsOf(true)`, not `YARD_PARTS`; `yard.why-*` and `yard.next-*` by part are gone, one line says it.
+
+### Shared files changed
+`src/app/{lights,main}.ts`, `src/app/ready/works-lots.ts`, `src/core/{kinds,whole}.ts`, `src/world/{world,land}.ts`, `src/world/big/save.ts`,
+`src/empire/lights-api.ts`, `src/empire/lights/shared/{blocks,clock,tuning}.ts`, `src/empire/lights/sea/{rules,yard}.ts`,
+`src/life/lights/{sea,ships,towns}/start.ts`, `src/life/lights/sea/acts/{gun.show,gun.lines,raise.act}.ts`, `src/life/lights/ships/yard-hover.ts`,
+`src/life/lights/lighthouses/fallen-tower/`, `src/life/{birds/town,mischief/engine,mischief/ground,town/chains/build}.ts`, `src/fly/solid.ts`,
+`src/gen/damage/field.ts`, `src/render/worldmap.ts`, `src/rules/roles/R-K06.whole-works.rule.ts`, `src/style/palette.ts`, `src/guide/entries.ts`,
+`src/vocab/empire-work.vocab.ts`, `src/ui/{icons,interface,pieces}.ts`, `src/ui/lights/{dock,gate,index,recipes,shipyard,words,yard.lines}.ts`,
+`src/ui/lights/guide/{half-hour,realm-todo}.ts`, `src/i18n/locales/*.json`.

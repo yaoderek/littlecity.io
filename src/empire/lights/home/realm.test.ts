@@ -163,11 +163,9 @@ describe('her harbour', () => {
     t.spoil('drydock');
     expect(t.realm.count('drydock')).toBe(0);
   });
-  test('on the bar once there is a use for it', () => {
+  test('on the bar once there is a use for it (her yard is there from the first: the dry dock, and the post)', () => {
     const t = make();
-    expect(['marketpost', 'greatmarket', 'drydock', 'seafort'].map((k) => t.realm.due(k as HarbourKind))).toEqual([false, false, true, false]);
-    t.add('pier', 8, 20);
-    expect(t.realm.due('marketpost')).toBe(true);
+    expect(['marketpost', 'greatmarket', 'drydock', 'seafort'].map((k) => t.realm.due(k as HarbourKind))).toEqual([true, false, true, false]);
     t.set('marketpost', 20, 20);
     expect(t.realm.due('greatmarket')).toBe(true);
     for (const i of [1, 2, 3]) t.ship(i);
