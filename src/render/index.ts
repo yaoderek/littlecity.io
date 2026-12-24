@@ -83,7 +83,7 @@ import { frontAt, SEEN_EASE, type MistRect } from './mist';
 import { MistFields } from './mist-fields';
 import type { PieceMaker } from './pieces';
 import { registriesFor, type Registries } from './registries';
-import { compositeFragment, paperFragment, screenVertex, skyFragment } from './shaders/composite';
+import { compositeFragment, farVertex, paperFragment, screenVertex, skyFragment } from './shaders/composite';
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
 import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
 import { canBlockMist, createMistBlocks, type MistBlocks } from './mist-blocks';
@@ -956,7 +956,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       movers: twin(moverMaterial, undefined, true),
       cap: twin(capMaterial, undefined, true),
       overlay: twin(overlayMaterial),
-      sky: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: screenVertex, fragmentShader: townPass(noisy(skyFragment)), uniforms: skyUniforms, depthTest: false, depthWrite: false }),
+      // (Platform 33) On a big world the sky comes last, only where nothing stands before it. It was painted first, under
+      // the whole sea, four samples a pixel: 1.5 ms of the card's in every frame at the helm. (dress: its turn.)
+      sky: new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: oneTarget ? farVertex(revz ? 0 : 1) : screenVertex, fragmentShader: townPass(noisy(skyFragment)), uniforms: skyUniforms, depthTest: oneTarget, depthWrite: false }),
       composite: twin(compositeMaterial),
       ink: twin(inkMaterial, inkUniforms),
     };
@@ -1531,6 +1533,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const p of allPools) dressPool(p, m);
     for (const c of moverCaps) c.material = m?.cap ?? capMaterial;
     paperMesh.material = m?.sky ?? paperMaterial;
+    paperMesh.renderOrder = m && oneTarget ? 1e6 : -1;
     postMesh.material = m?.composite ?? compositeMaterial;
     inkMesh.material = m?.ink ?? inkMaterial;
     precip.perspective(m ? { PERSP: 1, ...(revz ? { REVZ: 1 } : {}) } : null);

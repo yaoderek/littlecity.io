@@ -40,6 +40,12 @@ void main(){
 }
 `;
 
+/**
+ * (Platform 33) The same, lying at the far plane (`far`: where that is on the way from near to far, 0 where depth runs
+ * backwards): drawn after everything else, with the depth test on, it is shaded only where nothing was drawn.
+ */
+export const farVertex = (far: 0 | 1): string => screenVertex.replace('0.0, 1.0)', `${far}.0, 1.0)`);
+
 /** The paper, drawn behind everything, with the soft shadow of the floating slab. */
 export const paperFragment = /* glsl */ `
 precision highp float;
