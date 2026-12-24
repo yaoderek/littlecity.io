@@ -14,10 +14,10 @@
 //
 // At rest no two hulls are nearer than half a column, and none lies on the pier (./berths.test.ts).
 
-export type BerthKind = 'skiff' | 'first' | 'cog' | 'trader' | 'galleon' | 'pathfinder' | 'frigate';
+export type BerthKind = 'skiff' | 'first' | 'cog' | 'trader' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad';
 
 /** Columns of the pier's side a hull of each kind takes (her length and the room either end). */
-export const BERTH_LENGTH: Record<BerthKind, number> = { skiff: 4, first: 4, cog: 6, trader: 6, galleon: 10, pathfinder: 7, frigate: 8 };
+export const BERTH_LENGTH: Record<BerthKind, number> = { skiff: 4, first: 4, cog: 6, trader: 6, galleon: 10, pathfinder: 7, frigate: 8, ironclad: 13 };
 /** A hull's length and beam as she lies (columns): within her berth with room to spare. */
 export const HULL: Record<BerthKind, { length: number; beam: number }> = {
   skiff: { length: 2.6, beam: 1 },
@@ -27,6 +27,8 @@ export const HULL: Record<BerthKind, { length: number; beam: number }> = {
   galleon: { length: 8.6, beam: 2.4 },
   pathfinder: { length: 5.6, beam: 1.2 },
   frigate: { length: 6.6, beam: 1.9 },
+  // (Sea 40: broader than any: the fairway is further out for her own casting off only, `fairway`.)
+  ironclad: { length: 11.4, beam: 2.8 },
 };
 /** The gap kept between hulls, and between a hull and the pier (columns). */
 export const GAP = 0.5;
@@ -141,9 +143,14 @@ export function berths<Id>(p: Pier, hulls: readonly { id: Id; kind: BerthKind }[
   return out;
 }
 
-/** The fairway of a side: out from the pier's middle line, past the widest hull berthed there (from, to). */
-export function fairway(p: Pier, side: 1 | -1): { from: number; to: number } {
-  const widest = Math.max(...Object.values(HULL).map((h) => h.beam));
+/** Every kind's widest hull but the ironclad's: a side's fairway lies past it. */
+const WIDEST = Math.max(...Object.entries(HULL).filter(([k]) => k !== 'ironclad').map(([, h]) => h.beam));
+/**
+ * The fairway of a side: out from the pier's middle line, past the widest hull berthed there (from, to). (Sea 40) The
+ * ironclad's own is wider and further out; every other ship's is where it was, clear of her berthed there too.
+ */
+export function fairway(p: Pier, side: 1 | -1, kind?: BerthKind): { from: number; to: number } {
+  const widest = kind === 'ironclad' ? HULL.ironclad.beam : WIDEST;
   const from = p.w / 2 + GAP + widest + GAP;
   return side > 0 ? { from, to: from + widest } : { from: -from - widest, to: -from };
 }
@@ -154,7 +161,7 @@ export function fairway(p: Pier, side: 1 | -1): { from: number; to: number } {
  */
 export function castOff(p: Pier, lie: Pick<Lie, 'kind' | 'side' | 'u' | 'across'>): (k: number) => { x: number; z: number; yaw: number; u: number; across: number } {
   const side = (lie.side || 1) as 1 | -1;
-  const f = fairway(p, side);
+  const f = fairway(p, side, lie.kind);
   const mid = (f.from + f.to) / 2;
   const end = p.n + LANE_PAST + HULL[lie.kind].length / 2;
   const yaw = yawAlong(p, true);

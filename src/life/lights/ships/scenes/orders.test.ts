@@ -72,7 +72,7 @@ function playSeed(seed: number, orders: readonly (readonly (Part | 'pier' | 'hou
         const where: Partial<Record<Part, { cols: Col[]; y: number }>> = {};
         for (let i = 0; i < 4; i++) {
           const g = st.e.yards()[0]?.grow;
-          if (!g || g.part === 'slip' || !g.cols.length) break;
+          if (!g || g.part === 'slip' || g.part === 'works' || !g.cols.length) break;
           where[g.part] = { cols: [...g.cols], y: g.y };
           lay(st, g.part, g.cols, g.y);
           record(guided, g.part);

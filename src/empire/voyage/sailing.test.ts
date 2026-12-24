@@ -7,7 +7,7 @@ const KINDS = Object.keys(CRAFT) as CraftKind[];
 
 describe("a craft's length and beam, said once (Sea 13)", () => {
   test('every kind of craft the game has gives a size: a length longer than her beam, both above nothing', () => {
-    expect(KINDS).toEqual(['first', 'skiff', 'cog', 'galleon', 'pathfinder', 'frigate', 'dinghy']);
+    expect(KINDS).toEqual(['first', 'skiff', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad', 'dinghy']);
     for (const kind of KINDS) {
       const [long, beam] = hullOf(kind);
       expect(Number.isFinite(long) && Number.isFinite(beam), kind).toBe(true);

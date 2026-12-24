@@ -113,6 +113,10 @@
 .lc-yard-tile .lc-ship-bar-word { font-size: 9.5px; }
 .lc-yard-tile-buy { display: inline-flex; align-items: center; justify-content: center; align-self: stretch; min-height: 26px; padding: 2px 6px; }
 .lc-yard-tile-buy .lc-dock-cost { gap: 3px; margin: 0; font-size: 12px; }
+/* (Sea 40) A price in gold and Blocks: the whole tile's breadth, close set. */
+.lc-yard-tile .lc-yard-tile-both { width: 100%; margin-inline: 0; padding: 2px 0; }
+.lc-yard-tile-both .lc-dock-cost { gap: 2px; font-size: 10.5px; white-space: nowrap; }
+.lc-yard-tile-both .lc-yard-tile-blocks { margin-left: 2px; }
 .lc-yard-tile-buy[aria-disabled='true'] { opacity: 0.55; }
 /* Too dear: "62 more gold" said on it, inked in the refusal's colour, not faded. */
 .lc-yard-tile-buy.lc-yard-tile-short { opacity: 1; border-color: var(--lc-refuse); }

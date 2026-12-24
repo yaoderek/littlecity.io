@@ -56,11 +56,11 @@ describe("the shipyard's card", () => {
     expect(nextSaid({ grow: { part: 'loft', cols: [], y: 1, cramped: true } })).toBe('yard.cramped');
     expect(nextSaid({ grow: null })).toBeNull();
   });
-  test('two rows: Explore (skiff, pathfinder) and Fight (cog, galleon, frigate)', () => {
-    expect(SHIP_ROWS).toEqual({ explore: ['skiff', 'pathfinder'], fight: ['cog', 'galleon', 'frigate'] });
+  test('two rows: Explore (skiff, pathfinder) and Fight (cog, galleon, frigate, ironclad)', () => {
+    expect(SHIP_ROWS).toEqual({ explore: ['skiff', 'pathfinder'], fight: ['cog', 'galleon', 'frigate', 'ironclad'] });
   });
   test('the bars: the skiff fastest, the pathfinder next and sees furthest, the frigate the most guns', () => {
-    const b = (k: Parameters<typeof shipBars>[0]) => shipBars(k);
+    const b = (k: Parameters<typeof shipBars>[0]) => shipBars(k, ['skiff', 'cog', 'galleon', 'pathfinder', 'frigate']);
     expect(b('skiff').speed).toBe(1);
     expect(b('pathfinder').speed).toBeGreaterThan(b('frigate').speed);
     expect(b('frigate').speed).toBeGreaterThan(b('galleon').speed);
@@ -68,6 +68,9 @@ describe("the shipyard's card", () => {
     expect(b('frigate').guns).toBe(1);
     expect(b('frigate').guns).toBeGreaterThan(b('galleon').guns);
     expect(b('pathfinder').guns).toBeLessThan(b('galleon').guns / 4);
+    // (Sea 40) The ironclad, once the yard offers her: the most guns of all.
+    expect(shipBars('ironclad').guns).toBe(1);
+    expect(shipBars('frigate').guns).toBeLessThan(1);
     for (const k of ['skiff', 'cog', 'galleon', 'pathfinder', 'frigate'] as const) for (const v of Object.values(b(k))) expect(v).toBeGreaterThanOrEqual(0);
   });
   test("the slip's line: what the wrights are at and the seconds left, in words", () => {

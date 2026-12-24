@@ -92,6 +92,9 @@ export interface Facts {
    * `cramped` nowhere beside the yard fits it, `tier` the yard's tier now.
    */
   yard?: { part: YardPart | null; short: number; left?: number; begun?: boolean; cramped?: boolean; tier?: number } | null;
+  /** (Sea 40) An ironclad of hers, afloat or on the slip; and what one costs in gold at her yard. */
+  ironclad?: boolean;
+  ironcladGold?: number;
   /** (Sea 28) A shipyard of hers was taken up a moment ago (its slip gone): said once. */
   yardGone?: boolean;
   /** (Slice 04) The nearest thing in the mist worth sailing to, by kind; null: none. */

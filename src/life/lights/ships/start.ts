@@ -34,6 +34,7 @@ import type { WorldPlan } from '@/world/big/empire-world';
 import { landDistance } from '@/world/big/finds';
 import { traderWay } from '@/world/big/towns';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
+import { PART_OF } from '@/empire/lights/sea/yard';
 import { YardHover, yardBoxes, yardHit, yardOnScreen } from './yard-hover';
 import { landingFor, type Landing } from '../towns/landing';
 import { Director } from './director';
@@ -452,7 +453,7 @@ export function startShips(host: ShipsHost): Ships {
       // Its next part's squares, where the card must not stand either.
       const g = y.grow;
       if (g) {
-        const top = g.part === 'shed' || g.part === 'loft' ? (g.y + (g.part === 'loft' ? 2 : 1)) * CELL_H : SEA_Y;
+        const top = PART_OF[g.part].piece === 'house' ? (g.y + PART_OF[g.part].storeys) * CELL_H : SEA_Y;
         for (const c of g.cols) for (const [x, z] of [[c.x, c.z], [c.x + 1, c.z + 1], [c.x + 1, c.z], [c.x, c.z + 1]] as const) pts.push(view.worldToScreen([x, top, z]), view.worldToScreen([x, SEA_Y, z]));
       }
       const ok = pts.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));

@@ -43,7 +43,7 @@ export interface Ctx {
   ownerWorld: World | null;
   ownerMask: LightMask | null;
   ownerKey: string;
-  /** Stage 4: the shipyards standing. (Sea 24) `slip`: its tier (1–5, ../sea/yard.ts), what a ship needs (SHIPS[kind].slip); `grow`: where its next tier goes. */
+  /** Stage 4: the shipyards standing. (Sea 24) `slip`: its tier (1–5, Sea 40: 6 with the iron works, ../sea/yard.ts), what a ship needs (SHIPS[kind].slip); `grow`: where its next tier goes. */
   yardList: { key: string; at: CellKey; slip: number; grow?: YardGrowAt | null; pieces?: readonly YardPiece[] }[];
   /** Stage 4: the player's own towns, which town each house and producer belongs to, and each town's people. */
   homeTownsAt: { id: string; x: number; z: number; flag: CellKey }[];

@@ -1,5 +1,5 @@
 // `?empire=new&ready=lineup` (Look 02): every ship of hers side by side on open water, sails set and drawing with the
-// wind from astern: the Hope, the settlers' skiff, the skiff, the cog, the pathfinder, the frigate, the galleon.
+// wind from astern: the Hope, the settlers' skiff, the skiff, the cog, the pathfinder, the frigate, the galleon, her ironclad.
 // Shared by the lineup's other scenes (`layLineup`).
 
 import { defineScene, type SceneKit } from '@/app/ready/scene';
@@ -9,7 +9,7 @@ import { AT } from '@/life/lights/sea/open-sea.scene';
 import lineup, { type LineupGroup, type LineupMode } from './lineup.rules';
 
 /** Half the line's length (columns) for each group, and the room either side of it. */
-const HALF = { hers: 20, others: 29, all: 48, iron: 17 } as const;
+const HALF = { hers: 26, others: 29, all: 53, iron: 17 } as const;
 const FORE_AFT = 5;
 /** (The helm's scene) open water this far either side of the line, for her boat to lie in. */
 const HELM_ROOM = 14;
@@ -47,7 +47,7 @@ export { HELM_ROOM };
 export default defineScene({
   id: 'lineup',
   name: 'Every ship of hers side by side',
-  sees: 'Her ships abreast on open water, sails full: the Hope, the settlers\' skiff, the skiff, the cog, the pathfinder, the frigate and the galleon, in her blue and cream.',
+  sees: 'Her ships abreast on open water, sails full: the Hope, the settlers\' skiff, the skiff, the cog, the pathfinder, the frigate, the galleon and her ironclad, in her blue and cream.',
   from: 'voyage',
   make(kit) {
     const at = layLineup(kit, 'hers', 'full');

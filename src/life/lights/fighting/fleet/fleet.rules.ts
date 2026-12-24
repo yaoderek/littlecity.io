@@ -51,7 +51,7 @@ import { rand } from '@/core/rand';
 import { atHelmOf, letHerGo, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, slowFoe, strikeFoe, type Foe, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
 import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
-import { broadside as twoSided, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
+import { broadside as twoSided, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import { CRAFT } from '@/empire/lights/sea/tuning';
@@ -452,7 +452,7 @@ export default defineRules<FleetBag, Fleet>({
       const o = bag.out[key], foe = o?.order?.kind === 'fire' ? o.order.foe : null;
       if (!o || !foe) return false;
       const f = foeById(ctx, foe);
-      return !!f && hyp(f.x - o.x, f.z - o.z) <= FLEET_GUN.reach + FLEET.room;
+      return !!f && hyp(f.x - o.x, f.z - o.z) <= FLEET_GUN.reach + furtherOf(craftOfKey(key).kind) + FLEET.room;
     };
     const roomIf = (a: string, b: string, h: HullBox): HullBox => (engaged(a) || engaged(b) ? roomy(h) : h);
     /** (Fighting 06c) Every foe afloat near (x, z), its hull with FLEET.room round it. */
@@ -1041,7 +1041,7 @@ export default defineRules<FleetBag, Fleet>({
       const guns = gunsOf(key);
       if (guns <= 0) return;
       // (Sea 29) Her long guns reach further.
-      const reach = FLEET_GUN.reach + reachMore(s.content.shop, gearKey(key)) + (powerOf(s, 'range') ?? 0);
+      const reach = FLEET_GUN.reach + reachMore(s.content.shop, gearKey(key)) + (powerOf(s, 'range') ?? 0) + furtherOf(craftOfKey(key).kind);
       const ok = (f: Foe): 'port' | 'starboard' | null => (reachOf(at, f) <= reach ? sideOn(at, f.x, f.z) : null);
       let foe: Foe | null = null;
       if (order?.kind === 'fire') {
@@ -1087,10 +1087,10 @@ export default defineRules<FleetBag, Fleet>({
       inReach() {
         const mine = afloat()
           .filter((k) => !gone(k) && gunsOf(k) > 0 && (k === helmKey() || bag.out[k]))
-          .map((k) => whereOf(k))
-          .filter((p): p is NonNullable<typeof p> => !!p);
+          .map((k) => ({ at: whereOf(k), more: furtherOf(craftOfKey(k).kind) }))
+          .filter((p): p is { at: NonNullable<ReturnType<typeof whereOf>>; more: number } => !!p.at);
         return foesOf(ctx)
-          .filter((f) => f.afloat && f.taken < f.hits && (enemy(f) || f.id === focus) && mine.some((p) => reachOf(p, f) <= FLEET_GUN.reach))
+          .filter((f) => f.afloat && f.taken < f.hits && (enemy(f) || f.id === focus) && mine.some((p) => reachOf(p.at, f) <= FLEET_GUN.reach + p.more))
           .map((f) => ({ foe: f.id, x: f.x, z: f.z, r: f.r, hers: f.id === target }));
       },
       ships() {
@@ -1368,7 +1368,7 @@ export default defineRules<FleetBag, Fleet>({
               }
             } else if (order?.kind === 'fire') {
               const f = foes.find((x) => x.id === order.foe)!;
-              const stand = FLEET_GUN.reach - FLEET_FIGHT.inside;
+              const stand = FLEET_GUN.reach + furtherOf(craftOfKey(key).kind) - FLEET_FIGHT.inside;
               const d = hyp(f.x - o.x, f.z - o.z);
               // (Fighting 06c) Out of range, to her own station round it (never all to one point); in range, or
               // there, her side to it. (Never off it again as it closes: it is fought, not run from.)

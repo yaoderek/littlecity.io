@@ -7,7 +7,7 @@ import { defineGun } from '../define';
 export default defineGun({
   name: 'bow-chaser',
   price: 150,
-  fits: ['first', 'cog', 'galleon', 'pathfinder', 'frigate'],
+  fits: ['first', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad'],
   reach: 11,
   bears: { kind: 'bow', arc: 35 },
   lay: 2.0,

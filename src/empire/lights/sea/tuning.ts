@@ -10,7 +10,7 @@ export const BOAT_REPAIR = 150;
 export const LIT_WATER = 30;
 
 /** A lamp's reach past lit water, columns, by what sails: the first boat and a skiff 45, a cog 80, a galleon 140. The dinghy has none. */
-export const LAMP = { first: 45, skiff: 45, cog: 80, galleon: 140, pathfinder: 220, frigate: 100 } as const;
+export const LAMP = { first: 45, skiff: 45, cog: 80, galleon: 140, pathfinder: 220, frigate: 100, ironclad: 150 } as const;
 /** Past her lamp's reach she ships water over this many columns; at its end she founders. */
 export const TAKING = 8;
 /** Her top speed in a heavy sea (past her reach, or in a rough patch she does not ride); a cog or galleon riding a rough patch. */
@@ -26,6 +26,8 @@ export const CRAFT = {
   pathfinder: { top: 2.8, turn: 46 },
   /** (Sea 22, World's F-frigate) The fighting ship: faster and handier than the galleon. */
   frigate: { top: 2.4, turn: 40 },
+  /** (Sea 40) The ironclad: steam and sail. Faster than the galleon, and the slowest to turn. */
+  ironclad: { top: 2.2, turn: 25 },
   dinghy: { top: 1.5, turn: 60 },
 } as const;
 export type CraftKind = keyof typeof CRAFT;
@@ -66,12 +68,18 @@ export const SHIPS = {
   // one is for the edge of the dark, the other for a fight.
   pathfinder: { price: 1800, minutes: 0.75, slip: 3, trades: false },
   frigate: { price: 2400, minutes: 1, slip: 4, trades: false },
+  // (Sea 40) The ironclad, once the Iron City is hers (./yard.ts the iron works): the top of the ladder, dear in gold and
+  // Blocks (the city's treasury pays about two thirds of her), two minutes on the slip.
+  ironclad: { price: 12000, blocks: 150, minutes: 2, slip: 6, trades: false },
 } as const;
 
-export const SHIP_KINDS = ['skiff', 'cog', 'galleon', 'pathfinder', 'frigate'] as const;
+/** (Sea 40) The Blocks a ship costs besides her gold (only the ironclad's plates cost any). */
+export const shipBlocks = (kind: keyof typeof SHIPS): number => (SHIPS[kind] as { blocks?: number }).blocks ?? 0;
+
+export const SHIP_KINDS = ['skiff', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad'] as const;
 
 /** (Sea 22) The yard's two rows: ships for exploring and ships for fighting, each cheapest first. */
-export const SHIP_ROWS = { explore: ['skiff', 'pathfinder'], fight: ['cog', 'galleon', 'frigate'] } as const;
+export const SHIP_ROWS = { explore: ['skiff', 'pathfinder'], fight: ['cog', 'galleon', 'frigate', 'ironclad'] } as const;
 
 /**
  * (Sea 22) What the slip is doing, by the rules' progress (0–1): the keel laid, the ribs going up, the planking,

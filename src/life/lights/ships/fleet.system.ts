@@ -53,6 +53,9 @@ import { CRUISE, EASE, Ply } from './ply';
 import { billowSails } from './billow';
 import { Dress, levelsOn, rigHull } from './dress';
 import { shipsOf, type ShipsShow } from './show';
+import { smokePuff, smokeSeen } from './funnel-smoke';
+import { wayOff, type WayOff } from './way-off';
+import { IRON_LOOK, ironFunnels } from '@/parts/actors/ships/rig';
 import { berthWayIn, berthWayOut, harbourLies, LIE_GAP, pierOfHead, pierOfYard } from './harbour';
 import { laneClear, type Lie, type Pier } from '@/empire/lights/sea/berths';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
@@ -66,6 +69,8 @@ const OFF = 1.6;
 const SETTLE_AFTER = 0.3;
 /** Seconds to make her way from where she came off the ways to where she lies off the yard. */
 const GLIDE = 9;
+/** (Sea 40) Seconds the ironclad is held on her way to her mooring before she looks for another. */
+const OFF_AFTER = 1.2;
 /** (Sea 06b) Her pace coming in to her berth at the most, and casting off from it (columns a second). */
 const IN_PACE = 1.4;
 const CAST_PACE = 0.9;
@@ -75,6 +80,9 @@ const FAR = 70;
 const STACK = 6;
 /** Seconds her gangplank takes to slide out (or in). */
 const PLANK_TIME = 0.8;
+/** (Sea 40) An ironclad's smoke: seconds between puffs from each funnel under way, and lying with her fires banked; a puff's biggest, its climb, its life. */
+const FUNNEL = { way: 0.75, lying: 3.2, size: 1.05, rise: 1.9, life: 3.8 } as const;
+let funnels: ReturnType<typeof ironFunnels> | null = null;
 
 export interface Pose {
   x: number;
@@ -104,6 +112,9 @@ interface Drawn {
   lastX: number;
   lastZ: number;
   wake: number;
+  /** (Sea 40) An ironclad's funnels: seconds to the next puff, how many so far. */
+  smoke: number;
+  puffs: number;
   speed: number;
   swell: Swell;
   /** Where she lies idle, and where (`yard`'s slot, or the quay's). */
@@ -111,7 +122,7 @@ interface Drawn {
   at: 'yard' | 'quay';
   slot: number;
   /** Making her way to her mooring: from where, seconds in. */
-  glide: { from: Pose; t: number } | null;
+  glide: { from: Pose; t: number; held?: number; by?: WayOff } | null;
   /**
    * (Sea 06b) Her berth at a pier (the home pier, or her yard's slip; `berths.ts`), when she lies at one; her way
    * in along the lane (the glide's, laid once) and how far along it the lane begins; her way out while casting off.
@@ -401,7 +412,7 @@ function newDrawn(st: State, id: number, kind: ShipKind): Drawn {
   const body = (a?.body as ShipBody | null) ?? new ShipBody(st.stage, dr.hull, lookOf(id), HIDDEN, 0, { style: EMPIRE_STYLE.hers });
   const d: Drawn = {
     id, kind, scale: dr.scale, body,
-    x: a?.x ?? 0, z: a?.z ?? 0, yaw: a?.yaw ?? 0, lastX: a?.x ?? 0, lastZ: a?.z ?? 0, wake: 0, speed: 0,
+    x: a?.x ?? 0, z: a?.z ?? 0, yaw: a?.yaw ?? 0, lastX: a?.x ?? 0, lastZ: a?.z ?? 0, wake: 0, smoke: 0, puffs: 0, speed: 0,
     swell: { heave: 0, roll: 0, pitch: 0 },
     moor: null, at: 'yard', slot: 0, glide: a ? { from: { x: a.x, z: a.z, yaw: a.yaw }, t: 0 } : null, berth: null, way: null, out: null, inLane: false,
     ply: null, route: null, join: null, town: null, from: HOME, guards: null, robbed: false, quay: null, retry: 0,
@@ -841,15 +852,25 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     const length = hyp(d.moor.x - f.x, d.moor.z - f.z);
     if (length > 0.5) {
       const m = d.moor;
-      const lane: Lane = (s) => {
+      const by = d.glide.by;
+      const lane: Lane = by?.lane ?? ((s) => {
         const u = Math.max(0, Math.min(1, s / length));
         return { x: f.x + (m.x - f.x) * u, z: f.z + (m.z - f.z) * u, heading: headingOf(f.yaw + angleTo(f.yaw, m.yaw) * easeInOut(Math.min(1, u * 1.25))) };
-      };
-      const kk = keptOn(d, d.glide, lane, length, e * length, dt, sea, Infinity);
+      });
+      const all = by?.length ?? length;
+      const kk = keptOn(d, d.glide, lane, all, e * all, dt, sea, Infinity);
       // (Held at the very end too: her glide is not over until she lies at her mooring.)
       if (kk.held) d.glide.t = Math.min(d.glide.t - dt, GLIDE - 1e-6);
       want = kk.pose;
       kept = true;
+      // (Sea 40) The ironclad, too long to swing past a ship lying off the yard: held, she finds a way clear of it, or lies here.
+      d.glide.held = kk.held ? (d.glide.held ?? 0) + dt : 0;
+      if (d.kind === 'ironclad' && d.glide.held > OFF_AFTER) {
+        const from = { x: want.x, z: want.z, yaw: want.yaw };
+        const way = wayOff(from, m, hullOf(d.kind), sea.hulls.filter((h) => h.what !== `ship:${d.id}`), sea.solid);
+        if (way) d.glide = { from, t: 0, by: way };
+        else [d.moor, d.glide] = [from, { from, t: GLIDE }];
+      }
     }
     if (d.glide.t >= GLIDE) {
       d.glide = null;
@@ -920,11 +941,25 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     d.wake += moved;
     if (d.wake >= 1.2 * capFor(1, 2, 2)) {
       d.wake = 0;
-      wakeRing(st.stage, d.x - sin * 2 * d.scale, d.z - cos * 2 * d.scale, 0.4 + way * 0.3, 2.8 + way, 2.4);
+      // (Sea 40) The ironclad's from her counter, broader.
+      const back = d.kind === 'ironclad' ? 3.6 : 2, wide = d.kind === 'ironclad' ? 1.4 : 1;
+      wakeRing(st.stage, d.x - sin * back * d.scale, d.z - cos * back * d.scale, (0.4 + way * 0.3) * wide, (2.8 + way) * wide, 2.4);
     }
   }
+  if (d.kind === 'ironclad' && sk === 0) stepFunnels(st, d, dt, lying, w);
   stepDeck(st, d);
   stepCrew(st, d, dt);
+}
+
+/** (Sea 40) Smoke from her ironclad's two funnels in turn: a line of it astern under way, a wisp at her berth. */
+function stepFunnels(st: State, d: Drawn, dt: number, lying: boolean, wind: { dirX: number; dirZ: number; strength: number }): void {
+  d.smoke -= dt;
+  if (d.smoke > 0) return;
+  d.smoke = (lying ? FUNNEL.lying : FUNNEL.way) / 2;
+  if (!smokeSeen(d.x, d.z)) return;
+  funnels ??= ironFunnels(IRON_LOOK.ironclad, 'ironclad');
+  const p = onHull(d, funnels[d.puffs % funnels.length]!);
+  smokePuff(st.stage, p.x, p.y, p.z, wind, d.puffs++, FUNNEL.size * (lying ? 0.6 : 1), FUNNEL.rise, FUNNEL.life);
 }
 
 function angleTo(from: number, to: number): number {

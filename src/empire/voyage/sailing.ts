@@ -83,9 +83,13 @@ export const HULL: readonly [length: number, beam: number] = [3.1, 1.25];
 /** A skiff is drawn as a small cog: a single mast, her castles low. */
 export const SKIFF_SCALE = 0.72;
 
+/** (Sea 40) Her ironclad is drawn this much larger than the Iron Fleet's: longer than her galleon by more than two columns, and broader: from her helm's high eye she is plainly the biggest. */
+export const IRONCLAD_SCALE = 1.42;
+
 /** The drawing a ship of this kind is built and sails in, and its scale (src/life/lights/ships draws her by it). */
-export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate'; scale: number } {
+export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad'; scale: number } {
   if (kind === 'pathfinder' || kind === 'frigate') return { hull: kind, scale: 1 };
+  if (kind === 'ironclad') return { hull: kind, scale: IRONCLAD_SCALE };
   return kind === 'galleon' ? { hull: 'galleon', scale: 1 } : { hull: 'cog', scale: kind === 'skiff' ? SKIFF_SCALE : 1 };
 }
 
@@ -100,6 +104,8 @@ const PAST_RIG = {
   // (Sea 22) The pathfinder's rudder and stem; the frigate's rudder and short beak.
   pathfinder: { stern: 0.26, bow: 0.12, beam: 0.05 },
   frigate: { stern: 0.17, bow: 0.1, beam: 0.06 },
+  // (Sea 40) Her ironclad's rudder; her ram is in her rig's bow already.
+  ironclad: { stern: 0.17, bow: 0.03, beam: 0.06 },
 } as const;
 
 /** Her drawn hull, bow and stern along her (+ ahead of where she is drawn from) and its beam, columns at her scale. */
@@ -496,7 +502,34 @@ export function stepBoat(boat: Boat, steer: number, wind: SeaWind, solid: Solid,
   let held = 0;
   const t = Math.max(0, Math.min(0.25, dt));
   const n = Math.max(1, Math.ceil(t / HELM.step - 1e-9));
-  for (let i = 0; i < n; i++) held = tick(boat, steer, wind, solid, t / n, opts);
+  const long = (opts.hull?.[0] ?? 0) > ENGINES.over;
+  for (let i = 0; i < n; i++) held = long ? steamTick(boat, steer, wind, solid, t / n, opts) : tick(boat, steer, wind, solid, t / n, opts);
+  return held;
+}
+
+/**
+ * (Sea 40) A hull longer than any but the ironclad's (`over` columns) cannot swing with her bow on a shore. W and the helm
+ * held hard over with no way made for `patience` seconds, her engines go astern for `astern` seconds, the helm still over:
+ * she backs off, comes round, and goes on. Every other ship is stepped as she always was.
+ */
+const ENGINES = { over: 9, patience: 0.6, still: 0.5, astern: 2.6 } as const;
+function steamTick(boat: Boat, steer: number, wind: SeaWind, solid: Solid, dt: number, opts: StepOptions): number {
+  const lean = leanOf(boat), ahead = boat.throttle;
+  if (ahead <= 0 || Math.abs(steer) <= 0.3 || lean.clock < lean.course) {
+    lean.pinned = lean.astern = 0;
+    return tick(boat, steer, wind, solid, dt, opts);
+  }
+  const back = lean.astern > 0, x = boat.x, z = boat.z;
+  if (back) {
+    lean.astern -= dt;
+    boat.throttle = -1;
+  }
+  const held = tick(boat, steer, wind, solid, dt, opts);
+  boat.throttle = ahead;
+  if (!back) {
+    lean.pinned = held > 0 && hyp(boat.x - x, boat.z - z) / dt < ENGINES.still ? lean.pinned + dt : 0;
+    if (lean.pinned >= ENGINES.patience) [lean.pinned, lean.astern] = [0, ENGINES.astern];
+  }
   return held;
 }
 
@@ -664,11 +697,14 @@ interface Lean {
   /** Seconds a held key has had her against a shore; until when the slide carries her off it. */
   stuck: number;
   carry: number;
+  /** (Sea 40) An ironclad's: seconds pinned bow on, and seconds of her engines astern still to run (`steamTick`). */
+  pinned: number;
+  astern: number;
 }
 const leans = new WeakMap<Boat, Lean>();
 function leanOf(boat: Boat): Lean {
   let lean = leans.get(boat);
-  if (!lean) leans.set(boat, (lean = { side: 0, until: 0, clock: 0, shore: 0, course: 0, stuck: 0, carry: 0 }));
+  if (!lean) leans.set(boat, (lean = { side: 0, until: 0, clock: 0, shore: 0, course: 0, stuck: 0, carry: 0, pinned: 0, astern: 0 }));
   return lean;
 }
 
