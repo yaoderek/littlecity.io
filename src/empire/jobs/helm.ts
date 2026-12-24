@@ -1,10 +1,8 @@
 // The helm (design 8, 9; CONTRACTS Stage 2): sailing the mended boat yourself, a Job for the shared frame
 // (./frame.ts). Owner: Voyage. Re-pointed at one world from the lattice build's helm (feat/empire).
 //
-//   steer       on a phone the stick sideways. With a mouse (Sea 39, Derek 2026-12-23: "the cursor still can deviate from
-//               the onscreen sailing part") she sails where the view points: W held, she comes round to the way it looks
-//               and goes; A and D sail her to the left and right of it (W with either: half way), so a foe held in the
-//               middle is circled. No key held: she glides and the view is free. S backs her, A/D then turn her
+//   steer       A/D or the arrows turn her, W sails, S backs; on a phone the stick. The mouse never steers: it looks
+//               and aims (Derek 2026-12-23, having tried it: "i dont like how moving cursor causes boat to turn")
 //   look        on a phone a finger off the stick drags the view round her, all the way round and up and down
 //               within limits; the wheel zooms. After the drag the view holds where it was left for LOOK.hold s,
 //               then, if she is under way, eases back behind her over a second; if she lies still it stays. The
@@ -47,7 +45,7 @@
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import { t } from '@/i18n';
-import { HELM, HULL, headingOf, hullOf, mastheadOf, steerTo } from '@/empire/voyage/sailing';
+import { HELM, HULL, headingOf, hullOf, mastheadOf } from '@/empire/voyage/sailing';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 import type { Voyage } from '@/empire/voyage/voyage';
 import type { EyePose } from '@/render/api';
@@ -436,14 +434,6 @@ export function helmJob(): HelmJob {
       v.steer = Math.max(-1, Math.min(1, input.moveX));
       // W forward, S or the down arrow back (the stick up and down): held, not notched. (Sea 31: Escape leaves.)
       v.throttle = Math.max(-1, Math.min(1, input.moveY));
-      // (Sea 39) With a mouse the keys sail her by the view: see `steer` in the head of this file.
-      const push = Math.hypot(input.moveX, input.moveY);
-      if (ml && push > 0.1 && input.moveY > -0.1) {
-        // (A course set for her is the player's to end: any sailing key takes her.)
-        if (v.course) v.setCourse(null);
-        v.steer = steerTo(boat.heading, mouseYaw - (Math.atan2(input.moveX, input.moveY) * 180) / Math.PI);
-        v.throttle = Math.min(1, push);
-      }
       // A wonder's look round ends on a fresh steering key, a click or E (which then do nothing else), or by itself.
       const found = target.wonder?.(boat.x, boat.z) ?? null;
       if (input.look) job.showWonder();

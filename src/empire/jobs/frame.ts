@@ -339,7 +339,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     }
     if (JOB_KEYS.has(e.code)) {
       e.preventDefault();
-      // (Sea 39) A sailing key takes the cursor too, not only a click: she sails where the view points, so it never
+      // (Sea 39) A sailing key takes the cursor too, not only a click: the mouse is her view and her aim, so it never
       // wanders over the picture by itself.
       if (!e.repeat && !locked && holds() && SAIL_KEYS.has(e.code)) lock();
       if (!e.repeat) gather.key(e.code, true);
