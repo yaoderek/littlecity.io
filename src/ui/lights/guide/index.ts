@@ -35,6 +35,7 @@ import type { Empire } from '../api';
 import { goldHere } from '../count';
 import { kindName } from '../words';
 import { roofSpot, type P2 } from './spot';
+import { dockShips } from '@/life/lights/ships/dock';
 import { atHelm, onAtHelm } from '@/life/lights/at-helm/at-helm';
 import { columnTops, herRunsJob, lieAt, pierSearch, pierTown, runInSight, type Job, type PierView } from '@/life/lights/sea/pier-run';
 import { findsOf } from '@/life/lights/finds/finds';
@@ -571,6 +572,7 @@ export function createGuide(o: {
     const earning = stalls.filter((p) => p.staffed && p.rate > 0).length;
     const helm = atHelm();
     if (helm) seen.add('helm');
+    if (helm && !seen.has('ship-helm') && dockShips(e, null).some((s) => s.ship !== 'first' && s.where === 'helm')) seen.add('ship-helm');
     // (Slice 04d) "Set sail and get exploring!": done once she has sailed `SAILED` columns from where she took the helm.
     if (helm && !seen.has('sailed')) {
       const h = hullOf(o.stage);
@@ -848,6 +850,11 @@ export function createGuide(o: {
         // not while she is at a helm or out of the town's view.
         const h = hullOf(o.stage);
         return h ? [h.x, h.y + 2.6, h.z] : null;
+      }
+      case 'ship': {
+        // (Home 30) Her first ship as she lies, over her mast.
+        const h = dockShips(e, null).find((s) => s.ship !== 'first' && Number.isFinite(s.x));
+        return h ? [h.x, 3.4, h.z] : null;
       }
       case 'town': {
         // (Neighbours 09) The town in sight's banner, a little over its foot (her roofs round it).

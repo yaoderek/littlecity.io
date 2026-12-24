@@ -5,6 +5,7 @@
 //                wants for her. Three bars: how fast she is, how she turns, how far she sees
 //   to grow      the Docks still to build onto it, and the boats they open; a slip with a Dock gone says so first
 
+import { keyX, keyZ } from '@/core/grid';
 import type { Boatyard, Ship, ShipKind } from '@/empire/lights-api';
 import { boatsOpenedAt, LEVELS } from '@/empire/lights/sea/boatyard';
 import { BOATS, isBoat, type BoatKind } from '@/empire/lights/sea/boats';
@@ -24,6 +25,22 @@ export function boatBars(k: ShipKind, among: readonly ShipKind[]): { speed: numb
   const most = (f: (x: ShipKind) => number): number => Math.max(...among.map(f));
   const sees = (x: ShipKind): number => LAMP[x] * (isBoat(x) ? (BOATS[x].sees ?? 1) : 1);
   return { speed: CRAFT[k].top / most((x) => CRAFT[x].top), turning: CRAFT[k].turn / most((x) => CRAFT[x].turn), sight: sees(k) / most(sees) };
+}
+
+/**
+ * (Home 30) What a Boatyard says as `n` Docks are held where they would join it at (x, z), as a shipyard does (../shipyard.ts
+ * `becomesLine`): the level they make and the boats it opens, or how many more make it. Null: they join none that grows.
+ */
+export function boatyardBecomes(yards: readonly Pick<Boatyard, 'slip' | 'more' | 'onto' | 'pieces'>[], piece: string, x: number, z: number, n = 1): string | null {
+  if (piece !== 'dock') return null;
+  const beside = (cx: number, cz: number): boolean => Math.abs(cx - x) + Math.abs(cz - z) <= 1;
+  for (const y of yards) {
+    if (y.slip === 0 || y.more === null) continue;
+    if (!y.pieces?.some((p) => p.cols.some((c) => beside(c.x, c.z))) && !y.onto.some((c) => beside(keyX(c), keyZ(c)))) continue;
+    const k = y.more - n, level = y.slip + 1, boats = boatsOpenedAt(level).map(boatName).join(', ');
+    return k > 0 ? lines.line('boatyard.becomes-more', { k, n: level, boats }) : lines.line('boatyard.becomes', { n: level, boats });
+  }
+  return null;
 }
 
 export function boatyardCardOf(y: Pick<Boatyard, 'slip' | 'top' | 'offers' | 'building' | 'more' | 'onto'>, gold: number, ships: readonly Pick<Ship, 'id' | 'kind' | 'state' | 'progress'>[], launched: number | null): YardCard {

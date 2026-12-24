@@ -22,7 +22,7 @@
 //                found something); then the shipyard
 //   yard-part    (Sea 24) Build a shipyard: four Docks, two by two, out from the shore, their squares pale on the water
 //   yard-ship    Click the shipyard and build a ship
-//   fleet-helm   Take the helm: your fleet follows you
+//   fleet-helm   Her first ship launched: click her and take the helm (Home 30: hers, whoever has steered the first boat)
 //   yard-grow    (Sea 24) Grow your shipyard: a small house behind its slip (the cog, upgrades to level 2), its
 //                squares pale on the ground; the tiers after it are the yard card's to tell
 //   sail-out     Sail to the nearest thing in the mist worth it (a wreck, a dead lighthouse)
@@ -139,6 +139,9 @@ function yardLook(f: Facts): { ui: string } | null {
 
 /** (Home 30) The steps that ask for a click on something of the town's: done with nothing in hand (../index.ts puts the piece away). */
 export const CLICKS_TOWN: ReadonlySet<string> = new Set(['fell', 'set-sail', 'yard-ship', 'fleet-helm', 'yard-ironclad']);
+
+/** (Home 30) She has had the helm of a ship from her yard: this sitting, or the step taught before (an older save's: any helm). */
+const shipHelmed = (f: Facts): boolean => f.seen.has('ship-helm') || f.taught.has('fleet-helm');
 
 export const HALF_HOUR: readonly Step[] = [
   {
@@ -337,10 +340,11 @@ export const HALF_HOUR: readonly Step[] = [
     kind: 'do',
     goal: true,
     // (Sea 34) Once she is afloat: while her ship was still on the slip this pointed at the first boat.
-    when: (f) => (f.afloat ?? f.ships) > 0 && f.boat.repaired && !f.atHelm && !f.seen.has('helm'),
-    done: (f) => f.seen.has('helm'),
+    when: (f) => (f.afloat ?? f.ships) > 0 && f.boat.repaired && !f.atHelm && !f.seen.has('ship-helm'),
+    // (A second ship, or a yard grown without it: she is past it.)
+    done: (f) => f.seen.has('ship-helm') || f.ships > 1 || (f.ships > 0 && yardGrown(f)),
     text: () => halfLines.line('half.helm'),
-    point: () => [{ world: 'boat' }],
+    point: () => [{ world: 'ship' }],
   },
   {
     // (Sea 24) Derek, 2026-12-16: "if you build [an upgrade to your shipyard] then you have access to more". Once her
@@ -351,7 +355,7 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 3,
     kind: 'do',
     goal: true,
-    when: (f) => f.yards > 0 && f.ships > 0 && (f.seen.has('helm') || f.taught.has('fleet-helm')) && f.yard?.part === 'shed' && !f.atHelm,
+    when: (f) => f.yards > 0 && f.ships > 0 && shipHelmed(f) && f.yard?.part === 'shed' && !f.atHelm,
     done: yardGrown,
     text: (f) => yardSaid(f, 'yard.grow-house'),
     point: yardPoint,
@@ -387,7 +391,7 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 3,
     kind: 'standing',
     goal: true,
-    when: (f) => f.ships > 0 && (f.seen.has('helm') || f.taught.has('fleet-helm')) && !!f.sailTo,
+    when: (f) => f.ships > 0 && shipHelmed(f) && !!f.sailTo,
     done: (f) => f.seen.has('relit') || f.chapter > 3,
     text: (f) => halfLines.line(f.sailTo === 'wreck' ? 'half.sail-wreck' : f.sailTo === 'beacon' ? 'half.sail-beacon' : 'half.sail-find'),
   },

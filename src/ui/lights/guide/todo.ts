@@ -201,7 +201,7 @@ export const STOPS: readonly TodoStop[] = [
     steps: ['fleet-helm'],
     // (Sea 34b) Only once her ship is launched: while she was still on the slip "Take the helm" was listed already.
     want: (f) => f.chapter >= 3 && (f.afloat ?? f.ships) > 0,
-    done: (f) => f.seen.has('helm') || f.taught.has('fleet-helm'),
+    done: (f) => f.seen.has('ship-helm') || f.taught.has('fleet-helm'),
     text: () => half.line('half.log-helm'),
     picture: () => ({ boat: true }),
   },
