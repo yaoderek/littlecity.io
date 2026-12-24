@@ -1,7 +1,7 @@
 // The storm's rain in sheets (Sea 41): the first reaches her as the storm breaks, she is in one and then out of it, over
 // and over, none is there before the first, none outside the storm; with the storm over nothing is told.
 import { afterEach, describe, expect, test } from 'vitest';
-import { rainSheets, SHEET, sheetAt } from '@/render/rain-sheets';
+import { rainSheets, SHEET, sheetAt, sheetNear } from '@/render/rain-sheets';
 import { STORM, type StormNow } from './rough-sea.rules';
 import { clearSheets, noSheets, SHEETS, stepSheets } from './sheets';
 
@@ -42,6 +42,21 @@ describe('rain in sheets', () => {
     expect(clear).toBeGreaterThan(0.3);
     expect(clear).toBeLessThan(0.7);
     for (let i = 1; i < all.length; i++) expect(Math.abs(all[i]!.on - all[i - 1]!.on)).toBeLessThan(0.15);
+  });
+
+  test('it is heard to swell before a sheet is on her, and to thin between two, never at a jump', () => {
+    const s = noSheets(), on: number[] = [], heard: number[] = [];
+    for (let t = 0; t < 45; t += DT) {
+      stepSheets(s, storm({ phase: 'raging', t, k: 1 }), { x: 600, z: 500 }, wind, 0, 0, t, DT);
+      on.push(sheetAt(rainSheets()!, 600, 500));
+      heard.push(sheetNear(rainSheets()!, 600, 500));
+    }
+    const late = heard.slice(150);
+    expect(Math.max(...late)).toBeGreaterThan(0.85);
+    expect(Math.min(...late)).toBeLessThan(0.15);
+    for (let i = 1; i < heard.length; i++) expect(Math.abs(heard[i]! - heard[i - 1]!)).toBeLessThan(0.08);
+    const comes = on.findIndex((v, i) => i > 60 && v > 0.1 && on[i - 1]! <= 0.1);
+    expect(heard[comes]!).toBeGreaterThan(0.15);
   });
 
   test('none past the storm, and none told when it is over', () => {

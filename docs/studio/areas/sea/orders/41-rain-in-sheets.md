@@ -45,7 +45,7 @@ streaks read off a small baked strip and the sea's drops skipped where none show
 numbers are high (the same scene alone read 8.84); the difference is what counts. A phone draws about a third of the strokes and drops.
 
 **Scenes**: `rain-sheets` (new: a sheet about to reach her, her bow to it), `storm` as before.
-**Pictures** (`../pictures/`): `41-rain-sheets-coming.jpg`, `41-rain-sheets-next.jpg`, `41-rain-sheets-night.jpg`, `41-rain-sheets-lightning.jpg`. Also looked at: six
+**Pictures** (`../pictures/`): `41-rain-sheets-coming.jpg`, `41-rain-sheets-next.jpg`, `41-rain-sheets-night.jpg`. Also looked at: six
 frames 0.3 s apart, a phone, and the storm from above after leaving the helm (strokes and beaten water there, no curtains).
 
 **Shared files changed**: `src/render/index.ts` (makes, tells and draws the pass, Empire's chart only),

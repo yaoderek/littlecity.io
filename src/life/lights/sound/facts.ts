@@ -3,6 +3,7 @@
 // Everything is the rules' own (the duel, the kraken, the guns, the rough sea) through what they already tell their
 // drawings; nobody had to be asked to call us. What cannot be read there is claimed through ./hooks.ts (`bossAt`).
 
+import { rainSheets, sheetNear } from '@/render/rain-sheets';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { enemy, type Foe } from '@/empire/lights/fighting/foes';
@@ -41,6 +42,8 @@ export interface Weather {
   storm: number;
   wind: number;
   rain: number;
+  /** How loud the rain falls here: as `rain`, but in a storm it swells as a sheet comes over and thins between two (Sea 41). */
+  patter: number;
   /** The rim of a whirlpool: 0 far off to 1 at it. */
   pull: number;
 }
@@ -64,6 +67,8 @@ export interface FactReader {
   land(terrain: Terrain): void;
 }
 
+/** How loud a storm's rain is between two sheets, of its full. */
+const PATTER = 0.22;
 type WeatherNow = { cloud: number; rain: number; gust: number } | undefined;
 
 export function readFacts(stage: LifeStage): FactReader {
@@ -159,6 +164,7 @@ export function readFacts(stage: LifeStage): FactReader {
 
       // ── the sea and the air ──
       const rough = r?.roughAt(x, z) ?? 0, storm = r?.stormAt(x, z) ?? 0;
+      const sheets = rainSheets();
       const pool = w?.nearest(x, z) ?? null;
       const pull = pool ? Math.max(0, Math.min(1, 1 - pool.d / 26)) : 0;
       const air = (signals as { weather?: WeatherNow }).weather;
@@ -173,6 +179,7 @@ export function readFacts(stage: LifeStage): FactReader {
           storm,
           wind: Math.min(1, Math.max(signals.wind(x, z).strength, air?.gust ?? 0)),
           rain: Math.min(1, Math.max(air?.rain ?? 0, storm)),
+          patter: Math.min(1, sheets ? Math.max(sheets.plain, storm * (PATTER + (1 - PATTER) * sheetNear(sheets, x, z))) : (air?.rain ?? 0)),
           pull,
         },
       };
