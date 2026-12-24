@@ -47,7 +47,7 @@ import { createMendCursor } from './mend';
 import { createGivesBack, createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
-import { isMischiefTool, type ItemId } from '../pieces';
+import { isMischiefTool, isToolId, type ItemId } from '../pieces';
 import { addTapTargets, hitSphere, tapTargetAt, type TapTarget } from '@/life/lights/taps';
 import { createGuide, type Guide, type GuideSource } from './guide';
 // Home 09: the logbook (./logbook.ts), and a Discovery as Free build's unlock moment (../unlock.ts).
@@ -194,6 +194,8 @@ export interface LightsUi {
    * down with the axe (its Block comes), and true is returned. False: the click goes on as before.
    */
   chop?(x: number, y: number, pick: Picker): boolean;
+  /** (Home 30) The axe is on, whatever is in hand: a click on a tree she may fell is `chop`'s. */
+  axeOn?(): boolean;
   /**
    * (Sea 29) A right-click (or the eraser's click) on the town at canvas pixels (x, y): on a ship of hers it opens her
    * card, and true is returned, so nothing is erased. (Home 17: trees are chopped by a left-click now, not felled here.)
@@ -594,8 +596,11 @@ export function createLightsUi(o: {
   };
   /** (Slice 04f) A piece (or a tool) is in hand: a click places it, it never opens a building's card. Auto is "nothing". */
   const pieceHeld = (): boolean => !!tray && !tray.state.idle && tray.state.item !== 'auto';
-  /** (Home 17) The axe is on: nothing in hand (or Auto), the town in view (not the map), no town's card open. */
-  const axeOn = (): boolean => !!felling && !pieceHeld() && !isMap() && (towns?.open ?? null) === null;
+  /**
+   * (Home 17) The axe is on: nothing in hand (or Auto), the town in view (not the map), no town's card open. (Home 30) Also
+   * while the note asks for a tree to be chopped, with a piece in hand: it comes as the bakery's House has just been laid.
+   */
+  const axeOn = (): boolean => !!felling && (!pieceHeld() || (guide?.calling() === 'fell' && !!tray && !isToolId(tray.state.item))) && !isMap() && (towns?.open ?? null) === null;
   /** (Platform 13) Would a click at this point of the canvas act on something of the town's (nothing done now)? */
   const pointerTakes = (x: number, y: number): boolean => {
     // (Held as a click is: anything but a mischief tool lets the town's taps take the click first, ../interface.ts
@@ -1001,6 +1006,7 @@ export function createLightsUi(o: {
       return ontoYard(empire().yards(), item, r.origin, r.dir, pickCell(r, o.game.world, terrain)?.target ?? NO_CELL, lay);
     },
     pieceHeld,
+    axeOn,
     showYard() {
       return guide?.showYard() ?? false;
     },

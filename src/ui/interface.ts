@@ -1655,7 +1655,7 @@ export function createInterface(host: InterfaceHost): Interface {
         return;
       }
       // Empire (Home 17): nothing in hand (or Auto), a click on a tree she may fell chops it down with the axe.
-      if (lightsUi?.chop && (tray.state.idle || tray.state.item === 'auto') && lightsUi.chop(x, y, treePick)) return;
+      if (lightsUi?.chop && (tray.state.idle || tray.state.item === 'auto' || lightsUi.axeOn?.()) && lightsUi.chop(x, y, treePick)) return;
       // Empire on the one world: a ripe bubble under the click is gathered, not built on (the town's taps).
       if (lightsUi && (tray.state.idle || !isMischiefTool(tray.state.item))) {
         if (lightsUi.tap(view.stage, view.screenToRay(x, y))) return;

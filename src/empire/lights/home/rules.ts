@@ -95,7 +95,7 @@ export function installHome(ctx: Ctx): void {
     for (const [p, n] of Object.entries(s.bought.specials)) if ((n ?? 0) > 0) built.add(p);
     return { knows: (i) => ideas.knows(i), people: awake(), built };
   }
-  const offeredNow = (thing: string) => (isHarbour(thing) ? goldKnown() && ctx.realm.due(thing) : offered(thing, offerFacts()));
+  const offeredNow = (thing: string) => (isHarbour(thing) ? ctx.realm.due(thing) && goldKnown() : offered(thing, offerFacts()));
   /** (Home 30) The size of the works each joined one is part of, by key. */
   let joined = new Map<string, number>();
   function restaff(): void {
@@ -376,7 +376,7 @@ export function installHome(ctx: Ctx): void {
     // (Home 18) The post's sold count eases home a step a minute, as the bought one does (clock.ts).
     if (s.content[WORKS_BAG] !== works) s.content[WORKS_BAG] = works;
     // (Home 30) Each post more brings it home one time faster (clock.ts too).
-    const ease = BLOCK_EASE / Math.max(1, ctx.realm.count('marketpost'));
+    const ease = works.sold > 0 ? BLOCK_EASE / Math.max(1, ctx.realm.count('marketpost')) : BLOCK_EASE;
     while (works.sold > 0 && s.played - works.eased >= ease) {
       works.sold--;
       works.eased += ease;
