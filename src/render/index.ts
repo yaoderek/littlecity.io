@@ -87,6 +87,7 @@ import { compositeFragment, farVertex, paperFragment, screenVertex, skyFragment 
 import { packOutputs, unpackFragment, usesDirect3D, type Properties } from './packed';
 import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
 import { canBlockMist, createMistBlocks, type MistBlocks } from './mist-blocks';
+import { mottleFragment } from './shaders/mist-page';
 import { withBakedNoise } from './shaders/baked-noise';
 import { PAGE_GROUND_UNIFORMS, withPageGround } from './shaders/page-ground';
 import { createLattice } from './lattice';
@@ -748,6 +749,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     tMistTone: { value: null as THREE.Texture | null },
     tMistField: { value: null as THREE.Texture | null },
     tMistEasy: { value: null as THREE.Texture | null },
+    tMottle: { value: null as THREE.Texture | null },
     uBlockPx: { value: 1 },
   };
   if (pageGround) {
@@ -3715,7 +3717,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         }
       }
       if (mistTex && blocksMist && !mistBlocks) {
-        mistBlocks = createMistBlocks(renderer, { vertex: screenVertex, fragment: pageFragment, geometry: screenGeometry, uniforms: compositeUniforms, reversed: revz });
+        mistBlocks = createMistBlocks(renderer, { vertex: screenVertex, fragment: pageFragment, mottle: noisy(mottleFragment), geometry: screenGeometry, uniforms: compositeUniforms, reversed: revz });
         mistBlocks.resize(Math.max(1, Math.round(width * pixelRatio)), Math.max(1, Math.round(height * pixelRatio)), pixelRatio);
         void mistBlocks.compile(false).catch(() => undefined);
       }

@@ -9,6 +9,7 @@
 // pixel, as it always did. A pixel also checks that it lies where the blocks round it were read: on the same face.
 
 import { MIST_WHOLE } from '../mist';
+import { NOISE } from './surface';
 
 /** Pixels of the page a side, to a block. */
 export const MIST_BLOCK = 4;
@@ -25,6 +26,7 @@ export const MIST_PAGE = /* glsl */ `
 uniform sampler2D tMistTone;   // the cloud's tone; how much of it
 uniform sampler2D tMistField;  // the light's edge, explored, the ships' clearings, the place read at (placeOf)
 uniform sampler2D tMistEasy;   // 1 where a cell's four corners say the same or nearly
+uniform sampler2D tMottle;     // the paper's slow mottling (mottleFragment)
 #endif
 `;
 
@@ -50,5 +52,29 @@ void main(){
   bool lit = b1.x < -2.1;
   bool cloud = max(a.r, max(a.g, a.b)) < ${MIST_EASY.tone} && a.a < ${MIST_EASY.cover} && b.y < ${MIST_EASY.seen} && b.z < ${MIST_EASY.lamps};
   oColor = vec4(edge && (lit || cloud) ? 1.0 : 0.0);
+}
+`;
+
+/**
+ * The paper's slow mottling at a point of the page (CSS pixels), -0.8 to 0.8: waves of thirty pixels and of ninety. The page
+ * wants two: the paper's own, and the one that slides with the world under the mist.
+ */
+export const MOTTLE = /* glsl */ `
+float mottleAt(vec2 p){ return (n2(p * 0.011) - 0.5) + 0.6 * (n2(p * 0.032 + 5.0) - 0.5); }
+`;
+/** ... both of them, a block of the page at a time: four of the grain's five noises for one look. */
+export const mottleFragment = /* glsl */ `
+precision highp float;
+precision highp sampler2D;
+in vec2 vUv;
+uniform vec2 uOut;
+uniform float uPR;
+uniform vec2 uOrigin;
+out vec4 oColor;
+${NOISE}
+${MOTTLE}
+void main(){
+  vec2 fc = vUv * uOut / uPR;
+  oColor = vec4(vec2(mottleAt(fc), mottleAt(fc - uOrigin)) / 1.6 + 0.5, 0.0, 1.0);
 }
 `;

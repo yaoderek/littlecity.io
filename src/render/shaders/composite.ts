@@ -26,7 +26,7 @@
 
 import { COLOR, NOISE } from './surface';
 import { MIST_GLSL } from '../mist';
-import { MIST_PAGE } from './mist-page';
+import { MIST_PAGE, MOTTLE } from './mist-page';
 import { PAGE_GROUND_LOOK } from './page-ground';
 
 /** A triangle that covers the screen. */
@@ -249,6 +249,7 @@ float linZ(float d){
 #endif
 
 ${NOISE}
+${MOTTLE}
 ${COLOR}
 #if defined(PAGE_GROUND) && !defined(INK_ONLY) && !defined(GHOST)
 #define PAGE_LOOK
@@ -961,10 +962,15 @@ void main(){
   // Paper grain, after everything: per-pixel tooth, short fibres, soft mottling, the odd fleck.
   float speck = h1(floor(fc)) - 0.5;
   float fibre = n2(vec2(fc.x * 0.08 + fc.y * 0.03, fc.y * 0.9 - fc.x * 0.25)) - 0.5;
-  float mott = (n2(fc * 0.011) - 0.5) + 0.6 * (n2(fc * 0.032 + 5.0) - 0.5);
-#ifdef LIGHT_MIST
   // (In the mist the paper's mottling is the world's: it slides with the ground as the view pans.)
-  mott = mix(mott, (n2(fw * 0.011) - 0.5) + 0.6 * (n2(fw * 0.032 + 5.0) - 0.5), mistGrain);
+#ifdef MIST_LOW
+  vec2 mottles = (texture(tMottle, vUv).rg - 0.5) * 1.6;
+  float mott = mix(mottles.x, mottles.y, mistGrain);
+#else
+  float mott = mottleAt(fc);
+#ifdef LIGHT_MIST
+  mott = mix(mott, mottleAt(fw), mistGrain);
+#endif
 #endif
   float fleck = step(0.9965, h1(floor(fc * 0.5) + 3.1));
   float grain = speck * 0.05 + fibre * 0.04 + mott * 0.05 - fleck * 0.06;
