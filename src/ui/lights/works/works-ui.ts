@@ -252,7 +252,8 @@ export function createWorksUi(o: {
     const n = hovered?.isConnected ? hovered : trayEl.closest('.lc-touch') ? trayEl.querySelector<HTMLElement>('.lc-item[aria-pressed="true"]') : null;
     const html = n ? paysHtml(n.dataset.item as ItemId, null, false) : '';
     if (!n || !html) return hide(tip);
-    put(tip, html, false);
+    // (Home 30: its name first. On a phone it stands over the tile already.)
+    put(tip, (trayEl.closest('.lc-touch') ? '' : `<b>${trayItem(n.dataset.item as ItemId, true).label}</b>`) + html, false);
     const a = n.getBoundingClientRect(), b = trayEl.getBoundingClientRect();
     if (a.right < b.left + 8 || a.left > b.right - 8) return hide(tip);
     const w = tip.offsetWidth;

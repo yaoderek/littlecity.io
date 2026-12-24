@@ -499,6 +499,8 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
     for (const part of GROWN) {
       const s = SHAPE[part], need = s.l * s.w * s.storeys - (s.piece === 'house' ? over : 0);
       let found = place(k, part, cells);
+      // (Eight Docks of their own beside a slip already part run out are counted with its rows, so none of hers is wasted.)
+      if (part === 'long' && found && found.moved && !found.left.length && !k0.parts.long && n > 2) found = null;
       // (Home 30) Not standing in its own shape: as much of hers joined to the yard in any other makes the tier.
       let joined: Joined[] = [], have = 0;
       if (!found || found.left.length > 0) {

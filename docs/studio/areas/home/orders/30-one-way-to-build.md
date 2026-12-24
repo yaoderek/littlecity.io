@@ -42,3 +42,42 @@ stay in your own files as far as you can, and name in your Result every shared f
 The helm's view is new since 2026-12-23 (`src/empire/jobs/helm.ts`): the eye about 52 degrees up, down to the horizon as the mouse goes up.
 Judge everything at sea from that view. W sails, S backs, A/D steer; the mouse only looks and aims. Do not change that.
 Speed was hard won: 60 frames a second at 2560x1440. No allocation every frame, far things sleep; measure your scene before and after.
+
+## Result
+Everything is built the same way now: pick it on the bar, see it whole and what it does, set it down where it fits, as many as you like.
+
+### What the game does now
+- **Market post, Great market, Dry dock and Sea fort are on the Buildings tab**, real buildings like any other: a picture, one price
+  (200, 4,500, 3,200, 6,000 gold; each further one half as dear again) and on hover its name and the one thing it does. In the hand each is
+  drawn whole on the ground or water, small flags stake out a good place, and a red line of a few words says why a spot will not do ("Goes on
+  open water"). Set down, it rises in four stages in under four seconds. It can be erased (it goes back in the hand), undone and built again.
+- **A second one adds the same again**: a dry dock builds ships faster still, a great market gives every harbour one more route, a post
+  settles prices faster, a fort guards the water round itself.
+- **The shipyard grows in any shape.** Docks and Houses count wherever they join it (within ten squares of its slip). Held near it, the piece
+  says "Shipyard level 3: Pathfinder", or "4 more: shipyard level 4, Frigate". The pale squares come of themselves only for the first yard
+  and its first growing; after that only when "Show me" is pressed.
+- **Block works and docks grow by being built onto.** Two sawpits side by side are one of level 2, five are level 3, and never make less than
+  they did apart; two Factories are a level 2. A dock pays once, twice, three times at 1, 8 and 16 Docks. The piece in hand says so.
+- **No tag over the world advertises a building.** What is left can be clicked and is already there.
+
+### Things that had a way of their own: what each was, what it is now
+| What | Was | Is |
+|---|---|---|
+| Sea fort, Dry dock, Great market | tags over spots the game chose, once each, a first stone and three more payments | on the bar, one price, anywhere they fit, any number |
+| Market post | a tag that was a price, on one chosen spot | on the bar; its card (buy and sell) is as it was |
+| The Gun | a price tag on the pier | not a building: bought on the first boat's card, on the Guns row, like every ship's guns, once she has a yard |
+| Shipyard levels | five fixed shapes on pale squares | as many Docks or Houses joined on, in any shape |
+| Block works levels | a button on the card only | another set against it, or the button |
+| A dock | the same pay however big | the bigger, the more it pays |
+| The first dock | its squares marked, and a "Needs a pier" tag on the wreck | any Dock on the water; the squares are a first hint; the tag is cut |
+| The Fallen Tower | "Raise the stones", four presses, free | "Raise it: 300 gold", one press, one price, all four pieces rise in turn; then "Light it" |
+| Mending the first boat | the hammer and its price over her | the same: she is there, one click, one price |
+| Mend tool | price at the pointer | the same |
+| Settlement charter | a tag on a standing settlement's standard, first one free | the same: a choice for a place that stands, not a building |
+| Trade routes | Trade tab of a ship's card | the same: an order to a ship, not a building |
+| Lookout towers, outposts | hers once their guns are down | the same: won, never built |
+| Trading post's chart | a price at a place she sails to | the same: something sold there |
+
+### Old saves
+What stands goes on standing. A harbour building half paid for is finished as a gift, set down where it stood (`old-works.ts`). A Fallen
+Tower half raised stands whole. Works that already stood side by side never make less than before.

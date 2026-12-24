@@ -206,6 +206,13 @@ describe('(Home 30) any shape she likes', () => {
     for (const p of [...PART.long!, ...PART.quay!]) s.put(p);
     expect(s.look()[0]).toMatchObject({ tier: 4, grow: { part: 'loft', more: 8 } });
   });
+  it('a slip part run out and a wide side: every Dock of them counts', () => {
+    const s = shore(turns.north!);
+    for (const p of [...PART.slip!, ...PART.shed!]) s.put(p);
+    for (const z of [12, 13]) for (const x of [5, 6]) s.put(dock(x, z));
+    for (const z of [10, 11, 12, 13]) for (const x of [7, 8]) s.put(dock(x, z));
+    expect(s.look()[0]).toMatchObject({ tier: 3, grow: { part: 'quay', more: 4 } });
+  });
   it('a Dock set apart, or far along the shore, is none of it', () => {
     const s = shore(turns.north!);
     for (const p of [...PART.slip!, ...PART.shed!]) s.put(p);
