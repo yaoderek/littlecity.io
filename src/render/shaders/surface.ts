@@ -359,7 +359,7 @@ vec3 rockLook(vec3 c, bool top, out float pen){
 vec3 cragLook(vec3 c, vec3 n, vec2 across, float hollow, out float pen){
   float a = dot(vW.xz, across);
   float face = h1(floor(n.xz * 9.0) + 3.0);
-  c *= 0.87 + 0.19 * smoothstep(-0.75, 0.75, dot(n, normalize(vec3(uLight.x, 0.25, uLight.z))));   // cut by the light
+  c *= 0.8 + 0.27 * smoothstep(-0.8, 0.8, dot(n, normalize(vec3(uLight.x, 0.25, uLight.z))));   // cut by the light
   c *= 0.965 + 0.06 * face;                                        // each face its own tone
   c *= 0.95 + 0.1 * n2(vec2(a * 0.7, vW.y * 0.55) + face * 7.0);
   c *= mix(vec3(1.03), vec3(0.88, 0.885, 0.93), smoothstep(0.35, 0.95, hollow));
@@ -373,8 +373,8 @@ vec3 cragLook(vec3 c, vec3 n, vec2 across, float hollow, out float pen){
   vec2 sp = vec2(a * 3.1 + vW.y * 0.35, vW.y * 1.15 + h1(vec2(floor(a * 3.1 + vW.y * 0.35), 2.0)) * 4.0), si = floor(sp), sf = fract(sp) - 0.5;
   float stroke = lineAA(abs(sf.x + (h1(si) - 0.5) * 0.5), 0.045) * step(abs(sf.y), 0.36) * step(0.66, h1(si + 3.0));
   // A broken ledge here and there.
-  float ly = vW.y * 0.62 + a * 0.21 + n2(vec2(a * 0.8, face * 3.0)) * 0.9, li = floor(ly);
-  float ledge = lineAA(abs(fract(ly) - 0.5), 0.022) * smoothstep(0.6, 0.72, n2(vec2(a * 0.75 + li * 5.3, li * 1.9)));
+  float ly = vW.y * 0.62 + a * 0.21 + n2(vec2(a * 0.8, face * 3.0)) * 0.3, li = floor(ly);
+  float ledge = lineAA(abs(fract(ly) - 0.5), 0.012) * smoothstep(0.62, 0.74, n2(vec2(a * 0.75 + li * 5.3, li * 1.9)));
   pen = max(crack * 0.55 * fadeAt(0.3), max(stroke * 0.3 * fadeAt(0.22), ledge * 0.42 * fadeAt(0.5)));
   return c;
 }

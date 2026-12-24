@@ -16,6 +16,7 @@ describe('the lands’ scenes', () => {
     ['warm-banks', 178, 700, 'shallow'],
     ['snowy-range', 818, 596, 'high'],
     ['ridges', 690, 112, 'high'],
+    ['rock-houses', 690, 112, 'high'],
     ['river-valley', 826, 632, 'river'],
   ] as const)('%s: her ship in open water at the helm, what it shows round her', (id, x, z, what) => {
     const boot = readyBoot(new URLSearchParams(`empire=new&ready=${id}&seed=7`), NOW, []);

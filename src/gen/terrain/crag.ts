@@ -28,6 +28,8 @@ const SLACK = 0.5;
 const DROWNED = SEA_Y - 0.2;
 /** How far the rock's rim is pushed in under the ground it meets (columns). */
 const TUCK = 0.08;
+/** ... and how far it spills over a corner of lower ground. */
+const SPILL = 0.42;
 
 /** What of the town the rock asks: does something stand on a column, or did she dig it. */
 export type Stands = (col: number) => boolean;
@@ -37,10 +39,10 @@ export const standsIn = (t: Terrain, w: Pick<World, 'blocks' | 'floors' | 'terra
   return w.blocks.has(k) || w.floors.has(k);
 };
 
-/** The rock columns a chunk's drawing asks about (its own and two round), by chunk, for the last land. */
+/** The rock columns a chunk's drawing asks about (its own and three round), by chunk, for the last land. */
 let asks: { t: Terrain; by: Map<string, Int32Array> } | null = null;
 /**
- * The columns of a chunk's rock (and two round it) that are ground because of her: built on, or dug. For the far land,
+ * The columns of a chunk's rock (and three round it) that are ground because of her: built on, or dug. For the far land,
  * whose builders are given the land without the town (sorted, so equal lists hash the same).
  */
 export function taken(t: Terrain, w: Pick<World, 'blocks' | 'floors' | 'terrainEdits'>, c: Chunk): Int32Array {
@@ -50,7 +52,7 @@ export function taken(t: Terrain, w: Pick<World, 'blocks' | 'floors' | 'terrainE
   let mine = asks.by.get(id);
   if (!mine) {
     const list: number[] = [];
-    for (let z = c.z0 - 2; z <= c.z1 + 2; z++) for (let x = c.x0 - 2; x <= c.x1 + 2; x++) if (steepRock(t, x, z)) list.push(columnIndex(x, z));
+    for (let z = c.z0 - 3; z <= c.z1 + 3; z++) for (let x = c.x0 - 3; x <= c.x1 + 3; x++) if (steepRock(t, x, z)) list.push(columnIndex(x, z));
     asks.by.set(id, (mine = list.length ? Int32Array.from(list) : NONE));
   }
   if (mine.length === 0) return NONE;
@@ -74,6 +76,8 @@ export class Crag {
   private readonly oz: number;
   private readonly wide: number;
   private readonly rock: Uint8Array;
+  /** Per column: built on or dug (no rock spills over it). */
+  private readonly held: Uint8Array;
   /** Per column of rock: its middle's place, and how hollow it lies there (0 to 1). */
   private readonly at: Float32Array;
 
@@ -82,15 +86,24 @@ export class Crag {
     const ox = (this.ox = x0 - 1), oz = (this.oz = z0 - 1), W = (this.wide = x1 - x0 + 3), D = z1 - z0 + 3;
     const rock = (this.rock = new Uint8Array(W * D)), at = (this.at = new Float32Array(W * D * 4));
     let any = false;
-    // (Rock one column wide is a row of teeth: a column is rock only in a square of four of it.)
-    const R = W + 2, raw = new Uint8Array(R * (D + 2));
-    for (let z = 0; z < D + 2; z++) for (let x = 0; x < R; x++) {
-      if (steepRock(t, ox - 1 + x, oz - 1 + z) && !stands(columnIndex(ox - 1 + x, oz - 1 + z))) raw[x + z * R] = 1;
+    // (Rock a column or two wide is a row of teeth, or a needle against a cliff: a column is rock only in a square of nine of it.)
+    const R = W + 4, raw = new Uint8Array(R * (D + 4));
+    for (let z = 0; z < D + 4; z++) for (let x = 0; x < R; x++) {
+      if (steepRock(t, ox - 2 + x, oz - 2 + z)) raw[x + z * R] = 1;
     }
-    for (let z = 0; z <= D; z++) for (let x = 0; x <= W; x++) {
-      const i = x + z * R;
-      if (!raw[i] || !raw[i + 1] || !raw[i + R] || !raw[i + R + 1]) continue;
-      for (const [cx, cz] of [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]] as const) if (cx >= 0 && cz >= 0 && cx < W && cz < D) any = !!(rock[cx + cz * W] = 1);
+    for (let z = 0; z < D + 2; z++) for (let x = 0; x < W + 2; x++) {
+      let nine = 0;
+      for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 3; dx++) nine += raw[x + dx + (z + dz) * R]!;
+      if (nine < 9) continue;
+      for (let cz = Math.max(0, z - 2); cz <= Math.min(D - 1, z); cz++) for (let cx = Math.max(0, x - 2); cx <= Math.min(W - 1, x); cx++) rock[cx + cz * W] = 1;
+    }
+    const held = (this.held = new Uint8Array(W * D));
+    for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+      const i = columnIndex(Math.min(SIZE_X - 1, Math.max(0, ox + x)), Math.min(SIZE_Z - 1, Math.max(0, oz + z)));
+      if (stands(i)) {
+        held[x + z * W] = 1;
+        rock[x + z * W] = 0;
+      } else if (rock[x + z * W]) any = true;
     }
     if (!any) return;
     // The smoothest surface that rounds to the levels.
@@ -136,7 +149,7 @@ export class Crag {
       const spine = (a: number): number => 1 - Math.min(1, Math.abs(a - 0.5) * 6) * 2; // 1 along a buttress, −1 in a gully
       const wide = spine(big / n), r = wide * 0.6 + spine(small / n) * 0.4;
       // On steep ground the rock stands out and in; on gentler ground it rises and sinks.
-      const out = r * 0.5 * Math.min(1, steep / 1.2), up = (wide * 0.5 + r * 0.45) * Math.min(1, steep * 1.2);
+      const out = r * 0.5 * Math.min(1, steep / 1.2), up = (wide * 0.5 + r * 0.45) * Math.min(1, steep * 1.2) * Math.max(1, Math.min(2, steep * 0.6));
       const jx = (rand(seed, 'x', X, Z) - 0.5) * 0.3, jz = (rand(seed, 'z', X, Z) - 0.5) * 0.3;
       const o = k * 4;
       at[o] = X + 0.5 + Math.max(-0.45, Math.min(0.45, jx - gx * out));
@@ -199,7 +212,10 @@ export class Crag {
         gz += cells[i]![1] - z - 0.5;
       }
     }
-    const corner: [Vec3, number] = [[x + 1 + Math.sign(gx) * TUCK, Math.min(most, mean), z + 1 + Math.sign(gz) * TUCK], 0.5];
+    // A corner of lower ground let into the rock: the rock spills over it, so its foot runs slantwise there, not from square to square.
+    const lone = n === 3 ? rock.indexOf(false) : -1;
+    const push = lone >= 0 && this.spills(cells[lone]!, mean) ? SPILL : TUCK;
+    const corner: [Vec3, number] = [[x + 1 + Math.sign(gx) * push, Math.min(most, mean) + (push === SPILL ? -0.01 : 0), z + 1 + Math.sign(gz) * push], 0.5];
     for (let i = 0; i < 4; i++) {
       if (!rock[i]) continue;
       const next = (i + 1) % 4;
@@ -209,7 +225,9 @@ export class Crag {
         if (rock[g]) continue;
         // Down (or up) to the ground beside it, half way along their border.
         const dx = cells[g]![0] - cells[i]![0], dz = cells[g]![1] - cells[i]![1];
-        const rim: [Vec3, number] = [[cells[i]![0] + 0.5 + dx * (0.5 + TUCK), ground[g]!, cells[i]![1] + 0.5 + dz * (0.5 + TUCK)], 0.6];
+        const [rx, rz] = cells[i]!, over = this.spills(cells[g]!, m[i]![0][1]);
+        const far = 0.5 + (over ? 0.1 + 0.22 * rand(this.t.seed, 'rim', rx, rz, dx, dz) : TUCK);
+        const rim: [Vec3, number] = [[rx + 0.5 + dx * far, ground[g]! + (over ? -0.01 : 0), rz + 0.5 + dz * far], 0.6];
         up(b, m[i]!, rim, corner);
         // What the corner leaves open against that ground: a small wall, facing whichever way it is seen from.
         const gap = corner[0][1] - ground[g]!;
@@ -218,6 +236,12 @@ export class Crag {
         facing(b, rim[0], corner[0], foot, dx * dir, dz * dir);
       }
     }
+  }
+
+  /** Whether rock at `y` spills over the edge of this column of ground: lower, dry, nothing on it. */
+  private spills([x, z]: readonly [number, number], y: number): boolean {
+    const h = levelAt(this.t, x, z);
+    return h > 0 && h * CELL_H < y && this.held[x - this.ox + (z - this.oz) * this.wide] === 0;
   }
 
   private ground(x: number, z: number): number {
