@@ -387,7 +387,8 @@ export function createShipyardUi(o: {
   const drawGhost = (): void => {
     const y = open?.startsWith('yard:') ? yardOf(open.slice(5)) : null;
     // (Sea 34) Also while a ship is on the slip: the yard may grow meanwhile.
-    const g = y && slipOf(y) < TOP_TIER ? (y.grow ?? null) : null;
+    // (Home 30) Only till it has grown once: any shape does, and "Show me" still marks a place.
+    const g = y && slipOf(y) < 2 ? (y.grow ?? null) : null;
     if (!g || !g.cols.length) {
       ghostMid = null;
       return void (ghost.style.display = 'none');

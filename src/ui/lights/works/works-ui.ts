@@ -359,7 +359,7 @@ export function createWorksUi(o: {
       } else {
         // (Home 30) Held where it would join her shipyard: what the yard becomes with it.
         const yard = p.stamp ? null : becomesLine(o.empire().yards(), p.item, keyX(p.cell), keyZ(p.cell), p.n);
-        const html = yard !== null ? `<span>${yard}</span>` : joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || (p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false);
+        const html = yard !== null ? `<span>${yard}</span>` : joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || ((p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false));
         if (!html) return hide(tag);
         put(tag, html, false);
       }
