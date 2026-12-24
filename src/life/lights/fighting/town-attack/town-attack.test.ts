@@ -144,6 +144,20 @@ describe('what it does', () => {
     expect(s.taken).toBe(was + 1);
   });
 
+  test('there is always a place for her to come home to, clear of them', () => {
+    for (const kind of ['shelling', 'night', 'siege'] as const) {
+      const t = middle('weak', 6);
+      t.api.come(kind, 1);
+      for (let k = 0; k < 12 && t.api.now; k++) {
+        const h = t.api.haven;
+        expect(h, `${kind} at ${k * 5} s`).not.toBeNull();
+        for (const s of t.api.now.ships) if (s.mode !== 'sunk') expect(hyp(s.x - h!.x, s.z - h!.z)).toBeGreaterThan(3);
+        t.run(5);
+      }
+      expect(t.api.now ? true : t.api.haven).toBe(t.api.now ? true : null);
+    }
+  });
+
   test('a wall takes the balls meant for what is behind it', () => {
     const bare = townBySea({ ...SIZES.middle }, 5), walled = townBySea({ ...SIZES.middle, wall: true }, 5);
     for (const t of [bare, walled]) {

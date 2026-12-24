@@ -9,6 +9,7 @@
 // Its bag (`state.content.mending`): { auto, on, lost }.
 
 import type { CellKey } from '@/core/grid';
+import { pierBroken } from '@/empire/lights/neighbours/rules';
 import { defineRules } from '@/empire/lights/shared/content';
 import { ruinUninhabitable } from '@/world/damage';
 
@@ -32,6 +33,8 @@ export interface Mending {
   readonly rate: number;
   /** Every broken square of hers. */
   ruins(): Iterable<CellKey>;
+  /** A pier of hers lies broken: no trader comes. */
+  readonly pier: boolean;
   readonly auto: { readonly owned: boolean; readonly on: boolean; readonly price: number };
   /** Null: bought (and on); else how much gold is missing. */
   buy(): number | null;
@@ -80,6 +83,9 @@ export default defineRules<Bag, Mending>({
           return n;
         },
         ruins: () => ctx.spent?.ruins.keys() ?? NONE,
+        get pier() {
+          return pierBroken(ctx);
+        },
         get auto() {
           return { owned: bag.auto, on: bag.auto && bag.on, price: AUTOMEND.price };
         },

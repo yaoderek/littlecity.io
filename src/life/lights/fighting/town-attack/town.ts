@@ -194,18 +194,23 @@ export function stationsOff(ctx: Ctx, t: TownSeen, n: number, reach: number): St
       if (!roomy(x, z, 2) || out.some((o) => Math.hypot(o.x - x, o.z - z) < LIE.apart)) continue;
       const near = t.targets.reduce((d, q) => Math.min(d, Math.hypot(q.x - x, q.z - z)), Infinity);
       if (near < LIE.near || near > LIE.far) continue;
-      const from = startBeside(first.from, out, roomy);
+      const from = startBeside(first.from, { x, z }, out, roomy);
       if (from) out.push({ x, z, from });
     }
   return out;
 }
 
-/** Open water by the first's start, clear of where the others start. */
-function startBeside(at: { x: number; z: number }, out: readonly Station[], roomy: (x: number, z: number, r: number) => boolean): { x: number; z: number } | null {
+/** Open water by the first's start, clear of where the others start, with a straight open way from it to the station. */
+function startBeside(at: { x: number; z: number }, to: { x: number; z: number }, out: readonly Station[], roomy: (x: number, z: number, r: number) => boolean): { x: number; z: number } | null {
+  const open = (x: number, z: number): boolean => {
+    const n = Math.ceil(Math.hypot(to.x - x, to.z - z) / 2);
+    for (let k = 1; k < n; k++) if (!roomy(x + ((to.x - x) * k) / n, z + ((to.z - z) * k) / n, 1)) return false;
+    return true;
+  };
   for (let r = LIE.apart; r <= LIE.beside * 1.5; r += 2)
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2, x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r;
-      if (roomy(x, z, 2) && out.every((o) => Math.hypot(o.from.x - x, o.from.z - z) >= LIE.apart)) return { x, z };
+      if (roomy(x, z, 2) && out.every((o) => Math.hypot(o.from.x - x, o.from.z - z) >= LIE.apart) && open(x, z)) return { x, z };
     }
   return null;
 }

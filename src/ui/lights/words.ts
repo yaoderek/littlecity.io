@@ -1,5 +1,6 @@
 // What the Empire's interface says and how it writes numbers (design 7, 13). Pure: no DOM. Owner: Interface.
 
+import realmLines from './works/realm.lines';
 import { ENTRIES, EMPIRE_ENTRIES } from '@/guide/entries';
 import { FIRST_SETTLERS } from '@/empire/lights/tuning';
 import { locale, num, say, t } from '@/i18n';
@@ -73,6 +74,7 @@ export function kindName(kind: string): string {
     theatre: t('Theatre'),
     quay: t('Quay'),
     port: t('Container port'),
+    route: realmLines.line('realm.route'),
   };
   const named = names[kind];
   if (named) return named;

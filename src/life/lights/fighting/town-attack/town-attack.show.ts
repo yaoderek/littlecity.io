@@ -41,6 +41,8 @@ import rules, { SHIPS, type Attack, type Attacker, type AttackBall, type AttackF
 
 /** Columns from her town within which she sees the dark that comes with them; from a ship of theirs within which its hull is on her bar. */
 const SEEN = 75, BAR = 60;
+/** Columns from her town within which she is home. */
+export const HOME = 45;
 /** Seconds between the drum's beats: lying off, coming in, and as they fire. */
 const DRUM = { waits: 3.4, comes: 2.2, fires: 1.5 } as const;
 /** Her people within this many columns of a ship's aim run in; at most this many are asked at a time. */
@@ -226,7 +228,9 @@ function open(st: State): void {
     }),
     addFoeBar(st.stage, () => {
       const a = st.api?.now, her = seaOf(st.stage)?.voyage?.boat;
-      if (!a || !her) return null;
+      const town = st.api?.town;
+      // (Far off, the line at the top tells of them: ../../../../ui/lights/works/attack-alert.ts.)
+      if (!a || !her || !town || Math.hypot(town.x - her.x, town.z - her.z) > HOME) return null;
       const up = a.ships.filter((s) => s.mode !== 'leaves' && Math.hypot(s.x - her.x, s.z - her.z) < BAR);
       return up.some((s) => s.mode !== 'sunk')
         ? { id: 'town-attack', ships: up.map((s) => ({ id: s.id, name: lines.line(`town-attack.${s.kind}`), x: s.x, z: s.z, left: Math.max(0, s.hits - s.taken), of: s.hits, sunk: s.mode === 'sunk' })) }

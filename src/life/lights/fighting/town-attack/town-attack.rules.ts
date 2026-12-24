@@ -36,7 +36,7 @@ export type AttackerKind = 'brig' | 'sloop' | 'great';
 
 /** Their ships: hull (columns), hits, pace, a shot every `reload` seconds, how often it hits what it is laid on, shots carried. */
 export const SHIPS = {
-  brig: { long: 4.8, beam: 1.5, hits: 7, pace: 1.8, turn: 40, reload: 6.5, hit: 0.5, shots: 11, balls: 1 },
+  brig: { long: 4.8, beam: 1.5, hits: 7, pace: 1.8, turn: 40, reload: 6.5, hit: 0.44, shots: 11, balls: 1 },
   sloop: { long: 4, beam: 1.2, hits: 4, pace: 2.2, turn: 60, reload: 7, hit: 0.55, shots: 8, balls: 1 },
   great: { long: 8.6, beam: 2.8, hits: 26, pace: 1.1, turn: 24, reload: 5, hit: 0.5, shots: 22, balls: 2 },
 } as const satisfies Record<AttackerKind, object>;
@@ -54,7 +54,11 @@ export const ATTACK = {
   lead: { shelling: { home: 32, away: 120 }, night: { home: 12, away: 100 }, siege: { home: 50, away: 150 } },
   watch: 14,
   /** Columns their guns reach. */
-  reach: 18,
+  reach: 26,
+  /** And how much further one held up by a hull in its way fires, over it. */
+  over: 6,
+  /** Under way it hits this much less often. */
+  underWay: 0.4,
   /** Hits that break a building, and a wall. */
   breaks: 3,
   wall: 4,
@@ -100,6 +104,8 @@ export interface Attacker extends Steered<AttackerKind> {
   held: number;
   /** Seconds before another hit of her moored fleet's tells on it. */
   spared: number;
+  /** Columns its guns reach. */
+  reach: number;
   at: Station;
 }
 
@@ -220,6 +226,7 @@ export default defineRules<TownAttackBag, TownAttack>({
     let loads = new Map<string, number>();
     let balls: AttackBall[] = [], falls: AttackFall[] = [];
     let ballId = 0, fallN = 0, held: CellKey | null = null, herAt = false, lookIn = 0, softly = false, waveIn = 0, cap = { n: 0, rate: 0 };
+    let haven: { at: number; id: number; is: Station | null } = { at: -1, id: NaN, is: null };
     const helm = helmsman<AttackerKind>(ctx, DIMS, 0.8);
 
     const claims = new Map<string, FoeClaim>();
@@ -312,10 +319,24 @@ export default defineRules<TownAttackBag, TownAttack>({
         const free = spots.filter((q) => !a!.ships.some((o) => afloat(o) && o.at === q));
         const at = free[0];
         if (!at) return;
-        a!.ships.push({ id: `${ATTACK_PREFIX}${a!.id}-${a!.wave}-${i}`, kind, wave: a!.wave, x: at.from.x, z: at.from.z, heading: headingOf(at.x - at.from.x, at.z - at.from.z), mode: a!.lead > a!.t ? 'waits' : 'comes', hits: hullAgainst(kind, fleet), taken: 0, shots: SHIPS[kind].shots, load: 1.5 + rand(seed, 'town-attack-load', a!.id, a!.wave, i) * 3, turned: 0, t: 0, way: 0, held: 0, spared: 0, at });
+        a!.ships.push({ id: `${ATTACK_PREFIX}${a!.id}-${a!.wave}-${i}`, kind, wave: a!.wave, x: at.from.x, z: at.from.z, heading: headingOf(at.x - at.from.x, at.z - at.from.z), mode: a!.lead > a!.t ? 'waits' : 'comes', hits: hullAgainst(kind, fleet), taken: 0, shots: SHIPS[kind].shots, load: 1.5 + rand(seed, 'town-attack-load', a!.id, a!.wave, i) * 3, turned: 0, t: 0, way: 0, held: 0, spared: 0, reach: ATTACK.reach, at });
       });
       a.wave++;
       waveIn = ATTACK.wave;
+    }
+
+    /** Open water off her harbour, room for a ship and clear of every one of them: a station none has, else the nearest such to the first's. */
+    function havenNow(): Station | null {
+      const clear = (x: number, z: number): boolean => a!.ships.every((s) => !afloat(s) || hyp(s.x - x, s.z - z) > 8);
+      const spare = spots.find((q) => clear(q.x, q.z) && !a!.ships.some((s) => afloat(s) && s.at === q));
+      const first = spots[0];
+      if (spare || !first) return spare ?? null;
+      for (let r = 6; r <= 40; r += 3)
+        for (let i = 0; i < 16; i++) {
+          const x = first.x + Math.sin((i / 8) * Math.PI) * r, z = first.z + Math.cos((i / 8) * Math.PI) * r;
+          if (clear(x, z) && helm.fits('brig', x, z, 0) && helm.fits('brig', x, z, 90)) return { x, z, from: first.from };
+        }
+      return null;
     }
 
     const brokenRate = (): number => a!.broken.reduce((n, b) => n + b.rate, 0);
@@ -326,9 +347,9 @@ export default defineRules<TownAttackBag, TownAttack>({
       const lost = brokenRate();
       for (const t of town.targets) {
         const d = hyp(t.x - s.x, t.z - s.z);
-        if (d > ATTACK.reach || a.broken.some((b) => b.cell === t.cell) || (t.rate > 0 && lost + t.rate > cap.rate)) continue;
+        if (d > s.reach || a.broken.some((b) => b.cell === t.cell) || (t.rate > 0 && lost + t.rate > cap.rate)) continue;
         // (One already hit is finished off first.)
-        const v = d - (t.rate > 0 ? 5 : 0) - (hurt.has(t.cell) ? 6 : 0);
+        const v = d - (t.rate > 0 ? 11 : 0) - (hurt.has(t.cell) ? 6 : 0);
         if (v < score) [best, score] = [t, v];
       }
       return best;
@@ -358,7 +379,7 @@ export default defineRules<TownAttackBag, TownAttack>({
           continue;
         }
         const wall = wallOnWay(town.walls, s, t);
-        const hit = r('hit') < spec.hit;
+        const hit = r('hit') < spec.hit * (s.mode === 'comes' ? ATTACK.underWay : 1);
         const w = wall === null ? null : topOf(wall);
         const to = hit ? (w ?? { x: t.x, y: t.y, z: t.z }) : { x: t.x + (r('x') - 0.5) * 5, y: 0.6, z: t.z + (r('z') - 0.5) * 5 };
         shoot({ by: 'them', fire: a!.kind === 'night', from, to, ship: null, cell: hit ? (wall ?? t.cell) : null, hit, gun: null });
@@ -453,7 +474,10 @@ export default defineRules<TownAttackBag, TownAttack>({
           else if (s.held > HELD) {
             // (Something lies in its way, a ship of hers or a wreck: another place.)
             s.held = 0;
-            s.at = spots.find((q) => !a!.ships.some((o) => afloat(o) && o.at === q)) ?? s.at;
+            const other = spots.find((q) => !a!.ships.some((o) => afloat(o) && o.at === q));
+            if (other) s.at = other;
+            // (None: it fires over what lies in its way.)
+            else s.reach = ATTACK.reach + ATTACK.over;
           }
         } else if (s.mode === 'fires') {
           s.heading = turnTo(s.heading, headingOf(town.at.x - s.x, town.at.z - s.z) + 90, spec.turn * 0.5 * dt);
@@ -542,7 +566,10 @@ export default defineRules<TownAttackBag, TownAttack>({
         return town?.at ?? null;
       },
       get haven() {
-        return a ? (spots.find((q) => !a!.ships.some((s) => afloat(s) && s.at === q)) ?? null) : null;
+        if (!a) return null;
+        // (Asked every frame at a helm: looked for once a second.)
+        if (haven.at !== Math.floor(a.t) || haven.id !== a.id) haven = { at: Math.floor(a.t), id: a.id, is: havenNow() };
+        return haven.is;
       },
       next(kind) {
         bag.next = kind;

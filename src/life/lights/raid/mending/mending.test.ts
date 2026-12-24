@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { key, type CellKey } from '@/core/grid';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { contentOf } from '@/empire/lights/shared/content';
+import { pierBroken } from '@/empire/lights/neighbours/rules';
 import { packRuin } from '@/world/damage';
 import { townBySea } from '../../fighting/town-attack/harness';
 import { billOf, brokenIn, type Broken } from './broken';
@@ -104,4 +105,10 @@ describe('mending', () => {
   test('a save with nothing or nonsense in it loads', () => {
     for (const bad of [undefined, null, 7, { lost: [null, { cell: 'x' }], auto: 'yes' }]) expect(rig({ mending: bad }).m).toMatchObject({ lost: [], auto: { owned: false } });
   });
+});
+
+test('a broken dock of hers is a broken pier; one mended, or scorched only, is none', () => {
+  const at = key(3, 0, 3);
+  const ctx = (stage: 0 | 1 | 2) => ({ spent: { ruins: new Map([[at, 1]]) }, world: { blocks: new Map([[at, { kind: 'dock', ...(stage ? { ruin: packRuin({ stage, cause: 'blast' }) } : {}) }]]) } }) as never;
+  expect([0, 1, 2].map((s) => pierBroken(ctx(s as 0 | 1 | 2)))).toEqual([false, false, true]);
 });

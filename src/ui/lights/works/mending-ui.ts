@@ -137,8 +137,9 @@ export function createMendingUi(o: {
   };
   const untodo = addTodos(o.stage, () => {
     const list = open(), b = list[0];
-    if (!b || mendingOf(o.empire())?.auto.on) return [];
-    return [{ id: 'mending', text: list.length === 1 ? lines.line('mending.todo-one', { name: kindName(b.kind) }) : lines.line('mending.todo', { n: list.length }), picture: 'mend', at: { x: b.x, z: b.z } }];
+    const m = mendingOf(o.empire());
+    if (!b || m?.auto.on) return [];
+    return [{ id: 'mending', text: list.length === 1 ? lines.line('mending.todo-one', { name: kindName(b.kind) }) : lines.line('mending.todo', { n: list.length }), picture: 'mend', ...(m?.pier ? { hint: lines.line('mending.pier') } : {}), at: { x: b.x, z: b.z } }];
   });
 
   let key = '';

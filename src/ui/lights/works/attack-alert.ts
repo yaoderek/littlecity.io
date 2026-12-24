@@ -6,16 +6,16 @@ import { contentOf } from '@/empire/lights/shared/content';
 import type { LifeStage } from '@/life/api';
 import { atHelm } from '@/life/lights/at-helm/at-helm';
 import lines from '@/life/lights/fighting/town-attack/town-attack.lines';
+import { HOME } from '@/life/lights/fighting/town-attack/town-attack.show';
 import rules, { type Attack, type TownAttack } from '@/life/lights/fighting/town-attack/town-attack.rules';
 import { seaOf } from '@/life/lights/sea/show';
+import { inJob } from '@/life/lights/view';
 import { el } from '../../dom';
 import type { Empire } from '../api';
 
 const SAIL = '<svg class="lc-route-sail" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18l-3 4H6z" fill="#5a2f28" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M11 3v14M11 4 4.5 15H11zM12.5 5c4 2 6 6 6.5 10h-6.5z" fill="#c8362f" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 /** Seconds the end's line stands. */
 const STANDS = 7;
-/** Columns from her town within which she is home. */
-const NEAR = 45;
 
 export interface AttackAlert {
   readonly el: HTMLElement;
@@ -50,7 +50,7 @@ export function createAttackAlert(o: { empire(): Empire; stage: LifeStage; look(
   act.addEventListener('click', (ev) => {
     ev.stopPropagation();
     if (does === 'home') seaOf(o.stage)?.home?.(true);
-    else {
+    else if (does === 'see') {
       const p = at(), town = attackOf(o.empire())?.town;
       // (Between them and her town, so both are in sight.)
       if (p) o.look(town ? (p.x + town.x) / 2 : p.x, town ? (p.z + town.z) / 2 : p.z);
@@ -70,10 +70,10 @@ export function createAttackAlert(o: { empire(): Empire; stage: LifeStage; look(
         until = now + STANDS;
       }
       const a = api.now, town = api.town, helm = atHelm(), boat = helm ? seaOf(o.stage)?.voyage.boat : null;
-      const far = !!boat && !!town && Math.hypot(boat.x - town.x, boat.z - town.z) > NEAR;
+      const far = !!boat && !!town && Math.hypot(boat.x - town.x, boat.z - town.z) > HOME;
       // (At a helm off her own harbour the ships and their bar say it: no line over them.)
       const text = a && at() ? (helm && !far ? '' : sayNow(a)) : now < until ? said : '';
-      does = !a || !text ? null : !helm ? 'see' : seaOf(o.stage)?.home?.(false) === 'ok' ? 'home' : null;
+      does = !a || !text || (!helm && inJob()) ? null : !helm ? 'see' : seaOf(o.stage)?.home?.(false) === 'ok' ? 'home' : null;
       if (text && words.textContent !== text) words.textContent = text;
       if (does) {
         const w = lines.line(`town-attack.${does}`);
