@@ -89,3 +89,28 @@ The script fires about half as often as a person would, so these are the hard si
 - **Iron City guns' armour**: gate 6 → 14, wall 4 → 8, inner 6 → 14.
 - **Wonder fights**: health at most, colossus 120 → 270, floating isles 120 → 270, cathedral 90 → 200; a blow takes 1 or 2 hits → a fifth of the ship's hull, never less than before. **Serpent**: at most 90 → 200, the same blow. Against a small fleet they are as they were.
 - **Reticle** drawn 1 → 1.6 of the true spread. **Orchard** 6 → 4 trees in the Empire.
+
+### Speed (2560×1440 on the Mac's card, 12 s at the helm)
+| Scene | Frame median, p95 | JS a frame (own) | Card |
+|---|---|---|---|
+| `grey-patrol` before, two runs | 16.7, 16.8 ms | 6.6, 6.6 ms | 9.7, 9.1 ms |
+| `grey-patrol` now, two runs | 16.7, 16.8 ms | 5.3, 7.3 ms | 8.5, 9.0 ms |
+| `hard-fight` now | 16.7, 16.8 ms | 8.3 ms | 8.9 ms |
+
+60 frames a second before and now; the difference is inside the noise of two runs. A few late frames in each (1 to 10 of about 900), as before.
+
+### Checks
+Types and lint clean. Free digest `a3a8703f…`. `free-graph`, `lines`, `tap-words` pass. The fighting folders I touched, places, and the orchard's
+tests pass; the Court's, Iron Fleet's, Red Sails' and the first sale's also at the full level (`LC_FULL=1`). `starts.mjs`: Free, a new Empire, a kept town and the
+helm open with no page errors. The whole suite was not run (the wave's rule).
+
+### Shared files changed
+`src/empire/lights/fighting/foes.ts` (`drilled`), `src/life/lights/places/guarded.rules.ts` (more longships at a camp), `src/life/lights/sea/start.ts` and `sea.css` (the reticle);
+for the orchard: `src/rules/urban/orchards.fact.ts`, `U18.orchard.rule.ts`, `src/life/lights/shore/pencil*.ts`, `src/life/lights/home/first-shape/first-shape.rules.ts` (a comment), `src/life/lights/home/scenes/first-sale.scene.ts` (the prepared towns
+plant four trees, only where all four can stand), `src/guide/entries.ts`, `src/ui/guide.ts`, `src/ui/lights/words.ts`, `src/ui/lights/guide/orchard.lines.ts` and `index.ts`, the eight locale files, `tools/translate/lines.ts`.
+
+### Not done, and to try by hand
+- The Iron Fleet with the five ships it wants was played only by the rules, not at the real helm. The wonder fights and the serpent were not played
+  through again at strength: only their tests ran. Their new health is my judgement.
+- The larger squadrons (a sixth or seventh ship) were not pictured.
+- Is the Grey Court now too hard for him with three ships? The first numbers to ease are the frigate's 80 hits and 5 balls.

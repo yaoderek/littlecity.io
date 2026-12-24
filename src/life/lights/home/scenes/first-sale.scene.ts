@@ -25,6 +25,8 @@ export function orchardPlace(st: Stage): Piece[] {
     const h = cols.map(([cx, cz]) => g.height[columnIndex(cx, cz)]!);
     if (h.some((v) => v !== h[0] || v <= 0)) continue;
     if (cols.some(([cx, cz]) => g.material[columnIndex(cx, cz)] === MAT.sand || near.has(`${cx},${cz}`))) continue;
+    // (All four or none: a tree kept back by the mist or by what stands there leaves no orchard.)
+    if (!st.fitsAll(trees) || cols.some(([cx, cz]) => !st.field.clear(cx, cz))) continue;
     return trees;
   }
   return orchardAt(ORCHARD_AT[0]![0], ORCHARD_AT[0]![1]);
