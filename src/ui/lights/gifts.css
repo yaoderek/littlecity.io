@@ -1,0 +1,10 @@
+/* The wonders' gifts (Fighting 31, ./gifts.ts): the Almanac's row of them, and the fist on a ship's card. */
+.lc-gift-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.lc-gift-tile { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 4px 2px; font-size: 11px; font-weight: 600; line-height: 1.15; text-align: center; }
+.lc-gift-pic .lc-ship-pic { width: 46px; height: 35px; display: block; }
+.lc-gift-dark .lc-ship-pic { filter: brightness(0); opacity: 0.42; }
+.lc-gift-dark { color: color-mix(in srgb, var(--lc-ink) 66%, transparent); font-style: italic; font-weight: 500; }
+.lc-touch .lc-gift-tile { font-size: 13px; }
+.lc-gift-fist { width: 100%; margin-top: 6px; }
+.lc-gift-here { border-color: var(--lc-ink); background: color-mix(in srgb, #e8c56a 22%, transparent); }
+.lc-dock-card p.lc-gift-what { margin: 6px 0 0; }

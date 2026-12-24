@@ -54,6 +54,7 @@ import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/li
 import { broadside as twoSided, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
+import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT } from '@/empire/lights/sea/tuning';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
@@ -362,6 +363,10 @@ export function layWay(cx: number, cz: number, r: number, water: (x: number, z: 
   return { x0, z0, w, h, d };
 }
 
+/** (Fighting 31) Her fleet on a context, for another rules to lay a ship in it (a wonder's gift). */
+const fleets = new WeakMap<Ctx, Fleet>();
+export const fleetOf = (ctx: Ctx): Fleet | null => fleets.get(ctx) ?? null;
+
 export default defineRules<FleetBag, Fleet>({
   name: 'fleet',
   read(saved) {
@@ -370,7 +375,7 @@ export default defineRules<FleetBag, Fleet>({
     const out: Record<string, Out> = {};
     for (const [k, raw] of Object.entries(rec(o.out))) {
       const v = rec(raw);
-      if (!/^(first|(cog|galleon|skiff|pathfinder|frigate)-\d+)$/.test(k) || !fin(v.x, v.z)) continue;
+      if (!/^(first|[a-z]+-\d+)$/.test(k) || !fin(v.x, v.z)) continue;
       const order = readOrder(v.order);
       // (Fighting 12) A ship going home in the save (a crippled one, before order 12) lies at her mooring, whole.
       if (order?.kind === 'home' && !order.at) continue;
@@ -1252,6 +1257,7 @@ export default defineRules<FleetBag, Fleet>({
       if (at) bag.out[key] = { x: at.x, z: at.z, heading: at.heading, order: null };
     }
 
+    fleets.set(ctx, api);
     return {
       tick(dt) {
         const t = s.played;

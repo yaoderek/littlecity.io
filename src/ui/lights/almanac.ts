@@ -34,6 +34,7 @@ import { el, iconButton } from '../dom';
 import { hasIcon, icon } from '../icons';
 import type { Empire } from './api';
 import lines from './almanac.lines';
+import { giftTiles } from './gifts';
 import { blockIcon } from './block-icon';
 import { COIN } from './count';
 import logLines from './logbook.lines';
@@ -129,8 +130,9 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
   const button = iconButton('guide', label, { class: 'lc-round lc-almanac-open', attrs: { hidden: '', 'data-ui': 'almanac-open', 'aria-expanded': 'false' } });
   const next = el('div', { class: 'lc-recipe-page', attrs: { 'data-ui': 'almanac-next' } });
   const realm = el('div', { class: 'lc-recipe-page lc-almanac-realm', attrs: { 'data-ui': 'almanac-realm', hidden: '' } });
+  const given = el('div', { class: 'lc-recipe-page lc-almanac-realm', attrs: { 'data-ui': 'almanac-given', hidden: '' } });
   const found = el('div', { class: 'lc-recipe-page lc-almanac-found', attrs: { 'data-ui': 'almanac-found' } });
-  const sheet = el('div', { class: 'lc-card lc-recipe-sheet lc-almanac-sheet', attrs: { role: 'dialog', 'aria-label': label, 'data-ui': 'almanac' } }, [next, realm, found]);
+  const sheet = el('div', { class: 'lc-card lc-recipe-sheet lc-almanac-sheet', attrs: { role: 'dialog', 'aria-label': label, 'data-ui': 'almanac' } }, [next, given, realm, found]);
   const root = el('div', { class: 'lc-recipe lc-almanac', attrs: { hidden: '', 'data-ui': 'almanac-ground' } }, [el('span', { html: PENCIL }), sheet]);
   let isOpen = false;
 
@@ -179,9 +181,19 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
       el('p', { attrs: { 'aria-live': 'polite' }, text: realmLines.line(`realm.${at}-what`) }),
     );
   };
+  /** (Fighting 31) What the wonders give, once she sails: those still to win are dark shapes. */
+  let gave = '-';
+  const fillGifts = (e: Empire): void => {
+    const g = giftTiles(e), on = e.chapter >= 3 && g.tiles.length > 0;
+    if (given.hidden === on) given.hidden = !on;
+    if (!on || g.key === gave) return;
+    gave = g.key;
+    given.replaceChildren(...g.tiles);
+  };
   const fill = (): void => {
     const e = empire();
     fillRealm(e);
+    fillGifts(e);
     const have = shapes();
     const p = recipePages(e, have);
     const tries = p.next.filter((x) => !p.found.includes(x)).slice(0, 3);

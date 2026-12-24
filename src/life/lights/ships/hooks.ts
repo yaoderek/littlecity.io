@@ -15,13 +15,14 @@
 
 import type { CellKey } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
+import type { YardKind } from '@/parts/actors/ships/build-stages';
 
 /** What a slip is building for the player (the base yard's drawing: a cog's or a galleon's, at a scale). */
 export interface YardOrder {
   /** The rules' ship id. */
   ship: number;
   /** The drawing the hull is built in, and its scale (a skiff: a small cog). */
-  hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad';
+  hull: YardKind;
   scale: number;
   /** The look of her paint (a seed). */
   look: number;

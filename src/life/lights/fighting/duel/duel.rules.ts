@@ -50,12 +50,13 @@
 
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
-import { atHelmOf, craftKey, foeById, foesOf, herOf, keepHull, moveFoe, paceOf, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
+import { atHelmOf, craftKey, dazedOf, foeById, foesOf, herOf, keepHull, moveFoe, paceOf, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
 import { bumpsOf, clearHeading, hullsRound, hullsOf, hullWhat, mayLie, ram, ROOM, shoved, tellHulls, type Bump } from '@/empire/lights/fighting/hulls';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
+import { isGift, ofGifts } from '@/empire/lights/sea/gifts';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
@@ -67,6 +68,8 @@ import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
 export const DUEL = {
   /** The foe's ring round her ship (radius, columns): when its side first bears, and once laid. */
   wide: 3.0,
+  /** (Fighting 31) The ring of a foe the bell ship's toll dazed. */
+  dazed: 5.5,
   tight: 0.5,
   /** Its side bears when she lies more than this many degrees off its bow and off its stern. */
   arc: 35,
@@ -76,7 +79,7 @@ export const DUEL = {
   flight: 0.9,
   hit: 0.9,
   /** Hits her hull takes, by her kind (a skiff and the dinghy are not in the order: kept small). */
-  hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10, ironclad: 30 } as Record<string, number>,
+  hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10, ironclad: 30, ...ofGifts((g) => g.hits) } as Record<string, number>,
   /** (Fighting 19) A ship of hers within this many columns of her ship at the helm as it goes down takes command. */
   pass: 40,
   /** (Fighting 19) Seconds a pass waits for the shell to take it; not taken by then, she is carried home as before. */
@@ -388,6 +391,10 @@ export const hurtShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => {
   return true;
 };
 
+/** (Fighting 31) Mends hits off one of her ships whatever goes on round her (the living ship). False: she is whole, or going down. */
+const mendBy = new WeakMap<Ctx, (c: FoeCraft, n: number) => boolean>();
+export const mendShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => mendBy.get(ctx)?.(craft, n) ?? false;
+
 /** (Fighting 15) Hits each of her craft has taken and takes, for another rules (a foe choosing her weakest ship). */
 const hullsBy = new WeakMap<Ctx, (c: FoeCraft) => { hits: number; of: number }>();
 export const hullLeft = (ctx: Ctx, craft: FoeCraft): { hits: number; of: number } | null => hullsBy.get(ctx)?.(craft) ?? null;
@@ -534,6 +541,14 @@ export default defineRules<DuelBag, Duel>({
       ctx.emit('changed', null);
     };
     hurtBy.set(ctx, (c, n) => hurt(c, n));
+    mendBy.set(ctx, (c, n) => {
+      const key = craftKey(c), had = bag.hits[key] ?? 0;
+      if (had <= 0 || gone(c)) return false;
+      if (had <= n) delete bag.hits[key];
+      else bag.hits[key] = had - n;
+      ctx.emit('changed', null);
+      return true;
+    });
     // A craft crippled in a save from before order 12 (all its hits taken, her Hull upgrades counted) loads whole; the
     // first boat at her berth.
     for (const [k, v] of Object.entries(bag.hits)) {
@@ -560,7 +575,7 @@ export default defineRules<DuelBag, Duel>({
     const stuck = (): 'yard' | 'gold' | null => {
       if (!bag.firstLost || bag.sinking || s.ships.length > 0) return null;
       if (!ctx.yardList.length) return 'yard';
-      const cheapest = Math.min(...ctx.yardList.flatMap((y) => SHIP_KINDS.filter((k) => y.slip >= SHIPS[k].slip).map((k) => SHIPS[k].price)));
+      const cheapest = Math.min(...ctx.yardList.flatMap((y) => SHIP_KINDS.filter((k) => !isGift(k) && y.slip >= SHIPS[k].slip).map((k) => SHIPS[k].price)));
       return s.gold >= cheapest ? null : 'gold';
     };
     // (Sea 19b) The water as a craft sees it: no column anything is built in (a pier, a quay, a span). When it
@@ -593,7 +608,7 @@ export default defineRules<DuelBag, Duel>({
       const off = Math.abs(turnFrom(f.heading ?? 0, headingOf(her.x - f.x, her.z - f.z)));
       return off > DUEL.arc && off < 180 - DUEL.arc;
     };
-    const ringOf = (a: Aim, f: Foe): number => DUEL.wide + (DUEL.tight - DUEL.wide) * Math.min(1, a.held / f.armed!.lay);
+    const ringOf = (a: Aim, f: Foe): number => dazedOf(ctx, f.id) ? DUEL.dazed : DUEL.wide + (DUEL.tight - DUEL.wide) * Math.min(1, a.held / f.armed!.lay);
     /** (Fighting 29) She has kept up one hard turn long enough for a practised crew to lead it. */
     const steadyTurn = (key: string): boolean => (turns.get(key)?.for ?? 0) > DUEL.steady;
     /** (Fighting 29) A practised crew loads in this share of the time for a ship lying still. */
@@ -1107,7 +1122,8 @@ export default defineRules<DuelBag, Duel>({
           if (a.bore === null) a.bore = t;
           if (a.due === null) a.due = afterMates(f, on.key, Math.max(t - dt + lay, a.fired === null ? -Infinity : a.fired + wait * loadOf(f, on.key), a.loaded));
           // The ring closes over the last `lay` seconds before the shot; her hard turn takes it back. The shot comes on time.
-          if (t + 1e-9 >= a.due - lay) a.held = Math.max(0, Math.min(lay, a.held + (hard(on.key) && !(f.armed!.drilled && steadyTurn(on.key)) ? -dt * DUEL.spoil : dt)));
+          if (dazedOf(ctx, f.id)) a.held = 0;
+          else if (t + 1e-9 >= a.due - lay) a.held = Math.max(0, Math.min(lay, a.held + (hard(on.key) && !(f.armed!.drilled && steadyTurn(on.key)) ? -dt * DUEL.spoil : dt)));
           else a.held = 0;
           if (t + 1e-6 >= a.due) fire(f, a, on, t);
         }

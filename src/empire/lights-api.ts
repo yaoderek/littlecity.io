@@ -25,6 +25,7 @@ import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { Light, LightMask } from './light';
 import type { SeaLight } from './lights/sea/water';
+import type { GiftKind } from './lights/sea/gifts';
 import type { Sunk } from './lights/sea/state';
 import type { PowerId } from './lights/lighthouses/powers';
 import type { BoatStep } from './lights/sea/steps';
@@ -98,7 +99,8 @@ export interface MarketState {
 
 /** Stage 4: a ship of the player's (design 12). `route`: the friendly town she trades with. */
 /** (Sea 22) The pathfinder (an explorer, the widest lamp) and the frigate (a fighting ship) build in a yard too. */
-export type ShipKind = 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad';
+/** (Fighting 31) `GiftKind`: the wonders' ships (./lights/sea/gifts). */
+export type ShipKind = 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | GiftKind;
 export interface Ship {
   id: number;
   kind: ShipKind;
