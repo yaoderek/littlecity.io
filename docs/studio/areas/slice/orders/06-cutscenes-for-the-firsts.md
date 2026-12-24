@@ -94,3 +94,19 @@ crew on deck and is as deep after it, her air as it was. No film begins while a 
 **Checks.** Types and lint clean; 371 tests round what changed pass; Free digest unchanged; four starts, no page errors. Not run: the full suite, `every-scene`.
 **Shared files.** `src/app/{main,lights-main}.ts`, `src/ui/lights/firelight.ts`, `sea/boatyard/submersible/dive.show.ts`, `fighting/{duel/duel,fleet/fleet}.show.ts`,
 `fighting/town-attack/{town-attack.show,fogbank}.ts`, `fighting/town-attack/acting.ts` (new).
+
+### Without the paper (2026-12-24, paused part way)
+Derek: "a natural transition from the gameplay into the scene and seamless out as well". The paper is gone from all seventeen. **`film-colossus` and
+`film-kraken` fly in and out** (`flows: true`, `films/flight.ts`); the other fifteen pass through warm cloud until they are converted.
+
+**How.** Her helm's eye and the film's are both live and the move is the share between them; the world slows as the view leaves and gathers way as it lands
+(`filmPace`). A shot is reached by one travelling move (`into`), so neither film has a cut. What still shows as she lands goes by itself (`leave`, `after`).
+Seen again: cloud. Less motion: a cross-fade. Any key now skips at a helm (the helm's own keys used to take it); a sailing key held still sails her.
+
+**Measured.** Both films, whole and skipped: the eye leaves and lands within one frame's sailing of play's (0.04 to 0.09 columns; 0.5 after a skip from the
+Colossus's face, before such skips were given up to 0.75 s: not measured since). In 1.4 to 1.5 s, out 1.15 s. Built game, 2560x1440, each move: no frame
+over 20 ms. Types, lint, 160 tests near it, Free digest, four starts: clean.
+
+**Left.** (1) The storm's shade lies over the cloud and flickers grey as its shots are tried under it (`films.show.ts` `laid`, `overlay.ts`). (2) The fifteen:
+`flows`, `into`, and nothing popping in or out in view; the raid from the town and under 7 s in all (its test went with the paper, write it again). (3) The
+test of first and last cameras for every film, at helm and in town. (4) Strips of storm and raid. (5) The report to the director: not sent.

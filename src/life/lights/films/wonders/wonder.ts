@@ -97,11 +97,14 @@ export interface WonderFilm {
   seconds: number;
   named: number;
   still: number;
-  shots(s: Sight): readonly Shot[];
+  /** The view flies into it and home (../film.ts). */
+  flows?: true;
+  /** `her`: where she lies. */
+  shots(s: Sight, her: { readonly x: number; readonly z: number }): readonly Shot[];
   plays(k: FilmKit, s: Sight): WonderPlay;
 }
 
-/** Seconds behind the paper for it to come up out of the mist (its near view is made as the eye is set down by it). */
+/** Seconds under the cloud for it to come up out of the mist (its near view is made as the eye is set down by it). */
 const RISES = 0.25;
 /** Its near view is built while she sails up to it, a little a frame, and its film waits for that: no longer than this (ms). */
 const BUILT_BY = 24000;
@@ -128,6 +131,7 @@ export function defineWonder(d: WonderFilm): Film {
     named: d.named,
     still: d.still,
     sided: false,
+    ...(d.flows ? { flows: true as const } : {}),
     titled: (k) => lighthouseName(k.empire as Empire, wonderLightId(d.of)),
     due(k) {
       const m = wonderMet(k.stage), b = k.voyage.boat;
@@ -149,7 +153,7 @@ export function defineWonder(d: WonderFilm): Film {
       return { x: at.x + fx * r, z: at.z + fz * r, heading: (at.heading + 180) % 360 };
     },
     shots(k, at) {
-      const [first, ...rest] = d.shots(sightOfWonder(d.of, at, herPlace(k.stage, k.voyage)));
+      const [first, ...rest] = d.shots(sightOfWonder(d.of, at, herPlace(k.stage, k.voyage)), herPlace(k.stage, k.voyage));
       // (Its first eye stands on whichever side of her has no land.)
       const over = (m: number): number => [first!.from, first!.to].filter((l) => {
         const e = eyeAt([{ till: 1, from: { ...l, eye: [l.eye[0] * m, l.eye[1], l.eye[2]] }, to: { ...l, eye: [l.eye[0] * m, l.eye[1], l.eye[2]] } }], 0, { ...at, side: 1 }, 1.6).eye;

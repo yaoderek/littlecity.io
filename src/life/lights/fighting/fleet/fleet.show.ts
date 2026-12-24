@@ -37,7 +37,7 @@ import type { ShapePlan } from '@/resolve/plan';
 import duel from '../duel/duel.rules';
 import { FIGHT_OVER } from '../duel/duel.show';
 import lines from './fleet.lines';
-import { filmLaid } from '@/life/lights/films/hold';
+import { filmShown } from '@/life/lights/films/hold';
 import { ARC } from '../blast/arc';
 import { PierHelms } from './pier-helm';
 import fleet, { type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView } from './fleet.rules';
@@ -229,14 +229,14 @@ const PARTS = /^harpooners-.*-(winch|rope\d)$/;
 const NO_MARKS: ReturnType<Fleet['inReach']> = [];
 /** A red ring under every foe in reach of a ship of hers; a bright one, breathing, under hers. */
 function drawReach(st: State, empire: Town, f: Fleet): void {
-  // (A film shows the sea without the marks of a fight on it.)
-  const near = filmLaid() ? NO_MARKS : f.inReach();
+  // (A film shows the sea without the marks of a fight on it: they draw in under the hulls as the view leaves, and out again as it lands.)
+  const gone = filmShown(), near = gone > 0.95 ? NO_MARKS : f.inReach();
   const longOf = new Map((contentOf(empire, gun)?.foes() ?? []).map((x) => [x.id, x.long ?? 3]));
   let ri = 0, hers = false;
   for (const r of near) {
     // (Fighting 18) Not under the kraken's arms and head: it has its own look and its own card. (Sea 36) Nor any beast of the sea, nor (Fighting 25) a wonder's own fight.
     if (BEASTS.test(r.foe) || r.foe.startsWith('fight-') || PARTS.test(r.foe)) continue;
-    const half = Math.max(r.r, (longOf.get(r.foe) ?? 3) / 2) + 0.8;
+    const half = (Math.max(r.r, (longOf.get(r.foe) ?? 3) / 2) + 0.8) * (1 - gone);
     if (r.hers) {
       hers = true;
       const h = (st.target ??= st.stage.spawnMesh(ringMesh(BRIGHT, 'target'), HIDDEN));

@@ -1686,7 +1686,7 @@ function frame(now: number): void {
   }
   census('cameras');
   // (Slice 06) A film holds the world: its rules, the sea and every ship stand still, and what it shows plays (src/life/lights/films).
-  const filmed = lightsRun !== null && L!.filmHolds(), lived = filmed ? 0 : real;
+  const filmed = lightsRun !== null && L!.filmHolds(), lived = filmed ? real * L!.filmPace() : real;
   lightsRun?.frame(lived * speed);
   census('rules');
   // Platform 10: never short. Every price was paid above; gold and Blocks are topped back up through the rules.

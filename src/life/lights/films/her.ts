@@ -16,6 +16,7 @@ import type { PoseName } from '@/parts/people/pose';
 import { WRECK_SCALE } from '@/parts/lights/landfall';
 import { hopeSpec } from '@/parts/lights/hope';
 import { hullShape } from '@/parts/actors/boats/hull';
+import { GUNNERS, gunnersAt } from '../sea/acts/gun.show';
 import { hullOf } from '../sea/boat.system';
 import { RIG } from '../sea/meshes';
 import { lookOf } from '../ships/director';
@@ -126,21 +127,50 @@ export function herShape(stage: LifeStage, v: Voyage): HerShape {
   };
 }
 
-/** Some of her crew, on her deck for as long as a film shows them (in place of her gunners: ./hold.ts). */
+/** Seconds they take to their places as a film begins, and back as it is left. */
+const TO_PLACE = 0.8, BACK = 0.5;
+/** Below her deck, where those who were not up yet come from (columns). */
+const BELOW = 0.6;
+
+/**
+ * Some of her crew, on her deck for as long as a film shows them (in place of her gunners: ./hold.ts). The two at her gun
+ * are the same two, and go from it to their places and back; the rest come up from below, and go down again.
+ */
 export class Crew {
   private t = 0;
-  private readonly who: { w: Walker; at: V3 }[];
+  private k = 0;
+  private away = false;
+  private readonly who: { w: Walker; at: V3; from: { x: number; y: number; z: number } | null; off: [number, number, number] | null }[];
   constructor(stage: LifeStage, spots: readonly V3[]) {
+    const guns = gunnersAt(stage).map((g) => ({ x: g.x, y: g.y, z: g.z }));
     setCrewActs(true);
-    this.who = spots.map((at, i) => ({ w: new Walker(stage, 0xf11a + i * 53, i + 31), at }));
+    this.who = spots.map((at, i) => {
+      const g = GUNNERS[i];
+      return { w: g ? new Walker(stage, g[0], g[1]) : new Walker(stage, 0xf11a + i * 53, i + 31), at, from: guns[i] ?? null, off: null };
+    });
+  }
+  /** They go back to what they were at. */
+  leave(): void {
+    this.away = true;
+  }
+  /** They are back. */
+  get gone(): boolean {
+    return this.away && this.k <= 0;
   }
   /** Each in its pose, turned to (x, z); cheering, they jump, and every other one turns round to the rest. */
   step(m: readonly number[] | null, poses: readonly PoseName[], x: number, z: number, dt: number): void {
     this.t += dt;
+    this.k = Math.max(0, Math.min(1, this.k + (this.away ? -dt / BACK : dt / TO_PLACE)));
     if (!m) return;
-    this.who.forEach(({ w, at: p }, i) => {
+    const off = 1 - this.k * this.k * (3 - 2 * this.k);
+    this.who.forEach((one, i) => {
+      const { w, at: p } = one;
       const at = { x: m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!, y: m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!, z: m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]! };
-      const pose = poses[i % poses.length]!, cheers = pose === 'cheer', u = (this.t * 1.55 + i * 0.41) % 1, up = cheers && u < 0.55;
+      const o = (one.off ??= one.from ? [one.from.x - at.x, one.from.y - at.y, one.from.z - at.z] : [0, -BELOW, 0]);
+      const there = off < 0.02, pose = there ? poses[i % poses.length]! : 'stand', cheers = pose === 'cheer', u = (this.t * 1.55 + i * 0.41) % 1, up = cheers && u < 0.55;
+      at.x += o[0] * off;
+      at.y += o[1] * off;
+      at.z += o[2] * off;
       w.still = up ? 'hop' : pose;
       w.lift = up ? 0.17 * Math.sin((u / 0.55) * Math.PI) : 0;
       w.at(at, Math.atan2(x - at.x, z - at.z) + (cheers && i % 2 === 0 ? 2.2 : 0));

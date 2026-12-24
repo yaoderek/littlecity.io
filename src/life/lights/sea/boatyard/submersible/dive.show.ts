@@ -9,7 +9,7 @@ import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { hitAt, splashAt } from '@/life/lights/fighting/blast/hit';
-import { filmLaid } from '@/life/lights/films/hold';
+import { filmShown } from '@/life/lights/films/hold';
 import { setDive } from '@/life/lights/ships/boats/motion';
 import { place } from '@/life/motion/pose';
 import { Fx } from '../../acts/gun.show';
@@ -24,7 +24,6 @@ interface State {
   stage: LifeStage;
   fx: Fx;
   k: number;
-  filmed: boolean;
   id: number | null;
   /** Her hull, her lights, her eye's beam, her screw through the water and her periscope over it, or null: she has never been down. */
   shape: { hull: InstanceHandle; lights: InstanceHandle; beam: InstanceHandle; screw: InstanceHandle; scope: InstanceHandle } | null;
@@ -39,21 +38,17 @@ interface State {
 export default defineSystem<State>({
   id: 'lights.sea.dive',
   order: 46,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), k: 0, filmed: false, id: null, shape: null, bubbles: 0, turn: 0, n: 0, m: [...HIDDEN], seen: new WeakSet(), blown: new WeakSet() }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), k: 0, id: null, shape: null, bubbles: 0, turn: 0, n: 0, m: [...HIDDEN], seen: new WeakSet(), blown: new WeakSet() }),
   update(st, dt) {
     st.fx.step(dt);
     const e = empireOf(st.stage), d = e ? contentOf(e, dive) : null, v = seaOf(st.stage)?.voyage;
     if (!e || !d) return;
     const ship = d.has ? (v?.craft.ship ?? null) : null;
     if (ship !== null) st.id = ship;
-    // (Slice 06: a film shows her up, her crew on her deck, and after it she is as deep as she was: both behind its paper.
+    // (Slice 06: a film shows her up, her crew on her deck, and after it she is as deep as she was: she comes up as the view leaves and goes down again as it lands.
     // Her rules never hear of it: she is under all the while, her air as it was.)
-    const filmed = filmLaid(), want = d.down && !filmed ? 1 : 0;
-    if (st.filmed !== filmed) {
-      st.filmed = filmed;
-      st.k = want;
-      if (st.id !== null) setDive(st.stage, st.id, want);
-    } else if (st.k !== want) {
+    const want = d.down && filmShown() <= 0 ? 1 : 0;
+    if (st.k !== want) {
       st.k = Math.max(0, Math.min(1, st.k + Math.sign(want - st.k) * dt * 1.3));
       if (st.id !== null) setDive(st.stage, st.id, st.k * st.k * (3 - 2 * st.k));
     }
