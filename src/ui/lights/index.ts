@@ -69,6 +69,8 @@ import { fleetOf } from '@/life/lights/ships/fleet.system';
 import { REALM_ID, realmStep } from './guide/realm-todo';
 import { createCharterUi, type CharterUi } from './works/charter-ui';
 import { createGreatUi, type GreatUi } from './works/great-ui';
+import { createAttackAlert, type AttackAlert } from './works/attack-alert';
+import { automendRow, createMendingUi, type MendingUi } from './works/mending-ui';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
@@ -327,12 +329,13 @@ export function createLightsUi(o: {
           track,
         })
       : null;
+  let attack: AttackAlert | null = null;
   const raid: RaidUi | null = createRaidUi({ empire, towns: () => o.host.towns?.list ?? [], place: () => (view ? (raidPlaceOf(view.stage)?.off ?? null) : null), line: (text) => count.line(text) });
   // (Fighting 26b) A raid out of the view: the red marker at the screen's edge; a click takes the view there.
   const raidMark: RaidMark | null = view
     ? createRaidMark(
         () => {
-          const at = raidPlaceOf(view.stage)?.at;
+          const at = raidPlaceOf(view.stage)?.at ?? attack?.at();
           const cam = guideCamera?.pose();
           if (!at || !cam) return;
           leaveJob();
@@ -343,7 +346,7 @@ export function createLightsUi(o: {
     : null;
   const raidFrame = (map: boolean): void => {
     if (!raidMark || !view) return;
-    const place = map ? null : (raidPlaceOf(view.stage)?.at ?? null);
+    const place = map ? null : (raidPlaceOf(view.stage)?.at ?? attack?.at() ?? null);
     const w = view.canvas?.clientWidth ?? window.innerWidth, h = view.canvas?.clientHeight ?? window.innerHeight;
     if (!place) return raidMark.frame(null, w, h);
     const p: [number, number, number] = [place.x, 1, place.z];
@@ -422,7 +425,8 @@ export function createLightsUi(o: {
   const heldWas = new Map<string, number>();
   const quietHand = false;
 
-  const gold = createGoldCard(empire);
+  // (Fighting 30: Automend is bought and switched there.)
+  const gold = createGoldCard(empire, () => automendRow(empire(), { short: () => count.bump(false), track }));
   const playable = (n: number): boolean => chapterPlayable(n, { finds: !!o.host.finds, ...(o.host.chaptersReady !== undefined ? { ready: o.host.chaptersReady } : {}) });
   // (Sea 16c) The guide's one camera hook: the view's turn and tilt, and a smooth turn to look at a place (as Escape
   // glides home), let go the moment the player moves the view herself.
@@ -679,6 +683,23 @@ export function createLightsUi(o: {
     : null;
   // (Home 18) Word of a raider on her routes (./works/route-alert.ts).
   const alert: RouteAlert | null = view?.setCamera ? createRouteAlert({ empire, look: (x, z) => glide(x, z, 3) }) : null;
+  // (Fighting 30) Word of an attack on her town, and what it broke, to be mended.
+  attack = view ? createAttackAlert({ empire, stage: view.stage, look: (x, z) => glide(x, z, 1.4) }) : null;
+  const mending: MendingUi | null = view
+    ? createMendingUi({ empire, stage: view.stage, worldToScreen: (p) => view.worldToScreen(p), say: (text) => count.line(text), shortGold: () => count.bump(false), paid: () => (shownBlocks.catchUp(empire().blocks), (dirty = true)), track })
+    : null;
+  if (mending) offs.push(() => mending.dispose());
+  /** (Fighting 30) No attack sets out while she reads a card (looked at now and then). */
+  let cardsIn = 0, reading = false;
+  const holdCards = (): void => {
+    if (!root || ++cardsIn < KEYS_EVERY) return;
+    cardsIn = 0;
+    let open = false;
+    for (const c of root.getElementsByClassName('lc-lights-card')) open ||= shows(c as HTMLElement);
+    if (open === reading) return;
+    reading = open;
+    empire().holdRaids('card', open);
+  };
   const toggle = (c: Card): void => {
     if (c.isOpen) return void c.close();
     only(c);
@@ -904,6 +925,8 @@ export function createLightsUi(o: {
       if (great) r.append(great.el);
       if (charter) r.append(charter.el);
       if (alert) r.append(alert.el);
+      if (attack) r.append(attack.el);
+      if (mending) r.append(mending.el, mending.bar);
       if (fire) r.append(fire.el);
       if (felling) r.append(felling.el);
       if (pencil) r.append(pencil.el);
@@ -1071,7 +1094,10 @@ export function createLightsUi(o: {
       market?.frame({ map, free: !pieceHeld() });
       great?.frame({ map, free: !pieceHeld() });
       charter?.frame({ map, free: !pieceHeld() });
-      alert?.frame({ hidden: false });
+      attack?.frame();
+      mending?.frame({ map });
+      alert?.frame({ hidden: attack?.at() != null });
+      holdCards();
       // Stage 3: Mend's price by the pointer while Mend is in hand (not on the map).
       mend?.frame(!map && !!tray && !tray.state.idle && tray.state.item === 'mend');
       // Stage 3: the last of a power spent: the tool is put down (its price shows on the tray again).

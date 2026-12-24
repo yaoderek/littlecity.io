@@ -20,5 +20,5 @@ export default defineScene({
     tellSea(st);
     return { x: shore.x + 0.5, z: shore.z + 0.5, zoom: 1.2 };
   },
-  up: ({ lights }) => comes(lights, 'siege', 12),
+  up: ({ lights }) => comes(lights, 'siege', 6),
 });

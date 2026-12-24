@@ -3,7 +3,8 @@
 
 // eslint-disable-next-line no-restricted-imports -- a scene is shell code; the Stage is a type only
 import type { Stage } from '@/app/lights-ready';
-import { columnIndex } from '@/core/grid';
+import { columnIndex, keyX, keyZ, type CellKey } from '@/core/grid';
+import { packRuin } from '@/world/damage';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire } from '@/empire/lights-api';
 import { skyAt } from '@/empire/lights/sky';
@@ -47,9 +48,27 @@ export function comes(lights: Empire | null | undefined, kind: AttackKind, lead:
   if (!api || typeof requestAnimationFrame !== 'function') return;
   const from = performance.now();
   const ask = (): void => {
-    if (api.come(kind, lead) || performance.now() - from > 30_000) return;
+    if (api.come(kind, lead, 3) || performance.now() - from > 30_000) return;
     requestAnimationFrame(ask);
   };
   ask();
 }
 
+/** `n` of her places broken, what earns first (WRITTEN: as an attack leaves them: src/world/damage.ts stage 2, nothing gone). */
+export function breakSome(st: Stage, n: number): void {
+  st.look();
+  st.tick(1);
+  const { shape } = st.look();
+  const broken = new Set<number>();
+  for (const p of [...st.e.producers()].sort((a, b) => b.rate - a.rate)) {
+    if (broken.size >= n) break;
+    if (p.kind === 'route' || Math.hypot(keyX(p.at) - st.fire.x, keyZ(p.at) - st.fire.z) > 40) continue;
+    const id = shape.structureAt.get(p.at) ?? shape.structureAt.get(Number(p.key.split('@')[1]) as CellKey);
+    const cells = id === undefined ? undefined : shape.structures.get(id)?.cells;
+    if (id === undefined || !cells || broken.has(id)) continue;
+    broken.add(id);
+    for (const cell of cells) st.b.edit({ type: 'setRuin', cell, ruin: packRuin({ stage: 2, cause: 'blast' }) });
+  }
+  st.look();
+  st.tick(1);
+}

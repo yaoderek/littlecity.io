@@ -78,6 +78,7 @@ import krakenRules from '@/life/lights/fighting/kraken/kraken.rules';
 import targetLines from '@/life/lights/fighting/target/target.lines';
 import duelLines from '@/life/lights/fighting/duel/duel.lines';
 import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rules';
+import townAttack from '@/life/lights/fighting/town-attack/town-attack.rules';
 import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
@@ -190,7 +191,7 @@ export interface Sea {
 /** The keys line (order 10): said once a session, till she has been this many seconds under way (faster than `way` columns a second). */
 const KEYS = { seconds: 10, way: 0.3 } as const;
 /** (Lighthouses 10) Travel between lit lights: not to one within `near` columns; an armed foe within `fight` is a fight; her ships lie `astern` apart behind her. */
-const TRAVEL = { near: 14, fight: 26, astern: 6 } as const;
+const TRAVEL = { near: 14, home: 45, fight: 26, astern: 6 } as const;
 /** (Look 04) A passing line at the helm on a phone has at most this many words (what a tap asked for may have more). */
 const TOUCH_WORDS = 5;
 /** What this session has seen of the keys line (the page's own: a new sea in the same page does not say it again). */
@@ -988,13 +989,32 @@ export function startSea(host: SeaHost): Sea {
     const l = empire.lightPower('travel') === null ? undefined : empire.lighthouses().find((q) => q.id === id && q.state === 'lit');
     const b = voyage.boat;
     if (!l || !voyage.repaired || voyage.launching || voyage.craft.kind === 'dinghy' || hyp(l.off.x - b.x, l.off.z - b.z) < TRAVEL.near) return null;
-    const near = (f: { x: number; z: number }): boolean => hyp(f.x - b.x, f.z - b.z) <= TRAVEL.fight;
-    if ((contentOf(empire, duel)?.rings().length ?? 0) > 0 || empire.foes().some((f) => f.afloat && f.armed && f.taken < f.hits && f.town === undefined && near(f) && host.field.seen(Math.floor(f.x), Math.floor(f.z)))) return 'fight';
+    if (inFight()) return 'fight';
     if (!go) return 'ok';
+    return arrive({ x: l.off.x + 0.5, z: l.off.z + 0.5, heading: headingOf(l.x - l.off.x, l.z - l.off.z) }) ? 'ok' : null;
+  };
+  /** (Fighting 30) Her town attacked: home at once, on open water off it, her bow to them. */
+  show.home = (go) => {
+    const api = contentOf(empire, townAttack), a = api?.now, to = api?.haven, b = voyage.boat;
+    if (!a || !to || !voyage.repaired || voyage.launching || voyage.craft.kind === 'dinghy' || hyp(to.x - b.x, to.z - b.z) < TRAVEL.home) return null;
+    if (inFight()) return 'fight';
+    if (!go) return 'ok';
+    const foe = a.ships.find((s) => s.mode !== 'sunk') ?? a.ships[0]!;
+    return arrive({ x: to.x, z: to.z, heading: headingOf(foe.x - to.x, foe.z - to.z) }) ? 'ok' : null;
+  };
+  /** A foe near her, or one laying its guns on her: no going anywhere at once. */
+  const inFight = (): boolean => {
+    const b = voyage.boat;
+    const near = (f: { x: number; z: number }): boolean => hyp(f.x - b.x, f.z - b.z) <= TRAVEL.fight;
+    return (contentOf(empire, duel)?.rings().length ?? 0) > 0 || empire.foes().some((f) => f.afloat && f.armed && f.taken < f.hits && f.town === undefined && near(f) && host.field.seen(Math.floor(f.x), Math.floor(f.z)));
+  };
+  /** At once there at her helm, her ships in her line astern. */
+  const arrive = (to: { x: number; z: number; heading: number }): boolean => {
+    const b = voyage.boat;
     const fleet = contentOf(empire, fleetRules);
     const mates = (fleet?.ships() ?? []).filter((q) => q.following && !q.helm);
-    if (host.jobs.frame.active !== 'helm' && !takeHelm()) return null;
-    if (!voyage.travel({ x: l.off.x + 0.5, z: l.off.z + 0.5, heading: headingOf(l.x - l.off.x, l.z - l.off.z) })) return null;
+    if (host.jobs.frame.active !== 'helm' && !takeHelm()) return false;
+    if (!voyage.travel(to)) return false;
     // Her ships in her line, each on open water astern of the one before.
     const [ax, az] = directionOf(b.heading);
     mates.forEach((m, i) => {
@@ -1003,7 +1023,7 @@ export function startSea(host: SeaHost): Sea {
       if (at) fleet!.lay(m.ship, at.x, at.z, at.heading);
     });
     keepNow();
-    return 'ok';
+    return true;
   };
 
   // ── the layer: bubbles and names ──

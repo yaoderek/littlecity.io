@@ -8,7 +8,7 @@ import { comes, guarded, tillNight } from './scenes';
 export default defineScene({
   id: 'town-night-raid',
   name: 'A night raid out of the fog',
-  sees: 'At night: a bank of fog off the harbour with red lanterns in it. Black sloops come out of it after eight seconds and throw fire at the town. A Tower and a Cannon answer; what burns is a blackened ruin to mend.',
+  sees: 'At night: a bank of fog off the harbour with red lanterns in it. Black sloops come out of it after a few seconds and throw fire at the town. A Tower and a Cannon answer; what burns is a blackened ruin to mend.',
   from: 'shipyard-town',
   make({ st, state }) {
     launchAll(st, state, ['cog']);
@@ -18,5 +18,5 @@ export default defineScene({
     tellSea(st);
     return { x: shore.x + 0.5, z: shore.z + 0.5, zoom: 1.35 };
   },
-  up: ({ lights }) => comes(lights, 'night', 8),
+  up: ({ lights }) => comes(lights, 'night', 5),
 });

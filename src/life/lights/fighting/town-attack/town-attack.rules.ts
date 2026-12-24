@@ -23,7 +23,7 @@
 import type { CellKey } from '@/core/grid';
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
-import { atHelmOf, type FoeClaim } from '@/empire/lights/fighting/foes';
+import { atHelmOf, craftKey, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { claimSeaAttacks } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import { headingOf } from '@/empire/voyage/sailing';
@@ -36,8 +36,8 @@ export type AttackerKind = 'brig' | 'sloop' | 'great';
 
 /** Their ships: hull (columns), hits, pace, a shot every `reload` seconds, how often it hits what it is laid on, shots carried. */
 export const SHIPS = {
-  brig: { long: 4.8, beam: 1.5, hits: 7, pace: 1.5, turn: 40, reload: 6.5, hit: 0.5, shots: 11, balls: 1 },
-  sloop: { long: 4, beam: 1.2, hits: 4, pace: 1.9, turn: 60, reload: 7, hit: 0.55, shots: 8, balls: 1 },
+  brig: { long: 4.8, beam: 1.5, hits: 7, pace: 1.8, turn: 40, reload: 6.5, hit: 0.5, shots: 11, balls: 1 },
+  sloop: { long: 4, beam: 1.2, hits: 4, pace: 2.2, turn: 60, reload: 7, hit: 0.55, shots: 8, balls: 1 },
   great: { long: 8.6, beam: 2.8, hits: 26, pace: 1.1, turn: 24, reload: 5, hit: 0.5, shots: 22, balls: 2 },
 } as const satisfies Record<AttackerKind, object>;
 
@@ -54,7 +54,7 @@ export const ATTACK = {
   lead: { shelling: { home: 32, away: 120 }, night: { home: 12, away: 100 }, siege: { home: 50, away: 150 } },
   watch: 14,
   /** Columns their guns reach. */
-  reach: 16,
+  reach: 18,
   /** Hits that break a building, and a wall. */
   breaks: 3,
   wall: 4,
@@ -76,9 +76,9 @@ export const ATTACK = {
 
 /** What the town fires back with by itself: reach, seconds a shot, how often it hits. */
 export const GUNS: Record<GunKind, { reach: number; reload: number; hit: number }> = {
-  cannon: { reach: 18, reload: 3.6, hit: 0.5 },
-  tower: { reach: 17, reload: 4.5, hit: 0.35 },
-  keep: { reach: 18, reload: 4, hit: 0.45 },
+  cannon: { reach: 21, reload: 3.4, hit: 0.56 },
+  tower: { reach: 20, reload: 4.2, hit: 0.44 },
+  keep: { reach: 21, reload: 4, hit: 0.5 },
 };
 
 export type AttackerMode = 'waits' | 'comes' | 'fires' | 'leaves' | 'sunk';
@@ -165,10 +165,12 @@ export interface TownAttack {
   readonly ended: number;
   /** The middle of her town, while one is on. */
   readonly town: { x: number; z: number } | null;
+  /** Open water off her town, clear of them, where she comes in when she is called home; null: none on. */
+  readonly haven: Station | null;
   /** The next is of this kind (a scene); saved till it comes. */
   next(kind: AttackKind): void;
-  /** One now (scenes, tests), in `lead` seconds. */
-  come(kind: AttackKind, lead?: number): boolean;
+  /** One now (scenes, tests), in `lead` seconds; `had`: as though so many had come before. */
+  come(kind: AttackKind, lead?: number, had?: number): boolean;
   /** A Cannon in her own hand: it fires for her, not by itself. */
   hand(gun: CellKey | null): void;
   /** Her ball from a town's Cannon came down on one of them. */
@@ -220,11 +222,15 @@ export default defineRules<TownAttackBag, TownAttack>({
     const list = (): readonly FoeClaim[] => {
       if (!a) return NONE;
       let same = 0;
+      // They fire on her only at a helm in their reach, and on no other ship of hers: those that lie in harbour fight for the
+      // town, and none is ever lost there.
+      const her = atHelmOf(ctx), hers = her ? craftKey(her.craft ?? { kind: 'first', ship: null }) : null;
       for (const s of a.ships) {
         if (!afloat(s)) continue;
         const was = claims.get(s.id);
-        if (was) Object.assign(was, { x: s.x, z: s.z, heading: s.heading, taken: s.taken });
-        else claims.set(s.id, { id: s.id, x: s.x, z: s.z, heading: s.heading, r: SHIPS[s.kind].beam * 0.8, long: SHIPS[s.kind].long, beam: SHIPS[s.kind].beam, hits: s.hits, taken: s.taken, afloat: true, armed: ARMS[s.kind], moves: 'drift' });
+        const armed = her && hyp(her.x - s.x, her.z - s.z) < ARMS[s.kind].reach ? ARMS[s.kind] : null;
+        if (was) Object.assign(was, { x: s.x, z: s.z, heading: s.heading, taken: s.taken, armed, prefer: hers });
+        else claims.set(s.id, { id: s.id, x: s.x, z: s.z, heading: s.heading, r: SHIPS[s.kind].beam * 0.8, long: SHIPS[s.kind].long, beam: SHIPS[s.kind].beam, hits: s.hits, taken: s.taken, afloat: true, armed, prefer: hers, moves: 'drift' });
         same++;
       }
       if (same !== listed.length || claims.size !== same) {
@@ -506,11 +512,15 @@ export default defineRules<TownAttackBag, TownAttack>({
       get town() {
         return town?.at ?? null;
       },
+      get haven() {
+        return a ? (spots.find((q) => !a!.ships.some((s) => afloat(s) && s.at === q)) ?? null) : null;
+      },
       next(kind) {
         bag.next = kind;
       },
-      come(kind, lead) {
+      come(kind, lead, had = 0) {
         if (a || ctx.s.raid.under) return false;
+        bag.n = Math.max(bag.n, had);
         const id = ctx.s.raid.nextId;
         if (!launch(id, kind, false, lead)) return false;
         ctx.s.raid.nextId++;

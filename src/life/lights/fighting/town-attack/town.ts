@@ -138,7 +138,7 @@ export interface Station {
 }
 
 /** Columns off the nearest building a ship lies; the way out to sea it is looked for along; and between two ships. */
-export const LIE = { near: 8, far: 13, lane: 46, least: 16, apart: 6 } as const;
+export const LIE = { near: 11, far: 15, lane: 46, least: 16, apart: 6 } as const;
 
 /** They come at the harbour front where her guns stand, not round the back: guns within this many columns of a station count for it. */
 const GUNNED = 15;

@@ -96,7 +96,7 @@ function hear(st: State, a: Readonly<Attack>, dt: number): void {
     const off = a.ships.find((s) => s.mode === 'leaves');
     if (!st.turned && off && a.wave >= a.waves) {
       st.turned = true;
-      raidsOf(st.stage).emit({ type: 'horn', x: off.x, z: off.z });
+      raidsOf(st.stage).emit({ type: 'horn', x: off.x, z: off.z, long: true });
     }
     return;
   }
