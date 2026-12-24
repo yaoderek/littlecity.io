@@ -74,3 +74,14 @@ not timed. Built on `6adfb196c`; `lights/main` has moved since, and `src/render/
   meshes, seen a quarter of a second).
 - **Shared files changed**: `src/life/lights/sound/facts.ts` (a new `patter` beside `rain`), `src/life/lights/sound/sound.show.ts` (the rain
   loop follows it), `src/render/rain-sheets.ts` (`sheetNear`).
+
+## Result 41c: the white slivers on the water
+- **What drew them**: the rough water's whitecaps (`seaWild`, `src/render/shaders/page-ground.ts`): one solid stroke along each crest, up to
+  four columns long, pointed at both ends, lying across the wind. Compiled only into the Empire's sea.
+- **Now**: spindrift. Fine broken streaks, a third of a column to under two long, half see-through, run off the crests the wind's way (in a
+  storm, the way its sheets glide), drift with it and come and go each at its own time. In a storm they are faint, the rain saying the
+  rest; in rough water without rain they are what shows the wind.
+- **Looked at**: storm and rough-sea; at rest and at the horizon also six frames in a row each in the storm. Pictures (`../pictures/`):
+  `41c-spindrift-rest.jpg`, `41c-spindrift-horizon.jpg` (storm), `41c-spindrift-rough-sea.jpg` (no rain, at rest).
+- **Cost** at 2560x1440, old and new switched in one running page: 10.68 and 10.71 ms, no difference to speak of.
+- **Checks**: types, lint, 22 targeted tests, the Free digest `a3a8703f...`, `tools/starts.mjs` with no page errors.
