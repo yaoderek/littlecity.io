@@ -436,25 +436,40 @@ vec4 pageGround(vec2 uv, bool hidden){
   vec2 f = st - vec2(b);
   vec4 sum = vec4(0.0);
   vec3 tone = vec3(0.0);
-  float sea = 0.0, grass = 0.0, best = 0.0;
+  float sea = 0.0, grass = 0.0;
   ivec2 at = b;
   bool land = false;
   gFine = uOut.x / float(size.x) / 0.92;
   gLine = max(gFine, 0.7);
-  for (int i = 0; i < 4; i++) {
-    ivec2 o = ivec2(i & 1, i >> 1);
-    float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
-    if (w <= 0.001) continue;
-    ivec2 q = clamp(b + o, ivec2(0), size - 1);
-    vec4 c = texelFetch(tColor, q, 0);
-    int kind = int(c.a * 255.0 + 0.5);
-    if (kind == ${PAGE_SEA}) sea += w;
-    else if (kind == ${PAGE_GRASS} || kind == ${PAGE_LAWN}) {
-      grass += w;
-      tone += c.rgb * w;
-      if (w > best) { best = w; at = q; land = kind == ${PAGE_GRASS}; }
+  // One look at the four together settles most pixels: none of them marked (their alphas nothing), or all of them open
+  // sea (the least mark, and it leaves no colour: nothing else drawn is wholly black).
+  vec4 four = texture(tColor, uv);
+  if (four.a <= 0.0) return four;
+  if (four.a < 1.5 / 255.0 && four.r + four.g + four.b <= 0.0) sea = 1.0;
+  else {
+    // The rest read in one go, with no loop and no branch for each: the reading was dearer than the water's shading.
+    vec4 w = vec4(1.0 - f.x, f.x, 1.0 - f.x, f.x) * vec4(1.0 - f.y, 1.0 - f.y, f.y, f.y);
+    w *= step(0.0011, w);
+    ivec2 q0 = clamp(b, ivec2(0), size - 1), q3 = clamp(b + 1, ivec2(0), size - 1), q1 = ivec2(q3.x, q0.y), q2 = ivec2(q0.x, q3.y);
+    vec4 c0 = texelFetch(tColor, q0, 0), c1 = texelFetch(tColor, q1, 0), c2 = texelFetch(tColor, q2, 0), c3 = texelFetch(tColor, q3, 0);
+    vec4 kind = floor(vec4(c0.a, c1.a, c2.a, c3.a) * 255.0 + 0.5);
+    vec4 isSea = vec4(equal(kind, vec4(${PAGE_SEA}.0))) * w;
+    vec4 isGrass = (vec4(equal(kind, vec4(${PAGE_GRASS}.0))) + vec4(equal(kind, vec4(${PAGE_LAWN}.0)))) * w;
+    vec4 own = w - isSea - isGrass;
+    sea = dot(isSea, vec4(1.0));
+    grass = dot(isGrass, vec4(1.0));
+    sum = c0 * own.x + c1 * own.y + c2 * own.z + c3 * own.w;
+    if (grass > 0.0) {
+      tone = c0.rgb * isGrass.x + c1.rgb * isGrass.y + c2.rgb * isGrass.z + c3.rgb * isGrass.w;
+      float best = max(max(isGrass.x, isGrass.y), max(isGrass.z, isGrass.w)), its = kind.x;
+      at = q0;
+      if (isGrass.x < best) {
+        if (isGrass.y == best) { at = q1; its = kind.y; }
+        else if (isGrass.z == best) { at = q2; its = kind.z; }
+        else { at = q3; its = kind.w; }
+      }
+      land = its == ${PAGE_GRASS}.0;
     }
-    else sum += c * w;
   }
   if (sea + grass <= 0.0) return sum;
   vec2 ndc = uv * 2.0 - 1.0;
