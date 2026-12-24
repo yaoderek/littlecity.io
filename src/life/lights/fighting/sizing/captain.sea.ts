@@ -5,8 +5,8 @@
 //   careless   sails straight at the nearest and stops there to shoot it out, shooting where it is and not where it goes
 //   spinner    holds D down all the fight (her gun aims all round), leading her shots: the lazy way round a ring
 //   plain      circles at a gun's length, leading her shots; never answers a ring
-//   good       keeps her side to them just inside her own reach, leads her shots, picks out the one most hurt for all her
-//              ships (T), turns hard across a ring as it closes and straightens up again; alone and badly hurt she runs
+//   good       keeps her side to them just inside her own reach, leads her shots, keeps beside her fleet and picks out the one
+//              most hurt for all of it (T), turns hard across a ring as it closes and straightens up again; alone and badly hurt she runs
 import { createEmpire } from '@/empire/lights/empire';
 import { foesOf, shipsSeen, tellHer, type Foe } from '@/empire/lights/fighting/foes';
 import { hullWhat, tellHulls } from '@/empire/lights/fighting/hulls';
@@ -18,6 +18,7 @@ import { craftUpKey, type Levels } from '@/empire/lights/sea/upgrades';
 import { drawnHullOf, hullOf, stepBoat, type Boat, type HullBox } from '@/empire/voyage/sailing';
 import gun from '../../sea/acts/gun.rules';
 import duel, { boxOfFoe, boxOfShip } from '../duel/duel.rules';
+import { fleetStrength } from '../kraken/fair';
 import fleet from '../fleet/fleet.rules';
 import wreckage from '../wreckage/wreckage.rules';
 
@@ -43,7 +44,7 @@ export interface FightDef {
   name: string;
   rules: ContentRules[];
   /** Lays the foes ahead of her (she lies at SEA, her bow north, toward smaller z). */
-  lay(e: ReturnType<typeof createEmpire>): void;
+  lay(e: ReturnType<typeof createEmpire>, strength: number): void;
   /** The ids of its ships still in the fight (beaten, sunk or gone home: not among them). */
   left(e: ReturnType<typeof createEmpire>, ctx: Ctx): string[];
   seconds?: number;
@@ -93,7 +94,7 @@ export function captainSea(def: FightDef, hers: Hers, seed: number) {
     return out;
   };
   tellHulls(ctx!, hulls);
-  def.lay(e);
+  def.lay(e, fleetStrength(hers.ships.map((kind) => ({ kind, levels: hers.up }))) + (hers.ships.includes('first') ? 0 : 1));
   const helm = { steer: 0, throttle: 0 };
   const steps = (each: () => void): void => {
     each();
@@ -196,6 +197,12 @@ export function sail(s: CaptainSea, who: Captain, m: Mind, left: readonly Foe[])
       // Away from all of them together.
       const c = left.reduce((p, f) => ({ x: p.x + (b.x - f.x) / Math.max(1, by(f)) ** 2, z: p.z + (b.z - f.z) / Math.max(1, by(f)) ** 2 }), { x: 0, z: 0 });
       want = headingTo(c.x, c.z);
+    }
+    // With a fleet she fights beside it: never strung out ahead of her own guns.
+    const mates = shipsSeen(s.ctx).filter((o) => !o.helm && !s.du.hull(o.craft).sunk);
+    if (mates.length) {
+      const cx = mates.reduce((p, o) => p + o.x, 0) / mates.length, cz = mates.reduce((p, o) => p + o.z, 0) / mates.length;
+      if (Math.hypot(cx - b.x, cz - b.z) > 9) want = headingTo(cx - b.x, cz - b.z);
     }
     // A ring about to fire on her: a hard turn across it, the way her helm is over already, held till it is fired.
     const mine = s.du.rings().filter((r) => r.closing && r.in < 1.1 && r.craft === craftKeyOf(s));

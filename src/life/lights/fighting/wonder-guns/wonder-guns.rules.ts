@@ -33,7 +33,7 @@
 // crumbles the masonry but leaves the gun and the storey it stands on; her own ball that comes down on the tower by an
 // armoured gun is that chip too (`shield`, asked by ../blast/blast.show.ts), never a blast at the gun. The strike
 // that spends its armour is a blast at the cannon itself (ARMOUR.last), strong enough for that gun alone. A near one-gun tower is quick (ARMOUR.near); the far
-// towers take longer the further they stand from her home corner (`armourOf`). Wonders' and places' guns as before.
+// towers take longer the further they stand from her home corner (`armourOf`). Places' guns as before; (Fighting 29) a wonder's have WGUN.wonderArmour.
 //
 // (World 13) The Iron City's slot is split into three boxes by where each cannon stands (../iron-city/iron-guns.ts: its
 // gate towers', its outer wall's, its inner ring's, the last the wonder's own id, so its light and its conquest wait for
@@ -74,6 +74,14 @@ export const WGUN = {
   lay: 2.4,
   wait: 4,
   reload: 6,
+  /**
+   * (Fighting 29) A far lookout's guns (two or more): four balls a shot by a drilled crew's line, one gun after the other
+   * and never both at once. (The near towers' one gun, and the outposts', as above.)
+   */
+  far: { reach: 18, lay: 2, wait: 4, reload: 4, volley: 4, drilled: true } as FoeArms,
+  /** (Fighting 29) A guarded wonder's guns: two balls a shot, a drilled crew, and strikes each takes before the one that brings it down. */
+  wonder: { reach: 18, lay: 2.4, wait: 5, reload: 5, volley: 2, drilled: true } as FoeArms,
+  wonderArmour: 10,
   /** Its hull as a foe (columns): small, a tower's. */
   r: 0.6,
   /** Seconds of play between looks for a wonder's guns while none is found (the wonder not yet in the world). */
@@ -87,12 +95,12 @@ export const WGUN = {
 /**
  * (Fighting 16) A lookout gun's armour: strikes before the one that brings it down, a near one-gun tower's and the far
  * towers' (from `far.from` strikes at `far.at` columns from her home corner, `far.step` more each `far.per` columns,
- * to `far.most`: tuned by play, a far two-gun tower held 30 to 60 s against three upgraded ships); a chip's power (the blast's own is SHOT.power, 1.5), how far before the gun and how many cells under its
+ * to `far.most`: tuned by play, a far two-gun tower holds about 50 s against three upgraded ships and costs or cripples one (Fighting 29)); a chip's power (the blast's own is SHOT.power, 1.5), how far before the gun and how many cells under its
  * muzzle it falls; and how near a gun her own ball must come down to be a chip.
  */
 export const ARMOUR = {
   near: 2,
-  far: { from: 30, at: 550, per: 70, step: 5, most: 60 },
+  far: { from: 95, at: 550, per: 70, step: 8, most: 143 },
   // (World 15) Measured from the chart's north-west, where home lay when this was tuned: home is in the middle now,
   // but the far towers stand where they stood, so each keeps the armour it was played with.
   home: { x: 112, z: 112 },
@@ -159,7 +167,7 @@ export interface GuardedBox {
 /** (World 08) Every box looked through for guns: the guarded slots, then the guarded places of the chart's regions; (World 11) then the lookout towers. */
 export function guardedBoxes(seed: number): GuardedBox[] {
   const iron = ironBoxes();
-  const out: GuardedBox[] = SLOTS.filter((s) => s.guarded && !iron.some((b) => b.id === s.id)).map((s) => ({ id: s.id, box: slotBox(s), x: s.x, z: s.z, r: s.across / 2 }));
+  const out: GuardedBox[] = SLOTS.filter((s) => s.guarded && !iron.some((b) => b.id === s.id)).map((s) => ({ id: s.id, box: slotBox(s), x: s.x, z: s.z, r: s.across / 2, arms: WGUN.wonder, armour: WGUN.wonderArmour }));
   for (const b of iron) {
     const g = IRON_GUNS[b.part];
     out.push({ id: b.id, box: b.box, x: b.x, z: b.z, r: (b.box[2] - b.box[0]) / 2, sight: g.sight, gunR: g.r, armour: g.armour, arms: g.arms, pick: b.pick, pinBy: 10 });
@@ -167,7 +175,7 @@ export function guardedBoxes(seed: number): GuardedBox[] {
   for (const p of placesOn(REGIONS, seed)) if (isGuarded(p)) out.push({ id: p.id, box: p.box, x: p.x, z: p.z, r: (p.box[2] - p.box[0]) / 2 });
   for (const p of towersOn()) {
     const site = towerSite(p.id);
-    out.push({ id: p.id, box: p.box, x: p.x, z: p.z, r: (p.box[2] - p.box[0]) / 2, sight: TOWER_WATCH.sight, gunR: TOWER_WATCH.gunR, ...(site ? { armour: armourOf(site) } : {}) });
+    out.push({ id: p.id, box: p.box, x: p.x, z: p.z, r: (p.box[2] - p.box[0]) / 2, sight: TOWER_WATCH.sight, gunR: TOWER_WATCH.gunR, ...(site ? { armour: armourOf(site), ...(site.guns > 1 ? { arms: WGUN.far } : {}) } : {}) });
   }
   return out;
 }

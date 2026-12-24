@@ -6,7 +6,9 @@ import longship from '../foes/longship/longship.rules';
 import navy, { isNavy } from '../foes/grey-navy/grey-navy.rules';
 import redPair, { isRedPair } from '../foes/red-pair/red-pair.rules';
 import sloop from '../foes/sloop/sloop.rules';
-import { ARMOUR, WGUN } from '../wonder-guns/wonder-guns.rules';
+import { ARMOUR, armourOf, WGUN } from '../wonder-guns/wonder-guns.rules';
+import { TOWERS } from '@/world/big/towers';
+import { MUSTER, moreFor } from '../foes/muster';
 import { SEA, type FightDef, type Hers } from './captain.sea';
 
 /** Ahead of her (she looks toward smaller z): columns off, columns to her starboard. */
@@ -32,12 +34,17 @@ function towerGuns(guns: number, armour: number, arms: FoeArms): ContentRules {
   }) as ContentRules;
 }
 const wgun: FoeArms = { reach: WGUN.reach, lay: WGUN.lay, wait: WGUN.wait, reload: WGUN.reload };
-const tower = (name: string, guns: number, armour: number): FightDef => ({
+const tower = (name: string, guns: number, armour: number, arms: FoeArms = wgun): FightDef => ({
   name,
-  rules: [towerGuns(guns, armour, wgun)],
+  rules: [towerGuns(guns, armour, arms)],
   lay: () => {},
   left: (_e, ctx) => foesOf(ctx).filter((f) => f.id.startsWith('tower-') && f.afloat).map((f) => f.id),
 });
+
+/** The ships more her fleet's strength brings out (../foes/muster.ts), astern of the rest. */
+const more = <K extends string>(steps: readonly number[], strength: number, kind: K) => Array.from({ length: moreFor(steps, strength) }, (_, i) => ({ kind, ...at(46, i * 9 - 9), heading: 180 }));
+
+const FAR = { armour: armourOf(TOWERS.find((t) => t.id === 'the-needle')!), arms: WGUN.far };
 
 export const FIGHTS = {
   longship: {
@@ -61,29 +68,29 @@ export const FIGHTS = {
   court: {
     name: 'a Grey Court patrol',
     rules: [navy],
-    lay: (e) =>
+    lay: (e, strength) =>
       contentOf(e, navy)!.lay('t', {
         route: [at(30), at(30, 40)],
         harbour: away,
         water,
-        ships: [{ kind: 'line', ...at(32), heading: 180 }, { kind: 'frigate', ...at(28, -8), heading: 180 }, { kind: 'frigate', ...at(28, 8), heading: 180 }, { kind: 'frigate', ...at(40, 3), heading: 180 }],
+        ships: [{ kind: 'line', ...at(32), heading: 180 }, { kind: 'frigate', ...at(28, -8), heading: 180 }, { kind: 'frigate', ...at(28, 8), heading: 180 }, { kind: 'frigate', ...at(40, 3), heading: 180 }, ...more(MUSTER.court, strength, 'frigate' as const)],
       }),
     left: (e, ctx) => foesOf(ctx).filter((f) => isNavy(f.id) && f.afloat && contentOf(e, navy)!.ship(f.id.slice('grey-navy-'.length))!.mode === 'line').map((f) => f.id),
   },
   iron: {
     name: 'an Iron Fleet squadron',
     rules: [ironFleet],
-    lay: (e) =>
+    lay: (e, strength) =>
       contentOf(e, ironFleet)!.lay('t', {
         route: [at(34), at(34, 40)],
         berth: away,
         water,
-        ships: [{ kind: 'ironclad', ...at(33), heading: 180 }, { kind: 'turret', ...at(34, -9), heading: 180 }, { kind: 'ironclad', ...at(34, 9), heading: 180 }, { kind: 'turret', ...at(44, 3), heading: 180 }],
+        ships: [{ kind: 'ironclad', ...at(33), heading: 180 }, { kind: 'turret', ...at(34, -9), heading: 180 }, { kind: 'ironclad', ...at(34, 9), heading: 180 }, { kind: 'turret', ...at(44, 3), heading: 180 }, ...more(MUSTER.iron, strength, 'turret' as const)],
       }),
     left: (e, ctx) => foesOf(ctx).filter((f) => isIronShip(f.id) && f.afloat && contentOf(e, ironFleet)!.ship(f.id.slice('iron-fleet-'.length))!.mode === 'line').map((f) => f.id),
   },
   near: tower('a near tower (one gun)', 1, ARMOUR.near),
-  far: tower('a far tower (two guns)', 2, 45),
+  far: tower('a far tower (two guns)', 2, FAR.armour, FAR.arms),
 } satisfies Record<string, FightDef>;
 export type FightId = keyof typeof FIGHTS;
 
