@@ -101,6 +101,10 @@ interface Round {
   spot(l: number): Rgb;
   /** How far it runs in under the piece before it, narrowing (its share of its length): where it bends, no gap opens. */
   tuck: number;
+  /** The same on under the piece after it (seen from its far end, no gap opens either). */
+  lead?: number;
+  /** How narrow those run (1 not at all). */
+  slim?: number;
 }
 
 /** One length, along Y from 0 to 1, X and Z over its radius at its foot (what Skin.piece scales by); its back toward −Z. */
@@ -118,10 +122,15 @@ function round(b: MeshBuilder, o: Round): void {
   const quad = (a0: number, a1: number, la: number, lb: number, c: readonly Rgb[], lift = 1, l0 = la, l1 = lb): void => {
     b.quad(at(a0, la, lift), at(a0, lb, lift), at(a1, l1, lift), at(a1, l0, lift), { normals: [nor(a0, la), nor(a0, lb), nor(a1, l1), nor(a1, l0)], colors: [c[0]!, c[1]!, c[2]!, c[3]!] });
   };
+  const slim = o.slim ?? 0.91, lead = o.lead ?? 0;
   for (let i = 0; i < o.sides; i++) {
     const a0 = (i / o.sides) * TAU, a1 = ((i + 1) / o.sides) * TAU, v0 = Math.cos(a0), v1 = Math.cos(a1);
+    if (lead > 0) {
+      const l = o.l1 + lead * len, c0 = o.colour(v0, o.l1), c1 = o.colour(v1, o.l1), n0 = nor(a0, o.l1), n1 = nor(a1, o.l1);
+      b.quad(at(a0, o.l1), at(a0, l, slim * 0.96), at(a1, l, slim * 0.96), at(a1, o.l1), { normals: [n0, n0, n1, n1], colors: [c0, c0, c1, c1] });
+    }
     if (o.tuck > 0) {
-      const y = -o.tuck, t = (a: number): Vec3 => [Math.sin(a) * 0.91, y, -Math.cos(a) * 0.91];
+      const y = -o.tuck, t = (a: number): Vec3 => [Math.sin(a) * slim, y, -Math.cos(a) * slim];
       const c0 = o.colour(v0, o.l0), c1 = o.colour(v1, o.l0);
       b.quad(t(a0), at(a0, o.l0), at(a1, o.l0), t(a1), { normals: [nor(a0, o.l0), nor(a0, o.l0), nor(a1, o.l0), nor(a1, o.l0)], colors: [c0, c0, c1, c1] });
     }
@@ -235,7 +244,7 @@ export function rootMesh(arm: number, i: number, look: Look): MeshData {
 /** Where its mantle grows from its head, how it lies back, its length and its slices. */
 export const MANTLE = { y: 0.75, z: -0.55, lean: 0.62, len: 3.75, slices: 13 } as const;
 /** Its radius along it (0 its neck, 1 its crown's point). */
-const SACK: readonly (readonly [number, number])[] = [[0, 1.12], [0.1, 1.24], [0.25, 1.46], [0.42, 1.58], [0.58, 1.5], [0.72, 1.24], [0.84, 0.86], [0.93, 0.5], [0.98, 0.24], [1, 0.02]];
+const SACK: readonly (readonly [number, number])[] = [[0, 1.12], [0.1, 1.24], [0.25, 1.46], [0.42, 1.58], [0.58, 1.5], [0.72, 1.24], [0.84, 0.86], [0.93, 0.5], [0.98, 0.24], [1, 0.001]];
 export function sack(u: number): number {
   const p = SACK, n = p.length;
   let i = 0;
@@ -263,7 +272,7 @@ export function sackMesh(i: number, look: Look): MeshData {
     b.setPattern(NONE).setInk('skin');
     const L = MANTLE.len, n = MANTLE.slices;
     round(b, {
-      l0: (i / n) * L, l1: ((i + 1) / n) * L, rad: (l) => sack(l / L), sides: 34, rows: i >= n - 2 ? 4 : 2, tuck: i === 0 ? 0.6 : 1.5,
+      l0: (i / n) * L, l1: ((i + 1) / n) * L, rad: (l) => sack(l / L), sides: 34, rows: i >= n - 2 ? 4 : 2, tuck: i === 0 ? 0.6 : 1.5, lead: i === n - 1 ? 0 : 0.5, slim: 0.955,
       // Wine at its crown, coral at its neck, its throat paler.
       colour: (v, l) => {
         const u = l / L, base = mixColor(mixColor(HUE.flank, HUE.skin, smooth(0, 0.2, u)), HUE.back, smooth(0.2, 0.7, u + 0.14 * v));
