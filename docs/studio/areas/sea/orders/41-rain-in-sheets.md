@@ -56,5 +56,21 @@ frames 0.3 s apart, a phone, and the storm from above after leaving the helm (st
 words' two tests pass; the Free digest is `a3a8703f...`; `tools/starts.mjs`: Free, a new Empire, harbour-full and voyage all up at 60
 frames a second, no page errors. Nothing of the storm's save changed.
 
-**Not done**: the sound of the rain does not swell and fall with the sheets (it follows the storm as a whole). The phone was looked at,
+**Not done**: the sound of the rain (done since: 41b below). The phone was looked at,
 not timed. Built on `6adfb196c`; `lights/main` has moved since, and `src/render/index.ts` may need a look at the merge.
+
+## Result 41b: the bolt and the rain's sound (on `lights/main` as of 93f215386)
+- **The bolt** (`rough-sea/bolt.ts`, new) is drawn square to the eye from past the picture's top down to the masthead it strikes, its
+  height and breadth worked out from the view each frame: no cut end at any tilt or zoom, at the helm or from above. A thin white core
+  with its pencil edge, in a soft light laid over the page as a lighthouse's beam is. The opening's own bolts are untouched. The
+  warning before a strike (glow and sparks at the masthead) is the code it was.
+- **The rain's sound**: the game's own recording. In a storm its loudness follows the sheets where she is: about a fifth between two,
+  full in the heart of one, rising a little before one arrives. The recording is even (1.3 dB from its loudest half second to its
+  quietest), and the swell never falls at the same place in it. Measured, not listened to: Derek's ear decides.
+- **Pictures** (`../pictures/`): `41b-bolt-horizon.jpg` (7 degrees down), `41b-bolt-rest.jpg` (40, the helm at rest), `41b-bolt-down.jpg`
+  (54), and `41b-bolt-above.jpg` (the town's view).
+- **Checks**: types, lint, 105 targeted tests (new: `bolt.test.ts`, from 4 degrees up to 80 down at three distances; the swell in
+  `sheets.test.ts`); the Free digest `a3a8703f...`; `tools/starts.mjs` with no page errors. The bolt's card cost was not timed (two small
+  meshes, seen a quarter of a second).
+- **Shared files changed**: `src/life/lights/sound/facts.ts` (a new `patter` beside `rain`), `src/life/lights/sound/sound.show.ts` (the rain
+  loop follows it), `src/render/rain-sheets.ts` (`sheetNear`).
