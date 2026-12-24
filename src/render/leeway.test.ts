@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createLeeway, LEEWAY, type Leeway } from './leeway';
 import { createPacer } from './pacer';
-import { qualityLevels } from './quality';
+import { keenLevel, qualityLevels } from './quality';
 
 const DUE = 1000 / 60;
 /** So many seconds of frames at the sharpest level it allows (or the one given), one in `lateAt(level)` a refresh late. Returns the limits it went through. */
@@ -18,7 +18,7 @@ function play(l: Leeway, seconds: number, lateAt: (level: number) => number, o: 
 }
 const at = (sharpest = 0): Leeway => {
   const levels = qualityLevels(1, true);
-  return createLeeway(levels.length, sharpest, (i) => !levels[i]!.halfInk && !levels[i]!.rough);
+  return createLeeway(levels.length, sharpest, (i) => keenLevel(levels[i]));
 };
 
 describe('a step of sharpness for a few late frames', () => {
@@ -55,11 +55,11 @@ describe('a step of sharpness for a few late frames', () => {
     play(other, 30, () => 45);
     expect([other.sharpest, other.trying]).toEqual([0, false]);
   });
-  it('never gives more than the sharp levels', () => {
+  it('never gives so much that lines are jagged', () => {
     const l = at();
-    play(l, 200, (level) => [30, 60, 80, 80, 80, 80, 80][level]!);
-    expect(l.sharpest).toBeLessThanOrEqual(3);
-    expect(play(at(), 60, () => 45, { level: 3 })).toEqual([]);
+    play(l, 200, (level) => [30, 60, 200, 0, 0, 0, 0][level]!);
+    expect(qualityLevels(1, true)[l.sharpest]).toMatchObject({ superSample: 1.25 });
+    expect(play(at(), 60, () => 45, { level: 2 })).toEqual([]);
   });
   it('lets the sharper one be tried after a quiet minute, and waits longer each time that was too soon', () => {
     const l = at(), late = (level: number): number => (level === 0 ? 45 : 0);

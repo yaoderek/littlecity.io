@@ -18,7 +18,7 @@
 // A browser may also hold frames back by itself, to save the battery: 30 a second, evenly, whatever is drawn. That is told by
 // the time neither the card nor the page needs (`heldBack`); nothing is given for it, and it is taken for the screen it then is.
 
-import { evenGaps, GOVERNOR, type Quality } from './quality';
+import { evenGaps, GOVERNOR, keenLevel, type Quality } from './quality';
 
 export const PACER = {
   /** A refresh shorter than this (ms) is a fast screen's (over 83 a second). */
@@ -210,8 +210,6 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
   const cost = (l: number): number => drawCost(levels[l]!, width, height);
   const most = (ms: number): number => Math.max(1, Math.floor(ms / refresh));
   const sharp = (q: Quality): boolean => !q.halfInk && !q.rough;
-  /** Sharp enough to give for a faster pace: beside the sharpest it is not seen to be less. (Not one sample a pixel on a plain screen: its lines are jagged.) */
-  const keen = (q: Quality): boolean => sharp(q) && (q.pixelRatio >= 1.5 || q.superSample >= 1.25);
   /** The last of the sharp levels. */
   const leanest = (): number => Math.max(sharpest, levels.findLastIndex(sharp));
   /** Less than a sharp picture at the usual pace. */
@@ -225,7 +223,7 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
     const fits = (k: number, ok: (q: Quality) => boolean): number => levels.findIndex((q, l) => l >= sharpest && ok(q) && (ms * cost(l)) / cost(level) <= share * k * refresh);
     const usual = most(PACER.slowest), last = Math.max(usual, most(PACER.crawl));
     for (let k = Math.min(least, usual); k <= usual; k++) {
-      const l = fits(k, k < usual ? keen : sharp);
+      const l = fits(k, k < usual ? keenLevel : sharp);
       if (l >= 0) return { level: l, every: k };
     }
     if (every < usual) return { level: leanest(), every: usual };
@@ -362,8 +360,8 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
           // It was the card, and a level that looks as good would leave it time: that one, at once. The first that by these
           // frames has room, or the last if it just might. (Tried at its sharpest alone, a laptop's own 120 Hz window stayed at
           // 60 a second, where 1.5 pixels a point sails at 117.)
-          const took = Math.max(mean, beat), needs = (l: number): number => (took * cost(l)) / cost(level), last = levels.findLastIndex(keen);
-          const next = levels.findIndex((q, l) => l > level && keen(q) && needs(l) <= PACER.fits * beat);
+          const took = Math.max(mean, beat), needs = (l: number): number => (took * cost(l)) / cost(level), last = levels.findLastIndex(keenLevel);
+          const next = levels.findIndex((q, l) => l > level && keenLevel(q) && needs(l) <= PACER.fits * beat);
           const to = next >= 0 ? next : last > level && needs(last) <= PACER.may * beat ? last : -1;
           if (!usual && held <= PACER.busy && to >= 0) {
             kept = 0;

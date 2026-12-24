@@ -52,7 +52,7 @@ import { columnTops, fitTops } from '@/render/camera';
 import { keepSize } from './canvas-size';
 import { createLeeway } from '@/render/leeway';
 import { createPacer, type Pacer } from '@/render/pacer';
-import { createGovernor, deviceLevel, phoneLevel, softLevel, startLevel, type Governor } from '@/render/quality';
+import { createGovernor, deviceLevel, keenLevel, phoneLevel, softLevel, startLevel, type Governor } from '@/render/quality';
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
@@ -1396,7 +1396,7 @@ const governorAt = (at: number): Governor =>
     ? createGovernor(levelCount, at, (i) => softLevel(qualities[i]), { ...EMPIRE_GOVERNOR, sharpest: leeway?.sharpest ?? sharpest })
     : createGovernor(levelCount, at, (i) => qualities[i]?.rough === true);
 /** (Platform 33) Empire, not on a phone: how sharp the picture may be at most while a few frames come late (src/render/leeway.ts). */
-const leeway = governed && lightsBoot && !phoneEmpire ? createLeeway(levelCount, sharpest, (i) => !qualities[i]?.halfInk && !qualities[i]?.rough) : null;
+const leeway = governed && lightsBoot && !phoneEmpire ? createLeeway(levelCount, sharpest, (i) => keenLevel(qualities[i])) : null;
 let governor = governed ? governorAt(firstLevel) : null;
 /**
  * (Platform 33) On a screen faster than 60 a second the pace and the sharpness go by the card's own time

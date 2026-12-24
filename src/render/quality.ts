@@ -227,6 +227,14 @@ export function softLevel(q: Quality | undefined): boolean {
   return q !== undefined && (q.rough === true || (q.halfInk && q.pixelRatio < 1.5));
 }
 
+/**
+ * (Platform 33) A level beside which the sharpest is not seen to be more: what may be given for an even or a faster pace. (Not
+ * one sample a pixel on a plain screen: its lines are jagged.)
+ */
+export function keenLevel(q: Quality | undefined): boolean {
+  return q !== undefined && !q.halfInk && !q.rough && (q.pixelRatio >= 1.5 || q.superSample >= 1.25);
+}
+
 /** (Platform 14d) How a governor treats its rough levels (the `rough` it is given). Without these, as before. */
 export interface GovernorOptions {
   /**

@@ -9,8 +9,10 @@
 //
 // So this counts late frames, whoever was late, and says how sharp the picture may be at most: a step less when there are
 // more than a few, for as long as it helps. Only those the page's work left some time in: one that took the page longer than
-// a frame has is late however little is drawn. It never goes below the sharp levels, it takes a step back that did not
-// help, and after a quiet minute it lets the sharper one be tried again, waiting longer each time that was too soon.
+// a frame has is late however little is drawn. It never goes below the levels beside which the sharpest is not seen to be
+// more (`keenLevel`), it takes a step back that did not help, and after a quiet minute it lets the sharper one be tried
+// again, waiting longer each time that was too soon. (It went on to one sample a pixel at first, and a town built in while
+// the Mac was busy with something else had jagged lines for the rest of the visit.)
 
 export const LEEWAY = {
   /** Milliseconds of frames judged together, and those left out after a change (its pictures are made). */
