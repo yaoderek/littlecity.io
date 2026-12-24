@@ -40,7 +40,7 @@ export interface Home {
   pays: number;
 }
 
-/** Four Plaza squares, two by two, against a wall of one of her houses: the one whose shop pays most, then nearest `from`. */
+/** Four Plaza squares, two by two, against a wall of a house of hers (or of two): where the shops pay most, then nearest `from`. */
 export function planShop(g: EarnerGround, homes: readonly Home[], from: Col): (EarnerPlan & { pays: number }) | null {
   let best: (EarnerPlan & { pays: number }) | null = null, score = Infinity;
   for (const h of homes)
@@ -52,8 +52,10 @@ export function planShop(g: EarnerGround, homes: readonly Home[], from: Col): (E
             return { x: c.x + dx * out + (dz ? along : 0), z: c.z + dz * out + (dx ? along : 0) };
           });
           if (!cols.every((q) => g.level(q.x, q.z) === h.y && g.bare(q.x, q.z) && g.may(q.x, q.z, 'plaza'))) continue;
-          const s = Math.hypot(c.x - from.x, c.z - from.z) + (g.seen ? cols.filter((q) => !g.seen!(q.x, q.z)).length * 6 : 0) - h.pays * 1000;
-          if (s < score) [best, score] = [{ cols, y: h.y, pays: h.pays }, s];
+          // (Every house of hers the four squares touch opens as a shop: what it adds is all of theirs.)
+          const pays = homes.filter((q) => q.y === h.y && q.cols.some((a) => cols.some((b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z) === 1))).reduce((n, q) => n + q.pays, 0);
+          const s = Math.hypot(c.x - from.x, c.z - from.z) + (g.seen ? cols.filter((q) => !g.seen!(q.x, q.z)).length * 6 : 0) - pays * 1000;
+          if (s < score) [best, score] = [{ cols, y: h.y, pays }, s];
         }
   return best;
 }

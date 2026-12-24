@@ -13,6 +13,7 @@ const PICK: Readonly<Record<string, Key>> = {
   dock: 'phone-hint.pick-dock',
   tree: 'phone-hint.pick-tree',
   garden: 'phone-hint.pick-garden',
+  plaza: 'phone-hint.pick-plaza',
   windmill: 'phone-hint.pick-windmill',
   stall: 'phone-hint.pick-stall',
   cannon: 'phone-hint.pick-cannon',
@@ -29,6 +30,9 @@ export const SHORT: Readonly<Record<string, Key>> = {
   'bread-field': 'phone-hint.squares',
   'bread-mill': 'phone-hint.squares',
   'bread-bakery': 'phone-hint.squares',
+  'earn-shop': 'phone-hint.squares',
+  'earn-stall': 'phone-hint.anywhere',
+  'earn-bakery': 'phone-hint.squares',
   'bread-sold': 'phone-hint.bread-sold',
   fell: 'phone-hint.fell',
   'boat-mend': 'phone-hint.mend-boat',
@@ -67,7 +71,7 @@ export function phoneHint(s: Pick<Step, 'id' | 'point' | 'look'>, f: Facts): str
   const piece = pieceIn(look?.ui) ?? points.map((t) => pieceIn(uiOf(t))).find((x) => x) ?? null;
   const pick = piece && f.inHand !== piece ? PICK[piece] : undefined;
   if (pick) return lines.line(pick);
-  if (points.some((t) => uiOf(t)?.includes('blocks-open'))) return lines.line('phone-hint.blocks', { n: (s.id.startsWith('bread-') ? f.bread?.short : f.yard?.short) || 1 });
+  if (points.some((t) => uiOf(t)?.includes('blocks-open'))) return lines.line('phone-hint.blocks', { n: (s.id.startsWith('earn-') ? f.earn?.short : s.id.startsWith('bread-') ? f.bread?.short : f.yard?.short) || 1 });
   if (s.id === 'boat-mend' && f.gold < f.boat.cost) return lines.line('phone-hint.mend-short', { n: Math.ceil(f.boat.cost - f.gold) });
   if (key === 'phone-hint.town') return f.town ? lines.line(key, { town: f.town.name }) : null;
   if (key === 'phone-hint.people') return lines.line(key, { n: Math.max(1, PEOPLE - f.people) });

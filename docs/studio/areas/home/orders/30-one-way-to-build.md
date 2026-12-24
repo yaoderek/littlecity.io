@@ -141,6 +141,23 @@ Prices, none changed: the boat (150), the ship (150) and the Market post (200) a
 and the guide asks for nothing in between that raises that rate (the player here built nothing it was not asked for). The post feels dearest, since it adds no income. Selling some of the 24 Blocks left after
 Firstlight pays about 100 for ten, but only on the post's own card, so they cannot help to buy it.
 
+### The two waits for gold (2026-12-24)
+Derek's order of the start and both prices (150, 150) are as they were. In each wait the guide offers one earner at a time, all buildings
+the game had, its gain in the note ("+0.3 gold a second") and in the Missions ("+0.3/s"); no coin rises for it (`guide/earner-plan.ts`).
+
+| | Seed 7 before | Seed 7 now | Seed 12 now |
+|---|---|---|---|
+| Bread sold to the boat's gold in | 161 s | 74 s, 50 of them with nothing asked | 81 s, 54 |
+| Shipyard up to the first ship's gold in | 116 s | 24 s, 19 with nothing asked | 29 s, all of it |
+| New game to the first ship launched | 418 s | 239 s | 256 s |
+
+- **For the boat**: a shop (four Plaza squares, free, at the door of a house she has), then a second stall (1 Block).
+- **For the ship**: a second bakery (1 Block, beside her windmill). Not offered where a shop of hers is a baker's already, as on seed 12.
+- The shop's gain is worked out before it is built: a Plaza that touches two houses makes two shops, and a baker's pays less.
+- **Found on seed 12**: the shipyard's squares were chosen before the pier was laid and shared two Docks with it; no yard came of them and
+  the guide fell silent for good. They are chosen once her dock stands, and again if four Docks ever make no yard.
+- The fleet's line is "Your unmoored ships join you and fire by themselves", said once an enemy is within 30 squares of her.
+
 ### Not done
 - The new translations have not been read by a native speaker.
 - Prices of the four harbour buildings and the raising of the tower (300, free before) are mine: for Derek to feel.

@@ -19,7 +19,7 @@ import { REALM_ICON } from './works/realm-icons';
 import type { TodoCost, TodoPay, TodoPicture, TodoRow } from './guide/todo';
 import lines from './logbook.lines';
 import start from './guide/start.lines';
-import { goldText } from './words';
+import { goldText, rateText } from './words';
 import { drawingUrl } from './recipes';
 import './logbook.css';
 
@@ -90,6 +90,7 @@ function paysOfRow(p: TodoPay | null, arrow: boolean): HTMLElement | null {
   if (p.blocks) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'blocks' } }, [el('span', { html: blockIcon('lc-logbook-block'), attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('logbook.pay-blocks', { n: p.blocks }) })]));
   if (p.gold === true) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'gold' } }, [el('span', { html: COIN, attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('logbook.earns') })]));
   else if (p.gold) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'gold' } }, [el('span', { html: COIN, attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('logbook.pay-gold', { gold: goldText(p.gold) }) })]));
+  if (p.rate) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'rate' } }, [el('span', { html: COIN, attrs: { 'aria-hidden': 'true' } }), el('span', { text: rateText(p.rate) })]));
   if (p.good) parts.push(el('span', { class: 'lc-logbook-gain', attrs: { 'data-pay': 'good', 'data-good': p.good }, html: goodPicture(p.good, 'lc-logbook-good') }));
   // (The arrow only after a cost: "14 gold → +1 Block"; a line with no cost shows what it pays alone.)
   return parts.length ? el('span', { class: 'lc-logbook-pays' }, [...(arrow ? [el('span', { class: 'lc-logbook-arrow', text: '→', attrs: { 'aria-hidden': 'true' } })] : []), ...parts]) : null;

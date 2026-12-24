@@ -20,7 +20,7 @@ import { townsAtSea } from '@/life/lights/towns/hail';
 import { townStep, townStepDone } from '@/life/lights/towns/town-step';
 import townLines from '@/life/lights/sea/acts/towns.lines';
 import { todosOf } from '@/life/lights/todo';
-import { goldText, rateNumber } from '../words';
+import { goldText } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
 import { REALM_ID, realmText, type RealmAct } from './realm-todo';
 import { LIGHT_ID, lightDone } from './next-light';
@@ -46,6 +46,8 @@ export interface TodoPay {
   blocks?: number;
   gold?: number | true;
   good?: Good;
+  /** (Home 30) Gold a second it adds. */
+  rate?: number;
 }
 
 export interface TodoStop {
@@ -88,9 +90,10 @@ function earnStop(kind: Earner, cost: () => TodoCost): TodoStop {
     steps: [`earn-${kind}`],
     want: (f) => waitsForGold(f) && (f.earn?.kind === kind || earnerUp(f, kind)),
     done: (f) => earnerUp(f, kind),
-    text: (f) => earnLines.line(`earn.log-${kind}`, { n: rateNumber(f.earn?.gain ?? 0) }),
+    text: () => earnLines.line(`earn.log-${kind}`),
     picture: () => (kind === 'bakery' ? { icon: 'house' } : { icon: kind === 'shop' ? 'plaza' : 'stall' }),
     cost,
+    pays: (f) => (f.earn?.kind === kind ? { rate: f.earn.gain } : null),
   };
 }
 

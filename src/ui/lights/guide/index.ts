@@ -54,6 +54,7 @@ import { nextPart, PART_OF, planYard, type YardPart, type YardPlan } from './yar
 import { BREAD_PARTS, BREAD_PIECE, colsOf, nextBreadPart, planBread, type BreadPart, type BreadPlan } from './bread-plan';
 import { EARNER_PIECE, planBakery, planShop, type Earner, type EarnerGround, type EarnerPlan, type Home } from './earner-plan';
 import { shopTypeOf } from '@/rules/roles/R-H07.shop.rule';
+import { bakesAt } from '@/rules/life/L23.jobs.rule';
 import { distToDock } from '@/rules/joinery/houses.fact';
 import { earnerUp, waitsForGold } from './half-hour';
 import breadRules from '@/life/lights/home/bread/bread.rules';
@@ -395,6 +396,8 @@ export function createGuide(o: {
   const PART_COLS: Readonly<Record<YardPart, number>> = { slip: 4, shed: 4, long: 8, quay: 8, loft: 4, works: 4 };
   /** (Sea 28) Her yards of pieces last looked at (keys), and when one of them was last taken up (ms). */
   let yardKeys: string[] | null = null, goneAt = -Infinity;
+  /** (Home 30) Since when the planned slip's four Docks stand with no yard come of them (ms; 0: they do not). */
+  let slipSince = 0;
   const yardNow = (e: Empire): Facts['yard'] => {
     // (Sea 24) A yard standing: its next tier where the rules lay it (`Yard.grow`), its squares the ghost's.
     // (Sea 28) Her first yard, always: the guide speaks only of the one she has, whatever else stands; never of a new one.
@@ -416,7 +419,9 @@ export function createGuide(o: {
       return { part: g.part, short: Math.max(0, left - e.blocks), left, tier, begun: g.part === 'slip' || built > 0 || g.cols.length < PART_COLS[g.part] };
     }
     const fire = o.source.fire;
-    if (!fire || !e.boat.repaired) return null;
+    // (Home 30: nor before her dock stands. Planned at the mend, the slip could share the water her pier was then laid on: on seed 12
+    // two of its four Docks were the pier's, no yard came of them, and the guide said nothing more.)
+    if (!fire || !e.boat.repaired || !(e.boat.pier === true || progress.taught.has('dock') || seen.has('sailed'))) return null;
     const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}`;
     if (growing) [yardPlan, growing] = [null, false];
     if (k !== yardKey || !yardPlan) {
@@ -454,7 +459,13 @@ export function createGuide(o: {
     if (!pl) return null;
     // (Sea 24) No yard yet: its first tier only, the slip of four Docks (the rest is asked of the yard once it stands).
     const part = nextPart(pl, (p, cols) => yardBuilt(p, cols, pl.parts[p].y) >= partNeeds(p, cols)) === 'slip' ? 'slip' : null;
-    if (!part) return { part: null, short: 0 };
+    if (!part) {
+      // (All four stand and the rules see no yard in them, a moment on: another place is looked for.)
+      slipSince ||= performance.now();
+      if (performance.now() - slipSince > 4000) [yardPlan, slipSince] = [null, 0];
+      return { part: null, short: 0 };
+    }
+    slipSince = 0;
     const left = partNeeds(part, pl.parts[part].cols) - yardBuilt(part, pl.parts[part].cols, pl.parts[part].y);
     return { part, short: Math.max(0, left - e.blocks) };
   };
@@ -551,6 +562,8 @@ export function createGuide(o: {
       const p = planBakery(earnGround(), mills, (x, z) => ['house', 'windmill', 'auto'].includes(lies(x, z) ?? ''));
       return p && { ...p, kind, gain: e.paysNext('bakery').gold };
     }
+    // (A town with no bakery bakes in its shop, and it pays as one: L51.)
+    const bakes = !e.producers().some((p) => p.kind === 'bakery');
     const shape = o.game.shape, docks = distToDock(shape.facts), homes: Home[] = [];
     shape.structures.forEach((s) => {
       if (s.kind !== 'house' || !s.cells.length || !near(s.cells[0]!)) return;
@@ -558,7 +571,7 @@ export function createGuide(o: {
       const ground = s.cells.filter((c) => keyY(c) === level(keyX(c), keyZ(c)));
       if (!ground.length) return;
       const type = shopTypeOf(o.game.world.seed, s.cells[0]!, s.cells.some((c) => docks.at(keyX(c), keyZ(c)) <= 6));
-      homes.push({ cols: ground.map((c) => ({ x: keyX(c), z: keyZ(c) })), y: keyY(ground[0]!), pays: e.paysNext(type === 'bakery' ? 'bakery' : 'shop').gold });
+      homes.push({ cols: ground.map((c) => ({ x: keyX(c), z: keyZ(c) })), y: keyY(ground[0]!), pays: e.paysNext(bakes || type === 'bakery' || bakesAt(o.game.world.seed, s.id) ? 'bakery' : 'shop').gold });
     });
     const p = planShop(earnGround(), homes, fire);
     return p && { ...p, kind, gain: p.pays };
