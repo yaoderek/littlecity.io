@@ -202,7 +202,7 @@ export function resetKeysLine(): void {
 const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75 } as const;
 
 // (Sea 16) A small pier, drawn as the hammer is: its deck out over two piles, the water under it.
-const PIER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h15"/><path d="M3 13h15"/><path d="M7 13v6"/><path d="M14 13v6"/><path d="M3 20c2-1.4 4-1.4 6 0s4 1.4 6 0 4-1.4 6 0"/></svg>';
+
 const HAMMER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l8.5-8.5"/><path d="M11.5 4.5l3-1.5 6 6-1.5 3-2-2-2 2-3.5-3.5 2-2z"/></svg>';
 const FLAME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.2 3 2.2 3.4C11.4 8.8 11 6 12 3z"/><path d="M8 21h8"/></svg>';
 
@@ -1034,9 +1034,6 @@ export function startSea(host: SeaHost): Sea {
     void b.offsetWidth;
     b.classList.add('lc-sea-no');
   };
-  // (Sea 16) With no pier of hers the wreck wears a small drawn pier, and a click says what she needs.
-  // (Sea 16b) The note says she needs a pier; the click says where: the marked squares.
-  const pierB = bubble('sea-pier', PIER_SVG, () => host.tell(firstBoat.line('firstboat.pier-where')));
   // Lying at her pier she wears the hammer with its price on a tag.
   const repairB = bubble('sea-repair', `<i></i>${HAMMER_SVG}`, (b) => {
     if (empire.repairBoat()) {
@@ -1333,23 +1330,6 @@ export function startSea(host: SeaHost): Sea {
     tagWords(b.el, b.key, text ?? '');
     b.el.classList.toggle('lc-sea-icon-only', !text);
   };
-  /**
-   * (Sea 16b) Where the squares the guide marks now stand on the screen (its ghost's squares and its arrow,
-   * src/ui/lights/guide): the middle across and the top of them all, in the canvas's pixels (`r`: its box), or null when none is marked.
-   */
-  const markedBox = (r: DOMRect): { x: number; top: number } | null => {
-    let top = Infinity, left = Infinity, right = -Infinity;
-    for (const p of document.querySelectorAll<SVGPolygonElement>('[data-ui="tutor-ghost"] polygon')) {
-      const b = p.getBoundingClientRect();
-      if (!(b.width > 0 && b.height > 0)) continue;
-      [top, left, right] = [Math.min(top, b.top - r.top), Math.min(left, b.left - r.left), Math.max(right, b.right - r.left)];
-    }
-    if (!Number.isFinite(top)) return null;
-    // (And above the guide's arrow on them.)
-    const a = document.querySelector<HTMLElement>('[data-ui="tutor-point"]:not([hidden])')?.getBoundingClientRect();
-    if (a && a.height > 0 && a.right - r.left > left && a.left - r.left < right) top = Math.min(top, a.top - r.top);
-    return { x: (left + right) / 2, top };
-  };
   const place = (b: Bubble, at: { x: number; y: number; z: number } | null, on: boolean, top = -40, lift = 0, screen: readonly [number, number] | null = null): void => {
     if (!on || !at) {
       hide(b.el, true);
@@ -1558,7 +1538,6 @@ export function startSea(host: SeaHost): Sea {
     if (a === null) passing.clear();
   });
 
-
   return {
     voyage,
     helm,
@@ -1697,11 +1676,6 @@ export function startSea(host: SeaHost): Sea {
       // (Slice 04b) From chapter 2: the mend is her first mission.
       const wrecked = !away && !voyage.repaired && empire.chapter >= 2 && !tow;
       const mend = boatNow.find((q) => q.step === 'mend');
-      fill(pierB, firstBoat.line('firstboat.pier-word'));
-      // (Sea 16b) Never over a square marked for her pier: while the guide marks them it stands above them, its tail
-      // on the squares; else over the wreck.
-      const marked = lies && wrecked && asked === 'pier' ? markedBox(r) : null;
-      place(pierB, lies ? { x: lies.x, y: lies.y + 1.7, z: lies.z } : null, wrecked && asked === 'pier', 100, 0, marked ? [marked.x, marked.top - 2] : null);
       fill(repairB, mend?.stop === 'gold' ? firstBoat.line('firstboat.mend-short-tag', { gold: mend.gold, short: Math.ceil(mend.short) }) : firstBoat.line('firstboat.mend-tag', { gold: empire.boat.cost }));
       // (Slice 04) The hammer stands over her where she lies, on the sand: the mend comes before any pier.
       place(repairB, lies ? { x: lies.x, y: lies.y + 1.5, z: lies.z } : null, wrecked && asked === 'mend', 100, 16);

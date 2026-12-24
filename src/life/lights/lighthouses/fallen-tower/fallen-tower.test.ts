@@ -1,4 +1,4 @@
-// The Fallen Tower's rules (number 3: its stones raised course by course from her ship, then lit, free; a Monument once;
+// The Fallen Tower's rules (number 3: raised from her ship for its one price, then lit, free; a Monument once;
 // travel) through createEmpire, and its prepared scene opened as the shell opens it (`readyScene`, seed 7).
 import { describe, expect, test } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
@@ -10,7 +10,7 @@ import { solidOf } from '@/empire/voyage/voyage';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import firstlight from '../firstlight/firstlight.rules';
 import { OFF } from '../scenes';
-import fallenTower, { COURSES, UNDER_THE_STONES } from './fallen-tower.rules';
+import fallenTower, { COURSES, RAISE_PRICE, UNDER_THE_STONES } from './fallen-tower.rules';
 import scene from './light-tower.scene';
 
 const FINDS: Find[] = [
@@ -28,23 +28,22 @@ function opened(over: Record<string, unknown> = {}): Empire {
 const tray = (e: Empire) => e.specials().find((s) => s.piece === 'monument')?.held ?? 0;
 
 describe('The Fallen Tower', () => {
-  test('held till its stones stand again; whole, it is lit for nothing; a Monument and travel, once', () => {
-    const e = opened();
+  test('held till it is raised, one price paid once; whole, it is lit for nothing; a Monument and travel, once', () => {
+    expect(contentOf(opened({ gold: RAISE_PRICE - 1 }), fallenTower)!.raise()).toBe(false);
+    const e = opened({ gold: RAISE_PRICE });
     const me = contentOf(e, fallenTower)!;
     expect(me.place).toMatchObject({ n: 3, id: 'beacon-3' });
     expect([me.state(), me.up()]).toEqual(['dead', 0]);
-    for (let i = 0; i < COURSES; i++) {
-      expect(e.placeWon('beacon-3')).toBe(false);
-      expect(e.relightBlock('beacon-3')).toBe('held');
-      expect(e.relight('beacon-3')).toBeNull();
-      expect(me.raise()).toBe(true);
-      expect(me.state()).toBe('contested');
-    }
+    expect(e.placeWon('beacon-3')).toBe(false);
+    expect(e.relightBlock('beacon-3')).toBe('held');
+    expect(e.relight('beacon-3')).toBeNull();
+    expect(me.raise()).toBe(true);
+    expect([me.state(), me.up(), e.gold]).toEqual(['contested', COURSES, 0]);
     expect(me.raise()).toBe(false);
     expect(e.placeWon('beacon-3')).toBe(true);
     // (Its lantern is in the air a moment: "Light it" waits for it.)
     expect(me.flying()).toBe(true);
-    play(e, 2);
+    play(e, 8);
     expect(me.flying()).toBe(false);
     expect(tray(e)).toBe(0);
     expect(e.relight('beacon-3')).not.toBeNull();
@@ -56,12 +55,9 @@ describe('The Fallen Tower', () => {
     expect(tray(again)).toBe(UNDER_THE_STONES);
   });
 
-  test('half raised, it is kept in the save', () => {
-    const e = opened();
-    contentOf(e, fallenTower)!.raise();
-    contentOf(e, fallenTower)!.raise();
-    const again = contentOf(opened(JSON.parse(JSON.stringify(e.snapshot())) as Record<string, unknown>), fallenTower)!;
-    expect([again.up(), again.state()]).toEqual([2, 'contested']);
+  test('half raised in an old save, it stands whole: the rest is a gift', () => {
+    const e = opened({ content: { 'fallen-tower': { up: 2 } } });
+    expect([contentOf(e, fallenTower)!.up(), e.placeWon('beacon-3')]).toEqual([COURSES, true]);
   });
 
   test('lit in an old save: whole, lit, never given its gift', () => {
@@ -82,7 +78,7 @@ describe('The Fallen Tower', () => {
 });
 
 describe("The Fallen Tower's scene", () => {
-  test('Firstlight lit, the boat afloat within reach, the tower down: each E a course, the last lights it', () => {
+  test('Firstlight lit, the boat afloat within reach, the tower down: one E raises it, the next lights it', () => {
     const r = readyScene(scene.from, 7, 1_700_000_000_000, [], scene);
     const { plan, terrain, state } = r.boot;
     const e = createEmpire(7, state.empire, 1_700_000_000_000, [firstlight, fallenTower]);
@@ -97,7 +93,7 @@ describe("The Fallen Tower's scene", () => {
     expect(hullFits(solidOf(EMPIRE_SIZE, terrain.height, []).solid, lying.x, lying.z, lying.heading)).toBe(true);
     expect(contentOf(e, firstlight)!.state()).toBe('lit');
     expect(me.up()).toBe(0);
-    for (let i = 0; i < COURSES; i++) expect(me.raise()).toBe(true);
+    expect(me.raise()).toBe(true);
     expect(e.relight(at.id)).not.toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 // The Fallen Tower as it is seen (Lighthouses 10): a broken stump on its headland, and lying in the grass and the
 // shallows round it the rest of it, in four great pieces: three drums of its wall and its lantern room, over on its side.
 //
-// Each piece she raises (./raise.act.ts, E from her ship) heaves out of the grass, swings up and over and comes down on
+// Raised (./raise.act.ts, one E from her ship), each piece in its turn heaves out of the grass, swings up and over and comes down on
 // the walls with a thud and a ring of dust, and the whole tower shivers. The fourth is the lantern: it stands whole,
 // weathered and dark, and may be lit; lit, ./../towers.show.ts draws it as any other.
 // Caps: 4 pieces, 6 puffs a landing (3 on a phone, 0 at the rough levels).
