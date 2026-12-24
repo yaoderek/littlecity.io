@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-24T08:28:00.000Z",
+  "updated": "2026-12-24T08:41:25.000Z",
   "devSite": "https://yaoderek.github.io/littlecity-dev/",
   "areas": [
     "Performance",
@@ -780,11 +780,28 @@
       "id": "f20",
       "title": "The kraken made properly",
       "area": "Enemies & fights",
-      "state": "building",
-      "what": "One living creature with smooth arms and a real face, and a longer, better fight.",
+      "state": "review",
+      "what": "Made again: it towers over the boat, its arms curl and strike where the water shows it, and half way it dives and circles under you before the head comes up for the last fight.",
       "ref": "Fighting 28",
-      "links": [],
-      "updated": "2026-12-24T06:09:51.000Z"
+      "links": [
+        {
+          "label": "The fight",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=125&empire=new&ready=kraken"
+        },
+        {
+          "label": "The turn, half way",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=125&empire=new&ready=kraken-turn"
+        },
+        {
+          "label": "With a fleet",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=125&empire=new&ready=kraken-fleet"
+        },
+        {
+          "label": "It has a ship",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=125&empire=new&ready=kraken-grab"
+        }
+      ],
+      "updated": "2026-12-24T08:41:25.000Z"
     },
     {
       "id": "t-tune",
@@ -1606,11 +1623,11 @@
       "id": "l06",
       "title": "Cutscenes for the great firsts",
       "area": "Look & art",
-      "state": "todo",
+      "state": "building",
       "what": "First kraken and serpent beaten, first storm, first meeting with each wonder. Short, skippable, once. Starts when the kraken is in.",
       "links": [],
       "ref": "Slice 06",
-      "updated": "2026-12-24T07:08:36.000Z"
+      "updated": "2026-12-24T08:41:25.000Z"
     },
     {
       "id": "s43",
