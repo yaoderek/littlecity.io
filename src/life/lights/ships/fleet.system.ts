@@ -54,6 +54,7 @@ import { billowSails } from './billow';
 import { Dress, levelsOn, rigHull } from './dress';
 import { shipsOf, type ShipsShow } from './show';
 import { smokePuff, smokeSeen } from './funnel-smoke';
+import { wayOff, type WayOff } from './way-off';
 import { IRON_LOOK, ironFunnels } from '@/parts/actors/ships/rig';
 import { berthWayIn, berthWayOut, harbourLies, LIE_GAP, pierOfHead, pierOfYard } from './harbour';
 import { laneClear, type Lie, type Pier } from '@/empire/lights/sea/berths';
@@ -68,6 +69,8 @@ const OFF = 1.6;
 const SETTLE_AFTER = 0.3;
 /** Seconds to make her way from where she came off the ways to where she lies off the yard. */
 const GLIDE = 9;
+/** (Sea 40) Seconds the ironclad is held on her way to her mooring before she looks for another. */
+const OFF_AFTER = 1.2;
 /** (Sea 06b) Her pace coming in to her berth at the most, and casting off from it (columns a second). */
 const IN_PACE = 1.4;
 const CAST_PACE = 0.9;
@@ -119,7 +122,7 @@ interface Drawn {
   at: 'yard' | 'quay';
   slot: number;
   /** Making her way to her mooring: from where, seconds in. */
-  glide: { from: Pose; t: number } | null;
+  glide: { from: Pose; t: number; held?: number; by?: WayOff } | null;
   /**
    * (Sea 06b) Her berth at a pier (the home pier, or her yard's slip; `berths.ts`), when she lies at one; her way
    * in along the lane (the glide's, laid once) and how far along it the lane begins; her way out while casting off.
@@ -849,15 +852,25 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     const length = hyp(d.moor.x - f.x, d.moor.z - f.z);
     if (length > 0.5) {
       const m = d.moor;
-      const lane: Lane = (s) => {
+      const by = d.glide.by;
+      const lane: Lane = by?.lane ?? ((s) => {
         const u = Math.max(0, Math.min(1, s / length));
         return { x: f.x + (m.x - f.x) * u, z: f.z + (m.z - f.z) * u, heading: headingOf(f.yaw + angleTo(f.yaw, m.yaw) * easeInOut(Math.min(1, u * 1.25))) };
-      };
-      const kk = keptOn(d, d.glide, lane, length, e * length, dt, sea, Infinity);
+      });
+      const all = by?.length ?? length;
+      const kk = keptOn(d, d.glide, lane, all, e * all, dt, sea, Infinity);
       // (Held at the very end too: her glide is not over until she lies at her mooring.)
       if (kk.held) d.glide.t = Math.min(d.glide.t - dt, GLIDE - 1e-6);
       want = kk.pose;
       kept = true;
+      // (Sea 40) The ironclad, too long to swing past a ship lying off the yard: held, she finds a way clear of it, or lies here.
+      d.glide.held = kk.held ? (d.glide.held ?? 0) + dt : 0;
+      if (d.kind === 'ironclad' && d.glide.held > OFF_AFTER) {
+        const from = { x: want.x, z: want.z, yaw: want.yaw };
+        const way = wayOff(from, m, hullOf(d.kind), sea.hulls.filter((h) => h.what !== `ship:${d.id}`), sea.solid);
+        if (way) d.glide = { from, t: 0, by: way };
+        else [d.moor, d.glide] = [from, { from, t: GLIDE }];
+      }
     }
     if (d.glide.t >= GLIDE) {
       d.glide = null;

@@ -213,11 +213,11 @@ function row(api: Siege, near: boolean): { id: string; text: string; picture: 'c
   }
 }
 
-/** (Sea 40) Won, and no ironclad of hers yet: at the helm the Missions send her home for one (ashore the guide's own steps do). */
-function newShip(e: Empire, helm: boolean): TodoLine[] {
+/** (Sea 40) Won, and no ironclad of hers yet: at the helm the Missions send her home for one, first of all while she is by the city (ashore the guide's own steps do). */
+function newShip(e: Empire, helm: boolean, near: boolean): TodoLine[] {
   const yard = e.yards()[0], slip = yard?.pieces?.find((p) => p.kind === 'slip');
   if (!helm || !yard || e.ships().some((s) => s.kind === 'ironclad')) return [];
-  return [{ id: 'iron-city-ironclad', text: lines.line('iron-city.ironclad'), picture: 'hammer', ...(slip ? { at: { x: slip.x, z: slip.z } } : {}), hint: lines.line('iron-city.ironclad-hint') }];
+  return [{ id: 'iron-city-ironclad', text: lines.line('iron-city.ironclad'), picture: 'hammer', ...(slip ? { at: { x: slip.x, z: slip.z } } : {}), hint: lines.line('iron-city.ironclad-hint'), lead: near }];
 }
 
 export default defineSystem<State>({
@@ -230,8 +230,8 @@ export default defineSystem<State>({
       const api = e ? contentOf(e, siege) : null;
       if (!api?.city) return [];
       const b = lookingFrom(st.stage);
-      if (api.step() === 'done') return newShip(e as unknown as Empire, seaOf(st.stage)?.voyage.helm === true);
-      return row(api, !!b && Math.hypot(b.x - api.city.x, b.z - api.city.z) <= SIEGE.sight + 20);
+      const near = !!b && Math.hypot(b.x - api.city.x, b.z - api.city.z) <= SIEGE.sight + 20;
+      return api.step() === 'done' ? newShip(e as unknown as Empire, seaOf(st.stage)?.voyage.helm === true, near) : row(api, near);
     });
     return st;
   },

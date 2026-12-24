@@ -502,7 +502,34 @@ export function stepBoat(boat: Boat, steer: number, wind: SeaWind, solid: Solid,
   let held = 0;
   const t = Math.max(0, Math.min(0.25, dt));
   const n = Math.max(1, Math.ceil(t / HELM.step - 1e-9));
-  for (let i = 0; i < n; i++) held = tick(boat, steer, wind, solid, t / n, opts);
+  const long = (opts.hull?.[0] ?? 0) > ENGINES.over;
+  for (let i = 0; i < n; i++) held = long ? steamTick(boat, steer, wind, solid, t / n, opts) : tick(boat, steer, wind, solid, t / n, opts);
+  return held;
+}
+
+/**
+ * (Sea 40) A hull longer than any but the ironclad's (`over` columns) cannot swing with her bow on a shore. W and the helm
+ * held hard over with no way made for `patience` seconds, her engines go astern for `astern` seconds, the helm still over:
+ * she backs off, comes round, and goes on. Every other ship is stepped as she always was.
+ */
+const ENGINES = { over: 9, patience: 0.6, still: 0.5, astern: 2.6 } as const;
+function steamTick(boat: Boat, steer: number, wind: SeaWind, solid: Solid, dt: number, opts: StepOptions): number {
+  const lean = leanOf(boat), ahead = boat.throttle;
+  if (ahead <= 0 || Math.abs(steer) <= 0.3 || lean.clock < lean.course) {
+    lean.pinned = lean.astern = 0;
+    return tick(boat, steer, wind, solid, dt, opts);
+  }
+  const back = lean.astern > 0, x = boat.x, z = boat.z;
+  if (back) {
+    lean.astern -= dt;
+    boat.throttle = -1;
+  }
+  const held = tick(boat, steer, wind, solid, dt, opts);
+  boat.throttle = ahead;
+  if (!back) {
+    lean.pinned = held > 0 && hyp(boat.x - x, boat.z - z) / dt < ENGINES.still ? lean.pinned + dt : 0;
+    if (lean.pinned >= ENGINES.patience) [lean.pinned, lean.astern] = [0, ENGINES.astern];
+  }
   return held;
 }
 
@@ -670,11 +697,14 @@ interface Lean {
   /** Seconds a held key has had her against a shore; until when the slide carries her off it. */
   stuck: number;
   carry: number;
+  /** (Sea 40) An ironclad's: seconds pinned bow on, and seconds of her engines astern still to run (`steamTick`). */
+  pinned: number;
+  astern: number;
 }
 const leans = new WeakMap<Boat, Lean>();
 function leanOf(boat: Boat): Lean {
   let lean = leans.get(boat);
-  if (!lean) leans.set(boat, (lean = { side: 0, until: 0, clock: 0, shore: 0, course: 0, stuck: 0, carry: 0 }));
+  if (!lean) leans.set(boat, (lean = { side: 0, until: 0, clock: 0, shore: 0, course: 0, stuck: 0, carry: 0, pinned: 0, astern: 0 }));
   return lean;
 }
 
