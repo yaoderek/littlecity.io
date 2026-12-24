@@ -364,8 +364,8 @@ export function drawParchment(canvas: HTMLCanvasElement, m: MapPicture | null, s
     for (let q = quarters; q < 4; q++) {
       const x = q % 2 ? w / 2 : 0, y = q > 1 ? h / 2 : 0;
       g.save();
-      g.translate(x - 6, y - 6);
-      torn(g, w / 2 + 12, h / 2 + 12, seed + q, 5);
+      g.translate(x - 9, y - 9);
+      torn(g, w / 2 + 18, h / 2 + 18, seed + q, 5);
       g.fill();
       // (And the sheet's own frayed edge beyond it.)
       g.fillRect(x ? 12 : -20, y ? h / 2 - 8 : -20, w / 2 - 6, 40);

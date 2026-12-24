@@ -29,7 +29,7 @@ import { seaOf } from '@/life/lights/sea/show';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
 import { passLine } from '@/life/lights/tag/passing';
 import { addTodos, type TodoLine } from '@/life/lights/todo';
-import { appView, mapK } from '@/life/lights/view';
+import { appView, facingCamera, mapK } from '@/life/lights/view';
 import { arc, easeInOut, lerp } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { watersOf, type Waters } from '../life/waters';
@@ -147,7 +147,7 @@ function drawAdrift(st: State, api: Treasure, at: P | null, dt: number, s: numbe
   if ((st.glint -= dt) <= 0) {
     st.glint = 1.6;
     const gx = at.x + 0.5 * Math.sin(s * 7), gz = at.z + 0.5 * Math.cos(s * 5);
-    st.fx.play('treasure-glint', glintMesh, 0.8, (t, m2) => void fly(gx, SEA_Y + 1 + 0.4 * t, gz, s, 0, t * 1.6, Math.max(0.001, 1.1 * arc(t)), m2));
+    st.fx.play('treasure-glint', glintMesh, 0.8, (t, m2) => void facingCamera(gx, SEA_Y + 1 + 0.4 * t, gz, Math.max(0.001, 0.8 * arc(t)), m2));
     wakeRing(st.stage, at.x, at.z, 0.7, 1.5, 1.8);
   }
 }

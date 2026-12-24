@@ -18,10 +18,10 @@ import { airborne } from '@/gen/airborne';
 import type { InstanceHandle, LifeStage } from '@/life/api';
 import { wakeRing } from '@/life/boats/afloat';
 import type { Fx } from '@/life/lights/sea/acts/gun.show';
+import { facingCamera } from '@/life/lights/view';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
 import { arc, clamp01, easeIn, easeInOut, easeOut, lerp, pop, settle, span } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
-import { seaInk } from '@/parts/actors/kit';
 import { cached } from '@/parts/lights/art';
 import { dustPuffMesh } from '@/parts/lights/battle';
 import { splash } from '../life/splash';
@@ -32,22 +32,18 @@ import { HIDDEN } from './trail';
 
 export const HAUL = { up: 0.7, open: 1.9, rise: 2.3, held: 3.5, go: 5.6, there: 6.5, down: 6.8, over: 8.2, size: 1.75, high: 4.1, tall: 2.5 } as const;
 
-/** One glint of gold: a four-pointed star, seen from every side, 1 across. */
+/** One glint of gold: a fat four-pointed star, 1 across, flat in its X and Y (turned to the eye as it is posed). */
 export function glintMesh(): MeshData {
   return cached('treasure-glint', () => {
-    const b = new MeshBuilder({ ink: 'terrain' });
-    b.setPattern(airborne(PATTERN.glow)).setColor('#ffe9a6').setInkId(seaInk());
-    for (const turn of [0, Math.PI / 2]) {
-      const c = Math.cos(turn), s = Math.sin(turn);
-      const p = (u: number, v: number): [number, number, number] => [u * c, v, u * s];
-      for (let k = 0; k < 4; k++) {
-        const a = (k / 4) * Math.PI * 2, w = Math.PI / 4;
-        const tip = p(Math.cos(a) * 0.5, Math.sin(a) * 0.5), l = p(Math.cos(a - w) * 0.1, Math.sin(a - w) * 0.1), r = p(Math.cos(a + w) * 0.1, Math.sin(a + w) * 0.1);
-        b.tri(p(0, 0), l, tip);
-        b.tri(p(0, 0), tip, r);
-        b.tri(p(0, 0), tip, l);
-        b.tri(p(0, 0), r, tip);
-      }
+    const b = new MeshBuilder({ ink: 'treasure-glint' });
+    b.setPattern(airborne(PATTERN.glow)).setColor('#ffd65c').setInk('star');
+    const p = (i: number): [number, number, number] => {
+      const a = (i / 8) * Math.PI * 2, r = i % 2 ? 0.19 : 0.5;
+      return [Math.sin(a) * r, Math.cos(a) * r, 0];
+    };
+    for (let i = 0; i < 8; i++) {
+      b.tri([0, 0, 0], p(i + 1), p(i));
+      b.tri([0, 0, 0], p(i), p(i + 1));
     }
     return b.build();
   });
@@ -103,6 +99,8 @@ export class Haul {
     const mesh = def.thing === 'moonpool' ? moonMesh() : def.thing === 'whale' ? null : keepsakeMesh(def.thing as Keepsake);
     if (mesh) {
       this.thing = stage.spawnMesh(mesh, HIDDEN);
+      // (In its own light, as if the chest's shone on it: its colours full, by night too.)
+      this.thing.setParams(1, 0, 0, 2);
       this.size = sizeOfMesh(def.thing, mesh);
     }
     // The chest opens toward the eye.
@@ -120,10 +118,10 @@ export class Haul {
   private glints(n: number, y: number, wide: number, delay = 0): void {
     const { x, z } = this.at;
     for (let i = 0; i < n; i++) {
-      const a = i * 2.4, out = wide * (0.5 + 0.5 * ((i * 7) % 5) / 4), high = 1.1 + 0.9 * ((i * 3) % 4) / 3, s = 0.5 + 0.35 * ((i * 5) % 3);
+      const a = i * 2.4, out = wide * (0.5 + 0.5 * ((i * 7) % 5) / 4), high = 1.1 + 0.9 * ((i * 3) % 4) / 3, s = 0.34 + 0.2 * ((i * 5) % 3);
       this.fx.play('treasure-glint', glintMesh, 0.9 + 0.12 * (i % 4), (t, m) => {
         const k = easeOut(t);
-        fly(x + Math.cos(a) * out * k, y + high * k - 0.9 * t * t, z + Math.sin(a) * out * k, a + t * 3, 0, t * 2, Math.max(0.001, s * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8)), m);
+        facingCamera(x + Math.cos(a) * out * k, y + high * k - 0.9 * t * t, z + Math.sin(a) * out * k, Math.max(0.001, s * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8)), m);
       }, delay + (i % 5) * 0.04);
     }
   }
@@ -158,10 +156,10 @@ export class Haul {
     if (this.once(3, H.open)) {
       soundAt(this.stage, 'creak', this.at);
       momentOf(this.stage, 'wonder');
-      this.glints(16, y + CHEST.rim * S, 2.2, 0.12);
+      this.glints(11, y + CHEST.rim * S, 2.2, 0.12);
     }
     if (this.once(4, H.rise + 0.5)) this.w.named();
-    if (this.once(5, H.held)) this.glints(9, y + H.high, 1.7);
+    if (this.once(5, H.held)) this.glints(6, y + H.high, 1.7);
     // The chest: up with a jerk, a heave as it settles, and back down at the end.
     const up = pop(span(t, H.up, H.up + 0.75)), gone = easeIn(span(t, H.down, H.over));
     const deep = -(CHEST.rim + 0.5) * S;
@@ -191,7 +189,7 @@ export class Haul {
         const h = this.w.her();
         for (let i = 0; i < 9; i++) {
           const a = (i / 9) * Math.PI * 2;
-          this.fx.play('treasure-glint', glintMesh, 0.7, (k, m) => void place(h.x + Math.cos(a) * 1.7 * easeOut(k), h.y + 0.5 + 0.8 * arc(k), h.z + Math.sin(a) * 1.7 * easeOut(k), a, Math.max(0.001, 0.6 * (1 - k)), undefined, undefined, m));
+          this.fx.play('treasure-glint', glintMesh, 0.7, (k, m) => void facingCamera(h.x + Math.cos(a) * 1.7 * easeOut(k), h.y + 0.5 + 0.8 * arc(k), h.z + Math.sin(a) * 1.7 * easeOut(k), Math.max(0.001, 0.6 * (1 - k)), m));
         }
         soundAt(this.stage, 'buy', h);
       }
