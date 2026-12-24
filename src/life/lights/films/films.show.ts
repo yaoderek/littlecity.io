@@ -16,6 +16,7 @@ import { setLifeFocus } from '@/life/focus';
 import { empireOf } from '@/life/lights/empire';
 import { seaOf } from '@/life/lights/sea/show';
 import type { CameraPose, EyePose } from '@/render/api';
+import { setEvening } from '@/render/evening';
 import { appView } from '../view';
 import { mountBars, type Bars } from './bars';
 import type { Film, FilmKit, Place, Playing } from './film';
@@ -60,6 +61,7 @@ interface Reel {
   still: boolean;
   free: () => void;
   skipped: boolean;
+  title: string;
   /** The builder's camera as it was (seen again, far from it). */
   camera: CameraPose | null;
   eye: boolean;
@@ -119,7 +121,7 @@ function begin(st: State, films: Films, film: Film, place: Place, again: boolean
   const ui = document.querySelector<HTMLElement>('.lc-ui') ?? document.body;
   const still = lessMotion(), touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const reel: Reel = {
-    film, place, again, phase: 'closing', pt: 0, t: 0, frame: { ...place, side: 1 }, playing: null, shots: [], still, skipped: false, camera: null, eye: false,
+    film, place, again, phase: 'closing', pt: 0, t: 0, frame: { ...place, side: 1 }, playing: null, shots: [], still, skipped: false, title: '', camera: null, eye: false,
     bars: mountBars(document.body, getComputedStyle(ui).fontFamily, lines.line(touch ? 'films.skip-tap' : 'films.skip'), still),
     free: () => {},
   };
@@ -139,6 +141,7 @@ function strike(st: State, r: Reel): void {
   r.playing?.close();
   r.playing = null;
   r.bars.shade(0, 0);
+  setEvening(0);
   const view = appView() as FilmView | undefined;
   // (At a helm the job gives its own eye again in its next step; in the town there is none.)
   if (r.camera) view?.setCamera?.(r.camera);
@@ -156,6 +159,7 @@ function look(st: State, r: Reel, t: number): void {
   setLifeFocus(e.eye[0], e.eye[2], AWAKE);
   const dark = r.playing.shade?.(t);
   if (dark) r.bars.shade(dark[0], dark[1]);
+  setEvening(r.playing.evening?.(t) ?? 0);
 }
 
 function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals: Signals): void {
@@ -177,7 +181,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
       }
       try {
         r.shots = r.film.shots(k, r.place);
-        r.frame = { ...r.place, side: sideOf(k, r.shots, r.place) };
+        r.frame = { ...r.place, side: r.film.sided === false ? 1 : sideOf(k, r.shots, r.place) };
         r.playing = r.film.open(k, r.frame, r.again);
       } catch (error) {
         console.error(`films: '${r.film.id}' could not be laid`, error);
@@ -190,6 +194,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
       return;
     }
     case 'dark': {
+      r.title = r.film.titled?.(k) ?? r.film.name();
       r.playing!.step(r.still ? r.film.still : 0, dt, signals);
       look(st, r, r.still ? r.film.still : 0);
       if (r.skipped) {
@@ -209,7 +214,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
       look(st, r, t);
       if (!r.still) r.bars.set(1 + (1 - ease(r.t / PAPER.part)));
       const named = r.still ? 0.2 : r.film.named;
-      r.bars.name(r.film.name(), ease((r.t - named) / 0.5));
+      r.bars.name(r.title, ease((r.t - named) / 0.5));
       r.bars.skip(0.75 * ease((r.t - 0.5) / 0.5));
       if (r.skipped || r.t >= end) go('leaving');
       return;
@@ -224,13 +229,13 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
         }
         paper(0.5 + 0.5 * easeIn(r.pt / PAPER.leave));
         const gone = 1 - ease(r.pt / (PAPER.leave * 0.6));
-        r.bars.name(r.film.name(), Math.min(1, gone));
+        r.bars.name(r.title, Math.min(1, gone));
         r.bars.skip(0.75 * gone);
         return;
       }
       if (r.still) r.bars.set(2);
       paper(1);
-      r.bars.name(r.film.name(), 0);
+      r.bars.name(r.title, 0);
       r.bars.skip(0);
       strike(st, r);
       films.ended();

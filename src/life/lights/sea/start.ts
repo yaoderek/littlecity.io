@@ -33,7 +33,8 @@ import { AIM_CLIMB } from '@/life/lights/fighting/blast/arc';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
-import { seeWonder, wonderInSight, wondersSeen } from './first-sight/first-sight';
+import { hasFilm, meetWonder } from '../films/wonders/meet';
+import { seeWonder, sightOf, wonderInSight, wondersSeen } from './first-sight/first-sight';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
 import { fleetHulls } from '@/life/lights/nations/show';
 import { raidHulls, seaKeep } from '@/life/lights/raid/keep';
@@ -608,7 +609,15 @@ export function startSea(host: SeaHost): Sea {
       // (Sea 31) She has seen it whole: its footprint explored, so its look round shows it, not its shape in the mist.
       const w = plan.wonders?.find((v) => v.id === id);
       if (w) seeWonder(host.field, w);
-      host.state.seaWondersSeen = [...seen, id];
+      const mark = (): void => {
+        host.state.seaWondersSeen = [...wondersSeen(host.state.seaWondersSeen).filter((v) => v !== id), id];
+      };
+      // (Slice 06) Its own film (../films/wonders), as soon as nothing is in the way; one without has the look round.
+      if (w && hasFilm(id)) {
+        meetWonder(view.stage, { id, x: w.x + 0.5, z: w.z + 0.5, reach: sightOf(w.box[2] - w.box[0]) + 4, since: performance.now(), mark });
+        return false;
+      }
+      mark();
       momentOf(view.stage, 'wonder');
       return true;
     },

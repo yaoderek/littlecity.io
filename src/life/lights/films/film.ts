@@ -42,6 +42,8 @@ export interface Playing {
   step(t: number, dt: number, signals: Signals): void;
   /** The light gone from the picture now (0 to 1), and lightning in it. */
   shade?(t: number): readonly [number, number];
+  /** How far on toward night the picture is now (0 the hour it is, 1 night): real lamplight for what it lights. The picture only. */
+  evening?(t: number): number;
   /** It is over (or skipped), the paper closed again: everything as it was. */
   close(): void;
 }
@@ -56,6 +58,10 @@ export interface FilmDef {
   /** When its name comes (seconds in). */
   named: number;
   still: number;
+  /** false: it is about a place that stands one way, never seen mirrored. */
+  sided?: false;
+  /** Its name as this Empire has it, if not `name`'s. */
+  titled?(k: FilmKit): string | null;
   due?(k: FilmKit): Place | null;
   shots(k: FilmKit, at: Place): readonly Shot[];
   /** `at` with the side its eyes stand clear on (./shots.ts `Frame`): its set is laid from there. */

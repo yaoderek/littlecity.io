@@ -62,6 +62,7 @@ import {
   type SeaBounds,
 } from './camera';
 import { gradeAt } from './grade';
+import { eveningOf } from './evening';
 import { gloom, gloomGrade } from './gloom';
 import { WARM_LIGHTS, warmLights } from './warmlight';
 import { createCardClock } from './card-clock';
@@ -2425,7 +2426,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (From where she is, or from a far place the eye is about to be shown.)
     const off = (k: string): number => {
       const c = chunkByKey.get(k)!, d = chunkDistance(c, x, z, lift);
-      return expected ? Math.min(d, chunkDistance(c, expected.x, expected.z)) : d;
+      const e = expected ? Math.min(d, chunkDistance(c, expected.x, expected.z)) : d;
+      // (Slice 06: or from where it is about to be set down, all of what is built there.)
+      return ahead && chunkDistance(c, ahead.x, ahead.z) <= ahead.reach ? 0 : e;
     };
     for (const [k, list] of bigIn) {
       if (holding.has(k) || off(k) > BIG_NEAR) continue;
@@ -2489,6 +2492,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const lands = new Map<number, { id: number; hash: number; r: Arrived | null }>();
   /** Asked for ahead of the chunk being brought in: as many as the workers build while one is put in place. */
   const LANDS_AHEAD = 4;
+  /** (Slice 06) Pieces of theirs drawn ahead at most, well under what the town worker keeps (384). */
+  const PIECES_AHEAD = 160;
   const dropLand = (i: number): void => {
     const l = lands.get(i);
     if (l?.r) giveBack(l.r);
@@ -2521,12 +2526,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if ((arriving && ci(arriving.chunk) === i) || enter.some((c, n) => n < LANDS_AHEAD * 2 && ci(c) === i)) continue;
       dropLand(i);
     }
-    for (let n = 0, asked = 0; n < enter.length && asked < LANDS_AHEAD; n++) {
+    for (let n = 0, asked = 0, drawn = 0; n < enter.length && asked < LANDS_AHEAD; n++) {
       const c = enter[n]!, k = chunkKey(c);
       if (full.has(k) || layers.has(`l:terrain:${k}`)) continue;
       asked++;
-      // (Its pieces too, all of them: they are drawn a district at a time.)
-      if (pieces) for (const s of byChunk.get(k) ?? []) if (structures.get(s.id)?.hash !== s.hash) waitsFor(s);
+      // (Its pieces too: they are drawn a district at a time. Slice 06: PIECES_AHEAD of them at most. Four chunks of a wood
+      // or a wonder are over a thousand, more than are kept waiting to be taken (src/app/town-worker.ts HERE_MOST): they
+      // pushed out those of the chunk coming in, for ever, and nothing more came in.)
+      if (pieces) for (const s of byChunk.get(k) ?? []) if (drawn < PIECES_AHEAD && structures.get(s.id)?.hash !== s.hash) {
+        drawn++;
+        waitsFor(s);
+      }
       if (!askLand(c, terrainLayer.hash(c, next), next)) return;
     }
   };
@@ -2738,7 +2748,19 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return focusPoint();
   };
   /** (Platform 33) Where the view is about to be set down (`aheadAt`), and until when that is so (ms). */
-  let ahead: { x: number; z: number; till: number } | null = null;
+  let ahead: { x: number; z: number; till: number; reach: number } | null = null;
+  /** (Slice 06) Whether every chunk within `reach` of (x, z) is in full, and all that stands in it built as it is now. */
+  const wholeRound = (x: number, z: number, reach: number): boolean => {
+    for (const c of chunkList) {
+      if (chunkDistance(c, x, z) > reach) continue;
+      const k = chunkKey(c);
+      if (!full.has(k) || (arriving && chunkKey(arriving.chunk) === k)) return false;
+      for (const s of byChunk.get(k) ?? []) if (structures.get(s.id)?.hash !== s.hash) return false;
+    }
+    return true;
+  };
+  /** (Slice 06) All that is near it is built (`aheadWhole`). */
+  let aheadBuilt = false;
   /** (Tiles 5) The stream's plan, its arrays reused every frame (streamPlan's `out`). */
   const framePlan: StreamPlan = { enter: [], leave: [] };
   const streamStep = (next: ShapePlan): void => {
@@ -2772,6 +2794,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Tiles 5) Filled again in place: nothing made a frame.
     if (ahead && performance.now() > ahead.till) ahead = null;
     const plan = streamPlan(chunkList, full, x, z, lift, focalPixels, framePlan, ahead);
+    aheadBuilt = ahead !== null && wholeRound(ahead.x, ahead.z, ahead.reach);
     // (Platform 31) Zoomed out in the builder's view the world is drawn from its tiles (the silhouettes): no chunk is
     // brought in in full for it, those full already stay until they are far; zooming back in brings them in.
     if (tiledNow()) plan.enter.length = 0;
@@ -3792,9 +3815,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       expected = { x, z, keys: [...vecs, ...pages, ...chunks], till: performance.now() + EXPECT_MS };
     },
-    aheadAt(x, z) {
-      ahead = { x, z, till: performance.now() + AHEAD_MS };
+    aheadAt(x, z, reach = SNAP) {
+      if (!ahead || ahead.x !== x || ahead.z !== z) aheadBuilt = false;
+      ahead = { x, z, till: performance.now() + AHEAD_MS, reach };
     },
+    aheadWhole: () => aheadBuilt,
     expecting: () => (expected ? { x: expected.x, z: expected.z } : null),
 
     buildsAhead() {
@@ -3942,7 +3967,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // Seasons and weather: a few numbers for the shaders, and the grade and paper they shift.
       const sf = seasonFrame(seasonOf(signals), weatherOf(signals));
       // (Fighting 27b: and the light gone down round something dreadful, ./gloom.ts; never in Free build.)
-      const grade = gloomGrade(seasonGrade(gradeAt(signals.time), sf), gloom());
+      // (Slice 06: and the evening a film plays in, ./evening.ts; never in Free build either.)
+      const hour = eveningOf(signals.time);
+      const grade = gloomGrade(seasonGrade(gradeAt(hour), sf), gloom());
       wear(lens ? 'fly' : 'orbit');
       const css = pixelsPerUnit(shown, height);
       const targetPR = pixelRatio * superSample;
@@ -4074,7 +4101,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // by the wind (and faster still in rain), the fog thickening its veil and softening its border.
         const w = weatherOf(signals);
         const [spring, , autumn, winter] = sf.season;
-        const c = cloudPlain(signals.time, {
+        const c = cloudPlain(hour, {
           snow: sf.snow[0] ?? 0,
           // (A storm is a downpour under a full sky; plain rain is not one: it keeps the cloud warm, art-3 fix 7.)
           storm: Math.max(gloom(), Math.min(1, Math.max(0, (w.rain * w.cloud - 0.72) / 0.25))),
