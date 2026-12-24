@@ -8,9 +8,9 @@ import { defineScene } from '@/app/ready/scene';
 import type { Piece, Stage } from '@/app/lights-ready';
 import { emptyHomes, pastMarks } from './settlers.scene';
 
-/** Six trees on a grid of two (an orchard: src/rules/urban/orchards.fact.ts), its corner at (x, z) in seed 7's frame. */
+/** Four trees in two rows (an orchard in the Empire: src/rules/urban/orchards.fact.ts), its corner at (x, z) in seed 7's frame. */
 const orchardAt = (x: number, z: number): Piece[] =>
-  [0, 2, 4].flatMap((dx) => [0, 2].map((dz): Piece => ({ id: `orchard-${dx / 2}-${dz / 2}`, kind: 'tree', cols: [[x + dx, z + dz]], phase: 'town' })));
+  [0, 2].flatMap((dx) => [0, 2].map((dz): Piece => ({ id: `orchard-${dx / 2}-${dz / 2}`, kind: 'tree', cols: [[x + dx, z + dz]], phase: 'town' })));
 /** Where the orchard may go, nearest the houses first. */
 const ORCHARD_AT: readonly [number, number][] = [[66, 99], [67, 99], [68, 99], [66, 100], [64, 99], [69, 100], [65, 101], [70, 99], [62, 99], [73, 99], [64, 92], [66, 91]];
 
@@ -25,6 +25,8 @@ export function orchardPlace(st: Stage): Piece[] {
     const h = cols.map(([cx, cz]) => g.height[columnIndex(cx, cz)]!);
     if (h.some((v) => v !== h[0] || v <= 0)) continue;
     if (cols.some(([cx, cz]) => g.material[columnIndex(cx, cz)] === MAT.sand || near.has(`${cx},${cz}`))) continue;
+    // (All four or none: a tree kept back by the mist or by what stands there leaves no orchard.)
+    if (!st.fitsAll(trees) || cols.some(([cx, cz]) => !st.field.clear(cx, cz))) continue;
     return trees;
   }
   return orchardAt(ORCHARD_AT[0]![0], ORCHARD_AT[0]![1]);

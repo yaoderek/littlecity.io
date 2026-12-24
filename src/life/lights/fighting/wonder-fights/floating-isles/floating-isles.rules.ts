@@ -32,7 +32,7 @@ export const ISLE_FIGHT = {
   /** Isles to bring down. */
   need: 3,
   /** Hits all three chains take together, as the Colossus's. */
-  health: { one: 24, more: 13, most: 120 },
+  health: { one: 24, more: 13, most: 270 },
   wakes: 3,
   /** Between raids (seconds): with none down, and with two; so much longer for each glider she shot down. */
   watch: [3.4, 2.2] as readonly [number, number],

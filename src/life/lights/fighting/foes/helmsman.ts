@@ -16,6 +16,30 @@ import { sailClear } from '@/empire/lights/fighting/hulls';
 import { directionOf, headingOf, type HullBox } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
 
+/** (Fighting 29) The one of these ships nearest a spot. */
+export function nearestTo<T extends { x: number; z: number }>(ships: readonly T[], at: { x: number; z: number }): T | null {
+  let best: T | null = null, d = Infinity;
+  for (const o of ships) {
+    const dd = Math.hypot(o.x - at.x, o.z - at.z);
+    if (dd < d) [best, d] = [o, dd];
+  }
+  return best;
+}
+
+/**
+ * (Fighting 29) The heading from a ship to its station `at` round her: straight, or, where that way runs in close by her
+ * (nearer than `stand` less 3), round her at that distance the short way about.
+ */
+export function aroundHer(sh: { x: number; z: number }, her: { x: number; z: number }, at: { x: number; z: number }, stand: number): number {
+  const straight = headingOf(at.x - sh.x, at.z - sh.z);
+  const dx = at.x - sh.x, dz = at.z - sh.z, len = Math.hypot(dx, dz) || 1;
+  const k = Math.max(0, Math.min(1, ((her.x - sh.x) * dx + (her.z - sh.z) * dz) / (len * len)));
+  if (Math.hypot(sh.x + dx * k - her.x, sh.z + dz * k - her.z) >= stand - 3 || k <= 0) return straight;
+  const mine = Math.atan2(sh.x - her.x, sh.z - her.z), to = Math.atan2(at.x - her.x, at.z - her.z);
+  const by = Math.atan2(Math.sin(to - mine), Math.cos(to - mine)), a = mine + Math.sign(by || 1) * Math.min(0.5, Math.abs(by));
+  return headingOf(her.x + Math.sin(a) * stand - sh.x, her.z + Math.cos(a) * stand - sh.z);
+}
+
 /** The places of a hull that must lie on water, in parts of its length and beam. */
 const ALONG = [-0.5, -0.25, 0, 0.25, 0.5] as const, ACROSS = [-0.5, 0, 0.5] as const;
 

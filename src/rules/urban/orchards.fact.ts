@@ -10,7 +10,8 @@
 // garden (not a plaza, not sand), with another such tree exactly 2 cells away
 // along x or z on the same level, and no tree right beside it (1 away along x
 // or z). Lattice trees 2 apart along x or z, or diagonally (2, 2), belong to
-// one orchard. An orchard has ORCHARD_MIN or more trees and holds at least
+// one orchard. An orchard has `orchardMin()` or more trees (six; four on the
+// Empire's chart) and holds at least
 // one full 2 × 2 of the lattice (four trees at the corners of a square of
 // side 2).
 //
@@ -24,6 +25,16 @@ import { joinable } from '@/resolve/joined';
 
 /** The fewest lattice trees that make an orchard. */
 export const ORCHARD_MIN = 6;
+/** (Fighting 29, Derek 2026-12-17: "4 trees in Empire") The same on the Empire's chart: one full 2 × 2. */
+export const ORCHARD_MIN_EMPIRE = 4;
+/** The Free game's largest map (columns a side); the Empire's chart is wider. */
+const FREE_WIDEST = 256;
+let asked: number | null = null;
+/** For a test that plays the Empire's landing on a map of its own size: the fewest trees asked for (null: by the map). */
+export function setOrchardMin(n: number | null): void {
+  asked = n;
+}
+export const orchardMin = (): number => asked ?? (SIZE_X > FREE_WIDEST ? ORCHARD_MIN_EMPIRE : ORCHARD_MIN);
 
 export interface Orchard {
   /** Its trees' cells, ascending. */
@@ -76,7 +87,7 @@ export const orchards = defineFact<Orchards>('orchards', (f) => {
         }
       }
     }
-    if (group.length < ORCHARD_MIN) continue;
+    if (group.length < orchardMin()) continue;
     const g = new Set(group);
     if (!group.some((t) => g.has(at(t, 2, 0)) && g.has(at(t, 0, 2)) && g.has(at(t, 2, 2)))) continue;
     group.sort((a, b) => a - b);
