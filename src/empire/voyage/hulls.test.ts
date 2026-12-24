@@ -92,9 +92,10 @@ describe('hulls are solid (Sea 14)', () => {
             }
             if (!(clearAt <= 3 + 1e-9)) slow.push({ why, t: clearAt });
           }
-    // One case takes a breath longer: a cog bow on against a galleon's long side (6 columns), turning off it at her
-    // least turn (24 degrees a second) with way on, is clear at about 3.1 s. Every other one within 3 s.
-    expect(slow.map((q) => q.why)).toEqual(['cog at galleon, bearing 90, throttle 1']);
+    // Three cases take a breath longer: a cog bow on against a galleon's long side (6 columns), turning off it at her
+    // least turn (24 degrees a second) with way on, is clear at about 3.1 s; and the
+    // World Tree's living ship, the slowest thing afloat, off either long side. Every other one within 3 s.
+    expect(slow.map((q) => q.why)).toEqual(['cog at galleon, bearing 90, throttle 1', 'greenship at galleon, bearing 90, throttle 1', 'greenship at galleon, bearing 270, throttle 1']);
     for (const q of slow) expect(q.t, q.why).toBeLessThanOrEqual(3.3);
   }, 60_000);
 

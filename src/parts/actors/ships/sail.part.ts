@@ -28,6 +28,7 @@ import { shipPaint } from './paint';
 import { lateenCloth, lateenFurl, squareCloth, squareFurl } from './empire/cloth';
 import { onCanvas } from './empire/canvas';
 import { livery } from './empire/livery';
+import { giftLivery, isGiftHull } from './gifts';
 import { empireStyleOf } from './empire/style';
 import { rigOf, shipOfIndex, type SailDef } from './rig';
 
@@ -92,7 +93,7 @@ export default definePart({
     if (style) {
       // (Look 02) The Empire's canvas: cut to fill, soft light across it, seams and the side's mark (./empire/cloth.ts).
       // (Sea 42) `canvas`: a treasure's cloth on her yards instead (./empire/canvas.ts).
-      const liv = onCanvas(livery(style), item.params?.canvas);
+      const liv = onCanvas(isGiftHull(kind) ? giftLivery(kind) : livery(style), item.params?.canvas);
       if (sail.kind === 'square') {
         if (furled) {
           const yard = sail.head / 2 + 0.14;

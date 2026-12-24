@@ -57,6 +57,7 @@ import type { Empire } from './api';
 import { blockIcon } from './block-icon';
 import { cardBandIn } from './bounds';
 import { COIN } from './count';
+import { giftRow } from './gifts';
 import lines from './dock.lines';
 import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
@@ -608,8 +609,20 @@ export function createDockUi(o: {
       return p ? `${e.gold >= p.gold ? 1 : 0}${e.blocks >= p.blocks ? 1 : 0}` : '-';
     }).join('')}`;
     const goes = typeof ship === 'number' && e.realm && trades(s.kind) ? `|w${JSON.stringify(e.realm.routes().filter((x) => x.ship === ship).map((x) => [x.from, x.to, x.pays, x.robbed > 0]))}` : '';
-    if (k + goes === key) return;
-    key = k + goes;
+    const gift = giftRow(e, ship, s.kind, {
+      name: (id) => dockName(id),
+      changed: () => {
+        key = '';
+        fill();
+      },
+      short: (ev, at) => {
+        shake(at);
+        o.shortGold?.();
+        o.say(t('Not enough gold'), ev.clientX, ev.clientY);
+      },
+    });
+    if (`${k}${goes}|g${gift.key}` === key) return;
+    key = `${k}${goes}|g${gift.key}`;
     const way = goes && typeof ship === 'number' ? routeRow(routesFrom(e, ship), ship, () => showTrade()) : null;
     card.dataset.ship = String(ship);
     const head = el('p', { class: 'lc-deal-head lc-dock-ship-head' }, [
@@ -617,7 +630,7 @@ export function createDockUi(o: {
       el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'dock-name' }, text: dockName(ship) }),
       el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) }),
     ]);
-    body.replaceChildren(head, ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks, tier)), lampRow(st), ...gearRows(s, st));
+    body.replaceChildren(head, ...gift.row, ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks, tier)), lampRow(st), ...gearRows(s, st));
   };
 
   // ── Shop ─────────────────────────────────────────────────────────────

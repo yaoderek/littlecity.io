@@ -66,11 +66,13 @@ function card(name: string, title: string, fill: (body: HTMLElement) => void, cl
 }
 
 /** Where the rate comes from, biggest first. */
-export function createGoldCard(empire: () => Empire): Card {
+export function createGoldCard(empire: () => Empire, more?: () => HTMLElement | null): Card {
   return card('gold-card', t('Where the gold comes from'), (body) => {
     const rows = goldRows(empire().producers());
     if (rows.length === 0) {
       body.append(el('p', { class: 'lc-lights-none', text: t('Nothing earns yet. A market stall brings gold by itself.') }));
+      const row = more?.();
+      if (row) body.append(row);
       return;
     }
     const list = el('ul', { class: 'lc-gold-rows' });
@@ -79,6 +81,9 @@ export function createGoldCard(empire: () => Empire): Card {
       list.append(el('li', { attrs: { 'data-kind': r.kind } }, [el('span', { text: name }), el('span', { class: 'lc-rate', text: rateText(r.rate) })]));
     }
     body.append(list);
+    // (Fighting 30: Automend.)
+    const row = more?.();
+    if (row) body.append(row);
   });
 }
 

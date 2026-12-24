@@ -35,7 +35,7 @@ describe('lit water', () => {
 
 describe('the lamp', () => {
   test('reach by kind: first boat 45, skiff 45, cog 80, frigate 100, galleon 140, pathfinder 220, ironclad 150, the dinghy none', () => {
-    expect(LAMP).toEqual({ first: 45, skiff: 45, cog: 80, frigate: 100, galleon: 140, pathfinder: 220, ironclad: 150 });
+    expect(LAMP).toEqual({ first: 45, skiff: 45, cog: 80, frigate: 100, galleon: 140, pathfinder: 220, ironclad: 150, bellship: 120, isleship: 160, greenship: 110 });
     expect(lampOf('dinghy')).toBe(0);
     expect(lampOf('galleon')).toBe(140);
   });

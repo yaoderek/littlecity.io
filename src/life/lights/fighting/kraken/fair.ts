@@ -15,11 +15,12 @@
 //                 landing with no bay, FAIR.away columns round her home berth. Any of her shipyards' water, FAIR.yard
 //                 columns round it, is a friendly harbour and as safe
 
+import { ofGifts } from '@/empire/lights/sea/gifts';
 import { levelsOf, type Levels } from '@/empire/lights/sea/upgrades';
 
 export const FAIR = {
   /** Strength a ship of each kind gives (the dinghy is her way home: as her first boat). */
-  weight: { first: 1, dinghy: 1, skiff: 1, cog: 2, pathfinder: 2, frigate: 3, galleon: 4, ironclad: 6 } as Readonly<Record<string, number>>,
+  weight: { first: 1, dinghy: 1, skiff: 1, cog: 2, pathfinder: 2, frigate: 3, galleon: 4, ironclad: 6, ...ofGifts((g) => g.weight) } as Readonly<Record<string, number>>,
   /** One more strength for every this many upgrade levels across her ships. */
   levels: 2,
   /** No kraken below this strength. */

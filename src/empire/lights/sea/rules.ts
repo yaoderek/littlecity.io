@@ -4,6 +4,8 @@
 // The voyage's rules (lit water, the lamp, the kit, foundering and the tow) are pure in ./water.ts; what is
 // saved of them is Sea's part of the save (./state.ts); the voyage (src/empire/voyage/) sails by them.
 
+import { ruinUninhabitable } from '@/world/damage';
+import { giftOffered, isGift } from './gifts';
 import { HOME } from '../home/realm';
 import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { Edit } from '@/core/world';
@@ -92,10 +94,20 @@ export function installSea(ctx: Ctx): void {
     if (sh.state !== 'building') return 1;
     return Math.max(0, Math.min(1, (s.now - sh.startedAt) / (ctx.realm.shipMinutes(sh.kind, ctx.yardList.find((y) => y.key === sh.yard)?.at ?? null) * 60_000)));
   }
+  /** (Fighting 30) The clock at the last look at the slips. */
+  let slipsAt = s.now;
+  /** (Fighting 30) Its yard lies broken: nothing is built there till it is mended. */
+  const yardBroken = (key: string): boolean => {
+    const y = ctx.yardList.find((q) => q.key === key);
+    return !!y && y.slip === 0 && ruinUninhabitable(ctx.world?.blocks.get(y.at)?.ruin);
+  };
   /** Ships on the slip build on clock time, also while away: launched when done. */
   function shipTick(): boolean {
     let changed = false;
+    const gone = Math.max(0, s.now - slipsAt);
+    slipsAt = s.now;
     for (const sh of s.ships) {
+      if (sh.state === 'building' && yardBroken(sh.yard)) sh.startedAt = Math.min(s.now, sh.startedAt + gone);
       if (sh.state !== 'building' || shipProgress(sh) < 1) continue;
       sh.state = 'idle';
       s.launchedEver = true;
@@ -285,7 +297,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
           grow: y.grow ?? null,
           ...(y.pieces ? { pieces: y.pieces } : {}),
           building: on ? on.id : null,
-          offers: SHIP_KINDS.filter((kind) => SHIPS[kind].slip <= TOP_TIER || iron || y.slip >= SHIPS[kind].slip).map((kind) => ({
+          offers: SHIP_KINDS.filter((kind) => !isGift(kind) || giftOffered(s.content, s.ships, kind)).filter((kind) => SHIPS[kind].slip <= TOP_TIER || iron || y.slip >= SHIPS[kind].slip).map((kind) => ({
             kind,
             price: ctx.realm.shipPrice(kind, y.at),
             ...(shipBlocks(kind) ? { blocks: shipBlocks(kind) } : {}),
@@ -298,6 +310,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     buildShip(yard, kind) {
       const y = ctx.yardList.find((x) => x.key === yard);
       const spec = SHIPS[kind];
+      if (isGift(kind) && !giftOffered(s.content, s.ships, kind)) return false; // (Fighting 31) one of each, once her wonder gave her
       if (!y || !spec || y.slip < spec.slip || s.gold < ctx.realm.shipPrice(kind, y.at) || (shipBlocks(kind) > 0 && ctx.blocksLeft() < shipBlocks(kind)) || s.ships.some((sh) => sh.yard === yard && sh.state === 'building')) return false;
       s.gold -= ctx.realm.shipPrice(kind, y.at);
       s.lost.blocks += shipBlocks(kind); // spent outside the world, as her upgrades' are

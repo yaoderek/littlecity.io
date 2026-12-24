@@ -115,7 +115,7 @@ describe('look fixtures', () => {
 
   test('the swatch layer has a sample for every pattern id and draws only in its own scenario', () => {
     expect(SWATCHES.map((s) => PATTERN[s.name]).sort((a, b) => a - b)).toEqual(
-      Object.values(PATTERN).filter((id) => id !== PATTERN.beam).sort((a, b) => a - b),
+      Object.values(PATTERN).filter((id) => id !== PATTERN.beam && id !== PATTERN.crag /* the Empire's page only */).sort((a, b) => a - b),
     );
     const swatches = town(() => {}, SWATCH_SEED);
     const elsewhere = town(() => {});

@@ -66,6 +66,7 @@
 // Its bag (`state.content.kraken`): her sails counted, krakens met and driven off, when the last ended (seconds of
 // play), and only in a prepared scene's save `prep`. The fight itself is not saved: closing the game, it is gone.
 
+import { ofGifts } from '@/empire/lights/sea/gifts';
 import { rand } from '@/core/rand';
 import { atHelmOf, craftKey, goneOf, shipsSeen, type FoeCraft, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
@@ -234,7 +235,7 @@ export const KRAKEN = {
   /** (Fighting 23) The spear: seconds in the air (and a little more for each column), the kraken's end sooner by this share. */
   spear: { fly: 0.6, per: 0.045, end: 0.45 },
   /** (Its size against the ship she sails: a galleon's kraken is bigger all over, its ring, its arms, its head, its reach.) */
-  size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45, ironclad: 1.55 } as Record<string, number>,
+  size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45, ironclad: 1.55, ...ofGifts(() => 1.35) } as Record<string, number>,
 } as const;
 
 export type ArmPhase = 'wait' | 'rise' | 'up' | 'rear' | 'slam' | 'lie' | 'lift' | 'coil' | 'sweep' | 'reach' | 'lash' | 'hold' | 'dive' | 'under' | 'beaten' | 'gone';

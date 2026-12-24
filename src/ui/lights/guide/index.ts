@@ -54,7 +54,6 @@ import { townStep } from '@/life/lights/towns/town-step';
 import { addTodos } from '@/life/lights/todo';
 import { realmDone, realmStep } from './realm-todo';
 import { litLights, lightTodo, nextLight } from './next-light';
-import { ruinUninhabitable } from '@/world/damage';
 import { advance, cardLine, firstThing, keptOf, outOfSight, progressFrom, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import { phoneHint } from '../phone/hint';
 import { touchLook } from '../phone/look';
@@ -62,7 +61,7 @@ import { createAway } from '../phone/away';
 import { shownInRow } from '../phone/tray-row';
 import { attr } from '@/life/page';
 import './guide.css';
-import { builtColumns, cellsOfKind, keptCells, ruinedCells } from '@/world/standing';
+import { builtColumns, cellsOfKind, keptCells } from '@/world/standing';
 
 /** What the shell gives the guide (src/app/main.ts, marked). */
 export interface GuideSource {
@@ -139,8 +138,6 @@ export interface Guide {
 const SAILED = 14;
 /** (Home 06a) A settler this near where she stepped ashore is still on the sand (columns). */
 const SAND = 5;
-/** (Neighbours 09) A raid burns her buildings within 14 columns of the beach (RAID.reach): a ruin this near the fire is a raid's. */
-const BURNT_NEAR = 30;
 /** The steps are looked at again every this many frames. */
 const EVERY = 12;
 /** A note leaves, and the next comes, over this long (ms): never a jump. */
@@ -273,7 +270,6 @@ export function createGuide(o: {
     // (Slice 04d) Something found at sea, from her helm: she has been exploring.
     e0.on('found', () => void (atHelm() && seen.add('sailed'))),
     e0.on('traded', () => void seen.add('traded')),
-    e0.on('raidEnded', (r) => void (r.burnt > 0 && seen.add('raidBurnt'))),
   ];
   const onClick = (ev: Event): void => {
     if (!(ev.target instanceof Element)) return;
@@ -558,22 +554,6 @@ export function createGuide(o: {
   };
   /** (Neighbours 09) Her Cannons standing (counted with her houses, when the town changes). */
   const cannonsNow = (): number => (housesNow(), cannonsN);
-  /** (Neighbours 09) A raid's ruin still stands by the landing (looked at once a second while a raid's burning is told). */
-  let burntAt = -Infinity, burntWas = false;
-  const burntNow = (): boolean | undefined => {
-    const fire = o.source.fire;
-    if (!fire || !seen.has('raidBurnt')) return undefined;
-    const t0 = performance.now();
-    if (t0 - burntAt < 1000) return burntWas;
-    burntAt = t0;
-    burntWas = false;
-    for (const k of ruinedCells(o.game.world))
-      if (ruinUninhabitable(o.game.world.blocks.get(k)!.ruin) && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < BURNT_NEAR) {
-        burntWas = true;
-        break;
-      }
-    return burntWas;
-  };
   /** (Neighbours 09) The town in sight's step, for the guide's `town` note (./steps.ts). */
   const townFact = (): Facts['town'] => {
     const st = townStep();
@@ -658,7 +638,6 @@ export function createGuide(o: {
       light: nextLight(e),
       lit: litLights(e),
       cannons: cannonsNow(),
-      burnt: burntNow(),
       seen,
       taught: progress.taught,
     };
