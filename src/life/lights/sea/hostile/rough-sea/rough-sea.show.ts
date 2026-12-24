@@ -8,7 +8,7 @@
 // down in sheets (Sea 41: ./sheets.ts), and each bolt flashes the whole picture through the game's own lightning (Home 13's flicker and thunder).
 //
 // A strike: its tell first, a pale glow gathering at the struck ship's masthead with a crackle of small sparks round
-// it; then Home 13's forked bolt from the cloud down onto her masthead, the hit's burst and splinters on her
+// it; then a forked bolt out of the sky, past the picture's top, down onto her masthead (./bolt.ts), the hit's burst and splinters on her
 // (../../../fighting/blast/hit.ts), and the flash.
 //
 // Said: rough water met (once a while), the storm coming, a strike, the storm passed; the Missions at the helm while she
@@ -36,6 +36,7 @@ import { fly, place } from '@/life/motion/pose';
 import type { WeatherSignal } from '@/life/season';
 import { cached } from '@/parts/lights/art';
 import { tellWild } from '../wild';
+import { BOLT, boltHaloMesh, boltPose, skyBoltMesh } from './bolt';
 import lines from './rough-sea.lines';
 import { clearSheets, noSheets, stepSheets, type Sheets } from './sheets';
 import roughSea, { STORM, type RoughSea, type Strike } from './rough-sea.rules';
@@ -140,7 +141,7 @@ export default defineSystem<State>({
     if (!st.glow) {
       st.glow = st.stage.spawnMesh(glowMesh(), HIDDEN);
       for (let i = 0; i < 3; i++) st.sparks.push(st.stage.spawnMesh(boltMesh(i, false), HIDDEN));
-      for (let i = 0; i < 3; i++) st.bolts.push({ core: st.stage.spawnMesh(boltMesh(i, false), HIDDEN), glow: st.stage.spawnMesh(boltMesh(i, true), HIDDEN) });
+      for (let i = 0; i < 3; i++) st.bolts.push({ core: st.stage.spawnMesh(skyBoltMesh(i), HIDDEN), glow: st.stage.spawnMesh(boltHaloMesh(i), HIDDEN) });
       warmHits(st.fx);
     }
     // ── the water: the patches and the storm told to the sea's shader ──
@@ -222,9 +223,10 @@ export default defineSystem<State>({
       const on = boltLight(u);
       if (on > 0 && u < FLASH_SECONDS) {
         const b = st.bolts[k.n % st.bolts.length]!;
-        const yaw = face(here.x, here.z);
-        b.core.setMatrix(on > 0.2 ? place(here.x, top, here.z, yaw, 1, 1, 1, st.m) : HIDDEN);
-        b.glow.setMatrix(on > 0.55 ? place(here.x, top, here.z, yaw, 1, 1, 1, st.m) : HIDDEN);
+        const seen = boltPose(appView(), here.x, top, here.z, st.m);
+        b.core.setMatrix(seen && on > 0.2 ? st.m : HIDDEN);
+        b.glow.setMatrix(seen ? st.m : HIDDEN);
+        b.glow.setParams(BOLT.light * on, 0, 0, 0);
       }
     }
     if (tell) {

@@ -303,7 +303,8 @@ function bed(st: State): void {
   d.loop('rough', helm ? 0.85 * w.rough : 0.25 * w.rough * close, 2);
   d.loop('wind', (helm ? 0.16 + 0.5 * w.wind + 0.25 * w.storm : 0.05 + 0.2 * w.wind * w.wind) * close, 1.6);
   d.loop('bow', helm ? 0.75 * Math.min(1, w.speed) ** 1.4 : 0, 0.8);
-  d.loop('rain', w.rain > 0.05 ? 0.7 * w.rain * close : 0, 2);
+  // (Sea 41: the storm's comes and goes with its sheets.)
+  d.loop('rain', w.patter > 0.03 ? 0.75 * w.patter * close : 0, 1.6);
   d.loop('harbour', near > 0.06 ? 0.55 * near * close : 0, 2);
 }
 

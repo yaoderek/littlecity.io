@@ -51,6 +51,14 @@ const smooth = (a: number, b: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+/** How near a sheet is to a point, to be heard by: rising softly from a few columns before one comes, to 1 in its heart. */
+export function sheetNear(s: Readonly<RainSheets>, x: number, z: number): number {
+  let sum = 0;
+  // (The rain is heard from all round: what is upwind, coming, counts as what is here.)
+  for (let i = -1; i <= 3; i++) sum += sheetAt(s, x - s.dirX * i * 3, z - s.dirZ * i * 3);
+  return smooth(0, 3.4, sum);
+}
+
 /** How thick the rain is at a point: 0 between the sheets and outside the storm, to 1 in the heart of one. */
 export function sheetAt(s: Readonly<RainSheets>, x: number, z: number): number {
   const vx = x - s.x, vz = z - s.z;
