@@ -34,7 +34,7 @@ export default defineRule<Gull>({
     const pool = docks.length > 0 ? docks : front.cells;
     if (pool.length === 0) return [];
     const count = Math.min(BIRDS.gullMax, Math.max(1, 1 + Math.floor(docks.length / BIRDS.gullPerDock)));
-    const ordered = [...pool].sort((a, b) => hash(facts.seed, 'gull-home', a) - hash(facts.seed, 'gull-home', b) || a - b);
+    const ordered = pool.map((c) => ({ c, at: hash(facts.seed, 'gull-home', c) })).sort((a, b) => a.at - b.at || a.c - b.c).map((q) => q.c);
 
     // Perches near the water, each for one gull: the nearest free one to its home.
     const water = distToWater(facts);

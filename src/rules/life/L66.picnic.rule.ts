@@ -10,7 +10,8 @@
 import { DIR4, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { defineRule, type Candidate } from '@/resolve/engine/api';
 import { PICNIC } from '@/style/scenes';
-import { frontDoor, homes, navOf, steps } from './people.lib';
+import type { NavNode } from '@/resolve/plan';
+import { frontDoor, homes, navOf } from './people.lib';
 
 type Data = { i: number };
 
@@ -45,19 +46,28 @@ export default defineRule<Data>({
       for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (trees.get((x + dx) * 4096 + z + dz)?.some((ty) => Math.abs(ty - y) <= 1)) return true;
       return false;
     };
-    const open = (c: CellKey): boolean => {
-      const n = nav.nodeAt.get(c);
-      if (n === undefined || doorsteps.has(c)) return false;
-      const node = nav.nodes[n]!;
+    const open = (node: NavNode): boolean => {
+      const c = node.cell;
       if (node.clutter || node.rot !== undefined || node.passage !== undefined) return false;
+      if ((node.surface !== 'grass' && node.surface !== 'garden') || doorsteps.has(c)) return false;
       const floor = ctx.facts.world.floors.get(key(keyX(c), keyY(c) - 1, keyZ(c))) ?? ctx.facts.world.floors.get(c);
       return (node.surface === 'grass' && floor === undefined) || (node.surface === 'garden' && floor === 'garden');
+    };
+    const doorX = doorCells.map(keyX), doorZ = doorCells.map(keyZ);
+    /** `steps` to the nearest front door. */
+    const nearest = (x: number, z: number): number => {
+      let least = Infinity;
+      for (let i = 0; i < doorX.length; i++) least = Math.min(least, Math.abs(doorX[i]! - x) + Math.abs(doorZ[i]! - z));
+      return least;
     };
     const walkable = (c: CellKey): boolean => nav.nodeAt.has(c);
     const out: { cell: CellKey; score: number }[] = [];
     for (const n of nav.nodes) {
       const c = n.cell;
-      if (!open(c)) continue;
+      if (!open(n)) continue;
+      // (Platform 33: how near a door first, most of the grass is out of reach; and only then what lies round it.)
+      const near = nearest(keyX(c), keyZ(c));
+      if (near > PICNIC.reach || near < 2) continue;
       if (!DIR4.every(([dx, dz]) => walkable(key(keyX(c) + dx, keyY(c), keyZ(c) + dz)))) continue;
       // Out on the open grass, off anybody's way: nothing but grass or garden all round (no street, pier or deck).
       let open8 = true;
@@ -66,8 +76,6 @@ export default defineRule<Data>({
         if (k !== undefined && nav.nodes[k]!.surface !== 'grass' && nav.nodes[k]!.surface !== 'garden') open8 = false;
       }
       if (!open8) continue;
-      const near = Math.min(...doorCells.map((d) => steps(d, c)));
-      if (near > PICNIC.reach || near < 2) continue;
       const shade = shaded(c);
       out.push({ cell: c, score: (shade ? 0 : 20) + near });
     }

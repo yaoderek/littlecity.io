@@ -88,17 +88,23 @@ export default defineRule<Berth>({
     const out: Candidate<Berth>[] = [];
     // As many as the water by the docks holds without crowding: about one boat to every five open columns
     // within three of a dock (a narrow river or a little harbour gets fewer), up to the town's cap.
+    // (Platform 33: each column asked once, however many cells of a dock it lies near.)
     const near = new Set<number>();
+    let open = 0;
     for (const [c, k] of facts.kinds) {
       if (k !== 'dock' || keyY(c) !== 0) continue;
       for (let dz = -3; dz <= 3; dz++) {
         for (let dx = -3; dx <= 3; dx++) {
           const x = keyX(c) + dx, z = keyZ(c) + dz;
-          if (freeWater(facts, x, z)) near.add(columnIndex(x, z));
+          if (!inColumnBounds(x, z)) continue;
+          const col = columnIndex(x, z);
+          if (near.has(col)) continue;
+          near.add(col);
+          if (freeWater(facts, x, z)) open++;
         }
       }
     }
-    const cap = Math.max(0, Math.min(Math.round(SHIPS.rowboatsMax), Math.floor(near.size / 5)));
+    const cap = Math.max(0, Math.min(Math.round(SHIPS.rowboatsMax), Math.floor(open / 5)));
     // A boat moored where a big ship berths needs a place of its own to wait in while the ship is in: open
     // water out of every berth, clear of the other boats and their places, that it can row to straight.
     const zones = berthZones(facts);

@@ -22,11 +22,10 @@
 // Reads: wildGrass, leftovers, landUse, distToStructure, distToFloor, shelteredWater,
 // terrain heights and materials, clearways. Claims: the floor slot of each.
 
-import { columnIndex, DIR4, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey, type Dir4, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, inScan } from '@/core/grid';
+import { columnIndex, DIR4, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey, type Dir4, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { MAT } from '@/core/world';
 import { defineRule, slot, type Candidate } from '@/resolve/engine/api';
-import { BoxTable } from '@/resolve/facts/box-table';
 import { distToFloor, distToStructure } from '@/resolve/facts/distance.fact';
 import { wildGrass } from '@/resolve/facts/grass.fact';
 import { leftovers } from '@/resolve/facts/leftovers.fact';
@@ -76,7 +75,12 @@ export default defineRule<Wild>({
     const trails = new Set(townEdge(facts).list.flatMap((e) => e.cells));
     const dS = distToStructure(facts), dF = distToFloor(facts);
     const reach = Math.max(2, DRESSING.tuftReach);
+    // (Platform 33) The cell's own chance first (`lucky`, below): one over the most it could need grows nothing whatever
+    // lies round it, and that is most of them. (The last of it for what the sums round off.)
+    const most = Math.max(DRESSING.tuftNear, DRESSING.tuftFar) + 1e-9;
     for (const c of wildGrass(facts).cells) {
+      const roll = rand(seed, RULE, c, 'tuft');
+      if (roll >= most) continue;
       if (left.byCell.has(c) || uses.byCell.has(c) || trails.has(c)) continue;
       const x = keyX(c), z = keyZ(c);
       const d = Math.min(dS.at(x, z), dF.at(x, z));
@@ -85,7 +89,7 @@ export default defineRule<Wild>({
       const field = drift(seed, x / DRESSING.tuftDriftSize, z / DRESSING.tuftDriftSize);
       const inDrift = field > 1 - DRESSING.tuftDrift;
       const p = inDrift ? DRESSING.tuftNear + (DRESSING.tuftFar - DRESSING.tuftNear) * far : DRESSING.tuftNear * 0.6;
-      if (!lucky(seed, RULE, c, 'tuft', p)) continue;
+      if (roll >= p) continue;
       const pos = POSITIONS[choose(seed, RULE, c, 'tuft-pos', POSITIONS.length)]!;
       if (!clear.free(c, pos)) continue;
       out.push({ anchor: c, key: 'tuft', data: { kind: 'tuft', pos, flowers: lucky(seed, RULE, c, 'tuft-flowers', DRESSING.tuftFlowers * (inDrift ? 1.3 : 0.5)), density: inDrift ? far : far * 0.3 } });
@@ -96,6 +100,8 @@ export default defineRule<Wild>({
       for (let x = SCAN_X0; x < SCAN_X1; x++) {
         const h = t.height[columnIndex(x, z)]!;
         if (h < 1) continue;
+        const sand = t.material[columnIndex(x, z)] === MAT.sand;
+        if (!sand && heightAt(facts, x, z - 1) - h < 2 && heightAt(facts, x + 1, z) - h < 2 && heightAt(facts, x, z + 1) - h < 2 && heightAt(facts, x - 1, z) - h < 2) continue;
         const c = key(x, h, z);
         if (!bare(c)) continue;
         const cliffs = DIRS.filter((d) => heightAt(facts, x + DIR4[d]![0], z + DIR4[d]![1]) - h >= 2);
@@ -104,7 +110,7 @@ export default defineRule<Wild>({
           const pos = edgePos(d);
           if (clear.free(c, pos)) out.push({ anchor: c, key: 'boulder', data: { kind: 'boulder', pos, size: (choose(seed, RULE, c, 'boulder-size', 100) + 1) / 100 } });
         }
-        if (t.material[columnIndex(x, z)] === MAT.sand && lucky(seed, RULE, c, 'beach', DRESSING.beachFind)) {
+        if (sand && lucky(seed, RULE, c, 'beach', DRESSING.beachFind)) {
           const pos = POSITIONS[choose(seed, RULE, c, 'beach-pos', POSITIONS.length)]!;
           const roll = choose(seed, RULE, c, 'beach-kind', 10);
           if (clear.free(c, pos)) out.push({ anchor: c, key: 'beach', data: { kind: 'beach', pos, variant: roll < 4 ? 'driftwood' : roll < 8 ? 'shell' : 'starfish' } });
@@ -116,29 +122,37 @@ export default defineRule<Wild>({
     const claimed = facts.shape.claims;
     const water = shelteredWater(facts);
     // The sea: water joined to the map's edge (a district's, in one world: the scan box). Everything else is a pond.
-    const sea = new BoxTable();
+    // (Platform 33: a small number a column of the box, 1 water and 2 sea; a column of the sea is asked further only where the
+    // water is sheltered, as nothing grows on the rest of it.)
+    const X0 = SCAN_X0, Z0 = SCAN_Z0, wide = Math.max(0, SCAN_X1 - SCAN_X0), deep = Math.max(0, SCAN_Z1 - SCAN_Z0);
+    const at = new Uint8Array(wide * deep);
     const stack: number[] = [];
-    const wet = (x: number, z: number): boolean => t.height[columnIndex(x, z)] === 0;
-    for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
-      for (let x = SCAN_X0; x < SCAN_X1; x++) {
-        if ((x === SCAN_X0 || z === SCAN_Z0 || x === SCAN_X1 - 1 || z === SCAN_Z1 - 1) && wet(x, z)) {
-          sea.set(x, z, 1);
-          stack.push(columnIndex(x, z));
-        }
+    let ponds = 0;
+    for (let z = 0, i = 0; z < deep; z++) {
+      for (let x = 0; x < wide; x++, i++) {
+        if (t.height[columnIndex(X0 + x, Z0 + z)] !== 0) continue;
+        at[i] = 1;
+        ponds++;
+        if (x === 0 || z === 0 || x === wide - 1 || z === deep - 1) stack.push(i);
       }
     }
+    for (const i of stack) at[i] = 2;
+    ponds -= stack.length;
+    const wash = (i: number): void => {
+      if (at[i] !== 1) return;
+      at[i] = 2;
+      ponds--;
+      stack.push(i);
+    };
     while (stack.length) {
-      const i = stack.pop()!;
-      const x = i % SIZE_X, z = (i / SIZE_X) | 0;
-      for (const [dx, dz] of DIR4) {
-        const nx = x + dx!, nz = z + dz!;
-        if (!inScan(nx, nz) || !wet(nx, nz) || sea.get(nx, nz)) continue;
-        sea.set(nx, nz, 1);
-        stack.push(columnIndex(nx, nz));
-      }
+      const i = stack.pop()!, x = i % wide;
+      if (x > 0) wash(i - 1);
+      if (x < wide - 1) wash(i + 1);
+      wash(i - wide);
+      wash(i + wide);
     }
-    const wetCells: CellKey[] = [];
-    for (let z = Math.max(1, SCAN_Z0); z < Math.min(SIZE_Z - 1, SCAN_Z1); z++) for (let x = Math.max(1, SCAN_X0); x < Math.min(SIZE_X - 1, SCAN_X1); x++) if (wet(x, z) && (!sea.get(x, z) || water.has(key(x, 0, z)))) wetCells.push(key(x, 0, z));
+    const wetCells: CellKey[] = water.cells.filter((c) => at[keyX(c) - X0 + (keyZ(c) - Z0) * wide] === 2);
+    if (ponds > 0) for (let i = 0; i < at.length; i++) if (at[i] === 1) wetCells.push(key(X0 + (i % wide), 0, Z0 + Math.floor(i / wide)));
     for (const c of wetCells) {
       const x = keyX(c), z = keyZ(c);
       if (keyY(c) !== 0) continue;
@@ -147,7 +161,7 @@ export default defineRule<Wild>({
       if (x < 1 || z < 1 || x > SIZE_X - 2 || z > SIZE_Z - 2) continue;
       const banks = DIRS.filter((d) => heightAt(facts, x + DIR4[d]![0], z + DIR4[d]![1]) > 0);
       const sides = banks.length;
-      const pond = !sea.get(x, z);
+      const pond = at[x - X0 + (z - Z0) * wide] === 1;
       if (!pond && sides < 3) continue;
       let reedPos: CellPos | null = null;
       if (banks.length && lucky(seed, RULE, c, 'reeds', DRESSING.reeds * (sides >= 2 ? 1 : 0.7))) {

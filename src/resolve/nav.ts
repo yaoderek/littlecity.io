@@ -43,6 +43,7 @@ import type { Kind } from '@/core/kinds';
 import { MAT } from '@/core/world';
 import { NAV } from '@/style/people';
 import type { DressingDraft } from './engine/api';
+import { BoxTable } from './facts/box-table';
 import { roofRegions } from './facts/roofs.fact';
 import {
   EMPTY_NAV,
@@ -98,6 +99,8 @@ const FOOTPRINTS: Readonly<Record<string, Footprint>> = {
 function footprintOf(type: string, variant: string | undefined): Footprint {
   return (variant !== undefined ? FOOTPRINTS[`${type}/${variant}`] : undefined) ?? FOOTPRINTS[type] ?? POST;
 }
+/** More than there are nodes in any graph, and a power of two (buildNav's order). */
+const NODES_MOST = 2 ** 20;
 const EDGE_SLOT: Readonly<Record<string, Dir4 | undefined>> = { n: 0, e: 1, s: 2, w: 3 };
 
 /** The kinds whose top can be walked on as it is. A house top is walkable only where its roof is a flat terrace. */
@@ -238,10 +241,27 @@ export function buildNav(shape: ShapePlan, draft: DressingDraft): NavGraph {
     }
     // stairs and arches are added from the block loop; anything else is in the way
   };
-  for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
-    for (let x = SCAN_X0; x < SCAN_X1; x++) {
+  // (Platform 33) Most of a district is bare ground: a column with no piece, floor, trail or clutter at any level is a node of
+  // its grass or sand and nothing is looked up for it. (`busy`: the others.)
+  const X0 = SCAN_X0, Z0 = SCAN_Z0, X1 = SCAN_X1, Z1 = SCAN_Z1, wide = Math.max(0, X1 - X0);
+  const busy = new BoxTable();
+  const mark = (c: CellKey): void => busy.set(keyX(c), keyZ(c), 1);
+  for (const c of kinds.keys()) mark(c);
+  for (const c of world.floors.keys()) mark(c);
+  trails.forEach(mark);
+  cluttered.forEach(mark);
+  for (const f of pavilionFloors) mark(f.cell!);
+  const bare: NavNode[] = [];
+  for (let z = Z0; z < Z1; z++) {
+    for (let x = X0; x < X1; x++) {
       const h = terrain.height[columnIndex(x, z)]!;
-      if (h > 0 && h < SIZE_Y) stand(key(x, h, z));
+      if (h <= 0 || h >= SIZE_Y) continue;
+      if (busy.get(x, z) !== 0) {
+        stand(key(x, h, z));
+        continue;
+      }
+      const surface = terrain.material[columnIndex(x, z)] === MAT.sand ? 'sand' : 'grass';
+      bare.push({ cell: key(x, h, z), surface, cost: NAV[surface] });
     }
   }
   for (const f of pavilionFloors) {
@@ -261,11 +281,27 @@ export function buildNav(shape: ShapePlan, draft: DressingDraft): NavGraph {
     if (DECK_KINDS.has(k) || (k === 'house' && terrace.has(c))) stand(above(c));
   }
 
-  if (found.size === 0) return EMPTY_NAV;
-  const nodes = [...found.values()].sort((a, b) => a.cell - b.cell);
+  if (found.size + bare.length === 0) return EMPTY_NAV;
+  // Ascending by cell: sorted as numbers, each with where its node is (a cell is under 2^26, and there are not 2^20 nodes).
+  for (const n of found.values()) bare.push(n);
+  const order = new Float64Array(bare.length);
+  for (let i = 0; i < order.length; i++) order[i] = bare[i]!.cell * NODES_MOST + i;
+  order.sort();
+  const nodes: NavNode[] = new Array<NavNode>(order.length);
   const nodeAt = new Map<CellKey, number>();
-  for (let i = 0; i < nodes.length; i++) nodeAt.set(nodes[i]!.cell, i);
-  const at = (c: CellKey): number => (c === NO_CELL ? -1 : (nodeAt.get(c) ?? -1));
+  /** The node on each column's own ground, by the scan box's columns (-1: none there): asked first, before the map. */
+  const onGround = new Int32Array(wide * Math.max(0, Z1 - Z0)).fill(-1);
+  for (let i = 0; i < order.length; i++) {
+    const n = (nodes[i] = bare[order[i]! % NODES_MOST]!), c = n.cell, x = keyX(c), z = keyZ(c);
+    nodeAt.set(c, i);
+    if (x >= X0 && x < X1 && z >= Z0 && z < Z1 && keyY(c) === terrain.height[columnIndex(x, z)]) onGround[x - X0 + (z - Z0) * wide] = i;
+  }
+  const at = (c: CellKey): number => {
+    if (c === NO_CELL) return -1;
+    const x = keyX(c), z = keyZ(c);
+    if (x >= X0 && x < X1 && z >= Z0 && z < Z1 && keyY(c) === terrain.height[columnIndex(x, z)]) return onGround[x - X0 + (z - Z0) * wide]!;
+    return nodeAt.get(c) ?? -1;
+  };
 
   // ── links ─────────────────────────────────────────────────────────────
   const links: NavLink[] = [];
@@ -292,8 +328,7 @@ export function buildNav(shape: ShapePlan, draft: DressingDraft): NavGraph {
         // A prop on this side. A run of them never closes a street or a square: where both cells lie on
         // one floor region it is taken for a post.
         const prop = propEdges.get(edgeOf(n.cell, d)) ?? 0;
-        const oneFloor = shape.floorAt.get(n.cell) !== undefined && shape.floorAt.get(n.cell) === shape.floorAt.get(m.cell);
-        edge = prop === 2 && oneFloor ? 3 : prop;
+        edge = prop === 2 && shape.floorAt.get(n.cell) !== undefined && shape.floorAt.get(n.cell) === shape.floorAt.get(m.cell) ? 3 : prop;
       }
       if (edge === 2) continue;
       // A bandstand's floor: open to its own floor, and out only across its way in.
@@ -346,14 +381,17 @@ export function buildNav(shape: ShapePlan, draft: DressingDraft): NavGraph {
   const cut = (c: CellKey, d: Dir4): boolean => edgeBetween(c, d) === 2 || propEdges.get(edgeOf(c, d)) === 2;
   for (let i = 0; i < nodes.length; i++) {
     const n = nodes[i]!;
-    if (!ground(n)) continue;
     const y = keyY(n.cell), x = keyX(n.cell), z = keyZ(n.cell);
+    /** Whether this one is bare ground: asked when a side of it rises. */
+    let own: boolean | null = null;
     for (const d of [0, 1, 2, 3] as const) {
       const nx = x + DIR4[d]![0], nz = z + DIR4[d]![1];
       if (!inColumnBounds(nx, nz)) continue;
       const h = terrain.height[columnIndex(nx, nz)]!;
       const levels = h - y;
       if (levels < 1 || levels > NAV.ladderMax) continue;
+      own ??= ground(n);
+      if (!own) break;
       const j = at(key(nx, h, nz));
       if (j < 0 || !ground(nodes[j]!) || stepped.has(i * nodes.length + j)) continue;
       if (!opens(n, d) || !opens(nodes[j]!, opposite(d)) || cut(n.cell, d) || cut(nodes[j]!.cell, opposite(d))) continue;
