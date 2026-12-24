@@ -3,6 +3,7 @@
 // (thinned to an eighth), read by ./giant.ts beside it. All of it deflated: a line of JSON, then each solid's points
 // (3 × 12 bits in its box), its normals (3 × int8), its colours (3 × uint8) and its triangles (uint16, each as far
 // below the highest seen yet as it lies, so that they pack well).
+import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';

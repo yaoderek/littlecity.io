@@ -45,7 +45,11 @@ export type Ground = [number, number, number];
  * named here built otherwise. It is laid anew as any other, but no land moved, so what she had seen stays seen and
  * her ships lie where they lay, but for those in the changed wonder's own water.
  */
-const BEFORE: readonly Readonly<Record<string, number>>[] = [{ cathedral: 1 }];
+const BEFORE: readonly Readonly<Record<string, number>>[] = [
+  { cathedral: 1, colossus: 1 },
+  // (World 18: the Colossus sculpted; its land is as it was.)
+  { colossus: 1 },
+];
 
 /** The wonders built otherwise in a save of this outer sea, all else being as today; null: more has changed than that. */
 export function onlyRecipes(outer: unknown): readonly string[] | null {

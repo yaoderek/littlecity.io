@@ -1,5 +1,6 @@
 // Quick pictures of the Colossus while it is shaped (World 18), drawn by hand here: no browser, no graphics card.
 //   node tools/colossus/look.mjs <out.png> [--views front,east,back,west] [--flat] [--fast] [--only head] [--pose '{"nod":0.4}'] [--size 700x900]
+import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { newFrames, REST, stand } from '../../src/life/lights/fighting/wonder-fights/colossus/bones.ts';

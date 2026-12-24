@@ -53,7 +53,7 @@ const BEFORE: Record<string, string> = {
   'upside-down': '6346/624/0 a2888bdd',
   'sky-village': '2749/0/0 c1974a7e',
   // (World 18: the giant is sculpted, its recipe builds only its bones, version 2.)
-  colossus: 'PRINT',
+  colossus: '1181/0/0 79516fbf',
   babel: '8878/880/0 9d3b4fde',
   'floating-isles': '3001/300/0 c9ce8566',
   'great-lighthouse': '8777/862/0 5627aeb2',

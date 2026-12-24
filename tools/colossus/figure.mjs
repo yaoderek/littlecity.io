@@ -1,7 +1,7 @@
 // The Colossus, part by part (World 18). Each part is shaped in its own joint's frame, looking toward −Z: the pelvis,
 // the chest and the head stand up from their joints; a length of limb hangs down −Y from its own. World units (a column
 // is one). The lengths between the joints are the skeleton's (src/life/lights/fighting/wonder-fights/colossus/bones.ts).
-import { both, box, cap, clamp, curve, ell, grow, half, join, less, many, mix, noise, put, ring, rope, smin, step, tube, twin } from './sdf.mjs';
+import { both, box, cap, clamp, curve, ell, grow, half, join, less, many, mix, put, ring, rope, smin, step, tube, twin } from './sdf.mjs';
 import { ARM, BODY, HEAD, LEG, newFrames, REST, stand } from '../../src/life/lights/fighting/wonder-fights/colossus/bones.ts';
 
 /** Its colours: warm worn stone, bronze gone green, the gold that is left, cloth of paler stone. */
@@ -167,7 +167,6 @@ const kneeOf = (side) => {
 }
 
 // ── the arms ──
-const muscle = (L, a, b) => join(0.7, cap([0, 0.1, 0], [0, -L, 0], a, b));
 {
   const U = ARM.upper, F = ARM.fore;
   const upper = join(0.6, ell(0, -0.4, 0, 2.15, 2.5, 2.15), cap([0, -0.5, 0], [0, -U, 0], 1.7, 1.4), ell(0, -U * 0.55, -0.55, 1.45, 2.4, 1.35), ell(0, -U * 0.6, 0.6, 1.4, 2.5, 1.3), ell(0, -U, 0, 1.45, 1.45, 1.5));
