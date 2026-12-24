@@ -14,6 +14,8 @@
 //   foes        the duel's red, a dot each, those on water she has seen; her fleet's target ringed in her gold
 //   the marks   home, her lights and the dead ones, met towns and forts, as the map draws them (its own drawings,
 //               small), and the places the map marks (a guarded one red, then gold once it is hers)
+//   the goal    (Home 30) the next lighthouse to light, ringed in gold: at its place, or while it is further than the
+//               chart reaches held on the rim the way it lies (nothing at the helm said which way the Missions' light was)
 //   the names   (World 16) every found place's name beside its mark in the map's lettering, small and upright as the
 //               chart turns: only those wholly inside the rim, never over another name or a mark (src/render/maplabels.ts:
 //               home and the wonders first, then the towns and the foes' homes, then the rest). Only what she has found
@@ -38,8 +40,8 @@ import './chart.css';
 export const CHART = { size: 168, reach: 44, every: 0.25, margin: 1.2 } as const;
 /** (Look 04) On a phone: its width, and opened by a tap: at most this wide, the space kept round it, columns to its rim, seconds between paintings, and its marks' and lettering's size. */
 export const TOUCH = { size: 84, open: 460, room: 28, wide: 100, every: 0.6, marks: 1.35 } as const;
-/** Mark sizes on the chart (CSS pixels): a drawing's box, her boat's, a dot's radius, the target's ring. */
-const SIZE = { art: 17, boat: 21, dot: 3.2, ring: 6.4 } as const;
+/** Mark sizes on the chart (CSS pixels): a drawing's box, her boat's, a dot's radius, the target's ring, the next lighthouse's disc. */
+const SIZE = { art: 17, boat: 21, dot: 3.2, ring: 6.4, goal: 10.5 } as const;
 /** (World 16) A name on the chart: its lettering's size and box height (CSS pixels), the paper edge round it. */
 const NAME = { px: 10, h: 11, edge: 2.6 } as const;
 /** The rim: the paper band's width round the disc (./chart.css padding), and how far past the disc's edge the north tag's middle stands. */
@@ -112,7 +114,7 @@ export interface ChartSource {
    */
   hunt?(): { route: { readonly pts: readonly { x: number; z: number }[]; readonly at: number } | null; x: { x: number; z: number } | null; lead: { x: number; z: number } | null } | null;
   /** What stands still: her lighthouses and the dead ones she has seen, and the places the map marks (dots). Read a few times a second. */
-  still(): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[] };
+  still(): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[]; goal?: { x: number; z: number } | null };
 }
 
 export interface HelmChart {
@@ -139,6 +141,14 @@ export function chartMarks(map: readonly MapMark[], lights: readonly { x: number
     out.push({ x: lx, z: lz, art: l.lit ? 'light' : 'beacon', ...(l.name ? { name: l.name } : {}) });
   }
   return out;
+}
+
+/** (Home 30) A point of the chart (its middle R, R) kept inside the rim less `pad`: itself, or on the rim the way it lies. */
+export function heldInRim(sx: number, sy: number, R: number, pad: number): { x: number; y: number; on: boolean } {
+  const far = Math.hypot(sx - R, sy - R);
+  if (far <= R - pad) return { x: sx, y: sy, on: true };
+  const q = (R - pad) / far;
+  return { x: R + (sx - R) * q, y: R + (sy - R) * q, on: false };
 }
 
 /** A name to write on the chart: where its mark stands (CSS pixels on the chart), its mark's box, its rank. */
@@ -323,6 +333,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     held.of(painted ? painted.x : -1, 1e-3).of(painted ? painted.z : -1, 1e-3).of(flipped ? 1 : 0);
     held.of(still.lights.length).of(still.places.length);
     for (const l of still.lights) held.of(l.lit ? 1 : 0);
+    held.of(still.goal ? still.goal.x + still.goal.z * 1024 : -1);
     for (const d of dots) held.of(d.x, step).of(d.z, step).of(d.tone.charCodeAt(0)).of(d.ringed ? 1 : 0);
     // (Sea 42) The treasure map's line and X.
     const hunt = src.hunt?.() ?? null;
@@ -401,6 +412,21 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
         g.stroke();
       }
       dot(sx, sy, d.tone === 'gold' ? GOLD : d.tone === 'red' ? RED : INK, DOT);
+    }
+    // (Home 30) The next lighthouse to light, in a gold ring: where it stands, or on the rim the way it lies.
+    if (still.goal) {
+      const [sx, sy] = at(still.goal.x + 0.5, still.goal.z + 0.5);
+      const r = SIZE.goal * m1, p = heldInRim(sx, sy, R, r + 2), art = ART * 1.35;
+      g.beginPath();
+      g.arc(p.x, p.y, r, 0, Math.PI * 2);
+      g.fillStyle = PAPER;
+      g.fill();
+      g.strokeStyle = GOLD;
+      g.lineWidth = 2.2;
+      g.stroke();
+      // (The drawing's own middle on the ring's.)
+      const b = artBox('beacon', 0, 0, art), [ax, ay] = anchorOf('beacon');
+      g.drawImage(atlas, artAt('beacon'), 0, cell, cell, p.x - b.x - b.w / 2 - ax * art, p.y - b.y - b.h / 2 - ay * art, art, art);
     }
     // The names, upright, in the map's lettering (ink over a paper edge), small.
     if (wg && names.length > 0 && (!touch || big)) {

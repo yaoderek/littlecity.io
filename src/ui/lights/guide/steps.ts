@@ -26,7 +26,8 @@ import start from './start.lines';
 /** (Home 06a4) `plot`: she has tapped the pencilled plot, or built, while the afternoon's invitation was up. */
 /** (Slice 04) `dock`: she has clicked her dock. */
 /** (Slice 04b) `almanac`: she has opened the Almanac; `almanac-more`: opened it with an orchard standing; `mend`: the mend asked for (its mission or the hammer clicked). */
-export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'asks' | 'helm' | 'relit' | 'traded' | 'plot' | 'dock' | 'almanac' | 'almanac-more' | 'mend' | 'sailed';
+/** (Home 30) `ship-helm`: at the helm of a ship from her yard (`helm`: any, the first boat's too). */
+export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'asks' | 'helm' | 'relit' | 'traded' | 'plot' | 'dock' | 'almanac' | 'almanac-more' | 'mend' | 'sailed' | 'ship-helm';
 
 /** What the steps read: the rules' numbers and what is on the screen, gathered a few times a second. */
 export interface Facts {
@@ -139,7 +140,7 @@ export type Target =
   /** (Slice 04c) `tree`: the nearest tree she may fell. (Slice 04e) `bread`: the bread chain's next part's squares, pale on the ground. */
   /** (Sea 27) `boat`: her mended boat (or the ship she sails) as she lies, over her masthead: a click on her takes the helm. */
   /** (Neighbours 09) `town`: the town in sight's banner, over her roofs. (09b) `light`: the next lighthouse's tower. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'boat' | 'town' | 'light' };
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'boat' | 'ship' | 'town' | 'light' };
 
 export interface Step {
   id: string;

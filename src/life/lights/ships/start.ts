@@ -84,6 +84,8 @@ export interface ShipsHost {
   busy(): boolean;
   /** (Home 30) A piece is in hand: the yard does not glow for its card. */
   held?(): boolean;
+  /** (Home 30) The guide's note asks for the new ship's helm now (./launch-plate.ts). */
+  told?(): boolean;
   /** The visiting trader's cog while she is under way (the Towns owner's), or null. */
   trader?(): { x: number; z: number } | null;
   /**
@@ -434,6 +436,7 @@ export function startShips(host: ShipsHost): Ships {
     kindOf: (id) => director.ships.find((x) => x.id === id)?.kind ?? null,
     helm,
     busy: () => host.busy(),
+    told: () => host.told?.() ?? false,
   });
 
   let onMap = false;

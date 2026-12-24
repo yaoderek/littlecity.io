@@ -6,7 +6,7 @@ import stepLines from '@/life/lights/towns/town-step.lines';
 import { advance, factsAt as at, firstStep, STEPS, taughtBefore, type Facts, type Progress } from './steps';
 
 /** A chapter 4 town: her boat mended at her dock, a yard and a ship launched, the helm taken. */
-const factsAt = (o: Partial<Facts> = {}): Facts => at({ boat: { repaired: true, cost: 20, pier: true }, yards: 1, ships: 1, seen: new Set(['helm', 'sailed']), ...o });
+const factsAt = (o: Partial<Facts> = {}): Facts => at({ boat: { repaired: true, cost: 20, pier: true }, yards: 1, ships: 1, seen: new Set(['helm', 'ship-helm', 'sailed']), ...o });
 
 addLines(stepLines.byLang);
 

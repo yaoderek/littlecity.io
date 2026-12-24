@@ -1,6 +1,7 @@
 // (Slice 04) The first half hour as the guide says it: one plain thing at a time, from the roof to the open sea.
 import { describe, expect, test } from 'vitest';
-import { advance, factsAt, firstThing, outOfSight, STEPS, type Facts, type Progress } from './steps';
+import { advance, factsAt, firstStep, firstThing, outOfSight, STEPS, type Facts, type Progress } from './steps';
+import { todoRows } from './todo';
 
 const fresh = (): Progress => ({ taught: new Set(), showing: null, shownFor: 0 });
 /** The step said for these facts, after a few seconds of them. */
@@ -123,11 +124,20 @@ describe('the first half hour, one step at a time', () => {
   test('a yard: build a ship; a ship: take the helm; then grow the yard; then out to the nearest thing in the mist', () => {
     const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(true, true), seen: new Set(['sailed'] as const) };
     expect(said({ ...base, yards: 1, ships: 0, yard: { part: 'shed', short: 0 } })).toBe('yard-ship');
+    const ship = STEPS.find((s) => s.id === 'yard-ship')!;
+    expect(ship.text(factsAt({ ...base, yards: 1, gold: 149.5 }))).toBe('half.ship-short');
+    expect(ship.text(factsAt({ ...base, yards: 1, gold: 150 }))).toBe('half.ship');
     expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
     // (Sea 34) Her ship still on the slip: not "Take the helm" yet (it pointed at the first boat); once she is afloat.
     expect(said({ ...base, yards: 1, ships: 1, afloat: 0, yard: { part: 'shed', short: 0 } })).not.toBe('fleet-helm');
     expect(said({ ...base, yards: 1, ships: 1, afloat: 1, yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
-    const helmed = { ...base, yards: 1, ships: 1, sailTo: 'wreck' as const, seen: new Set(['sailed', 'helm'] as const) };
+    const helmed = { ...base, yards: 1, ships: 1, sailTo: 'wreck' as const, seen: new Set(['sailed', 'helm', 'ship-helm'] as const) };
+    // (Home 30) The first boat's helm is not the new ship's: hers is still asked for, before the yard.
+    expect(said({ ...helmed, seen: new Set(['sailed', 'helm'] as const), yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
+    // Opened again after it (only the steps taught are kept): the yard still, and the Missions' first line with it.
+    const again = factsAt({ ...helmed, seen: new Set(['sailed', 'helm'] as const), taught: new Set(['fleet-helm']), yard: { part: 'shed', short: 0 } });
+    expect(firstStep(STEPS, again)?.id).toBe('yard-grow');
+    expect(todoRows(again)[0]).toMatchObject({ id: 'yard-grow', done: false });
     // (Sea 24) "Grow your shipyard": the small house behind its slip, its squares on the ground, the House pointed at.
     expect(said({ ...helmed, yard: { part: 'shed', short: 0 } })).toBe('yard-grow');
     const grow = STEPS.find((s) => s.id === 'yard-grow')!;
@@ -142,7 +152,7 @@ describe('the first half hour, one step at a time', () => {
   });
 
   test('(Sea 28) once a yard stands it is the only one spoken of: its next part at every tier, never a new yard', () => {
-    const base = { chapter: 3, inHand: null, boat: boat(true, true), sailTo: 'wreck' as const, seen: new Set(['sailed', 'helm'] as const) };
+    const base = { chapter: 3, inHand: null, boat: boat(true, true), sailTo: 'wreck' as const, seen: new Set(['sailed', 'helm', 'ship-helm'] as const) };
     const part = STEPS.find((s) => s.id === 'yard-part')!;
     const next = STEPS.find((s) => s.id === 'yard-next')!;
     for (const p of ['slip', 'shed', 'long', 'quay', 'loft', null] as const)

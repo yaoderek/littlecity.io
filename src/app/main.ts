@@ -689,6 +689,7 @@ function syncJobs(): void {
       }),
     busy: () => hud.hidden === true || jobs?.frame.active != null,
     held: () => ui?.lights?.pieceHeld?.() ?? false,
+    told: () => ui?.lights?.calls?.() === 'fleet-helm',
     // (The visiting trader's cog parts the cloud too, from her first call: the Towns owner's drawing of her.)
     trader: () => {
       const b = L!.townsLife(view.stage)?.boat;

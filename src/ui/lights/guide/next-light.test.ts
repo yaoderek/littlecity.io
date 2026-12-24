@@ -40,7 +40,7 @@ function game(o: { chapter?: number; relit?: readonly string[]; snap?: Record<st
   return e;
 }
 /** The guide's facts for this game (as ./index.ts reads them). */
-const facts = (e: Empire, o: Partial<Facts> = {}): Facts => factsAt({ chapter: e.chapter, boat: { repaired: true, cost: 20, pier: true }, yards: 1, ships: 1, seen: new Set(['helm', 'sailed']), light: nextLight(e), lit: litLights(e), ...o });
+const facts = (e: Empire, o: Partial<Facts> = {}): Facts => factsAt({ chapter: e.chapter, boat: { repaired: true, cost: 20, pier: true }, yards: 1, ships: 1, seen: new Set(['helm', 'ship-helm', 'sailed']), light: nextLight(e), lit: litLights(e), ...o });
 
 describe('the goal line', () => {
   test('from chapter 4, or once she has lit one: "Light Firstlight", no price, in the first fold', () => {

@@ -210,6 +210,8 @@ export interface LightsUi {
   placeAt?(x: number, y: number): CellKey | null;
   /** (Home 30) A piece (or a tool) is in hand: a click on the town is its, no building's card opens. */
   pieceHeld?(): boolean;
+  /** (Home 30) The guide's step its note asks for now, or null. */
+  calls?(): string | null;
   /** (Sea 28) The shipyard card's "Show me": the guide's note and hand on the yard's next part, the view brought to it. */
   showYard?(): boolean;
   /** (Home 18) The ship's card on its Trade tab (the shell's: the card is made there). */
@@ -1030,6 +1032,7 @@ export function createLightsUi(o: {
       return ontoYard([...empire().yards(), ...boatyardsToBuild(empire().boatyards?.() ?? [])], item, r.origin, r.dir, pickCell(r, o.game.world, terrain)?.target ?? NO_CELL, lay);
     },
     pieceHeld,
+    calls: () => guide?.calling() ?? null,
     showYard() {
       return guide?.showYard() ?? false;
     },
