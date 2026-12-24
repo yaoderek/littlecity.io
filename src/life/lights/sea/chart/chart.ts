@@ -29,6 +29,8 @@ import { anchorOf, artBox, drawArt, homeNameNow, rankOf, type MapMark, type Mark
 import { Drawn, STEP } from '../../drawn';
 import { besideMark, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
 import type { ChartAsk, ChartPicture } from '@/render/chart-window';
+import { inkCross, inkRoute, inkScroll } from '../treasure/ink';
+import { ROUTE } from '../treasure/route';
 import lines from './chart.lines';
 import './chart.css';
 
@@ -48,6 +50,9 @@ const INK = '#3a2f2a';
 const PAPER = '#fbf7ee';
 /** The map's drawings the chart shows (the rest, finds and smoke, would crowd a small round; Fighting 26b: a raid's sails are shown while it is on). */
 const SHOWN = new Set<MarkArt>(['home', 'light', 'beacon', 'beacon-lit', 'town', 'fort', 'fort-taken', 'goal', 'raiders']);
+
+/** (Sea 42) Points of a treasure's route drawn on the chart: past any reach of it. */
+const NEAR_LINE = 200;
 
 /** CSS pixels a column on the chart. */
 export const PX_A_COLUMN = CHART.size / 2 / CHART.reach;
@@ -101,6 +106,11 @@ export interface ChartSource {
   reach?(): number;
   /** Ships of hers out with her and the foes she has seen: dots. Read every frame (they move). */
   dots(): readonly ChartDot[];
+  /**
+   * (Sea 42) The treasure map in hand: its route's line from the point abreast of her, and its X; or where the next map
+   * lies. Left out, or null: none. Read every frame.
+   */
+  hunt?(): { route: { readonly pts: readonly { x: number; z: number }[]; readonly at: number } | null; x: { x: number; z: number } | null; lead: { x: number; z: number } | null } | null;
   /** What stands still: her lighthouses and the dead ones she has seen, and the places the map marks (dots). Read a few times a second. */
   still(): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[] };
 }
@@ -314,6 +324,9 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     held.of(still.lights.length).of(still.places.length);
     for (const l of still.lights) held.of(l.lit ? 1 : 0);
     for (const d of dots) held.of(d.x, step).of(d.z, step).of(d.tone.charCodeAt(0)).of(d.ringed ? 1 : 0);
+    // (Sea 42) The treasure map's line and X.
+    const hunt = src.hunt?.() ?? null;
+    held.of(hunt?.route ? hunt.route.at : -1).of(hunt?.route ? hunt.route.pts.length : 0).of(hunt?.x ? hunt.x.x + hunt.x.z * 1024 : 0).of(hunt?.lead ? hunt.lead.x + hunt.lead.z * 1024 : 0);
     if ((anywayIn -= dt) <= 0) {
       anywayIn = 1;
       held.forget();
@@ -334,6 +347,18 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       const [sx, sy] = onChart(x - her.x, z - her.z, yaw, k);
       return [R + sx, R + sy];
     };
+    // (Sea 42) The treasure's route lies on the map itself, under every mark; its X (or the next map) on it, held on the
+    // rim, smaller, the way it lies while it is further than the chart reaches.
+    if (hunt) {
+      if (hunt.route) inkRoute(g, hunt.route.pts.length - hunt.route.at > NEAR_LINE ? hunt.route.pts.slice(0, hunt.route.at + NEAR_LINE) : hunt.route.pts, hunt.route.at, (x, z, out) => ([out[0], out[1]] = at(x, z)), 2 * m1, ROUTE.pitch * k);
+      const goal = hunt.x ?? hunt.lead;
+      if (goal) {
+        const [sx, sy] = at(goal.x, goal.z), far = Math.hypot(sx - R, sy - R), on = far <= R - 9;
+        const q = on ? 1 : (R - 10) / far, gx = R + (sx - R) * q, gy = R + (sy - R) * q, r = (on ? 7 : 5.5) * m1;
+        if (hunt.x) inkCross(g, gx, gy, r);
+        else inkScroll(g, gx, gy, r);
+      }
+    }
     const inside = (sx: number, sy: number, pad: number): boolean => Math.hypot(sx - R, sy - R) <= R - pad;
     // (World 16) The names, and every mark's box no name may cover (her boat's in the middle first).
     const names: ChartName[] = [];

@@ -81,6 +81,10 @@ const ART: Record<string, string> = {
   mend:
     `<path stroke-width="3.6" stroke="${DARKWOOD}" d="M13 40 L26.6 19.4"/><path ${thin} d="M11.4 39 L25 18.4 M14.6 41 L28.2 20.4"/>` +
     `<path d="M17.6 11 L22.4 6 L38.6 16.6 L41.6 25 L34.4 23.6 L31.4 26.2 Z" fill="${IRON}"/>`,
+  // (Sea 42) A torn map, its dashed route and its X.
+  treasure:
+    `<path d="M7.4 12.4 L18 9.2 L30.4 12.2 L41 8.8 L40.2 22 L41.4 36.2 L30.2 39.4 L18.2 36.4 L7 39.6 L8.2 25 Z" fill="#f1dfae"/><path ${thin} d="M18 9.4 L18.2 36.2 M30.4 12.4 L30.2 39.2" opacity="0.45"/>` +
+    `<path stroke="${DARKWOOD}" stroke-width="2.4" stroke-dasharray="4 4.4" d="M11.6 32.6 Q14 22 22.4 25.2"/><path stroke="${RED}" stroke-width="3.8" d="M27 17.4 L36 27.4 M36.2 17.6 L26.8 27.2"/>`,
   // A spyglass: a place looked into, a wonder looked round.
   place:
     `<path d="M6.8 31.4 L10.4 37.8 L21 32.4 L17 25.2 Z" fill="${DARKWOOD}"/><path d="M16.4 25 L21.4 33.6 L32.4 27 L27.6 18.4 Z" fill="${WOOD}"/><path d="M26.6 17.4 L33 28.8 L43 22.4 L36.2 9.8 Z" fill="${GOLD}"/><path ${thin} d="M36.8 10.6 Q42.8 14.6 43 22"/>`,
