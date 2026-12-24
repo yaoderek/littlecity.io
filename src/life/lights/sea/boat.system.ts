@@ -50,6 +50,7 @@ import { empireOf, landingOf } from '../empire';
 import fleet from '../fighting/fleet/fleet.rules';
 import duel from '../fighting/duel/duel.rules';
 import { Dress, levelsOn, type DressHull } from '../ships/dress';
+import { canvasOn } from '@/life/lights/sea/treasure/worn';
 import type { Levels } from '@/empire/lights/sea/upgrades';
 import { seaOf, type SeaShow } from './show';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
@@ -106,6 +107,8 @@ interface State {
   sail: InstanceHandle | null;
   /** Her sail whole (0) and with 1 … SAIL_RENTS rents, all spawned at once so a hit never builds a mesh. */
   sails: InstanceHandle[];
+  /** (Sea 42) The canvas they are drawn in: 0 her own. */
+  canvasNow: number;
   furl: InstanceHandle | null;
   /** (Look 01) Her yard, braced with the sail but never squeezed with it. */
   yard: InstanceHandle | null;
@@ -192,9 +195,20 @@ function firstDressHull(): DressHull {
 /** (Slice 05) Her upgrades (bands, guns, her canvas's scale) as the empire has them; (05b) a level bought, its moment. */
 function dressFirst(st: State, dt: number): { dress: Dress; up: Levels } {
   const up = levelsOn(st.stage, 'first');
+  reclothe(st, canvasOn(st.stage, 'first'));
   st.dress ??= new Dress(st.stage, firstDressHull());
   st.dress.set(up, dt);
   return { dress: st.dress, up };
+}
+
+/** (Sea 42) Her sail and its furl drawn in another canvas (a treasure's: ./treasure), when it is another. */
+function reclothe(st: State, canvas: number): void {
+  if (st.canvasNow === canvas || !st.furl) return;
+  st.canvasNow = canvas;
+  for (const h of [...st.sails, st.furl]) h.release();
+  st.sails = Array.from({ length: SAIL_RENTS + 1 }, (_, n) => st.stage.spawnMesh(sailMesh(n, false, canvas), HIDDEN));
+  st.sail = st.sails[0]!;
+  st.furl = st.stage.spawnMesh(furlMesh(false, canvas), HIDDEN);
 }
 
 const states = new WeakMap<LifeStage, State>();
@@ -247,6 +261,7 @@ function release(st: State): void {
   for (const w of st.bailers) w.release();
   st.bailers = [];
   st.sails = [];
+  st.canvasNow = 0;
   st.dress?.release();
   st.dress = undefined;
   st.hull = st.sail = st.furl = st.yard = st.pennant = st.lantern = st.lanternDark = st.wreck = st.dinghy = null;
@@ -859,7 +874,7 @@ export default defineSystem<State>({
   order: 41,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], furl: null, yard: null, canvas: newCanvas(1), follows: newCanvas(2), cloth: { belly: 1, swing: 0 }, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, rush: 0, foam: null, plunged: false,
+      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], canvasNow: 0, furl: null, yard: null, canvas: newCanvas(1), follows: newCanvas(2), cloth: { belly: 1, swing: 0 }, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, rush: 0, foam: null, plunged: false,
       set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, drawn: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };

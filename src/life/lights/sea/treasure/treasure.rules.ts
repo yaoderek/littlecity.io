@@ -1,0 +1,230 @@
+// The treasure maps' rules (Sea 42). Owner: Sea. Pure. ./maps.ts is the table.
+//
+//   the next one   one map lies somewhere to be found while she has none in hand (`next`): it lies off the place its table
+//                  says (`lead`, laid on water she can reach by the town: ./lay.ts), and sailing to it takes it. A
+//                  captain's map is in the sea chest of any captain she beats, too, while it is the next one
+//   in hand        a map found is taken up at once; its X and the points its route goes by are laid once and kept, so it
+//                  never moves. `leg` counts the points she has passed
+//   the X          at it, the thing is hers for good (`dug`). The four quarters found, the great map is in her hand by itself
+//   worn           a thing found is worn at once by the ship she steers; put away and brought out again at will (`off`);
+//                  her canvas is one cloth or the other. Looks only: nothing she sails or fights by reads any of it
+//
+// Its bag (`state.content.treasure`): `found` and `dug` (maps, in order), `up` the one in hand, `leg`, `spots` where each
+// found map's X and points lie, `lead` where the next lies, `off` the things put away. A save from before it has an empty
+// one, and begins with the first map, off her own harbour.
+
+import { defineRules } from '@/empire/lights/shared/content';
+import { key } from '@/core/grid';
+import { layLead, laySpot, type LayWorld } from './lay';
+import { GREAT, isCloth, KEEPSAKES, mapOf, MAPS, QUARTERS, type Cloth, type Keepsake, type MapDef, type P } from './maps';
+
+export const TREASURE = {
+  /** Columns from her at which a map adrift is hers. */
+  take: 3.2,
+  /** Columns from the water by the X at which she can haul it up. */
+  dig: 5,
+  /** Columns from a point the route goes by at which it is behind her. */
+  pass: 12,
+} as const;
+
+/** A map laid on the world: its X (`land`: on a shore), the water she lies in there, and the points its route goes by. */
+export interface Spot {
+  x: number;
+  z: number;
+  land: boolean;
+  lie: P;
+  by: P[];
+}
+
+export interface TreasureBag {
+  found: string[];
+  dug: string[];
+  up: string | null;
+  leg: number;
+  spots: Record<string, Spot>;
+  lead: { id: string; x: number; z: number } | null;
+  off: Keepsake[];
+}
+
+export interface Treasure {
+  readonly found: readonly string[];
+  readonly dug: readonly string[];
+  /** The map in hand, and how many of its points are behind her. */
+  readonly up: MapDef | null;
+  readonly leg: number;
+  /** The next map to be found while none is in hand, or null: one is in hand, or every one was found. */
+  readonly next: MapDef | null;
+  readonly lead: { readonly id: string; readonly x: number; readonly z: number } | null;
+  /** Quarters of the great chart in her hands. */
+  readonly quarters: number;
+  spot(id: string): Spot | null;
+  /** The land's height at a column, 0 at sea: what a map's piece of the world is drawn from. */
+  ground(x: number, z: number): number;
+  /** Lays one thing that is not laid yet, by the ways her smallest ship can sail from `home` (./lay.ts): the next map, or the X of the one in hand. True: it did. */
+  lay(way: LayWorld['way'], home: P): boolean;
+  /** Laid there by hand (a prepared scene, a test). */
+  layLead(at: P): void;
+  laySpot(id: string, s: Spot): void;
+  /** She is at (x, z): the map lying in reach is taken up (which), or null. */
+  sail(x: number, z: number): string | null;
+  /** A captain is beaten: his chest holds the next map if it is a captain's (which), or null. */
+  captain(): string | null;
+  /** The points of the route behind her, never fewer than before. */
+  pass(leg: number): void;
+  /** May she haul it up from (x, z)? */
+  canDig(x: number, z: number): boolean;
+  /** Hauled up: the thing is hers. Which map, or null: none in reach. */
+  dig(x: number, z: number): MapDef | null;
+  /** The things she has, and those worn now. */
+  has(k: MapDef['thing']): boolean;
+  worn(): readonly Keepsake[];
+  cloth(): Cloth | null;
+  /** Puts a thing away or brings it out. */
+  wear(k: Keepsake, on: boolean): void;
+}
+
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const point = (v: unknown): P | null => {
+  const o = rec(v);
+  return num(o.x) && num(o.z) ? { x: o.x, z: o.z } : null;
+};
+const ids = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && mapOf(x) !== null) : [])];
+
+function readSpot(v: unknown): Spot | null {
+  const at = point(v), lie = point(rec(v).lie);
+  if (!at || !lie) return null;
+  const by = rec(v).by;
+  return { ...at, land: rec(v).land === true, lie, by: (Array.isArray(by) ? by : []).map(point).filter((p): p is P => p !== null) };
+}
+
+export function readTreasure(saved: unknown): TreasureBag {
+  const o = rec(saved);
+  const dug = ids(o.dug);
+  // (A thing dug up was found: a broken record never asks for it again.)
+  const found = [...new Set([...ids(o.found), ...dug])];
+  const spots: Record<string, Spot> = {};
+  for (const [id, v] of Object.entries(rec(o.spots))) {
+    const s = mapOf(id) ? readSpot(v) : null;
+    if (s) spots[id] = s;
+  }
+  const up = typeof o.up === 'string' && found.includes(o.up) && !dug.includes(o.up) ? o.up : (found.find((id) => !dug.includes(id)) ?? null);
+  const l = point(o.lead), lid = rec(o.lead).id;
+  const lead = l && typeof lid === 'string' && mapOf(lid) && !found.includes(lid) ? { id: lid, ...l } : null;
+  const off = Array.isArray(o.off) ? KEEPSAKES.filter((k) => (o.off as unknown[]).includes(k)) : [];
+  return { found, dug, up, leg: num(o.leg) ? Math.max(0, Math.floor(o.leg)) : 0, spots, lead, off };
+}
+
+export default defineRules<TreasureBag, Treasure>({
+  name: 'treasure',
+  read: readTreasure,
+  install({ ctx, bag, seed }) {
+    const quarters = (): number => bag.dug.filter((id) => mapOf(id)?.quarter).length;
+    const take = (id: string): string => {
+      bag.found.push(id);
+      bag.up = id;
+      bag.leg = 0;
+      bag.lead = null;
+      ctx.emit('changed', null);
+      return id;
+    };
+    const next = (): MapDef | null => (bag.up ? null : (MAPS.find((m) => m.lies && !bag.found.includes(m.id)) ?? null));
+    const has = (k: MapDef['thing']): boolean => bag.dug.some((id) => mapOf(id)?.thing === k);
+    // (Every quarter in hand and the great map not: a save whose table grew. It is hers.)
+    if (!bag.up && quarters() >= QUARTERS && !bag.found.includes(GREAT.id)) [bag.up, bag.leg] = [bag.found[bag.found.push(GREAT.id) - 1]!, 0];
+    let wornKey = '', wornNow: Keepsake[] = [];
+    const api: Treasure = {
+      get found() {
+        return bag.found;
+      },
+      get dug() {
+        return bag.dug;
+      },
+      get up() {
+        return mapOf(bag.up);
+      },
+      get leg() {
+        return bag.leg;
+      },
+      get next() {
+        return next();
+      },
+      get lead() {
+        return bag.lead && bag.lead.id === next()?.id ? bag.lead : null;
+      },
+      get quarters() {
+        return quarters();
+      },
+      spot: (id) => bag.spots[id] ?? null,
+      ground: (x, z) => (!ctx.isWater || ctx.isWater(x, z) ? 0 : (ctx.ground?.(x, z) ?? 0)),
+      lay(way, home) {
+        const n = next(), up = mapOf(bag.up);
+        if (!ctx.isWater || !ctx.ground || (n ? bag.lead?.id === n.id : !up || !!bag.spots[up.id])) return false;
+        const { isWater: water, ground } = ctx;
+        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home };
+        if (n) {
+          const at = layLead(w, n);
+          if (at) bag.lead = { id: n.id, x: at.x, z: at.z };
+          return !!at;
+        }
+        const s = laySpot(w, up!, home);
+        if (s) bag.spots[up!.id] = s;
+        return !!s;
+      },
+      layLead(at) {
+        const n = next();
+        if (n) bag.lead = { id: n.id, x: at.x, z: at.z };
+      },
+      laySpot(id, s) {
+        if (mapOf(id)) bag.spots[id] = { x: s.x, z: s.z, land: s.land, lie: { ...s.lie }, by: s.by.map((p) => ({ x: p.x, z: p.z })) };
+      },
+      sail(x, z) {
+        const l = api.lead;
+        return l && Math.hypot(l.x - x, l.z - z) <= TREASURE.take ? take(l.id) : null;
+      },
+      captain() {
+        const n = next();
+        return n?.lies?.how === 'captain' ? take(n.id) : null;
+      },
+      pass(leg) {
+        const most = bag.up ? (bag.spots[bag.up]?.by.length ?? 0) : 0;
+        if (leg > bag.leg) bag.leg = Math.min(most, Math.floor(leg));
+      },
+      canDig(x, z) {
+        const s = bag.up ? bag.spots[bag.up] : undefined;
+        return !!s && Math.min(Math.hypot(s.lie.x - x, s.lie.z - z), Math.hypot(s.x - x, s.z - z)) <= TREASURE.dig;
+      },
+      dig(x, z) {
+        const m = mapOf(bag.up);
+        if (!m || !api.canDig(x, z)) return null;
+        bag.dug.push(m.id);
+        bag.up = null;
+        bag.leg = 0;
+        // A cloth just won is the one she sets.
+        if (isCloth(m.thing)) for (const k of KEEPSAKES) if (isCloth(k) && k !== m.thing && !bag.off.includes(k)) bag.off.push(k);
+        if (m.id !== GREAT.id && quarters() >= QUARTERS && !bag.found.includes(GREAT.id)) {
+          bag.found.push(GREAT.id);
+          bag.up = GREAT.id;
+        }
+        ctx.emit('changed', null);
+        return m;
+      },
+      has,
+      worn() {
+        // (Asked every frame by her dress: the same list while nothing changed.)
+        const key = `${bag.dug.length}/${bag.off.join()}`;
+        if (key !== wornKey) [wornKey, wornNow] = [key, KEEPSAKES.filter((k) => has(k) && !bag.off.includes(k))];
+        return wornNow;
+      },
+      cloth: () => api.worn().find(isCloth) ?? null,
+      wear(k, on) {
+        if (!has(k)) return;
+        bag.off = bag.off.filter((o) => o !== k);
+        if (!on) bag.off.push(k);
+        else if (isCloth(k)) for (const o of KEEPSAKES) if (isCloth(o) && o !== k && !bag.off.includes(o)) bag.off.push(o);
+        ctx.emit('changed', null);
+      },
+    };
+    return { api };
+  },
+});

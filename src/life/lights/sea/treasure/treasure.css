@@ -1,0 +1,142 @@
+/* The treasure map unrolled over the sea (Sea 42, ./card.ts). The parchment is its own drawing (./parchment.ts); what lies
+   round it is the cards' paper and ink (src/ui/ui.css): the title in the welcome card's type, the buttons 34px. */
+.lc-treasure {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 520px;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--lc-ink);
+  font-family: var(--lc-font);
+  pointer-events: auto;
+  z-index: 6;
+}
+.lc-treasure[hidden] { display: none; }
+.lc-treasure-roll {
+  position: relative;
+  width: 520px;
+  height: 360px;
+  rotate: -1.2deg;
+  filter: drop-shadow(2px 5px 0 var(--lc-shadow)) drop-shadow(0 10px 22px rgba(58, 47, 42, 0.22));
+}
+/* It unrolls from its middle: the sheet is uncovered as the two rolls part, and rolled up the same way. */
+.lc-treasure-roll canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  clip-path: inset(0 0 0 0);
+}
+.lc-treasure-rod {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 26px;
+  left: 50%;
+  margin-left: -13px;
+  border-radius: 9px / 6px;
+  background: linear-gradient(90deg, #c9a566, #f4e6c0 38%, #e6d09a 62%, #b98d50);
+  border: 1.4px solid #6e3a24;
+  opacity: 0;
+}
+.lc-treasure.lc-open .lc-treasure-roll canvas { animation: lc-treasure-open 0.75s cubic-bezier(0.3, 0.9, 0.35, 1) both; }
+.lc-treasure.lc-open .lc-treasure-rod { animation: lc-treasure-rod 0.75s cubic-bezier(0.3, 0.9, 0.35, 1) both; }
+.lc-treasure.lc-open .lc-treasure-rod.lc-right { --to: 262px; }
+.lc-treasure-rod { --to: -262px; }
+.lc-treasure.lc-shut { animation: lc-treasure-shut 0.28s ease-in both; pointer-events: none; }
+@keyframes lc-treasure-open { from { clip-path: inset(0 49% 0 49%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes lc-treasure-rod {
+  0% { opacity: 1; translate: 0 0; }
+  80% { opacity: 1; }
+  100% { opacity: 0; translate: var(--to) 0; }
+}
+@keyframes lc-treasure-shut { to { opacity: 0; scale: 0.5; translate: -92% 34%; } }
+.lc-treasure > strong {
+  font-size: 15px;
+  font-weight: 700;
+  padding: 3px 12px;
+  background: var(--lc-card);
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 9px;
+  box-shadow: 1.5px 2.5px 0 var(--lc-shadow);
+}
+.lc-treasure-worn { display: flex; gap: 6px; align-items: center; }
+.lc-treasure-worn button {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 3px;
+  box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  color: inherit;
+  background: var(--lc-card);
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 9px;
+  cursor: pointer;
+  opacity: 0.62;
+}
+.lc-treasure-worn button[aria-pressed='true'] { background: color-mix(in srgb, var(--lc-pick) 62%, white); opacity: 1; box-shadow: 1px 2px 0 var(--lc-shadow); }
+.lc-treasure-worn svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--lc-ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.lc-treasure-worn i {
+  position: absolute;
+  right: -5px;
+  bottom: -6px;
+  min-width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 700;
+  background: var(--lc-card);
+  border: 1.2px solid var(--lc-ink);
+  border-radius: 5px;
+}
+/* The map put away, beside the helm's small chart: its key on it. A tap on a phone. */
+.lc-treasure-tag {
+  position: absolute;
+  left: calc(170px + env(safe-area-inset-left));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
+  color: var(--lc-ink);
+  background: var(--lc-card);
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 10px;
+  box-shadow: 1.5px 2.5px 0 var(--lc-shadow);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.lc-treasure-tag[hidden] { display: none; }
+.lc-treasure-tag svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.lc-treasure-tag i {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  font: 700 10px var(--lc-font);
+  background: var(--lc-card);
+  border: 1.2px solid var(--lc-ink);
+  border-radius: 5px;
+}
+.lc-treasure-touch .lc-treasure-worn button { width: 42px; height: 42px; }
+.lc-treasure-touch i { display: none; }
+.lc-treasure-tag.lc-treasure-touch { left: auto; bottom: auto; right: calc(18px + env(safe-area-inset-right)); top: calc(112px + env(safe-area-inset-top)); width: 42px; height: 42px; }
+@media (max-width: 560px), (max-height: 470px) {
+  .lc-treasure { scale: 0.66; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-treasure.lc-open .lc-treasure-roll canvas, .lc-treasure.lc-open .lc-treasure-rod, .lc-treasure.lc-shut { animation: none; }
+  .lc-treasure.lc-shut { display: none; }
+}
