@@ -1913,7 +1913,11 @@ export function createInterface(host: InterfaceHost): Interface {
     // (Sea 31, Derek 2026-12-16: "Sometimes I'll click Escape and it'll send me all the way back to the frigate at the
     // start.") Empire: Escape never moves the view at all. It glided to the opening view over the landing (the wreck in
     // chapter 1), so an Escape after leaving the helm (or one too many) threw the view across the world. H goes home.
-    if (nav) return;
+    // (Home 30) With nothing open it puts the piece in hand back on the bar, so the next click opens what it lands on.
+    if (nav) {
+      tray.setIdle(true);
+      return;
+    }
     startRecentre();
   };
   window.addEventListener('keydown', onEscape, true);
