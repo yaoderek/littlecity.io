@@ -131,6 +131,11 @@ describe('the first half hour, one step at a time', () => {
     // (Sea 34) Her ship still on the slip: not "Take the helm" yet (it pointed at the first boat); once she is afloat.
     expect(said({ ...base, yards: 1, ships: 1, afloat: 0, yard: { part: 'shed', short: 0 } })).not.toBe('fleet-helm');
     expect(said({ ...base, yards: 1, ships: 1, afloat: 1, yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
+    // (Home 30) Gold short for her, and something that would earn it: that is offered first, what it adds said; with the gold, the ship.
+    const oven = { ...base, yards: 1, gold: 60, bakeries: 1, earn: { kind: 'bakery' as const, gain: 0.21, short: 0 } };
+    expect(said(oven)).toBe('earn-bakery');
+    expect(said({ ...oven, gold: 150 })).toBe('yard-ship');
+    expect(said({ ...oven, bakeries: 2 })).toBe('yard-ship');
     const helmed = { ...base, yards: 1, ships: 1, sailTo: 'wreck' as const, seen: new Set(['sailed', 'helm', 'ship-helm'] as const) };
     // (Home 30) The first boat's helm is not the new ship's: hers is still asked for, before the yard.
     expect(said({ ...helmed, seen: new Set(['sailed', 'helm'] as const), yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');

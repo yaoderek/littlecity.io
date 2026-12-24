@@ -14,10 +14,10 @@
 // it, unless a plaza is laid near it. The shop type is a seeded pick; fish
 // only within 6 cells of a dock. The role selects the shopfront (J06, J09),
 // which owns the awning and sign sockets that D07 dresses.
-import { keyX, keyZ } from '@/core/grid';
+import { keyX, keyZ, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
 import type { ShopType } from '@/core/vocab';
-import { defineRule } from '@/resolve/engine/api';
+import { candidateRandom, defineRule, type ApplyContext } from '@/resolve/engine/api';
 import { facades } from '@/resolve/facts/facades.fact';
 import { structureInfo } from '@/resolve/facts/structure.fact';
 import { distToDock } from '../joinery/houses.fact';
@@ -33,6 +33,14 @@ export function streetShopChance(steps: number): number {
   if (steps <= 12) return 0.2;
   return 0.1;
 }
+
+/** By the water a fish shop is the likeliest of all. */
+const pickType = (pick: Pick<ApplyContext, 'pick'>['pick'], nearDock: boolean): ShopType => {
+  const types = TYPES.filter((t) => t !== 'fish' || nearDock);
+  return pick(types, types.map((t) => (t === 'fish' ? 3 : 1)), 'type');
+};
+/** What a house's shop will sell, before there is one (`anchor`: its first cell): the Empire's guide says what it would pay. */
+export const shopTypeOf = (seed: number, anchor: CellKey, nearDock: boolean): ShopType => pickType(candidateRandom(seed, 'R-H07.shop', { anchor }).pick, nearDock);
 
 export default defineRule<{ nearDock: boolean }>({
   id: 'R-H07.shop',
@@ -66,9 +74,6 @@ export default defineRule<{ nearDock: boolean }>({
   },
   apply(c, out, ctx) {
     out.role(c.structure!, 'shop');
-    const types = TYPES.filter((t) => t !== 'fish' || c.data.nearDock);
-    // By the water a fish shop is the likeliest of all.
-    const type = ctx.pick(types, types.map((t) => (t === 'fish' ? 3 : 1)), 'type');
-    out.tag(c.structure!, `shop:${type}`);
+    out.tag(c.structure!, `shop:${pickType(ctx.pick, c.data.nearDock)}`);
   },
 });

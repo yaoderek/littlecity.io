@@ -20,14 +20,16 @@ import { townsAtSea } from '@/life/lights/towns/hail';
 import { townStep, townStepDone } from '@/life/lights/towns/town-step';
 import townLines from '@/life/lights/sea/acts/towns.lines';
 import { todosOf } from '@/life/lights/todo';
-import { goldText } from '../words';
+import { goldText, rateNumber } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
 import { REALM_ID, realmText, type RealmAct } from './realm-todo';
 import { LIGHT_ID, lightDone } from './next-light';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
 import start from './start.lines';
-import { docked, felled, ironcladAsked, sailed, twoHouses, worksAsked, yardTop } from './half-hour';
+import type { Earner } from './earner-plan';
+import earnLines from './earn.lines';
+import { docked, earnerUp, felled, ironcladAsked, sailed, twoHouses, waitsForGold, worksAsked, yardTop } from './half-hour';
 import yardLines from '../yard.lines';
 import sail from './setsail.lines';
 
@@ -78,6 +80,19 @@ export interface TodoRow {
 
 const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
 const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
+
+/** (Home 30) What would earn her more while she waits for gold (./half-hour.ts `earnStep`): listed only while it is offered. */
+function earnStop(kind: Earner, cost: () => TodoCost): TodoStop {
+  return {
+    id: `earn-${kind}`,
+    steps: [`earn-${kind}`],
+    want: (f) => waitsForGold(f) && (f.earn?.kind === kind || earnerUp(f, kind)),
+    done: (f) => earnerUp(f, kind),
+    text: (f) => earnLines.line(`earn.log-${kind}`, { n: rateNumber(f.earn?.gain ?? 0) }),
+    picture: () => (kind === 'bakery' ? { icon: 'house' } : { icon: kind === 'shop' ? 'plaza' : 'stall' }),
+    cost,
+  };
+}
 
 /**
  * The story from landfall to the open sea, in order (Slice 04, the first half hour: ./half-hour.ts). Each stop is
@@ -148,6 +163,8 @@ export const STOPS: readonly TodoStop[] = [
     cost: () => ({ blocks: 1 + (IN_BLOCKS.windmill ?? 0) + 1 }),
     pays: () => ({ good: 'loaves' }),
   },
+  earnStop('shop', () => ({ free: true })),
+  earnStop('stall', () => ({ blocks: 1 })),
   {
     // (Slice 04c) Felling a tree, in the wait for the mend's gold.
     id: 'fell',
@@ -188,6 +205,7 @@ export const STOPS: readonly TodoStop[] = [
     // (Sea 24) Four Docks.
     cost: (f) => ({ blocks: 4, gold: 4 * (f.dockGold ?? 0) }),
   },
+  earnStop('bakery', () => ({ blocks: 1 })),
   {
     id: 'ship',
     steps: ['yard-ship'],

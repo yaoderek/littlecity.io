@@ -52,6 +52,10 @@ import { fellableTrees, fellingOn } from '@/life/lights/work/fell.system';
 import { PART_PIECE } from './half-hour';
 import { nextPart, PART_OF, planYard, type YardPart, type YardPlan } from './yard-plan';
 import { BREAD_PARTS, BREAD_PIECE, colsOf, nextBreadPart, planBread, type BreadPart, type BreadPlan } from './bread-plan';
+import { EARNER_PIECE, planBakery, planShop, type Earner, type EarnerGround, type EarnerPlan, type Home } from './earner-plan';
+import { shopTypeOf } from '@/rules/roles/R-H07.shop.rule';
+import { distToDock } from '@/rules/joinery/houses.fact';
+import { earnerUp, waitsForGold } from './half-hour';
 import breadRules from '@/life/lights/home/bread/bread.rules';
 import { townStep } from '@/life/lights/towns/town-step';
 import { addTodos } from '@/life/lights/todo';
@@ -522,6 +526,62 @@ export function createGuide(o: {
       : 1;
     return { part: now, short: Math.max(0, cost - e.blocks), sold };
   };
+  // (Home 30) What earns her more while she waits for gold (./earner-plan.ts), looked for only in a wait and when the town changes.
+  let earnPlan: (EarnerPlan & { kind: Earner; gain: number }) | null = null, earnKey = '', shopLaid = 0;
+  const lies = (x: number, z: number): string | null => {
+    const c = key(x, level(x, z), z);
+    return o.game.world.blocks.get(c)?.kind ?? o.game.world.floors.get(c) ?? null;
+  };
+  const earnGround = (): EarnerGround => {
+    const hidden = plotHiddenOf(o.stage);
+    return {
+      level,
+      bare: (x, z) => inColumnBounds(x, z) && lies(x, z) === null,
+      may: (x, z, piece) => (piece === 'house' ? canBlock(x, z, 'house') : o.game.can({ type: 'placeFloor', cell: key(x, level(x, z), z), floor: 'plaza' }).ok),
+      seen: hidden ? (x, z) => !hidden(x + 0.5, level(x, z) * CELL_H, z + 0.5) : undefined,
+    };
+  };
+  const planEarner = (e: Empire, kind: Earner): typeof earnPlan => {
+    if (kind === 'stall') return { kind, cols: [], y: 0, gain: e.paysNext('stall').gold };
+    const fire = o.source.fire;
+    if (!fire) return null;
+    const near = (c: CellKey): boolean => Math.hypot(keyX(c) - fire.x, keyZ(c) - fire.z) < 30;
+    if (kind === 'bakery') {
+      const mills = e.producers().filter((p) => p.kind === 'windmill').flatMap((p) => cellOfKey(p.key));
+      const p = planBakery(earnGround(), mills, (x, z) => ['house', 'windmill', 'auto'].includes(lies(x, z) ?? ''));
+      return p && { ...p, kind, gain: e.paysNext('bakery').gold };
+    }
+    const shape = o.game.shape, docks = distToDock(shape.facts), homes: Home[] = [];
+    shape.structures.forEach((s) => {
+      if (s.kind !== 'house' || !s.cells.length || !near(s.cells[0]!)) return;
+      if (shape.roles.get(s.id)?.role === 'mill-house') return;
+      const ground = s.cells.filter((c) => keyY(c) === level(keyX(c), keyZ(c)));
+      if (!ground.length) return;
+      const type = shopTypeOf(o.game.world.seed, s.cells[0]!, s.cells.some((c) => docks.at(keyX(c), keyZ(c)) <= 6));
+      homes.push({ cols: ground.map((c) => ({ x: keyX(c), z: keyZ(c) })), y: keyY(ground[0]!), pays: e.paysNext(type === 'bakery' ? 'bakery' : 'shop').gold });
+    });
+    const p = planShop(earnGround(), homes, fire);
+    return p && { ...p, kind, gain: p.pays };
+  };
+  /** The one thing offered now: the first she has not and that fits. The bakery only while the ship is waited for. */
+  const earnNow = (e: Empire, f: Facts): Facts['earn'] => {
+    if (!waitsForGold(f)) return null;
+    const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${f.shops}|${f.stall?.built}|${f.bakeries}|${f.yards}`;
+    // (Her Plaza laid, the town takes a moment to make the shop of it: the offer stands till then. If none comes of it, it goes.)
+    const laying = earnPlan?.kind === 'shop' && !earnerUp(f, 'shop') && earnPlan.cols.some((c) => lies(c.x, c.z) === 'plaza');
+    if (laying) shopLaid ||= performance.now();
+    if (laying && performance.now() - shopLaid < 6000) return { kind: 'shop', gain: earnPlan!.gain, short: 0 };
+    if (k !== earnKey) {
+      earnKey = k;
+      earnPlan = null;
+      for (const kind of ['shop', 'stall', 'bakery'] as const) {
+        if (earnerUp(f, kind) || (kind === 'shop' && shopLaid > 0) || (kind === 'bakery' && f.yards === 0)) continue;
+        if ((earnPlan = planEarner(e, kind))) break;
+      }
+    }
+    if (!earnPlan) return null;
+    return { kind: earnPlan.kind, gain: earnPlan.gain, short: earnPlan.kind === 'shop' || (earnPlan.kind === 'stall' && (f.stall?.held ?? 0) > 0) ? 0 : Math.max(0, 1 - e.blocks) };
+  };
   /** (Slice 04) The nearest thing in the mist worth sailing to from home: a wreck not yet sailed through, a dead lighthouse. */
   const sailNow = (e: Empire): Facts['sailTo'] => {
     const fire = o.source.fire;
@@ -591,7 +651,7 @@ export function createGuide(o: {
       if (o.game.world.blocks.size > pencilFrom) seen.add('plot');
     } else pencilFrom = null;
     const ships = e.ships(), goingDown = launchesOf(o.stage);
-    return {
+    const f: Facts = {
       chapter: e.chapter,
       goalDone: e.goal.done,
       blocks: e.blocks,
@@ -623,6 +683,8 @@ export function createGuide(o: {
       yard: yardNow(e),
       yardGone: performance.now() - goneAt < GONE_MS,
       bread: breadNow(e),
+      shops: producers.filter((p) => p.kind === 'shop').length,
+      bakeries: producers.filter((p) => p.kind === 'bakery').length,
       sailTo: sailNow(e),
       atHelm: helm,
       trader: e.traderHere() !== null,
@@ -646,6 +708,8 @@ export function createGuide(o: {
       seen,
       taught: progress.taught,
     };
+    f.earn = earnNow(e, f);
+    return f;
   };
 
   /** Can a block of this kind stand on the square (the game's own test, at the ground's level)? */
@@ -932,6 +996,11 @@ export function createGuide(o: {
         const c = cols.find((q) => breadHas(q.x, q.z) !== BREAD_PIECE[part]) ?? cols[0]!;
         return [c.x + (part === 'field' && cols.length === 4 ? 1 : 0.5), breadPlan.y * CELL_H + 0.02, c.z + (part === 'field' && cols.length === 4 ? 1 : 0.5)];
       }
+      case 'earn': {
+        // (Home 30) What earns more in a wait: its first square still to build.
+        const c = earnPlan?.cols.find((q) => lies(q.x, q.z) === null);
+        return c ? [c.x + 0.5, earnPlan!.y * CELL_H + 0.02, c.z + 0.5] : null;
+      }
       case 'pier': {
         if (pierRun === undefined) {
           const run = pierSearched.ask();
@@ -1188,6 +1257,24 @@ export function createGuide(o: {
           attr(partSquares[i]!, 'points', corners({ x: c.x, z: c.z, y: breadPlan.y * CELL_H }));
           attr(partSquares[i]!, 'data-square', 'part');
           marks.push({ x: c.x, z: c.z, top: breadPlan.y * CELL_H, cell: key(c.x, breadPlan.y, c.z), piece: BREAD_PIECE[part] });
+          partSquares[i]!.style.display = '';
+          i++;
+        }
+        partOn = i;
+        ghostOn = i > 0;
+        place(arrow, x, y - 10);
+        arrowOn = true;
+        break;
+      }
+      // (Home 30) What earns more in a wait: the same, its squares pale on the ground.
+      if (target.world === 'earn' && earnPlan) {
+        const piece = EARNER_PIECE[earnPlan.kind], ground = earnPlan.y;
+        let i = 0;
+        for (const c of earnPlan.cols) {
+          if (i >= partSquares.length || lies(c.x, c.z) !== null) continue;
+          attr(partSquares[i]!, 'points', corners({ x: c.x, z: c.z, y: ground * CELL_H }));
+          attr(partSquares[i]!, 'data-square', 'part');
+          marks.push({ x: c.x, z: c.z, top: ground * CELL_H, cell: key(c.x, ground, c.z), piece });
           partSquares[i]!.style.display = '';
           i++;
         }

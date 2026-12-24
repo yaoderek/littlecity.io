@@ -30,6 +30,9 @@
 // Read from the facts alone (./steps.ts `Facts`), like every step; no clock. Owner: Slice.
 
 import { SHIPS } from '@/empire/lights/sea/tuning';
+import { rateNumber } from '../words';
+import { EARNER_PIECE, type Earner } from './earner-plan';
+import earnLines from './earn.lines';
 import halfLines from './half-hour.lines';
 import yardLines from '../yard.lines';
 import sailLines from './setsail.lines';
@@ -98,6 +101,29 @@ function breadStep(id: string, part: BreadPart, piece: 'garden' | 'windmill' | '
     text: (f) => (f.inHand !== piece ? bread.line(ask) : (f.bread?.short ?? 0) > 0 ? halfLines.line('half.blocks', { n: f.bread!.short }) : bread.line(put)),
     // (The part's squares pale on the ground at once; its piece, or its drawer's tab, ringed with the hand till in hand.)
     point: (f) => (f.inHand === piece && (f.bread?.short ?? 0) > 0 ? BLOCKS : [{ world: 'bread' }]),
+    look: (f) => (f.inHand === piece ? null : item(piece)),
+  };
+}
+
+/** (Home 30) She waits for gold with nothing else to build: the boat's mend, once bread sells; then the first ship's, her yard standing. */
+export const waitsForGold = (f: Facts): boolean =>
+  (!f.boat.repaired && f.gold < f.boat.cost && f.orchards > 0 && !!f.bread && f.bread.part === null) || (f.yards > 0 && f.ships === 0 && f.gold < SHIPS.skiff.price);
+/** (Home 30) She has it already (a shop; a second of the others). */
+export const earnerUp = (f: Facts, kind: Earner): boolean => (kind === 'shop' ? (f.shops ?? 0) >= 1 : kind === 'stall' ? (f.stall?.built ?? 0) >= 2 : (f.bakeries ?? 0) >= 2);
+/** (Home 30) One thing that earns more, offered in a wait: what it adds is said till it stands. */
+function earnStep(kind: Earner): Step {
+  const piece = EARNER_PIECE[kind];
+  return {
+    id: `earn-${kind}`,
+    chapter: 3,
+    kind: 'do',
+    goal: true,
+    again: true,
+    when: (f) => waitsForGold(f) && !f.atHelm && f.earn?.kind === kind,
+    done: (f) => earnerUp(f, kind),
+    text: (f) => (f.inHand !== piece ? earnLines.line(`earn.${kind}`, { n: rateNumber(f.earn?.gain ?? 0) }) : (f.earn?.short ?? 0) > 0 ? halfLines.line('half.blocks', { n: f.earn!.short }) : earnLines.line(`earn.${kind}-put`, { n: rateNumber(f.earn?.gain ?? 0) })),
+    // (The stall goes anywhere: no squares.)
+    point: (f) => (f.inHand === piece && (f.earn?.short ?? 0) > 0 ? BLOCKS : kind === 'stall' ? (f.inHand === piece ? [] : [item(piece)]) : [{ world: 'earn' }]),
     look: (f) => (f.inHand === piece ? null : item(piece)),
   };
 }
@@ -232,6 +258,9 @@ export const HALF_HOUR: readonly Step[] = [
     when: (f) => !!f.bread?.sold && !f.atHelm,
     text: () => bread.line('bread.sold'),
   },
+  // (Home 30) The director, 2026-12-24: the two long waits for gold each have something to build that shortens them.
+  earnStep('shop'),
+  earnStep('stall'),
   {
     // (Slice 04c) "Add felling a tree to missions": in the wait for the mend's gold, the first time she has nothing
     // else to do and will want Blocks (her dock, then the shipyard's). The nearest tree she may fell is pointed at;
@@ -324,6 +353,7 @@ export const HALF_HOUR: readonly Step[] = [
     point: yardPoint,
     look: yardLook,
   },
+  earnStep('bakery'),
   {
     id: 'yard-ship',
     chapter: 3,

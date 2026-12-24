@@ -253,10 +253,14 @@ function drawReach(st: State, empire: Town, f: Fleet): void {
   if (!hers) st.target?.setMatrix(HIDDEN);
 }
 
-/** The one line, the first time her ships follow her, said over her ship. */
+/** Columns off the helm an enemy is in sight for that line: about what the view shows round her. */
+const IN_SIGHT = 30;
+
+/** The one line, the first time her ships follow her with an enemy in sight, said over her ship. */
 function sayOnce(st: State, f: Fleet): void {
   // (Said at the helm, which is a job with its own eye and the interface put away: the sea's lines are said there.)
-  if (f.said || !f.leading()) return;
+  // (Home 30) Only once an enemy is in sight: at the first helm, with none near, it told of a fight there was not.
+  if (f.said || !f.leading() || !f.enemyWithin(IN_SIGHT)) return;
   const helm = st.ships.find((s) => s.helm && Number.isFinite(s.x));
   if (!helm || !st.ships.some((s) => s.following)) return;
   const at = (): { x: number; y: number; z: number } | null => {

@@ -249,6 +249,8 @@ export interface Fleet {
   mark(foe: string): void;
   /** Every foe afloat within reach of a ship of hers. */
   inReach(): InReach[];
+  /** (Home 30) An enemy afloat lies within this many columns of the ship she steers (none steered: no). */
+  enemyWithin(columns: number): boolean;
   ships(): FleetShipView[];
   readonly balls: readonly FleetBall[];
   readonly falls: readonly FleetFall[];
@@ -1091,6 +1093,10 @@ export default defineRules<FleetBag, Fleet>({
       },
       mark(foe) {
         if (typeof foe === 'string' && foesOf(ctx).some((f) => f.id === foe && f.afloat && enemy(f))) target = foe;
+      },
+      enemyWithin(columns) {
+        const hk = helmKey(), at = hk ? whereOf(hk) : null;
+        return !!at && foesOf(ctx).some((f) => f.afloat && f.taken < f.hits && enemy(f) && Math.hypot(f.x - at.x, f.z - at.z) <= columns);
       },
       inReach() {
         const mine = afloat()

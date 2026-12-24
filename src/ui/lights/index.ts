@@ -146,7 +146,7 @@ export const ONE_THING_CLASSES: readonly string[] = ['lc-toast', 'lc-toasts', 'l
  * (Slice 04d) Derek, 2026-12-16: "your default size is a batch of four [squares] for the field": Garden, which grows
  * wheat by a Mill, is picked up two by two (four squares); scrolling sizes it as before.
  */
-const START_LENGTH: Partial<Record<ItemId, number>> = { garden: 2 };
+const START_LENGTH: Partial<Record<ItemId, number>> = { garden: 2, plaza: 2 };
 /** (Slice 01b) Frames between looks at the keys' line beside the build bar. */
 const KEYS_EVERY = 20;
 /** Below this zoom (or once the flat map starts to take over) the view is a map: the tray and the extras step back. */
@@ -1131,8 +1131,10 @@ export function createLightsUi(o: {
         if (calls !== null && CLICKS_TOWN.has(calls) && pieceHeld()) tray?.setIdle(true);
       }
       // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.
-      if (guide?.calling() === 'bread-field') {
-        const fresh = contentOf(empire(), blockKinds)?.unlock(['garden']) ?? [];
+      // (Home 30) And the Plaza, as the guide offers a shop.
+      const wants = guide?.calling() === 'bread-field' ? 'garden' : guide?.calling() === 'earn-shop' ? 'plaza' : null;
+      if (wants) {
+        const fresh = contentOf(empire(), blockKinds)?.unlock([wants]) ?? [];
         if (fresh.length) {
           dirty = true;
           newBlocks.show(fresh);

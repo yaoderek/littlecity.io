@@ -10,6 +10,7 @@
 // Steps marked `goal` move the chapter's goal on: The town asks leads with the first of them that is wanted
 // (`firstThing`), taught or not, so that card always answers "what now?".
 
+import type { Earner } from './earner-plan';
 import { item } from './item';
 import { num, t } from '@/i18n';
 import townStep from '@/life/lights/towns/town-step.lines';
@@ -111,6 +112,14 @@ export interface Facts {
    */
   bread?: { part: BreadPart | null; short: number; sold: boolean } | null;
   /**
+   * (Home 30) What would earn her more now, while she waits for the boat's gold or the first ship's (./earner-plan.ts): what
+   * to build, the gold a second it adds, the Blocks short for it. Null or absent: nothing to offer.
+   */
+  earn?: { kind: Earner; gain: number; short: number } | null;
+  /** (Home 30) Her shops, and her bakeries, standing. */
+  shops?: number;
+  bakeries?: number;
+  /**
    * (Neighbours 09) The town in sight's step (src/life/lights/towns/town-step.ts): her name, what to do (hail her, ask
    * her to join for `gold`). Absent or null: none.
    */
@@ -140,7 +149,7 @@ export type Target =
   /** (Slice 04c) `tree`: the nearest tree she may fell. (Slice 04e) `bread`: the bread chain's next part's squares, pale on the ground. */
   /** (Sea 27) `boat`: her mended boat (or the ship she sails) as she lies, over her masthead: a click on her takes the helm. */
   /** (Neighbours 09) `town`: the town in sight's banner, over her roofs. (09b) `light`: the next lighthouse's tower. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'boat' | 'ship' | 'town' | 'light' };
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'earn' | 'boat' | 'ship' | 'town' | 'light' };
 
 export interface Step {
   id: string;
