@@ -45,6 +45,7 @@ export const SKY = { rough: { cloud: 0.75, rain: 0, gust: 0.55 }, storm: { cloud
 /** Rough water said again only after this many seconds; spray over her bow at least this rough. */
 export const SAID = { rough: 90, spray: 0.3, life: 4.5 } as const;
 
+const KEPT = { dirX: 1, dirZ: 0 };
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
 /** The tell's glow at a masthead: a soft pale ball, self-lit, its rim warm. */
@@ -175,7 +176,8 @@ export default defineSystem<State>({
     }
     const w = (signals as { weather?: WeatherSignal }).weather;
     // (Sea 41) The storm's rain falls in sheets, wherever the view is; the season's own gives way to it inside.
-    if (at) stepSheets(st.sheets, storm, at, signals.wind(at.x, at.z), (w?.rain ?? 0) * (1 - stormHere), flash, st.t, dt);
+    // (The wind is asked once, as a storm begins: it is kept.)
+    if (at) stepSheets(st.sheets, storm, at, storm && storm.n !== st.sheets.n ? signals.wind(at.x, at.z) : KEPT, (w?.rain ?? 0) * (1 - stormHere), flash, st.t, dt);
     if (w && !Object.isFrozen(w)) {
       w.cloud = Math.max(w.cloud, st.sky.cloud);
       w.rain = Math.max(w.rain, st.sky.rain);
