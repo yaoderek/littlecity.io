@@ -238,8 +238,10 @@ export const STOPS: readonly TodoStop[] = [
   {
     id: 'sail-out',
     steps: ['sail-out'],
-    want: (f) => f.chapter >= 3 && f.ships > 0,
-    done: (f) => f.seen.has('relit') || f.chapter > 3,
+    // (Home 30: once her ship is launched; from chapter 4 the next lighthouse's line leads. It came for the seconds she was on
+    // the slip and was ticked as she launched, sailed nowhere.)
+    want: (f) => f.chapter === 3 && (f.afloat ?? f.ships) > 0,
+    done: (f) => f.seen.has('relit'),
     text: (f) => half.line(f.sailTo === 'wreck' ? 'half.sail-wreck' : f.sailTo === 'beacon' ? 'half.sail-beacon' : 'half.log-sail'),
     picture: () => ({ icon: 'lighthouse' }),
   },

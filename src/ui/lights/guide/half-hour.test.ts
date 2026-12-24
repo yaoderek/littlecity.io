@@ -1,6 +1,7 @@
 // (Slice 04) The first half hour as the guide says it: one plain thing at a time, from the roof to the open sea.
 import { describe, expect, test } from 'vitest';
-import { advance, factsAt, firstThing, outOfSight, STEPS, type Facts, type Progress } from './steps';
+import { advance, factsAt, firstStep, firstThing, outOfSight, STEPS, type Facts, type Progress } from './steps';
+import { todoRows } from './todo';
 
 const fresh = (): Progress => ({ taught: new Set(), showing: null, shownFor: 0 });
 /** The step said for these facts, after a few seconds of them. */
@@ -130,6 +131,10 @@ describe('the first half hour, one step at a time', () => {
     const helmed = { ...base, yards: 1, ships: 1, sailTo: 'wreck' as const, seen: new Set(['sailed', 'helm', 'ship-helm'] as const) };
     // (Home 30) The first boat's helm is not the new ship's: hers is still asked for, before the yard.
     expect(said({ ...helmed, seen: new Set(['sailed', 'helm'] as const), yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
+    // Opened again after it (only the steps taught are kept): the yard still, and the Missions' first line with it.
+    const again = factsAt({ ...helmed, seen: new Set(['sailed', 'helm'] as const), taught: new Set(['fleet-helm']), yard: { part: 'shed', short: 0 } });
+    expect(firstStep(STEPS, again)?.id).toBe('yard-grow');
+    expect(todoRows(again)[0]).toMatchObject({ id: 'yard-grow', done: false });
     // (Sea 24) "Grow your shipyard": the small house behind its slip, its squares on the ground, the House pointed at.
     expect(said({ ...helmed, yard: { part: 'shed', short: 0 } })).toBe('yard-grow');
     const grow = STEPS.find((s) => s.id === 'yard-grow')!;

@@ -42,6 +42,8 @@ export interface LaunchHost {
   helm(id: number): boolean;
   /** A job has the view, or the interface is put away. */
   busy(): boolean;
+  /** (Home 30) The guide's note asks for her helm now: the line would say it twice. E takes it all the same. */
+  told?(): boolean;
 }
 
 export interface Launches {
@@ -68,7 +70,7 @@ export function startLaunches(host: LaunchHost): Launches {
     if (!said || e.repeat || e.metaKey || e.ctrlKey || e.altKey || (e.key !== 'e' && e.key !== 'E')) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    if (host.busy() || said.el.hidden) return;
+    if (host.busy()) return;
     e.preventDefault();
     take();
   };
@@ -125,7 +127,7 @@ export function startLaunches(host: LaunchHost): Launches {
       if (said) {
         said.age += dt;
         if (said.age > LINE.keep) drop();
-        else said.el.hidden = busy;
+        else said.el.hidden = busy || !!host.told?.();
       }
     },
     dispose() {

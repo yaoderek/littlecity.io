@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
-import { boatTurn, chartMarks, CHART, layChartNames, onChart, pictureTransform, PX_A_COLUMN } from './chart';
+import { boatTurn, chartMarks, CHART, heldInRim, layChartNames, onChart, pictureTransform, PX_A_COLUMN } from './chart';
 import { RANK } from '@/render/maplabels';
 import scene, { CHART_SCENE } from './helm-chart.scene';
 import { FULL } from '../../../../../tests/helpers/tier';
@@ -42,6 +42,13 @@ describe('the helm’s small chart (Sea 26)', () => {
       const a = (boatTurn(h, yaw) * Math.PI) / 180;
       close([sx, sy], [Math.sin(a), -Math.cos(a)]);
     }
+  });
+
+  test('(Home 30) the next lighthouse is held on the rim the way it lies while it is further than the chart reaches', () => {
+    expect(heldInRim(90, 80, 84, 12)).toEqual({ x: 90, y: 80, on: true });
+    const p = heldInRim(84 + 300, 84 - 400, 84, 12);
+    expect(p.on).toBe(false);
+    close([p.x, p.y], [84 + 72 * 0.6, 84 - 72 * 0.8]);
   });
 
   test('the painting is slid so where she is now stands in the middle, then turned', () => {

@@ -79,7 +79,10 @@ export function chartSource(h: ChartHost): ChartSource {
       }
       // (Fighting 27) A ship of hers the Harpooners hold, where it lies: hers once its guard is beaten.
       for (const c of contentOf(empire, harpoonerRules)?.captives ?? []) dots.push({ x: c.x, z: c.z, tone: c.free ? 'gold' : 'red', name: harpoonerLines.line('harpooners.captive-mark'), rank: RANK.town });
-      return { lights, places: dots };
+      // (Home 30) The light the Missions ask for next (../../../../ui/lights/guide/next-light.ts: from chapter 4, or once one is lit).
+      const next = empire.chapter >= 4 || lights.some((l) => l.lit) ? empire.nextLighthouse() : null;
+      const goal = next ? empire.lighthouses().find((l) => l.id === next.id) : undefined;
+      return { lights, places: dots, goal: goal ? { x: goal.x, z: goal.z } : null };
     },
   };
 }
