@@ -24,7 +24,7 @@ import lines from './films.lines';
 import rules, { type Films } from './films.rules';
 import { guardHands } from './guard';
 import { craftNow, StandIn, type HerCraft } from './her';
-import { setFilmHolds, setFilmWater } from './hold';
+import { setFilmHolds, setFilmLaid, setFilmWater } from './hold';
 import { FILM_LIST } from './index';
 import { eyeAt, type Frame, type Shot } from './shots';
 
@@ -158,6 +158,7 @@ function begin(st: State, films: Films, film: Film, place: Place, again: HerCraf
 
 /** The set struck and the view given back. */
 function strike(st: State, r: Reel): void {
+  setFilmLaid(false);
   r.playing?.close();
   r.playing = null;
   r.her?.release();
@@ -199,6 +200,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
       paper(easeIn(r.pt / PAPER.close));
       if (r.pt < PAPER.close) return;
       paper(1);
+      setFilmLaid(true);
       if (r.again) {
         const view = appView() as FilmView | undefined;
         r.camera = view?.getCamera?.() ?? null;
@@ -292,6 +294,7 @@ function end(st: State): void {
   if (!r) return;
   st.reel = null;
   if (r.playing) strike(st, r);
+  setFilmLaid(false);
   setFilmHolds(false);
   document.documentElement.classList.remove('lc-filming');
   r.free();

@@ -9,7 +9,7 @@ export { seeableDistricts } from './seeable';
 export { townPlays } from '@/ui/lights/town';
 export { findsFromPlan } from '@/life/lights/finds/finds';
 export { atHelm } from '@/life/lights/at-helm/at-helm';
-export { filmHolds } from '@/life/lights/films/hold';
+export { filmHolds, filmLaid } from '@/life/lights/films/hold';
 export { layBeach, openingFocus } from '@/life/lights/beach';
 export { roofSpot } from '@/ui/lights/guide/spot';
 export { setClearLand } from '@/life/lights/shore/clear';
