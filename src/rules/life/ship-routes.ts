@@ -611,8 +611,11 @@ const SEARCH_PART = 6000;
  */
 const WINDOW_PART = 250, RUNS_PART = 4;
 
-/** The sea searched from a column, in steps (Platform 23: it pauses every `part` columns settled). */
-function* searchSteps(field: SeaField, sx: number, sz: number, r: number, part = SEARCH_PART): Generator<void, Graph> {
+/**
+ * The sea searched from a column, in steps (Platform 23: it pauses every `part` columns settled). `until` (Platform 33): it
+ * is done once every column as near as the nearest of these is settled; what lies further is not to be read.
+ */
+function* searchSteps(field: SeaField, sx: number, sz: number, r: number, part = SEARCH_PART, until?: (x: number, z: number) => boolean): Generator<void, Graph> {
   // (Platform 14c) Only the scan box is searched, and only its columns are kept: a harbour on a big map plans in
   // a window round itself (src/life/ships/visit.ts), and its search is the window's size, not the map's.
   const X0 = SCAN_X0, Z0 = SCAN_Z0, X1 = SCAN_X1, Z1 = SCAN_Z1;
@@ -670,7 +673,7 @@ function* searchSteps(field: SeaField, sx: number, sz: number, r: number, part =
   push(0, start);
   const done = new Uint8Array(n);
   const S2 = Math.SQRT2;
-  let settled = 0;
+  let settled = 0, enough = Infinity;
   while (size > 0) {
     // Take the least off the queue.
     const d = hd[0]!, i = hi[0]!;
@@ -695,10 +698,12 @@ function* searchSteps(field: SeaField, sx: number, sz: number, r: number, part =
     }
     if (done[i]) continue;
     done[i] = 1;
+    if (d > enough) break;
     // (Platform 23) A pause: the queue and every table are this generator's own, so the search goes on as it was.
     if (++settled % part === 0) yield;
     const lx = i % W;
     const x = X0 + lx, z = Z0 + (i - lx) / W;
+    if (until && enough === Infinity && until(x, z)) enough = d;
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         if (dx === 0 && dz === 0) continue;
@@ -764,6 +769,11 @@ export interface EdgePoint {
  * on the straight part of each side (the slab's corners are rounded): a ship crosses the edge square to it.
  */
 export function edgePoints(field: SeaField, inset: number, r: number): EdgePoint[] {
+  return edgeSpots(inset, r).filter((p) => edgeClear(field, p, r));
+}
+const edgeClear = (field: SeaField, p: EdgePoint, r: number): boolean => field.at(p.x, p.z) >= r + 0.3;
+/** `edgePoints` before the water is asked. */
+function edgeSpots(inset: number, r: number): EdgePoint[] {
   const out: EdgePoint[] = [];
   const keep = Math.ceil(TERRAIN.slabRadius + r + 1);
   // The map's edge, or a district's (src/resolve/districts.ts): the scan box's.
@@ -773,7 +783,30 @@ export function edgePoints(field: SeaField, inset: number, r: number): EdgePoint
     out.push({ x: SCAN_X0 + v, z: SCAN_Z1 - inset, yaw: Math.PI, side: 2 });
     out.push({ x: SCAN_X0 + inset, z: SCAN_Z0 + v, yaw: Math.PI / 2, side: 3 });
   }
-  return out.filter((p) => field.at(p.x, p.z) >= r + 0.3);
+  return out;
+}
+
+/**
+ * (Platform 33) The nearest of the `edgePoints` a disc of radius r can come to from `from`, and the way there (null: none),
+ * in steps: the sea is searched only as far as that edge, and only the edge met is asked. (A barge on the Empire's chart
+ * searched a million columns for an edge fifty from it.) The very same end and way as by the whole graph.
+ */
+export function* wayToEdge(field: SeaField, from: Pt, inset: number, r: number): Generator<void, { end: EdgePoint; route: Pt[] } | null> {
+  const spots = edgeSpots(inset, r), at = new Map<number, EdgePoint[]>();
+  const col = (p: { x: number; z: number }): number => columnIndex(Math.floor(p.x), Math.floor(p.z));
+  for (const p of spots) {
+    const k = col(p), had = at.get(k);
+    if (had) had.push(p);
+    else at.set(k, [p]);
+  }
+  const g = yield* searchSteps(field, Math.floor(from[0]), Math.floor(from[1]), r, SEARCH_PART, (x, z) => at.get(columnIndex(x, z))?.some((p) => edgeClear(field, p, r)) ?? false);
+  let end: EdgePoint | null = null, least = Infinity;
+  for (const p of spots) {
+    const c = costAt(g, Math.floor(p.x), Math.floor(p.z));
+    if (c < least && edgeClear(field, p, r)) [end, least] = [p, c];
+  }
+  const route = end && routeTo(g, from, [end.x, end.z]);
+  return end && route ? { end, route } : null;
 }
 
 // ───────────────────────────────────────────────── a ship's visit ──

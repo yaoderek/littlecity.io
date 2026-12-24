@@ -172,6 +172,12 @@ With Low Power Mode on, macOS gives the processor and the card about half their 
 106. `ad70adaca` **On a 120 Hz screen the pacer could lose its way for a whole visit.** A browser that alternates 5 and 11.6 ms, or a page that misses refreshes, was read as a screen of 13.5 ms, a slow one: the pacer was off, and a fight ran at 64 a second with 441 of 789 frames uneven. Or the card's clock, which over-reads up to four times on a slowed card, sent it to 40 a second and never let it back. Now every screen there is is held against all the gaps; it begins at an even 60, goes up when that has been quiet, tries a faster pace the clock denies once and is back within 0.7 s if that was wrong, and goes to half-resolution ink or 40 only when a fifth of the frames are late. A fight in the real window on battery, three runs of 14 s: 58 to 59 a second, 37 to 51 uneven frames (before: 320 to 475).
 107. `cd3cd6716` On battery a town built in quickly had 2 % late frames at one and a half samples a side, 0.7 % at one and a quarter, and nobody gave way for so few (the governor even went up to the sharpest). `src/render/leeway.ts`: over 1.2 % late in 8 s, and the page's own work not the reason, is a step less sharp, kept only if it helps, never below a sharp level, tried again upward after a quiet minute. A minute of town at 1440p on battery: 102 and 95 late frames → 35 and 56; the laptop's own window, 40 s: 61 → 25. On the mains at 60 Hz: no step is given and nothing changes.
 
+### What was asked of everything when only a little matters
+
+108. `bca837b1f` Four lists walked whole every frame. Each of the 525 living things was asked whether she is near enough to see it: now the ones within twelve columns of that border are asked every frame and the rest a thirty-second part a frame (a test holds it to the plain answer over a moving, turning view). Which chunks to stream was asked of the whole chart: now only of the grid's squares round her (44 to 51 → 8 to 12 µs). The hulls afloat were gathered anew by each thing that draws them: once a frame (26 to 35 → 13 to 26 µs). A gun with no foe in reach worked out its ring. The page's script a frame, two rounds each: at the helm in a fight 2.69, 2.54 → 2.46, 2.27 ms; sailing 5.07, 4.84 → 4.22, 4.46; harbour-full 4.01, 3.67 → 3.60, 3.73 (no difference to speak of). The processor's instructions a frame: a fight 30.0 → 25.3 million, sailing 149 → 144.
+
+109. `HASH109` **A river's barge searched the whole sea again and again.** Where its first dock is hard by the river's closed end a new barge lay half in the bank, was nudged aside, gave its run up and looked for the way out to sea: a million columns, 3 ms of every frame for a hundred frames, 22 MB of tables. As it left, the next town that came near made another in its place, every two seconds while sailing. Now it lies where its hull fits along its run and works it (the test: no search in four visits, before: four), and one that does have to leave searches only as far as the nearest edge, to the very same end by the same way. Script a frame while sailing, two rounds: 3.88, 4.25 → 3.72, 3.57 ms (the search 0.27, 0.49 → 0).
+
 ## Tried and dropped
 
 - **Lean vertex inputs:** 24 numbers a vertex down to 12 (pattern, cut and ink in one tag; the slot's numbers, the normal and
@@ -214,3 +220,7 @@ With Low Power Mode on, macOS gives the processor and the card about half their 
   ones that stand still 0.1 of it, and what travels must be moved every frame to look smooth.
 - **A piece of work of known length on the card, to tell the levels apart** without its clock: 0.52 of a frame at every level at
   rest, and hardly apart under load. Late frames counted in play tell them apart plainly.
+- **The map's worker painting with the map closed:** about 4 s of work in the first ten of a visit, once, then nothing.
+- **The browser's own compiling while she sails** (5.3 ms of other cores a frame): only in the first 45 s of a visit; nothing of
+  ours starts it again after that.
+- **The entries culled for each pool:** 6,300 in 0.15 ms already.

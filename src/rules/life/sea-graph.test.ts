@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { columnIndex, inScan, setMapSize, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
 import { rand } from '@/core/rand';
-import { arrivalSteps, costAt, departureSteps, eagerSeaField, graphFrom, graphSteps, lazySeaField, planArrival, planDeparture, prevAt, runToEnd, seaFieldUncached, type Graph, type HullSize, type Mooring, type SeaField } from './ship-routes';
+import { arrivalSteps, costAt, departureSteps, eagerSeaField, edgePoints, graphFrom, graphSteps, lazySeaField, planArrival, planDeparture, prevAt, routeTo, runToEnd, seaFieldUncached, wayToEdge, type Graph, type HullSize, type Mooring, type SeaField } from './ship-routes';
 
 /** A graph as it was before Platform 14c: costs and the columns before, over the whole map. */
 interface MapGraph {
@@ -278,6 +278,28 @@ describe('a way in worked in steps (Platform 23)', () => {
     }
     expect(stepped).toBeGreaterThan(0);
     expect(found).toBeGreaterThan(4);
+  });
+
+  it('(Platform 33) the way out to the nearest edge, searched only so far, is the very one by the whole graph', () => {
+    setMapSize(96);
+    let found = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const mask = islands(seed, 10 + seed), field = seaFieldUncached(mask);
+      for (let k = 0; k < 6; k++) {
+        const from = openAt(field, seed * 7 + k), r = k % 2 ? 0.45 : 0.9;
+        const g = graphFrom(seaFieldUncached(mask), from, r);
+        const cost = (e: { x: number; z: number }): number => costAt(g, Math.floor(e.x), Math.floor(e.z));
+        const end = edgePoints(field, 1.4, r).filter((e) => cost(e) < Infinity).sort((p, q) => cost(p) - cost(q))[0];
+        const way = runToEnd(wayToEdge(field, from, 1.4, r));
+        if (end) found++;
+        expect(way).toEqual(end ? { end, route: routeTo(g, from, [end.x, end.z]) } : null);
+      }
+    }
+    expect(found).toBeGreaterThan(20);
+    // One shut in by land has none.
+    const pond = new Uint8Array(96 * 96).fill(1);
+    for (let z = 40; z < 50; z++) for (let x = 40; x < 50; x++) pond[columnIndex(x, z)] = 0;
+    expect(runToEnd(wayToEdge(seaFieldUncached(pond), [45.5, 45.5], 1.4, 0.45))).toBeNull();
   });
 
   it('a search of more than a part of the sea pauses, and finds the very same graph', () => {

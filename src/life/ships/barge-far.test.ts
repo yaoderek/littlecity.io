@@ -48,7 +48,44 @@ function harbour() {
 }
 const inland = (p: { x: number; z: number }): boolean => p.x > AT && p.x < AT + 40 && p.z > AT && p.z < AT + 36;
 
+/** The island's river closed at its first end, a dock hard against the bank there; `turned`: the river runs east and west. */
+function closed(turned: boolean): Town {
+  const terrain: Terrain = { seed: 1, height: new Uint8Array(SIZE * SIZE), material: new Uint8Array(SIZE * SIZE) };
+  const at = (u: number, v: number): [number, number] => (turned ? [AT + v, AT + u] : [AT + u, AT + v]);
+  for (let v = 0; v < 36; v++) for (let u = 0; u < 40; u++) if (u < 18 || u > 20 || v < 3) terrain.height[columnIndex(...at(u, v))] = 1;
+  let world = emptyWorld(1);
+  for (const [u, v] of [[18, 3], [18, 4], [20, 26], [20, 27]] as const) {
+    const [x, z] = at(u, v);
+    world = applyEdit(world, terrain, { type: 'placeBlock', cell: key(x, 0, z), kind: 'dock', color: 'auto', from: null });
+  }
+  return resolveTown(world, terrain);
+}
+
 describe('a barge on a big map', () => {
+  test.each([false, true])("at a river's closed end (turned: %s): it works its run, and never looks for the way out to sea", (turned) => {
+    const { life, frame } = harbour();
+    const seek = vi.spyOn(Barge.prototype as unknown as { seek(): void }, 'seek');
+    asSettled(() => life.sync(island(false)));
+    frame();
+    let least = Infinity, most = -Infinity;
+    // Towns come near and go while it works.
+    for (let k = 0; k < 4; k++) {
+      asSettled(() => life.sync(closed(turned)));
+      for (let i = 0; i < 20 * 30; i++) {
+        const p = frame();
+        expect(p && inland(p)).toBe(true);
+        const v = turned ? p!.x : p!.z;
+        least = Math.min(least, v);
+        most = Math.max(most, v);
+      }
+    }
+    const looked = seek.mock.calls.length;
+    seek.mockRestore();
+    expect(looked, 'the sea searched for a way out').toBe(0);
+    expect(most - least, 'it works its run').toBeGreaterThan(12);
+    life.dispose();
+  }, 60_000);
+
   test('of a town she comes near: there from the first frame, on its river; gone with it when she is far', () => {
     const { life, frame } = harbour();
     asSettled(() => life.sync(island(false)));

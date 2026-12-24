@@ -22,7 +22,7 @@ import { poseOf, rigMatrices } from '@/parts/people/pose';
 import type { Actor, ShapePlan } from '@/resolve/plan';
 import { hullSize } from '@/rules/life/berths.fact';
 import { BARGE_CLEAR, bargeWater, lowObstacles } from '@/rules/life/L41.river-barge.rule';
-import { beyond, costAt, edgePoints, graphFrom, graphSteps, hullClear, mapEdge, pathAt, pathOf, routeTo, runToEnd, seaField, type Path, type Pt, type SeaField } from '@/rules/life/ship-routes';
+import { beyond, graphFrom, hullClear, mapEdge, pathAt, pathOf, routeTo, runToEnd, seaField, wayToEdge, type Path, type Pt, type SeaField } from '@/rules/life/ship-routes';
 import { SHIPS } from '@/style/ships';
 import { PALETTE, RAMPS } from '@/style/palette';
 import type { InstanceHandle, LifeStage, Signals } from '../api';
@@ -41,6 +41,14 @@ const LIE = 18;
 const HULL = hullSize('barge');
 /** (Platform 33) On a big map a barge's run is looked for this far round its two ends (columns), then over the whole map. */
 const RUN_ROUND = 48;
+
+/** A hull on a path as it is poled: along the line from a little astern to a little ahead. */
+function lying(path: Path, s: number): { x: number; z: number; yaw: number } {
+  const p = pathAt(path, s), at = { x: p.x, z: p.z, yaw: p.yaw };
+  const back = { ...pathAt(path, Math.max(0, s - 1.2)) }, fore = pathAt(path, Math.min(path.length, s + 1.2));
+  if (Math.hypot(fore.x - back.x, fore.z - back.z) > 0.05) at.yaw = Math.atan2(fore.x - back.x, fore.z - back.z);
+  return at;
+}
 
 type Mode = 'run' | 'coming' | 'leaving' | 'nudging' | 'resident' | 'sinking';
 
@@ -128,13 +136,9 @@ export class Barge {
 
   /** The way between a point and the edge of the map through water a barge fits, out to beyond it (or in, reversed). */
   private *toEdge(field: SeaField, from: Pt, reverse: boolean): Generator<void, Path | null> {
-    const g = yield* graphSteps(field, from, BARGE_CLEAR);
-    const ends = edgePoints(field, SHIPS.edgeIn, BARGE_CLEAR).filter((e) => costAt(g, Math.floor(e.x), Math.floor(e.z)) < Infinity);
-    ends.sort((p, q) => costAt(g, Math.floor(p.x), Math.floor(p.z)) - costAt(g, Math.floor(q.x), Math.floor(q.z)));
-    const e = ends[0];
-    if (!e) return null;
-    const route = routeTo(g, from, [e.x, e.z]);
-    if (!route) return null;
+    const way = yield* wayToEdge(field, from, SHIPS.edgeIn, BARGE_CLEAR);
+    if (!way) return null;
+    const { end: e, route } = way;
     const out = beyond(HULL);
     const pts: Pt[] = [...route, [e.x - Math.sin(e.yaw) * out, e.z - Math.cos(e.yaw) * out]];
     return pathOf(reverse ? pts.reverse() : pts);
@@ -165,14 +169,27 @@ export class Barge {
 
   /** The town changed: the way between the ends, the bridges, and what to do if its water has gone. */
   sync(shape: ShapePlan): void {
-    const low = lowObstacles(shape.facts);
+    const low = lowObstacles(shape.facts), before = this.field, big = SIZE_X > MAP_DEFAULT;
     this.field = seaField(low);
     this.bridges.clear();
     for (const [c, k] of shape.facts.kinds) {
       const col = columnIndex(keyX(c), keyZ(c));
       if (shape.terrain.height[col] === 0 && (keyY(c) >= 1 || k === 'arch')) this.bridges.add(col);
     }
-    if (this.mode !== 'nudging' && !hullClear(this.field, HULL, this.x, this.z, this.yaw, -0.05)) {
+    // Up and down its river only (L41.river-barge.rule.ts).
+    const way = (): Path | null => {
+      const route = this.run(shape);
+      return route && (big ? this.fitted(pathOf(route)) : pathOf(route));
+    };
+    // (Platform 33) On a big map a new barge lies at its run's first end as it will pole, not across it, half in the bank: it
+    // was nudged aside there, gave its run up and left by sea, and another came in its place each time a town came near.
+    let path: Path | null | undefined;
+    if (big && !before && this.mode === 'run') {
+      path = way();
+      if (path) Object.assign(this, lying(path, 0));
+    }
+    // (And only for water built on since it was last told of the town is it nudged: not where the bank was always near.)
+    if (this.mode !== 'nudging' && !hullClear(this.field, HULL, this.x, this.z, this.yaw, -0.05) && !(big && (before ? !hullClear(before, HULL, this.x, this.z, this.yaw, -0.05) : path))) {
       this.nudge();
       return;
     }
@@ -180,16 +197,14 @@ export class Barge {
       this.away();
       return;
     }
-    // Up and down its river only (L41.river-barge.rule.ts).
-    const route = this.run(shape);
     const was = this.path;
-    this.path = route ? pathOf(route) : null;
+    this.path = path === undefined ? way() : path;
     if (this.arrive && !was) {
       // Coming to a town already open: in through the edge of the map to its first end.
       this.arrive = false;
       this.mode = 'coming';
       this.leg = null;
-      this.seek(this.a, true, (leg) => {
+      this.seek(big && this.path ? this.path.points[0]! : this.a, true, (leg) => {
         this.leg = leg;
         // (No way in: it is there.)
         if (!leg) {
@@ -227,6 +242,23 @@ export class Barge {
     const { a, b } = this;
     if (SIZE_X <= MAP_DEFAULT) return find();
     return withScanBox(Math.floor(Math.min(a[0], b[0])) - RUN_ROUND, Math.floor(Math.min(a[1], b[1])) - RUN_ROUND, Math.ceil(Math.max(a[0], b[0])) + RUN_ROUND, Math.ceil(Math.max(a[1], b[1])) + RUN_ROUND, find) ?? find();
+  }
+
+  /** (Platform 33) A run without its first and last columns where the hull, lying along it, does not fit (all of it, if it fits nowhere). */
+  private fitted(path: Path): Path {
+    const fits = (s: number): boolean => {
+      const p = lying(path, s);
+      return hullClear(this.field!, HULL, p.x, p.z, p.yaw, -0.05);
+    };
+    let from = 0, to = path.length;
+    while (from < path.length && !fits(from)) from += 0.25;
+    while (to > from && !fits(to)) to -= 0.25;
+    if (to - from < 1 || (from === 0 && to === path.length)) return path;
+    const end = (s: number): Pt => {
+      const p = pathAt(path, s);
+      return [p.x, p.z];
+    };
+    return pathOf([end(from), ...path.points.filter((_, i) => path.cum[i]! > from && path.cum[i]! < to), end(to)]);
   }
 
   /** Its run has gone: it poles away out through the edge (or stays, if there is no way out). */
