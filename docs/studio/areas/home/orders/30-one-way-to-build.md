@@ -99,20 +99,26 @@ In `townmaker.test.ts` one test failed for want of the new names on its list; it
 In `.context/home-30/` of this workspace (1440 × 900): the Dry dock in the hand and rising, the second Market post, the Great market, the
 Sea fort, the yard saying "3 more: shipyard level 4, Frigate", two brickworks becoming one, the Gun's row, the Fallen Tower rising.
 
-### Not done
-- No phone pictures. The bar has up to thirteen Buildings now; how it scrolls on a phone wants a look.
-- The new translations have not been read by a native speaker.
-- Not walked through from a new game to the first ship by hand: the start's order is held by the guide's tests only.
-- With a Dock in the hand, a click on the shipyard itself still opens its card, so water hidden behind its house cannot be built on without
-  turning the view.
-- Prices of the four harbour buildings and the raising of the tower (300, free before) are mine: for Derek to feel.
+### Finished on today's game (2026-12-24)
+`lights/main` up to `d58a3486c` is merged in (the ironclad, the four-tree orchards, the Colossus, the Boatyard).
+- **The iron works counts in any shape** (twelve Houses, once the Iron City is hers); its stacks stand on the two tallest of them.
+- **With a Dock or a House in hand, a click on the shipyard builds onto it**; its card opens with an empty hand only. A Dock goes onto a
+  Boatyard the same way. Escape, with nothing open, puts the piece back on the bar (it did nothing before).
+- **A shipyard and a Boatyard that touch**: Docks between them count for both, a slip is its own yard's only (`sea/two-yards.test.ts`).
+- **Played from a new game to the first ship's first sailing** by the bar and the mouse, no clock hurried (`home/testing/play-start.mjs`, seed 7;
+  a picture at every note in `.context/home-30b/start/`). Faults it found, on `lights/main` too, now mended:
+  - "Hover a tree and click it", with the bakery's House still in hand, laid Houses. The piece goes back on the bar when the guide asks for a
+    click in the town; the same at "Take the helm" and "Click the shipyard and build a ship", which laid Docks.
+  - After the pier's first Dock its other pale squares went for good.
+  - After leaving the helm away from home, "Click a pale square" had none in sight: an arrow at the edge now points the way, as on a phone.
+- **The bar**, fifteen Buildings at its fullest, fits whole at 1440 and at 1280 × 720, no name cut; on a phone it scrolls under a finger, and a picked piece's name and use stand
+  over it. The pieces already come as the town grows. (`home/testing/bar.mjs`)
 
-### To merge
-Sea 40 is on `lights/main` already. A trial merge (nothing written) conflicts in five files: `lights-api.ts`, `sea/yard.ts`,
-`ships/yard-hover.ts`, `guide/half-hour.ts`, `shipyard.ts`. Keep both sides, and:
-- its part `works` belongs in `GROWN` and `SHAPE`: the any-shape counting then takes twelve Houses for it by itself;
-- `PieceKind` keeps both `'works'` and `'more'`; `YARD_ASK.works` may use `yard.grow-house`;
-- `becomesLine` should read the level from `partsOf(true)`, not `YARD_PARTS`; `yard.why-*` and `yard.next-*` by part are gone, one line says it.
+### Not done
+- The new translations have not been read by a native speaker.
+- A Dock held by a Boatyard does not say what it makes, as it does by a shipyard: only the Boatyard's card tells it.
+- Once the first ship is ordered the note goes on to "Grow your shipyard": the helm was learnt with the first boat, so nothing says to take hers.
+- Prices of the four harbour buildings and the raising of the tower (300, free before) are mine: for Derek to feel.
 
 ### Shared files changed
 `src/app/{lights,main}.ts`, `src/app/ready/works-lots.ts`, `src/core/{kinds,whole}.ts`, `src/world/{world,land}.ts`, `src/world/big/save.ts`,
