@@ -321,6 +321,14 @@ export default defineSystem<State>({
         now: () => (st.reel ? { id: st.reel.film.id, phase: st.reel.phase, t: st.reel.t, side: st.reel.frame.side } : null),
         seek: (t: number | null) => void (st.held = t),
         again: (id: string) => playAgain(st.stage, id),
+        // (As though its first had just happened to the ship she steers now.)
+        first: (id: string) => {
+          const k = kitOf(st), films = k ? contentOf(k.empire, rules) : null, film = FILM_LIST.find((f) => f.id === id);
+          if (!k || !films || !film || st.reel) return false;
+          const b = k.voyage.boat;
+          begin(st, films, film, { x: b.x, z: b.z, heading: b.heading }, null, k);
+          return true;
+        },
       };
     }
     return st;
