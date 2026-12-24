@@ -31,6 +31,9 @@ export interface Hers {
   gear?: readonly GearId[];
 }
 
+/** The chart's own patrols are laid already (none): only the fight's own ships are on the water. */
+const NO_WORLD = { 'grey-navy': { laid: true }, 'iron-fleet': { laid: true }, 'red-pair': { laid: ['near', 'west', 'south', 'deep'] } };
+
 export const HOME = { x: 331, z: 354 };
 /** Open water on the chart's scale, where the fights are laid. */
 export const SEA = { x: 560, z: 700 };
@@ -67,7 +70,7 @@ export function captainSea(def: FightDef, hers: Hers, seed: number) {
   const keys = yard.map((x) => craftUpKey({ kind: x.kind, ship: x.id })!);
   const up = hers.up ? Object.fromEntries(keys.map((k) => [k, hers.up])) : {};
   const shop = hers.gear ? { open: [...hers.gear], on: Object.fromEntries(keys.map((k) => [k, [...hers.gear!]])) } : undefined;
-  const e = createEmpire(seed, { ...base, chapter: 3, gold: 500, boatRepaired: true, nextShip: 40, played: 5000, ships, sea: { ...(base.sea as object), up }, content: { gun: { fitted: true, shots: 0 }, ...(shop ? { shop } : {}) } }, 0, content);
+  const e = createEmpire(seed, { ...base, chapter: 3, gold: 500, boatRepaired: true, nextShip: 40, played: 5000, ships, sea: { ...(base.sea as object), up }, content: { gun: { fitted: true, shots: 0 }, ...NO_WORLD, ...(shop ? { shop } : {}) } }, 0, content);
   e.setFire(HOME.x, HOME.z);
   const wet = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < 1024 && z < 1024;
   e.setWater(wet);
@@ -225,7 +228,7 @@ export function playFight(def: FightDef, hers: Hers, who: Captain, seed: number)
   const of = hers.ships.length;
   let given = 0, last = hits0(), taken = 0, ids = def.left(s.e, s.ctx), won = false, over = false;
   const hull = new Map<string, number>();
-  while (s.played() - t0 < (def.seconds ?? 200) && !over) {
+  while (s.played() - t0 < (def.seconds ?? 300) && !over) {
     s.steps(() => {
       const left = foesOf(s.ctx).filter((f) => ids.includes(f.id) && f.afloat);
       sail(s, who, m, left);

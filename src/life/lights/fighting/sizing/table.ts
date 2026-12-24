@@ -10,7 +10,7 @@ const OUT = process.env.FIGHTS, SEEDS = Number(process.env.SEEDS ?? 6);
 /** The fights of one file of the table (each file is a worker of its own). */
 export const table = (mine: readonly FightId[]): void => {
   const only = mine.filter((f) => !process.env.ONLY || process.env.ONLY.split(',').includes(f));
-  describe.runIf(!!OUT)('the fights, played', () => {
+  describe.runIf(!!OUT && only.length > 0)('the fights, played', () => {
   beforeAll(async () => {
     await loadContentRules();
   });
