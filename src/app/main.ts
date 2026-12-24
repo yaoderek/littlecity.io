@@ -1115,7 +1115,7 @@ ui = createInterface({
   game,
   // (Shore, Round A: `fireFed` gives the landing's built-up fire to the light field.)
   // (Interface, Stage 3, marked: chapter 4 is playable in this build; its goal shows. Ships, Stage 4: chapter 5 too.)
-  ...(lightsRun && lightsBoot ? { lightsKit: L!, lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, looked: () => lightsRun?.look(), owing: () => lookIn > 0, towns: townsSource(lightsBoot), guide: guideSource(lightsBoot, lightsRun) } } : {}),
+  ...(lightsRun && lightsBoot ? { lightsKit: L!, lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, looked: () => lightsRun?.look(), owing: () => lookIn > 0 && !!lightsRun?.owed, towns: townsSource(lightsBoot), guide: guideSource(lightsBoot, lightsRun) } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   ...(survey && lightsBoot ? { survey: true } : {}),

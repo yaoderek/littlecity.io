@@ -67,3 +67,49 @@ export function createShownBlocks(start: number, now = 0): ShownBlocks {
     },
   };
 }
+
+export interface GivesBack {
+  /** Does an undo, a redo or an erase; what it gives back is on the tile once the rules have looked at the town it left. */
+  doing<T>(act: () => T): T;
+  /** Once a frame, before the tile's `update`. */
+  frame(): void;
+}
+
+/**
+ * What an undo, a redo or an erase gives back, onto the tile. The rules read what is spent from the town, a frame or two
+ * after an edit (src/app/main.ts `lookAtEdit`): what came back is their count then, less their count before the edit.
+ */
+export function createGivesBack(tile: ShownBlocks, o: {
+  /** The rules' count. */
+  count(): number;
+  /** Has the rules look at the town now, if they have yet to. */
+  looked?(): void;
+  /** They have yet to. */
+  owing?(): boolean;
+  /** The tile rose. */
+  rose?(): void;
+}): GivesBack {
+  /** The count before the first such edit the rules have yet to look at; null: none waits. */
+  let from: number | null = null;
+  const settle = (): void => {
+    if (from === null || o.owing?.()) return;
+    const was = from, now = o.count();
+    from = null;
+    if (now <= was) return;
+    tile.back(now - was, now);
+    o.rose?.();
+  };
+  return {
+    doing(act) {
+      // What the edit before spent is counted first, and what it gave back put on the tile: undos quicker than the rules
+      // look (the key held) would else keep the number still until the last.
+      o.looked?.();
+      settle();
+      from ??= o.count();
+      const done = act();
+      settle();
+      return done;
+    },
+    frame: settle,
+  };
+}
