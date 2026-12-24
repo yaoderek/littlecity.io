@@ -14,6 +14,7 @@
 // reaches over the ground (`gJx`, `gJy`), which on flat ground is the same thing.
 
 import { HASH_CELLS } from './baked-noise';
+import { SHEET_AT } from './sheets';
 import { SEASON_OPEN, SEASON_UNIFORMS } from './season';
 
 /**
@@ -138,6 +139,7 @@ export const SEA_WILD = /* glsl */ `
 // troughs, whitecaps breaking along the crests. Both lay their own foam, and the sea's usual small marks give way to it.
 uniform vec4 uSeaSwirl[4];
 uniform vec4 uSeaRough[4];
+${SHEET_AT}
 // What seaWild found at the last point: foam to lay (0 to 1), and how much of the sea's usual marks to keep.
 float gWildFoam;
 float gWildCalm;
@@ -175,6 +177,28 @@ vec3 seaWild(vec3 c, vec2 xz){
     // (Look 03: the spindrift is gone. It was smoothed noise, and lay on the swells as pale blurred blocks.)
     gWildFoam = max(gWildFoam, rough * brk * fade(0.4));
     gWildCalm = 1.0 - rough * 0.6;
+  }
+  // (Sea 41) Under a sheet of rain the water is beaten pale, and white with drops: small bursts, each somewhere new.
+  vec2 inStorm = xz - uSheet.xy;
+  if (uSheet.w > 0.0 && dot(inStorm, inStorm) < (uSheet.z + 12.0) * (uSheet.z + 12.0)) {
+    float mottled = n2(xz * 0.7 + 3.0);
+    float wet = sheetAt(xz + (mottled - 0.5) * 2.6);
+    if (wet > 0.01) {
+      float thickly = smoothstep(0.35, 0.65, mottled);
+      c = mix(c, dot(uFoam, vec3(0.3333)) * vec3(0.46, 0.68, 0.98), wet * (0.4 + 0.26 * thickly));
+      float plain = fade(0.27);
+      if (plain > 0.0) {
+        vec2 dp = xz * 3.7, di = floor(dp);
+        float beat = uTime * 3.1 + fract(dot(di, vec2(0.7548, 0.5698))) * 9.0, now = floor(beat), gone = beat - now;
+        float who = h1(di + now * 1.7);
+        if (who > 1.0 - wet * (0.3 + 0.6 * thickly)) {
+          vec2 df = dp - di - 0.5 - (vec2(fract(who * 57.0), fract(who * 131.0)) - 0.5) * 0.5;
+          float drop = 1.0 - smoothstep(0.05, 0.13, abs(length(df * vec2(1.0, 1.5)) - 0.26 * gone));
+          gWildFoam = max(gWildFoam, drop * (1.0 - gone * gone) * plain * 0.95);
+        }
+      }
+      gWildCalm *= 1.0 - 0.7 * wet;
+    }
   }
   // Whirlpools: the water turning round and in, the bowl darkening to its eye.
   for (int i = 0; i < 4; i++) {
@@ -504,7 +528,7 @@ vec4 pageGround(vec2 uv, bool hidden){
 /** What the page is told of the ground: the surface's own uniforms, by name (render/index.ts shares them). */
 export const PAGE_GROUND_UNIFORMS = [
   'uLight', 'uPx', 'uHatch', 'uHatchSpacing', 'uPencil', 'uSand', 'uCamRight', 'uSea', 'uSeaDeep', 'uFoam', 'uSeaKeep', 'uSeaY', 'uFlowerA', 'uFlowerB', 'uFlowerC',
-  'tSeaDepth', 'uSeaDepth', 'uSeaRamp', 'uSeaBands', 'uSeaBand6', 'uSeaSwirl', 'uSeaRough',
+  'tSeaDepth', 'uSeaDepth', 'uSeaRamp', 'uSeaBands', 'uSeaBand6', 'uSeaSwirl', 'uSeaRough', 'uSheet', 'uSheetWay',
   'tHeight', 'tShade', 'uMap', 'uMapRange', 'uGround', 'uSlope', 'uCast',
   'uSeasonOn', 'uSeason', 'uWet', 'uGrassRef', 'uSpringGreen', 'uSpringMix', 'uAutumnGrass', 'uAutumnGrassMix', 'uFrost', 'uSnowCol', 'uWetTint',
 ] as const;

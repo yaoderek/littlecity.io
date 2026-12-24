@@ -77,6 +77,8 @@ import { GroundPatch, texelsOf } from './ground-patch';
 import { CardPool } from './card-pool';
 import { PoolMesh, type SendRoom } from './poolmesh';
 import { createPrecip } from './precip';
+import { createSheetRain } from './sheet-rain';
+import { rainSheets } from './rain-sheets';
 import { createFirstDraws, type FirstDraw, type FirstDraws } from './first-draws';
 import { stillScene } from './still-scene';
 import { frontAt, SEEN_EASE, type MistRect } from './mist';
@@ -515,6 +517,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Sea 30) A hostile sea: whirlpools and rough water (SEA_DEPTH only; ./sea-wild.ts)
     uSeaSwirl: { value: Array.from({ length: SEA_SWIRLS }, () => new THREE.Vector4()) },
     uSeaRough: { value: Array.from({ length: SEA_ROUGHS }, () => new THREE.Vector4()) },
+    // (Sea 41) The storm's rain in sheets, as the water is told of it (./rain-sheets.ts)
+    uSheet: { value: new THREE.Vector4() },
+    uSheetWay: { value: new THREE.Vector4(1, 0, 0, 0) },
     // (Fighting 25) Seeing into a walled water from the helm (SEA_DEPTH's and SEA_FLOAT's PERSP only)
     uInto: { value: new THREE.Vector4() },
     uIntoBy: { value: new THREE.Vector4() },
@@ -869,11 +874,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   });
 
   // Seasons: falling rain and snow, drawn over the finished page (./precip.ts).
-  const precip = createPrecip(
-    { tHeight: surfaceUniforms.tHeight, tDepth: surfaceUniforms.tDepth, uMap: surfaceUniforms.uMap, uMapRange: surfaceUniforms.uMapRange, uZOrigin: surfaceUniforms.uZOrigin, uZAxis: surfaceUniforms.uZAxis, uCanvas: surfaceUniforms.uCanvas, uFocal: surfaceUniforms.uFocal, uClip: surfaceUniforms.uClip },
-    phone,
-    pixelRatio,
-  );
+  const falling = { tHeight: surfaceUniforms.tHeight, tDepth: surfaceUniforms.tDepth, uMap: surfaceUniforms.uMap, uMapRange: surfaceUniforms.uMapRange, uZOrigin: surfaceUniforms.uZOrigin, uZAxis: surfaceUniforms.uZAxis, uCanvas: surfaceUniforms.uCanvas, uFocal: surfaceUniforms.uFocal, uClip: surfaceUniforms.uClip };
+  const precip = createPrecip(falling, phone, pixelRatio);
+  // (Sea 41) A storm's rain in sheets (./sheet-rain.ts): the Empire's chart only.
+  const sheetRain = seaDepthOn ? createSheetRain(falling, phone, pixelRatio) : null;
 
   let ghostRT: THREE.WebGLRenderTarget | null = null;
   const ghostUniforms = { ...compositeUniforms, tColor: { value: null as THREE.Texture | null }, tId: { value: null as THREE.Texture | null }, tDepth: { value: null as THREE.Texture | null } };
@@ -1539,6 +1543,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     postMesh.material = m?.composite ?? compositeMaterial;
     inkMesh.material = m?.ink ?? inkMaterial;
     precip.perspective(m ? { PERSP: 1, ...(revz ? { REVZ: 1 } : {}) } : null);
+    sheetRain?.perspective(m ? atEye({}, revz) : null);
   };
   const wear = (mode: 'orbit' | 'fly'): void => {
     if (wearing === mode) return;
@@ -3376,6 +3381,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     // Rain and snow, from above and at the eye (one shader for both).
     for (const m of precip.materials(atEye({}, revz))) add('rain', stillScene().add(new THREE.Mesh(precip.few, m)), null, m !== precip.materials()[0]);
+    if (sheetRain) for (const [i, m] of sheetRain.materials(atEye({}, revz)).entries()) add('sheets', stillScene().add(new THREE.Mesh(precip.few, m)), null, i === 1);
     // The piece in hand, for a pointer that hovers.
     if (hover) {
       const g = new THREE.WebGLRenderTarget(4, 4, { count: 2, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, generateMipmaps: false, depthBuffer: true, stencilBuffer: false, colorSpace: THREE.NoColorSpace });
@@ -4221,6 +4227,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           if (p) v.set(p.x, p.z, p.r, p.k);
           else v.set(0, 0, 0, 0);
         });
+        const sheets = rainSheets();
+        if (sheets) {
+          su.uSheet.value.set(sheets.x, sheets.z, sheets.r, sheets.k);
+          su.uSheetWay.value.set(sheets.dirX, sheets.dirZ, sheets.along, sheets.aside);
+        } else su.uSheet.value.w = 0;
         // (Home 14) The opening's storm, while it is told.
         stormRows(seaStorm(), su.uStorm.value);
         cu.uStormSea.value.z = seaStorm() ? 1 : 0;
@@ -4396,11 +4407,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       renderer.render(postScene, postCamera);
       mark('composite');
       const weather = weatherOf(signals);
-      if (weather.rain > 0.01 || weather.snow > 0.01) {
+      const sheets = sheetRain ? rainSheets() : null;
+      if (sheets && sheetRain!.update(sheets, lens ? lens.eye[0] : frame.target[0], lens ? lens.eye[2] : frame.target[2], grade, seconds, pixelRatio)) {
+        if (reversed) depthBuffer.setReversed(true);
+        renderer.render(sheetRain!.scene, eyeCamera);
+        if (reversed) depthBuffer.setReversed(false);
+        mark('sheets');
+      }
+      // (While a storm's rain is told in sheets, only the season's own falls beside it.)
+      const rain = sheets ? sheets.plain : weather.rain;
+      if (rain > 0.01 || weather.snow > 0.01) {
         const at = lens ? lens.eye : frame.target;
         const w = signals.wind(at[0], at[2]);
         const eye = lens ? { eye: { at: lens.eye, forward: lens.forward } } : {};
-        if (precip.update({ pixelRatio, frame, rain: weather.rain, snow: weather.snow, wind: w, grade, night: grade.glow, seconds, dt: Math.max(0, dt), ...eye, ...(mistTex ? { bold: 1 } : {}), ...(SIZE_X > MAP_DEFAULT ? { world: SIZE_X } : {}) })) {
+        if (precip.update({ pixelRatio, frame, rain, snow: weather.snow, wind: w, grade, night: grade.glow, seconds, dt: Math.max(0, dt), ...eye, ...(mistTex ? { bold: 1 } : {}), ...(SIZE_X > MAP_DEFAULT ? { world: SIZE_X } : {}) })) {
           if (reversed) depthBuffer.setReversed(true);
           renderer.render(precip.scene, eyeCamera);
           if (reversed) depthBuffer.setReversed(false);
@@ -4540,6 +4560,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       layers.clear();
       items.clear();
       precip.dispose();
+      sheetRain?.dispose();
       chartWin?.dispose();
       ghostRT?.depthTexture?.dispose();
       ghostRT?.dispose();
