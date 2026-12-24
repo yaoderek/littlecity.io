@@ -1,0 +1,311 @@
+// The films played (Slice 06): ./film.ts says what a film is. Owner: Slice.
+//
+//   closing   0.3 s: the paper closes over the picture; the world is held from its first frame (./hold.ts)
+//   dark      the film lays its set behind the paper; it parts once all it shows is made (never long: WAIT)
+//   playing   the shots, between two thin bars; the hud is away; any key or click ends it
+//   leaving   0.26 s: the paper closes; the set is struck, the view given back exactly
+//   parting   0.45 s: the paper leaves; the world goes on, and for a moment nothing hurts her (./films.rules.ts)
+//
+// It is stepped before every other show, so the eye it sets is the one the frame is drawn through and what they draw is
+// told by the film. Once a film in a save; another never within FILMS.apart seconds; the Almanac's again at any time.
+
+import type { Empire } from '@/empire/lights-api';
+import { contentOf } from '@/empire/lights/shared/content';
+import { defineSystem, type LifeStage, type Signals } from '@/life/api';
+import { setLifeFocus } from '@/life/focus';
+import { empireOf } from '@/life/lights/empire';
+import { seaOf } from '@/life/lights/sea/show';
+import type { CameraPose, EyePose } from '@/render/api';
+import { appView } from '../view';
+import { mountBars, type Bars } from './bars';
+import type { Film, FilmKit, Place, Playing } from './film';
+import lines from './films.lines';
+import rules, { type Films } from './films.rules';
+import { guardHands } from './guard';
+import { setFilmHolds } from './hold';
+import { FILM_LIST } from './index';
+import { eyeAt, type Frame, type Shot } from './shots';
+
+export const PAPER = { close: 0.3, leave: 0.26, part: 0.5, off: 0.45 } as const;
+/** Seconds the paper stays shut at the most, where it happened and seen again (a far place is laid out first), and at the least. */
+const WAIT = { here: 1.6, again: 7, least: 0.12 } as const;
+/** Seconds of the still shown to someone who wants less motion. */
+const STILL = 2.8;
+/** How far round the film's eye life is awake (columns). */
+const AWAKE = 110;
+
+type Phase = 'closing' | 'dark' | 'playing' | 'leaving' | 'parting';
+
+interface FilmView {
+  getEyeCamera?(): EyePose | null;
+  setEyeCamera?(p: EyePose | null): void;
+  getCamera?(): CameraPose;
+  setCamera?(p: Partial<CameraPose>): void;
+  aheadAt?(x: number, z: number): void;
+  canvas?: { clientWidth: number; clientHeight: number };
+}
+
+interface Reel {
+  film: Film;
+  place: Place;
+  again: boolean;
+  phase: Phase;
+  /** Seconds in the phase, and into the film. */
+  pt: number;
+  t: number;
+  frame: Frame;
+  playing: Playing | null;
+  shots: readonly Shot[];
+  bars: Bars;
+  still: boolean;
+  free: () => void;
+  skipped: boolean;
+  /** The builder's camera as it was (seen again, far from it). */
+  camera: CameraPose | null;
+  eye: boolean;
+}
+
+interface State {
+  stage: LifeStage;
+  reel: Reel | null;
+  asked: string | null;
+  at: number;
+  /** (`&filmAt=<s>`, for pictures) It runs in even steps to there and waits; `__lcFilm.seek` sends it on. */
+  held: number | null;
+}
+
+const states = new WeakMap<LifeStage, State>();
+
+/** The film playing now (its id), or null. */
+export const filmPlaying = (stage: LifeStage): string | null => states.get(stage)?.reel?.film.id ?? null;
+/** The Almanac: shows a film seen before, again. False: one plays, or it was never seen. */
+export function playAgain(stage: LifeStage, id: string): boolean {
+  const st = states.get(stage), e = empireOf(stage);
+  if (!st || st.reel || !e || !contentOf(e, rules)?.seen(id) || !FILM_LIST.some((f) => f.id === id)) return false;
+  st.asked = id;
+  return true;
+}
+
+const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ease = (t: number): number => {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+};
+const easeIn = (t: number): number => Math.max(0, Math.min(1, t)) ** 2;
+
+function kitOf(st: State): FilmKit | null {
+  const empire = empireOf(st.stage) as Empire | null, voyage = seaOf(st.stage)?.voyage;
+  return empire && voyage ? { stage: st.stage, empire, voyage, kind: voyage.craft.kind } : null;
+}
+
+/** The side of the place its eyes stand clear on: no land over them, no hull in them. */
+function sideOf(k: FilmKit, shots: readonly Shot[], at: Place): 1 | -1 {
+  let best: 1 | -1 = 1, least = Infinity;
+  const hulls = k.voyage.hulls();
+  for (const side of [1, -1] as const) {
+    let bad = 0;
+    for (let i = 0; i <= 12; i++) {
+      const last = shots[shots.length - 1]!.till;
+      const e = eyeAt(shots, (last * i) / 12.01, { ...at, side }, 1.6).eye;
+      if (k.voyage.solid(e[0], e[2])) bad += 1;
+      for (const h of hulls) if (Math.hypot(h.x - e[0], h.z - e[2]) < h.long / 2 + 1.2) bad += 0.5;
+    }
+    if (bad < least - 1e-6) [best, least] = [side, bad];
+  }
+  return best;
+}
+
+function begin(st: State, films: Films, film: Film, place: Place, again: boolean): void {
+  const ui = document.querySelector<HTMLElement>('.lc-ui') ?? document.body;
+  const still = lessMotion(), touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const reel: Reel = {
+    film, place, again, phase: 'closing', pt: 0, t: 0, frame: { ...place, side: 1 }, playing: null, shots: [], still, skipped: false, camera: null, eye: false,
+    bars: mountBars(document.body, getComputedStyle(ui).fontFamily, lines.line(touch ? 'films.skip-tap' : 'films.skip'), still),
+    free: () => {},
+  };
+  reel.free = guardHands(() => (reel.skipped = true));
+  if (still) {
+    reel.bars.set(2);
+    reel.bars.fade(0);
+  }
+  setFilmHolds(true);
+  document.documentElement.classList.add('lc-filming');
+  st.reel = reel;
+  if (!again) films.begin(film.id, place);
+}
+
+/** The set struck and the view given back. */
+function strike(st: State, r: Reel): void {
+  r.playing?.close();
+  r.playing = null;
+  const view = appView() as FilmView | undefined;
+  // (At a helm the job gives its own eye again in its next step; in the town there is none.)
+  if (r.camera) view?.setCamera?.(r.camera);
+  if (r.eye && !(globalThis as { __lc?: { jobs?: { frame?: { active?: unknown } } } }).__lc?.jobs?.frame?.active) view?.setEyeCamera?.(null);
+  r.eye = false;
+  document.documentElement.classList.remove('lc-filming');
+}
+
+function look(st: State, r: Reel, t: number): void {
+  const view = appView() as FilmView | undefined;
+  if (!r.playing || !view?.setEyeCamera) return;
+  const c = view.canvas, e = eyeAt(r.shots, t, r.frame, (c?.clientWidth ?? 16) / Math.max(1, c?.clientHeight ?? 10));
+  view.setEyeCamera(e);
+  r.eye = true;
+  setLifeFocus(e.eye[0], e.eye[2], AWAKE);
+}
+
+function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals: Signals): void {
+  r.pt += dt;
+  const go = (p: Phase): void => {
+    r.phase = p;
+    r.pt = 0;
+  };
+  const paper = (k01: number): void => (r.still ? r.bars.fade(k01) : r.bars.set(2 * k01));
+  switch (r.phase) {
+    case 'closing': {
+      paper(easeIn(r.pt / PAPER.close));
+      if (r.pt < PAPER.close) return;
+      paper(1);
+      if (r.again) {
+        const view = appView() as FilmView | undefined;
+        r.camera = view?.getCamera?.() ?? null;
+        view?.setCamera?.({ target: [r.place.x, 0.5, r.place.z] });
+      }
+      try {
+        r.shots = r.film.shots(k, r.place);
+        r.frame = { ...r.place, side: sideOf(k, r.shots, r.place) };
+        r.playing = r.film.open(k, r.frame, r.again);
+      } catch (error) {
+        console.error(`films: '${r.film.id}' could not be laid`, error);
+        r.skipped = true;
+        go('leaving');
+        r.pt = PAPER.leave;
+        return;
+      }
+      go('dark');
+      return;
+    }
+    case 'dark': {
+      r.playing!.step(r.still ? r.film.still : 0, dt, signals);
+      look(st, r, r.still ? r.film.still : 0);
+      if (r.skipped) {
+        go('leaving');
+        r.pt = PAPER.leave;
+        return;
+      }
+      if (r.pt < WAIT.least || (r.playing!.ready?.() === false && r.pt < (r.again ? WAIT.again : WAIT.here))) return;
+      if (r.still) r.bars.set(1);
+      go('playing');
+      return;
+    }
+    case 'playing': {
+      r.t += dt;
+      const t = r.still ? r.film.still : r.t, end = r.still ? STILL : r.film.seconds;
+      r.playing!.step(t, dt, signals);
+      look(st, r, t);
+      if (!r.still) r.bars.set(1 + (1 - ease(r.t / PAPER.part)));
+      const named = r.still ? 0.2 : r.film.named;
+      r.bars.name(r.film.name(), ease((r.t - named) / 0.5));
+      r.bars.skip(0.75 * ease((r.t - 0.5) / 0.5));
+      if (r.skipped || r.t >= end) go('leaving');
+      return;
+    }
+    case 'leaving': {
+      // (The last shot goes on behind the closing paper.)
+      if (r.playing && r.pt < PAPER.leave) {
+        if (!r.still) {
+          r.t += dt;
+          r.playing.step(r.t, dt, signals);
+          look(st, r, Math.min(r.t, r.film.seconds + PAPER.leave));
+        }
+        paper(0.5 + 0.5 * easeIn(r.pt / PAPER.leave));
+        const gone = 1 - ease(r.pt / (PAPER.leave * 0.6));
+        r.bars.name(r.film.name(), Math.min(1, gone));
+        r.bars.skip(0.75 * gone);
+        return;
+      }
+      if (r.still) r.bars.set(2);
+      paper(1);
+      r.bars.name(r.film.name(), 0);
+      r.bars.skip(0);
+      strike(st, r);
+      films.ended();
+      go('parting');
+      return;
+    }
+    case 'parting': {
+      // (One frame behind the paper, so the first picture seen is hers again.)
+      if (r.pt > 0.05) setFilmHolds(false);
+      paper(1 - ease((r.pt - 0.05) / PAPER.off));
+      if (r.pt < PAPER.off + 0.06) return;
+      end(st);
+    }
+  }
+}
+
+function end(st: State): void {
+  const r = st.reel;
+  if (!r) return;
+  st.reel = null;
+  if (r.playing) strike(st, r);
+  setFilmHolds(false);
+  document.documentElement.classList.remove('lc-filming');
+  r.free();
+  r.bars.remove();
+}
+
+/** The world is on the screen, and nothing else has the view: a film may begin. */
+function open(): boolean {
+  if (document.hidden || document.querySelector('.lc-loading:not([data-state="done"])') || document.querySelector('[data-ui="opening-veil"]')) return false;
+  return (globalThis as { __lc?: { jobs?: { frame?: { gliding?: boolean } } } }).__lc?.jobs?.frame?.gliding !== true;
+}
+
+export default defineSystem<State>({
+  id: 'lights.films',
+  order: -50,
+  create(ctx) {
+    const st: State = { stage: ctx.stage, reel: null, asked: null, at: 0, held: null };
+    states.set(ctx.stage, st);
+    if (typeof window !== 'undefined') {
+      const at = new URLSearchParams(window.location?.search ?? '').get('filmAt');
+      if (at !== null) st.held = Number(at);
+      // (For pictures and tests: where it is, and to have it wait at a moment.)
+      (window as unknown as { __lcFilm?: unknown }).__lcFilm = {
+        now: () => (st.reel ? { id: st.reel.film.id, phase: st.reel.phase, t: st.reel.t, side: st.reel.frame.side } : null),
+        seek: (t: number | null) => void (st.held = t),
+        again: (id: string) => playAgain(st.stage, id),
+      };
+    }
+    return st;
+  },
+  update(st, _dt, signals) {
+    if (typeof document === 'undefined') return;
+    const now = performance.now();
+    let dt = Math.max(0, Math.min(0.05, (now - st.at) / 1000));
+    st.at = now;
+    if (st.held !== null && st.reel?.phase === 'playing') dt = st.reel.t < st.held - 1e-6 ? Math.min(1 / 30, st.held - st.reel.t) : 0;
+    const k = kitOf(st), films = k ? contentOf(k.empire, rules) : null;
+    if (!k || !films) {
+      end(st);
+      return;
+    }
+    if (st.reel) return step(st, st.reel, k, films, dt, signals);
+    if (st.asked) {
+      const film = FILM_LIST.find((f) => f.id === st.asked), at = film ? films.seen(film.id) : null;
+      st.asked = null;
+      if (film && at) begin(st, films, film, at, true);
+      return;
+    }
+    if (!films.may) return;
+    for (const film of FILM_LIST) {
+      if (!film.due || films.seen(film.id)) continue;
+      const at = film.due(k);
+      if (at && open()) return begin(st, films, film, at, false);
+    }
+  },
+  dispose(st) {
+    end(st);
+    states.delete(st.stage);
+  },
+});

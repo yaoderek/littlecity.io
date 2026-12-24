@@ -1,0 +1,81 @@
+// The films of the great firsts (Slice 06, Derek 2026-12-23: "add cutscenes on defeat of first kraken, sea serpent,
+// first storm, first encounter with the monuments"). Owner: Slice.
+//
+// A film is one file, `<name>/<name>.film.ts`, found by its name: `export default defineFilm({...})`. ./films.show.ts plays
+// it: the paper closes over the picture, the film lays its set behind it (`open`), the paper parts to two thin bars, the
+// shots play, the paper closes again and she has her helm back as she left it. A film says:
+//
+//   due      asked each frame while nothing plays: has its first happened, just now? Where (null: no)
+//   shots    where the eye stands (./shots.ts), told from the place
+//   open     lays its set there, and gives what plays in it. `again`: seen again from the Almanac, when nothing of what
+//            happened is there any more: everything it shows must be its own
+//   still    the moment shown, alone, to someone who asks their system for less motion
+//
+// Whatever it moves of the game's it puts back in `close`: a film leaves nothing behind.
+
+import type { Empire } from '@/empire/lights-api';
+import type { Voyage } from '@/empire/voyage/voyage';
+import type { CraftKind } from '@/empire/lights/sea/tuning';
+import type { LifeStage, Signals } from '@/life/api';
+import type { Frame, Shot } from './shots';
+
+/** Where a film is about, and the way it faces (degrees). */
+export interface Place {
+  x: number;
+  z: number;
+  heading: number;
+}
+
+/** What a film is handed. */
+export interface FilmKit {
+  readonly stage: LifeStage;
+  readonly empire: Empire;
+  readonly voyage: Voyage;
+  /** The ship she sails. */
+  readonly kind: CraftKind;
+}
+
+export interface Playing {
+  /** Everything it shows has been made: the paper stays closed until then (never long). */
+  ready?(): boolean;
+  /** Once a frame from the moment its set is laid: `t` seconds into the film (0 behind the paper). */
+  step(t: number, dt: number, signals: Signals): void;
+  /** It is over (or skipped), the paper closed again: everything as it was. */
+  close(): void;
+}
+
+export interface FilmDef {
+  /** Its folder's name; what the save remembers. */
+  id: string;
+  /** Its name, said once on the lower bar, and the Almanac's. */
+  name(): string;
+  /** 4 to 9 seconds; a wonder's up to 12. */
+  seconds: number;
+  /** When its name comes (seconds in). */
+  named: number;
+  still: number;
+  due?(k: FilmKit): Place | null;
+  shots(k: FilmKit, at: Place): readonly Shot[];
+  /** `at` with the side its eyes stand clear on (./shots.ts `Frame`): its set is laid from there. */
+  open(k: FilmKit, at: Frame, again: boolean): Playing;
+}
+
+export interface Film extends FilmDef {
+  readonly $type: 'film';
+}
+
+export function defineFilm(f: FilmDef): Film {
+  if (!/^[a-z][a-z0-9-]*$/.test(f.id)) throw new Error(`defineFilm: '${f.id}' is not a film's name (a-z, 0-9, -)`);
+  if (!(f.seconds >= 4 && f.seconds <= 12)) throw new Error(`defineFilm: '${f.id}' is ${f.seconds} s long (4 to 12)`);
+  return Object.freeze({ ...f, $type: 'film' as const });
+}
+
+const isFilm = (x: unknown): x is Film => typeof x === 'object' && x !== null && (x as { $type?: unknown }).$type === 'film';
+
+/** Every film in a glob's modules, by name. */
+export function collectFilms(modules: Record<string, unknown>): Film[] {
+  const out: Film[] = [];
+  for (const file of Object.keys(modules).sort()) for (const v of Object.values((modules[file] ?? {}) as Record<string, unknown>)) if (isFilm(v)) out.push(v);
+  for (let i = 1; i < out.length; i++) if (out.some((o, j) => j < i && o.id === out[i]!.id)) throw new Error(`two films are '${out[i]!.id}'`);
+  return out;
+}

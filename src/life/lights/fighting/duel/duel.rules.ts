@@ -55,6 +55,7 @@ import { bumpsOf, clearHeading, hullsRound, hullsOf, hullWhat, mayLie, ram, ROOM
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
+import { spared } from '@/empire/lights/shared/spared';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
@@ -510,7 +511,8 @@ export default defineRules<DuelBag, Duel>({
     }
     const hurt = (c: FoeCraft, n: number, boarded = false): void => {
       const key = craftKey(c), of = ofHull(c);
-      if (gone(c)) return;
+      // (Slice 06: nor in the moment's grace after a film.)
+      if (gone(c) || spared(ctx)) return;
       bag.hits[key] = Math.min(of, (bag.hits[key] ?? 0) + n);
       if (bag.hits[key]! >= of) sink(c, boarded);
       ctx.emit('changed', null);

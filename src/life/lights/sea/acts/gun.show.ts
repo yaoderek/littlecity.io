@@ -27,6 +27,7 @@ import { hullOf } from '@/life/lights/sea/boat.system';
 import { RIG } from '@/life/lights/sea/meshes';
 import { sayAtSea, seaOf, type SeaLine, type SeaShow } from '@/life/lights/sea/show';
 import { appView, inJob, rough } from '@/life/lights/view';
+import { crewActs } from '@/life/lights/films/hold';
 import { Walker } from '@/life/lights/walker';
 import { arc, easeInOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
@@ -551,7 +552,7 @@ export default defineSystem<State>({
     }
 
     // ── two of the crew at the gun: bent to it while it is loaded again, standing clear once it is ──
-    if (!aboard || !helm || !hull) {
+    if (!aboard || !helm || !hull || crewActs()) {
       st.crew?.forEach((w) => w.hide());
       st.busy = 0;
       return;
