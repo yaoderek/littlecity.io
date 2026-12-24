@@ -34,3 +34,37 @@ stay in your own files as far as you can, and name in your Result every shared f
 The helm's view is new since 2026-12-23 (`src/empire/jobs/helm.ts`): the eye about 52 degrees up, down to the horizon as the mouse goes up.
 Judge everything at sea from that view. W sails, S backs, A/D steer; the mouse only looks and aims. Do not change that.
 Speed was hard won: 60 frames a second at 2560x1440. No allocation every frame, far things sleep; measure your scene before and after.
+
+## Result, first batch: the Boatyard and its first three boats
+Branch `yaoderek/boats-and-new-dock`. Scenes: `ready=boatyard`, `boats` (side by side at sea), `boat-sloop`, `boat-catamaran`, `boat-explorer` (at the helm).
+
+**The Boatyard.** An ordinary building on the Buildings tab, 250 gold (half as much again for each more), offered once her first boat is mended.
+The boathouse comes with its slip; the slip turns to the shore under the pointer. Docks built onto it make it grow: 4 for level 2, 9 for level 3.
+Its card has every boat it builds, a line on what each is best at, three bars, a price, and what the next one needs. The shipyard builds none of
+these, and the Boatyard no ships. A boat is built on the slip, slides down it, and lies in a row off its end.
+
+| Boat | Gold | Level | Top speed | Turn | Hits | Guns a side | Slots | Lamp | Best at | Bad at |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Racing sloop | 450 | 1 | 3.9 | 48 | 2 | 0 | 1 | 50 | the fastest afloat; heels hard, thin straight wake | no guns, two hits |
+| Catamaran | 900 | 2 | 3.3 | 95 | 3 | 0 | 2 | 60 | turns in her own length, a third faster over shallows | no guns |
+| Explorer | 1,600 | 3 | 2.5 | 42 | 6 | 1 | 2 | 180 | sees furthest of the three, mends herself at sea, rides rough water | slow to turn, one gun |
+
+**Numbers.** Dev server, 2560 x 1440, median / 95th percentile frame, ms: `voyage` (before) 16.6 / 21.2; `boat-sloop` 16.6 / 18.2;
+`boat-catamaran` 16.7 / 18.0; `boat-explorer` 16.6 / 18.5; `boats` 16.6 / 21.4; `shipyard-town` (before) 16.6 / 18.9; `boatyard` 16.7 / 18.8.
+
+**Checks.** Typecheck and lint clean; tests of every file changed pass, `free-graph` and the nine languages with them. Free digest unchanged. `starts.mjs`:
+no page errors in all four. `perf:edit` was over its budget on a loaded Mac, and so was the commit this branch started from, by as much: to be measured again on a quiet Mac.
+
+**Found on the way.** Three leftovers of Sea 40, fixed here with the same lines as on `lights/main`: the phone's short lines for the ironclad's two steps,
+the lamp test's list, and ships that cost no Blocks refused when the count is below nothing.
+
+**Shared files changed.** `core/{whole,kinds}.ts`; `rules/roles/R-K06`, `rules/life/berths.fact.ts`; `vocab/ships.vocab.ts`; `style/palette.ts`;
+`render/worldmap.ts`; `fly/solid.ts`; `life/mischief/{ground,engine}.ts`; `life/town/chains/build.ts`; `life/birds/town.ts`; `life/ships/{body,visit}.ts`;
+`parts/actors/ships/{rig,sail.part,build-stages,empire/cloth}.ts`; `empire/lights-api.ts`, `empire/lights/empire.ts`, `empire/lights/shared/{blocks,ledger,look,context,pieces,tuning}.ts`,
+`empire/lights/sea/{rules,tuning,berths,water,gear}.ts`, `empire/lights/fighting/tuning.ts`, `empire/voyage/sailing.ts`;
+`life/lights/ships/{billow,hooks,director,start,yard-hover,yard.system,fleet.system}.ts`, `life/lights/pieces/yards.ts`, `life/lights/sea/{start,chart/source,acts/gun.rules,moor/ropes.system}.ts`,
+the rules of `duel`, `kraken` and the guns in `life/lights/fighting`, `life/lights/look/lineup`; `ui/{icons,pieces}.ts`, `ui/lights/{tray,words,recipes,dock,shipyard,shipyard.css}`,
+`ui/lights/works/{stamp,works-ui,blockworks.lines}.ts`, `ui/lights/phone/hint.ts`; `app/main.ts`; eight locale files. `sea/yard.ts` and `jobs/helm.ts` are untouched.
+
+**Not done yet.** Seven more boats, the races, the Shop's new things, and the table of races and fights between neighbours. Nobody has yet played from the first
+mended boat to the third level in one sitting. Pictures: `.context/boats/` in this workspace.
