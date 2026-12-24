@@ -50,8 +50,8 @@ import { helmsman } from '../helmsman';
 
 /** A brig's numbers: hits, its broadside, pace, turn, drawing, wreckage. */
 export const BRIG = {
-  hits: 16,
-  arms: { reach: 13, volley: 3, lay: 2.0, wait: 8, reload: 7.5 } as Required<FoeArms>,
+  hits: 28,
+  arms: { reach: 13, volley: 4, lay: 2.0, wait: 7, reload: 6.5, drilled: true } as Required<FoeArms>,
   /** Columns a second: above her first boat's 2.6, her frigate's 2.4 and her cog's 2.2. */
   speed: 3.0,
   turn: 55,
@@ -128,6 +128,8 @@ export interface Brig {
   /** Its run: when it began (seconds of play), and hits patched so far. */
   ranAt: number;
   patched: number;
+  /** (Fighting 29) It has run once to patch its hull: it does not run again, till mended at its cove. */
+  ran?: true;
 }
 
 export interface Pair {
@@ -233,6 +235,7 @@ function readBrig(v: unknown): Brig | null {
     mode: MODES.includes(o.mode as BrigMode) ? (o.mode as BrigMode) : 'hunt',
     ranAt: num(o.ranAt, 0),
     patched: Math.max(0, Math.floor(num(o.patched, 0))),
+    ...(o.ran === true ? { ran: true as const } : {}),
   };
 }
 
@@ -582,8 +585,8 @@ export default defineRules<PairBag, RedPairs>({
               b.mode = 'home';
               tell('limps', id, pid, b.x, b.z);
               changed = true;
-            } else if (b.mode === 'hunt' && p.fight && left <= BRIG.hits * PAIRS.run) {
-              Object.assign(b, { mode: 'run', ranAt: t, patched: 0 });
+            } else if (b.mode === 'hunt' && !b.ran && p.fight && left <= BRIG.hits * PAIRS.run) {
+              Object.assign(b, { mode: 'run', ranAt: t, patched: 0, ran: true });
               tell('runs', id, pid, b.x, b.z);
               changed = true;
             } else if (b.mode === 'run') {
@@ -604,6 +607,7 @@ export default defineRules<PairBag, RedPairs>({
             } else if (b.mode === 'mend' && mendNow) {
               b.taken = Math.max(0, b.taken - 1);
               if (b.taken === 0) {
+                delete b.ran;
                 b.mode = 'rejoin';
                 tell('mended', id, pid, b.x, b.z);
               }

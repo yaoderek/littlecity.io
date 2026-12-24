@@ -69,7 +69,7 @@ export const SERPENT = {
   /** Its health against one gun, and more for each gun of hers beyond it, at most; a ball on its body, on its head. */
   health: 10,
   gun: 9,
-  most: 90,
+  most: 200,
   body: 1,
   head: 2,
   // ── its shape of fight (seconds) ──
@@ -377,7 +377,7 @@ export default defineRules<SerpentBag, Serpent>({
     /** Its blow on a ship: never over a quarter of her sound hull. */
     const blow = (o: Ship): void => {
       const of = hullLeft(ctx, o.craft)?.of ?? 4;
-      hurtShip(ctx, o.craft, of >= 8 ? 2 : 1);
+      hurtShip(ctx, o.craft, Math.max(of >= 8 ? 2 : 1, Math.floor(of / 5)));
       if (o.helm) now!.struck = true;
     };
     const sailing = (her: Readonly<Her>): Sailing => {

@@ -30,7 +30,7 @@ export const CHOIR_FIGHT = {
   /** Bells in each verse. */
   verses: [3, 4, 5] as readonly number[],
   /** Hits the three choirs take together. */
-  health: { one: 15, more: 7.5, most: 90 },
+  health: { one: 15, more: 7.5, most: 200 },
   wakes: 3,
   /** Seconds out of the nave before the verse waits. */
   out: 3.5,

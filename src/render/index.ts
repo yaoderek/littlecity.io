@@ -97,6 +97,7 @@ import { createLattice } from './lattice';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { atEye, ghostPage, INK_PASS, OVER_PASSES, pageDefines, TOWN_PASSES, withStorm, type Defines } from './shaders/variants';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
+import { standsOn, taken } from '@/gen/terrain/crag';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, terrainRowsHash, warmTerrainChunk, type FlatLand } from '@/gen/terrain/terrain.gen';
 import { coarseTile } from './tiles/coarse';
 import { vectorTile } from './tiles/vector';
@@ -1956,6 +1957,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     let land = landHashOf.by.get(k);
     if (land === undefined) landHashOf.by.set(k, (land = farLandHash(chunk, next.terrain)));
+    // (World 17b) Where she built on the rock or dug it, it is ground: the land is drawn from that too.
+    for (const col of taken(next.terrain, next.world, chunk)) land = hashCombine(land, col);
     const style = styleVersion();
     silNow[ci(chunk)] = farHash(chunk, byChunk.get(k) ?? [], next.terrain, style, land);
     landNow[ci(chunk)] = hashCombine(style, land);
@@ -2066,7 +2069,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     if (landDrawn[i] !== landNow[i]) {
       landDrawn[i] = landNow[i]!;
-      p.pool.put(`f:t:${k}`, landNow[i]!, farTerrain(chunk, next.terrain), 0);
+      p.pool.put(`f:t:${k}`, landNow[i]!, farTerrain(chunk, next.terrain, standsOn(taken(next.terrain, next.world, chunk))), 0);
       filled = true;
     }
     if (filled) {
@@ -2157,7 +2160,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         tiles.set(key, tiles.bytes[idx]!, hashCombine(silNow[i]!, landNow[i]!), 0);
         return true;
       }
-      if (!b.post({ kind: 'chunk', id, cx: x, cz: y, sil, land, structures: sil ? packStructures(byChunk.get(`${x}:${y}`) ?? []) : NO_STRUCTURES })) return false;
+      if (!b.post({ kind: 'chunk', id, cx: x, cz: y, sil, land, taken: taken(next.terrain, next.world, chunk), structures: sil ? packStructures(byChunk.get(`${x}:${y}`) ?? []) : NO_STRUCTURES })) return false;
       jobs.set(id, { key, idx, sil: sil ? silNow[i]! : NaN, land: land ? landNow[i]! : NaN, hash: 0, park: false });
     } else if (L === PAGE) {
       const side = CHUNK << L;
@@ -2380,7 +2383,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     syncBuilders(b, next);
     hashChunk(chunk, next);
     const id = nextJob++;
-    if (!b.post({ kind: 'chunk', id, cx: chunk.cx, cz: chunk.cz, sil: true, land: true, structures: packStructures(byChunk.get(chunkKey(chunk)) ?? []) })) return false;
+    if (!b.post({ kind: 'chunk', id, cx: chunk.cx, cz: chunk.cz, sil: true, land: true, taken: taken(next.terrain, next.world, chunk), structures: packStructures(byChunk.get(chunkKey(chunk)) ?? []) })) return false;
     jobs.set(id, { key: tileKey(0, chunk.cx, chunk.cz), idx: i, sil: silNow[i]!, land: landNow[i]!, hash: 0, park: true });
     parkAt[i] = id;
     return false;

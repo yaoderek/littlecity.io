@@ -12,6 +12,7 @@ import { isFloorKind, type StructureKind } from '@/core/kinds';
 import { hashCombine } from '@/core/rand';
 import { MAT, type Terrain } from '@/core/world';
 import { EDGE_FAR, MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { Crag, cragHash, type Stands } from '@/gen/terrain/crag';
 import { emitSlab } from '@/gen/terrain/terrain.gen';
 import type { Structure } from '@/resolve/plan';
 import { PALETTE, rampColor } from '@/style/palette';
@@ -318,16 +319,18 @@ const FOOT = SEA_Y - 0.3;
  * level and ground, and each side into runs along its cliff of one level and ground. Every unit of every face is
  * where it was, as it was (stream.test.ts holds it against the old drawing, column by column).
  */
-export function farTerrain(chunk: Chunk, terrain: Terrain): MeshData {
+export function farTerrain(chunk: Chunk, terrain: Terrain, stands: Stands = () => false): MeshData {
   const b = LAND_BUILDER.reset();
   const h = (x: number, z: number): number => (x >= 0 && z >= 0 && x < SIZE_X && z < SIZE_Z ? terrain.height[columnIndex(x, z)]! : 0);
   const X0 = chunk.x0, Z0 = chunk.z0, W = chunk.x1 - chunk.x0 + 1, D = chunk.z1 - chunk.z0 + 1;
   // Each column's top as one number: level × 4 + its ground (1 sand, 2 rock, 3 grass), 0 for none.
   const tops = new Int32Array(W * D);
+  // (World 17b) Its rock is the near ground's own sheet.
+  const crag = Crag.of(terrain, X0, Z0, chunk.x1, chunk.z1, stands);
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
       const level = h(X0 + x, Z0 + z);
-      if (level <= 0) continue;
+      if (level <= 0 || crag?.is(X0 + x, Z0 + z)) continue;
       const mat = terrain.material[columnIndex(X0 + x, Z0 + z)];
       tops[x + z * W] = level * 4 + (mat === MAT.sand ? 1 : mat === MAT.rock ? 2 : 3);
     }
@@ -405,6 +408,7 @@ export function farTerrain(chunk: Chunk, terrain: Terrain): MeshData {
       }
     }
   }
+  if (crag) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) crag.emit(b, X0 + x, Z0 + z);
   // The sea: one sheet, a hair over the chunk's square so it meets a full neighbour's finer sheet with no crack.
   const o = 0.02;
   b.setColor(PALETTE.sea).setPattern(PATTERN.water).setEdge(4).setInk('sea');
@@ -427,7 +431,8 @@ export function farLandHash(chunk: Chunk, terrain: Terrain): number {
       h = hashCombine(h, terrain.height[i]!, terrain.material[i]!);
     }
   }
-  return h;
+  const crag = cragHash(terrain, chunk);
+  return crag ? hashCombine(h, crag) : h;
 }
 
 /**

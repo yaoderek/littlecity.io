@@ -43,6 +43,9 @@ import serpentRules from '../fighting/serpent/serpent.rules';
 import { airborne } from '@/gen/airborne';
 import { contentOf } from '@/empire/lights/shared/content';
 import shopRules from '../sea/shop/shop.rules';
+import { keepsakeMesh, WORN_AT } from '../sea/treasure/keepsakes';
+import { isCloth, KEEPSAKES, type Cloth, type Keepsake } from '../sea/treasure/maps';
+import { wornBy } from '../sea/treasure/worn';
 import { seaOf } from '../sea/show';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { lateenFrame } from '@/parts/actors/ships/sail.part';
@@ -121,10 +124,14 @@ const NONE: Levels = { hull: 0, guns: 0, sails: 0 };
 /** (Sea 29) Her levels, and what is fitted to her from the Shop. */
 export type Dressed = Levels & { gear?: readonly Fitting[] };
 /** (Fighting 24) What stands on her: a piece from the Shop, or the sea serpent's scale, a figurehead on her stem. */
-export type Fitting = GearId | 'figurehead';
-const FITTINGS: readonly Fitting[] = [...GEAR_IDS, 'figurehead'];
-/** The towns where the figurehead has been put up: it has its moment once, not again as it goes over to the next ship she steers. */
-const headed = new WeakSet<LifeStage>();
+export type Fitting = GearId | 'figurehead' | Worn;
+/** (Sea 42) What a treasure map led to, stood on the ship she steers (../sea/treasure/keepsakes.ts); her cloths are her sails' own. */
+type Worn = Exclude<Keepsake, Cloth>;
+const WORN = KEEPSAKES.filter((k): k is Worn => !isCloth(k));
+const isWorn = (id: Fitting): id is Worn => (WORN as readonly Fitting[]).includes(id);
+const FITTINGS: readonly Fitting[] = [...GEAR_IDS, 'figurehead', ...WORN];
+/** Each town's figurehead (and, Sea 42, treasures) put up already: each has its moment once, not again as it goes over to the next ship she steers. */
+const headed = new WeakMap<LifeStage, Set<Fitting>>();
 /** Her levels as the empire played on this stage has them (none: level 0), and (Sea 29) what is fitted to her. */
 export function levelsOn(stage: LifeStage, ship: 'first' | number): Dressed {
   const e = empireOf(stage) as (Partial<Pick<Empire, 'upgrades'>> & object) | null;
@@ -137,7 +144,9 @@ function gearOf(e: object, ship: 'first' | number, stage: LifeStage): readonly F
   const sh = contentOf(e, shopRules);
   const on: readonly Fitting[] = sh?.on(ship) ?? [], spear = sh !== null && sh.spears(ship) > 0;
   const head = hasScale(contentOf(e, serpentRules)) && craftUpKey(seaOf(stage)?.voyage.craft) === shipKey(ship);
-  return spear || head ? [...on, ...(spear ? (['spear'] as const) : []), ...(head ? (['figurehead'] as const) : [])] : on;
+  // (Sea 42) A golden figurehead stands where the serpent's does: the one or the other.
+  const worn = wornBy(stage, e, ship);
+  return spear || head || worn.length ? [...on, ...(spear ? (['spear'] as const) : []), ...(head && !worn.includes('goldhead') ? (['figurehead'] as const) : []), ...worn.filter((k): k is Worn => !isCloth(k))] : on;
 }
 
 /** A big ship's hull (src/parts/actors/ships: her rig's), as the dress needs it. */
@@ -283,7 +292,7 @@ export interface GearSpot {
 }
 
 /** Each piece's station along her (0 stern, 1 bow), its side (+1 starboard, 0 the centre line), and its size. */
-const GEAR_AT: Record<Fitting, { t: number; side: number; size: number; deck?: boolean; dx?: number }> = {
+const GEAR_AT: Record<Exclude<Fitting, Worn>, { t: number; side: number; size: number; deck?: boolean; dx?: number }> = {
   net: { t: 0.34, side: 0, size: 1 },
   // (Fighting 23 §5) Copper and plating lie along her whole hull (`HULL_GEAR`: their spot is her hull's own frame).
   copper: { t: 0.5, side: 0, size: 1 },
@@ -306,7 +315,7 @@ const GEAR_AT: Record<Fitting, { t: number; side: number; size: number; deck?: b
 
 /** (Sea 29) A piece's spot on a hull. */
 export function gearSpot(h: DressHull, id: Fitting): GearSpot {
-  const a = GEAR_AT[id];
+  const a = isWorn(id) ? WORN_AT[id]! : GEAR_AT[id];
   const top = h.top(a.t);
   const fz = Math.sign(h.z(1, top) - h.z(0, top)) || 1;
   // (On her deck: a little under her rail; on her rail; over the side, just outside it.)
@@ -386,6 +395,7 @@ function hullGearMesh(h: DressHull, id: Fitting): MeshData {
 /** (Sea 29) A piece's drawing, in half beams: +Z toward her bow, +Y up, its foot at the origin (the net hangs from it). */
 function gearMesh(id: Fitting): MeshData {
   if (id === 'figurehead') return figureheadMesh();
+  if (isWorn(id)) return keepsakeMesh(id);
   return cached(`dress-gear:3:${id}`, () => {
     const b = new MeshBuilder({ ink: `dress-gear-${id}` });
     if (id === 'topsails') {
@@ -682,8 +692,11 @@ export class Dress {
     for (const id of list) {
       if (this.gear.has(id) || !FITTINGS.includes(id)) continue;
       this.gear.set(id, this.stage.spawnMesh(HULL_GEAR.has(id) ? hullGearMesh(this.hull, id) : gearMesh(id), HIDDEN));
-      const again = id === 'figurehead' && headed.has(this.stage);
-      if (id === 'figurehead') headed.add(this.stage);
+      const once = id === 'figurehead' || isWorn(id);
+      let put = headed.get(this.stage);
+      if (!put) headed.set(this.stage, (put = new Set()));
+      const again = once && put.has(id);
+      if (once) put.add(id);
       if (!first && !again) {
         this.endMoment();
         this.moment = { what: 'gear', gear: id, level: 1, t: 0, at: MOMENT.build, top: id === 'mortar', knocks: 0, popped: false, sailFrom: 1, n: momentsMade++ };

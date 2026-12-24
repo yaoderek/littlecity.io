@@ -65,6 +65,7 @@ declare module '@/core/vocab' {
     'ship-sail.ship': number; // ShipKind index (rig.ts)
     'ship-sail.sail': number; // which sail of that ship's rig
     'ship-sail.look': number;
+    'ship-sail.canvas': number; // (Sea 42) a treasure's cloth: 1 the stripes, 2 the ghost's (empire/canvas.ts)
     'ship-sail.side': number; // fore-and-aft sails: which way the belly is built (1 or −1)
     // A pennant or ensign, turned downwind by the system. Frame: where it is bent on, +Z the fly.
     'ship-flag': true;

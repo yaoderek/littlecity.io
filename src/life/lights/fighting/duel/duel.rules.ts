@@ -131,6 +131,17 @@ export const DUEL = {
   wearTo: 13,
   /** Seconds of the ring taken back by each second of her hard turn while it closes. */
   spoil: 4,
+  /**
+   * (Fighting 29) A practised crew (`armed.drilled`). A turn kept up one way longer than `steady` seconds is led: the ring
+   * lies along the curve she sails and closes on her again, so a turn shakes off a shot and going round and round does
+   * not. Two of an owner's crews never fire at one ship within `after` seconds of each other: their rings come one after
+   * another, each to be turned out of. Her ship at the helm staying in one
+   * place, lying to or going round and round on one spot (`still`: within `near` columns of where she has been these last
+   * `over` seconds, `for` seconds on end), is found: they load for her in this share of the time.
+   */
+  steady: 2,
+  after: 1.8,
+  still: { near: 4.6, over: 5, for: 4, load: 0.6 },
   /** Degrees a second a foe turns. */
   turn: 60,
   /** Seconds of play after which where she was told is old (she has left the helm). */
@@ -382,6 +393,10 @@ export const hurtShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => {
 const hullsBy = new WeakMap<Ctx, (c: FoeCraft) => { hits: number; of: number }>();
 export const hullLeft = (ctx: Ctx, craft: FoeCraft): { hits: number; of: number } | null => hullsBy.get(ctx)?.(craft) ?? null;
 
+/** (Fighting 29) Her ship has stayed in one place long enough to be found (DUEL.still): a practised squadron turns on her. */
+const stillBy = new WeakMap<Ctx, (key: string) => boolean>();
+export const liesStill = (ctx: Ctx, key: string): boolean => stillBy.get(ctx)?.(key) ?? false;
+
 /** What the duel has told on each context (its `told`), for other rules to read (Slice 02: the wreckage of a sunk ship of hers). */
 const toldBy = new WeakMap<Ctx, () => readonly Told[]>();
 /** The duel's `told` on this context, the last DUEL.kept seconds' (none before the duel is installed). */
@@ -431,6 +446,9 @@ export default defineRules<DuelBag, Duel>({
     const trails = new Map<string, { t: number; h: number }[]>();
     const wases = new Map<string, { x: number; z: number; t: number }>();
     const ways = new Map<string, { vx: number; vz: number }>();
+    /** (Fighting 29) Seconds each seen ship has kept up a hard turn one way (its sign), and has stayed in one place (about x, z: where she has been of late). */
+    const turns = new Map<string, { way: number; for: number; still: number; x: number; z: number }>();
+    stillBy.set(ctx, (key) => (turns.get(key)?.still ?? 0) > DUEL.still.for);
     /** The ships seen this tick. */
     let seen: SeenShip[] = [];
     /** (Platform 33) Half the diagonal of each one's hull. */
@@ -578,8 +596,37 @@ export default defineRules<DuelBag, Duel>({
       return off > DUEL.arc && off < 180 - DUEL.arc;
     };
     const ringOf = (a: Aim, f: Foe): number => DUEL.wide + (DUEL.tight - DUEL.wide) * Math.min(1, a.held / f.armed!.lay);
-    const centre = (her: Mark): { x: number; z: number } => {
+    /** (Fighting 29) She has kept up one hard turn long enough for a practised crew to lead it. */
+    const steadyTurn = (key: string): boolean => (turns.get(key)?.for ?? 0) > DUEL.steady;
+    /** (Fighting 29) A practised crew loads in this share of the time for a ship lying still. */
+    const loadOf = (f: Foe, key: string): number => (f.armed!.drilled && (turns.get(key)?.still ?? 0) > DUEL.still.for ? DUEL.still.load : 1);
+    /** (Fighting 29) When a shot due at `due` falls: a practised crew waits its turn after its mates' on the same ship. */
+    const afterMates = (f: Foe, on: string, due: number): number => {
+      if (!f.armed!.drilled) return due;
+      // (Each step passes one mate's shot; there are never many.)
+      for (let n = 0; n < 12; n++) {
+        let clash = -1;
+        for (const g of afloatFoes) {
+          if (g.id === f.id || g.owner !== f.owner || !g.armed) continue;
+          const b = aims.get(g.id);
+          if (b && b.on === on && b.due !== null && Math.abs(b.due - due) < DUEL.after - 1e-6) clash = Math.max(clash, b.due);
+        }
+        if (clash < 0) return due;
+        due = clash + DUEL.after;
+      }
+      return due;
+    };
+    const centre = (her: Mark, f: Foe): { x: number; z: number } => {
       const w = ways.get(her.key) ?? { vx: 0, vz: 0 };
+      if (f.armed?.drilled && steadyTurn(her.key)) {
+        // Along the curve she sails: her way turned as fast as she turns, over the ball's flight.
+        const tr = trails.get(her.key)!, secs = Math.max(0.2, tr[tr.length - 1]!.t - tr[0]!.t);
+        const a = ((-turnFrom(tr[0]!.h, tr[tr.length - 1]!.h) / secs) * DUEL.flight * Math.PI) / 180;
+        if (Math.abs(a) > 1e-3) {
+          const s = Math.sin(a) / a, c = (1 - Math.cos(a)) / a;
+          return { x: her.x + (w.vx * s - w.vz * c) * DUEL.flight, z: her.z + (w.vx * c + w.vz * s) * DUEL.flight };
+        }
+      }
       return { x: her.x + w.vx * DUEL.flight, z: her.z + w.vz * DUEL.flight };
     };
     /** The foe's way may be taken: water under it and under its bow, inside its home, and its hull DUEL.gap clear of every ship of hers (or opening from one it lies too near). */
@@ -860,7 +907,7 @@ export default defineRules<DuelBag, Duel>({
       if (x !== f.x || z !== f.z || h !== h0) moveFoe(ctx, f.id, x, z, h);
     }
     function fire(f: Foe, a: Aim, her: Mark, t: number): void {
-      const c = centre(her), r = ringOf(a, f);
+      const c = centre(her, f), r = ringOf(a, f);
       const n = f.armed!.volley ?? 1;
       const power = f.armed!.power && f.armed!.power > 1 ? { power: f.armed!.power } : {};
       const [kx, kz] = directionOf(f.heading ?? 0);
@@ -880,9 +927,10 @@ export default defineRules<DuelBag, Duel>({
         else queued.push(ball);
       }
       a.fired = t;
-      a.loaded = t + f.armed!.reload;
+      const load = loadOf(f, her.key);
+      a.loaded = t + f.armed!.reload * load;
       a.held = 0;
-      a.due = t + Math.max(f.armed!.wait, f.armed!.reload);
+      a.due = afterMates(f, her.key, t + Math.max(f.armed!.wait, f.armed!.reload) * load);
       [a.chased, a.away] = [0, false];
     }
     function craftPace(c: FoeCraft): number {
@@ -899,7 +947,7 @@ export default defineRules<DuelBag, Duel>({
       const f = her ? foeById(ctx, id) : undefined;
       if (!her || !a || !f?.armed || a.bore === null || a.due === null) return null;
       const t = s.played, lay = f.armed.lay;
-      return { foe: id, craft: her.key, ...centre(her), r: ringOf(a, f), in: Math.max(0, a.due - t), closing: t >= a.due - lay - 1e-9 };
+      return { foe: id, craft: her.key, ...centre(her, f), r: ringOf(a, f), in: Math.max(0, a.due - t), closing: t >= a.due - lay - 1e-9 };
     }
     function canTake(id: string): boolean {
       const her = atHelm();
@@ -927,7 +975,7 @@ export default defineRules<DuelBag, Duel>({
         others = hullsOf(ctx).filter((o) => !listed.has(o.what));
         // Each seen ship's heading over the last second and its way (the helm's from when she was told).
         const keys = new Set(seen.map((o) => o.key));
-        for (const k of [...trails.keys()]) if (!keys.has(k)) [trails, wases, ways].forEach((m) => m.delete(k));
+        for (const k of [...trails.keys()]) if (!keys.has(k)) [trails, wases, ways, turns].forEach((m) => m.delete(k));
         for (const o of seen) {
           const at = o.helm && her ? her.at : t;
           const tr = trails.get(o.key) ?? [];
@@ -937,6 +985,15 @@ export default defineRules<DuelBag, Duel>({
           const was = wases.get(o.key);
           if (was && t > was.t && at > was.t) ways.set(o.key, { vx: (o.x - was.x) / (t - was.t), vz: (o.z - was.z) / (t - was.t) });
           if (!was || at > was.t) wases.set(o.key, { x: o.x, z: o.z, t });
+          let tn = turns.get(o.key);
+          if (!tn) turns.set(o.key, (tn = { way: 0, for: 0, still: 0, x: o.x, z: o.z }));
+          const way = hard(o.key) ? Math.sign(turnFrom(tr[0]!.h, tr[tr.length - 1]!.h)) : 0;
+          tn.for = way !== 0 && way === tn.way ? tn.for + dt : 0;
+          tn.way = way;
+          const k = Math.min(1, dt / DUEL.still.over);
+          tn.x += (o.x - tn.x) * k;
+          tn.z += (o.z - tn.z) * k;
+          tn.still = o.helm && hyp(o.x - tn.x, o.z - tn.z) < DUEL.still.near ? tn.still + dt : 0;
         }
         const herCraft = craftOf(her?.craft);
         const herMark = seen.find((o) => o.helm);
@@ -1050,9 +1107,9 @@ export default defineRules<DuelBag, Duel>({
           }
           const { lay, wait } = f.armed!;
           if (a.bore === null) a.bore = t;
-          if (a.due === null) a.due = Math.max(t - dt + lay, (a.fired ?? -Infinity) + wait, a.loaded);
+          if (a.due === null) a.due = afterMates(f, on.key, Math.max(t - dt + lay, a.fired === null ? -Infinity : a.fired + wait * loadOf(f, on.key), a.loaded));
           // The ring closes over the last `lay` seconds before the shot; her hard turn takes it back. The shot comes on time.
-          if (t + 1e-9 >= a.due - lay) a.held = Math.max(0, Math.min(lay, a.held + (hard(on.key) ? -dt * DUEL.spoil : dt)));
+          if (t + 1e-9 >= a.due - lay) a.held = Math.max(0, Math.min(lay, a.held + (hard(on.key) && !(f.armed!.drilled && steadyTurn(on.key)) ? -dt * DUEL.spoil : dt)));
           else a.held = 0;
           if (t + 1e-6 >= a.due) fire(f, a, on, t);
         }

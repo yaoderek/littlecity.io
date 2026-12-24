@@ -79,6 +79,8 @@ export class ShipBody {
   private world: Mat4 = new Array<number>(16).fill(0);
   private tmp: Mat4 = new Array<number>(16).fill(0);
   private released = false;
+  /** (Sea 42) Which canvas her sails are drawn in (src/parts/actors/ships/empire/canvas.ts), 0 her side's own. */
+  private canvasNow = 0;
   /** (Look 02) The Empire's drawing and livery its pieces were spawned in (0: the Free game's). */
   readonly style: number;
 
@@ -105,6 +107,24 @@ export class ShipBody {
     if (this.rig.pennant) this.pennant = stage.spawn({ actor: 'ship-flag', variant: 'pennant', params: { look, length: this.rig.pennant.length * (opts.pennant ?? 1), ...style } }, HIDDEN);
     if (this.rig.ensign) this.ensign = stage.spawn({ actor: 'ship-flag', variant: 'ensign', params: { look, length: this.rig.ensign.length, ...style } }, HIDDEN);
     if (this.rig.oars) this.oars = [1, -1].map((side) => stage.spawn({ actor: 'ship-oars', params: { side, look } }, HIDDEN));
+  }
+
+  /** (Sea 42) Her sails in another canvas (the Empire's ships alone): each yard and cloth made again in it, as it hangs. */
+  recloth(canvas: number): void {
+    if (canvas === this.canvasNow || !this.style) return;
+    this.canvasNow = canvas;
+    const ship = shipIndex(this.kind);
+    this.sails.forEach((s, i) => {
+      const params: Record<string, number> = { ship, sail: i, look: this.look, style: this.style, ...(canvas ? { canvas } : {}) };
+      const again = (h: InstanceHandle, variant: string, side?: number): InstanceHandle => {
+        h.release();
+        return this.stage.spawn({ actor: 'ship-sail', variant, params: side === undefined ? params : { ...params, side } }, HIDDEN);
+      };
+      s.yard = again(s.yard, 'yard');
+      s.cloth = s.cloth.map((c, k) => again(c, 'cloth', s.cloth.length > 1 ? (k ? -1 : 1) : undefined));
+      for (const c of s.cloth) c.setVisible(false);
+      s.shown = -1;
+    });
   }
 
   /**

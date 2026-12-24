@@ -7,7 +7,7 @@
 //                free and buildable first) is found, and is grass
 //   the town     her first House on it, then Houses beside her houses as the guide marks them, to five
 //   the plot     the Orchard's plot is found beside her newest house (pencil.system.ts `plotFor`, the lit land)
-//   the trees    each of its six marked squares takes a tree by the call a tap makes (canApply, applyEdit,
+//   the trees    each of its four marked squares takes a tree by the call a tap makes (canApply, applyEdit,
 //                the light's gate set by the shell)
 //   the Orchard  is told by the rules
 //   the Stall    can be set down beside her houses, within a dozen columns of the fire (the guide's reach)
@@ -24,15 +24,18 @@ import { landingSeed, layBeach } from '@/life/lights/beach';
 import { plotTrees } from '@/life/lights/shore/pencil';
 import { plotFor } from '@/life/lights/shore/pencil.system';
 import { createDistrictResolver } from '@/resolve/districts';
+import { ORCHARD_MIN_EMPIRE, setOrchardMin } from '@/rules/urban/orchards.fact';
 import { roofSpot } from '@/ui/lights/guide/spot';
 import { EMPIRE_SIZE, generateLanding, LANDING, type WorldPlan } from '@/world/big/empire-world';
 import { applyEdit, canApply, setBuildGate } from '@/world/world';
 
 beforeAll(async () => {
   await loadContentRules();
+  setOrchardMin(ORCHARD_MIN_EMPIRE);
 });
 afterAll(() => {
   setBuildGate(null);
+  setOrchardMin(null);
   setMapSize(48);
 });
 

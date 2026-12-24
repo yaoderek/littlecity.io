@@ -1,6 +1,6 @@
 // (Fighting 25) Never lose a town: ./fixtures/before-cathedral-2.json.gz is a real save lights/main's code wrote before the Drowned
 // Cathedral's apse was opened (./fixtures/make-before-cathedral-save.mjs). Opened as a player opens it, all that is hers is as she
-// left it, what she had seen beyond the near sea too: only the Cathedral is built anew.
+// left it, what she had seen beyond the near sea too: only the Cathedral (and since World 18 the Colossus) is built anew.
 import '@/life/lights/towns/grow';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -30,7 +30,7 @@ const at = (c: number): [number, number] => [keyX(c as CellKey), keyZ(c as CellK
 describe('an Empire saved before the Cathedral was opened', () => {
   test('opens with all that is hers, and the way into the Cathedral', async () => {
     expect(saved.state.outer).not.toBe(outerHash(7));
-    expect(onlyRecipes(saved.state.outer, 7)).toEqual(['cathedral']);
+    expect(onlyRecipes(saved.state.outer, 7)).toEqual(['cathedral', 'colossus']);
     const rows = new Map<string, unknown>([['main', { ...structuredClone(saved), seen: oldSeen.slice() }]]);
     const shelf: Shelf = { get: async (id) => structuredClone(rows.get(id) ?? null), put: async (r) => (rows.set(r.id, structuredClone(r)), true) };
     const boot = (await bootLights(new URLSearchParams('empire=1'), 1_800_000_000_000, async () => shelf))!;

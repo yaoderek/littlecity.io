@@ -28,9 +28,10 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
 import { IRON_LOOK, rigOf } from '@/parts/actors/ships/rig';
-import { hullLeft } from '../../duel/duel.rules';
+import { hullLeft, liesStill } from '../../duel/duel.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
-import { helmsman } from '../helmsman';
+import { aroundHer, helmsman, nearestTo } from '../helmsman';
+import { MUSTER, moreFor, strengthOf } from '../muster';
 
 export type IronKind = 'ironclad' | 'turret';
 export const IRON_KINDS: readonly IronKind[] = ['ironclad', 'turret'];
@@ -53,14 +54,14 @@ const round = (r: number, bearings: readonly number[]): [number, number][] => be
 
 export const FLEET = {
   kinds: {
-    ironclad: { hits: 200, arms: { reach: 21, volley: 3, lay: 2, wait: 9, reload: 8, power: 2 }, speed: 2.0, turn: 22, look: IRON_LOOK.ironclad, scale: 1, stand: 2.5, wreck: { pieces: 5, gold: 160, blocks: 14 } },
-    turret: { hits: 140, arms: { reach: 23, volley: 2, lay: 2.2, wait: 8, reload: 7, power: 3 }, speed: 2.4, turn: 30, look: IRON_LOOK.turret, scale: 1, stand: 3, wreck: { pieces: 4, gold: 130, blocks: 10 } },
+    ironclad: { hits: 260, arms: { reach: 21, volley: 3, lay: 2, wait: 9, reload: 8, power: 2, drilled: true }, speed: 2.0, turn: 22, look: IRON_LOOK.ironclad, scale: 1, stand: 2.5, wreck: { pieces: 5, gold: 160, blocks: 14 } },
+    turret: { hits: 190, arms: { reach: 23, volley: 2, lay: 2.2, wait: 8, reload: 7, power: 3, drilled: true }, speed: 2.4, turn: 30, look: IRON_LOOK.turret, scale: 1, stand: 3, wreck: { pieces: 4, gold: 130, blocks: 10 } },
   } as Record<IronKind, KindDef>,
   sight: 34,
   lose: 50,
   water: 36,
   cruise: 0.7,
-  withdraw: 0.35,
+  withdraw: 0.25,
   mend: 4,
   /** Shares of its hits taken at which a mast is shot away, and the pace each costs (less than a sailing ship's: it steams). */
   masts: [0.45, 0.75],
@@ -69,8 +70,15 @@ export const FLEET = {
   arrive: 10,
   room: 1.2,
   station: 3,
-  fan: [0, -34, 34, 64],
-  formation: [[-6, -7], [6, -7], [0, -15]] as readonly (readonly [number, number])[],
+  /**
+   * Its ships' stations in a fight: degrees round her from the line toward its first ship, by slot. (Fighting 29) The line
+   * holds her in front while the next two sail wide round her flanks, one a side: whichever way she turns, one of them
+   * has its side to her.
+   */
+  fan: [0, -76, 76, 36, -36],
+  /** (Fighting 29) Seconds its mates turn on the ship of hers nearest one that limps away, so it gets clear. */
+  cover: 14,
+  formation: [[-6, -7], [6, -7], [0, -15], [-7, -20]] as readonly (readonly [number, number])[],
   /** The world's squadrons: a route of points (a loop), a berth (where it mends), ships by kind. */
   squadrons: [
     { id: 'walls', route: round(60, [200, 250, 300, 340, 20, 70, 120, 160]), berth: [CITY.x + 57, CITY.z + 2], ships: ['ironclad', 'turret', 'ironclad', 'turret'] },
@@ -100,6 +108,8 @@ export interface Squadron {
   called: { x: number; z: number; at: number } | null;
   /** In a fight now (not saved). */
   fight: boolean;
+  /** (Fighting 29) The ship of its own it covers as it limps away, till when (seconds of play). Not saved. */
+  cover?: { ship: string; till: number } | null;
 }
 
 export interface IronBag {
@@ -228,13 +238,14 @@ export default defineRules<IronBag, IronFleet>({
     const s = ctx.s;
     let told: IronTold[] = [];
     let claims: FoeClaim[] = [];
-    let mends = 0;
+    let mends = 0, mustered = -Infinity;
     let firstSeen = Object.values(bag.squadrons).length > 0 && Object.values(bag.ships).some((sh) => sh.taken > 0 || sh.sunk);
     const tell = (what: IronTold['what'], ship: string | null, squadron: string | null, x: number, z: number): void => {
       told.push({ what, at: s.played, ship, squadron, x, z });
     };
     const dims = { ironclad: hullOfIron('ironclad'), turret: hullOfIron('turret') };
     const ofHits = (sh: IronShip): number => FLEET.kinds[sh.kind].hits;
+    const all = (squadron: string): IronShip[] => Object.values(bag.ships).filter((sh) => sh.squadron === squadron);
     const afloat = (): [string, IronShip][] => Object.entries(bag.ships).filter(([, sh]) => !sh.sunk);
 
     const helm = helmsman<IronKind>(ctx, dims, FLEET.room, (id) => IRON_PREFIX + id);
@@ -286,31 +297,34 @@ export default defineRules<IronBag, IronFleet>({
       for (const o of ships) {
         const dd = Math.hypot(o.x - x, o.z - z);
         const h = hullLeft(ctx, o.craft);
-        const l = h ? h.of - h.hits : 1;
+        // (Fighting 29) Her ship staying in one place is everybody's mark before any other.
+        const l = (h ? h.of - h.hits : 1) - (liesStill(ctx, o.key) ? 1000 : 0);
         if (l < left - 1e-9 || (Math.abs(l - left) < 1e-9 && dd < d)) [best, left, d] = [o, l, dd];
       }
       return best;
     };
     const inWater = (p: Squadron, x: number, z: number): boolean => Math.hypot(x - p.water.x, z - p.water.z) <= p.water.r;
 
-    const fightStation = (id: string, sh: IronShip, target: SeenShip, centre: { x: number; z: number }, n: number, dt: number): void => {
+    const fightStation = (id: string, sh: IronShip, target: SeenShip, from: { x: number; z: number }, n: number, dt: number): void => {
       const k = FLEET.kinds[sh.kind];
       const stand = k.arms.reach - k.stand;
-      const base = headingOf(centre.x - target.x, centre.z - target.z);
-      const fan = FLEET.fan[Math.min(FLEET.fan.length - 1, n % FLEET.fan.length)]!;
+      const base = headingOf(from.x - target.x, from.z - target.z);
+      const fan = FLEET.fan[n % FLEET.fan.length]!;
       const [dx, dz] = directionOf(base + fan);
       const at = { x: target.x + dx * stand, z: target.z + dz * stand };
       const d = Math.hypot(at.x - sh.x, at.z - sh.z);
       const pace = paceOf(sh);
-      if (d > FLEET.station) {
-        steer(id, sh, headingOf(at.x - sh.x, at.z - sh.z), pace, dt);
+      // (Fighting 29) The first of the line never backs away: come in under its guns and it stands there, its side to her.
+      const stands = n === 0 && Math.hypot(target.x - sh.x, target.z - sh.z) <= stand + FLEET.station;
+      if (d > FLEET.station && !stands) {
+        steer(id, sh, aroundHer(sh, target, at, stand), pace, dt);
         return;
       }
       const b = headingOf(target.x - sh.x, target.z - sh.z);
       const a = (b + 90) % 360, c = (b + 270) % 360;
       const side = Math.abs(turnFrom(sh.heading, a)) <= Math.abs(turnFrom(sh.heading, c)) ? a : c;
       const off = Math.hypot(target.x - sh.x, target.z - sh.z) - stand;
-      const bend = Math.max(-30, Math.min(30, off * 15));
+      const bend = Math.max(stands ? 0 : -30, Math.min(30, off * 15));
       steer(id, sh, (side + Math.sign(turnFrom(side, b)) * bend + 360) % 360, pace * 0.4, dt);
     };
 
@@ -458,6 +472,9 @@ export default defineRules<IronBag, IronFleet>({
         const mendNow = mends >= FLEET.mend;
         if (mendNow) mends -= FLEET.mend;
         targets.clear();
+        // (Fighting 29) A squadron at peace is as strong as her fleet asks for: a turret ship more puts out of its berth.
+        const muster = t - mustered >= MUSTER.every ? moreFor(MUSTER.iron, strengthOf(ctx)) : 0;
+        if (t - mustered >= MUSTER.every) mustered = t;
         for (const [pid, p] of Object.entries(bag.squadrons)) {
           const mine = ships.filter(([, sh]) => sh.squadron === pid).sort((a, b) => a[1].slot - b[1].slot);
           if (!mine.length) continue;
@@ -484,8 +501,18 @@ export default defineRules<IronBag, IronFleet>({
             p.leg = best;
           }
           const centre = inLine.length ? { x: inLine.reduce((a, [, sh]) => a + sh.x, 0) / inLine.length, z: inLine.reduce((a, [, sh]) => a + sh.z, 0) / inLine.length } : mine[0]![1];
-          const target = p.fight ? weakest(near(FLEET.lose), centre.x, centre.z) : null;
+          // (Fighting 29) A ship of its own limping away is covered: their guns turn on the ship of hers nearest it.
+          const hurt = p.fight && p.cover && t < p.cover.till ? bag.ships[p.cover.ship] : undefined;
+          const target = !p.fight ? null : ((hurt && !hurt.sunk ? nearestTo(near(FLEET.lose), hurt) : null) ?? weakest(near(FLEET.lose), centre.x, centre.z));
           targets.set(pid, target?.key ?? null);
+          if (muster > 0 && !p.fight && FLEET.squadrons.some((q) => q.id === pid && all(pid).length < q.ships.length + muster) && all(pid).every((sh) => !sh.sunk) && !near(MUSTER.off).length) {
+            const slot = all(pid).length, out = openNear(p.berth.x, p.berth.z, 3);
+            if (out && !seen.some((o) => Math.hypot(o.x - out.x, o.z - out.z) < MUSTER.off)) {
+              const l = inLine[0]?.[1] ?? out;
+              bag.ships[`${pid}-${slot}`] = { kind: 'turret', squadron: pid, slot, x: out.x, z: out.z, heading: headingOf(l.x - out.x, l.z - out.z), taken: 0, sunk: false, mode: 'rejoin' };
+              changed = true;
+            }
+          }
           const lead = inLine[0];
           const cruise = Math.min(...inLine.map(([, sh]) => paceOf(sh))) * FLEET.cruise;
           let escort = 0;
@@ -493,6 +520,7 @@ export default defineRules<IronBag, IronFleet>({
             const of = ofHits(sh);
             if (sh.mode === 'line' && of - sh.taken <= of * FLEET.withdraw) {
               sh.mode = 'home';
+              p.cover = { ship: id, till: t + FLEET.cover };
               tell('withdraws', id, pid, sh.x, sh.z);
               changed = true;
             } else if (sh.mode === 'home' && Math.hypot(p.berth.x - sh.x, p.berth.z - sh.z) <= 4 + sh.slot * 4) {
@@ -528,7 +556,7 @@ export default defineRules<IronBag, IronFleet>({
               continue;
             }
             if (target) {
-              fightStation(id, sh, target, centre, escort++, dt);
+              fightStation(id, sh, target, lead![1], lead![0] === id ? 0 : ++escort, dt);
               continue;
             }
             if (lead && lead[0] !== id) {
