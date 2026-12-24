@@ -52,4 +52,9 @@ frames 0.3 s apart, a phone, and the storm from above after leaving the helm (st
 `src/render/shaders/page-ground.ts` (`seaWild`: the beaten water; compiled only into the Empire's sea). New: `src/render/rain-sheets.ts`,
 `src/render/sheet-rain.ts`, `src/render/shaders/sheets.ts`.
 
-CHECKS_PENDING
+**Checks**: types and lint clean; the storm's tests (new: `rough-sea/sheets.test.ts`), the shader variants, `free-graph`, and the
+words' two tests pass; the Free digest is `a3a8703f...`; `tools/starts.mjs`: Free, a new Empire, harbour-full and voyage all up at 60
+frames a second, no page errors. Nothing of the storm's save changed.
+
+**Not done**: the sound of the rain does not swell and fall with the sheets (it follows the storm as a whole). The phone was looked at,
+not timed. Built on `6adfb196c`; `lights/main` has moved since, and `src/render/index.ts` may need a look at the merge.
