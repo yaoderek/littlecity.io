@@ -10,9 +10,9 @@
 // never takes in a Dock already standing (her pier's would stop being a pier).
 // Once a yard stands, its next tier's squares are the rules' (`Yard.grow`): ./index.ts.
 
-import { YARD_PARTS, yardLayout, type YardPart } from '@/empire/lights/sea/yard';
+import { PART_OF, YARD_PARTS, yardLayout, type YardPart } from '@/empire/lights/sea/yard';
 
-export { YARD_PARTS, type YardPart };
+export { PART_OF, YARD_PARTS, type YardPart };
 
 export interface YardGround {
   /** Open water at the sea's level here. */
@@ -94,7 +94,7 @@ export function planYard(g: YardGround, from: { x: number; z: number }, reach = 
             if (score < bestScore) {
               bestScore = score;
               best = {
-                parts: { slip: { cols: l.slip, y: 0 }, shed: { cols: l.shed, y: shed }, long: { cols: l.long, y: 0 }, quay: { cols: l.quay, y: 0 }, loft: { cols: l.loft, y: loft } },
+                parts: { slip: { cols: l.slip, y: 0 }, shed: { cols: l.shed, y: shed }, long: { cols: l.long, y: 0 }, quay: { cols: l.quay, y: 0 }, loft: { cols: l.loft, y: loft }, works: { cols: [], y: 0 } },
                 dx,
                 dz,
               };

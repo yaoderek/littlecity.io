@@ -45,7 +45,7 @@ const GOLD: Target = { ui: '[data-ui="gold-open"]' };
 const BLOCKS: readonly Target[] = [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }];
 
 /** The piece each yard part is built of. */
-export const PART_PIECE: Readonly<Record<YardPart, 'dock' | 'house'>> = { slip: 'dock', shed: 'house', long: 'dock', quay: 'dock', loft: 'house' };
+export const PART_PIECE: Readonly<Record<YardPart, 'dock' | 'house'>> = { slip: 'dock', shed: 'house', long: 'dock', quay: 'dock', loft: 'house', works: 'house' };
 
 const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
 const ALMANAC: Target = { ui: '[data-ui="almanac-open"]' };
@@ -107,7 +107,11 @@ export const yardGrown = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yar
 export const yardTop = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yard.part === null;
 
 /** (Sea 28) What each part's step asks, in words: the slip's missing Dock, or the part grown onto the yard. */
-const YARD_ASK = { slip: 'yard.mend', shed: 'yard.grow-shed', long: 'yard.grow-long', quay: 'yard.grow-quay', loft: 'yard.grow-loft' } as const;
+const YARD_ASK = { slip: 'yard.mend', shed: 'yard.grow-shed', long: 'yard.grow-long', quay: 'yard.grow-quay', loft: 'yard.grow-loft', works: 'yard.grow-works' } as const;
+/** (Sea 40) The Iron City is hers and her yard is whole but for its iron works: that is asked for. */
+export const worksAsked = (f: Facts): boolean => f.yards > 0 && f.yard?.part === 'works';
+/** (Sea 40) Her yard has its iron works and she has no ironclad yet: she is to build one. */
+export const ironcladAsked = (f: Facts): boolean => (f.yard?.tier ?? 0) >= 6 && f.ironclad !== true;
 /**
  * (Sea 28) A yard step's note: its ask till the piece is in hand; in hand, the Blocks it is short, else that one click
  * on a pale square lays the whole part; nowhere beside the yard for it, that plainly.
@@ -348,6 +352,30 @@ export const HALF_HOUR: readonly Step[] = [
     text: (f) => yardSaid(f, 'yard.grow-shed'),
     point: yardPoint,
     look: yardLook,
+  },
+  {
+    // (Sea 40) The Iron City is hers: an iron works beside the yard, its squares pale on the ground.
+    id: 'yard-iron-works',
+    // (Late in the story: never counted as taught by an empire opened at chapter 4 or later.)
+    chapter: 9,
+    kind: 'do',
+    goal: true,
+    when: (f) => worksAsked(f) && !f.atHelm,
+    done: (f) => (f.yard?.tier ?? 0) >= 6,
+    text: (f) => yardSaid(f, 'yard.grow-works'),
+    point: yardPoint,
+    look: yardLook,
+  },
+  {
+    // (Sea 40) And in it, the ironclad: the yard pointed at (its card has her price in gold and Blocks).
+    id: 'yard-ironclad',
+    chapter: 9,
+    kind: 'do',
+    goal: true,
+    when: (f) => ironcladAsked(f) && !f.atHelm,
+    done: (f) => f.ironclad === true,
+    text: () => yardLines.line('yard.build-ironclad'),
+    point: () => [{ world: 'yard' }],
   },
   {
     // Out at sea: the nearest thing worth sailing to. Said ashore; the logbook keeps it.
