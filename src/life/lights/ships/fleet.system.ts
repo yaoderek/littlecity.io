@@ -53,6 +53,8 @@ import { CRUISE, EASE, Ply } from './ply';
 import { billowSails } from './billow';
 import { Dress, levelsOn, rigHull } from './dress';
 import { shipsOf, type ShipsShow } from './show';
+import { smokePuff, smokeSeen } from './funnel-smoke';
+import { IRON_LOOK, ironFunnels } from '@/parts/actors/ships/rig';
 import { berthWayIn, berthWayOut, harbourLies, LIE_GAP, pierOfHead, pierOfYard } from './harbour';
 import { laneClear, type Lie, type Pier } from '@/empire/lights/sea/berths';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
@@ -75,6 +77,9 @@ const FAR = 70;
 const STACK = 6;
 /** Seconds her gangplank takes to slide out (or in). */
 const PLANK_TIME = 0.8;
+/** (Sea 40) An ironclad's smoke: seconds between puffs from each funnel under way, and lying with her fires banked; a puff's biggest, its climb, its life. */
+const FUNNEL = { way: 0.75, lying: 3.2, size: 1.05, rise: 1.9, life: 3.8 } as const;
+let funnels: ReturnType<typeof ironFunnels> | null = null;
 
 export interface Pose {
   x: number;
@@ -104,6 +109,9 @@ interface Drawn {
   lastX: number;
   lastZ: number;
   wake: number;
+  /** (Sea 40) An ironclad's funnels: seconds to the next puff, how many so far. */
+  smoke: number;
+  puffs: number;
   speed: number;
   swell: Swell;
   /** Where she lies idle, and where (`yard`'s slot, or the quay's). */
@@ -401,7 +409,7 @@ function newDrawn(st: State, id: number, kind: ShipKind): Drawn {
   const body = (a?.body as ShipBody | null) ?? new ShipBody(st.stage, dr.hull, lookOf(id), HIDDEN, 0, { style: EMPIRE_STYLE.hers });
   const d: Drawn = {
     id, kind, scale: dr.scale, body,
-    x: a?.x ?? 0, z: a?.z ?? 0, yaw: a?.yaw ?? 0, lastX: a?.x ?? 0, lastZ: a?.z ?? 0, wake: 0, speed: 0,
+    x: a?.x ?? 0, z: a?.z ?? 0, yaw: a?.yaw ?? 0, lastX: a?.x ?? 0, lastZ: a?.z ?? 0, wake: 0, smoke: 0, puffs: 0, speed: 0,
     swell: { heave: 0, roll: 0, pitch: 0 },
     moor: null, at: 'yard', slot: 0, glide: a ? { from: { x: a.x, z: a.z, yaw: a.yaw }, t: 0 } : null, berth: null, way: null, out: null, inLane: false,
     ply: null, route: null, join: null, town: null, from: HOME, guards: null, robbed: false, quay: null, retry: 0,
@@ -920,11 +928,25 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     d.wake += moved;
     if (d.wake >= 1.2 * capFor(1, 2, 2)) {
       d.wake = 0;
-      wakeRing(st.stage, d.x - sin * 2 * d.scale, d.z - cos * 2 * d.scale, 0.4 + way * 0.3, 2.8 + way, 2.4);
+      // (Sea 40) The ironclad's from her counter, broader.
+      const back = d.kind === 'ironclad' ? 3.6 : 2, wide = d.kind === 'ironclad' ? 1.4 : 1;
+      wakeRing(st.stage, d.x - sin * back * d.scale, d.z - cos * back * d.scale, (0.4 + way * 0.3) * wide, (2.8 + way) * wide, 2.4);
     }
   }
+  if (d.kind === 'ironclad' && sk === 0) stepFunnels(st, d, dt, lying, w);
   stepDeck(st, d);
   stepCrew(st, d, dt);
+}
+
+/** (Sea 40) Smoke from her ironclad's two funnels in turn: a line of it astern under way, a wisp at her berth. */
+function stepFunnels(st: State, d: Drawn, dt: number, lying: boolean, wind: { dirX: number; dirZ: number; strength: number }): void {
+  d.smoke -= dt;
+  if (d.smoke > 0) return;
+  d.smoke = (lying ? FUNNEL.lying : FUNNEL.way) / 2;
+  if (!smokeSeen(d.x, d.z)) return;
+  funnels ??= ironFunnels(IRON_LOOK.ironclad, 'ironclad');
+  const p = onHull(d, funnels[d.puffs % funnels.length]!);
+  smokePuff(st.stage, p.x, p.y, p.z, wind, d.puffs++, FUNNEL.size * (lying ? 0.6 : 1), FUNNEL.rise, FUNNEL.life);
 }
 
 function angleTo(from: number, to: number): number {

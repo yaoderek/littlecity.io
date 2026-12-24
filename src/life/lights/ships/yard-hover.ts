@@ -14,6 +14,7 @@
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Yard } from '@/empire/lights-api';
+import { PART_OF } from '@/empire/lights/sea/yard';
 import { t } from '@/i18n';
 import type { V3 } from '../taps';
 import { outline, type Pt } from '../sea/tag-spots';
@@ -39,9 +40,9 @@ const ROOF = 0.75;
 export function yardBoxes(y: Pick<Yard, 'pieces'>): Box3[] {
   const out: Box3[] = [];
   for (const p of y.pieces ?? []) {
-    const house = p.kind === 'shed' || p.kind === 'loft';
+    const house = PART_OF[p.kind].piece === 'house';
     const y0 = house ? p.y * CELL_H : 0;
-    const y1 = house ? (p.y + (p.kind === 'loft' ? 2 : 1)) * CELL_H + ROOF : p.kind === 'slip' ? SEA_Y + SLIP_ROOM : CELL_H;
+    const y1 = house ? (p.y + PART_OF[p.kind].storeys) * CELL_H + ROOF : p.kind === 'slip' ? SEA_Y + SLIP_ROOM : CELL_H;
     for (const c of p.cols) out.push({ x0: c.x, y0, z0: c.z, x1: c.x + 1, y1, z1: c.z + 1 });
   }
   return out;
@@ -72,7 +73,7 @@ export function rayBox(o: V3, d: V3, b: Box3): number | null {
 export function onNextPart(y: Pick<Yard, 'grow'>, o: V3, d: V3): boolean {
   const g = y.grow;
   if (!g || !g.cols.length || !(d.y < -1e-6)) return false;
-  const top = g.part === 'shed' || g.part === 'loft' ? g.y * CELL_H : SEA_Y;
+  const top = PART_OF[g.part].piece === 'house' ? g.y * CELL_H : SEA_Y;
   const k = (top - o.y) / d.y;
   if (!(k > 0)) return false;
   const x = o.x + d.x * k, z = o.z + d.z * k;
@@ -104,7 +105,7 @@ export function yardOnScreen(y: Pick<Yard, 'pieces'>, toScreen: (p: [number, num
   const shapes: Pt[][] = [];
   let top: Pt | null = null;
   for (const p of pieces) {
-    const house = p.kind === 'shed' || p.kind === 'loft';
+    const house = PART_OF[p.kind].piece === 'house';
     // (The glow lies on what stands: the Docks' decks and the houses whole, not the air over the slip.)
     const boxes = yardBoxes({ pieces: [p] }).map((b) => (p.kind === 'slip' ? { ...b, y1: CELL_H } : b));
     const pts: Pt[] = [];
