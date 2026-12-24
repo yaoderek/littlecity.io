@@ -33,6 +33,7 @@ import { DIRS } from '@/resolve/facts/lib';
 import { shelteredWater } from '@/resolve/facts/sheltered-water.fact';
 import type { CellPos } from '@/resolve/plan';
 import { DRESSING } from '@/style/dressing';
+import { steepRock } from '@/terrain/steep';
 import { landUse } from '../urban/land-use.fact';
 import { townEdge } from '../urban/town-edge.fact';
 import { clearways, edgePos, POSITIONS } from './clearways.fact';
@@ -105,7 +106,8 @@ export default defineRule<Wild>({
         const c = key(x, h, z);
         if (!bare(c)) continue;
         const cliffs = DIRS.filter((d) => heightAt(facts, x + DIR4[d]![0], z + DIR4[d]![1]) - h >= 2);
-        if (cliffs.length && lucky(seed, RULE, c, 'boulder', DRESSING.boulder)) {
+        // (World 17b) Not on the Empire's slanted rock.
+        if (cliffs.length && !steepRock(t, x, z) && lucky(seed, RULE, c, 'boulder', DRESSING.boulder)) {
           const d = cliffs[choose(seed, RULE, c, 'boulder-side', cliffs.length)]!;
           const pos = edgePos(d);
           if (clear.free(c, pos)) out.push({ anchor: c, key: 'boulder', data: { kind: 'boulder', pos, size: (choose(seed, RULE, c, 'boulder-size', 100) + 1) / 100 } });
