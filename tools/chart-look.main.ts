@@ -15,6 +15,8 @@ export interface LookOptions {
   /** Pixels a column in the picture (the painter's own scale, mapScale, boxed down). */
   px: number;
   stats: boolean;
+  /** (World 17) Which land: 5 (a new Empire's) or 4 (landing 7's). */
+  land?: 4 | 5;
   /** (World 15) Rings this many columns round home's fire (none: no ring), and home marked. */
   rings?: number[];
   log(line: string): void;
@@ -137,7 +139,7 @@ function stats(height: Uint8Array, size: number, pieces: [number, number, string
 /** The geography alone (no world, no pieces), a pixel a column, in a few seconds: for shaping the chains. */
 export function quick(o: LookOptions): { width: number; height: number; rgb: Uint8Array } {
   const t0 = Date.now();
-  const g = make();
+  const g = make(undefined, o.land);
   o.log(`geography ${Date.now() - t0} ms`);
   const size = g.size, rgb = new Uint8Array(size * size * 3);
   const mix = (a: number[], b: number[], t: number): number[] => a.map((v, i) => v + (b[i]! - v) * t);
@@ -193,6 +195,15 @@ export function quick(o: LookOptions): { width: number; height: number; rgb: Uin
         else if (d === 4) dot(t.x + dx, t.z + dz, [255, 255, 255]);
       }
   }
-  if (o.stats) stats(g.height, size, [], o.log);
+  if (o.stats) {
+    stats(g.height, size, [], o.log);
+    // The cliff faces (a face a level, each side of a column): what the ground costs to draw.
+    let faces = 0, high = 0;
+    for (let k = size; k < size * size; k++) {
+      faces += Math.abs(g.height[k]! - g.height[k - 1]!) + Math.abs(g.height[k]! - g.height[k - size]!);
+      if (g.height[k]! >= 12) high++;
+    }
+    o.log(`cliff faces ${faces}, columns 12 or higher ${high}`);
+  }
   return { width: size, height: size, rgb };
 }

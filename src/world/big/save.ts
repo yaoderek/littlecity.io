@@ -21,9 +21,16 @@ import { EDGE_KINDS, FLOOR_KINDS, PALETTE_SIZE, type EdgeKind, type FloorKind, t
 import { SIZE_X, SIZE_Z, type CellKey, type EdgeKey } from '@/core/grid';
 import type { Block, Rot, World } from '@/core/world';
 import { CHART_SIZE_4, NEAR_SIZE } from './chart';
+import { RIDGE_TOP } from './geography/ridges';
 
-/** This code writes records of this version; it reads every version up to it. */
-export const RECORD_VERSION = 1;
+/** This code reads records of every version up to this one. */
+export const RECORD_VERSION = 2;
+/**
+ * (World 17) The version a record is written as: 2 for an Empire of landing 8 on, whose number a build before it reads as
+ * landing 1 (it would lay her town on another world's ground and save it so); at 2 that build leaves it untouched. An
+ * older Empire is written as it always was.
+ */
+const versionOf = (state: Record<string, unknown>): number => (typeof state.landing === 'number' && state.landing >= 8 ? 2 : 1);
 
 export interface EmpireRecord {
   v: number;
@@ -51,7 +58,7 @@ export interface EmpireRecord {
 
 export function toRecord(id: string, w: World, size: number, seen: Uint8Array, state: Record<string, unknown>, now: number, ground: [number, number, number][] = []): EmpireRecord {
   return {
-    v: RECORD_VERSION,
+    v: versionOf(state),
     id,
     seed: w.seed,
     size,
@@ -114,7 +121,7 @@ export function readRecord(r: unknown): ReadResult {
     const land = new Map<number, number>();
     for (const l of Array.isArray(rec.land) ? rec.land : []) {
       const [i, h] = Array.isArray(l) ? l : [];
-      if (isInt(i) && i >= 0 && i < was * was && isInt(h) && h >= 0 && h <= 16) land.set(moved(i), h);
+      if (isInt(i) && i >= 0 && i < was * was && isInt(h) && h >= 0 && h <= RIDGE_TOP) land.set(moved(i), h);
       else dropped++;
     }
     const n = SIZE_X * SIZE_Z;
@@ -131,7 +138,7 @@ export function readRecord(r: unknown): ReadResult {
     const ground: [number, number, number][] = [];
     for (const g of Array.isArray(rec.ground) ? rec.ground : []) {
       const [i, h, m] = Array.isArray(g) ? g : [];
-      if (isInt(i) && i >= 0 && i < was * was && isInt(h) && h >= 0 && h <= 16 && isInt(m) && m >= 0 && m < 8) ground.push([moved(i), h, m]);
+      if (isInt(i) && i >= 0 && i < was * was && isInt(h) && h >= 0 && h <= RIDGE_TOP && isInt(m) && m >= 0 && m < 8) ground.push([moved(i), h, m]);
       else dropped++;
     }
     const nextSeq = isInt(rec.nextSeq) && rec.nextSeq > top ? rec.nextSeq : top + 1;

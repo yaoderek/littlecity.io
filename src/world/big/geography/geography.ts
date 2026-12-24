@@ -18,8 +18,10 @@
 //   the valleys   lines of a noise's zero, cut down into the ground (deeper the higher it is): where a valley reaches
 //                 the coast it drowns, a ria's inlet or, in the high ranges, a fjord;
 //   the names     every named peak (./chains.ts PEAKS) is raised a little, every pass lowered;
+//   the ridges    (World 17) last of all, a new Empire's high ranges are raised anew as sharp ridge lines, no coast
+//                 or water moved (./ridges.ts); an Empire begun before keeps the land as it was (`Land`);
 //   the places    each region's place (ANCHORS) is given a coast: low ground behind it, open water before it.
-// The height of a column is its elevation rounded up, 1 to TOP; its ground follows its range's (green, sand, rock,
+// The height of a column is its elevation rounded up, 1 to TOP (RIDGE_TOP with the ridges); its ground follows its range's (green, sand, rock,
 // crag, meadow), its height and how steep it is (bare rock on the high and steep ground). The water's depth is the
 // SHELF (0 the deep, 255 at the surface): the map and the sea draw it in bands.
 //
@@ -45,9 +47,15 @@
 import { ARRANGE, arranged, BLOCK, CHART_SIZE, designed, EDGE, NEAR_AT, NEAR_SIZE, SLOTS, slotBox } from '../chart';
 import { TOWERS } from '../towers';
 import { DESIGN, type Design, type Ground, type Karst, type Range } from './chains';
+import { raiseRidges, RIDGE_TOP } from './ridges';
 
-/** Raise when the land this makes changes: ../relay.ts `outerHash` folds it in, and kept Empires' outer sea is laid anew. */
-export const GEOGRAPHY_VERSION = 4;
+/**
+ * Which land is made: 4, the land of every Empire begun on landing 7 (its mountains broad domes of steps); 5 (World 17),
+ * a new Empire's: the same coasts, rivers and water to the column, the mountains raised anew with sharp ridges
+ * (./ridges.ts). An Empire keeps the land it was begun on for good (../empire-world.ts `landOf` its landing), so 4 is
+ * never changed again: to change the land, add a version and a landing with it. ../relay.ts `outerHash` folds it in.
+ */
+export type Land = 4 | 5;
 
 /** No land within this of a block line. */
 export const LANE = 10;
@@ -193,24 +201,25 @@ const KINDS: Record<Ground | 'karst', Kind> = {
   meadow: { rock: 10, steep: 6, trees: 0.1 },
 };
 
-let kept: Geography | null = null;
+const kept = new Map<Land, Geography>();
 
-/** The chart's geography (see the header): made once a page. */
-export function geography(): Geography {
-  kept ??= make(DESIGN);
-  return kept;
+/** The chart's geography (see the header), a land of it: made once a page. */
+export function geography(land: Land = 5): Geography {
+  let g = kept.get(land);
+  if (!g) kept.set(land, (g = make(DESIGN, land)));
+  return g;
 }
 
 /**
  * (Platform 17) The chart's geography made elsewhere, the same code on the same design (a worker: ./soon.ts), kept
  * as if made here.
  */
-export function keepGeography(g: Geography): void {
-  kept ??= g;
+export function keepGeography(g: Geography, land: Land): void {
+  if (!kept.has(land)) kept.set(land, g);
 }
 
 /** The geography a design makes (the chart's: `geography()`). */
-export function make(design: Design = DESIGN): Geography {
+export function make(design: Design = DESIGN, land: Land = 5): Geography {
   const size = CHART_SIZE,
     N = size * size;
   const ranges = design.ranges;
@@ -401,8 +410,24 @@ export function make(design: Design = DESIGN): Geography {
     const [cx, cz] = arranged(x, z);
     return Math.min(cx, cz, size - 1 - cx, size - 1 - cz);
   };
+  // (World 17) Where keepOut can do nothing at all, squares of 16 columns at a time: no lookout within its 20 columns, no
+  // wonder within its 40, no block line or chart edge within the farthest any noise carries the drowning (LANE + 29).
+  const QC = 16, qn = size / QC;
+  const quiet = new Uint8Array(qn * qn).fill(1);
+  const wake = (x0: number, z0: number, x1: number, z1: number, r: number): void => {
+    for (let j = Math.max(0, Math.floor((z0 - r) / QC)); j <= Math.min(qn - 1, Math.floor((z1 + r) / QC)); j++)
+      for (let i = Math.max(0, Math.floor((x0 - r) / QC)); i <= Math.min(qn - 1, Math.floor((x1 + r) / QC)); i++) quiet[i + j * qn] = 0;
+  };
+  for (const w of towers) wake(w.x, w.z, w.x, w.z, 20);
+  for (const [x0, z0, x1, z1] of boxes) wake(x0, z0, x1, z1, 44);
+  for (let j = 0; j < qn; j++)
+    for (let i = 0; i < qn; i++) {
+      const lx = (i * QC) % BLOCK, lz = (j * QC) % BLOCK;
+      if (Math.min(lx, lz, BLOCK - QC - lx, BLOCK - QC - lz) < 40) quiet[i + j * qn] = 0;
+    }
   /** What a land column of elevation `e` becomes at (x, z), drowned for what must stay water. */
   const keepOut = (x: number, z: number, e: number): number => {
+    if (quiet[(x >> 4) + (z >> 4) * qn]) return e;
     const lx = Math.min(x % BLOCK, BLOCK - 1 - (x % BLOCK)),
       lz = Math.min(z % BLOCK, BLOCK - 1 - (z % BLOCK));
     const edge = edgeOf(x, z);
@@ -456,6 +481,7 @@ export function make(design: Design = DESIGN): Geography {
   };
   const hardOut = (x: number, z: number): boolean => {
     if (inNearD(x, z)) return true;
+    if (quiet[(x >> 4) + (z >> 4) * qn]) return false;
     const lx = Math.min(x % BLOCK, BLOCK - 1 - (x % BLOCK)),
       lz = Math.min(z % BLOCK, BLOCK - 1 - (z % BLOCK));
     if (Math.min(lx, lz) < LANE || edgeOf(x, z) < EDGE) return true;
@@ -533,6 +559,18 @@ export function make(design: Design = DESIGN): Geography {
   }
   const river = rivers(inland, E, size, (x, z) => at(vline, x, z), (x, z) => at(vbase, x, z), [...design.anchors, ...towers.map((t) => ({ x: t.x, z: t.z, r: 4 }))]);
   tidy(inland, size, river);
+  if (land >= 5) {
+    raiseRidges({
+      design, land: inland, river, karst: karst.at, spineOf, towers, h2, noise,
+      drift: (x, z) => {
+        const cx = Math.min(size - 1, Math.max(0, x)), cz = Math.min(size - 1, Math.max(0, z));
+        return [at(qx, cx, cz) + x - cx, at(qz, cx, cz) + z - cz];
+      },
+      crestAt: (x, z) => crest[Math.round(x / G) + Math.round(z / G) * gw]!,
+    });
+    // (The ground's steepness is read from these below; the water's depths stay as they were.)
+    for (let k = 0; k < N; k++) if (inland[k]! > 0) E[k] = inland[k]!;
+  }
 
   const height = new Uint8Array(N),
     material = new Uint8Array(N),
@@ -564,7 +602,7 @@ export function make(design: Design = DESIGN): Geography {
         if (river[k]) material[k] = MAT_RIVER;
         continue;
       }
-      const hgt = Math.max(1, Math.min(TOP, Math.ceil(d)));
+      const hgt = Math.max(1, Math.min(land >= 5 ? RIDGE_TOP : TOP, Math.ceil(d)));
       height[k] = hgt;
       shelf[k] = 255;
       const gi = Math.min(gw - 1, Math.round(x / G)) + Math.min(gw - 1, Math.round(z / G)) * gw;
@@ -582,7 +620,8 @@ export function make(design: Design = DESIGN): Geography {
       else if (ground === 'sand') m = hgt >= 2 && patch > 0.05 && !beach(x, z) ? GRASS : SAND;
       else if (hgt >= kind.rock + patch * 2 || (hgt >= kind.steep && slope > 0.9 - patch * 0.3)) m = ROCK;
       else if (hgt === 1 && slope < 0.6 && beach(x, z) && fbm(x / 26, z / 26, 59, 2) > -0.15) m = SAND;
-      else if ((ground === 'crag' || ground === 'red' || ground === 'rock') && patch > 0.15) m = ROCK;
+      // (World 17) Between the ridges the valleys are green.
+      else if ((ground === 'crag' || ground === 'red' || ground === 'rock') && patch > (land >= 5 && slope < 0.7 ? 0.4 : 0.15)) m = ROCK;
       material[k] = m;
       const want = (r?.trees ?? kind.trees) * (ground === 'green' || ground === 'meadow' ? groves(x, z) * 1.6 : 1) * (1 - sm(7, 11, hgt));
       if (m === GRASS && hgt >= (ground === 'green' ? 2 : 1) && (slope < 1.1 || ground === 'karst') && d > 1.2 && h2(x, z, 97) < want) trees.push(k);

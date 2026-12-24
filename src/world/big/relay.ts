@@ -32,10 +32,9 @@ import { worldsSeq } from './save';
 import { wonderOf, wonderVersion } from './wonders';
 import { placeVersions } from './places';
 import { REGIONS } from './regions';
-import { GEOGRAPHY_VERSION } from './geography/geography';
 import { DESIGN } from './geography/chains';
 import { TOWERS_DESIGN } from './towers';
-import type { EmpireWorld } from './empire-world';
+import { landOf, type EmpireWorld } from './empire-world';
 
 /** [column index, height, material] under a piece of hers beyond the near sea. */
 export type Ground = [number, number, number];
@@ -48,13 +47,17 @@ export type Ground = [number, number, number];
 const BEFORE: readonly Readonly<Record<string, number>>[] = [{ cathedral: 1 }];
 
 /** The wonders built otherwise in a save of this outer sea, all else being as today; null: more has changed than that. */
-export function onlyRecipes(outer: unknown): readonly string[] | null {
-  const was = BEFORE.find((b) => outerHash(b) === outer);
+export function onlyRecipes(outer: unknown, landing: number): readonly string[] | null {
+  const was = BEFORE.find((b) => outerHash(landing, b) === outer);
   return was ? Object.keys(was) : null;
 }
 
-/** Today's outer sea, as a number: a kept Empire's saved one differing means its outer sea is laid anew. `was`: with these recipe versions. */
-export function outerHash(was: Readonly<Record<string, number>> = {}): number {
+/**
+ * Today's outer sea for an Empire of this landing, as a number: a kept Empire's saved one differing means its outer sea is
+ * laid anew. (World 17) Each landing keeps its own land, so new mountains for new Empires never lay a kept one's sea
+ * anew. `was`: with these recipe versions.
+ */
+export function outerHash(landing: number, was: Readonly<Record<string, number>> = {}): number {
   let h = hash(CHART_SIZE, 'outer', SLOTS.length);
   for (const s of SLOTS) h = hash(h, s.id, s.x, s.z, s.across, s.guarded ? 1 : 0, was[s.id] ?? wonderVersion(s.id));
   // (World 07) The regions' tables and every place recipe's version: a new or moved place lays the outer sea anew.
@@ -67,7 +70,7 @@ export function outerHash(was: Readonly<Record<string, number>> = {}): number {
   }
   for (const [k, v] of kinds) h = hash(h, 'kind', k, v);
   // (World 09, 10) The land and the water: the generator's version and the whole design.
-  h = hash(h, 'geography', GEOGRAPHY_VERSION, DESIGN.ranges.length);
+  h = hash(h, 'geography', landOf(landing), DESIGN.ranges.length);
   h = hash(h, JSON.stringify(DESIGN));
   // (World 11) The lookout towers.
   h = hash(h, 'towers', JSON.stringify(TOWERS_DESIGN));
@@ -143,7 +146,7 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   const { baseSeq, laid } = mineOf(empire);
   const isHers = (seq: number): boolean => baseSeq !== null && !worldsSeq(seq, baseSeq, laid);
   const w = read.world;
-  const recipes = onlyRecipes(state.outer);
+  const recipes = onlyRecipes(state.outer, shape);
 
   // 1, 2. The near sea as saved; beyond it, her pieces only.
   const blocks = new Map<CellKey, Block>();
