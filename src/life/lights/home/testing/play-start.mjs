@@ -98,7 +98,7 @@ try {
     if (/anywhere/.test(s.note ?? '') && s.held === 'stall') { await click([860 + stuck * 25, 330 + stuck * 15]); continue; }
     if (s.hammer && /Mend your boat/.test(s.note ?? '') && !/to go/.test(s.note)) { await click(s.hammer); continue; }
     // A thing of the town's pointed at (a tree, the yard, her boat): the arrow stands over it, or the hand beside it.
-    if (/tree|shipyard and build|helm|Set sail/i.test(s.note ?? '') && (s.point || s.hand)) {
+    if (/tree|shipyard and build|Build a ship|helm|Set sail/i.test(s.note ?? '') && (s.point || s.hand)) {
       const p = s.point ?? [s.hand[0] + s.hand[2] * 0.3, s.hand[1]];
       await click([p[0] + [0, -8, 8, 0][stuck % 4], p[1] + 14 + (stuck % 9) * 9]);
       continue;

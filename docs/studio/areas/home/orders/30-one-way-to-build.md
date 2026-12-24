@@ -114,10 +114,35 @@ Sea fort, the yard saying "3 more: shipyard level 4, Frigate", two brickworks be
 - **The bar**, fifteen Buildings at its fullest, fits whole at 1440 and at 1280 × 720, no name cut; on a phone it scrolls under a finger, and a picked piece's name and use stand
   over it. The pieces already come as the town grows. (`home/testing/bar.mjs`)
 
+### Played on to the first lighthouse and the first harbour building (2026-12-24)
+Seed 7, by the bar, the mouse and the helm's keys, no clock hurried, one straight run (`home/testing/play-start.mjs --save`, then
+`play-on.mjs`; pictures in `.context/home-30c/`). No page errors.
+
+| Step | Took |
+|---|---|
+| New game to the shipyard standing | 284 s (151 s of it waiting for the boat's 150 gold) |
+| Waiting for the first ship's 150 gold | about 115 s |
+| The ship built and launched; her helm taken | 20 s; 5 s |
+| The yard grown to level 2 | 9 s |
+| Sailed to Firstlight, past Haverstock | 62 s |
+| Firstlight lit, its film seen | 9 s |
+| The Market post, its 200 gold waited for | 140 s |
+
+Mended:
+- **A Dock held by a Boatyard says what it makes**, in the words and place of the shipyard's: "4 more: Boatyard level 4, Salvage barge, Fire ship".
+- **The first ship launched, the guide says "Your ship is launched! Click her to take the helm."**, its arrow over her; "Grow your shipyard" after it.
+  The line at the bottom that said the same is put away meanwhile (E takes her helm still).
+- **At the helm nothing showed which way the lighthouse lay.** The chart holds the next one to light on its rim, ringed in gold, the way it lies,
+  then at its place; its line says "Follow its mark on the chart, press E."
+- "Build a ship" was asked for two minutes with too little gold for any: it says what one costs and how much is to go, as the boat's mend does.
+- "Light the lighthouse" was ticked as the ship launched, sailed nowhere. "That needs 1 more Blocks" is "1 more Block".
+
+Prices, none changed: the boat (150), the ship (150) and the Market post (200) are each a wait of two minutes or more at 0.8 gold a second,
+and the guide asks for nothing in between that raises that rate (the player here built nothing it was not asked for). The post feels dearest, since it adds no income. Selling some of the 24 Blocks left after
+Firstlight pays about 100 for ten, but only on the post's own card, so they cannot help to buy it.
+
 ### Not done
 - The new translations have not been read by a native speaker.
-- A Dock held by a Boatyard does not say what it makes, as it does by a shipyard: only the Boatyard's card tells it.
-- Once the first ship is ordered the note goes on to "Grow your shipyard": the helm was learnt with the first boat, so nothing says to take hers.
 - Prices of the four harbour buildings and the raising of the tower (300, free before) are mine: for Derek to feel.
 
 ### Shared files changed

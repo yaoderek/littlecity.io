@@ -29,6 +29,7 @@
 //
 // Read from the facts alone (./steps.ts `Facts`), like every step; no clock. Owner: Slice.
 
+import { SHIPS } from '@/empire/lights/sea/tuning';
 import halfLines from './half-hour.lines';
 import yardLines from '../yard.lines';
 import sailLines from './setsail.lines';
@@ -330,7 +331,8 @@ export const HALF_HOUR: readonly Step[] = [
     goal: true,
     when: (f) => f.yards > 0 && f.ships === 0 && !f.atHelm && (f.yard?.tier ?? 1) > 0,
     done: (f) => f.ships > 0,
-    text: () => halfLines.line('half.ship'),
+    // (Home 30: two minutes of "build a ship" with none she could pay for: what the least of them costs, and how much is still to come.)
+    text: (f) => (f.gold >= SHIPS.skiff.price ? halfLines.line('half.ship') : halfLines.line('half.ship-short', { gold: SHIPS.skiff.price, short: Math.ceil(SHIPS.skiff.price - f.gold) })),
     point: () => [{ world: 'yard' }],
   },
   {

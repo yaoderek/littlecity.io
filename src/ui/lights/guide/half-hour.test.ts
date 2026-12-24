@@ -124,6 +124,9 @@ describe('the first half hour, one step at a time', () => {
   test('a yard: build a ship; a ship: take the helm; then grow the yard; then out to the nearest thing in the mist', () => {
     const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(true, true), seen: new Set(['sailed'] as const) };
     expect(said({ ...base, yards: 1, ships: 0, yard: { part: 'shed', short: 0 } })).toBe('yard-ship');
+    const ship = STEPS.find((s) => s.id === 'yard-ship')!;
+    expect(ship.text(factsAt({ ...base, yards: 1, gold: 149.5 }))).toBe('half.ship-short');
+    expect(ship.text(factsAt({ ...base, yards: 1, gold: 150 }))).toBe('half.ship');
     expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
     // (Sea 34) Her ship still on the slip: not "Take the helm" yet (it pointed at the first boat); once she is afloat.
     expect(said({ ...base, yards: 1, ships: 1, afloat: 0, yard: { part: 'shed', short: 0 } })).not.toBe('fleet-helm');
