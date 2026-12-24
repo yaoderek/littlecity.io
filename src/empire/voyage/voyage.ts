@@ -288,6 +288,8 @@ export interface Voyage {
   step(dt: number, wind: SeaWind): void;
   snapshot(): VoyageSaved;
   solid: Solid;
+  /** (Sea 42) The columns of the shortest way over the water her smallest ship can sail from `a` to `b` (./sea-way.ts), or null: none. */
+  way(a: { x: number; z: number }, b: { x: number; z: number }): { x: number; z: number }[] | null;
   /**
    * (Sea 14) Every craft on the water now but the one at the helm (or last at it), each as its rectangle as drawn:
    * the host's (`VoyageHost.hulls`: foes afloat, prizes, her ships as her fleet draws them, a trader's cog, a raft).
@@ -658,6 +660,22 @@ export function createVoyage(host: VoyageHost): Voyage {
       way.push({ x: (last % size) + 0.5, z: Math.floor(last / size) + 0.5 });
       return;
     }
+  };
+  /** (Sea 42) A way between two waters for her smallest ship: begun and ended at the nearest water with room round it. */
+  const wayBetween = (from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number }[] | null => {
+    const roomy = (x: number, z: number, clear: number): boolean => {
+      for (let b = 1 - clear; b < clear; b++) for (let a = 1 - clear; a < clear; a++) if (x + a < EDGE || z + b < EDGE || x + a >= size - EDGE || z + b >= size - EDGE || mask[x + a + (z + b) * size]) return false;
+      return true;
+    };
+    for (const clear of [3, 2]) {
+      let start = -1, best = Infinity;
+      const fx = Math.floor(from.x), fz = Math.floor(from.z);
+      for (let b = -5; b <= 5; b++)
+        for (let a = -5; a <= 5; a++) if (a * a + b * b < best && roomy(fx + a, fz + b, clear)) [best, start] = [a * a + b * b, fx + a + (fz + b) * size];
+      const p = start < 0 ? null : seaWay(size, mask, clear, start, { x: to.x, z: to.z, reach: 2.5 }, (i) => edgeAt((i % size) + 0.5, Math.floor(i / size) + 0.5) >= 1);
+      if (p) return [{ x: from.x, z: from.z }, ...p.map((i) => ({ x: (i % size) + 0.5, z: Math.floor(i / size) + 0.5 })), { x: to.x, z: to.z }];
+    }
+    return null;
   };
   /** Afloat beside where the wreck lay: the nearest place her hull fits. */
   const floatSpot = (): { x: number; z: number; heading: number } => {
@@ -1205,6 +1223,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       emit('lit', { id: f.id, light });
       return null;
     },
+    way: wayBetween,
     world(atSea) {
       // (Platform 33) The very same list (./solid.ts seaBuilt): nothing on the water changed, nor the land.
       if (atSea !== toldSea) {

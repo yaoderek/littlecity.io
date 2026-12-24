@@ -1,0 +1,8 @@
+// The wonders that give something, one row each from its own folder (Fighting 31). Owner: Fighting. Pure.
+import colossus from './colossus/gift';
+import cathedral from './cathedral/gift';
+import floatingIsles from './floating-isles/gift';
+import worldTree from './world-tree/gift';
+import type { WonderGift } from './gift';
+
+export const WONDER_GIFTS: readonly WonderGift[] = [worldTree, cathedral, floatingIsles, colossus];

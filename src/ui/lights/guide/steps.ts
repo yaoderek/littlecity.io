@@ -26,7 +26,7 @@ import start from './start.lines';
 /** (Home 06a4) `plot`: she has tapped the pencilled plot, or built, while the afternoon's invitation was up. */
 /** (Slice 04) `dock`: she has clicked her dock. */
 /** (Slice 04b) `almanac`: she has opened the Almanac; `almanac-more`: opened it with an orchard standing; `mend`: the mend asked for (its mission or the hammer clicked). */
-export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'asks' | 'helm' | 'relit' | 'traded' | 'raidBurnt' | 'plot' | 'dock' | 'almanac' | 'almanac-more' | 'mend' | 'sailed';
+export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'asks' | 'helm' | 'relit' | 'traded' | 'plot' | 'dock' | 'almanac' | 'almanac-more' | 'mend' | 'sailed';
 
 /** What the steps read: the rules' numbers and what is on the screen, gathered a few times a second. */
 export interface Facts {
@@ -123,8 +123,6 @@ export interface Facts {
   lit?: ReadonlySet<number>;
   /** (Neighbours 09) Her Cannons standing. Absent: not counted. */
   cannons?: number;
-  /** (Neighbours 09) A raid's ruin still stands by the landing (only looked at once a raid has burnt something). Absent: not known. */
-  burnt?: boolean;
   seen: ReadonlySet<Seen>;
   taught: ReadonlySet<string>;
 }
@@ -235,17 +233,6 @@ export const STEPS: readonly Step[] = [
     done: (f) => f.seen.has('traded'),
     text: () => t('A trader is at your shore. Tap her bubble to see her deals.'),
     point: () => [{ world: 'trader' }],
-  },
-  {
-    id: 'mend',
-    chapter: 4,
-    kind: 'read',
-    goal: true,
-    when: (f) => f.chapter >= 4 && f.seen.has('raidBurnt') && !f.raid && f.burnt !== false,
-    // (Neighbours 09) Done once every ruin the raid left is mended: it was the first line of the Missions for good.
-    done: (f) => f.seen.has('raidBurnt') && f.burnt === false,
-    text: () => t('What they burnt stays burnt. Mend, in Tools, repairs it for Blocks or gold.'),
-    look: { ui: '[data-drawer="tools"]' },
   },
   {
     id: 'trader-wait',

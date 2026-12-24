@@ -43,6 +43,7 @@ function dataLines(): Line[] {
     add(e.name, `guide ${e.id} name`);
     add(e.how, `guide ${e.id} how`);
     add(e.when, `guide ${e.id} when`);
+    add(e.empireHow, `guide ${e.id} how, in the Empire`);
   }
   for (const s of HOUSE_STYLES) {
     add(s.name, `HOUSE_STYLES ${s.name} name`);

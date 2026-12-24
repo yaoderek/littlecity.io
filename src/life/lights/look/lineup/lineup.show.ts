@@ -26,12 +26,12 @@ import { canvasLocal, canvasShape, newCanvas, trimCanvas, type Canvas } from '@/
 import { boatMesh, RIG, sailMesh, yardMesh } from '@/life/lights/sea/meshes';
 import { billowSails } from '@/life/lights/ships/billow';
 import { SKIFF_SCALE } from '@/life/lights/ships/director';
-import { IRONCLAD_SCALE } from '@/empire/voyage/sailing';
+import { drawnHullOf, GIFT_SCALE, IRONCLAD_SCALE } from '@/empire/voyage/sailing';
 import { BOAT_KINDS } from '@/empire/lights/sea/boats';
-import { drawnHullOf } from '@/empire/voyage/sailing';
 import { fly, mulInto } from '@/life/motion/pose';
 import { Vessel } from '@/life/raid/vessel';
 import { ShipBody } from '@/life/ships/body';
+import { GIFT_HULLS } from '@/parts/actors/ships/gifts';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { GREY_LOOK, IRON_LOOK, RED_LOOK, type ShipKind } from '@/parts/actors/ships/rig';
 import { skiffMesh } from '@/parts/lights/landfall';
@@ -82,8 +82,14 @@ const BOATS: readonly Entry[] = [
   { what: 'body', kind: 'cog', look: 12, style: EMPIRE_STYLE.hers, scale: 1, len: 6 },
 ];
 
+/** (Fighting 31) The wonders' ships beside her galleon. */
+const GIFT_SHIPS: readonly Entry[] = [
+  { what: 'body', kind: 'galleon', look: 15, style: EMPIRE_STYLE.hers, scale: 1, len: 8 },
+  ...GIFT_HULLS.map((kind, i) => ({ what: 'body', kind, look: 21 + i, style: EMPIRE_STYLE.hers, scale: GIFT_SCALE, len: 8 }) as const),
+];
+
 export function lineupOf(group: LineupGroup): readonly Entry[] {
-  return group === 'hers' ? HERS : group === 'others' ? OTHERS : group === 'iron' ? IRON : group === 'boats' ? BOATS : [...HERS, ...OTHERS];
+  return group === 'hers' ? HERS : group === 'others' ? OTHERS : group === 'iron' ? IRON : group === 'gifts' ? GIFT_SHIPS : group === 'boats' ? BOATS : [...HERS, ...OTHERS];
 }
 
 interface Drawn {

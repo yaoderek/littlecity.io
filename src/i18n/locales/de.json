@@ -317,7 +317,6 @@
   "Build up the fire for {gold} gold: its light reaches further": "Mach das Feuer für {gold} Gold größer: Sein Licht reicht weiter",
   "Next": "Weiter",
   "A trader is at your shore. Tap her bubble to see her deals.": "Eine Händlerin liegt an deinem Ufer. Tippe auf ihre Blase und sieh ihre Angebote.",
-  "What they burnt stays burnt. Mend, in Tools, repairs it for Blocks or gold.": "Was sie verbrannt haben, bleibt verbrannt. Flicken, im Werkzeug, richtet es für Blöcke oder Gold.",
   "A trader will come to your shore. Keep the town earning until she does.": "Eine Händlerin wird an dein Ufer kommen. Lass die Stadt bis dahin verdienen.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Aus dem Nebel werden Plünderer kommen. Stell eine Kanone ans Ufer.",
   "{n} more people to house. Boats come to empty homes.": {
@@ -861,6 +860,7 @@
   "Village green": "Dorfwiese",
   "Leave a patch of grass between two rows of houses that face each other across it, with a path beside it: it becomes the village green, with a maypole.": "Lass ein Stück Gras zwischen zwei Häuserreihen frei, die sich darüber hinweg gegenüberstehen, mit einem Weg daneben: es wird die Dorfwiese, mit einem Maibaum.",
   "Plant six or more trees in rows, two squares apart each way: they become an orchard, with ladders, baskets of apples and beehives.": "Pflanz sechs oder mehr Bäume in Reihen, in jede Richtung zwei Kästchen auseinander: sie werden ein Obstgarten, mit Leitern, Körben voller Äpfel und Bienenstöcken.",
+  "Plant four or more trees in rows, two squares apart each way: they become an orchard, with ladders, baskets of apples and beehives.": "Pflanz vier oder mehr Bäume in Reihen, in jede Richtung zwei Kästchen auseinander: sie werden ein Obstgarten, mit Leitern, Körben voller Äpfel und Bienenstöcken.",
   "Pocket park": "Kleiner Park",
   "Leave a small patch of grass, two to sixteen squares, shut in by houses and paths.": "Lass ein kleines Stück Gras frei, zwei bis sechzehn Kästchen, eingeschlossen von Häusern und Wegen.",
   "Churchyard": "Kirchhof",

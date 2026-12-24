@@ -7,8 +7,8 @@
 //   (@/empire/lights/places/places.rules.ts) makes it hers (its land lit, its buildings hers, its rate paid) and the
 //   conquest rules say it (../fighting/conquest). A struck sloop never sails again.
 // - An ARMED WATCHTOWER (variant 1) is done when its gun falls: its tower's wreckage floats (../fighting/wreckage).
-// - A RAIDER CAMP puts out two longships (`camp:<id>`, ../fighting/foes/longship) when she comes within
-//   GUARDS.camp.near; when both are sunk its stash floats out (GUARDS.stash, as wreckage) and it is done: the camp
+// - A RAIDER CAMP puts out two longships, more against a stronger fleet (`camp:<id>`, ../fighting/foes/longship;
+//   ../fighting/foes/muster.ts), when she comes within GUARDS.camp.near; when all are sunk its stash floats out (GUARDS.stash, as wreckage) and it is done: the camp
 //   stays empty and its tents fall (./guarded.show.ts).
 //
 // Nothing of its own is saved: the sloops and longships keep their bags, the places theirs (`done`, `taken`).
@@ -19,6 +19,7 @@ import { placesOf } from '@/empire/lights/places/places.rules';
 import { GUARDS } from '@/empire/lights/places/tuning';
 import type { WorldPlace } from '@/world/big/places';
 import { beaten as bandBeaten, placeLongships } from '../fighting/foes/longship/longship.rules';
+import { MUSTER, moreFor, strengthOf } from '../fighting/foes/muster';
 import { beaten as sloopBeaten, placeSloop } from '../fighting/foes/sloop/sloop.rules';
 import { leaveWreck } from '../fighting/wreckage/wreckage.rules';
 import { gunsFound, gunsStanding } from '../fighting/wonder-guns/wonder-guns.rules';
@@ -61,7 +62,7 @@ export default defineRules<Record<string, never>, null>({
             if (gunsFound(ctx, p.id) > 0 && gunsStanding(ctx, p.id) === 0 && sloopBeaten(ctx, sid)) changed = api.take(p.id) || changed;
           } else if (p.kind === 'raider-camp') {
             const band = bandOf(p.id);
-            if (d <= GUARDS.camp.near) placeLongships(ctx, band, GUARDS.camp.n, pierOf(p), GUARDS.camp.r);
+            if (d <= GUARDS.camp.near) placeLongships(ctx, band, GUARDS.camp.n + moreFor(MUSTER.camp, strengthOf(ctx)), pierOf(p), GUARDS.camp.r);
             if (bandBeaten(ctx, band)) {
               const at = pierOf(p);
               leaveWreck(ctx, at.x, at.z, GUARDS.stash);

@@ -317,7 +317,6 @@
   "Build up the fire for {gold} gold: its light reaches further": "Agranda el fuego por {gold} de oro: su luz llega más lejos",
   "Next": "Siguiente",
   "A trader is at your shore. Tap her bubble to see her deals.": "Hay una mercader en tu orilla. Toca su burbuja para ver sus tratos.",
-  "What they burnt stays burnt. Mend, in Tools, repairs it for Blocks or gold.": "Lo quemado, quemado queda. Reparar, en Herramientas, lo arregla con Bloques u oro.",
   "A trader will come to your shore. Keep the town earning until she does.": "Una mercader vendrá a tu orilla. Mantén el pueblo ganando hasta entonces.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Saldrán saqueadores de la niebla. Coloca un Cañón junto a la orilla.",
   "{n} more people to house. Boats come to empty homes.": {
@@ -861,6 +860,7 @@
   "Village green": "Prado del pueblo",
   "Leave a patch of grass between two rows of houses that face each other across it, with a path beside it: it becomes the village green, with a maypole.": "Deja un trozo de hierba entre dos hileras de casas que se miren de frente, con un camino al lado: se convierte en el prado del pueblo, con un palo de mayo.",
   "Plant six or more trees in rows, two squares apart each way: they become an orchard, with ladders, baskets of apples and beehives.": "Planta seis o más árboles en filas, a dos casillas uno de otro en cada dirección: se convierten en un huerto frutal, con escaleras, cestas de manzanas y colmenas.",
+  "Plant four or more trees in rows, two squares apart each way: they become an orchard, with ladders, baskets of apples and beehives.": "Planta cuatro o más árboles en filas, a dos casillas uno de otro en cada dirección: se convierten en un huerto frutal, con escaleras, cestas de manzanas y colmenas.",
   "Pocket park": "Parquecito",
   "Leave a small patch of grass, two to sixteen squares, shut in by houses and paths.": "Deja un trozo pequeño de hierba, de dos a dieciséis casillas, encerrado entre casas y caminos.",
   "Churchyard": "Camposanto",

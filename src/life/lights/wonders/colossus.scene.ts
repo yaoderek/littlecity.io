@@ -9,7 +9,7 @@ import { offWonder } from './world-tree.scene';
 export default defineScene({
   id: 'colossus',
   name: 'The Colossus',
-  sees: 'Her ship off the Colossus in the far sea, at the helm, by day: a stone giant astride the mouth of a ring harbour, a foot on each headland, one arm at its side and the other raised high with the light in its hand.',
+  sees: 'Her ship off the Colossus in the far sea, at the helm, by day: a giant of worn stone in green bronze armour and a crown of rays, asleep on its feet astride the mouth of a ring harbour, a foot on each headland, its chained fist at its side and its other hand raised high with the lighthouse in it.',
   from: 'voyage',
   make: (kit) => offWonder(kit, 'colossus', 40) ?? kit.look,
   up: (lc) => void lc.sea?.takeHelm(),

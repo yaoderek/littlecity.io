@@ -13,10 +13,11 @@ import type { Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { freighterRig } from './freighter-rig';
 import { BOATS_DRAWN, isBoatHull, type BoatHull } from './boats';
+import { GIFTS_DRAWN, isGiftHull } from './gifts';
 import { shipShape, smooth, type ShipHull, type ShipHullSpec } from './hull';
 
 // (Sea 22) The pathfinder and the frigate, Little Empire's yard ships, come last: the parts carry a kind as its index.
-export const SHIP_KINDS = ['galleon', 'cog', 'galley', 'barge', 'freighter', 'pathfinder', 'frigate', 'ironclad', 'sloop', 'smack', 'catamaran', 'whaler', 'explorer', 'steamer', 'towboat', 'salvager', 'fireship', 'submersible'] as const;
+export const SHIP_KINDS = ['galleon', 'cog', 'galley', 'barge', 'freighter', 'pathfinder', 'frigate', 'ironclad', 'bellship', 'isleship', 'greenship', 'sloop', 'smack', 'catamaran', 'whaler', 'explorer', 'steamer', 'towboat', 'salvager', 'fireship', 'submersible'] as const;
 export type ShipKind = Exclude<(typeof SHIP_KINDS)[number], BoatHull> | BoatHull;
 
 export interface Mast {
@@ -756,7 +757,8 @@ export function rigOf(kind: ShipKind, look = 0): ShipRig {
   let rig = RIGS.get(k);
   if (!rig) {
     rig =
-      kind === 'galleon' ? galleon(look)
+      isGiftHull(kind) ? GIFTS_DRAWN[kind].rig(look) // (Fighting 31) the wonders' ships
+      : kind === 'galleon' ? galleon(look)
       : kind === 'cog' ? cog(look)
       : kind === 'galley' ? galley(look)
       : kind === 'freighter' ? freighterRig(look)

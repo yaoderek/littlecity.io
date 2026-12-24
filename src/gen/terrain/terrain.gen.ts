@@ -38,8 +38,10 @@ import { MAT, type Terrain, type World } from '@/core/world';
 import type { ShapePlan } from '@/resolve/plan';
 import { PALETTE } from '@/style/palette';
 import { terraceGrass, TERRAIN } from '@/style/terrain';
+import { steepRock } from '@/terrain/steep';
 import { MAT_RIVER } from '@/terrain/terrain2';
 import { defineLayer } from '../api';
+import { Crag, cragHash, standsIn } from './crag';
 import { Sheets } from './sheets';
 import { EDGE_FAR, mergeMeshes, MeshBuilder, parseColor, PATTERN, type MeshData } from '../mesh';
 
@@ -1266,16 +1268,21 @@ export function emitSlab(b: MeshBuilder, chunk: Chunk): void {
 // ──────────────────────────────────────────────────────────── the layer ──
 
 /** Everything the terrain draws in one column: its terraces and banks, the stones at its foot, the sea. */
-function emitColumn(b: MeshBuilder, g: Ground, x: number, z: number, rivers: RiverField | null, sheets: Sheets | null = null): void {
+function emitColumn(b: MeshBuilder, g: Ground, x: number, z: number, rivers: RiverField | null, sheets: Sheets | null = null, crag: Crag | null = null): void {
   let top = 0;
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) top = Math.max(top, g.h(x + dx, z + dz));
-  for (let level = 1; level <= Math.min(top, MAX_LEVEL); level++) {
-    emitQuarter(b, g, x, z, -1, -1, level, sheets);
-    emitQuarter(b, g, x, z, 1, -1, level, sheets);
-    emitQuarter(b, g, x, z, -1, 1, level, sheets);
-    emitQuarter(b, g, x, z, 1, 1, level, sheets);
+  // (World 17b) A column drawn as rock has no terraces of its own: only the fillets of the ground beside it.
+  const rock = crag !== null && crag.is(x, z);
+  for (let level = rock ? g.h(x, z) + 1 : 1; level <= Math.min(top, MAX_LEVEL); level++) {
+    for (let q = 0; q < 4; q++) {
+      const sx = q & 1 ? 1 : -1, sz = q & 2 ? 1 : -1;
+      // The rock lies over a corner between three columns of it.
+      if (crag && level > g.h(x, z) && crag.is(x + sx, z) && crag.is(x, z + sz) && crag.is(x + sx, z + sz)) continue;
+      emitQuarter(b, g, x, z, sx, sz, level, sheets);
+    }
   }
-  emitScree(b, g, x, z);
+  if (crag) crag.emit(b, x, z);
+  if (!rock) emitScree(b, g, x, z);
   b.setColor(PALETTE.sea).setPattern(PATTERN.water).setInk('sea');
   emitSea(b, g, x, z, rivers, sheets);
 }
@@ -1307,7 +1314,8 @@ export function terrainRows(chunk: Chunk, plan: ShapePlan, z0: number, z1: numbe
   const rivers = riverField(plan.terrain, riverBox(chunk));
   const b = new MeshBuilder({ ink: 'terrain' });
   const sheets = flat ? new Sheets(chunk.x0, z0, chunk.x1, z1, SEA_FAR, flat === 'lawn') : null;
-  for (let z = z0; z <= z1; z++) for (let x = chunk.x0; x <= chunk.x1; x++) emitColumn(b, g, x, z, rivers, sheets);
+  const crag = Crag.of(plan.terrain, chunk.x0, z0, chunk.x1, z1, standsIn(plan.terrain, plan.world));
+  for (let z = z0; z <= z1; z++) for (let x = chunk.x0; x <= chunk.x1; x++) emitColumn(b, g, x, z, rivers, sheets, crag);
   sheets?.lay(b);
   if (z1 >= chunk.z1) emitSlab(b, chunk);
   return b.build();
@@ -1516,6 +1524,9 @@ function landHash(chunk: Chunk, t: Terrain): LandHash {
       }
     }
   }
+  // (World 17b) Rock reads the levels further out.
+  const crag = cragHash(t, chunk);
+  if (crag) hsh = hashCombine(hsh, crag);
   const steps: number[] = [];
   const h = (x: number, z: number): number => (inColumnBounds(x, z) ? t.height[columnIndex(x, z)]! : 0);
   for (let z = chunk.z0 - 2; z <= chunk.z1 + 2; z++) {
@@ -1524,7 +1535,7 @@ function landHash(chunk: Chunk, t: Terrain): LandHash {
       const here = h(x, z);
       let step = 0;
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) step = Math.max(step, Math.abs(h(x + dx, z + dz) - here), h(x + dx, z + dz) - here);
-      if (step === 0) continue;
+      if (step === 0 && !steepRock(t, x, z)) continue;
       let top = here;
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) top = Math.max(top, h(x + dx, z + dz));
       steps.push(x, z, here, top);

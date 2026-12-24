@@ -37,7 +37,7 @@ export const COLOSSUS = {
   far: 46,
   lost: 2.5,
   /** Hits all three chains take together: against one gun, each further gun, at most. A third each. */
-  health: { one: 24, more: 13, most: 120 },
+  health: { one: 24, more: 13, most: 270 },
   wakes: 3.4,
   /** Between attacks (seconds): with all three chains, and with one left. */
   watch: [2.6, 1.7] as readonly [number, number],

@@ -317,7 +317,6 @@
   "Build up the fire for {gold} gold: its light reaches further": "{gold} altına ateşi büyüt: ışığı daha uzağa ulaşır",
   "Next": "Sonraki",
   "A trader is at your shore. Tap her bubble to see her deals.": "Kıyında bir tüccar var. Tekliflerini görmek için balonuna dokun.",
-  "What they burnt stays burnt. Mend, in Tools, repairs it for Blocks or gold.": "Yaktıkları yanık kalır. Araçlar’daki Onar, Blok ya da altın karşılığında onarır.",
   "A trader will come to your shore. Keep the town earning until she does.": "Kıyına bir tüccar gelecek. O gelene kadar kasaban kazanmayı sürdürsün.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Sisin içinden yağmacılar çıkacak. Kıyıya bir Top yerleştir.",
   "{n} more people to house. Boats come to empty homes.": {
@@ -858,6 +857,7 @@
   "Village green": "Köy çayırı",
   "Leave a patch of grass between two rows of houses that face each other across it, with a path beside it: it becomes the village green, with a maypole.": "Karşılıklı bakan iki sıra evin arasında, yanında bir yol olan bir çimenlik bırak: bahar direğiyle birlikte köy çayırı olur.",
   "Plant six or more trees in rows, two squares apart each way: they become an orchard, with ladders, baskets of apples and beehives.": "En az altı ağacı her yönde iki kare arayla sıralar halinde dik: el merdivenleri, elma sepetleri ve arı kovanlarıyla bir meyve bahçesi olur.",
+  "Plant four or more trees in rows, two squares apart each way: they become an orchard, with ladders, baskets of apples and beehives.": "En az dört ağacı her yönde iki kare arayla sıralar halinde dik: el merdivenleri, elma sepetleri ve arı kovanlarıyla bir meyve bahçesi olur.",
   "Pocket park": "Cep parkı",
   "Leave a small patch of grass, two to sixteen squares, shut in by houses and paths.": "Evlerle ve yollarla çevrili, iki ila on altı karelik küçük bir çimenlik bırak.",
   "Churchyard": "Şapel bahçesi",

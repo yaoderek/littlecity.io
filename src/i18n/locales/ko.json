@@ -311,7 +311,6 @@
   "Build up the fire for {gold} gold: its light reaches further": "{gold} 골드로 불을 키우세요: 불빛이 더 멀리 닿아요",
   "Next": "다음",
   "A trader is at your shore. Tap her bubble to see her deals.": "상인이 해안에 와 있어요. 말풍선을 탭해서 거래를 보세요.",
-  "What they burnt stays burnt. Mend, in Tools, repairs it for Blocks or gold.": "불탄 것은 그대로 남아요. 도구의 '수리'로 블록이나 골드를 써서 고치세요.",
   "A trader will come to your shore. Keep the town earning until she does.": "상인이 해안으로 찾아올 거예요. 그때까지 마을이 계속 벌게 하세요.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "안개 속에서 약탈자가 나타날 거예요. 해안가에 대포를 놓으세요.",
   "{n} more people to house. Boats come to empty homes.": {
@@ -845,6 +844,7 @@
   "Village green": "마을 잔디밭",
   "Leave a patch of grass between two rows of houses that face each other across it, with a path beside it: it becomes the village green, with a maypole.": "서로 마주 보는 두 줄의 집 사이에 풀밭을 남기고, 옆에 길을 내세요. 오월제 기둥이 선 마을 잔디밭이 돼요.",
   "Plant six or more trees in rows, two squares apart each way: they become an orchard, with ladders, baskets of apples and beehives.": "가로세로 2칸 간격으로 나무 6그루 이상을 줄지어 심으세요. 사다리와 사과 바구니, 벌통이 있는 과수원이 돼요.",
+  "Plant four or more trees in rows, two squares apart each way: they become an orchard, with ladders, baskets of apples and beehives.": "가로세로 2칸 간격으로 나무 4그루 이상을 줄지어 심으세요. 사다리와 사과 바구니, 벌통이 있는 과수원이 돼요.",
   "Pocket park": "쌈지공원",
   "Leave a small patch of grass, two to sixteen squares, shut in by houses and paths.": "집과 길로 둘러싸인 2~16칸의 작은 풀밭을 남겨 두세요.",
   "Churchyard": "교회 묘지",

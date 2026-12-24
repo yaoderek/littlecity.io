@@ -105,3 +105,18 @@
 /* (On a phone a route's own buttons are side by side and quiet; only sending an escort is the bright one.) */
 .lc-touch .lc-trade-card .lc-route-on .lc-find-acts .lc-text-btn { flex: 1 1 40%; min-height: 44px; font-size: 15px; background: none; }
 .lc-touch .lc-trade-card .lc-route-on .lc-find-acts .lc-text-btn[data-act='escort'] { background: var(--lc-pick); }
+
+/* An attack on her town at the top, and what it broke (Fighting 30: ./attack-alert.ts, ./mending-ui.ts). */
+.lc-attack-alert { color: var(--lc-refuse); }
+.lc-attack-alert .lc-text-btn { color: var(--lc-ink); }
+.lc-mend-bar .lc-mend-less { color: var(--lc-refuse); font-weight: 700; }
+.lc-mend-bar .lc-mend-less:empty { display: none; }
+.lc-mend-bar .lc-text-btn { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.lc-mend-hammer { width: 20px; height: 20px; flex: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.lc-mend-bar .lc-works-price, .lc-automend .lc-works-price { display: inline-flex; align-items: center; gap: 3px; }
+.lc-mend-bar .lc-works-block { width: 16px; height: 16px; flex: none; }
+.lc-mend-bar .lc-coin, .lc-automend .lc-coin { width: 12px; height: 12px; }
+.lc-automend-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+.lc-automend-row p { margin: 2px 0 0; font-size: 12.5px; opacity: 0.75; }
+.lc-automend { flex: none; }
+.lc-attack-alert:not([hidden]) ~ .lc-mend-bar { display: none; }

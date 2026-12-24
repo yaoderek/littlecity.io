@@ -28,6 +28,7 @@ import { watchedFoes } from '../../lighthouses/chart';
 import { chartShare } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import shopRules from '../shop/shop.rules';
+import { huntNow } from '../treasure/hunt';
 
 export interface ChartHost {
   view: TownView;
@@ -60,6 +61,7 @@ export function chartSource(h: ChartHost): ChartSource {
       }
       return out;
     },
+    hunt: huntNow,
     still() {
       const lights: { x: number; z: number; lit: boolean; name?: string }[] = [];
       for (const l of empire.lighthouses()) if (l.state === 'lit' || seen(l.x, l.z)) lights.push({ x: l.x, z: l.z, lit: l.state === 'lit', name: nameOf(l.n) });

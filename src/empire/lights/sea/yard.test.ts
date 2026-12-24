@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type CellKey, key } from '@/core/grid';
 import type { Block } from '@/core/world';
+import { isGift } from './gifts';
 import { findPieceYards, growOf, onPieceSlip, slipOf, TOP_TIER } from './yard';
 import { YARD_KINDS, SHIPS } from './tuning';
 

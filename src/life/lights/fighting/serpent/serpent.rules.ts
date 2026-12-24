@@ -33,6 +33,7 @@
 // Its bag (`state.content.serpent`): how many were met and beaten, when the last ended (seconds of play), the scale, and
 // only in a prepared scene's save `prep`. The fight itself is not saved: closing the game, it is gone.
 
+import { ofGifts } from '@/empire/lights/sea/gifts';
 import { keyX, keyZ } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { waterWarmth } from '@/core/warmth';
@@ -65,11 +66,11 @@ export const SERPENT = {
   /** A hull of fewer hits than this is no match for it (a blow would take over a quarter). */
   leastHull: 4,
   // ── its size and health ──
-  size: { first: 1, dinghy: 1, skiff: 1, cog: 1, pathfinder: 1.05, frigate: 1.12, galleon: 1.2, ironclad: 1.25 } as Readonly<Record<string, number>>,
+  size: { first: 1, dinghy: 1, skiff: 1, cog: 1, pathfinder: 1.05, frigate: 1.12, galleon: 1.2, ironclad: 1.25, ...ofGifts(() => 1.15) } as Readonly<Record<string, number>>,
   /** Its health against one gun, and more for each gun of hers beyond it, at most; a ball on its body, on its head. */
   health: 10,
   gun: 9,
-  most: 90,
+  most: 200,
   body: 1,
   head: 2,
   // ── its shape of fight (seconds) ──
@@ -372,7 +373,7 @@ export default defineRules<SerpentBag, Serpent>({
     /** Its blow on a ship: never over a quarter of her sound hull. */
     const blow = (o: Ship): void => {
       const of = hullLeft(ctx, o.craft)?.of ?? 4;
-      hurtShip(ctx, o.craft, of >= 8 ? 2 : 1);
+      hurtShip(ctx, o.craft, Math.max(of >= 8 ? 2 : 1, Math.floor(of / 5)));
       if (o.helm) now!.struck = true;
     };
     const sailing = (her: Readonly<Her>): Sailing => {

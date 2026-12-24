@@ -12,8 +12,10 @@ import type { StructureKind } from '@/core/kinds';
 import { allStyles, setStyle, type StyleValue } from '@/core/style';
 import type { Terrain, World } from '@/core/world';
 import type { MeshData } from '@/gen/mesh';
+import { standsOn } from '@/gen/terrain/crag';
 import { terrainRows, type FlatLand } from '@/gen/terrain/terrain.gen';
 import type { ShapePlan, Structure } from '@/resolve/plan';
+import { steepRock } from '@/terrain/steep';
 import { packRange } from '../pool';
 import { farTerrain, ROW_STRIPS, silhouetteOf } from '../stream';
 import { coarseTile } from './coarse';
@@ -73,7 +75,7 @@ export function unpackStructures(p: PackedStructures): Structure[] {
  * the page's fine pool holds them. `coarse`: a coarse page or block (coarseTile).
  */
 export type TileJob =
-  | { kind: 'chunk'; id: number; cx: number; cz: number; sil: boolean; land: boolean; structures: PackedStructures }
+  | { kind: 'chunk'; id: number; cx: number; cz: number; sil: boolean; land: boolean; /** (World 17b) Rock columns built on or dug (src/gen/terrain/crag.ts `taken`). */ taken?: Int32Array; structures: PackedStructures }
   | { kind: 'coarse'; id: number; x0: number; z0: number; side: number; step: number; structures: PackedStructures }
   /**
    * (Tiles 3) A vector tile (./vector.ts): its land's outlines simplified to `tol`, its pieces on a grid of `step`.
@@ -85,7 +87,7 @@ export type TileJob =
    * (Platform 33) A full chunk's land as it comes in, in its strips (terrainRows). `blocks`, `floors`: the cells built on
    * at the steps in its ground (builtAt), all it reads of the town. `flat`: what of it is laid in large pieces.
    */
-  | { kind: 'ground'; id: number; cx: number; cz: number; flat: FlatLand; blocks: Int32Array; floors: Int32Array; structures: PackedStructures };
+  | { kind: 'ground'; id: number; cx: number; cz: number; flat: FlatLand; blocks: Int32Array; floors: Int32Array; dug?: Int32Array; structures: PackedStructures };
 
 /** (Platform 33) The rows of each of a chunk's strips: [z0, z1], z1 below z0 for one past its end. */
 export function stripRows(c: Chunk, n: number): [number, number] {
@@ -98,11 +100,12 @@ export function stripRows(c: Chunk, n: number): [number, number] {
  * three round, where the ground steps, from it up to the highest ground beside it (what stands higher, or on the flat,
  * touches no bank: the terrain layer's hash reads the same).
  */
-export function builtAt(c: Chunk, terrain: Terrain, world: Pick<World, 'blocks' | 'floors'>): { blocks: Int32Array; floors: Int32Array } {
-  const blocks: CellKey[] = [], floors: CellKey[] = [];
+export function builtAt(c: Chunk, terrain: Terrain, world: Pick<World, 'blocks' | 'floors' | 'terrainEdits'>): { blocks: Int32Array; floors: Int32Array; dug: Int32Array } {
+  const blocks: CellKey[] = [], floors: CellKey[] = [], dug: number[] = [];
   const h = (x: number, z: number): number => (inColumnBounds(x, z) ? terrain.height[x + z * SIZE_X]! : 0);
   for (let z = c.z0 - 3; z <= c.z1 + 3; z++) for (let x = c.x0 - 3; x <= c.x1 + 3; x++) {
     if (!inColumnBounds(x, z)) continue;
+    if (world.terrainEdits?.has(x + z * SIZE_X)) dug.push(x + z * SIZE_X);
     const here = h(x, z);
     let top = here, low = here;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
@@ -110,14 +113,14 @@ export function builtAt(c: Chunk, terrain: Terrain, world: Pick<World, 'blocks' 
       if (o > top) top = o;
       if (o < low) low = o;
     }
-    if (top === low) continue;
+    if (top === low && !steepRock(terrain, x, z)) continue;
     for (let y = here; y <= top; y++) {
       const k = key(x, y, z);
       if (world.blocks.has(k)) blocks.push(k);
       if (world.floors.has(k)) floors.push(k);
     }
   }
-  return { blocks: Int32Array.from(blocks), floors: Int32Array.from(floors) };
+  return { blocks: Int32Array.from(blocks), floors: Int32Array.from(floors), dug: Int32Array.from(dug) };
 }
 
 /** One mesh of a result, packed at `at` bytes into the result's buffer (BYTES_PER_VERTEX a vertex). */
@@ -156,13 +159,13 @@ export function buildJob(job: TileJob, terrain: Terrain, keep?: LandKeep, style 
   if (job.kind === 'chunk') {
     const chunk: Chunk = chunkAt(job.cx, job.cz);
     const sil = job.sil ? silhouetteOf(unpackStructures(job.structures), terrain) : null;
-    const land = job.land ? farTerrain(chunk, terrain) : null;
+    const land = job.land ? farTerrain(chunk, terrain, job.taken && standsOn(job.taken)) : null;
     return { meshes: [sil, land], error: 0 };
   }
   if (job.kind === 'ground') {
     const chunk = chunkAt(job.cx, job.cz);
     // (The land reads the terrain, and of the town only whether a cell is built on.)
-    const plan = { terrain, world: { blocks: new Set(job.blocks), floors: new Set(job.floors) } } as unknown as ShapePlan;
+    const plan = { terrain, world: { blocks: new Set(job.blocks), floors: new Set(job.floors), ...(job.dug?.length ? { terrainEdits: new Map(Array.from(job.dug, (c) => [c, 0])) } : {}) } } as unknown as ShapePlan;
     const meshes: (MeshData | null)[] = [];
     for (let n = 0; n < ROW_STRIPS; n++) {
       const [z0, z1] = stripRows(chunk, n);

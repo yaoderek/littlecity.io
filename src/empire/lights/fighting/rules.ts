@@ -7,7 +7,7 @@ import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
 import { ASSAULT, FORT_REBUILD, FORTS, MEND, RAID, SHIP_WAR } from '../tuning';
-import { assaultRaider, chooseRaider, FIGHTING_BAG, leadOf, raiderOfRaid, raidSize, readFightingBag, stolenBy, stolenFrom } from './raids';
+import { assaultRaider, chooseRaider, FIGHTING_BAG, fightingBag, heldHard, leadOf, raiderOfRaid, raidSize, readFightingBag, seaAttacksOf, stolenBy, stolenFrom } from './raids';
 import { endLine, isOutcome, type RaidOutcome } from './raid-plan';
 import { assaultSize } from './war';
 import { foesApi, installFoes } from './foes';
@@ -70,7 +70,10 @@ export function installFighting(ctx: Ctx): void {
     // While a hold is on (away from the town, at a helm, in a fight) the time to the next raid does not run.
     const dt = held.lastPlayed === null ? 0 : Math.max(0, s.played - held.lastPlayed);
     held.lastPlayed = s.played;
-    if (held.why.size > 0 && !r.under && r.nextAt !== null) r.nextAt += dt;
+    // (Fighting 30: once attacks from the sea come for her town it runs on while she is only elsewhere: they come then too.)
+    const sea = seaAttacksOf(ctx), soft = held.why.size > 0, dark = held.part === 'dusk' || held.part === 'night';
+    const seaComes = !!sea && r.count > 0 && sea.ready(r.count);
+    if ((seaComes ? heldHard(held.why) : soft) && !r.under && r.nextAt !== null) r.nextAt += dt;
     // A save made mid-raid: nothing of it is on the screen, so it is called off with nothing lost. It was not seen off
     // (leaving at the bell must not count as answering it): the same raid comes again once she has been back a while.
     if (r.under && !held.begun.has(r.under.id)) {
@@ -84,14 +87,26 @@ export function installFighting(ctx: Ctx): void {
     }
     if (r.under) {
       // Never reported (the page closed mid-raid and Defence did not take it up): closed, nothing lost.
-      if (s.played - r.under.startedAt >= RAID.staleAfter) closeRaid({ repelled: true, burnt: 0, stolen: false });
+      if (!sea?.under(r.under.id) && s.played - r.under.startedAt >= RAID.staleAfter) closeRaid({ repelled: true, burnt: 0, stolen: false });
       return false;
     }
     if (r.nextAt === null || s.played < r.nextAt) return false;
     // Only while playing: an idle game is never attacked (design 11.2; Review Focus 1).
     if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) return false;
-    // Never while a hold is on; one due in the night waits for morning.
-    if (held.why.size > 0 || held.part === 'dusk' || held.part === 'night') return false;
+    if (seaComes && !heldHard(held.why) && sea.wants({ count: r.count, soft, dark })) {
+      const id = r.nextId;
+      if (sea.begin(id, { soft, dark })) {
+        r.nextId++;
+        r.under = { id, startedAt: s.played, first: false };
+        held.begun.add(id);
+        r.count++;
+        r.nextAt = null;
+        emit('changed', null);
+        return true;
+      }
+    }
+    // (A landing) never while a hold is on; one due in the night waits for morning.
+    if (soft || dark) return false;
     const id = r.nextId++;
     // Its kind (raiders/<name>/), drawn among those installed; none installed: as before. The first raid is the
     // gentle one only with a kind that may come first (one a scene asked for may not).
@@ -124,7 +139,9 @@ export function installFighting(ctx: Ctx): void {
     if (seenOff) r.answered = true;
     else r.owed = true;
     r.under = null;
-    r.nextAt = s.played + RAID.every * (powerOf(s, 'guard') ?? 1); // (Lighthouses 10: the Colossus keeps them off)
+    if (burnt > 0) fightingBag(s).grace = true;
+    const sea = seaAttacksOf(ctx);
+    r.nextAt = s.played + (sea?.ready(r.count) ? sea.every(under.id) : RAID.every) * (powerOf(s, 'guard') ?? 1); // (Lighthouses 10: the Colossus keeps them off)
     emit('raidEnded', { id: under.id, repelled: rep.repelled, burnt, gold: stolen });
     ctx.checkChapter();
     emit('changed', null);
@@ -132,7 +149,11 @@ export function installFighting(ctx: Ctx): void {
   }
   function mendPrice(squares: number) {
     const blocks = Math.ceil(Math.max(0, squares) / MEND.squaresPerBlock);
-    return { blocks, gold: Math.round(MEND.goldShare * ctx.blockPrice(blocks)) };
+    const gold = Math.round(MEND.goldShare * ctx.blockPrice(blocks));
+    // (Fighting 30) Never stuck: after an attack her first mend is free if she can pay for not even the least of them.
+    const least = MEND.goldShare * ctx.blockPrice(1);
+    if (readFightingBag(s).grace && ctx.blocksLeft() < 1 && s.gold < least) return { blocks: 0, gold: 0 };
+    return { blocks, gold };
   }
   function powerPrice(p: Power): number {
     return priceOf(ctx, p);
@@ -204,7 +225,16 @@ export function installFighting(ctx: Ctx): void {
     if (s.expedition) s.expedition.ships = s.expedition.ships.filter((x) => !lost.has(x));
     ctx.restaff();
   }
-  Object.assign(ctx, { raidFrom, raidTick, closeRaid, mendPrice, powerPrice, warTick, closeAssault, endExpedition, loseShips });
+  const elsewhere = (): boolean => held.why.has('away') || held.why.has('helm');
+  function raidBegun(id: number): boolean {
+    if (s.raid.under) return false;
+    s.raid.under = { id, startedAt: s.played, first: false };
+    held.begun.add(id);
+    s.raid.count++;
+    emit('changed', null);
+    return true;
+  }
+  Object.assign(ctx, { elsewhere, raidBegun, raidFrom, raidTick, closeRaid, mendPrice, powerPrice, warTick, closeAssault, endExpedition, loseShips });
 }
 
 export function fightingApi(ctx: Ctx): Partial<Empire> {
@@ -351,6 +381,8 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
         if (s.gold < pr.gold) return false;
         s.gold -= pr.gold;
       }
+      // (Her first mend after an attack is paid for, or was free: the next has its price.)
+      if (readFightingBag(s).grace) delete fightingBag(s).grace;
       emit('changed', null);
       return true;
     },

@@ -49,6 +49,8 @@ import type { Vec3 } from '@/core/mat4';
 import { PART_OF, partsOf, TOP_TIER, type YardPart } from '@/empire/lights/sea/yard';
 import { guardedBy } from '@/empire/lights/home/realm';
 import { shipBlocks } from '@/empire/lights/sea/tuning';
+import { isGift } from '@/empire/lights/sea/gifts';
+import giftLines from '@/life/lights/fighting/wonder-gifts/gifts.lines';
 import { blockIcon } from './block-icon';
 import { isBoat } from '@/empire/lights/sea/boats';
 import { buildStageOf, CRAFT, LAMP, quickOf, SHIP_KINDS, SHIP_WAR, SHIPS, YARD_KINDS, type BuildStage } from '@/empire/lights/tuning';
@@ -146,6 +148,27 @@ const ART: Record<ShipKind, string> = {
     `<path d="M13.4 5.6c.2-2 2-1.6 2.2-3.2M18.4 5.6c.2-2 2-1.6 2.2-3.2" fill="none" ${INK} opacity=".5"/>` +
     `<path d="M6.8 14.5V2.5M25 14.5V3.5" fill="none" ${INK}/>` +
     `<path d="M4 4h5.6c.4 2.6.4 5 0 7.6H4c-.4-2.6-.4-5 0-7.6zM22.6 5h4.8c.4 2.2.4 4.4 0 6.6h-4.8c-.4-2.2-.4-4.4 0-6.6z" fill="${CLOTH}" ${INK}/>`,
+  // (Fighting 31) The wonders' ships: the bell in its open crown amidships; the little isle on its chain; the tree for a mast.
+  bellship:
+    `<path d="M1 21.5c6 1.3 24 1.3 30 0" fill="none" ${INK} opacity=".45"/>` +
+    `<path d="M3 14h26l-3.4 6.5H6.4z" fill="#3f7f87" ${INK}/><path d="M3 14h26l-1 2H4z" fill="#efe6d2" ${INK}/>` +
+    `<path d="M25 14V4M7 14V5" fill="none" ${INK}/><path d="M21.8 5h6c.4 2 .4 4 0 6h-6c-.4-2-.4-4 0-6zM4 6.5h5.6l-1 5H4z" fill="${CLOTH}" ${INK}/>` +
+    `<path d="M12 14V8.5M19 14V8.5M12 8.5c.4-3 2-4.6 3.5-5.4 1.5.8 3.1 2.4 3.5 5.4" fill="none" stroke="#7fae93" stroke-width="1.8" stroke-linecap="round"/>` +
+    `<path d="M15.5 3.1V.9M14.6 1.7h1.8" fill="none" stroke="${OCHRE}" stroke-width="1.2"/><path d="M13 12.6c1-.8.7-4 2.5-4s1.5 3.2 2.5 4z" fill="${OCHRE}" ${INK}/>`,
+  isleship:
+    `<path d="M1 21.6c6 1.2 24 1.2 30 0" fill="none" ${INK} opacity=".45"/>` +
+    `<path d="M3 15.5c8 1.2 17 1 26-1.2l-3.6 6.2H6z" fill="#fbf6ea" ${INK}/><path d="M3.4 16.2c8 1.2 16.5 1 24.8-1" fill="none" stroke="#6fb4e0" stroke-width="1.7"/>` +
+    `<path d="M7.5 15.5V4" fill="none" ${INK}/><path d="M8 4.5c3 2.5 3.8 6 3.5 9.5H8z" fill="#6fb4e0" ${INK}/>` +
+    `<path d="M18 15.2l2-5.6" fill="none" ${INK} stroke-dasharray="1.5 1.3"/><circle cx="17.8" cy="15" r="1.7" fill="${OCHRE}" ${INK}/>` +
+    `<path d="M15.5 6.2h10.5c-1 2.2-3 4-5.2 4.6-2.3-.6-4.3-2.4-5.3-4.6z" fill="#b7aca0" ${INK}/><path d="M15.3 6.2c1-1.8 9.8-1.8 10.8 0z" fill="#8fc46a" ${INK}/>` +
+    `<circle cx="22.8" cy="3.2" r="1.9" fill="#6fa24d" ${INK}/><path d="M17.2 5.2V3.4l1.4-1.2L20 3.4v1.8z" fill="#e47a66" ${INK}/>`,
+  greenship:
+    `<path d="M1 21.5c6 1.3 24 1.3 30 0" fill="none" ${INK} opacity=".45"/>` +
+    `<path d="M3 14c8 1.5 17 1.5 25-.5l-3 7H7z" fill="#94704f" ${INK}/><path d="M28 13.5c2.2-1 2.4-3.6.6-3.9-1.2-.2-1.7 1.1-.8 1.7" fill="none" stroke="#ab8560" stroke-width="1.7" stroke-linecap="round"/>` +
+    `<path d="M4.5 16.8c7 1.6 15 1.2 21.5-.8" fill="none" stroke="#6e523c" stroke-width="1.2"/><path d="M14 14V6M23 14V6.5" fill="none" stroke="#6e523c" stroke-width="2"/>` +
+    `<path d="M19.8 7c2.4-.8 4.6-.6 6 .4.2 2-.6 4-2.8 5.3-2.3-1-3.4-3.2-3.2-5.7z" fill="#9cc765" ${INK}/>` +
+    `<path d="M8.3 7.4c-1.7-1.6-.6-3.9 1.3-3.9C10 1.3 13 .5 14.5 2c2-1 4.6.3 4.5 2.4 1.7.9 1.2 3.4-.7 3.6-2.7 1.5-7.3 1.5-10-.6z" fill="#6fa24d" ${INK}/>` +
+    `<path d="M11 5.2h.1M14.6 4.2h.1M16.8 6h.1M13 7h.1" fill="none" stroke="#f3a9c0" stroke-width="1.9" stroke-linecap="round"/>`,
   // (Sea 22) Low, dark and broad, two rows of gun ports, three masts.
   frigate:
     `<path d="M1 21.5c6 1.3 24 1.3 30 0" fill="none" ${INK} opacity=".45"/>` +
@@ -163,6 +186,7 @@ export function shipPicture(kind: ShipKind): string {
 /** A ship's name as the cards write it. */
 export function shipName(kind: ShipKind): string {
   if (isBoat(kind)) return boatName(kind);
+  if (isGift(kind)) return giftLines.line(`gift.${kind}`);
   if (kind === 'ironclad') return yardLines.line('yard.ironclad');
   return kind === 'skiff' ? t('Skiff') : kind === 'cog' ? t('Cog') : kind === 'galleon' ? t('Galleon') : kind === 'pathfinder' ? t('Pathfinder') : t('Frigate');
 }
@@ -170,6 +194,7 @@ export function shipName(kind: ShipKind): string {
 /** What each ship is for, in one line. */
 export function shipFor(kind: ShipKind): string {
   if (isBoat(kind)) return boatFor(kind);
+  if (isGift(kind)) return giftLines.line(`gift.for-${kind}`);
   if (kind === 'ironclad') return yardLines.line('yard.for-ironclad');
   if (kind === 'pathfinder') return t('Sails far into the dark');
   if (kind === 'frigate') return t('Built to fight');
@@ -259,6 +284,7 @@ export { herName } from '@/life/lights/ships/names';
 /** (Sea 34) What each ship is for, in two words, on her tile. */
 export function shipRole(kind: ShipKind): string {
   if (isBoat(kind)) return boatRole(kind);
+  if (isGift(kind)) return giftLines.line(`gift.role-${kind}`);
   return yardLines.line(`yard.role-${kind}` as 'yard.role-skiff');
 }
 

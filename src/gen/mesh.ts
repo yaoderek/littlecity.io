@@ -77,6 +77,7 @@ export const PATTERN = {
   glow: 25, //         a self-lit surface (lamp glass, lantern): unshaded by day, radiant at dusk and night
   planksAcross: 26, // wood boards running along z (`planks` run along x)
   beam: 27, //         a shaft of light: translucent, never inked, fading along `edge` (0 at the source)
+  crag: 42, //         (World 17b) steep rock drawn as slanted faces: lines down the fall, snow in the hollows (`edge`: how hollow, 0 to 1)
 } as const;
 export type PatternId = (typeof PATTERN)[keyof typeof PATTERN];
 

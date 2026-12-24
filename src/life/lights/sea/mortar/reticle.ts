@@ -32,6 +32,16 @@ export interface MortarReticle {
   drawn(): { x: number; z: number; loaded: number; held: boolean; near: boolean } | null;
 }
 
+/** (Fighting 31) What the circle is for: the mortar unless another is said (the isle ship's isle: its own size, reach, words). */
+export interface LobbedPiece {
+  radius: number;
+  aim(p: { x: number; z: number }): { x: number; z: number; near: boolean; held?: boolean; wait: number; loaded: number } | null;
+  fire(p: { x: number; z: number }): boolean;
+  ready(): string;
+  near(): string;
+  loading(): string;
+}
+
 export function mountMortarReticle(
   layer: HTMLElement,
   o: {
@@ -43,13 +53,15 @@ export function mountMortarReticle(
     toScreen(eye: EyePose, p: readonly [number, number, number]): [number, number] | null;
     /** The height of what stands at a point (world units; the sea's own where nothing stands): the circle lies on it. */
     heightAt?(x: number, z: number): number;
+    /** (Fighting 31) Another piece lobbed from her deck, in the mortar's place. */
+    piece?: LobbedPiece;
     /** A short line by the circle (the helm's passing lines). */
     say?(line: string): void;
   },
 ): MortarReticle {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'lc-sea-ring lc-mortar-aim');
-  svg.dataset.ui = 'mortar-aim';
+  svg.dataset.ui = o.piece ? 'isle-aim' : 'mortar-aim';
   const path = (cls: string): SVGPathElement => {
     const p = document.createElementNS(NS, 'path');
     p.setAttribute('class', cls);
@@ -66,9 +78,9 @@ export function mountMortarReticle(
   layer.appendChild(svg);
   const word = document.createElement('div');
   word.className = 'lc-mortar-word';
-  word.dataset.ui = 'mortar-word';
+  word.dataset.ui = o.piece ? 'isle-word' : 'mortar-word';
   setHidden(word, true);
-  word.textContent = lines.line('mortar.ready');
+  word.textContent = o.piece?.ready() ?? lines.line('mortar.ready');
   layer.appendChild(word);
 
   let last: { x: number; z: number; loaded: number; held: boolean; near: boolean } | null = null;
@@ -86,10 +98,10 @@ export function mountMortarReticle(
     draw(eye, on, at, dt) {
       t += dt;
       point = at;
-      const m = on && eye && at ? contentOf(o.empire, mortar) : null;
+      const m = on && eye && at ? (o.piece ?? contentOf(o.empire, mortar)) : null;
       const a = m && at ? m.aim(at) : null;
       if (!eye || !a) return hide();
-      const R = MORTAR.radius;
+      const R = o.piece?.radius ?? MORTAR.radius;
       const far = Math.atan2(-Math.cos((eye.yaw * Math.PI) / 180), -Math.sin((eye.yaw * Math.PI) / 180));
       const gy = Math.max(SEA_Y + 0.05, (o.heightAt?.(a.x, a.z) ?? SEA_Y) + 0.05);
       const ring = o.waterLine(eye, circle(a.x, a.z, R, far, Math.PI * 2, 56), true, gy);
@@ -133,25 +145,25 @@ export function mountMortarReticle(
       pulse.setAttribute('d', pd ?? '');
       if (pd) pulse.style.opacity = (1 - pu).toFixed(2);
       svg.classList.toggle('lc-mortar-ready', ready);
-      svg.classList.toggle('lc-mortar-off', a.near || a.held);
+      svg.classList.toggle('lc-mortar-off', a.near || !!a.held);
       svg.style.display = 'block';
       // The words under the circle while it is ready: how to fire it.
       const below = o.toScreen(eye, [a.x - Math.cos(far) * R * 1.05, gy, a.z - Math.sin(far) * R * 1.05]);
       setHidden(word, !ready || !below);
       if (below && ready) word.style.transform = `translate(${Math.round(below[0])}px, ${Math.round(below[1] + 6)}px) translateX(-50%)`;
-      last = { x: a.x, z: a.z, loaded: part, held: a.held, near: a.near };
+      last = { x: a.x, z: a.z, loaded: part, held: !!a.held, near: a.near };
     },
     fire() {
-      const m = contentOf(o.empire, mortar);
-      if (!m || !point || !m.armed()) return false;
+      const m = o.piece ?? contentOf(o.empire, mortar);
+      if (!m || !point) return false;
       const a = m.aim(point);
       if (!a) return false;
       if (a.near) {
-        o.say?.(lines.line('mortar.near'));
+        o.say?.(o.piece?.near() ?? lines.line('mortar.near'));
         return false;
       }
       if (a.wait > 0) {
-        o.say?.(lines.line('mortar.loading'));
+        o.say?.(o.piece?.loading() ?? lines.line('mortar.loading'));
         svg.classList.remove('lc-mortar-shake');
         void svg.getBoundingClientRect();
         svg.classList.add('lc-mortar-shake');

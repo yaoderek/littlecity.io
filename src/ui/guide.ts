@@ -140,7 +140,7 @@ export function createGuide(host: GuideHost): Guide {
                 : el('span', { class: 'lc-guide-tick', html: tick, title: t('In your town'), attrs: { 'aria-label': t('in your town') } }),
           ]),
           entry.when ? el('p', { class: 'lc-guide-when', text: t(entry.when) }) : null,
-          el('p', { text: t(entry.how) }),
+          el('p', { text: t((host.empire && entry.empireHow) || entry.how) }),
         ]),
       ]);
       cards.set(entry.id, { entry, card });

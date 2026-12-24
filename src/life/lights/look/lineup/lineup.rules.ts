@@ -8,7 +8,7 @@
 
 import { defineRules } from '@/empire/lights/shared/content';
 
-export type LineupGroup = 'hers' | 'others' | 'all' | 'iron' | 'boats';
+export type LineupGroup = 'hers' | 'others' | 'all' | 'iron' | 'gifts' | 'boats';
 export type LineupMode = 'full' | 'luff' | 'cycle';
 
 export interface LineupBag {
@@ -26,7 +26,7 @@ export interface Lineup {
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
-const GROUPS: readonly LineupGroup[] = ['hers', 'others', 'all', 'iron', 'boats'];
+const GROUPS: readonly LineupGroup[] = ['hers', 'others', 'all', 'iron', 'gifts', 'boats'];
 const MODES: readonly LineupMode[] = ['full', 'luff', 'cycle'];
 
 export default defineRules<LineupBag, Lineup>({
