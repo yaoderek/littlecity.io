@@ -10,7 +10,8 @@
 # analytics, and tells search engines to stay out.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
-src="$here/../wt-lights-preview"
+src="$here/../wt-lights-publish" # a folder only this script uses: a merge half done elsewhere cannot stop it
+[ -d "$src" ] || { git -C "$here" worktree add -q --detach "$src" lights/main; ln -s "$(cd "$here/node_modules" && pwd -P)" "$src/node_modules"; }
 out="${TMPDIR:-/tmp}/littlecity-dev-dist"
 repo="yaoderek/littlecity-dev"
 git -C "$src" checkout -q --detach "$(git -C "$here" rev-parse lights/main)"
