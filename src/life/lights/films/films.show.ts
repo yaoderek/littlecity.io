@@ -138,6 +138,7 @@ function begin(st: State, films: Films, film: Film, place: Place, again: boolean
 function strike(st: State, r: Reel): void {
   r.playing?.close();
   r.playing = null;
+  r.bars.shade(0, 0);
   const view = appView() as FilmView | undefined;
   // (At a helm the job gives its own eye again in its next step; in the town there is none.)
   if (r.camera) view?.setCamera?.(r.camera);
@@ -153,6 +154,8 @@ function look(st: State, r: Reel, t: number): void {
   view.setEyeCamera(e);
   r.eye = true;
   setLifeFocus(e.eye[0], e.eye[2], AWAKE);
+  const dark = r.playing.shade?.(t);
+  if (dark) r.bars.shade(dark[0], dark[1]);
 }
 
 function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals: Signals): void {

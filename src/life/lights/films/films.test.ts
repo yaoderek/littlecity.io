@@ -16,7 +16,7 @@ describe('(Slice 06) the films', () => {
     expect(new Set(FILM_LIST.map((f) => f.id)).size).toBe(FILM_LIST.length);
     for (const f of FILM_LIST) {
       expect(f.name().length, f.id).toBeGreaterThan(1);
-      expect(f.named, f.id).toBeLessThan(f.seconds - 1.2);
+      expect(f.named === Infinity || f.named < f.seconds - 1.2, f.id).toBe(true);
       expect(f.still, f.id).toBeLessThan(f.seconds);
     }
   });

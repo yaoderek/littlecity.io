@@ -26,6 +26,8 @@ export interface Bars {
   set(k: number): void;
   name(text: string, shown: number): void;
   skip(shown: number): void;
+  /** A shade over the picture, under the paper: 0 none, 1 as dark as a storm's noon. `flash` 0 to 1: lightning in it. */
+  shade(k: number, flash: number): void;
   /** For someone who wants less motion: the paper is not moved but faded. */
   fade(k: number): void;
   remove(): void;
@@ -54,6 +56,8 @@ export function mountBars(parent: HTMLElement, font: string, skipWord: string, s
   skip.textContent = skipWord;
   line.append(name, skip);
   low.appendChild(line);
+  // (Beside the paper, not in it: it is multiplied over the page's picture. Made when a film first asks for one.)
+  let dark: HTMLElement | null = null, darkWas = 0;
   parent.appendChild(root);
   let was = -1, nameWas = -1, skipWas = -1, tall = 0;
   const size = (): void => {
@@ -88,7 +92,19 @@ export function mountBars(parent: HTMLElement, font: string, skipWord: string, s
     fade(k) {
       if (still) root.style.opacity = k.toFixed(3);
     },
+    shade(k, flash) {
+      const v = k * (1 - 0.8 * flash);
+      if (Math.abs(v - darkWas) < 0.003) return;
+      darkWas = v;
+      if (!dark) {
+        dark = document.createElement('div');
+        dark.className = 'lc-film-shade';
+        parent.insertBefore(dark, root);
+      }
+      dark.style.opacity = v.toFixed(3);
+    },
     remove() {
+      dark?.remove();
       root.remove();
     },
   };

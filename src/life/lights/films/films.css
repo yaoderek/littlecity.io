@@ -13,6 +13,8 @@
   .lc-film-name { font-size: 16px; }
   .lc-film-skip { right: 5%; }
 }
+/* The light of a storm: over the picture, under the paper. */
+.lc-film-shade { position: fixed; inset: 0; z-index: 2147481999; pointer-events: none; opacity: 0; mix-blend-mode: multiply; background: linear-gradient(#5a6480, #8b95ab 45%, #a3acbd); }
 /* Everything else on the page steps back while one plays, softly, and comes back with the picture. */
 .lc-ui { transition: opacity 0.25s ease; }
 .lc-filming .lc-ui { opacity: 0 !important; }

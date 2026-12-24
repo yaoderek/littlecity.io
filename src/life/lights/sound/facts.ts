@@ -15,7 +15,7 @@ import conquest from '../fighting/conquest/conquest.rules';
 import duel from '../fighting/duel/duel.rules';
 import kraken from '../fighting/kraken/kraken.rules';
 import gun from '../sea/acts/gun.rules';
-import roughSea from '../sea/hostile/rough-sea/rough-sea.rules';
+import { roughSeaOf } from '../sea/hostile/rough-sea/acting';
 import whirlpool from '../sea/hostile/whirlpool/whirlpool.rules';
 import { watersOf, type Waters } from '../sea/life/waters';
 import { seaOf } from '../sea/show';
@@ -95,7 +95,7 @@ export function readFacts(stage: LifeStage): FactReader {
       const show = seaOf(stage);
       const v = show?.voyage ?? null;
       const helm = !!v?.helm;
-      const d = contentOf(e, duel), k = contentOf(e, kraken), g = contentOf(e, gun), r = contentOf(e, roughSea), w = contentOf(e, whirlpool);
+      const d = contentOf(e, duel), k = contentOf(e, kraken), g = contentOf(e, gun), r = roughSeaOf(stage), w = contentOf(e, whirlpool);
 
       // ── the fight ──
       const rings = d?.rings() ?? [];

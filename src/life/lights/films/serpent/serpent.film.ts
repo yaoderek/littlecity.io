@@ -120,6 +120,7 @@ export default defineFilm({
     const st: Staged = { k: kn, her: { x: f.x, z: f.z }, face, dt: 0 };
     stageSerpent(stage, st);
     const gap = BODY.gap * z, long = gap * (JOINTS - 1);
+    let frames = 0;
     let done = 0, drip = 0;
     const once = (n: number, t: number, at: number, run: () => void): void => {
       if (done & (1 << n) || t < at) return;

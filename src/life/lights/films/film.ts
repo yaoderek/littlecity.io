@@ -40,6 +40,8 @@ export interface Playing {
   ready?(): boolean;
   /** Once a frame from the moment its set is laid: `t` seconds into the film (0 behind the paper). */
   step(t: number, dt: number, signals: Signals): void;
+  /** The light gone from the picture now (0 to 1), and lightning in it. */
+  shade?(t: number): readonly [number, number];
   /** It is over (or skipped), the paper closed again: everything as it was. */
   close(): void;
 }
