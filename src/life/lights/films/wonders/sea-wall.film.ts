@@ -2,6 +2,7 @@
 //
 //   It has seen her: a beacon is lit on the tower nearest her, then the next, and the next, all along the wall; and its horn.
 
+import { herPlace } from '../her';
 import { place } from '@/life/motion/pose';
 import { flameMesh, powderSmokeMesh } from '@/parts/lights/battle';
 import { Fx } from '../../sea/acts/gun.show';
@@ -60,7 +61,7 @@ export default defineWonder({
         }
         if (!blown && t > 1.3) {
           blown = true;
-          soundAt(k.stage, 'horn', { x: k.voyage.boat.x, z: k.voyage.boat.z }, { rate: 0.7, gain: 0.8 });
+          soundAt(k.stage, 'horn', herPlace(k.stage, k.voyage), { rate: 0.7, gain: 0.8 });
         }
       },
       evening: (t) => 0.8 * share(t, 0.2, 2.6),

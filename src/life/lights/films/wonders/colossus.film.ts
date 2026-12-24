@@ -4,6 +4,7 @@
 //   lids, dust in the folds of them. They open. It takes him a while to find her; when he has, he lifts his head and only
 //   looks. Last, from her deck: all of him against the evening, and his two eyes on her.
 
+import { herPlace } from '../her';
 import { place } from '@/life/motion/pose';
 import { easeInOut } from '@/life/motion/ease';
 import { rubbleMesh } from '../../fighting/wonder-fights/colossus/colossus.meshes';
@@ -38,7 +39,7 @@ export default defineWonder({
     ];
   },
   plays(k, s) {
-    const asleep = atRest(), fx = new Fx(k.stage), M = PLACE.middle, b = k.voyage.boat;
+    const asleep = atRest(), fx = new Fx(k.stage), M = PLACE.middle, b = herPlace(k.stage, k.voyage);
     // The way to her from him, to his west, as far as a neck goes.
     const way = Math.max(-0.6, Math.min(0.6, Math.atan2(M.x - b.x, M.z - b.z)));
     let now = 0, dust = 0, woke = false, drew = false;

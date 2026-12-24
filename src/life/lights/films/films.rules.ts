@@ -4,12 +4,16 @@
 // before has none: the next great thing of its kind is its film's first.
 
 import { defineRules } from '@/empire/lights/shared/content';
+import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { spare } from '@/empire/lights/shared/spared';
 
 export interface SeenAt {
   x: number;
   z: number;
   heading: number;
+  /** The ship she had then (its kind, the seed of its paint): seen again, she has it again. */
+  kind?: CraftKind;
+  look?: number;
 }
 
 interface FilmsBag {
@@ -43,7 +47,7 @@ export default defineRules<FilmsBag, Films>({
     const seen: Record<string, SeenAt> = {};
     const o = saved && typeof saved === 'object' ? (saved as { seen?: unknown }).seen : null;
     if (o && typeof o === 'object')
-      for (const [id, v] of Object.entries(o as Record<string, Partial<SeenAt> | null>)) if (v && num(v.x) && num(v.z) && num(v.heading)) seen[id] = { x: v.x, z: v.z, heading: v.heading };
+      for (const [id, v] of Object.entries(o as Record<string, Partial<SeenAt> | null>)) if (v && num(v.x) && num(v.z) && num(v.heading)) seen[id] = { x: v.x, z: v.z, heading: v.heading, ...(typeof v.kind === 'string' && v.kind in CRAFT ? { kind: v.kind, look: num(v.look) ? v.look : 0 } : {}) };
     return { seen };
   },
   install({ ctx, bag }) {
@@ -55,7 +59,7 @@ export default defineRules<FilmsBag, Films>({
           return Object.keys(bag.seen);
         },
         begin(id, at) {
-          bag.seen[id] = { x: at.x, z: at.z, heading: at.heading };
+          bag.seen[id] = { x: at.x, z: at.z, heading: at.heading, ...(at.kind ? { kind: at.kind, look: at.look ?? 0 } : {}) };
           ctx.emit('changed', null);
         },
         ended() {

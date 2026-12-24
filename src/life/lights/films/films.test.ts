@@ -12,7 +12,10 @@ const SHOTS: readonly Shot[] = [
 
 describe('(Slice 06) the films', () => {
   it('are found by their names, each once, its name said and its still inside it', () => {
-    expect(FILM_LIST.map((f) => f.id)).toContain('kraken');
+    const ids = FILM_LIST.map((f) => f.id);
+    for (const id of ['kraken', 'serpent', 'storm', 'storm-out', 'ironclad']) expect(ids).toContain(id);
+    // Every wonder on the chart has its first meeting.
+    expect(ids.filter((id) => id.startsWith('wonder-')).length).toBe(11);
     expect(new Set(FILM_LIST.map((f) => f.id)).size).toBe(FILM_LIST.length);
     for (const f of FILM_LIST) {
       expect(f.name().length, f.id).toBeGreaterThan(1);
@@ -51,6 +54,10 @@ describe('(Slice 06) the films', () => {
   it('are remembered with where they were; a broken or older save reads as none seen', () => {
     expect(rules.read(undefined)).toEqual({ seen: {} });
     expect(rules.read({ seen: { kraken: { x: 'a' }, serpent: { x: 1, z: 2, heading: 3 }, storm: null } })).toEqual({ seen: { serpent: { x: 1, z: 2, heading: 3 } } });
+    const mine = { seen: { storm: { x: 1, z: 2, heading: 3, kind: 'galleon', look: 7 } } };
+    expect(rules.read(JSON.parse(JSON.stringify(mine)))).toEqual(mine);
+    // (A ship no game has: the place is kept, the ship is not.)
+    expect(rules.read({ seen: { storm: { x: 1, z: 2, heading: 3, kind: 'submarine', look: 7 } } })).toEqual({ seen: { storm: { x: 1, z: 2, heading: 3 } } });
     expect(FILMS.apart).toBeGreaterThan(FILMS.grace);
   });
 });

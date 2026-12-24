@@ -15,6 +15,7 @@
 //                building, its name, how to make it (its Blocks where they go, the tray's picture of each kind
 //                with how many), what it makes from then on (Home 18: "0.24 a second"), and what finding it pays: Blocks, and gold once the town knows gold.
 //   Beyond your harbour  (Home 18) a settlement's charter, trade routes, great works: a picture each, a line or two.
+//   Seen at sea  (Slice 06) the great firsts' films, to see again.
 //   Found        everything found, small and in colour; what is offered and not yet found in pencil.
 //
 // A tap on a drawing pencils that building's plot on the ground where it fits (the sheet stays open). A Discovery
@@ -28,6 +29,7 @@ import type { ProducerKind } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { COLLECTION } from '@/guide/collection';
 import firstShape, { shapeOfEntry, type Shape } from '@/life/lights/home/first-shape/first-shape.rules';
+import filmLines from '@/life/lights/films/films.lines';
 import { recipePieces, type RecipePiece } from '@/life/lights/shore/pencil';
 import { PALETTE } from '@/style/palette';
 import { el, iconButton } from '../dom';
@@ -75,6 +77,9 @@ export interface AlmanacOptions {
   opened?(): void;
   /** (Slice 04c) The buildings "To try next" shows now, as it is drawn (the block kinds they need come to the bar). */
   tries?(entries: readonly string[]): void;
+  /** (Slice 06) The great firsts she has seen at sea, and to see one again. */
+  seen?(): readonly { id: string; name: string }[];
+  again?(id: string): void;
 }
 
 const REALM_ACTS: readonly RealmAct[] = ['charter', 'route', 'great'];
@@ -103,6 +108,9 @@ export const piecesOf = (entry: string): readonly RecipePiece[] => {
   return shape ? SHAPES[shape] : recipePieces(entry);
 };
 
+/** (Slice 06) What a film is played by. */
+const PLAY = `<svg class="lc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5 L18.5 12 L8 18.5 Z" fill="#f2c14e" stroke="${PALETTE.ink}" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+
 /** A kind the tray has no picture of: a tile of its ground's colour. */
 const tile = (): string => `<svg class="lc-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 14 L42 24 L24 34 L6 24 Z" fill="${PALETTE.grass}" stroke="${PALETTE.ink}" stroke-width="2" stroke-linejoin="round"/></svg>`;
 
@@ -129,8 +137,9 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
   const button = iconButton('guide', label, { class: 'lc-round lc-almanac-open', attrs: { hidden: '', 'data-ui': 'almanac-open', 'aria-expanded': 'false' } });
   const next = el('div', { class: 'lc-recipe-page', attrs: { 'data-ui': 'almanac-next' } });
   const realm = el('div', { class: 'lc-recipe-page lc-almanac-realm', attrs: { 'data-ui': 'almanac-realm', hidden: '' } });
+  const seen = el('div', { class: 'lc-recipe-page lc-almanac-seen', attrs: { 'data-ui': 'almanac-seen', hidden: '' } });
   const found = el('div', { class: 'lc-recipe-page lc-almanac-found', attrs: { 'data-ui': 'almanac-found' } });
-  const sheet = el('div', { class: 'lc-card lc-recipe-sheet lc-almanac-sheet', attrs: { role: 'dialog', 'aria-label': label, 'data-ui': 'almanac' } }, [next, realm, found]);
+  const sheet = el('div', { class: 'lc-card lc-recipe-sheet lc-almanac-sheet', attrs: { role: 'dialog', 'aria-label': label, 'data-ui': 'almanac' } }, [next, realm, found, seen]);
   const root = el('div', { class: 'lc-recipe lc-almanac', attrs: { hidden: '', 'data-ui': 'almanac-ground' } }, [el('span', { html: PENCIL }), sheet]);
   let isOpen = false;
 
@@ -179,9 +188,24 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
       el('p', { attrs: { 'aria-live': 'polite' }, text: realmLines.line(`realm.${at}-what`) }),
     );
   };
+  /** (Slice 06) The films of the great firsts: a name each, tapped to see it again. The sheet is there as she left it after. */
+  let shown = '';
+  const fillSeen = (): void => {
+    const list = o.seen?.() ?? [], key = list.map((f) => f.id + f.name).join('|');
+    if (seen.hidden !== (list.length === 0)) seen.hidden = list.length === 0;
+    if (key === shown) return;
+    shown = key;
+    seen.replaceChildren(
+      el('h3', { text: filmLines.line('films.almanac') }),
+      el('div', { class: 'lc-almanac-films' }, list.map((f) =>
+        el('button', { class: 'lc-almanac-small lc-almanac-film', attrs: { type: 'button', 'data-film': f.id }, on: { click: () => o.again?.(f.id) } }, [el('span', { html: PLAY, attrs: { 'aria-hidden': 'true' } }), el('span', { text: f.name })]),
+      )),
+    );
+  };
   const fill = (): void => {
     const e = empire();
     fillRealm(e);
+    fillSeen();
     const have = shapes();
     const p = recipePages(e, have);
     const tries = p.next.filter((x) => !p.found.includes(x)).slice(0, 3);

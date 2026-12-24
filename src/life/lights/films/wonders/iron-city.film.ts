@@ -3,6 +3,7 @@
 //   Its great clock strikes, and the city goes to work: at every stroke all its stacks breathe out together, and more of its
 //   windows burn, row on row, up to the Spire.
 
+import { herPlace } from '../her';
 import { place } from '@/life/motion/pose';
 import { powderSmokeMesh } from '@/parts/lights/battle';
 import { Fx } from '../../sea/acts/gun.show';
@@ -36,7 +37,7 @@ export default defineWonder({
         fx.step(dt);
         while (struck < STRIKES.length && t >= STRIKES[struck]!) {
           const n = struck++;
-          soundAt(k.stage, 'bell', { x: k.voyage.boat.x, z: k.voyage.boat.z }, { rate: 0.55, gain: 1.1 });
+          soundAt(k.stage, 'bell', herPlace(k.stage, k.voyage), { rate: 0.55, gain: 1.1 });
           stacks.forEach((p, i) => {
             for (let j = 0; j < 3; j++) {
               const look = (i + j + n) % 4;

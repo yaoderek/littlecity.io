@@ -3,6 +3,7 @@
 //   It salutes her with a round from each of its five points, one after another round the star: smoke, the guns, and five
 //   columns of sea; then all of them as one. It could have hit her.
 
+import { herPlace } from '../her';
 import { place } from '@/life/motion/pose';
 import { powderSmokeMesh } from '@/parts/lights/battle';
 import { plunge } from '../../fighting/wonder-fights/water';
@@ -49,7 +50,7 @@ export default defineWonder({
               place(w.x + ax * out - az * side * u, w.y + 0.3 + 1.9 * u * hash(i, 8), w.z + az * out + ax * side * u, i, z, z, z, m);
             });
           }
-          soundAt(k.stage, n === 0 ? 'cannon-far' : 'cannon', { x: k.voyage.boat.x, z: k.voyage.boat.z }, { gain: n === 0 ? 0.9 : n < 5 ? 0.55 : 0.35, rate: 0.85 });
+          soundAt(k.stage, n === 0 ? 'cannon-far' : 'cannon', herPlace(k.stage, k.voyage), { gain: n === 0 ? 0.9 : n < 5 ? 0.55 : 0.35, rate: 0.85 });
           falls.push({ at: t + 1.1, x: w.x + ax * 19, z: w.z + az * 19 });
           fired++;
         }

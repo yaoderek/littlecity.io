@@ -41,6 +41,7 @@ import { plunge, spray, Waves } from '../water';
 import wonderFights from '../wonder-fights.rules';
 import lines from './colossus.lines';
 import { act, atRest, awakeIn } from './act';
+import { filmWater } from '../../../films/hold';
 import { stagedColossus } from './acting';
 import { ARM, HEAD, newFrames, stand, type Frames, type Pose, type V3 } from './bones';
 import { bandMesh, eyeMesh, pupilMesh, rubbleMesh, sparkMesh } from './colossus.meshes';
@@ -431,7 +432,7 @@ export default defineSystem<State>({
     if (!empire || !api) return hideAll(st);
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.colossus !== api) lc.colossus = api;
-    const k = api.now, sea = seaOf(st.stage), her = sea?.voyage.boat ?? null;
+    const k = api.now, sea = seaOf(st.stage), her = filmWater()?.her ?? sea?.voyage.boat ?? null; // (Slice 06: its film seen again, from the ship in it)
     st.untodo ??= addTodos(st.stage, () => {
       const q = st.api?.now;
       return q && fighting(q) ? [{ id: 'colossus', text: lines.line('colossus.mission'), picture: 'cannon', at: { x: PLACE.middle.x, z: PLACE.middle.z }, hint: lines.line(q.chains.wrist < 1 ? 'colossus.hint-ball' : 'colossus.hint-under') }] : [];
@@ -456,7 +457,7 @@ export default defineSystem<State>({
       claimFlesh(st.stage, null, null, 'colossus');
       return hideAll(st);
     }
-    const t = signals.time.seconds, helm = sea?.voyage.helm ? her : null;
+    const t = signals.time.seconds, helm = sea?.voyage.helm ? sea.voyage.boat : null;
     parts(st);
     st.shown = true;
     st.shake = Math.max(0, st.shake - dt * 1.6);

@@ -3,6 +3,7 @@
 //   Its bell sounds under the water: three times, each a ring that runs out over the sea from its nave, and at each one
 //   the air it held comes up between its pillars.
 
+import { herPlace } from '../her';
 import { soundAt } from '../../sound/hooks';
 import { hash, Rings, Risers, share } from './stagecraft';
 import { defineWonder, type At } from './wonder';
@@ -37,8 +38,8 @@ export default defineWonder({
         if (last > rung) {
           rung = last;
           // (Low and slow: it is a great bell, and there is a sea over it.)
-          soundAt(k.stage, 'bell', { x: k.voyage.boat.x, z: k.voyage.boat.z }, { rate: 0.42, gain: 1.4 });
-          soundAt(k.stage, 'bell', { x: k.voyage.boat.x, z: k.voyage.boat.z }, { rate: 0.63, gain: 0.5, wait: 0.05 });
+          soundAt(k.stage, 'bell', herPlace(k.stage, k.voyage), { rate: 0.42, gain: 1.4 });
+          soundAt(k.stage, 'bell', herPlace(k.stage, k.voyage), { rate: 0.63, gain: 0.5, wait: 0.05 });
         }
         rings.step(t);
         bubbles.step(t, 99);

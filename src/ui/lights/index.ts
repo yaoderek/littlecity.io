@@ -17,6 +17,7 @@ import type { Tray } from '../tray';
 import type { Empire } from './api';
 import { plotPaysOf } from './recipes';
 import { createAwayTag, createGoldCard, type Card } from './cards';
+import { filmsSeen, playAgain } from '@/life/lights/films/films.show';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
 import { keptSquare, lightsGame, type LightsRefusal } from './gate';
@@ -522,6 +523,8 @@ export function createLightsUi(o: {
       return view ? pencilEntry(view.stage, entry) : false;
     },
     due: () => empire().chapter >= 3 || (guide?.almanacDue() ?? true),
+    seen: () => (view ? filmsSeen(view.stage) : []),
+    again: (id) => void (view && playAgain(view.stage, id)),
     opened: () => {
       only(almanac);
       guide?.saw('almanac');

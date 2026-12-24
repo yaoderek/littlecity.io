@@ -11,6 +11,9 @@
 //            happened is there any more: everything it shows must be its own
 //   still    the moment shown, alone, to someone who asks their system for less motion
 //
+// The first great raid on home (Fighting 30) has its place kept: `raid/raid.film.ts`, id 'raid', needs nothing changed here.
+// Its `due` says when and where (it is asked in the town as well as at a helm); while it plays the raid stands still.
+//
 // Whatever it moves of the game's it puts back in `close`: a film leaves nothing behind.
 
 import type { Empire } from '@/empire/lights-api';
@@ -63,6 +66,8 @@ export interface FilmDef {
   /** Its name as this Empire has it, if not `name`'s. */
   titled?(k: FilmKit): string | null;
   due?(k: FilmKit): Place | null;
+  /** Seen again: where the ship she had then lies (left out: in the middle of it, her bow ahead). */
+  her?(at: Place, k: FilmKit): Place;
   shots(k: FilmKit, at: Place): readonly Shot[];
   /** `at` with the side its eyes stand clear on (./shots.ts `Frame`): its set is laid from there. */
   open(k: FilmKit, at: Frame, again: boolean): Playing;

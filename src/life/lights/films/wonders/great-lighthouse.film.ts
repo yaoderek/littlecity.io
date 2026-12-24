@@ -4,6 +4,7 @@
 //   stays black. Its birds leave the dead lamp. Then, once, the lens answers her own light: a glint, and it is gone.
 //   (It is never lit here: that is the end of the road, and hers to do.)
 
+import { herPlace } from '../her';
 import { Birds, glow, Many, share } from './stagecraft';
 import { defineWonder, type At } from './wonder';
 
@@ -34,7 +35,7 @@ export default defineWonder({
         if (v < 0.02) core.hide(0);
         else core.put(0, lamp.x, lamp.y, lamp.z, 0, 0.55 * v, 0.55 * v, 0.55 * v);
         // (A star's four thin points, turned to the eye that is off her side of it.)
-        const to = Math.atan2(k.voyage.boat.x - s.x, k.voyage.boat.z - s.z);
+        const to = Math.atan2(herPlace(k.stage, k.voyage).x - s.x, herPlace(k.stage, k.voyage).z - s.z);
         for (let i = 0; i < rays.n; i++) {
           const long = (i % 2 ? 1.7 : 3.4) * v;
           if (long < 0.1) rays.hide(i);

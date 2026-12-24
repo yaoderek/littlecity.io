@@ -16,6 +16,7 @@ import { sightOf, wonderLightId } from '../../sea/first-sight/first-sight';
 import { momentOf } from '../../sound/hooks';
 import { appView } from '../../view';
 import { quiet } from '../calm';
+import { herPlace } from '../her';
 import { defineFilm, type Film, type FilmKit, type Place } from '../film';
 import { eyeAt, type Look, type Shot, type V3 } from '../shots';
 import { meetWonder, saysFilm, wonderMet } from './meet';
@@ -140,8 +141,15 @@ export function defineWonder(d: WonderFilm): Film {
       if (been < SEEN_BY || (!whole && been < BUILT_BY)) return null;
       return quiet(k) ? { x: m.x, z: m.z, heading: headingOf(b.x - m.x, b.z - m.z) } : null;
     },
+    her(at, k) {
+      // (As far off it as its waters reach, on the side she came from, wherever there is sea.)
+      const [fx, fz] = directionOf(at.heading), far = sightOf(sightAcross(d.of));
+      let r = far;
+      for (const o of [0, -3, 3, -6, 6, -10, 10, -14]) if (!k.voyage.solid(at.x + fx * (far + o), at.z + fz * (far + o))) { r = far + o; break; }
+      return { x: at.x + fx * r, z: at.z + fz * r, heading: (at.heading + 180) % 360 };
+    },
     shots(k, at) {
-      const [first, ...rest] = d.shots(sightOfWonder(d.of, at, k.voyage.boat));
+      const [first, ...rest] = d.shots(sightOfWonder(d.of, at, herPlace(k.stage, k.voyage)));
       // (Its first eye stands on whichever side of her has no land.)
       const over = (m: number): number => [first!.from, first!.to].filter((l) => {
         const e = eyeAt([{ till: 1, from: { ...l, eye: [l.eye[0] * m, l.eye[1], l.eye[2]] }, to: { ...l, eye: [l.eye[0] * m, l.eye[1], l.eye[2]] } }], 0, { ...at, side: 1 }, 1.6).eye;
@@ -153,7 +161,7 @@ export function defineWonder(d: WonderFilm): Film {
     open(k, f, again) {
       if (!again) wonderMet(k.stage)?.mark();
       meetWonder(k.stage, null);
-      const play = d.plays(k, sightOfWonder(d.of, f, k.voyage.boat));
+      const play = d.plays(k, sightOfWonder(d.of, f, herPlace(k.stage, k.voyage)));
       const wide = sightAcross(d.of);
       let behind = 0, told = false;
       return {

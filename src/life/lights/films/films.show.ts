@@ -23,7 +23,8 @@ import type { Film, FilmKit, Place, Playing } from './film';
 import lines from './films.lines';
 import rules, { type Films } from './films.rules';
 import { guardHands } from './guard';
-import { setFilmHolds } from './hold';
+import { craftNow, StandIn, type HerCraft } from './her';
+import { setFilmHolds, setFilmWater } from './hold';
 import { FILM_LIST } from './index';
 import { eyeAt, type Frame, type Shot } from './shots';
 
@@ -32,6 +33,8 @@ export const PAPER = { close: 0.3, leave: 0.26, part: 0.5, off: 0.45 } as const;
 const WAIT = { here: 1.6, again: 7, least: 0.12 } as const;
 /** Seconds of the still shown to someone who wants less motion. */
 const STILL = 2.8;
+/** Seen again: how far round it the water is lit (columns). */
+const LIT = 160;
 /** How far round the film's eye life is awake (columns). */
 const AWAKE = 110;
 
@@ -65,6 +68,10 @@ interface Reel {
   /** The builder's camera as it was (seen again, far from it). */
   camera: CameraPose | null;
   eye: boolean;
+  /** Seen again: the ship she had then. */
+  craft: HerCraft | null;
+  her: StandIn | null;
+  kit: FilmKit | null;
 }
 
 interface State {
@@ -80,6 +87,15 @@ const states = new WeakMap<LifeStage, State>();
 
 /** The film playing now (its id), or null. */
 export const filmPlaying = (stage: LifeStage): string | null => states.get(stage)?.reel?.film.id ?? null;
+/** The Almanac: every film she has seen, in the order seen, by the name it had. */
+export function filmsSeen(stage: LifeStage): { id: string; name: string }[] {
+  const st = states.get(stage), k = st ? kitOf(st) : null, films = k ? contentOf(k.empire, rules) : null;
+  if (!k || !films) return [];
+  return films.all.flatMap((id) => {
+    const f = FILM_LIST.find((x) => x.id === id);
+    return f ? [{ id, name: f.titled?.(k) ?? f.name() }] : [];
+  });
+}
 /** The Almanac: shows a film seen before, again. False: one plays, or it was never seen. */
 export function playAgain(stage: LifeStage, id: string): boolean {
   const st = states.get(stage), e = empireOf(stage);
@@ -117,11 +133,11 @@ function sideOf(k: FilmKit, shots: readonly Shot[], at: Place): 1 | -1 {
   return best;
 }
 
-function begin(st: State, films: Films, film: Film, place: Place, again: boolean): void {
+function begin(st: State, films: Films, film: Film, place: Place, again: HerCraft | null, k: FilmKit): void {
   const ui = document.querySelector<HTMLElement>('.lc-ui') ?? document.body;
   const still = lessMotion(), touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const reel: Reel = {
-    film, place, again, phase: 'closing', pt: 0, t: 0, frame: { ...place, side: 1 }, playing: null, shots: [], still, skipped: false, title: '', camera: null, eye: false,
+    film, place, again: !!again, craft: again, her: null, kit: null, phase: 'closing', pt: 0, t: 0, frame: { ...place, side: 1 }, playing: null, shots: [], still, skipped: false, title: '', camera: null, eye: false,
     bars: mountBars(document.body, getComputedStyle(ui).fontFamily, lines.line(touch ? 'films.skip-tap' : 'films.skip'), still),
     free: () => {},
   };
@@ -133,13 +149,16 @@ function begin(st: State, films: Films, film: Film, place: Place, again: boolean
   setFilmHolds(true);
   document.documentElement.classList.add('lc-filming');
   st.reel = reel;
-  if (!again) films.begin(film.id, place);
+  if (!again) films.begin(film.id, { ...place, ...craftNow(k.voyage) });
 }
 
 /** The set struck and the view given back. */
 function strike(st: State, r: Reel): void {
   r.playing?.close();
   r.playing = null;
+  r.her?.release();
+  r.her = null;
+  setFilmWater(null);
   r.bars.shade(0, 0);
   setEvening(0);
   const view = appView() as FilmView | undefined;
@@ -164,6 +183,8 @@ function look(st: State, r: Reel, t: number): void {
 
 function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals: Signals): void {
   r.pt += dt;
+  k = r.kit ?? k;
+  r.her?.step(signals);
   const go = (p: Phase): void => {
     r.phase = p;
     r.pt = 0;
@@ -180,6 +201,11 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
         view?.setCamera?.({ target: [r.place.x, 0.5, r.place.z] });
       }
       try {
+        if (r.craft) {
+          r.her = new StandIn(st.stage, r.craft, r.film.her?.(r.place, k) ?? r.place);
+          setFilmWater({ x: r.place.x, z: r.place.z, reach: LIT, her: r.her.at });
+          k = r.kit = { ...k, kind: r.her.kind };
+        }
         r.shots = r.film.shots(k, r.place);
         r.frame = { ...r.place, side: r.film.sided === false ? 1 : sideOf(k, r.shots, r.place) };
         r.playing = r.film.open(k, r.frame, r.again);
@@ -302,14 +328,14 @@ export default defineSystem<State>({
     if (st.asked) {
       const film = FILM_LIST.find((f) => f.id === st.asked), at = film ? films.seen(film.id) : null;
       st.asked = null;
-      if (film && at) begin(st, films, film, at, true);
+      if (film && at) begin(st, films, film, at, { kind: at.kind ?? k.voyage.craft.kind, look: at.look ?? 0 }, k);
       return;
     }
     if (!films.may) return;
     for (const film of FILM_LIST) {
       if (!film.due || films.seen(film.id)) continue;
       const at = film.due(k);
-      if (at && open()) return begin(st, films, film, at, false);
+      if (at && open()) return begin(st, films, film, at, null, k);
     }
   },
   dispose(st) {

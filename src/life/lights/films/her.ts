@@ -1,17 +1,27 @@
 // Her ship as a film sees her (Slice 06): her hull as it is drawn now, whatever she sails, and her crew on its deck.
 // Owner: Slice.
 
-import type { LifeStage } from '@/life/api';
+import { SEA_Y } from '@/core/grid';
+import type { Mat4 } from '@/core/mat4';
+import type { ShipKind } from '@/empire/lights-api';
+import type { CraftKind } from '@/empire/lights/sea/tuning';
+import { directionOf, drawingOf } from '@/empire/voyage/sailing';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { place } from '@/life/motion/pose';
+import type { LifeStage, Signals } from '@/life/api';
+import { swellAt, type Swell } from '@/life/boats/afloat';
+import { fly, place } from '@/life/motion/pose';
+import { ShipBody } from '@/life/ships/body';
+import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import type { PoseName } from '@/parts/people/pose';
 import { WRECK_SCALE } from '@/parts/lights/landfall';
 import { hopeSpec } from '@/parts/lights/hope';
 import { hullShape } from '@/parts/actors/boats/hull';
 import { hullOf } from '../sea/boat.system';
 import { RIG } from '../sea/meshes';
+import { lookOf } from '../ships/director';
 import { drawnHull } from '../ships/fleet.system';
 import { Walker } from '../walker';
+import type { Place } from './film';
 import { setCrewActs } from './hold';
 
 type V3 = readonly [number, number, number];
@@ -27,9 +37,62 @@ export interface HerShape {
   crew: readonly V3[];
 }
 
+/** The ship she had when a film was first seen: its kind, and the seed of its paint. */
+export interface HerCraft {
+  kind: CraftKind;
+  look: number;
+}
+/** The ship she steers now, as a film remembers it. */
+export const craftNow = (v: Voyage): HerCraft => ({ kind: v.craft.kind, look: v.craft.ship === null ? 0 : lookOf(v.craft.ship) });
+
+/**
+ * A film seen again from the Almanac has no ship of hers where it happened: the one she had then is drawn there for it,
+ * hove to, and everything here reads that one. Her own lies where she left it (moving it would be saved).
+ */
+export class StandIn {
+  readonly kind: ShipKind;
+  readonly rig: ShipBody['rig'];
+  readonly m: Mat4 = new Array<number>(16).fill(0);
+  private readonly body: ShipBody;
+  private readonly scale: number;
+  private readonly yaw: number;
+  private readonly swell: Swell = { heave: 0, roll: 0, pitch: 0 };
+  constructor(private readonly stage: LifeStage, craft: HerCraft, readonly at: Place) {
+    // (The first boat and the dinghy have no drawing but hers: a skiff, the next thing to them.)
+    this.kind = craft.kind === 'first' || craft.kind === 'dinghy' ? 'skiff' : craft.kind;
+    const d = drawingOf(this.kind), [fx, fz] = directionOf(at.heading);
+    this.scale = d.scale;
+    this.yaw = Math.atan2(fx, fz);
+    this.body = new ShipBody(stage, d.hull, craft.look, HIDDEN, 0, { style: EMPIRE_STYLE.hers });
+    this.rig = this.body.rig;
+    this.lay(0, 0);
+    standIns.set(stage, this);
+  }
+  private lay(downwind: number, up: number): void {
+    const s = this.swell;
+    this.body.pose(fly(this.at.x, SEA_Y + s.heave * up, this.at.z, this.yaw, s.pitch * up, s.roll * up, this.scale, this.m), downwind, this.scale);
+  }
+  step(signals: Signals): void {
+    const w = signals.wind(this.at.x, this.at.z);
+    swellAt(signals.time.seconds, 0.3, (this.rig.bow - this.rig.stern) * 0.35 * this.scale, w.strength, this.swell);
+    this.lay(Math.atan2(w.dirX, w.dirZ), 1);
+  }
+  release(): void {
+    standIns.delete(this.stage);
+    this.body.release();
+  }
+}
+const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
+const standIns = new WeakMap<LifeStage, StandIn>();
+
+/** Where she lies, as the film has it. */
+export const herPlace = (stage: LifeStage, v: Voyage): { readonly x: number; readonly z: number } => standIns.get(stage)?.at ?? v.boat;
+
 const frame = new Array<number>(16).fill(0);
 /** Her hull's frame as drawn (its scale in it), or null: not drawn yet. */
 export function herFrame(stage: LifeStage, v: Voyage): readonly number[] | null {
+  const other = standIns.get(stage);
+  if (other) return other.m as readonly number[];
   if (v.craft.ship !== null) return (drawnHull(stage, v.craft.ship)?.m as readonly number[] | undefined) ?? null;
   // (Its matrix is its drawing's own scratch: her frame is made from where she lies.)
   const h = hullOf(stage);
@@ -38,7 +101,7 @@ export function herFrame(stage: LifeStage, v: Voyage): readonly number[] | null 
 
 /** Her shape, in columns. */
 export function herShape(stage: LifeStage, v: Voyage): HerShape {
-  const d = v.craft.ship !== null ? drawnHull(stage, v.craft.ship) : null;
+  const d = standIns.get(stage) ?? (v.craft.ship !== null ? drawnHull(stage, v.craft.ship) : null);
   if (d) {
     const { rig } = d, h = rig.hull, k = Math.hypot(d.m[0]!, d.m[1]!, d.m[2]!) || 1, t = (z: number): number => Math.max(0.02, Math.min(0.98, h.t(z / k)));
     // (The widest gap between what stands on her deck, from her mainmast forward.)

@@ -12,9 +12,25 @@ export function setFilmHolds(on: boolean): void {
   held = on;
 }
 
+export interface FilmWater {
+  x: number;
+  z: number;
+  reach: number;
+  /** Where the ship she had then lies: the mist is off her, as off her own at the helm. */
+  her: { x: number; z: number };
+}
+let lit: FilmWater | null = null;
+/** A film seen again far from her: the water there is told as lit as it was when she sailed it (../sea/start.ts). */
+export const filmWater = (): FilmWater | null => lit;
+export function setFilmWater(at: FilmWater | null): void {
+  lit = at;
+}
+
 let acting = false;
 /** A film's own hands stand on her deck: whoever draws her gunners and bailers leaves them out (./her.ts `Crew`). */
 export const crewActs = (): boolean => acting;
 export function setCrewActs(on: boolean): void {
   acting = on;
 }
+/** The lamp of the ship in a film seen again (columns, as a cog's). */
+export const FILM_LAMP = 80;

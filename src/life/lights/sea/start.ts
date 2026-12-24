@@ -33,6 +33,7 @@ import { AIM_CLIMB } from '@/life/lights/fighting/blast/arc';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
+import { FILM_LAMP, filmWater } from '../films/hold';
 import { hasFilm, meetWonder } from '../films/wonders/meet';
 import { seeWonder, sightOf, wonderInSight, wondersSeen } from './first-sight/first-sight';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
@@ -2004,13 +2005,15 @@ export function startSea(host: SeaHost): Sea {
       // The boat's lamp at a helm: its pool as wide as her lamp is long. (Sea 25: only at a helm, where the dark water
       // round her is her lamp's warning; left, what she explored is the light lane of explored sea, render/mist.ts
       // SEEN_SEA, and a boat lying out of the helm is not drawn.)
-      setLampReach(voyage.repaired && voyage.helm ? voyage.lamp * (empire.lightPower('lamp') ?? 1) : null);
-      host.setBoat(voyage.repaired ? { x: b.x, z: b.z } : null);
+      const there = filmWater(); // (Slice 06) a film seen again: the water where it plays, and the ship in it
+      setLampReach(there ? FILM_LAMP : voyage.repaired && voyage.helm ? voyage.lamp * (empire.lightPower('lamp') ?? 1) : null);
+      host.setBoat(there ? there.her : voyage.repaired ? { x: b.x, z: b.z } : null);
       // The sea as the mist is told it: the lit lights nearest her, and how heavy the sea is (eased).
       heavyShown += ((voyage.helm ? voyage.heavy : 0) - heavyShown) * Math.min(1, dt * 0.7);
       const lights = [{ x: voyage.berth.x, z: voyage.berth.z, reach: 30 }, ...empire.litWater().map((l) => ({ x: l.x, z: l.z, reach: l.reach ?? 30 }))];
       lights.sort((p, q) => hyp(p.x - b.x, p.z - b.z) - p.reach - (hyp(q.x - b.x, q.z - b.z) - q.reach));
-      setSeaLook({ lights: lights.slice(0, SEA_LIGHTS), heavy: heavyShown });
+      if (there) lights.unshift(there);
+      setSeaLook({ lights: lights.slice(0, SEA_LIGHTS), heavy: there ? 0 : heavyShown });
       // What glows above the mist, through the helm's eye.
       const sw = W(), sh = H();
       const far = empire.farSight();

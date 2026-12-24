@@ -15,6 +15,8 @@ const frameOf = (): FrameLike | null => (globalThis as { __lc?: { jobs?: { frame
 /** Takes the hands: `skip` at each fresh key or click. Returned: gives them back. */
 export function guardHands(skip: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
+  /** The film was skipped by a tap, whose click is still to come. */
+  let tapped = false, freed = false;
   const on = (e: Event): void => {
     e.stopImmediatePropagation();
     if (e.type === 'keydown') {
@@ -22,7 +24,10 @@ export function guardHands(skip: () => void): () => void {
       if (!k.metaKey && !k.ctrlKey) k.preventDefault();
       if (k.repeat || QUIET.has(k.key) || k.metaKey || k.ctrlKey) return;
       skip();
-    } else if (e.type === 'pointerdown') skip();
+    } else if (e.type === 'pointerdown') {
+      tapped = true;
+      skip();
+    } else if (e.type === 'click' && freed) window.removeEventListener('click', on, true);
     else if (e.type === 'wheel' && e.cancelable) e.preventDefault();
   };
   for (const k of SWALLOWED) window.addEventListener(k, on, { capture: true, passive: false });
@@ -40,7 +45,8 @@ export function guardHands(skip: () => void): () => void {
   return () => {
     // (The click a tap ends in is the skip's too.)
     over = performance.now() + LATE;
-    for (const k of SWALLOWED) if (k !== 'click') window.removeEventListener(k, on, true);
+    for (const k of SWALLOWED) if (k !== 'click' || !tapped) window.removeEventListener(k, on, true);
+    freed = true;
     setTimeout(() => {
       window.removeEventListener('click', on, true);
       if (frame && frame.escapeFirst === first) frame.escapeFirst = before;
