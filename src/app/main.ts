@@ -50,6 +50,7 @@ import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
 import { keepSize } from './canvas-size';
+import { createLeeway } from '@/render/leeway';
 import { createPacer, type Pacer } from '@/render/pacer';
 import { createGovernor, deviceLevel, phoneLevel, softLevel, startLevel, type Governor } from '@/render/quality';
 import { createPace } from './pace';
@@ -1392,8 +1393,10 @@ if (qualities[firstLevel]?.rough) slowDevice();
 setLifeLow(qualities[firstLevel]?.rough === true);
 const governorAt = (at: number): Governor =>
   lightsBoot
-    ? createGovernor(levelCount, at, (i) => softLevel(qualities[i]), { ...EMPIRE_GOVERNOR, sharpest })
+    ? createGovernor(levelCount, at, (i) => softLevel(qualities[i]), { ...EMPIRE_GOVERNOR, sharpest: leeway?.sharpest ?? sharpest })
     : createGovernor(levelCount, at, (i) => qualities[i]?.rough === true);
+/** (Platform 33) Empire, not on a phone: how sharp the picture may be at most while a few frames come late (src/render/leeway.ts). */
+const leeway = governed && lightsBoot && !phoneEmpire ? createLeeway(levelCount, sharpest, (i) => !qualities[i]?.halfInk && !qualities[i]?.rough) : null;
 let governor = governed ? governorAt(firstLevel) : null;
 /**
  * (Platform 33) On a screen faster than 60 a second the pace and the sharpness go by the card's own time
@@ -1425,11 +1428,14 @@ function calmNow(now: number): boolean {
 }
 /** The page's own work in the frame before (ms), and whether the pacer decided in it. */
 let frameWork = 0, paced = false;
-/** Draws at another level from now on, and remembers it for the next visit. */
+/** Draws at another level from now on, and remembers it for the next visit (not one that is only being tried). */
 function drawAt(level: number): void {
   view.setQuality?.(level);
   if (qualities[level]?.rough) slowDevice();
   setLifeLow(qualities[level]?.rough === true);
+  if (!leeway?.trying) rememberLevel(level);
+}
+function rememberLevel(level: number): void {
   try {
     storage()?.setItem(QUALITY_KEY, `${qualityScreen}:${level}`);
   } catch {
@@ -1479,6 +1485,7 @@ function frame(now: number): void {
   const frameFrom = performance.now();
   // (Platform 33) An edit since the last frame is part of this one's work: what may wait, waits for the next.
   frameBegins(performance.now() - editWork);
+  const pageWork = frameWork + editWork;
   editWork = 0;
   inFrame = true;
   census('');
@@ -1510,6 +1517,15 @@ function frame(now: number): void {
       drawAt(next);
       pacer?.placed(next);
     }
+  }
+  if (leeway && pacer && governor) {
+    const drawn = paced ? pacer.level : governor.level, tried = leeway.trying;
+    if (leeway.frame(now - last, pacer.refresh * (paced ? pacer.every : 1), pageWork, drawn, settled && !isFilming())) {
+      const to = Math.max(leeway.sharpest, drawn);
+      pacer.limit(leeway.sharpest);
+      governor = governorAt(to);
+      if (to !== drawn) drawAt(to);
+    } else if (tried && !leeway.trying) rememberLevel(drawn);
   }
   townWork = 0;
   if (busyFrames > 0) busyFrames--;
