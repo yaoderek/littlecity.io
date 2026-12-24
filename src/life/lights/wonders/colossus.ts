@@ -1,18 +1,18 @@
 // The Colossus (World 03; docs/studio/FIRST-PRINCIPLES.md, the far sea). Owner: World.
 //
-// A giant of stone standing astride the mouth of a ring harbour, facing out to sea (north, toward home), one
-// foot on each headland of the mouth and the channel between its legs open water thirteen columns wide, wide
-// enough for her ship to sail in under it. It stands on two pedestals; its legs lean in to its hips, a skirt of
-// stone over them, the gap between the legs bridged by an arch at the crotch; a broad chest, one arm hanging at
-// its side and the other raised high and out over the harbour's east side, the hand holding the lighthouse up at
-// the top of the sky. A crowned head, its eyes two hollows. Round the basin behind it the harbour town: houses
-// on the inner shore, landing stages, palms.
+// A giant standing astride the mouth of a ring harbour, facing out to sea (north, toward home), one foot on each
+// headland of the mouth and the channel between its legs open water thirteen columns wide, wide enough for her ship
+// to sail in under it. Its east hand holds the lighthouse up at the top of the sky. Round the basin behind it the
+// harbour town: houses on the inner shore, landing stages, trees.
 //
-// Every overhang steps out one square a level from what is under it (each new square beside one that stands on
-// something), so nothing grows a post it was not built with: above all nothing in the channel. The parts are
-// told apart by the stone's tones (one tone touching itself merges into one shape).
+// (World 18) The giant itself is sculpted, not built: it is drawn by its fight (../fighting/wonder-fights/colossus/giant.ts).
+// What this recipe builds of it is its bones: blocks well inside the sculpture, along the same joints (bones.ts), which are
+// what a shot meets and what stands there if the sculpture never loads. They are lifted out of the world and not drawn
+// while it is (`giantCells`). They are arch pieces, which grow no post down to the sea.
 
+import { CELL_H } from '@/core/grid';
 import type { Wonder } from '@/world/big/wonders';
+import { ARM, LEG, newFrames, REST, stand, type PartName } from '../fighting/wonder-fights/colossus/bones';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
 
 /** Its map (the chart's slot, @/world/big/chart). */
@@ -21,16 +21,56 @@ export const ACROSS = 64;
 const M = 32, BZ = 41, BASIN = 13, RING = 20;
 /** The channel: open water where |x - M| ≤ CHANNEL, from the sea through the ring into the basin. */
 export const CHANNEL = 6;
-/** The giant's z (the middle of its legs and body, three deep), its feet's x, the level its legs start at. */
-const Z = 23, FOOT = 10, LEG0 = 7;
-/** Its hips (the top of the legs, the robe's hem), its waist (the belt), its shoulders. */
-const HIP = 30, WAIST = 40, SHOULDER = 48;
-/** The stone's tones (palette ramp `stone`): each part its own, so one part touching another reads as two. */
-const BODY = 0, ROBE = 0, FOLD = 6, SKIN = 1, BAND = 7, CLOAK = 4, HAIR = 4, PLINTH = 4, CROWN = 7;
+/** The middle of its legs and body (its z), its feet's x, the first level over its pedestals. */
+const Z = 23, FOOT = 10, SOLE = 6;
+/** The lowest level anything of it may be at over the channel (her masts go under). */
+const OVERHEAD = 12;
+/** Its lighthouse in its hand: its column, its three levels. */
+const LIGHT = { x: M + 14, y0: 60, y1: 62 } as const;
+/** The stone's tones (palette ramp `stone`). */
+const BONE = 1, PLINTH = 4;
 
 /** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
  * near sea is laid anew round her pieces (src/world/big/relay.ts). */
-export const version = 1;
+export const version = 2;
+
+type V = [number, number, number];
+let bones: readonly (readonly [number, number, number])[] | null = null;
+/** The cells of its bones on its own map, from the feet up: every one inside the sculpture as it stands at rest. */
+export function giantCells(): readonly (readonly [number, number, number])[] {
+  if (bones) return bones;
+  const f = stand(REST, newFrames());
+  /** Lengths of it: a part's frame, from and to along its own axis (x, y, z), a radius at each end, how much flatter front to back. */
+  const lengths: [PartName, V, V, number, number, number][] = [
+    ['shin-west', [0, 0, 0], [0, -LEG.shin, 0], 1.3, 0.9, 1], ['shin-east', [0, 0, 0], [0, -LEG.shin, 0], 1.3, 0.9, 1],
+    ['thigh-west', [0, 0, 0], [0, -LEG.thigh, 0], 1.7, 1.2, 1], ['thigh-east', [0, 0, 0], [0, -LEG.thigh, 0], 1.7, 1.2, 1],
+    ['pelvis', [-2.4, -0.6, 0], [2.4, -0.6, 0], 1.9, 1.9, 1], ['chest', [0, 0, 0], [0, 8.4, 0], 2.7, 3.3, 0.6],
+    ['chest', [-3.2, 8, 0], [3.2, 8, 0], 1.4, 1.4, 1], ['chest', [0, 8, 0], [0, 12, 0], 1, 1, 1], ['head', [0, 1.6, 0], [0, 4, 0], 1.6, 1.6, 1],
+    ['upper-east', [0, 0, 0], [0, -ARM.upper, 0], 1, 0.9, 1], ['fore-east', [0, 0, 0], [0, -ARM.fore, 0], 0.9, 0.75, 1],
+    ['hand-east', [0, -0.6, 0], [0, 0.9, 0], 0.9, 0.9, 1],
+  ];
+  const out = new Map<string, readonly [number, number, number]>();
+  for (const [part, a, b, ra, rb, flat] of lengths) {
+    const m = f[part], at = (p: V): V => [0, 1, 2].map((i) => m[i]! * p[0] + m[4 + i]! * p[1] + m[8 + i]! * p[2] + m[12 + i]!) as V;
+    const p = at(a), q = at(b), steps = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) * 3) || 1;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps, r = ra + (rb - ra) * u, [x, y, z] = [0, 1, 2].map((d) => p[d]! + (q[d]! - p[d]!) * u) as V, n = Math.ceil(r) + 1;
+      // (A cell's middle on its own map: x - M east of the giant's middle.)
+      const cx = Math.round(x) + M, cz = Math.round(z) + Z, cy = Math.floor(y / CELL_H);
+      for (let dy = -n - 1; dy <= n + 1; dy++) for (let dz = -n; dz <= n; dz++) for (let dx = -n; dx <= n; dx++) {
+        const X = cx + dx, Y = cy + dy, W = cz + dz;
+        const ex = X - M - x, ey = (Y + 0.5) * CELL_H - y, ez = (W - Z - z) / flat;
+        const heart = dx === 0 && dy === 0 && dz === 0;
+        if (!heart && ex * ex + ey * ey + ez * ez > r * r) continue;
+        if (Y < SOLE || Y >= LIGHT.y0 || (Y < OVERHEAD && Math.abs(X - M) <= CHANNEL)) continue;
+        out.set(`${X},${Y},${W}`, [X, Y, W]);
+      }
+    }
+  }
+  // Its hand is under its light whatever the rounding.
+  for (const y of [LIGHT.y0 - 2, LIGHT.y0 - 1]) out.set(`${LIGHT.x},${y},${Z}`, [LIGHT.x, y, Z]);
+  return (bones = [...out.values()].sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]));
+}
 
 export function makeColossus(): Wonder {
   return onOwnMap(ACROSS, build);
@@ -54,98 +94,21 @@ function build(): Wonder {
   );
   const b = builder(terrain, 'colossus');
   const stone = (x: number, y: number, z: number, color: number): boolean => attempt(() => b.block('marble', x, y, z, { color }));
-  const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number): void => {
-    for (let y = y0; y <= y1; y++) each(x0, z0, x1, z1, (x, z) => void stone(x, y, z, color));
-  };
 
-  // The pedestals and the feet, on the headlands either side of the mouth (toes to the sea).
+  // The pedestals, on the headlands either side of the mouth.
   for (const s of [-1, 1]) {
     const fx = M + s * FOOT;
-    each(fx - 3, Z - 3, fx + 3, Z + 3, (x, z) => {
-      for (let y = b.ground(x, z); y <= LEG0 - 2; y++) stone(x, y, z, PLINTH);
-    });
-    box(fx - 2, LEG0 - 1, Z - 3, fx + 2, LEG0 - 1, Z + 2, BODY);
-  }
-
-  // The legs: two great round pillars straight up from the feet, either side of the channel, banded at the
-  // ankle and the knee; an arch at the top of the gap between them.
-  for (let y = LEG0; y < HIP; y++) {
-    for (const s of [-1, 1]) {
-      const cx = M + s * FOOT;
-      each(cx - 2, Z - 2, cx + 2, Z + 2, (x, z) => {
-        // Rounded (corners cut) up to the thighs, where the robe's vault meets them.
-        if (Math.abs(x - cx) === 2 && Math.abs(z - Z) === 2 && y < HIP - FOOT + 2) return;
-        stone(x, y, z, y === LEG0 + 1 || y === LEG0 + 11 ? BAND : SKIN);
-      });
-    }
-  }
-  // Between them the robe's hem hangs in a pointed vault, stepped in a column a level from each leg, over the
-  // channel's middle; its keystone is the hem's own middle square, held up by the squares either side. (An arch
-  // piece here would draw its own pier down into the channel.)
-  for (let k = 1; k < FOOT - 2; k++) {
-    each(M - FOOT + 3, Z - 2, M + FOOT - 3, Z + 2, (x, z) => {
-      if (Math.abs(x - M) >= FOOT - 2 - k) stone(x, HIP - FOOT + 2 + k, z, Math.abs(x - M) % 2 === 1 ? FOLD : ROBE);
+    each(fx - 3, Z - 4, fx + 3, Z + 3, (x, z) => {
+      for (let y = b.ground(x, z); y < SOLE; y++) stone(x, y, z, PLINTH);
     });
   }
-
-  // The robe: a long one from the hem (over the knees and the arch, as wide as the legs' outer sides) in to the
-  // waist, in pleats (its tones by turns column by column), a belt, then the chest out to the shoulders.
-  const robe = (y: number): number => (y <= WAIST ? FOOT + 2 - Math.floor(((y - HIP) * 4) / (WAIST - HIP)) : FOOT - 2);
-  for (let y = HIP; y < SHOULDER; y++) {
-    const w = robe(y);
-    each(M - w, Z - 2, M + w, Z + 2, (x, z) => {
-      // A sash of the cloak over the left shoulder, across the chest's front.
-      const sash = y > WAIST && z === Z - 2 && Math.abs(x - M - 2 * (SHOULDER - y) + 7) <= 1;
-      stone(x, y, z, y === WAIST ? BAND : sash ? CLOAK : y < WAIST && Math.abs(x - M) % 2 === 1 ? FOLD : ROBE);
-    });
+  // Its bones, and its lighthouse in its hand.
+  for (const [x, y, z] of giantCells()) {
+    // (All arches: a wall would grow banners, a terrace carts and pots, and they would stand out through its skin.)
+    attempt(() => b.block('arch', x, y, z, { color: BONE }));
   }
-  // The shoulders, a brooch at the sash's top.
-  box(M - FOOT + 1, SHOULDER, Z - 2, M + FOOT - 1, SHOULDER, Z + 2, ROBE);
-  box(M - FOOT, SHOULDER + 1, Z - 2, M + FOOT, SHOULDER + 2, Z + 2, ROBE);
-  attempt(() => b.block('marble', M - 6, SHOULDER + 1, Z - 3, { color: BAND }));
-  // The cloak: down its back from the shoulders to the hem and round its sides, as wide as the robe, over the
-  // shoulders' tops; the arm at its side (the west) hangs in front of it, the hand at the belt.
-  for (let y = HIP + 1; y <= SHOULDER + 2; y++) {
-    const w = y < SHOULDER ? robe(y) : y === SHOULDER ? FOOT - 1 : FOOT;
-    each(M - w, Z + 3, M + w, Z + 3, (x, z) => void stone(x, y, z, CLOAK));
-    if (y < SHOULDER) for (const s of [-1, 1]) each(M + s * (w + 1), Z, M + s * (w + 1), Z + 2, (x, z) => void stone(x, y, z, CLOAK));
-  }
-  for (let y = WAIST; y < SHOULDER; y++) box(M - FOOT + 1, y, Z - 2, M - FOOT + 1, y, Z - 1, SKIN);
-
-  // The raised arm (the east): up and out a square a level from the shoulder, then the forearm straight up, the
-  // hand round the torch, and the lighthouse in it, its light the top of the giant.
-  const UP = SHOULDER + 3;
-  for (let y = UP; y < UP + 5; y++) {
-    const s = M + FOOT - 1 + (y - UP);
-    box(s, y, Z - 1, s + 2, y, Z + 1, SKIN);
-  }
-  const ax = M + FOOT - 1 + 4 + 1;
-  box(ax - 1, UP + 5, Z - 1, ax + 1, UP + 6, Z + 1, SKIN);
-  box(ax - 2, UP + 7, Z - 1, ax + 2, UP + 7, Z + 1, SKIN);
-  box(ax - 2, UP + 8, Z - 2, ax + 2, UP + 8, Z + 2, BAND);
-  for (let y = UP + 9; y <= UP + 11; y++) b.block('lighthouse', ax, y, Z);
-  const light = { x: ax, y: UP + 11, z: Z };
-  // The torch's rim: a ring of stone flames round the lighthouse's foot.
-  for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]] as const) attempt(() => b.block('pillar', ax + dx, UP + 9, Z + dz));
-
-  // The neck and the head, its face to the sea: the brow over two hollow eyes, the nose stood out, the mouth a
-  // line of the band's tone, the hair and a laurel crown of rays over it.
-  box(M - 2, UP, Z - 2, M + 2, UP + 1, Z + 2, SKIN);
-  const HEAD = UP + 2;
-  box(M - 3, HEAD, Z - 2, M + 3, HEAD, Z + 2, SKIN);
-  for (let y = HEAD + 1; y <= HEAD + 6; y++) {
-    each(M - 3, Z - 3, M + 3, Z + 2, (x, z) => {
-      const face = z === Z - 3;
-      if (face && y === HEAD + 3 && (x === M - 2 || x === M - 1 || x === M + 1 || x === M + 2)) return;
-      const hair = y >= HEAD + 5 || z >= Z + 1 || (Math.abs(x - M) === 3 && y >= HEAD + 3);
-      stone(x, y, z, face && y === HEAD + 1 && Math.abs(x - M) <= 1 ? BAND : hair ? HAIR : SKIN);
-    });
-  }
-  attempt(() => b.block('marble', M, HEAD + 2, Z - 4, { color: SKIN }));
-  box(M - 3, HEAD + 7, Z - 3, M + 3, HEAD + 7, Z + 2, CROWN);
-  for (const [x, z] of [[M - 3, Z - 3], [M, Z - 3], [M + 3, Z - 3], [M - 3, Z], [M + 3, Z], [M - 3, Z + 2], [M, Z + 2], [M + 3, Z + 2]] as const) {
-    attempt(() => b.block('pillar', x, HEAD + 8, z));
-  }
+  for (let y = LIGHT.y0; y <= LIGHT.y1; y++) b.block('lighthouse', LIGHT.x, y, Z);
+  const light = { x: LIGHT.x, y: LIGHT.y1, z: Z };
 
   // The harbour town on the basin's inner shore, the doors to the water, and landing stages out into it.
   const colors = [2, 4, 0, 3, 6, 1, 5, 7];

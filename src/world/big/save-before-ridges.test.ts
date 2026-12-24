@@ -12,10 +12,10 @@ import { bootLights, runLights, type Shelf } from '@/app/lights';
 import { resolveShape } from '@/resolve/index';
 import { keyX, keyY, keyZ, setMapSize, type CellKey } from '@/core/grid';
 import { setBuildGate } from '@/world/world';
-import { inNear } from './chart';
+import { inNear, slotBox, slotOf } from './chart';
 import { LANDING } from './empire-world';
 import { geography } from './geography/geography';
-import { outerHash } from './relay';
+import { onlyRecipes, outerHash } from './relay';
 import { toRecord, type EmpireRecord } from './save';
 
 afterAll(() => {
@@ -36,6 +36,17 @@ const shelfOf = (r: unknown): Shelf & { rows: Map<string, unknown> } => {
   return { rows, get: async (id) => structuredClone(rows.get(id) ?? null), put: async (q) => (rows.set(q.id, structuredClone(q)), true) };
 };
 const NOW = 1_900_000_000_000;
+// (World 18) Since then the Colossus was made again: his own water (his slot) is laid anew, and nothing outside it.
+const [cx0, cz0, cx1, cz1] = slotBox(slotOf('colossus')!);
+const outsideHis = (c: number): boolean => keyX(c as CellKey) < cx0 || keyX(c as CellKey) >= cx1 || keyZ(c as CellKey) < cz0 || keyZ(c as CellKey) >= cz1;
+/** The plan with him as he stood in the save: his blocks in the order they were laid, his top, his lamp. */
+const planThen = (plan: NonNullable<Awaited<ReturnType<typeof bootLights>>>['plan']): unknown => {
+  const his = rec.blocks.filter((q) => !outsideHis(q[0]) && q[4] < rec.state.empire.baseSeq).sort((p, q) => p[4] - q[4]);
+  const cells = his.map((q) => q[0]);
+  const lamp = his.filter((q) => (q[1] as string) === 'lighthouse').map((q) => q[0] as CellKey).sort((p, q) => keyY(q) - keyY(p))[0]!;
+  return { ...plan, wonders: plan.wonders!.map((w) => (w.id === 'colossus' ? { ...w, light: { x: keyX(lamp), y: keyY(lamp), z: keyZ(lamp) }, top: Math.max(...cells.map((c) => keyY(c as CellKey))), cells } : w)) };
+};
+const inOrder = <T extends readonly unknown[]>(list: Iterable<T>): T[] => [...list].sort((a, b) => (a[0] as number) - (b[0] as number));
 
 describe('an Empire saved before the mountains had ridges', () => {
   test('opens on its own land, all of it as it was, and is saved so again', async () => {
@@ -58,14 +69,22 @@ describe('an Empire saved before the mountains had ridges', () => {
       const b = boot;
       const parts = {
         height: sha(b.terrain.height), material: sha(b.terrain.material), shelf: sha(b.terrain.shelf!),
-        blocks: sha(JSON.stringify([...b.world.blocks])), floors: sha(JSON.stringify([...b.world.floors])), edges: sha(JSON.stringify([...b.world.edges])),
-        land: sha(JSON.stringify([...b.world.terrainEdits!])), seen: sha(b.seen), plan: sha(JSON.stringify(b.plan)),
+        land: sha(JSON.stringify([...b.world.terrainEdits!])), seen: sha(b.seen), plan: sha(JSON.stringify(planThen(b.plan))),
       };
-      const { state, ...rest } = opened;
+      const { state, blocks: _b, floors: _f, edges: _e, ...rest } = opened;
       expect(parts).toEqual(rest);
+      expect(inOrder([...b.world.blocks].filter(([c]) => outsideHis(c)).map(([c, q]) => [c, q.kind, q.color, q.rot, q.seq] as const))).toEqual(inOrder(rec.blocks.filter(([c]) => outsideHis(c)).map((q) => q.slice(0, 5) as unknown as readonly [number, unknown])));
+      expect(inOrder([...b.world.floors].filter(([c]) => outsideHis(c)))).toEqual(inOrder(rec.floors.filter(([c]) => outsideHis(c))));
+      expect(inOrder([...b.world.edges].filter(([e]) => outsideHis(e >> 1)))).toEqual(inOrder(rec.edges.filter(([e]) => outsideHis(e >> 1))));
       expect((b.state.voyage as { ships: unknown }).ships).toEqual(rec.state.voyage.ships);
       if (again) break;
-      expect(sha(JSON.stringify(b.state))).toBe(state);
+      // Her state but for the mark of the sea it was laid on.
+      const was = structuredClone(b.state) as typeof rec.state & { empire: { laid?: unknown } };
+      const laid = (rec.state.empire as { laid?: unknown }).laid;
+      was.outer = rec.state.outer;
+      if (laid === undefined) delete was.empire.laid;
+      else was.empire.laid = laid;
+      expect(sha(JSON.stringify(was))).toBe(state);
       // Saved as the game saves it, and opened once more.
       const run = runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => NOW + 1000);
       run.flush();
@@ -87,7 +106,7 @@ describe('an Empire saved before the mountains had ridges', () => {
     expect(b.state).toMatchObject({ landing: LANDING, outer: outerHash(LANDING) });
     expect(LANDING).toBe(8);
     expect(outerHash(8)).not.toBe(outerHash(7));
-    expect(outerHash(7)).toBe(rec.state.outer);
+    expect(onlyRecipes(rec.state.outer, 7)).toEqual(['colossus']);
     expect(toRecord('main', b.world, b.plan.size, b.seen, b.state, NOW).v).toBe(2);
     expect(toRecord('main', b.world, b.plan.size, b.seen, { landing: 7 }, NOW).v).toBe(1);
   }, 60_000);

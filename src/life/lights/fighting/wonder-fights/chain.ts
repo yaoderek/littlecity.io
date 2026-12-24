@@ -23,12 +23,14 @@ export class Chain {
     this.n = Math.max(2, Math.round(long / (GAP * size)));
   }
 
-  /** Hangs it from `a` to `b`. `shiver` 0 to 1: just struck. `t` seconds. `only`: links from its `a` end drawn (the rest broken away). */
-  hang(a: P3, b: P3, t: number, shiver = 0, only = this.n): void {
+  /** Hangs it from `a` to `b`. `shiver` 0 to 1: just struck. `t` seconds. `only`: links from its `a` end drawn (the rest broken away).
+   * `out`: how much of it is let out from `a` (the rest hauled in: its links go in at `a`, one after another). */
+  hang(a: P3, b: P3, t: number, shiver = 0, only = this.n, out = this.long): void {
+    const long = Math.min(this.long, out), n = Math.min(this.n, long / (GAP * this.size)), whole = out >= this.long;
     this.shown = true;
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz) || 1e-3;
     // (A shallow arc of this length over that span sags so much.)
-    const sag = d >= this.long ? 0 : Math.min(this.long * 0.5, Math.sqrt(0.375 * d * (this.long - d) + (this.long - d) ** 2 * 0.25));
+    const sag = d >= long ? 0 : Math.min(long * 0.5, Math.sqrt(0.375 * d * (long - d) + (long - d) ** 2 * 0.25));
     const at = (u: number, o: number[]): void => {
       const w = shiver > 0 ? shiver * 0.34 * Math.sin(u * 19 - t * 46) * Math.sin(u * Math.PI) : 0;
       o[0] = a[0] + dx * u + (dz / d) * w;
@@ -38,10 +40,12 @@ export class Chain {
     const p = [0, 0, 0], q = [0, 0, 0];
     for (let i = 0; i < this.n; i++) {
       const h = (this.links[i] ??= this.stage.spawnMesh(linkMesh(i % 3), HIDDEN));
-      at(i / this.n, p);
-      at((i + 1) / this.n, q);
+      // (Counted from `a`; one hauled in, from `b`, so that no link slides along it.)
+      const u = whole ? i / this.n : 1 - (i + 1) / n;
+      at(u, p);
+      at(whole ? (i + 1) / this.n : 1 - i / n, q);
       const x = (p[0]! + q[0]!) / 2, y = (p[1]! + q[1]!) / 2, z = (p[2]! + q[2]!) / 2;
-      if (i >= only || y < SEA_Y - 0.5) {
+      if (i >= only || u < -0.02 || y < SEA_Y - 0.5) {
         h.setMatrix(HIDDEN);
         continue;
       }

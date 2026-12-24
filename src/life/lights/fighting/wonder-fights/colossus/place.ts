@@ -18,21 +18,18 @@ export const PLACE = {
   /** Half the channel's width, and how far along Z it runs from the middle either way. */
   channel: { half: 6, north: 8, south: 7 },
   feet: { west: at(22.5, 23.5), east: at(42.5, 23.5) },
-  /** An ankle's band (world height) and half a leg's width. */
-  ankle: { y: 8.4 * CELL_H, half: 2.5 },
+  /** An ankle's band (world height) and its leg's radius there. */
+  ankle: { y: 8.4 * CELL_H, r: 1.75 },
   /** Its harbour's middle and its water's radius. */
   basin: { ...at(32.5, 41.5), r: 12 },
   /** Where the ankles' chains go down into the harbour behind it: an iron post in the water each. */
   posts: { west: at(25.2, 33.2), east: at(39.8, 33.2) },
-  /** Its west shoulder's joint, and its arm's two lengths (to the elbow, to the wrist's shackle). */
-  shoulder: { ...at(18.4, 23.5), y: 49 * CELL_H },
-  arm: { upper: 14.4, fore: 15.6 },
-  /** The great ball: its radius; its chain's length. */
-  ball: { r: 1.55, chain: 22 },
+  /** What its ball is swung round (its lanes, how far it reaches): a point over the water west of its feet. Its real shoulder is ./bones.ts's. */
+  shoulder: at(18.4, 23.5),
+  /** The great ball: its radius; its chain's length (its arm is a man's for its height: the chain reaches the rest). */
+  ball: { r: 1.55, chain: 33 },
   /** Where the ball lies while it sleeps. */
   rest: { ...at(15, 17.6), y: 0.2 },
-  /** Its head's middle, its chin's height. */
-  head: { ...at(32.5, 23.5), y: 53 * CELL_H },
 } as const;
 
 /** What of the chart its stone stands on (columns): a ball come down there never breaks it. */

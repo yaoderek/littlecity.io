@@ -35,7 +35,7 @@ function underColossus(kit: SceneKit): { x: number; z: number; zoom: number; on:
 export default defineScene({
   id: 'colossus-under',
   name: 'Under the Colossus',
-  sees: 'Her ship at the helm in the channel between the Colossus’s legs, by day, sailing in to its ring harbour: its legs on the headlands either side of her, the arch at its hips and its body over her, its raised hand holding the light.',
+  sees: 'Her ship at the helm in the channel between the Colossus’s legs, by day, sailing in to its ring harbour: its feet on the headlands either side of her, its kilt and its cloak over her, its raised hand holding the light.',
   from: 'voyage',
   make: (kit) => underColossus(kit) ?? kit.look,
   up: (lc) => void lc.sea?.takeHelm(),

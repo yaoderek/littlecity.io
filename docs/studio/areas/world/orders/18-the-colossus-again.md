@@ -35,3 +35,38 @@ stay in your own files as far as you can, and name in your Result every shared f
 The helm's view is new since 2026-12-23 (`src/empire/jobs/helm.ts`): the eye about 52 degrees up, down to the horizon as the mouse goes up.
 Judge everything at sea from that view. W sails, S backs, A/D steer; the mouse only looks and aims. Do not change that.
 Speed was hard won: 60 frames a second at 2560x1440. No allocation every frame, far things sleep; measure your scene before and after.
+
+## Result
+**The Colossus is a person now.** A bearded king of worn stone in green bronze armour, a crown of sun rays (one broken) on his head, his weight on one
+hip: he reads as a person from the front, the back, both sides, below and far off. He holds an islet with the lighthouse, a cottage and a tree
+in his open hand. Nests with eggs, moss, a cracked knee, ladders, and little houses on his shoulder and foot show his size. He is sculpted, not
+built of blocks, and drawn in the game's ink and paper. The ring harbour and its town stay; her ship sails in between his feet.
+
+**He moves as one heavy body.** Asleep his lids are down and his head hangs; he wakes, lifts his head and scowls after her; he leans into
+the swing, sinks after the slam, puts his weight on one leg to stamp, reels when a chain breaks; set free he throws his arm up, then bows with his
+fist on his breast. Blows, signs, rules and strength are untouched (`colossus.rules.ts` not edited).
+
+**How it is made.** `tools/colossus` (its README) shapes and paints him and writes `giant.bin` (832 KB, fetched by any Empire that has him on its chart, never by Free:
+not measured on a slow line). Thin blocks inside him stay in the world, not drawn, and are what stands there if the file never loads.
+
+**Shared files changed**
+- `src/world/big/relay.ts`: older saves are known as "only this wonder changed". Without it a kept Empire lost what she had seen beyond the near sea.
+- `src/world/big/save-before-cathedral.test.ts`: that old save now differs by the Colossus too. New: `save-before-colossus.test.ts`.
+- `src/life/lights/fighting/wonder-fights/chain.ts`: a chain can be hauled in (the Floating Isles' chains are drawn as before).
+- `src/life/lights/wonders/in-place.test.ts`: the Colossus's own print, since its recipe is new. No other print changed.
+
+**Speed**, built game, 2560x1440, scene `colossus`, 10 s: before median 16.7 ms, 95th 16.7, worst 17; after median 16.7, 95th 16.8, worst 33. First
+frame 4.6 s before, 4.9 s after (one run each). In the fight (dev server): median 16.6 to 16.7, 95th 19 to 20, worst 23 awake and 44 asleep.
+He is 105,700 triangles near, 13,000 far.
+
+**Checked.** The five scenes looked at. Typecheck and lint clean; the Free digest is `a3a8703f...`; free-graph, no-throw 001-010, opening/before, the
+wonders, pins, conquest, wonder guns, every wonder fight and the old-save tests pass. `tools/starts.mjs`: no page errors.
+The print test failed once straight after two builds and passed on the runs since; it has a time limit, which is the likely cause, not proven.
+
+**Pictures** are in this workspace's `.context/colossus` (not committed).
+
+**Not done, or worth knowing**
+- Within about 26 columns the helm's view shows only his feet until the mouse looks up. That is the new helm view, left alone.
+- At night he is a dark shape against the sky, with his eyes, his lamp and its beam bright; lamplight does not fall on him.
+- The chain and the aiming targets still make a few small objects a frame, as they did before; the body itself makes none to speak of.
+- Not played through by hand; the swing, the stamp, the reel and the bow were judged from frame sequences.
