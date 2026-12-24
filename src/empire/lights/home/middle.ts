@@ -90,7 +90,7 @@ export function playMiddle(e: Economy, minutes = 80, patience = 14): Played {
   const rows: TenMinutes[] = [];
   let row!: TenMinutes, looks = 0;
   const add = (o: Record<string, number>, k: string, n: number): void => void (o[k] = (o[k] ?? 0) + n);
-  const gears = GEAR_IDS.map((id) => GEAR[id].price).filter((p) => p < 1000).sort((a, b) => a - b);
+  const gears = GEAR_IDS.map((id) => GEAR[id].price).filter((p) => p > 0 && p < 1000).sort((a, b) => a - b);
   for (let t = 0; t < minutes * 60; t += 5) {
     if (t % 600 === 0) {
       rows.push((row = { from: t / 60, rate: 0, blocks: 0, goldIn: {}, goldOut: {}, blocksIn: {}, blocksOut: {}, waited: 0, longest: 0, buys: 0, heldGold: 0, heldBlocks: 0 }));

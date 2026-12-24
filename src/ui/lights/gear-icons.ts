@@ -2,12 +2,14 @@
 // colours, 24 × 24. Owner: Sea.
 
 import type { GearId } from '@/empire/lights/sea/gear';
+import { BELT_ART } from '@/life/lights/sea/shop/belt/icons';
 
 const INK = 'stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"';
 const IRON = '#45434a';
 const WOOD = '#b8583e';
 
 const ART: Record<GearId, string> = {
+  ...BELT_ART, // (Sea 43)
   // A net hung from a pole: its mesh, a row of cork floats along its head.
   net:
     `<path d="M4 6.5h16" fill="none" ${INK}/>` +

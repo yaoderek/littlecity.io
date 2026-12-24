@@ -28,6 +28,8 @@ import { bigShipsOf, floatsOf, tellHers } from '@/life/ships/news';
 import { boatOf } from '@/empire/lights/sea/boats';
 import burnRules, { BURN } from './boatyard/fireship/burn.rules';
 import { mountSpecial } from './boatyard/special.tag';
+import beltRules from './shop/belt/belt.rules';
+import { mountBelt } from './shop/belt/belt.tag';
 import diveRules from './boatyard/submersible/dive.rules';
 import { setShoals } from '@/life/lights/ships/boats/motion';
 import { bandOf } from './life/waters';
@@ -106,7 +108,7 @@ import { ISLE } from '../fighting/wonder-gifts/floating-isles/isle';
 import harpooners from '../fighting/harpooners/harpooners.rules';
 import herHarpoonRules from '../fighting/harpooners/her-harpoon.rules';
 import shopRules from './shop/shop.rules';
-import { lampShare, turnShare } from '@/empire/lights/sea/gear';
+import { fitted, keelShare, lampShare, turnShare } from '@/empire/lights/sea/gear';
 import serpent from '../fighting/serpent/serpent.rules';
 import { scaleTurn } from '../fighting/serpent/scale';
 import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
@@ -1564,9 +1566,15 @@ export function startSea(host: SeaHost): Sea {
   };
   /** (Sea 43) What F does at the helm of a boat with a job of her own: tow, lift, light, dive (./boatyard/special.ts). */
   const special = mountSpecial(layer, empire, touch);
+  /** (Sea 43) What she has from the Shop to use at the helm: a number key each (./shop/belt). */
+  const belt = mountBelt(layer, empire, touch, (text) => void passing.say({ key: 'belt', text, life: 2.4 }));
   const onMortarKey = (e: KeyboardEvent): boolean => {
     // (Sea 42) M brings the treasure map out; its numbers while it is open.
     if (host.jobs.frame.active === 'helm' && treasureKey(e)) {
+      e.preventDefault();
+      return true;
+    }
+    if (/^Digit[1-5]$/.test(e.code) && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm && belt.press(Number(e.code.slice(5)))) {
       e.preventDefault();
       return true;
     }
@@ -1719,9 +1727,14 @@ export function startSea(host: SeaHost): Sea {
       }
       // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
       // (Sea 30) Rough water takes a share of it too. (Sea 36) Dolphins at her bow carry her along quicker.
-      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z, voyage.craft.kind) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
+      // (Sea 43) And her storm keel, and what is up from her belt: a kite sail, an anchor dragging, oars.
+      const upKey = craftUpKey(voyage.craft), sash = contentOf(empire, beltRules), shopBag = contentOf(empire, shopRules)?.bag;
+      const keel = keelShare(shopBag, upKey);
+      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z, voyage.craft.kind, keel) * (sash?.pace ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
-      (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * scaleTurn(contentOf(empire, serpent));
+      (b as Boat).turn = turnShare(shopBag, upKey) * scaleTurn(contentOf(empire, serpent)) * (voyage.helm ? (sash?.turn ?? 1) : 1);
+      (b as Boat).oars = fitted(shopBag, upKey, 'oars');
+      (b as Boat).ram = voyage.helm && !voyage.course && (sash?.ramming ?? false);
       // (Sea 43) A catamaran runs quicker where the water is shallow.
       const shallows = boatOf(voyage.craft.kind)?.shallows;
       if (shallows && voyage.helm && shoal(b.x, b.z)) (b as Boat).pace! *= shallows;
@@ -1749,13 +1762,14 @@ export function startSea(host: SeaHost): Sea {
       }
       // (Sea 30) A hostile sea: a whirlpool's current carries her round and in, rough water yaws her about (./hostile).
       wildClock += dt;
-      seaAtHer = carryHer(empire, voyage, dt, wildClock);
+      seaAtHer = carryHer(empire, voyage, dt, wildClock, keel);
       if (stepsSeen !== host.field.version) {
         stepsSeen = host.field.version;
         steps.length = 0;
         for (const q of stepsOf) if (q.at && host.field.seen(q.f.x, q.f.z)) steps.push(q.at);
       }
       special.step(atHelm && voyage.helm && !host.jobs.frame.gliding ? { kind: voyage.craft.kind, x: b.x, z: b.z } : null, (p) => seenOnScreen(view, p));
+      belt.step(atHelm && voyage.helm && !host.jobs.frame.gliding ? b : null);
       if (atHelm) helmBack = false;
       // (Fighting 12) Sunk: once the view is dark she leaves the helm and is at her own pier, on foot; what went
       // down with her is said once; with no ship to sail, the shipyard is named.

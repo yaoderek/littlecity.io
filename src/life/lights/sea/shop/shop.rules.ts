@@ -10,7 +10,7 @@
 
 import { defineRules } from '@/empire/lights/shared/content';
 import { shipKey } from '@/empire/lights/sea/upgrades';
-import { buyWhy, fitGear, fitWhy, GEAR, GEAR_IDS, readGear, SLOTS, unfitGear, unlockWhy, type BuyWhy, type FitWhy, type GearBag, type GearId, type GearKind, type UnlockWhy } from '@/empire/lights/sea/gear';
+import { buyWhy, DYES, fitGear, fitWhy, GEAR, GEAR_IDS, lookOn, readGear, SLOTS, unfitGear, unlockWhy, type BuyWhy, type FitWhy, type GearBag, type GearId, type GearKind, type Look, type UnlockWhy } from '@/empire/lights/sea/gear';
 
 export type ShipRef = 'first' | number;
 
@@ -29,6 +29,10 @@ export interface Shop {
   kindOf(ship: ShipRef): GearKind | null;
   /** Her slots (0: no such ship). */
   slots(ship: ShipRef): number;
+  /** (Sea 43) How she looks: her sails' colour, her lanterns. */
+  look(ship: ShipRef): Look;
+  /** (Sea 43) Dyes her sails (0: her own canvas) or strings her lanterns, for nothing once the item is unlocked. False: it is not, or no such ship. */
+  wear(ship: ShipRef, look: { dye?: number; lanterns?: boolean }): boolean;
   /** Unlocks an item (its unlock gold taken). Null: unlocked now; else why not. */
   unlock(id: GearId): UnlockWhy | null;
   /**
@@ -73,6 +77,23 @@ export default defineRules<GearBag, Shop>({
       slots: (ship) => {
         const k = kindOf(ship);
         return k ? SLOTS[k] : 0;
+      },
+      look: (ship) => lookOn(bag, shipKey(ship)),
+      wear(ship, l) {
+        if (!kindOf(ship) || (l.dye !== undefined && !bag.open.includes('dye')) || (l.lanterns !== undefined && !bag.open.includes('lanterns'))) return false;
+        const key = shipKey(ship), now: Look = { ...lookOn(bag, key) };
+        if (l.dye !== undefined) {
+          if (l.dye >= 1 && l.dye < DYES) now.dye = Math.floor(l.dye);
+          else delete now.dye;
+        }
+        if (l.lanterns !== undefined) {
+          if (l.lanterns) now.lanterns = true;
+          else delete now.lanterns;
+        }
+        if (now.dye || now.lanterns) bag.looks[key] = now;
+        else delete bag.looks[key];
+        changed();
+        return true;
       },
       unlock(id) {
         if (!GEAR_IDS.includes(id)) return 'open';
@@ -145,11 +166,12 @@ export default defineRules<GearBag, Shop>({
         if ((since += dt) < 2) return false;
         since = 0;
         let gone = false;
-        for (const k of [...Object.keys(bag.on), ...Object.keys(bag.spears)]) {
+        for (const k of [...Object.keys(bag.on), ...Object.keys(bag.spears), ...Object.keys(bag.looks)]) {
           if (k === 'first') continue;
           if (!s.ships.some((x) => String(x.id) === k)) {
             delete bag.on[k];
             delete bag.spears[k];
+            delete bag.looks[k];
             gone = true;
           }
         }

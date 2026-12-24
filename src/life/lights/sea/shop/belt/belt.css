@@ -1,0 +1,86 @@
+/* Her belt at the helm (Sea 43, ./belt.tag.ts): the cards' paper, ink line and shadow, each thing's picture in a ring. */
+.lc-belt {
+  position: absolute;
+  right: calc(18px + env(safe-area-inset-right));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 4;
+  display: flex;
+  gap: 10px;
+  font-family: var(--lc-font);
+  color: var(--lc-ink);
+  pointer-events: none;
+}
+.lc-belt[hidden] { display: none; }
+.lc-belt-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1.8px solid var(--lc-ink);
+  border-radius: 50%;
+  background: var(--lc-card);
+  box-shadow: 1.5px 2.5px 0 var(--lc-shadow);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease-out;
+}
+.lc-belt-item:hover, .lc-belt-on { background: var(--lc-pick); }
+.lc-belt-pic, .lc-belt-pic svg { display: block; width: 30px; height: 30px; overflow: visible; pointer-events: none; transition: opacity 120ms ease-out; }
+.lc-belt-loading .lc-belt-pic { opacity: 0.4; }
+.lc-belt-on .lc-belt-pic { opacity: 1; }
+.lc-belt-idle .lc-belt-pic { opacity: 0.4; }
+.lc-belt-ring { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; pointer-events: none; }
+.lc-belt-ring circle { fill: none; stroke: #e0963a; stroke-width: 4; stroke-dasharray: 131.95; opacity: 0; }
+.lc-belt-loading .lc-belt-ring circle { opacity: 1; }
+.lc-belt-item kbd {
+  position: absolute;
+  right: -5px;
+  top: -6px;
+  min-width: 19px;
+  height: 19px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 5px;
+  background: var(--lc-card);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.lc-belt-go { animation: lc-belt-go 0.25s ease-out; }
+@keyframes lc-belt-go { 40% { scale: 0.84; } }
+.lc-belt-full { animation: lc-belt-full 0.4s cubic-bezier(0.34, 1.7, 0.5, 1); }
+@keyframes lc-belt-full { 45% { scale: 1.14; background: var(--lc-pick); } }
+.lc-belt-no { animation: lc-belt-no 0.36s ease-in-out; }
+@keyframes lc-belt-no {
+  25% { translate: -4px; }
+  75% { translate: 4px; }
+}
+
+/* On a phone: a row over the thumb's buttons, beside her other weapon (../../touch/touch.css). */
+.lc-belt-touch {
+  right: calc(98px + env(safe-area-inset-right));
+  bottom: calc(122px + env(safe-area-inset-bottom));
+  gap: 7px;
+}
+.lc-belt-touch .lc-belt-item { width: 46px; height: 46px; }
+.lc-belt-touch .lc-belt-pic, .lc-belt-touch .lc-belt-pic svg { width: 27px; height: 27px; }
+@media (orientation: portrait) {
+  .lc-belt-touch { bottom: calc(168px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-belt-go, .lc-belt-full, .lc-belt-no { animation: none; }
+}
