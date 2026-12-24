@@ -135,7 +135,7 @@ describe('the outer sea’s geography', () => {
     };
     expect(tables(g.height)).toBeLessThan(0.02);
     expect(tables(geography(4).height)).toBeGreaterThan(0.05);
-    expect(g.height.reduce((a, b) => Math.max(a, b), 0)).toBeGreaterThanOrEqual(RIDGE_TOP - 1);
+    expect(g.height.reduce((a, b) => Math.max(a, b), 0)).toBeGreaterThan(20); // the old land stopped at 16
   });
 
   test('every place of the regions stands where its anchor says, on a coast or in the shallows', () => {
