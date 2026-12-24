@@ -68,6 +68,10 @@ export const PACER = {
    */
   first: 4,
   dare: 60_000,
+  /** Frames that came late say too much of what the card needs (a little late is a whole refresh): the leanest level that looks as good is tried at a faster pace when by them it would take at most this many frames' time. */
+  may: 1.15,
+  /** A pace faster than the usual is worth a few late frames, none of them longer than every frame at the usual one: this share. */
+  swift: 0.08,
 } as const;
 
 /** The refreshes there are screens for, ms. */
@@ -165,6 +169,11 @@ export interface PacerOptions {
   height: number;
 }
 
+interface Pace {
+  level: number;
+  every: number;
+}
+
 export function createPacer({ levels, level: first, sharpest = 0, width, height }: PacerOptions): Pacer {
   let level = first, every = 1, refresh = 0;
   /** Gaps between refreshes, until there are sixty to go by; another refresh they told of, and how often in a row; whether a second sixty agreed with the one now. */
@@ -175,13 +184,16 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
   let from = NaN, quietTill = 0, worse = 0, better = 0, holdTill = 0, hold: number = PACER.hold, told = false;
   /** Windows in a row with hardly a frame late; whether a faster pace was ever tried. One tried against the card's word: whether this one is, when the next may be, and how long the wait after one that failed. */
   let evenFor = 0, daring = false, dareAt = 0, dareAfter: number = PACER.dare, dared = false;
+  /** Of the one being tried: what was before it, and windows it has held. And the level the last that held was held at. */
+  let was: Pace = { level: first, every: 1 }, kept = 0, lean = 0;
   /** How much longer than it must the card takes at this pace, for having time (found when a pace was given up: `expected`). */
   let eased = 1, expected = 0;
 
-  type Pace = { level: number; every: number };
   const cost = (l: number): number => drawCost(levels[l]!, width, height);
   const most = (ms: number): number => Math.max(1, Math.floor(ms / refresh));
   const sharp = (q: Quality): boolean => !q.halfInk && !q.rough;
+  /** Sharp enough to give for a faster pace: beside the sharpest it is not seen to be less. (Not one sample a pixel on a plain screen: its lines are jagged.) */
+  const keen = (q: Quality): boolean => sharp(q) && (q.pixelRatio >= 1.5 || q.superSample >= 1.25);
   /** The last of the sharp levels. */
   const leanest = (): number => Math.max(sharpest, levels.findLastIndex(sharp));
   /** Less than a sharp picture at the usual pace. */
@@ -195,7 +207,7 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
     const fits = (k: number, ok: (q: Quality) => boolean): number => levels.findIndex((q, l) => l >= sharpest && ok(q) && (ms * cost(l)) / cost(level) <= share * k * refresh);
     const usual = most(PACER.slowest), last = Math.max(usual, most(PACER.crawl));
     for (let k = Math.min(least, usual); k <= usual; k++) {
-      const l = fits(k, sharp);
+      const l = fits(k, k < usual ? keen : sharp);
       if (l >= 0) return { level: l, every: k };
     }
     if (every < usual) return { level: leanest(), every: usual };
@@ -244,7 +256,7 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
     times = 0;
     // (On a fast screen it begins at the usual pace, sixty or so a second, and even: the start is still coming in.)
     every = refresh < PACER.fast ? (slow ? most(PACER.slowest) : Math.min(every, most(PACER.crawl))) : 1;
-    better = evenFor = 0;
+    better = evenFor = lean = 0;
     daring = dared = false;
   };
 
@@ -305,16 +317,28 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
         eased = Math.max(1, Math.min(3, by / expected));
         expected = 0;
       }
-      const tooMuch = late > (at(card, 0.9) <= PACER.clear * beat ? PACER.plain : PACER.late);
+      const usual = every >= most(PACER.slowest);
+      const tooMuch = late > (at(card, 0.9) <= PACER.clear * beat ? PACER.plain : usual ? PACER.late : PACER.swift);
       if (tooMuch || held > PACER.busy) {
         better = evenFor = 0;
         if (++worse < 2 && !plain && late < PACER.plain) return null;
-        // (The faster pace that was only tried: back to what was even before it, as sharp as that was.)
         if (daring) {
+          // It was the card, and a level that looks as good would leave it time: that one, at once. The first that by these
+          // frames has room, or the last if it just might. (Tried at its sharpest alone, a laptop's own 120 Hz window stayed at
+          // 60 a second, where 1.5 pixels a point sails at 117.)
+          const took = Math.max(mean, beat), needs = (l: number): number => (took * cost(l)) / cost(level), last = levels.findLastIndex(keen);
+          const next = levels.findIndex((q, l) => l > level && keen(q) && needs(l) <= PACER.fits * beat);
+          const to = next >= 0 ? next : last > level && needs(last) <= PACER.may * beat ? last : -1;
+          if (!usual && held <= PACER.busy && to >= 0) {
+            kept = 0;
+            return change({ level: to, every }, by);
+          }
+          // Back to what was even before it, as sharp as that was.
           daring = false;
           dareAt = clock + dareAfter;
           dareAfter *= 4;
-          return change({ level, every: every + 1 }, by);
+          if (held <= PACER.busy) lean = 0;
+          return change({ level: Math.max(sharpest, was.level), every: was.every }, by);
         }
         // No frame takes the card longer than they came one after another, whatever its clock says.
         const took = Math.min(tooMuch ? by : by / eased, mean);
@@ -333,32 +357,35 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
         return change(to, took);
       }
       worse = 0;
+      if (daring && ++kept >= PACER.better) {
+        daring = false;
+        dareAfter = PACER.dare;
+        if (!usual) lean = level;
+      }
       if (late + held > PACER.even) {
         better = evenFor = 0;
         return null;
       }
-      if (++evenFor >= PACER.better && daring) {
-        daring = false;
-        dareAfter = PACER.dare;
-      }
+      evenFor++;
       const least = Math.max(1, Math.ceil(w / (PACER.work * refresh)));
-      const took = by / eased, to = best(took, PACER.room, Math.min(every, least));
-      const soon = dared ? PACER.lull : PACER.first;
-      if (to.every >= every && every > least && evenFor >= soon && clock >= Math.max(dareAt, holdTill)) {
+      const took = by / eased, quick = best(took, PACER.room, Math.min(every, least));
+      const may = every > least && clock >= Math.max(dareAt, holdTill);
+      // (A pace faster in one step, once it has been quiet for long.)
+      if (may && !daring && evenFor >= (dared ? PACER.lull : PACER.first)) {
+        was = { level, every };
         daring = dared = true;
-        return change({ level, every: every - 1 }, took);
+        kept = 0;
+        return change({ level: every > most(PACER.slowest) ? level : Math.max(level, lean, quick.every < every ? quick.level : 0), every: every - 1 }, took);
       }
-      if (less(to) || (to.level === level && to.every === every)) {
+      // (And a sharper level, one at a time: not on the way to a faster pace that would only take it back.)
+      const to = best(took, PACER.room, every);
+      if (to.level >= level || to.every > every || (may && quick.every < every)) {
         better = 0;
         return null;
       }
-      const faster = to.every < every;
-      if (++better < (faster ? soon : PACER.better) || clock < holdTill) return null;
-      // (A pace faster in one step, once it has been quiet for long; a level sharper one at a time.)
-      dared ||= faster;
-      const next = faster ? to : { level: level - 1, every };
-      if (next.level !== level && !calm && better < PACER.patience) return null;
-      return change(next, took);
+      if (++better < PACER.better || clock < holdTill) return null;
+      if (!calm && better < PACER.patience) return null;
+      return change({ level: level - 1, every }, took);
     },
     placed(l) {
       level = l;
@@ -375,6 +402,7 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
     resized(w, h) {
       if (w === width && h === height) return;
       [width, height, card] = [w, h, []];
+      lean = 0;
     },
   };
 }

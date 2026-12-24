@@ -103,7 +103,7 @@ describe('an even beat on a fast screen', () => {
 
   it('a fight that wanted every second refresh is over: back to every one, though a card with time takes it', () => {
     const { p, card } = at(2, 1512, 862);
-    let ms = 13, now = 0;
+    let ms = 17, now = 0;
     const run = (seconds: number) => {
       play(p, { seconds, refresh: 8.33, card: () => card(ms)(), work: () => 4, from: now });
       now += seconds * 1000;
@@ -314,5 +314,43 @@ describe('an even beat on a fast screen', () => {
     expect(spans).toHaveLength(1);
     expect(spans[0]!).toBeLessThan(1000);
     expect(p.level).toBe(0);
+  });
+
+  /** As the laptop's own 120 Hz window was measured: this share of the frames a refresh late at every refresh, by level; and the card's clock says 14 ms of them all. */
+  const window120 = (dpr: number, share: (level: number) => number, seconds: number) => {
+    const { p, levels } = at(dpr, dpr > 1 ? 1512 : 2560, dpr > 1 ? 862 : 1440);
+    const log: { t: number; every: number; level: number }[] = [];
+    let owed = 0;
+    for (let i = 1; (i * 1000) / 120 < seconds * 1000; i++) {
+      const now = (i * 1000) / 120;
+      if (owed >= 1) {
+        owed--;
+        continue;
+      }
+      if (!p.beat(now)) continue;
+      p.drawn(4.5, false, now > 2000, false);
+      p.card(14);
+      if (p.every === 1) owed += share(p.level);
+      const l = log.at(-1);
+      if (now > 2500 && (!l || l.every !== p.every || l.level !== p.level)) log.push({ t: now / 1000, every: p.every, level: p.level });
+    }
+    return { p, levels, log };
+  };
+
+  it('a faster pace the card cannot keep at its sharpest is kept a little less sharp, and found within ten seconds', () => {
+    const { p, levels, log } = window120(2, (l) => [0.62, 0.22, 0.03][l] ?? 0, 60);
+    expect(p.every).toBe(1);
+    expect(levels[p.level]).toMatchObject({ pixelRatio: 1.5, halfInk: false });
+    expect(log.at(-1)!.t).toBeLessThan(10);
+    // Tried at the sharpest, and a little less sharp: no more changes than that.
+    expect(log.map((q) => `${q.every}:${q.level}`)).toEqual(['2:0', '1:0', '1:2']);
+  });
+
+  it('never so little on a plain screen that its lines are jagged; and where no level holds, it is as it was', () => {
+    const { p, levels, log } = window120(1, (l) => [0.5, 0.4, 0.3][l] ?? 0, 300);
+    expect(Math.min(...log.filter((q) => q.every === 1).map((q) => levels[q.level]!.superSample))).toBeGreaterThanOrEqual(1.25);
+    expect([p.every, p.level]).toEqual([2, 0]);
+    // (Not at it all the time either: five minutes, a handful of tries.)
+    expect(log.filter((q) => q.every === 1).length).toBeLessThanOrEqual(6);
   });
 });
