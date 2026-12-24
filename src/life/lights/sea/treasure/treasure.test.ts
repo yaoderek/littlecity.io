@@ -8,6 +8,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { hullFits, headingOf } from '@/empire/voyage/sailing';
 import { createVoyage } from '@/empire/voyage/voyage';
 import { generateEmpireWorld, LANDING, type Shape } from '@/world/big/empire-world';
+import { TOWERS } from '@/world/big/towers';
 import { layBeach } from '@/life/lights/beach';
 import { laySpot, layLead, type LayWorld } from './lay';
 import { CLOTHS, GREAT, KEEPSAKES, mapOf, MAPS, QUARTERS, type P } from './maps';
@@ -102,6 +103,9 @@ describe('the maps', () => {
   });
 });
 
+/** X's within a lookout's sight: the towers are drawn on the map. */
+const WATCHED = ['ghost', 'goldhead', 'kite'];
+
 function seaAt(seed: number, landing: Shape) {
   const g = generateEmpireWorld(seed, { landing });
   const size = g.plan.size, h = g.terrain.height;
@@ -145,6 +149,8 @@ describe('on any seed', () => {
         expect(hullFits(v.solid, p.x, p.z, headingOf(q.x - p.x, q.z - p.z)), `${m.id} ${i} at ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBe(true);
       }
       expect(Math.hypot(s.x - s.lie.x, s.z - s.lie.z)).toBeLessThanOrEqual(TREASURE.dig);
+      // Quiet water where a place is kept, and wherever the drawing shows no guard. (By home, home's own waters.)
+      if (m.x !== 'home' && !WATCHED.includes(m.id)) expect(Math.min(...TOWERS.map((o) => Math.hypot(o.x - s.x, o.z - s.z))), `${m.id} watched`).toBeGreaterThan(44);
       if (m.id === 'colours') expect(r.pts.length * 1.3).toBeLessThan(100);
       said.push(`${m.id}: map ${Math.round(lead!.x)},${Math.round(lead!.z)}  X ${Math.round(s.x)},${Math.round(s.z)} ${s.land ? 'shore' : 'water'} by ${s.by.map((p) => `${Math.round(p.x)},${Math.round(p.z)}`).join(' ')}  ${Math.round(r.pts.length * 1.3)} columns  ms ${(t1 - t0).toFixed(0)}/${(t2 - t1).toFixed(0)}/${(t3 - t2).toFixed(0)}`);
       from = s.lie;

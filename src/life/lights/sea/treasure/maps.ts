@@ -13,6 +13,8 @@
 //   hint     what the inked piece shows beside the X: a guard there, or what sort of place it is
 //   thing    what is there: a thing she wears (`Keepsake`), a hidden place, or the old whale
 //
+// The hidden places and the great X are in quiet water, out of every lookout's sight; where an X is watched its map shows it.
+//
 // Points are columns of the chart (src/world/big/chart.ts), which is the same on every seed. `home`: laid round her own
 // harbour (./lay.ts), as is any map whose point has no water she can reach (an old save's sea).
 
@@ -50,13 +52,13 @@ export const MAPS: readonly MapDef[] = [
   { id: 'fireflies', lies: { how: 'wreck', at: { x: 424, z: 200 }, place: 'greenwood.timber-barge' }, by: [{ x: 356, z: 180, off: 8 }], x: { x: 314, z: 150 }, shore: true, hint: 'rock', thing: 'fireflies' },
   { id: 'stripes', lies: { how: 'gift', at: { x: 224, z: 318 }, place: 'stilt-shallows.pelican-key' }, by: [{ x: 206, z: 398, off: 8 }], x: { x: 230, z: 446 }, shore: true, hint: 'palm', thing: 'stripes', quarter: true },
   { id: 'parrot', lies: { how: 'bottle', at: { x: 386, z: 232 }, place: 'greenwood.mossback' }, by: [{ x: 412, z: 96, off: 34 }], x: { x: 488, z: 34 }, shore: true, hint: 'palm', thing: 'parrot' },
-  { id: 'goldgun', lies: { how: 'captain', at: { x: 290, z: 590 }, place: 'red-sails-waters.rust-cove' }, by: [{ x: 360, z: 740, off: 8 }], x: { x: 480, z: 740 }, shore: true, hint: 'tower', thing: 'goldgun', quarter: true },
+  { id: 'goldgun', lies: { how: 'captain', at: { x: 290, z: 590 }, place: 'red-sails-waters.rust-cove' }, by: [{ x: 360, z: 740, off: 8 }], x: { x: 480, z: 740 }, shore: true, hint: 'rock', thing: 'goldgun', quarter: true },
   { id: 'ghost', lies: { how: 'wreck', at: { x: 420, z: 740 }, place: 'red-sails-waters.burnt-galley' }, by: [{ x: 300, z: 740, off: 26 }], x: { x: 150, z: 935 }, shore: true, hint: 'sails', thing: 'ghost' },
   { id: 'goldhead', lies: { how: 'bottle', at: { x: 480, z: 740 }, place: 'red-sails-waters.cinnabar' }, by: [{ x: 388, z: 904, off: 40 }], x: { x: 672, z: 802 }, shore: true, hint: 'rock', thing: 'goldhead', quarter: true },
-  { id: 'moonpool', lies: { how: 'gift', at: { x: 468, z: 214 }, place: 'greenwood.alder-cove' }, by: [{ x: 628, z: 424, off: 40 }], x: { x: 660, z: 332 }, shore: false, hint: 'moon', thing: 'moonpool' },
+  { id: 'moonpool', lies: { how: 'gift', at: { x: 468, z: 214 }, place: 'greenwood.alder-cove' }, by: [{ x: 628, z: 424, off: 40 }], x: { x: 580, z: 340 }, shore: false, hint: 'moon', thing: 'moonpool' },
   { id: 'fishbowl', lies: { how: 'bottle', at: { x: 488, z: 34 }, place: 'greenwood.fern-isle' }, by: [{ x: 610, z: 72, off: 24 }], x: { x: 652, z: 150 }, shore: false, hint: 'rock', thing: 'fishbowl' },
-  { id: 'kite', lies: { how: 'captain', at: { x: 460, z: 560 }, place: 'red-sails-waters.red-harbour' }, by: [{ x: 650, z: 630, off: 40 }], x: { x: 942, z: 602 }, shore: true, hint: 'rock', thing: 'kite', quarter: true },
-  { id: 'great', lies: null, by: [{ x: 672, z: 802, off: 20 }], x: { x: 790, z: 758 }, shore: false, hint: 'whale', thing: 'whale' },
+  { id: 'kite', lies: { how: 'captain', at: { x: 460, z: 560 }, place: 'red-sails-waters.red-harbour' }, by: [{ x: 650, z: 630, off: 40 }], x: { x: 942, z: 602 }, shore: true, hint: 'tower', thing: 'kite', quarter: true },
+  { id: 'great', lies: null, by: [{ x: 650, z: 630, off: 60 }], x: { x: 772, z: 650 }, shore: false, hint: 'whale', thing: 'whale' },
 ];
 
 export const GREAT = MAPS[MAPS.length - 1]!;
