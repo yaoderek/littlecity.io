@@ -51,10 +51,11 @@ const SEA_GRID = 4;
 const SEA_FAR = 4;
 /**
  * Terrain never rises above this level (design section 6: 6 on generator 1, 10 on a steep island of generator 2;
- * World 10b: 16 on the Empire's chart, whose mountains were drawn cut flat at 10 with what stood on them afloat).
+ * World 10b: 16 on the Empire's chart, whose mountains were drawn cut flat at 10 with what stood on them afloat;
+ * World 17: 24, its summits, src/world/big/geography/ridges.ts RIDGE_TOP).
  * A Free island never passes 10, so its mesh is the same.
  */
-const MAX_LEVEL = 16;
+const MAX_LEVEL = 24;
 /** The shore's foot ends this far under the surface. */
 const UNDER_SEA = 0.12;
 
@@ -90,9 +91,12 @@ interface Asked {
   /** Where the questions of the column being drawn go. */
   list: Set<number> | null;
 }
-/** Grid vertices a side of the map. */
-/** Questions from this number on ask what stands in a column; below it, whether a corner is squared. */
-const BUILT_Q = 1 << 22;
+/**
+ * A question with its answer as one number: a corner's (is it squared?) is 0 or more; a column's (does something stand in
+ * it, from level lo up to below hi, each under 32?) is under 0. (World 17: they were told apart by size, which the wide
+ * chart's corners outgrew, and lo and hi were kept to 16.) Every one fits an Int32Array on a chart of 1024.
+ */
+const builtQ = (col: number, lo: number, hi: number, yes: boolean): number => -1 - (((col * 32 + lo) * 32 + hi) * 2 + (yes ? 1 : 0));
 
 interface Ground {
   seed: number;
@@ -211,7 +215,7 @@ function groundOf(plan: ShapePlan, asked?: Asked): Ground {
     built(x, z, lo, hi) {
       if (!inColumnBounds(x, z)) return false;
       const yes = builtIn(x, z, lo, hi);
-      asked?.list?.add(BUILT_Q + ((columnIndex(x, z) * 16 + lo) * 16 + hi) * 2 + (yes ? 1 : 0));
+      asked?.list?.add(builtQ(columnIndex(x, z), lo, hi, yes));
       return yes;
     },
     shelf(x, z, level) {
@@ -221,11 +225,9 @@ function groundOf(plan: ShapePlan, asked?: Asked): Ground {
       return t * t * (3 - 2 * t);
     },
     holds(question) {
-      const was = (question & 1) === 1;
-      if (question < BUILT_Q) return squaredAt(question >> 1) === was;
-      const q = (question - BUILT_Q) >> 1;
-      const col = q >> 8;
-      return builtIn(col % SIZE_X, (col / SIZE_X) | 0, (q >> 4) & 15, q & 15) === was;
+      if (question >= 0) return squaredAt(question >> 1) === ((question & 1) === 1);
+      const v = -1 - question, q = v >>> 1, col = q >>> 10;
+      return builtIn(col % SIZE_X, (col / SIZE_X) | 0, (q >>> 5) & 31, q & 31) === ((v & 1) === 1);
     },
   };
 }

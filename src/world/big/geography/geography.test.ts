@@ -6,7 +6,8 @@
 import { describe, expect, test } from 'vitest';
 import { arranged, BLOCK, CHART_SIZE, EDGE, inNear, NEAR_AT, NEAR_SIZE, SLOTS, slotBox } from '../chart';
 import { ANCHORS, PASSES, PEAKS } from './chains';
-import { geography, LANE, make, TOP, WONDER_CLEAR } from './geography';
+import { geography, LANE, make, WONDER_CLEAR } from './geography';
+import { RIDGE_TOP } from './ridges';
 import { REGIONS } from '../regions';
 
 describe('the outer sea’s geography', () => {
@@ -107,12 +108,34 @@ describe('the outer sea’s geography', () => {
     // (World 15: the design's names, where their blocks now lie.)
     const lies = (p: { x: number; z: number }): [number, number] => arranged(p.x, p.z);
     for (const p of PEAKS) expect(top(...lies(p), 8), p.id).toBeGreaterThanOrEqual(11);
-    for (const p of PEAKS) expect(top(...lies(p), 8), p.id).toBeLessThanOrEqual(TOP);
+    for (const p of PEAKS) expect(top(...lies(p), 8), p.id).toBeLessThanOrEqual(RIDGE_TOP);
     for (const p of PASSES) {
       const h = top(...lies(p), 3);
       expect(h, `${p.id} is land`).toBeGreaterThan(0);
       expect(h, `${p.id} lies under the range round it`).toBeLessThan(top(...lies(p), 40));
     }
+  });
+
+  // (World 17) A mountain is a ridge, not a dome: its high ground is narrow. A column that is part of a flat table is one
+  // no lower column stands beside, two columns round.
+  test('the high ground is knife-edged, not tables; the old land’s was', () => {
+    const tables = (h: Uint8Array): number => {
+      let high = 0, flat = 0;
+      for (let z = 2; z < S - 2; z++) {
+        for (let x = 2; x < S - 2; x++) {
+          const k = x + z * S, y = h[k]!;
+          if (y < 12) continue;
+          high++;
+          let low = false;
+          for (let dz = -2; dz <= 2 && !low; dz++) for (let dx = -2; dx <= 2 && !low; dx++) low = h[k + dx + dz * S]! < y;
+          if (!low) flat++;
+        }
+      }
+      return flat / high;
+    };
+    expect(tables(g.height)).toBeLessThan(0.02);
+    expect(tables(geography(4).height)).toBeGreaterThan(0.05);
+    expect(g.height.reduce((a, b) => Math.max(a, b), 0)).toBeGreaterThanOrEqual(RIDGE_TOP - 1);
   });
 
   test('every place of the regions stands where its anchor says, on a coast or in the shallows', () => {

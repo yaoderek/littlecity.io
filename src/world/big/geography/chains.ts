@@ -34,8 +34,8 @@
 // place with a pier is on a coast, its land behind it low and its front open water; an `afloat` one in shallows.
 // ./geography.test.ts checks each anchor against its region's table.
 //
-// Changing anything here changes the outer sea: raise GEOGRAPHY_VERSION (./geography.ts) and look again
-// (`node tools/chart-look.mjs`).
+// (World 17) Never change anything here: every kept Empire's land comes from it (./geography.ts `Land`), and one whose
+// land moved would have her town on other ground. A new land is a new `Land` and a new landing beside these.
 
 export type Ground = 'green' | 'sand' | 'rock' | 'red' | 'crag' | 'meadow';
 

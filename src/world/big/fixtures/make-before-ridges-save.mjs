@@ -1,4 +1,4 @@
-/* global console */
+/* global console, structuredClone, URLSearchParams */
 // Makes before-ridges.json.gz: a real Empire record on landing 7 (seed 7) as lights/main wrote it before the mountains
 // had ridges (World 17), and what that code opened it as (`opened`: a hash of every part). ../save-before-ridges.test.ts
 // holds today's code to that. Run once, on the code before that change (6adfb196c):
