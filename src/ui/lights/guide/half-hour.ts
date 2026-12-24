@@ -137,6 +137,9 @@ function yardLook(f: Facts): { ui: string } | null {
   return !part || f.yard?.cramped || f.inHand === PART_PIECE[part] ? null : item(PART_PIECE[part]);
 }
 
+/** (Home 30) The steps that ask for a click on something of the town's: done with nothing in hand (../index.ts puts the piece away). */
+export const CLICKS_TOWN: ReadonlySet<string> = new Set(['fell', 'set-sail', 'yard-ship', 'fleet-helm', 'yard-ironclad']);
+
 export const HALF_HOUR: readonly Step[] = [
   {
     id: 'house-2',
