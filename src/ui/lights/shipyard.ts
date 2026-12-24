@@ -46,7 +46,7 @@
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { TOP_TIER, YARD_PARTS, type YardPart } from '@/empire/lights/sea/yard';
+import { PART_OF, TOP_TIER, YARD_PARTS, type YardPart } from '@/empire/lights/sea/yard';
 import { guardedBy } from '@/empire/lights/home/realm';
 import { buildStageOf, CRAFT, LAMP, quickOf, SHIP_KINDS, SHIP_WAR, SHIPS, type BuildStage } from '@/empire/lights/tuning';
 import { herName } from '@/life/lights/ships/names';
@@ -190,17 +190,31 @@ export function offersOf(y: Pick<Yard, 'slip' | 'offers'>, gold: number): { kind
   return y.offers.map((x) => ({ kind: x.kind, price: x.price, minutes: x.minutes, fits: y.slip >= slipFor(x.kind), need: slipFor(x.kind), short: gold < x.price }));
 }
 
-/** (Sea 24) Why a yard of `tier` cannot build a ship that needs `need`: the next tier's piece, or a bigger yard. */
-export function whyNot(tier: number, need: number): string {
-  if (need !== tier + 1) return yardLines.line('yard.why-more');
-  const part = YARD_PARTS[tier];
-  return part === 'shed' || part === 'long' || part === 'quay' || part === 'loft' ? yardLines.line(`yard.why-${part}`) : yardLines.line('yard.why-more');
+/** The ship a yard's next part opens. */
+const opens = (part: YardPart): ShipKind | null => SHIP_KINDS.find((k) => SHIPS[k].slip === YARD_PARTS.indexOf(part) + 1) ?? null;
+
+/** (Sea 24; Home 30) How many more Docks or Houses make a yard's next tier, wherever they join it, and the ship it opens; null at the top. */
+export function nextLine(y: Pick<Yard, 'grow'>): string | null {
+  const g = y.grow, ship = g ? opens(g.part) : null;
+  if (!g || !ship || g.part === 'slip') return null;
+  const { piece, storeys } = PART_OF[g.part];
+  return yardLines.line(`yard.more-${piece}`, { n: g.more ?? g.cols.length * storeys, ship: shipName(ship) });
 }
 
-/** (Sea 24) What a yard's next tier is made of and opens, or null at the top (or a yard that does not grow). */
-export function nextLine(y: Pick<Yard, 'grow'>): string | null {
-  const part = y.grow?.part;
-  return part === 'shed' || part === 'long' || part === 'quay' || part === 'loft' ? yardLines.line(`yard.next-${part}`) : null;
+/**
+ * (Home 30) What a yard says as `n` of a piece are held where they would join it at (x, z): what it becomes, or how many
+ * more make it that. Null: they join no yard, or are not what its next part is of.
+ */
+export function becomesLine(yards: readonly Pick<Yard, 'grow' | 'pieces'>[], piece: string, x: number, z: number, n = 1): string | null {
+  for (const y of yards) {
+    const g = y.grow, ship = g ? opens(g.part) : null;
+    if (!g || !ship || g.part === 'slip' || PART_OF[g.part].piece !== piece || g.more === undefined) continue;
+    const beside = (c: { x: number; z: number }): boolean => Math.abs(c.x - x) + Math.abs(c.z - z) <= 1;
+    if (!y.pieces?.some((p) => p.cols.some(beside)) && !g.onto?.some(beside)) continue;
+    const k = g.more - n, level = YARD_PARTS.indexOf(g.part) + 1;
+    return k > 0 ? yardLines.line('yard.becomes-more', { k, n: level, ship: shipName(ship) }) : yardLines.line('yard.becomes', { n: level, ship: shipName(ship) });
+  }
+  return null;
 }
 
 /** (Sea 28) One step of the yard's ladder: its tier, the part built onto the yard for it, the ship it opens, and whether it stands. */
@@ -278,7 +292,7 @@ export function yardCardOf(y: Pick<Yard, 'slip' | 'tier' | 'offers' | 'grow' | '
       const need = slipFor(x.kind);
       const can = level >= need;
       const next = need === level + 1;
-      const why = can ? null : next ? (level === 0 ? yardLines.line('yard.why-slip') : whyNot(level, need)) : yardLines.line('yard.why-level', { n: need });
+      const why = can ? null : next && level === 0 ? yardLines.line('yard.why-slip') : yardLines.line('yard.why-level', { n: need });
       return { kind: x.kind, price: x.price, can, short: Math.max(0, x.price - gold), need: why, show: !can && next && showable, tier: need };
     })
     .sort((a, b) => Number(b.can) - Number(a.can) || a.tier - b.tier || a.price - b.price)
@@ -530,7 +544,7 @@ export function createShipyardUi(o: {
     if (c.slip.state === 'building' && slipFill) slipFill.style.width = `${(Math.max(0, Math.min(1, c.slip.progress)) * 100).toFixed(1)}%`;
     const said = shortSaid && now() < shortSaid.until ? shortSaid.kind : '';
     const fleetN = o.fleetSize?.() ?? 0;
-    const st = `y|${k}|${c.level}|${c.slip.state === 'building' ? `${c.slip.id}:${slipLine(c.slip.kind, c.slip.progress)}` : c.slip.state === 'launched' ? `L${c.slip.id}` : '-'}|${c.tiles.map((x) => `${x.kind}${x.can ? 1 : 0}${x.short > 0 ? 1 : 0}${x.show ? 1 : 0}`).join(',')}|${said}|${y.grow?.part ?? ''}|${y.grow?.cols.length ?? 0}|${y.grow?.moved ? 1 : 0}|${y.grow?.cramped ? 1 : 0}|${fleetN}`;
+    const st = `y|${k}|${c.level}|${c.slip.state === 'building' ? `${c.slip.id}:${slipLine(c.slip.kind, c.slip.progress)}` : c.slip.state === 'launched' ? `L${c.slip.id}` : '-'}|${c.tiles.map((x) => `${x.kind}${x.can ? 1 : 0}${x.short > 0 ? 1 : 0}${x.show ? 1 : 0}`).join(',')}|${said}|${y.grow?.part ?? ''}|${y.grow?.more ?? 0}|${y.grow?.cramped ? 1 : 0}|${fleetN}`;
     if (st === key) return;
     key = st;
     card.dataset.yard = k;
@@ -548,14 +562,13 @@ export function createShipyardUi(o: {
     if (!c.grow.top) box.push(el('p', { class: 'lc-ship-row', attrs: { 'data-row': 'grow' }, text: yardLines.line('yard.grow') }));
     if (c.grow.said) box.push(el('p', { class: 'lc-deal-line lc-yard-next', attrs: { 'data-ui': 'yard-next', 'data-part': c.grow.top ? 'top' : (y.grow?.part ?? '') }, text: c.grow.said }));
     // ("Show me", and beside it, when its usual place is taken, that its squares are beside the yard where it fits.)
-    const moved = y.grow?.moved && !c.grow.top ? el('p', { class: 'lc-deal-line lc-yard-moved', attrs: { 'data-ui': 'yard-moved' }, text: yardLines.line('yard.moved') }) : null;
     if (o.showMe && c.grow.show) {
       const b = el('button', { class: 'lc-text-btn lc-yard-show', text: yardLines.line('yard.show'), attrs: { type: 'button', 'data-act': 'show-yard' } });
       b.addEventListener('click', () => {
         if (o.showMe!()) api.close();
       });
-      box.push(el('div', { class: 'lc-find-acts lc-yard-acts' }, moved ? [b, moved] : [b]));
-    } else if (moved) box.push(moved);
+      box.push(el('div', { class: 'lc-find-acts lc-yard-acts' }, [b]));
+    }
     return box.length ? [el('div', { class: 'lc-yard-grow', attrs: { 'data-ui': 'yard-grow' } }, box)] : [];
   };
   /**

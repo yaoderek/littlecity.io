@@ -1,4 +1,4 @@
-// R-K06 · tier 1 · Brickworks, Factory, Sawpit and Quarry (Empire only; Home 19, 19b). Each is laid whole from the Build bar and is one piece on
+// R-K06 · tier 1 · Brickworks, Factory, Sawpit, Quarry and her harbour's four (Empire only; Home 19, 19b, 30). Each is laid whole from the Build bar and is one piece on
 // several squares (src/core/whole.ts), so there is nothing to recognise: a whole one takes the role of its name. One that
 // has lost a square (an old save mended by hand, a town cut at its edge) takes none and makes nothing.
 //

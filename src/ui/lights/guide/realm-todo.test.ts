@@ -19,7 +19,8 @@ function make() {
     towns: [] as { id: string; charter: string | null }[],
     harbours: [{ id: HOME, kind: 'home' }],
     routes: [] as unknown[],
-    greats: [{ kind: 'dock', stage: 0, offered: false, waits: false, price: { gold: 900, blocks: 20 } }, { kind: 'market', stage: 0, offered: false, waits: false, price: { gold: 1300, blocks: 25 } }],
+    offered: [] as string[],
+    built: 0,
     ships: [] as { id: number; kind: string; state: string }[],
     gold: 0, blocks: 0,
     drawn: true,
@@ -29,9 +30,11 @@ function make() {
     get blocks() { return w.blocks; },
     ships: () => w.ships,
     snapshot: () => ({}),
-    realm: { settlements: () => w.towns, harbours: () => w.harbours, routes: () => w.routes, greats: () => w.greats, whyNot: () => null, pays: () => 0.6 },
+    worksOffered: () => w.offered,
+    specials: () => [{ piece: 'drydock', price: 900 }, { piece: 'greatmarket', price: 1300 }],
+    realm: { settlements: () => w.towns, harbours: () => w.harbours, routes: () => w.routes, count: () => w.built, whyNot: () => null, pays: () => 0.6 },
   };
-  const at: RealmPlaces = { standard: () => w.drawn, site: () => w.drawn };
+  const at: RealmPlaces = { standard: () => w.drawn };
   return { w, step: () => realmStep(e as never, at), done: () => realmDone(e as never) };
 }
 
@@ -42,18 +45,18 @@ test('nothing to do yet: no line; then the charter, the route, the great work, e
   w.towns.push({ id: 'isle', charter: null });
   w.harbours.push({ id: 'isle', kind: 'settlement' });
   w.ships.push({ id: 1, kind: 'cog', state: 'idle' });
-  w.greats[0]!.offered = true;
+  w.offered = ['sawpit', 'greatmarket', 'drydock'];
   [w.gold, w.blocks] = [1000, 30];
   expect(step()).toMatchObject({ id: 'realm-charter', town: 'isle' });
   w.towns[0]!.charter = 'trade';
   expect(step()).toMatchObject({ id: 'realm-route', ship: 1 });
   w.routes.push({});
-  expect(step()).toMatchObject({ id: 'realm-great', work: 'dock', gold: 900 });
-  w.greats[0]!.stage = 1;
+  expect(step()).toMatchObject({ id: 'realm-great', work: 'drydock', gold: 900 });
+  w.built = 1;
   expect(step()).toBeNull();
 });
 
-test('only what can be done: no free ship, one harbour, short of gold, no place on the water: no line', () => {
+test('only what can be done: no free ship, one harbour, short of gold: no line', () => {
   const { w, step } = make();
   w.towns.push({ id: 'isle', charter: null });
   w.drawn = false;
@@ -65,7 +68,7 @@ test('only what can be done: no free ship, one harbour, short of gold, no place 
   expect(step()).toBeNull();
   w.drawn = true;
   w.towns[0]!.charter = 'timber';
-  w.greats[0]!.offered = true;
+  w.offered = ['sawpit', 'greatmarket', 'drydock'];
   [w.gold, w.blocks] = [899, 30];
   expect(step()).toBeNull();
   // Shown once, it stays while her gold goes elsewhere.

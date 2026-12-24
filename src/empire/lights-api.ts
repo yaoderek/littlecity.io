@@ -21,6 +21,7 @@
 
 import type { Realm } from './lights/home/realm';
 import type { CellKey } from '@/core/grid';
+import type { HarbourKind } from '@/core/whole';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { Light, LightMask } from './light';
@@ -38,8 +39,8 @@ export type { BoatStep, BoatStepName, BoatStepStop } from './lights/sea/steps';
 export type { CraftKind } from './lights/sea/tuning';
 
 
-export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument' | 'brickworks' | 'factory' | 'sawpit' | 'quarry';
-export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry'];
+export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument' | 'brickworks' | 'factory' | 'sawpit' | 'quarry' | HarbourKind;
+export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort'];
 
 /** What a producer is (design 7.2's table, read from the town's real buildings by src/empire/lights/gold.ts). */
 export type ProducerKind =
@@ -90,9 +91,6 @@ export interface Producer {
 /** (Home 18) The market post: whether it stands, what it costs, where the arrow points (−1 she sold many … 1 she bought many). */
 export interface MarketState {
   stands: boolean;
-  /** Offered: she has a dock and knows gold. */
-  offered: boolean;
-  price: { gold: number; blocks: number };
   lean: number;
 }
 
@@ -148,10 +146,11 @@ export interface Yard {
    * (Sea 24) Where its next tier goes (the part, its columns still to build, its houses' ground), or null at the top.
    * (Sea 28) `slip`: Docks of its slip to put back (tier 0); `moved`: not in its usual place (taken), beside the yard
    * where it fits; `cramped`: nowhere beside the yard fits it (`cols` empty).
+   * (Home 30) `more`: how many more of its piece, joined to the yard anywhere, make the tier; `onto`: those that count already.
    */
-  grow?: { part: 'slip' | 'shed' | 'long' | 'quay' | 'loft'; cols: readonly { x: number; z: number }[]; y: number; moved?: boolean; cramped?: boolean } | null;
+  grow?: { part: 'slip' | 'shed' | 'long' | 'quay' | 'loft'; cols: readonly { x: number; z: number }[]; y: number; moved?: boolean; cramped?: boolean; more?: number; onto?: readonly { x: number; z: number }[] } | null;
   /** (Sea 28) A yard of pieces: its pieces as the rules read them (src/empire/lights/sea/yard.ts `YardPiece`), drawn so. */
-  pieces?: readonly { kind: 'slip' | 'quay' | 'shed' | 'loft'; cols: readonly { x: number; z: number }[]; y: number; dx: number; dz: number; n: number; x: number; z: number }[];
+  pieces?: readonly { kind: 'slip' | 'quay' | 'shed' | 'loft' | 'more'; cols: readonly { x: number; z: number }[]; y: number; dx: number; dz: number; n: number; x: number; z: number }[];
   offers: readonly { kind: ShipKind; price: number; minutes: number; can: boolean }[];
   /** A ship on the slip now (its id), or null. */
   building: number | null;
@@ -522,14 +521,13 @@ export interface Empire {
   /** (Home 18) How many of this kind stand in the town nearest (x, z). */
   standing?(kind: ProducerKind, at: { x: number; z: number }): number;
   /** (Home 18) The block works on her build bar now, in the order they come. */
-  worksOffered(): readonly ('sawpit' | 'quarry' | 'brickworks' | 'factory')[];
+  worksOffered(): readonly ('sawpit' | 'quarry' | 'brickworks' | 'factory' | HarbourKind)[];
   /** (Home 18) Buys a block works' next level (its producer's key): false: at the top, no such yard, or not enough. */
   growWork(key: string): boolean;
   /** (Home 18) Her settlements and their charters, her trade routes, the great works (src/empire/lights/home/realm.ts). */
   readonly realm: Realm;
-  /** (Home 18) The market post at her harbour. */
+  /** (Home 18) Her market posts. */
   market(): MarketState;
-  buildMarket(): boolean;
   /** What `n` Blocks sell for now; sells them. */
   sellPrice(n: number): number;
   sellBlocks(n: number): boolean;

@@ -117,14 +117,14 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
   const pierStands = (): boolean => !ctx.isWater || berthNow() !== null;
   /**
    * (Platform 33) Her home pier and where she lies at it, kept while what it is read from is the same (the look's
-   * producers and towns, the water, the great works in it, the blocks): asked for several times a frame.
+   * producers and towns, the water, the blocks): asked for several times a frame.
    */
-  let berth: { found: unknown; towns: unknown; water: unknown; laid: number; blocks: unknown; is: HomeBerth | null } | null = null;
+  let berth: { found: unknown; towns: unknown; water: unknown; blocks: unknown; is: HomeBerth | null } | null = null;
   const berthNow = (): HomeBerth | null => {
     if (!ctx.isWater) return null;
-    const blocks = ctx.world?.blocks, laid = ctx.realm.laid;
-    if (!berth || berth.found !== ctx.found || berth.towns !== ctx.producerTown || berth.water !== ctx.isWater || berth.laid !== laid || berth.blocks !== blocks)
-      berth = { found: ctx.found, towns: ctx.producerTown, water: ctx.isWater, laid, blocks, is: homeBerth(ctx.found, ctx.producerTown, ctx.isWater, (c) => !!blocks?.has(c)) };
+    const blocks = ctx.world?.blocks;
+    if (!berth || berth.found !== ctx.found || berth.towns !== ctx.producerTown || berth.water !== ctx.isWater || berth.blocks !== blocks)
+      berth = { found: ctx.found, towns: ctx.producerTown, water: ctx.isWater, blocks, is: homeBerth(ctx.found, ctx.producerTown, ctx.isWater, (c) => !!blocks?.has(c)) };
     return berth.is;
   };
   return {
@@ -248,8 +248,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       return true;
     },
     setWater(fn, ground) {
-      // (Home 18) A great work standing in the harbour is no water: nothing sails, moors or is laid through it.
-      ctx.isWater = (x, z) => fn(x, z) && !ctx.realm.stands(x, z);
+      ctx.isWater = fn;
       ctx.ground = ground ?? null;
     },
     bridgePrice: (edits) => ctx.bridgeExtra(edits),

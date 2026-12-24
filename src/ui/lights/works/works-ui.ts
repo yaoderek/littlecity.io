@@ -14,6 +14,7 @@
 import { CELL_H, keyX, keyY, keyZ, neighbor, type CellKey, type Dir4 } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import { yardAt } from '@/empire/lights/home/ground';
+import { isHarbour, type HarbourKind } from '@/core/whole';
 import { isWork, topLevel, type WorkKind } from '@/empire/lights/home/works';
 import { RATE } from '@/empire/lights/home/tuning';
 import { t } from '@/i18n';
@@ -33,7 +34,9 @@ import { COIN } from '../count';
 import { goldText } from '../words';
 import { holds } from '@/life/lights/boxes';
 import lines from './blockworks.lines';
+import greatLines from './great.lines';
 import type { NoWorks, Stamp } from './stamp';
+import { becomesLine } from '../shipyard';
 import './works.css';
 
 const BLOCK = blockIcon('lc-works-block');
@@ -56,14 +59,20 @@ const TALL: Readonly<Record<WorkKind, readonly number[]>> = { brickworks: [1.95,
 /** The ground a kind is best on; a Factory has none better than another (Home 19). */
 const goodLine = (kind: WorkKind): string | null => (kind === 'factory' ? null : lines.line(`blockworks.good-${kind}`));
 
-const NO: Record<Exclude<NoWorks, 'rule'>, Parameters<typeof lines.line>[0]> = {
+const NO: Record<'flat' | 'room' | 'woods' | 'rock', Parameters<typeof lines.line>[0]> = {
   flat: 'blockworks.no-flat',
   room: 'blockworks.no-room',
   woods: 'blockworks.no-woods',
   rock: 'blockworks.no-rock',
 };
 /** Why a works does not go here, in the player's words; null: the game's own reason (`refusal`). */
-export const noWorksLine = (no: NoWorks | null): string | null => (no && no !== 'rule' ? lines.line(NO[no]) : null);
+export const noWorksLine = (no: NoWorks | null): string | null => (!no || no === 'rule' ? null : no in NO ? lines.line(NO[no as keyof typeof NO]) : greatLines.line(`great.no-${no as 'water'}`));
+
+/** (Home 30) What one more of a building of her harbour does for her, with those that stand. */
+export function givesText(kind: HarbourKind, stand: number): string {
+  if (kind === 'marketpost' && stand > 0) return greatLines.line('great.marketpost-more', { n: stand + 1 });
+  return greatLines.line(`great.${kind}`, { n: stand + 2 });
+}
 
 /** A finger's screen: no hover, so what a piece makes is said once it is laid. */
 const finger = (): boolean => holds('(pointer: coarse)');
@@ -73,8 +82,8 @@ const earns = (id: string): id is ProducerKind => id in RATE || isWork(id);
 
 export interface WorksUi {
   readonly el: HTMLElement;
-  /** The piece in hand over the town: the item, the square it would stand on, and for a works its stamp; null: none. */
-  placing(at: { item: ItemId; cell: CellKey; stamp?: Stamp | null } | null): void;
+  /** The piece in hand over the town: the item, the square it would stand on, and for a works its stamp, how many of it are laid at once; null: none. */
+  placing(at: { item: ItemId; cell: CellKey; stamp?: Stamp | null; n?: number } | null): void;
   /** Laid by a finger: what it makes is said over it for a moment. */
   laid(item: ItemId, cell: CellKey, good?: boolean): void;
   /** The pointer over the town (canvas pixels), or gone. */
@@ -207,8 +216,9 @@ export function createWorksUi(o: {
   };
   /** What the piece makes at a square, with why it is more or less. */
   const paysHtml = (item: ItemId, at: { x: number; z: number } | null, good: boolean): string => {
-    if (!earns(item)) return '';
     const e = o.empire();
+    if (isHarbour(item)) return `<span>${givesText(item, e.realm?.count(item) ?? 0)}</span>`;
+    if (!earns(item)) return '';
     if (!isWork(item) && !e.knows('gold')) return '';
     const m = e.paysNext(item, at, good);
     let html = makesHtml(m);
@@ -337,7 +347,9 @@ export function createWorksUi(o: {
         if (!why) return hide(tag);
         put(tag, `<span>${why}</span>`, true);
       } else {
-        const html = paysHtml(p.item, at, p.stamp?.good ?? false);
+        // (Home 30) Held where it would join her shipyard: what the yard becomes with it.
+        const yard = p.stamp ? null : becomesLine(o.empire().yards(), p.item, keyX(p.cell), keyZ(p.cell), p.n);
+        const html = yard !== null ? `<span>${yard}</span>` : (p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false);
         if (!html) return hide(tag);
         put(tag, html, false);
       }

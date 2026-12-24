@@ -30,7 +30,8 @@
 import { below, type CellKey, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SIZE_Y } from '@/core/grid';
 import type { Block, World } from '@/core/world';
 
-export type PieceKind = 'slip' | 'quay' | 'shed' | 'loft';
+/** `more` (Home 30): what she built onto it in a shape of her own, counted for a tier and drawn as it stands. */
+export type PieceKind = 'slip' | 'quay' | 'shed' | 'loft' | 'more';
 
 /** The pieces' footprints (columns): across × along. The slip: `along` at the least, `long` for the long slip. */
 export const PIECE = {
@@ -351,6 +352,11 @@ export function onPieceSlip(p: YardPiece, across: number, u: number): { x: numbe
 // the slip's own rows, then each part at the place it was found (kept), its usual place (`yardLayout`), or any place
 // touching the yard where its piece stands. Its next part's squares (`grow`) go in its usual place when they fit,
 // else in the nearest place beside the yard that fits; none fits: `cramped`.
+//
+// (Home 30) Derek, 2026-12-22: "unintuitive as a mechanic and confusing as to how dynamic it can truly be". The shapes
+// above are only where the pale squares go. A tier is reached by as much built onto the yard, wherever and in any shape:
+// as many Docks (or Houses) of hers as the part takes, joined to the yard side by side (`onto`). `grow` says how many are
+// still wanted (`more`) and what counts for it already (`onto`).
 
 /** A part grown onto a slip. */
 export type GrownPart = Exclude<YardPart, 'slip'>;
@@ -375,6 +381,10 @@ export interface YardGrowAt extends YardGrow {
   /** Its squares are not in its usual place (that is taken): the nearest place beside the yard that fits. */
   moved?: boolean;
   cramped?: boolean;
+  /** (Home 30) How many more Docks or Houses of hers, joined to the yard anywhere, make the tier. */
+  more?: number;
+  /** (Home 30) Those that count for it already. */
+  onto?: { x: number; z: number }[];
 }
 
 /** (Sea 28) A kept yard as it stands now. Tier 0: its slip is missing a Dock (`grow` then the slip's squares). */
@@ -430,6 +440,9 @@ const SHAPE: Readonly<Record<GrownPart, { piece: 'dock' | 'house'; w: number; l:
   loft: { piece: 'house', w: 2, l: 2, storeys: 2 },
 };
 
+/** (Home 30) How far from its slip's head what is built onto a yard counts (columns): a street that begins at it is not all yard. */
+const ONTO_REACH = 10;
+
 /** (Sea 28) A yard's key from its slip's land end: the smaller cell of its two columns (as `findPieceYards` keys it). */
 export function keptKey(x: number, z: number, dx: number, dz: number): { key: string; at: CellKey } {
   const at = Math.min(key(x, 0, z), key(x - dz, 0, z + dx));
@@ -481,14 +494,36 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
     for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) slipCols.push(at(i, j));
     pieces.push({ kind: 'slip', cols: slipCols, y: 0, dx: k.dx, dz: k.dz, n, x: k.x, z: k.z });
     let tier = 1;
+    /** House Blocks counted for a tier over what it took: they count for the next. */
+    let over = 0;
     for (const part of GROWN) {
-      const found = place(k, part, cells);
+      const s = SHAPE[part], need = s.l * s.w * s.storeys - (s.piece === 'house' ? over : 0);
+      let found = place(k, part, cells);
+      // (Home 30) Not standing in its own shape: as much of hers joined to the yard in any other makes the tier.
+      let joined: Joined[] = [], have = 0;
+      if (!found || found.left.length > 0) {
+        joined = onto(cells, s.piece, k);
+        have = joined.reduce((a, c) => a + c.n, 0);
+        if (have >= need) {
+          const took: Joined[] = [];
+          let sum = 0;
+          for (const c of joined) if (sum < need) (took.push(c), (sum += c.n));
+          if (s.piece === 'house') over = sum - need;
+          tier++;
+          for (const c of took) cells.add(col(c.x, c.z));
+          if (took.length) pieces.push({ kind: 'more', cols: took.map(({ x, z }) => ({ x, z })), y: took[0]!.y, dx: 0, dz: 0, n: Math.max(...took.map((c) => c.n)), x: took[0]!.x, z: took[0]!.z });
+          continue;
+        }
+      }
+      const counts = { more: need - have, onto: joined.map(({ x, z }) => ({ x, z })) };
+      // (No more pale squares than are still wanted.)
+      if (found && found.left.length > 0) found = { ...found, left: found.left.slice(0, Math.ceil(counts.more / s.storeys)) };
       if (!found) {
-        yard.grow = { part, cols: [], y: 0, cramped: true };
+        yard.grow = { part, cols: [], y: 0, cramped: true, ...counts };
         break;
       }
       if (found.left.length > 0) {
-        yard.grow = { part, cols: found.left, y: found.y, ...(found.moved ? { moved: true } : {}) };
+        yard.grow = { part, cols: found.left, y: found.y, ...(found.moved ? { moved: true } : {}), ...counts };
         break;
       }
       tier++;
@@ -513,6 +548,29 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
     for (const c of cells) claimed.add(c);
     for (const c of yard.grow?.cols ?? []) claimed.add(col(c.x, c.z));
     return yard;
+  };
+
+  /** (Home 30) Her Docks, or her Houses, joined to the yard side by side, one to the next, nearest its slip's head first. */
+  type Joined = { x: number; z: number; y: number; n: number; d: number };
+  const onto = (cells: ReadonlySet<number>, piece: 'dock' | 'house', k: KeptYard): Joined[] => {
+    const hx = k.x + (k.dx - k.dz) / 2, hz = k.z + (k.dz + k.dx) / 2;
+    const told = new Set<number>(cells), next = [...cells], out: Joined[] = [];
+    while (next.length) {
+      const c = next.pop()!, x0 = c % 4096, z0 = Math.floor(c / 4096);
+      for (const [dx, dz] of DIRS) {
+        const x = x0 + dx, z = z0 + dz, cc = col(x, z), d = Math.hypot(x - hx, z - hz);
+        if (told.has(cc) || claimed.has(cc) || d > ONTO_REACH || !inColumnBounds(x, z)) continue;
+        told.add(cc);
+        const y = piece === 'dock' ? 0 : g.level(x, z);
+        if (piece === 'dock' ? !goodDock(x, z) : y <= 0) continue;
+        let n = 0;
+        while (n < SIZE_Y && blockAt(x, y + n, z)?.kind === piece && !blockAt(x, y + n, z)!.ruin && mine([key(x, y + n, z)]) && (piece !== 'dock' || n < 1)) n++;
+        if (n === 0 || g.taken?.has(key(x, y, z))) continue;
+        out.push({ x, z, y, n, d });
+        next.push(cc);
+      }
+    }
+    return out.sort((a, b) => a.d - b.d || a.x - b.x || a.z - b.z);
   };
 
   /** A part's place: the cells to build there still (`left`), its columns, its ground; null: none fits. */

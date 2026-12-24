@@ -1,14 +1,24 @@
 // Pieces that stand on several squares and are one thing (Home 19): Empire's Brickworks (1 × 2) and Factory (2 × 3), and since
-// Home 19b its Sawpit and Quarry (1 × 2). Pure.
+// Home 19b its Sawpit and Quarry (1 × 2); since Home 30 its Market post, and its Great market, Dry dock and Sea fort on the water. Pure.
 //
 // Each square holds a block of the kind; its `color` says which part of the footprint it is (0 is the first) and its `rot`
 // the way the whole runs, so any square alone tells where the rest are. They are laid together, make one structure
 // (src/resolve/structures.ts), and go together (src/world/world.ts `eraseBlock`).
 
 import { DIR4, inBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey, type Dir4 } from './grid';
-import type { PlacedKind } from './kinds';
+import { PALETTE_SIZE, type PlacedKind } from './kinds';
 
-export type WholeKind = 'brickworks' | 'factory' | 'sawpit' | 'quarry';
+export type WholeKind = 'brickworks' | 'factory' | 'sawpit' | 'quarry' | HarbourKind;
+/** (Home 30) What her harbour is given: these make nothing by themselves (src/empire/lights/home/realm.ts says what each does). */
+export type HarbourKind = 'marketpost' | WaterKind;
+/** Of those, the ones that stand on the water. */
+export type WaterKind = 'greatmarket' | 'drydock' | 'seafort';
+export const HARBOUR_KINDS: readonly HarbourKind[] = ['marketpost', 'greatmarket', 'drydock', 'seafort'];
+/** Along the shore, and out from it (squares; the drawings': src/parts/lights/great-works.ts). */
+export const WATER_SIZE: Readonly<Record<WaterKind, { w: number; l: number }>> = { greatmarket: { w: 7, l: 5 }, drydock: { w: 5, l: 8 }, seafort: { w: 7, l: 7 } };
+
+/** `l` rows of `w` squares, the first row at the shore. */
+const rows = (w: number, l: number): readonly (readonly [number, number])[] => Array.from({ length: w * l }, (_, i) => [Math.floor(i / w), i % w] as const);
 
 /** Each kind's squares, by part: [along the way it runs, to the right of it]. */
 const SQUARES: Readonly<Record<WholeKind, readonly (readonly [along: number, side: number])[]>> = {
@@ -20,9 +30,18 @@ const SQUARES: Readonly<Record<WholeKind, readonly (readonly [along: number, sid
   sawpit: [[0, 0], [1, 0]],
   // The rail and the stones, then the cut face: it runs to the rock.
   quarry: [[0, 0], [1, 0]],
+  // The stall, then the scales.
+  marketpost: [[0, 0], [0, 1]],
+  greatmarket: rows(7, 5),
+  drydock: rows(5, 8),
+  seafort: rows(7, 7),
 };
 
-export const isWhole = (kind: PlacedKind | string): kind is WholeKind => kind === 'brickworks' || kind === 'factory' || kind === 'sawpit' || kind === 'quarry';
+export const isWhole = (kind: PlacedKind | string): kind is WholeKind => kind in SQUARES;
+export const isHarbour = (kind: PlacedKind | string): kind is HarbourKind => (HARBOUR_KINDS as readonly string[]).includes(kind);
+export const onWater = (kind: PlacedKind | string): kind is WaterKind => isHarbour(kind) && kind !== 'marketpost';
+/** (Home 30) How many values a block's `color` may take: the palette's, or one for each square of a whole that has more. */
+export const colorsOf = (kind: PlacedKind | string): number => (isWhole(kind) ? Math.max(PALETTE_SIZE, SQUARES[kind].length) : PALETTE_SIZE);
 /** She turns it as she likes (R); a Quarry runs to its rock, whichever way that is. */
 export const turnsWhole = (kind: PlacedKind | string): kind is WholeKind => isWhole(kind) && kind !== 'quarry';
 /** How many squares a kind stands on. */

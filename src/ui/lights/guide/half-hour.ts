@@ -107,7 +107,7 @@ export const yardGrown = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yar
 export const yardTop = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yard.part === null;
 
 /** (Sea 28) What each part's step asks, in words: the slip's missing Dock, or the part grown onto the yard. */
-const YARD_ASK = { slip: 'yard.mend', shed: 'yard.grow-shed', long: 'yard.grow-long', quay: 'yard.grow-quay', loft: 'yard.grow-loft' } as const;
+const YARD_ASK = { slip: 'yard.mend', shed: 'yard.grow-house', long: 'yard.grow-dock', quay: 'yard.grow-dock', loft: 'yard.grow-house' } as const;
 /**
  * (Sea 28) A yard step's note: its ask till the piece is in hand; in hand, the Blocks it is short, else that one click
  * on a pale square lays the whole part; nowhere beside the yard for it, that plainly.
@@ -345,7 +345,7 @@ export const HALF_HOUR: readonly Step[] = [
     goal: true,
     when: (f) => f.yards > 0 && f.ships > 0 && (f.seen.has('helm') || f.taught.has('fleet-helm')) && f.yard?.part === 'shed' && !f.atHelm,
     done: yardGrown,
-    text: (f) => yardSaid(f, 'yard.grow-shed'),
+    text: (f) => yardSaid(f, 'yard.grow-house'),
     point: yardPoint,
     look: yardLook,
   },

@@ -420,7 +420,26 @@ export function createDockUi(o: {
     const price = upgradePrice(level);
     const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line(UP_WORD[what]) }), pips(level, what)]);
     // (Sea 24) The next level waits for a bigger shipyard: said in place of its price.
-    const needs = price && tier < tierFor(level) ? yardLines.line(level >= 2 ? 'yard.up-3' : 'yard.up-2') : null;
+    // (Home 30) The first boat's first gun is bought here, where her guns are, once she has a yard to fit it at.
+    const swivel = what === 'guns' && ship === 'first' && st.guns === 0 && tier > 0 ? o.source.gun?.() : null;
+    if (swivel) {
+      const btn = el('button', { class: 'lc-text-btn lc-ship-build lc-dock-buy', attrs: { type: 'button', 'data-ui': 'fit-gun', 'aria-label': `${lines.line(UP_WORD.guns)} · ${swivel.price}`, ...(gold < swivel.price ? { 'aria-disabled': 'true' } : {}) } }, [
+        el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: swivel.price.toLocaleString() })]),
+      ]);
+      btn.addEventListener('click', (ev) => {
+        if (swivel.fit()) {
+          key = '';
+          fill();
+          return pop(body.querySelector('[data-up="guns"] .lc-dock-bar'));
+        }
+        shake(btn);
+        if (o.empire().gold < swivel.price) o.shortGold?.();
+        o.say(o.empire().gold < swivel.price ? t('Not enough gold') : whereWords(s.where, liesOf(ship)), ev.clientX, ev.clientY);
+      });
+      head.append(btn);
+      return el('div', { class: 'lc-deal lc-dock-up', attrs: { 'data-up': what } }, [el('div', { class: 'lc-deal-words' }, [head, statLine(s, what, l, st)])]);
+    }
+    const needs = price && tier < tierFor(level) ? yardLines.line('yard.why-level', { n: tierFor(level) }) : null;
     if (!price) head.append(el('span', { class: 'lc-dock-full', attrs: { 'data-ui': `full-${what}` }, text: lines.line('dock.full') }));
     else if (needs) return el('div', { class: 'lc-deal lc-dock-up lc-dock-wait', attrs: { 'data-up': what } }, [el('div', { class: 'lc-deal-words' }, [head, statLine(s, what, l, st), el('p', { class: 'lc-deal-line lc-dock-what lc-dock-need', attrs: { 'data-ui': `need-${what}` }, text: needs })])]);
     else {

@@ -228,16 +228,14 @@ export function findName(f: Pick<Find, 'kind' | 'id'>): string {
 export function startSea(host: SeaHost): Sea {
   const { view, empire, plan } = host;
   // (Sea 19) What is built on the water, at the water's level or above it (a span, its footing): solid to every craft.
-  // (Home 18) And her great works (the sea fort, the dry dock, the great market), which are drawn, not blocks.
   // (Platform 33) The same list while none of it changes, so a house on land lays no new sea.
   const builtNow = seaBuilt(host.height, plan.size, true);
-  let seaWas: { from: readonly number[]; laid: number | undefined; all: number[] } | null = null;
+  let seaWas: { from: readonly number[]; all: number[] } | null = null;
   const atSeaOf = (w: World): number[] => {
-    const from = builtNow(w), laid = empire.realm?.laid;
-    if (seaWas?.from !== from || seaWas.laid !== laid) seaWas = { from, laid, all: [...from, ...(empire.realm?.stood(plan.size) ?? [])] };
+    const from = builtNow(w);
+    if (seaWas?.from !== from) seaWas = { from, all: [...from] };
     return seaWas.all;
   };
-  let laid = empire.realm?.laid;
   let world = host.world();
   // (Sea 14) Every other craft on the water as it is drawn now, each its rectangle (the duel's for a foe): what her
   // helm meets as a shore. A prize is the size it says (its foe's last size, then the duel's hull if it says none);
@@ -397,8 +395,6 @@ export function startSea(host: SeaHost): Sea {
     while (out.length < n) out.push({ x: (wr?.x ?? bx) + 1.2 + out.length * 0.7, y: wr?.y ?? SEA_Y, z: (wr?.z ?? bz) + 0.6 });
     return out;
   };
-  /** (Sea 16j) Where the gun's price stands on the pier: the free column beside the three nearest her berth (where the cut kit's crates stood), dry shore first. */
-  let gunAt: { x: number; y: number; z: number } | null = null;
   /** (Sea 16j) What is built by the pier (houses, beacons, anything over the ground or the planks): its column, from the ground to its top. */
   let builtByPier: { x: number; z: number; y0: number; y1: number }[] = [];
   /** The pier is laid out for the world as it is. */
@@ -406,12 +402,7 @@ export function startSea(host: SeaHost): Sea {
   const layPier = (w: World): void => {
     // (Platform 33: looked for once, not four times over.)
     const about = allByBerth(w), kit = crateSpots(w, 3, about);
-    const near = (p: { x: number; z: number }): number => Math.min(...kit.map((c) => hyp(c.x - p.x, c.z - p.z)));
-    // (Dry shore before the pier's planks: a column on the planks stands among the berthed hulls.)
-    const dry = (p: { x: number; z: number }): number => ((host.height[Math.floor(p.x) + Math.floor(p.z) * plan.size] ?? 0) >= 1 ? 0 : 3);
-    const free = about.slice(0, 16).filter((p) => !kit.some((c) => c.x === p.x && c.z === p.z));
-    gunAt = free.reduce<{ x: number; y: number; z: number } | null>((b, p) => (b && near(b) + dry(b) <= near(p) + dry(p) ? b : p), null) ?? crateSpots(w, 4, about)[3] ?? null;
-    const cols = gunAt ? [...kit, gunAt] : kit;
+    const cols = kit;
     const at = about[0];
     const dx = at ? voyage.berth.x - at.x : 0, dz = at ? voyage.berth.z - at.z : 0;
     const d = hyp(dx, dz);
@@ -1603,9 +1594,8 @@ export function startSea(host: SeaHost): Sea {
     frame(dt) {
       relist();
       const w = host.world();
-      if (w !== world || empire.realm?.laid !== laid) {
+      if (w !== world) {
         world = w;
-        laid = empire.realm?.laid;
         voyage.world(atSeaOf(w));
         pierLaid = false;
       }
@@ -1747,84 +1737,6 @@ export function startSea(host: SeaHost): Sea {
       const top = drawnBoat(view.stage);
       const lying = voyage.repaired && !voyage.helm && !voyage.launching && repairing(view.stage) === null;
       const relight = voyage.offersRelight();
-      // (Sea 16i) The pier's tags each stand just over their own column on a short stalk, stepped aside along the
-      // pier when a ship, another bubble or another tag is there (tag-spots.ts).
-      type Stood = { tag: Bubble; at: { x: number; y: number; z: number }; sx: number; sy: number; wide: number; tall: number; above?: number };
-      const stood: Stood[] = [];
-      // (Sea 16j) The gun's price, when its show asks for it on the pier (acts/gun.show.ts `PriceTag.ask`), stands
-      // over its own column past the three nearest her berth, stepped aside with the others.
-      const gunEl = layer.querySelector<HTMLButtonElement>('[data-ui="sea-gun"]');
-      if (gunEl && gunEl.dataset.stand === 'pier') {
-        if (gunAt && !away) {
-          const at = { x: gunAt.x, y: gunAt.y + 0.5, z: gunAt.z };
-          const [sx, sy] = view.worldToScreen([at.x, at.y, at.z]);
-          stood.push({ tag: { el: gunEl, key: 'gun' }, at, sx, sy, wide: sizeOf(gunEl).w || 120, tall: sizeOf(gunEl).h || 26 });
-        } else hide(gunEl, true);
-      }
-      if (gunEl && (gunEl.hidden || gunEl.dataset.stand !== 'pier')) drawnSpot.delete(gunEl);
-      if (stood.length > 0) {
-        // (Platform 33) Their places are looked for ten times a second, not at every frame: they are eased between, and
-        // the looking (every spot tried against every hull and house) was a twentieth of the frame's work by a busy pier.
-        const who = stood.map((q) => q.tag.key).join();
-        sinceStood += dt;
-        if (sinceStood >= 0.1 || who !== stoodFor || stood.some((q) => !keptSpot.has(q.tag.el))) {
-          sinceStood = 0;
-          stoodFor = who;
-          // What is in the way: every ship on the water as drawn (hull, and sail up to its masthead), and every other
-          // bubble standing on the screen (the towns' "Trade", the gun's tag, her own).
-          const hulls: Pt[][] = [];
-          const ship = (x: number, z: number, heading: number, long: number, beam: number, mastY: number): void => {
-            const pts: Pt[] = [];
-            for (const p of cornersOf({ id: '', x, z, heading, long, wide: beam, tall: 1.2 })) pts.push(view.worldToScreen(p));
-            const a = (heading * Math.PI) / 180, fx = -Math.sin(a), fz = -Math.cos(a);
-            for (const i of [-0.3, 0.3]) for (const j of [-1, 1]) {
-              const w = beam / 2 + 0.4;
-              pts.push(view.worldToScreen([x + fx * long * i - fz * w * j, mastY, z + fz * long * i + fx * w * j]));
-            }
-            hulls.push(outline(pts));
-          };
-          const tops = new Map(fleetOf(view.stage).map((s) => [`ship:${s.id}`, s.top.y]));
-          for (const h of hullsAfloat()) ship(h.x, h.z, h.heading, h.long, h.beam, tops.get(h.what) ?? SEA_Y + Math.max(3, h.long * 0.7));
-          if (voyage.repaired) {
-            const [long, beam] = craftHull(voyage.craft.kind);
-            ship(voyage.boat.x, voyage.boat.z, voyage.boat.heading, long, beam, top?.y ?? SEA_Y + Math.max(3, long * 0.7));
-          }
-          const boxes: Box[] = [];
-          for (const el of document.querySelectorAll<HTMLElement>('.lc-sea-bubble')) {
-            if (el.hidden || el.dataset.stand === 'pier') continue;
-            const b = el.getBoundingClientRect();
-            if (b.width > 0) boxes.push({ x0: b.left - r.left, y0: b.top - r.top, x1: b.right - r.left, y1: b.bottom - r.top });
-          }
-          // (Sea 16j) And what is built by the pier, as drawn: each column from its foot to its top and a roof's height over it.
-          for (const c of builtByPier) {
-            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-            for (const y of [c.y0 * CELL_H, (c.y1 + 1) * CELL_H + CELL_H * 0.8])
-              for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
-                const [px, py] = view.worldToScreen([c.x + dx, y, c.z + dz]);
-                [x0, y0, x1, y1] = [Math.min(x0, px), Math.min(y0, py), Math.max(x1, px), Math.max(y1, py)];
-              }
-            // (A little inside the drawn edge: a tag may stand close by, its stalk at the column's foot.)
-            if (x1 > x0) boxes.push({ x0: x0 + 3, y0: y0 + 3, x1: x1 - 3, y1: y1 - 3 });
-          }
-          // Along the pier, each tag kept off the ones stood before it.
-          const spots = standAll(stood.map((q) => ({ sx: q.sx, sy: q.sy, wide: q.wide, tall: q.tall, above: q.above ?? 0, kept: keptSpot.get(q.tag.el) ?? null })), { hulls, boxes });
-          stood.forEach((q, i) => keptSpot.set(q.tag.el, spots[i]!));
-        }
-        const ease = Math.min(1, dt * 12);
-        stood.forEach((s) => {
-          const want = keptSpot.get(s.tag.el)!;
-          const was = drawnSpot.get(s.tag.el);
-          const now: Spot = was
-            ? { fly: was.fly + (want.fly - was.fly) * ease, lift: was.lift + (want.lift - was.lift) * ease, lean: was.lean + (want.lean - was.lean) * ease }
-            : { ...want };
-          drawnSpot.set(s.tag.el, now);
-          const lift = Math.round(now.lift);
-          place(s.tag, s.at, true, -40, lift);
-          s.tag.el.style.setProperty('--lift', `${lift}px`);
-          s.tag.el.style.setProperty('--fly', `${Math.round(now.fly)}px`);
-          s.tag.el.style.setProperty('--lean', `${Math.round(now.lean)}px`);
-        });
-      }
       fill(relightB, chainLines.line('chain.light'));
       // (Sea 16h) Over the light it relights, at its lamp: it stays there as the view moves (as the battle's own).
       // With the light off the screen it stands over her, as before (never lost).

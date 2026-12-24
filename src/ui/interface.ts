@@ -14,7 +14,7 @@
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_KEY, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn, writeVolume } from '@/life/sound/volume';
 import { maybeWelcome } from './welcome';
 import { CELL_H, columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, SEA_Y, type CellKey, type Dir4 } from '@/core/grid';
-import { turnsWhole } from '@/core/whole';
+import { onWater, turnsWhole } from '@/core/whole';
 import type { Vec3 } from '@/core/mat4';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -1244,7 +1244,7 @@ export function createInterface(host: InterfaceHost): Interface {
     const key = `${worldVersion}|${item}|${seen.pick.target}|${turned.get(item) ?? ''}`;
     if (key !== stampKey) {
       stampKey = key;
-      stampWas = kit.stampWorks(item, seen.pick.target, game.world, game.terrain, game.shape.facts, turned.get(item) ?? null, (c) => lightsUi?.kept?.(c) ?? false);
+      stampWas = kit.stampWorks(item, seen.pick.target, game.world, game.terrain, game.shape.facts, turned.get(item) ?? null, (c) => lightsUi?.kept?.(c) ?? false, onWater(item) ? (lightsUi?.harbour?.() ?? null) : null);
     }
     return stampWas;
   };
@@ -1295,6 +1295,10 @@ export function createInterface(host: InterfaceHost): Interface {
         const run = area && areaKey === areaRunKey && areaRun ? areaRun : planned();
         if (area) [areaRunKey, areaRun] = [areaKey, run];
         shownRun = run;
+        if (lightsUi && run.placed > 0) {
+          placingSaid = true;
+          lightsUi.works?.placing({ item: tray.state.item, cell: run.at, n: run.placed });
+        }
         const key = `${worldVersion}|${tray.state.item}|${tray.state.swatch}|${tray.state.style}|${length}|${run.at}|${run.dir}|${corner}|${JSON.stringify(run.edits[0] ?? run.refusal)}`;
         if (shownAs(key)) return;
         return ghostNow(() => ghostForRun(run, handGame), key);

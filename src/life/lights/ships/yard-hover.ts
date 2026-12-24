@@ -35,13 +35,16 @@ export const SLIP_ROOM = 2.2;
 /** A house's roof above its last storey (world units). */
 const ROOF = 0.75;
 
+/** (Home 30: Houses built on in a shape of her own stand on the land, so do they.) */
+const isHouse = (p: { kind: string; y: number }): boolean => p.kind === 'shed' || p.kind === 'loft' || (p.kind === 'more' && p.y > 0);
+
 /** The yard's pieces as boxes in the world (empty: a yard drawn as the base game's, not of pieces). */
 export function yardBoxes(y: Pick<Yard, 'pieces'>): Box3[] {
   const out: Box3[] = [];
   for (const p of y.pieces ?? []) {
-    const house = p.kind === 'shed' || p.kind === 'loft';
+    const house = isHouse(p);
     const y0 = house ? p.y * CELL_H : 0;
-    const y1 = house ? (p.y + (p.kind === 'loft' ? 2 : 1)) * CELL_H + ROOF : p.kind === 'slip' ? SEA_Y + SLIP_ROOM : CELL_H;
+    const y1 = house ? (p.y + (p.kind === 'more' ? p.n : p.kind === 'loft' ? 2 : 1)) * CELL_H + ROOF : p.kind === 'slip' ? SEA_Y + SLIP_ROOM : CELL_H;
     for (const c of p.cols) out.push({ x0: c.x, y0, z0: c.z, x1: c.x + 1, y1, z1: c.z + 1 });
   }
   return out;
@@ -104,7 +107,7 @@ export function yardOnScreen(y: Pick<Yard, 'pieces'>, toScreen: (p: [number, num
   const shapes: Pt[][] = [];
   let top: Pt | null = null;
   for (const p of pieces) {
-    const house = p.kind === 'shed' || p.kind === 'loft';
+    const house = isHouse(p);
     // (The glow lies on what stands: the Docks' decks and the houses whole, not the air over the slip.)
     const boxes = yardBoxes({ pieces: [p] }).map((b) => (p.kind === 'slip' ? { ...b, y1: CELL_H } : b));
     const pts: Pt[] = [];

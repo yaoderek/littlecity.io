@@ -40,6 +40,12 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   // (Home 19b) So are the first two works: a Block a minute each, 7 and 8.6 minutes to pay for themselves.
   sawpit: { price: 100, growth: 1, chapter: 0 },
   quarry: { price: 120, growth: 1, chapter: 0 },
+  // (Home 30) Her harbour's, one price paid once: the post was 150 and 4 Blocks, the three on the water four stages each
+  // (5,200, 3,600 and 7,200 in all, and Blocks). A second does as much again (home/realm.ts), so it is dearer.
+  marketpost: { price: 200, growth: 1.5, chapter: 0 },
+  greatmarket: { price: 4500, growth: 1.5, chapter: 0 },
+  drydock: { price: 3200, growth: 1.5, chapter: 0 },
+  seafort: { price: 6000, growth: 1.5, chapter: 0 },
 };
 
 /** Round A, mend 5: a bought block's price eases back one step for each minute of play without buying. */

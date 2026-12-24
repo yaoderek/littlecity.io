@@ -64,7 +64,9 @@ import blockKinds, { WITH } from '@/life/lights/home/block-kinds/block-kinds.rul
 import { createNewBlocks } from './new-block';
 import { createMarketUi, type MarketUi } from './works/market-ui';
 import { standardAt } from '@/life/lights/home/charter/charter.show';
-import { greatAt } from '@/life/lights/home/great/great.show';
+import type { Harbourside } from '@/empire/lights/home/great-sites';
+import { greatInHand } from '@/life/lights/home/great/great.show';
+import { harboursideOf } from '@/life/lights/home/great/harbourside';
 import { fleetOf } from '@/life/lights/ships/fleet.system';
 import { REALM_ID, realmStep } from './guide/realm-todo';
 import { createCharterUi, type CharterUi } from './works/charter-ui';
@@ -216,6 +218,8 @@ export interface LightsUi {
   canLay(edits: readonly Edit[]): boolean;
   /** (Home 19) A square nothing is laid on (./gate.ts `keptSquare`): a works laid whole keeps clear of it. */
   kept?(cell: CellKey): boolean;
+  /** (Home 30) Her harbour's water, for a building set down on it. */
+  harbour?(): Harbourside | null;
   /** An undo, a redo or an erase is done in `act`: the Blocks it gives back are on the bar's count at once. */
   givingBack<T>(act: () => T): T;
   /** (Slice 04d) A piece's size when first picked up, if not 1: Garden lays four squares (two by two), a field's patch. */
@@ -488,11 +492,10 @@ export function createLightsUi(o: {
       glide(keyX(c) + 0.5, keyZ(c) + 0.5, 3.2);
       return charter?.openTown(go.town!) ?? false;
     }
+    // (Home 30: like everything she builds, from the bar: its tab opens, the piece in hand.)
     if (go.act === 'great') {
-      const s = greatAt(view.stage, go.work!);
-      if (!s) return false;
-      glide(s.x, s.z, 2.4);
-      return great?.openWork(go.work!) ?? false;
+      tray?.select(go.work!);
+      return tray?.state.item === go.work;
     }
     const ship = fleetOf(view.stage).find((s) => s.id === go.ship);
     if (ship) glide(ship.x, ship.z, 2.8);
@@ -622,7 +625,7 @@ export function createLightsUi(o: {
         track,
       })
     : null;
-  // (Home 18) The market post: its tag by the pier, its card (./works/market-ui.ts).
+  // (Home 18) The market post: its card (./works/market-ui.ts).
   const market: MarketUi | null = view
     ? createMarketUi({
         empire,
@@ -642,7 +645,7 @@ export function createLightsUi(o: {
         track,
       })
     : null;
-  // (Home 18) The great works: their tags over the stakes on the water, their card (./works/great-ui.ts).
+  // (Home 18) The great works: what stands on her harbour's water, its card (./works/great-ui.ts).
   const great: GreatUi | null = view
     ? createGreatUi({
         empire,
@@ -653,13 +656,6 @@ export function createLightsUi(o: {
           only(almanac);
           if (phone.on) almanac.close();
         },
-        shortGold: () => count.bump(false),
-        shortBlocks: () => lightsTray.shake(),
-        paid: () => {
-          shownBlocks.catchUp(empire().blocks);
-          dirty = true;
-        },
-        track,
       })
     : null;
   // (Home 18) A settlement's charter: the tag over its undyed standard, its card (./works/charter-ui.ts).
@@ -843,7 +839,8 @@ export function createLightsUi(o: {
       const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!charter?.over(x, y)))) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
-    kept: (c) => keptSquare(empire(), o.host.guide?.fire ?? null, keyX(c), keyZ(c)),
+    kept: (c) => keptSquare(o.host.guide?.fire ?? null, keyX(c), keyZ(c)),
+    harbour: () => (view && !isMap() ? harboursideOf(view.stage, o.game.shape) : null),
     canLay(edits) {
       o.host.looked?.();
       const r = empire().allows(edits);
@@ -1059,6 +1056,7 @@ export function createLightsUi(o: {
       towns?.frame(map);
       works?.frame({ map, free: !pieceHeld() });
       market?.frame({ map, free: !pieceHeld() });
+      if (view) greatInHand(view.stage, tray && !tray.state.idle && !map ? tray.state.item : null);
       great?.frame({ map, free: !pieceHeld() });
       charter?.frame({ map, free: !pieceHeld() });
       alert?.frame({ hidden: false });

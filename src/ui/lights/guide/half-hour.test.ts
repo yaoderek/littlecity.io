@@ -131,7 +131,7 @@ describe('the first half hour, one step at a time', () => {
     // (Sea 24) "Grow your shipyard": the small house behind its slip, its squares on the ground, the House pointed at.
     expect(said({ ...helmed, yard: { part: 'shed', short: 0 } })).toBe('yard-grow');
     const grow = STEPS.find((s) => s.id === 'yard-grow')!;
-    expect(grow.text(factsAt({ ...helmed, yard: { part: 'shed', short: 0 } }))).toBe('yard.grow-shed');
+    expect(grow.text(factsAt({ ...helmed, yard: { part: 'shed', short: 0 } }))).toBe('yard.grow-house');
     expect(grow.point!(factsAt({ ...helmed, yard: { part: 'shed', short: 0 } }))).toEqual([{ world: 'part' }]);
     expect((grow.look as (f: Facts) => { ui: string } | null)(factsAt({ ...helmed, yard: { part: 'shed', short: 0 } }))!.ui).toMatch(/data-item="house"/);
     expect(grow.point!(factsAt({ ...helmed, inHand: 'house', yard: { part: 'shed', short: 3 } }))[0]).toEqual({ ui: '[data-ui="buy-blocks-1"]' });
@@ -150,8 +150,8 @@ describe('the first half hour, one step at a time', () => {
     // Under way (some of it laid), the next part's note and squares, whatever the tier; not begun, Missions and the card ask.
     expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'quay', short: 0, begun: true, tier: 3 } })).toBe('yard-next');
     expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'quay', short: 0, tier: 3 } })).toBe('sail-out');
-    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'long', short: 0, begun: true } }))).toBe('yard.grow-long');
-    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'loft', short: 0, begun: true } }))).toBe('yard.grow-loft');
+    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'long', short: 0, begun: true } }))).toBe('yard.grow-dock');
+    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'loft', short: 0, begun: true } }))).toBe('yard.grow-house');
     expect(next.point!(factsAt({ ...base, yards: 1, yard: { part: 'loft', short: 0, begun: true } }))).toEqual([{ world: 'part' }]);
     // The piece in hand: one click on a pale square lays the whole part.
     expect(next.text(factsAt({ ...base, yards: 1, inHand: 'dock', yard: { part: 'quay', short: 0, begun: true } }))).toBe('yard.put');

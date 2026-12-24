@@ -173,10 +173,11 @@ describe('in a town', () => {
     pier(st);
     const e = st.e;
     expect(e.sellBlocks(1)).toBe(false);
-    expect(e.market().offered).toBe(true);
+    expect(e.worksOffered()).toContain('marketpost');
     {
-      expect(e.buildMarket()).toBe(true);
-      expect(e.buildMarket()).toBe(false);
+      const { setDown } = await import('@/app/ready/works-lots');
+      expect(setDown(st, 'marketpost', st.fire)).not.toBeNull();
+      expect(e.market().stands).toBe(true);
       const g0 = e.gold, b0 = e.blocks;
       expect(e.sellBlocks(10)).toBe(true);
       expect(e.market().lean).toBeLessThan(0);

@@ -180,3 +180,36 @@ describe('(Sea 28) one shipyard, kept', () => {
     expect(readKeptYards([{ key: 'yard@1', x: 1, z: 2, dx: 0, dz: 1, side: -1, parts: { shed: [{ x: 1 }], quay: 'no' } }])).toEqual([{ key: 'yard@1', x: 1, z: 2, dx: 0, dz: 1, side: -1, parts: {} }]);
   });
 });
+
+describe('(Home 30) any shape she likes', () => {
+  const dock = (x: number, z: number): Put => ({ kind: 'dock', x, y: 0, z }), house = (x: number, z: number, y = 1): Put => ({ kind: 'house', x, y, z });
+  for (const [name, turn] of Object.entries(turns))
+    it(`Docks joined to it anywhere run it up a level, and it says how many more, facing ${name}`, () => {
+      const s = shore(turn);
+      for (const p of [...PART.slip!, ...PART.shed!]) s.put(p);
+      // A broad head and a wing: no run of two by four among them.
+      const odd = [dock(5, 12), dock(6, 12), dock(7, 12), dock(8, 12), dock(9, 12), dock(8, 13), dock(8, 14), dock(9, 13)];
+      odd.forEach((p, i) => {
+        const y = s.put(p)[0]!;
+        if (i < 7) expect([y.tier, y.grow!.part, y.grow!.more, y.grow!.onto!.length]).toEqual([2, 'long', 7 - i, i + 1]);
+        else expect([y.tier, y.grow!.part, y.grow!.more]).toEqual([3, 'quay', 8]);
+      });
+      // Taken up again, it is what it was.
+      expect(s.take({ x: 9, y: 0, z: 13 })[0]!.tier).toBe(2);
+    });
+  it('Houses in a row, or one on another, are its small house and its tall one', () => {
+    const s = shore(turns.north!);
+    for (const p of PART.slip!) s.put(p);
+    for (const p of [house(5, 9), house(5, 8), house(5, 7)]) s.put(p);
+    expect(s.look()[0]!.grow).toMatchObject({ part: 'shed', more: 1 });
+    expect(s.put(house(5, 8, 2))[0]!.tier).toBe(2);
+    for (const p of [...PART.long!, ...PART.quay!]) s.put(p);
+    expect(s.look()[0]).toMatchObject({ tier: 4, grow: { part: 'loft', more: 8 } });
+  });
+  it('a Dock set apart, or far along the shore, is none of it', () => {
+    const s = shore(turns.north!);
+    for (const p of [...PART.slip!, ...PART.shed!]) s.put(p);
+    for (let x = 20; x < 30; x++) s.put(dock(x, 10));
+    expect(s.look()[0]!.grow).toMatchObject({ part: 'long', more: 8, onto: [] });
+  });
+});

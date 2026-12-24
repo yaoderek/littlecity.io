@@ -57,6 +57,6 @@ describe('(Sea 34) the plain shipyard’s scenes', () => {
     expect(c.slip.state).toBe('free');
     expect(c.tiles.filter((x) => x.can).map((x) => x.kind)).toEqual(['skiff', 'cog', 'pathfinder']);
     expect(c.tiles.find((x) => x.kind === 'pathfinder')!.short).toBeGreaterThan(0);
-    expect(c.tiles.find((x) => x.kind === 'frigate')).toMatchObject({ can: false, need: 'yard.why-quay', show: true });
+    expect(c.tiles.find((x) => x.kind === 'frigate')).toMatchObject({ can: false, need: 'yard.why-level', show: true });
   });
 });

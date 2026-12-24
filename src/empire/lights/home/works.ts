@@ -28,8 +28,6 @@ export interface WorksBag {
   level: Record<string, 2 | 3>;
   /** Pieces placed before this one (their placing order) keep their full pay; null: a new empire, none. */
   kept: number | null;
-  /** The market post stands. */
-  post: boolean;
   /** Blocks sold at the post and not yet eased back. */
   sold: number;
   /** The seconds of play the sold count last eased at. */
@@ -51,7 +49,7 @@ export function readWorks(saved: unknown, old: boolean, nextSeq: number): WorksB
     const kind = k.slice(0, k.indexOf('@'));
     if ((v === 2 || v === 3) && isWork(kind)) level[k] = Math.min(v, topLevel(kind)) as 2 | 3;
   }
-  return { level, kept: o ? (o.kept === -1 ? nextSeq : num(o.kept)) : old ? nextSeq : null, post: o?.post === true, sold: num(o?.sold) ?? 0, eased: num(o?.eased) ?? 0 };
+  return { level, kept: o ? (o.kept === -1 ? nextSeq : num(o.kept)) : old ? nextSeq : null, sold: num(o?.sold) ?? 0, eased: num(o?.eased) ?? 0 };
 }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;

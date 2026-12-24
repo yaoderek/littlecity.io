@@ -151,21 +151,18 @@ export function startShips(host: ShipsHost): Ships {
   let world = host.world();
   let atSea: Set<number> | null = null, atSeaFrom: readonly number[] | null = null;
   const builtNow = seaBuilt(host.height, size, false);
-  let laid = empire.realm?.laid;
   let quayAt: { world: World; q: Landing | null } | null = null;
   const seaBlocks = (): Set<number> => {
     const w = host.world();
-    if (atSea && w === world && empire.realm?.laid === laid) return atSea;
+    if (atSea && w === world) return atSea;
     world = w;
     quayAt = null;
     // (Platform 33) The same set while nothing on the water changed: the ways are not worked out again for a house.
     const from = builtNow(w);
-    if (atSea && from === atSeaFrom && empire.realm?.laid === laid) return atSea;
+    if (atSea && from === atSeaFrom) return atSea;
     atSeaFrom = from;
-    laid = empire.realm?.laid;
     // (Sea 19) Everything built on the water, at any height: kept off by the ways.
-    // (Home 18) Her great works with it.
-    atSea = new Set([...from, ...(empire.realm?.stood(size) ?? [])]);
+    atSea = new Set(from);
     return atSea;
   };
   const towns = plan.towns ?? [];

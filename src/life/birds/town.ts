@@ -65,7 +65,7 @@ export function floatSpot(shape: ShapePlan, hx: number, hz: number, reach: numbe
 }
 
 /** How far above its top cell a piece of each kind reaches (roofs, caps, crowns), roughly. */
-const ABOVE: Partial<Record<Kind, number>> = { house: 0.6, tower: 0.9, lighthouse: 0.9, windmill: 1.0, tree: 0.5, stall: 0.2, brickworks: 0.9, factory: 0.9, sawpit: 0.4, quarry: 0.4 };
+const ABOVE: Partial<Record<Kind, number>> = { house: 0.6, tower: 0.9, lighthouse: 0.9, windmill: 1.0, tree: 0.5, stall: 0.2, brickworks: 0.9, factory: 0.9, sawpit: 0.4, quarry: 0.4, marketpost: 0.2, greatmarket: 2.4, drydock: 0.4, seafort: 2.2 };
 
 /**
  * The height (world units) of the tallest thing standing within `radius` columns of (cx, cz): land, sea

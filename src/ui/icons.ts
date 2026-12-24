@@ -212,6 +212,37 @@ const DRAWINGS: Record<string, string> = {
     `<path d="M8 41 L8 34 Q8.2 30 12.6 30 Q17 30 17.2 34 L17.2 41 Z" fill="${C.ink}"/><path d="M8 41 L8 34 Q8.2 30 12.6 30 L12.6 41 Z" fill="${C.leaf}"/>` +
     `<g fill="${C.yellow}" stroke-width="1.4"><path d="M22 36.6 L22 31.6 Q24.4 28.8 26.8 31.6 L26.8 36.5 Z"/><path d="M29.8 36.5 L29.8 31.5 Q32.2 28.7 34.6 31.5 L34.6 36.4 Z"/><path d="M37 36.4 L37 31.4 Q39.2 28.6 41.4 31.4 L41.4 36.3 Z"/></g>`,
 
+  // (Home 30) What her harbour is given. The Market post: a striped stall and its brass scales.
+  marketpost:
+    `<path d="M4.6 40.8 L4.8 27.6 L27.4 27.4 L27.6 40.6 Z" fill="${C.wood}"/><path d="M6.6 16 L6.6 28 M25.6 15.8 L25.6 28" stroke-width="2.6"/>` +
+    `<path d="M3.2 17.6 L7 8.4 L25.2 8.2 L29 17.4 Q26.4 21 23.8 17.6 Q21.2 21 18.7 17.6 Q16.1 21 13.5 17.6 Q10.9 21 8.4 17.6 Q5.8 21 3.2 17.6 Z" fill="${C.white}"/>` +
+    `<g stroke-width="1.3" fill="${C.red}"><path d="M7 8.4 L10.8 8.4 L8.4 17.6 Q5.8 21 3.2 17.6 Z"/><path d="M14.4 8.3 L18 8.3 L18.7 17.6 Q16.1 21 13.5 17.6 Z"/><path d="M21.6 8.2 L25.2 8.2 L29 17.4 Q26.4 21 23.8 17.6 Z"/></g>` +
+    `<path d="M37.6 13.4 L37.6 40.6 M33.4 41 L42 40.8" stroke-width="3.4"/><path d="M31.6 17.6 L44 14.6" stroke="${C.yellow}" stroke-width="2.6"/>` +
+    `<path ${thin} d="M32 17.6 L29.6 27 M32 17.6 L35.4 27 M43.4 14.8 L40.6 24 M43.4 14.8 L46 24"/><path d="M28.8 26.8 L36 26.6 Q35.2 30.6 32.4 30.6 Q29.4 30.6 28.8 26.8 Z M39.8 23.8 L46.6 23.6 Q46 27.4 43.2 27.4 Q40.4 27.4 39.8 23.8 Z" fill="${C.yellow}" stroke-width="1.4"/>`,
+
+  // The Great market: a pillared hall under a great tiled roof with its clock tower, on a stone quay in the water.
+  greatmarket:
+    `<path d="M19.6 14 L19.6 6.4 L28.4 6.2 L28.4 14 Z" fill="${C.stone}"/><path d="M18 6.6 L24 0.8 L30 6.4 Z" fill="${C.redDark}"/><circle cx="24" cy="10" r="2.4" fill="${C.white}" stroke-width="1.3"/>` +
+    `<path d="M3.4 24.4 L10.4 13.8 L37.8 13.6 L44.6 24.2 Z" fill="${C.roof}"/><path ${thin} d="M8 20 L40 19.8 M16 14 L13.4 24 M32 14 L34.6 24"/>` +
+    `<path d="M6.4 24.4 L41.6 24.2 L41.6 35.6 L6.4 35.8 Z" fill="${C.ink}"/><g fill="${C.white}" stroke-width="1.5"><path d="M6.4 24.4 L10.4 24.4 L10.4 35.8 L6.4 35.8 Z M16.8 24.4 L20.4 24.4 L20.4 35.8 L16.8 35.8 Z M27.6 24.3 L31.2 24.3 L31.2 35.7 L27.6 35.7 Z M37.6 24.2 L41.6 24.2 L41.6 35.6 L37.6 35.6 Z"/></g>` +
+    `<g stroke-width="1.2"><path d="M11 30.8 L16.2 30.8 L16.2 35.8 L11 35.8 Z" fill="${C.red}"/><path d="M21 30.8 L27 30.8 L27 35.7 L21 35.7 Z" fill="${C.yellow}"/><path d="M31.8 30.7 L37 30.7 L37 35.6 L31.8 35.6 Z" fill="${C.leaf}"/></g>` +
+    `<path d="M2.6 35.8 L45.4 35.5 L45 42.4 L3 42.6 Z" fill="${C.stone}"/><path ${thin} d="M14 36 L14 42.4 M25 36 L25 42.4 M36 36 L36 42.4"/>`,
+
+  // The Dry dock: a hull on its blocks between two stone moles, timber shears over it.
+  drydock:
+    `<path d="M13 30 L22.6 3.4 L32 30 M16.6 12.6 L29 12.4" stroke="${C.woodDark}" stroke-width="3"/><path ${thin} d="M22.8 5 L22.8 17"/>` +
+    `<path d="M2.6 24.8 L11.6 24.6 L11.8 42 L2.8 42.2 Z M36.4 24.4 L45.4 24.2 L45.4 41.8 L36.6 42 Z" fill="${C.stone}"/><path ${thin} d="M2.8 30.4 L11.6 30.2 M2.8 36.2 L11.6 36 M36.6 30 L45.4 29.8 M36.6 35.8 L45.4 35.6"/>` +
+    `<path d="M11.8 38 L36.6 37.8 L36.6 42 L11.8 42.1 Z" fill="${C.stoneShade}"/><path d="M12.6 20.4 L35.6 20.2 Q34.8 33.4 24.2 34.4 Q13.4 33.6 12.6 20.4 Z" fill="${C.trunk}"/><path d="M12.6 20.4 L35.6 20.2 L35.2 23.6 L13 23.8 Z" fill="${C.wood}" stroke-width="1.5"/>` +
+    `<path ${thin} d="M18.4 24 Q18.8 30 21 33.6 M24.2 24 L24.2 34 M30 23.8 Q29.6 30 27.2 33.6"/><path d="M20 34.6 L28.4 34.5 L28.4 38 L20 38.1 Z" fill="${C.wood}" stroke-width="1.5"/>`,
+
+  // The Sea fort: a round battlemented wall and its keep on a rock in the waves, guns out, a flag over it.
+  seafort:
+    `<path d="M24 2 L24 13" stroke-width="2.2"/><path d="M24.4 2.2 L34.4 4.8 L24.4 7.8 Z" fill="${C.red}"/>` +
+    `<path d="M16.6 24 L16.6 12.8 L19.4 12.8 L19.4 15 L22.6 15 L22.6 12.7 L25.6 12.7 L25.6 15 L28.8 15 L28.8 12.6 L31.6 12.6 L31.6 24 Z" fill="${C.stone}"/>` +
+    `<path d="M6.6 36.6 L6.8 21.6 L11 21.6 L11 24.4 L15.4 24.4 L15.4 21.5 L20 21.5 L20 24.3 L28 24.3 L28 21.4 L32.6 21.4 L32.6 24.2 L37 24.2 L37 21.4 L41.2 21.4 L41.4 36.4 Z" fill="${C.stone}"/>` +
+    `<path ${thin} d="M7 28 L41.2 27.8"/><g fill="${C.ink}" stroke-width="1.2"><circle cx="14" cy="32" r="2.5"/><circle cx="24" cy="32" r="2.5"/><circle cx="34" cy="31.9" r="2.5"/></g>` +
+    `<path d="M2.8 38.6 L7.4 35.6 L15 37 L24 35.6 L33 37 L41 35.4 L45.4 38.4 L43.6 42 L4.6 42.2 Z" fill="${C.stoneShade}"/><path d="M1.6 43.4 Q5 41 8.6 43.4 Q12 45.6 15.8 43.4 Q19.4 41 23 43.4 Q26.6 45.6 30.2 43.4 Q33.8 41 37.4 43.4 Q41 45.6 46 43.2" stroke-width="1.8"/>`,
+
   // Empire's two pieces (pieces owner): a bronze gun on a red carriage, and the flagstaff.
   cannon:
     `<path d="M9 33.6 L26.4 27.4 L30 31.8 L13.2 38.4 Z" fill="${C.redDark}"/>` +

@@ -47,7 +47,7 @@ const mix = (a: RGB, b: RGB, t: number): [number, number, number] => [a[0] + (b[
 export const COVER = { none: 0, tree: 1, roof: 2, path: 3, field: 4 } as const;
 
 /** Kinds drawn as a roof from above (walls, fences, docks and stairs are left to the ground). */
-export const ROOFED: ReadonlySet<string> = new Set(['house', 'tower', 'lighthouse', 'arch', 'marble', 'pillar', 'windmill', 'fountain', 'stall', 'cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry']);
+export const ROOFED: ReadonlySet<string> = new Set(['house', 'tower', 'lighthouse', 'arch', 'marble', 'pillar', 'windmill', 'fountain', 'stall', 'cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort']);
 
 /** A string's hash, 0 to 2^32. */
 function strHash(s: string): number {

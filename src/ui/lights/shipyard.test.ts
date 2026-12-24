@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Ship, TownState, Yard } from './api';
 import { SHIP_ROWS } from '@/empire/lights/tuning';
-import { herName, ladderOf, nextLine, nextSaid, offersOf, shipBars, shipFor, shipName, shipOffer, shipPicture, shipRole, slipFor, slipLine, whyNot, yardCardOf } from './shipyard';
+import { becomesLine, herName, ladderOf, nextLine, nextSaid, offersOf, shipBars, shipFor, shipName, shipOffer, shipPicture, shipRole, slipFor, slipLine, yardCardOf } from './shipyard';
 
 const OFFERS: Yard['offers'] = [
   { kind: 'skiff', price: 150, minutes: 2, can: true },
@@ -33,15 +33,21 @@ describe("the shipyard's card", () => {
     }
     expect([slipFor('skiff'), slipFor('cog'), slipFor('pathfinder'), slipFor('frigate'), slipFor('galleon')]).toEqual([1, 2, 3, 4, 5]);
   });
-  test('(Sea 24) why a ship waits: the next tier\'s piece, or a bigger yard; what the next tier opens', () => {
-    expect(whyNot(1, 2)).toBe('yard.why-shed');
-    expect(whyNot(2, 3)).toBe('yard.why-long');
-    expect(whyNot(3, 4)).toBe('yard.why-quay');
-    expect(whyNot(4, 5)).toBe('yard.why-loft');
-    expect(whyNot(1, 5)).toBe('yard.why-more');
-    expect(nextLine({ grow: { part: 'shed', cols: [], y: 1 } })).toBe('yard.next-shed');
+  test('(Home 30) what the next level takes, wherever it joins the yard, and the ship it opens', () => {
+    expect(nextLine({ grow: { part: 'shed', cols: [], y: 1, more: 4 } })).toBe('yard.more-house');
+    expect(nextLine({ grow: { part: 'quay', cols: [], y: 0, more: 3 } })).toBe('yard.more-dock');
     expect(nextLine({ grow: null })).toBeNull();
     expect(nextLine({})).toBeNull();
+  });
+  test('(Home 30) a piece held against the yard: how many more, or what it becomes; elsewhere, or another piece, nothing', () => {
+    const slip = { kind: 'slip' as const, cols: [{ x: 5, z: 10 }, { x: 6, z: 10 }], y: 0, dx: 0, dz: 1, n: 1, x: 5, z: 10 };
+    const y = { pieces: [slip], grow: { part: 'long' as const, cols: [], y: 0, more: 2, onto: [{ x: 9, z: 12 }] } };
+    expect(becomesLine([y], 'dock', 7, 10)).toBe('yard.becomes-more');
+    expect(becomesLine([y], 'dock', 7, 10, 2)).toBe('yard.becomes');
+    expect(becomesLine([y], 'dock', 9, 13)).toBe('yard.becomes-more');
+    expect(becomesLine([y], 'dock', 20, 10)).toBeNull();
+    expect(becomesLine([y], 'house', 7, 10)).toBeNull();
+    expect(becomesLine([{ ...y, grow: null }], 'dock', 7, 10)).toBeNull();
   });
   test('(Sea 28) the ladder: five tiers, those it stands at ticked, the next, the rest; each the ship it opens', () => {
     const l = ladderOf({ slip: 2, tier: 2 });
@@ -51,7 +57,7 @@ describe("the shipyard's card", () => {
     expect(ladderOf({ slip: 0 }).map((r) => r.state)).toEqual(['next', 'later', 'later', 'later', 'later']);
     expect(ladderOf({ slip: 5, tier: 5 }).every((r) => r.state === 'done')).toBe(true);
     // Under the next step: how it is built and what it opens; a Dock of the slip to put back; no room beside it.
-    expect(nextSaid({ grow: { part: 'quay', cols: [{ x: 1, z: 1 }], y: 0 } })).toBe('yard.next-quay');
+    expect(nextSaid({ grow: { part: 'quay', cols: [{ x: 1, z: 1 }], y: 0 } })).toBe('yard.more-dock');
     expect(nextSaid({ grow: { part: 'slip', cols: [{ x: 1, z: 1 }], y: 0 } })).toBe('yard.mend');
     expect(nextSaid({ grow: { part: 'loft', cols: [], y: 1, cramped: true } })).toBe('yard.cramped');
     expect(nextSaid({ grow: null })).toBeNull();
@@ -114,10 +120,10 @@ describe("(Sea 34) the shipyard's card made plain: its rows", () => {
     // Short of gold: how much more.
     expect(c.tiles.map((x) => x.short)).toEqual([0, 0, 600, 1200, 3800]);
     // The next tier's ship: its part in plain words and "Show me"; further on, the level it needs.
-    expect(c.tiles[3]).toMatchObject({ need: 'yard.why-quay', show: true });
+    expect(c.tiles[3]).toMatchObject({ need: 'yard.why-level', show: true });
     expect(c.tiles[4]).toMatchObject({ need: 'yard.why-level', show: false });
     expect(c.tiles.slice(0, 3).every((x) => x.need === null && !x.show)).toBe(true);
-    expect(c.grow).toEqual({ said: 'yard.next-quay', show: true, top: false });
+    expect(c.grow).toEqual({ said: 'yard.more-dock', show: true, top: false });
   });
   test('the ship on the slip and her progress; then launched; the launch forgotten once she is gone', () => {
     const ships = [{ id: 1, kind: 'skiff' as const, state: 'building' as const, progress: 0.4 }];
@@ -135,7 +141,7 @@ describe("(Sea 34) the shipyard's card made plain: its rows", () => {
     expect(lost.tiles[0]).toMatchObject({ kind: 'skiff', need: 'yard.why-slip', show: true });
     expect(lost.grow).toMatchObject({ said: 'yard.mend', show: true });
     const cramped = yardCardOf({ slip: 4, offers: ALL, grow: { part: 'loft', cols: [], y: 1, cramped: true }, building: null }, 0, [], null);
-    expect(cramped.tiles.find((x) => x.kind === 'galleon')).toMatchObject({ need: 'yard.why-loft', show: false });
+    expect(cramped.tiles.find((x) => x.kind === 'galleon')).toMatchObject({ need: 'yard.why-level', show: false });
     expect(cramped.grow).toMatchObject({ said: 'yard.cramped', show: false });
     const top = yardCardOf({ slip: 5, offers: ALL, grow: null, building: null }, 9999, [], null);
     expect(top.tiles.every((x) => x.can && x.short === 0)).toBe(true);

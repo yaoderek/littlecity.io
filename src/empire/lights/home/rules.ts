@@ -7,6 +7,7 @@
 // (STALL_BREAD) once a Wheat field, a Windmill and a bakery stand.
 
 import { type CellKey, keyX, keyZ } from '@/core/grid';
+import { HARBOUR_KINDS, isHarbour } from '@/core/whole';
 import { COLLECTION } from '@/guide/collection';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { LightMask } from '../../light';
@@ -18,7 +19,7 @@ import { ALMANAC_GROWS, entryAt, heightBy, madeCost, newlyMade, playerContents, 
 import { offered, type OfferFacts } from './offer';
 import { ideasOf, type Ideas } from './ideas';
 import { type Reach, reachOf } from './reach';
-import { FIRST_DUSK, IN_BLOCKS, MARKET } from './tuning';
+import { FIRST_DUSK, IN_BLOCKS } from './tuning';
 import { blocksAt, buyPrice, isWork, leanOf, levelPrice, paidAt, readWorks, sellPrice, shareOf, WORK_KINDS, WORKS_BAG, type WorkKind, type WorksBag } from './works';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
@@ -67,7 +68,7 @@ export function installHome(ctx: Ctx): void {
   // (Kept from the first moment played: a save without it is an older empire's.)
   if (s.played > 0) s.content[WORKS_BAG] = works;
   const plainPrice = ctx.blockPrice;
-  ctx.blockPrice = (n) => (works.post ? buyPrice(n, s.bought.blocks, works.sold) : plainPrice(n));
+  ctx.blockPrice = (n) => (ctx.realm.count('marketpost') > 0 ? buyPrice(n, s.bought.blocks, works.sold) : plainPrice(n));
   /** An older empire's first look: every piece placed until now keeps its full pay (and its fields and quays, which have no placing order). */
   const keeps = (age: number): boolean => works.kept !== null && (age < works.kept || age >= 1e9);
   /** A yard whose house was built onto has a new smallest cell, so a new key: its level goes with it. */
@@ -94,7 +95,7 @@ export function installHome(ctx: Ctx): void {
     for (const [p, n] of Object.entries(s.bought.specials)) if ((n ?? 0) > 0) built.add(p);
     return { knows: (i) => ideas.knows(i), people: awake(), built };
   }
-  const offeredNow = (thing: string) => offered(thing, offerFacts());
+  const offeredNow = (thing: string) => (isHarbour(thing) ? goldKnown() && ctx.realm.due(thing) : offered(thing, offerFacts()));
   function restaff(): void {
     // Every building of each of her towns pays its plain rate from the moment it stands (Home 12, Platform 29).
     const n = Math.max(1, ctx.homeTownsAt.length);
@@ -356,9 +357,11 @@ export function installHome(ctx: Ctx): void {
     let changed = ctx.realm.tick();
     // (Home 18) The post's sold count eases home a step a minute, as the bought one does (clock.ts).
     if (s.content[WORKS_BAG] !== works) s.content[WORKS_BAG] = works;
-    while (works.sold > 0 && s.played - works.eased >= BLOCK_EASE) {
+    // (Home 30) Each post more brings it home one time faster (clock.ts too).
+    const ease = BLOCK_EASE / Math.max(1, ctx.realm.count('marketpost'));
+    while (works.sold > 0 && s.played - works.eased >= ease) {
       works.sold--;
-      works.eased += BLOCK_EASE;
+      works.eased += ease;
       changed = true;
     }
     if (works.sold === 0) works.eased = s.played;
@@ -472,7 +475,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     worksOffered() {
       const stands = (k: ProducerKind): boolean => ctx.found.some((p) => p.kind === k) || s.discovered.includes(k);
       const first = home.offered('sawpit') !== false;
-      return WORK_KINDS.filter((k) => (ctx.s.owned[k as 'factory'] ?? 0) > 0 || stands(k) || (k === 'factory' ? stands('brickworks') : k === 'brickworks' ? stands('sawpit') || stands('quarry') : first));
+      return [...WORK_KINDS.filter((k) => (ctx.s.owned[k as 'factory'] ?? 0) > 0 || stands(k) || (k === 'factory' ? stands('brickworks') : k === 'brickworks' ? stands('sawpit') || stands('quarry') : first)), ...HARBOUR_KINDS.filter((k) => home.offered(k))];
     },
     growWork(key) {
       const p = ctx.byKey.get(key);
@@ -486,25 +489,14 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       return true;
     },
     market: () => ({
-      stands: home.works.post,
-      offered: !home.works.post && knows('gold') && ctx.found.some((p) => p.kind === 'pier' || p.kind === 'quay') && s.chapter >= 2,
-      price: MARKET.price,
+      stands: ctx.realm.count('marketpost') > 0,
       lean: leanOf(s.bought.blocks, home.works.sold),
     }),
-    buildMarket() {
-      const { gold, blocks } = MARKET.price;
-      if (home.works.post || !knows('gold') || s.gold < gold || ctx.blocksLeft() < blocks) return false;
-      s.gold -= gold;
-      s.lost.blocks += blocks;
-      home.works.post = true;
-      emit('changed', null);
-      return true;
-    },
     realm: ctx.realm,
     sellPrice: (n) => sellPrice(Math.max(0, Math.floor(n)), s.bought.blocks, home.works.sold),
     sellBlocks(n) {
       n = Math.floor(n);
-      if (!home.works.post || !(n >= 1) || ctx.blocksLeft() < n) return false;
+      if (ctx.realm.count('marketpost') === 0 || !(n >= 1) || ctx.blocksLeft() < n) return false;
       const gold = sellPrice(n, s.bought.blocks, home.works.sold), back = Math.min(s.bought.blocks, n);
       s.bought.blocks -= back;
       if (home.works.sold === 0) home.works.eased = s.played;

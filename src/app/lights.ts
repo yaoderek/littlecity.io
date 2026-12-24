@@ -47,6 +47,9 @@ import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
 import { setBuildGate } from '@/world/world';
+import { cellsOfKind } from '@/world/standing';
+import { setDownOldWorks } from '@/empire/lights/home/old-works';
+import { beachKeepOff, postSpot } from '@/life/lights/home/market/spot';
 import { warmAudioAside } from '@/life/sound/context';
 import { soundOn } from '@/life/sound/volume';
 
@@ -280,6 +283,12 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
     state.outer = outerHash();
   }
   applyGround(g.terrain, ground);
+  // (Home 30) What was bought at a tag and drawn is a piece now: it is set down where it stood.
+  const { terrain, plan: { landing } } = g;
+  ({ world, empire: state.empire } = setDownOldWorks(world, state.empire, (x, z) => terrain.height[columnIndex(x, z)] ?? 0, (w) => {
+    const piers = cellsOfKind(w, 'dock').map((at) => ({ kind: 'pier' as const, at }));
+    return postSpot(w, terrain, piers, null, beachKeepOff(terrain, landing, w.seed), landing.fire);
+  }));
   return { world, terrain: g.terrain, plan: g.plan, seen, state, say, keeps: true, shelf, fresh: false, save };
 }
 

@@ -6,8 +6,7 @@
 // loaded. A hit or a miss is said by the splash and the splinters alone (Platform 13: no word). No bar, no
 // number, no timer.
 //
-// At the home pier, until it is bought, the gun stands on the pier by the kit's crates with the shared pill
-// "Gun · 250 gold" on its stalk; bought, it is gone from the pier and stands on her deck.
+// (Home 30: it is bought on her card's Guns row, src/ui/lights/dock.ts, as every ship's are.)
 // Caps: one gun, two crew, six balls, about twenty puffs and splinters.
 
 import { hyp } from '@/core/hyp';
@@ -177,86 +176,11 @@ interface Flight {
   trail: InstanceHandle;
 }
 
-/**
- * The gun's price at the home pier: the sea's own tag (the kit's, same pill), its foot on her rail where the
- * gun will stand, flown out over the water on the side away from the pier so it lies over no ship and no tag.
- */
-export class PriceTag {
-  private el: HTMLButtonElement | null = null;
-  private text = '';
-  /** `ui`: its name on the page (the gun's own, or another show's: the duel's mend pill is this same tag). */
-  constructor(private press: (el: HTMLElement) => void, private ui = 'sea-gun') {}
-
-  get wide(): number {
-    return this.el?.offsetWidth || 120;
-  }
-
-  /**
-   * (Sea 16j) Asked for on the pier: filled in and marked `data-stand="pier"`, but neither shown nor placed here.
-   * The sea's shell stands it over its own column on the pier with the pier's other tags (../start.ts, ../tag-spots.ts).
-   */
-  ask(text: string): void {
-    const el = this.fill(text);
-    // (Platform 31) Asked every frame on the pier: written once.
-    if (el && el.dataset.stand !== 'pier') el.dataset.stand = 'pier';
-  }
-
-  show(text: string, x: number, y: number, fly: number, lift: number): void {
-    const el = this.fill(text);
-    if (!el) return;
-    if (el.dataset.stand !== undefined) delete el.dataset.stand;
-    if (el.hidden) {
-      el.hidden = false;
-      el.classList.remove('lc-act-in');
-      void el.offsetWidth;
-      el.classList.add('lc-act-in');
-    }
-    el.style.setProperty('--lift', `${lift}px`);
-    el.style.setProperty('--fly', `${Math.round(fly)}px`);
-    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - lift)}px)`;
-  }
-
-  /** Made once (in the sea's layer) and its words set; null: no layer to stand in. */
-  private fill(text: string): HTMLButtonElement | null {
-    if (typeof document === 'undefined') return null;
-    if (!this.el) {
-      const layer = seaLayer();
-      if (!layer) return null;
-      // (Platform 13) A clickable tag (../../tag/tag.ts): the click mark at its right end, the lift and the hand.
-      const el: HTMLButtonElement = actTag({ ui: this.ui, how: 'click', act: () => this.press(el) });
-      el.classList.add('lc-sea-tag');
-      layer.appendChild(el);
-      this.el = el;
-    }
-    const el = this.el;
-    if (this.text !== text) {
-      this.text = text;
-      tagWords(el, '<i></i>', text);
-    }
-    return el;
-  }
-
-  hide(): void {
-    if (!this.el) return;
-    // (Platform 31) Hidden every frame it is not wanted: the page written only when that changes.
-    if (!this.el.hidden) this.el.hidden = true;
-    if (this.el.dataset.stand !== undefined) delete this.el.dataset.stand;
-  }
-
-  release(): void {
-    this.el?.remove();
-    this.el = null;
-  }
-}
-
 interface State {
   stage: LifeStage;
   fx: Fx;
   /** What it has said (taken back when it is disposed). */
   back: (() => void)[];
-  tag: PriceTag;
-  /** The side of her the price flies to on the screen (-1 left, 1 right; 0 not yet chosen). */
-  side: number;
   deck: InstanceHandle | null;
   /** The gun's turn in her own frame (radians, 0 her bow, + to starboard), and its kick back after a shot (1 to 0). */
   yaw: number;
@@ -326,11 +250,6 @@ export function smoke(st: { fx: Fx; n: number }, at: { x: number; y: number; z: 
 
 /** The smoke of a shot is gone in this many seconds (the last ball's start to its end). */
 export const SMOKE = { life: 1.5 } as const;
-/** How high the gun's tag stands on its stalk and how far off her rail its foot (pixels). */
-export const STALK = 26;
-const CLEAR = 20;
-const said = new WeakMap<LifeStage, (() => void)[]>();
-
 /** Where the first boat lies, as her own pier's rule (src/empire/lights/fighting/pier.ts) reads it. */
 export const lyingOf = (v: Voyage): Lying => ({
   x: v.first.x,
@@ -339,74 +258,6 @@ export const lyingOf = (v: Voyage): Lying => ({
   moving: !v.repaired || !!v.sailingIn || v.launching,
   berth: v.berth,
 });
-
-/** A press on the price: the gun is fitted (the tag goes, the gun stands on her deck), or there is not the gold. */
-function buy(stage: LifeStage, el: HTMLElement): void {
-  const empire = empireOf(stage);
-  const g = empire ? contentOf(empire, gun) : null;
-  const v = seaOf(stage)?.voyage;
-  if (!g || !v || g.fit(lyingOf(v))) return;
-  el.classList.remove('lc-sea-no');
-  void el.offsetWidth;
-  el.classList.add('lc-sea-no');
-  const hull = hullOf(stage);
-  const back = said.get(stage);
-  if (hull && back) sayKept(back, stage, { ui: 'sea-gun-no', text: t('Not enough gold'), x: hull.x, y: hull.y + 1.5, z: hull.z, life: 2, follow: () => hullOf(stage) });
-}
-
-/** The gun's price, shown only while she lies at her home pier with no gun, the player looking on from the town, once a shipyard of hers stands. */
-function offer(st: State, g: Pick<Gun, 'unfit' | 'price'>, show: SeaShow, hull: ReturnType<typeof hullOf>): void {
-  const v = show.voyage;
-  said.set(st.stage, st.back);
-  // (Her own pier's rule, the rules' own (order 02c): offered there, and pressed without the gold it says so.)
-  const why = g.unfit(lyingOf(v));
-  // (Slice 04d, Derek: "Option for Gun shouldn't show until the shipyard has been built.")
-  const e = empireOf(st.stage) as (ReturnType<typeof empireOf> & { yards?: () => readonly unknown[] }) | null;
-  const yard = (e?.yards?.().length ?? 0) > 0;
-  const lying = yard && v.craft.kind === 'first' && (why === null || why === 'gold');
-  const gz = (RIG.seat.z + RIG.mastZ) / 2;
-  // (railTag: put away with the sea's pills, a job, an eye in the sky or the map.)
-  const at = lying ? railTag(st, show, hull, gz) : null;
-  if (!at) return st.tag.hide();
-  // (Sea 16j) Stood on the pier by the sea's shell, with the kit's and the load's tags, clear of every ship and chip.
-  if (show.pier) return st.tag.ask(lines.line('gun.price', { n: g.price }));
-  st.tag.show(lines.line('gun.price', { n: g.price }), at.x, at.y, at.side * (st.tag.wide / 2 - 14), STALK);
-}
-
-/**
- * Where a tag of hers stands on the screen as she lies at her berth: its foot just off her rail at `along` (her
- * own frame's z) or off her end, whichever is further out on her seaward side of the screen; null: put away now (the sea's pills hidden, a job, an eye in the sky, the map).
- * `st.side` keeps the side it flew to (-1 left, 1 right; 0 not yet chosen).
- */
-export function railTag(st: { side: number }, show: SeaShow, hull: ReturnType<typeof hullOf>, along: number): { x: number; y: number; side: number } | null {
-  const view = appView();
-  const w = view?.canvas?.clientWidth ?? 0, h = view?.canvas?.clientHeight ?? 0;
-  // (Put away with the sea's own pills: the shell says when they are hidden, order 10.)
-  if (!hull || !view?.worldToScreen || !view.getCamera || !w || !h || show.hidden?.() || inJob() || view.getEyeCamera?.() || view.getCamera().zoom < Math.max(0.5, flatStart(w / h))) return null;
-  const gz = along;
-  const on = (p: { x: number; y: number; z: number }): [number, number] => view.worldToScreen!([p.x, p.y, p.z]);
-  // The tag flies to her seaward side, away from the pier: the shell says which that is (order 10), so nothing
-  // is guessed from the crates. (Seen end on, the two sides fall together on the screen: the side it had is kept.)
-  const pier = show.pier;
-  if (pier) {
-    const sea = on({ x: hull.x + pier.seaward.x * 2, y: hull.y, z: hull.z + pier.seaward.z * 2 }), here = on({ x: hull.x, y: hull.y, z: hull.z });
-    if (Math.abs(sea[0] - here[0]) > 6 || !st.side) st.side = sea[0] >= here[0] ? 1 : -1;
-  } else if (!st.side) st.side = 1;
-  const side = st.side;
-  const star = on(inWorld(hull.m, 0.48, RIG.seat.y + 0.15, gz)), port = on(inWorld(hull.m, -0.48, RIG.seat.y + 0.15, gz));
-  const rail = (star[0] - port[0]) * side >= 0 ? star : port;
-  // Its foot stands just off her on that side of the screen: off her rail when she lies end on to the eye, off
-  // her stem or stern when she lies across it (her rail is then no further out than her middle, and a tag flown
-  // from it lay along her whole length). So the tag itself lies wholly over the water at any zoom, and she shows.
-  let end = rail;
-  for (const z of [RIG.bow, RIG.stern]) {
-    const p = on(inWorld(hull.m, 0, RIG.seat.y + 0.15, z));
-    if ((p[0] - end[0]) * side > 0) end = p;
-  }
-  const x = end[0] + side * CLEAR, y = end[1];
-  if (x < -40 || y < 60 || x > w + 40 || y > h + 40) return null;
-  return { x, y, side };
-}
 
 /**
  * (Fighting 19) One of her balls come down, as it is seen: on a hull (her own fleet's or a town's too) the hit at the
@@ -437,7 +288,7 @@ export default defineSystem<State>({
   id: 'lights.sea.gun',
   order: 43,
   create: (ctx) => ({
-    stage: ctx.stage, fx: new Fx(ctx.stage), back: [], tag: new PriceTag((el) => buy(ctx.stage, el)), side: 0, deck: null, yaw: Math.PI / 2, kick: 0, crew: null, busy: 0, since: Infinity, reload: GUN.reload, at: null,
+    stage: ctx.stage, fx: new Fx(ctx.stage), back: [], deck: null, yaw: Math.PI / 2, kick: 0, crew: null, busy: 0, since: Infinity, reload: GUN.reload, at: null,
     flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), n: 0,
     m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0),
   }),
@@ -451,11 +302,9 @@ export default defineSystem<State>({
     if (!g || !voyage) {
       st.deck?.setMatrix(HIDDEN);
       st.crew?.forEach((w) => w.hide());
-      st.tag.hide();
       return;
     }
     const first = voyage.craft.kind === 'first';
-    if (show) offer(st, g, show, hull);
     const helm = voyage.helm;
     st.since += dt;
     st.kick = Math.max(0, st.kick - dt / 0.5);
@@ -580,7 +429,6 @@ export default defineSystem<State>({
   dispose(st) {
     st.fx.release();
     for (const b of st.back.splice(0)) b();
-    st.tag.release();
     st.deck?.release();
     st.crew?.forEach((w) => w.release());
     for (const f of [...st.flights, ...st.spare]) {

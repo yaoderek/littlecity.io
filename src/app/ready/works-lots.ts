@@ -2,7 +2,10 @@
 // with the light's gate on. Shared by the scenes and the tests. Owner: Home.
 
 import type { Stage } from '@/app/lights-ready';
-import { key, keyX, keyZ, type CellKey } from '@/core/grid';
+import { columnIndex, key, keyX, keyZ, type CellKey } from '@/core/grid';
+import { onWater, WATER_SIZE, type HarbourKind } from '@/core/whole';
+import { goodSites, type Harbourside } from '@/empire/lights/home/great-sites';
+import { builtColumns, cellsOfKind } from '@/world/standing';
 import { mayBuild } from '@/empire/light';
 import { SPECIAL } from '@/empire/lights/shared/tuning';
 import type { WorkKind } from '@/empire/lights/home/works';
@@ -13,7 +16,7 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { applyEdit, setBuildGate } from '@/world/world';
 
 /** The nearest square to (x, z) where this works fits (on its best ground when `good`), `apart` columns or more from `off`. */
-export function lotFor(st: Stage, kind: WorkKind, x: number, z: number, o: { good?: boolean; reach?: number; off?: readonly CellKey[]; apart?: number; bar?: (x: number, z: number) => boolean } = {}): Stamp | null {
+export function lotFor(st: Stage, kind: WorkKind | 'marketpost', x: number, z: number, o: { good?: boolean; reach?: number; off?: readonly CellKey[]; apart?: number; bar?: (x: number, z: number) => boolean } = {}): Stamp | null {
   const { shape } = st.look();
   const height = islandOf(st.b.world, st.g.terrain).height;
   const r = o.reach ?? 24, apart = o.apart ?? 5;
@@ -42,19 +45,59 @@ export function lotFor(st: Stage, kind: WorkKind, x: number, z: number, o: { goo
   return null;
 }
 
-/** Lays it (bought first, the gold found for it), and gives its producer's key once the rules have seen it. */
-export function layWorks(st: Stage, s: Stamp): string {
-  if (!st.e.specials().some((x) => x.piece === s.kind && x.held > 0) && !st.e.buySpecial(s.kind)) {
-    st.grant({ gold: SPECIAL[s.kind].price });
-    if (!st.e.buySpecial(s.kind)) throw new Error(`layWorks: the ${s.kind} was not bought`);
-  }
+function buy(st: Stage, kind: Stamp['kind']): void {
+  if (st.e.specials().some((x) => x.piece === kind && x.held > 0) || st.e.buySpecial(kind)) return;
+  st.grant({ gold: st.e.specials().find((x) => x.piece === kind)?.price ?? SPECIAL[kind].price });
+  if (!st.e.buySpecial(kind)) throw new Error(`the ${kind} was not bought`);
+}
+function lay(st: Stage, s: Stamp): void {
   let w = st.b.world;
   for (const e of s.edits) w = applyEdit(w, st.g.terrain, e);
   st.b.world = w;
   st.look();
+}
+
+/** Lays it (bought first, the gold found for it), and gives its producer's key once the rules have seen it. */
+export function layWorks(st: Stage, s: Stamp): string {
+  buy(st, s.kind);
+  lay(st, s);
   const key = `${s.kind}@${s.house}`;
   if (!st.e.producers().some((p) => p.key === key)) throw new Error(`layWorks: ${key} is not working (${st.e.producers().map((p) => p.key).join(' ')})`);
   return key;
+}
+
+/** (Home 30) Her harbour's water in a prepared scene, by its blocks: nothing right in front of a pier or a slip. */
+export function harbourOf(st: Stage): Harbourside {
+  const height = islandOf(st.b.world, st.g.terrain).height, columns = builtColumns(st.b.world);
+  const at = (x: number, z: number): number => (x < 2 || z < 2 || x >= EMPIRE_SIZE - 2 || z >= EMPIRE_SIZE - 2 ? -1 : height[x + z * EMPIRE_SIZE]!);
+  const ways = st.e.yards().flatMap((y) => (y.pieces ?? []).filter((p) => p.kind === 'slip').map((p) => ({ x: p.x + 0.5 + (-p.dz - p.dx) / 2, z: p.z + 0.5 + (p.dx - p.dz) / 2, dx: p.dx, dz: p.dz, n: p.n, w: 2 })));
+  const docks = cellsOfKind(st.b.world, 'dock');
+  return {
+    water: (x, z) => at(x, z) === 0,
+    land: (x, z) => at(x, z) > 0,
+    free: (x, z) => !columns.has(columnIndex(x, z)) && st.field.clear(x, z) && !docks.some((c) => Math.abs(keyX(c) - x) < 3 && Math.abs(keyZ(c) - z) < 3),
+    ways,
+  };
+}
+
+/** (Home 30) Sets one of her harbour's buildings down near a place, bought as she buys it. Null: no room. */
+export function setDown(st: Stage, kind: HarbourKind, near: { x: number; z: number }): CellKey | null {
+  let lot: Stamp | null = null;
+  if (onWater(kind)) {
+    const h = harbourOf(st), s = goodSites(kind, h, near, 1)[0];
+    if (s) {
+      const { l } = WATER_SIZE[kind], x = Math.floor(s.x + (s.dx * l) / 2), z = Math.floor(s.z + (s.dz * l) / 2);
+      lot = stampWorks(kind, key(x, 0, z), st.b.world, st.g.terrain, st.look().shape.facts, null, undefined, h);
+    }
+  } else {
+    // (Clear of the landing's beach: its wreck, its cargo and its fire.)
+    const beach = beachKeepOff(st.g.terrain, st.g.plan.landing, st.seed);
+    lot = lotFor(st, kind, near.x, near.z, { bar: (x, z) => beach.some((o) => Math.hypot(x + 0.5 - o.x, z + 0.5 - o.z) < o.r + 1) });
+  }
+  if (!lot || lot.no) return null;
+  buy(st, kind);
+  lay(st, lot);
+  return lot.house;
 }
 
 /** Lays one works of the kind for each of `levels` near the fire, each built up to its level, `apart` columns between (Home 19's scenes). */

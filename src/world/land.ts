@@ -196,7 +196,7 @@ function simulate(w: World, t: Terrain, cols: ReadonlyMap<number, Column>): { wo
     const b = blocks.get(c)!;
     const info = placedInfo(b.kind);
     if (info.waterOnly) {
-      if (!(keyY(c) === 0 && nt.height[columnIndex(keyX(c), keyZ(c))] === 0)) blameCell(c, phrase('a dock stays on the water'));
+      if (!(keyY(c) === 0 && nt.height[columnIndex(keyX(c), keyZ(c))] === 0)) blameCell(c, phrase(isWhole(b.kind) ? 'a building stands on this ground' : 'a dock stays on the water'));
       continue;
     }
     if (!info.needsWalkableTop) continue;

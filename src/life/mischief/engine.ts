@@ -60,9 +60,13 @@ const CATCH: Record<Kind, number> = {
   // (Home 19b) A timber shed full of logs burns; cut stone does not.
   sawpit: 0.9,
   quarry: 0.04,
+  marketpost: 0.3,
+  greatmarket: 0.06,
+  drydock: 0.06,
+  seafort: 0.02,
 };
 /** Kinds that only ever scorch. */
-const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain', 'monument', 'brickworks', 'factory', 'quarry']);
+const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain', 'monument', 'brickworks', 'factory', 'quarry', 'greatmarket', 'drydock', 'seafort']);
 /** House styles (style.houses) built of timber and thatch burn like kindling; stone-faced ones less. */
 const STYLE_CATCH: Record<number, number> = { 1: 0.65, 2: 1, 3: 1, 4: 0.55, 5: 0.95, 6: 0.5 };
 

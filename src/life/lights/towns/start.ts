@@ -116,7 +116,6 @@ export function startTowns(host: TownsHost): Towns {
   const seaBlocks = (w: World): Set<number> => {
     const out = new Set<number>();
     for (const c of groundCells(w)) out.add(keyX(c) + keyZ(c) * size);
-    for (const c of empire.realm?.stood(size) ?? []) out.add(c); // (Home 18) her great works
     return out;
   };
 
