@@ -5,7 +5,7 @@
 //   tools/turn.sh gpu node src/life/lights/sea/treasure/testing/seq.mjs treasure-x wait:1500 shot:x-1 key:KeyE wait:900 shot:x-2 + treasure-route …
 //
 //   wait:ms   shot:name[,x,y,w,h]   key:Code   down:Code   up:Code   mouse:x,y   click:x,y   wheel:n   eval:js   every:ms,n,name (n pictures ms apart)
-//   size:WxH before a scene's name sets the window. `+` starts the next scene. Pictures: .context/sea-42/<name>.png
+//   size:WxH before a scene's name sets the window (under 900 wide: a phone). `+` starts the next scene. Pictures: .context/sea-42/<name>.png
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchBrowser } from '../../../../../../tools/lib/browser.mjs';
@@ -23,7 +23,7 @@ try {
     let w = 1440, h = 900;
     if (steps[0].startsWith('size:')) [w, h] = steps.shift().slice(5).split('x').map(Number);
     const [scene, at] = steps.shift().split('@');
-    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, ...(w < 900 ? { hasTouch: true, isMobile: true } : {}) });
     await ctx.addInitScript(() => globalThis.localStorage.setItem('lc:welcomed', '1'));
     const page = await ctx.newPage();
     page.on('pageerror', (e) => console.log('   PAGE ERROR', String(e?.stack ?? e).split('\n').slice(0, 5).join(' | ')));

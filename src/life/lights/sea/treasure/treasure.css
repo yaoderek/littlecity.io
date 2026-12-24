@@ -8,6 +8,7 @@
   translate: -50% -50%;
   display: grid;
   justify-items: center;
+  grid-template-columns: 100%;
   gap: 8px;
   color: var(--lc-ink);
   font-family: var(--lc-font);
@@ -133,8 +134,14 @@
 .lc-treasure-touch .lc-treasure-worn button { width: 42px; height: 42px; }
 .lc-treasure-touch i { display: none; }
 .lc-treasure-tag.lc-treasure-touch { left: auto; bottom: auto; right: calc(18px + env(safe-area-inset-right)); top: calc(112px + env(safe-area-inset-top)); width: 42px; height: 42px; }
-@media (max-width: 560px), (max-height: 470px) {
+@media (max-width: 560px) {
   .lc-treasure { scale: 0.66; }
+  .lc-treasure-touch .lc-treasure-worn button { width: 56px; height: 56px; }
+}
+/* (A phone on its side: beside the Missions, over the said line.) */
+@media (max-height: 470px) {
+  .lc-treasure { scale: 0.55; top: 40%; }
+  .lc-treasure-touch .lc-treasure-worn button { width: 62px; height: 62px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lc-treasure.lc-open .lc-treasure-roll canvas, .lc-treasure.lc-open .lc-treasure-rod, .lc-treasure.lc-shut { animation: none; }
