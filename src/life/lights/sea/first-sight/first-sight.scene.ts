@@ -13,14 +13,14 @@ import { sightOf } from './first-sight';
 /** How far inside its sight she lies (columns). */
 export const INSIDE = 8;
 
-export function firstSightScene(kit: SceneKit, id: string, bearing: number): SceneKit['look'] | null {
+export function firstSightScene(kit: SceneKit, id: string, bearing: number, kinds: readonly string[] = ['frigate']): SceneKit['look'] | null {
   const w = (kit.st.g.plan.wonders ?? []).find((v) => v.id === id && v.built);
   const slot = slotOf(id);
   if (!w || !slot) return null;
   const [x0, , x1] = slotBox(slot);
   const off = sightOf(x1 - x0) - INSIDE;
   const a = (bearing * Math.PI) / 180;
-  const r = helmScene(kit, `first-sight-${id}`, ['frigate'], { x: w.x + Math.cos(a) * off, z: w.z + Math.sin(a) * off }, { x: w.x, z: w.z }, { hull: 1, guns: 1, sails: 1 });
+  const r = helmScene(kit, `first-sight-${id}`, kinds, { x: w.x + Math.cos(a) * off, z: w.z + Math.sin(a) * off }, { x: w.x, z: w.z }, { hull: 1, guns: 1, sails: 1 });
   if (!r) return null;
   kit.state.seaWondersSeen = (kit.st.g.plan.wonders ?? []).map((v) => v.id).filter((v) => v !== id);
   return r.look;

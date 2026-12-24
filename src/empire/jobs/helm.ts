@@ -168,7 +168,7 @@ export interface HelmJob extends Job<HelmTarget> {
   showing(): string | null;
   /** Something found while at the helm: its name held up for a moment (the frame's caption). */
   announce(title: string): void;
-  /** (Fighting 17; Sea 27) Where the crosshair stands, the screen's aim point (CSS pixels on the canvas: the view's middle), or null: none (a phone, or no screen told). */
+  /** (Fighting 17; Sea 27) Where the crosshair stands, the screen's aim point (CSS pixels on the canvas: the view's middle, and nearer her as the mouse comes down, NEAR_AIM), or null: none (a phone, or no screen told). */
   cursor(): { x: number; y: number } | null;
   /** For tests and pictures: which eyes, the camera's yaw, the eye's lift over land. */
   debug(): { eyes: 'chase' | 'helm'; yaw: number; lift: number; look: { yaw: number; elev: number; zoom: number; held: number; tilt: number } };
@@ -207,6 +207,13 @@ export const TILT = { up: 34, down: 14, per: 0.5 } as const;
 // lower. So the eye 30 degrees up, not 27, and her middle half way down the lower half, not a third.)
 // (Sea 39, Derek 2026-12-23: "pov is still too low want to be more top down".) The eye 52 degrees up, `far` times as far
 // off, so the sea all round her is seen as from above.
+/**
+ * (2026-12-25, Derek: "I can only aim on that very outside of my range and I cannot aim on the inside") From so high up the
+ * view's middle is far out ahead of her, and no tilt brings it in to her side. So as the mouse comes down past the view's
+ * rest the crosshair comes down the picture with the tilt, from the middle to this share of the way to her own middle.
+ */
+export const NEAR_AIM = 0.88;
+
 export const FRAME = { elev: 52, rise: 2, far: 1.35, low: 0.5, clear: 2 } as const;
 
 /** (Sea 27) Seconds the view takes to carry across to another ship of hers when the helm passes to her (more for a turn). */
@@ -608,7 +615,8 @@ export function helmJob(): HelmJob {
     cursor() {
       const sc = target?.screen?.();
       if (!target || target.touch || !target.mouseLook || !sc || !(sc.w > 0)) return null;
-      return { x: sc.w / 2, y: sc.h / 2 };
+      const down = tilt < 0 ? Math.min(1, -tilt / TILT.down) : 0;
+      return { x: sc.w / 2, y: (sc.h / 2) * (1 + FRAME.low * NEAR_AIM * down) };
     },
     debug: () => ({ eyes: 'chase' as const, yaw: camYaw, lift, look: { yaw: userYaw, elev: userElev, zoom, held, tilt } }),
   };

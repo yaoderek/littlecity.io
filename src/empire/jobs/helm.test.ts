@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import type { EyePose } from '@/render/api';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { askHelm, FRAME, HELM_VIEW, helmJob, helmSize, takeHerHelm, TILT, WONDER, type HelmClick } from './helm';
+import { askHelm, FRAME, NEAR_AIM, HELM_VIEW, helmJob, helmSize, takeHerHelm, TILT, WONDER, type HelmClick } from './helm';
 import { SEA_Y } from '@/core/grid';
 import { eyeFrame, eyeProject } from '@/render/eyecam';
 import type { JobContext, JobInput } from './types';
@@ -331,7 +331,7 @@ describe('(Sea 27) the helm\'s view', () => {
   const W = 1440, H = 900;
   const last = (eyes: EyePose[]): EyePose => eyes[eyes.length - 1]!;
 
-  test('no dead zone: the least movement of the mouse turns the view at once, and the crosshair stays at the middle', () => {
+  test('no dead zone: the least movement of the mouse turns the view at once, and the crosshair is at the middle, or nearer her as it comes down', () => {
     const { job, eyes } = rig(0, false, { w: W, h: H });
     const y0 = last(eyes).yaw;
     job.step(0.05, { ...none, dx: 4 });
@@ -339,7 +339,16 @@ describe('(Sea 27) the helm\'s view', () => {
     const p0 = last(eyes).pitch;
     job.step(0.05, { ...none, dy: -6 });
     expect(last(eyes).pitch).toBeGreaterThan(p0);
-    for (let i = 0; i < 20; i++) job.step(0.05, { ...none, dx: 300, dy: 40 });
+    expect(job.cursor()).toEqual({ x: W / 2, y: H / 2 });
+    // (2026-12-25) All the way down it lies by her own side, so all the water inside her reach can be aimed at; back up, the middle.
+    let was = H / 2;
+    for (let i = 0; i < 20; i++) {
+      job.step(0.05, { ...none, dx: 300, dy: 40 });
+      expect(job.cursor()!.y).toBeGreaterThanOrEqual(was);
+      was = job.cursor()!.y;
+    }
+    expect(was).toBeCloseTo((H / 2) * (1 + FRAME.low * NEAR_AIM), 5);
+    for (let i = 0; i < 20; i++) job.step(0.05, { ...none, dy: -40 });
     expect(job.cursor()).toEqual({ x: W / 2, y: H / 2 });
   });
 

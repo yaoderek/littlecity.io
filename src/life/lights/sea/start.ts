@@ -30,7 +30,7 @@ import burnRules, { BURN } from './boatyard/fireship/burn.rules';
 import { mountSpecial } from './boatyard/special.tag';
 import beltRules from './shop/belt/belt.rules';
 import { mountBelt } from './shop/belt/belt.tag';
-import { mountRace, type RaceShell } from './race/race';
+import { mountRace, racing, type RaceShell } from './race/race';
 import diveRules from './boatyard/submersible/dive.rules';
 import { setShoals } from '@/life/lights/ships/boats/motion';
 import { bandOf } from './life/waters';
@@ -87,6 +87,10 @@ import { pickAt } from '@/life/lights/fighting/target/pick';
 import { fleshOnRay } from '@/life/lights/fighting/kraken/flesh';
 import krakenRules from '@/life/lights/fighting/kraken/kraken.rules';
 import targetLines from '@/life/lights/fighting/target/target.lines';
+import { nextShip } from '@/life/lights/fighting/command/next/next';
+import nextLines from '@/life/lights/fighting/command/next/next.lines';
+import { nameOf } from '@/life/lights/ships/launch-plate';
+import type { ShipKind } from '@/empire/lights-api';
 import duelLines from '@/life/lights/fighting/duel/duel.lines';
 import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rules';
 import townAttack from '@/life/lights/fighting/town-attack/town-attack.rules';
@@ -1053,7 +1057,7 @@ export function startSea(host: SeaHost): Sea {
   const keysText = (): string => {
     const armed = (contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
     // (Fighting 17) With ships of hers out with her, T picks their target: the line says so.
-    const base = armed && (contentOf(empire, fleetRules)?.all() ?? 0) > 0 ? targetLines.line('target.keys') : gunLines.line(armed ? 'gun.keys' : 'gun.keys-unarmed');
+    const base = armed && (contentOf(empire, fleetRules)?.all() ?? 0) > 0 ? `${targetLines.line('target.keys')} · ${nextLines.line('next.keys')}` : gunLines.line(armed ? 'gun.keys' : 'gun.keys-unarmed');
     // (Sea 29) With a mortar fitted to her: how to fire it.
     const c = voyage.craft;
     const mortar = c.kind !== 'dinghy' && (contentOf(empire, shopRules)?.on(c.kind === 'first' || c.ship === null ? 'first' : c.ship).includes('mortar') ?? false);
@@ -1532,6 +1536,16 @@ export function startSea(host: SeaHost): Sea {
   const belt = mountBelt(layer, empire, touch, (text) => void passing.say({ key: 'belt', text, life: 2.4 }));
   /** (Sea 43) The races round the buoys off her Boatyard (./race). */
   race = mountRace({ layer, stage: view.stage, empire, solid: () => voyage.solid, lit: (x, z) => host.field.seen(x, z), wind: (x, z) => host.wind(x, z), hulls: () => hullsNow(), say: (text) => void passing.say({ key: 'race', text, life: 4.5 }), see: (p) => seenOnScreen(view, p) });
+  /** (2026-12-25) The next ship of hers with her takes the helm where it is (../fighting/command/next). False: none near. */
+  const helmOfNext = (): boolean => {
+    const f = contentOf(empire, fleetRules), c = voyage.craft;
+    if (!f || racing(empire) || contentOf(empire, duel)?.sinking) return false;
+    const now = c.kind === 'first' || c.kind === 'dinghy' ? c.kind : `${c.kind}-${c.ship ?? 0}`;
+    const to = nextShip(f.ships(), now, voyage.boat, (s) => !contentOf(empire, duel)?.sinkings.some((k) => k.key === s.key));
+    if (!to || !voyage.takeHelm(to.ship === 'first' ? true : to.ship, { x: to.x, z: to.z, heading: to.heading })) return false;
+    passing.say({ key: 'next', text: to.ship === 'first' ? nextLines.line('next.first') : nextLines.line('next.took', { ship: nameOf(to.kind as ShipKind, to.ship) }), life: 2.4 });
+    return true;
+  };
   const onMortarKey = (e: KeyboardEvent): boolean => {
     // (Sea 42) M brings the treasure map out; its numbers while it is open.
     if (host.jobs.frame.active === 'helm' && treasureKey(e)) {
@@ -1546,6 +1560,11 @@ export function startSea(host: SeaHost): Sea {
     if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm) {
       // (Fighting 27) Else her harpoon, thrown where her circle lies.
       if (!contentOf(empire, krakenRules)?.throwSpear() && !special.press() && !throwHarpoon()) return false;
+      e.preventDefault();
+      return true;
+    }
+    // (2026-12-25) R: the helm of the next ship of hers sailing with her.
+    if (e.code === 'KeyR' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm && helmOfNext()) {
       e.preventDefault();
       return true;
     }

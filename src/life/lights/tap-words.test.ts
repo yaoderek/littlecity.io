@@ -10,7 +10,7 @@ const said = (e: Entry | undefined): string => (typeof e === 'string' ? e : Obje
 const details = (e: Entry | undefined): string => [...new Set([...said(e).matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort().join();
 
 /** Never drawn on a coarse pointer: the helm's line of keys (../../ui/lights/phone, sea/touch) and the hover card; the sound room is a workbench page (Look 05). */
-const MOUSE_ONLY = new Set(['gun.keys', 'gun.keys-unarmed', 'target.keys', 'mortar.keys', 'dock.hover']);
+const MOUSE_ONLY = new Set(['gun.keys', 'gun.keys-unarmed', 'target.keys', 'next.keys', 'mortar.keys', 'dock.hover']);
 
 /** A key, a click or a mouse, in each language. */
 const KEY: Record<string, RegExp> = {
