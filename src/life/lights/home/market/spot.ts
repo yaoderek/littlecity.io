@@ -1,4 +1,5 @@
-// Where the market post stands (Home 18): the bare square of land nearest the shore end of her pier (or her quay), on the
+// Where a market post stood when the rules put it up themselves (Home 18; Home 30: an old save's is set down there, and the
+// prepared scenes put theirs there): the bare square of land nearest the shore end of her pier (or her quay), on the
 // ground, off every path, clear of the landing's fire, wreck and cargo. Built over, it is put up on the next one. Owner: Home. Pure.
 
 import { columnIndex, inColumnBounds, key, keyX, keyZ, type CellKey } from '@/core/grid';

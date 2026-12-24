@@ -149,6 +149,9 @@ export const SERPENT = {
 } as const;
 
 export type SerpentPhase = 'rise' | 'circle' | 'aim' | 'lunge' | 'ring' | 'round' | 'draw' | 'shut' | 'hold' | 'dive' | 'shadow' | 'mark' | 'burst' | 'tail' | 'sweep' | 'up' | 'dying' | 'leaving';
+/** (Slice 06) Seconds a serpent prepared at its last breath has left. */
+const LAST = 3;
+
 export type SerpentAttack = 'lunge' | 'coil' | 'dive' | 'tail';
 
 /** The serpent up now (not saved). */
@@ -218,7 +221,7 @@ interface SerpentBag {
   scale: boolean;
   /** Attacks she has seen, so each is told once. */
   known: SerpentAttack[];
-  prep?: 'coil' | 'won' | 'half';
+  prep?: 'coil' | 'won' | 'half' | 'last';
 }
 
 export interface Serpent {
@@ -233,7 +236,9 @@ export interface Serpent {
   /** The drawing says whether its head is on her screen now (left unsaid: it is). */
   seen(on: boolean): void;
   /** Prepared scenes: the next dealt is closing its coil round her; at its last breath; half beaten. */
-  prepare(what: 'coil' | 'won' | 'half'): void;
+  prepare(what: 'coil' | 'won' | 'half' | 'last'): void;
+  /** (Slice 06) Its end has been shown (its film): one that is ending is gone at once. */
+  over(): void;
   /** Scenes and tests: the attack it makes next. */
   next(a: SerpentAttack): void;
 }
@@ -270,7 +275,7 @@ export default defineRules<SerpentBag, Serpent>({
       last: typeof o.last === 'number' && Number.isFinite(o.last) ? o.last : null,
       scale: o.scale === true,
       known: Array.isArray(o.known) ? ALL.filter((a) => (o.known as unknown[]).includes(a)) : [],
-      ...(o.prep === 'coil' || o.prep === 'won' || o.prep === 'half' ? { prep: o.prep } : {}),
+      ...(o.prep === 'coil' || o.prep === 'won' || o.prep === 'half' || o.prep === 'last' ? { prep: o.prep } : {}),
     };
   },
   install({ ctx, bag, seed }) {
@@ -578,7 +583,10 @@ export default defineRules<SerpentBag, Serpent>({
       claims = [];
       set.x = set.z = 0;
     };
+    /** (Slice 06) A prepared scene's last hit, in so many seconds (Infinity: none). */
+    let lastIn = Infinity;
     const won = (): void => {
+      lastIn = Infinity;
       const k = now!;
       const first = bag.won === 0;
       bag.won++;
@@ -702,6 +710,11 @@ export default defineRules<SerpentBag, Serpent>({
           end();
           return false;
         }
+        return true;
+      }
+      if ((lastIn -= dt) <= 0) {
+        won();
+        reclaim(k);
         return true;
       }
       // Left behind: she sailed out of its water, or into a harbour's.
@@ -1092,7 +1105,8 @@ export default defineRules<SerpentBag, Serpent>({
           k.rise = SERPENT.low;
           k.pt = SERPENT.circle[0] - 1;
           k.phase = 'circle';
-        } else if (prep === 'won') {
+        } else if (prep === 'won' || prep === 'last') {
+          if (prep === 'last') lastIn = LAST;
           k.taken = k.of - 1;
           k.sunk = 0;
           k.out = BODY.long + BODY.hole;
@@ -1143,6 +1157,9 @@ export default defineRules<SerpentBag, Serpent>({
         may: (her, prepared) => mayHere(her, her, prepared === true),
         seen(on) {
           inView = on;
+        },
+        over() {
+          if (now?.ending) end();
         },
         prepare(what) {
           bag.prep = what;

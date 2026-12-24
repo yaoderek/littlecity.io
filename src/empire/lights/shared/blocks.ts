@@ -36,6 +36,10 @@ const SPECIAL_OF: Partial<Record<Kind, SpecialPiece>> = {
   factory: 'factory',
   sawpit: 'sawpit',
   quarry: 'quarry',
+  marketpost: 'marketpost',
+  greatmarket: 'greatmarket',
+  drydock: 'drydock',
+  seafort: 'seafort',
   boatyard: 'boatyard',
 };
 /** Specials whose pieces stack into one building (a storey on its own kind costs a block). */

@@ -43,6 +43,8 @@ const ROLES = [
   'quarry', 'sawpit', 'brickworks', 'brick-kiln', 'factory', 'monument',
   // Empire's barracks, Stage 5a (src/vocab/empire-war.vocab.ts)
   'barracks',
+  // What her harbour is given (Home 30)
+  'marketpost', 'greatmarket', 'drydock', 'seafort',
 ] as const satisfies readonly Role[];
 type Unlisted = Exclude<Role, (typeof ROLES)[number]>;
 const allListed: Unlisted extends never ? true : Unlisted = true;
@@ -250,6 +252,10 @@ const NOT_PLACED: Record<string, string> = {
   sawpit: 'Empire only (needs a Flag on the land): Grow a town never places a Flag',
   brickworks: 'Empire only (a map wider than the island)',
   'brick-kiln': 'Empire only (a map wider than the island)',
+  marketpost: 'Empire only (an empireOnly kind): her harbour is hers to build',
+  greatmarket: 'Empire only (an empireOnly kind): her harbour is hers to build',
+  drydock: 'Empire only (an empireOnly kind): her harbour is hers to build',
+  seafort: 'Empire only (an empireOnly kind): her harbour is hers to build',
   factory: 'Empire only (an empireOnly kind): Grow a town never places a Factory',
   monument: 'Empire only (an empireOnly kind): Grow a town never places a Monument',
   barracks: 'Empire only (needs a Flag on the land): Grow a town never places a Flag',

@@ -29,8 +29,8 @@ export function townGather(stage: LifeStage, ray: Ray): boolean {
 }
 
 /** (Home 06b7) A click along this ray would be a bubble's or a hand's drawn over the town (nothing is done now). */
-export function townTakes(stage: LifeStage, ray: Ray): boolean {
-  return tapsDrawn(stage, ray);
+export function townTakes(stage: LifeStage, ray: Ray, held = false): boolean {
+  return tapsDrawn(stage, ray, held);
 }
 
 /** Tells the town where the count's coin and the Blocks count are on the canvas (null: the interface is gone). */

@@ -1957,6 +1957,10 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
  * the type check fails if a new role is in neither).
  */
 export const NOT_SPECIAL: Readonly<Partial<Record<Role, string>>> = {
+  marketpost: 'set down whole from the Buildings tab (Home 30): nothing to find out',
+  greatmarket: 'set down whole from the Buildings tab (Home 30): nothing to find out',
+  drydock: 'set down whole from the Buildings tab (Home 30): nothing to find out',
+  seafort: 'set down whole from the Buildings tab (Home 30): nothing to find out',
   'cottage': 'the default house: what any house is when nothing special applies',
   'barracks': "Empire's old barracks: the squads it trained were cut (Slice 03), so it is scenery and has no entry",
   'flagstaff': "Empire's Flag: cut from the game (Slice 03b); a flag stays as towns' scenery and has no entry",

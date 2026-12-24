@@ -107,7 +107,7 @@ export const yardGrown = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yar
 export const yardTop = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yard.part === null;
 
 /** (Sea 28) What each part's step asks, in words: the slip's missing Dock, or the part grown onto the yard. */
-const YARD_ASK = { slip: 'yard.mend', shed: 'yard.grow-shed', long: 'yard.grow-long', quay: 'yard.grow-quay', loft: 'yard.grow-loft', works: 'yard.grow-works' } as const;
+const YARD_ASK = { slip: 'yard.mend', shed: 'yard.grow-house', long: 'yard.grow-dock', quay: 'yard.grow-dock', loft: 'yard.grow-house', works: 'yard.grow-house' } as const;
 /** (Sea 40) The Iron City is hers and her yard is whole but for its iron works: that is asked for. */
 export const worksAsked = (f: Facts): boolean => f.yards > 0 && f.yard?.part === 'works';
 /** (Sea 40) Her yard has its iron works and she has no ironclad yet: she is to build one. */
@@ -136,6 +136,9 @@ function yardLook(f: Facts): { ui: string } | null {
   const part = f.yard?.part;
   return !part || f.yard?.cramped || f.inHand === PART_PIECE[part] ? null : item(PART_PIECE[part]);
 }
+
+/** (Home 30) The steps that ask for a click on something of the town's: done with nothing in hand (../index.ts puts the piece away). */
+export const CLICKS_TOWN: ReadonlySet<string> = new Set(['fell', 'set-sail', 'yard-ship', 'fleet-helm', 'yard-ironclad']);
 
 export const HALF_HOUR: readonly Step[] = [
   {
@@ -304,14 +307,15 @@ export const HALF_HOUR: readonly Step[] = [
     look: yardLook,
   },
   {
-    // (Sea 28) Her yard's next part while it is under way (some of it laid), or its slip missing a Dock: this yard's
+    // (Sea 28) Her yard's next part while it is under way (some of it laid; Home 30: of itself only till the yard has grown
+    // once, for after that any shape does and the yard says so), or its slip missing a Dock: this yard's
     // squares, never a new yard's. Also what a tap on Missions' "Grow your shipyard", or the yard card's "Show me", says
     // and points at for any tier (./todo.ts, ../shipyard.ts).
     id: 'yard-next',
     chapter: 3,
     kind: 'do',
     again: true,
-    when: (f) => f.yards > 0 && !f.atHelm && !!f.yard?.part && (f.yard.part === 'slip' || f.yard.begun === true),
+    when: (f) => f.yards > 0 && !f.atHelm && !!f.yard?.part && (f.yard.part === 'slip' || (f.yard.begun === true && (f.yard.tier ?? 1) < 2)),
     text: (f) => yardSaid(f, f.yard?.part ? YARD_ASK[f.yard.part] : 'yard.grow'),
     point: yardPoint,
     look: yardLook,
@@ -349,7 +353,7 @@ export const HALF_HOUR: readonly Step[] = [
     goal: true,
     when: (f) => f.yards > 0 && f.ships > 0 && (f.seen.has('helm') || f.taught.has('fleet-helm')) && f.yard?.part === 'shed' && !f.atHelm,
     done: yardGrown,
-    text: (f) => yardSaid(f, 'yard.grow-shed'),
+    text: (f) => yardSaid(f, 'yard.grow-house'),
     point: yardPoint,
     look: yardLook,
   },

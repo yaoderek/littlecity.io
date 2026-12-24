@@ -13,6 +13,7 @@
 // sea, y in the world (the sea at SEA_Y, a quay's top at CELL_H). Owner: Home.
 
 import { CELL_H, N, S } from '@/core/grid';
+import type { WaterKind } from '@/core/whole';
 import { compose, rotationX, rotationY, scaling, translation, type Vec3 } from '@/core/mat4';
 import { drawCannon } from '@/gen/cannon/draw';
 import { drawStall } from '@/gen/stall/draw';
@@ -26,11 +27,9 @@ import { PALETTE, RAMPS } from '@/style/palette';
 import { cached } from './art';
 import { craneMesh, timberMesh } from './shipyard-pieces';
 
-/** The three (the rules' own list: src/empire/lights/home/realm.ts GREATS). */
-type GreatKind = 'dock' | 'market' | 'fort';
 
 /** Its top over the sea at each stage (tags stand over it, clicks meet it). */
-export const GREAT_TOP: Readonly<Record<GreatKind, readonly number[]>> = { market: [1, 1.6, 2.6, 4, 5.2], dock: [1, 1.8, 2, 3.2, 3.6], fort: [1, 1.6, 2.6, 4.6, 6] };
+export const GREAT_TOP: Readonly<Record<WaterKind, readonly number[]>> = { greatmarket: [1, 1.6, 2.6, 4, 5.2], drydock: [1, 1.8, 2, 3.2, 3.6], seafort: [1, 1.6, 2.6, 4.6, 6] };
 /** The dry floor of the dock, and the tops of its moles. */
 export const DOCK_FLOOR = 0.5;
 export const DOCK_WALL = CELL_H * 2;
@@ -438,10 +437,13 @@ function fort(b: MeshBuilder, stage: number): void {
   });
 }
 
-const DRAW: Readonly<Record<GreatKind, (b: MeshBuilder, stage: number) => void>> = { market, dock, fort };
+const DRAW: Readonly<Record<WaterKind, (b: MeshBuilder, stage: number) => void>> = { greatmarket: market, drydock: dock, seafort: fort };
+
+/** Draws it with `stage` of its four stages up (4: finished). */
+export const drawGreat = (b: MeshBuilder, kind: WaterKind, stage: number): void => DRAW[kind](b, stage);
 
 /** A great work as it stands with `stage` of its four stages built (1 to 4). */
-export function greatMesh(kind: GreatKind, stage: number): MeshData {
+export function greatMesh(kind: WaterKind, stage: number): MeshData {
   return cached(`great-${kind}-${stage}`, () => {
     const b = new MeshBuilder({ ink: `great-${kind}` });
     DRAW[kind](b, stage);

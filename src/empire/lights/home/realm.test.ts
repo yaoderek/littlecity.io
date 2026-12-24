@@ -1,18 +1,21 @@
 // Settlements, charters, routes and great works (Home 18, part 2; ./realm.ts), on a small sea with two islands.
 import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
+import { wholeCells, type HarbourKind } from '@/core/whole';
+import type { World } from '@/core/world';
+import { emptyWorld } from '@/world/world';
 import type { Ctx } from '../shared/context';
-import { GREATS, HOME, installRealm, readRealm, REALM_BAG, routePay, sameIsland } from './realm';
-import { CHARTER, GREAT, GREAT_STAGES, ROUTE, ROUTE_RAID } from './tuning';
+import { HOME, installRealm, readRealm, REALM_BAG, routePay, sameIsland } from './realm';
+import { CHARTER, GREAT, ROUTE, ROUTE_RAID } from './tuning';
 
 /** Her landing's island round (20, 20), another round (120, 20), sea between; `ally` a friendly town at (20, 220). */
 function make(content: Record<string, unknown> = {}) {
   const land = (x: number, z: number): boolean => Math.hypot(x - 20, z - 20) < 12 || Math.hypot(x - 120, z - 20) < 9;
   const found: { key: string; kind: string; anchor: number }[] = [];
-  const s = { content, fire: { x: 20, z: 20 }, gold: 10_000, played: 100, lost: { blocks: 0 }, ships: [] as { id: number; kind: string; state: string; route: string | null; inFleet?: boolean }[] };
+  const s = { content, chapter: 5, baseSeq: null, laid: [], owned: {} as Record<string, number>, bought: { specials: {} as Record<string, number> }, fire: { x: 20, z: 20 }, gold: 10_000, played: 100, lost: { blocks: 0 }, ships: [] as { id: number; kind: string; state: string; route: string | null; inFleet?: boolean }[] };
   const standing: Record<string, number> = { ally: 60, cold: 10 };
   const ctx = {
-    s, found, homeTownsAt: [] as { id: string; x: number; z: number }[],
+    s, found, world: emptyWorld(4) as World, homeTownsAt: [] as { id: string; x: number; z: number }[],
     ground: (x: number, z: number) => (land(x, z) ? 1 : 0),
     isWater: (x: number, z: number) => !land(x, z),
     townList: [{ id: 'ally', x: 20, z: 220 }, { id: 'cold', x: 200, z: 220 }],
@@ -33,8 +36,16 @@ function make(content: Record<string, unknown> = {}) {
     look();
   };
   const ship = (id: number, kind = 'cog'): void => void s.ships.push({ id, kind, state: 'idle', route: null });
+  /** One of her harbour's buildings set down, its first square at (x, z), or in ruins. */
+  const change = (f: (blocks: Map<number, NonNullable<ReturnType<World['blocks']['get']>>>) => void): void => {
+    const blocks = new Map(ctx.world.blocks);
+    f(blocks);
+    ctx.world = { ...ctx.world, blocks, nextSeq: ctx.world.nextSeq + 100 };
+  };
+  const set = (kind: HarbourKind, x: number, z: number): void => change((b) => wholeCells(kind, key(x, 0, z), 0)!.forEach((c, color) => b.set(c, { kind, color, rot: 0, seq: ctx.world.nextSeq + color })));
+  const spoil = (kind: HarbourKind): void => change((b) => { for (const [c, v] of b) if (v.kind === kind && v.color === 3) b.set(c, { ...v, ruin: true } as never); });
   look();
-  return { s, realm, add, ship, look, found };
+  return { s, realm, add, ship, look, found, set, spoil };
 }
 
 describe('settlements', () => {
@@ -102,8 +113,11 @@ describe('routes', () => {
     expect(t.realm.whyNot(2, HOME, 'ally')).toBe('full');
     expect(t.realm.send(2, HOME, isle)).toBe(true);
     expect(t.realm.harbours().find((h) => h.id === HOME)).toMatchObject({ routes: 2, most: 2 });
-    for (let i = 0; i < GREAT_STAGES; i++) t.realm.buildGreat('market');
+    t.set('greatmarket', 40, 22);
     expect(t.realm.harbours()[0]!.most).toBe(3);
+    // Another, and another route.
+    t.set('greatmarket', 40, 32);
+    expect(t.realm.harbours()[0]!.most).toBe(4);
     // Three from her landing, as a save from before the rule may hold.
     [t.s.ships[2]!.state, t.s.ships[2]!.route] = ['route', 'gone'];
     expect(t.realm.routes()).toHaveLength(3);
@@ -129,37 +143,35 @@ describe('routes', () => {
   });
 });
 
-describe('great works', () => {
-  test('one that has begun stands on its water, and comes back from a save in its place', () => {
+describe('her harbour', () => {
+  test('each does its work the moment it stands, and one more does as much again', () => {
     const t = make();
-    const site = { x: 40, z: 22, dx: 1 as const, dz: 0 as const };
-    expect(t.realm.stands(42, 22)).toBe(false);
-    expect(t.realm.buildGreat('market', site)).toBeNull();
-    expect(t.realm.stands(42, 22)).toBe(true);
-    expect(t.realm.stands(50, 22)).toBe(false);
-    const back = make(JSON.parse(JSON.stringify(t.s.content)) as Record<string, unknown>);
-    expect(back.realm.stands(42, 22)).toBe(true);
-    expect(back.realm.greats().find((g) => g.kind === 'market')).toMatchObject({ stage: 1, site });
-  });
-  test('one at a time, four stages, each for gold and Blocks; then it works', () => {
-    const t = make();
-    expect(t.realm.buildGreat('dock')).toBeNull();
-    expect(t.s.gold).toBe(10_000 - GREAT.dock.stage.gold);
-    expect(t.s.lost.blocks).toBe(GREAT.dock.stage.blocks);
-    expect(t.realm.buildGreat('fort')).toBe('busy');
     const slow = t.realm.shipMinutes('galleon', null);
-    for (let i = 1; i < GREAT_STAGES; i++) expect(t.realm.buildGreat('dock')).toBeNull();
-    expect(t.realm.buildGreat('dock')).toBe('done');
-    expect(t.realm.shipMinutes('galleon', null)).toBe(slow * GREAT.dock.minutes);
-    expect(t.realm.open(30, 20)).toBe(true);
-    t.s.gold = 0;
-    expect(t.realm.buildGreat('fort')).toBe('gold');
-    t.s.gold = 10_000;
-    for (let i = 0; i < GREAT_STAGES; i++) t.realm.buildGreat('fort');
-    expect([t.realm.open(30, 20), t.realm.open(20 + GREAT.fort.guards + 1, 20)]).toEqual([false, true]);
+    t.set('drydock', 40, 22);
+    expect(t.realm.shipMinutes('galleon', null)).toBeCloseTo(slow / 2);
+    t.set('drydock', 40, 36);
+    expect(t.realm.shipMinutes('galleon', null)).toBeCloseTo(slow / 3);
+    expect(t.realm.open(43, 40)).toBe(true);
+    t.set('seafort', 40, 40);
+    const [f] = t.realm.standing('seafort');
+    expect([t.realm.open(f!.x, f!.z), t.realm.open(f!.x + GREAT.seafort.guards + 1, f!.z)]).toEqual([false, true]);
+  });
+  test('taken up or in ruins it does nothing', () => {
+    const t = make();
+    t.set('drydock', 40, 22);
+    expect(t.realm.count('drydock')).toBe(1);
+    t.spoil('drydock');
+    expect(t.realm.count('drydock')).toBe(0);
+  });
+  test('on the bar once there is a use for it (her yard is there from the first: the dry dock, and the post)', () => {
+    const t = make();
+    expect(['marketpost', 'greatmarket', 'drydock', 'seafort'].map((k) => t.realm.due(k as HarbourKind))).toEqual([true, false, true, false]);
+    t.set('marketpost', 20, 20);
+    expect(t.realm.due('greatmarket')).toBe(true);
+    for (const i of [1, 2, 3]) t.ship(i);
+    expect(t.realm.due('seafort')).toBe(true);
   });
   test('a broken bag reads as nothing', () => {
-    expect(readRealm({ settled: [{ id: 3 }, null], great: { dock: 'x', fort: 99 }, from: { 1: 2 }, robbed: 'no' })).toEqual({ settled: [], from: {}, robbed: {}, great: { fort: GREAT_STAGES }, sites: {} });
-    expect(GREATS).toHaveLength(3);
+    expect(readRealm({ settled: [{ id: 3 }, null], great: { dock: 'x', fort: 99 }, from: { 1: 2 }, robbed: 'no' })).toEqual({ settled: [], from: {}, robbed: {} });
   });
 });

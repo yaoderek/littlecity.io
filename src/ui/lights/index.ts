@@ -17,6 +17,7 @@ import type { Tray } from '../tray';
 import type { Empire } from './api';
 import { plotPaysOf } from './recipes';
 import { createAwayTag, createGoldCard, type Card } from './cards';
+import { filmsSeen, playAgain } from '@/life/lights/films/films.show';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
 import { keptSquare, lightsGame, type LightsRefusal } from './gate';
@@ -64,7 +65,9 @@ import blockKinds, { WITH } from '@/life/lights/home/block-kinds/block-kinds.rul
 import { createNewBlocks } from './new-block';
 import { createMarketUi, type MarketUi } from './works/market-ui';
 import { standardAt } from '@/life/lights/home/charter/charter.show';
-import { greatAt } from '@/life/lights/home/great/great.show';
+import type { Harbourside } from '@/empire/lights/home/great-sites';
+import { greatInHand } from '@/life/lights/home/great/great.show';
+import { harboursideOf } from '@/life/lights/home/great/harbourside';
 import { fleetOf } from '@/life/lights/ships/fleet.system';
 import { REALM_ID, realmStep } from './guide/realm-todo';
 import { createCharterUi, type CharterUi } from './works/charter-ui';
@@ -89,7 +92,10 @@ import { canvasBox, shows } from '@/life/lights/boxes';
 /** A met survivor town answers a click within this many columns of its middle (its clearing is 12). */
 const TOWN_TAP = 8;
 import type { Ray as ViewRay } from '@/render/api';
-import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { CELL_H, columnIndex, inColumnBounds, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
+import { pickCell } from '../pick';
+import { boatyardsToBuild, onGround, ontoYard } from './onto-yard';
+import { CLICKS_TOWN } from './guide/half-hour';
 import type { Edit } from '@/core/world';
 
 export interface LightsHost {
@@ -202,6 +208,8 @@ export interface LightsUi {
    * the cell a click there lays the piece in (whatever stands in front of the square), or null.
    */
   placeAt?(x: number, y: number): CellKey | null;
+  /** (Home 30) A piece (or a tool) is in hand: a click on the town is its, no building's card opens. */
+  pieceHeld?(): boolean;
   /** (Sea 28) The shipyard card's "Show me": the guide's note and hand on the yard's next part, the view brought to it. */
   showYard?(): boolean;
   /** (Home 18) The ship's card on its Trade tab (the shell's: the card is made there). */
@@ -218,6 +226,8 @@ export interface LightsUi {
   canLay(edits: readonly Edit[]): boolean;
   /** (Home 19) A square nothing is laid on (./gate.ts `keptSquare`): a works laid whole keeps clear of it. */
   kept?(cell: CellKey): boolean;
+  /** (Home 30) Her harbour's water, for a building set down on it. */
+  harbour?(): Harbourside | null;
   /** An undo, a redo or an erase is done in `act`: the Blocks it gives back are on the bar's count at once. */
   givingBack<T>(act: () => T): T;
   /** (Slice 04d) A piece's size when first picked up, if not 1: Garden lays four squares (two by two), a field's patch. */
@@ -492,11 +502,10 @@ export function createLightsUi(o: {
       glide(keyX(c) + 0.5, keyZ(c) + 0.5, 3.2);
       return charter?.openTown(go.town!) ?? false;
     }
+    // (Home 30: like everything she builds, from the bar: its tab opens, the piece in hand.)
     if (go.act === 'great') {
-      const s = greatAt(view.stage, go.work!);
-      if (!s) return false;
-      glide(s.x, s.z, 2.4);
-      return great?.openWork(go.work!) ?? false;
+      tray?.select(go.work!);
+      return tray?.state.item === go.work;
     }
     const ship = fleetOf(view.stage).find((s) => s.id === go.ship);
     if (ship) glide(ship.x, ship.z, 2.8);
@@ -526,6 +535,8 @@ export function createLightsUi(o: {
       return view ? pencilEntry(view.stage, entry) : false;
     },
     due: () => empire().chapter >= 3 || (guide?.almanacDue() ?? true),
+    seen: () => (view ? filmsSeen(view.stage) : []),
+    again: (id) => void (view && playAgain(view.stage, id)),
     opened: () => {
       only(almanac);
       guide?.saw('almanac');
@@ -589,6 +600,8 @@ export function createLightsUi(o: {
     lightsTray.close();
     tray?.closePopups();
   };
+  /** (Home 30) What the guide wanted when it was last looked at. */
+  let calledFor: string | null = null;
   /** (Slice 04f) A piece (or a tool) is in hand: a click places it, it never opens a building's card. Auto is "nothing". */
   const pieceHeld = (): boolean => !!tray && !tray.state.idle && tray.state.item !== 'auto';
   /** (Home 17) The axe is on: nothing in hand (or Auto), the town in view (not the map), no town's card open. */
@@ -600,7 +613,7 @@ export function createLightsUi(o: {
     if (!view || !tray || !(tray.state.idle || !isMischiefTool(tray.state.item)) || gold.isOpen || (towns?.open ?? null) !== null) return false;
     const r = view.screenToRay?.(x, y);
     if (!r) return false;
-    if (tapTargetAt(view.stage, r)) return true;
+    if (tapTargetAt(view.stage, r, pieceHeld())) return true;
     // (A met survivor town, found as a tap finds it: where the ray meets the ground's first level.)
     const list = o.host.towns?.list;
     const dy = r.dir[1];
@@ -626,7 +639,7 @@ export function createLightsUi(o: {
         track,
       })
     : null;
-  // (Home 18) The market post: its tag by the pier, its card (./works/market-ui.ts).
+  // (Home 18) The market post: its card (./works/market-ui.ts).
   const market: MarketUi | null = view
     ? createMarketUi({
         empire,
@@ -646,7 +659,7 @@ export function createLightsUi(o: {
         track,
       })
     : null;
-  // (Home 18) The great works: their tags over the stakes on the water, their card (./works/great-ui.ts).
+  // (Home 18) The great works: what stands on her harbour's water, its card (./works/great-ui.ts).
   const great: GreatUi | null = view
     ? createGreatUi({
         empire,
@@ -657,13 +670,6 @@ export function createLightsUi(o: {
           only(almanac);
           if (phone.on) almanac.close();
         },
-        shortGold: () => count.bump(false),
-        shortBlocks: () => lightsTray.shake(),
-        paid: () => {
-          shownBlocks.catchUp(empire().blocks);
-          dirty = true;
-        },
-        track,
       })
     : null;
   // (Home 18) A settlement's charter: the tag over its undyed standard, its card (./works/charter-ui.ts).
@@ -864,7 +870,8 @@ export function createLightsUi(o: {
       const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!charter?.over(x, y)))) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
-    kept: (c) => keptSquare(empire(), o.host.guide?.fire ?? null, keyX(c), keyZ(c)),
+    kept: (c) => keptSquare(o.host.guide?.fire ?? null, keyX(c), keyZ(c)),
+    harbour: () => (view && !isMap() ? harboursideOf(view.stage, o.game.shape) : null),
     canLay(edits) {
       o.host.looked?.();
       const r = empire().allows(edits);
@@ -898,7 +905,7 @@ export function createLightsUi(o: {
       if (guide?.overFire(r.origin, r.dir, x, y)) return true;
       // (Home 17) A tree wearing the axe: a click chops it, no piece is laid there.
       if (felling?.over != null && axeOn()) return true;
-      return townTakes(o.view!.stage, r);
+      return townTakes(o.view!.stage, r, pieceHeld());
     },
     attach(t0, r, canvas) {
       tray = t0;
@@ -1010,8 +1017,19 @@ export function createLightsUi(o: {
     placeAt(x, y) {
       if (!guide || !tray || tray.state.idle || !view?.screenToRay) return null;
       const r = view.screenToRay(x, y);
-      return r ? guide.markedAt(r.origin, r.dir, tray.state.item) : null;
+      if (!r) return null;
+      const item = tray.state.item, marked = guide.markedAt(r.origin, r.dir, item);
+      if (marked !== null || (item !== 'dock' && item !== 'house')) return marked;
+      // (Home 30) On her shipyard's own pieces: built onto it, where it joins (./onto-yard.ts).
+      const terrain = o.game.shape.terrain;
+      const lay = (x: number, z: number): CellKey | null => {
+        if (!inColumnBounds(x, z)) return null;
+        const cell = onGround(item, x, z, terrain.height[columnIndex(x, z)]!);
+        return cell !== null && o.game.can({ type: 'placeBlock', cell, kind: item, color: 'auto', from: null }).ok ? cell : null;
+      };
+      return ontoYard([...empire().yards(), ...boatyardsToBuild(empire().boatyards?.() ?? [])], item, r.origin, r.dir, pickCell(r, o.game.world, terrain)?.target ?? NO_CELL, lay);
     },
+    pieceHeld,
     showYard() {
       return guide?.showYard() ?? false;
     },
@@ -1082,6 +1100,7 @@ export function createLightsUi(o: {
       towns?.frame(map);
       works?.frame({ map, free: !pieceHeld() });
       market?.frame({ map, free: !pieceHeld() });
+      if (view) greatInHand(view.stage, tray && !tray.state.idle && !map ? tray.state.item : null);
       great?.frame({ map, free: !pieceHeld() });
       charter?.frame({ map, free: !pieceHeld() });
       attack?.frame();
@@ -1101,6 +1120,13 @@ export function createLightsUi(o: {
       firelight?.frame(map);
       guide?.frame(map);
       phone.frame(map);
+      // (Home 30) As the note comes to ask for a click on something of the town's (a tree, her boat, the yard), the piece just
+      // laid goes back on the bar: with it in hand the click was one more House or Dock laid there.
+      const calls = guide?.calling() ?? null;
+      if (calls !== calledFor) {
+        calledFor = calls;
+        if (calls !== null && CLICKS_TOWN.has(calls) && pieceHeld()) tray?.setIdle(true);
+      }
       // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.
       if (guide?.calling() === 'bread-field') {
         const fresh = contentOf(empire(), blockKinds)?.unlock(['garden']) ?? [];

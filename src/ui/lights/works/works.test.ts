@@ -109,7 +109,7 @@ describe('the scenes', () => {
     scene.make({ st, state: {}, look: { x: 0, z: 0, zoom: 3 } } as unknown as Parameters<typeof scene.make>[0]);
     st.look();
     const e = st.e;
-    if (scene === marketPost) expect([e.market().offered, e.market().stands]).toEqual([true, false]);
+    if (scene === marketPost) expect([e.worksOffered().includes('marketpost'), e.market().stands]).toEqual([true, true]);
     else if (scene === brickworks || scene === sawpit || scene === quarry) {
       expect(e.producers().filter((p) => p.kind === scene.id && st.b.world.blocks.get(Number(p.key.split('@')[1]) as CellKey)?.kind === scene.id).map((p) => p.work!.level).sort()).toEqual([1, 2, 3]);
       expect(e.gold).toBeGreaterThanOrEqual(e.specials().find((s) => s.piece === scene.id)!.price);

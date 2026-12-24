@@ -213,7 +213,8 @@ export function createGuide(o: {
   let marks: { x: number; z: number; top: number; cell: CellKey; piece: string; yard?: true }[] = [];
   // (Kept while the interface is put away, so that its note leaves softly by itself: frame(). At a helm, in a
   // fight or a film nothing is said, Platform 07.)
-  // (Look 04) On a small screen what the note asks for may lie past its edge: the way there, a tap from it.
+  // (Look 04) What the note asks for may lie past the screen's edge: the way there, a tap from it. (Home 30: on a wide screen
+  // too. She leaves the helm far from home, and "Click a pale square" had none in sight.)
   let awayTo: Vec3 | null = null;
   const away = createAway(() => {
     const cam = o.camera?.pose();
@@ -683,7 +684,11 @@ export function createGuide(o: {
   const pierSeen = (run: P2[], v: PierView): boolean => {
     const height = o.game.shape.terrain.height;
     pierTop ??= columnTops(Math.round(Math.sqrt(height.length)), height, o.game.world.blocks.keys());
-    return runInSight(v, pierTop, run, lieAt(run, pierWater, (c) => o.game.world.blocks.has(c)));
+    // (Home 30) Her Docks laid along it are the run itself, and hide nothing of it: with one of them laid, the squares still to
+    // build went out for good.
+    const own = new Set(run.map((q) => `${q.x},${q.z}`)), high = pierTop;
+    const top = (x: number, z: number): number => (own.has(`${x},${z}`) ? 0 : high(x, z));
+    return runInSight(v, top, run, lieAt(run, pierWater, (c) => o.game.world.blocks.has(c)));
   };
   const pierInSight = (): boolean => {
     const cam = o.camera?.pose(), run = pierRun;
@@ -1106,7 +1111,7 @@ export function createGuide(o: {
       if (!p) continue;
       const [x, y] = o.worldToScreen(p);
       if (!(x > 20 && y > 60 && x < r0.width - 20 && y < r0.height - 20)) {
-        if (!past && touchLook()) {
+        if (!past) {
           past = { x, y };
           awayTo = p;
         }

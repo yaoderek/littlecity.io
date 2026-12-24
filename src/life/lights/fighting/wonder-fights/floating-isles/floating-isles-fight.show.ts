@@ -32,6 +32,7 @@ import wonderFights from '../wonder-fights.rules';
 import isles, { ISLE_FIGHT, offEnd, OWNER, type Glider, type Isles as Api, type IslesNow, type IslesTold } from './floating-isles.rules';
 import lines from './floating-isles.lines';
 import { chuteMesh, gliderMesh, gliderShade, surfMesh } from './gliders.meshes';
+import { stagedIsles, type Hangs } from './acting';
 import { Isles } from './move';
 import { HUNG, LIT, MIDDLE, RING } from './place';
 
@@ -64,6 +65,7 @@ interface State {
   untodo: (() => void) | null;
   unbar: (() => void) | null;
   m: number[];
+  hangs: Hangs;
 }
 const fighting = (k: Readonly<IslesNow>): boolean => k.phase !== 'asleep' && k.phase !== 'won' && k.phase !== 'rise';
 
@@ -324,7 +326,7 @@ export default defineSystem<State>({
     const st: State = {
       stage, fx: new Fx(stage), signs: new Signs(stage), waves: null, moved: new Isles(stage),
       wings: [new Pool(stage, () => gliderMesh(0), 4), new Pool(stage, () => gliderMesh(1), 4)], bombs: new Pool(stage, ballMesh, 8), chutes: new Pool(stage, chuteMesh, 4), shades: new Pool(stage, gliderShade, 6), surf: new Pool(stage, surfMesh, 6),
-      bank: new WeakMap(), jumped: [], shown: false, seen: new WeakSet(), lowSaid: false, phase: '', boss: -1, api: null, untodo: null, unbar: null, m: new Array<number>(16).fill(0),
+      bank: new WeakMap(), jumped: [], shown: false, seen: new WeakSet(), lowSaid: false, phase: '', boss: -1, api: null, untodo: null, unbar: null, hangs: { down: 0, tilt: 0, way: 0 }, m: new Array<number>(16).fill(0),
     };
     st.unbar = addFoeBar(stage, () => barOfIsles(st.api, lines.line('isles.name')));
     return st;
@@ -337,6 +339,17 @@ export default defineSystem<State>({
     st.api = api;
     st.fx.step(dt);
     if (!empire || !api) return hideAll(st);
+    // (Slice 06) Their film has them: every isle hangs as it says.
+    const film = stagedIsles(st.stage);
+    if (film) {
+      st.shown = true;
+      for (const h of HUNG) {
+        film(h.i, st.hangs);
+        st.moved.pose(h.i, st.hangs.down, st.hangs.tilt, st.hangs.way);
+      }
+      st.moved.end();
+      return;
+    }
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.isles !== api) lc.isles = api;
     const k = api.now, sea = seaOf(st.stage), her = sea?.voyage.boat ?? null;

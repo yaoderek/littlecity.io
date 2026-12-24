@@ -1,22 +1,13 @@
-// Where her great works stand (Home 18, part 2): all three on the water of her harbour, so none asks for ground her town has
-// filled. The great market and the dry dock grow out from the shore, the sea fort stands off it. Each on open water in her
-// light, on nothing built, clear of the way in and out of every pier and slip. Owner: Home. Pure.
+// Where a building fits on her harbour's water (Home 18; Home 30: she sets it down herself, so this says where it may stand
+// and which places are good). The great market and the dry dock grow out from the shore, the sea fort stands off it. Each on
+// open water in her light, on nothing built, clear of the way in and out of every pier and slip. Owner: Home. Pure.
 //
-// A site is the middle of the shore side of the footprint (a corner of columns) and the way straight out from it.
+// A site is the middle of the shore side of the footprint and the way straight out from it.
 
-import type { GreatKind } from './realm';
+import { DIR4, key, NO_CELL, inColumnBounds, keyX, keyZ, type CellKey, type Dir4 } from '@/core/grid';
+import { siteOf, siteYaw, WATER_SIZE, wholeCells, wholeFirst, type Site, type WaterKind } from '@/core/whole';
 
-export interface Site {
-  /** The footprint's shore side: its middle, on the line between two columns or in one's middle. */
-  x: number;
-  z: number;
-  /** Straight out to sea. */
-  dx: -1 | 0 | 1;
-  dz: -1 | 0 | 1;
-}
-
-/** Along the shore, and out from it (columns; the drawings': src/parts/lights/great-works.ts GREAT_SIZE). */
-export const FOOTPRINT: Readonly<Record<GreatKind, { w: number; l: number }>> = { market: { w: 7, l: 5 }, dock: { w: 5, l: 8 }, fort: { w: 7, l: 7 } };
+export { siteOf, siteYaw, type Site };
 
 /** A pier or a slip: its shore end's middle, the way out, its length and width. */
 export interface Way {
@@ -31,33 +22,23 @@ export interface Way {
 export interface Harbourside {
   water(x: number, z: number): boolean;
   land(x: number, z: number): boolean;
-  /** Nothing built there and in her light. */
+  /** Nothing built there, no hull lying there, and in her light. */
   free(x: number, z: number): boolean;
   ways: readonly Way[];
 }
 
-/** The columns a site's footprint covers, `margin` more on its three sea sides. */
-export function siteColumns(kind: GreatKind, s: Site, margin = 0): [number, number][] {
-  const { w, l } = FOOTPRINT[kind], out: [number, number][] = [];
-  const ax = Math.abs(s.dz), az = Math.abs(s.dx);
-  for (let i = -margin; i < w + margin; i++)
-    for (let k = 0; k < l + margin; k++) {
-      const a = i - w / 2 + 0.5, b = k + 0.5;
-      out.push([Math.floor(s.x + ax * a + s.dx * b), Math.floor(s.z + az * a + s.dz * b)]);
-    }
-  return out;
-}
+/** Why it does not stand there: 'water' not all on open water; 'shore' its back not on the shore; 'taken' something built or lying there, or out of her light; 'open' too near the shore (a fort); 'way' in the way of her ships. */
+export type NoSite = 'water' | 'shore' | 'taken' | 'open' | 'way';
 
-/** The turn (about Y) that lays a drawing's +Z the site's way out. */
-export const siteYaw = (s: Site): number => Math.atan2(s.dx, s.dz);
+/** Columns of open water a fort keeps between it and the shore. */
+const OFFING = 2;
+/** `side` columns clear of a pier's way on both sides, and `run` past its end. */
+const CLEAR = { side: 1, run: 6 } as const;
+/** A good place leaves her ships more. */
+const ROOMY = { side: 4, run: 14 } as const;
 
-/** How far a fort stands off the shore. */
-const OFFING = { near: 3, far: 14 } as const;
-/** `side` clear of a pier's way and `run` past its end, from the roomiest to what a crowded harbour gives. */
-const PASSES: readonly (readonly [number, number])[] = [[6, 16], [4.5, 16], [3, 16], [3, 9], [2, 5]];
-
-/** Is a column in the way in or out of a pier (`run` past its end out to sea, `side` columns clear of it on both sides)? */
-function inWay(ways: readonly Way[], x: number, z: number, side: number, run: number): boolean {
+/** Is a column in the way in or out of a pier? */
+function inWay(ways: readonly Way[], x: number, z: number, { side, run }: { side: number; run: number }): boolean {
   for (const p of ways) {
     const rx = x + 0.5 - p.x, rz = z + 0.5 - p.z;
     const u = rx * p.dx + rz * p.dz, v = Math.abs(rx * p.dz - rz * p.dx);
@@ -66,52 +47,92 @@ function inWay(ways: readonly Way[], x: number, z: number, side: number, run: nu
   return false;
 }
 
-/** The best site for `kind` near (at.x, at.z), clear of the columns `taken` (the other great works'); null: no room. */
-export function findSite(kind: GreatKind, h: Harbourside, at: { x: number; z: number }, taken: ReadonlySet<string> = new Set(), reach = 30): Site | null {
-  const { w, l } = FOOTPRINT[kind];
-  const cx = Math.floor(at.x), cz = Math.floor(at.z);
-  const ok = (s: Site, side: number, run: number): boolean => {
-    for (const [x, z] of siteColumns(kind, s)) if (!h.water(x, z) || !h.free(x, z) || taken.has(`${x},${z}`) || inWay(h.ways, x, z, side, run)) return false;
-    // Open water round it, so it never closes a cove and a hull passes.
-    for (const [x, z] of siteColumns(kind, s, 2)) if (taken.has(`${x},${z}`) || (!h.water(x, z) && kind === 'fort')) return false;
-    return true;
-  };
-  // (A pier's own way is kept widest; a crowded harbour gives a little.)
-  for (const [side, run] of PASSES) {
-    let best: Site | null = null, bd = Infinity;
-    for (let z = cz - reach; z <= cz + reach; z++)
-      for (let x = cx - reach; x <= cx + reach; x++)
-        for (const [dx, dz] of [[0, 1], [1, 0], [0, -1], [-1, 0]] as const) {
-          // The middle column of the shore side, its inner edge's middle.
-          const s: Site = { x: x + 0.5 - dx * 0.5, z: z + 0.5 - dz * 0.5, dx, dz };
-          const mx = s.x + (dx * l) / 2, mz = s.z + (dz * l) / 2;
-          let d = Math.hypot(mx - at.x, mz - at.z);
-          if (d >= bd || !h.water(x, z)) continue;
-          if (kind === 'fort') {
-            // Off the shore, facing out: land behind its gate within the offing, none nearer.
-            let off = 0;
-            while (off <= OFFING.far && !h.land(x - dx * (off + 1), z - dz * (off + 1))) off++;
-            if (off < OFFING.near || off > OFFING.far) continue;
-            d += Math.abs(off - 6) * 0.6;
-          } else {
-            // Its shore side on the shore: land behind most of it.
-            const ax = Math.abs(dz), az = Math.abs(dx), half = (w - 1) / 2;
-            let on = 0;
-            for (let i = -half; i <= half; i++) if (h.land(x + ax * i - dx, z + az * i - dz)) on++;
-            if (on < Math.ceil(w * 0.55) || !h.land(x - dx, z - dz)) continue;
-            d += (w - on) * 1.5;
-          }
-          if (d < bd && ok(s, side, run)) [bd, best] = [d, s];
-        }
-    if (best) return best;
+/** Whether these squares do for it; null: they do. */
+export function judge(kind: WaterKind, cells: readonly CellKey[], rot: Dir4, h: Harbourside, clear: { side: number; run: number } = CLEAR): NoSite | null {
+  const { w } = WATER_SIZE[kind], [dx, dz] = DIR4[rot]!;
+  for (const c of cells) if (!h.water(keyX(c), keyZ(c))) return 'water';
+  if (kind === 'seafort') {
+    for (const c of cells) for (let i = -OFFING; i <= OFFING; i++) for (const [x, z] of [[keyX(c) + i, keyZ(c)], [keyX(c), keyZ(c) + i]] as const) if (h.land(x, z)) return 'open';
+  } else {
+    let on = 0;
+    for (let i = 0; i < w; i++) if (h.land(keyX(cells[i]!) - dx, keyZ(cells[i]!) - dz)) on++;
+    if (on < Math.ceil(w * 0.55)) return 'shore';
   }
+  for (const c of cells) if (!h.free(keyX(c), keyZ(c))) return 'taken';
+  for (const c of cells) if (inWay(h.ways, keyX(c), keyZ(c), clear)) return 'way';
   return null;
 }
 
-const DIRS: readonly (readonly [number, number])[] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
-/** A site from a save, or null where it is broken. */
-export function readSite(v: unknown): Site | null {
+export interface Fit {
+  cells: CellKey[];
+  rot: Dir4;
+  no: NoSite | null;
+}
+/** How near a miss each reason is: the one said is of the place that came nearest to doing. */
+const NEAR: Readonly<Record<NoSite, number>> = { water: 0, shore: 1, open: 1, taken: 2, way: 3 };
+
+/**
+ * Where it stands with the pointer at column (px, pz): the place that does whose middle is nearest the pointer, within
+ * `reach` columns; else the one under the pointer, with why not. `turn`: the way she turned it.
+ */
+export function fitAt(kind: WaterKind, px: number, pz: number, h: Harbourside, turn: Dir4 | null = null, reach = 5): Fit | null {
+  const { w, l } = WATER_SIZE[kind], tries: { first: CellKey; rot: Dir4; d: number }[] = [];
+  const cx = px + 0.5, cz = pz + 0.5, far = Math.ceil(reach + Math.max(w, l) / 2) + 1;
+  for (const rot of turn === null ? ([2, 1, 0, 3] as const) : [turn])
+    for (let z = pz - far; z <= pz + far; z++)
+      for (let x = px - far; x <= px + far; x++) {
+        if (!inColumnBounds(x, z)) continue;
+        const first = key(x, 0, z), s = siteOf(kind, first, rot);
+        const d = Math.hypot(s.x + (s.dx * l) / 2 - cx, s.z + (s.dz * l) / 2 - cz);
+        if (d <= reach) tries.push({ first, rot, d });
+      }
+  tries.sort((a, b) => a.d - b.d);
+  let miss: Fit | null = null;
+  for (const t of tries) {
+    const cells = wholeCells(kind, t.first, t.rot);
+    if (!cells) continue;
+    const no = judge(kind, cells, t.rot, h);
+    if (no === null) return { cells, rot: t.rot, no };
+    // (The nearest four ways it could stand say why; the rest only look for one that does.)
+    if (t.d <= 1 && (!miss || NEAR[no] > NEAR[miss.no!])) miss = { cells, rot: t.rot, no };
+  }
+  return miss;
+}
+
+/** The best places near `at`, up to `most`, apart from one another: shown softly while it is in hand. */
+export function goodSites(kind: WaterKind, h: Harbourside, at: { x: number; z: number }, most = 2, reach = 30): Site[] {
+  const { l } = WATER_SIZE[kind], out: Site[] = [], tries: { first: CellKey; rot: Dir4; s: Site; d: number }[] = [];
+  const cx = Math.floor(at.x), cz = Math.floor(at.z);
+  for (let z = cz - reach; z <= cz + reach; z++)
+    for (let x = cx - reach; x <= cx + reach; x++) {
+      if (!inColumnBounds(x, z) || !h.water(x, z)) continue;
+      for (const rot of [2, 1, 0, 3] as const) {
+        const first = key(x, 0, z), s = siteOf(kind, first, rot);
+        tries.push({ first, rot, s, d: Math.hypot(s.x + (s.dx * l) / 2 - at.x, s.z + (s.dz * l) / 2 - at.z) });
+      }
+    }
+  tries.sort((a, b) => a.d - b.d);
+  for (const clear of [ROOMY, CLEAR]) {
+    for (const t of tries) {
+      if (out.length >= most) return out;
+      if (out.some((o) => Math.hypot(o.x - t.s.x, o.z - t.s.z) < 14)) continue;
+      const cells = wholeCells(kind, t.first, t.rot);
+      if (cells && judge(kind, cells, t.rot, h, clear) === null) out.push(t.s);
+    }
+    if (out.length) return out;
+  }
+  return out;
+}
+
+const DIRS: readonly (readonly [number, number])[] = DIR4;
+/** (Home 30) A site as saves before kept it, as its first square and way; null where it is broken. */
+export function readSite(kind: WaterKind, v: unknown): { first: CellKey; rot: Dir4 } | null {
   const o = v as Partial<Site> | null;
-  if (!o || typeof o !== 'object' || !Number.isFinite(o.x) || !Number.isFinite(o.z) || !DIRS.some(([a, b]) => a === o.dx && b === o.dz)) return null;
-  return { x: o.x!, z: o.z!, dx: o.dx!, dz: o.dz! };
+  if (!o || typeof o !== 'object' || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return null;
+  const rot = DIRS.findIndex(([a, b]) => a === o.dx && b === o.dz) as Dir4 | -1;
+  if (rot < 0) return null;
+  // (The middle square of its shore side, and from it back to the first.)
+  const mid = key(Math.floor(o.x! + o.dx! * 0.5), 0, Math.floor(o.z! + o.dz! * 0.5));
+  const first = wholeFirst(kind, mid, (WATER_SIZE[kind].w - 1) / 2, rot as Dir4);
+  return first === NO_CELL ? null : { first, rot: rot as Dir4 };
 }

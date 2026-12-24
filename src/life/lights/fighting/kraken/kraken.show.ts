@@ -33,6 +33,7 @@ import { clamp01, easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { addFoeBar } from '../bar/bar';
 import { barOfKraken, krakenBar } from './kraken.bar';
+import { stagedKraken } from './acting';
 import { claimFlesh, type FleshHit } from './flesh';
 import lines from './kraken.lines';
 import { Body, type Doings } from './kraken.body';
@@ -558,6 +559,20 @@ export default defineSystem<State>({
     }
     // The Missions row while it is up (the logbook's hook).
     st.untodo ??= addTodos(st.stage, () => (kr.now && kr.now.ending === null ? [{ id: 'kraken', text: lines.line('kraken.mission'), picture: 'cannon', at: { x: kr.now.head.x, z: kr.now.head.z }, hint: lines.line('kraken.hint') }] : []));
+    // (Slice 06) Its film shows it: the kraken it is told of, and nothing said or aimed at till that is over.
+    const film = stagedKraken(st.stage);
+    if (film) {
+      st.hidden = false;
+      if (st.hand) st.hand.root.hidden = true;
+      hideSpear(st);
+      st.signs.draw(null);
+      claimFlesh(st.stage, null);
+      drawInked(st, false);
+      st.body.step(film.k, film.her, signals.time.seconds, film.dt, film.act);
+      film.made = st.body.whole;
+      if (film.churns) drawChurn(st, film.k, film.her, film.dt);
+      return;
+    }
     const k = kr.now;
     sayTold(st, kr, k);
     const voyage = seaOf(st.stage)?.voyage;

@@ -66,30 +66,32 @@ test('a click on a pale square of its next part is not the yard\'s: it builds th
   expect(onNextPart(house, r.o, r.d)).toBe(true);
 });
 
-test('the town\'s taps: the yard is taken with a piece in hand, the hand shows over it and no piece is previewed there; a building card is not', () => {
+test("the town's taps: the yard's card opens with an empty hand, the hand shows over it then; with a piece in hand the click and the preview are the piece's", () => {
   const stage = {} as LifeStage;
   const y = yard();
   let opened = 0, card = 0;
   addTapTargets(stage, () => [
-    { hit: (o, d) => yardHit(y, o, d), act: () => void opened++, always: true },
+    { hit: (o, d) => yardHit(y, o, d), act: () => void opened++, card: true, shows: true },
     // Another building's card (Slice 04f): never with a piece in hand.
     { hit: (o, d) => (Math.abs(o.x + d.x * 40 - 30.5) < 0.5 && Math.abs(o.z + d.z * 40 - 30.5) < 0.5 ? 39 : null), act: () => void card++, card: true },
   ]);
   const ray = (x: number, z: number) => ({ origin: [x, 40, z] as const, dir: [0, -1, 0] as const });
-  expect(tapAt(stage, ray(10.5, 20.5), { held: true })).toBe(true);
-  expect(opened).toBe(1);
+  expect(tapAt(stage, ray(10.5, 20.5), { held: true })).toBe(false);
+  expect(opened).toBe(0);
   expect(tapAt(stage, ray(7.5, 21.5), { held: false })).toBe(true);
-  expect(opened).toBe(2);
+  expect(opened).toBe(1);
   // On the next part's square, and beside the yard: the builder's.
   expect(tapAt(stage, ray(12.5, 21.5), { held: true })).toBe(false);
   expect(tapAt(stage, ray(10.5, 23.5), { held: true })).toBe(false);
-  expect(opened).toBe(2);
+  expect(opened).toBe(1);
   // The other card: not with a piece in hand.
   expect(tapAt(stage, ray(30.5, 30.5), { held: true })).toBe(false);
   expect(card).toBe(0);
   // The hand and no preview over the yard; nothing over the next part's square.
   expect(tapTargetAt(stage, ray(11.5, 20.5))).not.toBeNull();
   expect(tapsDrawn(stage, ray(11.5, 20.5))).toBe(true);
+  expect(tapTargetAt(stage, ray(11.5, 20.5), true)).toBeNull();
+  expect(tapsDrawn(stage, ray(11.5, 20.5), true)).toBe(false);
   expect(tapsDrawn(stage, ray(12.5, 20.5))).toBe(false);
 });
 

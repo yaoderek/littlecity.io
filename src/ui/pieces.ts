@@ -7,7 +7,7 @@
 // to give it a picture, add an icon of the same id in ./icons.ts. Without
 // either it lands in the Build drawer with a plain box icon.
 
-import { isWhole } from '@/core/whole';
+import { HARBOUR_KINDS, isWhole, type HarbourKind } from '@/core/whole';
 import { ALL_KINDS, EMPIRE_KINDS, FLOOR_KINDS, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
 import { t } from '@/i18n';
 
@@ -17,8 +17,8 @@ export type MischiefToolId = 'torch' | 'bomb' | 'nuke' | 'raid' | 'mallet' | 'ha
 export type ToolId = 'change' | 'paint' | 'erase' | MischiefToolId;
 /** Shaping the land (design section 6): the Land group at the start of the Nature drawer. */
 export type LandId = 'raise' | 'dig' | 'level';
-/** (Home 18) Empire's block works, and (Sea 43) the Boatyard, each laid whole by one click (./lights/works/stamp.ts). */
-export type WorkItemId = 'sawpit' | 'quarry' | 'brickworks' | 'factory' | 'boatyard';
+/** (Home 18) Empire's block works, and (Sea 43) the Boatyard, each laid whole by one click (./lights/works/stamp.ts); (Home 30) and what her harbour is given. */
+export type WorkItemId = 'sawpit' | 'quarry' | 'brickworks' | 'factory' | 'boatyard' | HarbourKind;
 export type ItemId = PieceId | ToolId | LandId | WorkItemId;
 /** `buildings`: Empire only (Home 20): whole things bought with gold. There `build` is named Blocks and holds the Ground pieces too. */
 export type DrawerId = 'build' | 'buildings' | 'ground' | 'nature' | 'tools' | 'mischief';
@@ -26,7 +26,7 @@ export type DrawerId = 'build' | 'buildings' | 'ground' | 'nature' | 'tools' | '
 export const TOOL_IDS: readonly ToolId[] = ['change', 'paint', 'erase'];
 export const MISCHIEF_TOOL_IDS: readonly MischiefToolId[] = ['torch', 'bomb', 'nuke', 'raid', 'mallet', 'hand', 'ufo', 'mend'];
 export const LAND_IDS: readonly LandId[] = ['raise', 'dig', 'level'];
-export const WORK_IDS: readonly WorkItemId[] = ['sawpit', 'quarry', 'brickworks', 'factory', 'boatyard'];
+export const WORK_IDS: readonly WorkItemId[] = ['sawpit', 'quarry', 'brickworks', 'factory', 'boatyard', ...HARBOUR_KINDS];
 
 export interface TrayItem {
   id: ItemId;
@@ -120,6 +120,10 @@ const workInfo = (): Record<WorkItemId, { label: string; hint: string }> => ({
   quarry: { label: t('Quarry'), hint: t('Quarry') },
   brickworks: { label: t('Brickworks'), hint: t('Brickworks') },
   factory: { label: t('Factory'), hint: t('Factory') },
+  marketpost: { label: t('Market post'), hint: t('Market post') },
+  greatmarket: { label: t('Great market'), hint: t('Great market') },
+  drydock: { label: t('Dry dock'), hint: t('Dry dock') },
+  seafort: { label: t('Sea fort'), hint: t('Sea fort') },
   boatyard: { label: t('Boatyard'), hint: t('Boatyard') },
 });
 

@@ -20,6 +20,7 @@ import { clamp01, easeIn, easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { collarMesh } from '../serpent/serpent.meshes';
 import { rayOnSpine, spine, wrap, writhe, writheOf, type Spine, type Writhe } from './arm';
+import type { Acting } from './acting';
 import type { FleshHit } from './flesh';
 import { along, chain, CUTS, cutOff, fall, follow, girth, knock, LIMB, loose, onWater, pin, settle, Skin, type Chain, type Loose, type Pull } from './limb';
 import { eyeMesh, EYES, headMesh, HIP, JAW, jawMesh, lidMesh, MANTLE, pieceMesh, rawMesh, ROOT, rootGirth, rootMesh, sack, sackMesh, shadeMesh, underMesh, woundMesh, type Look } from './kraken.meshes';
@@ -189,6 +190,7 @@ export class Body {
   private readonly lid = new Sprung(0.7);
   private readonly gazeX = new Sprung(0);
   private readonly gazeY = new Sprung(0);
+  private readonly look = new Float64Array(2);
   private vx = 0;
   private vz = 0;
   private lx = 0;
@@ -201,6 +203,10 @@ export class Body {
   private frame = 0;
   private hidden = true;
   private slapping: Limb | null = null;
+  /** (Slice 06) A film's: what its head does, and the arm that lies over a ship (./acting.ts). */
+  private act: Acting | null = null;
+  /** Everything it is now has been made. */
+  whole = false;
   /** Its head's frame, where it is drawn, its size as drawn. */
   readonly m: number[] = new Array<number>(16).fill(0);
   x = 0;
@@ -229,7 +235,7 @@ export class Body {
   }
   /** Its meshes for what it is now, those of what shows first. */
   private prepare(k: KrakenNow): void {
-    this.budget = MAKE;
+    this.budget = this.act?.hurry ? MAKE * 4 : MAKE;
     const angry = k.angry !== null || (k.turning !== null && k.t - k.turning > 1);
     const hl: Look = { hurt: levelOf(k.head.taken, k.head.of), angry }, hk = hl.hurt + (angry ? 10 : 0);
     this.make(this.head[0]!, hk, () => headMesh(hl));
@@ -251,6 +257,7 @@ export class Body {
       for (let o = v.sore > P / 2 ? 0 : P - 1; this.budget > 0 && o >= 0 && o < P; o += v.sore > P / 2 ? 1 : -1) this.make(v.pieces[o]!, look, () => pieceMesh(a.i, o, l));
     }
     for (let i = 0; i < ROOTS && this.budget > 0; i++) for (let o = 0; o < ROOT.pieces; o++) this.make(this.limbs[i]!.root[o]!, angry ? 10 : 0, () => rootMesh(i, o, { hurt: 0, angry }));
+    this.whole = this.budget > 0;
   }
 
   /** A new kraken: everything whole, at rest. */
@@ -310,7 +317,8 @@ export class Body {
   }
 
   /** Draws it as its rules say it is now, `dt` on from the last. */
-  step(k: KrakenNow, her: Readonly<{ x: number; z: number }>, t: number, dt: number): void {
+  step(k: KrakenNow, her: Readonly<{ x: number; z: number }>, t: number, dt: number, act: Acting | null = null): void {
+    this.act = act;
     if (this.n !== k.n) this.begin(k);
     this.hidden = false;
     this.frame++;
@@ -537,6 +545,10 @@ export class Body {
     v.shown = true;
     follow(v.c, v.pose, len, pull, dt);
     if (v.held > 0.01) pin(v.c, v.wrapped, easeInOut(v.held));
+    if (this.act?.arm === a.i) {
+      this.act.lay(v.wrapped, len);
+      pin(v.c, v.wrapped, 1);
+    }
     if (flat > 0) onWater(v.c, SEA_Y, r, 3, flat);
     // The shock of a ball, a wave along it.
     if (a.taken > v.taken) this.struck(v, a, k);
@@ -927,6 +939,11 @@ export class Body {
         lid = 0.4;
         break;
     }
+    const act = this.act?.head;
+    if (act) {
+      ({ up, lean, roll, open, swell, lid, rate, damp, shade } = act);
+      shown = true;
+    }
     const y = this.up.to(up, rate, damp, dt) * z + 0.09 * z * Math.sin(t * 1.25 + k.n);
     this.lean.to(lean, rate, damp, dt);
     this.roll.to(roll, 5, 0.6, dt);
@@ -1031,13 +1048,21 @@ export class Body {
     // Where she lies, from its head: how far round, how far down (a little over her, where she who looks is).
     const dx = her.x - h.x, dz = her.z - h.z, off = wrapA(Math.atan2(dx, dz) - h.yaw);
     const down = Math.atan2(2.6 - this.y - EYES.y * this.scale, Math.hypot(dx, dz) || 1) - this.lean.x;
-    const dying = h.phase === 'sink';
-    const gx = this.gazeX.to(dying ? 0.5 * Math.sin(t * 7) : Math.max(-0.62, Math.min(0.62, off)), 15, 0.75, dt);
-    const gy = this.gazeY.to(dying ? 0.5 : Math.max(-0.55, Math.min(0.5, down)), 13, 0.75, dt);
+    const act = this.act?.head, dying = h.phase === 'sink' && !act;
+    if (act) {
+      // (A film's: at what it is told to look at, by as much as it means to; else away and up under its lids.)
+      const ax = act.at[0] - h.x, az = act.at[2] - h.z, g = act.gaze;
+      const turn = wrapA(Math.atan2(ax, az) - h.yaw), fall = Math.atan2(act.at[1] - this.y - EYES.y * this.scale, Math.hypot(ax, az) || 1);
+      this.look[0] = Math.max(-0.7, Math.min(0.7, turn)) * g + act.away * (1 - g);
+      this.look[1] = Math.max(-0.5, Math.min(0.55, -fall - this.lean.x * 0.5)) * g - 0.3 * (1 - g);
+      this.blinkIn = 9;
+    }
+    const gx = this.gazeX.to(act ? this.look[0]! : dying ? 0.5 * Math.sin(t * 7) : Math.max(-0.62, Math.min(0.62, off)), act ? 5 : 15, act ? 1 : 0.75, dt);
+    const gy = this.gazeY.to(act ? this.look[1]! : dying ? 0.5 : Math.max(-0.55, Math.min(0.5, down)), act ? 5 : 13, act ? 1 : 0.75, dt);
     this.blinkIn -= dt;
     if (this.blinkIn < -0.15) this.blinkIn = 2.2 + hash(k.n, Math.floor(t)) * 3.6;
-    const o = this.lid.to(this.blinkIn < 0 && !dying ? -0.35 : lid, this.blinkIn < 0 ? 34 : 15, 0.8, dt);
-    const glare = (k.angry !== null ? 0.44 : 0.27) * (1 - clamp01((o - 0.8) * 4));
+    const o = this.lid.to(this.blinkIn < 0 && !dying ? -0.35 : lid, this.blinkIn < 0 ? 34 : act ? 7 : 15, 0.8, dt);
+    const glare = act ? act.glare : (k.angry !== null ? 0.44 : 0.27) * (1 - clamp01((o - 0.8) * 4));
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? -1 : 1, X = s * EYES.x;
       this.eyes[i]!.at(mulInto(this.m2, m, fly(X, EYES.y, EYES.z, s * 0.16 + gx, 0.3 + gy, 0, 1, this.m1)));

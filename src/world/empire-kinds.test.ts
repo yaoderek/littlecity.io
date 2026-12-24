@@ -22,8 +22,8 @@ const can = (w: World, kind: PlacedKind, x: number, y: number, z: number): boole
 describe('the kind table', () => {
   test('Free build’s kinds are the fourteen they always were, in the same order', () => {
     expect(ALL_KINDS).toEqual(['house', 'tower', 'lighthouse', 'arch', 'dock', 'marble', 'pillar', 'stairs', 'windmill', 'tree', 'fountain', 'stall', 'fence', 'wall']);
-    expect(EMPIRE_KINDS).toEqual(['cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'boatyard']);
-    expect(EVERY_KIND).toEqual([...ALL_KINDS, 'cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'boatyard']);
+    expect(EMPIRE_KINDS).toEqual(['cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard']);
+    expect(EVERY_KIND).toEqual([...ALL_KINDS, 'cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard']);
     for (const k of ALL_KINDS) expect(KINDS[k].empireOnly, k).toBe(false);
     for (const k of EMPIRE_KINDS) expect(isEmpireKind(k)).toBe(true);
     expect(isEmpireKind('auto')).toBe(false);

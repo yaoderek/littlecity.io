@@ -238,6 +238,9 @@ export const KRAKEN = {
   size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45, ironclad: 1.55, ...ofGifts(() => 1.35), explorer: 1.1, steamer: 1.2, salvager: 1.1 } as Record<string, number>,
 } as const;
 
+/** (Slice 06) Seconds a prepared kraken at its last hit has left. */
+const LAST = 3.2;
+
 export type ArmPhase = 'wait' | 'rise' | 'up' | 'rear' | 'slam' | 'lie' | 'lift' | 'coil' | 'sweep' | 'reach' | 'lash' | 'hold' | 'dive' | 'under' | 'beaten' | 'gone';
 export type HeadPhase = 'burst' | 'lurk' | 'dive' | 'under' | 'surface' | 'duck' | 'spit' | 'gather' | 'lunge' | 'after' | 'rise' | 'up' | 'sink' | 'away' | 'gone';
 export type Attack = 'slam' | 'sweep' | 'grab' | 'ink' | 'lunge';
@@ -351,7 +354,7 @@ interface KrakenBag {
   /** When the last ended (seconds of play), or null: never met. */
   last: number | null;
   /** A prepared scene's: the next dealt is at its last moment ('won'), with its arms severed and its head up ('head'), or holding a ship of her fleet ('grab'). */
-  prep?: 'won' | 'head' | 'grab' | 'shore' | 'half' | 'turn';
+  prep?: 'won' | 'head' | 'grab' | 'shore' | 'half' | 'turn' | 'last';
   /** (Fighting 23) Seconds of play her fleet first grew strong enough to draw a kraken (null: not yet). */
   since: number | null;
   /** (Fighting 23) She was told bigger fleets draw krakens; she was told of the spear (a kraken rose with none aboard). */
@@ -397,6 +400,10 @@ export interface Kraken {
   readonly canSpear: boolean;
   /** (Fighting 23) Throws one: false if she may not (`canSpear`). */
   throwSpear(): boolean;
+  /** (Slice 06) Its end has been shown (its film): one that is ending is gone at once, its hoard afloat. */
+  over(): void;
+  /** (Slice 06) A prepared scene: the next kraken dealt is beaten a few seconds after its arms are up. */
+  prepareLast(): void;
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -496,7 +503,7 @@ export default defineRules<KrakenBag, Kraken>({
       met: whole(o.met),
       won: whole(o.won),
       last: typeof o.last === 'number' && Number.isFinite(o.last) ? o.last : null,
-      ...(o.prep === 'won' || o.prep === 'head' || o.prep === 'grab' || o.prep === 'shore' || o.prep === 'half' || o.prep === 'turn' ? { prep: o.prep } : {}),
+      ...(o.prep === 'won' || o.prep === 'head' || o.prep === 'grab' || o.prep === 'shore' || o.prep === 'half' || o.prep === 'turn' || o.prep === 'last' ? { prep: o.prep } : {}),
       since: typeof o.since === 'number' && Number.isFinite(o.since) ? o.since : null,
       warned: o.warned === true,
       spearTold: o.spearTold === true,
@@ -515,6 +522,8 @@ export default defineRules<KrakenBag, Kraken>({
     const NO_SET = { x: 0, z: 0 };
     /** Seconds of the fight the next attack falls due. */
     let nextBlow = Infinity;
+    /** (Slice 06) A prepared scene's last hit, in so many seconds (Infinity: none). */
+    let lastIn = Infinity;
     /** The ships of hers that fought it (their crafts, by key). */
     const fought = new Map<string, { craft: FoeCraft; key: string }>();
     const foot = { dir: 0, long: 0 };
@@ -1301,6 +1310,11 @@ export default defineRules<KrakenBag, Kraken>({
           break;
       }
 
+      if ((lastIn -= dt) <= 0) {
+        lastIn = Infinity;
+        hurtHead(k, k.head.of, true);
+        return true;
+      }
       // ── an attack, now and then (none while her ship at the helm goes down) ──
       if (k.attack && !busy(k)) k.attack = null;
       const down = goneOf(ctx, herCraft(her));
@@ -1496,6 +1510,12 @@ export default defineRules<KrakenBag, Kraken>({
           k.angry = 0;
           k.head.taken = 2 * k.severs;
           hurtShip(ctx, herCraft(her), 1);
+        } else if (prep === 'last') {
+          // (A prepared scene, Slice 06: angry, two arms left, its head at its last hit; beaten LAST seconds on if she has not shot it.)
+          for (const a of k.arms) if (a.fresh || a.i >= 2) [a.taken, a.phase, a.pt] = [k.armOf, 'gone', 0];
+          k.head.taken = k.head.of - 1;
+          k.angry = 0;
+          lastIn = LAST;
         } else if (prep === 'turn') {
           // (A prepared scene, Fighting 28: it has had half of what it can take.)
           k.arms[0]!.taken = k.armOf;
@@ -1634,6 +1654,12 @@ export default defineRules<KrakenBag, Kraken>({
           return canSpear();
         },
         throwSpear,
+        over() {
+          if (now?.ending) end();
+        },
+        prepareLast() {
+          bag.prep = 'last';
+        },
       },
     };
   },

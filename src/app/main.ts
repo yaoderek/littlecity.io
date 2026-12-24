@@ -649,7 +649,7 @@ function syncJobs(): void {
   dockUi = lightsUi
     ? L!.createDockUi({
         empire: () => run.empire,
-        source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false, hovered: () => ships?.hovered() ?? null, towns: boot.plan.towns ?? [] },
+        source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false, hovered: () => ships?.hovered() ?? null, gun: () => ships?.firstGun() ?? null, towns: boot.plan.towns ?? [] },
         worldToScreen: (p) => L!.seenOnScreen(view as never, p as [number, number, number]),
         say: (line, x, y) => toast.refuse(line, x, y),
         shortGold: () => lightsUi.count.bump(false),
@@ -688,6 +688,7 @@ function syncJobs(): void {
         dockUi?.openShip(ship, at);
       }),
     busy: () => hud.hidden === true || jobs?.frame.active != null,
+    held: () => ui?.lights?.pieceHeld?.() ?? false,
     // (The visiting trader's cog parts the cloud too, from her first call: the Towns owner's drawing of her.)
     trader: () => {
       const b = L!.townsLife(view.stage)?.boat;
@@ -1668,24 +1669,26 @@ function frame(now: number): void {
     }
   }
   census('cameras');
-  lightsRun?.frame(real * speed);
+  // (Slice 06) A film holds the world: its rules, the sea and every ship stand still, and what it shows plays (src/life/lights/films).
+  const filmed = lightsRun !== null && L!.filmHolds(), lived = filmed ? 0 : real;
+  lightsRun?.frame(lived * speed);
   census('rules');
   // Platform 10: never short. Every price was paid above; gold and Blocks are topped back up through the rules.
   if (debugOn?.neverShort && lightsRun) keepTopped(lightsRun.empire);
   // Jobs owner (Stage 1, marked): a job, the hand buttons and the felled trees, before life.
-  jobs?.step(dt, real);
+  jobs?.step(filmed ? 0 : dt, lived);
   census('jobs');
   // Voyage owner (Stage 2, marked): the boat sails on real time (the town's clock may be held).
-  sea?.frame(Math.min(0.1, real));
+  sea?.frame(Math.min(0.1, lived));
   census('sea');
   // Towns owner (Stage 3, marked): the towns met, the trader's boat by the rules' word.
-  towns?.frame(Math.min(0.1, real));
+  towns?.frame(Math.min(0.1, lived));
   census('towns');
   // Nations (Stage 5a, marked): noticing, the moment, their assaults under way.
-  nations?.frame(Math.min(0.1, real));
+  nations?.frame(Math.min(0.1, lived));
   census('nations');
   // Ships owner (Stage 4, marked): the yards' orders, the ships afloat, the map's routes; the card follows.
-  ships?.frame(Math.min(0.1, real));
+  ships?.frame(Math.min(0.1, lived));
   census('ships');
   shipyardUi?.frame(ships?.onMap ?? false);
   dockUi?.frame(ships?.onMap ?? false, !!lightsRun && L!.atHelm());

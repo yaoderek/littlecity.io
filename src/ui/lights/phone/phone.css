@@ -88,9 +88,9 @@
 .lc-touch.lc-guide-says .lc-pencil-pic, .lc-touch .lc-guide-says .lc-pencil-pic { display: none; }
 
 /* The way to what is past the edge (./away.ts). */
-.lc-phone-away { display: none; }
-.lc-touch .lc-phone-away:not([hidden]) { position: absolute; left: 0; top: 0; z-index: 2; display: grid; place-items: center; width: 48px; height: 48px; border: 1.8px solid var(--lc-ink); border-radius: 50%; background: #ffe7a3; box-shadow: 1.5px 2.5px 0 var(--lc-shadow); pointer-events: auto; }
-.lc-touch .lc-phone-away .lc-btn-icon { width: 30px; height: 30px; }
+.lc-phone-away[hidden] { display: none; }
+.lc-phone-away:not([hidden]) { position: absolute; left: 0; top: 0; z-index: 2; display: grid; place-items: center; width: 48px; height: 48px; border: 1.8px solid var(--lc-ink); border-radius: 50%; background: #ffe7a3; box-shadow: 1.5px 2.5px 0 var(--lc-shadow); pointer-events: auto; }
+.lc-phone-away .lc-btn-icon { width: 30px; height: 30px; }
 /* A tag over the squares to fill steps back and lets the tap through. */
 .lc-touch.lc-guide-marks .lc-sea-bubble { opacity: 0.35; pointer-events: none; }
 

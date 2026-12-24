@@ -5,27 +5,27 @@
 //   a charter     each settlement takes one of three, free the first time, for gold after: Timber (its works make more
 //                 Blocks), Trade (its buildings more gold), Harbour (cheaper, faster ships and better routes)
 //   routes        a trading ship of hers between any two harbours: her landing's, a settlement's with a pier, a friendly
-//                 town's. The farther apart, the more it pays, said before she is sent. A harbour takes two (three with the
+//                 town's. The farther apart, the more it pays, said before she is sent. A harbour takes two (one more with each
 //                 great market); routes from before that rule sail on. Another ship of hers with guns may sail as escort
-//   great works   the dry dock, the great market, the sea fort: one at a time, four stages, each bought with gold and Blocks
+//   her harbour   the market post, the great market, the dry dock, the sea fort: pieces on the build bar, as many as she likes
+//                 (Home 30); what stands is read from the world, and each one more does as much again (`count`)
 //
 // The raiders that come for a ship on her route are content's (src/life/lights/home/routes/route-raid.rules.ts); they tell
 // `rob` here. All of it is one bag in the save, `state.content['@realm']`; a save without it reads empty and loses nothing.
 
 import { key, keyX, keyZ, type CellKey } from '@/core/grid';
 import type { ProducerKind, ShipKind } from '../../lights-api';
+import { wholeCells, type HarbourKind } from '@/core/whole';
+import { cellsOfKind } from '@/world/standing';
 import type { Ctx } from '../shared/context';
+import { isWorlds } from '../shared/own';
 import { stanceOf } from '../neighbours/towns';
 import { SHIP_WAR } from '../fighting/tuning';
 import { SHIPS } from '../sea/tuning';
-import { WORKS_BAG } from './works';
-import { readSite, siteColumns, type Site } from './great-sites';
-import { CHARTER, FLAG_TOWN, GREAT, GREAT_STAGES, ISLAND_MOST, ROUTE, ROUTE_RAID, SETTLERS } from './tuning';
+import { CHARTER, FLAG_TOWN, GREAT, ISLAND_MOST, ROUTE, ROUTE_RAID, SETTLERS } from './tuning';
 
 export type CharterKind = 'timber' | 'trade' | 'harbour';
 export const CHARTERS: readonly CharterKind[] = ['timber', 'trade', 'harbour'];
-export type GreatKind = keyof typeof GREAT;
-export const GREATS: readonly GreatKind[] = ['dock', 'market', 'fort'];
 /** Her landing's harbour. */
 export const HOME = 'home';
 /** A guard's `route` in the save: the ship she sails with. */
@@ -64,27 +64,12 @@ export interface TradeRoute {
   /** Seconds of play until she sails again after a robbery; 0: sailing. */
   robbed: number;
 }
-export interface GreatState {
-  kind: GreatKind;
-  /** Stages built, 0 to GREAT_STAGES (then it stands and works). */
-  stage: number;
-  price: { gold: number; blocks: number };
-  /** Another is being built: this one waits. */
-  waits: boolean;
-  /** Its time has come: the market post stands, a yard is grown, she has ships to guard. Begun, always. */
-  offered: boolean;
-  /** Where it stands, once begun (./great-sites.ts). */
-  site: Site | null;
-}
-
 interface Bag {
   settled: Settlement[];
   /** The near end of each ship's route when it is not her landing's. */
   from: Record<string, string>;
   /** Until when (seconds of play) each robbed ship earns nothing. */
   robbed: Record<string, number>;
-  great: Partial<Record<GreatKind, number>>;
-  sites: Partial<Record<GreatKind, Site>>;
 }
 
 export const REALM_BAG = '@realm';
@@ -99,16 +84,10 @@ export function readRealm(saved: unknown): Bag {
     const t = obj(v);
     if (typeof t.id === 'string' && fin(t.x) && fin(t.z) && !settled.some((q) => q.id === t.id)) settled.push({ id: t.id, x: t.x, z: t.z, charter: CHARTERS.includes(t.charter as CharterKind) ? (t.charter as CharterKind) : null });
   }
-  const from: Bag['from'] = {}, robbed: Bag['robbed'] = {}, great: Bag['great'] = {}, sites: Bag['sites'] = {};
+  const from: Bag['from'] = {}, robbed: Bag['robbed'] = {};
   for (const [k, v] of Object.entries(obj(o.from))) if (typeof v === 'string') from[k] = v;
   for (const [k, v] of Object.entries(obj(o.robbed))) if (fin(v)) robbed[k] = v;
-  for (const k of GREATS) {
-    const v = obj(o.great)[k];
-    if (fin(v)) great[k] = Math.max(0, Math.min(GREAT_STAGES, Math.floor(v)));
-    const at = readSite(obj(o.sites)[k]);
-    if (at) sites[k] = at;
-  }
-  return { settled, from, robbed, great, sites };
+  return { settled, from, robbed };
 }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
@@ -151,19 +130,13 @@ export interface Realm {
   escort(ship: number, guard: number | null): boolean;
   /** Raiders took her cargo. */
   rob(ship: number): void;
-  /** Whether a raider may come at (x, z): not where the sea fort guards. */
+  /** Whether a raider may come at (x, z): not near a sea fort of hers. */
   open(x: number, z: number): boolean;
-  greats(): GreatState[];
-  /** Buys its next stage; the first is laid at `site` (the drawing's own finding), kept from then on. */
-  buildGreat(kind: GreatKind, site?: Site | null): null | 'gold' | 'blocks' | 'busy' | 'done';
-  /** A great work whose place was lost (an old save's, a world laid anew) is put there. */
-  siteGreat(kind: GreatKind, site: Site): void;
-  /** Whether a great work stands on this column of the water. */
-  stands(x: number, z: number): boolean;
-  /** Every column the great works stand on (x + z × size). */
-  stood(size: number): number[];
-  /** Goes up by one with every site laid (what is solid at sea is asked again). */
-  readonly laid: number;
+  /** (Home 30) How many of a kind of hers stand sound, and the middle of each. */
+  count(kind: HarbourKind): number;
+  standing(kind: HarbourKind): readonly { x: number; z: number }[];
+  /** There is a use for it: a pier or a yard for the market post, the post for the great market, a grown yard, ships to guard. */
+  due(kind: HarbourKind): boolean;
   setCharter(town: string, kind: CharterKind): null | 'gold' | 'same' | 'none';
   shipPrice(kind: ShipKind, yard: CellKey): number;
   shipMinutes(kind: ShipKind, yard: CellKey | null): number;
@@ -178,15 +151,25 @@ export function installRealm(ctx: Ctx): Realm {
   /** Buildings looked at already and found to stand on her own island (by their anchor), while the land is the same. */
   let looked = new Set<CellKey>(), ofGround: unknown = null;
 
-  /** The columns the great works stand on, and how many times they were laid out. */
-  const under = new Set<number>();
-  let laid = 0;
-  const laidOut = (): void => {
-    under.clear();
-    for (const k of GREATS) if ((bag.great[k] ?? 0) > 0 && bag.sites[k]) for (const [x, z] of siteColumns(k, bag.sites[k]!)) under.add(x * 65536 + z);
-    laid++;
+  /** What stands, by kind, while the world's blocks of that kind are the same. */
+  const stood = new Map<HarbourKind, { of: unknown; list: { x: number; z: number }[] }>();
+  const standing = (kind: HarbourKind): readonly { x: number; z: number }[] => {
+    if (!ctx.world) return [];
+    const cells = cellsOfKind(ctx.world, kind), was = stood.get(kind);
+    if (was?.of === cells) return was.list;
+    const list: { x: number; z: number }[] = [];
+    for (const c of cells) {
+      const b = ctx.world.blocks.get(c)!;
+      if (b.color !== 0 || isWorlds(b.seq, s)) continue;
+      const all = wholeCells(kind, c, b.rot);
+      if (!all?.every((k) => ctx.world!.blocks.get(k)?.kind === kind && !ctx.world!.blocks.get(k)!.ruin)) continue;
+      const end = all[all.length - 1]!;
+      list.push({ x: (keyX(c) + keyX(end) + 1) / 2, z: (keyZ(c) + keyZ(end) + 1) / 2 });
+    }
+    stood.set(kind, { of: cells, list });
+    return list;
   };
-  laidOut();
+  const count = (kind: HarbourKind): number => standing(kind).length;
 
   const nearest = (x: number, z: number): Ctx['homeTownsAt'][number] | null => {
     let best: Ctx['homeTownsAt'][number] | null = null, bd = Infinity;
@@ -197,20 +180,22 @@ export function installRealm(ctx: Ctx): Realm {
     return best;
   };
   const charterAt = (town: string): CharterKind | null => bag.settled.find((t) => t.id === town)?.charter ?? null;
-  const has = (k: GreatKind): boolean => (bag.great[k] ?? 0) >= GREAT_STAGES;
   const landing = (): { x: number; z: number } => {
     const t = ctx.homeTownsAt[0];
     return { x: s.fire.x ?? t?.x ?? 0, z: s.fire.z ?? t?.z ?? 0 };
   };
-  const due = (k: GreatKind): boolean => {
-    if (k === 'market') return (s.content[WORKS_BAG] as { post?: unknown } | undefined)?.post === true;
-    return k === 'dock' ? ctx.yardList.some((y) => y.slip >= (y.pieces ? GREAT.dock.yard : 1)) : s.ships.length >= GREAT.fort.ships;
+  const due = (k: HarbourKind): boolean => {
+    // (What she has, or once bought, stays on the bar.)
+    if (count(k) > 0 || (s.bought.specials[k] ?? 0) > 0 || (s.owned[k] ?? 0) > 0) return true;
+    if (k === 'marketpost') return s.chapter >= 2 && (ctx.yardList.length > 0 || ctx.found.some((p) => p.kind === 'pier' || p.kind === 'quay'));
+    if (k === 'greatmarket') return count('marketpost') > 0;
+    return k === 'drydock' ? ctx.yardList.some((y) => y.slip >= (y.pieces ? GREAT.drydock.yard : 1)) : s.ships.length >= GREAT.seafort.ships;
   };
   const onRoute = () => s.ships.filter((sh) => sh.state === 'route' && sh.route !== null && guardedBy(sh.route) === null);
   const fromOf = (ship: number): string => bag.from[ship] ?? HOME;
 
   function harbours(): Harbour[] {
-    const most = ROUTE.slots + (has('market') ? GREAT.market.slots : 0);
+    const most = ROUTE.slots + count('greatmarket') * GREAT.greatmarket.slots;
     const out: Harbour[] = [{ id: HOME, kind: 'home', ...landing(), routes: 0, most }];
     for (const t of bag.settled) {
       const pier = ctx.found.find((p) => (p.kind === 'pier' || p.kind === 'quay' || p.kind === 'port') && nearest(keyX(p.anchor), keyZ(p.anchor))?.id === t.id);
@@ -311,40 +296,10 @@ export function installRealm(ctx: Ctx): Realm {
       ctx.restaff();
       ctx.emit('changed', null);
     },
-    open(x, z) {
-      const h = landing();
-      return !has('fort') || Math.hypot(x - h.x, z - h.z) > GREAT.fort.guards;
-    },
-    greats() {
-      const on = GREATS.find((k) => (bag.great[k] ?? 0) > 0 && !has(k));
-      return GREATS.map((kind) => ({ kind, stage: bag.great[kind] ?? 0, price: GREAT[kind].stage, waits: on !== undefined && on !== kind && !has(kind), offered: (bag.great[kind] ?? 0) > 0 || due(kind), site: (bag.great[kind] ?? 0) > 0 ? (bag.sites[kind] ?? null) : null }));
-    },
-    siteGreat(kind, site) {
-      bag.sites[kind] = site;
-      laidOut();
-      keep();
-    },
-    stands: (x, z) => under.has(x * 65536 + z),
-    stood: (size) => [...under].map((c) => Math.floor(c / 65536) + (c % 65536) * size),
-    get laid() {
-      return laid;
-    },
-    buildGreat(kind, site) {
-      const g = realm.greats().find((x) => x.kind === kind)!;
-      if (g.stage >= GREAT_STAGES) return 'done';
-      if (g.waits) return 'busy';
-      if (s.gold < g.price.gold) return 'gold';
-      if (ctx.blocksLeft() < g.price.blocks) return 'blocks';
-      s.gold -= g.price.gold;
-      s.lost.blocks += g.price.blocks;
-      bag.great[kind] = g.stage + 1;
-      if (site && !bag.sites[kind]) bag.sites[kind] = site;
-      laidOut();
-      keep();
-      ctx.restaff();
-      ctx.emit('changed', null);
-      return null;
-    },
+    open: (x, z) => !standing('seafort').some((f) => Math.hypot(x - f.x, z - f.z) <= GREAT.seafort.guards),
+    count,
+    standing,
+    due,
     setCharter(town, kind) {
       const t = bag.settled.find((x) => x.id === town);
       if (!t || !CHARTERS.includes(kind)) return 'none';
@@ -360,7 +315,7 @@ export function installRealm(ctx: Ctx): Realm {
     },
     shipPrice: (kind, yard) => Math.round(SHIPS[kind].price * (charterAt(nearest(keyX(yard), keyZ(yard))?.id ?? '') === 'harbour' ? CHARTER.harbour.price : 1)),
     shipMinutes: (kind, yard) =>
-      SHIPS[kind].minutes * (has('dock') ? GREAT.dock.minutes : 1) * (yard !== null && charterAt(nearest(keyX(yard), keyZ(yard))?.id ?? '') === 'harbour' ? CHARTER.harbour.minutes : 1),
+      (SHIPS[kind].minutes / (1 + count('drydock'))) * (yard !== null && charterAt(nearest(keyX(yard), keyZ(yard))?.id ?? '') === 'harbour' ? CHARTER.harbour.minutes : 1),
     tick() {
       let changed = false;
       // A guard whose ship no longer sails (sunk, called home, taken to the helm) is idle again; so is what was kept of ships gone.

@@ -1,11 +1,9 @@
-// The market post's lines (Home 18): its tag at the pier, its card.
+// The market post's lines (Home 18): its card.
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('market', {
   en: {
     'market.name': 'Market post',
-    'market.build': 'Market post: {gold} gold',
-    'market.what': 'Swap gold and Blocks here',
     'market.one': 'A Block costs {gold}',
     'market.dear': 'dear for now',
     'market.cheap': 'cheap for now',
@@ -15,8 +13,6 @@ export default defineLines('market', {
   },
   zh: {
     'market.name': '集市站',
-    'market.build': '集市站：{gold} 金币',
-    'market.what': '在这里用金币换方块，或用方块换金币',
     'market.one': '一块方块 {gold} 金币',
     'market.dear': '眼下偏贵',
     'market.cheap': '眼下便宜',
@@ -26,8 +22,6 @@ export default defineLines('market', {
   },
   es: {
     'market.name': 'Puesto de cambio',
-    'market.build': 'Puesto de cambio: {gold} de oro',
-    'market.what': 'Cambia oro y bloques aquí',
     'market.one': 'Un bloque cuesta {gold}',
     'market.dear': 'caro por ahora',
     'market.cheap': 'barato por ahora',
@@ -37,8 +31,6 @@ export default defineLines('market', {
   },
   fr: {
     'market.name': 'Comptoir',
-    'market.build': 'Comptoir : {gold} d’or',
-    'market.what': 'Échange ici de l’or et des blocs',
     'market.one': 'Un bloc coûte {gold}',
     'market.dear': 'cher pour l’instant',
     'market.cheap': 'bon marché pour l’instant',
@@ -48,8 +40,6 @@ export default defineLines('market', {
   },
   pt: {
     'market.name': 'Posto de troca',
-    'market.build': 'Posto de troca: {gold} de ouro',
-    'market.what': 'Troque ouro e blocos aqui',
     'market.one': 'Um bloco custa {gold}',
     'market.dear': 'caro por enquanto',
     'market.cheap': 'barato por enquanto',
@@ -59,8 +49,6 @@ export default defineLines('market', {
   },
   ja: {
     'market.name': '交換所',
-    'market.build': '交換所：金{gold}',
-    'market.what': '金とブロックを交換できる',
     'market.one': 'ブロック1個 金{gold}',
     'market.dear': 'いまは高い',
     'market.cheap': 'いまは安い',
@@ -70,8 +58,6 @@ export default defineLines('market', {
   },
   ko: {
     'market.name': '교환소',
-    'market.build': '교환소: 금 {gold}',
-    'market.what': '여기서 금과 블록을 바꿔요',
     'market.one': '블록 1개에 금 {gold}',
     'market.dear': '지금은 비싸요',
     'market.cheap': '지금은 싸요',
@@ -81,8 +67,6 @@ export default defineLines('market', {
   },
   de: {
     'market.name': 'Tauschposten',
-    'market.build': 'Tauschposten: {gold} Gold',
-    'market.what': 'Tausche hier Gold und Blöcke',
     'market.one': 'Ein Block kostet {gold}',
     'market.dear': 'gerade teuer',
     'market.cheap': 'gerade günstig',
@@ -92,8 +76,6 @@ export default defineLines('market', {
   },
   tr: {
     'market.name': 'Takas yeri',
-    'market.build': 'Takas yeri: {gold} altın',
-    'market.what': 'Burada altınla blok değiştir',
     'market.one': 'Bir blok {gold} altın',
     'market.dear': 'şimdilik pahalı',
     'market.cheap': 'şimdilik ucuz',

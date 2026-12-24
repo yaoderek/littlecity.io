@@ -56,6 +56,7 @@ import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { boatOf, isBoat } from '@/empire/lights/sea/boats';
+import { spared } from '@/empire/lights/shared/spared';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { ofBoats } from '@/empire/lights/sea/boats';
 import { isGift, ofGifts } from '@/empire/lights/sea/gifts';
@@ -541,7 +542,8 @@ export default defineRules<DuelBag, Duel>({
     }
     const hurt = (c: FoeCraft, n: number, boarded = false): void => {
       const key = craftKey(c), of = ofHull(c);
-      if (gone(c)) return;
+      // (Slice 06: nor in the moment's grace after a film.)
+      if (gone(c) || spared(ctx)) return;
       bag.hits[key] = Math.min(of, (bag.hits[key] ?? 0) + n);
       if (bag.hits[key]! >= of) {
         if (!boarded && of > 1 && spares.get(ctx)?.(c)) bag.hits[key] = Math.floor(of / 2);

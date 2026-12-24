@@ -42,3 +42,89 @@ stay in your own files as far as you can, and name in your Result every shared f
 The helm's view is new since 2026-12-23 (`src/empire/jobs/helm.ts`): the eye about 52 degrees up, down to the horizon as the mouse goes up.
 Judge everything at sea from that view. W sails, S backs, A/D steer; the mouse only looks and aims. Do not change that.
 Speed was hard won: 60 frames a second at 2560x1440. No allocation every frame, far things sleep; measure your scene before and after.
+
+## Result
+Everything is built the same way now: pick it on the bar, see it whole and what it does, set it down where it fits, as many as you like.
+
+### What the game does now
+- **Market post, Great market, Dry dock and Sea fort are on the Buildings tab**, real buildings like any other: a picture, one price
+  (200, 4,500, 3,200, 6,000 gold; each further one half as dear again) and on hover its name and the one thing it does. In the hand each is
+  drawn whole on the ground or water, small flags stake out a good place, and a red line of a few words says why a spot will not do ("Goes on
+  open water"). Set down, it rises in four stages in under four seconds. It can be erased (it goes back in the hand), undone and built again.
+- **A second one adds the same again**: a dry dock builds ships faster still, a great market gives every harbour one more route, a post
+  settles prices faster, a fort guards the water round itself.
+- **The shipyard grows in any shape.** Docks and Houses count wherever they join it (within ten squares of its slip). Held near it, the piece
+  says "Shipyard level 3: Pathfinder", or "4 more: shipyard level 4, Frigate". The pale squares come of themselves only for the first yard
+  and its first growing; after that only when "Show me" is pressed.
+- **Block works and docks grow by being built onto.** Two sawpits side by side are one of level 2, five are level 3, and never make less than
+  they did apart; two Factories are a level 2. A dock pays once, twice, three times at 1, 8 and 16 Docks. The piece in hand says so.
+- **No tag over the world advertises a building.** What is left can be clicked and is already there.
+
+### Things that had a way of their own: what each was, what it is now
+| What | Was | Is |
+|---|---|---|
+| Sea fort, Dry dock, Great market | tags over spots the game chose, once each, a first stone and three more payments | on the bar, one price, anywhere they fit, any number |
+| Market post | a tag that was a price, on one chosen spot | on the bar; its card (buy and sell) is as it was |
+| The Gun | a price tag on the pier | not a building: bought on the first boat's card, on the Guns row, like every ship's guns, once she has a yard |
+| Shipyard levels | five fixed shapes on pale squares | as many Docks or Houses joined on, in any shape |
+| Block works levels | a button on the card only | another set against it, or the button |
+| A dock | the same pay however big | the bigger, the more it pays |
+| The first dock | its squares marked, and a "Needs a pier" tag on the wreck | any Dock on the water; the squares are a first hint; the tag is cut |
+| The Fallen Tower | "Raise the stones", four presses, free | "Raise it: 300 gold", one press, one price, all four pieces rise in turn; then "Light it" |
+| Mending the first boat | the hammer and its price over her | the same: she is there, one click, one price |
+| Mend tool | price at the pointer | the same |
+| Settlement charter | a tag on a standing settlement's standard, first one free | the same: a choice for a place that stands, not a building |
+| Trade routes | Trade tab of a ship's card | the same: an order to a ship, not a building |
+| Lookout towers, outposts | hers once their guns are down | the same: won, never built |
+| Trading post's chart | a price at a place she sails to | the same: something sold there |
+
+### Old saves
+What stands goes on standing. A harbour building half paid for is finished as a gift, set down where it stood (`old-works.ts`). A Fallen
+Tower half raised stands whole. Works that already stood side by side never make less than before.
+
+### Numbers
+- Free digest `a3a8703fb59950ff03cc9336e7dadfab8110c48a`, unchanged; `tools/free-graph.test.ts` passes.
+- 2560 × 1440, headless, one reading of seven seconds each, script time in a frame (middle / 95th of a hundred), before → after:
+  `harbour-full` 5.1 / 7.8 → 5.9 / 8.5 ms; `great-work` 4.2 / 6.6 → 3.4 / 5.2 ms. `one-way` 4.3 / 6.4 ms, and with a Dry dock in the hand
+  and the pointer moving 6.1 / 10.9 ms (the worst hundredth 23 ms). Frames 16.7 ms apart in all of them. The Mac was shared, so a difference
+  under a millisecond says little.
+- `tools/starts.mjs`: Free, a new Empire, `harbour-full` and `voyage` all start with no page errors.
+
+### Tests
+Types and lint clean. Passing: the works, the great sites, the realm, the middle game's model, the yard (kept, any shape), the shipyard card,
+the guide, Missions, the Fallen Tower, the lines in nine languages, `empire-kinds`, the guide's list. New: `old-works.test.ts`, `joined.test.ts`.
+In `townmaker.test.ts` one test failed for want of the new names on its list; it was run again alone after the mend, the rest passed before it.
+
+### Pictures
+In `.context/home-30/` of this workspace (1440 × 900): the Dry dock in the hand and rising, the second Market post, the Great market, the
+Sea fort, the yard saying "3 more: shipyard level 4, Frigate", two brickworks becoming one, the Gun's row, the Fallen Tower rising.
+
+### Finished on today's game (2026-12-24)
+`lights/main` up to `d58a3486c` is merged in (the ironclad, the four-tree orchards, the Colossus, the Boatyard).
+- **The iron works counts in any shape** (twelve Houses, once the Iron City is hers); its stacks stand on the two tallest of them.
+- **With a Dock or a House in hand, a click on the shipyard builds onto it**; its card opens with an empty hand only. A Dock goes onto a
+  Boatyard the same way. Escape, with nothing open, puts the piece back on the bar (it did nothing before).
+- **A shipyard and a Boatyard that touch**: Docks between them count for both, a slip is its own yard's only (`sea/two-yards.test.ts`).
+- **Played from a new game to the first ship's first sailing** by the bar and the mouse, no clock hurried (`home/testing/play-start.mjs`, seed 7;
+  a picture at every note in `.context/home-30b/start/`). Faults it found, on `lights/main` too, now mended:
+  - "Hover a tree and click it", with the bakery's House still in hand, laid Houses. The piece goes back on the bar when the guide asks for a
+    click in the town; the same at "Take the helm" and "Click the shipyard and build a ship", which laid Docks.
+  - After the pier's first Dock its other pale squares went for good.
+  - After leaving the helm away from home, "Click a pale square" had none in sight: an arrow at the edge now points the way, as on a phone.
+- **The bar**, fifteen Buildings at its fullest, fits whole at 1440 and at 1280 × 720, no name cut; on a phone it scrolls under a finger, and a picked piece's name and use stand
+  over it. The pieces already come as the town grows. (`home/testing/bar.mjs`)
+
+### Not done
+- The new translations have not been read by a native speaker.
+- A Dock held by a Boatyard does not say what it makes, as it does by a shipyard: only the Boatyard's card tells it.
+- Once the first ship is ordered the note goes on to "Grow your shipyard": the helm was learnt with the first boat, so nothing says to take hers.
+- Prices of the four harbour buildings and the raising of the tower (300, free before) are mine: for Derek to feel.
+
+### Shared files changed
+`src/app/{lights,main}.ts`, `src/app/ready/works-lots.ts`, `src/core/{kinds,whole}.ts`, `src/world/{world,land}.ts`, `src/world/big/save.ts`,
+`src/empire/lights-api.ts`, `src/empire/lights/shared/{blocks,clock,tuning}.ts`, `src/empire/lights/sea/{rules,yard}.ts`,
+`src/life/lights/{sea,ships,towns}/start.ts`, `src/life/lights/sea/acts/{gun.show,gun.lines,raise.act}.ts`, `src/life/lights/ships/yard-hover.ts`,
+`src/life/lights/lighthouses/fallen-tower/`, `src/life/{birds/town,mischief/engine,mischief/ground,town/chains/build}.ts`, `src/fly/solid.ts`,
+`src/gen/damage/field.ts`, `src/render/worldmap.ts`, `src/rules/roles/R-K06.whole-works.rule.ts`, `src/style/palette.ts`, `src/guide/entries.ts`,
+`src/vocab/empire-work.vocab.ts`, `src/ui/{icons,interface,pieces}.ts`, `src/ui/lights/{dock,gate,index,recipes,shipyard,words,yard.lines}.ts`,
+`src/ui/lights/guide/{half-hour,realm-todo}.ts`, `src/i18n/locales/*.json`.
