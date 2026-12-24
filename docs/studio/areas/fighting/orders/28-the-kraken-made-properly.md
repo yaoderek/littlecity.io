@@ -36,3 +36,52 @@ stay in your own files as far as you can, and name in your Result every shared f
 The helm's view is new since 2026-12-23 (`src/empire/jobs/helm.ts`): the eye about 52 degrees up, down to the horizon as the mouse goes up.
 Judge everything at sea from that view. W sails, S backs, A/D steer; the mouse only looks and aims. Do not change that.
 Speed was hard won: 60 frames a second at 2560x1440. No allocation every frame, far things sleep; measure your scene before and after.
+
+## Result
+2026-12-24, branch `yaoderek/remake-empire-kraken`. For Derek to try and judge.
+
+**What the player gets**
+1. *One creature.* Eight thick roots run out of its head; each arm is joined to its root by a dark shape under the water, and rises where
+   it surfaces. Round tapering tubes with two rows of suckers, one outline.
+2. *Alive.* Arms, mantle, eyes and lids follow their pose late and with weight. An arm winds up before a blow, lands, and the
+   water answers with rings, foam and drips. A hit runs along the arm.
+3. *A face.* The mantle breathes, the pupils follow her ship, the lids come down as it glares, the beak opens in its ring of lip.
+4. *Damage.* Bruises and open wounds on arms and face. A severed arm writhes and sinks, its raw stump stays on the body. Dying, it rears,
+   its arms fall away from her, its lids close, and it rolls over and goes down.
+5. *The fight.* Slam, sweep, grab, lunge and ink are each drawn on the water before they come, dodged by sailing, and leave an opening.
+   Half way it goes under, circles her as one dark shape, and bursts up angry ("Now it's angry!", in nine languages): orange eyes, faster.
+   It always comes up over her bow or beams, never behind the view. The rests and the safe home waters are as they were.
+
+**The fight in numbers** (`kraken-fight.test.ts`, a robot helm; five fights each)
+
+| Fleet | Won | Seconds | The turn at | Blows that struck |
+|---|---|---|---|---|
+| first boat alone | 5 of 5 | 138–182 | 35–58 | 0–2 of about 29 |
+| cog and first boat | 5 of 5 | 123–148 | 53–86 | 4–8 of about 32 |
+| frigate and cog | 5 of 5 | 151–215 | 58–78 | 3–12 of about 43 |
+| galleon, frigate, cog | 5 of 5 | 145–153 | 56–69 | 8–17 of about 43 |
+| cog and first boat, lying still | sunk 5 of 5 | 44–75 | | 8–10 of about 12 |
+
+A lone one-gun boat meets a softer one (`alone` in the rules), so an early player is not stuck.
+
+**Speed** (`frame-stutter --suite --scenes kraken`, before → after, back to back): own JavaScript 5.0 → 5.1 ms a frame (p95 9.8 → 10.4), card 6.4 → 6.9 ms,
+late frames 1 of 635 → 5 of 537, longest frame 33 ms in both, 53 → 54 draws, uploads 322 → 426 KB. Both sit at 60. The slow part, modelling its head
+(about 30 ms), is done once in a quiet moment at sea, so it can cost one late frame there.
+
+The speed was measured just before a last small change to the mantle's overlaps (a few hundred triangles).
+
+**Checks.** Types and eslint clean; the kraken, bar, fleet-hits, serpent, duel, sound, sea-life and whirlpool tests, the fair-fight scenes with
+`LC_FULL=1`, `lines`, `tap-words` and `free-graph` pass; Free digest `a3a8703f…`; `tools/starts.mjs`: four starts, no page errors.
+
+**Pictures.** Looked at in full-size stills and frame sequences: `kraken`, `kraken-turn` (new: the half way), `kraken-head`, `kraken-grab`,
+`kraken-fleet`, `kraken-won`, `kraken-spear`, `kraken-bar`, `home-waters`.
+
+**Shared files changed:** none outside `src/life/lights/fighting/kraken/`. The helm's view is untouched.
+
+**Not done / to know**
+- The numbers come from a robot helm that dodges well. How hard it feels is for Derek to say; the numbers are at the top of `kraken.rules.ts`.
+- The motion was judged from frames taken at real speed, eight a second (a slam: slow coil, the blow inside an eighth of a second, rings,
+  the head recoils and blinks). Beside it stood only a walker and a gull of the Free game, not its best animated things (the raid I
+  called for the comparison did not come). Nobody has yet watched it move.
+- Rearing far back, or thrown forward in a recoil, the mantle shows two or three ink folds for a moment. They read as wrinkled skin.
+- Seen from behind as it turns away at the harbour, a few of its skin rings are cut across at a joint for about a second.
