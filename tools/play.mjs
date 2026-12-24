@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global performance, PerformanceObserver, setTimeout, clearTimeout */
 // (Platform 33) What a player feels: the BUILT game played for about a minute without a stop, in real Google Chrome
-// with a window on the screen, with a real mouse's events (125 a second, not waiting for the page) and keys. The
+// (headless, unless a window is asked for), with a real mouse's events (125 a second, not waiting for the page) and keys. The
 // suite (tools/frame-stutter.mjs --suite) plays six seconds of one thing and calls the page's own functions; this
 // clicks, drags, hovers and turns the wheel, so the preview under the pointer, the buttons' work and a click's delay
 // are in it, and the sharpness governor is on as in play.
@@ -19,10 +19,12 @@
 //
 //   VITE_FORUM_URL= VITE_POSTHOG_KEY= npx vite build --outDir <dir>
 //   tools/turn.sh gpu node tools/play.mjs --dist <dir> [--port 5433] [--sessions town,voyage,fight,cards]
-//        [--width 2560 --height 1440 --dpr 1 | --native] [--headless] [--seconds 60] [--rounds 1] [--label l]
+//        [--width 2560 --height 1440 --dpr 1] [--window [--native]] [--seconds 60] [--rounds 1] [--label l]
 //        [--quality n] [--cpu 4] [--profile dir] [--shots dir] [--out file.json]
-//   (--native: the window as it is on this screen, at its own pixel ratio. --headless: the same Chrome with no
-//   window: a clock of 60 a second whatever the screen. --rounds: the sessions again and again on the same page.
+//   (No window is opened: Chrome's own headless, with the same graphics card and a clock of 60 a second whatever the screen.
+//   --window: a real window, for what only this screen can show, 120 a second above all; it comes up in front of whoever is
+//   at the Mac, so only when they said so. --native, with it: as large as this screen, at its own pixel ratio.
+//   --rounds: the sessions again and again on the same page.
 //   --quality: pins the level, the governor off. --cold: every shader new to this Mac, as after a publish that changed
 //   them, and when each is first drawn. --inject file: a script put into the page before the game, to count what a
 //   question needs counted; what its `__inject()` returns is in --out. --keep dir: the browser's
@@ -44,11 +46,12 @@ import { parseArgs, ROOT } from './lib/vite.mjs';
 const { flags } = parseArgs(process.argv.slice(2));
 const dist = path.resolve(ROOT, String(flags.dist ?? 'dist'));
 const port = Number(flags.port ?? 5433);
-const native = Boolean(flags.native), dpr = Number(flags.dpr ?? 1);
+const windowed = Boolean(flags.window), native = Boolean(flags.native), dpr = Number(flags.dpr ?? 1);
 let W = Number(flags.width ?? 2560), H = Number(flags.height ?? 1440);
 const seconds = Number(flags.seconds ?? 60), rounds = Number(flags.rounds ?? 1);
 const wanted = String(flags.sessions ?? 'town,voyage,fight,cards').split(',');
 const label = String(flags.label ?? 'now');
+if (native && !windowed) throw new Error('--native is a window on this screen: say --window too, when nobody is at the Mac');
 if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`no build at ${dist}`);
 
 const server = spawn(path.join(ROOT, 'node_modules/.bin/vite'), ['preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -823,7 +826,7 @@ if (!flags.keep) process.on('exit', () => fs.rmSync(profileDir, { recursive: tru
 const launch = (view) => chromium.launchPersistentContext(profileDir, {
   ...view,
   channel: 'chrome',
-  headless: Boolean(flags.headless),
+  headless: !windowed,
   args: ['--disable-blink-features=AutomationControlled', '--ignore-gpu-blocklist', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion', '--no-first-run', '--enable-precise-memory-info', ...(native ? ['--start-maximized'] : [`--force-device-scale-factor=${dpr}`]), ...(flags.free ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])],
 });
 const out = [];
