@@ -2,7 +2,7 @@
 // does and cannot do.
 import { describe, expect, test } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
-import { dazedOf, foesOf, tellHer } from '@/empire/lights/fighting/foes';
+import { dazedOf, tellHer } from '@/empire/lights/fighting/foes';
 import { giftOffered, GIFTS } from '@/empire/lights/sea/gifts';
 import { SHIPS } from '@/empire/lights/sea/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -81,7 +81,11 @@ test('a yard builds a wonder’s ship again only once she was given and is gone'
   expect(giftOffered(bag, [{ kind: 'bellship' }], 'bellship')).toBe(false);
   expect(giftOffered(bag, [], 'isleship')).toBe(false);
   expect(giftOffered(undefined, [], 'bellship')).toBe(false);
-  for (const g of WONDER_GIFTS) if (g.gift !== 'fist') expect(GIFTS[g.gift].wonder).toBe(g.wonder), expect(SHIPS[g.gift].price).toBeGreaterThan(0);
+  for (const g of WONDER_GIFTS) {
+    if (g.gift === 'fist') continue;
+    expect(GIFTS[g.gift].wonder).toBe(g.wonder);
+    expect(SHIPS[g.gift].price).toBeGreaterThan(0);
+  }
 });
 
 test('the bell dazes an armed enemy near her for a while, then is silent till it is wound', () => {

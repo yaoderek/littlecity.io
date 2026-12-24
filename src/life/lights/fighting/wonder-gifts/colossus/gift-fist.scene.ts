@@ -16,7 +16,7 @@ export default defineScene({
     allGiven(kit);
     const ship = kit.st.e.ships().find((s) => s.kind === 'galleon');
     if (ship) contentOf(kit.st.e, gifts)?.putFist(ship.id);
-    layPatrol(kit, r.her, [{ kind: 'frigate', across: 3, along: 0, heading: (r.her.heading + 90) % 360 }], 12);
+    layPatrol(kit, r.her, [{ kind: 'frigate', across: 5.5, along: 0, heading: (r.her.heading + 90) % 360 }], 12);
     return r.look;
   },
   up: (lc) => void lc.sea?.takeHelm(),

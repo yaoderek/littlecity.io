@@ -1,4 +1,5 @@
 // What the gifts' scenes share (Fighting 31): her ships off a wonder won in an older save, its gift not given yet.
+// eslint-disable-next-line no-restricted-imports
 import type { SceneKit } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
 import { atWonder } from '../wonder-fights/colossus/colossus-fight.scene';
