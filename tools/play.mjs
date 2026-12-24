@@ -392,6 +392,12 @@ async function button(page, m, ui) {
   return true;
 }
 
+/** At the helm W sails and A and D turn her; the mouse only looks and aims (Sea, 2026-12-23). */
+async function turning(page, key, meanwhile) {
+  await page.keyboard.down(key);
+  await meanwhile();
+  await page.keyboard.up(key);
+}
 const SESSIONS = {
   town: {
     q: 'ready=harbour-full&debug=1',
@@ -531,8 +537,10 @@ const SESSIONS = {
         { from: ms * 0.15, till: ms * 0.7 },
       );
       await round(ms * 0.65, [
-        () => m.steady(300, 20, 1500),
-        () => m.steady(-300, -20, 1500),
+        () => turning(page, 'd', () => wait(600)),
+        () => m.steady(300, 20, 900),
+        () => turning(page, 'a', () => wait(600)),
+        () => m.steady(-300, -20, 900),
       ]);
       await page.keyboard.up('w');
       await mark(page, 'home');
@@ -562,7 +570,7 @@ const SESSIONS = {
       let k = 0;
       while (performance.now() < until) {
         const s = k++ % 2 ? -1 : 1;
-        await m.steady(s * 420, 0, 900);
+        await turning(page, s > 0 ? 'd' : 'a', () => m.steady(s * 420, 0, 900));
         await m.click();
         await wait(100);
       }
