@@ -300,14 +300,15 @@ export const HALF_HOUR: readonly Step[] = [
     look: yardLook,
   },
   {
-    // (Sea 28) Her yard's next part while it is under way (some of it laid), or its slip missing a Dock: this yard's
+    // (Sea 28) Her yard's next part while it is under way (some of it laid; Home 30: of itself only till the yard has grown
+    // once, for after that any shape does and the yard says so), or its slip missing a Dock: this yard's
     // squares, never a new yard's. Also what a tap on Missions' "Grow your shipyard", or the yard card's "Show me", says
     // and points at for any tier (./todo.ts, ../shipyard.ts).
     id: 'yard-next',
     chapter: 3,
     kind: 'do',
     again: true,
-    when: (f) => f.yards > 0 && !f.atHelm && !!f.yard?.part && (f.yard.part === 'slip' || f.yard.begun === true),
+    when: (f) => f.yards > 0 && !f.atHelm && !!f.yard?.part && (f.yard.part === 'slip' || (f.yard.begun === true && (f.yard.tier ?? 1) < 2)),
     text: (f) => yardSaid(f, f.yard?.part ? YARD_ASK[f.yard.part] : 'yard.grow'),
     point: yardPoint,
     look: yardLook,

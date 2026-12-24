@@ -147,8 +147,10 @@ describe('the first half hour, one step at a time', () => {
     const next = STEPS.find((s) => s.id === 'yard-next')!;
     for (const p of ['slip', 'shed', 'long', 'quay', 'loft', null] as const)
       for (const ships of [0, 1]) expect(part.when(factsAt({ ...base, yards: 1, ships, yard: { part: p, short: 0, begun: true } }))).toBe(false);
-    // Under way (some of it laid), the next part's note and squares, whatever the tier; not begun, Missions and the card ask.
-    expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'quay', short: 0, begun: true, tier: 3 } })).toBe('yard-next');
+    // Under way (some of it laid), the next part's note and squares, the first time it grows; after that (Home 30) any shape
+    // does and the yard says so itself. Not begun, Missions and the card ask.
+    expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'shed', short: 0, begun: true, tier: 1 } })).toBe('yard-next');
+    expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'quay', short: 0, begun: true, tier: 3 } })).toBe('sail-out');
     expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'quay', short: 0, tier: 3 } })).toBe('sail-out');
     expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'long', short: 0, begun: true } }))).toBe('yard.grow-dock');
     expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'loft', short: 0, begun: true } }))).toBe('yard.grow-house');

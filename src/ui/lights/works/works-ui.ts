@@ -169,7 +169,7 @@ export function createWorksUi(o: {
     }
     return boxes;
   };
-  const works = (): (Producer & { work: NonNullable<Producer['work']> })[] => o.empire().producers().filter((p): p is Producer & { work: NonNullable<Producer['work']> } => !!p.work);
+  const works = (): (Producer & { work: NonNullable<Producer['work']> })[] => o.empire().producers().filter((p): p is Producer & { work: NonNullable<Producer['work']> } => !!p.work && !p.work.of);
   const byKey = (key: string) => works().find((p) => p.key === key);
   const hitOf = (key: string, ro: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }): number | null => {
     let best: number | null = null;
@@ -189,11 +189,13 @@ export function createWorksUi(o: {
       const at = hitOf(k, ro, d);
       if (at !== null && at < best) [best, key] = [at, k];
     }
+    // (Home 30: one that stands with others of its kind opens the card of them all.)
+    key = (key !== null && o.empire().producers().find((p) => p.key === key)?.work?.of) || key;
     return key !== null && byKey(key) ? key : null;
   };
   const screenOf = (key: string): { shapes: Pt[][]; tag: Pt } | null => {
-    const list = standing().get(key);
-    if (!list?.length) return null;
+    const list = [...(standing().get(key) ?? []), ...o.empire().producers().flatMap((p) => (p.work?.of === key ? (standing().get(p.key) ?? []) : []))];
+    if (!list.length) return null;
     const pts: Pt[] = [];
     // (The glow lies on the house and the ground of its yard.)
     for (const b of list) for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) for (const z of [b.z0, b.z1]) pts.push(o.worldToScreen([x, y, z]) as Pt);
@@ -231,6 +233,13 @@ export function createWorksUi(o: {
   const hereAlready = (kind: ProducerKind, at: { x: number; z: number }): number => {
     const e = o.empire();
     return e.standing?.(kind, at) ?? e.producers().filter((p) => p.kind === kind).length;
+  };
+  /** (Home 30) Held beside a works or a dock of hers: what the two are together. */
+  const joinsHtml = (item: ItemId, cells: readonly CellKey[], n = 1): string => {
+    const e = o.empire(), j = item === 'dock' && !e.knows('gold') ? null : e.joins?.(item, cells, n);
+    if (!j) return '';
+    const name = trayItem(item, true).label;
+    return j.more > 0 ? `<span>${lines.line('blockworks.becomes-more', { k: j.more, name, n: j.level })}</span>` : `<span>${lines.line('blockworks.becomes', { name, n: j.level })}</span>${makesHtml(j)}`;
   };
   let hovered: HTMLElement | null = null;
   const onTray = (ev: PointerEvent): void => {
@@ -349,7 +358,7 @@ export function createWorksUi(o: {
       } else {
         // (Home 30) Held where it would join her shipyard: what the yard becomes with it.
         const yard = p.stamp ? null : becomesLine(o.empire().yards(), p.item, keyX(p.cell), keyZ(p.cell), p.n);
-        const html = yard !== null ? `<span>${yard}</span>` : (p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false);
+        const html = yard !== null ? `<span>${yard}</span>` : joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || (p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false);
         if (!html) return hide(tag);
         put(tag, html, false);
       }

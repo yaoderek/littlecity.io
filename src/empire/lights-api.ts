@@ -84,8 +84,9 @@ export interface Producer {
   staffed: boolean;
   /** (Home 18) What share of its kind's full pay it earns here: 1, less for each further one of a kind in a town. */
   share?: number;
+  /** (Home 30) `of`: it stands side by side with others of its kind and is one with them, the one of this key, which makes for them all. */
   /** (Home 18) A block works: Blocks a minute, its level, whether it stands on its best ground, its next level's price (null: the top). */
-  work?: { blocks: number; level: 1 | 2 | 3; good: boolean; next: { gold: number; blocks: number; makes: number } | null };
+  work?: { blocks: number; level: 1 | 2 | 3; good: boolean; next: { gold: number; blocks: number; makes: number } | null; of?: string };
 }
 
 /** (Home 18) The market post: whether it stands, what it costs, where the arrow points (−1 she sold many … 1 she bought many). */
@@ -518,6 +519,11 @@ export interface Empire {
   blockPrice(n: number): number;
   /** (Home 18) What one more of this kind would earn in the town nearest (x, z): gold a second, or a works' Blocks a minute (`good`: on its best ground). */
   paysNext(kind: ProducerKind, at?: { x: number; z: number } | null, good?: boolean): { gold: number; blocks: number; share: number };
+  /**
+   * (Home 30) What a works or a dock of hers becomes with `n` more of `piece` set on these squares beside it: its level then, or,
+   * short of the next level, that level and how many more it wants (`more`); what it makes at that level. Null: beside none.
+   */
+  joins?(piece: string, cells: readonly CellKey[], n?: number): { kind: ProducerKind; level: 1 | 2 | 3; more: number; gold: number; blocks: number } | null;
   /** (Home 18) How many of this kind stand in the town nearest (x, z). */
   standing?(kind: ProducerKind, at: { x: number; z: number }): number;
   /** (Home 18) The block works on her build bar now, in the order they come. */

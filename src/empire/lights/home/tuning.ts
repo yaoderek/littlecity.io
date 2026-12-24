@@ -165,6 +165,13 @@ export const WORKS = {
 export const FACTORY = { level: [12, 20], up: [{ gold: 1500, blocks: 40 }] } as const;
 
 /**
+ * (Home 30) The more is built onto one, the more it is. `works`: how many of a kind set side by side are each level (five
+ * sawpits, 500 gold, are a third level's 720 and its Blocks: ground for gold); `factory`: the same for its two. `pier`: how
+ * many Docks joined make each level of a dock, which pays its rate once, twice, three times.
+ */
+export const GROWS = { works: [1, 2, 5], factory: [1, 2], pier: [1, 8, 16] } as const;
+
+/**
  * (Home 18) Of each kind of building the first `full` in a town pay in full; each one after pays `fall` of the one
  * before, never under `least`. Without it a Stall for one Block paid more than a Theatre for thirty, for ever.
  */

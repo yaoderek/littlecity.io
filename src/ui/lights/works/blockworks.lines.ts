@@ -3,6 +3,8 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('blockworks', {
   en: {
+    'blockworks.becomes': '{name} level {n}',
+    'blockworks.becomes-more': '{k} more: {name} level {n}',
     'blockworks.blocks': { one: '{n} Block a minute', other: '{n} Blocks a minute' },
     'blockworks.gold': '{n} a second',
     'blockworks.good-sawpit': 'deep woods',
@@ -27,6 +29,8 @@ export default defineLines('blockworks', {
     'blockworks.short-blocks': { one: '{n} more Block', other: '{n} more Blocks' },
   },
   zh: {
+    'blockworks.becomes': '{name} {n} 级',
+    'blockworks.becomes-more': '再来 {k} 个：{name} {n} 级',
     'blockworks.blocks': { other: '每分钟 {n} 块方块' },
     'blockworks.gold': '每秒 {n}',
     'blockworks.good-sawpit': '密林',
@@ -51,6 +55,8 @@ export default defineLines('blockworks', {
     'blockworks.short-blocks': { other: '还差 {n} 块方块' },
   },
   es: {
+    'blockworks.becomes': '{name} nivel {n}',
+    'blockworks.becomes-more': '{k} más: {name} nivel {n}',
     'blockworks.blocks': { one: '{n} bloque por minuto', many: '{n} bloques por minuto', other: '{n} bloques por minuto' },
     'blockworks.gold': '{n} por segundo',
     'blockworks.good-sawpit': 'bosque espeso',
@@ -75,6 +81,8 @@ export default defineLines('blockworks', {
     'blockworks.short-blocks': { one: 'Falta {n} bloque', many: 'Faltan {n} bloques', other: 'Faltan {n} bloques' },
   },
   fr: {
+    'blockworks.becomes': '{name} niveau {n}',
+    'blockworks.becomes-more': 'Encore {k} : {name} niveau {n}',
     'blockworks.blocks': { one: '{n} bloc par minute', many: '{n} blocs par minute', other: '{n} blocs par minute' },
     'blockworks.gold': '{n} par seconde',
     'blockworks.good-sawpit': 'bois profond',
@@ -99,6 +107,8 @@ export default defineLines('blockworks', {
     'blockworks.short-blocks': { one: 'Il manque {n} bloc', many: 'Il manque {n} blocs', other: 'Il manque {n} blocs' },
   },
   pt: {
+    'blockworks.becomes': '{name} nível {n}',
+    'blockworks.becomes-more': 'Mais {k}: {name} nível {n}',
     'blockworks.blocks': { one: '{n} bloco por minuto', many: '{n} blocos por minuto', other: '{n} blocos por minuto' },
     'blockworks.gold': '{n} por segundo',
     'blockworks.good-sawpit': 'mata fechada',
@@ -123,6 +133,8 @@ export default defineLines('blockworks', {
     'blockworks.short-blocks': { one: 'Falta {n} bloco', many: 'Faltam {n} blocos', other: 'Faltam {n} blocos' },
   },
   ja: {
+    'blockworks.becomes': '{name} レベル{n}',
+    'blockworks.becomes-more': 'あと{k}つで{name} レベル{n}',
     'blockworks.blocks': { other: '1分にブロック{n}個' },
     'blockworks.gold': '毎秒 {n}',
     'blockworks.good-sawpit': '深い森',
@@ -147,6 +159,8 @@ export default defineLines('blockworks', {
     'blockworks.short-blocks': { other: 'あとブロック{n}個' },
   },
   ko: {
+    'blockworks.becomes': '{name} 레벨 {n}',
+    'blockworks.becomes-more': '{k}개 더: {name} 레벨 {n}',
     'blockworks.blocks': { other: '1분에 블록 {n}개' },
     'blockworks.gold': '초당 {n}',
     'blockworks.good-sawpit': '깊은 숲',
@@ -171,6 +185,8 @@ export default defineLines('blockworks', {
     'blockworks.short-blocks': { other: '블록 {n}개 부족' },
   },
   de: {
+    'blockworks.becomes': '{name} Stufe {n}',
+    'blockworks.becomes-more': 'Noch {k}: {name} Stufe {n}',
     'blockworks.blocks': { one: '{n} Block pro Minute', other: '{n} Blöcke pro Minute' },
     'blockworks.gold': '{n} pro Sekunde',
     'blockworks.good-sawpit': 'tiefer Wald',
@@ -195,6 +211,8 @@ export default defineLines('blockworks', {
     'blockworks.short-blocks': { one: 'Noch {n} Block', other: 'Noch {n} Blöcke' },
   },
   tr: {
+    'blockworks.becomes': '{name} seviye {n}',
+    'blockworks.becomes-more': '{k} tane daha: {name} seviye {n}',
     'blockworks.blocks': { one: 'Dakikada {n} blok', other: 'Dakikada {n} blok' },
     'blockworks.gold': 'Saniyede {n}',
     'blockworks.good-sawpit': 'sık orman',
