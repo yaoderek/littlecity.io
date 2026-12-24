@@ -38,6 +38,8 @@ export const SHORT: Readonly<Record<string, Key>> = {
   'yard-part': 'phone-hint.squares',
   'yard-next': 'phone-hint.squares',
   'yard-ship': 'phone-hint.yard',
+  'yard-iron-works': 'phone-hint.squares',
+  'yard-ironclad': 'phone-hint.yard',
   'fleet-helm': 'phone-hint.boat',
   'yard-grow': 'phone-hint.squares',
   'sail-out': 'phone-hint.sail-out',
