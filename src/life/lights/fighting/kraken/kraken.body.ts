@@ -524,6 +524,8 @@ export class Body {
         break;
       }
     }
+    // (A film's last arm comes up whole, whichever of them was cut.)
+    if (this.act?.arm === a.i && a.phase === 'rise') v.at = P;
     if (a.phase !== v.phase) this.turned(v, a, k);
     v.flat = flat;
     v.held = toward(v.held, held, held ? 16 : 5, dt);
@@ -547,7 +549,7 @@ export class Body {
     if (v.held > 0.01) pin(v.c, v.wrapped, easeInOut(v.held));
     if (this.act?.arm === a.i) {
       this.act.lay(v.wrapped, len);
-      pin(v.c, v.wrapped, 1);
+      pin(v.c, v.wrapped, this.act.hold ?? 1);
     }
     if (flat > 0) onWater(v.c, SEA_Y, r, 3, flat);
     // The shock of a ball, a wave along it.

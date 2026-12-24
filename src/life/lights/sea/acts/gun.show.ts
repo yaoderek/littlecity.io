@@ -172,6 +172,12 @@ interface Flight {
   trail: InstanceHandle;
 }
 
+/** The two at her gun: how each is made (a film's own two are the same people). */
+export const GUNNERS = [[0x90b1, 11], [0x90b2, 12]] as const;
+const hands = new WeakMap<LifeStage, State>();
+/** Where the two at her gun stand now (none: no gun of theirs, or a film's own have their place). */
+export const gunnersAt = (stage: LifeStage): readonly { x: number; y: number; z: number; heading: number }[] => (hands.get(stage)?.crew ?? []).filter((w) => w.shown);
+
 interface State {
   stage: LifeStage;
   fx: Fx;
@@ -302,6 +308,7 @@ export default defineSystem<State>({
     const voyage = show?.voyage;
     const hull = hullOf(st.stage);
     st.fx.step(dt);
+    hands.set(st.stage, st);
     if (!g || !voyage) {
       st.deck?.setMatrix(HIDDEN);
       st.crew?.forEach((w) => w.hide());
@@ -408,7 +415,7 @@ export default defineSystem<State>({
       st.busy = 0;
       return;
     }
-    const crew = (st.crew ??= [new Walker(st.stage, 0x90b1, 11), new Walker(st.stage, 0x90b2, 12)]);
+    const crew = (st.crew ??= [new Walker(st.stage, ...GUNNERS[0]), new Walker(st.stage, ...GUNNERS[1])]);
     const sunk = (empire ? contentOf(empire, duel) : null)?.hull(voyage.craft).sunk ?? false;
     const loading = !sunk && st.since < st.reload;
     st.busy = Math.max(0, Math.min(1, st.busy + (loading ? dt : -dt) / 0.45));

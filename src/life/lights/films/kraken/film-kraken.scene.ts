@@ -8,7 +8,7 @@ import { armedAtSea } from '../../fighting/kraken/kraken.scene';
 export default defineScene({
   id: 'film-kraken',
   name: 'Film: the first kraken beaten',
-  sees: 'At the helm, the first kraken at its last hit: three seconds on it is beaten, the paper closes and its film plays: an arm slides off her deck, its great eye looks at her once and shuts, the sea closes and her crew cheer. Any key skips. Then the helm as it was, its hoard floating.',
+  sees: 'At the helm, the first kraken at its last hit: three seconds on it is beaten, the view flies from her helm into its film: its last arm falls across her deck and slides off, its great eye looks at her once and shuts, the sea closes and her crew cheer. Any key skips. Then the view flies home to the helm, its hoard floating.',
   from: 'voyage',
   make(kit) {
     const look = armedAtSea(kit);

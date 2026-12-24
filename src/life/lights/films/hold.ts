@@ -10,6 +10,17 @@ export function filmHolds(): boolean {
 /** The films' own (./films.show.ts). */
 export function setFilmHolds(on: boolean): void {
   held = on;
+  pace = on ? pace : 1;
+}
+
+let pace = 1;
+/**
+ * How fast the held world goes, 0 (it stands) to 1: it slows to a stand as the view leaves her and gathers way again as the
+ * view lands, so a ship under way neither stops dead nor starts with a jerk.
+ */
+export const filmPace = (): number => (held ? pace : 1);
+export function setFilmPace(k: number): void {
+  pace = Math.max(0, Math.min(1, k));
 }
 
 export interface FilmWater {
@@ -35,10 +46,14 @@ export function setCrewActs(on: boolean): void {
 /** The lamp of the ship in a film seen again (columns, as a cog's). */
 export const FILM_LAMP = 80;
 
-let laid = false;
-/** A film's set is laid: from the closed paper before its first shot to the closed paper after its last. What the page changes of
- * how it draws for a film (src/app/main.ts) it changes at those two, unseen. */
-export const filmLaid = (): boolean => laid;
-export function setFilmLaid(on: boolean): void {
-  laid = on;
+let shown = 0;
+/**
+ * How far the picture is a film's, 0 (play) to 1: it follows the view on its way in and out. What does not belong in a film
+ * (the marks of a fight on the water) goes and comes with it.
+ */
+export const filmShown = (): number => shown;
+export function setFilmShown(k: number): void {
+  shown = Math.max(0, Math.min(1, k));
 }
+/** The picture is more a film's than play's. What the page changes of how it draws for one (src/app/main.ts) it changes as this turns: half way, where the view goes fastest. */
+export const filmLaid = (): boolean => shown > 0.5;
