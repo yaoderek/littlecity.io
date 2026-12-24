@@ -54,7 +54,7 @@ import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/li
 import { broadside as twoSided, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
-import { CRAFT } from '@/empire/lights/sea/tuning';
+import { CRAFT, SHIP_KINDS } from '@/empire/lights/sea/tuning';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
 import { directionOf, headingOf, drawnHullOf as craftHull, HULL_GAP, hullGap, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
@@ -162,6 +162,9 @@ interface Out {
   pier?: { x: number; z: number };
 }
 
+
+/** A ship's key as saved: the first boat, or any kind of hers (Sea 43: the ironclad and the Boatyard's boats too) and her id. */
+const OUT_KEY = new RegExp(`^(first|(${SHIP_KINDS.join('|')})-\\d+)$`);
 
 export interface FleetBag {
   home: { x: number; z: number } | null;
@@ -370,7 +373,7 @@ export default defineRules<FleetBag, Fleet>({
     const out: Record<string, Out> = {};
     for (const [k, raw] of Object.entries(rec(o.out))) {
       const v = rec(raw);
-      if (!/^(first|(cog|galleon|skiff|pathfinder|frigate)-\d+)$/.test(k) || !fin(v.x, v.z)) continue;
+      if (!OUT_KEY.test(k) || !fin(v.x, v.z)) continue;
       const order = readOrder(v.order);
       // (Fighting 12) A ship going home in the save (a crippled one, before order 12) lies at her mooring, whole.
       if (order?.kind === 'home' && !order.at) continue;
