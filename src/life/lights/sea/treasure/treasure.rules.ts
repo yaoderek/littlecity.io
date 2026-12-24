@@ -201,7 +201,7 @@ export default defineRules<TreasureBag, Treasure>({
         bag.up = null;
         bag.leg = 0;
         // A cloth just won is the one she sets.
-        if (isCloth(m.thing)) for (const k of KEEPSAKES) if (isCloth(k) && k !== m.thing && !bag.off.includes(k)) bag.off.push(k);
+        if (isCloth(m.thing)) api.wear(m.thing, true);
         if (m.id !== GREAT.id && quarters() >= QUARTERS && !bag.found.includes(GREAT.id)) {
           bag.found.push(GREAT.id);
           bag.up = GREAT.id;

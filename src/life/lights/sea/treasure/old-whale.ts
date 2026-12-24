@@ -104,9 +104,9 @@ export class OldWhale {
     }
     // Where it would be: off her beam, a little ahead; it swims there as a whale does, turning slowly.
     const tx = b.x + Math.cos(b.yaw) * SWIM.off * this.side + Math.sin(b.yaw) * SWIM.ahead, tz = b.z - Math.sin(b.yaw) * SWIM.off * this.side + Math.cos(b.yaw) * SWIM.ahead;
-    const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz);
-    const along = clamp01(d / 14);
-    const goal = b.yaw + angleDelta(b.yaw, Math.atan2(dx, dz)) * along * (dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw) > -4 ? 1 : 0.25);
+    const dx = tx - this.x, dz = tz - this.z;
+    // (Side by side with her; bent toward its place only as far as it has way to make to it, never turned back to it.)
+    const goal = b.yaw + Math.atan2(dx * Math.cos(b.yaw) - dz * Math.sin(b.yaw), Math.max(14, dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw)));
     const turn = angleDelta(this.yaw, goal);
     this.yaw += Math.max(-SWIM.turn * dt, Math.min(SWIM.turn * dt, turn * glide(1.2, dt)));
     const ahead = dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw);

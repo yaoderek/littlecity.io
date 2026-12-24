@@ -85,6 +85,19 @@ describe('the maps', () => {
     expect(t.worn()).not.toContain('kite');
   });
 
+  test('a cloth just won is the one she sets, whichever she had', () => {
+    const { t } = fresh();
+    for (const m of MAPS) {
+      if (m.lies) {
+        t.layLead({ x: 10, z: 10 });
+        t.sail(10, 10);
+      }
+      t.laySpot(m.id, at(50, 50));
+      t.dig(50, 50);
+      if (m.thing === 'stripes' || m.thing === 'ghost') expect(t.cloth()).toBe(m.thing);
+    }
+  });
+
   test('its bag saves and loads, and nothing broken stops a save', () => {
     const { e, t } = fresh();
     t.layLead({ x: 4, z: 5 });

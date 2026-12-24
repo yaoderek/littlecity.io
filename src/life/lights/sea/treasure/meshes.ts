@@ -250,14 +250,32 @@ export function poolMesh(): MeshData {
   });
 }
 
+const unit = (x: number, y: number, z: number): Vec3 => {
+  const l = Math.hypot(x, y, z) || 1;
+  return [x / l, y / l, z / l];
+};
+
 /** The moon the pool keeps: a pale round stone that shines, 1 across. */
 export const moonMesh = (): MeshData =>
   cached('treasure-moon', () => {
     const b = new MeshBuilder({ ink: 'treasure-moon' });
     b.setPattern(airborne(PATTERN.glow)).setColor('#fdf6dc').setInk('moon');
-    lump(b, 0, 0, 0, 0.5, 0.5, 0.5, { seg: 18, rings: 12 });
-    b.setColor('#efe3bd').setInk('moon-marks');
-    for (const [x, y, z, r] of [[0.2, 0.22, 0.36, 0.1], [-0.16, 0.02, 0.44, 0.13], [0.1, -0.24, 0.4, 0.07], [-0.3, 0.26, -0.26, 0.12], [0.26, -0.06, -0.38, 0.1]] as const) lump(b, x, y, z, r, r, r * 0.4, { seg: 8, rings: 4 });
+    lump(b, 0, 0, 0, 0.5, 0.5, 0.5, { seg: 28, rings: 18 });
+    // Its seas: patches lying in its face, no line round them (the same ink), so its edge stays round.
+    b.setColor('#eadcae');
+    for (const [x, y, z, r] of [[0.4, 0.75, 0.5, 0.2], [-0.5, 0.6, 0.62, 0.27], [0.1, 0.3, 0.95, 0.15], [0.75, 0.62, -0.2, 0.17], [-0.2, 0.86, -0.46, 0.24], [-0.88, 0.45, -0.1, 0.16], [0.35, 0.5, -0.8, 0.2], [0.85, 0.2, 0.5, 0.13]] as const) {
+      const n = unit(x, y, z), u = unit(n[2], 0, -n[0]), v: Vec3 = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+      const on = (a: number, k: number): Vec3 => {
+        const c = Math.cos(a) * r * k, w = Math.sin(a) * r * k * 0.86;
+        const q = unit(n[0] + u[0] * c + v[0] * w, n[1] + u[1] * c + v[1] * w, n[2] + u[2] * c + v[2] * w);
+        return [q[0] * 0.507, q[1] * 0.507, q[2] * 0.507];
+      };
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2, c = ((i + 1) / 14) * Math.PI * 2;
+        b.tri(on(0, 0), on(a, 0.5), on(c, 0.5), { normals: [n, n, n] });
+        b.quad(on(a, 0.5), on(a, 1), on(c, 1), on(c, 0.5), { normals: [n, n, n, n] });
+      }
+    }
     return b.build();
   });
 

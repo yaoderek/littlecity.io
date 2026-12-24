@@ -57,7 +57,7 @@ export const MAPS: readonly MapDef[] = [
   { id: 'goldhead', lies: { how: 'bottle', at: { x: 480, z: 740 }, place: 'red-sails-waters.cinnabar' }, by: [{ x: 388, z: 904, off: 40 }], x: { x: 672, z: 802 }, shore: true, hint: 'rock', thing: 'goldhead', quarter: true },
   { id: 'moonpool', lies: { how: 'gift', at: { x: 468, z: 214 }, place: 'greenwood.alder-cove' }, by: [{ x: 628, z: 424, off: 40 }], x: { x: 580, z: 340 }, shore: false, hint: 'moon', thing: 'moonpool' },
   { id: 'fishbowl', lies: { how: 'bottle', at: { x: 488, z: 34 }, place: 'greenwood.fern-isle' }, by: [{ x: 610, z: 72, off: 24 }], x: { x: 652, z: 150 }, shore: false, hint: 'rock', thing: 'fishbowl' },
-  { id: 'kite', lies: { how: 'captain', at: { x: 460, z: 560 }, place: 'red-sails-waters.red-harbour' }, by: [{ x: 650, z: 630, off: 40 }], x: { x: 942, z: 602 }, shore: true, hint: 'tower', thing: 'kite', quarter: true },
+  { id: 'kite', lies: { how: 'captain', at: { x: 460, z: 560 }, place: 'red-sails-waters.red-harbour' }, by: [{ x: 650, z: 630, off: 40 }], x: { x: 937, z: 572 }, shore: true, hint: 'tower', thing: 'kite', quarter: true },
   { id: 'great', lies: null, by: [{ x: 650, z: 630, off: 60 }], x: { x: 772, z: 650 }, shore: false, hint: 'whale', thing: 'whale' },
 ];
 
