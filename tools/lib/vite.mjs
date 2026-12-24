@@ -17,7 +17,8 @@ const configFile = path.join(ROOT, 'vite.config.ts');
 // A cache of its own, so a tool never fights a running `npm run dev` over node_modules/.vite.
 const cacheDir = path.join(ROOT, 'node_modules', '.vite-tools');
 
-function freePort() {
+/** A port nobody listens on, chosen by the OS. */
+export function freePort() {
   return new Promise((resolve, reject) => {
     const probe = net.createServer();
     probe.unref();
