@@ -12,6 +12,8 @@ import { resolveTown } from '@/resolve/index';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { emptyWorld } from '@/world/world';
 import { MeshBuilder } from '@/gen/mesh';
+import { canvasOfDye } from './empire/canvas';
+import { EMPIRE_STYLE } from './empire/style';
 import { boardingIronMesh, flagshipMesh, harpoonGunMesh, harpoonMesh, skull, winchMesh } from './harpooner';
 import { GREY_LOOK, HARPOONER_LOOK, IRON_LOOK, ironFunnels, RED_LOOK, rigOf, SHIP_KINDS, shipIndex } from './rig';
 
@@ -113,6 +115,16 @@ describe('big ship drawings', () => {
     for (const t of [0.02, 0.5, 0.98]) expect(rig.spec.rail(t)).toBeGreaterThan(hers.spec.rail(t) * 0.95);
     expect(validateMesh(flagshipMesh(rig.hull))).toEqual([]);
     expect(rig.masts.every((m) => Math.abs(m.z - rig.hull.z(0.47, 0.4)) > 0.7)).toBe(true);
+  });
+
+  // (Sea 43) The Boatyard's boats' sails are cut their own way, and took no dye: a dyed sloop's stayed striped.
+  test('a sail colour from the Shop shows on every boat of the Boatyard that has a sail', () => {
+    const red = canvasOfDye(1);
+    for (const kind of SHIP_KINDS.filter(isBoat)) rigOf(kind, 0).sails.forEach((s, i) => {
+      const cloth = (canvas: number) => draw('ship-sail', 'cloth', { ship: shipIndex(kind), sail: i, look: 0, style: EMPIRE_STYLE.hers, side: 1, canvas });
+      expect([...cloth(red).color], `${kind} ${i}`).not.toEqual([...cloth(0).color]);
+      expect(validateMesh(cloth(red))).toEqual([]);
+    });
   });
 
   test('every sail of every ship draws, furled and set; flags, oars, plank and goods draw', () => {

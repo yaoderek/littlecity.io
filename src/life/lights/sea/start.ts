@@ -30,6 +30,7 @@ import burnRules, { BURN } from './boatyard/fireship/burn.rules';
 import { mountSpecial } from './boatyard/special.tag';
 import beltRules from './shop/belt/belt.rules';
 import { mountBelt } from './shop/belt/belt.tag';
+import { mountRace, type RaceShell } from './race/race';
 import diveRules from './boatyard/submersible/dive.rules';
 import { setShoals } from '@/life/lights/ships/boats/motion';
 import { bandOf } from './life/waters';
@@ -259,6 +260,7 @@ export function startSea(host: SeaHost): Sea {
   // the trader's cog lies the way the towns draw it (Sea 18).
   const foeSize = new Map<string, { long?: number; beam?: number; r: number }>();
   let afloatNow: ReturnType<typeof createVoyage> | null = null;
+  let race: RaceShell | null = null;
   const hullsAfloat = (): Afloat[] => {
     const out: Afloat[] = [];
     const box = (what: string, b: HullBox): void => void out.push({ what, x: b.x, z: b.z, heading: b.heading, long: b.long, beam: b.beam });
@@ -295,6 +297,9 @@ export function startSea(host: SeaHost): Sea {
     });
     // (Sea 37) The raiders' own boats: a raid's on its way in or out, an assault's from its harbour.
     out.push(...raidHulls(raidsOf(view.stage).list), ...fleetHulls(view.stage));
+    // (Sea 43) The boat she races.
+    const heron = race?.hull();
+    if (heron) out.push(heron);
     return out;
   };
   /**
@@ -1568,6 +1573,8 @@ export function startSea(host: SeaHost): Sea {
   const special = mountSpecial(layer, empire, touch);
   /** (Sea 43) What she has from the Shop to use at the helm: a number key each (./shop/belt). */
   const belt = mountBelt(layer, empire, touch, (text) => void passing.say({ key: 'belt', text, life: 2.4 }));
+  /** (Sea 43) The races round the buoys off her Boatyard (./race). */
+  race = mountRace({ layer, stage: view.stage, empire, solid: () => voyage.solid, lit: (x, z) => host.field.seen(x, z), wind: (x, z) => host.wind(x, z), hulls: () => hullsNow(), say: (text) => void passing.say({ key: 'race', text, life: 4.5 }), see: (p) => seenOnScreen(view, p) });
   const onMortarKey = (e: KeyboardEvent): boolean => {
     // (Sea 42) M brings the treasure map out; its numbers while it is open.
     if (host.jobs.frame.active === 'helm' && treasureKey(e)) {
@@ -1730,7 +1737,7 @@ export function startSea(host: SeaHost): Sea {
       // (Sea 43) And her storm keel, and what is up from her belt: a kite sail, an anchor dragging, oars.
       const upKey = craftUpKey(voyage.craft), sash = contentOf(empire, beltRules), shopBag = contentOf(empire, shopRules)?.bag;
       const keel = keelShare(shopBag, upKey);
-      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z, voyage.craft.kind, keel) * (sash?.pace ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
+      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z, voyage.craft.kind, keel) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(shopBag, upKey) * scaleTurn(contentOf(empire, serpent)) * (voyage.helm ? (sash?.turn ?? 1) : 1);
       (b as Boat).oars = fitted(shopBag, upKey, 'oars');
@@ -1769,6 +1776,7 @@ export function startSea(host: SeaHost): Sea {
         for (const q of stepsOf) if (q.at && host.field.seen(q.f.x, q.f.z)) steps.push(q.at);
       }
       special.step(atHelm && voyage.helm && !host.jobs.frame.gliding ? { kind: voyage.craft.kind, x: b.x, z: b.z } : null, (p) => seenOnScreen(view, p));
+      race?.step(dt, atHelm && voyage.helm ? b : null, voyage.craft.kind);
       belt.step(atHelm && voyage.helm && !host.jobs.frame.gliding ? b : null);
       if (atHelm) helmBack = false;
       // (Fighting 12) Sunk: once the view is dark she leaves the helm and is at her own pier, on foot; what went

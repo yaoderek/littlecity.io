@@ -1,0 +1,53 @@
+/* A race at the helm (Sea 43, ./race.ts): the count in the middle, then one pill at the top: the time, the buoy, the place. */
+.lc-race {
+  position: absolute;
+  left: 50%;
+  top: calc(12px + env(safe-area-inset-top));
+  translate: -50% 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 15px;
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 13px 12px 14px 12px;
+  background: var(--lc-card);
+  box-shadow: 1.5px 2.5px 0 var(--lc-shadow);
+  font-family: var(--lc-font);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--lc-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.lc-race[hidden], .lc-race-count[hidden], .lc-race-next[hidden] { display: none; }
+/* (Under a foe's bar, in a fight on the course.) */
+.lc-race.lc-race-low { top: calc(84px + env(safe-area-inset-top)); }
+.lc-race-place { padding: 0 9px; border-radius: 9px; background: color-mix(in srgb, var(--lc-ink) 12%, transparent); }
+.lc-race-ahead .lc-race-place { background: var(--lc-pick); }
+.lc-race-count {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  translate: -50% -50%;
+  z-index: 3;
+  font-family: var(--lc-font);
+  font-size: 92px;
+  font-weight: 800;
+  color: var(--lc-ink);
+  -webkit-text-stroke: 12px var(--lc-card);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+.lc-race-beat { animation: lc-race-beat 0.9s ease-out both; }
+@keyframes lc-race-beat {
+  0% { scale: 1.7; opacity: 0; }
+  22% { scale: 1; opacity: 1; }
+  78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* The next buoy: an arrow bouncing over it, or at the screen's edge pointing its way. */
+.lc-race-next { position: absolute; left: 0; top: 0; z-index: 2; width: 44px; height: 44px; margin: -22px 0 0 -22px; pointer-events: none; }
+.lc-race-next svg { display: block; width: 100%; height: 100%; overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .lc-race-beat { animation: none; } }
