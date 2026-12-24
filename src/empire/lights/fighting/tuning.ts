@@ -1,5 +1,7 @@
 // Little Empire tuning: the Fighting (raids, cannon, battles, squads, Mend, powers) numbers. Re-exported whole by ../tuning.ts.
 
+import { ofGifts } from '../sea/gifts';
+
 /**
  * Raids (design 11.1, 11.2). The first sets out 10 minutes of play after the first deal (the contract said
  * 90 s; at 90 s chapter 4 was over in under five minutes, before a second call or a friend to warn; at 10
@@ -94,7 +96,7 @@ export const POWER = { lightning: 60, bomb: 200, 'big-one': 1000, growth: 1.15 }
  * A cog carries one gun; a galleon six a side. The player at the helm aims the flagship's guns: they count twice.
  */
 export const SHIP_WAR = {
-  guns: { skiff: 0, cog: 1, galleon: 12, pathfinder: 2, frigate: 8, ironclad: 16 },
+  guns: { skiff: 0, cog: 1, galleon: 12, pathfinder: 2, frigate: 8, ironclad: 16, ...ofGifts((g) => g.guns) },
   helm: 2,
   /**
    * (Sea 22) Her guns reload this much sooner than the rest (a share of the reload): the frigate's crews are drilled

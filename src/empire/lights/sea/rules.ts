@@ -4,6 +4,7 @@
 // The voyage's rules (lit water, the lamp, the kit, foundering and the tow) are pure in ./water.ts; what is
 // saved of them is Sea's part of the save (./state.ts); the voyage (src/empire/voyage/) sails by them.
 
+import { giftOffered, isGift } from './gifts';
 import { HOME } from '../home/realm';
 import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { Edit } from '@/core/world';
@@ -286,7 +287,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
           grow: y.grow ?? null,
           ...(y.pieces ? { pieces: y.pieces } : {}),
           building: on ? on.id : null,
-          offers: SHIP_KINDS.filter((kind) => SHIPS[kind].slip <= TOP_TIER || iron || y.slip >= SHIPS[kind].slip).map((kind) => ({
+          offers: SHIP_KINDS.filter((kind) => !isGift(kind) || giftOffered(s.content, s.ships, kind)).filter((kind) => SHIPS[kind].slip <= TOP_TIER || iron || y.slip >= SHIPS[kind].slip).map((kind) => ({
             kind,
             price: ctx.realm.shipPrice(kind, y.at),
             ...(shipBlocks(kind) ? { blocks: shipBlocks(kind) } : {}),
@@ -299,6 +300,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     buildShip(yard, kind) {
       const y = ctx.yardList.find((x) => x.key === yard);
       const spec = SHIPS[kind];
+      if (isGift(kind) && !giftOffered(s.content, s.ships, kind)) return false; // (Fighting 31) one of each, once her wonder gave her
       if (!y || !spec || y.slip < spec.slip || s.gold < ctx.realm.shipPrice(kind, y.at) || (shipBlocks(kind) > 0 && ctx.blocksLeft() < shipBlocks(kind)) || s.ships.some((sh) => sh.yard === yard && sh.state === 'building')) return false;
       s.gold -= ctx.realm.shipPrice(kind, y.at);
       s.lost.blocks += shipBlocks(kind); // spent outside the world, as her upgrades' are

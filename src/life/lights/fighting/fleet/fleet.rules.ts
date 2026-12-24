@@ -370,7 +370,7 @@ export default defineRules<FleetBag, Fleet>({
     const out: Record<string, Out> = {};
     for (const [k, raw] of Object.entries(rec(o.out))) {
       const v = rec(raw);
-      if (!/^(first|(cog|galleon|skiff|pathfinder|frigate)-\d+)$/.test(k) || !fin(v.x, v.z)) continue;
+      if (!/^(first|[a-z]+-\d+)$/.test(k) || !fin(v.x, v.z)) continue;
       const order = readOrder(v.order);
       // (Fighting 12) A ship going home in the save (a crippled one, before order 12) lies at her mooring, whole.
       if (order?.kind === 'home' && !order.at) continue;

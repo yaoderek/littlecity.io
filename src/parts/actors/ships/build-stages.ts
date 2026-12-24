@@ -30,17 +30,18 @@ import { drawGalleon } from './galleon.part';
 import { drawHerIronclad } from './ironclad.part';
 import { drawPathfinder } from './pathfinder.part';
 import { livery } from './empire/livery';
+import { giftLivery, GIFTS_DRAWN, isGiftHull, type GiftHull } from './gifts';
 import { shipPaint } from './paint';
 import { rigOf } from './rig';
 
 /** (Sea 22) The pathfinder and the frigate are Little Empire's own; Free build's yard builds only the first two. */
-export type YardKind = 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad';
+export type YardKind = 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | GiftHull;
 
 /** The ink namespace of every stage's drawing (one, so a stage and the next share their surfaces). */
 const INK = 'shipyard-hull';
 
 /** How many ribs each kind is framed with, and how many strakes it is planked in. */
-const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13, pathfinder: 11, frigate: 13, ironclad: 15 };
+const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13, pathfinder: 11, frigate: 13, ironclad: 15, bellship: 13, isleship: 11, greenship: 13 };
 const STRAKES = 7;
 /** The paint goes on to these heights (hull frame), one band a step: none, bottom and boot, to the wale, the upper works, all. */
 const PAINT = [-9, 0.08, 0.3, 0.62, 9];
@@ -100,6 +101,7 @@ function full(kind: YardKind, look: number, style = 0): Full {
   // (Look 02) A ship of hers on the Empire's slip is painted as she will sail: the Empire's style, her livery.
   const liv = style ? livery(style) : null;
   if (kind === 'ironclad') drawHerIronclad(b, rig);
+  else if (isGiftHull(kind)) GIFTS_DRAWN[kind].draw(b, rig, giftLivery(kind));
   else if (liv) {
     if (kind === 'cog') drawCog(b, rig, liv, true);
     else if (kind === 'pathfinder') drawPathfinder(b, rig, liv, true);
@@ -113,6 +115,7 @@ function full(kind: YardKind, look: number, style = 0): Full {
   const rigNames = ['mast', 'mast-top', 'rigging', 'bowsprit'];
   // (Sea 40) An ironclad's funnels are stepped with her masts.
   if (kind === 'ironclad') for (let i = 0; i < 2; i++) rigNames.push(`funnel-foot${i}`, `funnel${i}`, `funnel-band${i}`, `funnel-ring${i}`, `funnel-top${i}`, `steam-pipe${i}`, `funnel-stays${i}`);
+  if (isGiftHull(kind)) rigNames.push(...(GIFTS_DRAWN[kind].lastUp ?? []));
   for (let i = 0; i < 3; i++) rigNames.push(`mast${i}`, `mast${i}-top`, `lantern${i}-iron`, `lantern${i}-glow`);
   f = { mesh: b.build(), skin, rig: new Set(rigNames.map((n) => b.inkOf(n))) };
   // Only the last two kinds and looks asked for are kept: a yard builds one ship at a time (two on a desktop).

@@ -56,6 +56,7 @@ import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
+import { isGift, ofGifts } from '@/empire/lights/sea/gifts';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
@@ -76,7 +77,7 @@ export const DUEL = {
   flight: 0.9,
   hit: 0.9,
   /** Hits her hull takes, by her kind (a skiff and the dinghy are not in the order: kept small). */
-  hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10, ironclad: 30 } as Record<string, number>,
+  hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10, ironclad: 30, ...ofGifts((g) => g.hits) } as Record<string, number>,
   /** (Fighting 19) A ship of hers within this many columns of her ship at the helm as it goes down takes command. */
   pass: 40,
   /** (Fighting 19) Seconds a pass waits for the shell to take it; not taken by then, she is carried home as before. */
@@ -542,7 +543,7 @@ export default defineRules<DuelBag, Duel>({
     const stuck = (): 'yard' | 'gold' | null => {
       if (!bag.firstLost || bag.sinking || s.ships.length > 0) return null;
       if (!ctx.yardList.length) return 'yard';
-      const cheapest = Math.min(...ctx.yardList.flatMap((y) => SHIP_KINDS.filter((k) => y.slip >= SHIPS[k].slip).map((k) => SHIPS[k].price)));
+      const cheapest = Math.min(...ctx.yardList.flatMap((y) => SHIP_KINDS.filter((k) => !isGift(k) && y.slip >= SHIPS[k].slip).map((k) => SHIPS[k].price)));
       return s.gold >= cheapest ? null : 'gold';
     };
     // (Sea 19b) The water as a craft sees it: no column anything is built in (a pier, a quay, a span). When it
