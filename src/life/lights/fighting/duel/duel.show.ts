@@ -426,7 +426,7 @@ export default defineSystem<State>({
       const id = `${x.key}@${x.at}`;
       if (st.wrecked.has(id)) continue;
       st.wrecked.add(id);
-      wreckAt(st, x.x, x.z, x.kind === 'galleon' ? 1.6 : 1.2);
+      wreckAt(st, x.x, x.z, x.kind === 'ironclad' ? 2.2 : x.kind === 'galleon' ? 1.6 : 1.2);
     }
     // The view darkens as she goes under, stays dark until she is at her pier, and clears there.
     const dark = d.came && !d.came.laid ? 1 : (d.sunkShare()?.dark ?? 0);

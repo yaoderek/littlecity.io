@@ -3,9 +3,9 @@
 //
 // From where she lies: first straight aside or astern a few columns, her heading kept, then on to her mooring, coming
 // round early or late. Every pose along it is judged by her whole rectangle: a hand off every hull and in no solid
-// column. The shortest that is clear; null: none. Looked for once, when she is held.
+// column, or no nearer than she lies already. The shortest that is clear; null: none. Looked for once, when she is held.
 
-import { hullsWithin, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { hullGap, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
 import type { Lane } from '@/empire/voyage/keepoff';
 import { headingOf } from './harbour';
@@ -26,9 +26,13 @@ const angleTo = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Ma
 
 export function wayOff(from: Pose, to: Pose, [long, beam]: readonly [number, number], hulls: readonly HullBox[], solid: Solid | null): WayOff | null {
   const near = hulls.filter((h) => Math.hypot(h.x - from.x, h.z - from.z) < 45);
+  // (New from the slip her bow may still be over its end and a trader close beside her: she goes no nearer than she lies.)
+  const now: HullBox = { x: from.x, z: from.z, heading: headingOf(from.yaw), long, beam };
+  const deep = Math.max(SOLID_TOL, solid ? depthIn(solid, now) : 0) + 1e-6;
+  const rooms = near.map((h) => Math.min(ROOM, hullGap(now, h) - 0.02));
   const clear = (p: { x: number; z: number; heading: number }): boolean => {
     const box: HullBox = { ...p, long, beam };
-    return !(solid && depthIn(solid, box) > SOLID_TOL) && !near.some((h) => hullsWithin(box, h, ROOM));
+    return !(solid && depthIn(solid, box) > deep) && !near.some((h, i) => hullGap(box, h) < rooms[i]!);
   };
   const sx = Math.cos(from.yaw), sz = -Math.sin(from.yaw), fx = Math.sin(from.yaw), fz = Math.cos(from.yaw);
   const turn = angleTo(from.yaw, to.yaw);
@@ -48,9 +52,8 @@ export function wayOff(from: Pose, to: Pose, [long, beam]: readonly [number, num
         const k = v.two > 1e-6 ? (d - v.one) / v.two : 1, e = Math.max(0, Math.min(1, (k - r0) / (r1 - r0)));
         return { x: v.x + (to.x - v.x) * k, z: v.z + (to.z - v.z) * k, heading: headingOf(from.yaw + turn * e * e * (3 - 2 * e)) };
       };
-      // (Not her own place: she lies there, however near the hull that holds her.)
       let ok = clear(lane(length));
-      for (let s = LOOK; ok && s < length; s += LOOK) ok = s < 1 || clear(lane(s));
+      for (let s = LOOK; ok && s < length; s += LOOK) ok = clear(lane(s));
       if (ok) return { lane, length };
     }
   }
