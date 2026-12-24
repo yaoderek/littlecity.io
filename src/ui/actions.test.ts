@@ -24,7 +24,7 @@ describe('the tray catalogue', () => {
   test("Empire's bar: Blocks (the ground's pieces with them), Buildings, Nature and Tools; Free has no Buildings (Home 20)", () => {
     const ids = (d: (typeof DRAWER_IDS)[number]): string[] => drawerItems(d, true).map((i) => i.id);
     expect(ids('build')).toEqual(['auto', 'house', 'tower', 'arch', 'dock', 'marble', 'pillar', 'stairs', 'path', 'plaza', 'field', 'fence', 'wall']);
-    expect(ids('buildings')).toEqual(['stall', 'sawpit', 'quarry', 'brickworks', 'factory', 'boatyard', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument']);
+    expect(ids('buildings')).toEqual(['stall', 'sawpit', 'quarry', 'brickworks', 'factory', 'boatyard', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument']);
     expect(ids('ground')).toEqual([]);
     expect(ids('nature')).toEqual(['raise', 'dig', 'level', 'tree', 'garden']);
     expect(drawerItems('buildings')).toEqual([]);
