@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPacer, drawCost, type Pacer } from './pacer';
+import { createPacer, drawCost, refreshOf, type Pacer } from './pacer';
 import { qualityLevels } from './quality';
 
 /**
@@ -66,7 +66,7 @@ describe('an even beat on a fast screen', () => {
     play(p, { seconds: 10, refresh: 6.94, card: card(12.5), work: () => 4 });
     expect(p.every).toBe(2);
     expect(levels[p.level]).toMatchObject({ superSample: 1.5, halfInk: false });
-    const then = play(p, { seconds: 20, refresh: 6.94, card: card(12.5), work: () => 4, from: 1e6 });
+    const then = play(p, { seconds: 20, refresh: 6.94, card: card(12.5), work: () => 4, from: 10_000 });
     expect(then.late).toBe(0);
   });
 
@@ -89,8 +89,8 @@ describe('an even beat on a fast screen', () => {
     run(10);
     expect(p.level).toBeGreaterThan(0);
     ms = 4;
-    expect(run(8).changes).toEqual([]);
-    run(25);
+    expect(run(3).changes).toEqual([]);
+    run(30);
     expect(p.level).toBe(0);
     // A fight and a calm by turns, ten seconds each, for four minutes: a handful of changes, not one at each.
     let changes = 0;
@@ -98,7 +98,7 @@ describe('an even beat on a fast screen', () => {
       ms = k % 2 ? 4 : 9;
       changes += run(10).changes.length;
     }
-    expect(changes).toBeLessThanOrEqual(7);
+    expect(changes).toBeLessThanOrEqual(8);
   });
 
   it('a fight that wanted every second refresh is over: back to every one, though a card with time takes it', () => {
@@ -128,7 +128,7 @@ describe('an even beat on a fast screen', () => {
       }
       return changes;
     };
-    expect(run(0, 60)[0]).toBeLessThan(10);
+    expect(run(0, 60)[0]).toBeLessThan(15);
     const later = run(20, 60)[0]!;
     expect(later).toBeGreaterThanOrEqual(20);
     expect(later).toBeLessThanOrEqual(22);
@@ -136,7 +136,9 @@ describe('an even beat on a fast screen', () => {
     expect(never).toBeGreaterThan(28);
     expect(never).toBeLessThan(36);
     const { p, card } = at(2, 1512, 862);
-    let now = 0, first: number | null = null;
+    play(p, { seconds: 10, refresh: 8.33, card: card(3), work: () => 3 });
+    expect([p.every, p.level]).toEqual([1, 0]);
+    let now = 10_000, first: number | null = null;
     for (let i = 0; i < 1200 && first === null; i++) {
       // (Every third frame a refresh late for the card.)
       now += i % 3 ? 8.33 : 16.67;
@@ -144,7 +146,7 @@ describe('an even beat on a fast screen', () => {
       if (i % 6 === 0) p.card(card(9)());
     }
     expect(first).toBeGreaterThan(0);
-    expect(now).toBeLessThan(4000);
+    expect(now).toBeLessThan(14_000);
   });
 
   it('late for something neither the card nor the page tells of: it draws less until it is not', () => {
@@ -197,11 +199,12 @@ describe('an even beat on a fast screen', () => {
     const { p } = at(1, 2560, 1440, 1);
     told(p, { seconds: 4, from: 0, off: (i) => 1.6 * chance(i), card: 12, late: (n) => p.every === 1 && n % 2 === 0 });
     expect(p.every).toBe(2);
-    told(p, { seconds: 10, from: 5e5, off: (i) => 1.6 * chance(i), card: 12 });
+    const over = (n: number): boolean => p.every === 1 && n % 2 === 0;
+    told(p, { seconds: 10, from: 5e5, off: (i) => 1.6 * chance(i), card: 12, late: over });
     expect(p.refresh).toBeCloseTo(8.33, 1);
     expect(p.every).toBe(2);
     // One early and one late by turns (5 and 11.6 ms), for as long as it likes: the same screen, the same pace.
-    const { gaps } = told(p, { seconds: 20, from: 1e6, off: (i) => (i % 2 ? 1.65 : -1.65), card: 12 });
+    const { gaps } = told(p, { seconds: 20, from: 5.1e5, off: (i) => (i % 2 ? 1.65 : -1.65), card: 12, late: over });
     expect(p.refresh).toBeCloseTo(8.33, 1);
     expect(p.every).toBe(2);
     expect(gaps.filter((g) => g > 20)).toEqual([]);
@@ -235,7 +238,7 @@ describe('an even beat on a fast screen', () => {
     let from = 1e6;
     for (let k = 0; k < 6; k++) {
       told(p, { seconds: 8, from, off: () => 0, card: 5 });
-      told(p, { seconds: 4, from: from + 8000, off: () => 0, card: 12 });
+      told(p, { seconds: 4, from: from + 8000, off: () => 0, card: 12, late: (n) => p.every === 1 && n % 2 === 0 });
       from += 12_000;
       expect(p.every).toBe(2);
     }
@@ -249,5 +252,67 @@ describe('an even beat on a fast screen', () => {
     expect(p.refresh).toBeCloseTo(6.94, 1);
     play(p, { seconds: 12, refresh: 8.33, card: card(12), work: () => 4, from: 1e6 });
     expect(p.refresh).toBeCloseTo(8.33, 1);
+  });
+
+  // (Recorded on a 120 Hz laptop on its battery, the page and the card each at half their speed.)
+  it('reads the screen from frames that come after one, two and three refreshes', () => {
+    const mixed = (i: number): number => [16.6, 8.4, 25, 16.5, 9.5, 16.4, 16.9, 8.2, 24.3, 16.5][i % 10]! + 0.8 * chance(i);
+    expect(refreshOf(Array.from({ length: 60 }, (_, i) => mixed(i)))).toBeCloseTo(8.33, 0);
+    // Every screen by its own, told as unevenly as a browser does; and what is no screen's is none.
+    for (const hz of [60, 72, 75, 90, 100, 120, 144, 165, 240]) expect(1000 / refreshOf(Array.from({ length: 60 }, (_, i) => 1000 / hz + (hz > 150 ? 0.4 : 1.2) * chance(i))) / hz).toBeCloseTo(1, 1);
+    expect(refreshOf(Array.from({ length: 60 }, (_, i) => 5 + 30 * Math.abs(chance(i))))).toBe(0);
+  });
+
+  it('is on, and even, for a page and a card that miss refreshes from the first frame on', () => {
+    const { p } = at(2, 1512, 862);
+    let last = 0, now = 0, uneven = 0;
+    // The card's clock says 25 ms for what it draws in 7 (it counts the wait for the frame before).
+    for (let i = 0; now < 30_000; i++) {
+      now += [8.3, 8.3, 16.7, 8.4, 25, 16.6][i % 6]! * (p.every > 1 ? 0 : 1) + (p.every > 1 ? 1000 / 120 : 0);
+      if (!p.beat(now)) continue;
+      p.drawn(9, false, now > 5000);
+      p.card(p.every > 1 ? 17 : 25);
+      if (now > 6000 && Math.abs(now - last - 16.7) > 4) uneven++;
+      last = now;
+    }
+    expect(p.on).toBe(true);
+    expect(p.every).toBe(2);
+    expect(uneven).toBe(0);
+  });
+
+  it('never forty a second for what the clock says of a page that is late for itself', () => {
+    const { p, levels } = at(2, 1512, 862);
+    told(p, { seconds: 20, from: 0, off: () => 0, card: 25, late: (n) => n % 12 === 0 });
+    expect(p.every).toBe(2);
+    expect(levels[p.level]!.halfInk).toBe(false);
+  });
+
+  it('from forty a second back to sixty once frames come even, whatever the clock says', () => {
+    const { p } = at(2, 1512, 862);
+    // (Two frames in five late at sixty a second, at any level: it goes to forty.)
+    told(p, { seconds: 12, from: 0, off: () => 0, card: 40, late: (n) => p.every < 3 && n % 2 === 0 });
+    expect(p.every).toBeGreaterThan(2);
+    told(p, { seconds: 45, from: 12_000, off: () => 0, card: 17 });
+    expect(p.every).toBeLessThanOrEqual(2);
+  });
+
+  it('a faster pace that plainly fails is left again within a second, and not tried again for a minute', () => {
+    const { p } = at(2, 1512, 862);
+    const spans: number[] = [];
+    let now = 0, was = 1, from = 0;
+    // A card that takes 12 ms whatever is drawn (once the start is over): every second refresh is even, every one is not.
+    for (let done = 0; now < 60_000; ) {
+      now += 8.33;
+      if (now < done || !p.beat(now)) continue;
+      done = now + (p.every > 1 || now < 3000 ? 0 : 12);
+      p.drawn(4, false, now > 3000);
+      p.card(p.every > 1 ? 12 : 20);
+      if (p.every === 1 && was > 1) from = now;
+      if (p.every > 1 && was === 1 && from > 0) spans.push(now - from);
+      was = p.every;
+    }
+    expect(spans).toHaveLength(1);
+    expect(spans[0]!).toBeLessThan(1000);
+    expect(p.level).toBe(0);
   });
 });

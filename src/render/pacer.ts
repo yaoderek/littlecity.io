@@ -51,16 +51,76 @@ export const PACER = {
    * made in is 40 to 75 ms late whatever is drawn. It waits for a moment nothing moves, up to this many windows.
    */
   patience: 30,
-  /** Milliseconds nothing is judged after a change (buffers are made), and after ground was given before any is taken back, doubling each time to the last. */
+  /**
+   * Milliseconds nothing is judged after a change of level (buffers are made), and of pace alone; how soon a faster pace that
+   * plainly fails is known to; and after ground was given before any is taken back, doubling each time to the last.
+   */
   settle: 1000,
+  turn: 250,
+  glance: 400,
   hold: 20_000,
   longest: 160_000,
+  /**
+   * It begins at the usual pace, and goes to a faster one after `first` windows, later after `lull`. One that only the card's
+   * clock denies is tried all the same, and if that was wrong not again for `dare` ms, four times as long each time. (The
+   * clock says up to four times too much of a card with little to do: a laptop on its battery that could draw 60 a second
+   * was kept at 40 by it for as long as the page was open.)
+   */
+  first: 4,
+  dare: 60_000,
 } as const;
+
+/** The refreshes there are screens for, ms. */
+const SCREENS = [240, 200, 165, 144, 120, 100, 90, 75, 60, 50, 30].map((hz) => 1000 / hz);
+/** A gap further than this from a whole number of refreshes is not one of that screen's; and how many (this share) may be so. */
+const ASTRAY = 0.3, ASTRAY_MOST = 0.1;
+/**
+ * The refresh (ms) that these gaps between frames are whole numbers of, or 0 if no screen's fits. A browser tells a refresh
+ * a millisecond or two early or late (7, 9.6, 8.4 on a 120 Hz screen), and a page that cannot keep up misses some (8, 17, 25),
+ * so no gap by itself says it: every screen there is, is held against all of them, and the one they lie nearest is taken.
+ * (Found from the quickest quarter of the gaps, that mixture came out as 13.5 ms, a slow screen's: the pacer was off, and
+ * the frames came as they liked, for as long as the page was open.)
+ */
+export function refreshOf(gaps: readonly number[]): number {
+  let best = 0, least = Infinity;
+  for (const r of SCREENS) {
+    let off = 0, astray = 0;
+    for (const g of gaps) {
+      const d = Math.abs(g / r - Math.max(1, Math.round(g / r)));
+      off += d;
+      if (d > ASTRAY) astray++;
+    }
+    if (astray <= ASTRAY_MOST * gaps.length && off < least) [best, least] = [r, off];
+  }
+  if (best === 0) return 0;
+  // (And exactly: all the time there was, by how many refreshes went by in it.)
+  let all = 0, n = 0;
+  for (const g of gaps) {
+    all += g;
+    n += Math.max(1, Math.round(g / best));
+  }
+  return all / n;
+}
 
 /** What a level's drawing costs beside another's: some that is the same at every level, the town's pixels, and the page's (dearer each). Measured on an M5 (docs/performance/03-iterations.md). */
 export function drawCost(q: Quality, width: number, height: number): number {
   const page = (width * height * q.pixelRatio * q.pixelRatio) / 1e6;
   return 1.5 + 0.29 * page * q.superSample * q.superSample + (q.halfInk ? 0.6 : 0.75) * page;
+}
+
+/**
+ * Whether the gaps can still be those of a screen known to be this one: a browser that tells one refresh early and the next
+ * late, by turns (5 and 11.6 ms at 120 a second), reads like a quicker screen gap by gap, and not two by two.
+ */
+function stillThat(gaps: readonly number[], refresh: number): boolean {
+  let off = 0, whole = 0;
+  for (let i = 0; i < gaps.length; i++) {
+    if (gaps[i]! >= 0.8 * refresh) whole++;
+    if (i === 0) continue;
+    const two = (gaps[i - 1]! + gaps[i]!) / refresh;
+    off += Math.abs(two - Math.round(two));
+  }
+  return whole * 3 >= gaps.length && off <= 0.15 * gaps.length;
 }
 
 export interface Pacer {
@@ -85,6 +145,8 @@ export interface Pacer {
   readonly cardTime: number;
   /** Another's word: the view is drawn at this level now (the governor's, while this is off). */
   placed(level: number): void;
+  /** The sharpest level it may choose from now on (./leeway.ts); one sharper than that now is left for it at once. */
+  limit(sharpest: number): void;
   /** The page's size (CSS pixels) as it is now. */
   resized(width: number, height: number): void;
 }
@@ -111,20 +173,32 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
   /** The card's last times. This window: the page's own work, frames, their time, and how many were late for whom. */
   let card: number[] = [], work: number[] = [], frames = 0, sum = 0, forCard = 0, forPage = 0;
   let from = NaN, quietTill = 0, worse = 0, better = 0, holdTill = 0, hold: number = PACER.hold, told = false;
+  /** Windows in a row with hardly a frame late; whether a faster pace was ever tried. One tried against the card's word: whether this one is, when the next may be, and how long the wait after one that failed. */
+  let evenFor = 0, daring = false, dareAt = 0, dareAfter: number = PACER.dare, dared = false;
   /** How much longer than it must the card takes at this pace, for having time (found when a pace was given up: `expected`). */
   let eased = 1, expected = 0;
 
   type Pace = { level: number; every: number };
   const cost = (l: number): number => drawCost(levels[l]!, width, height);
   const most = (ms: number): number => Math.max(1, Math.floor(ms / refresh));
-  /** The fewest refreshes a frame from `least` that a sharp level can be drawn in, and the sharpest such; then what is less than sharp. `ms`: a frame's drawing at the level now. */
+  const sharp = (q: Quality): boolean => !q.halfInk && !q.rough;
+  /** The last of the sharp levels. */
+  const leanest = (): number => Math.max(sharpest, levels.findLastIndex(sharp));
+  /** Less than a sharp picture at the usual pace. */
+  const poor = (p: Pace): boolean => !sharp(levels[p.level]!) || p.every > most(PACER.slowest);
+  /**
+   * The fewest refreshes a frame from `least` that a sharp level can be drawn in, and the sharpest such; then what is less than
+   * sharp, or slower, but only from the usual pace: from a faster one the leanest sharp level is tried at that first. `ms`: a
+   * frame's drawing at the level now.
+   */
   const best = (ms: number, share: number, least: number): Pace => {
     const fits = (k: number, ok: (q: Quality) => boolean): number => levels.findIndex((q, l) => l >= sharpest && ok(q) && (ms * cost(l)) / cost(level) <= share * k * refresh);
     const usual = most(PACER.slowest), last = Math.max(usual, most(PACER.crawl));
     for (let k = Math.min(least, usual); k <= usual; k++) {
-      const l = fits(k, (q) => !q.halfInk && !q.rough);
+      const l = fits(k, sharp);
       if (l >= 0) return { level: l, every: k };
     }
+    if (every < usual) return { level: leanest(), every: usual };
     for (let k = usual; k <= last; k++) {
       const l = fits(k, (q) => !q.rough);
       if (l >= 0) return { level: l, every: k };
@@ -144,30 +218,18 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
     const moved = to.level !== level;
     ({ level, every } = to);
     card = [];
-    worse = better = 0;
-    quietTill = clock + PACER.settle;
+    worse = better = evenFor = 0;
+    quietTill = clock + (moved ? PACER.settle : PACER.turn);
     fresh();
     return moved ? level : null;
   };
-  /**
-   * The refresh that sixty gaps are whole numbers of, near `r`: their time by how many went by in them. A browser tells a
-   * refresh a millisecond or two early or late (7, 9.6, 8.4 on a 120 Hz screen), so no gap by itself says it.
-   */
-  const folded = (r: number): number => {
-    const all = beats.reduce((a, g) => a + g, 0);
-    for (let i = 0; i < 6; i++) r = all / beats.reduce((n, g) => n + Math.max(1, Math.round(g / r)), 0);
-    return r;
-  };
-  /**
-   * What the last sixty refreshes say of the screen. (By the quickest quarter of them alone it was read as 7.4 to 8.2 ms
-   * where it was 8.33, and once as under 5.9: three refreshes to a frame, 40 a second for twenty seconds.)
-   */
+  /** What the last sixty refreshes say of the screen. */
   const learn = (): void => {
-    const quick = at(beats, 0.25), same = refresh > 0 && quick <= refresh * 1.4 ? folded(refresh) : 0;
-    const agrees = same > 0 && Math.abs(same / refresh - 1) < 0.04, seen = agrees ? same : folded(quick);
+    const seen = refreshOf(beats), same = refresh > 0 && (seen === 0 || seen < refresh * 0.96) && stillThat(beats, refresh);
     beats = [];
-    if (agrees) {
-      refresh = refresh * 0.8 + seen * 0.2;
+    if (seen === 0 && !same) return;
+    if (same || (refresh > 0 && Math.abs(seen / refresh - 1) < 0.04)) {
+      if (!same) refresh = refresh * 0.8 + seen * 0.2;
       sure = true;
       times = 0;
       return;
@@ -176,10 +238,14 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
     times = Math.abs(seen / other - 1) < 0.04 ? times + 1 : 1;
     other = seen;
     if (sure && times < (seen < refresh ? 3 : 8)) return;
+    const slow = !(refresh > 0 && refresh < PACER.fast);
     refresh = seen;
     sure = false;
     times = 0;
-    every = refresh < PACER.fast ? Math.min(every, most(PACER.crawl)) : 1;
+    // (On a fast screen it begins at the usual pace, sixty or so a second, and even: the start is still coming in.)
+    every = refresh < PACER.fast ? (slow ? most(PACER.slowest) : Math.min(every, most(PACER.crawl))) : 1;
+    better = evenFor = 0;
+    daring = dared = false;
   };
 
   const on = (): boolean => told && refresh > 0 && refresh < PACER.fast;
@@ -230,7 +296,9 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
           else forCard++;
         }
       }
-      if (!(clock - from >= PACER.window) || frames < PACER.frames || card.length < 4) return null;
+      // (A faster pace being tried that a frame in five misses is no pace: two seconds of uneven frames to find that out were seen.)
+      const plain = daring && clock - from >= PACER.glance && forCard + forPage >= PACER.plain * frames;
+      if ((!(clock - from >= PACER.window) && !plain) || frames < PACER.frames || card.length < 4) return null;
       const late = forCard / frames, held = forPage / frames, mean = sum / frames, by = at(card, 0.75), w = at(work, 1 - PACER.busy);
       fresh();
       if (expected > 0) {
@@ -239,13 +307,24 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
       }
       const tooMuch = late > (at(card, 0.9) <= PACER.clear * beat ? PACER.plain : PACER.late);
       if (tooMuch || held > PACER.busy) {
-        better = 0;
-        if (++worse < 2 && late < PACER.plain) return null;
-        // As fast as they came is as fast as it can (if it was the card that was late).
-        const took = tooMuch ? Math.min(by, mean) : by / eased;
+        better = evenFor = 0;
+        if (++worse < 2 && !plain && late < PACER.plain) return null;
+        // (The faster pace that was only tried: back to what was even before it, as sharp as that was.)
+        if (daring) {
+          daring = false;
+          dareAt = clock + dareAfter;
+          dareAfter *= 4;
+          return change({ level, every: every + 1 }, by);
+        }
+        // No frame takes the card longer than they came one after another, whatever its clock says.
+        const took = Math.min(tooMuch ? by : by / eased, mean);
         let to = best(took, PACER.fits, held > PACER.busy ? every + 1 : 1);
         // (A pace this level should have kept, and did not.)
         if (tooMuch) for (let share: number = PACER.fits; !less(to) && share > 0.2; share *= 0.92) to = best(took, share, 1);
+        // (The ink at half resolution, or forty a second, is not for a few late frames.)
+        if (poor(to) && late < PACER.plain && !poor({ level, every })) to = { level: leanest(), every };
+        // (Nor two steps of sharpness at once: one may do, and the clock that says two says too much.)
+        if (late < PACER.plain && to.every === every && to.level > level + 1) to = { level: level + 1, every };
         if (!less(to)) return null;
         // (The slower pace at once. The sharper level it has time for is taken as any other, below: not now, with frames late already.)
         if (to.level < level) to = { level, every: to.every };
@@ -255,24 +334,43 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
       }
       worse = 0;
       if (late + held > PACER.even) {
-        better = 0;
+        better = evenFor = 0;
         return null;
       }
-      const took = by / eased, to = best(took, PACER.room, Math.max(1, Math.min(every, Math.ceil(w / (PACER.work * refresh)))));
+      if (++evenFor >= PACER.better && daring) {
+        daring = false;
+        dareAfter = PACER.dare;
+      }
+      const least = Math.max(1, Math.ceil(w / (PACER.work * refresh)));
+      const took = by / eased, to = best(took, PACER.room, Math.min(every, least));
+      const soon = dared ? PACER.lull : PACER.first;
+      if (to.every >= every && every > least && evenFor >= soon && clock >= Math.max(dareAt, holdTill)) {
+        daring = dared = true;
+        return change({ level, every: every - 1 }, took);
+      }
       if (less(to) || (to.level === level && to.every === every)) {
         better = 0;
         return null;
       }
-      if (++better < PACER.better || clock < holdTill) return null;
+      const faster = to.every < every;
+      if (++better < (faster ? soon : PACER.better) || clock < holdTill) return null;
       // (A pace faster in one step, once it has been quiet for long; a level sharper one at a time.)
-      if (to.every < every && better < PACER.lull) return null;
-      const next = to.every < every ? to : { level: level - 1, every };
+      dared ||= faster;
+      const next = faster ? to : { level: level - 1, every };
       if (next.level !== level && !calm && better < PACER.patience) return null;
       return change(next, took);
     },
     placed(l) {
       level = l;
       card = [];
+    },
+    limit(to) {
+      sharpest = to;
+      if (level >= to) return;
+      level = to;
+      card = [];
+      quietTill = clock + PACER.settle;
+      fresh();
     },
     resized(w, h) {
       if (w === width && h === height) return;
