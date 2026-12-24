@@ -18,7 +18,7 @@ export default defineWonder({
   named: 7.2,
   still: 8.4,
   shots: (s) => [
-    { till: 3.2, from: { eye: [-4, 2.8, s.off + 6], at: [0, s.top * 0.3, 0], fov: 32 }, to: { eye: [-3, 3.1, s.off - 5], at: [0, s.top * 0.32, 0], fov: 32 } },
+    { till: 3.2, from: { eye: [-4, 2.8, s.off + 7], at: [0, s.top * 0.3, 0], fov: 32 }, to: { eye: [-3, 3.1, s.off + 2], at: [0, s.top * 0.32, 0], fov: 32 } },
     // Along its crest, the fires coming on away from the eye.
     { till: 6.6, from: { eye: s.own(LINE - 13, 27, -5), at: s.own(LINE, 16, 30), fov: 46 }, to: { eye: s.own(LINE - 14, 28, -1), at: s.own(LINE, 15, 36), fov: 46 } },
     { till: 10, move: 'rest', from: { eye: s.own(-28, 13, 47), at: s.own(LINE, 14, 31), fov: 44 }, to: { eye: s.own(-34, 16, 49), at: s.own(LINE, 14, 31), fov: 44 } },
@@ -44,9 +44,9 @@ export default defineWonder({
             glows.hide(i);
             return;
           }
-          const z = 2.1 * (u + 0.5 * Math.sin(u * Math.PI)), lick = 1 + 0.14 * Math.sin(t * 13 + i * 2) + 0.08 * Math.sin(t * 21 + i);
+          const z = 2.7 * (u + 0.5 * Math.sin(u * Math.PI)), lick = 1 + 0.14 * Math.sin(t * 13 + i * 2) + 0.08 * Math.sin(t * 21 + i);
           flame.put(i, p.x, p.y, p.z, t * 0.7 + i, z, z * lick * 1.25, z);
-          glows.put(i, p.x, p.y + 0.5, p.z, 0, 0.42 * z, 0.42 * z, 0.42 * z);
+          glows.put(i, p.x, p.y + 0.35, p.z, 0, 0.2 * z, 0.26 * z, 0.2 * z);
         });
         smoke -= dt;
         if (smoke <= 0 && dt > 0) {
@@ -63,7 +63,7 @@ export default defineWonder({
           soundAt(k.stage, 'horn', { x: k.voyage.boat.x, z: k.voyage.boat.z }, { rate: 0.7, gain: 0.8 });
         }
       },
-      evening: (t) => 0.62 * share(t, 0.2, 2.6),
+      evening: (t) => 0.8 * share(t, 0.2, 2.6),
       close() {
         flame.release();
         glows.release();

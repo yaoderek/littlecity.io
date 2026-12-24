@@ -41,6 +41,7 @@ import { plunge, spray, Waves } from '../water';
 import wonderFights from '../wonder-fights.rules';
 import lines from './colossus.lines';
 import { act, atRest, awakeIn } from './act';
+import { stagedColossus } from './acting';
 import { ARM, HEAD, newFrames, stand, type Frames, type Pose, type V3 } from './bones';
 import { bandMesh, eyeMesh, pupilMesh, rubbleMesh, sparkMesh } from './colossus.meshes';
 import colossus, { COLOSSUS, offEndOn, OWNER, type Colossus, type ColossusNow, type ColossusTold } from './colossus.rules';
@@ -177,7 +178,10 @@ function drawGiant(st: State, k: Readonly<ColossusNow>, her: { x: number; z: num
   const p = st.pose;
   st.blink -= dt;
   if (st.blink < 0) st.blink = 3 + 2.5 * Math.abs(Math.sin(t * 7.3));
-  act(p, k, her, t, dt, st.blink < 0.16, !st.laid);
+  // (Slice 06) Its film holds it, asleep or free.
+  const film = fighting(k) ? null : stagedColossus(st.stage);
+  if (film) film(p);
+  else act(p, k, her, t, dt, st.blink < 0.16, !st.laid);
   fistFor(k, t, want);
   const quick = k.phase === 'sweep' || k.phase === 'slam' ? 14 : k.phase === 'lies' ? 2.4 : 5;
   for (let i = 0; i < 3; i++) p.fist[i] = st.laid ? toward(p.fist[i]!, want[i]!, quick, dt) : want[i]!;
@@ -458,7 +462,7 @@ export default defineSystem<State>({
     st.shake = Math.max(0, st.shake - dt * 1.6);
     st.cannons ??= new Cut(st.stage, (wonderOf('colossus')?.blocks ?? []).filter(([, b]) => b.kind === 'cannon').map(([c]) => key(X0 + keyX(c as CellKey), keyY(c as CellKey), Z0 + keyZ(c as CellKey))));
     st.cannons.pose(st.shape, HIDDEN);
-    drawGiant(st, k, helm ? her : null, far < CLOSE, t, dt);
+    drawGiant(st, k, helm ? her : null, far < CLOSE || stagedColossus(st.stage) !== null, t, dt);
     st.still = '';
     drawChains(st, k, t, dt);
     drawSigns(st, k, helm, t);

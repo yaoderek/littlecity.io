@@ -15,9 +15,9 @@ import { lighthouseName } from '../../lighthouses/chain';
 import { sightOf, wonderLightId } from '../../sea/first-sight/first-sight';
 import { momentOf } from '../../sound/hooks';
 import { appView } from '../../view';
-import { calm } from '../calm';
+import { quiet } from '../calm';
 import { defineFilm, type Film, type FilmKit, type Place } from '../film';
-import type { Look, Shot, V3 } from '../shots';
+import { eyeAt, type Look, type Shot, type V3 } from '../shots';
 import { meetWonder, saysFilm, wonderMet } from './meet';
 
 /** A place in the world (world units). */
@@ -37,7 +37,7 @@ export interface Sight {
   z: number;
   x0: number;
   z0: number;
-  /** Where she lies off it: columns ahead (as told, when she is no longer there). */
+  /** A few columns astern of her as she lies off it now (of where she first met it, when she is no longer there). */
   off: number;
   /** A place on its own map (columns, level) in the film's frame; and in the world. */
   own(x: number, level: number, z: number): V3;
@@ -65,15 +65,16 @@ function roofs(id: string): Int16Array {
   return r;
 }
 
-export function sightOfWonder(id: string, at: Place): Sight {
+export function sightOfWonder(id: string, at: Place, her: { x: number; z: number } | null = null): Sight {
   const slot = slotOf(id)!, [x0, z0, x1] = slotBox(slot), across = x1 - x0, w = wonderOf(id);
   const [fx, fz] = directionOf(at.heading), high = roofs(id);
+  const there = her ? Math.hypot(her.x - at.x, her.z - at.z) : Infinity, off = (there < sightOf(across) + 12 ? there : sightOf(across)) + 5;
   const own = (x: number, level: number, z: number): V3 => {
     const dx = x0 + x + 0.5 - at.x, dz = z0 + z + 0.5 - at.z;
     return [dz * fx - dx * fz, level * CELL_H - SEA_Y, dx * fx + dz * fz];
   };
   return {
-    across, r: across / 2, top: ((w?.top ?? 40) + 1) * CELL_H, x: at.x, z: at.z, x0, z0, off: sightOf(across) - 6, own,
+    across, r: across / 2, top: ((w?.top ?? 40) + 1) * CELL_H, x: at.x, z: at.z, x0, z0, off, own,
     world: (x, level, z) => ({ x: x0 + x + 0.5, y: level * CELL_H, z: z0 + z + 0.5 }),
     roof: (x, z) => high[Math.round(x) + Math.round(z) * across] ?? 0,
     round(turn, far, up, look, fov) {
@@ -137,13 +138,22 @@ export function defineWonder(d: WonderFilm): Film {
       }
       const been = performance.now() - m.since, whole = built(m, sightAcross(m.id));
       if (been < SEEN_BY || (!whole && been < BUILT_BY)) return null;
-      return calm(k) ? { x: m.x, z: m.z, heading: headingOf(b.x - m.x, b.z - m.z) } : null;
+      return quiet(k) ? { x: m.x, z: m.z, heading: headingOf(b.x - m.x, b.z - m.z) } : null;
     },
-    shots: (_k, at) => d.shots(sightOfWonder(d.of, at)),
+    shots(k, at) {
+      const [first, ...rest] = d.shots(sightOfWonder(d.of, at, k.voyage.boat));
+      // (Its first eye stands on whichever side of her has no land.)
+      const over = (m: number): number => [first!.from, first!.to].filter((l) => {
+        const e = eyeAt([{ till: 1, from: { ...l, eye: [l.eye[0] * m, l.eye[1], l.eye[2]] }, to: { ...l, eye: [l.eye[0] * m, l.eye[1], l.eye[2]] } }], 0, { ...at, side: 1 }, 1.6).eye;
+        return k.voyage.solid(e[0], e[2]);
+      }).length;
+      const m = over(-1) < over(1) ? -1 : 1, across = (l: Look): Look => ({ ...l, eye: [l.eye[0] * m, l.eye[1], l.eye[2]] });
+      return [{ ...first!, from: across(first!.from), to: across(first!.to) }, ...rest];
+    },
     open(k, f, again) {
       if (!again) wonderMet(k.stage)?.mark();
       meetWonder(k.stage, null);
-      const play = d.plays(k, sightOfWonder(d.of, f));
+      const play = d.plays(k, sightOfWonder(d.of, f, k.voyage.boat));
       const wide = sightAcross(d.of);
       let behind = 0, told = false;
       return {

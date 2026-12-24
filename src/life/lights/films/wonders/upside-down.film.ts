@@ -13,7 +13,7 @@ export default defineWonder({
   named: 7.6,
   still: 8.8,
   shots: (s) => [
-    { till: 3.3, from: { eye: [4, 2.8, s.off + 6], at: [0, s.top * 0.45, 0], fov: 33 }, to: { eye: [3.5, 3.2, s.off - 4], at: [0, s.top * 0.46, 0], fov: 33 } },
+    { till: 3.3, from: { eye: [4, 2.8, s.off + 7], at: [0, s.top * 0.45, 0], fov: 33 }, to: { eye: [3.5, 3.2, s.off + 2], at: [0, s.top * 0.46, 0], fov: 33 } },
     // Under it, off the crag's foot, looking up at the hanging streets.
     { till: 6.8, from: s.round(24, s.r * 0.86, 1.7, s.top * 0.44, 66), to: s.round(18, s.r * 0.8, 2.6, s.top * 0.56, 66) },
     { till: 10.5, move: 'rest', from: s.round(-30, s.r * 2.5, s.top * 0.34, s.top * 0.5, 44), to: s.round(-22, s.r * 2.75, s.top * 0.42, s.top * 0.5, 44) },

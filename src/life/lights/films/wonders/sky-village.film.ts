@@ -13,7 +13,7 @@ export default defineWonder({
   named: 7.6,
   still: 9,
   shots: (s) => [
-    { till: 3.3, from: { eye: [-5, 2.8, s.off + 6], at: [0, s.top * 0.42, 0], fov: 32 }, to: { eye: [-4, 3.2, s.off - 4], at: [0, s.top * 0.44, 0], fov: 32 } },
+    { till: 3.3, from: { eye: [-5, 2.8, s.off + 7], at: [0, s.top * 0.42, 0], fov: 32 }, to: { eye: [-4, 3.2, s.off + 2], at: [0, s.top * 0.44, 0], fov: 32 } },
     // Among its pillars, up past the bridges.
     { till: 6.8, from: s.round(20, s.r * 0.98, 5, s.top * 0.5, 60), to: s.round(14, s.r * 0.86, 9, s.top * 0.52, 60) },
     { till: 10.5, move: 'rest', from: s.round(-36, s.r * 2.1, s.top * 0.55, s.top * 0.52, 44), to: s.round(-27, s.r * 2.35, s.top * 0.66, s.top * 0.52, 44) },

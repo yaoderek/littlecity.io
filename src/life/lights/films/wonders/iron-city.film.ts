@@ -22,7 +22,7 @@ export default defineWonder({
   named: 8.3,
   still: 9.4,
   shots: (s) => [
-    { till: 3.6, from: { eye: [-5, 2.8, s.off + 6], at: [0, s.top * 0.34, 0], fov: 34 }, to: { eye: [-4, 3.2, s.off - 6], at: [0, s.top * 0.36, 0], fov: 34 } },
+    { till: 3.6, from: { eye: [-5, 2.8, s.off + 7], at: [0, s.top * 0.34, 0], fov: 34 }, to: { eye: [-4, 3.2, s.off + 2], at: [0, s.top * 0.36, 0], fov: 34 } },
     // Over the wall and the works' roofs, the Spire behind them.
     { till: 7.3, from: s.round(24, s.r * 0.98, 15, s.top * 0.42, 50), to: s.round(18, s.r * 0.88, 19, s.top * 0.5, 50) },
     { till: 11, move: 'rest', from: s.round(-30, s.r * 1.7, s.top * 1.05, s.top * 0.34, 46), to: s.round(-23, s.r * 1.85, s.top * 1.16, s.top * 0.34, 46) },

@@ -16,7 +16,7 @@ export default defineWonder({
   named: 8.6,
   still: 9.6,
   shots: (s) => [
-    { till: 4, from: { eye: [4, 2.8, s.off + 8], at: [0, s.top * 0.46, 0], fov: 32 }, to: { eye: [3.4, 3.4, s.off - 5], at: [0, s.top * 0.48, 0], fov: 32 } },
+    { till: 4, from: { eye: [4, 2.8, s.off + 7], at: [0, s.top * 0.46, 0], fov: 32 }, to: { eye: [3.4, 3.4, s.off + 2], at: [0, s.top * 0.48, 0], fov: 32 } },
     // Up its drums to the dead lamp.
     { till: 7.9, from: s.round(20, s.r * 0.98, s.top * 0.34, s.top * 0.5, 50), to: s.round(12, s.r * 0.86, s.top * 0.7, s.top * 0.93, 46) },
     // Off its shore, all of it, over its own lit streets.

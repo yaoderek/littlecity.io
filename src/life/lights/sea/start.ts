@@ -227,7 +227,11 @@ export function findName(f: Pick<Find, 'kind' | 'id'>): string {
   }
 }
 
+/** (Slice 06) How long after the last shot at her the fight is still on (ms). */
+const FIRED_ON_MS = 8000;
+
 export function startSea(host: SeaHost): Sea {
+  let firedOn = -Infinity;
   const { view, empire, plan } = host;
   // (Sea 19) What is built on the water, at the water's level or above it (a span, its footing): solid to every craft.
   // (Home 18) And her great works (the sea fort, the dry dock, the great market), which are drawn, not blocks.
@@ -1890,6 +1894,9 @@ export function startSea(host: SeaHost): Sea {
         const second = fightSecond.id === null ? undefined : foes.find((f) => f.id === fightSecond.id);
         fightHeld = on ? [heldOf(on), ...(second ? [heldOf(second)] : [])] : [];
         show.fighting = on !== null || foes.some((f) => hyp(f.x - b.x, f.z - b.z) < (f.firing || f.long !== undefined ? f.reach * 2.5 : f.reach));
+        // (Slice 06) Somebody is firing at her, or was a moment ago: no film begins (../films/calm.ts). Ships only near are no fight yet.
+        if (foes.some((f) => f.firing && hyp(f.x - b.x, f.z - b.z) < f.reach * 2.5)) firedOn = performance.now();
+        show.underFire = performance.now() - firedOn < FIRED_ON_MS;
         // (Fighting 10d) With a mouse the view is the mouse's alone: the fight view opens round her and the foe on a phone.
         // (Look 04) Fire held, the view never gives way to a look round: she aims.
         const margins = touch ? touchMargins(W(), H()) : undefined;
@@ -1911,6 +1918,7 @@ export function startSea(host: SeaHost): Sea {
       } else {
         fight.reset();
         show.fighting = false;
+        show.underFire = false;
         fightOn = null;
         fightHer = null;
         fightHeld = [];

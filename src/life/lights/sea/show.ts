@@ -60,6 +60,8 @@ export interface SeaShow {
   aim?: { x: number; z: number } | null;
   /** (Look 04) She is in a fight: a foe holds the view, or is near and firing. A phone puts everything else away. */
   fighting?: boolean;
+  /** (Slice 06) A foe near her is firing now: no film begins (../films/calm.ts). */
+  underFire?: boolean;
 }
 
 /** A line a show says (./show.ts `say`). */

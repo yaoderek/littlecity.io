@@ -13,7 +13,7 @@ export default defineWonder({
   named: 7.9,
   still: 9,
   shots: (s) => [
-    { till: 3.1, from: { eye: [5, 9, s.off + 6], at: [0, s.top * 0.44, 0], fov: 33 }, to: { eye: [4.4, 10.5, s.off - 4], at: [0, s.top * 0.45, 0], fov: 33 } },
+    { till: 3.1, from: { eye: [5, 9, s.off + 7], at: [0, s.top * 0.44, 0], fov: 33 }, to: { eye: [4.4, 10.5, s.off + 2], at: [0, s.top * 0.45, 0], fov: 33 } },
     // From its harbour's foot, up the whole height of it.
     { till: 7, from: s.round(14, s.r * 1.42, 3, s.top * 0.3, 58), to: s.round(8, s.r * 1.42, 7, s.top * 0.62, 58) },
     { till: 10.5, move: 'rest', from: s.round(-28, s.r * 2.6, s.top * 0.6, s.top * 0.52, 44), to: s.round(-20, s.r * 2.85, s.top * 0.7, s.top * 0.52, 44) },
@@ -29,7 +29,7 @@ export default defineWonder({
     const lit = new Lamps(k.stage, lamps);
     return {
       step: (t) => lit.step(t),
-      evening: (t) => 0.55 * share(t, 0.2, 2.8),
+      evening: (t) => 0.9 * share(t, 0.2, 2.8),
       close: () => lit.release(),
     };
   },

@@ -11,7 +11,7 @@ export default defineWonder({
   named: 7.9,
   still: 9,
   shots: (s) => [
-    { till: 3.5, from: { eye: [5, 3.4, s.off + 9], at: [0, s.top * 0.44, 0], fov: 32 }, to: { eye: [4, 4, s.off - 1], at: [0, s.top * 0.46, 0], fov: 32 } },
+    { till: 3.5, from: { eye: [5, 3.4, s.off + 7], at: [0, s.top * 0.44, 0], fov: 32 }, to: { eye: [4, 4, s.off + 2], at: [0, s.top * 0.46, 0], fov: 32 } },
     { till: 7.2, from: s.round(26, s.r * 0.98, 3.2, s.top * 0.62, 58), to: s.round(19, s.r * 0.86, 4.6, s.top * 0.68, 58) },
     { till: 11, move: 'rest', from: s.round(-34, s.r * 2.5, s.top * 0.42, s.top * 0.5, 40), to: s.round(-24, s.r * 2.75, s.top * 0.52, s.top * 0.5, 40) },
   ],
