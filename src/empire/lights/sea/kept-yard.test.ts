@@ -96,8 +96,8 @@ describe('(Sea 28) one shipyard, kept', () => {
 
   it('the quay built before the slip is run out (a shore dock first): the same yard, its tiers come as their turn comes', () => {
     const { tiers } = play(turns.north!, ['slip', 'shed', 'quay', 'long', 'loft']);
-    // (Each tier needs the one before: the quay counts once the slip is long.)
-    expect(tiers).toEqual([1, 2, 2, 4, 5]);
+    // (Home 30: eight Docks onto it are eight Docks onto it: no tier waits for its own shape.)
+    expect(tiers).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('every other order: the same one yard, at the top tier at the end', () => {

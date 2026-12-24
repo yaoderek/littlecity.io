@@ -502,12 +502,16 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
       // (Home 30) Not standing in its own shape: as much of hers joined to the yard in any other makes the tier.
       let joined: Joined[] = [], have = 0;
       if (!found || found.left.length > 0) {
-        joined = onto(cells, s.piece, k);
+        // (The slip's own rows past its first two are part of its running out.)
+        joined = [...(part === 'long' ? slipCols.slice(4).map((c) => ({ ...c, y: 0, n: 1, d: 0 })) : []), ...onto(cells, s.piece, k)];
         have = joined.reduce((a, c) => a + c.n, 0);
         if (have >= need) {
           const took: Joined[] = [];
           let sum = 0;
-          for (const c of joined) if (sum < need) (took.push(c), (sum += c.n));
+          for (const c of joined) if (sum < need) {
+            sum += c.n;
+            if (!cells.has(col(c.x, c.z))) took.push(c);
+          }
           if (s.piece === 'house') over = sum - need;
           tier++;
           for (const c of took) cells.add(col(c.x, c.z));
