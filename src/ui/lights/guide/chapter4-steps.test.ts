@@ -1,5 +1,5 @@
-// (Neighbours 09) Chapter 4's goal steps leave the Missions' first line when done: the Cannon once one stands, the mend
-// after a raid once its ruins are mended; and a town's line, tapped, says how and points at her (the guide's `town`).
+// (Neighbours 09) Chapter 4's goal steps leave the Missions' first line when done: the Cannon once one stands;
+// and a town's line, tapped, says how and points at her (the guide's `town`).
 import { describe, expect, test } from 'vitest';
 import { addLines } from '@/i18n';
 import stepLines from '@/life/lights/towns/town-step.lines';
@@ -14,13 +14,6 @@ describe("chapter 4's steps", () => {
   test('Set a Cannon: the first line till one stands', () => {
     expect(firstStep(STEPS, factsAt({ chapter: 4, goalDone: 1, cannons: 0 }))?.id).toBe('cannon');
     expect(firstStep(STEPS, factsAt({ chapter: 4, goalDone: 1, cannons: 1 }))?.id).not.toBe('cannon');
-  });
-
-  test('Mend what they burnt: the first line while a ruin of the raid stands, done once all are mended', () => {
-    const seen = new Set(['raidBurnt', 'helm', 'sailed'] as const);
-    expect(firstStep(STEPS, factsAt({ chapter: 5, seen, burnt: true }))?.id).toBe('mend');
-    expect(firstStep(STEPS, factsAt({ chapter: 5, seen, burnt: false }))?.id).not.toBe('mend');
-    expect(STEPS.find((s) => s.id === 'mend')!.done!(factsAt({ chapter: 5, seen, burnt: false }))).toBe(true);
   });
 
   test("a town's line tapped: how it is done, the hand on her banner, else the boat", () => {

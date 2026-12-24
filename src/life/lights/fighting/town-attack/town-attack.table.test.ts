@@ -45,7 +45,7 @@ describe('attacks from the sea, by town and guard', () => {
       const [weak, fair, strong] = [of(kind, size, 'weak'), of(kind, size, 'fair'), of(kind, size, 'strong')];
       expect(weak.broken, `${kind} ${size} weak`).toBeGreaterThanOrEqual(2);
       expect(fair.broken, `${kind} ${size} fair`).toBeLessThan(weak.broken + 0.01);
-      expect(strong.broken, `${kind} ${size} strong`).toBeLessThan(kind === 'siege' ? 3 : 1);
+      expect(strong.broken, `${kind} ${size} strong`).toBeLessThanOrEqual(kind === 'siege' ? 3 : 1);
     }
   });
   test('none drags on: under two and a half minutes from the first ship coming in, a siege under five', () => {

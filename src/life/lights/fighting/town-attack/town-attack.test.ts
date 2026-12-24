@@ -1,8 +1,11 @@
 // The attacks from the sea (Fighting 30): when one comes, that it is told in time, what it may break, how it is closed.
 import { describe, expect, test } from 'vitest';
 import { hyp } from '@/core/hyp';
-import { foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
+import { foesOf, strikeFoe, tellHer } from '@/empire/lights/fighting/foes';
+import { tellHulls } from '@/empire/lights/fighting/hulls';
 import { RAID, SHIP_WAR } from '@/empire/lights/fighting/tuning';
+import { drawnHullOf, hullGap, type Afloat } from '@/empire/voyage/sailing';
+import { boxOfFoe } from '../duel/duel.rules';
 import { GUARDS, SIZES, townBySea, type TownRig } from './harness';
 import townAttack, { ATTACK, hullAgainst, musterOf, type AttackKind } from './town-attack.rules';
 
@@ -112,15 +115,33 @@ describe('what it does', () => {
     const t = middle('weak', 4);
     t.api.come('shelling', 1);
     t.run(ATTACK.most, () => t.api.now!.ships.some((s) => s.mode === 'fires'));
-    const s = t.api.now!.ships.find((q) => q.mode === 'fires')!, shots = s.shots;
+    const s = t.api.now!.ships.find((q) => q.mode === 'fires')!;
     expect(foesOf(t.ctx).filter((f) => f.owner === 'town-attack').length).toBe(t.api.now!.ships.length);
+    // (She is at the helm off her town.)
+    const at = (): boolean => (tellHer(t.ctx, { x: 285, z: 330, heading: 0, craft: { kind: 'cog', ship: 1 } }), false);
+    t.run(0.3, at);
     strikeFoe(t.ctx, s.id);
-    t.run(ATTACK.turned - 1);
-    expect(s.shots).toBe(shots);
+    const left = s.shots;
+    t.run(ATTACK.turned - 1, at);
+    expect(s.shots).toBe(left);
     for (const q of t.api.now!.ships.slice(0, 3)) for (let i = 0; i < q.hits; i++) strikeFoe(t.ctx, q.id);
     t.run(20);
     expect(t.api.last?.over).toBe('beaten');
     expect(t.api.last?.sunk).toBeGreaterThanOrEqual(3);
+  });
+
+  test('her moored ships help and do not end it: one hit in a while tells, and the town is still fired on', () => {
+    const t = middle('weak', 4);
+    t.api.come('shelling', 1);
+    t.run(ATTACK.most, () => t.api.now!.ships.some((s) => s.mode === 'fires'));
+    const s = t.api.now!.ships.find((q) => q.mode === 'fires')!, taken = s.taken;
+    for (let i = 0; i < 5; i++) strikeFoe(t.ctx, s.id);
+    expect(s.taken).toBe(taken + 1);
+    expect(s.turned).toBe(0);
+    t.run(ATTACK.moored + 0.2);
+    const was = s.taken;
+    strikeFoe(t.ctx, s.id);
+    expect(s.taken).toBe(was + 1);
   });
 
   test('a wall takes the balls meant for what is behind it', () => {
@@ -176,4 +197,30 @@ describe('fair', () => {
     expect(u.e.raidDue).toBeGreaterThan(RAID.afterCalledOff - 5);
     for (const bad of [undefined, null, 3, 'x', { n: 'a', siege: null, armed: 'b', next: 'boo' }]) expect(townAttack.read(bad)).toEqual({ n: 0, siege: -99, armed: null, next: null });
   });
+});
+
+test('no ship of theirs sails through another: past ships of hers lying off and a trader crossing, and through no mate', { timeout: 60_000 }, () => {
+  const [long, beam] = drawnHullOf('cog');
+  for (const kind of ['shelling', 'night', 'siege'] as const) {
+    const t = middle('weak', 2);
+    const at = (what: string, x: number, z: number, heading: number): Afloat => ({ what, x, z, heading, long, beam });
+    const hulls = [at('ship:1', 284, 296, 0), at('ship:2', 280, 304, 90), at('ship:3', 274, 299, 40), at('trader', 268, 270, 180)];
+    tellHulls(t.ctx, () => hulls);
+    expect(t.api.come(kind, 1)).toBe(true);
+    let deepest = 0, where = '';
+    for (let i = 0; i < 1500 && t.api.now; i++) {
+      const foes = foesOf(t.ctx).filter((f) => f.afloat).map((f) => ({ what: f.id, ...boxOfFoe(f) }));
+      const trader = hulls[3]!;
+      if (trader.z < 330 && foes.every((f) => hullGap({ ...trader, z: trader.z + 0.11 }, f) > 0.3)) trader.z += 0.11;
+      t.run(0.1);
+      const now = foesOf(t.ctx).filter((f) => f.afloat).map((f) => ({ what: f.id, ...boxOfFoe(f) }));
+      now.forEach((f, k) => {
+        for (const h of [...now.slice(k + 1), ...hulls]) {
+          const g = hullGap(f, h);
+          if (-g > deepest) [deepest, where] = [-g, `${kind}: ${f.what} in ${h.what} at ${(i / 10).toFixed(1)} s`];
+        }
+      });
+    }
+    expect(deepest, where).toBeLessThan(0.001);
+  }
 });

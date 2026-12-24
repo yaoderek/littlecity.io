@@ -14,11 +14,11 @@ export default defineScene({
   make({ st, state }) {
     launchAll(st, state, ['cog', 'cog', 'frigate']);
     tillDay(st);
-    const shore = guarded(st, pierOf(st), { cannons: 4, towers: 2, houses: 8 });
+    const pier = pierOf(st), shore = guarded(st, pier, { cannons: 4, towers: 2, houses: 8 });
     keepAt(st, spotAt(st, shore, 7, 2));
     st.grant({ setGold: 2000, setBlocks: 40 });
     tellSea(st);
-    return { x: shore.x + 0.5, z: shore.z + 0.5, zoom: 1.2 };
+    return { x: pier.x - 4, z: pier.z + 2, zoom: 1.05 };
   },
   up: ({ lights }) => comes(lights, 'siege', 6),
 });

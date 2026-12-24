@@ -26,9 +26,9 @@ export interface AttackAlert {
 
 export const attackOf = (e: Empire): TownAttack | null => contentOf(e, rules);
 /** The line of an attack under way: seen, coming on, and as the great ship comes. */
-export function sayNow(a: Pick<Attack, 'kind' | 't' | 'lead' | 'ships'>): string {
+export function sayNow(a: Pick<Attack, 'kind' | 'ships' | 'fired'>): string {
   if (a.ships.some((s) => s.kind === 'great' && (s.mode === 'comes' || s.mode === 'fires'))) return lines.line('town-attack.on-great');
-  return a.ships.some((s) => s.mode === 'fires') ? lines.line(`town-attack.on-${a.kind}`) : lines.line(`town-attack.seen-${a.kind}`);
+  return a.fired ? lines.line(`town-attack.on-${a.kind}`) : lines.line(`town-attack.seen-${a.kind}`);
 }
 export const sayEnd = (a: Pick<Attack, 'over' | 'broken'>): string => {
   const n = a.broken.length;

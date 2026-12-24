@@ -137,8 +137,8 @@ export interface Station {
   from: { x: number; z: number };
 }
 
-/** Columns off the nearest building a ship lies; the way out to sea it is looked for along; and between two ships. */
-export const LIE = { near: 11, far: 15, lane: 46, least: 16, apart: 6 } as const;
+/** Columns off the nearest building a ship lies; the way out to sea it is looked for along; between two ships; and how far off the first the others lie. */
+export const LIE = { near: 11, far: 15, lane: 46, least: 16, apart: 7.5, beside: 18 } as const;
 
 /** They come at the harbour front where her guns stand, not round the back: guns within this many columns of a station count for it. */
 const GUNNED = 15;
@@ -187,7 +187,27 @@ export function stationsOff(ctx: Ctx, t: TownSeen, n: number, reach: number): St
     if (out.length >= n) break;
     if (out.every((o) => Math.hypot(o.x - s.x, o.z - s.z) >= LIE.apart)) out.push({ x: s.x, z: s.z, from: s.from });
   }
+  // A narrow harbour has few ways straight in: the rest lie beside those, and come in after them.
+  for (let r = LIE.apart; r <= LIE.beside && out.length < n; r += 1.5)
+    for (let i = 0; i < 16 && out.length < n; i++) {
+      const a = (i / 16) * Math.PI * 2, x = first.x + Math.sin(a) * r, z = first.z + Math.cos(a) * r;
+      if (!roomy(x, z, 2) || out.some((o) => Math.hypot(o.x - x, o.z - z) < LIE.apart)) continue;
+      const near = t.targets.reduce((d, q) => Math.min(d, Math.hypot(q.x - x, q.z - z)), Infinity);
+      if (near < LIE.near || near > LIE.far) continue;
+      const from = startBeside(first.from, out, roomy);
+      if (from) out.push({ x, z, from });
+    }
   return out;
+}
+
+/** Open water by the first's start, clear of where the others start. */
+function startBeside(at: { x: number; z: number }, out: readonly Station[], roomy: (x: number, z: number, r: number) => boolean): { x: number; z: number } | null {
+  for (let r = LIE.apart; r <= LIE.beside * 1.5; r += 2)
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r;
+      if (roomy(x, z, 2) && out.every((o) => Math.hypot(o.from.x - x, o.from.z - z) >= LIE.apart)) return { x, z };
+    }
+  return null;
 }
 
 /** The guns of her ships lying in or by her harbour: how strong the fleet is that an attack has to reckon with. */

@@ -13,7 +13,7 @@ export default defineScene({
   make({ st, state }) {
     launchAll(st, state, ['cog']);
     tillNight(st);
-    const shore = guarded(st, pierOf(st), { cannons: 1, towers: 1, houses: 4 });
+    const shore = guarded(st, pierOf(st), { towers: 1, houses: 4 });
     st.grant({ setGold: 400, setBlocks: 12 });
     tellSea(st);
     return { x: shore.x + 0.5, z: shore.z + 0.5, zoom: 1.35 };

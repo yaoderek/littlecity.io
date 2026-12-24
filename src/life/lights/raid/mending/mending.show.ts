@@ -1,6 +1,6 @@
 // What is broken in her town, as it is seen, and her builders' Automend (Fighting 30).
 //
-//   smoke      a slow dark column stands over every broken place till its scaffolding is up: seen from afar
+//   smoke      a slow column of the Free game's own smoke, dark at its foot and pale above, stands over every broken place till its scaffolding is up: seen from afar
 //   Automend   bought and on (./mending.rules.ts): what is broken is paid for one building at a time, what earned most
 //              first; her builders put its scaffolding up and see it through (src/life/mischief), then the next
 //
@@ -13,14 +13,14 @@ import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { lookingFrom } from '@/life/lights/fighting/sight';
 import { mischiefOf } from '@/life/mischief/director';
+import { smokeMesh } from '@/life/mischief/meshes';
 import { place } from '@/life/motion/pose';
-import { townSmokeMesh } from '@/parts/lights/towns';
 import type { ShapePlan } from '@/resolve/plan';
 import { brokenIn, type Broken } from './broken';
 import rules, { type Mending } from './mending.rules';
 
 /** Broken places that smoke at once, puffs in a column, seconds a puff rises, how high, and how far off they are drawn. */
-const SMOKE = { most: 12, puffs: 7, life: 6.5, high: 6.2, near: 170 } as const;
+const SMOKE = { most: 12, puffs: 8, life: 7, high: 5.6, near: 170 } as const;
 /** Seconds between looks for the next to mend. */
 const NEXT = 1.2;
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -99,12 +99,14 @@ function smoke(st: State, t: number, wind: (x: number, z: number) => { dirX: num
     if (b.paid || places >= SMOKE.most || !from || Math.hypot(b.x - from.x, b.z - from.z) > SMOKE.near) continue;
     places++;
     const w = wind(b.x, b.z);
-    for (let i = 0; i < SMOKE.puffs; i++) {
-      const h = (st.puffs[n] ??= st.stage.spawnMesh(townSmokeMesh(n), HIDDEN));
-      const k = (t / SMOKE.life + i / SMOKE.puffs + b.id * 0.37) % 1;
+    // The nth puff since the start is `up` steps up the column: each step has its own shade, so a puff pales as it climbs.
+    const beat = (t / SMOKE.life) * SMOKE.puffs + b.id * 0.37, whole = Math.floor(beat);
+    for (let up = 0; up < SMOKE.puffs; up++) {
+      const h = (st.puffs[n] ??= st.stage.spawnMesh(smokeMesh(up === SMOKE.puffs - 1, 0, up < 3 ? 0 : up < 5 ? 1 : 2), HIDDEN));
+      const k = (up + beat - whole) / SMOKE.puffs, own = whole - up;
       // Out of the roof small, swelling as it climbs and leans off downwind, thinning away to nothing.
-      const size = 1.15 * (0.42 + 1.35 * k) * Math.min(1, (1 - k) * 3.2) * Math.min(1, k * 8), lean = k * k * (1 + 2.4 * w.strength);
-      h.setMatrix(place(b.x + w.dirX * lean + Math.sin(i * 2.1 + b.id) * 0.12, (b.top + 0.7) * CELL_H + k * SMOKE.high, b.z + w.dirZ * lean, i * 1.7 + b.id, size, size * 0.9, size, st.m));
+      const size = (0.75 + 1.35 * k) * Math.min(1, (1 - k) * 4) * Math.min(1, k * 9), lean = k * k * (1 + 2.4 * w.strength);
+      h.setMatrix(place(b.x + w.dirX * lean + Math.sin(own * 2.1) * 0.22 * (0.4 + k), (b.top + 0.6) * CELL_H + k * SMOKE.high, b.z + w.dirZ * lean + Math.cos(own * 3.3) * 0.18, own * 1.7, size, size * 0.92, size, st.m));
       n++;
     }
   }

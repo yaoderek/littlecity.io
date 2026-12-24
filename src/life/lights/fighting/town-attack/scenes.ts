@@ -48,7 +48,7 @@ export function comes(lights: Empire | null | undefined, kind: AttackKind, lead:
   if (!api || typeof requestAnimationFrame !== 'function') return;
   const from = performance.now();
   const ask = (): void => {
-    if (api.come(kind, lead, 3) || performance.now() - from > 30_000) return;
+    if (api.come(kind, lead, { had: 3, near: 0.5 }) || performance.now() - from > 30_000) return;
     requestAnimationFrame(ask);
   };
   ask();
