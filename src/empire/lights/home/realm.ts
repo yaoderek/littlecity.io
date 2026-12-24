@@ -135,7 +135,7 @@ export interface Realm {
   /** (Home 30) How many of a kind of hers stand sound, and the middle of each. */
   count(kind: HarbourKind): number;
   standing(kind: HarbourKind): readonly { x: number; z: number }[];
-  /** There is a use for it: a pier for the market post, the post for the great market, a grown yard, ships to guard. */
+  /** There is a use for it: a pier or a yard for the market post, the post for the great market, a grown yard, ships to guard. */
   due(kind: HarbourKind): boolean;
   setCharter(town: string, kind: CharterKind): null | 'gold' | 'same' | 'none';
   shipPrice(kind: ShipKind, yard: CellKey): number;
@@ -187,7 +187,7 @@ export function installRealm(ctx: Ctx): Realm {
   const due = (k: HarbourKind): boolean => {
     // (What she has, or once bought, stays on the bar.)
     if (count(k) > 0 || (s.bought.specials[k] ?? 0) > 0 || (s.owned[k] ?? 0) > 0) return true;
-    if (k === 'marketpost') return s.chapter >= 2 && ctx.found.some((p) => p.kind === 'pier' || p.kind === 'quay');
+    if (k === 'marketpost') return s.chapter >= 2 && (ctx.yardList.length > 0 || ctx.found.some((p) => p.kind === 'pier' || p.kind === 'quay'));
     if (k === 'greatmarket') return count('marketpost') > 0;
     return k === 'drydock' ? ctx.yardList.some((y) => y.slip >= (y.pieces ? GREAT.drydock.yard : 1)) : s.ships.length >= GREAT.seafort.ships;
   };

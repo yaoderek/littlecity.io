@@ -24,7 +24,7 @@ import type { Load } from '../../people/errand';
 import { DIR_HEADING, type Board, type Chain, type Plan, type Store } from '../board';
 import { canWork, reaches } from '../hands';
 
-const BUILT = new Set(['house', 'tower', 'marble', 'lighthouse', 'windmill', 'brickworks', 'factory', 'sawpit', 'quarry']);
+const BUILT = new Set(['house', 'marketpost', 'tower', 'marble', 'lighthouse', 'windmill', 'brickworks', 'factory', 'sawpit', 'quarry']);
 const BIG = new Set(['tower', 'marble', 'lighthouse', 'windmill', 'brickworks', 'factory', 'sawpit', 'quarry']);
 
 interface Job {
