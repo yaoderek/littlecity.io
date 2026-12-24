@@ -9,6 +9,7 @@
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import type { Empire, Good, NationId, Town, TownState } from '../../lights-api';
+import { ruinUninhabitable } from '@/world/damage';
 import { fortNow } from '../fighting/war';
 import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
@@ -64,6 +65,14 @@ export function joinTown(ctx: Ctx, id: string): boolean {
 }
 
 /** A town's character (the world plan's town carries it; a town handed over without one has none). */
+/** (Fighting 30) A pier of hers lies broken (a dock's square a ruin nobody can use). */
+export function pierBroken(ctx: Pick<Ctx, 'spent' | 'world'>): boolean {
+  for (const c of ctx.spent?.ruins.keys() ?? []) {
+    const b = ctx.world?.blocks.get(c);
+    if (b?.kind === 'dock' && ruinUninhabitable(b.ruin)) return true;
+  }
+  return false;
+}
 /** (Neighbours 04) A wary town's trader waits this many times TRADE.every between calls: 480 s (the kind entry's 'seldom'). */
 const SELDOM = 2;
 
@@ -146,6 +155,8 @@ export function installNeighbours(ctx: Ctx): void {
     }
     if (tr.nextAt === null) tr.nextAt = s.played + TRADE.firstCall;
     if (s.played < tr.nextAt) return false;
+    // (Fighting 30) None sails into a fight, nor to a broken pier: she comes once it is over and mended.
+    if (s.raid.under || pierBroken(ctx)) return false;
     const deals = dealsOf(t, tr.calls);
     tr.calls++;
     tr.here = { town: t.id, deals, leavesAt: s.played + TRADE.waits };

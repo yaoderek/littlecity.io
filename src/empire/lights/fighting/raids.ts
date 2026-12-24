@@ -91,6 +91,8 @@ export interface FightingBag {
   next?: string;
   /** (26b) Written by a prepared scene only: the next raid's first keel touches this many seconds after its sails are seen. */
   soon?: number;
+  /** (Fighting 30) The last attack broke something: if she can pay for no mend at all, her first is free. */
+  grace?: boolean;
   /** The kinds of the raids and assaults under way, by id. */
   kinds?: Record<string, string>;
 }
@@ -189,3 +191,31 @@ export function stolenBy(kind: RaiderKind | null, gold: number, first: boolean):
   const st = kind.steal;
   return Math.max(0, Math.floor(Math.min(gold * st.share, st.most, first ? st.firstMost : Infinity)));
 }
+
+// ── The attacks from the sea (Fighting 30) ────────────────────────────────────────────────────────────────────
+// Ships that lie off her town and fire on it (src/life/lights/fighting/town-attack/) are raids to these rules: the same
+// clock sends them, one attack at a time, closed the same way. A landing needs her at home by day to be seen; these do
+// not, so while she is at sea, or by night, they are the ones that come.
+
+export interface SeaAttacks {
+  /** Her town is one they come for now (after her first raid, some time after her first tower or gun). */
+  ready(count: number): boolean;
+  /** One due now: does an attack from the sea come (else a landing)? `soft`: she is at sea or looks elsewhere; `dark`: dusk or night. */
+  wants(o: { count: number; soft: boolean; dark: boolean }): boolean;
+  /** It sets out. False: there is no water off her town to lie in. */
+  begin(id: number, o: { soft: boolean; dark: boolean }): boolean;
+  /** The attack of this id is one of these: they close it themselves. */
+  under(id: number): boolean;
+  /** Seconds of play from the end of attack `id` to the next. */
+  every(id: number): number;
+}
+const seaAttacks = new WeakMap<Ctx, SeaAttacks>();
+export const claimSeaAttacks = (ctx: Ctx, a: SeaAttacks): void => void seaAttacks.set(ctx, a);
+export const seaAttacksOf = (ctx: Ctx): SeaAttacks | null => seaAttacks.get(ctx) ?? null;
+
+/** Why raids are held while she is only elsewhere (another reason: a fight, a card, a scene stops the clock of every attack). */
+const ELSEWHERE: ReadonlySet<string> = new Set(['away', 'helm']);
+export const heldHard = (why: ReadonlySet<string>): boolean => {
+  for (const w of why) if (!ELSEWHERE.has(w)) return true;
+  return false;
+};

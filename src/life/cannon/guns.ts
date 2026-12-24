@@ -55,6 +55,29 @@ const SLEW = 1.4;
  */
 const CREW_WITHIN = 5;
 
+/**
+ * (Fighting 30) Ships off the town that are no longship of a raid's (Empire's attacks from the sea): the guns are crewed
+ * and laid on them as on a longship, but who fires and what it hits are their own rules' (`fired` draws the shot). The
+ * player's own gun is fired at them by hand. Free build gives none.
+ */
+export interface GunGuest {
+  id: string;
+  x: number;
+  z: number;
+  yaw: number;
+  hull: { bow: number; stern: number; halfBeam: number };
+}
+export interface GunGuests {
+  ships(): readonly GunGuest[];
+  /** The player's ball came down on one of them. */
+  struck(id: string): void;
+  /** The player has the gun at this cell in hand (null: none). */
+  hand(cell: CellKey | null): void;
+}
+const NO_GUESTS: readonly GunGuest[] = [];
+/** A gun is laid on a guest this many times its own range off: seen to turn before they are in reach. */
+const LAID_AT = 2;
+
 export interface GunState {
   readonly gun: Gun;
   /** Where it points now and how high, radians. */
@@ -81,6 +104,8 @@ export interface GunState {
   unseen: boolean;
   /** The ship it is laid on, if any. */
   target: { raid: Raid; v: Vessel } | null;
+  /** (Fighting 30) The guest it is laid on, with no longship to fire on. */
+  guest?: GunGuest | null;
   /** Seconds since it fired (the recoil runs on this). */
   since: number;
 }
@@ -100,6 +125,8 @@ export interface Battery {
   give(cell: CellKey): void;
   /** Live longships, for the job's view: where each is. */
   ships(): { x: number; z: number }[];
+  /** (Fighting 30) Ships that are no longship's, now. */
+  guestsNow(): readonly GunGuest[];
   /** Called when a ball comes down: hit (on a ship) or not, where; the job's feel. */
   onLand: ((hit: boolean, x: number, z: number, byPlayer: boolean) => void) | null;
   /** Where a gun the player holds would put its ball now (the job's aiming ring), or null. */
@@ -136,6 +163,9 @@ export function gunCap(): number {
   return typeof w === 'number' && w < 1600 ? CANNON.gunsLaptop : CANNON.gunsDesktop;
 }
 
+/** What a gun is laid on now: a longship, else a guest. */
+const aimOf = (g: GunState): { x: number; z: number } | null => g.target?.v ?? g.guest ?? null;
+
 /** The plan's owner on the board: the cannon is nobody's chain, so nothing else offers its crew work. */
 const CREW_CHAIN: Chain = { id: 'cannon', sync() {}, offer: () => null, keeps: () => true };
 
@@ -146,6 +176,8 @@ export class CannonBattery implements Battery {
   private readonly nextTry = new WeakMap<GunState, number>();
   readonly guns = new Map<CellKey, GunState>();
   onLand: Battery['onLand'] = null;
+  /** (Fighting 30) Who else the guns are laid on. */
+  guests: GunGuests | null = null;
   private shape: ShapePlan | null = null;
   private lifted = new Map<CellKey, { h: InstanceHandle; id: StructureId }>();
   /** The gun the player holds, drawn apart (carriage and barrel). */
@@ -192,6 +224,7 @@ export class CannonBattery implements Battery {
     const g = this.guns.get(cell);
     if (!g) return null;
     g.held = true;
+    this.guests?.hand(cell);
     this.standDown(g);
     return g;
   }
@@ -214,6 +247,7 @@ export class CannonBattery implements Battery {
   give(cell: CellKey): void {
     const g = this.guns.get(cell);
     if (g) g.held = false;
+    this.guests?.hand(null);
   }
 
   landing(cell: CellKey): { x: number; z: number } | null {
@@ -242,30 +276,57 @@ export class CannonBattery implements Battery {
   ships(): { x: number; z: number }[] {
     const out: { x: number; z: number }[] = [];
     for (const t of this.targets()) out.push({ x: t.v.x, z: t.v.z });
+    for (const s of this.guestsNow()) out.push({ x: s.x, z: s.z });
     return out;
+  }
+  guestsNow(): readonly GunGuest[] {
+    return this.guests?.ships() ?? NO_GUESTS;
+  }
+
+  /** (Fighting 30) The rules fired the gun at this cell on a guest: its flash, its smoke, its jump back, its bang. Where the ball leaves it. */
+  fired(cell: CellKey, at: { x: number; z: number }): readonly [number, number, number] | null {
+    const g = this.guns.get(cell);
+    if (!g || g.held) return null;
+    if (!g.guest) g.heading = headingTo(g.gun, at.x, at.z);
+    g.since = 0;
+    g.shots++;
+    const [mx, my, mz] = muzzleAt(g.gun, g.heading, undefined);
+    this.flash(mx, my + Math.sin(0.2) * 0.1, mz, g.heading);
+    sound(this.stage, { type: 'fire', x: mx, y: my, z: mz });
+    this.smoke(g, mx, my, mz, false);
+    return [mx, my, mz];
   }
 
   /** Every frame (the system), with the clamped step. */
   step(dt: number, board: Board | null): void {
     const targets = this.targets();
-    this.live = targets.length > 0;
+    const guests = this.guestsNow();
+    this.live = targets.length > 0 || guests.length > 0;
     // Each gun's ship: the nearest in range with a clear shot. The nearest guns fire, up to the cap.
     const laid: GunState[] = [];
     for (const g of this.guns.values()) {
       g.reload = Math.max(0, g.reload - dt);
       g.since += dt;
       g.target = null;
+      g.guest = null;
       if (g.held) continue;
       let best = Infinity;
       for (const t of targets) {
         const d = distTo(g.gun, t.v.x, t.v.z);
         if (d < best && inRange(g.gun, t.v.x, t.v.z) && this.shape && clearShot(this.shape, g.gun, t.v.x, t.v.z)) [best, g.target] = [d, t];
       }
-      if (g.target) laid.push(g);
+      if (!g.target && guests.length > 0) {
+        let near = CANNON.range * LAID_AT;
+        for (const s of guests) {
+          const d = distTo(g.gun, s.x, s.z);
+          if (d < near) [near, g.guest] = [d, s];
+        }
+      }
+      if (g.target || g.guest) laid.push(g);
     }
-    laid.sort((a, b) => distTo(a.gun, a.target!.v.x, a.target!.v.z) - distTo(b.gun, b.target!.v.x, b.target!.v.z));
+    laid.sort((a, b) => distTo(a.gun, aimOf(a)!.x, aimOf(a)!.z) - distTo(b.gun, aimOf(b)!.x, aimOf(b)!.z));
     const cap = gunCap();
-    for (let i = cap; i < laid.length; i++) laid[i]!.target = null;
+    for (let i = cap; i < laid.length; i++) laid[i]!.target = laid[i]!.guest = null;
 
     let held: GunState | null = null;
     for (const g of this.guns.values()) {
@@ -274,7 +335,8 @@ export class CannonBattery implements Battery {
         this.pose(g);
         continue;
       }
-      if (!g.target) {
+      const aim = aimOf(g);
+      if (!aim) {
         // Nothing to fire on: back to rest, the gunner let go, the gun baked back once still.
         if (g.crew || g.manned) this.standDown(g);
         g.elevation = 0;
@@ -284,10 +346,10 @@ export class CannonBattery implements Battery {
         continue;
       }
       this.muster(g, board, dt);
-      const want = headingTo(g.gun, g.target.v.x, g.target.v.z);
+      const want = headingTo(g.gun, aim.x, aim.z);
       const onTarget = this.swing(g, want, dt);
       this.pose(g);
-      if (g.manned && onTarget && g.reload <= 0) this.shoot(g, false);
+      if (g.target && g.manned && onTarget && g.reload <= 0) this.shoot(g, false);
     }
     this.stepBalls(dt);
     this.stepSpouts(dt);
@@ -469,7 +531,8 @@ export class CannonBattery implements Battery {
   /** Sends `who` to the gun (to its square, or in and up). False if there is no way. */
   private send(g: GunState, board: Board, who: Person | null): boolean {
     if (!who) return false;
-    const face = headingTo(g.gun, g.target!.v.x, g.target!.v.z);
+    const aim = aimOf(g)!;
+    const face = headingTo(g.gun, aim.x, aim.z);
     const { post, below } = this.station(g, board);
     if (post) {
       this.enlist(g, who, false);
@@ -788,6 +851,12 @@ export class CannonBattery implements Battery {
           break;
         }
       }
+      if (!hit) for (const s of this.guestsNow()) {
+        if (offHull(s, x, z) >= 0.3) continue;
+        this.guests!.struck(s.id);
+        hit = true;
+        break;
+      }
     } else if (b.hit && b.target) {
       const counted = hitLongship(b.target.raid, b.target.v);
       if (counted) this.tally.hits++;
@@ -920,6 +989,12 @@ const batteries = new WeakMap<LifeStage, CannonBattery>();
 /** The battery of the town on this stage (made by the cannon system); null where there is none (Free build). */
 export function cannonsOf(stage: LifeStage): Battery | null {
   return batteries.get(stage) ?? null;
+}
+/** (Fighting 30) Who else this stage's guns are laid on (null: nobody). Null: no battery here yet. */
+export function laidOn(stage: LifeStage, guests: GunGuests | null): CannonBattery | null {
+  const b = batteries.get(stage) ?? null;
+  if (b) b.guests = guests;
+  return b;
 }
 /** The cannon system's own handle. */
 export function batteryFor(stage: LifeStage, seed: number): CannonBattery {

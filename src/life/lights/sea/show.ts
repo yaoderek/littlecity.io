@@ -40,6 +40,8 @@ export interface SeaShow {
    * not in a fight; null: not to that one, or not her power yet.
    */
   travel?(id: string, go: boolean): 'ok' | 'fight' | null;
+  /** (Fighting 30) Her town attacked while she is far off at a helm: at once home, off its shore, her ships with her. As `travel`; null: no attack, or home already. */
+  home?(go: boolean): 'ok' | 'fight' | null;
   /** Each lighthouse's landing in sight (order 04): steps down into the water and a ring bolt, where to lie. `yaw`: the way the steps go down. */
   steps?: { x: number; y: number; z: number; yaw: number }[];
   /**
