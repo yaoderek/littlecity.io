@@ -10,7 +10,7 @@
 // Which columns: rock ground, steep, nothing standing on it and not dug by her. All others are ground, drawn as ever; along
 // one the rock comes down (or up) to that ground's own level, and what is left open at a corner is closed by a wall.
 
-import { CELL_H, columnIndex, inColumnBounds, key, SEA_Y, SIZE_X, SIZE_Z, type Chunk } from '@/core/grid';
+import { CELL_H, columnIndex, key, SEA_Y, SIZE_X, SIZE_Z, type Chunk } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import { hashCombine, rand } from '@/core/rand';
 import type { Terrain, World } from '@/core/world';
