@@ -45,3 +45,32 @@ first 3 s; harbour-full still: near-zero work. Graphics memory no higher than no
 
 Prefer the few causes that matter over many small tricks. Commit each win alone, so any one can be taken back. After
 about six kept wins, or when a stage is solid, send the director a message so it can be merged and played, then go on.
+
+## Result (2026-12-23, branch `yaoderek/empire-crystal-smooth`)
+Building, sailing, fighting and falling towers now hold an even 60 at 2560 × 1440 on the M5 while the Mac is quiet. The
+card is still a little over its goal in the heaviest scenes, and a processor slowed four times is far from it.
+
+**Played for half a minute each** (built game, 1440p, on the mains, quiet Mac)
+| | frames over 20 ms | p99 frame | worst | script, median / p99 |
+|---|---|---|---|---|
+| 24 houses, 10 undos (60 Hz clock) | 0 of about 1,440 | 16.8 ms | 16.8 | 4.5 / 12.5 ms |
+| a grown town: build, remove, pan, zoom, turn (window) | 11 of 1,824 | 18.4 | 25.2 | 4.8 / 15.3 |
+| a long voyage and home (60 Hz clock) | 1 of 1,557 | 16.8 | 33.4 | 4.9 / 10.2 |
+| a fight, then its houses blown up (window) | 2 of 1,685 | 18.5 | 41.4 | 4.0 / 9.0 |
+| tall towers coming down (window) | 2 of 1,858 | 18.4 | 31.7 | 4.0 / 10.5 |
+
+The window is on this laptop's 120 Hz screen; three of the four late frames of the last two rows are the try at 120 that a
+visit begins with. There mooring ran at 112 a second, and the laptop's own window sails at 96 to 117 (it was 60).
+
+**What changed:** the 114 steps, each with its figures, and what was tried and dropped, in
+`docs/performance/03-iterations.md`. The tools: `tools/play.mjs` (the built game played, no window unless `--window`),
+`tools/frame-stutter.mjs --suite`, `tools/starts.mjs`, `tools/edit-cost.mjs`.
+
+**Not met**
+- The card, goal 5 ms at 1440p: home 5.1, a fight 5.1, the storm 6.5, the Iron City 6.7.
+- `perf:edit` reads over its budget on a busy Mac (town 58.8 ms of 52), with the old code too; by instructions an edit is
+  26 % cheaper than before step 111. To be read again on a quiet Mac.
+- A processor slowed four times: 25 to 29 ms of script a frame in a town.
+- Not measured on a quiet Mac: many buildings blown up at once.
+
+**Next:** "What next" in the same log.
