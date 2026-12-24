@@ -78,28 +78,14 @@ describe('the helm', () => {
     expect(eyes[eyes.length - 1]!.yaw).toBeCloseTo(y0, 3);
   });
 
-  test('(Sea 39) with a mouse she sails where the view points; A and D to its left and right; S backs her', () => {
+  test('with a mouse the keys alone steer: wherever the view is turned, A and D turn her and W sails her as she points', () => {
     const { job, voyage } = rig(0, false);
-    // The view turned 90 degrees right of her bow: W brings her round to the right, at full way.
-    job.step(0.05, { ...none, dx: 90 / HELM_VIEW.look, moveY: 1 });
-    expect(voyage.steer).toBe(1);
-    expect(voyage.throttle).toBe(1);
-    // Come round to it, she holds it.
-    (voyage.boat as { heading: number }).heading = 270;
-    job.step(0.05, { ...none, moveY: 1 });
-    expect(voyage.steer).toBeCloseTo(0, 5);
-    // A alone: to the left across the view, under way.
-    job.step(0.05, { ...none, moveX: -1 });
-    expect(voyage.steer).toBe(-1);
-    expect(voyage.throttle).toBe(1);
-    (voyage.boat as { heading: number }).heading = 0;
-    job.step(0.05, { ...none, moveX: -1 });
-    expect(voyage.steer).toBeCloseTo(0, 5);
-    // No key: she glides, the view is free.
-    job.step(0.05, { ...none, dx: 300 });
+    job.step(0.05, { ...none, dx: 600 });
     expect([voyage.steer, voyage.throttle]).toEqual([0, 0]);
-    job.step(0.05, { ...none, moveY: -1, moveX: 1 });
-    expect([voyage.steer, voyage.throttle]).toEqual([1, -1]);
+    job.step(0.05, { ...none, dx: 300, moveY: 1 });
+    expect([voyage.steer, voyage.throttle]).toEqual([0, 1]);
+    job.step(0.05, { ...none, moveX: -1 });
+    expect([voyage.steer, voyage.throttle]).toEqual([-1, 0]);
   });
 
   test('with a mouse up and down tilt the view within limits', () => {
