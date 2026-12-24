@@ -27,7 +27,7 @@ export function fleetAtSea(kit: SceneKit, kinds: readonly string[], up: Ups): { 
 export default defineScene({
   id: 'kraken-fleet',
   name: 'The kraken against her fleet',
-  sees: 'At the helm of her galleon out at sea by day, a frigate and a cog of hers astern (all upgraded): "Kraken!", six arms rise round her ships writhing, its head off her bow. Her broadside (six balls a click) severs an arm in a click or two; its head takes many more. Its attacks go round her ships: a grab on the frigate, a sweep across the cog.',
+  sees: 'At the helm of her galleon out at sea by day, a frigate and a cog of hers astern (all upgraded): "Kraken!", six arms rise round her ships writhing, its head off her bow. Her broadside (six balls a click) severs an arm in a few clicks; its head takes many more. Half way it goes under and bursts up angry. Its attacks go round her ships: a grab on the frigate, a sweep across the cog.',
   from: 'launch',
   make: (kit) => fleetAtSea(kit, ['galleon', 'frigate', 'cog'], { hull: 2, guns: 2, sails: 1 })?.look ?? kit.look,
   up: (lc) => void lc.sea?.takeHelm(),

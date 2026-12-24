@@ -10,7 +10,7 @@ import { armedAtSea } from './kraken.scene';
 export default defineScene({
   id: 'kraken-head',
   name: "The kraken's head",
-  sees: "At the helm out at sea, the kraken's arms severed: its last arm going under in a swirl of ink, its great head rearing up out of the sea off her bow, its glowing eyes on her, its beak snapping (\"Its head is up: shoot it!\"). Two hits drive it under: its hoard floats, \"The kraken is driven off\", \"New: Kraken hide\".",
+  sees: "At the helm out at sea, the kraken's arms severed: its last arm going under in a swirl of ink, its great head rearing up out of the sea off her bow, its glowing eyes on her, its beak snapping (\"Its head is up: shoot it!\"). Two hits kill it: it throws itself up in a last roar, topples and sinks, its hoard floats, \"The kraken is driven off\", \"New: Kraken hide\".",
   from: 'voyage',
   make(kit) {
     const look = armedAtSea(kit);

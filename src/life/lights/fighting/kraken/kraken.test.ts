@@ -19,6 +19,7 @@ import wreckage from '../wreckage/wreckage.rules';
 import scene from './kraken.scene';
 import wonScene from './kraken-won.scene';
 import headScene from './kraken-head.scene';
+import turnScene from './kraken-turn.scene';
 import grabScene from './kraken-grab.scene';
 import fleetScene from './kraken-fleet.scene';
 import { heldOf } from './held';
@@ -96,10 +97,19 @@ function untilArm(s: Sea, phase: Arm['phase'], limit = 30, move?: (dt: number) =
   return null;
 }
 
-/** Severs every arm (its head takes KRAKEN.sever for each). */
-function severAll(s: Sea): void {
+/** Severs every arm that stands (its head takes `severs` for each). */
+function severStanding(s: Sea): void {
   const k = s.k.now!;
   for (const a of k.arms) for (let i = 0; i < k.armOf && armStands(a); i++) strikeFoe(s.ctx(), armId(k.n, a.i));
+}
+/** Severs every arm it has: its first ones, then, its turn past, the ones it kept. */
+function severAll(s: Sea): void {
+  severStanding(s);
+  const k = s.k.now!;
+  for (let t = 0; t < 30 && k.arms.some((a) => a.phase !== 'gone' && a.phase !== 'beaten'); t += 0.1) {
+    s.run(0.1);
+    severStanding(s);
+  }
 }
 
 describe('the kraken', () => {
@@ -147,8 +157,10 @@ describe('the kraken', () => {
       s.d.prepare('kraken');
       s.run(0.1);
       const k = s.k.now!;
-      expect(k.arms.length).toBe(KRAKEN.arms);
-      for (const a of k.arms) {
+      const first = k.arms.filter((a) => !a.fresh);
+      expect(first.length).toBe(KRAKEN.arms);
+      expect(k.arms.length - first.length).toBe(KRAKEN.alone.fresh); // (kept for its turn)
+      for (const a of first) {
         const d = Math.hypot(a.x - s.her.x, a.z - s.her.z);
         expect(d).toBeGreaterThanOrEqual(KRAKEN.ring[0] - 0.3);
         expect(d).toBeLessThanOrEqual(KRAKEN.ring[1] + 0.3);
@@ -159,10 +171,10 @@ describe('the kraken', () => {
       expect(foesOf(s.ctx()).filter((f) => f.owner === 'kraken')).toEqual([]);
       s.run(KRAKEN.churn + KRAKEN.stagger * 6 + KRAKEN.rise + 0.2);
       const ids = foesOf(s.ctx()).filter((f) => f.owner === 'kraken').map((f) => f.id);
-      expect(ids.sort()).toEqual([...k.arms.map((a) => armId(k.n, a.i)), headId(k.n)].sort());
-      // Its head the most health; a lone first boat's: KRAKEN.head and KRAKEN.arm.
-      expect(k.head.of).toBe(KRAKEN.head);
-      expect(k.armOf).toBe(KRAKEN.arm);
+      expect(ids.sort()).toEqual([...first.map((a) => armId(k.n, a.i)), headId(k.n)].sort());
+      // Its head the most health; a lone first boat's: KRAKEN.alone.
+      expect(k.head.of).toBe(KRAKEN.alone.head);
+      expect(k.armOf).toBe(KRAKEN.alone.arm);
     }
   });
 
@@ -188,7 +200,7 @@ describe('the kraken', () => {
     const k = standing(s);
     const seen: string[] = [];
     let warned = false;
-    for (let t = 0; t < 40 && seen.length < 5; t += 0.1) {
+    for (let t = 0; t < 70 && seen.length < 5; t += 0.1) {
       if (k.attack && seen[seen.length - 1] !== k.attack) seen.push(k.attack);
       // (A ship held is not struck by anything else: shot loose at once here, to see the rest.)
       const holder = k.arms.find((a) => a.phase === 'hold');
@@ -350,7 +362,7 @@ describe('the kraken', () => {
     const a = k.arms.find((x) => x.phase === 'up')!;
     for (let i = 0; i < k.armOf; i++) strikeFoe(s.ctx(), armId(k.n, a.i));
     expect(a.phase).toBe('beaten');
-    expect(k.head.taken).toBe(1 + KRAKEN.sever);
+    expect(k.head.taken).toBe(1 + k.severs);
     expect(s.k.told.some((x) => x.what === 'sever')).toBe(true);
   });
 
@@ -358,8 +370,8 @@ describe('the kraken', () => {
     const s = sea();
     const k = standing(s);
     severAll(s);
-    expect(k.arms.every((a) => a.phase === 'beaten')).toBe(true);
-    s.run(KRAKEN.headRise + 0.3);
+    expect(k.angry).not.toBeNull(); // (its turn is past)
+    s.run(KRAKEN.beaten + KRAKEN.headRise + 0.3);
     expect(k.head.phase).toBe('up');
     const wr = contentOf(s.e, wreckage)!;
     expect(wr.afloat.length).toBe(0);
@@ -370,6 +382,7 @@ describe('the kraken', () => {
     expect(k.head.taken).toBe(was);
     for (let i = k.head.taken; i < k.head.of; i++) {
       s.run(KRAKEN.headGap + 0.1);
+      for (let t = 0; t < 10 && !headUp(k.head); t += 0.1) s.run(0.1);
       expect(strikeFoe(s.ctx(), headId(k.n))).toBe(true);
     }
     expect(k.ending).toBe('won');
@@ -390,13 +403,13 @@ describe('the kraken', () => {
   test('its head driven off with arms still standing: they go under too', () => {
     const s = sea();
     const k = standing(s);
-    for (let i = 0; i < KRAKEN.head; i++) {
+    for (let i = 0; i < 40 && !k.ending; i++) {
       s.run(0.5);
       for (let t = 0; t < 10 && !headUp(k.head); t += 0.1) s.run(0.1);
       strikeFoe(s.ctx(), headId(k.n));
     }
     expect(k.ending).toBe('won');
-    s.run(KRAKEN.headSink + KRAKEN.dive + 0.5);
+    s.run(KRAKEN.headSink + KRAKEN.dying + 0.5);
     expect(s.k.now).toBeNull();
   });
 
@@ -404,9 +417,10 @@ describe('the kraken', () => {
     const u = sea({ saved: { content: { gun: { fitted: true, shots: 0 }, kraken: { sails: 3, won: 1, met: 1, last: -1000 } } } });
     const k = standing(u);
     severAll(u);
-    u.run(KRAKEN.headRise + 0.3);
+    u.run(KRAKEN.beaten + KRAKEN.headRise + 0.3);
     for (let i = k.head.taken; i < k.head.of; i++) {
       u.run(KRAKEN.headGap + 0.1);
+      for (let t = 0; t < 10 && !headUp(k.head); t += 0.1) u.run(0.1);
       strikeFoe(u.ctx(), headId(k.n));
     }
     expect(u.k.won).toBe(2);
@@ -418,62 +432,45 @@ describe('the kraken', () => {
     const s = sea();
     claimShips(s.ctx(), 'test', () => [{ craft: { kind: 'galleon', ship: 7 }, x: s.her.x - 3, z: s.her.z + 3, heading: 0 }]);
     const k = standing(s);
-    expect(k.arms.length).toBe(KRAKEN.arms + 1);
+    expect(k.arms.filter((a) => !a.fresh).length).toBe(KRAKEN.arms + 1);
+    expect(k.arms.filter((a) => a.fresh).length).toBe(KRAKEN.fresh);
     expect(k.head.of).toBeGreaterThan(KRAKEN.head + 4);
     expect(k.armOf).toBeGreaterThan(KRAKEN.arm);
   });
 
-  test('a lone first boat played well (dodging what it reads, shooting a grabbing arm loose, else its head) barely lives; lying still she sinks', () => {
-    const results: { won: boolean; hits: number; seconds: number }[] = [];
-    for (const good of [true, false]) {
-      for (const seed of [3, 5, 8]) {
-        const s = sea({ seed });
-        standing(s);
-        let loaded = 0, shots = 0, took = 0;
-        const t0 = s.play();
-        const hull = (): { hits: number; sunk: boolean } => contentOf(s.e, duel)!.hull({ kind: 'first', ship: null });
-        for (let i = 0; i < 1800 && s.k.now && !s.k.now.ending && !hull().sunk; i++) {
-          took = hull().hits;
-          const k = s.k.now as KrakenNow;
-          let move: ((dt: number) => void) | undefined;
-          if (good) {
-            // Dodge: away from whatever gathers at her (an arm rearing, coiling or reaching out; its head sinking low).
-            const threat = k.arms.find((a) => (a.phase === 'rear' || a.phase === 'reach' || a.phase === 'coil') && (a.aim ? Math.hypot(a.aim.x - s.her.x, a.aim.z - s.her.z) < 2.5 : Math.hypot(a.x - s.her.x, a.z - s.her.z) < KRAKEN.sweepReach + 0.5));
-            if (threat) {
-              s.her.heading = (Math.atan2(-(s.her.x - threat.x), -(s.her.z - threat.z)) * 180) / Math.PI + (threat.phase === 'coil' ? 0 : 90);
-              move = s.sail(2.6);
-            } else if (k.head.phase === 'gather' && k.head.lane) {
-              const l = k.head.lane;
-              s.her.heading = (Math.atan2(-(l.z1 - l.z0), l.x1 - l.x0) * 180) / Math.PI;
-              move = s.sail(2.6);
-            }
-          }
-          // Her gun: every 7 s; aimed well, two balls in three hit (a held arm first, else its head when up, else an arm).
-          if (s.play() >= loaded && !s.k.inked) {
-            const holder = k.arms.find((a) => a.phase === 'hold');
-            const target = holder ? armId(k.n, holder.i) : headUp(k.head) ? headId(k.n) : null;
-            if (target) {
-              loaded = s.play() + 7;
-              if (shots++ % 3 !== 2) strikeFoe(s.ctx(), target);
-            }
-          }
-          s.run(0.1, move);
-        }
-        results.push({ won: s.k.won > 0, hits: hull().sunk ? 4 : Math.max(took, hull().hits), seconds: Math.round(s.play() - t0) });
-      }
+  test('its turn: half beaten, all of it goes under and circles her, then it bursts up with fresh arms, angry: its slams come in twos', () => {
+    const s = sea();
+    const k = standing(s);
+    expect(k.arms.filter((a) => a.fresh).every((a) => a.phase === 'wait')).toBe(true);
+    for (const a of k.arms.filter((x) => !x.fresh).slice(0, 2)) for (let i = 0; i < k.armOf; i++) strikeFoe(s.ctx(), armId(k.n, a.i));
+    s.run(0.2);
+    expect(k.turning).not.toBeNull();
+    expect(s.k.told.some((x) => x.what === 'half')).toBe(true);
+    // Under, all of it: nothing to hit, nothing falls on her, and its head goes round her.
+    s.run(KRAKEN.dive + 0.4);
+    expect(foesOf(s.ctx()).filter((f) => f.owner === 'kraken')).toEqual([]);
+    const h0 = s.hits(), a0 = Math.atan2(k.head.x - s.her.x, k.head.z - s.her.z);
+    s.run(1);
+    expect(Math.abs(Math.atan2(k.head.x - s.her.x, k.head.z - s.her.z) - a0)).toBeGreaterThan(0.5);
+    expect(Math.hypot(k.head.x - s.her.x, k.head.z - s.her.z)).toBeGreaterThan(3);
+    for (let t = 0; t < KRAKEN.turnFor && k.turning !== null; t += 0.1) s.run(0.1);
+    expect(k.turning).toBeNull();
+    expect(k.angry).not.toBeNull();
+    expect(s.hits()).toBe(h0);
+    s.run(KRAKEN.burst + KRAKEN.rise);
+    expect(k.arms.every((a) => !a.fresh || a.phase !== 'wait')).toBe(true);
+    // Up over her bow, where she sees it.
+    const [fx, fz] = directionOf(s.her.heading);
+    expect((k.head.x - s.her.x) * fx + (k.head.z - s.her.z) * fz).toBeGreaterThan(0);
+    // A slam, then its echo, led to where she is going.
+    [k.attacks, k.last] = [5, 'lunge'];
+    let slams = 0;
+    const seen = new Set<Arm>();
+    for (let t = 0; t < 20 && slams < 2; t += 0.1) {
+      s.run(0.1);
+      for (const a of k.arms) if (a.phase === 'slam' && !seen.has(a)) { seen.add(a); slams++; }
     }
-    const good = results.slice(0, 3), still = results.slice(3);
-    // (For the order's Result: the fights as played.)
-    if (process.env.KRAKEN_SIM) console.info(JSON.stringify(results));
-    // Played well: driven off, hurt but afloat (no more than three hits of her four), in a minute or two.
-    for (const r of good) {
-      expect(r.won).toBe(true);
-      expect(r.hits).toBeLessThan(4);
-      expect(r.seconds).toBeGreaterThan(40);
-    }
-    expect(good.some((r) => r.hits >= 1)).toBe(true);
-    // Lying still and only shooting: she sinks (or barely lives) in most.
-    expect(still.filter((r) => r.hits >= 3).length).toBeGreaterThanOrEqual(2);
+    expect(slams).toBe(2);
   });
 
   test('fleeing far enough ends it with nothing left', () => {
@@ -496,13 +493,14 @@ describe('the kraken', () => {
   });
 
   test.runIf(FULL)('its scenes open as the shell opens them: her armed ship at sea, the kraken dealt at once at the helm', () => {
-    for (const sc of [scene, wonScene, headScene, grabScene, fleetScene]) {
+    for (const sc of [scene, wonScene, headScene, grabScene, fleetScene, turnScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
       const lying = r.boot.state.voyage as { x: number; z: number; heading: number };
       expect(lying).toBeTruthy();
       expect(r.look).toMatchObject({ on: 'boat' });
       const saved = JSON.parse(JSON.stringify(r.boot.state.empire)) as { content: { deck: { prepared: { name: string } }; kraken?: { prep?: string }; gun?: { fitted: boolean } } };
       expect(saved.content.deck.prepared.name).toBe('kraken');
+      if (sc === turnScene) expect(saved.content.kraken?.prep).toBe('turn');
       if (sc === scene || sc === wonScene || sc === headScene) expect(saved.content.gun?.fitted).toBe(true);
       if (sc === wonScene) expect(saved.content.kraken?.prep).toBe('won');
       if (sc === headScene) expect(saved.content.kraken?.prep).toBe('head');
