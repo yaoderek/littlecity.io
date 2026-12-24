@@ -19,10 +19,15 @@ const DARK = {
 };
 
 let told = 0;
+/** (Fighting 30) Each who brings it, how far: the darkest of them holds. */
+const by = new Map<string, number>();
 
-/** How far the light is down: 0 the day as it is, to 1. */
-export function setGloom(k: number): void {
-  told = Math.min(1, Math.max(0, k));
+/** How far the light is down: 0 the day as it is, to 1. `who` brings it. */
+export function setGloom(k: number, who = 'harpooners'): void {
+  if (k > 0) by.set(who, Math.min(1, k));
+  else by.delete(who);
+  told = 0;
+  for (const v of by.values()) told = Math.max(told, v);
 }
 export const gloom = (): number => told;
 

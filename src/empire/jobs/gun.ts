@@ -58,6 +58,8 @@ export function liveShips(stage: LifeStage): ShipNow[] {
     if (!v || raid.ended || raid.beat === 'done' || v.hurt >= 3 || v.sink > 0.2) continue;
     out.push({ x: v.x, z: v.z, yaw: v.yaw, hull: v.hull });
   }
+  // (Fighting 30: and an attack's from the sea.)
+  for (const s of cannonsOf(stage)?.guestsNow?.() ?? []) out.push({ x: s.x, z: s.z, yaw: s.yaw, hull: s.hull });
   return out;
 }
 

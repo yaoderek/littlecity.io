@@ -115,7 +115,8 @@ export interface AttackBall {
 }
 /** Where a ball came down: `breaks` a building or a wall (its cell). */
 export interface AttackFall {
-  id: number;
+  /** Counted as they come down. */
+  n: number;
   by: AttackBall['by'];
   x: number;
   y: number;
@@ -208,7 +209,7 @@ export default defineRules<TownAttackBag, TownAttack>({
     let hurt = new Map<CellKey, number>();
     let loads = new Map<string, number>();
     let balls: AttackBall[] = [], falls: AttackFall[] = [];
-    let ballId = 0, held: CellKey | null = null, lookIn = 0, softly = false, waveIn = 0, cap = { n: 0, rate: 0 };
+    let ballId = 0, fallN = 0, held: CellKey | null = null, lookIn = 0, softly = false, waveIn = 0, cap = { n: 0, rate: 0 };
     const helm = helmsman<AttackerKind>(ctx, DIMS, 0.8);
 
     const claims = new Map<string, FoeClaim>();
@@ -366,7 +367,7 @@ export default defineRules<TownAttackBag, TownAttack>({
 
     function land(b: AttackBall): void {
       if (!a || !town) return;
-      const f: AttackFall = { id: b.id, by: b.by, ...b.to, on: 'miss', cell: b.cell, breaks: false, fire: b.fire };
+      const f: AttackFall = { n: ++fallN, by: b.by, ...b.to, on: 'miss', cell: b.cell, breaks: false, fire: b.fire };
       if (b.by !== 'them') {
         const s = a.ships.find((q) => q.id === b.ship);
         if (b.hit && s && afloat(s)) {
