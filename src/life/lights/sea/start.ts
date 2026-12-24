@@ -25,6 +25,9 @@
 
 import { hyp } from '@/core/hyp';
 import { bigShipsOf, floatsOf, tellHers } from '@/life/ships/news';
+import { boatOf } from '@/empire/lights/sea/boats';
+import { setShoals } from '@/life/lights/ships/boats/motion';
+import { bandOf } from './life/waters';
 import { findPieceYards } from '@/empire/lights/sea/yard';
 import { CELL_H, key, keyX, keyZ, SEA_Y, SIZE_Y } from '@/core/grid';
 import type { World } from '@/core/world';
@@ -131,6 +134,8 @@ export interface SeaHost {
   plan: WorldPlan;
   height: Uint8Array;
   material: Uint8Array;
+  /** (Sea 43) How shallow the water is, 0 the deep to 255 (World 09); absent: not known, no shallows. */
+  shelf?: Uint8Array;
   /** The record's state: the boat is kept in `state.voyage`. */
   state: Record<string, unknown>;
   empire: Empire;
@@ -323,7 +328,7 @@ export function startSea(host: SeaHost): Sea {
     wreck: laidFor,
     // (Sea 33) The bright lamp widens the lane she clears as she sails ("she sees further through the mist").
     // (Lighthouses 10) So does Firstlight (her chart fills in wider), and the Drowned Cathedral's lamp.
-    sightShare: (c) => (empire.lightPower('chart') ?? 1) * (1 + ((empire.lightPower('lamp') ?? 1) - 1) / 2) * lampShare(contentOf(empire, shopRules)?.bag, shipKey(c.kind === 'first' || c.ship === null ? 'first' : c.ship)),
+    sightShare: (c) => (empire.lightPower('chart') ?? 1) * (1 + ((empire.lightPower('lamp') ?? 1) - 1) / 2) * lampShare(contentOf(empire, shopRules)?.bag, shipKey(c.kind === 'first' || c.ship === null ? 'first' : c.ship)) * (boatOf(c.kind)?.sees ?? 1),
     // (Sea 35) Her helm is taken where her fleet has her now (she may have sailed in a line, or been moored, since the
     // voyage last had her). Her first boat at home is where the voyage keeps her.
     lies: (c) => {
@@ -342,6 +347,9 @@ export function startSea(host: SeaHost): Sea {
     const f = contentOf(empire, fleetRules), b = voyage.first;
     if (f && voyage.repaired && voyage.craft.kind === 'first' && !f.ships().some((s) => s.ship === 'first' && s.out) && hyp(b.x - voyage.berth.x, b.z - voyage.berth.z) > BERTH_REACH) f.lay('first', b.x, b.z, b.heading);
   }
+  /** (Sea 43) The water is shallow there: the pale water along a shore, or a shoal. */
+  const shoal = (x: number, z: number): boolean => bandOf((host.shelf?.[Math.floor(x) + Math.floor(z) * plan.size] ?? 0) / 255) !== 'deep';
+  setShoals(view.stage, shoal);
   /** (Sea 37) The helm was held on the last frame: let go, her fleet has her from the very next. */
   let wasHelm = false;
   const craftShip = (): 'first' | number | null => (voyage.craft.kind === 'dinghy' ? null : (voyage.craft.ship ?? 'first'));
@@ -370,7 +378,7 @@ export function startSea(host: SeaHost): Sea {
     // (2026-12-16) Never on a shipyard's Docks: the Gun's crate stood on the small yard's slip when it lay by her pier.
     const yardCols = new Set(slipCols(w));
     // (Sea 28) Her yards as the rules keep them, every piece of each; and any slip the blocks show besides.
-    for (const y of empire.yards()) for (const pc of y.pieces ?? []) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
+    for (const y of [...empire.yards(), ...empire.boatyards()]) for (const pc of y.pieces ?? []) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
     for (let dz = -12; dz <= 12; dz++)
       for (let dx = -12; dx <= 12; dx++) {
         const x = Math.floor(bx) + dx, z = Math.floor(bz) + dz;
@@ -1654,6 +1662,9 @@ export function startSea(host: SeaHost): Sea {
       (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * scaleTurn(contentOf(empire, serpent));
+      // (Sea 43) A catamaran runs quicker where the water is shallow.
+      const shallows = boatOf(voyage.craft.kind)?.shallows;
+      if (shallows && voyage.helm && shoal(b.x, b.z)) (b as Boat).pace! *= shallows;
       voyage.step(dt, wind);
       // (Sea 35) Let go of the helm, she glides to a stop: her fleet's record follows her, so she is drawn where she
       // lies and is taken there again.

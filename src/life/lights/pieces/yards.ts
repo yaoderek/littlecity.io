@@ -4,7 +4,7 @@
 // Drawn by ./yards.system.ts.
 
 import { CELL_H, DIR4, keyX, keyY, keyZ, neighbor, type CellKey, type Dir4 } from '@/core/grid';
-import { isWhole, wholeFirst } from '@/core/whole';
+import { isBlockWorks, wholeFirst } from '@/core/whole';
 import { wholeFrame } from '@/parts/lights/whole-works';
 import { keptBy, shapeParts } from '@/resolve/parts';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
@@ -87,7 +87,7 @@ const yardsIn = keptBy((shape: ShapePlan): readonly YardPlace[] => {
   // (Home 19) Those laid whole, by their role: they have no yard and no socket.
   for (const s of shape.structures.values()) {
     const kind = s.kind;
-    if (!isWhole(kind) || shape.roles.get(s.id)?.role !== kind) continue;
+    if (!isBlockWorks(kind) || shape.roles.get(s.id)?.role !== kind) continue;
     const anchor = Math.min(...s.cells) as CellKey, b = shape.world.blocks.get(anchor);
     if (!b) continue;
     const at = wholeFrame(wholeFirst(kind, anchor, b.color, b.rot as Dir4), b.rot as Dir4);

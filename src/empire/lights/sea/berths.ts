@@ -14,10 +14,12 @@
 //
 // At rest no two hulls are nearer than half a column, and none lies on the pier (./berths.test.ts).
 
-export type BerthKind = 'skiff' | 'first' | 'cog' | 'trader' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad';
+import { ofBoats, type BoatKind } from './boats';
+
+export type BerthKind = 'skiff' | 'first' | 'cog' | 'trader' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | BoatKind;
 
 /** Columns of the pier's side a hull of each kind takes (her length and the room either end). */
-export const BERTH_LENGTH: Record<BerthKind, number> = { skiff: 4, first: 4, cog: 6, trader: 6, galleon: 10, pathfinder: 7, frigate: 8, ironclad: 13 };
+export const BERTH_LENGTH: Record<BerthKind, number> = { skiff: 4, first: 4, cog: 6, trader: 6, galleon: 10, pathfinder: 7, frigate: 8, ironclad: 13, ...ofBoats((b) => b.berth) };
 /** A hull's length and beam as she lies (columns): within her berth with room to spare. */
 export const HULL: Record<BerthKind, { length: number; beam: number }> = {
   skiff: { length: 2.6, beam: 1 },
@@ -29,6 +31,7 @@ export const HULL: Record<BerthKind, { length: number; beam: number }> = {
   frigate: { length: 6.6, beam: 1.9 },
   // (Sea 40: broader than any: the fairway is further out for her own casting off only, `fairway`.)
   ironclad: { length: 11.4, beam: 2.8 },
+  ...ofBoats((b) => b.hull),
 };
 /** The gap kept between hulls, and between a hull and the pier (columns). */
 export const GAP = 0.5;

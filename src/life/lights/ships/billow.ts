@@ -58,7 +58,7 @@ export function billowSails(body: ShipBody, hull: Mat4Like, g: number, along: nu
     } else {
       if (s.shown < 0 || s.set <= FURLED) return;
       const L = lateenFrame(def);
-      const sw = body.swing, co = Math.cos(sw), sn = Math.sin(sw);
+      const sw = def.cut?.stay ? 0 : body.swing, co = Math.cos(sw), sn = Math.sin(sw);
       m[0] = co; m[2] = -sn; m[5] = 1; m[8] = sn; m[10] = co; m[15] = 1;
       m[12] = def.at[0]; m[13] = def.at[1]; m[14] = def.at[2];
       mulInto(tmp, m, L);

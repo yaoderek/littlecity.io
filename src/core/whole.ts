@@ -8,7 +8,9 @@
 import { DIR4, inBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey, type Dir4 } from './grid';
 import type { PlacedKind } from './kinds';
 
-export type WholeKind = 'brickworks' | 'factory' | 'sawpit' | 'quarry';
+export type WholeKind = 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard';
+/** Of those, the block works: each makes Blocks and takes a role of its name (a Boatyard builds boats: src/empire/lights/sea/boatyard.ts). */
+export type BlockWorks = Exclude<WholeKind, 'boatyard'>;
 
 /** Each kind's squares, by part: [along the way it runs, to the right of it]. */
 const SQUARES: Readonly<Record<WholeKind, readonly (readonly [along: number, side: number])[]>> = {
@@ -20,9 +22,12 @@ const SQUARES: Readonly<Record<WholeKind, readonly (readonly [along: number, sid
   sawpit: [[0, 0], [1, 0]],
   // The rail and the stones, then the cut face: it runs to the rock.
   quarry: [[0, 0], [1, 0]],
+  // (Sea 43) The boathouse's back pair and the paint shop's, then the front of both, at the water: it runs out to sea.
+  boatyard: [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]],
 };
 
-export const isWhole = (kind: PlacedKind | string): kind is WholeKind => kind === 'brickworks' || kind === 'factory' || kind === 'sawpit' || kind === 'quarry';
+export const isWhole = (kind: PlacedKind | string): kind is WholeKind => kind === 'brickworks' || kind === 'factory' || kind === 'sawpit' || kind === 'quarry' || kind === 'boatyard';
+export const isBlockWorks = (kind: PlacedKind | string): kind is BlockWorks => isWhole(kind) && kind !== 'boatyard';
 /** She turns it as she likes (R); a Quarry runs to its rock, whichever way that is. */
 export const turnsWhole = (kind: PlacedKind | string): kind is WholeKind => isWhole(kind) && kind !== 'quarry';
 /** How many squares a kind stands on. */

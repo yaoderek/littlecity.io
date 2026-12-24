@@ -20,7 +20,7 @@
 //   - `setRaided()` added (later stages): safety counts from the first raid.
 
 import type { Realm } from './lights/home/realm';
-import type { CellKey } from '@/core/grid';
+import type { CellKey, Dir4 } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { Light, LightMask } from './light';
@@ -28,6 +28,7 @@ import type { SeaLight } from './lights/sea/water';
 import type { Sunk } from './lights/sea/state';
 import type { PowerId } from './lights/lighthouses/powers';
 import type { BoatStep } from './lights/sea/steps';
+import type { BoatKind } from './lights/sea/boats';
 import type { CraftKind } from './lights/sea/tuning';
 import type { Foe } from './lights/fighting/foes';
 import type { RaidOutcome, RaidSaid } from './lights/fighting/raid-plan';
@@ -38,8 +39,8 @@ export type { BoatStep, BoatStepName, BoatStepStop } from './lights/sea/steps';
 export type { CraftKind } from './lights/sea/tuning';
 
 
-export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument' | 'brickworks' | 'factory' | 'sawpit' | 'quarry';
-export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry'];
+export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument' | 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard';
+export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'boatyard'];
 
 /** What a producer is (design 7.2's table, read from the town's real buildings by src/empire/lights/gold.ts). */
 export type ProducerKind =
@@ -98,7 +99,8 @@ export interface MarketState {
 
 /** Stage 4: a ship of the player's (design 12). `route`: the friendly town she trades with. */
 /** (Sea 22) The pathfinder (an explorer, the widest lamp) and the frigate (a fighting ship) build in a yard too. */
-export type ShipKind = 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad';
+/** (Sea 43) The rest are the Boatyard's boats (./lights/sea/boats). */
+export type ShipKind = 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | BoatKind;
 export interface Ship {
   id: number;
   kind: ShipKind;
@@ -158,6 +160,15 @@ export interface Yard {
   offers: readonly { kind: ShipKind; price: number; blocks?: number; minutes: number; can: boolean }[];
   /** A ship on the slip now (its id), or null. */
   building: number | null;
+}
+/** (Sea 43) A Boatyard of hers (./lights/sea/boatyard.ts). */
+export interface Boatyard extends Yard {
+  house: CellKey;
+  /** The way it runs, from its back to the water. */
+  rot: Dir4;
+  more: number | null;
+  /** The Docks built onto it, in the order they were reached from its slip. */
+  onto: readonly CellKey[];
 }
 /** Stage 4: one of the player's own towns (the landing, and each Flag planted more than 40 columns from another). */
 export interface HomeTown {
@@ -430,6 +441,10 @@ export interface Empire {
   ships(): readonly Ship[];
   /** The player's shipyards, each with its menu. */
   yards(): readonly Yard[];
+  /** (Sea 43) Her Boatyards: the same, `slip` their level, `more` the Docks wanted for the next one (null: the top), or to put back (level 0). */
+  boatyards(): readonly Boatyard[];
+  /** (Sea 43) A Boatyard is on the Buildings tab: her first boat is mended, or one stands already. */
+  boatyardOffered(): boolean;
   /** Pay for and lay down a ship on a yard's slip. False: no gold, a slip too short, or one already on it. */
   buildShip(yard: string, kind: ShipKind): boolean;
   /** Put an idle cog on a route to a friendly town (one route per town). False if not. */

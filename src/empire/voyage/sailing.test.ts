@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { BOAT_KINDS } from '@/empire/lights/sea/boats';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { rigOf } from '@/parts/actors/ships/rig';
 import { drawingOf, HULL, hullOf, SKIFF_SCALE } from './sailing';
@@ -7,7 +8,7 @@ const KINDS = Object.keys(CRAFT) as CraftKind[];
 
 describe("a craft's length and beam, said once (Sea 13)", () => {
   test('every kind of craft the game has gives a size: a length longer than her beam, both above nothing', () => {
-    expect(KINDS).toEqual(['first', 'skiff', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad', 'dinghy']);
+    expect(KINDS).toEqual(['first', 'skiff', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad', 'dinghy', ...BOAT_KINDS]);
     for (const kind of KINDS) {
       const [long, beam] = hullOf(kind);
       expect(Number.isFinite(long) && Number.isFinite(beam), kind).toBe(true);

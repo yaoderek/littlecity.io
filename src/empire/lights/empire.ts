@@ -58,6 +58,7 @@ export function createEmpire(seed: number, saved: unknown | null, now: number, c
     ownerMask: null,
     ownerKey: '',
     yardList: [],
+    boatyards: [],
     homeTownsAt: [],
     houseTown: new Map<number, number>(),
     producerTown: new Map<string, number>(),

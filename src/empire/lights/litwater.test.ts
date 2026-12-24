@@ -2,6 +2,7 @@
 // feels past it, the rough patches, and the next lighthouse to chase.
 import { describe, expect, test } from 'vitest';
 import { createEmpire, type Find } from '../lights-api';
+import { ofBoats } from './sea/boats';
 import { craftOf, darkAt, lampOf, seaAt } from './sea/water';
 import { BOAT_REPAIR, CRAFT, HEAVY, LAMP, LIT_WATER, TAKING } from './tuning';
 
@@ -35,7 +36,7 @@ describe('lit water', () => {
 
 describe('the lamp', () => {
   test('reach by kind: first boat 45, skiff 45, cog 80, frigate 100, galleon 140, pathfinder 220, the dinghy none', () => {
-    expect(LAMP).toEqual({ first: 45, skiff: 45, cog: 80, frigate: 100, galleon: 140, pathfinder: 220 });
+    expect(LAMP).toEqual({ first: 45, skiff: 45, cog: 80, frigate: 100, galleon: 140, ironclad: 150, pathfinder: 220, ...ofBoats((b) => b.lamp) });
     expect(lampOf('dinghy')).toBe(0);
     expect(lampOf('galleon')).toBe(140);
   });

@@ -6,6 +6,7 @@
 
 import type { Empire } from '@/empire/lights-api';
 import type { Voyage } from '@/empire/voyage/voyage';
+import { boatOf } from '@/empire/lights/sea/boats';
 import { contentOf } from '@/empire/lights/shared/content';
 import places from '@/empire/lights/places/places.rules';
 import type { WorldPlace } from '@/world/big/places';
@@ -46,7 +47,7 @@ export function chartSource(h: ChartHost): ChartSource {
     her: () => ({ x: voyage.boat.x, z: voyage.boat.z, heading: voyage.boat.heading }),
     yaw: () => view.getEyeCamera()?.yaw ?? voyage.boat.heading,
     // (Fighting 23 §5) A spyglass: the chart reaches twice as far.
-    reach: () => CHART.reach * chartShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)),
+    reach: () => CHART.reach * chartShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * (boatOf(voyage.craft.kind)?.sees ? 1.5 : 1),
     dots() {
       const out: ChartDot[] = [];
       const mine = voyage.craft.ship;

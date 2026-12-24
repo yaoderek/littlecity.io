@@ -17,8 +17,8 @@ export type MischiefToolId = 'torch' | 'bomb' | 'nuke' | 'raid' | 'mallet' | 'ha
 export type ToolId = 'change' | 'paint' | 'erase' | MischiefToolId;
 /** Shaping the land (design section 6): the Land group at the start of the Nature drawer. */
 export type LandId = 'raise' | 'dig' | 'level';
-/** (Home 18) Empire's block works, each laid whole by one click (./lights/works/stamp.ts). */
-export type WorkItemId = 'sawpit' | 'quarry' | 'brickworks' | 'factory';
+/** (Home 18) Empire's block works, and (Sea 43) the Boatyard, each laid whole by one click (./lights/works/stamp.ts). */
+export type WorkItemId = 'sawpit' | 'quarry' | 'brickworks' | 'factory' | 'boatyard';
 export type ItemId = PieceId | ToolId | LandId | WorkItemId;
 /** `buildings`: Empire only (Home 20): whole things bought with gold. There `build` is named Blocks and holds the Ground pieces too. */
 export type DrawerId = 'build' | 'buildings' | 'ground' | 'nature' | 'tools' | 'mischief';
@@ -26,7 +26,7 @@ export type DrawerId = 'build' | 'buildings' | 'ground' | 'nature' | 'tools' | '
 export const TOOL_IDS: readonly ToolId[] = ['change', 'paint', 'erase'];
 export const MISCHIEF_TOOL_IDS: readonly MischiefToolId[] = ['torch', 'bomb', 'nuke', 'raid', 'mallet', 'hand', 'ufo', 'mend'];
 export const LAND_IDS: readonly LandId[] = ['raise', 'dig', 'level'];
-export const WORK_IDS: readonly WorkItemId[] = ['sawpit', 'quarry', 'brickworks', 'factory'];
+export const WORK_IDS: readonly WorkItemId[] = ['sawpit', 'quarry', 'brickworks', 'factory', 'boatyard'];
 
 export interface TrayItem {
   id: ItemId;
@@ -120,6 +120,7 @@ const workInfo = (): Record<WorkItemId, { label: string; hint: string }> => ({
   quarry: { label: t('Quarry'), hint: t('Quarry') },
   brickworks: { label: t('Brickworks'), hint: t('Brickworks') },
   factory: { label: t('Factory'), hint: t('Factory') },
+  boatyard: { label: t('Boatyard'), hint: t('Boatyard') },
 });
 
 export const drawerLabels = (): Record<DrawerId, string> => ({ build: t('Build'), buildings: t('Buildings'), ground: t('Ground'), nature: t('Nature'), tools: t('Tools'), mischief: t('Mischief') });

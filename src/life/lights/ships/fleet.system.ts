@@ -43,6 +43,8 @@ import type { Landing } from '../towns/landing';
 import { seaOf } from '../sea/show';
 import { SeaRoute } from '../towns/trader';
 import { capFor, rough } from '../view';
+import { BOAT_KINDS, isBoat } from '@/empire/lights/sea/boats';
+import { BoatMotion, MOVES } from './boats/motion';
 import { Walker, type Pt } from '../walker';
 import { drawingOf, lookOf } from './director';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -115,6 +117,8 @@ interface Drawn {
   /** (Sea 40) An ironclad's funnels: seconds to the next puff, how many so far. */
   smoke: number;
   puffs: number;
+  /** (Sea 43) A Boatyard boat's own way of moving and her wake (./boats/motion.ts). */
+  boat?: BoatMotion;
   speed: number;
   swell: Swell;
   /** Where she lies idle, and where (`yard`'s slot, or the quay's). */
@@ -274,6 +278,25 @@ export function yardMooring(shape: ShapePlan, g: YardGeo, kind: ShipKind, taken:
     // Alongside: bow to the shore, as she came in off the ways; past the end: bow to the sea.
     const pose = { x: p.x, z: p.z, yaw: Math.abs(slot) <= 3 ? g.yaw + Math.PI : g.yaw };
     if (clearAt(shape, pose, kind) && lit(p.x, p.z)) return { pose, slot };
+  }
+  return null;
+}
+
+/** (Sea 43) Half the launching lane off a Boatyard's slip, and a place's width beside it: her widest boat, and water round her. */
+const BOAT_LANE = Math.max(...BOAT_KINDS.map((k) => hullOf(k)[1])) / 2 + 0.6;
+const BOAT_PLACE = 2 * BOAT_LANE;
+
+/**
+ * (Sea 43) Where a Boatyard's boat lies: in rows off its slip's end, either side of the launching lane and never in it,
+ * bowsprits to the sea. (Not alongside: Docks are built onto its sides.) Every place is as wide as her widest boat, so
+ * boats of any kinds lie side by side clear of one another. `free`: nothing else lies there.
+ */
+export function boatMooring(shape: ShapePlan, g: YardGeo, kind: ShipKind, free: (p: Pose) => boolean): Pose | null {
+  const { half } = lengthOf(kind);
+  for (const row of [0, 1, 2]) for (const k of [1, 2, 3]) for (const side of [1, -1]) {
+    const p = onSlip(g, side * k * BOAT_PLACE, g.n + 1.4 + half + row * 7);
+    const pose = { x: p.x, z: p.z, yaw: g.yaw };
+    if (clearAt(shape, pose, kind) && free(pose)) return pose;
   }
   return null;
 }
@@ -483,6 +506,20 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay', s
   if (!shape) return;
   if (prefer === 'yard') {
     const g = yardGeo(st, yardKey);
+    if (g && isBoat(d.kind)) {
+      const others = othersOf(st, d, sea, null);
+      const [long, beam] = hullOf(d.kind);
+      const m = boatMooring(shape, g, d.kind, (p) => {
+        const me: HullBox = { x: p.x, z: p.z, heading: headingOf(p.yaw), long, beam };
+        return show.lit(p.x, p.z) && !(sea.solid && depthIn(sea.solid, me) > SOLID_TOL) && !others.some((o) => hullsWithin(me, o, LIE_GAP));
+      });
+      if (m) {
+        d.moor = m;
+        d.at = 'yard';
+        d.slot = 0;
+        return;
+      }
+    }
     // (Never at anchor off a slip's end: that is the launching lane. No berth free: the home pier.)
     if (g && berthAt(st, d, pierOfYard(g), 'yard', sea, false)) return;
     if (g && !harbourPier(st)) {
@@ -911,8 +948,10 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   const seas = roughSwellOf(st.stage, d.x, d.z, signals.time.seconds);
   // (Fighting 25) A wonder's great wave: she climbs it end on, or it rolls her.
   const crest = waveSwellOf(st.stage, d.x, d.z, d.yaw);
-  const calm = lying ? 0.45 : 0.6;
-  const heel = -0.05 * Math.min(1, w.strength) * d.body.canvas * (w.dirX * cos - w.dirZ * sin);
+  const calm = (lying ? 0.45 : 0.6) * (isBoat(d.kind) ? MOVES[d.kind].swell : 1);
+  const boat = isBoat(d.kind) && !d.sink ? (d.boat ??= new BoatMotion(st.stage, d.kind)) : null;
+  boat?.step({ x: d.x, z: d.z, yaw: d.yaw, speed: d.speed, canvas: d.body.canvas }, w, dt);
+  const heel = boat ? boat.heel : -0.05 * Math.min(1, w.strength) * d.body.canvas * (w.dirX * cos - w.dirZ * sin);
   // (Battle, marked: a ship going down settles by the stern and lists, under the water, never shrunk.)
   const sk = d.sink ?? 0;
   // (Fighting 06c) Her drawing laid so its hull's middle is where she is: the rules' rectangle (`hullOf`) covers it.
@@ -923,7 +962,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   d.dress ??= new Dress(st.stage, rigHull(d.body.rig));
   d.dress.set(up, dt);
   const kick = d.dress.kick();
-  fly(dx, SEA_Y + d.swell.heave * calm + seas.heave + crest.heave - sk * sk * 3.2 + kick.heave * d.scale, dz, d.yaw, d.swell.pitch * calm + seas.pitch + crest.pitch - way * 0.02 - sk * 0.3 + kick.pitch, d.swell.roll * calm + seas.roll + crest.roll + heel + sk * (battle?.list ?? 1) * 0.45 + kick.roll, d.scale, d.m);
+  fly(dx, SEA_Y + (boat?.rise ?? 0) + d.swell.heave * calm + seas.heave + crest.heave - sk * sk * 3.2 + kick.heave * d.scale, dz, d.yaw, d.swell.pitch * calm + seas.pitch + crest.pitch - (boat ? boat.bow : way * 0.02) - sk * 0.3 + kick.pitch, d.swell.roll * calm + seas.roll + crest.roll + heel + sk * (battle?.list ?? 1) * 0.45 + kick.roll, d.scale, d.m);
   d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
   d.dress.pose(d.m);
   // (Look 01) Her canvas grown by the dress, and filling, breathing and luffing with the wind and her way (./billow.ts).
@@ -937,7 +976,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   const moved = hyp(d.x - d.lastX, d.z - d.lastZ);
   d.lastX = d.x;
   d.lastZ = d.z;
-  if (!rough() && d.speed > 0.3) {
+  if (!boat && !rough() && d.speed > 0.3) {
     d.wake += moved;
     if (d.wake >= 1.2 * capFor(1, 2, 2)) {
       d.wake = 0;
@@ -1124,6 +1163,7 @@ function plankTop(d: Drawn, shore: Pt): Pt {
 
 function releaseShip(d: Drawn): void {
   d.body.release();
+  d.boat?.release();
   d.dress?.release();
   for (const h of d.deck) h.release();
   d.deck = [];

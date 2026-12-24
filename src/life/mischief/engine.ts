@@ -59,6 +59,7 @@ const CATCH: Record<Kind, number> = {
   factory: 0.06,
   // (Home 19b) A timber shed full of logs burns; cut stone does not.
   sawpit: 0.9,
+  boatyard: 0.8,
   quarry: 0.04,
 };
 /** Kinds that only ever scorch. */

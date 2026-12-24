@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { findDuplicateFaces, inkGroups, validateMesh } from '@/gen/checks';
 import { allParts } from '@/gen/discover';
 import { triangleCount } from '@/gen/mesh';
+import { isBoat } from '@/empire/lights/sea/boats';
 import type { Actor } from '@/resolve/plan';
 import { resolveTown } from '@/resolve/index';
 import { flatTerrain, TownBuilder } from '@/scenario';
@@ -20,7 +21,7 @@ const parts = allParts();
 const draw = (type: string, variant: string | undefined, params: Record<string, number>) =>
   parts.actor({ id: `${type}@test:${variant ?? ''}:${JSON.stringify(params)}`, type, variant, params, at: null, rule: 'test', hash: 1 } as Actor, { plan }).mesh;
 
-const BUDGET: Record<string, number> = { galleon: 4500, cog: 2800, galley: 3000, barge: 2400, freighter: 4000, pathfinder: 2800, frigate: 4500, ironclad: 9000 };
+const BUDGET: Record<string, number> = { galleon: 4500, cog: 2800, galley: 3000, barge: 2400, freighter: 4000, pathfinder: 2800, frigate: 4500, ironclad: 9000, sloop: 1800, catamaran: 2400, explorer: 3000 };
 
 describe('big ship drawings', () => {
   test.each(SHIP_KINDS.map((k) => [k]))('%s: sound, no doubled faces, in budget, for several looks', (kind) => {
@@ -116,7 +117,9 @@ describe('big ship drawings', () => {
 
   test('every sail of every ship draws, furled and set; flags, oars, plank and goods draw', () => {
     let total = 0;
+    const byKind: Record<string, number> = {};
     for (const kind of SHIP_KINDS) {
+      const before = total;
       const rig = rigOf(kind, 3);
       rig.sails.forEach((s, i) => {
         for (const variant of ['yard', 'cloth']) {
@@ -128,7 +131,11 @@ describe('big ship drawings', () => {
           }
         }
       });
+      byKind[kind] = total - before;
+      // (Sea 43) A boat of the Boatyard's cloth is cut in panels and bends: counted on its own.
+      if (isBoat(kind)) total = before;
     }
+    for (const kind of SHIP_KINDS.filter(isBoat)) expect(byKind[kind], kind).toBeLessThan(2000);
     // (Sea 40: one kind more, the ironclad: was 4000.)
     expect(total).toBeLessThan(4200);
     for (const [type, variant, params] of [

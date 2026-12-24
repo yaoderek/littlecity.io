@@ -13,7 +13,8 @@
 //              light, ../fighting/fleet/pier-helm.css), the pointer is a hand, and a small "Shipyard" tag stands over it.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
-import type { Yard } from '@/empire/lights-api';
+import type { Boatyard, Yard } from '@/empire/lights-api';
+import { HOUSE_LEVEL, houseColumns } from '@/empire/lights/sea/boatyard';
 import { PART_OF } from '@/empire/lights/sea/yard';
 import { t } from '@/i18n';
 import type { V3 } from '../taps';
@@ -36,9 +37,19 @@ export const SLIP_ROOM = 2.2;
 /** A house's roof above its last storey (world units). */
 const ROOF = 0.75;
 
+/** (Sea 43) What is pointed at of a yard: a shipyard's pieces; of a Boatyard its house too. */
+export type Pointed = Pick<Yard, 'pieces'> & Partial<Pick<Boatyard, 'house' | 'rot'>>;
+/** The Boatyard's house above its floor: its walls and roof, low at the paint shop's end (world units). */
+const BOATHOUSE = 1.8, PAINT_SHOP = 0.95;
+function houseBoxes(y: Pointed): Box3[] {
+  if (y.house === undefined || y.rot === undefined) return [];
+  const y0 = HOUSE_LEVEL * CELL_H;
+  return houseColumns({ house: y.house, rot: y.rot }).map((c, i) => ({ x0: c.x, y0, z0: c.z, x1: c.x + 1, y1: y0 + (i % 3 === 2 ? PAINT_SHOP : BOATHOUSE), z1: c.z + 1 }));
+}
+
 /** The yard's pieces as boxes in the world (empty: a yard drawn as the base game's, not of pieces). */
-export function yardBoxes(y: Pick<Yard, 'pieces'>): Box3[] {
-  const out: Box3[] = [];
+export function yardBoxes(y: Pointed): Box3[] {
+  const out: Box3[] = houseBoxes(y);
   for (const p of y.pieces ?? []) {
     const house = PART_OF[p.kind].piece === 'house';
     const y0 = house ? p.y * CELL_H : 0;
@@ -81,7 +92,7 @@ export function onNextPart(y: Pick<Yard, 'grow'>, o: V3, d: V3): boolean {
 }
 
 /** How far along a ray the yard is met (its nearest box), or null: missed, or on a pale square of its next part. */
-export function yardHit(y: Pick<Yard, 'pieces' | 'grow'>, o: V3, d: V3): number | null {
+export function yardHit(y: Pointed & Pick<Yard, 'grow'>, o: V3, d: V3): number | null {
   if (onNextPart(y, o, d)) return null;
   let best: number | null = null;
   for (const b of yardBoxes(y)) {
@@ -99,11 +110,18 @@ const corners = (b: Box3): [number, number, number][] => {
 };
 
 /** What the hover draws a yard with: each piece's outline on the screen (the slip's without the hull's room), and the tag's foot. */
-export function yardOnScreen(y: Pick<Yard, 'pieces'>, toScreen: (p: [number, number, number]) => readonly [number, number]): { shapes: Pt[][]; tag: Pt } | null {
-  const pieces = y.pieces ?? [];
-  if (!pieces.length) return null;
+export function yardOnScreen(y: Pointed, toScreen: (p: [number, number, number]) => readonly [number, number]): { shapes: Pt[][]; tag: Pt } | null {
+  const pieces = y.pieces ?? [], boathouse = houseBoxes(y);
+  if (!pieces.length && !boathouse.length) return null;
   const shapes: Pt[][] = [];
   let top: Pt | null = null;
+  if (boathouse.length) {
+    const pts = boathouse.flatMap((b) => corners(b).map((c) => toScreen(c) as Pt));
+    if (pts.every((q) => Number.isFinite(q[0]) && Number.isFinite(q[1]))) {
+      shapes.push(outline(pts));
+      top = pts.reduce((a, q) => (q[1] < a[1] ? q : a), pts[0]!);
+    }
+  }
   for (const p of pieces) {
     const house = PART_OF[p.kind].piece === 'house';
     // (The glow lies on what stands: the Docks' decks and the houses whole, not the air over the slip.)

@@ -44,6 +44,7 @@ import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
 import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, tornOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
+import type { BoatKind } from '@/empire/lights/sea/boats';
 import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
@@ -98,7 +99,7 @@ export const own = FOE_HULL * Math.SQRT2;
 /** Half her hull (columns): reach is measured from her bow, her middle or her stern (as ./act.ts does). */
 const HALF = 1.5;
 
-export type CraftKind = 'first' | 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | 'dinghy';
+export type CraftKind = 'first' | 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | 'dinghy' | BoatKind;
 
 /** Where she is and what she is, as the act tells it at the helm. */
 export interface GunHer {

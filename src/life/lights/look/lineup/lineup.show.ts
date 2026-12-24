@@ -27,6 +27,8 @@ import { boatMesh, RIG, sailMesh, yardMesh } from '@/life/lights/sea/meshes';
 import { billowSails } from '@/life/lights/ships/billow';
 import { SKIFF_SCALE } from '@/life/lights/ships/director';
 import { IRONCLAD_SCALE } from '@/empire/voyage/sailing';
+import { BOAT_KINDS } from '@/empire/lights/sea/boats';
+import { drawnHullOf } from '@/empire/voyage/sailing';
 import { fly, mulInto } from '@/life/motion/pose';
 import { Vessel } from '@/life/raid/vessel';
 import { ShipBody } from '@/life/ships/body';
@@ -73,8 +75,15 @@ const IRON: readonly Entry[] = [
   { what: 'body', kind: 'frigate', look: 14, style: EMPIRE_STYLE.hers, scale: 1, len: 7.6 },
 ];
 
+/** (Sea 43) The Boatyard's boats, between her skiff and her cog for their size. */
+const BOATS: readonly Entry[] = [
+  { what: 'body', kind: 'cog', look: 11, style: EMPIRE_STYLE.hers, scale: SKIFF_SCALE, len: 4.6 },
+  ...BOAT_KINDS.map((kind, i): Entry => ({ what: 'body', kind, look: 21 + i, style: EMPIRE_STYLE.hers, scale: 1, len: drawnHullOf(kind)[0] + 2.2 })),
+  { what: 'body', kind: 'cog', look: 12, style: EMPIRE_STYLE.hers, scale: 1, len: 6 },
+];
+
 export function lineupOf(group: LineupGroup): readonly Entry[] {
-  return group === 'hers' ? HERS : group === 'others' ? OTHERS : group === 'iron' ? IRON : [...HERS, ...OTHERS];
+  return group === 'hers' ? HERS : group === 'others' ? OTHERS : group === 'iron' ? IRON : group === 'boats' ? BOATS : [...HERS, ...OTHERS];
 }
 
 interface Drawn {

@@ -202,7 +202,7 @@ export const KRAKEN = {
   /** (Fighting 23) The spear: seconds in the air (and a little more for each column), the kraken's end sooner by this share. */
   spear: { fly: 0.6, per: 0.045, end: 0.6 },
   /** (Its size against the ship she sails: a galleon's kraken is bigger all over, its ring, its arms, its head, its reach.) */
-  size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45, ironclad: 1.55 } as Record<string, number>,
+  size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45, ironclad: 1.55, explorer: 1.1 } as Record<string, number>,
 } as const;
 
 export type ArmPhase = 'wait' | 'rise' | 'up' | 'rear' | 'slam' | 'lie' | 'lift' | 'coil' | 'sweep' | 'reach' | 'lash' | 'hold' | 'dive' | 'under' | 'beaten' | 'gone';
@@ -462,7 +462,7 @@ export default defineRules<KrakenBag, Kraken>({
     const safe = (x: number, z: number, her: Readonly<Her> | null = herNow): boolean => {
       if (!her) return false;
       yards.length = 0;
-      for (const y of ctx.yardList) yards.push({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 });
+      for (const y of [...ctx.yardList, ...ctx.boatyards]) yards.push({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 });
       return safeWater(x, z, her.home, her.bay, yards);
     };
     /** (Fighting 23) Her fleet's strength now. */

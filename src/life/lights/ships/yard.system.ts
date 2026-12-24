@@ -22,6 +22,7 @@
 import { CELL_H, keyX, keyZ, SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
+import { isBoatyardKey } from '@/empire/lights/sea/boatyard';
 import { buildStageOf, type BuildStage } from '@/empire/lights/sea/tuning';
 import { pushWave, wakeRing } from '@/life/boats/afloat';
 import type { ShipKind } from '@/empire/lights-api';
@@ -191,7 +192,8 @@ function quayFrame(y: PieceYardDrawn): { x: number; z: number; ax: number; az: n
 
 function makeYard(st: State, y: PieceYardDrawn): Drawn {
   const sign = st.stage.spawnMesh(signMesh(), HIDDEN);
-  return { y, fixed: fixedOf(st, y), sign, raise: 0, wrights: [], hull: null, launch: null, work: 0, stacks: stacksOf(y), smoke: 0, puffs: 0 };
+  // (Sea 43) A Boatyard has its sign over its own door: no board goes up beside its slip.
+  return { y, fixed: fixedOf(st, y), sign, raise: isBoatyardKey(y.key) ? 1 : 0, wrights: [], hull: null, launch: null, work: 0, stacks: stacksOf(y), smoke: 0, puffs: 0 };
 }
 
 /** (Sea 40) The iron crane on the quay, the Iron City's at this size. */

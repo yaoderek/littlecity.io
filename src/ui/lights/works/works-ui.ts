@@ -61,6 +61,7 @@ const NO: Record<Exclude<NoWorks, 'rule'>, Parameters<typeof lines.line>[0]> = {
   room: 'blockworks.no-room',
   woods: 'blockworks.no-woods',
   rock: 'blockworks.no-rock',
+  shore: 'blockworks.no-shore',
 };
 /** Why a works does not go here, in the player's words; null: the game's own reason (`refusal`). */
 export const noWorksLine = (no: NoWorks | null): string | null => (no && no !== 'rule' ? lines.line(NO[no]) : null);

@@ -1,6 +1,9 @@
 // Little Empire tuning: the Sea (sailing, finds, ships, the shipyard) numbers. Re-exported whole by ../tuning.ts.
 // Prices re-set by Platform 05 against Home 03's gold; "g/s" is the model player's active income (its town, its
 // fishing and its taps) where the price is first offered, as the simulator measured it on seed 1.
+// (Sea 43) The Boatyard's boats have theirs in ./boats, a file each; the tables here take them in (`ofBoats`).
+
+import { BOAT_KINDS, ofBoats } from './boats';
 
 
 /** Chapter 3 (the Sea's core, 2026-12-13): mending the settlers' boat costs this much gold and no blocks: two minutes of the flagged town's gold (1.28 g/s, Platform 05). */
@@ -10,7 +13,7 @@ export const BOAT_REPAIR = 150;
 export const LIT_WATER = 30;
 
 /** A lamp's reach past lit water, columns, by what sails: the first boat and a skiff 45, a cog 80, a galleon 140. The dinghy has none. */
-export const LAMP = { first: 45, skiff: 45, cog: 80, galleon: 140, pathfinder: 220, frigate: 100, ironclad: 150 } as const;
+export const LAMP = { first: 45, skiff: 45, cog: 80, galleon: 140, pathfinder: 220, frigate: 100, ironclad: 150, ...ofBoats((b) => b.lamp) } as const;
 /** Past her lamp's reach she ships water over this many columns; at its end she founders. */
 export const TAKING = 8;
 /** Her top speed in a heavy sea (past her reach, or in a rough patch she does not ride); a cog or galleon riding a rough patch. */
@@ -29,6 +32,7 @@ export const CRAFT = {
   /** (Sea 40) The ironclad: steam and sail. Faster than the galleon, and the slowest to turn. */
   ironclad: { top: 2.2, turn: 25 },
   dinghy: { top: 1.5, turn: 60 },
+  ...ofBoats((b) => ({ top: b.top, turn: b.turn })),
 } as const;
 export type CraftKind = keyof typeof CRAFT;
 
@@ -71,12 +75,17 @@ export const SHIPS = {
   // (Sea 40) The ironclad, once the Iron City is hers (./yard.ts the iron works): the top of the ladder, dear in gold and
   // Blocks (the city's treasury pays about two thirds of her), two minutes on the slip.
   ironclad: { price: 12000, blocks: 150, minutes: 2, slip: 6, trades: false },
+  // (Sea 43) `slip`: the Boatyard's level, not a shipyard's (./boatyard.ts).
+  ...ofBoats((b) => ({ price: b.price, minutes: b.minutes, slip: b.level as number, trades: false })),
 } as const;
 
 /** (Sea 40) The Blocks a ship costs besides her gold (only the ironclad's plates cost any). */
 export const shipBlocks = (kind: keyof typeof SHIPS): number => (SHIPS[kind] as { blocks?: number }).blocks ?? 0;
 
-export const SHIP_KINDS = ['skiff', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad'] as const;
+/** What a shipyard builds. */
+export const YARD_KINDS = ['skiff', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad'] as const;
+/** Every ship she can have: the shipyard's, and (Sea 43) the Boatyard's boats. */
+export const SHIP_KINDS = [...YARD_KINDS, ...BOAT_KINDS] as const;
 
 /** (Sea 22) The yard's two rows: ships for exploring and ships for fighting, each cheapest first. */
 export const SHIP_ROWS = { explore: ['skiff', 'pathfinder'], fight: ['cog', 'galleon', 'frigate', 'ironclad'] } as const;

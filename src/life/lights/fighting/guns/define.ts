@@ -4,8 +4,8 @@
 // first. Under her hand (order 10a) a weapon fires at a point, not a foe: its `circle` is what the ball hits there, all
 // round her (no bearing); `bears` is read only by guns nobody aims. Pure: numbers and a name, nothing else (a *.rules.ts that is not a content's: `collectRules` skips it).
 
-/** The crafts a weapon may be fitted to (the dinghy and a skiff carry none). */
-export type GunCraft = 'first' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad';
+/** The crafts a weapon may be fitted to (the dinghy, a skiff, a sloop and a catamaran carry none). */
+export type GunCraft = 'first' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | 'explorer';
 
 /** Where it bears: off her sides (more than `arc` degrees off her bow and stern), within `arc` of her bow, or all round. */
 export type GunBearing = { kind: 'sides'; arc: number } | { kind: 'bow'; arc: number } | { kind: 'round' };
@@ -64,7 +64,7 @@ export function collectGuns(modules: Record<string, unknown>): GunKind[] {
 }
 
 /** Guns of a craft, the long gun counted: the first boat the long gun and one other, a cog the same, a galleon all three. */
-export const CARRIES: Readonly<Record<GunCraft, number>> = { first: 2, cog: 2, galleon: 3, pathfinder: 2, frigate: 3, ironclad: 3 };
+export const CARRIES: Readonly<Record<GunCraft, number>> = { first: 2, cog: 2, galleon: 3, pathfinder: 2, frigate: 3, ironclad: 3, explorer: 2 };
 
 /** Degrees the point (dx, dz) lies off a bow pointing (fx, fz): 0 dead ahead, 180 dead astern. */
 export function offBowDeg(fx: number, fz: number, dx: number, dz: number): number {

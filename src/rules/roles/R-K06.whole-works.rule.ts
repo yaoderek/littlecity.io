@@ -6,18 +6,18 @@
 // and sawpit, a cottage with a yard, R-K01's and R-K02's. (A Sawpit is laid by trees and a Quarry at a rock face,
 // src/ui/lights/works/stamp.ts; once it stands it works on.)
 
-import { isWhole, wholeSize, type WholeKind } from '@/core/whole';
+import { isBlockWorks, wholeSize, type BlockWorks } from '@/core/whole';
 import { defineRule, type Candidate } from '@/resolve/engine/api';
 
-export default defineRule<WholeKind>({
+export default defineRule<BlockWorks>({
   id: 'R-K06.whole-works',
   part: 'roles',
   tier: 1,
   priority: 3968,
   about: 'Reads: nothing but the works itself. Claims: its role.',
   find({ facts }) {
-    const out: Candidate<WholeKind>[] = [];
-    for (const s of facts.structures.values()) if (isWhole(s.kind) && s.cells.length === wholeSize(s.kind)) out.push({ anchor: s.cells[0]!, structure: s.id, data: s.kind });
+    const out: Candidate<BlockWorks>[] = [];
+    for (const s of facts.structures.values()) if (isBlockWorks(s.kind) && s.cells.length === wholeSize(s.kind)) out.push({ anchor: s.cells[0]!, structure: s.id, data: s.kind });
     return out;
   },
   apply(c, out) {

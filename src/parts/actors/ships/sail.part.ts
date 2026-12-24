@@ -26,6 +26,8 @@ import { face } from '../boats/hull';
 import { ball } from '../kit';
 import { shipPaint } from './paint';
 import { lateenCloth, lateenFurl, squareCloth, squareFurl } from './empire/cloth';
+import { BOAT_STRIPES, boatLivery, isBoatHull } from './boats';
+import { cutCloth, cutFurl } from './boats/cut';
 import { livery } from './empire/livery';
 import { empireStyleOf } from './empire/style';
 import { rigOf, shipOfIndex, type SailDef } from './rig';
@@ -88,9 +90,14 @@ export default definePart({
     const paint = style ? livery(style) : shipPaint(look, kind);
     const b = ctx.mesh();
     const furled = item.variant === 'yard';
-    if (style) {
+    if (sail.cut) {
+      // (Sea 43) The Boatyard's boats' sails, cut to their corners, in each boat's own colours.
+      const liv = isBoatHull(kind) ? boatLivery(kind) : livery(style);
+      if (furled) cutFurl(b, sail, liv);
+      else cutCloth(b, sail, liv, (item.params?.side ?? 1) < 0 ? -1 : 1, isBoatHull(kind) && !sail.cut.stay ? BOAT_STRIPES[kind] : undefined);
+    } else if (style) {
       // (Look 02) The Empire's canvas: cut to fill, soft light across it, seams and the side's mark (./empire/cloth.ts).
-      const liv = livery(style);
+      const liv = isBoatHull(kind) ? boatLivery(kind) : livery(style);
       if (sail.kind === 'square') {
         if (furled) {
           const yard = sail.head / 2 + 0.14;

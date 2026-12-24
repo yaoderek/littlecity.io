@@ -21,6 +21,8 @@ import { canvasBox, under } from '@/life/lights/boxes';
 import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
+import { isBoatyardKey } from '@/empire/lights/sea/boatyard';
+import { t } from '@/i18n';
 import type { EmpireJobs } from '@/empire/jobs';
 import { askHelm } from '@/empire/jobs/helm';
 import { headingOf, type SeaWind } from '@/empire/voyage/sailing';
@@ -278,7 +280,11 @@ export function startShips(host: ShipsHost): Ships {
   };
   const yardTop = (key: string): { x: number; y: number; z: number } | null => {
     const g = yardGeo(key);
-    if (!g) return null;
+    if (!g) {
+      // (Sea 43) A Boatyard whose slip is missing a Dock: over its house.
+      const y = director.yards.find((x) => x.key === key);
+      return y && 'house' in y ? { x: keyX(y.house) + 0.5, y: 2.2, z: keyZ(y.house) + 0.5 } : null;
+    }
     const p = onSlip(g, 0, g.n * 0.5);
     return { x: p.x, y: 2.2, z: p.z };
   };
@@ -294,7 +300,7 @@ export function startShips(host: ShipsHost): Ships {
     if (host.busy()) return [];
     const out: TapTarget[] = [];
     for (const y of director.yards) {
-      if (y.pieces?.length) {
+      if (y.pieces?.length || 'house' in y) {
         out.push({ hit: (o, d) => yardHit(y, o, d), act: () => host.openYard?.(y.key), always: true });
         continue;
       }
@@ -326,14 +332,14 @@ export function startShips(host: ShipsHost): Ships {
         const d = { x: ray.dir[0] / l, y: ray.dir[1] / l, z: ray.dir[2] / l };
         let best = Infinity;
         for (const y of director.yards) {
-          const k = y.pieces?.length ? yardHit(y, o, d) : null;
+          const k = y.pieces?.length || 'house' in y ? yardHit(y, o, d) : null;
           if (k !== null && k < best) [best, key] = [k, y.key];
         }
         const y = key ? director.yards.find((x) => x.key === key) : null;
         shape = y ? yardOnScreen(y, (p) => view.worldToScreen(p)) : null;
       }
     }
-    yardHover.paint(key, shape);
+    yardHover.paint(key, shape, key && isBoatyardKey(key) ? t('Boatyard') : t('Shipyard'));
   };
   // (Sea 29) The dock no longer opens a card: a ship's card is her own, a right click on her (../../../ui/lights/dock.ts).
 
@@ -447,7 +453,7 @@ export function startShips(host: ShipsHost): Ships {
     },
     yardRect(key) {
       const y = director.yards.find((x) => x.key === key);
-      if (!y?.pieces?.length) return null;
+      if (!y || (!y.pieces?.length && !('house' in y))) return null;
       const pts: (readonly [number, number])[] = [];
       for (const b of yardBoxes(y)) for (const [x, yy, z] of [[b.x0, b.y0, b.z0], [b.x1, b.y0, b.z1], [b.x0, b.y1, b.z1], [b.x1, b.y1, b.z0], [b.x1, b.y0, b.z0], [b.x0, b.y0, b.z1], [b.x0, b.y1, b.z0], [b.x1, b.y1, b.z1]] as const) pts.push(view.worldToScreen([x, yy, z]));
       // Its next part's squares, where the card must not stand either.

@@ -5,7 +5,7 @@ import type { CellKey } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import { type EarnedWhy, type Empire, type EmpireEvents, SPECIAL_PIECES, type SpecialPiece } from '../../lights-api';
 import { BLOCK_PRICE, COIN_SECONDS, COIN_SUMS, SPECIAL } from '../tuning';
-import { type Cost, editCost, squaresToBlocks } from './blocks';
+import { comesWith, type Cost, editCost, squaresToBlocks } from './blocks';
 import type { Ctx } from './context';
 
 /** The round sum a producer's coin is: the smallest of COIN_SUMS at least COIN_SECONDS of its rate. */
@@ -63,7 +63,10 @@ export function installLedger(ctx: Ctx): void {
     let squares = 0;
     const specials: Partial<Record<SpecialPiece, number>> = {};
     const base = ctx.spent ? ctx.spent.squares + s.lost.squares : s.lost.squares;
+    const given = comesWith(edits);
     for (let i = 0; i < edits.length; i++) {
+      const e = edits[i]!;
+      if (given.size && e.type === 'placeBlock' && e.kind === 'dock' && given.has(e.cell)) continue;
       const c = editCost(ctx.world, edits[i]!);
       if (c.special) {
         const n = (specials[c.special] ?? 0) + 1;
@@ -98,6 +101,8 @@ export function ledgerApi(ctx: Ctx): Partial<Empire> {
       const out: { piece: SpecialPiece; price: number; held: number }[] = [];
       for (const p of SPECIAL_PIECES) {
         const h = ctx.held(p);
+        // (Sea 43) The Boatyard is offered once her first boat is mended.
+        if (p === 'boatyard' && h <= 0 && !s.boatRepaired && ctx.boatyards.length === 0) continue;
         if (SPECIAL[p].chapter <= s.chapter || h > 0) out.push({ piece: p, price: ctx.specialPrice(p), held: Math.max(0, h) });
       }
       return out;
