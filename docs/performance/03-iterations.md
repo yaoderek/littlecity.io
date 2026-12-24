@@ -165,6 +165,13 @@ Measured in Safari's own engine (Playwright's WebKit, a phone's page 390 by 844 
 
     Steps 102 to 105 together, the level the game plays at (one and a half samples a side): helm 6.49 → 4.95 ms, home 5.66 → 5.10, a fight 6.81 → 5.11, the Iron City 8.34 → 6.69, the storm 8.18 → 6.47; a laptop's 2x screen: helm 6.68 → 5.42, home 6.33 → 5.61. Quiet scenes now move up to the sharpest level by themselves.
 
+### A laptop on its battery
+
+With Low Power Mode on, macOS gives the processor and the card about half their speed. All before this was measured on the mains.
+
+106. `ad70adaca` **On a 120 Hz screen the pacer could lose its way for a whole visit.** A browser that alternates 5 and 11.6 ms, or a page that misses refreshes, was read as a screen of 13.5 ms, a slow one: the pacer was off, and a fight ran at 64 a second with 441 of 789 frames uneven. Or the card's clock, which over-reads up to four times on a slowed card, sent it to 40 a second and never let it back. Now every screen there is is held against all the gaps; it begins at an even 60, goes up when that has been quiet, tries a faster pace the clock denies once and is back within 0.7 s if that was wrong, and goes to half-resolution ink or 40 only when a fifth of the frames are late. A fight in the real window on battery, three runs of 14 s: 58 to 59 a second, 37 to 51 uneven frames (before: 320 to 475).
+107. `cd3cd6716` On battery a town built in quickly had 2 % late frames at one and a half samples a side, 0.7 % at one and a quarter, and nobody gave way for so few (the governor even went up to the sharpest). `src/render/leeway.ts`: over 1.2 % late in 8 s, and the page's own work not the reason, is a step less sharp, kept only if it helps, never below a sharp level, tried again upward after a quiet minute. A minute of town at 1440p on battery: 102 and 95 late frames → 35 and 56; the laptop's own window, 40 s: 61 → 25. On the mains at 60 Hz: no step is given and nothing changes.
+
 ## Tried and dropped
 
 - **Lean vertex inputs:** 24 numbers a vertex down to 12 (pattern, cut and ink in one tag; the slot's numbers, the normal and
@@ -203,3 +210,7 @@ Measured in Safari's own engine (Playwright's WebKit, a phone's page 390 by 844 
   15 % of pixels that work their own cloud out do (step 105 takes most of them away). Without the night's code by day: 0.1.
 - **The cloud from whichever neighbouring block lies on the same face** (joint bilateral): 1 % fewer such pixels, +0.05 ms.
 - **The see-through hull's discard**, compiled out where nobody is behind one: 0.1 ms, for a second program to build.
+- **Living things far off or still told of their frame every second or third time**: all 525 behaviours are 0.42 ms a frame, the
+  ones that stand still 0.1 of it, and what travels must be moved every frame to look smooth.
+- **A piece of work of known length on the card, to tell the levels apart** without its clock: 0.52 of a frame at every level at
+  rest, and hardly apart under load. Late frames counted in play tell them apart plainly.
