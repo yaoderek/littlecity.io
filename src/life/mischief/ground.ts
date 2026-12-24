@@ -15,9 +15,9 @@ import type { ShapePlan } from '@/resolve/plan';
 import type { Walks } from '@/resolve/walks';
 import { ruinStage } from '@/world/damage';
 
-const SOLID: ReadonlySet<Kind> = new Set<Kind>(['house', 'tower', 'lighthouse', 'marble', 'pillar', 'windmill', 'dock', 'wall', 'arch', 'stairs', 'stall', 'fountain', 'brickworks', 'factory', 'sawpit', 'quarry', 'boatyard']);
+const SOLID: ReadonlySet<Kind> = new Set<Kind>(['house', 'tower', 'lighthouse', 'marble', 'pillar', 'windmill', 'dock', 'wall', 'arch', 'stairs', 'stall', 'fountain', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard']);
 /** How high a building's roof rises over its top storey at the middle of the cell (world units). */
-const ROOF: Partial<Record<Kind, number>> = { house: 0.55, tower: 0.7, lighthouse: 0.5, windmill: 0.5, brickworks: 0.5, factory: 0.7, sawpit: 0.3, quarry: 0.3, boatyard: 0.7 };
+const ROOF: Partial<Record<Kind, number>> = { house: 0.55, tower: 0.7, lighthouse: 0.5, windmill: 0.5, brickworks: 0.5, factory: 0.7, sawpit: 0.3, quarry: 0.3, greatmarket: 2.4, drydock: 0.4, seafort: 2.2, boatyard: 0.7 };
 
 export interface Surface {
   /** The height of the top (world units). */

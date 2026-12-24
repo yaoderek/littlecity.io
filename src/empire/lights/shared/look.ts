@@ -244,7 +244,7 @@ export function installLook(ctx: Ctx): void {
     // Shipyards (the base game's, recognised as now) and their slips: the way itself (not the side decks).
     ctx.yardList = [];
     ctx.boatyards = [];
-    const oldYard = new Set<CellKey>();
+    const oldYard = new Set<CellKey>(), slips = new Set<CellKey>(), shared = new Set<CellKey>();
     for (const part of parts)
       for (const { st, slip } of buildingsOf(part).yards) {
         if (ruined.has(st.id) || !own.mine(st.cells)) continue;
@@ -271,7 +271,13 @@ export function installLook(ctx: Ctx): void {
         for (const y of yardsSeen?.yards ?? seeYards(s.sea.yards, stand(), sight).yards) if (was.has(y.key)) for (const p of y.pieces) if (p.kind === 'slip' || p.kind === 'quay') for (const c of p.cols) theirs.add(key(c.x, 0, c.z));
       }
       ctx.boatyards = seeBoatyards(pieces.boatyards, w.blocks, own.mine, theirs);
-      for (const y of ctx.boatyards) for (const c of y.docks) oldYard.add(c);
+      for (const y of ctx.boatyards) {
+        const onto = new Set(y.onto);
+        for (const c of y.docks) {
+          oldYard.add(c);
+          (onto.has(c) ? shared : slips).add(c);
+        }
+      }
     }
     // Sea 06: the shipyards of pieces (slip, timber shed, long slip, quay, sail loft set touching), ../sea/yard.ts.
     // Sea 24: grown tier by tier, each with where its next tier goes. Sea 28: kept, once seen, until its slip is taken up.
@@ -280,7 +286,7 @@ export function installLook(ctx: Ctx): void {
       const of = [own, water, ground, [...oldYard].join(), works];
       if (!yardsSeen || yardsSeen.kept !== s.sea.yards || of.some((x, i) => x !== yardsSeen!.of[i])) {
         const was = s.sea.yards;
-        const seen = seeYards(was, stand(), { ...sight, taken: oldYard });
+        const seen = seeYards(was, stand(), { ...sight, taken: oldYard, slips, shared });
         s.sea.yards = seen.kept;
         // (Kept for the next look only when reading them again would read the same: a yard learns its parts as it is read.)
         yardsSeen = JSON.stringify(was) === JSON.stringify(seen.kept) ? { of, kept: seen.kept, yards: seen.yards } : null;

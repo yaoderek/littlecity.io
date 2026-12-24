@@ -119,7 +119,7 @@ describe('the sums', () => {
     expect(one - buyPrice(10, 0, 0)).toBeLessThanOrEqual(10);
   });
   test('a broken bag takes new values; an older empire is told apart', () => {
-    expect(readWorks({ level: { 'sawpit@5': 9, 'stall@2': 2, 'quarry@7': 3 }, kept: 'x', sold: -4 }, true, 77)).toEqual({ level: { 'quarry@7': 3 }, kept: null, post: false, sold: 0, eased: 0 });
+    expect(readWorks({ level: { 'sawpit@5': 9, 'stall@2': 2, 'quarry@7': 3 }, kept: 'x', sold: -4 }, true, 77)).toEqual({ level: { 'quarry@7': 3 }, kept: null, sold: 0, eased: 0 });
     expect(readWorks(undefined, true, 77).kept).toBe(77);
     // Saved again before its town was read: still an older empire.
     expect(readWorks(readWorks(undefined, true, -1), true, -1).kept).toBe(-1);
@@ -173,10 +173,11 @@ describe('in a town', () => {
     pier(st);
     const e = st.e;
     expect(e.sellBlocks(1)).toBe(false);
-    expect(e.market().offered).toBe(true);
+    expect(e.worksOffered()).toContain('marketpost');
     {
-      expect(e.buildMarket()).toBe(true);
-      expect(e.buildMarket()).toBe(false);
+      const { setDown } = await import('@/app/ready/works-lots');
+      expect(setDown(st, 'marketpost', st.fire)).not.toBeNull();
+      expect(e.market().stands).toBe(true);
       const g0 = e.gold, b0 = e.blocks;
       expect(e.sellBlocks(10)).toBe(true);
       expect(e.market().lean).toBeLessThan(0);

@@ -17,8 +17,9 @@
 // over it when the record opens, so nothing of hers ever floats or sinks.
 
 import { cellInGrid, validPlacedKind } from '@/world/world';
-import { EDGE_KINDS, FLOOR_KINDS, PALETTE_SIZE, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
+import { EDGE_KINDS, FLOOR_KINDS, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
 import { SIZE_X, SIZE_Z, type CellKey, type EdgeKey } from '@/core/grid';
+import { colorsOf } from '@/core/whole';
 import type { Block, Rot, World } from '@/core/world';
 import { CHART_SIZE_4, NEAR_SIZE } from './chart';
 import { RIDGE_TOP } from './geography/ridges';
@@ -92,7 +93,7 @@ export function readRecord(r: unknown): ReadResult {
     let top = 0;
     for (const b of rec.blocks) {
       const [c, kind, color, rot, seq, style, ruin] = Array.isArray(b) ? b : [];
-      const ok = cellInGrid(c) && validPlacedKind(kind) && isInt(color) && color >= 0 && color < PALETTE_SIZE && isInt(rot) && rot >= 0 && rot < 4 && isInt(seq) && seq > 0 && !blocks.has(c);
+      const ok = cellInGrid(c) && validPlacedKind(kind) && isInt(color) && color >= 0 && color < colorsOf(kind) && isInt(rot) && rot >= 0 && rot < 4 && isInt(seq) && seq > 0 && !blocks.has(c);
       if (!ok) {
         dropped++;
         continue;

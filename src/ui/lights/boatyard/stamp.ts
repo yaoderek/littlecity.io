@@ -74,5 +74,5 @@ export function stampBoatyard(at: CellKey, world: World, terrain: Terrain, turn:
     }
     return { kind: 'boatyard', edits, world: now, dir: null, placed: 1, wanted: 1, at: first, refusal: null, good: false, house: first, yard: cells.filter((c) => c !== first), no: null, turn: rot };
   }
-  return reason !== null ? none('rule', reason) : none('shore');
+  return reason !== null ? none('rule', reason) : none('beach');
 }

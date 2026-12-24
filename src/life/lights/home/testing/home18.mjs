@@ -66,7 +66,12 @@ try {
       if (what === 'click') await page.mouse.click(a[0], a[1]);
       else if (what === 'touch') await page.touchscreen.tap(a[0], a[1]);
       else if (what === 'move') await page.mouse.move(a[0], a[1], { steps: 4 });
-      else if (what === 'key') await page.keyboard.press(a[0]);
+      // ["at", js, "move" | "click" | "right"]: at the canvas pixel [x, y] the page answers.
+      else if (what === 'at') {
+        const p = await page.evaluate(a[0]).catch((e) => (errors.push(`${s.scene}: at: ${e}`), null));
+        if (p) await page.mouse.move(p[0], p[1], { steps: 4 });
+        if (p && a[1] !== 'move') await page.mouse.click(p[0], p[1], { button: a[1] === 'right' ? 'right' : 'left' });
+      } else if (what === 'key') await page.keyboard.press(a[0]);
       else if (what === 'wait') await page.waitForTimeout(a[0]);
       else if (what === 'tap') await page.locator(a[0]).first()[phone ? 'tap' : 'click']({ timeout: 1200 }).catch((e) => errors.push(`${s.scene}: tap ${a[0]}: ${String(e).slice(0, 200)}`));
       else if (what === 'eval') console.log(JSON.stringify(await page.evaluate(a[0]).catch((e) => `eval failed ${e}`)));

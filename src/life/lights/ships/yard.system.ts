@@ -47,7 +47,7 @@ import { SHIPS } from '@/style/ships';
 import { Walker } from '../walker';
 import { drawingOf, lookOf } from './director';
 import type { PieceYardDrawn } from './piece-geo';
-import type { YardPiece } from '@/empire/lights/sea/yard';
+import { WORKS_TIER, type YardPiece } from '@/empire/lights/sea/yard';
 import { shipsOf, type ShipsShow } from './show';
 import { keptBy, shapeParts } from '@/resolve/parts';
 import type { ShapePlan } from '@/resolve/plan';
@@ -200,11 +200,20 @@ function makeYard(st: State, y: PieceYardDrawn): Drawn {
 const IRON_CRANE = 0.42;
 /** (Sea 40) The iron works' two stacks through its roof, set corner to corner: their feet, their heights, where they smoke. */
 const STACKS = [{ x: 0.5, z: 1.5, h: 6.6, s: 0.52 }, { x: 1.5, z: 0.5, h: 5.6, s: 0.48 }] as const;
-const stackFoot = (w: { y: number }): number => (w.y + 2.3) * CELL_H;
-function stacksOf(y: PieceYardDrawn): Drawn['stacks'] {
-  const w = y.yard.pieces.find((p) => p.kind === 'works');
-  return w ? STACKS.map((k) => ({ x: w.x + k.x, y: stackFoot(w) + k.h * k.s, z: w.z + k.z })) : [];
+/**
+ * Where they stand: set into the works' roof; (Home 30) an iron works built in a shape of her own, through the roofs of
+ * its two tallest columns; [] without one.
+ */
+export function stackFeet(yard: { tier: number; pieces: readonly YardPiece[] }): { x: number; y: number; z: number; h: number; s: number }[] {
+  const w = yard.pieces.find((p) => p.kind === 'works');
+  if (w) return STACKS.map((k) => ({ x: w.x + k.x, y: (w.y + 2.3) * CELL_H, z: w.z + k.z, h: k.h, s: k.s }));
+  if (yard.tier < WORKS_TIER) return [];
+  const own = yard.pieces.filter((p) => p.kind === 'more' && p.y > 0).at(-1);
+  if (!own) return [];
+  const cols = own.cols.map((c, i) => ({ ...c, top: own.tops?.[i] ?? own.y + own.n })).sort((a, b) => b.top - a.top);
+  return STACKS.slice(0, cols.length).map((k, i) => ({ x: cols[i]!.x + 0.5, y: (cols[i]!.top - 0.7) * CELL_H, z: cols[i]!.z + 0.5, h: k.h, s: k.s }));
 }
+const stacksOf = (y: PieceYardDrawn): Drawn['stacks'] => stackFeet(y.yard).map((k) => ({ x: k.x, y: k.y + k.h * k.s, z: k.z }));
 
 /** (Sea 40) Where the forge stands: against the works' wall that has the most of the yard's own docks before it, or null (a works up a bank). */
 function forgeAt(y: PieceYardDrawn, w: YardPiece): { x: number; z: number; yaw: number } | null {
@@ -227,8 +236,9 @@ function fixedOf(st: State, y: PieceYardDrawn): InstanceHandle[] {
   const loft = y.yard.pieces.find((p) => p.kind === 'loft');
   // (Sea 40) The iron works: its stacks, and its forge against the wall by the quay.
   const works = y.yard.pieces.find((p) => p.kind === 'works');
+  const stacks = stackFeet(y.yard);
+  for (const k of stacks) fixed.push(st.stage.spawnMesh(stackMesh(k.h), place(k.x, k.y, k.z, 0, k.s, k.s, k.s)));
   if (works) {
-    for (const k of STACKS) fixed.push(st.stage.spawnMesh(stackMesh(k.h), place(works.x + k.x, stackFoot(works), works.z + k.z, 0, k.s, k.s, k.s)));
     const f = forgeAt(y, works);
     if (f) fixed.push(st.stage.spawnMesh(forgeMesh(), place(f.x, CELL_H, f.z, f.yaw)));
   }
@@ -242,8 +252,8 @@ function fixedOf(st: State, y: PieceYardDrawn): InstanceHandle[] {
     const near = Math.hypot(at(0, 0).x - lc.x, at(0, 0).z - lc.z) <= Math.hypot(at(n - 1, 0).x - lc.x, at(n - 1, 0).z - lc.z);
     const i = (k: number): number => (near ? k : n - 1 - k);
     // (Sea 40) With the works up, armour plates at the water's side there, clear of its forge, in the drying sail's place.
-    const s = at(i(n - 0.7), works ? 0.95 : 0);
-    fixed.push(st.stage.spawnMesh(works ? platesMesh() : sailMesh(), place(s.x, CELL_H, s.z, run)));
+    const s = at(i(n - 0.7), stacks.length ? 0.95 : 0);
+    fixed.push(st.stage.spawnMesh(stacks.length ? platesMesh() : sailMesh(), place(s.x, CELL_H, s.z, run)));
     const t = at(i(1.2), 0);
     fixed.push(st.stage.spawnMesh(timberMesh(), place(t.x, CELL_H, t.z, run)));
     // (Sea 06b) One crane on a quay, never two: where the world's dock dressing has its harbour crane on the yard's
@@ -251,14 +261,14 @@ function fixedOf(st: State, y: PieceYardDrawn): InstanceHandle[] {
     const quay = y.yard.pieces.find((p) => p.kind === 'quay');
     if (!quay?.cols.some((col) => st.cranes.has(`${col.x},${col.z}`))) {
       const c = at(i(n - 1.9), 1.05);
-      fixed.push(works ? st.stage.spawnMesh(ironCraneMesh(5), place(c.x, CELL_H, c.z, out, IRON_CRANE, IRON_CRANE, IRON_CRANE)) : st.stage.spawnMesh(craneMesh(), place(c.x, CELL_H, c.z, out)));
+      fixed.push(stacks.length ? st.stage.spawnMesh(ironCraneMesh(5), place(c.x, CELL_H, c.z, out, IRON_CRANE, IRON_CRANE, IRON_CRANE)) : st.stage.spawnMesh(craneMesh(), place(c.x, CELL_H, c.z, out)));
     }
   }
   return fixed;
 }
 
 /** (Sea 28) The pieces of a yard as drawn: a piece added or the slip run out redraws them, the yard itself kept. */
-const piecesKey = (y: PieceYardDrawn): string => `${y.geo.n}|${y.yard.pieces.map((p) => `${p.kind}${p.x},${p.z},${p.n}`).join(';')}`;
+const piecesKey = (y: PieceYardDrawn): string => `${y.geo.n}|${y.yard.pieces.map((p) => `${p.kind}${p.x},${p.z},${p.n}${p.tops ? `,${p.tops.join()}` : ''}`).join(';')}|${y.yard.tier >= WORKS_TIER ? 1 : 0}`;
 
 function release(d: Drawn): void {
   for (const h of d.fixed) h.release();

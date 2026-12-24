@@ -55,9 +55,9 @@ let lastRule: string | null = null;
 /** Whether the preview just asked about was refused by the mist (the ghost then shows no wire cube: art-1 fix 13). */
 export const refusedByMist = (): boolean => lastRule === MIST_REFUSAL;
 
-/** (Home 18) The squares nothing is ever laid on: the landing's fire, a great work's own square of the harbour. */
-export function keptSquare(empire: Empire, fire: { x: number; z: number } | null, x: number, z: number): boolean {
-  return !!empire.realm?.stands(x, z) || (!!fire && x === Math.floor(fire.x) && z === Math.floor(fire.z));
+/** (Home 18) The square nothing is ever laid on: the landing's fire. */
+export function keptSquare(fire: { x: number; z: number } | null, x: number, z: number): boolean {
+  return !!fire && x === Math.floor(fire.x) && z === Math.floor(fire.z);
 }
 
 /**
@@ -72,7 +72,7 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
   const no: EditResult = { ok: false, reason: LIGHTS_REFUSED };
   const onFire = (e: Edit): boolean => {
     if (e.type !== 'placeBlock' && e.type !== 'placeFloor' && e.type !== 'setKind') return false;
-    return keptSquare(empire(), fire(), keyX(e.cell), keyZ(e.cell));
+    return keptSquare(fire(), keyX(e.cell), keyZ(e.cell));
   };
   /** (Sea 31) Is the next one of this special piece's price there: its Blocks if it is priced in Blocks, else its gold. */
   const affords = (piece: SpecialPiece | null): boolean => {

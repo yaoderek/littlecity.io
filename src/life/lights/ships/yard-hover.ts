@@ -7,15 +7,15 @@
 //   which      the yard's own pieces as boxes in the world (each Dock of the slip and the quay, the small house, the tall
 //              house; over the slip, room for the hull on it): a ray that meets one of them is on the yard. Nothing else
 //              is: a piece put down beside the yard goes down as before.
-//   the click  opens the yard's card, whatever is in hand (the town's taps, ../taps.ts `always`). The one exception is a
-//              click on a pale square of the yard's next part: that builds the part (the target misses there).
+//   the click  opens the yard's card with an empty hand (the town's taps, ../taps.ts `card`). (Home 30) With a Dock or a
+//              House in hand it builds onto the yard (src/ui/lights/onto-yard.ts), on a pale square the whole part.
 //   the look   in the builder's view, the whole yard glows as a ship of hers does under the pointer (the same warm
 //              light, ../fighting/fleet/pier-helm.css), the pointer is a hand, and a small "Shipyard" tag stands over it.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Boatyard, Yard } from '@/empire/lights-api';
 import { HOUSE_LEVEL, houseColumns } from '@/empire/lights/sea/boatyard';
-import { PART_OF } from '@/empire/lights/sea/yard';
+import { PART_OF, type PieceKind } from '@/empire/lights/sea/yard';
 import { t } from '@/i18n';
 import type { V3 } from '../taps';
 import { outline, type Pt } from '../sea/tag-spots';
@@ -37,6 +37,8 @@ export const SLIP_ROOM = 2.2;
 /** A house's roof above its last storey (world units). */
 const ROOF = 0.75;
 
+/** (Home 30: Houses built on in a shape of her own stand on the land, so do they.) */
+const isHouse = (p: { kind: PieceKind; y: number }): boolean => (p.kind === 'more' ? p.y > 0 : PART_OF[p.kind].piece === 'house');
 /** (Sea 43) What is pointed at of a yard: a shipyard's pieces; of a Boatyard its house too. */
 export type Pointed = Pick<Yard, 'pieces'> & Partial<Pick<Boatyard, 'house' | 'rot'>>;
 /** The Boatyard's house above its floor: its walls and roof, low at the paint shop's end (world units). */
@@ -51,10 +53,10 @@ function houseBoxes(y: Pointed): Box3[] {
 export function yardBoxes(y: Pointed): Box3[] {
   const out: Box3[] = houseBoxes(y);
   for (const p of y.pieces ?? []) {
-    const house = PART_OF[p.kind].piece === 'house';
+    const house = isHouse(p);
     const y0 = house ? p.y * CELL_H : 0;
-    const y1 = house ? (p.y + PART_OF[p.kind].storeys) * CELL_H + ROOF : p.kind === 'slip' ? SEA_Y + SLIP_ROOM : CELL_H;
-    for (const c of p.cols) out.push({ x0: c.x, y0, z0: c.z, x1: c.x + 1, y1, z1: c.z + 1 });
+    const y1 = house ? (p.y + (p.kind === 'more' ? p.n : PART_OF[p.kind].storeys)) * CELL_H + ROOF : p.kind === 'slip' ? SEA_Y + SLIP_ROOM : CELL_H;
+    p.cols.forEach((c, i) => out.push({ x0: c.x, y0, z0: c.z, x1: c.x + 1, y1: house && p.tops ? p.tops[i]! * CELL_H + ROOF : y1, z1: c.z + 1 }));
   }
   return out;
 }
@@ -123,7 +125,7 @@ export function yardOnScreen(y: Pointed, toScreen: (p: [number, number, number])
     }
   }
   for (const p of pieces) {
-    const house = PART_OF[p.kind].piece === 'house';
+    const house = isHouse(p);
     // (The glow lies on what stands: the Docks' decks and the houses whole, not the air over the slip.)
     const boxes = yardBoxes({ pieces: [p] }).map((b) => (p.kind === 'slip' ? { ...b, y1: CELL_H } : b));
     const pts: Pt[] = [];

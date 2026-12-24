@@ -649,7 +649,7 @@ function syncJobs(): void {
   dockUi = lightsUi
     ? L!.createDockUi({
         empire: () => run.empire,
-        source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false, hovered: () => ships?.hovered() ?? null, towns: boot.plan.towns ?? [] },
+        source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false, hovered: () => ships?.hovered() ?? null, gun: () => ships?.firstGun() ?? null, towns: boot.plan.towns ?? [] },
         worldToScreen: (p) => L!.seenOnScreen(view as never, p as [number, number, number]),
         say: (line, x, y) => toast.refuse(line, x, y),
         shortGold: () => lightsUi.count.bump(false),
@@ -688,6 +688,7 @@ function syncJobs(): void {
         dockUi?.openShip(ship, at);
       }),
     busy: () => hud.hidden === true || jobs?.frame.active != null,
+    held: () => ui?.lights?.pieceHeld?.() ?? false,
     // (The visiting trader's cog parts the cloud too, from her first call: the Towns owner's drawing of her.)
     trader: () => {
       const b = L!.townsLife(view.stage)?.boat;

@@ -1,7 +1,5 @@
-// The market post's tag and card (Home 18). Owner: Home.
+// The market post's card (Home 18; Home 30: she sets a post down from the build bar, as many as she likes). Owner: Home.
 //
-//   the tag    once she has a pier and knows gold, over the square by it where the post will stand: "Market post", its
-//              price in gold and Blocks; a click builds it (src/life/lights/home/market/market.show.ts draws it)
 //   the card   a click on the standing post: what a Block costs now with one arrow (up: dear for now, down: cheap for now;
 //              it drifts home by itself), Blocks bought by one or ten, and sold by one or ten
 //
@@ -14,21 +12,19 @@
 //
 // Nothing here decides anything: every price is the rules' (src/empire/lights/home/works.ts).
 
-import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
-import { marketAt } from '@/life/lights/home/market/market.show';
+import { marketPosts, type Post } from '@/life/lights/home/market/market.show';
 import { rayBox, YardHover, type Box3 } from '@/life/lights/ships/yard-hover';
-import { outline, type Pt } from '@/life/lights/sea/tag-spots';
-import { actTag } from '@/life/lights/tag/tag';
 import { addTapTargets } from '@/life/lights/taps';
 import { el, iconButton } from '../../dom';
 import type { Empire } from '../api';
 import { blockIcon } from '../block-icon';
-import { cardBandIn } from '../bounds';
 import { COIN } from '../count';
 import { goldText } from '../words';
+import { boxOnScreen, shake, standBeside } from './beside';
 import lines from './market.lines';
 import blockLines from './blockworks.lines';
 
@@ -74,55 +70,24 @@ export function createMarketUi(o: {
   let isOpen = false, drawn = '';
   let pointer: { x: number; y: number } | null = null;
 
-  const tag = actTag({
-    ui: 'market-tag',
-    picture: SCALES_SVG,
-    words: '',
-    how: 'click',
-    act: () => {
-      const e = o.empire(), m = e.market();
-      if (e.buildMarket()) {
-        o.swapped();
-        o.track('empire_market_built', { gold: m.price.gold });
-        return;
-      }
-      tag.classList.remove('lc-shake');
-      void tag.offsetWidth;
-      tag.classList.add('lc-shake');
-      if (e.gold < m.price.gold) o.shortGold();
-      if (e.blocks < m.price.blocks) o.shortBlocks();
-    },
-  });
-  tag.classList.add('lc-market-tag');
-  root.append(tag, card);
-  let tagWas = '';
+  root.append(card);
+  /** The post whose card is open. */
+  let openAt: CellKey | null = null;
 
-  /** The post's box: the stall, and the scales beside it. */
-  const box = (): Box3 | null => {
-    const c = marketAt(o.stage);
-    if (c === null) return null;
-    return { x0: keyX(c) - 0.1, y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1.75, y1: keyY(c) * CELL_H + 1.2, z1: keyZ(c) + 1 };
+  /** A post's box: the stall, and the scales beside it. */
+  const boxOf = (p: Post): Box3 => {
+    const xs = p.cells.map(keyX), zs = p.cells.map(keyZ), y = keyY(p.cells[0]!) * CELL_H;
+    return { x0: Math.min(...xs), y0: y, z0: Math.min(...zs), x1: Math.max(...xs) + 1, y1: y + 1.25, z1: Math.max(...zs) + 1 };
   };
-  const hit = (ro: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }): number | null => {
-    const b = o.empire().market().stands ? box() : null;
-    return b && rayBox(ro, d, b);
-  };
-  const over = (x: number, y: number): boolean => {
-    const r = o.screenToRay?.(x, y);
-    if (!r) return false;
+  const over = (x: number, y: number): boolean => under(x, y) !== null;
+  const under = (x: number, y: number): Post | null => {
+    const posts = marketPosts(o.stage), r = posts.length ? o.screenToRay?.(x, y) : undefined;
+    if (!r) return null;
     const l = Math.hypot(...r.dir) || 1;
-    return hit({ x: r.origin[0], y: r.origin[1], z: r.origin[2] }, { x: r.dir[0] / l, y: r.dir[1] / l, z: r.dir[2] / l }) !== null;
+    const ro = { x: r.origin[0], y: r.origin[1], z: r.origin[2] }, d = { x: r.dir[0] / l, y: r.dir[1] / l, z: r.dir[2] / l };
+    return posts.find((p) => rayBox(ro, d, boxOf(p)) !== null) ?? null;
   };
-  const shape = (): { shapes: Pt[][]; tag: Pt } | null => {
-    const b = box();
-    if (!b) return null;
-    const pts: Pt[] = [];
-    for (const x of [b.x0, b.x1]) for (const y of [b.y0, b.y1]) for (const z of [b.z0, b.z1]) pts.push(o.worldToScreen([x, y, z]) as Pt);
-    if (pts.some((q) => !Number.isFinite(q[0]) || !Number.isFinite(q[1]))) return null;
-    const s = outline(pts);
-    return { shapes: [s], tag: s.reduce((a, q) => (q[1] < a[1] ? q : a), s[0]!) };
-  };
-  const offTaps = addTapTargets(o.stage, () => (o.empire().market?.().stands ? [{ hit, act: () => void api.open(), card: true }] : []));
+  const offTaps = addTapTargets(o.stage, () => marketPosts(o.stage).map((p) => ({ hit: (ro: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) => rayBox(ro, d, boxOf(p)), act: () => void openPost(p), card: true })));
 
   const fill = (): void => {
     const e = o.empire(), m = e.market();
@@ -162,26 +127,9 @@ export function createMarketUi(o: {
       return;
     }
     lack.textContent = act === 'buy' ? blockLines.line('blockworks.short-gold', { n: more }) : blockLines.line('blockworks.short-blocks', { n: more });
-    const cost = body.querySelector<HTMLElement>(`[data-act="${act}-${n}"] .lc-buy-cost`);
-    if (cost) {
-      cost.classList.remove('lc-shake');
-      void cost.offsetWidth;
-      cost.classList.add('lc-shake');
-    }
+    shake(body.querySelector(`[data-act="${act}-${n}"] .lc-buy-cost`));
     if (act === 'buy') o.shortGold();
     else o.shortBlocks();
-  };
-  const place = (): void => {
-    const s = shape();
-    if (!s) return;
-    card.classList.add('lc-trade-card-beside');
-    const pts = s.shapes.flat(), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), W = root.clientWidth || window.innerWidth, w = card.offsetWidth || 290, h = card.offsetHeight || 170;
-    const { ceiling, floor } = cardBandIn(root);
-    const left = x1 + 20 + w <= W - 10 ? x1 + 20 : Math.max(10, x0 - 20 - w);
-    const top = Math.min(Math.max(ceiling, (Math.min(...ys) + Math.max(...ys)) / 2 - h / 2), floor - h);
-    const to = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
-    if (card.style.transform !== to) card.style.transform = to;
   };
   shut.addEventListener('click', (ev) => {
     ev.stopPropagation();
@@ -196,29 +144,16 @@ export function createMarketUi(o: {
   };
   window.addEventListener('keydown', onKey, true);
 
-  const paintTag = (map: boolean): void => {
-    const e = o.empire(), m = e.market(), c = marketAt(o.stage);
-    const show = !map && !m.stands && m.offered && c !== null;
-    if (show) {
-      const [x, y] = o.worldToScreen([keyX(c) + 0.5, keyY(c) * CELL_H + 0.25, keyZ(c) + 0.5]);
-      const poor = e.gold < m.price.gold || e.blocks < m.price.blocks;
-      const k = `${m.price.gold}|${m.price.blocks}`;
-      if (k !== tagWas) {
-        tagWas = k;
-        tag.querySelector('.lc-market-price')?.remove();
-        const price = el('span', { class: 'lc-market-price', html: `${COIN}<b>${goldText(m.price.gold)}</b>${BLOCK}<b>${m.price.blocks}</b>` });
-        const name = el('b', { text: lines.line('market.name') });
-        const how = tag.querySelector('.lc-act-how');
-        tag.replaceChildren(...[...tag.querySelectorAll('svg')].slice(0, 1), name, price, ...(how ? [how] : []));
-        tag.classList.remove('lc-act-wordless', 'lc-act-picture');
-        tag.title = lines.line('market.what');
-        tag.setAttribute('aria-label', `${lines.line('market.build', { gold: goldText(m.price.gold) })}. ${lines.line('market.what')}`);
-      }
-      if (tag.classList.contains('lc-sea-lacking') !== poor) tag.classList.toggle('lc-sea-lacking', poor);
-      const to = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
-      if (tag.style.transform !== to) tag.style.transform = to;
-    }
-    if (tag.hidden === show) tag.hidden = !show;
+  const openPost = (p: Post): boolean => {
+    if (!o.empire().market().stands) return false;
+    o.only();
+    isOpen = true;
+    openAt = p.cells[0]!;
+    drawn = '';
+    lack.textContent = '';
+    card.hidden = false;
+    fill();
+    return true;
   };
 
   const api: MarketUi = {
@@ -231,15 +166,8 @@ export function createMarketUi(o: {
     },
     over,
     open() {
-      if (!o.empire().market().stands) return false;
-      o.only();
-      isOpen = true;
-      drawn = '';
-      lack.textContent = '';
-      card.hidden = false;
-      fill();
-      place();
-      return true;
+      const p = marketPosts(o.stage)[0];
+      return p ? openPost(p) : false;
     },
     close() {
       if (!isOpen) return false;
@@ -249,13 +177,13 @@ export function createMarketUi(o: {
     },
     frame({ map, free }) {
       if (!o.empire().market) return;
-      paintTag(map);
-      const lit = !map && (isOpen || (free && pointer !== null && over(pointer.x, pointer.y)));
-      glow.paint(lit ? 'market' : null, lit ? shape() : null, isOpen ? '' : lines.line('market.name'));
+      const p = isOpen ? (marketPosts(o.stage).find((q) => q.cells[0] === openAt) ?? null) : free && !map && pointer ? under(pointer.x, pointer.y) : null;
+      const shape = p && !map ? boxOnScreen(boxOf(p), o.worldToScreen) : null;
+      glow.paint(shape ? 'market' : null, shape, isOpen ? '' : lines.line('market.name'));
       if (!isOpen) return;
-      if (map || root.parentElement?.querySelector('.lc-lights-card:not([hidden]):not(.lc-market-card)')) return void api.close();
+      if (map || !p || root.parentElement?.querySelector('.lc-lights-card:not([hidden]):not(.lc-market-card)')) return void api.close();
       fill();
-      place();
+      if (shape) standBeside(root, card, shape.shapes.flat());
     },
     dispose() {
       window.removeEventListener('keydown', onKey, true);

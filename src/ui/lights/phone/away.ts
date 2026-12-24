@@ -1,5 +1,5 @@
-// (Look 04) What the guide asks for is off the edge of a small screen: a round button at that edge, an ink arrow
-// pointing the way; tapped, the view goes there (../guide/index.ts asks for it; a wide screen never needs it).
+// (Look 04) What the guide asks for is off the edge of the screen: a round button at that edge, an ink arrow
+// pointing the way; tapped, the view goes there (../guide/index.ts asks for it). (Home 30: a wide screen has it too.)
 // Owner: Look.
 import { el } from '../../dom';
 import lines from './phone.lines';
@@ -41,7 +41,7 @@ export function createAway(go: () => void): Away {
       if (button.hidden !== !at) button.hidden = !at;
       if (!at) return;
       const low = h < 500;
-      const e = edgeAt(at.x, at.y, w, h, { left: 34, right: low ? 96 : 34, top: low ? 40 : 190, bottom: low ? 140 : 210 });
+      const e = edgeAt(at.x, at.y, w, h, { left: w >= 900 ? 60 : 34, right: w >= 900 ? 300 : low ? 96 : 34, top: low ? 40 : 190, bottom: low ? 140 : 210 });
       button.style.transform = `translate(${Math.round(e.x - 24)}px, ${Math.round(e.y - 24)}px)`;
       pic.style.rotate = `${Math.round(e.turn)}deg`;
     },

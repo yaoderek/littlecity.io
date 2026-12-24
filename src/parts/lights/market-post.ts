@@ -1,6 +1,6 @@
 // The market post (Home 18), meshes only: the Free game's own market stall, and beside it the big scales it goes by: a post
 // with a beam, a stack of Blocks in one pan and gold in the other. The beam tips as Blocks grow dear or cheap (the pan of
-// Blocks goes down as they grow dear). Origin: the middle of its square's floor; the counter faces south. Owner: Home.
+// Blocks goes down as they grow dear). Origin: the middle of the stall's square; the counter faces +Z, the scales stand on the square at −X. Owner: Home.
 
 import { S } from '@/core/grid';
 import { translation, type Vec3 } from '@/core/mat4';
@@ -12,7 +12,7 @@ import { cached } from './art';
 import { YARD } from './work-yard';
 
 /** The scales, from the stall's middle: the post's foot, the beam's height, each pan's distance along it and drop below. */
-export const SCALES = { x: 0.78, z: 0.12, y: 1.16, arm: 0.36, drop: 0.5 } as const;
+export const SCALES = { x: -0.9, z: 0.12, y: 1.16, arm: 0.36, drop: 0.5 } as const;
 /** How far the beam tips at the most (radians). */
 export const TIP = 0.3;
 
@@ -22,10 +22,8 @@ const BRASS = '#d9a63a';
 const BLOCKS = '#a8713f';
 
 /** What stands still: the stall, the scales' post on its step, a crate of Blocks and a money chest before the counter. */
-export function marketPostMesh(): MeshData {
-  return cached('market-post', () => {
-    const b = new MeshBuilder({ ink: 'market-post' });
-    b.at(translation(-0.12, 0, 0), () => drawStall(b, { role: 'market-stall', goods: 'pots', front: S, seed: 0.37, color: 4 }));
+export function drawMarketPost(b: MeshBuilder): void {
+    b.at(translation(0.04, 0, 0), () => drawStall(b, { role: 'market-stall', goods: 'pots', front: S, seed: 0.37, color: 4 }));
     b.at(translation(SCALES.x, 0, SCALES.z), () => {
       b.with({ color: PALETTE.stone, pattern: PATTERN.none, ink: 'step' }, () => b.box([-0.15, 0, -0.15], [0.15, 0.07, 0.15], { skip: ['bottom'] }));
       b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'post' }, () => {
@@ -34,8 +32,6 @@ export function marketPostMesh(): MeshData {
       });
       b.with({ color: BRASS, pattern: PATTERN.none, ink: 'finial' }, () => b.lathe([[0.022, SCALES.y + 0.06], [0.045, SCALES.y + 0.1], [0.03, SCALES.y + 0.15], [0, SCALES.y + 0.17]], { segments: 10 }));
     });
-    return b.build();
-  });
 }
 
 /** The beam, its middle on the origin, along X. */

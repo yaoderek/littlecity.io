@@ -96,8 +96,8 @@ describe('(Sea 28) one shipyard, kept', () => {
 
   it('the quay built before the slip is run out (a shore dock first): the same yard, its tiers come as their turn comes', () => {
     const { tiers } = play(turns.north!, ['slip', 'shed', 'quay', 'long', 'loft']);
-    // (Each tier needs the one before: the quay counts once the slip is long.)
-    expect(tiers).toEqual([1, 2, 2, 4, 5]);
+    // (Home 30: eight Docks onto it are eight Docks onto it: no tier waits for its own shape.)
+    expect(tiers).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('every other order: the same one yard, at the top tier at the end', () => {
@@ -178,5 +178,45 @@ describe('(Sea 28) one shipyard, kept', () => {
     expect(readKeptYards(null)).toEqual([]);
     expect(readKeptYards([{ key: 1 }, 'x', { key: 'yard@1', x: 1, z: 2, dx: 2, dz: 0 }])).toEqual([]);
     expect(readKeptYards([{ key: 'yard@1', x: 1, z: 2, dx: 0, dz: 1, side: -1, parts: { shed: [{ x: 1 }], quay: 'no' } }])).toEqual([{ key: 'yard@1', x: 1, z: 2, dx: 0, dz: 1, side: -1, parts: {} }]);
+  });
+});
+
+describe('(Home 30) any shape she likes', () => {
+  const dock = (x: number, z: number): Put => ({ kind: 'dock', x, y: 0, z }), house = (x: number, z: number, y = 1): Put => ({ kind: 'house', x, y, z });
+  for (const [name, turn] of Object.entries(turns))
+    it(`Docks joined to it anywhere run it up a level, and it says how many more, facing ${name}`, () => {
+      const s = shore(turn);
+      for (const p of [...PART.slip!, ...PART.shed!]) s.put(p);
+      // A broad head and a wing: no run of two by four among them.
+      const odd = [dock(5, 12), dock(6, 12), dock(7, 12), dock(8, 12), dock(9, 12), dock(8, 13), dock(8, 14), dock(9, 13)];
+      odd.forEach((p, i) => {
+        const y = s.put(p)[0]!;
+        if (i < 7) expect([y.tier, y.grow!.part, y.grow!.more, y.grow!.onto!.length]).toEqual([2, 'long', 7 - i, i + 1]);
+        else expect([y.tier, y.grow!.part, y.grow!.more]).toEqual([3, 'quay', 8]);
+      });
+      // Taken up again, it is what it was.
+      expect(s.take({ x: 9, y: 0, z: 13 })[0]!.tier).toBe(2);
+    });
+  it('Houses in a row, or one on another, are its small house and its tall one', () => {
+    const s = shore(turns.north!);
+    for (const p of PART.slip!) s.put(p);
+    for (const p of [house(5, 9), house(5, 8), house(5, 7)]) s.put(p);
+    expect(s.look()[0]!.grow).toMatchObject({ part: 'shed', more: 1 });
+    expect(s.put(house(5, 8, 2))[0]!.tier).toBe(2);
+    for (const p of [...PART.long!, ...PART.quay!]) s.put(p);
+    expect(s.look()[0]).toMatchObject({ tier: 4, grow: { part: 'loft', more: 8 } });
+  });
+  it('a slip part run out and a wide side: every Dock of them counts', () => {
+    const s = shore(turns.north!);
+    for (const p of [...PART.slip!, ...PART.shed!]) s.put(p);
+    for (const z of [12, 13]) for (const x of [5, 6]) s.put(dock(x, z));
+    for (const z of [10, 11, 12, 13]) for (const x of [7, 8]) s.put(dock(x, z));
+    expect(s.look()[0]).toMatchObject({ tier: 3, grow: { part: 'quay', more: 4 } });
+  });
+  it('a Dock set apart, or far along the shore, is none of it', () => {
+    const s = shore(turns.north!);
+    for (const p of [...PART.slip!, ...PART.shed!]) s.put(p);
+    for (let x = 20; x < 30; x++) s.put(dock(x, 10));
+    expect(s.look()[0]!.grow).toMatchObject({ part: 'long', more: 8, onto: [] });
   });
 });

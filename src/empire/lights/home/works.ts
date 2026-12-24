@@ -14,7 +14,8 @@
 
 import type { ProducerKind } from '../../lights-api';
 import { BLOCK_PRICE } from '../shared/tuning';
-import { FACTORY, FURTHER, MARKET, RATE, WORKS } from './tuning';
+import { DIR4, keyX, keyZ, type CellKey } from '@/core/grid';
+import { FACTORY, FURTHER, GROWS, MARKET, RATE, WORKS } from './tuning';
 
 export type WorkKind = 'sawpit' | 'quarry' | 'brickworks' | 'factory';
 export const WORK_KINDS: readonly WorkKind[] = ['sawpit', 'quarry', 'brickworks', 'factory'];
@@ -28,8 +29,6 @@ export interface WorksBag {
   level: Record<string, 2 | 3>;
   /** Pieces placed before this one (their placing order) keep their full pay; null: a new empire, none. */
   kept: number | null;
-  /** The market post stands. */
-  post: boolean;
   /** Blocks sold at the post and not yet eased back. */
   sold: number;
   /** The seconds of play the sold count last eased at. */
@@ -51,7 +50,7 @@ export function readWorks(saved: unknown, old: boolean, nextSeq: number): WorksB
     const kind = k.slice(0, k.indexOf('@'));
     if ((v === 2 || v === 3) && isWork(kind)) level[k] = Math.min(v, topLevel(kind)) as 2 | 3;
   }
-  return { level, kept: o ? (o.kept === -1 ? nextSeq : num(o.kept)) : old ? nextSeq : null, post: o?.post === true, sold: num(o?.sold) ?? 0, eased: num(o?.eased) ?? 0 };
+  return { level, kept: o ? (o.kept === -1 ? nextSeq : num(o.kept)) : old ? nextSeq : null, sold: num(o?.sold) ?? 0, eased: num(o?.eased) ?? 0 };
 }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
@@ -75,6 +74,42 @@ export function blocksAt(kind: WorkKind, level: 1 | 2 | 3, good: boolean, share 
 export function levelPrice(kind: WorkKind, level: 1 | 2 | 3): { gold: number; blocks: number } | null {
   const u = kind === 'factory' ? FACTORY.up[level - 1] : WORKS.up[level - 1];
   return u ? { gold: Math.round(u.gold * WORKS.size[kind]), blocks: Math.round(u.blocks * WORKS.size[kind]) } : null;
+}
+
+// ── (Home 30) the more is built onto one, the more it is ─────────────────
+
+/** What grows by being built onto: the block works by another of their kind, a dock by more Docks. */
+export type GrowsKind = WorkKind | 'pier';
+export const grows = (k: string): k is GrowsKind => k === 'pier' || isWork(k);
+const stepsOf = (kind: GrowsKind): readonly number[] => (kind === 'pier' ? GROWS.pier : kind === 'factory' ? GROWS.factory : GROWS.works);
+/** How many set side by side a level is worth. */
+export const sizeAt = (kind: GrowsKind, level: 1 | 2 | 3): number => stepsOf(kind)[level - 1] ?? stepsOf(kind).at(-1)!;
+/** The level so many side by side make, and how many more make the next (null: the top). */
+export function levelOfSize(kind: GrowsKind, size: number): { level: 1 | 2 | 3; more: number | null } {
+  const steps = stepsOf(kind);
+  let level = 1;
+  while (level < steps.length && size >= steps[level]!) level++;
+  return { level: level as 1 | 2 | 3, more: level < steps.length ? steps[level]! - size : null };
+}
+interface Stands {
+  key: string;
+  kind: ProducerKind;
+  cells: readonly CellKey[];
+}
+/** Do these squares stand side by side with those? */
+export function beside(a: readonly CellKey[], b: readonly CellKey[]): boolean {
+  return a.some((c) => b.some((d) => DIR4.some(([dx, dz]) => keyX(c) + dx === keyX(d) && keyZ(c) + dz === keyZ(d))));
+}
+/** The block works that stand side by side with others of their kind, group by group, each in the order given (a lone one: in none). */
+export function joinedWorks<T extends Stands>(list: readonly T[]): T[][] {
+  const left = list.filter((p) => isWork(p.kind)), out: T[][] = [];
+  while (left.length) {
+    const group = [left.shift()!];
+    for (let i = 0; i < group.length; i++)
+      for (let j = left.length - 1; j >= 0; j--) if (left[j]!.kind === group[i]!.kind && beside(left[j]!.cells, group[i]!.cells)) group.push(...left.splice(j, 1));
+    if (group.length > 1) out.push(group.sort((a, b) => list.indexOf(a) - list.indexOf(b)));
+  }
+  return out;
 }
 
 /** The full pay of a kind (a Stall's with something to sell). */

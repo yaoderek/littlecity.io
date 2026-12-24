@@ -13,6 +13,11 @@ declare module '@/core/vocab' {
     // R-K06 (Home 19): or the Brickworks laid whole, a piece of its own; and the Factory.
     'brickworks': 'house' | 'brickworks';
     'factory': 'factory';
+    // R-K06 (Home 30): what her harbour is given, laid whole.
+    'marketpost': 'marketpost';
+    'greatmarket': 'greatmarket';
+    'drydock': 'drydock';
+    'seafort': 'seafort';
     'brick-kiln': 'tower';
     // R-K03: every Monument (the Empire's special piece) is a monument.
     'monument': 'monument';

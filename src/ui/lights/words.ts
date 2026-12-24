@@ -133,7 +133,7 @@ export function entryOf(id: string): { id: string; name: string; how: string } |
 /** The pieces that cost Blocks (design 7.1): the Build drawer's, and Fence and Wall at one per three squares. */
 export const STRUCTURAL: ReadonlySet<string> = new Set(['auto', 'house', 'tower', 'arch', 'dock', 'stairs', 'marble', 'pillar', 'fence', 'wall']);
 /** The pieces bought with gold one at a time (design 7.1). */
-export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'boatyard']);
+export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard']);
 
 /** Stage 3: the chapter from which the Tools drawer holds the Hand, the Mallet, Mend and the powers. */
 export const TOOLS_FROM = 4;

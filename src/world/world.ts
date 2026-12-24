@@ -9,7 +9,7 @@ import { phrase, type Vars } from '@/core/phrase';
 import { above, below, columnIndex, edgeCells, edgeOf, inBounds, inColumnBounds, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4, type EdgeKey, KEY_LIMIT, SIZE_X } from '@/core/grid';
 import { AUTO_KINDS, EDGE_KINDS, FLOOR_KINDS, KINDS, PALETTE_SIZE, placedInfo, type EdgeKind, type PlacedKind } from '@/core/kinds';
 import { hash } from '@/core/rand';
-import { isWhole, wholeAt } from '@/core/whole';
+import { colorsOf, isWhole, wholeAt } from '@/core/whole';
 import type { Block, Edit, EditResult, Rot, Terrain, World } from '@/core/world';
 import { isHouseStyle } from '@/style/houses';
 import { isRuin } from './damage';
@@ -114,8 +114,8 @@ export function bareGroundColor(seed: number, cell: CellKey, kind: PlacedKind): 
   return placedInfo(kind).variedColor ? hash(seed, cell) % PALETTE_SIZE : 0;
 }
 
-function validColor(c: unknown): c is number {
-  return typeof c === 'number' && Number.isInteger(c) && c >= 0 && c < PALETTE_SIZE;
+function validColor(c: unknown, of = PALETTE_SIZE): c is number {
+  return typeof c === 'number' && Number.isInteger(c) && c >= 0 && c < of;
 }
 function validRot(r: unknown): r is Rot {
   return r === 0 || r === 1 || r === 2 || r === 3;
@@ -246,7 +246,7 @@ function verdict(w: World, t: Terrain, e: Edit): EditResult {
     case 'placeBlock': {
       if (!cellInGrid(e.cell)) return no('outside the map');
       if (!validPlacedKind(e.kind)) return no('unknown piece');
-      if (e.color !== 'auto' && !validColor(e.color)) return no('unknown colour');
+      if (e.color !== 'auto' && !validColor(e.color, colorsOf(e.kind))) return no('unknown colour');
       if (e.rot !== undefined && !validRot(e.rot)) return no('unknown rotation');
       if (e.style !== undefined && !isHouseStyle(e.style)) return no('unknown house style');
       if (insideTerrain(t, e.cell)) return no('inside the ground');

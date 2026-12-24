@@ -165,6 +165,13 @@ export const WORKS = {
 export const FACTORY = { level: [12, 20], up: [{ gold: 1500, blocks: 40 }] } as const;
 
 /**
+ * (Home 30) The more is built onto one, the more it is. `works`: how many of a kind set side by side are each level (five
+ * sawpits, 500 gold, are a third level's 720 and its Blocks: ground for gold); `factory`: the same for its two. `pier`: how
+ * many Docks joined make each level of a dock, which pays its rate once, twice, three times.
+ */
+export const GROWS = { works: [1, 2, 5], factory: [1, 2], pier: [1, 8, 16] } as const;
+
+/**
  * (Home 18) Of each kind of building the first `full` in a town pay in full; each one after pays `fall` of the one
  * before, never under `least`. Without it a Stall for one Block paid more than a Theatre for thirty, for ever.
  */
@@ -175,7 +182,7 @@ export const FURTHER = { full: 2, fall: 0.65, least: 0.05 } as const;
  * dearer: ten cost 194, the next ten 381); what one sells for and what each one sold takes off it. `sell` is under the cheapest Block there is (13.2), so
  * trading makes no gold. A step home each BLOCK_EASE. `price`: what the post costs; `swing`: how many steps lay the arrow right over.
  */
-export const MARKET = { home: 14, growth: 1.07, sell: 12, fall: 0.96, swing: 20, price: { gold: 150, blocks: 4 } } as const;
+export const MARKET = { home: 14, growth: 1.07, sell: 12, fall: 0.96, swing: 20 } as const;
 
 /** A second town by Flag (Stage 4): a Flag planted on lit land more than 40 columns from every town's flag founds one. */
 export const FLAG_TOWN = { apart: 40 } as const;
@@ -249,15 +256,13 @@ export const ROUTE_RAID = {
 } as const;
 
 /**
- * The great works, one building at a time, each in four stages bought one by one with both gold and Blocks
- * (mostly gold: after a fleet of six it is gold that has nowhere to go, ./middle.test.ts). `dock`: ships
- * take `minutes` of their time; `market`: `slots` more routes a harbour; `fort`: no raider comes within `guards` columns.
- * Each is offered once there is a use for it: the dock by a yard of tier `yard`, the fort to a fleet of `ships`, the great
- * market once the market post stands.
+ * What stands on her harbour's water (Home 18; Home 30: pieces on the build bar, their price in ../shared/tuning.ts SPECIAL).
+ * Each comes to the bar once there is a use for it: the dry dock by a yard of tier `yard`, the sea fort to a fleet of `ships`,
+ * the great market once a market post stands. `slots`: routes more at every harbour, for each. A yard builds one time
+ * faster for each dry dock. No raider touches a trader within `guards` columns of a fort.
  */
 export const GREAT = {
-  dock: { stage: { gold: 900, blocks: 20 }, minutes: 0.5, yard: 3 },
-  market: { stage: { gold: 1300, blocks: 25 }, slots: 1 },
-  fort: { stage: { gold: 1800, blocks: 30 }, guards: 90, ships: 3 },
+  drydock: { yard: 3 },
+  greatmarket: { slots: 1 },
+  seafort: { guards: 90, ships: 3 },
 } as const;
-export const GREAT_STAGES = 4;
