@@ -130,7 +130,8 @@ function round(b: MeshBuilder, o: Round): void {
       b.quad(at(a0, o.l1), at(a0, l, slim * 0.96), at(a1, l, slim * 0.96), at(a1, o.l1), { normals: [n0, n0, n1, n1], colors: [c0, c0, c1, c1] });
     }
     if (o.tuck > 0) {
-      const y = -o.tuck, t = (a: number): Vec3 => [Math.sin(a) * slim, y, -Math.cos(a) * slim];
+      // (With `slim` given it keeps under the skin of the piece before: where that is thinner, so is this.)
+      const y = -o.tuck, in0 = o.slim ? (slim * o.rad(Math.max(0, o.l0 - o.tuck * len))) / r0 : slim, t = (a: number): Vec3 => [Math.sin(a) * in0, y, -Math.cos(a) * in0];
       const c0 = o.colour(v0, o.l0), c1 = o.colour(v1, o.l0);
       b.quad(t(a0), at(a0, o.l0), at(a1, o.l0), t(a1), { normals: [nor(a0, o.l0), nor(a0, o.l0), nor(a1, o.l0), nor(a1, o.l0)], colors: [c0, c0, c1, c1] });
     }

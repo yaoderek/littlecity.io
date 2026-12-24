@@ -68,6 +68,8 @@ A lone one-gun boat meets a softer one (`alone` in the rules), so an early playe
 late frames 1 of 635 → 5 of 537, longest frame 33 ms in both, 53 → 54 draws, uploads 322 → 426 KB. Both sit at 60. The slow part, modelling its head
 (about 30 ms), is done once in a quiet moment at sea, so it can cost one late frame there.
 
+The speed was measured just before a last small change to the mantle's overlaps (a few hundred triangles).
+
 **Checks.** Types and eslint clean; the kraken, bar, fleet-hits, serpent, duel, sound, sea-life and whirlpool tests, the fair-fight scenes with
 `LC_FULL=1`, `lines`, `tap-words` and `free-graph` pass; Free digest `a3a8703f…`; `tools/starts.mjs`: four starts, no page errors.
 
@@ -78,6 +80,8 @@ late frames 1 of 635 → 5 of 537, longest frame 33 ms in both, 53 → 54 draws,
 
 **Not done / to know**
 - The numbers come from a robot helm that dodges well. How hard it feels is for Derek to say; the numbers are at the top of `kraken.rules.ts`.
-- The motion was judged from frame sequences, not a recording at real speed, and not side by side with the Free game's animals.
-- Rearing far back, the mantle shows two or three ink folds behind its brow. They read as wrinkled skin.
+- The motion was judged from frames taken at real speed, eight a second (a slam: slow coil, the blow inside an eighth of a second, rings,
+  the head recoils and blinks). Beside it stood only a walker and a gull of the Free game, not its best animated things (the raid I
+  called for the comparison did not come). Nobody has yet watched it move.
+- Rearing far back, or thrown forward in a recoil, the mantle shows two or three ink folds for a moment. They read as wrinkled skin.
 - Seen from behind as it turns away at the harbour, a few of its skin rings are cut across at a joint for about a second.
