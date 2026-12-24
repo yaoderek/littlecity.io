@@ -20,6 +20,7 @@ import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from 
 import { cannonBallMesh, muzzleFlashMesh } from '@/life/cannon/art';
 import { laidOn, sound, type GunGuest, type GunGuests } from '@/life/cannon/guns';
 import { empireOf } from '@/life/lights/empire';
+import { filmHolds } from '@/life/lights/films/hold';
 import { Fx, smoke } from '@/life/lights/sea/acts/gun.show';
 import { seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
@@ -33,6 +34,7 @@ import { addFoeBar } from '../bar/bar';
 import { arcAt } from '../blast/arc';
 import { hitAt, splashAt, thudAt, warmHits } from '../blast/hit';
 import { lookingFrom } from '../sight';
+import { stagedAttack } from './acting';
 import { Fogbank } from './fogbank';
 import { Harm } from './harm';
 import { AttackShips, AWAY, HIDDEN } from './ships.draw';
@@ -262,23 +264,26 @@ export default defineSystem<State>({
     }
     const a = api.now;
     laidOn(st.stage, a ? st.gunners : null);
-    if (a && api.town && st.id !== a.id) begins(st, a, api.town);
+    // (While a film shows them the first time, the bell is the film's; it rings here as she has her hands back.)
+    const filmed = stagedAttack(st.stage);
+    if (a && api.town && st.id !== a.id && !filmHolds()) begins(st, a, api.town);
     else if (!a && st.id !== null) {
       st.id = null;
       hushAt(st.stage, 'town-attack', false);
     }
     // (After it is over the last go down in sight, and the rest sail off into the haze.)
     st.after = a ? 0 : st.after + dt;
-    st.ships.step(a ? a.ships : api.last && st.after < AWAY ? api.last.ships : NONE, st.after, dt, signals);
+    st.ships.step(filmed ? NONE : a ? a.ships : api.last && st.after < AWAY ? api.last.ships : NONE, st.after, dt, signals);
     const from = a || st.fog.up ? lookingFrom(st.stage) : null, at = api.town;
     st.fog.step(a, !!from && (!at || Math.hypot(from.x - at.x, from.z - at.z) < SEEN), st.lantern, dt, signals);
+    if (filmed) st.fog.hide();
     balls(st, api, signals);
     for (const f of api.falls) {
       if (f.n <= st.fell) continue;
       st.fell = f.n;
       comeDown(st, f, a ?? api.last);
     }
-    if (a) {
+    if (a && !filmHolds()) {
       hear(st, a, dt);
       runIn(st, a, raidsOf(st.stage).board, dt);
     }

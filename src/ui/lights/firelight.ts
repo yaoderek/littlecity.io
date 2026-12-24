@@ -18,6 +18,7 @@
 import type { Vec3 } from '@/core/mat4';
 import type { LifeStage } from '@/life/api';
 import { doorPoolsOn } from '@/life/lights/doorlight.system';
+import { appView } from '@/life/lights/view';
 import { paleOn } from '@/life/lights/shore/firepool.system';
 
 export interface Firelight {
@@ -134,7 +135,8 @@ export function createFirelight(stage: LifeStage, canvas: HTMLCanvasElement, wor
   return {
     frame(map) {
       let n = 0;
-      if (!map) {
+      // (Through an eye, at the helm or in a film, the page's points are still the builder's view's: none is laid there.)
+      if (!map && !appView()?.getEyeCamera?.()) {
         const doors = doorPoolsOn(stage);
         // (The doors' light pales with the fire's as the dawn comes: gone before the ground is in colour.)
         const pale = paleOn(stage);
