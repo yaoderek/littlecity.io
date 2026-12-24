@@ -24,6 +24,7 @@ import { Fx, sayKept, splashAt } from '@/life/lights/sea/acts/gun.show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { seaOf } from '@/life/lights/sea/show';
 import { rough } from '@/life/lights/view';
+import { Turn } from '@/life/turns';
 import { arc, easeInOut } from '@/life/motion/ease';
 import { fly } from '@/life/motion/pose';
 import { face, hullShape, stick, unit } from '@/parts/actors/boats/hull';
@@ -206,17 +207,28 @@ interface State {
   tookAt: number | null | undefined;
   lostAt: number | null | undefined;
   planks: InstanceHandle[];
+  /** How many of MAKES are made. */
+  made: number;
   wisp: number;
   time: number;
   n: number;
   m: number[];
 }
 
+/** What she will need, in the order it is seen: her hulls, her timber, her wisps, the splash of her going down. */
+const MAKES: readonly ((st: State) => void)[] = [
+  ...[0, 1, 2].map((k) => (st: State) => void (st.hulls[k] ??= st.stage.spawnMesh(hulkMesh(k), HIDDEN))),
+  ...TIMBERS.map((_, i) => (st: State) => void (st.planks[i] ??= st.stage.spawnMesh(timberMesh(i), HIDDEN))),
+  ...[0, 1, 2, 3].map((look) => (st: State) => st.fx.warm(`wisp${look}`, () => powderSmokeMesh(look))),
+  (st: State) => st.fx.warm('splash', splashMesh),
+];
+const making = new Turn(2);
+
 export default defineSystem<State>({
   id: 'lights.fighting.hulk',
   order: 44,
   create: (ctx) => ({
-    stage: ctx.stage, fx: new Fx(ctx.stage), back: [], hulls: [null, null, null], list: 0, named: null, was: null, lastAt: undefined, tookAt: undefined, lostAt: undefined, sinking: null, timber: null, planks: [],
+    stage: ctx.stage, fx: new Fx(ctx.stage), back: [], hulls: [null, null, null], list: 0, named: null, was: null, lastAt: undefined, tookAt: undefined, lostAt: undefined, sinking: null, timber: null, planks: [], made: 0,
     wisp: 0, time: 0, n: 0, m: new Array<number>(16).fill(0),
   }),
   update(st, dt, signals) {
@@ -241,11 +253,10 @@ export default defineSystem<State>({
     if (st.lostAt === undefined) st.lostAt = h.lost?.at ?? null;
     // As she is first drawn, all she will need is made ready: her holed hulls, her timber, her wisps and the
     // splash of her going down (a drawing's first use costs a long frame; not at the hit, not at the sinking).
-    if ((h.at || h.timber) && !st.planks.length) {
-      for (let k = 0; k < 3; k++) st.hulls[k] ??= st.stage.spawnMesh(hulkMesh(k), HIDDEN);
-      TIMBERS.forEach((_, i) => (st.planks[i] = st.stage.spawnMesh(timberMesh(i), HIDDEN)));
-      for (let look = 0; look < 4; look++) st.fx.warm(`wisp${look}`, () => powderSmokeMesh(look));
-      st.fx.warm('splash', splashMesh);
+    // (Platform 33) A piece or two a frame: all of it in the frame she takes the helm in was 7 ms of it.
+    if ((h.at || h.timber) && st.made < MAKES.length) {
+      making.begin();
+      while (st.made < MAKES.length && making.room()) MAKES[st.made++]!(st);
     }
     const voyage = seaOf(st.stage)?.voyage;
     const boat = hullOf(st.stage);

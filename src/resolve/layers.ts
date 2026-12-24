@@ -91,6 +91,9 @@ export function eachColumn(kinds: ReadonlyMap<CellKey, unknown>, fn: (column: nu
   }
 }
 
+/** The columns a district's own map has something in, worked out once and kept with it (one of `partsOfMap`'s parts, which never change). */
+export const columnsOfPart = (part: ReadonlyMap<CellKey, unknown>): Int32Array => lowOf(part, SIZE_Y);
+
 /** Tiles of 2⁴ columns a side. */
 const TILE = 4;
 const NONE: readonly number[] = [];

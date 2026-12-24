@@ -3,11 +3,11 @@
 // in them over water; a house on land leaves both alone, and on Empire's one world working the lane out
 // again cost 12 ms in the frame after every house. Pure but for its one-entry memory.
 
-import { SIZE_X } from '@/core/grid';
+import { SIZE_X, type CellKey } from '@/core/grid';
 import { hyp } from '@/core/hyp';
 import { BOATS } from '@/style/boats';
 import type { Facts } from '@/resolve/facts/api';
-import { eachColumn } from '@/resolve/layers';
+import { columnsOfPart, eachColumn, partsOfMap } from '@/resolve/layers';
 import { laneSteps, seaLane, type SeaLane } from '@/rules/life/sea-lanes.fact';
 import { moreToRead } from '../seen';
 
@@ -21,13 +21,34 @@ let last: { terrain: object; water: readonly number[]; lane: SeaLane; at: number
 export const BIG_LANE_STALE_MS = 10_000;
 const BIG = 512;
 
+/**
+ * (Platform 33) A district's columns over water that hold a block, on this land: a district never changes, so it is asked
+ * once. (Every ten seconds all of them were gone through again, and those that had come in meanwhile read whole, in one
+ * frame: 4 to 7 ms of it.)
+ */
+const overWater = new WeakMap<object, { terrain: object; columns: readonly number[] }>();
+const known = (part: object, f: Facts): readonly number[] | undefined => {
+  const had = overWater.get(part);
+  return had?.terrain === f.terrain ? had.columns : undefined;
+};
+function overWaterOf(part: ReadonlyMap<CellKey, unknown>, f: Facts): readonly number[] {
+  const had = known(part, f);
+  if (had) return had;
+  const h = f.terrain.height, columns: number[] = [];
+  for (const i of columnsOfPart(part)) if (!(h[i]! > 0)) columns.push(i);
+  overWater.set(part, { terrain: f.terrain, columns });
+  return columns;
+}
+
 /** The columns over water that hold a block, ascending (none in most towns). */
 function waterBlocks(f: Facts): readonly number[] {
-  const h = f.terrain.height;
-  const out: number[] = [];
-  eachColumn(f.kinds, (i) => {
-    if (!(h[i]! > 0)) out.push(i);
-  });
+  const h = f.terrain.height, parts = partsOfMap(f.kinds), out: number[] = [];
+  // (A town that is no joined world: one map, another after every edit.)
+  if (parts.length === 1 && parts[0] === f.kinds) {
+    eachColumn(f.kinds, (i) => {
+      if (!(h[i]! > 0)) out.push(i);
+    });
+  } else for (const part of parts) for (const i of overWaterOf(part, f)) out.push(i);
   return out.sort((a, b) => a - b);
 }
 /**
@@ -79,6 +100,12 @@ export function laneReady(f: Facts): boolean {
     coming = null;
     const now = performance.now();
     if (now - last.at < BIG_LANE_STALE_MS) return true;
+    // The districts that came in since, a few a frame (one at the least: however slow the machine, it gets there).
+    const parts = partsOfMap(f.kinds), fresh = parts.length > 1 ? parts.filter((part) => !known(part, f)) : [];
+    for (let k = 0; k < fresh.length; k++) {
+      if (k > 0 && !moreToRead()) return false;
+      overWaterOf(fresh[k]!, f);
+    }
     const water = waterBlocks(f);
     if (same(last.water, water) || standsClear(last.lane, last.water, water)) {
       last = { ...last, water, at: now };
