@@ -101,7 +101,6 @@ export const HERS = {
   cogs: { name: 'two cogs', ships: ['cog', 'cog'], up: L(1) },
   frigate: { name: 'a frigate and two cogs', ships: ['frigate', 'cog', 'cog'], up: L(1) },
   three: { name: 'a galleon and two frigates', ships: ['galleon', 'frigate', 'frigate'], up: L(2) },
-  led: { name: 'a frigate leading a galleon and a frigate', ships: ['frigate', 'galleon', 'frigate'], up: L(2) },
   five: { name: 'a galleon and four frigates, fitted', ships: ['galleon', 'frigate', 'frigate', 'frigate', 'frigate'], up: L(3), gear: ['heavy', 'plating', 'copper'] },
 } satisfies Record<string, Hers>;
 export type HersId = keyof typeof HERS;
@@ -113,6 +112,6 @@ export const AGAINST: Record<FightId, readonly [HersId, HersId, HersId]> = {
   sloop: ['boat', 'cogs', 'frigate'],
   pair: ['boat', 'frigate', 'three'],
   far: ['cogs', 'three', 'five'],
-  court: ['frigate', process.env.LED ? 'led' : 'three', 'five'],
+  court: ['frigate', 'three', 'five'],
   iron: ['three', 'five', 'five'],
 };
