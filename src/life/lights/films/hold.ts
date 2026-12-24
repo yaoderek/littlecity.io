@@ -34,3 +34,11 @@ export function setCrewActs(on: boolean): void {
 }
 /** The lamp of the ship in a film seen again (columns, as a cog's). */
 export const FILM_LAMP = 80;
+
+let laid = false;
+/** A film's set is laid: from the closed paper before its first shot to the closed paper after its last. What the page changes of
+ * how it draws for a film (src/app/main.ts) it changes at those two, unseen. */
+export const filmLaid = (): boolean => laid;
+export function setFilmLaid(on: boolean): void {
+  laid = on;
+}

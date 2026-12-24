@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import rules, { FILMS } from './films.rules';
 import { collectFilms, defineFilm } from './film';
+import { PAPER } from './films.show';
 import { FILM_LIST } from './index';
 import { eyeAt, pointOf, shotAt, type Shot } from './shots';
 
@@ -13,7 +14,7 @@ const SHOTS: readonly Shot[] = [
 describe('(Slice 06) the films', () => {
   it('are found by their names, each once, its name said and its still inside it', () => {
     const ids = FILM_LIST.map((f) => f.id);
-    for (const id of ['kraken', 'serpent', 'storm', 'storm-out', 'ironclad']) expect(ids).toContain(id);
+    for (const id of ['kraken', 'serpent', 'storm', 'storm-out', 'ironclad', 'raid']) expect(ids).toContain(id);
     // Every wonder on the chart has its first meeting.
     expect(ids.filter((id) => id.startsWith('wonder-')).length).toBe(11);
     expect(new Set(FILM_LIST.map((f) => f.id)).size).toBe(FILM_LIST.length);
@@ -22,6 +23,10 @@ describe('(Slice 06) the films', () => {
       expect(f.named === Infinity || f.named < f.seconds - 1.2, f.id).toBe(true);
       expect(f.still, f.id).toBeLessThan(f.seconds);
     }
+  });
+  it('the attack on her town: from the first dark of the paper to her hands again in under 7 seconds', () => {
+    const f = FILM_LIST.find((x) => x.id === 'raid')!;
+    expect(PAPER.close + 0.25 + f.seconds + PAPER.leave).toBeLessThan(7);
   });
   it('are 4 to 12 seconds long, and no two share a name', () => {
     const def = { id: 'x', name: () => 'X', seconds: 3, named: 1, still: 1, shots: () => SHOTS, open: () => ({ step() {}, close() {} }) };

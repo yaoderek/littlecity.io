@@ -1444,6 +1444,19 @@ function rememberLevel(level: number): void {
     // Storage full or refused: it finds its level again next time.
   }
 }
+/**
+ * (Slice 06) A film's eye stands closer to a whole city than hers ever does, and is over before the governor has seen enough:
+ * on a big screen drawn at its sharpest a film is drawn at the level such a screen starts at. The level it had, meanwhile.
+ */
+let beforeFilm: number | null = null;
+function drawForFilm(): void {
+  const on = governed && lightsRun !== null && L!.filmLaid();
+  if (on === (beforeFilm !== null)) return;
+  const was = beforeFilm ?? view.quality?.().level ?? 0;
+  beforeFilm = on ? was : null;
+  const to = on ? Math.max(was, startLevel(qualities, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight)) : was;
+  view.setQuality?.(to);
+}
 let lastPose = '';
 
 // ── the frame loop ───────────────────────────────────────────────────────
@@ -1493,7 +1506,9 @@ function frame(now: number): void {
   census('');
   syncJobs();
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
-  const settled = !lightsBoot || (loaderGoneAt > 0 && now - loaderGoneAt > GOVERNOR_GRACE_MS);
+  drawForFilm();
+  // (Slice 06: nor is anything judged by a film's frames.)
+  const settled = beforeFilm === null && (!lightsBoot || (loaderGoneAt > 0 && now - loaderGoneAt > GOVERNOR_GRACE_MS));
   const calm = lightsBoot !== null && calmNow(now);
   if (calm && settled && governed && !phoneEmpire && !qualities[firstLevel]?.rough && !isFilming()) view.makeAhead?.();
   if (pacer) {

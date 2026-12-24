@@ -16,7 +16,7 @@ import type { Attack, Attacker, AttackKind } from './town-attack.rules';
 import { HIDDEN } from './ships.draw';
 
 /** (src/render/shaders/surface.ts: a wash that hides no other, and a light in it.) */
-const FOG = -4, LAMP = -5;
+export const FOG = -4, LAMP = -5;
 const WHO = 'town-attack';
 /** How far the light goes down for each kind, and the seconds it takes to come and to lift. */
 export const DARK: Record<AttackKind, number> = { shelling: 0.22, night: 0.3, siege: 0.62 };
@@ -24,7 +24,7 @@ const COMES = 6, LIFTS = 5;
 /** Banks of fog round each ship, how thick; the lanterns of at most this many ships. */
 const BANKS = 7, THICK = 0.62, LAMPS = 5;
 
-function wash(color: string): MeshData {
+export function wash(color: string): MeshData {
   return cached(`town-attack:wash:${color}`, () => {
     const b = new MeshBuilder({ ink: 'attack-wash' });
     b.setPattern(MIST).setInk('wash').setColor(color);
@@ -88,6 +88,12 @@ export class Fogbank {
       h.setMatrix(place(s.x, Math.max(lantern(s), SEA_Y + r * 0.8), s.z, 0, r, r, r, this.m));
       h.setParams((wide ? 0.4 : 0.95) * this.fog, 0, LAMP, 0);
     });
+  }
+
+  /** Left out of the picture this frame (a film has fog of its own: ./acting.ts); the light stays as it was. */
+  hide(): void {
+    for (const h of this.banks) h.setMatrix(HIDDEN);
+    for (const h of this.lamps) h.setMatrix(HIDDEN);
   }
 
   release(): void {

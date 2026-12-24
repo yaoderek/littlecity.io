@@ -46,6 +46,7 @@ import { WRECK_SCALE } from '@/parts/lights/landfall';
 import { ARC } from '../blast/arc';
 import { readScale, ZoomedFx } from '../fleet/readable';
 import lines from './duel.lines';
+import { filmLaid } from '@/life/lights/films/hold';
 import duel, { type Duel, type DuelBall, type DuelFall, type DuelRing, type Told } from './duel.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -257,7 +258,8 @@ export function publishRings(rings: readonly DuelRing[]): void {
  * laid, and a ring sailing a length ahead of her reads as aimed at nothing.
  */
 function drawRings(st: State, d: Duel, her: { x: number; z: number } | null): void {
-  const rings = d.rings().slice(0, RING.rings);
+  // (Slice 06: a film shows the sea without them; the guns are held, and the rings there again after it.)
+  const rings = filmLaid() ? [] : d.rings().slice(0, RING.rings);
   publishRings(rings);
   const half = (RIG.bow - RIG.stern) / 2;
   for (let i = 0; i < Math.max(rings.length, st.rings.length); i++) {

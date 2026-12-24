@@ -37,6 +37,7 @@ import type { ShapePlan } from '@/resolve/plan';
 import duel from '../duel/duel.rules';
 import { FIGHT_OVER } from '../duel/duel.show';
 import lines from './fleet.lines';
+import { filmLaid } from '@/life/lights/films/hold';
 import { ARC } from '../blast/arc';
 import { PierHelms } from './pier-helm';
 import fleet, { type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView } from './fleet.rules';
@@ -225,9 +226,11 @@ function markHers(st: State, empire: Town, f: Fleet): void {
 /** (Fighting 27) A Harpooner's winch and its rope can be hit, but the ring lies under the ship they are of. */
 const PARTS = /^harpooners-.*-(winch|rope\d)$/;
 
+const NO_MARKS: ReturnType<Fleet['inReach']> = [];
 /** A red ring under every foe in reach of a ship of hers; a bright one, breathing, under hers. */
 function drawReach(st: State, empire: Town, f: Fleet): void {
-  const near = f.inReach();
+  // (A film shows the sea without the marks of a fight on it.)
+  const near = filmLaid() ? NO_MARKS : f.inReach();
   const longOf = new Map((contentOf(empire, gun)?.foes() ?? []).map((x) => [x.id, x.long ?? 3]));
   let ri = 0, hers = false;
   for (const r of near) {

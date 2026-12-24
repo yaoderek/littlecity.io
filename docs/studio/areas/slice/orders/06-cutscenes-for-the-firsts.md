@@ -71,5 +71,26 @@ reads as none seen. Not run: the full suite, and `every-scene` with the new scen
 `fighting/serpent/serpent.{rules,show}.ts`, `fighting/foes/iron-fleet/iron-fleet.show.ts`, `fighting/wonder-fights/colossus/colossus.show.ts`,
 `fighting/wonder-fights/floating-isles/floating-isles-fight.show.ts`; a new `acting.ts` beside each thing a film moves.
 
-**Not done.** The Iron City's film at 60. The raid's film. `lights/main` has moved on since I merged it (at 82ea3f481): merging now conflicts in
-`duel.rules.ts` and `almanac.ts`.
+### The three follow-ups (2026-12-24)
+
+**The raid's film** (`film-raid`, and by night at the helm `film-raid-night`), 5.9 s; 6.8 s from the paper closing to her hands. Prows come out of a
+mist bank, drums; the shore of her own town, its people turn and look, an alarm bell on a frame is rung; over their heads, what is coming. It shows the
+attack's own ships (three brigs, black sloops with red lanterns by night). It plays as they are first seen, in the town or at a helm within 45 columns of
+it, only with 5 s or more of their coming left; while she is farther off or in another job it waits, and if they come in first it is the next attack's.
+Measured: 11.4 s left before the film and 11.4 s after it, nothing fired, nothing broken. Not seen in play: a siege as the first attack.
+
+**The Iron City at 60.** The 19.7 ms was measured with the picture held at its sharpest (5120x2880 drawn), as scripts hold it. A player's 2560x1440
+screen starts a level lower, and there the film ran at 16.7 ms already. But the game climbs to the sharpest on calm water, so a film met then would
+have been slow: while a film's set is laid, a big screen is now drawn at the level it starts at, changed and changed back behind the paper.
+Entered at the sharpest: median 16.7 ms, 7 of 651 frames over 25 ms (it was 19.6, and 20 of 562). Colossus 1 of 721, raid 0 of 355. The city's film still
+has a few late frames.
+
+**Boats and gifts.** A film was begun under way at the helm of all ten boats, the bell, isle and living ships and the galleon with the fist, twice each:
+place, heading, speed, helm, gold, ships and everything the rules keep were the same before and after. The submersible, dived, is shown surfaced with her
+crew on deck and is as deep after it, her air as it was. No film begins while a wonder gives its gift. Rings of a fight no longer lie on the water in a film.
+
+**Mended on the way.** At the helm by night near the town, orange smudges stood on the screen: the doors' light, laid for the town's view (`firelight.ts`).
+
+**Checks.** Types and lint clean; 371 tests round what changed pass; Free digest unchanged; four starts, no page errors. Not run: the full suite, `every-scene`.
+**Shared files.** `src/app/{main,lights-main}.ts`, `src/ui/lights/firelight.ts`, `sea/boatyard/submersible/dive.show.ts`, `fighting/{duel/duel,fleet/fleet}.show.ts`,
+`fighting/town-attack/{town-attack.show,fogbank}.ts`, `fighting/town-attack/acting.ts` (new).
