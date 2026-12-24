@@ -47,7 +47,7 @@ import { DOCK_GOLD } from '@/empire/lights/tuning';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { fellableTrees, fellingOn } from '@/life/lights/work/fell.system';
 import { PART_PIECE } from './half-hour';
-import { nextPart, planYard, type YardPart, type YardPlan } from './yard-plan';
+import { nextPart, PART_OF, planYard, type YardPart, type YardPlan } from './yard-plan';
 import { BREAD_PARTS, BREAD_PIECE, colsOf, nextBreadPart, planBread, type BreadPart, type BreadPlan } from './bread-plan';
 import breadRules from '@/life/lights/home/bread/bread.rules';
 import { townStep } from '@/life/lights/towns/town-step';
@@ -382,13 +382,13 @@ export function createGuide(o: {
     let n = 0;
     for (const c of cols) {
       if (PART_PIECE[part] === 'dock') n += (o.game.world.blocks.get(key(c.x, 0, c.z)) as { kind?: string } | undefined)?.kind === 'dock' ? 1 : 0;
-      else for (let k = 0; k < (part === 'loft' ? 2 : 1); k++) n += (o.game.world.blocks.get(key(c.x, y + k, c.z)) as { kind?: string } | undefined)?.kind === 'house' ? 1 : 0;
+      else for (let k = 0; k < PART_OF[part].storeys; k++) n += (o.game.world.blocks.get(key(c.x, y + k, c.z)) as { kind?: string } | undefined)?.kind === 'house' ? 1 : 0;
     }
     return n;
   };
-  const partNeeds = (part: YardPart, cols: readonly P2[]): number => cols.length * (part === 'loft' ? 2 : 1);
+  const partNeeds = (part: YardPart, cols: readonly P2[]): number => cols.length * PART_OF[part].storeys;
   /** (Sea 28) The pieces each part takes whole: what `begun` is read against. */
-  const PART_COLS: Readonly<Record<YardPart, number>> = { slip: 4, shed: 4, long: 8, quay: 8, loft: 4 };
+  const PART_COLS: Readonly<Record<YardPart, number>> = { slip: 4, shed: 4, long: 8, quay: 8, loft: 4, works: 4 };
   /** (Sea 28) Her yards of pieces last looked at (keys), and when one of them was last taken up (ms). */
   let yardKeys: string[] | null = null, goneAt = -Infinity;
   const yardNow = (e: Empire): Facts['yard'] => {
@@ -405,7 +405,7 @@ export function createGuide(o: {
       if (!g) return { part: null, short: 0, tier };
       if (g.cramped || !g.cols.length) return { part: g.part, short: 0, left: 0, tier, cramped: !!g.cramped };
       const none = { cols: [], y: 0 };
-      yardPlan = { parts: { slip: none, shed: none, long: none, quay: none, loft: none, [g.part]: { cols: [...g.cols], y: g.y } }, dx: 0, dz: 0 };
+      yardPlan = { parts: { slip: none, shed: none, long: none, quay: none, loft: none, works: none, [g.part]: { cols: [...g.cols], y: g.y } }, dx: 0, dz: 0 };
       growing = true;
       const built = yardBuilt(g.part, g.cols, g.y);
       const left = partNeeds(g.part, g.cols) - built;
@@ -646,6 +646,8 @@ export function createGuide(o: {
       gun: !!visible('[data-ui="gun-bubble"]'),
       yards: e.yards().length,
       ships: ships.length,
+      ironclad: ships.some((s) => s.kind === 'ironclad'),
+      ironcladGold: e.yards()[0]?.offers.find((x) => x.kind === 'ironclad')?.price,
       afloat: ships.filter((s) => s.state !== 'building').length,
       houses: housesNow(),
       discoveries: shapes(e) + made,
@@ -1166,11 +1168,14 @@ export function createGuide(o: {
         let i = 0;
         for (const c of yp.cols) {
           if (i >= partSquares.length) break;
-          if (o.game.world.blocks.has(key(c.x, dockish ? 0 : yp.y, c.z)) && !(part === 'loft' && !o.game.world.blocks.has(key(c.x, yp.y + 1, c.z)))) continue;
-          const lift = part === 'loft' && o.game.world.blocks.has(key(c.x, yp.y, c.z)) ? CELL_H : 0;
+          // (Its square lies on what stands of it: a house's next storey.)
+          let up = 0;
+          while (up < PART_OF[part].storeys && o.game.world.blocks.has(key(c.x, (dockish ? 0 : yp.y) + up, c.z))) up++;
+          if (up >= PART_OF[part].storeys) continue;
+          const lift = up * CELL_H;
           attr(partSquares[i]!, 'points', corners({ x: c.x, z: c.z, y: top + lift }));
           attr(partSquares[i]!, 'data-square', 'part');
-          marks.push({ x: c.x, z: c.z, top: top + lift, cell: key(c.x, dockish ? 0 : yp.y + (lift > 0 ? 1 : 0), c.z), piece: PART_PIECE[part], yard: true });
+          marks.push({ x: c.x, z: c.z, top: top + lift, cell: key(c.x, dockish ? 0 : yp.y + up, c.z), piece: PART_PIECE[part], yard: true });
           partSquares[i]!.style.display = '';
           i++;
         }
@@ -1319,7 +1324,7 @@ export function createGuide(o: {
       const part = now?.yard?.part;
       if (at === null || !part || !yardPlan || !marks.some((m) => m.yard && m.cell === at)) return null;
       const yp = yardPlan.parts[part];
-      const storeys = part === 'loft' ? 2 : 1;
+      const storeys = PART_OF[part].storeys;
       const out: CellKey[] = [];
       for (let k = 0; k < storeys; k++)
         for (const c of yp.cols) {

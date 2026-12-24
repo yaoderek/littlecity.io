@@ -4,14 +4,14 @@
 //   `writhe`  standing: each piece bends a little more than the one under it (its lean, a bend, the tip's curl), and
 //             two waves run up it, one in its own plane and one across, so it never stands still: it coils and
 //             uncoils, sways with its length out of step, rises and sinks.
-//   `lay`     lying along the water from its foot the way it struck: a hump out of the sea, then flat on it, the tip
-//             turned up, still writhing.
 //   `wrap`    reaching out over the water to a ship and coiled round it, the last of its length a tightening spiral.
 //   `blend`   one pose eased into another.
-// The drawing (./kraken.show.ts) lays its pieces between the joints.
+// (Fighting 28) These are where an arm WANTS to be: its chain (./limb.ts) goes there with weight, and its skin is laid along that.
+
+import { LIMB } from './limb';
 
 /** Joints from foot to tip, a standing arm's length (world units) and the radius at its foot. */
-export const ARM = { joints: 16, length: 6.0, r: 0.52, tip: 0.05 } as const;
+export const ARM = LIMB;
 
 /** A spine: ARM.joints + 1 points. */
 export type Spine = Float64Array;
@@ -95,30 +95,6 @@ export function writhe(out: Spine, x: number, y: number, z: number, yaw: number,
 }
 
 /**
- * Lying along the water from its foot (x, z) the way `dir` for `span` of its `len` (the rest coiled up at its tip): a
- * hump `hump` high near its foot, its body `y` over the sea, its tip turned up `tip`; a ripple `ripple` high runs
- * along it at time `t`, and it bows `bow` across (radians: a sweep's whip).
- */
-export function lay(out: Spine, x: number, z: number, sea: number, dir: number, span: number, hump: number, y: number, tip: number, ripple: number, t: number, bow = 0): void {
-  const n = ARM.joints;
-  const fx = Math.sin(dir), fz = Math.cos(dir);
-  const sx = fz, sz = -fx;
-  for (let i = 0; i <= n; i++) {
-    const u = i / n;
-    const h = hump * Math.exp(-(((u - 0.18) / 0.16) ** 2));
-    const up = u > 0.78 ? tip * ((u - 0.78) / 0.22) ** 2 : 0;
-    const rip = ripple * Math.sin(u * 9 - t * 6) * Math.min(1, u * 3);
-    // (Its foot comes up out of the sea, then it lies.)
-    const rise = -0.55 * (1 - Math.min(1, u * 6));
-    const across = bow * span * u * u * (1 - u) * 1.6;
-    const j = i * 3;
-    out[j] = x + fx * span * u + sx * across;
-    out[j + 1] = sea + y + rise + h + up + rip;
-    out[j + 2] = z + fz * span * u + sz * across;
-  }
-}
-
-/**
  * Reaching from its foot (x, z) over the water to a ship at (sx, sz), her bow `heading` degrees (the boat's: (−sin,
  * −cos)), `long` by `beam`, and wrapped round her: an arch out of the sea and down onto her near rail, then the rest of
  * its length in coils over her deck and down her far side, along her middle, drawn tight by `squeeze` (0 to 1).
@@ -157,23 +133,9 @@ export function wrap(out: Spine, x: number, z: number, sea: number, sx: number, 
   }
 }
 
-/** Lays every joint past the `from`th that is under `y` on it (an arm lying along the water). */
-export function floor(out: Spine, y: number, from = 2): void {
-  for (let i = from * 3 + 1; i < out.length; i += 3) if (out[i]! < y) out[i] = y;
-}
-
 /** `out` = `a` eased toward `b` by `k` (0: a, 1: b). */
 export function blend(out: Spine, a: Spine, b: Spine, k: number): void {
   for (let i = 0; i < out.length; i++) out[i] = a[i]! + (b[i]! - a[i]!) * k;
-}
-
-/** Moves a whole spine by (dx, dy, dz). */
-export function shift(out: Spine, dx: number, dy: number, dz: number): void {
-  for (let i = 0; i < out.length; i += 3) {
-    out[i] = out[i]! + dx;
-    out[i + 1] = out[i + 1]! + dy;
-    out[i + 2] = out[i + 2]! + dz;
-  }
 }
 
 /**

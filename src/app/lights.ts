@@ -41,7 +41,7 @@ import { createEmpire, type Empire } from '@/ui/lights/api';
 // Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
 import '@/life/lights/towns/grow';
 import { nearKeep } from './near-keep';
-import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, keptNear, LANDING, nearKeyOf, shapeOf, type NearKeep, type Shape, type WorldPlan } from '@/world/big/empire-world';
+import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, keptNear, LANDING, landOf, nearKeyOf, shapeOf, type NearKeep, type Shape, type WorldPlan } from '@/world/big/empire-world';
 import { nearSoon } from './near-soon';
 import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
@@ -153,6 +153,18 @@ function newSeedOf(params: URLSearchParams, now: number): number | null {
 }
 
 /**
+ * (World 17) The chart's geography begun in its worker as early as can be: a new Empire's land at once; a kept one's as
+ * soon as its record says which land it was begun on (only a head start: the boot reads the record itself, and waits for
+ * the land that Empire needs).
+ */
+async function geographyEarly(fresh: boolean, open: () => Promise<Shelf | null>, save: string): Promise<void> {
+  const rec = fresh ? null : await open().then((s) => s?.get(save)).catch(() => null);
+  const landing = rec ? shapeOf((rec as { state?: { landing?: unknown } }).state?.landing) : LANDING;
+  // (4 to 6 are put aside for a new Empire: see `bootOf`.)
+  if (landing >= 4) await geographySoon(landOf(landing >= 7 ? landing : LANDING));
+}
+
+/**
  * (Platform 31, Derek's notes M2) Begun by the page as soon as the Empire's code is here, before the language and the
  * rest are loaded: the chart's geography and a new Empire's near sea are made in workers from then on (a copy kept from
  * an earlier visit is read instead). `bootLights` with the same address and clock takes what was begun.
@@ -161,7 +173,7 @@ export function startLights(params: URLSearchParams, now: number): void {
   const asked = params.get('empire');
   if (asked === null || begun) return;
   const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
-  void geographySoon();
+  void geographyEarly(asked === 'new' || ready, () => openShelf(), ID);
   // (Platform 33) The page's sound too: made later it froze one frame of play (src/life/sound/context.ts).
   if (soundOn()) void warmAudioAside();
   const keep = ready ? null : nearKeep();
@@ -192,8 +204,8 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   if (asked === null) return null;
   // (Platform 17) The chart's geography, the same on every seed, is made in a worker while the near sea is made here.
   const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
-  const geo = geographySoon();
   const was = begun && begun.params === params.toString() && begun.now === now ? begun : null;
+  if (!was) void geographyEarly(asked === 'new' || ready, open, save);
   // (Platform 17b) The near sea as this build made it last time for this seed, if the page kept it (./near-keep.ts).
   const keep = was ? was.keep : ready ? null : nearKeep();
   // (Platform 31, Derek's notes M2) A new Empire's near sea is made in a worker (begun by startLights, or from here on),
@@ -205,19 +217,19 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()]);
   const say: string[] = [];
   const made = (seed: number, landing: Shape): ReturnType<typeof generateEmpireWorldSoon> =>
-    generateEmpireWorldSoon(seed, { landing }, geo, keep ?? undefined, seed === newSeedNow && landing === LANDING && early ? early : () => nearSoon(seed, { landing }));
+    generateEmpireWorldSoon(seed, { landing }, landing >= 4 ? geographySoon(landOf(landing)) : Promise.resolve(), keep ?? undefined, seed === newSeedNow && landing === LANDING && early ? early : () => nearSoon(seed, { landing }));
   const fresh = async (seed: number, keeps: boolean, shelf: Shelf | null): Promise<LightsBoot> => {
     // (Home 04: a new empire lands as landings are shaped now; the save keeps the number, and is opened with it below.)
     const g = await made(seed, LANDING);
     // (World 06) The outer sea it was laid on, as a number: a kept Empire whose number is not today's is laid anew round her.
-    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: { landing: LANDING, outer: outerHash() }, say, keeps, shelf, fresh: true };
+    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: { landing: LANDING, outer: outerHash(LANDING) }, say, keeps, shelf, fresh: true };
   };
   // Prepared scenes (dev only, marked; src/app/lights-ready.ts, loaded only here): `?empire=new&ready=<scene>`
   // opens a throwaway already set up at a mechanic; `?empire=scenes` lists them. (`ready=opening` and
   // `ready=landfall` are scene files on the landing a new Empire gets: src/life/lights/opening/*.scene.ts.)
   // (A prepared scene makes its world in one go: the geography made meanwhile is waited for, as the content was.)
   if (ready) {
-    await geo;
+    await geographySoon(landOf(LANDING));
     return (await import('./lights-ready')).readyBoot(params, now, say);
   }
   if (asked === 'new') {
@@ -263,7 +275,7 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
     return { ...(await fresh(newSeed(), true, shelf)), save };
   }
   // (Home 04: a save made before it has no `state.landing`, and its landing is shaped as it always was;
-  // Platform 06: 2 and 3 as they were saved, anything else as 1.)
+  // Platform 06: as they were saved, anything else as 1.)
   const shape = shapeOf(read.state.landing);
   // (World 15) A save of landing 4 to 6 lies on the chart as it was before its blocks were rearranged round a near sea
   // in the middle: its town would stand in another region's water. It is put aside untouched, as one that cannot be
@@ -277,10 +289,10 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   // (World 06) A save made on the chart before its outer sea last changed is laid anew round her
   // (src/world/big/relay.ts): her town, her ground, her ships and what she lit and took all kept.
   let { world, seen, state, ground } = read;
-  if (shape >= 7 && state.outer !== outerHash()) {
+  if (shape >= 7 && state.outer !== outerHash(shape)) {
     ({ world, seen, state, ground } = relayRecord(read, g, shape));
     state.landing = shape;
-    state.outer = outerHash();
+    state.outer = outerHash(shape);
   }
   applyGround(g.terrain, ground);
   // (Home 30) What was bought at a tag and drawn is a piece now: it is set down where it stood.

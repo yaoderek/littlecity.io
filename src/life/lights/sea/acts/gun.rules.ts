@@ -48,7 +48,7 @@ import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/li
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
-import { broadside, reloadOf, SHIP_WAR } from '@/empire/lights/tuning';
+import { broadside, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
@@ -98,7 +98,7 @@ export const own = FOE_HULL * Math.SQRT2;
 /** Half her hull (columns): reach is measured from her bow, her middle or her stern (as ./act.ts does). */
 const HALF = 1.5;
 
-export type CraftKind = 'first' | 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'dinghy';
+export type CraftKind = 'first' | 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | 'dinghy';
 
 /** Where she is and what she is, as the act tells it at the helm. */
 export interface GunHer {
@@ -275,7 +275,7 @@ export default defineRules<GunBag, Gun>({
     const kindOf = (name: string): GunKind | undefined => GUNS.find((g) => g.name === name);
     const asCraft = (c?: GunHer['craft'] | null): GunHer['craft'] => ({ kind: c?.kind ?? 'first', ship: c?.ship ?? null });
     /** (Sea 29) Columns her equipment adds to every weapon's reach (long guns) and the Babel Spire's light, and what her shot does on a hit. */
-    const moreOf = (craft: GunHer['craft']): number => reachMore(s.content.shop, craftUpKey(craft)) + (powerOf(s, 'range') ?? 0);
+    const moreOf = (craft: GunHer['craft']): number => reachMore(s.content.shop, craftUpKey(craft)) + (powerOf(s, 'range') ?? 0) + furtherOf(craft.kind);
     const fxOf = (craft: GunHer['craft']): ShotFx | null => {
       const key = craftUpKey(craft);
       const share = hitShare(s.content.shop, key) * (powerOf(s, 'shot') ?? 1), shot = shotFxOf(s.content.shop, key);

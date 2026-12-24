@@ -7,13 +7,14 @@
 //   which      the yard's own pieces as boxes in the world (each Dock of the slip and the quay, the small house, the tall
 //              house; over the slip, room for the hull on it): a ray that meets one of them is on the yard. Nothing else
 //              is: a piece put down beside the yard goes down as before.
-//   the click  opens the yard's card, whatever is in hand (the town's taps, ../taps.ts `always`). The one exception is a
-//              click on a pale square of the yard's next part: that builds the part (the target misses there).
+//   the click  opens the yard's card with an empty hand (the town's taps, ../taps.ts `card`). (Home 30) With a Dock or a
+//              House in hand it builds onto the yard (src/ui/lights/onto-yard.ts), on a pale square the whole part.
 //   the look   in the builder's view, the whole yard glows as a ship of hers does under the pointer (the same warm
 //              light, ../fighting/fleet/pier-helm.css), the pointer is a hand, and a small "Shipyard" tag stands over it.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import type { Yard } from '@/empire/lights-api';
+import { PART_OF, type PieceKind } from '@/empire/lights/sea/yard';
 import { t } from '@/i18n';
 import type { V3 } from '../taps';
 import { outline, type Pt } from '../sea/tag-spots';
@@ -36,7 +37,7 @@ export const SLIP_ROOM = 2.2;
 const ROOF = 0.75;
 
 /** (Home 30: Houses built on in a shape of her own stand on the land, so do they.) */
-const isHouse = (p: { kind: string; y: number }): boolean => p.kind === 'shed' || p.kind === 'loft' || (p.kind === 'more' && p.y > 0);
+const isHouse = (p: { kind: PieceKind; y: number }): boolean => (p.kind === 'more' ? p.y > 0 : PART_OF[p.kind].piece === 'house');
 
 /** The yard's pieces as boxes in the world (empty: a yard drawn as the base game's, not of pieces). */
 export function yardBoxes(y: Pick<Yard, 'pieces'>): Box3[] {
@@ -44,8 +45,8 @@ export function yardBoxes(y: Pick<Yard, 'pieces'>): Box3[] {
   for (const p of y.pieces ?? []) {
     const house = isHouse(p);
     const y0 = house ? p.y * CELL_H : 0;
-    const y1 = house ? (p.y + (p.kind === 'more' ? p.n : p.kind === 'loft' ? 2 : 1)) * CELL_H + ROOF : p.kind === 'slip' ? SEA_Y + SLIP_ROOM : CELL_H;
-    for (const c of p.cols) out.push({ x0: c.x, y0, z0: c.z, x1: c.x + 1, y1, z1: c.z + 1 });
+    const y1 = house ? (p.y + (p.kind === 'more' ? p.n : PART_OF[p.kind].storeys)) * CELL_H + ROOF : p.kind === 'slip' ? SEA_Y + SLIP_ROOM : CELL_H;
+    p.cols.forEach((c, i) => out.push({ x0: c.x, y0, z0: c.z, x1: c.x + 1, y1: house && p.tops ? p.tops[i]! * CELL_H + ROOF : y1, z1: c.z + 1 }));
   }
   return out;
 }
@@ -75,7 +76,7 @@ export function rayBox(o: V3, d: V3, b: Box3): number | null {
 export function onNextPart(y: Pick<Yard, 'grow'>, o: V3, d: V3): boolean {
   const g = y.grow;
   if (!g || !g.cols.length || !(d.y < -1e-6)) return false;
-  const top = g.part === 'shed' || g.part === 'loft' ? g.y * CELL_H : SEA_Y;
+  const top = PART_OF[g.part].piece === 'house' ? g.y * CELL_H : SEA_Y;
   const k = (top - o.y) / d.y;
   if (!(k > 0)) return false;
   const x = o.x + d.x * k, z = o.z + d.z * k;

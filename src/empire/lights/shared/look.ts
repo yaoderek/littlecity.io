@@ -256,7 +256,9 @@ export function installLook(ctx: Ctx): void {
     if (ctx.isWater) {
       const water = ctx.isWater, ground = ctx.ground;
       const yards: SeenYard[] = [];
-      const of = [own, water, ground, [...oldYard].join()];
+      // (Sea 40) Once the Iron City is hers, her yard grows by its iron works too.
+      const works = ctx.lighthouseLit('wonder-iron-city');
+      const of = [own, water, ground, [...oldYard].join(), works];
       if (!yardsSeen || yardsSeen.kept !== s.sea.yards || of.some((x, i) => x !== yardsSeen!.of[i])) {
         const was = s.sea.yards;
         const seen = seeYards(was, { blocks: w.blocks, docks: pieces.docks, bases: pieces.bases, built: builtColumns(w) }, {
@@ -265,6 +267,7 @@ export function installLook(ctx: Ctx): void {
           mine: own.mine,
           may: (x, z) => !mask || mask.clear(x, z),
           taken: oldYard,
+          works,
         });
         s.sea.yards = seen.kept;
         // (Kept for the next look only when reading them again would read the same: a yard learns its parts as it is read.)

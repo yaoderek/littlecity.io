@@ -55,6 +55,9 @@ declare module '@/core/vocab' {
     'frigate': true;
     'frigate.look': number;
     'frigate.lost': number; // (Fighting 15) masts shot away, a bitmask: fore 1, main 2, mizzen 4 (the Grey Court's)
+    // (Sea 40) Empire's yard only: her own ironclad, steam and sail, once the Iron City is hers.
+    'ironclad': true;
+    'ironclad.look': number;
     // A sail, or the yard it is furled on. Frame: the middle of its yard, on the mast's fore side.
     'ship-sail': true;
     'ship-sail/cloth': true; //  the cloth, hanging from the yard (scaled down to furl it)
@@ -62,6 +65,7 @@ declare module '@/core/vocab' {
     'ship-sail.ship': number; // ShipKind index (rig.ts)
     'ship-sail.sail': number; // which sail of that ship's rig
     'ship-sail.look': number;
+    'ship-sail.canvas': number; // (Sea 42) a treasure's cloth: 1 the stripes, 2 the ghost's (empire/canvas.ts)
     'ship-sail.side': number; // fore-and-aft sails: which way the belly is built (1 or −1)
     // A pennant or ensign, turned downwind by the system. Frame: where it is bent on, +Z the fly.
     'ship-flag': true;

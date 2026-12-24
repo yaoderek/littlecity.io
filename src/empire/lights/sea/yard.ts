@@ -12,6 +12,8 @@
 //   3 long slip    the slip run out to six                                               8 Docks   the pathfinder, upgrades 3
 //   4 quay         Docks two wide and four along the shore beside the slip's head        8 Docks   the frigate
 //   5 sail loft    a House of two storeys, 2 × 2, behind the quay beside the shed        8 Houses  the galleon
+//   6 iron works   a House of three storeys, 2 × 2, behind the quay beside the loft      12 Houses the ironclad
+//                  (Sea 40: asked for, and read, only once the Iron City is hers, `YardSight.works`)
 //
 //   slip         a dock two wide running straight out from the shore, its land end against the shore, open water
 //                past its end. Six or more long (the long slip): land or dock beside it only at its first two rows
@@ -31,7 +33,7 @@ import { below, type CellKey, columnIndex, inColumnBounds, key, keyX, keyY, keyZ
 import type { Block, World } from '@/core/world';
 
 /** `more` (Home 30): what she built onto it in a shape of her own, counted for a tier and drawn as it stands. */
-export type PieceKind = 'slip' | 'quay' | 'shed' | 'loft' | 'more';
+export type PieceKind = 'slip' | 'quay' | 'shed' | 'loft' | 'works' | 'more';
 
 /** The pieces' footprints (columns): across × along. The slip: `along` at the least, `long` for the long slip. */
 export const PIECE = {
@@ -39,13 +41,18 @@ export const PIECE = {
   quay: { across: 2, along: 4 },
   shed: { across: 2, along: 2, storeys: 1 },
   loft: { across: 2, along: 2, storeys: 2 },
+  works: { across: 2, along: 2, storeys: 3 },
 } as const;
 
 /** (Sea 24) What each tier adds, in order: tier n has the first n. */
-export type YardPart = 'slip' | 'shed' | 'long' | 'quay' | 'loft';
+export type YardPart = 'slip' | 'shed' | 'long' | 'quay' | 'loft' | 'works';
 export const YARD_PARTS: readonly YardPart[] = ['slip', 'shed', 'long', 'quay', 'loft'];
 /** The top tier: every part. */
 export const TOP_TIER = YARD_PARTS.length;
+/** (Sea 40) The tier past it, once the Iron City is hers: the iron works, where the ironclad is built. */
+export const WORKS_TIER = TOP_TIER + 1;
+/** (Sea 40) The parts a yard has to grow by: five, and the iron works once the Iron City is hers. */
+export const partsOf = (works: boolean): readonly YardPart[] => (works ? [...YARD_PARTS, 'works'] : YARD_PARTS);
 /** (Sea 24) The piece each part is built of, and its storeys. */
 export const PART_OF: Readonly<Record<YardPart, { piece: 'dock' | 'house'; storeys: number }>> = {
   slip: { piece: 'dock', storeys: 1 },
@@ -53,6 +60,7 @@ export const PART_OF: Readonly<Record<YardPart, { piece: 'dock' | 'house'; store
   long: { piece: 'dock', storeys: 1 },
   quay: { piece: 'dock', storeys: 1 },
   loft: { piece: 'house', storeys: 2 },
+  works: { piece: 'house', storeys: 3 },
 };
 
 export interface YardPiece {
@@ -66,6 +74,8 @@ export interface YardPiece {
   dz: number;
   /** Slip and quay: their length in columns. */
   n: number;
+  /** (Home 30) `more`: the level each of its columns' top is at, in the order of `cols`. */
+  tops?: readonly number[];
   /** Its corner: the slip's land end on its first column (the slip runs from (x, z) along (dx, dz), across (−dz, dx)). */
   x: number;
   z: number;
@@ -75,7 +85,7 @@ export interface PieceYard {
   key: string;
   /** The smallest cell of the slip's land end (y 0). */
   at: CellKey;
-  /** (Sea 24) Its tier, 1 to TOP_TIER: how many of YARD_PARTS stand, in order. */
+  /** (Sea 24) Its tier, 1 to TOP_TIER (Sea 40: or WORKS_TIER): how many of YARD_PARTS stand, in order. */
   tier: number;
   /** What the rules read as its slip: its tier (a ship needs SHIPS[kind].slip). */
   slip: number;
@@ -288,6 +298,7 @@ export function yardLayout(x: number, z: number, dx: number, dz: number, ax: num
     long: grid([2, 3, 4, 5], [0, 1]),
     quay: grid([0, 1], q),
     loft: grid([-1, -2], q.slice(0, 2)),
+    works: grid([-1, -2], q.slice(2, 4)),
   };
 }
 
@@ -360,7 +371,7 @@ export function onPieceSlip(p: YardPiece, across: number, u: number): { x: numbe
 
 /** A part grown onto a slip. */
 export type GrownPart = Exclude<YardPart, 'slip'>;
-const GROWN: readonly GrownPart[] = ['shed', 'long', 'quay', 'loft'];
+const GROWN: readonly GrownPart[] = ['shed', 'long', 'quay', 'loft', 'works'];
 
 /** (Sea 28) A shipyard as the save keeps it: its slip's frame, the side its quay goes, where its parts were found. */
 export interface KeptYard {
@@ -400,6 +411,8 @@ export interface YardSight {
   level(x: number, z: number): number;
   /** Her own pieces (new yards and their parts count only of these). */
   mine?(cells: readonly CellKey[]): boolean;
+  /** (Sea 40) The Iron City is hers: a yard whole but for it grows by the iron works. */
+  works?: boolean;
   /** She may build here (her light). */
   may?(x: number, z: number): boolean;
   /** Cells in another yard (an old save's), left to it. */
@@ -438,6 +451,7 @@ const SHAPE: Readonly<Record<GrownPart, { piece: 'dock' | 'house'; w: number; l:
   long: { piece: 'dock', w: 2, l: 4, storeys: 1 },
   quay: { piece: 'dock', w: 2, l: 4, storeys: 1 },
   loft: { piece: 'house', w: 2, l: 2, storeys: 2 },
+  works: { piece: 'house', w: 2, l: 2, storeys: 3 },
 };
 
 /** (Home 30) How far from its slip's head what is built onto a yard counts (columns): a street that begins at it is not all yard. */
@@ -497,6 +511,7 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
     /** House Blocks counted for a tier over what it took: they count for the next. */
     let over = 0;
     for (const part of GROWN) {
+      if (part === 'works' && !g.works) break;
       const s = SHAPE[part], need = s.l * s.w * s.storeys - (s.piece === 'house' ? over : 0);
       let found = place(k, part, cells);
       // (Eight Docks of their own beside a slip already part run out are counted with its rows, so none of hers is wasted.)
@@ -517,7 +532,7 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
           if (s.piece === 'house') over = sum - need;
           tier++;
           for (const c of took) cells.add(col(c.x, c.z));
-          if (took.length) pieces.push({ kind: 'more', cols: took.map(({ x, z }) => ({ x, z })), y: took[0]!.y, dx: 0, dz: 0, n: Math.max(...took.map((c) => c.n)), x: took[0]!.x, z: took[0]!.z });
+          if (took.length) pieces.push({ kind: 'more', cols: took.map(({ x, z }) => ({ x, z })), y: took[0]!.y, dx: 0, dz: 0, n: Math.max(...took.map((c) => c.n)), tops: took.map((c) => c.y + c.n), x: took[0]!.x, z: took[0]!.z });
           continue;
         }
       }
@@ -683,7 +698,7 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
     return opts.find(([ox, oz]) => ox === k.dx && oz === k.dz) ?? opts[0]!;
   };
   const pieceOf = (part: GrownPart, f: Found, k: KeptYard): YardPiece => {
-    if (part === 'shed' || part === 'loft') {
+    if (part === 'shed' || part === 'loft' || part === 'works') {
       const x = Math.min(...f.cols.map((c) => c.x)), z = Math.min(...f.cols.map((c) => c.z));
       return { kind: part, cols: f.cols, y: f.y, dx: 0, dz: 0, n: 2, x, z };
     }

@@ -1,0 +1,162 @@
+// Where a treasure map's things lie in this world (Sea 42). Owner: Sea. Pure.
+//
+// ./maps.ts says a point of the chart; here it is brought to the nearest shore or water her smallest ship can sail to from
+// her own harbour, on any seed and any save: an X stands on a bare low shore with open water within a few columns of it
+// (or on open water), a map lies on open water, and the points a route goes by are open water clear of the thing they go
+// by. A point with none (an old save's sea, a harbour built shut) is laid round her harbour instead, further out for a
+// later map. Asked once a map and kept (./treasure.rules.ts).
+
+import { rand } from '@/core/rand';
+import { MAPS, type MapDef, type P } from './maps';
+import type { Spot } from './treasure.rules';
+
+export interface LayWorld {
+  seed: number;
+  water(x: number, z: number): boolean;
+  /** The land's height (cells), 0 at sea. */
+  ground(x: number, z: number): number;
+  /** Nothing stands on this column. */
+  bare(x: number, z: number): boolean;
+  /** The columns of the shortest way her smallest ship can sail between two waters, or null. */
+  way(from: P, to: P): readonly P[] | null;
+  /** Where she lies at home. */
+  home: P;
+}
+
+export const LAY = {
+  /** Columns looked round a point for a place. */
+  round: 44,
+  /** Columns from an X to the water she lies in. */
+  shore: 4,
+  /** Columns she lies off an X on the water. */
+  aside: 4,
+  /** Columns' sail to the first X, least and most. */
+  near: [38, 80],
+  /** The first map drifts this many columns along her way out. */
+  out: 13,
+  /** Tries before a place is given up (each asks a way). */
+  tries: 6,
+} as const;
+
+const mid = (x: number, z: number): P => ({ x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 });
+
+/** Water with nothing but water within `r` columns. */
+function open(w: LayWorld, x: number, z: number, r: number): boolean {
+  for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (!w.water(x + a, z + b)) return false;
+  return true;
+}
+
+/** The columns round (px, pz), nearest first, ring by ring, until `is` answers. */
+function nearest<T>(px: number, pz: number, r: number, is: (x: number, z: number) => T | null): T | null {
+  const cx = Math.floor(px), cz = Math.floor(pz);
+  for (let k = 0; k <= r; k++)
+    for (let b = -k; b <= k; b++)
+      for (let a = -k; a <= k; a += Math.abs(b) === k ? 1 : 2 * k || 1) {
+        const got = is(cx + a, cz + b);
+        if (got !== null) return got;
+      }
+  return null;
+}
+
+/** The nearest open water to `p` she can sail to from home. */
+export function layWater(w: LayWorld, p: P, r: number = LAY.round, clear = 2): P | null {
+  // (A pool shut in by land is found out at once; the next is looked for well off it.)
+  const pools: P[] = [];
+  return nearest(p.x, p.z, r, (x, z) => {
+    if (pools.length >= LAY.tries || !open(w, x, z, clear)) return null;
+    const at = mid(x, z);
+    if (pools.some((q) => Math.hypot(q.x - at.x, q.z - at.z) < 6)) return null;
+    if (w.way(w.home, at)) return at;
+    pools.push(at);
+    return null;
+  });
+}
+
+/** A bare level shore by `p` with water she can lie in beside it. */
+export function layShore(w: LayWorld, p: P, r: number = LAY.round): Pick<Spot, 'x' | 'z' | 'lie'> | null {
+  const pools: P[] = [];
+  return nearest(p.x, p.z, r, (x, z) => {
+    const h = w.ground(x, z);
+    if (pools.length >= LAY.tries || h < 1 || h > 2) return null;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (w.ground(x + a, z + b) !== h || !w.bare(x + a, z + b)) return null;
+    const lie = nearest(x, z, LAY.shore, (a, b) => (Math.hypot(a - x, b - z) <= LAY.shore && open(w, a, b, 1) ? mid(a, b) : null));
+    if (!lie || pools.some((q) => Math.hypot(q.x - lie.x, q.z - lie.z) < 6)) return null;
+    if (w.way(w.home, lie)) return { ...mid(x, z), lie };
+    pools.push(lie);
+    return null;
+  });
+}
+
+/** The nearest place of the kind asked, a shore given up for open water. */
+function layX(w: LayWorld, p: P, shore: boolean, r?: number): Omit<Spot, 'by'> | null {
+  const s = shore ? layShore(w, p, r) : null;
+  if (s) return { ...s, land: true };
+  const at = layWater(w, p, r, LAY.aside + 1) ?? layWater(w, p, r);
+  if (!at) return null;
+  // On the water she lies a little off it, on the side she comes from: what comes up is before her bow, never under her.
+  const way = w.way(w.home, at) ?? [];
+  const lie = [...way].reverse().find((q) => Math.hypot(q.x - at.x, q.z - at.z) >= LAY.aside) ?? at;
+  return { ...at, land: false, lie: { x: lie.x, z: lie.z } };
+}
+
+/** Round her own harbour, between `near` and `far` columns' sail. */
+function layRound(w: LayWorld, m: MapDef, near: number, far: number): Omit<Spot, 'by'> | null {
+  let last: Omit<Spot, 'by'> | null = null;
+  const turn = rand(w.seed, 'treasure', m.id, 'turn') * Math.PI * 2;
+  for (let i = 0; i < 16; i++) {
+    const a = turn + i * 2.399963, d = near * 0.75 + (((i * 5) % 16) / 16) * (far * 0.75 - near * 0.75);
+    const p = { x: w.home.x + Math.cos(a) * d, z: w.home.z + Math.sin(a) * d };
+    if (p.x < 24 || p.z < 24) continue;
+    const s = layX(w, p, m.shore && i < 12, 10);
+    if (!s) continue;
+    const n = w.way(w.home, s.lie)?.length ?? 0;
+    if (n >= near && n <= far) return s;
+    if (n >= near * 0.6) last ??= s;
+  }
+  return last;
+}
+
+/** A point the route goes by: open water `off` columns clear of it, where the way there and on is shortest. */
+function layBy(w: LayWorld, p: P & { off?: number }, from: P, to: P): P | null {
+  const off = p.off ?? 6;
+  const found: { at: P; d: number }[] = [];
+  for (let r = off; r <= off + 14; r += 3)
+    for (let k = 0; k < 24; k++) {
+      const at = mid(p.x + Math.cos((k / 24) * Math.PI * 2) * r, p.z + Math.sin((k / 24) * Math.PI * 2) * r);
+      if (open(w, Math.floor(at.x), Math.floor(at.z), 2)) found.push({ at, d: Math.hypot(at.x - from.x, at.z - from.z) + Math.hypot(at.x - to.x, at.z - to.z) + (r - off) });
+    }
+  found.sort((a, b) => a.d - b.d);
+  for (let i = 0, tries = 0; i < found.length && tries < 3; i += 5, tries++) if (w.way(w.home, found[i]!.at)) return found[i]!.at;
+  return null;
+}
+
+/** How far round home a map without a place of its own is laid: further for a later one. */
+const ring = (m: MapDef): [number, number] => {
+  const i = MAPS.indexOf(m);
+  return i === 0 ? [LAY.near[0], LAY.near[1]] : [60 + i * 12, 130 + i * 24];
+};
+
+/** Where a map's X lies, and the points its route goes by from `from`. Null: she has no water at all. */
+export function laySpot(w: LayWorld, m: MapDef, from: P): Spot | null {
+  const s = (m.x === 'home' ? null : layX(w, m.x, m.shore)) ?? layRound(w, m, ...ring(m)) ?? layX(w, w.home, false);
+  if (!s) return null;
+  const by: P[] = [];
+  let at = from;
+  for (const p of m.by) {
+    const q = layBy(w, p, at, s.lie);
+    if (q) by.push((at = q));
+  }
+  return { ...s, by };
+}
+
+/** Where the next map lies to be found: off its place, or (the first) on her way out to its X. */
+export function layLead(w: LayWorld, m: MapDef): P | null {
+  if (!m.lies) return null;
+  if (m.lies.at !== 'home') return layWater(w, m.lies.at) ?? layRound(w, m, 40, 110)?.lie ?? null;
+  const x = laySpot(w, m, w.home);
+  const way = x && w.way(w.home, x.lie);
+  if (!way) return layWater(w, w.home, 30, 1);
+  // (Open water all round it if there is any on the first stretch of her way.)
+  for (let i = LAY.out; i < Math.min(way.length, LAY.out + 16); i++) if (open(w, Math.floor(way[i]!.x), Math.floor(way[i]!.z), 2)) return way[i]!;
+  return way[Math.min(way.length - 1, LAY.out)]!;
+}

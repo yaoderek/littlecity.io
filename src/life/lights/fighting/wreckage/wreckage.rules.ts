@@ -34,7 +34,7 @@ export const WRECK = {
   foe: { gold: 30, blocks: 3 },
   gun: { gold: 50, blocks: 6 },
   ship: { gold: 20, blocks: 4 },
-  kinds: { first: { gold: 5, blocks: 2 }, dinghy: { gold: 5, blocks: 1 }, cog: { gold: 20, blocks: 4 }, galleon: { gold: 45, blocks: 8 } } as Record<string, { gold: number; blocks: number }>,
+  kinds: { first: { gold: 5, blocks: 2 }, dinghy: { gold: 5, blocks: 1 }, cog: { gold: 20, blocks: 4 }, galleon: { gold: 45, blocks: 8 }, ironclad: { gold: 90, blocks: 16 } } as Record<string, { gold: number; blocks: number }>,
   /** Columns looked round for water when something goes down on land (a gun tower). */
   shore: 10,
   /** At most this many afloat at once (the oldest goes under first). */

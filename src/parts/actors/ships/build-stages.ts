@@ -27,19 +27,20 @@ import { SHIPYARD } from '@/style/shipyard';
 import { drawCog } from './cog.part';
 import { drawFrigate } from './frigate.part';
 import { drawGalleon } from './galleon.part';
+import { drawHerIronclad } from './ironclad.part';
 import { drawPathfinder } from './pathfinder.part';
 import { livery } from './empire/livery';
 import { shipPaint } from './paint';
 import { rigOf } from './rig';
 
 /** (Sea 22) The pathfinder and the frigate are Little Empire's own; Free build's yard builds only the first two. */
-export type YardKind = 'cog' | 'galleon' | 'pathfinder' | 'frigate';
+export type YardKind = 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad';
 
 /** The ink namespace of every stage's drawing (one, so a stage and the next share their surfaces). */
 const INK = 'shipyard-hull';
 
 /** How many ribs each kind is framed with, and how many strakes it is planked in. */
-const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13, pathfinder: 11, frigate: 13 };
+const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13, pathfinder: 11, frigate: 13, ironclad: 15 };
 const STRAKES = 7;
 /** The paint goes on to these heights (hull frame), one band a step: none, bottom and boot, to the wale, the upper works, all. */
 const PAINT = [-9, 0.08, 0.3, 0.62, 9];
@@ -72,6 +73,8 @@ export function cradleFoot(kind: YardKind): number {
 const RAW: [number, number, number] = hexRgb(RAMPS.wood[2]!);
 const RAW_IN: [number, number, number] = hexRgb(RAMPS.wood[7]!);
 const RIB = RAMPS.wood[0]!;
+/** (Sea 40) The ironclad's frame and skin before her paint: dark iron ribs, plates in red oxide, grey within. */
+const IRON_RIB = '#4b4a55', OXIDE = hexRgb('#b0573f'), PLATE_IN = hexRgb('#5d5a66');
 
 function hexRgb(c: string): [number, number, number] {
   const n = parseInt(c.slice(1), 16);
@@ -96,7 +99,8 @@ function full(kind: YardKind, look: number, style = 0): Full {
   const rig = rigOf(kind, look);
   // (Look 02) A ship of hers on the Empire's slip is painted as she will sail: the Empire's style, her livery.
   const liv = style ? livery(style) : null;
-  if (liv) {
+  if (kind === 'ironclad') drawHerIronclad(b, rig);
+  else if (liv) {
     if (kind === 'cog') drawCog(b, rig, liv, true);
     else if (kind === 'pathfinder') drawPathfinder(b, rig, liv, true);
     else if (kind === 'frigate') drawFrigate(b, rig, liv, { empire: liv });
@@ -107,6 +111,8 @@ function full(kind: YardKind, look: number, style = 0): Full {
   else drawGalleon(b, rig, shipPaint(look, 'galleon'));
   const skin = new Set([...['hull', 'wale', 'wale2'], ...(kind === 'pathfinder' ? ['band'] : [])].map((n) => b.inkOf(n)));
   const rigNames = ['mast', 'mast-top', 'rigging', 'bowsprit'];
+  // (Sea 40) An ironclad's funnels are stepped with her masts.
+  if (kind === 'ironclad') for (let i = 0; i < 2; i++) rigNames.push(`funnel-foot${i}`, `funnel${i}`, `funnel-band${i}`, `funnel-ring${i}`, `funnel-top${i}`, `steam-pipe${i}`, `funnel-stays${i}`);
   for (let i = 0; i < 3; i++) rigNames.push(`mast${i}`, `mast${i}-top`, `lantern${i}-iron`, `lantern${i}-glow`);
   f = { mesh: b.build(), skin, rig: new Set(rigNames.map((n) => b.inkOf(n))) };
   // Only the last two kinds and looks asked for are kept: a yard builds one ship at a time (two on a desktop).
@@ -133,7 +139,7 @@ function frame(kind: YardKind, look: number, ribs: number, keel: boolean): MeshD
   });
   if (!keel) return b.build();
   // ── the keel, and the posts at either end ──
-  b.with({ color: RAMPS.wood[3]!, ink: 'keel' }, () => {
+  b.with({ color: kind === 'ironclad' ? IRON_RIB : RAMPS.wood[3]!, ink: 'keel' }, () => {
     const along: Vec3[] = ts.map((t) => [0, -h.keel(t) + 0.03, h.z(t, -h.keel(t))]);
     tube(b, along, 0.05, { seg: 4 });
     const post = (t: number, top: number): Vec3[] => [0, 0.25, 0.5, 0.75, 1].map((k) => {
@@ -145,7 +151,7 @@ function frame(kind: YardKind, look: number, ribs: number, keel: boolean): MeshD
   });
   // ── the ribs: evenly along the keel, each the section of the hull at its station, a little inside the skin ──
   const n = RIBS[kind];
-  b.with({ color: RIB, ink: 'ribs' }, () => {
+  b.with({ color: kind === 'ironclad' ? IRON_RIB : RIB, ink: 'ribs' }, () => {
     for (let i = 0; i < Math.min(ribs, n); i++) {
       const t = 0.07 + (0.86 * i) / (n - 1);
       const top = h.rail(t) + 0.05, bottom = -h.keel(t);
@@ -165,7 +171,7 @@ function frame(kind: YardKind, look: number, ribs: number, keel: boolean): MeshD
 }
 
 /** The triangles of `m` that `keep` keeps (by first vertex), recoloured by `color` if given; `inside` adds each again turned to face in, darker. */
-function cut(m: MeshData, keep: (tri: number, maxY: number, midY: number, ink: number) => boolean, color?: (tri: number, midY: number, ink: number) => [number, number, number] | null, inside?: (ink: number) => boolean): MeshData {
+function cut(m: MeshData, keep: (tri: number, maxY: number, midY: number, ink: number) => boolean, color?: (tri: number, midY: number, ink: number) => [number, number, number] | null, inside?: (ink: number) => boolean, rawIn = RAW_IN): MeshData {
   const tris = m.position.length / 9;
   const picked: number[] = [];
   const flipped: number[] = [];
@@ -190,7 +196,7 @@ function cut(m: MeshData, keep: (tri: number, maxY: number, midY: number, ink: n
   const put = (t: number, flip: boolean): void => {
     const midY = (m.position[t * 9 + 1]! + m.position[t * 9 + 4]! + m.position[t * 9 + 7]!) / 3;
     const ink = m.inkId[t * 3]!;
-    const c = flip ? RAW_IN : color?.(t, midY, ink) ?? null;
+    const c = flip ? rawIn : color?.(t, midY, ink) ?? null;
     for (let k = 0; k < 3; k++) {
       // Turned to face in: the corners in the other order, the normals reversed.
       const s = t * 3 + (flip ? [0, 2, 1][k]! : k);
@@ -255,6 +261,7 @@ export function stageMesh(kind: YardKind, look: number, step: number, style = 0)
 
 function draw(kind: YardKind, look: number, s: StageInfo, style: number): MeshData {
   const ribs = RIBS[kind];
+  const raw = kind === 'ironclad' ? OXIDE : RAW, rawIn = kind === 'ironclad' ? PLATE_IN : RAW_IN;
   const cradle = (): MeshData => frame(kind, look, 0, false);
   switch (s.name) {
     case 'empty':
@@ -268,14 +275,14 @@ function draw(kind: YardKind, look: number, s: StageInfo, style: number): MeshDa
       const h = rigOf(kind, look).hull;
       const lo = -h.spec.draft, hi = Math.max(h.rail(0), h.rail(1), h.rail(0.5)) + 0.01;
       const top = lo + ((hi - lo) * s.k) / STRAKES + (s.k === STRAKES ? 1 : 0);
-      const skin = cut(f.mesh, (_t, maxY, _m, ink) => f.skin.has(ink) && maxY <= top + 1e-4, () => RAW, (ink) => f.skin.has(ink));
+      const skin = cut(f.mesh, (_t, maxY, _m, ink) => f.skin.has(ink) && maxY <= top + 1e-4, () => raw, (ink) => f.skin.has(ink), rawIn);
       return join(frame(kind, look, ribs, true), skin);
     }
     case 'deck':
     case 'paint': {
       const f = full(kind, look, style);
       const upTo = s.name === 'deck' ? PAINT[0]! : PAINT[s.k]!;
-      const body = cut(f.mesh, (_t, _y, _m, ink) => !f.rig.has(ink), (_t, midY) => (midY < upTo ? null : RAW));
+      const body = cut(f.mesh, (_t, _y, _m, ink) => !f.rig.has(ink), (_t, midY) => (midY < upTo ? null : raw));
       return join(cradle(), body);
     }
     case 'masts':

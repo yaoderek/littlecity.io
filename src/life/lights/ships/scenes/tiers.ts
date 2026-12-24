@@ -8,7 +8,7 @@
 import type { Stage } from '@/app/lights-ready';
 import { columnIndex, key } from '@/core/grid';
 import { mayBuild } from '@/empire/light';
-import { PART_OF, YARD_PARTS, yardLayout } from '@/empire/lights/sea/yard';
+import { PART_OF, partsOf, TOP_TIER, yardLayout } from '@/empire/lights/sea/yard';
 import { setBuildGate } from '@/world/world';
 
 const DIRS: readonly [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -30,7 +30,7 @@ export function siteLook(s: TierSite, along = 2): { x: number; z: number } {
 }
 
 /**
- * A shipyard of `tier` (1–5) by real edits near the fire, at the nearest place every tier fits (open, lit water for
+ * A shipyard of `tier` (1–5; Sea 40: 6, with its iron works, once the scene has made the Iron City hers) by real edits near the fire, at the nearest place every tier fits (open, lit water for
  * its docks and past the slip's end, level land for its houses, nothing beside the slip). Tried place by place
  * until the rules see a yard of that tier. Null: none fits.
  */
@@ -60,7 +60,7 @@ export function buildTier(st: Stage, tier: number, room = 5): TierSite | null {
             if (![...l.slip, ...(all ? [...l.long, ...l.quay] : [])].every(water)) continue;
             const levels: Record<string, number> = {};
             let ok = true;
-            for (const part of all ? (['shed', 'loft'] as const) : (['shed'] as const)) {
+            for (const part of tier > TOP_TIER ? (['shed', 'loft', 'works'] as const) : all ? (['shed', 'loft'] as const) : (['shed'] as const)) {
               const lv = H(l[part][0]!.x, l[part][0]!.z);
               if (lv <= 0 || !l[part].every((c) => H(c.x, c.z) === lv && !taken(c.x, c.z) && st.field.clear(c.x, c.z))) ok = false;
               levels[part] = lv;
@@ -87,7 +87,7 @@ export function buildTier(st: Stage, tier: number, room = 5): TierSite | null {
       const was = st.b.world;
       const l = yardLayout(s.x, s.z, s.dx, s.dz, s.ax, s.az, s.side);
       try {
-        for (const part of YARD_PARTS.slice(0, tier)) {
+        for (const part of partsOf(true).slice(0, tier)) {
           const { piece, storeys } = PART_OF[part];
           for (const c of l[part])
             for (let fl = 0; fl < storeys; fl++) st.b.block(piece, c.x, piece === 'dock' ? 0 : s.levels[part]! + fl, c.z, piece === 'house' ? { color: part === 'shed' ? 7 : 0 } : {});

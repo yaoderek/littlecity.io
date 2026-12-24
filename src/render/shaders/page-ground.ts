@@ -136,7 +136,7 @@ export const SEA_WILD = /* glsl */ `
 // (Sea 30) A hostile sea (render/sea-wild.ts): each whirlpool's eye (x, z), reach and way round (w 0: none told), and
 // each patch of rough water's middle, radius and strength (w 0: none). Drawn in the sea's own colours: the water of a
 // whirlpool turns and sinks to a dark eye, foam arms winding in; rough water heaves in long swells, darker in the
-// troughs, whitecaps breaking along the crests. Both lay their own foam, and the sea's usual small marks give way to it.
+// troughs, spindrift torn off the crests. Both lay their own foam, and the sea's usual small marks give way to it.
 uniform vec4 uSeaSwirl[4];
 uniform vec4 uSeaRough[4];
 ${SHEET_AT}
@@ -163,19 +163,19 @@ vec3 seaWild(vec3 c, vec2 xz){
     c = mix(c, c * (uSeaDeep / uSea), rough * 0.6);
     c *= 1.0 - rough * 0.32 * trough;
     c = mix(c, c * 1.32, rough * 0.55 * crest);
-    // White water breaking along the face of each crest, in ragged lengths; spindrift streaked along the wind.
-    // (Look 03: each a thin crisp line just down the face of its crest, a quarter of a column at its thickest. It
-    // was measured on the swell's sine, which is flat at its top: the strokes came out blocks two columns wide.)
-    float off = ph - 2.02;
-    float wave = floor(off / 6.2831853 + 0.5);
-    float from = abs(off - wave * 6.2831853);
-    float seg = aside * 0.24 + wave * 3.1, su = fract(seg);
-    float on = step(0.62, h1(vec2(floor(seg), wave)));
-    float taper = sin(su * 3.14159);
-    float wide = 0.02 + 0.1 * taper * taper;
-    float brk = on * (1.0 - smoothstep(wide * 0.75, wide, from)) * step(0.1, taper) * 0.85;
-    // (Look 03: the spindrift is gone. It was smoothed noise, and lay on the swells as pale blurred blocks.)
-    gWildFoam = max(gWildFoam, rough * brk * fade(0.4));
+    // Spindrift: the wind tears the crests into fine broken streaks that run off them its own way, each coming and going
+    // at its own time. (Sea 41c: they were long solid strokes along each crest, pointed at both ends; from the helm's
+    // high view they lay on the water like blades. In a storm the wind is its sheets' own.)
+    float blown = smoothstep(-0.1, 0.85, sw) * rough * fade(0.25);
+    if (blown > 0.0) {
+      vec2 way = uSheetWay.xy * (dot(uSheetWay.xy, dir) < 0.0 ? -1.0 : 1.0);
+      way = normalize(mix(dir, way, uSheet.w));
+      vec2 run = xz - dir * uTime * 1.3;
+      float fine = max(0.016, 0.55 / PX), soft = 0.9 / PX;
+      float torn = waveMarks(run, way, 2.1, 0.22, 83.0, 0.3, 0.55, 0.45, 5.0, 0.03, 0.8, 0.9, 0.3, fine * 1.3, soft)
+                 + waveMarks(run + 7.3, way, 1.2, 0.14, 97.0, 0.14, 0.32, 0.25, 9.0, 0.02, 1.1, 1.3, 0.35, fine, soft) * 0.8;
+      gWildFoam = max(gWildFoam, blown * min(torn, 1.0) * 0.6);
+    }
     gWildCalm = 1.0 - rough * 0.6;
   }
   // (Sea 41) Under a sheet of rain the water is beaten pale, and white with drops: small bursts, each somewhere new.

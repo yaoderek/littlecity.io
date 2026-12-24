@@ -34,6 +34,7 @@ import type { WorldPlan } from '@/world/big/empire-world';
 import { landDistance } from '@/world/big/finds';
 import { traderWay } from '@/world/big/towns';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
+import { PART_OF } from '@/empire/lights/sea/yard';
 import { YardHover, yardBoxes, yardHit, yardOnScreen } from './yard-hover';
 import { landingFor, type Landing } from '../towns/landing';
 import { Director } from './director';
@@ -79,6 +80,8 @@ export interface ShipsHost {
   openDock?(ship: 'first' | number, at: { x: number; y: number; z: number } | null): void;
   /** The interface is put away, or a job has the view. */
   busy(): boolean;
+  /** (Home 30) A piece is in hand: the yard does not glow for its card. */
+  held?(): boolean;
   /** The visiting trader's cog while she is under way (the Towns owner's), or null. */
   trader?(): { x: number; z: number } | null;
   /**
@@ -287,14 +290,14 @@ export function startShips(host: ShipsHost): Ships {
   // (Sea 27, Derek 2026-12-16: "taking control shouldn't be a separate action: click to take control." A click on a
   // ship of hers takes her helm, as she glows under the pointer: src/life/lights/fighting/fleet/pier-helm.ts. Her card
   // is the Fleet tab's and her dock's.)
-  // (Sea 34) A yard of pieces is met on its own pieces (./yard-hover.ts), and a click there opens its card whatever is
-  // in hand, but on a pale square of its next part (that builds the part). A yard of the base game's: its slip's sphere.
+  // (Sea 34) A yard of pieces is met on its own pieces (./yard-hover.ts), and a click there opens its card with an
+  // empty hand (Home 30: a Dock or a House in hand is built onto it, src/ui/lights/onto-yard.ts). A yard of the base game's: its slip's sphere.
   const offTaps = addTapTargets(view.stage, () => {
     if (host.busy()) return [];
     const out: TapTarget[] = [];
     for (const y of director.yards) {
       if (y.pieces?.length) {
-        out.push({ hit: (o, d) => yardHit(y, o, d), act: () => host.openYard?.(y.key), always: true });
+        out.push({ hit: (o, d) => yardHit(y, o, d), act: () => host.openYard?.(y.key), card: true, shows: true });
         continue;
       }
       const g = yardGeo(y.key);
@@ -316,7 +319,7 @@ export function startShips(host: ShipsHost): Ships {
     const canvas = view.canvas as HTMLCanvasElement;
     let key: string | null = null;
     let shape: ReturnType<typeof yardOnScreen> = null;
-    if (pointer && under(pointer.x, pointer.y) === canvas && !host.busy() && !onMap && hoveredShip(view.stage) === null) {
+    if (pointer && under(pointer.x, pointer.y) === canvas && !host.busy() && !host.held?.() && !onMap && hoveredShip(view.stage) === null) {
       const r = canvasBox(canvas);
       const ray = view.screenToRay?.(pointer.x - r.left, pointer.y - r.top);
       if (ray) {
@@ -452,7 +455,7 @@ export function startShips(host: ShipsHost): Ships {
       // Its next part's squares, where the card must not stand either.
       const g = y.grow;
       if (g) {
-        const top = g.part === 'shed' || g.part === 'loft' ? (g.y + (g.part === 'loft' ? 2 : 1)) * CELL_H : SEA_Y;
+        const top = PART_OF[g.part].piece === 'house' ? (g.y + PART_OF[g.part].storeys) * CELL_H : SEA_Y;
         for (const c of g.cols) for (const [x, z] of [[c.x, c.z], [c.x + 1, c.z + 1], [c.x + 1, c.z], [c.x, c.z + 1]] as const) pts.push(view.worldToScreen([x, top, z]), view.worldToScreen([x, SEA_Y, z]));
       }
       const ok = pts.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));

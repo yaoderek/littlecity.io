@@ -161,14 +161,19 @@ const UP_WORD: Record<Upgrade, 'dock.hull' | 'dock.guns' | 'dock.sails'> = { hul
 const UP_WHAT: Record<Upgrade, 'dock.hull-what' | 'dock.guns-what' | 'dock.sails-what'> = { hull: 'dock.hull-what', guns: 'dock.guns-what', sails: 'dock.sails-what' };
 
 const KINDS = ['first', 'skiff', 'cog', 'pathfinder', 'frigate', 'galleon'] as const;
-/** (Sea 29) The bars' full lengths: the best of any kind, fully upgraded and fitted. */
-const MOST = {
-  hull: Math.round((Math.max(...KINDS.map((k) => hullOf(k))) + UPGRADE.hull * UPGRADE_TOP) * GEAR_FX.plating.hull),
+/**
+ * (Sea 29) The bars' full lengths: the best of any kind, fully upgraded and fitted. (Sea 40: the ironclad counts only once
+ * she has one, so until then nothing hints at a ship she cannot build and her galleon's bars still fill.)
+ */
+const mostOf = (kinds: readonly ('first' | DockKind)[], guns: number) => ({
+  hull: Math.round((Math.max(...kinds.map((k) => hullOf(k))) + UPGRADE.hull * UPGRADE_TOP) * GEAR_FX.plating.hull),
   // (Fighting 23 §5: with copper and topsails.)
-  speed: Math.max(...KINDS.map((k) => CRAFT[k].top)) * paceWith({ hull: 0, guns: 0, sails: UPGRADE_TOP }) * GEAR_FX.copper * GEAR_FX.topsails.pace,
-  guns: 6 + UPGRADE.guns * UPGRADE_TOP,
-  lamp: Math.max(...KINDS.map((k) => LAMP[k])) * 1.5,
-} as const;
+  speed: Math.max(...kinds.map((k) => CRAFT[k].top)) * paceWith({ hull: 0, guns: 0, sails: UPGRADE_TOP }) * GEAR_FX.copper * GEAR_FX.topsails.pace,
+  guns: guns + UPGRADE.guns * UPGRADE_TOP,
+  lamp: Math.max(...kinds.map((k) => LAMP[k])) * 1.5,
+});
+const MOST = mostOf(KINDS, 6), MOST_IRON = mostOf([...KINDS, 'ironclad'], 8);
+const mostFor = (e: Empire): typeof MOST => (e.ships().some((s) => s.kind === 'ironclad') ? MOST_IRON : MOST);
 
 /** (Sea 29) Her stats as the card and the hover card show them. */
 export interface ShipStats {
@@ -394,17 +399,18 @@ export function createDockUi(o: {
   const statLine = (s: DockShip, what: Upgrade, l: Levels, st: ShipStats): HTMLElement => {
     const next = l[what] < UPGRADE_TOP ? { ...l, [what]: l[what] + 1 } : null;
     let v: number, nv: number | undefined, words: string, most: number;
+    const full = mostFor(o.empire());
     if (what === 'hull') {
-      [v, most] = [st.hull.of, MOST.hull];
+      [v, most] = [st.hull.of, full.hull];
       // (Fighting 23 §5: with iron plating the next level's hits are plated too.)
       nv = next ? (st.gear.includes('plating') ? Math.round((Math.round(st.hull.of / GEAR_FX.plating.hull) + UPGRADE.hull) * GEAR_FX.plating.hull) : st.hull.of + UPGRADE.hull) : undefined;
       words = lines.line('dock.hits', { n: st.hull.of });
     } else if (what === 'guns') {
-      [v, most] = [st.guns, MOST.guns];
+      [v, most] = [st.guns, full.guns];
       nv = next ? st.guns + UPGRADE.guns : undefined;
       words = st.guns > 0 ? lines.line('dock.a-side', { n: st.guns }) : lines.line('dock.no-guns');
     } else {
-      [v, most] = [st.speed, MOST.speed];
+      [v, most] = [st.speed, full.speed];
       nv = next ? (st.speed * paceWith(next)) / paceWith(l) : undefined;
       words = `${Math.round(paceWith(l) * 100)}%`;
     }
@@ -461,7 +467,7 @@ export function createDockUi(o: {
   const lampRow = (st: ShipStats): HTMLElement =>
     el('div', { class: 'lc-deal lc-dock-up lc-dock-lamp', attrs: { 'data-up': 'lamp' } }, [
       el('div', { class: 'lc-deal-words' }, [
-        el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line('dock.lamp') }), bar(st.lamp, MOST.lamp), ...((n) => (n ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on', attrs: { title: n.title }, text: n.text })] : []))(gearNotes(st.gear, 'lamp'))]),
+        el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line('dock.lamp') }), bar(st.lamp, mostFor(o.empire()).lamp), ...((n) => (n ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on', attrs: { title: n.title }, text: n.text })] : []))(gearNotes(st.gear, 'lamp'))]),
       ]),
     ]);
 
@@ -882,7 +888,7 @@ export function createDockUi(o: {
   const statRow = (word: string, v: number, most: number, num: string | null): HTMLElement =>
     el('p', { class: 'lc-ship-hover-row' }, [el('span', { class: 'lc-ship-hover-word', text: word }), bar(v, most), ...(num ? [el('span', { class: 'lc-ship-hover-num', text: num })] : [])]);
   const fillHover = (s: DockShip): void => {
-    const st = shipStats(o.empire(), s);
+    const st = shipStats(o.empire(), s), full = mostFor(o.empire());
     const k = `${s.ship}|${s.kind}|${st.hull.left}/${st.hull.of}|${st.guns}|${st.speed.toFixed(2)}|${st.lamp}|${st.gear.join(',')}`;
     if (k === hoverKey) return;
     hoverKey = k;
@@ -899,10 +905,10 @@ export function createDockUi(o: {
     hoverEl.dataset.ship = String(s.ship);
     hoverEl.replaceChildren(
       el('p', { class: 'lc-ship-hover-head' }, [el('span', { class: 'lc-ship-name', text: dockName(s.ship) }), el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) })]),
-      statRow(lines.line('dock.hull'), st.hull.left, MOST.hull, `${st.hull.left}/${st.hull.of}`),
-      statRow(lines.line('dock.speed'), st.speed, MOST.speed, null),
-      statRow(lines.line('dock.guns'), st.guns, MOST.guns, st.guns > 0 ? String(st.guns) : '0'),
-      statRow(lines.line('dock.lamp'), st.lamp, MOST.lamp, null),
+      statRow(lines.line('dock.hull'), st.hull.left, full.hull, `${st.hull.left}/${st.hull.of}`),
+      statRow(lines.line('dock.speed'), st.speed, full.speed, null),
+      statRow(lines.line('dock.guns'), st.guns, full.guns, st.guns > 0 ? String(st.guns) : '0'),
+      statRow(lines.line('dock.lamp'), st.lamp, full.lamp, null),
       ...(st.slots > 0 ? [gear] : []),
       ...lines.line('dock.hover').split(' · ').map((h) => el('p', { class: 'lc-ship-hover-hint', text: h })),
       el('p', { class: 'lc-ship-hover-foot' }, [btn]),

@@ -11,6 +11,8 @@ import type { Empire } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import type { LightsState } from '../shared/state';
 import { powerOf } from '../lighthouses/powers';
+import { TOP_TIER, WORKS_TIER } from './yard';
+import { shipBlocks } from './tuning';
 import { BOAT_REPAIR, BRIDGE, docksGold, FAR_SIGHT, LIT_WATER, SALVAGE, SHIP_KINDS, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
 import { boatSteps, homeBerth, type HomeBerth } from './steps';
@@ -270,6 +272,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       }));
     },
     yards() {
+      // (Sea 40) The ironclad is the Iron City's: offered once that is hers (and in a yard that has its iron works).
+      const iron = ctx.lighthouseLit('wonder-iron-city'), blocks = ctx.blocksLeft();
       return ctx.yardList.map((y) => {
         const on = s.ships.find((sh) => sh.yard === y.key && sh.state === 'building');
         return {
@@ -277,18 +281,26 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
           at: y.at,
           slip: y.slip,
           tier: y.slip,
+          top: iron || y.slip > TOP_TIER ? WORKS_TIER : TOP_TIER,
           grow: y.grow ?? null,
           ...(y.pieces ? { pieces: y.pieces } : {}),
           building: on ? on.id : null,
-          offers: SHIP_KINDS.map((kind) => ({ kind, price: ctx.realm.shipPrice(kind, y.at), minutes: ctx.realm.shipMinutes(kind, y.at), can: !on && y.slip >= SHIPS[kind].slip && s.gold >= ctx.realm.shipPrice(kind, y.at) })),
+          offers: SHIP_KINDS.filter((kind) => SHIPS[kind].slip <= TOP_TIER || iron || y.slip >= SHIPS[kind].slip).map((kind) => ({
+            kind,
+            price: ctx.realm.shipPrice(kind, y.at),
+            ...(shipBlocks(kind) ? { blocks: shipBlocks(kind) } : {}),
+            minutes: ctx.realm.shipMinutes(kind, y.at),
+            can: !on && y.slip >= SHIPS[kind].slip && s.gold >= ctx.realm.shipPrice(kind, y.at) && (shipBlocks(kind) === 0 || blocks >= shipBlocks(kind)),
+          })),
         };
       });
     },
     buildShip(yard, kind) {
       const y = ctx.yardList.find((x) => x.key === yard);
       const spec = SHIPS[kind];
-      if (!y || !spec || y.slip < spec.slip || s.gold < ctx.realm.shipPrice(kind, y.at) || s.ships.some((sh) => sh.yard === yard && sh.state === 'building')) return false;
+      if (!y || !spec || y.slip < spec.slip || s.gold < ctx.realm.shipPrice(kind, y.at) || (shipBlocks(kind) > 0 && ctx.blocksLeft() < shipBlocks(kind)) || s.ships.some((sh) => sh.yard === yard && sh.state === 'building')) return false;
       s.gold -= ctx.realm.shipPrice(kind, y.at);
+      s.lost.blocks += shipBlocks(kind); // spent outside the world, as her upgrades' are
       s.ships.push({ id: s.nextShip++, kind, state: 'building', startedAt: s.now, yard, route: null });
       emit('changed', null);
       return true;

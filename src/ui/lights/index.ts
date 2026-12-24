@@ -89,7 +89,9 @@ import { canvasBox, shows } from '@/life/lights/boxes';
 /** A met survivor town answers a click within this many columns of its middle (its clearing is 12). */
 const TOWN_TAP = 8;
 import type { Ray as ViewRay } from '@/render/api';
-import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { CELL_H, columnIndex, inColumnBounds, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
+import { pickCell } from '../pick';
+import { onGround, ontoYard } from './onto-yard';
 import type { Edit } from '@/core/world';
 
 export interface LightsHost {
@@ -202,6 +204,8 @@ export interface LightsUi {
    * the cell a click there lays the piece in (whatever stands in front of the square), or null.
    */
   placeAt?(x: number, y: number): CellKey | null;
+  /** (Home 30) A piece (or a tool) is in hand: a click on the town is its, no building's card opens. */
+  pieceHeld?(): boolean;
   /** (Sea 28) The shipyard card's "Show me": the guide's note and hand on the yard's next part, the view brought to it. */
   showYard?(): boolean;
   /** (Home 18) The ship's card on its Trade tab (the shell's: the card is made there). */
@@ -599,7 +603,7 @@ export function createLightsUi(o: {
     if (!view || !tray || !(tray.state.idle || !isMischiefTool(tray.state.item)) || gold.isOpen || (towns?.open ?? null) !== null) return false;
     const r = view.screenToRay?.(x, y);
     if (!r) return false;
-    if (tapTargetAt(view.stage, r)) return true;
+    if (tapTargetAt(view.stage, r, pieceHeld())) return true;
     // (A met survivor town, found as a tap finds it: where the ray meets the ground's first level.)
     const list = o.host.towns?.list;
     const dy = r.dir[1];
@@ -874,7 +878,7 @@ export function createLightsUi(o: {
       if (guide?.overFire(r.origin, r.dir, x, y)) return true;
       // (Home 17) A tree wearing the axe: a click chops it, no piece is laid there.
       if (felling?.over != null && axeOn()) return true;
-      return townTakes(o.view!.stage, r);
+      return townTakes(o.view!.stage, r, pieceHeld());
     },
     attach(t0, r, canvas) {
       tray = t0;
@@ -984,8 +988,19 @@ export function createLightsUi(o: {
     placeAt(x, y) {
       if (!guide || !tray || tray.state.idle || !view?.screenToRay) return null;
       const r = view.screenToRay(x, y);
-      return r ? guide.markedAt(r.origin, r.dir, tray.state.item) : null;
+      if (!r) return null;
+      const item = tray.state.item, marked = guide.markedAt(r.origin, r.dir, item);
+      if (marked !== null || (item !== 'dock' && item !== 'house')) return marked;
+      // (Home 30) On her shipyard's own pieces: built onto it, where it joins (./onto-yard.ts).
+      const terrain = o.game.shape.terrain;
+      const lay = (x: number, z: number): CellKey | null => {
+        if (!inColumnBounds(x, z)) return null;
+        const cell = onGround(item, x, z, terrain.height[columnIndex(x, z)]!);
+        return cell !== null && o.game.can({ type: 'placeBlock', cell, kind: item, color: 'auto', from: null }).ok ? cell : null;
+      };
+      return ontoYard(empire().yards(), item, r.origin, r.dir, pickCell(r, o.game.world, terrain)?.target ?? NO_CELL, lay);
     },
+    pieceHeld,
     showYard() {
       return guide?.showYard() ?? false;
     },

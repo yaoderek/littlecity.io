@@ -97,7 +97,7 @@ export interface MarketState {
 
 /** Stage 4: a ship of the player's (design 12). `route`: the friendly town she trades with. */
 /** (Sea 22) The pathfinder (an explorer, the widest lamp) and the frigate (a fighting ship) build in a yard too. */
-export type ShipKind = 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate';
+export type ShipKind = 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad';
 export interface Ship {
   id: number;
   kind: ShipKind;
@@ -143,16 +143,19 @@ export interface Yard {
   slip: number;
   /** (Sea 24) The same: its tier. */
   tier?: number;
+  /** (Sea 40) The tier it can grow to: 5, or 6 (its iron works) once the Iron City is hers. */
+  top?: number;
   /**
    * (Sea 24) Where its next tier goes (the part, its columns still to build, its houses' ground), or null at the top.
    * (Sea 28) `slip`: Docks of its slip to put back (tier 0); `moved`: not in its usual place (taken), beside the yard
    * where it fits; `cramped`: nowhere beside the yard fits it (`cols` empty).
    * (Home 30) `more`: how many more of its piece, joined to the yard anywhere, make the tier; `onto`: those that count already.
    */
-  grow?: { part: 'slip' | 'shed' | 'long' | 'quay' | 'loft'; cols: readonly { x: number; z: number }[]; y: number; moved?: boolean; cramped?: boolean; more?: number; onto?: readonly { x: number; z: number }[] } | null;
+  grow?: { part: 'slip' | 'shed' | 'long' | 'quay' | 'loft' | 'works'; cols: readonly { x: number; z: number }[]; y: number; moved?: boolean; cramped?: boolean; more?: number; onto?: readonly { x: number; z: number }[] } | null;
   /** (Sea 28) A yard of pieces: its pieces as the rules read them (src/empire/lights/sea/yard.ts `YardPiece`), drawn so. */
-  pieces?: readonly { kind: 'slip' | 'quay' | 'shed' | 'loft' | 'more'; cols: readonly { x: number; z: number }[]; y: number; dx: number; dz: number; n: number; x: number; z: number }[];
-  offers: readonly { kind: ShipKind; price: number; minutes: number; can: boolean }[];
+  pieces?: readonly { kind: 'slip' | 'quay' | 'shed' | 'loft' | 'works' | 'more'; cols: readonly { x: number; z: number }[]; y: number; dx: number; dz: number; n: number; x: number; z: number; tops?: readonly number[] }[];
+  /** (Sea 40) `blocks`: what she costs besides her gold. The ironclad is offered once the Iron City is hers. */
+  offers: readonly { kind: ShipKind; price: number; blocks?: number; minutes: number; can: boolean }[];
   /** A ship on the slip now (its id), or null. */
   building: number | null;
 }

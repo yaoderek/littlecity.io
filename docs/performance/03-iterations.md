@@ -194,6 +194,14 @@ With Low Power Mode on, macOS gives the processor and the card about half their 
   the laptop on its battery saver took 15. The everyday 3.7 ms has no big part left: life 1.7 to 2.3,
   the drawing 0.8, the rules 0.7.
 - **Phone memory**, by `tools/page-memory.mjs`: about 1.1 GB at sea in the order's figure; steps 63, 68, 99 and 100 since.
+  One reading of `0655f8782` (23 December, `?empire=new&seed=7&ready=voyage`, 390 x 844 at 3x, 60 s, a busy Mac): the page's
+  footprint 669 MB at the end, 863 at its peak; the script's heap 138 MB alive; its buffers 376 to 491 MB while the world
+  opens, 168 after; the card 75 MB. The largest thing left is the tile builders: 569 MB in three workers at 40 s, 29 to 71
+  after. Begin there: what a builder holds at that moment, and whether two of them need it at once.
+- **The Free game's barge** (step 109's fault, repaired on the Empire's big map only): checked in a test on the 48 map, a river
+  three wide, four minutes each. Running north to south it goes wrong with the first dock 0 or 1 squares from the river's closed
+  end, east to west wherever the dock is: the new barge lies across the river, is nudged aside, gives its run up, poles out to sea and
+  is off the map after 102 to 114 s, till the next edit makes another. Not repaired: Free is not this order's to change.
 - **Seen once and not explained:** 225 ms on taking the helm in a real window, the page at work for 5 of them (not without a
   window); the yards' look 28 ms along the docks on a busy Mac (`yards.system.ts`, `look`: every half second it lays out every
   ruin again to see whether one changed).

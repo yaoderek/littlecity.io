@@ -1,7 +1,8 @@
 // (Look 02) The ship lineup as it is seen: every ship of the Empire side by side on open water, in a line ahead, all
 // heading one way, riding a gentle swell, sails set and played by one wind (./lineup.rules.ts says where and how). Owner: Look.
 //
-//   hers      the Hope (her first boat), the settlers' skiff, the skiff, the cog, the pathfinder, the frigate, the galleon
+//   hers      the Hope (her first boat), the settlers' skiff, the skiff, the cog, the pathfinder, the frigate, the galleon,
+//             (Sea 40) her ironclad
 //   others    a town's trader, the Red Sails' brig, the Grey Court's frigate and ship of the line, the man-o'-war, the
 //             wreckers' sloop, the raiders' longship, the hulk
 //   iron      (World 13b) the Grey Court's frigate, the Iron Fleet's turret ship and ironclad, her frigate
@@ -25,6 +26,7 @@ import { canvasLocal, canvasShape, newCanvas, trimCanvas, type Canvas } from '@/
 import { boatMesh, RIG, sailMesh, yardMesh } from '@/life/lights/sea/meshes';
 import { billowSails } from '@/life/lights/ships/billow';
 import { SKIFF_SCALE } from '@/life/lights/ships/director';
+import { IRONCLAD_SCALE } from '@/empire/voyage/sailing';
 import { fly, mulInto } from '@/life/motion/pose';
 import { Vessel } from '@/life/raid/vessel';
 import { ShipBody } from '@/life/ships/body';
@@ -50,6 +52,7 @@ const HERS: readonly Entry[] = [
   { what: 'body', kind: 'pathfinder', look: 13, style: EMPIRE_STYLE.hers, scale: 1, len: 7 },
   { what: 'body', kind: 'frigate', look: 14, style: EMPIRE_STYLE.hers, scale: 1, len: 7.6 },
   { what: 'body', kind: 'galleon', look: 15, style: EMPIRE_STYLE.hers, scale: 1, len: 8 },
+  { what: 'body', kind: 'ironclad', look: 16, style: EMPIRE_STYLE.hers, scale: IRONCLAD_SCALE, len: 12.5 },
 ];
 const OTHERS: readonly Entry[] = [
   { what: 'body', kind: 'cog', look: 3, style: EMPIRE_STYLE.merchant, scale: 1, len: 6 },

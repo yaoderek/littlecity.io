@@ -34,12 +34,8 @@ export interface TapTarget {
    * of placing a house."
    */
   card?: boolean;
-  /**
-   * (Sea 34) Taken whatever is in hand, and the pointer is a hand over it with no piece's preview under it: the
-   * shipyard, whose own pieces a click opens (src/life/lights/ships/yard-hover.ts). Its `hit` misses where the click
-   * is the builder's (a pale square of its next part).
-   */
-  always?: boolean;
+  /** (Sea 34) The pointer is a hand over it, though it is drawn nowhere of its own: the shipyard (src/life/lights/ships/yard-hover.ts). */
+  shows?: boolean;
   /** (Slice 04f) A ripe bubble: gathered as the pointer passes over it (`gatherAt`), no click needed. */
   gather?: boolean;
 }
@@ -81,8 +77,8 @@ export function tapAt(stage: LifeStage, ray: Ray, o: { held?: boolean } = {}): b
  * under it: a tap there gathers, it builds nothing. (The ground's own targets, the mist's tag among them, keep
  * the preview: the mist's soft refusal is the interface's.)
  */
-export function tapsDrawn(stage: LifeStage, ray: Ray): boolean {
-  return takerAt(stage, ray, true) !== null;
+export function tapsDrawn(stage: LifeStage, ray: Ray, held = false): boolean {
+  return takerAt(stage, ray, true, held) !== null;
 }
 
 /**
@@ -90,8 +86,8 @@ export function tapsDrawn(stage: LifeStage, ray: Ray): boolean {
  * visitor: a target that says where it is drawn), doing nothing; null: none. The town view's
  * hover asks it, for the hand cursor (src/ui/lights/index.ts `hover`).
  */
-export function tapTargetAt(stage: LifeStage, ray: Ray): TapTarget | null {
-  return takerAt(stage, ray, true);
+export function tapTargetAt(stage: LifeStage, ray: Ray, held = false): TapTarget | null {
+  return takerAt(stage, ray, true, held);
 }
 
 /**
@@ -110,7 +106,7 @@ function takerAt(stage: LifeStage, ray: Ray, drawn = false, held = false): TapTa
   let best: TapTarget | null = null, bestT = Infinity;
   for (const list of r.targets) {
     for (const t of list()) {
-      if ((drawn && !t.near && !t.always) || (held && t.card && !t.always)) continue;
+      if ((drawn && !t.near && !t.shows) || (held && t.card)) continue;
       const at = t.hit(o, d);
       if (at !== null && at < bestT) {
         bestT = at;

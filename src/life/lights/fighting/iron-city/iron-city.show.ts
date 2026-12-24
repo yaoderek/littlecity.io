@@ -9,14 +9,16 @@
 //   the Missions  the siege's first step not done, with its hint (the logbook's hook: shown in the Missions ashore and
 //                 at the helm, its hint tucked with them): breach the outer wall (the gate towers' guns, n of m), sink
 //                 the ironclads (n of m), silence the inner ring (n of m), light the Iron Light. Leads while she is near.
+//                 (Sea 40) Won, at the helm: her new ship, the ironclad, until she has one.
 //   the hand      the first time she sights the city at the helm, the guide's hand points at the gate towers for HAND
 //                 seconds (the lookout towers' glove, ../towers/towers.show.ts).
 //   the words     her first sight of the city (the helm's caption, and its hint on the passing line), the boom going,
-//                 the treasury and the iron plate when the Iron Light is lit. (Its conquest is the conquest's own.)
+//                 the treasury, the iron plate and her new ship when the Iron Light is lit. (Its conquest is the conquest's own.)
 
 import { CELL_H, key } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { EyePose } from '@/render/api';
+import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { mischiefOf } from '@/life/mischief/director';
@@ -29,7 +31,7 @@ import { empireOf } from '../../empire';
 import { eyeToScreen, seenOnScreen } from '../../sea/eye';
 import { sayAtSea, seaOf } from '../../sea/show';
 import { passLine } from '../../tag/passing';
-import { addTodos } from '../../todo';
+import { addTodos, type TodoLine } from '../../todo';
 import { appView } from '../../view';
 import { lookingFrom } from '../sight';
 import lines from './iron-city.lines';
@@ -88,6 +90,8 @@ function sayTold(st: State, api: Siege): void {
     } else if (tl.what === 'won') {
       st.later.push({ in: 2.5, text: lines.line('iron-city.treasury'), ui: 'iron-city', life: 7 });
       if ((tl.n ?? 0) > 0) st.later.push({ in: 5, text: lines.line('iron-city.plate'), ui: 'iron-city-plate', life: 8 });
+      // (Sea 40) And the ship itself: her yard can build one now.
+      st.later.push({ in: 10, text: lines.line('iron-city.ironclad'), ui: 'iron-city', life: 8 });
     }
   }
 }
@@ -209,6 +213,13 @@ function row(api: Siege, near: boolean): { id: string; text: string; picture: 'c
   }
 }
 
+/** (Sea 40) Won, and no ironclad of hers yet: at the helm the Missions send her home for one, first of all while she is by the city (ashore the guide's own steps do). */
+function newShip(e: Empire, helm: boolean, near: boolean): TodoLine[] {
+  const yard = e.yards()[0], slip = yard?.pieces?.find((p) => p.kind === 'slip');
+  if (!helm || !yard || e.ships().some((s) => s.kind === 'ironclad')) return [];
+  return [{ id: 'iron-city-ironclad', text: lines.line('iron-city.ironclad'), picture: 'hammer', ...(slip ? { at: { x: slip.x, z: slip.z } } : {}), hint: lines.line('iron-city.ironclad-hint'), lead: near }];
+}
+
 export default defineSystem<State>({
   id: 'lights.fighting.iron-city',
   order: 45,
@@ -219,7 +230,8 @@ export default defineSystem<State>({
       const api = e ? contentOf(e, siege) : null;
       if (!api?.city) return [];
       const b = lookingFrom(st.stage);
-      return row(api, !!b && Math.hypot(b.x - api.city.x, b.z - api.city.z) <= SIEGE.sight + 20);
+      const near = !!b && Math.hypot(b.x - api.city.x, b.z - api.city.z) <= SIEGE.sight + 20;
+      return api.step() === 'done' ? newShip(e as unknown as Empire, seaOf(st.stage)?.voyage.helm === true, near) : row(api, near);
     });
     return st;
   },

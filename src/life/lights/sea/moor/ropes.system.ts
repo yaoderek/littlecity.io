@@ -22,7 +22,7 @@ import { ropesOf, type RopeEnd } from './ropes';
 /** Seconds a rope takes to go over; how high it flies; its slack. */
 const OVER = 0.55, HIGH = 0.5;
 /** Her rail over the water, by her kind. */
-const RAIL: Record<string, number> = { first: 0.36, skiff: 0.42, cog: 0.62, galleon: 0.95 };
+const RAIL: Record<string, number> = { first: 0.36, skiff: 0.42, cog: 0.62, galleon: 0.95, ironclad: 1 };
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
 /** A rope 1 long along +X, hanging in the middle by 1 (scaled by its slack). */
