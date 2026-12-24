@@ -22,7 +22,7 @@ const PANES = ['#ffd36e', '#e9705a', '#6fb9e6', '#f2a0b8'];
 /** Station of the belfry's middle; half its width across and along; the height its arches spring from its deck and the crown's top. */
 const BELFRY = { t: 0.46, hx: 0.5, hz: 0.56, spring: 1.75, arch: 2.2, crown: 3.7 } as const;
 /** Where the bell hangs (its pivot, ship's frame), and its size against the drowned choir's bell. */
-export const BELL_AT: { y: number; size: number } = { y: 2.24, size: 0.5 };
+export const BELL_AT: { y: number; size: number } = { y: 2.24, size: 0.6 };
 
 const spec: ShipHullSpec = {
   length: 5.4, beam: 1.72, draft: 0.36, widest: 0.47, widestY: 0.3, transom: 0.68, bowPoint: 0.76, stemRake: 0.36, transomRake: 0.12,
@@ -194,7 +194,7 @@ function draw(b: MeshBuilder, r: ShipRig, liv: Livery): void {
 
 export const bellship: GiftDrawing = {
   rig,
-  livery: (her) => ({ ...her, hull: TEAL, upper: STONE, wale: GOLD, rail: STONE_DARK, deck: RAMPS.wood[5]!, bulkhead: STONE_DARK, spar: RAMPS.wood[7]!, trim: STONE, cloth: '#eaf3ea', emblem: '#4f949c', seam: '#b9cdc4', mark: 1, strake: null, band: null }),
+  livery: (her) => ({ ...her, hull: TEAL, upper: STONE, wale: GOLD, rail: STONE_DARK, deck: '#e9e2d0', bulkhead: STONE_DARK, spar: RAMPS.wood[7]!, trim: STONE, cloth: '#eaf3ea', emblem: '#4f949c', seam: '#b9cdc4', mark: 1, strake: null, band: null }),
   draw,
   past: { stern: 0.17, bow: 0, beam: 0.06 },
   lastUp: ['belfry-step', 'belfry', 'cornice', 'pinnacles', 'crown', 'cross', 'bell-beam'],

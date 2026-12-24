@@ -8,7 +8,7 @@ export default defineLines('gift', {
     'gift.role-bellship': 'Spoils their aim',
     'gift.for-bellship': 'Her bell tolls by itself, and foes near her miss for a few seconds',
     'gift.isleship': 'Isle ship',
-    'gift.role-isleship': 'Bombs from above',
+    'gift.role-isleship': 'Drops bombs',
     'gift.for-isleship': 'No guns: her little isle flies out, drops one bomb and is wound back in',
     'gift.greenship': 'Living ship',
     'gift.role-greenship': 'Mends herself',
@@ -26,6 +26,8 @@ export default defineLines('gift', {
     'gift.from': 'Win {place}',
     'gift.aim': 'Click to send the isle over it',
     'gift.winding': 'Winding the isle back in',
+    'gift.put': 'Put on',
+    'gift.off': 'Take off',
   },
   zh: {
     'gift.bellship': '钟声船',
@@ -50,13 +52,15 @@ export default defineLines('gift', {
     'gift.from': '赢下{place}',
     'gift.aim': '点击，派小岛飞过去',
     'gift.winding': '正在绞回小岛',
+    'gift.put': '装上',
+    'gift.off': '取下',
   },
   es: {
     'gift.bellship': 'Barco campana',
     'gift.role-bellship': 'Estropea su puntería',
     'gift.for-bellship': 'Su campana suena sola y los enemigos cercanos fallan unos segundos',
     'gift.isleship': 'Barco isla',
-    'gift.role-isleship': 'Bombas desde arriba',
+    'gift.role-isleship': 'Suelta bombas',
     'gift.for-isleship': 'Sin cañones: su islita sale volando, suelta una bomba y se recoge con el cabrestante',
     'gift.greenship': 'Barco vivo',
     'gift.role-greenship': 'Se cura sola',
@@ -74,6 +78,8 @@ export default defineLines('gift', {
     'gift.from': 'Gana {place}',
     'gift.aim': 'Haz clic para enviar la isla',
     'gift.winding': 'Recogiendo la isla',
+    'gift.put': 'Poner',
+    'gift.off': 'Quitar',
   },
   fr: {
     'gift.bellship': 'Navire à cloche',
@@ -98,6 +104,8 @@ export default defineLines('gift', {
     'gift.from': 'Remporte {place}',
     'gift.aim': 'Clique pour y envoyer l’île',
     'gift.winding': 'On ramène l’île',
+    'gift.put': 'Monter',
+    'gift.off': 'Retirer',
   },
   pt: {
     'gift.bellship': 'Navio do sino',
@@ -122,6 +130,8 @@ export default defineLines('gift', {
     'gift.from': 'Conquiste {place}',
     'gift.aim': 'Clique para mandar a ilha',
     'gift.winding': 'Recolhendo a ilha',
+    'gift.put': 'Colocar',
+    'gift.off': 'Tirar',
   },
   ja: {
     'gift.bellship': '鐘の船',
@@ -146,6 +156,8 @@ export default defineLines('gift', {
     'gift.from': '{place}に勝つ',
     'gift.aim': 'クリックで島を飛ばす',
     'gift.winding': '島を巻き戻している',
+    'gift.put': 'つける',
+    'gift.off': 'はずす',
   },
   ko: {
     'gift.bellship': '종의 배',
@@ -170,6 +182,8 @@ export default defineLines('gift', {
     'gift.from': '{place}에서 승리',
     'gift.aim': '클릭해서 섬을 보내기',
     'gift.winding': '섬을 감아 들이는 중',
+    'gift.put': '달기',
+    'gift.off': '떼기',
   },
   de: {
     'gift.bellship': 'Glockenschiff',
@@ -194,6 +208,8 @@ export default defineLines('gift', {
     'gift.from': 'Gewinne: {place}',
     'gift.aim': 'Klicken: Insel losschicken',
     'gift.winding': 'Die Insel wird eingeholt',
+    'gift.put': 'Anbringen',
+    'gift.off': 'Abnehmen',
   },
   tr: {
     'gift.bellship': 'Çan gemisi',
@@ -218,5 +234,7 @@ export default defineLines('gift', {
     'gift.from': '{place} kazan',
     'gift.aim': 'Adayı göndermek için tıkla',
     'gift.winding': 'Ada geri sarılıyor',
+    'gift.put': 'Tak',
+    'gift.off': 'Çıkar',
   },
 });

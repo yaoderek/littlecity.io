@@ -113,7 +113,7 @@ function draw(b: MeshBuilder, r: ShipRig, liv: Livery): void {
 
 export const isleship: GiftDrawing = {
   rig,
-  livery: (her) => ({ ...her, hull: WHITE, upper: SKY, wale: GOLD, rail: WHITE, deck: RAMPS.wood[1]!, bulkhead: WHITE, trim: GOLD, spar: RAMPS.wood[3]!, cloth: WHITE, emblem: SKY, seam: '#a9c4d6', mark: 2, strake: null, band: null }),
+  livery: (her) => ({ ...her, hull: WHITE, upper: SKY, wale: GOLD, rail: WHITE, deck: '#dbe8ee', bulkhead: WHITE, trim: GOLD, spar: RAMPS.wood[3]!, cloth: WHITE, emblem: SKY, seam: '#a9c4d6', mark: 2, strake: null, band: null }),
   draw,
   past: { stern: 0.17, bow: 0, beam: 0.06 },
   lastUp: ['winch-bed', 'winch-cheek', 'winch-wheel', 'drum', 'turns'],

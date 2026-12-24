@@ -211,6 +211,8 @@ interface Registry {
   lists: Map<string, { list: readonly FoeClaim[]; made: (Made | undefined)[] }>;
   /** (Sea 29) Foes whose sails chain shot tore: their share of pace, and until when. */
   slow?: Map<string, { share: number; until: number }>;
+  /** (Fighting 31) Foes a bell dazed: until when. */
+  daze?: Map<string, number>;
   /** (Sea 29) Foes fire shot set burning: until when, and when the fire's next hit comes. */
   burn?: Map<string, { until: number; next: number }>;
 }
@@ -513,6 +515,22 @@ export function slowFoe(ctx: Ctx, id: string, share: number, until: number): voi
   const slow = (registryOf(ctx).slow ??= new Map());
   const was = slow.get(id);
   slow.set(id, { share: Math.max(0.1, Math.min(1, Math.min(share, was && was.until > ctx.s.played ? was.share : 1))), until: Math.max(until, was?.until ?? 0) });
+}
+
+/** (Fighting 31) The bell ship's toll dazed a foe until then (seconds of play): the duel lays its gun no tighter than wide of wide. Not saved. */
+export function dazeFoe(ctx: Ctx, id: string, until: number): void {
+  if (!Number.isFinite(until)) return;
+  const daze = (registryOf(ctx).daze ??= new Map());
+  daze.set(id, Math.max(until, daze.get(id) ?? 0));
+}
+
+/** (Fighting 31) A foe is dazed now (`dazeFoe`). */
+export function dazedOf(ctx: Ctx, id: string): boolean {
+  const daze = registryOf(ctx).daze, until = daze?.get(id);
+  if (until === undefined) return false;
+  if (until > ctx.s.played) return true;
+  daze!.delete(id);
+  return false;
 }
 
 /** (Sea 29) A foe's share of its pace now: below 1 while its sails are torn (`slowFoe`), else 1. */
