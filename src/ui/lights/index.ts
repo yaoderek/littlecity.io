@@ -44,7 +44,7 @@ import { raidPlaceOf } from '@/life/lights/raid/kept';
 import { edgeOf } from '@/life/lights/sea/fight-view';
 import { leaveJob } from '@/life/lights/view';
 import { createMendCursor } from './mend';
-import { createShownBlocks, type Cards } from './blocks-shown';
+import { createGivesBack, createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
 import { isMischiefTool, type ItemId } from '../pieces';
@@ -103,7 +103,7 @@ export interface LightsHost {
   readonly chaptersReady?: number;
   /** (Platform 33) Has the Empire look at the town as it is now, if it has yet to since the last edit (./gate.ts). */
   looked?(): void;
-  /** (Platform 33) It has yet to look at the town since the last edit: it does in the next frame. */
+  /** (Platform 33) It has yet to look at the town since the last edit (it does in the next frames): not once `looked` has had it look. */
   owing?(): boolean;
   /** Stage 3: the world's survivor towns (./towns.ts): the trader's card, a town's card. Absent: none shown. */
   readonly towns?: TownsSource;
@@ -690,16 +690,13 @@ export function createLightsUi(o: {
   count.el.append(awayTag.el);
   // The Blocks tile rises as the cards land (Derek): ./blocks-shown.ts, told by the town's flights.
   const shownBlocks = createShownBlocks(empire().blocks, performance.now());
-  /** The Blocks there were before an undo, a redo or an erase, until the Empire has looked at what it gave back; null: none waits. */
-  let backFrom: number | null = null;
-  const settleBack = (): void => {
-    if (backFrom === null || o.host.owing?.()) return;
-    const from = backFrom, now = empire().blocks;
-    backFrom = null;
-    if (now <= from) return;
-    shownBlocks.back(now - from, now);
-    dirty = true;
-  };
+  // (Platform 33) What an undo, a redo or an erase gives back is on it at once: no card flies for that.
+  const givesBack = createGivesBack(shownBlocks, {
+    count: () => empire().blocks,
+    looked: () => o.host.looked?.(),
+    owing: () => o.host.owing?.() ?? false,
+    rose: () => (dirty = true),
+  });
   const cardsNow = (): Cards => (view ? blockCardsNow(view.stage) : { flying: 0, expected: 0 });
   if (view)
     offs.push(
@@ -1000,14 +997,7 @@ export function createLightsUi(o: {
       const r = view.screenToRay(x, y);
       return r ? guide.partRun(r.origin, r.dir, tray.state.item) : null;
     },
-    givingBack(act) {
-      // (Platform 33) What the last edit spent is counted first; what this one gives back, once the Empire has looked at it.
-      o.host.looked?.();
-      backFrom ??= empire().blocks;
-      const done = act();
-      settleBack();
-      return done;
-    },
+    givingBack: givesBack.doing,
     chop(x, y, pick) {
       if (!felling || !axeOn() || !felling.chop(x, y, pick)) return false;
       hush = { x, y };
@@ -1110,7 +1100,7 @@ export function createLightsUi(o: {
         tray?.refresh();
         showSpecials();
       }
-      settleBack();
+      givesBack.frame();
       if (shownBlocks.update(empire().blocks, performance.now(), cardsNow())) dirty = true;
       if (dirty) {
         dirty = false;
