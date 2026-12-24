@@ -15,7 +15,6 @@
 // is in a storm: "Get out of the storm", and which way from her bow clear water lies.
 
 import { SEA_Y } from '@/core/grid';
-import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf, headingOf, mastheadOf, hullOf, turnFrom } from '@/empire/voyage/sailing';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
@@ -23,7 +22,6 @@ import { airborne } from '@/gen/airborne';
 import { smoothBall } from '@/gen/soft';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { lifeFocus } from '@/life/focus';
-import { empireOf } from '@/life/lights/empire';
 import { hitAt, warmHits } from '@/life/lights/fighting/blast/hit';
 import { boltLight, FLASH_AMOUNT, FLASH_SECONDS, THUNDER } from '@/life/lights/opening/beats';
 import { boltMesh } from '@/life/lights/opening/sea-art';
@@ -36,10 +34,11 @@ import { fly, place } from '@/life/motion/pose';
 import type { WeatherSignal } from '@/life/season';
 import { cached } from '@/parts/lights/art';
 import { tellWild } from '../wild';
+import { roughSeaOf, stagedStorm, type SeaSeen } from './acting';
 import { BOLT, boltHaloMesh, boltPose, skyBoltMesh } from './bolt';
 import lines from './rough-sea.lines';
 import { clearSheets, noSheets, stepSheets, type Sheets } from './sheets';
-import roughSea, { STORM, type RoughSea, type Strike } from './rough-sea.rules';
+import { STORM, type Strike } from './rough-sea.rules';
 
 /** The weather leaned on: at the heart of rough water, and in a storm (cloud, rain, wind); seconds to ease. */
 export const SKY = { rough: { cloud: 0.75, rain: 0, gust: 0.55 }, storm: { cloud: 1, rain: 1, gust: 1 }, ease: 2.5 } as const;
@@ -84,7 +83,7 @@ interface State {
 }
 
 /** Where a ship of hers is drawn now (her own at the helm from the voyage, a ship of her fleet from the rules). */
-function shipNow(st: State, r: RoughSea, k: Strike): { x: number; z: number } | null {
+function shipNow(st: State, r: SeaSeen, k: Strike): { x: number; z: number } | null {
   const v = seaOf(st.stage)?.voyage;
   if (k.helm && v?.helm) return { x: v.boat.x, z: v.boat.z };
   return r.shipAt(k.key);
@@ -132,9 +131,10 @@ export default defineSystem<State>({
     out: null,
   }),
   update(st, dt, signals: Signals) {
-    const empire = empireOf(st.stage);
-    const r = empire ? contentOf(empire, roughSea) : null;
+    // (Slice 06) A film's storm, while one plays: nothing is said of it, and its bolts fall into the sea.
+    const film = stagedStorm(st.stage), r = roughSeaOf(st.stage);
     if (!r) return;
+    if (film) dt = film.dt;
     st.t += dt;
     st.fx ??= new Fx(st.stage);
     st.fx.step(dt);
@@ -178,7 +178,7 @@ export default defineSystem<State>({
     const w = (signals as { weather?: WeatherSignal }).weather;
     // (Sea 41) The storm's rain falls in sheets, wherever the view is; the season's own gives way to it inside.
     // (The wind is asked once, as a storm begins: it is kept.)
-    if (at) stepSheets(st.sheets, storm, at, storm && storm.n !== st.sheets.n ? signals.wind(at.x, at.z) : KEPT, (w?.rain ?? 0) * (1 - stormHere), flash, st.t, dt);
+    if (at) stepSheets(st.sheets, storm, at, storm && storm.n !== st.sheets.n ? (film?.wind ?? signals.wind(at.x, at.z)) : KEPT, (w?.rain ?? 0) * (1 - stormHere), flash, st.t, dt);
     if (w && !Object.isFrozen(w)) {
       w.cloud = Math.max(w.cloud, st.sky.cloud);
       w.rain = Math.max(w.rain, st.sky.rain);
@@ -215,7 +215,7 @@ export default defineSystem<State>({
         continue;
       }
       const u = r.played - k.bolt;
-      if (!st.struck.has(k)) {
+      if (!st.struck.has(k) && !film) {
         st.struck.add(k);
         hitAt(st.fx, st.stage, here.x, SEA_Y + 0.7, here.z, { ship: true });
         sayAtSea({ ui: 'rough-sea-struck', text: lines.line(k.helm ? 'rough-sea.struck' : 'rough-sea.struck-fleet'), x: here.x, y: top, z: here.z, life: 3 }, st.stage);
@@ -246,7 +246,13 @@ export default defineSystem<State>({
     }
 
     // ── said ──
-    if (storm && storm.n !== st.stormSaid && helm) {
+    if (film) {
+      // (Told again of the storm itself once it is over.)
+      st.stormSaid = 0;
+      st.out = null;
+      return;
+    }
+    if (storm && storm.phase === 'gathering' && storm.n !== st.stormSaid && helm) {
       st.stormSaid = storm.n;
       sayAtSea({ ui: 'rough-sea-coming', text: lines.line('rough-sea.coming'), x: storm.x, y: SEA_Y + 3, z: storm.z, life: SAID.life + 1 }, st.stage);
     }

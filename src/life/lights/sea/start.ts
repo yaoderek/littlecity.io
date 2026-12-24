@@ -39,7 +39,9 @@ import { AIM_CLIMB } from '@/life/lights/fighting/blast/arc';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
-import { seeWonder, wonderInSight, wondersSeen } from './first-sight/first-sight';
+import { FILM_LAMP, filmWater } from '../films/hold';
+import { hasFilm, meetWonder } from '../films/wonders/meet';
+import { seeWonder, sightOf, wonderInSight, wondersSeen } from './first-sight/first-sight';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
 import { fleetHulls } from '@/life/lights/nations/show';
 import { raidHulls, seaKeep } from '@/life/lights/raid/keep';
@@ -238,7 +240,11 @@ export function findName(f: Pick<Find, 'kind' | 'id'>): string {
   }
 }
 
+/** (Slice 06) How long after the last shot at her the fight is still on (ms). */
+const FIRED_ON_MS = 8000;
+
 export function startSea(host: SeaHost): Sea {
+  let firedOn = -Infinity;
   const { view, empire, plan } = host;
   // (Sea 19) What is built on the water, at the water's level or above it (a span, its footing): solid to every craft.
   // (Home 18) And her great works (the sea fort, the dry dock, the great market), which are drawn, not blocks.
@@ -625,7 +631,15 @@ export function startSea(host: SeaHost): Sea {
       // (Sea 31) She has seen it whole: its footprint explored, so its look round shows it, not its shape in the mist.
       const w = plan.wonders?.find((v) => v.id === id);
       if (w) seeWonder(host.field, w);
-      host.state.seaWondersSeen = [...seen, id];
+      const mark = (): void => {
+        host.state.seaWondersSeen = [...wondersSeen(host.state.seaWondersSeen).filter((v) => v !== id), id];
+      };
+      // (Slice 06) Its own film (../films/wonders), as soon as nothing is in the way; one without has the look round.
+      if (w && hasFilm(id)) {
+        meetWonder(view.stage, { id, x: w.x + 0.5, z: w.z + 0.5, reach: sightOf(w.box[2] - w.box[0]) + 4, since: performance.now(), mark });
+        return false;
+      }
+      mark();
       momentOf(view.stage, 'wonder');
       return true;
     },
@@ -1948,6 +1962,9 @@ export function startSea(host: SeaHost): Sea {
         const second = fightSecond.id === null ? undefined : foes.find((f) => f.id === fightSecond.id);
         fightHeld = on ? [heldOf(on), ...(second ? [heldOf(second)] : [])] : [];
         show.fighting = on !== null || foes.some((f) => hyp(f.x - b.x, f.z - b.z) < (f.firing || f.long !== undefined ? f.reach * 2.5 : f.reach));
+        // (Slice 06) Somebody is firing at her, or was a moment ago: no film begins (../films/calm.ts). Ships only near are no fight yet.
+        if (foes.some((f) => f.firing && hyp(f.x - b.x, f.z - b.z) < f.reach * 2.5)) firedOn = performance.now();
+        show.underFire = performance.now() - firedOn < FIRED_ON_MS;
         // (Fighting 10d) With a mouse the view is the mouse's alone: the fight view opens round her and the foe on a phone.
         // (Look 04) Fire held, the view never gives way to a look round: she aims.
         const margins = touch ? touchMargins(W(), H()) : undefined;
@@ -1969,6 +1986,7 @@ export function startSea(host: SeaHost): Sea {
       } else {
         fight.reset();
         show.fighting = false;
+        show.underFire = false;
         fightOn = null;
         fightHer = null;
         fightHeld = [];
@@ -2056,13 +2074,15 @@ export function startSea(host: SeaHost): Sea {
       // The boat's lamp at a helm: its pool as wide as her lamp is long. (Sea 25: only at a helm, where the dark water
       // round her is her lamp's warning; left, what she explored is the light lane of explored sea, render/mist.ts
       // SEEN_SEA, and a boat lying out of the helm is not drawn.)
-      setLampReach(voyage.repaired && voyage.helm ? voyage.lamp * (empire.lightPower('lamp') ?? 1) : null);
-      host.setBoat(voyage.repaired ? { x: b.x, z: b.z } : null);
+      const there = filmWater(); // (Slice 06) a film seen again: the water where it plays, and the ship in it
+      setLampReach(there ? FILM_LAMP : voyage.repaired && voyage.helm ? voyage.lamp * (empire.lightPower('lamp') ?? 1) : null);
+      host.setBoat(there ? there.her : voyage.repaired ? { x: b.x, z: b.z } : null);
       // The sea as the mist is told it: the lit lights nearest her, and how heavy the sea is (eased).
       heavyShown += ((voyage.helm ? voyage.heavy : 0) - heavyShown) * Math.min(1, dt * 0.7);
       const lights = [{ x: voyage.berth.x, z: voyage.berth.z, reach: 30 }, ...empire.litWater().map((l) => ({ x: l.x, z: l.z, reach: l.reach ?? 30 }))];
       lights.sort((p, q) => hyp(p.x - b.x, p.z - b.z) - p.reach - (hyp(q.x - b.x, q.z - b.z) - q.reach));
-      setSeaLook({ lights: lights.slice(0, SEA_LIGHTS), heavy: heavyShown });
+      if (there) lights.unshift(there);
+      setSeaLook({ lights: lights.slice(0, SEA_LIGHTS), heavy: there ? 0 : heavyShown });
       // What glows above the mist, through the helm's eye.
       const sw = W(), sh = H();
       const far = empire.farSight();

@@ -80,3 +80,10 @@
 .lc-almanac-realm .lc-almanac-small[aria-pressed='true'] { background: color-mix(in srgb, var(--lc-pick) 45%, transparent); }
 .lc-almanac-realm p { margin: 6px 2px 0; font-size: 12px; line-height: 1.35; }
 .lc-touch .lc-almanac-realm p { font-size: 14px; }
+
+/* (Slice 06) Seen at sea: a film a line, two beside each other. */
+.lc-almanac-seen { flex: none; max-height: 128px; overflow-y: auto; border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent); }
+.lc-almanac-films { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
+.lc-almanac-film { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; min-height: 30px; padding: 4px 6px; text-align: left; }
+.lc-almanac-film .lc-icon { width: 16px; height: 16px; display: block; flex: none; }
+.lc-touch .lc-almanac-film { min-height: 44px; }

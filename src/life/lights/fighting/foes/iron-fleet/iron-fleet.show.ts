@@ -30,11 +30,13 @@ import { fxOf } from '@/life/fx/fx';
 import { place } from '@/life/motion/pose';
 import { ironFunnels } from '@/parts/actors/ships/rig';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
+import { stagedIron } from './acting';
 import lines from './iron-fleet.lines';
 import fleetRules, { FLEET, hullOfIron, IRON_PREFIX, type IronFleet, type IronKind, type IronTold, type IronView } from './iron-fleet.rules';
 import { addFoeBar, type BarFoe } from '../../bar/bar';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
+const NONE: readonly IronView[] = [];
 const DOWN = 4;
 const NEAR = 170;
 const CAP = 8;
@@ -77,7 +79,7 @@ interface State {
  * City's stacks': ../../iron-city/iron-city.show.ts), at a funnel's size. It is left where it rose, swelling and leaning
  * downwind, so a ship under way trails a line of them astern; it thins to nothing at the end of its life.
  */
-function funnelSmoke(stage: LifeStage, x: number, y: number, z: number, wind: { dirX: number; dirZ: number; strength: number }, n: number): void {
+export function funnelSmoke(stage: LifeStage, x: number, y: number, z: number, wind: { dirX: number; dirZ: number; strength: number }, n: number): void {
   const carry = PLUME.drift * (0.5 + wind.strength);
   fxOf(stage).play(PUFF, PLUME.life, (t, m) => {
     const grow = Math.min(1, t / 0.5), fade = t > 0.75 ? (1 - t) / 0.25 : 1;
@@ -217,7 +219,7 @@ export default defineSystem<State>({
     sayTold(st, f);
     const voyage = seaOf(st.stage)?.voyage;
     const her = voyage ? { x: voyage.boat.x, z: voyage.boat.z } : null;
-    drawShips(st, f.ships(), her, dt, signals);
+    drawShips(st, stagedIron(st.stage) ? NONE : f.ships(), her, dt, signals);
     st.unbar ??= addFoeBar(st.stage, () => {
       const b = seaOf(st.stage)?.voyage?.boat;
       return b ? barOf(f.inSight(b.x, b.z)) : null;

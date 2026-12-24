@@ -3,18 +3,15 @@
 // her first boat rides rough water as she rides a heavy sea, src/life/lights/sea/boat.system.ts). Owner: Sea.
 
 import type { Swell } from '@/life/boats/afloat';
-import { contentOf } from '@/empire/lights/shared/content';
-import { empireOf } from '@/life/lights/empire';
 import type { LifeStage } from '@/life/api';
-import roughSea from './rough-sea.rules';
+import { roughSeaOf } from './acting';
 
 /** At the worst: radians she pitches and rolls, columns she heaves. Two uneven beats each, set by where she lies. */
 export const ROUGH_SWELL = { pitch: 0.12, roll: 0.16, heave: 0.3 } as const;
 
 /** How rough the water is at a point now (0 calm to 1), for a drawing. */
 export function roughHere(stage: LifeStage, x: number, z: number): number {
-  const e = empireOf(stage);
-  return e ? (contentOf(e, roughSea)?.roughAt(x, z) ?? 0) : 0;
+  return roughSeaOf(stage)?.roughAt(x, z) ?? 0;
 }
 
 /** Adds rough water's swell at (x, z) to `out` (a ship's own swell), `seconds` the drawings' clock. */

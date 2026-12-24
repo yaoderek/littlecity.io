@@ -37,6 +37,7 @@ import { drawnHullOf, HELM } from '@/empire/voyage/sailing';
 import { LAUNCH_WAIT } from '@/empire/voyage/voyage';
 import { groundY, isLand, Paths } from '../paths';
 import { capFor, rough } from '../view';
+import { crewActs } from '../films/hold';
 import { Walker, type Pt } from '../walker';
 import { gloom } from '@/render/gloom';
 import { boatMesh, capMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh, yardMesh } from './meshes';
@@ -760,7 +761,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
     st.helmsman.update(dt);
   } else if (st.helmsman) st.helmsman.hide();
   // Two of the crew bail as she takes water: bent over the bilge either side of the mast, turn about.
-  if (st.low > 0.12 && aboard) {
+  if (st.low > 0.12 && aboard && !crewActs()) {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     for (let i = 0; i < 2; i++) {
       const h = (st.bailers[i] ??= new Walker(st.stage, 0xba11 + i * 97, i + 21));

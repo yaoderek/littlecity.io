@@ -41,6 +41,8 @@ import { plunge, spray, Waves } from '../water';
 import wonderFights from '../wonder-fights.rules';
 import lines from './colossus.lines';
 import { act, atRest, awakeIn } from './act';
+import { filmWater } from '../../../films/hold';
+import { stagedColossus } from './acting';
 import { ARM, HEAD, newFrames, stand, type Frames, type Pose, type V3 } from './bones';
 import { bandMesh, eyeMesh, pupilMesh, rubbleMesh, sparkMesh } from './colossus.meshes';
 import colossus, { COLOSSUS, offEndOn, OWNER, type Colossus, type ColossusNow, type ColossusTold } from './colossus.rules';
@@ -177,7 +179,10 @@ function drawGiant(st: State, k: Readonly<ColossusNow>, her: { x: number; z: num
   const p = st.pose;
   st.blink -= dt;
   if (st.blink < 0) st.blink = 3 + 2.5 * Math.abs(Math.sin(t * 7.3));
-  act(p, k, her, t, dt, st.blink < 0.16, !st.laid);
+  // (Slice 06) Its film holds it, asleep or free.
+  const film = fighting(k) ? null : stagedColossus(st.stage);
+  if (film) film(p);
+  else act(p, k, her, t, dt, st.blink < 0.16, !st.laid);
   fistFor(k, t, want);
   const quick = k.phase === 'sweep' || k.phase === 'slam' ? 14 : k.phase === 'lies' ? 2.4 : 5;
   for (let i = 0; i < 3; i++) p.fist[i] = st.laid ? toward(p.fist[i]!, want[i]!, quick, dt) : want[i]!;
@@ -427,7 +432,7 @@ export default defineSystem<State>({
     if (!empire || !api) return hideAll(st);
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.colossus !== api) lc.colossus = api;
-    const k = api.now, sea = seaOf(st.stage), her = sea?.voyage.boat ?? null;
+    const k = api.now, sea = seaOf(st.stage), her = filmWater()?.her ?? sea?.voyage.boat ?? null; // (Slice 06: its film seen again, from the ship in it)
     st.untodo ??= addTodos(st.stage, () => {
       const q = st.api?.now;
       return q && fighting(q) ? [{ id: 'colossus', text: lines.line('colossus.mission'), picture: 'cannon', at: { x: PLACE.middle.x, z: PLACE.middle.z }, hint: lines.line(q.chains.wrist < 1 ? 'colossus.hint-ball' : 'colossus.hint-under') }] : [];
@@ -452,13 +457,13 @@ export default defineSystem<State>({
       claimFlesh(st.stage, null, null, 'colossus');
       return hideAll(st);
     }
-    const t = signals.time.seconds, helm = sea?.voyage.helm ? her : null;
+    const t = signals.time.seconds, helm = sea?.voyage.helm ? sea.voyage.boat : null;
     parts(st);
     st.shown = true;
     st.shake = Math.max(0, st.shake - dt * 1.6);
     st.cannons ??= new Cut(st.stage, (wonderOf('colossus')?.blocks ?? []).filter(([, b]) => b.kind === 'cannon').map(([c]) => key(X0 + keyX(c as CellKey), keyY(c as CellKey), Z0 + keyZ(c as CellKey))));
     st.cannons.pose(st.shape, HIDDEN);
-    drawGiant(st, k, helm ? her : null, far < CLOSE, t, dt);
+    drawGiant(st, k, helm ? her : null, far < CLOSE || stagedColossus(st.stage) !== null, t, dt);
     st.still = '';
     drawChains(st, k, t, dt);
     drawSigns(st, k, helm, t);

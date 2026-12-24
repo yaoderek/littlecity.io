@@ -142,9 +142,9 @@ export interface StreamPlan {
  * `out` (Tiles 5): filled again in place, its arrays reused (a flight high over the chart had thousands of chunks to
  * bring in, an object each and a sort, every frame); without it a new plan is made.
  * `ahead` (Platform 33): where the view is about to be set down: the chunks within SNAP of it come in too, after its own,
- * and stay.
+ * and stay. (Slice 06) `reach`: that much round it instead (a wonder about to be filmed).
  */
-export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number, lift = 0, focalPixels = Infinity, out?: StreamPlan, ahead: { x: number; z: number } | null = null): StreamPlan {
+export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number, lift = 0, focalPixels = Infinity, out?: StreamPlan, ahead: { x: number; z: number; reach?: number } | null = null): StreamPlan {
   // Perspective: a one-column feature projects to roughly focalPixels / distance.
   // Keep the landing radius even on small displays. Preserve a wider exit band.
   const near = Math.max(SNAP, Math.min(NEAR, focalPixels / 6));
@@ -192,13 +192,13 @@ export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, 
       const d = lift > 0 ? Math.sqrt(g * g + lift * lift) : g;
       const k = keys[i]!;
       if (full.has(k)) {
-        if (d > far && !(ahead && chunkDistance(chunks[i]!, ahead.x, ahead.z) <= NEAR)) leave.push(k);
+        if (d > far && !(ahead && chunkDistance(chunks[i]!, ahead.x, ahead.z) <= Math.max(NEAR, ahead.reach ?? 0))) leave.push(k);
       } else if (d <= near) {
         dist[i] = d;
         order[m++] = i;
       } else if (ahead) {
         const a = chunkDistance(chunks[i]!, ahead.x, ahead.z);
-        if (a > SNAP) continue;
+        if (a > (ahead.reach ?? SNAP)) continue;
         dist[i] = near + a;
         order[m++] = i;
       }

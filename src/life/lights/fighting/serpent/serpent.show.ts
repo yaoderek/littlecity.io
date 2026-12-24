@@ -37,6 +37,7 @@ import { addFoeBar } from '../bar/bar';
 import { claimFlesh, type FleshHit } from '../kraken/flesh';
 import { strokeMesh } from '../kraken/kraken.meshes';
 import { BODY, girth, halfGap, JOINTS } from './body';
+import { stagedSerpent, type Face } from './acting';
 import { barOfSerpent } from './serpent.bar';
 import lines from './serpent.lines';
 import { chevronMesh, chipMesh, collarMesh, crestAt, discMesh, dropMesh, eyeMesh, frillMesh, HEAD, headMesh, jawMesh, lengthMesh, lidMesh, shadowMesh, SLICE, sliceMesh, steps, tailMesh, underMesh, washMesh } from './serpent.meshes';
@@ -60,19 +61,6 @@ const TWIST = 0.6;
 const wrap = (a: number): number => a - TAU * Math.round(a / TAU);
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const toward = (a: number, b: number, rate: number, dt: number): number => a + (b - a) * (1 - Math.exp(-rate * dt));
-
-/** Its face, each eased toward what it means now. */
-interface Face {
-  /** Its jaw (0 shut, 1 wide), its frills (0 folded, 1 spread), its lids (1 open), its head's turn from its neck's way, its nod, its tilt. */
-  jaw: number;
-  frill: number;
-  lids: number;
-  turn: number;
-  nod: number;
-  tilt: number;
-  eyeX: number;
-  eyeY: number;
-}
 
 interface State {
   stage: LifeStage;
@@ -366,11 +354,11 @@ function mood(st: State, k: Readonly<SerpentNow>, t: number): Face {
   return f;
 }
 
-function drawHead(st: State, k: Readonly<SerpentNow>, her: { x: number; z: number }, t: number, dt: number): void {
+function drawHead(st: State, k: Readonly<SerpentNow>, her: { x: number; z: number }, t: number, dt: number, act: Face | null = null): void {
   const f = st.face, p = st.p, z = k.size * HEAD_SIZE;
   st.blink -= dt;
   if (st.blink < 0) st.blink = 2.4 + hash(k.n, Math.floor(t)) * 3.2;
-  const w = mood(st, k, t);
+  const w = act ?? mood(st, k, t);
   const quick = k.phase === 'lunge' || k.phase === 'burst' ? 16 : 9;
   f.jaw = toward(f.jaw, w.jaw, quick, dt);
   f.frill = toward(f.frill, w.frill, 7, dt);
@@ -390,7 +378,7 @@ function drawHead(st: State, k: Readonly<SerpentNow>, her: { x: number; z: numbe
   f.turn = toward(f.turn, Math.max(-1.15, Math.min(1.15, to)) * w.turn * (Math.abs(to) > 2.5 ? 0.5 : 1), 5, dt);
   // (High over the water it looks down at her; low, it lies along its neck.)
   const down = -Math.atan2(p[1]! - SEA_Y - 0.9, away) * 0.8;
-  const pitch = (k.phase === 'burst' || (k.phase === 'rise' && k.pt < 1.7) ? 0.75 : lerp(Math.max(-0.75, Math.min(0.6, neck * 0.85)), down, up)) + w.nod;
+  const pitch = (act ? 0 : k.phase === 'burst' || (k.phase === 'rise' && k.pt < 1.7) ? 0.75 : lerp(Math.max(-0.75, Math.min(0.6, neck * 0.85)), down, up)) + w.nod;
   f.nod = toward(f.nod, pitch, k.phase === 'burst' ? 14 : 7, dt);
   const yaw = yaw0 + f.turn;
   fly(p[0]!, p[1]!, p[2]!, yaw, f.nod, f.tilt, z, st.headM);
@@ -681,6 +669,13 @@ function onPhase(st: State, k: Readonly<SerpentNow>): void {
   }
 }
 
+/** A new one: its face at rest. */
+function rest(st: State, k: Readonly<SerpentNow>): void {
+  st.n = k.n;
+  st.phase = '';
+  Object.assign(st.face, { jaw: 0, frill: 0.3, lids: 1, turn: 0, nod: 0, tilt: 0, eyeX: 0, eyeY: 0 });
+}
+
 export default defineSystem<State>({
   id: 'lights.fighting.serpent',
   order: 46,
@@ -712,6 +707,20 @@ export default defineSystem<State>({
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.serpent !== api) lc.serpent = api;
     st.untodo ??= addTodos(st.stage, () => (st.api?.now && st.api.now.ending === null ? [{ id: 'serpent', text: lines.line('serpent.mission'), picture: 'cannon', at: { x: st.api.now.x, z: st.api.now.z }, hint: lines.line('serpent.hint') }] : []));
+    // (Slice 06) Its film shows it: the serpent it is told of, and nothing said till that is over.
+    const film = stagedSerpent(st.stage);
+    if (film) {
+      st.boss = music(st.stage, api.now, st.boss);
+      parts(st);
+      if (st.n !== film.k.n) rest(st, film.k);
+      st.shown = true;
+      layJoints(st, film.k);
+      drawBody(st, film.k, signals.time.seconds);
+      drawHead(st, film.k, film.her, signals.time.seconds, film.dt, film.face);
+      drawSigns(st, film.k, film.her, 0);
+      claimFlesh(st.stage, null, null, 'serpent');
+      return;
+    }
     const k = api.now;
     sayTold(st, api, k);
     st.boss = music(st.stage, k, st.boss);
@@ -723,11 +732,7 @@ export default defineSystem<State>({
     }
     const t = signals.time.seconds;
     parts(st);
-    if (st.n !== k.n) {
-      st.n = k.n;
-      st.phase = '';
-      Object.assign(st.face, { jaw: 0, frill: 0.3, lids: 1, turn: 0, nod: 0, tilt: 0, eyeX: 0, eyeY: 0 });
-    }
+    if (st.n !== k.n) rest(st, k);
     st.shown = true;
     layJoints(st, k);
     drawBody(st, k, t);
