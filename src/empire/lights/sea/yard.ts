@@ -417,6 +417,10 @@ export interface YardSight {
   may?(x: number, z: number): boolean;
   /** Cells in another yard (an old save's), left to it. */
   taken?: ReadonlySet<CellKey>;
+  /** (Sea 43) The Docks of her Boatyards' slips: never a part of a shipyard. */
+  slips?: ReadonlySet<CellKey>;
+  /** (Home 30) Of those taken, Docks built onto a Boatyard: where the two yards touch they count for both, so neither loses a level by the other. */
+  shared?: ReadonlySet<CellKey>;
 }
 
 const DIR_OK = (dx: number, dz: number): boolean => DIRS.some(([a, b]) => a === dx && b === dz);
@@ -586,7 +590,7 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
         if (piece === 'dock' ? !goodDock(x, z) : y <= 0) continue;
         let n = 0;
         while (n < SIZE_Y && blockAt(x, y + n, z)?.kind === piece && !blockAt(x, y + n, z)!.ruin && mine([key(x, y + n, z)]) && (piece !== 'dock' || n < 1)) n++;
-        if (n === 0 || g.taken?.has(key(x, y, z))) continue;
+        if (n === 0 || (g.taken?.has(key(x, y, z)) && !g.shared?.has(key(x, y, z)))) continue;
         out.push({ x, z, y, n, d });
         next.push(cc);
       }
@@ -607,7 +611,7 @@ export function seeYards(kept: readonly KeptYard[], w: YardWorld, g: YardSight):
         const cc = col(c.x, c.z);
         if (claimed.has(cc) || (!own && cells.has(cc))) return null;
         if (s.piece === 'dock') {
-          if (!g.water(c.x, c.z)) return null;
+          if (!g.water(c.x, c.z) || g.slips?.has(key(c.x, 0, c.z))) return null;
           const b = blockAt(c.x, 0, c.z);
           if (b) {
             if (b.kind !== 'dock' || b.ruin || !mine([key(c.x, 0, c.z)])) return null;

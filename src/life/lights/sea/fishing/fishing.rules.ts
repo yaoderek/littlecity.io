@@ -35,8 +35,8 @@ export interface Fishing {
   see(): boolean;
   readonly seen: boolean;
   readonly caught: number;
-  /** The net comes up full in the shoal `id` at (x, z) (columns): its gold paid, the shoal thin. Returns the gold (0: thin). */
-  haul(id: string, x: number, z: number, fish: Catch): number;
+  /** The net comes up full in the shoal `id` at (x, z) (columns): its gold paid, the shoal thin. `share`: a smack's great nets bring up more. Returns the gold (0: thin). */
+  haul(id: string, x: number, z: number, fish: Catch, share?: number): number;
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -75,10 +75,10 @@ export default defineRules<FishingBag, Fishing>({
         get caught() {
           return bag.caught;
         },
-        haul(id, x, z, fish) {
+        haul(id, x, z, fish, share = 1) {
           if (thin(id)) return 0;
           // (Fighting 23 §5) A big hold brings in more of it.
-          const gold = Math.round((FISHING.gold[fish] ?? 0) * holdShare(s.content.shop, craftUpKey(atHelmOf(ctx)?.craft ?? { kind: 'first', ship: null })));
+          const gold = Math.round((FISHING.gold[fish] ?? 0) * share * holdShare(s.content.shop, craftUpKey(atHelmOf(ctx)?.craft ?? { kind: 'first', ship: null })));
           if (gold <= 0) return 0;
           bag.thin[id] = s.played + FISHING.again;
           bag.caught++;

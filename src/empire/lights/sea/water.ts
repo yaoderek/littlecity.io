@@ -12,6 +12,7 @@
 
 import { isGift } from './gifts';
 import { hyp } from '@/core/hyp';
+import { boatOf } from './boats';
 import { CRAFT, HEAVY, LAMP, LIT_WATER, TAKING, type CraftKind } from './tuning';
 
 /** A source of lit water: its middle, and how far its light lies on the sea (LIT_WATER unless said). */
@@ -58,7 +59,7 @@ export function lampOf(kind: CraftKind): number {
 
 /** A cog, a galleon, a pathfinder and a frigate ride a rough patch. */
 export function ridesRough(kind: CraftKind): boolean {
-  return kind === 'cog' || kind === 'galleon' || kind === 'frigate' || kind === 'pathfinder' || kind === 'ironclad' || isGift(kind);
+  return kind === 'cog' || kind === 'galleon' || kind === 'frigate' || kind === 'pathfinder' || kind === 'ironclad' || isGift(kind) || (boatOf(kind)?.rides ?? false);
 }
 
 /** Speed and turn at the helm by kind. */

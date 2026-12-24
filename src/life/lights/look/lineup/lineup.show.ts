@@ -26,7 +26,8 @@ import { canvasLocal, canvasShape, newCanvas, trimCanvas, type Canvas } from '@/
 import { boatMesh, RIG, sailMesh, yardMesh } from '@/life/lights/sea/meshes';
 import { billowSails } from '@/life/lights/ships/billow';
 import { SKIFF_SCALE } from '@/life/lights/ships/director';
-import { GIFT_SCALE, IRONCLAD_SCALE } from '@/empire/voyage/sailing';
+import { drawnHullOf, GIFT_SCALE, IRONCLAD_SCALE } from '@/empire/voyage/sailing';
+import { BOAT_KINDS } from '@/empire/lights/sea/boats';
 import { fly, mulInto } from '@/life/motion/pose';
 import { Vessel } from '@/life/raid/vessel';
 import { ShipBody } from '@/life/ships/body';
@@ -74,6 +75,13 @@ const IRON: readonly Entry[] = [
   { what: 'body', kind: 'frigate', look: 14, style: EMPIRE_STYLE.hers, scale: 1, len: 7.6 },
 ];
 
+/** (Sea 43) The Boatyard's boats, between her skiff and her cog for their size. */
+const BOATS: readonly Entry[] = [
+  { what: 'body', kind: 'cog', look: 11, style: EMPIRE_STYLE.hers, scale: SKIFF_SCALE, len: 4.6 },
+  ...BOAT_KINDS.map((kind, i): Entry => ({ what: 'body', kind, look: 21 + i, style: EMPIRE_STYLE.hers, scale: 1, len: drawnHullOf(kind)[0] + 2.2 })),
+  { what: 'body', kind: 'cog', look: 12, style: EMPIRE_STYLE.hers, scale: 1, len: 6 },
+];
+
 /** (Fighting 31) The wonders' ships beside her galleon. */
 const GIFT_SHIPS: readonly Entry[] = [
   { what: 'body', kind: 'galleon', look: 15, style: EMPIRE_STYLE.hers, scale: 1, len: 8 },
@@ -81,13 +89,15 @@ const GIFT_SHIPS: readonly Entry[] = [
 ];
 
 export function lineupOf(group: LineupGroup): readonly Entry[] {
-  return group === 'hers' ? HERS : group === 'others' ? OTHERS : group === 'iron' ? IRON : group === 'gifts' ? GIFT_SHIPS : [...HERS, ...OTHERS];
+  return group === 'hers' ? HERS : group === 'others' ? OTHERS : group === 'iron' ? IRON : group === 'gifts' ? GIFT_SHIPS : group === 'boats' ? BOATS : [...HERS, ...OTHERS];
 }
 
 interface Drawn {
   e: Entry;
   /** Its middle's offset along the line from the row's middle (columns, + ahead). */
   off: number;
+  /** (Sea 43) Columns to the side of the line: a second row. */
+  side?: number;
   body: ShipBody | null;
   meshes: InstanceHandle[];
   vessel: Vessel | null;
@@ -153,6 +163,18 @@ export default defineSystem<State>({
           st.drawn.push(make(st, e, x - e.len / 2, i));
           x -= e.len;
         });
+        // (Sea 43) The Boatyard's boats are too many for one line on a screen: three rows, side by side.
+        if (l?.group === 'boats') {
+          const n = Math.ceil(all.length / 3);
+          for (const [from, side] of [[0, -6.5], [n, 0], [2 * n, 6.5]] as const) {
+            const row = all.slice(from, from + n), long = row.reduce((s, e) => s + e.len, 0);
+            let at0 = long / 2;
+            row.forEach((e, i) => {
+              Object.assign(st.drawn[from + i]!, { off: at0 - e.len / 2, side });
+              at0 -= e.len;
+            });
+          }
+        }
       }
     }
     if (!at || !l) return;
@@ -169,7 +191,7 @@ export default defineSystem<State>({
     // The wind's direction in the world (it blows toward): along her heading, or against it.
     const downwind = luff ? yaw + Math.PI : yaw;
     for (const [i, d] of st.drawn.entries()) {
-      const x = at.x + ax * d.off, z = at.z + az * d.off;
+      const x = at.x + ax * d.off + az * (d.side ?? 0), z = at.z + az * d.off - ax * (d.side ?? 0);
       swellAt(t, (i * 0.137) % 1, 2, 0.4, d.swell);
       const e = d.e;
       if (d.body && e.what === 'body') {

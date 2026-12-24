@@ -8,6 +8,7 @@
 // helm has one fitted from the Shop. Nothing is drawn: the Shop itself is the ship's card (src/ui/lights/dock.ts), the pieces on her are the dress's
 // (src/life/lights/ships/dress.ts).
 
+import { boatOf } from '@/empire/lights/sea/boats';
 import { GEAR } from '@/empire/lights/sea/gear';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -33,7 +34,7 @@ export function shopTodos(stage: LifeStage, e: Partial<Empire> & object): TodoLi
   const ships = e.ships?.() ?? [];
   const mine: ('first' | number)[] = [...(e.boat?.repaired ? (['first'] as const) : []), ...ships.filter((s) => s.state !== 'building').map((s) => s.id)];
   const shoal = spotSeen.has(stage) || (contentOf(e, fishing)?.seen ?? false);
-  if (shoal && mine.length && !mine.some((s) => sh.on(s).includes('net'))) out.push({ id: 'shop-net', text: lines.line('shop.todo-net'), picture: 'dock', hint: lines.line('shop.todo-net-hint') });
+  if (shoal && mine.length && !mine.some((s) => sh.on(s).includes('net')) && !ships.some((s) => s.state !== 'building' && boatOf(s.kind)?.nets)) out.push({ id: 'shop-net', text: lines.line('shop.todo-net'), picture: 'dock', hint: lines.line('shop.todo-net-hint') });
   const big = ships.some((s) => s.state !== 'building' && (s.kind === 'frigate' || s.kind === 'galleon' || s.kind === 'ironclad'));
   if (big && !sh.open('mortar') && (e.gold ?? 0) >= GEAR.mortar.unlock) out.push({ id: 'shop-mortar', text: lines.line('shop.todo-mortar'), picture: 'nuke', hint: lines.line('shop.todo-mortar-hint') });
   return out;

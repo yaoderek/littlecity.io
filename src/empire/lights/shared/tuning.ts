@@ -46,6 +46,8 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   greatmarket: { price: 4500, growth: 1.5, chapter: 0 },
   drydock: { price: 3200, growth: 1.5, chapter: 0 },
   seafort: { price: 6000, growth: 1.5, chapter: 0 },
+  // (Sea 43) The Boatyard: offered once her first boat is mended (sea/rules.ts `boatyardOffered`), beside the shipyard and not after it.
+  boatyard: { price: 250, growth: 1.5, chapter: 0 },
 };
 
 /** Round A, mend 5: a bought block's price eases back one step for each minute of play without buying. */

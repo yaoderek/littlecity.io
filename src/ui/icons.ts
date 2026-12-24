@@ -242,6 +242,13 @@ const DRAWINGS: Record<string, string> = {
     `<path d="M6.6 36.6 L6.8 21.6 L11 21.6 L11 24.4 L15.4 24.4 L15.4 21.5 L20 21.5 L20 24.3 L28 24.3 L28 21.4 L32.6 21.4 L32.6 24.2 L37 24.2 L37 21.4 L41.2 21.4 L41.4 36.4 Z" fill="${C.stone}"/>` +
     `<path ${thin} d="M7 28 L41.2 27.8"/><g fill="${C.ink}" stroke-width="1.2"><circle cx="14" cy="32" r="2.5"/><circle cx="24" cy="32" r="2.5"/><circle cx="34" cy="31.9" r="2.5"/></g>` +
     `<path d="M2.8 38.6 L7.4 35.6 L15 37 L24 35.6 L33 37 L41 35.4 L45.4 38.4 L43.6 42 L4.6 42.2 Z" fill="${C.stoneShade}"/><path d="M1.6 43.4 Q5 41 8.6 43.4 Q12 45.6 15.8 43.4 Q19.4 41 23 43.4 Q26.6 45.6 30.2 43.4 Q33.8 41 37.4 43.4 Q41 45.6 46 43.2" stroke-width="1.8"/>`,
+  // (Sea 43) The Boatyard: a cream boathouse under a sea-green roof, its round door open on the water, a little sloop before it.
+  boatyard:
+    `<path d="M5.4 33.4 L5.6 19.4 L24 6.6 L42.4 19.2 L42.6 33.2 Z" fill="${C.white}"/><path d="M2.6 21.2 L24 4.6 L45.4 21 L42.8 24.2 L24 10.4 L5.2 24.4 Z" fill="${C.leaf}"/>` +
+    `<path d="M13 33.4 L13 25.4 Q13.4 15.4 24 15.2 Q34.6 15.4 35 25.4 L35 33.2 Z" fill="${C.ink}"/><path d="M11.4 33.4 L11.4 25.2 Q12 13.6 24 13.4 Q36 13.6 36.6 25.2 L36.6 33.2" fill="none" stroke="${C.orange}" stroke-width="2.6"/>` +
+    `<path d="M23.6 37.4 L23.8 18.4" /><path d="M25.2 19 Q33.6 27 33.8 35 L25.2 35.2 Z" fill="${C.white}"/><path d="M22.2 21 L22.2 35 L15.4 35.2 Q17 27 22.2 21 Z" fill="${C.yellow}"/>` +
+    `<path d="M13.2 37.2 L36.8 36.8 Q35 43 30.6 43 L18.4 43.2 Q14.6 42.8 13.2 37.2 Z" fill="${C.roofBlue}"/>` +
+    `<path ${thin} d="M3 44.6 Q8 42.6 13 44.6 T24 44.6 T35 44.6 T45 44.4"/>`,
 
   // Empire's two pieces (pieces owner): a bronze gun on a red carriage, and the flagstaff.
   cannon:

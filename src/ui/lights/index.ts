@@ -93,7 +93,7 @@ const TOWN_TAP = 8;
 import type { Ray as ViewRay } from '@/render/api';
 import { CELL_H, columnIndex, inColumnBounds, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import { pickCell } from '../pick';
-import { onGround, ontoYard } from './onto-yard';
+import { boatyardsToBuild, onGround, ontoYard } from './onto-yard';
 import { CLICKS_TOWN } from './guide/half-hour';
 import type { Edit } from '@/core/world';
 
@@ -1024,7 +1024,7 @@ export function createLightsUi(o: {
         const cell = onGround(item, x, z, terrain.height[columnIndex(x, z)]!);
         return cell !== null && o.game.can({ type: 'placeBlock', cell, kind: item, color: 'auto', from: null }).ok ? cell : null;
       };
-      return ontoYard(empire().yards(), item, r.origin, r.dir, pickCell(r, o.game.world, terrain)?.target ?? NO_CELL, lay);
+      return ontoYard([...empire().yards(), ...boatyardsToBuild(empire().boatyards?.() ?? [])], item, r.origin, r.dir, pickCell(r, o.game.world, terrain)?.target ?? NO_CELL, lay);
     },
     pieceHeld,
     showYard() {

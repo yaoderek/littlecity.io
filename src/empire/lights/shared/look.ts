@@ -15,7 +15,8 @@ import { playerContents } from '../home/discover';
 import { findProducers, type Found } from '../home/gold';
 import { homesFor } from '../home/staff';
 import { FLAG_TOWN, TIMBER_STAND } from '../tuning';
-import { seeYards, type KeptYard, type SeenYard } from '../sea/yard';
+import { seeBoatyards, slipCells } from '../sea/boatyard';
+import { keptKey, seeYards, type KeptYard, type SeenYard } from '../sea/yard';
 import { edgesOf, spentIn } from './blocks';
 import type { Ctx } from './context';
 import { isWorlds, ownerOf, type Owner } from './own';
@@ -242,7 +243,8 @@ export function installLook(ctx: Ctx): void {
     ctx.producerTown = new Map(ctx.found.map((p) => [p.key, nearestTown(keyX(p.anchor), keyZ(p.anchor))]));
     // Shipyards (the base game's, recognised as now) and their slips: the way itself (not the side decks).
     ctx.yardList = [];
-    const oldYard = new Set<CellKey>();
+    ctx.boatyards = [];
+    const oldYard = new Set<CellKey>(), slips = new Set<CellKey>(), shared = new Set<CellKey>();
     for (const part of parts)
       for (const { st, slip } of buildingsOf(part).yards) {
         if (ruined.has(st.id) || !own.mine(st.cells)) continue;
@@ -251,24 +253,40 @@ export function installLook(ctx: Ctx): void {
         ctx.yardList.push({ key: `yard@${anchor}`, at: anchor, slip: slip ? 2 : 0 });
         for (const c of st.cells) oldYard.add(c);
       }
+    // (Sea 40) Once the Iron City is hers, her yard grows by its iron works too.
+    const works = ctx.lighthouseLit('wonder-iron-city'), water = ctx.isWater, ground = ctx.ground;
+    const stand = () => ({ blocks: w.blocks, docks: pieces.docks, bases: pieces.bases, built: builtColumns(w) });
+    const sight = water && {
+      water,
+      level: (x: number, z: number) => ground?.(x, z) ?? (water(x, z) ? 0 : 1),
+      mine: own.mine,
+      may: (x: number, z: number) => !mask || mask.clear(x, z),
+      works,
+    };
+    // (Sea 43) Her Boatyards first: a Dock built onto one is never taken for a new shipyard's slip, nor a shipyard's Dock for theirs.
+    if (pieces.boatyards.length) {
+      const theirs = new Set(oldYard);
+      if (sight && s.sea.yards.length) {
+        const was = new Set(s.sea.yards.map((k) => keptKey(k.x, k.z, k.dx, k.dz).key));
+        for (const y of yardsSeen?.yards ?? seeYards(s.sea.yards, stand(), sight).yards) if (was.has(y.key)) for (const p of y.pieces) if (p.kind === 'slip' || p.kind === 'quay') for (const c of p.cols) theirs.add(key(c.x, 0, c.z));
+      }
+      ctx.boatyards = seeBoatyards(pieces.boatyards, w.blocks, own.mine, theirs);
+      for (const y of ctx.boatyards) {
+        const onto = new Set(y.onto);
+        for (const c of y.docks) {
+          oldYard.add(c);
+          (onto.has(c) ? shared : slips).add(c);
+        }
+      }
+    }
     // Sea 06: the shipyards of pieces (slip, timber shed, long slip, quay, sail loft set touching), ../sea/yard.ts.
     // Sea 24: grown tier by tier, each with where its next tier goes. Sea 28: kept, once seen, until its slip is taken up.
-    if (ctx.isWater) {
-      const water = ctx.isWater, ground = ctx.ground;
+    if (water && sight) {
       const yards: SeenYard[] = [];
-      // (Sea 40) Once the Iron City is hers, her yard grows by its iron works too.
-      const works = ctx.lighthouseLit('wonder-iron-city');
       const of = [own, water, ground, [...oldYard].join(), works];
       if (!yardsSeen || yardsSeen.kept !== s.sea.yards || of.some((x, i) => x !== yardsSeen!.of[i])) {
         const was = s.sea.yards;
-        const seen = seeYards(was, { blocks: w.blocks, docks: pieces.docks, bases: pieces.bases, built: builtColumns(w) }, {
-          water,
-          level: (x, z) => ground?.(x, z) ?? (water(x, z) ? 0 : 1),
-          mine: own.mine,
-          may: (x, z) => !mask || mask.clear(x, z),
-          taken: oldYard,
-          works,
-        });
+        const seen = seeYards(was, stand(), { ...sight, taken: oldYard, slips, shared });
         s.sea.yards = seen.kept;
         // (Kept for the next look only when reading them again would read the same: a yard learns its parts as it is read.)
         yardsSeen = JSON.stringify(was) === JSON.stringify(seen.kept) ? { of, kept: seen.kept, yards: seen.yards } : null;
@@ -285,7 +303,9 @@ export function installLook(ctx: Ctx): void {
       s.bridgeCharged = owed;
     }
     // (Slice 04) Her Docks cost gold besides their Block (sea/rules.ts `dockCharge`).
-    if (ctx.isWater) ctx.dockCharge(docksWhile([own, laid], () => pieces.docks.reduce((n, c) => (!isWorlds(w.blocks.get(c)!.seq, s) && own.mine([c]) ? n + 1 : n), 0)));
+    // (Sea 43) Not a Boatyard's slip: it came with the house.
+    const given = new Set(ctx.boatyards.flatMap((y) => slipCells(y.house, y.rot)));
+    if (ctx.isWater) ctx.dockCharge(docksWhile([own, laid, [...given].join()], () => pieces.docks.reduce((n, c) => (!given.has(c) && !isWorlds(w.blocks.get(c)!.seq, s) && own.mine([c]) ? n + 1 : n), 0)));
     ctx.trees = treesNow(w, mask, own, all);
     ctx.lastMask = mask;
     ctx.halls = 0;

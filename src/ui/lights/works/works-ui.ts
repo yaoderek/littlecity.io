@@ -59,11 +59,12 @@ const TALL: Readonly<Record<WorkKind, readonly number[]>> = { brickworks: [1.95,
 /** The ground a kind is best on; a Factory has none better than another (Home 19). */
 const goodLine = (kind: WorkKind): string | null => (kind === 'factory' ? null : lines.line(`blockworks.good-${kind}`));
 
-const NO: Record<'flat' | 'room' | 'woods' | 'rock', Parameters<typeof lines.line>[0]> = {
+const NO: Record<'flat' | 'room' | 'woods' | 'rock' | 'beach', Parameters<typeof lines.line>[0]> = {
   flat: 'blockworks.no-flat',
   room: 'blockworks.no-room',
   woods: 'blockworks.no-woods',
   rock: 'blockworks.no-rock',
+  beach: 'blockworks.no-shore',
 };
 /** Why a works does not go here, in the player's words; null: the game's own reason (`refusal`). */
 export const noWorksLine = (no: NoWorks | null): string | null => (!no || no === 'rule' ? null : no in NO ? lines.line(NO[no as keyof typeof NO]) : greatLines.line(`great.no-${no as 'water'}`));

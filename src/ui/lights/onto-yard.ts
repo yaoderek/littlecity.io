@@ -5,9 +5,9 @@
 // next part a little before another. The card opens with an empty hand only (src/life/lights/taps.ts `card`). Pure.
 
 import { CELL_H, key, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
-import type { Yard } from '@/empire/lights-api';
+import type { Boatyard, Yard } from '@/empire/lights-api';
 import { PART_OF, PIECE } from '@/empire/lights/sea/yard';
-import { rayBox, yardBoxes } from '@/life/lights/ships/yard-hover';
+import { rayBox, yardBoxes, type Pointed } from '@/life/lights/ships/yard-hover';
 
 type V3 = readonly [number, number, number];
 /** How much nearer a pale square of the yard's next part counts (columns). */
@@ -18,17 +18,23 @@ const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
  * The cell a click along the ray builds on, or null: the ray meets no yard, or what it points at (`target`, the plain
  * pick's) does already. `lay(x, z)`: the cell there where one of the piece may be built on its own ground, or null.
  */
-export function ontoYard(yards: readonly Pick<Yard, 'pieces' | 'grow'>[], piece: 'dock' | 'house', o: V3, d: V3, target: CellKey, lay: (x: number, z: number) => CellKey | null): CellKey | null {
+export function ontoYard(yards: readonly (Pointed & Pick<Yard, 'grow'>)[], piece: 'dock' | 'house', o: V3, d: V3, target: CellKey, lay: (x: number, z: number) => CellKey | null): CellKey | null {
   const at = { x: o[0], y: o[1], z: o[2] }, to = { x: d[0], y: d[1], z: d[2] };
   let yard: (typeof yards)[number] | null = null, t = Infinity;
-  for (const y of yards)
+  for (const y of yards) {
+    // (Sea 43: a Boatyard's house too; Houses are nothing to it.)
+    for (const b of yardBoxes({ ...y, pieces: [] })) {
+      const k = rayBox(at, to, b);
+      if (k !== null && k < t) [t, yard] = [k, y];
+    }
     for (const p of y.pieces ?? [])
       for (const b of yardBoxes({ pieces: [p] })) {
         // (The Docks themselves, not the room for a hull over the slip.)
         const k = rayBox(at, to, p.kind === 'slip' ? { ...b, y1: CELL_H } : b);
         if (k !== null && k < t) [t, yard] = [k, y];
       }
-  if (!yard) return null;
+  }
+  if (!yard?.pieces || (piece === 'house' && yard.house !== undefined)) return null;
   const cols = [...yard.pieces!.flatMap((p) => p.cols), ...(yard.grow?.onto ?? [])];
   const own = new Set(cols.map((c) => `${c.x},${c.z}`));
   const joined = (x: number, z: number): boolean => SIDES.some(([dx, dz]) => own.has(`${x + dx},${z + dz}`));
@@ -61,6 +67,10 @@ export function ontoYard(yards: readonly Pick<Yard, 'pieces' | 'grow'>[], piece:
     }
   return best;
 }
+
+/** (Sea 43) Her Boatyards as yards to build onto: the Docks built onto one already are its own. */
+export const boatyardsToBuild = (list: readonly Boatyard[]): (Pointed & Pick<Yard, 'grow'>)[] =>
+  list.map((y) => ({ pieces: y.pieces ?? [], house: y.house, rot: y.rot, grow: { part: 'quay', cols: [], y: 0, onto: y.onto.map((c) => ({ x: keyX(c), z: keyZ(c) })) } }));
 
 /** A piece's cell on the ground of a column of level `h`: a Dock on the water, a House on the land; null: not its ground. */
 export const onGround = (piece: 'dock' | 'house', x: number, z: number, h: number): CellKey | null => (piece === 'dock' ? (h === 0 ? key(x, 0, z) : null) : h > 0 ? key(x, h, z) : null);

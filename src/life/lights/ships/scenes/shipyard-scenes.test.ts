@@ -6,7 +6,7 @@ import { readyScene } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { findPieceYards, growOf } from '@/empire/lights/sea/yard';
-import { SHIP_KINDS, SHIPS } from '@/empire/lights/sea/tuning';
+import { YARD_KINDS, SHIPS } from '@/empire/lights/sea/tuning';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { yardCardOf } from '@/ui/lights/shipyard';
 import shipyard from './shipyard.scene';
@@ -51,7 +51,7 @@ describe('(Sea 34) the plain shipyard’s scenes', () => {
     expect(r.up).toBeUndefined();
     // Its card's rows as the card reads the yard (the rules' yards come with the page's first look: here from the world).
     const [y] = yards(r);
-    const offers = SHIP_KINDS.map((k) => ({ kind: k, price: SHIPS[k].price, minutes: SHIPS[k].minutes, can: true }));
+    const offers = YARD_KINDS.map((k) => ({ kind: k, price: SHIPS[k].price, minutes: SHIPS[k].minutes, can: true }));
     const c = yardCardOf({ slip: y!.tier, tier: y!.tier, offers, grow: y!.grow, building: null }, e.gold, e.ships(), null);
     expect(c.level).toBe(3);
     expect(c.slip.state).toBe('free');

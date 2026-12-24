@@ -12,12 +12,13 @@
 import type { Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { freighterRig } from './freighter-rig';
+import { BOATS_DRAWN, isBoatHull, type BoatHull } from './boats';
 import { GIFTS_DRAWN, isGiftHull } from './gifts';
 import { shipShape, smooth, type ShipHull, type ShipHullSpec } from './hull';
 
 // (Sea 22) The pathfinder and the frigate, Little Empire's yard ships, come last: the parts carry a kind as its index.
-export const SHIP_KINDS = ['galleon', 'cog', 'galley', 'barge', 'freighter', 'pathfinder', 'frigate', 'ironclad', 'bellship', 'isleship', 'greenship'] as const;
-export type ShipKind = (typeof SHIP_KINDS)[number];
+export const SHIP_KINDS = ['galleon', 'cog', 'galley', 'barge', 'freighter', 'pathfinder', 'frigate', 'ironclad', 'bellship', 'isleship', 'greenship', 'sloop', 'smack', 'catamaran', 'whaler', 'explorer', 'steamer', 'towboat', 'salvager', 'fireship', 'submersible'] as const;
+export type ShipKind = Exclude<(typeof SHIP_KINDS)[number], BoatHull> | BoatHull;
 
 export interface Mast {
   /** Fore-and-aft place of its foot on deck, the deck it stands on, and its head. */
@@ -47,6 +48,12 @@ export interface SailDef {
   /** Lateen: the yard's two ends relative to `at` (fore, aft), and how low the clew comes. */
   yardFore?: Vec3;
   yardAft?: Vec3;
+  /**
+   * (Sea 43) A fore-and-aft sail cut to its corners (./boats/cut.ts), from `at` in the ship's frame: up the mast from the
+   * tack to the head, along its foot to the clew, `peak` its head's after corner, its leech bowed out by `roach`. `stay`:
+   * set on a stay, so it does not swing. Left out: a lateen on its yard.
+   */
+  cut?: { tack: Vec3; head: Vec3; peak: Vec3; clew: Vec3; roach: number; stay?: boolean };
   /** Which sail is set first (0) leaving, and so furled last arriving. */
   order: number;
 }
@@ -87,6 +94,8 @@ export interface ShipRig {
   crew: Vec3[];
   /** A cargo ship's containers (L38-F): where each can stand on deck, and the columns they stack in, bottom first. */
   cargo?: { slots: Vec3[]; columns: number[][] };
+  /** (Sea 43) Two hulls (`spec` is one of them), each this far off her middle line. */
+  twin?: number;
   /** A steamer's funnel top, where its smoke comes out. */
   funnel?: Vec3;
 }
@@ -754,6 +763,7 @@ export function rigOf(kind: ShipKind, look = 0): ShipRig {
       : kind === 'galley' ? galley(look)
       : kind === 'freighter' ? freighterRig(look)
       : kind === 'pathfinder' ? pathfinder(look)
+      : isBoatHull(kind) ? BOATS_DRAWN[kind].rig(look)
       : kind === 'ironclad' ? ironclad('ironclad')
       : kind === 'frigate' ? (look === GREY_LOOK.line ? shipOfTheLine() : look === RED_LOOK.brig ? brig() : isHarpoonerLook(look) ? harpooner() : look === IRON_LOOK.ironclad ? ironclad() : look === IRON_LOOK.turret ? turretShip() : frigate(look))
       : barge(look);

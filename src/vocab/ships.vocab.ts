@@ -58,6 +58,27 @@ declare module '@/core/vocab' {
     // (Sea 40) Empire's yard only: her own ironclad, steam and sail, once the Iron City is hers.
     'ironclad': true;
     'ironclad.look': number;
+    // (Sea 43) Empire's Boatyard only.
+    'sloop': true;
+    'sloop.look': number;
+    'catamaran': true;
+    'catamaran.look': number;
+    'explorer': true;
+    'explorer.look': number;
+    'smack': true;
+    'smack.look': number;
+    'whaler': true;
+    'whaler.look': number;
+    'steamer': true;
+    'steamer.look': number;
+    'towboat': true;
+    'towboat.look': number;
+    'salvager': true;
+    'salvager.look': number;
+    'fireship': true;
+    'fireship.look': number;
+    'submersible': true;
+    'submersible.look': number;
     // (Fighting 31) Empire only: the ships the wonders give (src/parts/actors/ships/gifts).
     'bellship': true;
     'bellship.look': number;

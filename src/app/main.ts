@@ -557,6 +557,7 @@ function syncJobs(): void {
     plan: boot.plan,
     height: boot.terrain.height,
     material: boot.terrain.material,
+    shelf: boot.terrain.shelf,
     state: boot.state,
     empire: run.empire,
     field: run.field,

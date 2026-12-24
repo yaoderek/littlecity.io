@@ -13,6 +13,7 @@ import type { Light, LightMask } from '../../light';
 import type { EarnedWhy, EmpireEvents, Find, Gathering, Goal, LighthousePlace, NationId, Power, Producer, SpecialPiece, Town } from '../../lights-api';
 import type { Found } from '../home/gold';
 import type { Home } from '../home/staff';
+import type { SeenBoatyard } from '../sea/boatyard';
 import type { YardGrowAt, YardPiece } from '../sea/yard';
 import type { Cost, Spent } from './blocks';
 import type { Owner } from './own';
@@ -45,6 +46,8 @@ export interface Ctx {
   ownerKey: string;
   /** Stage 4: the shipyards standing. (Sea 24) `slip`: its tier (1–5, Sea 40: 6 with the iron works, ../sea/yard.ts), what a ship needs (SHIPS[kind].slip); `grow`: where its next tier goes. */
   yardList: { key: string; at: CellKey; slip: number; grow?: YardGrowAt | null; pieces?: readonly YardPiece[] }[];
+  /** (Sea 43) Her Boatyards standing (../sea/boatyard.ts). */
+  boatyards: SeenBoatyard[];
   /** Stage 4: the player's own towns, which town each house and producer belongs to, and each town's people. */
   homeTownsAt: { id: string; x: number; z: number; flag: CellKey }[];
   houseTown: Map<number, number>;

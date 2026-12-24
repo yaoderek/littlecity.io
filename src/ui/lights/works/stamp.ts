@@ -24,12 +24,14 @@ import type { ShapePlan } from '@/resolve/plan';
 import { applyEdit, canApply } from '@/world/world';
 import { islandOf } from '@/terrain/land';
 import type { Run } from '../../length';
+import { stampBoatyard } from '../boatyard/stamp';
 
 /** Why no works goes here. `rule`: the game's own reason, in `Stamp.refusal`. */
-export type NoWorks = 'flat' | 'room' | 'woods' | 'rock' | 'rule' | NoSite;
+export type NoWorks = 'flat' | 'room' | 'woods' | 'rock' | 'beach' | 'rule' | NoSite;
 
 export interface Stamp extends Run {
-  kind: WorkKind | HarbourKind;
+  /** The works, (Sea 43) the Boatyard (../boatyard/stamp.ts), or (Home 30) what her harbour is given. */
+  kind: WorkKind | 'boatyard' | HarbourKind;
   /** It stands on its best ground (src/empire/lights/home/ground.ts). */
   good: boolean;
   /** Its smallest square (its producer is known by it: src/empire/lights/home/gold.ts) and the rest, when it fits. */
@@ -79,7 +81,8 @@ function stampOnWater(kind: WaterKind, at: CellKey, world: World, terrain: Terra
  * she turned it; null: whichever way there is room. `kept`: squares nothing is laid on (the landing's fire, a great work's
  * own: ../gate.ts). `harbour`: her harbour's water, for what stands on it.
  */
-export function stampWorks(kind: WorkKind | HarbourKind, at: CellKey, world: World, terrain: Terrain, facts: ShapePlan['facts'], turn: Dir4 | null = null, kept: (c: CellKey) => boolean = () => false, harbour: Harbourside | null = null): Stamp {
+export function stampWorks(kind: Stamp['kind'], at: CellKey, world: World, terrain: Terrain, facts: ShapePlan['facts'], turn: Dir4 | null = null, kept: (c: CellKey) => boolean = () => false, harbour: Harbourside | null = null): Stamp {
+  if (kind === 'boatyard') return stampBoatyard(at, world, terrain, turn, kept);
   const none = (no: NoWorks, refusal: string | null = null): Stamp => ({ kind, edits: [], world, dir: null, placed: 0, wanted: 1, at, refusal: refusal ?? no, good: false, house: NO_CELL, yard: [], no });
   if (at === NO_CELL) return none('rule');
   if (onWater(kind)) return stampOnWater(kind, at, world, terrain, turn, harbour, none);
