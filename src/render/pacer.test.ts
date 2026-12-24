@@ -176,7 +176,7 @@ describe('an even beat on a fast screen', () => {
   });
 
   /** Refreshes of a 120 Hz screen as a browser tells them, `off(i)` ms from when they were; a frame drawn at `p`'s pace is `late(n)` or not. */
-  const told = (p: Pacer, o: { seconds: number; from: number; off: (i: number) => number; card: number; late?: (n: number) => boolean }): { gaps: number[]; changes: number[] } => {
+  const told = (p: Pacer, o: { seconds: number; from: number; off: (i: number) => number; card: number; late?: (n: number) => boolean; miss?: () => number }): { gaps: number[]; changes: number[] } => {
     const gaps: number[] = [], changes: number[] = [];
     let last = NaN, skip = 0, n = 0;
     for (let i = 1; (i * 1000) / 120 < o.seconds * 1000; i++) {
@@ -188,7 +188,7 @@ describe('an even beat on a fast screen', () => {
       if (last === last) gaps.push(now - last);
       last = now;
       p.card(o.card);
-      skip = o.late?.(n++) ? 2 : 0;
+      skip = o.late?.(n++) ? (o.miss?.() ?? 2) : 0;
     }
     return { gaps, changes };
   };
@@ -314,6 +314,98 @@ describe('an even beat on a fast screen', () => {
     expect(spans).toHaveLength(1);
     expect(spans[0]!).toBeLessThan(1000);
     expect(p.level).toBe(0);
+  });
+
+  /**
+   * A browser that saves the battery (Chrome's, from a fifth of the charge down) gives the page 30 a second, evenly, whatever is
+   * drawn. Seen 2026-12-23: every frame counted as late for the card, and in two seconds a fight was at its softest.
+   */
+  it('a browser that hands out thirty a second to save the battery: the picture stays sharp, and it is known for what it is', () => {
+    for (const [dpr, w, h, ms] of [[2, 1512, 862, 9], [1, 2560, 1440, 11]] as const) {
+      const { p, card } = at(dpr, w, h);
+      play(p, { seconds: 14.6, refresh: 8.33, card: card(ms), work: () => 7 });
+      const sharp = p.level;
+      expect(p.on).toBe(true);
+      // (From the middle of what is judged together.)
+      play(p, { seconds: 0.4, refresh: 8.33, card: card(ms), work: () => 7, from: 14_600 });
+      const held = play(p, { seconds: 6, refresh: 1000 / 30, card: card(ms), work: (n) => (n % 9 ? 13 : 22), from: 15_000 });
+      expect(held.changes).toEqual([]);
+      expect(p.level).toBe(sharp);
+      // (The governor's from here on: at a refresh of 33 ms.)
+      expect(p.on).toBe(false);
+      expect(p.refresh).toBeCloseTo(33.3, 0);
+      // The charger is in again.
+      play(p, { seconds: 6, refresh: 8.33, card: card(ms), work: () => 8, from: 21_000 });
+      expect(p.on).toBe(true);
+      expect(p.every).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('a card a little too slow at sixty a second, one frame in four late, is no cap either: a step is given', () => {
+    const { p } = at(2, 1512, 862);
+    told(p, { seconds: 8, from: 0, off: () => 0, card: 17, late: () => p.every < 2 });
+    expect([p.every, p.level]).toEqual([2, 0]);
+    // (A refresh late whenever it is, and the card's clock well under those 25 ms.)
+    told(p, { seconds: 6, from: 8000, off: () => 0, card: 17, late: (n) => p.level === 0 && n % 4 === 0 });
+    expect(p.level).toBeGreaterThan(0);
+  });
+
+  /**
+   * A Mac with a hundred jobs waiting, its battery low: three frames in ten late at any level and any pace. Seen 2026-12-23: a
+   * fight at 28 a second and at the softest there is, for as long as it was watched, where 59 sharp ones were to be had.
+   */
+  it('late whatever is drawn: what is given for nothing is taken back, and not given again and again', () => {
+    const { p, levels } = at(2, 1512, 862);
+    let now = 0, poor = 0, was = 0, goes = 0;
+    const run = (seconds: number, late: number): void => {
+      for (const end = now + seconds * 1000; now < end; now += 500) {
+        told(p, { seconds: 0.5, from: now, off: () => 0, card: 28, late: (n) => chance(now + n) > 1 - 2 * late, miss: () => p.every });
+        const less = p.every > 2 || levels[p.level]!.halfInk || levels[p.level]!.rough === true;
+        if (less) poor += 0.5;
+        if (Number(less) > was) goes++;
+        was = Number(less);
+      }
+    };
+    run(120, 0.3);
+    expect(p.trying).toBe(false);
+    expect(poor).toBeLessThan(20);
+    expect(goes).toBeLessThanOrEqual(3);
+    // (Quieter, but never quite: one frame in thirty.)
+    run(60, 0.03);
+    expect(p.every).toBe(2);
+    expect(levels[p.level]).toMatchObject({ halfInk: false });
+    expect(levels[p.level]!.rough).toBeUndefined();
+  });
+
+  it('thirty a second because the card is that slow is not taken for a cap', () => {
+    const { p, card } = at(2, 1512, 862);
+    play(p, { seconds: 10, refresh: 8.33, card: card(9), work: () => 5 });
+    const was = p.level, pace = p.every;
+    // The same even 33 ms, with a card that needs 30 of them at the level now.
+    const slow = play(p, { seconds: 4, refresh: 8.33, card: card(38), work: () => 5, from: 10_000 });
+    expect(p.on).toBe(true);
+    expect(p.level > was || p.every > pace).toBe(true);
+    expect(slow.late).toBeLessThan(0.6);
+  });
+
+  it('a card that needs it draws less than sharp, and stays there; once it has time again it is back in one step', () => {
+    const { p, levels, card } = at(1, 3440, 1440);
+    let ms = 60, now = 0;
+    const run = (seconds: number) => {
+      const r = play(p, { seconds, refresh: 6.94, card: () => card(ms)(), work: () => 4, from: now });
+      now += seconds * 1000;
+      return r;
+    };
+    run(10);
+    const low = p.level;
+    expect(levels[low]!.halfInk || levels[low]!.rough || p.every > 2).toBe(true);
+    expect(p.trying).toBe(false);
+    // (A minute: nothing given back that would only be taken again more than once or twice.)
+    expect(run(60).changes.length).toBeLessThanOrEqual(4);
+    ms = 8;
+    run(60);
+    expect(p.every).toBeLessThanOrEqual(2);
+    expect(levels[p.level]!.halfInk || levels[p.level]!.rough === true).toBe(false);
   });
 
   /** As the laptop's own 120 Hz window was measured: this share of the frames a refresh late at every refresh, by level; and the card's clock says 14 ms of them all. */

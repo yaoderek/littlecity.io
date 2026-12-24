@@ -1433,7 +1433,7 @@ function drawAt(level: number): void {
   view.setQuality?.(level);
   if (qualities[level]?.rough) slowDevice();
   setLifeLow(qualities[level]?.rough === true);
-  if (!leeway?.trying) rememberLevel(level);
+  if (!leeway?.trying && !pacer?.trying) rememberLevel(level);
 }
 function rememberLevel(level: number): void {
   try {
@@ -1495,8 +1495,9 @@ function frame(now: number): void {
   const calm = lightsBoot !== null && calmNow(now);
   if (calm && settled && governed && !phoneEmpire && !qualities[firstLevel]?.rough && !isFilming()) view.makeAhead?.();
   if (pacer) {
-    const next = pacer.drawn(frameWork, busyFrames > 0, settled && !isFilming(), calm);
+    const tried = pacer.trying, next = pacer.drawn(frameWork, busyFrames > 0, settled && !isFilming(), calm);
     if (next !== null) drawAt(next);
+    else if (tried && !pacer.trying) rememberLevel(pacer.level);
     // (A screen that became a slow one, a window moved to another: the governor goes on from the level now.)
     if (paced && !pacer.on) governor = governorAt(pacer.level);
     paced = pacer.on;

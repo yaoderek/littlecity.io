@@ -79,6 +79,16 @@ describe('a step of sharpness for a few late frames', () => {
     expect(play(l, 60, () => 30, { judge: false })).toEqual([]);
     expect(play(l, 60, () => 30, { due: 1000 / 120 })).toEqual([]);
   });
+  it('a slower pace begins its count again: what was late by the old one is nothing to give for', () => {
+    const l = at();
+    play(l, 30, () => 0);
+    // (The browser saves the battery: 33 ms a frame. Two seconds until that is known, by the pace of before all late.)
+    const seen: boolean[] = [];
+    for (let i = 0; i < 60; i++) seen.push(l.frame(33.3, DUE, 9, 0, true));
+    for (let i = 0; i < 900; i++) seen.push(l.frame(33.3, 33.3, 9, 0, true));
+    expect(seen).not.toContain(true);
+    expect(l.sharpest).toBe(0);
+  });
   it('is kept by the pacer: at once where it draws sharper, and never above after', () => {
     const p = createPacer({ levels: qualityLevels(2, true), level: 0, width: 1512, height: 862 });
     p.limit(1);

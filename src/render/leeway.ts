@@ -52,6 +52,8 @@ export function createLeeway(levels: number, sharpest: number, sharp: (level: nu
   /** Steps being tried: the level and the share of late frames they began at, and how many. */
   let trying: { from: number; share: number; steps: number } | null = null;
   let resting = 0, still = 0, quiet: number = LEEWAY.quiet, risen = false;
+  /** What a frame was due in: at another pace (the pacer's, a screen's, a browser's that saves the battery) the count begins again. */
+  let pace = 0;
   const again = (): void => {
     time = frames = late = 0;
   };
@@ -75,6 +77,8 @@ export function createLeeway(levels: number, sharpest: number, sharp: (level: nu
         again();
         return false;
       }
+      if (Math.abs(due / pace - 1) > 0.2) again();
+      pace = due;
       if (gap > LEEWAY.pause) return false;
       if (skip > 0) {
         skip -= gap;

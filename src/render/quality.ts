@@ -163,6 +163,15 @@ export const GOVERNOR = {
    * not the drawing that is slow, and the picture is left as it is. Its clock only ever says too much (./pacer.ts).
    */
   clear: 0.6,
+  /**
+   * (Platform 33) A browser saving the battery hands out 30 frames a second, evenly, whatever is drawn (Chrome, from a fifth
+   * of the charge down). A card that slow needs all of the time between two frames; so frames that come evenly and leave it
+   * more than a quarter of theirs are not late for it. There is room for a level up where it is drawn in this share (it would
+   * be at 60 a second too), or, from a soft picture, in the larger one.
+   */
+  heldClear: 0.75,
+  heldRoom: 0.3,
+  heldSoft: 0.55,
   /** Rough levels are gone down to only for a median frame longer than this (30 a second and sharp beats 60 and soft; and 30 is what a battery saver allows). */
   roughAt: 36,
   /** Going down was worth it if the median frame is at most this much of what it was, or the long frames this much of theirs. */
@@ -188,6 +197,12 @@ export const GOVERNOR = {
   /** A change waits for the picture to be moving (it then does not show as a pop), at most this long. */
   waitForMotion: 3000,
 } as const;
+
+/** Whether these gaps (sorted) are all the same but for a tenth: a pace somebody keeps, not one that is missed. */
+export function evenGaps(sorted: readonly number[]): boolean {
+  const at = (q: number): number => sorted[Math.floor((sorted.length - 1) * q)] ?? 0;
+  return at(0.05) >= 0.9 * at(0.5) && at(0.95) <= 1.1 * at(0.5);
+}
 
 export interface Governor {
   /** The level now (an index into the levels, 0 the sharpest). */
@@ -284,6 +299,7 @@ export function createGovernor(levels: number, start = 0, rough: (level: number)
     }
     const longAt = Math.min(GOVERNOR.longFrame, median * GOVERNOR.longRatio);
     const long = s.filter((g) => g > longAt).length / s.length;
+    if (card > 0 && median > GOVERNOR.slowMedian && card <= GOVERNOR.heldClear * median && evenGaps(s)) return { verdict: card <= (rough(level) ? GOVERNOR.heldSoft : GOVERNOR.heldRoom) * median ? 'fast' : 'ok', median, long };
     if (card > 0 && card <= GOVERNOR.clear * median && (median > GOVERNOR.slowMedian || long >= GOVERNOR.slowShare)) return { ...ok, median, long };
     if (median > GOVERNOR.slowMedian || long >= GOVERNOR.slowShare) return { verdict: 'slow', median, long };
     return { verdict: median <= GOVERNOR.fastMedian && p90 <= GOVERNOR.fastP90 && long <= GOVERNOR.fastShare ? 'fast' : 'ok', median, long };

@@ -435,6 +435,15 @@ describe('where the card tells its time (Platform 33)', () => {
     expect(levelsGone(() => 28, () => 0).length).toBeGreaterThan(0);
   });
 
+  test('an even thirty a second that the card has time in is a cap: nothing is given for it, and what was given comes back', () => {
+    // (Chrome saving the battery, a MacBook on a 60 Hz screen: 33.3 ms each, the card's clock at 15 to 22.)
+    expect(levelsGone((_, n) => 33.3 + (n % 2 ? 0.4 : -0.4), (l) => 22 / (1 + 0.3 * l))).toEqual([]);
+    const levels = qualityLevels(2, true), g = createGovernor(levels.length, levels.length - 1, (i) => levels[i]!.rough === true);
+    for (let ms = 0; ms < 180_000; ms += 33.3) g.frame(33.3, true, false, 0, true, 9);
+    expect(g.level).toBe(0);
+    // (Thirty a second that the card needs all of: down.)
+    expect(levelsGone((l) => (l ? 16.7 : 33.3), (l) => (l ? 14 : 30)).length).toBeGreaterThan(0);
+  });
   test('a card that takes most of the frame: down, as ever', () => {
     expect(levelsGone((l) => 32 - 5 * l, (l) => 31 - 5 * l)[0]).toBe(2);
     expect(levelsGone((l, n) => (l > 2 || n % 6 ? 16.7 : 33.4), () => 15)[0]).toBe(2);
