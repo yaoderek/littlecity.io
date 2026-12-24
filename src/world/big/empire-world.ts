@@ -41,7 +41,7 @@ import { stampWonders, type WorldWonder } from './wonders';
 import { stampPlaces, type WorldPlace } from './places';
 import { stampTowers } from './towers';
 import { REGIONS } from './regions';
-import { geography } from './geography/geography';
+import { geography, type Land } from './geography/geography';
 import { harbourIsland, type Harbour } from './harbour';
 
 export type { Find, FindKind } from './finds';
@@ -313,7 +313,7 @@ export function generateEmpireWorld(seed: number, opts: { nations?: boolean; lan
   const landing = opts.landing ?? 1;
   // (World 06) 4 and 5 are both the near sea landed as 3 on the chart with its wonders: the chart is the wide one now,
   // so a shape 4 save's wonders stand at the new slots (its record is moved there on load, ./save.ts `relayRecord`).
-  return onChart(nearWorld(seed, { nations: opts.nations, landing: nearShape(landing) }), landing >= 4, nearAt(landing));
+  return onChart(nearWorld(seed, { nations: opts.nations, landing: nearShape(landing) }), landing >= 4, nearAt(landing), landOf(landing));
 }
 
 /**
@@ -341,7 +341,7 @@ export async function generateEmpireWorldSoon(seed: number, opts: { nations?: bo
     keep?.put(key, near);
   }
   if (landing >= 4) await between;
-  return onChart(near, landing >= 4, nearAt(landing));
+  return onChart(near, landing >= 4, nearAt(landing), landOf(landing));
 }
 
 /**
@@ -411,21 +411,26 @@ function nearWorld(seed: number, opts: { nations?: boolean; landing: NearShape }
  * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
  * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 7;
+export const LANDING = 8;
 /**
  * How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its
  * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders), 5 (World 06: as 4 on the wide
  * chart, 1024 a side, the wonders spread out), 6 (World 12: as 5, but the home island a harbour home, ./harbour.ts: a
  * wide flat island round a big C-shaped bay, the wreck on the bay's sandy shore), 7 (World 15: as 6, but the near sea
- * laid in the chart's block (1,1), ./chart.ts NEAR_AT, the chart's blocks rearranged round it). 4 to 6 are never made
+ * laid in the chart's block (1,1), ./chart.ts NEAR_AT, the chart's blocks rearranged round it), 8 (World 17: as 7, but
+ * the sea's mountains have sharp ridges: `landOf`). 7 is opened as it was made, for good. 4 to 6 are never made
  * new, and a save of 4 to 6 is not opened (src/app/lights.ts: it is put aside and a new Empire begun).
  */
-export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 /** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
 export function shapeOf(v: unknown): Shape {
-  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 ? v : 1;
+  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 ? v : 1;
 }
-/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 and 7 the harbour home. */
+/** (World 17) The land beyond the near sea that an Empire of this landing was begun on, and keeps (./geography). */
+export function landOf(landing: number): Land {
+  return landing >= 8 ? 5 : 4;
+}
+/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 to 8 the harbour home. */
 type NearShape = 1 | 2 | 3 | 6;
 function nearShape(landing: Shape): NearShape {
   return landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
@@ -436,7 +441,7 @@ function nearShape(landing: Shape): NearShape {
  * the rest of the chart open sea, and (`withWonders`) the wonders stamped in their slots. Leaves the map open at the
  * chart's size.
  */
-function onChart(near: EmpireWorld, withWonders: boolean, at: { x: number; z: number }): EmpireWorld {
+function onChart(near: EmpireWorld, withWonders: boolean, at: { x: number; z: number }, land: Land): EmpireWorld {
   const n = near.plan.size, size = CHART_SIZE;
   const height = new Uint8Array(size * size), material = new Uint8Array(size * size);
   for (let z = 0; z < n; z++) {
@@ -457,7 +462,7 @@ function onChart(near: EmpireWorld, withWonders: boolean, at: { x: number; z: nu
   const lit = wonderLights(stamped.wonders, height, size, landing.fire);
   // (World 09) The islands and shallows of the sea beyond the near sea (./geography): under the wonders and the
   // places, which are set into them.
-  const geo = withWonders ? geography() : null;
+  const geo = withWonders ? geography(land) : null;
   if (geo) {
     for (let k = 0; k < geo.height.length; k++) {
       if (height[k]) continue;

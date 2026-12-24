@@ -45,9 +45,15 @@
 import { ARRANGE, arranged, BLOCK, CHART_SIZE, designed, EDGE, NEAR_AT, NEAR_SIZE, SLOTS, slotBox } from '../chart';
 import { TOWERS } from '../towers';
 import { DESIGN, type Design, type Ground, type Karst, type Range } from './chains';
+import { raiseRidges } from './ridges';
 
-/** Raise when the land this makes changes: ../relay.ts `outerHash` folds it in, and kept Empires' outer sea is laid anew. */
-export const GEOGRAPHY_VERSION = 4;
+/**
+ * Which land is made: 4, the land of every Empire begun on landing 7 (its mountains broad domes of steps); 5 (World 17),
+ * a new Empire's: the same coasts, rivers and water to the column, the mountains raised anew with sharp ridges
+ * (./ridges.ts). An Empire keeps the land it was begun on for good (../empire-world.ts `landOf` its landing), so 4 is
+ * never changed again: to change the land, add a version and a landing with it. ../relay.ts `outerHash` folds it in.
+ */
+export type Land = 4 | 5;
 
 /** No land within this of a block line. */
 export const LANE = 10;
@@ -193,24 +199,25 @@ const KINDS: Record<Ground | 'karst', Kind> = {
   meadow: { rock: 10, steep: 6, trees: 0.1 },
 };
 
-let kept: Geography | null = null;
+const kept = new Map<Land, Geography>();
 
-/** The chart's geography (see the header): made once a page. */
-export function geography(): Geography {
-  kept ??= make(DESIGN);
-  return kept;
+/** The chart's geography (see the header), a land of it: made once a page. */
+export function geography(land: Land = 5): Geography {
+  let g = kept.get(land);
+  if (!g) kept.set(land, (g = make(DESIGN, land)));
+  return g;
 }
 
 /**
  * (Platform 17) The chart's geography made elsewhere, the same code on the same design (a worker: ./soon.ts), kept
  * as if made here.
  */
-export function keepGeography(g: Geography): void {
-  kept ??= g;
+export function keepGeography(g: Geography, land: Land): void {
+  if (!kept.has(land)) kept.set(land, g);
 }
 
 /** The geography a design makes (the chart's: `geography()`). */
-export function make(design: Design = DESIGN): Geography {
+export function make(design: Design = DESIGN, land: Land = 5): Geography {
   const size = CHART_SIZE,
     N = size * size;
   const ranges = design.ranges;
@@ -533,6 +540,18 @@ export function make(design: Design = DESIGN): Geography {
   }
   const river = rivers(inland, E, size, (x, z) => at(vline, x, z), (x, z) => at(vbase, x, z), [...design.anchors, ...towers.map((t) => ({ x: t.x, z: t.z, r: 4 }))]);
   tidy(inland, size, river);
+  if (land >= 5) {
+    raiseRidges({
+      design, land: inland, river, karst: karst.at, spineOf, towers, h2, noise,
+      drift: (x, z) => {
+        const cx = Math.min(size - 1, Math.max(0, x)), cz = Math.min(size - 1, Math.max(0, z));
+        return [at(qx, cx, cz) + x - cx, at(qz, cx, cz) + z - cz];
+      },
+      crestAt: (x, z) => crest[Math.round(x / G) + Math.round(z / G) * gw]!,
+    });
+    // (The ground's steepness is read from these below; the water's depths stay as they were.)
+    for (let k = 0; k < N; k++) if (inland[k]! > 0) E[k] = inland[k]!;
+  }
 
   const height = new Uint8Array(N),
     material = new Uint8Array(N),

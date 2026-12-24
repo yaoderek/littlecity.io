@@ -73,12 +73,12 @@ describe('an Empire saved before the island chains opens among them', () => {
     expect(fixture.size).toBe(CHART_SIZE);
     expect(asSaved.state.landing).toBe(5);
     expect(fixture.state.landing).toBe(7);
-    expect(fixture.state.outer).not.toBe(outerHash());
+    expect(fixture.state.outer).not.toBe(outerHash(7));
     expect(hers).toHaveLength(55);
     expect(outerHers).toHaveLength(15);
     expect(fixture.ground).toHaveLength(15);
     // Most of the five on raised ground stand where an island now is.
-    const g = geography();
+    const g = geography(4);
     expect(outerHers.filter(([c]) => g.height[kx(c) + kz(c) * CHART_SIZE]! > 0).length).toBeGreaterThanOrEqual(3);
   });
 
@@ -88,7 +88,7 @@ describe('an Empire saved before the island chains opens among them', () => {
     expect(b.keeps).toBe(true);
     expect(b.fresh).toBe(false);
     expect(b.state.landing).toBe(7);
-    expect(b.state.outer).toBe(outerHash());
+    expect(b.state.outer).toBe(outerHash(7));
     const e = b.state.empire as { baseSeq: number; laid: [number, number][]; relit: { id: string; x: number; z: number }[]; naturalEdges: number[]; ships: { id: number; kind: string }[] };
     for (const [c, kind] of hers) {
       const p = b.world.blocks.get(c as CellKey);
@@ -105,7 +105,7 @@ describe('an Empire saved before the island chains opens among them', () => {
     const cols = new Set(outerHers.map(([c]) => kx(c) + kz(c) * CHART_SIZE));
     for (const [c, p] of b.world.blocks) if (cols.has(keyX(c) + keyZ(c) * CHART_SIZE)) expect(isWorlds(p.seq, e), `${keyX(c)},${keyZ(c)}`).toBe(false);
     // The islands are there: the new land round her raised ground in the Crags, and its trees are the world's.
-    const g = geography();
+    const g = geography(4);
     let land = 0;
     for (let k = 0; k < g.height.length; k++) if (g.height[k]! > 0 && b.terrain.height[k]! > 0) land++;
     expect(land).toBeGreaterThan(40_000);

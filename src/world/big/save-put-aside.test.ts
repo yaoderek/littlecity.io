@@ -56,7 +56,7 @@ describe('an Empire saved on the chart before World 15 is put aside, and a new o
     expect(b.save).toBe('main');
     expect(b.plan.size).toBe(CHART_SIZE);
     expect(b.state.landing).toBe(LANDING);
-    expect(b.state.outer).toBe(outerHash());
+    expect(b.state.outer).toBe(outerHash(LANDING));
     expect(b.say).toContain(t('Your empire could not be opened. It is kept safe, and a new one has begun.'));
     // The old record, as it was, under its own id.
     const kept = [...shelf.rows.keys()].filter((id) => id.startsWith('main.kept.'));

@@ -22,8 +22,14 @@ import { SIZE_X, SIZE_Z, type CellKey, type EdgeKey } from '@/core/grid';
 import type { Block, Rot, World } from '@/core/world';
 import { CHART_SIZE_4, NEAR_SIZE } from './chart';
 
-/** This code writes records of this version; it reads every version up to it. */
-export const RECORD_VERSION = 1;
+/** This code reads records of every version up to this one. */
+export const RECORD_VERSION = 2;
+/**
+ * (World 17) The version a record is written as: 2 for an Empire of landing 8 on, whose number a build before it reads as
+ * landing 1 (it would lay her town on another world's ground and save it so); at 2 that build leaves it untouched. An
+ * older Empire is written as it always was.
+ */
+const versionOf = (state: Record<string, unknown>): number => (typeof state.landing === 'number' && state.landing >= 8 ? 2 : 1);
 
 export interface EmpireRecord {
   v: number;
@@ -51,7 +57,7 @@ export interface EmpireRecord {
 
 export function toRecord(id: string, w: World, size: number, seen: Uint8Array, state: Record<string, unknown>, now: number, ground: [number, number, number][] = []): EmpireRecord {
   return {
-    v: RECORD_VERSION,
+    v: versionOf(state),
     id,
     seed: w.seed,
     size,
