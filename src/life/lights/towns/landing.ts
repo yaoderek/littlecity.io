@@ -5,6 +5,16 @@ import { CELL_H } from '@/core/grid';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { landDistance } from '@/world/big/finds';
 import { TRADER_CLEAR } from '@/world/big/towns';
+import { askAbout, columnIn, type HullBox } from '@/empire/voyage/sailing';
+import { SOLID_TOL } from '@/empire/voyage/solid';
+
+/** (Sea 43) Whether a hull lies clear of everything built on the water (`atSea`'s columns: piers, slips, quays). */
+export function clearOfBuilt(h: HullBox, atSea: ReadonlySet<number>, size: number): boolean {
+  askAbout(h);
+  const r = Math.hypot(h.long, h.beam) / 2;
+  for (let z = Math.floor(h.z - r); z <= Math.floor(h.z + r); z++) for (let x = Math.floor(h.x - r); x <= Math.floor(h.x + r); x++) if (atSea.has(x + z * size) && columnIn(x, z) > SOLID_TOL) return false;
+  return true;
+}
 
 /** Where she lies at the player's shore: the last of her way (`approach`, then `water`) and where her plank comes down. */
 export interface Landing {
@@ -69,9 +79,10 @@ export function openSea(height: Uint8Array, size: number, from: number, atSea: R
 /**
  * Where her route ends at the player's shore. A pier of the player's (a dock at the sea's level on lit water)
  * with water beside its head she can reach from the open sea: she lies there, her plank on its deck. Else the landing
- * beach: water touching the player's lit land nearest the fire, with room round it, her bow to the sand.
+ * beach: water touching the player's lit land nearest the fire, with room round it, her bow to the sand. `room`: whether
+ * a column of the beach's water has room for her whole hull (Sea 43: nothing built and no ship within her reach there).
  */
-export function landingFor(plan: Pick<WorldPlan, 'size' | 'seaway' | 'landing'>, height: Uint8Array, atSea: ReadonlySet<number>, landClear: (x: number, z: number) => boolean, docks: ReadonlySet<number> = new Set()): Landing | null {
+export function landingFor(plan: Pick<WorldPlan, 'size' | 'seaway' | 'landing'>, height: Uint8Array, atSea: ReadonlySet<number>, landClear: (x: number, z: number) => boolean, docks: ReadonlySet<number> = new Set(), room: (x: number, z: number) => boolean = () => true): Landing | null {
   const size = plan.size;
   const start = plan.seaway[0];
   if (!start) return null;
@@ -115,7 +126,7 @@ export function landingFor(plan: Pick<WorldPlan, 'size' | 'seaway' | 'landing'>,
       const lx = x + ox, lz = z + oz;
       if (height[lx + lz * size]! > 0 && landClear(lx, lz)) shore = { x: lx + 0.5, y: height[lx + lz * size]! * CELL_H, z: lz + 0.5 };
     }
-    if (!shore) continue;
+    if (!shore || !room(x, z)) continue;
     // Room to lie: open water round the place she comes in (not squeezed into the head of a cove).
     let wet = 0, all = 0;
     const ox = open % size, oz = Math.floor(open / size);

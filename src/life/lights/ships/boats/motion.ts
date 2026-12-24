@@ -140,11 +140,15 @@ export class BoatMotion {
     if (moved > 3 || Math.abs(d.speed) < 0.3 || rough() || capFor(2, 1, 0) === 0) return;
     const deep = (d.dive ?? 0) > 0.5;
     this.run += moved;
+    if (deep) {
+      // (Under water she leaves no white line: her bubbles are her wake, ../../sea/boatyard/submersible/dive.show.ts.)
+      this.run = this.ends.length = 0;
+      return;
+    }
     if (this.run >= EVERY) {
       this.wake(d, sin, cos, way);
       this.run = 0;
     }
-    if (deep) return;
     const shoal = m.spray.both && (shoals.get(this.stage)?.(d.x, d.z) ?? false);
     this.flung += moved * m.spray.per * (shoal ? 5 : 1) * way * way * capFor(1, 0.5, 0);
     while (this.flung >= 1) {
@@ -161,12 +165,12 @@ export class BoatMotion {
       const was = this.ends[i], len = was ? Math.hypot(was.x - x, was.z - z) : 0;
       this.ends[i] = { x, z };
       if (!was || len < 0.05 || len > 3) return;
-      const yaw = Math.atan2(was.x - x, was.z - z), wide = m.lines.wide * (0.6 + 0.5 * way) * ((d.dive ?? 0) > 0.5 ? 0.3 : 1), sx = Math.sin(yaw), sz = Math.cos(yaw), over = len * (m.lines.wide > 0.24 ? 1.5 : 0.45);
+      const yaw = Math.atan2(was.x - x, was.z - z), wide = m.lines.wide * (0.6 + 0.5 * way), sx = Math.sin(yaw), sz = Math.cos(yaw), over = len * (m.lines.wide > 0.24 ? 1.5 : 0.45);
       this.fx.play('boat-wake', strokeMesh, m.lines.life, (t, o) => {
         place(x - sx * over, SEA_Y + 0.014 - (1 - Math.min(1, t * 30)) * 0.03 - t * t * 0.045, z - sz * over, yaw, wide * (1 + 0.8 * t), 1, len + 2 * over, o);
       });
     });
-    if (m.push === 0 || (d.dive ?? 0) > 0.5) return;
+    if (m.push === 0) return;
     for (const side of [1, -1]) {
       const x0 = d.x + sin * long * 0.7 + cos * side * half * 0.35, z0 = d.z + cos * long * 0.7 - sin * side * half * 0.35;
       const yaw = d.yaw + Math.PI - side * 0.45, out = 0.35 + 0.35 * way, len = m.push * (0.5 + 0.6 * way), wide = 0.09 + 0.05 * m.push;

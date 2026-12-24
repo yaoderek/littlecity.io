@@ -96,3 +96,13 @@ in `life/lights/sea`: `start.ts` (F), `fishing/*`, `hostile/carry.ts`, `mortar/m
 
 **Not done yet.** The races, the Shop's new things, and the table of races and fights between neighbours. The fire ship's hit on an enemy is tested, not pictured. No whole game has been
 played through these prices yet. Pictures: `.context/boats/`.
+
+## Result, after the second batch: the submersible under water, and an open slip
+**The submersible, down, is plainly a submarine** (`ready=boat-submersible`, F): her copper hull seen through the water with its plates, conning tower and hatch, lit portholes down
+both sides, her lit eye throwing a beam ahead, square planes and a turning screw; her brass periscope stands out of the water and a line of bubbles is her only wake (`boatyard/submersible/under.ts`).
+
+**No visitor lies in the Boatyard.** The ship across its slip was the harbour's merchant cog: every Dock was a berth to it. A Boatyard's slip and the Docks joined to it are now no
+berth for a big ship or a fishing boat, and no rowboat is moored off the slip's mouth (`rules/life/berths.fact.ts`, L17, L18). A town's trader had the same fault waiting: she took
+any Dock for a pier, and lay at its head unchecked when no berth fitted. She now takes a berth, the quay or the beach only where her whole hull is clear of what is built and of the ships there;
+with no such place she stays home, and if something is built there while she is on her way she comes about (`towns/way-in.ts`, out of `towns/start.ts`). A raider's longship already
+keeps off every Dock. Tests: `towns/boatyard-berth.test.ts`, on the shores of seeds 7, 1 and 12.

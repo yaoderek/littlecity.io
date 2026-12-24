@@ -20,7 +20,7 @@ import type { Socket, StructureId } from '@/resolve/plan';
 import { BOATS } from '@/style/boats';
 import { freeWater } from '../roles/dock-shape';
 import { SHIPS } from '@/style/ships';
-import { berthZones, edgeWater, shipLanes, zoneGap } from './berths.fact';
+import { berthZones, edgeWater, shipLanes, zoneGap, slipMouths } from './berths.fact';
 import { bargeRun, lowObstacles, riverWater } from './L41.river-barge.rule';
 
 interface Berth {
@@ -60,12 +60,14 @@ export default defineRule<Berth>({
       }
       return false;
     };
+    const mouths = slipMouths(facts);
     for (const s of socketsOfType(facts, 'mooring')) {
       if (s.structure === undefined || s.dir === undefined) continue;
       const [dx, dz] = DIR4[s.dir]!;
       const x = keyX(s.cell), z = keyZ(s.cell);
       // It fits: the water in front and the column beyond are open, and a boat could get there from the edge.
       if (!freeWater(facts, x + dx, z + dz) || !freeWater(facts, x + 2 * dx, z + 2 * dz)) continue;
+      if (mouths.has(columnIndex(x + dx, z + dz))) continue;
       if (!reach[columnIndex(x + dx, z + dz)] && !river(x + dx, z + dz)) continue;
       if ([0.7, 1.1, 1.5].some((k) => inRun(x + dx * k + 0.5, z + dz * k + 0.5))) continue;
       const list = byStructure.get(s.structure);

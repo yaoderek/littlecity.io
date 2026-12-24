@@ -38,7 +38,7 @@ export function mountSpecial(layer: HTMLElement, empire: Empire, touch: boolean)
         tagWords(tag, '', lines.line(`special.${cur.name}`, { n: cur.n ?? 0 }));
         setHow(tag, 'f', cur.can);
       }
-      const at = cur.at ?? her, [x, y] = see([at.x, SEA_Y + (cur.at ? 1.2 : 1.9), at.z]);
+      const at = cur.at ?? her, [x, y] = see([at.x, SEA_Y + (cur.at ? 1.2 : cur.name === 'surface' ? 3.1 : 1.9), at.z]);
       tag.style.transform = `translate(${Math.round(Math.max(60, Math.min(layer.clientWidth - 60, x)))}px, ${Math.round(Math.max(90, Math.min(layer.clientHeight - 150, y)))}px)`;
     },
   };

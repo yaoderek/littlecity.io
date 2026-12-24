@@ -13,7 +13,7 @@ import { columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ } from '@/core
 import { hash } from '@/core/rand';
 import { defineRule } from '@/resolve/engine/api';
 import type { Facts } from '@/resolve/facts/api';
-import { edgeWater } from './berths.fact';
+import { boatyardDocks, edgeWater } from './berths.fact';
 import { seaLane } from './sea-lanes.fact';
 
 interface Berth {
@@ -30,8 +30,9 @@ export function berthOf(facts: Facts): Berth | null {
   let best: Berth | null = null;
   let bestScore = -1;
   // Not at a shipyard (R-D05): its ships are launched into that water.
-  const yard = new Set<number>();
+  const yard = new Set<number>(), boats = boatyardDocks(facts); // (Sea 43) nor at a Boatyard
   if (facts.shapeReady) for (const [id, r] of facts.shape.roles) if (r.role === 'shipyard') for (const c of facts.structures.get(id)?.cells ?? []) yard.add(c);
+  for (const c of facts.kinds.keys()) if (facts.kinds.get(c) === 'dock' && keyY(c) === 0 && boats.has(columnIndex(keyX(c), keyZ(c)))) yard.add(c);
   const docks = [...facts.kinds].filter(([c, k]) => k === 'dock' && keyY(c) === 0 && !yard.has(c)).map(([c]) => c).sort((a, b) => a - b);
   // Only where it could have got in from the sea.
   const reach = facts.shapeReady ? edgeWater(facts) : null;

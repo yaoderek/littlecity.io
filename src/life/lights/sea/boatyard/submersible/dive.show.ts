@@ -1,38 +1,21 @@
-// The submersible under water (Sea 43), drawn from ./dive.rules.ts: she sinks to her periscope and her shape goes on under the
-// surface; bubbles where her air comes up; a charge is a red cask on a keel for a moment, then a column of water through the ship
+// The submersible under water (Sea 43), drawn from ./dive.rules.ts: she sinks to her periscope and is seen through the water
+// (./under.ts): her copper hull and conning tower, her eye and portholes lit, her screw turning, and a line of bubbles left astern; a charge is a red cask on a keel for a moment, then a column of water through the ship
 // above it. The boat herself is lowered by the fleet's drawing (../../../ships/boats/motion.ts `setDive`). Owner: Sea.
 
 import { SEA_Y } from '@/core/grid';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
-import { MIST } from '@/gen/airborne';
-import { MeshBuilder, type MeshData } from '@/gen/mesh';
+import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { hitAt, splashAt } from '@/life/lights/fighting/blast/hit';
 import { setDive } from '@/life/lights/ships/boats/motion';
 import { place } from '@/life/motion/pose';
-import { cached } from '@/parts/lights/art';
 import { Fx } from '../../acts/gun.show';
-import { LIFE_LOOK, lying } from '../../life/sealife.meshes';
 import { crownMesh } from '../../life/splash';
 import { seaOf } from '../../show';
 import dive, { type Charge } from './dive.rules';
-
-/** Her outline from above, a soft wash on the water (as a dolphin's under it). */
-function underMesh(): MeshData {
-  return cached('boat-under', () => {
-    const b = new MeshBuilder({ ink: 'boat-under' });
-    b.setColor(LIFE_LOOK.under).setPattern(MIST).setInk('under');
-    const side: [number, number][] = [[0.14, 1.82], [0.34, 1.6], [0.5, 1.05], [0.55, 0.4], [0.53, -0.1], [0.46, -0.65], [0.34, -1.15], [0.18, -1.6], [0.08, -1.95]];
-    lying(b, [[0, 0.1], [0, 1.9], ...side, ...side.map(([x, z]): [number, number] => [-x, z]).reverse()]);
-    for (const s of [1, -1]) {
-      lying(b, [[s * 0.16, -1.42], [s * 0.72, -1.75], [s * 0.72, -2], [s * 0.1, -1.9]]);
-      lying(b, [[s * 0.48, 1.05], [s * 0.92, 0.72], [s * 0.88, 0.5], [s * 0.5, 0.62]]);
-    }
-    return b.build();
-  });
-}
+import { bubbleMesh, periscopeMesh, SCREW_Z, underBeam, underLights, underMesh, underScrew, TOWER_Z } from './under';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
@@ -41,8 +24,10 @@ interface State {
   fx: Fx;
   k: number;
   id: number | null;
-  shape: InstanceHandle | null;
+  /** Her hull, her lights, her eye's beam, her screw through the water and her periscope over it, or null: she has never been down. */
+  shape: { hull: InstanceHandle; lights: InstanceHandle; beam: InstanceHandle; screw: InstanceHandle; scope: InstanceHandle } | null;
   bubbles: number;
+  turn: number;
   n: number;
   m: number[];
   seen: WeakSet<Charge>;
@@ -52,7 +37,7 @@ interface State {
 export default defineSystem<State>({
   id: 'lights.sea.dive',
   order: 46,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), k: 0, id: null, shape: null, bubbles: 0, n: 0, m: [...HIDDEN], seen: new WeakSet(), blown: new WeakSet() }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), k: 0, id: null, shape: null, bubbles: 0, turn: 0, n: 0, m: [...HIDDEN], seen: new WeakSet(), blown: new WeakSet() }),
   update(st, dt) {
     st.fx.step(dt);
     const e = empireOf(st.stage), d = e ? contentOf(e, dive) : null, v = seaOf(st.stage)?.voyage;
@@ -65,19 +50,46 @@ export default defineSystem<State>({
       if (st.id !== null) setDive(st.stage, st.id, st.k * st.k * (3 - 2 * st.k));
     }
     if (st.k > 0.02 && v) {
-      const yaw = (v.boat.heading * Math.PI) / 180 + Math.PI;
-      st.shape ??= st.stage.spawnMesh(underMesh(), HIDDEN);
-      place(v.boat.x, SEA_Y + 0.02, v.boat.z, yaw, st.k, 1, st.k, st.m);
-      st.shape.setMatrix(st.m);
+      const yaw = (v.boat.heading * Math.PI) / 180 + Math.PI, sin = Math.sin(yaw), cos = Math.cos(yaw), { x, z } = v.boat;
+      const spawn = (mesh: () => MeshData): InstanceHandle => st.stage.spawnMesh(mesh(), HIDDEN);
+      const u = (st.shape ??= { hull: spawn(underMesh), lights: spawn(underLights), beam: spawn(underBeam), screw: spawn(underScrew), scope: spawn(periscopeMesh) });
+      // (Her drawing comes up as she goes down through the surface: it is there by the time her own back is under.)
+      const s = Math.min(1, st.k * 1.4);
+      place(x, SEA_Y + 0.02, z, yaw, s, 1, s, st.m);
+      u.hull.setMatrix(st.m);
+      u.hull.setParams(0.86);
+      u.lights.setMatrix(st.m);
+      u.lights.setParams(1);
+      place(x, SEA_Y + 0.016, z, yaw, s, 1, s, st.m);
+      u.beam.setMatrix(st.m);
+      u.beam.setParams(0.3);
+      st.turn += dt * (3 + 5 * Math.abs(v.boat.speed));
+      const across = Math.cos(st.turn);
+      place(x + sin * SCREW_Z * s, SEA_Y + 0.02, z + cos * SCREW_Z * s, yaw, (0.25 + 0.75 * Math.abs(across)) * s, 1, s, st.m);
+      u.screw.setMatrix(st.m);
+      u.screw.setParams(0.9);
+      place(x + sin * (TOWER_Z + 0.08), SEA_Y + 0.02 - (1 - st.k) * 0.9, z + cos * (TOWER_Z + 0.08), yaw, 1, 1, 1, st.m);
+      u.scope.setMatrix(st.m);
+      u.scope.setParams(0.9);
       if ((st.bubbles -= dt) <= 0) {
-        const n = st.n++, going = st.k < 1, a = n * 2.4, r = going ? 0.75 : 0.2, x = v.boat.x + Math.cos(a) * r + (going ? 0 : -Math.sin(yaw) * 1.3), z = v.boat.z + Math.sin(a) * r * 1.6 + (going ? 0 : -Math.cos(yaw) * 1.3);
-        st.bubbles = going ? 0.06 : 0.5;
-        st.fx.play('life-crown', () => crownMesh(6), 0.7, (t, o) => {
-          const s = (going ? 0.55 : 0.22) * (0.5 + t) * Math.min(1, (1 - t) * 3);
-          place(x, SEA_Y - 0.03, z, a, s, Math.max(0.01, s * 1.1 * Math.sin(Math.PI * t)), s, o);
-        });
+        const n = st.n++, going = st.k < 1;
+        st.bubbles = going ? 0.06 : 0.09;
+        if (going) {
+          const a = n * 2.4, bx = x + Math.cos(a) * 0.75, bz = z + Math.sin(a) * 1.2;
+          st.fx.play('life-crown', () => crownMesh(6), 0.7, (t, o) => {
+            const w = 0.55 * (0.5 + t) * Math.min(1, (1 - t) * 3);
+            place(bx, SEA_Y - 0.03, bz, a, w, Math.max(0.01, w * 1.1 * Math.sin(Math.PI * t)), w, o);
+          });
+        } else {
+          // Her line of bubbles: out of her stern one after another, left where they rose, a little to this side and that.
+          const side = Math.sin(n * 1.9) * 0.16, bx = x - sin * 2.3 + cos * side, bz = z - cos * 2.3 - sin * side, big = 0.15 + 0.13 * ((n * 7) % 5) / 4;
+          st.fx.play('boat-bubble', bubbleMesh, 2.6, (t, o) => {
+            const w = big * Math.min(1, t * 8 + 0.2) * (0.8 + 0.5 * t) * Math.min(1, (1 - t) * 6), sway = Math.sin(t * 9 + n) * 0.05;
+            place(bx + cos * sway, SEA_Y + 0.022, bz - sin * sway, 0, w, 1, w, o);
+          });
+        }
       }
-    } else st.shape?.setMatrix(HIDDEN);
+    } else if (st.shape) for (const h of Object.values(st.shape)) h.setMatrix(HIDDEN);
     for (const c of d.charges) {
       if (!st.seen.has(c)) {
         st.seen.add(c);
@@ -93,7 +105,7 @@ export default defineSystem<State>({
   },
   dispose(st) {
     if (st.id !== null) setDive(st.stage, st.id, 0);
-    st.shape?.release();
+    if (st.shape) for (const h of Object.values(st.shape)) h.release();
     st.fx.release();
   },
 });

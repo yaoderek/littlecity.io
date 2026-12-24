@@ -173,8 +173,43 @@ function quayColumns(f: Facts, touched: number[] = []): Uint8Array {
       if (r.role !== 'shipyard') continue;
       for (const c of f.structures.get(id)?.cells ?? []) q[columnIndex(keyX(c), keyZ(c))] = 0;
     }
+    // (Sea 43) Nor alongside a Boatyard's: its slip, and the Docks joined to it.
+    for (const i of boatyardDocks(f)) q[i] = 0;
   }
   return q;
+}
+
+/** (Sea 43) The water off the mouth of every Boatyard's slip, where a boat is launched: nothing is moored in it. */
+export function slipMouths(f: Facts): Set<number> {
+  const out = new Set<number>();
+  for (const [c, k] of f.kinds) {
+    const b = k === 'boatyard' ? f.world.blocks.get(c) : undefined;
+    // (The two squares of its open doors, `SQUARES.boatyard`: the slip runs five Docks straight out from them.)
+    if (!b || (b.color !== 3 && b.color !== 4)) continue;
+    const [ax, az] = DIR4[b.rot as Dir4]!;
+    for (let i = 6; i <= 10; i++) if (inColumnBounds(keyX(c) + ax * i, keyZ(c) + az * i)) out.add(columnIndex(keyX(c) + ax * i, keyZ(c) + az * i));
+  }
+  return out;
+}
+
+/** How far from its house a Dock is still a Boatyard's (columns; src/empire/lights/sea/boatyard.ts, whose rule this is for the Free harbour's ships). */
+const BOATYARD_REACH = 11;
+/** (Sea 43) The columns of every Boatyard's slip and of the Docks joined to it (an Empire's: a Free town has none). */
+export function boatyardDocks(f: Facts): Set<number> {
+  const out = new Set<number>();
+  for (const [c, k] of f.kinds) {
+    if (k !== 'boatyard') continue;
+    const open = [c];
+    for (const o of open) for (const [dx, dz] of DIR4) {
+      const x = keyX(o) + dx, z = keyZ(o) + dz;
+      if (!inColumnBounds(x, z) || Math.max(Math.abs(x - keyX(c)), Math.abs(z - keyZ(c))) > BOATYARD_REACH) continue;
+      const d = key(x, 0, z), i = columnIndex(x, z);
+      if (f.kinds.get(d) !== 'dock' || out.has(i)) continue;
+      out.add(i);
+      open.push(d);
+    }
+  }
+  return out;
 }
 
 /** Every berth in the town, longest first: once per town plan (its facts). */

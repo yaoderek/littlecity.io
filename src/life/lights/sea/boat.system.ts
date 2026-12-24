@@ -49,6 +49,7 @@ import { WRECK_SCALE } from '@/parts/lights/landfall';
 import { empireOf, landingOf } from '../empire';
 import fleet from '../fighting/fleet/fleet.rules';
 import duel from '../fighting/duel/duel.rules';
+import { diveOf } from '../ships/boats/motion';
 import { Dress, levelsOn, type DressHull } from '../ships/dress';
 import { canvasOn } from '@/life/lights/sea/treasure/worn';
 import type { Levels } from '@/empire/lights/sea/upgrades';
@@ -776,7 +777,8 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const moved = Math.hypot(b.x - st.lastX, b.z - st.lastZ);
   st.lastX = b.x;
   st.lastZ = b.z;
-  if (b.speed > 0.3) {
+  // (Sea 43: none over the submersible while she is under; her bubbles are drawn by ./boatyard/submersible.)
+  if (b.speed > 0.3 && !(v.craft.ship !== null && diveOf(st.stage, v.craft.ship) > 0.5)) {
     // (Sea 36) Carried along by dolphins: her wake brighter (longer strokes and more of them), and spray flying off her bow.
     const e = empireOf(st.stage), rush = (e && contentOf(e, dolphins)?.rush) || 0;
     st.wake += moved * (1 + 0.5 * rush);
