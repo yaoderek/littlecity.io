@@ -41,7 +41,7 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
     w.px = 0.3 * sway;
     w.hipRoll += 0.03 * sway;
     w.pitch = 0.02 + 0.015 * Math.sin(t * 1.1);
-    w.lids = awake ? 0.92 : 0.8;
+    w.lids = awake ? 0.76 : 0.74;
     w.wrath = awake ? 0.8 : 0;
   }
   const left = k.signs > 0 ? clamp01(k.pt / k.signs) : 0;
@@ -52,7 +52,7 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
       w.nod = 0.4 - 0.3 * up - 0.35 * over;
       w.pitch = 0.06 * (1 - up) - 0.13 * over;
       w.py = 0.35 * over;
-      w.lids = easeInOut(clamp01((k.pt - 0.5) / 0.9));
+      w.lids = 0.76 * easeInOut(clamp01((k.pt - 0.5) / 0.9)) + 0.24 * over;
       w.wrath = 2 * up - 1;
       break;
     }
@@ -68,7 +68,7 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
       w.pitch = -0.07;
       w.py = -0.4 * left;
       w.wrath = 1;
-      w.lids = 0.7;
+      w.lids = 0.62;
       break;
     case 'sweep':
       w.yaw = within(ball * 0.85, 0.7);
@@ -85,7 +85,7 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
       w.py = 0.25 * left;
       w.nod = 0.3;
       w.wrath = 1;
-      w.lids = 0.7;
+      w.lids = 0.62;
       break;
     case 'slam':
       w.yaw = within(ball * 0.6, 0.5);
@@ -110,7 +110,7 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
       w.roll = REST.roll + 0.16 * s * up;
       w.pitch = 0.05;
       w.wrath = 1;
-      w.lids = 0.7;
+      w.lids = 0.62;
       quick = 1.5;
       break;
     }

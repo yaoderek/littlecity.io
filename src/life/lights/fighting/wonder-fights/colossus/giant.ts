@@ -141,38 +141,37 @@ export class Giant {
 export class Hollow {
   private held: InstanceHandle[] = [];
   private of: ShapePlan | null = null;
-  private wait = 0;
-  private full = false;
+  /** What stands there and is not drawn yet, so cannot be taken out yet. */
+  private readonly left = new Set<StructureId>();
 
   constructor(private readonly stage: LifeStage, private readonly cells: readonly CellKey[]) {}
 
-  /** Asked every frame while it is drawn: takes out what stands there now (again after every new town, and as its stones come to be drawn). */
-  empty(shape: ShapePlan, dt: number): void {
-    this.wait -= dt;
-    if (this.of === shape && (this.full || this.wait > 0)) return;
-    this.of = shape;
-    this.wait = 0.5;
-    const ids = new Set<StructureId>();
-    for (const c of this.cells) {
-      const id = shape.structureAt.get(c);
-      if (id !== undefined) ids.add(id);
+  /** Asked every frame while it is drawn: takes out what stands there now (again after every new town, and each piece in the frame it comes to be drawn). */
+  empty(shape: ShapePlan): void {
+    const old = this.of === shape ? null : this.held;
+    if (old) {
+      this.of = shape;
+      this.held = [];
+      this.left.clear();
+      for (const c of this.cells) {
+        const id = shape.structureAt.get(c);
+        if (id !== undefined) this.left.add(id);
+      }
     }
-    const now: InstanceHandle[] = [];
-    for (const id of ids) {
+    if (this.left.size) for (const id of this.left) {
       const h = this.stage.liftStructure(id);
       if (!h) continue;
       h.setVisible(false);
-      now.push(h);
+      this.held.push(h);
+      this.left.delete(id);
     }
-    this.full = ids.size > 0 && now.length === ids.size;
-    for (const h of this.held) h.release();
-    this.held = now;
+    if (old) for (const h of old) h.release();
   }
 
   release(): void {
     for (const h of this.held) h.release();
     this.held = [];
     this.of = null;
-    this.full = false;
+    this.left.clear();
   }
 }

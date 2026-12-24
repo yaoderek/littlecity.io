@@ -17,6 +17,8 @@ export function fistOver(bx: number, by: number, bz: number, taut: number, out: 
     if (d > REACH) [hx, hy, hz] = [S.x + (dx / d) * REACH, S.y + (dy / d) * REACH, S.z + (dz / d) * REACH];
     dx = hx - x; dy = hy - by; dz = hz - z; d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
     if (d > CHAIN) [hx, hy, hz] = [x + (dx / d) * CHAIN, by + (dy / d) * CHAIN, z + (dz / d) * CHAIN];
+    // (Across its breast, never across its face.)
+    if (hx > -8.5 && hz < 0) hy = Math.min(hy, 32 - 3 * Math.min(1, (hx + 8.5) / 4));
     if (hz > -5 && hx > -10.5 && hy < 40) hx = -10.5;
   }
   out[0] = hx; out[1] = hy; out[2] = hz;

@@ -139,7 +139,7 @@ export function stand(p: Readonly<Pose>, out: Frames): Frames {
   joint(out.head, 0, E.y * S, E.z * S, 0, 0, 0, out.eyes);
   // (A lid is half a shell: shut, its rim lies low before the eye; open, it is turned back under the brow.)
   joint(out.head, 0, E.y * S, E.z * S, 0, 0.42 - 0.95 * p.lids, 0, out.lids);
-  for (const w of [-1, 1] as const) joint(out.head, R[0] * w * S, (R[1] - 0.2 * p.wrath) * S, R[2] * S, 0, 0, w * (0.02 + 0.3 * p.wrath), w < 0 ? out['brow-west'] : out['brow-east']);
+  for (const w of [-1, 1] as const) joint(out.head, R[0] * w * S, (R[1] - (p.wrath > 0 ? 0.3 : 0.2) * p.wrath) * S, (R[2] - 0.1 * Math.max(0, p.wrath)) * S, 0, 0, w * (0.02 + 0.3 * p.wrath), w < 0 ? out['brow-west'] : out['brow-east']);
   // Its legs: the knees forward and out.
   for (const w of [-1, 1] as const) {
     const west = w < 0, a = west ? B.ankles.west : B.ankles.east, lift = west ? p.liftWest : p.liftEast, toe = west ? B.toes.west : B.toes.east;

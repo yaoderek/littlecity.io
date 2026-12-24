@@ -8,7 +8,7 @@
 // (World 18) The giant itself is sculpted, not built: it is drawn by its fight (../fighting/wonder-fights/colossus/giant.ts).
 // What this recipe builds of it is its bones: blocks well inside the sculpture, along the same joints (bones.ts), which are
 // what a shot meets and what stands there if the sculpture never loads. They are lifted out of the world and not drawn
-// while it is (`giantCells`). A bone with nothing under it is an arch piece, which grows no post down to the sea.
+// while it is (`giantCells`). They are arch pieces, which grow no post down to the sea.
 
 import { CELL_H } from '@/core/grid';
 import type { Wonder } from '@/world/big/wonders';
@@ -104,8 +104,8 @@ function build(): Wonder {
   }
   // Its bones, and its lighthouse in its hand.
   for (const [x, y, z] of giantCells()) {
-    if (b.world.blocks.has(b.cell(x, y - 1, z))) stone(x, y, z, BONE);
-    else attempt(() => b.block('arch', x, y, z, { color: BONE }));
+    // (All arches: a wall would grow banners, a terrace carts and pots, and they would stand out through its skin.)
+    attempt(() => b.block('arch', x, y, z, { color: BONE }));
   }
   for (let y = LIGHT.y0; y <= LIGHT.y1; y++) b.block('lighthouse', LIGHT.x, y, Z);
   const light = { x: LIGHT.x, y: LIGHT.y1, z: Z };

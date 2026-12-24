@@ -83,6 +83,8 @@ interface State {
   /** Its fist as drawn (the chart's place). */
   fist: V3;
   laid: boolean;
+  /** How much of the ball's chain is out of its fist. */
+  out: number;
   shake: number;
   shown: boolean;
   seen: WeakSet<ColossusTold>;
@@ -212,7 +214,7 @@ function drawGiant(st: State, k: Readonly<ColossusNow>, her: { x: number; z: num
 
 const since = (k: Readonly<ColossusNow>, c: ChainId): number => Math.max(0, 1 - (k.t - k.hitAt[c]) / 0.6);
 
-function drawChains(st: State, k: Readonly<ColossusNow>, t: number): void {
+function drawChains(st: State, k: Readonly<ColossusNow>, t: number, dt: number): void {
   const b = k.ball, r = PLACE.ball.r;
   // The ball; gone down for good once its chain is broken.
   const sunk = broken(k, 'wrist') ? (k.broke === 'wrist' && (k.phase === 'reel' || k.phase === 'free') ? k.pt * k.pt * 1.4 : 99) : 0;
@@ -227,7 +229,10 @@ function drawChains(st: State, k: Readonly<ColossusNow>, t: number): void {
   if (!broken(k, 'wrist')) {
     // (To the ball's eye, which leans toward the fist.)
     const dx = fist[0] - b.x, dy = fist[1] - y, dz = fist[2] - b.z, d = Math.hypot(dx, dy, dz) || 1, e = r * 1.35;
-    st.chains.wrist.hang(fist, [b.x + (dx / d) * e, y + (dy / d) * e, b.z + (dz / d) * e], t, since(k, 'wrist'));
+    // (The ball off the water hangs on a taut chain, what is over of it hauled in; lying there, the chain runs out.)
+    const up = k.ball.y > 1 || k.phase === 'sweep';
+    st.out = Math.max((d - e) * 1.015, toward(st.out, up ? 0 : PLACE.ball.chain, up ? 5 : 2.5, dt));
+    st.chains.wrist.hang(fist, [b.x + (dx / d) * e, y + (dy / d) * e, b.z + (dz / d) * e], t, since(k, 'wrist'), undefined, st.out);
   } else st.chains.wrist.hang(fist, [fist[0] + 0.5 * Math.sin(t * 0.9), fist[1] - PLACE.ball.chain, fist[2] + 0.4 * Math.sin(t * 0.7)], t, 0, 3);
   for (const side of ['west', 'east'] as const) {
     const f = PLACE.feet[side], p = PLACE.posts[side], up = side === 'west' ? st.pose.liftWest : st.pose.liftEast, in1 = side === 'west' ? 1 : -1;
@@ -403,7 +408,7 @@ export default defineSystem<State>({
       giant: new Giant(stage, PLACE.middle), hollow: new Hollow(stage, giantCells().map(([x, y, z]): CellKey => key(X0 + x, y, Z0 + z))), pose: atRest(), frames: newFrames(), still: '', cannons: null,
       ball: null, bands: null, posts: null,
       chains: { west: new Chain(stage, span * 1.12), east: new Chain(stage, span * 1.12), wrist: new Chain(stage, PLACE.ball.chain) },
-      eyes: [], fist: [0, 0, 0], laid: false, shake: 0,
+      eyes: [], fist: [0, 0, 0], laid: false, out: PLACE.ball.chain, shake: 0,
       shown: false, seen: new WeakSet(), ballSaid: false, phase: '', boss: -1, blink: 3, api: null, untodo: null, unbar: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };
@@ -439,7 +444,7 @@ export default defineSystem<State>({
     // Its body stands wherever it can be seen from, near or far.
     const far = her ? Math.hypot(her.x - PLACE.middle.x, her.z - PLACE.middle.z) : 999;
     if (api.there && st.shape && st.giant.ready()) {
-      st.hollow.empty(st.shape, dt);
+      st.hollow.empty(st.shape);
       if (far >= NEAR) standFar(st, k);
     }
     const near = her && Math.hypot(her.x - PLACE.middle.x, her.z - PLACE.middle.z) < NEAR && api.there;
@@ -455,7 +460,7 @@ export default defineSystem<State>({
     st.cannons.pose(st.shape, HIDDEN);
     drawGiant(st, k, helm ? her : null, far < CLOSE, t, dt);
     st.still = '';
-    drawChains(st, k, t);
+    drawChains(st, k, t, dt);
     drawSigns(st, k, helm, t);
     st.waves ??= new Waves(st.stage, (x, z) => st.api?.reaches(x, z) ?? false);
     st.waves.draw(contentOf(empire, wonderFights)?.crests ?? []);

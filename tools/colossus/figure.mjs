@@ -46,15 +46,15 @@ const kneeOf = (side) => {
     const r = Math.hypot(x, z * 1.35), w = (strap(Math.atan2(z * 1.35, x)) * TAU * r) / N, end = -4.2 + 0.06 * x * x * 0.4;
     return Math.max(Math.abs(form(x, y, z) - 0.28) - 0.26, Math.hypot(Math.max(w - 0.18, 0), Math.max(end - y, 0)) - 0.46, y - 0.6) * 0.8;
   };
-  add('pelvis', 'straps', straps, 'bronze', [-7.6, -5.4, -6.4], [7.6, 1.2, 6.4], 0.12, 3000);
+  add('pelvis', 'straps', straps, 'bronze', [-10, -5.4, -7.4], [10, 1.2, 7.4], 0.12, 3000);
   const bosses = [];
   for (let i = 0; i < N; i++) {
     const a = ((i + 0.5) / N) * TAU;
-    let r = 9;
+    let r = 11;
     for (; r > 2; r -= 0.02) if (form(Math.cos(a) * r, -4.0, (Math.sin(a) * r) / 1.35) < 0.5) break;
     bosses.push(ell(Math.cos(a) * r, -4.0, (Math.sin(a) * r) / 1.35, 0.42, 0.42, 0.42));
   }
-  add('pelvis', 'bosses', join(0, ...bosses), 'gold', [-8, -5, -6.4], [8, -3, 6.4], 0.12, 1200);
+  add('pelvis', 'bosses', join(0, ...bosses), 'gold', [-10.4, -5, -7.6], [10.4, -3, 7.6], 0.12, 1200);
   const oval = (rx, rz, y0, hy, r) => (x, y, z) => { const e = (Math.hypot(x / rx, z / rz) - 1) * Math.min(rx, rz), q = Math.max(Math.abs(y - y0) - hy, 0); return Math.max(Math.hypot(Math.max(e, 0), q) - r, e > 0 ? -9 : -9); };
   add('pelvis', 'belt', oval(4.3, 3.1, 0.75, 0.55, 0.32), 'leather', [-5.4, -0.4, -4.4], [5.4, 2, 4.4], 0.15, 900);
   add('pelvis', 'buckle', join(0.15, ell(0, 0.75, -3.45, 1.35, 1.35, 0.42), twin(ell(1.9, 0.75, -3.05, 0.75, 0.62, 0.42))), 'gold', [-3, -1, -4.4], [3, 2.6, -2], 0.1, 900, { deep: 0.2 });
@@ -293,7 +293,7 @@ const ladder = (part, n, pts, side, wide = 0.3) => make(part, `ladder${n}`, [0, 
   add('hand-east', 'rock', rock, 'rock', [-2.6, -0.8, -2.6], [2.6, 2.4, 2.6], 0.11, 900);
   add('hand-east', 'green', (x, y, z) => { const r = Math.hypot(x, z), a = Math.atan2(z, x); return Math.max((r - 2.16 - 0.16 * Math.cos(a * 5 + 2) - 0.08 * Math.cos(a * 11)) * 0.8, Math.abs(y - T + 0.12) - 0.13); }, 'grass', [-2.7, 1.4, -2.7], [2.7, 2.2, 2.7], 0.1, 700);
   cottage('hand-east', 0, [-1.35, T, 0.35], 0.5, 0.95);
-  add('hand-east', 'tree', join(0.1, cap([1.2, T, 0.95], [1.2, T + 0.6, 0.95], 0.1, 0.08), ell(1.2, T + 1.0, 0.95, 0.5, 0.6, 0.5), ell(1.35, T + 1.35, 1.0, 0.34, 0.36, 0.34)), 'leaf', [0.5, T - 0.2, 0.2], [2, T + 2, 1.7], 0.07, 500);
+  add('hand-east', 'tree', join(0.1, cap([1.2, T, 0.95], [1.2, T + 0.6, 0.95], 0.1, 0.08), ell(1.2, T + 0.86, 0.95, 0.52, 0.4, 0.52), ell(0.92, T + 1.2, 0.8, 0.36, 0.34, 0.36), ell(1.5, T + 1.22, 1.1, 0.36, 0.33, 0.36), ell(1.2, T + 1.55, 0.95, 0.36, 0.36, 0.36)), 'leaf', [0.4, T - 0.2, 0.2], [2.1, T + 2.1, 1.8], 0.07, 600);
   ladder('hand-east', 0, [[0.5, T, -2.3], [0.55, T - 0.5, -2.45], [0.6, -1.5, -2.35], [0.6, -5.2, -2.1]], [1, 0, 0]);
 }
 // On its shoulder, on its belt, on its feet; ladders between them.
