@@ -22,6 +22,7 @@ import { drawHull, face, spar, stick, thwart } from '@/parts/actors/boats/hull';
 import { drawHope, HOPE, hopePaint, hopeSpec } from '@/parts/lights/hope';
 import { cached } from '@/parts/lights/art';
 import { WRECK_SCALE } from '@/parts/lights/landfall';
+import { CANVASES } from '@/parts/actors/ships/empire/canvas';
 import { PALETTE, RAMPS } from '@/style/palette';
 
 /** Where the mast stands, the yard hangs and the masthead is (world units, the boat's frame), the sail's size, the helmsman's seat. */
@@ -106,10 +107,13 @@ export const SAIL_BELLY = 0.46;
  * gradient of light across the cloth, and no crease is inked. The foot and the leeches carry a little wind sway:
  * set, the cloth always flutters a touch.
  */
-export function sailMesh(torn = 0, yard = true): MeshData {
+export function sailMesh(torn = 0, yard = true, canvas = 0): MeshData {
   boatMesh();
   const n = Math.max(0, Math.min(RENTS.length, Math.floor(torn)));
-  return cached(`voyage-sail-3${yard ? '' : '-bare'}${n === 0 ? '' : `-torn${n}`}`, () => {
+  return cached(`voyage-sail-3${yard ? '' : '-bare'}${n === 0 ? '' : `-torn${n}`}${canvas ? `-c${canvas}` : ''}`, () => {
+    // (Sea 42) `canvas`: a treasure's cloth instead of her own (its cloths in turn, up and down).
+    const look = CANVASES[canvas] ?? null;
+    const tone = (i: number, j: number): string => (look ? (i % 2 ? look.emblem : look.cloth) : j === 4 ? PALETTE.red : CANVAS);
     const b = new MeshBuilder({ ink: 'voyage-sail' });
     const W = RIG.half, H = RIG.drop;
     const rows = 6, cols = 6;
@@ -146,8 +150,8 @@ export function sailMesh(torn = 0, yard = true): MeshData {
     };
     b.with({ ink: 'sail', pattern: PATTERN.none, sway: (_x, y) => sway(0, Math.min(1, Math.max(0, -y / H))) }, () => {
       for (let j = 0; j < rows; j++) {
-        b.setColor(j === 4 ? PALETTE.red : CANVAS);
         for (let i = 0; i < cols; i++) {
+          b.setColor(tone(i, j));
           if (rents.some((r) => i >= r.i0 && i <= r.i1 && j >= r.j0 && j <= r.j1)) continue;
           const u0 = i / cols, u1 = (i + 1) / cols, v0 = j / rows, v1 = (j + 1) / rows;
           for (const sheet of [1, -1]) quad([[u0, v0], [u0, v1], [u1, v1], [u1, v0]], sheet);
@@ -156,7 +160,7 @@ export function sailMesh(torn = 0, yard = true): MeshData {
       // Each rent: the cloth between its box and a ragged hole (eight points round the box, each pulled a
       // different way toward the middle), on both sides.
       for (const r of rents) {
-        b.setColor(r.j0 <= 4 && r.j1 >= 4 ? PALETTE.red : CANVAS);
+        b.setColor(look ? look.cloth : r.j0 <= 4 && r.j1 >= 4 ? PALETTE.red : CANVAS);
         const u0 = r.i0 / cols, u1 = (r.i1 + 1) / cols, v0 = r.j0 / rows, v1 = (r.j1 + 1) / rows;
         const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
         const box: [number, number][] = [[u0, v0], [um, v0], [u1, v0], [u1, vm], [u1, v1], [um, v1], [u0, v1], [u0, vm]];
@@ -166,7 +170,7 @@ export function sailMesh(torn = 0, yard = true): MeshData {
           for (const sheet of [1, -1]) quad([a, e, d, c], sheet);
         }
         // The torn cloth hanging from the hole's head, a darker tone, a little off the sail.
-        b.setColor(FLAP);
+        b.setColor(look ? look.emblem : FLAP);
         const h0 = hole[0]!, h2 = hole[2]!, tip: [number, number] = [um + (u1 - u0) * 0.08, vm + (v1 - vm) * 0.35];
         const lift = (p: Vec3, dz: number): Vec3 => [p[0], p[1], p[2] + dz];
         b.tri(lift(at(h0[0], h0[1], 1), 0.03), lift(at(tip[0], tip[1], 1), 0.06), lift(at(h2[0], h2[1], 1), 0.03));
@@ -175,7 +179,7 @@ export function sailMesh(torn = 0, yard = true): MeshData {
     });
     // Five seams in pencil down the cloth, one between each two cloths (on the mesh's own columns, so no seam
     // ever sinks into the cloth's facets): their curve draws the belly.
-    b.with({ color: SEAM, ink: 'seams', pattern: PATTERN.none, sway: (_x, y) => sway(0, Math.min(1, Math.max(0, -y / H))) }, () => {
+    b.with({ color: look?.seam ?? SEAM, ink: 'seams', pattern: PATTERN.none, sway: (_x, y) => sway(0, Math.min(1, Math.max(0, -y / H))) }, () => {
       for (let c = 1; c < cols; c++) {
         const u = c / cols;
         for (let j = 0; j < rows; j++) {
@@ -201,12 +205,12 @@ export function yardMesh(): MeshData {
 }
 
 /** The furled sail: a bundle lashed along the yard, and the yard (`yard` false: the bundle alone). */
-export function furlMesh(yard = true): MeshData {
+export function furlMesh(yard = true, canvas = 0): MeshData {
   boatMesh();
-  return cached(yard ? 'voyage-furl-2' : 'voyage-furl-bare', () => {
+  return cached(`${yard ? 'voyage-furl-2' : 'voyage-furl-bare'}${canvas ? `-c${canvas}` : ''}`, () => {
     const b = new MeshBuilder({ ink: 'voyage-furl' });
     if (yard) b.with({ color: RAMPS.wood[5]!, ink: 'yard' }, () => stick(b, [-RIG.half - 0.06, 0.02, 0], [RIG.half + 0.06, 0.02, 0], 0.045));
-    b.with({ color: CANVAS, ink: 'furl', pattern: PATTERN.none }, () => stick(b, [-RIG.half * 0.95, -0.07, 0.04], [RIG.half * 0.95, -0.07, 0.04], 0.11, 0.1));
+    b.with({ color: CANVASES[canvas]?.cloth ?? CANVAS, ink: 'furl', pattern: PATTERN.none }, () => stick(b, [-RIG.half * 0.95, -0.07, 0.04], [RIG.half * 0.95, -0.07, 0.04], 0.11, 0.1));
     b.with({ color: RAMPS.wood[5]!, ink: 'gaskets' }, () => {
       for (const x of [-0.5, -0.17, 0.17, 0.5]) stick(b, [x * RIG.half * 1.6, -0.02, 0.04], [x * RIG.half * 1.6, -0.13, 0.04], 0.12, 0.012);
     });
