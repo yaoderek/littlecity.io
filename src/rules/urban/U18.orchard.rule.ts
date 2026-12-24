@@ -29,6 +29,7 @@ import { defineRule, type Candidate } from '@/resolve/engine/api';
 import { DIRS } from '@/resolve/facts/lib';
 import { clearways, edgePos } from '../decoration/clearways.fact';
 import { landUse } from './land-use.fact';
+import { ORCHARD_MIN } from './orchards.fact';
 import { claimsOf, emit, placer, type Placed } from './plots';
 
 const RULE = 'U18.orchard';
@@ -56,8 +57,11 @@ export default defineRule<Placed[]>({
         }
         p.put({ type: 'sward', cell: c, pos: 'nw', face: 2, claim: false, params: { mask, stripe: (keyX(c) % 2) as 0 | 1, level: keyY(c) } });
       }
+      // (Fighting 29) The Empire's small orchard (under six trees) always has its ladder: its first tree's, where none rolled one.
+      const rollOf = (t: CellKey): number => hash(seed, RULE, 'tree', t) % 4;
+      const sure = o.trees.length < ORCHARD_MIN && !o.trees.some((t) => rollOf(t) === 0) ? o.trees[0] : undefined;
       for (const t of o.trees) {
-        const roll = hash(seed, RULE, 'tree', t) % 4;
+        const roll = t === sure ? 0 : rollOf(t);
         if (roll > 1) continue;
         // A fruit tree's ladder rests in its fork (the ladder part); `tree` names the tree, so that the
         // ladder is drawn again when another tree is planted there.

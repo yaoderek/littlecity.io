@@ -11,7 +11,7 @@ import { addTapKeeps, type V3 } from '../taps';
 import { empireOf, landingOf, type TownEmpire } from '../empire';
 import { isLand } from '../paths';
 import { clearLandOf } from './clear';
-import { footprintOf, goodGround, ladderRoll, orchardWouldBe, PENCIL_FOR, pencilStrength, placeBeside, plotHiddenOf, plotTrees, setPencilSource, type Pencil } from './pencil';
+import { footprintOf, goodGround, orchardWouldBe, PENCIL_FOR, pencilStrength, placeBeside, plotHiddenOf, plotTrees, setPencilSource, type Pencil } from './pencil';
 
 /** The rules' seam asked for (docs/lights/requests/shore.md): the outline, so a building made inside it in time pays more. */
 type PencilEmpire = TownEmpire & Partial<Pick<Empire, 'suggestions'>> & { pencil?(p: (Pencil & { until: number }) | null): void };
@@ -43,7 +43,7 @@ const FURTHER = 14;
  * ground: open grass all on one level, never the strand, never on or touching the wreck, the
  * fire, a tree or a building (the plot fell between the wreck and the fire on seed 7). `clear`: the columns a
  * light reaches (null: anywhere); `landing`: the fire and the wreck of this shore. (Home 06a4) Never touching
- * a building; an Orchard's only where its six marked trees would make an Orchard (`orchardWouldBe`: the rules
+ * a building; an Orchard's only where its marked trees would make an Orchard (`orchardWouldBe`: the rules
  * are asked first); further out when the ground near will not do; and, where the screen is known (`hidden`:
  * that point of the world is under the bar), not behind the bar while there is ground in sight that will do.
  */
@@ -55,7 +55,8 @@ export function plotFor(
   landing: { fire: { x: number; z: number }; wreck?: { x: number; z: number } | null } | null,
   hidden: ((x: number, y: number, z: number) => boolean) | null = null,
 ): { x0: number; z0: number; x1: number; z1: number } | null {
-  const foot = footprintOf(entry);
+  // (Fighting 29) An Orchard is four trees in the Empire: its plot is drawn at their own size, three by three.
+  const foot = entry === 'orchard' ? { w: 3, d: 3 } : footprintOf(entry);
   if (!foot) return null;
   const taken = new Set<number>(), built = new Set<number>();
   for (const c of shape.kinds.keys()) taken.add(keyX(c) * 4096 + keyZ(c));
@@ -93,8 +94,6 @@ export function plotFor(
       grass: (x, z) => inColumnBounds(x, z) && material[columnIndex(x, z)] === MAT.grass,
       taken: ground.taken,
       tree: (x, z, level) => shape.kinds.get(key(x, level, z)) === 'tree',
-      // (Home 06a6) The ladder that proves it (orchardWouldBe).
-      ladder: (x, z, level) => ladderRoll(shape.world.seed, key(x, level, z)),
     });
   const inSight = (r: Rect): boolean => {
     if (!hidden) return true;
@@ -103,25 +102,17 @@ export function plotFor(
     return true;
   };
   const cx = keyX(at), cz = keyZ(at);
-  // (Home 06a4) An Orchard's plot may be drawn at the size of its six marked squares (five columns by three):
-  // the almanac's recipe is a bigger grove than the six trees asked for, and on a narrow shore (seeds 1 and 12)
-  // its outline fits nowhere level and clear of the houses that her people can walk to.
-  const tight = orchard ? { w: 5, d: 3 } : null;
   const look = (fits: (r: Rect) => boolean): Rect | null => {
-    const beside = (f: { w: number; d: number } | null, ok: (x: number, z: number) => boolean, step: number, reach: number): Rect | null =>
-      f ? placeBeside(cx, cz, f.w, f.d, ok, height, step, { fits, reach }) : null;
+    const beside = (f: { w: number; d: number }, ok: (x: number, z: number) => boolean, step: number, reach: number): Rect | null =>
+      placeBeside(cx, cz, f.w, f.d, ok, height, step, { fits, reach });
     // The best ground within reach: all on one level and touching nothing; then touching a tree (the lit land
-    // of the first morning is small); the same for the six squares' own size; then a step in it; then further out.
+    // of the first morning is small); then a step in it; then further out.
     const good =
       beside(foot, free, 0, 8) ??
       beside(foot, off, 0, 8) ??
-      beside(tight, free, 0, 8) ??
-      beside(tight, off, 0, 8) ??
       beside(foot, off, 1, 8) ??
       beside(foot, free, 0, FURTHER) ??
       beside(foot, off, 0, FURTHER) ??
-      beside(tight, free, 0, FURTHER) ??
-      beside(tight, off, 0, FURTHER) ??
       beside(foot, off, 1, FURTHER);
     // An Orchard's plot is laid only where it will be an Orchard, clear of every building. Any other, where
     // none of those lies near: touching, or free land as before.

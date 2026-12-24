@@ -803,7 +803,7 @@ export function createGuide(o: {
     plotLeft = [];
     const pen = pencilOn(o.stage);
     if (!pen || pen.entry !== 'orchard') return null;
-    // (Home 06a2) The six trees an orchard needs, on the plot's own squares (./pencil.ts plotTrees).
+    // (Home 06a2) The four trees an orchard needs, on the plot's own squares (./pencil.ts plotTrees).
     const trees = plotTrees(pen);
     const taken = builtColumns(o.game.world);
     // The free square highest on the screen first: a tree planted in front would stand over the next tap.
