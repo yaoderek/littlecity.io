@@ -1730,6 +1730,16 @@
       "updated": "2026-12-24T09:47:45.000Z"
     },
     {
+      "id": "l06-seamless",
+      "title": "Cutscenes without the white cards",
+      "area": "Look & art",
+      "ref": "Slice 06",
+      "state": "building",
+      "what": "The camera flies from your view into the scene and back again, with no cards or bars. Colossus and kraken first.",
+      "links": [],
+      "updated": "2026-12-24T20:00:00.000Z"
+    },
+    {
       "id": "l06",
       "title": "Cutscenes for the great firsts",
       "area": "Look & art",
