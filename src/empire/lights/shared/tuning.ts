@@ -42,7 +42,8 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   quarry: { price: 120, growth: 1, chapter: 0 },
   // (Home 30) Her harbour's, one price paid once: the post was 150 and 4 Blocks, the three on the water four stages each
   // (5,200, 3,600 and 7,200 in all, and Blocks). A second does as much again (home/realm.ts), so it is dearer.
-  marketpost: { price: 200, growth: 1.5, chapter: 0 },
+  // (The post 100, not 200: played from a new game it was two minutes of waiting, and it adds no income of its own.)
+  marketpost: { price: 100, growth: 1.5, chapter: 0 },
   greatmarket: { price: 4500, growth: 1.5, chapter: 0 },
   drydock: { price: 3200, growth: 1.5, chapter: 0 },
   seafort: { price: 6000, growth: 1.5, chapter: 0 },
