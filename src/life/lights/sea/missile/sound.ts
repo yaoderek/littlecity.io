@@ -9,6 +9,8 @@ export interface MissileSound {
   /** Each frame: speed 0 to 1.5 of cruising, how near the hit (0 to 1), fuel's share, the boost. */
   step(o: { speed: number; near: number; fuel: number; boost: boolean }): void;
   whoosh(side: number): void;
+  /** The clock's beep; the last one is higher. */
+  beep(last: boolean): void;
   end(): void;
 }
 
@@ -71,6 +73,16 @@ export function missileSound(): MissileSound | null {
       tone.frequency.setTargetAtTime(76 * speed + 40 + 420 * near * near, t, 0.05);
     },
     whoosh: (side) => burst(500, 2200, 0.7, 0.38, ac.currentTime, Math.max(-1, Math.min(1, side))),
+    beep(last) {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime, len = last ? 0.4 : 0.11;
+      o.type = 'square';
+      o.frequency.value = last ? 1480 : 990;
+      g.gain.setValueAtTime(0.085, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g).connect(out);
+      o.start(t);
+      o.stop(t + len + 0.02);
+    },
     end() {
       if (ended) return;
       ended = true;

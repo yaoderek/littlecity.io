@@ -70,6 +70,7 @@ import { LAMP_FULL, setLampReach } from '@/render/mist';
 import missileLines from './missile/missile.lines';
 import missileRules, { MISSILE } from './missile/missile.rules';
 import { aimedAt, createPilot } from './missile/pilot';
+import { missileTimer } from './missile/timer';
 import './missile/missile.css';
 import { isFilming } from '@/render/sea-storm';
 import { flatStart } from '@/render/sea/plan';
@@ -1677,6 +1678,7 @@ export function startSea(host: SeaHost): Sea {
   const missileTag = actTag({ ui: 'sea-missile', how: 'e', act: buyMissile });
   layer.appendChild(missileTag);
   let clearSky = false;
+  const fuse = missileTimer(layer);
   let missileSaid = false;
   const stepMissile = (free: boolean): void => {
     // (What she would fire at is made ready while she lies at the helm: it stands before the missile leaves.)
@@ -1958,6 +1960,7 @@ export function startSea(host: SeaHost): Sea {
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
       // (A film's view is the film's: the map is put away for it.)
       const flownNow = pilot.on;
+      fuse.step(flownNow);
       if (!!flownNow !== clearSky) {
         // (In flight nothing is on the picture but the flight: ./missile/missile.css. Only the missile's own lines pass.)
         clearSky = !!flownNow;
