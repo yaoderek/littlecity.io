@@ -236,7 +236,7 @@ export function aviaryRuin(): MeshData {
     look(b, DEAD, PATTERN.bark, 'dead', () => {
       for (const [p, q] of [[[1.0, 3.1, 0.35], [1.25, 3.55, 0.2]], [[1.0, 3.1, 0.35], [1.4, 3.2, 0.7]], [[-1.05, 2.55, 0.55], [-1.5, 2.95, 0.6]], [[-0.6, 3.6, -0.5], [-0.35, 4.2, -0.6]], [[-0.6, 3.6, -0.5], [-1.0, 4.0, -0.6]], [[0.4, 3.9, -0.3], [0.75, 4.35, -0.2]], [[0.4, 3.9, -0.3], [0.2, 4.45, -0.15]], [[-0.05, 2.85, 0.95], [0.25, 3.2, 1.2]]] as [Vec3, Vec3][]) tube(b, [p, q], [0.035, 0.014], { seg: 5 });
     });
-    const nest = (x: number, y: number, z: number, r: number): void => b.at(translation(x, y, z), () => {
+    const nest = (x: number, y: number, z: number, r: number): void => void b.at(translation(x, y, z), () => {
       look(b, '#b28e5e', PATTERN.none, 'nest', () => b.lathe([[r * 0.5, -r * 0.42], [r * 0.95, -r * 0.1], [r, r * 0.22], [r * 0.8, r * 0.24], [r * 0.6, 0], [0, -r * 0.08]], { segments: 14, capBottom: true }));
       look(b, '#8c6b45', PATTERN.none, 'twigs', () => {
         for (let k = 0; k < 13; k++) b.at(compose(rotationY((k / 13) * TAU + 0.3), translation(0, r * (0.18 * chance(k, 4) - 0.02), r * 0.93), rotationY(1.1 + 0.6 * chance(k, 5)), rotationX(0.35 * (chance(k, 6) - 0.5))), () => b.box([-0.013, -0.013, -r * 0.55], [0.013, 0.013, r * 0.6]));

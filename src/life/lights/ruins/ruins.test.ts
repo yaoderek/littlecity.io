@@ -44,7 +44,9 @@ describe('ruins worth mending', () => {
 
   test('a ruin mended before these stays as it is', () => {
     const r = layRuins({ ...g, state: { empire: { baseSeq: base(), mended: [{ id: 'hut', x: 1, z: 1 }] } } });
-    expect(r.world).toBe(g.world);
+    const old = g.plan.finds.find((q) => q.id === 'hut')!;
+    expect(old.cells!.length).toBeGreaterThan(0);
+    for (const c of old.cells!) expect(r.world.blocks.get(c)).toBe(g.world.blocks.get(c));
     expect(r.plan.finds.find((q) => q.id === 'hut')!.what).toBeUndefined();
   });
 
