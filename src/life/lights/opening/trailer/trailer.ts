@@ -11,9 +11,11 @@ import { STORM } from './looks';
 import { NIGHT, Night } from './night';
 import { boatOf, pair, seats, type Boat } from './props';
 import type { SetOut } from './sets.worker';
-import { Storm } from './storm';
+import { Storm, STORM_AT } from './storm';
 
 const WHITE = hue('#fffdf6');
+/** Seconds of the film, one in each of its shots; the milliseconds, at most, they are rehearsed for. */
+const SHOTS = [4.3, 8, 11.9, ...[0.05, 0.9, 2, 3.1, 4.1, 5.4, 7, 7.7, 8.3, 8.7, 9.2, 11.2].map((s) => STORM_AT.from + s)], PATIENCE = 1500;
 
 export interface Props {
   boat: { hull: Thing; mast: Thing; sail: Thing; lamp: Thing; at: Boat };
@@ -49,8 +51,23 @@ export class Trailer {
 
   /** It can begin: its programs are built. (Its first seconds are black water and one lantern: the lighthouse may still be on its way.) */
   ready(): boolean {
-    return this.ink.ready();
+    return this.ink.ready() && this.rehearsed();
   }
+  /**
+   * Each shot is drawn once before the film begins, one a call, under the veil: the card makes what it draws a shot with the first time
+   * it is asked (a quarter of a second at the great wave), and that is not to be seen. Never for longer than PATIENCE: a slow machine
+   * begins with what it has.
+   */
+  private rehearsed(): boolean {
+    if (this.shots === SHOTS.length) return true;
+    const now = performance.now();
+    this.began ||= now;
+    if (now - this.began > PATIENCE) this.shots = SHOTS.length;
+    else this.draw(SHOTS[this.shots++]!);
+    return false;
+  }
+  private shots = 0;
+  private began = 0;
   /** All that it shows is there: the clock does not go past the lamp's lighting before. */
   whole(): boolean {
     return this.night.has;
