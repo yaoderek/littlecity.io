@@ -402,9 +402,12 @@ export const mendShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => mendB
 const spares = new WeakMap<Ctx, (c: FoeCraft) => boolean>();
 export const spareShips = (ctx: Ctx, ask: (c: FoeCraft) => boolean): void => void spares.set(ctx, ask);
 
-/** (Sea 44) While it says so (a race with guns), nothing sinks a ship of hers: her last hit is left her, and no figurehead's blessing is spent. */
-const holds = new WeakMap<Ctx, (c: FoeCraft) => boolean>();
-export const holdAfloat = (ctx: Ctx, ask: (c: FoeCraft) => boolean): void => void holds.set(ctx, ask);
+/**
+ * (Sea 44) A race is on, while it names an owner: only that owner's foes lay a gun at her (a lookout by the course looks on), and
+ * nothing sinks a ship of hers: her last hit is left her, and no figurehead's blessing is spent. Null: no race.
+ */
+const truces = new WeakMap<Ctx, () => string | null>();
+export const truceFor = (ctx: Ctx, ask: () => string | null): void => void truces.set(ctx, ask);
 
 /** (Fighting 15) Hits each of her craft has taken and takes, for another rules (a foe choosing her weakest ship). */
 const hullsBy = new WeakMap<Ctx, (c: FoeCraft) => { hits: number; of: number }>();
@@ -550,7 +553,7 @@ export default defineRules<DuelBag, Duel>({
       if (gone(c) || spared(ctx)) return;
       bag.hits[key] = Math.min(of, (bag.hits[key] ?? 0) + n);
       if (bag.hits[key]! >= of) {
-        if (holds.get(ctx)?.(c)) bag.hits[key] = of - 1;
+        if (truces.get(ctx)?.()) bag.hits[key] = of - 1;
         else if (!boarded && of > 1 && spares.get(ctx)?.(c)) bag.hits[key] = Math.floor(of / 2);
         else sink(c, boarded);
       }
@@ -1056,7 +1059,7 @@ export default defineRules<DuelBag, Duel>({
         }
         seenHalf = seen.map((o) => hyp(...hullBoxOf(o.craft)) / 2);
         for (const f of foesOf(ctx)) if (f.afloat && f.armed && shoulder(f)) changed = true;
-        const foes = foesOf(ctx).filter((f) => f.afloat && f.armed);
+        const only = truces.get(ctx)?.() ?? null, foes = foesOf(ctx).filter((f) => f.afloat && f.armed && (only === null || f.owner === only));
         const ids = new Set(foes.map((f) => f.id));
         for (const id of [...aims.keys()]) if (!ids.has(id)) aims.delete(id);
         if (bag.grapnels && !ids.has(bag.grapnels.foe)) bag.grapnels = null;

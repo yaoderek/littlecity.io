@@ -106,8 +106,8 @@ export const wayMesh = (): MeshData =>
     b.with({ color: '#ffd65c', pattern: PATTERN.none, ink: 'way' }, () => {
       for (const s of [-1, 1] as const) {
         const q: Vec3[] = [[0, 0, 0.55], [0, 0, 0.13], [s * 0.62, 0, -0.42], [s * 0.62, 0, 0]];
-        if (s < 0) b.quad(q[0]!, q[3]!, q[2]!, q[1]!);
-        else b.quad(q[0]!, q[1]!, q[2]!, q[3]!);
+        b.quad(q[0]!, q[1]!, q[2]!, q[3]!);
+        b.quad(q[3]!, q[2]!, q[1]!, q[0]!);
       }
     });
     return b.build();

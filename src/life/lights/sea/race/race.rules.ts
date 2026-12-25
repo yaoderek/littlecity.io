@@ -7,7 +7,7 @@ import { key as cellKey } from '@/core/grid';
 import type { P2 } from './course';
 import { COURSES, courseOf, medalFor, MEDALS, type Medal } from './courses';
 import { AGAIN, PRIZES } from './prizes';
-import { holdAfloat, mendShip } from '../../fighting/duel/duel.rules';
+import { mendShip, truceFor } from '../../fighting/duel/duel.rules';
 import { paceOf, type FoeClaim, type FoeCraft } from '@/empire/lights/fighting/foes';
 
 interface Kept {
@@ -30,7 +30,7 @@ export interface RacePaid {
   fresh: boolean;
   best: boolean;
 }
-/** The rivals as foes, for the length of a race with guns. */
+/** The rivals as foes, for the length of a race. */
 export interface RaceGuns {
   foes(): readonly FoeClaim[];
   struck(id: string): void;
@@ -48,7 +48,7 @@ export interface Races {
   home(id: string, t: number, place: number, at: P2): RacePaid;
   /** Mends hits a course did to her hull. */
   mend(craft: FoeCraft, n: number): void;
-  /** A race with guns is on (null: none): the rivals to fire at, and who is told of a hit. While one is on nothing sinks her: at her last hit she is left afloat. */
+  /** A race is on (null: none): the rivals to fire at (none where guns are not allowed), and who is told of a hit. While it is on nobody else fires at her, and nothing sinks her: at her last hit she is left afloat. */
   arm(guns: RaceGuns | null): void;
   /** A rival's share of its pace, its sails torn by chain shot. */
   torn(id: string): number;
@@ -77,7 +77,7 @@ export default defineRules<Bag, Races>({
     const prize = (id: string): number => ((bag.races[id]?.won ?? 0) > 0 ? AGAIN : (PRIZES[id as keyof typeof PRIZES]?.win ?? 0));
     let guns: RaceGuns | null = null;
     ctx.claimFoes('race', () => guns?.foes() ?? NOBODY, (id) => guns?.struck(id));
-    holdAfloat(ctx, () => guns !== null);
+    truceFor(ctx, () => (guns ? 'race' : null));
     return {
       api: {
         get seen() { return bag.seen; },

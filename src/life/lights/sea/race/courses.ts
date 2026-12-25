@@ -136,7 +136,7 @@ export const COURSES: readonly Course[] = [
     crowds: [{ x: 616, z: 984.5, n: 9, to: { x: 612, z: 975 } }, { x: 606, z: 966, n: 4, to: { x: 606, z: 976 } }, { x: 642, z: 984, n: 4, to: { x: 636, z: 986 } }],
   },
   {
-    id: 'fire', laps: 3, danger: 4, line: line(LINES.fire), good: 91.3, guns: 4,
+    id: 'fire', laps: 3, danger: 4, line: line(LINES.fire), good: 91.3, guns: 3,
     gates: [
       { x: 714, z: 881, half: 4.6 }, { x: 693, z: 870.8, half: 4 }, { x: 679.3, z: 852.5, half: 3.3 }, { x: 693.6, z: 835.1, half: 4 },
       { x: 717.8, z: 824.5, half: 4 }, { x: 736.8, z: 837.3, half: 4 }, { x: 732.3, z: 854.1, half: 4 }, { x: 725.6, z: 867.2, half: 3.6 },

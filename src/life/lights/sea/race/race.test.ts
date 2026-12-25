@@ -2,7 +2,8 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
-import { contentOf, foundRules, loadContentRules } from '@/empire/lights/shared/content';
+import { tellHer } from '@/empire/lights/fighting/foes';
+import { contentOf, defineRules, foundRules, loadContentRules } from '@/empire/lights/shared/content';
 import { headingOf, type Boat } from '@/empire/voyage/sailing';
 import { courseOf, timeFor } from './courses';
 import { raceTodos } from './dock.show';
@@ -99,7 +100,7 @@ describe('Running Fire', () => {
   });
   test('a ball slows a rival, the last sinks her: out of the race, behind for good, no hull left to keep off', () => {
     const run = begun(), s = run.rivals[0]!, had = run.place;
-    expect(Array.from({ length: fire.guns! }, () => run.shoot(s))).toEqual(['hit', 'hit', 'hit', 'sunk']);
+    expect(Array.from({ length: fire.guns! }, () => run.shoot(s))).toEqual(['hit', 'hit', 'sunk']);
     expect(run.shoot(s)).toBe(null);
     run.step(0.05, boat(712, 881, 90), sea);
     expect(run.place).toBe(had - 1);
@@ -107,10 +108,10 @@ describe('Running Fire', () => {
     expect(s.time).toBe(null);
     expect(startRace(needle).shoot(startRace(needle).rivals[0]!)).toBe(null);
   });
-  test('while it is on nothing sinks her; after it her hull may be lost as ever', () => {
+  test('while a race is on nothing sinks her; after it her hull may be lost as ever', () => {
     const e = empire(), d = contentOf(e, duel)!, r = contentOf(e, rules)!, first = { kind: 'first', ship: null }, of = d.hull(first).of;
     let told = '';
-    r.arm({ foes: () => [{ id: 'race-oda', x: 5, z: 5, hits: 4, taken: 0, afloat: true, moves: 'drift' }], struck: (id) => void (told = id) });
+    r.arm({ foes: () => [{ id: 'race-oda', x: 5, z: 5, hits: 3, taken: 0, afloat: true, moves: 'drift' }], struck: (id) => void (told = id) });
     expect(e.foes!().some((f) => f.id === 'race-oda')).toBe(true);
     d.wounded(first, of + 3);
     expect(d.hull(first)).toMatchObject({ hits: of - 1, sunk: false });
@@ -123,6 +124,32 @@ describe('Running Fire', () => {
     expect(d.hull(first).sunk).toBe(true);
   });
 });
+
+test('while a race is on only its rivals lay their guns at her', () => {
+  const e = createEmpire(7, null, NOW, [...foundRules(), defineRules<object, object>({
+    name: 'zz-tower', read: () => ({}),
+    install({ ctx }) {
+      const at = { hits: 3, taken: 0, afloat: true, armed: { reach: 15, lay: 1, wait: 2, reload: 2 } };
+      ctx.claimFoes('zz-tower', () => [{ id: 'zz-tower-1', x: 508, z: 500, ...at }], () => {});
+      her = (): void => tellHer(ctx, { x: 500, z: 500, heading: 0, craft: { kind: 'first', ship: null } });
+      return { api: {} };
+    },
+  })]), d = contentOf(e, duel)!, r = contentOf(e, rules)!;
+  const wait = (): string[] => {
+    for (let i = 1; i <= 20; i++) {
+      her();
+      clockAt += 0.1;
+      e.tick(clockAt * 1000, clockAt);
+    }
+    return d.rings().map((q) => q.foe);
+  };
+  expect(wait()).toEqual(['zz-tower-1']);
+  r.arm({ foes: () => [{ id: 'race-oda', x: 492, z: 500, hits: 3, taken: 0, afloat: true, moves: 'drift', armed: { reach: 15, lay: 1, wait: 2, reload: 2 } }], struck: () => {} });
+  expect(wait()).toEqual(['race-oda']);
+  r.arm(null);
+  expect(wait()).toEqual(['zz-tower-1']);
+});
+let her = (): void => {}, clockAt = 0;
 
 describe('The Maw', () => {
   const maw = courseOf('maw')!;

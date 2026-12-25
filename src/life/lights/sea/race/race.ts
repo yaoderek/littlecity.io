@@ -107,7 +107,7 @@ export interface RaceShell {
 
 /** An armed rival's gun: her own long gun's reach, slower to lay and to load. */
 const ARMS = { reach: longGun.reach, lay: 2.4, wait: 5, reload: 5 } as const;
-/** Seconds after a race with guns in which a ball may yet come down. */
+/** Seconds after a race in which a ball may yet come down. */
 const CALM = 1.6;
 /** Hulls and dock are nobody's business further off than this. */
 const NEAR = 150;
@@ -197,7 +197,7 @@ export function mountRace(host: RaceHost): RaceShell {
     if (now > hadHits) host.mend(now - hadHits);
   };
   const guard = (c: Course | null): void =>
-    record()?.arm(c?.guns ? { foes: () => foes, struck: (id) => {
+    record()?.arm(c ? { foes: () => foes, struck: (id) => {
       const s = run?.rivals.find((q) => `race-${q.rival.who}` === id);
       if (s) run!.shoot(s);
     } } : null);
@@ -215,7 +215,7 @@ export function mountRace(host: RaceHost): RaceShell {
     holdEscape(null);
     host.fleet(false, HARBOUR);
     heal();
-    if (r.course.guns) calm = CALM;
+    calm = CALM;
     for (const s of r.rivals) {
       const i = idle.find((q) => q.who === s.rival.who)!, m = MOORED.find((q) => q.who === i.who)!;
       const line = s.sunk === null && Math.hypot(s.boat.x - m.x, s.boat.z - m.z) < 70 ? host.way(s.boat, m) : null;
@@ -244,7 +244,7 @@ export function mountRace(host: RaceHost): RaceShell {
       host.fleet(true, HARBOUR);
     }
     // (All of it in sight: a course is raced, not looked for.)
-    for (let i = 0; i < c.line.length; i += 4) host.look(c.line[i]!.x, c.line[i]!.z, 16);
+    for (let i = 0; i < c.line.length; i += 4) host.look(c.line[i]!.x, c.line[i]!.z, 24);
     const slot = grid(c, c.rivals.length + 1)[c.rivals.length]!;
     run = see.run = startRace(c);
     see.course = c;
