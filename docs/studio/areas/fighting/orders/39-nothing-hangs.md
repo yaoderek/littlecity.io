@@ -27,3 +27,46 @@ First see it: `?empire=new&ready=missile`, fly into the Iron City, and `missile-
 Report as soon as flags, chimneys, cranes and hanging blocks fall in the Iron City and a town, with the commit; I publish that; then do the rest.
 
 ## Result
+
+**What changed.** One rule (`src/world/stands.ts`): a block with nothing under it, and nothing standing beside it to hold it, comes down, and so does all that stood on it. One helper for whatever is drawn apart from the blocks (`src/life/mischief/drops.ts`): `stand` (a thing on its blocks), `Footing` (a show's own pole, banner, brazier), `fall` (a thing already drawn), `line` (hung between two ends). What falls lies there as long as the ruin does; mended, it stands again. Empire only, nothing saved.
+
+**Every drawer looked at**
+| Drawer | Now |
+| --- | --- |
+| Flag blocks, trees, gun blocks | tip over, fall whole, lie where they land; a flag stands again by itself once what is under it is mended |
+| Blocks with nothing under them; brackets and pillars | fall as the rubble does; the brackets go |
+| Chimneys, finials, roofs (part of a house's own drawing) | break with their house, as before |
+| Signs, awnings, lamps, weathervanes, bells, mill caps and sails, door leaves, water wheels, pots, statues, roof trees | fall (`fittings.ts`) |
+| Laundry, bunting, festival lights | one end gone: swing down from the other; both: fall |
+| Paving, turf, fences and low walls on a roof, and what stands on them | a slab or a length of each falls; garden plants just go |
+| Smoke, window lights, lamp beams, jets | end at once |
+| Birds, people, garrison | as before: they fly up or run |
+| Iron City: stacks, cranes, clocks, gate bridge, portcullis, smoke | fall; smoke stops |
+| Lookouts, outposts, towns' banners | brazier, pole and banner fall; put up again when mended |
+| Her shipyards (stacks, crane, forge, sail, timber, slipway) and boatyards | fall with their dock or roof |
+| Towns' pier guns | fall with the pier |
+| Floating Isles: falls, rope bridges | the water stops; a bridge swings down from the end that holds |
+| First lit window | dark once its house is in ruins |
+| Port cranes, containers | already had falls of their own; not touched |
+| Nations' places, finds, ruins to mend, camps' boats and chest, wreckers' rock, fallen tower, settlers, ships, sea life, weather | stand on the ground or float: nothing under them can go |
+| Great towers and monuments | Fighting 38's; not touched |
+
+**Not done**
+- Mooring ropes and their posts stay when the dock under them goes.
+- The town games' own things (supper tables, stalls, wedding arch, hulls on Free's slipways) do not ask.
+- People may still walk over a roof whose paving has fallen: the walking map does not know of ruins.
+- The Free game has the same hanging. Left as it is: the fix changes its digest.
+- A street's small things past 130 pieces lying at once go into dust, as do all things past 320.
+- If a blast is undone within a second or so, a sign may stay away until its district is next dressed.
+
+**Numbers.** Iron City, 2560x1440, the same blast (size 1.6 at the stacks), 6 s. Runs of the same code differ a good deal: other work was on the Mac.
+| | frames over 50 ms, each run | worst, each run |
+| --- | --- | --- |
+| old code | 5, 3, 1, 19 | 283, 183, 67, 100 ms |
+| now | 4, 5 | 200, 133 ms |
+
+Blocks left hanging after it: 85 and 9 on the old code (first two runs), 0 now. The town, a lookout and `tower-falls` at 1440x900: none over 34 ms. `missile-fleet`: 0 to 2 over 50.
+
+**Films** (`tools/fall-film.mjs`, 8 a second): Iron City stacks and gate, town, lookout, `tower-falls`, isle and its bridge. Not filmed: an outpost, a town's banner, her shipyard, a pier gun, laundry swinging, mending afterwards, an old save opening (a test covers its blocks). Never flown by hand with the missile.
+
+**Tests.** `src/world/stands.test.ts`: a blast brings down a stack of marble, house and flag and leaves its neighbour; an old save opens with nothing hanging.

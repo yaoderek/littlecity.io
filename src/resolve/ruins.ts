@@ -9,10 +9,10 @@
 // down on the grass when the tree it leans on is gone. A town with no ruins passes
 // through untouched (the same object).
 
-import { above, neighbor, NO_CELL, opposite, type CellKey } from '@/core/grid';
+import { above, edgeOf, neighbor, NO_CELL, opposite, type CellKey, type Dir4 } from '@/core/grid';
 import { ruinUninhabitable } from '@/world/damage';
 import { ruinedCells } from '@/world/standing';
-import { footingCounts } from '@/world/stands';
+import { footingCounts, lostFloor } from '@/world/stands';
 import type { World } from '@/core/world';
 import { hashDressing, hashItem, hashShape, hashStructure } from './engine/hash';
 import { createFacts, type FactsBase } from './facts/api';
@@ -58,13 +58,13 @@ export function fallenLadders(shape: ShapePlan, dressing: DressingPlan, ruined: 
   return out;
 }
 
-export function withoutRuinedDressing(shape: ShapePlan, dressing: DressingPlan): DressingPlan {
-  const ruined = ruinedStructures(shape);
-  if (ruined.size === 0) return dressing;
+/** What of a dressing goes with these structures: the ids of what hangs on them or stands at them, and on that in turn. */
+export function goneWith(shape: ShapePlan, dressing: DressingPlan, ruined: ReadonlySet<StructureId>, world: World = shape.world): { gone: ReadonlySet<string>; fallen: ReadonlySet<string>; anchorGone(at: Anchor | null): boolean; socketGone(id: string): boolean } {
   const inRuin = (cell: CellKey | undefined): boolean => {
     if (cell === undefined) return false;
     const s = shape.structureAt.get(cell);
-    return s !== undefined && ruined.has(s);
+    // (Fighting 39: or it stood on the paving of a roof that is down.)
+    return s === undefined ? lostFloor(world, cell) : ruined.has(s);
   };
   const sockets = new Map<string, Socket>();
   for (const s of shape.sockets) sockets.set(s.id, s);
@@ -106,6 +106,13 @@ export function withoutRuinedDressing(shape: ShapePlan, dressing: DressingPlan):
       }
     }
   }
+  return { gone, fallen, anchorGone, socketGone };
+}
+
+export function withoutRuinedDressing(shape: ShapePlan, dressing: DressingPlan): DressingPlan {
+  const ruined = ruinedStructures(shape);
+  if (ruined.size === 0) return dressing;
+  const { gone, fallen, anchorGone } = goneWith(shape, dressing, ruined);
   const keepProp = (p: Prop): boolean => !gone.has(p.id);
   const keepActor = (a: Actor): boolean => !anchorGone(a.at) && !(a.home !== undefined && ruined.has(a.home));
   const fell = (p: Prop): Prop => {
@@ -154,6 +161,14 @@ export function reshapeRuins(prev: ShapePlan, world: World): ShapePlan | null {
     if (footingCounts()) for (let up = above(cell); up !== NO_CELL; up = above(up)) {
       const over = prev.structureAt.get(up);
       if (over !== undefined && world.blocks.get(up)?.ruin) changed.add(over);
+      // (And the paving or the railing on it, there or gone.)
+      if (up !== above(cell)) continue;
+      const lies = prev.floorAt.get(up);
+      if (lies !== undefined) changed.add(lies);
+      for (let d = 0; d < 4; d++) {
+        const e = edgeOf(up, d as Dir4), rail = e === NO_CELL ? undefined : prev.edgeAt.get(e);
+        if (rail !== undefined) changed.add(rail);
+      }
     }
   }
   const structures = new Map(prev.structures);

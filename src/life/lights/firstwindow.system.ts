@@ -13,6 +13,7 @@ import { multiply } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { archPts, circlePts, rectPts, shrink, type P2 } from '@/parts/openings/lib';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
+import { ruinedStructures } from '@/resolve/ruins';
 import { walksOf } from '@/resolve/walks';
 import { GRADE } from '@/style/look';
 import { defineSystem, type InstanceHandle, type LifeStage } from '../api';
@@ -83,6 +84,8 @@ interface Pane {
 interface State {
   stage: LifeStage;
   next: { shape: ShapePlan; dressing: DressingPlan } | null;
+  /** (Fighting 39) Houses in ruins: no window of theirs is lit. */
+  broken?: ReadonlySet<StructureId>;
   house: StructureId | null;
   panes: Pane[];
   /** Its people have gone in (once home, always home). */
@@ -115,6 +118,7 @@ export default defineSystem<State>({
     return st;
   },
   sync(st, next) {
+    st.broken = ruinedStructures(next.shape);
     if (next.dressing) st.next = { shape: next.shape, dressing: next.dressing };
   },
   update(st, dt, signals, ctx) {
@@ -149,6 +153,7 @@ export default defineSystem<State>({
       }
     }
     if (st.house === null) return;
+    if (st.broken?.has(st.house)) return void st.panes.forEach((p) => p.h?.setVisible(false));
     const now = signals.time.seconds;
     if (!st.home && (litHeld(ctx.stage, st.house, now) || lf?.done)) st.home = true;
     const show = paneShown(st.home, glowOf(signals.time), houseGlowOf(ctx.stage, st.house));

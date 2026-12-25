@@ -37,6 +37,7 @@ import type { WorldPlace } from '@/world/big/places';
 import { empireOf } from '../empire';
 import longships from '../fighting/foes/longship/longship.rules';
 import { LONGSHIP_SIZE } from '../fighting/foes/longship/longship.show';
+import { Footing } from '@/life/mischief/drops';
 import { nationsOf } from '../nations/show';
 import { t } from '@/i18n';
 import { placeName } from '../sea/acts/place.act';
@@ -68,7 +69,7 @@ interface Flame {
 interface Drawn {
   p: WorldPlace;
   statics: InstanceHandle[];
-  pole: { x: number; y: number; z: number; yaw: number; theirs: { h: InstanceHandle; t: number; down: boolean } | null; ours: { h: InstanceHandle; t: number } | null } | null;
+  pole: { x: number; y: number; z: number; yaw: number; foot: Footing; mast: InstanceHandle | null; theirs: { h: InstanceHandle; t: number; down: boolean } | null; ours: { h: InstanceHandle; t: number } | null } | null;
   fire: Flame | null;
   hulls: { h: InstanceHandle; x: number; y: number; z: number; yaw: number; afloat: boolean }[];
   chest: InstanceHandle | null;
@@ -101,9 +102,8 @@ function spawn(st: State, p: WorldPlace): Drawn {
   const flag = p.marks.find((m) => m.kind === 'flag');
   if (flag) {
     const x = flag.x + 0.5, y = flag.y * CELL_H, z = flag.z + 0.5;
-    d.statics.push(stage.spawnMesh(rsPoleMesh(), place(x, y, z, 0, 1, 1, 1, M)));
     const taken = st.taken.has(p.id);
-    d.pole = { x, y, z, yaw: 0, theirs: taken ? null : { h: stage.spawnMesh(rsBannerMesh(), HIDDEN), t: 2, down: false }, ours: taken ? { h: stage.spawnMesh(flagBannerMesh(colourOf(st), 0.5), HIDDEN), t: 9 } : null };
+    d.pole = { x, y, z, yaw: 0, foot: new Footing(stage, [x, y, z]), mast: stage.spawnMesh(rsPoleMesh(), place(x, y, z, 0, 1, 1, 1, M)), theirs: taken ? null : { h: stage.spawnMesh(rsBannerMesh(), HIDDEN), t: 2, down: false }, ours: taken ? { h: stage.spawnMesh(flagBannerMesh(colourOf(st), 0.5), HIDDEN), t: 9 } : null };
   }
   const camps = p.marks.filter((m) => m.kind === 'camp');
   const firstOnLand = p.kind === 'raider-camp' ? camps.shift() : undefined;
@@ -127,8 +127,8 @@ function spawn(st: State, p: WorldPlace): Drawn {
 
 function release(d: Drawn): void {
   for (const h of d.statics) h.release();
-  d.pole?.theirs?.h.release();
-  d.pole?.ours?.h.release();
+  if (d.pole) letDown(d.pole);
+  d.pole?.foot.release();
   if (d.fire) {
     d.fire.base.release();
     for (const h of d.fire.flames) h.release();
@@ -136,6 +136,14 @@ function release(d: Drawn): void {
   }
   for (const h of d.hulls) h.h.release();
   d.chest?.release();
+}
+
+/** The pole and what flies on it, its own handles let go. */
+function letDown(p: NonNullable<Drawn['pole']>): void {
+  p.mast?.release();
+  p.theirs?.h.release();
+  p.ours?.h.release();
+  p.mast = p.theirs = p.ours = null;
 }
 
 function colourOf(st: State): number {
@@ -152,6 +160,14 @@ function drawFlag(st: State, d: Drawn, dt: number, signals: Signals): void {
   p.yaw += dd * Math.min(1, dt * 0.6);
   const top = p.y + POLE_H - 0.06;
   const taken = st.taken.has(d.p.id);
+  // (Fighting 39) The roof under it gone, down it comes, banner and all.
+  const colour = colourOf(st), at = (y: number, k: number): Mat4 => place(p.x, y, p.z, p.yaw, k, k, k, new Array(16).fill(0) as Mat4);
+  if (!p.foot.stands(() => [{ mesh: rsPoleMesh, at: at(p.y, 1) }, taken ? { mesh: () => flagBannerMesh(colour, 0.5), at: at(top - FLAG.hoist * OURS_K, OURS_K), cloth: true } : { mesh: rsBannerMesh, at: at(top, 1), cloth: true }], () => letDown(p))) return;
+  if (!p.mast) {
+    p.mast = st.stage.spawnMesh(rsPoleMesh(), place(p.x, p.y, p.z, 0, 1, 1, 1, M));
+    if (taken) p.ours = { h: st.stage.spawnMesh(flagBannerMesh(colour, 0.5), HIDDEN), t: 9 };
+    else p.theirs = { h: st.stage.spawnMesh(rsBannerMesh(), HIDDEN), t: 2, down: false };
+  }
   if (taken && p.theirs && !p.theirs.down) {
     p.theirs.down = true;
     p.theirs.t = 0;
