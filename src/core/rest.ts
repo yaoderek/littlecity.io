@@ -36,7 +36,13 @@ export class Rest {
   private held: object | null = {};
   private seen: WeakRef<object> | null = null;
   private readonly taken: (ArrayBuffer | null)[] = [];
-  constructor(private readonly after: number, private readonly take: () => ArrayBuffer | null = muchHeld) {}
+  /** `apart`: how long after the browser has looked it may be asked again (ms): a worker's looking holds up no frame, and may be asked sooner. */
+  constructor(private readonly after: number, private readonly take: () => ArrayBuffer | null = muchHeld, private readonly apart = APART_MS) {}
+
+  /** In the middle of a long burst: Safari, told of a large buffer, looks at once, and what the burst has dropped does not pile up. */
+  glance(): void {
+    this.take();
+  }
 
   worked(now: number): void {
     this.last = now;
@@ -47,7 +53,7 @@ export class Rest {
   rest(now: number): boolean {
     if (this.asks === 0) {
       if (this.work < (this.looked === -Infinity ? 1 : WORTH)) return false;
-      if (now - this.last < this.after || now - this.looked < APART_MS) return true;
+      if (now - this.last < this.after || now - this.looked < this.apart) return true;
       if (typeof WeakRef === 'function' && this.held) this.seen = new WeakRef(this.held);
       this.held = null;
     } else if (now - this.asked < AGAIN_MS) return true;
