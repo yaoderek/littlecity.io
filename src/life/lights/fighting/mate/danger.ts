@@ -40,6 +40,8 @@ export interface Battle {
   at: Readonly<{ x: number; z: number; r: number }> | null;
   /** The fight is over once she is this far from there: he turns back well inside it. */
   water?: Readonly<{ x: number; z: number; r: number }>;
+  /** Water there the foe does not come into (a shore's, a harbour's): he keeps out of it. */
+  shuns?(x: number, z: number): boolean;
 }
 const battles = new WeakMap<Ctx, Map<string, () => Battle | null>>();
 export function claimBattle(ctx: Ctx, name: string, on: () => Battle | null): void {

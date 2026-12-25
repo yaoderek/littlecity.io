@@ -284,6 +284,8 @@ export default defineRules<SerpentBag, Serpent>({
     let now: SerpentNow | null = null;
     let told: SerpentTold[] = [];
     let inView = true, unseen = 0;
+    /** Who it was stepped against last (where her home lies). */
+    let lately: Readonly<Her> | null = null;
     /** Seconds she has been too far from it. */
     let lost = 0;
     let asked: SerpentAttack | null = null;
@@ -694,6 +696,7 @@ export default defineRules<SerpentBag, Serpent>({
       const all = ships(her);
       const down = goneOf(ctx, herCraft(her));
       helmKind = her.kind;
+      lately = her;
       keelsOf(k, all);
       k.give = toward(k.give, k.phase === 'round' || k.phase === 'draw' || k.phase === 'shut' || k.phase === 'hold' ? 0 : 1, 5, dt);
 
@@ -1056,7 +1059,7 @@ export default defineRules<SerpentBag, Serpent>({
     };
 
     // (Fighting 32) Its signs, for her mate when nobody is at a helm.
-    claimBattle(ctx, 'serpent', () => (now && !now.ending ? { at: { x: now.x, z: now.z, r: 9 }, water: { x: now.home.x, z: now.home.z, r: SERPENT.water } } : null));
+    claimBattle(ctx, 'serpent', () => (now && !now.ending ? { at: { x: now.x, z: now.z, r: 9 }, water: { x: now.home.x, z: now.home.z, r: SERPENT.water }, shuns: (x, z) => !wet(x, z, SERPENT.shore) || (!!lately && safe(x, z, lately)) } : null));
     claimDangers(ctx, 'serpent', () => {
       const k = now, out: Danger[] = [];
       if (!k || k.ending) return out;

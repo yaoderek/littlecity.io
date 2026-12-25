@@ -814,6 +814,7 @@ export default defineRules<FleetBag, Fleet>({
         foe: round,
         stand: place?.r ?? stand,
         water: battle?.water,
+        shuns: battle?.shuns,
         dangers,
       }, s.played, dt);
     }

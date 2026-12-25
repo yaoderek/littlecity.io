@@ -50,6 +50,8 @@ export interface Waters {
   stand: number;
   /** The fight's own water: past its edge the foe is gone. */
   water?: Readonly<{ x: number; z: number; r: number }>;
+  /** Water there it does not come into. */
+  shuns?(x: number, z: number): boolean;
   dangers: readonly Danger[];
 }
 
@@ -143,6 +145,7 @@ export class Mate {
       }
       for (const d of signs) if (d.to && struck.has(d.id)) bad += Math.hypot(d.to.x - s.x, d.to.z - s.z) * 0.3;
       if (w.foe) bad += this.place(good ?? s, w);
+      if (w.shuns) for (const q of [good ?? s, s]) if (w.shuns(q.x, q.z)) bad += 3;
       if (w.water) bad += Math.max(0, Math.hypot(s.x - w.water.x, s.z - w.water.z) - w.water.r * MATE.inside) * 0.8;
       // (Never lying still: a ship that lies still is found.)
       bad += 1.2 * (1 - Math.min(1, Math.abs(s.v) / CRAFT[w.kind].top));
