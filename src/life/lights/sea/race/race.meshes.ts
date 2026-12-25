@@ -53,10 +53,14 @@ export const archMesh = (wide: number, high: number, thick: number, seed: number
     const b = new MeshBuilder({ ink: `race-arch-${seed}` }), n = 13, open = high - thick;
     // (Its under side a round eye, its back flatter, as the sea leaves them; each foot runs on into its cliff.)
     const at = (i: number): { in: [number, number]; out: [number, number]; d: number } => {
+      if (i < 0 || i > n) {
+        const o = at(i < 0 ? 0 : n), x = Math.sign(o.in[0]) * (wide / 2 + 2.4);
+        return { in: [x, -0.4], out: [x, o.out[1]], d: o.d };
+      }
       const a = (i / n) * Math.PI, c = -Math.cos(a), s = Math.sin(a), k = noise(i, seed) - 0.5, e = Math.abs(c) ** 3;
       return { in: [c * (wide / 2 - 0.15 + k * 0.25), s ** 0.8 * open - 0.4 * (1 - s)], out: [c * (wide / 2 + 1.5 + k * 0.2), high * (0.86 + 0.14 * s) + (noise(i, seed + 5) - 0.5) * 0.5 + e * 0.6], d: 0.95 + e * 0.9 + noise(i, seed + 9) * 0.35 };
     };
-    for (let i = 0; i < n; i++) {
+    for (let i = -1; i <= n; i++) {
       const p = at(i), q = at(i + 1);
       const V = (o: { in: [number, number]; out: [number, number]; d: number }, up: number, z: number): Vec3 => [o.in[0] + (o.out[0] - o.in[0]) * up, o.in[1] + (o.out[1] - o.in[1]) * up, z * o.d * (up > 0 && up < 1 ? 1.22 : 1)];
       b.with({ color: ROCK, pattern: PATTERN.rock, ink: 'arch' }, () => {

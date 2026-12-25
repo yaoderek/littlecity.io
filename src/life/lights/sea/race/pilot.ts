@@ -78,7 +78,7 @@ export function pilot(b: Boat, p: Pilot, w: Ways, line: readonly P2[], wind: Sea
     look: for (const hulls of [[...rocks, ...slower], rocks]) for (let k = reach; k >= 1; k--) {
       const n = Math.floor(p.at) + k, q = point(line, n), r = point(line, n + 1), l = far(q, r) || 1;
       // (To the right of the way it goes: +z of +x. At a gate, between its buoys.)
-      const most = gates.find((g) => Math.abs(g.at - n) <= 2)?.half ?? 9;
+      const most = gates.find((g) => Math.abs(g.at - n) <= 4)?.half ?? 9;
       for (const o of OFFS) {
         const s = o + (o === 0 ? (w.side ?? 0) : 0);
         if (Math.abs(s) > most - 0.8) continue;
@@ -104,7 +104,8 @@ export function pilot(b: Boat, p: Pilot, w: Ways, line: readonly P2[], wind: Sea
   let steer = -Math.max(-1, Math.min(1, off / 14));
   b.throttle = a > 80 ? 0.45 : a > 45 ? 0.75 : 1;
   p.stuck = Math.abs(b.speed) < 0.5 ? p.stuck + dt : 0;
-  if (p.stuck > 1.6) [p.back, p.stuck] = [1.3, 0];
+  // (Each backs off for a time of its own, so two that met bow to bow do not meet again.)
+  if (p.stuck > 1.6) [p.back, p.stuck] = [0.8 + (w.look % 5) * 0.35 + (w.pace % 0.1) * 6, 0];
   if (p.back > 0) {
     p.back -= dt;
     b.throttle = -1;

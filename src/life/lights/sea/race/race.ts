@@ -44,6 +44,8 @@ export interface RaceShown {
 const shown = new WeakMap<LifeStage, RaceShown>();
 export const raceOf = (stage: LifeStage): RaceShown | null => shown.get(stage) ?? null;
 let inUse: RaceShown | null = null;
+/** The run on the page, for pictures and scripted sails. */
+export const runNow = (): RaceRun | null => inUse?.run ?? null;
 /** The race on the page (one game to a page), for the helm's chart, which has no stage at hand: the way yet to go, the next gate, the rivals. */
 export function raceNow(): { pts: readonly P2[]; next: P2 | null; rivals: readonly P2[] } | null {
   const r = inUse?.run;
@@ -59,6 +61,9 @@ export const openBoard = (empire: object): boolean => boards.get(empire)?.() ?? 
 const starts = new WeakMap<object, (id: RaceId) => boolean>();
 /** Begins a race (the board's, and the prepared scenes'). */
 export const beginRace = (empire: object, id: RaceId): boolean => starts.get(empire)?.(id) ?? false;
+/** (The same for whoever has only the page: the prepared scenes.) */
+export const beginHere = (id: RaceId): boolean => !!latest && beginRace(latest, id);
+let latest: object | null = null;
 /** One is being sailed now. */
 export const racing = (empire: object): boolean => on.has(empire);
 const on = new WeakSet<object>();
@@ -229,6 +234,7 @@ export function mountRace(host: RaceHost): RaceShell {
     return true;
   };
   const again = (): boolean => (run ? begin(run.course.id) : false);
+  latest = empire;
   starts.set(empire, begin);
   boards.set(empire, () => {
     const r = record();

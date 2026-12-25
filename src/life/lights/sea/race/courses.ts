@@ -59,6 +59,10 @@ export interface Course {
   falls: readonly Fall[];
   arches: readonly Arch[];
   crowds: readonly Crowd[];
+  /** Where the boats lie once home, the first in at the first: off the line from its point `from`, out of the way of whoever still races. */
+  rest: readonly (P2 & { from: number })[];
+  /** Her place on the grid (0 to 2 the front row). */
+  slot: number;
   /** Seconds a good line takes a sloop (`courses.test.ts` measures it): the medals are shares of its pace. */
   good: number;
   /** Gold the first time she is home first, and for each medal once. */
@@ -88,10 +92,12 @@ export const COURSES: readonly Course[] = [
     ],
     falls: [],
     arches: [
-      { a: { x: 595.4, z: 890 }, b: { x: 605.6, z: 886.4 }, high: 6.2, thick: 1.5 },
-      { a: { x: 637.6, z: 898.6 }, b: { x: 648.4, z: 905.6 }, high: 6.6, thick: 1.7 },
-      { a: { x: 666.2, z: 874.4 }, b: { x: 662.6, z: 886 }, high: 7.4, thick: 1.8 },
+      { a: { x: 594.6, z: 890.2 }, b: { x: 606.2, z: 886.2 }, high: 6.2, thick: 1.5 },
+      { a: { x: 635.6, z: 901.9 }, b: { x: 649.8, z: 906.4 }, high: 6.6, thick: 1.7 },
+      { a: { x: 668.6, z: 873.9 }, b: { x: 662.4, z: 886.6 }, high: 7.4, thick: 1.8 },
     ],
+    slot: 2,
+    rest: [{ x: 673.3, z: 879.6, from: 152 }, { x: 649.3, z: 865.6, from: 146 }, { x: 656.3, z: 884.6, from: 150 }, { x: 636.3, z: 869.6, from: 144 }],
     crowds: [{ x: 598.5, z: 876.5, n: 5, to: { x: 612, z: 870 } }, { x: 621, z: 860, n: 6, to: { x: 620, z: 872 } }, { x: 619, z: 885, n: 5, to: { x: 616, z: 872 } }, { x: 662.5, z: 889, n: 4, to: { x: 670, z: 886 } }],
   },
   {
@@ -116,10 +122,12 @@ export const COURSES: readonly Course[] = [
       { on: 55, till: 84, x: 655.5, z: 989, r: 2, from: [667.5, 7, 986] },
       { on: 91.5, till: 140, x: 610.5, z: 974.2, r: 1.8, from: [606, 7.6, 969] },
       { on: 93.5, till: 140, x: 619.6, z: 977, r: 1.8, from: [627, 9, 966] },
-      { on: 101, till: 140, x: 634, z: 990, r: 2.2, from: [626, 10, 993] },
+      { on: 101, till: 140, x: 633.2, z: 990, r: 1.9, from: [626, 10, 993] },
       { on: 110.5, till: 140, x: 622.5, z: 1003.8, r: 2, from: [625, 9, 996] },
     ],
     arches: [],
+    slot: 2,
+    rest: [{ x: 639.5, z: 967.2, from: 144 }, { x: 616.4, z: 961.5, from: 140 }, { x: 633.5, z: 966.8, from: 144 }, { x: 621.4, z: 967.4, from: 143 }],
     crowds: [{ x: 616, z: 984.5, n: 9, to: { x: 612, z: 975 } }, { x: 606, z: 966, n: 4, to: { x: 606, z: 976 } }, { x: 642, z: 984, n: 4, to: { x: 636, z: 986 } }],
   },
 ];
@@ -165,10 +173,11 @@ export function wayAt(l: readonly P2[], i: number): [number, number] {
   const a = l[Math.max(0, i - 1)]!, b = l[Math.min(l.length - 1, i + 1)]!, d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
   return [(b.x - a.x) / d, (b.z - a.z) / d];
 }
-/** Where the boats lie at the start: two rows behind the line, hers the last place. */
+/** Where the boats lie at the start: two rows behind the line, the rivals in turn and hers (the last of the list) at the course's own `slot`. */
 export function grid(c: Course, n: number): (P2 & { heading: [number, number] })[] {
   const g = c.gates[0]!, [ux, uz] = wayAt(c.line, c.id === 'needle' ? 1 : 2);
-  return Array.from({ length: n }, (_, i) => {
+  return Array.from({ length: n }, (_, k) => {
+    const hers = Math.min(c.slot, n - 1), i = k === n - 1 ? hers : k >= hers ? k + 1 : k;
     const row = i < 3 ? 0 : 1, side = row === 0 ? (i - 1) * 3 : (i - 3.5) * 3.2, back = 3 + row * 5.6;
     return { x: g.x - ux * back - uz * side, z: g.z - uz * back + ux * side, heading: [ux, uz] };
   });

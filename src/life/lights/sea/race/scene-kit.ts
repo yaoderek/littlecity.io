@@ -4,7 +4,7 @@ import { helmAt, layBoatyard, writtenBoats } from '@/app/ready/boatyard-kit';
 import type { Course } from './courses';
 import { COURSES } from './courses';
 import { DOCK } from './dock';
-import { beginRace } from './race';
+import { beginHere } from './race';
 
 export function atRaces(kit: SceneKit, at: { x: number; z: number; heading: number }): SceneKit['look'] | { x: number; z: number; zoom: number; on: 'boat' } {
   const { st, state, look } = kit;
@@ -21,10 +21,10 @@ export function atRaces(kit: SceneKit, at: { x: number; z: number; heading: numb
 }
 
 /** Takes the helm and, once it is hers, sets the race off. */
-export function setOff(lc: { sea?: { takeHelm(): unknown } | null; empire?: object | null }, id: Course['id']): void {
+export function setOff(lc: { sea?: { takeHelm(): unknown } | null }, id: Course['id']): void {
   lc.sea?.takeHelm();
   const go = (n: number): void => {
-    if (!(lc.empire && beginRace(lc.empire, id)) && n > 0) setTimeout(() => go(n - 1), 250);
+    if (!beginHere(id) && n > 0) setTimeout(() => go(n - 1), 250);
   };
   setTimeout(() => go(80), 900);
 }
