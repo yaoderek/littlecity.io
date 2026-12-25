@@ -522,6 +522,7 @@ void main(){
     // (Its long hood before, its head, and its arms trailing after it, each on its own wave.)
     float u = r.y / uBeast.w + 0.5, x = r.x / uBeast.w + warp.x * 0.012, in_ = -1.0;
     x -= sin(u * 5.0 - uT * 1.6) * 0.012;
+    if (u > 0.0 && u < 1.0 && abs(x) < 0.4) {
     if (u > 0.56 && u < 1.0) { float q = (u - 0.56) / 0.44; in_ = 0.105 * pow(1.0 - q, 0.55) * (0.62 + 0.75 * sin(min(q * 3.4, 1.9))) - abs(x); }
     for (int k = 0; k < 7; k++) {
       float fk = float(k) - 3.0, back = 0.6 - u;
@@ -535,6 +536,7 @@ void main(){
     vec2 e = vec2(x - 0.063, u - 0.665) * 40.0; e.x += 0.22 * e.y;
     float lid = 0.42 * (1.0 - e.y * e.y) - abs(e.x), slit = 0.1 * (1.0 - e.y * e.y * 1.3) - abs(e.x);
     c = mix(c, mix(vec3(0.95, 0.34, 0.06), vec3(1.0, 0.72, 0.2), 1.0 - cut(length(e) - 0.42, 0.02)), cut(lid, 0.015) * (1.0 - cut(slit, 0.015)));
+    }
   }
   c = onWater(c, vP, n);
   // White water: a claw of it over every crest that breaks, its lower edge hooked and fingered.
@@ -565,6 +567,7 @@ void main(){
 /** The great wave: a wall drawn from a section of itself (uProf), leaning over, its face ruled with the brush. */
 export const WALL_SUM = /* glsl */ `
 uniform vec2 uProf[14];   // its section, foot to lip to back: how far out, how high (its height 1)
+uniform vec4 uWallB;      // how ragged its lip is, how far its ends bend back, how far that has run along it, 1: this is its back
 uniform vec4 uWall;       // how high, how long its crest is, how far its ends fall away, its chance
 vec2 profAt(float v){
   float s = clamp(v, 0.0, 1.0) * 13.0; int i = min(int(s), 12); float f = s - float(i);
@@ -575,7 +578,13 @@ vec3 wallAt(float u, float v){
   float w = 0.5 * sin(u * 3.1 + uWall.w) + 0.3 * sin(u * 7.3 + 2.0 * uWall.w);
   float tall = uWall.x * (1.0 - uWall.z * smoothstep(0.1, 1.0, abs(u))) * (1.0 + 0.07 * w);
   vec2 q = profAt(v);
-  return vec3(u * uWall.y, q.y * tall, q.x * uWall.x * (1.0 + 0.12 * w * v) - uWall.x * 0.35 * u * u);
+  float x = u * uWall.y, up = uWallB.w > 0.5 ? 1.0 - 0.75 * v : smoothstep(0.35, 0.75, v), ph = uWallB.z;
+  // (Heaps that run along the lip: great ones, and smaller on them; each stands higher and is thrown further.)
+  float a = 0.5 * sin(x * 0.047 + ph * 0.6) + 0.3 * sin(x * 0.121 - ph * 0.9 + 1.7) + 0.2 * sin(x * 0.29 + ph * 1.4 + 0.6), b = 0.6 * sin(x * 0.083 - ph * 0.7 + 2.4) + 0.4 * sin(x * 0.21 + ph * 1.1);
+  // (By her it is thrown no further than its section says: the eye is close to it there.)
+  b *= smoothstep(4.0, 46.0, abs(x - 8.0));
+  tall *= 1.0 + uWallB.x * 0.2 * a * up;
+  return vec3(x, q.y * tall, q.x * uWall.x * (1.0 + 0.12 * w * v) + uWallB.x * uWall.x * 0.13 * b * up - (uWallB.y > 0.0 ? uWallB.y : uWall.x * 0.35) * u * u);
 }
 `;
 export const WALL_V = COMMON + WALL_SUM + /* glsl */ `
@@ -583,14 +592,16 @@ layout(location = 0) in vec2 aUV;
 uniform mat4 uM;
 out vec3 vP, vN; out vec2 vUV;
 void main(){
-  vec3 p = wallAt(aUV.x, aUV.y), a = wallAt(aUV.x + 0.004, aUV.y), b = wallAt(aUV.x, min(aUV.y + 0.004, 1.0)), b0 = wallAt(aUV.x, max(aUV.y - 0.004, 0.0));
-  vN = normalize(mat3(uM) * cross(a - p, b - b0)); vP = (uM * vec4(p, 1.0)).xyz; vUV = aUV;
+  // (Its rows closer together by us, when it is long.)
+  float ux = uWallB.y > 0.0 ? aUV.x * mix(0.25, 1.0, aUV.x * aUV.x) : aUV.x;
+  vec3 p = wallAt(ux, aUV.y), a = wallAt(ux + 0.002, aUV.y), b = wallAt(ux, min(aUV.y + 0.004, 1.0)), b0 = wallAt(ux, max(aUV.y - 0.004, 0.0));
+  vN = normalize(mat3(uM) * cross(a - p, b - b0)); vP = (uM * vec4(p, 1.0)).xyz; vUV = vec2(ux, uWallB.w > 0.5 ? 1.0 - aUV.y : aUV.y);
   gl_Position = uVP * vec4(vP, 1.0);
 }
 `;
 export const WALL_F = FRAG + SURFACE + /* glsl */ `
 in vec3 vP, vN; in vec2 vUV;
-uniform vec4 uWall;
+uniform vec4 uWall, uWallB;
 uniform vec3 uWallC[5];     // near black, deep, body, the light through it, foam
 uniform vec4 uWallK;        // where the foam of the lip begins (of its section), how the strokes run up it, the light through its top, how much foam falls down it
 uniform float uNear;        // 1: she and we are on it: strokes of its own size by us, and no lantern's light on it
@@ -636,12 +647,14 @@ void main(){
   // By us, its own water rushing up it, the way she goes.
   if (uNear > 0.5) {
     float by = 1.0 - smoothstep(8.0, 46.0, length(vP - uEye));
+    if (by > 0.0) {
     vec2 s = vec2(q.x * 0.8 - q.y * 0.6, q.x * 0.6 + q.y * 0.8); s.x += 1.6 * sin(s.y * 0.11) + 5.0 * (no3(vec3(s * 0.012, 0.6)).r - 0.5);
     c = mix(c, uWallC[1], by * 0.85);
     for (int k = 0; k < 2; k++) {
-      float w = k == 0 ? 1.15 : 0.42, x = s.x / w, j = floor(x), g = fract(x) - 0.5, a = h1(j + float(k) * 51.0), run = no3(vec3(j * 0.171, s.y * 0.02 - uTwo * 0.22 * (0.6 + a), 0.3 + float(k) * 0.4)).r;
+      float w = k == 0 ? 0.8 : 0.3, x = s.x / w, j = floor(x), g = fract(x) - 0.5, a = h1(j + float(k) * 51.0), run = no3(vec3(j * 0.171, s.y * 0.02 - uTwo * 0.22 * (0.6 + a), 0.3 + float(k) * 0.4)).r;
       float on = step(a * 0.85, by) * cut((run - 0.3) * (k == 0 ? 1.8 : 0.8) - abs(g), 0.03);
-      c = mix(c, k == 0 ? (a > 0.5 ? mix(uWallC[2], uWallC[3], 0.18) : a > 0.25 ? uWallC[0] : mix(uWallC[1], uWallC[2], 0.7)) : (a > 0.93 ? uWallC[4] : a > 0.55 ? uWallC[3] : a > 0.3 ? mix(uWallC[2], uWallC[3], 0.4) : uWallC[2]), on);
+      if (on > 0.0) c = mix(c, k == 0 ? (a > 0.5 ? mix(uWallC[2], uWallC[3], 0.18) : a > 0.25 ? uWallC[0] : mix(uWallC[1], uWallC[2], 0.7)) : (a > 0.93 ? uWallC[4] : a > 0.55 ? uWallC[3] : a > 0.3 ? mix(uWallC[2], uWallC[3], 0.4) : uWallC[2]), on);
+    }
     }
   }
   float lo = 1.0 - v;
@@ -705,18 +718,36 @@ void main(){
   // White water: the lip's, clawing down over the face; and torn threads of it running down.
   float hang = uWallK.w;
   vec2 cp = vec2(p.x / (H * 0.085) + warp.x * 1.2, (uWallK.x - v) * 17.0 - 0.2 - hang * (0.6 + 1.5 * no3(vec3(p.x * 0.006, 0.3, 0.9)).r));
-  float m = claws(cp, 0.5, 7.0);
+  float m = uNear > 0.5 ? -1.0 : claws(cp, 0.5, 7.0);
   float drip = no3(vec3(q.x * 0.022, q.y * 0.004 + uTwo * 0.03, 0.15)).b * 0.62 + no3(vec3(q.x * 0.06, q.y * 0.014 + uTwo * 0.05, 0.4)).b * 0.38;
   float thread = cut(drip - 0.72 + hang * 0.1 - 0.42 * smoothstep(uWallK.x, uWallK.x - 0.38, v), 0.01);
   float foam = max(cut(m, 0.008), thread * step(0.25, v) * step(R * 1.35, od));
-  if (foam > 0.5) {
-    float l = no3(vec3(p.x * 0.02, p.y * 0.009, 0.5) * (uNear > 0.5 ? vec3(3.0, 5.0, 1.0) : vec3(1.0))).b * 0.75 + no3(vec3(p * vec2(0.055, 0.03), 0.2)).b * 0.25 + (v - uWallK.x) * 1.1;
+  if (foam > 0.5 && uNear < 0.5) {
+    float l = no3(vec3(p.x * 0.02, p.y * 0.009, 0.5)).b * 0.75 + no3(vec3(p * vec2(0.055, 0.03), 0.2)).b * 0.25 + (v - uWallK.x) * 1.1;
     vec3 low = uWallC[4] * vec3(0.4, 0.56, 0.84), fo = mix(low, mix(low, uWallC[4], 0.55), cut(l - 0.36, 0.012));
     fo = mix(fo, uWallC[4], cut(l - 0.5, 0.012));
     c = fo; id = 34.0;
   }
+  if (uNear > 0.5) {
+    // White water in torn sheets, each hanging over the next, with the sea between them: down its face from the lip; and what it leaves behind it on its back.
+    bool rear = uWallB.w > 0.5; foam = 0.0;
+    for (int k = 0; k < 5; k++) {
+      float fk = float(k), at = (rear ? 0.95 - fk * 0.13 : 0.93 - fk * 0.062) + (rear ? 0.12 : 0.05) * (no3(vec3(p.x * 0.013, fk * 0.37, uTwo * 0.02)).r - 0.5), y = (v - at) * H * (rear ? 3.6 : 1.75);
+      // (Its torn edge is only so deep: past it, all of it or none.)
+      if (y < -6.5) continue;
+      if (y < 0.0 && claws(vec2(p.x * (0.27 + 0.07 * fk) + warp.x * 2.0, -y * (0.3 + 0.04 * fk) - 0.1), 0.6, fk * 5.0 + 3.0) <= 0.0) continue;
+      float hole = no3(vec3(p.x * 0.11 + fk * 0.3, y * 0.03, 0.2 + fk * 0.17)).b * 0.55 + no3(vec3(p.x * 0.3, y * 0.08 + fk * 0.21, 0.6)).b * 0.45;
+      if (hole < 0.24 + 0.07 * fk + 0.02 * min(y, 14.0)) continue;
+      // (Bright at its torn edge, blue where the sheet before it hangs over.)
+      float s = y * 0.13 + (no3(vec3(p.x * 0.16, y * 0.06, fk * 0.2)).g - 0.5) * 1.6;
+      c = mix(uWallC[4], vec3(0.5, 0.72, 0.9), cut(s - 0.35 + 0.05 * fk, 0.02)); c = mix(c, mix(uWallC[2], uWallC[3], 0.45), cut(s - 0.8, 0.02));
+      foam = 1.0; id = 34.0 + fk; break;
+    }
+  }
   if (uNear < 0.5) c = foam > 0.5 ? ember(c, uWallC[4], vP, n) : onWater(c, vP, n);
   float k; c = air(c, vP, k);
+  // (Its ends go into spray and the dark.)
+  if (uWallB.y > 0.0) { float e = smoothstep(0.45, 0.92, abs(vUV.x) + 0.12 * (flow - 0.5)); c = mix(c, uAirB.rgb * 1.15, e); ink *= 1.0 - e; }
   put(c, ink * (1.0 - 0.7 * k), n * 0.25, id);
 }
 `;
@@ -764,8 +795,8 @@ void main(){
   float gone = thin * 1.25 - 0.18 + smoothstep(0.6, 1.0, side) * 0.7 - (1.0 - smoothstep(0.0, 1.6, d)) * 0.16 * (1.0 - thin);
   float whole = mix(m * 0.8 + fine * 0.32, no3(vec3(vP.xz * 0.16, 0.2)).b * 0.6 + no3(vec3(vP.xz * 0.5, 0.7)).g * 0.45, smoothstep(0.0, 0.3, thin));
   if (whole < gone) discard;
-  vec3 deep = mix(vec3(0.075, 0.15, 0.32), vec3(0.24, 0.36, 0.58), day), body = mix(vec3(0.16, 0.32, 0.55), vec3(0.42, 0.55, 0.74), day);
-  vec3 lo = mix(vec3(0.42, 0.56, 0.84), vec3(0.8, 0.66, 0.72), day), mid = mix(vec3(0.7, 0.8, 0.97), vec3(0.97, 0.85, 0.8), day), hi = mix(vec3(0.957, 0.969, 1.0), vec3(1.0, 0.97, 0.93), day);
+  vec3 deep = mix(vec3(0.075, 0.15, 0.32), vec3(0.15, 0.4, 0.66), day), body = mix(vec3(0.16, 0.32, 0.55), vec3(0.36, 0.64, 0.85), day);
+  vec3 lo = mix(vec3(0.42, 0.56, 0.84), vec3(0.6, 0.77, 0.94), day), mid = mix(vec3(0.7, 0.8, 0.97), vec3(0.83, 0.92, 0.99), day), hi = mix(vec3(0.957, 0.969, 1.0), vec3(1.0, 0.995, 0.97), day);
   float open = 0.36 + 0.1 * smoothstep(1.5, 14.0, d), t = dot(n, normalize(vec3(uSun.x, 0.5, uSun.z)));
   vec3 c = mix(deep, body, cut(m - open + 0.09, 0.01));
   c = mix(c, lo, cut(m - open, 0.01));
@@ -900,35 +931,37 @@ void main(){
   vec2 wob = (texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * 1.9, floor(uTwo * 8.0) * 0.031 * uInkK.w)).rg - 0.5) * uInkK.z;
   vec3 c = texture(tColor, uv).rgb;
   float flat_ = texture(tColor, uv).a;
-  float ink = 0.0, held = 0.0;
+  float ink = 0.0, held = 0.0; bool miss = false;   // (miss: no line here: it need not look twice)
   float swell = 0.75 + 0.6 * texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * 0.7, 0.3)).r;
   for (int k = 0; k < 2; k++) {
+    if (k == 1 && miss) { held *= 2.0; break; }
     vec2 at = uv + (wob + (k == 0 ? vec2(0.25, 0.12) : vec2(-0.25, -0.12))) * uPx * 2.0;
-    vec4 a0 = texture(tId, at); float d0 = lin(texture(tDepth, at).r), i0 = 1.0 / d0;
+    vec4 a0 = textureLod(tId, at, 0.0); float d0 = lin(textureLod(tDepth, at, 0.0).r), i0 = 1.0 / d0;
     vec2 o = uPx * uLens.z * swell;
-    float seam = 0.0, turn = 0.0, jump = 0.0, take = texture(tColor, at).a, nearD = d0, own = uOpen.x > 0.0 ? stands(a0, texture(tDepth, at).r) : 1.0; held += 0.5 * own;
+    float seam = 0.0, turn = 0.0, jump = 0.0, take = textureLod(tColor, at, 0.0).a, nearD = d0, own = uOpen.x > 0.0 ? stands(a0, textureLod(tDepth, at, 0.0).r) : 1.0; held += 0.5 * own;
     vec4 inv;
     for (int j = 0; j < 4; j++) {
       vec2 s = j == 0 ? vec2(o.x, 0.0) : j == 1 ? vec2(-o.x, 0.0) : j == 2 ? vec2(0.0, o.y) : vec2(0.0, -o.y);
-      vec4 b = texture(tId, at + s * 0.62); float z = texture(tDepth, at + s).r, d = lin(z); if (uOpen.x > 0.0) own = max(own, stands(b, z));
+      vec4 b = textureLod(tId, at + s * 0.62, 0.0); float z = textureLod(tDepth, at + s, 0.0).r, d = lin(z); if (uOpen.x > 0.0) own = max(own, stands(b, z));
       inv[j] = 1.0 / d; nearD = min(nearD, d);
       seam = max(seam, step(0.002, abs(b.z - a0.z) + abs(b.w - a0.w)));
       turn = max(turn, length(b.xy - a0.xy));
-      take = d < d0 * 0.98 ? texture(tColor, at + s).a : take;
+      take = d < d0 * 0.98 ? textureLod(tColor, at + s, 0.0).a : take;
     }
     jump = max(abs(inv.x + inv.y - 2.0 * i0), abs(inv.z + inv.w - 2.0 * i0)) * d0;
     float inner = 1.0 - smoothstep(uInkK.x * 0.4, uInkK.x, nearD), outer = 1.0 - smoothstep(uInkK.y * 0.3, uInkK.y, nearD);
     float e = max(smoothstep(0.045, 0.11, jump) * outer, max(seam * 0.85, smoothstep(0.24, 0.36, turn) * 0.5) * inner);
     ink += 0.5 * e * take * (uOpen.x > 0.0 ? max(own, 0.0) : 1.0);
+    miss = max(seam * inner, max(jump - 0.03, turn - 0.18)) <= 0.0;
   }
   float al = 1.0;
   if (uOpen.x > 0.0) {
     float lump, o = opened(sUv, lump), px = max(fwidth(o), 0.002), open = smoothstep(-px, px, o);
-    // (The torn edge takes the dawn: gold, then rose, before the storm's own dark.)
+    // (The torn edge takes the morning: white, then clear blue, before the storm's own dark.)
     if (held < 0.5) {
       float e = -o - (lump - 0.42) * 0.12;
-      c = mix(c, vec3(0.78, 0.5, 0.52), (1.0 - smoothstep(0.17, 0.175, e)) * 0.45 * uOpenAt.w);
-      c = mix(c, vec3(1.0, 0.8, 0.62), (1.0 - smoothstep(0.045, 0.05, e)) * uOpenAt.w);
+      c = mix(c, vec3(0.42, 0.66, 0.9), (1.0 - smoothstep(0.17, 0.175, e)) * 0.45 * uOpenAt.w);
+      c = mix(c, vec3(0.96, 0.985, 1.0), (1.0 - smoothstep(0.045, 0.05, e)) * uOpenAt.w);
     }
     al = max(1.0 - open, max(held, ink));
   }

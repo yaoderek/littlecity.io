@@ -32,10 +32,10 @@ const T0 = AT.falls;
 export const TOUCH = FILM.touch - T0;
 /** How far off she is as it falls (columns). */
 const OFF = 34;
-/** How far she has come (0 to 1) `u` of the way through her run: from standing, at one pace, and down to a walk as the sand comes. */
-const gone = (u: number): number => (u < 0.3 ? (u * u) / 0.6 : u < 0.72 ? u - 0.15 : 0.57 + (u - 0.72) - (0.82 * (u - 0.72) ** 2) / 0.56) / (0.85 - (0.82 * 0.28 ** 2) / 0.56);
+/** How far she has come (0 to 1) `u` of the way through her run: at the pace the wave gave her, and down to a walk as the sand comes. */
+const gone = (u: number): number => (u < 0.72 ? u : u - (0.82 * (u - 0.72) ** 2) / 0.56) / (1 - (0.82 * 0.28 ** 2) / 0.56);
 /** How far she still has to go, `s` seconds after the fall. */
-const left = (s: number): number => OFF * (1 - gone(clamp((s - 0.12) / (TOUCH - 0.12))));
+const left = (s: number): number => OFF * (1 - gone(clamp(s / TOUCH)));
 
 const wrap = (a: number): number => ((((a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
 const DEG = Math.PI / 180;
