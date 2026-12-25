@@ -18,6 +18,8 @@
 //   ruin × 2–3     a few broken buildings of the old empire (real marble and pillar blocks, blasted: damage
 //                  stage 3, a pillar or two standing half-broken at 2) on the nearest
 //                  wild landmasses, near enough their shore to be seen from the sea
+//   rescue         (Sea 46, landing 9) the shipwrecked, on rocks off the very tip of the harbour's horn: the one thing in
+//                  the home waters there. The wrecks and the bottle then lie CALM columns from the bay or further
 //   islets         a wreck or a shoal beside each islet of the wilds inside the skiff's band
 //
 // None lies inside the home light, and none in the sea is seen from the start: they are found by sailing.
@@ -28,7 +30,7 @@ import { rand, randInt } from '@/core/rand';
 import { MAT, type Block } from '@/core/world';
 import { packRuin } from '@/world/damage';
 
-export type FindKind = 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment';
+export type FindKind = 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment' | 'rescue';
 
 export interface Find {
   /** Stable for the seed: 'timber', 'hut', 'beacon', 'wreck-1', 'ruin-3', 'shoal-1', 'fragment', 'islet-12'… */
@@ -43,8 +45,11 @@ export interface Find {
   cells?: CellKey[];
   /** A chart fragment: the far shape it shows on the map (a landmass's middle) and that landmass. */
   shows?: { x: number; z: number; landmass: number };
-  /** A wreck: the reef's rock columns. */
+  /** A wreck, the shipwrecked: the reef's rock columns. */
   reef?: { x: number; z: number }[];
+  /** (Sea 46) The shipwrecked: the highest rock, and the way their broken hull lies along the reef (radians, its bow +z). */
+  high?: { x: number; z: number };
+  yaw?: number;
 }
 
 /** A boat acts on a find (dives, lands, relights) with her middle within this many columns of it. */
@@ -55,6 +60,8 @@ export const SEAWAY_CLEAR = 3;
 export const SKIFF_BAND = 0.3;
 /** The beacon lies a little inside it, so she is not turning back as she reaches it. */
 const BEACON_BAND = 0.26;
+/** (Sea 46) Columns round the harbour's bay with nothing to be found in them but the shipwrecked. */
+export const CALM = 46;
 /** (Platform 06.) Open sea enough for a way to start in: a pool smaller than this is shut in. */
 const OPEN_SEA = 2000;
 
@@ -89,6 +96,9 @@ export interface FindsInput {
    * no beacon or wreck that stands today moves.
    */
   lenient?: boolean;
+  /** (Sea 46) Landing 9: the harbour's bay, and where the Great Lighthouse lies: the shipwrecked are on the horn on that side. */
+  bay?: { x: number; z: number; across: number; deep: number; out: { x: number; z: number } };
+  great?: { x: number; z: number };
 }
 
 export interface FindsOut {
@@ -231,6 +241,44 @@ export function seaPath(size: number, dl: Uint8Array, open: (i: number) => boole
   return null;
 }
 
+/**
+ * (Sea 46) The shipwrecked: a reef of rock stamped just off the very tip of the harbour's horn (the one on the side the Great
+ * Lighthouse lies), out of the mouth's channel: five rocks along the way out's flank and three deep, one of them higher.
+ */
+function placeRescue(o: FindsInput, bay: NonNullable<FindsInput['bay']>): Find | null {
+  const { size, height, material } = o;
+  const { out } = bay, side = { x: -out.z, z: out.x };
+  const at = (u: number, v: number): { x: number; z: number } => ({ x: bay.x + out.x * u + side.x * v, z: bay.z + out.z * u + side.z * v });
+  const land = (u: number, v: number): boolean => {
+    const p = at(u, v);
+    return height[p.x + p.z * size]! > 0;
+  };
+  const want = o.great && (o.great.x - bay.x) * side.x + (o.great.z - bay.z) * side.z < 0 ? -1 : 1;
+  for (const s of [want, -want]) {
+    // The horn's furthest columns out, and of those within two of the furthest the one nearest the mouth.
+    let far = -Infinity;
+    for (let v = 3; v <= 20; v++) for (let u = Math.round(bay.deep * 0.7); u <= bay.deep + 18; u++) if (land(u, v * s)) far = Math.max(far, u);
+    if (far === -Infinity) continue;
+    for (let v = 3; v <= 20; v++) {
+      const tip = [far, far - 1, far - 2].find((u) => land(u, v * s));
+      if (tip === undefined) continue;
+      const c = { u: tip + 3, v: (v + 2) * s };
+      const reef = [];
+      for (let du = -1; du <= 1; du++) for (let dv = -2; dv <= 2; dv++) if (!(du && Math.abs(dv) === 2)) reef.push(at(c.u + du, c.v + dv));
+      if (reef.some((p) => height[p.x + p.z * size]! > 0)) continue;
+      for (const p of reef) {
+        height[p.x + p.z * size] = 1;
+        material[p.x + p.z * size] = MAT.rock;
+      }
+      // The highest: at the end nearest the channel, where a light is seen from the whole bay.
+      const high = at(c.u, c.v - 2 * s), mid = at(c.u, c.v);
+      height[high.x + high.z * size] = 2;
+      return { id: 'rescue', kind: 'rescue', x: mid.x, z: mid.z, landmass: o.home, reef, high, yaw: Math.atan2(-side.x * s, -side.z * s) };
+    }
+  }
+  return null;
+}
+
 /** Places chapter 3's finds (see the header). Adds reefs to the terrain and ruins to the blocks. */
 export function placeFinds(o: FindsInput): FindsOut {
   const { seed, size, height, material, owner } = o;
@@ -239,6 +287,10 @@ export function placeFinds(o: FindsInput): FindsOut {
   const edge = (x: number, z: number): number => Math.min(x, z, size - 1 - x, size - 1 - z);
   /** Not seen from the start: past the fire's light and the land's sight round it. */
   const unseenAtStart = (x: number, z: number): boolean => Math.hypot(x - o.fire.x, z - o.fire.z) > o.fireReach + 8 + 2;
+  const rescue = o.bay ? placeRescue(o, o.bay) : null;
+  if (o.bay && !rescue) throw new Error('finds: no rocks off the harbour for the shipwrecked');
+  /** (Sea 46) In the home waters, where nothing else is found. */
+  const calm = (p: { x: number; z: number }): boolean => !!o.bay && Math.hypot(p.x - o.bay.x, p.z - o.bay.z) < CALM;
   let dl = distanceToLand(height, size);
   const inBand = (c: number, band: number): boolean => {
     const p = xz(c);
@@ -442,7 +494,7 @@ export function placeFinds(o: FindsInput): FindsOut {
   const path = seaPath(size, dl, sea, start, (i) => ends.has(i))!;
 
   // ── wrecks on reefs along the way ──
-  const finds: Find[] = [];
+  const finds: Find[] = rescue ? [rescue] : [];
   const taken: { x: number; z: number }[] = [B];
   const farFromTaken = (p: { x: number; z: number }, d: number): boolean => taken.every((q) => dist(p, q) >= d);
   const along = (f: number): { p: { x: number; z: number }; dir: { x: number; z: number } } => {
@@ -452,7 +504,7 @@ export function placeFinds(o: FindsInput): FindsOut {
     return { p: xz(path[k]!), dir: { x: (b.x - a.x) / l, z: (b.z - a.z) / l } };
   };
   let wrecks = 0;
-  for (const target of [0.4, 0.75]) {
+  for (const target of o.bay ? [0.6, 0.85] : [0.4, 0.75]) {
     let made = false;
     // (Towns: kept off a survivor town's island if there is room, else anywhere on the way.)
     for (let t = 0; t < 80 && !made; t++) {
@@ -467,7 +519,7 @@ export function placeFinds(o: FindsInput): FindsOut {
           const rc = { x: Math.round(p.x + nx * off), z: Math.round(p.z + nz * off) };
           const rcC = rc.x + rc.z * size;
           // Open water, well off land and the map's edge, not seen at the start, apart from other finds.
-          if (height[rcC] !== 0 || dl[rcC]! < 5 || edge(rc.x, rc.z) < o.margin || !unseenAtStart(rc.x, rc.z) || !farFromTaken(rc, 14) || (!spare && byTown(rc))) continue;
+          if (height[rcC] !== 0 || dl[rcC]! < 5 || edge(rc.x, rc.z) < o.margin || !unseenAtStart(rc.x, rc.z) || calm(rc) || !farFromTaken(rc, 14) || (!spare && byTown(rc))) continue;
           // The reef: its middle and one to three rock columns beside it.
           const reef = [rc];
           const n = randInt(1, 3, seed, 'reef-n', target, t);
@@ -539,7 +591,7 @@ export function placeFinds(o: FindsInput): FindsOut {
         for (const off of offs) {
           const q = { x: Math.round(p.x - dir.z * side * off), z: Math.round(p.z + dir.x * side * off) };
           const c = q.x + q.z * size;
-          if (height[c] !== 0 || dl[c]! < 3 || edge(q.x, q.z) < o.margin || !unseenAtStart(q.x, q.z) || !farFromTaken(q, 10) || byTown(q)) continue;
+          if (height[c] !== 0 || dl[c]! < 3 || edge(q.x, q.z) < o.margin || !unseenAtStart(q.x, q.z) || (tag.startsWith('bottle') && calm(q)) || !farFromTaken(q, 10) || byTown(q)) continue;
           return q;
         }
       }
@@ -553,7 +605,7 @@ export function placeFinds(o: FindsInput): FindsOut {
     finds.push({ id: `shoal-${k + 1}`, kind: 'shoal', x: q.x, z: q.z, landmass: nearestLand(q.x, q.z) });
     taken.push(q);
   }
-  const bottle = offWay(0.15, 'bottle', [2, 3, 1, 4]) ?? offWay(0.5, 'bottle-2', [2, 3, 1, 4, 5]);
+  const bottle = offWay(o.bay ? 0.7 : 0.15, 'bottle', [2, 3, 1, 4]) ?? offWay(0.5, 'bottle-2', [2, 3, 1, 4, 5]);
   if (bottle) {
     // It shows the first survivor town's landmass (else the nearest land past the wilds).
     const far = o.lands.filter((l) => l.band === 'survivors' && !l.islet);
