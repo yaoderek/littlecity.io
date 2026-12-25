@@ -99,6 +99,8 @@ export interface Ctx {
   ahead(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): Generator<void, void>;
   tick(clock: number, play: number): void;
   payAway(): void;
+  /** (Home 33) Nobody has touched the game for IDLE.after seconds of play: the town rests. */
+  resting(): boolean;
   /** Every content's tick (content.ts), in its order; true: something changed. */
   contentTick(dt: number): boolean;
 
@@ -137,7 +139,7 @@ export interface Ctx {
   // ── Fighting (fighting/) ──
   raidFrom(id: number): { x: number; z: number };
   raidTick(): boolean;
-  closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean }): { stolen: number; burnt: number; seenOff: boolean };
+  closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean; took?: number }): { stolen: number; burnt: number; seenOff: boolean };
   /** (Fighting 30) She is at a helm or looks elsewhere than her town (the raids' own holds). */
   elsewhere(): boolean;
   /** (Fighting 30) An attack a content rules began itself is the one under way now (else the save's clock sends them). */

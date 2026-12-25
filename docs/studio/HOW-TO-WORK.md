@@ -3,7 +3,7 @@
 **Tests and the gate** (Platform 34, 2026-12-24; wins over what is below). Write a test only for what would really hurt if
 it broke unseen: saves load, old ones too; gold and Blocks never lost, doubled or stuck; no crash, no NaN; the player can
 never get stuck; the Free game unchanged; the build's own rules (translations, module borders, the free graph). No test for
-a number, a look, a feel, a wording, that a scene opens (`src/app/ready/scenes.test.ts` opens a sample of all of them) or
+a number, a look, a feel, a wording, that a scene opens (`src/app/ready/scenes.test.ts` opens one; open your play link yourself) or
 that something is gone. Browser tests are three (`tests/e2e`) and stay three. Check with `tools/check.sh <files>`, on
 GitHub, not on the Mac. The gate (`gate.yml`) never holds up a publish to the dev site; it is green before the live site.
 

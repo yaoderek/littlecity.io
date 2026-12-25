@@ -3,14 +3,12 @@ import { definePart, type Part } from '@/gen/api';
 import { livery, type Livery } from '../empire/livery';
 import { EMPIRE_STYLE } from '../empire/style';
 import { rigOf } from '../rig';
-import { bellship } from './bellship/bellship';
 import type { GiftDrawing } from './define';
-import { greenship } from './greenship/greenship';
 import { isleship } from './isleship/isleship';
 
-export const GIFT_HULLS = ['bellship', 'isleship', 'greenship'] as const;
+export const GIFT_HULLS = ['isleship'] as const;
 export type GiftHull = (typeof GIFT_HULLS)[number];
-export const GIFTS_DRAWN: Readonly<Record<GiftHull, GiftDrawing>> = { bellship, isleship, greenship };
+export const GIFTS_DRAWN: Readonly<Record<GiftHull, GiftDrawing>> = { isleship };
 export const isGiftHull = (kind: string): kind is GiftHull => (GIFT_HULLS as readonly string[]).includes(kind);
 
 /** Her paint: her own over the Empire's. */

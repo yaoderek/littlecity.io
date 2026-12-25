@@ -13,6 +13,7 @@
 //
 // Whether it is hers is the Harpooners' bag (./harpooners.rules.ts `harpoon`); nothing else is saved.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { enemy, foeById, foesOf, goneOf, atHelmOf, moveFoe, slowFoe, strikeFoe, type Foe } from '@/empire/lights/fighting/foes';
 import { hullsOf } from '@/empire/lights/fighting/hulls';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -49,7 +50,6 @@ export const HERS = {
   /** What boarding does: a share of its hits, at least so many; and the gold brought back. */
   blow: 0.35,
   least: 4,
-  gold: 25,
   crash: 3,
   aground: 2,
   /** On what no rope can draw. */
@@ -193,7 +193,7 @@ export default defineRules<Record<string, never>, HerHarpoon>({
       }
       if (r.aboard >= HERS.fight) {
         const n = Math.max(HERS.least, Math.ceil(f.hits * HERS.blow));
-        const g = coin(ctx, f.x, f.z, HERS.gold + n);
+        const g = coin(ctx, f.x, f.z, PAY.harpooned + n);
         tell('aboard', f, { foe: f.id, n: g });
         slowFoe(ctx, f.id, 0.1, s.played + 5);
         strikes(f.id, n);

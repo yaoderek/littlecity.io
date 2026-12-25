@@ -9,12 +9,15 @@ import { FIRE_REACH, maskOf } from '@/empire/light';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { generateEmpireWorld } from '@/world/big/empire-world';
 import { directionOf, HULL_GAP, hullOf, overlapOf, stepBoat, turnFrom, headingOf, type Afloat, type Boat, type HullBox } from './sailing';
+import { sized } from '../../../tests/helpers/tier';
 import { createVoyage, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
 
 const OPEN = (): boolean => false;
 const CALM = { dirX: 1, dirZ: 0, strength: 0.8 };
+/** Every craft against every other from all sides, twice in the gate, ten times in the full run. */
+const SEEDS = sized(2, 10);
 const HELMS = Object.keys(CRAFT) as CraftKind[];
 /** One craft of each kind she can meet: her own kinds (her ships, a trader's cog), and the foes as their claims size them. */
 const MET: Record<string, readonly [long: number, beam: number]> = {
@@ -32,12 +35,12 @@ const boxOf = (b: Boat, kind: CraftKind, widen = 0): HullBox => {
 };
 
 describe('hulls are solid (Sea 14)', () => {
-  test('steered straight at a craft of each kind from eight bearings at full sail, on ten seeds: she never lies in it', () => {
+  test('steered straight at a craft of each kind from eight bearings at full sail: she never lies in it', () => {
     let runs = 0, met = 0;
     for (const helm of HELMS)
       for (const [name, [long, beam]] of Object.entries(MET))
         for (let k = 0; k < 8; k++)
-          for (let seed = 1; seed <= 10; seed++) {
+          for (let seed = 1; seed <= SEEDS; seed++) {
             const other: HullBox = { x: 0, z: 0, heading: rand(seed, 'h', helm, name, k) * 360, long, beam };
             const from = k * 45 + (rand(seed, 'b', helm, name, k) - 0.5) * 20;
             const [dx, dz] = directionOf(from);
@@ -53,7 +56,7 @@ describe('hulls are solid (Sea 14)', () => {
             runs++;
             if (least < (hullOf(helm)[0] + long) / 2 + 0.5) met++;
           }
-    expect(runs).toBe(HELMS.length * Object.keys(MET).length * 8 * 10);
+    expect(runs).toBe(HELMS.length * Object.keys(MET).length * 8 * SEEDS);
     // (She really came up against them: nearly every run brings her alongside, not past at a distance.)
     expect(met / runs).toBeGreaterThan(0.9);
   }, 120_000);
@@ -95,7 +98,7 @@ describe('hulls are solid (Sea 14)', () => {
     // Three cases take a breath longer: a cog bow on against a galleon's long side (6 columns), turning off it at her
     // least turn (24 degrees a second) with way on, is clear at about 3.1 s; and the
     // World Tree's living ship, the slowest thing afloat, off either long side. Every other one within 3 s.
-    expect(slow.map((q) => q.why)).toEqual(['cog at galleon, bearing 90, throttle 1', 'greenship at galleon, bearing 90, throttle 1', 'greenship at galleon, bearing 270, throttle 1']);
+    expect(slow.map((q) => q.why)).toEqual(['cog at galleon, bearing 90, throttle 1']);
     for (const q of slow) expect(q.t, q.why).toBeLessThanOrEqual(3.3);
   }, 60_000);
 

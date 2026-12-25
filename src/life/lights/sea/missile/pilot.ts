@@ -1,0 +1,307 @@
+// The missile's pilot (Fighting 36): the player's hands on it, and the eye behind it. Owner: Sea.
+//
+//   breath   half a second: the hatch, a boil on the water, the view still on the boat
+//   flight   it bursts out and the eye, in one move, falls in close behind its tail; ./flight.ts flies it
+//   blast    anything touched, or a click: the Free game's nuke where it is (mischief `nukeNow`). The eye is thrown back
+//            and up and watches it whole, then the helm takes the view and it glides home (../../../../empire/jobs/helm.ts)
+//
+// What it does to ships is the rules' (./missile.rules.ts); what is seen and heard of it is ./missile.show.ts, which reads
+// `flownOn(stage)`.
+
+import { CELL_H, key, keyX, keyZ, SEA_Y, SIZE_Y, type CellKey } from '@/core/grid';
+import type { World } from '@/core/world';
+import type { JobInput } from '@/empire/jobs/types';
+import type { LifeStage } from '@/life/api';
+import { mischiefOf } from '@/life/mischief/director';
+import type { EyePose } from '@/render/api';
+import { SLOTS, slotBox } from '@/world/big/chart';
+import { unpackRuin } from '@/world/damage';
+import { ironRing } from '../../wonders/iron-city.plan';
+import { FLIGHT, flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull } from './flight';
+
+export const PILOT = {
+  breath: 0.5,
+  /** Seconds the eye takes to fall in behind it. */
+  join: 0.95,
+  /** The eye behind it (columns; more at a boost), over it, and its lens (degrees). */
+  back: 3.3,
+  over: 0.62,
+  fov: 68,
+  wide: 90,
+  /** It slows to this share when it is this near (seconds) to what it will hit. */
+  near: 0.2,
+  slow: 0.42,
+  /** The blast is watched this long, from this far off and this high. */
+  watch: 3.5,
+  off: 36,
+  up: 15,
+} as const;
+
+/** The enemy's guns at it: how near they open (columns), seconds between one gun's shots, a shot's speed, how wide they aim, how near is a hit. */
+export const FLAK = { reach: 46, every: 0.85, speed: 85, wide: 3.4, hit: 0.22, most: 24, life: 0.9 } as const;
+export interface Shot {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  age: number;
+}
+export interface Gun {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Flown {
+  phase: 'breath' | 'flight' | 'blast';
+  /** Seconds into the phase. */
+  t: number;
+  /** The boat it left. */
+  from: { x: number; z: number; heading: number };
+  f: Flight;
+  /** 0 to 1: how near the hit it is; how close it passes something now. */
+  near: number;
+  close: number;
+  /** Where it went off. */
+  at: [number, number, number] | null;
+  /** The enemy's shots at it, in the air. */
+  shots: Shot[];
+  /** Buildings its blast brought down. */
+  buildings: number;
+}
+
+const flowns = new WeakMap<LifeStage, Flown>();
+export const flownOn = (stage: LifeStage): Flown | null => flowns.get(stage) ?? null;
+
+export interface PilotHost {
+  stage: LifeStage;
+  size: number;
+  height: ArrayLike<number>;
+  world(): World;
+  hulls(): readonly Hull[];
+  /** The enemy's guns afloat and ashore. */
+  guns(): readonly Gun[];
+  /** Its blast goes off here. */
+  blast(p: { x: number; y: number; z: number }): void;
+  /** The world near this point is about to be flown over. */
+  ahead(x: number, z: number, far: number): void;
+  /** The flight is over: the view goes home. */
+  home(): void;
+}
+
+export interface Pilot {
+  readonly on: Flown | null;
+  launch(from: { x: number; z: number; heading: number }, way: number): void;
+  /** Sets it off where it is (Escape). False: it is not in the air. */
+  setOff(): boolean;
+  /** The eye now, or null: nothing flies. */
+  step(dt: number, input: JobInput, was: EyePose | null, freed: boolean): EyePose | null;
+  /** Called off (the helm was left). */
+  stop(): void;
+}
+
+const smooth = (t: number): number => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+const turnTo = (a: number, b: number): number => ((((b - a) % 360) + 540) % 360) - 180;
+const DEG = Math.PI / 180;
+const NO_HANDS = { x: 0, y: 0, dx: 0, dy: 0, boost: false };
+
+/** What the blast leaves standing: the wonders and the great lighthouses. The Iron City's guns, walls and works break, its heart stands. */
+const KEPT = SLOTS.map((s) => ({ id: s.id, x: s.x, z: s.z, box: slotBox(s) }));
+export function spared(cell: CellKey, kind: string | undefined): boolean {
+  const x = keyX(cell), z = keyZ(cell);
+  for (const k of KEPT) {
+    const [x0, z0, x1, z1] = k.box;
+    if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
+    if (kind === 'cannon') return false;
+    return k.id === 'iron-city' ? ironRing(x - x0, z - z0) === 'inner' && Math.hypot(x - k.x, z - k.z) < 12 : true;
+  }
+  return false;
+}
+
+export function createPilot(host: PilotHost): Pilot {
+  let on: Flown | null = null;
+  let joinFrom: EyePose | null = null;
+  let camYaw = 0, camPitch = 0, fov: number = PILOT.fov, roll = 0, clock = 0, pace = 1;
+  let last: EyePose | null = null, freedWas = false, told = 0;
+  const ground = (x: number, z: number): number => (x >= 0 && z >= 0 && x < host.size && z < host.size ? (host.height[x + z * host.size] ?? 0) : 0);
+  const air: Air = {
+    size: host.size,
+    ground,
+    hulls: [],
+    solid(x, y, z) {
+      const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
+      if (cx < 0 || cz < 0 || cy < 0 || cx >= host.size || cz >= host.size || cy >= SIZE_Y) return false;
+      const b = host.world().blocks.get(key(cx, cy, cz));
+      if (!b || unpackRuin(b.ruin).stage === 3) return false;
+      // (Drawn smaller than their squares: a tree's crown, a flag's pole. An arch is open under its crown.)
+      const dx = x - cx - 0.5, dz = z - cz - 0.5, up = y / CELL_H - cy;
+      if (b.kind === 'tree') return Math.hypot(dx, dz) < 0.4;
+      if (b.kind === 'flag' || b.kind === 'fence') return Math.hypot(dx, dz) < 0.2;
+      if (b.kind === 'arch') return up > 0.65;
+      return true;
+    },
+  };
+  /** When each gun fires next (seconds of `clock`). */
+  const nextShot = new Map<string, number>();
+  /** The guns that see it lay ahead of it and miss by a little; one that passes through it sets it off. */
+  const flak = (o: Flown, dt: number): boolean => {
+    const f = o.f, n = noseOf(f);
+    let hit = false;
+    o.shots = o.shots.filter((s) => {
+      s.age += dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.z += s.vz * dt;
+      if (Math.hypot(s.x - f.x, s.y - f.y, s.z - f.z) < FLAK.hit) hit = true;
+      return s.age < FLAK.life && s.y > SEA_Y;
+    });
+    if (f.age < 1.2) return hit;
+    for (const g of host.guns()) {
+      const d = Math.hypot(g.x - f.x, g.y - f.y, g.z - f.z);
+      if (d > FLAK.reach || d < 5 || o.shots.length >= FLAK.most) continue;
+      const due = nextShot.get(g.id);
+      if (due === undefined || clock - due > 3) {
+        nextShot.set(g.id, clock + Math.random() * FLAK.every);
+        continue;
+      }
+      if (clock < due) continue;
+      nextShot.set(g.id, clock + FLAK.every * (0.7 + 0.6 * Math.random()));
+      const t = d / (FLAK.speed + f.speed * 0.6), wide = () => (Math.random() + Math.random() - 1) * FLAK.wide;
+      const dx = f.x + n[0] * f.speed * t + wide() - g.x, dy = f.y + n[1] * f.speed * t + wide() * 0.7 - g.y, dz = f.z + n[2] * f.speed * t + wide() - g.z, l = Math.hypot(dx, dy, dz) / FLAK.speed;
+      o.shots.push({ x: g.x, y: g.y, z: g.z, vx: dx / l, vy: dy / l, vz: dz / l, age: 0 });
+    }
+    return hit;
+  };
+  const chase = (f: Flight, dt: number): EyePose => {
+    const k = 1 - Math.exp(-dt / 0.1);
+    camYaw = (camYaw + turnTo(camYaw, f.heading) * k + 360) % 360;
+    camPitch += (f.pitch - camPitch) * k;
+    const fast = Math.max(0, (f.speed - FLIGHT.speed) / (FLIGHT.boost - FLIGHT.speed));
+    fov += (PILOT.fov + (PILOT.wide - PILOT.fov) * Math.min(1, fast) - fov) * (1 - Math.exp(-dt / 0.18));
+    roll += ((f.bank / DEG) * 0.34 - roll) * (1 - Math.exp(-dt / 0.14));
+    const n = noseOf({ heading: camYaw, pitch: camPitch });
+    const back = PILOT.back - 0.5 * fast, sh = 0.012 + 0.03 * fast;
+    const x = f.x - n[0] * back + Math.sin(clock * 53) * sh, z = f.z - n[2] * back + Math.sin(clock * 47 + 1) * sh;
+    const floor = Math.max(SEA_Y + 0.3, ground(Math.floor(x), Math.floor(z)) * CELL_H + 0.35);
+    const y = Math.max(floor, f.y - n[1] * back + PILOT.over * Math.cos(camPitch * DEG) + Math.sin(clock * 61 + 2) * sh);
+    const [fx, , fz] = noseOf({ heading: f.heading, pitch: 0 });
+    return { eye: [x, y, z], yaw: (camYaw + f.turning * 0.03 + 360) % 360, pitch: camPitch - 2.5 + Math.sin(clock * 43) * sh * 4, fov, roll, stream: [f.x + fx * 42, f.z + fz * 42, 0] };
+  };
+  const goOff = (): void => {
+    if (!on) return;
+    const { x, y, z } = on.f, p: [number, number, number] = [x, Math.max(SEA_Y, y), z];
+    Object.assign(on, { phase: 'blast', t: 0, at: p, near: 1, shots: [] });
+    joinFrom = last;
+    const d = mischiefOf(host.stage), town = d.town;
+    const was = d.nukeNow(p, (c) => spared(c, host.world().blocks.get(c)?.kind));
+    const down = new Set<number>();
+    for (const h of was.hit) {
+      const id = h.stage >= 2 ? town?.structureAt.get(h.cell) : undefined;
+      if (id !== undefined && town!.structures.get(id)?.kind !== 'tree') down.add(id);
+    }
+    on.buildings = down.size;
+    host.blast({ x: p[0], y: p[1], z: p[2] });
+  };
+  const watched = (o: Flown): EyePose => {
+    const p = o.at!, from = joinFrom!;
+    // Thrown back the way it came, and up; it drifts round a little as it watches.
+    const k = 1 - (1 - Math.min(1, o.t / 1.25)) ** 3, a = (o.f.heading + o.t * 3) * DEG;
+    const x = from.eye[0] + (p[0] + Math.sin(a) * PILOT.off - from.eye[0]) * k, z = from.eye[2] + (p[2] + Math.cos(a) * PILOT.off - from.eye[2]) * k;
+    let y = from.eye[1] + (Math.max(SEA_Y, p[1] * 0.6) + PILOT.up - from.eye[1]) * k;
+    while (y < 60 && (air.solid(x, y - 1, z) || y - 1.5 < ground(Math.floor(x), Math.floor(z)) * CELL_H)) y += 0.5;
+    const ty = p[1] + 7.5 * smooth(o.t / 2), dx = p[0] - x, dz = p[2] - z;
+    const yaw = Math.hypot(dx, dz) < 0.5 ? from.yaw : (Math.atan2(-dx, -dz) / DEG + 360) % 360, pitch = Math.atan2(ty - y, Math.hypot(dx, dz)) / DEG;
+    const j = smooth(o.t / 0.5), jolt = Math.max(0, 1 - o.t / 1.1) ** 2 * 1.6;
+    return {
+      eye: [x, y, z],
+      yaw: from.yaw + turnTo(from.yaw, yaw) * j + Math.sin(clock * 41) * jolt,
+      pitch: from.pitch + (pitch - from.pitch) * j + Math.sin(clock * 37 + 1) * jolt,
+      fov: from.fov + (58 - from.fov) * smooth(o.t / 1.2),
+      roll: (from.roll ?? 0) * (1 - j),
+      stream: [p[0], p[2], 0],
+    };
+  };
+  const stop = (): void => {
+    if (!on) return;
+    on = last = joinFrom = null;
+    flowns.delete(host.stage);
+    host.home();
+  };
+  return {
+    get on() {
+      return on;
+    },
+    launch(from, way) {
+      on = { phase: 'breath', t: 0, from: { ...from }, f: launched(from.x, from.z, way), near: 0, close: 0, at: null, shots: [], buildings: 0 };
+      flowns.set(host.stage, on);
+      joinFrom = last = null;
+      camYaw = way;
+      camPitch = FLIGHT.rise;
+      fov = PILOT.fov;
+      roll = 0;
+      pace = 1;
+      told = 0;
+      freedWas = true;
+      const [nx, , nz] = noseOf({ heading: way, pitch: 0 });
+      host.ahead(from.x + nx * 60, from.z + nz * 60, 110);
+    },
+    setOff() {
+      if (!on) return false;
+      if (on.phase === 'flight' && on.t > 0.3) goOff();
+      return true;
+    },
+    stop,
+    step(dt, input, was, freed) {
+      if (!on) return null;
+      clock += dt;
+      on.t += dt;
+      if (on.phase === 'breath') {
+        last ??= was;
+        if (on.t >= PILOT.breath) {
+          Object.assign(on, { phase: 'flight', t: 0 });
+          joinFrom = was;
+        }
+        return was ?? chase(on.f, dt);
+      }
+      if (on.phase === 'flight') {
+        const f = on.f;
+        air.hulls = host.hulls();
+        const wait = f.age > 0.9 ? until(f, air, 0.8) : Infinity;
+        on.near = wait === Infinity ? 0 : 1 - wait / 0.8;
+        pace += ((wait < PILOT.near ? PILOT.slow : 1) - pace) * Math.min(1, dt * 18);
+        const hands = { x: input.moveX, y: input.moveY, dx: input.dx, dy: input.dy, boost: !!input.boost };
+        const hit = flyOn(f, on.t < 0.25 ? NO_HANDS : hands, air, dt * pace);
+        const shot = flak(on, dt * pace);
+        on.close = passing(f, air);
+        // (A press sets it off at once; one that only took the freed mouse back does not. A finger's tap does.)
+        const click = (!!input.button && !freed && !freedWas) || !!input.click;
+        freedWas = freed;
+        if ((told -= dt) <= 0) {
+          told = 0.2;
+          const [nx, , nz] = noseOf({ heading: f.heading, pitch: 0 });
+          host.ahead(f.x + nx * 130, f.z + nz * 130, 110);
+        }
+        const to = chase(f, dt);
+        const k = joinFrom ? smooth(on.t / PILOT.join) : 1;
+        last = k >= 1 || !joinFrom ? to : {
+          ...to,
+          eye: [joinFrom.eye[0] + (to.eye[0] - joinFrom.eye[0]) * k, joinFrom.eye[1] + (to.eye[1] - joinFrom.eye[1]) * k, joinFrom.eye[2] + (to.eye[2] - joinFrom.eye[2]) * k],
+          yaw: joinFrom.yaw + turnTo(joinFrom.yaw, to.yaw) * k,
+          pitch: joinFrom.pitch + (to.pitch - joinFrom.pitch) * k,
+          fov: joinFrom.fov + (to.fov - joinFrom.fov) * k,
+          roll: roll * k,
+        };
+        if (hit || shot || (click && on.t > 0.3)) goOff();
+        return last;
+      }
+      if (on.t >= PILOT.watch) {
+        stop();
+        return null;
+      }
+      return watched(on);
+    },
+  };
+}

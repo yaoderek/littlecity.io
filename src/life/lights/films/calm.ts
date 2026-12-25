@@ -5,7 +5,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import gifts from '../fighting/wonder-gifts/wonder-gifts.rules';
 import type { FilmKit } from './film';
 
-/** A wonder is giving her its ship before her eyes: no film over that. */
+/** A wonder is giving her its gift before her eyes: no film over that. */
 const given = (k: FilmKit): boolean => !!contentOf(k.empire, gifts)?.giving;
 
 export const calm = (k: FilmKit): boolean => k.voyage.helm && !given(k) && !seaOf(k.stage)?.fighting && !inGreatFight(k.stage);

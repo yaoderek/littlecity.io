@@ -1,5 +1,6 @@
-// One test over the prepared scenes (Platform 34): a sample of them, spread over the whole list, each opened as the shell
-// opens it and played a few frames without throwing. Every scene in the full run (LC_FULL=1). A scene has no test of its own.
+// One test over the prepared scenes (Platform 34): one small scene opened as the shell opens it and played a few frames
+// without throwing; every scene in the full run (LC_FULL=1). A scene has no test of its own: its play link is opened before
+// it is handed over.
 import '@/life/lights/towns/grow';
 import { afterAll, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
@@ -11,8 +12,7 @@ import { FULL, sized } from '../../../tests/helpers/tier';
 
 const NOW = 1_800_000_000_000;
 const ALL: readonly string[] = [...SCENES.filter((s) => !s.stub).map((s) => s.id), ...FOUND.map((s) => s.id)];
-const SAMPLE = 4;
-const ids = FULL ? ALL : Array.from({ length: SAMPLE }, (_, i) => ALL[Math.floor((i * ALL.length) / SAMPLE)]!);
+const ids = FULL ? ALL : ['fresh'];
 
 afterAll(() => {
   setBuildGate(null);

@@ -6,6 +6,7 @@ import type { NationId } from '../../lights-api';
 import { defineRules, type ContentRules } from '../shared/content';
 import type { Ctx } from '../shared/context';
 import { RAID } from '../tuning';
+import { foesOf, shipsSeen } from './foes';
 import type { RaidShape } from './raid-plan';
 
 /** A raid's size: one raider per RAID.peoplePerRaider people (2 to 12), one longship per four (1 to 3); the first is small. */
@@ -15,7 +16,14 @@ export function raidSize(people: number, first: boolean): { raiders: number; shi
   return { raiders, ships: Math.max(1, Math.min(RAID.shipsMax, Math.ceil(raiders / 4))) };
 }
 
-/** The gold raiders who reach the treasury carry off: a share of it, capped (the first raid gentler). */
+/** (Fighting 34) The gold a raid or attack that gets through carries off: its share of what she holds, by her town's size; the first raid ever gentle. */
+export function theftOf(ctx: Pick<Ctx, 's' | 'found' | 'homeList'>, o: { first?: boolean; siege?: boolean } = {}): number {
+  const t = RAID.theft, n = ctx.found.length + ctx.homeList.length;
+  const gold = Math.max(0, Math.floor(ctx.s.gold * (o.siege ? t.siege : n < t.town ? t.small : t.share)));
+  return o.first ? Math.min(gold, RAID.firstStealMax) : gold;
+}
+
+/** What boarders at sea carry off (the duel's): a share of her gold, capped. */
 export function stolenFrom(gold: number, first: boolean): number {
   return Math.floor(Math.min(gold * RAID.stealShare, RAID.stealMax, first ? RAID.firstStealMax : Infinity));
 }
@@ -40,8 +48,6 @@ export interface RaiderKind {
   shape: RaidShape;
   /** What she hears when they are sighted: the bell, or their own war horn. */
   call: 'bell' | 'horn';
-  /** What it carries off of her gold: a share, capped; the first raid capped lower. */
-  steal: { share: number; most: number; firstMost: number };
   /** Its lines (keys of its own `<name>.lines.ts`): the sighting, by her building nearest the shore ({piece}, {n} ships) or by an empty shore. */
   lines: { coming: string; comingEmpty: string };
   /** A nation's kind: beaten off, their fort is weakened as an assault's. */
@@ -89,6 +95,8 @@ export interface FightingBag {
   burnt?: boolean;
   /** The next raid's kind (a prepared scene asked for it). */
   next?: string;
+  /** (Fighting 34) Seconds of play when she first sailed (0: long ago, in a save already raided). */
+  sailedAt?: number;
   /** (26b) Written by a prepared scene only: the next raid's first keel touches this many seconds after its sails are seen. */
   soon?: number;
   /** (Fighting 30) The last attack broke something: if she can pay for no mend at all, her first is free. */
@@ -185,20 +193,13 @@ function remember(ctx: Ctx, id: number, kind: RaiderKind): void {
   bag.kinds = kinds;
 }
 
-/** The gold a kind carries off (a share, capped; the first raid lower); no kind: stolenFrom's. */
-export function stolenBy(kind: RaiderKind | null, gold: number, first: boolean): number {
-  if (!kind) return stolenFrom(gold, first);
-  const st = kind.steal;
-  return Math.max(0, Math.floor(Math.min(gold * st.share, st.most, first ? st.firstMost : Infinity)));
-}
-
 // ── The attacks from the sea (Fighting 30) ────────────────────────────────────────────────────────────────────
 // Ships that lie off her town and fire on it (src/life/lights/fighting/town-attack/) are raids to these rules: the same
 // clock sends them, one attack at a time, closed the same way. A landing needs her at home by day to be seen; these do
 // not, so while she is at sea, or by night, they are the ones that come.
 
 export interface SeaAttacks {
-  /** Her town is one they come for now (after her first raid, some time after her first tower or gun). */
+  /** Her town is one they come for now (after her first raid). */
   ready(count: number): boolean;
   /** One due now: does an attack from the sea come (else a landing)? `soft`: she is at sea or looks elsewhere; `dark`: dusk or night. */
   wants(o: { count: number; soft: boolean; dark: boolean }): boolean;
@@ -206,9 +207,21 @@ export interface SeaAttacks {
   begin(id: number, o: { soft: boolean; dark: boolean }): boolean;
   /** The attack of this id is one of these: they close it themselves. */
   under(id: number): boolean;
-  /** Seconds of play from the end of attack `id` to the next. */
-  every(id: number): number;
+  /** (Fighting 34) Raiders got off with this much of her gold: they run for the open sea with it. */
+  robbed(gold: number): void;
 }
+/** (Fighting 34) Seconds of play from the end of raid `id`, of whatever kind, to the next. */
+export const nextIn = (ctx: Pick<Ctx, 's'>, id: number): number => RAID.every + (rand(ctx.s.seed, 'raid-every', id) * 2 - 1) * RAID.spread;
+
+/** (Fighting 34) Foes that are a boss's: no attack on her town begins while a ship of hers is in a fight with one. */
+const BOSS = /^(kraken|serpent|harpooners|wonder-guns|iron-city|fight-)/;
+const BOSS_NEAR = 70;
+/** She fights a boss now: one of its parts has been hit and still stands, with a ship of hers near. */
+export function bossFight(ctx: Ctx): boolean {
+  const ships = shipsSeen(ctx);
+  return ships.length > 0 && foesOf(ctx).some((f) => BOSS.test(f.owner) && f.taken > 0 && f.taken < f.hits && ships.some((o) => Math.hypot(o.x - f.x, o.z - f.z) < BOSS_NEAR));
+}
+
 const seaAttacks = new WeakMap<Ctx, SeaAttacks>();
 export const claimSeaAttacks = (ctx: Ctx, a: SeaAttacks): void => void seaAttacks.set(ctx, a);
 export const seaAttacksOf = (ctx: Ctx): SeaAttacks | null => seaAttacks.get(ctx) ?? null;

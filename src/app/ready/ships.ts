@@ -315,7 +315,7 @@ export function shipScene(id: ShipSceneId, st: Stage, state: Record<string, unkn
     return { look: { ...mid, zoom: 3.2 }, clock };
   }
   if (id === 'launch') {
-    st.grant({ setGold: 700 });
+    st.grant({ setGold: 700, setBlocks: 60 });
     st.e.buildShip(yard.key, 'cog');
     // Ten seconds from her launch: her time on the slip less ten (SHIPS: 30 s since 2026-12-14, was 4 minutes).
     st.tick(SHIPS.cog.minutes * 60 - 10);
@@ -324,7 +324,7 @@ export function shipScene(id: ShipSceneId, st: Stage, state: Record<string, unkn
   }
   // route: two cogs, the next raid seen off, then two friendly towns (made last: standing falls while the cogs are
   // on the slip and the raid is waited for, an empty deal and a quiet day each), one sent.
-  st.grant({ setGold: 1300 });
+  st.grant({ setGold: 1300, setBlocks: 80 });
   const a = launchOn(st, yard.key);
   const b = launchOn(st, yard.key);
   seeOffNextRaid(st);

@@ -74,10 +74,12 @@ import { greatInHand } from '@/life/lights/home/great/great.show';
 import { harboursideOf } from '@/life/lights/home/great/harbourside';
 import { fleetOf } from '@/life/lights/ships/fleet.system';
 import { REALM_ID, realmStep } from './guide/realm-todo';
+import { NEXT_ID } from './guide/todo';
 import { createCharterUi, type CharterUi } from './works/charter-ui';
 import { createGreatUi, type GreatUi } from './works/great-ui';
 import { createAttackAlert, type AttackAlert } from './works/attack-alert';
 import { automendRow, createMendingUi, type MendingUi } from './works/mending-ui';
+import { safeRow, safetyNow, safeText } from './works/safe-row';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
 import { createTellsUi, type TellsUi } from './works/tells-ui';
 import { createWorksUi, type WorksUi } from './works/works-ui';
@@ -223,6 +225,8 @@ export interface LightsUi {
   showYard?(): boolean;
   /** (Home 18) The ship's card on its Trade tab (the shell's: the card is made there). */
   openTrade?: (ship: number) => boolean;
+  /** (Home 33) The shipyard's card (the shell's), on the yard of this key. */
+  openYard?: (key: string) => boolean;
   /** (Home 31) The ship menu (ship, shop, fleet, trade), the shell's: whether she has a ship, and opened on its last tab or put away. */
   shipMenu?: { ready(): boolean; toggle(): void };
   /** (Sea 28) A click at (x, y) on a pale square of the shipyard's part, the piece in hand: every cell of the part to lay (../guide). */
@@ -471,7 +475,11 @@ export function createLightsUi(o: {
   const quietHand = false;
 
   // (Fighting 30: Automend is bought and switched there.)
-  const gold = createGoldCard(empire, () => automendRow(empire(), { short: () => count.bump(false), track }));
+  const gold = createGoldCard(empire, () => {
+    // (Fighting 34) How safe it is, first.
+    const rows = [safeRow(empire()), automendRow(empire(), { short: () => count.bump(false), track })].filter((r) => r !== null);
+    return rows.length ? el('div', {}, rows) : null;
+  });
   const playable = (n: number): boolean => chapterPlayable(n, { finds: !!o.host.finds, ...(o.host.chaptersReady !== undefined ? { ready: o.host.chaptersReady } : {}) });
   // (Sea 16c) The guide's one camera hook: the view's turn and tilt, and a smooth turn to look at a place (as Escape
   // glides home), let go the moment the player moves the view herself.
@@ -546,10 +554,17 @@ export function createLightsUi(o: {
     if (ship) glide(ship.x, ship.z, 2.8);
     return api.openTrade?.(go.ship!) ?? false;
   };
+  /** (Home 33) The next ship's line tapped: the view goes to her biggest shipyard, its card opens. */
+  const nextGo = (id: string): boolean => {
+    const y = id.startsWith(NEXT_ID) ? [...empire().yards()].sort((a, b) => (b.tier ?? 0) - (a.tier ?? 0))[0] : undefined;
+    if (!y) return false;
+    glide(keyX(y.at) + 0.5, keyZ(y.at) + 0.5, 2.8);
+    return api.openYard?.(y.key) ?? false;
+  };
   // (Slice 04b) The Missions, on the right from the first roof: the guide's To do.
   const logbook: Logbook = createLogbook(empire, {
     todo: () => guide?.todo() ?? [],
-    show: (steps, id) => realmGo(id) || (guide?.show(steps, id) ?? false),
+    show: (steps, id) => realmGo(id) || nextGo(id) || (guide?.show(steps, id) ?? false),
     done: (id) => guide?.isDone(id) ?? false,
     finished: () => view && momentOf(view.stage, 'mission'),
     shown: () => empire().chapter > 1 || empire().homes > 0,
@@ -732,7 +747,7 @@ export function createLightsUi(o: {
   // (Home 18) Word of a raider on her routes (./works/route-alert.ts).
   const alert: RouteAlert | null = view?.setCamera ? createRouteAlert({ empire, look: (x, z) => glide(x, z, 3) }) : null;
   // (Fighting 30) Word of an attack on her town, and what it broke, to be mended.
-  attack = view ? createAttackAlert({ empire, stage: view.stage, look: (x, z) => glide(x, z, 1.4) }) : null;
+  attack = view ? createAttackAlert({ empire, stage: view.stage, look: (x, z) => glide(x, z, 1.4), screen: (p) => seenOnScreen(view as never, p) }) : null;
   const mending: MendingUi | null = view
     ? createMendingUi({ empire, stage: view.stage, worldToScreen: (p) => view.worldToScreen(p), say: (text) => count.line(text), shortGold: () => count.bump(false), paid: () => (shownBlocks.catchUp(empire().blocks), (dirty = true)), track })
     : null;
@@ -765,6 +780,11 @@ export function createLightsUi(o: {
     looked: () => o.host.looked?.(),
     owing: () => o.host.owing?.() ?? false,
     rose: () => (dirty = true),
+  });
+  // (Fighting 34) Over the gold itself: how safe it is, in one line.
+  count.el.querySelector('[data-ui="gold-open"]')?.addEventListener('pointerenter', (ev) => {
+    const now = safetyNow(empire());
+    if (now) (ev.currentTarget as HTMLElement).title = safeText(now);
   });
   const cardsNow = (): Cards => (view ? blockCardsNow(view.stage) : { flying: 0, expected: 0 });
   if (view)
@@ -886,7 +906,7 @@ export function createLightsUi(o: {
       // (World 16) Every town goes to the map with whether it is met: the map marks one only once met or its island
       // explored (src/render/mapmarks.ts `marksOfMask`). Smoke told of over the mist is no finding of it.
       const list = (o.host.towns?.list ?? []).map((tw) => ({ id: tw.id, x: tw.x, z: tw.z, name: tw.name, met: !!states.find((s) => s.id === tw.id)?.met }));
-      return { towns: list, raid: raid?.from() ?? null };
+      return { towns: list, raid: attack?.thief() ?? raid?.from() ?? null };
     },
     hover(x, y, pick) {
       mend?.at(x, y);
@@ -974,7 +994,7 @@ export function createLightsUi(o: {
       if (great) r.append(great.el);
       if (charter) r.append(charter.el);
       if (alert) r.append(alert.el);
-      if (attack) r.append(attack.el);
+      if (attack) r.append(attack.tag, attack.el);
       if (mending) r.append(mending.el, mending.bar);
       if (fire) r.append(fire.el);
       if (felling) r.append(felling.el);

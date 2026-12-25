@@ -39,6 +39,7 @@
 // Its bag (`state.content.harpooners`): hunts met and won, the clock, gold they have of hers, the harpoon won, and the
 // ships of hers they hold (kind, id, upgrades, gear, lair). A hunt itself is not saved: closing the game ends it.
 
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { atHelmOf, goneOf, paceOf, type FoeClaim, type FoeCraft, type Prize } from '@/empire/lights/fighting/foes';
 import { hullsOf } from '@/empire/lights/fighting/hulls';
@@ -164,9 +165,8 @@ export const TAKE = {
   gold: 120,
   /** The share of her hull a boarding leaves her. */
   hull: 0.3,
-  /** A merchant's purse: what they take of it, and what it pays her for saving it. */
+  /** A merchant's purse: what they take of it (what it pays her for saving it: PAY.saved). */
   merchant: 40,
-  saved: 70,
   /** Ships of hers they hold at once. */
   ships: 2,
   /** Shot as it tows a ship of hers off, for this share of what it takes, it casts her loose and turns on her again. */
@@ -1088,7 +1088,7 @@ export default defineRules<Bag, Harpooners>({
       set(p, 'sunk');
       // It leaves its gold, and what it took; the last of them leaves all of hers they still had.
       const back = over ? bag.hold : Math.min(bag.hold, p.loot);
-      const n = KINDS[p.kind].gold + back + Math.max(0, p.loot - back);
+      const n = p.of * PAY.harpooner + back + Math.max(0, p.loot - back);
       bag.hold -= back;
       p.loot = 0;
       const piles = p.kind === 'hunter' ? 2 : 3;
@@ -1115,8 +1115,7 @@ export default defineRules<Bag, Harpooners>({
       const c = h.merchant;
       if (c && c.state === 'flies') {
         Object.assign(c, { state: 'saved', pt: 0 });
-        coin(ctx, c.x, c.z, TAKE.saved);
-        tell('saved', c, { n: TAKE.saved });
+        tell('saved', c, { n: coin(ctx, c.x, c.z, at(PAY.saved, stageOf(ctx.s, c.x, c.z))) });
       }
       ctx.emit('changed', null);
     };

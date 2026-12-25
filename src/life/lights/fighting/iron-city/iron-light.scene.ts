@@ -5,7 +5,7 @@
 // light it (WRITTEN). The tag "Light it · … gold" stands at its foot: E lights it, the treasury floats out round her
 // and her ships take the city's iron plate.
 
-import { defineScene } from '@/app/ready/scene';
+import { defineScene, type SceneKit } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
 import { headingOf, hullFits } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
@@ -17,6 +17,35 @@ import { breakIron, HER_FLEET, ironScene } from './iron-city.scene';
 
 /** The light she lies by, and the gold she has. */
 export const IRON_LIGHT = { id: 'wonder-iron-city', gold: 9000 } as const;
+
+/**
+ * WRITTEN: her fleet of an `ironScene` moved to the first water its hulls fit within 4 columns of `at`, inside the
+ * lagoon, her bow as `heading` says there, the others astern. What the scene looks at; null: no water there.
+ */
+export function layInside(kit: SceneKit, id: string, at: { x: number; z: number }, heading: (x: number, z: number) => number): SceneKit['look'] | null {
+  const { st } = kit;
+  const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
+  const craft = (kit.state.voyage as { craft?: number } | undefined)?.craft;
+  if (typeof craft !== 'number') return null;
+  const mine = contentOf(st.e, fleet);
+  for (let rr = 0; rr <= 4; rr += 0.5) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const x = at.x + rr * Math.cos(a), z = at.z + rr * Math.sin(a), h = heading(x, z);
+      if (!hullFits(solid, x, z, h)) continue;
+      st.field.look(Math.floor(x), Math.floor(z), 16);
+      st.e.addSeaLight({ id, x: Math.floor(x), z: Math.floor(z), reach: 16 });
+      st.look();
+      kit.state.voyage = { craft, ships: { [String(craft)]: { x, z, heading: h } } };
+      mine?.lay(craft, x, z, h);
+      const others = (mine?.ships() ?? []).filter((o): o is typeof o & { ship: number } => typeof o.ship === 'number' && o.ship !== craft);
+      const spots = astern(st, x, z, h, others.length, 6, 5);
+      others.forEach((o, i) => spots[i] && mine?.lay(o.ship, spots[i]!.x, spots[i]!.z, h));
+      return { x, z, zoom: 2.6, on: 'boat' };
+    }
+  }
+  return null;
+}
 
 export default defineScene({
   id: 'iron-light',
@@ -39,29 +68,9 @@ export default defineScene({
     const walls = FLEET.squadrons[0]!;
     f?.lay('walls', { route: walls.route.map(([x, z]) => ({ x, z })), berth: { x: walls.berth[0], z: walls.berth[1] }, ships: [] });
     // Her ships moved in by the light's foot, inside the lagoon (the shared scene finds the nearest open sea, outside).
-    const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
-    const craft = (kit.state.voyage as { craft?: number } | undefined)?.craft;
-    const mine = contentOf(st.e, fleet);
-    for (let rr = 0; rr <= 4; rr += 0.5) {
-      for (let k = 0; k < 16; k++) {
-        const a = (k / 16) * Math.PI * 2;
-        const x = foot.x + 0.5 + rr * Math.cos(a), z = foot.z + 0.5 + rr * Math.sin(a);
-        // (World 13b) Lying along the lagoon, the city on her beam: the helm's eye stands astern of her in the lagoon's
-        // own water. Bow on to the spire it stood beyond the outer wall, and the wall hid her and what floats out to her.
-        const heading = headingOf(-(city.z - z), city.x - x);
-        if (!hullFits(solid, x, z, heading) || typeof craft !== 'number') continue;
-        st.field.look(Math.floor(x), Math.floor(z), 16);
-        st.e.addSeaLight({ id: 'iron-light', x: Math.floor(x), z: Math.floor(z), reach: 16 });
-        st.look();
-        kit.state.voyage = { craft, ships: { [String(craft)]: { x, z, heading } } };
-        mine?.lay(craft, x, z, heading);
-        const others = (mine?.ships() ?? []).filter((o): o is typeof o & { ship: number } => typeof o.ship === 'number' && o.ship !== craft);
-        const spots = astern(st, x, z, heading, others.length, 6, 5);
-        others.forEach((o, i) => spots[i] && mine?.lay(o.ship, spots[i]!.x, spots[i]!.z, heading));
-        return { x, z, zoom: 2.6, on: 'boat' };
-      }
-    }
-    return r.look;
+    // (World 13b) Lying along the lagoon, the city on her beam: the helm's eye stands astern of her in the lagoon's own
+    // water. Bow on to the spire it stood beyond the outer wall, and the wall hid her and what floats out to her.
+    return layInside(kit, 'iron-light', { x: foot.x + 0.5, z: foot.z + 0.5 }, (x, z) => headingOf(-(city.z - z), city.x - x)) ?? r.look;
   },
   up: (lc) => void lc.sea?.takeHelm(),
 });

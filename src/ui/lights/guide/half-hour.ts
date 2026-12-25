@@ -279,6 +279,8 @@ export const HALF_HOUR: readonly Step[] = [
     when: (f) => f.boat.repaired && !f.atHelm && f.yards === 0 && !sailed(f),
     done: sailed,
     text: () => sailLines.line('setsail.note'),
+    // (Sea 46) The hand taps on her hull from the moment she floats, "Take the helm" over it: no note to read.
+    hand: () => sailLines.line('setsail.helm'),
     point: () => [{ world: 'boat' }],
   },
   {

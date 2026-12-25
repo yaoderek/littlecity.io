@@ -2,7 +2,8 @@
 import { describe, expect, test } from 'vitest';
 import { FILM } from './beats';
 import { beamOff, burns, NIGHT } from './night';
-import { onWall, profile, STORM_AT, wallAt, type Wall } from './storm';
+import { onWall, profile, wallAt, type Wall } from '../../films/ink/water';
+import { STORM_AT } from './storm';
 
 describe('the opening film', () => {
   test('the acts follow one another with no gap', () => {

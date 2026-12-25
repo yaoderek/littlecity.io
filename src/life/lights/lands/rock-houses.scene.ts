@@ -17,6 +17,7 @@ export default defineScene({
   from: 'voyage',
   make(kit) {
     helmIn(kit, 'rock-houses', 690, 112, 700, 60);
+    kit.st.grant({ blocks: 40 });
     const { st } = kit, t = st.g.terrain;
     const h = (x: number, z: number): number => t.height[columnIndex(x, z)]!;
     const spots: [number, number][] = [];

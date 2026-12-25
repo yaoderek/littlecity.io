@@ -13,12 +13,13 @@
 // - THE TAKING. A tower whose guns were found and none stands is TAKEN, hers for good: "Tower taken" (said by the
 //   show), its brazier out, its place done (so a kept Empire's outer sea laid anew lays it without its guns:
 //   @/world/big/relay.ts), its water lit a little (a sea light `place:<id>` of TOWER.lit columns: a foothold in the
-//   mist, not land of hers), and its stores float out at its foot (TOWER.stores, a pickup: ../wreckage), beside its
+//   mist, not land of hers), and its stores float out at its foot (PAY.towers, a pickup: ../wreckage), beside its
 //   guns' own wreckage. Every TOWER.chest.every towers taken, the watch's pay chest floats out with them (TOWER.chest).
 //
 // Its bag (`state.content.towers`): the towers seen and taken, in order, and the chests paid. Nothing else is
 // saved: a missing or broken bag reads as nothing seen or taken; ids no longer on the chart are kept, quiet.
 
+import { PAY, towerPay } from '@/empire/lights/sea/pay';
 import { shipsSeen } from '@/empire/lights/fighting/foes';
 import { placesOf } from '@/empire/lights/places/places.rules';
 import type { Ctx } from '@/empire/lights/shared/context';
@@ -33,10 +34,8 @@ export const TOWER = {
   every: 0.25,
   /** The water lit round a tower taken (columns): its foothold in the mist. */
   lit: 18,
-  /** Its stores, floating out when it is taken. */
-  stores: { gold: 60, blocks: 8 },
   /** Every `every` towers taken, the watch's pay chest floats out too. */
-  chest: { every: 3, gold: 300, blocks: 24 },
+  chest: { every: 3 },
   /** Seconds out of a tower's sight after which it calls again when she comes back. */
   recall: 90,
   /** Seconds a fresh happening (seen, taken, a chest) is kept for the show to say. */
@@ -134,12 +133,12 @@ export default defineRules<TowersBag, Towers>({
       const was = s.sea.seaLights.find((l) => l.id === `place:${p.id}`);
       s.sea.seaLights = s.sea.seaLights.filter((l) => l.id !== `place:${p.id}`);
       s.sea.seaLights.push({ id: `place:${p.id}`, x: p.x + 0.5, z: p.z + 0.5, reach: Math.max(TOWER.lit, was?.reach ?? 0) });
-      leaveWreck(ctx, p.x + 0.5, p.z + 0.5, TOWER.stores);
+      leaveWreck(ctx, p.x + 0.5, p.z + 0.5, towerPay(towerSite(p.id)));
       news.push({ id: p.id, what: 'taken', at: s.played });
       const due = Math.floor(bag.taken.length / TOWER.chest.every);
       if (due > bag.chests) {
         bag.chests = due;
-        leaveWreck(ctx, p.x + 0.5, p.z + 0.5, { gold: TOWER.chest.gold, blocks: TOWER.chest.blocks });
+        leaveWreck(ctx, p.x + 0.5, p.z + 0.5, { gold: Math.round(towerPay(towerSite(p.id)).gold * PAY.towerChest.times), blocks: PAY.towerChest.blocks });
         news.push({ id: p.id, what: 'chest', at: s.played, n: bag.taken.length });
       }
     };
