@@ -1,65 +1,97 @@
-// The races' record (Sea 43): the course laid by her first Boatyard with water for one, how often she has beaten the Heron and her
-// best time. The race itself is a moment's (./run.ts, sailed by ./race.ts) and never saved. Pure. Owner: Sea.
+// The races' record (Sea 44): of each race her best time, her best medal and how often she came home first; whether she has seen the
+// racers' dock. The race itself is a moment's (./run.ts, sailed by ./race.ts) and never saved. Pure. Owner: Sea.
+// (Sea 43's race off her Boatyard is gone: how often she beat the Heron there, and her best time, are kept as they were.)
 
 import { defineRules } from '@/empire/lights/shared/content';
 import { key as cellKey } from '@/core/grid';
 import type { P2 } from './course';
+import { COURSES, courseOf, medalFor, MEDALS, type Medal } from './courses';
 import { RACE } from './run';
+import { mendShip } from '../../fighting/duel/duel.rules';
+import type { FoeCraft } from '@/empire/lights/fighting/foes';
 
+interface Kept {
+  best: number | null;
+  medal: Medal | null;
+  /** Times home first. */
+  won: number;
+}
 interface Bag {
-  /** The yard it was laid for, and its buoys, the start first. */
-  yard: string | null;
-  course: P2[];
+  races: Record<string, Kept>;
+  seen: boolean;
+  /** Sea 43's: races won against the Heron off her Boatyard, and the best time of them. */
   won: number;
   best: number | null;
 }
+export interface RacePaid {
+  gold: number;
+  /** The medal this time takes, and whether it is better than any before. */
+  medal: Medal | null;
+  fresh: boolean;
+  best: boolean;
+}
 export interface Races {
-  readonly course: readonly P2[] | null;
-  /** The yard its course is laid for. */
-  readonly yard: string | null;
-  readonly won: number;
-  readonly best: number | null;
-  /** The rival's share of a sloop's pace now, and what beating it pays. */
-  readonly pace: number;
-  readonly prize: number;
-  /** Lays (or, null, takes up) the course. */
-  lay(yard: string | null, course: readonly P2[] | null): void;
-  /** She won in `t` seconds: her gold. */
-  win(t: number, at: P2): { gold: number; best: boolean };
+  /** The racers' dock was come upon. */
+  readonly seen: boolean;
+  see(): void;
+  of(id: string): Readonly<Kept>;
+  /** Gold medals she holds: a pennant each at her masthead. */
+  readonly golds: number;
+  /** What coming home first pays now. */
+  prize(id: string): number;
+  /** Home in `t` seconds, in this place: what it brings her. */
+  home(id: string, t: number, place: number, at: P2): RacePaid;
+  /** Mends hits a course did to her hull. */
+  mend(craft: FoeCraft, n: number): void;
+  /** The Heron beaten off her Boatyard, before the races had waters of their own. */
+  readonly old: { readonly won: number; readonly best: number | null };
 }
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const count = (v: unknown): number => (fin(v) && v > 0 ? Math.floor(v) : 0);
+const time = (v: unknown): number | null => (fin(v) && v > 0 ? v : null);
+const NONE: Readonly<Kept> = { best: null, medal: null, won: 0 };
 
 export default defineRules<Bag, Races>({
   name: 'race',
   read(raw) {
-    const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-    const course = Array.isArray(o.course) && o.course.length >= 4 && o.course.every((p) => p && fin((p as P2).x) && fin((p as P2).z)) ? (o.course as P2[]).map((p) => ({ x: p.x, z: p.z })) : [];
-    return { yard: course.length && typeof o.yard === 'string' ? o.yard : null, course, won: fin(o.won) && o.won > 0 ? Math.floor(o.won) : 0, best: fin(o.best) && o.best > 0 ? o.best : null };
+    const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+    const o = obj(raw), races: Record<string, Kept> = {};
+    // (A race of a later game is kept as it stands: only what can be read.)
+    for (const [id, v] of Object.entries(obj(o.races))) {
+      const k = obj(v);
+      races[id] = { best: time(k.best), medal: MEDALS.find((m) => m === k.medal) ?? null, won: count(k.won) };
+    }
+    return { races, seen: o.seen === true, won: count(o.won), best: time(o.best) };
   },
   install({ ctx, bag }) {
-    const tier = (): number => Math.min(bag.won, RACE.pace.length - 1);
+    const prize = (id: string): number => ((bag.races[id]?.won ?? 0) > 0 ? RACE.again : (courseOf(id)?.prize ?? 0));
     return {
       api: {
-        get course() { return bag.course.length ? bag.course : null; },
-        get yard() { return bag.yard; },
-        get won() { return bag.won; },
-        get best() { return bag.best; },
-        get pace() { return RACE.pace[tier()]!; },
-        get prize() { return RACE.prize[bag.won] ?? RACE.again; },
-        lay(yard, course) {
-          bag.yard = course ? yard : null;
-          bag.course = (course ?? []).map((p) => ({ x: p.x, z: p.z }));
-          // (Another course: another time to beat.)
-          bag.best = null;
+        get seen() { return bag.seen; },
+        see() {
+          if (bag.seen) return;
+          bag.seen = true;
           ctx.emit('changed', null);
         },
-        win(t, at) {
-          const gold = RACE.prize[bag.won] ?? RACE.again, best = bag.best !== null && t < bag.best;
-          bag.won++;
-          bag.best = Math.min(bag.best ?? Infinity, Math.round(t * 10) / 10);
-          ctx.payGold(gold, cellKey(Math.max(0, Math.floor(at.x)), 0, Math.max(0, Math.floor(at.z))), 'job');
-          return { gold, best };
+        of: (id) => bag.races[id] ?? NONE,
+        get golds() { return COURSES.filter((c) => bag.races[c.id]?.medal === 'gold').length; },
+        prize,
+        home(id, t, place, at) {
+          const c = courseOf(id)!, k = (bag.races[id] ??= { ...NONE }), medal = medalFor(c, t);
+          const had = k.medal ? MEDALS.indexOf(k.medal) : -1, now = medal ? MEDALS.indexOf(medal) : -1;
+          let gold = place === 1 ? prize(id) : 0;
+          // (Each medal pays once: a gold at the first try pays the two under it too.)
+          for (let i = had + 1; i <= now; i++) gold += c.medal[MEDALS[i]!];
+          const best = k.best === null || t < k.best;
+          if (place === 1) k.won++;
+          if (best) k.best = Math.round(t * 10) / 10;
+          if (now > had) k.medal = medal;
+          if (gold > 0) ctx.payGold(gold, cellKey(Math.max(0, Math.floor(at.x)), 0, Math.max(0, Math.floor(at.z))), 'job');
+          else ctx.emit('changed', null);
+          return { gold, medal, fresh: now > had, best };
         },
+        mend: (craft, n) => void mendShip(ctx, craft, n),
+        get old() { return { won: bag.won, best: bag.best }; },
       },
     };
   },

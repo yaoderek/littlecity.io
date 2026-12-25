@@ -31,6 +31,7 @@ import { mountSpecial } from './boatyard/special.tag';
 import beltRules from './shop/belt/belt.rules';
 import { mountBelt } from './shop/belt/belt.tag';
 import { mountRace, racing, type RaceShell } from './race/race';
+import raceRules from './race/race.rules';
 import diveRules from './boatyard/submersible/dive.rules';
 import { setShoals } from '@/life/lights/ships/boats/motion';
 import { bandOf } from './life/waters';
@@ -63,6 +64,7 @@ import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import type { TownView } from '@/render/api';
 import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
+import { isFilming } from '@/render/sea-storm';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { canvasBox, sizeOf } from '@/life/lights/boxes';
@@ -127,6 +129,8 @@ import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
 import { mountHelmChart } from './chart/chart';
 import { chartSource } from './chart/source';
+import { mountHelmButtons } from './chart/helm-buttons';
+import { mountWorldMap } from './chart/world-map';
 import { treasureKey } from './treasure/card';
 import './sea.css';
 import { createLead, HELP, helpFoe, wordsIn } from './touch/aim-help';
@@ -172,6 +176,8 @@ export interface SeaHost {
   tell(line: string): void;
   /** The interface is put away (a glide, a job). */
   hidden(): boolean;
+  /** (Home 31) The ship menu (ship, shop, fleet, trade) over the sea: whether there is one, opened on its last tab or put away. */
+  menu?: { ready(): boolean; toggle(): void; close(): void };
 }
 
 export interface Sea {
@@ -304,9 +310,8 @@ export function startSea(host: SeaHost): Sea {
     });
     // (Sea 37) The raiders' own boats: a raid's on its way in or out, an assault's from its harbour.
     out.push(...raidHulls(raidsOf(view.stage).list), ...fleetHulls(view.stage));
-    // (Sea 43) The boat she races.
-    const heron = race?.hull();
-    if (heron) out.push(heron);
+    // (Sea 44) The racers' dock, its captains' boats, and the rocks fallen on a course.
+    if (race) out.push(...race.hulls());
     return out;
   };
   /**
@@ -1066,7 +1071,31 @@ export function startSea(host: SeaHost): Sea {
   keysLine.textContent = keysText();
   layer.appendChild(keysLine);
   // (Sea 26) The helm's small chart, bottom left (./chart): the world map round her, turned with the view.
-  const chart = mountHelmChart(layer, chartSource({ view, voyage, empire, seen: (x, z) => host.field.seen(x, z) }), touch);
+  const charted = chartSource({ view, voyage, empire, seen: (x, z) => host.field.seen(x, z) });
+  // (Home 31) M, the button by the chart, or a phone's chart tapped: the world map over the sea; B: the ship menu.
+  let escapeWas: (() => boolean) | null = null;
+  const shutMap = (): boolean => worldMap.close();
+  const worldMap = mountWorldMap(layer, charted, {
+    touch,
+    opened(on) {
+      const f = host.jobs.frame;
+      f.hand('map', on);
+      if (on) [escapeWas, f.escapeFirst] = [f.escapeFirst, shutMap];
+      else if (f.escapeFirst === shutMap) f.escapeFirst = escapeWas;
+    },
+  });
+  const toggleMap = (): void => {
+    host.menu?.close();
+    worldMap.toggle();
+  };
+  const toggleMenu = (): boolean => {
+    if (!host.menu?.ready()) return false;
+    worldMap.close();
+    host.menu.toggle();
+    return true;
+  };
+  const helmButtons = mountHelmButtons(layer, { touch, map: toggleMap, ship: () => void toggleMenu() });
+  const chart = mountHelmChart(layer, charted, touch, toggleMap);
   // (Platform 13) The passing lines (../tag/passing.ts): at a job one line of the keys line's look just above it
   // (and above the frame's own line when it shows), in the town view the toast.
   const passing = mountPassing(layer, () => {
@@ -1534,8 +1563,37 @@ export function startSea(host: SeaHost): Sea {
   const special = mountSpecial(layer, empire, touch);
   /** (Sea 43) What she has from the Shop to use at the helm: a number key each (./shop/belt). */
   const belt = mountBelt(layer, empire, touch, (text) => void passing.say({ key: 'belt', text, life: 2.4 }));
-  /** (Sea 43) The races round the buoys off her Boatyard (./race). */
-  race = mountRace({ layer, stage: view.stage, empire, solid: () => voyage.solid, lit: (x, z) => host.field.seen(x, z), wind: (x, z) => host.wind(x, z), hulls: () => hullsNow(), say: (text) => void passing.say({ key: 'race', text, life: 4.5 }), see: (p) => seenOnScreen(view, p) });
+  /** (Sea 44) The races of the Stacks (./race). Her other ships lie moored in the pool by the dock while she sails one. */
+  let penned: ('first' | number)[] = [];
+  race = mountRace({
+    layer, stage: view.stage, empire, touch,
+    solid: () => voyage.solid,
+    wind: (x, z) => host.wind(x, z),
+    hulls: () => hullsNow(),
+    say: (text) => void passing.say({ key: 'race', text, life: 4.5 }),
+    see: (p) => seenOnScreen(view, p),
+    travel: (at) => {
+      if (!voyage.travel(at)) return false;
+      helm.behind(at.heading);
+      return true;
+    },
+    look: (x, z, r) => void host.field.look(Math.floor(x), Math.floor(z), r),
+    way: (a, b) => voyage.way(a, b),
+    hits: () => contentOf(empire, duel)?.hull() ?? { hits: 0, of: 1 },
+    wound: (n) => contentOf(empire, duel)?.wounded(voyage.craft, n),
+    mend: (n) => contentOf(empire, raceRules)?.mend(voyage.craft, n),
+    fleet: (away, at) => {
+      const f = contentOf(empire, fleetRules);
+      if (away) {
+        penned = (f?.ships() ?? []).filter((s) => s.following && !s.helm).map((s) => s.ship).slice(0, at.length);
+        penned.forEach((s, i) => f?.tie(s, at[i]!.x, at[i]!.z, at[i]!.heading, at[i]));
+      } else {
+        for (const s of penned) f?.loose(s);
+        penned = [];
+      }
+    },
+    frame: () => host.jobs.frame,
+  });
   /** (2026-12-25) The next ship of hers with her takes the helm where it is (../fighting/command/next). False: none near. */
   const helmOfNext = (): boolean => {
     const f = contentOf(empire, fleetRules), c = voyage.craft;
@@ -1547,7 +1605,22 @@ export function startSea(host: SeaHost): Sea {
     return true;
   };
   const onMortarKey = (e: KeyboardEvent): boolean => {
-    // (Sea 42) M brings the treasure map out; its numbers while it is open.
+    // (Sea 44) The board of the races, and a race's own keys, before every other.
+    if (host.jobs.frame.active === 'helm' && voyage.helm && race?.key(e)) {
+      e.preventDefault();
+      return true;
+    }
+    // (Home 31) M the world map, B the ship menu: in town as here.
+    if (host.jobs.frame.active === 'helm' && voyage.helm && !host.jobs.frame.gliding && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (e.code === 'KeyM') toggleMap();
+      else if (e.code !== 'KeyB' || !toggleMenu()) return helmKey(e);
+      e.preventDefault();
+      return true;
+    }
+    return helmKey(e);
+  };
+  const helmKey = (e: KeyboardEvent): boolean => {
+    // (Sea 42) N brings the treasure map out; its numbers while it is open.
     if (host.jobs.frame.active === 'helm' && treasureKey(e)) {
       e.preventDefault();
       return true;
@@ -1690,7 +1763,11 @@ export function startSea(host: SeaHost): Sea {
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
-      chart.step(dt, atHelm && voyage.helm && !host.jobs.frame.gliding);
+      // (A film's view is the film's: the map is put away for it.)
+      const charting = atHelm && voyage.helm && !host.jobs.frame.gliding && !isFilming();
+      worldMap.step(dt, charting);
+      chart.step(dt, charting && !worldMap.open);
+      helmButtons.show(charting, host.menu?.ready() ?? false);
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
@@ -1701,7 +1778,7 @@ export function startSea(host: SeaHost): Sea {
       const met = contentOf(empire, deck);
       if (met) {
         const berth = voyage.berth;
-        met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm, home: { x: berth.x, z: berth.z }, bay: plan.landing.bay ?? null, docked: !voyage.helm && voyage.repaired && hyp(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z) });
+        met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm && !racing(empire), home: { x: berth.x, z: berth.z }, bay: plan.landing.bay ?? null, docked: !voyage.helm && voyage.repaired && hyp(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z) });
         // (In place: the voyage reads its own array.)
         const rp = voyage.roughPatches;
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
@@ -2023,6 +2100,8 @@ export function startSea(host: SeaHost): Sea {
     },
     dispose() {
       offFound();
+      worldMap.dispose();
+      helmButtons.dispose();
       chart.dispose();
       thumbs?.dispose();
       wonderTag.remove();

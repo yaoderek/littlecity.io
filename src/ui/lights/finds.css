@@ -27,7 +27,7 @@
 .lc-find-pills { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .lc-find-pill.lc-sea-icon-only { padding: 5px; min-height: 30px; }
 /* The lights on the map (Lighthouses 10; the ink is src/life/lights/lighthouses/chart.ts), over the renderer's own small
-   towers: the line of light, each lit lamp's glow, the goal's ring, "3 of 6" by the Great one. Never tapped: the map's
+   towers: each lit lamp's glow, the goal's ring, "3 of 6" by the Great one. Never tapped: the map's
    own mark under it opens the card. */
 .lc-chain-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .lc-chain-marks[hidden] { display: none; }
@@ -47,10 +47,6 @@
 /* An enemy ship Wreckers' Rock's light shows: the place marks' red dot, on paper. */
 .lc-chain-foe { position: absolute; left: -4.5px; top: -4.5px; width: 9px; height: 9px; border-radius: 50%; background: #c8412f; box-shadow: 0 0 0 1.6px #fbf7ee; }
 .lc-chain-foe[hidden] { display: none; }
-.lc-chain-line { position: absolute; inset: 0; width: 100%; height: 100%; }
-.lc-chain-line path { fill: none; stroke-linecap: round; }
-.lc-chain-line-wide { stroke: #ffb936; stroke-width: 9; opacity: 0.45; }
-.lc-chain-line-core { stroke: #ffe58e; stroke-width: 3; }
 /* What a light gives, on its card: its picture and its few words. */
 .lc-light-power { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .lc-light-power-art { flex: none; line-height: 0; }

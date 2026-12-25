@@ -29,7 +29,8 @@ import { cardBandIn } from './bounds';
 import { sizeOf } from '@/life/lights/boxes';
 import type { Deal, Empire, Town, TownState } from './api';
 import { bannerPicture, goodPicture } from './goods';
-import { dealButton, dealLine, goodName, pipsOf, stanceWord, traderWhen } from './words';
+import works from './works/blockworks.lines';
+import { dealButton, dealLine, goldText, goodName, pipsOf, stanceWord, traderWhen } from './words';
 
 /** What the shell hands the interface of the survivor towns (src/app/main.ts, from the Towns owner's). */
 export interface TownsSource {
@@ -75,10 +76,11 @@ export function traderCardAt(herX: number, W: number, w: number, h: number, ceil
  * (Neighbours 04) What her card does after a pick: a deal made closes it (the crates are carried in the world, the
  * count rises), with a line by the pointer for a load to catch; she gone closes it; a refusal keeps it open, shaking.
  */
-export function afterDeal(r: ReturnType<Empire['deal']>): { close: boolean; line: string | null } {
-  if (r.ok) return { close: true, line: r.fish ? t('Go fishing while she is here: the catch is hers') : null };
+export function afterDeal(r: ReturnType<Empire['deal']>, short = 0): { close: boolean; line: string | null } {
+  if (r.ok) return { close: true, line: r.fish ? t('Fit a fishing net and sail through a shoal while she is here') : null };
   if (r.why === 'gone') return { close: true, line: null };
-  return { close: false, line: r.why === 'gold' ? t('Not enough gold') : r.why === 'nothing' ? t('Nobody works there now to send the load') : null };
+  // (Home 31: how much is short, so the line says what to do.)
+  return { close: false, line: r.why === 'gold' ? [t('Not enough gold'), ...(short > 0 ? [works.line('blockworks.short-gold', { n: goldText(short) })] : [])].join(' · ') : null };
 }
 
 /** At the helm, whether the boat is too far from her to trade (null where either is not known: no rule). */
@@ -168,7 +170,7 @@ export function createTownsUi(o: {
     const words = el('div', { class: 'lc-deal-words' }, [el('p', { class: 'lc-deal-head' }, [pic, el('span', { class: 'lc-deal-line', text: dealLine(d) })])]);
     const waiting = fishing.has(i) && !d.done;
     if (d.done) words.append(el('p', { class: 'lc-deal-done', attrs: { 'data-ui': 'deal-done' }, text: d.kind === 'sell-blocks' ? t('Bought') : t('Sold') }));
-    else if (waiting) words.append(el('p', { class: 'lc-deal-done', attrs: { 'data-ui': 'deal-waiting' }, text: t('Go fishing while she is here: the catch is hers') }));
+    else if (waiting) words.append(el('p', { class: 'lc-deal-done', attrs: { 'data-ui': 'deal-waiting' }, text: t('Fit a fishing net and sail through a shoal while she is here') }));
     else {
       const far = farNow();
       const b = el('button', { class: 'lc-text-btn lc-deal-btn', text: dealButton(d), attrs: { type: 'button', 'data-ui': `deal-${i}`, ...((d.kind === 'sell-blocks' && o.empire().gold < d.price) || far ? { 'aria-disabled': 'true' } : {}) } });
@@ -191,7 +193,8 @@ export function createTownsUi(o: {
       if (r.fish) fishing.add(i);
       o.track?.('empire_traded', { deal: here.deals[i]?.kind ?? '', fish: r.fish ? 1 : 0 });
     }
-    const next = afterDeal(r);
+    const d = here.deals[i];
+    const next = afterDeal(r, d?.kind === 'sell-blocks' ? Math.ceil(d.price - o.empire().gold) : 0);
     if (next.line) o.say(next.line, ev.clientX, ev.clientY);
     if (next.close) return void api.close();
     shake(b);

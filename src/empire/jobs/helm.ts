@@ -170,6 +170,8 @@ export interface HelmJob extends Job<HelmTarget> {
   announce(title: string): void;
   /** (Fighting 17; Sea 27) Where the crosshair stands, the screen's aim point (CSS pixels on the canvas: the view's middle, and nearer her as the mouse comes down, NEAR_AIM), or null: none (a phone, or no screen told). */
   cursor(): { x: number; y: number } | null;
+  /** (Sea 44) She was set down somewhere at once, on this heading: the view swings over behind her. */
+  behind(heading: number): void;
   /** For tests and pictures: which eyes, the camera's yaw, the eye's lift over land. */
   debug(): { eyes: 'chase' | 'helm'; yaw: number; lift: number; look: { yaw: number; elev: number; zoom: number; held: number; tilt: number } };
 }
@@ -617,6 +619,11 @@ export function helmJob(): HelmJob {
       if (!target || target.touch || !target.mouseLook || !sc || !(sc.w > 0)) return null;
       const down = tilt < 0 ? Math.min(1, -tilt / TILT.down) : 0;
       return { x: sc.w / 2, y: (sc.h / 2) * (1 + FRAME.low * NEAR_AIM * down) };
+    },
+    behind(heading) {
+      camYaw = mouseYaw = ((heading % 360) + 360) % 360;
+      userYaw = userElev = tilt = held = 0;
+      if (lastEye) carry = { from: lastEye, t: 0 };
     },
     debug: () => ({ eyes: 'chase' as const, yaw: camYaw, lift, look: { yaw: userYaw, elev: userElev, zoom, held, tilt } }),
   };

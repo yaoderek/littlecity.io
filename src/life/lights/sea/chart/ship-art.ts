@@ -1,0 +1,3 @@
+/** The ship menu's button (Home 31): a small ship under sail, on a 24 box, in ink and wash; the same in town and at the helm. */
+export const SHIP_ART =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 15.6h17.4l-2.7 4.6H6.6z" fill="#b8583e"/><path d="M12 15.600V2.600"/><path d="M6.800 4.900q5.200-1.300 10.400 0 .9 4-.1 8-5.100-1.200-10.200 0-1-4-.1-8z" fill="#fffaf0"/><path d="M6.500 9.100q5.500-1.200 11 0" stroke="#c2523c" stroke-width="2"/></svg>'.replace(/(\.\d)00/g, '$1');

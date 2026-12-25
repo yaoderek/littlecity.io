@@ -38,6 +38,9 @@ import { seenOnScreen } from '@/life/lights/sea/eye';
 import { appView } from '@/life/lights/view';
 import { seaOf } from '@/life/lights/sea/show';
 import chartLines from '@/life/lights/sea/chart/chart.lines';
+import races from '@/life/lights/sea/race/race.rules';
+import raceLines from '@/life/lights/sea/race/race.lines';
+import { DOCK } from '@/life/lights/sea/race/dock';
 import { nameHome } from '@/render/mapmarks';
 import { besideMark, labelChoice, placeFound, publishLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
 import { onPage } from '@/life/page';
@@ -120,7 +123,9 @@ function read(st: State, layer: HTMLElement): void {
     if (hers[i] || list.some((p) => p.region === r.id) || regionFound(r.block, seen)) st.regions.add(r.id);
   });
   const shownRegions = REGIONS.filter((r) => st.regions.has(r.id));
-  const key = list.map((p) => `${p.id}:${over(p) ? 1 : 0}`).join('|') + `/${hers.join(',')}/${shownRegions.map((r) => r.id).join(',')}`;
+  // (Sea 44) The racers' dock, once she has come upon it.
+  const dock = !!empire && !!contentOf(empire, races)?.seen;
+  const key = `${dock ? 'races|' : ''}` + list.map((p) => `${p.id}:${over(p) ? 1 : 0}`).join('|') + `/${hers.join(',')}/${shownRegions.map((r) => r.id).join(',')}`;
   if (key === st.key) return;
   st.key = key;
   for (const m of st.marks) m.el.remove();
@@ -139,6 +144,18 @@ function read(st: State, layer: HTMLElement): void {
     layer.append(el);
     return { id: `region:${r.id}`, x: r.title?.x ?? r.block[0] * BLOCK + BLOCK / 2, z: r.title?.z ?? r.block[1] * BLOCK + BLOCK / 2, el, label, w: 0, h: 0, region: true, rank: RANK.region, shown: '' };
   });
+  if (dock) {
+    const el = document.createElement('div');
+    el.dataset.ui = 'race-mark';
+    el.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0';
+    el.innerHTML =
+      `<span style="position:absolute;left:${-DOT / 2}px;top:${-DOT / 2}px;width:${DOT}px;height:${DOT}px;border-radius:50%;background:${GOLD};box-shadow:0 0 0 2px #fbf7ee"></span>` +
+      `<span class="lc-chain-label" style="left:${DOT}px;top:0;transform:none;font-weight:500;opacity:0.95"></span>`;
+    const label = el.querySelector<HTMLElement>('.lc-chain-label')!;
+    label.textContent = raceLines.line('race.dock');
+    layer.append(el);
+    st.marks.push({ id: 'race-dock', x: DOCK.x, z: DOCK.z, el, label, w: 0, h: 0, region: false, rank: RANK.town, shown: '' });
+  }
   for (const p of list) {
     const el = document.createElement('div');
     el.dataset.ui = 'place-mark';

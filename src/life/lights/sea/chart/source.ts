@@ -29,6 +29,10 @@ import { chartShare } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import shopRules from '../shop/shop.rules';
 import { huntNow } from '../treasure/hunt';
+import { DOCK } from '../race/dock';
+import { raceNow } from '../race/race';
+import raceLines from '../race/race.lines';
+import raceRules from '../race/race.rules';
 
 export interface ChartHost {
   view: TownView;
@@ -59,10 +63,15 @@ export function chartSource(h: ChartHost): ChartSource {
         if (f.taken >= f.hits || (!seen(f.x, f.z) && !watched.has(f.id)) || f.town !== undefined) continue; // (Fighting 19: a town's ship is no foe's red dot)
         out.push({ x: f.x, z: f.z, tone: 'red', ...(f.id === target ? { ringed: true } : {}), ...(watched.has(f.id) ? { rim: true } : {}) });
       }
+      for (const b of raceNow()?.rivals ?? []) out.push({ x: b.x, z: b.z, tone: 'ink' });
       return out;
     },
-    hunt: huntNow,
-    still() {
+    // (Sea 44) In a race: the way yet to sail of this lap, and the next gate.
+    hunt() {
+      const r = raceNow();
+      return r ? { route: { pts: r.pts, at: 0 }, x: null, lead: null, gate: r.next } : huntNow();
+    },
+    still(reach = 200) {
       const lights: { x: number; z: number; lit: boolean; name?: string }[] = [];
       for (const l of empire.lighthouses()) if (l.state === 'lit' || seen(l.x, l.z)) lights.push({ x: l.x, z: l.z, lit: l.state === 'lit', name: nameOf(l.n) });
       const api = contentOf(empire, places);
@@ -72,13 +81,15 @@ export function chartSource(h: ChartHost): ChartSource {
         const lookout = p.kind === LOOKOUT;
         const over = api!.done(p.id) || api!.taken(p.id) || (lookout && !!watch?.taken(p.id));
         // (Only near her: the rest is off the chart.)
-        if (Math.abs(p.x - voyage.boat.x) > 200 || Math.abs(p.z - voyage.boat.z) > 200) continue;
+        if (Math.abs(p.x - voyage.boat.x) > reach || Math.abs(p.z - voyage.boat.z) > reach) continue;
         if (!api!.marked(p.id) && !over && !placeFound(p, seen)) continue;
         const name = lookout ? towerLines.line(`towers.${towerSite(p.id)?.people ?? 'red-sails'}`) : placeName(p);
         dots.push({ x: p.x + 0.5, z: p.z + 0.5, tone: lookout || guarded(p) ? (over ? 'gold' : 'red') : 'ink', name: name.charAt(0).toLocaleUpperCase() + name.slice(1), rank: p.signature ? RANK.town : RANK.place });
       }
       // (Fighting 27) A ship of hers the Harpooners hold, where it lies: hers once its guard is beaten.
       for (const c of contentOf(empire, harpoonerRules)?.captives ?? []) dots.push({ x: c.x, z: c.z, tone: c.free ? 'gold' : 'red', name: harpoonerLines.line('harpooners.captive-mark'), rank: RANK.town });
+      // (Sea 44) The racers' dock, once come upon.
+      if (contentOf(empire, raceRules)?.seen) dots.push({ x: DOCK.x, z: DOCK.z, tone: 'gold', name: raceLines.line('race.dock'), rank: RANK.town });
       // (Home 30) The light the Missions ask for next (../../../../ui/lights/guide/next-light.ts: from chapter 4, or once one is lit).
       const next = empire.chapter >= 4 || lights.some((l) => l.lit) ? empire.nextLighthouse() : null;
       const goal = next ? empire.lighthouses().find((l) => l.id === next.id) : undefined;

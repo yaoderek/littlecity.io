@@ -75,6 +75,7 @@ import { createGreatUi, type GreatUi } from './works/great-ui';
 import { createAttackAlert, type AttackAlert } from './works/attack-alert';
 import { automendRow, createMendingUi, type MendingUi } from './works/mending-ui';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
+import { createTellsUi, type TellsUi } from './works/tells-ui';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
 import { createUnlockNotes, type UnlockNotes } from '../unlock';
@@ -87,7 +88,9 @@ import { rightTapAt } from './dock';
 import { blockIcon } from './block-icon';
 import { COIN } from './count';
 import { discoveryName } from './names';
-import { canvasBox, shows } from '@/life/lights/boxes';
+import chartLines from '@/life/lights/sea/chart/chart.lines';
+import { SHIP_ART } from '@/life/lights/sea/chart/ship-art';
+import { canvasBox, holds, shows } from '@/life/lights/boxes';
 
 /** A met survivor town answers a click within this many columns of its middle (its clearing is 12). */
 const TOWN_TAP = 8;
@@ -216,6 +219,8 @@ export interface LightsUi {
   showYard?(): boolean;
   /** (Home 18) The ship's card on its Trade tab (the shell's: the card is made there). */
   openTrade?: (ship: number) => boolean;
+  /** (Home 31) The ship menu (ship, shop, fleet, trade), the shell's: whether she has a ship, and opened on its last tab or put away. */
+  shipMenu?: { ready(): boolean; toggle(): void };
   /** (Sea 28) A click at (x, y) on a pale square of the shipyard's part, the piece in hand: every cell of the part to lay (../guide). */
   partRun?(x: number, y: number): CellKey[] | null;
   /**
@@ -561,7 +566,11 @@ export function createLightsUi(o: {
   });
   const newBlocks = createNewBlocks({ root: () => root, tray: () => tray?.el ?? null });
   // (In a corner card of its own, as the left corner's buttons stand: the same card, the same round button.)
-  const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [phone.missions, el('div', { class: 'lc-card lc-almanac-card' }, [almanac.button]), logbook.el]);
+  // (Home 31; Derek, 2026-12-24: "ship, shop, fleet and trade in one place, always on screen") The ship menu's button beside
+  // the Almanac's, the same round button; at the helm its twin stands by the chart (src/life/lights/sea/chart/helm-buttons.ts).
+  const shipButton = el('button', { class: 'lc-btn lc-round lc-ship-menu', html: `<span class="lc-btn-icon">${SHIP_ART}</span>`, attrs: { type: 'button', 'data-ui': 'ship-menu', title: `${chartLines.line('chart.ships')} (B)`, 'aria-label': chartLines.line('chart.ships') }, on: { click: () => api.shipMenu?.toggle() } });
+  const shipCard = el('div', { class: 'lc-card lc-almanac-card lc-ship-menu-card', attrs: { hidden: '' } }, [shipButton]);
+  const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [phone.missions, shipCard, el('div', { class: 'lc-card lc-almanac-card' }, [almanac.button]), logbook.el]);
   // (Home 09) A Discovery is an unlock: Free build's own moment (its words and their motion, a burst of
   // stars), with what it paid under the name. The coin for its gold rises to the count by itself
   // (src/life/lights/discovery.system.ts, `coinFrom`); a tap on the words opens the Almanac.
@@ -662,6 +671,9 @@ export function createLightsUi(o: {
       })
     : null;
   // (Home 18) The great works: what stands on her harbour's water, its card (./works/great-ui.ts).
+  // (Home 31) The pointer at rest on a building of hers: its name and what it makes.
+  const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
+  const noOtherTag = (): boolean => document.querySelector('.lc-yard-tag:not([hidden]):not(.lc-tells), .lc-ship-glow-on') === null;
   const great: GreatUi | null = view
     ? createGreatUi({
         empire,
@@ -854,6 +866,7 @@ export function createLightsUi(o: {
       market?.at(x, y);
       great?.at(x, y);
       charter?.at(x, y);
+      tells?.at(x, y);
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
       // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
@@ -928,6 +941,7 @@ export function createLightsUi(o: {
       if (mend) r.append(mend.el);
       if (works) r.append(works.el);
       if (market) r.append(market.el);
+      if (tells) r.prepend(tells.el);
       if (great) r.append(great.el);
       if (charter) r.append(charter.el);
       if (alert) r.append(alert.el);
@@ -1004,9 +1018,11 @@ export function createLightsUi(o: {
         hush = pointer;
         return true;
       }
+      const r = ray as ViewRay;
+      // (Home 31) A finger has no hover: its tap on a building of hers says what it is and makes.
+      if (holds('(pointer: coarse)') && !pieceHeld()) tells?.tap(r);
       // Stage 3: a tap on a met survivor town opens its card (their town is never built on).
       if (!towns) return false;
-      const r = ray as ViewRay;
       const dy = r.dir[1];
       if (!(dy < -1e-3)) return false;
       const k = (CELL_H - r.origin[1]) / dy;
@@ -1100,12 +1116,15 @@ export function createLightsUi(o: {
         else if (almanacAway && !map && zoom > ALMANAC_BACK * far) almanacAway = false;
       }
       almanac.away(almanacAway);
+      const noShips = !(api.shipMenu?.ready() ?? false);
+      if (shipCard.hidden !== noShips) shipCard.hidden = noShips;
       towns?.frame(map);
       works?.frame({ map, free: !pieceHeld() });
       market?.frame({ map, free: !pieceHeld() });
       if (view) greatInHand(view.stage, tray && !tray.state.idle && !map ? tray.state.item : null);
       great?.frame({ map, free: !pieceHeld() });
       charter?.frame({ map, free: !pieceHeld() });
+      tells?.frame({ free: !map && !pieceHeld() && !reading && !almanac.isOpen && !gold.isOpen && !view?.getEyeCamera?.(), clear: noOtherTag });
       attack?.frame();
       mending?.frame({ map });
       alert?.frame({ hidden: attack?.at() != null });
@@ -1202,6 +1221,7 @@ export function createLightsUi(o: {
       market?.dispose();
       great?.dispose();
       charter?.dispose();
+      tells?.dispose();
       fire?.dispose();
       pencil?.dispose();
       felling?.dispose();

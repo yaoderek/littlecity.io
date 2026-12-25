@@ -2,7 +2,7 @@
 // that brings it out again. Owner: Sea.
 //
 //   found      it unrolls by itself, stays long enough to be looked at, and rolls itself up into its place by the chart
-//   M          (or a tap on the rolled map) brings it out and puts it away; Escape puts it away too
+//   N          (Home 31: M is the world map's; or a tap on the rolled map) brings it out and puts it away; Escape puts it away too
 //   under it   what the maps gave her: a number key, or a click, puts a thing on her ship or away
 //
 // It never stops her: she sails on under it, W and the rest go to the helm as ever. Drawn once each time it opens.
@@ -30,7 +30,7 @@ export interface CardAsk {
 export interface CardHost {
   /** Puts a thing on or away; the card asks afresh with `again`. */
   wear(k: Keepsake, on: boolean): void;
-  /** M, or the rolled map tapped: what is shown now, or null: nothing to show. */
+  /** N, or the rolled map tapped: what is shown now, or null: nothing to show. */
   ask(): CardAsk | null;
   /** The job's frame: Escape's first asking. */
   frame(): { escapeFirst: (() => boolean) | null } | undefined;
@@ -67,7 +67,7 @@ export class MapCard {
       b.className = `lc-treasure-tag${this.touch ? ' lc-treasure-touch' : ''}`;
       b.dataset.ui = 'treasure-tag';
       b.setAttribute('aria-label', lines.line('treasure.case'));
-      b.innerHTML = `${TAG_ART}<i>M</i>`;
+      b.innerHTML = `${TAG_ART}<i>N</i>`;
       b.addEventListener('click', () => this.toggle());
       this.tag = b;
     }
@@ -175,7 +175,7 @@ export class MapCard {
   /** A key at the helm: taken, or not hers. */
   key(e: KeyboardEvent): boolean {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return false;
-    if (e.code === 'KeyM') return this.toggle();
+    if (e.code === 'KeyN') return this.toggle();
     const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     return !!n && this.open && this.turn(Number(n[1]) - 1);
   }
@@ -202,5 +202,5 @@ export { PAPER };
 let keys: ((e: KeyboardEvent) => boolean) | null = null;
 /** The hunt of the town on the page takes the helm's keys (null: no more). */
 export const useTreasureKeys = (fn: ((e: KeyboardEvent) => boolean) | null): void => void (keys = fn);
-/** The helm's keys, asked first by ../start.ts: M, and the numbers while the map is open. */
+/** The helm's keys, asked first by ../start.ts: N, and the numbers while the map is open. */
 export const treasureKey = (e: KeyboardEvent): boolean => keys?.(e) ?? false;
