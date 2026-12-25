@@ -32,7 +32,7 @@ export default defineLines('tap', {
     'tap.start.fell': 'Tap a tree to fell it.',
     'tap.yard.put': 'Tap a pale square.',
     'tap.harpooners.gift': 'New: Harpoon. Tap Harpoon to hook a ship and haul it in',
-    'tap.town-step.sorry': 'Bring {gold} gold to {town}’s pier and tap Say sorry.',
+    'tap.town-step.sorry': 'Bring {gold} gold to {town}’s pier and tap Sorry!',
   },
   zh: {
     'tap.rescue.fire': '瞄准，点开火。那几个木桶不会介意的。',
@@ -90,7 +90,7 @@ export default defineLines('tap', {
     'tap.start.fell': 'Toca un árbol para talarlo.',
     'tap.yard.put': 'Toca un cuadro pálido.',
     'tap.harpooners.gift': 'Nuevo: arpón. Toca Arpón para enganchar un barco y traerlo',
-    'tap.town-step.sorry': 'Lleva {gold} de oro al muelle de {town} y toca Pedir perdón.',
+    'tap.town-step.sorry': 'Lleva {gold} de oro al muelle de {town} y toca Perdón.',
   },
   fr: {
     'tap.rescue.fire': 'Visez, puis touchez Feu. Ces tonneaux ne vous en voudront pas.',
@@ -119,7 +119,7 @@ export default defineLines('tap', {
     'tap.start.fell': 'Touche un arbre pour l’abattre.',
     'tap.yard.put': 'Touche une case pâle.',
     'tap.harpooners.gift': 'Nouveau : harpon. Touche Harpon pour accrocher un navire et le tirer à toi',
-    'tap.town-step.sorry': 'Apporte {gold} or au quai de {town} et touche S’excuser.',
+    'tap.town-step.sorry': 'Apporte {gold} or à la jetée de {town} et touche Pardon.',
   },
   pt: {
     'tap.rescue.fire': 'Aponte e toque em Fogo. Aqueles barris não se importam.',
@@ -148,7 +148,7 @@ export default defineLines('tap', {
     'tap.start.fell': 'Toque numa árvore para cortá-la.',
     'tap.yard.put': 'Toque num quadrado claro.',
     'tap.harpooners.gift': 'Novo: arpão. Toque em Arpão para fisgar um navio e puxá-lo',
-    'tap.town-step.sorry': 'Leve {gold} de ouro ao cais de {town} e toque em Pedir desculpa.',
+    'tap.town-step.sorry': 'Leve {gold} de ouro ao cais de {town} e toque em Desculpa.',
   },
   ja: {
     'tap.rescue.fire': 'ねらって「撃つ」をタップ。あの樽なら怒らないよ。',
@@ -177,7 +177,7 @@ export default defineLines('tap', {
     'tap.start.fell': '木をタップして切ろう。',
     'tap.yard.put': 'うすい四角をタップ。',
     'tap.harpooners.gift': '新しい装備：銛。「銛」をタップして船に打ち込み、引き寄せる',
-    'tap.town-step.sorry': '{gold}ゴールドを持って{town}の桟橋へ。「謝る」をタップ。',
+    'tap.town-step.sorry': '{gold} ゴールドを持って{town}の桟橋へ行き、「ごめん」をタップ。',
   },
   ko: {
     'tap.rescue.fire': '겨누고 발사를 탭하세요. 저 통들은 괜찮대요.',
@@ -206,7 +206,7 @@ export default defineLines('tap', {
     'tap.start.fell': '나무를 눌러 베세요.',
     'tap.yard.put': '옅은 칸을 누르세요.',
     'tap.harpooners.gift': '새 장비: 작살. 작살을 눌러 배를 걸고 끌어오세요',
-    'tap.town-step.sorry': '{gold} 골드를 들고 {town}의 부두로 가서 ‘사과하기’를 누르세요.',
+    'tap.town-step.sorry': '{gold} 골드를 가지고 {town} 부두로 가서 사과를 탭하세요.',
   },
   de: {
     'tap.rescue.fire': 'Zielen, dann auf Feuer tippen. Die Fässer da nehmen es nicht übel.',
@@ -235,7 +235,7 @@ export default defineLines('tap', {
     'tap.start.fell': 'Tippe auf einen Baum, um ihn zu fällen.',
     'tap.yard.put': 'Tippe auf ein helles Feld.',
     'tap.harpooners.gift': 'Neu: Harpune. Tippe auf Harpune, um ein Schiff festzuhaken und heranzuziehen',
-    'tap.town-step.sorry': 'Bring {gold} Gold zum Steg von {town} und tippe auf Entschuldigen.',
+    'tap.town-step.sorry': 'Bring {gold} Gold zum Steg von {town} und tippe auf Verzeih.',
   },
   tr: {
     'tap.rescue.fire': 'Nişan al, Ateş’e dokun. O fıçılar alınmaz.',
@@ -264,6 +264,6 @@ export default defineLines('tap', {
     'tap.start.fell': 'Kesmek için bir ağaca dokun.',
     'tap.yard.put': 'Soluk bir kareye dokun.',
     'tap.harpooners.gift': 'Yeni: Zıpkın. Zıpkın düğmesine dokun, bir gemiyi yakala ve çek',
-    'tap.town-step.sorry': '{gold} altınla {town} iskelesine git ve Özür dile’ye dokun.',
+    'tap.town-step.sorry': '{town} iskelesine {gold} altınla git ve Özür’e dokun.',
   },
 });
