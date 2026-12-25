@@ -555,3 +555,6 @@
 /* (Slice 01b) The keys' line wraps in the room left of the build bar (index.ts fitKeys), never over it. */
 .lc-lights .lc-keys { flex-wrap: wrap; row-gap: 4px; white-space: normal; }
 .lc-lights .lc-keys .lc-key { white-space: nowrap; }
+
+/* (Home 31) A refusal's line: over every card and menu, at the cards' own type, and up long enough to be read. */
+.lc-lights .lc-puff { z-index: 70; padding: 5px 11px 6px; font-size: 13.5px; font-weight: 600; box-shadow: 1.5px 2.5px 0 var(--lc-shadow); max-width: min(340px, calc(100vw - 28px)); white-space: normal; width: max-content; animation-duration: 3s; }
