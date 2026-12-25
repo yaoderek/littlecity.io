@@ -18,14 +18,14 @@ export const MISSILE = {
   price: 2500,
   ready: 90,
   /** Columns from the blast an ordinary ship or a gun is beaten within; a boss's share of health; how far ships are shoved, and how far they go. */
-  sinks: 13,
+  sinks: 22,
   bite: 0.25,
-  pushes: 30,
+  pushes: 48,
   shove: 5,
   /** The nuke's wave as it is drawn (src/life/mischief/nuke-timing.ts): how far, in how long. */
-  wave: { far: 26, time: 0.85 },
+  wave: { far: 47, time: 1.14 },
   /** A town whose middle is this near the blast is hit by it (columns). */
-  town: 21,
+  town: 30,
 } as const;
 
 /** What is never beaten in one: the monsters and the great fights. */
@@ -58,6 +58,8 @@ export interface Missile {
   blast(p: { x: number; y: number; z: number }): void;
   /** The flight is over (the view is home): she may come up. */
   home(): void;
+  /** How many she has flown. */
+  readonly flown: number;
   /** Ships beaten by the last blast. */
   readonly sunk: number;
   /** (A prepared scene) One aboard now. */
@@ -170,6 +172,9 @@ export default defineRules<MissileBag, Missile>({
       home() {
         flying = false;
         safe = null;
+      },
+      get flown() {
+        return bag.flown;
       },
       get sunk() {
         return sunk;
