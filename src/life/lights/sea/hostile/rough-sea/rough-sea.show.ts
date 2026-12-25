@@ -27,13 +27,16 @@ import { boltLight, FLASH_AMOUNT, FLASH_SECONDS, THUNDER } from '@/life/lights/o
 import { boltMesh } from '@/life/lights/opening/sea-art';
 import { splash } from '@/life/lights/sea/life/splash';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
+import { soundAt } from '@/life/lights/sound/hooks';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
 import { appView } from '@/life/lights/view';
 import { fly, place } from '@/life/motion/pose';
 import type { WeatherSignal } from '@/life/season';
 import { cached } from '@/parts/lights/art';
+import { setGloom } from '@/render/gloom';
 import { tellWild } from '../wild';
+import { CloudBank } from './bank';
 import { roughSeaOf, stagedStorm, type SeaSeen } from './acting';
 import { BOLT, boltHaloMesh, boltPose, skyBoltMesh } from './bolt';
 import lines from './rough-sea.lines';
@@ -44,6 +47,13 @@ import { STORM, type Strike } from './rough-sea.rules';
 export const SKY = { rough: { cloud: 0.75, rain: 0, gust: 0.55 }, storm: { cloud: 1, rain: 1, gust: 1 }, ease: 2.5 } as const;
 /** Rough water said again only after this many seconds; spray over her bow at least this rough. */
 export const SAID = { rough: 90, spray: 0.3, life: 4.5 } as const;
+
+/**
+ * (Slice 08) The light under a storm: how far it goes down with the sky in sight, and from high over her; seconds it takes to
+ * come and to lift; how much of it lightning gives back. Lightning out over the sea, that strikes nothing: seconds between, columns off.
+ */
+export const DARK = { sky: 0.92, high: 0.5, comes: 1.6, lifts: 3, flash: 0.72 } as const;
+export const FAR = { every: 9, spread: 7, off: 34 } as const;
 
 const KEPT = { dirX: 1, dirZ: 0 };
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -71,6 +81,12 @@ interface State {
   /** The weather leaned on now (eased): cloud, rain, wind. */
   sky: { cloud: number; rain: number; gust: number };
   heard: WeakSet<Strike>;
+  /** How dark it is now; how much of the sky is in sight; its bank of cloud; the last bolt far off, and when the next falls. */
+  dark: number;
+  seen: number;
+  bank: CloudBank;
+  far: Strike | null;
+  farIn: number;
   struck: WeakSet<Strike>;
   stormSaid: number;
   inStorm: boolean;
@@ -121,6 +137,11 @@ export default defineSystem<State>({
     sheets: noSheets(),
     sky: { cloud: 0, rain: 0, gust: 0 },
     heard: new WeakSet(),
+    dark: 0,
+    seen: 0,
+    bank: new CloudBank(),
+    far: null,
+    farIn: 5,
     struck: new WeakSet(),
     stormSaid: 0,
     inStorm: false,
@@ -169,12 +190,31 @@ export default defineSystem<State>({
     st.sky.cloud += (want.cloud - st.sky.cloud) * ease;
     st.sky.rain += (want.rain - st.sky.rain) * ease;
     st.sky.gust += (want.gust - st.sky.gust) * ease;
-    let flash = 0;
-    for (const k of r.strikes) {
-      if (k.bolt === null) continue;
-      const u = r.played - k.bolt;
-      flash = Math.max(flash, boltLight(u) * FLASH_AMOUNT * (0.4 + 0.6 * stormHere), u > THUNDER.after && u < THUNDER.after + THUNDER.long ? THUNDER.amount * stormHere : 0);
+    // (Far bolts keep a storm a storm between its strikes; a film has its own.)
+    if (film || !storm || storm.phase !== 'raging' || !at) st.far = null;
+    else if ((st.farIn -= dt) <= 0) {
+      st.farIn = FAR.every + FAR.spread * ((storm.t * 0.618) % 1);
+      const a = storm.t * 2.4, z = at.z + Math.cos(a) * FAR.off, x = at.x + Math.sin(a) * FAR.off;
+      st.far = { n: Math.floor(storm.t), key: '', kind: 'dinghy', helm: false, x, z, at: r.played, bolt: r.played };
+      soundAt(st.stage, 'thunder-far', { x, z }, { wait: 0.8, gain: 0.7 });
     }
+    const strikes = st.far ? [...r.strikes, st.far] : r.strikes;
+    let flash = (film?.light ?? 0) * FLASH_AMOUNT, lit = film?.light ?? 0;
+    for (const k of strikes) {
+      if (k.bolt === null) continue;
+      const u = r.played - k.bolt, weak = k === st.far ? 0.45 : 1;
+      lit = Math.max(lit, boltLight(u) * weak * 0.7);
+      flash = Math.max(flash, boltLight(u) * weak * FLASH_AMOUNT * (0.4 + 0.6 * stormHere), u > THUNDER.after && u < THUNDER.after + THUNDER.long ? THUNDER.amount * stormHere : 0);
+    }
+    // ── (Slice 08) the light, and the cloud over her ──
+    const eyeNow = appView()?.getEyeCamera?.() as { pitch?: number } | null | undefined;
+    st.seen = eyeNow ? Math.min(1, Math.max(0, ((eyeNow.pitch ?? -90) + 34) / 20)) : 0;
+    const sky = st.seen * st.seen * (3 - 2 * st.seen), wantDark = storm ? stormHere * (DARK.high + (DARK.sky - DARK.high) * sky) : 0;
+    st.dark += (wantDark - st.dark) * Math.min(1, dt / (wantDark > st.dark ? DARK.comes : DARK.lifts) * 2);
+    if (st.dark < 0.004) st.dark = 0;
+    setGloom(st.dark * (1 - DARK.flash * lit), 'storm', true);
+    const blows = st.sheets.told;
+    if (at) st.bank.step(st.stage, at.x, at.z, st.dark > 0 && storm ? stormHere : st.dark, sky, blows.dirX, blows.dirZ, st.t);
     const w = (signals as { weather?: WeatherSignal }).weather;
     // (Sea 41) The storm's rain falls in sheets, wherever the view is; the season's own gives way to it inside.
     // (The wind is asked once, as a storm begins: it is kept.)
@@ -206,16 +246,20 @@ export default defineSystem<State>({
       b.core.setMatrix(HIDDEN);
       b.glow.setMatrix(HIDDEN);
     });
-    for (const k of r.strikes) {
+    for (const k of strikes) {
       const here = k.bolt === null ? shipNow(st, r, k) : { x: k.x, z: k.z };
       if (!here) continue;
       const top = SEA_Y + mastOf(k.kind);
       if (k.bolt === null) {
         tell = { x: here.x, z: here.z, y: top, k: Math.min(1, (r.played - k.at) / STORM.tell) };
+        if (k.helm && !film && !st.heard.has(k)) {
+          st.heard.add(k);
+          sayAtSea({ ui: 'rough-sea-tell', text: lines.line('rough-sea.tell'), x: here.x, y: top, z: here.z, life: STORM.tell }, st.stage);
+        }
         continue;
       }
       const u = r.played - k.bolt;
-      if (!st.struck.has(k) && !film) {
+      if (!st.struck.has(k) && !film && k !== st.far) {
         st.struck.add(k);
         hitAt(st.fx, st.stage, here.x, SEA_Y + 0.7, here.z, { ship: true });
         sayAtSea({ ui: 'rough-sea-struck', text: lines.line(k.helm ? 'rough-sea.struck' : 'rough-sea.struck-fleet'), x: here.x, y: top, z: here.z, life: 3 }, st.stage);
@@ -280,6 +324,8 @@ export default defineSystem<State>({
     }
     st.fx?.release();
     st.untodo?.();
+    setGloom(0, 'storm');
+    st.bank.release();
     tellWild('rough', []);
     clearSheets(st.sheets);
   },

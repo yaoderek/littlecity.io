@@ -12,6 +12,8 @@ export interface Staged {
   /** The way the storm's wind blows (a unit way), and the film's step. */
   wind: { dirX: number; dirZ: number };
   dt: number;
+  /** A great flash over all of it (0 to 1). */
+  light: number;
 }
 
 const staged = new WeakMap<LifeStage, Staged>();

@@ -50,7 +50,7 @@ const leafMesh = (hue: string): MeshData =>
     return b.build();
   });
 /** A drop, or a bubble: round, pale. */
-const dropMesh = (): MeshData =>
+export const dropMesh = (): MeshData =>
   cached('film-drop', () => {
     const b = new MeshBuilder({ ink: 'film-drop' });
     b.setPattern(airborne(PATTERN.none)).setInk('drop').setColor('#dcecf7');

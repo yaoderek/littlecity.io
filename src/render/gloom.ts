@@ -18,17 +18,28 @@ const DARK = {
   glow: 0.92,
 };
 
-let told = 0;
-/** (Fighting 30) Each who brings it, how far: the darkest of them holds. */
-const by = new Map<string, number>();
+/** (Slice 08) A storm's: the same dark, blue-grey, no plum in it; and its cloud (lit, shaded, its rim). */
+const SLATE = { tint: [0.37, 0.43, 0.53] as Rgb, shade: [0.2, 0.24, 0.33] as Rgb, lift: [0.025, 0.035, 0.05] as Rgb, ink: [0.05, 0.065, 0.1] as Rgb, sat: 0.72, cast: 0 };
+export const SLATE_CLOUD = { lit: [0.5, 0.56, 0.65] as Rgb, shade: [0.33, 0.38, 0.47] as Rgb, rim: [0.55, 0.6, 0.68] as Rgb };
 
-/** How far the light is down: 0 the day as it is, to 1. `who` brings it. */
-export function setGloom(k: number, who = 'harpooners'): void {
-  if (k > 0) by.set(who, Math.min(1, k));
+let told = 0, slate = 0;
+/** (Fighting 30) Each who brings it, how far: the darkest of them holds. */
+const by = new Map<string, { k: number; slate: boolean }>();
+
+/** How far the light is down: 0 the day as it is, to 1. `who` brings it; `storm`: slate blue-grey, as under a storm. */
+export function setGloom(k: number, who = 'harpooners', storm = false): void {
+  if (k > 0) by.set(who, { k: Math.min(1, k), slate: storm });
   else by.delete(who);
   told = 0;
-  for (const v of by.values()) told = Math.max(told, v);
+  let blue = 0;
+  for (const v of by.values()) {
+    told = Math.max(told, v.k);
+    if (v.slate) blue = Math.max(blue, v.k);
+  }
+  slate = told > 0 ? blue / told : 0;
 }
+/** How much of the dark is a storm's (0 to 1). */
+export const slateOf = (): number => slate;
 export const gloom = (): number => told;
 
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
@@ -36,18 +47,19 @@ const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 const down = (a: Rgb, b: Rgb, k: number): Rgb => [0, 1, 2].map((i) => lerp(a[i]!, Math.min(a[i]! * 0.88, b[i]!), k)) as Rgb;
 
 /** The grade with the light gone down by `k`. The same object back when none is. */
-export function gloomGrade(g: Grade, k: number): Grade {
+export function gloomGrade(g: Grade, k: number, storm = slate): Grade {
   if (k <= 0) return g;
+  const to = (a: Rgb, b: Rgb): Rgb => [0, 1, 2].map((i) => lerp(a[i]!, b[i]!, storm)) as Rgb, lift = to(DARK.lift, SLATE.lift), ink = to(DARK.ink, SLATE.ink);
   return {
     ...g,
-    tint: down(g.tint, DARK.tint, k),
-    shade: down(g.shade, DARK.shade, k),
+    tint: down(g.tint, to(DARK.tint, SLATE.tint), k),
+    shade: down(g.shade, to(DARK.shade, SLATE.shade), k),
     contrast: Math.max(g.contrast, lerp(g.contrast, DARK.contrast, k)),
     sea: lerp(g.sea, Math.min(g.sea, DARK.sea), k),
-    lift: [0, 1, 2].map((i) => lerp(g.lift[i]!, DARK.lift[i]!, k)) as Rgb,
-    ink: [0, 1, 2].map((i) => lerp(g.ink[i]!, Math.min(g.ink[i]!, DARK.ink[i]!), k)) as Rgb,
-    sat: lerp(g.sat, DARK.sat, k),
-    cast: lerp(g.cast, Math.min(g.cast, DARK.cast), k),
+    lift: [0, 1, 2].map((i) => lerp(g.lift[i]!, lift[i]!, k)) as Rgb,
+    ink: [0, 1, 2].map((i) => lerp(g.ink[i]!, Math.min(g.ink[i]!, ink[i]!), k)) as Rgb,
+    sat: lerp(g.sat, lerp(DARK.sat, SLATE.sat, storm), k),
+    cast: lerp(g.cast, Math.min(g.cast, lerp(DARK.cast, SLATE.cast, storm)), k),
     glow: Math.max(g.glow, DARK.glow * k),
   };
 }
