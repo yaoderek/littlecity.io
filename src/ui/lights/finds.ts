@@ -408,7 +408,7 @@ export function createFindsUi(o: {
     for (const n of pinNodes.values()) n.remove();
     pinNodes.clear();
     for (const m of marks) {
-      const b = el('button', { class: `lc-find-pin lc-find-pin-${m.kind}`, attrs: { type: 'button', 'data-find': m.id, 'aria-label': findName(byId(m.id)!, m.kind === 'beacon-lit', e) } });
+      const b = el('button', { class: `lc-find-pin lc-find-pin-${m.kind}`, attrs: { type: 'button', 'data-find': m.id, 'aria-label': findName(byId(m.id)!, m.kind === 'beacon-lit' || (!!byId(m.id)!.what && rules.status(m.id).done), e) } });
       b.innerHTML = pinSvg(m.kind);
       b.addEventListener('click', () => api.open(m.id));
       pins.append(b);
@@ -559,7 +559,7 @@ export function createFindsUi(o: {
       const all = lightMarks(e, (id) => found.some((f) => f.id === id));
       const marked = new Set(all.map((m) => m.id));
       const more = all.filter((m) => byId(m.id) && !found.some((f) => f.id === m.id));
-      const list2 = [...found, ...more.map((m) => ({ id: m.id, x: m.x, z: m.z, kind: m.lit ? ('beacon-lit' as const) : ('beacon' as const) }))].map((m) => ({ ...m, name: marked.has(m.id) ? '' : findName(byId(m.id)!, m.kind === 'beacon-lit', e), done: rules.status(m.id).done }));
+      const list2 = [...found, ...more.map((m) => ({ id: m.id, x: m.x, z: m.z, kind: m.lit ? ('beacon-lit' as const) : ('beacon' as const) }))].map((m) => ({ ...m, name: marked.has(m.id) ? '' : findName(byId(m.id)!, m.kind === 'beacon-lit' || (!!byId(m.id)!.what && rules.status(m.id).done), e), done: rules.status(m.id).done }));
       return { key: list2.map((m) => `${m.id}:${m.kind}:${m.done ? 1 : 0}:${m.name ? 1 : 0}`).join('|'), list: list2 };
     },
     open(id) {
