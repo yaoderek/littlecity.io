@@ -9,11 +9,15 @@
 // Empire only, as all of the rule is.
 
 import { slice } from '@/core/slices';
-import type { CellKey } from '@/core/grid';
+import { above, below, CELL_H, DIR4, edgeOf, keyX, keyY, keyZ, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import type { EdgeKind, FloorKind } from '@/core/kinds';
+import { multiply, rotationY, translation } from '@/core/mat4';
+import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { PALETTE } from '@/style/palette';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, StructureId } from '@/resolve/plan';
 import { dressingParts, socketOf } from '@/resolve/parts';
-import { goneWith, ruinedStructures } from '@/resolve/ruins';
-import { footingCounts } from '@/world/stands';
+import { damagedCells, goneWith, ruinedStructures } from '@/resolve/ruins';
+import { footingCounts, isDown, lostEdge, lostFloor } from '@/world/stands';
 import { ruinStage } from '@/world/damage';
 import type { SystemContext, Town } from '../api';
 import { dropsOf, type StandSpec, type Stood } from './drops';
@@ -27,6 +31,25 @@ const THINGS: ReadonlySet<string> = new Set(['weathervane', 'bell', 'mill-cap', 
 const ENDS: ReadonlySet<string> = new Set(['smoke', 'window-light', 'lighthouse-beam', 'beam-glow', 'water-jet', 'insect', 'leaf']);
 const BIG: ReadonlySet<string> = new Set(['mill-cap', 'windmill-sails', 'water-wheel', 'port-crane', 'barracks', 'work-yard', 'statue', 'street-tree', 'maypole']);
 
+const slabs = new Map<string, MeshData>();
+/** A square of paving or turf, or a length of fence or low wall, as it comes down: one mesh of each, shared. */
+function slab(kind: FloorKind | EdgeKind): MeshData {
+  let m = slabs.get(kind);
+  if (m) return m;
+  const b = new MeshBuilder({ ink: `fallen-${kind}` });
+  if (kind === 'fence') {
+    b.setColor(PALETTE.wood);
+    for (const x of [-0.42, 0, 0.42]) b.box([x - 0.04, 0, -0.04], [x + 0.04, 0.5, 0.04]);
+    for (const y of [0.2, 0.38]) b.box([-0.5, y, -0.025], [0.5, y + 0.06, 0.025]);
+  } else if (kind === 'wall') b.setColor(PALETTE.stone).box([-0.5, 0, -0.09], [0.5, 0.45, 0.09]);
+  else if (kind === 'garden' || kind === 'field') {
+    b.setColor(PALETTE.dirt).box([-0.42, -0.1, -0.42], [0.42, -0.02, 0.42]);
+    b.setInk('turf').setColor(PALETTE.grass).box([-0.42, -0.02, -0.42], [0.42, 0.03, 0.42]);
+  } else b.setColor(kind === 'path' ? PALETTE.path : PALETTE.plaza).setPattern(PATTERN.paving).box([-0.45, -0.06, -0.45], [0.45, 0.03, 0.45]);
+  slabs.set(kind, (m = b.build()));
+  return m;
+}
+
 /** Milliseconds a frame spent taking them off their walls. */
 const TAKE_MS = 1.5;
 
@@ -36,6 +59,7 @@ export class Fittings {
   private dressing: DressingPlan | null = null;
   private dressed: ShapePlan | null = null;
   private ruined: ReadonlySet<StructureId> | null = null;
+  private down: ReadonlySet<CellKey> = new Set();
   /** Swinging from one end: they fall when that goes too. */
   private lines: Line[] = [];
   private readonly waiting: (() => void)[] = [];
@@ -54,14 +78,37 @@ export class Fittings {
     if (!footingCounts()) return;
     const shape = next.shape, now = ruinedStructures(shape), was = this.ruined;
     this.ruined = now;
+    const w = shape.world, down = new Set(damagedCells(w).filter((c) => isDown(w, c))), before = this.down;
+    this.down = down;
     if (was && this.dressing && this.dressed) {
       const fresh = new Set<StructureId>();
       for (const s of now) if (!was.has(s)) fresh.add(s);
-      if (fresh.size > 0) this.take(shape, this.dressing, this.dressed, fresh);
+      const fell = [...down].filter((c) => !before.has(c));
+      this.floors(shape, fell);
+      if (fresh.size > 0 || fell.some((c) => lostFloor(w, above(c)))) this.take(shape, this.dressing, this.dressed, fresh);
     }
     if (next.dressing) {
       this.dressing = next.dressing;
       this.dressed = shape;
+    }
+  }
+
+  /** The paving, the turf and the railings that lay on these blocks: a slab or a length of each comes down. */
+  private floors(shape: ShapePlan, fell: readonly CellKey[]): void {
+    const w = shape.world, drops = dropsOf(this.ctx.stage), done = new Set<number>();
+    for (const c of fell) {
+      const up = above(c);
+      if (up === NO_CELL) continue;
+      const x = keyX(up) + 0.5, y = keyY(up) * CELL_H, z = keyZ(up) + 0.5, floor = w.floors.get(up);
+      if (floor && lostFloor(w, up)) this.waiting.push(() => void drops.fall({ mesh: () => slab(floor), at: translation(x, y, z), on: [c], small: true }));
+      for (let d = 0; d < 4; d++) {
+        const e = edgeOf(up, d as Dir4), kind = e === NO_CELL ? undefined : w.edges.get(e);
+        if (!kind || done.has(e) || !lostEdge(w, shape.terrain, e)) continue;
+        done.add(e);
+        const [dx, dz] = DIR4[d]!;
+        const m = multiply(translation(x + dx / 2, y, z + dz / 2), rotationY(dx !== 0 ? Math.PI / 2 : 0));
+        this.waiting.push(() => void drops.fall({ mesh: () => slab(kind), at: m, on: [c], small: true }));
+      }
     }
   }
 
@@ -77,12 +124,12 @@ export class Fittings {
       drops.fall({ mesh: l.spec.mesh, at, on: cellsOf(l.holds), cloth: true, small: true });
       return false;
     });
-    const cells = [...fresh].flatMap((id) => [...(shape.structures.get(id)?.cells ?? [])]);
+    const cells = [...[...fresh].flatMap((id) => [...(shape.structures.get(id)?.cells ?? [])]), ...this.down];
     const ended = new Set<Prop | Actor>();
     const falls: { item: Prop | Actor; line?: { holds: StructureId | undefined; end: 0 | 1 } }[] = [];
     for (const part of dressingParts(dressing, dressed)) {
       if (!cells.some((c) => part.shape.structureAt.has(c))) continue;
-      const { gone, anchorGone, socketGone } = goneWith(part.shape, part.dressing, fresh);
+      const { gone, anchorGone, socketGone } = goneWith(part.shape, part.dressing, fresh, shape.world);
       const holder = (id: string): StructureId | undefined => (socketOf(part.shape, id) ?? part.dressing.sockets.find((s) => s.id === id))?.structure;
       const line = (at: Anchor): { holds: StructureId | undefined; end: 0 | 1 } | undefined => {
         if (!('from' in at)) return undefined;
@@ -132,6 +179,8 @@ export class Fittings {
       ...(!at ? [] : 'cell' in at ? [shape.structureAt.get(at.cell)] : 'socket' in at ? [by(at.socket)] : [by(at.from), by(at.to)]),
     ].find((id) => id !== undefined && fresh.has(id));
     // (Hung on something that hung on it: any of the fallen will do.)
-    return cellsOf(mine ?? fresh.values().next().value);
+    if (mine !== undefined) return cellsOf(mine);
+    if (at && 'cell' in at && lostFloor(shape.world, at.cell)) return [below(at.cell)];
+    return cellsOf(fresh.values().next().value);
   }
 }

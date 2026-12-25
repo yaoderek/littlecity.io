@@ -7,7 +7,7 @@ import { ALL_KINDS, EMPIRE_KINDS } from '@/core/kinds';
 import { hashCombine, hashString } from '@/core/rand';
 import { ruinCause, ruinStage } from '@/world/damage';
 import { rubbleColumns, shaftFall } from '@/world/rubble';
-import { fellTo, fellWhole, isDown, liesOn, WHOLE_REACH } from '@/world/stands';
+import { fellTo, fellWhole, footingCounts, isDown, liesOn, lostEdge, lostFloor, WHOLE_REACH } from '@/world/stands';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, Structure, Support } from '../plan';
 import { structureStyle } from '../structures';
 
@@ -193,6 +193,11 @@ export function hashStructure(s: Structure, plan: ShapePlan, ignoreRuin = false)
       if (to < 0) continue;
       h = mix(mix(h, 0x39f1), to);
       for (let y = to; y < keyY(c); y++) h = mix(h, isDown(world, key(keyX(c), y, keyZ(c))) ? 1 : 0);
+    }
+    // What lay or stood on a block that is down has gone with it.
+    if (footingCounts()) {
+      for (const c of s.cells) if (floorAt.get(c) === s.id && lostFloor(world, c)) h = mix(mix(h, 0x39f2), c);
+      for (const e of s.edges) if (lostEdge(world, terrain, e)) h = mix(mix(h, 0x39f3), e);
     }
     if (fellWhole(s, world, terrain)) {
       const c = s.cells[0]!;

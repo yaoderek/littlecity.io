@@ -6,7 +6,7 @@
 // ruin of stage 3) it holds on only if it is solid itself and has a solid block beside it that still stands on
 // its own; else it comes down too, to the first thing below that is standing (`footOf`).
 
-import { above, below, CELL_H, columnIndex, inColumnBounds, key, keyY, MAP_DEFAULT, neighbor, NO_CELL, SEA_Y, SIZE_X, SIZE_Y, type CellKey, type Dir4 } from '@/core/grid';
+import { above, below, CELL_H, columnIndex, edgeCells, inColumnBounds, key, keyY, MAP_DEFAULT, neighbor, NO_CELL, SEA_Y, SIZE_X, SIZE_Y, type CellKey, type Dir4, type EdgeKey } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
 import { packRuin, ruinStage } from './damage';
 import { insideTerrain, isSolid } from './world';
@@ -16,6 +16,25 @@ export const isDown = (w: World, c: CellKey): boolean => ruinStage(w.blocks.get(
 
 /** The rule is the Empire's: a Free town's ruins lie as they always have (its drawings are kept to the last bit). */
 export const footingCounts = (): boolean => SIZE_X > MAP_DEFAULT;
+
+/** The paving, path or garden in this cell has lost the block it lay on (the Empire's rule). */
+export const lostFloor = (w: World, c: CellKey): boolean => {
+  if (!footingCounts() || w.blocks.has(c)) return false;
+  const u = below(c);
+  return u !== NO_CELL && isDown(w, u);
+};
+/** The fence or low wall on this edge has: one of the two blocks it stood between is down, and the other does not hold it. */
+export function lostEdge(w: World, t: Terrain, e: EdgeKey): boolean {
+  if (!footingCounts()) return false;
+  let any = false;
+  for (const c of edgeCells(e)) {
+    const u = c === NO_CELL ? NO_CELL : below(c);
+    if (u === NO_CELL) continue;
+    if (isDown(w, u)) any = true;
+    else if (w.blocks.has(u) || insideTerrain(t, u)) return false;
+  }
+  return any;
+}
 
 type Down = (c: CellKey) => boolean;
 const downIn = (w: World): Down => (c) => isDown(w, c);

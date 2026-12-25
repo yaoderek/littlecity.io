@@ -27,9 +27,9 @@
 import { AIRBORNE } from '@/gen/airborne';
 import { SETTLING } from '@/world/damage';
 import { RUBBLE_REACH, shaftFall } from '@/world/rubble';
-import { fellWhole } from '@/world/stands';
+import { fellWhole, footingCounts, lostEdge, lostFloor } from '@/world/stands';
 import { flagFrame } from '@/gen/flag/flag.gen';
-import { CELL_H, columnIndex, DIR4, SEA_Y, inColumnBounds, keyX, keyY, keyZ, type Dir4 } from '@/core/grid';
+import { CELL_H, columnIndex, DIR4, SEA_Y, inColumnBounds, key, keyX, keyY, keyZ, type Dir4 } from '@/core/grid';
 import { hash, hashCombine, rand } from '@/core/rand';
 import { styleVersion } from '@/core/style';
 import { oneStep, type GenOutput, type GeneratorRegistry } from '@/gen/api';
@@ -1113,6 +1113,48 @@ function meshFloats(m: MeshData): number {
   return n;
 }
 
+/** (Fighting 39) What a floor or a run of railings has lost with the blocks under it: tests of a point of its drawing. */
+function lostOf(s: Structure, plan: ShapePlan): ((x: number, y: number, z: number) => boolean) | null {
+  if (!footingCounts()) return null;
+  const cells = s.edges.length > 0 ? [] : s.cells.filter((c) => plan.floorAt.get(c) === s.id && lostFloor(plan.world, c));
+  const edges = s.edges.filter((e) => lostEdge(plan.world, plan.terrain, e));
+  if (cells.length === 0 && edges.length === 0) return null;
+  const at = new Set(cells), rail = new Set(edges);
+  return (x, y, z) => {
+    const l = Math.floor((y + 0.3) / CELL_H), cx = Math.floor(x), cz = Math.floor(z);
+    // (A bush is taller than a level: what stands in the cell goes with it.)
+    if (at.size > 0) for (let k = l; k >= Math.max(0, l - 2); k--) if (inColumnBounds(cx, cz) && at.has(key(cx, k, cz))) return true;
+    if (rail.size > 0 && l >= 0) {
+      const ex = Math.round(x) - 1, ez = Math.round(z) - 1;
+      if (Math.abs(x - ex - 1) < 0.3 && inColumnBounds(ex, cz) && rail.has(key(ex, l, cz) * 2)) return true;
+      if (Math.abs(z - ez - 1) < 0.3 && inColumnBounds(cx, ez) && rail.has(key(cx, l, ez) * 2 + 1)) return true;
+    }
+    return false;
+  };
+}
+/** Its drawing without that: cut along the squares. */
+function withoutLost(out: GenOutput, s: Structure, plan: ShapePlan): GenOutput {
+  const lost = out.mesh.position.length === 0 ? null : lostOf(s, plan);
+  if (!lost) return out;
+  const soup = new Soup();
+  for (const whole of polysOfMesh(out.mesh)) {
+    let parts: Poly[] = [whole];
+    const b = bounds(whole);
+    for (const a of [0, 2] as const) {
+      for (let g = Math.floor(b[a]!) + 1; g < b[a + 3]! - 1e-4; g++) {
+        if (g <= b[a]! + 1e-4) continue;
+        const nx = a === 0 ? 1 : 0, nz = 1 - nx;
+        parts = parts.flatMap((p) => [clip(p, nx, 0, nz, -g), clip(p, -nx, 0, -nz, g)].filter((q): q is Poly => q !== null));
+      }
+    }
+    for (const p of parts) {
+      const c = centroid(p);
+      if (!lost(c[0], c[1], c[2])) soup.add(p);
+    }
+  }
+  return { mesh: soup.empty ? mergeMeshes([]) : soup.build(), anchors: out.anchors };
+}
+
 /** Wraps a generator registry so every structure is drawn with its damage. */
 export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact: GeneratorRegistry; peek: (sid: number) => { hash: number; out: GenOutput; sound: GenOutput } | null } {
   // A damaged structure's sound drawing, kept while only its ruin changes (a char or mend step).
@@ -1125,7 +1167,7 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
   const build: GeneratorRegistry['build'] = (s, plan, parts) => {
     if (!s.cells.some((c) => plan.world.blocks.get(c)?.ruin)) {
       drop(s.id);
-      return reg.build(s, plan, parts);
+      return withoutLost(reg.build(s, plan, parts), s, plan);
     }
     const key = hashStructure(s, plan, true);
     const style = styleVersion();
@@ -1136,7 +1178,7 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
       const intact = reg.build(s, plan, parts);
       e = { key, style, parts, intact, floats: meshFloats(intact.mesh), hash: 0, out: intact };
     }
-    e.out = damageOutput(e.intact, s, plan);
+    e.out = withoutLost(damageOutput(e.intact, s, plan), s, plan);
     e.hash = s.hash;
     drop(s.id);
     cache.set(s.id, e);
@@ -1150,7 +1192,7 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
     build,
     // (Platform 16) A sound piece in its kind's steps; a damaged one (its sound drawing cached) in one.
     steps: (s, plan, parts) => {
-      if (s.cells.some((c) => plan.world.blocks.get(c)?.ruin)) return oneStep(() => build(s, plan, parts));
+      if (s.cells.some((c) => plan.world.blocks.get(c)?.ruin) || lostOf(s, plan)) return oneStep(() => build(s, plan, parts));
       drop(s.id);
       return reg.steps(s, plan, parts);
     },
