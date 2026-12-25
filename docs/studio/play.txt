@@ -1,6 +1,6 @@
 # The whole game
-! start | A brand-new game from the start | NEW opening film, now with sound. Mend the boat and go straight to sea.
-opening-film | NEW: just the opening film | Click once first or the browser keeps it silent. The lighthouse, the thing in the water, the storm.
+! start | A brand-new game from the start | NEW opening: one unbroken film with words. Click once early for sound.
+opening-film | NEW: just the opening film, now one unbroken move | Click once first or the browser keeps it silent. 47 seconds, from the lantern to the beach.
 first-launch | NEW: take the boat the second it's mended | The pointing hand is on it. Click any time, even mid-repair.
 set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
