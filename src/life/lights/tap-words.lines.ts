@@ -6,6 +6,7 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('tap', {
   en: {
+    'tap.rescue.fire': "Aim and tap Fire. Those barrels won't mind.",
     'tap.firstboat.sail': 'Push the stick to sail',
     'tap.missile.aboard': 'Missile aboard',
     'tap.missile.keys': 'Left thumb: steer · tap: boom',
@@ -34,6 +35,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Bring {gold} gold to {town}’s pier and tap Say sorry.',
   },
   zh: {
+    'tap.rescue.fire': '瞄准，点开火。那几个木桶不会介意的。',
     'tap.firstboat.sail': '推动摇杆航行',
     'tap.missile.aboard': '导弹已就位',
     'tap.missile.keys': '左拇指转向 · 轻触引爆',
@@ -62,6 +64,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '带 {gold} 金币到{town}的码头，点“道歉”。',
   },
   es: {
+    'tap.rescue.fire': 'Apunta y toca Fuego. A esos barriles no les importa.',
     'tap.firstboat.sail': 'Mueve la palanca para navegar',
     'tap.missile.aboard': 'Misil a bordo',
     'tap.missile.keys': 'Pulgar izquierdo: girar · toca: ¡bum!',
@@ -90,6 +93,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Lleva {gold} de oro al muelle de {town} y toca Pedir perdón.',
   },
   fr: {
+    'tap.rescue.fire': 'Visez, puis touchez Feu. Ces tonneaux ne vous en voudront pas.',
     'tap.firstboat.sail': 'Pousse le stick pour naviguer',
     'tap.missile.aboard': 'Missile à bord',
     'tap.missile.keys': 'Pouce gauche : diriger · touche : boum',
@@ -118,6 +122,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Apporte {gold} or au quai de {town} et touche S’excuser.',
   },
   pt: {
+    'tap.rescue.fire': 'Aponte e toque em Fogo. Aqueles barris não se importam.',
     'tap.firstboat.sail': 'Mova o direcional para navegar',
     'tap.missile.aboard': 'Míssil a bordo',
     'tap.missile.keys': 'Polegar esquerdo: virar · toque: bum',
@@ -146,6 +151,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Leve {gold} de ouro ao cais de {town} e toque em Pedir desculpa.',
   },
   ja: {
+    'tap.rescue.fire': 'ねらって「撃つ」をタップ。あの樽なら怒らないよ。',
     'tap.firstboat.sail': 'スティックを倒して進む',
     'tap.missile.aboard': 'ミサイル搭載',
     'tap.missile.keys': '左の親指：操縦・タップ：爆発',
@@ -174,6 +180,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '{gold}ゴールドを持って{town}の桟橋へ。「謝る」をタップ。',
   },
   ko: {
+    'tap.rescue.fire': '겨누고 발사를 탭하세요. 저 통들은 괜찮대요.',
     'tap.firstboat.sail': '스틱을 밀어 항해',
     'tap.missile.aboard': '미사일 탑재',
     'tap.missile.keys': '왼쪽 엄지: 조종 · 탭: 폭발',
@@ -202,6 +209,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '{gold} 골드를 들고 {town}의 부두로 가서 ‘사과하기’를 누르세요.',
   },
   de: {
+    'tap.rescue.fire': 'Zielen, dann auf Feuer tippen. Die Fässer da nehmen es nicht übel.',
     'tap.firstboat.sail': 'Schieb den Stick zum Segeln',
     'tap.missile.aboard': 'Rakete an Bord',
     'tap.missile.keys': 'Linker Daumen: lenken · tippen: Bumm',
@@ -230,6 +238,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Bring {gold} Gold zum Steg von {town} und tippe auf Entschuldigen.',
   },
   tr: {
+    'tap.rescue.fire': 'Nişan al, Ateş’e dokun. O fıçılar alınmaz.',
     'tap.firstboat.sail': 'Yelken için kolu it',
     'tap.missile.aboard': 'Füze hazır',
     'tap.missile.keys': 'Sol başparmak: yön ver · dokun: bum',
