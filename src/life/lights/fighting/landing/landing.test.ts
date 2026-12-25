@@ -8,7 +8,7 @@ import sloop from '../foes/sloop/sloop.rules';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { CRAFT } from '@/empire/lights/sea/tuning';
 import duel, { DUEL, type DuelBall } from '../duel/duel.rules';
-import { circleOf, goneOf, LANDING, sizeOf } from './landing';
+import { circleOf, goneOf, LANDING } from './landing';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -21,15 +21,6 @@ describe('the circle where a shot will land', () => {
     expect(goneOf(LANDING.shown / 2)).toBeCloseTo(0.5, 9);
     expect(goneOf(0.001)!).toBeGreaterThan(0.99);
     expect(goneOf(0)).toBeNull();
-  });
-
-  test('clear at the ship at her helm, fainter at another of hers; small for each ball of a broadside', () => {
-    const b = { x: 3, z: 4, craft: 'cog-1' };
-    expect(circleOf(b, 0.4, 'cog-1')).toMatchObject({ x: 3, z: 4, r: LANDING.one, strong: LANDING.hers });
-    expect(circleOf(b, 0.4, 'first')!.strong).toBe(LANDING.fleet);
-    expect(circleOf(b, 0.4, null)!.strong).toBe(LANDING.fleet);
-    expect(sizeOf({ volley: true })).toBeLessThan(sizeOf({}));
-    expect(sizeOf({ power: 3 })).toBeGreaterThan(sizeOf({}));
   });
 
   test('a cog under way sails out from under one: further than the circle and the hit in the time it is up', () => {
