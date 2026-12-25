@@ -672,13 +672,15 @@ export function startSea(host: SeaHost): Sea {
     const m = contentOf(empire, missileRules), s = m?.state(), eye = view.getEyeCamera();
     if (!m || !s || !eye || pilot.on) return false;
     if (!m.launch()) {
-      if (s.wait !== null) passing.say({ key: 'missile', text: missileLines.line('missile.wait', { n: Math.ceil(s.wait) }), life: 2 });
+      passing.say({ key: 'missile', text: s.wait !== null ? missileLines.line('missile.wait', { n: Math.ceil(s.wait) }) : missileLines.line('missile.none'), life: 3 });
       return false;
     }
     escapeThen = host.jobs.frame.escapeFirst;
     host.jobs.frame.escapeFirst = setOff;
     if (m.flown === 1) passing.say({ key: 'missile', text: missileLines.line('missile.keys'), life: 5 });
-    pilot.launch({ x: voyage.boat.x, z: voyage.boat.z, heading: voyage.boat.heading }, eye.yaw);
+    // (It goes where her crosshair points, not only where the view does.)
+    const { dir } = eyeRay(eye, ...aimPoint(), W(), H());
+    pilot.launch({ x: voyage.boat.x, z: voyage.boat.z, heading: voyage.boat.heading }, touch ? eye.yaw : (Math.atan2(-dir[0], -dir[2]) * 180) / Math.PI);
     return true;
   };
   const buyMissile = (): void => {
@@ -1029,6 +1031,11 @@ export function startSea(host: SeaHost): Sea {
     if (cur && !wordB.el.hidden && r.left + x >= wr.left - 8 && r.left + x <= wr.right + 8 && r.top + y >= wr.top - 8 && r.top + y <= wr.bottom + 12) {
       doOffer(cur);
       return;
+    }
+    // (The missile's own tag, under a finger or a freed mouse; the held mouse has no cursor to click it with: E, below.)
+    if (tubeEmpty() && !missileTag.hidden) {
+      const m = missileTag.getBoundingClientRect();
+      if (r.left + x >= m.left - 8 && r.left + x <= m.right + 8 && r.top + y >= m.top - 8 && r.top + y <= m.bottom + 8) return buyMissile();
     }
     for (const o of offers) {
       const box = ringBox(o, eye);
@@ -1619,6 +1626,11 @@ export function startSea(host: SeaHost): Sea {
   const mortarHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && (contentOf(empire, mortarRules)?.armed() ?? false);
   /** (Fighting 36) At the helm of the submersible: a click fires her missile. */
   const missileHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && voyage.craft.kind === 'submersible';
+  /** Her tube is empty and nothing is being made ready: another can be bought. */
+  const tubeEmpty = (): boolean => {
+    const m = missileHere() && !pilot.on ? contentOf(empire, missileRules)?.state() : null;
+    return !!m && !m.aboard && m.wait === null;
+  };
   const changeWeapon = (): void => void (weapon = weapon === 'mortar' ? 'guns' : 'mortar');
   // (Look 04) A phone's thumbs: Fire, the other weapon, and what is in reach (./touch).
   if (touch)
@@ -1662,7 +1674,7 @@ export function startSea(host: SeaHost): Sea {
   const special = mountSpecial(layer, empire, touch);
   /** (Sea 43) What she has from the Shop to use at the helm: a number key each (./shop/belt). */
   /** (Fighting 36) Her tube empty: another missile, for its price. */
-  const missileTag = actTag({ ui: 'sea-missile', how: 'click', act: buyMissile });
+  const missileTag = actTag({ ui: 'sea-missile', how: 'e', act: buyMissile });
   layer.appendChild(missileTag);
   let clearSky = false;
   let missileSaid = '', loadingWas = false;
@@ -1678,8 +1690,9 @@ export function startSea(host: SeaHost): Sea {
       }
     }
     const s = free && missileHere() ? (contentOf(empire, missileRules)?.state() ?? null) : null;
-    const empty = !!s && !s.aboard && s.wait === null;
-    hide(missileTag, !empty);
+    // Empty: another, for E (while nothing else in reach wants the E). Being made ready: how long yet.
+    const waits = s && !s.aboard ? s.wait : null, shown = !!s && !s.aboard && (waits !== null || touch || ringedNow() === null);
+    hide(missileTag, !shown);
     if (!s) return;
     if (s.aboard && missileSaid !== 'aboard' && !touch) {
       passing.say({ key: 'missile', text: missileLines.line(loadingWas ? 'missile.ready' : 'missile.aboard'), life: 4 });
@@ -1687,12 +1700,13 @@ export function startSea(host: SeaHost): Sea {
     }
     loadingWas = s.wait !== null;
     if (loadingWas) missileSaid = 'loading';
-    if (!empty) return;
-    const said = `${s.canPay}`;
+    if (!shown) return;
+    const said = waits !== null ? `${Math.ceil(waits)}` : `${s.canPay}`;
     if (missileTag.dataset.said !== said) {
       missileTag.dataset.said = said;
-      tagWords(missileTag, '', missileLines.line('missile.buy', { gold: num(MISSILE.price) }));
-      setHow(missileTag, 'click', s.canPay);
+      missileTag.classList.toggle('lc-missile-waits', waits !== null);
+      tagWords(missileTag, '', waits !== null ? missileLines.line('missile.wait', { n: Math.ceil(waits) }) : missileLines.line('missile.buy', { gold: num(MISSILE.price) }));
+      setHow(missileTag, 'e', waits !== null || s.canPay);
     }
     const [x, y] = seenOnScreen(view, [voyage.boat.x, SEA_Y + 2.7, voyage.boat.z]);
     missileTag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
@@ -1775,6 +1789,12 @@ export function startSea(host: SeaHost): Sea {
   const helmKey = (e: KeyboardEvent): boolean => {
     // (Fighting 33) E fits a beaten giant's item just taken out of the water, while its card is open.
     if (host.jobs.frame.active === 'helm' && voyage.helm && dropKey(e)) {
+      e.preventDefault();
+      return true;
+    }
+    // (Fighting 36) E: another missile, her tube empty and nothing in reach that E is for.
+    if (e.code === 'KeyE' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && tubeEmpty() && ringedNow() === null) {
+      buyMissile();
       e.preventDefault();
       return true;
     }
@@ -2213,7 +2233,8 @@ export function startSea(host: SeaHost): Sea {
       const cc = helming && !flownNow && voyage.helm && !touch ? helm.cursor() : null;
       // (Sea 39) One mark for the aim: the gun's circle while it shows, the crosshair only without it.
       // (Sea 46) Nor before she has a gun to aim.
-      hide(cross, !cc || aimDrawn !== null || contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length === 0);
+      // (Fighting 36) The submersible has none, and aims her missile with it.
+      hide(cross, !cc || aimDrawn !== null || (!missileHere() && contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length === 0));
       if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)`;
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
