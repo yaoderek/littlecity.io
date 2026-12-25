@@ -1,6 +1,7 @@
 // The missile as it is drawn (Fighting 36). Owner: Sea. Its nose to +Z, about 1.5 long: the Free game's nuke (mischief
 // `nukeCasingMesh`) grown slim and quick, in the submersible's cream, red and brass.
 
+import { rand } from '@/core/hash';
 import { rotationX, rotationZ, translation } from '@/core/mat4';
 import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
@@ -86,29 +87,33 @@ export function flameMesh(): MeshData {
 }
 
 /**
- * (Skimming) One side's sheet of water thrown up behind it, 1 long back along -Z and leaning out to +X (`side` 1) or -X:
- * thin at its belly, a torn crest at its full height, down to nothing. Two looks (`v`), shown in turn, so it runs.
+ * (Skimming) One side's sheet of water thrown up behind it, 1 long back along -Z and curling out to +X (`side` 1) or -X:
+ * one smooth curl, thin at its belly, down to nothing behind, its crest torn into rounded tongues. Two looks (`v`), shown
+ * in turn, so it runs.
  */
 export function skimMesh(side: 1 | -1, v: 0 | 1): MeshData {
   return cached(`missile-skim-${side}-${v}`, () => {
-    const b = new MeshBuilder({ ink: 'missile-skim' }), n = 11, none = airborne(PATTERN.none);
+    const b = new MeshBuilder({ ink: 'missile-skim' }), n = 54;
     type P = [number, number, number];
+    // (How far up the curl the water reaches: tongues of their own width and height, rounded at the tip, sharp between.)
+    const reach: number[] = [];
+    for (let j = 0; reach.length <= n; j++) {
+      const wide = 4 + Math.floor(5 * rand(j, v, 'tongue')), tall = 0.62 + 0.38 * rand(j, v, 'tall');
+      for (let i = 0; i < wide; i++) reach.push(tall * (0.6 + 0.4 * Math.sin((Math.PI * i) / wide)));
+    }
     const at = (i: number, k: number): P => {
-      const s = i / n, torn = i % 2 === v ? 1 : 0.7, h = Math.sin(Math.PI * s ** 0.75) * torn;
-      return [side * (0.06 + 0.5 * s + 0.55 * h * k * k), h * k, -s - 0.07 * h * k];
+      const s = i / n, h = Math.sin(Math.PI * s ** 0.7) ** 0.8, up = k * reach[i]!;
+      return [side * (0.05 + 0.42 * s + 0.7 * h * up * up), h * Math.sin(up * 1.9), -s - 0.16 * h * up];
     };
-    const both = (p: P[]): void => {
-      b.polygon(p);
-      b.polygon([...p].reverse());
-    };
-    b.setPattern(none).setInk('sheet');
-    for (const [c, k0, k1] of [['#cfe6ef', 0, 0.45], [PALETTE.white, 0.45, 1]] as const) {
-      b.setColor(c);
-      for (let i = 0; i < n; i++) {
-        const [p, q, r, s] = [at(i, k0), at(i + 1, k0), at(i + 1, k1), at(i, k1)];
-        if (i < n - 1) both([p, q, r]);
-        if (i > 0) both([p, r, s]);
-      }
+    b.setPattern(airborne(PATTERN.glow)).setInk('sheet');
+    const rows = [0, 0.3, 0.55, 0.8, 1];
+    for (let r = 0; r + 1 < rows.length; r++) {
+      b.setColor(r === 0 ? '#c4e0ec' : r === 1 ? '#e2f0f3' : PALETTE.white);
+      for (let i = 0; i < n; i++)
+        for (const t of [[at(i, rows[r]!), at(i + 1, rows[r]!), at(i + 1, rows[r + 1]!)], [at(i, rows[r]!), at(i + 1, rows[r + 1]!), at(i, rows[r + 1]!)]]) {
+          b.polygon(t);
+          b.polygon([...t].reverse());
+        }
     }
     return b.build();
   });

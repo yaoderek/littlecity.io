@@ -32,7 +32,7 @@ const FLAME = { wide: 0.25, long: 1.15 } as const;
 /** Her missile's hatch (columns ahead of her middle, over the water). */
 const HATCH = { z: MISSILE_HATCH.z, y: MISSILE_HATCH.y + 0.06 } as const;
 /** Skimming: the sheets it throws up (columns: long, high, wide), and how soon they rise and fall (a second). */
-const SKIM = { long: 3, high: 0.62, wide: 1.5, ease: 7 } as const;
+const SKIM = { long: 3, high: 0.5, wide: 1.25, ease: 7 } as const;
 const WIND = { n: 30, ahead: 22 } as const;
 
 /** Everything the nuke draws: each once before it is wanted, one a frame, so the bang costs no long frame. */
