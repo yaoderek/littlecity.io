@@ -50,7 +50,7 @@ try {
         if (!o && begun) gone ||= now;
         if (o && !begun) begun = now;
         if (!begun) return now - asked > 9000 ? done() : requestAnimationFrame(step);
-        if (now - begun > 28000) return done();
+        if (now - begun > 34000) return done();
         gaps.push([o?.phase ?? 'home', gap, (now - begun) / 1000]);
         if (o?.phase === 'flight') {
           const f = o.f;
@@ -65,7 +65,7 @@ try {
         if ((now - begun) / 1000 >= next) {
           next += every;
           pics.push(createImageBitmap(canvas));
-          log.push(`${((now - begun) / 1000).toFixed(2)} ${o ? `${o.phase} y${o.f.y.toFixed(1)} v${o.f.speed.toFixed(0)} p${o.f.pitch.toFixed(0)} b${o.f.bank.toFixed(2)} near${o.near.toFixed(1)}` : 'home'}`);
+          log.push(`${((now - begun) / 1000).toFixed(2)} ${o ? `${o.phase} y${o.f.y.toFixed(1)} v${o.f.speed.toFixed(0)} p${o.f.pitch.toFixed(0)} b${o.f.bank.toFixed(2)} near${o.near.toFixed(1)}${o.phase === 'breath' ? ` whole ${lc.view.expectWhole()}` : ''}` : 'home'}`);
         }
         if (gone && now - gone > 3000) return done();
         requestAnimationFrame(step);

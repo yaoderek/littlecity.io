@@ -3824,7 +3824,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     aheadWhole: () => aheadBuilt,
     expecting: () => (expected ? { x: expected.x, z: expected.z } : null),
-    expectWhole: () => !expected || expected.keys.every((k) => tiles.ready(k) && !tiles.isStale(k)),
+    // (A chunk drawn in full has no far tile; a coarser tile only has to be there for the cut to come down through it.)
+    expectWhole: () => !expected || expected.keys.every((k) => (tileLevel(k) === 0 ? wholeAt[tileY(k) * CHUNKS_X + tileX(k)] === 1 || (tiles.ready(k) && !tiles.isStale(k)) : tiles.ready(k))),
 
     buildsAhead() {
       return buildsAhead;
