@@ -48,7 +48,7 @@ try {
       if (o) log.film ||= now;
       if (o && (!l || Number(getComputedStyle(l).opacity) < 0.05 || (document.querySelector('[data-ui="opening-veil"]') && !l.dataset.kept))) log.drawing ||= now;
       if (!l || l.dataset.state === 'done') log.game ||= now;
-      if (o?.t > 1.05) log.lantern ||= now;
+      if (o?.t > 0.9) log.lantern ||= now;
       if (o?.t > 3) log.lit ||= now;
       if (o && !log.over) {
         const veil = document.querySelector('[data-ui="opening-veil"]');
