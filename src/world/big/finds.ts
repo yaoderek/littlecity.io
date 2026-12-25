@@ -272,7 +272,6 @@ function placeRescue(o: FindsInput, bay: NonNullable<FindsInput['bay']>): Find |
       }
       // The highest: at the end nearest the channel, where a light is seen from the whole bay.
       const high = at(c.u, c.v - 2 * s), mid = at(c.u, c.v);
-      height[high.x + high.z * size] = 2;
       return { id: 'rescue', kind: 'rescue', x: mid.x, z: mid.z, landmass: o.home, reef, high, yaw: Math.atan2(-side.x * s, -side.z * s) };
     }
   }

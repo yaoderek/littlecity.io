@@ -36,11 +36,11 @@ export function layRescue(f: RescueRocks): Lay {
   const d = { x: Math.sin(f.yaw), z: Math.cos(f.yaw) }, n = { x: d.z, z: -d.x };
   const high = { x: f.high.x + 0.5, z: f.high.z + 0.5 };
   const at = (along: number, across: number): P => ({ x: high.x + d.x * along + n.x * across, z: high.z + d.z * along + n.z * across });
-  const hullAt = at(-2.9, 0.15), low: [P, P] = [at(-0.95, 0.95), at(-1.05, -0.9)], gun = at(-0.75, 0.45);
+  const hullAt = at(-3, 0.15), low: [P, P] = [at(-0.95, 1), at(-1, -0.95)], gun = at(-1.05, 0.2);
   const heaps = f.reef
     .map((c) => ({ x: c.x + 0.5, z: c.z + 0.5 }))
     .filter((c) => [high, ...low].every((p) => Math.hypot(p.x - c.x, p.z - c.z) > 0.8) && Math.abs((c.x - hullAt.x) * n.x + (c.z - hullAt.z) * n.z) > 0.6);
-  return { d, n, high, low, gun, hull: { ...hullAt, yaw: f.yaw + 0.32 }, mast: { ...at(-1.7, 0.2), yaw: f.yaw + 1.05 }, heaps };
+  return { d, n, high, low, gun, hull: { ...hullAt, yaw: f.yaw + 0.32 }, mast: { ...at(-2.1, 0.1), yaw: f.yaw + 0.5 }, heaps };
 }
 
 /** Columns off the highest rock's middle she lies while they come aboard: near enough to step over, clear of the stones at its foot. */
@@ -69,6 +69,24 @@ export function alongside(lay: Lay, solid: Solid, her: P & { heading: number }):
     }
   }
   return best;
+}
+
+/** How far off the Great Lighthouse is drawn as it is seen from the rocks. */
+export const GREAT_OFF = 46;
+/**
+ * The way to the Great Lighthouse as it is seen from the rocks: turned aside as little as it takes for its upper half to stand
+ * clear of the land (`top`: a column's height in the world, its trees with it).
+ */
+export function clearWay(top: (x: number, z: number) => number, from: P, to: P): P {
+  const a0 = Math.atan2(to.x - from.x, to.z - from.z);
+  for (let k = 0; k <= 30; k++)
+    for (const s of k ? [1, -1] : [1]) {
+      const a = a0 + (k * s * 3 * Math.PI) / 180;
+      let clear = true;
+      for (let r = 5; clear && r < GREAT_OFF; r++) for (const w of [-0.04, 0, 0.04]) if ((top(from.x + Math.sin(a + w) * r, from.z + Math.cos(a + w) * r) - 2.2) / (r + 4) > 0.14) clear = false;
+      if (clear) return { x: Math.sin(a), z: Math.cos(a) };
+    }
+  return { x: Math.sin(a0), z: Math.cos(a0) };
 }
 
 /** Where the barrels to try the cannon on float: open water off her, away from the land and clear of the rocks. */

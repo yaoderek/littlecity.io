@@ -4,6 +4,7 @@
 import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { cached } from '@/parts/lights/art';
+import { FINDS_LOOK } from '@/parts/lights/finds';
 
 const LIGHT = '#ffc65a', ROAD = '#ffd684', HAZE = '#8f9dbb';
 
@@ -22,7 +23,7 @@ export function haloMesh(): MeshData {
   return cached('rescue-halo', () => {
     const b = new MeshBuilder({ ink: 'rescue-halo' });
     b.setColor(LIGHT).setPattern(MIST).setInk('halo');
-    for (const r of [1, 0.7, 0.45]) b.lathe(Array.from({ length: 7 }, (_, i): [number, number] => [Math.sin((i / 6) * Math.PI) * r, -Math.cos((i / 6) * Math.PI) * r]), { segments: 12 });
+    for (const r of [1, 0.6]) b.lathe(Array.from({ length: 13 }, (_, i): [number, number] => [Math.sin((i / 12) * Math.PI) * r, -Math.cos((i / 12) * Math.PI) * r]), { segments: 24 });
     return b.build();
   });
 }
@@ -32,7 +33,36 @@ export function roadMesh(): MeshData {
   return cached('rescue-road', () => {
     const b = new MeshBuilder({ ink: 'rescue-road' });
     b.setPattern(airborne(PATTERN.glow)).setColor(ROAD).setInk('road');
-    for (const [z, x, wide, deep] of [[0.2, 0, 0.7, 0.34], [0.8, 0.09, 0.6, 0.3], [1.45, -0.1, 0.5, 0.28], [2.1, 0.07, 0.4, 0.24], [2.8, -0.06, 0.3, 0.2], [3.5, 0.04, 0.2, 0.16]] as const) b.boxAt([x, 0, z], [wide, 0.012, deep]);
+    // (Flat leaf-shaped flakes, each its own length, so it reads as light broken by the swell.)
+    for (let i = 0; i < 17; i++) {
+      const z = 0.15 + i * 0.24, x = 0.24 * Math.sin(i * 2.4) * (0.5 + i / 24), w = (0.16 + 0.13 * Math.abs(Math.sin(i * 1.7))) * (1 - i / 26), d = 0.05;
+      b.quad([x - w, 0, z], [x, 0, z + d], [x + w, 0, z], [x, 0, z - d]);
+    }
+    return b.build();
+  });
+}
+
+/** The boulder the highest one stands on, its flat top at 0.62: broken rock, two smaller against it. */
+export function boulderMesh(): MeshData {
+  return cached('rescue-boulder', () => {
+    const b = new MeshBuilder({ ink: 'rescue-boulder' });
+    const rock = (x: number, z: number, r: number, h: number, seed: number): void => {
+      const n = 8, ring = (y: number, k: number, s: number): [number, number, number][] =>
+        Array.from({ length: n }, (_, i) => {
+          const a = (i / n) * Math.PI * 2 + 0.2 * Math.sin(seed + i * 2.3), q = r * k * (1 + 0.16 * Math.sin(seed * 3.1 + i * 1.9 + s));
+          return [x + Math.cos(a) * q, y, z + Math.sin(a) * q];
+        });
+      const rows = [ring(-0.1, 1.05, 0), ring(h * 0.45, 0.98, 1), ring(h * 0.88, 0.76, 2), ring(h, 0.52, 3)];
+      for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) b.quad(rows[j]![i]!, rows[j + 1]![i]!, rows[j + 1]![(i + 1) % n]!, rows[j]![(i + 1) % n]!);
+      const top = rows[3]!;
+      for (let i = 1; i + 1 < n; i++) b.tri(top[0]!, top[i + 1]!, top[i]!);
+    };
+    b.setColor(FINDS_LOOK.reef).setPattern(PATTERN.rock).setInk('rock');
+    rock(0, 0, 0.6, 0.62, 1);
+    b.setInk('rock-b');
+    rock(0.42, 0.34, 0.34, 0.3, 4);
+    b.setInk('rock-c');
+    rock(-0.44, 0.2, 0.3, 0.36, 7);
     return b.build();
   });
 }

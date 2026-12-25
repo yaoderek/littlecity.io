@@ -220,15 +220,17 @@ const pose = (eye: readonly [number, number, number], at: readonly [number, numb
 
 /** The talk's eye: on her boat and their rock together, or past them toward the Great Lighthouse, `look` of the way between. */
 function eyeOf(g: Going, show: SeaShow, wide: number): EyePose {
-  const her = g.to ?? show.voyage.boat, { high, d } = g.lay, great = show.rocks?.great;
+  const her = g.to ?? show.voyage.boat, { high, d } = g.lay, way = show.rocks?.way;
   const fov = wide < 1 ? 58 : 40;
   // (Told from where she will lie, so the eye does not swim as she glides in.)
   const dx = high.x - her.x, dz = high.z - her.z, l = Math.hypot(dx, dz) || 1, nx = (dz / l) * g.side, nz = (-dx / l) * g.side;
   const mx = high.x - (dx / l) * Math.min(1.1, l / 2), mz = high.z - (dz / l) * Math.min(1.1, l / 2);
-  const near = pose([mx + nx * 5.6 - (dx / l) * 1.6, SEA_Y + 2.1, mz + nz * 5.6 - (dz / l) * 1.6], [mx - d.x * 0.3, SEA_Y + 1, mz - d.z * 0.3], fov);
-  if (g.look <= 0 || !great) return near;
-  const gx = great.x - high.x, gz = great.z - high.z, q = Math.hypot(gx, gz), ux = gx / q, uz = gz / q;
-  const far = pose([high.x - ux * 5 + uz * 1.5, SEA_Y + 1.9, high.z - uz * 5 - ux * 1.5], [high.x + ux * 30, SEA_Y + 5.2, high.z + uz * 30], fov + 6);
+  // (From off her quarter, over her to the three of them: their faces, for they look at her.)
+  const near = pose([mx + nx * 4.6 - (dx / l) * 4.2, SEA_Y + 2.7, mz + nz * 4.6 - (dz / l) * 4.2], [mx - d.x * 0.5, SEA_Y + 1.05, mz - d.z * 0.5], fov);
+  if (g.look <= 0 || !way) return near;
+  // Behind the one who points (the third, on the low rock), on the side she does not lie on.
+  const low = g.lay.low[1], { x: ux, z: uz } = way, off = (her.x - low.x) * uz - (her.z - low.z) * ux > 0 ? -1 : 1;
+  const far = pose([low.x - ux * 4.4 + uz * 1.3 * off, SEA_Y + 2.3, low.z - uz * 4.4 - ux * 1.3 * off], [low.x + ux * 30, SEA_Y + 4.4, low.z + uz * 30], fov + 2);
   return flight(near, far, smooth(g.look), high);
 }
 

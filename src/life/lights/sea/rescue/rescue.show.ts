@@ -21,6 +21,7 @@ import { smooth } from '../../films/flight';
 import { Ropes } from '../../fighting/harpooners/ropes.draw';
 import { groundY } from '../../paths';
 import { soundAt } from '../../sound/hooks';
+import { appView } from '../../view';
 import { Walker } from '../../walker';
 import gunRules from '../acts/gun.rules';
 import { Fx, GUNNERS, splashAt, splintersAt } from '../acts/gun.show';
@@ -28,17 +29,19 @@ import { hullOf } from '../boat.system';
 import { lanternMesh, RIG, sailMesh, yardMesh } from '../meshes';
 import { Cast } from '../met/kit/cast';
 import { seaOf, type SeaShow } from '../show';
-import { layRescue, type Lay, type P } from './lay';
-import { glowMesh, greatHazeMesh, haloMesh, roadMesh } from './meshes';
+import { GREAT_OFF, layRescue, type Lay, type P } from './lay';
+import { boulderMesh, glowMesh, greatHazeMesh, haloMesh, roadMesh } from './meshes';
 import rescue, { type Barrel, type Rescue } from './rescue.rules';
 import { HAUL, HOP, talkOf, type Talk } from './talk';
 
 /** Drawn within so many columns of the eye's own place (her, or the town). */
 const NEAR = 90;
 /** How far off the Great Lighthouse is drawn, how tall, and how strongly at the most. */
-const GREAT = { off: 46, tall: 1.15, strong: 0.5 } as const;
+const GREAT = { off: GREAT_OFF, tall: 1.6, strong: 0.5 } as const;
 /** The lantern: its size, its swing (radians) and how fast, its glow and halo. */
-const LANTERN = { size: 0.85, swing: 0.5, rate: 1.5, glow: 3.4, halo: 0.85, air: 0.34, road: 1.45 } as const;
+const LANTERN = { size: 0.7, swing: 0.5, rate: 1.5, glow: [0.75, 2.5], halo: [0.55, 1.5], air: 0.2, road: 1.3 } as const;
+/** The boulder's flat top over its column. */
+const BOULDER = 0.62;
 /** Columns round them the mist is lifted as she first floats. */
 const SEEN = 9;
 type V = { x: number; y: number; z: number };
@@ -70,11 +73,12 @@ function lay(st: State, show: SeaShow): void {
   for (const h of st.still.splice(0)) h.release();
   const l = (st.lay = layRescue(show.rocks!.find)), put = (mesh: Parameters<LifeStage['spawnMesh']>[0], m: Mat4Like): void => void st.still.push(st.stage.spawnMesh(mesh, m));
   const top = (p: P): number => groundY(st.shape, p.x, p.z);
+  put(boulderMesh(), place(l.high.x, top(l.high), l.high.z, show.rocks!.find.yaw, 1, 1, 1, st.m));
   l.heaps.forEach((c, i) => put(reefCapMesh(i), place(c.x, top(c), c.z, i * 1.7, 1.15, 1, 1.15, st.m)));
   show.rocks!.find.reef.forEach((c, i) => put(reefFootMesh(i), place(c.x + 0.5, SEA_Y, c.z + 0.5, i * 2.3, 1.05, 1, 1.05, st.m)));
   put(reefWreckMesh(true), fly(l.hull.x, SEA_Y + 0.42, l.hull.z, l.hull.yaw, -0.13, 0.34, 0.92, st.m));
   // Her mast over the rocks, its foot by the hull: a yard for a spar.
-  put(yardMesh(), fly(l.mast.x, CELL_H + 0.42, l.mast.z, l.mast.yaw, 0.1, 0.18, 1.35, st.m));
+  put(yardMesh(), fly(l.mast.x, CELL_H + 0.42, l.mast.z, l.mast.yaw, 0.1, 0.18, 0.95, st.m));
   const by = (a: number, c: number): P => ({ x: l.high.x + l.d.x * a + l.n.x * c, z: l.high.z + l.d.z * a + l.n.z * c });
   const on = (kind: 'planks' | 'rope' | 'barrel' | 'oar', p: P, yaw: number, size: number): void => put(debrisMesh(kind), place(p.x, Math.max(top(p), SEA_Y), p.z, yaw, size, size, size, st.m));
   on('barrel', by(-1.35, 0.05), 0.7, 1.25);
@@ -118,7 +122,7 @@ function people(st: State, show: SeaShow, r: Rescue, t: Talk, dt: number): void 
     return;
   }
   const hull = show.voyage.craft.kind === 'first' ? hullOf(st.stage) : null, b = show.voyage.boat;
-  const top = (p: P): number => groundY(st.shape, p.x, p.z), rock = [l.high, ...l.low];
+  const top = (p: P): number => groundY(st.shape, p.x, p.z), rock = [l.high, ...l.low], stand = (i: number): number => top(rock[i]!) + (i === 0 ? BOULDER : 0);
   const talking = t.beat !== null, since = t.beat === 'new' ? t.t : null;
   men.forEach((w, i) => {
     /** Seconds since he set off for her deck; under 0: still on the rock. */
@@ -135,23 +139,23 @@ function people(st: State, show: SeaShow, r: Rescue, t: Talk, dt: number): void 
       return w.update(dt);
     }
     if (off >= 0) {
-      const u = off / HOP.takes, y0 = top(from);
+      const u = off / HOP.takes, y0 = stand(i);
       w.still = 'leap';
       w.at({ x: from.x + (to.x - from.x) * u, y: y0 + (to.y - y0) * u + Math.sin(u * Math.PI) * 0.45, z: from.z + (to.z - from.z) * u }, yawTo(from, to));
       if (off < dt * 1.5) soundAt(st.stage, 'creak', to, { gain: 0.8, wait: HOP.takes });
       return w.update(dt);
     }
-    const great = show.rocks?.great;
     let face: P = b;
     w.still = 'stand';
     if (i === 0) w.still = t.beat === 'room' ? 'chat' : 'wave';
     else if (t.beat === 'light' && i === 2) {
       w.still = 'shake';
-      if (great) face = great;
+      const way = show.rocks?.way;
+      if (way) face = { x: from.x + way.x, z: from.z + way.z };
     } else if (t.beat === 'cannon' && i === 1) w.still = 'chat';
     else if (t.beat === 'haul') w.still = i === 1 ? 'tend' : 'look';
     else if (!talking && i === 2) w.still = Math.sin(st.great + performance.now() / 2600) > 0.2 ? 'wave' : 'stand';
-    w.at({ x: from.x, y: top(from), z: from.z }, yawTo(from, face));
+    w.at({ x: from.x, y: stand(i), z: from.z }, yawTo(from, face));
     w.update(dt);
   });
 }
@@ -185,7 +189,7 @@ export default defineSystem<State>({
 
     // ── the sail on the fallen yard, flapping ──
     const gust = 0.55 + 0.45 * Math.sin(now * 2.3) * Math.sin(now * 5.1 + 1);
-    st.cast.put('sail', () => sailMesh(3, false), mulInto(st.m2, fly(l.mast.x, CELL_H + 0.42, l.mast.z, l.mast.yaw, 0.1, 0.18, 1.35, m), fly(0, 0, 0, 0, 0.9 + 0.16 * gust, 0, 0.8, new Array<number>(16))));
+    st.cast.put('sail', () => sailMesh(3, false), mulInto(st.m2, fly(l.mast.x, CELL_H + 0.42, l.mast.z, l.mast.yaw, 0.1, 0.18, 0.95, m), fly(0, 0, 0, 0, 0.95 + 0.2 * gust, 0, 0.8, new Array<number>(16))));
     const near = Math.hypot(b.x - l.high.x, b.z - l.high.z) < NEAR;
     // ── what floats round them ──
     if (near)
@@ -198,12 +202,14 @@ export default defineSystem<State>({
     // ── the lantern, in the highest one's raised hand, swinging slowly; its road on the water toward her ──
     if (r.state === 'waiting' && near) {
       const w = st.men![0]!, a = LANTERN.swing * Math.sin(now * LANTERN.rate), s = Math.sin(w.heading), c = Math.cos(w.heading);
-      const hx = w.x - c * 0.26 + s * 0.12, hy = w.y + 1.02, hz = w.z + s * 0.26 + c * 0.12;
+      const hx = w.x - c * 0.26 + s * 0.12, hy = w.y + 0.98, hz = w.z + s * 0.26 + c * 0.12;
       st.cast.put('lantern', () => lanternMesh(true), fly(hx, hy, hz, w.heading, 0, a, LANTERN.size, m));
       const gx = hx + c * Math.sin(a) * 0.2, gy = hy - Math.cos(a) * 0.12, gz = hz - s * Math.sin(a) * 0.2, flick = 1 + 0.05 * Math.sin(now * 9.3) + 0.03 * Math.sin(now * 15.7);
-      const day = signals.time.light, k = LANTERN.glow * flick * (1 - 0.35 * day);
+      // (Its glow grows with how far off it is seen from: a lamp close by, a light across the bay.)
+      const eye = (appView()?.getEyeCamera?.() as { eye: readonly number[] } | null | undefined)?.eye, off = eye ? Math.max(0, Math.min(1, (Math.hypot(eye[0]! - gx, eye[2]! - gz) - 8) / 20)) : 0.6;
+      const k = (LANTERN.glow[0] + (LANTERN.glow[1] - LANTERN.glow[0]) * off) * flick;
       st.cast.put('glow', glowMesh, place(gx, gy - 0.12 * k, gz, now * 0.4, k, k, k, m), 1);
-      const h = LANTERN.halo * (1.3 - 0.3 * day);
+      const h = LANTERN.halo[0] + (LANTERN.halo[1] - LANTERN.halo[0]) * off;
       st.cast.put('halo', haloMesh, place(gx, gy, gz, 0, h, h, h, m), LANTERN.air);
       const to = yawTo(l.high, b);
       if (t.beat === null) st.cast.put('road', roadMesh, place(gx + Math.sin(to) * 1.5, SEA_Y + 0.12, gz + Math.cos(to) * 1.5, to + a * 0.12, LANTERN.road, 1, LANTERN.road, m), 0.8 + 0.2 * Math.sin(now * 3.1));
@@ -237,10 +243,10 @@ export default defineSystem<State>({
 
     // ── the Great Lighthouse, once, very far off in the haze, the way one of them points ──
     st.great = Math.max(0, Math.min(1, st.great + (t.beat === 'light' && t.t > 0.7 ? dt : -dt) / 1.6));
-    const great = show.rocks.great;
-    if (great && st.great > 0) {
-      const q = Math.hypot(great.x - l.high.x, great.z - l.high.z), k = GREAT.off / q;
-      st.cast.put('great', greatHazeMesh, place(l.high.x + (great.x - l.high.x) * k, SEA_Y - 0.2, l.high.z + (great.z - l.high.z) * k, 0, GREAT.tall, GREAT.tall, GREAT.tall, m), GREAT.strong * smooth(st.great));
+    const way = show.rocks.way;
+    if (way && st.great > 0) {
+      // (Told over the mist: a wash with its third number under -0.5, render/shaders/surface.ts.)
+      st.cast.put('great', greatHazeMesh, place(l.high.x + way.x * GREAT.off, SEA_Y - 0.2, l.high.z + way.z * GREAT.off, 0, GREAT.tall, GREAT.tall, GREAT.tall, m), GREAT.strong * smooth(st.great), 0, -1);
     }
 
     // ── the barrels to try the cannon on ──

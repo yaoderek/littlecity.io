@@ -76,7 +76,7 @@ import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, repairing, seaMarks } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
-import type { RescueRocks } from './rescue/lay';
+import { clearWay, layRescue, type RescueRocks } from './rescue/lay';
 import rescueRules from './rescue/rescue.rules';
 import { heldWords, lighthouseName } from '../lighthouses/chain';
 import chainLines from '../lighthouses/chain.lines';
@@ -396,7 +396,8 @@ export function startSea(host: SeaHost): Sea {
   const rocks = plan.finds.find((f) => f.kind === 'rescue');
   if (rocks) {
     const great = empire.lighthouses().find((l) => l.step === 'great');
-    show.rocks = { find: rocks as unknown as RescueRocks, great: great ? { x: great.x, z: great.z } : null };
+    const find = rocks as unknown as RescueRocks, top = (x: number, z: number): number => { const h = host.height[Math.floor(x) + Math.floor(z) * plan.size] ?? 0; return h > 1 ? h * CELL_H + 1.4 : 0; };
+    show.rocks = { find, way: great ? clearWay(top, layRescue(find).high, great) : null };
     show.look = (x, z, r) => void host.field.look(Math.floor(x), Math.floor(z), r);
   }
   useSea(view.stage, show);

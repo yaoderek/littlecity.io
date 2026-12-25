@@ -63,8 +63,8 @@ export interface SeaShow {
   aim?: { x: number; z: number } | null;
   /** (Look 04) She is in a fight: a foe holds the view, or is near and firing. A phone puts everything else away. */
   fighting?: boolean;
-  /** (Sea 46) The rocks off the harbour's tip with the shipwrecked on them (./rescue), and the way the Great Lighthouse lies. Null: none in this world. */
-  rocks?: { readonly find: RescueRocks; readonly great: { readonly x: number; readonly z: number } | null } | null;
+  /** (Sea 46) The rocks off the harbour's tip with the shipwrecked on them (./rescue), and the way the Great Lighthouse is seen from them (a unit vector). Null: none in this world. */
+  rocks?: { readonly find: RescueRocks; readonly way: { readonly x: number; readonly z: number } | null } | null;
   /** (Sea 46) Lifts the mist round a place for good. */
   look?(x: number, z: number, r: number): void;
   /** (Slice 06) A foe near her is firing now: no film begins (../films/calm.ts). */
