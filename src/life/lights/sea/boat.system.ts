@@ -399,7 +399,7 @@ function drawRepair(st: State, dt: number): boolean {
       const side = i === 1 ? 0 : i === 0 ? 1 : -1;
       const px = x + ax * side * 0.9 + sx * (side === 0 ? 2 : 0.8), pz = z + az * side * 0.9 + sz * (side === 0 ? 2 : 0.8);
       h.still = 'carry';
-      if (isLand(st.shape, px, pz)) h.at({ x: px, y: ground(px, pz), z: pz }, w.yaw + Math.PI);
+      if (st.shape && isLand(st.shape, px, pz)) h.at({ x: px, y: ground(px, pz), z: pz }, w.yaw + Math.PI);
     } else if (t >= REPAIR.push && !h.home && (!h.there || t >= REPAIR.afloat)) {
       // (Sea 23) Back to the door they came out of, and in.
       h.home = true;
