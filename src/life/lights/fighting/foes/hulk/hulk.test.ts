@@ -106,7 +106,7 @@ describe('the hulk', () => {
     expect(tb).toEqual({ x: s.h.last!.x, z: s.h.last!.z, at: s.h.last!.at, blocks: HULK.blocks });
     expect(Math.hypot(tb.x - HOME.x - 8, tb.z - HOME.z)).toBeLessThan(0.5);
     expect(s.e.foes()).toEqual([]);
-    expect(lines.line('hulk.sunk')).toBe('Sunk. Her timber floats.');
+    expect(lines.line('hulk.sunk')).toBe('Sunk! Sail over the wood to pick it up.');
     // Her ship sails up: at a column and a half and a little more, nothing; within it, the blocks, and it is gone.
     s.her.z = tb.z;
     s.her.x = tb.x - HULK.aboard - 0.05;
@@ -118,7 +118,7 @@ describe('the hulk', () => {
     expect(s.h.timber).toBeNull();
     expect(s.h.took).toMatchObject({ blocks: HULK.blocks });
     expect(s.blocks()).toBe(before + HULK.blocks);
-    expect(lines.line('hulk.aboard', { n: s.h.took!.blocks })).toBe('Her timber aboard: 4 Blocks');
+    expect(lines.line('hulk.aboard', { n: s.h.took!.blocks })).toBe('Wood aboard: 4 Blocks');
     // (Lying there on, or another strike, gives nothing more.)
     s.run(5);
     expect(s.blocks()).toBe(before + HULK.blocks);

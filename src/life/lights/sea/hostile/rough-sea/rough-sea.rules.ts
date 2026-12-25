@@ -15,7 +15,8 @@
 // (at least STORM.rest seconds of play since the last storm ended, never within STORM.home columns of home) it gathers
 // round her (`gathering`, STORM.gather seconds: "Watch out: a storm is coming", the light going), then rages
 // (STORM.rage seconds), drifting with its patch. While it rages, lightning strikes her ships inside it: one strike every
-// STORM.every seconds or so (by the seed), at one of her ships in it (hers at the helm one time in STORM.helm). Each
+// STORM.every seconds or so (by the seed), at one of her ships in it (hers at the helm one time in STORM.helm, and once in a
+// storm at most). Each
 // strike has its tell, STORM.tell seconds (the air crackles, a glow at the masthead), then the bolt: STORM.hits hull
 // hits (the duel's, `hurtShip`: her sails torn, and at her last she sinks). Out of it she is safe. It ends when its
 // time is up, or once she is STORM.left columns clear of it. Its bag (`state.content.rough-sea`): when the last storm
@@ -66,12 +67,12 @@ export const STORM = {
   toward: 0.35,
   /** Columns a second it drifts (its own way by the seed, with its patch's). */
   drift: 0.35,
-  /** Seconds between strikes: at least `every`, and up to `spread` more by the seed; the first after `first`. */
-  first: 4,
-  every: 5.5,
-  spread: 4,
-  /** The tell before a bolt, seconds; hits a bolt does; one time in `helm` it strikes her own ship when others are in it. */
-  tell: 1.3,
+  /** (Slice 08, Derek's director: "once is a scare, three is a nuisance": rare, and told well ahead.) Seconds between strikes: at least `every`, and up to `spread` more by the seed; the first after `first`. */
+  first: 14,
+  every: 30,
+  spread: 14,
+  /** The tell before a bolt, seconds; hits a bolt does; one time in `helm` it strikes her own ship when others are in it, and never twice in a storm. */
+  tell: 3.2,
   hits: 1,
   helm: 0.5,
   /** She is this many columns clear of its edge: it ends for her. */
@@ -212,6 +213,8 @@ export default defineRules<Bag, RoughSea>({
     /** When the next strike's tell begins (seconds of play). */
     let nextStrike = Infinity;
     let strikeN = 0;
+    /** The storm whose lightning has had the ship at the helm. */
+    let hadHer = 0;
     const strikes: Strike[] = [];
     let driftX = 0, driftZ = 0;
 
@@ -343,11 +346,12 @@ export default defineRules<Bag, RoughSea>({
           strikeN++;
           const there = inStorm();
           if (there.length) {
-            const mine = there.find((x) => x.helm);
+            const mine = hadHer === st.n ? undefined : there.find((x) => x.helm);
             const others = there.filter((x) => !x.helm);
             const pickHelm = mine && (others.length === 0 || rand(seed, 'storm', st.n, strikeN, 'helm') < STORM.helm);
-            const t = pickHelm ? mine : others[Math.floor(rand(seed, 'storm', st.n, strikeN, 'who') * others.length)]!;
-            strikes.push({ n: strikeN, key: t.key, kind: t.craft.kind, helm: t.helm, x: t.x, z: t.z, at: now, bolt: null });
+            const t = pickHelm ? mine : others[Math.floor(rand(seed, 'storm', st.n, strikeN, 'who') * others.length)];
+            if (t?.helm) hadHer = st.n;
+            if (t) strikes.push({ n: strikeN, key: t.key, kind: t.craft.kind, helm: t.helm, x: t.x, z: t.z, at: now, bolt: null });
           }
           nextStrike = now + STORM.every + rand(seed, 'storm', st.n, strikeN, 'gap') * STORM.spread;
           changed = true;

@@ -3,13 +3,13 @@
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('nation-red-sails', {
-  en: { 'nation-red-sails.noticed': 'The Red Sails have seen your light' },
-  zh: { 'nation-red-sails.noticed': '红帆看见了你的灯光' },
-  es: { 'nation-red-sails.noticed': 'Las Velas Rojas han visto tu luz' },
-  fr: { 'nation-red-sails.noticed': 'Les Voiles Rouges ont vu ta lumière' },
-  pt: { 'nation-red-sails.noticed': 'As Velas Vermelhas viram a sua luz' },
-  ja: { 'nation-red-sails.noticed': '赤い帆があなたの灯りを見つけた' },
-  ko: { 'nation-red-sails.noticed': '붉은 돛이 당신의 불빛을 보았습니다' },
-  de: { 'nation-red-sails.noticed': 'Die Roten Segel haben dein Licht gesehen' },
-  tr: { 'nation-red-sails.noticed': 'Kızıl Yelkenler ışığını gördü' },
+  en: { 'nation-red-sails.noticed': 'The Red Sails have spotted you. Keep a gun loaded!' },
+  zh: { 'nation-red-sails.noticed': '红帆盯上你了。把炮装好！' },
+  es: { 'nation-red-sails.noticed': 'Las Velas Rojas te han visto. ¡Ten un cañón listo!' },
+  fr: { 'nation-red-sails.noticed': 'Les Voiles Rouges t’ont repéré. Garde un canon chargé !' },
+  pt: { 'nation-red-sails.noticed': 'As Velas Vermelhas viram você. Deixe um canhão pronto!' },
+  ja: { 'nation-red-sails.noticed': '赤い帆に見つかった。大砲の用意を！' },
+  ko: { 'nation-red-sails.noticed': '붉은 돛에게 들켰어요. 대포를 준비해 두세요!' },
+  de: { 'nation-red-sails.noticed': 'Die Roten Segel haben dich entdeckt. Halt eine Kanone bereit!' },
+  tr: { 'nation-red-sails.noticed': 'Kızıl Yelkenler seni fark etti. Bir topun hazır dursun!' },
 });

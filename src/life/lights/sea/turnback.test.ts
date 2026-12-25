@@ -36,7 +36,7 @@ describe('which note', () => {
 
 describe('the words', () => {
   it('plain, in every language; nothing says turn back', () => {
-    expect(wordsOf('edge')).toMatch(/chart ends/);
+    expect(wordsOf('edge')).toMatch(/end of the map/);
     expect(wordsOf('rough')).toMatch(/rough/);
     for (const [lang, table] of Object.entries(lines.byLang)) {
       expect(Object.keys(table).sort(), lang).toEqual(['turnback.edge', 'turnback.edge-short', 'turnback.rough', 'turnback.rough-short']);

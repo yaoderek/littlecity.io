@@ -180,6 +180,8 @@ export interface Fall {
 export interface GunBag {
   /** The first boat's long gun is fitted. */
   fitted: boolean;
+  /** (Sea 46) She has none yet: the shipwrecked off her harbour have it for her (../rescue). Left out: it is hers. */
+  waits?: boolean;
   shots: number;
   /** The other weapons fitted, by craft (`craftKey`: `first`, `cog-3`); left out with none (a bag of before 08a). */
   fits?: Record<string, string[]>;
@@ -207,12 +209,14 @@ export interface Gun {
   /** The balls in the air, and the falls of the last few seconds (the drawing's: 02b). */
   readonly balls: readonly Ball[];
   readonly falls: readonly Fall[];
-  /** (Home 32) The first boat's gun is hers from the start: `fitted` is always true, `unfit` always 'fitted'. */
+  /** (Sea 46) The first boat's gun: hers once the shipwrecked gave it (or bought); every older save's from the start (Home 32). */
   readonly price: number;
   readonly fitted: boolean;
   /** Why the gun cannot be fitted now with her lying so (the tag's word), or null: it can. */
   unfit(lies?: Lying | null): GunUnfit | null;
   fit(lies?: Lying | null): boolean;
+  /** (Sea 46) It is given her: aboard, free. */
+  give(): void;
   /** The weapon that fires at this foe now (or would, once loaded), or null: none bears in reach. */
   aimed(id: string): string | null;
   /** The longest reach of her craft's weapons (the long gun's with none), her long guns' added (Sea 29). */
@@ -257,8 +261,9 @@ export default defineRules<GunBag, Gun>({
     const part: Record<string, number> = {};
     const p = o.part && typeof o.part === 'object' && !Array.isArray(o.part) ? (o.part as Record<string, unknown>) : {};
     for (const [k, v] of Object.entries(p)) if (typeof v === 'number' && Number.isFinite(v)) part[k] = Math.max(-1, Math.min(1, v));
-    // (Home 32) The first boat's gun is hers from the start, free: a new game's, and an older save's whose boat had none.
-    return { fitted: true, shots: Math.max(0, Math.floor(num(o.shots, 0))), ...(Object.keys(fits).length ? { fits } : {}), ...(Object.keys(part).length ? { part } : {}) };
+    // (Home 32) The first boat's gun is hers, an older save's whose boat had none too. (Sea 46) But one that waits for her.
+    const waits = o.waits === true;
+    return { fitted: !waits, ...(waits ? { waits } : {}), shots: Math.max(0, Math.floor(num(o.shots, 0))), ...(Object.keys(fits).length ? { fits } : {}), ...(Object.keys(part).length ? { part } : {}) };
   },
   install({ ctx, bag, seed }) {
     const s = ctx.s;
@@ -450,12 +455,16 @@ export default defineRules<GunBag, Gun>({
       if (g !== LONG && others.filter((n) => kindOf(n)).length >= CARRIES[craft.kind as GunCraft] - 1) return 'full';
       return s.gold < g.price ? 'gold' : null;
     }
+    function give(): void {
+      bag.fitted = true;
+      delete bag.waits;
+    }
     function fitGun(name: string, lies?: Lying | null, c?: GunHer['craft'] | null): boolean {
       const craft = asCraft(c);
       if (unfitGun(name, lies, craft) !== null) return false;
       const g = kindOf(name)!;
       s.gold -= g.price;
-      if (g === LONG) bag.fitted = true;
+      if (g === LONG) give();
       else ((bag.fits ??= {})[craftKey(craft)] ??= []).push(g.name);
       ctx.emit('changed', null);
       return true;
@@ -612,6 +621,10 @@ export default defineRules<GunBag, Gun>({
           return why === 'full' || why === 'fits' ? 'fitted' : why;
         },
         fit: (lies) => fitGun(LONG.name, lies, null),
+        give() {
+          give();
+          ctx.emit('changed', null);
+        },
         aimed(id) {
           const f = foe(id);
           return f && her && fresh() ? (aimOf(her, f)?.name ?? null) : null;

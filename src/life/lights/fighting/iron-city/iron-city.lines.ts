@@ -6,7 +6,7 @@ import { defineLines } from '@/i18n/content';
 export default defineLines('iron-city', {
   en: {
     'iron-city.first': 'The Iron City!',
-    'iron-city.first-hint': 'Its guns outrange and outhit yours. Bring your whole fleet, and break it over many sorties',
+    'iron-city.first-hint': 'Its guns reach farther and hit harder than yours. Bring every ship you have, and come back as often as you need',
     'iron-city.breach': 'Breach the outer wall: silence the gate towers ({n} of {of})',
     'iron-city.breach-hint': 'The boom across the harbour mouth holds until both gate towers’ guns are down',
     'iron-city.fleet': 'Sink the ironclads ({n} of {of})',
@@ -22,7 +22,7 @@ export default defineLines('iron-city', {
   },
   zh: {
     'iron-city.first': '钢铁之城！',
-    'iron-city.first-hint': '它的炮比你的打得更远、更狠。带上整支舰队，分多次出击把它拿下',
+    'iron-city.first-hint': '它的炮比你的打得更远、更狠。把所有的船都带来，一次不行就多来几次',
     'iron-city.breach': '突破外墙：让两座门楼的炮沉默（{n}/{of}）',
     'iron-city.breach-hint': '两座门楼的炮都被摧毁之前，港口入口的拦江木栅不会断',
     'iron-city.fleet': '击沉铁甲舰（{n}/{of}）',
@@ -38,7 +38,7 @@ export default defineLines('iron-city', {
   },
   es: {
     'iron-city.first': '¡La Ciudad de Hierro!',
-    'iron-city.first-hint': 'Sus cañones llegan más lejos y pegan más fuerte que los tuyos. Trae toda tu flota y rómpela en muchas salidas',
+    'iron-city.first-hint': 'Sus cañones llegan más lejos y pegan más fuerte que los tuyos. Trae todos tus barcos y vuelve las veces que haga falta',
     'iron-city.breach': 'Abre brecha en la muralla exterior: silencia las torres de la puerta ({n} de {of})',
     'iron-city.breach-hint': 'La barrera de la bocana aguanta hasta que caen los cañones de las dos torres de la puerta',
     'iron-city.fleet': 'Hunde los acorazados ({n} de {of})',
@@ -54,7 +54,7 @@ export default defineLines('iron-city', {
   },
   fr: {
     'iron-city.first': 'La Cité de fer !',
-    'iron-city.first-hint': 'Ses canons portent plus loin et frappent plus fort que les tiens. Amène toute ta flotte et brise-la en plusieurs sorties',
+    'iron-city.first-hint': 'Ses canons portent plus loin et frappent plus fort que les tiens. Amène tous tes navires, et reviens autant de fois qu’il faut',
     'iron-city.breach': 'Ouvre une brèche dans le mur extérieur : fais taire les tours de la porte ({n} sur {of})',
     'iron-city.breach-hint': 'L’estacade en travers de l’entrée tient tant que les canons des deux tours de la porte ne sont pas tombés',
     'iron-city.fleet': 'Coule les cuirassés ({n} sur {of})',
@@ -70,7 +70,7 @@ export default defineLines('iron-city', {
   },
   pt: {
     'iron-city.first': 'A Cidade de Ferro!',
-    'iron-city.first-hint': 'Os canhões dela chegam mais longe e batem mais forte que os teus. Traz a tua frota toda e quebra-a em muitas investidas',
+    'iron-city.first-hint': 'Os canhões dela chegam mais longe e batem mais forte que os teus. Traz todos os teus navios e volta as vezes que precisares',
     'iron-city.breach': 'Abre brecha na muralha exterior: cala as torres do portão ({n} de {of})',
     'iron-city.breach-hint': 'A barreira na boca do porto aguenta até caírem os canhões das duas torres do portão',
     'iron-city.fleet': 'Afunda os couraçados ({n} de {of})',
@@ -86,7 +86,7 @@ export default defineLines('iron-city', {
   },
   ja: {
     'iron-city.first': '鉄の都だ！',
-    'iron-city.first-hint': '敵の大砲はこちらより遠くまで届き、威力も強い。艦隊をすべて連れて、何度も出撃して崩していこう',
+    'iron-city.first-hint': '敵の大砲はこちらより遠くまで届き、威力も強い。船を全部連れてきて、何度でも挑もう',
     'iron-city.breach': '外壁を破れ：門塔の大砲を黙らせる（{n}/{of}）',
     'iron-city.breach-hint': '港口の防材は、二つの門塔の大砲が落ちるまで切れない',
     'iron-city.fleet': '装甲艦を沈めろ（{n}/{of}）',
@@ -102,7 +102,7 @@ export default defineLines('iron-city', {
   },
   ko: {
     'iron-city.first': '강철의 도시다!',
-    'iron-city.first-hint': '저들의 대포는 우리보다 멀리, 더 세게 쏩니다. 함대 전부를 이끌고 여러 번 출격해 무너뜨리세요',
+    'iron-city.first-hint': '저쪽 대포는 더 멀리, 더 세게 쏴요. 배를 모두 데려오고, 몇 번이고 다시 오세요',
     'iron-city.breach': '외벽 돌파: 성문 탑의 대포를 잠재우기 ({n}/{of})',
     'iron-city.breach-hint': '항구 입구의 방재는 두 성문 탑의 대포가 다 무너질 때까지 버팁니다',
     'iron-city.fleet': '철갑함 격침 ({n}/{of})',
@@ -118,7 +118,7 @@ export default defineLines('iron-city', {
   },
   de: {
     'iron-city.first': 'Die Eiserne Stadt!',
-    'iron-city.first-hint': 'Ihre Kanonen tragen weiter und treffen härter als deine. Bring deine ganze Flotte und brich sie in vielen Ausfahrten',
+    'iron-city.first-hint': 'Ihre Kanonen schießen weiter und treffen härter als deine. Bring alle deine Schiffe mit und komm so oft wieder, wie du musst',
     'iron-city.breach': 'Durchbrich die äußere Mauer: bring die Tortürme zum Schweigen ({n} von {of})',
     'iron-city.breach-hint': 'Die Sperre vor der Hafeneinfahrt hält, bis die Kanonen beider Tortürme gefallen sind',
     'iron-city.fleet': 'Versenke die Panzerschiffe ({n} von {of})',
@@ -134,7 +134,7 @@ export default defineLines('iron-city', {
   },
   tr: {
     'iron-city.first': 'Demir Şehir!',
-    'iron-city.first-hint': 'Topları seninkilerden daha uzağa ve daha sert vuruyor. Bütün donanmanı getir ve onu birçok seferde kır',
+    'iron-city.first-hint': 'Topları seninkilerden uzağa ve sert vuruyor. Bütün gemilerini getir, gerektiği kadar geri gel',
     'iron-city.breach': 'Dış surda gedik aç: kapı kulelerini sustur ({n}/{of})',
     'iron-city.breach-hint': 'Liman ağzındaki bariyer, iki kapı kulesinin topları düşene dek dayanır',
     'iron-city.fleet': 'Zırhlıları batır ({n}/{of})',

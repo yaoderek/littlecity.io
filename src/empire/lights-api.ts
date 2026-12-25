@@ -227,7 +227,7 @@ export const CUT_IDEAS: readonly string[] = ['almanac', 'chain', 'wish', 'flag']
  * A find of the world (design 8): placed by the generator (`WorldPlan.finds`, the Voyage owner's) and handed to
  * the empire with `setFinds` once the world is made (it is not saved with the empire: the world gives it back).
  */
-export type FindKind = 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment';
+export type FindKind = 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment' | 'rescue';
 export interface Find {
   id: string;
   kind: FindKind;
@@ -334,8 +334,8 @@ export type EarnedWhy = 'rate' | 'gather' | 'auto' | 'job' | 'salvage' | 'deal' 
 export interface EmpireEvents {
   /** A raid's loss was taken (`raidOver`, or a raid never reported closed by the rules): `gold` carried off. */
   raidEnded: { id: number; repelled: boolean; burnt: number; gold: number };
-  /** (Home 35) A ruin worth mending was mended: `sight`, columns round it that its gift shows her on the map. */
-  mended: { id: string; what: RuinWhat; x: number; z: number; sight: number };
+  /** (Home 35) A ruin worth mending was mended: `sight`, columns its gift shows her on the map round `shows`. */
+  mended: { id: string; what: RuinWhat; x: number; z: number; sight: number; shows: { x: number; z: number } };
   /** The player first reached a survivor town (its boat or light): +5 standing. */
   met: { town: string };
   /** A town's trader has landed with her two deals. */
@@ -364,7 +364,7 @@ export interface EmpireEvents {
    */
   earned: { at: CellKey; gold: number; why?: EarnedWhy };
   /** Blocks came in (already counted). `at` is where to show them, if anywhere. */
-  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'sawpit' | 'quarry' | 'brickworks' | 'factory' | 'lighthouse' };
+  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'sawpit' | 'quarry' | 'brickworks' | 'factory' | 'lighthouse' | 'ruin' };
   /** Stage 4: a ship slides down the slip. */
   launched: { ship: number; kind: ShipKind; yard: string; at: CellKey };
   /** Stage 5a: a survivor town joined the empire: its light is the player's now (drop the `Light.town` flag). */

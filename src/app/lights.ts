@@ -449,7 +449,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   };
   for (const l of empire.lights()) addGreat(l);
   // (Home 35) A ruin mended whose gift is the sight of the land round it: as its last piece lands.
-  empire.on('mended', (p) => void (p.sight && setTimeout(() => field.look(p.x, p.z, p.sight), RUIN_UP_MS)));
+  empire.on('mended', (p) => void (p.sight && setTimeout(() => field.look(p.shows.x, p.shows.z, p.sight), RUIN_UP_MS)));
   // A beacon relit (from the boat's bubble or the find's card): its light joins the field once the lamp is
   // burning (the Finds owner's lamp: a spark, a flare, then settled), never before. Saved at once by the rules.
   empire.on('relit', (p) => void setTimeout(() => addGreat(p.light), RELIT_SPREAD_MS));

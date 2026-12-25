@@ -7,7 +7,7 @@ import { compose, rotationX, rotationY, rotationZ, translation, type Vec3 } from
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { ball, TAU } from '@/parts/monuments/kit';
 import { cached } from '../art';
-import { block, chance, flowers, headed, ivy, look, moss, RUIN_LOOK as R, sapling, weeds, window } from './kit';
+import { block, brokenRun, chance, flowers, headed, ivy, look, moss, RUIN_LOOK as R, sapling, weeds, window } from './kit';
 
 const RED = '#d9694f', RED_DARK = '#b5503c', TIMBER = '#8a5a3c', WOOD = '#b98352', WOOD_DARK = '#8f6038', WATER = '#8fd0ee', FOAM = '#eefaff';
 const OLD_WOOD = '#8b7a66', OLD_WOOD_DARK = '#6d5f50';
@@ -221,22 +221,11 @@ export function watermillRuin(): MeshData {
     const b = new MeshBuilder({ ink: 'watermill-old' }), m = (X0 + X1) / 2;
     base(b, true);
     // The stone storey, broken down in steps to its front corner; a doorway standing alone.
-    const wall = (from: Vec3, to: Vec3, n: number, h: (u: number) => number, gap?: [number, number]): void => {
-      const len = Math.hypot(to[0] - from[0], to[2] - from[2]), yaw = Math.atan2(to[0] - from[0], to[2] - from[2]) - Math.PI / 2;
-      b.at(compose(translation(...from), rotationY(yaw)), () => {
-        for (let i = 0; i < n; i++) {
-          const u = (i + 0.5) / n, y = Math.round(h(u) / 0.2) * 0.2;
-          if (y <= 0 || (gap && u > gap[0] && u < gap[1])) continue;
-          look(b, R.old, PATTERN.stone, 'wall', () => b.box([(i / n) * len, 0, -0.11], [((i + 1) / n) * len, y, 0.11], { skip: ['bottom', 'top'] }));
-          look(b, '#e6e1d2', PATTERN.none, 'wall-top', () => b.box([(i / n) * len, y - 0.02, -0.112], [((i + 1) / n) * len, y, 0.112], { skip: ['bottom'] }));
-        }
-      });
-    };
     const j = (i: number): number => (chance(i, 4) - 0.5) * 0.3;
-    wall([X0, T, Z0 + 0.11], [X1, T, Z0 + 0.11], 13, (u) => 2.5 - 0.5 * u + j(u * 90));
-    wall([X0 + 0.11, T, Z1], [X0 + 0.11, T, Z0], 13, (u) => 0.55 + 1.9 * u * u + j(u * 70));
-    wall([X1 - 0.11, T, Z1], [X1 - 0.11, T, Z0], 13, (u) => 1.35 + 0.8 * u + j(u * 50));
-    wall([X0, T, Z1 - 0.11], [X1, T, Z1 - 0.11], 13, (u) => (u < 0.36 ? 0.35 : 1.5) + 0.35 * u + j(u * 30), [0.36, 0.64]);
+    brokenRun(b, [X0, T, Z0 + 0.11], [X1, T, Z0 + 0.11], 13, (u) => 2.5 - 0.5 * u + j(u * 90));
+    brokenRun(b, [X0 + 0.11, T, Z1], [X0 + 0.11, T, Z0], 13, (u) => 0.55 + 1.9 * u * u + j(u * 70));
+    brokenRun(b, [X1 - 0.11, T, Z1], [X1 - 0.11, T, Z0], 13, (u) => 1.35 + 0.8 * u + j(u * 50));
+    brokenRun(b, [X0, T, Z1 - 0.11], [X1, T, Z1 - 0.11], 13, (u) => (u < 0.36 ? 0.35 : 1.5) + 0.35 * u + j(u * 30), [[0.36, 0.64]]);
     b.at(translation(m, T, Z1 - 0.11), () => look(b, R.old, PATTERN.none, 'door-frame', () => {
       for (const s of [-1, 1]) b.box([s * 0.43 - 0.08, 0, -0.14], [s * 0.43 + 0.08, 1.05, 0.14], { skip: ['bottom'] });
       for (let i = 0; i < 7; i++) {
@@ -246,13 +235,13 @@ export function watermillRuin(): MeshData {
     }));
     // Bare rafters on the back wall, one fallen across.
     look(b, OLD_WOOD_DARK, PATTERN.none, 'rafters', () => {
-      const bar = (p: Vec3, len: number, yaw: number, pitch: number, w = 0.065): void => b.at(compose(translation(...p), rotationY(yaw), rotationX(pitch)), () => b.box([-w, -w, 0], [w, w, len]));
+      const bar = (p: Vec3, len: number, yaw: number, pitch: number, w = 0.065): void => void b.at(compose(translation(...p), rotationY(yaw), rotationX(pitch)), () => b.box([-w, -w, 0], [w, w, len]));
       for (const x of [X0 + 0.25, X0 + 0.95, X0 + 1.65, X1 - 0.2]) bar([x, T + 2.25, Z0 + 0.1], 1.2 + 0.5 * chance(Math.round(x * 9), 3), 0, -0.55);
       bar([X0 + 0.1, T + 1.25, 0.7], 2.75, 1.25, 0.32);
       bar([X0 + 0.05, T + 2.35, Z0 + 0.25], 2.5, Math.PI / 2, 0.05, 0.08);
     });
     // Tiles that held on, along the back.
-    look(b, '#b98a78', PATTERN.shingles, 'tiles', () => b.at(compose(translation(X0 + 0.15, T + 2.36, Z0 + 0.12), rotationX(-0.55)), () => {
+    look(b, '#b98a78', PATTERN.shingles, 'tiles', () => void b.at(compose(translation(X0 + 0.15, T + 2.36, Z0 + 0.12), rotationX(-0.55)), () => {
       b.box([0, 0.07, -0.2], [1.05, 0.13, 0.75]);
       b.box([1.05, 0.07, -0.2], [1.6, 0.13, 0.32]);
     }));

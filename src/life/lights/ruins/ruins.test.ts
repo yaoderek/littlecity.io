@@ -44,16 +44,19 @@ describe('ruins worth mending', () => {
 
   test('a ruin mended before these stays as it is', () => {
     const r = layRuins({ ...g, state: { empire: { baseSeq: base(), mended: [{ id: 'hut', x: 1, z: 1 }] } } });
-    expect(r.world).toBe(g.world);
+    const old = g.plan.finds.find((q) => q.id === 'hut')!;
+    expect(old.cells!.length).toBeGreaterThan(0);
+    for (const c of old.cells!) expect(r.world.blocks.get(c)).toBe(g.world.blocks.get(c));
     expect(r.plan.finds.find((q) => q.id === 'hut')!.what).toBeUndefined();
   });
 
   test('it takes Blocks, pays once, and is hers when the save is opened again', () => {
     const { plan } = layRuins({ ...g, state: {} }), f = plan.finds.find((q) => q.id === 'hut')!;
-    const { empire, ruins } = opened(plan.finds, null);
+    const { empire } = opened(plan.finds, null);
     empire.setFire(plan.landing.fire.x, plan.landing.fire.z);
-    expect(ruins.lack(f.id, true)).toBe('blocks');
-    expect(ruins.mend(f.id, true)).toBeNull();
+    const poor = opened(plan.finds, { ...(empire.snapshot() as object), blocksIn: 0 });
+    expect(poor.ruins.lack(f.id, true)).toBe('blocks');
+    expect(poor.ruins.mend(f.id, true)).toBeNull();
     const rich = opened(plan.finds, { ...(empire.snapshot() as object), blocksIn: 50 });
     const gold = rich.empire.gold, blocks = rich.empire.blocks, got = rich.ruins.mend(f.id, true)!;
     expect(got.gold).toBeGreaterThan(0);
@@ -62,5 +65,25 @@ describe('ruins worth mending', () => {
     expect(rich.ruins.mend(f.id, true)).toBeNull();
     const kept = opened(plan.finds, rich.empire.snapshot());
     expect(kept.ruins.lack(f.id, true)).toBe('done');
+  });
+
+  test('all nine are laid, each on its own land and clear of the rest, and an earlier save gains the new ones', () => {
+    const state: Record<string, unknown> = { ruins: { hut: [365, 369, 0] } }, laid = layRuins({ ...g, state }).plan.finds.filter((f) => f.what);
+    expect(new Set(laid.map((f) => f.what)).size).toBe(9);
+    for (const f of laid) expect(g.terrain.height[f.x + f.z * g.plan.size]!).toBeGreaterThan(0);
+    for (const a of laid) for (const b of laid) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2 * RUIN_FOOT + 1);
+    expect(Object.keys(state.ruins as object)).toHaveLength(9);
+  });
+
+  test('the Water Mill makes its Blocks and says so, once it is mended', () => {
+    const { plan } = layRuins({ ...g, state: {} }), f = plan.finds.find((q) => q.what === 'watermill')!;
+    const { empire } = opened(plan.finds, null);
+    empire.setFire(plan.landing.fire.x, plan.landing.fire.z);
+    const rich = opened(plan.finds, { ...(empire.snapshot() as object), blocksIn: 60 }), was = rich.empire.blocksAMinute!;
+    rich.ruins.mend(f.id, true);
+    expect(rich.empire.blocksAMinute).toBe(was + 2);
+    const held = rich.empire.blocks;
+    for (let t = 0; t <= 62; t++) rich.empire.tick(t * 1000, t);
+    expect(rich.empire.blocks).toBeGreaterThanOrEqual(held + 2);
   });
 });

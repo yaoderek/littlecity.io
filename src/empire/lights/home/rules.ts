@@ -27,6 +27,7 @@ import { beside, blocksAt, buyPrice, grows, isWork, joinedWorks, levelOfSize, si
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 import { takenOf } from '../places/taken';
+import { givenOf } from './given';
 import { holdShare } from '../sea/gear';
 import { TAKEN } from '../places/tuning';
 
@@ -172,6 +173,12 @@ export function installHome(ctx: Ctx): void {
     for (const p of shore === null ? [] : takenOf(ctx)) {
       ctx.rate += TAKEN.rate;
       ctx.list.push({ key: `place@${p.id}`, kind: 'route', at: shore!, rate: TAKEN.rate, staffed: true });
+    }
+    // (Home 35) A mended ruin that earns: its own steady rate.
+    for (const g of givenOf(ctx)) {
+      if (g.gold <= 0) continue;
+      ctx.rate += g.gold;
+      ctx.list.push({ key: g.key, kind: 'route', at: g.at, rate: g.gold, staffed: true });
     }
     // Blocks before gold (Home 02): the town earns nothing until it knows gold (a seller stands, gold is held).
     ideas.notice();
@@ -393,6 +400,14 @@ export function installHome(ctx: Ctx): void {
       }
       s.cut[p.key] = t;
     }
+    // (Home 35) A mended ruin that makes Blocks.
+    for (const g of givenOf(ctx)) {
+      if (g.blocks <= 0) continue;
+      const t = (s.cut[g.key] ?? 0) + dt * g.blocks, n = Math.floor(t / 60);
+      s.cut[g.key] = t - n * 60;
+      if (n > 0) ctx.addBlocks(n, g.at, 'ruin');
+      changed ||= n > 0;
+    }
     return changed;
   }
   /**
@@ -574,7 +589,9 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     get blocksAMinute() {
       let n = 0;
       for (const p of ctx.list) if (isWork(p.kind) && p.work) n += p.work.blocks;
-      return ((n * 60) / BLOCK_WORKS.every) * (ctx.resting() ? IDLE.share : 1);
+      n = (n * 60) / BLOCK_WORKS.every;
+      for (const g of givenOf(ctx)) n += g.blocks;
+      return n * (ctx.resting() ? IDLE.share : 1);
     },
     get people() {
       return ctx.awake();

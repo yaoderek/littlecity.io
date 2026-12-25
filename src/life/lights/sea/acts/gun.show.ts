@@ -9,6 +9,7 @@
 // (Home 30: it is bought on her card's Guns row, src/ui/lights/dock.ts, as every ship's are.)
 // Caps: one gun, two crew, six balls, about twenty puffs and splinters.
 
+import { talkOf } from '../rescue/talk';
 import { hyp } from '@/core/hyp';
 import { SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
@@ -394,7 +395,7 @@ export default defineSystem<State>({
     }
 
     // ── two of the crew at the gun: bent to it while it is loaded again, standing clear once it is ──
-    if (!aboard || !helm || !hull || crewActs()) {
+    if (!aboard || !helm || !hull || crewActs() || talkOf(st.stage).beat) {
       st.crew?.forEach((w) => w.hide());
       st.busy = 0;
       return;

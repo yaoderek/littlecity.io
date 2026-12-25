@@ -36,7 +36,7 @@ export interface TouchNow {
   /** She is at the helm, the glide down to her done. */
   on: boolean;
   /** Her weapon now, how far loaded (0 to 1), or null: nothing aboard fires. */
-  weapon: 'guns' | 'mortar' | null;
+  weapon: 'guns' | 'mortar' | 'missile' | null;
   loaded: number;
   /** She carries both: the small button over Fire. */
   both: boolean;
@@ -230,4 +230,4 @@ export function mountHelmTouch(parent: HTMLElement, hooks: TouchHooks): HelmTouc
 }
 
 /** The acts with a word and a picture of their own (one added later shows the spyglass). */
-export const KNOWN: ReadonlySet<string> = new Set(['relight', 'raise', 'moor', 'hail', 'join', 'sorry', 'spear', 'harpoon', 'mend', 'salvage', 'take', 'castaways', 'cast-off', 'read', 'treasure', 'place', 'tow', 'loose', 'lift', 'light', 'dive', 'surface', 'race']);
+export const KNOWN: ReadonlySet<string> = new Set(['relight', 'talk', 'raise', 'moor', 'hail', 'join', 'sorry', 'spear', 'harpoon', 'mend', 'salvage', 'take', 'castaways', 'cast-off', 'read', 'treasure', 'place', 'tow', 'loose', 'lift', 'light', 'dive', 'surface', 'race']);

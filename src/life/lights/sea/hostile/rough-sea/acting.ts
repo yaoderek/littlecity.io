@@ -12,7 +12,12 @@ export interface Staged {
   /** The way the storm's wind blows (a unit way), and the film's step. */
   wind: { dirX: number; dirZ: number };
   dt: number;
+  /** A great flash over all of it (0 to 1). */
+  light: number;
 }
+
+/** (Slice 08) The `key` of a film's great bolt: seen as long as its light lasts. */
+export const GREAT = 'great';
 
 const staged = new WeakMap<LifeStage, Staged>();
 export function stageStorm(stage: LifeStage, s: Staged | null): void {

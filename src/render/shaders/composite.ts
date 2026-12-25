@@ -941,7 +941,7 @@ void main(){
     // (Sea 03e: a warm cream, the cloud's own sunlit top. The day's pale blue laid over an amber bank was lilac.)
     {
       float day = (1.0 - night) * (1.0 - dusk);
-      vec3 skyDay = vec3(1.0, 0.95, 0.86) * uTint + uLift;
+      vec3 skyDay = mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.92, 1.1), uMistStorm.w) * uTint + uLift;
       g = mix(g, mix(mc, skyDay, 0.6), bg * smoothstep(0.0, 0.03, upM) * smoothstep(-0.02, 0.3, upM) * day * (1.0 - step(0.996, glow)));
     }
 #endif

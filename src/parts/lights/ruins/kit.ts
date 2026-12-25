@@ -7,7 +7,7 @@
 import { compose, rotationX, rotationY, rotationZ, translation, type Vec3 } from '@/core/mat4';
 import { PATTERN, type MeshBuilder, type ColorInput, type PatternId } from '@/gen/mesh';
 import { mound, tube, tuft } from '@/parts/ground/kit';
-import { ball, TAU } from '@/parts/monuments/kit';
+import { ball, ring, TAU } from '@/parts/monuments/kit';
 import { PALETTE } from '@/style/palette';
 import { FINDS_LOOK } from '../finds';
 
@@ -153,4 +153,51 @@ export function flowers(b: MeshBuilder, at: readonly (readonly [number, number, 
       look(b, (i + k) % 3 ? PALETTE.white : PALETTE.yellow, PATTERN.none, 'flower', () => ball(b, fx, y + h, fz, 0.048, 0.03, 6));
     }
   });
+}
+
+/**
+ * A straight wall broken off, from `from` to `to` along the ground: its height at each of `n` stretches is `h(u)`, cut to
+ * whole courses; a stretch inside a `gap` is left out.
+ */
+export function brokenRun(b: MeshBuilder, from: Vec3, to: Vec3, n: number, h: (u: number) => number, gaps: readonly (readonly [number, number])[] = [], colour: ColorInput = R.old, thick = 0.22): void {
+  const len = Math.hypot(to[0] - from[0], to[2] - from[2]), yaw = Math.atan2(to[0] - from[0], to[2] - from[2]) - Math.PI / 2, w = thick / 2;
+  b.at(compose(translation(...from), rotationY(yaw)), () => {
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, y = Math.round(h(u) / 0.2) * 0.2;
+      if (y <= 0 || gaps.some((g) => u > g[0] && u < g[1])) continue;
+      look(b, colour, PATTERN.stone, 'wall', () => b.box([(i / n) * len, 0, -w], [((i + 1) / n) * len, y, w], { skip: ['bottom', 'top'] }));
+      look(b, '#e6e1d2', PATTERN.none, 'wall-top', () => b.box([(i / n) * len, y - 0.02, -w - 0.002], [((i + 1) / n) * len, y, w + 0.002], { skip: ['bottom'] }));
+    }
+  });
+}
+
+/** A bell hanging from y 0, its mouth `r` wide and open below. */
+export function bell(b: MeshBuilder, r: number, colour: ColorInput = R.gold, dark: ColorInput = R.brassDark): void {
+  look(b, colour, PATTERN.none, 'bell', () => b.lathe([[r, -r * 1.75], [r * 0.86, -r * 1.6], [r * 0.68, -r * 1.1], [r * 0.6, -r * 0.55], [r * 0.42, -r * 0.22], [0, -r * 0.12]], { segments: 14 }));
+  look(b, dark, PATTERN.none, 'bell-in', () => {
+    ring(b, r * 0.8, -r * 1.42, r * 0.12, r * 0.1, 14);
+    b.lathe([[0, -r * 1.7], [r * 0.99, -r * 1.7]], { segments: 14 });
+    b.boxAt([0, -r * 0.16, 0], [r * 0.3, r * 0.2, r * 0.16]);
+    ball(b, 0, -r * 1.82, 0, r * 0.2, r * 0.2, 6);
+  });
+}
+
+/** A round-headed opening in shadow on a wall facing +Z, its frame of stone round it; `lit`: lamplight in it at dusk. */
+export function opening(b: MeshBuilder, w: number, h: number, frame: ColorInput = R.trim, inside: ColorInput = R.hollow, ink = 'opening', lit = false): void {
+  look(b, frame, PATTERN.none, `${ink}-frame`, () => b.polygon(headed(w + 0.14, h + 0.08, 0.012)));
+  look(b, inside, lit ? PATTERN.glass : PATTERN.none, ink, () => b.polygon(headed(w, h, 0.02)));
+}
+
+/** Two sloped faces and a gable's thickness: a roof over x0..x1, its ridge along Z, eaves at y `eave`. */
+export function saddle(b: MeshBuilder, x0: number, x1: number, z0: number, z1: number, eave: number, ridge: number, thick = 0.1): void {
+  const m = (x0 + x1) / 2, dn = (p: Vec3): Vec3 => [p[0], p[1] - thick, p[2]];
+  for (const s of [-1, 1]) {
+    const e = s > 0 ? x1 : x0, A: Vec3 = [e, eave, z1], B: Vec3 = [e, eave, z0], C: Vec3 = [m, ridge, z0], D: Vec3 = [m, ridge, z1];
+    const side = (p: Vec3, q: Vec3): void => void (s > 0 ? b.polygon([dn(p), dn(q), q, p]) : b.polygon([dn(q), dn(p), p, q]));
+    if (s > 0) b.quad(A, B, C, D);
+    else b.quad(B, A, D, C);
+    side(A, B);
+    side(D, A);
+    side(B, C);
+  }
 }

@@ -471,7 +471,7 @@ function frame(st: State, dt: number): void {
     }
     const kind = bubbleOf(f, s, host.mist(f.x, f.z), boat);
     if (!kind) continue;
-    const at = f.what ? d.top : kind === 'mend' ? d.ruin!.lay.bubble : d.wreck ? { x: d.wreck.lay.hull.x, y: SEA_Y + 1.5, z: d.wreck.lay.hull.z } : { x: f.x + 0.5, y: SEA_Y + 0.6, z: f.z + 0.5 };
+    const at = f.what ? { ...d.top, y: d.top.y - RUIN_ART[f.what].top + RUIN_ART[f.what].low } : kind === 'mend' ? d.ruin!.lay.bubble : d.wreck ? { x: d.wreck.lay.hull.x, y: SEA_Y + 1.5, z: d.wreck.lay.hull.z } : { x: f.x + 0.5, y: SEA_Y + 0.6, z: f.z + 0.5 };
     st.bubbles.set(f.id, { ...at, kind });
   }
 }
@@ -480,8 +480,8 @@ function targets(st: State): TapTarget[] {
   const out: TapTarget[] = [];
   for (const d of st.drawn.values()) {
     if (d.bottle && d.bottle.up >= 0) continue;
-    // (Home 35: a ruin mended has nothing more to click.)
-    if (d.find.what && st.host!.rules.status(d.find.id).done) continue;
+    // (Home 35: a ruin mended has nothing more to click, but the Sundial, which turns the day.)
+    if (d.find.what && d.find.what !== 'sundial' && st.host!.rules.status(d.find.id).done) continue;
     out.push({ ...(d.find.what ? { shows: true } : {}), hit: (o, dir) => {
       let best: number | null = null;
       for (const c of d.taps) {

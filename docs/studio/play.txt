@@ -4,6 +4,9 @@ opening-film | NEW: just the opening film | Click once first or the browser keep
 first-launch | NEW: take the boat the second it's mended | The pointing hand is on it. Click any time, even mid-repair.
 set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
+# Your first sail
+rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
+rescue-talk | NEW: straight to their talk | The last part of the rescue.
 # The new economy
 next-ship | NEW: what your next ship costs | Sailing now earns far more than the town. The list tells you what the next ship still needs.
 resting | NEW: the town while you're away | It earns slowly when nobody is playing.
@@ -64,7 +67,7 @@ film-raid-far | NEW: raiders come while you are far away | The view flies all th
 film-colossus | Meeting the Colossus | No clouds: flies out and back.
 film-kraken | The first kraken beaten | No clouds: flies out and back.
 film-serpent | NEW: the first serpent beaten | One unbroken shot.
-film-storm | NEW: the first storm | One unbroken shot, and the flicker is gone.
+film-storm | NEW: the first storm | A slate-grey sky and a wall of water that lifts your ship.
 film-great-lighthouse | NEW: meeting the Great Lighthouse | One unbroken shot.
 film-world-tree | NEW: meeting the World Tree | One unbroken shot.
 # The map and menus
@@ -106,9 +109,13 @@ place-ruin | A ruin | Being remade: unique buildings that rebuild in seconds.
 # Towns that remember
 town-first-shot | NEW: fire on a town | Its people run and its flag goes grey. Fire again: the flag goes red and it fires back.
 town-sorry | NEW: say sorry | Press E, pay 200 gold, and it forgives you.
+town-thanks | NEW: a town you helped thanks you | They're pleased, and they say so.
+town-ally | NEW: a friendly town helps you | It sends a ship when raiders come.
 town-revenge | NEW: a town takes revenge | Its own ships come to your harbour, by name.
 # Your town and ships
-ruin-observatory | NEW: the first ruin you can rebuild | One click, 5 Blocks: it flies up stone by stone and opens the map all round.
+ruins | NEW: nine ruins to rebuild | Click each one and it flies up stone by stone. Each gives you something for good.
+ruins-mended | NEW: all nine rebuilt | Observatory, water mill, bell tower, glasshouse, bathhouse, library, aviary, sundial, arena.
+ruin-arena | NEW: the Arena in ruins, far from home | The dearest: 50 Blocks, pays 4,000 gold and 2 gold a second.
 shipyard-shop | NEW: one shipyard sells every ship | Unlock a kind once with gold, then build it cheaply. The separate Boatyard is gone.
 ship-unlock | NEW: unlocking a new ship | Lots of gold once.
 building-names | Point at a building | Its name and what it makes.

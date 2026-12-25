@@ -13,9 +13,10 @@ import { resolveShape } from '@/resolve/index';
 import { keyX, keyY, keyZ, setMapSize, type CellKey } from '@/core/grid';
 import { setBuildGate } from '@/world/world';
 import { inNear, slotBox, slotOf } from './chart';
-import { LANDING } from './empire-world';
+import { generateEmpireWorld, LANDING } from './empire-world';
 import { geography } from './geography/geography';
 import { onlyRecipes, outerHash } from './relay';
+import { RUIN_FOOT } from './ruins';
 import { toRecord, type EmpireRecord } from './save';
 
 afterAll(() => {
@@ -41,6 +42,9 @@ const inBox = (id: string) => { const [x0, z0, x1, z1] = slotBox(slotOf(id)!); r
 /** The two wonders built otherwise since (the Great Lighthouse: Lighthouses 11), and whether a cell is in neither's water. */
 const CHANGED = ['colossus', 'great-lighthouse'].map((id) => ({ id, has: inBox(id) }));
 const outsideHis = (c: number): boolean => !CHANGED.some((w) => w.has(c));
+// (Home 35) And the old ruins are the nine worth mending: their blasted blocks and the wild trees where the new ones stand are
+// taken up, nothing of hers; the far ones are found besides.
+const before = new Map(generateEmpireWorld(rec.seed, { landing: 7 }).plan.finds.map((f) => [f.id, f]));
 const inOrder = <T extends readonly unknown[]>(list: Iterable<T>): T[] => [...list].sort((a, b) => (a[0] as number) - (b[0] as number));
 
 describe('an Empire saved before the mountains had ridges', () => {
@@ -69,7 +73,15 @@ describe('an Empire saved before the mountains had ridges', () => {
       // (The plan itself is not compared: two wonders in it are built otherwise since; all of hers and the land is.)
       const { state, plan: _p, blocks: _b, floors: _f, edges: _e, ...rest } = opened;
       expect(parts).toEqual(rest);
-      expect(inOrder([...b.world.blocks].filter(([c]) => outsideHis(c)).map(([c, q]) => [c, q.kind, q.color, q.rot, q.seq] as const))).toEqual(inOrder(rec.blocks.filter(([c]) => outsideHis(c)).map((q) => q.slice(0, 5) as unknown as readonly [number, unknown])));
+      const ruins = b.plan.finds.filter((f) => f.what);
+      expect(ruins.length).toBeGreaterThan(0);
+      const taken = new Set(rec.blocks.filter(([c]) => !b.world.blocks.has(c as CellKey) && outsideHis(c)).map(([c]) => c));
+      for (const q of rec.blocks) if (taken.has(q[0])) {
+        expect(q[4]).toBeLessThan(rec.state.empire.baseSeq);
+        const near = ruins.some((r) => Math.max(Math.abs(keyX(q[0] as CellKey) - r.x), Math.abs(keyZ(q[0] as CellKey) - r.z)) <= RUIN_FOOT);
+        expect(ruins.some((r) => before.get(r.id)?.cells?.includes(q[0] as CellKey)) || ((q[1] as string) === 'tree' && near)).toBe(true);
+      }
+      expect(inOrder([...b.world.blocks].filter(([c]) => outsideHis(c)).map(([c, q]) => [c, q.kind, q.color, q.rot, q.seq] as const))).toEqual(inOrder(rec.blocks.filter(([c]) => outsideHis(c) && !taken.has(c)).map((q) => q.slice(0, 5) as unknown as readonly [number, unknown])));
       expect(inOrder([...b.world.floors].filter(([c]) => outsideHis(c)))).toEqual(inOrder(rec.floors.filter(([c]) => outsideHis(c))));
       expect(inOrder([...b.world.edges].filter(([e]) => outsideHis(e >> 1)))).toEqual(inOrder(rec.edges.filter(([e]) => outsideHis(e >> 1))));
       expect((b.state.voyage as { ships: unknown }).ships).toEqual(rec.state.voyage.ships);
@@ -80,6 +92,7 @@ describe('an Empire saved before the mountains had ridges', () => {
       was.outer = rec.state.outer;
       if (laid === undefined) delete was.empire.laid;
       else was.empire.laid = laid;
+      delete (was as { ruins?: unknown }).ruins;
       expect(sha(JSON.stringify(was))).toBe(state);
       // Saved as the game saves it, and opened once more.
       const run = runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => NOW + 1000);
@@ -100,8 +113,8 @@ describe('an Empire saved before the mountains had ridges', () => {
     const b = (await bootLights(new URLSearchParams('empire=1&seed=7'), NOW, async () => shelf))!;
     expect(b.fresh).toBe(true);
     expect(b.state).toMatchObject({ landing: LANDING, outer: outerHash(LANDING) });
-    expect(LANDING).toBe(8);
-    expect(outerHash(8)).not.toBe(outerHash(7));
+    expect(LANDING).toBe(9);
+    expect(outerHash(LANDING)).not.toBe(outerHash(7));
     expect(onlyRecipes(rec.state.outer, 7)).toEqual(['colossus', 'great-lighthouse']);
     expect(toRecord('main', b.world, b.plan.size, b.seen, b.state, NOW).v).toBe(2);
     expect(toRecord('main', b.world, b.plan.size, b.seen, { landing: 7 }, NOW).v).toBe(1);
