@@ -68,6 +68,7 @@ interface State {
   gone: number;
   warm: InstanceHandle[];
   clock: number;
+  boil: number;
   burst: boolean;
   wakeAt: number;
   close: number;
@@ -94,7 +95,7 @@ function launchSpray(st: State, x: number, z: number): void {
 export default defineSystem<State>({
   id: 'lights.sea.missile',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, of: null, body: null, flames: [], hatch: null, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, burst: false, wakeAt: 0, close: 0, m: [...HIDDEN] }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, of: null, body: null, flames: [], hatch: null, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, boil: 0, burst: false, wakeAt: 0, close: 0, m: [...HIDDEN] }),
   update(st, dt) {
     const o = flownOn(st.stage);
     if (!o && !st.of && !st.trail.length && !st.fx.count) return;
@@ -108,8 +109,13 @@ export default defineSystem<State>({
       st.wakeAt = 0;
       st.close = 0;
       warmHits(st.fx);
+      st.boil = 0;
+    }
+    // (The water boils over her as long as the breath is held.)
+    if (o?.phase === 'breath' && (st.boil -= dt) <= 0) {
+      st.boil = 0.4;
       for (let i = 0; i < 9; i++) {
-        const a = i * 2.2, r = 0.25 + 0.5 * rand(i, 'boil');
+        const a = i * 2.2 + st.clock, r = 0.25 + 0.5 * rand(i, 'boil');
         st.fx.play('life-crown', () => crownMesh(6), 0.4, (t, m) => {
           const w = 0.3 + 0.7 * t;
           place(o.from.x + Math.cos(a) * r, SEA_Y - 0.04, o.from.z + Math.sin(a) * r, a, w, Math.max(0.01, 0.7 * w * Math.sin(Math.PI * t)), w, m);

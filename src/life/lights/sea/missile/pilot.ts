@@ -24,7 +24,7 @@ export const PILOT = {
   mega: 1.8,
   breath: 0.5,
   /** The breath is held till what she fires at stands whole, this long at most. */
-  hold: 6,
+  hold: 10,
   /** Seconds the eye takes to fall in behind it. */
   join: 0.75,
   /** In the held breath it comes down to her: this far behind her, this high, looking this far down (degrees). */
