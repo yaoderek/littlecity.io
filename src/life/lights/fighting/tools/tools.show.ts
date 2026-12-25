@@ -17,7 +17,11 @@ import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { appView } from '@/life/lights/view';
 import { mischiefOf, type Director, type Strike } from '@/life/mischief/director';
+import { fireLobeMesh, smokeMesh } from '@/life/mischief/meshes';
 import { waveRadius } from '@/life/mischief/nuke-timing';
+import { directionOf } from '@/empire/voyage/sailing';
+import type { Foe } from '@/empire/lights/fighting/foes';
+import { place } from '@/life/motion/pose';
 import { hitAt, splashAt } from '../blast/hit';
 import attack from '../town-attack/town-attack.rules';
 import { aimAt, type Aimed, type AimTool } from './aim';
@@ -33,6 +37,8 @@ interface State {
   bolts: Map<Strike, string>;
   /** Her bombs falling (others' blasts are not hers). */
   bombs: Set<number>;
+  /** Ships a bolt set alight: seconds of fire left, and to the next flame. */
+  alight: Map<string, { left: number; next: number; n: number }>;
   waves: { x: number; z: number; t: number; done: Set<string> }[];
   /** Each raider's way over the water, columns a second. */
   ways: Map<string, { x: number; z: number; vx: number; vz: number }>;
@@ -72,11 +78,30 @@ function strike(st: State, power: ToolPower, x: number, z: number, o: { on?: str
   else go();
   for (const h of hit) {
     hitAt(st.fx, st.stage, h.x, SEA_Y + 0.7, h.z, { kill: h.sunk });
-    if (power === 'lightning' && !h.sunk) sea?.dismast(h.id);
+    if (power === 'lightning' && !h.sunk) {
+      sea?.dismast(h.id);
+      st.alight.set(h.id, { left: TOOLS.bolt.burns, next: 0, n: 0 });
+    }
   }
   // (Their boat, or its men with her gold.)
   sea?.blown(x, z, o.within ?? TOOLS.reach[power]);
   return hit;
+}
+
+/** Flames along its deck, licking up, and its smoke. */
+function burns(st: State, f: Foe, b: { next: number; n: number }): void {
+  b.next = 0.13;
+  const n = b.n++, [ux, uz] = directionOf(f.heading ?? 0), k = (((n * 37) % 11) / 11 - 0.5) * (f.long ?? 3) * 0.6, x = f.x + ux * k, z = f.z + uz * k;
+  const tone = 1 + (n % 3), w = st.ways.get(f.id);
+  st.fx.play(`tools-fire${n % 3}${tone}`, () => fireLobeMesh(n % 3, tone), 0.75, (t, m) => {
+    const s = 0.62 * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8);
+    place(x + (w?.vx ?? 0) * t * 0.75, SEA_Y + 0.65 + 1.2 * t, z + (w?.vz ?? 0) * t * 0.75, n, s, s * 1.5, s, m);
+  });
+  if (n % 3 === 0)
+    st.fx.play('tools-smoke', () => smokeMesh(false, 1, 0), 2.2, (t, m) => {
+      const s = 0.6 * (0.5 + t) * (1 - t);
+      place(x + t * 0.9, SEA_Y + 1.8 + 3 * t, z, n, s, s, s, m);
+    });
 }
 
 function attach(st: State, e: Empire | null): void {
@@ -126,7 +151,7 @@ export default defineSystem<State>({
   // After the ships have moved (the attack 26.5, the landing 26).
   order: 26.8,
   create(ctx) {
-    const st: State = { stage: ctx.stage, e: null, d: null, off: () => {}, fx: new Fx(ctx.stage), bolts: new Map(), bombs: new Set(), waves: [], ways: new Map() };
+    const st: State = { stage: ctx.stage, e: null, d: null, off: () => {}, fx: new Fx(ctx.stage), bolts: new Map(), bombs: new Set(), waves: [], ways: new Map(), alight: new Map() };
     states.set(ctx.stage, st);
     return st;
   },
@@ -148,6 +173,12 @@ export default defineSystem<State>({
     for (const [s, id] of st.bolts) {
       const f = foes.find((q) => q.id === id);
       if (f) [s.point[0], s.point[2]] = [f.x, f.z];
+    }
+    for (const [id, b] of st.alight) {
+      const f = foes.find((q) => q.id === id);
+      b.left -= dt;
+      if (!f || b.left <= 0) st.alight.delete(id);
+      else if ((b.next -= dt) <= 0) burns(st, f, b);
     }
     for (const w of st.waves) {
       w.t += dt;

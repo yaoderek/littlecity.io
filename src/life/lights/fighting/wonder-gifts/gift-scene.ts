@@ -3,7 +3,7 @@
 import type { SceneKit } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
 import { atWonder } from '../wonder-fights/colossus/colossus-fight.scene';
-import { GIFTS_BAG } from '@/empire/lights/sea/gifts';
+import { ITEMS_BAG } from '@/empire/lights/sea/items';
 import gifts from './wonder-gifts.rules';
 import { WONDER_GIFTS } from './gifts';
 
@@ -11,7 +11,7 @@ import { WONDER_GIFTS } from './gifts';
 export function offWonder(kit: SceneKit, wonder: string, middle: Readonly<{ x: number; z: number }>, off: { x: number; z: number }, to: { x: number; z: number }, kinds: readonly string[] = ['galleon', 'cog']): SceneKit['look'] {
   const { st } = kit, s = st.e.snapshot() as Record<string, unknown> & { content?: Record<string, unknown> };
   const won = ((s.content?.conquest as { won?: string[] } | undefined)?.won ?? []).filter((w) => w !== wonder);
-  s.content = { ...s.content, conquest: { won: [...won, wonder] }, [GIFTS_BAG]: { given: WONDER_GIFTS.map((g) => g.wonder).filter((w) => w !== wonder), fist: { on: null, lost: false } } };
+  s.content = { ...s.content, conquest: { won: [...won, wonder] }, [ITEMS_BAG]: { given: WONDER_GIFTS.map((g) => g.wonder).filter((w) => w !== wonder), on: {}, fist: { on: null, lost: false } } };
   st.e = st.fresh(s);
   return atWonder(kit, wonder, middle, off, to, kinds, () => undefined);
 }

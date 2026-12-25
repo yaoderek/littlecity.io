@@ -11,7 +11,7 @@
 // (a bomb). Its bag (`state.content['raid-tools']`): her first three were given, the lesson was given, and the row in the
 // Missions after it was tapped or done with.
 
-import { burnFoe, foesOf, slowFoe, strikeFoe, type Foe } from '@/empire/lights/fighting/foes';
+import { foesOf, slowFoe, strikeFoe, type Foe } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import { hersIn } from '@/empire/lights/shared/own';
@@ -26,7 +26,7 @@ export const TOOL_POWERS: readonly ToolPower[] = ['lightning', 'bomb', 'big-one'
 export const TOOLS = {
   /** Columns from a hull at which each still tells. */
   reach: { lightning: 1.3, bomb: 3, 'big-one': 26 },
-  /** Lightning: this share of a hull, `most` hits at the most; seconds it burns, and sails half as fast. */
+  /** Lightning: this share of a hull, `most` hits at the most; seconds it is seen burning, and sails half as fast. */
   bolt: { share: 1 / 3, most: 4, burns: 14, slow: 0.5, slowFor: 20 },
   /** The bomb: a hull of `small` hits or fewer is sunk; of a bigger one this share, `most` at the most. */
   bomb: { small: 8, share: 0.6, most: 14 },
@@ -142,8 +142,6 @@ export default defineRules<ToolsBag, RaidTools>({
             const mine = f.id.startsWith(LANDS) ? n - COUNTED[p] : n;
             for (let i = 0; i < mine; i++) if (!strikeFoe(ctx, f.id)) break;
             if (p === 'lightning' && !sunk) {
-              // (Its fire is seen; the bolt itself did the harm.)
-              burnFoe(ctx, f.id, TOOLS.bolt.burns * 9, ctx.s.played + TOOLS.bolt.burns);
               slowFoe(ctx, f.id, TOOLS.bolt.slow, ctx.s.played + TOOLS.bolt.slowFor);
             }
             return { ...at, sunk };

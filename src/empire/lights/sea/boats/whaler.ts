@@ -4,7 +4,8 @@ import type { BoatDef } from './define';
 
 export const whaler: BoatDef = {
   level: 2,
-  price: 700,
+  price: 800,
+  blocks: 30,
   minutes: 0.5,
   top: 2.9,
   turn: 70,

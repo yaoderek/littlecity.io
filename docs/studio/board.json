@@ -32,9 +32,14 @@
       "title": "The economy rebuilt: the first two hours",
       "area": "Start & economy",
       "ref": "Home 33",
-      "state": "building",
+      "state": "review",
       "what": "Exploring pays far more than the town, gold buys workshops, ships cost gold and Blocks. Cog in about 16 minutes, frigate 47, galleon 2 hours. The town slows down while you are away.",
-      "links": [],
+      "links": [
+        {
+          "label": "What the next ship wants",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=next-ship"
+        }
+      ],
       "updated": "2026-12-25T05:00:00.000Z"
     },
     {
@@ -42,9 +47,22 @@
       "title": "Bosses drop items that transform your ship",
       "area": "Enemies & fights",
       "ref": "Fighting 33",
-      "state": "building",
+      "state": "review",
       "what": "Living Heart, Drowned Bell, Sky Anchor, Bronze Fist, Kraken's Arm, Serpent's Crest. They replace the wonder ships.",
-      "links": [],
+      "links": [
+        {
+          "label": "The Living Heart",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=item-living-heart"
+        },
+        {
+          "label": "The Drowned Bell",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=item-drowned-bell"
+        },
+        {
+          "label": "Side by side",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=items-fleet"
+        }
+      ],
       "updated": "2026-12-25T05:00:00.000Z"
     },
     {
@@ -1742,11 +1760,11 @@
       "links": [
         {
           "label": "World Tree: living ship",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=gift-world-tree"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=item-living-heart"
         },
         {
           "label": "Cathedral: bell ship",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=gift-cathedral"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=item-drowned-bell"
         },
         {
           "label": "Floating isles: isle ship",
@@ -1758,7 +1776,7 @@
         },
         {
           "label": "All in a fight",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=gift-fleet"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=items-fleet"
         },
         {
           "label": "Throw the isle",
@@ -2167,7 +2185,12 @@
       "ref": "Sea 46",
       "state": "building",
       "what": "Take the helm the moment the boat is mended. At the harbour mouth, wrecked sailors with a lantern give you a cannon and gold, and tell of the Great Lighthouse.",
-      "links": []
+      "links": [
+        {
+          "label": "Take the boat",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=first-launch"
+        }
+      ]
     },
     {
       "id": "p34-tests",
@@ -2183,7 +2206,7 @@
       "title": "One shipyard, unlock then build",
       "area": "Ships & fleet",
       "ref": "Home 37",
-      "state": "todo",
+      "state": "building",
       "what": "The Boatyard goes. One cheap shipyard, one list of ships. Pay a lot of gold once to unlock a type, then build it cheaply.",
       "links": []
     },

@@ -13,12 +13,12 @@ export default defineScene({
   sees: 'By the town: three Brickworks at levels 1, 2 and 3 (more smoke and bricks, then a second, taller chimney). Click one for its card. Pick the Brickworks on the build bar, press R to turn it, and place it: it costs gold.',
   from: 'town',
   make({ st }) {
-    st.grant({ gold: 9000, blocks: 200 });
+    st.grant({ gold: 20000, blocks: 200 });
     while (st.feedFire());
     st.look();
     const at = row(st, 'brickworks', [1, 2, 3], 3);
     st.tick(65);
-    st.grant({ setGold: 420, setBlocks: 30 });
+    st.grant({ setGold: st.e.specials().find((x) => x.piece === 'brickworks')!.price + 200, setBlocks: 30 });
     round = at.round;
     return { x: at.x, z: at.z, zoom: 3.4 };
   },

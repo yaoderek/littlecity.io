@@ -3,7 +3,8 @@ import type { BoatDef } from './define';
 
 export const sloop: BoatDef = {
   level: 1,
-  price: 450,
+  price: 500,
+  blocks: 20,
   minutes: 0.4,
   top: 3.9,
   turn: 48,

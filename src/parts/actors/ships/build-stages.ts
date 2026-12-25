@@ -43,7 +43,7 @@ export type YardKind = 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad'
 const INK = 'shipyard-hull';
 
 /** How many ribs each kind is framed with, and how many strakes it is planked in. */
-const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13, pathfinder: 11, frigate: 13, ironclad: 15, bellship: 13, isleship: 11, greenship: 13, ...(Object.fromEntries(BOAT_HULLS.map((k) => [k, 9])) as Record<BoatHull, number>) };
+const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13, pathfinder: 11, frigate: 13, ironclad: 15, isleship: 11, ...(Object.fromEntries(BOAT_HULLS.map((k) => [k, 9])) as Record<BoatHull, number>) };
 const STRAKES = 7;
 /** The paint goes on to these heights (hull frame), one band a step: none, bottom and boot, to the wale, the upper works, all. */
 const PAINT = [-9, 0.08, 0.3, 0.62, 9];

@@ -1,6 +1,7 @@
 // Fishing (Life 01): a haul in a shoal pays its fish's gold once and thins the shoal; it comes back after
 // FISHING.again seconds of play; the bag saves; the first shoal is seen once. The net's question answers yes until
 // the shop answers. The scene opens as the shell opens it, her ship at the helm just short of a shoal, bow on it.
+import { PAY } from '@/empire/lights/sea/pay';
 import '@/life/lights/towns/grow';
 import { describe, expect, test } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
@@ -24,13 +25,13 @@ describe('fishing', () => {
     run(2);
     const before = gold();
     expect(f.thin('fishing:3,4')).toBe(false);
-    expect(f.haul('fishing:3,4', 100, 120, 'mackerel')).toBe(FISHING.gold.mackerel);
+    expect(f.haul('fishing:3,4', 100, 120, 'mackerel')).toBe(PAY.fish.mackerel[0]);
     run(1);
-    expect(gold()).toBe(before + FISHING.gold.mackerel);
+    expect(gold()).toBe(before + PAY.fish.mackerel[0]);
     expect(f.caught).toBe(1);
     expect(f.thin('fishing:3,4')).toBe(true);
     expect(f.haul('fishing:3,4', 100, 120, 'mackerel')).toBe(0);
-    expect(f.haul('fishing:5,4', 160, 120, 'tuna')).toBe(FISHING.gold.tuna);
+    expect(f.haul('fishing:5,4', 160, 120, 'tuna')).toBe(PAY.fish.tuna[0]);
     run(FISHING.again + 2);
     expect(f.thin('fishing:3,4')).toBe(false);
   });

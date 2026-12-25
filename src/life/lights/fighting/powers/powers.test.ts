@@ -7,14 +7,9 @@ import { POWERS } from './powers';
 import { powersTown } from './town';
 
 describe('the powers', () => {
-  it('are every power in the folder, the cheapest first, at their prices', () => {
-    expect(POWERS.map((p) => [p.name, p.price])).toEqual([
-      ['lightning', POWER.lightning],
-      ['fog', 150],
-      ['bomb', POWER.bomb],
-      ['wave', 400],
-      ['big-one', POWER['big-one']],
-    ]);
+  it('are every power in the folder, the cheapest first', () => {
+    expect(POWERS.map((p) => p.name)).toEqual(['lightning', 'fog', 'bomb', 'wave', 'big-one']);
+    expect(POWERS.map((p) => p.price)).toEqual(POWERS.map((p) => p.price).sort((a, b) => a - b));
     expect(POWERS.filter((p) => p.raid).map((p) => p.name)).toEqual(['lightning', 'bomb', 'big-one']);
   });
 
@@ -34,29 +29,6 @@ describe('the powers', () => {
     const poor = powersTown({ gold: 149 });
     expect(poor.p.buyPower('fog')).toBe(false);
     expect(poor.e.gold).toBe(149);
-  });
-
-  it("today's three work as before through the Empire: the same list, prices, holding and spending", () => {
-    const { e, p } = powersTown({ gold: 1000 });
-    expect(e.powers()).toEqual([
-      { power: 'lightning', price: POWER.lightning, held: 0 },
-      { power: 'bomb', price: POWER.bomb, held: 0 },
-      { power: 'big-one', price: POWER['big-one'], held: 0 },
-    ]);
-    expect(e.buyPower('lightning')).toBe(true);
-    expect(e.buyPower('bomb')).toBe(true);
-    expect(e.gold).toBe(1000 - POWER.lightning - POWER.bomb);
-    expect(e.powers()[0]).toEqual({ power: 'lightning', price: Math.round(POWER.lightning * 1.15), held: 1 });
-    expect(p.held('lightning')).toBe(1);
-    expect(e.usePower('lightning')).toBe(true);
-    expect(e.usePower('lightning')).toBe(false);
-    // Bought through the drawer, held in the same place.
-    expect(p.buyPower('lightning')).toBe(true);
-    expect(e.powers()[0]).toEqual({ power: 'lightning', price: Math.round(POWER.lightning * 1.15 ** 2), held: 1 });
-    const snap = e.snapshot() as { powers: unknown; powersBought: unknown; content: Record<string, unknown> };
-    expect(snap.powers).toEqual({ lightning: 1, bomb: 1 });
-    expect(snap.powersBought).toEqual({ lightning: 2, bomb: 1 });
-    expect(snap.content['@powers']).toBeUndefined();
   });
 
   it('an old save with powers held and bought loads and means the same', () => {

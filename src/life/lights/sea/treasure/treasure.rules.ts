@@ -15,7 +15,7 @@
 
 import { defineRules } from '@/empire/lights/shared/content';
 import { key } from '@/core/grid';
-import { givePowerOf } from '@/life/lights/fighting/powers/powers';
+import { givePowerOf } from '../../fighting/powers/powers';
 import { layLead, laySpot, type LayWorld } from './lay';
 import { GREAT, isCloth, KEEPSAKES, mapOf, MAPS, QUARTERS, type Cloth, type Keepsake, type MapDef, type P } from './maps';
 

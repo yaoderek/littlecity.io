@@ -1,0 +1,80 @@
+// The items by themselves (Fighting 33): what comes up out of a beaten giant and floats till she sails through it. Each hangs from or
+// stands about the origin and is about 1.6 across. Owner: Fighting.
+import { translation } from '@/core/mat4';
+import { airborne, MIST } from '@/gen/airborne';
+import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { smoothBall } from '@/gen/soft';
+import { lump, tube } from '@/parts/ground/kit';
+import { cached } from '@/parts/lights/art';
+import { drawHeart, HEART_COLORS } from '@/parts/actors/ships/items/living-heart';
+import { strand } from '@/parts/actors/ships/items/kit';
+
+const NONE = airborne(PATTERN.none);
+
+/** The Living Heart in a cradle of curled roots, leaves and two flowers about it. */
+export const heartMesh = (): MeshData =>
+  cached('item-heart', () => {
+    const b = new MeshBuilder({ ink: 'item-heart' });
+    b.setPattern(NONE);
+    drawHeart(b, [0, 0.08, 0], 0.62);
+    b.with({ color: '#a37a55', pattern: NONE, ink: 'roots' }, () => {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.3, c = Math.cos(a), s = Math.sin(a), k = i % 2 ? 1 : 0.8;
+        tube(b, [[c * 0.05, -0.86, s * 0.05], [c * 0.5, -0.74, s * 0.46], [c * 0.86, -0.3 * k, s * 0.74], [c * 0.84, 0.22 * k, s * 0.72], [c * 0.62, 0.42 * k, s * 0.56]], [0.11, 0.1, 0.075, 0.05, 0.018], { seg: 6 });
+      }
+      tube(b, [[0, -0.7, 0], [0.05, -1, 0.02], [-0.04, -1.3, 0]], [0.13, 0.08, 0.015], { seg: 6 });
+    });
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.9 + 0.2, r = 0.82 + 0.08 * (i % 3);
+      b.with({ color: i % 2 ? HEART_COLORS.LEAF : HEART_COLORS.LIGHT, pattern: NONE, ink: `leaf${i % 2}` }, () => lump(b, Math.cos(a) * r, -0.34 + 0.16 * (i % 3), Math.sin(a) * r * 0.88, 0.2, 0.09, 0.15, { seg: 7, rings: 4, twist: a }));
+      if (i % 3 === 0) b.with({ color: HEART_COLORS.PINK, pattern: NONE, ink: 'flower' }, () => lump(b, Math.cos(a) * r * 1.04, -0.12 + 0.1 * (i % 2), Math.sin(a) * r * 0.92, 0.12, 0.1, 0.12, { seg: 7, rings: 4 }));
+    }
+    return b.build();
+  });
+
+/** What clings to the Drowned Bell (the bell is the cathedral choir's): weed over its shoulders, shells, coral on its crown. */
+export const bellWeedMesh = (): MeshData =>
+  cached('item-bell-weed', () => {
+    const b = new MeshBuilder({ ink: 'item-bell-weed' });
+    b.setPattern(NONE);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.698, c = Math.cos(a), s = Math.sin(a), long = 0.8 + 0.5 * ((i * 5) % 4) / 3;
+      b.with({ color: ['#5a8a5e', '#3f6e55', '#8bb06a'][i % 3]!, pattern: NONE, ink: `weed${i % 3}` }, () => strand(b, [c * 0.5, -0.24, s * 0.5], long, 0.13, [c, 0, s], [c * 0.36, 0, s * 0.36], i));
+    }
+    b.with({ color: '#4d7d5a', pattern: NONE, ink: 'moss' }, () => lump(b, 0, -0.2, 0, 0.55, 0.12, 0.55, { seg: 12, rings: 4 }));
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.9 + 0.35, y = -1.62 + 0.16 * (i % 3), r = 0.95 - 0.09 * (i % 3);
+      b.with({ color: '#f4efe2', pattern: NONE, ink: 'shell' }, () => lump(b, Math.cos(a) * r, y, Math.sin(a) * r, 0.1, 0.1, 0.1, { seg: 6, rings: 4 }));
+    }
+    b.with({ color: '#e8796a', pattern: NONE, ink: 'coral' }, () => b.at(translation(0, -0.1, 0), () => {
+      for (let k = 0; k < 5; k++) { const a = k * 1.257; tube(b, [[Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22], [Math.cos(a) * 0.4, 0.2, Math.sin(a) * 0.4], [Math.cos(a) * 0.44, 0.42, Math.sin(a) * 0.44]], [0.07, 0.06, 0.045], { seg: 5, capEnd: true }); }
+    }));
+    return b.build();
+  });
+
+/** A ghost's light (MIST), 1 in radius. */
+export const ghostMesh = (): MeshData =>
+  cached('item-ghost-light', () => {
+    const b = new MeshBuilder({ ink: 'sea36-halo' });
+    b.setPattern(MIST).setInk('halo').setColor('#a9f7e2');
+    smoothBall(b, 0, 0, 0, 1, 1, 1, 14, 9);
+    return b.build();
+  });
+
+/** A shaft of light standing on the water (MIST): 1 high, 1 in radius at its foot, narrowing up. */
+export const shaftMesh = (green: boolean): MeshData =>
+  cached(`item-shaft-${green ? 1 : 0}`, () => {
+    const b = new MeshBuilder({ ink: 'sea36-halo' });
+    b.setPattern(MIST).setInk('halo').setColor(green ? '#ffe9a0' : '#a9f7e2');
+    b.lathe([[1, 0], [0.8, 0.35], [0.5, 0.75], [0.16, 1]], { segments: 14 });
+    return b.build();
+  });
+
+/** A mote of light. */
+export const moteMesh = (green: boolean): MeshData =>
+  cached(`item-mote-${green ? 1 : 0}`, () => {
+    const b = new MeshBuilder({ ink: 'item-mote' });
+    b.setPattern(airborne(PATTERN.glow)).setInk('mote').setColor(green ? '#ffe28a' : '#b8ffe9');
+    smoothBall(b, 0, 0, 0, 0.5, 0.5, 0.5, 8, 5);
+    return b.build();
+  });

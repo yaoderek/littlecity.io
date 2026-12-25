@@ -4,7 +4,8 @@ import type { BoatDef } from './define';
 
 export const steamer: BoatDef = {
   level: 3,
-  price: 1400,
+  price: 2200,
+  blocks: 60,
   minutes: 0.75,
   top: 2.9,
   turn: 40,

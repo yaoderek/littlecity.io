@@ -95,55 +95,27 @@ describe('the boat', () => {
     expect(v.reached).toBeNull();
   });
 
-  test.each(SEEDS)('seed %i: mended, she floats off the beach and makes her own way out to her berth', (seed) => {
-    const rules = fakeRules(false);
-    const w = worldOf(seed);
-    const { v } = boatIn(seed, rules);
-    void w;
-    v.step(0.1, WIND);
-    rules.boat.repaired = true;
-    let moored = false;
-    v.on('moored', () => (moored = true));
-    v.step(0.1, WIND);
-    expect(v.launching).toBe(true);
-    v.takeHelm(true);
-    expect(v.helm).toBe(false);
-    let bad = 0;
-    for (let t = 0; t < 90 && !moored; t += 0.1) {
-      v.step(0.1, WIND);
-      if (!hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)) bad++;
-    }
-    expect(bad, 'steps where her hull touched land on the way out').toBe(0);
-    expect(moored).toBe(true);
-    expect(v.launching).toBe(false);
-    expect(v.boat.x).toBeCloseTo(v.berth.x, 3);
-  });
-
-  test.each(SEEDS)('(Home 32) seed %i: her helm is anybody\'s the moment she floats, and she sails from where she is', (seed) => {
+  test.each(SEEDS)('(Sea 46) seed %i: from the mend on her helm is hers, she sails as she floats, and left alone she never drifts off', (seed) => {
     const rules = fakeRules(false);
     const { v } = boatIn(seed, rules);
     v.step(0.1, WIND);
     rules.boat.repaired = true;
     v.step(0.1, WIND);
-    expect(v.onSand).toBe(true);
-    expect(v.takeHelm(true)).toBe(false);
-    let t = 0;
-    while (v.onSand && t < 20) {
-      v.step(0.1, WIND);
-      t += 0.1;
-    }
-    expect(t).toBeLessThan(6);
-    for (let i = 0; i < 4; i++) v.step(0.1, WIND);
     expect(v.launching).toBe(true);
     const at = { x: v.boat.x, z: v.boat.z };
-    expect(v.takeHelm(true)).toBe(true);
-    expect([v.helm, v.launching, v.craft.kind]).toEqual([true, false, 'first']);
-    expect(Math.hypot(v.boat.x - at.x, v.boat.z - at.z)).toBeLessThan(0.5);
-    // She answers it: way on her, her hull clear of the land.
-    v.throttle = 1;
-    for (let i = 0; i < 30; i++) v.step(0.1, WIND);
-    expect(v.boat.speed).toBeGreaterThan(0);
-    expect(hullFits(v.solid, v.boat.x, v.boat.z, v.boat.heading)).toBe(true);
+    expect(hullFits(v.solid, at.x, at.z, v.boat.heading)).toBe(true);
+    for (let i = 0; i < 100; i++) v.step(0.1, WIND);
+    expect([v.launching, v.boat.x, v.boat.z]).toEqual([false, at.x, at.z]);
+    // Taken while she still slides: held, and she answers the moment she floats.
+    const early = boatIn(seed, fakeRules(false));
+    early.v.step(0.1, WIND);
+    early.rules.boat.repaired = true;
+    early.v.step(0.1, WIND);
+    expect(early.v.takeHelm(true)).toBe(true);
+    early.v.throttle = 1;
+    for (let i = 0; i < 90; i++) early.v.step(0.1, WIND);
+    expect(Math.hypot(early.v.boat.x - at.x, early.v.boat.z - at.z)).toBeGreaterThan(2);
+    expect(hullFits(early.v.solid, early.v.boat.x, early.v.boat.z, early.v.boat.heading)).toBe(true);
   });
 
   test.each(SEEDS)('seed %i: repaired, she sails the coast to the beacon, seeing as she goes', (seed) => {

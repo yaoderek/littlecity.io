@@ -76,6 +76,7 @@ export function createRaidToolsUi(o: {
   root.append(glow, mark, finger, note);
 
   let pointer: { x: number; y: number } | null = null;
+  let had = { bolt: 0, bomb: 0 };
   let beat: Beat | null = null, began = 0, saidAt = 0, seenAt: number | null = null, slowed = false, wanted = false, raided = false;
   const now = (): number => performance.now() / 1000;
   const off = addTodos(o.stage, () => (toolsOf(o.stage)?.guard === 'wanted' ? [{ id: 'guard-harbour', text: lines.line('raid-tools.guard'), picture: 'cannon', hint: lines.line('raid-tools.guard-hint'), isDone: () => toolsOf(o.stage)?.guard === 'done' }] : []));
@@ -85,18 +86,23 @@ export function createRaidToolsUi(o: {
     if (note.hidden !== (text === null)) note.hidden = text === null;
     note.classList.toggle('lc-tutor-in', text !== null);
   };
+  let lifts = false;
   const hideHand = (): void => {
     if (!finger.hidden) finger.hidden = true;
   };
   /** The hand's fingertip at a point of the page, from above (./guide/index.ts `handAt`). */
   const handTo = (x: number, y: number): void => {
+    lifts = false;
     finger.hidden = false;
     const size = finger.offsetWidth || 56;
     finger.style.transform = `translate(${Math.round(x - size * 0.475)}px, ${Math.round(y - size * 0.95)}px)`;
   };
   const handOn = (n: HTMLElement): void => {
+
     const r = n.getBoundingClientRect(), b = root.getBoundingClientRect();
     handTo(r.left - b.left + r.width / 2, r.top - b.top + 2);
+    // (Pointing down at the bar, under the note: the note steps up out of its way.)
+    lifts = !!n.closest('.lc-tray');
   };
   const shown = (n: HTMLElement | null | undefined): n is HTMLElement => !!n && n.getClientRects().length > 0;
 
@@ -111,7 +117,7 @@ export function createRaidToolsUi(o: {
     }
     seenAt ??= now();
     // (Its film may be about to begin: it waits for their water a few seconds.)
-    if (a) return filmsSeen(o.stage).includes('raid') || a.lead - a.t < FILM_LEFT || a.ships.some((s) => s.mode !== 'waits');
+    if (a) return filmsSeen(o.stage).some((f) => f.id === 'raid') || a.lead - a.t < FILM_LEFT || a.ships.some((s) => s.mode !== 'waits');
     return now() - seenAt > T.landing;
   };
   const end = (): void => {
@@ -151,7 +157,7 @@ export function createRaidToolsUi(o: {
   const teach = (): void => {
     const api = toolsOf(o.stage)!;
     const foes = [...api.raiders()].sort((a, b) => a.taken / a.hits - b.taken / b.hits);
-    const bolt = api.held('lightning') > 0, bomb = api.held('bomb') > 0, big = api.held('big-one') > 0, t = now();
+    const bolt = api.held('lightning') >= had.bolt && had.bolt > 0, bomb = api.held('bomb') >= had.bomb && had.bomb > 0, big = api.held('big-one') > 0, t = now();
     if (!bolt && slowed) {
       slowed = false;
       attackOf(o.empire())?.slowly(0);
@@ -219,6 +225,7 @@ export function createRaidToolsUi(o: {
       if (api.given && !api.taught) {
         if (beat === null && under && !o.flying() && !map && !inJob() && !filmHolds() && filmShown() === 0) {
           [began, beat] = [now(), 'strike'];
+          had = { bolt: api.held('lightning'), bomb: api.held('bomb') };
           setLearning(o.stage, true);
         }
         if (beat !== null) {
@@ -229,6 +236,7 @@ export function createRaidToolsUi(o: {
           } else teach();
         }
       }
+      note.classList.toggle('lc-raid-tools-up', lifts && !finger.hidden);
       aims(map);
       // After it, won or robbed: the lasting answer, once.
       if (wanted && raided && !under && e.raiding === null) {

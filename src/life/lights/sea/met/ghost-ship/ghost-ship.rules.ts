@@ -4,6 +4,7 @@
 // on another side. But to fire it must be there: its lantern flares, it is solid, and where its ball comes down is drawn on
 // the water. Turn out of that and shoot back while it stands. Fog closes her sight while it is by; sailed clear of, it lets go.
 
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { goneOf, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -39,8 +40,6 @@ export const GHOST = {
   comes: 3,
   leaves: 3.5,
   dies: 5.5,
-  gold: 60,
-  more: 60,
   lost: 40,
   most: 170,
 } as const;
@@ -95,7 +94,7 @@ export default defineRules<{ met: number; beaten: number }, Ghost>({
       if (k.taken >= k.hits) {
         go(k, 'dead');
         bag.beaten++;
-        teller.tell('dead', k.x, k.z, { gold: coin(ctx, k.x, k.z, GHOST.gold + GHOST.more * k.strong) });
+        teller.tell('dead', k.x, k.z, { gold: coin(ctx, k.x, k.z, at(PAY.beasts.ghost, stageOf(ctx.s, k.x, k.z))) });
       } else teller.tell('hit', k.x, k.z);
       reclaim();
       ctx.emit('changed', null);

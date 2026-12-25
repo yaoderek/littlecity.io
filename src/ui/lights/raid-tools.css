@@ -23,5 +23,7 @@
   stroke-linecap: round;
   filter: drop-shadow(0 0 1.5px #fffdf4) drop-shadow(0 0 1px #fffdf4);
 }
+/* The hand points at the bar: the note stands over it. */
+.lc-raid-tools .lc-raid-tools-up.lc-tutor-note { bottom: calc(176px + env(safe-area-inset-bottom)); }
 /* One note at a time: the guide's waits while she is shown. */
 .lc-lights.lc-tools-lesson .lc-tutor { display: none; }

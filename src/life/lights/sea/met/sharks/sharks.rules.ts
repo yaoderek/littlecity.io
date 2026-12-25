@@ -5,6 +5,7 @@
 // purpose, let one come, and shoot it as it lines up. Two balls each. With the last one gone the wreck's stores float free
 // (../../../fighting/wreckage: sail through them).
 
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { goneOf, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -40,10 +41,6 @@ export const SHARK = {
   r: 0.8,
   dies: 4,
   leaves: 3,
-  gold: 10,
-  more: 14,
-  /** The wreck's stores. */
-  store: { gold: 24, blocks: 3 },
   lost: 52,
   most: 160,
 } as const;
@@ -104,10 +101,10 @@ export default defineRules<{ met: number; beaten: number }, Sharks>({
       if (f.taken >= SHARK.hits) {
         go(f, 'dead');
         bag.beaten++;
-        teller.tell('dead', f.x, f.z, { i: f.i, gold: coin(ctx, f.x, f.z, SHARK.gold + SHARK.more * k.strong) });
+        teller.tell('dead', f.x, f.z, { i: f.i, gold: coin(ctx, f.x, f.z, at(PAY.beasts.shark, stageOf(ctx.s, f.x, f.z))) });
         if (!k.all.some(alive)) {
           k.sinks = 0;
-          leaveWreck(ctx, k.wreck.x, k.wreck.z, SHARK.store);
+          leaveWreck(ctx, k.wreck.x, k.wreck.z, { gold: at(PAY.beasts.sharkStore, stageOf(ctx.s, k.wreck.x, k.wreck.z)), blocks: 3 });
           teller.tell('stores', k.wreck.x, k.wreck.z);
         }
       } else {

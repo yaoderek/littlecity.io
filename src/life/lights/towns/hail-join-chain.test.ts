@@ -50,7 +50,7 @@ function open(seed: number) {
 }
 
 describe.each([7, 12])('hail then join, seed %i', (seed) => {
-  test('the Missions name the nearest town; at her pier E hails her, the line ticks; then E asks her to join for 800 gold and she joins', () => {
+  test('the Missions name the nearest town; at her pier E hails her, the line ticks; then E asks her to join for her price and she joins', () => {
     const { boot, run, e } = open(seed);
     const plan = boot.plan;
     const size = plan.size;
@@ -143,15 +143,14 @@ describe.each([7, 12])('hail then join, seed %i', (seed) => {
     expect(townStepDone(hailId)).toBe(true);
     expect(todoDone(f, hailId)).toBe(true);
 
-    // The next line: ask her to join, for 800 gold; at her pier the word is the same.
+    // The next line: ask her to join, for her price; at her pier the word is the same.
     const price = n.joinPrice(town.id)!;
-    expect(price).toBe(800);
-    expect(townStops().map((s) => s.text(f))).toEqual([`Ask ${town.name} to join: 800 gold`]);
+    expect(townStops().map((s) => s.text(f))).toEqual([`Ask ${town.name} to join: ${price.toLocaleString('en')} gold`]);
     const joinId = townStops()[0]!.id;
     o = ringNow();
     expect(o?.target.id).toBe(town.id);
     expect(o!.act.name).toBe('join');
-    expect(o!.act.word(w, o!.target)).toBe(`Ask ${town.name} to join: 800 gold`);
+    expect(o!.act.word(w, o!.target)).toBe(`Ask ${town.name} to join: ${price.toLocaleString('en')} gold`);
     if (e.gold < price) {
       // Short of gold: E says so, and nothing is paid.
       expect(o!.act.do(w, o!.target)).toBe(false);

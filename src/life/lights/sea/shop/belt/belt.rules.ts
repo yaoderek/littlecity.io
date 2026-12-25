@@ -6,7 +6,7 @@
 //   bell      lying still over a ship that sank: BELT.dives seconds, then its gold comes up. Once a wreck
 //   mines     one dropped astern. Any enemy hull that touches it takes BELT.mineHits; BELT.mines lie at once, the oldest sinks
 //   grapnel   the nearest enemy within BELT.grapnel and beaten down to BELT.weak of its hits: hauled alongside in BELT.haul
-//             seconds, boarded for its gold (BELT.loot, and BELT.plunder a hit it could take), and sunk
+//             seconds, boarded for its gold (PAY.boarded: @/empire/lights/sea/pay), and sunk
 //   smoke     BELT.smoke seconds unseen by every enemy. A shot of hers gives her away
 //   decoy     a raft with a false sail left astern: while it floats every enemy within BELT.lure of it sees it and none of her ships
 //   rocket    every ship of hers within BELT.call, moored or lying, sails to her (the fleet's own `loose`: ./belt.tag.ts)
@@ -17,6 +17,7 @@
 // Its bag (`state.content.belt`): the sunken ships a bell has not been to (`below`), and when each ship's figurehead last saved her.
 // What is under way (a kite up, mines, a raft) is a moment's, and not saved. Drawn by ./belt.show.ts.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { atHelmOf, claimShips, craftKey, enemy, foeById, foesOf, goneOf, hideShips, shipsSeen, slowFoe, strikeFoe, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import { fitted, GEAR_FX, gearOn, USED, type GearId } from '@/empire/lights/sea/gear';
@@ -30,7 +31,7 @@ export const BELT = {
   anchor: 1.4, swing: 3.4, drag: 0.4,
   dives: 3.5, bell: 4.5, still: 0.9, below: 8, lies: 600, bellGold: 30, bellHit: 1.5,
   mines: 4, mineHits: 7, armed: 0.8, floats: 90, touch: 0.3,
-  grapnel: 9, weak: 0.4, haul: 1.8, loot: 40, plunder: 1.5, giant: 80,
+  grapnel: 9, weak: 0.4, haul: 1.8, giant: 80,
   smoke: 8,
   decoy: 18, decoyHits: 10, lure: 26,
   call: 140,
@@ -248,7 +249,7 @@ export default defineRules<Bag, Belt>({
               [grapple.x, grapple.z] = [f.x, f.z];
               slowFoe(ctx, f.id, 0.1, s.played + 0.5);
               if (s.played - grapple.from >= BELT.haul) {
-                const gold = Math.round(BELT.loot + f.hits * BELT.plunder);
+                const gold = Math.round(PAY.boarded.least + f.hits * PAY.boarded.hit);
                 for (let i = 0; i < f.hits; i++) if ((foeById(ctx, f.id)?.taken ?? f.hits) >= f.hits || !strikeFoe(ctx, f.id)) break;
                 ctx.payGold(gold, cellKey(Math.max(0, Math.floor(f.x)), 0, Math.max(0, Math.floor(f.z))), 'salvage');
                 tell({ what: 'plunder', gold, x: f.x, z: f.z, at: s.played });

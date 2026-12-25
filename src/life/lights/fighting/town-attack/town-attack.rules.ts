@@ -26,6 +26,7 @@
 // on its way out to sea (`loot`: a save made in a chase goes on with it). An attack under way is not saved: a save made in one
 // is closed by the raids' rules, and comes again.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { key, type CellKey } from '@/core/grid';
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
@@ -86,7 +87,7 @@ export const ATTACK = {
   wave: 40,
   /** Seconds an attack can last at the very most. */
   most: 480,
-  prize: { brig: { gold: 60, blocks: 3 }, sloop: { gold: 45, blocks: 3 }, great: { gold: 500, blocks: 20 }, longship: { gold: 30, blocks: 2 } },
+  prize: PAY.attackers,
 } as const;
 
 /** What the town fires back with by itself: reach, seconds a shot, how often it hits. */
@@ -886,6 +887,8 @@ export default defineRules<TownAttackBag, TownAttack>({
       },
       slowly(seconds) {
         slowTill = seconds > 0 ? ctx.s.played + seconds : -Infinity;
+        // (Still lying off: they do not set out in the first half of it.)
+        if (a && seconds > 0 && a.ships.every((s) => s.mode === 'waits')) a.lead = Math.max(a.lead, a.t + seconds / 2);
       },
       landing(now, hit) {
         hitOf = hit;

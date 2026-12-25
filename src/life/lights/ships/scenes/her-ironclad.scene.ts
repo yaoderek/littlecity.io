@@ -62,7 +62,7 @@ export function ironYard(kit: SceneKit, tier: 5 | 6, fleet: readonly ShipKind[],
   toMorning(kit);
   // (On the page's clock, not the stage's: the save's clock is set to it as the page opens, and `startedAt` is not moved.)
   if (building) put(building.kind, Date.now() - (SHIPS[building.kind].minutes * 60 - building.left) * 1000);
-  st.grant({ setGold: 16000, setBlocks: 220 });
+  st.grant({ setGold: 84000, setBlocks: 1260 });
   st.look();
   return site;
 }
