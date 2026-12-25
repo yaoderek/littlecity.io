@@ -14,6 +14,7 @@
 
 import { hideShips } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
+import { PAY } from '@/empire/lights/sea/pay';
 import { key } from '@/core/grid';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { joinDeck } from '../met/deck/deck.rules';
@@ -22,8 +23,8 @@ import { unarmed, wreckedAt } from './early';
 
 export const RESCUE = {
   people: 3,
-  /** Their gold: a good part of the next thing she wants (docs/studio/economy: a first windfall). */
-  gold: 100,
+  /** Their gold (the one table: src/empire/lights/sea/pay.ts). */
+  gold: PAY.sailors.gold,
   /** Columns from the rocks at which they can be talked to, and within which she slows. */
   talk: 9,
   slow: 13,
