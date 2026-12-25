@@ -73,6 +73,8 @@ export interface Treasure {
   /** Laid there by hand (a prepared scene, a test). */
   layLead(at: P): void;
   laySpot(id: string, s: Spot): void;
+  /** (A prepared scene) The sloops that wait by a laid X. */
+  guard(id: string): void;
   /** She is at (x, z): the map lying in reach is taken up (which), or null. */
   sail(x: number, z: number): string | null;
   /** A captain is beaten: his chest holds the next map if it is a captain's (which), or null. */
@@ -129,6 +131,18 @@ export default defineRules<TreasureBag, Treasure>({
   read: readTreasure,
   install({ ctx, bag, seed }) {
     const quarters = (): number => bag.dug.filter((id) => mapOf(id)?.quarter).length;
+    const guard = (m: MapDef, s: Spot): void => {
+      const wet = (x: number, z: number): boolean => {
+        for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (!ctx.isWater?.(Math.floor(x) + a, Math.floor(z) + b)) return false;
+        return true;
+      };
+      let left = m.guards ?? 0;
+      // (On open water round where she would lie, the second well round from the first.)
+      for (let k = 0; k < 48 && left > 0; k++) {
+        const a = k * 2.399963, r = GUARD.off + (k >> 3), x = s.lie.x + Math.cos(a) * r, z = s.lie.z + Math.sin(a) * r;
+        if (wet(x, z)) placeSloop(ctx, `treasure-${m.id}-${--left}`, { x, z }, GUARD.water, GUARD.wakes);
+      }
+    };
     const take = (id: string): string => {
       bag.found.push(id);
       bag.up = id;
@@ -189,9 +203,13 @@ export default defineRules<TreasureBag, Treasure>({
         const s = laySpot(w, up!, home);
         if (s) {
           bag.spots[up!.id] = s;
-          for (let i = 0; i < (up!.guards ?? 0); i++) placeSloop(ctx, `treasure-${up!.id}-${i}`, { x: s.lie.x + GUARD.off * (i ? -1 : 1), z: s.lie.z + GUARD.off }, GUARD.water, GUARD.wakes);
+          guard(up!, s);
         }
         return !!s;
+      },
+      guard(id) {
+        const m = mapOf(id), s = bag.spots[id];
+        if (m && s) guard(m, s);
       },
       layLead(at) {
         const n = next();

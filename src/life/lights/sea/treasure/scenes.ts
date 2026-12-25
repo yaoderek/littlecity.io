@@ -68,6 +68,7 @@ export function huntUpTo(kit: SceneKit, id: string, found: boolean): Upto | null
     if (last && !found) return { t, lead: from, spot: s, route: plot(v.way, from, s.by, s.lie, null, clearOf(w.water))! };
     if (m.lies) t.sail(from.x, from.z);
     t.laySpot(m.id, s);
+    if (last) t.guard(m.id);
     if (last) return { t, lead: from, spot: s, route: plot(v.way, from, s.by, s.lie, null, clearOf(w.water))! };
     t.dig(s.lie.x, s.lie.z);
     from = s.lie;
