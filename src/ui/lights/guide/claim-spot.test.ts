@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { FIRE_REACH, SMALL_REACH } from '@/empire/light';
+import { SMALL_REACH } from '@/empire/light';
+import { FIRE_START_REACH as FIRE_REACH } from '@/empire/lights/home/tuning';
 import { CLAIMS, claimSpot, newGround, type ClaimGround } from './claim-spot';
 
 const fire = { x: 50, z: 50 };

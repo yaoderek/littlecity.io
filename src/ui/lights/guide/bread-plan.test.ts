@@ -35,8 +35,7 @@ describe('the bread chain by her stall', () => {
     expect(p.field.map((c) => `${c.x},${c.z}`).sort()).toEqual(['30,30', '30,31', '31,30', '31,31']);
     expect(nextBreadPart(p, g)).toBe('mill');
     stand.set(`${p.mill.x},${p.mill.z}`, 'windmill');
-    expect(nextBreadPart(p, g)).toBe('bakery');
-    stand.set(`${p.bakery.x},${p.bakery.z}`, 'house');
+    // (Home 36) The field and the Windmill are all it asks.
     expect(nextBreadPart(p, g)).toBeNull();
     expect(colsOf(p, 'mill')).toEqual([p.mill]);
   });

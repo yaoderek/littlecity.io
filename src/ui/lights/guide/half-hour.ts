@@ -14,9 +14,9 @@
 //   stall        A market stall earns gold: anywhere (the Stall ringed)
 //   stall-empty  It needs something to sell: four trees on the pale squares, an orchard. Then silence
 //   ── on a click ──
-//   bread-field  (Slice 04e) While the mend's gold comes in: bake bread for your stall. A field (four Garden squares for
-//   bread-mill   one Block), a Windmill beside it, a bakery (a House right beside the Windmill), each part's squares
-//   bread-bakery pale on the ground where the chain fits by her stall (./bread-plan.ts), its piece pointed at
+//   boat-mend's line first; the rest below it as they come
+//   bread-field  (Slice 04e; Home 36: "just windmill and wheat field is enough, make that mission later too") Home from her
+//   bread-mill   first voyage: a field (four Garden squares for one Block), a Windmill beside it (./bread-plan.ts)
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   set-sail     (Home 32) The mended boat is her ship: take the helm, sail (Derek, 2026-12-24: "out and about sailing"
 //                within five minutes, one purchase before the sea). No dock, shipyard, tree or Almanac page is asked for first
@@ -80,21 +80,16 @@ export const broughtBack = (f: Facts): boolean => f.seen.has('brought') || f.see
 export const homeAgain = (f: Facts): boolean => f.boat.repaired && sailed(f) && (broughtBack(f) || f.sailTo === null);
 /** The shipyard is what she is asked for now: home again, her dock had, no yard yet. */
 const yardAsked = (f: Facts): boolean => f.chapter >= 3 && homeAgain(f) && docked(f) && f.yards === 0;
-/**
- * (Slice 04e) The bread chain is asked for: after the orchard sells, in the wait for the mend's gold (like the felling).
- * Never once the mend is paid for or due (Derek: bread is a second earner, never a gate): the ship's steps lead then,
- * and the Missions keep the line (a tap on it says the part wanted).
- */
-const breadAsked = (f: Facts, part: BreadPart): boolean =>
-  f.orchards > 0 && (selling(f) || f.chapter >= 3) && !f.boat.repaired && f.gold < f.boat.cost && !f.atHelm && f.bread?.part === part;
+/** (Slice 04e, Home 36) The wheat field and the Windmill: once she is home from her first voyage, and her orchard sells. */
+const breadAsked = (f: Facts, part: BreadPart): boolean => f.orchards > 0 && homeAgain(f) && !f.atHelm && f.bread?.part === part;
 /** (Slice 04e) This part of the bread chain stands (and every one before it). */
 export const breadPast = (f: Facts, part: BreadPart): boolean => {
   const now = f.bread?.part;
   if (!f.bread) return false;
-  return now === null || ['field', 'mill', 'bakery'].indexOf(now!) > ['field', 'mill', 'bakery'].indexOf(part);
+  return now === null || (now === 'mill' && part === 'field');
 };
 /** (Slice 04e) One part's step: its note till the piece is in hand, then where it goes (or the Blocks it is short). */
-function breadStep(id: string, part: BreadPart, piece: 'garden' | 'windmill' | 'house', ask: 'bread.field' | 'bread.mill' | 'bread.bakery', put: 'bread.field-put' | 'bread.mill-put' | 'bread.bakery-put'): Step {
+function breadStep(id: string, part: BreadPart, piece: 'garden' | 'windmill', ask: 'bread.field' | 'bread.mill', put: 'bread.field-put' | 'bread.mill-put'): Step {
   return {
     id,
     chapter: 3,
@@ -108,9 +103,9 @@ function breadStep(id: string, part: BreadPart, piece: 'garden' | 'windmill' | '
   };
 }
 
-/** (Home 30) She waits for gold with nothing else to build: the boat's mend, once bread sells; then the first ship's, her yard standing. */
+/** (Home 30) She waits for gold: the boat's mend, once the orchard sells; then the first ship's, her yard standing. */
 export const waitsForGold = (f: Facts): boolean =>
-  (!f.boat.repaired && f.gold < f.boat.cost && f.orchards > 0 && !!f.bread && f.bread.part === null) || (f.yards > 0 && f.ships === 0 && f.gold < SHIPS.skiff.price);
+  (!f.boat.repaired && f.gold < f.boat.cost && f.orchards > 0) || (f.yards > 0 && f.ships === 0 && f.gold < SHIPS.skiff.price);
 /** (Home 30) She has it already (a shop; a second of the others). */
 export const earnerUp = (f: Facts, kind: Earner): boolean => (kind === 'shop' ? (f.shops ?? 0) >= 1 : kind === 'stall' ? (f.stall?.built ?? 0) >= 2 : (f.bakeries ?? 0) >= 2);
 /** (Home 30) One thing that earns more, offered in a wait: what it adds is said till it stands. */
@@ -248,10 +243,9 @@ export const HALF_HOUR: readonly Step[] = [
     look: (f) => (f.inHand === 'tree' ? null : item('tree')),
   },
   // (Slice 04e) Derek, 2026-12-16: "Add the windmill and farm mechanics … the same progression mechanics as the early game
-  // everywhere", one plain step at a time: the field, the Windmill, the bakery; then, once, that bread sells.
+  // everywhere", one plain step at a time: the field, the Windmill (Home 36: no bakery, and only on a click).
   breadStep('bread-field', 'field', 'garden', 'bread.field', 'bread.field-put'),
   breadStep('bread-mill', 'mill', 'windmill', 'bread.mill', 'bread.mill-put'),
-  breadStep('bread-bakery', 'bakery', 'house', 'bread.bakery', 'bread.bakery-put'),
   // (Home 30) The director, 2026-12-24: the two long waits for gold each have something to build that shortens them.
   earnStep('shop'),
   earnStep('stall'),

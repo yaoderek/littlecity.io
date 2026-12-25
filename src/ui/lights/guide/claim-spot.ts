@@ -2,6 +2,7 @@
 // on lit land. A house claims more."). Pure. Owner: Home.
 
 import { SMALL_REACH } from '@/empire/light';
+import { FIRE_START_REACH } from '@/empire/lights/home/tuning';
 import type { P2 } from './spot';
 
 export interface ClaimGround {
@@ -15,8 +16,8 @@ export interface ClaimGround {
   seen?(x: number, z: number): boolean;
 }
 
-/** Columns from the fire within which a square is looked for (its own reach, and the houses' round it). */
-const LOOK = 16;
+/** Columns from the fire within which a square is looked for (its own reach, FIRE_START_REACH and a house's past it). */
+export const LOOK = FIRE_START_REACH + SMALL_REACH;
 /** A house that claims ground carries the light on over this many columns of it at least (one at the very edge: some 45). */
 export const CLAIMS = 12;
 
@@ -29,8 +30,20 @@ export function newGround(g: Pick<ClaimGround, 'level' | 'lit'>, x: number, z: n
   return n;
 }
 
+/** The same light, each column asked once (the game's own word on a column is not free). */
+export function litOnce(lit: (x: number, z: number) => boolean): (x: number, z: number) => boolean {
+  const known = new Map<number, boolean>();
+  return (x, z) => {
+    const k = x * 4096 + z;
+    let v = known.get(k);
+    if (v === undefined) known.set(k, (v = lit(x, z)));
+    return v;
+  };
+}
+
 /** The square, or null: no house near here would claim any. One in sight comes first; of like ones the nearest the fire. */
-export function claimSpot(g: ClaimGround, fire: P2): P2 | null {
+export function claimSpot(ground: ClaimGround, fire: P2): P2 | null {
+  const g: ClaimGround = { ...ground, lit: litOnce(ground.lit) };
   let best: P2 | null = null, bestScore = -Infinity;
   const fx = Math.floor(fire.x), fz = Math.floor(fire.z);
   for (let z = fz - LOOK; z <= fz + LOOK; z++)

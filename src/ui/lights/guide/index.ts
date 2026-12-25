@@ -46,8 +46,8 @@ import { seaOf } from '@/life/lights/sea/show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { townsOf } from '@/life/lights/towns/show';
 import { missionOver, todoDone, todoRows, type TodoRow } from './todo';
-import { CLAIMS, claimSpot, newGround } from './claim-spot';
-import { FIRE_REACH, SMALL_REACH } from '@/empire/light';
+import { CLAIMS, claimSpot, LOOK as CLAIM_LOOK, newGround } from './claim-spot';
+import { SMALL_REACH } from '@/empire/light';
 import { litColumn } from '../gate';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
@@ -467,7 +467,7 @@ export function createGuide(o: {
   };
   // (Slice 04e) The bread chain the guide asks for, part by part: where it fits by her stall (./bread-plan.ts), kept while
   // she builds along it, looked for again when the town changes and it no longer fits. Done by the rules' own word: a
-  // wheat field, a Windmill and a bakery of hers standing.
+  // wheat field and a Windmill of hers standing.
   let breadPlan: BreadPlan | null = null, breadKey = '';
   const breadHas = (x: number, z: number): 'garden' | 'windmill' | 'house' | 'other' | null => {
     const y = level(x, z);
@@ -487,8 +487,8 @@ export function createGuide(o: {
     const stall = producers.find((p) => p.kind === 'stall');
     if (!stall || !producers.some((p) => p.kind === 'orchard')) return null;
     const have = (k: string): boolean => producers.some((p) => p.kind === k);
-    // (Platform 29) All three standing anywhere, her stall sells bread at once: nothing is carried to it.
-    const sold = have('wheat-field') && have('windmill') && have('bakery');
+    // (Home 36) Both standing anywhere: done, and both pay.
+    const sold = have('wheat-field') && have('windmill');
     if (sold) return { part: null, short: 0, sold };
     const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${stall.at}`;
     if (k !== breadKey || !breadPlan) {
@@ -523,8 +523,8 @@ export function createGuide(o: {
     const pl = breadPlan;
     if (!pl) return null;
     const part = nextBreadPart(pl, { has: breadHas });
-    // (Her own Windmill or bakery elsewhere counts: the chain is the rules'.)
-    const now: BreadPart | null = part === 'field' && have('wheat-field') ? (have('windmill') ? 'bakery' : 'mill') : part === 'mill' && have('windmill') ? (have('bakery') ? null : 'bakery') : part;
+    // (Her own field or Windmill elsewhere counts: the rules say what stands.)
+    const now: BreadPart | null = part === 'field' && have('wheat-field') ? 'mill' : part === 'mill' && have('windmill') ? 'field' : part;
     if (now === null) return { part: null, short: 0, sold };
     const left = now === 'field' ? colsOf(pl, 'field').filter((c) => breadHas(c.x, c.z) !== 'garden').length : 1;
     const cost =
@@ -572,7 +572,7 @@ export function createGuide(o: {
     const p = planShop(earnGround(), homes, fire);
     return p && { ...p, kind, gain: p.pays };
   };
-  /** The one thing offered now: the first she has not and that fits. The bakery only while the ship is waited for. */
+  /** The one thing offered now: the first she has not and that fits. A second bakery only to her who has found one. */
   const earnNow = (e: Empire, f: Facts): Facts['earn'] => {
     if (!waitsForGold(f)) return null;
     const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${f.shops}|${f.stall?.built}|${f.bakeries}|${f.yards}`;
@@ -584,7 +584,7 @@ export function createGuide(o: {
       earnKey = k;
       earnPlan = null;
       for (const kind of ['shop', 'stall', 'bakery'] as const) {
-        if (earnerUp(f, kind) || (kind === 'shop' && shopLaid > 0) || (kind === 'bakery' && f.yards === 0)) continue;
+        if (earnerUp(f, kind) || (kind === 'shop' && shopLaid > 0) || (kind === 'bakery' && !f.bakeries)) continue;
         if ((earnPlan = planEarner(e, kind))) break;
       }
     }
@@ -845,18 +845,22 @@ export function createGuide(o: {
    * past the fire's and those first houses'. The first two never count, however far out she put them: the step is where
    * she sees the light move.
    */
-  let claimKey = -1, claimIs = false, before: readonly CellKey[] | null = null;
+  let claimKey = -1, claimIs = false, first: { houses: ReadonlySet<CellKey>; lit(x: number, z: number): boolean } | null = null;
   const claimNow = (): boolean => {
     const fire = o.source.fire;
     if (!fire || progress.taught.has('claim')) return true;
     if (housesNow() < 2 || !(seen.has('felled') || progress.taught.has('fell'))) return false;
     if (claimKey === o.game.world.blocks.size) return claimIs;
     claimKey = o.game.world.blocks.size;
-    const houses = cellsOfKind(o.game.world, 'house').filter((k) => Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 40);
-    before ??= houses;
-    const first = before;
-    const then = { level, lit: (x: number, z: number): boolean => Math.hypot(x - fire.x, z - fire.z) <= FIRE_REACH || first.some((k) => Math.hypot(x - keyX(k), z - keyZ(k)) <= SMALL_REACH) };
-    claimIs = houses.some((k) => !first.includes(k) && newGround(then, keyX(k), keyZ(k)) >= CLAIMS);
+    const houses = cellsOfKind(o.game.world, 'house');
+    if (!first) {
+      // The light as the step begins, column by column, out to where a house at its edge would carry it.
+      const then = new Set<number>(), far = CLAIM_LOOK + SMALL_REACH, fx = Math.floor(fire.x), fz = Math.floor(fire.z);
+      for (let z = fz - far; z <= fz + far; z++) for (let x = fx - far; x <= fx + far; x++) if (litAt(x, z)) then.add(colKey(x, z));
+      first = { houses: new Set(houses), lit: (x, z) => then.has(colKey(x, z)) };
+    }
+    const was = first;
+    claimIs = houses.some((k) => !was.houses.has(k) && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < CLAIM_LOOK && newGround({ level, lit: was.lit }, keyX(k), keyZ(k)) >= CLAIMS);
     // (No square near would claim any: nothing to ask.)
     if (!claimIs && !findClaim()) claimIs = true;
     return claimIs;

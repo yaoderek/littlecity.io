@@ -1,9 +1,8 @@
-// `?empire=new&ready=bread-field` (Slice 04e): her orchard's apples sell at her stall, and the guide asks for bread. The
-// note says "Bake bread for your stall. First plant a field: four squares for one Block. Pick the Garden.", the Garden
-// comes to the bar ("New block: Garden") with the hand on it, the field's four squares pale on the ground by her stall.
+// `?empire=new&ready=bread-field` (Slice 04e; Home 36): her orchard's apples sell at her stall, with room beside it for a
+// wheat field and a windmill. Nothing asks for them: the mission is listed once she is home from her first voyage.
 //
-// The other bread scenes (bread-mill, bread-sold) build on `breadTown`: the chain laid where the guide plans it
-// (src/ui/lights/guide/bread-plan.ts, asked of this town's ground as the page asks it).
+// `breadTown` lays the chain where the guide plans it (src/ui/lights/guide/bread-plan.ts, asked of this town's ground as
+// the page asks it), with the bakery she may find past it.
 
 import { key, keyX, keyZ } from '@/core/grid';
 import type { Stage } from '@/app/lights-ready';
@@ -86,8 +85,8 @@ export function breadTown(st: Stage, upTo: BreadPart | null, look: { x: number; 
 
 export default defineScene({
   id: 'bread-field',
-  name: 'Bread: the field',
-  sees: 'Her orchard sells at her stall; the note asks for bread: "plant a field: four squares for one Block", the Garden coming to the bar with the hand on it, four pale squares by the stall.',
+  name: 'Wheat: room for a field',
+  sees: 'Her orchard sells at her stall, and nothing is asked of her: wheat waits till she is home from her first voyage.',
   from: 'night',
   make({ st, state, look }) {
     const { look: at } = breadTown(st, 'field', look);

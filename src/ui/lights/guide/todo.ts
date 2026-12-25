@@ -13,7 +13,7 @@
 // rules' step. Anything with an id, a done and a short order can join, at its place in the story.
 
 import type { Good } from '../api';
-import { HANDS, IN_BLOCKS } from '@/empire/lights/home/tuning';
+import { HANDS, IN_BLOCKS, RATE } from '@/empire/lights/home/tuning';
 import breadLines from '@/life/lights/home/bread/bread.lines';
 import { DOCK_FREE, shipBlocks, SHIPS } from '@/empire/lights/sea/tuning';
 import { townsAtSea } from '@/life/lights/towns/hail';
@@ -200,17 +200,16 @@ export const STOPS: readonly TodoStop[] = [
   earnStop('shop', () => ({ free: true })),
   earnStop('stall', () => ({ blocks: 1 })),
   {
-    // (Slice 04e) The bread chain: a field, a Windmill, a bakery (a House right beside it). Its Blocks: the field's one,
-    // the Windmill's, the House's one. Done once all three stand; it pays loaves at her stall.
+    // (Slice 04e; Home 36, Derek: "Don't have them build the bakery, just windmill and wheat field is enough, make that
+    // mission later too") Once she is home from her first voyage. Both pay by themselves (RATE).
     id: 'bread',
-    steps: ['bread-field', 'bread-mill', 'bread-bakery'],
-    // (Home 36) Derek: "make that mission later too": once she is home from her first voyage.
+    steps: ['bread-field', 'bread-mill'],
     want: (f) => homeAgain(f) && f.orchards > 0 && !!f.bread,
     done: (f) => !!f.bread && f.bread.part === null,
     text: () => breadLines.line('bread.log'),
     picture: () => ({ entry: 'wheat-field' }),
-    cost: () => ({ blocks: 1 + (IN_BLOCKS.windmill ?? 0) + 1 }),
-    pays: () => ({ good: 'loaves' }),
+    cost: () => ({ blocks: 1 + (IN_BLOCKS.windmill ?? 0) }),
+    pays: () => ({ rate: RATE['wheat-field'] + RATE.windmill }),
   },
   {
     id: 'dock',
