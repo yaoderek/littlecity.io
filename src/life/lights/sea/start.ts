@@ -1554,10 +1554,12 @@ export function startSea(host: SeaHost): Sea {
   const standing = (): Standing[] => {
     const lit = empire.litWater().filter((l) => !l.id.startsWith('beacon:'));
     const home = lit.some((l) => l.id === 'fire') ? [] : [{ id: 'fire', x: plan.landing.fire.x + 0.5, z: plan.landing.fire.z + 0.5 }];
-    // (Sea 46) The shipwrecked aboard and no town met yet: the nearest one's light stands over the sea, however far. No marker.
+    // (Sea 46) The shipwrecked aboard, or sailed past, and no town met yet: the nearest one's light stands over the sea, however far. No marker.
     const r = contentOf(empire, rescueRules);
-    const towns = r && (r.state === 'aboard' || r.state === 'home') && !empire.towns().some((t) => t.met) ? (plan.towns ?? []) : [];
-    const next = [...towns].sort((p, q) => hyp(p.x - voyage.berth.x, p.z - voyage.berth.z) - hyp(q.x - voyage.berth.x, q.z - voyage.berth.z)).slice(0, 1).map((t) => ({ id: `town:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, sight: 110 }));
+    const off = (p: { x: number; z: number }): number => hyp(p.x - voyage.berth.x, p.z - voyage.berth.z);
+    const past = r?.state === 'waiting' && voyage.helm && !!show.rocks && off(voyage.boat) > off(show.rocks.find) + 6;
+    const towns = r && (r.state === 'aboard' || r.state === 'home' || past) && !empire.towns().some((t) => t.met) ? (plan.towns ?? []) : [];
+    const next = [...towns].sort((p, q) => off(p) - off(q)).slice(0, 1).map((t) => ({ id: `town:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, sight: 110 }));
     return [...lit, ...home, ...next].map((l) => {
       const y = Math.max(groundAt(l.x, l.z), CLOUD_TOP);
       return { id: l.id, x: l.x, z: l.z, foot: y, head: y + 1.6, ...('sight' in l ? { sight: l.sight as number } : {}) };
