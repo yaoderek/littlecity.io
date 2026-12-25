@@ -26,3 +26,17 @@ Scenes: `missile-great` (the submersible off the Great Lighthouse, lit, missile 
 Pictures through `tools/turn.sh gpu`, one at a time, no visible window. Few tests: progress kept, saves, player's pieces. `tools/check.sh src tools tests` runs everything in about three minutes.
 
 ## Result
+
+Every monument comes down where it is hit, goes over the way the missile flew, and stands again three minutes after the last hit.
+
+- **Drawn towers** (the Great Lighthouse, Firstlight, Wreckers' Rock, the Fallen Tower): cut into stones and broken in stages (`src/life/lights/lighthouses/fall`). A second blast breaks what is left.
+- **Built wonders** (`src/life/lights/wonders/falling`): the blast breaks blocks as it does anywhere; what has lost its footing falls as one mass. The world's own blocks are put back as they were (`wonders/mending`), in some 20 seconds; what is hers is left as the blast left it.
+- **The Colossus**: won, it falls at the shin or loses what is above the hit. With its fight still to give, it stands and keeps a hole in it for three minutes; the quarter-health rule is unchanged.
+- **Cannon**: eight of her balls on a small tower bring down the stage the last one hit, twelve on the Great Lighthouse; forgotten after 90 s with none. **Mortar**: one bomb goes through the roof and takes the top off.
+- **Saves**: nothing new is saved. A town saved with a monument down is written with it standing.
+
+Scenes: `missile-great`, `missile-tree`, `missile-colossus`, `missile-beacon`, `missile-rock`, `missile-fallen`, `mortar-beacon`.
+
+Frames, headless on the M5, from the blast on, 2560x1440: Great Lighthouse at its middle none over 34 ms, at its foot one of 67; its city mending 67 at worst (533 before); the World Tree 15 over 34 ms, 83 at worst. The other wonders were timed at 1440x900 only, 17 to 117 ms at worst.
+
+Not checked: the sound by ear, a phone, a real wait of three minutes (it was told its time had come), closing and opening the game with a wonder down (a test covers what is written), cannon on the Great Lighthouse. In two early films the Colossus was slow to begin mending and unfinished after 45 s; the cause was not found. Since a round puts up at least six buildings, not three, one more film was made, and it was whole in some 16 s.
