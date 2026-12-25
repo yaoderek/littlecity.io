@@ -408,15 +408,18 @@ const mineNow = ((): ((w: World) => boolean) | null => {
 // boat where it lies (at the helm the camera opens on it) and her own districts; the far ones follow after the
 // first frame, a few milliseconds a frame (`grew` below). The focus that follows the camera replaces this one
 // once the view has its camera.
+const PHONE_FIRST_NEAR = 48;
 if (lightsBoot && mineNow) {
   const fire = lightsBoot.plan.landing.fire;
   const boat = lightsBoot.state.voyage as { x?: unknown; z?: unknown } | undefined;
   const lies = boat && typeof boat.x === 'number' && typeof boat.z === 'number' ? { x: boat.x, z: boat.z } : null;
   const mine = mineNow;
+  // (Platform 35) A phone works out less in one go: the rest come from the worker, one after another.
+  const reach = phoneEmpire ? PHONE_FIRST_NEAR : SHAPE_NEAR;
   const nearBoat = ([x0, z0, x1, z1]: readonly [number, number, number, number]): boolean =>
-    lies !== null && Math.hypot(Math.max(x0 - lies.x, 0, lies.x - x1), Math.max(z0 - lies.z, 0, lies.z - z1)) <= SHAPE_NEAR;
+    lies !== null && Math.hypot(Math.max(x0 - lies.x, 0, lies.x - x1), Math.max(z0 - lies.z, 0, lies.z - z1)) <= reach;
   // (Platform 14e) Dressed round her boat when the page opens at the helm (the camera is there), else round the fire.
-  setDressFocus({ lazyShapes: true, at: () => lies ?? { x: fire.x, z: fire.z }, keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
+  setDressFocus({ lazyShapes: true, shapeNear: reach, at: () => lies ?? { x: fire.x, z: fire.z }, keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
 }
 
 /** (Platform 31) Life's sync after an edit, a few systems a frame (Empire). */

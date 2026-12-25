@@ -42,6 +42,7 @@ A saved town `--save record.json --url '?empire=1'` (the dock-fleet scene, kept)
 | A collection forced all the way through the opening | 1250 page | 1125 page | not a fix; most of the peak is really held |
 | Safari is seen to look for what nobody holds every half second (`Looks`, src/core/rest.ts), in the page and in both workers. Now and then, once it had looked through everything, it let 1.8 GB be made before the next look, and what we held to make it look raised that further | with 16 GB told, 4 openings in about 16 ran away: page 1773 to 2230 and rising | no run away in the 6 runs so far; a usual opening as before | kept |
 | The buffers that make it look are 64 MB, not 256 | | | same looking in Safari on an empty page (32 too, 8 not) and in Chrome |
+| A phone works out the districts within 48 columns before its first frame, not 240 (the desktop's reach: its own 120 came only after); the rest come from the worker | saved 1612, new game 1466 | saved 1563, new game 1357 | kept, 3 to 4 runs each; same picture at 0, 1.5 and 5 s after the loader |
 
 First batch (the three kept rows), peak of page + graphics together: a saved town 1806 to 1654 (3 runs each); a new game with
 its film 2208 to 2038 and 25 s of sailing 2019 to 1890 (one run each: noise is 50 to 100). Opening time is the same.
