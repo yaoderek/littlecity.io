@@ -32,6 +32,7 @@ A saved town `--save record.json --url '?empire=1'` (the dock-fleet scene, kept)
 | | before | after | |
 |---|---|---|---|
 | Ten unseen full-screen layers of the interface (the ships' glows, the ships' map, the horizon's canvas) leave the page while unlit | peak gfx 614, together 1771; end gfx 561 | peak gfx 532, together 1715; end gfx 519 | kept, 3 runs each |
+| On a phone the map's painter starts once the map is near, not as the town comes in | peak 1226 + 546, together 1742; end page 1109 | peak 1166 + 528, together 1675; end page 990 | kept, 3 runs each; the map opened with M looks as before |
 | A district's own land, its quay and its lane without whole-map tables (720 MB of them asked for in one opening) | together 1817 | 1841 | lost: a new table costs only what is written on it |
 | Moving meshes stay off the card until shown | together 1702 | 1742 | lost |
 | Sky and table textures sent whole each frame | | | nothing to win: WebKit does not copy the whole array |

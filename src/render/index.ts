@@ -113,7 +113,7 @@ import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, eyeProject, SEA_EYE_FAR, type EyeFrame } from './eyecam';
-import { flatFade, flatPose, flatTurn, MAP_OFF, mapMoving, snapMap, stepMap, type MapSwitch } from './sea/plan';
+import { flatFade, flatPose, flatStart, flatTurn, MAP_OFF, mapMoving, snapMap, stepMap, type MapSwitch } from './sea/plan';
 import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import { createChartWindow, type ChartWindow } from './chart-window';
 import { createMapCover, type Cover, type MapCover } from './map-cover';
@@ -149,6 +149,8 @@ const TILE_BUDGET = 48 * 1024 * 1024;
 const INK_MIN_PX = 0.8;
 /** (Tiles 2) A frame's uploads of tiles built by the workers: at most this many milliseconds and bytes (at least one tile). */
 const UPLOAD_MS = 1.5, UPLOAD_BYTES = 512 * 1024;
+/** (Platform 35) A phone's map is painted once the view is zoomed out to this many times the zoom it comes in at. */
+const MAP_NEAR = 1.7;
 /** (Platform 33) How long after it was last said the view counts as about to be set down somewhere (`aheadAt`, ms). */
 const AHEAD_MS = 1000;
 /** (Lighthouses 10) Silhouettes built ahead of the eye (`expectAt`) are kept this long (ms). */
@@ -4373,7 +4375,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // (Platform 17) And a painting under way is finished before the next begins (unless the map is showing): a world
         // growing district by district began it again from its first row every second, so the first picture was never
         // done and painting was a fifth of the frames' time while she sailed. The next is painted where it changed.
-        const paintDue = wm.shape === null ? shownYet : performance.now() - (wm.dueAt ?? 0) > 700 && !wm.pass.busy();
+        // (Platform 35) On a phone only once the map is near (it, the helm's chart, or a zoom on its way there): the painter
+        // and the whole chart's tiles waiting to be shown were 50 MB and more, as the town was still coming in.
+        const mapNear = !phone || wm.pass.asked() || mapSw.on || mapSw.k > 0 || goal.zoom < flatStart(aspect()) * MAP_NEAR;
+        const paintDue = wm.shape === null ? shownYet && mapNear : performance.now() - (wm.dueAt ?? 0) > 700 && !wm.pass.busy();
         // (Platform 33) What stands is read a little a frame (./map-cover.ts), or at once when the map is showing.
         let covered: Cover | null = null;
         if (wm.shape !== shape && (paintDue || flatFade(mapSw.k) > 0)) {
@@ -4434,7 +4439,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           // (Tiles T4) The tiles this view needs are wanted (it never paints the whole chart here).
           wm.pass.ready();
           u.uCss!.value = cssWas;
-          flatPass = { scene: wm.pass.scene, camera: wm.pass.camera, fade };
+          // (Platform 35) Nothing of it painted yet: the world is still what is seen.
+          if (wm.pass.shows()) flatPass = { scene: wm.pass.scene, camera: wm.pass.camera, fade };
           // The marks and the boat, laid on the screen this frame.
           const marks = mapMarks ??= createMapMarks();
           const list = lamp ? [...markList, { id: 'boat', x: lamp.x, z: lamp.z, art: 'boat' as const, heading: lamp.heading ?? 0 }] : markList;
