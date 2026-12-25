@@ -80,6 +80,7 @@ export interface ThingOpts {
   cut?: number;
 }
 
+const NOTHING = new Float32Array(256);
 class Prog {
   private readonly at = new Map<string, { loc: WebGLUniformLocation; type: number; n: number }>();
   constructor(private readonly gl: WebGL2RenderingContext, readonly p: WebGLProgram) {
@@ -89,9 +90,24 @@ class Prog {
       this.at.set(name, { loc: gl.getUniformLocation(p, u.name)!, type: u.type, n: u.size });
     }
   }
+  /** What was told of it since it was last begun. */
+  private readonly told = new Set<string>();
+  /** Each drawing starts from nothing: what it does not say is 0, never what the drawing before it (another shot, another film) said. */
+  begin(): void {
+    const gl = this.gl;
+    for (const k of this.told) {
+      const { loc, type, n } = this.at.get(k)!;
+      if (type === gl.FLOAT) gl.uniform1fv(loc, NOTHING, 0, n);
+      else if (type === gl.FLOAT_VEC2) gl.uniform2fv(loc, NOTHING, 0, n * 2);
+      else if (type === gl.FLOAT_VEC3) gl.uniform3fv(loc, NOTHING, 0, n * 3);
+      else if (type === gl.FLOAT_VEC4) gl.uniform4fv(loc, NOTHING, 0, n * 4);
+    }
+    this.told.clear();
+  }
   set(name: string, v: Num | readonly (readonly number[])[]): void {
     const u = this.at.get(name);
     if (!u) return;
+    this.told.add(name);
     const gl = this.gl;
     const a: Float32List = typeof v === 'number' ? [v] : ((Array.isArray(v) && Array.isArray(v[0]) ? (v as number[][]).flat() : v) as number[]);
     if (u.type === gl.FLOAT) gl.uniform1fv(u.loc, a);
@@ -398,6 +414,7 @@ export class InkStage {
   private use(name: ProgName): Prog {
     const gl = this.gl, p = this.progs.get(name)!, L = this.look, e = this.lens;
     gl.useProgram(p.p);
+    p.begin();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_3D, this.noise);
     p.set('tNoise', 0);
