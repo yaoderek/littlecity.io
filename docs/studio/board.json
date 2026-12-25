@@ -2073,6 +2073,10 @@
         {
           "label": "Target with T",
           "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=fleet-target"
+        },
+        {
+          "label": "The high guns",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=iron-high-guns"
         }
       ]
     },
@@ -2090,9 +2094,26 @@
       "title": "The raid film without clouds",
       "area": "Look & art",
       "ref": "Slice 08",
-      "state": "building",
+      "state": "review",
       "what": "One unbroken camera move into the raid on your town and back.",
-      "links": []
+      "links": [
+        {
+          "label": "By day",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=film-raid"
+        },
+        {
+          "label": "By night",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=film-raid-night"
+        },
+        {
+          "label": "From the map",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=film-raid-map"
+        },
+        {
+          "label": "From far at sea",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=film-raid-far"
+        }
+      ]
     },
     {
       "id": "n10-talk",
@@ -2173,6 +2194,24 @@
       "ref": "Fighting 36",
       "state": "building",
       "what": "Fire it, then fly it yourself with WASD. The blast is the size of the nuke.",
+      "links": [
+        {
+          "label": "At the Iron City",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=missile"
+        },
+        {
+          "label": "At a fleet",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=missile-fleet"
+        }
+      ]
+    },
+    {
+      "id": "f37-tools",
+      "title": "The first raid teaches the tools",
+      "area": "Enemies & fights",
+      "ref": "Fighting 37",
+      "state": "building",
+      "what": "You get one lightning, one bomb and one nuke as the first raid comes in, and learn to use them on the raiders’ ships.",
       "links": []
     }
   ],
