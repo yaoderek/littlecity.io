@@ -40,6 +40,8 @@ import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import { aidGiven, aidOwed, revengeOver, revengeUndone } from '@/empire/lights/neighbours/memory';
 import { headingOf } from '@/empire/voyage/sailing';
+import { strikeOf } from '../blast/arc';
+import type { Face } from '../blast/solid';
 import { helmsman, type Steered } from '../foes/helmsman';
 import { leaveWreck } from '../wreckage/wreckage.rules';
 import { CHASE, fleeTo, landingFrom, robAfter, robberOf, ROB, safetyOf, wallsBetween, type GoldSafety, type ByTown, type Loot, type RobBoat } from './thieves';
@@ -145,6 +147,8 @@ export interface AttackBall {
   hit: boolean;
   /** The gun of the town's that fired. */
   gun: CellKey | null;
+  /** (Lighthouses 11) A lighthouse stands in its way: it bursts there. */
+  stone?: Face;
 }
 /** Where a ball came down: `breaks` a building or a wall (its cell). */
 export interface AttackFall {
@@ -155,6 +159,8 @@ export interface AttackFall {
   y: number;
   z: number;
   on: 'ship' | 'building' | 'wall' | 'miss';
+  /** (Lighthouses 11) It burst on a lighthouse's tower on its way, on this face of it. */
+  stone?: Face;
   cell: CellKey | null;
   breaks: boolean;
   fire: boolean;
@@ -633,7 +639,11 @@ export default defineRules<TownAttackBag, TownAttack>({
     }
     const shoot = (b: Omit<AttackBall, 'id' | 'age' | 'flight'>): void => {
       const d = hyp(b.to.x - b.from.x, b.to.z - b.from.z);
-      balls.push({ ...b, id: ++ballId, age: 0, flight: 0.7 + d / 16 });
+      const flight = 0.7 + d / 16;
+      // (Lighthouses 11) No ball passes a lighthouse. (Her walls stop theirs by `wallOnWay`.)
+      const on = strikeOf(null, b);
+      if (on?.face) balls.push({ ...b, to: { x: on.x, y: on.y, z: on.z }, hit: false, stone: on.face, id: ++ballId, age: 0, flight: flight * on.u });
+      else balls.push({ ...b, id: ++ballId, age: 0, flight });
     };
 
     const fires = (s: Attacker): void => {
@@ -689,7 +699,7 @@ export default defineRules<TownAttackBag, TownAttack>({
     }
 
     function land(b: AttackBall): void {
-      const f: AttackFall = { n: ++fallN, by: b.by, ...b.to, on: 'miss', cell: b.cell, breaks: false, fire: b.fire };
+      const f: AttackFall = { n: ++fallN, by: b.by, ...b.to, on: 'miss', cell: b.cell, breaks: false, fire: b.fire, ...(b.stone ? { stone: b.stone } : {}) };
       if (b.by !== 'them' && b.ship?.startsWith(LANDS)) {
         const h = hulls.find((q) => q.id === b.ship);
         if (b.hit && h) {

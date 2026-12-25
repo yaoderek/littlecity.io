@@ -15,7 +15,8 @@
 // Pure: the ground comes in as functions, the plan goes out as columns. Owner: Slice.
 
 export type BreadPart = 'field' | 'mill' | 'bakery';
-export const BREAD_PARTS: readonly BreadPart[] = ['field', 'mill', 'bakery'];
+/** What the guide asks for (Home 36: the field and the Windmill, no more). The plan keeps room past them for a bakery she may find. */
+export const BREAD_PARTS: readonly BreadPart[] = ['field', 'mill'];
 
 /** The piece each part is built of (the bar's item). */
 export const BREAD_PIECE: Readonly<Record<BreadPart, 'garden' | 'windmill' | 'house'>> = { field: 'garden', mill: 'windmill', bakery: 'house' };

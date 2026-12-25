@@ -9,6 +9,9 @@
 // (Home 32) `--first`: the storm watched to its end, and the clock stopped at the first moment she is under way at a helm, with
 // the seconds each note took. `--slow`: a slow player, every note she acts on taking twice as long (the same time again
 // spent idle before the next; a wait for gold is the town's, not hers, and is not doubled).
+//
+// (Home 36) With `--first` she does only what a note tells her: when the notes fall silent after the orchard, the time and the
+// lines said till then (each with its words) are written down; then she clicks the first line of the Missions at once.
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -34,6 +37,8 @@ const shot = async (name) => page.screenshot({ path: path.join(out, `${String(++
 const see = () => page.evaluate(seen);
 const click = async (p) => { await page.mouse.move(p[0], p[1], { steps: 6 }); await page.waitForTimeout(120); await page.mouse.click(p[0], p[1]); };
 
+const said = new Set();
+let silentAt = 0;
 let last = '', stuck = 0, sailedAt = 0, lastLine = '', ordered = false;
 const steps = [];
 let step = { note: 'the storm', from: Date.now() };
@@ -55,7 +60,10 @@ try {
     await page.waitForTimeout(700);
     const s = await see();
     const line = `${s.note} | held ${s.held}`;
+    // (Sea 46) A few words over the hand itself, no note: the hand's fingertip clicked (her boat, afloat).
+    if (s.over && s.hand && !s.note && !s.helm) { if (flags.first && step.note !== s.over) { await stepOver(s.over); await shot(s.over); console.log(`${at()} s  HAND ${s.over}`); } await click([s.hand[0] + s.hand[2] * 0.475, s.hand[1] + s.hand[2] * 0.95]); continue; }
     const plain = s.note?.replace(/\d+/g, 'n') ?? null;
+    if (s.note && !silentAt) said.add(s.note);
     if (plain !== last) {
       last = plain;
       if (flags.first) await stepOver(s.note ?? 'no note');
@@ -64,6 +72,22 @@ try {
       await shot(s.note ?? 'no note');
       console.log(`${at()} s  NOTE ${s.note}\n        gold ${s.gold}  blocks ${s.blocks}  bar ${s.bar.join(',')}  tabs ${s.tabs.join(',')}\n        missions ${s.missions.join(' / ')}${s.tags.length ? `\n        tags ${s.tags.join(' / ')}` : ''}`);
       continue;
+    }
+    // Silence: no note for five seconds after the orchard's. Then a line of the Missions clicked, as she may; nothing else.
+    if (flags.first && !s.note && !s.helm && [...said].some((x) => /four trees/.test(x)) && Date.now() - step.from > (silentAt ? 1500 : 5000)) {
+      if (!silentAt) {
+        silentAt = (step.from - t0) / 1000;
+        console.log(`SILENT from ${silentAt.toFixed(0)} s, seed ${flags.seed ?? 7}; ${said.size} lines said:`);
+        for (const x of said) console.log(`      ${String(x.split(/\s+/).length).padStart(2)} words  ${x}`);
+        await shot('silence');
+        if (flags.quiet) {
+          // Left alone: a minute and a half with nothing clicked, and whatever speaks written down.
+          for (let i = 0; i < 90; i++) { await page.waitForTimeout(1000); const q = await see(); if (q.note || q.cards.length || q.said.length || q.hint) console.log(`${at()} s  SPOKE ${q.note} / ${q.cards.join(' / ')} / ${q.said.join(' / ')} / ${q.hint}`); }
+          await shot('left alone');
+        }
+      }
+      const row = (await see()).rows.find((x) => x.id === 'mend' || x.id === 'set-sail');
+      if (row) { console.log(`${at()} s  clicks the mission ${row.id}`); await click(row.at); await page.waitForTimeout(800); continue; }
     }
     // The first ship of her yard at her helm: she sails, and the start is played.
     if (s.helm && ordered) {
@@ -125,11 +149,11 @@ try {
     if (s.way && !s.squares.length) { await shot('the way back'); await click(s.way); await page.waitForTimeout(1800); await shot('there'); continue; }
     // The piece ringed first; then the pale squares; then where the hand points.
     if (s.ring) { await click(s.ring); continue; }
-    if (s.squares.length && s.held && /pale square|by the fire|another house/.test(s.note ?? '')) { await click(s.squares[Math.min(stuck % 4, s.squares.length - 1)].at); continue; }
+    if (s.squares.length && s.held && /these squares|by the fire|another house|lit land/.test(s.note ?? '')) { await click(s.squares[Math.min(stuck % 4, s.squares.length - 1)].at); continue; }
     if (/anywhere/.test(s.note ?? '') && s.held === 'stall') { await click([860 + stuck * 25, 330 + stuck * 15]); continue; }
     if (s.hammer && /Mend your boat/.test(s.note ?? '') && !/to go/.test(s.note)) { await click(s.hammer); continue; }
     // A thing of the town's pointed at (a tree, the yard, her boat): the arrow stands over it, or the hand beside it.
-    if (/tree|shipyard and build|Build a ship|helm|Set sail/i.test(s.note ?? '') && (s.point || s.hand)) {
+    if (/Click a tree|shipyard and build|Build a ship|helm|Set sail/i.test(s.note ?? '') && (s.point || s.hand)) {
       const p = s.point ?? [s.hand[0] + s.hand[2] * 0.3, s.hand[1]];
       // (Her boat's arrow stands over her masthead: her hull is a good way under it.)
       await click(/Set sail/.test(s.note ?? '') ? [p[0], p[1] + [70, 90, 110, 50][stuck % 4]] : [p[0] + [0, -8, 8, 0][stuck % 4], p[1] + 14 + (stuck % 9) * 9]);

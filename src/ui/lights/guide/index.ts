@@ -45,9 +45,12 @@ import { raidSayingOf } from '@/life/lights/raid/kept';
 import { seaOf } from '@/life/lights/sea/show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { townsOf } from '@/life/lights/towns/show';
+import { missionOver, todoDone, todoRows, type TodoRow } from './todo';
+import { CLAIMS, claimSpot, LOOK as CLAIM_LOOK, newGround } from './claim-spot';
+import { SMALL_REACH } from '@/empire/light';
+import { litColumn } from '../gate';
 import { shipName } from '../shipyard';
 import { nextShip } from './next-ship';
-import { todoDone, todoRows, type TodoRow } from './todo';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { fellableTrees, fellingOn } from '@/life/lights/work/fell.system';
@@ -64,7 +67,7 @@ import { townStep } from '@/life/lights/towns/town-step';
 import { addTodos } from '@/life/lights/todo';
 import { realmDone, realmStep } from './realm-todo';
 import { litLights, lightTodo, nextLight } from './next-light';
-import { advance, cardLine, firstThing, keptOf, outOfSight, progressFrom, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
+import { advance, cardLine, firstThing, keptOf, missionStep, outOfSight, progressFrom, speaksOf, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import { phoneHint } from '../phone/hint';
 import { touchLook } from '../phone/look';
 import { createAway } from '../phone/away';
@@ -117,9 +120,8 @@ export interface Guide {
   /** (Home 09) Whether a to-do (a row's id) is done now. */
   isDone(id: string): boolean;
   /**
-   * (Home 09) A to-do's line was tapped: the note says that step and points where it is done (the marked
-   * square, or the piece on the bar), for a while or until it is done. False: none of
-   * its steps can point now.
+   * (Home 09, 36) A mission's line was clicked: it starts. Its hints come, one at a time, till it is done or she lets it
+   * go (a click on its line again, or the note's cross). False: it has nothing to say.
    */
   show(steps: readonly string[], id?: string): boolean;
   /**
@@ -152,10 +154,6 @@ const SAND = 5;
 const EVERY = 12;
 /** A note leaves, and the next comes, over this long (ms): never a jump. */
 const SWAP_MS = 380;
-/** (Sea 28) "Your shipyard is gone" is said this long (ms) after its slip is taken up. */
-const GONE_MS = 8000;
-/** (Home 09) A tapped to-do's note stays this long (ms), unless it is done first. */
-const PIN_MS = 12000;
 export function createGuide(o: {
   empire(): Empire;
   source: GuideSource;
@@ -287,10 +285,6 @@ export function createGuide(o: {
   const onClick = (ev: Event): void => {
     if (!(ev.target instanceof Element)) return;
     // (A spar tapped: somebody goes to fetch it; the step is done at the tap.)
-    // (Slice 04b) The hammer over her clicked: the mend is asked for (short of gold, the stall's hint comes).
-    if (ev.target.closest('[data-ui="sea-repair"]')) seen.add('mend');
-    // (Look 04: on a phone the step is to open the Missions, a sheet: opened, they are seen, the mend first in them.)
-    if (ev.target.closest('[data-ui="missions-open"]') && progress.showing === 'missions') seen.add('mend');
     // (Home 06a4) The afternoon's invitation is passed by her own tap on the pencilled plot: its little
     // picture (which takes no click: the ground under it does) or the ground inside its outline.
     if (progress.showing === 'afternoon' && ev instanceof MouseEvent && onPlot(ev.clientX, ev.clientY)) seen.add('plot');
@@ -397,8 +391,6 @@ export function createGuide(o: {
     return n;
   };
   const partNeeds = (part: YardPart, cols: readonly P2[]): number => cols.length * PART_OF[part].storeys;
-  /** (Sea 28) Her yards of pieces last looked at (keys), and when one of them was last taken up (ms). */
-  let yardKeys: string[] | null = null, goneAt = -Infinity;
   /** (Home 30) Since when the planned slip's four Docks stand with no yard come of them (ms; 0: they do not). */
   let slipSince = 0;
   const yardNow = (e: Empire): Facts['yard'] => {
@@ -406,9 +398,6 @@ export function createGuide(o: {
     // (Sea 28) Her first yard, always: the guide speaks only of the one she has, whatever else stands; never of a new one.
     // (Home 37) Only what stops it: a Dock gone from its slip. However big it is, it builds every ship.
     const ys = e.yards();
-    const keys = ys.filter((y) => y.pieces).map((y) => y.key);
-    if (yardKeys && yardKeys.some((k) => !keys.includes(k))) goneAt = performance.now();
-    yardKeys = keys;
     if (ys.length > 0) {
       const y = ys.find((x) => x.slip > 0) ?? ys[0]!;
       const tier = y.slip, g = tier === 0 ? (y.grow ?? null) : null;
@@ -472,7 +461,7 @@ export function createGuide(o: {
   };
   // (Slice 04e) The bread chain the guide asks for, part by part: where it fits by her stall (./bread-plan.ts), kept while
   // she builds along it, looked for again when the town changes and it no longer fits. Done by the rules' own word: a
-  // wheat field, a Windmill and a bakery of hers standing.
+  // wheat field and a Windmill of hers standing.
   let breadPlan: BreadPlan | null = null, breadKey = '';
   const breadHas = (x: number, z: number): 'garden' | 'windmill' | 'house' | 'other' | null => {
     const y = level(x, z);
@@ -492,8 +481,8 @@ export function createGuide(o: {
     const stall = producers.find((p) => p.kind === 'stall');
     if (!stall || !producers.some((p) => p.kind === 'orchard')) return null;
     const have = (k: string): boolean => producers.some((p) => p.kind === k);
-    // (Platform 29) All three standing anywhere, her stall sells bread at once: nothing is carried to it.
-    const sold = have('wheat-field') && have('windmill') && have('bakery');
+    // (Home 36) Both standing anywhere: done, and both pay.
+    const sold = have('wheat-field') && have('windmill');
     if (sold) return { part: null, short: 0, sold };
     const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${stall.at}`;
     if (k !== breadKey || !breadPlan) {
@@ -528,8 +517,8 @@ export function createGuide(o: {
     const pl = breadPlan;
     if (!pl) return null;
     const part = nextBreadPart(pl, { has: breadHas });
-    // (Her own Windmill or bakery elsewhere counts: the chain is the rules'.)
-    const now: BreadPart | null = part === 'field' && have('wheat-field') ? (have('windmill') ? 'bakery' : 'mill') : part === 'mill' && have('windmill') ? (have('bakery') ? null : 'bakery') : part;
+    // (Her own field or Windmill elsewhere counts: the rules say what stands.)
+    const now: BreadPart | null = part === 'field' && have('wheat-field') ? 'mill' : part === 'mill' && have('windmill') ? 'field' : part;
     if (now === null) return { part: null, short: 0, sold };
     const left = now === 'field' ? colsOf(pl, 'field').filter((c) => breadHas(c.x, c.z) !== 'garden').length : 1;
     const cost =
@@ -577,7 +566,7 @@ export function createGuide(o: {
     const p = planShop(earnGround(), homes, fire);
     return p && { ...p, kind, gain: p.pays };
   };
-  /** The one thing offered now: the first she has not and that fits. The bakery only while the ship is waited for. */
+  /** The one thing offered now: the first she has not and that fits. A second bakery only to her who has found one. */
   const earnNow = (e: Empire, f: Facts): Facts['earn'] => {
     if (!waitsForGold(f)) return null;
     const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}|${f.shops}|${f.stall?.built}|${f.bakeries}|${f.yards}`;
@@ -589,7 +578,7 @@ export function createGuide(o: {
       earnKey = k;
       earnPlan = null;
       for (const kind of ['shop', 'stall', 'bakery'] as const) {
-        if (earnerUp(f, kind) || (kind === 'shop' && shopLaid > 0) || (kind === 'bakery' && f.yards === 0)) continue;
+        if (earnerUp(f, kind) || (kind === 'shop' && shopLaid > 0) || (kind === 'bakery' && !f.bakeries)) continue;
         if ((earnPlan = planEarner(e, kind))) break;
       }
     }
@@ -697,7 +686,6 @@ export function createGuide(o: {
       boatSteps: e.boatSteps(),
       dockGold: DOCK_GOLD,
       yard: yardNow(e),
-      yardGone: performance.now() - goneAt < GONE_MS,
       bread: breadNow(e),
       shops: producers.filter((p) => p.kind === 'shop').length,
       bakeries: producers.filter((p) => p.kind === 'bakery').length,
@@ -724,6 +712,7 @@ export function createGuide(o: {
       lit: litLights(e),
       cannons: cannonsNow(),
       seen,
+      claimed: claimNow(),
       taught: progress.taught,
     };
     f.earn = earnNow(e, f);
@@ -836,6 +825,56 @@ export function createGuide(o: {
       }
     return best ? { ...best, y: level(best.x, best.z) * CELL_H } : null;
   };
+  /** (Home 36) The square by the light's edge where a house claims the most new ground. */
+  let claimAt: (P2 & { y: number }) | null | undefined;
+  /** Light reaches this column. */
+  const litAt = (x: number, z: number): boolean => litColumn(o.game, x, z, level(x, z));
+  const findClaim = (): (P2 & { y: number }) | null => {
+    const fire = o.source.fire;
+    if (!fire) return null;
+    const hidden = plotHiddenOf(o.stage);
+    // (Near the middle of the view, not at its corner: half the new ground lay off the screen there.)
+    const w = window.innerWidth / 2, h = window.innerHeight / 2;
+    // (Seed 12: the square lay under the Missions, where no click reached it. Their column at the right, with room for its lines.)
+    const col = document.querySelector('[data-ui="lights-side"]')?.getBoundingClientRect() ?? null;
+    const under = (x: number, z: number): boolean => {
+      const [px, py] = o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5]);
+      // (A game loaded at this step: the column is not laid out yet. Where it will stand.)
+      const there = col && col.width > 0, left = Math.min(there ? col.left : Infinity, window.innerWidth - 280), foot = there ? Math.max(col.bottom, col.top + 280) : 380;
+      return px > left - 40 && py < foot + 30;
+    };
+    const aside = (x: number, z: number): number => {
+      const [px, py] = o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5]);
+      return Math.max(Math.abs(px - w) / w, Math.abs(py - h) / h);
+    };
+    const at = claimSpot({ level, lit: litAt, may: (x, z) => canBlock(x, z, 'house') && !hidesFire(x, z), seen: (x, z) => !under(x, z) && !hidden?.(x + 0.5, level(x, z) * CELL_H, z + 0.5), aside }, fire);
+    return at && { ...at, y: level(at.x, at.z) * CELL_H };
+  };
+  /**
+   * (Home 36) New ground is hers: a house set since the step began (two houses up, a tree felled) has carried the light on
+   * past the fire's and those first houses'. The first two never count, however far out she put them: the step is where
+   * she sees the light move.
+   */
+  let claimKey = -1, claimIs = false, first: { houses: ReadonlySet<CellKey>; lit(x: number, z: number): boolean } | null = null;
+  const claimNow = (): boolean => {
+    const fire = o.source.fire;
+    if (!fire || progress.taught.has('claim')) return true;
+    if (housesNow() < 2 || !(seen.has('felled') || progress.taught.has('fell'))) return false;
+    if (claimKey === o.game.world.blocks.size) return claimIs;
+    claimKey = o.game.world.blocks.size;
+    const houses = cellsOfKind(o.game.world, 'house');
+    if (!first) {
+      // The light as the step begins, column by column, out to where a house at its edge would carry it.
+      const then = new Set<number>(), far = CLAIM_LOOK + SMALL_REACH, fx = Math.floor(fire.x), fz = Math.floor(fire.z);
+      for (let z = fz - far; z <= fz + far; z++) for (let x = fx - far; x <= fx + far; x++) if (litAt(x, z)) then.add(colKey(x, z));
+      first = { houses: new Set(houses), lit: (x, z) => then.has(colKey(x, z)) };
+    }
+    const was = first;
+    claimIs = houses.some((k) => !was.houses.has(k) && Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < CLAIM_LOOK && newGround({ level, lit: was.lit }, keyX(k), keyZ(k)) >= CLAIMS);
+    // (No square near would claim any: nothing to ask.)
+    if (!claimIs && !findClaim()) claimIs = true;
+    return claimIs;
+  };
   /** The top of the player's house nearest the fire with nothing on it, where a Block may be set (Home 05). */
   let onTop: (P2 & { y: number }) | null = null;
   const findTop = (): (P2 & { y: number }) | null => {
@@ -918,6 +957,9 @@ export function createGuide(o: {
       case 'beside':
         beside ??= findBeside();
         return beside ? [beside.x + 0.5, beside.y, beside.z + 0.5] : null;
+      case 'claim':
+        if (claimAt === undefined) claimAt = findClaim();
+        return claimAt ? [claimAt.x + 0.5, claimAt.y, claimAt.z + 0.5] : null;
       case 'second':
         beside ??= findBeside();
         onTop ??= findTop();
@@ -1047,8 +1089,8 @@ export function createGuide(o: {
   let faulted = false;
   let ringFor: HTMLElement | null = null;
   let besideKey = '';
-  /** (Home 09) A to-do's line tapped: its step is said and pointed at until this time (ms), or until it is done. */
-  let pinned: { step: Step; until: number } | null = null;
+  /** (Home 36) The mission she has clicked: its steps speak, one at a time, till it is done or she lets it go. */
+  let mission: { id: string; steps: readonly string[] } | null = null;
   /** (Slice 04b) The step whose hint she put away: not said again while it is the one wanted (its mission's click brings it back). */
   let tucked: string | null = null;
   /** (Slice 04b) The step wanted now, said or tucked. */
@@ -1096,8 +1138,9 @@ export function createGuide(o: {
     if (!written) return;
     // (Look 04) On a phone a note only to be read has no Next: its cross is read as one.
     if (touchLook() && written.kind === 'read') return void next.click();
-    tucked = written.id;
-    pinned = null;
+    // (Home 36) A mission's note put away: the mission is let go of. The start's own hint waits in its line on the right.
+    if (mission) mission = null;
+    else tucked = written.id;
     flyAway();
     written = null;
     note.classList.remove('lc-tutor-in');
@@ -1239,11 +1282,15 @@ export function createGuide(o: {
       const sq =
         target.world === 'spot' ? spot
         : target.world === 'beside' ? beside
+        : target.world === 'claim' ? (claimAt ?? null)
         : target.world === 'second' ? (beside ?? onTop)
         : target.world === 'plot' ? plot
         : target.world === 'pier' ? (pierInSight() ? (pierLeft()[0] ?? null) : null)
         : null;
       const corners = (q: P2 & { y: number }): string => ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([q.x + ax, q.y + 0.02, q.z + az])).map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
+      // (Home 36, seed 12) The square to claim from takes the click as it is drawn: a rise of dark ground before it caught the ray,
+      // and the House was refused as too dark.
+      if (target.world === 'claim' && claimAt) marks.push({ x: claimAt.x, z: claimAt.z, top: claimAt.y, cell: key(claimAt.x, Math.round(claimAt.y / CELL_H), claimAt.z), piece: 'house' });
       // (Both squares for the second Block: beside the house, and its top.)
       if (target.world === 'second' && beside && onTop) {
         attr(square2, 'data-square', 'top');
@@ -1473,6 +1520,7 @@ export function createGuide(o: {
           if (key2 !== besideKey) {
             besideKey = key2;
             pierRun = undefined;
+            claimAt = undefined;
             beside = null;
             onTop = null;
             plot = null;
@@ -1480,13 +1528,13 @@ export function createGuide(o: {
           // (Platform 07) Put away with the interface (a job, a fight, a film) or at a helm, nothing is read: the
           // note keeps its place and its time, and a chapter's card waits until she is left.
           const away = outOfSight({ map, hud: host.classList.contains('lc-hud-hidden'), helm: now.atHelm });
-          const r = off ? { step: null, changed: false } : advance(STEPS, now, progress, dt, { paused: away });
+          const r = off ? { step: null, changed: false } : advance(STEPS, now, progress, dt, { paused: away, speaks: speaksOf });
           step = r.step;
           if (r.changed) save();
-          // (Home 09) A tapped to-do is said over whatever else, for its while, unless it is done.
-          // (Sea 28) A yard's step shown on a tap goes once the yard has no part left to build.
-          if (pinned && (t0 > pinned.until || pinned.step.done?.(now) || away || (pinned.step.id === 'yard-next' && !now.yard?.part))) pinned = null;
-          if (pinned) step = pinned.step;
+          // (Home 36) The mission she clicked speaks; only a danger speaks over it. Done, it is ticked in the Missions and
+          // nothing follows: the next one waits for her click.
+          if (mission && missionOver(now, mission.id)) mission = null;
+          if (mission && !away && step?.says !== 'danger') step = missionStep(STEPS, mission.steps, now);
           // (Slice 04b) A tucked hint stays put away while its step is the one wanted; the next one is said again.
           wanted = step?.id ?? null;
           if (tucked && (progress.taught.has(tucked) || (step && step.id !== tucked && !STEPS.find((x) => x.id === tucked)?.when(now)))) tucked = null;
@@ -1578,7 +1626,7 @@ export function createGuide(o: {
     },
     todo() {
       try {
-        return faulted ? [] : todoRows(now ?? facts());
+        return faulted ? [] : todoRows(now ?? facts(), { mission: mission?.id ?? null });
       } catch (error) {
         console.error('lights: the logbook could not be read', error);
         return [];
@@ -1592,8 +1640,8 @@ export function createGuide(o: {
       }
     },
     showYard() {
-      const ok = api.show(['yard-next'], 'yard-next');
       const f = now ?? facts();
+      const ok = mission?.id === 'yard-next' || api.show(['yard-next'], 'yard-next');
       const part = f.yard?.part;
       const cols = part && yardPlan ? yardPlan.parts[part].cols : [];
       const cam = o.camera?.pose();
@@ -1605,20 +1653,17 @@ export function createGuide(o: {
     },
     show(ids, id) {
       try {
-        // (Slice 04b) The mend's mission clicked: it is asked for (short of gold, the stall's hint comes). A tucked
-        // hint comes back.
-        if (id === 'mend') seen.add('mend');
         tucked = null;
         frames = 0;
+        if (id !== undefined && mission?.id === id) {
+          mission = null;
+          return true;
+        }
         const f = now ?? facts();
-        // (Short of gold before the stall: the stall's hint says so; nothing else is pinned over it.)
-        if (id === 'mend' && f.chapter <= 2 && f.gold < f.boat.cost && !f.boat.repaired) return true;
-        const list = ids.map((id) => STEPS.find((s) => s.id === id)).filter((s): s is Step => !!s && !s.mark);
-        // The step that is wanted now, else the first that has somewhere to point.
-        const s = list.find((x) => x.when(f) && !x.done?.(f)) ?? list.find((x) => !x.done?.(f) && (x.point?.(f).length ?? 0) > 0) ?? null;
+        const s = missionStep(STEPS, ids, f);
         if (!s) return false;
-        pinned = { step: s, until: performance.now() + PIN_MS };
-        frames = 0;
+        // (The guided part's own step: its note only comes back.)
+        mission = speaksOf(s) ? null : { id: id ?? s.id, steps: ids };
         return true;
       } catch (error) {
         console.error('lights: a to-do could not be shown', error);
@@ -1627,6 +1672,11 @@ export function createGuide(o: {
     },
     saw(what) {
       seen.add(what);
+      // (Kept with the save: its line in the Missions is done for good.)
+      if (!progress.taught.has(what)) {
+        progress.taught.add(what);
+        save();
+      }
       try {
         if ((now ?? facts()).orchards > 0) seen.add('almanac-more');
       } catch {
@@ -1636,7 +1686,7 @@ export function createGuide(o: {
     },
     calling: () => (off || faulted ? null : wanted),
     almanacDue() {
-      if (progress.taught.has('almanac') || progress.taught.has('house-2') || progress.showing === 'almanac') return true;
+      if (progress.taught.has('almanac') || progress.taught.has('house-2')) return true;
       try {
         const f = now ?? facts();
         return f.shapes > 0 || (f.houses ?? 0) >= 2;

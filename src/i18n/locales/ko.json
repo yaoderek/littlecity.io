@@ -38,7 +38,7 @@
   "Within reach: tap it": "손 닿는 곳: 탭하세요",
   "Within reach: click it, or press E": "손 닿는 곳: 클릭하거나 E를 누르세요",
   "She sails there by herself: steer to take her yourself": "배가 알아서 그리로 가요: 키를 돌리면 직접 몰아요",
-  "The mist is too thick to build here: build nearer first, every house lights the land around it.": "안개가 너무 짙어서 여기에는 지을 수 없어요. 먼저 가까이에 지으세요. 집마다 주변 땅을 밝혀 줘요.",
+  "Too dark. Put a house nearer.": "너무 어두워요. 더 가까이에 집을 놓으세요.",
   "This is their town.": "여기는 그들의 마을이에요.",
   "Get a roof up and a fire lit before dark": "어두워지기 전에 지붕을 올리고 불을 피우세요",
   "Settle twelve people and get a stall earning": "열두 명을 정착시키고 노점으로 돈을 버세요",
@@ -310,7 +310,6 @@
   "Build up the fire for {gold} gold: its light reaches further": "{gold} 골드로 불을 키우세요: 불빛이 더 멀리 닿아요",
   "Next": "다음",
   "A trader is here! Tap the bubble to see what’s for sale.": "상인이 왔어요! 말풍선을 탭해서 뭘 파는지 보세요.",
-  "A trader is on the way. Save some gold for when she lands!": "상인이 오고 있어요. 도착할 때까지 골드를 좀 모아 두세요!",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "안개 속에서 약탈자가 나타날 거예요. 해안가에 대포를 놓으세요.",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "{n}명이 살 집이 더 필요해요. 빈집이 있으면 배가 와요."

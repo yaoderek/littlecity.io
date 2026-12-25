@@ -22,7 +22,7 @@ const dist = (a: { x: number; z: number }, b: { x: number; z: number }): number 
 
 describe('the chain of lighthouses', () => {
   // (Platform 32) In the gate a few seeds, 7 and 12 among them; every seed in the full run.
-  const seeds = sized([1, 2, 7, 11, 12, 23], Array.from({ length: 40 }, (_, i) => i + 1));
+  const seeds = sized([7, 23], Array.from({ length: 40 }, (_, i) => i + 1));
   test.each(seeds)('seed %i: ten and the Great one, each within reach, none crowded', (seed) => {
     const { plan, terrain } = worldOf(seed);
     const all = plan.lighthouses;

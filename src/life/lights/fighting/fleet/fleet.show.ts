@@ -21,7 +21,7 @@ import { useFleetPoses, type FleetPose as BattlePose } from './afloat';
 import { empireOf } from '@/life/lights/empire';
 import gun, { type Ball } from '@/life/lights/sea/acts/gun.rules';
 import { hullSide, smoke } from '@/life/lights/sea/acts/gun.show';
-import { hitAt, splashAt as bigSplashAt, thudAt, warmHits } from '../blast/hit';
+import { hitAt, splashAt as bigSplashAt, stopAt, thudAt, warmHits } from '../blast/hit';
 import { fleshAt } from '../kraken/flesh';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { fleetOf } from '@/life/lights/ships/fleet.system';
@@ -34,6 +34,7 @@ import { FIGHT_OVER } from '../duel/duel.show';
 import lines from './fleet.lines';
 import { ARC } from '../blast/arc';
 import { PierHelms } from './pier-helm';
+import homewardRules, { type Homeward } from './homeward.rules';
 import fleet, { type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView } from './fleet.rules';
 import { readScale, ZoomedFx } from './readable';
 
@@ -75,6 +76,7 @@ interface State {
   moored: string;
   /** The rules the drawn berths were last handed to (a scene's fresh empire is a new one). */
   hooked: Fleet | null;
+  berths: Homeward | null;
   warmed: boolean;
   off: (() => void)[];
   m: number[];
@@ -150,8 +152,8 @@ function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
       st.flights.splice(i, 1);
       continue;
     }
-    const dx = b.x - fl.from.x, dz = b.z - fl.from.z, dy = SEA_Y + 0.35 - fl.from.y;
-    const high = ARC.base + Math.hypot(dx, dz) * ARC.by;
+    const dx = b.x - fl.from.x, dz = b.z - fl.from.z, dy = (b.stop?.y ?? b.y ?? SEA_Y + 0.35) - fl.from.y;
+    const high = ARC.base + Math.hypot(dx, dz) * ARC.by + (b.lob ?? 0);
     const ball = BALL * readScale();
     fl.h.setMatrix(place(fl.from.x + dx * u, fl.from.y + dy * u + arc(u) * high, fl.from.z + dz * u, 0, ball, ball, ball, st.m));
   }
@@ -166,7 +168,8 @@ function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
         const foe = foeNow(st, fall.foe);
         const at = foe ? hullSide(fall, foe) : fall;
         hitAt(st.fx, st.stage, at.x, SEA_Y + 0.6, at.z, { kill: !foe || foe.taken >= foe.hits, flesh: fleshAt(st.stage, fall.x, fall.z) });
-      } else if (seaOf(st.stage)?.voyage.solid(fall.x, fall.z)) thudAt(st.fx, fall.x, SEA_Y + 0.3, fall.z);
+      } else if (fall.stop) stopAt(st.fx, fall.x, fall.z, fall.stop);
+      else if (seaOf(st.stage)?.voyage.solid(fall.x, fall.z)) thudAt(st.fx, fall.x, SEA_Y + 0.3, fall.z);
       else bigSplashAt(st.fx, st.stage, fall.x, fall.z);
     });
   }
@@ -222,7 +225,7 @@ export default defineSystem<State>({
     const st: State = {
       stage: ctx.stage, shape: null, fx: new ZoomedFx(ctx.stage), n: 0, time: 0, ships: [], poses: new Map(),
       flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenAims: new WeakSet(), pierHelms: new PierHelms(),
-      holds: { fight: false, quiet: 0 }, raids: null, moored: '', hooked: null, warmed: false, off: [], m: new Array<number>(16).fill(0),
+      holds: { fight: false, quiet: 0 }, raids: null, moored: '', hooked: null, berths: null, warmed: false, off: [], m: new Array<number>(16).fill(0),
     };
     useFleetPoses(ctx.stage, (id) => st.poses.get(id) ?? null);
     st.off.push(() => useFleetPoses(ctx.stage, null));
@@ -259,6 +262,16 @@ export default defineSystem<State>({
         }
         const d = fleetOf(st.stage).find((x) => x.id === ship);
         return d ? { x: d.x, z: d.z, heading: headingOfYaw(d.yaw) } : null;
+      });
+    }
+    // (Home 32) And where her berth is, for a ship sent home.
+    const homeward = contentOf(empire, homewardRules);
+    if (homeward && st.berths !== homeward) {
+      st.berths = homeward;
+      homeward.berths((ship) => {
+        if (ship === 'first') return seaOf(st.stage)?.voyage.berth ?? null;
+        const m = fleetOf(st.stage).find((x) => x.id === ship)?.moor;
+        return m ? { x: m.x, z: m.z, heading: headingOfYaw(m.yaw) } : null;
       });
     }
     st.ships = f.ships();
@@ -303,6 +316,7 @@ export default defineSystem<State>({
     st.pierHelms.release();
     for (const off of st.off) off();
     st.hooked?.drawn(null);
+    st.berths?.berths(null);
     for (const fl of st.flights) fl.h.release();
     for (const h of st.spare) h.release();
     st.fx.release();

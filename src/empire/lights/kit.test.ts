@@ -19,10 +19,10 @@ function inChapter3(gold: number): Empire {
 }
 
 describe('the mend', () => {
-  test('the mend costs 150 gold and no blocks', () => {
+  test('the mend costs its gold and no blocks', () => {
     const e = inChapter3(BOAT_REPAIR);
     const blocks = e.blocks;
-    expect(e.boat.cost).toBe(150);
+    expect(e.boat.cost).toBe(BOAT_REPAIR);
     expect(e.repairBoat()).toBe(true);
     expect(e.gold).toBe(0);
     expect(e.blocks).toBe(blocks);

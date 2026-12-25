@@ -33,7 +33,10 @@ import type { Mat4Like } from '@/core/mat4';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { GREAT, greatOnWonder } from '@/life/lights/lighthouses/chain';
+import { contentOf } from '@/empire/lights/shared/content';
+import fallenTower, { COURSES } from '@/life/lights/lighthouses/fallen-tower/fallen-tower.rules';
 import { towerLook } from '@/life/lights/lighthouses/towers';
+import { STUMP } from '@/parts/lights/great/chain';
 import { towerSize } from '@/parts/lights/lighthouse';
 import { glintMesh } from '@/parts/lights/art';
 import {
@@ -468,7 +471,7 @@ function frame(st: State, dt: number): void {
     }
     const kind = bubbleOf(f, s, host.mist(f.x, f.z), boat);
     if (!kind) continue;
-    const at = f.what ? d.top : kind === 'mend' ? d.ruin!.lay.bubble : d.wreck ? { x: d.wreck.lay.hull.x, y: SEA_Y + 1.5, z: d.wreck.lay.hull.z } : { x: f.x + 0.5, y: SEA_Y + 0.6, z: f.z + 0.5 };
+    const at = f.what ? { ...d.top, y: d.top.y - RUIN_ART[f.what].top + RUIN_ART[f.what].low } : kind === 'mend' ? d.ruin!.lay.bubble : d.wreck ? { x: d.wreck.lay.hull.x, y: SEA_Y + 1.5, z: d.wreck.lay.hull.z } : { x: f.x + 0.5, y: SEA_Y + 0.6, z: f.z + 0.5 };
     st.bubbles.set(f.id, { ...at, kind });
   }
 }
@@ -477,8 +480,8 @@ function targets(st: State): TapTarget[] {
   const out: TapTarget[] = [];
   for (const d of st.drawn.values()) {
     if (d.bottle && d.bottle.up >= 0) continue;
-    // (Home 35: a ruin mended has nothing more to click.)
-    if (d.find.what && st.host!.rules.status(d.find.id).done) continue;
+    // (Home 35: a ruin mended has nothing more to click, but the Sundial, which turns the day.)
+    if (d.find.what && d.find.what !== 'sundial' && st.host!.rules.status(d.find.id).done) continue;
     out.push({ ...(d.find.what ? { shows: true } : {}), hit: (o, dir) => {
       let best: number | null = null;
       for (const c of d.taps) {
@@ -524,7 +527,11 @@ export function fellingTimber(cell: CellKey, on: boolean): void {
 /** Where a find's name is written (the top of what is drawn), or null if it is not drawn yet. */
 export function findTop(stage: LifeStage, id: string): { x: number; y: number; z: number } | null {
   const d = states.get(stage)?.drawn.get(id);
-  return d ? { ...d.top } : null;
+  if (!d) return null;
+  // (Lighthouses 11) The Fallen Tower in pieces: over its stump, not where its lantern will hang.
+  const e = empireOf(stage), fallen = e && contentOf(e, fallenTower);
+  if (fallen && fallen.place?.id === id && fallen.up() < COURSES) return { ...d.top, y: d.top.y - towerSize('stone').top + STUMP + 0.8 };
+  return { ...d.top };
 }
 
 /** Is a find drawn now (something on the land or the water to see)? */

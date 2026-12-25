@@ -206,6 +206,8 @@ export interface FleetShip {
   z: number;
   yaw: number;
   top: { x: number; y: number; z: number };
+  /** (Home 32) Where she lies when she is home, once it is found. */
+  moor: Pose | null;
   /** Lying (idle, or at either end of her route), sailing her route, or making her way to her mooring. */
   doing: 'lying' | 'plying' | 'mooring';
   town: string | null;
@@ -228,6 +230,7 @@ export function fleetOf(stage: LifeStage): FleetShip[] {
       z: d.z,
       yaw: d.yaw,
       top: d.top,
+      moor: d.moor,
       // (Battle, Stage 5a, marked: at sea with the fleet she is under way: she parts the cloud as a plying ship does.)
       doing: d.battled ? 'plying' : d.glide ? 'mooring' : d.ply && !d.ply.lying ? 'plying' : 'lying',
       // (A guard sails her trader's route: one line on the map for the two.)

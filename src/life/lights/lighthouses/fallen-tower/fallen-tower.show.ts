@@ -18,7 +18,7 @@ import { groundY } from '@/life/lights/paths';
 import { capFor } from '@/life/lights/view';
 import { arc, easeIn, easeInOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
-import { pieceMesh, PIECES, pieceSize, stumpMesh } from '@/parts/lights/lighthouse';
+import { pieceMesh, PIECES, pieceSize, stumpMesh } from '@/parts/lights/great/chain';
 import type { ShapePlan } from '@/resolve/plan';
 import { drawLighthouse, type LighthouseSeen } from '../slot';
 import fallenTower, { N } from './fallen-tower.rules';
@@ -29,7 +29,7 @@ const M = new Array<number>(16).fill(0);
 export const RAISE = { heave: 0.35, swing: 1.15, drop: 0.22, over: 1.1, shiver: 0.5 } as const;
 const UP = RAISE.heave + RAISE.swing + RAISE.drop;
 /** Where the pieces lie: this far from the stump, this far apart. */
-const LIE = { from: 1.9, to: 5.2, apart: 1.9 } as const;
+const LIE = { from: 2.9, to: 6.2, apart: 2.3 } as const;
 
 export interface Lying {
   x: number;
@@ -45,8 +45,8 @@ export interface Lying {
 export function lieRound(ground: (x: number, z: number) => number, foot: { x: number; y: number; z: number }, front: number): Lying[] {
   const spots: { x: number; y: number; z: number; a: number; score: number }[] = [];
   const bx = Math.floor(foot.x), bz = Math.floor(foot.z);
-  for (let dz = -6; dz <= 6; dz++)
-    for (let dx = -6; dx <= 6; dx++) {
+  for (let dz = -7; dz <= 7; dz++)
+    for (let dx = -7; dx <= 7; dx++) {
       const x = bx + dx + 0.5, z = bz + dz + 0.5, d = Math.hypot(x - foot.x, z - foot.z);
       if (d < LIE.from || d > LIE.to) continue;
       const g = ground(x, z), a = Math.atan2(x - foot.x, z - foot.z);
@@ -54,7 +54,7 @@ export function lieRound(ground: (x: number, z: number) => number, foot: { x: nu
       const turn = Math.abs(Math.atan2(Math.sin(a - front), Math.cos(a - front)));
       // Not in the landing's way, and best a little to either hand of it.
       if (turn < 0.45) continue;
-      spots.push({ x, y: g, z, a, score: Math.abs(turn - 1.1) * 1.4 + Math.abs(d - 2.6) * 0.7 + (g < 0.3 ? 2.2 : 0) + (foot.y - g) * 0.25 + rand(3, 'lie', dx, dz) * 0.3 });
+      spots.push({ x, y: g, z, a, score: Math.abs(turn - 1.1) * 1.4 + Math.abs(d - 3.6) * 0.7 + (g < 0.3 ? 2.2 : 0) + (foot.y - g) * 0.25 + rand(3, 'lie', dx, dz) * 0.3 });
     }
   spots.sort((a, b) => a.score - b.score);
   const out: Lying[] = [];

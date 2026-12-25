@@ -19,7 +19,6 @@ import { scaling, type Mat4Like, type Vec3 } from '@/core/mat4';
 import type { FoeCraft } from '@/empire/lights/fighting/foes';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
-import { isGift } from '@/empire/lights/sea/gifts';
 import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
@@ -27,7 +26,7 @@ import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { smoke, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
-import { hitAt, splashAt as bigSplashAt, thudAt, warmHits } from '../blast/hit';
+import { hitAt, splashAt as bigSplashAt, stopAt, thudAt, warmHits } from '../blast/hit';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { RIG } from '@/life/lights/sea/meshes';
 import { tellRig } from '@/life/lights/sea/rig';
@@ -327,7 +326,7 @@ export default defineSystem<State>({
         st.flights.splice(i, 1);
         continue;
       }
-      const dx = b.x - f.from.x, dz = b.z - f.from.z, dy = SEA_Y + 0.25 - f.from.y;
+      const dx = b.x - f.from.x, dz = b.z - f.from.z, dy = (b.stop?.y ?? SEA_Y + 0.25) - f.from.y;
       const high = ARC.base + Math.hypot(dx, dz) * ARC.by;
       const ball = BALL * readScale();
       f.h.setMatrix(place(f.from.x + dx * u, f.from.y + dy * u + arc(u) * high, f.from.z + dz * u, 0, ball, ball, ball, st.m));
@@ -344,6 +343,7 @@ export default defineSystem<State>({
       const kill = f.hit && d.told.some((x) => (x.what === 'sunk' || x.what === 'fleet-sunk') && x.at === f.at);
       st.fx.grown(f.x, y, f.z, () => {
         if (f.hit) hitAt(st.fx, st.stage, f.x, y, f.z, { kill });
+        else if (f.stop) stopAt(st.fx, f.x, f.z, f.stop);
         else if (voyage.solid(f.x, f.z)) thudAt(st.fx, f.x, SEA_Y + 0.3, f.z);
         else bigSplashAt(st.fx, st.stage, f.x, f.z);
       });
@@ -377,7 +377,7 @@ export default defineSystem<State>({
       const id = `${x.key}@${x.at}`;
       if (st.wrecked.has(id)) continue;
       st.wrecked.add(id);
-      wreckAt(st, x.x, x.z, x.kind === 'ironclad' ? 2.2 : x.kind === 'galleon' || isGift(x.kind) ? 1.6 : 1.2);
+      wreckAt(st, x.x, x.z, x.kind === 'ironclad' ? 2.2 : x.kind === 'galleon' ? 1.6 : 1.2);
     }
     // The view darkens as she goes under, stays dark until she is at her pier, and clears there.
     const dark = d.came && !d.came.laid ? 1 : (d.sunkShare()?.dark ?? 0);

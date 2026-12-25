@@ -7,6 +7,8 @@
 //   column    a chunky column of white water, 1 tall: a fat foot, a waist, a round head (the crown's drops fly off it)
 //   drop      one fat drop of water, about 0.2 across
 //   foam      a flat round of foam lying on the water, 1 across
+//   chip      a corner of pale stone, about 0.25 across
+//   scorch    a ragged black star of soot with a pale pit in it, flat, 1 across, facing +Z
 //   clod      a lump of earth thrown up by a ball on land, about 0.25 across
 
 import { compose, scaling, translation, type Vec3 } from '@/core/mat4';
@@ -136,6 +138,41 @@ export function clodMesh(): MeshData {
     b.at(compose(translation(0, 0, 0), scaling(1, 0.8, 1)), () => smoothBall(b, 0, 0, 0, 0.12, 0.1, 0.11, 7, 4));
     b.setInk('grass').setColor('#8faa5c');
     smoothBall(b, 0.03, 0.07, 0.01, 0.07, 0.04, 0.07, 6, 3);
+    return b.build();
+  });
+}
+
+/** A corner of pale stone knocked off a wall, about 0.25 across, its middle at the origin. */
+export function chipMesh(): MeshData {
+  return cached('stone-chip', () => {
+    const b = new MeshBuilder({ ink: 'stone-chip' });
+    b.setColor('#e9dfcd').setPattern(airborne(PATTERN.none)).setInk('chip');
+    const top: Vec3 = [0.02, 0.12, 0], foot: Vec3 = [-0.01, -0.09, 0.02];
+    const ring: Vec3[] = [[0.14, 0.01, 0.03], [0.03, -0.02, 0.12], [-0.12, 0.02, 0.06], [-0.09, -0.01, -0.09], [0.07, 0.02, -0.11]];
+    ring.forEach((p, i) => {
+      const q = ring[(i + 1) % ring.length]!;
+      b.polygon([top, q, p]);
+      b.polygon([foot, p, q]);
+    });
+    return b.build();
+  });
+}
+
+/** Soot on a wall where a ball burst: a soft uneven smudge licking upward, a pale pit in its middle; flat, 1 across, facing +Z. */
+export function scorchMesh(): MeshData {
+  return cached('stone-scorch', () => {
+    const b = new MeshBuilder({ ink: 'stone-scorch' });
+    b.setPattern(airborne(PATTERN.none));
+    const smudge = (r: number, uneven: number, up: number, seed: number): P2[] =>
+      Array.from({ length: 26 }, (_, i) => {
+        const a = (i / 26) * Math.PI * 2, s = Math.sin(a);
+        const k = r * (1 + uneven * (0.6 * Math.sin(a * 5 + seed) + 0.4 * Math.sin(a * 9 + seed * 2.3)));
+        return [Math.cos(a) * k, s * k * (s > 0 ? 1 + up : 0.9)] as const;
+      });
+    flat(b, 'scorch', '#91847f', smudge(0.44, 0.1, 0.3, 1), 0);
+    flat(b, 'scorch', '#655a5c', smudge(0.31, 0.12, 0.25, 2.4), 0.012);
+    flat(b, 'scorch', '#4a4246', smudge(0.19, 0.12, 0.1, 4), 0.024);
+    flat(b, 'pit', '#d9cdbb', roundPts(0.01, -0.01, 0.075, 7), 0.036);
     return b.build();
   });
 }

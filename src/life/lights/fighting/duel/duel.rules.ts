@@ -60,7 +60,6 @@ import { isUnlocked } from '@/empire/lights/sea/unlocks';
 import { spared } from '@/empire/lights/shared/spared';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { ofBoats } from '@/empire/lights/sea/boats';
-import { ofGifts } from '@/empire/lights/sea/gifts';
 import { itemHull, itemOf, itemPace } from '@/empire/lights/sea/items';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
@@ -69,6 +68,8 @@ import { dropGear, hullShare, paceShare, pumpsEvery } from '@/empire/lights/sea/
 import { directionOf, HULL, headingOf, hullGap, drawnHullOf as craftHull, turnFrom, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { aimAlong, bowTurns, wayRound } from '@/empire/voyage/keepoff';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
+import { upHigh } from '../blast/aim-gun';
+import { stopBall, type Stopped } from '../blast/arc';
 
 export const DUEL = {
   /** The foe's ring round her ship (radius, columns): when its side first bears, and once laid. */
@@ -84,9 +85,9 @@ export const DUEL = {
   flight: 1,
   hit: 0.9,
   /** Hits her hull takes, by her kind (a skiff and the dinghy are not in the order: kept small). */
-  hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10, ironclad: 30, ...ofGifts((g) => g.hits), ...ofBoats((b) => b.hits) } as Record<string, number>,
-  /** (Fighting 19) A ship of hers within this many columns of her ship at the helm as it goes down takes command. */
-  pass: 40,
+  hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10, ironclad: 30, ...ofBoats((b) => b.hits) } as Record<string, number>,
+  /** (Fighting 19; Home 34: as far as her fleet keeps with her, FLEET.leave, 40 before) A ship of hers within this many columns of her ship at the helm as it goes down takes command. */
+  pass: 75,
   /** (Fighting 19) Seconds a pass waits for the shell to take it; not taken by then, she is carried home as before. */
   passWait: 2,
   /** (Fighting 12) Seconds her ship takes to go down at her last hit, and the view's fade out (and in again at home). */
@@ -234,6 +235,8 @@ export interface DuelBall {
   volley?: true;
   /** (World 13) Hits it does if it strikes her (its foe's `armed.power`); left out: one. */
   power?: number;
+  /** (Lighthouses 11) What stood in its way: it bursts there. */
+  stop?: Stopped;
 }
 
 export interface DuelFall {
@@ -242,6 +245,7 @@ export interface DuelFall {
   z: number;
   at: number;
   hit: boolean;
+  stop?: Stopped;
 }
 
 /**
@@ -413,6 +417,13 @@ export const spareShips = (ctx: Ctx, ask: (c: FoeCraft) => boolean): void => voi
 const truces = new WeakMap<Ctx, () => string | null>();
 export const truceFor = (ctx: Ctx, ask: () => string | null): void => void truces.set(ctx, ask);
 
+/**
+ * (Home 34) The lesson's fight: asked at the hit that would sink a ship of hers. True: she is out of it with her last hit
+ * left, and whoever asked passes the helm on. No real ship is lost to a lesson.
+ */
+const outs = new WeakMap<Ctx, (c: FoeCraft) => boolean>();
+export const bowOut = (ctx: Ctx, ask: (c: FoeCraft) => boolean): void => void outs.set(ctx, ask);
+
 /** (Fighting 15) Hits each of her craft has taken and takes, for another rules (a foe choosing her weakest ship). */
 const hullsBy = new WeakMap<Ctx, (c: FoeCraft) => { hits: number; of: number }>();
 export const hullLeft = (ctx: Ctx, craft: FoeCraft): { hits: number; of: number } | null => hullsBy.get(ctx)?.(craft) ?? null;
@@ -543,6 +554,8 @@ export default defineRules<DuelBag, Duel>({
         bag.going.push({ key, kind: c.kind, ship: c.ship, ...where, at: s.played });
         sinkings.push({ key, kind: c.kind, ...where, at: s.played });
         if (heir) bag.pass = { from: key, to: heir, at: s.played };
+        // (Home 34) The one who was to take command goes down in the beat before the helm is hers: the next, if there is one.
+        else if (bag.pass?.to === key) bag.pass = { ...bag.pass, to: heirOf(key, where) ?? key };
         tell('fleet-sunk', null, undefined, { sunk: { key, kind: c.kind, ...where }, ...(heir ? { to: heir } : {}) });
       }
     };
@@ -565,7 +578,7 @@ export default defineRules<DuelBag, Duel>({
       if (gone(c) || spared(ctx)) return;
       bag.hits[key] = Math.min(of, (bag.hits[key] ?? 0) + n);
       if (bag.hits[key]! >= of) {
-        if (truces.get(ctx)?.()) bag.hits[key] = of - 1;
+        if (truces.get(ctx)?.() || outs.get(ctx)?.(c)) bag.hits[key] = of - 1;
         else if (!boarded && of > 1 && spares.get(ctx)?.(c)) bag.hits[key] = Math.floor(of / 2);
         else sink(c, boarded);
       }
@@ -956,18 +969,20 @@ export default defineRules<DuelBag, Duel>({
       const n = f.armed!.volley ?? 1;
       const power = f.armed!.power && f.armed!.power > 1 ? { power: f.armed!.power } : {};
       const [kx, kz] = directionOf(f.heading ?? 0);
+      // (Lighthouses 11) A ball stops on what stands in its way; a gun up on a wall fires over its own.
+      const stopped = (b: DuelBall): DuelBall => stopBall(ctx.world, ctx.ground, b, { ...(f.muzzle === undefined ? {} : { muzzle: f.muzzle }), through: upHigh(f) });
       for (let i = 0; i < n; i++) {
         const ang = rand(seed, 'duel', bag.shots, 'a') * Math.PI * 2;
         const d = Math.sqrt(rand(seed, 'duel', bag.shots, 'r')) * r;
         bag.shots++;
         if (n === 1) {
-          balls.push({ foe: f.id, fromX: f.x, fromZ: f.z, x: c.x + Math.cos(ang) * d, z: c.z + Math.sin(ang) * d, fired: t, lands: t + DUEL.flight, craft: her.key, ...power });
+          balls.push(stopped({ foe: f.id, fromX: f.x, fromZ: f.z, x: c.x + Math.cos(ang) * d, z: c.z + Math.sin(ang) * d, fired: t, lands: t + DUEL.flight, craft: her.key, ...power }));
           break;
         }
         // (Fighting 15) A broadside: gun by gun from bow to stern, each ball as far along its keel as its gun stands.
         const k = ((n - 1) / 2 - i) * DUEL.spread, at = t + i * DUEL.ripple;
         const sa = rand(seed, 'duel', bag.shots, 's') * Math.PI * 2, sd = Math.sqrt(rand(seed, 'duel', bag.shots, 'd')) * DUEL.scatter;
-        const ball: DuelBall = { foe: f.id, fromX: f.x + kx * k, fromZ: f.z + kz * k, x: c.x + Math.cos(ang) * d + kx * k + Math.cos(sa) * sd, z: c.z + Math.sin(ang) * d + kz * k + Math.sin(sa) * sd, fired: at, lands: at + DUEL.flight, craft: her.key, volley: true, ...power };
+        const ball = stopped({ foe: f.id, fromX: f.x + kx * k, fromZ: f.z + kz * k, x: c.x + Math.cos(ang) * d + kx * k + Math.cos(sa) * sd, z: c.z + Math.sin(ang) * d + kz * k + Math.sin(sa) * sd, fired: at, lands: at + DUEL.flight, craft: her.key, volley: true, ...power });
         if (i === 0) balls.push(ball);
         else queued.push(ball);
       }
@@ -981,7 +996,7 @@ export default defineRules<DuelBag, Duel>({
     function craftPace(c: FoeCraft): number {
       // (Slice 05) Her sails' upgrades: a share more of her kind's pace, at the helm and following.
       // (Fighting 23 §5) And her fittings: copper sheathing, topsails, iron plating.
-      return gone(c) ? 0 : paceWith(upOf(c)) * paceShare(s.content.shop, craftUpKey(c)) * itemPace(itemOf(s.content, c)) * (powerOf(s, 'wind') ?? 1); // (Lighthouses 10: the Sky Village's following wind)
+      return gone(c) ? 0 : paceWith(upOf(c)) * paceShare(s.content.shop, craftUpKey(c)) * itemPace(itemOf(s.content, c)) * (ctx.rushOf?.(craftKey(c)) ?? 1) * (powerOf(s, 'wind') ?? 1); // (Lighthouses 10: the Sky Village's following wind)
     }
     keepHull(ctx, gone);
     Object.assign(ctx, { craftPace });
@@ -1089,9 +1104,10 @@ export default defineRules<DuelBag, Duel>({
           // DUEL.tie); none in reach, the nearest within DUEL.apart. Inside its home water.
           let on: SeenShip | null = null, d = Infinity;
           const nearer = (dd: number, o: SeenShip): boolean => dd < d - DUEL.tie || (dd <= d + DUEL.tie && o.helm && !on!.helm) || (Math.abs(dd - d) <= DUEL.tie && o.helm === on!.helm && dd < d);
-          // (Fighting 15) The ship it names, when she is whole, in its reach and inside its home water.
+          // (Fighting 15) The ship it names, when she is whole, in its reach and inside its home water (Home 34: a hunter that
+          // names one goes for her from farther off).
           const pick = f.prefer ? whole.find((o) => o.key === f.prefer) : undefined;
-          if (pick && hyp(pick.x - f.x, pick.z - f.z) <= f.armed!.reach && inHome(f, pick.x, pick.z)) [on, d] = [pick, hyp(pick.x - f.x, pick.z - f.z)];
+          if (pick && hyp(pick.x - f.x, pick.z - f.z) <= (f.moves === 'hunt' ? DUEL.apart : f.armed!.reach) && inHome(f, pick.x, pick.z)) [on, d] = [pick, hyp(pick.x - f.x, pick.z - f.z)];
           for (const pass of on ? [] : [f.armed!.reach, DUEL.apart]) {
             for (const o of whole) {
               const dd = hyp(o.x - f.x, o.z - f.z);
@@ -1215,7 +1231,7 @@ export default defineRules<DuelBag, Duel>({
           }
           const now = seen.find((o) => o.key === b.craft);
           const hit = !!now && !gone(now.craft) && (hyp(b.x - now.x, b.z - now.z) <= DUEL.hit || (!!b.volley && onHull(boxOfShip(now), b.x, b.z)));
-          falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
+          falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit, ...(b.stop ? { stop: b.stop } : {}) });
           if (hit) hurt(now!.craft, b.power ?? 1);
           // A boarder whose ball struck her at the helm closes to lay alongside.
           const by = aims.get(b.foe), bf = by && foeById(ctx, b.foe);

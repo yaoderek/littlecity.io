@@ -370,7 +370,7 @@ function sameLand(a: Terrain, b: Terrain, own: Int32Array): boolean {
 
 /** (Platform 33) The same block, whichever object holds it (the ghost's and the one then placed are two). */
 const sameBlock = (a: Block, b: Block | undefined): boolean =>
-  a === b || (!!b && a.kind === b.kind && a.color === b.color && a.rot === b.rot && a.seq === b.seq && (a.style ?? 0) === (b.style ?? 0) && (a.ruin ?? 0) === (b.ruin ?? 0));
+  a === b || (!!b && a.kind === b.kind && a.color === b.color && a.rot === b.rot && a.seq === b.seq && (a.style ?? 0) === (b.style ?? 0) && (a.ruin ?? 0) === (b.ruin ?? 0) && a.front === b.front);
 
 /** Same pieces (the seq counter aside: it moves with every edit anywhere). */
 function samePieces(a: World, b: World): boolean {

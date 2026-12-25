@@ -21,6 +21,7 @@ import { fitted } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
+import { solidTop } from '../../fighting/blast/solid';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 
 export const MORTAR = {
@@ -71,6 +72,8 @@ export interface ShellFall {
   /** Foes it hurt (their ids), and ships of her own (by craft key). */
   foes: string[];
   own: string[];
+  /** (Lighthouses 11) It came down on a lighthouse's tower: it bursts on it and breaks nothing. */
+  stone?: true;
 }
 
 export interface MortarAim {
@@ -146,6 +149,8 @@ export default defineRules<MortarBag, Mortar>({
     };
     /** What stands at a column: the top of its highest block or the land (world units), or undefined: the sea. */
     const standsAt = (x: number, z: number): number | undefined => {
+      const drawn = solidTop(x, z);
+      if (drawn !== null) return drawn;
       const cx = Math.floor(x), cz = Math.floor(z);
       const land = ctx.ground?.(cx, cz) ?? 0;
       const w = ctx.world;
@@ -173,8 +178,9 @@ export default defineRules<MortarBag, Mortar>({
         hurtShip(ctx, o.craft as FoeCraft, MORTAR.own);
         own.push(o.key);
       }
-      shotLanded(ctx, sh.x, sh.z, { block: y !== undefined });
-      return { n: sh.n, x: sh.x, z: sh.z, at: sh.lands, ...(y === undefined ? {} : { y: Math.max(SEA_Y, y) }), foes: hurt, own };
+      const stone = solidTop(sh.x, sh.z) !== null;
+      shotLanded(ctx, sh.x, sh.z, { block: y !== undefined && !stone });
+      return { n: sh.n, x: sh.x, z: sh.z, at: sh.lands, ...(y === undefined ? {} : { y: Math.max(SEA_Y, y) }), foes: hurt, own, ...(stone ? { stone } : {}) };
     };
     const api: Mortar = {
       armed: () => armedHer() !== null,

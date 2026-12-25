@@ -46,6 +46,7 @@ import { nearSoon } from './near-soon';
 import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
+import { pharosGround } from '@/life/lights/wonders/great-lighthouse';
 import { layRuins, onRuin, ruinGround } from '@/world/big/ruins';
 import { setBuildGate } from '@/world/world';
 import { cellsOfKind } from '@/world/standing';
@@ -415,7 +416,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       return field.bytes;
     },
   };
-  const ruins = ruinGround(boot.plan.finds);
+  // (Lighthouses 11: nor under the Great Lighthouse's drawn tower.)
+  const ruins = new Set([...ruinGround(boot.plan.finds), ...pharosGround()]);
   setBuildGate((e) => onRuin(ruins, e) ?? mayBuild(landMask, e));
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
   let dressing: DressingPlan | null = null;
@@ -447,7 +449,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   };
   for (const l of empire.lights()) addGreat(l);
   // (Home 35) A ruin mended whose gift is the sight of the land round it: as its last piece lands.
-  empire.on('mended', (p) => void (p.sight && setTimeout(() => field.look(p.x, p.z, p.sight), RUIN_UP_MS)));
+  empire.on('mended', (p) => void (p.sight && setTimeout(() => field.look(p.shows.x, p.shows.z, p.sight), RUIN_UP_MS)));
   // A beacon relit (from the boat's bubble or the find's card): its light joins the field once the lamp is
   // burning (the Finds owner's lamp: a spark, a flare, then settled), never before. Saved at once by the rules.
   empire.on('relit', (p) => void setTimeout(() => addGreat(p.light), RELIT_SPREAD_MS));

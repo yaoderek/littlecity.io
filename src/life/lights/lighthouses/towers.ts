@@ -11,7 +11,8 @@ import { easeInOut, easeOut } from '../../motion/ease';
 /**
  * The tower a light stands in, by its id and place, or null: none of its own (a wonder is its own tower; a fort's light
  * is the nation's). Firstlight is red and white on its headland, Wreckers' Rock black and white on its rock, the Fallen
- * Tower stone, a town's mole short on its quay; an old save's lit light that is no goal any more is one of the first two.
+ * Tower stone, a town's mole short on its quay; an old save's lit light that is no goal any more is
+ * an ordinary beacon, a mole's.
  */
 export function towerLook(l: Pick<LighthousePlace, 'id' | 'kind'>): TowerLook | null {
   if (l.kind === 'wonder' || l.kind === 'fort' || l.id.startsWith('wonder-')) return null;
@@ -19,7 +20,8 @@ export function towerLook(l: Pick<LighthousePlace, 'id' | 'kind'>): TowerLook | 
   if (l.id === 'beacon-3') return 'stone';
   if (l.id === 'beacon-4') return 'rock';
   if (l.id === 'beacon-5' || l.kind === 'mole') return 'harbour';
-  return l.kind === 'rock' ? 'rock' : 'stripes';
+  if (l.kind === 'rock') return 'rock';
+  return l.id === 'beacon' ? 'stripes' : 'harbour';
 }
 
 /**

@@ -9,9 +9,7 @@ import { billowSails } from '@/life/lights/ships/billow';
 import { ShipBody } from '@/life/ships/body';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { allParts } from '@/gen/discover';
-import type { Actor } from '@/resolve/plan';
-
-type WorldPlan = Parameters<ReturnType<typeof allParts>['actor']>[1]['plan'];
+import type { Actor, ShapePlan } from '@/resolve/plan';
 
 const W = 640, H = 480, SS = 3;
 /** Degrees round from her beam toward her bow, and above the water. */
@@ -20,7 +18,7 @@ const INK = [58, 47, 42] as const;
 
 interface Piece { mesh: MeshData; m: Mat4Like; on: boolean }
 
-function stageOf(pieces: Piece[], parts: { actor(a: Actor, env: { plan: WorldPlan }): { mesh: MeshData } }): LifeStage {
+function stageOf(pieces: Piece[], parts: { actor(a: Actor, env: { plan: ShapePlan }): { mesh: MeshData } }): LifeStage {
   const add = (mesh: MeshData, at: Mat4Like): InstanceHandle => {
     const p: Piece = { mesh, m: Array.from(at as ArrayLike<number>), on: true };
     pieces.push(p);
@@ -28,7 +26,7 @@ function stageOf(pieces: Piece[], parts: { actor(a: Actor, env: { plan: WorldPla
   };
   return {
     spawnMesh: add,
-    spawn: (s: SpawnSpec, at: Mat4Like) => add(parts.actor({ id: 'picture', type: (s as { actor: string }).actor, variant: s.variant, params: s.params, at: null, rule: 'picture', hash: 1 } as unknown as Actor, { plan: { world: { seed: 5 } } as unknown as WorldPlan }).mesh, at),
+    spawn: (s: SpawnSpec, at: Mat4Like) => add(parts.actor({ id: 'picture', type: (s as { actor: string }).actor, variant: s.variant, params: s.params, at: null, rule: 'picture', hash: 1 } as unknown as Actor, { plan: { world: { seed: 5 } } as unknown as ShapePlan }).mesh, at),
   } as unknown as LifeStage;
 }
 

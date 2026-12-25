@@ -5,16 +5,19 @@
 
 import { PAY } from './pay';
 import { BOAT_KINDS, ofBoats } from './boats';
-import { GIFT_KINDS, ofGifts } from './gifts';
 
-/** Chapter 3 (the Sea's core, 2026-12-13): mending the settlers' boat costs this much gold and no blocks: two minutes of the flagged town's gold (1.28 g/s, Platform 05). */
-export const BOAT_REPAIR = 150;
+/**
+ * Mending the settlers' boat: this much gold, no Blocks. (Home 36) 50: the guide falls silent at the orchard and no longer
+ * asks for bread, a shop and a second stall, so the first stall alone earns it (about 0.35 a second): two and a half
+ * minutes. It was 150, which those errands earned in one.
+ */
+export const BOAT_REPAIR = 50;
 
 /** Lit water: the sea within this many columns of the home pier, a lit lighthouse, a relit beacon or a sea light. Calm and bright. */
 export const LIT_WATER = 30;
 
 /** A lamp's reach past lit water, columns, by what sails: the first boat and a skiff 45, a cog 80, a galleon 140. The dinghy has none. */
-export const LAMP = { first: 45, skiff: 45, cog: 80, galleon: 140, pathfinder: 220, frigate: 100, ironclad: 150, ...ofGifts((g) => g.lamp), ...ofBoats((b) => b.lamp) } as const;
+export const LAMP = { first: 45, skiff: 45, cog: 80, galleon: 140, pathfinder: 220, frigate: 100, ironclad: 150, ...ofBoats((b) => b.lamp) } as const;
 /** Past her lamp's reach she ships water over this many columns; at its end she founders. */
 export const TAKING = 8;
 /** Her top speed in a heavy sea (past her reach, or in a rough patch she does not ride); a cog or galleon riding a rough patch. */
@@ -32,7 +35,6 @@ export const CRAFT = {
   frigate: { top: 2.4, turn: 40 },
   /** (Sea 40) The ironclad: steam and sail. Faster than the galleon, and the slowest to turn. */
   ironclad: { top: 2.2, turn: 25 },
-  ...ofGifts((g) => ({ top: g.top, turn: g.turn })),
   dinghy: { top: 1.5, turn: 60 },
   ...ofBoats((b) => ({ top: b.top, turn: b.turn })),
 } as const;
@@ -77,8 +79,6 @@ export const SHIPS = {
   frigate: { ...costs(2900, 1000), blocks: 85, minutes: 1, trades: false },
   // (Sea 40) The ironclad: the end of the list, two minutes on the slip.
   ironclad: { ...costs(60000, 20000), blocks: 1200, minutes: 2, trades: false },
-  // (Fighting 31) The wonders' ships: never bought first, only built again when lost (./rules.ts `yards`).
-  ...ofGifts((g) => ({ ...costs(0, g.price), blocks: g.blocks, minutes: g.minutes, trades: false })),
   ...ofBoats((b) => ({ ...costs(b.unlock, b.build), blocks: b.blocks, minutes: b.minutes, trades: false })),
 } as const;
 
@@ -87,13 +87,12 @@ export const shipBlocks = (kind: keyof typeof SHIPS): number => (SHIPS[kind] as 
 
 /** The great ships. */
 export const YARD_KINDS = ['skiff', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad'] as const;
-/** Every ship she can have: the great ships, (Fighting 31) the wonders', and (Sea 43) the light boats. */
-export const SHIP_KINDS = [...YARD_KINDS, ...GIFT_KINDS, ...BOAT_KINDS] as const;
+/** Every ship she can have: the great ships and (Sea 43) the light boats. */
+export const SHIP_KINDS = [...YARD_KINDS, ...BOAT_KINDS] as const;
 
-/** (Home 37) The one list a shipyard shows and builds, small to great: by what the first of a kind costs, the wonders' ships last. */
+/** (Home 37) The one list a shipyard shows and builds, small to great: by what the first of a kind costs. */
 export const SHIP_LIST: readonly (typeof SHIP_KINDS)[number][] = [
   ...[...YARD_KINDS, ...BOAT_KINDS].sort((a, b) => SHIPS[a].price - SHIPS[b].price || SHIPS[a].unlock - SHIPS[b].unlock),
-  ...GIFT_KINDS,
 ];
 
 /**

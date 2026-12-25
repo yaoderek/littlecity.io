@@ -35,7 +35,7 @@ const HUT = { w: 0.46, d: 0.36, eaves: 0.62, over: 0.1, ridge: 0.34, door: -0.2,
  * `behind`: a column beyond the tower within this of it across the screen is hidden by it, and is never taken;
  * `by`: what each column away from the hut costs the stack (it stands beside the hut where it can).
  */
-const SPOT = { near: 1.3, far: 3.3, landing: 1.0, apart: 1.2, seaward: 1.2, view: 1.4, seen: Math.PI / 4, level: 3, boat: 3, clear: 2, under: 4, behind: 0.9, by: 0.6 } as const;
+const SPOT = { near: 2.2, far: 4.2, landing: 1.0, apart: 1.2, seaward: 1.2, view: 1.4, seen: Math.PI / 4, level: 3, boat: 3, clear: 2, under: 4, behind: 1.6, by: 0.6 } as const;
 /** The stack's blocks: one block's size, and the courses of (across, deep) on the pallet. */
 const BLOCK = 0.19;
 const STACK: readonly (readonly [number, number])[] = [[3, 2], [3, 2], [2, 2], [1, 1]];

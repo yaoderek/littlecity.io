@@ -9,7 +9,7 @@ import { phrase, type Vars } from '@/core/phrase';
 import { above, below, columnIndex, edgeCells, edgeOf, inBounds, inColumnBounds, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4, type EdgeKey, KEY_LIMIT, SIZE_X } from '@/core/grid';
 import { AUTO_KINDS, EDGE_KINDS, FLOOR_KINDS, KINDS, PALETTE_SIZE, placedInfo, type EdgeKind, type PlacedKind } from '@/core/kinds';
 import { hash } from '@/core/rand';
-import { colorsOf, isWhole, wholeAt } from '@/core/whole';
+import { colorsOf, hasFront, isWhole, wholeAt } from '@/core/whole';
 import type { Block, Edit, EditResult, Rot, Terrain, World } from '@/core/world';
 import { isHouseStyle } from '@/style/houses';
 import { isRuin } from './damage';
@@ -249,6 +249,7 @@ function verdict(w: World, t: Terrain, e: Edit): EditResult {
       if (e.color !== 'auto' && !validColor(e.color, colorsOf(e.kind))) return no('unknown colour');
       if (e.rot !== undefined && !validRot(e.rot)) return no('unknown rotation');
       if (e.style !== undefined && !isHouseStyle(e.style)) return no('unknown house style');
+      if (e.front !== undefined && !(Number.isInteger(e.front) && e.front >= 1 && e.front <= 4)) return no('unknown rotation');
       if (insideTerrain(t, e.cell)) return no('inside the ground');
       if (w.blocks.has(e.cell)) return no('something is already there');
       return canPlaceBlockKind(w, t, e.cell, e.kind);
@@ -400,7 +401,8 @@ function applied(w: World, t: Terrain, e: Edit): World {
       const blocks = owned(w.blocks);
       // Only a house keeps a style (design section 7: Auto blocks have none); 0 is Random and is not stored.
       const style = e.kind === 'house' && e.style ? e.style : 0;
-      blocks.set(e.cell, style ? { kind: e.kind, color, rot, seq: w.nextSeq, style } : { kind: e.kind, color, rot, seq: w.nextSeq });
+      const front = e.front && hasFront(e.kind) ? { front: e.front } : null;
+      blocks.set(e.cell, style ? { kind: e.kind, color, rot, seq: w.nextSeq, style, ...front } : { kind: e.kind, color, rot, seq: w.nextSeq, ...front });
       const next: World = { ...w, blocks, nextSeq: w.nextSeq + 1 };
       return afterBlockChange(next, t, e.cell);
     }

@@ -6,7 +6,7 @@
 
 import type { Key } from './pieces';
 
-export type MomentId = 'light' | 'wonder' | 'launch' | 'lost' | 'won' | 'mission' | 'unlocked';
+export type MomentId = 'light' | 'wonder' | 'launch' | 'lost' | 'won' | 'mission' | 'ground' | 'unlocked';
 
 /** A note: half steps from the tonic, when (seconds), how hard (0–1), how long it is held (seconds; 2.6 if left out). */
 type Step = readonly [half: number, at: number, hard: number, held?: number];
@@ -27,6 +27,8 @@ export const MOMENTS: Readonly<Record<MomentId, Moment>> = {
   lost: { glad: false, steps: [[12, 0, 0.5, 1.2], [10, 0.55, 0.42, 1.2], [8, 1.1, 0.42, 1.2], [7, 1.65, 0.4], [3, 2.3, 0.34], [0, 2.3, 0.36], [-12, 2.36, 0.46]] },
   // A place won.
   won: { glad: true, steps: [[-12, 0, 0.54], [0, 0, 0.46], [7, 0.02, 0.48], [9, 0.36, 0.44, 0.6], [11, 0.54, 0.48, 0.6], [12, 0.78, 0.62], [16, 0.8, 0.5], [4, 0.8, 0.4], [-5, 0.8, 0.44]] },
+  // (Home 36) New ground claimed: her light rolls out, soft and rising, no louder than the grass.
+  ground: { glad: true, steps: [[0, 0, 0.3, 1.4], [7, 0.2, 0.32, 1.4], [9, 0.42, 0.34, 1.6], [14, 0.72, 0.38]] },
   // (Home 37) A kind of ship unlocked: her drawing unrolls, line by line, and the hull lights up (src/ui/lights/shipyard.css).
   unlocked: { glad: true, steps: [[0, 0.1, 0.3, 0.6], [4, 0.55, 0.32, 0.6], [7, 0.8, 0.34, 0.6], [11, 1.05, 0.36, 0.6], [0, 1.5, 0.46], [7, 1.5, 0.44], [12, 1.52, 0.58], [16, 1.6, 0.5]] },
   // A mission done: two notes and their answer.

@@ -12,7 +12,7 @@ import { sized } from '../../../tests/helpers/tier';
 afterAll(() => setMapSize(48));
 
 // (Platform 32) In the gate a few seeds, 7 and 12 among them; every seed in the full run.
-const seeds = sized([1, 2, 7, 12], Array.from({ length: 20 }, (_, i) => i + 1));
+const seeds = sized([7, 12], Array.from({ length: 20 }, (_, i) => i + 1));
 const made = new Map<number, EmpireWorld>();
 const worldOf = (seed: number): EmpireWorld => {
   if (!made.has(seed)) made.set(seed, generateEmpireWorld(seed));
@@ -51,8 +51,8 @@ describe('the survivor towns', () => {
   test('a world made while an empire runs (its light gating edits) grows the same towns', () => {
     setBuildGate(() => ({ ok: false, reason: 'mist' }));
     try {
-      const again = generateEmpireWorld(3);
-      expect(again.plan.towns.map((t) => [t.id, t.x, t.z, t.cells])).toEqual(worldOf(3).plan.towns.map((t) => [t.id, t.x, t.z, t.cells]));
+      const again = generateEmpireWorld(7);
+      expect(again.plan.towns.map((t) => [t.id, t.x, t.z, t.cells])).toEqual(worldOf(7).plan.towns.map((t) => [t.id, t.x, t.z, t.cells]));
     } finally {
       setBuildGate(null);
     }

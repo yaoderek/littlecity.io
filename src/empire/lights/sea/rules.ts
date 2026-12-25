@@ -5,7 +5,6 @@
 // saved of them is Sea's part of the save (./state.ts); the voyage (src/empire/voyage/) sails by them.
 
 import { ruinUninhabitable } from '@/world/damage';
-import { giftOffered, isGift } from './gifts';
 import { HOME } from '../home/realm';
 import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { Edit } from '@/core/world';
@@ -135,7 +134,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     return {
       building: on ? on.id : null,
       // (Fighting 31) A wonder's ship: one of each, once her wonder gave her.
-      offers: SHIP_LIST.filter((kind) => !isGift(kind) || giftOffered(s.content, s.ships, kind)).map((kind) => {
+      offers: SHIP_LIST.map((kind) => {
         const price = ctx.realm.shipPrice(kind, at), unlock = isUnlocked(s, kind) ? 0 : SHIPS[kind].unlock;
         return { kind, unlock, price, blocks: shipBlocks(kind), minutes: ctx.realm.shipMinutes(kind, at), can: !on && slip > 0 && unlock === 0 && s.gold >= price && blocks >= shipBlocks(kind) };
       }),

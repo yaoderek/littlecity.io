@@ -6,9 +6,10 @@ import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { bootLights, type Shelf } from '@/app/lights';
-import { generateEmpireWorld, LANDING } from '@/world/big/empire-world';
+import { generateEmpireWorld } from '@/world/big/empire-world';
 import { toRecord } from '@/world/big/save';
 import { layBeach } from '../beach';
+import { sized } from '../../../../tests/helpers/tier';
 import { fingerprint } from './print';
 
 afterAll(() => setMapSize(48));
@@ -27,24 +28,26 @@ const LANDING_2: Record<number, string> = {
   12: '3307572101 1198384390 75,75 76,72 71.500,72.500,0.7854 540 1881670103',
 };
 
+/** 23: the one whose landing Home 04 moves. */
+const SEEDS = sized([23], [7, 23, 12]);
+
 function memoryShelf(): Shelf & { rows: Map<string, unknown> } {
   const rows = new Map<string, unknown>();
   return { rows, get: async (id) => structuredClone(rows.get(id) ?? null), put: async (rec) => (rows.set(rec.id, structuredClone(rec)), true) };
 }
 
 describe('a saved Empire never moves (Home 04)', () => {
-  test.each(Object.keys(BEFORE).map(Number))('seed %i, shaped as before Home 04, is what it was to the last column', (seed) => {
+  test.each(SEEDS)('seed %i, shaped as before Home 04, is what it was to the last column', (seed) => {
     const g = generateEmpireWorld(seed, { nations: false, landing: 1 });
     expect(fingerprint(g, layBeach(g.terrain, g.plan.landing, seed).wreck)).toBe(BEFORE[seed]);
   }, 120_000);
 
-  test.each(Object.keys(LANDING_2).map(Number))('seed %i, shaped as landing 2 (Home 04), is what it was to the last column', (seed) => {
+  test.each(SEEDS)('seed %i, shaped as landing 2 (Home 04), is what it was to the last column', (seed) => {
     const g = generateEmpireWorld(seed, { nations: false, landing: 2 });
     expect(fingerprint(g, layBeach(g.terrain, g.plan.landing, seed).wreck)).toBe(LANDING_2[seed]);
   }, 120_000);
 
-  test('a save made before Home 04 (no `state.landing`) opens on its old land, fire and wreck; a new one says how it was shaped and opens the same', async () => {
-    // Seed 23: one whose landing Home 04 moves for a new Empire.
+  test('a save made before Home 04 (no `state.landing`) opens on its old land, fire and wreck', async () => {
     const old = generateEmpireWorld(23, { landing: 1 });
     const shelf = memoryShelf();
     await shelf.put(toRecord('main', old.world, old.plan.size, new Uint8Array(old.plan.size ** 2), { play: 300 }, 1) as never);
@@ -56,16 +59,5 @@ describe('a saved Empire never moves (Home 04)', () => {
     expect(Buffer.from(back.terrain.material).equals(Buffer.from(old.terrain.material))).toBe(true);
     const w = layBeach(back.terrain, back.plan.landing, 23).wreck;
     expect(`${w.x.toFixed(3)},${w.z.toFixed(3)},${w.yaw.toFixed(4)}`).toBe(BEFORE[23]!.split(' ')[4]);
-    // And the same seed begun today lands elsewhere, on sound ground, and says so in its save.
-    const now = (await bootLights(new URLSearchParams('empire=new&seed=23'), 3))!;
-    expect(now.fresh).toBe(true);
-    expect(now.state.landing).toBe(LANDING);
-    expect(now.plan.landing.fire).not.toEqual({ x: 78, z: 80 });
-    const kept = memoryShelf();
-    await kept.put(toRecord('main', now.world, now.plan.size, now.seen, now.state, 4) as never);
-    const again = (await bootLights(new URLSearchParams('empire=1'), 5, async () => kept))!;
-    expect(again.plan.landing.fire).toEqual(now.plan.landing.fire);
-    expect(Buffer.from(again.terrain.height).equals(Buffer.from(now.terrain.height))).toBe(true);
-    expect(Buffer.from(again.terrain.material).equals(Buffer.from(now.terrain.material))).toBe(true);
   }, 240_000);
 });

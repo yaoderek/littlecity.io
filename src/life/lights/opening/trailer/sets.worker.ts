@@ -4,12 +4,14 @@
 import { allChunks, CELL_H } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
 import { allGenerators, allParts } from '@/gen/discover';
-import type { MeshData } from '@/gen/mesh';
+import { transformMesh, type MeshData } from '@/gen/mesh';
+import { translation } from '@/core/mat4';
+import { PHAROS, pharosMesh } from '@/parts/lights/great/pharos';
 import { resolveShape } from '@/resolve/index';
 import { emptyWorld } from '@/world/world';
 import type { Wonder } from '@/world/big/wonders';
 import { pack, type Packed } from '../../films/ink/pack';
-import { makeGreatLighthouse } from '../../wonders/great-lighthouse';
+import { makeGreatLighthouse, PLATEAU } from '../../wonders/great-lighthouse';
 import { onOwnMap } from '../../wonders/kit';
 
 export interface SetOut {
@@ -31,12 +33,13 @@ function draw(w: Wonder): MeshData[] {
   for (const l of gen.layers()) for (const c of allChunks()) out.push(l.build(c, shape, parts).mesh);
   return out;
 }
-function wonder(name: string, make: () => Wonder): void {
-  const w = make(), half = w.across / 2;
-  const packed = pack(onOwnMap(w.across, () => draw(w)), SEA);
+function great(): void {
+  const w = makeGreatLighthouse(), half = w.across / 2, foot = PLATEAU * CELL_H;
+  const tower = transformMesh(pharosMesh('lit'), translation(half, foot, half));
+  const packed = pack([...onOwnMap(w.across, () => draw(w)), tower], SEA);
   const at = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -half, 0, -half, 1];
-  send({ name, parts: [{ packed, at }], light: [w.light.x + 0.5 - half, (w.light.y + 0.6) * CELL_H, w.light.z + 0.5 - half] });
+  send({ name: 'great', parts: [{ packed, at }], light: [0, foot + PHAROS.lamp, 0] });
 }
 const send = (o: SetOut): void => post(o, o.parts.map((p) => p.packed.bytes));
 
-self.addEventListener('message', () => wonder('great', makeGreatLighthouse));
+self.addEventListener('message', great);

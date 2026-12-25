@@ -1768,7 +1768,7 @@
         },
         {
           "label": "Floating isles: isle ship",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=146&empire=new&ready=gift-floating-isles"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=146&empire=new&ready=item-sky-anchor"
         },
         {
           "label": "Colossus: bronze fist",
@@ -1780,7 +1780,7 @@
         },
         {
           "label": "Throw the isle",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=146&empire=new&ready=gift-isle"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=146&empire=new&ready=sky-anchor-fight"
         },
         {
           "label": "Use the fist",
@@ -2174,12 +2174,16 @@
       "title": "Ruins worth mending",
       "area": "World & sea",
       "ref": "Home 35",
-      "state": "building",
+      "state": "review",
       "what": "Unique buildings that rebuild in two seconds and give a real reward.",
       "links": [
         {
-          "label": "The first ruin",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=146&empire=new&ready=ruin-observatory"
+          "label": "Rebuild all nine",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=146&empire=new&ready=ruins"
+        },
+        {
+          "label": "All nine rebuilt",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=146&empire=new&ready=ruins-mended"
         }
       ]
     },

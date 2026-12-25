@@ -14,7 +14,9 @@
 // Caps: a tower's gulls 3/2/0 while dark, 1/1/0 lit, 7/4/0 more as it is lit; at the rough levels no night pool.
 
 import type { Mat4Like } from '@/core/mat4';
+import { CELL_H } from '@/core/grid';
 import { hash } from '@/core/rand';
+import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire, Lighthouse } from '@/empire/lights-api';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
@@ -27,11 +29,15 @@ import { firelightMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { glintMesh } from '@/parts/lights/art';
-import { lampGlowMesh, rayMesh, towerBeamMesh, towerMesh, towerSize, type TowerLook } from '@/parts/lights/lighthouse';
+import { lampGlowMesh, rayMesh, towerBeamMesh, towerMesh, towerOutline, towerSize, type TowerLook } from '@/parts/lights/lighthouse';
 import { setTowerBoxes } from '@/render/mist';
 import type { ShapePlan } from '@/resolve/plan';
+import { slotOf } from '@/world/big/chart';
+import { standSolid } from '../fighting/blast/solid';
+import { PLATEAU } from '../wonders/great-lighthouse';
 import { greatOnWonder } from './chain';
 import { drawingOf, tell, type LighthouseSeen } from './slot';
+import fallen, { N as FALLEN } from './fallen-tower/fallen-tower.rules';
 import { beamAt, lampAt, LIGHTING, towerLook, wonderLamps } from './towers';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -45,9 +51,12 @@ const BOX = 3.5;
 /**
  * The lit lamp: the beam's seconds for a turn, its strength by day and by night, how it fades while it points at the eye
  * (radians); the glow's size (columns) and the least share of its distance it is seen at, its strength; a wonder's and
- * the Great one's beam that many times a tower's.
+ * the Great one's beam, and the chain's near towers', that many times a tower's; the Great Lighthouse's glow (columns), and how far toward the eye it lies
+ * (clear of its lantern house).
  */
-const LAMP = { turn: 24, day: 0.8, night: 1, gone: 0.22, full: 0.5, glow: 1.5, least: 0.016, strong: 0.85, wonder: 3.6, great: 4 } as const;
+/** The Great Lighthouse's first gate looks toward home, up the street from its harbour (radians). */
+const GATE = Math.PI * 1.25;
+const LAMP = { turn: 24, day: 0.8, night: 1, gone: 0.22, full: 0.5, glow: 1.5, least: 0.016, strong: 0.85, wonder: 3.6, great: 4, chain: 1.7, vast: 11, out: 7 } as const;
 /** The Great Lighthouse's crown: its rays' length (columns), how far they rise from level (radians), a burning one's strength and a dark one's. */
 const CROWN = { long: 34, rise: 0.5, lit: 1.15, dark: 0.13, slow: 90 } as const;
 
@@ -103,6 +112,7 @@ function release(w: Tower): void {
 }
 
 function clear(st: State): void {
+  for (const id of st.towers.keys()) standSolid(id, null);
   for (const w of st.towers.values()) release(w);
   st.towers.clear();
   for (const n of st.told.keys()) drawingOf(n)?.show(null, st.stage);
@@ -114,6 +124,11 @@ function clear(st: State): void {
 function stand(st: State, l: Lighthouse): Pick<Tower, 'look' | 'foot' | 'lamp'> | null {
   const shape = st.shape!;
   const slot = l.id.startsWith('wonder-') ? l.id.slice(7) : l.step === 'great' && greatOnWonder(l.x, l.z) ? 'great-lighthouse' : null;
+  // (Lighthouses 11) The Great Lighthouse's tower is drawn on its island's plateau.
+  if (slot === 'great-lighthouse') {
+    const at = slotOf(slot)!, foot = { x: at.x, y: PLATEAU * CELL_H, z: at.z, yaw: GATE };
+    return { look: 'pharos', foot, lamp: { x: foot.x, y: foot.y + towerSize('pharos').lamp, z: foot.z } };
+  }
   if (slot) {
     st.lamps ??= wonderLamps(shape.world.blocks);
     const lamp = st.lamps.get(slot);
@@ -141,7 +156,9 @@ function look(st: State): void {
     }
     w.l = l;
     if (l.state === 'lit' && w.t < 0) w.t = 0;
-    if (w.look && w.t < 0) boxes.push([w.foot.x - BOX, w.foot.z - BOX, w.foot.x + BOX, w.foot.z + BOX]);
+    // (Lighthouses 11) No ball passes it. (The Fallen Tower: its stump only, till it is raised.)
+    if (w.look) standSolid(l.id, { x: w.foot.x, z: w.foot.z, foot: w.foot.y, outline: towerOutline(w.look, l.n !== FALLEN || w.t >= 0 || (contentOf(e, fallen)?.up() ?? 0) > 0) });
+    if (w.look && w.look !== 'pharos' && w.t < 0) boxes.push([w.foot.x - BOX, w.foot.z - BOX, w.foot.x + BOX, w.foot.z + BOX]);
     if (w.look) tell(st.told, l.n, status?.(l.id).found || l.state === 'lit' ? { n: l.n, id: l.id, state: l.state, foot: { x: w.foot.x, y: w.foot.y, z: w.foot.z }, front: frontOf(st, w.foot) } : null, st.stage);
   }
   setTowerBoxes(boxes);
@@ -175,7 +192,9 @@ function drawLamp(st: State, w: Tower, signals: Signals): void {
   const s = signals.time.seconds, night = 1 - signals.time.light;
   const lamp = w.t < 0 ? { glow: 0, spark: 0, lit: false } : w.t === Infinity ? { glow: 1, spark: 0, lit: true } : lampAt(w.t);
   const eye = eyeFrom(w.lamp);
-  const big = w.look && w.look !== 'great' ? 1 : w.l.step === 'great' ? LAMP.great : LAMP.wonder;
+  const vast = w.look === 'pharos';
+  const chain = w.look === 'stripes' || w.look === 'stone' || w.look === 'rock';
+  const big = chain ? LAMP.chain : w.look === 'harbour' ? 1 : w.l.step === 'great' ? LAMP.great : LAMP.wonder;
   if (lamp.spark > 0.01) {
     w.spark ??= st.stage.spawnMesh(glintMesh(), HIDDEN);
     const k = 3.4 * lamp.spark * Math.sqrt(big);
@@ -189,9 +208,9 @@ function drawLamp(st: State, w: Tower, signals: Signals): void {
   }
   w.glow ??= st.stage.spawnMesh(lampGlowMesh(), HIDDEN);
   const breath = 1 + 0.03 * Math.sin(s * 1.7 + w.seed % 7);
-  const size = Math.max(LAMP.glow * Math.sqrt(big), eye.far * LAMP.least) * lamp.glow * breath;
+  const size = Math.max(vast ? LAMP.vast : LAMP.glow * Math.sqrt(big), eye.far * LAMP.least) * lamp.glow * breath;
   // (A little toward the eye, so it lies over the lantern's bars and roof.)
-  const off = 0.75 * Math.min(1.6, big), c = Math.cos(eye.pitch);
+  const off = vast ? LAMP.out : 0.75 * Math.min(1.7, big), c = Math.cos(eye.pitch);
   w.glow.setMatrix(fly(x + Math.sin(eye.yaw) * c * off, y + Math.sin(eye.pitch) * off, z + Math.cos(eye.yaw) * c * off, eye.yaw, eye.pitch, 0, size, M));
   w.glow.setParams(LAMP.strong * Math.min(1.1, lamp.glow), 0, -2);
   // The beam: never pointing straight at the eye (it would lie over the whole picture).
@@ -206,7 +225,7 @@ function drawLamp(st: State, w: Tower, signals: Signals): void {
     w.beam.setParams(strong, 0, -1);
   } else w.beam?.setMatrix(HIDDEN);
   // By night a warm pool at a tower's foot.
-  if (w.look && night > 0.05 && !rough()) {
+  if (w.look && !vast && night > 0.05 && !rough()) {
     w.pool ??= st.stage.spawnMesh(firelightMesh(), HIDDEN);
     w.pool.setMatrix(place(x, w.foot.y - 0.1, z, 0, 4.4, 1.2, 4.4, M));
     w.pool.setParams(0.12 * night * Math.min(1, lamp.glow));

@@ -27,7 +27,6 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { RuinWhat } from '@/world/big/ruins';
 import type { Light, LightMask } from './light';
 import type { SeaLight } from './lights/sea/water';
-import type { GiftKind } from './lights/sea/gifts';
 import type { Sunk } from './lights/sea/state';
 import type { PowerId } from './lights/lighthouses/powers';
 import type { BoatStep } from './lights/sea/steps';
@@ -110,8 +109,8 @@ export interface MarketState {
 
 /** Stage 4: a ship of the player's (design 12). `route`: the friendly town she trades with. */
 /** (Sea 22) The pathfinder (an explorer, the widest lamp) and the frigate (a fighting ship) build in a yard too. */
-/** (Fighting 31) `GiftKind`: the wonders' ships (./lights/sea/gifts). (Sea 43) `BoatKind`: the Boatyard's boats (./lights/sea/boats). */
-export type ShipKind = 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | GiftKind | BoatKind;
+/** (Sea 43) `BoatKind`: the Boatyard's boats (./lights/sea/boats). */
+export type ShipKind = 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | BoatKind;
 export interface Ship {
   id: number;
   kind: ShipKind;
@@ -334,8 +333,8 @@ export type EarnedWhy = 'rate' | 'gather' | 'auto' | 'job' | 'salvage' | 'deal' 
 export interface EmpireEvents {
   /** A raid's loss was taken (`raidOver`, or a raid never reported closed by the rules): `gold` carried off. */
   raidEnded: { id: number; repelled: boolean; burnt: number; gold: number };
-  /** (Home 35) A ruin worth mending was mended: `sight`, columns round it that its gift shows her on the map. */
-  mended: { id: string; what: RuinWhat; x: number; z: number; sight: number };
+  /** (Home 35) A ruin worth mending was mended: `sight`, columns its gift shows her on the map round `shows`. */
+  mended: { id: string; what: RuinWhat; x: number; z: number; sight: number; shows: { x: number; z: number } };
   /** The player first reached a survivor town (its boat or light): +5 standing. */
   met: { town: string };
   /** A town's trader has landed with her two deals. */
@@ -364,7 +363,7 @@ export interface EmpireEvents {
    */
   earned: { at: CellKey; gold: number; why?: EarnedWhy };
   /** Blocks came in (already counted). `at` is where to show them, if anywhere. */
-  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'sawpit' | 'quarry' | 'brickworks' | 'factory' | 'lighthouse' };
+  blocks: { at: CellKey | null; n: number; why: 'discovery' | 'felling' | 'salvage' | 'bought' | 'wreck' | 'sawpit' | 'quarry' | 'brickworks' | 'factory' | 'lighthouse' | 'ruin' };
   /** Stage 4: a ship slides down the slip. */
   launched: { ship: number; kind: ShipKind; yard: string; at: CellKey };
   /** Stage 5a: a survivor town joined the empire: its light is the player's now (drop the `Light.town` flag). */
@@ -431,7 +430,7 @@ export interface Empire {
    */
   readonly boat: { repaired: boolean; cost: number; pier: boolean };
   /**
-   * (Sea 15) The first boat's steps in order: the mend (150 gold), a pier, casting off (free);
+   * (Sea 15) The first boat's steps in order: the mend (50 gold), a pier, casting off (free);
    * each done or not, its gold, and what stops it now. Empty before chapter 3 and once she has cast off.
    */
   boatSteps(): BoatStep[];

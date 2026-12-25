@@ -40,7 +40,6 @@
 // down there (`shotOf`, ../../fighting/blast/arc.ts): its fall has the height it came down at (`y`), the drawing
 // makes the Free game's blast there, and every hull within SHOT.ships of it is hit.
 
-import type { GiftKind } from '@/empire/lights/sea/gifts';
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
 import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, tornOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
@@ -55,7 +54,9 @@ import { broadside, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighti
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
+import { itemGuns } from '@/empire/lights/sea/items';
 import { upHigh } from '../../fighting/blast/aim-gun';
+import type { Face } from '../../fighting/blast/solid';
 import { FALL_Y, LOB, MUZZLE_Y, raise, shotOf, SHOT } from '../../fighting/blast/arc';
 import { bearsAt, CARRIES, collectGuns, offBowDeg, type GunCraft, type GunKind } from '../../fighting/guns/define';
 
@@ -102,7 +103,7 @@ export const own = FOE_HULL * Math.SQRT2;
 /** Half her hull (columns): reach is measured from her bow, her middle or her stern (as ./act.ts does). */
 const HALF = 1.5;
 
-export type CraftKind = 'first' | 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | 'dinghy' | GiftKind | BoatKind;
+export type CraftKind = 'first' | 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | 'dinghy' | BoatKind;
 
 /** Where she is and what she is, as the act tells it at the helm. */
 export interface GunHer {
@@ -130,6 +131,8 @@ export interface Ball {
   circle?: { x: number; z: number; r: number };
   /** (Slice 02) It comes down on blocks, at this height: a blast there. */
   y?: number;
+  /** (Lighthouses 11) What it came down on is a lighthouse's tower: it bursts on this face of it and breaks nothing. */
+  stone?: Face;
   /** (Fighting 35) Lobbed this much higher than the plain arc, to come down on something high (../../fighting/blast/arc.ts `raise`). */
   lob?: number;
   /** (Neighbours 10) Her hand laid it by an enemy: where it falls wrongs no town. */
@@ -171,6 +174,8 @@ export interface Fall {
   hit: boolean;
   /** (Slice 02) It came down on blocks, at this height: a blast there. */
   y?: number;
+  /** (Lighthouses 11) On a lighthouse's tower: a burst on this face of it, no blast. */
+  stone?: Face;
   /** (Fighting 19) It sank what it struck (its last hit). Left out: no. */
   sank?: boolean;
   /** (Fighting 19) Ships of her own it struck (her fleet's, by craft key): her hand's ball hits them as any hull. Left out: none. */
@@ -281,10 +286,11 @@ export default defineRules<GunBag, Gun>({
     /** (Slice 02) A ball whose arc meets a standing block comes down there, sooner: a blast, and every hull within SHOT.ships of it is hit. */
     const onBlocks = (b: Ball, toY = FALL_Y, past = false): Ball => {
       // (Fighting 35, `past`: laid on a gun no lob comes down on. The gun's own balls pass what stands between, so does hers.)
-      const on = past ? null : shotOf(ctx.world, b.fromX, b.fromZ, b.x, b.z, MUZZLE_Y, toY, ctx.ground, b.lob ?? 0);
+      // (Lighthouses 11) Never a lighthouse.
+      const on = shotOf(past ? null : ctx.world, b.fromX, b.fromZ, b.x, b.z, MUZZLE_Y, toY, past ? null : ctx.ground, b.lob ?? 0);
       // (Fighting 35: laid on something up there and nothing met before it, it comes down where it was laid.)
       if (!on) return toY > FALL_Y ? { ...b, y: toY } : b;
-      return { ...b, x: on.x, z: on.z, y: on.y, lands: b.fired + (b.lands - b.fired) * on.u, circle: { x: on.x, z: on.z, r: Math.max(SHOT.ships, b.circle?.r ?? 0) } };
+      return { ...b, x: on.x, z: on.z, y: on.y, ...(on.face ? { stone: on.face } : {}), lands: b.fired + (b.lands - b.fired) * on.u, circle: { x: on.x, z: on.z, r: Math.max(SHOT.ships, b.circle?.r ?? 0) } };
     };
     let falls: Fall[] = [];
 
@@ -311,7 +317,7 @@ export default defineRules<GunBag, Gun>({
       const more = levelsOf(s.sea?.up, craftUpKey(craft));
       if (craft.kind === 'first') return gunsWith(bag.fitted ? 1 : 0, more);
       const all = SHIP_WAR.guns[craft.kind] ?? 0;
-      return gunsWith(all >= 2 ? Math.floor(all / 2) : all, more);
+      return itemGuns(s.content, craft.ship, gunsWith(all >= 2 ? Math.floor(all / 2) : all, more));
     };
     /** The weapons on a craft, the longest reach first (none going down: Fighting 12). */
     const armsOf = (craft: GunHer['craft']): GunKind[] => {
@@ -526,14 +532,14 @@ export default defineRules<GunBag, Gun>({
             // Her hand's ball: every hull touching the circle is hit, (Fighting 19) a town's ship or her own too.
             const c = b.circle;
             // (Neighbours 10) On a town or beside it: it is noticed.
-            shotLanded(ctx, b.x, b.z, { block: b.y !== undefined, meant: b.meant === true });
+            shotLanded(ctx, b.x, b.z, { block: b.y !== undefined && !b.stone, meant: b.meant === true });
             const struck = foes.filter((f) => touches(f, c)).map((f) => f.id);
             const g = kindOf(b.gun ?? LONG.name) ?? LONG;
             for (const id of struck) hit(g, id, b.fx);
             const own = ownStruck(c);
             for (const o of own) hurtShip(ctx, o.craft, 1);
             const sank = struck.some(sunkNow) || own.some((o) => goneOf(ctx, o.craft));
-            falls.push({ foe: struck[0] ?? '', x: b.x, z: b.z, at: b.lands, hit: struck.length > 0 || own.length > 0, ...(b.y === undefined ? {} : { y: b.y }), ...(sank ? { sank } : {}), ...(own.length ? { own: own.map((o) => o.key) } : {}) });
+            falls.push({ foe: struck[0] ?? '', x: b.x, z: b.z, at: b.lands, hit: struck.length > 0 || own.length > 0, ...(b.y === undefined ? {} : { y: b.y }), ...(b.stone ? { stone: b.stone } : {}), ...(sank ? { sank } : {}), ...(own.length ? { own: own.map((o) => o.key) } : {}) });
             changed = true;
             continue;
           }

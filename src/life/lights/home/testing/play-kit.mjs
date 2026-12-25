@@ -10,7 +10,7 @@ export const seen = () => {
   const hand = q('.lc-tutor-hand')[0], ring = q('.lc-tutor-ring')[0], point = null;
   const next = q('[data-ui="tutor-next"]')[0], build = q('[data-ui^="build-"]').filter((e) => e.getAttribute('aria-disabled') !== 'true')[0];
   return {
-    note: text('.lc-tutor-text')[0] ?? null,
+    note: text('.lc-tutor-text')[0] ?? null, over: text('[data-ui="tutor-say"]')[0] ?? null,
     missions: q('[data-ui="missions"] [data-todo]').map((e) => e.textContent.trim().replace(/\s+/g, ' ')),
     gold: text('[data-ui="gold-open"]')[0] ?? '', blocks: text('.lc-blocks-n')[0] ?? '',
     held: q('.lc-tray .lc-item[aria-pressed="true"]').map((e) => e.dataset.item)[0] ?? null,

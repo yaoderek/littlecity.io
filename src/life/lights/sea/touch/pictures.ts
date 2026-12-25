@@ -43,6 +43,12 @@ const ART: Record<string, string> = {
     `<ellipse cx="22.6" cy="11.4" rx="9.8" ry="3.6" transform="rotate(-18 22.6 11.4)" fill="#2f2c33"/>` +
     `<path d="M13.4 30 Q13 21 24.8 20.4 Q36.4 20.8 36.2 30 Z" fill="${IRON}"/>` +
     `<path d="M7 29.8 L41.4 29.4 L39 40.6 L9.4 40.8 Z" fill="${WOOD}"/><path ${thin} d="M17.6 30 L18 40.4 M29.8 30 L29.6 40.4"/>`,
+  // (Fighting 36) The submersible's missile going up: cream, a red nose and fins, its flame.
+  missile:
+    `<path d="M12.8 35.2 L7 41.4 L15.6 39.4 Z" fill="${GOLD}"/>` +
+    `<path d="M17 24.4 L9.4 26.8 L13 32.4 Z M23.8 31.2 L21.4 38.8 L15.8 35.2 Z" fill="${RED}"/>` +
+    `<path d="M13 32.4 L28.6 12.6 L35.4 19.4 L15.8 35.2 Z" fill="${WHITE}"/>` +
+    `<path d="M28.6 12.6 Q34.6 6.8 42 6 Q41.2 13.4 35.4 19.4 Z" fill="${RED}"/><path ${thin} d="M18.4 25.6 L22.6 29.8"/>`,
   // A long spear, its iron head up, its line trailing.
   spear:
     `<path stroke-width="3.4" stroke="${DARKWOOD}" d="M10.4 38 L31.6 16.4"/><path ${thin} d="M9 36.8 L30.4 15.2 M11.6 39.4 L32.8 17.6"/>` +
@@ -113,6 +119,11 @@ const ART: Record<string, string> = {
   // A spyglass: a place looked into, a wonder looked round.
   place:
     `<path d="M6.8 31.4 L10.4 37.8 L21 32.4 L17 25.2 Z" fill="${DARKWOOD}"/><path d="M16.4 25 L21.4 33.6 L32.4 27 L27.6 18.4 Z" fill="${WOOD}"/><path d="M26.6 17.4 L33 28.8 L43 22.4 L36.2 9.8 Z" fill="${GOLD}"/><path ${thin} d="M36.8 10.6 Q42.8 14.6 43 22"/>`,
+  // (Home 34) A ship, and an arrow over to the next.
+  next:
+    `<path d="M4.6 30.4 L20.4 30 L17.8 38 L7.6 38.2 Z" fill="${WOOD}"/><path d="M12.4 30 L12.6 18 L19 27 Z" fill="${WHITE}" ${thin}/>` +
+    `<path d="M27.4 30.2 L43.6 29.8 L40.8 38 L30.4 38.2 Z" fill="${RED}"/><path d="M35.4 29.8 L35.6 15.6 L42.8 26.6 Z" fill="${GOLD}" ${thin}/>` +
+    `<path stroke-width="2.8" d="M11 12.4 Q21 4.6 30.8 10.4 M31.6 4.8 L31.4 11.2 L25 11.4"/>` + wave(43.4),
   leave: `<path stroke-width="3" d="M14 14.4 L34.2 34 M34 14.2 L14.2 34"/>`,
 };
 

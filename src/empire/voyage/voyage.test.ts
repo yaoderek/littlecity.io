@@ -683,9 +683,9 @@ describe('she moors at her own berth (Sea 12)', () => {
 });
 
 describe('moored, she lies at her berth (Sea 16h; Sea 35: E Moor, not Leave)', () => {
-  test('seeds 3, 7 and 11: moored from anywhere in home water, she comes to lie within half a column of her berth, never into a pier', () => {
+  test('moored from anywhere in home water, she comes to lie within half a column of her berth, never into a pier', () => {
     const HEADINGS = [0, 90, 180, 270];
-    for (const seed of [3, 7, 11]) {
+    for (const seed of SEEDS) {
       const { v: probe } = boatIn(seed);
       const b = probe.berth;
       let tried = 0;

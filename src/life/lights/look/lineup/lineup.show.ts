@@ -26,14 +26,21 @@ import { canvasLocal, canvasShape, newCanvas, trimCanvas, type Canvas } from '@/
 import { boatMesh, RIG, sailMesh, yardMesh } from '@/life/lights/sea/meshes';
 import { billowSails } from '@/life/lights/ships/billow';
 import { SKIFF_SCALE } from '@/life/lights/ships/director';
-import { drawnHullOf, GIFT_SCALE, IRONCLAD_SCALE } from '@/empire/voyage/sailing';
+import { drawnHullOf, IRONCLAD_SCALE } from '@/empire/voyage/sailing';
 import { BOAT_KINDS } from '@/empire/lights/sea/boats';
 import { fly, mulInto } from '@/life/motion/pose';
 import { Vessel } from '@/life/raid/vessel';
 import { ShipBody } from '@/life/ships/body';
-import { GIFT_HULLS } from '@/parts/actors/ships/gifts';
 import { ITEMS_DRAWN, itemIndex, type DrawnItem } from '@/parts/actors/ships/items';
 import { bellAt } from '@/parts/actors/ships/items/drowned-bell';
+import { fistY } from '@/parts/actors/ships/items/bronze-fist';
+import { FIST_SIZE } from '@/life/lights/fighting/wonder-gifts/colossus/fist.draw';
+import { fistMesh } from '@/life/lights/fighting/wonder-gifts/colossus/fist.meshes';
+import { riderOf } from '@/life/lights/fighting/wonder-gifts/riders';
+import { winchAt } from '@/parts/actors/ships/items/sky-anchor';
+import { SIZE as ISLE_SIZE } from '@/life/lights/fighting/wonder-gifts/floating-isles/isle.draw';
+import { ISLE_POINT, isleMesh, MILL_HUB, millSailsMesh } from '@/life/lights/fighting/wonder-gifts/floating-isles/isle.meshes';
+import { linkMesh } from '@/life/lights/fighting/wonder-fights/iron.meshes';
 import { choirBellMesh } from '@/life/lights/fighting/wonder-fights/cathedral/choir.meshes';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { GREY_LOOK, IRON_LOOK, RED_LOOK, type ShipKind } from '@/parts/actors/ships/rig';
@@ -85,23 +92,17 @@ const BOATS: readonly Entry[] = [
   { what: 'body', kind: 'cog', look: 12, style: EMPIRE_STYLE.hers, scale: 1, len: 6 },
 ];
 
-/** (Fighting 31) The wonders' ships beside her galleon. */
-const GIFT_SHIPS: readonly Entry[] = [
-  { what: 'body', kind: 'galleon', look: 15, style: EMPIRE_STYLE.hers, scale: 1, len: 8 },
-  ...GIFT_HULLS.map((kind, i) => ({ what: 'body', kind, look: 21 + i, style: EMPIRE_STYLE.hers, scale: GIFT_SCALE, len: 8 }) as const),
-];
-
 /** (Fighting 33) Her cog, frigate, galleon and ironclad, plain in one row and changed by an item in the row beside it. */
 const itemRows = (item: DrawnItem): readonly Entry[] => {
   const row = [['cog', 12, 1, 7], ['frigate', 14, 1, 8.4], ['galleon', 15, 1, 8.8], ['ironclad', 16, IRONCLAD_SCALE, 12.5]] as const;
   return [0, itemIndex(item)].flatMap((n) => row.map(([kind, look, scale, len]): Entry => ({ what: 'body', kind, look, style: EMPIRE_STYLE.hers, scale, len, item: n })));
 };
-const BELL = itemIndex('drowned-bell');
+const BELL = itemIndex('drowned-bell'), SKY = itemIndex('sky-anchor'), FIST = itemIndex('bronze-fist'), LINKS = 14;
 const isItem = (group: LineupGroup): group is DrawnItem => group in ITEMS_DRAWN;
 
 export function lineupOf(group: LineupGroup): readonly Entry[] {
   if (isItem(group)) return itemRows(group);
-  return group === 'hers' ? HERS : group === 'others' ? OTHERS : group === 'iron' ? IRON : group === 'gifts' ? GIFT_SHIPS : group === 'boats' ? BOATS : [...HERS, ...OTHERS];
+  return group === 'hers' ? HERS : group === 'others' ? OTHERS : group === 'iron' ? IRON : group === 'boats' ? BOATS : [...HERS, ...OTHERS];
 }
 
 interface Drawn {
@@ -133,6 +134,10 @@ function make(st: State, e: Entry, off: number, i: number): Drawn {
     d.body = new ShipBody(st.stage, e.kind, e.look, HIDDEN, 1, { style: e.style, ...(e.item ? { item: e.item } : {}) });
     d.body.setAll(1);
     if (e.item === BELL) d.meshes = [st.stage.spawnMesh(choirBellMesh(), HIDDEN)];
+    if (e.item === FIST) d.meshes = [st.stage.spawnMesh(fistMesh(false), HIDDEN)];
+    const rider = e.item ? riderOf(Object.keys(ITEMS_DRAWN)[e.item - 1]!, d.body.rig) : null;
+    if (rider) d.meshes = [st.stage.spawnMesh(rider.mesh(), HIDDEN)];
+    if (e.item === SKY) d.meshes = [isleMesh(), millSailsMesh(), ...Array.from({ length: LINKS }, () => linkMesh(1))].map((m) => st.stage.spawnMesh(m, HIDDEN));
   } else if (e.what === 'hope') {
     d.meshes = [st.stage.spawnMesh(boatMesh(), HIDDEN), st.stage.spawnMesh(yardMesh(), HIDDEN), st.stage.spawnMesh(sailMesh(0, false), HIDDEN)];
   } else if (e.what === 'settlers') {
@@ -214,9 +219,22 @@ export default defineSystem<State>({
         d.body.trim(dt, { lee: luff ? -0.3 : 0.05, along, strength }, 1.2);
         fly(x, SEA_Y + d.swell.heave * 0.5, z, yaw, d.swell.pitch * 0.5, d.swell.roll * 0.5, e.scale, d.m);
         d.body.pose(d.m, downwind, e.scale);
-        if (d.meshes[0]) {
+        if (e.item === SKY) {
+          const w = winchAt(d.body.rig), top = SEA_Y + Math.max(...d.body.rig.masts.map((q) => q.head)) * e.scale + 0.7, y0 = SEA_Y + w.y * e.scale, wx = x + sin * w.z * e.scale, wz = z + cos * w.z * e.scale, one = (top - y0) / LINKS;
+          fly(wx, top - ISLE_POINT * ISLE_SIZE + 0.1 * Math.sin(t + i), wz, yaw, 0.03 * Math.sin(t), 0, ISLE_SIZE, st.m);
+          d.meshes[0]!.setMatrix(st.m);
+          d.meshes[1]!.setMatrix(mulInto(new Array<number>(16).fill(0), st.m, fly(MILL_HUB[0], MILL_HUB[1], MILL_HUB[2], 0, 0, -t * 1.3, 1, st.m2)));
+          for (let j = 0; j < LINKS; j++) d.meshes[2 + j]!.setMatrix(fly(wx, y0 + (j + 0.5) * one, wz, 0, Math.PI / 2, j % 2 ? Math.PI / 2 : 0, one * 1.12, st.m));
+        } else if (e.item === FIST) {
+          const y = fistY(d.body.rig.hull);
+          d.meshes[0]!.setMatrix(mulInto(st.m, d.m, fly(0, y, d.body.rig.hull.z(1, y) + 0.5 * FIST_SIZE, 0, 0.06, 0, FIST_SIZE, st.m2)));
+        } else if (e.item === BELL) {
           const b = bellAt(d.body.rig);
           d.meshes[0].setMatrix(mulInto(st.m, d.m, fly(0, b.y, b.z, 0, 0.06 * Math.sin(t * 1.3 + i), 0, b.size, st.m2)));
+        }
+        else if (e.item) {
+          const r = riderOf(Object.keys(ITEMS_DRAWN)[e.item - 1]!, d.body.rig);
+          if (r) d.meshes[0]!.setMatrix(mulInto(st.m, d.m, r.at));
         }
         billowSails(d.body, d.m, 1, along, strength, way, dt, t, 61 + i);
       } else if (e.what === 'hope') {

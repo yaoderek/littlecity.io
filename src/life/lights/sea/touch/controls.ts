@@ -7,7 +7,7 @@
 //   right thumb   Fire: held it aims (the circle on the water, laid on the nearest foe in reach and riding with her;
 //                 the thumb's movement carries it off), let go it fires. Its ring fills as the crew loads and the
 //                 button swells as it is loaded. Over it a small button for her other weapon, only with a mortar
-//                 fitted. Beside it one button for what is in reach (light, moor, hail, spear), only while it is
+//                 fitted, and (Home 34) one for the next ship of hers while one is near. Beside it one button for what is in reach (light, moor, hail, spear), only while it is
 //   anywhere else a drag looks round (the frame's)
 //
 // Only on a coarse pointer (./start.ts makes it there alone); with a mouse nothing here exists. The page's own part:
@@ -22,6 +22,8 @@ export interface TouchHooks {
   fire(): boolean;
   weapon(): void;
   act(): void;
+  /** (Home 34) The helm of the next ship of hers. */
+  next(): void;
 }
 
 /** What the context button offers: an act by its name, whether it can be done now, its price in gold, how many (spears). */
@@ -36,13 +38,15 @@ export interface TouchNow {
   /** She is at the helm, the glide down to her done. */
   on: boolean;
   /** Her weapon now, how far loaded (0 to 1), or null: nothing aboard fires. */
-  weapon: 'guns' | 'mortar' | null;
+  weapon: 'guns' | 'mortar' | 'missile' | null;
   loaded: number;
   /** She carries both: the small button over Fire. */
   both: boolean;
   act: TouchAct | null;
   /** The stick is held. */
   steering: boolean;
+  /** (Home 34) Another ship of hers is near: the small button that takes her helm. */
+  next: boolean;
 }
 
 export interface HelmTouch {
@@ -82,10 +86,14 @@ export function mountHelmTouch(parent: HTMLElement, hooks: TouchHooks): HelmTouc
   const other = make('button', 'lc-ht-btn lc-ht-weapon', 'helm-weapon');
   other.setAttribute('aria-label', lines.line('helm-touch.weapon'));
   const act = make('button', 'lc-ht-btn lc-ht-act', 'helm-act');
+  const next = make('button', 'lc-ht-btn lc-ht-next', 'helm-next');
+  next.setAttribute('aria-label', lines.line('helm-touch.next'));
+  next.innerHTML = touchPicture('next');
+  next.hidden = true;
   const ghost = make('div', 'lc-ht-ghost', 'helm-ghost');
   ghost.setAttribute('aria-hidden', 'true');
   ghost.innerHTML = '<i></i>';
-  el.append(ghost, act, other, fire);
+  el.append(ghost, act, next, other, fire);
   parent.appendChild(el);
 
   // ── the Fire button ──
@@ -127,7 +135,7 @@ export function mountHelmTouch(parent: HTMLElement, hooks: TouchHooks): HelmTouc
   fire.addEventListener('pointercancel', (e) => letGo(e, false));
   fire.addEventListener('lostpointercapture', (e) => letGo(e, false));
   // (iOS: no loupe, no text, no page bounce under a thumb held here.)
-  for (const b of [fire, other, act]) {
+  for (const b of [fire, other, act, next]) {
     b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -155,6 +163,7 @@ export function mountHelmTouch(parent: HTMLElement, hooks: TouchHooks): HelmTouc
   };
   tap(other, () => hooks.weapon());
   tap(act, () => hooks.act());
+  tap(next, () => hooks.next());
 
   // ── a frame ──
   const drawn = { on: false, weapon: '', part: -1, ready: true, both: false, act: '?' };
@@ -178,6 +187,10 @@ export function mountHelmTouch(parent: HTMLElement, hooks: TouchHooks): HelmTouc
         }
       }
       if (!now.on) return;
+      if (next.hidden === now.next) {
+        next.hidden = !now.next;
+        if (now.next) again(next, 'lc-ht-in');
+      }
       if (now.steering && !ghostDone) ghostDone = true;
       if (ghost.hidden !== ghostDone) ghost.hidden = ghostDone;
       const w = now.weapon ?? '';

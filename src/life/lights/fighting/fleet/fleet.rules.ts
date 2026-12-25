@@ -60,9 +60,12 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT, SHIP_KINDS } from '@/empire/lights/sea/tuning';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
+import { itemGuns } from '@/empire/lights/sea/items';
 import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
 import { directionOf, headingOf, drawnHullOf as craftHull, HULL_GAP, hullGap, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
+import { upHigh } from '../blast/aim-gun';
+import { raise, stopBall, type Stopped } from '../blast/arc';
 import { boxOfFoe, hullLeft } from '../duel/duel.rules';
 import { heldOf } from '../kraken/held';
 import { battleOf, dangersOf } from '../mate/danger';
@@ -153,7 +156,8 @@ export type FleetShip = number | 'first';
 
 /**
  * What a ship out is about. With none she keeps her station in her line (or lies where she is, her not at the helm).
- * `fire` is a fight she is in, chosen each tick (never saved); `sail` is the sea's solid check's (never saved).
+ * `fire` is a fight she is in, chosen each tick (never saved); `sail` is a ship sent home (./homeward.rules.ts, which
+ * keeps who) and the sea's solid check's (never saved).
  */
 export type FleetOrder =
   | { kind: 'sail'; x: number; z: number }
@@ -198,6 +202,11 @@ export interface FleetBall {
   z: number;
   fired: number;
   lands: number;
+  /** (Fighting 35) Laid on a gun up there: how high, and how much higher it is lobbed (../blast/arc.ts `raise`). */
+  y?: number;
+  lob?: number;
+  /** (Lighthouses 11) What stood in its way: it bursts there. */
+  stop?: Stopped;
 }
 
 export interface FleetFall {
@@ -207,6 +216,7 @@ export interface FleetFall {
   z: number;
   at: number;
   hit: boolean;
+  stop?: Stopped;
 }
 
 /** What happened, for the drawing: a ship going home, an order done. */
@@ -289,6 +299,11 @@ export interface Fleet {
    * nearest of hers, else none named). She never moves by herself till her helm is taken or she is cast off.
    */
   tie(ship: FleetShip, x: number, z: number, heading: number, pier?: { x: number; z: number }): boolean;
+  /**
+   * (Home 34) Sends a ship by herself: `home`, to her mooring at the home pier, where she is tied up again; or a ship of
+   * hers, to open water close by it. She casts off if she lies moored. False: she is at the helm, or there is no way.
+   */
+  send(ship: FleetShip, to: 'home' | FleetShip): boolean;
   /** (Sea 35) Casts a moored ship off (at home: from where she is drawn); (Sea 39) moored or lying anywhere, she comes to the ship at the helm. False: she is with her already. */
   loose(ship: FleetShip): boolean;
   /**
@@ -301,6 +316,12 @@ export interface Fleet {
   where(ship: FleetShip): { x: number; z: number; heading: number } | null;
   /** (Fighting 33) She lies at a dock of hers: at home, moored, or anywhere within FLEET.mooring of a pier of hers. */
   docked(ship: FleetShip): boolean;
+  /** (Home 32) She sails to (x, z) by herself, whoever is at the helm (./homeward.rules.ts); null: she stops where she is. */
+  send(ship: FleetShip, x: number | null, z?: number): boolean;
+  /** (Home 32) She is home: her record goes, and Ships brings her in to her berth from where she is. */
+  settle(ship: FleetShip): void;
+  /** The home pier, once the shell has told it. */
+  readonly home: { x: number; z: number } | null;
   /** The shell tells where each ship lies drawn (her berth): a ship casting off with her starts from there. */
   drawn(fn: ((ship: FleetShip) => { x: number; z: number; heading: number } | null) | null): void;
   /** (Before order 11 these picked ships; nothing is picked now. Kept for the Red Fort's scenes, which call them: they do nothing.) */
@@ -556,7 +577,7 @@ export default defineRules<FleetBag, Fleet>({
       if (key === 'first') return gunsWith(rec(s.content.gun).fitted === true ? 1 : 0, more);
       const kind = key.slice(0, key.lastIndexOf('-')) as keyof typeof SHIP_WAR.guns;
       const g = SHIP_WAR.guns[kind] ?? 0;
-      return gunsWith(twoSided(kind) ? g / 2 : g, more);
+      return itemGuns(s.content, Number(key.slice(key.lastIndexOf('-') + 1)), gunsWith(twoSided(kind) ? g / 2 : g, more));
     };
     const speedOf = (key: string): number => {
       const kind = (key === 'first' ? 'first' : key.slice(0, key.lastIndexOf('-'))) as keyof typeof CRAFT;
@@ -1212,10 +1233,14 @@ export default defineRules<FleetBag, Fleet>({
       loaded.set(slot, t + reloadOf(kind, FLEET_GUN.reload) * reloadShare(s.content.shop, gearKey(key)) * (lead?.key === key ? MATE.reload : 1));
       const w = foeWas.get(foe.id);
       const cx = foe.x + (w?.vx ?? 0) * FLEET_GUN.flight, cz = foe.z + (w?.vz ?? 0) * FLEET_GUN.flight;
+      // (Lighthouses 11) Her fleet's balls stop on what stands in their way; at a gun up on a wall they are lobbed over it, as hers.
+      const y = upHigh(foe) ? foe.muzzle! : undefined;
+      const up = y === undefined ? null : raise(ctx.world, at.x, at.z, { x: cx, y, z: cz }, ctx.ground);
+      const high = y === undefined ? {} : { y, ...(up!.lob ? { lob: up!.lob } : {}) };
       for (let i = 0; i < guns; i++) {
         const a = rand(seed, 'fleet', bag.shots, i, 'a') * Math.PI * 2;
         const d = Math.sqrt(rand(seed, 'fleet', bag.shots, i, 'r')) * FLEET_GUN.own;
-        balls.push({ ship: key, foe: foe.id, fromX: at.x, fromZ: at.z, x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, fired: t, lands: t + FLEET_GUN.flight });
+        balls.push(stopBall(ctx.world, ctx.ground, { ship: key, foe: foe.id, fromX: at.x, fromZ: at.z, x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, fired: t, lands: t + FLEET_GUN.flight, ...high }, { ...(y === undefined ? {} : { at: y }), lob: up?.lob ?? 0, through: up?.lands === false }));
       }
       bag.shots++;
     }
@@ -1350,7 +1375,8 @@ export default defineRules<FleetBag, Fleet>({
         const key = keyOf(ship);
         if (!key || gone(key) || !afloat().includes(key)) return false;
         const o = bag.out[key];
-        if (key === helmKey() || (o && !o.moored && joined.has(key))) return false;
+        if (key === helmKey() || (o && !o.moored && joined.has(key) && o.order?.kind !== 'sail')) return false;
+        if (o) o.order = null;
         called.add(key);
         if (o) {
           delete o.moored;
@@ -1358,6 +1384,36 @@ export default defineRules<FleetBag, Fleet>({
         } else castOff(key);
         ctx.emit('changed', null);
         return !!bag.out[key];
+      },
+      send(ship, to) {
+        const key = keyOf(ship);
+        if (!key || key === helmKey() || gone(key) || !afloat().includes(key)) return false;
+        const by = to === 'home' ? null : keyOf(to), at = to === 'home' ? mooringOf(key) : by ? (api.where(to) ?? whereOf(by)) : null;
+        if (!at) return false;
+        if (!bag.out[key]) castOff(key);
+        const o = bag.out[key];
+        if (!o) return false;
+        let goal: { x: number; z: number } | null = to === 'home' ? { x: at.x, z: at.z } : null;
+        if (!goal) {
+          // Open water a few columns off it, clear of every ship of hers, the nearest to where she lies.
+          const others = afloat().filter((k) => k !== key).flatMap((k) => whereOf(k) ?? []), long = drawn(key, o).long;
+          const f = fieldTo(o.x, o.z, [at]);
+          let best = Infinity;
+          for (let dz = -14; dz <= 14; dz++)
+            for (let dx = -14; dx <= 14; dx++) {
+              const x = Math.floor(at.x) + dx + 0.5, z = Math.floor(at.z) + dz + 0.5, d = hyp(x - at.x, z - at.z), steps = stepsAt(f, x, z);
+              if (d < long + FLEET.apart || steps < 0 || !water(x, z) || !N8.every(([a, b]) => water(x + 2 * a, z + 2 * b))) continue;
+              if (others.some((p) => hyp(p.x - x, p.z - z) < long + 1)) continue;
+              const score = d * 2 + steps * 0.25;
+              if (score < best) [goal, best] = [{ x, z }, score];
+            }
+        }
+        if (!goal) return false;
+        delete o.moored;
+        delete o.pier;
+        o.order = { kind: 'sail', x: goal.x, z: goal.z };
+        ctx.emit('changed', null);
+        return true;
       },
       lies(ship, x, z, heading) {
         const key = keyOf(ship);
@@ -1367,7 +1423,7 @@ export default defineRules<FleetBag, Fleet>({
         if (key === helmKey()) letHerGo(ctx);
         const o = bag.out[key];
         // (Fighting 32) A fight on: her own crew has her from where she lies, not the last of the helm's way.
-        if (!o || api.sailsOn(ship)) return;
+        if (!o || o.order?.kind === 'sail' || api.sailsOn(ship)) return;
         [o.x, o.z, o.heading] = [x, z, heading];
       },
       where(ship) {
@@ -1384,6 +1440,27 @@ export default defineRules<FleetBag, Fleet>({
         }
         const w = whereOf(key);
         return w ? { x: w.x, z: w.z, heading: w.heading } : null;
+      },
+      send(ship, x, z) {
+        const key = keyOf(ship), at = key ? whereOf(key) : null;
+        if (!key || !at || key === helmKey() || gone(key) || !afloat().includes(key)) return false;
+        const to = x !== null && z !== undefined && fin(x, z) ? { x, z } : null;
+        bag.out[key] = { x: at.x, z: at.z, heading: at.heading, order: to && { kind: 'sail', ...to } };
+        joined.delete(key);
+        called.delete(key);
+        ways.delete(key);
+        return true;
+      },
+      settle(ship) {
+        const key = keyOf(ship);
+        if (!key || key === helmKey()) return;
+        delete bag.out[key];
+        joined.delete(key);
+        ways.delete(key);
+        ctx.emit('changed', null);
+      },
+      get home() {
+        return bag.home;
       },
       drawn(fn) {
         drawnAt = typeof fn === 'function' ? fn : null;
@@ -1475,7 +1552,7 @@ export default defineRules<FleetBag, Fleet>({
         // FLEET.leave behind. Moored ships, ships at home, and every ship while nobody is at a helm: nobody.
         for (const key of ships) {
           const o = bag.out[key];
-          if (!her || key === first || !o || o.moored || gone(key)) {
+          if (!her || key === first || !o || o.moored || o.order?.kind === 'sail' || gone(key)) {
             joined.delete(key);
             continue;
           }
@@ -1619,7 +1696,7 @@ export default defineRules<FleetBag, Fleet>({
           }
           const f = foeById(ctx, b.foe);
           const hit = !!f && hyp(b.x - f.x, b.z - f.z) <= f.r;
-          falls.push({ ship: b.ship, foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
+          falls.push({ ship: b.ship, foe: b.foe, x: b.x, z: b.z, at: b.lands, hit, ...(b.stop ? { stop: b.stop } : {}) });
           if (hit) {
             // (Sea 29) Her equipment: heavy shot counts more (parts add up), chain shot tears sails, fire shot burns.
             const gk = gearKey(b.ship), fx = shotFxOf(s.content.shop, gk);

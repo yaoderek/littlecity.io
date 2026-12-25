@@ -80,6 +80,8 @@ export interface Facts {
   gun: boolean;
   yards: number;
   ships: number;
+  /** (Home 36) A house of hers stands by the light's edge, and has carried it on over new ground. Absent: not looked at. */
+  claimed?: boolean;
   /** (Sea 34) Her ships afloat: launched, not on a slip (absent: as `ships`). "Take the helm" waits for one. */
   afloat?: number;
   /** (Home 18) Her first charter, trade route or great work, whichever can be done now, and which are done (./realm-todo.ts). */
@@ -94,8 +96,6 @@ export interface Facts {
    * Once a yard stands, `part` is `slip` only while a Dock of it is gone (`tier` 0), else null.
    */
   yard?: { part: YardPart | null; short: number; tier?: number } | null;
-  /** (Sea 28) A shipyard of hers was taken up a moment ago (its slip gone): said once. */
-  yardGone?: boolean;
   /** (Slice 04) The nearest thing in the mist worth sailing to, by kind; null: none; absent: not known yet. */
   sailTo?: 'wreck' | 'beacon' | 'find' | null;
   /** (Slice 04b) Her House Blocks standing by the landing. */
@@ -144,11 +144,12 @@ export type Target =
   /** `spot`: the marked ground for the first roof; `beside`: a marked square beside the player's houses; `second`: that square and the first roof's top, both marked. */
   /** (Home 06a) `sand`: the settlers standing on the sand; `plot`: the next free square for a tree in the Orchard's pencilled plot, marked; `stall`: the Stall. */
   /** (Sea 16) `pier`: the three squares in the water where a first pier would pass the rules' test, marked (those not yet built). */
+  /** (Home 36) `claim`: the square by the light's edge where a house claims the most new ground. */
   /** (Slice 04) `dock`: her dock's head; `part`: the shipyard's next part's squares, pale on the ground. */
   /** (Slice 04c) `tree`: the nearest tree she may fell. (Slice 04e) `bread`: the bread chain's next part's squares, pale on the ground. */
   /** (Sea 27) `boat`: her mended boat (or the ship she sails) as she lies, over her masthead: a click on her takes the helm. */
   /** (Neighbours 09) `town`: the town in sight's banner, over her roofs. (09b) `light`: the next lighthouse's tower. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'dock' | 'part' | 'tree' | 'bread' | 'earn' | 'boat' | 'ship' | 'town' | 'light' };
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'claim' | 'dock' | 'part' | 'tree' | 'bread' | 'earn' | 'boat' | 'ship' | 'town' | 'light' };
 
 export interface Step {
   id: string;
@@ -157,6 +158,12 @@ export interface Step {
   kind: 'do' | 'read' | 'standing';
   /** It moves the chapter's goal on (The town asks leads with it). */
   goal?: true;
+  /**
+   * (Home 36) It is said by itself: `start`, the short guided part (two houses, a tree, new ground, a stall, an orchard);
+   * `danger`, a raid. Every other step is silent till she clicks its mission (Derek, 2026-12-24: "Trigger the mission only
+   * when the mission is clicked"). `hand`: only the pointing hand comes by itself (Sea 46: on her boat the moment she floats).
+   */
+  says?: 'start' | 'danger' | 'hand';
   /** A chapter's card (Platform 07): said before anything else the moment it can be seen, never held back. */
   mark?: true;
   /** (Home 06b3) Asked each time it is wanted: acting on it does not teach it for good (a home each time the town is full). */
@@ -213,6 +220,7 @@ export const STEPS: readonly Step[] = [
     chapter: 4,
     kind: 'do',
     again: true,
+    says: 'danger',
     when: (f) => f.raidSaid !== null,
     text: (f) => f.raidSaid ?? '',
   },
@@ -222,11 +230,12 @@ export const STEPS: readonly Step[] = [
     chapter: 1,
     kind: 'do',
     goal: true,
+    says: 'start',
     when: (f) => f.chapter <= 1 && f.goalDone < 1,
     done: (f) => f.goalDone >= 1 || f.chapter > 1,
-    // (Home 04: at most eight words, and never "marked": the square glows where one is found.)
-    // (Slice 04b, Derek: "you start off, place the house down") "Place a house."
-    text: (f) => start.line(f.inHand === 'house' ? 'start.house' : 'start.house-pick'),
+    // (Home 04: at most eight words, and never "marked": the square glows where one is found. Home 36: one line, whether
+    // or not the House is in hand: the hand at it says the rest.)
+    text: () => start.line('start.house'),
     point: (f) => (f.inHand === 'house' ? [{ world: 'spot' }] : [item('house')]),
   },
   // ── 2, 3. (Slice 04) The first half hour: a stall, something for it to sell, the boat mended, her dock, the
@@ -244,14 +253,6 @@ export const STEPS: readonly Step[] = [
     done: (f) => f.seen.has('traded'),
     text: () => t('A trader is here! Tap the bubble to see what’s for sale.'),
     point: () => [{ world: 'trader' }],
-  },
-  {
-    id: 'trader-wait',
-    chapter: 4,
-    kind: 'read',
-    goal: true,
-    when: (f) => f.chapter === 4 && f.goalDone < 1 && !f.trader,
-    text: () => t('A trader is on the way. Save some gold for when she lands!'),
   },
   {
     id: 'cannon',
@@ -330,8 +331,11 @@ export function advance(
   f: Facts,
   p: Progress,
   dt: number,
-  /** `paused`: the note cannot be seen now (only what was done is marked): `outOfSight`. */
-  o: { paused?: boolean } = {},
+  /**
+   * `paused`: the note cannot be seen now (only what was done is marked): `outOfSight`. `speaks`: which steps may be said
+   * now (the game's guide: `speaksOf`); left out, every step may, as a test walks the whole story.
+   */
+  o: { paused?: boolean; speaks?: (s: Step) => boolean } = {},
 ): { step: Step | null; changed: boolean } {
   let changed = false;
   const teach = (id: string): void => {
@@ -349,12 +353,13 @@ export function advance(
     p.showing = null;
     return { step: null, changed };
   }
-  const wanted = (s: Step): boolean => !p.taught.has(s.id) && s.when(f);
+  const speaks = o.speaks ?? ((): boolean => true);
+  const wanted = (s: Step): boolean => !p.taught.has(s.id) && speaks(s) && s.when(f);
   const current = p.showing ? (steps.find((s) => s.id === p.showing) ?? null) : null;
   if (current) {
     p.shownFor += dt;
     if (p.taught.has(current.id)) p.showing = null;
-    else if (!current.when(f)) {
+    else if (!current.when(f) || !speaks(current)) {
       // No longer wanted: acted on if it was read long enough, else it comes back when wanted again.
       if (p.shownFor >= ACTED && !current.again) teach(current.id);
       p.showing = null;
@@ -375,6 +380,18 @@ export function advance(
     p.shownFor = 0;
   }
   return { step, changed };
+}
+
+/** (Home 36) What the guide says by itself: the start's few steps, the hand on her mended boat and a danger, nothing else. */
+export const speaksOf = (s: Step): boolean => s.says !== undefined;
+
+/**
+ * (Home 36) What a mission she has clicked says now: of its steps, the one wanted, else the first not done that has
+ * somewhere to point. Null: nothing to say (she is short of nothing, or it is over).
+ */
+export function missionStep(steps: readonly Step[], ids: readonly string[], f: Facts): Step | null {
+  const list = ids.map((id) => steps.find((s) => s.id === id)).filter((s): s is Step => !!s && !s.mark);
+  return list.find((s) => s.when(f) && !s.done?.(f)) ?? list.find((s) => !s.done?.(f) && (s.point?.(f).length ?? 0) > 0) ?? null;
 }
 
 /** (Home 06b7) A step's place in the guide's order: its own, or the first of its rank's. Smaller is more pressing. */

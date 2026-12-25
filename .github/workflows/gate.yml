@@ -1,8 +1,9 @@
-# The merge gate on GitHub's machines instead of Derek's Mac: typecheck, lint, the unit tests and the
-# browser tests (the same things `npm run check` runs, in parallel jobs so a browser failure does
-# not hide the unit result; the browser job runs the smoke set, vitest.config.ts SMOKE). Runs on every push to main and to preview, swarm and fix branches (not
-# for changes to the docs alone), and by hand from the Actions tab. It publishes nothing: the site is
-# only ever published by tools/deploy-pages.sh, by hand, after Derek's sign-off.
+# The gate on GitHub's machines instead of Derek's Mac: typecheck, lint, the unit tests and three browser tests, whole in
+# under three minutes. It runs on every push to main and to preview, swarm and fix branches (not for docs alone), and by
+# hand from the Actions tab.
+# (Platform 34, Derek 2026-12-24: "it's slowing down our velocity") It NEVER holds up a publish to the dev site
+# (tools/publish-dev.sh): publish, and read it after. It does run, and must be green, before the live site
+# (tools/deploy-pages.sh, by hand, after Derek's sign-off). It publishes nothing itself.
 name: gate
 
 on:
@@ -28,7 +29,7 @@ jobs:
   checks:
     name: typecheck, lint
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -39,16 +40,16 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
 
-  # (Platform 32) The unit tests in four parts at once, each on its own machine (four cores each): the gate's time is
-  # the slowest part's, not the sum. Vitest's own sharding: every file in exactly one part.
+  # The unit tests in six parts at once, each on its own machine (four cores each): the gate's time is the slowest part's,
+  # not the sum. Dealt out evenly by tests/helpers/even.ts: every file in exactly one part.
   unit:
-    name: unit tests (part ${{ matrix.part }} of 4)
+    name: unit tests (part ${{ matrix.part }} of 6)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -56,14 +57,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx vitest run --project unit --shard=${{ matrix.part }}/4
+      - run: npx vitest run --project unit --shard=${{ matrix.part }}/6
 
   e2e:
     name: browser tests
     # A Mac, for its graphics card: on the Linux machines Chromium draws WebGL in software, and the
     # first run there (2026-11-26) timed out in nearly every test. Free for a public repo all the same.
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

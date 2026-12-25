@@ -1,15 +1,12 @@
-// A race's rules (Sea 44): the count, the gates, the place, the lee, the rocks; what it pays and keeps; old saves; the scenes.
+// A race's rules (Sea 44): the count, the gates, the place, the lee, the rocks; what it pays and keeps; old saves.
 import { beforeAll, describe, expect, test } from 'vitest';
-import { readyScene } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
 import { tellHer } from '@/empire/lights/fighting/foes';
 import { contentOf, defineRules, foundRules, loadContentRules } from '@/empire/lights/shared/content';
 import { headingOf, type Boat } from '@/empire/voyage/sailing';
 import { courseOf, timeFor } from './courses';
 import { raceTodos } from './dock.show';
-import race1 from './race-1.scene';
 import rules from './race.rules';
-import races from './races.scene';
 import duel from '../../fighting/duel/duel.rules';
 import { startMaw, tellOf } from './maw';
 import { AGAIN, PRIZES } from './prizes';
@@ -208,10 +205,3 @@ describe('what it pays and keeps', () => {
     expect([at('cog'), at('sloop', 'building'), at('sloop'), at('catamaran'), at('sloop', 'idle', true)]).toEqual([0, 0, 1, 1, 0]);
   });
 });
-
-test.each([['races', races], ['race-1', race1]] as const)('ready=%s: her sloop by the racers’ dock', (_, scene) => {
-  const r = readyScene(scene.from, 7, NOW, [], scene), e = empire(JSON.parse(JSON.stringify(r.boot.state.empire)));
-  const v = r.boot.state.voyage as { craft: number; ships: Record<string, { x: number; z: number }> };
-  expect(e.ships().find((s) => s.id === v.craft)?.kind).toBe('sloop');
-  expect(Math.hypot(v.ships[v.craft]!.x - 612, v.ships[v.craft]!.z - 866)).toBeLessThan(1);
-}, 120_000);

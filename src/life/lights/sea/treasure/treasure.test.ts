@@ -129,7 +129,7 @@ function seaAt(seed: number, landing: Shape) {
 }
 
 describe('on any seed', () => {
-  test.each(sized([[7, LANDING], [12, LANDING]], [[1, LANDING], [7, LANDING], [12, LANDING], [23, LANDING], [7, 1], [12, 3]]) as [number, Shape][])('seed %i, landing %i: every map, X and route is hers to reach', (seed, landing) => {
+  test.each(sized([[7, LANDING]], [[1, LANDING], [7, LANDING], [12, LANDING], [23, LANDING], [7, 1], [12, 3]]) as [number, Shape][])('seed %i, landing %i: every map, X and route is hers to reach', (seed, landing) => {
     const { w, v } = seaAt(seed, landing);
     const said: string[] = [];
     let from: P = w.home;

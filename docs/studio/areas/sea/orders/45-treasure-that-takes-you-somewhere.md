@@ -65,7 +65,7 @@ The town lies between the wreckers' sloop and the Red Sails' longships, so where
 
 **Not done, or not seen.**
 - Seen working in a fight: parrot, fishbowl, gold ball. Not seen in play: the flag's friendship, fireflies' sight, ghost sails, figurehead, kite against a storm.
-- Seed 12's first trail was not measured or sailed after its last change; the test that her boat fits along every trail covers it.
+- Seed 12's first trail was not measured or sailed after its last change; the test only shows that her boat fits along the trail without that bend.
 - An older note can speak against the trail in a rough sea ("Better turn back"): it came up once on the way to the first X.
 - Frame time was not measured.
 - Only the English was read on screen; the other eight languages are written, not seen in place.

@@ -227,6 +227,8 @@
 }
 /* (Home 31) The size box: over the tabs' row, whose empty end lay on it and took every click on − and +. */
 .lc-lights .lc-stepper { z-index: 2; }
+/* (Home 32) The turn button beside the stepper, past the bar's end: a house has both. */
+.lc-lights .lc-turner-beside { right: -40px; }
 .lc-length-word { padding: 0 3px 0 7px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 /* A special piece's price: under its picture where the name is, coin and number at the name's size, in ink.
    The name is in the button's tooltip. Short of gold: the piece dims and its price takes the refusal colour. */

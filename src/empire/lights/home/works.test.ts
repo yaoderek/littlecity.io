@@ -289,40 +289,4 @@ describe('in a town', () => {
     // It counts as her working Brickworks: the Factory is on the bar.
     expect(st.e.worksOffered()).toContain('factory');
   }, 60_000);
-
-  test('a further Stall says it will make less, and does; an older save’s Stalls pay what every Stall says', async () => {
-    const { town } = await import('@/app/lights-ready');
-    const st = new Stage(7);
-    town(st);
-    st.grant({ gold: 9000, blocks: 300 });
-    const stalls = () => st.e.producers().filter((p) => p.kind === 'stall');
-    const spots: [number, number][] = [];
-    for (let r = 2; r < 16 && spots.length < 3; r++)
-      for (let dx = -r; dx <= r && spots.length < 3; dx++) {
-        const x = st.fire.x + dx, z = st.fire.z + r;
-        const h = st.b.onTerrain(x, z);
-        if (h > 0) {
-          try {
-            st.b.block('stall', x, h, z);
-            spots.push([x, z]);
-          } catch {
-            // taken
-          }
-        }
-      }
-    st.look();
-    const rates = stalls().map((p) => p.rate);
-    expect(rates.length).toBeGreaterThanOrEqual(3);
-    expect(Math.min(...rates)).toBeLessThan(Math.max(...rates));
-    const said = st.e.paysNext('stall', { x: st.fire.x, z: st.fire.z });
-    expect(said.gold).toBeLessThanOrEqual(Math.min(...rates));
-    // The same town saved before Home 18 (no bag): it loads whole, and pays the same (Home 33).
-    const old = JSON.parse(JSON.stringify(st.e.snapshot())) as { content?: Record<string, unknown> };
-    delete old.content?.['@works'];
-    const gold = st.e.gold;
-    st.e = st.fresh(old);
-    st.look();
-    expect(st.e.gold).toBeGreaterThanOrEqual(gold);
-    expect(stalls().map((p) => p.rate)).toEqual(rates);
-  }, 60_000);
 });

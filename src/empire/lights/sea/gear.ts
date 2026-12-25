@@ -43,7 +43,6 @@
 // reads as nothing; a save from before the spear has none aboard.
 
 import { ofBoats, type BoatKind } from './boats';
-import { ofGifts, type GiftKind } from './gifts';
 
 export type GearId = NewGear | 'net' | 'copper' | 'rudder' | 'pumps' | 'lamp' | 'spyglass' | 'plating' | 'hold' | 'topsails' | 'long' | 'heavy' | 'chain' | 'swivel' | 'fire' | 'spear' | 'mortar';
 /** (Sea 43) What came with the Boatyard. */
@@ -72,7 +71,7 @@ export const SLOTTED: readonly GearId[] = GEAR_IDS.filter((id) => !COUNTED.inclu
 export const SPEAR = { most: 3 } as const;
 
 /** A ship's kind as the card names her: the first boat, or a shipyard kind. */
-export type GearKind = 'first' | 'skiff' | 'cog' | 'pathfinder' | 'frigate' | 'galleon' | 'ironclad' | GiftKind | BoatKind;
+export type GearKind = 'first' | 'skiff' | 'cog' | 'pathfinder' | 'frigate' | 'galleon' | 'ironclad' | BoatKind;
 
 export interface GearDef {
   /** Gold, once: the item is unlocked in the Shop. */
@@ -144,7 +143,7 @@ export const GEAR_FX = {
 } as const;
 
 /** Slots by kind: a skiff 1, a cog 2, a frigate 3, a galleon 4, (Sea 40) the ironclad 5 (the first boat 1, the pathfinder 2). */
-export const SLOTS: Readonly<Record<GearKind, number>> = { first: 1, skiff: 1, cog: 2, pathfinder: 2, frigate: 3, galleon: 4, ironclad: 5, ...ofGifts((g) => g.slots), ...ofBoats((b) => b.slots) };
+export const SLOTS: Readonly<Record<GearKind, number>> = { first: 1, skiff: 1, cog: 2, pathfinder: 2, frigate: 3, galleon: 4, ironclad: 5, ...ofBoats((b) => b.slots) };
 
 export interface GearBag {
   open: GearId[];
