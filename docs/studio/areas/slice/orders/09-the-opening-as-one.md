@@ -46,3 +46,18 @@ Pictures through `tools/turn.sh gpu`, one at a time, no visible window. Few test
 Scenes: `opening-film`, `&openingAt=<seconds>`.
 
 ## Result
+
+One film of 47.4 s, no cuts: one eye follows one boat through one world, from the first dark to the town, all twelve storm shots kept. It is in `src/life/lights/opening/trailer/`: `way.ts` is where everything is at each moment, `world.ts` draws it, `beats.ts` is the clock.
+
+- The night: "Then it went out." stands alone before the whirl is up; the words are half as large again, heavier, with a clear N and a soft dark edge at night.
+- The kraken is one plum animal; orange only where the lantern or the eye falls on it. As the arm crosses, the lantern's light runs along its edge.
+- Half a second more from the bow to the speck.
+- The foam is one turning mass with dark hollows, her shape and the lantern tumbling in it, until the sand. Foam then lies on water and wet sand only; the title is washed off by itself.
+- The two stand by her with the lantern until "Two of us washed ashore." has gone, then walk to the fire. The far tower is the Great Lighthouse's outline.
+- The film is mirrored when the beach lies the other way.
+- Less motion: the night and its words, then a soft change to the beach; no storm, no foam.
+- A key or tap after the first second closes the foam at once and goes to the morning.
+
+Measured on the built game playing at 2560x1440, on the studio Mac: median 16.7 ms throughout; longest frame 22 ms in the night, 40 in the storm, 18 in the morning, and one of 130 ms in the first dark, 0.14 s in. 595 MB. Seeds 1, 2, 3, 11 and 42 and the 390x844 phone looked at.
+
+Not known: how it sounds to an ear (only recorded), the translations read by a speaker, a weak graphics card.
