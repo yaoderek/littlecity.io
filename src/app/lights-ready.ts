@@ -910,7 +910,7 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   // A scene found by file name: its own thing, set up on top of the scene it starts from.
   if (found) look = found.make({ st, state, seed, look } satisfies SceneKit);
   // (Sea 46) A scene with her boat mended is past the shipwrecked off the harbour, its cannon aboard; but theirs.
-  if (st.e.boat.repaired && !id.startsWith('rescue')) contentOf(st.e, rescueRules)?.none();
+  if (st.e.boat.repaired && !found?.id.startsWith('rescue')) contentOf(st.e, rescueRules)?.none();
   if (id === 'fresh') {
     // (Platform 06.) The landing as a new Empire has it (src/app/lights.ts, bootLights' `fresh`): its number,
     // nothing built, no rules' record, and `fresh`, so the opening plays.
