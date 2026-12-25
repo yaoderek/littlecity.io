@@ -479,12 +479,15 @@ export function damageOutput(out: GenOutput, s: Structure, plan: ShapePlan): Gen
   const prof = profileOf(s, plan);
   if (!prof.damaged || out.mesh.position.length === 0) return out;
   // (Fighting 38) What was lifted out whole is drawn by what lifted it.
-  const lifted = s.cells.filter((c) => isLifted(plan.world.blocks.get(c)?.ruin));
+  const lifted = s.cells.filter((c) => isLifted(plan.world.blocks.get(c)?.ruin) || bareIn(s, plan, c));
   if (lifted.length === s.cells.length) return { mesh: mergeMeshes([]), anchors: out.anchors };
   if (lifted.length) out = { ...out, mesh: outOf(out.mesh, new Set(lifted)) };
   const mesh = fellWhole(s, plan.world, plan.terrain) ? wholeDamage(out.mesh, prof) : s.kind === 'tree' ? treeDamage(out.mesh, prof) : afloat(prof) ? afloatDamage(out.mesh, prof) : buildingDamage(out.mesh, prof);
   return { mesh, anchors: out.anchors };
 }
+
+/** A floor's cell whose deck was lifted out: it goes with it. */
+const bareIn = (s: Structure, plan: ShapePlan, c: CellKey): boolean => plan.floorAt.get(c) === s.id && floorGone(plan.world, c);
 
 /** A drawing without its faces in these cells. */
 function outOf(m: MeshData, cells: ReadonlySet<CellKey>): MeshData {
@@ -1144,8 +1147,7 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
   };
   const build: GeneratorRegistry['build'] = (s, plan, parts) => {
     if (!s.cells.some((c) => plan.world.blocks.get(c)?.ruin)) {
-      // (Fighting 38) A floor whose deck was lifted out goes with it.
-      const bare = s.cells.filter((c) => floorGone(plan.world, c));
+      const bare = s.cells.filter((c) => bareIn(s, plan, c));
       if (bare.length) {
         const o = reg.build(s, plan, parts);
         return { ...o, mesh: outOf(o.mesh, new Set(bare)) };

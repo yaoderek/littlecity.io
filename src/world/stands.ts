@@ -11,8 +11,8 @@ import type { Terrain, World } from '@/core/world';
 import { isLifted, packRuin, ruinStage } from './damage';
 import { insideTerrain, isSolid } from './world';
 
-/** A floor (not a block) whose deck was lifted out. */
-export const floorGone = (w: Pick<World, 'blocks'>, c: CellKey): boolean => !w.blocks.has(c) && isLifted(w.blocks.get(below(c))?.ruin);
+/** The deck of a floor in this cell was lifted out from under it. (Asked of floors only: a block there comes down by the rule below.) */
+export const floorGone = (w: Pick<World, 'blocks'>, c: CellKey): boolean => isLifted(w.blocks.get(below(c))?.ruin);
 
 /** A block that is down: destroyed, and nothing stands on it (one being mended is down till it is whole). */
 export const isDown = (w: World, c: CellKey): boolean => ruinStage(w.blocks.get(c)?.ruin) === 3;

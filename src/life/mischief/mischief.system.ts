@@ -25,6 +25,7 @@ import { clonePoly, Soup, tint } from '@/gen/damage/poly';
 import { allGenerators, allParts } from '@/gen/discover';
 import type { MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure, StructureId } from '@/resolve/plan';
+import { fellTo } from '@/world/stands';
 import { isLifted, ruinCause, ruinMending, ruinSettling, ruinStage, ruinUninhabitable } from '@/world/damage';
 import { shaftFall, SHAFT_KINDS } from '@/world/rubble';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SpawnSpec } from '../api';
@@ -168,6 +169,9 @@ interface State {
   own: Owned;
   shape: ShapePlan | null;
   flames: Map<CellKey, Flame>;
+  /** Which burning blocks have nothing under them, in this shape. */
+  aloft: Map<CellKey, boolean>;
+  aloftOf: ShapePlan | null;
   puffs: Puff[];
   sparks: Spark[];
   embers: Map<CellKey, Ember>;
@@ -726,6 +730,8 @@ export default defineSystem<State>({
       own: ownStage(ctx.stage),
       shape: null,
       flames: new Map(),
+      aloft: new Map(),
+      aloftOf: null,
       puffs: [],
       sparks: [],
       embers: new Map(),
@@ -834,7 +840,13 @@ export default defineSystem<State>({
     const flamePools = [0, 1, 2].map((look) => pool(st, stage, `flame${look}`, () => flameMesh(look)));
 
     // ── flames ──────────────────────────────────────────────────────────
-    const burning = st.d.engine.burning();
+    // (Fighting 38: a block whose rubble fell away leaves no flames standing in the air.)
+    if (st.aloftOf !== shape) [st.aloftOf, st.aloft] = [shape, new Map()];
+    const burning = st.d.engine.burning().filter((b) => {
+      let up = st.aloft.get(b.cell);
+      if (up === undefined) st.aloft.set(b.cell, (up = fellTo(shape.world, shape.terrain, b.cell) >= 0));
+      return !up;
+    });
     const live = new Set<CellKey>();
     const fierce = new Map<StructureId, { i: number; x: number; y: number; z: number }>();
     const glowPool = pool(st, stage, 'window-glow', windowGlowMesh);
