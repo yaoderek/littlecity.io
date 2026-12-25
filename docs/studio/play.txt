@@ -35,7 +35,9 @@ babel-guns | The Babel Spire's guns | The great spire that shoots.
 ghost-ship | The ghost ship | A strange meeting at sea.
 crab | The giant crab | A strange meeting at sea.
 # Raids on your town
-raid | The first raid | Raiders land for the first time. Stealing gold is being built.
+raid-steals | NEW: raiders come for your gold | They land, take a quarter of it and run.
+raid-chase | NEW: chase the ship with your gold | Sink it and every coin comes back.
+raid | The first raid | Raiders land for the first time.
 raid-big | A raid on a big town | The same on a town of 64.
 town-siege | Your town under siege | Being remade without the clouds.
 town-night-raid | A night raid out of the fog | An attack in the dark.
