@@ -12,7 +12,26 @@ Derek approved this, 2026-12-24: "yes i like this progression scaling … yes 8 
 **Beside you**: Home 32 (first boat, its cannon, selling ships at half), Home 31 (menus), Fighting 32 (foes' reach), Fighting 33 (wonder items), Fighting 34 (raids: theft, how often, attack loot), Sea 44 (races; take their prizes into your table last). Keep edits in their files to the pay numbers.
 
 ## Result (branch `yaoderek/economy-by-the-numbers`)
-RESULT_TIMES
+**The first two hours, minutes after she first sails** (each within a fifth of the model, held by `economy.test.ts`):
+
+| | Cog | Frigate and second cog | Galleon and second frigate |
+|---|---|---|---|
+| The model | 16 min | 47 min | 2.1 h |
+| Her town, yard and works played on the real rules (trips' gold granted by the table) | 14 min | 44 min | 2.07 h |
+| The rules' numbers in the model's play, the first sail as Sea 46 and Home 36 make it | 18 min | 49 min | 2.2 h |
+| Sails 35%: the model's, the rules' | 23, 23 min | 75, 75 min | 3.2, 3.2 h |
+| Never builds works: the model's, the rules' | 20, 20 min | 1.8, 1.8 h | 7.3, 7.2 h |
+| Never sails: the model's, the rules' | 33, 30 min | 2.3, 2.3 h | 9.1, 9.3 h |
+
+The trips themselves are added up from the table, not sailed by hand: whether an ordinary trip really takes 4, 6 and 8 minutes and meets that much is for Derek's play to say. The shipwrecked sailors' 100 gold is in the table (`PAY.sailors`) for Sea 46 to read.
+
+| Stage | Town, gold a second | Model | A trip | Model | Ships: gold, Blocks | The rest: gold, Blocks | Model |
+|---|---|---|---|---|---|---|---|
+| First boat | 0.72 (0.30 before the field and mill) | 0.67 | 355 | 350 | 600, 25 | 165, 15 | 200, 15 |
+| Cog | 0.98 | 1.00 | 1,510 | 1,500 | 4,500, 110 | 1,500, 68 | 1,500, 70 |
+| Frigate fleet | 1.45 | 1.50 | 4,520 | 4,500 | 20,000, 400 | 7,903, 240 | 8,000, 250 |
+| Galleon fleet | 2.11 | 2.17 | 11,410 | 12,000 | 80,000, 1,200 | 31,000, 680 | 30,000, 700 |
+| Ironclads | 2.75 | 3.00 | 32,270 | 30,000 | – | – | – |
 
 **What she plays now.** What the sea pays is one file, `src/empire/lights/sea/pay.ts`, by the water she is in (how far from her fire). Tables: `src/empire/lights/home/economy.test.ts` with `LC_ECONOMY=<file>`.
 
@@ -44,5 +63,6 @@ RESULT_TIMES
 **To know**
 - An old save keeps its gold, Blocks, buildings, ships and levels, but its town earns by the new rates, far less a second than before. Home 18's promise to older towns (`works.kept`) no longer pays: it was a hidden bonus, and it alone kept them over 3 a second.
 - The Iron waters (after the ironclad) are priced, not tuned: too little there pays once.
+- 17% more each is steep past the plan's 20 Blocks a minute: a Factory (12 more) costs 2,240 as her first works, about 21,600 when she makes 14, about 55,000 at 20.
 - Selling Blocks, repairs, Automend, the fist and chart prices are as they were.
 - Home 18's own model (`home/middle.ts`, used by nothing but its test) is gone; `economy.test.ts` takes its place.

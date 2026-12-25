@@ -116,13 +116,6 @@ export function buildStageOf(progress: number): { stage: BuildStage; within: num
 }
 
 /**
- * A ship on a route to a friendly town: 0.5 gold/s, plainly (Platform 29: it was 0.42 at standing 50, growing with the
- * town's standing to 0.84 at 100, a multiplier nobody saw). Away, her quay holds 20 minutes of it, like a till
- * (shared/away.ts).
- */
-export const SHIP_ROUTE = { rate: 0.5 } as const;
-
-/**
  * (Slice 04) A Dock costs gold besides its Block, taken as it is laid (and given back as it is taken up), as a
  * bridge's squares are. (Slice 04d, Derek 2026-12-16: "the first two [Docks] are free, the last needs to wait like
  * 1 second [of income]") Her first `DOCK_FREE` Docks are free, each after them `DOCK_GOLD` (about a second of the

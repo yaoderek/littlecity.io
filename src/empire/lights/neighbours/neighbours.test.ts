@@ -188,12 +188,12 @@ describe('joining for a price', () => {
     expect(cool.e.askToJoin('hale')).toBe(true);
   });
 
-  test('the count of towns asked is saved: the next price stays 1,200', () => {
-    const { e } = friendly(800);
+  test('the count of towns asked is saved: the next price stays the dearer', () => {
+    const { e } = friendly(JOIN.prices[0]!);
     e.askToJoin('hale');
     const back = createEmpire(1, e.snapshot(), 0, CONTENT);
     back.setTowns(TOWNS);
-    expect(neighboursOf(back).joinPrice('far')).toBe(1200);
+    expect(neighboursOf(back).joinPrice('far')).toBe(JOIN.prices[1]);
     expect(neighboursOf(back).joinPrice('hale')).toBeNull();
   });
 });

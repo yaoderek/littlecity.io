@@ -1,13 +1,14 @@
 // Stage 4, chapter 5 "The town works": the shipyard and its ships, routes, sawpits and quarries, chapter 5's goal.
 // (Slice 03e: the second town a Flag founded went with the Flag in Slice 03b; its test with it.)
 
+import { ROUTE } from '@/empire/lights/home/tuning';
 import { describe, expect, test } from 'vitest';
 import { ENTRIES, guideScenario } from '@/guide/entries';
 import { resolveScenario } from '@/scenario';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { goalOf } from './shared/chapters';
 import { play, played, town, TOWNS } from './testing';
-import { BLOCK_WORKS, BOAT_EVERY, CH5, SHIP_ROUTE, SHIPS } from './tuning';
+import { BLOCK_WORKS, BOAT_EVERY, CH5, SHIPS } from './tuning';
 
 const yardTown = () => resolveScenario(guideScenario(ENTRIES.find((e) => e.id === 'shipyard')!));
 
@@ -53,7 +54,7 @@ describe('the shipyard', () => {
     const route = e.producers().find((p) => p.key === 'ship@1')!;
     expect(route).toMatchObject({ kind: 'route', staffed: true });
     expect(route.rate).toBe(e.realm.routes()[0]!.pays);
-    expect(route.rate).toBeGreaterThanOrEqual(SHIP_ROUTE.rate); // (Home 18) by how far she sails, never under what it was
+    expect(route.rate).toBeGreaterThanOrEqual(ROUTE.least); // (Home 18) by how far she sails, never under what it was
     expect(e.ships()[0]).toMatchObject({ state: 'route', route: 'hale' });
     expect(e.recall(1)).toBe(true);
     expect(e.producers().some((p) => p.key === 'ship@1')).toBe(false);

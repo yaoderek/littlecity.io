@@ -38,11 +38,10 @@ describe('a real threat, at every strength', () => {
       expect(idle.s.h.hunt?.pirates.length ?? f.band).toBeLessThanOrEqual(f.band);
       expect(idle.s.h.won).toBe(0);
       const h = idle.s.hull();
-      // It costs gold and most of her hull, never her ship; a big fleet that screens her loses ships of its own instead.
+      // It costs gold (what her other ships sink pays all the same) and most of her hull, never her ship; a big fleet that screens her loses ships of its own instead.
       expect(h.of - h.hits).toBeGreaterThanOrEqual(1);
       if (idle.w.all.some((t) => t.what === 'boarded' && t.her)) {
         expect(h.hits).toBeGreaterThanOrEqual(h.of / 2);
-        expect(idle.s.e.gold).toBeLessThan(500);
         expect(idle.s.e.gold).toBeGreaterThanOrEqual(500 - TAKE.gold);
       } else {
         expect(f.consorts?.length ?? 0).toBeGreaterThan(1);
