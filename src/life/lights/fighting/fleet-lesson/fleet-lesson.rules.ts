@@ -131,7 +131,7 @@ export default defineRules<LessonBag, FleetLesson>({
     let robbed: Robbed | null = null;
     let out: { from: string; to: string; at: number } | null = null;
     /** Seconds of play: the phase began, the place is looked for again, the fight was in range, she changed ships, it was left. */
-    let since = 0, tryAt = 0, touched: number | null = null, swapped: number | null = null, left = 0, limpAt: number | null = null, passedAt = Infinity;
+    let since = 0, tryAt = 0, touched: number | null = null, swapped: number | null = null, left = 0, limpAt: number | null = null, passedAt = Infinity, sent: string | null = null;
     /** Those it put out of the fight: mended once more as it is won (it may have found them at home). */
     const hurt = new Set<string>();
     let armed = false, had: string | null = null;
@@ -294,14 +294,17 @@ export default defineRules<LessonBag, FleetLesson>({
       if (!f || !v) return (bag.limp = null), true;
       if (v.helm) return false;
       limpAt ??= s.played;
-      // (Where she was left is the fleet's to note first: till then she reads as at home.)
-      if (s.played - limpAt < 0.5) return false;
       const there = (): true => {
         mendShip(ctx, craftOf(v), 99);
-        [bag.limp, limpAt] = [null, null];
+        [bag.limp, limpAt, sent] = [null, null, null];
         change();
         return true;
       };
+      // (Sent once, from where she is: one whose helm was only just left has no place in the fleet's book yet, and reads as at home.)
+      if (sent !== v.key) {
+        sent = v.key;
+        return f.send(v.ship, 'home') ? true : there();
+      }
       if (v.lies === 'home') return there();
       if (v.order?.kind === 'sail' && s.played - limpAt < SEA.limps) return false;
       if (v.order?.kind === 'sail') {
