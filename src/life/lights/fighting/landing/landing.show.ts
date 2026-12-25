@@ -24,7 +24,9 @@ import { Pool } from '../wonder-fights/signs';
 import { circleOf, goneOf, LANDING, type Circle } from './landing';
 
 /** The foe's red, and the pale line under it. */
-const RED = '#c8362f', UNDER = '#fff1d6';
+const RED = '#e23a2c', UNDER = '#fff1d6';
+/** A wash's param c under −1.5: its own colour, only half graded, so by night it is red and not the sea's violet (src/render/shaders/surface.ts). */
+const OWN = -2;
 const TAU = Math.PI * 2;
 /** Over the water (world units): the round, then its ring over it; above the wakes and the foam, under a hull's side. */
 const LIFT = { fill: 0.045, ring: 0.06 } as const;
@@ -73,10 +75,10 @@ function draw(st: State, c: Circle, clear: number): void {
   const come = Math.min(1, (c.e * LANDING.shown) / LANDING.up), a = c.strong * come * clear;
   const ring = st.rings.next(), fill = st.fills.next();
   ring?.setMatrix(place(c.x, SEA_Y + LIFT.ring, c.z, 0, c.r, 1, c.r, st.m));
-  ring?.setParams(a);
+  ring?.setParams(a, 0, OWN);
   const f = Math.max(0.02, c.r * 0.86 * c.e);
   fill?.setMatrix(place(c.x, SEA_Y + LIFT.fill, c.z, 0, f, 1, f, st.m));
-  fill?.setParams(0.62 * a);
+  fill?.setParams(0.7 * a, 0, OWN);
 }
 
 export default defineSystem<State>({
