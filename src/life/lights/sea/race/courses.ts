@@ -2,6 +2,7 @@
 // sail between (two buoys each) lap by lap, who sails it, what falls on it, what it pays. All of it is fixed, the same every time,
 // so it can be learnt. Pure data and what is read off it. Owner: Sea.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import type { P2 } from './course';
 import { LINES } from './lines.data';
 import type { Ways } from './pilot';
@@ -78,7 +79,7 @@ const LAP = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0] as const;
 
 export const COURSES: readonly Course[] = [
   {
-    id: 'needle', laps: 2, danger: 1, line: line(LINES.needle), good: 72, prize: 200, medal: { bronze: 60, silver: 120, gold: 250 },
+    id: 'needle', laps: 2, danger: 1, line: line(LINES.needle), good: 72, ...PAY.races.needle,
     gates: [
       { x: 612, z: 870.6, half: 4.2 }, { x: 638, z: 876.3, half: 3.4 }, { x: 659, z: 879.6, half: 3.4 }, { x: 670.4, z: 889, half: 3 }, { x: 653.4, z: 895.3, half: 2.8 },
       { x: 642.6, z: 902.8, half: 2.8 }, { x: 622, z: 907.4, half: 3.2 }, { x: 603, z: 900, half: 3 }, { x: 592.4, z: 877, half: 3 }, { x: 599.5, z: 868.2, half: 3 },
@@ -101,7 +102,7 @@ export const COURSES: readonly Course[] = [
     crowds: [{ x: 598.5, z: 876.5, n: 5, to: { x: 612, z: 870 } }, { x: 621, z: 860, n: 6, to: { x: 620, z: 872 } }, { x: 619, z: 885, n: 5, to: { x: 616, z: 872 } }, { x: 662.5, z: 889, n: 4, to: { x: 670, z: 886 } }],
   },
   {
-    id: 'rockfall', laps: 3, danger: 3, line: line(LINES.rockfall), good: 76, prize: 350, medal: { bronze: 100, silver: 200, gold: 400 },
+    id: 'rockfall', laps: 3, danger: 3, line: line(LINES.rockfall), good: 76, ...PAY.races.rockfall,
     gates: [
       { x: 598.4, z: 979.4, half: 5 }, { x: 628, z: 975, half: 4.6 }, { x: 635, z: 1000, half: 6 }, { x: 617, z: 1005.3, half: 4.6 }, { x: 593, z: 991, half: 4.6 },
       { x: 652, z: 979.6, half: 6 }, { x: 646.4, z: 996.8, half: 6 },

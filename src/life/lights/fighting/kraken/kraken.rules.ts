@@ -66,6 +66,7 @@
 // Its bag (`state.content.kraken`): her sails counted, krakens met and driven off, when the last ended (seconds of
 // play), and only in a prepared scene's save `prep`. The fight itself is not saved: closing the game, it is gone.
 
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { ofGifts } from '@/empire/lights/sea/gifts';
 import { rand } from '@/core/rand';
 import { atHelmOf, craftKey, goneOf, shipsSeen, type FoeCraft, type FoeClaim } from '@/empire/lights/fighting/foes';
@@ -211,8 +212,8 @@ export const KRAKEN = {
   flee: 26,
   fled: 1.2,
   /** Its hoard: pieces of wreckage round where its head went down, each this much; more the first time. */
-  hoard: { pieces: 3, gold: 40, blocks: 4 },
-  firstHoard: { pieces: 4, gold: 50, blocks: 6 },
+  hoard: PAY.monsters.kraken,
+  firstHoard: PAY.monsters.krakenFirst,
   /** Columns from the head its hoard floats. */
   spread: 2.2,
   /** Hull levels each ship of hers that fought takes the first time it is driven off (the kraken's hide). */
@@ -701,7 +702,7 @@ export default defineRules<KrakenBag, Kraken>({
         const a = rand(seed, 'kraken', k.n, i, 'hoard') * Math.PI * 2 + (i * Math.PI * 2) / hoard.pieces;
         let x = k.head.x + Math.cos(a) * KRAKEN.spread * (i === 0 ? 0.3 : 1), z = k.head.z + Math.sin(a) * KRAKEN.spread * (i === 0 ? 0.3 : 1);
         if (!wet(x, z, 0)) [x, z] = [k.head.x, k.head.z];
-        leaveWreck(ctx, x, z, { gold: hoard.gold, blocks: hoard.blocks });
+        leaveWreck(ctx, x, z, { gold: at(hoard.gold, stageOf(ctx.s, x, z)), blocks: hoard.blocks });
       }
       tell('won', k.head.x, k.head.z);
       if (first) {

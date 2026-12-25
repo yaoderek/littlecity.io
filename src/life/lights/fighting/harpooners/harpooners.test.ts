@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PAY } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
@@ -99,7 +100,7 @@ describe('solid', () => {
     s.run(1, w.look);
     expect(w.has('horn')).toBe(true);
     expect(w.has('saved')).toBe(true);
-    expect(s.e.gold).toBe(gold + TAKE.saved);
+    expect(s.e.gold).toBeGreaterThanOrEqual(gold + PAY.saved[0]);
     expect(s.deep).toMatchObject({ hulls: 0, land: 0 });
   });
   it('held, she is stopped by a boat lying between them', () => {

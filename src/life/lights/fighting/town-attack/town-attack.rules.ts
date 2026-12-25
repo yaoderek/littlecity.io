@@ -20,6 +20,7 @@
 // Its bag (`state.content['town-attack']`): how many have come, the last siege, when her town was first armed, the next
 // kind a scene asked for. An attack under way is not saved: a save made in one is closed by the raids' rules, and comes again.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import type { CellKey } from '@/core/grid';
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
@@ -77,7 +78,7 @@ export const ATTACK = {
   every: [480, 660],
   /** Seconds an attack can last at the very most. */
   most: 480,
-  prize: { brig: { gold: 60, blocks: 3 }, sloop: { gold: 45, blocks: 3 }, great: { gold: 500, blocks: 20 } },
+  prize: PAY.attackers,
 } as const;
 
 /** What the town fires back with by itself: reach, seconds a shot, how often it hits. */

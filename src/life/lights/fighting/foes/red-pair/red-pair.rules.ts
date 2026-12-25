@@ -36,6 +36,7 @@
 // was beaten), each brig (its pair, slot, where, its bow, hits taken, sunk, what it is about, when its run began and
 // hits patched), the pairs laid, the mission's pair, and whether the canvas was taught. A broken bag reads empty.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { SEA_Y } from '@/core/grid';
 import { goneOf, shipsSeen, type FoeArms, type FoeClaim, type SeenShip } from '@/empire/lights/fighting/foes';
@@ -57,7 +58,7 @@ export const BRIG = {
   turn: 55,
   look: RED_LOOK.brig,
   scale: 1,
-  wreck: { pieces: 2, gold: 60, blocks: 5 },
+  wreck: PAY.foes.brig,
 } as const;
 
 export const PAIRS = {
@@ -87,7 +88,7 @@ export const PAIRS = {
   /** Seconds of play after a pair is beaten before its cove sends out a new one. */
   refit: 1200,
   /** A beaten pair's prize chest, floating out where its last brig sank. */
-  chest: { gold: 150, blocks: 12 },
+  chest: PAY.pairChest,
   /** Levels of Sails the first pair beaten teaches every ship of hers in the fight. */
   canvas: 1,
   /** A lookout calls the nearest pair within this many columns; it keeps on toward the spot this long, or till within `arrive`. */

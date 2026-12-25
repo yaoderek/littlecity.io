@@ -19,6 +19,7 @@
 // its guard's guns never fired while it stood chained (../fights.ts `quiet`), its light may be lit (../../wonder-guns).
 // An old save that had conquered or lit it already has it free.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import type { FoeClaim } from '@/empire/lights/fighting/foes';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
@@ -71,7 +72,7 @@ export const COLOSSUS = {
   /** A chain broken: it reels. */
   reels: 2.8,
   frees: 6.5,
-  hoard: { pieces: 6, gold: 60, blocks: 6 },
+  hoard: PAY.wonders.colossus,
 } as const;
 
 export type ColossusPhase = 'asleep' | 'wake' | 'watch' | 'sweep-sign' | 'sweep' | 'slam-sign' | 'slam' | 'lies' | 'haul' | 'stamp-sign' | 'stamp' | 'reel' | 'free' | 'won';

@@ -18,10 +18,11 @@ import { placesOn, type WorldPlace } from '@/world/big/places';
 import { REGIONS } from '@/world/big/regions';
 import { towersOn } from '@/world/big/towers';
 import { setTaken, takenLight } from './taken';
-import { CHART_PRICE, PLACE_PAY, TAKEN } from './tuning';
+import { PAY, placePay, stageOf } from '../sea/pay';
+import { CHART_PRICE, TAKEN } from './tuning';
 
 /** What E at a place does. */
-export type PlaceDeal = keyof typeof PLACE_PAY | 'chart' | 'hermit' | 'harbour';
+export type PlaceDeal = keyof typeof PAY.places | 'chart' | 'hermit' | 'harbour';
 
 /** (World 08) The outpost whose taking makes Red Harbour friendly. */
 export const HARBOUR_GATE = 'red-gate';
@@ -180,7 +181,7 @@ export default defineRules<PlacesBag, Places>({
           ctx.emit('changed', null);
           return { deal: d, gold: -CHART_PRICE, blocks: 0 };
         }
-        const pay = PLACE_PAY[d];
+        const pay = placePay(d, stageOf(s, p.x, p.z));
         bag.done.push(id);
         if (pay.blocks) ctx.addBlocks(pay.blocks, cell, 'salvage');
         if (pay.gold) ctx.payGold(pay.gold, cell, 'discovery');

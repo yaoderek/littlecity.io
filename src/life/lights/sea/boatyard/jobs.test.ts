@@ -1,5 +1,6 @@
 // What F does at the helm of the Boatyard's working boats (Sea 43): the tug's tow, the barge's crane, the fire ship, the dive; and
 // what a smack's nets and an engine change.
+import { PAY } from '@/empire/lights/sea/pay';
 import { describe, expect, test } from 'vitest';
 import { claimShips, shipsSeen } from '@/empire/lights/fighting/foes';
 import type { ShipKind } from '@/empire/lights-api';
@@ -134,7 +135,7 @@ describe('the submersible', () => {
 
 test('a smack’s nets bring up two and a half times the gold', () => {
   const s = gunSea({ more: [fishing] }), f = contentOf(s.e, fishing)!;
-  expect(f.haul('a', 1, 1, 'cod', 2.5)).toBe(Math.round(FISHING.gold.cod * 2.5));
+  expect(f.haul('a', 1, 1, 'cod', 2.5)).toBe(Math.round(PAY.fish.cod[0] * 2.5));
 });
 
 test('an engine has her way on at once, goes astern nearly as fast, and asks no wind', () => {

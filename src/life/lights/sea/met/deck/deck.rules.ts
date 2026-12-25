@@ -302,7 +302,8 @@ export default defineRules<DeckBag, Deck>({
             }
           }
           quiet += dt;
-          if (quiet < DECK.gap) return;
+          // (Home 33) Nothing sets on her while nobody is at the game.
+          if (quiet < DECK.gap || ctx.resting()) return;
           tryIn -= dt;
           if (tryIn > 0) return;
           tryIn = DECK.every;

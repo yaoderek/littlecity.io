@@ -2,6 +2,7 @@
 // her pace (the duel's `craftPace`), the rudder and topsails in her turn (the helm's step), plating in her hull's hits,
 // the pumps mending her at sea out of a fight, swivel guns in her reload, the spyglass in the chart's reach, the big
 // hold in her nets' fish and her trade route's gold; and the Shop sells them on its ladder, cheap ones first.
+import { PAY } from '@/empire/lights/sea/pay';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
 import { contentOf, defineRules, loadContentRules } from '@/empire/lights/shared/content';
@@ -132,8 +133,8 @@ describe('the fittings (Fighting 23 §5)', () => {
     const plain = sea([]), held = sea(['hold']);
     const g0 = plain.e.gold, g1 = held.e.gold;
     const fp = contentOf(plain.e, fishing)!, fh = contentOf(held.e, fishing)!;
-    expect(fp.haul('a', 100, 100, 'cod')).toBe(FISHING.gold.cod);
-    expect(fh.haul('a', 100, 100, 'cod')).toBe(Math.round(FISHING.gold.cod * GEAR_FX.hold));
+    expect(fp.haul('a', 100, 100, 'cod')).toBe(PAY.fish.cod[0]);
+    expect(fh.haul('a', 100, 100, 'cod')).toBe(Math.round(PAY.fish.cod[0] * GEAR_FX.hold));
     plain.run(0.1);
     held.run(0.1);
     expect(held.e.gold - g1).toBeGreaterThan(plain.e.gold - g0);

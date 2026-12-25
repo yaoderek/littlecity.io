@@ -39,6 +39,7 @@
 // each ship (its kind, patrol, where, its bow, hits taken, sunk, what it is about), whether the world's were laid,
 // the mission's patrol, and whether the gunnery was taught. A broken bag reads empty; a broken ship is dropped.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { goneOf, shipsSeen, type FoeArms, type FoeClaim, type SeenShip } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -73,8 +74,8 @@ interface KindDef {
 
 export const NAVY = {
   kinds: {
-    frigate: { hits: 80, arms: { reach: 17, volley: 5, lay: 2, wait: 9.5, reload: 9, drilled: true }, speed: 2.25, turn: 32, look: GREY_LOOK.frigate, scale: 1, stand: 2.5, wreck: { pieces: 3, gold: 80, blocks: 6 } },
-    line: { hits: 180, arms: { reach: 19, volley: 7, lay: 2.4, wait: 12, reload: 11, drilled: true }, speed: 1.8, turn: 20, look: GREY_LOOK.line, scale: 1.08, stand: 2, wreck: { pieces: 5, gold: 120, blocks: 10 } },
+    frigate: { hits: 80, arms: { reach: 17, volley: 5, lay: 2, wait: 9.5, reload: 9, drilled: true }, speed: 2.25, turn: 32, look: GREY_LOOK.frigate, scale: 1, stand: 2.5, wreck: PAY.foes.frigate },
+    line: { hits: 180, arms: { reach: 19, volley: 7, lay: 2.4, wait: 12, reload: 11, drilled: true }, speed: 1.8, turn: 20, look: GREY_LOOK.line, scale: 1.08, stand: 2, wreck: PAY.foes.line },
   } as Record<NavyKind, KindDef>,
   /** A ship of hers within this many columns of one of its ships (inside its waters): the patrol has seen her. */
   sight: 32,

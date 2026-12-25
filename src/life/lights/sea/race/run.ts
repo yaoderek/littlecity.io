@@ -2,6 +2,7 @@
 // rocks that come down on it. The rivals are sailed by the helm's own step (./pilot.ts), so they are held by the same wind, rock and
 // hulls as she is, and nothing ever hurries one that has fallen behind. Pure: nothing here reads the clock or the page. Owner: Sea.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { headingOf, hullOf, type Boat, type HullBox, type SeaWind, type Solid } from '@/empire/voyage/sailing';
 import type { P2 } from './course';
 import { grid, marks, type Course, type Fall, type Mark, type Rival } from './courses';
@@ -19,7 +20,7 @@ export const RACE = {
   /** In the lee of a boat ahead: columns behind it, to either side, degrees off its heading, and the pace it gives. */
   lee: 9, leeSide: 1.5, leeTurn: 28, draught: 1.13,
   /** Gold for every race won after the first time. */
-  again: 40,
+  again: PAY.races.again,
 } as const;
 
 /** A rival out on the course. */

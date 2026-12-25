@@ -13,6 +13,7 @@
 // Three verses sung, it is at peace. A pull she could not sail out of is made weaker till she can. Out of the nave for a few
 // seconds, the verse waits for her at its beginning; its bells rung stay rung, its singers hushed stay hushed.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import type { FoeClaim } from '@/empire/lights/fighting/foes';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
@@ -59,7 +60,7 @@ export const CHOIR_FIGHT = {
   throws: { v: 7, seconds: 1.1 },
   sinks: 1.8,
   peal: 8,
-  hoard: { pieces: 6, gold: 70, blocks: 6 },
+  hoard: PAY.wonders.cathedral,
 } as const;
 
 export type ChoirPhase = 'asleep' | 'wake' | 'call' | 'show' | 'ring' | 'rise' | 'sign' | 'sing' | 'rest' | 'sink' | 'peal' | 'won';
