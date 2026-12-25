@@ -273,7 +273,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     },
     mend(id) {
       const f = ctx.findsById.get(id);
-      if (!f || f.kind !== 'ruin' || s.mended.some((r) => r.id === id)) return false;
+      // (Home 35: one that was a building of its own has its price and its pay: src/life/lights/ruins/ruins.rules.ts.)
+      if (!f || f.kind !== 'ruin' || f.what || s.mended.some((r) => r.id === id)) return false;
       if (ctx.lastMask && !ctx.lastMask.clear(f.x, f.z)) return false;
       s.mended.push({ id, x: f.x, z: f.z });
       emit('changed', null);

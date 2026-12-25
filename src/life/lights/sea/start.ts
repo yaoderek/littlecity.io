@@ -112,6 +112,7 @@ import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
 import { hushed, hushPassing, mountPassing, passLine, setPassing } from '../tag/passing';
 import { mischiefOf } from '@/life/mischief/director';
+import { ruinName } from '../ruins/names';
 import { viewShake } from '../fighting/blast/shake';
 import { inGreatFight } from '../fighting/wonder-fights/quiet.show';
 import { mountMortarReticle } from './mortar/reticle';
@@ -242,7 +243,8 @@ const HAMMER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l8
 const FLAME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.2 3 2.2 3.4C11.4 8.8 11 6 12 3z"/><path d="M8 21h8"/></svg>';
 
 /** A find's name as the player reads it when it comes out of the mist. */
-export function findName(f: Pick<Find, 'kind' | 'id'>): string {
+export function findName(f: Pick<Find, 'kind' | 'id' | 'what'>): string {
+  if (f.what) return ruinName(f.what, false);
   switch (f.kind) {
     case 'wreck':
       return t('A wreck');

@@ -26,6 +26,7 @@
 import { key, type CellKey } from '@/core/grid';
 import { rand, randInt } from '@/core/rand';
 import { MAT, type Block } from '@/core/world';
+import type { RuinWhat } from './ruins';
 import { packRuin } from '@/world/damage';
 
 export type FindKind = 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment';
@@ -45,6 +46,9 @@ export interface Find {
   shows?: { x: number; z: number; landmass: number };
   /** A wreck: the reef's rock columns. */
   reef?: { x: number; z: number }[];
+  /** (Home 35) A ruin worth mending: the building it was (./ruins.ts), and the way its door looks (radians from +Z toward +X). */
+  what?: RuinWhat;
+  face?: number;
 }
 
 /** A boat acts on a find (dives, lands, relights) with her middle within this many columns of it. */

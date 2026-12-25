@@ -33,6 +33,9 @@ import { powerOfLight } from '@/empire/lights/lighthouses/powers';
 import { powerSvg } from '@/life/lights/lighthouses/powers.art';
 import powerLines from '@/life/lights/lighthouses/powers.lines';
 import { actionsOf, BY_BOAT, isHut, marksOf, near, onFinds, rulesOfEmpire, useFinds, type Find, type FindMark, type FindsHost, type MarkKind } from '@/life/lights/finds/finds';
+import { lackLine, ruinName } from '@/life/lights/ruins/names';
+import { ruinsOf } from '@/life/lights/ruins/ruins.rules';
+import { besideRuin } from '@/life/lights/ruins/ruins.show';
 import { seaOf } from '@/life/lights/sea/show';
 import { besideMark, labelChoice, publishLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
 import { soundAt } from '@/life/lights/sound/hooks';
@@ -88,6 +91,7 @@ export interface FindsUi {
  * whose chain it is), lit or dead; a beacon of no chain keeps the old words.
  */
 export function findName(f: Find, done: boolean, chain?: Pick<Empire, 'lighthouses'> | null): string {
+  if (f.what) return ruinName(f.what, done);
   switch (f.kind) {
     case 'wreck':
       return t('A wreck');
@@ -186,7 +190,16 @@ export function createFindsUi(o: {
   root.append(chain, pins, pills, names);
 
   // ── Found! ─────────────────────────────────────────────────────────────
-  const openedAt = performance.now();
+  let quietTill = performance.now() + QUIET_OPENING_MS;
+  /** (Home 35) Where she last pressed (CSS pixels from the canvas's corner): what a ruin needs or gave is said there. */
+  let clicked: [number, number] = [window.innerWidth / 2, window.innerHeight / 2];
+  const onPress = (ev: PointerEvent): void => void (clicked = [ev.clientX, ev.clientY]);
+  window.addEventListener('pointerdown', onPress, true);
+  /** A ruin's price, and what lacks. */
+  const ruinWants = (f: Find): string => {
+    const r = ruinsOf(e), why = r?.lack(f.id, besideRuin(o.stage, f)) ?? null;
+    return lackLine(why === 'dark' || why === 'blocks' ? why : null, r?.cost(f.id) ?? 0);
+  };
   /** Names waiting to be written (found, maybe not drawn yet), oldest first, and how long each has waited. */
   const waiting: { id: string; wait: number }[] = [];
   const writing: { id: string; node: HTMLElement; leader: HTMLElement; age: number }[] = [];
@@ -197,11 +210,19 @@ export function createFindsUi(o: {
     e.on('found', (p) => {
       // (What the light and the boat already see as the game opens was found before: told to the rules as the
       // view first looks, it is not announced again, least of all as a tag pinned at the screen's edge.)
-      if (performance.now() - openedAt < QUIET_OPENING_MS) return;
+      if (performance.now() < quietTill) return;
       if (byId(p.id) && !waiting.some((w) => w.id === p.id)) waiting.push({ id: p.id, wait: 0 });
     }),
     onFinds(o.stage, (ev) => {
-      if (ev.type === 'tapped') api.open(ev.find.id);
+      // (Home 35) A ruin worth mending: the click mends it, or says what it needs, where she clicked.
+      if (ev.type === 'tapped' && ev.find.what) {
+        if (!tapBubble(o.stage, ev.find.id)) o.say(ruinWants(ev.find), ...clicked);
+      } else if (ev.type === 'tapped') api.open(ev.find.id);
+      else if (ev.type === 'mended') {
+        // (What its gift shows her on the map is not called out one by one.)
+        quietTill = performance.now() + QUIET_OPENING_MS;
+        write(ev.find, ruinName(ev.find.what!, true), ev.line, 5);
+      }
     }),
   );
   /** The next name, once its find is drawn (named only when there is something to see; given up after 4 s). */
@@ -217,11 +238,15 @@ export function createFindsUi(o: {
     if (!name) return;
     soundAt(o.stage, 'bell');
     gap = NAME_GAP;
-    const node = el('div', { class: 'lc-unlock lc-find-name', attrs: { 'data-ui': 'find-name', 'data-find': f.id } }, [el('strong', { text: t('Found!') }), el('span', { text: name })]);
+    write(f, t('Found!'), name, NAME_FOR);
+  };
+  /** A tag beside a find: a word or its name, and a line under it. */
+  const write = (f: Find, head: string, line: string, life: number): void => {
+    const node = el('div', { class: 'lc-unlock lc-find-name', attrs: { 'data-ui': 'find-name', 'data-find': f.id } }, [el('strong', { text: head }), el('span', { text: line })]);
     const leader = el('div', { class: 'lc-find-leader' });
-    node.style.animationDuration = leader.style.animationDuration = `${NAME_FOR}s`;
+    node.style.animationDuration = leader.style.animationDuration = `${life}s`;
     names.append(leader, node);
-    writing.push({ id: f.id, node, leader, age: 0 });
+    writing.push({ id: f.id, node, leader, age: NAME_FOR - life });
     pinsKey = '';
   };
   /** Writes a name beside its find (or at the screen's edge on its bearing), its leader joining them. */
@@ -269,10 +294,17 @@ export function createFindsUi(o: {
         n?.remove();
         n = el('button', { class: 'lc-sea-bubble lc-sea-icon-only lc-sea-pop lc-find-pill', attrs: { type: 'button', 'data-ui': 'find-bubble', 'data-find': b.id, 'data-kind': b.kind, 'aria-label': b.kind === 'mend' ? t('Mend') : t('Salvage') } });
         n.innerHTML = BUBBLE_ICON[b.kind];
+        // (Home 35) What mending it takes, on it.
+        const ruin = byId(b.id);
+        if (ruin?.what) {
+          n.classList.remove('lc-sea-icon-only');
+          n.insertAdjacentHTML('beforeend', `<b>${ruinsOf(e)?.cost(b.id) ?? 0}</b>`);
+          n.setAttribute('aria-label', ruinWants(ruin));
+        }
         const id = b.id;
         n.addEventListener('click', (ev) => {
           ev.stopPropagation();
-          tapBubble(o.stage, id);
+          if (!tapBubble(o.stage, id) && byId(id)?.what) o.say(ruinWants(byId(id)!), ...clicked);
         });
         pills.append(n);
         pillNodes.set(b.id, n);
@@ -291,7 +323,7 @@ export function createFindsUi(o: {
   // (Look, art-2 fix 1: a click or tap on a find's mark on the map, drawn by the view, opens its card.)
   const onMark = (ev: Event): void => api.open((ev as CustomEvent<{ id: string }>).detail.id);
   window.addEventListener(MAP_MARK_EVENT, onMark);
-  offs.push(() => window.removeEventListener(MAP_MARK_EVENT, onMark));
+  offs.push(() => window.removeEventListener(MAP_MARK_EVENT, onMark), () => window.removeEventListener('pointerdown', onPress, true));
 
   // ── its card ──────────────────────────────────────────────────────────
   let open: string | null = null;
@@ -324,10 +356,12 @@ export function createFindsUi(o: {
       const art = el('span', { class: 'lc-light-power-art' });
       art.innerHTML = powerSvg(power.power, 44);
       rows.push(el('div', { class: `lc-light-power${s.done ? '' : ' lc-light-power-dark'}`, attrs: { 'data-ui': 'light-power', 'data-power': power.power } }, [art, el('span', { text: powerLines.line(`power.${power.power}`) })]));
+    } else if (f.what) {
+      if (!s.done) rows.push(el('p', { text: ruinWants(f) }));
     } else rows.push(el('p', { text: findLine(f, s.done) }));
     if (held) rows.push(el('p', { class: 'lc-find-hint', attrs: { 'data-ui': 'find-guarded' }, text: held }));
-    if (f.kind === 'ruin' && !s.done && mist < 2) rows.push(el('p', { class: 'lc-find-hint', text: t('Bring a light near to mend it.') }));
-    const acts = actionsOf(f, s, mist, boat, held === null, !!host.sail);
+    if (f.kind === 'ruin' && !f.what && !s.done && mist < 2) rows.push(el('p', { class: 'lc-find-hint', text: t('Bring a light near to mend it.') }));
+    const acts = f.what && ruinsOf(e)?.lack(f.id, besideRuin(o.stage, f)) !== null ? [] : actionsOf(f, s, mist, boat, held === null, !!host.sail);
     const row = el('div', { class: 'lc-find-acts' });
     for (const a of acts) {
       const label = a.kind === 'sail' ? t('Sail there') : a.kind === 'salvage' ? (f.kind === 'fragment' ? t('Pick it up') : t('Salvage')) : a.kind === 'mend' ? t('Mend') : chainLines.line('chain.light');
@@ -374,7 +408,7 @@ export function createFindsUi(o: {
     for (const n of pinNodes.values()) n.remove();
     pinNodes.clear();
     for (const m of marks) {
-      const b = el('button', { class: `lc-find-pin lc-find-pin-${m.kind}`, attrs: { type: 'button', 'data-find': m.id, 'aria-label': findName(byId(m.id)!, m.kind === 'beacon-lit', e) } });
+      const b = el('button', { class: `lc-find-pin lc-find-pin-${m.kind}`, attrs: { type: 'button', 'data-find': m.id, 'aria-label': findName(byId(m.id)!, m.kind === 'beacon-lit' || (!!byId(m.id)!.what && rules.status(m.id).done), e) } });
       b.innerHTML = pinSvg(m.kind);
       b.addEventListener('click', () => api.open(m.id));
       pins.append(b);
@@ -525,7 +559,7 @@ export function createFindsUi(o: {
       const all = lightMarks(e, (id) => found.some((f) => f.id === id));
       const marked = new Set(all.map((m) => m.id));
       const more = all.filter((m) => byId(m.id) && !found.some((f) => f.id === m.id));
-      const list2 = [...found, ...more.map((m) => ({ id: m.id, x: m.x, z: m.z, kind: m.lit ? ('beacon-lit' as const) : ('beacon' as const) }))].map((m) => ({ ...m, name: marked.has(m.id) ? '' : findName(byId(m.id)!, m.kind === 'beacon-lit', e), done: rules.status(m.id).done }));
+      const list2 = [...found, ...more.map((m) => ({ id: m.id, x: m.x, z: m.z, kind: m.lit ? ('beacon-lit' as const) : ('beacon' as const) }))].map((m) => ({ ...m, name: marked.has(m.id) ? '' : findName(byId(m.id)!, m.kind === 'beacon-lit' || (!!byId(m.id)!.what && rules.status(m.id).done), e), done: rules.status(m.id).done }));
       return { key: list2.map((m) => `${m.id}:${m.kind}:${m.done ? 1 : 0}:${m.name ? 1 : 0}`).join('|'), list: list2 };
     },
     open(id) {

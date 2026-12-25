@@ -113,6 +113,9 @@ export const isHut = (f: Find): boolean => f.id === 'hut';
 /** Columns from a find within which the boat lies "by it" (salvage from the boat, relight from the shore): the Voyage owner's reach. */
 export const BY_BOAT = FIND_REACH;
 
+/** (Home 35) Columns from a ruin's middle within which her boat lies by it. */
+export const BY_RUIN = 9;
+
 export const near = (a: { x: number; z: number }, b: { x: number; z: number }, r: number): boolean => Math.hypot(a.x - b.x, a.z - b.z) <= r;
 
 export type Bubble = 'salvage' | 'mend' | null;
@@ -125,7 +128,8 @@ export type Bubble = 'salvage' | 'mend' | null;
 export function bubbleOf(f: Find, s: FindStatus, mist: number, boat: { x: number; z: number } | null): Bubble {
   if (!s.found || s.done) return null;
   if (f.kind === 'wreck' || f.kind === 'fragment') return boat && near(boat, f, BY_BOAT) ? 'salvage' : null;
-  if (f.kind === 'ruin') return mist >= 2 ? 'mend' : null;
+  // (Home 35: a ruin overseas is mended from her ship.)
+  if (f.kind === 'ruin') return mist >= 2 || (!!f.what && !!boat && near(boat, f, BY_RUIN)) ? 'mend' : null;
   return null;
 }
 
@@ -246,7 +250,7 @@ export function rulesOfEmpire(e: Pick<Empire, 'finds' | 'found' | 'salvage' | 'r
 // ─────────────────────────────────────────────────── what the town says ──
 
 /** Something the finds did, for the interface (a card to open; a lighthouse's lamp catching: the bell). */
-export type FindsEvent = { type: 'found'; find: Find } | { type: 'tapped'; find: Find } | { type: 'lit'; find: Find };
+export type FindsEvent = { type: 'found'; find: Find } | { type: 'tapped'; find: Find } | { type: 'lit'; find: Find } | { type: 'mended'; find: Find; line: string };
 
 const listeners = new WeakMap<LifeStage, Set<(e: FindsEvent) => void>>();
 

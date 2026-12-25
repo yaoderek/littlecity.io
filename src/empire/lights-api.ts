@@ -24,6 +24,7 @@ import type { CellKey, Dir4 } from '@/core/grid';
 import type { HarbourKind } from '@/core/whole';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import type { RuinWhat } from '@/world/big/ruins';
 import type { Light, LightMask } from './light';
 import type { SeaLight } from './lights/sea/water';
 import type { GiftKind } from './lights/sea/gifts';
@@ -233,6 +234,9 @@ export interface Find {
   x: number;
   z: number;
   landmass: number;
+  /** (Home 35) A ruin worth mending: the building it was, and the way its door looks (src/world/big/ruins.ts). */
+  what?: RuinWhat;
+  face?: number;
 }
 
 /**
@@ -330,6 +334,8 @@ export type EarnedWhy = 'rate' | 'gather' | 'auto' | 'job' | 'salvage' | 'deal' 
 export interface EmpireEvents {
   /** A raid's loss was taken (`raidOver`, or a raid never reported closed by the rules): `gold` carried off. */
   raidEnded: { id: number; repelled: boolean; burnt: number; gold: number };
+  /** (Home 35) A ruin worth mending was mended: `sight`, columns round it that its gift shows her on the map. */
+  mended: { id: string; what: RuinWhat; x: number; z: number; sight: number };
   /** The player first reached a survivor town (its boat or light): +5 standing. */
   met: { town: string };
   /** A town's trader has landed with her two deals. */
