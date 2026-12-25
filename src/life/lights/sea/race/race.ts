@@ -12,7 +12,7 @@ import { soundAt } from '@/life/lights/sound/hooks';
 import longGun from '../../fighting/guns/long-gun/long-gun.rules';
 import { RaceCard, type Finisher } from './board';
 import type { P2 } from './course';
-import { courseOf, COURSES, grid, type Captain, type Course, type RaceId, type Rival } from './courses';
+import { BOARD, courseOf, grid, type Captain, type Course, type RaceId, type Rival } from './courses';
 import { boxAt, DOCK, HARBOUR, JETTY_HULL, mayEnter, MOORED } from './dock';
 import { clock } from './clock';
 import lines from './race.lines';
@@ -268,7 +268,7 @@ export function mountRace(host: RaceHost): RaceShell {
     const r = record();
     if (run || !r) return false;
     r.see();
-    card.board(COURSES, r, mayEnter(herKind));
+    card.board(BOARD, r, mayEnter(herKind));
     holdEscape(escCard);
     return true;
   });

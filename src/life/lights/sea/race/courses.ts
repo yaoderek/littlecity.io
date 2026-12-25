@@ -183,6 +183,8 @@ export const COURSES: readonly Course[] = [
     },
   },
 ];
+/** The races on the board. (2026-12-25, Derek on Rockfall: "it's genuinely not fun": the others are kept, and off it, till one race is a joy.) */
+export const BOARD: readonly Course[] = COURSES.filter((c) => c.id === 'needle');
 export const courseOf = (id: string): Course | null => COURSES.find((c) => c.id === id) ?? null;
 
 /** Seconds for a medal of a course. */
