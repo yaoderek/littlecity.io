@@ -28,7 +28,7 @@ const SIZE = 1.15;
 /** The trail: a puff every `every` columns, this many at most, staying this long (seconds) and growing to this; the first `near` go sooner, off the boat. */
 const TRAIL = { every: 0.85, most: 760, life: 24, grow: 1.6, wide: 1.4, near: 22 } as const;
 /** Its flame: how wide and long (columns). */
-const FLAME = { wide: 0.36, long: 1.7 } as const;
+const FLAME = { wide: 0.25, long: 1.15 } as const;
 /** Her missile's hatch (columns ahead of her middle, over the water). */
 const HATCH = { z: MISSILE_HATCH.z, y: MISSILE_HATCH.y + 0.06 } as const;
 const WIND = { n: 30, ahead: 22 } as const;
@@ -148,7 +148,7 @@ export default defineSystem<State>({
       const left = f.fuel / FLIGHT.fuel, cough = f.fuel <= 0 ? 0 : f.fuel < 3 && Math.sin(st.clock * 23) * Math.sin(st.clock * 7.3) > 0.25 ? 0.35 : 1;
       if (!st.flames.length) st.flames.push(spawn(flameMesh));
       const lick = 1 + 0.1 * Math.sin(st.clock * 61) + 0.07 * Math.sin(st.clock * 97 + 1), back = 0.74 * SIZE;
-      const wide = FLAME.wide * (0.6 + 0.4 * cough) * (f.boosting ? 1.2 : 1) * (2 - lick), far = FLAME.long * (0.45 + 0.55 * left) * cough * (f.boosting ? 1.6 : 1) * lick;
+      const wide = FLAME.wide * (0.6 + 0.4 * cough) * (f.boosting ? 1.2 : 1) * (2 - lick), far = FLAME.long * (0.45 + 0.55 * left) * cough * (f.boosting ? 1.5 : 1) * lick;
       const flame = fly(f.x - n[0] * back, f.y - n[1] * back, f.z - n[2] * back, yaw, pitch, f.bank, 1, st.m);
       for (let c = 0; c < 3; c++) {
         flame[c] = flame[c]! * wide;
