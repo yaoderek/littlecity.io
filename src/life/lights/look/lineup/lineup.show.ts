@@ -33,6 +33,8 @@ import { Vessel } from '@/life/raid/vessel';
 import { ShipBody } from '@/life/ships/body';
 import { GIFT_HULLS } from '@/parts/actors/ships/gifts';
 import { ITEMS_DRAWN, itemIndex, type DrawnItem } from '@/parts/actors/ships/items';
+import { bellAt } from '@/parts/actors/ships/items/drowned-bell';
+import { choirBellMesh } from '@/life/lights/fighting/wonder-fights/cathedral/choir.meshes';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { GREY_LOOK, IRON_LOOK, RED_LOOK, type ShipKind } from '@/parts/actors/ships/rig';
 import { skiffMesh } from '@/parts/lights/landfall';
@@ -94,6 +96,7 @@ const itemRows = (item: DrawnItem): readonly Entry[] => {
   const row = [['cog', 12, 1, 7], ['frigate', 14, 1, 8.4], ['galleon', 15, 1, 8.8], ['ironclad', 16, IRONCLAD_SCALE, 12.5]] as const;
   return [0, itemIndex(item)].flatMap((n) => row.map(([kind, look, scale, len]): Entry => ({ what: 'body', kind, look, style: EMPIRE_STYLE.hers, scale, len, item: n })));
 };
+const BELL = itemIndex('drowned-bell');
 const isItem = (group: LineupGroup): group is DrawnItem => group in ITEMS_DRAWN;
 
 export function lineupOf(group: LineupGroup): readonly Entry[] {
@@ -129,6 +132,7 @@ function make(st: State, e: Entry, off: number, i: number): Drawn {
   if (e.what === 'body') {
     d.body = new ShipBody(st.stage, e.kind, e.look, HIDDEN, 1, { style: e.style, ...(e.item ? { item: e.item } : {}) });
     d.body.setAll(1);
+    if (e.item === BELL) d.meshes = [st.stage.spawnMesh(choirBellMesh(), HIDDEN)];
   } else if (e.what === 'hope') {
     d.meshes = [st.stage.spawnMesh(boatMesh(), HIDDEN), st.stage.spawnMesh(yardMesh(), HIDDEN), st.stage.spawnMesh(sailMesh(0, false), HIDDEN)];
   } else if (e.what === 'settlers') {
@@ -210,6 +214,10 @@ export default defineSystem<State>({
         d.body.trim(dt, { lee: luff ? -0.3 : 0.05, along, strength }, 1.2);
         fly(x, SEA_Y + d.swell.heave * 0.5, z, yaw, d.swell.pitch * 0.5, d.swell.roll * 0.5, e.scale, d.m);
         d.body.pose(d.m, downwind, e.scale);
+        if (d.meshes[0]) {
+          const b = bellAt(d.body.rig);
+          d.meshes[0].setMatrix(mulInto(st.m, d.m, fly(0, b.y, b.z, 0, 0.06 * Math.sin(t * 1.3 + i), 0, b.size, st.m2)));
+        }
         billowSails(d.body, d.m, 1, along, strength, way, dt, t, 61 + i);
       } else if (e.what === 'hope') {
         trimCanvas(d.canvas, dt, along, strength, way);

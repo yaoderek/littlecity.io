@@ -129,6 +129,7 @@ import { mountTurnback } from './turnback';
 import { mountHelmChart } from './chart/chart';
 import { chartSource } from './chart/source';
 import { treasureKey } from './treasure/card';
+import { dropKey } from '../fighting/wonder-gifts/drop-card';
 import './sea.css';
 import { createLead, HELP, helpFoe, wordsIn } from './touch/aim-help';
 import { mountHelmTouch, type HelmTouch, type TouchAct } from './touch/controls';
@@ -1578,6 +1579,11 @@ export function startSea(host: SeaHost): Sea {
   const onMortarKey = (e: KeyboardEvent): boolean => {
     // (Sea 44) The board of the races, and a race's own keys, before every other.
     if (host.jobs.frame.active === 'helm' && voyage.helm && race?.key(e)) {
+      e.preventDefault();
+      return true;
+    }
+    // (Fighting 33) E fits a beaten giant's item just taken out of the water, while its card is open.
+    if (host.jobs.frame.active === 'helm' && voyage.helm && dropKey(e)) {
       e.preventDefault();
       return true;
     }
