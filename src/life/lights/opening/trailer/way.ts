@@ -87,7 +87,7 @@ export function wall(t: number): Wall | null {
     // (It goes down whole, as it is.)
     at: [ax + 9.1, track([[AT.draw - 0.12, -3], [AT.draw + 0.26, -64]], t), az - 41.8], yaw: 0,
     tall: track([[AT.under + 0.5, 1], [AT.eye - 0.35, 38], [AT.eye + 0.8, 43.5]], t), long: lerp(97, 74, back), fall: lerp(0.3, 0.42, back),
-    curl: track([[AT.under + 0.5, 0.1], [AT.eye + 0.2, 0.64], [AT.grip, 0.7], [AT.hang, 0.5]], t), seed: 2.2, foam: 0.75,
+    curl: track([[AT.under + 0.5, 0.1], [AT.eye + 0.2, 0.64], [AT.grip, 0.7], [AT.hang, 0.5]], t), seed: 2.2, foam: 0.75, white: smooth(AT.draw + 0.02, AT.draw - 0.14, t),
     eye: open > 0 ? {
       u: 0.075 * (97 / lerp(97, 74, back)), v: 0.4, r: 10.3, open, glow: 0.62, beast: smooth(AT.eye - 0.3, AT.eye + 0.25, t),
       look: [track([[AT.eye + 0.4, 0.45], [AT.arm - 0.4, 0.45], [AT.arm - 0.15, -0.42], [AT.grip, -0.42], [AT.hang - 0.2, -0.5]], t), track([[AT.eye + 0.4, 0.1], [AT.arm - 0.4, 0.1], [AT.arm - 0.15, -0.5], [AT.grip, -0.5], [AT.hang - 0.2, -0.12]], t)],
@@ -104,7 +104,7 @@ export function tide(t: number): Wall | null {
     curl: track([[AT.blow, 0.2], [AT.hang, 0.5], [AT.lands + 0.4, 0.5], [AT.top - 0.3, 0.14], [AT.over, 0.2], [AT.over + 0.5, 1], [AT.falls, 1.2]], t) + 0.3 * fall, seed: 0.9, foam: 0.62,
   };
 }
-const TIDE: readonly Stop[] = ([[AT.arm, -205], [AT.hang, -150], [AT.thrown, -122], [AT.lands, -104], [AT.top, -52], [AT.falls, -14], [AT.broke, -7], [AT.broke + 1, -6]] as const).map(([t, z]) => ({ t, v: [z] }));
+const TIDE: readonly Stop[] = ([[AT.arm, -205], [AT.hang, -150], [AT.thrown, -122], [AT.lands, -104], [AT.top, -52], [AT.falls, -14], [AT.falls + 0.4, -4.5], [AT.broke, -3], [AT.broke + 1, -6]] as const).map(([t, z]) => ({ t, v: [z] }));
 
 /** A point of the great wave's face, the way straight out of it, the way up it. */
 function onFace(w: Wall, u: number, v: number): { at: V3; out: V3; up: V3 } {
@@ -138,6 +138,9 @@ function ridden(t: number): { at: V3; fwd: V3; up: V3 } {
   const lip = smooth(AT.top - 1, AT.top + 0.1, t), dive = track([[AT.over, 0.02], [AT.over + 0.55, 0.5], [AT.falls, 0.15]], t), up = unit(mix3(unit(add(f.out, [0, 1, 0], 0.18 + 0.1 * wander(t * 2.9, 8))), [0.06 * wander(t * 2.4, 6), 1, dive], lip));
   return { at: add(f.at, up, 0.12 + track([[AT.top - 0.6, 0], [AT.top - 0.2, 1.3], [AT.top, 1], [AT.top + 0.4, 0]], t)), fwd: unit(mix3(unit(add([1, 0, 0], f.up, rise + rock)), [0.35, -dive, 1], lip)), up };
 }
+
+/** How high the lip under her stands as it goes down. */
+export const lipAt = (t: number): number => (tide(t) ? ridden(t).at[1] : 0);
 
 /** Her, at `t`. */
 export function boat(t: number, rock = 0, s: Seas = seas(t, rock), w: Wall | null = wall(t)): BoatPose {

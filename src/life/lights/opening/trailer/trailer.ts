@@ -18,8 +18,8 @@ import { World } from './world';
 
 /** What its first picture is drawn with. */
 const FIRST = ['page', 'sea', 'sky', 'thing', 'stroke', 'puff'] as const;
-/** Seconds of the film, one for each thing it draws. */
-const SHOTS = [AT.pass[0], AT.pass[1], AT.pass[2], AT.sail, AT.bow, AT.speck, AT.bolt + 0.05, AT.under, AT.eye, AT.arm + 0.5, AT.blow + 0.01, AT.blow + 0.3, AT.coil, AT.grip + 0.04, AT.grip + 0.5, AT.hang, AT.thrown + 0.4, AT.lands + 0.02, AT.lands + 0.4, AT.top, AT.over + 0.4, AT.falls + 0.5, AT.falls + 1.4, FILM.touch, FILM.hers + 0.3];
+/** Seconds of the film, one for each thing it draws and no more: the lamp waits for them all. */
+const SHOTS = [AT.pass[0], AT.pass[2], AT.sail, AT.bolt + 0.05, AT.under, AT.eye, AT.blow + 0.01, AT.blow + 0.3, AT.grip + 0.5, AT.thrown + 0.4, AT.lands + 0.4, AT.over + 0.4, AT.falls + 0.5, FILM.touch, FILM.hers + 0.3];
 
 export interface Props {
   boat: { hull: Thing; mast: Thing; sail: Thing; lamp: Thing; at: Boat };
@@ -61,11 +61,11 @@ export class Trailer {
     return this.ink.ready() && this.world.has && this.shots === SHOTS.length;
   }
   /**
-   * Asked each frame until it is whole. Each picture is drawn once before it is seen, one in three frames, and drawn over at once by the
+   * Asked each frame until it is whole. Each picture is drawn once before it is seen, one in two frames, and drawn over at once by the
    * dark: the card makes what it draws it with the first time it is asked (a quarter of a second at the great wave).
    */
   behind(): void {
-    if (this.shots < SHOTS.length && this.ink.ready() && this.world.has && this.turn++ % 3 === 0) this.draw(SHOTS[this.shots++]!);
+    if (this.shots < SHOTS.length && this.ink.ready() && this.world.has && this.turn++ % 2 === 0) this.draw(SHOTS[this.shots++]!);
   }
   private shots = 0;
   private turn = 0;
