@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global document, window, performance, requestAnimationFrame, setTimeout */
+/* global PointerEvent, performance, requestAnimationFrame, setTimeout */
 // How long a tap takes from the opening film to the game, on the built game: from the night, the storm, the morning, and with a second tap.
 //   tools/turn.sh gpu node tools/film/skip.mjs --dist <dir> [--width 1280 --height 720] [--only storm]
 // Prints seconds from the press to the hand-over and the longest frame between; pictures as it goes in .context/film/skip.
