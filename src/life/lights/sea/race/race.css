@@ -54,7 +54,7 @@
   text-align: center;
 }
 /* (While one is sailed its own keys are the ones that count, and nothing else is asked of her.) */
-.lc-racing .lc-sea-keys, .lc-racing .lc-helm-missions, .lc-racing .lc-job-hint { display: none; }
+.lc-racing .lc-sea-keys, .lc-racing .lc-helm-missions, .lc-racing .lc-job-hint, .lc-racing .lc-job-leave-touch { display: none; }
 .lc-race-count {
   position: absolute;
   left: 50%;
@@ -131,7 +131,7 @@
 .lc-race-danger i { width: 8px; height: 8px; rotate: 45deg; border: 1.3px solid var(--lc-ink); border-radius: 2px; }
 .lc-race-danger i[data-on] { background: var(--lc-refuse); }
 .lc-race-prize { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
-.lc-race-prize svg { width: 17px; height: 17px; }
+.lc-race-prize svg { display: block; width: 17px; height: 17px; }
 .lc-race-medals { display: grid; grid-template-columns: repeat(3, 42px); justify-items: center; gap: 1px 2px; font-variant-numeric: tabular-nums; }
 .lc-race-medals > span { display: grid; justify-items: center; }
 .lc-medal { width: 26px; height: 26px; display: block; }

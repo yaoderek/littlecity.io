@@ -1,6 +1,6 @@
 // `?empire=new&ready=race-2` (Sea 44): at the start line of the races' 2, Rockfall, the count running.
 import { defineScene } from '@/app/ready/scene';
-import { atRaces, setOff } from './scene-kit';
+import { atRaces, setOff } from '@/app/ready/races-kit';
 
 export default defineScene({
   id: 'race-2',

@@ -7,7 +7,7 @@ import { key as cellKey } from '@/core/grid';
 import type { P2 } from './course';
 import { COURSES, courseOf, medalFor, MEDALS, type Medal } from './courses';
 import { RACE } from './run';
-import { mendShip } from '@/life/lights/fighting/duel/duel.rules';
+import { mendShip } from '../../fighting/duel/duel.rules';
 import type { FoeCraft } from '@/empire/lights/fighting/foes';
 
 interface Kept {

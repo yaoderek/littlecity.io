@@ -25,3 +25,17 @@ mast for each gold medal, and for all six golds a racing hull that is hers alone
 **Also**: a one-page note, `docs/studio/areas/world/one-thing-each.md`: every region of the map, the one thing it is for now or should be, as a proposal for the director. No building.
 **Check**: tests that every course is sailable by each boat that may enter and that no rival touches rock; a scripted sail of each race; 60 frames a second at 2560x1440 at the
 Falling Mountain; still clear on a phone. Scenes `races` (off the dock), `race-1` ... `race-6` (at the start line). First report: the dock, the board and races 1 and 2, playable. Then the rest in twos.
+
+## Result: first delivery (2026-12-24)
+
+**In**: the racers' dock (jetty, bunting, moored rivals, people who cheer whoever goes by), its board, races 1 and 2. Named on the helm's small map and the big map once seen; a
+Mission and the sloop's line at the yard send her there. The Boatyard's race is gone, wins kept in the save as `old`. Scenes `races`, `race-1`, `race-2`.
+
+- Everything solid of a race (jetty, boats, fallen rocks) is a hull, never land: no saved sea is re-laid.
+- Rivals are sailed by the helm's own step in the same wind (`race/pilot.ts`); nothing hurries one that has fallen behind. Home, they lie to off the line.
+- *The Needle's Eye*: 2 laps, three arches. A sloop's good line alone is 72 s. In the field, at full pace it wins (70 to 72 s); at 70 to 90% it is mostly second (81 to 97 s).
+- *Rockfall*: 3 laps, nine rocks by how far along she is. Good line 76 s; second lap the gap shuts and the buoys lead round.
+- Medals: Needle 1:24.7 / 1:15.8 / 1:10.6, Rockfall 1:29.4 / 1:20.0 / 1:14.5. Damage of a race is mended after it.
+- The view swings behind her at the start (`HelmJob.behind`) and after that is the mouse's alone, as Derek asked for the helm.
+
+**Not in**: races 3 to 6 and their scenes, the hull for six golds, 60 fps at 2560x1440 at the Falling Mountain, a real player's hands on it.

@@ -1,6 +1,6 @@
 // `?empire=new&ready=races` (Sea 44): at the helm of a sloop of hers off the racers' dock in the Stacks, the captains' boats moored about it.
 import { defineScene } from '@/app/ready/scene';
-import { atRaces } from './scene-kit';
+import { atRaces } from '@/app/ready/races-kit';
 
 export default defineScene({
   id: 'races',

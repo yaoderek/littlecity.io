@@ -3,7 +3,7 @@
 // cursor), or a click or a finger. Owner: Sea.
 
 import { num } from '@/i18n';
-import { COIN } from '@/ui/lights/count';
+import { COIN_PICTURE } from '@/life/lights/sea/touch/pictures';
 import { DYED } from '@/parts/actors/ships/empire/canvas';
 import { clockTenth } from './clock';
 import { MEDALS, SHARE, timeFor, type Captain, type Course, type Medal, type RaceId } from './courses';
@@ -110,7 +110,7 @@ export class RaceCard {
       const had = k.medal ? MEDALS.indexOf(k.medal) : -1;
       b.innerHTML =
         `${mapOf(c)}<span class="lc-race-what"><b>${this.o.touch ? '' : `<kbd>${i + 1}</kbd>`}${esc(lines.line(`race.${c.id}`))}</b><small>${esc(lines.line(`race.${c.id}-is`))}</small>` +
-        `<span class="lc-race-facts"><span>${esc(lines.line('race.laps', { n: c.laps, t: clockTenth(Math.round(c.good / SHARE.silver / 5) * 5).slice(0, -2) }))}</span>${danger(c.danger)}<span class="lc-race-prize">${COIN}${num(r.prize(c.id))}</span></span></span>` +
+        `<span class="lc-race-facts"><span>${esc(lines.line('race.laps', { n: c.laps, t: clockTenth(Math.round(c.good / SHARE.silver / 5) * 5).slice(0, -2) }))}</span>${danger(c.danger)}<span class="lc-race-prize"><i class="lc-race-coin">${COIN_PICTURE}</i>${num(r.prize(c.id))}</span></span></span>` +
         `<span class="lc-race-medals">${MEDALS.map((m, n) => `<span${n <= had ? ' data-hers' : ''}>${medalArt(m, n <= had)}<i>${clockTenth(timeFor(c, m))}</i></span>`).join('')}${k.best === null ? '' : `<em>${esc(lines.line('race.your-best', { t: clockTenth(k.best) }))}</em>`}</span>`;
       b.addEventListener('click', () => this.o.start(c.id));
       rows.append(b);
@@ -122,7 +122,7 @@ export class RaceCard {
     const m = x.paid.medal, el = this.open('result',
       `<h2>${m ? medalArt(m) : ''}<span>${esc(lines.line(`race.place-${x.place}`, { of: x.field.length + 1 }))}</span><b>${clockTenth(x.t)}</b></h2>` +
       `<p>${esc(x.paid.best && x.had !== null ? lines.line('race.best-now', { t: clockTenth(x.had) }) : m === 'gold' ? lines.line('race.gold-is') : lines.line('race.next-medal', { t: clockTenth(timeFor(x.course, m === 'silver' ? 'gold' : m === 'bronze' ? 'silver' : 'bronze')) }))}</p>` +
-      `<ol></ol><footer>${x.paid.gold ? `<span class="lc-race-prize">${COIN}+${num(x.paid.gold)}</span>` : '<span></span>'}</footer>`);
+      `<ol></ol><footer>${x.paid.gold ? `<span class="lc-race-prize"><i class="lc-race-coin">${COIN_PICTURE}</i>+${num(x.paid.gold)}</span>` : '<span></span>'}</footer>`);
     this.table = el.querySelector('ol');
     const b = document.createElement('button');
     b.type = 'button';
@@ -143,6 +143,6 @@ export class RaceCard {
     this.drawn = key;
     const rows = [{ name: lines.line('race.you'), cloth: '', time: x.t as number | null, you: true }, ...f.map((q) => ({ name: lines.line(`race.${q.who}`), cloth: q.dye ? DYED[q.dye - 1]!.cloth : '#8a8f98', time: q.time, you: false }))];
     rows.sort((a, b) => (a.time ?? 1e6) - (b.time ?? 1e6));
-    this.table.innerHTML = rows.map((q) => `<li${q.you ? ' data-you' : ''}><i style="background:${q.cloth || 'var(--lc-pick)'}"></i><span>${esc(q.name)}</span><b>${q.time === null ? '…' : clockTenth(q.time)}</b></li>`).join('');
+    this.table.innerHTML = rows.map((q) => `<li${q.you ? ' data-you' : ''}><i style="background:${q.cloth || '#fffdf6'}"></i><span>${esc(q.name)}</span><b>${q.time === null ? '…' : clockTenth(q.time)}</b></li>`).join('');
   }
 }

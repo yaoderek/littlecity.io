@@ -186,7 +186,7 @@ export function mountRace(host: RaceHost): RaceShell {
     run = see.run = null;
     see.course = null;
     on.delete(empire);
-    layer.classList.remove('lc-racing');
+    layer.ownerDocument.documentElement.classList.remove('lc-racing');
     pill.hidden = next.hidden = count.hidden = true;
     holdEscape(null);
     host.fleet(false, HARBOUR);
@@ -229,7 +229,7 @@ export function mountRace(host: RaceHost): RaceShell {
     host.travel({ x: slot.x, z: slot.z, heading: headingOf(...slot.heading) });
     beat = 9;
     on.add(empire);
-    layer.classList.add('lc-racing');
+    layer.ownerDocument.documentElement.classList.add('lc-racing');
     holdEscape(giveUp);
     return true;
   };

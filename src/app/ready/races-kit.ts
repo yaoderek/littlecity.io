@@ -1,10 +1,10 @@
 // What the races' prepared scenes share (Sea 44): a sloop of hers by the racers' dock, the mist off the Stacks and the water lit.
-import type { SceneKit } from '@/app/ready/scene';
-import { helmAt, layBoatyard, writtenBoats } from '@/app/ready/boatyard-kit';
-import type { Course } from './courses';
-import { COURSES } from './courses';
-import { DOCK } from './dock';
-import { beginHere } from './race';
+import type { SceneKit } from './scene';
+import { helmAt, layBoatyard, writtenBoats } from './boatyard-kit';
+import type { Course } from '@/life/lights/sea/race/courses';
+import { COURSES } from '@/life/lights/sea/race/courses';
+import { DOCK } from '@/life/lights/sea/race/dock';
+import { beginHere } from '@/life/lights/sea/race/race';
 
 export function atRaces(kit: SceneKit, at: { x: number; z: number; heading: number }): SceneKit['look'] | { x: number; z: number; zoom: number; on: 'boat' } {
   const { st, state, look } = kit;
