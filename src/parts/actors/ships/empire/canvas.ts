@@ -22,8 +22,19 @@ export const DYED: readonly ClothLook[] = [
   { cloth: '#a67bb8', emblem: '#fbf1dc', seam: '#7a558c' },
   { cloth: '#55596e', emblem: '#fbf1dc', seam: '#383b4c' },
 ];
-/** By a spawn's `canvas`: 1 the stripes, 2 the ghost's, then the dyes. */
-export const CANVASES: readonly (ClothLook | null)[] = [null, STRIPE_CLOTH, GHOST_CLOTH, ...DYED];
+/** (Neighbours 10) A survivor town's own cloth, in the order of its colours (src/parts/lights/towns.ts `TOWN_COLOURS`): each its colour striped with cream, brighter than its flag: a sail is seen from above and half in shade. */
+export const TOWN_CLOTHS: readonly ClothLook[] = [
+  { cloth: '#3f7fc0', emblem: '#fbf1dc', seam: '#24486c' },
+  { cloth: '#c4452f', emblem: '#f2c04e', seam: '#6c2d24' },
+  { cloth: '#8f5fc0', emblem: '#fbf1dc', seam: '#53386c' },
+  { cloth: '#33a08c', emblem: '#fbf1dc', seam: '#245f55' },
+  { cloth: '#e09a2c', emblem: '#fbf1dc', seam: '#785320' },
+  { cloth: '#4d6fa3', emblem: '#f2c04e', seam: '#2e3c52' },
+];
+/** By a spawn's `canvas`: 1 the stripes, 2 the ghost's, then the dyes, then the towns'. */
+export const CANVASES: readonly (ClothLook | null)[] = [null, STRIPE_CLOTH, GHOST_CLOTH, ...DYED, ...TOWN_CLOTHS];
+/** The canvas of a town, by its seed (as its banner's own colour is picked). */
+export const canvasOfTown = (seed: number): number => 3 + DYED.length + (Math.abs(seed) % TOWN_CLOTHS.length);
 /** The canvas of a dye (0: her own). */
 export const canvasOfDye = (dye: number): number => (dye > 0 ? 2 + dye : 0);
 

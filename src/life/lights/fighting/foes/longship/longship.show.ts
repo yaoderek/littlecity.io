@@ -27,7 +27,7 @@ import { swivelGunMesh } from '@/parts/lights/battle';
 import { BARBARIANS } from '@/parts/people/barbarian';
 import fleet, { FLEET_GUN } from '../../fleet/fleet.rules';
 import lines from './longship.lines';
-import longship, { LONGSHIP, longshipId } from './longship.rules';
+import longship, { LESSON_BAND, LONGSHIP, longshipId } from './longship.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /**
@@ -82,7 +82,8 @@ export default defineSystem<State>({
   create: (ctx) => ({ stage: ctx.stage, ships: new Map(), named: new Set(), back: [], time: 0, m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0) }),
   update(st, dt, signals) {
     const empire = empireOf(st.stage);
-    const bands = empire ? contentOf(empire, longship)?.bands : null;
+    const rules = empire ? contentOf(empire, longship) : null;
+    const bands = rules?.bands ?? null;
     st.time += dt;
     const live = new Set<string>();
     if (empire && bands) {
@@ -119,9 +120,11 @@ export default defineSystem<State>({
           v.z = s.z;
           v.yaw = (s.heading * Math.PI) / 180 + Math.PI;
           // Its hits: the sail torn at the first; lower and listing at the second; broken and going down, sunk.
-          v.hurt = s.sunk ? 3 : s.taken >= 1 ? 1 : 0;
+          // (Home 34: a band of more hits shows them by the same shares.)
+          const worn = s.taken / rules!.hitsOf(band);
+          v.hurt = s.sunk ? 3 : worn > 0.3 ? 1 : 0;
           v.list = i % 2 ? 1 : -1;
-          v.sink = s.sunk ? 0.12 + 0.88 * down : s.taken >= 2 ? 0.16 : 0;
+          v.sink = s.sunk ? 0.12 + 0.88 * down : worn > 0.6 ? 0.16 : 0;
           v.sail = s.sunk ? Math.max(0, v.sail - dt) : Math.min(1, v.sail + dt * 0.5);
           // (Look 02) Its sail fills with the wind on its quarter and its way, breathes, and luffs headed up or stopping.
           const w = signals.wind(s.x, s.z);
@@ -142,7 +145,7 @@ export default defineSystem<State>({
             else f.pose(seat.x, seat.y, seat.z, seat.heading, 'sit', st.time, { seat: 0.12, rigid: true, grow: false, tweak: rowing(d.stroke), gear: false });
           });
           // Its name, once, as a ship of hers or her helm's gun first comes within reach of it.
-          if (!s.sunk && !st.named.has(band)) {
+          if (!s.sunk && !st.named.has(band) && band !== LESSON_BAND) {
             const near = mine.some((m) => Math.hypot(m.x - s.x, m.z - s.z) <= FLEET_GUN.reach + 4) || (helm && g !== null && g.state(id) !== 'far');
             if (near) {
               st.named.add(band);

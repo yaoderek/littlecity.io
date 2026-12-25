@@ -45,7 +45,7 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   greatmarket: { price: 2500, growth: 1.5, chapter: 0 },
   drydock: { price: 6000, growth: 1.5, chapter: 0 },
   seafort: { price: 12000, growth: 1.5, chapter: 0 },
-  // (Sea 43) The Boatyard: offered once her first boat is mended (sea/rules.ts `boatyardOffered`), beside the shipyard and not after it.
+  // (Sea 43) An older town's boathouse. (Home 37) No longer sold: the price is what one taken up was worth.
   boatyard: { price: 250, growth: 1.5, chapter: 0 },
 };
 

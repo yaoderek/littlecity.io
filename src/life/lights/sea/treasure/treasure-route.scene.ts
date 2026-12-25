@@ -5,7 +5,7 @@ import { huntUpTo, onRoute } from './scenes';
 export default defineScene({
   id: 'treasure-route',
   name: 'Following a treasure map',
-  sees: 'Her boat at the helm north of home with the fourth map in hand: the ink line runs ahead of her over the water, round the land, past the World Tree. The same line on the small chart and on the big map, to the red X. M: the map itself.',
+  sees: 'Her boat at the helm north of home with the fourth map in hand: the ink line runs ahead of her over the water, round the land, past the World Tree. The small map in the corner turns with her, her bow always up. M: the same line on the big map, to the red X, and a button that puts it by.',
   from: 'voyage',
   make(kit) {
     const u = huntUpTo(kit, 'parrot', true);

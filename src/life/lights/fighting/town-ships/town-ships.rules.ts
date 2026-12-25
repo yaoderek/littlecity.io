@@ -18,6 +18,7 @@
 // the drawing, not saved.
 
 import { STANDING } from '@/empire/lights/neighbours/tuning';
+import { wrongTown } from '@/empire/lights/neighbours/memory';
 import type { FoeClaim } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import { hullOf } from '@/empire/voyage/sailing';
@@ -114,6 +115,7 @@ export default defineRules<TownShipsBag, TownShips>({
       const was = standingOf(sh.town);
       const wary = was !== null && was >= STANDING.neutral;
       if (was !== null) ctx.addStanding(sh.town, Math.min(TOWN_SHIP.standing, STANDING.neutral - 1 - was));
+      wrongTown(ctx, sh.town, { x: sh.x, z: sh.z, ship: true });
       told.push({ what: 'hit', id, town: sh.town, x: sh.x, z: sh.z, at: s.played, ...(wary ? { wary } : {}) });
       if (n >= TOWN_SHIP.hits) {
         bag.sunk[id] = s.played;

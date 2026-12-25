@@ -20,7 +20,7 @@ import { createAwayTag, createGoldCard, type Card } from './cards';
 import { filmsSeen, playAgain } from '@/life/lights/films/films.show';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
-import { keptSquare, lightsGame, type LightsRefusal } from './gate';
+import { keptSquare, lightsGame, litColumn, type LightsRefusal } from './gate';
 import { createDiscoveryNames, type DiscoveryNames } from './names';
 import { NAME_FOR } from '@/life/lights/discovery.system';
 import { createFindsUi, type FindsSource, type FindsUi } from './finds';
@@ -33,7 +33,9 @@ import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
 import { AXE_CURSOR, createFelling, isAxeCursor, type Picker } from './fell';
-import type { Light } from '@/empire/light';
+import { LIGHTHOUSE_REACH, SMALL_REACH, type Light } from '@/empire/light';
+import { setClaimLook } from '@/render/claim';
+import { KINDS, type Kind } from '@/core/kinds';
 import type { FireEmpire } from '@/life/lights/shore/fire';
 import { chapterPlayable, goldText, POWER_OF_TOOL } from './words';
 import { aboardOn } from '@/life/lights/settlers.system';
@@ -41,6 +43,7 @@ import { mendQuote } from '@/life/lights/raid/defence.system';
 import { createTownsUi, metTownNear, type TownsSource, type TownsUi } from './towns';
 import { createRaidUi, type RaidUi } from './raid';
 import { createRaidToolsUi, type RaidToolsUi } from './raid-tools';
+import { createFleetLessonUi, type FleetLessonUi } from './fleet-lesson';
 import toolLines from '@/life/lights/fighting/tools/tools.lines';
 import { createRaidMark, type RaidMark } from './raid-mark';
 import { createFightMark, type FightMark } from './fight-mark';
@@ -86,6 +89,8 @@ import { createRouteAlert, type RouteAlert } from './works/route-alert';
 import { createTellsUi, type TellsUi } from './works/tells-ui';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
+import { neighboursOf } from '@/empire/lights/neighbours/rules';
+import moodLines from '@/life/lights/towns/mood/mood.lines';
 import { createUnlockNotes, type UnlockNotes } from '../unlock';
 import { celebrate } from '@/life/feedback/celebrate';
 import { FEEDBACK } from '@/style/animation';
@@ -105,7 +110,7 @@ const TOWN_TAP = 8;
 import type { Ray as ViewRay } from '@/render/api';
 import { CELL_H, columnIndex, inColumnBounds, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import { pickCell } from '../pick';
-import { boatyardsToBuild, onGround, ontoYard } from './onto-yard';
+import { yardsToBuild, onGround, ontoYard } from './onto-yard';
 import { CLICKS_TOWN } from './guide/half-hour';
 import type { Edit } from '@/core/world';
 
@@ -170,6 +175,8 @@ const ALMANAC_AWAY = 1.35;
 const ALMANAC_BACK = 1.55;
 
 export interface LightsUi {
+  /** (Home 36) The square the piece in hand is held over (null: none), and whether it lies in the dark. */
+  claiming?(p: { cell: CellKey; dark: boolean; item: ItemId } | null): void;
   readonly count: Count;
   readonly tray: LightsTray;
   readonly gold: Card;
@@ -223,7 +230,9 @@ export interface LightsUi {
   pieceHeld?(): boolean;
   /** (Home 30) The guide's step its note asks for now, or null. */
   calls?(): string | null;
-  /** (Sea 28) The shipyard card's "Show me": the guide's note and hand on the yard's next part, the view brought to it. */
+  /** (Home 34) Her new ship waits to be added to her fleet: no other line about her. */
+  joining?(): boolean;
+  /** (Sea 28) The shipyard card's "Show me": the guide's note and hand on the Dock gone from its slip, the view brought to it. */
   showYard?(): boolean;
   /** (Home 18) The ship's card on its Trade tab (the shell's: the card is made there). */
   openTrade?: (ship: number) => boolean;
@@ -542,6 +551,8 @@ export function createLightsUi(o: {
     const go = view && id.startsWith(REALM_ID) ? realmStep(empire(), view.stage) : null;
     // (Fighting 37) The lasting answer to a raid: a Cannon in her hand.
     if (id === 'show-guard-harbour' && tray) return tray.select('cannon'), true;
+    // (Home 34) The small fight that teaches her fleet begins.
+    if (id === 'show-fleet-lesson') return fleetLesson?.begin() ?? false;
     if (!view || go?.id !== id) return false;
     if (go.act === 'charter') {
       const c = standardAt(view.stage, go.town!);
@@ -558,9 +569,9 @@ export function createLightsUi(o: {
     if (ship) glide(ship.x, ship.z, 2.8);
     return api.openTrade?.(go.ship!) ?? false;
   };
-  /** (Home 33) The next ship's line tapped: the view goes to her biggest shipyard, its card opens. */
+  /** (Home 33) The next ship's line tapped: the view goes to her shipyard, its card opens. */
   const nextGo = (id: string): boolean => {
-    const y = id.startsWith(NEXT_ID) ? [...empire().yards()].sort((a, b) => (b.tier ?? 0) - (a.tier ?? 0))[0] : undefined;
+    const y = id.startsWith(NEXT_ID) ? (empire().yards().find((x) => x.slip > 0) ?? empire().yards()[0]) : undefined;
     if (!y) return false;
     glide(keyX(y.at) + 0.5, keyZ(y.at) + 0.5, 2.8);
     return api.openYard?.(y.key) ?? false;
@@ -568,7 +579,7 @@ export function createLightsUi(o: {
   // (Slice 04b) The Missions, on the right from the first roof: the guide's To do.
   const logbook: Logbook = createLogbook(empire, {
     todo: () => guide?.todo() ?? [],
-    show: (steps, id) => realmGo(id) || nextGo(id) || (guide?.show(steps, id) ?? false),
+    show: (steps, id) => (id === 'almanac' ? openAlmanac() : realmGo(id) || nextGo(id)) || (guide?.show(steps, id) ?? false),
     done: (id) => guide?.isDone(id) ?? false,
     finished: () => view && momentOf(view.stage, 'mission'),
     shown: () => empire().chapter > 1 || empire().homes > 0,
@@ -576,6 +587,12 @@ export function createLightsUi(o: {
   });
   const phone: Phone = createPhone({ logbook });
   /** The Missions looked at: the card comes in afresh; on a phone its sheet comes up. */
+  /** (Home 36) The Almanac's line in the Missions: her click opens it, at the side. */
+  const openAlmanac = (): boolean => {
+    if (phone.on) phone.close();
+    almanac.open();
+    return true;
+  };
   const openLog = (): void => {
     if (phone.on) only(almanac);
     if (phone.on) phone.openMissions();
@@ -622,7 +639,21 @@ export function createLightsUi(o: {
         screen: (p) => view.worldToScreen(p),
         ...(view.screenToRay ? { ray: (x: number, y: number) => view.screenToRay!(x, y) } : {}),
         show: (kinds, say) => newBlocks.show(kinds, say),
-        flying: () => newBlocks.flying().length > 0,
+        telling: () => newBlocks.telling(),
+        look: (x, z) => {
+          const cam = guideCamera?.pose();
+          if (cam) guideCamera!.turn({ yaw: cam.yaw, pitch: cam.pitch, target: [x, 1, z] });
+        },
+      })
+    : null;
+  // (Home 34) Her first ship in the water, and the small fight that teaches her fleet.
+  const fleetLesson: FleetLessonUi | null = view
+    ? createFleetLessonUi({
+        empire,
+        stage: view.stage,
+        root: () => root,
+        screen: (p) => seenOnScreen(view as never, p),
+        look: (x, z) => glide(x, z, 3),
       })
     : null;
   // (In a corner card of its own, as the left corner's buttons stand: the same card, the same round button.)
@@ -673,6 +704,27 @@ export function createLightsUi(o: {
   };
   /** (Home 30) What the guide wanted when it was last looked at. */
   let calledFor: string | null = null;
+  /** (Home 36) Where the piece in hand is held, and the light's border and a building's reach shown for it (src/render/claim.ts). */
+  let held: { cell: CellKey; dark: boolean; item: ItemId } | null = null;
+  let nearFor = '', nearDark = false;
+  /** The dark begins within three columns of this square. */
+  const byTheDark = (c: CellKey): boolean => {
+    const k = `${c}|${o.game.world.blocks.size}`;
+    if (k === nearFor) return nearDark;
+    nearFor = k;
+    const h = o.game.shape.terrain.height;
+    const lit = (x: number, z: number): boolean => !inColumnBounds(x, z) || h[columnIndex(x, z)] === 0 || litColumn(o.game, x, z, h[columnIndex(x, z)]!);
+    return (nearDark = [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]].some(([dx, dz]) => !lit(keyX(c) + dx!, keyZ(c) + dz!)));
+  };
+  const showClaim = (map: boolean): void => {
+    const p = map || !pieceHeld() ? null : held;
+    const kind = p && p.item in KINDS ? KINDS[p.item as Kind] : null;
+    setClaimLook({
+      edge: map ? 0 : p?.dark || guide?.asking() === 'claim' ? 1 : p && byTheDark(p.cell) ? 0.6 : 0,
+      // (A column's own middle, and half of it more: the light is counted from middle to middle.)
+      reach: p && !p.dark && kind?.building ? { x: keyX(p.cell) + 0.5, z: keyZ(p.cell) + 0.5, r: (p.item === 'lighthouse' ? LIGHTHOUSE_REACH : SMALL_REACH) + 0.4 } : null,
+    });
+  };
   /** (Slice 04f) A piece (or a tool) is in hand: a click places it, it never opens a building's card. Auto is "nothing". */
   const pieceHeld = (): boolean => !!tray && !tray.state.idle && tray.state.item !== 'auto';
   /** (Home 17) The axe is on: nothing in hand (or Auto), the town in view (not the map), no town's card open. */
@@ -922,7 +974,12 @@ export function createLightsUi(o: {
       const states = empire().towns();
       // (World 16) Every town goes to the map with whether it is met: the map marks one only once met or its island
       // explored (src/render/mapmarks.ts `marksOfMask`). Smoke told of over the mist is no finding of it.
-      const list = (o.host.towns?.list ?? []).map((tw) => ({ id: tw.id, x: tw.x, z: tw.z, name: tw.name, met: !!states.find((s) => s.id === tw.id)?.met }));
+      // (Neighbours 10) One she has fired on says so by its name.
+      const cross = (tw: { id: string; name: string }): string => {
+        const g = neighboursOf(empire()).grudge(tw.id);
+        return g ? moodLines.line(`mood.${g}`, { town: tw.name }) : tw.name;
+      };
+      const list = (o.host.towns?.list ?? []).map((tw) => ({ id: tw.id, x: tw.x, z: tw.z, name: cross(tw), met: !!states.find((s) => s.id === tw.id)?.met }));
       return { towns: list, raid: attack?.thief() ?? raid?.from() ?? null };
     },
     hover(x, y, pick) {
@@ -1003,6 +1060,7 @@ export function createLightsUi(o: {
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (raidTools) r.append(raidTools.el);
+      if (fleetLesson) r.append(fleetLesson.el);
       if (raidMark) r.append(raidMark.el);
       if (fightMark) r.append(fightMark.el);
       if (towns) r.append(towns.el);
@@ -1113,10 +1171,12 @@ export function createLightsUi(o: {
         const cell = onGround(item, x, z, terrain.height[columnIndex(x, z)]!);
         return cell !== null && o.game.can({ type: 'placeBlock', cell, kind: item, color: 'auto', from: null }).ok ? cell : null;
       };
-      return ontoYard([...empire().yards(), ...boatyardsToBuild(empire().boatyards?.() ?? [])], item, r.origin, r.dir, pickCell(r, o.game.world, terrain)?.target ?? NO_CELL, lay);
+      return ontoYard(yardsToBuild(empire().yards()), item, r.origin, r.dir, pickCell(r, o.game.world, terrain)?.target ?? NO_CELL, lay);
     },
     pieceHeld,
+    claiming: (p) => void (held = p),
     calls: () => guide?.calling() ?? null,
+    joining: () => fleetLesson?.joining ?? false,
     showYard() {
       return guide?.showYard() ?? false;
     },
@@ -1214,6 +1274,7 @@ export function createLightsUi(o: {
       pencil?.frame(map);
       firelight?.frame(map);
       guide?.frame(map);
+      showClaim(map);
       phone.frame(map);
       // (Home 30) As the note comes to ask for a click on something of the town's (a tree, her boat, the yard), the piece just
       // laid goes back on the bar: with it in hand the click was one more House or Dock laid there.
@@ -1244,6 +1305,7 @@ export function createLightsUi(o: {
       count.el.classList.toggle('lc-lights-carded', gold.isOpen);
       finds?.frame(map);
       raidTools?.frame(map);
+      fleetLesson?.frame(map);
       raidFrame(map);
       fightFrame(map);
       if (lightsTray.specialsChanged()) {
@@ -1274,8 +1336,6 @@ export function createLightsUi(o: {
             if (r.width > 0 && r.left < sr.right && r.right > sr.left && r.top < sr.bottom && r.bottom > sr.top) over = true;
           }
         side.classList.toggle('lc-lights-side-away', over);
-        // (Slice 04b) The Almanac's button breathes while the guide asks her to look in it (its hint tucked or not).
-        almanac.call(!almanac.isOpen && (guide?.calling() === 'almanac' || guide?.calling() === 'more'));
       }
     },
     get quietHand() {
@@ -1285,6 +1345,7 @@ export function createLightsUi(o: {
     },
     debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : almanac.isOpen ? 'almanac' : null, fire: o.host.guide?.fire ?? null }),
     dispose() {
+      setClaimLook({ edge: 0, reach: null });
       for (const off of offs) off();
       flyTargets(null, null);
       names?.dispose();
@@ -1292,6 +1353,7 @@ export function createLightsUi(o: {
       towns?.dispose();
       raid?.dispose();
       raidTools?.dispose();
+      fleetLesson?.dispose();
       mend?.el.remove();
       works?.dispose();
       market?.dispose();

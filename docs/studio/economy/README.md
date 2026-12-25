@@ -20,3 +20,16 @@ the last voyage                luck: 1 in 10 by 7.5 h, half by 8.4 h, 9 in 10 by
 ```
 Not in it: the first minutes ashore, how well a player fights, time away, one-off prizes from wonders. It is a model, not a playtest.
 Home 31 and 32, Fighting 32 and Sea 44 change no prices; Home 33 builds it.
+
+## Unlock once, then build (Home 37)
+The first ship of a stage costs what the model says, about three quarters to unlock and a quarter to build; every further one only the build. `model.py` prints the same as before: a stage's sum did not change.
+
+| Ship | Unlock, gold | Build, gold | Build, Blocks | Stage |
+|---|---|---|---|---|
+| Skiff | - | 150 | 5 | |
+| Cog | - | 600 | 25 | 600 |
+| Frigate | 2,900 | 1,000 | 85 | 3,900 + a second cog 600 = 4,500 / 110 |
+| Galleon | 14,250 | 4,750 | 315 | 19,000 + a second frigate 1,000 = 20,000 / 400 |
+| Ironclad | 60,000 | 20,000 | 1,200 | 80,000 / 1,200 |
+
+The galleon was 16,100 while a second frigate cost its whole 3,900; now that costs 1,000, so the galleon took up the difference. The light boats stand between them, from the fishing smack (300 + 100) to the submersible (30,000 + 10,000).

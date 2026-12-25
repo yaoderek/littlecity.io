@@ -1,6 +1,6 @@
 // The bread chain's field (./bread.rules.ts): four Garden squares of hers for one Block, asked of `allows` and charged
 // as the rules see them; taken up, given back; never the world's own gardens.
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test } from 'vitest';
 import { key, setMapSize } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import { Stage } from '@/app/lights-ready';
@@ -40,39 +40,28 @@ function lay(st: Stage, cols: readonly (readonly [number, number])[]): number {
 const FOUR = [[0, 0], [1, 0], [0, 1], [1, 1]] as const;
 const four = (x: number, z: number): [number, number][] => FOUR.map(([dx, dz]) => [x + dx, z + dz]);
 
-describe('the field: four Garden squares for one Block', () => {
-  test('with no Blocks left, no new patch is laid', () => {
-    const { st, x, z } = landing();
-    st.grant({ setBlocks: 0 });
-    st.tick(0.1);
-    expect(st.e.blocks).toBe(0);
-    const a = st.e.allows([{ type: 'placeFloor', cell: key(x, st.b.floorLevel(x, z), z), floor: 'garden' }]);
-    expect(a.ok).toBe(false);
-  });
-
-  test('taken up, its Block comes back; the world’s own gardens never cost', () => {
-    const { st, x, z } = landing();
-    const b0 = st.e.blocks;
-    lay(st, four(x, z));
-    expect(st.e.blocks).toBe(b0 - 1);
-    for (const [cx, cz] of four(x, z)) st.b.eraseFloor(cx, cz);
-    st.look();
-    st.tick(0.5);
-    expect(contentOf(st.e, rules)!.squares()).toBe(0);
-    expect(st.e.blocks).toBe(b0);
-    // Laid by the world (a scene's, the towns in the mist): not hers.
-    st.b.garden(x, z, x + 1, z + 1);
-    st.look();
-    st.tick(0.5);
-    expect(st.e.blocks).toBe(b0);
-  });
-
-  test('saved and loaded: her squares and their charge are kept; a broken bag never throws', () => {
-    const { st, x, z } = landing();
-    lay(st, four(x, z));
-    const snap = JSON.parse(JSON.stringify(st.e.snapshot())) as { content: Record<string, unknown> };
-    expect(snap.content.bread).toEqual({ mine: expect.any(Array), charged: 1 });
-    expect(rules.read({ mine: 'x', charged: -3 })).toEqual({ mine: [], charged: 0 });
-    expect(rules.read(undefined)).toEqual({ mine: [], charged: 0 });
-  });
+test('four Garden squares for one Block: taken up it comes back, kept in the save; with no Blocks left none is laid', () => {
+  const { st, x, z } = landing();
+  const b0 = st.e.blocks;
+  lay(st, four(x, z));
+  expect(st.e.blocks).toBe(b0 - 1);
+  // Saved: her squares and their charge; a broken bag never throws.
+  const snap = JSON.parse(JSON.stringify(st.e.snapshot())) as { content: Record<string, unknown> };
+  expect(snap.content.bread).toEqual({ mine: expect.any(Array), charged: 1 });
+  expect(rules.read({ mine: 'x', charged: -3 })).toEqual({ mine: [], charged: 0 });
+  expect(rules.read(undefined)).toEqual({ mine: [], charged: 0 });
+  for (const [cx, cz] of four(x, z)) st.b.eraseFloor(cx, cz);
+  st.look();
+  st.tick(0.5);
+  expect(contentOf(st.e, rules)!.squares()).toBe(0);
+  expect(st.e.blocks).toBe(b0);
+  st.grant({ setBlocks: 0 });
+  st.tick(0.1);
+  expect(st.e.blocks).toBe(0);
+  expect(st.e.allows([{ type: 'placeFloor', cell: key(x, st.b.floorLevel(x, z), z), floor: 'garden' }]).ok).toBe(false);
+  // Laid by the world (a scene's, the towns in the mist): not hers, never charged.
+  st.b.garden(x, z, x + 1, z + 1);
+  st.look();
+  st.tick(0.5);
+  expect(st.e.blocks).toBe(0);
 });

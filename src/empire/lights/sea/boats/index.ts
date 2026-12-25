@@ -1,4 +1,4 @@
-// The Boatyard's boats together, and one column of their table for the ships' own tables (Sea 43). Owner: Sea. Pure.
+// The light boats together, and one column of their table for the ships' own tables (Sea 43). Owner: Sea. Pure.
 import { catamaran } from './catamaran';
 import type { BoatDef, BoatKind } from './define';
 import { explorer } from './explorer';
@@ -13,7 +13,6 @@ import { whaler } from './whaler';
 
 export type { BoatDef, BoatKind } from './define';
 
-/** In the order her Boatyard comes to build them. */
 export const BOATS: Readonly<Record<BoatKind, BoatDef>> = { sloop, smack, catamaran, whaler, explorer, steamer, towboat, salvager, fireship, submersible };
 export const BOAT_KINDS = Object.keys(BOATS) as readonly BoatKind[];
 

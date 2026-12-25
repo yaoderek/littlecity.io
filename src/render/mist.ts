@@ -534,7 +534,11 @@ export const WONDER_BOXES: readonly (readonly [number, number, number, number])[
 /** `close`: under whole cloud a wonder is its silhouette, its own colours and lines coming through from `close` + 30
  * columns in to `close` (composite.ts). */
 export const WONDER_SIGHT = { reach: 300, fade: 25, near: 0.72, far: 0.5, close: 35 } as const;
-export const SPREAD_SMALL = 0.5;
+/** (Lighthouses 11) The Great Lighthouse is seen from twice as far as any other: its box, and that reach (columns). */
+const GREAT_BOX = slotBox(SLOTS.find((s) => s.id === 'great-lighthouse')!);
+const GREAT_REACH = 620;
+/** (Home 36: half a second was over before she had looked: a house's light rolls out over new ground to be watched.) */
+export const SPREAD_SMALL = 1.7;
 /**
  * (Lighthouses 10) What else stands over the mist as a wonder does: the dark lighthouses she is to light, each a small
  * box round its foot (src/life/lights/lighthouses/towers.show.ts says which). The view reads them each frame.
@@ -554,7 +558,7 @@ export function wondersNear(x: number, z: number, out: readonly { set(x: number,
   let n = 0;
   for (const boxes of [WONDER_BOXES, TOWER_BOXES])
     for (const [x0, z0, x1, z1] of boxes)
-      if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < WONDER_SIGHT.reach) out[n++]!.set(x0, z0, x1, z1);
+      if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < (x0 === GREAT_BOX[0] && z0 === GREAT_BOX[1] ? GREAT_REACH : WONDER_SIGHT.reach)) out[n++]!.set(x0, z0, x1, z1);
   return n;
 }
 
@@ -662,6 +666,7 @@ uniform vec4 uCloudRim;
 uniform vec4 uSeaLights[${SEA_LIGHTS}];
 uniform vec2 uSeaHeavy;
 uniform float uSeaLamp;
+uniform vec4 uMistStorm;     // (Slice 08) a storm over her: its water's colour, and how far it has come (render/gloom.ts)
 // Columns from the border of the clear land at the last point mistAt read (negative inside, the drift in it).
 float gMistEdge;
 float mistH(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 19.19); return fract(p.x * p.y); }
@@ -775,8 +780,10 @@ float mistWonder(vec3 wp, vec2 eye, float fogY){
     if (wp.x >= b.x && wp.z >= b.y && wp.x < b.z && wp.z < b.w) inside = 1.0;
   }
   float d = length(wp.xz - eye);
+  bool great = wp.x >= ${GREAT_BOX[0].toFixed(1)} && wp.z >= ${GREAT_BOX[1].toFixed(1)} && wp.x < ${GREAT_BOX[2].toFixed(1)} && wp.z < ${GREAT_BOX[3].toFixed(1)};
+  float reach = great ? ${GREAT_REACH.toFixed(1)} : ${WONDER_SIGHT.reach.toFixed(1)};
   return inside * mix(${WONDER_SIGHT.near.toFixed(2)}, ${WONDER_SIGHT.far.toFixed(2)}, smoothstep(40.0, ${WONDER_SIGHT.reach.toFixed(1)}, d))
-    * (1.0 - smoothstep(${(WONDER_SIGHT.reach - WONDER_SIGHT.fade).toFixed(1)}, ${WONDER_SIGHT.reach.toFixed(1)}, d));
+    * (1.0 - smoothstep(reach - ${WONDER_SIGHT.fade.toFixed(1)}, reach, d));
 }
 // (Platform 33) How far a point is from the nearest ship's clearing (columns; negative inside it, before its billows).
 float mistLampAway(vec2 xz){
@@ -898,6 +905,12 @@ vec3 mistTone(float mott){
   c = mix(c, mix(lane, fair, gSeaFair), 0.94 * smoothstep(0.0, 1.5, gSeaEdge) * smoothstep(0.3, 0.9, gSeaSeen) * (1.0 - gSeaPool));
   // Her lamp: warm gold on the water and on the mist round her.
   c = mix(c, vec3(1.0, 0.84, 0.56) * mix(hour, 1.0, 0.6), gSeaPool * 0.7);
+  // (Slice 08) Under a storm none of that is warm or plum: slate cloud, and over explored water the slate sea's own tone.
+  if (uMistStorm.w > 0.0) {
+    float onSea = smoothstep(0.0, 1.5, gSeaEdge) * smoothstep(0.3, 0.9, gSeaSeen);
+    vec3 slate = mix(mix(uCloudShade, uCloudLit, lift), uMistStorm.rgb * (1.0 + 0.12 * sw), max(onSea, gSeaPool));
+    c = mix(c, slate, uMistStorm.w);
+  }
   return c + gMistGlint * 0.06;
 }
 // Sea 03e. The whole bank's tone at another point than the one mistAt read (the bank behind a hill that stands

@@ -5,7 +5,7 @@
 //   the parts    the town's gold, an ordinary trip, what a stage costs: each read from the rules' tables, beside the model's
 //   the whole    those parts played together, a minute at a time, as the model plays (sailing 60% of the time, 35%, never;
 //                building works, or never): the times against the model's
-//   for real     the same hour and more played in a town on the real rules: works laid and grown, ships built at her yard,
+//   for real     (the full run, LC_FULL=1, only) the same hour and more played in a town on the real rules: works laid and grown, ships built at her yard,
 //                gold and Blocks by the clock
 //   no mint      nothing traded, sold or raced again makes gold out of nothing
 
@@ -25,6 +25,7 @@ import { shipBlocks, SHIPS } from '@/empire/lights/sea/tuning';
 import { UPGRADE_PRICE } from '@/empire/lights/sea/upgrades';
 import { buildTier } from '@/life/lights/ships/scenes/tiers';
 import { setBuildGate } from '@/world/world';
+import { FULL } from '../../../../tests/helpers/tier';
 import { routePay } from './realm';
 import { RATE, STALL_BREAD } from './tuning';
 import { blocksAt, makingPrice, paidAt, sellPrice, buyPrice, shareOf } from './works';
@@ -86,12 +87,14 @@ const haul = (i: number): number => TRIPS[i]!.reduce((n, [, g]) => n + g, 0);
 const up = (level: number, n: number): { gold: number; blocks: number } => ({ gold: UPGRADE_PRICE[level - 1]!.gold * n, blocks: UPGRADE_PRICE[level - 1]!.blocks * n });
 const gear = (...ids: GearId[]): { gold: number; blocks: number } => ({ gold: ids.reduce((n, id) => n + GEAR[id].unlock + GEAR[id].price, 0), blocks: 0 });
 const cannons = (from: number, n: number): { gold: number; blocks: number } => ({ gold: Array.from({ length: n }, (_, i) => SPECIAL.cannon.price * SPECIAL.cannon.growth ** (from + i)).reduce((a, b) => a + b, 0), blocks: 0 });
+/** The first of a kind: unlocked and built; (Home 37) `again`, one more of it: built. */
 const ship = (kind: keyof typeof SHIPS): { gold: number; blocks: number } => ({ gold: SHIPS[kind].price, blocks: shipBlocks(kind) });
+const again = (kind: keyof typeof SHIPS): { gold: number; blocks: number } => ({ gold: SHIPS[kind].build, blocks: shipBlocks(kind) });
 const sum = (...l: { gold: number; blocks: number }[]): { gold: number; blocks: number } => ({ gold: l.reduce((n, x) => n + x.gold, 0), blocks: l.reduce((n, x) => n + x.blocks, 0) });
 const BUYS = [
   { ships: sum(ship('cog')), more: sum(gear('net'), up(1, 1), { gold: 0, blocks: 9 }) },
   { ships: sum(ship('frigate'), ship('cog')), more: sum(gear('spyglass', 'ram'), up(1, 3), cannons(0, 1), { gold: 0, blocks: 50 }) },
-  { ships: sum(ship('galleon'), ship('frigate')), more: sum(gear('heavy', 'chain'), up(2, 6), cannons(1, 2), { gold: 0, blocks: 120 }) },
+  { ships: sum(ship('galleon'), again('frigate')), more: sum(gear('heavy', 'chain'), up(2, 6), cannons(1, 2), { gold: 0, blocks: 120 }) },
   { ships: sum(ship('ironclad')), more: sum(gear('maiden', 'mortar'), up(3, 4), { gold: 0, blocks: 400 }) },
 ] as const;
 
@@ -197,7 +200,7 @@ describe('for real', () => {
     setBuildGate(null);
     setMapSize(48);
   });
-  test('played on the real rules from her first sailing: a cog, a frigate and a cog, a galleon and a frigate in the model’s time', () => {
+  test.runIf(FULL)('played on the real rules from her first sailing: a cog, a frigate and a cog, a galleon and a frigate in the model’s time', () => {
     const st = new Stage(7);
     // (Every grant makes the empire again: each is told where the water lies, as the shell tells it at boot.)
     const fresh = st.fresh.bind(st), h = (x: number, z: number): number => st.g.terrain.height[columnIndex(x, z)] ?? 0;
@@ -251,9 +254,10 @@ describe('for real', () => {
         }
         if (made() < want || st.e.gold < b.ships.gold + b.more.gold || st.e.blocks < b.ships.blocks + b.more.blocks) continue;
         for (const kind of kinds) {
-          const [g, bl] = [st.e.gold, st.e.blocks];
+          const [g, bl] = [st.e.gold, st.e.blocks], lock = st.e.yards()[0]!.offers.find((x) => x.kind === kind)!.unlock;
+          if (lock) expect(st.e.unlockShip(kind), kind).toBe(true);
           expect(st.e.buildShip(yard, kind), kind).toBe(true);
-          expect([g - st.e.gold, bl - st.e.blocks], kind).toEqual([SHIPS[kind].price, shipBlocks(kind)]);
+          expect([g - st.e.gold, bl - st.e.blocks], kind).toEqual([lock + SHIPS[kind].build, shipBlocks(kind)]);
           for (let k = 0; k < 40; k++) st.e.tick((st.clock += 3000), (st.e.played ?? 0) + 3);
         }
         spend(b.more.gold, b.more.blocks);

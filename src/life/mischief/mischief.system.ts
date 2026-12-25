@@ -430,7 +430,7 @@ function stepSoon(st: State, dt: number): void {
     for (;;) {
       if (performance.now() >= till) {
         // (One that has waited long enough is finished whatever the frame has spent, but only one a frame.)
-        if (p.age <= SOON_MOST || (forced !== null && forced !== id)) break;
+        if (p.age <= SOON_MOST * (st.d.unhurried ? 3 : 1) || (forced !== null && forced !== id)) break;
         forced = id;
       }
       const n = p.steps.next();

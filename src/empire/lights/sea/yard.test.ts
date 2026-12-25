@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { type CellKey, key } from '@/core/grid';
 import type { Block } from '@/core/world';
 import { findPieceYards, growOf, onPieceSlip, slipOf, TOP_TIER } from './yard';
-import { YARD_KINDS, SHIPS } from './tuning';
 
 /** A shore: land where z < 10, water from z = 10 (turned a quarter for `turn`). */
 type Turn = (x: number, z: number) => [number, number];
@@ -145,11 +144,6 @@ describe('(Sea 24) the small first yard, grown tier by tier', () => {
       // (Its key never moves as it grows: the ships saved with it keep their yard.)
       expect(keys.size).toBe(1);
     });
-
-  it('each tier builds a bigger ship: the skiff, the cog, the pathfinder, the frigate, the galleon', () => {
-    const first = (tier: number) => YARD_KINDS.filter((k) => SHIPS[k].slip === tier);
-    expect([1, 2, 3, 4, 5].map(first)).toEqual([['skiff'], ['cog'], ['pathfinder'], ['frigate'], ['galleon']]);
-  });
 
   it('a short slip with a dock beside it (her pier, a quay) is no slip; a quay alone is no yard', () => {
     const byPier = world(turns.north!, (b) => {

@@ -1,26 +1,25 @@
-// What the treasure maps gave her, asked by the ships' drawings (Sea 42): the ship she steers wears it. Owner: Sea.
+// What the treasure maps gave her, asked by the ships' drawings (Sea 42). Owner: Sea. (Sea 45) It is the item of the ship's one slot:
+// each of her ships wears its own (src/empire/lights/sea/items).
 
+import { TREASURE_ITEMS } from '@/empire/lights/sea/items/treasures';
 import { contentOf } from '@/empire/lights/shared/content';
-import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
 import type { LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
+import gifts from '@/life/lights/fighting/wonder-gifts/wonder-gifts.rules';
 import { canvasOfDye } from '@/parts/actors/ships/empire/canvas';
-import { seaOf } from '../show';
 import shop from '../shop/shop.rules';
 import { huntOf } from './hunt';
 import type { Keepsake } from './maps';
-import treasure from './treasure.rules';
 
 const NONE: readonly Keepsake[] = [];
-const steered = (stage: LifeStage, ship: 'first' | number): boolean => craftUpKey(seaOf(stage)?.voyage.craft) === shipKey(ship);
+/** (One list a thing: asked every frame.) */
+const ONE = Object.fromEntries(Object.keys(TREASURE_ITEMS).map((k) => [k, [k as Keepsake]])) as unknown as Record<string, readonly Keepsake[]>;
 
-/** The things this ship of hers wears (the ones put away left out); none but on the ship she steers. */
+/** The treasure this ship of hers wears (none, or one). */
 export function wornBy(stage: LifeStage, e: object, ship: 'first' | number): readonly Keepsake[] {
-  const t = contentOf(e, treasure);
-  if (!t || t.dug.length === 0 || !steered(stage, ship)) return NONE;
-  // (Held up over its chest, it is not on her yet.)
-  const held = huntOf(stage).held;
-  return held ? t.worn().filter((k) => k !== held) : t.worn();
+  const id = contentOf(e, gifts)?.worn(ship);
+  // (On its way to her from over its chest, it is not on her yet.)
+  return id && huntOf(stage).held !== id ? (ONE[id] ?? NONE) : NONE;
 }
 
 /** The canvas this ship of hers is under: 0 her own, 1 the stripes, 2 the ghost's, then (Sea 43) the Shop's dyes (src/parts/actors/ships/empire/canvas.ts). */

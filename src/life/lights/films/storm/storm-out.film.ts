@@ -4,7 +4,6 @@
 //   2.5 to 5.2 s  from astern, past her crew: the light coming back over open water, and they wave it goodbye
 
 import { headingOf } from '@/empire/voyage/sailing';
-import { clamp01 } from '@/life/motion/ease';
 import type { PoseName } from '@/parts/people/pose';
 import { stagedStorm, roughSeaOf } from '../../sea/hostile/rough-sea/acting';
 import roughLines from '../../sea/hostile/rough-sea/rough-sea.lines';
@@ -14,7 +13,7 @@ import { calm } from '../calm';
 import { defineFilm, type FilmKit, type Place } from '../film';
 import { Crew, herFrame, herShape } from '../her';
 import { pointOf, type Shot } from '../shots';
-import { FilmStorm, out } from './sea';
+import { FilmStorm } from './sea';
 
 const CUT = { ahead: 2.5, end: 5.2 } as const;
 
@@ -80,8 +79,6 @@ export default defineFilm({
         const to = at(0, t < CUT.ahead + 0.5 ? 20 : -20);
         crew.step(herFrame(stage, voyage), t < CUT.ahead ? SPENT : GLAD, to.x, to.z, dt);
       },
-      // The light comes back.
-      shade: (t) => out(0.3 * clamp01((t + 1) / 1) * (1 - clamp01((t - 0.9) / 3)), storm?.flash() ?? 0),
       leave: () => crew.leave(),
       after: () => !crew.gone,
       close() {

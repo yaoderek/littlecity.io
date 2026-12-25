@@ -67,7 +67,6 @@
 // play), and only in a prepared scene's save `prep`. The fight itself is not saved: closing the game, it is gone.
 
 import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
-import { ofGifts } from '@/empire/lights/sea/gifts';
 import { rand } from '@/core/rand';
 import { craftKey, goneOf, leadOf, shipsSeen, type FoeCraft, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
@@ -83,6 +82,7 @@ import { claimDangers, type Danger } from '../mate/danger';
 import { fleetStrength, restFor, safeWater, shipsOwned, type Wild } from './fair';
 import { spearsOn, takeSpear } from '@/empire/lights/sea/gear';
 import { keyX, keyZ } from '@/core/grid';
+import { unarmed } from '../../sea/rescue/early';
 import { seaWildAt } from '../../sea/hostile/rough-sea/rough-sea.rules';
 
 export const KRAKEN = {
@@ -237,7 +237,7 @@ export const KRAKEN = {
   /** (Fighting 23) The spear: seconds in the air (and a little more for each column), the kraken's end sooner by this share. */
   spear: { fly: 0.6, per: 0.045, end: 0.45 },
   /** (Its size against the ship she sails: a galleon's kraken is bigger all over, its ring, its arms, its head, its reach.) */
-  size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45, ironclad: 1.55, ...ofGifts(() => 1.35), explorer: 1.1, steamer: 1.2, salvager: 1.1 } as Record<string, number>,
+  size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45, ironclad: 1.55, explorer: 1.1, steamer: 1.2, salvager: 1.1 } as Record<string, number>,
 } as const;
 
 /** (Slice 06) Seconds a prepared kraken at its last hit has left. */
@@ -538,6 +538,7 @@ export default defineRules<KrakenBag, Kraken>({
     /** (Fighting 23) Home waters for her as she is told (./fair.ts): her home harbour, her shipyards' water. */
     const safe = (x: number, z: number, her: Readonly<Her> | null = herNow): boolean => {
       if (!her) return false;
+      if (unarmed(ctx)) return true;
       yards.length = 0;
       for (const y of [...ctx.yardList, ...ctx.boatyards]) yards.push({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 });
       return safeWater(x, z, her.home, her.bay, yards);

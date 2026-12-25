@@ -1,7 +1,8 @@
 // One blast as it is seen (Slice 02): where a cannonball came down on blocks (its fall has the height it came
 // down at, `y`: ./arc.ts says where), the Free game's mischief blast goes off there, power SHOT.power. The blast
 // is the mischief engine's own: the blocks crack, break and fall as rubble, the chunks fly, the dust and smoke
-// rise and the bang is heard (src/life/mischief, not changed). A ball that meets no block keeps its splash.
+// rise and the bang is heard (src/life/mischief, not changed). A ball that meets no block keeps its splash, and one
+// that comes down on a lighthouse breaks nothing (`stone`: Lighthouses 11).
 //
 // Every gun that fires balls through rules is watched here: her own (../../sea/acts/gun.rules.ts) and a wonder's
 // guns of blocks (../wonder-guns: a strike on a gun is a blast on its tower, and its balls a blast where they fall
@@ -58,7 +59,7 @@ export default defineSystem<State>({
     const g = contentOf(empire, gun);
     const wg = contentOf(empire, wonderGuns);
     // Her own balls: one come down by an armoured gun is its chip (where, its power).
-    const hers = (): readonly BlockFall[] => (g?.falls ?? []).map((f) => (f.y === undefined ? f : (shielded.get(f) ?? shieldOf(f))));
+    const hers = (): readonly BlockFall[] => (g?.falls ?? []).filter((f) => !f.stone).map((f) => (f.y === undefined ? f : (shielded.get(f) ?? shieldOf(f))));
     const shieldOf = (f: BlockFall & object): BlockFall => {
       const c = wg?.shield(f.x, f.z) ?? null;
       const out = c ?? f;

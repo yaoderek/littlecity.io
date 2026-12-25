@@ -2,8 +2,8 @@
 import type { BoatDef } from './define';
 
 export const fireship: BoatDef = {
-  level: 4,
-  price: 900,
+  unlock: 900,
+  build: 300,
   blocks: 35,
   minutes: 0.4,
   top: 3.0,

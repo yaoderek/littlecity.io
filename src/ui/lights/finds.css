@@ -25,6 +25,8 @@
   100% { opacity: 0; }
 }
 .lc-find-pills { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* A marker on the ground is the town's, not the interface's: it lies under every card and the bar (Fighting 37). */
+.lc-ui.lc-lights .lc-sea-bubble, .lc-ui.lc-lights .lc-find-pin { z-index: -1; }
 .lc-find-pill.lc-sea-icon-only { padding: 5px; min-height: 30px; }
 /* The lights on the map (Lighthouses 10; the ink is src/life/lights/lighthouses/chart.ts), over the renderer's own small
    towers: each lit lamp's glow, the goal's ring, "3 of 6" by the Great one. Never tapped: the map's

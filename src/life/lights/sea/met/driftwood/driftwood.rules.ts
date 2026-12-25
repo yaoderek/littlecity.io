@@ -7,6 +7,7 @@
 
 import { rand } from '@/core/rand';
 import { defineRules } from '@/empire/lights/shared/content';
+import { calmHome } from '../../rescue/early';
 
 export const DRIFT = {
   /** Columns from the log at which the boat picks it up. */
@@ -69,7 +70,7 @@ export default defineRules<DriftBag, Driftwood>({
         const r = DRIFT.near + rand(seed, 'driftwood', bag.n, i, 'r') * (DRIFT.far - DRIFT.near);
         const x = Math.round(from.x + Math.cos(a) * r), z = Math.round(from.z + Math.sin(a) * r);
         if (last && Math.hypot(x - last.x, z - last.z) < DRIFT.apart) continue;
-        if (!open(x, z)) continue;
+        if (!open(x, z) || calmHome(ctx, x, z)) continue;
         bag.at = { x, z };
         bag.n++;
         return true;

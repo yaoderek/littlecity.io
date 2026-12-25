@@ -3,13 +3,13 @@
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('towns', {
-  en: { 'towns.hail': 'Hail {town}', 'towns.join': 'Ask {town} to join: {gold} gold', 'towns.join-short': 'Not enough gold yet', 'towns.yours': '{town} is yours' },
-  zh: { 'towns.hail': '招呼{town}', 'towns.join': '请{town}加入：{gold} 金币', 'towns.join-short': '金币还不够', 'towns.yours': '{town}归你了' },
-  es: { 'towns.hail': 'Saludar a {town}', 'towns.join': 'Pedir a {town} que se una: {gold} de oro', 'towns.join-short': 'Aún no hay oro suficiente', 'towns.yours': '{town} es tuya' },
-  fr: { 'towns.hail': 'Héler {town}', 'towns.join': 'Inviter {town} à se joindre : {gold} or', 'towns.join-short': 'Pas encore assez d’or', 'towns.yours': '{town} est à toi' },
-  pt: { 'towns.hail': 'Saudar {town}', 'towns.join': 'Pedir a {town} que se junte: {gold} de ouro', 'towns.join-short': 'Ainda não há ouro suficiente', 'towns.yours': '{town} é sua' },
-  ja: { 'towns.hail': '{town}に呼びかける', 'towns.join': '{town}に仲間入りを頼む：{gold}ゴールド', 'towns.join-short': 'まだゴールドが足りない', 'towns.yours': '{town}はあなたの町になった' },
-  ko: { 'towns.hail': '{town}에 인사하기', 'towns.join': '{town}에 합류 청하기: {gold} 골드', 'towns.join-short': '아직 골드가 모자라요', 'towns.yours': '{town}은(는) 이제 당신의 것' },
-  de: { 'towns.hail': '{town} anrufen', 'towns.join': '{town} um Beitritt bitten: {gold} Gold', 'towns.join-short': 'Noch nicht genug Gold', 'towns.yours': '{town} gehört dir' },
-  tr: { 'towns.hail': '{town} kasabasına seslen', 'towns.join': '{town} kasabasını katılmaya çağır: {gold} altın', 'towns.join-short': 'Henüz yeterli altın yok', 'towns.yours': '{town} artık senin' },
+  en: { 'towns.hail': 'Talk to {town}', 'towns.join': 'Ask {town} to join you: {gold} gold', 'towns.join-short': 'Not enough gold yet', 'towns.yours': '{town} is with you now!' },
+  zh: { 'towns.hail': '和{town}聊聊', 'towns.join': '请{town}加入你：{gold} 金币', 'towns.join-short': '金币还不够', 'towns.yours': '{town}现在和你一起了！' },
+  es: { 'towns.hail': 'Hablar con {town}', 'towns.join': 'Pedir a {town} que se una a ti: {gold} de oro', 'towns.join-short': 'Aún no hay oro suficiente', 'towns.yours': '¡{town} ya está contigo!' },
+  fr: { 'towns.hail': 'Parler à {town}', 'towns.join': 'Demander à {town} de te rejoindre : {gold} or', 'towns.join-short': 'Pas encore assez d’or', 'towns.yours': '{town} est avec toi maintenant !' },
+  pt: { 'towns.hail': 'Falar com {town}', 'towns.join': 'Pedir a {town} que se junte a você: {gold} de ouro', 'towns.join-short': 'Ainda não há ouro suficiente', 'towns.yours': '{town} agora está com você!' },
+  ja: { 'towns.hail': '{town}と話す', 'towns.join': '{town}を仲間に誘う：{gold}ゴールド', 'towns.join-short': 'まだゴールドが足りない', 'towns.yours': '{town}が仲間になった！' },
+  ko: { 'towns.hail': '{town}와(과) 이야기하기', 'towns.join': '{town}에 함께하자고 하기: {gold} 골드', 'towns.join-short': '아직 골드가 모자라요', 'towns.yours': '{town}, 이제 함께예요!' },
+  de: { 'towns.hail': 'Mit {town} reden', 'towns.join': '{town} fragen, ob es zu dir will: {gold} Gold', 'towns.join-short': 'Noch nicht genug Gold', 'towns.yours': '{town} gehört jetzt zu dir!' },
+  tr: { 'towns.hail': '{town} ile konuş', 'towns.join': '{town} kasabasına katılmasını teklif et: {gold} altın', 'towns.join-short': 'Henüz yeterli altın yok', 'towns.yours': '{town} artık seninle!' },
 });

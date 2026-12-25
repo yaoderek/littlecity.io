@@ -129,7 +129,7 @@ export function triesPay(e: AlmanacEmpire, entry: string, shapes: readonly Shape
 
 /** The tray's strip at the bottom the sheet stays clear of (recipes.css `.lc-recipe`'s bottom padding), px. */
 const TRAY = 132;
-/** The least height under the Missions the sheet lies in; less, and it stands beside the column. */
+/** The least height under the Missions the sheet lies in; less, and it lies over them. */
 const ROOM = 300;
 
 /** A mouse's press moved this far (px) on the sheet drags it; less is a click on what is under it. */
@@ -297,8 +297,9 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
   /**
    * (Slice 04d) Derek, 2026-12-16: "Have the Almanac either above or below the Missions, it's annoying where it is
    * right now." In the column on the right, directly under the Missions (under its button while they are not
-   * there), its right edge the column's, so the town's middle stays clear and the Missions stay readable. Only on a
-   * screen too short for it there (less than `ROOM` under the Missions) does it stand beside the column as before.
+   * there), its right edge the column's, so the town's middle stays clear and the Missions stay readable. On a screen
+   * too short for it there (less than `ROOM` under the Missions) it lies over them, still at the right under its button:
+   * beside the column it stood over the middle of the town (Home 36, Derek: "it blocks the middle").
    */
   const place = (): void => {
     const host = root.parentElement?.getBoundingClientRect();
@@ -310,10 +311,10 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
     const above = missions && missions.height > 0 ? missions.bottom : b.bottom;
     const under = above + 8 - host.top;
     const room = host.height - under - TRAY;
-    const beside = room < ROOM;
-    const top = `${Math.round(Math.max(8, beside ? b.top - host.top : under))}px`;
-    const right = `${Math.round(Math.max(beside ? 16 : 6, beside ? host.right - col.left + 10 : host.right - col.right))}px`;
-    if (root.dataset.at !== (beside ? 'beside' : 'under')) root.dataset.at = beside ? 'beside' : 'under';
+    const over = room < ROOM;
+    const top = `${Math.round(Math.max(8, over ? b.bottom + 8 - host.top : under))}px`;
+    const right = `${Math.round(Math.max(6, host.right - col.right))}px`;
+    if (root.dataset.at !== (over ? 'over' : 'under')) root.dataset.at = over ? 'over' : 'under';
     if (root.style.getPropertyValue('--lc-almanac-top') !== top) root.style.setProperty('--lc-almanac-top', top);
     if (root.style.getPropertyValue('--lc-almanac-right') !== right) root.style.setProperty('--lc-almanac-right', right);
   };

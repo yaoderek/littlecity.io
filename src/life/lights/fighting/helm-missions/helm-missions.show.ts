@@ -104,7 +104,7 @@ export default defineSystem<State>({
     // The fight nearest her leads (a row's `at`, from her boat); rows with no place after.
     const b = voyage?.boat;
     const far = (r: TodoLine): number => (r.at && b ? Math.hypot(r.at.x - b.x, r.at.z - b.z) : Infinity);
-    // (Neighbours 09) The town in sight's step too ("Hail Haverstock", "Ask Haverstock to join: 800 gold"): it is done
+    // (Neighbours 09) The town in sight's step too ("Talk to Haverstock", "Ask Haverstock to join you: 800 gold"): it is done
     // at the helm, and ashore its line was the only one that said so.
     const town = voyage?.helm ? townTodo() : null;
     // (Neighbours 09b) At her pier her line leads: a shoal nearer than her ring ("Fish here") no longer sorts above it.

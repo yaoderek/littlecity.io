@@ -181,6 +181,8 @@ export interface HelmJob extends Job<HelmTarget> {
   cursor(): { x: number; y: number } | null;
   /** (Sea 44) She was set down somewhere at once, on this heading: the view swings over behind her. */
   behind(heading: number): void;
+  /** (Lighthouses 11) The view lifted this far at the least (degrees): a film of a wonder too tall for it flies home onto it. */
+  lookUp(degrees: number): void;
   /** For tests and pictures: which eyes, the camera's yaw, the eye's lift over land. */
   debug(): { eyes: 'chase' | 'helm'; yaw: number; lift: number; look: { yaw: number; elev: number; zoom: number; held: number; tilt: number } };
 }
@@ -686,6 +688,13 @@ export function helmJob(): HelmJob {
       camYaw = mouseYaw = ((heading % 360) + 360) % 360;
       userYaw = userElev = tilt = held = 0;
       if (lastEye) carry = { from: lastEye, t: 0 };
+    },
+    lookUp(degrees) {
+      const up = Math.min(TILT.up, degrees);
+      if (target?.touch) {
+        userElev = Math.min(userElev, -up);
+        held = LOOK.hold;
+      } else tilt = Math.max(tilt, up);
     },
     debug: () => ({ eyes: 'chase' as const, yaw: camYaw, lift, look: { yaw: userYaw, elev: userElev, zoom, held, tilt } }),
   };

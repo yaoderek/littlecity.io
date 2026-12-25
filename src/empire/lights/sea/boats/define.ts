@@ -1,14 +1,13 @@
-// What a Boatyard boat is by the rules (Sea 43). Owner: Sea. Pure data: one file a boat beside this one, gathered in ./index.ts, which
+// What a light boat is by the rules (Sea 43). Owner: Sea. Pure data: one file a boat beside this one, gathered in ./index.ts, which
 // every table of the ships reads (speed, lamp, hull, slots, prices), so a new boat is one file here and its drawing.
 
-/** The Boatyard's boats. */
+/** The light boats a shipyard builds beside the great ships. */
 export type BoatKind = 'sloop' | 'smack' | 'catamaran' | 'whaler' | 'explorer' | 'steamer' | 'towboat' | 'salvager' | 'fireship' | 'submersible';
 
 export interface BoatDef {
-  /** The Boatyard's level that builds her (./yard.ts LEVELS). */
-  level: 1 | 2 | 3 | 4 | 5;
-  /** Gold, and minutes on the slip. */
-  price: number;
+  /** (Home 37) Gold, once, for her drawings; and gold for every one built after. */
+  unlock: number;
+  build: number;
   /** Blocks, besides (Home 33). */
   blocks: number;
   minutes: number;

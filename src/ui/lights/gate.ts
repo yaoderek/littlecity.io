@@ -7,7 +7,7 @@
 // Empire reads what was spent from the world it is shown next), so the ghost asks it too.
 
 import type { Game } from '@/app/game';
-import { keyX, keyY, keyZ } from '@/core/grid';
+import { inColumnBounds, key, keyX, keyY, keyZ } from '@/core/grid';
 import { isWhole } from '@/core/whole';
 import type { Edit, EditResult, World } from '@/core/world';
 import { MIST_REFUSAL } from '@/empire/light';
@@ -53,7 +53,14 @@ const specialOf = (e: Edit): SpecialPiece | null => (e.type === 'placeBlock' && 
 /** The last reason the game's own rules (the mist among them) gave a preview's question, or null. */
 let lastRule: string | null = null;
 /** Whether the preview just asked about was refused by the mist (the ghost then shows no wire cube: art-1 fix 13). */
-export const refusedByMist = (): boolean => lastRule === MIST_REFUSAL;
+export const refusedByMist = (reason: string | null = lastRule): boolean => reason === MIST_REFUSAL;
+
+/** (Home 36) Light reaches this column (`level`: its ground's): the game's own word, for it says no to a House in the dark, and why. */
+export function litColumn(game: Pick<Game, 'can'>, x: number, z: number, level: number): boolean {
+  if (!inColumnBounds(x, z)) return false;
+  const v = game.can({ type: 'placeBlock', cell: key(x, level, z), kind: 'house', color: 'auto', from: null });
+  return v.ok || v.reason !== MIST_REFUSAL;
+}
 
 /** (Home 18) The square nothing is ever laid on: the landing's fire. */
 export function keptSquare(fire: { x: number; z: number } | null, x: number, z: number): boolean {

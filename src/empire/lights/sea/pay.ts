@@ -34,6 +34,12 @@ export function stageOf(s: { readonly fire: { readonly x: number | null; readonl
   return s.fire.x === null || s.fire.z === null ? 1 : waterAt(Math.hypot(x - s.fire.x, z - s.fire.z));
 }
 
+/** (Sea 45) The stage of the ships she sails with: her first boat, a cog, a frigate, a galleon, an ironclad. */
+export function stageWith(ships: readonly { readonly kind: string; readonly state?: string }[]): Stage {
+  const row: Record<string, Stage> = { cog: 2, pathfinder: 2, frigate: 3, galleon: 4, ironclad: 5 };
+  return ships.reduce<Stage>((n, q) => (q.state === 'building' ? n : (Math.max(n, row[q.kind] ?? 1) as Stage)), 1);
+}
+
 /** A row's number for a stage. */
 export const at = (row: ByStage, stage: Stage): number => row[stage - 1]!;
 
@@ -57,11 +63,17 @@ export const PAY = {
     tower: { gold: share(PLACE, 0.5), blocks: 12 },
     /** A hidden chest. */
     chest: { gold: share(PLACE, 1.2), blocks: 10 },
+    /** (Sea 45) What lies in a treasure map's chest beside its item: half a trip, by the ships she sails with. */
+    treasure: { gold: share(TRIP.gold, 0.5), blocks: 0 },
     /** A wreck to salvage. */
     wreck: { gold: PLACE, blocks: 10 },
     /** Greenhaven's welcome. */
     welcome: { gold: share(PLACE, 1.5), blocks: 0 },
   },
+  /** (Home 35) A ruin mended, by its water: what mending costs, and what lay under it (a third of an ordinary trip). */
+  ruins: { cost: [5, 12, 25, 50, 80] as ByStage, gold: share(TRIP.gold, 1 / 3) },
+  /** What a mended ruin gives for good: Blocks a minute (the Water Mill), gold a second (the Glasshouse, the Arena). A help beside the sea's pay, not a living. */
+  given: { mill: 2, glasshouse: 0.4, arena: 2 },
   /** The finds of the near sea (all in the first water). */
   finds: {
     wreck: { gold: 100, blocks: 10 },
@@ -135,6 +147,9 @@ export const PAY = {
   /** The grapnel's boarding: this much, and this much a hit the ship could take. */
   boarded: { least: 40, hit: 3 },
 
+  /** (Sea 45) Her parrot robs a ship she hits, once: this share of what its wreck pays. */
+  parrot: 0.2,
+
   // ── Wonders, once each ──
   wonders: {
     /** Won in a fight of their own: pieces, and what is in each. */
@@ -160,6 +175,9 @@ export const PAY = {
     maw: { prize: 2100, medal: { bronze: 600, silver: 1200, gold: 2100 } },
     again: 40,
   },
+
+  /** (Neighbours 10) What she pays a town she fired on to be forgiven, by its water: about half a trip. */
+  sorry: [200, 700, 2200, 6000, 15000] as ByStage,
 
   /** The shipwrecked sailors at the harbour mouth, a minute into her first sail: gold, with the cannon they give her (Sea 46). */
   sailors: { gold: 100 },

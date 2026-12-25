@@ -5,7 +5,7 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('raid', {
   en: {
-    'raid.warns': '{town} warns: raiders are out.',
+    'raid.warns': '{town} says raiders are about. Watch your shore!',
     'raid.sails': 'Raiders! Striped sails off the shore by the {piece}.',
     'raid.sailsEmpty': 'Raiders! Striped sails off the empty shore.',
     'raid.beatenOff': 'Beaten off: {what}.',
@@ -22,7 +22,7 @@ export default defineLines('raid', {
     'raid.join': '{a} {b}',
   },
   zh: {
-    'raid.warns': '{town}来报：海盗出海了。',
+    'raid.warns': '{town}说海盗出来了。看好你的岸边！',
     'raid.sails': '海盗来了！条纹帆出现在{piece}旁的岸边。',
     'raid.sailsEmpty': '海盗来了！条纹帆出现在空旷的岸边。',
     'raid.beatenOff': '击退了：{what}。',
@@ -39,7 +39,7 @@ export default defineLines('raid', {
     'raid.join': '{a}{b}',
   },
   es: {
-    'raid.warns': '{town} avisa: hay saqueadores en el mar.',
+    'raid.warns': '{town} dice que hay saqueadores cerca. ¡Vigila tu costa!',
     'raid.sails': '¡Saqueadores! Velas a rayas frente a la orilla junto a {piece}.',
     'raid.sailsEmpty': '¡Saqueadores! Velas a rayas frente a la orilla vacía.',
     'raid.beatenOff': 'Rechazados: {what}.',
@@ -56,7 +56,7 @@ export default defineLines('raid', {
     'raid.join': '{a} {b}',
   },
   fr: {
-    'raid.warns': '{town} prévient : des pillards ont pris la mer.',
+    'raid.warns': '{town} dit que des pillards rôdent. Surveille ta côte !',
     'raid.sails': 'Pillards ! Des voiles rayées au large du rivage, près de : {piece}.',
     'raid.sailsEmpty': 'Pillards ! Des voiles rayées au large du rivage désert.',
     'raid.beatenOff': 'Repoussés : {what}.',
@@ -73,7 +73,7 @@ export default defineLines('raid', {
     'raid.join': '{a} {b}',
   },
   pt: {
-    'raid.warns': '{town} avisa: há invasores no mar.',
+    'raid.warns': '{town} diz que há invasores por perto. Fique de olho na costa!',
     'raid.sails': 'Invasores! Velas listradas ao largo da costa, perto de {piece}.',
     'raid.sailsEmpty': 'Invasores! Velas listradas ao largo da costa vazia.',
     'raid.beatenOff': 'Repelidos: {what}.',
@@ -90,7 +90,7 @@ export default defineLines('raid', {
     'raid.join': '{a} {b}',
   },
   ja: {
-    'raid.warns': '{town}からの知らせ：海賊が出航した。',
+    'raid.warns': '{town}から知らせ：海賊がうろついている。岸に気をつけて！',
     'raid.sails': '海賊だ！{piece}のそばの岸の沖に縞模様の帆。',
     'raid.sailsEmpty': '海賊だ！誰もいない岸の沖に縞模様の帆。',
     'raid.beatenOff': '撃退：{what}。',
@@ -107,7 +107,7 @@ export default defineLines('raid', {
     'raid.join': '{a}{b}',
   },
   ko: {
-    'raid.warns': '{town}의 경고: 약탈자들이 바다에 나왔어요.',
+    'raid.warns': '{town}에서 알려 왔어요: 약탈자들이 돌아다녀요. 해안을 살피세요!',
     'raid.sails': '약탈자다! {piece} 옆 해안 앞바다에 줄무늬 돛.',
     'raid.sailsEmpty': '약탈자다! 빈 해안 앞바다에 줄무늬 돛.',
     'raid.beatenOff': '물리침: {what}.',
@@ -124,7 +124,7 @@ export default defineLines('raid', {
     'raid.join': '{a} {b}',
   },
   de: {
-    'raid.warns': '{town} warnt: Plünderer sind unterwegs.',
+    'raid.warns': '{town} sagt, Plünderer sind unterwegs. Behalt deine Küste im Auge!',
     'raid.sails': 'Plünderer! Gestreifte Segel vor der Küste bei: {piece}.',
     'raid.sailsEmpty': 'Plünderer! Gestreifte Segel vor der leeren Küste.',
     'raid.beatenOff': 'Abgewehrt: {what}.',
@@ -141,7 +141,7 @@ export default defineLines('raid', {
     'raid.join': '{a} {b}',
   },
   tr: {
-    'raid.warns': '{town} uyarıyor: yağmacılar denizde.',
+    'raid.warns': '{town} yağmacılar var diyor. Kıyına göz kulak ol!',
     'raid.sails': 'Yağmacılar! {piece} yanındaki kıyının açığında çizgili yelkenler.',
     'raid.sailsEmpty': 'Yağmacılar! Boş kıyının açığında çizgili yelkenler.',
     'raid.beatenOff': 'Püskürtüldü: {what}.',

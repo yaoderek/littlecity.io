@@ -1,5 +1,6 @@
-// The Boatyard (Sea 43): a building of its own at the shore, bought from the Buildings tab, that builds the light boats
-// (./boats). Owner: Sea. Pure: the blocks standing in, the boatyards out.
+// The boathouse (Sea 43): a shipyard as one whole building at the shore. (Home 37) There is one yard, the Shipyard, and this is no
+// longer offered: one standing in an older town is a small shipyard, with the one card and the one list of ships (./rules.ts
+// `yards`). Owner: Sea. Pure: the blocks standing in, the boatyards out.
 //
 //   the house   one whole building (@/core/whole.ts 'boatyard'): three squares along the shore, two deep, on level ground a
 //               step above the sea, its open front to the water
@@ -13,7 +14,6 @@
 import { DIR4, key, keyX, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { wholeCells, wholeFirst } from '@/core/whole';
 import type { Block } from '@/core/world';
-import { BOAT_KINDS, BOATS, type BoatKind } from './boats';
 import type { YardPiece } from './yard';
 
 /** Docks beyond the slip's own for each level, the first level none. */
@@ -22,8 +22,8 @@ export const LEVELS = [0, 4, 8, 13, 18] as const;
 export const SLIP = 5;
 /** A Dock farther than this from the slip's middle is not the Boatyard's (a long harbour is not all one yard). */
 const REACH = 9;
-/** The top level any boat needs. */
-export const TOP_LEVEL = Math.max(...BOAT_KINDS.map((k) => BOATS[k].level));
+/** The biggest it gets. (Home 37) Its level is how big it looks, and nothing waits for it. */
+export const TOP_LEVEL = LEVELS.length;
 
 export interface SeenBoatyard {
   key: string;
@@ -65,10 +65,6 @@ export function levelOf(onto: number): { level: number; more: number | null } {
   while (level < TOP_LEVEL && onto >= LEVELS[level]!) level++;
   return { level, more: level < TOP_LEVEL ? LEVELS[level]! - onto : null };
 }
-
-/** The boats a yard of this level builds, and those the next one opens. */
-export const boatsAt = (level: number): BoatKind[] => BOAT_KINDS.filter((k) => BOATS[k].level <= level);
-export const boatsOpenedAt = (level: number): BoatKind[] => BOAT_KINDS.filter((k) => BOATS[k].level === level);
 
 /**
  * Her boatyards standing: `houses` every cell of the kind, `mine` whether cells are hers, `taken` the Docks that are a

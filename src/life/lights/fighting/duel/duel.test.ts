@@ -168,7 +168,7 @@ describe('one ship against one ship', () => {
     a.run(0.1);
     expect(a.d.grapnels).toMatchObject({ foe: 'mark-1', left: DUEL.grapnels });
     expect(a.d.told.map((x) => x.what)).toEqual(['grapnels']);
-    expect(lines.line('duel.grapnels')).toBe('Grapnels! Turn away.');
+    expect(lines.line('duel.grapnels')).toBe('Hooks! Turn away!');
     a.run(3, true, (t) => (a.her.x = HOME.x - (t > 2 ? 1 : 0)));
     expect(a.d.grapnels).toBeNull();
     expect(a.d.told.map((x) => x.what)).toEqual(['grapnels', 'clear']);
@@ -196,7 +196,7 @@ describe('one ship against one ship', () => {
     expect(c.d.sinking).toMatchObject({ key: 'first', boarded: true });
     expect(c.snap().gold).toBe(270);
     expect(c.d.told.find((x) => x.what === 'boarded')).toMatchObject({ n: 30 });
-    expect(lines.line('duel.boarded', { n: 30 })).toBe('They are aboard: 30 gold gone.');
+    expect(lines.line('duel.boarded', { n: 30 })).toBe('They’re aboard! They took 30 gold.');
     const rich = sea(mark({ at: near, armed: quiet, boards: true }), { gold: 2000 });
     rich.run(6.2);
     expect(rich.snap().gold).toBe(1950);
@@ -253,11 +253,11 @@ describe('one ship against one ship', () => {
     expect(noYard.d.told.find((x) => x.what === 'first-back')).toMatchObject({ why: 'yard' });
     expect(noYard.d.next()).toBe('first');
     expect(noYard.g.guns()).toBe(0);
-    expect(lines.line('duel.first-back.yard')).toBe('No shipyard to build a ship: your first boat is laid at the pier again.');
+    expect(lines.line('duel.first-back.yard')).toBe('No ship and no shipyard, so your first boat is back at the pier.');
     // A yard (Sea 24: its first tier, a skiff, 150) and 149 gold: poor. 150: she buys one.
     const poor = sinkHer({ yard: 1, gold: 149 });
     expect(poor.d.told.find((x) => x.what === 'first-back')).toMatchObject({ why: 'gold' });
-    expect(lines.line('duel.first-back.gold')).toBe('Not the gold for a ship: your first boat is laid at the pier again.');
+    expect(lines.line('duel.first-back.gold')).toBe('Not enough gold for a ship, so your first boat is back at the pier.');
     const able = sinkHer({ yard: 1, gold: 150 });
     expect(able.d.firstLost).toBe(true);
     expect(able.d.next()).toBeNull();
@@ -362,7 +362,7 @@ describe('one ship against one ship', () => {
     expect(s.e.foes()).toEqual([]);
     expect(s.d.prizes()).toEqual([{ id: 'mark-1', x: BEAM.x, z: BEAM.z, heading: 0 }]);
     expect(s.d.told.map((x) => x.what)).toContain('strikes');
-    expect(lines.line('duel.strikes')).toBe('She strikes her flag.');
+    expect(lines.line('duel.strikes')).toBe('They give up! Sail alongside and take the ship.');
     // 8 columns off: offered only within 2.6, and not yet in reach.
     const [target] = takeAct.targets(w);
     expect(target).toMatchObject({ id: 'mark-1', reach: DUEL.board });

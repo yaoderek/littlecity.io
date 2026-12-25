@@ -194,7 +194,7 @@ export default defineSystem<State>({
     const kept = new Set<number>();
     for (const f of m.falls) {
       kept.add(f.n);
-      if (f.y !== undefined) {
+      if (f.y !== undefined && !f.stone) {
         let b = st.blasts.get(f.n);
         if (!b) st.blasts.set(f.n, (b = { x: f.x, y: f.y, z: f.z, power: MORTAR.power }));
         blasts.push(b);

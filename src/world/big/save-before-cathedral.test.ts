@@ -30,7 +30,7 @@ const at = (c: number): [number, number] => [keyX(c as CellKey), keyZ(c as CellK
 describe('an Empire saved before the Cathedral was opened', () => {
   test('opens with all that is hers, and the way into the Cathedral', async () => {
     expect(saved.state.outer).not.toBe(outerHash(7));
-    expect(onlyRecipes(saved.state.outer, 7)).toEqual(['cathedral', 'colossus']);
+    expect(onlyRecipes(saved.state.outer, 7)).toEqual(['cathedral', 'colossus', 'great-lighthouse']);
     const rows = new Map<string, unknown>([['main', { ...structuredClone(saved), seen: oldSeen.slice() }]]);
     const shelf: Shelf = { get: async (id) => structuredClone(rows.get(id) ?? null), put: async (r) => (rows.set(r.id, structuredClone(r)), true) };
     const boot = (await bootLights(new URLSearchParams('empire=1'), 1_800_000_000_000, async () => shelf))!;

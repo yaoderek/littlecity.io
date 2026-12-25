@@ -1,0 +1,52 @@
+/* She learns to lead her fleet (Home 34, ./fleet-lesson.ts): the note is the guide's own, and stands where it does. */
+.lc-fleet-lesson {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+.lc-fleet-lesson [hidden] { display: none; }
+.lc-fleet-lesson kbd {
+  display: inline-block;
+  min-width: 20px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 6px;
+  background: var(--lc-pick);
+  box-shadow: 0 1.5px 0 var(--lc-ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.lc-fleet-lesson .lc-tutor-next { pointer-events: auto; cursor: pointer; }
+.lc-fleet-lesson .lc-tutor-next kbd { min-width: 16px; padding: 0 3px; font-size: 11px; margin-right: 4px; box-shadow: none; background: none; border-width: 1.2px; border-radius: 4px; }
+.lc-fleet-lesson-add { pointer-events: auto; }
+/* What the fishers call across the water: a soft paper bubble over their boat. */
+.lc-fleet-lesson-said {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 5px 12px;
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 14px;
+  background: var(--lc-card);
+  color: var(--lc-ink);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* One note at a time: the guide's waits. */
+.lc-lights.lc-fleet-joining .lc-tutor { display: none; }
+/* On a phone: "I know this" beside the words, and at the helm the note stands between the thumbs (upright: over the sea). */
+.lc-touch .lc-fleet-lesson .lc-tutor-note.lc-card { padding: 4px 14px; gap: 12px; white-space: normal; max-width: min(420px, calc(100vw - 32px)); }
+.lc-touch .lc-fleet-lesson .lc-tutor-next:not([hidden]) { display: block; white-space: nowrap; }
+.lc-touch .lc-fleet-lesson-helm .lc-tutor-note.lc-card { bottom: calc(40px + env(safe-area-inset-bottom)); }
+@media (orientation: portrait) {
+  .lc-touch .lc-fleet-lesson-helm .lc-tutor-note.lc-card { bottom: auto; top: calc(64px + env(safe-area-inset-top)); }
+}
+
+/* Its hand on a button of a phone's sheet (./phone/sheets.css, 60). */
+.lc-fleet-lesson-over { z-index: 61; }

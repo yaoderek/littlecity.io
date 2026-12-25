@@ -43,7 +43,7 @@ export function tillNight(st: Stage): void {
 }
 
 /** In the page, once her town is known to the rules: the attack, `lead` seconds from coming in. */
-export function comes(lights: Empire | null | undefined, kind: AttackKind, lead: number, o: { rob?: number } = {}): void {
+export function comes(lights: Empire | null | undefined, kind: AttackKind, lead: number, o: { rob?: number; by?: string } = {}): void {
   const api = lights && contentOf(lights, rules);
   if (!api || typeof requestAnimationFrame !== 'function') return;
   const from = performance.now();

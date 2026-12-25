@@ -63,7 +63,7 @@ import {
 } from './camera';
 import { gradeAt } from './grade';
 import { eveningOf } from './evening';
-import { gloom, gloomGrade } from './gloom';
+import { gloom, gloomGrade, SLATE_CLOUD, SLATE_SEA, slateIn, stormCloud } from './gloom';
 import { WARM_LIGHTS, warmLights } from './warmlight';
 import { createCardClock } from './card-clock';
 import { qualityLevels, type Quality } from './quality';
@@ -83,6 +83,7 @@ import { rainSheets } from './rain-sheets';
 import { createFirstDraws, type FirstDraw, type FirstDraws } from './first-draws';
 import { stillScene } from './still-scene';
 import { frontAt, SEEN_EASE, type MistRect } from './mist';
+import { stepClaim } from './claim';
 import { MistFields } from './mist-fields';
 import type { PieceMaker } from './pieces';
 import { registriesFor, type Registries } from './registries';
@@ -466,6 +467,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistSize: { value: new THREE.Vector2(1, 1) },
     uMistReveal: { value: new THREE.Vector4() },
     uMistTime: { value: 0 },
+    // (Home 36) The lit land's edge while she builds (./claim.ts).
+    uClaimAt: { value: new THREE.Vector4() },
+    uClaimEdge: { value: 0 },
     uMistLamps: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
     // (Slice 01c) The wonders' boxes: their pieces stand over the mist (mist.ts WONDER_SIGHT).
     uMistWonders: { value: Array.from({ length: WONDER_BOXES.length + MAX_TOWERS }, () => new THREE.Vector4()) },
@@ -482,6 +486,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uSeaLights: { value: Array.from({ length: SEA_LIGHTS }, () => new THREE.Vector4()) },
     uSeaHeavy: { value: new THREE.Vector2() },
     uSeaLamp: { value: 0 },
+    uMistStorm: { value: new THREE.Vector4() },
   };
   const surfaceUniforms = {
     ...mistUniforms,
@@ -3932,6 +3937,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       groundMotion.tick(seconds);
       mistUniforms.uMistTime.value = seconds;
       stepMistEase(dt);
+      if (mist) {
+        const c = stepClaim(dt);
+        mistUniforms.uClaimAt.value.set(c.x, c.z, c.r, c.share);
+        mistUniforms.uClaimEdge.value = c.edge;
+      }
       // The Lights: the light's front, spreading from its lamp (or the mist closing in), until it is done.
       const spread = mist?.spread;
       if (mist && spread) {
@@ -4095,7 +4105,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // Far out, a string of bulbs is a few pixels: its glow carries it (the halo grows as the view pulls back).
       cu.uHalo.value = LOOK.halo * (1 + 0.7 * sf.snow[0] + festive * (0.6 + 1.6 * (1 - closeness)));
       cu.uFestive.value = festive;
-      cu.uFog.value = sf.fog;
+      // (A storm's wind leaves no mist lying on the water.)
+      cu.uFog.value = sf.fog * (1 - stormCloud());
       cu.uMistSnow.value = mistTex ? Math.min(1, Math.max(0, sf.snow[0] ?? 0)) : 0;
       if (mistTex) {
         // Home 05b: the flames' lights, in an Empire only (the fire amber, the boat's lantern a paler gold).
@@ -4126,10 +4137,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           festival: seasonOf(signals).festival,
         });
         // (Fighting 27b: the sky shuts over with the light.)
-        const shut = 1 - 0.68 * gloom();
-        mistUniforms.uCloudLit.value.set(...c.lit).multiplyScalar(shut);
-        mistUniforms.uCloudShade.value.set(...c.shade).multiplyScalar(shut);
-        mistUniforms.uCloudRim.value.set(...c.rim).multiplyScalar(shut);
+        // (Slice 08: a storm's goes to slate, no lighter than the hour's own.)
+        const blue = stormCloud(), shut = 1 - 0.68 * gloom() * (1 - 0.35 * blue);
+        const cloudTo = (v: readonly number[], to: readonly number[]): [number, number, number] => [v[0]! + (to[0]! - v[0]!) * blue, v[1]! + (to[1]! - v[1]!) * blue, v[2]! + (to[2]! - v[2]!) * blue];
+        mistUniforms.uCloudLit.value.set(...cloudTo(c.lit, slateIn(c.lit, SLATE_CLOUD.lit))).multiplyScalar(shut);
+        mistUniforms.uCloudShade.value.set(...cloudTo(c.shade, slateIn(c.shade, SLATE_CLOUD.shade))).multiplyScalar(shut);
+        mistUniforms.uCloudRim.value.set(...cloudTo(c.rim, slateIn([c.rim[0], c.rim[1], c.rim[2]], SLATE_CLOUD.rim)), c.rim[3]).multiplyScalar(shut);
+        mistUniforms.uMistStorm.value.set(...slateIn(c.lit, SLATE_SEA), blue).multiplyScalar(1 - 0.55 * gloom()).setW(blue);
         // (Only an eye sees through the cloud to them.)
         mistUniforms.uMistWonderN.value = lens ? wondersNear(lens.eye[0], lens.eye[2], mistUniforms.uMistWonders.value) : 0;
         const sea = seaLook();

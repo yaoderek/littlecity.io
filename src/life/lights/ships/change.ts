@@ -28,7 +28,7 @@ export class ItemChange {
 
   /** Her body as it should be now; how she lifts and rolls with it. */
   step(stage: LifeStage, body: ShipBody, ship: number, at: Mat4Like, dt: number): Readonly<{ heave: number; roll: number }> {
-    const e = empireOf(stage), want = itemIndex(e ? contentOf(e, gifts)?.worn(ship) : null);
+    const e = empireOf(stage), want = itemIndex(e ? contentOf(e, gifts)?.dressed(ship) : null);
     if (!this.seen) {
       this.seen = true;
       body.wear(want, at);

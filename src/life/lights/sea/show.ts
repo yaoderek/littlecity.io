@@ -6,6 +6,7 @@
 import type { LifeStage } from '@/life/api';
 import type { HelmLight } from '@/empire/jobs/helm';
 import type { Voyage } from '@/empire/voyage/voyage';
+import type { RescueRocks } from './rescue/lay';
 
 export interface WreckPose {
   x: number;
@@ -35,6 +36,8 @@ export interface SeaShow {
   lit?: boolean;
   /** (Lighthouses 10) The helm's eye drawn back once to a lighthouse as it is lit, and back to her (null: back now). False: no helm now. */
   showLight?(light: LightShown | null): boolean;
+  /** (Lighthouses 11) The helm's view lifted this far at the least (degrees), as a film flies home to it. */
+  lookUp?(degrees: number): void;
   /**
    * (Lighthouses 10, the Fallen Tower's power) At once to a lit light: may she (`go` false), or she does. 'ok'; 'fight':
    * not in a fight; null: not to that one, or not her power yet.
@@ -62,6 +65,10 @@ export interface SeaShow {
   aim?: { x: number; z: number } | null;
   /** (Look 04) She is in a fight: a foe holds the view, or is near and firing. A phone puts everything else away. */
   fighting?: boolean;
+  /** (Sea 46) The rocks off the harbour's tip with the shipwrecked on them (./rescue), and the way the Great Lighthouse is seen from them (a unit vector). Null: none in this world. */
+  rocks?: { readonly find: RescueRocks; readonly way: { readonly x: number; readonly z: number } | null } | null;
+  /** (Sea 46) Lifts the mist round a place for good. */
+  look?(x: number, z: number, r: number): void;
   /** (Slice 06) A foe near her is firing now: no film begins (../films/calm.ts). */
   underFire?: boolean;
 }

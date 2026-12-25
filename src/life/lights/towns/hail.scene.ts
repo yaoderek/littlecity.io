@@ -1,6 +1,6 @@
 // The hail's prepared scene (Neighbours 03): `?empire=new&ready=hail`. Chapter 4 (from the trader's scene),
 // the first survivor town not yet met (seen from afar, her smoke up; no hail yet), and the boat at the helm five
-// columns off her pier (inside her hail reach), her bow toward it. Her pier wears "Hail <name>".
+// columns off her pier (inside her hail reach), her bow toward it. Her pier wears "Talk to <name>".
 
 import { defineScene } from '@/app/ready/scene';
 import { keyX, keyY, keyZ } from '@/core/grid';
@@ -15,7 +15,7 @@ export const HAIL_OFF = 5;
 export default defineScene({
   id: 'hail',
   name: 'A town hailed',
-  sees: 'Chapter 4 at the helm, five columns off the first survivor town’s pier, her bow toward it, her pier already wearing "Hail <name>"; the town not yet met, her smoke up. E: the bell, her name over the town, and what she makes said over her pier.',
+  sees: 'Chapter 4 at the helm, five columns off the first survivor town’s pier, her bow toward it, her pier already wearing "Talk to <name>"; the town not yet met, her smoke up. E: the bell, her name over the town, and what she makes said over her pier.',
   from: 'trader',
   make({ st, state, look }) {
     const town = st.g.plan.towns?.[0];

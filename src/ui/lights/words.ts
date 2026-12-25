@@ -221,11 +221,11 @@ export function dealLine(d: Deal): string {
 
 /** When a town's trader next comes, in plain words (never a ticking number), or null when none is coming. */
 export function traderWhen(due: number | null, here: boolean): string | null {
-  if (here) return t('Her trader is at your shore now');
+  if (here) return t('Their trader is at your shore now');
   if (due === null) return null;
-  if (due < 60) return t('Her trader is nearly here');
+  if (due < 60) return t('Their trader is nearly here');
   const n = Math.ceil(due / 60);
-  return t({ one: 'Her trader comes in about {n} minute', other: 'Her trader comes in about {n} minutes' }, { n });
+  return t({ one: 'Their trader comes in about {n} minute', other: 'Their trader comes in about {n} minutes' }, { n });
 }
 
 /** The line at the top when sails leave the mist: who warned, if anyone. */

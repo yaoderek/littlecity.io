@@ -2,7 +2,9 @@
 import colossus from './colossus/gift';
 import cathedral from './cathedral/gift';
 import floatingIsles from './floating-isles/gift';
+import kraken from './kraken/gift';
+import serpent from './serpent/gift';
 import worldTree from './world-tree/gift';
 import type { WonderGift } from './gift';
 
-export const WONDER_GIFTS: readonly WonderGift[] = [worldTree, cathedral, floatingIsles, colossus];
+export const WONDER_GIFTS: readonly WonderGift[] = [worldTree, cathedral, floatingIsles, colossus, kraken, serpent];

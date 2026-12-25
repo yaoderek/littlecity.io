@@ -20,6 +20,8 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, headingOf, hullGap, HULL_GAP, overlapOf, turnFrom, type HullBox } from '@/empire/voyage/sailing';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
 import { boatOf } from '@/empire/lights/sea/boats';
+import { FALL_Y } from '../blast/arc';
+import { inSolid } from '../blast/solid';
 import { boxOfFoe, boxOfShip } from '../duel/duel.rules';
 import { isHarpooner, harpoonersOf } from './harpooners.rules';
 import { Told } from '../wonder-fights/fights';
@@ -160,7 +162,7 @@ export default defineRules<Record<string, never>, HerHarpoon>({
           strikes(id, HERS.hits - 1);
           return free(HERS.load);
         }
-        if (!wet(ctx, b.x, b.z, 0)) {
+        if (!wet(ctx, b.x, b.z, 0) || inSolid(b.x, FALL_Y, b.z)) {
           tell('stuck', b);
           return free(HERS.again);
         }

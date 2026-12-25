@@ -24,6 +24,7 @@ import { generateTerrain, initialWorld } from '@/terrain/terrain';
 import { randomLandEdit } from './land-edits';
 import { encodeTown } from './save';
 import { applyEdit, canApply } from './world';
+import { sized } from '../../tests/helpers/tier';
 
 const blockList = (w: World): string[] => [...w.blocks.values()].map((b) => `${b.seq}:${b.kind}:${b.color}:${b.rot}:${b.style ?? 0}`).sort();
 
@@ -98,9 +99,9 @@ function play(name: string, steps: number, seed: number): void {
 }
 
 describe('carrying, by seeded chance', () => {
-  test('grown town (generator 2): 160 steps', () => play('grown-town-1', 160, 31));
-  test('everything: 120 steps', () => play('everything', 120, 32));
-  test('split-level houses on stepped ground: 120 steps', () => play('J02.split-level', 120, 33));
+  test('grown town (generator 2)', () => play('grown-town-1', sized(60, 160), 31));
+  test('everything', () => play('everything', sized(50, 120), 32));
+  test('split-level houses on stepped ground', () => play('J02.split-level', sized(50, 120), 33));
 });
 
 describe('the extremes never throw', () => {

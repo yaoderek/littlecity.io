@@ -13,14 +13,12 @@
 // rules' step. Anything with an id, a done and a short order can join, at its place in the story.
 
 import type { Good } from '../api';
-import { HANDS, IN_BLOCKS } from '@/empire/lights/home/tuning';
+import { HANDS, IN_BLOCKS, RATE } from '@/empire/lights/home/tuning';
 import breadLines from '@/life/lights/home/bread/bread.lines';
-import { DOCK_FREE, shipBlocks, SHIPS } from '@/empire/lights/sea/tuning';
+import { DOCK_FREE } from '@/empire/lights/sea/tuning';
 import { townsAtSea } from '@/life/lights/towns/hail';
-import { townStep, townStepDone } from '@/life/lights/towns/town-step';
-import townLines from '@/life/lights/sea/acts/towns.lines';
+import { stepText, townStep, townStepDone } from '@/life/lights/towns/town-step';
 import { todosOf } from '@/life/lights/todo';
-import { goldText } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
 import { REALM_ID, realmText, type RealmAct } from './realm-todo';
 import { LIGHT_ID, lightDone } from './next-light';
@@ -30,8 +28,7 @@ import start from './start.lines';
 import { nextShipText } from './next-ship';
 import type { Earner } from './earner-plan';
 import earnLines from './earn.lines';
-import { broughtBack, docked, earnerUp, felled, homeAgain, ironcladAsked, sailed, twoHouses, waitsForGold, worksAsked, yardTop } from './half-hour';
-import yardLines from '../yard.lines';
+import { almanacSeen, broughtBack, claimed, docked, earnerUp, felled, homeAgain, sailed, twoHouses, waitsForGold } from './half-hour';
 import sail from './setsail.lines';
 
 /** The small drawing: the tray's picture of a piece, a building's drawing (a recipe's entry), a good, a Block, the boat. */
@@ -64,6 +61,8 @@ export interface TodoStop {
   pays?(f: Facts): TodoPay | null;
   /** (Platform 13) Where it is done, on the world (columns): a show's to-do (src/life/lights/todo.ts). */
   at?: { x: number; z: number };
+  /** (Home 36) What it waited for is there (the mend's gold): its line glows softly, nothing more. */
+  ready?(f: Facts): boolean;
   /** (Fighting 16) A fight in sight now (a show's `lead`: a patrol, a pair, a lookout tower): it is the first line. */
   lead?: boolean;
 }
@@ -75,6 +74,9 @@ export interface TodoRow {
   cost: TodoCost | null;
   pays: TodoPay | null;
   done: boolean;
+  /** (Home 36) She has clicked it and its hints are up; what it waited for is there. */
+  on?: true;
+  ready?: true;
   /** The guide's steps it is (where a tap points). */
   steps: readonly string[];
   /** (Platform 13) Where it is done, on the world (columns), for a show's to-do that has one. */
@@ -103,8 +105,7 @@ function earnStop(kind: Earner, cost: () => TodoCost): TodoStop {
  * one of the guide's steps; the boat's own list (`boatStops`) is no longer put in, the mend and the dock are here.
  */
 export const STOPS: readonly TodoStop[] = [
-  // (Slice 04b) In Derek's order: a house, another, the Almanac, the mend (the first mission), a stall anywhere to
-  // earn it, an orchard for the stall to sell.
+  // (Home 36) The guided part: a house, another, a tree, new ground, a stall, an orchard. Then what she could do, the mend first.
   {
     id: 'roof',
     steps: ['roof'],
@@ -122,21 +123,23 @@ export const STOPS: readonly TodoStop[] = [
     cost: () => ({ blocks: 1 }),
   },
   {
-    id: 'almanac',
-    steps: ['almanac'],
-    want: (f) => f.chapter >= 2,
-    done: (f) => f.seen.has('almanac') || f.taught.has('almanac') || f.chapter >= 3,
-    text: () => start.line('start.log-almanac'),
-    picture: () => ({ icon: 'guide' }),
+    // (Home 36) A tree in the guided part, before new ground is claimed: Blocks (Slice 04c's mission, by its id).
+    id: 'fell',
+    steps: ['fell'],
+    want: (f) => f.chapter <= 3 && f.orchards === 0 && !stallUp(f),
+    done: felled,
+    text: () => start.line('start.log-fell'),
+    picture: () => ({ icon: 'tree' }),
+    pays: () => ({ blocks: HANDS.fellBlocks }),
   },
   {
-    id: 'mend',
-    steps: ['missions', 'boat-mend'],
-    want: (f) => f.chapter >= 2,
-    done: (f) => f.boat.repaired,
-    text: () => start.line('start.log-mend'),
-    picture: () => ({ icon: 'mend' }),
-    cost: (f) => ({ gold: f.boat.cost }),
+    id: 'claim',
+    steps: ['claim'],
+    want: (f) => f.chapter <= 3 && f.orchards === 0 && !stallUp(f),
+    done: claimed,
+    text: () => start.line('start.log-claim'),
+    picture: () => ({ icon: 'house' }),
+    cost: () => ({ blocks: 1 }),
   },
   {
     id: 'stall',
@@ -156,24 +159,20 @@ export const STOPS: readonly TodoStop[] = [
     pays: () => ({ good: 'apples' }),
   },
   {
-    // (Slice 04e) The bread chain: a field, a Windmill, a bakery (a House right beside it). Its Blocks: the field's one,
-    // the Windmill's, the House's one. Done once all three stand; it pays loaves at her stall.
-    id: 'bread',
-    steps: ['bread-field', 'bread-mill', 'bread-bakery'],
-    want: (f) => f.orchards > 0 && !!f.bread,
-    done: (f) => !!f.bread && f.bread.part === null,
-    text: () => breadLines.line('bread.log'),
-    picture: () => ({ entry: 'wheat-field' }),
-    cost: () => ({ blocks: 1 + (IN_BLOCKS.windmill ?? 0) + 1 }),
-    pays: () => ({ good: 'loaves' }),
+    id: 'mend',
+    steps: ['boat-mend'],
+    want: (f) => f.chapter >= 3 || f.orchards > 0,
+    ready: (f) => f.gold >= f.boat.cost,
+    done: (f) => f.boat.repaired,
+    text: () => start.line('start.log-mend'),
+    picture: () => ({ icon: 'mend' }),
+    cost: (f) => ({ gold: f.boat.cost }),
   },
-  earnStop('shop', () => ({ free: true })),
-  earnStop('stall', () => ({ blocks: 1 })),
   {
-    // (Slice 04d) "Set sail and get exploring!" (Home 32) Right after the mend, listed under it from the first.
+    // (Slice 04d) "Set sail and get exploring!" (Home 32) Right after the mend. (Home 36: a line of its own once she is mended.)
     id: 'set-sail',
     steps: ['set-sail'],
-    want: (f) => f.chapter >= 2,
+    want: (f) => f.boat.repaired,
     done: (f) => sailed(f) || f.yards > 0,
     text: () => sail.line('setsail.log'),
     picture: () => ({ boat: true }),
@@ -188,14 +187,27 @@ export const STOPS: readonly TodoStop[] = [
     picture: () => ({ boat: true }),
   },
   {
-    // (Slice 04c) Felling a tree, once she has sailed (Home 32): Blocks for her dock and shipyard.
-    id: 'fell',
-    steps: ['fell'],
-    want: (f) => homeAgain(f) && f.yards === 0,
-    done: felled,
-    text: () => start.line('start.log-fell'),
-    picture: () => ({ icon: 'tree' }),
-    pays: () => ({ blocks: HANDS.fellBlocks }),
+    id: 'almanac',
+    steps: ['almanac'],
+    // (Home 36) A line, never a step: her click on it opens the Almanac (../index.ts). An older town that has a yard knows it.
+    want: (f) => (f.chapter >= 3 || f.orchards > 0) && f.yards === 0,
+    done: almanacSeen,
+    text: () => start.line('start.log-almanac'),
+    picture: () => ({ icon: 'guide' }),
+  },
+  earnStop('shop', () => ({ free: true })),
+  earnStop('stall', () => ({ blocks: 1 })),
+  {
+    // (Slice 04e; Home 36, Derek: "Don't have them build the bakery, just windmill and wheat field is enough, make that
+    // mission later too") Once she is home from her first voyage. Both pay by themselves (RATE).
+    id: 'bread',
+    steps: ['bread-field', 'bread-mill'],
+    want: (f) => homeAgain(f) && f.orchards > 0 && !!f.bread,
+    done: (f) => !!f.bread && f.bread.part === null,
+    text: () => breadLines.line('bread.log'),
+    picture: () => ({ entry: 'wheat-field' }),
+    cost: () => ({ blocks: 1 + (IN_BLOCKS.windmill ?? 0) }),
+    pays: () => ({ rate: RATE['wheat-field'] + RATE.windmill }),
   },
   {
     id: 'dock',
@@ -238,36 +250,6 @@ export const STOPS: readonly TodoStop[] = [
     picture: () => ({ boat: true }),
   },
   {
-    // (Sea 24) Her shipyard's second tier: a small house behind its slip (four House Blocks). (Sea 28) And every tier
-    // after it, of the yard she has: kept till it is as big as it grows; a tap on it shows the next part's squares.
-    id: 'yard-grow',
-    steps: ['yard-grow', 'yard-next'],
-    want: (f) => f.chapter >= 3 && f.yards > 0 && f.ships > 0 && !worksAsked(f),
-    done: yardTop,
-    text: () => yardLines.line('yard.grow'),
-    picture: () => ({ entry: 'shipyard' }),
-    cost: (f) => ({ blocks: f.yard?.left ?? 4 }),
-  },
-  {
-    // (Sea 40) The Iron City is hers: the iron works her yard now grows by, then the ironclad built in it.
-    id: 'yard-iron-works',
-    steps: ['yard-iron-works', 'yard-next'],
-    want: worksAsked,
-    done: (f) => (f.yard?.tier ?? 0) >= 6,
-    text: () => yardLines.line('yard.works'),
-    picture: () => ({ entry: 'shipyard' }),
-    cost: (f) => ({ blocks: f.yard?.left ?? 12 }),
-  },
-  {
-    id: 'yard-ironclad',
-    steps: ['yard-ironclad'],
-    want: (f) => ironcladAsked(f) || (f.yard?.tier ?? 0) >= 6,
-    done: (f) => f.ironclad === true,
-    text: () => yardLines.line('yard.build-ironclad'),
-    picture: () => ({ boat: true }),
-    cost: (f) => ({ gold: f.ironcladGold ?? SHIPS.ironclad.price, blocks: shipBlocks('ironclad') }),
-  },
-  {
     id: 'sail-out',
     steps: ['sail-out'],
     // (Home 30: once her ship is launched; from chapter 4 the next lighthouse's line leads. It came for the seconds she was on
@@ -297,7 +279,7 @@ export function boatStops(f: Facts): TodoStop[] {
 }
 
 /**
- * (Neighbours 03) The town in sight's one stop: "Hail Haverstock" while she is not hailed, "Ask Haverstock to join:
+ * (Neighbours 03) The town in sight's one stop: "Talk to Haverstock" while she is not hailed, "Ask Haverstock to join you:
  * 800 gold" once hailed (Neighbours 09: not wary of her; short of gold too, the gold is the way on); with her picture.
  * Of the towns in sight, the nearest to Home with something to do (src/life/lights/towns/town-step.ts); none while none has. Its id
  * names her and the act (`town-town-1:hail`): done is the rules' word, so the line is ticked as she is hailed or joins.
@@ -308,10 +290,7 @@ export function townStops(): TodoStop[] {
   const empire = townsAtSea()?.empire;
   if (!step || !empire) return [];
   const tw = step.town;
-  const text =
-    step.act === 'hail'
-      ? townLines.line('towns.hail', { town: tw.name })
-        : townLines.line('towns.join', { town: tw.name, gold: goldText(step.gold ?? 0) });
+  const text = stepText(step);
   return [
     {
       id: step.id,
@@ -320,7 +299,7 @@ export function townStops(): TodoStop[] {
       done: () => townStepDone(step.id) === true,
       text: () => text,
       picture: () => ({ icon: `town-${tw.character}` }),
-      ...(step.act === 'join' ? { cost: () => ({ gold: step.gold ?? 0 }) } : {}),
+      ...(step.act !== 'hail' ? { cost: () => ({ gold: step.gold ?? 0 }) } : {}),
       at: step.at,
     },
   ];
@@ -377,7 +356,7 @@ export function showStops(): TodoStop[] {
 
 /**
  * (Home 33) The next goal: the ship she builds next and what is missing for her. Always the last line of the fold but the
- * lighthouse's; done (ticked) once a ship of that kind is hers. Not while the guide asks for the same ship itself.
+ * lighthouse's; done (ticked) once a ship of that kind is hers.
  */
 export const NEXT_ID = 'next-ship-';
 export function nextStops(f: Facts): TodoStop[] {
@@ -387,7 +366,6 @@ export function nextStops(f: Facts): TodoStop[] {
     {
       id: `${NEXT_ID}${n.kind}`,
       steps: [],
-      want: (q) => !(n.kind === 'ironclad' && (ironcladAsked(q) || worksAsked(q))),
       done: () => false,
       text: () => nextShipText(n.name, n),
       picture: () => ({ boat: true }),
@@ -405,7 +383,9 @@ export function storyOf(f: Facts, more: readonly TodoStop[] = []): TodoStop[] {
   return [...STOPS, ...more, ...realmStops(f), ...nextStops(f), ...lightStops(f), ...townStops(), ...(firstSail(f) ? shows.filter((s) => s.lead) : shows)];
 }
 
-const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({
+const rowOf = (s: TodoStop, f: Facts, text?: string, on: string | null = null): TodoRow => ({
+  ...(on === s.id ? { on: true as const } : {}),
+  ...(!s.done(f) && s.ready?.(f) ? { ready: true as const } : {}),
   id: s.id,
   text: text ?? s.text(f),
   picture: s.picture(f),
@@ -420,7 +400,8 @@ const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({
  * The To do now: up to `n` lines, the first what the goal card says now, then the story's stops not yet done:
  * (Slice 04b) those before the first, still not done (what it is for), then the next ones in order.
  */
-export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonly TodoStop[]; n?: number } = {}): TodoRow[] {
+export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonly TodoStop[]; n?: number; mission?: string | null } = {}): TodoRow[] {
+  const on = o.mission ?? null;
   const steps = o.steps ?? STEPS;
   const story = (o.story ?? storyOf(f)).filter((s) => s.want?.(f) ?? true);
   const n = o.n ?? 3;
@@ -436,13 +417,15 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
     const step = firstStep(steps, f);
     if (step) {
       at = story.findIndex((s) => s.steps.includes(step.id));
+      // (Home 36) The guided part: the one thing the note asks, and nothing yet of what is to come.
+      if (step.says === 'start' && at >= 0 && !story.some((s) => s.lead)) return [rowOf(story[at]!, f)];
       // A goal step no stop owns: listed as itself, in its own words (its card's, else its note's).
-      first = at >= 0 ? rowOf(story[at]!, f) : { id: step.id, text: step.card?.(f) ?? step.text(f), picture: { icon: 'point' }, cost: null, pays: null, done: false, steps: [step.id] };
+      first = at >= 0 ? rowOf(story[at]!, f, undefined, on) : { id: step.id, text: step.card?.(f) ?? step.text(f), picture: { icon: 'point' }, cost: null, pays: null, done: false, steps: [step.id], ...(on === step.id ? { on: true as const } : {}) };
     }
   }
   if (!first && open[0]) {
     at = story.indexOf(open[0]);
-    first = rowOf(open[0], f);
+    first = rowOf(open[0], f, undefined, on);
   }
   if (!first) return [];
   const after = at >= 0 ? story.slice(at + 1).filter((s) => !s.done(f)) : open;
@@ -453,17 +436,19 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
   const light = n > 1 ? all.find((s) => s.id.startsWith(LIGHT_ID)) : undefined;
   // (Home 33) And before it the next ship and what is missing: a line of its own, so nothing is put out for it.
   const next = n > 1 ? all.find((s) => s.id.startsWith(NEXT_ID)) : undefined;
-  const rows = foldRows(f, story, first, all.filter((s) => s !== light && s !== next), light ? n - 1 : n);
-  return [...rows, ...(next ? [rowOf(next, f)] : []), ...(light ? [rowOf(light, f)] : [])];
+  const rows = foldRows(f, story, first, all.filter((s) => s !== light && s !== next), light ? n - 1 : n, on);
+  return [...rows, ...(next ? [rowOf(next, f, undefined, on)] : []), ...(light ? [rowOf(light, f, undefined, on)] : [])];
 }
 
 /** The first line and the `n - 1` after it (the town in sight's and a show's own kept in the fold; a fight in sight first). */
-function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: readonly TodoStop[], n: number): TodoRow[] {
+function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: readonly TodoStop[], n: number, on: string | null): TodoRow[] {
   // Three kinds of line keep a place in the first fold, not behind the story's, the last named the surest of it: the town in
   // sight's stop (Neighbours 03b), a show's own mission (World 11: a lookout tower that has seen her), and (Home 18) her
-  // first charter, route or great work, which is done in a moment, once. (Sea 40) And, surest, the Iron City's ironclad.
+  // first charter, route or great work, which is done in a moment, once.
   const room = n - 1;
-  const kept = ['town-', 'show-', REALM_ID, 'yard-iron'].map((p) => rest.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s);
+  // (Home 34) And the small fight that teaches her fleet, which waits for her click and is done once: the surest of all.
+  const others = rest.filter((s) => s.id !== 'show-fleet-lesson'), lesson = rest.filter((s) => s.id === 'show-fleet-lesson');
+  const kept = [...['town-', 'show-', REALM_ID, ...(on ? [on] : [])].map((p) => others.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s), ...lesson];
   let shown = rest.slice(0, room);
   if (room > 0 && kept.some((s) => !shown.includes(s))) {
     const keep = kept.slice(-room);
@@ -471,8 +456,15 @@ function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: re
   }
   // (Fighting 16) A fight in sight (a show's row that says `lead`) is the first line; what the card says comes after it.
   const fight = story.find((s) => s.lead && !s.done(f));
-  if (fight && fight.id !== first.id) return [rowOf(fight, f), first, ...shown.filter((s) => s !== fight).map((s) => rowOf(s, f))].slice(0, Math.max(n, 1));
-  return [first, ...shown.map((s) => rowOf(s, f))];
+  if (fight && fight.id !== first.id) return [rowOf(fight, f, undefined, on), first, ...shown.filter((s) => s !== fight).map((s) => rowOf(s, f, undefined, on))].slice(0, Math.max(n, 1));
+  return [first, ...shown.map((s) => rowOf(s, f, undefined, on))];
+}
+
+/** (Home 36) The mission she clicked is over: done, or no longer in the story. */
+export function missionOver(f: Facts, id: string): boolean {
+  if (todoDone(f, id)) return true;
+  const stop = storyOf(f).find((s) => s.id === id);
+  return stop ? stop.want?.(f) === false : !STEPS.some((s) => s.id === id && s.when(f));
 }
 
 /** Whether a to-do is done now: its stop's own test, or (a goal step no stop owns) the step's. */

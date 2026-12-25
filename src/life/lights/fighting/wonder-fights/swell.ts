@@ -15,10 +15,15 @@ type Toss = (x: number, z: number, yaw: number, out: Swell) => void;
 const tosses = new WeakMap<LifeStage, Toss>();
 export const tossedBy = (stage: LifeStage, fn: Toss | null): void => void (fn ? tosses.set(stage, fn) : tosses.delete(stage));
 
+/** (Slice 08) The wall of water in the first storm's film, under whatever ship is there. */
+const walls = new WeakMap<LifeStage, Toss>();
+export const liftedBy = (stage: LifeStage, fn: Toss | null): void => void (fn ? walls.set(stage, fn) : walls.delete(stage));
+
 /** The waves' swell at (x, z) for a ship whose bow points along `yaw` (sin x, cos z), in one object reused every call. */
 export function waveSwellOf(stage: LifeStage, x: number, z: number, yaw: number): Readonly<Swell> {
   out.heave = out.roll = out.pitch = 0;
   tosses.get(stage)?.(x, z, yaw, out);
+  walls.get(stage)?.(x, z, yaw, out);
   const e = empireOf(stage), waves = e ? contentOf(e, wonderFights)?.crests : undefined;
   if (!waves?.length) return out;
   for (const w of waves) {

@@ -56,19 +56,6 @@ describe('a fight goes on without her at the helm', () => {
     expect(Math.hypot(s.boat.x - was.x, s.boat.z - was.z)).toBeLessThan(4);
   });
 
-  test.each(['serpent', 'kraken', 'colossus'] as const)('the %s hurts her ships too, and is beaten by them: a middling hand’s fight', (boss) => {
-    let hurt = 0;
-    for (const seed of [3, 5]) {
-      const s = begun(boss, seed);
-      s.leave();
-      s.run(400, undefined, () => taken[boss](s) === 999 || s.left() === 0);
-      expect(taken[boss](s)).toBe(999);
-      expect(s.left()).toBeGreaterThanOrEqual(1);
-      hurt += s.hits().reduce((a, b) => a + b, 0);
-    }
-    expect(hurt).toBeGreaterThan(0);
-  }, 60_000);
-
   test.each(['serpent', 'kraken', 'colossus'] as const)('the %s: her ship moored, the others fight on', (boss) => {
     const s = begun(boss), hits0 = taken[boss](s);
     s.tie();

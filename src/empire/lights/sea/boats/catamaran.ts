@@ -3,8 +3,8 @@
 import type { BoatDef } from './define';
 
 export const catamaran: BoatDef = {
-  level: 2,
-  price: 1200,
+  unlock: 1000,
+  build: 350,
   blocks: 40,
   minutes: 0.5,
   top: 3,

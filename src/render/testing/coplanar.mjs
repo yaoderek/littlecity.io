@@ -3,7 +3,7 @@
 // Faces drawn in one plane on top of each other with different ink ids (Look). Such pairs used to
 // flicker as the camera moved; the view now settles most of them (docs/swarm/steady-ink.md) but the
 // fix that always works is in the geometry: lift the detail a hair (0.004) or leave the hidden face out.
-// `src/render/testing/coplanar.test.ts` holds the dense towns to their allow-list.
+// Nothing in the gate runs this: it is a tool to look with (Platform 34).
 //
 //   node src/render/testing/coplanar.mjs [scenario ...] [--min 0.0005] [--props=1] [--actors=1] [--pairs]   default: everything
 //

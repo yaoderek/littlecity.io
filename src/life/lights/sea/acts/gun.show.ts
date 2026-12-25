@@ -9,6 +9,7 @@
 // (Home 30: it is bought on her card's Guns row, src/ui/lights/dock.ts, as every ship's are.)
 // Caps: one gun, two crew, six balls, about twenty puffs and splinters.
 
+import { talkOf } from '../rescue/talk';
 import { hyp } from '@/core/hyp';
 import { SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
@@ -16,6 +17,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import type { Voyage } from '@/empire/voyage/voyage';
 import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { smoothBall } from '@/gen/soft';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { wakeRing } from '@/life/boats/afloat';
 import { cannonBallMesh } from '@/life/cannon/art';
@@ -35,7 +37,7 @@ import townLines from '@/life/lights/fighting/town-ships/town-ships.lines';
 import duel from '@/life/lights/fighting/duel/duel.rules';
 import { ARC, FALL_Y } from '@/life/lights/fighting/blast/arc';
 import { fleshAt } from '@/life/lights/fighting/kraken/flesh';
-import { hitAt, splashAt as bigSplashAt, thudAt, warmHits } from '@/life/lights/fighting/blast/hit';
+import { hitAt, splashAt as bigSplashAt, stoneAt, thudAt, warmHits } from '@/life/lights/fighting/blast/hit';
 import gun, { GUN, type Ball, type Fall, type Gun } from './gun.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -46,6 +48,16 @@ const DECK = { size: 1.05, barrelY: 0.36 * 1.05, barrel: 0.42 * 1.05, turn: 3.2 
 const BALL = 0.8;
 /** The pencil of the ball's trail: warm and dark, never black. */
 const PENCIL = '#4b3f36';
+
+/** (Sea 45) The golden cannon's tenth ball: big enough to be seen all its way. */
+function goldBallMesh(): MeshData {
+  return cached('gun-gold-ball', () => {
+    const b = new MeshBuilder({ ink: 'gun-gold-ball' });
+    b.setColor('#ffc83a').setPattern(PATTERN.metal).setInk('ball');
+    smoothBall(b, 0, 0, 0, 0.34, 0.34, 0.34, 12, 8);
+    return b.build();
+  });
+}
 
 /** The ball's trail: a short pencilled stroke behind it, tapering to nothing. The ball at the origin, the stroke along −Z. */
 function trailMesh(): MeshData {
@@ -165,6 +177,8 @@ export function sayKept(back: (() => void)[], stage: LifeStage, line: SeaLine): 
 
 interface Flight {
   ball: Ball;
+  /** (Sea 45) The golden cannon's tenth: a great gold ball drawn over the plain one. */
+  gold?: InstanceHandle | null;
   age: number;
   from: { x: number; y: number; z: number };
   h: InstanceHandle;
@@ -263,7 +277,8 @@ function fallSeen(st: State, g: Gun, f: Fall, voyage: Voyage): void {
     hitAt(st.fx, st.stage, at.x, f.y ?? SEA_Y + 0.6, at.z, { kill: !!f.sank, flesh: fleshAt(st.stage, f.x, f.z) });
     // (Fighting 19) Her own ship struck by her own ball: said over it.
     if (f.own?.length) sayKept(st.back, st.stage, { ui: 'sea-gun-own', text: townLines.line('town-ships.own'), x: f.x, y: SEA_Y + 3.2, z: f.z, life: 3 });
-  } else if (f.y !== undefined) thudAt(st.fx, f.x, f.y, f.z);
+  } else if (f.stone && f.y !== undefined) stoneAt(st.fx, f.x, f.y, f.z, f.stone);
+  else if (f.y !== undefined) thudAt(st.fx, f.x, f.y, f.z);
   else if (voyage.solid(f.x, f.z)) thudAt(st.fx, f.x, SEA_Y + 0.3, f.z);
   else bigSplashAt(st.fx, st.stage, f.x, f.z);
 }
@@ -343,7 +358,9 @@ export default defineSystem<State>({
       st.seenBalls.add(b);
       const from = muzzle ?? { x: b.fromX, y: SEA_Y + 0.6, z: b.fromZ };
       const kit = st.spare.pop() ?? { h: st.stage.spawnMesh(cannonBallMesh(), HIDDEN), trail: st.stage.spawnMesh(trailMesh(), HIDDEN) };
-      st.flights.push({ ball: b, age: 0, from, ...kit });
+      const gold = b.fx?.golden ? st.stage.spawnMesh(goldBallMesh(), HIDDEN) : null;
+      gold?.setParams(1, 0, 0, 2);
+      st.flights.push({ ball: b, age: 0, from, gold, ...kit });
       // (A ball of her hand's names no foe: the gun stays laid where she aims.)
       if (b.foe) st.at = b.foe;
       if (!fired) {
@@ -364,6 +381,7 @@ export default defineSystem<State>({
       if (u >= 1) {
         f.h.setMatrix(HIDDEN);
         f.trail.setMatrix(HIDDEN);
+        f.gold?.release();
         st.spare.push({ h: f.h, trail: f.trail });
         st.flights.splice(i, 1);
         continue;
@@ -375,6 +393,7 @@ export default defineSystem<State>({
       const high = ARC.base + far * ARC.by + (b.lob ?? 0);
       const x = f.from.x + dx * u, z = f.from.z + dz * u, y = f.from.y + dy * u + arc(u) * high;
       f.h.setMatrix(place(x, y, z, 0, BALL, BALL, BALL, st.m));
+      f.gold?.setMatrix(place(x, y, z, f.age * 9, 1, 1, 1, st.m));
       // The stroke lies along the way it has come.
       const vy = dy + high * 4 * (1 - 2 * u);
       const grown = Math.min(1, u * 5) * (far > 2 ? 1 : far / 2);
@@ -393,7 +412,7 @@ export default defineSystem<State>({
     }
 
     // ── two of the crew at the gun: bent to it while it is loaded again, standing clear once it is ──
-    if (!aboard || !helm || !hull || crewActs()) {
+    if (!aboard || !helm || !hull || crewActs() || talkOf(st.stage).beat) {
       st.crew?.forEach((w) => w.hide());
       st.busy = 0;
       return;
@@ -424,6 +443,7 @@ export default defineSystem<State>({
     for (const b of st.back.splice(0)) b();
     st.deck?.release();
     st.crew?.forEach((w) => w.release());
+    for (const f of st.flights) f.gold?.release();
     for (const f of [...st.flights, ...st.spare]) {
       f.h.release();
       f.trail.release();

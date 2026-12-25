@@ -6,8 +6,8 @@
 // Each hit shows on her: the first tears a pale hole in her side, the second another and she lists, the third
 // sinks her: down by the bow in three seconds. Her timber floats where she sank as long as the rules say it does
 // (order 02c): taken aboard (the rules pay its blocks then), it flies to her deck and the blocks' cards fly to the
-// count; left too long, it goes under. Her name is said once as she comes in reach; "Sunk. Her timber floats."
-// once where she went down, and "Her timber aboard: 4 Blocks" as it is taken.
+// count; left too long, it goes under. Her name is said once as she comes in reach; "Sunk! Sail over the wood to pick it up."
+// once where she went down, and "Wood aboard: 4 Blocks" as it is taken.
 // Caps: one hulk, one sinking, five floating timbers, four wisps.
 
 import { SEA_Y } from '@/core/grid';

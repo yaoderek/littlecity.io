@@ -33,8 +33,8 @@ import { attackOf } from './works/attack-alert';
 import './guide/guide.css';
 import './raid-tools.css';
 
-/** Seconds: a landing is in sight before the gift; their pace is halved for this long; the lesson at the most; the last line stands. */
-const T = { landing: 4, slow: 20, most: 75, last: 6 } as const;
+/** Seconds: the view's glide to their ship; a landing is in sight before the gift; their pace is halved for this long; the lesson at the most; the last line stands. */
+const T = { glide: 1.4, landing: 4, slow: 20, most: 75, last: 6 } as const;
 /** The film begins only with this many seconds of their coming left (src/life/lights/films/raid). */
 const FILM_LEFT = 5;
 const NS = 'http://www.w3.org/2000/svg';
@@ -60,7 +60,10 @@ export function createRaidToolsUi(o: {
   ray?(x: number, y: number): { origin: readonly number[]; dir: readonly number[] };
   /** Their pictures fly to the bar, each with its words. */
   show(kinds: readonly string[], say: (name: string) => string): void;
-  flying(): boolean;
+  /** They fly still, or the last one's name stands over the bar: the hand waits. */
+  telling(): boolean;
+  /** The view glides to a place on the water. */
+  look(x: number, z: number): void;
 }): RaidToolsUi {
   const finger = el('div', { class: 'lc-tutor-hand lc-guide-hand', attrs: { 'data-ui': 'raid-tools-hand', 'aria-hidden': 'true', hidden: '' }, html: icon('point') });
   const words = el('span', { class: 'lc-tutor-text' });
@@ -77,7 +80,7 @@ export function createRaidToolsUi(o: {
 
   let pointer: { x: number; y: number } | null = null;
   let had = { bolt: 0, bomb: 0 };
-  let beat: Beat | null = null, began = 0, saidAt = 0, seenAt: number | null = null, slowed = false, wanted = false, raided = false;
+  let beat: Beat | null = null, began = 0, saidAt = 0, seenAt: number | null = null, looked: number | null = null, slowed = false, wanted = false, raided = false;
   const now = (): number => performance.now() / 1000;
   const off = addTodos(o.stage, () => (toolsOf(o.stage)?.guard === 'wanted' ? [{ id: 'guard-harbour', text: lines.line('raid-tools.guard'), picture: 'cannon', hint: lines.line('raid-tools.guard-hint'), isDone: () => toolsOf(o.stage)?.guard === 'done' }] : []));
 
@@ -149,14 +152,25 @@ export function createRaidToolsUi(o: {
       const tab = tray.el.querySelector<HTMLElement>('[role="tab"][data-drawer="tools"]');
       return shown(tab) ? handOn(tab) : hideHand();
     }
-    const f = foes[0];
+    const b = root.getBoundingClientRect();
+    const seen = (q: Foe): boolean => {
+      const [x, y] = o.screen([q.x, SEA_Y + 1.6, q.z]);
+      return x > 20 && y > 50 && x < b.width - 20 && y < b.height - 150;
+    };
+    const f = foes.find(seen) ?? foes[0];
     if (!f) return hideHand();
-    const [x, y] = o.screen([f.x, SEA_Y + 1.6, f.z]), b = root.getBoundingClientRect();
-    if (x > 20 && y > 50 && x < b.width - 20 && y < b.height - 150) {
+    if (seen(f)) {
+      const [x, y] = o.screen([f.x, SEA_Y + 1.6, f.z]);
       // (Over the ship, not on the ship: her click goes through; near it with the pointer, the glow says it.)
       if (pointer && Math.hypot(pointer.x - x, pointer.y - y) < 70) return hideHand();
       return handTo(x, y);
     }
+    // None in the view as she takes the tool: it glides to their lead ship, once. After that the view is hers.
+    if (looked === null) {
+      looked = now();
+      o.look(f.x, f.z);
+    }
+    if (now() - looked < T.glide) return hideHand();
     // Out of the view: the red marker at the screen's edge takes her there.
     const edge = o.root()?.querySelector<HTMLElement>('[data-ui="raid-mark"]');
     if (shown(edge)) handOn(edge);
@@ -235,8 +249,8 @@ export function createRaidToolsUi(o: {
         // (A landing's boats rowing home, beaten, are still afloat: the raid itself is over.)
         const on = under && (e.raiding !== null || (attackOf(e)?.now ?? null) !== null);
         if (beat === 'strike' && !on && api.held('lightning') >= had.bolt) later();
-        if (beat === null && on && !o.flying() && !map && !inJob() && !filmHolds() && filmShown() === 0) {
-          [began, beat] = [now(), 'strike'];
+        if (beat === null && on && !o.telling() && !map && !inJob() && !filmHolds() && filmShown() === 0) {
+          [began, beat, looked] = [now(), 'strike', null];
           had = { bolt: api.held('lightning'), bomb: api.held('bomb') };
           setLearning(o.stage, true);
         }

@@ -526,7 +526,8 @@ export function createVoyage(host: VoyageHost): Voyage {
   const landingBerth = berthOf(plan, solid, host.wreck ?? null);
   /** Her berth at home: the landing's, or (Sea 16b) alongside her pier while it stands (`followPier`). One object throughout. */
   const berth: Mooring = { ...landingBerth };
-  const finds = plan.finds;
+  // (Sea 46: the shipwrecked are met by their own act, never come upon as a find.)
+  const finds = plan.finds.filter((f) => f.kind !== 'rescue');
   const wrecksOn = host.wrecks === true;
 
   // ── Lit water and the lamp ──

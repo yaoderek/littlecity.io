@@ -12,6 +12,8 @@
 //               flying off its head, slumps back, a round of foam spreads at its foot and rings run out. Seen from
 //               the helm at the gun's full reach
 //   thudAt      a ball on land: a small burst, clods of earth and a puff of dust
+//   stoneAt     a ball on stone that nothing breaks (a lighthouse; Lighthouses 11): a flash, chips of pale stone flying
+//               off the face it struck, a roll of dust, and a black scorch that stays a while and fades
 //   jolt        the struck ship's shake: told where a hit was (`joltShip`), each ship's drawing adds `joltOf` to its
 //               swell (a quick roll and dip, gone in half a second). Ships within JOLT.reach of the hit shake, the
 //               nearer the more
@@ -26,7 +28,9 @@ import { fly, place } from '@/life/motion/pose';
 import { facingCamera, rough } from '@/life/lights/view';
 import { dustPuffMesh, powderSmokeMesh, timberMesh } from '@/parts/lights/battle';
 import type { Fx } from '@/life/lights/sea/acts/gun.show';
-import { bangMesh, burstMesh, clodMesh, columnMesh, dropMesh, foamMesh } from './hit.art';
+import type { Stopped } from './arc';
+import type { Face } from './solid';
+import { bangMesh, burstMesh, chipMesh, clodMesh, columnMesh, dropMesh, foamMesh, scorchMesh } from './hit.art';
 
 /** The hit's sizes (world units) and lives (seconds). */
 export const HIT = {
@@ -197,6 +201,45 @@ export function thudAt(fx: Fx, x: number, y: number, z: number): void {
   });
 }
 
+/** A ball on stone: the flash's radius, the chips thrown, the scorch's breadth and the seconds it stays. */
+export const STONE = { burst: 1.35, chips: 11, scorch: 2.1, stays: 16 } as const;
+
+/** A ball burst on stone at (x, y, z), on a face looking (nx, nz). */
+export function stoneAt(fx: Fx, x: number, y: number, z: number, { nx, nz, r = 9 }: Face): void {
+  const ox = x + nx * 0.35, oz = z + nz * 0.35, turn = spread(x, z, 1) * Math.PI;
+  burst(fx, ox + nx * 0.5, y + 0.1, oz + nz * 0.5, STONE.burst, HIT.burstLife * 1.15, turn);
+  const n = rough() ? 5 : STONE.chips;
+  for (let i = 0; i < n; i++) {
+    // Off the face, to both sides of it, up and then a long way down.
+    const side = (spread(x, z, i) - 0.5) * 4.4, out = 1.6 + spread(z, x, i + 2) * 2.4, up = 1.2 + spread(x, z, i + 6) * 3.4;
+    const s = 0.8 + spread(z, x, i + 9) * 1.3, a = spread(x, z, i + 12) * 6;
+    fx.play('stone-chip', chipMesh, 1.5, (t, m) => {
+      const q = t * 1.5;
+      fly(ox + (nx * out - nz * side) * q, Math.max(SEA_Y - 0.4, y + up * q - 6.2 * q * q), oz + (nz * out + nx * side) * q, a + q * 6, q * 8, q * 5, s * (t > 0.85 ? (1 - t) / 0.15 : 1), m);
+    });
+  }
+  for (let i = 0; i < (rough() ? 2 : 4); i++) {
+    const side = (i - 1.5) * 0.55;
+    fx.play('dust', dustPuffMesh, 1.9 + i * 0.15, (t, m) => {
+      const s = Math.max(0.01, (0.9 + t * 2) * (1 - t ** 3));
+      place(ox + nx * (0.3 + t * 1.3) - nz * side * (1 + t), y - 0.1 - t * (0.5 + i * 0.25), oz + nz * (0.3 + t * 1.3) + nx * side * (1 + t), i * 1.6, s, s * 0.9, s, m);
+    }, 0.04 + i * 0.05);
+  }
+  // The scorch: flat on the face, turned as it looks; it shrinks to nothing at the last.
+  // (No wider than the wall it is on has room for: its edges would stand off a slim tower.)
+  const yaw = Math.atan2(nx, nz), wide = Math.min(STONE.scorch, r * 1.15), off = r < 2 ? 0.07 : 0.16;
+  fx.play('stone-scorch', scorchMesh, STONE.stays, (t, m) => {
+    const s = wide * Math.min(1, t * STONE.stays * 9) * (t > 0.7 ? 1 - ((t - 0.7) / 0.3) ** 2 : 1);
+    place(x + nx * off, y, z + nz * off, yaw, Math.max(0.01, s), Math.max(0.01, s), 1, m);
+  });
+}
+
+/** A foe's or her fleet's ball stopped by what stood in its way (./arc.ts `stopBall`). */
+export function stopAt(fx: Fx, x: number, z: number, stop: Stopped): void {
+  if (stop.stone) stoneAt(fx, x, stop.y, z, stop.stone);
+  else thudAt(fx, x, stop.y, z);
+}
+
 /** Everything a hit and a splash draw, made ready before the first (a drawing's first use costs a long frame). */
 export function warmHits(fx: Fx): void {
   fx.warm('hit-burst', burstMesh);
@@ -204,6 +247,8 @@ export function warmHits(fx: Fx): void {
   fx.warm('hit-column', columnMesh);
   fx.warm('hit-drop', dropMesh);
   fx.warm('hit-foam', foamMesh);
+  fx.warm('stone-chip', chipMesh);
+  fx.warm('stone-scorch', scorchMesh);
 }
 
 // ── the struck ship's shake ──

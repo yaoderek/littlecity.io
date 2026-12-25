@@ -15,3 +15,16 @@ Derek, 2026-12-24, his own design. It wins over older orders (Home 32's free can
 9. The Great Lighthouse shows once, very far, faint in the haze, in the direction one of them points. Then the next town is in sight from there, or its smoke or light, and the open water leads to it. No marker, no mission raised (Home 36).
 10. The home harbour and its near waters hold nothing else: no treasure map, no drifting bottle, castaways, driftwood, crab or storm. The fishing spot stays. The first treasure map comes only after the first town (Sea 45).
 Beside you: Home 36 (`monterrey`) is quieting the guide after the orchard; tell the guide as little as you can and touch only the set-sail and helm steps. Scenes: `first-launch` (the last second of the mend), `rescue` (leaving the bay, lantern ahead), `rescue-talk`. Nine languages. Play it whole, as a player who clicks at once, one who waits, and one who ignores the wreck. Rules: `docs/studio/WAVE-2026-12-22.md`, and its last section on checks first of all.
+
+## Result
+
+Done, both parts, on `yaoderek/first-sail-rescue`. Scenes: `first-launch`, `rescue`, `rescue-talk`.
+
+- **The rescue** (`src/life/lights/sea/rescue/`): the rocks and the broken ship at the harbour's tip; the lantern flashes a star as it swings and "Ahoy!" is called over the water till she comes (often at first, then seldom). She slows, Talk, one unbroken view there and back, Come aboard or Not now. The cannon comes over on a rope, with `PAY.sailors` gold. "Aim with the mouse…" stands alone till she has fired.
+- **Home**: the three walk up the beach and the town is told. With every house full they wait for a bed (kept in the save) and are counted as one comes free.
+- **Until she has the cannon** nothing hostile comes near. Then, till a town is met, the nearest one's light glows over the sea, at the picture's top edge where it lies above it. No marker.
+- **Landing 10**: water all round the rocks (on some seeds they touched the shore and were drawn as one with its cliff). Worlds begun on 9 keep theirs.
+
+Not as ordered: the cannon stands amidships, where her gun always was: her crew, the aim and the smoke are all laid out from there, and the mast and sail stand before the bows. The Great Lighthouse is shown 21 to 30 degrees aside of its true bearing, so that the land does not hide it.
+
+Seen in pictures: the talk (seeds 7, 21), a barrel hit, the three ashore, the town's light after the rescue (seed 21), a phone upright. Not seen: the town's light for one who sails past without stopping, a phone on its side, a drag and fire on the phone, a whole new game played from its first minute, leaving the helm in the middle of the talk.

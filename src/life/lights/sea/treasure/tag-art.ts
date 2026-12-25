@@ -1,0 +1,2 @@
+/** A rolled treasure map, small: its button's picture. Owner: Sea. */
+export const TAG_ART = '<svg viewBox="0 0 24 24"><path d="M5 5.500l14-1.500v14L5 19.500z" fill="#f0dfae"/><path d="M7.500 9.500q3-2 4.500 1t4 1" stroke="#6e3a24" stroke-dasharray="2 1.700"/><path d="M14.800 12.800l3 3M17.800 12.800l-3 3" stroke="#c8362f" stroke-width="1.900"/><path d="M5 5.500q-2 .4-1.600 2 .5 1.200 1.600.6M19 18q2-.4 1.600-2-.5-1.200-1.600-.6"/></svg>'.replace(/(\.\d)00/g, '$1');

@@ -194,7 +194,7 @@ try {
     say(`hailplay: act ${JSON.stringify(await page.evaluate(() => window.__lc.sea.debug().act))}`);
     await page.keyboard.press('KeyE');
     const said = await page
-      .waitForFunction(() => /lights its shore/.test(document.body.innerText), null, { timeout: 40_000, polling: 250 })
+      .waitForFunction(() => /has lit its shore/.test(document.body.innerText), null, { timeout: 40_000, polling: 250 })
       .then(() => true, () => false);
     say(`hailplay: the shore line said ${said}`);
     say(`hailplay: lines on the screen ${JSON.stringify(await page.evaluate(() => document.body.innerText.split('\\n').filter((l) => /shore|Haverstock/.test(l))))}`);

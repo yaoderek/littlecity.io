@@ -2,13 +2,13 @@
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('reef', {
-  en: { 'reef.aground': '{name}: rock under her keel. No harm done, and there is a way through.' },
-  zh: { 'reef.aground': '{name}：船底碰到了礁石。没有受损，这里有一条水路能穿过去。' },
-  es: { 'reef.aground': '{name}: roca bajo la quilla. Sin daño, y hay un paso para cruzar.' },
-  fr: { 'reef.aground': '{name} : de la roche sous la quille. Aucun mal, et il y a un passage.' },
-  pt: { 'reef.aground': '{name}: rocha debaixo da quilha. Sem estragos, e há uma passagem.' },
-  ja: { 'reef.aground': '{name}：竜骨の下に岩。傷はない。抜けられる水路があるはずだ。' },
-  ko: { 'reef.aground': '{name}: 용골 아래 바위예요. 다친 데는 없고, 빠져나갈 물길이 있어요.' },
-  de: { 'reef.aground': '{name}: Fels unter dem Kiel. Kein Schaden, und es gibt einen Weg hindurch.' },
-  tr: { 'reef.aground': '{name}: omurganın altında kaya. Zarar yok, içinden geçen bir yol var.' },
+  en: { 'reef.aground': '{name}. Ouch, that scraped! No harm done, and there’s a way through.' },
+  zh: { 'reef.aground': '{name}。哎哟，蹭到底了！没事，这儿有路能穿过去。' },
+  es: { 'reef.aground': '{name}. ¡Uy, eso ha rozado! No pasa nada, hay un paso por aquí.' },
+  fr: { 'reef.aground': '{name}. Aïe, ça a frotté ! Rien de cassé, et il y a un passage.' },
+  pt: { 'reef.aground': '{name}. Ui, isso raspou! Não foi nada, e há uma passagem.' },
+  ja: { 'reef.aground': '{name}。おっと、こすった！傷はないよ。どこかに抜け道がある。' },
+  ko: { 'reef.aground': '{name}. 앗, 긁혔어요! 괜찮아요, 지나갈 길이 있어요.' },
+  de: { 'reef.aground': '{name}. Autsch, das hat geschrammt! Nichts passiert, und es gibt einen Weg hindurch.' },
+  tr: { 'reef.aground': '{name}. Ay, sürttü! Bir şey olmadı, içinden geçen bir yol var.' },
 });

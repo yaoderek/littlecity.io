@@ -7,6 +7,7 @@
 import { contentOf } from '@/empire/lights/shared/content';
 import { hullOf } from '@/empire/voyage/sailing';
 import fleet from '@/life/lights/fighting/fleet/fleet.rules';
+import lesson from '@/life/lights/fighting/fleet-lesson/fleet-lesson.rules';
 import lines from '../moor/moor.lines';
 import { defineAct, type ActTarget } from './act';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
@@ -19,9 +20,11 @@ export default defineAct({
   targets(w) {
     const f = contentOf(w.empire, fleet);
     if (!f) return [];
+    // (Home 34) One out of the fight goes home first.
+    const limping = contentOf(w.empire, lesson)?.limping ?? null;
     const out: ActTarget[] = [];
     for (const s of f.ships()) {
-      if (s.helm || s.lies === 'with') continue;
+      if (s.helm || s.lies === 'with' || s.key === limping) continue;
       const at = f.where(s.ship);
       if (!at) continue;
       out.push({ id: `cast-off:${s.ship}`, x: at.x, z: at.z, reach: CAST_REACH, point: true, long: hullOf(s.kind as CraftKind)[0], heading: at.heading });

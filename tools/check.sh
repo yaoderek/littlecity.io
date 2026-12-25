@@ -1,24 +1,27 @@
 #!/bin/bash
 # Checks what you have COMMITTED on GitHub's machines, not on Derek's Mac: typecheck, lint, the Free game's digest, and the
-# test files you name. Takes one to three minutes and nothing of the Mac. Prints only what failed.
+# test files you name. Takes two to four minutes and nothing of the Mac. Prints each part's answer, and what failed.
 #
 #   tools/check.sh [test file or folder ...]
+#
+# It never asks GitHub's API (its hourly limit is shared by us all): the check writes its answer to the branch checked/<name>.
 set -euo pipefail
-repo=yaoderek/littlecity.io
+repo=https://github.com/yaoderek/littlecity.io.git
 name="$(basename "$(git rev-parse --show-toplevel)")"
 git diff --quiet HEAD || echo "note: uncommitted changes are not in this check"
 c="$(git commit-tree 'HEAD^{tree}' -p HEAD -m "Check $name $(date +%s)" -m "tests: $*")"
-git push -q -f "https://github.com/$repo.git" "$c:refs/heads/try/$name" 2>/dev/null
-id=""
-for _ in $(seq 20); do
-  id="$(gh run list -R $repo --workflow check.yml --commit "$c" -L 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"
-  [ -n "$id" ] && break; sleep 3
+git push -q -f "$repo" "$c:refs/heads/try/$name" 2>/dev/null
+seen=""; sleep 60
+for _ in $(seq 100); do
+  now="$(git ls-remote "$repo" "refs/heads/checked/$name" 2>/dev/null | cut -f1 || true)"
+  if [ -n "$now" ] && [ "$now" != "$seen" ]; then
+    seen="$now"; git fetch -q --no-tags "$repo" "$now" 2>/dev/null || { seen=""; sleep 10; continue; }
+    said="$(git log -1 --format=%B "$now")"
+    case "$said" in
+      "success $c"*) printf '%s\n' "$said" | tail -n +3; exit 0 ;;
+      *" $c"*) printf '%s\n' "$said" | tail -n +3; exit 1 ;;
+    esac
+  fi
+  sleep 10
 done
-[ -n "$id" ] || { echo "GitHub did not start the check"; exit 2; }
-gh run watch "$id" -R $repo --interval 10 >/dev/null 2>&1 || true
-gh run view "$id" -R $repo --json jobs -q '.jobs[] | "\(.name): \(.conclusion)"'
-[ "$(gh run view "$id" -R $repo --json conclusion -q .conclusion)" = success ] && exit 0
-gh run view "$id" -R $repo --json jobs -q '.jobs[] | select(.conclusion=="failure") | .databaseId' | while read -r j; do
-  gh api "repos/$repo/actions/jobs/$j/logs" | sed $'s/\x1b\\[[0-9;]*m//g; s/^[0-9TZ:.-]* //' | grep -E "##\[error\]|error |FAIL|AssertionError|✖|^ +[0-9]+:[0-9]+ |Tests |digest" | cut -c1-600 | head -60
-done
-exit 1
+echo "no answer from GitHub in 18 minutes: not checked"; exit 2

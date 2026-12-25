@@ -11,6 +11,7 @@
 import { boatOf } from '@/empire/lights/sea/boats';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
+import { heldByKite } from '../treasure/items.rules';
 import { deepestIn, HULL_GAP, hullFits, hullOf as craftHull, type Boat, type HullBox } from '@/empire/voyage/sailing';
 import type { Voyage } from '@/empire/voyage/voyage';
 import wonderFights from '../../fighting/wonder-fights/wonder-fights.rules';
@@ -29,7 +30,8 @@ export interface SeaAtHer {
 }
 
 /** The share of her pace rough water leaves her at a point (1 on calm water). */
-export function roughPace(empire: Empire, x: number, z: number, kind = '', keel = 1): number {
+export function roughPace(empire: Empire, x: number, z: number, kind = '', keel = 1, ship: number | null = null): number {
+  if (heldByKite(empire, { kind, ship })) return 1;
   const r = (contentOf(empire, roughSea)?.roughAt(x, z) ?? 0) * (empire.lightPower('calm') ?? 1) * (boatOf(kind)?.steady ?? 1) * keel;
   return 1 - (1 - ROUGH.slow) * r;
 }
@@ -41,7 +43,7 @@ export function carryHer(empire: Empire, voyage: Voyage, dt: number, clock: numb
   if (!voyage.helm || voyage.course || voyage.sailingIn || !(dt > 0)) return out;
   // (Lighthouses 10) With the Upside-Down City's light lit, both take her with a share of their strength.
   // (Sea 43) So does a paddle steamer, whoever's light is lit.
-  const calm = (empire.lightPower('calm') ?? 1) * (boatOf(voyage.craft.kind)?.steady ?? 1) * keel;
+  const calm = (empire.lightPower('calm') ?? 1) * (boatOf(voyage.craft.kind)?.steady ?? 1) * keel * (heldByKite(empire, voyage.craft) ? 0 : 1);
   const rough = (contentOf(empire, roughSea)?.roughAt(b.x, b.z) ?? 0) * calm;
   const swirl = contentOf(empire, whirlpool)?.flowAt(b.x, b.z) ?? null;
   const flow = swirl && calm < 1 ? { ...swirl, u: swirl.u * calm, vx: swirl.vx * calm, vz: swirl.vz * calm, turn: swirl.turn * calm } : swirl;

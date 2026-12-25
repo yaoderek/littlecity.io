@@ -20,7 +20,7 @@ import { cellInGrid, validPlacedKind } from '@/world/world';
 import { EDGE_KINDS, FLOOR_KINDS, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
 import { SIZE_X, SIZE_Z, type CellKey, type EdgeKey } from '@/core/grid';
 import { colorsOf } from '@/core/whole';
-import type { Block, Rot, World } from '@/core/world';
+import type { Block, Front, Rot, World } from '@/core/world';
 import { CHART_SIZE_4, NEAR_SIZE } from './chart';
 import { RIDGE_TOP } from './geography/ridges';
 
@@ -42,7 +42,7 @@ export interface EmpireRecord {
   size: number;
   nextSeq: number;
   /** [cell, kind, colour, rot, seq, style, ruin] per block. */
-  blocks: [number, string, number, number, number, number, number][];
+  blocks: [number, string, number, number, number, number, number, number?][];
   floors: [number, string][];
   edges: [number, string][];
   /** Reshaped land: [column index, height]. */
@@ -64,7 +64,7 @@ export function toRecord(id: string, w: World, size: number, seen: Uint8Array, s
     seed: w.seed,
     size,
     nextSeq: w.nextSeq,
-    blocks: [...w.blocks].map(([c, b]) => [c, b.kind, b.color, b.rot, b.seq, b.style ?? 0, b.ruin ?? 0]),
+    blocks: [...w.blocks].map(([c, b]) => [c, b.kind, b.color, b.rot, b.seq, b.style ?? 0, b.ruin ?? 0, ...(b.front ? ([b.front] as [number]) : ([] as []))]),
     floors: [...w.floors],
     edges: [...w.edges],
     land: [...(w.terrainEdits ?? [])],
@@ -92,7 +92,7 @@ export function readRecord(r: unknown): ReadResult {
     const blocks = new Map<CellKey, Block>();
     let top = 0;
     for (const b of rec.blocks) {
-      const [c, kind, color, rot, seq, style, ruin] = Array.isArray(b) ? b : [];
+      const [c, kind, color, rot, seq, style, ruin, front] = Array.isArray(b) ? b : [];
       const ok = cellInGrid(c) && validPlacedKind(kind) && isInt(color) && color >= 0 && color < colorsOf(kind) && isInt(rot) && rot >= 0 && rot < 4 && isInt(seq) && seq > 0 && !blocks.has(c);
       if (!ok) {
         dropped++;
@@ -101,6 +101,7 @@ export function readRecord(r: unknown): ReadResult {
       const block: Block = { kind: kind as PlacedKind, color, rot: rot as Rot, seq };
       if (isInt(style) && style > 0) block.style = style;
       if (isInt(ruin) && ruin > 0) block.ruin = ruin;
+      if (isInt(front) && front >= 1 && front <= 4) block.front = front as Front;
       blocks.set(c, block);
       top = Math.max(top, seq);
     }

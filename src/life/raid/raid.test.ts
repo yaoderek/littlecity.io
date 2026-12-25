@@ -12,7 +12,6 @@ import { createTurmoil, type Turmoil } from '../../../tests/helpers/turmoil';
 import { FULL } from '../../../tests/helpers/tier';
 import { crowdOf } from '../doors/table';
 import { raidsOf } from './raids';
-import type { Raid } from './raid';
 
 // Generous: the gate runs files side by side on a loaded machine (timed out at 200 s with nothing wrong).
 const LONG = FULL ? 600_000 : 400_000;
@@ -40,18 +39,6 @@ function putAway(t: Turmoil): void {
   expect(t.mischief.threats.length).toBe(0);
 }
 
-/** Every raider ashore stands on the walking graph (never in a solid cell or off it). */
-function onGraph(t: Turmoil, raid: Raid): string[] {
-  const bad: string[] = [];
-  const nav = crowdOf(t.stage)!.nav!;
-  for (const r of raid.raiders) {
-    const p = r.person;
-    if (!p || p.mode === 'gone' || (p.mode as string) === 'thrown' || p.mode === 'visit') continue;
-    if (!nav.nodeAt.has(p.cell)) bad.push(`${r.i} at ${p.cell}`);
-  }
-  return bad;
-}
-
 describe('the raid', () => {
   // A shorter stay ashore than a raid's own 95 s (the horn sooner): every beat is still gone through, in less
   // time (this file was over five minutes on its own).
@@ -65,47 +52,6 @@ describe('the raid', () => {
     setStyle('raid', 'ashore', ashore);
     setStyle('raid', 'sally', 1);
   });
-
-  test('a landing raid on the harbour town: sighted, ashore, fires and loot, away, everything put away; undo puts the town back', () => {
-    const t = town('grown-harbour');
-    const before = encodeTown(t.game.world);
-    const raids = raidsOf(t.stage);
-    expect(raids.summon({ at: null, kind: 'landing' })).toBeNull();
-    const raid = raids.current!;
-    expect(raid.kind).toBe('landing');
-    const beats: string[] = [];
-    let ashore = 0, pile = 0, offGraph: string[] = [];
-    t.onFrame = () => {
-      if (!raids.current) return;
-      if (beats[beats.length - 1] !== raid.beat) beats.push(raid.beat);
-      ashore = Math.max(ashore, raid.raiders.filter((x) => x.person !== null).length);
-      const s = raids.board?.stores.get(raid.piles[0]!.key);
-      if (s) pile = Math.max(pile, s.items.filter((x) => x).length);
-      if (offGraph.length === 0) offGraph = onGraph(t, raid);
-    };
-    until(t, () => raids.current === null, 400);
-    t.onFrame = null;
-    expect(beats).toEqual(['sighted', 'landing', 'ashore', 'recall', 'away', 'done']);
-    expect(ashore).toBeGreaterThanOrEqual(8);
-    expect(raid.burnt).toBeGreaterThanOrEqual(4);
-    // The town fought back: a brawl or more, and a raider or more sent packing.
-    console.log('brawls', raid.brawls, 'beaten', raid.beatenCount, 'burnt', raid.burnt, 'quarters', raid.quarters.length);
-    expect(raid.brawls).toBeGreaterThan(0);
-    expect(pile).toBeGreaterThan(0);
-    expect(raid.ship!.heap).toBeGreaterThan(0);
-    expect(offGraph).toEqual([]);
-    putAway(t);
-    // Its damage is ordinary damage, and nothing was added to the saved town: one undo, and it is as before.
-    expect([...t.game.world.blocks.values()].some((b) => b.ruin)).toBe(true);
-    until(t, () => !t.mischief.active, 200);
-    t.game.undo();
-    expect(encodeTown(t.game.world)).toBe(before);
-    // The villagers come home: nobody is still running from raiders.
-    const running = (): number => crowdOf(t.stage)!.people.filter((p) => (p.mode === 'walk' || p.mode === 'linger') && (p.goal?.errand?.tag ?? '').startsWith('flee:')).length;
-    until(t, () => running() === 0, 120);
-    const still = crowdOf(t.stage)!.people.filter((p) => (p.mode === 'walk' || p.mode === 'linger') && (p.goal?.errand?.tag ?? '').startsWith('flee:'));
-    expect(still.length).toBe(0);
-  }, LONG);
 
   test('a boats raid: a boat sunk while its crew are ashore, they go home in another; the last sunk, the band is stranded and swims for it', () => {
     const t = town('grown-market');

@@ -21,6 +21,7 @@ import { resolveDressing, resolveShape, resolveTown } from './index';
 import type { DressingPlan, Prop, ShapePlan } from './plan';
 import { reshapeRuins, ruinedStructures } from './ruins';
 import { createStagedResolver } from './staged';
+import { sized } from '../../tests/helpers/tier';
 
 const plain = (v: unknown): unknown =>
   JSON.parse(
@@ -108,7 +109,7 @@ function play(name: string, edits: number, seed: number): void {
 }
 
 describe('ruins', () => {
-  test('incremental resolve equals a full resolve through damage and repair edits', () => play('everything', 120, 21), 240_000);
+  test('incremental resolve equals a full resolve through damage and repair edits', () => play('everything', sized(45, 120), 21), 240_000);
 
   test('a ruined building houses nobody and carries no dressing; repaired, it is exactly as before', () => {
     const scn = findScenario('everything')!;

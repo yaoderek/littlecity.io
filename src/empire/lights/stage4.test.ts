@@ -21,7 +21,7 @@ describe('the shipyard', () => {
     e.tick(0, 0);
     const [yard] = e.yards();
     expect(yard).toBeDefined();
-    expect(yard!.slip).toBe(SHIPS.cog.slip); // the way itself: six (not the two side decks)
+    expect(yard!.slip).toBe(2); // the way itself (not the two side decks)
     expect(yard!.offers.find((o) => o.kind === 'galleon')!.can).toBe(false);
     expect(yard!.offers.find((o) => o.kind === 'cog')).toMatchObject({ price: SHIPS.cog.price, minutes: SHIPS.cog.minutes, can: true });
     const gold = e.gold, blocks = e.blocks;

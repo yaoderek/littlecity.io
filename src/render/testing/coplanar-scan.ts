@@ -1,8 +1,7 @@
 // TEST SUPPORT (Look): finds faces that lie in one plane, face the same way and overlap, with different
 // ink ids. The view settles which one is drawn (the coplanar tie-break in shaders/surface.ts), but one
 // pair in 24 lands on the same level and still trades pixels as the camera moves; and the seam between
-// them is drawn wherever one shows through the other. Used by coplanar.main.ts (the tool) and by
-// coplanar.test.ts (the regression).
+// them is drawn wherever one shows through the other. Used by coplanar.main.ts (the tool).
 //
 // Structures and layers always; with a dressing plan also every prop, at the frame the layout gives it
 // (src/gen/layout.ts), as the renderer places it; with `actors`, every anchored actor at rest too (the

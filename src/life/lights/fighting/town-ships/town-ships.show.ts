@@ -5,6 +5,8 @@
 // built another. The hit itself is the one hit every ball makes (../blast/hit.ts).
 
 import { SEA_Y } from '@/core/grid';
+import type { Empire } from '@/empire/lights-api';
+import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
@@ -59,6 +61,8 @@ export default defineSystem<State>({
       st.seen.add(t);
       const name = (townsOf(st.stage)?.towns ?? []).find((w) => w.id === t.town)?.name ?? '';
       if (t.what === 'hit' && !t.wary && st.since < SHOWN.apart) continue;
+      // (Neighbours 10) Its town says that itself, in its own words (../../towns/mood).
+      if (t.what === 'hit' && neighboursOf(empire as Empire).grudge(t.town)) continue;
       // (The hit that sank her says her sinking, not the hit.)
       if (t.what === 'hit' && r.told.some((x) => x.what === 'sunk' && x.id === t.id && x.at === t.at)) continue;
       const key = t.what === 'sunk' ? 'town-ships.sunk' : t.wary ? 'town-ships.wary' : 'town-ships.hit';

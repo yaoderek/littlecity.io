@@ -8,15 +8,17 @@ import gifts from './wonder-gifts.rules';
 export default defineScene({
   id: 'items-fleet',
   name: 'A fleet changed by the giants’ items',
-  sees: 'At the helm of her galleon with the Living Heart, grown green from stem to stern; with her a frigate under the Drowned Bell, an ironclad with the Colossus’s bronze fist on her bow, the isle ship, and a cog as she was built; three Grey Court frigates ahead. The bell tolls and stars go round the enemies it dazes; the galleon’s holes grow shut. R takes the helm of the next ship. At home a ship’s own card moves the items from ship to ship.',
+  sees: 'At the helm of her galleon with the Kraken’s Arm, dark violet, two great arms along her sides; with her a frigate in the Serpent’s Crest, green scales and a coral crest; a cog in white and blue under the Sky Anchor’s isle; a pathfinder under the Drowned Bell; and an ironclad cast in bronze with the Colossus’s fist on her bow; three Grey Court frigates ahead. G seizes an enemy near her; R takes the helm of the next ship, and G does what hers does. At home a ship’s own card moves the items from ship to ship.',
   from: 'launch',
   make(kit) {
-    const r = patrolScene(kit, ['galleon', 'frigate', 'ironclad', 'isleship', 'cog']);
+    const r = patrolScene(kit, ['galleon', 'frigate', 'ironclad', 'cog', 'pathfinder']);
     if (!r) return kit.look;
     allGiven(kit);
     const g = contentOf(kit.st.e, gifts), id = (kind: string): number | null => kit.st.e.ships().find((s) => s.kind === kind)?.id ?? null;
-    g?.fit('living-heart', id('galleon'), true);
-    g?.fit('drowned-bell', id('frigate'), true);
+    g?.fit('krakens-arm', id('galleon'), true);
+    g?.fit('serpents-crest', id('frigate'), true);
+    g?.fit('drowned-bell', id('pathfinder'), true);
+    g?.fit('sky-anchor', id('cog'), true);
     g?.putFist(id('ironclad'));
     layPatrol(kit, r.her, [
       { kind: 'frigate', across: 0, along: 0 },

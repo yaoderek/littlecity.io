@@ -1,6 +1,6 @@
 // A town hailed from the sea (Neighbours 03). Owner: Neighbours.
 //
-// Sailing up to a survivor town, her pier wears "Hail <name>": E rings the ship's bell, her name stands over
+// Sailing up to a survivor town, her pier wears "Talk to <name>": E rings the ship's bell, her name stands over
 // the town (as a lighthouse found is named), her banner runs up (./towns.system.ts, once she is met), and she
 // says over her pier, one line at a time, what the neighbours' rules give her to say (`hailWords`). A town is
 // hailed once. (Slice 03: her want, a load taken on at Home's pier and given at hers, and the bringing in
@@ -22,6 +22,7 @@ import type { WorldTown } from '@/world/big/towns';
 import { directionOf } from '@/empire/voyage/sailing';
 import { fromHer, type ActTarget, type ActWorld } from '../sea/acts/act';
 import { sayAtSea } from '../sea/show';
+import voices from './voices/voices.lines';
 
 /** Columns from her within which a town's acts are offered (her pier lies across her berth). */
 export const TOWN_REACH = 6;
@@ -100,9 +101,9 @@ export function goodName(g: Good): string {
   return t(g === 'loaves' ? 'bread' : g);
 }
 
-/** One of her hail's lines, filled in: her name, the good's name, the gold. */
+/** One of the things it says when first talked to, its name to it, filled in: the good's name, the gold. */
 export function hailLine(w: { key: string; town: string; good?: Good; gold?: number }): string {
-  return t(w.key, { town: w.town, good: w.good ? goodName(w.good) : '', gold: w.gold !== undefined ? num(w.gold) : '' });
+  return voices.line('voices.says', { town: w.town, line: t(w.key, { good: w.good ? goodName(w.good) : '', gold: w.gold !== undefined ? num(w.gold) : '' }) });
 }
 
 /** The columns of a town's pier from its berth: the nearest dock (or dry shore) to her berth, and on up toward her middle. */
@@ -203,8 +204,9 @@ export function hailTargets(w: ActWorld): ActTarget[] {
   const n = neighboursOf(w.empire);
   // (05) A friendly town that may be asked to join wears the join instead (../sea/acts/join.act.ts).
   const asked = (id: string): boolean => n.hailed(id) && (n.joinWhy(id) === null || n.joinWhy(id) === 'gold');
+  // (10) Nor one she has fired on: it is sorry it wants to hear (../sea/acts/sorry.act.ts).
   // A town joined is yours, and a town hailed has said her piece: nothing more is asked of her at her pier.
-  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !n.hailed(tw.id) && !asked(tw.id) && n.joinWhy(tw.id) !== 'joined').map(townTarget);
+  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !n.hailed(tw.id) && !n.grudge(tw.id) && !asked(tw.id) && n.joinWhy(tw.id) !== 'joined').map(townTarget);
 }
 
 /** A town's act is in reach of her now (the net is not offered then). */
@@ -250,7 +252,7 @@ export function nameAt(tw: WorldTown, her: Pose): { x: number; z: number } {
   return { x: best!.x, z: best!.z };
 }
 
-/** E on "Hail <name>": the bell, her name and her lines. */
+/** E on "Talk to <name>": the bell, her name and her lines. */
 export function hailTown(w: ActWorld, id: string): boolean {
   const tw = inUse?.towns.find((q) => q.id === id);
   if (!tw) return false;

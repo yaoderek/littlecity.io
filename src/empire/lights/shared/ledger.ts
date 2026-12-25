@@ -101,8 +101,8 @@ export function ledgerApi(ctx: Ctx): Partial<Empire> {
       const out: { piece: SpecialPiece; price: number; held: number }[] = [];
       for (const p of SPECIAL_PIECES) {
         const h = ctx.held(p);
-        // (Sea 43) The Boatyard is offered once her first boat is mended.
-        if (p === 'boatyard' && h <= 0 && !s.boatRepaired && ctx.boatyards.length === 0) continue;
+        // (Home 37) The boathouse is no longer sold (there is one yard, the Shipyard): only one she has in hand is laid.
+        if (p === 'boatyard' && h <= 0) continue;
         if (SPECIAL[p].chapter <= s.chapter || h > 0) out.push({ piece: p, price: ctx.specialPrice(p), held: Math.max(0, h) });
       }
       return out;
@@ -121,7 +121,7 @@ export function ledgerApi(ctx: Ctx): Partial<Empire> {
       return true;
     },
     buySpecial(p) {
-      if (SPECIAL[p].chapter > s.chapter) return false;
+      if (SPECIAL[p].chapter > s.chapter || p === 'boatyard') return false;
       const price = ctx.specialPrice(p);
       if (price > s.gold) return false;
       s.gold -= price;

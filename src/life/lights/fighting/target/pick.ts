@@ -10,6 +10,7 @@ import type { Empire } from '@/empire/lights-api';
 import { eyeToScreen } from '@/life/lights/sea/eye';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import fleet, { FOCUS } from '../fleet/fleet.rules';
+import lesson, { LESSON_FOE } from '../fleet-lesson/fleet-lesson.rules';
 
 /** A ship within this many CSS pixels of the crosshair (her middle as seen) is near it; none nearer, T clears. */
 export const PICK = { near: 220 } as const;
@@ -44,7 +45,9 @@ export function pickAt(empire: Empire, her: { x: number; z: number }, eye: EyePo
     if (!p || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h) continue;
     seen.push({ id: foe.id, d: Math.hypot(p[0] - x, p[1] - y) });
   }
-  const next = choose(f.focused, seen);
+  // (Home 34) Asked for the longship of the lesson, one in sight is enough: a new hand's aim is not measured.
+  const asked = contentOf(empire, lesson)?.phase === 'target' && seen.some((s) => s.id === LESSON_FOE);
+  const next = asked ? LESSON_FOE : choose(f.focused, seen);
   f.focus(next);
   return next;
 }

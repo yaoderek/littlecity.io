@@ -4,13 +4,19 @@ opening-film | NEW: just the opening film | Click once first or the browser keep
 first-launch | NEW: take the boat the second it's mended | The pointing hand is on it. Click any time, even mid-repair.
 set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
+# Your first sail
+rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
+rescue-talk | NEW: straight to their talk | The last part of the rescue.
 # The new economy
 next-ship | NEW: what your next ship costs | Sailing now earns far more than the town. The list tells you what the next ship still needs.
 resting | NEW: the town while you're away | It earns slowly when nobody is playing.
+# Around home
+send-home | NEW: send your ships home | One button for each ship and one for all. You can also sell a ship for half her price.
 # The missile
 missile | NEW: fly the missile at the Iron City | Now with a real flame, a far bigger blast and a redrawn submarine. Click fires, W up, S down, A and D turn, Shift boosts, click blows it up.
 missile-fleet | NEW: fly the missile at a fleet | Eight warships ahead.
 # Fights
+fleet-lesson | NEW: learn to lead your fleet | Your new ship launches. Click "Add her to your fleet" after about 20 seconds, then "Learn to lead your fleet" in Missions. One small fight, under a minute.
 iron-high-guns | NEW: the Iron City's high guns can be hit | Move the mouse up and the crosshair climbs to them.
 incoming | NEW: enemy shots show where they land | Small red circles on the water. Dodge them.
 fight-from-town | NEW: a fight goes on without you | Leave the helm and your fleet keeps fighting.
@@ -45,6 +51,10 @@ crab | The giant crab | A strange meeting at sea.
 # Boss items
 item-living-heart | NEW: the Living Heart | The World Tree's item. Sail through it and press E: it changes your ship.
 item-drowned-bell | NEW: the Drowned Bell | The Drowned Cathedral's item.
+sky-anchor-fight | NEW: the Sky Anchor, in a fight | A little flying isle on a chain over your ship. G sends it over an enemy to drop its bomb.
+krakens-arm-fight | NEW: the Kraken's Arm, in a fight | G sends two great arms to seize a near ship and crush it.
+serpents-crest-fight | NEW: the Serpent's Crest, in a fight | G makes you dash behind a wave that throws enemies aside.
+gift-fist | NEW: the Bronze Fist | The whole ship cast in bronze. Ram something.
 # Raids on your town
 first-raid-tools | NEW: the first raid teaches lightning, the bomb and the Big One | You're given one of each. The hand shows you where to strike.
 bolt-on-ship | NEW: lightning on a raider ship | Tools, Lightning, then click a ship.
@@ -64,19 +74,26 @@ film-raid-far | NEW: raiders come while you are far away | The view flies all th
 film-colossus | Meeting the Colossus | No clouds: flies out and back.
 film-kraken | The first kraken beaten | No clouds: flies out and back.
 film-serpent | NEW: the first serpent beaten | One unbroken shot.
-film-storm | NEW: the first storm | One unbroken shot, and the flicker is gone.
-film-great-lighthouse | NEW: meeting the Great Lighthouse | One unbroken shot.
+film-storm | NEW: the first storm | A slate-grey sky and a wall of water that lifts your ship.
+film-great-lighthouse | NEW: meeting the Great Lighthouse | One unbroken shot, then the helm with the whole tower before you.
 film-world-tree | NEW: meeting the World Tree | One unbroken shot.
 # The map and menus
 world-map-helm | The big map while sailing (M) | New in this version.
 ship-menu-helm | The ship menu while sailing (B) | New in this version.
 helm-chart | The small chart in the corner | What it shows while you sail.
+light-first | NEW: Firstlight, the first lighthouse | Red ribbon, gold crown. Press E to light it.
+light-tower | NEW: the Fallen Tower | It lies in pieces. Press E to raise it.
+light-duel | NEW: Wreckers' Rock | Black and white, with a wreck through its wall. Beat its guard.
 light-map | The lighthouses on the map | NEW: the yellow lines are gone.
 ship-shop | The ship's shop | Buying gear for a ship.
 ship-card | A ship's card | Everything about one ship.
 # Exploring
-treasure-found | Finding a treasure map | Being reworked: farther, better prizes.
-treasure-route | Following a treasure map | The trail on the water.
+treasure-found | NEW: find a treasure map and follow it | The map stays in the corner and the ink line on the sea leads to the X. About three minutes.
+treasure-route | NEW: on the way to the X | Partway along the first map.
+treasure-x | NEW: dig up the treasure | You're at the X. Press E.
+treasure-guarded | NEW: a treasure with guards | A later map, with wreckers near the X.
+treasure-items | NEW: what the treasures do | Treasures at work in a fight.
+treasure-great | NEW: the last treasure | Press E to ring the bell and see what comes up.
 treasure-moonpool | The Moon Pool | Where the best map leads.
 races | The racers' dock | Where races start.
 race-1 | NEW: the long race, Through the Stacks | One race, about a minute and a half: slalom, a short way or a wide way, a current that slings you, a leap, and arches with the cliffs coming down.
@@ -95,7 +112,8 @@ floating-isles | The Floating Isles | The wonder up close.
 upside-down | The Upside-Down City | The wonder up close.
 sky-village | The Sky Village | The wonder up close.
 babel | The Babel Spire | The wonder up close.
-great-lighthouse | The Great Lighthouse | The end of the campaign. Being made much grander.
+great-lighthouse | NEW: the Great Lighthouse, by day | You look up at the whole tower from the water. Shots now burst on towers and leave a mark.
+great-lit | NEW: the Great Lighthouse, lit | The end of the campaign.
 stacks | The Stacks | Rock towers in the sea.
 snowy-range | The snowy mountains | A region.
 greenwood | The Greenwood | A region.
@@ -103,16 +121,25 @@ red-sails-waters | The Red Sails' Waters | Pirate country.
 cold-north | The cold north | A region.
 hail | Talking to a town | The words are being rewritten.
 place-ruin | A ruin | Being remade: unique buildings that rebuild in seconds.
+# Towns that remember
+town-first-shot | NEW: fire on a town | Its people run and its flag goes grey. Fire again: the flag goes red and it fires back.
+town-sorry | NEW: say sorry | Press E, pay 200 gold, and it forgives you.
+town-thanks | NEW: a town you helped thanks you | They're pleased, and they say so.
+town-ally | NEW: a friendly town helps you | It sends a ship when raiders come.
+town-revenge | NEW: a town takes revenge | Its own ships come to your harbour, by name.
 # Your town and ships
+ruins | NEW: nine ruins to rebuild | Click each one and it flies up stone by stone. Each gives you something for good.
+ruins-mended | NEW: all nine rebuilt | Observatory, water mill, bell tower, glasshouse, bathhouse, library, aviary, sundial, arena.
+ruin-arena | NEW: the Arena in ruins, far from home | The dearest: 50 Blocks, pays 4,000 gold and 2 gold a second.
+shipyard-shop | NEW: one shipyard sells every ship | Unlock a kind once with gold, then build it cheaply. The separate Boatyard is gone.
+ship-unlock | NEW: unlocking a new ship | Lots of gold once.
 building-names | Point at a building | Its name and what it makes.
 block-works | The block works | Where Blocks come from.
 factory | The Factory | The biggest workshop.
 great-work | The great works | Big one-time buildings.
 over-the-water | Homes over the water | Building past the shore.
-yard-ladder | The shipyard, small to large | How it grows.
 harbour | A full harbour | Every kind of ship at its berth.
-boatyard | The Boatyard | Builds the ten small special boats.
 boats | All ten special boats | Side by side.
 lineup | Every ship you can own | Side by side.
-items-fleet | NEW: ships changed by boss items | The first two, side by side.
+items-fleet | NEW: five ships changed by boss items | Side by side.
 moor-in | Coming home to moor | Sailing into the dock.

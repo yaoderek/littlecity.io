@@ -12,6 +12,7 @@ import { STANDING } from '@/empire/lights/tuning';
 import type { LifeStage } from '@/life/api';
 import { allRaiders } from '@/life/lights/fighting/raiders';
 import longship from '@/life/lights/fighting/foes/longship/longship.rules';
+import { voiceKey } from '@/empire/lights/neighbours/voices';
 import harbour from '@/life/lights/towns/kinds/harbour/harbour.rules';
 import { NATION_PIECES } from '@/parts/lights/nations';
 import { generateEmpireWorld } from '@/world/big/empire-world';
@@ -84,14 +85,14 @@ describe('heard of first', () => {
   test('a friendly or neutral town warns of her (the kind’s key); a wary one does not; once noticed, none does', () => {
     const { e, nb } = opened(6);
     const keys = () => nb.hailWords('hale').map((x) => x.key);
-    expect(keys()).toContain('harbour.redSails');
+    expect(keys()).toContain(voiceKey('Hale', 'redSails'));
     const snap = e.snapshot() as { towns: Record<string, { standing: number }> };
     snap.towns.hale!.standing = STANDING.neutral - 1;
-    expect(opened(6, snap).nb.hailWords('hale').map((x) => x.key)).not.toContain('harbour.redSails');
+    expect(opened(6, snap).nb.hailWords('hale').map((x) => x.key)).not.toContain(voiceKey('Hale', 'redSails'));
     snap.towns.hale!.standing = STANDING.friendly;
-    expect(opened(6, snap).nb.hailWords('hale').map((x) => x.key)).toContain('harbour.redSails');
+    expect(opened(6, snap).nb.hailWords('hale').map((x) => x.key)).toContain(voiceKey('Hale', 'redSails'));
     e.notice('red-sails');
-    expect(keys()).not.toContain('harbour.redSails');
+    expect(keys()).not.toContain(voiceKey('Hale', 'redSails'));
   });
 
   test('her smudge is on the map once a town has warned of her, until she is seen or notices', () => {

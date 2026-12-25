@@ -56,6 +56,10 @@
 .lc-dock-acts { padding-left: 37px; }
 .lc-dock-acts .lc-text-btn { min-height: 28px; padding: 3px 10px; font-size: 12.5px; }
 
+/* (Home 32) Sell, at the foot of her card. */
+.lc-dock-sell { justify-content: flex-end; margin-top: 6px; }
+.lc-dock-sell .lc-text-btn { min-height: 28px; padding: 3px 10px; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; }
+
 /* (Slice 05b) A pip just bought fills with its own bounce (level 3: the row in a wave, ./dock.ts). */
 .lc-dock-pips > i.lc-pip-pop { animation: lc-dock-pip 0.62s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 @keyframes lc-dock-pip {

@@ -22,36 +22,27 @@ const PICK: Readonly<Record<string, Key>> = {
 export const SHORT: Readonly<Record<string, Key>> = {
   roof: 'phone-hint.house',
   'house-2': 'phone-hint.house-2',
-  almanac: 'phone-hint.almanac',
-  missions: 'phone-hint.missions',
+  claim: 'phone-hint.claim',
   stall: 'phone-hint.anywhere',
   'stall-empty': 'phone-hint.squares',
-  more: 'phone-hint.more',
   'bread-field': 'phone-hint.squares',
   'bread-mill': 'phone-hint.squares',
-  'bread-bakery': 'phone-hint.squares',
   'earn-shop': 'phone-hint.squares',
   'earn-stall': 'phone-hint.anywhere',
   'earn-bakery': 'phone-hint.squares',
-  'bread-sold': 'phone-hint.bread-sold',
   fell: 'phone-hint.fell',
   'boat-mend': 'phone-hint.mend-boat',
   dock: 'phone-hint.squares',
   'set-sail': 'phone-hint.boat',
   'bring-home': 'phone-hint.sail-out',
-  'yard-gone': 'phone-hint.yard-gone',
   'yard-part': 'phone-hint.squares',
   'yard-next': 'phone-hint.squares',
   'yard-ship': 'phone-hint.yard',
-  'yard-iron-works': 'phone-hint.squares',
-  'yard-ironclad': 'phone-hint.yard',
   'fleet-helm': 'phone-hint.boat',
-  'yard-grow': 'phone-hint.squares',
   'sail-out': 'phone-hint.sail-out',
   raid: 'phone-hint.raid',
   trader: 'phone-hint.trader',
   mend: 'phone-hint.burnt',
-  'trader-wait': 'phone-hint.trader-wait',
   cannon: 'phone-hint.pick-cannon',
   town: 'phone-hint.town',
   light: 'phone-hint.light',
@@ -66,7 +57,6 @@ const uiOf = (t: Target): string | undefined => ('ui' in t ? t.ui : undefined);
 export function phoneHint(s: Pick<Step, 'id' | 'point' | 'look'>, f: Facts): string | null {
   const key = SHORT[s.id];
   if (!key) return null;
-  if (f.yard?.cramped && s.id.startsWith('yard-')) return lines.line('phone-hint.cramped');
   const points = s.point?.(f) ?? [];
   const look = typeof s.look === 'function' ? s.look(f) : s.look;
   const piece = pieceIn(look?.ui) ?? points.map((t) => pieceIn(uiOf(t))).find((x) => x) ?? null;

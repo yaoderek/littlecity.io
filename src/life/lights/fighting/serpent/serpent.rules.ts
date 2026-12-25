@@ -34,7 +34,6 @@
 // only in a prepared scene's save `prep`. The fight itself is not saved: closing the game, it is gone.
 
 import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
-import { ofGifts } from '@/empire/lights/sea/gifts';
 import { keyX, keyZ } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { waterWarmth } from '@/core/warmth';
@@ -46,6 +45,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, drawnHullOf, headingOf } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
 import { hullLeft, hurtShip } from '../duel/duel.rules';
+import { unarmed } from '../../sea/rescue/early';
 import { FAIR, fleetStrength, safeWater, shipsOwned } from '../kraken/fair';
 import { leaveWreck } from '../wreckage/wreckage.rules';
 import { joinDeck, type Her } from '../../sea/met/deck/deck.rules';
@@ -68,7 +68,7 @@ export const SERPENT = {
   /** A hull of fewer hits than this is no match for it (a blow would take over a quarter). */
   leastHull: 4,
   // ── its size and health ──
-  size: { first: 1, dinghy: 1, skiff: 1, cog: 1, pathfinder: 1.05, frigate: 1.12, galleon: 1.2, ironclad: 1.25, ...ofGifts(() => 1.15) } as Readonly<Record<string, number>>,
+  size: { first: 1, dinghy: 1, skiff: 1, cog: 1, pathfinder: 1.05, frigate: 1.12, galleon: 1.2, ironclad: 1.25 } as Readonly<Record<string, number>>,
   /** Its health against one gun, and more for each gun of hers beyond it, at most; a ball on its body, on its head. */
   health: 12,
   gun: 14,
@@ -350,7 +350,7 @@ export default defineRules<SerpentBag, Serpent>({
       for (let q = r; q > 0.5; q -= 3) for (let i = 0; i < n; i++) if (!w(Math.floor(x + Math.sin((i / n) * TAU) * q), Math.floor(z + Math.cos((i / n) * TAU) * q))) return false;
       return true;
     };
-    const safe = (x: number, z: number, her: Readonly<Her>): boolean => safeWater(x, z, her.home, her.bay, ctx.yardList.map((y) => ({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 })));
+    const safe = (x: number, z: number, her: Readonly<Her>): boolean => unarmed(ctx) || safeWater(x, z, her.home, her.bay, ctx.yardList.map((y) => ({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 })));
     /** The warm southern deep, clear of any pier, town's shore or lighthouse. */
     const itsWater = (x: number, z: number, her: Readonly<Her>): boolean => {
       if (z < her.home.z + SERPENT.south || waterWarmth(x, z) < SERPENT.warm || safe(x, z, her)) return false;

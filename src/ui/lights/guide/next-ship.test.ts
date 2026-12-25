@@ -5,17 +5,18 @@ import type { Empire } from '../api';
 import { shipBlocks, SHIPS } from '@/empire/lights/sea/tuning';
 import { NEXT_ID, nextStops, todoDone } from './todo';
 import { factsAt } from './steps';
-import { nextShip, nextShipText, type NextKind } from './next-ship';
+import { LADDER, nextShip, nextShipText, type NextKind } from './next-ship';
 
 beforeAll(async () => void (await loadContentLines()));
 
-const at = (o: { gold?: number; blocks?: number; ships?: string[]; tier?: number; offered?: NextKind[] }): Pick<Empire, 'gold' | 'blocks' | 'ships' | 'yards'> =>
+type Seen = Pick<Empire, 'gold' | 'blocks' | 'ships' | 'yards'>;
+const at = (o: { gold?: number; blocks?: number; ships?: string[]; yard?: boolean; unlocked?: NextKind[] }): Seen =>
   ({
     gold: o.gold ?? 0,
     blocks: o.blocks ?? 0,
     ships: () => (o.ships ?? ['skiff']).map((kind, id) => ({ id, kind })),
-    yards: () => (o.tier === 0 ? [] : [{ tier: o.tier ?? 2, offers: (o.offered ?? ['cog', 'frigate', 'galleon']).map((kind) => ({ kind, price: SHIPS[kind].price, blocks: shipBlocks(kind) })) }]),
-  }) as unknown as Pick<Empire, 'gold' | 'blocks' | 'ships' | 'yards'>;
+    yards: () => (o.yard === false ? [] : [{ offers: LADDER.map((kind) => ({ kind, unlock: o.unlocked?.includes(kind) ? 0 : SHIPS[kind].unlock, price: SHIPS[kind].build, blocks: shipBlocks(kind) })) }]),
+  }) as unknown as Seen;
 const line = (name: string, o: Parameters<typeof at>[0]): string => nextShipText(name, nextShip(at(o))!);
 
 test('a cog after the first boat: the gold and the Blocks missing, each only while it is', () => {
@@ -23,14 +24,15 @@ test('a cog after the first boat: the gold and the Blocks missing, each only whi
   expect(line('Cog', { gold: 360, blocks: 40 })).toBe('Cog: 240 more gold');
   expect(line('Cog', { gold: 900, blocks: 40 })).toBe('Cog: ready to build');
 });
-test('the ladder: a frigate, a galleon, an ironclad, then none; a yard too small and the Iron City are said', () => {
-  expect(nextShip(at({ ships: ['skiff', 'cog'] }))).toMatchObject({ kind: 'frigate', needs: 'yard' });
-  expect(nextShip(at({ ships: ['cog', 'frigate'], tier: 5 }))).toMatchObject({ kind: 'galleon', needs: null });
-  expect(nextShip(at({ ships: ['galleon'], tier: 5 }))).toMatchObject({ kind: 'ironclad', needs: 'iron-city', gold: SHIPS.ironclad.price });
-  expect(nextShip(at({ ships: ['galleon'], tier: 6, offered: ['ironclad'] }))).toMatchObject({ kind: 'ironclad', needs: null });
-  expect(nextShip(at({ ships: ['ironclad'], tier: 6 }))).toBeNull();
+test('the ladder: a frigate to unlock, then to build; a galleon, an ironclad, then none', () => {
+  expect(line('Frigate', { ships: ['skiff', 'cog'], gold: SHIPS.frigate.unlock - 900 })).toBe('Frigate: 900 more gold to unlock');
+  expect(line('Frigate', { ships: ['cog'], gold: SHIPS.frigate.unlock })).toBe('Frigate: ready to unlock');
+  expect(line('Frigate', { ships: ['cog'], unlocked: ['frigate'], gold: SHIPS.frigate.build, blocks: shipBlocks('frigate') - 5 })).toBe('Frigate: 5 more Blocks');
+  expect(nextShip(at({ ships: ['cog', 'frigate'] }))?.kind).toBe('galleon');
+  expect(nextShip(at({ ships: ['galleon'] }))?.kind).toBe('ironclad');
+  expect(nextShip(at({ ships: ['ironclad'] }))).toBeNull();
   // No yard, or no ship yet: the guide's own steps lead.
-  expect(nextShip(at({ tier: 0 }))).toBeNull();
+  expect(nextShip(at({ yard: false }))).toBeNull();
   expect(nextShip(at({ ships: [] }))).toBeNull();
 });
 test('in Missions it is one line of its own, ticked once she is hers', () => {

@@ -1,11 +1,12 @@
 // The moment at the X (Sea 42): the chest comes up, opens, and what lay in it is held up over it. Owner: Sea.
 //
-//   0.0   the X is rubbed out; the water boils (on a shore the sand flies)
-//   0.7   the chest breaks up out of it, streaming, and settles on a heave
-//   1.9   the lid is thrown back: light stands out of it, a few notes, gold glints fly
-//   2.3   the thing rises out of the light, growing, turned slowly round for her to see, and its name is said
-//   5.6   it flies to her in an arc and is on her as it lands (../../ships/dress.ts takes it up)
-//   6.6   the chest sinks back where it came from
+//   0.0   the X is rubbed out; her crew heave on their ropes (./dig.show.ts), the water boils (on a shore the sand flies)
+//   1.7   the chest breaks up out of it, streaming, and settles on a heave
+//   2.9   it bursts open: light stands out of it, a few notes, gold glints fly, her gold is paid
+//   3.3   the thing rises out of the light, growing, turned slowly round for her to see. (Sea 45) Its card comes up, and it is
+//         held there till she has said where it goes
+//   6.6   it flies to her in an arc and is on her as it lands (../../ships/dress.ts takes it up)
+//   7.8   the chest sinks back where it came from
 //
 // The moon is not carried off: it climbs and stays over its pool (./pool.ts). Everything is drawn from what the game has:
 // its splashes and rings, its puffs of dust. Made the first time a chest is hauled up, let go of when she has left.
@@ -22,6 +23,7 @@ import { facingCamera } from '@/life/lights/view';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
 import { arc, clamp01, easeIn, easeInOut, easeOut, lerp, pop, settle, span } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
+import { firelightMesh } from '@/life/mischief/meshes';
 import { cached } from '@/parts/lights/art';
 import { dustPuffMesh } from '@/parts/lights/battle';
 import { splash } from '../life/splash';
@@ -30,7 +32,7 @@ import type { Keepsake, MapDef } from './maps';
 import { CHEST, chestBodyMesh, chestLidMesh, moonMesh, shineMesh } from './meshes';
 import { HIDDEN } from './trail';
 
-export const HAUL = { up: 0.7, open: 1.9, rise: 2.3, held: 3.5, go: 5.6, there: 6.5, down: 6.8, over: 8.2, size: 1.75, high: 4.1, tall: 2.5 } as const;
+export const HAUL = { up: 1.7, open: 2.9, rise: 3.3, held: 4.5, go: 6.6, there: 7.5, down: 7.8, over: 9.2, size: 1.75, high: 4.1, tall: 2.5 } as const;
 
 /** One glint of gold: a fat four-pointed star, 1 across, flat in its X and Y (turned to the eye as it is posed). */
 export function glintMesh(): MeshData {
@@ -75,14 +77,23 @@ export interface HaulWorld {
   /** It is on her now; it is over. */
   landed(): void;
   named(): void;
+  /** (Sea 45) It is burst open; and she has not said yet where it goes: it is held up. */
+  open(): void;
+  asking(): boolean;
 }
 
 export class Haul {
   t = 0;
   private did = 0;
+  private spin = 0;
+  /** It was held up for her answer. */
+  private held = false;
   private body: InstanceHandle;
   private lid: InstanceHandle;
   private shine: InstanceHandle;
+  /** By night, what the open chest's light falls on: her crew, the shore. */
+  private warm: InstanceHandle | null = null;
+  private lit = false;
   private thing: InstanceHandle | null = null;
   private size = { lo: 0, hi: 1, wide: 1 };
   private yaw: number;
@@ -138,10 +149,13 @@ export class Haul {
   }
 
   /** False: it is over. */
-  step(dt: number, seconds: number): boolean {
-    this.t += dt;
-    const t = this.t, H = HAUL, { x, y, z, land } = this.at, S = H.size;
-    if (this.once(1, 0.35)) {
+  step(dt: number, seconds: number, day: number): boolean {
+    const H = HAUL;
+    if (this.t < H.held || !this.w.asking()) this.t = Math.max(this.t + dt, this.t > H.held && this.held ? H.go : 0);
+    else this.held = true;
+    if (this.t > H.held) this.spin += dt * 0.8;
+    const t = this.t, { x, y, z, land } = this.at, S = H.size;
+    if (this.once(1, 0.5)) {
       if (land) this.dust(7);
       else splash(this.fx, this.stage, x, z, 0.7);
       soundAt(this.stage, 'splash', this.at);
@@ -156,7 +170,10 @@ export class Haul {
     if (this.once(3, H.open)) {
       soundAt(this.stage, 'creak', this.at);
       momentOf(this.stage, 'wonder');
-      this.glints(11, y + CHEST.rim * S, 2.2, 0.12);
+      this.w.open();
+      if (land) this.dust(6);
+      else splash(this.fx, this.stage, x, z, 0.9);
+      this.glints(18, y + CHEST.rim * S, 3, 0.05);
     }
     if (this.once(4, H.rise + 0.5)) this.w.named();
     if (this.once(5, H.held)) this.glints(6, y + H.high, 1.7);
@@ -182,6 +199,18 @@ export class Haul {
     const light = easeOut(span(t, H.open + 0.1, H.open + 0.7)) * (1 - easeInOut(span(t, H.go, H.there)));
     if (light > 0.01) this.shine.setMatrix(place(x, y + cy + CHEST.rim * S * 0.8, z, this.yaw + seconds * 0.25, 2.7 * light, 4.6 * light, 2.7 * light, M));
     else this.shine.setMatrix(HIDDEN);
+    const warm = light * (1 - day);
+    if (warm > 0.01) {
+      this.warm ??= this.stage.spawnMesh(firelightMesh(), HIDDEN);
+      this.warm.setMatrix(place(x, y + 0.8, z, 0, 3.4, 2.4, 3.4, M));
+      this.warm.setParams(0.2 * warm * (1 + 0.05 * Math.sin(seconds * 5)));
+    } else this.warm?.setMatrix(HIDDEN);
+    // (Lit from inside, it shows its own colours while it stands open.)
+    if (light > 0.4 !== this.lit) {
+      this.lit = !this.lit;
+      this.body.setParams(1, 0, 0, this.lit ? 2 : 0);
+      this.lid.setParams(1, 0, 0, this.lit ? 2 : 0);
+    }
     if (this.thing) this.drawThing(this.thing, t, y + cy + CHEST.rim * S * 0.7);
     if (this.once(6, H.there)) {
       this.w.landed();
@@ -208,7 +237,7 @@ export class Haul {
     if (moon ? t >= H.there : off >= 1) return void h.setMatrix(HIDDEN);
     const s = big * Math.max(0.05, 0.12 + 0.88 * k);
     // It faces the eye a little to one side and turns once round, slowly, before it goes.
-    const turn = this.w.eye() + 0.5 - (1 - k) * 2.4 + Math.PI * 2 * easeInOut(span(t, H.held, H.go));
+    const turn = this.w.eye() + 0.5 - (1 - k) * 2.4 + this.spin;
     let px = x, py = lerp(from, y + H.high, k) + 0.08 * Math.sin(t * 2.2) - mid * (s / big), pz = z, sc = s;
     if (moon) py = lerp(py, y + POOL_MOON.high, easeInOut(off));
     else if (off > 0) {
@@ -222,7 +251,7 @@ export class Haul {
   }
 
   release(): void {
-    for (const h of [this.body, this.lid, this.shine, this.thing]) h?.release();
+    for (const h of [this.body, this.lid, this.shine, this.warm, this.thing]) h?.release();
   }
 }
 

@@ -5,6 +5,7 @@ import type { Foe } from '@/empire/lights/fighting/foes';
 import { hitAt } from '@/life/lights/fighting/blast/hit';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { fly, mulInto, place } from '@/life/motion/pose';
+import { fistY } from '@/parts/actors/ships/items/bronze-fist';
 import { powderSmokeMesh } from '@/parts/lights/battle';
 import { goldMesh } from '../../wonder-fights/cathedral/choir.meshes';
 import { spray } from '../../wonder-fights/water';
@@ -12,11 +13,11 @@ import { hullBy, out, type Hull, type Kit, type P3 } from '../draw';
 import { fistMesh } from './fist.meshes';
 
 /** How large it is in her frame. */
-export const FIST_SIZE = 1.25;
+export const FIST_SIZE = 1.7;
 
 /** Where it is fixed on a bow, in the ship's frame. */
 export function fistAt(h: Hull, p: P3): P3 {
-  const y = Math.max(0.42, h.rig.hull.rail(1) * 0.55);
+  const y = fistY(h.rig.hull);
   p[0] = 0;
   p[1] = y;
   p[2] = h.rig.hull.z(1, y) + 0.5 * FIST_SIZE;
@@ -54,12 +55,12 @@ export class Fist {
     if (f.on === null) return;
     const h = hullBy(k, f.on);
     if (!h) return;
-    const [x, y, z] = fistAt(h, this.at), out1 = this.kick < 0.9 ? 0.75 * Math.sin(Math.min(1, this.kick / 0.16) * Math.PI * 0.5) * (1 - Math.max(0, this.kick - 0.2) / 0.7) : 0;
+    const [x, y, z] = fistAt(h, this.at), out1 = this.kick < 0.9 ? 1.9 * Math.sin(Math.min(1, this.kick / 0.16) * Math.PI * 0.5) * (1 - Math.max(0, this.kick - 0.2) / 0.7) : 0;
     mulInto(k.m, h.m, fly(x, y, z + Math.max(0, out1), 0, 0.06, 0, FIST_SIZE, k.m2));
     k.cast.put(f.heat > 0.45 ? 'fist-hot' : 'fist', () => fistMesh(f.heat > 0.45), k.m);
     if (f.heat <= 0) return;
     out(h.m, x, y, z + 0.3, this.w);
-    k.cast.put('gold', goldMesh, place(this.w[0], this.w[1], this.w[2], 0, 1.15, 1.05, 1.15, k.m), 0.55 * f.heat);
+    k.cast.put('gold', goldMesh, place(this.w[0], this.w[1], this.w[2], 0, 1.6, 1.5, 1.6, k.m), 0.55 * f.heat);
     this.puff += k.dt;
     if (this.puff > 1.1) {
       this.puff = 0;

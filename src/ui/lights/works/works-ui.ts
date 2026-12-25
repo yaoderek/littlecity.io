@@ -17,7 +17,8 @@ import { yardAt } from '@/empire/lights/home/ground';
 import { isHarbour, type HarbourKind } from '@/core/whole';
 import { isWork, topLevel, type WorkKind } from '@/empire/lights/home/works';
 import { RATE } from '@/empire/lights/home/tuning';
-import { t } from '@/i18n';
+import { say, t } from '@/i18n';
+import { MIST_REFUSAL } from '@/empire/light';
 import type { LifeStage } from '@/life/api';
 import { yardsOf } from '@/life/lights/pieces/yards';
 import { rayBox, YardHover, type Box3 } from '@/life/lights/ships/yard-hover';
@@ -37,8 +38,6 @@ import lines from './blockworks.lines';
 import greatLines from './great.lines';
 import tellsLines from './tells.lines';
 import type { NoWorks, Stamp } from './stamp';
-import { boatyardBecomes } from '../boatyard/card';
-import { becomesLine } from '../shipyard';
 import './works.css';
 
 const BLOCK = blockIcon('lc-works-block');
@@ -86,7 +85,8 @@ const earns = (id: string): id is ProducerKind => id in RATE || isWork(id);
 export interface WorksUi {
   readonly el: HTMLElement;
   /** The piece in hand over the town: the item, the square it would stand on, and for a works its stamp, how many of it are laid at once; null: none. */
-  placing(at: { item: ItemId; cell: CellKey; stamp?: Stamp | null; n?: number } | null): void;
+  /** (Home 36) `dark`: no light reaches the square: why, in the refusal's own words. */
+  placing(at: { item: ItemId; cell: CellKey; stamp?: Stamp | null; n?: number; dark?: boolean } | null): void;
   /** Laid by a finger: what it makes is said over it for a moment. */
   laid(item: ItemId, cell: CellKey, good?: boolean): void;
   /** The pointer over the town (canvas pixels), or gone. */
@@ -358,15 +358,14 @@ export function createWorksUi(o: {
     placing(p) {
       if (!p || !pointer) return hide(tag);
       const at = { x: keyX(p.cell) + 0.5, z: keyZ(p.cell) + 0.5 };
-      if (p.stamp?.no) {
+      if (p.dark) put(tag, `<span>${say(MIST_REFUSAL)}</span>`, true);
+      else if (p.stamp?.no) {
         const why = noWorksLine(p.stamp.no);
         // (The game's own reasons, the mist's among them, show as they do for any piece.)
         if (!why) return hide(tag);
         put(tag, `<span>${why}</span>`, true);
       } else {
-        // (Home 30) Held where it would join her shipyard, or her Boatyard: what the yard becomes with it.
-        const yard = p.stamp ? null : (becomesLine(o.empire().yards(), p.item, keyX(p.cell), keyZ(p.cell), p.n) ?? boatyardBecomes(o.empire().boatyards?.() ?? [], p.item, keyX(p.cell), keyZ(p.cell), p.n));
-        const html = yard !== null ? `<span>${yard}</span>` : joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || ((p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false));
+        const html = joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || ((p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false));
         if (!html) return hide(tag);
         put(tag, html, false);
       }

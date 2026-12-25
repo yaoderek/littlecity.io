@@ -18,7 +18,7 @@ export function firstSightScene(kit: SceneKit, id: string, bearing: number, kind
   const slot = slotOf(id);
   if (!w || !slot) return null;
   const [x0, , x1] = slotBox(slot);
-  const off = sightOf(x1 - x0) - INSIDE;
+  const off = sightOf(x1 - x0, id) - INSIDE;
   const a = (bearing * Math.PI) / 180;
   const r = helmScene(kit, `first-sight-${id}`, kinds, { x: w.x + Math.cos(a) * off, z: w.z + Math.sin(a) * off }, { x: w.x, z: w.z }, { hull: 1, guns: 1, sails: 1 });
   if (!r) return null;

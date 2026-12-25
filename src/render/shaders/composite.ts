@@ -25,6 +25,7 @@
 // it survives at any brightness.
 
 import { COLOR, NOISE } from './surface';
+import { CLAIM_GLSL } from '../claim';
 import { MIST_GLSL } from '../mist';
 import { MIST_PAGE, MOTTLE } from './mist-page';
 import { PAGE_GROUND_LOOK } from './page-ground';
@@ -205,6 +206,9 @@ uniform float uFogY;       // the waterline
 // The Lights (one world): the mist over what no light reaches (render/mist.ts): r clear, g seen, soft.
 ${MIST_GLSL}
 ${MIST_PAGE}
+#ifndef PERSP
+${CLAIM_GLSL}
+#endif
 uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
 uniform vec3 uLampCol;     // the lamplight at the edge of the light (sRGB)
 uniform float uMistSnow;   // settled snow, 0 to 1: the mist a step cooler and darker, so white land stands off it
@@ -858,6 +862,7 @@ void main(){
     float water = seaHere(wp, sid);
     float night = clamp(uGlow, 0.0, 1.0);
     // (Platform 33) Well inside the light there is no cloud, no bank and no rim: only the moon on the water.
+    float claimSeen = 1.0, claimLit = 1.0;
     if (gMistEdge < MIST_LIT && bg < 0.5) g += night * water * (g * 0.35 + vec3(0.02, 0.04, 0.09));
     else {
     Cloud c;
@@ -941,7 +946,7 @@ void main(){
     // (Sea 03e: a warm cream, the cloud's own sunlit top. The day's pale blue laid over an amber bank was lilac.)
     {
       float day = (1.0 - night) * (1.0 - dusk);
-      vec3 skyDay = vec3(1.0, 0.95, 0.86) * uTint + uLift;
+      vec3 skyDay = mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.92, 1.1), uMistStorm.w) * uTint + uLift;
       g = mix(g, mix(mc, skyDay, 0.6), bg * smoothstep(0.0, 0.03, upM) * smoothstep(-0.02, 0.3, upM) * day * (1.0 - step(0.996, glow)));
     }
 #endif
@@ -950,7 +955,13 @@ void main(){
     e *= mix(1.0, 0.75 * seen, pow(fogged, 0.6));
     e *= 1.0 - silK;
     mistGrain = fogged;
+    claimSeen = seen;
+    claimLit = lit;
     }
+#ifndef PERSP
+    // (Home 36) Her land and the dark beyond it (../claim.ts). (A coin flying to the count is over it all.)
+    if (bg < 0.5 && glow < 0.996) g = claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night);
+#endif
   }
 #endif
   float dens = mix(1.0, 0.8 + 0.2 * pen.w, steady);

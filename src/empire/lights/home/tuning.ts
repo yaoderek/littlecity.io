@@ -257,12 +257,12 @@ export const ROUTE_RAID = {
 
 /**
  * What stands on her harbour's water (Home 18; Home 30: pieces on the build bar, their price in ../shared/tuning.ts SPECIAL).
- * Each comes to the bar once there is a use for it: the dry dock by a yard of tier `yard`, the sea fort to a fleet of `ships`,
+ * Each comes to the bar once there is a use for it: the dry dock by a shipyard and the sea fort, each to a fleet of `ships`,
  * the great market once a market post stands. `slots`: routes more at every harbour, for each. A yard builds one time
  * faster for each dry dock. No raider touches a trader within `guards` columns of a fort.
  */
 export const GREAT = {
-  drydock: { yard: 3 },
+  drydock: { ships: 2 },
   greatmarket: { slots: 1 },
   seafort: { guards: 90, ships: 3 },
 } as const;

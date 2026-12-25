@@ -26,7 +26,7 @@ export default defineScene({
     st.tick(2);
     // (Slice 04f) The guide past the steps before it (WRITTEN: the guide's own memory, as the save keeps it): the note
     // here is the orchard's, not "Check the Almanac".
-    state.guide = { v: 1, taught: ['roof', 'house-2', 'almanac', 'missions', 'stall'], off: false };
+    state.guide = { v: 1, taught: ['roof', 'house-2', 'fell', 'claim', 'stall'], off: false };
     const at = st.at.get('stall-first')?.[0] ?? [st.fire.x, st.fire.z];
     return { x: at[0] + 0.5, z: at[1] + 1.5, zoom: 2.6 };
   },

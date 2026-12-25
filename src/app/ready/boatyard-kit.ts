@@ -1,30 +1,30 @@
-// What the Boatyard's prepared scenes share (Sea 43): one laid by the build bar's own stamp at the shore nearest a place,
+// What the light boats' prepared scenes share (Sea 43): an older town's boathouse (Home 37: a small shipyard) at the shore nearest a place,
 // Docks built onto it, and a boat of hers put to sea. Owner: Sea.
 
 import type { SceneKit } from '@/app/ready/scene';
 import { DIR4, key, keyX, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { mayBuild } from '@/empire/light';
-import type { Boatyard } from '@/empire/lights-api';
+import { isBoathouse, type Boatyard } from '@/empire/lights-api';
 import { LEVELS, slipCells } from '@/empire/lights/sea/boatyard';
 import type { BoatKind } from '@/empire/lights/sea/boats';
-import { SPECIAL } from '@/empire/lights/shared/tuning';
 import { stampBoatyard } from '@/ui/lights/boatyard/stamp';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { applyEdit, setBuildGate } from '@/world/world';
 import { homeBerth } from '@/life/lights/sea/scenes';
 
 type Stage = SceneKit['st'];
+const boathouses = (st: Stage): Boatyard[] => st.e.yards().filter(isBoathouse);
 
-/** Lays a Boatyard with `level` levels of Docks on the lit shore nearest (x, z) that has the water for them. */
+/** Lays a boathouse with `level` levels of Docks on the lit shore nearest (x, z) that has the water for them. */
 export function layBoatyard(st: Stage, x: number, z: number, level = 1, reach = 40): Boatyard | null {
   const H = (cx: number, cz: number): number => (cx >= 0 && cz >= 0 && cx < EMPIRE_SIZE && cz < EMPIRE_SIZE ? st.g.terrain.height[cx + cz * EMPIRE_SIZE]! : -1);
   const near: [number, number][] = [];
   for (let dz = -reach; dz <= reach; dz += 3) for (let dx = -reach; dx <= reach; dx += 3) near.push([dx, dz]);
   near.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-  if (!st.e.specials().some((p) => p.piece === 'boatyard' && p.held > 0) && !st.e.buySpecial('boatyard')) {
-    st.grant({ gold: SPECIAL.boatyard.price });
-    if (!st.e.buySpecial('boatyard')) return null;
-  }
+  // (Home 37: no longer sold. WRITTEN: one she bought before.)
+  const s = st.e.snapshot() as { owned: Record<string, number> };
+  s.owned = { ...s.owned, boatyard: (s.owned.boatyard ?? 0) + 1 };
+  st.e = st.fresh(s as unknown as Record<string, unknown>);
   setBuildGate((e) => mayBuild(st.field, e));
   try {
     for (const [dx, dz] of near) {
@@ -35,9 +35,9 @@ export function layBoatyard(st: Stage, x: number, z: number, level = 1, reach = 
       if (s.no || sideSpots(st, s.house, s.turn!).length < LEVELS[level - 1]!) continue;
       for (const e of s.edits) st.b.world = applyEdit(st.b.world, st.g.terrain, e);
       st.look();
-      const y = st.e.boatyards().find((b) => b.house === s.house);
+      const y = boathouses(st).find((b) => b.house === s.house);
       if (!y || !growBoatyard(st, y.key, level)) throw new Error('layBoatyard: laid, and the rules do not see it');
-      return st.e.boatyards().find((b) => b.house === s.house)!;
+      return boathouses(st).find((b) => b.house === s.house)!;
     }
   } finally {
     setBuildGate(null);
@@ -61,18 +61,18 @@ function sideSpots(st: Stage, house: CellKey, rot: Dir4): { x: number; z: number
 
 /** Builds Docks onto it as a player would, along the slip's sides out from the shore, until it is of this level; false: no water for them. */
 export function growBoatyard(st: Stage, yardKey: string, level: number): boolean {
-  const y = st.e.boatyards().find((b) => b.key === yardKey);
+  const y = boathouses(st).find((b) => b.key === yardKey);
   if (!y) return false;
   const left = LEVELS[level - 1]! - y.onto.length;
   if (left <= 0) return true;
   for (const c of sideSpots(st, y.house, y.rot).slice(0, left)) st.b.block('dock', c.x, 0, c.z);
   st.look();
-  return st.e.boatyards().some((b) => b.key === yardKey && b.slip >= level);
+  return boathouses(st).some((b) => b.key === yardKey && b.slip >= level);
 }
 
-/** Boats (or ships) lying idle, of her first Boatyard (WRITTEN into the save, as if built there and launched), each with `hits` taken. Their ids. */
+/** Boats (or ships) lying idle, of her first boathouse (WRITTEN into the save, as if built there and launched), each with `hits` taken. Their ids. */
 export function writtenBoats(st: Stage, kinds: readonly (BoatKind | 'cog' | 'frigate')[], hits = 0): number[] {
-  const yard = st.e.boatyards()[0];
+  const yard = boathouses(st)[0];
   if (!yard) return [];
   const s = st.e.snapshot() as { ships: { id: number; kind: string; state: string; startedAt: number; yard: string; route: null }[]; nextShip: number; content?: Record<string, unknown> };
   const ids = kinds.map((kind) => {

@@ -20,7 +20,6 @@ import type { LifeStage } from '@/life/api';
 import { cannonsOf, type Battery } from '@/life/cannon/guns';
 import { aimedLanding, muzzleAt, type Gun } from '@/life/cannon/fire';
 import { raidsOf } from '@/life/raid/raids';
-import { gunFiredBy } from '@/empire/lights/neighbours/guns';
 import { barrelSpan, trunnionAt } from '@/gen/cannon/draw';
 import type { TownView } from '@/render/api';
 import { CANNON } from '@/style/cannon';
@@ -234,8 +233,6 @@ export function createGunJob(): Job<GunTarget> {
       ({ heading, elevation } = steer({ heading, elevation }, input, dt));
       battery.lay(cell, heading, elevation);
       if (input.pressed && battery.fire(cell)) {
-        const g = battery.guns.get(cell)?.gun;
-        if (g) gunFiredBy(ctx.empire, g.x, g.z); // (a town in reach of the Cannon cools: Neighbours 02b)
         kick = 0;
         flying = 0.001;
       }

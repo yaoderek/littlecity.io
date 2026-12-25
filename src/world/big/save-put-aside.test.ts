@@ -14,6 +14,7 @@ import { t } from '@/i18n';
 import { CHART_SIZE } from './chart';
 import { LANDING } from './empire-world';
 import { outerHash } from './relay';
+import { sized } from '../../../tests/helpers/tier';
 
 afterAll(() => {
   setMapSize(48);
@@ -42,11 +43,12 @@ describe('an Empire saved on the chart before World 15 is put aside, and a new o
     const f = read('shape5-before-09.json');
     return { ...recordOf(f), state: { ...f.state, landing: 6 } };
   };
-  test.each([
+  // (They are told apart by one number: the gate opens the newest, the full run all three.)
+  test.each(([
     ['landing 4', () => recordOf(read('shape4-save.json')), 4],
     ['landing 5', () => recordOf(read('shape5-before-09.json')), 5],
     ['landing 6', shape6, 6],
-  ] as const)('%s: kept untouched on the shelf; a new Empire on today’s landing, saved over the old place', async (_name, make, shape) => {
+  ] as const).slice(sized(2, 0)))('%s: kept untouched on the shelf; a new Empire on today’s landing, saved over the old place', async (_name, make, shape) => {
     const rec = make();
     expect((rec.state as { landing: number }).landing).toBe(shape);
     const shelf = memoryShelf(rec);

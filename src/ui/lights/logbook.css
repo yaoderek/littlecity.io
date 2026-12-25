@@ -71,16 +71,21 @@
 }
 .lc-logbook-row:hover { background: color-mix(in srgb, var(--lc-ink) 7%, transparent); }
 .lc-logbook-row:focus-visible { outline: 2px dashed var(--lc-ink); }
-/* The first is the one to do now, in full ink; the next two fainter. */
-.lc-logbook-row[data-rank='0'] { background: color-mix(in srgb, #f6c66a 18%, transparent); }
-.lc-logbook-row[data-rank='1'] { opacity: 0.6; }
-.lc-logbook-row[data-rank='2'] { opacity: 0.42; }
+/* (Home 36) What she could do, none of it urged: every line in the same quiet ink. The one she has clicked is lit; one
+   whose gold is there glows softly; one that is new wears a dot till she points at it. */
+.lc-logbook-row { position: relative; }
+.lc-logbook-row[data-on] { background: color-mix(in srgb, #f6c66a 26%, transparent); }
+.lc-logbook-row[data-ready]:not([data-on]) { animation: lc-logbook-ready 3.2s ease-in-out infinite; }
+@keyframes lc-logbook-ready {
+  0%, 100% { background: color-mix(in srgb, #f6c66a 8%, transparent); }
+  50% { background: color-mix(in srgb, #f6c66a 30%, transparent); }
+}
+.lc-logbook-row[data-new]::after { content: ''; position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #e0a23c; }
 .lc-logbook-pic { display: grid; place-items: center; width: 30px; height: 30px; }
 .lc-logbook-pic .lc-icon { width: 28px; height: 28px; display: block; }
 .lc-logbook-good { width: 26px; height: 26px; display: block; color: var(--lc-ink); }
 .lc-logbook-words { display: grid; gap: 1px; min-width: 0; }
 .lc-logbook-words b { font-size: 13.5px; font-weight: 800; line-height: 1.2; }
-.lc-logbook-row[data-rank='1'] b, .lc-logbook-row[data-rank='2'] b { font-size: 13px; font-weight: 700; }
 .lc-logbook-terms { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 80%, transparent); }
 .lc-logbook-cost, .lc-logbook-gain, .lc-logbook-pays { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .lc-logbook-pays { gap: 6px; }
@@ -88,19 +93,20 @@
 .lc-logbook-block { width: 16px; height: 16px; display: block; }
 .lc-logbook-terms .lc-coin { width: 16px; height: 16px; display: block; }
 .lc-logbook-terms .lc-logbook-good { width: 18px; height: 18px; }
-/* Done: ticked, struck through, then gone. */
+/* Done: ticked, then gone. */
+.lc-logbook-tick { display: inline-flex; align-items: center; gap: 3px; }
+.lc-logbook-tick-word { font-size: 12.5px; font-weight: 800; font-style: italic; color: color-mix(in srgb, var(--lc-ink) 75%, transparent); }
 .lc-logbook-tick .lc-icon { width: 24px; height: 24px; display: block; }
-.lc-logbook-done { cursor: default; animation: lc-logbook-leave 1.8s ease-in forwards; }
-.lc-logbook-done b { text-decoration: line-through; text-decoration-thickness: 2px; }
+.lc-logbook-done { cursor: default; animation: lc-logbook-leave 3.2s ease-in forwards; }
 /* (2026-12-16) It folds away as it fades, so a ticked line the list has not read again leaves no empty gap. */
 .lc-logbook-done { overflow: hidden; }
 @keyframes lc-logbook-leave {
-  0%, 62% { opacity: 1; max-height: 80px; }
-  85% { opacity: 0; max-height: 80px; padding-top: revert-layer; padding-bottom: revert-layer; }
+  0%, 78% { opacity: 1; max-height: 80px; }
+  92% { opacity: 0; max-height: 80px; padding-top: revert-layer; padding-bottom: revert-layer; }
   100% { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; border-width: 0; }
 }
 .lc-logbook-nothing { margin: 2px 0 4px; font-size: 13px; font-style: italic; color: color-mix(in srgb, var(--lc-ink) 70%, transparent); }
-@media (prefers-reduced-motion: reduce) { .lc-logbook-done { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lc-logbook-done, .lc-logbook-row[data-ready]:not([data-on]) { animation: none; } }
 
 /* (Home 09) A Discovery's unlock words (src/ui/unlock.ts, Free build's) and under them what it paid. */
 .lc-unlock .lc-unlock-pay { display: flex; justify-content: center; gap: 8px; margin-top: 2px; font-size: 13px; font-weight: 800; color: var(--lc-ink); }

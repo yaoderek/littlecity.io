@@ -6,6 +6,7 @@ import { AWAY_MIN, BLOCK_EASE, BLOCK_WORKS, BOAT_MAX, BOAT_SIGHTED, IDLE, MAX_TI
 import { awayEarnings, awayHours } from './away';
 import type { Ctx } from './context';
 import { coinOf } from './ledger';
+import { givenOf } from '../home/given';
 
 export function installClock(ctx: Ctx): void {
   const s = ctx.s;
@@ -108,6 +109,11 @@ export function installClock(ctx: Ctx): void {
       const t = (s.cut[p.key] ?? 0) + works * p.work.blocks, n = Math.floor(t / BLOCK_WORKS.every);
       s.cut[p.key] = t - n * BLOCK_WORKS.every;
       if (n > 0) ctx.addBlocks(n, p.at, p.kind as 'sawpit');
+    }
+    for (const g of givenOf(ctx)) {
+      const t = (s.cut[g.key] ?? 0) + works * g.blocks, n = Math.floor(t / 60);
+      if (g.blocks > 0) s.cut[g.key] = t - n * 60;
+      if (n > 0) ctx.addBlocks(n, g.at, 'ruin');
     }
     if (a.gold <= 0) return;
     s.gold += a.gold;

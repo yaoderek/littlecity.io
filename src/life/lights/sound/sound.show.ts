@@ -185,10 +185,10 @@ function fighting(st: State, e: Empire): void {
   const her = seaOf(st.stage)?.voyage.boat ?? null;
   const here = her ? { x: her.x, z: her.z } : null;
   // (`atHer`: a foe's ball. What it strikes is a ship of hers, whoever fired it.)
-  const fall = (b: { x: number; z: number; hit: boolean; foe?: string; y?: number; sank?: boolean }, atHer = false): void => {
-    const at = { x: b.x, z: b.z, ...(b.y === undefined ? {} : { y: b.y }) };
-    const stone = b.hit ? !atHer && (b.y !== undefined || !!b.foe?.startsWith('wgun-') || !!b.foe?.startsWith('tower')) : (b.y !== undefined || !!seaOf(st.stage)?.voyage.solid(b.x, b.z));
-    play(st, stone ? 'hit-stone' : b.hit ? 'hit-wood' : 'splash-big', at, stone && !b.hit ? { gain: 0.5 } : {});
+  const fall = (b: { x: number; z: number; hit: boolean; foe?: string; y?: number; stop?: { y: number }; stone?: object; sank?: boolean }, atHer = false): void => {
+    const y = b.stop?.y ?? b.y, at = { x: b.x, z: b.z, ...(y === undefined ? {} : { y }) };
+    const stone = b.hit ? !atHer && (b.y !== undefined || !!b.foe?.startsWith('wgun-') || !!b.foe?.startsWith('tower')) : (y !== undefined || !!seaOf(st.stage)?.voyage.solid(b.x, b.z));
+    play(st, stone ? 'hit-stone' : b.hit ? 'hit-wood' : 'splash-big', at, stone && !b.hit ? { gain: b.stone || b.stop ? 1 : 0.5 } : {});
     if (b.sank) play(st, b.foe?.startsWith('wgun-') ? 'crumble' : 'sinking', at, { wait: 0.35 });
   };
   if (g) {

@@ -1,7 +1,7 @@
 // The first shape's rules (./first-shape.rules.ts) on the prepared landing (the second-block scene's stage):
 // one roof is nothing; a second Block beside it or on top is a Discovery once and pays Blocks; an old town
 // opens with nothing new.
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { Stage } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
@@ -33,39 +33,28 @@ function landing(seed: number) {
   return { st, told, set };
 }
 
-describe('the first shape', () => {
-  test('one roof is no Discovery; a Block beside it is the Long house, once, and pays Blocks', () => {
-    const { st, told, set } = landing(7);
-    expect(told).toEqual([]);
-    expect(contentOf(st.e, rules)!.found()).toEqual([]);
-    const before = st.e.blocks;
-    set(1, 0, 0);
-    expect(told.filter((d) => d.entry === SHAPE_ENTRY.beside)).toEqual([{ entry: SHAPE_ENTRY.beside, blocks: PAY.first, gold: 0 }]);
-    // (The Block set down is spent, and the Discovery pays.)
-    expect(st.e.blocks).toBe(before - 1 + PAY.first);
-    set(2, 0, 0);
-    expect(told.filter((d) => d.entry === SHAPE_ENTRY.beside)).toHaveLength(1);
-    expect(contentOf(st.e, rules)!.found()).toEqual(['beside']);
-  });
+test('the first shape: a Block beside the first roof pays Blocks once, is kept in the save, and an old town opens with nothing new', () => {
+  const { st, told, set } = landing(7);
+  const bare = JSON.parse(JSON.stringify(st.e.snapshot())) as Record<string, unknown> & { content?: Record<string, unknown> };
+  expect(contentOf(st.e, rules)!.found()).toEqual([]);
+  const before = st.e.blocks;
+  set(1, 0, 0);
+  expect(told.filter((d) => d.entry === SHAPE_ENTRY.beside)).toEqual([{ entry: SHAPE_ENTRY.beside, blocks: PAY.first, gold: 0 }]);
+  // (The Block set down is spent, and the Discovery pays.)
+  expect(st.e.blocks).toBe(before - 1 + PAY.first);
+  set(2, 0, 0);
+  expect(told.filter((d) => d.entry === SHAPE_ENTRY.beside)).toHaveLength(1);
 
-  test('saved and loaded: found stays found; a broken bag never throws', () => {
-    const { st, set } = landing(7);
-    set(1, 0, 0);
-    const snap = st.e.snapshot() as Record<string, unknown>;
-    const again = createEmpire(7, JSON.parse(JSON.stringify(snap)), 0, [rules]);
-    expect(contentOf(again, rules)!.found()).toEqual(['beside']);
-    for (const bad of [null, 7, 'x', [], { beside: 'yes', top: 3 }]) {
-      const e = createEmpire(7, { ...JSON.parse(JSON.stringify(snap)), content: { 'first-shape': bad } }, 0, [rules]);
-      expect(() => contentOf(e, rules)!.found()).not.toThrow();
-    }
-  });
+  // Saved and loaded: found stays found; a broken bag never throws.
+  const snap = JSON.parse(JSON.stringify(st.e.snapshot())) as Record<string, unknown>;
+  expect(contentOf(createEmpire(7, snap, 0, [rules]), rules)!.found()).toEqual(['beside']);
+  for (const bad of [null, 7, 'x', [], { beside: 'yes', top: 3 }]) {
+    const e = createEmpire(7, { ...structuredClone(snap), content: { 'first-shape': bad } }, 0, [rules]);
+    expect(() => contentOf(e, rules)!.found()).not.toThrow();
+  }
 
-  test('a town saved before this existed opens with both marked found and nothing paid', () => {
-    const { st } = landing(7);
-    const snap = JSON.parse(JSON.stringify(st.e.snapshot())) as Record<string, unknown> & { content?: Record<string, unknown> };
-    delete snap.content?.['first-shape'];
-    expect(Number(snap.played)).toBeGreaterThan(0);
-    const e = createEmpire(7, snap, 0, [rules]);
-    expect(contentOf(e, rules)!.found()).toEqual(['beside', 'top']);
-  });
+  // A town saved before this existed: both marked found, nothing paid.
+  delete bare.content?.['first-shape'];
+  expect(Number(bare.played)).toBeGreaterThan(0);
+  expect(contentOf(createEmpire(7, bare, 0, [rules]), rules)!.found()).toEqual(['beside', 'top']);
 });

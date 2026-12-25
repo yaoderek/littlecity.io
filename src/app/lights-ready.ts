@@ -25,6 +25,8 @@ import { createEmpire, type Empire, type ProducerKind } from '@/empire/lights-ap
 import { standingLights } from '@/empire/lights/lighthouses/goals';
 import { FIRST_DARK, skyAt } from '@/empire/lights/sky';
 import { FIND_REACH } from '@/world/big/finds';
+import { contentOf } from '@/empire/lights/shared/content';
+import rescueRules from '@/life/lights/sea/rescue/rescue.rules';
 import { hullFits } from '@/empire/voyage/sailing';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
@@ -36,6 +38,7 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { TownBuilder } from '@/scenario/builder';
 import { TIME } from '@/style/time';
 import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type EmpireWorld } from '@/world/big/empire-world';
+import { layRuins } from '@/world/big/ruins';
 import { setBuildGate } from '@/world/world';
 import { FIRST_EVENING, FIRST_YEAR, relitIn, type LightsBoot } from './lights';
 import { worksScene, WORKS_SCENE } from './ready/pieces';
@@ -300,7 +303,9 @@ export class Stage {
   constructor(seed: number) {
     this.seed = seed;
     // (Platform 06: on the landing a new Empire gets, so a scene is what a player has.)
-    this.g = generateEmpireWorld(seed, { landing: LANDING });
+    const g = generateEmpireWorld(seed, { landing: LANDING });
+    // (Home 35) Its ruins as the page lays them when it opens.
+    this.g = { ...g, ...layRuins({ ...g, state: {} }) };
     this.fire = this.g.plan.landing.fire;
     // (Platform 14c) The game the scene is handed to takes its districts as worked out here, not again.
     // (Platform 14e) Only those round the fire and those the scene holds are worked out and dressed here (`stageFocus`);
@@ -907,6 +912,8 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   }
   // A scene found by file name: its own thing, set up on top of the scene it starts from.
   if (found) look = found.make({ st, state, seed, look } satisfies SceneKit);
+  // (Sea 46) A scene with her boat mended is past the shipwrecked off the harbour, its cannon aboard; but theirs.
+  if (st.e.boat.repaired && !found?.id.startsWith('rescue')) contentOf(st.e, rescueRules)?.none();
   if (id === 'fresh') {
     // (Platform 06.) The landing as a new Empire has it (src/app/lights.ts, bootLights' `fresh`): its number,
     // nothing built, no rules' record, and `fresh`, so the opening plays.

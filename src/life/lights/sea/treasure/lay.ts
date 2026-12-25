@@ -21,6 +21,10 @@ export interface LayWorld {
   way(from: P, to: P): readonly P[] | null;
   /** Where she lies at home. */
   home: P;
+  /** The berth of the first town she met, or null: none yet. */
+  town?: P | null;
+  /** What would fire on her out there now: the first map keeps LAY.quiet columns off it, and its trail `keep` (left out: the same). */
+  foes?: readonly (P & { keep?: number })[];
 }
 
 export const LAY = {
@@ -30,10 +34,12 @@ export const LAY = {
   shore: 4,
   /** Columns she lies off an X on the water. */
   aside: 4,
-  /** Columns' sail to the first X, least and most. */
-  near: [38, 80],
-  /** The first map drifts this many columns along her way out. */
-  out: 13,
+  /** The first map drifts so many columns off the first town's berth, least and most, and no nearer home than this. */
+  off: [13, 46],
+  clear: 70,
+  quiet: 45,
+  /** Columns' sail to a map or an X laid round home, least and most. */
+  ring: [90, 200],
   /** Tries before a place is given up (each asks a way). */
   tries: 6,
 } as const;
@@ -133,30 +139,58 @@ function layBy(w: LayWorld, p: P & { off?: number }, from: P, to: P): P | null {
 /** How far round home a map without a place of its own is laid: further for a later one. */
 const ring = (m: MapDef): [number, number] => {
   const i = MAPS.indexOf(m);
-  return i === 0 ? [LAY.near[0], LAY.near[1]] : [60 + i * 12, 130 + i * 24];
+  return [LAY.ring[0] + i * 12, LAY.ring[1] + i * 24];
 };
 
 /** Where a map's X lies, and the points its route goes by from `from`. Null: she has no water at all. */
 export function laySpot(w: LayWorld, m: MapDef, from: P): Spot | null {
-  const s = (m.x === 'home' ? null : layX(w, m.x, m.shore)) ?? layRound(w, m, ...ring(m)) ?? layX(w, w.home, false);
+  const s = layX(w, m.x, m.shore) ?? layRound(w, m, ...ring(m)) ?? layX(w, w.home, false);
   if (!s) return null;
   const by: P[] = [];
   let at = from;
   for (const p of m.by) {
     const q = layBy(w, p, at, s.lie);
-    if (q) by.push((at = q));
+    if (!q) continue;
+    if (m.lies?.at === 'town') by.push(...quietly(w, at, q));
+    by.push((at = q));
   }
   return { ...s, by };
 }
 
-/** Where the next map lies to be found: off its place, or (the first) on her way out to its X. */
+const off = (way: readonly P[] | null, f: P): number => (way ?? []).reduce((d, p) => Math.min(d, Math.hypot(p.x - f.x, p.z - f.z)), way ? Infinity : 0);
+
+/** The first map asks for no fight: where the way from `a` to `b` runs under some foe's guns, the points that take it round that foe in a wide bend; none: none needed, or no calm way. */
+function quietly(w: LayWorld, a: P, b: P): P[] {
+  const keep = (f: P & { keep?: number }): number => f.keep ?? LAY.quiet;
+  const calm = (way: readonly P[] | null): boolean => !!way && w.foes!.every((f) => Math.min(keep(f), Math.hypot(f.x - a.x, f.z - a.z)) <= off(way, f) + 1);
+  const straight = w.foes?.length ? w.way(a, b) : null;
+  if (!straight || calm(straight)) return [];
+  const f = w.foes!.filter((o) => off(straight, o) < keep(o)).sort((p, q) => off(straight, p) - off(straight, q))[0]!;
+  const from = Math.atan2(a.z - f.z, a.x - f.x);
+  // (A quarter of the way round at a time; wider where land is in the way of the near bend.)
+  for (const [wide, side] of [[1.5, 1], [1.5, -1], [2.3, 1], [2.3, -1]] as const) {
+    const r = keep(f) * wide;
+    const bend = [1, 2, 3].map((k) => mid(f.x + Math.cos(from + (side * k * Math.PI) / 2) * r, f.z + Math.sin(from + (side * k * Math.PI) / 2) * r)).filter((p) => open(w, Math.floor(p.x), Math.floor(p.z), 2));
+    if (bend.length && [a, ...bend].every((p, i) => calm(w.way(p, bend[i] ?? b)))) return bend;
+  }
+  return [];
+}
+
+/** Open water off the first town's pier, in sight of it, on the side away from home and never in home's own waters. */
+function layByTown(w: LayWorld, t: P): P | null {
+  const out = Math.atan2(t.z - w.home.z, t.x - w.home.x);
+  for (const [open3, quiet] of [[4, LAY.quiet], [2, LAY.quiet], [4, LAY.quiet / 2], [2, 0]] as const)
+    for (let r = LAY.off[0]; r <= LAY.off[1]; r += 3)
+      for (let k = 0; k < 16; k++) {
+        const a = out + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8), at = mid(t.x + Math.cos(a) * r, t.z + Math.sin(a) * r);
+        if (Math.hypot(at.x - w.home.x, at.z - w.home.z) >= LAY.clear && !w.foes?.some((f) => Math.hypot(f.x - at.x, f.z - at.z) < quiet) && open(w, Math.floor(at.x), Math.floor(at.z), open3) && w.way(w.home, at)) return at;
+      }
+  return null;
+}
+
+/** Where the next map lies to be found: off its place, or (the first) off the first town she met. */
 export function layLead(w: LayWorld, m: MapDef): P | null {
   if (!m.lies) return null;
-  if (m.lies.at !== 'home') return layWater(w, m.lies.at) ?? layRound(w, m, 40, 110)?.lie ?? null;
-  const x = laySpot(w, m, w.home);
-  const way = x && w.way(w.home, x.lie);
-  if (!way) return layWater(w, w.home, 30, 1);
-  // (Open water all round it if there is any on the first stretch of her way.)
-  for (let i = LAY.out; i < Math.min(way.length, LAY.out + 16); i++) if (open(w, Math.floor(way[i]!.x), Math.floor(way[i]!.z), 2)) return way[i]!;
-  return way[Math.min(way.length - 1, LAY.out)]!;
+  const at = m.lies.at;
+  return (at === 'town' ? w.town && layByTown(w, w.town) : (layWater(w, at, LAY.round, 4) ?? layWater(w, at))) || (layRound(w, m, ...LAY.ring)?.lie ?? null);
 }

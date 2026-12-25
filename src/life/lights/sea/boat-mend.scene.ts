@@ -8,7 +8,7 @@ import { boatLook, goldTo, herPier, wrecked } from './scenes';
 export default defineScene({
   id: 'boat-mend',
   name: 'The wreck at her pier',
-  sees: 'Chapter 3, her pier of three Docks built, the wreck lying at it low in the water, 250 gold. She wears the hammer with "Mend 150" on its tag; a click mends her, watched.',
+  sees: 'Chapter 3, her pier of three Docks built, the wreck lying at it low in the water, 250 gold. She wears the hammer with "Mend 50" on its tag; a click mends her, watched.',
   from: 'voyage',
   make({ st, state, seed }) {
     wrecked(st, 250);

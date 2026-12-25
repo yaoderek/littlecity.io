@@ -138,6 +138,8 @@ export function hashStructure(s: Structure, plan: ShapePlan, ignoreRuin = false)
     const floor = world.floors.get(c);
     h = mix(h, c);
     h = mix(h, block ? block.rot : 9);
+    // (Home 32) A front she has turned: only when chosen, so every other town hashes as before.
+    if (block?.front) h = mix(mix(h, 0x4f27), block.front);
     // Damage (mischief): mixed in only when present, so a sound town hashes as before.
     if (!ignoreRuin && block?.ruin) h = mix(mix(h, 0x7a1d), block.ruin);
     h = mix(h, kinds.has(c) ? KIND_CODE.get(kinds.get(c)!)! : 0);

@@ -5,7 +5,7 @@
 // next part a little before another. The card opens with an empty hand only (src/life/lights/taps.ts `card`). Pure.
 
 import { CELL_H, key, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
-import type { Boatyard, Yard } from '@/empire/lights-api';
+import { isBoathouse, type Yard } from '@/empire/lights-api';
 import { PART_OF, PIECE } from '@/empire/lights/sea/yard';
 import { rayBox, yardBoxes, type Pointed } from '@/life/lights/ships/yard-hover';
 
@@ -22,7 +22,7 @@ export function ontoYard(yards: readonly (Pointed & Pick<Yard, 'grow'>)[], piece
   const at = { x: o[0], y: o[1], z: o[2] }, to = { x: d[0], y: d[1], z: d[2] };
   let yard: (typeof yards)[number] | null = null, t = Infinity;
   for (const y of yards) {
-    // (Sea 43: a Boatyard's house too; Houses are nothing to it.)
+    // (Sea 43: a boathouse too; Houses are nothing to it.)
     for (const b of yardBoxes({ ...y, pieces: [] })) {
       const k = rayBox(at, to, b);
       if (k !== null && k < t) [t, yard] = [k, y];
@@ -68,9 +68,9 @@ export function ontoYard(yards: readonly (Pointed & Pick<Yard, 'grow'>)[], piece
   return best;
 }
 
-/** (Sea 43) Her Boatyards as yards to build onto: the Docks built onto one already are its own. */
-export const boatyardsToBuild = (list: readonly Boatyard[]): (Pointed & Pick<Yard, 'grow'>)[] =>
-  list.map((y) => ({ pieces: y.pieces ?? [], house: y.house, rot: y.rot, grow: { part: 'quay', cols: [], y: 0, onto: y.onto.map((c) => ({ x: keyX(c), z: keyZ(c) })) } }));
+/** Her yards to build onto: (Sea 43) a boathouse's Docks built onto it already are its own. */
+export const yardsToBuild = (list: readonly Yard[]): (Pointed & Pick<Yard, 'grow'>)[] =>
+  list.map((y) => !isBoathouse(y) ? y : ({ pieces: y.pieces ?? [], house: y.house, rot: y.rot, grow: { part: 'quay', cols: [], y: 0, onto: y.onto.map((c) => ({ x: keyX(c), z: keyZ(c) })) } }));
 
 /** A piece's cell on the ground of a column of level `h`: a Dock on the water, a House on the land; null: not its ground. */
 export const onGround = (piece: 'dock' | 'house', x: number, z: number, h: number): CellKey | null => (piece === 'dock' ? (h === 0 ? key(x, 0, z) : null) : h > 0 ? key(x, h, z) : null);

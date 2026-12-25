@@ -5,6 +5,7 @@
 // eslint-disable-next-line no-restricted-imports
 import type { SceneKit } from '@/app/ready/scene';
 import { key } from '@/core/grid';
+import { enemy } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
 import { headingOf } from '@/empire/voyage/sailing';
 import { createVoyage } from '@/empire/voyage/voyage';
@@ -30,6 +31,9 @@ export function huntUpTo(kit: SceneKit, id: string, found: boolean): Upto | null
   tellSea(st);
   const t = contentOf(st.e, treasure);
   if (!t) return null;
+  // (Sea 46: no map drifts before she has met a town.)
+  const met = st.g.plan.towns[0];
+  if (met) st.e.meet(met.id);
   const { g } = st, size = g.plan.size, h = g.terrain.height;
   const inside = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size;
   const v = createVoyage({
@@ -45,6 +49,9 @@ export function huntUpTo(kit: SceneKit, id: string, found: boolean): Upto | null
     bare: (x, z) => !g.world.blocks.has(key(x, w.ground(x, z), z)),
     way: v.way,
     home: { x: v.berth.x, z: v.berth.z },
+    town: g.plan.towns[0]?.berth ?? null,
+    // (The wreckers' sloop is laid by the first tick, after this.)
+    foes: [...st.e.foes().filter((f) => enemy(f) && f.armed), ...g.plan.lighthouses.filter((l) => l.n === 4).map((l) => ({ x: l.x, z: l.z, keep: 26 }))],
   };
   let from: P = w.home;
   for (const m of MAPS) {
@@ -61,6 +68,7 @@ export function huntUpTo(kit: SceneKit, id: string, found: boolean): Upto | null
     if (last && !found) return { t, lead: from, spot: s, route: plot(v.way, from, s.by, s.lie, null, clearOf(w.water))! };
     if (m.lies) t.sail(from.x, from.z);
     t.laySpot(m.id, s);
+    if (last) t.guard(m.id);
     if (last) return { t, lead: from, spot: s, route: plot(v.way, from, s.by, s.lie, null, clearOf(w.water))! };
     t.dig(s.lie.x, s.lie.z);
     from = s.lie;

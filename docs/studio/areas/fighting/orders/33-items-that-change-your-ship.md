@@ -33,3 +33,18 @@ The Heart pays for itself in time. The Bell was better than plain in nearly ever
 **Scenes.** `item-living-heart`, `item-drowned-bell`, `items-fleet`, `lineup-living-heart`, `lineup-drowned-bell`, `gift-yard` (the card). The board's links to `gift-world-tree`, `gift-cathedral` and `gift-fleet` want the new names.
 **A new item** is a file in `src/empire/lights/sea/items`, one in `src/parts/actors/ships/items`, its line in each index and in `gifts.ts`, its picture and its words.
 **Not done.** Sky Anchor (the isle ship is still a ship), the bronze fist's new look, Kraken's Arm, Serpent's Crest; so `items-fleet` has two ships changed by the new items, the fist's ship, the isle ship and a plain cog. The speed at 2560×1440 with five changed ships is not measured. The fist still goes down with its ship and is cast again for gold.
+
+## Result (2026-12-24, night): the Sky Anchor, the Bronze Fist, the Kraken's Arm, the Serpent's Crest
+**What the game does now.** All six items stand, each fitted to any ship of hers from the cog up (the fist: frigate, galleon, ironclad), each changing her from stem to stern. Three wait for her word: G at the helm, or the round gold button beside her belt, which fills as the item is made ready. A ship of her fleet with one uses it by herself.
+
+| Item | She becomes | G does | Price |
+|---|---|---|---|
+| Sky Anchor | white and sky blue, cloud along her sides, wings at her bows, an isle with a turning windmill over her on a chain | the isle flies to where the mouse points and drops its bomb | half her guns |
+| Bronze Fist | bronze plates, shields along her rail, an eye at the bow, a fan over the stern, the fist | nothing: she rams, as before | as before |
+| Kraken's Arm | dark violet, gold eyes and a beak at the bow, feelers up her masts, two great arms along her sides | the arms leave her sides, come up round an enemy within 11 columns, hold and crush it for 5.5 seconds | 16 seconds' rest |
+| Serpent's Crest | sea-green scales, a coral crest along both rails, side fins, a tail, the serpent's head at her bow | 1.9 seconds at 3.4 times her pace; the wave off her bows strikes enemies, throws them aside and dazes them | she hardly turns in it; 9 seconds' rest |
+
+**The beasts' drops.** The first kraken or sea serpent beaten leaves its item, which comes up near her on open water. Beaten in an older save, it comes the next time she is on open water. Their own first rewards are as they were.
+**Saves.** An isle ship is a galleon with her name, damage, gear and orders, and the Sky Anchor is in the store.
+**Gone.** The isle ship's code, the gift ships' line-up scene, and the balance simulations in `wonder-gifts/balance/` (they only tuned the three ships).
+**Scenes.** Drops: `item-sky-anchor`, `item-krakens-arm`, `item-serpents-crest`, `gift-colossus` (the fist). At work: `sky-anchor-fight`, `krakens-arm-fight`, `serpents-crest-fight`, `gift-fist`. Beside the plain ships: `lineup-<item>`. Five ships, each changed: `items-fleet`. The board's links: `gift-world-tree` is `item-living-heart`, `gift-cathedral` is `item-drowned-bell`, `gift-floating-isles` is `item-sky-anchor`, `gift-isle` is `sky-anchor-fight`, `gift-fleet` is `items-fleet`.

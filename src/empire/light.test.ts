@@ -431,7 +431,7 @@ describe('only clear land can be built on', () => {
   const refused = { ok: false, reason: MIST_REFUSAL };
 
   test('the refusal is the one line', () => {
-    expect(MIST_REFUSAL).toBe('The mist is too thick to build here: build nearer first, every house lights the land around it.');
+    expect(MIST_REFUSAL).toBe('Too dark. Put a house nearer.');
   });
 
   test('placing, erasing and every tool: yes on clear land, the refusal over mist', () => {

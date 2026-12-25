@@ -78,10 +78,10 @@
 
 /* (Slice 04d) Under the Missions in the column on the right (./almanac.ts `place`): a little wider than the Missions
    (264px), the three tries a little smaller to fit. */
-.lc-recipe.lc-almanac[data-at='under'] .lc-recipe-sheet.lc-card { width: 312px; max-width: calc(100vw - 24px); rotate: -0.3deg; }
-.lc-recipe.lc-almanac[data-at='under'] .lc-recipe-page { padding: 8px 10px; }
-.lc-recipe.lc-almanac[data-at='under'] .lc-recipe-try b { font-size: 12px; }
-.lc-recipe.lc-almanac[data-at='under'] .lc-recipe-three { gap: 4px; }
+.lc-recipe.lc-almanac[data-at] .lc-recipe-sheet.lc-card { width: 312px; max-width: calc(100vw - 24px); rotate: -0.3deg; }
+.lc-recipe.lc-almanac[data-at] .lc-recipe-page { padding: 8px 10px; }
+.lc-recipe.lc-almanac[data-at] .lc-recipe-try b { font-size: 12px; }
+.lc-recipe.lc-almanac[data-at] .lc-recipe-three { gap: 4px; }
 
 /* (Home 18) Beyond her harbour: three pictures side by side, the lines of the one tapped under them. */
 .lc-almanac-realm { border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent); }

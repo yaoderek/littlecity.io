@@ -7,7 +7,7 @@ import { atColossus } from './colossus-fight.scene';
 const FLEET: readonly Fitted[] = [
   { kind: 'galleon', gear: ['long', 'heavy', 'plating', 'pumps'], dye: 1, lanterns: true },
   { kind: 'ironclad', gear: ['heavy', 'swivel', 'plating', 'long', 'pumps'] },
-  { kind: 'isleship', gear: ['topsails'] },
+  { kind: 'cog', gear: ['topsails'], item: 'sky-anchor' },
   { kind: 'frigate', gear: ['fire', 'swivel', 'kitesail'], dye: 4 },
   { kind: 'galleon', gear: ['copper'], item: 'living-heart' },
 ];
@@ -15,7 +15,7 @@ const FLEET: readonly Fitted[] = [
 export default defineScene({
   id: 'colossus-fleet',
   name: 'The Colossus against a whole fleet',
-  sees: 'At the helm of her galleon, an ironclad, the isle ship, a frigate and a galleon grown green with the Living Heart with her, each fitted differently, off the harbour the Colossus stands over: its film plays; then sail in and it wakes and fights them all. R takes the helm of the next ship.',
+  sees: 'At the helm of her galleon, an ironclad, a cog under the Sky Anchor’s isle, a frigate and a galleon grown green with the Living Heart with her, each fitted differently, off the harbour the Colossus stands over: its film plays; then sail in and it wakes and fights them all. R takes the helm of the next ship.',
   from: 'launch',
   make(kit) {
     const look = atColossus(kit, { x: 2, z: -44 }, { x: 0, z: 0 }, {}, FLEET.map((f) => f.kind));

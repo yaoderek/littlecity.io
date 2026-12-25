@@ -500,7 +500,7 @@ export function maskOf(size: number, lights: readonly Light[], seen: Uint8Array)
 // ─────────────────────────────────────────────────────── the gate on edits ──
 
 /** What the player reads when they try to build over mist (the game's refusal ghost shows it). */
-export const MIST_REFUSAL = phrase('The mist is too thick to build here: build nearer first, every house lights the land around it.');
+export const MIST_REFUSAL = phrase('Too dark. Put a house nearer.');
 
 /** Towns (Stage 3): what the player reads when they try to build in a survivor town's clearing. */
 export const THEIRS_REFUSAL = phrase('This is their town.');

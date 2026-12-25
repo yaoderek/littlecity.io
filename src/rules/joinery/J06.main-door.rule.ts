@@ -4,6 +4,7 @@
 // alley −3). Ties go to the seed. The role picks the kind of door; a door
 // above the ground outside gets a stoop (J08: `steps`).
 import { rand } from '@/core/rand';
+import type { Block } from '@/core/world';
 import { defineRule, findEach, type RuleContext } from '@/resolve/engine/api';
 import { facades, type Facade } from '@/resolve/facts/facades.fact';
 import { houseFacts } from './houses.fact';
@@ -39,6 +40,16 @@ export default defineRule<{ at: Facade }>({
     }
     // U11: a town hall opens onto its square.
     const hall = roleOf(ctx.plan, id) === 'town-hall';
+    // (Home 32) The side she has turned it to, where a door can stand there: the last of its blocks she turned.
+    let turned: Block | null = null;
+    for (const c of s.cells) {
+      const b = ctx.facts.world.blocks.get(c);
+      if (b?.front && b.seq > (turned?.seq ?? 0)) turned = b;
+    }
+    if (turned) {
+      const side = turned.front! - 1, there = ground.filter((f) => f.dir === side && f.water !== 1 && f.drop <= 1);
+      if (there.length > 0) ground = there;
+    }
     let best: Facade | null = null;
     let bestScore = -Infinity;
     for (const f of ground) {

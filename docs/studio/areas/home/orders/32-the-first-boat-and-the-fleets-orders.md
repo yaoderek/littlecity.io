@@ -25,4 +25,19 @@ Derek, 2026-12-24. He wants a player "out and about sailing" within 4 to 5 minut
 - **4.** Both men sit on her benches and roll with her; so does the helmsman in play. `Walker.sitAboard`, `RIG.sits`.
 - **Shared files touched:** `fighting/duel/duel.rules.ts`, `fighting/fleet/pier-helm.ts`, `sea/met/deck/deck.rules.ts`, `sea/start.ts`, `ships/start.ts`,
   `voyage.ts`, `jobs/helm.ts`, `ui/lights/dock.ts`, `app/main.ts` (each a few lines). Not `fleet.rules.ts`.
-- **Not done:** items 5 to 8. Not looked at on a phone.
+
+## Result, items 5 to 8 (2026-12-24)
+- **5.** "Send home" on each ship's row and card, "Send all home" over them: each sails to her berth and moors, "Sailing home" then "Moored at home".
+  The card says "Leave the helm and a ship stays where she is." Refused while a foe is near. The order is its own file
+  (`fighting/fleet/homeward.rules.ts`); `fleet.rules.ts` has only its hooks. Scene `ready=send-home`.
+- **6.** "Sell for N?" asked once, on the card of a ship lying at a dock: half of what building her cost, gold and Blocks. What was paid for her tier or
+  her upgrades is not given back. Items, fist and gear go back to the store. Never the last, one at sea or in a fight, and not the first boat, which was
+  never bought (`ships/sell.rules.ts`).
+- **7.** R turns a house, a stall and a windmill before it is placed, seen in the ghost; the turn button stands for them too. Kept in Empire's save, and
+  only when chosen, so old saves and the Free game's towns read as before. A side where no door can stand falls back to the dressing rules' own.
+  A row dragged with Shift does not carry the turn. Only in Empire: Free build has no such key.
+- **8.** A plain ruin's house icon answers every click: mended, or "Bring a light near to mend it." where she clicked.
+- **Shared files touched:** `core/world.ts`, `core/whole.ts`, `world/world.ts`, `world/big/save.ts`, `engine/hash.ts`, rules `J06.main-door` and `R-S01.stall`,
+  `ui/actions.ts`, `ui/interface.ts`, `ui/length.ts`, `ui/lights/dock.ts`, `ui/lights/finds.ts`, `ships/fleet.system.ts`, `ships/start.ts`, `fleet.show.ts`.
+- **Phone (390x844):** the fleet sheet, the quiet start and the turn button looked at. A tap there places at once, with no ghost, so a turn made before the
+  tap is not seen until the house stands. Placing a turned house by tap was not tried. The ship's card with its Sell row was not looked at.

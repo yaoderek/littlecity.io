@@ -5,8 +5,8 @@ import { layLineup } from '../../../look/lineup/lineup.scene';
 
 export default defineScene({
   id: 'boats',
-  name: 'Every boat of the Boatyard side by side',
-  sees: 'On open water in three rows, sails full: her skiff, the ten boats of the Boatyard, and her cog. Each tells itself apart at a glance.',
+  name: 'Every light boat side by side',
+  sees: 'On open water in three rows, sails full: her skiff, the ten light boats, and her cog. Each tells itself apart at a glance.',
   from: 'voyage',
   make(kit) {
     const at = layLineup(kit, 'boats', 'full', 11);

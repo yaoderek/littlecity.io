@@ -22,6 +22,7 @@ export function built(st: Stage, kind: ShipKind): number | null {
   if (!yard) return null;
   st.grant({ gold: SHIPS[kind].price, blocks: shipBlocks(kind) });
   const was = new Set(st.e.ships().map((s) => s.id));
+  st.e.unlockShip(kind);
   if (!st.e.buildShip(yard.key, kind)) return null;
   const id = st.e.ships().find((s) => !was.has(s.id))?.id ?? null;
   for (let i = 0; i < 4 * 400 && st.e.ships().find((s) => s.id === id)?.state === 'building'; i++) st.tick(0.25);
