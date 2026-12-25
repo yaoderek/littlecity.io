@@ -46,13 +46,13 @@ export class Morning {
       for (const [a, b] of [...step].reverse()) g.lineTo(x + a * tall, flat - b * tall);
       g.fill();
     }
-    // Gulls, on twos.
+    // Gulls, on twos; over the title or under it, never across it.
     const two = Math.floor(t * 12);
     g.globalAlpha = 0.85 * left * smooth(29.6, 30.2, t);
     g.strokeStyle = dark;
     g.lineCap = 'round';
     for (let i = 0; i < 6; i++) {
-      const s = (0.012 + 0.012 * hash(i, 2)) * Math.max(w, h) * 0.6, gx = w * (0.12 + 0.13 * i + 0.05 * hash(i, 3)) + (t - 30) * w * 0.012 * (1 + hash(i, 4)), gy = flat - tall * (0.5 + 1.1 * hash(i, 5)) - 4 * Math.sin(t + i), up = Math.sin(two * 0.9 + i * 2) * 0.35 + 0.25;
+      const s = (0.012 + 0.012 * hash(i, 2)) * Math.max(w, h) * 0.6, gx = w * (0.12 + 0.13 * i + 0.05 * hash(i, 3)) + (t - 30) * w * 0.012 * (1 + hash(i, 4)), sky = flat - tall * (0.5 + 1.1 * hash(i, 5)) - 4 * Math.sin(t + i), gy = sky > h * 0.05 && sky < h * 0.31 ? h * (0.32 + 0.03 * hash(i, 6)) : sky, up = Math.sin(two * 0.9 + i * 2) * 0.35 + 0.25;
       g.lineWidth = Math.max(1.4, s * 0.11);
       g.beginPath();
       g.moveTo(gx - s, gy - s * up);

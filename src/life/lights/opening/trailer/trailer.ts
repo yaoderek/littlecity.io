@@ -3,12 +3,13 @@
 // Three acts on one clock (./beats.ts): the night (./night.ts), the storm (./storm.ts), drawn by the ink stage (../../films/ink) on a
 // canvas of its own over the page; and the morning, which is the game's own beach, uncovered as the paper is washed away.
 
+import { arm } from '../../films/ink/arm';
 import { hue, type V3 } from '../../films/ink/maths';
 import type { Packed } from '../../films/ink/pack';
 import { InkStage, type Thing } from '../../films/ink/stage';
 import { STORM } from './looks';
 import { NIGHT, Night } from './night';
-import { arm, boatOf, pair, seats, type Boat } from './props';
+import { boatOf, pair, seats, type Boat } from './props';
 import type { SetOut } from './sets.worker';
 import { Storm } from './storm';
 
