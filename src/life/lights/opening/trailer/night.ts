@@ -12,8 +12,8 @@ import { EMBER, LAMP } from './looks';
 import type { Props } from './trailer';
 import type { SetOut } from './sets.worker';
 
-/** Seconds: her lantern catches; the beam's three passes over her; it begins to falter, and is out; the act's end. */
-export const NIGHT = { lantern: 0.9, pass: [4.3, 7.9, 11.5], falter: 12.35, out: 13.05, end: 14.8 } as const;
+/** Seconds: her lantern catches; the great lamp comes up, far off; the beam's three passes over her; it begins to falter, and is out; the act's end. */
+export const NIGHT = { lantern: 0.9, lit: [2.2, 3.4], pass: [4.3, 7.9, 11.5], falter: 12.35, out: 13.05, end: 14.8 } as const;
 /** The tower: where it stands, how large. Its lamp, over the sea. */
 const TOWER: { at: V3; size: number; turn: number } = { at: [-330, -14, -1500], size: 13.5, turn: 0.42 };
 export const TOP: V3 = [-330 + 9, 679, -1500 + 3];
@@ -35,7 +35,7 @@ export function beamOff(t: number): number {
 export function burns(t: number): number {
   // (Twice it sinks and catches; the third time it does not. Never more than three changes of light in a second.)
   const say: readonly (readonly [number, number])[] = [[NIGHT.falter, 1], [12.47, 0.3], [12.62, 0.92], [12.78, 0.18], [12.9, 0.5], [NIGHT.out, 0]];
-  if (t <= NIGHT.falter) return 1;
+  if (t <= NIGHT.falter) return smooth(NIGHT.lit[0], NIGHT.lit[1], t);
   for (let i = 1; i < say.length; i++) if (t < say[i]![0]) return lerp(say[i - 1]![1], say[i]![1], (t - say[i - 1]![0]) / (say[i]![0] - say[i - 1]![0]));
   return 0;
 }

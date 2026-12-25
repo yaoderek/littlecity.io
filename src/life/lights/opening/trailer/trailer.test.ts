@@ -14,6 +14,7 @@ describe('the opening film', () => {
     for (const p of NIGHT.pass.slice(0, 2)) expect(Math.abs(beamOff(p))).toBeLessThan(0.02);
     expect(Math.abs(beamOff(NIGHT.falter))).toBeLessThan(0.12);
     expect(beamOff(NIGHT.out) - beamOff(NIGHT.falter)).toBeCloseTo(0, 3);
+    expect(burns(1.5)).toBe(0);
     expect(burns(NIGHT.falter)).toBe(1);
     expect(burns(NIGHT.out)).toBe(0);
   });

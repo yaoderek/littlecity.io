@@ -16,7 +16,10 @@ const h = vi.hoisted(() => {
     drawn: [] as [number, number][],
     papers: [] as number[],
     noCard: false,
-    layer: () => ({ isConnected: false }),
+    layer: () => {
+      const el = { isConnected: false, remove: () => void (el.isConnected = false) };
+      return el;
+    },
     film: { beach: {}, hold: said('hold'), ashore: said('ashore'), done: said('done'), sky: () => {}, wreck: () => {} },
     storm: { begin: said('begin'), at: () => {}, end: said('end'), afloat: true, boat: null },
   };

@@ -397,7 +397,7 @@ uniform vec4 uGrid;                   // the way it opens (x, z), half its angle
 uniform float uGridFar;
 out vec3 vP; out vec2 vPeak;
 void main(){
-  float r = uGrid.w * pow(uGridFar / uGrid.w, aRing.x), a = aRing.y * uGrid.z;
+  float r = aRing.x > 0.0 ? uGrid.w * pow(uGridFar / uGrid.w, aRing.x) : 0.0, a = aRing.y * uGrid.z;
   vec2 d = vec2(uGrid.x * cos(a) - uGrid.y * sin(a), uGrid.x * sin(a) + uGrid.y * cos(a));
   vec2 p = uEye.xz + d * r;
   float pk, th; float h = seaAt(p, pk, th) * (1.0 - smoothstep(uGridFar * 0.5, uGridFar * 0.9, r));
@@ -470,13 +470,16 @@ void main(){
     if (u > 0.56 && u < 1.0) { float q = (u - 0.56) / 0.44; in_ = 0.105 * pow(1.0 - q, 0.55) * (0.62 + 0.75 * sin(min(q * 3.4, 1.9))) - abs(x); }
     for (int k = 0; k < 7; k++) {
       float fk = float(k) - 3.0, back = 0.6 - u;
-      if (back < 0.0 || u < 0.03 + 0.05 * abs(fk)) continue;
+      float tip = 0.02 + 0.05 * abs(fk);
+      if (back < 0.0 || u < tip) continue;
       float mid = fk * (0.017 + back * 0.075) + sin(u * 13.0 + uT * 2.4 + fk * 1.7) * back * 0.05;
-      in_ = max(in_, 0.02 * pow(clamp((u - 0.03) / 0.57, 0.0, 1.0), 0.6) + 0.002 - abs(x - mid));
+      in_ = max(in_, 0.022 * pow(clamp((u - tip) / (0.6 - tip), 0.0, 1.0), 0.6) - abs(x - mid));
     }
     c = mix(c, uBeastC, cut(in_, 0.0006) * 0.94);
     // (One of its eyes, a long way down.)
-    c = mix(c, vec3(0.62, 0.26, 0.07), (1.0 - cut(length(vec2(x - 0.066, (u - 0.635) * 0.8)) - 0.011, 0.0005)) * 0.8);
+    vec2 e = vec2(x - 0.063, u - 0.665) * 40.0; e.x += 0.22 * e.y;
+    float lid = 0.42 * (1.0 - e.y * e.y) - abs(e.x), slit = 0.1 * (1.0 - e.y * e.y * 1.3) - abs(e.x);
+    c = mix(c, mix(vec3(0.95, 0.34, 0.06), vec3(1.0, 0.72, 0.2), 1.0 - cut(length(e) - 0.42, 0.02)), cut(lid, 0.015) * (1.0 - cut(slit, 0.015)));
   }
   c = lantern(c, vec3(0.46, 0.55, 0.5), vP, n);
   // White water: a claw of it over every crest that breaks, its lower edge hooked and fingered.
@@ -490,13 +493,13 @@ void main(){
     float back = cut(0.35 + reach + past, 0.02);
     float foam = cut(m, 0.01) * back;
     float lace = cut(no3(vec3(p * 0.05, 0.2)).b * 0.6 + no3(vec3(p * 0.13, 0.7)).b * 0.4 - 0.34 - smoothstep(0.0, 1.9, -past) * 0.5, 0.02) * step(past, 0.1) * smoothstep(-2.0, -0.3, past) * step(0.05, reach);
-    if (foam > 0.5 || lace > 0.5) { c = mix(uSeaC[3] * mix(uShade, vec3(1.0), 0.35), uSeaC[3], cut(t - 0.3 + (no3(vP * 0.09).b - 0.5) * 0.7, 0.02)); id = 21.0; ink = 1.0; c = lantern(c, uSeaC[3], vP, n); }
+    if (foam > 0.5 || lace > 0.5) { c = mix(uSeaC[3] * mix(uShade, vec3(1.0), 0.35), uSeaC[3], cut(t - 0.3 + (no3(vP * 0.05).g - 0.5) * 0.9, 0.02)); id = 21.0; ink = 1.0; c = lantern(c, uSeaC[3], vP, n); }
   }
   if (uHull.w > 0.0) {
     vec2 r = p - uHull.xy; float s = sin(uHull.z), co = cos(uHull.z); r = vec2(r.x * co - r.y * s, r.x * s + r.y * co);
     float q = length(r / vec2(0.78, 1.9)) - 1.0 + (no3(vec3(p * 0.3, uTwo * 0.4)).b - 0.5) * 0.7;
     float wake = abs(r.x) - 0.35 - 0.24 * max(0.0, -r.y - 0.5) + (no3(vec3(p * 0.21, uTwo * 0.2)).b - 0.5) * 1.4;
-    float w = max(1.0 - cut(q - 0.16 * uHull.w, 0.02), (1.0 - cut(wake, 0.02)) * step(r.y, -0.6) * cut(no3(vec3(p * 0.16, 0.5)).b - 0.4 - smoothstep(0.0, 14.0 * uHull.w, -r.y) * 0.5, 0.02));
+    float w = max(1.0 - cut(q - 0.16 * uHull.w, 0.02), (1.0 - cut(wake, 0.02)) * step(r.y, -0.6) * cut(no3(vec3(p * 0.11, 0.5)).g - 0.42 - smoothstep(0.0, 11.0 * uHull.w, -r.y) * 0.6, 0.02));
     if (w > 0.5) { c = lantern(uSeaC[3] * mix(uShade, vec3(1.0), 0.45), uSeaC[3], vP, n); id = 22.0; }
   }
   c = air(c, vP, k0);
@@ -604,11 +607,11 @@ void main(){
     // The lids: two arcs, the upper heavier, drawn down at its inner end.
     float x = a.x, up = (0.66 * open) * sqrt(max(0.0, 1.0 - x * x)) * (1.0 + 0.3 * x) + 0.07 * x, dn = -(0.6 * open) * sqrt(max(0.0, 1.0 - x * x)) * (1.0 - 0.15 * x) + 0.07 * x;
     float in_ = min(up - a.y, a.y - dn);
-    float wide = sqrt(max(0.0, 1.0 - x * x / 1.42)), rim = cut(min((0.68 * open + 0.15) * wide * (1.0 + 0.3 * x) + 0.07 * x - a.y, a.y + (0.62 * open + 0.08) * wide - 0.07 * x), 0.004);
+    float wide = sqrt(max(0.0, 1.0 - x * x / 1.42)), rim = cut(min((0.68 * open + 0.15) * wide * (1.0 + 0.3 * x) + 0.07 * x - a.y, a.y + (0.62 * open + 0.08) * wide - 0.07 * x) - 0.006, 0.004);
     // The folds of the skin over it, three strokes of the brush, thick in their middles.
     for (int k = 0; k < 3; k++) {
       float fk = float(k), at = (0.98 + 0.25 * fk) * sqrt(max(0.0, 1.0 - x * x / (2.1 + fk))) * (1.0 + 0.28 * x) + 0.07 * x;
-      c = mix(c, uWallC[0], (1.0 - cut(abs(a.y - at) - 0.045 * (1.0 - 0.22 * fk) * max(0.0, 1.0 - x * x / (1.5 + fk * 0.5)), 0.004)) * uEyeK.w * step(0.3, open));
+      c = mix(c, uWallC[0], (1.0 - cut(abs(a.y - at) - 0.045 * (1.0 - 0.22 * fk) * max(0.0, 1.0 - x * x / (1.5 + fk * 0.5)) + 0.006, 0.004)) * uEyeK.w * step(0.3, open));
     }
 
     c = mix(c, uWallC[0] * 0.55, rim);
@@ -794,7 +797,9 @@ void main(){
   }
   c = mix(c, uFade.rgb, uFade.w);
   // The paper it is all on.
-  float g = texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * 9.0, 0.7)).r + texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * 23.0, 0.2)).g - 1.0;
+  // (Read on a slant through the block of chance, so that it never comes round to itself as a tile.)
+  vec2 pg = uv * vec2(uAspect, 1.0);
+  float g = texture(tNoise, vec3(pg * 9.0, dot(pg, vec2(2.37, 3.71)))).r + texture(tNoise, vec3(pg.yx * 23.0, dot(pg, vec2(7.13, -5.39)))).g - 1.0;
   c *= 1.0 + g * uPaper;
   c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   float al = 1.0;

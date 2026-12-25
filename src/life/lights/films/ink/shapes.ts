@@ -32,7 +32,7 @@ class Soup {
   finger(at: (u: number) => V3, r: (u: number) => number, flat: number, rows = 10, seg = 7): void {
     const ring = (k: number): { p: V3[]; n: V3[] } => {
       const u = k / rows, c = at(u), a = at(Math.max(0, u - 0.02)), b = at(Math.min(1, u + 0.02)), d = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
-      const x = unit(cross(d, [0, 0, 1])), z = cross(x, d), w = r(u), p: V3[] = [], n: V3[] = [];
+      const x = unit(cross(d, Math.abs(d[2]) > 0.95 ? [0, 1, 0] : [0, 0, 1])), z = cross(x, d), w = r(u), p: V3[] = [], n: V3[] = [];
       for (let j = 0; j <= seg; j++) {
         const t = (j / seg) * Math.PI * 2, s = Math.sin(t), q = Math.cos(t);
         p.push([c[0] + (x[0] * q + z[0] * s * flat) * w, c[1] + (x[1] * q + z[1] * s * flat) * w, c[2] + (x[2] * q + z[2] * s * flat) * w]);
