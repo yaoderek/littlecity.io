@@ -21,7 +21,7 @@ describe('a change of stance, told once', () => {
     expect(stanceLine('neutral', 'friendly', 'Haverstock')).toBe('Haverstock is your friend now');
     expect(stanceLine('wary', 'neutral', 'Haverstock')).toBe('Haverstock likes you better now');
     expect(stanceLine('friendly', 'neutral', 'Haverstock')).toBe('Haverstock likes you a bit less');
-    expect(stanceLine('neutral', 'wary', 'Haverstock')).toBe('Haverstock is wary of you');
+    expect(stanceLine('neutral', 'wary', 'Haverstock')).toBe('Haverstock doesn’t trust you now');
     expect(stanceLine('neutral', 'neutral', 'Haverstock')).toBeNull();
     expect(stanceLine(null, 'friendly', 'Haverstock')).toBeNull();
   });
