@@ -8,7 +8,7 @@ import { MAPS } from './maps';
 export default defineScene({
   id: 'treasure-items',
   name: 'What the treasure maps gave her, in a fight',
-  sees: 'At the helm of her galleon with the golden cannon, two Grey Court frigates ahead: every tenth shot of hers is a golden one and hits three times as hard. A frigate of hers has the parrot (it flies to each ship she hits and brings back gold), another the fishbowl, a cog the star kite. R takes the helm of the next ship: with the fishbowl, a shot that just misses her goes back to whoever fired it.',
+  sees: 'At the helm of her galleon with the golden cannon, two Grey Court frigates ahead: her second shot, and every tenth after it, is a golden ball that hits three times as hard. A frigate of hers has the parrot (it flies to each ship she hits and brings back gold), another the fishbowl, a cog the star kite. R takes the helm of the next ship: with the fishbowl, a shot that just misses her goes back to whoever fired it.',
   from: 'launch',
   make(kit) {
     const { st } = kit;
@@ -23,6 +23,10 @@ export default defineScene({
     g?.fit('parrot', frigates[0]?.id ?? null, true);
     g?.fit('fishbowl', frigates[1]?.id ?? null, true);
     g?.fit('kite', ships.find((q) => q.kind === 'cog')?.id ?? null, true);
+    // (Her next shot but one is the golden one.)
+    const shot = st.e.snapshot() as Record<string, unknown> & { content?: Record<string, unknown> };
+    shot.content = { ...shot.content, gun: { ...(shot.content?.gun as object | undefined), shots: 8 } };
+    st.e = st.fresh(shot);
     layPatrol(kit, r.her, [
       { kind: 'frigate', across: -5, along: 0 },
       { kind: 'frigate', across: 6, along: -3 },
