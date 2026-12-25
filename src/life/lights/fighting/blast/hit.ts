@@ -205,7 +205,7 @@ export function thudAt(fx: Fx, x: number, y: number, z: number): void {
 export const STONE = { burst: 1.35, chips: 11, scorch: 2.1, stays: 16 } as const;
 
 /** A ball burst on stone at (x, y, z), on a face looking (nx, nz). */
-export function stoneAt(fx: Fx, x: number, y: number, z: number, { nx, nz }: Face): void {
+export function stoneAt(fx: Fx, x: number, y: number, z: number, { nx, nz, r = 9 }: Face): void {
   const ox = x + nx * 0.35, oz = z + nz * 0.35, turn = spread(x, z, 1) * Math.PI;
   burst(fx, ox + nx * 0.5, y + 0.1, oz + nz * 0.5, STONE.burst, HIT.burstLife * 1.15, turn);
   const n = rough() ? 5 : STONE.chips;
@@ -226,10 +226,11 @@ export function stoneAt(fx: Fx, x: number, y: number, z: number, { nx, nz }: Fac
     }, 0.04 + i * 0.05);
   }
   // The scorch: flat on the face, turned as it looks; it shrinks to nothing at the last.
-  const yaw = Math.atan2(nx, nz);
+  // (No wider than the wall it is on has room for: its edges would stand off a slim tower.)
+  const yaw = Math.atan2(nx, nz), wide = Math.min(STONE.scorch, r * 1.15), off = r < 2 ? 0.07 : 0.16;
   fx.play('stone-scorch', scorchMesh, STONE.stays, (t, m) => {
-    const s = STONE.scorch * Math.min(1, t * STONE.stays * 9) * (t > 0.7 ? 1 - ((t - 0.7) / 0.3) ** 2 : 1);
-    place(x + nx * 0.22, y, z + nz * 0.22, yaw, Math.max(0.01, s), Math.max(0.01, s), 1, m);
+    const s = wide * Math.min(1, t * STONE.stays * 9) * (t > 0.7 ? 1 - ((t - 0.7) / 0.3) ** 2 : 1);
+    place(x + nx * off, y, z + nz * off, yaw, Math.max(0.01, s), Math.max(0.01, s), 1, m);
   });
 }
 

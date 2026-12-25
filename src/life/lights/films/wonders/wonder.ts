@@ -12,6 +12,7 @@ import type { WeatherSignal } from '@/life/season';
 import { slotBox, slotOf } from '@/world/big/chart';
 import { wonderOf } from '@/world/big/wonders';
 import { lighthouseName } from '../../lighthouses/chain';
+import { seaOf } from '../../sea/show';
 import { sightOf, wonderLightId } from '../../sea/first-sight/first-sight';
 import { momentOf } from '../../sound/hooks';
 import { appView } from '../../view';
@@ -71,7 +72,7 @@ function roofs(id: string): Int16Array {
 export function sightOfWonder(id: string, at: Place, her: { x: number; z: number } | null = null): Sight {
   const slot = slotOf(id)!, [x0, z0, x1] = slotBox(slot), across = x1 - x0, w = wonderOf(id);
   const [fx, fz] = directionOf(at.heading), high = roofs(id);
-  const there = her ? Math.hypot(her.x - at.x, her.z - at.z) : Infinity, off = (there < sightOf(across) + 12 ? there : sightOf(across)) + 5;
+  const there = her ? Math.hypot(her.x - at.x, her.z - at.z) : Infinity, off = (there < sightOf(across, id) + 12 ? there : sightOf(across, id)) + 5;
   const own = (x: number, level: number, z: number): V3 => {
     const dx = x0 + x + 0.5 - at.x, dz = z0 + z + 0.5 - at.z;
     return [dz * fx - dx * fz, level * CELL_H - SEA_Y, dx * fx + dz * fz];
@@ -99,6 +100,8 @@ export interface WonderFilm {
   seconds: number;
   named: number;
   still: number;
+  /** Too tall for the helm's view at rest: the first time, the camera comes home to it lifted this far (degrees). */
+  lifts?: number;
   /** `her`: where she lies. */
   shots(s: Sight, her: { readonly x: number; readonly z: number }): readonly Shot[];
   plays(k: FilmKit, s: Sight): WonderPlay;
@@ -170,7 +173,7 @@ export function defineWonder(d: WonderFilm): Film {
     },
     her(at, k) {
       // (As far off it as its waters reach, on the side she came from, wherever there is sea.)
-      const [fx, fz] = directionOf(at.heading), far = sightOf(sightAcross(d.of));
+      const [fx, fz] = directionOf(at.heading), far = sightOf(sightAcross(d.of), d.of);
       let r = far;
       for (const o of [0, -3, 3, -6, 6, -10, 10, -14]) if (!k.voyage.solid(at.x + fx * (far + o), at.z + fz * (far + o))) { r = far + o; break; }
       return { x: at.x + fx * r, z: at.z + fz * r, heading: (at.heading + 180) % 360 };
@@ -207,7 +210,10 @@ export function defineWonder(d: WonderFilm): Film {
           }
           play.step(t, dt, signals);
         },
-        leave: (skipped) => void (going = skipped ? LEAVES.skipped : LEAVES.long),
+        leave(skipped) {
+          going = skipped ? LEAVES.skipped : LEAVES.long;
+          if (d.lifts && !again) seaOf(k.stage)?.lookUp?.(d.lifts);
+        },
         after: () => left > 0,
         close() {
           play.close();

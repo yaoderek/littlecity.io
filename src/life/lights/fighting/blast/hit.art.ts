@@ -158,14 +158,21 @@ export function chipMesh(): MeshData {
   });
 }
 
-/** Soot on a wall where a ball burst: a ragged black star, a pale pit in its middle; flat, 1 across, facing +Z. */
+/** Soot on a wall where a ball burst: a soft uneven smudge licking upward, a pale pit in its middle; flat, 1 across, facing +Z. */
 export function scorchMesh(): MeshData {
   return cached('stone-scorch', () => {
-    const b = new MeshBuilder({ ink: null });
+    const b = new MeshBuilder({ ink: 'stone-scorch' });
     b.setPattern(airborne(PATTERN.none));
-    flat(b, 'soot', '#8b7f7c', starPts(11, [0.5, 0.4, 0.47, 0.36, 0.44], 0.3), 0);
-    flat(b, 'black', '#4d4449', starPts(9, [0.34, 0.27, 0.31, 0.24], 0.19, 0.2), 0.02);
-    flat(b, 'pit', '#d9cdbb', starPts(6, [0.13, 0.09, 0.12], 0.07, 0.5), 0.04);
+    const smudge = (r: number, uneven: number, up: number, seed: number): P2[] =>
+      Array.from({ length: 26 }, (_, i) => {
+        const a = (i / 26) * Math.PI * 2, s = Math.sin(a);
+        const k = r * (1 + uneven * (0.6 * Math.sin(a * 5 + seed) + 0.4 * Math.sin(a * 9 + seed * 2.3)));
+        return [Math.cos(a) * k, s * k * (s > 0 ? 1 + up : 0.9)] as const;
+      });
+    flat(b, 'scorch', '#91847f', smudge(0.44, 0.1, 0.3, 1), 0);
+    flat(b, 'scorch', '#655a5c', smudge(0.31, 0.12, 0.25, 2.4), 0.012);
+    flat(b, 'scorch', '#4a4246', smudge(0.19, 0.12, 0.1, 4), 0.024);
+    flat(b, 'pit', '#d9cdbb', roundPts(0.01, -0.01, 0.075, 7), 0.036);
     return b.build();
   });
 }

@@ -19,6 +19,7 @@ export default defineWonder({
   seconds: 12,
   named: 8.6,
   still: 9.6,
+  lifts: 34,
   shots: (s) => [
     { till: 4, from: { eye: [4, 2.8, s.off + 7], at: [0, s.top * 0.46, 0], fov: 32 }, to: { eye: [3.4, 3.4, s.off + 2], at: [0, s.top * 0.48, 0], fov: 32 } },
     // Up its drums to the dead lamp.

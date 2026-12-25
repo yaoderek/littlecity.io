@@ -24,7 +24,9 @@ export function offWonder(kit: SceneKit, id: string, off: number, turn = 0): { x
   const w = (st.g.plan.wonders ?? []).find((v) => v.id === id && v.built);
   if (!w) return null;
   st.field.look(w.x, w.z, CLEARED);
-  st.e.addSeaLight({ id: `wonder:${id}`, x: w.x, z: w.z, reach: CLEARED });
+  // (Its glow lies on the water at its foot, as a light's does: the Great Lighthouse has a drawn tower in its middle.)
+  const foot = id === 'great-lighthouse' ? st.e.lighthouses().find((l) => l.step === 'great') : undefined;
+  st.e.addSeaLight({ id: `wonder:${id}`, x: foot?.x ?? w.x, z: foot?.z ?? w.z, reach: CLEARED });
   const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
   const fire = st.g.plan.landing.fire;
   const toward = Math.atan2(fire.z - w.z, fire.x - w.x) + (turn * Math.PI) / 180;

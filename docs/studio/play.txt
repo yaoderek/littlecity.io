@@ -74,7 +74,8 @@ film-colossus | Meeting the Colossus | No clouds: flies out and back.
 film-kraken | The first kraken beaten | No clouds: flies out and back.
 film-serpent | NEW: the first serpent beaten | One unbroken shot.
 film-storm | NEW: the first storm | A slate-grey sky and a wall of water that lifts your ship.
-film-great-lighthouse | NEW: meeting the Great Lighthouse | One unbroken shot.
+film-great-lighthouse | NEW: the Great Lighthouse, by day | You look up at the whole tower from the water. Shots now burst on towers and leave a mark.
+great-lit | NEW: the Great Lighthouse, lit | The end of the campaign.
 film-world-tree | NEW: meeting the World Tree | One unbroken shot.
 # The map and menus
 world-map-helm | The big map while sailing (M) | New in this version.
@@ -104,7 +105,8 @@ floating-isles | The Floating Isles | The wonder up close.
 upside-down | The Upside-Down City | The wonder up close.
 sky-village | The Sky Village | The wonder up close.
 babel | The Babel Spire | The wonder up close.
-great-lighthouse | The Great Lighthouse | The end of the campaign. Being made much grander.
+great-lighthouse | NEW: the Great Lighthouse, by day | You look up at the whole tower from the water. Shots now burst on towers and leave a mark.
+great-lit | NEW: the Great Lighthouse, lit | The end of the campaign.
 stacks | The Stacks | Rock towers in the sea.
 snowy-range | The snowy mountains | A region.
 greenwood | The Greenwood | A region.

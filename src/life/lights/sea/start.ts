@@ -618,6 +618,7 @@ export function startSea(host: SeaHost): Sea {
   const helm = helmJob();
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   host.jobs.frame.register(helm as Job<never>);
+  show.lookUp = (degrees) => void (host.jobs.frame.active === 'helm' && helm.lookUp(degrees));
   show.showLight = (light) => (host.jobs.frame.active === 'helm' ? helm.showLight(light) : false);
   // (Fighting 36) The submersible's missile, flown by hand (./missile).
   let counted = true, lookedAt = { x: -99, z: -99 };
@@ -702,7 +703,7 @@ export function startSea(host: SeaHost): Sea {
       };
       // (Slice 06) Its own film (../films/wonders), as soon as nothing is in the way; one without has the look round.
       if (w && hasFilm(id)) {
-        meetWonder(view.stage, { id, x: w.x + 0.5, z: w.z + 0.5, reach: sightOf(w.box[2] - w.box[0]) + 4, since: performance.now(), mark });
+        meetWonder(view.stage, { id, x: w.x + 0.5, z: w.z + 0.5, reach: sightOf(w.box[2] - w.box[0], id) + 4, since: performance.now(), mark });
         return false;
       }
       mark();

@@ -79,7 +79,7 @@ export function ringSvg(): string {
 /**
  * A light's own tower on the map (inline SVG in a box of `glow.r` round its lamp, its foot `foot` under the point): lit,
  * banded red and white with its lamp burning in a glow; dark, grey and weathered with a black lantern. The Great one
- * wears its rays, one for each wonder it needs, those lit burning.
+ * stands in three storeys under a gold dome and wears its rays, one for each wonder it needs, those lit burning.
  */
 export function lampSvg(m: Pick<LightMark, 'lit' | 'great'>, count: { lit: number; need: number }): string {
   const { r, up } = CHART.glow, k = m.great ? CHART.great : 1;
@@ -93,7 +93,16 @@ export function lampSvg(m: Pick<LightMark, 'lit' | 'great'>, count: { lit: numbe
       rays += `<path transform="rotate(${((i + 0.5) * 360) / count.need})" d="M-2 -9.5 L-4 -19 Q0 -21.5 4 -19 L2 -9.5 Z" fill="${on ? '#ffcf4a' : '#fbf7ee'}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"${on ? '' : ' opacity="0.6"'}/>`;
     }
   const glow = m.lit ? `<circle r="${r}" fill="url(#lc-chain-glow)"/>` : '';
-  const tower =
+  // (Lighthouses 11) The Great Lighthouse's own shape: three storeys drawing in, its gold dome over the lamp.
+  const [stone, shade, gold] = m.lit ? ['#fbeccb', '#dcbf8d', '#f2b632'] : ['#938b80', '#70685f', '#5a5250'];
+  const pharos = (): string =>
+    `<path d="M-13.5 ${foot} L-11.5 18.5 H11.5 L13.5 ${foot} Z M-7.6 16 L-6.6 6.5 H6.6 L7.6 16 Z" fill="${stone}" ${ink}/>` +
+    `<path d="M4.4 18.5 H11.5 L13.5 ${foot} H5.6 Z M2.6 6.5 H6.6 L7.6 16 H3 Z" fill="${shade}"/>` +
+    `<path d="M-13 15.6 H13 V18.8 H-13 Z M-8 3.8 H8 V6.8 H-8 Z" fill="${stone}" ${ink}/>` +
+    `<path d="M-2.2 ${foot} V26 Q0 22.6 2.2 26 V${foot} Z" fill="${INK}"/><path d="M-8.4 25.6 V22.6 M8.4 25.6 V22.6 M0 13 V10" fill="none" ${ink}/>` +
+    `<path d="M-3.9 -4 H3.9 V3.8 H-3.9 Z" fill="${lamp}" ${ink}/><path d="M-5.6 -4 Q-5 -11.4 0 -13 Q5 -11.4 5.6 -4 Z" fill="${gold}" ${ink}/>` +
+    (m.lit ? '' : `<path d="M-9 19.6 L-7 23 L-9.4 27" fill="none" stroke="${INK}" stroke-width="1"/><path d="M11 ${foot} q-2 -5 1 -9 q3 4 1.4 9 z" fill="#5d7f4c"/>`);
+  const tower = m.great ? pharos() :
     `<path d="M-3.9 4.5 L-6.2 ${foot} H6.2 L3.9 4.5 Z" fill="${wall}" ${ink}/>` +
     `<path d="M-4.6 12 H4.6 L5.2 18.4 H-5.2 Z" fill="${band}"/><path d="M-5.6 24.4 H5.6 L6.1 29.4 H-6.1 Z" fill="${band}"/>` +
     `<path d="M-3.9 4.5 L-6.2 ${foot} H6.2 L3.9 4.5 Z" fill="none" ${ink}/>` +

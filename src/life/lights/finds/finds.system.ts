@@ -33,7 +33,10 @@ import type { Mat4Like } from '@/core/mat4';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { GREAT, greatOnWonder } from '@/life/lights/lighthouses/chain';
+import { contentOf } from '@/empire/lights/shared/content';
+import fallenTower, { COURSES } from '@/life/lights/lighthouses/fallen-tower/fallen-tower.rules';
 import { towerLook } from '@/life/lights/lighthouses/towers';
+import { STUMP } from '@/parts/lights/great/chain';
 import { towerSize } from '@/parts/lights/lighthouse';
 import { glintMesh } from '@/parts/lights/art';
 import {
@@ -524,7 +527,11 @@ export function fellingTimber(cell: CellKey, on: boolean): void {
 /** Where a find's name is written (the top of what is drawn), or null if it is not drawn yet. */
 export function findTop(stage: LifeStage, id: string): { x: number; y: number; z: number } | null {
   const d = states.get(stage)?.drawn.get(id);
-  return d ? { ...d.top } : null;
+  if (!d) return null;
+  // (Lighthouses 11) The Fallen Tower in pieces: over its stump, not where its lantern will hang.
+  const e = empireOf(stage), fallen = e && contentOf(e, fallenTower);
+  if (fallen && fallen.place?.id === id && fallen.up() < COURSES) return { ...d.top, y: d.top.y - towerSize('stone').top + STUMP + 0.8 };
+  return { ...d.top };
 }
 
 /** Is a find drawn now (something on the land or the water to see)? */

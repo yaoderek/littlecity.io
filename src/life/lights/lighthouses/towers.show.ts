@@ -51,12 +51,12 @@ const BOX = 3.5;
 /**
  * The lit lamp: the beam's seconds for a turn, its strength by day and by night, how it fades while it points at the eye
  * (radians); the glow's size (columns) and the least share of its distance it is seen at, its strength; a wonder's and
- * the Great one's beam that many times a tower's; the Great Lighthouse's glow (columns), and how far toward the eye it lies
+ * the Great one's beam, and the chain's near towers', that many times a tower's; the Great Lighthouse's glow (columns), and how far toward the eye it lies
  * (clear of its lantern house).
  */
 /** The Great Lighthouse's first gate looks toward home, up the street from its harbour (radians). */
 const GATE = Math.PI * 1.25;
-const LAMP = { turn: 24, day: 0.8, night: 1, gone: 0.22, full: 0.5, glow: 1.5, least: 0.016, strong: 0.85, wonder: 3.6, great: 4, vast: 11, out: 7 } as const;
+const LAMP = { turn: 24, day: 0.8, night: 1, gone: 0.22, full: 0.5, glow: 1.5, least: 0.016, strong: 0.85, wonder: 3.6, great: 4, chain: 1.7, vast: 11, out: 7 } as const;
 /** The Great Lighthouse's crown: its rays' length (columns), how far they rise from level (radians), a burning one's strength and a dark one's. */
 const CROWN = { long: 34, rise: 0.5, lit: 1.15, dark: 0.13, slow: 90 } as const;
 
@@ -193,7 +193,8 @@ function drawLamp(st: State, w: Tower, signals: Signals): void {
   const lamp = w.t < 0 ? { glow: 0, spark: 0, lit: false } : w.t === Infinity ? { glow: 1, spark: 0, lit: true } : lampAt(w.t);
   const eye = eyeFrom(w.lamp);
   const vast = w.look === 'pharos';
-  const big = w.look && w.look !== 'great' && !vast ? 1 : w.l.step === 'great' ? LAMP.great : LAMP.wonder;
+  const chain = w.look === 'stripes' || w.look === 'stone' || w.look === 'rock';
+  const big = chain ? LAMP.chain : w.look === 'harbour' ? 1 : w.l.step === 'great' ? LAMP.great : LAMP.wonder;
   if (lamp.spark > 0.01) {
     w.spark ??= st.stage.spawnMesh(glintMesh(), HIDDEN);
     const k = 3.4 * lamp.spark * Math.sqrt(big);
@@ -209,7 +210,7 @@ function drawLamp(st: State, w: Tower, signals: Signals): void {
   const breath = 1 + 0.03 * Math.sin(s * 1.7 + w.seed % 7);
   const size = Math.max(vast ? LAMP.vast : LAMP.glow * Math.sqrt(big), eye.far * LAMP.least) * lamp.glow * breath;
   // (A little toward the eye, so it lies over the lantern's bars and roof.)
-  const off = vast ? LAMP.out : 0.75 * Math.min(1.6, big), c = Math.cos(eye.pitch);
+  const off = vast ? LAMP.out : 0.75 * Math.min(1.7, big), c = Math.cos(eye.pitch);
   w.glow.setMatrix(fly(x + Math.sin(eye.yaw) * c * off, y + Math.sin(eye.pitch) * off, z + Math.cos(eye.yaw) * c * off, eye.yaw, eye.pitch, 0, size, M));
   w.glow.setParams(LAMP.strong * Math.min(1.1, lamp.glow), 0, -2);
   // The beam: never pointing straight at the eye (it would lie over the whole picture).

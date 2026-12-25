@@ -4,7 +4,11 @@
 // ./world-tree.scene.ts `offWonder`). Its light is dark and sleeps. Lit: ./great-lit.scene.ts; from far: ./great-far.scene.ts.
 
 import { defineScene } from '@/app/ready/scene';
+import { helmLookingOut } from '../sea/missile/scenes/missile.scene';
 import { offWonder } from './world-tree.scene';
+
+/** The mouse already moved up so far (degrees): all of it stands in the picture. */
+const LOOK_UP = 34;
 
 export default defineScene({
   id: 'great-lighthouse',
@@ -13,7 +17,7 @@ export default defineScene({
   from: 'voyage',
   make: (kit) => {
     kit.state.seaWondersSeen = (kit.st.g.plan.wonders ?? []).map((w) => w.id);
-    return offWonder(kit, 'great-lighthouse', 80) ?? kit.look;
+    return offWonder(kit, 'great-lighthouse', 200) ?? kit.look;
   },
-  up: (lc) => void lc.sea?.takeHelm(),
+  up: (lc) => helmLookingOut(lc, LOOK_UP),
 });

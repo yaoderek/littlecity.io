@@ -36,6 +36,8 @@ export interface SeaShow {
   lit?: boolean;
   /** (Lighthouses 10) The helm's eye drawn back once to a lighthouse as it is lit, and back to her (null: back now). False: no helm now. */
   showLight?(light: LightShown | null): boolean;
+  /** (Lighthouses 11) The helm's view lifted this far at the least (degrees), as a film flies home to it. */
+  lookUp?(degrees: number): void;
   /**
    * (Lighthouses 10, the Fallen Tower's power) At once to a lit light: may she (`go` false), or she does. 'ok'; 'fight':
    * not in a fight; null: not to that one, or not her power yet.

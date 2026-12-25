@@ -20,7 +20,7 @@ try {
     try {
       await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 60000 });
       await page.waitForTimeout(500);
-      await page.evaluate((up) => window.__lc.jobs.frame.testInput({ dy: -up }), Number(flags.up ?? 120));
+      await page.evaluate((up) => window.__lc.jobs.frame.testInput({ dy: -up }), Number(flags.up ?? 0));
       await page.waitForTimeout(Number(flags.wait ?? 2.5) * 1000);
       const gaps = await page.evaluate(() => new Promise((done) => {
         const out = [];
@@ -34,6 +34,13 @@ try {
     } catch (e) {
       console.log(name, String(e).split('\n')[0]);
     }
+    if (flags.film) {
+      // A film skipped as soon as it plays: what the helm has when it is handed back.
+      await page.waitForFunction(() => document.documentElement.classList.contains('lc-filming'), null, { timeout: 40000 }).catch(() => console.log('  no film'));
+      await page.waitForTimeout(2500);
+      await page.keyboard.press('x');
+      await page.waitForTimeout(5000);
+    }
     await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${name.replace(/[:=&]/g, '-')}.png`) });
     if (flags.fire) {
       // One shot where she looks, pictured as it goes.
@@ -43,6 +50,21 @@ try {
         layer.dispatchEvent(new window.PointerEvent('pointerup', at));
       });
       for (let i = 0; i < Number(flags.fire); i++) await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${scene}-shot${i}.jpg`), type: 'jpeg', quality: 80 });
+    }
+    if (flags.hit) {
+      // One shot of hers through the rules at the nearest lighthouse, --hit (0 to 1) of the way up it, pictured as it bursts.
+      const said = await page.evaluate(async (up) => {
+        const load = (p) => import(/* @vite-ignore */ p);
+        const { contentOf } = await load('/src/empire/lights/shared/content.ts');
+        const guns = contentOf(window.__lc.lights, (await load('/src/life/lights/sea/acts/gun.rules.ts')).default);
+        const b = window.__lc.sea.voyage.boat;
+        const l = [...window.__lc.lights.lighthouses()].sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
+        const solid = await load('/src/life/lights/fighting/blast/solid.ts');
+        const top = solid.solidTop(l.x + 0.01, l.z), y = (top ?? 0) * up;
+        return { light: l.id, top, boat: { x: b.x, z: b.z }, aim: guns?.aim({ x: l.x, z: l.z, y }) ?? null, fired: guns?.fireAt({ x: l.x, z: l.z, y }) ?? null };
+      }, Number(flags.hit));
+      console.log('  hit', JSON.stringify(said));
+      for (let i = 0; i < 44; i++) await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${scene}-hit${String(i).padStart(2, '0')}.jpg`), type: 'jpeg', quality: 85, clip: { x: 420, y: 60, width: 600, height: 500 } });
     }
     if (flags.round) {
       // Q: its look round.

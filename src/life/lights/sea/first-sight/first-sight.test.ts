@@ -76,7 +76,7 @@ describe('(Sea 31) every wonder\'s first sight at the helm', () => {
       const across = x1 - x0;
       // From the near sea's side (home is north-west), well out of sight, straight in to its edge.
       const a = Math.atan2(40 - s.z, 40 - s.x);
-      const from = sightOf(across) + 30;
+      const from = sightOf(across, s.id) + 30;
       const seen = new Set<string>();
       const run = sail(s.x + Math.cos(a) * from, s.z + Math.sin(a) * from, s.x + Math.cos(a) * (across / 2), s.z + Math.sin(a) * (across / 2), seen);
       // (On the way another wonder's waters may come first: its own first sight plays then.)

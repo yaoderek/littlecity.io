@@ -308,7 +308,7 @@ export function gardenMesh(): MeshData {
     b.add(firMesh(1), fly(0.2, top(0.7) - 0.02, 0.72, 1.2, 0, 0, 0.19));
     b.add(firMesh(2), fly(-0.2, top(-0.4) - 0.02, -0.42, 2, 0, 0, 0.21));
     b.add(firMesh(0), fly(0.12, top(-0.7) - 0.03, -0.72, 0.8, 0, 0, 0.16));
-    b.add(towerMesh('stripes', 'lit'), fly(0.02, top(0.1) - 0.02, 0.16, 0, 0, 0, 0.115));
+    b.add(towerMesh('stripes', 'lit'), fly(0.02, top(0.1) - 0.02, 0.16, 0, 0, 0, 0.066));
     // Flowers in the grass, and a crooked fence at the fore end.
     const colours = ['#f3a6b8', '#ffd45e', '#ffffff', '#e8745c'];
     for (let i = 0; i < 26; i++) {
