@@ -622,7 +622,11 @@ export function createLightsUi(o: {
         screen: (p) => view.worldToScreen(p),
         ...(view.screenToRay ? { ray: (x: number, y: number) => view.screenToRay!(x, y) } : {}),
         show: (kinds, say) => newBlocks.show(kinds, say),
-        flying: () => newBlocks.flying().length > 0,
+        telling: () => newBlocks.telling(),
+        look: (x, z) => {
+          const cam = guideCamera?.pose();
+          if (cam) guideCamera!.turn({ yaw: cam.yaw, pitch: cam.pitch, target: [x, 1, z] });
+        },
       })
     : null;
   // (In a corner card of its own, as the left corner's buttons stand: the same card, the same round button.)
