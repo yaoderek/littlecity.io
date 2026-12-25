@@ -22,9 +22,12 @@ export function wonderLightId(id: string): string {
   return id === 'great-lighthouse' ? GREAT.id : `wonder-${id}`;
 }
 
+/** (Lighthouses 11) Columns more for one so tall that from the others' reach no view at the helm takes in its top. */
+const TALLER: Readonly<Record<string, number>> = { 'great-lighthouse': 70 };
+
 /** How far from its middle a wonder this wide is first in sight at the helm (columns). */
-export function sightOf(across: number): number {
-  return across / 2 + WONDER.reach;
+export function sightOf(across: number, id = ''): number {
+  return across / 2 + WONDER.reach + (TALLER[id] ?? 0);
 }
 
 /**
@@ -40,7 +43,7 @@ export function wonderInSight(wonders: readonly Pick<WorldWonder, 'id' | 'name' 
   for (const w of wonders) {
     if (!w.built || w.top === undefined) continue;
     const d = hyp(w.x - x, w.z - z);
-    if (d > sightOf(acrossOf(w.box))) continue;
+    if (d > sightOf(acrossOf(w.box), w.id)) continue;
     const isNew = !!seen && !seen(w.id);
     if (bestNew && !isNew) continue;
     if (isNew === bestNew && d >= bd) continue;

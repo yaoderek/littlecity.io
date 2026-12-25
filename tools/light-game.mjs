@@ -34,6 +34,13 @@ try {
     } catch (e) {
       console.log(name, String(e).split('\n')[0]);
     }
+    if (flags.film) {
+      // A film skipped as soon as it plays: what the helm has when it is handed back.
+      await page.waitForFunction(() => document.documentElement.classList.contains('lc-filming'), null, { timeout: 40000 }).catch(() => console.log('  no film'));
+      await page.waitForTimeout(2500);
+      await page.keyboard.press('x');
+      await page.waitForTimeout(5000);
+    }
     await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${name.replace(/[:=&]/g, '-')}.png`) });
     if (flags.fire) {
       // One shot where she looks, pictured as it goes.

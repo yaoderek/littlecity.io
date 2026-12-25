@@ -26,6 +26,7 @@ import type { Mat4 } from '@/core/mat4';
 import type { NationId } from '@/empire/lights-api';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { asleepAt } from '@/life/focus';
+import { standSolid, type Outline } from '@/life/lights/fighting/blast/solid';
 import { firelightMesh, flameMesh } from '@/life/mischief/meshes';
 import { clamp01, easeInOut, easeOut } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
@@ -35,7 +36,7 @@ import { Vessel } from '@/life/raid/vessel';
 import { Turn } from '@/life/turns';
 import { BEACON, BEACON_WIDTH, beaconBeamMesh, beaconMesh, lampMesh } from '@/parts/lights/finds';
 import { flagBannerMesh } from '@/parts/lights/flag';
-import { BANNER_HOIST, cradleMesh, FIRE_Y, gateLeafMesh, gatePostsMesh, hutMesh, jettyMesh, longhouseMesh, palisadeMesh, POLE_H, rackMesh, rsBannerMesh, rsPoleMesh, TOWER_DECK, WALK_Y, watchfireMesh, watchtowerMesh } from '@/parts/lights/nations';
+import { BANNER_HOIST, cradleMesh, FIRE_Y, gateLeafMesh, gatePostsMesh, hutMesh, jettyMesh, longhouseMesh, PALISADE_H, palisadeMesh, POLE_H, rackMesh, rsBannerMesh, rsPoleMesh, TOWER_DECK, WALK_Y, watchfireMesh, watchtowerMesh } from '@/parts/lights/nations';
 import type { Barbarian } from '@/parts/people/barbarian';
 import { FLAG } from '@/style/flag';
 import type { ShapePlan } from '@/resolve/plan';
@@ -740,9 +741,27 @@ function drawFleets(st: State, show: NationsShow, dt: number, signals: Signals):
   }
 }
 
+// ─────────────────────────────────────────────────────── what stops a ball ──
+
+/**
+ * (Lighthouses 11) The drawn shapes a ball bursts on: the great beacon, the watchtower, the longhouse (three rounds along it),
+ * the huts and the palisade's ring. `up` false: they stand no more.
+ */
+function solids(d: Drawn, up: boolean): void {
+  const n = d.n, id = `fort:${n.id}`, w = BEACON_WIDTH * GREAT, house = 0.66;
+  const stand = (part: string, x: number, z: number, outline: Outline, hollow?: number): void =>
+    standSolid(`${id}:${part}`, up ? { x, z, foot: d.y, outline, ...(hollow ? { hollow } : {}) } : null);
+  stand('beacon', d.cx, d.cz, [[0.72 * w, 0], [BEACON.r * w, 0.32 * GREAT], [0.44 * w, 3.5 * GREAT], [0.7 * w, 3.62 * GREAT], [0.42 * w, 4.42 * GREAT], [0.05, 4.76 * GREAT]]);
+  stand('tower', n.tower.x, n.tower.z, [[0.6, 0], [0.5, TOWER_DECK], [0.55, TOWER_DECK + 0.62], [0.05, TOWER_DECK + 1.1]]);
+  for (const k of [-1, 0, 1]) stand(`longhouse${k}`, n.longhouse.x + Math.cos(n.longhouse.yaw) * k * 0.9, n.longhouse.z - Math.sin(n.longhouse.yaw) * k * 0.9, [[house, 0], [house, 0.6], [0.1, 1.22]]);
+  n.huts.forEach((h, i) => stand(`hut${i}`, h.x, h.z, [[0.5, 0], [0.5, 0.48], [0.1, 0.93]]));
+  stand('palisade', d.cx, d.cz, [[n.radius + 0.2, 0], [n.radius + 0.2, PALISADE_H]], n.radius - 0.2);
+}
+
 // ──────────────────────────────────────────────────────────────── system ──
 
 function releaseDrawn(d: Drawn): void {
+  solids(d, false);
   for (const h of d.statics) h.release();
   for (const h of d.leaves) h.release();
   const b = d.beacon;
@@ -805,6 +824,7 @@ export default defineSystem<State>({
         if (!d) continue;
         st.making.delete(n.id);
         st.drawn.set(n.id, d);
+        solids(d, true);
       }
       if (asleep) {
         // Out of sight: the harbour's people become fisherfolk once it has been taken.

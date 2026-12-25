@@ -1,7 +1,8 @@
 // What stands at sea as a drawing, not as blocks or land, and stops a ball (Lighthouses 11, Derek 2026-12-24: "make them
-// undestroyable, but have the shot explode on it. Right now cannon shots just pass through it."): the lighthouses' towers.
+// undestroyable, but have the shot explode on it. Right now cannon shots just pass through it."): the lighthouses' towers
+// and the Red Fort (../../nations/nations.system.ts).
 //
-// Whoever draws one says so here with its drawn shape (`standSolid`: ../../lighthouses/towers.show.ts): round its middle, so
+// Whoever draws one says so here with its drawn shape (`standSolid`): round its middle, so
 // wide at each height. The one trace every ball flies (./arc.ts `strikeOf`) asks `inSolid` beside the blocks and the land; a
 // ball that meets one bursts on it (./hit.ts `stoneAt`) and harms nothing. Pure; empty where nothing is drawn (tests).
 
@@ -14,6 +15,8 @@ export interface Solid {
   /** The height of its foot (world units). */
   foot: number;
   outline: Outline;
+  /** Hollow within so many columns of its middle (a palisade's ring). */
+  hollow?: number;
 }
 
 const solids = new Map<string, Solid & { widest: number; top: number }>();
@@ -37,7 +40,7 @@ export interface Face {
 export function inSolid(x: number, y: number, z: number): Face | null {
   for (const s of solids.values()) {
     const d = Math.hypot(x - s.x, z - s.z), h = y - s.foot;
-    if (d > s.widest || h > s.top || h < s.outline[0]![1]) continue;
+    if (d > s.widest || d < (s.hollow ?? 0) || h > s.top || h < s.outline[0]![1]) continue;
     for (let i = 1; i < s.outline.length; i++) {
       const [r1, h1] = s.outline[i]!;
       if (h > h1) continue;
@@ -54,7 +57,7 @@ export function solidTop(x: number, z: number): number | null {
   let top: number | null = null;
   for (const s of solids.values()) {
     const d = Math.hypot(x - s.x, z - s.z);
-    if (d > s.widest) continue;
+    if (d > s.widest || d < (s.hollow ?? 0)) continue;
     for (const [r, h] of s.outline) if (r >= d) top = Math.max(top ?? -Infinity, s.foot + h);
   }
   return top;
