@@ -1709,7 +1709,8 @@ export function startSea(host: SeaHost): Sea {
       setHow(missileTag, 'e', waits !== null || s.canPay);
     }
     const [x, y] = seenOnScreen(view, [voyage.boat.x, SEA_Y + 2.7, voyage.boat.z]);
-    missileTag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    // (Clear of the Dive tag, which stands over her too.)
+    missileTag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y) - 16}px)`;
   };
   const belt = mountBelt(layer, empire, touch, (text) => void passing.say({ key: 'belt', text, life: 2.4 }), {
     // (Fighting 33) Her giant's item: G, toward where the mouse points; on a phone it finds its own mark.
@@ -2235,7 +2236,7 @@ export function startSea(host: SeaHost): Sea {
       // (Sea 46) Nor before she has a gun to aim.
       // (Fighting 36) The submersible has none, and aims her missile with it.
       hide(cross, !cc || aimDrawn !== null || (!missileHere() && contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length === 0));
-      if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)`;
+      if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)${missileHere() ? ' scale(2.4)' : ''}`;
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
       if (passing.shown().length) passing.clear((key) => hushed(view.stage, key));
