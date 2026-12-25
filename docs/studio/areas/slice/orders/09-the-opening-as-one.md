@@ -54,17 +54,16 @@ Scenes: `opening-film`, `&openingAt=<seconds>`.
 
 ## Result
 
-One film of 47.4 s, no cuts: one eye follows one boat through one world, from the first dark to the town, all twelve storm shots kept. It is in `src/life/lights/opening/trailer/`: `way.ts` is where everything is at each moment, `world.ts` draws it, `beats.ts` is the clock.
+One film of 44.9 s, no cuts: one eye follows one boat through one world, from the first dark to the town, all twelve storm shots kept. It is in `src/life/lights/opening/trailer/`: `way.ts` is where everything is at each moment, `landing.ts` how the wave brings her in, `world.ts` draws it, `beats.ts` is the clock.
 
-- The night: "Then it went out." stands alone before the whirl is up; the words are half as large again, heavier, with a clear N and a soft dark edge at night.
-- The kraken is one plum animal; orange only where the lantern or the eye falls on it. As the arm crosses, the lantern's light runs along its edge.
-- Half a second more from the bow to the speck.
-- The foam is one turning mass with dark hollows, her shape and the lantern tumbling in it, until the sand. Foam then lies on water and wet sand only; the title is washed off by itself.
-- The two stand by her with the lantern until "Two of us washed ashore." has gone, then walk to the fire. The far tower is the Great Lighthouse's outline.
-- The film is mirrored when the beach lies the other way.
-- Less motion: the night and its words, then a soft change to the beach; no storm, no foam.
-- A key or tap after the first second closes the foam at once and goes to the morning.
+After the second notes:
 
-Measured on the built game playing at 2560x1440, on the studio Mac: median 16.7 ms throughout; longest frame 22 ms in the night, 40 in the storm, 18 in the morning, and one of 130 ms in the first dark, 0.14 s in. 595 MB. Seeds 1, 2, 3, 11 and 42 and the 390x844 phone looked at.
+- No words but "Little Empire"; the story lines are gone in every language, with their code and tests.
+- The landing is in the open. The wave breaks behind her into a slope of white water, she runs on its front, the storm tears open on the game's own beach ahead, the sand takes her, the water slides back. The drawn world is set down on the game's and both are seen through one eye: land and sky change first, then her hull, the sea last. The two climb out with the lantern.
+- The wave: 0.5 s of held breath, then 3.8 s from its fall to the wreck on the sand.
+- No standstill: she falls, and the wave is already climbing. From 29 to 37 s at 12 a second the picture never changes by less than 9 (of 255) from one to the next; before, 1.5 to 3 for a whole second.
+- A tap: softly over to the beach and down to the town.
 
-Not known: how it sounds to an ear (only recorded), the translations read by a speaker, a weak graphics card.
+Measured on the built game at 2560x1440, on the studio Mac: median 16.7 ms; longest frame 20 ms, but for one of 96 ms in the first dark, 0.1 s in. 595 MB. (The game's beach is drawn a few times under the first dark, or its first picture under the wave took 71 ms; the film's card is let go in pieces, or it took 84.) From a tap to the game: night and storm 2.7 s, the landing 3.4, the morning 2.2, less motion 2.7; a second tap at once. Seeds 7, 1, 2 and 11 and the 390x844 phone looked at.
+
+Not known: how it sounds to an ear (only recorded), a weak graphics card. On an upright phone the wreck stands half out of the picture on the left.
