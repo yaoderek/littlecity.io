@@ -81,6 +81,9 @@ film-world-tree | NEW: meeting the World Tree | One unbroken shot.
 world-map-helm | The big map while sailing (M) | New in this version.
 ship-menu-helm | The ship menu while sailing (B) | New in this version.
 helm-chart | The small chart in the corner | What it shows while you sail.
+light-first | NEW: Firstlight, the first lighthouse | Red ribbon, gold crown. Press E to light it.
+light-tower | NEW: the Fallen Tower | It lies in pieces. Press E to raise it.
+light-duel | NEW: Wreckers' Rock | Black and white, with a wreck through its wall. Beat its guard.
 light-map | The lighthouses on the map | NEW: the yellow lines are gone.
 ship-shop | The ship's shop | Buying gear for a ship.
 ship-card | A ship's card | Everything about one ship.
