@@ -14,6 +14,7 @@ import { splashAt, warmHits } from '@/life/lights/fighting/blast/hit';
 import { ashMesh, dustMesh, dustWallMesh, emberMesh, fireLobeMesh, firelightMesh, nukeCoreMesh, shockBandMesh, shockRingMesh, smokeMesh, sprayMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
+import { MISSILE_HATCH } from '@/parts/actors/ships/boats/submersible/submersible';
 import { Fx } from '../acts/gun.show';
 import { crownMesh } from '../life/splash';
 import { strokeMesh } from '../meshes';
@@ -26,11 +27,11 @@ const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const SIZE = 1.15;
 /** The trail: a puff every `every` columns, this many at most, staying this long (seconds) and growing to this. */
 const TRAIL = { every: 0.85, most: 760, life: 24, grow: 1.6, wide: 1.5 } as const;
-/** Its flame's skins: how wide and long each is (columns), outer first. */
-const FLAMES = [[0.4, 1.9], [0.4, 1.45], [0.4, 0.95]] as const;
-/** The top of her tower (../boatyard/submersible: columns ahead of her middle, over the water). */
-const HATCH = { z: 0.05, y: 1.08 } as const;
-const WIND = { n: 26, ahead: 26 } as const;
+/** Its flame's skins: how wide and long each is (columns) and how solid, outer first. */
+const FLAMES = [[0.42, 1.75, 0.6], [0.42, 1.3, 0.85], [0.42, 0.8, 1]] as const;
+/** Her missile's hatch (columns ahead of her middle, over the water). */
+const HATCH = { z: MISSILE_HATCH.z, y: MISSILE_HATCH.y + 0.06 } as const;
+const WIND = { n: 30, ahead: 22 } as const;
 
 /** Everything the nuke draws: each once before it is wanted, one a frame, so the bang costs no long frame. */
 const NUKE_MESHES: readonly (() => MeshData)[] = [
@@ -73,16 +74,14 @@ interface State {
   m: number[];
 }
 
-/** The column of water it comes up through. */
+/** The water it bursts out of: a tall crown thrown open, a wider and lower one round it, drops falling back. */
 function launchSpray(st: State, x: number, z: number): void {
-  splashAt(st.fx, st.stage, x, z, 3);
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2.4, r = i === 0 ? 0 : 0.7 + (i % 3) * 0.35, tall = (i === 0 ? 3.6 : 2.4) - r;
-    st.fx.play('missile-crown', () => crownMesh(11), 1.25 + (i % 3) * 0.12, (t, m) => {
-      const w = (0.9 + 1.5 * easeOut(t)) * Math.min(1, (1 - t) * 4);
-      place(x + Math.cos(a) * r * (1 + t), SEA_Y - 0.05, z + Math.sin(a) * r * (1 + t), a, w, Math.max(0.02, tall * Math.sin(Math.PI * Math.min(1, t * 1.15) ** 0.7)), w, m);
-    }, i * 0.025);
-  }
+  splashAt(st.fx, st.stage, x, z, 0.6);
+  for (const [i, [wide, tall, life, wait]] of ([[1.5, 4.6, 1.1, 0], [2.6, 2.9, 1.25, 0.05], [4, 1.5, 1.4, 0.11]] as const).entries())
+    st.fx.play('missile-crown', () => crownMesh(11), life, (t, m) => {
+      const w = wide * (0.45 + 0.85 * easeOut(t)) * Math.min(1, (1 - t) * 4);
+      place(x, SEA_Y - 0.06, z, i * 0.9, w, Math.max(0.02, tall * Math.sin(Math.PI * Math.min(1, t * 1.1) ** 0.62)), w, m);
+    }, wait);
   for (let i = 0; i < 26; i++) {
     const a = i * 2.399, out = 1 + 3.6 * rand(i, 'spray'), up = 1.4 + 3.4 * rand(i, 'high');
     st.fx.play('missile-spray', sprayMesh, 1.5, (t, m) => {
@@ -144,7 +143,7 @@ export default defineSystem<State>({
       while (st.flames.length < FLAMES.length) st.flames.push(spawn(() => flameMesh(st.flames.length)));
       const long = (0.45 + 0.55 * left) * cough * (f.boosting ? 1.75 : 1);
       st.flames.forEach((h, i) => {
-        const [w, l] = FLAMES[i]!, lick = 1 + 0.1 * Math.sin(st.clock * 61 + i * 2) + 0.07 * Math.sin(st.clock * 97 + i), back = 0.74 * SIZE;
+        const [w, l, thick] = FLAMES[i]!, lick = 1 + 0.1 * Math.sin(st.clock * 61 + i * 2) + 0.07 * Math.sin(st.clock * 97 + i), back = 0.74 * SIZE;
         const m = fly(f.x - n[0] * back, f.y - n[1] * back, f.z - n[2] * back, yaw, pitch, f.bank, 1, st.m), wide = w * (0.7 + 0.3 * cough) * (f.boosting ? 1.15 : 1) * (2 - lick), far = l * long * lick;
         for (let c = 0; c < 3; c++) {
           m[c] = m[c]! * wide;
@@ -152,7 +151,7 @@ export default defineSystem<State>({
           m[8 + c] = m[8 + c]! * far;
         }
         h.setMatrix(far < 0.01 ? HIDDEN : m);
-        h.setParams(1);
+        h.setParams(thick);
       });
       // The trail, a puff every so far along the way flown.
       const flown = f.age * FLIGHT.speed;
@@ -170,20 +169,20 @@ export default defineSystem<State>({
       st.wind.forEach((w, i) => {
         const ahead = (w.x - f.x) * n[0] + (w.y - f.y) * n[1] + (w.z - f.z) * n[2];
         if (w.y < -50 || ahead < -4 || ahead > WIND.ahead * 2) {
-          const k = Math.floor(st.clock * 60), a = rand(i, k, 'way') * Math.PI * 2, r = 2.2 + 5 * rand(i, k, 'off'), d = (w.y < -50 ? rand(i, 'at') : 0.6 + 0.6 * rand(i, k, 'far')) * WIND.ahead;
+          const k = Math.floor(st.clock * 60), a = rand(i, k, 'way') * Math.PI * 2, r = 1.5 + 3.8 * rand(i, k, 'off') ** 1.5, d = (w.y < -50 ? rand(i, 'at') : 0.4 + 0.8 * rand(i, k, 'far')) * WIND.ahead;
           w.x = f.x + n[0] * d + across[0] * Math.cos(a) * r;
           w.y = Math.max(SEA_Y + 0.4, f.y + n[1] * d + Math.sin(a) * r);
           w.z = f.z + n[2] * d + across[2] * Math.cos(a) * r;
           w.long = 2.5 + 3.5 * rand(i, k, 'long');
         }
-        const m = fly(w.x, w.y, w.z, yaw, pitch, 0, 1, st.m), thin = 0.045, l = w.long * fast * fast;
+        const m = fly(w.x, w.y, w.z, yaw, pitch, 0, 1, st.m), thin = 0.06, l = w.long * fast * fast;
         for (let c = 0; c < 3; c++) {
           m[c] = m[c]! * thin;
           m[4 + c] = m[4 + c]! * thin;
           m[8 + c] = m[8 + c]! * l;
         }
         w.h.setMatrix(m);
-        w.h.setParams(0.85);
+        w.h.setParams(1);
       });
       // Skimming: two fans of spray thrown out, and a white line left on the water.
       if (f.skims && flown > st.wakeAt) {

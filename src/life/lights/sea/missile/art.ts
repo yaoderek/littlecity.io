@@ -62,12 +62,12 @@ export function tubeMesh(): MeshData {
   });
 }
 
-/** Its flame, one skin of it (0 outer, 1 middle, 2 heart): from its bell at the origin back along -Z to a point 1 away, 1 wide at its fullest. */
-const FLAME = [['#ef7a3c', 1], ['#ffc04d', 0.72], ['#fff6d8', 0.44]] as const;
+/** Its flame, one skin of it (0 outer, 1 middle, each a wash; 2 the white heart): from its bell at the origin back along -Z to a point 1 away, 1 wide at its fullest. */
+const FLAME = [['#f0642c', 1], ['#ffb52e', 0.7], ['#fff3c8', 0.42]] as const;
 export function flameMesh(skin: number): MeshData {
   return cached(`missile-flame${skin}`, () => {
     const [color, w] = FLAME[skin]!, b = new MeshBuilder({ ink: 'missile-flame' });
-    b.setColor(color).setPattern(airborne(PATTERN.glow)).setInk('flame');
+    b.setColor(color).setPattern(skin < 2 ? MIST : airborne(PATTERN.glow)).setInk('flame');
     b.at(rotationX(-Math.PI / 2), () => b.lathe(([[0.2, 0], [0.42, 0.08], [0.5, 0.2], [0.42, 0.42], [0.25, 0.68], [0.09, 0.9], [0, 1]] as const).map(([r, y]) => [r * w, y] as [number, number]), { segments: 14 }));
     return b.build();
   });

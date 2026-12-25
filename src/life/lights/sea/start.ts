@@ -637,7 +637,7 @@ export function startSea(host: SeaHost): Sea {
     },
     ahead: (x, z, far) => void (asked = { x, z, far }, view.expectAt?.(x, z, far)),
     whole: () => stands() && (view.expectWhole?.() ?? true),
-    towns: () => empire.towns(),
+    towns: () => plan.towns ?? [],
     home: () => {
       if (host.jobs.frame.escapeFirst === setOff) host.jobs.frame.escapeFirst = escapeThen;
       contentOf(empire, missileRules)?.home();
@@ -1629,7 +1629,7 @@ export function startSea(host: SeaHost): Sea {
     const lies = view.getEyeCamera();
     if (free && missileHere() && lies && (askIn -= 1) <= 0) {
       askIn = 120;
-      const a = aimedAt(voyage.boat.x, voyage.boat.z, lies.yaw, empire.towns());
+      const a = aimedAt(voyage.boat.x, voyage.boat.z, lies.yaw, plan.towns ?? []);
       if (!asked || hyp(a.x - asked.x, a.z - asked.z) > 24 || !view.expecting?.()) {
         asked = a;
         view.expectAt?.(a.x, a.z, a.far);
@@ -2216,6 +2216,7 @@ export function startSea(host: SeaHost): Sea {
     },
     dispose() {
       offFound();
+      document.documentElement.classList.remove('lc-flying');
       worldMap.dispose();
       helmButtons.dispose();
       chart.dispose();
