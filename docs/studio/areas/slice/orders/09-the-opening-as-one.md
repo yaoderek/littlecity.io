@@ -65,6 +65,6 @@ After the second notes:
 - The title is no longer brushed: soft, round, warm letters with a plum edge, the dot of the first i her lantern, which lights first. Drawn paths (from Fraunces, OFL), no font loaded. Four letterings were shown; this is the maker's pick until Derek's.
 - A tap: softly over to the beach and down to the town.
 
-Measured on the built game at 2560x1440, on the studio Mac: median 16.7 ms; longest frame 20 ms, but for one of 96 ms in the first dark, 0.1 s in. 595 MB. (The game's beach is drawn a few times under the first dark, or its first picture under the wave took 71 ms; the film's card is let go in pieces, or it took 84.) From a tap to the game: night and storm 2.7 s, the landing 3.4, the morning 2.2, less motion 2.7; a second tap at once. Seeds 7, 1, 2 and 11 and the 390x844 phone looked at.
+Measured on the built game at 2560x1440, on the studio Mac: median 16.7 ms; longest frame 22 ms, but for one of 100 to 120 ms in the first dark, 0.1 s in (with other work running on the Mac, single longer ones). 595 MB. (The game's beach is drawn a few times under the first dark, or its first picture under the wave took 71 ms; the film's card is let go in pieces, or it took 84.) From a tap to the game: night and storm 2.7 s, the landing 3.4, the morning 2.2, less motion 2.7; a second tap at once. Seeds 7, 1, 2 and 11 and the 390x844 phone looked at.
 
 Not known: how it sounds to an ear (only recorded), a weak graphics card. On an upright phone the wreck stands half out of the picture on the left.

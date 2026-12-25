@@ -22,60 +22,84 @@ const LETTERS: readonly (readonly [number, string])[] = [
 const LONG = 8.01;
 /** The lantern: where the dot of the first i would be. */
 const LANTERN = [LETTERS[1]![0] + 0.19, -1.02] as const;
-let paths: Path2D[] | null = null;
+/** Room about a letter for its edge and its shadow; the box one is drawn in (its own height is 1). */
+const ROOM = 0.4, BOX = { wide: 2.1, up: 1.6, down: 0.75 } as const;
 
-/** Writes it: `k` 0 to 1 how far it has come (the lantern first, then letter after letter out of its light), `off` 0 to 1 how far it has gone; the middle of it at (x, y), `wide` across. */
-export function writeTitle(g: CanvasRenderingContext2D, k: number, x: number, y: number, wide: number, dark: string, off = 0): void {
-  paths ??= LETTERS.map(([, d]) => new Path2D(d));
-  const s = wide / LONG, all = g.globalAlpha, [lx, ly] = LANTERN, light = smooth(0, 0.3, k) * (1 - smooth(0.6, 1, off));
-  const cream = g.createLinearGradient(0, -1.15, 0, 0.3);
-  cream.addColorStop(0, '#fffbe9');
-  cream.addColorStop(0.55, '#ffeec4');
-  cream.addColorStop(1, '#ffc983');
-  g.save();
-  g.translate(x - wide / 2, y + s * 0.5);
-  g.scale(s, s);
-  g.lineJoin = 'round';
-  // (All the edges first, then all the faces: no letter's edge lies over its neighbour.)
-  for (const face of [false, true]) paths.forEach((p, i) => {
-    const far = Math.abs(LETTERS[i]![0] - LETTERS[1]![0]) / LONG, on = smooth(0.1 + far * 0.65, 0.4 + far * 0.65, k), go = smooth(far * 0.4, 0.6 + far * 0.4, off);
-    if (on * (1 - go) <= 0) return;
-    g.save();
-    g.globalAlpha = all * on * (1 - go);
-    g.translate(LETTERS[i]![0], 0.12 * (1 - on) - 0.12 * go);
-    g.fillStyle = face ? cream : '#6b3350';
-    if (!face) {
+/** Its pieces, drawn once at the size they are shown (a soft shadow drawn anew each frame holds the frame up): each letter's edge, each one's face, the lantern in its light. */
+interface Pieces { s: number; edges: HTMLCanvasElement[]; faces: HTMLCanvasElement[]; lamp: HTMLCanvasElement }
+let kept: Pieces | null = null;
+function piece(s: number, draw: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  [c.width, c.height] = [Math.ceil(BOX.wide * s), Math.ceil((BOX.up + BOX.down) * s)];
+  if (g) {
+    g.scale(s, s);
+    g.translate(ROOM, BOX.up);
+    g.lineJoin = 'round';
+    draw(g);
+  }
+  return c;
+}
+function pieces(s: number, dark: string): Pieces {
+  if (kept?.s === s) return kept;
+  const paths = LETTERS.map(([, d]) => new Path2D(d));
+  return (kept = {
+    s,
+    edges: paths.map((p) => piece(s, (g) => {
       [g.shadowColor, g.shadowBlur, g.shadowOffsetY] = ['rgba(120,50,70,0.55)', s * 0.2, s * 0.05];
-      g.strokeStyle = '#6b3350';
+      g.fillStyle = g.strokeStyle = '#6b3350';
       g.lineWidth = 0.085;
       g.stroke(p);
-    }
-    g.fill(p);
-    g.restore();
+      g.fill(p);
+    })),
+    faces: paths.map((p) => piece(s, (g) => {
+      const cream = g.createLinearGradient(0, -1.15, 0, 0.3);
+      cream.addColorStop(0, '#fffbe9');
+      cream.addColorStop(0.55, '#ffeec4');
+      cream.addColorStop(1, '#ffc983');
+      g.fillStyle = cream;
+      g.fill(p);
+    })),
+    // (Its middle is at half a column along, on the line.)
+    lamp: piece(s, (g) => {
+      g.translate(0.6, -0.4);
+      const glow = g.createRadialGradient(0, 0, 0.02, 0, 0, 0.75);
+      glow.addColorStop(0, 'rgba(255,236,170,0.95)');
+      glow.addColorStop(0.3, 'rgba(255,214,130,0.45)');
+      glow.addColorStop(1, 'rgba(255,200,120,0)');
+      g.fillStyle = glow;
+      g.fillRect(-0.8, -0.8, 1.6, 1.6);
+      g.strokeStyle = dark;
+      g.lineWidth = 0.035;
+      g.fillStyle = '#ffe58a';
+      g.beginPath();
+      g.rect(-0.1, -0.1, 0.2, 0.22);
+      g.fill();
+      g.stroke();
+      g.fillStyle = dark;
+      g.beginPath();
+      g.moveTo(-0.16, -0.1);
+      g.lineTo(0, -0.27);
+      g.lineTo(0.16, -0.1);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }),
   });
-  if (light > 0) {
-    const glow = g.createRadialGradient(lx, ly, 0.02, lx, ly, 0.75);
-    glow.addColorStop(0, 'rgba(255,236,170,0.95)');
-    glow.addColorStop(0.3, 'rgba(255,214,130,0.45)');
-    glow.addColorStop(1, 'rgba(255,200,120,0)');
-    g.globalAlpha = all * light;
-    g.fillStyle = glow;
-    g.fillRect(lx - 0.8, ly - 0.8, 1.6, 1.6);
-    g.strokeStyle = dark;
-    g.lineWidth = 0.035;
-    g.fillStyle = '#ffe58a';
-    g.beginPath();
-    g.rect(lx - 0.1, ly - 0.1, 0.2, 0.22);
-    g.fill();
-    g.stroke();
-    g.fillStyle = dark;
-    g.beginPath();
-    g.moveTo(lx - 0.16, ly - 0.1);
-    g.lineTo(lx, ly - 0.27);
-    g.lineTo(lx + 0.16, ly - 0.1);
-    g.closePath();
-    g.fill();
-    g.stroke();
-  }
-  g.restore();
+}
+
+/** Writes it: `k` 0 to 1 how far it has come (the lantern first, then letter after letter out of its light), `off` 0 to 1 how far it has gone; the middle of it at (x, y), `wide` across, `dpr` the canvas's own pixels to one of those. */
+export function writeTitle(g: CanvasRenderingContext2D, k: number, x: number, y: number, wide: number, dark: string, off: number, dpr: number): void {
+  const s = wide / LONG, p = pieces(s * dpr, dark), all = g.globalAlpha, light = smooth(0, 0.3, k) * (1 - smooth(0.6, 1, off));
+  const lay = (c: HTMLCanvasElement, at: number, up: number, on: number): void => {
+    if (on <= 0) return;
+    g.globalAlpha = all * on;
+    g.drawImage(c, x - wide / 2 + (at - ROOM) * s, y + (0.5 + up - BOX.up) * s, c.width / dpr, c.height / dpr);
+  };
+  // (All the edges first, then all the faces: no letter's edge lies over its neighbour.)
+  for (const set of [p.edges, p.faces]) set.forEach((c, i) => {
+    const at = LETTERS[i]![0], far = Math.abs(at - LETTERS[1]![0]) / LONG, on = smooth(0.1 + far * 0.65, 0.4 + far * 0.65, k), go = smooth(far * 0.4, 0.6 + far * 0.4, off);
+    lay(c, at, 0.12 * (1 - on) - 0.12 * go, on * (1 - go));
+  });
+  lay(p.lamp, LANTERN[0] - 0.6, LANTERN[1] + 0.4, light);
+  g.globalAlpha = all;
 }

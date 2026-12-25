@@ -15,6 +15,7 @@ export class Morning {
   private yaw: number | null = null;
   private tower: HTMLCanvasElement | null = null;
   private across = 1;
+  private tried = 0;
   placed: { title: [number, number, number]; tower: [number, number]; horizon: number } | null = null;
 
   constructor(parent: HTMLElement) {
@@ -41,6 +42,12 @@ export class Morning {
     if (this.canvas.width !== Math.round(w * dpr)) [this.canvas.width, this.canvas.height] = [Math.round(w * dpr), Math.round(h * dpr)];
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
+    const title = (k: number, off: number): void => writeTitle(g, k, w * (w < h ? 0.585 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 860, h * 0.95), dark, off, dpr);
+    // (Drawn once under the film's first dark: made as it is first seen, it would hold the morning up.)
+    if (t < FILM.sand - 0.6 && this.tried < 3) {
+      this.tried++;
+      title(1, 0);
+    }
     if (t < FILM.sand - 0.6 || t >= TITLE.gone || !eye) return;
     // (The tower keeps the place the still view gives it once the eye comes down: not the first eye seen, which may not have come to the beach yet.)
     if (this.yaw === null || t <= FILM.down) this.yaw = eye.yaw;
@@ -69,7 +76,7 @@ export class Morning {
     this.placed = { title: [w * (w < h ? 0.585 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 860, h * 0.95)], tower: [Math.round(x), Math.round(tall)], horizon: Math.round(flat) };
     g.globalAlpha = on;
     const k = clamp((at - TITLE.from) / (TITLE.to - TITLE.from));
-    if (k > 0 && on > 0) writeTitle(g, k, w * (w < h ? 0.585 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 860, h * 0.95), dark, clamp((at - TITLE.go) / (TITLE.gone - TITLE.go)));
+    if (k > 0 && on > 0) title(k, clamp((at - TITLE.go) / (TITLE.gone - TITLE.go)));
     g.globalAlpha = 1;
   }
   release(): void {
