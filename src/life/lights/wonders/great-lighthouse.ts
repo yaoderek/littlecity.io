@@ -1,17 +1,18 @@
-// The Great Lighthouse (World 04; docs/studio/FIRST-PRINCIPLES.md, the last goal). Owner: World.
+// The Great Lighthouse's island (World 04; Lighthouses 11; docs/studio/FIRST-PRINCIPLES.md, the last goal). Owner: World.
 //
-// A tower the size of a mountain on a mountain of rock: the island climbs in terraces from its beaches to a
-// plateau sixteen levels up, a city of houses climbing the terraces all round; and out of the plateau the tower
-// rises in four drums, each narrower than the one under it, every drum walled in arcades under a coping, with a
-// walk round its top behind battlements, and on the last the lantern: the lighthouse itself, its light at the very top of the sky (level 63), above everything else in the world. A harbour on the side
-// toward home, where she comes up to it.
+// A mountain of rock in the sea: the island climbs in terraces from its beaches to a plateau sixteen levels up, a city of
+// houses climbing the terraces all round, a harbour on the side toward home, where she comes up to it.
+//
+// The tower itself is drawn, not built (@/parts/lights/great/pharos, placed by ../lighthouses/towers.show.ts): it is taller
+// than a world of blocks may be, and nothing breaks it. This recipe keeps its ground free, and says where its lamp is.
+// What strikes it is asked of its drawn shape (../fighting/blast/solid.ts).
 //
 // Its light is the chain's Great one (World 04: @/world/big/lighthouses `wonderLights`), and it wakes once
 // six wonders are lit (src/empire/lights/lighthouses, `lightsLit`).
-//
-// How it stands: the drums are solid (stone through, an arcade round the outside), each standing on the one
-// under it; the city stands on the land.
 
+import { CELL_H, columnIndex } from '@/core/grid';
+import { PHAROS, PHAROS_FOOT } from '@/parts/lights/great/pharos';
+import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
 
@@ -21,18 +22,9 @@ const C = (ACROSS - 1) / 2;
 const dist = (x: number, z: number): number => Math.hypot(x - C, z - C);
 const DIRS: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
-/** The plateau's level and radius; the shore's. */
-const PLATEAU = 16, TOP_R = 10.5, SHORE = 29;
-/** The four drums: radius, first level, the level of the walk on top. The lantern from the last walk up. */
-const DRUMS: readonly { r: number; from: number; walk: number }[] = [
-  { r: 9.4, from: PLATEAU, walk: 31 },
-  { r: 6.6, from: 31, walk: 46 },
-  { r: 4.4, from: 46, walk: 55 },
-  { r: 2.5, from: 55, walk: 60 },
-];
-const LANTERN = 60, LIGHT = 63;
-/** The arcades' stone, the coping's, the city's colours. */
-const STONE = 6, COPE = 3, BAND = 0;
+/** The plateau's level (where the tower stands) and radius; the shore's. */
+export const PLATEAU = 16;
+const TOP_R = 10.5, SHORE = 29;
 /** Toward home (north-west on the chart: the fire is toward the chart's middle): the harbour. */
 const HOME = Math.PI * 1.25;
 
@@ -51,7 +43,14 @@ function levelOf(x: number, z: number): number {
 
 /** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
  * near sea is laid anew round her pieces (src/world/big/relay.ts). */
-export const version = 1;
+export const version = 2;
+
+/** The chart's columns its drawn tower stands on (no one builds there: src/app/lights.ts). */
+export function pharosGround(): number[] {
+  const { x, z } = slotOf('great-lighthouse')!, r = Math.ceil(PHAROS_FOOT), out: number[] = [];
+  for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (Math.hypot(dx, dz) < PHAROS_FOOT) out.push(columnIndex(x + dx, z + dz));
+  return out;
+}
 
 export function makeGreatLighthouse(): Wonder {
   return onOwnMap(ACROSS, build);
@@ -63,34 +62,12 @@ function build(): Wonder {
   const b = builder(terrain, 'great-lighthouse');
   const taken = (x: number, y: number, z: number): boolean => b.world.blocks.has(b.cell(x, y, z));
 
-  // The drums, one on another: stone through, the outside an arcade, a coping under the walk, battlements on its edge.
-  DRUMS.forEach(({ r, from, walk }, k) => {
-    const inner = k + 1 < DRUMS.length ? DRUMS[k + 1]!.r : 0;
-    each(Math.floor(C - r - 1), Math.floor(C - r - 1), Math.ceil(C + r + 1), Math.ceil(C + r + 1), (x, z) => {
-      const d = dist(x, z);
-      if (d > r) return;
-      const outside = d > r - 1.2;
-      for (let y = Math.max(from, b.ground(x, z)); y < walk; y++) {
-        if (y === walk - 1) b.block('marble', x, y, z, { color: (x + z) % 2 === 0 ? COPE : STONE });
-        else if (outside) b.block('arch', x, y, z, { color: (y - from) % 5 === 4 ? BAND : STONE });
-        else b.block('marble', x, y, z, { color: STONE });
-      }
-      // The walk round the top, beyond the next drum: battlements on its edge.
-      if (outside && d > inner + 0.8 && (x + z) % 2 === 0) attempt(() => b.block('pillar', x, walk, z));
-    });
-  });
-
-  // The lantern: the lighthouse itself, standing on the last walk, its light at the top of the sky.
-  const lx = Math.round(C), lz = Math.round(C);
-  for (let y = LANTERN; y <= LIGHT; y++) b.block('lighthouse', lx, y, lz);
-  const light = { x: lx, y: LIGHT, z: lz };
-
   // The city climbing the terraces: houses packed in rings, a street round the front of every terrace, a flight
   // of steps up each riser on the way toward home and on the far side, gardens and trees here and there.
   const colors = [0, 5, 2, 6, 4, 1, 3, 7];
   each(1, 1, ACROSS - 2, ACROSS - 2, (x, z) => {
     const h = b.ground(x, z);
-    if (h < 2 || dist(x, z) < DRUMS[0]!.r + 0.6 || taken(x, h, z)) return;
+    if (h < 2 || dist(x, z) < PHAROS_FOOT || taken(x, h, z)) return;
     const a = Math.atan2(z - C, x - C);
     const front = DIRS.some(([dx, dz]) => b.ground(x + dx, z + dz) < h);
     const way = Math.abs(Math.sin((a - HOME) / 2)) < 0.035 || Math.abs(Math.cos((a - HOME) / 2)) < 0.035;
@@ -125,5 +102,7 @@ function build(): Wonder {
   each(1, 1, ACROSS - 2, ACROSS - 2, (x, z) => {
     if (b.ground(x, z) === 1 && !taken(x, 1, z) && roll() < 0.25) attempt(() => b.block('tree', x, 1, z));
   });
-  return handOver(b, ACROSS, light);
+  // Its lamp and its top, as the drawn tower has them.
+  const level = (y: number): number => Math.floor(PLATEAU + y / CELL_H), mid = Math.round(C);
+  return { ...handOver(b, ACROSS, { x: mid, y: level(PHAROS.lamp), z: mid }), top: level(PHAROS.top) };
 }

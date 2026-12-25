@@ -56,7 +56,7 @@ const BEFORE: Record<string, string> = {
   colossus: '1181/0/0 79516fbf',
   babel: '8878/880/0 9d3b4fde',
   'floating-isles': '3001/300/0 c9ce8566',
-  'great-lighthouse': '8777/862/0 5627aeb2',
+  'great-lighthouse': '?',
   'sea-wall': '3118/155/0 7aaf6a51',
   'star-fortress': '4969/504/0 5f7c6afb',
 };

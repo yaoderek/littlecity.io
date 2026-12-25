@@ -25,6 +25,8 @@ const DOME = { foot: HOUSE.y + HOUSE.h + 0.8, h: 5.6 };
 
 /** The lamp's middle and its highest point, over the plateau. */
 export const PHAROS = { lamp: HOUSE.y + HOUSE.h * 0.55, top: DOME.foot + DOME.h + 7.6 } as const;
+/** Columns round its middle where nothing else may stand. */
+export const PHAROS_FOOT = 12.2;
 /** Its drawn shape for what strikes it: [radius, height] from its foot up, a hair inside the stone. */
 export const PHAROS_SHAPE: readonly (readonly [number, number])[] = [
   [PODIUM.r + 0.5, 0], [PODIUM.r + 0.5, 5.6], [HALL.r + 0.5, 5.6], [HALL.r + 0.5, DRUM.y], [DRUM.r, DRUM.y], [DRUM.r, NECK_Y], [NECK.r, NECK_Y], [NECK.r, HOUSE.y - 2.4],
