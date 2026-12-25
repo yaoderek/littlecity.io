@@ -26,6 +26,34 @@ mast for each gold medal, and for all six golds a racing hull that is hers alone
 **Check**: tests that every course is sailable by each boat that may enter and that no rival touches rock; a scripted sail of each race; 60 frames a second at 2560x1440 at the
 Falling Mountain; still clear on a phone. Scenes `races` (off the dock), `race-1` ... `race-6` (at the start line). First report: the dock, the board and races 1 and 2, playable. Then the rest in twos.
 
+## Result: second delivery (2026-12-24): one race, *Through the Stacks*
+
+Rockfall and The Needle's Eye are off the board (their code and Rockfall's records are kept, races 3 and 4 stand unwired). Scene `race-1`.
+
+**Why Rockfall was bad**, sailed roughly in a node run: stopped dead 9 times in 10 s. Hull boxes wider than the drawn hulls, a square box on a round rock, a shore in stair steps, 4.35 columns/s round a 76 s loop.
+
+**Now**: `dash.ts` moves her and the rivals alike. Cliffs slide her along (`shore.ts`, a smooth edge fitted to the drawn one), boats shove each other, only a head-on stops her, fallen rock is solid only once down. About 8 columns/s, up to 12 in a gust. No catch-up for rivals. A missed gate costs 3 s, never a turn back. In this race only, the view follows behind her by itself.
+
+**The run, second by second** (a good line by the narrow way, 96 s; times from the simulation)
+
+| s | what there is to do |
+|---|---|
+| 0–4 | five abreast off the dock; the first gust at 3.8 |
+| 4–10 | round the first tower, inside or out; gust at 9 |
+| 10–20 | slalom: outside one stack, inside the next; gust at 17 |
+| 20 | the parting: the Teeth (narrow, short) or round the outside (three gusts) |
+| 20–33 | the Teeth: five stacks, left and right by turns; gust at 28 |
+| 33–43 | the ways meet, the field with them; gust at 36; the Drum's current slings her out |
+| 43–48 | white water; gust at 45; the ledge at 46.8, down at 48.3 |
+| 48–60 | the reach west: draughts and passing; gust at 54; boulders at 55 and 57 |
+| 60–64 | gust at 61; line up the first arch |
+| 64–74 | four arches, the cliffs down behind and beside her: rocks at 65.6, 66, 68.6, 69.4, 70, 71, 73.4 |
+| 74–83 | open sea: a last rock at 74.6, gusts from side to side at 75.7, 78 and 80 |
+| 83–91 | back in between the last towers; gust at 88; the biggest comes down at 90 |
+| 91–96 | the last straight; rock and gust at 93.5 |
+
+**Checked**: GitHub check (typecheck, lint, digest, `long.test.ts`); simulated runs by both ways, good, plain and rough; whole runs filmed headless.
+
 ## Result: first delivery (2026-12-24)
 
 **In**: the racers' dock (jetty, bunting, moored rivals, people who cheer whoever goes by), its board, races 1 and 2. Named on the helm's small map and the big map once seen; a

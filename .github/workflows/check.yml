@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [typecheck, lint, digest, tests]
+        what: [typecheck, lint, digest, tests 1/4, tests 2/4, tests 3/4, tests 4/4]
     name: ${{ matrix.what }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -32,10 +32,11 @@ jobs:
         run: |
           d=$(node tools/digest.mjs 2>/dev/null | grep -v '^empire\.' | shasum | cut -d' ' -f1)
           echo "digest $d"; [ "$d" = a3a8703fb59950ff03cc9336e7dadfab8110c48a ] || { echo "error: the Free game changed"; exit 1; }
-      - if: matrix.what == 'tests'
+      - if: startsWith(matrix.what, 'tests')
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
+          PART: ${{ matrix.what }}
         run: |
           paths=$(printf '%s\n' "$MESSAGE" | sed -n 's/^tests: //p' | tr ' ' '\n' | grep -E '^(src|tests|tools)/[A-Za-z0-9_./-]+$' | tr '\n' ' ')
           [ -n "$paths" ] || { echo "no tests asked for"; exit 0; }
-          npx vitest run --project unit $paths
+          npx vitest run --project unit --passWithNoTests --shard="${PART#tests }" $paths
