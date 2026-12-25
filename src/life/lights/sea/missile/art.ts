@@ -1,8 +1,8 @@
 // The missile as it is drawn (Fighting 36). Owner: Sea. Its nose to +Z, about 1.5 long: the Free game's nuke (mischief
 // `nukeCasingMesh`) grown slim and quick, in the submersible's cream, red and brass.
 
-import { rand } from '@/core/hash';
 import { rotationX, rotationZ, translation } from '@/core/mat4';
+import { rand } from '@/core/rand';
 import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { cached } from '@/parts/lights/art';
