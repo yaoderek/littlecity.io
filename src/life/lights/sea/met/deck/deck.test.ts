@@ -188,3 +188,32 @@ describe('the deck', () => {
     }
   });
 });
+
+describe("(Home 32) her first sail, armed from the start", () => {
+  /** Seconds of the voyage at which a fight was first dealt (null: none in `seconds`). */
+  const firstFight = (bag: Record<string, unknown>, kind: Her['kind'], seconds: number): number | null => {
+    let at: number | null = null, t = 0;
+    const foe = defineRules({
+      name: 'foe',
+      read: () => ({}),
+      install({ ctx }) {
+        joinDeck(ctx, { name: 'foe', fight: true, begin: () => void (at ??= t), step: () => false, cut: () => {} });
+        return {};
+      },
+    });
+    const base = createEmpire(5, null, 0, [deck, foe]).snapshot() as Record<string, unknown>;
+    const e = createEmpire(5, { ...base, chapter: 3, boatRepaired: true, content: { deck: bag } }, 0, [deck, foe]);
+    e.setWater(() => true);
+    e.setLighthouses([]);
+    const d = contentOf(e, deck)!;
+    const her: Her = { x: HOME.x, z: HOME.z + 200, heading: 0, kind, helm: true, home: HOME, docked: false, wind: { x: 1, z: 0 }, dark: () => 40 };
+    for (; t < seconds && at === null; t += 0.25) d.step(0.25, her);
+    return at;
+  };
+  test('nothing hunts her for the first four minutes in the first boat; after them, on a later sail and in a ship of her yard, as before', () => {
+    expect(firstFight({}, 'first', DECK.green - 1)).toBeNull();
+    expect(firstFight({}, 'first', DECK.green + 60)).toBeGreaterThanOrEqual(DECK.green);
+    expect(firstFight({ voyages: 3 }, 'first', DECK.green - 1)).not.toBeNull();
+    expect(firstFight({}, 'cog', DECK.green - 1)).not.toBeNull();
+  });
+});

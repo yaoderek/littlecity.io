@@ -260,8 +260,9 @@ function drawHand(st: State, k: KrakenNow, kr: Kraken, her: { x: number; z: numb
   st.hand.say.style.transform = `translate(${Math.round(left)}px, ${Math.round(y - size - 34)}px)`;
 }
 
-/** The helm's caption (the top line), else the sea's said line. */
-function caption(st: State, text: string): void {
+/** The helm's caption (the top line), else the sea's said line. `steer`: a word to the hand at the helm: with nobody there (her crew fight on by themselves, Fighting 32) nothing is said. */
+function caption(st: State, text: string, steer = false): void {
+  if (steer && !seaOf(st.stage)?.voyage.helm) return;
   const helm = (globalThis as { __lc?: { sea?: { helm?: { announce?(t: string): void } } } }).__lc?.sea?.helm;
   if (seaOf(st.stage)?.voyage.helm && helm?.announce) helm.announce(text);
   else sayAtSea({ ui: 'kraken', text, x: 0, y: 0, z: 0, life: SAY }, st.stage);
@@ -335,7 +336,7 @@ function sayTold(st: State, kr: Kraken, k: KrakenNow | null): void {
         break;
       case 'ink': {
         // Spat at her: a jet of its ink from its maw, falling over her as a dark cloud on the water.
-        caption(st, lines.line('kraken.ink'));
+        caption(st, lines.line('kraken.ink'), true);
         const hv = st.body;
         const fx = hv.shown ? hv.x : tl.x, fz = hv.shown ? hv.z : tl.z, fy = hv.shown ? hv.y + 0.6 : SEA_Y + 1;
         for (let i = 0; i < 14; i++) {

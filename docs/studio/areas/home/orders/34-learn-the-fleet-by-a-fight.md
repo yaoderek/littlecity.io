@@ -1,6 +1,7 @@
 # Home 34: learn the fleet by one small fight
 Derek, 2026-12-24: "a tutorial for the fleet mechanics. Once you build your first boat, you should be like, add to your fleet like this … go fight a scripted enemy, like a little long ship, and T to target, and then switch between ships in your command, and then when you die … you'll switch back to your other fleet."
 Plays once, when the first ship she BUILDS slides into the water (her mended boat makes it two). No windows of text: one short line at a time with the key drawn in it, the thing itself lit up, and the next line only when she has done it.
+(Derek, later the same evening: nothing after the start may order her around; a mission starts only when she clicks it: Home 36. So: when the ship is launched only step 1's one line shows. The rest is a Mission, "Learn to lead your fleet", and starts when she clicks it.)
 1. **Join.** The new ship at her berth glows: "Add her to your fleet", a hand on the very button or hover. Done: she casts off and falls in astern.
 2. **The target.** Not far off the harbour a small longship is robbing a fishing boat. "Aim at the longship, press T": her fleet goes for it (Fighting 35 gives the target a red crosshair).
 3. **Change ships.** In the fight: "Press R to take the other ship's helm", the eye gliding over (R is the key today; not S, which backs her). The chart shows which is which.

@@ -207,7 +207,7 @@ export interface Sea {
     foes: { id: string; x: number; z: number; heading?: number | null }[];
     /** (Fighting 10b, for the fight's tally) The falls of the last seconds, hers and the foes', the foes' rings, and her hull. */
     falls: { hers: { at: number; hit: boolean }[]; theirs: { at: number; hit: boolean }[]; rings: { foe: string; x: number; z: number; r: number; in: number; closing: boolean }[]; hull: { hits: number; of: number; sunk: boolean } | null };
-    fight: { held: string; easing: boolean; mark: string | null; firing: string[]; her: [number, number, number, number] | null; foes: { id: string; box: [number, number, number, number] | null }[] };
+    fight: { held: string; easing: boolean; firing: string[]; her: [number, number, number, number] | null; foes: { id: string; box: [number, number, number, number] | null }[] };
     /** Where the world's finds lie (for pictures: she is put beside one). */
     finds: { id: string; kind: string; x: number; z: number }[];
   };
@@ -215,7 +215,7 @@ export interface Sea {
 }
 
 /** The keys line (order 10): said once a session, till she has been this many seconds under way (faster than `way` columns a second). */
-const KEYS = { seconds: 10, way: 0.3 } as const;
+const KEYS = { seconds: 10, way: 0.3, fade: 0.9 } as const;
 /** (Lighthouses 10) Travel between lit lights: not to one within `near` columns; an armed foe within `fight` is a fight; her ships lie `astern` apart behind her. */
 const TRAVEL = { near: 14, home: 45, fight: 26, astern: 6 } as const;
 /** (Look 04) A passing line at the helm on a phone has at most this many words (what a tap asked for may have more). */
@@ -1117,7 +1117,7 @@ export function startSea(host: SeaHost): Sea {
   let frameHint: HTMLElement | null = null;
   // (Sea 20, Sea 33) One note at the top: the chart's edge, or a rough patch (./turnback.ts). Nothing turns her back.
   const turnback = mountTurnback(layer, touch);
-  let keysUp = false;
+  let keysUp = false, keysFade = 0;
   /** She is steered now (the helm's view): the passing line is at the bottom. */
   let steerNow = false;
   let helmUp = false;
@@ -1151,7 +1151,7 @@ export function startSea(host: SeaHost): Sea {
   // A click on her as she lies (or E while she glows under the pointer): the helm. (Sea 27: she glows and is picked
   // by her drawing, ../fighting/fleet/pier-helm.ts; no "Take the helm" pill.)
   setWheelAct(view.stage, () => {
-    if (!voyage.repaired || voyage.launching || host.jobs.frame.active !== null) return;
+    if (!voyage.repaired || voyage.onSand || host.jobs.frame.active !== null) return;
     void takeHelm();
   });
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
@@ -1763,6 +1763,7 @@ export function startSea(host: SeaHost): Sea {
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
+        if (!keys) keysFade = KEYS.fade;
       }
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
       // her is handed to the voyage here and only here: its rough patches, its sideways set, her sight.
@@ -1795,6 +1796,11 @@ export function startSea(host: SeaHost): Sea {
       // lies and is taken there again.
       const fl = contentOf(empire, fleetRules), ship = craftShip();
       if (fl && ship !== null && !voyage.helm && (wasHelm || Math.abs(b.speed) > 1e-3 || voyage.coming)) fl.lies(ship, b.x, b.z, b.heading);
+      // (Fighting 32) Left in a fight, her own crew sails her on: the voyage has her where they do, so she is drawn and taken there.
+      if (fl && ship !== null && !voyage.helm && !voyage.coming && fl.sailsOn(ship)) {
+        const at = fl.where(ship);
+        if (at) Object.assign(b as Boat, { x: at.x, z: at.z, heading: at.heading, speed: 0, throttle: 0 });
+      }
       wasHelm = voyage.helm;
       const set = met?.effect.set, swing = met?.effect.turn ?? 0;
       if (set && (set.x !== 0 || set.z !== 0 || swing !== 0) && voyage.helm && !voyage.course && !voyage.sailingIn) {
@@ -2008,7 +2014,9 @@ export function startSea(host: SeaHost): Sea {
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
       if (passing.shown().length) passing.clear((key) => hushed(view.stage, key));
-      passing.step(dt, passBottom() + (keysUp ? sizeOf(keysLine).h + 8 : 0) + (frameHint && !frameHint.hidden ? sizeOf(frameHint).h + 8 : 0));
+      // (Fighting 32: and while it fades, or the line above came down over it.)
+      keysFade = Math.max(0, keysFade - dt);
+      passing.step(dt, passBottom() + (keysUp || keysFade > 0 ? sizeOf(keysLine).h + 8 : 0) + (frameHint && !frameHint.hidden ? sizeOf(frameHint).h + 8 : 0));
       for (let i = naming.length - 1; i >= 0; i--) {
         const n = naming[i]!;
         n.age += dt;

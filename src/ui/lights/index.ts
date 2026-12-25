@@ -41,6 +41,10 @@ import { mendQuote } from '@/life/lights/raid/defence.system';
 import { createTownsUi, metTownNear, type TownsSource, type TownsUi } from './towns';
 import { createRaidUi, type RaidUi } from './raid';
 import { createRaidMark, type RaidMark } from './raid-mark';
+import { createFightMark, type FightMark } from './fight-mark';
+import { awayOf } from '@/life/lights/fighting/mate/away';
+import seaLines from '@/life/lights/sea/sea.lines';
+import phoneLines from './phone/phone.lines';
 import { raidPlaceOf } from '@/life/lights/raid/kept';
 import { edgeOf } from '@/life/lights/sea/fight-view';
 import { leaveJob } from '@/life/lights/view';
@@ -361,6 +365,30 @@ export function createLightsUi(o: {
         () => [...(root?.querySelectorAll<HTMLElement>(RAID_MARK_CLEAR) ?? [])].filter(shows).map((n) => n.getBoundingClientRect()),
       )
     : null;
+  // (Fighting 32) Her fleet's fight while she is not at a helm: a click takes the view there, the next her helm.
+  const fightMark: FightMark | null = view
+    ? createFightMark({
+        there: phoneLines.line('phone.there'),
+        helm: seaLines.line('sea.take-helm'),
+        go: () => {
+          const a = awayOf(view.stage);
+          if (!a) return;
+          leaveJob();
+          glide(a.x, a.z, Math.max(2.2, getCam?.().zoom ?? 2.2));
+        },
+        take: () => awayOf(view.stage)?.take(),
+        cards: () => [...(root?.querySelectorAll<HTMLElement>(RAID_MARK_CLEAR) ?? [])].filter(shows).map((n) => n.getBoundingClientRect()),
+      })
+    : null;
+  const fightFrame = (map: boolean): void => {
+    if (!fightMark || !view) return;
+    const a = view.getEyeCamera?.() ? null : awayOf(view.stage);
+    const w = view.canvas?.clientWidth ?? window.innerWidth, h = view.canvas?.clientHeight ?? window.innerHeight;
+    if (!a) return fightMark.frame(null, [], w, h, map);
+    const [x, y] = view.worldToScreen([a.x, 1, a.z]);
+    // (`top`: over her mastheads.)
+    fightMark.frame({ x, y, top: view.worldToScreen([a.x, 6.5, a.z])[1] }, a.ships, w, h, map);
+  };
   const raidFrame = (map: boolean): void => {
     if (!raidMark || !view) return;
     const place = map ? null : (raidPlaceOf(view.stage)?.at ?? attack?.at() ?? null);
@@ -937,6 +965,7 @@ export function createLightsUi(o: {
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (raidMark) r.append(raidMark.el);
+      if (fightMark) r.append(fightMark.el);
       if (towns) r.append(towns.el);
       if (mend) r.append(mend.el);
       if (works) r.append(works.el);
@@ -1171,6 +1200,7 @@ export function createLightsUi(o: {
       count.el.classList.toggle('lc-lights-carded', gold.isOpen);
       finds?.frame(map);
       raidFrame(map);
+      fightFrame(map);
       if (lightsTray.specialsChanged()) {
         fitTray();
         tray?.refresh();

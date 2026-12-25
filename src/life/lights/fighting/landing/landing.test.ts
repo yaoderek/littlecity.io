@@ -24,7 +24,7 @@ describe('the circle where a shot will land', () => {
   });
 
   test('a cog under way sails out from under one: further than the circle and the hit in the time it is up', () => {
-    expect(CRAFT.cog.pace * LANDING.shown).toBeGreaterThan(LANDING.one + DUEL.hit);
+    expect(CRAFT.cog.top * LANDING.shown).toBeGreaterThan(LANDING.one + DUEL.hit);
   });
 
   test('it lies where the ball comes down, for every ball a foe fires', () => {

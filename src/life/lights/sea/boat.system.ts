@@ -756,8 +756,9 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // The helmsman at the tiller while she is sailed, comes in, or is launched.
   const aboard = v.helm || v.launching;
   if (aboard && st.helmsman) {
-    const c = Math.cos(yaw), s = Math.sin(yaw);
-    st.helmsman.at({ x: x + s * RIG.seat.z, y: y + RIG.seat.y + swell.heave * 0.2, z: z + c * RIG.seat.z }, yaw);
+    // (Home 32) On her stern bench beside the tiller, heeling with her.
+    const b0 = RIG.sits[0]!;
+    st.helmsman.sitAboard(st.m, b0.x, b0.y, b0.z);
     st.helmsman.update(dt);
   } else if (st.helmsman) st.helmsman.hide();
   // Two of the crew bail as she takes water: bent over the bilge either side of the mast, turn about.

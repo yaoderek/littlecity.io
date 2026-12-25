@@ -15,7 +15,8 @@
 // never two fights at once, with quiet between"). An entry that is a fight says so (`fight`): it is dealt only once
 // DECK.calm seconds of sailing have passed since the last one ended (a range, by the seed), and never with an armed foe
 // near her already; then the fights are tried first. The rest (sights, weather) fill the time between.
-// Leaving the helm cuts the thing short, and so does closing the game: only what a thing leaves is saved, in
+// Leaving the helm cuts the thing short, but not a fight while a ship of hers is there to fight on (Fighting 32: it goes
+// on against the ship that leads them, foes.ts `leadOf`). Closing the game cuts any: only what a thing leaves is saved, in
 // the entry's own bag. What the dealt thing does to her (rough patches, a sideways set, her sight) is read
 // back by the sea and handed to the voyage.
 //
@@ -29,6 +30,8 @@ import type { RoughPatch } from '@/empire/lights/sea/water';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf } from '@/empire/voyage/sailing';
+import { carryLead, leadOf } from '@/empire/lights/fighting/foes';
+import { claimBattle } from '../../../fighting/mate/danger';
 import { fightNear } from '../kit/beast';
 
 export const DECK = {
@@ -49,6 +52,8 @@ export const DECK = {
   /** (Sea 36) Seconds of sailing without a fight before the next one (between, by the seed); this many are counted already as the helm is taken. */
   calm: [64, 88] as readonly [number, number],
   begun: 45,
+  /** (Home 32) Her first sail in the first boat, armed from the start: nothing hunts her for this many seconds of it. */
+  green: 240,
 } as const;
 
 /** Where she is and what she sails, as the sea tells the deck once a frame. */
@@ -190,7 +195,11 @@ export default defineRules<DeckBag, Deck>({
     /** Seconds of sailing since the last fight. */
     let calm = 0;
     let helm = false;
+    /** Seconds of sailing since the helm was taken. */
+    let out = 0;
+    const green = (her: Readonly<Her>): boolean => her.kind === 'first' && bag.voyages <= 1 && out < DECK.green;
     let effect: MetEffect = NONE;
+    claimBattle(ctx, 'deck', () => (current?.fight ? { at: null } : null));
     const sorted = (): MetEntry[] => [...table.entries.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
     /** Columns from the nearest pier (home's, a shipyard's) or lighthouse (its tower, where a boat lies off it). */
@@ -229,7 +238,7 @@ export default defineRules<DeckBag, Deck>({
     };
     table.deal = (name, at, her, least) => {
       const e = table.entries.get(name);
-      if (!e || current || bag.prepared || !her.helm || !s.boatRepaired || quiet < least) return false;
+      if (!e || current || bag.prepared || !her.helm || !s.boatRepaired || quiet < least || (e.fight && green(her))) return false;
       begin(e, at, her);
       return true;
     };
@@ -268,10 +277,23 @@ export default defineRules<DeckBag, Deck>({
             tryIn = 0;
             tries = 0;
             calm = DECK.begun;
+            out = 0;
           }
           helm = her.helm;
           for (const e of sorted()) e.always?.(dt, her);
           if (!her.helm || !s.boatRepaired) {
+            // (Fighting 32) A fight goes on against the ship that leads her fleet by itself.
+            const lead = current?.fight && s.boatRepaired ? leadOf(ctx) : null;
+            if (current && lead?.craft) {
+              const on: Her = { ...her, x: lead.x, z: lead.z, heading: lead.heading, kind: lead.craft.kind as CraftKind, docked: false };
+              if (!current.step(dt, on)) end(true);
+              else {
+                const f = current.effect?.(on);
+                effect = NONE;
+                carryLead(ctx, 'deck', { x: f?.set?.x ?? 0, z: f?.set?.z ?? 0, turn: f?.turn ?? 0 });
+              }
+              return;
+            }
             if (current) {
               const fought = current.fight === true;
               current.cut();
@@ -280,6 +302,7 @@ export default defineRules<DeckBag, Deck>({
             return;
           }
           calm += dt;
+          out += dt;
           if (current) {
             const fought = current.fight === true;
             if (!current.step(dt, her)) end(fought);
@@ -314,7 +337,7 @@ export default defineRules<DeckBag, Deck>({
               calm = 0;
               return;
             }
-            if (calm < due || !deal(her, true)) deal(her, false);
+            if (calm < due || green(her) || !deal(her, true)) deal(her, false);
           }
         },
         get now() {

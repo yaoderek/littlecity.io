@@ -35,8 +35,8 @@ import type { Voyage } from './voyage';
 export const CHASE = { back: 8, aside: 2.2, up: 2.1, ahead: 4, lookUp: 0.7, fov: 38 } as const;
 /** Never nearer the water under it than this, nor nearer the ground. */
 export const CLEAR = 0.42;
-/** The view of her on the beach: round from astern toward the builder's heading by this share, its slope, the picture's half height at her, its lens; it looks this far over her and up the strand from her (less sea, more of where they go). */
-export const BEACH = { round: 0.42, pitch: -21, half: 2.9, fov: 34, up: 0.7, inland: 1.2 } as const;
+/** The view of her on the beach: round from astern toward the builder's heading by this share, its slope, the picture's half height at her, its lens; it looks this far over her and up the strand from her (less sea, more of where they go). (Slice 07) From low on the sand now, the morning's sky over her: the film's title is written there. */
+export const BEACH = { round: 0.42, pitch: -4.5, half: 4.1, fov: 40, up: 2.1, inland: 1.2 } as const;
 /** Seconds: the eye leaves the chase for the beach from… to…, and the beach for the builder's view from… to… */
 export const MOVES = { up: [OPENING.strike + 0.4, OPENING.strike + 3.7], out: [OPENING.strike + 3.3, OPENING.length - TURNED] } as const;
 /** The lens the builder's picture is drawn through at the hand-over (render/eyecam FOV_MIN: its picture is the flat one). */

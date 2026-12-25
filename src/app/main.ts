@@ -57,7 +57,7 @@ import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
 import { liftOf } from '@/render/stream';
-import { isFilming } from '@/render/sea-storm';
+import { isFilming, isCovered } from '@/render/sea-storm';
 import { asSettled } from '@/life/ships/ferry.system';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
@@ -651,7 +651,7 @@ function syncJobs(): void {
   dockUi = lightsUi
     ? L!.createDockUi({
         empire: () => run.empire,
-        source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false, hovered: () => ships?.hovered() ?? null, gun: () => ships?.firstGun() ?? null, towns: boot.plan.towns ?? [] },
+        source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false, hovered: () => ships?.hovered() ?? null, towns: boot.plan.towns ?? [] },
         worldToScreen: (p) => L!.seenOnScreen(view as never, p as [number, number, number]),
         say: (line, x, y) => toast.refuse(line, x, y),
         shortGold: () => lightsUi.count.bump(false),
@@ -1059,7 +1059,7 @@ function homeCamera(): CameraPose {
 view.setCamera(scenarioCamera ?? homeCamera());
 
 function render(): void {
-  view.render(signals);
+  if (!isCovered()) view.render(signals);
 }
 
 // Empire on one world: the light over the land, the gate on edits, the Empire's rules, the empire kept

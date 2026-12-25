@@ -40,7 +40,7 @@ describe('(Slice 04f) the start fixed: its scenes', () => {
 
   test('fell-tree: the felling asked for (past the bread chain), chopped with the axe by a left-click', () => {
     const { s } = open('fell-tree');
-    expect(said(s, { stall: { price: 60, blocks: 1, held: 0, built: 1, earning: 1 }, orchards: 1, boat: { repaired: false, cost: 150 } })).toBe('fell');
+    expect(said(s, { stall: { price: 60, blocks: 1, held: 0, built: 1, earning: 1 }, orchards: 1, blocks: 2, sailTo: 'wreck', boat: { repaired: true, cost: 150 } })).toBe('fell');
   });
 
   for (const seed of [7, 12])
@@ -51,8 +51,8 @@ describe('(Slice 04f) the start fixed: its scenes', () => {
       expect(dockOf(boot)).toBeGreaterThan(0);
       const boat = { repaired: true, cost: 150, pier: false };
       expect(said(s, { boat })).toBe('set-sail');
-      // No dock asked for, ever; sailed out: the shipyard.
-      expect(said(s, { boat, seen: new Set(['sailed'] as const), yard: { part: 'slip', short: 0 } })).toBe('yard-part');
+      // No dock asked for, ever; sailed out and home with something: the shipyard.
+      expect(said(s, { boat, seen: new Set(['sailed', 'brought', 'almanac-more', 'felled'] as const), yard: { part: 'slip', short: 0 } })).toBe('yard-part');
     });
 
   test('yard-grow opens on seed 12 too (a place for the slip and its small house)', { timeout: 120_000 }, () => {
