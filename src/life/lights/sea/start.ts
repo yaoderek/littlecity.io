@@ -215,7 +215,7 @@ export interface Sea {
 }
 
 /** The keys line (order 10): said once a session, till she has been this many seconds under way (faster than `way` columns a second). */
-const KEYS = { seconds: 10, way: 0.3 } as const;
+const KEYS = { seconds: 10, way: 0.3, fade: 0.9 } as const;
 /** (Lighthouses 10) Travel between lit lights: not to one within `near` columns; an armed foe within `fight` is a fight; her ships lie `astern` apart behind her. */
 const TRAVEL = { near: 14, home: 45, fight: 26, astern: 6 } as const;
 /** (Look 04) A passing line at the helm on a phone has at most this many words (what a tap asked for may have more). */
@@ -1113,7 +1113,7 @@ export function startSea(host: SeaHost): Sea {
   let frameHint: HTMLElement | null = null;
   // (Sea 20, Sea 33) One note at the top: the chart's edge, or a rough patch (./turnback.ts). Nothing turns her back.
   const turnback = mountTurnback(layer, touch);
-  let keysUp = false;
+  let keysUp = false, keysFade = 0;
   /** She is steered now (the helm's view): the passing line is at the bottom. */
   let steerNow = false;
   let helmUp = false;
@@ -1771,6 +1771,7 @@ export function startSea(host: SeaHost): Sea {
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
+        if (!keys) keysFade = KEYS.fade;
       }
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
       // her is handed to the voyage here and only here: its rough patches, its sideways set, her sight.
@@ -2035,7 +2036,9 @@ export function startSea(host: SeaHost): Sea {
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
       if (passing.shown().length) passing.clear((key) => hushed(view.stage, key));
-      passing.step(dt, passBottom() + (keysUp ? sizeOf(keysLine).h + 8 : 0) + (frameHint && !frameHint.hidden ? sizeOf(frameHint).h + 8 : 0));
+      // (Fighting 32: and while it fades, or the line above came down over it.)
+      keysFade = Math.max(0, keysFade - dt);
+      passing.step(dt, passBottom() + (keysUp || keysFade > 0 ? sizeOf(keysLine).h + 8 : 0) + (frameHint && !frameHint.hidden ? sizeOf(frameHint).h + 8 : 0));
       for (let i = naming.length - 1; i >= 0; i--) {
         const n = naming[i]!;
         n.age += dt;
