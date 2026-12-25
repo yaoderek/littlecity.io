@@ -56,13 +56,13 @@ the landings and the winning back were run on the tuning just before (boats put 
 **Pictures looked at**, 1440x900: the boat, the men ashore, sacks, the theft, the thief near and 40 s out in the mist, the map, the gold's card, the helm,
 "Sail home", sunk and paid back, and a landing's longship running and sunk. Scenes: `raid-steals`, `raid-chase`; a landing: `raid-thieves`.
 
-**Checked**: eslint on the changed files clean; `tools/free-graph.test.ts` 3 of 3; `tools/starts.mjs` (before the new rule) all four starts with no page
-errors at 59 to 61 fps; the three scenes played in a headless browser with no page errors. Waiting in the queue as this is written: the typecheck and the two
-test files of these rules (`town-attack.test.ts`, `raids.test.ts`: gold lost and won back, a save made in a chase, old saves).
+**Checked**: with `lights/main` merged, `tools/check.sh` on GitHub: typecheck, lint, the Free game's digest, and `town-attack.test.ts` and `raids.test.ts`
+(gold lost and won back, a save made in a chase, old saves). Before that: `tools/free-graph.test.ts` 3 of 3, `tools/starts.mjs` all four starts with no page
+errors at 59 to 61 fps, the three scenes played in a headless browser with no page errors.
 
 **Not done**
 - Uneven by town: fairly defended, a small one is robbed about half the time and a great one hardly ever. The mean is near the 25% asked, the spread is not.
-- The words of the gold's card (poor, fair, good) were not measured again on the final numbers.
-- The Free game's digest was not run (the new rule); no Free file was changed. No frame-rate measurement of a raid.
+- The gold's card's words (poor, fair, good) were set from the table by hand, before Fighting 32's longer reach was merged; the table too is from before it.
+- No frame-rate measurement of a raid.
 - In the town the four men are small and often behind houses; the sum over them is what shows where they are.
 - At a helm "Something glints in the water" can stand over "Get your gold back" in the Missions.

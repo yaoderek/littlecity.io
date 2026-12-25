@@ -46,11 +46,13 @@ describe('when raiders come', () => {
     const later = play(e, 3600, t); // an hour on screen, untouched
     expect(raids).toEqual([]);
     expect(e.raiding).toBeNull();
-    // Back at it, she has a moment before one comes.
+    // The clock stood still: back at it, the raid is as far off as when she left, and comes then.
     e.touched(later.play);
-    const back = play(e, RAID.afterHold - 5, later);
+    const due = e.raidDue!;
+    expect(due).toBeGreaterThan(RAID.afterFirstDeal - RAID.touchedWithin - 5);
+    const back = playTouched(e, due - 5, later);
     expect(raids).toEqual([]);
-    play(e, 10, back);
+    playTouched(e, 10, back);
     expect(raids.length).toBe(1);
   });
 
