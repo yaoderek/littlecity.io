@@ -30,7 +30,7 @@ import { lanternMesh, RIG, sailMesh, yardMesh } from '../meshes';
 import { Cast } from '../met/kit/cast';
 import { seaOf, type SeaShow } from '../show';
 import { GREAT_OFF, layRescue, type Lay, type P } from './lay';
-import { boulderMesh, glowMesh, greatHazeMesh, haloMesh, roadMesh } from './meshes';
+import { barrelMesh, boulderMesh, glowMesh, greatHazeMesh, haloMesh, roadMesh } from './meshes';
 import rescue, { type Barrel, type Rescue } from './rescue.rules';
 import { HAUL, HOP, talkOf, type Talk } from './talk';
 
@@ -39,7 +39,7 @@ const NEAR = 90;
 /** How far off the Great Lighthouse is drawn, how tall, and how strongly at the most. */
 const GREAT = { off: GREAT_OFF, tall: 1.6, strong: 0.5 } as const;
 /** The lantern: its size, its swing (radians) and how fast, its glow and halo. */
-const LANTERN = { size: 0.7, swing: 0.5, rate: 1.5, glow: [0.75, 2.5], halo: [0.55, 1.5], air: 0.2, road: 1.3 } as const;
+const LANTERN = { size: 0.5, swing: 0.5, rate: 1.5, glow: [0.75, 2.5], halo: [0.55, 1.5], air: 0.2, road: 1.3 } as const;
 /** The boulder's flat top over its column. */
 const BOULDER = 0.62;
 /** Columns round them the mist is lifted as she first floats. */
@@ -147,7 +147,7 @@ function people(st: State, show: SeaShow, r: Rescue, t: Talk, dt: number): void 
     }
     let face: P = b;
     w.still = 'stand';
-    if (i === 0) w.still = t.beat === 'room' ? 'chat' : 'wave';
+    if (i === 0) w.still = 'wave';
     else if (t.beat === 'light' && i === 2) {
       w.still = 'shake';
       const way = show.rocks?.way;
@@ -202,7 +202,7 @@ export default defineSystem<State>({
     // ── the lantern, in the highest one's raised hand, swinging slowly; its road on the water toward her ──
     if (r.state === 'waiting' && near) {
       const w = st.men![0]!, a = LANTERN.swing * Math.sin(now * LANTERN.rate), s = Math.sin(w.heading), c = Math.cos(w.heading);
-      const hx = w.x - c * 0.26 + s * 0.12, hy = w.y + 0.98, hz = w.z + s * 0.26 + c * 0.12;
+      const hx = w.x - c * 0.15 + s * 0.06, hy = w.y + 0.72, hz = w.z + s * 0.15 + c * 0.06;
       st.cast.put('lantern', () => lanternMesh(true), fly(hx, hy, hz, w.heading, 0, a, LANTERN.size, m));
       const gx = hx + c * Math.sin(a) * 0.2, gy = hy - Math.cos(a) * 0.12, gz = hz - s * Math.sin(a) * 0.2, flick = 1 + 0.05 * Math.sin(now * 9.3) + 0.03 * Math.sin(now * 15.7);
       // (Its glow grows with how far off it is seen from: a lamp close by, a light across the bay.)
@@ -211,8 +211,12 @@ export default defineSystem<State>({
       st.cast.put('glow', glowMesh, place(gx, gy - 0.12 * k, gz, now * 0.4, k, k, k, m), 1);
       const h = LANTERN.halo[0] + (LANTERN.halo[1] - LANTERN.halo[0]) * off;
       st.cast.put('halo', haloMesh, place(gx, gy, gz, 0, h, h, h, m), LANTERN.air);
+      // (Its road only as far as there is water to lie on.)
       const to = yawTo(l.high, b);
-      if (t.beat === null) st.cast.put('road', roadMesh, place(gx + Math.sin(to) * 1.5, SEA_Y + 0.12, gz + Math.cos(to) * 1.5, to + a * 0.12, LANTERN.road, 1, LANTERN.road, m), 0.8 + 0.2 * Math.sin(now * 3.1));
+      let far = 1.5;
+      while (far < 7 && !v.solid(gx + Math.sin(to) * far, gz + Math.cos(to) * far)) far += 0.25;
+      const long = Math.min(LANTERN.road, (far - 1.8) / 4);
+      if (t.beat === null && long > 0.35) st.cast.put('road', roadMesh, place(gx + Math.sin(to) * 1.5, SEA_Y + 0.12, gz + Math.cos(to) * 1.5, to + a * 0.12, LANTERN.road, 1, long, m), 0.8 + 0.2 * Math.sin(now * 3.1));
     }
 
     // ── their cannon: on the rock beside them; over on a rope; hers ──
@@ -246,12 +250,12 @@ export default defineSystem<State>({
     const way = show.rocks.way;
     if (way && st.great > 0) {
       // (Told over the mist: a wash with its third number under -0.5, render/shaders/surface.ts.)
-      st.cast.put('great', greatHazeMesh, place(l.high.x + way.x * GREAT.off, SEA_Y - 0.2, l.high.z + way.z * GREAT.off, 0, GREAT.tall, GREAT.tall, GREAT.tall, m), GREAT.strong * smooth(st.great), 0, -1);
+      st.cast.put('great', greatHazeMesh, place(l.high.x + way.x * GREAT.off, SEA_Y - 1.6, l.high.z + way.z * GREAT.off, 0, GREAT.tall, GREAT.tall, GREAT.tall, m), GREAT.strong * smooth(st.great), 0, -1);
     }
 
     // ── the barrels to try the cannon on ──
     for (const o of r.barrels) {
-      if (o.hit === null) st.cast.put('mark', () => debrisMesh('barrel'), fly(o.x, SEA_Y - 0.12 + 0.06 * Math.sin(now * 1.6 + o.x), o.z, o.x + 0.1 * Math.sin(now * 0.6), 0.1 * Math.sin(now * 1.2 + o.z), 0.12 * Math.sin(now * 1.4 + o.x), 2.1, m));
+      if (o.hit === null) st.cast.put('mark', barrelMesh, fly(o.x, SEA_Y + 0.12 + 0.06 * Math.sin(now * 1.6 + o.x), o.z, o.x + 0.1 * Math.sin(now * 0.6), 0.1 * Math.sin(now * 1.2 + o.z), 0.12 * Math.sin(now * 1.4 + o.x), 2.1, m));
       else if (!st.hit.has(o)) {
         st.hit.add(o);
         splintersAt(st.fx, o.x, o.z, 10);

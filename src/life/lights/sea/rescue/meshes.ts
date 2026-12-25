@@ -3,6 +3,8 @@
 
 import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { compose, rotationX, translation } from '@/core/mat4';
+import { LIGHTS_LOOK as E } from '@/parts/lights/look';
 import { cached } from '@/parts/lights/art';
 import { FINDS_LOOK } from '@/parts/lights/finds';
 
@@ -38,6 +40,20 @@ export function roadMesh(): MeshData {
       const z = 0.15 + i * 0.24, x = 0.24 * Math.sin(i * 2.4) * (0.5 + i / 24), w = (0.16 + 0.13 * Math.abs(Math.sin(i * 1.7))) * (1 - i / 26), d = 0.05;
       b.quad([x - w, 0, z], [x, 0, z + d], [x + w, 0, z], [x, 0, z - d]);
     }
+    return b.build();
+  });
+}
+
+/** A barrel afloat on its side, whole at both ends, its middle at the origin, along Z. */
+export function barrelMesh(): MeshData {
+  return cached('rescue-barrel', () => {
+    const b = new MeshBuilder({ ink: 'rescue-barrel' });
+    b.at(compose(rotationX(Math.PI / 2), translation(0, -0.17, 0)), () => {
+      b.setColor(E.crate).setInk('staves').setPattern(PATTERN.planks);
+      b.lathe([[0, 0], [0.12, 0], [0.145, 0.09], [0.15, 0.17], [0.145, 0.25], [0.12, 0.34], [0, 0.34]], { segments: 12 });
+      b.setColor(E.crateBand).setInk('hoops').setPattern(PATTERN.none);
+      for (const y of [0.06, 0.28]) b.lathe([[0.135, y - 0.018], [0.148, y - 0.018], [0.15, y + 0.018], [0.135, y + 0.018]], { segments: 12 });
+    });
     return b.build();
   });
 }

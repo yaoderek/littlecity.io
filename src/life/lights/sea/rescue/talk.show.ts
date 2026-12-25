@@ -230,7 +230,7 @@ function eyeOf(g: Going, show: SeaShow, wide: number): EyePose {
   if (g.look <= 0 || !way) return near;
   // Behind the one who points (the third, on the low rock), on the side she does not lie on.
   const low = g.lay.low[1], { x: ux, z: uz } = way, off = (her.x - low.x) * uz - (her.z - low.z) * ux > 0 ? -1 : 1;
-  const far = pose([low.x - ux * 4.4 + uz * 1.3 * off, SEA_Y + 2.3, low.z - uz * 4.4 - ux * 1.3 * off], [low.x + ux * 30, SEA_Y + 4.4, low.z + uz * 30], fov + 2);
+  const far = pose([low.x - ux * 2.9 + uz * 1.05 * off, SEA_Y + 2.15, low.z - uz * 2.9 - ux * 1.05 * off], [low.x + ux * 30, SEA_Y + 3.4, low.z + uz * 30], fov + 6);
   return flight(near, far, smooth(g.look), high);
 }
 
