@@ -8,7 +8,6 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage } from '@/life/api';
 import { easeInOut, easeOut } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
-import { mixColor } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
 import { liftedBy } from '../../fighting/wonder-fights/swell';
@@ -24,31 +23,42 @@ export function wallAt(d: number): number {
   // (Hollow: steepest under the crest, running out along the water.)
   return (1 - d / FACE) ** 2.1;
 }
-const SEA = { back: '#7fb2d6', face: '#5b95c2', deep: '#457fae', foam: PALETTE.foam } as const;
+const SEA = { back: '#6a9fc6', lip: '#8dbbd9', deep: '#2f6390', face: '#447cab', low: '#5a92bd', foam: PALETTE.foam } as const;
 
 /** Half as long as it is, 1 along X; heights along Y and Z; it runs toward +Z. */
 function wallMesh(look: number): MeshData {
-  return cached(`storm-wall-${look}`, () => {
-    const b = new MeshBuilder({ ink: 'storm-wall' }), n = 44;
+  return cached(`storm-wall-2-${look}`, () => {
+    const b = new MeshBuilder({ ink: 'storm-wall' }), n = 132;
     b.setPattern(PATTERN.none).setInk('wall');
-    const at = [-BACK, -2.4, -1.75, -1.2, -0.75, -0.4, -0.16, 0, 0.1, 0.24, 0.42, 0.65, 0.95, 1.3, FACE];
-    /** Its height along it, uneven, gone at its ends; and how its crest wanders. */
-    const tall = (x: number): number => easeInOut(Math.min(1, (1 - Math.abs(x)) / 0.55)) * (0.9 + 0.07 * Math.sin(x * 9 + look * 2) + 0.04 * Math.sin(x * 23 + look));
-    const bend = (x: number): number => 0.22 * Math.sin(x * 5.3 + look * 1.7) + 0.08 * Math.sin(x * 14 + look) - 0.5 * x * x;
-    const p = (i: number, j: number): Vec3 => {
-      const x = (j / n) * 2 - 1, h = tall(x), d = at[i]!;
+    /** Even where her ship is on it, uneven from there on, gone at its ends; and how its crest wanders. */
+    const wild = (x: number): number => easeInOut(Math.min(1, Math.max(0, (Math.abs(x) - 0.1) / 0.3)));
+    const tall = (x: number): number => easeInOut(Math.min(1, (1 - Math.abs(x)) / 0.55)) * (0.96 + wild(x) * (0.07 * Math.sin(x * 9 + look * 2) + 0.04 * Math.sin(x * 23 + look) - 0.04));
+    const bend = (x: number): number => wild(x) * (0.2 * Math.sin(x * 5.3 + look * 1.7) + 0.07 * Math.sin(x * 14 + look)) - 0.5 * x * x;
+    /** White water along the crest, hanging down the face in pointed tongues; and threads of it lower down, coming and going. */
+    const hang = (x: number): number => 0.09 + 0.05 * Math.sin(x * 17 + look) + (0.1 + 0.34 * (0.5 + 0.5 * Math.sin(x * 7.7 + look * 3))) * Math.abs(Math.sin(x * 29 + 1.3 * Math.sin(x * 6 + look))) ** 5;
+    const thread = (x: number, a: number): number => 0.003 + 0.042 * Math.max(0, Math.sin(x * 19 + a * 9 + look)) ** 2;
+    /** The rows down it at `x`, and what lies between each and the next. */
+    const back = [-BACK, -2.5, -2, -1.55, -1.15, -0.8, -0.5, -0.28], faces = [SEA.lip, SEA.deep, SEA.deep, SEA.foam, SEA.deep, SEA.face, SEA.face, SEA.foam, SEA.face, SEA.low, SEA.low];
+    const colours = [...back.map((_, i) => (i === back.length - 2 ? SEA.lip : i === back.length - 1 ? SEA.foam : SEA.back)), SEA.foam, SEA.foam, ...faces];
+    const rows = (x: number): number[] => {
+      const h = Math.min(0.5, hang(x)), one = 0.66 + 0.05 * Math.sin(x * 13 + look), two = 1.02 + 0.06 * Math.sin(x * 10 + 2 + look);
+      return [...back, -0.1, h * 0.45, h, h + 0.05, (h + 0.05 + one) / 2, one, one + thread(x, 1), 0.78, 0.9, two, two + thread(x, 2), 1.22, 1.42, FACE];
+    };
+    const p = (x: number, d: number): Vec3 => {
+      const h = tall(x);
       return [x, wallAt(d) * h, d * (0.35 + 0.65 * h) + bend(x) * h];
     };
-    const nor = (i: number): Vec3 => {
-      const d = at[i]!, s = (wallAt(d + 0.05) - wallAt(d - 0.05)) / 0.1, l = Math.hypot(1, s);
+    const nor = (d: number): Vec3 => {
+      const s = (wallAt(d + 0.05) - wallAt(d - 0.05)) / 0.1, l = Math.hypot(1, s);
       return [0, 1 / l, -s / l];
     };
-    /** White water: all along the crest, hanging down the face in tongues. */
-    const hang = (j: number): number => 0.1 + 0.32 * hash(j, look + 3) * hash(j >> 1, look + 9) + (j % 5 === 0 ? 0.24 : 0);
-    for (let i = 0; i + 1 < at.length; i++) for (let j = 0; j < n; j++) {
-      const mid = (at[i]! + at[i + 1]!) / 2, streak = hash(j, 21 + look) > 0.72 && mid > 0 && mid < 1.1, lace = mid < 0 && mid > -0.9 && hash(j * 3 + i, look) > 0.62;
-      b.setColor(mid > -0.17 && mid < hang(j) ? SEA.foam : streak ? mixColor(SEA.face, SEA.foam, 0.45) : lace ? mixColor(SEA.back, SEA.foam, 0.6) : mid < 0 ? SEA.back : mid < 0.5 ? SEA.deep : SEA.face);
-      b.quad(p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1), { normals: [nor(i), nor(i + 1), nor(i + 1), nor(i)] });
+    for (let j = 0; j < n; j++) {
+      const x0 = (j / n) * 2 - 1, x1 = ((j + 1) / n) * 2 - 1, r0 = rows(x0), r1 = rows(x1);
+      for (let i = 0; i + 1 < r0.length; i++) {
+        const a = r0[i]!, c = r0[i + 1]!, d = r1[i + 1]!, e = r1[i]!;
+        b.setColor(colours[i]!);
+        b.quad(p(x0, a), p(x0, c), p(x1, d), p(x1, e), { normals: [nor(a), nor(c), nor(d), nor(e)] });
+      }
     }
     return b.build();
   });
@@ -65,7 +75,7 @@ export const WALL = {
 } as const;
 /** Lesser seas behind it: heights farther back, along it, how high, how long, when. */
 const LESSER = [[3.4, -5, 0.42, 0.9, 0.3], [5.6, 6, 0.55, 1.1, 0], [8.6, -9, 0.6, 1.3, -0.4]] as const;
-const DROPS = 54;
+const DROPS = 90;
 
 export class WallOfWater {
   private readonly walls: InstanceHandle[];
@@ -86,7 +96,8 @@ export class WallOfWater {
       const { way: w, tall: H } = this, d = ((x - this.her.x) * w.x + (z - this.her.z) * w.z - this.crest) / H;
       // (Her hull lies over some of it, not on a point.)
       const y = (e: number): number => wallAt(d + e) * this.high, slope = (y(0.16) - y(-0.16)) / (0.32 * H), lean = Math.max(-0.42, Math.min(0.42, Math.atan(slope) * 0.6));
-      out.heave += (y(-0.14) + y(0) + y(0.14)) / 3;
+      // (As low as the water on its lower side: she is in it, never over it.)
+      out.heave += (y(0) + 2 * y(0.12)) / 3 - 0.12 * Math.min(1, y(0));
       const along = Math.sin(yaw) * w.x + Math.cos(yaw) * w.z, across = Math.cos(yaw) * w.x - Math.sin(yaw) * w.z;
       out.pitch -= lean * along;
       out.roll += lean * across;
@@ -116,8 +127,8 @@ export class WallOfWater {
         this.drops.hide(i);
         continue;
       }
-      const out = this.crest + H * 0.12 + v * (2.2 + 2.4 * hash(n, i)), up = this.high * 0.93 + (1.7 * v - 3.2 * v * v) * (0.6 + hash(i, 7)), r = (0.07 + 0.11 * hash(i, 9)) * Math.sin(Math.PI * Math.min(1, v * 1.2 + 0.1));
-      this.drops.put(i, her.x + w.x * out + w.z * x, Math.max(SEA_Y, SEA_Y + up), her.z + w.z * out - w.x * x, yaw, r, r, r * 1.5);
+      const out = this.crest + H * 0.12 + v * (2.2 + 2.4 * hash(n, i)), up = this.high * 0.93 + (1.7 * v - 3.2 * v * v) * (0.6 + hash(i, 7)), r = (0.025 + 0.05 * hash(i, 9) ** 2) * Math.sin(Math.PI * Math.min(1, v * 1.2 + 0.1));
+      this.drops.put(i, her.x + w.x * out + w.z * x, Math.max(SEA_Y, SEA_Y + up), her.z + w.z * out - w.x * x, yaw, r, r, r * 2.4);
     }
   }
   /** It sinks away within so many seconds. */

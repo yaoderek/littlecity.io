@@ -23,7 +23,7 @@ import { smoothBall } from '@/gen/soft';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { lifeFocus } from '@/life/focus';
 import { hitAt, warmHits } from '@/life/lights/fighting/blast/hit';
-import { boltLight, FLASH_AMOUNT, FLASH_SECONDS, THUNDER } from '@/life/lights/opening/beats';
+import { boltLight, FLASH_AMOUNT, THUNDER } from '@/life/lights/opening/beats';
 import { boltMesh } from '@/life/lights/opening/sea-art';
 import { splash } from '@/life/lights/sea/life/splash';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
@@ -37,7 +37,7 @@ import { cached } from '@/parts/lights/art';
 import { setGloom } from '@/render/gloom';
 import { tellWild } from '../wild';
 import { CloudBank } from './bank';
-import { roughSeaOf, stagedStorm, type SeaSeen } from './acting';
+import { GREAT, roughSeaOf, stagedStorm, type SeaSeen } from './acting';
 import { BOLT, boltHaloMesh, boltPose, skyBoltMesh } from './bolt';
 import lines from './rough-sea.lines';
 import { clearSheets, noSheets, stepSheets, type Sheets } from './sheets';
@@ -264,8 +264,9 @@ export default defineSystem<State>({
         hitAt(st.fx, st.stage, here.x, SEA_Y + 0.7, here.z, { ship: true });
         sayAtSea({ ui: 'rough-sea-struck', text: lines.line(k.helm ? 'rough-sea.struck' : 'rough-sea.struck-fleet'), x: here.x, y: top, z: here.z, life: 3 }, st.stage);
       }
-      const on = boltLight(u);
-      if (on > 0 && u < FLASH_SECONDS) {
+      // (A film's great one stands as long as its light does.)
+      const on = film && k.key === GREAT ? Math.max(boltLight(u), film.light > 0.3 ? film.light : 0) : boltLight(u);
+      if (on > 0) {
         const b = st.bolts[k.n % st.bolts.length]!;
         const seen = boltPose(appView(), here.x, top, here.z, st.m);
         b.core.setMatrix(seen && on > 0.2 ? st.m : HIDDEN);
@@ -291,8 +292,8 @@ export default defineSystem<State>({
 
     // ── said ──
     if (film) {
-      // (Told again of the storm itself once it is over.)
-      st.stormSaid = 0;
+      // (It was her warning of this storm: she is not told again that it is coming.)
+      st.stormSaid = storm?.n ?? 0;
       st.out = null;
       return;
     }

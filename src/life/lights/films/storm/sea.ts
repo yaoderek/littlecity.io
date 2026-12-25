@@ -3,7 +3,7 @@
 
 import type { LifeStage } from '@/life/api';
 import { FLASH_SECONDS } from '@/life/lights/opening/beats';
-import { stageStorm, type SeaSeen, type Staged } from '../../sea/hostile/rough-sea/acting';
+import { GREAT, stageStorm, type SeaSeen, type Staged } from '../../sea/hostile/rough-sea/acting';
 import { STORM, type Strike, type StormNow } from '../../sea/hostile/rough-sea/rough-sea.rules';
 import { soundAt } from '../../sound/hooks';
 
@@ -62,7 +62,7 @@ export class FilmStorm {
     this.strikes.length = 0;
     this.bolts.forEach((b, i) => {
       if (t < b.at) return;
-      if (t < b.at + FLASH_SECONDS + 1.5) this.strikes.push({ n: i, key: '', kind: 'dinghy', helm: false, x: b.x, z: b.z, at: b.at - 1, bolt: b.at });
+      if (t < b.at + FLASH_SECONDS + 1.5) this.strikes.push({ n: i, key: b.great ? GREAT : '', kind: 'dinghy', helm: false, x: b.x, z: b.z, at: b.at - 1, bolt: b.at });
       if (this.heard & (1 << i)) return;
       this.heard |= 1 << i;
       soundAt(this.stage, b.far ? 'thunder-far' : 'thunder', { x: b.x, z: b.z }, { wait: b.far ? 0.7 : 0.25, gain: b.far ? 0.8 : 0.9 });

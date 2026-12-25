@@ -63,7 +63,7 @@ import {
 } from './camera';
 import { gradeAt } from './grade';
 import { eveningOf } from './evening';
-import { gloom, gloomGrade, SLATE_CLOUD, slateOf } from './gloom';
+import { gloom, gloomGrade, SLATE_CLOUD, slateIn, slateOf } from './gloom';
 import { WARM_LIGHTS, warmLights } from './warmlight';
 import { createCardClock } from './card-clock';
 import { qualityLevels, type Quality } from './quality';
@@ -4095,7 +4095,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // Far out, a string of bulbs is a few pixels: its glow carries it (the halo grows as the view pulls back).
       cu.uHalo.value = LOOK.halo * (1 + 0.7 * sf.snow[0] + festive * (0.6 + 1.6 * (1 - closeness)));
       cu.uFestive.value = festive;
-      cu.uFog.value = sf.fog;
+      // (A storm's wind leaves no mist lying on the water.)
+      cu.uFog.value = sf.fog * (1 - gloom() * slateOf());
       cu.uMistSnow.value = mistTex ? Math.min(1, Math.max(0, sf.snow[0] ?? 0)) : 0;
       if (mistTex) {
         // Home 05b: the flames' lights, in an Empire only (the fire amber, the boat's lantern a paler gold).
@@ -4126,12 +4127,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           festival: seasonOf(signals).festival,
         });
         // (Fighting 27b: the sky shuts over with the light.)
-        // (Slice 08: a storm's goes to slate, by day; at night the cloud is dark already.)
-        const blue = gloom() * slateOf() * Math.min(1, Math.max(0, (c.lit[0] - 0.3) / 0.25)), shut = 1 - 0.68 * gloom() * (1 - 0.35 * blue);
+        // (Slice 08: a storm's goes to slate, no lighter than the hour's own.)
+        const blue = gloom() * slateOf(), shut = 1 - 0.68 * gloom() * (1 - 0.35 * blue);
         const cloudTo = (v: readonly number[], to: readonly number[]): [number, number, number] => [v[0]! + (to[0]! - v[0]!) * blue, v[1]! + (to[1]! - v[1]!) * blue, v[2]! + (to[2]! - v[2]!) * blue];
-        mistUniforms.uCloudLit.value.set(...cloudTo(c.lit, SLATE_CLOUD.lit)).multiplyScalar(shut);
-        mistUniforms.uCloudShade.value.set(...cloudTo(c.shade, SLATE_CLOUD.shade)).multiplyScalar(shut);
-        mistUniforms.uCloudRim.value.set(...cloudTo(c.rim, SLATE_CLOUD.rim), c.rim[3]).multiplyScalar(shut);
+        mistUniforms.uCloudLit.value.set(...cloudTo(c.lit, slateIn(c.lit, SLATE_CLOUD.lit))).multiplyScalar(shut);
+        mistUniforms.uCloudShade.value.set(...cloudTo(c.shade, slateIn(c.shade, SLATE_CLOUD.shade))).multiplyScalar(shut);
+        mistUniforms.uCloudRim.value.set(...cloudTo(c.rim, slateIn([c.rim[0], c.rim[1], c.rim[2]], SLATE_CLOUD.rim)), c.rim[3]).multiplyScalar(shut);
         // (Only an eye sees through the cloud to them.)
         mistUniforms.uMistWonderN.value = lens ? wondersNear(lens.eye[0], lens.eye[2], mistUniforms.uMistWonders.value) : 0;
         const sea = seaLook();

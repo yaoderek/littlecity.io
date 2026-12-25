@@ -115,7 +115,7 @@ export default defineFilm({
     };
     const w = runs(k, f, { x: wind.dirX, z: wind.dirZ }), wall = new WallOfWater(stage, { x: f.x, z: f.z }, w, w.tall, w.half);
     /** Behind her and the wall, as she is on its crest. */
-    const behind = (on: number): { at: number; x: number; z: number } => ({ at: WALL.under + 0.1, x: f.x - w.x * 34 + w.z * on, z: f.z - w.z * 34 - w.x * on });
+    const behind = (on: number): { at: number; x: number; z: number } => ({ at: WALL.under + 0.1, x: f.x - w.x * 27 + w.z * on, z: f.z - w.z * 27 - w.x * on });
     const rules = contentOf(k.empire, roughSea), real = again ? null : (rules?.storm ?? null);
     const [mx, , mz] = pointOf(f, [0, 0, 9]);
     const storm = new FilmStorm(stage, { x: mx, z: mz }, wind, STORM.gather + SHEETS.lead - HERE * RATE, [{ ...spot(1.2, -14, 44), far: true }, spot(2.9, 7.5, 17), { ...behind(-9), great: true }, { ...behind(13), great: true }], real, RATE, real ? rules : null);

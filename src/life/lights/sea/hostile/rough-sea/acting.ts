@@ -16,6 +16,9 @@ export interface Staged {
   light: number;
 }
 
+/** (Slice 08) The `key` of a film's great bolt: seen as long as its light lasts. */
+export const GREAT = 'great';
+
 const staged = new WeakMap<LifeStage, Staged>();
 export function stageStorm(stage: LifeStage, s: Staged | null): void {
   if (s) staged.set(stage, s);

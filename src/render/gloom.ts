@@ -46,14 +46,25 @@ const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 /** (Never lighter than it was: at night the dark is the night's own, a little deeper.) */
 const down = (a: Rgb, b: Rgb, k: number): Rgb => [0, 1, 2].map((i) => lerp(a[i]!, Math.min(a[i]! * 0.88, b[i]!), k)) as Rgb;
 
+const lum = (c: Rgb): number => c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114;
+/** A storm's colour in the light of `a`: its own hue at any hour (a dusk's plum never gets into it), no lighter than `a` was. */
+export const slateIn = (a: Rgb, b: Rgb): Rgb => {
+  const k = Math.min(1, (lum(a) * 0.88) / lum(b));
+  return [b[0] * k, b[1] * k, b[2] * k];
+};
+const both = (a: Rgb, dark: Rgb, blue: Rgb, storm: number, k: number): Rgb => {
+  const d = down(a, dark, 1), s = slateIn(a, blue);
+  return [0, 1, 2].map((i) => lerp(a[i]!, lerp(d[i]!, s[i]!, storm), k)) as Rgb;
+};
+
 /** The grade with the light gone down by `k`. The same object back when none is. */
 export function gloomGrade(g: Grade, k: number, storm = slate): Grade {
   if (k <= 0) return g;
   const to = (a: Rgb, b: Rgb): Rgb => [0, 1, 2].map((i) => lerp(a[i]!, b[i]!, storm)) as Rgb, lift = to(DARK.lift, SLATE.lift), ink = to(DARK.ink, SLATE.ink);
   return {
     ...g,
-    tint: down(g.tint, to(DARK.tint, SLATE.tint), k),
-    shade: down(g.shade, to(DARK.shade, SLATE.shade), k),
+    tint: both(g.tint, DARK.tint, SLATE.tint, storm, k),
+    shade: both(g.shade, DARK.shade, SLATE.shade, storm, k),
     contrast: Math.max(g.contrast, lerp(g.contrast, DARK.contrast, k)),
     sea: lerp(g.sea, Math.min(g.sea, DARK.sea), k),
     lift: [0, 1, 2].map((i) => lerp(g.lift[i]!, lift[i]!, k)) as Rgb,
