@@ -49,6 +49,8 @@ export const DECK = {
   /** (Sea 36) Seconds of sailing without a fight before the next one (between, by the seed); this many are counted already as the helm is taken. */
   calm: [64, 88] as readonly [number, number],
   begun: 45,
+  /** (Home 32) Her first sail in the first boat, armed from the start: nothing hunts her for this many seconds of it. */
+  green: 240,
 } as const;
 
 /** Where she is and what she sails, as the sea tells the deck once a frame. */
@@ -190,6 +192,9 @@ export default defineRules<DeckBag, Deck>({
     /** Seconds of sailing since the last fight. */
     let calm = 0;
     let helm = false;
+    /** Seconds of sailing since the helm was taken. */
+    let out = 0;
+    const green = (her: Readonly<Her>): boolean => her.kind === 'first' && bag.voyages <= 1 && out < DECK.green;
     let effect: MetEffect = NONE;
     const sorted = (): MetEntry[] => [...table.entries.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
@@ -229,7 +234,7 @@ export default defineRules<DeckBag, Deck>({
     };
     table.deal = (name, at, her, least) => {
       const e = table.entries.get(name);
-      if (!e || current || bag.prepared || !her.helm || !s.boatRepaired || quiet < least) return false;
+      if (!e || current || bag.prepared || !her.helm || !s.boatRepaired || quiet < least || (e.fight && green(her))) return false;
       begin(e, at, her);
       return true;
     };
@@ -268,6 +273,7 @@ export default defineRules<DeckBag, Deck>({
             tryIn = 0;
             tries = 0;
             calm = DECK.begun;
+            out = 0;
           }
           helm = her.helm;
           for (const e of sorted()) e.always?.(dt, her);
@@ -280,6 +286,7 @@ export default defineRules<DeckBag, Deck>({
             return;
           }
           calm += dt;
+          out += dt;
           if (current) {
             const fought = current.fight === true;
             if (!current.step(dt, her)) end(fought);
@@ -314,7 +321,7 @@ export default defineRules<DeckBag, Deck>({
               calm = 0;
               return;
             }
-            if (calm < due || !deal(her, true)) deal(her, false);
+            if (calm < due || green(her) || !deal(her, true)) deal(her, false);
           }
         },
         get now() {

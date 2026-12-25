@@ -101,7 +101,7 @@ describe('where and when', () => {
     s.run(1);
     s.e.setLighthouses([{ n: 2, id: 'l', x: SOUTH.x + 20, z: SOUTH.z, kind: 'headland', off: { x: SOUTH.x + 24, z: SOUTH.z } }] as never);
     expect(s.k.may(s.her, true)).toBe(false);
-    expect(may({ kind: 'first', bags: { gun: { fitted: false } } }, true)).toBe(false);
+    expect(may({ kind: 'skiff' }, true)).toBe(false);
     expect(may({ kind: 'first' }, true)).toBe(true);
   });
   test('not before its rest is past, nor soon after a kraken, nor to a small fleet', () => {
