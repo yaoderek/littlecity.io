@@ -21,19 +21,21 @@
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 10px rgb(10 25 45 / 55%);
+  /* (The drawing's own ink round it: it reads on pale sky, cloud and stone alike.) */
+  -webkit-text-stroke: 7px #3a2a33;
+  paint-order: stroke fill;
   pointer-events: none;
 }
 .lc-fuse[hidden] { display: none; }
 .lc-fuse b { font-weight: inherit; }
-.lc-fuse i { font-style: normal; font-size: 0.55em; opacity: 0.85; }
+.lc-fuse i { font-style: normal; font-size: 0.55em; }
 .lc-fuse s {
   display: block;
-  height: 5px;
+  height: 6px;
   margin-top: 8px;
   border-radius: 3px;
   background: currentcolor;
-  box-shadow: 0 1px 6px rgb(10 25 45 / 45%);
+  box-shadow: 0 0 0 3px #3a2a33;
 }
 .lc-fuse-fast { color: #ffd76a; }
 .lc-fuse-last { color: #ff4b3a; animation: lc-fuse-beat 0.5s ease-out infinite; }
