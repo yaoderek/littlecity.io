@@ -37,6 +37,8 @@ import { phoneSized } from '../quality';
 const MOST = 320, FRAME_MS = 3, WAIT = 0.7;
 /** Pieces there may be before the small things go into dust; seconds a line swings. */
 const SMALL = 130, SWING = 4;
+/** Seconds a thing takes to go under. */
+const SINKS = 1.8;
 /** A thing this tall (world units) goes over like a tower; a lower one drops and tumbles. */
 const TALL = 1.5;
 
@@ -85,6 +87,7 @@ interface Piece {
   from: [number, number, number];
   still: number;
   landed: boolean;
+  done: boolean;
   /** Turned to dust, or gone under, at the end. */
   gone: 'dust' | 'sunk' | null;
   size: number;
@@ -359,7 +362,7 @@ export class Drops {
         p.path.held = true;
         p.under = now;
         p.gone = wet ? 'sunk' : null;
-        p.landed = false;
+        p.landed = p.done = false;
         p.still = restsAt(p.path);
         k.lies = false;
       }
@@ -430,8 +433,10 @@ export class Drops {
     k.age += dt;
     let all = true;
     for (const p of k.pieces) {
-      if (k.age >= p.still && p.landed) continue;
+      if (p.done) continue;
       const lands = (p.path.loose + p.path.t1) * p.slow;
+      // (What goes into the sea goes under, however long it is.)
+      const still = p.gone === 'sunk' ? Math.max(p.still, lands + SINKS) : p.still;
       if (!p.landed && k.age >= lands) {
         p.landed = true;
         const wet = p.gone === 'sunk';
@@ -444,9 +449,11 @@ export class Drops {
         f[12]! += a * 0.35;
         f[14]! += Math.cos(k.age * 4.1 + p.from[2]) * p.sway * Math.min(1, u * 4) * (1 - u * u) * 0.25;
       }
+      if (p.gone === 'sunk' && k.age > lands) f[13] = f[13]! - ((k.age - lands) / SINKS) ** 1.4 * (p.size + 0.4);
       p.h.setMatrix(multiply(f, k.base));
-      if (k.age >= p.still && p.gone) p.h.setVisible(false);
-      if (k.age < p.still) all = false;
+      p.done = k.age >= still;
+      if (p.done && p.gone) p.h.setVisible(false);
+      if (!p.done) all = false;
     }
     if (k.swing) {
       this.pose(k, k.age);
@@ -571,7 +578,7 @@ export class Drops {
       const path = pathOf({ loose, p0: at.at, r0: at.turn, up: k.body ? 0.3 + r('up', i) * 0.9 : cloth ? 0 : 0.4 + r('up', i) * 0.8, to, r1: laid ? laid.turn : lie, hop: cloth ? 0 : 0.03 + r('hop', i) * 0.05, sunk: sea });
       const gone = sea ? 'sunk' : laid ? null : 'dust';
       if (rest && gone) continue;
-      const p: Piece = { h: this.stage.spawnMesh(bit.mesh, m), path, from, still: restsAt(path) * (cloth ? 1.8 : 1), landed: rest, gone, size, sway: cloth ? 1 : 0, slow: cloth ? 1.8 : 1, under: Number.isNaN(ground.bareAt(to[0], to[2])) ? floor : ground.bareAt(to[0], to[2]) };
+      const p: Piece = { h: this.stage.spawnMesh(bit.mesh, m), path, from, still: restsAt(path) * (cloth ? 1.8 : 1), landed: rest, done: rest, gone, size, sway: cloth ? 1 : 0, slow: cloth ? 1.8 : 1, under: Number.isNaN(ground.bareAt(to[0], to[2])) ? floor : ground.bareAt(to[0], to[2]) };
       k.pieces.push(p);
       if (rest) p.h.setMatrix(multiply(placed(path.r1, from, to), k.base));
     }
