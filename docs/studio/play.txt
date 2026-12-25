@@ -75,7 +75,7 @@ treasure-found | Finding a treasure map | Being reworked: farther, better prizes
 treasure-route | Following a treasure map | The trail on the water.
 treasure-moonpool | The Moon Pool | Where the best map leads.
 races | The racers' dock | Where races start.
-race-1 | Race 1: The Needle's Eye | Being replaced by one great long race.
+race-1 | NEW: the long race, Through the Stacks | One race, about a minute and a half: slalom, a short way or a wide way, a current that slings you, a leap, and arches with the cliffs coming down.
 storm | A storm at sea | How it looks and sails.
 whirlpool | A whirlpool | A danger in the water.
 rough-sea | Rough seas | Big waves.

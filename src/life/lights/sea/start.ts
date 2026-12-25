@@ -690,6 +690,8 @@ export function startSea(host: SeaHost): Sea {
     click: (_x: number, _y: number, eye: EyePose, at: HelmClick) => helmClick({ ...at }, eye),
     act: () => void doOffer(ringedNow()),
     rush: () => contentOf(empire, dolphins)?.rush ?? 0,
+    chase: () => race?.chase ?? null,
+    roof: (ex: number, ez: number, x: number, z: number) => race?.roof(ex, ez, x, z) ?? null,
     shake: (dt: number) => viewShake(view.stage, dt),
     pilot: (dt: number, input: JobInput, shown: EyePose | null) => pilot.step(dt, input, shown, host.jobs.frame.mouse === 'freed'),
     // (No line at the bottom for what is in reach: the ring's word carries the key.)
@@ -1677,6 +1679,8 @@ export function startSea(host: SeaHost): Sea {
       }
     },
     frame: () => host.jobs.frame,
+    helm: () => ({ steer: voyage.steer, throttle: voyage.throttle }),
+    drive: (at) => void Object.assign(voyage.boat as Boat, at),
   });
   /** (2026-12-25) The next ship of hers with her takes the helm where it is (../fighting/command/next). False: none near. */
   const helmOfNext = (): boolean => {
@@ -1881,11 +1885,11 @@ export function startSea(host: SeaHost): Sea {
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
       }
       // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
-      // (Sea 30) Rough water takes a share of it too. (Sea 36) Dolphins at her bow carry her along quicker.
+      // (Sea 30) Rough water takes a share of it too (Sea 44: none in a race, her rivals sail the same water). (Sea 36) Dolphins at her bow carry her along quicker.
       // (Sea 43) And her storm keel, and what is up from her belt: a kite sail, an anchor dragging, oars.
       const upKey = craftUpKey(voyage.craft), sash = contentOf(empire, beltRules), shopBag = contentOf(empire, shopRules)?.bag;
       const keel = keelShare(shopBag, upKey);
-      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z, voyage.craft.kind, keel) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
+      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? (racing(empire) ? 1 : roughPace(empire, b.x, b.z, voyage.craft.kind, keel)) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(shopBag, upKey) * scaleTurn(contentOf(empire, serpent)) * (voyage.helm ? (sash?.turn ?? 1) : 1);
       (b as Boat).oars = fitted(shopBag, upKey, 'oars');
