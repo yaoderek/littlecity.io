@@ -672,7 +672,7 @@ export function startSea(host: SeaHost): Sea {
     const m = contentOf(empire, missileRules), s = m?.state(), eye = view.getEyeCamera();
     if (!m || !s || !eye || pilot.on) return false;
     if (!m.launch()) {
-      passing.say({ key: 'missile', text: s.wait !== null ? missileLines.line('missile.wait', { n: Math.ceil(s.wait) }) : missileLines.line('missile.none'), life: 3 });
+      passing.say({ key: 'missile', text: missileLines.line('missile.none'), life: 3 });
       return false;
     }
     escapeThen = host.jobs.frame.escapeFirst;
@@ -1626,10 +1626,10 @@ export function startSea(host: SeaHost): Sea {
   const mortarHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && (contentOf(empire, mortarRules)?.armed() ?? false);
   /** (Fighting 36) At the helm of the submersible: a click fires her missile. */
   const missileHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && voyage.craft.kind === 'submersible';
-  /** Her tube is empty and nothing is being made ready: another can be bought. */
+  /** Her tube is empty: another can be bought. */
   const tubeEmpty = (): boolean => {
     const m = missileHere() && !pilot.on ? contentOf(empire, missileRules)?.state() : null;
-    return !!m && !m.aboard && m.wait === null;
+    return !!m && !m.aboard;
   };
   const changeWeapon = (): void => void (weapon = weapon === 'mortar' ? 'guns' : 'mortar');
   // (Look 04) A phone's thumbs: Fire, the other weapon, and what is in reach (./touch).
@@ -1677,7 +1677,7 @@ export function startSea(host: SeaHost): Sea {
   const missileTag = actTag({ ui: 'sea-missile', how: 'e', act: buyMissile });
   layer.appendChild(missileTag);
   let clearSky = false;
-  let missileSaid = '', loadingWas = false;
+  let missileSaid = false;
   const stepMissile = (free: boolean): void => {
     // (What she would fire at is made ready while she lies at the helm: it stands before the missile leaves.)
     const lies = view.getEyeCamera();
@@ -1690,23 +1690,18 @@ export function startSea(host: SeaHost): Sea {
       }
     }
     const s = free && missileHere() ? (contentOf(empire, missileRules)?.state() ?? null) : null;
-    // Empty: another, for E (while nothing else in reach wants the E). Being made ready: how long yet.
-    const waits = s && !s.aboard ? s.wait : null, shown = !!s && !s.aboard && (waits !== null || touch || ringedNow() === null);
+    // Empty: another, for E (while nothing else in reach wants the E).
+    const shown = !!s && !s.aboard && (touch || ringedNow() === null);
     hide(missileTag, !shown);
     if (!s) return;
-    if (s.aboard && missileSaid !== 'aboard' && !touch) {
-      passing.say({ key: 'missile', text: missileLines.line(loadingWas ? 'missile.ready' : 'missile.aboard'), life: 4 });
-      missileSaid = 'aboard';
-    }
-    loadingWas = s.wait !== null;
-    if (loadingWas) missileSaid = 'loading';
+    if (s.aboard && !missileSaid && !touch) passing.say({ key: 'missile', text: missileLines.line('missile.aboard'), life: 4 });
+    missileSaid = s.aboard;
     if (!shown) return;
-    const said = waits !== null ? `${Math.ceil(waits)}` : `${s.canPay}`;
+    const said = `${s.canPay}`;
     if (missileTag.dataset.said !== said) {
       missileTag.dataset.said = said;
-      missileTag.classList.toggle('lc-missile-waits', waits !== null);
-      tagWords(missileTag, '', waits !== null ? missileLines.line('missile.wait', { n: Math.ceil(waits) }) : missileLines.line('missile.buy', { gold: num(MISSILE.price) }));
-      setHow(missileTag, 'e', waits !== null || s.canPay);
+      tagWords(missileTag, '', missileLines.line('missile.buy', { gold: num(MISSILE.price) }));
+      setHow(missileTag, 'e', s.canPay);
     }
     const [x, y] = seenOnScreen(view, [voyage.boat.x, SEA_Y + 2.7, voyage.boat.z]);
     // (Clear of the Dive tag, which stands over her too.)
@@ -2228,7 +2223,7 @@ export function startSea(host: SeaHost): Sea {
         const tube = on && missileHere() ? contentOf(empire, missileRules)?.state() ?? null : null;
         const armed = weapon === 'mortar' ? both : (g?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
         const loaded = weapon === 'mortar' ? (p ? (contentOf(empire, mortarRules)?.aim(p)?.loaded ?? 1) : 1) : a && kind ? 1 - a.loaded / Math.max(0.1, kind.handReload ?? kind.reload) : 1;
-        thumbs.step({ on, weapon: tube ? (tube.aboard || tube.wait !== null ? 'missile' : null) : armed ? weapon : both ? 'mortar' : null, loaded: tube ? (tube.aboard ? 1 : tube.load) : loaded, both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1, next: on && nextNow() !== null });
+        thumbs.step({ on, weapon: tube ? (tube.aboard ? 'missile' : null) : armed ? weapon : both ? 'mortar' : null, loaded: tube ? 1 : loaded, both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1, next: on && nextNow() !== null });
       }
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && !flownNow && voyage.helm && !touch ? helm.cursor() : null;
