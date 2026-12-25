@@ -161,6 +161,9 @@ export const PAY = {
     again: 40,
   },
 
+  /** (Neighbours 10) What she pays a town she fired on to be forgiven, by its water: about half a trip. */
+  sorry: [200, 700, 2200, 6000, 15000] as ByStage,
+
   /** The shipwrecked sailors at the harbour mouth, a minute into her first sail: gold, with the cannon they give her (Sea 46). */
   sailors: { gold: 100 },
 

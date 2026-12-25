@@ -84,6 +84,8 @@ interface State {
   lantern: (s: Attacker) => number;
   guests: GunGuest[];
   gunners: GunGuests;
+  /** Every ship drawn, a friendly town's too (the same list each frame). */
+  all: Attacker[];
   un: (() => void)[];
   m: Mat4;
 }
@@ -250,6 +252,15 @@ function open(st: State): void {
   );
 }
 
+/** Theirs, and the ship a town sent to help her. */
+function withAlly(st: State, a: Readonly<Attack> | null): readonly Attacker[] {
+  if (!a) return NONE;
+  if (!a.ally) return a.ships;
+  st.all.length = 0;
+  st.all.push(...a.ships, a.ally.ship);
+  return st.all;
+}
+
 export default defineSystem<State>({
   id: 'lights.fighting.town-attack',
   order: 26.5,
@@ -259,7 +270,7 @@ export default defineSystem<State>({
       stage: ctx.stage, api: null, ships, robbers: new RobberyDraw(ctx.stage, ships), fog: new Fogbank(ctx.stage), coming: new Coming(), harm: new Harm(ctx.stage), fx: new Fx(ctx.stage), n: 0,
       flying: new Map(), idle: [], idleFlames: [], fell: 0, id: null, drumIn: 0, fleeIn: 0, turned: false, after: Infinity, lantern: (s) => st.ships.lantern(s), guests: [],
       gunners: { ships: () => guestsOf(st), struck: (id) => st.api?.struck(id), hand: (cell) => st.api?.hand(cell) },
-      un: [], m: new Array<number>(16).fill(0),
+      all: [], un: [], m: new Array<number>(16).fill(0),
     };
     return st;
   },
@@ -282,8 +293,8 @@ export default defineSystem<State>({
     // (After it is over the last go down in sight, and the rest sail off into the haze.)
     st.after = a ? 0 : st.after + dt;
     const filmed = stagedAttack(st.stage) !== null, seen = st.coming.step(a, st.stage, dt, seaOf(st.stage)?.voyage?.solid ?? null);
-    tellLamps(st.stage, seen?.ships ?? NONE);
-    st.ships.step(seen ? seen.ships : api.last && st.after < AWAY ? api.last.ships : NONE, st.after, dt, signals);
+    tellLamps(st.stage, withAlly(st, seen));
+    st.ships.step(withAlly(st, seen ?? (st.after < AWAY ? api.last : null)), st.after, dt, signals);
     st.robbers.frame(filmed ? null : a ?? (st.after < AWAY ? api.last : null), st.after, dt, signals);
     const from = a || st.fog.up ? lookingFrom(st.stage) : null, at = api.town;
     // (A film that shows them to her far off brings the view to their dark, and away from it.)

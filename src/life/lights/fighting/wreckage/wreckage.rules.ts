@@ -19,6 +19,7 @@ import { boatOf } from '@/empire/lights/sea/boats';
 import { key } from '@/core/grid';
 import { foesOf, prizesOf, shipsSeen } from '@/empire/lights/fighting/foes';
 import type { Ctx } from '@/empire/lights/shared/context';
+import { raiderSunk } from '@/empire/lights/neighbours/memory';
 import { defineRules } from '@/empire/lights/shared/content';
 import { duelTold } from '../duel/duel.rules';
 import { gunsFound, gunsLostOf } from '../wonder-guns/wonder-guns.rules';
@@ -131,6 +132,7 @@ export default defineRules<WreckageBag, Wreckage>({
     };
     const leave = (x0: number, z0: number, from: WreckFrom, kind?: string, worth?: { gold: number; blocks: number }): Wreck => {
       const { x, z } = afloatNear(x0, z0);
+      if (from === 'foe') raiderSunk(ctx, x, z); // (Neighbours 10: a town it lay off is grateful)
       const w: Wreck = { id: bag.n++, x, z, at: s.played, from, ...(worth ?? worthOf(from, kind, stageOf(s, x, z))) };
       bag.afloat.push(w);
       if (bag.afloat.length > WRECK.most) bag.afloat.splice(0, bag.afloat.length - WRECK.most);

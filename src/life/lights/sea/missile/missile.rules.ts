@@ -11,6 +11,7 @@
 import { CELL_H } from '@/core/grid';
 import { atHelmOf, craftKey, enemy, foeById, foesOf, goneOf, hideShips, moveFoe, shipsSeen, strikeFoe, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
+import { wrongTown } from '@/empire/lights/neighbours/memory';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 
 export const MISSILE = {
@@ -157,8 +158,8 @@ export default defineRules<MissileBag, Missile>({
             }
           }
         }
-        // A town in it never forgives it (Neighbours 10 keeps the memory; its standing goes to the bottom now).
-        for (const t of ctx.townList) if (Math.hypot(t.x - p.x, t.z - p.z) < MISSILE.town) due.push({ at: s.played + 1, run: () => ctx.addStanding(t.id, -100) });
+        // A town in it is hostile from now on (Neighbours 10: it remembers).
+        for (const t of ctx.townList) if (Math.hypot(t.x - p.x, t.z - p.z) < MISSILE.town) due.push({ at: s.played + 1, run: () => void wrongTown(ctx, t.id, { x: p.x, z: p.z, grave: true }) });
         const me = her();
         for (const o of shipsSeen(ctx)) {
           if (o.helm || (me && o.craft.ship === Number(me.key) && o.craft.kind === 'submersible') || goneOf(ctx, o.craft as FoeCraft)) continue;
