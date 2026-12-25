@@ -14,7 +14,7 @@ function game(saved: Record<string, unknown> | null, finds: readonly Find[] = [F
   const e = createEmpire(3, saved, 0, [deck, gun, rescue]);
   e.setWater(() => true);
   e.setFinds(finds);
-  e.tick(100, 0.1);
+  for (let i = 1; i < 5; i++) e.tick(i * 1000, i);
   return { e, r: contentOf(e, rescue)!, g: contentOf(e, gun)!, d: contentOf(e, deck)!, save: () => JSON.parse(JSON.stringify(e.snapshot())) as Record<string, unknown> };
 }
 
