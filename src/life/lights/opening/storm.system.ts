@@ -78,7 +78,7 @@ const STEP_OUT = { long: 0.55, apart: 0.22, high: 0.32 } as const;
  */
 export const SLOW = { frame: 0.034, window: 1, share: 0.6, after: 0.4, rain: 0.55, pixels: 1.5 } as const;
 /** (Slice 09) How large the lantern in the sand is (1: as it hung at her masthead). */
-const STOOD = 1.25;
+const STOOD = 0.72;
 /** An instance's own fourth number that says it floats by its own reckoning (src/render/shaders/storm.ts, SEA_FLOAT). */
 const AFLOAT = 0.5;
 
@@ -118,6 +118,8 @@ interface State {
   chased: unknown;
   eyed: boolean;
   looks: EyePose | null;
+  /** ... and the moment of the clock it was that. */
+  lookedAt: number;
   /** The eye's shaders are ready (the film's clock waits for it under the night's veil). */
   ready: boolean;
   sea: SeaStorm;
@@ -205,6 +207,7 @@ function release(st: State): void {
   st.stood = null;
   st.beside = [];
   st.left = false;
+  st.lookedAt = -1;
   useWarmLight(1, null);
 }
 
@@ -428,7 +431,7 @@ function frame(st: State, dt: number, signals: Signals): void {
   // there they are the landing's, coming up the sand).
   // (Slice 09) They stay beside her on the sand, on the eye's side of her, their lantern standing by them still lit, until the film sends them up to the fire.
   const out = film.comes();
-  if (!st.stood && out[0] && st.looks && t >= OPENING.strike + ASHORE) {
+  if (!st.stood && out[0] && st.looks && st.lookedAt >= OPENING.strike + ASHORE) {
     const F = beach.fire, D = voyage.dir, unitTo = (x: number, z: number): [number, number] => [(x - W.x) / (Math.hypot(x - W.x, z - W.z) || 1), (z - W.z) / (Math.hypot(x - W.x, z - W.z) || 1)], e = unitTo(st.looks.eye[0], st.looks.eye[2]), f = unitTo(F.x, F.z);
     const spot = (toEye: number, toFire: number): { x: number; y: number; z: number } => {
       let x = W.x + e[0] * toEye + f[0] * toFire, z = W.z + e[1] * toEye + f[1] * toFire;
@@ -436,8 +439,8 @@ function frame(st: State, dt: number, signals: Signals): void {
       for (let i = 0; i < 12 && (x - voyage.landing.x) * D.x + (z - voyage.landing.z) * D.z < 1.1; i++) [x, z] = [x + D.x * 0.25, z + D.z * 0.25];
       return { x, y: groundAt(shape, x, z) + 0.02, z };
     };
-    st.beside = [spot(2.7, 2.5), spot(2.95, 3.2)].slice(0, out.length);
-    const l = spot(3.35, 2.45);
+    st.beside = [spot(2.7, 1.75), spot(2.9, 2.5)].slice(0, out.length);
+    const l = spot(3.2, 2.2);
     st.stood = [l.x, l.y - 0.02, l.z];
   }
   st.crew.forEach((c, i) => {
@@ -525,6 +528,7 @@ function frame(st: State, dt: number, signals: Signals): void {
   } else {
     view.setEyeCamera(eye);
     st.looks = eye;
+    st.lookedAt = t;
     st.eyed = true;
   }
 
@@ -567,7 +571,7 @@ export default defineSystem<State>({
   order: 42,
   create(ctx) {
     const m = (): number[] => new Array<number>(16).fill(0);
-    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, chase: null, chased: null, eyed: false, looks: null, ready: false, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, gaps: [], lastT: -1, cheap: false, levelWas: null, stood: null, beside: [], left: false, lowered: -1, m: m(), m2: m(), m3: m(), m4: m() };
+    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, chase: null, chased: null, eyed: false, looks: null, lookedAt: -1, ready: false, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, gaps: [], lastT: -1, cheap: false, levelWas: null, stood: null, beside: [], left: false, lowered: -1, m: m(), m2: m(), m3: m(), m4: m() };
     states.set(ctx.stage, st);
     return st;
   },
