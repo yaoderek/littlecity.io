@@ -42,3 +42,16 @@ reopen lighter and with the town whole.
 
 Do not lower memory by breaking saves. Saves are a hard constraint. No new test files unless a rule needs one.
 Send the director a commit after every two or three kept wins so each can go out; do not wait for the end.
+
+## Done: the opening film (page + graphics, MB; iPhone 14, `?empire=new&seed=7`)
+| what | before | after |
+|---|---|---|
+| Flat inputs read off a triangle's first corner in the film's own context: WebKit wrote a list of the lighthouse's 2.5 million corners again for each drawing | graphics 910 in the film | 490 |
+| The lighthouse keeps only what the film's eye can see, packed a drawing at a time | 37 MB on the card | 19; 15 on a phone |
+| The title on one sheet, a 1024 shadow at a phone's size, the tower and the shadow let go at the fall | graphics 484 in the storm | 452, 426 before the beach |
+| On a phone the beach comes in full only as wide as its picture (`EyePose.stream`'s lift) | page 1165 to 1200 at the landing | 890: no step |
+| The tile builder (src/render/tiles) lets go as it builds, and may ask again after 8 s, not 60: its first burst is under the loader, its second at the hand-over, so what that one dropped stayed | peak 1760 after the film, 1430 settled | 1090 to 1290, 885 to 960 |
+| Not kept: the same in the town worker | peak 1292 | 1217, within the noise of a run |
+
+All together: in the film 806 + 476 (the same game with no film settles at 850 to 870 + 430 to 460); the landing 808 + 501 to 527; the peak
+after it 1087 + 555; settled 883 + 495. The highest left is the start of the page, 1110 to 1250 with a film or without. Runs differ by some 50 to 100.
