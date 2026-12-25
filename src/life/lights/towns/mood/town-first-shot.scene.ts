@@ -7,7 +7,7 @@ import { offTown, stands } from './scenes';
 export default defineScene({
   id: 'town-first-shot',
   name: 'A shot at a town',
-  sees: 'By day at the helm off the first town’s pier, your bow to it, your gun ready, its people out on the pier. Fire at the town: they run, a bell rings, it says it will remember that, its flag goes grey and its name on the map says it is upset. Fire again: the flag goes red and it runs a cannon out on the pier and fires back.',
+  sees: 'By day at the helm off the first town’s pier, your bow to it, your gun ready, its people out on the pier. Fire at the town: they run, a bell rings, its flag goes red and it runs a cannon out on the shore and fires back, its name and bar at the top, a red circle where each shot will land. Destroy the cannon: the town is yours.',
   from: 'trader',
   make({ st, state, look }) {
     fitted(st);

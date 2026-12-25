@@ -48,7 +48,7 @@ export interface Neighbours {
   joinWhy(id: string): 'unknown' | 'joined' | 'unfriendly' | 'gold' | null;
   /** (10) A shot of hers came down at (x, z), on something that stands or not (./memory.ts). Answers the town it wronged, or null. */
   shotLanded(x: number, z: number, block?: boolean): string | null;
-  /** (10) How it stands between them: 'sore' fired on, 'hostile' again and again; null: nothing of the kind. */
+  /** (10) How it stands between them: 'hostile' fired on, 'sore' its ships beaten for it since; null: nothing of the kind. */
   grudge(id: string): 'sore' | 'hostile' | null;
   /** (10) What sorry costs now, or null: nothing to be sorry for. */
   sorryPrice(id: string): number | null;
@@ -63,7 +63,7 @@ export function neighboursOf(e: Empire): Neighbours {
   return e as unknown as Neighbours;
 }
 
-/** A town joins the empire (`askToJoin`, its gold paid). False: unknown or joined already. */
+/** A town joins the empire (`askToJoin`, its gold paid; or taken by force: its cannon lost). False: unknown or joined already. */
 export function joinTown(ctx: Ctx, id: string): boolean {
   if (!ctx.townList.some((t) => t.id === id) || ctx.townOf(id).joined) return false;
   ctx.townOf(id).joined = true;

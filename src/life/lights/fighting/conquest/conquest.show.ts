@@ -225,7 +225,7 @@ function clearWash(st: State): void {
   st.drew = false;
 }
 
-function say(stage: LifeStage, title: string): void {
+export function say(stage: LifeStage, title: string): void {
   const helm = (globalThis as { __lc?: { sea?: { helm?: { announce?(t: string): void } } } }).__lc?.sea?.helm;
   if (seaOf(stage)?.voyage.helm && helm?.announce) helm.announce(title);
   else sayAtSea({ ui: 'conquest', text: title, x: 0, y: 0, z: 0, life: 4 }, stage);

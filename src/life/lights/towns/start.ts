@@ -40,6 +40,8 @@ import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { seaOf } from '../sea/show';
 import { useTowns, type TownsShow } from './show';
 import { groundAt, noteSighted, pierOf, tickHail, useTownsAtSea, type TownPier } from './hail';
+import { contentOf } from '@/empire/lights/shared/content';
+import mood from './mood/mood.rules';
 import { forgetJoins, joined, tickJoin } from './join';
 import '../sea/sea.css';
 import { cellsOfKind, groundCells } from '@/world/standing';
@@ -179,7 +181,7 @@ export function startTowns(host: TownsHost): Towns {
     towns,
     banner: (id) => {
       const s = stateOf(id);
-      // (Neighbours 10) Fired on again and again: red.
+      // (Neighbours 10) Fired on: red.
       return s?.joined ? 'ally' : neighboursOf(empire).grudge(id) === 'hostile' ? 'hostile' : s?.met || neighboursOf(empire).grudge(id) ? BAND[s!.stance] : null;
     },
     colour: () => flagColour(host.world()),
@@ -224,7 +226,8 @@ export function startTowns(host: TownsHost): Towns {
   forgetJoins();
   const offJoined = empire.on('joined', (p) => {
     readIn = 0;
-    joined(p.town);
+    // (Taken by force: nobody cheers; ./mood says it.)
+    if (!contentOf(empire, mood)?.fell().includes(p.town)) joined(p.town);
   });
 
   // Her blocks for sale on deck when she comes in.

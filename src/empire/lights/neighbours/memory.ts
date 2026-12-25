@@ -4,8 +4,9 @@
 //   an act against it   a shot of hers that comes down on the town or beside it (`shotLanded`: every gun tells where its ball
 //                       fell, never where it was fired from); one meant for an enemy's ship near by is none. A shot at the
 //                       town's own ship is one too (`wrongTown`). The balls of one broadside are one act.
-//   the first           it says so there and then and turns wary. The second: hostile. It fires back while she goes on firing
-//                       (`firesAt`), and trades no more.
+//   at the first        (Derek, 2026-12-25: "should immediately turn aggro") it says so there and then and is hostile: it runs its
+//                       cannon out and fires back while she goes on firing (`firesAt`), and trades no more.
+//   its cannon lost     it is hers, taken by force as an enemy's place is (`fellTo`; src/life/lights/towns/mood/mood.rules.ts).
 //   revenge             MEMORY.revenge seconds of play later its own ships come for her home, in the place of the next raid
 //                       (`revengeDue`, asked by the raids' one clock: ../fighting/rules.ts). Beaten, it is over and the town is
 //                       wary still; got off with her gold, or not beaten, they come once more, and then never again.
@@ -54,8 +55,8 @@ const make = (ctx: Ctx, id: string): TownMemory => (townBag(ctx.s, id).mem ??= {
 
 /** It has been fired on, and she has not made it up. */
 export const isSore = (ctx: Pick<Ctx, 's'>, id: string): boolean => memoryOf(ctx, id)?.sore === true;
-/** Fired on twice or more: no trade, and it fires back. */
-export const isHostile = (ctx: Pick<Ctx, 's'>, id: string): boolean => (memoryOf(ctx, id)?.wrongs ?? 0) >= 2;
+/** Fired on, and its ships not yet beaten for it: no trade, and it fires back. */
+export const isHostile = (ctx: Pick<Ctx, 's'>, id: string): boolean => (memoryOf(ctx, id)?.wrongs ?? 0) >= 1;
 /** It is firing back now: hostile, and she has fired on it in the last MEMORY.fires seconds. */
 export const firesAt = (ctx: Pick<Ctx, 's'>, id: string): boolean => isHostile(ctx, id) && ctx.s.played - memoryOf(ctx, id)!.last <= MEMORY.fires;
 
@@ -68,7 +69,7 @@ export function wrongTown(ctx: Ctx, id: string, o: { x: number; z: number; ship?
   m.wrongs = o.grave ? Math.max(2, was + 1) : was + 1;
   [m.last, m.sore] = [now, true];
   if (m.thanks === 'owed') m.thanks = 'none';
-  // Wary at once, however fond of her it was; hostile, at the bottom.
+  // Wary at once, however fond of her it was; fired on again, at the bottom.
   const to = m.wrongs >= 2 ? 0 : MEMORY.wary;
   ctx.addStanding(id, Math.min(0, to - ctx.townOf(id).standing));
   if (m.due === null) {
@@ -82,7 +83,7 @@ export function wrongTown(ctx: Ctx, id: string, o: { x: number; z: number; ship?
   }
   // (It would have traded: it packs up.)
   const here = ctx.s.trader.here;
-  if (m.wrongs >= 2 && here?.town === id) {
+  if (here?.town === id) {
     [ctx.s.trader.here, ctx.s.trader.fish] = [null, null];
     ctx.emit('traderLeft', { town: id });
   }
@@ -142,6 +143,11 @@ export function saySorry(ctx: Ctx, id: string): boolean {
   tell(ctx, { what: 'sorry', town: id, x: t.x, z: t.z });
   ctx.emit('changed', null);
   return true;
+}
+
+/** Taken by force: nothing of it is held against her, and no ships come. */
+export function fellTo(ctx: Ctx, id: string): void {
+  Object.assign(make(ctx, id), { wrongs: 0, sore: false, due: null, came: 0, thanks: 'none', aid: 'none' });
 }
 
 // ── revenge ──

@@ -30,12 +30,10 @@ test('a save from before this order loads with every town as it stood', () => {
 });
 
 describe('a shot at a town', () => {
-  test('wary at the first, hostile at the second; kept in the save', () => {
+  test('hostile at the first; kept in the save', () => {
     const t = rig(), n = neighboursOf(t.e);
     expect(t.shot()).toBe('hale');
-    expect(n.grudge('hale')).toBe('sore');
     expect(t.e.towns()[0]!.stance).toBe('wary');
-    expect(t.shot()).toBe('hale');
     expect(n.grudge('hale')).toBe('hostile');
     const again = createEmpire(1, t.e.snapshot(), 0, []);
     again.setTowns([FAR]);

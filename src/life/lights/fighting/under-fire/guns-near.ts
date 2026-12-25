@@ -15,6 +15,7 @@ import wonderGuns, { isWonderGun, WGUN } from '../wonder-guns/wonder-guns.rules'
 import navy, { isNavy, NAVY, NAVY_PREFIX } from '../foes/grey-navy/grey-navy.rules';
 import redPairs, { PAIR_PREFIX, PAIRS } from '../foes/red-pair/red-pair.rules';
 import wonderFights from '../wonder-fights/wonder-fights.rules';
+import mood, { MOOD } from '@/life/lights/towns/mood/mood.rules';
 import ironFleet, { FLEET, IRON_PREFIX } from '../foes/iron-fleet/iron-fleet.rules';
 
 export const NEAR = {
@@ -88,6 +89,8 @@ export function gunsNear(e: GunSource, her: { x: number; z: number }): GunNear[]
       out.push({ id: IRON_PREFIX + sh.id, x: sh.x, y: SEA_Y + NEAR.overBrig, z: sh.z, sight: FLEET.sight });
     }
   }
+  // A town's cannon, run out as she fires on it.
+  for (const g of contentOf(e, mood)?.guns() ?? []) out.push({ id: g.id, x: g.x, y: CELL_H + MOOD.mouth + NEAR.overGun, z: g.z, sight: MOOD.reach });
   // (Fighting 25) What to shoot of a wonder fighting her: the Colossus's chains.
   for (const t of contentOf(e, wonderFights)?.targets ?? []) out.push({ ...t });
   return out;

@@ -8,6 +8,7 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
 rescue-talk | NEW: straight to their talk | The last part of the rescue.
 # The new economy
+town-first-shot | NEW: take Haverstock by force | Fire on the town: its cannon comes out and fights back. Destroy it and the town is yours.
 next-ship | NEW: the 100k gold block | It is in Blocks, once per game. Also here, what your next ship costs: sailing now earns far more than the town. The list tells you what the next ship still needs.
 resting | NEW: the town while you're away | It earns slowly when nobody is playing.
 # Around home
@@ -131,7 +132,6 @@ cold-north | The cold north | A region.
 hail | Talking to a town | The words are being rewritten.
 place-ruin | A ruin | Being remade: unique buildings that rebuild in seconds.
 # Towns that remember
-town-first-shot | NEW: fire on a town | Its people run and its flag goes grey. Fire again: the flag goes red and it fires back.
 town-sorry | NEW: say sorry | Press E, pay 200 gold, and it forgives you.
 town-thanks | NEW: a town you helped thanks you | They're pleased, and they say so.
 town-ally | NEW: a friendly town helps you | It sends a ship when raiders come.

@@ -36,7 +36,7 @@ export const MEMORY = {
   one: 2.5,
   wary: 12,
   made: 30,
-  fires: 30,
+  fires: 60,
   revenge: [600, 1500],
   apart: 600,
   near: 45,
