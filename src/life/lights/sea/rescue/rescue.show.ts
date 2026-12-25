@@ -28,9 +28,10 @@ import { Fx, GUNNERS, splashAt, splintersAt } from '../acts/gun.show';
 import { hullOf } from '../boat.system';
 import { lanternMesh, RIG, sailMesh, yardMesh } from '../meshes';
 import { Cast } from '../met/kit/cast';
-import { seaOf, type SeaShow } from '../show';
+import { sayAtSea, seaOf, type SeaShow } from '../show';
 import { GREAT_OFF, layRescue, type Lay, type P } from './lay';
 import { barrelMesh, boulderMesh, glowMesh, greatHazeMesh, haloMesh, poolMesh, roadMesh, starMesh } from './meshes';
+import lines from './rescue.lines';
 import rescue, { type Barrel, type Rescue } from './rescue.rules';
 import { HAUL, HOP, talkOf, type Talk } from './talk';
 
@@ -184,7 +185,10 @@ export default defineSystem<State>({
       show.look?.(l.high.x, l.high.z, SEEN);
       show.look?.((l.high.x + b.x) / 2, (l.high.z + b.z) / 2, SEEN);
     }
-    if (r.ashore() > 0) st.ashore = 0;
+    if (r.ashore() > 0) {
+      st.ashore = 0;
+      sayAtSea({ ui: 'rescue-ashore', text: lines.line('rescue.ashore'), x: 0, y: 0, z: 0, life: 5 }, st.stage);
+    }
     people(st, show, r, t, dt);
 
     // ── the sail on the fallen yard, flapping ──

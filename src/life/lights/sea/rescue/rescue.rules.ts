@@ -10,7 +10,8 @@
 //   off       none here: an older world, or one whose boat was mended before they were thought of
 //
 // Its bag (`state.content.rescue`): `state`; `owed`: they are aboard and their cannon and gold are on the way over (the page
-// closed on that moment: hers as it opens).
+// closed on that moment: hers as it opens); `beds`: how many of them still wait for a bed at home (a town holds no more people
+// than its houses do).
 
 import { hideShips } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -66,12 +67,13 @@ export interface Rescue {
 
 const STATES: readonly RescueState[] = ['new', 'waiting', 'aboard', 'home', 'off'];
 
-export default defineRules<{ state: RescueState; owed?: boolean }, Rescue>({
+export default defineRules<{ state: RescueState; owed?: boolean; beds?: number }, Rescue>({
   name: 'rescue',
   read(saved) {
     const s = saved && typeof saved === 'object' ? (saved as { state?: unknown }).state : undefined;
     const owed = !!s && (saved as { owed?: unknown }).owed === true;
-    return { state: STATES.includes(s as RescueState) ? (s as RescueState) : 'new', ...(owed ? { owed } : {}) };
+    const beds = Math.max(0, Math.min(RESCUE.people, Math.floor(Number((saved as { beds?: unknown } | null | undefined)?.beds) || 0)));
+    return { state: STATES.includes(s as RescueState) ? (s as RescueState) : 'new', ...(owed ? { owed } : {}), ...(beds ? { beds } : {}) };
   },
   install({ ctx, bag }) {
     const s = ctx.s;
@@ -93,6 +95,16 @@ export default defineRules<{ state: RescueState; owed?: boolean }, Rescue>({
       ctx.emit('changed', null);
     };
     let barrels: Barrel[] = [];
+    /** Those of them without a bed take the ones that are free. */
+    const bed = (): void => {
+      const n = Math.min(bag.beds ?? 0, ctx.homesAll - s.people);
+      if (n <= 0) return;
+      s.people += n;
+      if (n === bag.beds) delete bag.beds;
+      else bag.beds! -= n;
+      ctx.restaff();
+      ctx.emit('changed', null);
+    };
     /** The world is known: whether they are in it, and her cannon with them. */
     const settle = (): void => {
       if (bag.state !== 'new' || ctx.findsById.size === 0) return;
@@ -114,8 +126,8 @@ export default defineRules<{ state: RescueState; owed?: boolean }, Rescue>({
         if (bag.state !== 'aboard' || !h.docked) return;
         bag.state = 'home';
         landed = RESCUE.people;
-        s.people += RESCUE.people;
-        ctx.restaff();
+        bag.beds = RESCUE.people;
+        bed();
         ctx.emit('changed', null);
       },
     });
@@ -132,6 +144,7 @@ export default defineRules<{ state: RescueState; owed?: boolean }, Rescue>({
       tick() {
         if (bag.state === 'new') settle();
         if (bag.owed && !coming) give();
+        if (bag.beds) bed();
         return false;
       },
       api: {
