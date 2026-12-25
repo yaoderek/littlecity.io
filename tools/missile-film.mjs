@@ -107,7 +107,9 @@ try {
       const last = runs.at(-1);
       if (idle) return void (last && (last.open = dt < 2 && last.open));
       if (last?.open && last.top === top(id)) last.ms += dt;
-      else runs.push({ top: top(id), ms: dt, by: new Map(), open: true });
+      else runs.push({ top: top(id), ms: dt, by: new Map(), self: new Map(), open: true });
+      const me = node.get(id).callFrame, own = `${me.functionName || '?'} ${me.url.split('/').pop().split('?')[0]}:${me.lineNumber + 1}`;
+      runs.at(-1).self.set(own, (runs.at(-1).self.get(own) ?? 0) + dt);
       const seen = new Set();
       for (let q = id; q !== undefined; q = up.get(q)) {
         const f = node.get(q).callFrame, k = `${f.functionName || '?'} ${f.url.split('/').pop().split('?')[0]}:${f.lineNumber + 1}`;
@@ -115,7 +117,7 @@ try {
         seen.add(k);
       }
     });
-    for (const q of runs.sort((a, b) => b.ms - a.ms).slice(0, 4)) console.log(`${q.ms.toFixed(0)} ms:\n${[...q.by].sort((a, b) => b[1] - a[1]).slice(0, 26).map(([k, v]) => `   ${v.toFixed(0)} ${k}`).join('\n')}`);
+    for (const q of runs.sort((a, b) => b.ms - a.ms).slice(0, 4)) console.log(`${q.ms.toFixed(0)} ms:\n${[...q.by].sort((a, b) => b[1] - a[1]).slice(0, 26).map(([k, v]) => `   ${v.toFixed(0)} ${k}`).join('\n')}\n  self: ${[...q.self].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${v.toFixed(0)} ${k}`).join(', ')}`);
   }
   r.out.forEach((b, i) => fs.writeFileSync(path.join(OUT, `f${String(i).padStart(2, '0')}.jpg`), Buffer.from(b, 'base64')));
   r.log.forEach((l, i) => console.log(String(i).padStart(2, '0'), l));
