@@ -11,7 +11,7 @@ export default defineScene({
   make(kit) {
     const { st } = kit;
     if (!layBoatyard(st, st.fire.x, st.fire.z, 5)) return kit.look;
-    const r = patrolScene(kit, ['frigate']);
+    const r = patrolScene(kit, []);
     const [boat] = writtenBoats(st, ['submersible']);
     if (!r || boat === undefined) return kit.look;
     st.grant({ gold: 20000 });

@@ -128,6 +128,8 @@ export interface RoughSea {
   roughAt(x: number, z: number): number;
   /** The storm now, or null. */
   readonly storm: Readonly<StormNow> | null;
+  /** (Slice 08) Its film has shown it so many seconds on since it began to gather: it is that far on. Its first strike is still STORM.first seconds off. */
+  shownTo(t: number): void;
   /** 0 outside the storm to 1 inside it (its edge soft), times how far it has come. */
   stormAt(x: number, z: number): number;
   /** Strikes told in the last few seconds (a tell, and its bolt once fallen). */
@@ -356,6 +358,14 @@ export default defineRules<Bag, RoughSea>({
         patches,
         roughAt,
         stormAt,
+        shownTo(t) {
+          if (!storm || storm.phase !== 'gathering' || t <= storm.t) return;
+          if (t < STORM.gather) [storm.t, storm.k] = [t, smooth(t / STORM.gather)];
+          else {
+            [storm.phase, storm.t, storm.k] = ['raging', t - STORM.gather, 1];
+            nextStrike = s.played + STORM.first;
+          }
+        },
         get storm() {
           return storm;
         },

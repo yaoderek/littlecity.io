@@ -3,6 +3,7 @@
 
 import type { EyePose } from '@/render/api';
 import { clamp, hash, smooth } from '../../films/ink/maths';
+import { FILM } from './beats';
 import { writeTitle } from './title';
 
 /** Seconds of the film: the title is written from… to…; all of it is gone by. */
@@ -28,7 +29,8 @@ export class Morning {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     if (t < 28 || t >= TITLE.gone || !eye) return;
-    this.yaw ??= eye.yaw;
+    // (The tower keeps the place the still view gives it once the eye comes down: not the first eye seen, which may not have come to the beach yet.)
+    if (this.yaw === null || t <= FILM.down) this.yaw = eye.yaw;
     const f = h / 2 / Math.tan((eye.fov * DEG) / 2), flat = h / 2 + Math.tan(eye.pitch * DEG) * f, left = 1 - smooth(TITLE.go, TITLE.gone, t);
     // The tower, ten degrees high, its foot lost in the morning's mist.
     const off = ((this.yaw + (w < h ? -8 : -24) - eye.yaw) * DEG), x = w / 2 - Math.tan(off) * f, tall = Math.tan(11 * DEG) * f;

@@ -1,4 +1,4 @@
-// The Big One (Fighting, design 11.5, moved here by order 08a): 1000 gold. Its fall and wave are the raid's as before
+// The Big One (Fighting, design 11.5, moved here by order 08a): 4000 gold. Its fall and wave are the raid's as before
 // (src/life/lights/raid/).
 import { POWER } from '@/empire/lights/tuning';
 import { definePower, UNTOUCHED } from '../define';

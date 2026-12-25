@@ -1,4 +1,4 @@
-// The first storm come out of (Slice 06): a short breath. Owner: Slice.
+// The first storm come out of (Slice 06, 08): a short breath, in one move. What stands behind her is the storm she was in. Owner: Slice.
 //
 //   0 to 2.5 s    from ahead of her, back past her: the rain stands behind her over the sea, a far bolt in it
 //   2.5 to 5.2 s  from astern, past her crew: the light coming back over open water, and they wave it goodbye
@@ -28,6 +28,7 @@ function shots(k: FilmKit): readonly Shot[] {
     },
     {
       till: CUT.end,
+      into: 1.6,
       move: 'rest',
       from: { eye: [-2.2 * z, up + 2.0 * z, -half - 3.4 * z], at: [0.5 * z, up + 0.9 * z, 6 * z], fov: 44 },
       to: { eye: [-2.5 * z, up + 2.9 * z, -half - 4.3 * z], at: [0.6 * z, up + 0.9 * z, 6 * z], fov: 44 },
@@ -55,11 +56,11 @@ export default defineFilm({
     const from = inside, off = Math.hypot(b.x - from.x, b.z - from.z);
     inside = null;
     // (Blown out over her head, or in a fight: no film, and it is still to come.)
-    if (!calm(k) || off < STORM.r * 0.6) return null;
+    if (!s || !calm(k) || off < STORM.r * 0.6) return null;
     return { x: b.x, z: b.z, heading: headingOf(b.x - from.x, b.z - from.z) };
   },
   shots,
-  open(k, f) {
+  open(k, f, again) {
     const { stage, voyage } = k, her = herShape(stage, voyage), crew = new Crew(stage, her.crew);
     const at = (a: number, h: number): { x: number; z: number } => {
       const [x, , z] = pointOf(f, [a, 0, h]);
@@ -67,11 +68,11 @@ export default defineFilm({
     };
     // (Its near rim is just astern of her, its wind across the picture.)
     const mid = at(-4, -STORM.r - 9), a0 = at(0, 0), a1 = at(1, 0.4), far = at(-9, -26);
-    const storm = new FilmStorm(stage, mid, { dirX: a1.x - a0.x, dirZ: a1.z - a0.z }, STORM.gather + 8, [{ at: 0.9, ...far, far: true }]);
+    const storm = !again ? null : new FilmStorm(stage, mid, { dirX: a1.x - a0.x, dirZ: a1.z - a0.z }, STORM.gather + 8, [{ at: 0.9, ...far, far: true }]);
     let told = false;
     return {
       step(t, dt) {
-        storm.step(t, dt);
+        storm?.step(t, dt);
         if (!told && t > CUT.ahead) {
           told = true;
           momentOf(stage, 'won');
@@ -80,9 +81,11 @@ export default defineFilm({
         crew.step(herFrame(stage, voyage), t < CUT.ahead ? SPENT : GLAD, to.x, to.z, dt);
       },
       // The light comes back.
-      shade: (t) => out(0.72 * (1 - clamp01((t - 0.9) / 3)), storm.flash()),
+      shade: (t) => out(0.3 * clamp01((t + 1) / 1) * (1 - clamp01((t - 0.9) / 3)), storm?.flash() ?? 0),
+      leave: () => crew.leave(),
+      after: () => !crew.gone,
       close() {
-        storm.close();
+        storm?.close();
         crew.release();
       },
     };

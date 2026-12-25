@@ -60,6 +60,9 @@ export const underMesh = (): MeshData =>
     wash(wet('#f0c35c', 0.08), round(0, TOWER_Z + 0.08, 0.215, 18));
     wash(wet('#a8623f', 0.12), round(0, TOWER_Z + 0.08, 0.16, 18));
     wash(wet('#f0c35c', 0.08), box(0, TOWER_Z + 0.08, 0.14, 0.022), box(0, TOWER_Z + 0.08, 0.022, 0.14));
+    // The missile's hatch behind it.
+    wash(wet('#d8503f', 0.16), round(0, -0.74, 0.27, 18));
+    wash(wet('#f0c35c', 0.08), round(0, -0.74, 0.21, 18));
     return b.build();
   });
 

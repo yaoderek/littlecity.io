@@ -280,6 +280,12 @@ uniform vec3 uFlashC;
 uniform float uSeaLine;               // below this rise it is all the far sea's colour
 uniform vec3 uFarSea;
 float lumps(vec2 p){ return no3(vec3(p, 0.37)).b * 0.6 + no3(vec3(p * 2.1, 0.61)).b * 0.28 + no3(vec3(p * 4.7, 0.13)).a * 0.12; }
+/** The storm's cloud, wound about its eye: th the angle, r how far out. */
+float turning(float th, float r) {
+  vec2 p = vec2(th * 1.1 + 2.6 * log(r + 0.12) - uTwo * 0.22, log(r + 0.1) * 1.9);
+  p += (no3(vec3(p * 0.16, 0.8)).rg - 0.5) * 1.1;
+  return lumps(vec2(p.x * 0.16, p.y * 0.42)) * 0.75 + no3(vec3(p.x * 0.12, p.y * 0.9, 0.44)).g * 0.35;
+}
 void main(){
   vec3 d = normalize(uFwd + uRight * vUv.x + uUp * vUv.y);
   float az = atan(d.x, -d.z), y = d.y;
@@ -335,9 +341,10 @@ void main(){
   // The storm: cloud turning about an eye in strokes as broad as hills, lit from within.
   if (uStorm.x > 0.0) {
     vec2 o = vec2(sin(az - uStorm.y) * 1.2, y - uStorm.z); float r = length(o * vec2(1.0, 1.7)), th = atan(o.y * 1.7, o.x);
-    vec2 p = vec2(th * 1.1 + 2.6 * log(r + 0.12) - uTwo * 0.22, log(r + 0.1) * 1.9);
-    p += (no3(vec3(p * 0.16, 0.8)).rg - 0.5) * 1.1;
-    float f = lumps(vec2(p.x * 0.16, p.y * 0.42)) * 0.75 + no3(vec3(p.x * 0.12, p.y * 0.9, 0.44)).g * 0.35;
+    float f = turning(th, r);
+    // (The angle leaps a whole turn on one side of the eye: over its last stretch the cloud goes over into what stands past the leap.)
+    float s = smoothstep(2.2, 3.1, th);
+    if (s > 0.0) f = mix(f, turning(th - 6.2831853, r), s);
     vec3 k = mix(uStormC[0], uStormC[1], cut(f - 0.44, 0.012));
     k = mix(k, uStormC[2], cut(f - 0.6, 0.012));
     float fl = uStorm.w * smoothstep(1.5, 0.1, r);
