@@ -24,7 +24,7 @@ async function hunt(page, most, name) {
     if (on) held.add(key);
     else held.delete(key);
   };
-  let shots = 0, last = null;
+  let shots = 0, last;
   for (;;) {
     const t = (Date.now() - t0) / 1000;
     last = await page.evaluate(async () => {

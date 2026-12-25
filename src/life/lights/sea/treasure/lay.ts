@@ -192,5 +192,5 @@ function layByTown(w: LayWorld, t: P): P | null {
 export function layLead(w: LayWorld, m: MapDef): P | null {
   if (!m.lies) return null;
   const at = m.lies.at;
-  return (at === 'town' ? w.town && layByTown(w, w.town) : layWater(w, at)) || (layRound(w, m, ...LAY.ring)?.lie ?? null);
+  return (at === 'town' ? w.town && layByTown(w, w.town) : (layWater(w, at, LAY.round, 4) ?? layWater(w, at))) || (layRound(w, m, ...LAY.ring)?.lie ?? null);
 }
