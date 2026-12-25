@@ -12,7 +12,7 @@
 import { above, neighbor, NO_CELL, opposite, type CellKey } from '@/core/grid';
 import { isLifted, ruinUninhabitable } from '@/world/damage';
 import { ruinedCells } from '@/world/standing';
-import { footingCounts } from '@/world/stands';
+import { floorGone, footingCounts } from '@/world/stands';
 import type { World } from '@/core/world';
 import { hashDressing, hashItem, hashShape, hashStructure } from './engine/hash';
 import { createFacts, type FactsBase } from './facts/api';
@@ -64,7 +64,8 @@ export function withoutRuinedDressing(shape: ShapePlan, dressing: DressingPlan):
   const inRuin = (cell: CellKey | undefined): boolean => {
     if (cell === undefined) return false;
     const s = shape.structureAt.get(cell);
-    return s !== undefined && ruined.has(s);
+    // (Fighting 38: or it stood on a floor whose deck was lifted out.)
+    return (s !== undefined && ruined.has(s)) || floorGone(shape.world, cell);
   };
   const sockets = new Map<string, Socket>();
   for (const s of shape.sockets) sockets.set(s.id, s);

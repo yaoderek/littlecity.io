@@ -83,6 +83,24 @@ function dropCardZeros(gl: WebGL2RenderingContext, g: THREE.BufferGeometry, zero
   if (zero !== z.now) gl.deleteBuffer(zero.buffer);
 }
 
+/**
+ * (Fighting 38) Some of an array to the buffer bound to COPY_WRITE, `room` bytes long. On a Mac a write into a buffer the
+ * card still draws from has the whole of it copied first: a town in ruins sent 2 MB a second in 60 pieces a frame into
+ * buffers of 100 MB and more, and a frame took 150 ms and up. So what is small goes to a great buffer by a small one,
+ * and is copied in by the card, in its turn.
+ */
+function put(gl: WebGL2RenderingContext, room: number, at: number, array: ArrayBufferView & { BYTES_PER_ELEMENT: number }, from: number, n: number): void {
+  const bytes = n * array.BYTES_PER_ELEMENT;
+  if (room < GREAT || bytes > room / 4) return gl.bufferSubData(gl.COPY_WRITE_BUFFER, at, array, from, n);
+  let b = steps.get(gl);
+  if (!b) steps.set(gl, (b = gl.createBuffer()!));
+  gl.bindBuffer(gl.COPY_READ_BUFFER, b);
+  gl.bufferData(gl.COPY_READ_BUFFER, array, gl.STREAM_DRAW, from, n);
+  gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, at, bytes);
+}
+const GREAT = 4e6;
+const steps = new WeakMap<WebGL2RenderingContext, WebGLBuffer>();
+
 /** (Platform 33) The context's way to draw many runs in one call, or null where it has none. */
 const multiDraws = new WeakMap<WebGL2RenderingContext, WEBGL_multi_draw | null>();
 function multiDraw(gl: WebGL2RenderingContext): WEBGL_multi_draw | null {
@@ -363,6 +381,7 @@ export class PoolMesh {
     this.cardZero = null;
     if (this.gl) {
       cardZeros.delete(this.gl);
+      steps.delete(this.gl);
       multiDraws.delete(this.gl); // (an extension asked for before the loss draws nothing after it)
     }
     this.generation = -1;
@@ -434,6 +453,7 @@ export class PoolMesh {
       this.geometry.setAttribute('slot', onGeometry(new THREE.GLBufferAttribute(this.cardSlot, LAYOUT.slot.type, 1, LAYOUT.slot.bytes, pool.capacity, false)));
       changed = true;
     }
+    gl.bindBuffer(gl.COPY_READ_BUFFER, null);
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
     return changed;
   }
@@ -485,7 +505,7 @@ export class PoolMesh {
       for (const [start, end] of pool.gone) {
         if (zeros.length < (end - start) * 3) zeros = new Float32Array((end - start) * 3);
         gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.cardBufs[0]!);
-        gl.bufferSubData(gl.COPY_WRITE_BUFFER, start * LAYOUT.position.bytes, zeros, 0, (end - start) * 3);
+        put(gl, pool.capacity * LAYOUT.position.bytes, start * LAYOUT.position.bytes, zeros, 0, (end - start) * 3);
       }
       if (this.cardZero && slotted) {
         // Something took a slot: the pool's own slots from now on.
@@ -500,7 +520,7 @@ export class PoolMesh {
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.cardSlot);
       const fill = (e: PoolEntry): void => {
         if (side.byteLength < e.count * 2) side = new ArrayBuffer(e.count * 2);
-        if (e.count > 0) gl.bufferSubData(gl.COPY_WRITE_BUFFER, e.offset * 2, new Uint16Array(side, 0, e.count).fill(e.slot), 0, e.count);
+        if (e.count > 0) put(gl, pool.capacity * 2, e.offset * 2, new Uint16Array(side, 0, e.count).fill(e.slot), 0, e.count);
       };
       if (slotsWhole) {
         const all = new Uint16Array(pool.count);
@@ -537,7 +557,7 @@ export class PoolMesh {
           for (let k = i, at = 0; k < to; at += list[k++]![0].count) from.set(list[k]![1][name], at * l.size);
         }
         gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.cardBufs[a]!);
-        gl.bufferSubData(gl.COPY_WRITE_BUFFER, (first.offset + at0) * l.bytes, from, at0 * l.size, n * l.size);
+        put(gl, pool.capacity * l.bytes, (first.offset + at0) * l.bytes, from, at0 * l.size, n * l.size);
       }
       if (to > i + 1) for (let k = i; k < to; k++) pool.sent(list[k]![0]);
       else pool.sent(first, at0 + n);
@@ -562,11 +582,11 @@ export class PoolMesh {
   }
 
   /** The spans of an array to the buffer bound to COPY_WRITE (`size` values, `bytes` bytes a vertex). */
-  private send(gl: WebGL2RenderingContext, array: ArrayBufferView, size: number, bytes: number, spans: readonly Span[]): void {
+  private send(gl: WebGL2RenderingContext, array: Packed[keyof Packed], size: number, bytes: number, spans: readonly Span[]): void {
     for (let i = 0; i < spans.length; i++) {
       const start = spans[i]![0], end = Math.min(spans[i]![1], this.pool.capacity);
       // (A length of 0 would send the rest of the array.)
-      if (end > start) gl.bufferSubData(gl.COPY_WRITE_BUFFER, start * bytes, array, start * size, (end - start) * size);
+      if (end > start) put(gl, this.pool.capacity * bytes, start * bytes, array, start * size, (end - start) * size);
     }
   }
 

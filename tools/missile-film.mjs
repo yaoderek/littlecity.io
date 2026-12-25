@@ -81,9 +81,52 @@ try {
     p0 = await page.evaluate(() => performance.now());
     await cdp.send('Profiler.start');
   }
-  const shot = page.evaluate(async ({ plan, every, launch, from, small, second }) => {
-    const { blowAt } = second ? await import('/src/life/lights/lighthouses/fall/falls.ts') : {};
+  // --probe 'js of lc': asked nine seconds after the blast. --draws: what goes to the card, each half second.
+  const shot = page.evaluate(async ({ plan, every, launch, from, small, second, probe, draws, staged }) => {
+    let probed = null;
+        const { blowAt } = second ? await import('/src/life/lights/lighthouses/fall/falls.ts') : {};
     let hitAt = 0;
+    // (What goes to the card: writes, their bytes, and the size of what they are written into, each half second.)
+    const bins = new Map(), sizes = new WeakMap(), bound = new Map();
+    let bin = null;
+    if (draws) {
+      const gl = window.__lc.view.canvas.getContext('webgl2'), wrap = (n, f) => {
+        const had = gl[n].bind(gl);
+        gl[n] = (...a) => (f(a), had(...a));
+      };
+      wrap('bindBuffer', ([t, b]) => bound.set(t, b));
+      wrap('bufferData', ([t, d]) => {
+        const n = typeof d === 'number' ? d : d.byteLength;
+        sizes.set(bound.get(t) ?? gl, n);
+        if (bin) [bin.made, bin.madeMB] = [bin.made + 1, bin.madeMB + n / 1e6];
+      });
+      wrap('bufferSubData', ([t, , d, , len]) => {
+        if (!bin) return;
+        const size = sizes.get(bound.get(t)) ?? 0;
+        bin.writes++;
+        bin.MB += ((len || d.length) * d.BYTES_PER_ELEMENT) / 1e6;
+        bin.intoMB += size / 1e6;
+        if (size > 2e7) bin.big++;
+      });
+      for (const n of ['texSubImage2D', 'texImage2D']) wrap(n, () => bin && bin.tex++);
+      for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'multiDrawArraysWEBGL']) if (gl[n]) wrap(n, () => bin && bin.draws++);
+    }
+    // (--staged: an experiment: writes into great buffers go through a small one.)
+    if (staged) {
+      const gl = window.__lc.view.canvas.getContext('webgl2'), had = gl.bufferSubData.bind(gl), small = gl.createBuffer(), size = new WeakMap(), at = new Map(), bind = gl.bindBuffer.bind(gl), data = gl.bufferData.bind(gl);
+      gl.bindBuffer = (t, b) => (at.set(t, b), bind(t, b));
+      gl.bufferData = (t, d, ...a) => (at.get(t) && size.set(at.get(t), typeof d === 'number' ? d : d.byteLength), data(t, d, ...a));
+      gl.bufferSubData = (t, off, d, from = 0, len = 0) => {
+        const n = (len || d.length - from) * d.BYTES_PER_ELEMENT;
+        // (What was made before the patch is not known: asked once.)
+        const b = at.get(t);
+        if (b && !size.has(b)) size.set(b, gl.getBufferParameter(t, gl.BUFFER_SIZE));
+        if (!b || size.get(b) < 4e6 || n > size.get(b) / 4) return had(t, off, d, from, len);
+        bind(gl.COPY_READ_BUFFER, small);
+        data(gl.COPY_READ_BUFFER, d, gl.STREAM_DRAW, from, len || d.length - from);
+        gl.copyBufferSubData(gl.COPY_READ_BUFFER, t, 0, off, n);
+      };
+    }
     const lc = window.__lc, canvas = lc.view.canvas, pics = [], gaps = [], log = [];
     if (launch) {
       const layer = document.querySelector('[data-ui="job-layer"]'), at = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 700, clientY: 400 };
@@ -101,6 +144,15 @@ try {
         if (!begun) return now - asked > 9000 ? done() : requestAnimationFrame(step);
         if (now - begun > 34000) return done();
         gaps.push([o?.phase ?? 'home', gap, (now - begun) / 1000, now]);
+        if (probe && hitAt && o?.at && !probed && now - hitAt > 9000) probed = new Function('lc', `return (${probe})`)(lc);
+        if (draws) {
+          const k = Math.floor((now - begun) / 500);
+          if (!bins.has(k)) bins.set(k, (bin = { s: k / 2, frames: 0, late: 0, worst: 0, writes: 0, MB: 0, big: 0, intoMB: 0, made: 0, madeMB: 0, tex: 0, draws: 0, tri: 0 }));
+          bin.frames++;
+          bin.late += Math.max(0, gap - 17);
+          bin.worst = Math.max(bin.worst, gap);
+          bin.tri = Math.max(bin.tri, lc.view.stats().triangles / 1000);
+        }
         if (o?.phase === 'flight') {
           const f = o.f;
           way ??= { x: o.from.x, z: o.from.z, h: (f.heading * Math.PI) / 180 };
@@ -137,12 +189,19 @@ try {
       for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode(...u.subarray(k, k + 8192));
       out.push(window.btoa(s));
     }
-    return { out, gaps, log, sum, sunk: null };
-  }, { plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
+    return { out, gaps, log, sum, probed, bins: [...bins.values()] };
+  }, { probe: flags.probe ? String(flags.probe) : '', draws: !!flags.draws, staged: !!flags.staged, plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
   // The page in flight, words and all.
   await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'flight' && window.__lc.sea.debug().flown.t > 1.3, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'page.png') })).catch((e) => console.log('no flight', String(e).slice(0, 200)));
   // What is on the page over the picture, as it counts what the blast did.
   await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'blast' && window.__lc.sea.debug().flown.t > 2, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'count.png') })).catch((e) => console.log('no blast', String(e).slice(0, 200)));
+  // --trace: four seconds of the browser's own trace (every process), --trace-at seconds after the count's picture.
+  if (flags.trace) {
+    await new Promise((res) => setTimeout(res, Number(flags['trace-at'] ?? 4) * 1000));
+    await browser.startTracing(page, { path: path.join(OUT, 'trace.json'), categories: ['toplevel', 'gpu', 'viz', 'cc', 'blink.user_timing', 'devtools.timeline', 'v8', 'disabled-by-default-gpu.service', 'disabled-by-default-v8.gc'] });
+    await new Promise((res) => setTimeout(res, 4000));
+    await browser.stopTracing();
+  }
   const r = await shot;
   if (cdp) {
     const { profile } = await cdp.send('Profiler.stop');
@@ -188,6 +247,8 @@ try {
     if (g.length) console.log(ph, 'frames', g.length, 'median', g[g.length >> 1].toFixed(1), 'p95', g[Math.floor(g.length * 0.95)].toFixed(1), 'worst', g.slice(-4).map((x) => x.toFixed(0)).join(' '), 'over 34 ms', g.filter((x) => x > 34).length);
   }
   console.log('long', r.gaps.filter((g) => g[1] > 34).map((g) => `${g[0]} ${g[2].toFixed(2)}: ${g[1].toFixed(0)}`).join(', '));
+  if (flags.probe) console.log('probe', JSON.stringify(r.probed));
+  if (flags.draws) console.table(r.bins.map((q) => Object.fromEntries(Object.entries(q).map(([k, v]) => [k, +v.toFixed(1)]))));
   console.log(JSON.stringify(r.sum), 'errors', errors.slice(0, 5));
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(OUT, 'f%03d.jpg'), '-vf', `scale=480:-1,tile=8x${Math.ceil(r.out.length / 8)}`, '-frames:v', '1', path.join(OUT, 'strip.jpg')]);
 } finally {
