@@ -93,7 +93,6 @@ const worn = (c: string, k: number, to = '#a69c8e'): string => {
 /** What lies under the paint. */
 const BARE = '#8d8478';
 const CRACK = '#3b3533';
-const NAVY = '#46495c';
 
 interface Paint {
   color: string;

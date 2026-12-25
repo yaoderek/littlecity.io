@@ -34,6 +34,8 @@ export const anySolid = (): boolean => solids.size > 0;
 export interface Face {
   nx: number;
   nz: number;
+  /** How far round it bends: the thing's radius there (columns). */
+  r?: number;
 }
 
 /** The face of the drawn thing a point (world units) is inside, or null: inside none. */
@@ -45,7 +47,7 @@ export function inSolid(x: number, y: number, z: number): Face | null {
       const [r1, h1] = s.outline[i]!;
       if (h > h1) continue;
       const [r0, h0] = s.outline[i - 1]!;
-      if (d <= (h1 > h0 ? r0 + ((r1 - r0) * (h - h0)) / (h1 - h0) : Math.max(r0, r1))) return d > 1e-6 ? { nx: (x - s.x) / d, nz: (z - s.z) / d } : { nx: 1, nz: 0 };
+      if (d <= (h1 > h0 ? r0 + ((r1 - r0) * (h - h0)) / (h1 - h0) : Math.max(r0, r1))) return d > 1e-6 ? { nx: (x - s.x) / d, nz: (z - s.z) / d, r: d } : { nx: 1, nz: 0 };
       break;
     }
   }

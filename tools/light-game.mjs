@@ -64,7 +64,7 @@ try {
         return { light: l.id, top, boat: { x: b.x, z: b.z }, aim: guns?.aim({ x: l.x, z: l.z, y }) ?? null, fired: guns?.fireAt({ x: l.x, z: l.z, y }) ?? null };
       }, Number(flags.hit));
       console.log('  hit', JSON.stringify(said));
-      for (let i = 0; i < 14; i++) await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${scene}-hit${String(i).padStart(2, '0')}.jpg`), type: 'jpeg', quality: 85 });
+      for (let i = 0; i < 44; i++) await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${scene}-hit${String(i).padStart(2, '0')}.jpg`), type: 'jpeg', quality: 85, clip: { x: 420, y: 60, width: 600, height: 500 } });
     }
     if (flags.round) {
       // Q: its look round.
