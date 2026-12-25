@@ -14,6 +14,8 @@ export interface ClaimGround {
   may(x: number, z: number): boolean;
   /** It is in sight on the screen, clear of the bar. Absent: all of it is. */
   seen?(x: number, z: number): boolean;
+  /** How far it is from the middle of the view, 0 there and 1 at its edge: she watches the light go out over the new ground. Absent: the same for all. */
+  aside?(x: number, z: number): number;
 }
 
 /** Columns from the fire within which a square is looked for (its own reach, FIRE_START_REACH and a house's past it). */
@@ -41,7 +43,7 @@ export function litOnce(lit: (x: number, z: number) => boolean): (x: number, z: 
   };
 }
 
-/** The square, or null: no house near here would claim any. One in sight comes first; of like ones the nearest the fire. */
+/** The square, or null: no house near here would claim any. One in sight comes first, then one well inside the view; of like ones the nearest the fire. */
 export function claimSpot(ground: ClaimGround, fire: P2): P2 | null {
   const g: ClaimGround = { ...ground, lit: litOnce(ground.lit) };
   let best: P2 | null = null, bestScore = -Infinity;
@@ -52,7 +54,7 @@ export function claimSpot(ground: ClaimGround, fire: P2): P2 | null {
       if (d > LOOK || g.level(x, z) <= 0 || !g.lit(x, z)) continue;
       const n = newGround(g, x, z);
       if (n < CLAIMS) continue;
-      const score = n - d * 0.5 + (!g.seen || g.seen(x, z) ? 1000 : 0);
+      const score = n - d * 0.5 - (g.aside?.(x, z) ?? 0) * 60 + (!g.seen || g.seen(x, z) ? 1000 : 0);
       if (score <= bestScore || !g.may(x, z)) continue;
       [best, bestScore] = [{ x, z }, score];
     }

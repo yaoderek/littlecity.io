@@ -837,7 +837,13 @@ export function createGuide(o: {
     const fire = o.source.fire;
     if (!fire) return null;
     const hidden = plotHiddenOf(o.stage);
-    const at = claimSpot({ level, lit: litAt, may: (x, z) => canBlock(x, z, 'house') && !hidesFire(x, z), seen: hidden ? (x, z) => !hidden(x + 0.5, level(x, z) * CELL_H, z + 0.5) : undefined }, fire);
+    // (Near the middle of the view, not at its corner: half the new ground lay off the screen there.)
+    const w = window.innerWidth / 2, h = window.innerHeight / 2;
+    const aside = (x: number, z: number): number => {
+      const [px, py] = o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5]);
+      return Math.max(Math.abs(px - w) / w, Math.abs(py - h) / h);
+    };
+    const at = claimSpot({ level, lit: litAt, may: (x, z) => canBlock(x, z, 'house') && !hidesFire(x, z), seen: hidden ? (x, z) => !hidden(x + 0.5, level(x, z) * CELL_H, z + 0.5) : undefined, aside }, fire);
     return at && { ...at, y: level(at.x, at.z) * CELL_H };
   };
   /**

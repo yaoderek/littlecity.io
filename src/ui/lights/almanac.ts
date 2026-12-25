@@ -129,7 +129,7 @@ export function triesPay(e: AlmanacEmpire, entry: string, shapes: readonly Shape
 
 /** The tray's strip at the bottom the sheet stays clear of (recipes.css `.lc-recipe`'s bottom padding), px. */
 const TRAY = 132;
-/** The least height under the Missions the sheet lies in; less, and it stands beside the column. */
+/** The least height under the Missions the sheet lies in; less, and it lies over them. */
 const ROOM = 300;
 
 /** A mouse's press moved this far (px) on the sheet drags it; less is a click on what is under it. */

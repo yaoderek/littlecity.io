@@ -28,3 +28,8 @@ test('nothing to claim, or nowhere a house may stand: none', () => {
   expect(claimSpot(ground({ lit: () => true }), fire)).toBeNull();
   expect(claimSpot(ground({ may: () => false }), fire)).toBeNull();
 });
+
+test('of two edges alike, the one nearer the middle of the view', () => {
+  const at = claimSpot(ground({ level: () => 1, aside: (x) => Math.abs(x - 70) / 40 }), fire)!;
+  expect(at.x).toBeGreaterThan(60);
+});
