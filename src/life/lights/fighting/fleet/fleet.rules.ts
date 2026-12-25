@@ -67,7 +67,7 @@ import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voya
 import { boxOfFoe, hullLeft } from '../duel/duel.rules';
 import { heldOf } from '../kraken/held';
 import { battleOf, dangersOf } from '../mate/danger';
-import { Mate } from '../mate/mate';
+import { Mate, MATE } from '../mate/mate';
 
 export const FLEET = {
   /**
@@ -782,7 +782,7 @@ export default defineRules<FleetBag, Fleet>({
       const mate = lead!.mate, f = markOfMate(o, foes);
       o.order = f ? { kind: 'fire', foe: f.id } : null;
       if (f) markAt = { x: f.x, z: f.z };
-      const round = f ?? battleOf(ctx)?.at ?? markAt;
+      const battle = battleOf(ctx), place = f ? null : (battle?.at ?? null), round = f ?? place ?? markAt;
       if (o.moored) return;
       const dangers = dangersOf(ctx), carry = leadCarried(ctx);
       const kind = craftOfKey(key).kind as keyof typeof CRAFT;
@@ -812,7 +812,8 @@ export default defineRules<FleetBag, Fleet>({
         carry,
         fits: (q) => water(q.x, q.z) && hullOk(key, from, q.x, q.z, q.heading) && hulls.every((m, i) => Math.abs(m.x - q.x) > 14 || Math.abs(m.z - q.z) > 14 || overlapOf(drawn(key, q), m) <= deep[i]!),
         foe: round,
-        stand,
+        stand: place?.r ?? stand,
+        water: battle?.water,
         dangers,
       }, s.played, dt);
     }
@@ -1191,7 +1192,7 @@ export default defineRules<FleetBag, Fleet>({
       const kind = key.slice(0, key.lastIndexOf('-'));
       const slot = `${key}:${twoSided(kind) ? side : 'all'}`;
       if ((loaded.get(slot) ?? 0) > t + 1e-6) return;
-      loaded.set(slot, t + reloadOf(kind, FLEET_GUN.reload) * reloadShare(s.content.shop, gearKey(key)));
+      loaded.set(slot, t + reloadOf(kind, FLEET_GUN.reload) * reloadShare(s.content.shop, gearKey(key)) * (lead?.key === key ? MATE.reload : 1));
       const w = foeWas.get(foe.id);
       const cx = foe.x + (w?.vx ?? 0) * FLEET_GUN.flight, cz = foe.z + (w?.vz ?? 0) * FLEET_GUN.flight;
       for (let i = 0; i < guns; i++) {

@@ -35,8 +35,12 @@ export function dangersOf(ctx: Ctx): Danger[] {
 }
 
 /** A fight with no armed ship in it that goes on whoever is at a helm (one dealt at sea, a wonder's own), and where it is
- * held if it has a place of its own: with nothing to shoot at for a while, her mate keeps about there. */
-export type Battle = { at: Readonly<{ x: number; z: number }> | null };
+ * held if it has a place of its own: with nothing to shoot at for a while, her mate keeps about there, `r` columns round it. */
+export interface Battle {
+  at: Readonly<{ x: number; z: number; r: number }> | null;
+  /** The fight is over once she is this far from there: he turns back well inside it. */
+  water?: Readonly<{ x: number; z: number; r: number }>;
+}
 const battles = new WeakMap<Ctx, Map<string, () => Battle | null>>();
 export function claimBattle(ctx: Ctx, name: string, on: () => Battle | null): void {
   let m = battles.get(ctx);
@@ -44,9 +48,11 @@ export function claimBattle(ctx: Ctx, name: string, on: () => Battle | null): vo
   m.set(name, on);
 }
 export function battleOf(ctx: Ctx): Battle | null {
+  let any: Battle | null = null;
+  // (One that says where before one that does not: the deck says only that something it dealt is a fight.)
   for (const on of battles.get(ctx)?.values() ?? []) {
     const b = on();
-    if (b) return b;
+    if (b && (!any || (b.at && !any.at) || (b.water && !any.water))) any = b;
   }
-  return null;
+  return any;
 }

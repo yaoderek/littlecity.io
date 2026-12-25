@@ -12,7 +12,7 @@ import type { Danger } from './danger';
 
 export const MATE = {
   /** Seconds a sign stands before he answers it, and between his orders. */
-  late: 0.8,
+  late: 1.1,
   think: 0.3,
   /** Seconds he looks ahead with nothing falling, at most with something, and the step he looks by. */
   ahead: 2.4,
@@ -20,6 +20,10 @@ export const MATE = {
   step: 0.2,
   /** He keeps her no nearer a foe than this (columns). */
   near: 6,
+  /** This share of the way out to the edge of a fight's own water he turns back. */
+  inside: 0.7,
+  /** The leading ship's guns take this much longer to load without her there to call the shots (times). */
+  reload: 1.4,
 } as const;
 
 const ORDERS: readonly Order[] = [
@@ -44,6 +48,8 @@ export interface Waters {
   /** The foe she is fought against, and how far off he would keep it. */
   foe: Readonly<{ x: number; z: number }> | null;
   stand: number;
+  /** The fight's own water: past its edge the foe is gone. */
+  water?: Readonly<{ x: number; z: number; r: number }>;
   dangers: readonly Danger[];
 }
 
@@ -54,8 +60,8 @@ export class Mate {
   private round: 1 | -1 = 1;
   private seen = new Map<string, number>();
 
-  /** He takes her as she goes. */
-  constructor(v = 0) {
+  /** He takes her as she goes; `late`: seconds a sign stands before he answers it. */
+  constructor(v = 0, private late: number = MATE.late) {
     this.v = v;
   }
 
@@ -65,7 +71,7 @@ export class Mate {
     return dangers.filter((d) => {
       const at = this.seen.get(d.id) ?? now;
       this.seen.set(d.id, at);
-      return now - at >= MATE.late;
+      return now - at >= this.late;
     });
   }
 
@@ -137,6 +143,7 @@ export class Mate {
       }
       for (const d of signs) if (d.to && struck.has(d.id)) bad += Math.hypot(d.to.x - s.x, d.to.z - s.z) * 0.3;
       if (w.foe) bad += this.place(good ?? s, w);
+      if (w.water) bad += Math.max(0, Math.hypot(s.x - w.water.x, s.z - w.water.z) - w.water.r * MATE.inside) * 0.8;
       // (Never lying still: a ship that lies still is found.)
       bad += 1.2 * (1 - Math.min(1, Math.abs(s.v) / CRAFT[w.kind].top));
       if (bad < least - 1e-9) [best, least] = [o, bad];

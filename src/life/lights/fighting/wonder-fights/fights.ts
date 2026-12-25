@@ -25,6 +25,8 @@ export interface WonderFight {
   won(): boolean;
   /** It is awake and fighting her now: nothing else rises beside it. */
   awake(): boolean;
+  /** (Fighting 32) Where her ships lie to fight it with nothing to shoot at, and how far round there; its slot's middle unsaid. */
+  stay?(): Readonly<{ x: number; z: number; r: number }>;
   /** Columns a second its water carries her ship at the helm now; left out: it never does. */
   push?(): Readonly<{ x: number; z: number }>;
   /** What to shoot now: a red pin stands over each (../pins). `y`: its pin's tip. */

@@ -445,7 +445,9 @@ export default defineRules<ColossusBag, Colossus>({
 
     // (A chain's pin over its post, the ball's over the ball while it lies.)
     const targets = () => list.map((f) => ({ id: f.id, x: f.x, y: f.id.endsWith('wrist') ? 4.4 : 3.6, z: f.z }));
-    claimFight(ctx, { slot: 'colossus', won: () => bag.won, awake, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: M.x, z: M.z, r: v.r, high: crestHigh(v.r) })) });
+    // (Off its mouth till the ball's chain is gone: between its feet no ball falls, and none lies to be shot at.)
+    const stay = () => (broken('wrist') ? { x: PLACE.basin.x, z: PLACE.basin.z, r: 5 } : { x: M.x - 5, z: M.z - 17, r: 6 });
+    claimFight(ctx, { slot: 'colossus', won: () => bag.won, awake, stay, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: M.x, z: M.z, r: v.r, high: crestHigh(v.r) })) });
 
     const sleep = (): void => {
       if (now.phase !== 'asleep') tell('sleeps', M.x, M.z);

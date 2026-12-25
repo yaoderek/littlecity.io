@@ -48,7 +48,7 @@ import { hullLeft, hurtShip } from '../duel/duel.rules';
 import { FAIR, fleetStrength, safeWater, shipsOwned } from '../kraken/fair';
 import { leaveWreck } from '../wreckage/wreckage.rules';
 import { joinDeck, type Her } from '../../sea/met/deck/deck.rules';
-import { claimDangers, type Danger } from '../mate/danger';
+import { claimBattle, claimDangers, type Danger } from '../mate/danger';
 import { BODY, girth, halfGap, JOINTS, lieOut, loopsOf, onCoil, pose, Trail, type Coil, type Lie, type Loop } from './body';
 import { clears, hullFrom, sailOn, sailTo, waysOut, type Sailing } from './dodge';
 
@@ -1056,6 +1056,7 @@ export default defineRules<SerpentBag, Serpent>({
     };
 
     // (Fighting 32) Its signs, for her mate when nobody is at a helm.
+    claimBattle(ctx, 'serpent', () => (now && !now.ending ? { at: { x: now.x, z: now.z, r: 9 }, water: { x: now.home.x, z: now.home.z, r: SERPENT.water } } : null));
     claimDangers(ctx, 'serpent', () => {
       const k = now, out: Danger[] = [];
       if (!k || k.ending) return out;

@@ -6,13 +6,12 @@ import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import { contentOf, type ContentRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
-import { directionOf, drawnHullOf, stepBoat, type Boat } from '@/empire/voyage/sailing';
+import { directionOf, drawnHullOf, overlapOf, stepBoat, type Boat } from '@/empire/voyage/sailing';
 import { SLOTS, slotBox, slotOf } from '@/world/big/chart';
 import { WONDER_N } from '@/world/big/lighthouses';
 import { wonderOf } from '@/world/big/wonders';
 import '../../wonders/make';
-import { overlapOf } from '@/empire/voyage/solid';
-import { dangersOf } from './danger';
+import { battleOf, dangersOf } from './danger';
 import { Mate } from './mate';
 import gun from '../../sea/acts/gun.rules';
 import deck, { type Her } from '../../sea/met/deck/deck.rules';
@@ -92,14 +91,15 @@ export function goesOn(o: GoesOnOptions) {
     d.step(DT, her);
   };
   /** A middling player at the helm: the mate's own eye for a sign, and her hand at the gun, a ball in four wide. */
-  let pilot = new Mate(), shot = 0;
+  let pilot = new Mate(0, 0.8), shot = 0;
   const play1 = (): void => {
     if (!hand) return;
     const mark = foesOf(c).filter((f) => f.afloat && f.taken < f.hits).map((f) => ({ f, d: Math.hypot(f.x - boat.x, f.z - boat.z) })).sort((a, b) => a.d - b.d)[0];
     const s = { x: boat.x, z: boat.z, heading: boat.heading }, p = wf.push, set = d.effect.set;
     const hulls = foesOf(c).filter((f) => f.afloat && !f.passes).map((f) => boxOfFoe(f)), hull = drawnHullOf(craft.kind);
-    const box = (q: { x: number; z: number; heading: number }) => ({ ...q, ...hull });
-    pilot.step(s, { kind: craft.kind, pace: du.craftPace(craft), carry: { x: p.x + set.x, z: p.z + set.z, turn: 0 }, fits: (q) => water(q.x, q.z) && hulls.every((h) => overlapOf(box(q), h) <= overlapOf(box(boat), h) + 1e-9), foe: mark?.f ?? (slot ? slot : null), stand: 11, dangers: dangersOf(c) }, play, DT);
+    const box = (q: { x: number; z: number; heading: number }) => ({ x: q.x, z: q.z, heading: q.heading, long: hull[0], beam: hull[1] });
+    const at = mark ? null : battleOf(c)?.at;
+    pilot.step(s, { kind: craft.kind, pace: du.craftPace(craft), carry: { x: p.x + set.x, z: p.z + set.z, turn: 0 }, fits: (q) => water(q.x, q.z) && hulls.every((h) => overlapOf(box(q), h) <= overlapOf(box(boat), h) + 1e-9), foe: mark?.f ?? at ?? null, stand: at?.r ?? 11, dangers: dangersOf(c) }, play, DT);
     Object.assign(boat, s, { speed: pilot.v });
     if (!mark) return;
     const a = g.aim(mark.f);
@@ -120,7 +120,7 @@ export function goesOn(o: GoesOnOptions) {
     /** From now on a middling player has the helm. */
     player(): void {
       byHand = true;
-      pilot = new Mate(boat.speed);
+      pilot = new Mate(boat.speed, 0.8);
     },
     /** Moored at a pier where she lies. */
     tie(): void {
@@ -140,8 +140,6 @@ export function goesOn(o: GoesOnOptions) {
       tell();
     },
     atHelm: () => atHelmOf(c) !== null,
-    /** Hits her ships have taken, a sunk one's all. */
-    hurt: () => ships.reduce((n, s) => n + (e.snapshot() as { ships: { id: number }[] }).ships.some((q) => q.id === s.id) ? n + Math.min(hullOf(s).hits, hullOf(s).of) : n + 99, 0),
     left: () => ships.filter((s) => fl.ships().some((q) => q.ship === s.id) && !hullOf(s).sunk).length,
     hits: () => ships.map((s) => (fl.ships().some((q) => q.ship === s.id) ? hullOf(s).hits : hullOf(s).of)),
     of: () => ships.map((s) => hullOf(s).of),

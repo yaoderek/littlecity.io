@@ -29,7 +29,8 @@ export default defineRules<Record<string, never>, WonderFights>({
   install({ ctx }) {
     claimBattle(ctx, 'wonders', () => {
       const f = fightsOf(ctx).find((q) => q.awake());
-      return f ? { at: slotOf(f.slot) ?? null } : null;
+      const slot = f ? slotOf(f.slot) : null;
+      return f ? { at: f.stay?.() ?? (slot ? { x: slot.x, z: slot.z, r: slot.across / 2 } : null), ...(slot ? { water: { x: slot.x, z: slot.z, r: 44 } } : {}) } : null;
     });
     const api: WonderFights = {
         get push() {
