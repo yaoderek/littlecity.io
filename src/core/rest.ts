@@ -7,10 +7,12 @@
 // another until an old object nobody holds is seen to be gone, and then they are given back. (Each is held till then:
 // Chrome counts only what has lasted, and one dropped at once was gone again before it counted.)
 
-const ASKED = 256 * 1024 * 1024;
+const ASKED = 64 * 1024 * 1024;
 const AGAIN_MS = 1500, ASK_MOST = 6;
 /** A burst in the middle of play is worth it from so many frames of work, and so long after the last (ms). */
 const WORTH = 60, APART_MS = 60_000;
+/** Buffers a frame while Safari has not looked. */
+const A_FRAME = 4;
 
 function muchHeld(): ArrayBuffer | null {
   try {
@@ -39,11 +41,6 @@ export class Rest {
   /** `apart`: how long after the browser has looked it may be asked again (ms): a worker's looking holds up no frame, and may be asked sooner. */
   constructor(private readonly after: number, private readonly take: () => ArrayBuffer | null = muchHeld, private readonly apart = APART_MS) {}
 
-  /** In the middle of a long burst: Safari, told of a large buffer, looks at once, and what the burst has dropped does not pile up. */
-  glance(): void {
-    this.take();
-  }
-
   worked(now: number): void {
     this.last = now;
     this.work++;
@@ -71,5 +68,26 @@ export class Rest {
     this.asked = now;
     this.taken.push(this.take());
     return true;
+  }
+}
+
+/**
+ * (Platform 35) Safari on a phone, looked after frame by frame. After it has looked through everything Safari lets up to
+ * three times what is held be made before it looks once more (where there is memory to spare): 1.8 GB on some openings, when that
+ * look fell while the town was coming in, and the page grew 150 MB a second to 2.2 GB. So when it has not looked for `every` ms it is handed
+ * buffers, a few a frame, until an object nobody holds is seen to be gone. They are not kept as Rest keeps them: Safari
+ * counts what is made, and what is kept raises how much more it lets by.
+ */
+export class Looks {
+  private seen: WeakRef<object> | null = null;
+  private since = -Infinity;
+  constructor(private readonly every: number, private readonly take: () => unknown = muchHeld) {}
+
+  frame(now: number): void {
+    if (typeof WeakRef !== 'function') return;
+    if (!this.seen || this.seen.deref() === undefined) {
+      this.seen = new WeakRef({});
+      this.since = now;
+    } else if (now - this.since >= this.every) for (let i = 0; i < A_FRAME; i++) this.take();
   }
 }

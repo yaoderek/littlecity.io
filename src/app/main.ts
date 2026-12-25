@@ -34,7 +34,7 @@ import { NOTED_IN_EMPIRE, sceneNote, type SceneNote } from './scene-note';
 import { createStatsStrip } from '@/ui/stats/strip';
 import { createStatsWatch } from '@/ui/stats/watch';
 import { hash, hashCombine } from '@/core/rand';
-import { Rest } from '@/core/rest';
+import { Looks, Rest } from '@/core/rest';
 import { framesOf, slice } from '@/core/slices';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
@@ -408,15 +408,18 @@ const mineNow = ((): ((w: World) => boolean) | null => {
 // boat where it lies (at the helm the camera opens on it) and her own districts; the far ones follow after the
 // first frame, a few milliseconds a frame (`grew` below). The focus that follows the camera replaces this one
 // once the view has its camera.
+const PHONE_FIRST_NEAR = 48;
 if (lightsBoot && mineNow) {
   const fire = lightsBoot.plan.landing.fire;
   const boat = lightsBoot.state.voyage as { x?: unknown; z?: unknown } | undefined;
   const lies = boat && typeof boat.x === 'number' && typeof boat.z === 'number' ? { x: boat.x, z: boat.z } : null;
   const mine = mineNow;
+  // (Platform 35) A phone works out less in one go: the rest come from the worker, one after another.
+  const reach = phoneEmpire ? PHONE_FIRST_NEAR : SHAPE_NEAR;
   const nearBoat = ([x0, z0, x1, z1]: readonly [number, number, number, number]): boolean =>
-    lies !== null && Math.hypot(Math.max(x0 - lies.x, 0, lies.x - x1), Math.max(z0 - lies.z, 0, lies.z - z1)) <= SHAPE_NEAR;
+    lies !== null && Math.hypot(Math.max(x0 - lies.x, 0, lies.x - x1), Math.max(z0 - lies.z, 0, lies.z - z1)) <= reach;
   // (Platform 14e) Dressed round her boat when the page opens at the helm (the camera is there), else round the fire.
-  setDressFocus({ lazyShapes: true, at: () => lies ?? { x: fire.x, z: fire.z }, keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
+  setDressFocus({ lazyShapes: true, shapeNear: reach, at: () => lies ?? { x: fire.x, z: fire.z }, keep: (w, box) => nearBoat(box) || mine(w), keepVersion: () => -1 });
 }
 
 /** (Platform 31) Life's sync after an edit, a few systems a frame (Empire). */
@@ -1498,6 +1501,8 @@ const LIFE_SLICE_MS = 5;
 const lifeShare = new FrameShare(LIFE_SLICE_MS), lookShare = new FrameShare(5, 5, 20), aheadShare = new FrameShare(4);
 /** (Platform 33) Empire: bursts of work, and what they leave behind (src/core/rest.ts). */
 const leftover = lightsBoot ? new Rest(3000) : null;
+/** (Platform 35) A phone's Safari has looked within so long, whatever is going on. */
+const safariLooks = phoneEmpire && navigator.vendor.startsWith('Apple') ? new Looks(500) : null;
 /** Empire: a dressing that took longer than this to work out (ms) is handed on to the next frame. */
 const HAND_ON_MS = 6;
 /** (Platform 33) Or one that finds less than this left of the frame: what the view takes to take it in. */
@@ -1840,8 +1845,9 @@ function frame(now: number): void {
   if (leftover && loaderGoneAt) {
     makeInTurns(!isFilming());
     if (ready || held || afterHand || editLife || spreadWork > 1 || isFilming()) leftover.worked(now);
-    else leftover.rest(now);
+    else if (!safariLooks) leftover.rest(now);
   }
+  safariLooks?.frame(now);
   // L57, L63: a note when a wedding, a beach day or another scene is on (one at a time, now and then).
   // (Interface, Stage 3, marked: in Empire the raid is the interface's one line at the top, not a note.)
   if (ui) (note ??= sceneNote(ui, undefined, lightsBoot ? NOTED_IN_EMPIRE : undefined)).update(view.stage);

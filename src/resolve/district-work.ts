@@ -94,7 +94,7 @@ export function runDistrict(job: DistrictJob, plan: ShapePlan = planOf(job)): Di
   return withScanBox(x0, z0, x1, z1, () => {
     const dressing = job.dress ? withoutRuinedDressing(plan, dressingRules(plan, job.opts)) : null;
     const facts = joinables().map((f) => [f.factName, joinedValue(plan, f)] as const);
-    if (job.dress) letFactsGo(plan);
+    letFactsGo(plan);
     const { world: _w, terrain: _t, facts: _f, ...shape } = plan;
     return { id: job.id, hash: plan.hash, shape: job.dress ? null : shape, dressing, facts };
   });

@@ -40,9 +40,30 @@ A saved town `--save record.json --url '?empire=1'` (the dock-fleet scene, kept)
 | Moving meshes stay off the card until shown | together 1702 | 1742 | lost |
 | Sky and table textures sent whole each frame | | | nothing to win: WebKit does not copy the whole array |
 | A collection forced all the way through the opening | 1250 page | 1125 page | not a fix; most of the peak is really held |
+| Safari is seen to look for what nobody holds every half second (`Looks`, src/core/rest.ts), in the page and in both workers. Now and then, once it had looked through everything, it let 1.8 GB be made before the next look, and what we held to make it look raised that further | told 16 GB, 4 of 18 openings of a saved town ran away (two of them builds with trial changes): page 1773 to 2230, one still rising | none in 12 openings (6 of a saved town); a usual opening as before | kept; never seen when told 4, 6 or 8 GB |
+| The buffers that make it look are 64 MB, not 256 | | | same looking in Safari on an empty page (32 too, 8 not) and in Chrome |
+| A phone works out the districts within 48 columns before its first frame, not 240 (the desktop's reach: its own 120 came only after); the rest come from the worker | saved 1612, new game 1466 | saved 1563, new game 1357 | kept, 3 to 4 runs each; same picture at 0, 1.5 and 5 s after the loader |
+| The town worker lets a district's tables go after its shape too, not only after its dressing (with the workers looked after as above) | saved 1612, new game 1466 | saved 1549, new game 1354 | kept, 4 runs each |
+| The movers' table sent whole each frame, not in some 35 spans | saved 1549, new game 1354 | 1596, 1482 | lost (3 runs) |
+| Safari made to look between the pieces of the first drawing; frames 80 or 250 ms apart through the opening | saved 1695 | 1652 to 1705; 1690 to 1847 | lost |
+| A phone drawn softer: 1.5 times, 1 time | graphics 539 | 545; 465 | 1.5 wins nothing; 1 is a blur |
+| A phone's workers let go when they have rested five seconds, opened again when wanted (the town's; the town's and the tiles') | settled page 835 | 812; 822 | lost: at rest they hold little |
 
 First batch (the three kept rows), peak of page + graphics together: a saved town 1806 to 1654 (3 runs each); a new game with
 its film 2208 to 2038 and 25 s of sailing 2019 to 1890 (one run each: noise is 50 to 100). Opening time is the same.
+
+Second batch (Safari's looks, the smaller first shape, the tables let go), against the first, page + graphics together at the peak,
+medians of 3 runs each unless said:
+
+| | told 4 GB | 8 GB | 16 GB (the Mac's own) |
+|---|---|---|---|
+| a saved town | 1608 to 1583 (2 runs before) | 1587 to 1547 | 1683 to 1536 |
+| a new game | 1382 to 1324 (one run each) | 1491 to 1288 | 1553 to 1475 |
+| a new game through its film, 55 s | | | 1604 to 1524; the page after it 984 to 886 |
+| 25 s of sailing (`?empire=new&ready=fleet&seed=7`, W held) | 1954 to 1797 | | |
+
+Runs of the same build lie up to 350 apart at 16 GB and 200 at the others. Three runs of the first batch alone and with one part each
+gave more for the parts (the rows above) than the parts give together.
 
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
