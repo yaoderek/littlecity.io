@@ -212,7 +212,7 @@ export default defineSystem<State>({
     const sky = st.seen * st.seen * (3 - 2 * st.seen), wantDark = storm ? stormHere * (DARK.high + (DARK.sky - DARK.high) * sky) : 0;
     st.dark += (wantDark - st.dark) * Math.min(1, dt / (wantDark > st.dark ? DARK.comes : DARK.lifts) * 2);
     if (st.dark < 0.004) st.dark = 0;
-    setGloom(st.dark * (1 - DARK.flash * lit), 'storm', true);
+    setGloom(st.dark * (1 - DARK.flash * lit), 'storm', true, st.dark * 2);
     const blows = st.sheets.told;
     if (at) st.bank.step(st.stage, at.x, at.z, st.dark > 0 && storm ? stormHere : st.dark, sky, blows.dirX, blows.dirZ, st.t);
     const w = (signals as { weather?: WeatherSignal }).weather;
@@ -271,7 +271,7 @@ export default defineSystem<State>({
         const seen = boltPose(appView(), here.x, top, here.z, st.m);
         b.core.setMatrix(seen && on > 0.2 ? st.m : HIDDEN);
         b.glow.setMatrix(seen ? st.m : HIDDEN);
-        b.glow.setParams(BOLT.light * on, 0, 0, 0);
+        b.glow.setParams(BOLT.light * on * (k.key === GREAT ? 0.3 : 1), 0, 0, 0);
       }
     }
     if (tell) {
@@ -297,7 +297,8 @@ export default defineSystem<State>({
       st.out = null;
       return;
     }
-    if (storm && storm.phase === 'gathering' && storm.n !== st.stormSaid && helm) {
+    // (Not in its first moment: the first storm's film begins then, and is the warning itself.)
+    if (storm && storm.phase === 'gathering' && storm.n !== st.stormSaid && helm && storm.k > 0.05) {
       st.stormSaid = storm.n;
       sayAtSea({ ui: 'rough-sea-coming', text: lines.line('rough-sea.coming'), x: storm.x, y: SEA_Y + 3, z: storm.z, life: SAID.life + 1 }, st.stage);
     }

@@ -27,15 +27,15 @@ const SEA = { back: '#6a9fc6', lip: '#8dbbd9', deep: '#2f6390', face: '#447cab',
 
 /** Half as long as it is, 1 along X; heights along Y and Z; it runs toward +Z. */
 function wallMesh(look: number): MeshData {
-  return cached(`storm-wall-2-${look}`, () => {
-    const b = new MeshBuilder({ ink: 'storm-wall' }), n = 132;
+  return cached(`storm-wall-3-${look}`, () => {
+    const b = new MeshBuilder({ ink: 'storm-wall' }), n = 220;
     b.setPattern(PATTERN.none).setInk('wall');
     /** Even where her ship is on it, uneven from there on, gone at its ends; and how its crest wanders. */
     const wild = (x: number): number => easeInOut(Math.min(1, Math.max(0, (Math.abs(x) - 0.1) / 0.3)));
     const tall = (x: number): number => easeInOut(Math.min(1, (1 - Math.abs(x)) / 0.55)) * (0.96 + wild(x) * (0.07 * Math.sin(x * 9 + look * 2) + 0.04 * Math.sin(x * 23 + look) - 0.04));
     const bend = (x: number): number => wild(x) * (0.2 * Math.sin(x * 5.3 + look * 1.7) + 0.07 * Math.sin(x * 14 + look)) - 0.5 * x * x;
     /** White water along the crest, hanging down the face in pointed tongues; and threads of it lower down, coming and going. */
-    const hang = (x: number): number => 0.09 + 0.05 * Math.sin(x * 17 + look) + (0.1 + 0.34 * (0.5 + 0.5 * Math.sin(x * 7.7 + look * 3))) * Math.abs(Math.sin(x * 29 + 1.3 * Math.sin(x * 6 + look))) ** 5;
+    const hang = (x: number): number => 0.09 + 0.05 * Math.sin(x * 17 + look) + (0.1 + 0.34 * (0.5 + 0.5 * Math.sin(x * 7.7 + look * 3))) * Math.abs(Math.sin(x * 29 + 1.3 * Math.sin(x * 6 + look))) ** 3;
     const thread = (x: number, a: number): number => 0.003 + 0.042 * Math.max(0, Math.sin(x * 19 + a * 9 + look)) ** 2;
     /** The rows down it at `x`, and what lies between each and the next. */
     const back = [-BACK, -2.5, -2, -1.55, -1.15, -0.8, -0.5, -0.28], faces = [SEA.lip, SEA.deep, SEA.deep, SEA.foam, SEA.deep, SEA.face, SEA.face, SEA.foam, SEA.face, SEA.low, SEA.low];
