@@ -56,7 +56,7 @@ Cut whole (bring one back with `git checkout c444df2b1~1 -- <file>`):
 - `src/life/lights/sea/life/fewer.test.ts`: balance
 - `src/life/ships/ships.test.ts`: how ships visit
 - `src/life/people/solid.test.ts`: how walkers pass each other
-- `src/app/ready/every-scene/*` (24 files and their check): never ran in the gate; `src/app/ready/scenes.test.ts` replaces them (8 scenes over the whole list, all of them with LC_FULL=1)
+- `src/app/ready/every-scene/*` (24 files and their check): never ran in the gate; `src/app/ready/scenes.test.ts` replaces them (first 8 scenes; since section 3 the full run only, all of them with LC_FULL=1)
 
 Trimmed to what guards saves, gold, crashes and being stuck: `app/lights`, `life/raid/raid`, `home/block-kinds`, `home/bread`, `home/first-shape`, `lights/raid/defence`, `world/big/towns`, `world/big/empire-world`, `empire/lights/sim`, `opening/sound`, `sea/fishing`, `lighthouses/firstlight`, `life/under-fire`.
 New: `sea/boatyard/pays-once.test.ts`, the one gold rule kept out of the Boatyard's scenes test.
@@ -398,3 +398,36 @@ gate; `wonder-fights/cathedral`, `colossus`, `floating-isles`, `met/ladder`, `me
 Helpers only those tests used, deleted: `empire/lights/home/middle.ts`, `fighting/defences/sizing.ts` and `testing.ts`,
 `fighting/duel/hand.ts`, `fighting/raiders/scene-testing.ts`, `fighting/sizing/table.ts`,
 `fighting/wonder-gifts/balance/sim.ts`, `tests/helpers/cost.ts`.
+
+### 3. After the director's times (277 s for the scenes test, one quarter 6.5 minutes)
+Merged `fix/next-check` first; files cut here that it had changed (prices, wordings, lists of ships) stay cut.
+- `app/ready/scenes.test.ts`, `empire/lights/shared/look.test.ts`: the full run (`LC_FULL=1`) only. Even one small scene is 49 s.
+- Old saves, quicker and not gone: `opening/before` (seed 23, the one that moved, instead of three seeds; the reload of a new
+  save is `world/big/save.test.ts`'s), `berth/old-save` (two seeds, each world made once), `app/debug-save` (one world fewer),
+  `app/ready/battle` (by the rules, not the whole shell). The full run still does every seed.
+- One world instead of three, the same rules held: `home/first-shape`, `home/bread`.
+- `fighting/harpooners`: to its saves, what is paid and won back, and never held for good. `empire/lights/sim`: never stuck, to
+  chapter 5 on 5 seeds. `voyage/hulls`: 2 seeds of its sweep (was 10). `world/big/lighthouses`, `towns`: two seeds.
+- Tests cut from: `sea/race` (its scenes open), `empire/lights/own` (the first look at a fresh world, 52 s), `life/raid` (the
+  landing raid's beats; the boats raid and undo in mid-raid stay). `sea/race/courses` was cut in section 2.
+- `home/economy`: its play on the real rules (24 s, balance) in the full run only. It is Home 33's, new that day.
+- Five tests held numbers of before Home 33 (a town at 800 gold, thieves' 50, a sloop for no Blocks): they read the tables now.
+- `tests/helpers/even.ts` deals the files out by measured time. By the hash of the name one quarter had 430 s of tests and
+  another 242.
+- "Welcome to Empire mode" is out of the eight languages: nothing has said it since the opening film.
+
+### 4. Kept, and what I was unsure of
+**Kept on purpose:** the shared checks (translations, module borders, the free graph, discovery), saves and old saves, gold and
+Blocks, joins and reloads, the raid's rules, the meshes' "sound, no NaN" tests in `gen` and `parts`, the trailer's flash limit,
+and the seed sweeps `no-throw` and `berth/seeds` (ten seeds in the gate, all in the full run). `fights-go-on.test.ts` still
+uses `sizing/fights.ts` and `captain.sea.ts`, so those two stay.
+
+**Unsure, for the director to say:**
+- `home/works` (54 s) and `app/lights` (45 s) are the slowest left: gold, and saves of every kind. Left whole.
+- Recent files that mix a save rule with feel, left whole because others are at work in them: `treasure`, `serpent`,
+  `kraken`, `gun`, `voyage`, `sail-in`, `crowd`, `mist`. Trim them once they are quiet.
+- `image-tiles` and the quality and pacer tests of the renderer: kept, though near to tuning.
+- The town that cannot be read has no browser test any more; its rule is still in `src/app/towns.test.ts`.
+- `src/style/empire.ts` seems to be used by nothing. It is not a test, so I left it.
+- The gate opens only two prepared scenes now (the trader's in `pieces5`, the helm's in the browser). The rest rests on every play link being opened by hand.
+- The storm film is left out of Empire's browser test (`opening=0`); its own unit tests stay.
