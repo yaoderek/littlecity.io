@@ -13,6 +13,7 @@ import { filmShown } from '@/life/lights/films/hold';
 import { setDive } from '@/life/lights/ships/boats/motion';
 import { place } from '@/life/motion/pose';
 import { Fx } from '../../acts/gun.show';
+import missile from '../../missile/missile.rules';
 import { crownMesh } from '../../life/splash';
 import { seaOf } from '../../show';
 import dive, { type Charge } from './dive.rules';
@@ -47,7 +48,8 @@ export default defineSystem<State>({
     if (ship !== null) st.id = ship;
     // (Slice 06: a film shows her up, her crew on her deck, and after it she is as deep as she was: she comes up as the view leaves and goes down again as it lands.
     // Her rules never hear of it: she is under all the while, her air as it was.)
-    const want = d.down && filmShown() <= 0 ? 1 : 0;
+    // (Fighting 36: while her missile flies she waits under water.)
+    const want = (d.down || contentOf(e, missile)?.flying) && filmShown() <= 0 ? 1 : 0;
     if (st.k !== want) {
       st.k = Math.max(0, Math.min(1, st.k + Math.sign(want - st.k) * dt * 1.3));
       if (st.id !== null) setDive(st.stage, st.id, st.k * st.k * (3 - 2 * st.k));

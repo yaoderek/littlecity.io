@@ -75,6 +75,10 @@ export function eyeFrame(pose: EyePose, width: number, height: number, sea = fal
   const right: Vec3 = [cy, 0, -sy];
   // up = right × forward
   const up: Vec3 = [right[1] * forward[2] - right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2], right[0] * forward[1] - right[1] * forward[0]];
+  if (pose.roll) {
+    const c = Math.cos(pose.roll * DEG), s = Math.sin(pose.roll * DEG);
+    for (let i = 0; i < 3; i++) [right[i], up[i]] = [right[i]! * c - up[i]! * s, up[i]! * c + right[i]! * s];
+  }
   const fov = Math.max(FOV_MIN, Math.min(FOV_MAX, pose.fov));
   const tanY = Math.tan((fov * DEG) / 2);
   const aspect = width / Math.max(1, height);
