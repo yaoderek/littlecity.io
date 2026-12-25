@@ -6,7 +6,6 @@
 
 import { raidSize, defineRaider } from '@/empire/lights/fighting/raids';
 import { RAID_SHAPE } from '@/empire/lights/fighting/raid-plan';
-import { RAID } from '@/empire/lights/tuning';
 
 export default defineRaider({
   name: 'torchmen',
