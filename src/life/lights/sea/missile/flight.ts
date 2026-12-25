@@ -57,7 +57,7 @@ export interface Air {
   size: number;
   /** The land's height at a column (levels; 0 the sea). */
   ground(x: number, z: number): number;
-  /** Something stands in this cell. */
+  /** Something stands at this point (world columns and units). */
   solid(x: number, y: number, z: number): boolean;
   hulls: readonly Hull[];
 }
@@ -112,7 +112,7 @@ export function touches(air: Air, x: number, y: number, z: number): Touched | nu
   const cx = Math.floor(x), cz = Math.floor(z), t = FLIGHT.thick;
   const land = air.ground(cx, cz);
   if (y - t < land * CELL_H && land > 0) return 'land';
-  if (air.solid(cx, Math.floor(y / CELL_H), cz)) return 'block';
+  if (air.solid(x, y, z)) return 'block';
   if (y < SEA_Y + 0.05) return 'sea';
   for (const h of air.hulls) {
     if (y > SEA_Y + h.tall) continue;
@@ -205,7 +205,7 @@ export function passing(f: Flight, air: Air): number {
   const at = (x: number, y: number, z: number): boolean => {
     const cx = Math.floor(x), cz = Math.floor(z);
     if (air.ground(cx, cz) * CELL_H > y && air.ground(cx, cz) > 0) return true;
-    if (air.solid(cx, Math.floor(y / CELL_H), cz)) return true;
+    if (air.solid(x, y, z)) return true;
     return false;
   };
   for (const d of [1, 1.8, 2.6]) for (const [s, u] of [[1, 0], [-1, 0], [0, 1]] as const) if (at(f.x + rx * d * s, f.y + d * u, f.z + rz * d * s)) return 1.25 - d * 0.3;
