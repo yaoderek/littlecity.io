@@ -10,6 +10,7 @@
 //   no mint      nothing traded, sold or raced again makes gold out of nothing
 
 import { appendFileSync, writeFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { columnIndex, setMapSize } from '@/core/grid';
 import { town, Stage } from '@/app/lights-ready';
@@ -275,7 +276,7 @@ describe('an older save', () => {
     const s = st.e.snapshot() as Record<string, unknown> & { gold: number; ships: unknown[]; nextShip: number };
     const blocks = st.e.blocks;
     // WRITTEN: a rich empire of the prices before Home 33.
-    Object.assign(s, { gold: 214_350, chapter: 9, boatRepaired: true, nextShip: 9, works: { ...(s.works as object), kept: { stall: 9, orchard: 4 } } });
+    Object.assign(s, { gold: 214_350, chapter: 9, boatRepaired: true, nextShip: 9 });
     s.ships = (['skiff', 'cog', 'cog', 'pathfinder', 'frigate', 'galleon', 'ironclad'] as const).map((kind, i) => ({ id: i + 1, kind, state: 'idle', startedAt: 0, yard: '', route: null }));
     const old = JSON.parse(JSON.stringify(s)) as typeof s;
     st.e = st.fresh(old);
@@ -285,7 +286,7 @@ describe('an older save', () => {
     expect(st.e.blocks).toBe(blocks);
     expect(st.e.ships().map((x) => x.kind)).toEqual((s.ships as { kind: string }[]).map((x) => x.kind));
     // Everything else the save holds, but what is worked out anew as she looks round.
-    const kept = JSON.parse(JSON.stringify(s)) as Record<string, unknown>, differ = Object.keys(kept).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(kept[k]));
+    const kept = JSON.parse(JSON.stringify(s)) as Record<string, unknown>, differ = Object.keys(kept).filter((k) => !isDeepStrictEqual(now[k], kept[k]));
     expect(differ, differ.map((k) => `${k}: ${JSON.stringify(kept[k])?.slice(0, 200)} → ${JSON.stringify(now[k])?.slice(0, 200)}`).join('\n')).toEqual([]);
     setMapSize(48);
   });

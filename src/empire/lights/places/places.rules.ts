@@ -18,7 +18,7 @@ import { placesOn, type WorldPlace } from '@/world/big/places';
 import { REGIONS } from '@/world/big/regions';
 import { towersOn } from '@/world/big/towers';
 import { setTaken, takenLight } from './taken';
-import { PAY, placePay, stageOf } from '../sea/pay';
+import { type PAY, placePay, stageOf } from '../sea/pay';
 import { CHART_PRICE, TAKEN } from './tuning';
 
 /** What E at a place does. */

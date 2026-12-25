@@ -7,9 +7,9 @@ import crab, { CRAB } from './crab/crab.rules';
 import ghost, { GHOST } from './ghost-ship/ghost-ship.rules';
 import jellies, { JELLY } from './jellies/jellies.rules';
 import { HOME, seaWith, type TestSea } from './kit/testing';
-import manta, { MANTA } from './manta/manta.rules';
+import manta from './manta/manta.rules';
 import turtle, { TURTLE } from './old-turtle/old-turtle.rules';
-import sharks, { SHARK } from './sharks/sharks.rules';
+import sharks from './sharks/sharks.rules';
 
 const AT = { x: HOME.x + 105, z: HOME.z + 30 };
 const SEEDS = [1, 2, 3, 4, 5];

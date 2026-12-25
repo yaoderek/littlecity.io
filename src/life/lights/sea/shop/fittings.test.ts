@@ -12,7 +12,7 @@ import { SHIP_ROUTE } from '@/empire/lights/tuning';
 import { TOWNS, town } from '@/empire/lights/testing';
 import gun, { GUN } from '../acts/gun.rules';
 import duel from '../../fighting/duel/duel.rules';
-import fishing, { FISHING } from '../fishing/fishing.rules';
+import fishing from '../fishing/fishing.rules';
 import { chartMarks, CHART } from '../chart/chart';
 import { gearNotes } from '@/ui/lights/dock';
 import shop from './shop.rules';

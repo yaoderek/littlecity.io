@@ -10,7 +10,7 @@ import { stepBoat, type Boat } from '@/empire/voyage/sailing';
 import duel, { hullLeft, hurtShip } from '../../fighting/duel/duel.rules';
 import fleet from '../../fighting/fleet/fleet.rules';
 import { gunSea, HER } from '../../fighting/guns/sea';
-import fishing, { FISHING } from '../fishing/fishing.rules';
+import fishing from '../fishing/fishing.rules';
 import burn, { BURN } from './fireship/burn.rules';
 import raise, { RAISE } from './salvager/raise.rules';
 import { specialOf } from './special';
