@@ -582,7 +582,7 @@ export class PoolMesh {
   }
 
   /** The spans of an array to the buffer bound to COPY_WRITE (`size` values, `bytes` bytes a vertex). */
-  private send(gl: WebGL2RenderingContext, array: Packed[keyof Packed], size: number, bytes: number, spans: readonly Span[]): void {
+  private send(gl: WebGL2RenderingContext, array: Float32Array | Int8Array | Uint8Array | Uint16Array, size: number, bytes: number, spans: readonly Span[]): void {
     for (let i = 0; i < spans.length; i++) {
       const start = spans[i]![0], end = Math.min(spans[i]![1], this.pool.capacity);
       // (A length of 0 would send the rest of the array.)

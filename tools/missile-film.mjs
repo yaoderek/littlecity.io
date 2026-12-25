@@ -20,7 +20,7 @@ const PLANS = {
   home: [[30, 0, 5, 0], [70, 0, 1.5, 0], [140, 0, 1, 0]],
   great: [[40, 6, 20, 0], [100, 0, Number(flags.at ?? 50), 0], [140, 0, Number(flags.at ?? 50), 0]],
   beacon: [[24, 0, Number(flags.at ?? 8), 0], [60, 0, Number(flags.at ?? 8), 0]],
-  wonder: [[30, 0, Number(flags.at ?? 14), 0], [140, 0, Number(flags.at ?? 14), 0]],
+  wonder: [[30, Number(flags.side ?? 0) / 2, Number(flags.at ?? 14), 0], [140, Number(flags.side ?? 0), Number(flags.at ?? 14), 0]],
   high: [[40, 10, 14, 0], [90, 20, 24, 0], [118, 0, 4, 1]],
 };
 const plan = PLANS[flags.plan ?? 'city'], every = Number(flags.every ?? 0.25);

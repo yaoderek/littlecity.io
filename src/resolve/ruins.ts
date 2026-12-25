@@ -64,8 +64,8 @@ export function withoutRuinedDressing(shape: ShapePlan, dressing: DressingPlan):
   const inRuin = (cell: CellKey | undefined): boolean => {
     if (cell === undefined) return false;
     const s = shape.structureAt.get(cell);
-    // (Fighting 38: or it stood on a floor whose deck was lifted out.)
-    return (s !== undefined && ruined.has(s)) || (shape.floorAt.has(cell) && floorGone(shape.world, cell));
+    // (Fighting 38: or it stood on a deck that was lifted out.)
+    return (s !== undefined && ruined.has(s)) || ((shape.floorAt.has(cell) || !shape.world.blocks.has(cell)) && floorGone(shape.world, cell));
   };
   const sockets = new Map<string, Socket>();
   for (const s of shape.sockets) sockets.set(s.id, s);

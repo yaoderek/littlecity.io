@@ -676,7 +676,7 @@ export class Director {
 
   /** The app, once a frame: hands the engine's edits to the game, and closes the act when all is quiet. */
   flush(): void {
-    if (this.holdEdits || !(this.mending || this.writeDue())) return;
+    if (this.holdEdits || this.engine.undermining || !(this.mending || this.writeDue())) return;
     const edits = this.unhurried && this.asked ? [...this.asked] : [...this.engine.takeEdits(), ...this.extra];
     // (The engine's stay its own until the town holds them: asked for again, they are the same, and what was hit since.)
     if (edits.length > 0 && this.host?.ready?.(edits) === false) return void (this.asked = edits);

@@ -45,7 +45,7 @@ import { afloatTopple, chunkMatrix, debrisOf, debrisSteps, restMatrix, shaftColo
 import { ashFloor, beam, crackShape, fallenBeams, groundColour, heap, raftersOn, scorchRing, sootShape, studsOn } from './extras';
 import { cutField, levelOf, profileOf, STONE_KINDS, type Column, type Plane, type Profile } from './field';
 import { isWall, mergeQuads, SHAFT_WALL, shaftOf, solidWall } from './masonry';
-import { area, backOf, bounds, centroid, clip, clonePoly, normalOf, polysOf as polysOfMesh, Soup, tint, transformPoly, vert, type Poly, type Vert } from './poly';
+import { area, backOf, bounds, centroid, clip, clonePoly, FACES_STEP, normalOf, polysOf as polysOfMesh, polysSteps, Soup, tint, transformPoly, vert, type Poly, type Vert } from './poly';
 import { scaffold } from './scaffold';
 
 /** The colour of the open ground under a column (what its scorch mark recovers to). */
@@ -376,10 +376,13 @@ export function* blastSteps(intact: MeshData, s: Structure, plan: ShapePlan): Ge
   const prof = profileOf(s, plan);
   if (!prof.damaged || topplesWhole(prof) || s.kind === 'tree' || !apiece(prof) || fellWhole(s, plan.world, plan.terrain)) return blastChunks(intact, s, plan);
   const field = cutField(prof, 'now');
-  const polys = facesOf(intact, prof);
+  const polys = shaftOf(prof) ? facesOf(intact, prof) : yield* polysSteps(intact);
   yield;
-  const { removed } = breakPolys(polys, field, true);
-  yield;
+  const removed: Poly[] = [];
+  for (let i = 0; i < polys.length; i += FACES_STEP) {
+    for (const p of breakPolys(polys.length > FACES_STEP ? polys.slice(i, i + FACES_STEP) : polys, field, true).removed) removed.push(p);
+    yield;
+  }
   return yield* chunkSteps(intact, removed, prof, () => lookOf(polys, prof, field));
 }
 
@@ -456,9 +459,17 @@ function lookOf(polys: readonly Poly[], prof: Profile, field: Field): Look {
 
 /** The rubble heaps of a structure's columns blown down, as they lie once its pieces have landed (the flight raises them as the pieces come in). Null if there are none. */
 export function heapsOf(intact: MeshData, s: Structure, plan: ShapePlan): MeshData | null {
+  const g = heapSteps(intact, s, plan);
+  for (;;) {
+    const n = g.next();
+    if (n.done) return n.value;
+  }
+}
+export function* heapSteps(intact: MeshData, s: Structure, plan: ShapePlan): Generator<void, MeshData | null> {
   const prof = profileOf(s, plan);
   if (s.kind === 'dock' || s.kind === 'tree' || afloat(prof) || fellWhole(s, plan.world, plan.terrain)) return null;
-  const polys = polysOfMesh(intact);
+  const polys = yield* polysSteps(intact);
+  yield;
   const color = mix3(averageColor(polys, wallInks(polys)), rgb(DAMAGE_COLORS.rubble), 0.55);
   const b = new MeshBuilder({ ink: s.id });
   for (const col of prof.columns.values()) if (col.stage === 3 && col.cause === 'blast' && !col.mending && ownHeap(col)) heap(b, col, hash(s.seed, col.x, col.z), color);

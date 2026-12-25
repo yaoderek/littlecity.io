@@ -27,7 +27,7 @@ import { BLAST, FIRE } from '@/style/damage';
 import { styleVersion } from '@/core/style';
 import { fallSeconds } from '@/gen/damage/fall';
 import { SHAFT_KINDS } from '@/world/rubble';
-import { fellTo, undermined, WHOLE_KINDS } from '@/world/stands';
+import { fellTo, footingCounts, undermined, WHOLE_KINDS } from '@/world/stands';
 import { isLifted, LIFTED, MEND_STEPS, packRuin, ruinCause, ruinMending, ruinSettling, ruinStage, unpackRuin, type DamageCause, type DamageStage } from '@/world/damage';
 
 /** Fixed simulation step, seconds. */
@@ -151,6 +151,8 @@ export interface MischiefEngine {
   lift(cells: readonly CellKey[]): boolean;
   /** (Fighting 38) Theirs to lift soon: what is under them may go, and they wait. */
   claim(cells: readonly CellKey[]): void;
+  /** What the last blow left without a footing is still being asked for (its edits are not all there yet). */
+  readonly undermining: boolean;
   douse(cell: CellKey, amount: number): void;
   step(dt: number, env: Env): void;
   /** The edits since the last call, one per changed block, in cell order. */
@@ -244,12 +246,17 @@ export function createMischiefEngine(seed: number): MischiefEngine {
   /** Blocks gone down whose loads have not been asked about yet, and the buildings that came down with them. */
   let downs: CellKey[] = [];
   const fallen = new Set<StructureId>();
+  /** Downs whose loads are still to be asked about, MANY a step of the page. */
+  const later: { cells: CellKey[]; fly: boolean; out: (c: CellKey) => readonly [number, number] }[] = [];
+  const MANY = 250;
   /**
    * (Fighting 39) What stood on the blocks that just went, or hung from them, comes down with them: another building, a
    * flag, a tree, a cannon. `out`: the way the blast blew (it goes over that way); `fly`: its pieces are seen to fall.
    */
   const undermine = (fly: boolean, out: (c: CellKey) => readonly [number, number]): void => {
     if (downs.length === 0 || !world || !shape) return;
+    // (A wonder's whole wall gone at once: the rest in the frames to come, the same in the end whatever the order.)
+    if (downs.length > MANY && footingCounts()) later.push({ cells: downs.splice(MANY), fly, out });
     const from = downs;
     downs = [];
     const w = world;
@@ -746,7 +753,16 @@ export function createMischiefEngine(seed: number): MischiefEngine {
         }
       } else f.heat = Math.max(0, f.heat - amount);
     },
+    get undermining() {
+      return later.length > 0;
+    },
     step(dt, env) {
+      const l = later.shift();
+      if (l) {
+        downs.push(...l.cells);
+        undermine(l.fly, l.out);
+        timeFalls();
+      }
       acc += dt;
       while (acc >= STEP - 1e-9) {
         acc -= STEP;
@@ -798,6 +814,7 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       dropped.clear();
       downs = [];
       claimed.clear();
+      later.length = 0;
       fallen.clear();
       acc = 0;
     },

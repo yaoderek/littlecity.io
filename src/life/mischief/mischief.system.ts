@@ -15,7 +15,7 @@ import { compose, multiply, rotationX, rotationY, rotationZ, scaling, translatio
 import { hash, rand } from '@/core/rand';
 import { slice } from '@/core/slices';
 import { frameLeft } from '@/render/frame-work';
-import { blastChunks, blastSteps, heapsOf, removedMesh, roofSamplerOfMesh, type withDamage } from '@/gen/damage/damage';
+import { blastChunks, blastSteps, heapsOf, heapSteps, removedMesh, roofSamplerOfMesh, type withDamage } from '@/gen/damage/damage';
 import { chunkMatrix, flightMatrix, landsAt, restMatrix, restsAt, type Chunk } from '@/gen/damage/debris';
 import { CRACK, pathOf, sectionAt } from '@/gen/damage/fall';
 import { placed } from '@/gen/damage/settle';
@@ -25,7 +25,7 @@ import { clonePoly, Soup, tint } from '@/gen/damage/poly';
 import { allGenerators, allParts } from '@/gen/discover';
 import type { MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure, StructureId } from '@/resolve/plan';
-import { fellTo } from '@/world/stands';
+import { fellTo, footingCounts } from '@/world/stands';
 import { isLifted, ruinCause, ruinMending, ruinSettling, ruinStage, ruinUninhabitable } from '@/world/damage';
 import { shaftFall, SHAFT_KINDS } from '@/world/rubble';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SpawnSpec } from '../api';
@@ -163,6 +163,8 @@ interface Spout {
   z: number;
 }
 
+/** Hit a moment ago, its pieces being worked out: what came off, still in one piece. `great`: nothing stands in for it, and it takes its time. */
+interface Soon { h: InstanceHandle | null; great?: true; steps: Generator<void, Chunk[]>; age: number; launch: (all: Chunk[]) => void }
 interface State {
   d: Director;
   /** Everything this draws (so dispose takes back all of it). */
@@ -177,8 +179,7 @@ interface State {
   embers: Map<CellKey, Ember>;
   bombs: Map<number, BombDraw>;
   flights: Map<StructureId, Flight>;
-  /** Hit a moment ago, its pieces being worked out: what came off, still in one piece. */
-  soon: Map<StructureId, { h: InstanceHandle; steps: Generator<void, Chunk[]>; age: number; launch: (all: Chunk[]) => void }>;
+  soon: Map<StructureId, Soon>;
   /** Structures whose chunks should fly once the town shows them broken. */
   toFly: Set<StructureId>;
   /** (Platform 33) Pieces worked out before the town they fly off is shown (`piecesAhead`), of a structure as its hash says. */
@@ -342,12 +343,17 @@ function startFlight(st: State, stage: LifeStage, id: StructureId, prev: ShapePl
   if (!shape || !s) return;
   const got = st.made.get(id), made = got?.hash === s.hash ? got : null;
   st.made.delete(id);
-  const sound = made?.sound ?? soundOf(s, shape);
   const old = st.flights.get(id);
+  if (great(s) && !old && !wasDown(prev, id)) {
+    st.soon.get(id)?.h?.release();
+    st.soon.set(id, greatSoon(st, id, s, shape));
+    return;
+  }
+  const sound = made?.sound ?? soundOf(s, shape);
   // What came off stands there in one piece while its pieces are worked out, a little a frame: a tower's crack.
   const whole = old || wasDown(prev, id) ? null : made ? made.whole : removedMesh(sound, s, shape);
   if (whole) {
-    st.soon.get(id)?.h.release();
+    st.soon.get(id)?.h?.release();
     st.soon.set(id, { h: st.own.stage.spawnMesh(whole, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), steps: readySteps(blastSteps(sound, s, shape), sound, s, shape), age: 0, launch: (all) => launch(st, id, all, sound, s, shape) });
     return;
   }
@@ -355,6 +361,21 @@ function startFlight(st: State, stage: LifeStage, id: StructureId, prev: ShapePl
   if (all.length === 0) return;
   fromWhereTheyLie(all, old, sound, prev, id);
   launch(st, id, all, sound, s, shape);
+}
+
+/**
+ * (Fighting 38) As big as a wonder's whole wall: what came off it is not shown whole while its pieces are cut (that alone
+ * took half a second), and they are cut in as many frames as they need.
+ */
+const great = (s: Structure): boolean => s.cells.length > 60 && footingCounts();
+function greatSoon(st: State, id: StructureId, s: Structure, shape: ShapePlan): Soon {
+  let sound: MeshData | null = null;
+  const steps = function* (): Generator<void, Chunk[]> {
+    sound = soundOf(s, shape);
+    yield;
+    return yield* readySteps(blastSteps(sound, s, shape), sound, s, shape);
+  };
+  return { h: null, great: true, steps: steps(), age: 0, launch: (all) => launch(st, id, all, sound!, s, shape) };
 }
 
 /** A building's drawing without its damage: the one it was drawn from, else made. */
@@ -379,7 +400,7 @@ interface Made {
 function* piecesAhead(st: State, next: ShapePlan): Generator<void, void> {
   for (const id of st.toFly) {
     const s = next.structures.get(id);
-    if (!s || !settlingOf(next, id)) continue;
+    if (!s || great(s) || !settlingOf(next, id)) continue;
     const sound = soundOf(s, next);
     yield;
     const whole = st.flights.has(id) || wasDown(st.shape, id) ? null : removedMesh(sound, s, next);
@@ -404,7 +425,7 @@ function* drawPieces(all: readonly Chunk[], sound: MeshData, s: Structure, shape
     yield;
   }
   if (all.length === 0) return;
-  const heap = all.some((c) => c.path) ? heapsOf(sound, s, shape) : null;
+  const heap = all.some((c) => c.path) ? yield* heapSteps(sound, s, shape) : null;
   yield;
   drawnRest.set(all, { heap, bulk: yield* bulkSteps(all, one) });
   yield;
@@ -431,19 +452,19 @@ function stepSoon(st: State, dt: number): void {
   for (const [id, p] of st.soon) {
     p.age += dt;
     if (!settlingOf(st.shape!, id)) {
-      p.h.release();
+      p.h?.release();
       st.soon.delete(id);
       continue;
     }
     for (;;) {
       if (performance.now() >= till) {
         // (One that has waited long enough is finished whatever the frame has spent, but only one a frame.)
-        if (p.age <= SOON_MOST * (st.d.unhurried ? 3 : 1) || (forced !== null && forced !== id)) break;
+        if (p.great || p.age <= SOON_MOST * (st.d.unhurried ? 3 : 1) || (forced !== null && forced !== id)) break;
         forced = id;
       }
       const n = p.steps.next();
       if (!n.done) continue;
-      p.h.release();
+      p.h?.release();
       st.soon.delete(id);
       if (n.value.length > 0) p.launch(n.value);
       break;
@@ -554,7 +575,7 @@ function onEvent(st: State, stage: LifeStage, signals: Signals, e: MischiefEvent
     st.clears = [];
     for (const s of st.shakes) s.h?.release();
     for (const id of [...st.flights.keys()]) endFlight(st, id);
-    for (const p of st.soon.values()) p.h.release();
+    for (const p of st.soon.values()) p.h?.release();
     st.soon.clear();
     st.puffs = [];
     st.dust = [];
@@ -1327,7 +1348,7 @@ export default defineSystem<State>({
     for (const sl of st.sails.values()) sl.h.release();
     for (const h of st.lights.values()) h.release();
     for (const id of [...st.flights.keys()]) endFlight(st, id);
-    for (const p of st.soon.values()) p.h.release();
+    for (const p of st.soon.values()) p.h?.release();
     st.soon.clear();
     for (const b of st.bombs.values()) b.h.release();
     for (const s of [...st.spouts, ...st.clears]) s.h.release();
