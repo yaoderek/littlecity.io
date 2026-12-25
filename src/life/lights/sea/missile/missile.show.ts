@@ -27,8 +27,8 @@ const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const SIZE = 1.15;
 /** The trail: a puff every `every` columns, this many at most, staying this long (seconds) and growing to this; the first `near` go sooner, off the boat. */
 const TRAIL = { every: 0.85, most: 760, life: 24, grow: 1.6, wide: 1.4, near: 22 } as const;
-/** Its flame's skins: how wide and long each is (columns) and how solid, outer first. */
-const FLAMES = [[0.42, 1.75, 0.6], [0.42, 1.3, 0.85], [0.42, 0.8, 1]] as const;
+/** Its flame: how wide and long (columns). */
+const FLAME = { wide: 0.36, long: 1.7 } as const;
 /** Her missile's hatch (columns ahead of her middle, over the water). */
 const HATCH = { z: MISSILE_HATCH.z, y: MISSILE_HATCH.y + 0.06 } as const;
 const WIND = { n: 30, ahead: 22 } as const;
@@ -146,23 +146,21 @@ export default defineSystem<State>({
       st.body.setMatrix(fly(f.x, f.y, f.z, yaw, pitch, f.bank, SIZE, st.m));
       // Its flame: as long as its fuel lasts, white at its heart; the last three seconds it coughs.
       const left = f.fuel / FLIGHT.fuel, cough = f.fuel <= 0 ? 0 : f.fuel < 3 && Math.sin(st.clock * 23) * Math.sin(st.clock * 7.3) > 0.25 ? 0.35 : 1;
-      while (st.flames.length < FLAMES.length) st.flames.push(spawn(() => flameMesh(st.flames.length)));
-      const long = (0.45 + 0.55 * left) * cough * (f.boosting ? 1.75 : 1);
-      st.flames.forEach((h, i) => {
-        const [w, l, thick] = FLAMES[i]!, lick = 1 + 0.1 * Math.sin(st.clock * 61 + i * 2) + 0.07 * Math.sin(st.clock * 97 + i), back = 0.74 * SIZE;
-        const m = fly(f.x - n[0] * back, f.y - n[1] * back, f.z - n[2] * back, yaw, pitch, f.bank, 1, st.m), wide = w * (0.7 + 0.3 * cough) * (f.boosting ? 1.15 : 1) * (2 - lick), far = l * long * lick;
-        for (let c = 0; c < 3; c++) {
-          m[c] = m[c]! * wide;
-          m[4 + c] = m[4 + c]! * wide;
-          m[8 + c] = m[8 + c]! * far;
-        }
-        h.setMatrix(far < 0.01 ? HIDDEN : m);
-        h.setParams(thick);
-      });
-      // The trail, a puff every so far along the way flown.
+      if (!st.flames.length) st.flames.push(spawn(flameMesh));
+      const lick = 1 + 0.1 * Math.sin(st.clock * 61) + 0.07 * Math.sin(st.clock * 97 + 1), back = 0.74 * SIZE;
+      const wide = FLAME.wide * (0.6 + 0.4 * cough) * (f.boosting ? 1.2 : 1) * (2 - lick), far = FLAME.long * (0.45 + 0.55 * left) * cough * (f.boosting ? 1.6 : 1) * lick;
+      const flame = fly(f.x - n[0] * back, f.y - n[1] * back, f.z - n[2] * back, yaw, pitch, f.bank, 1, st.m);
+      for (let c = 0; c < 3; c++) {
+        flame[c] = flame[c]! * wide;
+        flame[4 + c] = flame[4 + c]! * wide;
+        flame[8 + c] = flame[8 + c]! * far;
+      }
+      st.flames[0]!.setMatrix(far < 0.01 ? HIDDEN : flame);
+      st.flames[0]!.setParams(1);
+      // The trail, a puff every so far along the way flown (behind the eye: it is seen on a turn, and from where the blast is watched).
       const flown = f.age * FLIGHT.speed;
       while (st.puffs * TRAIL.every < flown && f.fuel > 0) {
-        const back = flown - st.puffs * TRAIL.every + 2.1, i = st.puffs++, look = i % 3;
+        const back = flown - st.puffs * TRAIL.every + 4.2, i = st.puffs++, look = i % 3;
         if (st.trail.length >= TRAIL.most) {
           const old = st.trail.shift()!;
           st.spare[old.turn % 3]!.push(old.h);

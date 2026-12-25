@@ -62,13 +62,25 @@ export function tubeMesh(): MeshData {
   });
 }
 
-/** Its flame, one skin of it (0 outer, 1 middle, each a wash; 2 the white heart): from its bell at the origin back along -Z to a point 1 away, 1 wide at its fullest. */
-const FLAME = [['#f0642c', 1], ['#ffb52e', 0.7], ['#fff3c8', 0.42]] as const;
-export function flameMesh(skin: number): MeshData {
-  return cached(`missile-flame${skin}`, () => {
-    const [color, w] = FLAME[skin]!, b = new MeshBuilder({ ink: 'missile-flame' });
-    b.setColor(color).setPattern(skin < 2 ? MIST : airborne(PATTERN.glow)).setInk('flame');
-    b.at(rotationX(-Math.PI / 2), () => b.lathe(([[0.2, 0], [0.42, 0.08], [0.5, 0.2], [0.42, 0.42], [0.25, 0.68], [0.09, 0.9], [0, 1]] as const).map(([r, y]) => [r * w, y] as [number, number]), { segments: 14 }));
+/**
+ * Its flame: from its bell at the origin back along -Z to a point 1 away, about 1 wide at its fullest. White-hot at the bell,
+ * then amber, then orange to the tip: from behind each shows round the next. One ink: one outline round it all.
+ */
+const FLAME = [
+  ['#fff6d2', [[0.3, 0], [0.45, 0.05], [0.5, 0.13]]],
+  ['#ffc545', [[0.5, 0.13], [0.46, 0.25], [0.37, 0.38]]],
+  ['#f5822f', [[0.37, 0.38], [0.22, 0.6], [0.09, 0.83], [0, 1]]],
+] as const;
+export function flameMesh(): MeshData {
+  return cached('missile-flame', () => {
+    const b = new MeshBuilder({ ink: 'missile-flame' });
+    b.setPattern(airborne(PATTERN.glow)).setInk('flame');
+    b.at(rotationX(-Math.PI / 2), () => {
+      for (const [color, line] of FLAME) {
+        b.setColor(color);
+        b.lathe(line.map(([r, y]) => [r, y] as [number, number]), { segments: 14 });
+      }
+    });
     return b.build();
   });
 }
