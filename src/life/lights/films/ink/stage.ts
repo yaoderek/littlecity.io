@@ -34,6 +34,15 @@ export interface Look {
   gone?: { from: readonly [number, number]; far: number; dark: V3; left: V3 } | null;
 }
 
+export interface Foam {
+  close: number;
+  back?: number;
+  day?: number;
+  slid?: number;
+  glow: { x: number; y: number; r: number; k: number };
+  /** The eye over the ground it lies on: its height, its place from the water's edge, the way it looks; the way to the sea; how far up the land it came. */
+  ground?: { eye: V3; right: V3; up: V3; fwd: V3; sea: readonly [number, number]; far: number };
+}
 /** What the page's last pass is told (./glsl.ts PAGE_F); all left out: ink and paper alone. */
 export interface Page {
   ink?: V3;
@@ -47,6 +56,10 @@ export interface Page {
   rain?: { k: number; slant?: number; size?: number; colour?: V3 };
   fade?: { k: number; colour: V3 };
   wash?: { k: number; size?: number };
+  /** White water over it all. `close` 0 to 1: it closes round `glow`; `back` 0 to 1: it draws back over the sand to the sea, what is under the canvas showing; `day`: from the storm's blue to the dawn's rose; `slid`: how far its sheet has run toward the sea. */
+  foam?: Foam;
+  /** The picture the other way round (left is right). */
+  flip?: boolean;
   lift?: V3;
   gain?: V3;
   paper?: number;
@@ -565,7 +578,7 @@ export class InkStage {
       gl.activeTexture(gl.TEXTURE2 + i);
       gl.bindTexture(gl.TEXTURE_2D, t);
     });
-    const s = o.speed, m = o.impact, r = o.rain;
+    const s = o.speed, m = o.impact, r = o.rain, f = o.foam, g = f?.ground;
     p.all({
       tColor: 2, tId: 3, tDepth: 4, uPx: [1 / this.w, 1 / this.h], uLens: [this.lens.near, this.lens.far, (o.pen ?? 1.5) * size, this.aspect], uAspect: this.aspect,
       uInk: [...(o.ink ?? [0.2, 0.12, 0.16]), o.inkDark ?? 0.9], uInkK: [o.inner ?? 160, o.outer ?? 1400, 0.9 * size, 1],
@@ -573,7 +586,9 @@ export class InkStage {
       uImpact: [m ? 1 : 0, m?.cut ?? 0.5, m?.x ?? 0, m?.y ?? 0], uImpactA: m?.a ?? [0, 0, 0], uImpactB: m?.b ?? [1, 1, 1],
       uRain: [r?.k ?? 0, r?.slant ?? 0.35, 1, r?.size ?? 1], uRainC: r?.colour ?? [0.8, 0.86, 1],
       uFade: [...(o.fade?.colour ?? [0, 0, 0]), o.fade?.k ?? 0], uWash: [o.wash?.k ?? 0, o.wash?.size ?? 0.8, 0, 0],
-      uGrade: [o.lift ?? [0, 0, 0], o.gain ?? [1, 1, 1]], uPaper: o.paper ?? 0.07,
+      uGrade: [o.lift ?? [0, 0, 0], o.gain ?? [1, 1, 1]], uPaper: o.paper ?? 0.07, uFlip: o.flip ? -1 : 1,
+      uFoam: [f?.close ?? 0, f?.back ?? 0, f?.day ?? 0, f?.slid ?? 0], uFoamGlow: f ? [f.glow.x, f.glow.y, f.glow.r, f.glow.k] : [0, 0, 1, 0],
+      uFoamRay: [g?.right ?? [0.6, 0, 0], g?.up ?? [0, 0.36, 0], g?.fwd ?? [0, -0.08, -1]], uFoamEye: [...(g?.eye ?? [0, 3, 0]), g?.far ?? 40], uFoamSea: g?.sea ?? [0, 1],
     });
     gl.bindVertexArray(this.quad);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

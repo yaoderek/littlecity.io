@@ -25,7 +25,7 @@ export function track(p: Points, t: number): number {
 }
 
 /** What runs on through the film is summed once: how far the sea has run, how far she has sailed. */
-const STEP = 1 / 60, MOST = 40;
+const STEP = 1 / 60, MOST = 52;
 function summed(rate: Points): (t: number) => number {
   const n = Math.ceil(MOST / STEP) + 2, s = new Float64Array(n);
   for (let i = 1; i < n; i++) s[i] = s[i - 1]! + STEP * track(rate, (i - 0.5) * STEP);
@@ -147,7 +147,8 @@ function gaze(): V3 {
 /** The way of the eye: from her (where she would be with no throw), what it looks toward, its lens, its lean. The pictures are what it passes. */
 const KEYS: readonly (readonly [number, V3, V3, number, number])[] = [
   // Far off and low; close behind them; drawn back, when there is something to draw back from.
-  [0, [7, 4.2, 40], [-26, 21, -60], 50, 0], [4.7, [5.9, 4, 38], [-26, 21, -60], 50, 0], [7.4, [3.2, 2.55, 9], [-7, 7.4, -40], 44, 0], [8.7, [2.9, 2.55, 8.6], [-7, 7.6, -40], 44, 0], [11, [5.7, 5, 34], [-3, 20, -30], 63, -2.5], [AT.out, [6, 5.4, 37], [-3, 21, -30], 64, -3], [AT.wind, [5.7, 4.7, 32], [-3, 18, -30], 64, -4],
+  // (Until the great lamp is up she is in the very middle: the picture may still be turned the other way round, ./trailer.ts.)
+  [0, [7, 4.2, 40], [-10.5, 21, -60], 50, 0], [2.3, [6.6, 4.2, 39.4], [-10, 21, -60], 50, 0], [4.7, [5.9, 4, 38], [-26, 21, -60], 50, 0], [7.4, [3.2, 2.55, 9], [-7, 7.4, -40], 44, 0], [8.7, [2.9, 2.55, 8.6], [-7, 7.6, -40], 44, 0], [11, [5.7, 5, 34], [-3, 20, -30], 63, -2.5], [AT.out, [6, 5.4, 37], [-3, 21, -30], 64, -3], [AT.wind, [5.7, 4.7, 32], [-3, 18, -30], 64, -4],
   // The sail cracks full. The bow leaves the water. A speck on a hillside.
   [AT.sail, [3.3, 1, 3.5], [-0.2, 1.75, -0.3], 62, -14], [AT.sail + 0.6, [2.9, 0.7, 3.4], [-0.1, 1.7, -0.3], 63, -9], [AT.bow - 0.15, [2.7, -1.5, 3.1], [0.4, 0.8, -0.3], 72, 10], [AT.bow + 0.45, [2.7, -1.2, 3.6], [0.2, 0.9, -0.3], 72, 7], [AT.speck - 0.1, [30, 56, 60], [-2, -11, -6], 54, -10], [AT.speck + 0.5, [26, 50, 60], [-2, -9, -6], 55, -6],
   // Lightning draws the sky. Something under her.

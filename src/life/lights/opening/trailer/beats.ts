@@ -1,27 +1,28 @@
-// The opening film's one clock (Slice 07). Pure. Owner: Slice.
+// The opening film's one clock (Slice 07, 09). Pure. Owner: Slice.
 //
-//   0 to 14.8 s    the night: black water, one lantern; the great lamp's beam passes three times, and goes out (./night.ts)
-//   14.8 to 28.8   the storm, in cuts, until one wave stands over her and falls (./storm.ts)
-//   28.8 to 35.4   the paper white, and silence; the game's own morning washed in over it; the title; down to the town
+//   0 to 14.7 s    the night: black water, one lantern; the great lamp's beam passes three times, and goes out
+//   14.7 to 36     the storm, one unbroken way of the eye through twelve pictures (./way.ts), until one wave stands over her
+//   36 to 40.1     it falls and carries her: through the foam, up the sand, and back off it
+//   to 46.9        the game's own morning; the words; down to the town
 //
 // The morning is the game's own beach and Home's own hand-over, on its own clock (../beats.ts OPENING, fourteen seconds): `shore` says
-// where that clock stands. Under the night and the storm it waits at the moment the paper is taken off it.
+// where that clock stands. Under the night and the storm it waits at the moment the foam is taken off it.
 
-import { NIGHT } from './night';
-import { STORM_AT } from './storm';
 import { OPENING } from '../beats';
+import { AT } from './way';
 
 export const FILM = {
-  night: NIGHT.end,
-  white: STORM_AT.end,
-  /** The paper is washed away from… to… */
-  wash: [29.5, 31.3],
+  night: AT.wind,
+  /** The foam is over everything. */
+  white: AT.white,
+  /** It draws back from… to… */
+  wash: [37.6, 40.4],
   /** The eye comes down to the town from here. */
-  down: 32.7,
-  length: 35.4,
+  down: 44.2,
+  length: 46.9,
   noSkip: 1,
 } as const;
-/** The beach's clock while the paper is over it, and once the eye comes down. */
+/** The beach's clock while the foam is over it, and once the eye comes down. */
 const LIES = [10.02, 10.3] as const;
 
 export function shore(t: number): number {
@@ -29,11 +30,20 @@ export function shore(t: number): number {
   if (t < FILM.down) return LIES[0] + ((LIES[1] - LIES[0]) * (t - FILM.wash[0])) / (FILM.down - FILM.wash[0]);
   return Math.min(OPENING.length, LIES[1] + ((OPENING.length - LIES[1]) * (t - FILM.down)) / (FILM.length - FILM.down));
 }
-/** Reduced motion: the night from its second pass, no storm at all, the morning. Where the film stands `s` seconds in; `white`: the paper coming. */
-export const CALM = { from: 6.6, out: 13.6, paper: 1.2 } as const;
+
+/** The words: when each begins to be written, how long the hand takes, when it is washed away. */
+export const WORDS = [
+  { key: 'opening.light', from: 1.5, write: 1.5, gone: 6.9 },
+  { key: 'opening.from', from: 7.7, write: 1, gone: 11.3 },
+  { key: 'opening.out', from: 13.2, write: 0.6, gone: 15.8 },
+  { key: 'opening.ashore', from: 39.4, write: 0.9, gone: 43 },
+  { key: 'opening.again', from: 43.3, write: 0.6, gone: 46.2 },
+] as const;
+
+/** Reduced motion: the night, no storm at all, the morning; the words are the film. Where the film stands `s` seconds in; `white`: the foam coming. */
+export const CALM = { hold: AT.wind - 0.1, out: 16.4, paper: 1.2 } as const;
 export function calmly(s: number): { t: number; white: number } {
-  const t = CALM.from + s;
-  if (t < CALM.out) return { t, white: 0 };
-  if (t < CALM.out + CALM.paper) return { t, white: (t - CALM.out) / CALM.paper };
-  return { t: FILM.white + (t - CALM.out - CALM.paper), white: 0 };
+  if (s < CALM.out) return { t: Math.min(s, CALM.hold), white: 0 };
+  if (s < CALM.out + CALM.paper) return { t: CALM.hold, white: (s - CALM.out) / CALM.paper };
+  return { t: FILM.white + (s - CALM.out - CALM.paper), white: 0 };
 }
