@@ -15,8 +15,8 @@ describe('the duel against a seeded hand', () => {
   }, 60_000);
 
   test('a hard turn while its ring closes spoils the shot; holding her course does not', () => {
-    // (Seed 4 since 2026-12-15: with the long gun's reach at 15 she ends seed 1's sloop before it lands a ball when she holds her course.)
-    const held = fight(4, () => false), turned = fight(4, () => true);
+    // (Seed 2 since Fighting 32: with the long gun's reach at 19 she ends seed 4's sloop before it lands a ball when she holds her course.)
+    const held = fight(2, () => false), turned = fight(2, () => true);
     expect(held.shots).toBeGreaterThan(0);
     expect(held.spoiled).toBeLessThanOrEqual(1);
     expect(turned.spoiled).toBeGreaterThanOrEqual(turned.shots - 1);

@@ -12,7 +12,7 @@ export interface Near {
 }
 
 /** Columns off her at the most: her fleet's own reach to join her (fleet.rules.ts FLEET.join). */
-export const NEXT = { reach: 44 } as const;
+export const NEXT = { reach: 55 } as const;
 
 /** The ship after `now` in the list, round and round, or null: no other near. `can`: afloat and hers to take. */
 export function nextShip<T extends Near>(ships: readonly T[], now: string, at: { x: number; z: number }, can: (s: T) => boolean = () => true): T | null {

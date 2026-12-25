@@ -490,7 +490,7 @@ export default defineSystem<State>({
       const ride = (): ReturnType<typeof hullOf> => hullOf(stage);
       if (x.what === 'grapnels' && over) say(st, 'sea-duel-grapnels', lines.line('duel.grapnels'), over.x, over.y, over.z, ride);
       else if (x.what === 'sunk' && x.sunk) say(st, 'sea-duel-sunk', lines.line('duel.sunk'), x.sunk.x, SEA_Y + 3.2, x.sunk.z, undefined, SAID_HOME);
-      else if (x.what === 'fleet-sunk' && x.sunk && !x.to) say(st, 'sea-duel-fleet-sunk', lines.line('duel.fleet-sunk'), x.sunk.x, SEA_Y + 3.2, x.sunk.z);
+      else if (x.what === 'fleet-sunk' && x.sunk && !x.to && helm) say(st, 'sea-duel-fleet-sunk', lines.line('duel.fleet-sunk'), x.sunk.x, SEA_Y + 3.2, x.sunk.z);
       else if (x.what === 'first-back' && over) say(st, 'sea-duel-first-back', lines.line(x.why === 'gold' ? 'duel.first-back.gold' : 'duel.first-back.yard'), over.x, over.y, over.z, ride, SAID_HOME);
       else if (x.what === 'boarded' && over) say(st, 'sea-duel-boarded', lines.line('duel.boarded', { n: x.n ?? 0 }), over.x, over.y, over.z, ride);
       else if (x.what === 'strikes') {

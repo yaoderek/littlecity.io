@@ -2101,6 +2101,24 @@
       "state": "building",
       "what": "Two houses, chop a tree, claim dark land with a house, stall, orchard, then silence. Missions start only when you click them. Windmill much later, no bakery step.",
       "links": []
+    },
+    {
+      "id": "s46-first-sail",
+      "title": "The first sail and the rescue",
+      "area": "Start & economy",
+      "ref": "Sea 46",
+      "state": "building",
+      "what": "Take the helm the moment the boat is mended. At the harbour mouth, wrecked sailors with a lantern give you a cannon and gold, and tell of the Great Lighthouse.",
+      "links": []
+    },
+    {
+      "id": "p34-tests",
+      "title": "Fewer, better tests",
+      "area": "Code health",
+      "ref": "Platform 34",
+      "state": "building",
+      "what": "Cut tests of feel, looks and old behaviour. GitHub run from 8 minutes to under 3.",
+      "links": []
     }
   ],
   "quick": [

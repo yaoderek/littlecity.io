@@ -190,7 +190,7 @@ export interface ShipClaim {
   heading: number;
 }
 
-/** One of her ships a foe sees: its craft and its key (`first`, `cog-3`), where it lies, and whether her hand is on its helm. */
+/** One of her ships a foe sees: its craft and its key (`first`, `cog-3`), where it lies, and whether it is the one the fight is against first: her hand on its helm, or (Fighting 32) with nobody at a helm, the one that leads her fleet on (`leadOf`). */
 export interface SeenShip extends ShipClaim {
   key: string;
   helm: boolean;
@@ -210,6 +210,10 @@ interface Registry {
   /** (Platform 14d) The owners' names in order, kept until a claim is made. */
   owners: string[] | null;
   her: FoeHer | null;
+  /** (Fighting 32) Nobody at a helm and a fight on: the ship that leads her fleet now (`keepLead`). */
+  lead?: () => FoeHer | null;
+  /** (Fighting 32) What the water does to that ship now (`carryLead`), by who says so. */
+  carry?: Map<string, { x: number; z: number; turn: number; at: number }>;
   gone: ((craft: FoeCraft) => boolean) | null;
   ships: Map<string, () => readonly ShipClaim[]>;
   veils: Map<string, () => readonly Veil[]>;
@@ -630,6 +634,32 @@ export function atHelmOf(ctx: Ctx): FoeHer | null {
   return h && ctx.s.played - h.at <= HER_STALE ? h : null;
 }
 
+/**
+ * (Fighting 32) A fight goes on with nobody at a helm: whoever sails her fleet then (the fleet's rules) says which of her
+ * ships leads it and where she is, or null: no fight, or a hand on a helm.
+ */
+export function keepLead(ctx: Ctx, lead: () => FoeHer | null): void {
+  registryOf(ctx).lead = lead;
+}
+
+/** (Fighting 32) The ship a fight is against first: hers at the helm, else the one that leads her fleet on by itself; null: neither. */
+export function leadOf(ctx: Ctx): FoeHer | null {
+  return atHelmOf(ctx) ?? registryOf(ctx).lead?.() ?? null;
+}
+
+/** (Fighting 32) What a fight does to the ship that leads with nobody at her helm (a set in columns a second, her bow turned in degrees a second): her mate sails with it. */
+export function carryLead(ctx: Ctx, name: string, by: { x: number; z: number; turn?: number }): void {
+  (registryOf(ctx).carry ??= new Map()).set(name, { x: by.x, z: by.z, turn: by.turn ?? 0, at: ctx.s.played });
+}
+
+/** (Fighting 32) All of it together now (what was said a moment ago is old: `HER_STALE`). */
+export function leadCarried(ctx: Ctx): { x: number; z: number; turn: number } {
+  const out = { x: 0, z: 0, turn: 0 };
+  for (const c of registryOf(ctx).carry?.values() ?? [])
+    if (ctx.s.played - c.at <= HER_STALE) [out.x, out.z, out.turn] = [out.x + c.x, out.z + c.z, out.turn + c.turn];
+  return out;
+}
+
 /** A rules (the fleet) claims her ships afloat that foes may see; asked whenever they are wanted. A second claim of one name replaces the first. */
 export function claimShips(ctx: Ctx, name: string, list: () => readonly ShipClaim[]): void {
   registryOf(ctx).ships.set(name, list);
@@ -646,7 +676,7 @@ export function shipsSeen(ctx: Ctx, all = false): SeenShip[] {
   const unseen = (key: string): boolean => hid !== null && hid.some((f) => f(key));
   const out: SeenShip[] = [];
   const keys = new Set<string>();
-  const h = atHelmOf(ctx);
+  const h = leadOf(ctx);
   if (h) {
     const craft = h.craft ?? { kind: 'first', ship: null };
     const key = craftKey(craft);
