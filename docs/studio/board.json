@@ -2029,6 +2029,69 @@
       ],
       "ref": "Sea 43",
       "updated": "2026-12-24T15:30:00.000Z"
+    },
+    {
+      "id": "f35-read",
+      "title": "A fight you can read",
+      "area": "Enemies & fights",
+      "ref": "Fighting 35",
+      "state": "building",
+      "what": "Red circle where each enemy shot will land, a red crosshair on your target, no more red marks over enemies, and every high gun can be hit.",
+      "links": []
+    },
+    {
+      "id": "s45-treasure",
+      "title": "Treasure that takes you somewhere",
+      "area": "World & sea",
+      "ref": "Sea 45",
+      "state": "todo",
+      "what": "The map turns with your boat and tucks into a corner, shows on the main map, leads to far regions and pays in items for your ship.",
+      "links": []
+    },
+    {
+      "id": "sl08-siege",
+      "title": "The raid film without clouds",
+      "area": "Look & art",
+      "ref": "Slice 08",
+      "state": "building",
+      "what": "One unbroken camera move into the raid on your town and back.",
+      "links": []
+    },
+    {
+      "id": "n10-talk",
+      "title": "Towns that talk and remember",
+      "area": "World & sea",
+      "ref": "Neighbours 10",
+      "state": "todo",
+      "what": "Natural lines. Fire on a town and it remembers, then comes back for revenge under its own name.",
+      "links": []
+    },
+    {
+      "id": "l11-great",
+      "title": "Great lighthouses made great",
+      "area": "World & sea",
+      "ref": "Lighthouses 11",
+      "state": "todo",
+      "what": "Much bigger and unlike any other light. Shots burst on them, and they never fall.",
+      "links": []
+    },
+    {
+      "id": "h34-lesson",
+      "title": "Learn the fleet by one small fight",
+      "area": "Ships & fleet",
+      "ref": "Home 34",
+      "state": "todo",
+      "what": "After your first built ship: add her to the fleet, target with T, switch with R, and what happens when a ship sinks.",
+      "links": []
+    },
+    {
+      "id": "h35-ruins",
+      "title": "Ruins worth mending",
+      "area": "World & sea",
+      "ref": "Home 35",
+      "state": "todo",
+      "what": "Unique buildings that rebuild in two seconds and give a real reward.",
+      "links": []
     }
   ],
   "quick": [

@@ -1,0 +1,7 @@
+# Slice 08: the raid on her town, one unbroken shot
+Derek, 2026-12-24: "the town under siege still has the clouds in, clouds out which I don't like. I want it to be continuous." On the 24th he said the same of all films: "a natural transition from the gameplay into the scene and seamless out as well".
+You made the films and the seamless flights of the Colossus and the kraken. Now the same for the raid: from wherever her view is (the town, the map, a helm far away) the eye lifts and flies in one unbroken move to the raiders coming in, holds them, and glides back to exactly where it was. No cloud, no card, no bar, no cut. From a helm very far off: rise high and come down, still one move; if land or mist would stream in late along the way, make it ready first and go round by the higher path.
+1. First the raid film and every other thing that comes in or goes out on clouds when a town is attacked, by day and by night, hers and an ally's (`films/raid`, `fighting/town-attack`, scene `town-siege`, `town-night-raid`). Fighting 34 (`davis`) is changing what raiders do: leave the rules of the raid to it, take the film and the camera.
+2. Then every other film that still closes and opens on cloud, the storm's first (its picture also flickers grey: mend it). When none uses the cloud, delete it.
+3. The film never takes long: raid 5 s at most, and skippable at once.
+Check with a strip of 24 pictures from the last moment of play to the first moment after, for each; no jump between two neighbours. Rules: `docs/studio/WAVE-2026-12-22.md`.
