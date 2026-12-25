@@ -5,6 +5,7 @@ import { rand } from '@/core/rand';
 import type { Empire, NationId, Power } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
+import { holdRevenge, revengeDue } from '../neighbours/memory';
 import { stanceOf } from '../neighbours/towns';
 import { ASSAULT, FORT_REBUILD, FORTS, MEND, RAID, SHIP_WAR } from '../tuning';
 import { assaultRaider, bossFight, chooseRaider, FIGHTING_BAG, fightingBag, heldHard, leadOf, nextIn, raiderOfRaid, raidSize, readFightingBag, seaAttacksOf, theftOf } from './raids';
@@ -78,10 +79,13 @@ export function installFighting(ctx: Ctx): void {
     if (r.nextAt !== null && idle) r.nextAt += dt;
     if (r.nextAt !== null && !idle && held.idleFor > RAID.touchedWithin) r.nextAt = Math.max(r.nextAt, s.played + RAID.afterHold);
     held.idle = idle;
+    // (Neighbours 10) A town's revenge goes by the same clock: not while she is idle, nor in a fight or with a card open.
+    if (idle || heldHard(held.why)) holdRevenge(ctx, dt);
     held.idleFor = idle ? held.idleFor + dt : 0;
     if (!s.sea.sailed) return;
     const at = readFightingBag(s).sailedAt, sailedAt = typeof at === 'number' && Number.isFinite(at) ? at : (fightingBag(s).sailedAt = r.count > 0 ? 0 : s.played);
     if (r.nextAt !== null && r.nextAt < sailedAt + RAID.sailing) r.nextAt = sailedAt + RAID.sailing;
+    holdRevenge(ctx, 0, sailedAt + RAID.sailing);
   }
   function raidTick(): boolean {
     const r = s.raid;
@@ -100,6 +104,7 @@ export function installFighting(ctx: Ctx): void {
       r.under = null;
       r.count = Math.max(0, r.count - 1);
       r.nextAt = s.played + RAID.afterCalledOff;
+      holdRevenge(ctx, 0, r.nextAt);
       emit('raidEnded', { id: off.id, repelled: true, burnt: 0, gold: 0 });
       emit('changed', null);
       return true;
@@ -108,6 +113,21 @@ export function installFighting(ctx: Ctx): void {
       // Never reported (the page closed mid-raid and Defence did not take it up): closed, nothing lost.
       if (!sea?.under(r.under.id) && s.played - r.under.startedAt >= RAID.staleAfter) closeRaid({ repelled: true, burnt: 0, stolen: false, prize: null });
       return false;
+    }
+    // (Neighbours 10) A town she fired on comes for her home, in the place of a raid. (Her very first raid is the gentle one: it waits for that.)
+    const by = sea && !held.idle && !heldHard(held.why) && (r.count > 0 || r.nextAt === null) ? revengeDue(ctx) : null;
+    if (by !== null) {
+      const id = r.nextId;
+      if (!bossFight(ctx) && sea!.begin(id, { soft, dark, by })) {
+        r.nextId++;
+        r.under = { id, startedAt: s.played, first: false };
+        held.begun.add(id);
+        if (r.count > 0) r.count++;
+        r.nextAt = null;
+        emit('changed', null);
+        return true;
+      }
+      holdRevenge(ctx, 0, s.played + RAID.afterHold);
     }
     if (r.nextAt === null || s.played < r.nextAt) return false;
     // Only while playing: an idle game is never attacked (design 11.2; Review Focus 1).

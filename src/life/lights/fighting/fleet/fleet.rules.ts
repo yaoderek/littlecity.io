@@ -56,7 +56,6 @@ import { atHelmOf, letHerGo, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_H
 import { powerOf } from '@/empire/lights/lighthouses/powers';
 import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { broadside as twoSided, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
-import { gunFiredAt } from '@/empire/lights/neighbours/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT, SHIP_KINDS } from '@/empire/lights/sea/tuning';
@@ -1219,7 +1218,6 @@ export default defineRules<FleetBag, Fleet>({
         balls.push({ ship: key, foe: foe.id, fromX: at.x, fromZ: at.z, x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, fired: t, lands: t + FLEET_GUN.flight });
       }
       bag.shots++;
-      gunFiredAt(ctx, at.x, at.z); // (a town in reach of her gun cools: Neighbours 02b)
     }
 
     const tell = (what: FleetTold['what'], key: string): void => {

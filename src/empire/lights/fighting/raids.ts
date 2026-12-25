@@ -203,8 +203,8 @@ export interface SeaAttacks {
   ready(count: number): boolean;
   /** One due now: does an attack from the sea come (else a landing)? `soft`: she is at sea or looks elsewhere; `dark`: dusk or night. */
   wants(o: { count: number; soft: boolean; dark: boolean }): boolean;
-  /** It sets out. False: there is no water off her town to lie in. */
-  begin(id: number, o: { soft: boolean; dark: boolean }): boolean;
+  /** It sets out (`by`: this town's own ships, come for revenge: Neighbours 10). False: there is no water off her town to lie in. */
+  begin(id: number, o: { soft: boolean; dark: boolean; by?: string }): boolean;
   /** The attack of this id is one of these: they close it themselves. */
   under(id: number): boolean;
   /** (Fighting 34) Raiders got off with this much of her gold: they run for the open sea with it. */

@@ -29,17 +29,17 @@ export function stanceLine(was: Stance | null, now: Stance, town: string): strin
 
 /**
  * Each met town's stance as last seen, told once on a change. `step` takes the towns now and gives the lines to
- * say (a town first seen, or met just now, says nothing: its stance is not a change).
+ * say (none of a `quiet` one's; a town first seen, or met just now, says nothing: its stance is not a change).
  */
 export class StanceWatch {
   private seen = new Map<string, Stance>();
-  step(states: readonly Pick<TownState, 'id' | 'met' | 'stance'>[], name: (id: string) => string): string[] {
+  step(states: readonly Pick<TownState, 'id' | 'met' | 'stance'>[], name: (id: string) => string, quiet: (id: string) => boolean = () => false): string[] {
     const out: string[] = [];
     for (const s of states) {
       if (!s.met) continue;
       const line = stanceLine(this.seen.get(s.id) ?? null, s.stance, name(s.id));
       this.seen.set(s.id, s.stance);
-      if (line) out.push(line);
+      if (line && !quiet(s.id)) out.push(line);
     }
     return out;
   }

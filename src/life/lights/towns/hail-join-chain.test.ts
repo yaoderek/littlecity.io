@@ -1,6 +1,6 @@
 // (Neighbours 09) The hail→join chain as a player plays it, seeds 7 and 12: the prepared scene `ready=hail-from-missions`
-// opened as the shell opens it, the Missions naming the nearest town, her pier's word "Hail <name>" once the boat is in
-// reach, E (the act) hailing her, the line ticked, then "Ask <name> to join: 800 gold" (said short of gold, E telling
+// opened as the shell opens it, the Missions naming the nearest town, her pier's word "Talk to <name>" once the boat is in
+// reach, E (the act) hailing her, the line ticked, then "Ask <name> to join you: 800 gold" (said short of gold, E telling
 // so), the gold earned by playing on, E again: she joins, and that line is ticked too.
 import '@/life/lights/towns/grow';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
@@ -76,10 +76,10 @@ describe.each([7, 12])('hail then join, seed %i', (seed) => {
         .sort((p, q) => Math.hypot(p.x - fire.x, p.z - fire.z) - Math.hypot(q.x - fire.x, q.z - fire.z))
         .map((tw) => tw.id),
     );
-    // The Missions, ashore and at the helm: "Hail <name>", how under it at the helm.
+    // The Missions, ashore and at the helm: "Talk to <name>", how under it at the helm.
     const f = factsAt({ chapter: 4 });
-    expect(townStops().map((s) => s.text(f))).toEqual([`Hail ${town.name}`]);
-    expect(townTodo()).toMatchObject({ text: `Hail ${town.name}`, hint: 'Sail to her pier and press E.' });
+    expect(townStops().map((s) => s.text(f))).toEqual([`Talk to ${town.name}`]);
+    expect(townTodo()).toMatchObject({ text: `Talk to ${town.name}`, hint: 'Sail to the pier and press E.' });
     const hailId = townStops()[0]!.id;
 
     // The boat where the scene lays her: in sight of her pier, out of the hail's reach.
@@ -134,7 +134,7 @@ describe.each([7, 12])('hail then join, seed %i', (seed) => {
     let o = ringNow();
     expect(o?.target.id).toBe(town.id);
     expect(o!.d).toBeLessThanOrEqual(TOWN_REACH);
-    expect(o!.act.word(w, o!.target)).toBe(`Hail ${town.name}`);
+    expect(o!.act.word(w, o!.target)).toBe(`Talk to ${town.name}`);
 
     // E: the bell, she is met and hailed; the hail's line is done (the Missions tick it as it leaves).
     expect(o!.act.do(w, o!.target)).toBe(true);
@@ -145,12 +145,12 @@ describe.each([7, 12])('hail then join, seed %i', (seed) => {
 
     // The next line: ask her to join, for her price; at her pier the word is the same.
     const price = n.joinPrice(town.id)!;
-    expect(townStops().map((s) => s.text(f))).toEqual([`Ask ${town.name} to join: ${price.toLocaleString('en')} gold`]);
+    expect(townStops().map((s) => s.text(f))).toEqual([`Ask ${town.name} to join you: ${price.toLocaleString('en')} gold`]);
     const joinId = townStops()[0]!.id;
     o = ringNow();
     expect(o?.target.id).toBe(town.id);
     expect(o!.act.name).toBe('join');
-    expect(o!.act.word(w, o!.target)).toBe(`Ask ${town.name} to join: ${price.toLocaleString('en')} gold`);
+    expect(o!.act.word(w, o!.target)).toBe(`Ask ${town.name} to join you: ${price.toLocaleString('en')} gold`);
     if (e.gold < price) {
       // Short of gold: E says so, and nothing is paid.
       expect(o!.act.do(w, o!.target)).toBe(false);

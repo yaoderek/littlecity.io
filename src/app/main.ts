@@ -1749,7 +1749,7 @@ function frame(now: number): void {
   const findMarks = ui?.lights?.finds?.marks() ?? null;
   // (Interface, Stage 3, marked: the survivor towns and a raid's longship on the map, handed when they change.)
   const mapTowns = lightsRun ? (ui?.lights?.mapTowns() ?? null) : null;
-  const townsKeyNow = mapTowns ? `${mapTowns.towns.map((x) => `${x.id}${x.met ? '+' : '-'}`).join(',')}|${mapTowns.raid ? `${mapTowns.raid.x},${mapTowns.raid.z}` : ''}` : '';
+  const townsKeyNow = mapTowns ? `${mapTowns.towns.map((x) => `${x.name}${x.met ? '+' : '-'}`).join(',')}|${mapTowns.raid ? `${mapTowns.raid.x},${mapTowns.raid.z}` : ''}` : '';
   if (lightsRun && !survey && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey) || (towns && towns.smokeKey !== smokeKey) || townsKeyNow !== mapTownsKey || (nations && nations.marksKey !== nationsKey))) {
     mistVersion = lightsRun.field.version;
     nationsKey = nations?.marksKey ?? '';

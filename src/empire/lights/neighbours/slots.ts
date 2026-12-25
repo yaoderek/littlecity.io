@@ -8,7 +8,7 @@
 // as most tests make one), the rules are as they were before: her trader brings today's two
 // deals (towns.ts `drawDeals`), and a hail says nothing.
 //
-// What an entry says lives in its own `<name>.lines.ts`; the entry names its lines by key.
+// What a town says is its voice's (./voices.ts), whatever its kind.
 
 import type { Character } from '@/world/big/towns';
 import type { Deal, Good, Stance } from '../../lights-api';
@@ -61,8 +61,6 @@ export interface KindDef {
   covers: readonly Character[];
   /** What she makes, by character (the town-maker's MAKES: one of these is drawn for each town). */
   makes: Partial<Record<Character, readonly Good[]>>;
-  /** Her hail's lines (keys of its own `<name>.lines.ts`): a greeting by stance, her make ({good}), her terms ({gold}), a warning of red sails. */
-  lines: { greet: Record<Stance, string>; makes: string; terms: string; redSails: string };
   /** Her pier life by stance. */
   pier: Record<Stance, PierLife>;
 }

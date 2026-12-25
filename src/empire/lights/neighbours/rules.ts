@@ -4,7 +4,7 @@
 // by her) is read with `neighboursOf(empire)`.
 //
 // Standing (Neighbours 02, tuning.ts STANDING): hailed +5 once, a deal +4, her trader leaving
-// with nothing -3, a gun fired within her reach -10; a town day with none of these drifts her 1 toward 25. Her
+// with nothing -3; fired on, she turns wary and remembers it (./memory.ts); a town day with none of these drifts her 1 toward 25. Her
 // trader's cargo and her kind are the slots' (slots.ts), found by file name under src/life/lights/towns/.
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
@@ -15,12 +15,13 @@ import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
 import { ASSAULT, BLOCK_PRICE, GATHER_TIMEOUT, JOIN, RAID, STANDING, TOWN_DAY, TRADE } from '../tuning';
 import { neighboursBag, townBag } from './bag';
-import { gunFiredAt } from './guns';
+import { dealCounted, deedsOf, isHostile, isSore, saySorry, shotLanded, sorryPrice, type Deed } from './memory';
 import { nationsOf, unseenIn, warnsAt } from './nations';
 import { cargoOf, kindFor, type KindDef } from './slots';
 import { drawDeals, GOOD_OF, stanceOf } from './towns';
+import { voiceKey } from './voices';
 
-/** One line of a town's hail, by key (her kind's `*.lines.ts`): the shell fills `{town}`, `{good}` (the good's name) and `{gold}`. */
+/** One line of a town's hail, by key (its voice's: ./voices.ts, src/life/lights/towns/voices/voices.lines.ts): the shell fills `{town}`, `{good}` (the good's name) and `{gold}`. */
 export interface HailWord {
   key: string;
   town: string;
@@ -37,7 +38,7 @@ export interface Neighbours {
   hail(id: string): boolean;
   /** Whether she has been hailed. */
   hailed(id: string): boolean;
-  /** What she says when hailed, in order: a greeting by stance, her make, her terms (not wary, not joined), a warning of each nation installed (placed, not yet noticed; friendly or neutral towns only). */
+  /** What it says when first talked to, in order: a greeting by stance; what its trader pays for (the town whose trader calls on her); its terms (not wary, not joined); a warning of each nation installed (placed, not yet noticed; friendly or neutral towns only). */
   hailWords(id: string): readonly HailWord[];
   /** Her kind (a kind folder's), or null (none installed). */
   kindOf(id: string): KindDef | null;
@@ -45,8 +46,16 @@ export interface Neighbours {
   joinPrice(id: string): number | null;
   /** Why she cannot be asked to join now, or null (she can): wary of her ('unfriendly'), the gold short, joined already. */
   joinWhy(id: string): 'unknown' | 'joined' | 'unfriendly' | 'gold' | null;
-  /** A gun of hers was fired from (x, z): every town within her reach of it -10 (her guns call it: ./guns.ts). Answers the towns so cooled. */
-  gunFired(x: number, z: number): readonly string[];
+  /** (10) A shot of hers came down at (x, z), on something that stands or not (./memory.ts). Answers the town it wronged, or null. */
+  shotLanded(x: number, z: number, block?: boolean): string | null;
+  /** (10) How it stands between them: 'sore' fired on, 'hostile' again and again; null: nothing of the kind. */
+  grudge(id: string): 'sore' | 'hostile' | null;
+  /** (10) What sorry costs now, or null: nothing to be sorry for. */
+  sorryPrice(id: string): number | null;
+  /** (10) She says sorry with that gold: all is forgotten. False: nothing to be sorry for, or not the gold. */
+  saySorry(id: string): boolean;
+  /** (10) What passed between her and the towns in the last seconds (each the same object while it is kept). */
+  deeds(): readonly Deed[];
 }
 
 /** The Neighbours part of an empire made by createEmpire. */
@@ -101,7 +110,7 @@ export function installNeighbours(ctx: Ctx): void {
     for (const town of ctx.townList) {
       const t = townOf(town.id);
       const b = townBag(s, town.id);
-      if (!t.met || t.joined) {
+      if (!t.met || t.joined || b.mem?.due != null) {
         b.quiet = null;
         continue;
       }
@@ -157,6 +166,8 @@ export function installNeighbours(ctx: Ctx): void {
     if (s.played < tr.nextAt) return false;
     // (Fighting 30) None sails into a fight, nor to a broken pier: she comes once it is over and mended.
     if (s.raid.under || pierBroken(ctx)) return false;
+    // (Neighbours 10) Nor from a town she has fired on again and again.
+    if (isHostile(ctx, t.id)) return false;
     const deals = dealsOf(t, tr.calls);
     tr.calls++;
     tr.here = { town: t.id, deals, leavesAt: s.played + TRADE.waits };
@@ -168,6 +179,7 @@ export function installNeighbours(ctx: Ctx): void {
   }
   function dealDone(town: string, index: number): void {
     addStanding(town, STANDING.deal);
+    dealCounted(ctx, town);
     const first = !s.traded;
     s.traded = true;
     if (first && s.raid.nextAt === null && s.raid.count === 0) s.raid.nextAt = s.played + RAID.afterFirstDeal;
@@ -246,10 +258,12 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
       const st = ctx.townOf(id);
       const stance = stanceOf(st.standing);
       const out: HailWord[] = [];
-      if (kind) out.push({ key: kind.lines.greet[stance], town: town.name }, { key: kind.lines.makes, town: town.name, good: town.makes });
-      if (kind && stance !== 'wary' && !st.joined && my.joinPrice(id) !== null) out.push({ key: kind.lines.terms, town: town.name, gold: my.joinPrice(id)! });
+      if (!kind) return out;
+      out.push({ key: voiceKey(town.name, stance), town: town.name });
+      if (town === ctx.townList[0] && !st.joined && !isHostile(ctx, id)) out.push({ key: voiceKey(town.name, 'wants'), town: town.name, good: town.wants });
+      if (stance !== 'wary' && !st.joined && my.joinPrice(id) !== null) out.push({ key: voiceKey(town.name, 'terms'), town: town.name, gold: my.joinPrice(id)! });
       // (Neighbours 06) Each nation installed, placed and not yet noticed: a friendly or neutral town warns of her.
-      if (kind && warnsAt(st.standing)) for (const n of nationsOf(ctx)) if (unseenIn(s, n.id)) out.push({ key: kind.lines[n.warns], town: town.name });
+      if (warnsAt(st.standing)) for (const n of nationsOf(ctx)) if (unseenIn(s, n.id)) out.push({ key: voiceKey(town.name, n.warns), town: town.name });
       return out;
     },
     kindOf(id) {
@@ -258,7 +272,11 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
     },
     joinPrice: (id) => my.joinPrice(id),
     joinWhy: (id) => my.joinWhy(id),
-    gunFired: (x, z) => gunFiredAt(ctx, x, z),
+    shotLanded: (x, z, block) => shotLanded(ctx, x, z, { block: block === true }),
+    grudge: (id) => (isHostile(ctx, id) ? 'hostile' : isSore(ctx, id) ? 'sore' : null),
+    sorryPrice: (id) => sorryPrice(ctx, id),
+    saySorry: (id) => saySorry(ctx, id),
+    deeds: () => deedsOf(ctx),
     askToJoin(id) {
       const t = ctx.townList.find((x) => x.id === id);
       if (!t || !ctx.canJoin(id)) return false;

@@ -120,7 +120,7 @@ export interface Facts {
    * (Neighbours 09) The town in sight's step (src/life/lights/towns/town-step.ts): her name, what to do (hail her, ask
    * her to join for `gold`). Absent or null: none.
    */
-  town?: { name: string; act: 'hail' | 'join'; gold?: number } | null;
+  town?: { name: string; act: 'hail' | 'join' | 'sorry'; gold?: number } | null;
   /**
    * (Neighbours 09b) The next lighthouse's line in the Missions (./next-light.ts): its words, what stands in the way, where
    * it is. Absent or null: none (before chapter 4, or every light lit).
@@ -277,7 +277,7 @@ export const STEPS: readonly Step[] = [
       const tw = f.town;
       if (!tw) return '';
       if (tw.act === 'hail') return townStep.line('town-step.hail', { town: tw.name });
-      return townStep.line('town-step.join', { town: tw.name, gold: num(tw.gold ?? 0) });
+      return townStep.line(tw.act === 'sorry' ? 'town-step.sorry' : 'town-step.join', { town: tw.name, gold: num(tw.gold ?? 0) });
     },
     point: (f) => (f.town ? [{ world: 'town' }, { world: 'boat' }] : []),
   },

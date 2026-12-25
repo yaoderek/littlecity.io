@@ -21,6 +21,8 @@ import type { Empire } from '../api';
 const SAIL = '<svg class="lc-route-sail" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18l-3 4H6z" fill="#5a2f28" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M11 3v14M11 4 4.5 15H11zM12.5 5c4 2 6 6 6.5 10h-6.5z" fill="#c8362f" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 /** Seconds the end's line stands. */
 const STANDS = 7;
+/** (Neighbours 10) Seconds a town's ship come to help is told of. */
+const HELPS = 6;
 /** Pixels down the screen the sum's foot stands at the least: under the foe's bar, and under the line at the top while it is there. */
 const UNDER = { line: 130, bar: 84 } as const;
 /** How high over the water the sum stands: the masthead. */
@@ -39,13 +41,15 @@ export interface AttackAlert {
 
 export const attackOf = (e: Empire): TownAttack | null => contentOf(e, rules);
 /** The line of an attack under way: seen, coming on, and as the great ship comes. */
-export function sayNow(a: Pick<Attack, 'kind' | 'ships' | 'fired'> & Partial<Pick<Attack, 'boat' | 'loot'>>): string {
+export function sayNow(a: Pick<Attack, 'kind' | 'ships' | 'fired'> & Partial<Pick<Attack, 'boat' | 'loot' | 'by'>>): string {
   if (a.loot) return sayLoot(a.loot);
   const b = a.boat;
   if (b && b.phase !== 'gone' && !b.empty) return lines.line(b.phase === 'out' ? 'town-attack.on-boat' : 'town-attack.on-rob');
   if (b?.folk && b.phase === 'back') return lines.line('town-attack.loot-folk');
   if (a.ships.some((s) => s.kind === 'great' && (s.mode === 'comes' || s.mode === 'fires'))) return lines.line('town-attack.on-great');
   if (a.kind === 'chase') return '';
+  // (Neighbours 10) A town she fired on, come for it: by its name.
+  if (a.by) return lines.line(a.fired ? 'town-attack.on-revenge' : 'town-attack.seen-revenge', { town: a.by.name });
   return a.fired ? lines.line(`town-attack.on-${a.kind}`) : lines.line(`town-attack.seen-${a.kind}`);
 }
 /** Her gold: gone, back, or lost. */
@@ -65,6 +69,8 @@ export function createAttackAlert(o: { empire(): Empire; stage: LifeStage; look(
   let told = -1, until = 0, said = '';
   /** Since when she has been near the ship that has her gold, at a helm (0: she is not). */
   let near = 0;
+  /** (Neighbours 10) The attack a town's ship came to help in, and since when. */
+  let helped = -1, helps = 0;
   /** What the button does now. */
   let does: 'see' | 'home' | null = null;
   const thief = (): { x: number; z: number } | null => {
@@ -122,7 +128,9 @@ export function createAttackAlert(o: { empire(): Empire; stage: LifeStage; look(
       // (Near them it steps aside after a moment, for it would cover the ship she is after; the Missions say it still.)
       const l = a?.loot?.ship && !a.loot.end ? a.loot : null;
       near = l && boat && Math.hypot(boat.x - l.x, boat.z - l.z) < HOME ? near || now : 0;
-      const text = a?.loot ? (near && now - near > STANDS ? '' : sayNow(a)) : a && at() ? (helm && !far && !a.boat ? '' : sayNow(a)) : now < until ? said : '';
+      if (a?.ally && helped !== a.id) [helped, helps] = [a.id, now];
+      const help = a?.ally && !a.loot && !a.boat && now - helps < HELPS ? lines.line('town-attack.ally', { town: a.ally.name }) : '';
+      const text = help ? help : a?.loot ? (near && now - near > STANDS ? '' : sayNow(a)) : a && at() ? (helm && !far && !a.boat ? '' : sayNow(a)) : now < until ? said : '';
       does = !a || !text || a.loot?.end || (!helm && inJob()) ? null : !helm ? 'see' : seaOf(o.stage)?.home?.(false) === 'ok' ? 'home' : null;
       if (text && words.textContent !== text) words.textContent = text;
       if (does) {
