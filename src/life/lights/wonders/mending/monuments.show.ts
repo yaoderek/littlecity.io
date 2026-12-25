@@ -11,7 +11,7 @@ import { mischiefOf } from '@/life/mischief/director';
 import monuments from './monuments.rules';
 
 /** Every so many seconds, so many buildings at least; a great one goes up in about so many rounds. */
-const PACE = { every: 0.5, buildings: 3, rounds: 18 } as const;
+const PACE = { every: 0.5, buildings: 6, rounds: 18 } as const;
 
 export default defineSystem<{ stage: LifeStage; in: number; share: number }>({
   id: 'lights.wonders.mending',

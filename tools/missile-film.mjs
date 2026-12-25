@@ -226,7 +226,7 @@ try {
       const [{ mischiefOf }, { contentOf }, { empireOf }, { default: rules }] = await Promise.all(['/src/life/mischief/director.ts', '/src/empire/lights/shared/content.ts', '/src/life/lights/empire.ts', '/src/life/lights/wonders/mending/monuments.rules.ts'].map((m) => import(m)));
       const state = () => {
         const d = mischiefOf(lc.view.stage), m = contentOf(empireOf(lc.view.stage), rules);
-        return `${m.down.length} down, ${m.broken().length}/${m.broken(true).length} broken${d.busy ? ', busy' : ''}${d.blowing ? ', blowing' : ''}, ${d.engine.burning().length} burn, ${(lc.falling?.coming ?? []).map((c) => c.phase)}`;
+        return `${m.down.length} down, ${m.broken().length}/${m.broken(true).length} broken${d.busy ? ', busy' : ''}${d.blowing ? `, blowing (${[d.engine.flying && 'pieces', d.engine.undermining && 'footings', d.bombs.length && 'bombs', d.waves.length && 'waves', d.strikes.length && 'strikes'].filter(Boolean)})` : ''}${d.asked ? `, asked ${d.asked.length}` : ''}, ${d.engine.burning().length} burn, ${(lc.falling?.coming ?? []).map((c) => c.phase)}`;
       };
       const worst = [];
       let last = from;

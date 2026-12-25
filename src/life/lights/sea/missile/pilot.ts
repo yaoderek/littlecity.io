@@ -17,6 +17,7 @@ import type { EyePose } from '@/render/api';
 import { SLOTS, slotBox, slotOf } from '@/world/big/chart';
 import { unpackRuin } from '@/world/damage';
 import { inSolid } from '../../fighting/blast/solid';
+import { giantOn, inGiant } from '../../fighting/wonder-fights/colossus/felled';
 import { blowAt, burstAt, downOn, type Down } from '../../lighthouses/fall/falls';
 import { giantCells } from '../../wonders/colossus';
 import { FLIGHT, flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull } from './flight';
@@ -130,12 +131,14 @@ const NO_HANDS = { x: 0, y: 0, dx: 0, dy: 0, boost: false };
 
 /** (Fighting 38) What the blast leaves as it is: only the blocks inside the Colossus, which nobody sees (its body is drawn, and falls by itself). */
 let inside: Set<CellKey> | null = null;
-export function spared(cell: CellKey): boolean {
+export const spared = (cell: CellKey): boolean => insideGiant().has(cell);
+/** Those blocks. */
+export function insideGiant(): ReadonlySet<CellKey> {
   if (!inside) {
     const s = slotOf('colossus'), [x0, z0] = s ? slotBox(s) : [0, 0];
     inside = new Set(s ? giantCells().map(([x, y, z]) => key(x0 + x, y, z0 + z)) : []);
   }
-  return inside.has(cell);
+  return inside;
 }
 
 /** What a nose laid this way comes to: the nearest wonder or town in its way within a flight, or the sea ahead. */
@@ -166,6 +169,9 @@ export function createPilot(host: PilotHost): Pilot {
     solid(x, y, z) {
       // (Lighthouses 11) A lighthouse's drawn tower.
       if (inSolid(x, y, z)) return true;
+      // (Fighting 38) The Colossus, as it stands: its drawn body, not the arches inside it.
+      const giant = giantOn(host.stage);
+      if (giant && inGiant(giant, x, y, z)) return true;
       const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
       if (cx < 0 || cz < 0 || cy < 0 || cx >= host.size || cz >= host.size || cy >= SIZE_Y) return false;
       const b = host.world().blocks.get(key(cx, cy, cz));
@@ -239,7 +245,7 @@ export function createPilot(host: PilotHost): Pilot {
     const d = mischiefOf(host.stage), town = d.town;
     host.goesOff({ x: p[0], z: p[2] });
     // (On a tower its cloud goes up a little short of it: the stem would hide the fall.)
-    const [bx, , bz] = noseOf({ heading: on.f.heading, pitch: 0 }), short = inSolid(x + bx, y, z + bz) || inSolid(x, y, z) ? PILOT.short : 0;
+    const [bx, , bz] = noseOf({ heading: on.f.heading, pitch: 0 }), g = giantOn(host.stage), short = inSolid(x + bx, y, z + bz) || inSolid(x, y, z) || (g && inGiant(g, x + bx, y, z + bz)) ? PILOT.short : 0;
     const was = d.nukeNow([p[0] - bx * short, p[1], p[2] - bz * short], spared, PILOT.mega);
     const down = new Set<number>();
     for (const h of was.hit) {

@@ -38,6 +38,8 @@ export interface Mass {
   stones: number[];
   ids: readonly StructureId[];
   cells: ReadonlySet<CellKey>;
+  /** What of it is drawn and not built (the Colossus's body), in the world's own place. */
+  drawn?: readonly (() => MeshData)[];
 }
 
 /** `from`: the world point the stones' places are told from. Fills `masses` with which stones are whose. */
@@ -57,17 +59,12 @@ export function* lumpsOf(shape: ShapePlan, masses: readonly Mass[], from: readon
       floors.add(f);
       decks.add(above(c));
     }
-    for (const id of [...m.ids, ...floors]) {
-      const of = floors.has(id) ? decks : m.cells, cells = new Set(shape.structures.get(id)?.cells), all = [...cells].every((c) => of.has(c)), has = (c: CellKey): boolean => cells.has(c);
-      const mesh = drawingOf(shape, id), p = mesh?.position;
-      if (!mesh || !p) continue;
-      yield;
+    const sort = function* (mesh: MeshData, mine: ((i: number) => boolean) | null): Generator<void, void> {
+      const p = mesh.position;
       for (let i = 0; i < p.length; i += 9) {
         const x = (p[i]! + p[i + 3]! + p[i + 6]!) / 3, y = (p[i + 1]! + p[i + 4]! + p[i + 7]!) / 3, z = (p[i + 2]! + p[i + 5]! + p[i + 8]!) / 3;
-        if (!all) {
-          // (Only what is of this mass: the rest of the building stands.)
-          if (!of.has(cellBehind(mesh, i, has))) continue;
-        }
+        // (Only what is of this mass: the rest of the building stands.)
+        if (mine && !mine(i)) continue;
         const row = Math.floor(y / high), gx = Math.floor((x + (row % 2) * wide * 0.5) / wide), gz = Math.floor((z + (row % 2) * wide * 0.5) / wide);
         const k = row * 1048576 + gx * 1024 + gz, l = lumps.get(k), t = { mesh, corner: i / 3 };
         if (l) l.push(t);
@@ -77,6 +74,17 @@ export function* lumpsOf(shape: ShapePlan, masses: readonly Mass[], from: readon
           yield;
         }
       }
+    };
+    for (const part of m.drawn ?? []) {
+      yield* sort(part(), null);
+      yield;
+    }
+    for (const id of [...m.ids, ...floors]) {
+      const of = floors.has(id) ? decks : m.cells, cells = new Set(shape.structures.get(id)?.cells), all = [...cells].every((c) => of.has(c)), has = (c: CellKey): boolean => cells.has(c);
+      const mesh = drawingOf(shape, id);
+      if (!mesh) continue;
+      yield;
+      yield* sort(mesh, all ? null : (i) => of.has(cellBehind(mesh, i, has)));
     }
     for (const faces of lumps.values()) {
       const c = faces.length * 3, v = c * 2;

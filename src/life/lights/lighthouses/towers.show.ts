@@ -14,7 +14,7 @@
 // Caps: a tower's gulls 3/2/0 while dark, 1/1/0 lit, 7/4/0 more as it is lit; at the rough levels no night pool.
 
 import type { Mat4Like } from '@/core/mat4';
-import { CELL_H } from '@/core/grid';
+import { CELL_H, key } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire, Lighthouse } from '@/empire/lights-api';
@@ -34,6 +34,7 @@ import { lampGlowMesh, rayMesh, towerBeamMesh, towerCut, towerMesh, towerOutline
 import { setTowerBoxes } from '@/render/mist';
 import type { ShapePlan } from '@/resolve/plan';
 import { slotOf } from '@/world/big/chart';
+import { ruinStage } from '@/world/damage';
 import { noseOf } from '../sea/missile/flight';
 import { flownOn } from '../sea/missile/pilot';
 import { standSolid } from '../fighting/blast/solid';
@@ -208,7 +209,7 @@ function eyeFrom(p: { x: number; y: number; z: number }): { yaw: number; pitch: 
 function drawLamp(st: State, w: Tower, signals: Signals): void {
   const { x, y, z } = w.lamp;
   const s = signals.time.seconds, night = 1 - signals.time.light;
-  const lamp = w.fall && !w.fall.whole ? { glow: 0, spark: 0, lit: false } : w.t < 0 ? { glow: 0, spark: 0, lit: false } : w.t === Infinity ? { glow: w.lampBack, spark: 0, lit: true } : lampAt(w.t);
+  const lamp = (w.fall && !w.fall.whole) || (!w.look && w.gone) ? { glow: 0, spark: 0, lit: false } : w.t < 0 ? { glow: 0, spark: 0, lit: false } : w.t === Infinity ? { glow: w.lampBack, spark: 0, lit: true } : lampAt(w.t);
   const eye = eyeFrom(w.lamp);
   const vast = w.look === 'pharos';
   const chain = w.look === 'stripes' || w.look === 'stone' || w.look === 'rock';
@@ -324,7 +325,13 @@ function breakTowers(st: State, dt: number): void {
     }
   }
   for (const w of st.towers.values()) {
-    if (!w.look) continue;
+    if (!w.look) {
+      // (A wonder's own lantern burns while its block stands: felled with the wonder, it is out, and comes back with it.)
+      const { x, y, z } = w.lamp;
+      w.gone = ruinStage(st.shape!.world.blocks.get(key(Math.floor(x), Math.floor(y / CELL_H), Math.floor(z)))?.ruin) === 3;
+      w.lampBack = w.gone ? 0 : Math.min(1, w.lampBack + dt / UP.lamp);
+      continue;
+    }
     if (f && !w.fall) {
       const n = noseOf(f), dx = w.foot.x - f.x, dz = w.foot.z - f.z, d = Math.hypot(dx, dz);
       if (d < AIMED.far && (dx * n[0] + dz * n[2]) / Math.max(1, d * Math.hypot(n[0], n[2])) > AIMED.nose) fallingOf(st, w);
