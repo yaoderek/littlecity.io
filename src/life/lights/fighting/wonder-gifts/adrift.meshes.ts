@@ -53,9 +53,10 @@ export const bellWeedMesh = (): MeshData =>
     return b.build();
   });
 
-/** Each item's light: what glows round it and stands up in a shaft over it, and the motes that go up out of it. */
-const LIGHT: Readonly<Record<ItemId, readonly [halo: string, mote: string]>> = {
-  'living-heart': ['#ffe9a0', '#ffe28a'],
+/** Each giant's item's light: what glows round it and stands up in a shaft over it, and the motes that go up out of it (any other's is gold). */
+const GOLD = ['#ffe9a0', '#ffe28a'] as const;
+const LIGHT: Readonly<Partial<Record<ItemId, readonly [halo: string, mote: string]>>> = {
+  'living-heart': GOLD,
   'drowned-bell': ['#a9f7e2', '#b8ffe9'],
   'sky-anchor': ['#d4efff', '#ffffff'],
   'krakens-arm': ['#ffc7b8', '#ffd9a0'],
@@ -66,7 +67,7 @@ const LIGHT: Readonly<Record<ItemId, readonly [halo: string, mote: string]>> = {
 export const haloMesh = (item: ItemId): MeshData =>
   cached(`item-halo-${item}`, () => {
     const b = new MeshBuilder({ ink: 'sea36-halo' });
-    b.setPattern(MIST).setInk('halo').setColor(LIGHT[item][0]);
+    b.setPattern(MIST).setInk('halo').setColor((LIGHT[item] ?? GOLD)[0]);
     smoothBall(b, 0, 0, 0, 1, 1, 1, 14, 9);
     return b.build();
   });
@@ -75,7 +76,7 @@ export const haloMesh = (item: ItemId): MeshData =>
 export const shaftMesh = (item: ItemId): MeshData =>
   cached(`item-shaft-${item}`, () => {
     const b = new MeshBuilder({ ink: 'sea36-halo' });
-    b.setPattern(MIST).setInk('halo').setColor(LIGHT[item][0]);
+    b.setPattern(MIST).setInk('halo').setColor((LIGHT[item] ?? GOLD)[0]);
     b.lathe([[1, 0], [0.8, 0.35], [0.5, 0.75], [0.16, 1]], { segments: 14 });
     return b.build();
   });
@@ -84,7 +85,7 @@ export const shaftMesh = (item: ItemId): MeshData =>
 export const moteMesh = (item: ItemId): MeshData =>
   cached(`item-mote-${item}`, () => {
     const b = new MeshBuilder({ ink: 'item-mote' });
-    b.setPattern(airborne(PATTERN.glow)).setInk('mote').setColor(LIGHT[item][1]);
+    b.setPattern(airborne(PATTERN.glow)).setInk('mote').setColor((LIGHT[item] ?? GOLD)[1]);
     smoothBall(b, 0, 0, 0, 0.5, 0.5, 0.5, 8, 5);
     return b.build();
   });
