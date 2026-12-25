@@ -33,7 +33,10 @@ A saved town `--save record.json --url '?empire=1'` (the dock-fleet scene, kept)
 |---|---|---|---|
 | Ten unseen full-screen layers of the interface (the ships' glows, the ships' map, the horizon's canvas) leave the page while unlit | peak gfx 614, together 1771; end gfx 561 | peak gfx 532, together 1715; end gfx 519 | kept, 3 runs each |
 | On a phone the map's painter starts once the map is near, not as the town comes in | peak 1226 + 546, together 1742; end page 1109 | peak 1166 + 528, together 1675; end page 990 | kept, 3 runs each; the map opened with M looks as before |
+| Built scripts written in ASCII (escapes for a few dashes and quotes): Safari kept 40 MB of the game's source at two bytes a letter | together 1701; end page 1000 | together 1684; end page 983 | kept, 4 runs each |
 | A district's own land, its quay and its lane without whole-map tables (720 MB of them asked for in one opening) | together 1817 | 1841 | lost: a new table costs only what is written on it |
+| A phone's tiles built by the town worker, not a worker of their own, opened only while there is work | together 1653 | 1676 | lost: the work's own memory moved with it |
+| The movers' room on the card made once, at the 1.7 M vertices it comes to, not grown four times | together 1697 | 1734 | lost |
 | Moving meshes stay off the card until shown | together 1702 | 1742 | lost |
 | Sky and table textures sent whole each frame | | | nothing to win: WebKit does not copy the whole array |
 | A collection forced all the way through the opening | 1250 page | 1125 page | not a fix; most of the peak is really held |
