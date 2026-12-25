@@ -321,9 +321,9 @@ export class Director {
    * The crater (`crater`) takes the land round the point; columns that are water already are left as they are.
    */
   private goNuke(id: number, point: readonly [number, number, number], spare?: (cell: CellKey) => boolean, size = 1): BlastEvent {
-    const plan = this.engine.blastPlan(point, NUKE.power * size, { fly: NUKE.fly * size, rim: true, wet: true });
     // (A bigger one's cracked glass goes little further than its wreckage: thousands of buildings lose no window.)
-    const hits = spare ? plan.hits.filter((h) => !spare(h.cell) && (h.stage > 1 || h.d < BLAST.wreck * NUKE.power * size * 1.1)) : plan.hits;
+    const plan = this.engine.blastPlan(point, NUKE.power * size, { fly: NUKE.fly * size, rim: true, wet: true, ...(size > 1 ? { reach: BLAST.wreck * NUKE.power * size * 1.1 } : {}) });
+    const hits = spare ? plan.hits.filter((h) => !spare(h.cell)) : plan.hits;
     this.waves.push({ t: 0, hits, next: 0, size });
     const blast: BlastEvent = { point: [...point] as [number, number, number], power: NUKE.power * size, water: plan.water, hit: hits.map((h) => ({ cell: h.cell, stage: h.stage })), lit: [] };
     this.emit({ type: 'blast', bomb: id, blast, nuke: true, size });
