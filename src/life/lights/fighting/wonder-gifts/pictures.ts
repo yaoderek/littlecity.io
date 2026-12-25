@@ -35,6 +35,13 @@ const ART: Readonly<Record<ItemId, string>> = {
     `<path d="M24 30v14M19 34h10M14 36.500c.5 5 4.500 8 10 8s9.500-3 10-8" fill="none" stroke="#3a2f2a" stroke-width="6.200" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<path d="M24 30v14M19 34h10M14 36.500c.5 5 4.500 8 10 8s9.500-3 10-8" fill="none" stroke="#eab84c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<path d="M3 31c-1.500-3 1.500-5 3.500-4 1-2.500 5-2 5 .5 2.500 0 2.500 3.500 0 3.500zM36.500 30c-1.500-2.500 1-4.500 3-3.500 1-2 4.300-1.500 4.300.7 2 .3 1.900 2.800 0 2.800z" fill="#fff" ${INK}/>`,
+  // An arm of the kraken in a curl, pale suckers inward, its torn root below.
+  'krakens-arm':
+    `<circle cx="24" cy="24" r="21" fill="#ffd9c9"/>` +
+    `<path d="M9 44c-1-9 0-15 2-21C13.500 12.500 20 6 28 6c8 0 13 6 13 13.500 0 7-5 12-11.500 12-5.500 0-9-3.800-9-8.300 0-3.800 2.800-6.500 6.300-6.500 2.800 0 4.700 2 4.700 4.400 0 1.300-.8 2.300-2 2.500 .3-1.800-.8-3-2.400-3-1.500 0-2.600 1.100-2.600 2.800 0 2.500 2 4.400 5 4.400 4 0 7-3.300 7-8 0-5-3.500-8.800-8.700-8.800C22 11 19 16.500 18.500 24c-.4 6 .5 13 2.500 20z" fill="#c9525f" ${INK}/>` +
+    `<path d="M13 40c-.4-6 .3-12 1.800-17C16.500 16 20.500 9.500 27 8.700" fill="none" stroke="#7e2f4b" stroke-width="2.200" stroke-linecap="round"/>` +
+    `<g fill="#fff4de" stroke="#3a2f2a" stroke-width="1"><circle cx="18.200" cy="39.500" r="2.200"/><circle cx="17" cy="33.500" r="2.100"/><circle cx="16.800" cy="27.500" r="2"/><circle cx="18" cy="21.500" r="1.900"/><circle cx="20.500" cy="16" r="1.700"/><circle cx="25" cy="12.300" r="1.600"/><circle cx="30.500" cy="12.200" r="1.500"/><circle cx="35" cy="15.500" r="1.400"/></g>` +
+    `<ellipse cx="15" cy="44" rx="6.200" ry="2.200" fill="#f6c3a2" ${INK}/>`,
 };
 
 export const itemPicture = (id: ItemId, cls = 'lc-item-pic'): string => `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${ART[id].replace(/(\.\d+?)0+(?=\D)/g, '$1')}</svg>`;

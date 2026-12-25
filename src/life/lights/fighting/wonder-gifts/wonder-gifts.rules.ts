@@ -28,6 +28,8 @@ import type { Given, Giving } from './gift';
 import { WONDER_GIFTS } from './gifts';
 import { shipsWith } from './gift';
 import type { Power, Used } from './power';
+import { beastGives, isBeast } from './beast';
+import { seizing, type Seized } from './kraken/seize';
 import { mending } from './world-tree/mending';
 
 /** Columns from a wonder's water she is there; and off her ship a gift comes to lie, nearest first. */
@@ -81,6 +83,8 @@ export interface WonderGifts {
   readonly mends: readonly { ship: string; at: number }[];
   isle(ship: string): Readonly<IsleNow> | null;
   readonly bombs: readonly Bomb[];
+  /** The enemy the kraken's arms hold. */
+  readonly seized: Readonly<Seized> | null;
   /** The item of the ship she steers that waits for her word (G), how far it is ready (0 to 1) and whether it is at work; null: none. */
   power(): { item: ItemId; ready: number; on: boolean } | null;
   /** Her word: toward a point of the water, or (null) at what it finds itself. */
@@ -117,8 +121,9 @@ export default defineRules<GiftsBag, WonderGifts>({
     const s = ctx.s;
     const fleet = () => fleetOf(ctx);
     const bell = bells(ctx), leaf = mending(ctx), isle = isles(ctx, () => fleet()?.focused ?? null);
+    const arms = seizing(ctx, () => fleet()?.focused ?? null);
     /** The items that wait for her word. */
-    const powers: Partial<Record<ItemId, Power>> = { 'sky-anchor': isle };
+    const powers: Partial<Record<ItemId, Power>> = { 'sky-anchor': isle, 'krakens-arm': arms };
     const mine = (): { item: ItemId; how: Power; her: ReturnType<typeof shipsWith>[number] } | null => {
       const item = itemOn(s.content, atHelmOf(ctx)?.craft?.ship), how = item ? powers[item] : undefined, her = item && how ? shipsWith(ctx, item).find((o) => o.helm) : undefined;
       return item && how && her ? { item, how, her } : null;
@@ -227,6 +232,9 @@ export default defineRules<GiftsBag, WonderGifts>({
       mends: leaf.mends,
       isle: isle.isle,
       bombs: isle.bombs,
+      get seized() {
+        return arms.seized;
+      },
       power() {
         const m = mine();
         return m && { item: m.item, ...m.how.now(m.her) };
@@ -293,20 +301,20 @@ export default defineRules<GiftsBag, WonderGifts>({
           if (!her) since.clear();
           else
             for (const g of WONDER_GIFTS) {
-              if (bag.given.includes(g.wonder) || !nearTo(g.wonder, her.x, her.z) || !won(g.wonder)) {
+              if (bag.given.includes(g.wonder) || !(isBeast(g.wonder) ? beastGives(ctx, g.wonder, her.x, her.z) : nearTo(g.wonder, her.x, her.z) && won(g.wonder))) {
                 since.delete(g.wonder);
                 continue;
               }
               if (!since.has(g.wonder)) since.set(g.wonder, t);
               if (t - since.get(g.wonder)! < g.after) continue;
-              const at = isItem(g.gift) ? water([1.5, 1.5], her.x, her.z, her.heading, g.from) : { x: her.x, z: her.z };
+              const at = isItem(g.gift) ? water([1.5, 1.5], her.x, her.z, her.heading, isBeast(g.wonder) ? { x: her.x + directionOf(her.heading)[0], z: her.z + directionOf(her.heading)[1] } : g.from) : { x: her.x, z: her.z };
               if (!at) continue;
-              giving = { wonder: g.wonder, gift: g.gift, at: t, lasts: g.lasts, fromX: g.from.x, fromZ: g.from.z, x: at.x, z: at.z, heading: her.heading };
+              giving = { wonder: g.wonder, gift: g.gift, at: t, lasts: g.lasts, fromX: isBeast(g.wonder) ? at.x : g.from.x, fromZ: isBeast(g.wonder) ? at.z : g.from.z, x: at.x, z: at.z, heading: her.heading };
               changed = true;
               break;
             }
         }
-        for (const did of [bell.step(), leaf.step(dt), isle.step(dt), hand.step(dt)]) if (did) changed = true;
+        for (const did of [bell.step(), leaf.step(dt), isle.step(dt), hand.step(dt), arms.step()]) if (did) changed = true;
         return changed;
       },
     };

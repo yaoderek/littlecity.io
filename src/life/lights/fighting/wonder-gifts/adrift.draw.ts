@@ -3,6 +3,7 @@
 //
 //   the Living Heart   falls from the World Tree, leaves and petals turning after it, and settles over the water
 //   the Drowned Bell   the sea boils; it comes up streaming with weed and water, and tolls once for itself
+//   the Kraken's Arm   the same way, writhing
 //   the Sky Anchor     down out of the clouds, hung from the little isle that will ride over her
 import { SEA_Y } from '@/core/grid';
 import { isItem, type ItemId } from '@/empire/lights/sea/items';
@@ -10,7 +11,7 @@ import { wakeRing } from '@/life/boats/afloat';
 import { splashAt } from '@/life/lights/fighting/blast/hit';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { clamp01, easeInOut, easeOut } from '@/life/motion/ease';
-import { fly, place } from '@/life/motion/pose';
+import { fly, mulInto, place } from '@/life/motion/pose';
 import { choirBellMesh, goldMesh } from '../wonder-fights/cathedral/choir.meshes';
 import { plunge, spray } from '../wonder-fights/water';
 import { bellWeedMesh, haloMesh, heartMesh, moteMesh, shaftMesh } from './adrift.meshes';
@@ -18,6 +19,7 @@ import { hullBy, out, type Kit, type P3 } from './draw';
 import { drawChain, drawIsle, footOf, puffs } from './floating-isles/isle.draw';
 import { anchorMesh } from './floating-isles/isle.meshes';
 import type { Giving } from './gift';
+import { armItemMesh } from './kraken/arms.meshes';
 import { greenMesh, leaves } from './world-tree/leaf.draw';
 import type { Adrift } from './wonder-gifts.rules';
 
@@ -34,6 +36,10 @@ export function drawItem(k: Kit, item: ItemId, x: number, y: number, z: number, 
     k.cast.put('item-anchor', anchorMesh, fly(x, y - 0.35 * size, z, yaw, lean, 0, 0.85 * size, k.m));
     drawIsle(k, x, up, z, 0, { size: isle, yaw: yaw * 0.5 });
     drawChain(k, [x, y + 0.36 * size, z], [x, footOf(up, isle), z], 0);
+  } else if (item === 'krakens-arm') {
+    // (It is not quite dead: it flexes.)
+    const w = 1 + 0.04 * Math.sin(k.t * 2.6);
+    k.cast.put('item-arm', armItemMesh, mulInto(k.m, fly(x, y, z, yaw, lean, 0.1 * Math.sin(k.t * 1.9), 1.25 * size, k.m2), fly(0, 0, 0, 0, 0, 0, w, k.m3)));
   } else {
     fly(x, y + 0.95 * size, z, yaw, lean, 0, size, k.m);
     k.cast.put('bell', choirBellMesh, k.m, 1, 0, 0, 0);
@@ -113,7 +119,7 @@ export class AdriftDraw {
       }
       return;
     }
-    // Up from the drowned door: the water boils and heaps, and it breaks out of it.
+    // Up from below: the water boils and heaps, and it breaks out of it.
     const v = clamp01((s - 1.3) / 1.5), rise = easeOut(v), over = s > 2.8 ? Math.exp(-(s - 2.8) * 1.2) : 1;
     if (s < 1.4 && Math.floor(s * 8) !== Math.floor((s - k.dt) * 8)) spray(k.fx, g.x + Math.sin(s * 40) * 1.4, g.z + Math.cos(s * 31) * 1.4, 3, 2 + s, 0.9);
     this.pool(k, item, g.x, g.z, clamp01(s / 1.6));
@@ -136,7 +142,7 @@ export class AdriftDraw {
       splashAt(k.fx, k.stage, g.x, g.z, 2);
       soundAt(k.stage, 'splash-big', g, { gain: 1.3 });
     }
-    if (once(2.9)) soundAt(k.stage, 'bell', g, { rate: 0.75, gain: 1.4 });
+    if (item === 'drowned-bell' && once(2.9)) soundAt(k.stage, 'bell', g, { rate: 0.75, gain: 1.4 });
   }
 
   /** Its light on the water, and the shaft standing up from it. */

@@ -22,13 +22,13 @@ export interface Giving {
 }
 
 export interface WonderGift {
-  /** The wonder's slot on the chart. */
+  /** The wonder's slot on the chart, or the beast (./beast.ts). */
   wonder: string;
   gift: Given;
   /** Seconds after it is won before it gives, and the seconds the giving lasts. */
   after: number;
   lasts: number;
-  /** Where it comes from (columns). */
+  /** Where it comes from (columns; a beast's: where it is given). */
   from: Readonly<{ x: number; z: number }>;
 }
 

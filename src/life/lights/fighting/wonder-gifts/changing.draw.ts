@@ -1,11 +1,11 @@
 // What flies up where an item's change goes over her (Fighting 33; the change itself: src/life/lights/ships/change.ts): for the Heart,
-// leaves and petals along both her sides as it runs aft; for the Bell and the Anchor, spray and green light, or cloud, at the line it has climbed to.
+// leaves and petals along both her sides as it runs aft; for the Bell, the Arm and the Anchor, spray and light, or cloud, at the line it has climbed to.
 import { SEA_Y } from '@/core/grid';
 import { wakeRing } from '@/life/boats/afloat';
 import { changingOf } from '@/life/lights/ships/fleet.system';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { place } from '@/life/motion/pose';
-import { itemIndex } from '@/parts/actors/ships/items';
+import { itemDrawn, itemIndex } from '@/parts/actors/ships/items';
 import { goldMesh } from '../wonder-fights/cathedral/choir.meshes';
 import { spray } from '../wonder-fights/water';
 import { haloMesh, moteMesh } from './adrift.meshes';
@@ -13,7 +13,7 @@ import { hullBy, out, type Kit, type P3 } from './draw';
 import { puffs } from './floating-isles/isle.draw';
 import { leaves } from './world-tree/leaf.draw';
 
-const HEART = itemIndex('living-heart'), SKY = itemIndex('sky-anchor'), BRONZE = itemIndex('bronze-fist');
+const HEART = itemIndex('living-heart'), SKY = itemIndex('sky-anchor'), BRONZE = itemIndex('bronze-fist'), ARM = itemIndex('krakens-arm');
 
 /** Sparks struck off her plates: up, out and down. */
 function sparks(k: Kit, x: number, y: number, z: number, n: number): void {
@@ -37,9 +37,9 @@ export class ChangingDraw {
         if (this.at.delete(id)) this.ended(k, id);
         continue;
       }
-      const bronze = c.item === BRONZE, green = c.item === HEART || bronze, sky = c.item === SKY, id0 = sky ? 'sky-anchor' : 'drowned-bell', was = this.at.get(id) ?? -1, n = Math.floor(c.u * 26), { rig } = h;
+      const bronze = c.item === BRONZE, green = itemDrawn(c.item)?.sweep === 'aft', sky = c.item === SKY, id0 = sky ? 'sky-anchor' : c.item === ARM ? 'krakens-arm' : 'drowned-bell', was = this.at.get(id) ?? -1, n = Math.floor(c.u * 26), { rig } = h;
       this.at.set(id, n);
-      if (was < 0) soundAt(k.stage, bronze ? 'clank' : green ? 'creak' : sky ? 'rope' : 'whale', { x: h.m[12]!, z: h.m[14]! }, { rate: 0.8, gain: 1.6 });
+      if (was < 0) soundAt(k.stage, bronze ? 'clank' : c.item === HEART ? 'creak' : sky ? 'rope' : 'whale', { x: h.m[12]!, z: h.m[14]! }, { rate: 0.8, gain: 1.6 });
       const z = rig.bow + 0.5 - c.u * (rig.bow - rig.stern + 1), top = Math.max(...rig.masts.map((m) => m.head)), y = 0.1 + c.u * top;
       // A soft light where the change is.
       out(h.m, 0, green ? top * 0.35 : y, green ? z : (rig.bow + rig.stern) / 2, this.p);
@@ -84,7 +84,7 @@ export class ChangingDraw {
       soundAt(k.stage, 'clank', { x, z }, { rate: 0.8, gain: 1.3 });
     } else {
       spray(k.fx, x, z, 12, 3.4, 2.6);
-      soundAt(k.stage, 'bell', { x, z }, { rate: 0.75, gain: 1.4 });
+      soundAt(k.stage, item === ARM ? 'whale' : 'bell', { x, z }, { rate: 0.75, gain: 1.4 });
     }
   }
 }

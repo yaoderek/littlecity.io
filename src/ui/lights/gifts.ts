@@ -4,6 +4,7 @@
 import type { Empire } from '@/empire/lights-api';
 import { ITEM_IDS, ITEM_KINDS, isItem } from '@/empire/lights/sea/items';
 import { contentOf } from '@/empire/lights/shared/content';
+import { isBeast } from '@/life/lights/fighting/wonder-gifts/beast';
 import { FIST, FIST_KINDS } from '@/life/lights/fighting/wonder-gifts/colossus/fist';
 import type { Given } from '@/life/lights/fighting/wonder-gifts/gift';
 import giftLines from '@/life/lights/fighting/wonder-gifts/gifts.lines';
@@ -23,6 +24,8 @@ export const giftPicture = (g: Given): string => (isItem(g) ? itemPicture(g) : F
 export const giftName = (g: Given): string => giftLines.line(`gift.${g}` as 'gift.fist');
 const giftWhat = (g: Given): string => giftLines.line(`gift.${g}-what` as 'gift.fist-what');
 const placeOf = (wonder: string): string => chainLines.line(`chain.name-${WONDER_N + SLOTS.filter((s) => s.id !== 'great-lighthouse').findIndex((s) => s.id === wonder)}` as 'chain.name-12');
+/** Where one still to win is won: the wonder; or the beast to beat. */
+const fromWhere = (wonder: string): string => (isBeast(wonder) ? giftLines.line(`gift.beat-${wonder}`) : giftLines.line('gift.from', { place: placeOf(wonder) }));
 
 /** The Almanac's row: every gift there is; those not won are dark shapes with where to win them. */
 export function giftTiles(e: Empire): { key: string; tiles: HTMLElement[] } {
@@ -35,7 +38,7 @@ export function giftTiles(e: Empire): { key: string; tiles: HTMLElement[] } {
           el('div', { class: 'lc-gift-grid', attrs: { 'data-ui': 'almanac-gifts' } }, all.map((g) =>
             el('div', { class: `lc-gift-tile${g.given ? '' : ' lc-gift-dark'}`, attrs: { 'data-gift': g.gift, 'data-given': String(g.given), title: g.given ? giftWhat(g.gift) : '' } }, [
               el('span', { class: 'lc-gift-pic', html: giftPicture(g.gift), attrs: { 'aria-hidden': 'true' } }),
-              el('span', { text: g.given ? giftName(g.gift) : giftLines.line('gift.from', { place: placeOf(g.wonder) }) }),
+              el('span', { text: g.given ? giftName(g.gift) : fromWhere(g.wonder) }),
             ]),
           )),
         ]

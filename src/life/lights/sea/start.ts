@@ -1538,7 +1538,9 @@ export function startSea(host: SeaHost): Sea {
     },
     use() {
       const eye = touch ? null : view.getEyeCamera();
-      return contentOf(empire, giftRules)?.use(eye ? waterAt(eyeRay(eye, ...aimPoint(), W(), H())) : null) === 'ok';
+      const g = contentOf(empire, giftRules), did = g?.use(eye ? waterAt(eyeRay(eye, ...aimPoint(), W(), H())) : null);
+      if (did === 'no' && g?.power()?.item === 'krakens-arm') passing.say({ key: 'belt', text: giftLines.line('gift.no-foe'), life: 2.4 });
+      return did === 'ok';
     },
   });
   /** (Sea 44) The races of the Stacks (./race). Her other ships lie moored in the pool by the dock while she sails one. */

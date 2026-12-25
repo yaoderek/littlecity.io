@@ -8,12 +8,13 @@
 // file here and a line in ITEMS.
 import type { ItemDef } from './define';
 import { drownedBell } from './drowned-bell';
+import { krakensArm } from './krakens-arm';
 import { livingHeart } from './living-heart';
 import { skyAnchor } from './sky-anchor';
 
 export type { ItemDef } from './define';
 
-export const ITEMS = { 'living-heart': livingHeart, 'drowned-bell': drownedBell, 'sky-anchor': skyAnchor } as const satisfies Record<string, ItemDef>;
+export const ITEMS = { 'living-heart': livingHeart, 'drowned-bell': drownedBell, 'sky-anchor': skyAnchor, 'krakens-arm': krakensArm } as const satisfies Record<string, ItemDef>;
 export type ItemId = keyof typeof ITEMS;
 export const ITEM_IDS = Object.keys(ITEMS) as readonly ItemId[];
 export const isItem = (id: unknown): id is ItemId => typeof id === 'string' && Object.hasOwn(ITEMS, id);

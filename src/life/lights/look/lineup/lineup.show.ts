@@ -36,6 +36,7 @@ import { bellAt } from '@/parts/actors/ships/items/drowned-bell';
 import { fistY } from '@/parts/actors/ships/items/bronze-fist';
 import { FIST_SIZE } from '@/life/lights/fighting/wonder-gifts/colossus/fist.draw';
 import { fistMesh } from '@/life/lights/fighting/wonder-gifts/colossus/fist.meshes';
+import { riderOf } from '@/life/lights/fighting/wonder-gifts/riders';
 import { winchAt } from '@/parts/actors/ships/items/sky-anchor';
 import { SIZE as ISLE_SIZE } from '@/life/lights/fighting/wonder-gifts/floating-isles/isle.draw';
 import { ISLE_POINT, isleMesh, MILL_HUB, millSailsMesh } from '@/life/lights/fighting/wonder-gifts/floating-isles/isle.meshes';
@@ -134,6 +135,8 @@ function make(st: State, e: Entry, off: number, i: number): Drawn {
     d.body.setAll(1);
     if (e.item === BELL) d.meshes = [st.stage.spawnMesh(choirBellMesh(), HIDDEN)];
     if (e.item === FIST) d.meshes = [st.stage.spawnMesh(fistMesh(false), HIDDEN)];
+    const rider = e.item ? riderOf(Object.keys(ITEMS_DRAWN)[e.item - 1]!, d.body.rig) : null;
+    if (rider) d.meshes = [st.stage.spawnMesh(rider.mesh(), HIDDEN)];
     if (e.item === SKY) d.meshes = [isleMesh(), millSailsMesh(), ...Array.from({ length: LINKS }, () => linkMesh(1))].map((m) => st.stage.spawnMesh(m, HIDDEN));
   } else if (e.what === 'hope') {
     d.meshes = [st.stage.spawnMesh(boatMesh(), HIDDEN), st.stage.spawnMesh(yardMesh(), HIDDEN), st.stage.spawnMesh(sailMesh(0, false), HIDDEN)];
@@ -225,9 +228,13 @@ export default defineSystem<State>({
         } else if (e.item === FIST) {
           const y = fistY(d.body.rig.hull);
           d.meshes[0]!.setMatrix(mulInto(st.m, d.m, fly(0, y, d.body.rig.hull.z(1, y) + 0.5 * FIST_SIZE, 0, 0.06, 0, FIST_SIZE, st.m2)));
-        } else if (d.meshes[0]) {
+        } else if (e.item === BELL) {
           const b = bellAt(d.body.rig);
           d.meshes[0].setMatrix(mulInto(st.m, d.m, fly(0, b.y, b.z, 0, 0.06 * Math.sin(t * 1.3 + i), 0, b.size, st.m2)));
+        }
+        else if (e.item) {
+          const r = riderOf(Object.keys(ITEMS_DRAWN)[e.item - 1]!, d.body.rig);
+          if (r) d.meshes[0]!.setMatrix(mulInto(st.m, d.m, r.at));
         }
         billowSails(d.body, d.m, 1, along, strength, way, dt, t, 61 + i);
       } else if (e.what === 'hope') {
