@@ -28,6 +28,8 @@ export const TREASURE = {
   take: 3.2,
   /** Columns from the water by the X at which she can haul it up. */
   dig: 5,
+  /** So many more with a ship from the yard: she cannot come in as close, and her ropes are longer. */
+  long: 4,
   /** Columns from a point the route goes by at which it is behind her. */
   pass: 12,
 } as const;
@@ -232,7 +234,7 @@ export default defineRules<TreasureBag, Treasure>({
       },
       canDig(x, z) {
         const s = bag.up ? bag.spots[bag.up] : undefined;
-        return !!s && Math.min(Math.hypot(s.lie.x - x, s.lie.z - z), Math.hypot(s.x - x, s.z - z)) <= TREASURE.dig;
+        return !!s && Math.min(Math.hypot(s.lie.x - x, s.lie.z - z), Math.hypot(s.x - x, s.z - z)) <= TREASURE.dig + ((atHelmOf(ctx)?.craft.kind ?? 'first') === 'first' ? 0 : TREASURE.long);
       },
       dig(x, z) {
         const m = mapOf(bag.up);
