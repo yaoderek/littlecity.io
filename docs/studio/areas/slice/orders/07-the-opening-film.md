@@ -26,14 +26,14 @@ A was chosen because one thing gives the film its dread and its clock, and it ne
 | Seconds | What is seen |
 |---|---|
 | 0-14.8 | Black, stars, her lantern catches (0.9). The great lamp comes up; its beam finds her at 4.3, 7.9, 11.5; it falters at 12.35 and is out at 13.05. One breath of dark |
-| 14.8-28.8 | The storm in eleven cuts: the sail cracks; the bow leaves the water; a speck on a hillside of water; lightning; something under her; the eye in the wave; an arm comes down; the mast goes; its eye, close; thrown; the great wave stands, holds still for a second, falls |
+| 14.8-28.8 | The storm in twelve cuts: the sail cracks; the bow leaves the water; a speck on a hillside of water; lightning; something under her; the eye in the wave; an arm comes down; the mast goes; the arm’s cups go by; its eye, close; thrown; the great wave stands, holds still for a second, falls |
 | 28.8-35.4 | White paper; the morning washes in; "Little Empire" is brushed over the wreck; the eye comes down to the town as before |
 
 **Where.** The kit any film can use: `src/life/lights/films/ink/` (its README says how). The film: `src/life/lights/opening/trailer/` (all its times in `beats.ts`). It draws on its own canvas, builds only the lighthouse, boat, people and arms, and the game does not draw its own view while covered. Without WebGL2 it goes straight to the morning. Scenes `opening-film`, `&openingAt=<seconds>`; pictures by `tools/film-sheet.mjs` (in the game) and `tools/film/shot.mjs` (the film alone).
 
 **Numbers.** On this Mac at 2560×1440, the film alone, card and all: 6.7 to 11.4 ms a frame (4.1 s 11.4; 11.9 s 10.1; 20.6 s 9.4; 27 s 7.0). A slower machine gets a smaller picture by itself.
 
-**Pictures.** `.context/film/four/` (4.1, 11.9, 20.6, 27.0), `.context/film/whole/sheet.png` (one a second), `.context/film/phone/sheet.png`.
+**Pictures.** `.context/film/report/`: the four frames (4.1, 11.9, 20.6, 27.0), 18.8, `sheet.png` (the whole film, one a second), `phone.png`.
 
 **Not done.** No sound. Not measured on the built game: memory, frame gaps, the first frame against today's; nothing tried on a weak laptop. Reduced motion and a tap through it are built but not filmed. The title and tower are placed for seed 7 only. The weakest cuts are the arm coming down and being thrown.
 
