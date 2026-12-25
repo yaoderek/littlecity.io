@@ -1,7 +1,7 @@
 // The submersible's missile (Fighting 36): one aboard, flown by hand, and what its blast does to ships. Pure.
 //
 //   aboard   every submersible has one aboard as she is launched; no buying, no weapon to choose
-//   another  MISSILE.price gold, and MISSILE.ready seconds of play to make it ready, at sea or anywhere
+//   another  MISSILE.price gold, aboard at once (Derek, 2026-12-25: no waiting)
 //   away     while it flies she lies under water: no foe sees her and it costs her no air
 //   the hit  the Free game's nuke does the blocks (./missile.show.ts sets it off); here, as its wave reaches each: every
 //            ordinary ship and gun within MISSILE.sinks columns is beaten, a boss loses MISSILE.bite of its health (never its last), hers in it are
@@ -15,9 +15,8 @@ import { wrongTown } from '@/empire/lights/neighbours/memory';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 
 export const MISSILE = {
-  /** Gold for another (about a tenth of one good trip at the ironclad's stage, docs/studio/economy/README.md), and seconds to make it ready. */
-  price: 2500,
-  ready: 20,
+  /** Gold for another (about a tenth of one good trip at the ironclad's stage, docs/studio/economy/README.md). */
+  price: 2000,
   /** Columns from the blast an ordinary ship or a gun is beaten within; a boss's share of health; how far ships are shoved, and how far they go. */
   sinks: 22,
   bite: 0.25,
@@ -40,9 +39,6 @@ export interface MissileBag {
 
 export interface MissileState {
   aboard: boolean;
-  /** Making one ready: 0 to 1, and seconds left. Empty: `load` 0 and `wait` null. */
-  load: number;
-  wait: number | null;
   price: number;
   canPay: boolean;
 }
@@ -52,7 +48,7 @@ export interface Missile {
   state(): MissileState | null;
   /** It leaves the tube. False: none aboard. */
   launch(): boolean;
-  /** Pays for another. False: one is aboard or being made ready, or not the gold. */
+  /** Pays for another, aboard at once. False: one is aboard, or not the gold. */
   buy(): boolean;
   readonly flying: boolean;
   /** Its blast at a point (world units up). */
@@ -95,7 +91,8 @@ export default defineRules<MissileBag, Missile>({
     /** Ready again: the tube is as new, nothing kept. */
     const look = (key: string): number | undefined => {
       const at = bag.next[key];
-      if (at !== undefined && at >= 0 && at <= s.played) delete bag.next[key];
+      // (A save from when one took time to make ready: it is ready.)
+      if (at !== undefined && at >= 0) delete bag.next[key];
       return bag.next[key];
     };
     const beat = (id: string, share: number): boolean => {
@@ -114,8 +111,7 @@ export default defineRules<MissileBag, Missile>({
       state() {
         const h = her();
         if (!h) return null;
-        const at = look(h.key), wait = at === undefined || at < 0 ? null : at - s.played;
-        return { aboard: at === undefined, load: wait === null ? 0 : 1 - Math.min(1, wait / MISSILE.ready), wait, price: MISSILE.price, canPay: s.gold >= MISSILE.price };
+        return { aboard: look(h.key) === undefined, price: MISSILE.price, canPay: s.gold >= MISSILE.price };
       },
       launch() {
         const h = her();
@@ -132,7 +128,7 @@ export default defineRules<MissileBag, Missile>({
         const h = her();
         if (!h || look(h.key) !== -1 || s.gold < MISSILE.price) return false;
         s.gold -= MISSILE.price;
-        bag.next[h.key] = s.played + MISSILE.ready;
+        delete bag.next[h.key];
         ctx.emit('changed', null);
         return true;
       },
