@@ -76,7 +76,13 @@ const fight = (fire) => async (s) => {
   if (!s.foe || !s.boat || !s.helm) return keys([]);
   const far = Math.hypot(s.foe.x - s.boat.x, s.foe.z - s.boat.z), d = off(s, far < 14 ? 80 : 0);
   await keys([...(far > 12 ? ['w'] : []), ...(d > 12 ? ['d'] : d < -12 ? ['a'] : [])]);
-  if (fire && far < 18 && !phone) await page.mouse.click(640, 400);
+  if (!fire) return;
+  if (phone) { const g = await page.locator('[data-ui="helm-fire"]').boundingBox().catch(() => null); if (g) await page.touchscreen.tap(g.x + g.width / 2, g.y + g.height / 2); return; }
+  // Aimed as a hand does it: the mouse brings the view on to the target's mark, then the shot.
+  const m = await page.evaluate(() => { const r = document.querySelector('[data-ui="fleet-target"]:not([hidden])')?.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; });
+  const [dx, dy] = m ? [m[0] - 640, m[1] - 400] : [d > 0 ? 300 : -300, 0];
+  if (Math.hypot(dx, dy) > 40) await page.evaluate(([x, y]) => document.elementFromPoint(640, 400)?.dispatchEvent(new window.PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', movementX: x, movementY: y, clientX: 640, clientY: 400 })), [dx, dy].map((v) => Math.round(Math.max(-250, Math.min(250, v * 0.5)))));
+  else if (far < 18) await page.mouse.click(640, 400);
 };
 try {
   await page.goto(`${server.url.replace(/\/$/, '')}/?empire=new&ready=fleet-lesson${flags.lang ? `&lang=${flags.lang}` : ''}`);
@@ -87,18 +93,25 @@ try {
   await page.waitForTimeout(600);
   await shot('add-her');
   if (s) await press((await page.locator('[data-ui="fleet-lesson-add"]').boundingBox().then((b) => [b.x + b.width / 2, b.y + b.height / 2])));
+  if (phone) await page.locator('[data-ui="missions-open"]').tap();
   s = await until('the row', (x) => x.lesson.state === 'wanted' && x.rows.some((r) => /lead your fleet/.test(r)), 8);
   log(`missions: ${s?.rows.join(' / ')}`);
   await page.waitForTimeout(3500);
   await shot('she-falls-in');
   t0 = Date.now();
   const row = page.locator('[data-todo="show-fleet-lesson"]').first();
-  if (phone && !(await row.isVisible())) await page.locator('[data-ui="phone-missions"], .lc-phone-missions').first().tap();
   if (phone) await row.tap(); else await row.click();
   s = await until('the hand on the ship', (x) => x.note && x.hand, 12);
   await page.waitForTimeout(1500);
   s = await see();
   if (s.hand) await press([s.hand[0], s.hand[1] + (phone ? 14 : 22)]);
+  if (phone) {
+    const b = page.locator('[data-ui="dock-helm"]');
+    await b.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {});
+    await page.waitForTimeout(900);
+    await shot('her-card');
+    if (await b.isVisible()) await b.tap();
+  }
   s = await until('the helm', (x) => x.helm, 15);
   s = await until('the T line', (x) => /T|Tap the/.test(x.note ?? ''), 20);
   if (how === 'skip') {
@@ -122,15 +135,14 @@ try {
       await page.waitForTimeout(1500);
       s = await see();
       if (s.hand) await press([s.hand[0], s.hand[1] + 22]);
-      await until('the T line again', (x) => /press T/.test(x.note ?? ''), 25);
-      await page.keyboard.press('t');
+      // (Her fleet is still after it: no T asked twice.)
       await until('the R line again', (x) => /R to/.test(x.note ?? '') || x.lesson.state === 'done', 40, fight(false));
     }
     if (how === 'away') {
       await until('sailed off', (x) => x.note === null && x.foe && Math.hypot(x.foe.x - x.boat.x, x.foe.z - x.boat.z) > 61, 90, async (x) => { const d = off(x, 180); await keys(['w', ...(d > 12 ? ['d'] : d < -12 ? ['a'] : [])]); });
       await shot('sailed-off');
-      await until('back by it', (x) => /press T/.test(x.note ?? ''), 90, fight(false));
-      await page.keyboard.press('t');
+      await until('back by it', (x) => /press T|R to/.test(x.note ?? '') || x.lesson.state === 'done', 90, fight(false));
+      if (/press T/.test((await see()).note ?? '')) await page.keyboard.press('t');
       await until('the R line again', (x) => /R to/.test(x.note ?? '') || x.lesson.state === 'done', 40, fight(false));
     }
     await keys([]);

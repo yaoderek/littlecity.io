@@ -96,6 +96,7 @@ export function createFleetLessonUi(o: {
     skip.replaceChildren(...(helm ? [el('kbd', { text: 'X' })] : []), document.createTextNode(lines.line('fleet-lesson.skip')));
   };
   const hideHand = (): void => {
+    root.classList.remove('lc-fleet-lesson-over');
     if (!finger.hidden) finger.hidden = true;
   };
   const size = { w: 0, h: 0 };
@@ -107,9 +108,16 @@ export function createFleetLessonUi(o: {
     finger.style.transform = `translate(${Math.round(x - s * 0.475)}px, ${Math.round(y - s * 0.95)}px)`;
   };
   const handAt = (x: number, y: number, z: number): void => {
+    root.classList.remove('lc-fleet-lesson-over');
     const p = o.screen([x, y, z]);
     if (onView(p)) handTo(p[0], p[1]);
     else hideHand();
+  };
+  /** On a button of the page, over whatever card it is in. */
+  const handOver = (b: HTMLElement): void => {
+    root.classList.add('lc-fleet-lesson-over');
+    const r = b.getBoundingClientRect(), q = root.getBoundingClientRect();
+    handTo(r.left - q.left + r.width / 2, r.top - q.top + 2);
   };
   /** A soft light on a hull (none: no glow). */
   const light = (s: { x: number; z: number; heading: number; kind: string } | null): void => {
@@ -215,6 +223,13 @@ export function createFleetLessonUi(o: {
       if (l.phase === 'helm') {
         if (helm || inJob() || lessonWaits(o.stage)) return quiet();
         const at = l.lead !== null ? whereIs(l.lead) : null;
+        // (A finger opens her card first: then the hand is on its button, which says it.)
+        const take = document.querySelector<HTMLElement>('[data-ui="dock-helm"]');
+        if (take && take.getClientRects().length) {
+          say(null);
+          light(null);
+          return handOver(take);
+        }
         say('fleet-lesson.helm');
         light(at);
         if (at) handAt(at.x, SEA_Y + 3.2, at.z);
@@ -241,8 +256,7 @@ export function createFleetLessonUi(o: {
       light(to);
       const button = touch ? document.querySelector<HTMLElement>('[data-ui="helm-next"]') : null;
       if (button && button.getClientRects().length) {
-        const r = button.getBoundingClientRect(), q = root.getBoundingClientRect();
-        handTo(r.left - q.left + r.width / 2, r.top - q.top + 2);
+        handOver(button);
       } else handAt(to.x, SEA_Y + 3.4, to.z);
     },
     get joining() {

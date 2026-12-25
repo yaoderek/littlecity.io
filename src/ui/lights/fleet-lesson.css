@@ -42,3 +42,6 @@
 .lc-lights.lc-fleet-joining .lc-tutor { display: none; }
 /* A thumb's side of the screen is the buttons': the note stands higher, clear of them. */
 .lc-touch .lc-fleet-lesson .lc-tutor-note.lc-card { bottom: auto; top: calc(64px + env(safe-area-inset-top)); max-width: min(360px, calc(100vw - 32px)); }
+
+/* Its hand on a button of a phone's sheet (./phone/sheets.css, 60). */
+.lc-fleet-lesson-over { z-index: 61; }

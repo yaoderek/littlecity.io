@@ -31,6 +31,8 @@ export const SEA = {
   /** The longship's hits, and what is left of them once the helm has passed. */
   hits: 14,
   last: 3,
+  /** Seconds after the helm has passed till one hit more is enough. */
+  enough: 18,
   /** It goes for the ship she steers: this many hits put her out. */
   blows: 3,
   /** Seconds in range before it fires whether she changed ships or not; and after she did. */
@@ -129,7 +131,9 @@ export default defineRules<LessonBag, FleetLesson>({
     let robbed: Robbed | null = null;
     let out: { from: string; to: string; at: number } | null = null;
     /** Seconds of play: the phase began, the place is looked for again, the fight was in range, she changed ships, it was left. */
-    let since = 0, tryAt = 0, touched: number | null = null, swapped: number | null = null, left = 0, limpAt: number | null = null;
+    let since = 0, tryAt = 0, touched: number | null = null, swapped: number | null = null, left = 0, limpAt: number | null = null, passedAt = Infinity;
+    /** Those it put out of the fight: mended once more as it is won (it may have found them at home). */
+    const hurt = new Set<string>();
     let armed = false, had: string | null = null;
     const band = (): { x: number; z: number; heading: number; taken: number; sunk: boolean } | null => longshipsOf(ctx)?.bands[LESSON_BAND]?.ships[0] ?? null;
     const ships = (): FleetShipView[] => fleetOf(ctx)?.ships() ?? [];
@@ -241,6 +245,8 @@ export default defineRules<LessonBag, FleetLesson>({
         if (phase !== 'won') {
           to('won');
           out = null;
+          for (const v of ships()) if (hurt.has(v.key)) mendShip(ctx, craftOf(v), 99);
+          hurt.clear();
           if (robbed) robbed.is = 'free';
           done();
         } else if (t - since > 6) longshipsOf(ctx)?.drop(LESSON_BAND);
@@ -261,7 +267,7 @@ export default defineRules<LessonBag, FleetLesson>({
         if (!her || t < tryAt) return;
         tryAt = t + 1;
         if (!foe && !place(her)) return;
-        [touched, swapped] = [null, null];
+        [touched, swapped, passedAt] = [null, null, Infinity];
         to('target');
         return;
       }
@@ -269,6 +275,8 @@ export default defineRules<LessonBag, FleetLesson>({
       if (out) return;
       if (!her || Math.hypot(foe.x - her.x, foe.z - her.z) > SEA.far) return rest();
       const key = helmKey()!;
+      // (She has seen it all: the next shot of anyone's wins it.)
+      if (t - passedAt > SEA.enough) longshipsOf(ctx)?.weaken(LESSON_BAND, 0, 1);
       if (phase === 'target' && f?.focused === LESSON_FOE) {
         had = key;
         to('fight');
@@ -369,6 +377,8 @@ export default defineRules<LessonBag, FleetLesson>({
         const { from, to: key } = out;
         out = null;
         bag.limp = from;
+        hurt.add(from);
+        passedAt = Math.min(passedAt, s.played);
         limpAt = null;
         longshipsOf(ctx)?.weaken(LESSON_BAND, 0, SEA.last);
         if (foeById(ctx, LESSON_FOE)) arm(key);
