@@ -27,7 +27,7 @@ import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { smoke, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
-import { hitAt, splashAt as bigSplashAt, thudAt, warmHits } from '../blast/hit';
+import { hitAt, splashAt as bigSplashAt, stopAt, thudAt, warmHits } from '../blast/hit';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { RIG } from '@/life/lights/sea/meshes';
 import { tellRig } from '@/life/lights/sea/rig';
@@ -327,7 +327,7 @@ export default defineSystem<State>({
         st.flights.splice(i, 1);
         continue;
       }
-      const dx = b.x - f.from.x, dz = b.z - f.from.z, dy = SEA_Y + 0.25 - f.from.y;
+      const dx = b.x - f.from.x, dz = b.z - f.from.z, dy = (b.stop?.y ?? SEA_Y + 0.25) - f.from.y;
       const high = ARC.base + Math.hypot(dx, dz) * ARC.by;
       const ball = BALL * readScale();
       f.h.setMatrix(place(f.from.x + dx * u, f.from.y + dy * u + arc(u) * high, f.from.z + dz * u, 0, ball, ball, ball, st.m));
@@ -344,6 +344,7 @@ export default defineSystem<State>({
       const kill = f.hit && d.told.some((x) => (x.what === 'sunk' || x.what === 'fleet-sunk') && x.at === f.at);
       st.fx.grown(f.x, y, f.z, () => {
         if (f.hit) hitAt(st.fx, st.stage, f.x, y, f.z, { kill });
+        else if (f.stop) stopAt(st.fx, f.x, f.z, f.stop);
         else if (voyage.solid(f.x, f.z)) thudAt(st.fx, f.x, SEA_Y + 0.3, f.z);
         else bigSplashAt(st.fx, st.stage, f.x, f.z);
       });

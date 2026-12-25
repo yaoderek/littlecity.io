@@ -16,6 +16,7 @@
 import type { Mat4Like } from '@/core/mat4';
 import { CELL_H } from '@/core/grid';
 import { hash } from '@/core/rand';
+import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire, Lighthouse } from '@/empire/lights-api';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
@@ -28,13 +29,15 @@ import { firelightMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { glintMesh } from '@/parts/lights/art';
-import { lampGlowMesh, rayMesh, towerBeamMesh, towerMesh, towerSize, type TowerLook } from '@/parts/lights/lighthouse';
+import { lampGlowMesh, rayMesh, towerBeamMesh, towerMesh, towerOutline, towerSize, type TowerLook } from '@/parts/lights/lighthouse';
 import { setTowerBoxes } from '@/render/mist';
 import type { ShapePlan } from '@/resolve/plan';
 import { slotOf } from '@/world/big/chart';
+import { standSolid } from '../fighting/blast/solid';
 import { PLATEAU } from '../wonders/great-lighthouse';
 import { greatOnWonder } from './chain';
 import { drawingOf, tell, type LighthouseSeen } from './slot';
+import fallen, { N as FALLEN } from './fallen-tower/fallen-tower.rules';
 import { beamAt, lampAt, LIGHTING, towerLook, wonderLamps } from './towers';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -109,6 +112,7 @@ function release(w: Tower): void {
 }
 
 function clear(st: State): void {
+  for (const id of st.towers.keys()) standSolid(id, null);
   for (const w of st.towers.values()) release(w);
   st.towers.clear();
   for (const n of st.told.keys()) drawingOf(n)?.show(null, st.stage);
@@ -152,6 +156,8 @@ function look(st: State): void {
     }
     w.l = l;
     if (l.state === 'lit' && w.t < 0) w.t = 0;
+    // (Lighthouses 11) No ball passes it. (The Fallen Tower: its stump only, till it is raised.)
+    if (w.look) standSolid(l.id, { x: w.foot.x, z: w.foot.z, foot: w.foot.y, outline: towerOutline(w.look, l.n !== FALLEN || w.t >= 0 || (contentOf(e, fallen)?.up() ?? 0) > 0) });
     if (w.look && w.look !== 'pharos' && w.t < 0) boxes.push([w.foot.x - BOX, w.foot.z - BOX, w.foot.x + BOX, w.foot.z + BOX]);
     if (w.look) tell(st.told, l.n, status?.(l.id).found || l.state === 'lit' ? { n: l.n, id: l.id, state: l.state, foot: { x: w.foot.x, y: w.foot.y, z: w.foot.z }, front: frontOf(st, w.foot) } : null, st.stage);
   }

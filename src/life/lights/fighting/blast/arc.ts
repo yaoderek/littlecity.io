@@ -4,11 +4,13 @@
 //
 // The arc is the one her gun has always drawn (gun.show.ts): from the muzzle to a point just over the water,
 // raised in the middle by ARC.base + ARC.by a column. Traced through the world's blocks in short steps; the
-// first block whose cell the ball enters (rubble lets it through) is where it comes down. Pure: no drawing.
+// first block whose cell the ball enters (rubble lets it through) is where it comes down; so is the land, and
+// (Lighthouses 11) a lighthouse's tower as it is drawn (./solid.ts), which no ball harms. Pure: no drawing.
 
 import { CELL_H, SEA_Y, key } from '@/core/grid';
 import type { World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
+import { anySolid, inSolid, type Face } from './solid';
 
 /**
  * The ball's arc: how high over the straight line (world units), by the columns it flies. (2026-12-15, Derek: the
@@ -59,20 +61,24 @@ export interface Strike {
   y: number;
   z: number;
   u: number;
+  /** What it met: the land, a block, or a drawn tower nothing breaks (its `face`). */
+  on: 'land' | 'block' | 'solid';
+  face?: Face;
 }
 
 /** A block stops a ball while it stands (rubble does not); so does the land (a ball never passes through a hill). */
-function stands(w: World | null, ground: Ground | null, x: number, y: number, z: number): boolean {
-  if (x < 0 || z < 0 || y < 0 || y > 63) return false;
-  if (ground && y < ground(x, z)) return true;
-  if (!w) return false;
+function stands(w: World | null, ground: Ground | null, x: number, y: number, z: number): 'land' | 'block' | null {
+  if (x < 0 || z < 0 || y < 0 || y > 63) return null;
+  if (ground && y < ground(x, z)) return 'land';
+  if (!w) return null;
   const b = w.blocks.get(key(x, y, z));
-  return !!b && ruinStage(b.ruin) < 3;
+  return !!b && ruinStage(b.ruin) < 3 ? 'block' : null;
 }
 
 /** The first standing block along the arc (from SHOT.from along), or null: the ball comes down where it was laid. */
 export function strikeOf(w: World | null, a: ArcEnds, ground: Ground | null = null): Strike | null {
-  if (!w && !ground) return null;
+  const drawn = anySolid();
+  if (!w && !ground && !drawn) return null;
   const far = Math.hypot(a.to.x - a.from.x, a.to.z - a.from.z);
   const len = far + Math.abs(a.to.y - a.from.y) + 1 + 2 * (a.lob ?? 0);
   const steps = Math.max(2, Math.ceil(len / SHOT.step));
@@ -80,7 +86,10 @@ export function strikeOf(w: World | null, a: ArcEnds, ground: Ground | null = nu
   for (let i = 0; i <= steps; i++) {
     const u = start + ((1 - start) * i) / steps;
     const p = arcAt(a, u);
-    if (stands(w, ground, Math.floor(p.x), Math.floor(p.y / CELL_H), Math.floor(p.z))) return { x: p.x, y: p.y, z: p.z, u };
+    const face = drawn ? inSolid(p.x, p.y, p.z) : null;
+    if (face) return { ...p, u, on: 'solid', face };
+    const on = stands(w, ground, Math.floor(p.x), Math.floor(p.y / CELL_H), Math.floor(p.z));
+    if (on) return { ...p, u, on };
   }
   return null;
 }
@@ -117,4 +126,37 @@ export function raise(w: World | null, fromX: number, fromZ: number, to: { x: nu
     if (off < least) [best, least] = [lob, off];
   }
   return { lob: best, lands: false };
+}
+
+/** A ball that burst on something and harmed nothing there (Lighthouses 11): on the land, or on stone (the face it struck). */
+export interface Stopped {
+  y: number;
+  land?: true;
+  stone?: Face;
+}
+
+/** A ball as every gun's rules keep one. */
+interface Flying {
+  fromX: number;
+  fromZ: number;
+  x: number;
+  z: number;
+  fired: number;
+  lands: number;
+}
+
+/**
+ * (Lighthouses 11) A foe's ball, or one of her fleet's, laid on (x, z): it stops on whatever stands in its way (a lighthouse,
+ * a stack or an arch, a wall, a hill) and bursts there, and breaks nothing: only her own ball blasts blocks. `muzzle`, `at`:
+ * the heights it leaves from and is laid at. `through`: it passes blocks and land, never a lighthouse (a gun up on a wall
+ * fires over its own wall; one no lob comes down on).
+ */
+export function stopBall<B extends Flying>(w: World | null, ground: Ground | null, b: B, o: { muzzle?: number; at?: number; lob?: number; through?: boolean } = {}): B & { stop?: Stopped } {
+  const s = shotOf(o.through ? null : w, b.fromX, b.fromZ, b.x, b.z, o.muzzle ?? MUZZLE_Y, o.at ?? FALL_Y, o.through ? null : ground, o.lob ?? 0);
+  if (!s) return b;
+  const dx = b.fromX - b.x, dz = b.fromZ - b.z, d = Math.hypot(dx, dz) || 1;
+  // (A wall's face looks along a line of the squares, on the side the ball came from.)
+  const wall: Face = Math.abs(dx) > Math.abs(dz) ? { nx: Math.sign(dx / d), nz: 0 } : { nx: 0, nz: Math.sign(dz / d) || 1 };
+  const stop: Stopped = s.on === 'land' ? { y: s.y, land: true } : { y: s.y, stone: s.face ?? wall };
+  return { ...b, x: s.x, z: s.z, lands: b.fired + (b.lands - b.fired) * s.u, stop };
 }

@@ -7,6 +7,8 @@
 //   column    a chunky column of white water, 1 tall: a fat foot, a waist, a round head (the crown's drops fly off it)
 //   drop      one fat drop of water, about 0.2 across
 //   foam      a flat round of foam lying on the water, 1 across
+//   chip      a corner of pale stone, about 0.25 across
+//   scorch    a ragged black star of soot with a pale pit in it, flat, 1 across, facing +Z
 //   clod      a lump of earth thrown up by a ball on land, about 0.25 across
 
 import { compose, scaling, translation, type Vec3 } from '@/core/mat4';
@@ -136,6 +138,34 @@ export function clodMesh(): MeshData {
     b.at(compose(translation(0, 0, 0), scaling(1, 0.8, 1)), () => smoothBall(b, 0, 0, 0, 0.12, 0.1, 0.11, 7, 4));
     b.setInk('grass').setColor('#8faa5c');
     smoothBall(b, 0.03, 0.07, 0.01, 0.07, 0.04, 0.07, 6, 3);
+    return b.build();
+  });
+}
+
+/** A corner of pale stone knocked off a wall, about 0.25 across, its middle at the origin. */
+export function chipMesh(): MeshData {
+  return cached('stone-chip', () => {
+    const b = new MeshBuilder({ ink: 'stone-chip' });
+    b.setColor('#e9dfcd').setPattern(airborne(PATTERN.none)).setInk('chip');
+    const top: Vec3 = [0.02, 0.12, 0], foot: Vec3 = [-0.01, -0.09, 0.02];
+    const ring: Vec3[] = [[0.14, 0.01, 0.03], [0.03, -0.02, 0.12], [-0.12, 0.02, 0.06], [-0.09, -0.01, -0.09], [0.07, 0.02, -0.11]];
+    ring.forEach((p, i) => {
+      const q = ring[(i + 1) % ring.length]!;
+      b.polygon([top, q, p]);
+      b.polygon([foot, p, q]);
+    });
+    return b.build();
+  });
+}
+
+/** Soot on a wall where a ball burst: a ragged black star, a pale pit in its middle; flat, 1 across, facing +Z. */
+export function scorchMesh(): MeshData {
+  return cached('stone-scorch', () => {
+    const b = new MeshBuilder({ ink: null });
+    b.setPattern(airborne(PATTERN.none));
+    flat(b, 'soot', '#8b7f7c', starPts(11, [0.5, 0.4, 0.47, 0.36, 0.44], 0.3), 0);
+    flat(b, 'black', '#4d4449', starPts(9, [0.34, 0.27, 0.31, 0.24], 0.19, 0.2), 0.02);
+    flat(b, 'pit', '#d9cdbb', starPts(6, [0.13, 0.09, 0.12], 0.07, 0.5), 0.04);
     return b.build();
   });
 }

@@ -28,7 +28,7 @@ import { PALETTE } from '@/style/palette';
 import { DUSKY } from '@/style/animation';
 import { cached } from './art';
 import { FINDS_LOOK } from './finds';
-import { PHAROS, PHAROS_FOOT, pharosMesh } from './great/pharos';
+import { PHAROS, PHAROS_FOOT, PHAROS_SHAPE, pharosMesh } from './great/pharos';
 
 export type TowerLook = 'stripes' | 'stone' | 'rock' | 'harbour' | 'great' | 'pharos';
 
@@ -69,6 +69,15 @@ export function towerSize(look: TowerLook): { lamp: number; top: number; r: numb
   if (look === 'pharos') return { ...PHAROS, r: PHAROS_FOOT };
   const s = SHAPES[look];
   return { lamp: (s.deck + (ROOM.sill + ROOM.glass) / 2) * s.scale, top: (s.deck + ROOM.tip + 0.1) * s.scale, r: (s.r0 + s.flare) * s.scale };
+}
+
+/** A tower's drawn shape: how wide it stands at each height, [radius, height] from its foot up. Not `whole`: a stump. */
+export function towerOutline(look: TowerLook, whole = true): readonly (readonly [number, number])[] {
+  if (look === 'pharos') return PHAROS_SHAPE;
+  const s = SHAPES[look], k = s.scale;
+  if (!whole) return [[(s.r0 + s.flare) * k, 0], [wall(s, 1.2) * k, 1.2 * k]];
+  const out: [number, number][] = [0, 0.15, 0.3, 0.5, 1].map((u) => [wall(s, s.deck * u) * k, s.deck * u * k]);
+  return [...out, [ROOM.r * 1.2 * k, s.deck * k], [ROOM.r * 1.2 * k, (s.deck + ROOM.glass) * k], [0.05, (s.deck + ROOM.tip) * k]];
 }
 
 const wall = (s: Shape, y: number): number => {

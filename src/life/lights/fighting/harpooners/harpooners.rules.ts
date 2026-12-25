@@ -51,6 +51,8 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { aimAlong, wayRound } from '@/empire/voyage/keepoff';
 import { directionOf, drawnHullOf, headingOf, hullGap, HULL_GAP, overlapOf, turnFrom, type HullBox } from '@/empire/voyage/sailing';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
+import { FALL_Y } from '../blast/arc';
+import { inSolid } from '../blast/solid';
 import { boxOfShip, hullLeft, hurtShip } from '../duel/duel.rules';
 import { helmsman, type Steered } from '../foes/helmsman';
 import { fleetStrength, shipsOwned } from '../kraken/fair';
@@ -764,7 +766,7 @@ export default defineRules<Bag, Harpooners>({
             [b.x, b.z] = [q.x0 + ux * b.run, q.z0 + uz * b.run];
             const m = marks.find((o) => inBox(o.box, b.x, b.z, LANCE.half * 0.5));
             if (m) bite(p, l, m);
-            else if (!helm.wet(b.x, b.z) || hulls.some((o) => inBox(o, b.x, b.z, 0.1))) {
+            else if (!helm.wet(b.x, b.z) || inSolid(b.x, FALL_Y, b.z) || hulls.some((o) => inBox(o, b.x, b.z, 0.1))) {
               tell('stuck', b, { id: p.id });
               load(l, LANCE.load);
             } else if (b.run >= d) {
