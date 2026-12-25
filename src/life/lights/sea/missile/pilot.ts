@@ -284,7 +284,16 @@ export function createPilot(host: PilotHost): Pilot {
       const spot = (side: number): [number, number, number] => {
         const x = f.x + dx * d.tall * 0.2 - dx * far * 0.42 - dz * side * far * 0.9, z = f.z + dz * d.tall * 0.2 - dz * far * 0.42 + dx * side * far * 0.9;
         let y = SEA_Y + f.y * 0.4 + 4 + d.tall * 0.1;
-        while (y < 60 && (air.solid(x, y - 1, z) || y - 2 < ground(Math.floor(x), Math.floor(z)) * CELL_H)) y += 0.5;
+        // (Over any cliff between it and the tower, its foot and where it comes to lie.)
+        const hides = (to: readonly [number, number, number]): boolean => {
+          for (let i = 1; i < 28; i++) {
+            const k = i / 34;
+            if (ground(Math.floor(x + (to[0] - x) * k), Math.floor(z + (to[2] - z) * k)) * CELL_H > y + (to[1] - y) * k) return true;
+          }
+          return false;
+        };
+        const seen = [[f.x, f.y + d.tall * 0.12, f.z], [f.x + dx * d.tall * 0.7, f.y + d.tall * 0.12, f.z + dz * d.tall * 0.7]] as const;
+        while (y < 60 && (air.solid(x, y - 1, z) || y - 2 < ground(Math.floor(x), Math.floor(z)) * CELL_H || seen.some(hides))) y += 0.5;
         return [x, y, z];
       };
       // (The side it was thrown back to already; the other, if land is in the way there.)
