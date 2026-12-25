@@ -9,7 +9,7 @@ import { soundAt } from '@/life/lights/sound/hooks';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { cached } from '@/parts/lights/art';
 import { bellAt } from '@/parts/actors/ships/items/drowned-bell';
-import { ghostMesh } from '../adrift.meshes';
+import { haloMesh } from '../adrift.meshes';
 import { choirBellMesh } from '../../wonder-fights/cathedral/choir.meshes';
 import { hullBy, out, type Hull, type Kit, type P3 } from '../draw';
 import { TOLL, type Toll } from './toll';
@@ -57,7 +57,7 @@ export function drawBell(k: Kit, h: Hull, since: number): void {
   const glow = Math.max(0, 1 - since / 2.4);
   if (glow <= 0.02) return;
   out(m, 0, hung.y - 0.5, hung.z, at);
-  k.cast.put('ghost', ghostMesh, place(at[0], at[1], at[2], 0, 1 + 0.6 * glow, 1 + 0.6 * glow, 1 + 0.6 * glow, k.m), 0.6 * glow);
+  k.cast.put('halo-drowned-bell', () => haloMesh('drowned-bell'), place(at[0], at[1], at[2], 0, 1 + 0.6 * glow, 1 + 0.6 * glow, 1 + 0.6 * glow, k.m), 0.6 * glow);
 }
 
 export class Bells {

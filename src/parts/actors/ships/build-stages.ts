@@ -36,7 +36,7 @@ import { shipPaint } from './paint';
 import { rigOf } from './rig';
 
 /** (Sea 22) The pathfinder and the frigate are Little Empire's own; Free build's yard builds only the first two. */
-export type YardKind = 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | GiftHull | BoatHull;
+export type YardKind = 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | BoatHull;
 
 /** The ink namespace of every stage's drawing (one, so a stage and the next share their surfaces). */
 const INK = 'shipyard-hull';
