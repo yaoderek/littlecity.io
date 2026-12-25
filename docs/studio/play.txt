@@ -1,0 +1,95 @@
+# The whole game
+! start | A brand-new game from the start | The opening, mending the boat, first sail. The opening film is being remade.
+set-sail | First time setting sail | The moment the first boat leaves home.
+open-sea | Out on the open sea | Just sailing. How the boat feels.
+# Fights
+hard-fight | Your fleet against a Grey Court patrol | A hard, even fight. Longer range is coming.
+fleet-target | Target with T, switch ships with R | You lead three ships against two brigs. The gold flag is becoming a red crosshair.
+command-passes | Your ship sinks, you get the next one | What happens when the ship you steer is lost.
+frigate-duel | One frigate against a big warship | A one-on-one duel.
+harpooner | A Harpooner hunts you | A ship that spears you and drags you in.
+harpooner-pack | Three Harpooners against your fleet | The same enemy, as a pack.
+iron-fleet | An Iron Fleet squadron | The toughest ordinary ships.
+grey-patrol-lone | A patrol against only your first boat | Tests whether the start is too harsh.
+tower-near | A lookout tower against your first boat | Shoot a tower down.
+tower-falls | Towers to shoot down | Look at how they break.
+mortar | The mortar | A big slow bomb against a tower.
+fire-shot | Fire shot | Sets a ship burning.
+# Bosses
+kraken | The kraken | One ship against it.
+kraken-fleet | The kraken against your fleet | The same with more ships.
+kraken-spear | The kraken spear (F) | The item that hurts it most.
+serpent | The sea serpent | One ship against it.
+serpent-fleet | The serpent against a whole fleet | The same with more ships.
+colossus-fight | The Colossus | The bronze giant.
+colossus-fleet | The Colossus against a whole fleet | The same with more ships.
+cathedral-fight | The Drowned Cathedral | A wonder that fights back.
+floating-isles-fight | The Floating Isles | A wonder that fights back.
+iron-city | The Iron City | The enemy capital. High guns that can't be hit are being fixed.
+sea-wall-guns | The Sea Wall's guns | A fortress wall that shoots.
+star-fortress-guns | The Star Fortress's guns | A star-shaped fort.
+babel-guns | The Babel Spire's guns | The great spire that shoots.
+ghost-ship | The ghost ship | A strange meeting at sea.
+crab | The giant crab | A strange meeting at sea.
+# Raids on your town
+raid | The first raid | Raiders land for the first time. Stealing gold is being built.
+raid-big | A raid on a big town | The same on a town of 64.
+town-siege | Your town under siege | Being remade without the clouds.
+town-night-raid | A night raid out of the fog | An attack in the dark.
+town-broken | After an attack | The town mending itself.
+# Films
+film-colossus | Meeting the Colossus | No clouds: flies out and back.
+film-kraken | The first kraken beaten | No clouds: flies out and back.
+film-serpent | The first serpent beaten | Still the old cloud version.
+film-storm | The first storm | Still the old cloud version, and it flickers.
+film-great-lighthouse | Meeting the Great Lighthouse | Still the old cloud version.
+film-world-tree | Meeting the World Tree | Still the old cloud version.
+# The map and menus
+world-map-helm | The big map while sailing (M) | New in this version.
+ship-menu-helm | The ship menu while sailing (B) | New in this version.
+helm-chart | The small chart in the corner | What it shows while you sail.
+light-map | The lighthouses on the map | The yellow lines are gone in the next version.
+ship-shop | The ship's shop | Buying gear for a ship.
+ship-card | A ship's card | Everything about one ship.
+# Exploring
+treasure-found | Finding a treasure map | Being reworked: farther, better prizes.
+treasure-route | Following a treasure map | The trail on the water.
+treasure-moonpool | The Moon Pool | Where the best map leads.
+races | The racers' dock | Where races start.
+race-1 | Race 1: The Needle's Eye | Being replaced by one great long race.
+storm | A storm at sea | How it looks and sails.
+whirlpool | A whirlpool | A danger in the water.
+rough-sea | Rough seas | Big waves.
+whale-breach | A whale breaching | Sea life.
+dolphin-run | Dolphins speed you along | Sea life that helps.
+jellies | Lantern jellies | Sea life by night.
+castaways | Castaways | People to rescue.
+# Places
+colossus | The Colossus | The wonder up close.
+world-tree | The World Tree | The wonder up close.
+cathedral | The Drowned Cathedral | The wonder up close.
+floating-isles | The Floating Isles | The wonder up close.
+upside-down | The Upside-Down City | The wonder up close.
+sky-village | The Sky Village | The wonder up close.
+babel | The Babel Spire | The wonder up close.
+great-lighthouse | The Great Lighthouse | The end of the campaign. Being made much grander.
+stacks | The Stacks | Rock towers in the sea.
+snowy-range | The snowy mountains | A region.
+greenwood | The Greenwood | A region.
+red-sails-waters | The Red Sails' Waters | Pirate country.
+cold-north | The cold north | A region.
+hail | Talking to a town | The words are being rewritten.
+place-ruin | A ruin | Being remade: unique buildings that rebuild in seconds.
+# Your town and ships
+building-names | Point at a building | Its name and what it makes.
+block-works | The block works | Where Blocks come from.
+factory | The Factory | The biggest workshop.
+great-work | The great works | Big one-time buildings.
+over-the-water | Homes over the water | Building past the shore.
+yard-ladder | The shipyard, small to large | How it grows.
+harbour | A full harbour | Every kind of ship at its berth.
+boatyard | The Boatyard | Builds the ten small special boats.
+boats | All ten special boats | Side by side.
+lineup | Every ship you can own | Side by side.
+gift-fleet | The bosses' gift ships | These are becoming items that change your ship.
+moor-in | Coming home to moor | Sailing into the dock.
