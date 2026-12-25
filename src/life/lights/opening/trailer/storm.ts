@@ -131,14 +131,14 @@ export class Storm {
     this.ink.crowd(this.drops, { ...told, uManyInk: 0.8 });
   }
   /** White water flung up from a point: gobs of it, thrown and falling. */
-  private spray(at: V3, way: V3, s: number, n: number, size: number, seed: number): void {
+  private spray(at: V3, way: V3, s: number, n: number, size: number, seed: number, shade = hue('#6f8fc4')): void {
     const d = new Float32Array(n * 12), k = Math.floor(s * 12) / 12 + 0.04;
     for (let i = 0; i < n; i++) {
       const sp = 0.4 + 1.1 * hash(i, seed), x = (hash(i, seed + 1) - 0.5) * 1.4, y = 0.5 + 0.9 * hash(i, seed + 2), z = (hash(i, seed + 3) - 0.5) * 1.4;
       const v: V3 = [(way[0] + x) * sp, (way[1] + y) * sp, (way[2] + z) * sp], l = Math.hypot(...way) || 1;
       d.set([at[0] + v[0] * k * 9, at[1] + v[1] * k * 9 - 6 * k * k * 2.2, at[2] + v[2] * k * 9, size * (0.16 + 0.8 * hash(i, seed + 4) ** 4) * Math.max(0.15, 1 - k * 0.7) * Math.min(1, l), 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], i * 12);
     }
-    const told = { uManyC: STORM.white, uManyShade: hue('#6f8fc4'), uManyInk: 1 }, m = Math.floor(n / 4), c = new Float32Array(m * 12);
+    const told = { uManyC: STORM.white, uManyShade: shade, uManyInk: 1 }, m = Math.floor(n / 4), c = new Float32Array(m * 12);
     this.ink.place(this.drops, d, n, true);
     this.ink.crowd(this.drops, told);
     // (Torn with it, claws of white water nearer to where it broke.)
@@ -242,15 +242,16 @@ export class Storm {
         return { rain: { k: 0.5, slant: 0.4, size: 1 }, speed: { k: s > 0.3 && s < 0.62 ? 0.6 : 0, x: 0.13, y: -0.02, near: 0.9 }, impact: s > 0.4 && s < 0.48 ? { cut: 0.42, a: STORM.ink, b: STORM.hot, x: 0.13, y: 0 } : null };
       } },
       { t: 6.7, name: 'an arm comes down', draw: (u, s, t) => {
-        const seas: Seas = { ...big, wave: [[0.2, 0.98, 74, 6], [-0.55, 0.83, 29, 2], [0.85, 0.5, 13, 0.8]] }, b = floats(seas, t, 0, 0, -0.6), y = b.at[1], down = easeIn(s / 0.62, 2.2);
-        ink.begin(nudge({ eye: [-5.2, y + 0.9, 6.6], at: [0.9, y + 4.9, -1], fov: 78, roll: -9 }, shake(t, 0.05 + 0.4 * smooth(0.6, 0.65, s))), this.lookOf(lit(b, 6)), t);
-        ink.things([[props.arms[2]!, pose(9, y - 7, -8, 2.7, 0, lerp(-0.5, 0.5, down), 27)]], {});
-        ink.things([[props.arms[0]!, pose(17, y - 8, -30, 2.7, 0, 0.1, 58)]], { inkAdd: 200 });
+        // From the water behind her: it stands over the whole picture, leans, and comes down on them (and on us), its cups lit by her lantern.
+        const seas: Seas = { ...big, wave: [[0.2, 0.98, 74, 5], [-0.55, 0.83, 29, 1.6], [0.85, 0.5, 13, 0.6]] }, b: BoatPose = { ...floats(seas, t, 0, 0, 0.35), up: true }, y = b.at[1], down = easeIn(s / 0.66, 2.4);
+        ink.begin(nudge({ eye: [2.1, y + 0.75, 6.4], at: [-0.3, y + 5.2 - 1.6 * down, -4], fov: 84, roll: 8 - 14 * u }, shake(t, 0.04 + 0.3 * down)), this.lookOf(lit(b, 19)), t);
+        ink.things([[props.arms[3]!, pose(-0.6, y - 9, -11, -1.42 + 0.14 * u, 0, lerp(0.34, -0.5, down), 38)]], {});
+        ink.things([[props.arms[1]!, pose(-24, y - 8, -34, -0.4, 0, 0.12, 46)], [props.arms[2]!, pose(25, y - 8, -40, 3.4, 0, 0.05 - 0.1 * u, 52)]], { inkAdd: 200, tint: STORM.ink, tintK: 0.55 });
         drawBoat(ink, props, b, t);
-        ink.sea({ ...STORM.sea, ...seaTold(seas) });
-        this.skyOf(0.7 * (1 - u) + 0.1, 0, 0.5);
-        this.lamp(lampOf(b, props), 0.8);
-        return { rain: { k: 0.8, slant: 0.5, size: 0.9 }, speed: { k: 0.4, x: 0, y: -0.2, near: 0.95 }, pen: 2.4 };
+        ink.sea({ ...STORM.sea, ...seaTold(seas), uSeaK: [0, 0.7, 0.7, 0.3], uEmber: [...lampOf(b, props), 6] });
+        this.skyOf(0.95 - 0.5 * u, 0, 0.62);
+        this.lamp(lampOf(b, props), 1);
+        return { rain: { k: 0.7, slant: 0.35, size: 0.9 }, speed: { k: 0.25 + 0.75 * down, x: -0.02, y: 0.3, near: 0.8 }, impact: strike(s, 0.4, 0, 0.3), pen: 2.6 };
       } },
       { t: 7.4, name: 'the mast goes', draw: (u, s, t) => {
         const seas: Seas = { ...big, wave: [[0.2, 0.98, 74, 6], [-0.55, 0.83, 29, 2], [0.85, 0.5, 13, 0.8]] }, b: BoatPose = { ...floats(seas, t, 0, 0, 2.3), fall: easeIn((s - 0.06) / 0.6, 1.7), fill: 1.2 - s };
@@ -279,14 +280,24 @@ export class Storm {
         return { rain: { k: 0.6, slant: 0.4, size: 1 }, speed: { k: 0.7, x: 0, y: 0, near: 1 } };
       } },
       { t: 8.95, name: 'thrown', draw: (u, _s, t) => {
-        const seas: Seas = { wave: [[-0.6, 0.8, 90, 15], [0.55, 0.83, 40, 3], [0.85, 0.5, 17, 1]], pace: 1.6, peak: 0.85 }, b: BoatPose = { ...floats(seas, t, u * 9, 4, 1.4), fall: 1 };
-        ink.begin(nudge({ eye: [b.at[0] - 9, b.at[1] + 5, 14], at: [b.at[0] + 3, b.at[1] + 1.5, 0], fov: 60, roll: 24 - u * 10 }, shake(t, 0.25)), this.lookOf(this.torch(b, 9)), t);
+        // Low on the water, looking up: the arm has gone through where she was, and she is in the air, her lantern's light drawn after her.
+        const seas: Seas = { wave: [[-0.6, 0.8, 90, 5], [0.55, 0.83, 40, 1.6], [0.85, 0.5, 17, 0.6]], pace: 1.6, peak: 0.85 };
+        const way = (k: number): V3 => [-9.5 + 17 * k, 0.4 + 15 * k - 7.6 * k * k, -3 + 3.5 * k], k = 0.36 + 0.42 * easeOut(u, 1.6), at = way(k);
+        const b: BoatPose = { at, yaw: 1.2 + u * 0.5, pitch: -0.75 + u * 0.35, roll: 0.55 + u * 0.95, size: 1.75, fall: 1, up: true }, fire = this.held(b);
+        ink.begin(nudge({ eye: [1.5, 1.3, 15.5], at: [0.6, 6.4, -2], fov: 66, roll: 14 - u * 8 }, shake(t, 0.16)), this.lookOf({ ...this.torch(b, 7) }), t);
+        ink.things([[props.arms[0]!, pose(-15, -9, -13, 0.12, 0, lerp(0.05, -0.36, easeOut(u, 2)), 31)]], { tint: STORM.ink, tintK: 0.35 });
         drawBoat(ink, props, b, t);
-        ink.sea({ ...STORM.sea, ...seaTold(seas), uHull: [b.at[0], b.at[2], b.yaw, 1.6] });
-        this.spray([b.at[0] + 4.5, b.at[1] - 0.2, 3], [0.6, 0.6, -0.3], 0.2 + u * 0.35, 160, 0.13, 31);
-        this.skyOf(0.85, 0.6, 0.35);
-        this.lamp(this.held(b), 1.4);
-        return { rain: { k: 0.8, slant: -0.5, size: 1 }, speed: { k: 0.4, near: 0.95 } };
+        ink.sea({ ...STORM.sea, ...seaTold(seas), uSeaK: [0, 0.45, 0.6, 0.2] });
+        this.spray([-8.5, 0.4, -2.6], [0.5, 1.15, 0.1], 0.2 + u * 0.34, 230, 0.62, 31, hue('#cfdcf6'));
+        this.skyOf(0.9, 0.35, 0.5);
+        const s = this.strokes.clear();
+        for (let i = 0; i < 14; i++) {
+          const p0 = way(lerp(0.02, k, i / 14)), p1 = way(lerp(0.02, k, (i + 1) / 14)), on = (j: number): V3 => (j ? [p1[0] + (fire[0] - at[0]) * ((i + 1) / 14), p1[1] + (fire[1] - at[1]) * ((i + 1) / 14), p1[2] + (fire[2] - at[2])] : [p0[0] + (fire[0] - at[0]) * (i / 14), p0[1] + (fire[1] - at[1]) * (i / 14), p0[2] + (fire[2] - at[2])]);
+          s.line(on(0), on(1), 0.03 + 0.3 * (i / 14) ** 1.6, 0.03 + 0.3 * ((i + 1) / 14) ** 1.6, EMBER, 0.95);
+        }
+        ink.light(s.data, s.corners);
+        this.lamp(fire, 1.5);
+        return { rain: { k: 0.7, slant: -0.5, size: 1 }, speed: { k: 0.55 * (1 - u), x: 0.1, y: 0.15, near: 0.9 }, pen: 2.6 };
       } },
       { t: 9.4, name: 'the great wave', draw: (_u, s, t) => {
         // It stands up, and up, and up; is still, for one second; falls.

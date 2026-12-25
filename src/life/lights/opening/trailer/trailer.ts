@@ -28,6 +28,7 @@ export class Trailer {
   readonly night: Night;
   readonly props: Props;
   private worker: Worker | null;
+  private broken = false;
 
   constructor(parent: HTMLElement, seed: number) {
     this.ink = new InkStage(parent);
@@ -41,12 +42,21 @@ export class Trailer {
       this.worker?.terminate();
       this.worker = null;
     });
+    this.worker.addEventListener('error', () => (this.broken = true));
     this.worker.postMessage('great');
   }
 
-  /** What the film shows can be drawn (`false`: not yet; the lighthouse is still being built, or the programs). */
+  /** It can begin: its programs are built. (Its first seconds are black water and one lantern: the lighthouse may still be on its way.) */
   ready(): boolean {
-    return this.ink.ready() && this.night.has;
+    return this.ink.ready();
+  }
+  /** All that it shows is there: the clock does not go past the lamp's lighting before. */
+  whole(): boolean {
+    return this.night.has;
+  }
+  /** It cannot go on: the card has let go of it, or the lighthouse will not come. */
+  lost(): boolean {
+    return this.broken || this.ink.gl.isContextLost();
   }
 
   /** `white` 0 to 1: the paper coming over it (a tap: the rest is left for the morning). */
