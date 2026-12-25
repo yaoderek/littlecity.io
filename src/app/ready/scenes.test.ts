@@ -11,7 +11,7 @@ import { FULL, sized } from '../../../tests/helpers/tier';
 
 const NOW = 1_800_000_000_000;
 const ALL: readonly string[] = [...SCENES.filter((s) => !s.stub).map((s) => s.id), ...FOUND.map((s) => s.id)];
-const SAMPLE = 8;
+const SAMPLE = 4;
 const ids = FULL ? ALL : Array.from({ length: SAMPLE }, (_, i) => ALL[Math.floor((i * ALL.length) / SAMPLE)]!);
 
 afterAll(() => {

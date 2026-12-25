@@ -41,13 +41,10 @@ const up = 'window.__lc && window.__lc.ui && window.__lc.ui.debug().lights';
 const houses = '[...window.__lc.world().blocks.values()].filter((b) => b.kind === "house").length';
 
 test('Empire boots to its first house, saves and loads', async () => {
-  const { page, errors } = await app.open('/?empire=1&seed=7', { width: 1280, height: 800 });
+  const { page, errors } = await app.open('/?empire=1&seed=7&opening=0', { width: 1280, height: 800 });
   await page.waitForFunction(up, null, { timeout: 120_000 });
-  // The storm plays first, the interface away; then she is ashore, the bar is back and a House is in hand.
-  const bar = (want: 'hidden' | 'visible'): string =>
-    `(() => { const b = document.querySelector('[data-ui="blocks-open"]'); return !!b && b.getClientRects().length > 0 && getComputedStyle(b).visibility === '${want}'; })()`;
-  await page.waitForFunction(bar('hidden'), null, { timeout: 20_000 }).catch(() => undefined);
-  await page.waitForFunction(bar('visible'), null, { timeout: 90_000 });
+  // The storm film is left out (its own tests are beside it): she is ashore, the bar is there and a House is in hand.
+  await page.waitForFunction(`(() => { const b = document.querySelector('[data-ui="blocks-open"]'); return !!b && b.getClientRects().length > 0 && getComputedStyle(b).visibility === 'visible'; })()`, null, { timeout: 90_000 });
   await page.evaluate(frames(30));
   const spot = await houseSpot(page);
   expect(spot).not.toBeNull();
