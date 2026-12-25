@@ -106,13 +106,14 @@ export function skimMesh(side: 1 | -1, v: 0 | 1): MeshData {
       return [side * (0.05 + 0.42 * s + 0.7 * h * up * up), h * Math.sin(up * 1.9), -s - 0.16 * h * up];
     };
     b.setPattern(airborne(PATTERN.glow)).setInk('sheet');
-    const rows = [0, 0.3, 0.55, 0.8, 1];
+    // (One way up for all of it: no fold is inked inside it.)
+    const normals: P[] = [[0, 1, 0], [0, 1, 0], [0, 1, 0]], rows = [0, 0.3, 0.55, 0.8, 1];
     for (let r = 0; r + 1 < rows.length; r++) {
       b.setColor(r === 0 ? '#c4e0ec' : r === 1 ? '#e2f0f3' : PALETTE.white);
       for (let i = 0; i < n; i++)
         for (const t of [[at(i, rows[r]!), at(i + 1, rows[r]!), at(i + 1, rows[r + 1]!)], [at(i, rows[r]!), at(i + 1, rows[r + 1]!), at(i, rows[r + 1]!)]]) {
-          b.polygon(t);
-          b.polygon([...t].reverse());
+          b.polygon(t, { normals });
+          b.polygon([...t].reverse(), { normals });
         }
     }
     return b.build();
