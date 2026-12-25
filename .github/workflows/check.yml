@@ -42,8 +42,8 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}
           PART: ${{ matrix.what }}
         run: |
-          paths=$(printf '%s\n' "$MESSAGE" | sed -n 's/^tests: //p' | tr ' ' '\n' | grep -E '^(src|tests|tools)/[A-Za-z0-9_./-]+$' | tr '\n' ' ')
-          [ -n "$paths" ] || { echo "no tests asked for"; exit 0; }
+          paths=$(printf '%s\n' "$MESSAGE" | sed -n 's/^tests: //p' | tr ' ' '\n' | grep -E '^(src|tests|tools)(/[A-Za-z0-9_./-]*)?$' | tr '\n' ' ')
+          [ -n "$paths" ] || { echo "no tests asked for" | tee out.log; exit 0; }
           npx vitest run --project unit --passWithNoTests --shard="${PART#tests }" $paths 2>&1 | tee out.log
       - if: always()
         env:
@@ -51,7 +51,7 @@ jobs:
           STATUS: ${{ job.status }}
         run: |
           mkdir -p answer; n="$(printf '%s' "$WHAT" | tr ' /' '--')"
-          took="$(sed $'s/\x1b\\[[0-9;]*m//g' out.log 2>/dev/null | sed -nE 's/^ *(Duration +[0-9.]+m?s).*/, \1/p' | tail -1)"
+          took="$(sed $'s/\x1b\\[[0-9;]*m//g' out.log 2>/dev/null | sed -nE 's/^ *(Duration +[0-9.]+m?s|no tests asked for).*/, \1/p' | tail -1 || true)"
           echo "$WHAT: $STATUS$took, the job $(( $(date +%s) - $(cat /tmp/began) )) s" > "answer/$n.txt"
           # The files that took fifteen seconds or more: cut them, or weigh them in tests/helpers/even.ts.
           sed $'s/\x1b\\[[0-9;]*m//g' out.log 2>/dev/null | grep -oE '[A-Za-z0-9_./-]+\.test\.ts \([0-9]+ tests?[^)]*\) +[0-9]+ms' | awk '{n=$NF; sub("ms","",n); if (n+0>=15000) printf "  %d s  %s\n", n/1000, $1}' >> "answer/$n.txt" || true
