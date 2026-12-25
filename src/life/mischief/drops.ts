@@ -17,7 +17,7 @@
 // and biggest first (the rest stand a moment longer, shuddering); past MOST pieces, or WAIT, they go into dust.
 
 import { CELL_H, columnIndex, inColumnBounds, SEA_Y, type CellKey } from '@/core/grid';
-import { multiply, type Mat4, type Mat4Like } from '@/core/mat4';
+import { multiply, rotationZ, translation, type Mat4, type Mat4Like } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
 import { slice } from '@/core/slices';
 import type { ShapePlan } from '@/resolve/plan';
@@ -35,6 +35,8 @@ import { phoneSized } from '../quality';
 
 /** Pieces lying or falling at once, at most; milliseconds a frame spent working falls out; seconds one waits its turn. */
 const MOST = 320, FRAME_MS = 3, WAIT = 0.7;
+/** Pieces there may be before the small things go into dust; seconds a line swings. */
+const SMALL = 200, SWING = 4;
 /** A thing this tall (world units) goes over like a tower; a lower one drops and tumbles. */
 const TALL = 1.5;
 
@@ -50,6 +52,10 @@ export interface StandSpec {
   lengths?: number;
   halves?: boolean;
   seed?: number;
+  /** Hung between two ends, along its +X, this long, and one still holds (`end`: 0 the first, 1 the other): it swings down from there. */
+  line?: { span: number; end: 0 | 1 };
+  /** One of many small ones (a street's signs and pots): the big ones go before it, and only so many fall in pieces. */
+  small?: boolean;
   /** Its glow and sway, for the drawn thing while it stands. */
   params?: readonly [number, number?, number?, number?];
 }
@@ -57,6 +63,8 @@ export interface StandSpec {
 export interface Stood {
   /** Asked as often as the drawer looks: whether what it stands on still stands. */
   look(stands: boolean): void;
+  /** Its frame now. */
+  frame(): Mat4;
   /** The drawn thing while it stands (null once it has gone): to turn it, hide it, light it. */
   readonly handle: InstanceHandle | null;
   release(): void;
@@ -92,6 +100,11 @@ interface Wreck {
   body: Section | null;
   pieces: Piece[];
   age: number;
+  /** A line swinging from the end that holds, and how far down it comes (radians). */
+  line?: { span: number; end: 0 | 1 };
+  swing: { h: InstanceHandle; rest: number; m: Mat4 } | null;
+  /** Nobody asks after it: it goes when its ruin is mended or cleared away. */
+  loose: boolean;
   /** Every piece lies still. */
   lies: boolean;
 }
@@ -169,6 +182,7 @@ class Standing implements Stood {
   /** Seen standing since it was drawn: only then does it fall; else it lies there already. */
   private seen = false;
   gone = false;
+  loose = false;
   readonly at: Mat4;
   readonly seed: number;
   constructor(private readonly all: Drops, readonly spec: StandSpec) {
@@ -196,6 +210,9 @@ class Standing implements Stood {
     if (this.wreck || this.waits >= 0) return;
     this.waits = 0;
     this.all.ask(this, !this.seen);
+  }
+  frame(): Mat4 {
+    return this.wreck?.swing?.m ?? this.at;
   }
   /** Its handle's frame, if the drawer moved it since. */
   moved(m: Mat4Like): void {
@@ -228,6 +245,7 @@ export class Drops {
   /** A thing drawn already, whose blocks have just gone: falls now. Its `handle` is let go when it does. */
   fall(spec: StandSpec, handle: InstanceHandle | null = null): Stood {
     const s = new Standing(this, spec);
+    s.loose = true;
     s.look(true);
     handle?.release();
     s.look(false);
@@ -242,7 +260,11 @@ export class Drops {
     this.blast = { x, z, at: this.time };
   }
   ask(s: Standing, rest: boolean): void {
-    this.waiting.push({ s, rest });
+    if (s.spec.small) this.waiting.push({ s, rest });
+    else {
+      const i = this.waiting.findIndex((w) => w.s.spec.small);
+      this.waiting.splice(i < 0 ? this.waiting.length : i, 0, { s, rest });
+    }
   }
   forget(s: Standing): void {
     const i = this.waiting.findIndex((w) => w.s === s);
@@ -251,6 +273,7 @@ export class Drops {
   clear(s: Standing): void {
     if (!s.wreck) return;
     for (const p of s.wreck.pieces) p.h.release();
+    s.wreck.swing?.h.release();
     this.pieces -= s.wreck.pieces.length;
     s.wreck = null;
     this.down.delete(s);
@@ -262,7 +285,7 @@ export class Drops {
     const w = shape.world;
     for (const s of [...this.down]) {
       const k = s.wreck!;
-      if (k.hurt && k.on.every((c) => ruinStage(w.blocks.get(c)?.ruin) === 0 && w.blocks.has(c))) {
+      if (k.hurt && k.on.every((c) => ruinStage(w.blocks.get(c)?.ruin) === 0 && (k.loose || w.blocks.has(c)))) {
         // (Its drawer puts it up again; a wreck nobody looks at any more goes by itself.)
         this.clear(s);
         continue;
@@ -317,7 +340,7 @@ export class Drops {
           s.h?.release();
           s.h = null;
           s.waits = -1;
-          s.wreck = { base: s.at, hurt: this.hurt(s), on: s.spec.on, body: null, pieces: [], age: 0, lies: true };
+          s.wreck = { base: s.at, hurt: this.hurt(s), on: s.spec.on, body: null, pieces: [], swing: null, loose: s.loose, age: 0, lies: true };
           this.down.add(s);
           this.puff(s.at[12]!, s.at[13]!, s.at[14]!, 0.6);
         } else if (s.h) {
@@ -371,7 +394,20 @@ export class Drops {
       if (k.age >= p.still && p.gone) p.h.setVisible(false);
       if (k.age < p.still) all = false;
     }
+    if (k.swing) {
+      this.pose(k, k.age);
+      all &&= k.age > SWING;
+    }
     k.lies = all;
+  }
+
+  /** A line come loose at one end, `age` seconds after: down it swings, knocks and settles. */
+  private pose(k: Wreck, age: number): void {
+    const line = k.line!, w = k.swing!;
+    const a = age >= SWING ? w.rest : w.rest * (1 - Math.exp(-1.5 * age) * Math.abs(Math.cos(age * Math.sqrt((1.2 * GRAVITY) / Math.max(0.5, line.span)))));
+    const at = line.end === 0 ? 0 : line.span;
+    w.m = multiply(k.base, multiply(translation(at, 0, 0), multiply(rotationZ(line.end === 0 ? -a : a), translation(-at, 0, 0))));
+    w.h.setMatrix(w.m);
   }
 
   /** Works out how it falls, and lets it go. `rest`: it fell before anyone came: it lies there. */
@@ -380,11 +416,22 @@ export class Drops {
     const shape = this.shape;
     s.h?.release();
     s.h = null;
-    const k: Wreck = { base: s.at, hurt: this.hurt(s), on: s.spec.on, body: null, pieces: [], age: 0, lies: true };
+    const k: Wreck = { base: s.at, hurt: this.hurt(s), on: s.spec.on, body: null, pieces: [], swing: null, loose: s.loose, age: 0, lies: true };
     s.wreck = k;
     this.down.add(s);
     if (!shape) return;
-    const room = MOST * (phoneSized() ? 0.35 : 1) - this.pieces;
+    const { line } = s.spec;
+    if (line) {
+      const e = line.end === 0 ? 0 : line.span, [px, py, pz] = apply(s.at, [e, 0, 0]);
+      const h = py - this.under(px, pz, py) - 0.05;
+      k.line = line;
+      k.swing = { h: this.stage.spawnMesh(s.spec.mesh(), s.at), rest: h >= line.span ? 1.52 : Math.asin(Math.max(0.05, h / line.span)), m: s.at };
+      k.lies = false;
+      if (rest) k.age = 1e6;
+      this.move(k, 0);
+      return;
+    }
+    const room = (s.spec.small ? SMALL : MOST) * (phoneSized() ? 0.35 : 1) - this.pieces;
     if (room <= 0) {
       if (!rest) this.puff(s.at[12]!, s.at[13]!, s.at[14]!, 0.8);
       return;

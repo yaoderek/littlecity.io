@@ -2990,11 +2990,15 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * `onlyMoved` (a drain's sync, with no life.sync after it): an item whose mesh and place are as they
    * were keeps whatever pose and visibility life gave it.
    */
+  const detached = new WeakSet<Prop | Actor>();
   const syncDressing = (next: DressingPlan, onlyMoved = false, only?: { props: readonly Prop[]; actors: readonly Actor[] }): void => {
+    // (Fighting 39: what fell with the wall it hung on stays out until its district is dressed anew.)
+    if (!onlyMoved) for (const l of only ? [only.props, only.actors] : [next.props, next.actors]) for (const i of l) detached.delete(i);
     // (What is here, and what of the parts is still in use: only a sync of everything asks.)
     const seen = only ? null : new Set<string>(), live = only ? null : new Set<string>();
     const where = getLayout()!;
     const visit = (item: Prop | Actor, category: 'prop' | 'actor'): void => {
+      if (onlyMoved && detached.has(item)) return;
       seen?.add(item.id);
       const placed = where.item(item.id);
       const span = placed?.span ?? 0;
@@ -3177,6 +3181,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         },
       );
     },
+    // (Fighting 39) What hung on a wall that has gone, handed over to fall.
+    detach(item) {
+      detached.add(item);
+      const it = items.get(item.id);
+      if (!it) return null;
+      const mesh = it.drawn && slots.isVisible(it.slot) ? partOutputs.get(it.out)?.mesh : undefined;
+      const at = slots.matrixOf(it.slot);
+      removeItem(item.id, it);
+      slots.release(it.slot);
+      items.delete(item.id);
+      unseen.delete(item.id);
+      return mesh ? { mesh, at } : null;
+    },
+    detached: (item) => detached.has(item),
     socket(id) {
       return getLayout()?.socket(id) ?? null;
     },

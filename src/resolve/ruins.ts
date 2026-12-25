@@ -58,9 +58,8 @@ export function fallenLadders(shape: ShapePlan, dressing: DressingPlan, ruined: 
   return out;
 }
 
-export function withoutRuinedDressing(shape: ShapePlan, dressing: DressingPlan): DressingPlan {
-  const ruined = ruinedStructures(shape);
-  if (ruined.size === 0) return dressing;
+/** What of a dressing goes with these structures: the ids of what hangs on them or stands at them, and on that in turn. */
+export function goneWith(shape: ShapePlan, dressing: DressingPlan, ruined: ReadonlySet<StructureId>): { gone: ReadonlySet<string>; fallen: ReadonlySet<string>; anchorGone(at: Anchor | null): boolean; socketGone(id: string): boolean } {
   const inRuin = (cell: CellKey | undefined): boolean => {
     if (cell === undefined) return false;
     const s = shape.structureAt.get(cell);
@@ -106,6 +105,13 @@ export function withoutRuinedDressing(shape: ShapePlan, dressing: DressingPlan):
       }
     }
   }
+  return { gone, fallen, anchorGone, socketGone };
+}
+
+export function withoutRuinedDressing(shape: ShapePlan, dressing: DressingPlan): DressingPlan {
+  const ruined = ruinedStructures(shape);
+  if (ruined.size === 0) return dressing;
+  const { gone, fallen, anchorGone } = goneWith(shape, dressing, ruined);
   const keepProp = (p: Prop): boolean => !gone.has(p.id);
   const keepActor = (a: Actor): boolean => !anchorGone(a.at) && !(a.home !== undefined && ruined.has(a.home));
   const fell = (p: Prop): Prop => {

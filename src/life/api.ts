@@ -132,6 +132,13 @@ export interface LifeStage {
    * what they carry can be moved whole. Null: not drawn. It lies still again if the chunk is drawn anew.
    */
   liftLayer?(layer: string, cx: number, cz: number): InstanceHandle | null;
+  /**
+   * (Fighting 39) Takes a prop or actor out of the picture, for good: what it hung on has gone. What it was and where it
+   * was, for whoever lets it fall; null if it was not to be seen. It is back only when its district is dressed anew.
+   */
+  detach?(item: Prop | Actor): { mesh: MeshData; at: Mat4Like } | null;
+  /** Whether it was taken out. */
+  detached?(item: Prop | Actor): boolean;
   /** World frame of a socket of the current plans. */
   socket(id: string): Mat4Like | null;
   /**
@@ -221,6 +228,8 @@ export interface Town {
 export interface SystemContext {
   stage: LifeStage;
   signals: Signals;
+  /** (Fighting 39) Ends the behaviours of these items at once (smoke of a chimney that fell): the dressing without them comes later. */
+  letGo?(items: ReadonlySet<Prop | Actor>): void;
   /** world.seed */
   seed: number;
 }
