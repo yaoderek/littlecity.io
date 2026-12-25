@@ -114,8 +114,8 @@ export const wayMesh = (): MeshData =>
   });
 export const streakMesh = (): MeshData =>
   cached('race-streak', () => {
-    const b = new MeshBuilder({ ink: 'race-streak' });
-    b.with({ color: '#ffffff', pattern: PATTERN.none, ink: 'streak' }, () => b.quad([-0.045, 0, 0.8], [0.045, 0, 0.8], [0.02, 0, -0.8], [-0.02, 0, -0.8]));
+    const b = new MeshBuilder({ ink: 'terrain' });
+    b.with({ color: '#ffffff', pattern: PATTERN.none, ink: 'sea' }, () => b.quad([-0.045, 0, 0.8], [0.045, 0, 0.8], [0.02, 0, -0.8], [-0.02, 0, -0.8]));
     return b.build();
   });
 const PAPER = [RED, GOLD, GREEN, '#7fb2dc', '#a67bb8'];

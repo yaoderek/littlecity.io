@@ -254,7 +254,7 @@ export function mountRace(host: RaceHost): RaceShell {
       host.fleet(true, HARBOUR);
     }
     // (All of it in sight: a course is raced, not looked for.)
-    for (let i = 0; i < c.line.length; i += 4) host.look(c.line[i]!.x, c.line[i]!.z, 24);
+    for (let i = 0; i < c.line.length; i += 4) host.look(c.line[i]!.x, c.line[i]!.z, c.id === LONG.id ? 44 : 24);
     const slot = grid(c, c.rivals.length + 1)[c.rivals.length]!;
     run = see.run = c.id === LONG.id ? startLong(c as LongCourse, host.solid(), herKind, [...JETTY_ROUNDS, ...idle.filter((q) => !c.rivals.some((r) => r.who === q.who)).map((q) => ({ x: q.boat.x, z: q.boat.z, r: 1.1 }))]) : startRace(c);
     see.course = c;

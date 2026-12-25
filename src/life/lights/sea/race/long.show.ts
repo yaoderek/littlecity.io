@@ -20,9 +20,9 @@ import { dustPuffMesh, powderSmokeMesh, timberMesh } from '@/parts/lights/battle
 import { wayAt } from './courses';
 import { DASH, paceOf, type Dash } from './dash';
 import type { LongCourse, Slide } from './long.course';
-import { blockMesh, crackMesh, crestMesh, gustMesh, leapMesh, ribbonMesh, stackMesh } from './long.meshes';
+import { blockMesh, crackMesh, crestMesh, gustMesh, leapMesh, ribbonMesh, stackMesh, windMesh } from './long.meshes';
 import { flowAt, LONG_RUN, type Falling, type LongRun, type LongTick } from './long.run';
-import { shadowMesh, streakMesh } from './race.meshes';
+import { shadowMesh } from './race.meshes';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const TAU = Math.PI * 2;
@@ -85,7 +85,7 @@ export class LongDrawn {
     const [fx, , fz] = s.from, d = Math.hypot(s.to.x - fx, s.to.z - fz) || 1, r = s.r, blocks: Block[] = [];
     const add = (at: [number, number, number], to: [number, number], size: number, stays: boolean): void => {
       const k = blocks.length, q = fx + fz + k * 3.1;
-      blocks.push({ h: this.stage.spawnMesh(blockMesh(k % 5, at[2] > 0.3 * r || k < 2), HIDDEN), at, to, size, spin: [2 + spread(q, 1) * 5, (spread(q, 2) - 0.5) * 6, (spread(q, 3) - 0.5) * 9], late: stays ? k * 0.035 : 0.05 + spread(q, 4) * 0.4, stays, splashed: false });
+      blocks.push({ h: this.stage.spawnMesh(blockMesh(k % 5, at[2] > 0.3 * r && k % 3 === 0), HIDDEN), at, to, size, spin: [2 + spread(q, 1) * 5, (spread(q, 2) - 0.5) * 6, (spread(q, 3) - 0.5) * 9], late: stays ? k * 0.035 : 0.05 + spread(q, 4) * 0.4, stays, splashed: false });
     };
     // What stays: one great block and three about it, together as wide as the rock is solid.
     add([0.35 * r, 0, 0.1 * r], [0, 0], 0.6 * r, true);
@@ -189,7 +189,7 @@ export class LongDrawn {
         }
         const bob = Math.exp(-since * 2.6) * Math.cos(since * 8) * 0.5 * b.size;
         const drop = b.stays ? 0 : (since * 0.9) ** 2;
-        b.h.setMatrix(drop > 2.5 ? HIDDEN : fly(x1, seat - bob - drop, z1, yaw + b.spin[1], b.stays ? 0.12 * (k - 1) : tip + b.spin[0] + since, b.stays ? 0.1 * (k - 2) : b.spin[2], b.size, this.m));
+        b.h.setMatrix(drop > 2.5 ? HIDDEN : fly(x1, seat - bob - drop, z1, yaw + b.spin[1], b.stays ? 0.34 - k * 0.2 : tip + b.spin[0] + since, b.stays ? 0.18 * (k - 2) + 0.1 : b.spin[2], b.size, this.m));
       });
       if (f && gone >= 0 && gone < 0.5 && (l.dust -= dt) <= 0) {
         // The dust of its going, pouring down after it.
@@ -216,12 +216,12 @@ export class LongDrawn {
   private drawWay(d: Dash, hers: boolean, dt: number): void {
     const v = paceOf(d), fx = -Math.sin(d.h), fz = -Math.cos(d.h), way = v / DASH.top, off = (this.run.get(d) ?? 0) + v * dt;
     if (d.air || v < 1.5) return;
-    if (off > (hers ? 0.62 : 1)) {
+    if (off > (hers ? 0.55 : 0.85)) {
       this.run.set(d, 0);
-      const x = d.x - fx * (d.half + d.r * 0.4), z = d.z - fz * (d.half + d.r * 0.4), yaw = Math.atan2(fx, fz), wide = d.r * (0.7 + way * 0.35), turn = Math.min(1, Math.abs(d.w) / 1.6);
+      const x = d.x - fx * (d.half + d.r * 0.4), z = d.z - fz * (d.half + d.r * 0.4), yaw = Math.atan2(fx, fz), wide = d.r * (0.62 + way * 0.25), turn = Math.min(1, Math.abs(d.w) / 1.6);
       this.foam.play('race-ribbon', ribbonMesh, hers ? 1.5 : 1.15, (t, m) => {
         const s = wide * (1 + t * (1.5 + turn)) * Math.min(1, (1 - t) * 2.4);
-        place(x, SEA_Y + 0.05 - t * 0.03, z, yaw, Math.max(0.01, s), 1, Math.max(0.01, 0.75 * (1 - t * 0.35)), m);
+        place(x, SEA_Y + 0.05 - t * 0.03, z, yaw, Math.max(0.01, s), 1, hers ? 1.15 : 1.35, m);
       });
     } else this.run.set(d, off);
     if (!hers || rough() || way < 0.55) return;
@@ -245,7 +245,7 @@ export class LongDrawn {
     this.wind = 0;
     const k = this.n++, a = d.h, fx = -Math.sin(a), fz = -Math.cos(a), yaw = Math.atan2(fx, fz), side = (k % 2 ? 1 : -1) * (1.6 + spread(k, 1) * 5), on = 3 + spread(k, 2) * 9, y = SEA_Y + 0.5 + spread(k, 3) * 2.8, long = 1.6 + way * 1.6 + spread(k, 4);
     const x = d.x + fx * on - fz * side, z = d.z + fz * on + fx * side, back = 5 + way * 4;
-    this.foam.play('race-streak', streakMesh, 0.5, (t, m) => {
+    this.foam.play('race-wind', windMesh, 0.5, (t, m) => {
       place(x - fx * back * t, y, z - fz * back * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.95), 1, long * (0.4 + Math.sin(t * Math.PI)), m);
     });
   }
@@ -322,7 +322,7 @@ export class LongDrawn {
     this.drawLedges(r, t, dt);
     r.waves.forEach((w, i) => {
       const h = (this.crests[i] ??= this.stage.spawnMesh(crestMesh(), HIDDEN)), u = w.t / LONG_RUN.wave.life, R = 1 + w.t * LONG_RUN.wave.speed;
-      h.setMatrix(place(w.x, SEA_Y - 0.04, w.z, 0, R, Math.max(0.01, 1.05 * w.amp * (1 - u) * Math.min(1, w.t * 6)), R, this.m));
+      h.setMatrix(place(w.x, SEA_Y - 0.04, w.z, 0, R, Math.max(0.01, 0.75 * w.amp * (1 - u) * Math.min(1, w.t * 6)), R, this.m));
     });
     for (let i = r.waves.length; i < this.crests.length; i++) this.crests[i]!.setMatrix(HIDDEN);
     if (r.t > 0) {

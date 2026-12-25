@@ -68,6 +68,7 @@ export interface LongRun extends RaceRun {
   /** Which gusts blow for her yet. */
   readonly caught: ReadonlySet<P2>;
   readonly solid: readonly Round[];
+  readonly shore: Shore;
   /** The way she is on, and how far along it. */
   path(): { line: readonly P2[]; i: number };
   go(dt: number, helm: { steer: number; throttle: number }): LongTick;
@@ -280,7 +281,7 @@ export function startLong(course: LongCourse, solid: Solid, kind: CraftKind, mor
   };
 
   const run: LongRun = {
-    course, marks: all, rivals: mates.map((m) => m.s), rocks, maw: null, hers: her, falling, waves, caught, solid: rounds,
+    course, marks: all, rivals: mates.map((m) => m.s), rocks, maw: null, hers: her, falling, waves, caught, solid: rounds, shore,
     dash: (s) => byBoat.get(s)!.d,
     path: () => along.way(false),
     get t() { return t; },
