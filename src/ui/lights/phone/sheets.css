@@ -61,12 +61,11 @@
 
 /* The Almanac. */
 .lc-touch .lc-recipe.lc-almanac { padding: 0; z-index: 60; }
-.lc-touch .lc-recipe-sheet.lc-card { padding: 24px 0 env(safe-area-inset-bottom); overflow: hidden; }
+.lc-touch .lc-recipe-sheet.lc-card { padding: 24px 0 env(safe-area-inset-bottom); overflow: hidden auto; }
 /* (More than the late rules of recipes.css and almanac.css.) */
 .lc-ui.lc-touch .lc-recipe.lc-almanac .lc-recipe-sheet.lc-card { width: min(100%, 560px); max-width: none; rotate: none; }
 .lc-touch .lc-recipe-page { padding: 4px 14px 10px; }
 .lc-touch .lc-recipe-page h3 { font-size: 15px; }
-.lc-touch .lc-almanac-found { flex: 1 1 auto; }
 
 /* A thumb's one act at the foot of a card. */
 .lc-sheet-foot { display: none; }

@@ -132,6 +132,43 @@ const TRAY = 132;
 /** The least height under the Missions the sheet lies in; less, and it stands beside the column. */
 const ROOM = 300;
 
+/** A mouse's press moved this far (px) on the sheet drags it; less is a click on what is under it. */
+const DRAG_PX = 5;
+
+/** (Home 31) The sheet follows a mouse's drag, as a finger's does by itself; the click that ends a drag presses nothing. */
+export function dragScroll(sheet: HTMLElement): void {
+  let at: { y: number; top: number; id: number } | null = null, moved = false;
+  sheet.addEventListener('pointerdown', (ev) => {
+    moved = false;
+    if (ev.pointerType === 'mouse' && ev.button === 0 && sheet.scrollHeight > sheet.clientHeight) at = { y: ev.clientY, top: sheet.scrollTop, id: ev.pointerId };
+  });
+  sheet.addEventListener('pointermove', (ev) => {
+    if (!at || ev.pointerId !== at.id) return;
+    if (!moved && Math.abs(ev.clientY - at.y) < DRAG_PX) return;
+    if (!moved) {
+      moved = true;
+      sheet.setPointerCapture(ev.pointerId);
+      sheet.classList.add('lc-dragged');
+    }
+    sheet.scrollTop = at.top - (ev.clientY - at.y);
+  });
+  for (const end of ['pointerup', 'pointercancel'] as const)
+    sheet.addEventListener(end, () => {
+      at = null;
+      sheet.classList.remove('lc-dragged');
+    });
+  sheet.addEventListener(
+    'click',
+    (ev) => {
+      if (!moved) return;
+      moved = false;
+      ev.stopPropagation();
+      ev.preventDefault();
+    },
+    { capture: true },
+  );
+}
+
 export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Almanac {
   const label = lines.line('almanac.open');
   // (Free build's almanac button, the same picture: one look per thing.)
@@ -298,6 +335,7 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
   sheet.addEventListener('pointerdown', (ev) => ev.stopPropagation());
   sheet.addEventListener('click', (ev) => ev.stopPropagation());
   sheet.addEventListener('wheel', (ev) => ev.stopPropagation(), { passive: true });
+  dragScroll(sheet);
   button.addEventListener('pointerdown', (ev) => ev.stopPropagation());
   button.addEventListener('click', (ev) => {
     ev.stopPropagation();

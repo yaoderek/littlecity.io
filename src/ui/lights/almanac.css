@@ -19,11 +19,13 @@
 .lc-almanac-defs { position: absolute; }
 .lc-almanac-pays { display: grid; justify-items: center; gap: 1px; }
 .lc-almanac-pays .lc-coin { width: 18px; height: 18px; display: block; }
+/* (Home 31) The whole sheet scrolls, by wheel, finger and a mouse's drag (./almanac.ts `dragScroll`), not a part of it:
+   Derek, 2026-12-24, could not reach what was cut off. At its end the scroll stops there (the view never zooms). */
+.lc-recipe.lc-almanac .lc-recipe-sheet.lc-card { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--lc-ink) 34%, transparent) transparent; }
+.lc-almanac-sheet.lc-dragged { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.lc-almanac-sheet.lc-dragged * { pointer-events: none; }
 /* The fold across the sheet, in pencil; what has been found under it. */
 .lc-almanac-found {
-  flex: 0 1 auto;
-  min-height: 74px;
-  overflow-y: auto;
   border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent);
 }
 .lc-almanac-found[hidden], .lc-recipe-page[hidden] { display: none; }
@@ -82,7 +84,7 @@
 .lc-touch .lc-almanac-realm p { font-size: 14px; }
 
 /* (Slice 06) Seen at sea: a film a line, two beside each other. */
-.lc-almanac-seen { flex: none; max-height: 128px; overflow-y: auto; border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent); }
+.lc-almanac-seen { border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent); }
 .lc-almanac-films { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
 .lc-almanac-film { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; min-height: 30px; padding: 4px 6px; text-align: left; }
 .lc-almanac-film .lc-icon { width: 16px; height: 16px; display: block; flex: none; }
