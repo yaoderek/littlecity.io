@@ -152,6 +152,8 @@ export interface Ctx {
   claimFoes(name: string, list: () => readonly FoeClaim[], struck: (id: string) => void, hands?: FoeHands): void;
   /** Her craft's share of its pace: 1, or a third crippled (the duel's, src/life/lights/fighting/duel/; absent without it). Sea's sailing reads it. */
   craftPace?(craft: FoeCraft): number;
+  /** (Fighting 33) How many times her pace a craft (its key) goes now: above 1 in the Serpent's Crest's dash. */
+  rushOf?(key: string): number;
 
   // ── Neighbours (neighbours/) ──
   townOf(id: string): LightsState['towns'][string];

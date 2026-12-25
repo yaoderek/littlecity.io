@@ -42,6 +42,14 @@ const ART: Readonly<Record<ItemId, string>> = {
     `<path d="M13 40c-.4-6 .3-12 1.800-17C16.500 16 20.500 9.500 27 8.700" fill="none" stroke="#7e2f4b" stroke-width="2.200" stroke-linecap="round"/>` +
     `<g fill="#fff4de" stroke="#3a2f2a" stroke-width="1"><circle cx="18.200" cy="39.500" r="2.200"/><circle cx="17" cy="33.500" r="2.100"/><circle cx="16.800" cy="27.500" r="2"/><circle cx="18" cy="21.500" r="1.900"/><circle cx="20.500" cy="16" r="1.700"/><circle cx="25" cy="12.300" r="1.600"/><circle cx="30.500" cy="12.200" r="1.500"/><circle cx="35" cy="15.500" r="1.400"/></g>` +
     `<ellipse cx="15" cy="44" rx="6.200" ry="2.200" fill="#f6c3a2" ${INK}/>`,
+  // A fin of five rays webbed in coral, over scales and a gilt band.
+  'serpents-crest':
+    `<circle cx="24" cy="24" r="21" fill="#c4f1e2"/>` +
+    `<path d="M24 34L4.500 23.500c3.500.2 5.500-1 6.500-4L10.500 11c3.500 1.800 6 1 7.500-2L24 3l6 6c1.500 3 4 3.800 7.500 2l-.5 8.500c1 3 3 4.200 6.500 4z" fill="#e8715a" ${INK}/>` +
+    `<path d="M24 34L6.500 23.600M24 34L12 12.500M24 34V5M24 34l12-21.500M24 34l17.500-10.400" fill="none" stroke="#3a2f2a" stroke-width="3.400" stroke-linecap="round"/><path d="M24 34L6.500 23.600M24 34L12 12.500M24 34V5M24 34l12-21.500M24 34l17.500-10.400" fill="none" stroke="#ffc596" stroke-width="1.600" stroke-linecap="round"/>` +
+    `<path d="M12 33c0 7 5 12 12 13 7-1 12-6 12-13z" fill="#4fae9c" ${INK}/>` +
+    `<path d="M15 36.500c1.500 2.500 4.500 2.500 6 0 1.500 2.500 4.500 2.500 6 0 1.500 2.500 4.500 2.500 6 0M18 40.500c1.500 2.300 4.500 2.300 6 0 1.500 2.300 4.500 2.300 6 0" fill="none" stroke="#1f6a68" stroke-width="1.500" stroke-linecap="round"/>` +
+    `<path d="M9 31.500c8 3.500 22 3.500 30 0l-1 4c-7.500 3-20.500 3-28 0z" fill="#f2c04a" ${INK}/><circle cx="24" cy="35.300" r="2.500" fill="#fff6cf" stroke="#3a2f2a" stroke-width="1.200"/>`,
 };
 
 export const itemPicture = (id: ItemId, cls = 'lc-item-pic'): string => `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${ART[id].replace(/(\.\d+?)0+(?=\D)/g, '$1')}</svg>`;

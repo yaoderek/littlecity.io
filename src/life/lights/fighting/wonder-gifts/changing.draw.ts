@@ -1,5 +1,6 @@
 // What flies up where an item's change goes over her (Fighting 33; the change itself: src/life/lights/ships/change.ts): for the Heart,
-// leaves and petals along both her sides as it runs aft; for the Bell, the Arm and the Anchor, spray and light, or cloud, at the line it has climbed to.
+// leaves and petals along both her sides as it runs aft; for the Crest, spray thrown
+// up either side of her as it runs aft; for the Bell, the Arm and the Anchor, spray and light, or cloud, at the line it has climbed to.
 import { SEA_Y } from '@/core/grid';
 import { wakeRing } from '@/life/boats/afloat';
 import { changingOf } from '@/life/lights/ships/fleet.system';
@@ -13,7 +14,7 @@ import { hullBy, out, type Kit, type P3 } from './draw';
 import { puffs } from './floating-isles/isle.draw';
 import { leaves } from './world-tree/leaf.draw';
 
-const HEART = itemIndex('living-heart'), SKY = itemIndex('sky-anchor'), BRONZE = itemIndex('bronze-fist'), ARM = itemIndex('krakens-arm');
+const HEART = itemIndex('living-heart'), SKY = itemIndex('sky-anchor'), BRONZE = itemIndex('bronze-fist'), ARM = itemIndex('krakens-arm'), CREST = itemIndex('serpents-crest');
 
 /** Sparks struck off her plates: up, out and down. */
 function sparks(k: Kit, x: number, y: number, z: number, n: number): void {
@@ -37,22 +38,23 @@ export class ChangingDraw {
         if (this.at.delete(id)) this.ended(k, id);
         continue;
       }
-      const bronze = c.item === BRONZE, green = itemDrawn(c.item)?.sweep === 'aft', sky = c.item === SKY, id0 = sky ? 'sky-anchor' : c.item === ARM ? 'krakens-arm' : 'drowned-bell', was = this.at.get(id) ?? -1, n = Math.floor(c.u * 26), { rig } = h;
+      const bronze = c.item === BRONZE, green = itemDrawn(c.item)?.sweep === 'aft', wet = c.item === CREST, sky = c.item === SKY, id0 = sky ? 'sky-anchor' : c.item === ARM ? 'krakens-arm' : wet ? 'serpents-crest' : 'drowned-bell', was = this.at.get(id) ?? -1, n = Math.floor(c.u * 26), { rig } = h;
       this.at.set(id, n);
       if (was < 0) soundAt(k.stage, bronze ? 'clank' : c.item === HEART ? 'creak' : sky ? 'rope' : 'whale', { x: h.m[12]!, z: h.m[14]! }, { rate: 0.8, gain: 1.6 });
       const z = rig.bow + 0.5 - c.u * (rig.bow - rig.stern + 1), top = Math.max(...rig.masts.map((m) => m.head)), y = 0.1 + c.u * top;
       // A soft light where the change is.
       out(h.m, 0, green ? top * 0.35 : y, green ? z : (rig.bow + rig.stern) / 2, this.p);
       const glow = 0.5 * Math.sin(Math.PI * Math.min(1, c.u * 1.1 + 0.05));
-      if (green) k.cast.put('gold', goldMesh, place(this.p[0], this.p[1], this.p[2], 0, 1.5, 2.4, 1.5, k.m), glow);
-      else k.cast.put(`halo-${id0}`, () => haloMesh(id0), place(this.p[0], this.p[1], this.p[2], Math.atan2(h.m[8]!, h.m[10]!), 1.5, 0.35, (rig.bow - rig.stern) * 0.55, k.m), glow);
+      if (green && !wet) k.cast.put('gold', goldMesh, place(this.p[0], this.p[1], this.p[2], 0, 1.5, 2.4, 1.5, k.m), glow);
+      else k.cast.put(`halo-${id0}`, () => haloMesh(id0), place(this.p[0], this.p[1], this.p[2], Math.atan2(h.m[8]!, h.m[10]!), 1.5, wet ? 2.4 : 0.35, wet ? 1.5 : (rig.bow - rig.stern) * 0.55, k.m), glow);
       if (n === was) continue;
       // (Plate after plate rung on to her.)
       if (bronze && n % 4 === 0) soundAt(k.stage, 'clank', { x: this.p[0], z: this.p[2] }, { rate: 0.8 + 0.07 * (n % 5), gain: 1 });
       for (const s of [1, -1]) {
         if (green) {
           out(h.m, s * rig.halfBeam, 0.7 + (n % 4) * top * 0.2, z, this.p);
-          if (bronze) sparks(k, this.p[0], this.p[1], this.p[2], 3);
+          if (wet) spray(k.fx, this.p[0], this.p[2], 3, 2.6, 0.9);
+          else if (bronze) sparks(k, this.p[0], this.p[1], this.p[2], 3);
           else leaves(k, this.p[0], this.p[1], this.p[2], 3, 1, 0.8, 1.7);
         } else {
           out(h.m, s * rig.halfBeam, y, rig.stern + ((n * 0.618) % 1) * (rig.bow - rig.stern), this.p);
@@ -84,7 +86,7 @@ export class ChangingDraw {
       soundAt(k.stage, 'clank', { x, z }, { rate: 0.8, gain: 1.3 });
     } else {
       spray(k.fx, x, z, 12, 3.4, 2.6);
-      soundAt(k.stage, item === ARM ? 'whale' : 'bell', { x, z }, { rate: 0.75, gain: 1.4 });
+      soundAt(k.stage, item === ARM || item === CREST ? 'whale' : 'bell', { x, z }, { rate: item === CREST ? 1.3 : 0.75, gain: 1.4 });
     }
   }
 }

@@ -3,6 +3,7 @@
 import type { MeshData } from '@/gen/mesh';
 import { fly } from '@/life/motion/pose';
 import type { ShipRig } from '@/parts/actors/ships/rig';
+import { figureheadMesh } from '../serpent/scale.mesh';
 import { coilsMesh } from './kraken/arms.meshes';
 
 export interface Rider {
@@ -19,6 +20,7 @@ export function riderOf(item: string, rig: ShipRig): Rider | null {
   if (r === undefined) {
     const h = rig.hull, y = h.rail(1);
     r = item === 'krakens-arm' ? { key: `arm-coils-${rig.kind}`, mesh: () => coilsMesh(rig), at: fly(0, 0, 0, 0, 0, 0, 1, new Array<number>(16).fill(0)) }
+      : item === 'serpents-crest' ? { key: 'crest-head', mesh: figureheadMesh, at: fly(0, y + 0.05, h.z(1, y) - 0.16, 0, 0, 0, Math.min(1.7, 0.75 + rig.halfBeam * 0.72), new Array<number>(16).fill(0)) }
       : null;
     kept.set(k, r);
   }

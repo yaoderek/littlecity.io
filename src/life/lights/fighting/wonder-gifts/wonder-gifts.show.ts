@@ -1,5 +1,5 @@
 // The wonders' gifts as they are seen (Fighting 31, 33), from their rules (./wonder-gifts.rules.ts) and nothing else. Owner: Fighting.
-// What each does is drawn in its own folder (./cathedral, ./floating-isles, ./world-tree, ./colossus, ./kraken); how each is given, in
+// What each does is drawn in its own folder (./cathedral, ./floating-isles, ./world-tree, ./colossus, ./kraken, ./serpent); how each is given, in
 // ./giving.draw.ts and ./adrift.draw.ts; an item's change going over a ship, in ./changing.draw.ts; the card it comes with, ./drop-card.ts.
 // With none of them in her fleet, and none being given, nothing is made and nothing is drawn.
 import type { Empire } from '@/empire/lights-api';
@@ -21,6 +21,7 @@ import { Isles } from './floating-isles/isle.draw';
 import lines from './gifts.lines';
 import { GivingDraw } from './giving.draw';
 import { Arms } from './kraken/arms.draw';
+import { Crest } from './serpent/crest.draw';
 import gifts, { type WonderGifts } from './wonder-gifts.rules';
 import { Leaves } from './world-tree/leaf.draw';
 
@@ -31,6 +32,7 @@ interface State {
   leaves: Leaves;
   fist: Fist;
   arms: Arms;
+  crest: Crest;
   giving: GivingDraw;
   said: object | null;
   adrift: AdriftDraw;
@@ -58,16 +60,16 @@ export default defineSystem<State>({
   order: 48,
   create: (ctx) => ({
     k: { stage: ctx.stage, fx: new Fx(ctx.stage), cast: new Cast(ctx.stage), t: 0, dt: 0, m: grid(), m2: grid(), m3: grid() },
-    bells: new Bells(), isles: new Isles(), leaves: new Leaves(), fist: new Fist(), arms: new Arms(), giving: new GivingDraw(), adrift: new AdriftDraw(), changing: new ChangingDraw(), card: new DropCard(), said: null, all: [], on: false,
+    bells: new Bells(), isles: new Isles(), leaves: new Leaves(), fist: new Fist(), arms: new Arms(), crest: new Crest(), giving: new GivingDraw(), adrift: new AdriftDraw(), changing: new ChangingDraw(), card: new DropCard(), said: null, all: [], on: false,
   }),
   update(st, dt, signals) {
     const stage = st.k.stage, empire = empireOf(stage) as Pick<Empire, 'ships' | 'foes'> | null, api = empire ? contentOf(empire as Empire, gifts) : null;
     st.k.fx.step(dt);
     if (!empire || !api) return;
     useDropKeys((e) => st.card.key(e));
-    const { all } = st, bell = api.on('drowned-bell'), heart = api.on('living-heart'), sky = api.on('sky-anchor'), arm = api.on('krakens-arm');
+    const { all } = st, bell = api.on('drowned-bell'), heart = api.on('living-heart'), sky = api.on('sky-anchor'), arm = api.on('krakens-arm'), crest = api.on('serpents-crest');
     all.length = 0;
-    let any = api.giving !== null || api.adrift !== null || api.fist().on !== null || st.adrift.busy || arm !== null || api.seized !== null;
+    let any = api.giving !== null || api.adrift !== null || api.fist().on !== null || st.adrift.busy || arm !== null || crest !== null || api.seized !== null;
     for (const s of empire.ships()) if (s.state !== 'building') {
       all.push(s.id);
       if (changingOf(stage, s.id)?.item) any = true;
@@ -94,6 +96,7 @@ export default defineSystem<State>({
     // (What lies along her sides or rears at her stem comes with the end of the change.)
     const grown = (ship: number | null): number => { const c = ship === null ? null : changingOf(stage, ship); return !c?.item ? 0 : c.now ? Math.max(0, (c.now.u - 0.55) / 0.45) : 1; };
     if (arm !== null || api.seized) st.arms.draw(k, arm, grown(arm));
+    if (crest !== null) st.crest.draw(k, crest, grown(crest));
     if (heart !== null) st.leaves.draw(k, heart);
     st.changing.draw(k, all);
     st.fist.draw(k, foes);

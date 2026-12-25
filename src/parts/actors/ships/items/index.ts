@@ -11,10 +11,11 @@ import { bronzeFist } from './bronze-fist';
 import { drownedBell } from './drowned-bell';
 import { krakensArm } from './krakens-arm';
 import { livingHeart } from './living-heart';
+import { serpentsCrest } from './serpents-crest';
 import { skyAnchor } from './sky-anchor';
 
 /** By id, in the order they are numbered by (a new one goes last). */
-export const ITEMS_DRAWN = { 'living-heart': livingHeart, 'drowned-bell': drownedBell, 'sky-anchor': skyAnchor, 'bronze-fist': bronzeFist, 'krakens-arm': krakensArm } as const satisfies Record<string, ItemDrawing>;
+export const ITEMS_DRAWN = { 'living-heart': livingHeart, 'drowned-bell': drownedBell, 'sky-anchor': skyAnchor, 'bronze-fist': bronzeFist, 'krakens-arm': krakensArm, 'serpents-crest': serpentsCrest } as const satisfies Record<string, ItemDrawing>;
 export type DrawnItem = keyof typeof ITEMS_DRAWN;
 const LIST = Object.values(ITEMS_DRAWN) as readonly ItemDrawing[];
 

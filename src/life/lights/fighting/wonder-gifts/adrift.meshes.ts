@@ -59,6 +59,7 @@ const LIGHT: Readonly<Record<ItemId, readonly [halo: string, mote: string]>> = {
   'drowned-bell': ['#a9f7e2', '#b8ffe9'],
   'sky-anchor': ['#d4efff', '#ffffff'],
   'krakens-arm': ['#ffc7b8', '#ffd9a0'],
+  'serpents-crest': ['#9ff0d8', '#ffc596'],
 };
 
 /** An item's light (MIST), 1 in radius. */

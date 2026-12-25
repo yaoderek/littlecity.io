@@ -40,6 +40,7 @@ import { harpoon } from '../fighting/kraken/kraken.meshes';
 import { hasScale } from '../fighting/serpent/scale';
 import { figureheadMesh } from '../fighting/serpent/scale.mesh';
 import serpentRules from '../fighting/serpent/serpent.rules';
+import giftRules from '../fighting/wonder-gifts/wonder-gifts.rules';
 import { airborne } from '@/gen/airborne';
 import { contentOf } from '@/empire/lights/shared/content';
 import { BELT_HULL, beltHullPiece, beltPiece } from '../sea/shop/belt/pieces';
@@ -147,7 +148,9 @@ function gearOf(e: object, ship: 'first' | number, stage: LifeStage): readonly F
   const head = hasScale(contentOf(e, serpentRules)) && craftUpKey(seaOf(stage)?.voyage.craft) === shipKey(ship);
   // (Sea 42) A golden figurehead stands where the serpent's does: the one or the other.
   const worn = wornBy(stage, e, ship), lights = sh?.look(ship).lanterns ?? false;
-  return spear || head || lights || worn.length ? [...on, ...(lights ? (['lanterns'] as const) : []), ...(spear ? (['spear'] as const) : []), ...(head && !worn.includes('goldhead') ? (['figurehead'] as const) : []), ...worn.filter((k): k is Worn => !isCloth(k))] : on;
+  // (Fighting 33) With the Serpent's Crest the serpent itself rears at her stem.
+  const crested = typeof ship === 'number' && contentOf(e, giftRules)?.worn(ship) === 'serpents-crest';
+  return spear || head || lights || worn.length ? [...on, ...(lights ? (['lanterns'] as const) : []), ...(spear ? (['spear'] as const) : []), ...(head && !worn.includes('goldhead') && !crested ? (['figurehead'] as const) : []), ...worn.filter((k): k is Worn => !isCloth(k))] : on;
 }
 
 /** A big ship's hull (src/parts/actors/ships: her rig's), as the dress needs it. */

@@ -1,8 +1,8 @@
-// The kraken drops an item too (Fighting 33). It has no place on the chart: the item comes up where she is, as soon as the
+// The sea's two great beasts drop an item too (Fighting 33). They have no place on the chart: the item comes up where she is, as soon as the
 // first one she beats is gone (its own rewards are its rules', and stay); beaten in an older save, the next time she is on open water. Owner: Fighting. Pure.
 import type { Ctx } from '@/empire/lights/shared/context';
 
-export const BEASTS = ['kraken'] as const;
+export const BEASTS = ['kraken', 'serpent'] as const;
 export type Beast = (typeof BEASTS)[number];
 export const isBeast = (wonder: string): wonder is Beast => (BEASTS as readonly string[]).includes(wonder);
 

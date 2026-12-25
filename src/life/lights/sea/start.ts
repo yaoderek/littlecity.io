@@ -57,6 +57,7 @@ import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage
 import { seaWay } from '@/empire/voyage/sea-way';
 import { nearestClear, seaBuilt } from '@/empire/voyage/solid';
 import { deepestIn, directionOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
+import { CRAFT } from '@/empire/lights/sea/tuning';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
 import { num, t } from '@/i18n';
@@ -112,6 +113,7 @@ import { mountMortarReticle } from './mortar/reticle';
 import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
 import giftRules from '../fighting/wonder-gifts/wonder-gifts.rules';
+import { DASH } from '../fighting/wonder-gifts/serpent/dash';
 import giftLines from '../fighting/wonder-gifts/gifts.lines';
 import { itemPicture } from '../fighting/wonder-gifts/pictures';
 import harpooners from '../fighting/harpooners/harpooners.rules';
@@ -1782,6 +1784,12 @@ export function startSea(host: SeaHost): Sea {
       (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z, voyage.craft.kind, keel) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(shopBag, upKey) * scaleTurn(contentOf(empire, serpent)) * (voyage.helm ? (sash?.turn ?? 1) : 1);
+      // (Fighting 33) The Serpent's Crest: she leaps to her pace at once, and hardly answers her helm.
+      const does = voyage.helm ? contentOf(empire, giftRules)?.power() : null;
+      if (does?.item === 'serpents-crest' && does.on) {
+        (b as Boat).turn! *= DASH.turn;
+        (b as Boat).speed = Math.max(b.speed, CRAFT[voyage.craft.kind].top * (b as Boat).pace! * 0.92);
+      }
       (b as Boat).oars = fitted(shopBag, upKey, 'oars');
       (b as Boat).ram = voyage.helm && !voyage.course && (sash?.ramming ?? false);
       // (Sea 43) A catamaran runs quicker where the water is shallow.
