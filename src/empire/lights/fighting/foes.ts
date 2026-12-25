@@ -153,6 +153,8 @@ export interface FoeHands {
   moved?(id: string, x: number, z: number, heading: number): void;
   /** A fight broken off long enough ago: its hits are forgotten. */
   whole?(id: string): void;
+  /** One great blow of `hits` at once (a mortar's shell, the missile); left out: that many balls. */
+  blow?(id: string, hits: number): void;
   /** Its beaten foes that strike rather than sink, lying still to be taken. */
   prizes?(): readonly Prize[];
   /** One of its prizes was taken by her. */
@@ -517,6 +519,16 @@ export function strikeFoe(ctx: Ctx, id: string): boolean {
   const foe = foeById(ctx, id);
   if (!foe) return false;
   registryOf(ctx).claims.get(foe.owner)!.struck(foe.id);
+  return true;
+}
+
+/** One great blow of `hits` at once, never past what it has left. False: no such foe now. */
+export function blowFoe(ctx: Ctx, id: string, hits: number): boolean {
+  const foe = foeById(ctx, id);
+  if (!foe) return false;
+  const n = Math.min(hits, foe.hits - foe.taken), hands = registryOf(ctx).claims.get(foe.owner)!.hands;
+  if (hands.blow) hands.blow(foe.id, n);
+  else for (let i = 0; i < n; i++) if (!strikeFoe(ctx, id)) break;
   return true;
 }
 

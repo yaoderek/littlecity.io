@@ -63,7 +63,7 @@ describe('the mortar', () => {
     s.run(MORTAR.flight + 1);
     expect(s.m.shells).toHaveLength(0);
     expect(s.m.falls[0]!.foes).toEqual(['target-1']);
-    expect(s.target.taken).toBe(Math.ceil(60 * MORTAR.hurt));
+    expect(s.target.taken).toBe(Math.ceil(60 * MORTAR.hurt.middle));
     expect(s.m.fire({ x: s.target.x, z: s.target.z })).toBe(false);
     expect(s.m.aim({ x: s.target.x, z: s.target.z })!.wait).toBeGreaterThan(MORTAR.reload - 5);
     s.run(MORTAR.reload);
@@ -75,7 +75,7 @@ describe('the mortar', () => {
     s.m.fire({ x: s.target.x, z: s.target.z + MORTAR.radius + 3 });
     s.run(MORTAR.flight + 1);
     expect(s.target.taken).toBe(0);
-    const t = sea({ hits: 8 });
+    const t = sea({ hits: 9 });
     t.m.fire({ x: t.target.x, z: t.target.z });
     t.run(MORTAR.flight + 1);
     expect(t.target.taken).toBe(MORTAR.least);

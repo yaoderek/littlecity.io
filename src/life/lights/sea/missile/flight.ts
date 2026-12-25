@@ -12,8 +12,13 @@ const DEG = Math.PI / 180;
 export const FLIGHT = {
   /** Columns a second: cruising, and burning harder; seconds to change between them. */
   speed: 46,
-  boost: 70,
+  boost: 76,
   gather: 0.35,
+  /** (Derek, 2026-12-25: "even MORE explosive") Out of the climb it is hurled past its top speed until this age, then eases to cruising; a boost's own gather. */
+  kick: { speed: 94, until: 1.15, gather: 0.15 },
+  surge: 0.2,
+  /** A sonic boom as its speed passes `at`; the next only once it has dropped under `again`. */
+  boom: { at: 69, again: 55 },
   /** Degrees a second the nose turns and lifts at full stick, and the seconds it takes to answer. */
   turn: 98,
   lift: 78,
@@ -87,13 +92,18 @@ export interface Flight {
   fuel: number;
   age: number;
   boosting: boolean;
+  /** Columns flown; its sonic booms, and its age at the last; whether the next may come. */
+  way: number;
+  booms: number;
+  boomAt: number;
+  under: boolean;
   /** Skimming the water now, and how hard the edge turns it (0 to 1). */
   skims: boolean;
   edge: number;
 }
 
 export function launched(x: number, z: number, heading: number): Flight {
-  return { x, y: SEA_Y - 0.4, z, heading, pitch: FLIGHT.rise, bank: 0, turning: 0, lifting: 0, speed: 9, fuel: FLIGHT.fuel, age: 0, boosting: false, skims: false, edge: 0 };
+  return { x, y: SEA_Y - 0.4, z, heading, pitch: FLIGHT.rise, bank: 0, turning: 0, lifting: 0, speed: 9, fuel: FLIGHT.fuel, age: 0, boosting: false, way: 0, booms: 0, boomAt: -9, under: true, skims: false, edge: 0 };
 }
 
 /** The way it points. */
@@ -142,8 +152,14 @@ export function flyOn(f: Flight, hands: Hands, air: Air, dt: number): Touched | 
   f.boosting = hands.boost && f.fuel > 0 && !climbing;
   f.fuel = Math.max(0, f.fuel - dt * (f.boosting ? FLIGHT.thirst : 1));
   const dry = f.fuel <= 0;
-  const want = f.boosting ? FLIGHT.boost : FLIGHT.speed;
-  f.speed += (want - f.speed) * Math.min(1, dt / FLIGHT.gather);
+  const kicked = !climbing && !dry && f.age < FLIGHT.kick.until;
+  const want = kicked ? FLIGHT.kick.speed : f.boosting ? FLIGHT.boost : FLIGHT.speed;
+  f.speed += (want - f.speed) * Math.min(1, dt / (kicked ? FLIGHT.kick.gather : f.boosting ? FLIGHT.surge : FLIGHT.gather));
+  if (f.under && f.speed > FLIGHT.boom.at) {
+    f.under = false;
+    f.booms++;
+    f.boomAt = f.age;
+  } else if (f.speed < FLIGHT.boom.again) f.under = true;
   // The nose: it answers the hand within a tenth of a second, and no quicker, so it has a little weight.
   const k = 1 - Math.exp(-dt / FLIGHT.answer);
   const byMouse = 1 / dt * FLIGHT.mouse;
@@ -187,6 +203,7 @@ export function flyOn(f: Flight, hands: Hands, air: Air, dt: number): Touched | 
   }
   // On, in steps smaller than anything it could pass through.
   const [nx, ny, nz] = noseOf(f), way = f.speed * dt, n = Math.max(1, Math.ceil(way / 0.3));
+  f.way += way;
   for (let i = 0; i < n; i++) {
     f.x += (nx * way) / n;
     f.y += (ny * way) / n;

@@ -29,6 +29,7 @@ import { blockIcon } from './block-icon';
 import { COIN, goldHere } from './count';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
+import goldBlock from '@/life/lights/home/gold-block/gold-block.rules';
 import blockKinds, { type BlockKinds } from '@/life/lights/home/block-kinds/block-kinds.rules';
 import toolLines from '@/life/lights/fighting/tools/tools.lines';
 import { goldText, onTray, POWER_OF_TOOL, SPECIAL, TOOLS_FROM } from './words';
@@ -72,6 +73,15 @@ const kindsOf = (e: Empire): BlockKinds | null => {
   }
 };
 const kindShown = (e: Empire, id: ItemId): boolean => kindsOf(e)?.shows(id) ?? true;
+/** The dev site's gold block (src/life/lights/home/gold-block): on its bar and a local build's until it has paid, never on the live site's. */
+const DEV_SITE = import.meta.env.DEV || import.meta.env.BASE_URL === '/littlecity-dev/';
+export const goldBlockLeft = (e: Empire): boolean => {
+  try {
+    return DEV_SITE && contentOf(e, goldBlock)?.used === false;
+  } catch {
+    return false;
+  }
+};
 const kindsNow = (e: Empire): readonly string[] => kindsOf(e)?.kinds() ?? [];
 
 export function createLightsTray(
@@ -220,6 +230,7 @@ export function createLightsTray(
    */
   const listed = (id: ItemId): boolean => {
     const e = empire();
+    if (id === 'goldblock') return goldBlockLeft(e);
     if (id === 'boatyard') return e.specials().some((s) => s.piece === id && s.held > 0); // (Home 37) one she has in hand, never sold
     if (isWorkItem(id)) return e.worksOffered?.().includes(id) ?? false;
     // (Fighting 37) A power she holds is on it, whatever the chapter.
@@ -238,7 +249,7 @@ export function createLightsTray(
   /** What the specials were when the tray was last drawn: a new chapter's pieces redraw it. */
   let specialsKey = '';
   /** The specials, and whether the Tools drawer holds the powers yet (chapter 4). */
-  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM ? 'all' : empire().powers().filter((p) => p.held > 0).map((p) => p.power).join()}|${buildings().join(',')}|${kindsNow(empire()).join(',')}`;
+  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM ? 'all' : empire().powers().filter((p) => p.held > 0).map((p) => p.power).join()}|${buildings().join(',')}|${kindsNow(empire()).join(',')}|${goldBlockLeft(empire())}`;
 
   const restart = (node: Element | null | undefined, cls: string): void => {
     if (!node) return;
