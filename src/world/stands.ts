@@ -8,8 +8,11 @@
 
 import { above, below, CELL_H, columnIndex, inColumnBounds, key, keyY, MAP_DEFAULT, neighbor, NO_CELL, SEA_Y, SIZE_X, SIZE_Y, type CellKey, type Dir4 } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
-import { packRuin, ruinStage } from './damage';
+import { isLifted, packRuin, ruinStage } from './damage';
 import { insideTerrain, isSolid } from './world';
+
+/** A floor (not a block) whose deck was lifted out. */
+export const floorGone = (w: Pick<World, 'blocks'>, c: CellKey): boolean => !w.blocks.has(c) && isLifted(w.blocks.get(below(c))?.ruin);
 
 /** A block that is down: destroyed, and nothing stands on it (one being mended is down till it is whole). */
 export const isDown = (w: World, c: CellKey): boolean => ruinStage(w.blocks.get(c)?.ruin) === 3;

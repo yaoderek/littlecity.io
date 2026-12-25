@@ -25,9 +25,9 @@
 // sound part up to its own roof line. Stone kinds never burn past soot.
 
 import { AIRBORNE } from '@/gen/airborne';
-import { floorGone, isLifted, SETTLING } from '@/world/damage';
+import { isLifted, SETTLING } from '@/world/damage';
 import { RUBBLE_REACH, shaftFall } from '@/world/rubble';
-import { fellWhole } from '@/world/stands';
+import { fellWhole, floorGone } from '@/world/stands';
 import { flagFrame } from '@/gen/flag/flag.gen';
 import { CELL_H, columnIndex, DIR4, SEA_Y, inColumnBounds, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { hash, hashCombine, rand } from '@/core/rand';

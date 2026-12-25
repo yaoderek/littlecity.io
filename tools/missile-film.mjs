@@ -59,7 +59,14 @@ const browser = await launchBrowser();
 try {
   const t0 = Date.now();
   const { page, errors } = await openPage(browser, `${server.url}/?empire=new&ready=${flags.scene ?? 'missile'}`, { width, height });
-  await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 90000 });
+  // (A page that has thrown is told of at once, not waited for.)
+  let open = false;
+  const threw = (async () => {
+    while (!open && !errors.length) await new Promise((r) => setTimeout(r, 300));
+    if (!open) throw new Error(`the page threw: ${errors.map(String).join('\n').slice(0, 1500)}`);
+  })();
+  await Promise.race([page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 60000 }), threw]);
+  open = true;
   console.log('open', ((Date.now() - t0) / 1000).toFixed(1), 's');
   if (flags.scene !== 'missile-flight') {
     await new Promise((r) => setTimeout(r, Number(flags.wait ?? 2.5) * 1000));

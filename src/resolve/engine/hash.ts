@@ -5,9 +5,9 @@
 import { above, below, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import { ALL_KINDS, EMPIRE_KINDS } from '@/core/kinds';
 import { hashCombine, hashString } from '@/core/rand';
-import { floorGone, ruinCause, ruinStage } from '@/world/damage';
+import { ruinCause, ruinStage } from '@/world/damage';
 import { rubbleColumns, shaftFall } from '@/world/rubble';
-import { fellTo, fellWhole, isDown, liesOn, WHOLE_REACH } from '@/world/stands';
+import { fellTo, fellWhole, floorGone, isDown, liesOn, WHOLE_REACH } from '@/world/stands';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, Structure, Support } from '../plan';
 import { structureStyle } from '../structures';
 
