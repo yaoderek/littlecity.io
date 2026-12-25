@@ -89,8 +89,8 @@ export function gunsNear(e: GunSource, her: { x: number; z: number }): GunNear[]
       out.push({ id: IRON_PREFIX + sh.id, x: sh.x, y: SEA_Y + NEAR.overBrig, z: sh.z, sight: FLEET.sight });
     }
   }
-  // A town's cannon, run out as she fires on it.
-  for (const g of contentOf(e, mood)?.guns() ?? []) out.push({ id: g.id, x: g.x, y: CELL_H + MOOD.mouth + NEAR.overGun, z: g.z, sight: MOOD.reach });
+  // A town's cannon, once she has fired on it.
+  for (const g of contentOf(e, mood)?.guns() ?? []) if (g.since !== null) out.push({ id: g.id, x: g.x, y: g.y + MOOD.high + MOOD.mouth + NEAR.overGun, z: g.z, sight: MOOD.reach });
   // (Fighting 25) What to shoot of a wonder fighting her: the Colossus's chains.
   for (const t of contentOf(e, wonderFights)?.targets ?? []) out.push({ ...t });
   return out;

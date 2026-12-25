@@ -1,0 +1,26 @@
+/* The mark over the cannon of a town she fights (./gun-mark.ts): a red arrowhead with a pale rim, over it, or at the screen's edge on the way it lies. */
+.lc-gun-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  pointer-events: none;
+}
+.lc-gun-mark[hidden] {
+  display: none;
+}
+.lc-gun-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lc-gun-mark path {
+  fill: #d8392c;
+  stroke: #fff6dc;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
