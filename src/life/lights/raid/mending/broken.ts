@@ -30,7 +30,7 @@ export function brokenIn(shape: ShapePlan, ruins: Iterable<CellKey>, lost: reado
     let b = by.get(id);
     if (!b) {
       const s = shape.structures.get(id);
-      if (!s || s.kind === 'tree') continue;
+      if (!s || s.kind === 'tree' || s.kind === 'flag') continue; // (both stand again by themselves)
       by.set(id, (b = { id, cell: c, kind: s.kind, x: 0, z: 0, top: 0, squares: 0, paid: false, rate: 0, bad: false }));
     }
     b.squares++;

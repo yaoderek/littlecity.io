@@ -19,6 +19,7 @@ import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { t } from '@/i18n';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { clamp01, easeInOut } from '@/life/motion/ease';
+import { Footing } from '@/life/mischief/drops';
 import { place } from '@/life/motion/pose';
 import duel from '@/life/lights/fighting/duel/duel.rules';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
@@ -63,6 +64,8 @@ interface Folk {
 }
 
 interface Drawn {
+  /** (Fighting 39) What it stands on, once it is out. */
+  foot?: Footing;
   h: InstanceHandle;
   town: string;
   x: number;
@@ -198,9 +201,16 @@ function gunsNow(st: State, e: Empire, her: { x: number; z: number } | null, dt:
     const on = up.some((q) => q.id === id);
     g.out = clamp01(g.out + (on ? dt / MOOD.out : -dt / GUN.back));
     if (!on && g.out <= 0) {
+      g.foot?.release();
       g.h.release();
       st.guns.delete(id);
       continue;
+    }
+    // (Fighting 39: the pier shot away under it, it goes down with it.)
+    if (g.out >= 1) {
+      const gone = g;
+      g.foot ??= new Footing(st.stage, [g.x, CELL_H, g.z]);
+      if (!g.foot.stands(() => [{ mesh: gunMesh, at: place(gone.x, CELL_H, gone.z, gone.yaw, GUN.size, GUN.size, GUN.size) }], () => gone.h.setMatrix(place(gone.x, -60, gone.z, 0, 0, 0, 0)))) continue;
     }
     const ball = balls.find((b) => b.foe === id);
     if (ball && ball.fired !== g.shot) [g.shot, g.kick] = [ball.fired, 1];
@@ -232,7 +242,10 @@ export default defineSystem<State>({
   },
   dispose(st) {
     for (const w of st.walkers) w.release();
-    for (const g of st.guns.values()) g.h.release();
+    for (const g of st.guns.values()) {
+      g.h.release();
+      g.foot?.release();
+    }
     st.guns.clear();
   },
 });

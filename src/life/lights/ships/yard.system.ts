@@ -19,8 +19,9 @@
 //
 // The base game's yard (a three-wide dock and a warehouse) is drawn by its own chain as before.
 
-import { CELL_H, keyX, keyZ, SEA_Y } from '@/core/grid';
-import type { Mat4 } from '@/core/mat4';
+import { CELL_H, keyX, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import type { Mat4, Mat4Like } from '@/core/mat4';
+import type { MeshData } from '@/gen/mesh';
 import { rand } from '@/core/rand';
 import { isBoatyardKey } from '@/empire/lights/sea/boatyard';
 import { buildStageOf, type BuildStage } from '@/empire/lights/sea/tuning';
@@ -35,6 +36,7 @@ import { craneMesh as ironCraneMesh, stackMesh } from '@/life/lights/fighting/ir
 import { IRON_LOOK, ironFunnels, rigOf } from '@/parts/actors/ships/rig';
 import { flagsMesh, forgeMesh, platesMesh } from '@/parts/lights/yard-iron';
 import { gunPuff, smokePuff, smokeSeen } from './funnel-smoke';
+import { dropsOf, type Stood } from '@/life/mischief/drops';
 import { spoutMesh } from '@/life/mischief/meshes';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { fly, place } from '@/life/motion/pose';
@@ -146,7 +148,7 @@ interface Launch {
 
 interface Drawn {
   y: PieceYardDrawn;
-  fixed: InstanceHandle[];
+  fixed: Stood[];
   sign: InstanceHandle;
   raise: number;
   wrights: Walker[];
@@ -228,19 +230,26 @@ function forgeAt(y: PieceYardDrawn, w: YardPiece): { x: number; z: number; yaw: 
 }
 
 /** (Sea 28) What a yard's pieces show: its ways, and by its quay the sail, the timber and the crane. */
-function fixedOf(st: State, y: PieceYardDrawn): InstanceHandle[] {
+function fixedOf(st: State, y: PieceYardDrawn): Stood[] {
   const g = y.geo;
-  const fixed: InstanceHandle[] = [];
-  fixed.push(st.stage.spawnMesh(waysMesh(g.n), place(g.ox, 0, g.oz, g.yaw)));
+  const fixed: Stood[] = [];
+  // (Fighting 39: each on the block under it; that gone, it falls.)
+  const drops = dropsOf(st.stage);
+  const put = (mesh: MeshData, at: Mat4Like, lengths = 0, halves = false, on: readonly CellKey[] = drops.foot(at[12]!, at[13]!, at[14]!)): void => {
+    const s = drops.stand({ mesh: () => mesh, at, on, lengths, halves });
+    s.look(drops.sound(on));
+    fixed.push(s);
+  };
+  put(waysMesh(g.n), place(g.ox, 0, g.oz, g.yaw), 0, false, (y.yard.pieces.find((p) => p.kind === 'slip')?.cols ?? []).flatMap((c) => drops.foot(c.x + 0.5, CELL_H, c.z + 0.5)));
   const q = quayFrame(y);
   const loft = y.yard.pieces.find((p) => p.kind === 'loft');
   // (Sea 40) The iron works: its stacks, and its forge against the wall by the quay.
   const works = y.yard.pieces.find((p) => p.kind === 'works');
   const stacks = stackFeet(y.yard);
-  for (const k of stacks) fixed.push(st.stage.spawnMesh(stackMesh(k.h), place(k.x, k.y, k.z, 0, k.s, k.s, k.s)));
+  for (const k of stacks) put(stackMesh(k.h), place(k.x, k.y, k.z, 0, k.s, k.s, k.s), 1.6, true);
   if (works) {
     const f = forgeAt(y, works);
-    if (f) fixed.push(st.stage.spawnMesh(forgeMesh(), place(f.x, CELL_H, f.z, f.yaw)));
+    if (f) put(forgeMesh(), place(f.x, CELL_H, f.z, f.yaw));
   }
   if (q) {
     const at = (i: number, k: number) => ({ x: q.x + q.ax * i + q.ox * k, z: q.z + q.az * i + q.oz * k });
@@ -253,15 +262,16 @@ function fixedOf(st: State, y: PieceYardDrawn): InstanceHandle[] {
     const i = (k: number): number => (near ? k : n - 1 - k);
     // (Sea 40) With the works up, armour plates at the water's side there, clear of its forge, in the drying sail's place.
     const s = at(i(n - 0.7), stacks.length ? 0.95 : 0);
-    fixed.push(st.stage.spawnMesh(stacks.length ? platesMesh() : sailMesh(), place(s.x, CELL_H, s.z, run)));
+    put(stacks.length ? platesMesh() : sailMesh(), place(s.x, CELL_H, s.z, run));
     const t = at(i(1.2), 0);
-    fixed.push(st.stage.spawnMesh(timberMesh(), place(t.x, CELL_H, t.z, run)));
+    put(timberMesh(), place(t.x, CELL_H, t.z, run));
     // (Sea 06b) One crane on a quay, never two: where the world's dock dressing has its harbour crane on the yard's
     // quay already, the yard's own is left off (the dressing is the Free build's, drawn into the ground).
     const quay = y.yard.pieces.find((p) => p.kind === 'quay');
     if (!quay?.cols.some((col) => st.cranes.has(`${col.x},${col.z}`))) {
       const c = at(i(n - 1.9), 1.05);
-      fixed.push(stacks.length ? st.stage.spawnMesh(ironCraneMesh(5), place(c.x, CELL_H, c.z, out, IRON_CRANE, IRON_CRANE, IRON_CRANE)) : st.stage.spawnMesh(craneMesh(), place(c.x, CELL_H, c.z, out)));
+      if (stacks.length) put(ironCraneMesh(5), place(c.x, CELL_H, c.z, out, IRON_CRANE, IRON_CRANE, IRON_CRANE), 2.4);
+      else put(craneMesh(), place(c.x, CELL_H, c.z, out), 1.2);
     }
   }
   return fixed;
@@ -535,6 +545,8 @@ export default defineSystem<State>({
     return st;
   },
   sync(st, next) {
+    const drops = dropsOf(st.stage);
+    for (const d of st.yards.values()) for (const s of d.fixed) s.look(drops.sound(s.on));
     const cranes = new Set<string>();
     for (const part of shapeParts(next.shape)) for (const at of cranesIn(part)) cranes.add(at);
     if ([...cranes].join() === [...st.cranes].join()) return;

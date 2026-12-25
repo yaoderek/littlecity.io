@@ -16,7 +16,7 @@
 // Many at once: the pieces of one mesh are cut once and shared; a frame spends FRAME_MS working falls out, the nearest
 // and biggest first (the rest stand a moment longer, shuddering); past MOST pieces, or WAIT, they go into dust.
 
-import { CELL_H, columnIndex, inColumnBounds, SEA_Y, type CellKey } from '@/core/grid';
+import { CELL_H, columnIndex, inColumnBounds, key, SEA_Y, type CellKey } from '@/core/grid';
 import { multiply, rotationZ, translation, type Mat4, type Mat4Like } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
 import { slice } from '@/core/slices';
@@ -63,6 +63,8 @@ export interface StandSpec {
 export interface Stood {
   /** Asked as often as the drawer looks: whether what it stands on still stands. */
   look(stands: boolean): void;
+  /** The blocks it stands on. */
+  readonly on: readonly CellKey[];
   /** Its frame now. */
   frame(): Mat4;
   /** The drawn thing while it stands (null once it has gone): to turn it, hide it, light it. */
@@ -190,6 +192,9 @@ class Standing implements Stood {
     this.seed = spec.seed ?? hash(Math.round(this.at[12]! * 16), Math.round(this.at[13]! * 16), Math.round(this.at[14]! * 16));
     this.h = null;
   }
+  get on(): readonly CellKey[] {
+    return this.spec.on;
+  }
   get handle(): InstanceHandle | null {
     return this.waits < 0 ? this.h : null;
   }
@@ -243,10 +248,10 @@ export class Drops {
     return new Standing(this, spec);
   }
   /** A thing drawn already, whose blocks have just gone: falls now. Its `handle` is let go when it does. */
-  fall(spec: StandSpec, handle: InstanceHandle | null = null): Stood {
+  fall(spec: StandSpec, handle: InstanceHandle | null = null, rest = false): Stood {
     const s = new Standing(this, spec);
     s.loose = true;
-    s.look(true);
+    if (!rest) s.look(true);
     handle?.release();
     s.look(false);
     return s;
@@ -256,6 +261,30 @@ export class Drops {
     return this.pieces;
   }
 
+  /** The block a point stands on (or in, or, over a drop, beside), as things that stand there are asked after: none on the ground. */
+  foot(x: number, y: number, z: number): CellKey[] {
+    const s = this.shape, cx = Math.floor(x), cz = Math.floor(z);
+    if (!s || !inColumnBounds(cx, cz)) return [];
+    const top = Math.floor((y + 0.12) / CELL_H);
+    const at = (px: number, pz: number): CellKey | null => {
+      if (!inColumnBounds(px, pz)) return null;
+      for (let l = top; l >= Math.max(0, top - 1); l--) if (s.world.blocks.has(key(px, l, pz))) return key(px, l, pz);
+      return null;
+    };
+    const own = at(cx, cz);
+    if (own !== null) return [own];
+    if (s.terrain.height[columnIndex(cx, cz)]! >= top) return [];
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const by = at(cx + dx, cz + dz);
+      if (by !== null) return [by];
+    }
+    return [];
+  }
+  /** Whether these blocks stand yet, all of them: none gone, none half destroyed or worse. */
+  sound(on: readonly CellKey[]): boolean {
+    const w = this.shape?.world;
+    return !w || on.every((c) => { const b = w.blocks.get(c); return !!b && ruinStage(b.ruin) < 2; });
+  }
   bang(x: number, z: number): void {
     this.blast = { x, z, at: this.time };
   }
@@ -527,6 +556,40 @@ export class Drops {
   dispose(): void {
     for (const s of [...this.down]) this.clear(s);
     this.waiting.length = 0;
+  }
+}
+
+/**
+ * What a show draws on one foot with handles of its own (a pole and the banner that turns on it, a brazier): asked every
+ * frame whether to go on drawing them. When the foot goes they fall together; when it is mended the show draws them anew.
+ */
+export class Footing {
+  readonly on: readonly CellKey[];
+  private down: Stood[] | null = null;
+  private seen = false;
+  constructor(private readonly stage: LifeStage, at: readonly [number, number, number]) {
+    this.on = dropsOf(stage).foot(...at);
+  }
+  /** `things`: what stands there now, as it stands. `let` lets the show's own handles go; both only as it falls. */
+  stands(things: () => Omit<StandSpec, 'on'>[], letGo: () => void): boolean {
+    const all = dropsOf(this.stage);
+    if (all.sound(this.on)) {
+      this.lift();
+      return (this.seen = true);
+    }
+    if (!this.down) {
+      const rest = !this.seen;
+      this.down = things().map((t) => all.fall({ ...t, on: this.on }, null, rest));
+      letGo();
+    }
+    return false;
+  }
+  private lift(): void {
+    if (this.down) for (const s of this.down) s.release();
+    this.down = null;
+  }
+  release(): void {
+    this.lift();
   }
 }
 
