@@ -18,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [typecheck, lint, digest, tests 1/4, tests 2/4, tests 3/4, tests 4/4]
+        # Six parts, as in gate.yml: GitHub's machines differ by half, and with four a slow one took two and a half minutes.
+        what: [typecheck, lint, digest, tests 1/6, tests 2/6, tests 3/6, tests 4/6, tests 5/6, tests 6/6]
     name: ${{ matrix.what }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

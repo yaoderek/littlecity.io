@@ -2174,12 +2174,16 @@
       "title": "Ruins worth mending",
       "area": "World & sea",
       "ref": "Home 35",
-      "state": "building",
+      "state": "review",
       "what": "Unique buildings that rebuild in two seconds and give a real reward.",
       "links": [
         {
-          "label": "The first ruin",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=146&empire=new&ready=ruin-observatory"
+          "label": "Rebuild all nine",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=146&empire=new&ready=ruins"
+        },
+        {
+          "label": "All nine rebuilt",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=146&empire=new&ready=ruins-mended"
         }
       ]
     },

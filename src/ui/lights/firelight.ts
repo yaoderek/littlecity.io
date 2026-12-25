@@ -19,6 +19,7 @@ import type { Vec3 } from '@/core/mat4';
 import type { LifeStage } from '@/life/api';
 import { doorPoolsOn } from '@/life/lights/doorlight.system';
 import { appView } from '@/life/lights/view';
+import { ruinPoolsOn } from '@/life/lights/ruins/ruins.show';
 import { paleOn } from '@/life/lights/shore/firepool.system';
 
 export interface Firelight {
@@ -143,6 +144,11 @@ export function createFirelight(stage: LifeStage, canvas: HTMLCanvasElement, wor
         for (let i = 0; i < doors.length && n < DOORS + 1; i++) {
           const d = doors[i]!;
           if (d.strength * pale > 0.01) put(n++, d.x, d.y, d.z, d.reach, 0.5, d.strength * pale);
+        }
+        // (Home 35) A mended ruin's own light, round its foot: those on the screen, on top of the doors' count.
+        for (const d of ruinPoolsOn(stage)) {
+          const [x, y] = worldToScreen([d.x, d.y, d.z]), off = 300;
+          if (d.strength * pale > 0.01 && x > -off && y > -off && x < canvas.clientWidth + off && y < canvas.clientHeight + off) put(n++, d.x, d.y, d.z, d.reach, 2, d.strength * pale);
         }
       }
       hide(n);

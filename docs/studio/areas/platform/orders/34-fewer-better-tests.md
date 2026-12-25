@@ -423,7 +423,7 @@ Merged `fix/next-check` first; files cut here that it had changed (prices, wordi
   `gen/layout-again`, `resolve/districts-delta`, `voyage/solid-same` (a quicker way gives what the plain way gives), and one test
   each of `near-keep`, `raid/defence` (the longships' show), `debug-save` (a throwaway), `home/joined` (the levels). Nothing runs
   the full run by itself: whoever changes one of these runs it (`LC_FULL=1`).
-- `check.yml` says how long each part took and which files took fifteen seconds; four workers on GitHub's four cores.
+- `check.yml` runs the tests in six parts, as the gate does; it says how long each part took and which files took fifteen seconds; four workers on GitHub's four cores.
 
 ### 4. Kept, and what I was unsure of
 **Kept on purpose:** the shared checks (translations, module borders, the free graph, discovery), saves and old saves, gold and
