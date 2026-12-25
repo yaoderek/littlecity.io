@@ -1,5 +1,5 @@
 // (Platform 29) The start's pace on seed 7, played as the start's scenes play it: the first house at night, then homes,
-// an orchard and a Stall (`stallTown`); the first sale; on to the mend's 150 gold, tapping each ripe bubble as it
+// an orchard and a Stall (`stallTown`); the first sale; on to the mend's gold, tapping each ripe bubble as it
 // comes. Once with the orchard alone, once with the bread chain laid too (`breadTown`). And the chapter 2 town's
 // rate (`ready=town`). The numbers are logged for the order's Result; the bounds hold the start's pace.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -10,6 +10,7 @@ import { setBuildGate } from '@/world/world';
 import { stallTown } from '@/life/lights/home/scenes/first-sale.scene';
 import { breadTown } from '@/life/lights/home/bread/bread-field.scene';
 import { FULL } from '../../../../tests/helpers/tier';
+import { BOAT_REPAIR } from '../sea/tuning';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -19,7 +20,7 @@ afterAll(() => {
   setMapSize(48);
 });
 
-const MEND = 150;
+const MEND = BOAT_REPAIR;
 const LOOK = { x: 72, z: 93, zoom: 2.6 };
 
 /** Plays on a second at a time, tapping every ripe bubble, until the mend's gold is held. Seconds of play then. */

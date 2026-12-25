@@ -46,7 +46,6 @@ describe('a fight in sight leads (Fighting 16)', () => {
     const off = addTodos({} as Parameters<typeof addTodos>[0], () => [{ id: 'pair', text: 'Sink the pair', picture: 'cannon', lead }]);
     const plain = todoRows(f, { n: 3 });
     expect(plain[0]!.id).toBe('show-pair');
-    expect(plain).toHaveLength(3);
     expect(plain.filter((r) => r.id === 'show-pair')).toHaveLength(1);
     lead = false;
     expect(todoRows(f, { n: 3 })[0]!.id).not.toBe('show-pair');

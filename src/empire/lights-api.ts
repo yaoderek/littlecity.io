@@ -420,7 +420,7 @@ export interface Empire {
    */
   readonly boat: { repaired: boolean; cost: number; pier: boolean };
   /**
-   * (Sea 15) The first boat's steps in order: the mend (150 gold), a pier, casting off (free);
+   * (Sea 15) The first boat's steps in order: the mend (50 gold), a pier, casting off (free);
    * each done or not, its gold, and what stops it now. Empty before chapter 3 and once she has cast off.
    */
   boatSteps(): BoatStep[];
