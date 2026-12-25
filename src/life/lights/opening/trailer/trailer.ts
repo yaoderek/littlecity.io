@@ -10,22 +10,23 @@ import type { V3 } from '../../films/ink/maths';
 import type { Packed } from '../../films/ink/pack';
 import { InkStage, type Thing } from '../../films/ink/stage';
 import { FILM } from './beats';
-import { boatOf, pair, seats, type Boat } from './props';
+import { boatOf, pair, plank, seats, type Boat } from './props';
 import type { SetOut } from './sets.worker';
 import { AT } from './way';
-import { type Laid, laid, other, type Shore, toGame } from './landing';
+import { ahead, type Laid, laid, other, type Shore, toGame } from './landing';
 import { World } from './world';
 
 /** What its first picture is drawn with. */
 const FIRST = ['page', 'sea', 'sky', 'thing', 'stroke', 'puff'] as const;
 /** Seconds of the film, one for each thing it draws. */
-const SHOTS = [AT.pass[0], AT.pass[1], AT.pass[2], AT.sail, AT.bow, AT.speck, AT.bolt + 0.05, AT.under, AT.eye, AT.arm, AT.blow, AT.cups, AT.look, AT.thrown + 0.4, AT.still, AT.falls + 0.5, AT.falls + 1.4, FILM.touch, FILM.hers + 0.3];
+const SHOTS = [AT.pass[0], AT.pass[1], AT.pass[2], AT.sail, AT.bow, AT.speck, AT.bolt + 0.05, AT.under, AT.eye, AT.arm + 0.5, AT.blow + 0.01, AT.blow + 0.3, AT.coil, AT.grip + 0.04, AT.grip + 0.5, AT.hang, AT.thrown + 0.4, AT.lands + 0.02, AT.lands + 0.4, AT.top, AT.over + 0.4, AT.falls + 0.5, AT.falls + 1.4, FILM.touch, FILM.hers + 0.3];
 
 export interface Props {
   boat: { hull: Thing; mast: Thing; sail: Thing; lamp: Thing; at: Boat };
   two: Thing[];
   up: Thing[];
-  arms: Thing[];
+  arm: Thing;
+  plank: Thing;
   seats: V3[];
 }
 
@@ -39,7 +40,7 @@ export class Trailer {
   constructor(parent: HTMLElement, seed: number) {
     this.ink = new InkStage(parent);
     const th = (p: Packed): Thing => this.ink.thing(p), b = boatOf();
-    this.props = { boat: { hull: th(b.hull), mast: th(b.mast), sail: th(b.sail), lamp: th(b.lamp), at: b }, two: pair(seed, 'sit').map(th), up: pair(seed, 'look').map(th), arms: [0, 1, 2, 3, 4, 5].map((i) => th(arm(i))), seats: seats() };
+    this.props = { boat: { hull: th(b.hull), mast: th(b.mast), sail: th(b.sail), lamp: th(b.lamp), at: b }, two: pair(seed, 'sit').map(th), up: pair(seed, 'look').map(th), arm: th(arm()), plank: th(plank()), seats: seats() };
     this.world = new World(this.ink, this.props);
     this.worker = new Worker(new URL('./sets.worker.ts', import.meta.url), { type: 'module' });
     this.worker.addEventListener('message', (e: MessageEvent<SetOut>) => {
@@ -87,10 +88,10 @@ export class Trailer {
   /** The game's own view at `t`: the drawn picture's eye, set down in the game's world (null: the beach has its own). */
   view(t: number): EyePose | null {
     if (t < FILM.under || t >= FILM.sand || !this.laid || !this.shore) return null;
-    return toGame(this.laid, this.world.landing(t, this.shore, this.laid)!.eye, this.ink.aspect);
+    return toGame(this.laid, this.world.landing(t, this.shore, this.laid)?.eye ?? this.world.eye(t, this.flip), this.ink.aspect);
   }
   draw(t: number): void {
-    const page = this.world.draw(t, this.world.landing(t, this.shore, this.laid), this.flip);
+    const page = this.world.draw(t, this.world.landing(t, this.shore, this.laid), this.flip, ahead(t, this.shore, this.laid));
     page.flip = this.flip;
     this.ink.end(page);
   }

@@ -170,13 +170,27 @@ layout(location = 2) in vec4 aCol;
 uniform mat4 uM;
 uniform vec3 uLo, uSize;
 uniform vec2 uSway;
+uniform float uBend;           // 1: the drawing is laid along a spine (./arm.ts)
+uniform vec4 uSpine[64], uUnder[64], uSmear;   // where, how thick; the way its under side faces; how far its own speed draws it out
 flat out float vInk; flat out float vPat;
 out vec3 vP, vN, vC, vL;
 void main(){
   vec3 l = uLo + aPos.xyz * uSize;
-  vec4 w = uM * vec4(l, 1.0);
+  vec4 w = uM * vec4(l, 1.0); vec3 m = mat3(uM) * aNor.xyz;
+  if (uBend > 0.5) {
+    float s = clamp(l.y, 0.0, 1.0) * 63.0; int i = min(int(s), 62); float f = s - float(i);
+    vec4 a = uSpine[max(i - 1, 0)], b = uSpine[i], c = uSpine[i + 1], d = uSpine[min(i + 2, 63)];
+    vec4 q = 0.5 * (2.0 * b + (c - a) * f + (2.0 * a - 5.0 * b + 4.0 * c - d) * f * f + (3.0 * b - a - 3.0 * c + d) * f * f * f);
+    vec3 t = normalize((c - a).xyz + (4.0 * a - 10.0 * b + 8.0 * c - 2.0 * d).xyz * f + (9.0 * b - 3.0 * a - 9.0 * c + 3.0 * d).xyz * f * f);
+    vec3 u = mix(uUnder[i], uUnder[i + 1], f).xyz; u = normalize(u - t * dot(u, t)); vec3 z = cross(u, t);
+    m = u * aNor.x + t * aNor.y + z * aNor.z;
+    w = vec4(q.xyz + (u * l.x + z * l.z) * max(q.w, 0.0), 1.0);
+    // (Drawn out behind it as it whips: its back edge torn in long strokes.)
+    float back = max(0.0, -dot(m, normalize(uSmear.xyz + 1e-5))) * l.y * l.y;
+    w.xyz -= uSmear.xyz * back * (0.35 + 1.3 * h1(floor(s * 1.7) + floor(uTwo * 12.0)));
+  }
   w.x += aCol.a * uSway.x * sin(uT * 2.1 + w.x * 0.3 + w.z * 0.2) * 0.12;
-  vP = w.xyz; vL = l; vN = normalize(mat3(uM) * aNor.xyz); vC = aCol.rgb;
+  vP = w.xyz; vL = l; vN = normalize(m); vC = aCol.rgb;
   vInk = floor(aPos.w * 65535.0 + 0.5); vPat = floor(aNor.w * 127.0 + 0.5);
   gl_Position = uVP * w;
 }
@@ -823,7 +837,8 @@ uniform vec4 uInkK;          // how far off lines inside a shape are drawn, how 
 uniform vec4 uSpeed;         // speed lines: how much, toward x, y (−1 to 1), how near they come
 uniform vec4 uSpeedC;        // rgb, 1 over dark
 uniform vec4 uImpact;        // an impact frame: 0 none, else 1; where its tones part; toward x, y
-uniform vec3 uImpactA, uImpactB;
+uniform vec3 uImpactA, uImpactB, uImpactC;
+uniform vec4 uBlow;          // the shape of the blow drawn over it: 0 none, 1 a stroke that comes down and bursts, 2 a fist that shuts, 3 water torn upward; its turn, its size, its chance
 uniform vec4 uRain;          // how much, its slant, how fast, its size
 uniform vec3 uRainC;
 uniform vec4 uFade;          // rgb, how much
@@ -916,11 +931,34 @@ void main(){
   if (uImpact.x > 0.0) {
     float l = dot(c, vec3(0.3, 0.55, 0.15));
     vec2 p = vec2((sUv.x - uImpact.z) * uAspect, sUv.y - uImpact.w); float r = length(p), a = atan(p.y, p.x);
-    float s = a / 6.2831853 * 38.0, i = floor(s), f = abs(fract(s) - 0.5) * 2.0, h = h1(i + floor(uTwo * 24.0) * 3.0);
+    float s = a / 6.2831853 * 38.0, i = floor(s), f = abs(fract(s) - 0.5) * 2.0, h = h1(i + floor(uTwo * 24.0) * 3.0 + uBlow.w);
     float ray = step(f, (h - 0.25) * smoothstep(0.25 + h * 0.6, 1.9, r) * 1.5);
     float m = step(uImpact.y, l + (texture(tNoise, vec3(uv * 0.7, 0.5)).b - 0.5) * 0.12);
     c = mix(uImpactA, uImpactB, abs(m - ray));
     c = mix(c, uImpactA, ink * m);
+    if (uBlow.x > 0.5) {
+      // The blow itself, in thick ink: jags as a brush throws them, a dark heart in them, and the way it came.
+      vec2 q = p / uBlow.z, w = (texture(tNoise, vec3(p * 0.6, uBlow.w * 0.13)).rg - 0.5) * 0.1; q = vec2(q.x * cos(uBlow.y) + q.y * sin(uBlow.y), q.y * cos(uBlow.y) - q.x * sin(uBlow.y)); q += w;
+      float qr = length(q), qa = atan(q.y, q.x), kind = uBlow.x, body = -1.0, heart = -1.0;
+      for (int k = 0; k < 2; k++) {
+        float n = k == 0 ? 11.0 : 23.0, t = (qa / 6.2831853 + 0.5) * n + uBlow.w * 0.37, j = mod(floor(t), n), g = h1(j + uBlow.w * 7.0 + float(k) * 40.0);
+        float tri = 1.0 - abs(fract(t) - 0.5) * 2.0, far = (k == 0 ? 0.55 + 1.5 * g * g : 0.4 + 0.75 * g);
+        if (kind > 2.5) far *= 0.35 + 1.15 * max(0.0, sin(qa));
+        body = max(body, (0.3 + (far - 0.3) * pow(tri, 1.7)) - qr);
+        heart = max(heart, (0.1 + (far * 0.62 - 0.1) * pow(tri, 2.6)) - qr);
+      }
+      if (kind < 1.5) {
+        // (It came from behind it, wide and torn at the far end.)
+        float back = q.x, tear = 0.3 * h1(floor(q.y * 9.0 + 40.0) + uBlow.w), band = (0.13 + 0.12 * smoothstep(0.0, 3.0, back)) * step(0.0, back) - abs(q.y);
+        body = max(body, band * step(back, 3.4 + tear * 4.0)); heart = max(heart, (band - 0.07) * step(back, 2.6 + tear * 5.0) * step(0.06, abs(fract(q.y * 7.0) - 0.5)));
+      } else if (kind < 2.5) {
+        float jaw = 0.16 + 0.26 * abs(cos(qa)) + 0.1 * h1(floor(qa * 7.0) + uBlow.w);
+        body = min(jaw - abs(qr - 0.95), 1.0); heart = min(jaw * 0.55 - abs(qr - 1.0), 1.0);
+        float t = qa / 6.2831853 * 26.0, g = h1(floor(t) + uBlow.w * 3.0); body = max(body, (0.75 - abs(fract(t) - 0.5) * 2.4) * step(1.0, qr) * step(qr, 1.3 + g) * 0.3);
+      }
+      c = mix(c, uImpactC, step(0.0, body)); c = mix(c, uImpactA, step(0.0, heart));
+      c = mix(c, uImpactA, step(abs(body), 0.02));
+    }
   }
   c = mix(c, uFade.rgb, uFade.w);
   // The paper it is all on.

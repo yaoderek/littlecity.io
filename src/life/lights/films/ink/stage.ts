@@ -4,6 +4,7 @@
 // film is over. A frame: `begin(eye, look)`, draw what is in it, `end(page)`. See README.md.
 
 import { firstCorner } from '@/render/first-corner';
+import type { Bent } from './arm';
 import type { Packed } from './pack';
 import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, SURGE_F, SURGE_V, THING_F, THING_V, WALL_F, WALL_V } from './glsl';
 import { lensOf, type Eye, type Lens, type M4, mul, type V3 } from './maths';
@@ -46,7 +47,8 @@ export interface Page {
   inner?: number;
   outer?: number;
   speed?: { k: number; x?: number; y?: number; near?: number; colour?: V3; a?: number };
-  impact?: { cut: number; a: V3; b: V3; x?: number; y?: number } | null;
+  /** The picture gone to two tones; `blow`: what struck, drawn over it in `c` (./glsl.ts `uBlow`: which, its turn, its size, its chance). */
+  impact?: { cut: number; a: V3; b: V3; x?: number; y?: number; c?: V3; blow?: readonly [number, number, number, number] } | null;
   rain?: { k: number; slant?: number; size?: number; colour?: V3 };
   fade?: { k: number; colour: V3 };
   wash?: { k: number; size?: number };
@@ -86,8 +88,11 @@ export interface ThingOpts {
   sway?: number;
   /** Nothing of it lower than this is drawn. */
   cut?: number;
+  /** Laid along a spine. */
+  bend?: Bent;
 }
 
+const STILL: M4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const NOTHING = new Float32Array(256);
 class Prog {
   private readonly at = new Map<string, { loc: WebGLUniformLocation; type: number; n: number }>();
@@ -512,6 +517,7 @@ export class InkStage {
     if (!list.length) return;
     const gl = this.gl, p = this.use(this.shading ? 'shade' : 'thing');
     p.all({ uTint: [...(o.tint ?? [0, 0, 0]), o.tintK ?? 0], uGlowC: [...(o.glow ?? [1, 0.86, 0.5]), o.glowK ?? 1], uInkK: o.ink ?? 1, uInkAdd: o.inkAdd ?? 0, uSway: [o.sway ?? 0, 0], uCut: o.cut ?? -1e6, uFlesh: o.flesh ?? 0 });
+    if (o.bend) p.all({ uBend: 1, uSpine: o.bend.spine, uUnder: o.bend.under, uSmear: [...(o.bend.smear ?? [0, 0, 0]), 0] });
     for (const [t, m] of list) {
       p.set('uM', m);
       p.set('uLo', t.lo as number[]);
@@ -522,6 +528,11 @@ export class InkStage {
       gl.drawArrays(gl.TRIANGLES, 0, t.corners);
     }
     gl.frontFace(gl.CCW);
+  }
+
+  /** Arms, each the one drawing laid along its own spine (./arm.ts). */
+  bent(t: Thing, arms: readonly Bent[], o: ThingOpts = {}): void {
+    for (const a of arms) this.things([[t, STILL]], { ...o, bend: a, inkAdd: a.ink });
   }
 
   private drawMany(name: 'puff' | 'many', m: Many, told: Told): void {
@@ -610,7 +621,7 @@ export class InkStage {
       tColor: 2, tId: 3, tDepth: 4, uPx: [1 / this.w, 1 / this.h], uLens: [this.lens.near, this.lens.far, (o.pen ?? 1.5) * size, this.aspect], uAspect: this.aspect,
       uInk: [...(o.ink ?? [0.2, 0.12, 0.16]), o.inkDark ?? 0.9], uInkK: [o.inner ?? 160, o.outer ?? 1400, 0.9 * size, 1],
       uSpeed: [s?.k ?? 0, s?.x ?? 0, s?.y ?? 0, s?.near ?? 0.7], uSpeedC: [...(s?.colour ?? [1, 1, 1]), s?.a ?? 0.8],
-      uImpact: [m ? 1 : 0, m?.cut ?? 0.5, m?.x ?? 0, m?.y ?? 0], uImpactA: m?.a ?? [0, 0, 0], uImpactB: m?.b ?? [1, 1, 1],
+      uImpact: [m ? 1 : 0, m?.cut ?? 0.5, m?.x ?? 0, m?.y ?? 0], uImpactA: m?.a ?? [0, 0, 0], uImpactB: m?.b ?? [1, 1, 1], uImpactC: m?.c ?? [1, 1, 1], uBlow: m?.blow ?? [0, 0, 1, 0],
       uRain: [r?.k ?? 0, r?.slant ?? 0.35, 1, r?.size ?? 1], uRainC: r?.colour ?? [0.8, 0.86, 1],
       uFade: [...(o.fade?.colour ?? [0, 0, 0]), o.fade?.k ?? 0], uWash: [o.wash?.k ?? 0, o.wash?.size ?? 0.8, 0, 0],
       uGrade: [o.lift ?? [0, 0, 0], o.gain ?? [1, 1, 1]], uPaper: o.paper ?? 0.07, uFlip: o.flip ? -1 : 1,

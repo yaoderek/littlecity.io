@@ -72,6 +72,14 @@ export function onSurge(s: Surge, x: number, z: number): number {
   return d <= 0 ? 0 : (s.high * (1 - Math.exp(-d / 1.3)) + s.rise * clamp(d - 2, 0, 40)) * (1 - smooth(0.55, 1, Math.abs(v) / s.wide)) + s.strand * smooth(s.edge - 0.4, s.edge + 0.5, z);
 }
 
+/** The land seen from the top of the wave, before it falls: a tear in the storm over the landing, so wide on the water, so far over the sky. */
+const LAND = { far: 48, sky: 0.42 } as const;
+export function ahead(t: number, s: Shore | null, l: Laid | null): Moment['clear'] | null {
+  if (!s || !l || t < FILM.under) return null;
+  const h = put(l, s.her(beachAt(FILM.touch))), k = smooth(FILM.under, AT.over + 0.1, t);
+  return { at: [h[0], h[2] + 6], far: LAND.far * k, sky: LAND.sky * k };
+}
+
 /** One moment of it. */
 export interface Moment {
   her: BoatPose;
@@ -83,11 +91,11 @@ export interface Moment {
   day: number;
 }
 
-/** An eye about her: the way round her, how far, how high over the sea; how far off her it looks, how high; its lens, its lean. */
+/** An eye about her: the way round her, how far, how high over her; how far off her it looks, how high; its lens, its lean. */
 type About = readonly [round: number, far: number, high: number, off: number, up: number, fov: number, roll: number];
 function about(e: Eye, h: V3): About {
   const d = unit([e.at[0] - e.eye[0], e.at[1] - e.eye[1], e.at[2] - e.eye[2]]), a = Math.atan2(e.eye[0] - h[0], e.eye[2] - h[2]);
-  return [a, Math.hypot(e.eye[0] - h[0], e.eye[2] - h[2]), e.eye[1], wrap(Math.atan2(d[0], d[2]) - a - Math.PI), Math.asin(d[1]), e.fov, e.roll ?? 0];
+  return [a, Math.hypot(e.eye[0] - h[0], e.eye[2] - h[2]), e.eye[1] - h[1], wrap(Math.atan2(d[0], d[2]) - a - Math.PI), Math.asin(d[1]), e.fov, e.roll ?? 0];
 }
 const mixed = (a: About, b: About, k: number): About => a.map((v, i) => (i === 1 ? Math.exp(lerp(Math.log(v), Math.log(b[1]), k)) : lerp(v, b[i]!, k))) as unknown as About;
 
@@ -114,7 +122,7 @@ export function moment(t: number, was: Eye, aspect: number, shore: Shore | null,
     up: s < TOUCH - 0.5, fill: lerp(b0.fill ?? 0.6, 0.4, smooth(0, 1, s)),
   };
   // The eye: round with her as it falls, close behind her on the run, and on to the beach's own view of her.
-  const a0 = about(was, b0.at), chase: About = [-2.78, 8.2, track([[0.5, 5], [1.2, 4.5], [2, 4]], s), 0.1, -0.2, 62, 0], K1 = smooth(0, 1.2, s), K2 = smooth(1.75, FILM.hers - T0 + 0.25, s);
+  const a0 = about(was, b0.at), chase: About = [-2.78, 8.2, track([[0.5, 4.2], [1.2, 3.6], [2, 3.2]], s), 0.1, -0.2, 62, 0], K1 = smooth(0, 1.2, s), K2 = smooth(1.75, FILM.hers - T0 + 0.25, s);
   let a = mixed(a0, chase, K1);
   if (shore && l && K2 > 0) {
     const g = shore.eye(beachAt(t)), p = drawn(l, ...(g.eye as [number, number, number])), y = g.yaw * DEG, q = g.pitch * DEG, ahead = drawn(l, g.eye[0] - Math.sin(y) * Math.cos(q), g.eye[1] + Math.sin(q), g.eye[2] - Math.cos(y) * Math.cos(q));
@@ -122,7 +130,7 @@ export function moment(t: number, was: Eye, aspect: number, shore: Shore | null,
     // (Round the way it came, never over her.)
     a = mixed(a, [to[0] > 0.6 ? to[0] - 2 * Math.PI : to[0], ...to.slice(1)] as unknown as About, K2);
   }
-  const [round, r, high, off, tip, fov, lean] = a, ex = her.at[0] + Math.sin(round) * r, ez = her.at[2] + Math.cos(round) * r, ey = Math.max(high, (surge ? onSurge(surge, ex, ez) + 0.7 : 0) * (1 - K2)), look = round + Math.PI + off, c = Math.cos(tip);
+  const [round, r, high, off, tip, fov, lean] = a, ex = her.at[0] + Math.sin(round) * r, ez = her.at[2] + Math.cos(round) * r, ey = Math.max(her.at[1] + high, (surge ? onSurge(surge, ex, ez) + 0.7 : 0) * (1 - K2)), look = round + Math.PI + off, c = Math.cos(tip);
   const eye: Eye = { eye: [ex, ey, ez], at: [ex + Math.sin(look) * c * 10, ey + Math.sin(tip) * 10, ez + Math.cos(look) * c * 10], fov, roll: lean, near: 0.08, far: 5000 };
-  return { her, eye, surge, clear: { at: [end[0], end[2] + 6], far: 60 * smooth(0.75, 2, s) ** 1.3 + 1e4 * smooth(1.8, 2.3, s) ** 3, sky: smooth(0.7, 2.25, s) }, day: smooth(0.9, 2.3, s) };
+  return { her, eye, surge, clear: { at: [end[0], end[2] + 6], far: LAND.far + 60 * smooth(0.6, 2, s) ** 1.3 + 1e4 * smooth(1.8, 2.3, s) ** 3, sky: lerp(LAND.sky, 1, smooth(0.5, 2.25, s)) }, day: smooth(0.9, 2.3, s) };
 }

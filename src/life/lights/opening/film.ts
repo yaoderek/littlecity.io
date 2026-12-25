@@ -325,7 +325,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     }
     let { t, white } = clock();
     // It waits for the beach and the game's own first picture, if they are not up: in the breath under the wave, or as it was when a tap came.
-    if (held === null && !(shoreUp && gameUp() && (!film || film.shore)) && (white > 0 || !film ? t < FILM.sand + 0.1 : t >= AT.falls - 0.1 && t < FILM.under) && inWait < PATIENCE.beach * 1000) {
+    if (held === null && !(shoreUp && gameUp() && (!film || film.shore)) && (white > 0 || !film ? t < FILM.sand + 0.1 : t >= FILM.under - 0.1 && t < FILM.under) && inWait < PATIENCE.beach * 1000) {
       inWait += d;
       if (film && !skip) film.world.rock += d / 1000;
       t0 += d;
