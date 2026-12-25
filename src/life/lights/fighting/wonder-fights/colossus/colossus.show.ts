@@ -9,7 +9,7 @@
 //   its blows    drawn on the water first (../signs.ts): the sweep's curved lane with chevrons running the way the ball will come;
 //                the slam's round under the ball's shadow. The stamp's sign is its foot in the air; then the wave itself, tall
 //                and white (../water.ts), and foam chevrons by her bow that say which way to turn, until she is end on.
-//   words        few: ./colossus.lines.ts. The bar has its three chains as three parts. Red pins stand over what to shoot (../../pins).
+//   words        few: ./colossus.lines.ts. The bar has its three chains as three parts.
 //
 // Its four gun towers stand without their cannons: they are the harbour's watch towers now (they never fire: ../fights.ts).
 

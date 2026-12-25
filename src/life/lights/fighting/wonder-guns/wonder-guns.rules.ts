@@ -132,7 +132,7 @@ export interface WonderGun {
   x: number;
   z: number;
   muzzle: number;
-  /** (World 08) What it guards: its middle and half its width (columns), for the pins (../pins). */
+  /** (World 08) What it guards: its middle and half its width (columns), for ../under-fire. */
   near: { x: number; z: number; r: number };
   /** (World 11) How near she comes before it turns to her and shows its "!" (columns): its box's, else WGUN.sight. */
   sight: number;

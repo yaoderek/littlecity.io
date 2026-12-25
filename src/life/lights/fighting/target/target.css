@@ -1,74 +1,39 @@
-/* Her fleet's target (Fighting 17, ./target.show.ts): a ring on the water round its hull and a small pennant on a staff
-   over it, in her own gold (the gold her conquered waters wear on the map) with the helm's ink and paper, so it is told
-   apart from the foes' red rings and pins. The pennant drops in once when picked; nothing else moves. */
-.lc-target-ring {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: none;
-  pointer-events: none;
-  overflow: visible;
-}
-.lc-target-ring path {
-  fill: none;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.lc-target-ring-under {
-  stroke: rgba(58, 46, 38, 0.78);
-  stroke-width: 4.6;
-}
-.lc-target-ring-line {
-  stroke: #f0bd45;
-  stroke-width: 2.4;
-}
-.lc-target-flag {
+/* Her fleet's target (Fighting 35, ./target.show.ts): a thin red crosshair over the ship, the same size on the screen
+   however far she lies, a pale line under it so it reads on dark water. It drops in once when picked; nothing loops. */
+.lc-target-cross {
   position: absolute;
   left: 0;
   top: 0;
-  width: 22px;
-  height: 30px;
-  /* (Its staff's foot just right of the point over the ship, beside a foe's red pin there, never on it.) */
-  margin: -33px 0 0 8px;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
   pointer-events: none;
 }
-.lc-target-flag[hidden] {
+.lc-target-cross[hidden] {
   display: none;
 }
-.lc-target-flag-body {
-  width: 100%;
-  height: 100%;
-  transform-origin: 3px 100%;
-}
-.lc-target-flag.lc-target-in .lc-target-flag-body {
-  animation: lc-target-in 0.35s ease-out both;
-}
-@keyframes lc-target-in {
-  0% { transform: translateY(-10px) scale(0.6); opacity: 0; }
-  100% { transform: none; opacity: 1; }
-}
-.lc-target-flag svg {
+.lc-target-cross svg {
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
-.lc-target-staff {
+.lc-target-cross.lc-target-in svg {
+  animation: lc-target-in 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes lc-target-in {
+  0% { opacity: 0; transform: scale(2.1); }
+  100% { opacity: 1; transform: none; }
+}
+.lc-target-cross path {
   fill: none;
-  stroke: #3a2e26;
-  stroke-width: 1.8;
   stroke-linecap: round;
 }
-.lc-target-pennant {
-  fill: #f0bd45;
-  stroke: #3a2e26;
-  stroke-width: 1.4;
-  stroke-linejoin: round;
+.lc-target-cross-under {
+  stroke: rgba(255, 246, 220, 0.85);
+  stroke-width: 5;
 }
-.lc-target-flag circle {
-  fill: #fff6dc;
-  stroke: #3a2e26;
-  stroke-width: 1;
+.lc-target-cross-line {
+  stroke: #c8362f;
+  stroke-width: 2.2;
 }

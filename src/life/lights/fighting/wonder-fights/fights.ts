@@ -27,7 +27,7 @@ export interface WonderFight {
   awake(): boolean;
   /** Columns a second its water carries her ship at the helm now; left out: it never does. */
   push?(): Readonly<{ x: number; z: number }>;
-  /** What to shoot now: a red pin stands over each (../pins). `y`: its pin's tip. */
+  /** What to shoot now (../under-fire lists them). `y`: over its top. */
   targets?(): readonly { id: string; x: number; y: number; z: number }[];
   /** Great waves running out over its water now: her ships are drawn riding them (./swell.ts). */
   crests?(): readonly Crest[];
