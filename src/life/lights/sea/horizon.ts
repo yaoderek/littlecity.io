@@ -26,6 +26,8 @@ export interface Standing {
   head: number;
   /** Seen from this far whatever her far sight (left out: as far as that). */
   sight?: number;
+  /** Its place above the picture's top (the helm looks down at the sea): it glows at the top edge then, in its own direction. */
+  top?: boolean;
 }
 
 export interface HorizonView {
@@ -39,6 +41,9 @@ export interface HorizonView {
   sight: number;
   things: readonly Standing[];
 }
+
+/** How far under the picture's top edge a glow held there stands (CSS pixels). */
+const TOP = 34;
 
 /** How strongly a glow `d` columns off shows (0 to 1) with far sight `sight`. */
 export function shows(d: number, sight: number): number {
@@ -125,8 +130,9 @@ export function createHorizon(layer: HTMLElement): Horizon {
         const head = v.project([s.x, s.head, s.z]);
         if (!foot || !head) continue;
         const hpx = tall(foot[1], head[1]);
-        if (foot[0] < -200 || foot[0] > v.w + 200 || foot[1] < -50 || foot[1] - hpx > v.h + 50) continue;
-        const x = foot[0], footY = foot[1];
+        const footY = s.top ? Math.max(foot[1], TOP + hpx) : foot[1];
+        if (foot[0] < -200 || foot[0] > v.w + 200 || footY < -50 || foot[1] - hpx > v.h + 50) continue;
+        const x = foot[0];
         last.push({ id: s.id, x, y: footY - hpx, tall: hpx, alpha: a });
         held.of(x, STEP).of(footY, STEP).of(hpx, STEP).of(a, 1 / 256);
       }

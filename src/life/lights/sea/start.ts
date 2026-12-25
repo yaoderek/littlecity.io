@@ -1566,7 +1566,7 @@ export function startSea(host: SeaHost): Sea {
     const next = [...towns].sort((p, q) => off(p) - off(q)).slice(0, 1).map((t) => ({ id: `town:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, sight: 110 }));
     return [...lit, ...home, ...next].map((l) => {
       const y = Math.max(groundAt(l.x, l.z), CLOUD_TOP);
-      return { id: l.id, x: l.x, z: l.z, foot: y, head: y + 1.6, ...('sight' in l ? { sight: l.sight as number } : {}) };
+      return { id: l.id, x: l.x, z: l.z, foot: y, head: y + 1.6, ...('sight' in l ? { sight: l.sight as number, top: true } : {}) };
     });
   };
   const onKey = (e: KeyboardEvent): void => {
