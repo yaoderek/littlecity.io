@@ -62,7 +62,7 @@ function colours(dead: boolean) {
 }
 type Colours = ReturnType<typeof colours>;
 const LEAF = (k: number): Paint => ({ color: k % 3 ? FINDS_LOOK.ivy : FINDS_LOOK.ivyDark, pattern: PATTERN.leaves, ink: 'ivy' });
-const window = (b: MeshBuilder, c: Colours, dead: boolean, x: number, y: number, w: number, h: number, i: number): void => pane(b, x, y, w, h, c.trim, !dead && i % 3 !== 1 ? c.warm : c.glass);
+const window = (b: MeshBuilder, c: Colours, dead: boolean, x: number, y: number, w: number, h: number): void => pane(b, x, y, w, h, c.trim, dead ? c.glass : c.warm);
 
 /** The stepped base: three broad steps, its skirt going down past the headland's edge. */
 function steps(b: MeshBuilder, n: number, stone: Paint, trim: Paint, r = 5.6): void {
@@ -98,7 +98,7 @@ function firstlight(b: MeshBuilder, dead: boolean): void {
   // The hall at its foot.
   sides(b, 8, 3.8, 3.3, (i, w) => {
     const a: Arch = i === 0 ? DOOR : { w: 1.35, sill: 1.4, top: 5, deep: 0.5 };
-    bay(b, w, 6.8, a, c.white, c.deep, i === 0 ? c.dark : dead || i % 3 === 1 ? c.glass : c.warm);
+    bay(b, w, 6.8, a, c.white, c.deep, i === 0 ? c.dark : dead ? c.glass : c.warm);
     archBand(b, a, 0.24, 0.14, c.red);
     if (dead && i % 3 === 2) ivy(b, 0.9, 7, 1.7, 26, i, LEAF);
   });
@@ -117,8 +117,8 @@ function firstlight(b: MeshBuilder, dead: boolean): void {
       b.quad(p(i, 0), p(i + 1, 0), p(i + 1, wide), p(i, wide));
     }
   });
-  for (const [i, [a, y]] of ([[0.35, 16], [2.5, 19], [4.4, 17], [1.2, 24.5], [3.4, 26.5], [5.5, 25]] as const).entries())
-    b.at(compose(rotationY(a), translation(0, y, at(y + 1) - 0.06)), () => window(b, c, dead, 0, 0, 0.8, 1.7, i));
+  for (const [a, y] of ([[0.35, 16], [2.5, 19], [4.4, 17], [1.2, 24.5], [3.4, 26.5], [5.5, 25]] as const))
+    b.at(compose(rotationY(a), translation(0, y, at(y) + 0.1)), () => window(b, c, dead, 0, 0, 0.8, 1.7));
   if (dead) for (const [a, y, l] of [[0.9, 30, 6], [3.9, 22, 5], [5.1, 31, 4]] as const) b.at(compose(rotationY(a), translation(0, y, at(y) + 0.12)), () => crack(b, 0, 0, l, a, c.crack));
   gallery(b, c, 2.3, 3.75, 33.6, c.trim, c.iron);
   glasshouse(b, c, dead, 1.95, 33.6, 5.4);
@@ -160,7 +160,7 @@ function fallenPart(b: MeshBuilder, part: number, dead: boolean): void {
       if (dead && (i + part) % 4 === 0) crack(b, w * 0.4, h - 1.2, h * 0.6, i, c.crack);
     });
     paint(b, c.honeyDark, () => turned(b, 10, [[r - 0.75, y + 1], [r - 0.75, y + 1.6], [1, y + 1.6], [0.9, y + h - 1.6], [r - 0.75, y + h - 0.9], [r - 0.75, y + h]]));
-    if (!dead) sides(b, 5, 0.95, y + 2.6, () => window(b, c, dead, 0, 0, 0.6, 1.8, 0));
+    if (!dead) sides(b, 5, 0.95, y + 2.6, () => window(b, c, dead, 0, 0, 0.6, 1.8));
     return;
   }
   const y = BREAK[3];
@@ -208,8 +208,8 @@ function wreckers(b: MeshBuilder, dead: boolean): void {
     paint(b, i % 2 ? c.white : c.navy, () => turned(b, 24, [[at(p), p], [at(q), q]]));
     paint(b, c.iron, () => turned(b, 24, [[at(q), q - 0.18], [at(q) + 0.16, q - 0.14], [at(q) + 0.16, q + 0.14], [at(q), q + 0.18]]));
   }
-  for (const [i, [a, y]] of ([[0, 8.4], [1.9, 13], [4.3, 13], [0.4, 18], [2.6, 22], [5.2, 22.5]] as const).entries())
-    b.at(compose(rotationY(a), translation(0, y, at(y + 1) - 0.06)), () => window(b, c, dead, 0, 0, 0.85, 1.6, i));
+  for (const [a, y] of ([[0, 8.4], [1.9, 13], [4.3, 13], [0.4, 18], [2.6, 22], [5.2, 22.5]] as const))
+    b.at(compose(rotationY(a), translation(0, y, at(y) + 0.1)), () => window(b, c, dead, 0, 0, 0.85, 1.6));
   b.at(translation(0, 2.6, at(3) - 0.5), () => {
     const d: Arch = { w: 1.6, sill: 0, top: 3.4, deep: 0.3 };
     bay(b, 2.7, 4.2, d, c.woodDark, c.dark, c.dark);

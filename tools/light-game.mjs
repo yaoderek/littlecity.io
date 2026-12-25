@@ -18,9 +18,11 @@ try {
     const [scene, params = ''] = name.split(':');
     const { page, errors } = await openPage(browser, `${server.url}/?empire=new&ready=${scene}${params && `&${params}`}`, { width: 1440, height: 900 });
     try {
-      await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 60000 });
+      // (--town: a scene with no helm.)
+      if (flags.town) await page.waitForFunction(() => document.querySelector('.lc-loading')?.dataset.state !== 'loading' && window.__lc?.lights, null, { timeout: 60000 });
+      else await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 60000 });
       await page.waitForTimeout(500);
-      await page.evaluate((up) => window.__lc.jobs.frame.testInput({ dy: -up }), Number(flags.up ?? 0));
+      if (!flags.town) await page.evaluate((up) => window.__lc.jobs.frame.testInput({ dy: -up }), Number(flags.up ?? 0));
       await page.waitForTimeout(Number(flags.wait ?? 2.5) * 1000);
       const gaps = await page.evaluate(() => new Promise((done) => {
         const out = [];
@@ -29,7 +31,7 @@ try {
         requestAnimationFrame(step);
       }));
       gaps.sort((a, b) => a - b);
-      const s = await page.evaluate(() => { const v = window.__lc.view.stats(); return { draws: v.drawCalls, tri: v.triangles }; });
+      const s = await page.evaluate(() => { const v = window.__lc.view.stats(); const mid = (k) => { const l = window.__lc.costs().map((c) => c[k]).sort((a, b) => a - b); return [+l[l.length >> 1].toFixed(2), +l[Math.floor(l.length * 0.95)].toFixed(2)]; }; return { draws: v.drawCalls, tri: v.triangles, life: mid(0), render: mid(1) }; });
       console.log(name, 'median', gaps[gaps.length >> 1].toFixed(1), 'p95', gaps[Math.floor(gaps.length * 0.95)].toFixed(1), JSON.stringify(s));
     } catch (e) {
       console.log(name, String(e).split('\n')[0]);

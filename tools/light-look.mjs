@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Pictures of a great lighthouse on its own island (tools/light-look/main.ts), to .context/lights11/bench/<name>-<shot>.png.
-//   tools/turn.sh gpu node tools/light-look.mjs pharos,giant,crown [--of great] [--shots near,far] [--lit]
+//   tools/turn.sh gpu node tools/light-look.mjs pharos,first,fallen,rock [--of great] [--shots near,far] [--lit]
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchBrowser, openPage } from './lib/browser.mjs';
@@ -8,6 +8,9 @@ import { parseArgs, ROOT, startServer } from './lib/vite.mjs';
 
 const { flags, positional } = parseArgs(process.argv.slice(2));
 const SHOTS = {
+  // (The chain's three, a sixth as tall.)
+  small: [{ far: 25, yaw: 215, high: 18, at: 20, fov: 38 }, 'day'],
+  smallnight: [{ far: 25, yaw: 215, high: 18, at: 20, fov: 38 }, 'night'],
   near: [{ far: 78, yaw: 225, high: 14, at: 33, fov: 58 }, 'day'],
   dusk: [{ far: 78, yaw: 225, high: 14, at: 33, fov: 58 }, 'dusk'],
   night: [{ far: 78, yaw: 225, high: 14, at: 33, fov: 58 }, 'night'],

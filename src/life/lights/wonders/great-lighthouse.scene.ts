@@ -17,7 +17,7 @@ export default defineScene({
   from: 'voyage',
   make: (kit) => {
     kit.state.seaWondersSeen = (kit.st.g.plan.wonders ?? []).map((w) => w.id);
-    return offWonder(kit, 'great-lighthouse', 200) ?? kit.look;
+    return offWonder(kit, 'great-lighthouse', Number(new URLSearchParams(globalThis.location?.search ?? '').get('off')) || 200) ?? kit.look;
   },
   up: (lc) => helmLookingOut(lc, LOOK_UP),
 });
