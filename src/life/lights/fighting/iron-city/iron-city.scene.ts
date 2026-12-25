@@ -68,13 +68,15 @@ function cannonsOf(city: { x0: number; z0: number }, parts: readonly IronPart[])
 /**
  * WRITTEN: the city as she would have broken it: each cannon of `parts` and the storey under it rubble (found, not
  * standing), and with `boom` its timbers rubble and the siege's bag saying so (seen, the boom down, the stores given).
+ * `but`: the `n` of them nearest a point are left standing.
  */
-export function breakIron(kit: SceneKit, parts: readonly IronPart[], boom: boolean): void {
+export function breakIron(kit: SceneKit, parts: readonly IronPart[], boom: boolean, but?: { x: number; z: number; n: number }): void {
   const { st } = kit;
   const city = ironCityOf(kit);
   if (!city) return;
   const rubble = packRuin({ stage: 3, cause: 'blast' });
-  for (const g of cannonsOf(city, parts)) {
+  const far = (g: { x: number; z: number }): number => (but ? Math.hypot(g.x + 0.5 - but.x, g.z + 0.5 - but.z) : 0);
+  for (const g of cannonsOf(city, parts).sort((a, b) => far(a) - far(b)).slice(but?.n ?? 0)) {
     st.b.edit({ type: 'setRuin', cell: key(g.x, g.y, g.z), ruin: rubble });
     st.b.edit({ type: 'setRuin', cell: key(g.x, g.y - 1, g.z), ruin: rubble });
   }

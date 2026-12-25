@@ -57,7 +57,7 @@ describe('the lookout towers on the chart', () => {
           if (!hullFits(solid, x, z, 0) || !hullFits(solid, x, z, 90)) continue;
           const ok = guns.every((c) => {
             const gx = keyX(c) + 0.5, gz = keyZ(c) + 0.5, gy = (keyY(c) + 0.5) * CELL_H;
-            const s = shotOf(g.world, x, z, gx, gz, MUZZLE_Y, gy, ground, raise(g.world, x, z, { x: gx, y: gy, z: gz }, ground));
+            const s = shotOf(g.world, x, z, gx, gz, MUZZLE_Y, gy, ground, raise(g.world, x, z, { x: gx, y: gy, z: gz }, ground).lob);
             return !s || Math.hypot(s.x - gx, s.z - gz) <= TOWER_WATCH.gunR + SHOT.ships;
           });
           if (ok) spots++;
