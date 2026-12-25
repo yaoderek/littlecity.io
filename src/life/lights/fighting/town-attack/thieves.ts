@@ -11,7 +11,7 @@ import type { Target, TownSeen } from './town';
 import { colOf } from './town';
 
 export const ROB = {
-  /** Seconds a ship lies firing before its boat puts out. The one number the table is tuned by (./town-attack.table.test.ts). */
+  /** Seconds a ship lies firing before its boat puts out. Tuned by the order's table (docs/studio, Fighting 34). */
   after: { shelling: 55, night: 30, siege: 55, chase: Infinity } as Record<AttackKind, number>,
   /** Under many guns they hurry: this much sooner for each gun of the town's, never under `soonest`. */
   hurry: 6,
@@ -147,7 +147,7 @@ export interface GoldSafety {
 }
 /**
  * How safe: the hits a second her guns land against the hulls a common attack on a town of this size brings (`hulls`), as the
- * table has it (./town-attack.table.test.ts): under `poor` most attacks get through, from `good` hardly any.
+ * order's table has it (Fighting 34): under `poor` most attacks get through, from `good` hardly any.
  */
 export const SAFE = { fair: 0.021, good: 0.045, ship: 0.12, wall: 1.15 } as const;
 export function safetyOf(t: Pick<TownSeen, 'guns' | 'walls'>, o: { hulls: number; ships: number; power: (g: TownSeen['guns'][number]) => number }): GoldSafety {

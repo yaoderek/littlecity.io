@@ -28,8 +28,39 @@ is, what guards it and what would help most; the same line shows on hovering the
 in a boss fight or with a card open. While she is idle it stands still, and none comes in the first moments she is back. A first gun brings none sooner. The
 nations' assaults wait for the same clock.
 
-**Table** (left to itself; TABLE_NOTE):
+**Table: how often they get off with her gold** (left to itself, 12 attacks a cell; a simulation run while tuning, since removed by the
+director's rule of no tuning tests):
 
-TABLE
+| attack | town | nothing | fair | strong | share of her gold |
+|---|---|---|---|---|---|
+| shelling | small | 83% | 50% | 0% | 20% |
+| shelling | middle | 83% | 17% | 0% | 25% |
+| shelling | great | 83% | 0% | 8% | 25% |
+| night | small | 83% | 58% | 0% | 20% |
+| night | middle | 83% | 17% | 0% | 25% |
+| night | great | 83% | 0% | 0% | 25% |
+| siege | middle | 83% | 33% | 8% | 30% |
+| siege | great | 83% | 0% | 0% | 30% |
+| landing | small | 67% | 42% | 0% | 20% |
+| landing | middle | 67% | 0% | 0% | 25% |
+| landing | great | 67% | 0% | 0% | 25% |
+| **all** | | **79%** | **20%** | **1%** | |
 
-Uneven by town size: TABLE_WORDS
+Won back: a cog of hers that casts off as she is told sank the thief every time. Fair and strong from the sea are at the final numbers; the "nothing" column,
+the landings and the winning back were run on the tuning just before (boats put out sooner), and not again.
+
+**Shared files changed**: `src/empire/lights/fighting/{tuning,raids,rules,raid-plan}.ts` (tuning also Fighting 32's), `src/empire/lights/shared/context.ts`
+(`closeRaid` takes `took`), `src/life/lights/sea/start.ts` ("Sail home" faces the thief), `src/life/lights/ships/start.ts` (the mist parts round it),
+`src/life/lights/raid/*`, `src/ui/lights/index.ts`, `works/works.css`.
+
+**Pictures looked at**, 1440x900: the boat, the men ashore, sacks, the theft, the thief near and 40 s out in the mist, the map, the gold's card, the helm,
+"Sail home", sunk and paid back, and a landing's longship running and sunk. Scenes: `raid-steals`, `raid-chase`; a landing: `raid-thieves`.
+
+**Checked**: CHECKED
+
+**Not done**
+- Uneven by town: fairly defended, a small one is robbed about half the time and a great one hardly ever. The mean is near the 25% asked, the spread is not.
+- The words of the gold's card (poor, fair, good) were not measured again on the final numbers.
+- The Free game's digest and the free-graph test were not run (the new rule); no Free file was changed. No frame-rate measurement of a raid.
+- In the town the four men are small and often behind houses; the sum over them is what shows where they are.
+- At a helm "Something glints in the water" can stand over "Get your gold back" in the Missions.
