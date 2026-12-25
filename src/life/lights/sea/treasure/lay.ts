@@ -168,12 +168,13 @@ function quietly(w: LayWorld, a: P, b: P): P | null {
   const f = straight && w.foes!.filter((o) => off(straight, o) < near).sort((p, q) => off(straight, p) - off(straight, q))[0];
   if (!f) return null;
   const round: { at: P; d: number }[] = [];
-  for (let k = 0; k < 12; k++) {
-    const at = mid(f.x + Math.cos((k / 6) * Math.PI) * LAY.quiet * 1.3, f.z + Math.sin((k / 6) * Math.PI) * LAY.quiet * 1.3);
-    if (open(w, Math.floor(at.x), Math.floor(at.z), 2)) round.push({ at, d: Math.hypot(at.x - a.x, at.z - a.z) + Math.hypot(at.x - b.x, at.z - b.z) });
+  for (let k = 0; k < 36; k++) {
+    const r = LAY.quiet * (1.3 + 0.18 * (k % 3)), turn = (k / 18) * Math.PI, at = mid(f.x + Math.cos(turn) * r, f.z + Math.sin(turn) * r);
+    // (Well on from where she sets out: a point she is beside already is behind her at once.)
+    if (Math.hypot(at.x - a.x, at.z - a.z) > 26 && open(w, Math.floor(at.x), Math.floor(at.z), 2)) round.push({ at, d: Math.hypot(at.x - a.x, at.z - a.z) + Math.hypot(at.x - b.x, at.z - b.z) });
   }
   round.sort((p, q) => p.d - q.d);
-  return round.slice(0, LAY.tries).find((r) => off(w.way(a, r.at), f) >= near && off(w.way(r.at, b), f) >= near)?.at ?? null;
+  return round.slice(0, LAY.tries * 3).find((r) => off(w.way(a, r.at), f) >= near && off(w.way(r.at, b), f) >= near)?.at ?? null;
 }
 
 /** Open water off the first town's pier, in sight of it, on the side away from home and never in home's own waters. */
