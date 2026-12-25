@@ -43,7 +43,7 @@ export interface FilmKit {
 }
 
 export interface Playing {
-  /** Everything it shows has been made: the cloud it is seen again through stays till then (never long). */
+  /** Everything it shows has been made (asked for a still alone; a film that is flown to is asked for once it is: `due`). */
   ready?(): boolean;
   /** Once a frame from the moment its set is laid: `t` seconds into the film; before 0 the view is still flying in, past its end flying home. */
   step(t: number, dt: number, signals: Signals): void;
@@ -73,8 +73,6 @@ export interface FilmDef {
   sided?: false;
   /** The side its eyes stand on, where the film knows better than what stands clear. */
   side?(k: FilmKit, at: Place): 1 | -1 | null;
-  /** The view flies into it and home. (Until all do: without it, through cloud.) */
-  flows?: true;
   /** The most seconds its way in and its way home take, for one that must be over soon. */
   way?: { readonly in: number; readonly out: number };
   /** Its name as this Empire has it, if not `name`'s. */

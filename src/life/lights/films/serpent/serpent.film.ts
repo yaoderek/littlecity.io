@@ -1,14 +1,16 @@
 // The first sea serpent beaten (Slice 06). Owner: Slice. The kraken is dragged off her and sinks; the serpent is proud, and
 // goes as it likes: it bows to her.
 //
-//   0 to 3 s      from her deck: it rears over her, taller than her mast, its frill spread, the sea running off it; then
+// One camera, and one serpent: it comes up from where she beat it, and nothing of it is changed out of sight (Slice 08).
+//
+//   to 3 s        from her deck: it rears over her, taller than her mast, its frill spread, the sea running off it; then
 //                 its frill folds, and its head begins to come down
 //   3 to 5.9 s    beside her rail: its great head lowered level with her crew; it looks, its lids close, it bows, and one of
 //                 them takes a hand to their hat
 //   5.9 to 9 s    from over her quarter: all its length pours away under her keel, loop after loop, and the leaf of its
 //                 tail last of all stands up out of the sea, and is gone
 //
-// The serpent shown is the film's own (../../fighting/serpent/acting.ts), its joints laid here along a line.
+// The serpent shown is the film's (../../fighting/serpent/acting.ts), its joints laid here along a line, from where hers had them.
 
 import { contentOf } from '@/empire/lights/shared/content';
 import { wakeRing } from '@/life/boats/afloat';
@@ -48,11 +50,13 @@ function shots(k: FilmKit): readonly Shot[] {
     },
     {
       till: CUT.away,
+      into: 1.3,
       from: { eye: [side + 1.5 * z, up + 1.15 * z, BOW.ahead - 5.4 * z], at: [side + 0.95 * z, up + 0.5 * z, BOW.ahead], fov: 38 },
       to: { eye: [side + 1.25 * z, up + 0.95 * z, BOW.ahead - 4.7 * z], at: [side + 0.95 * z, up + 0.42 * z, BOW.ahead], fov: 38 },
     },
     {
       till: CUT.end,
+      into: 1.5,
       move: 'rest',
       from: { eye: [-6.4 * z, 4.3 * z, -half - 5.4 * z], at: [-1.3 * z, 0.3, 0.2 * z], fov: 46 },
       to: { eye: [-7.4 * z, 5.0 * z, -half - 5.8 * z], at: [-2.1 * z, 0.3, 0.2 * z], fov: 46 },
@@ -75,6 +79,9 @@ function reared(line: Line, z: number, head: V3, foot: readonly [number, number]
     line.add(fa + d * 0.8, z * (1.25 * Math.sin((d / z / BODY.wave) * Math.PI * 2 - 1.1 - t * 0.35) - 0.35) * Math.min(1, d / (1.6 * z)) - 0.5 * z * Math.max(0, 1 - d / (1.6 * z)), fh + d * (0.45 + bend * 0.4));
   }
 }
+
+/** `k` of the way from one bearing to another, the short way (radians). */
+const turning = (a: number, b: number, k: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 /** Where it goes down for good, off her far side. */
 const goes = (side: number, z: number): number => -(side + 5.2 * z);
@@ -107,20 +114,22 @@ export default defineFilm({
     return { x: b.x, z: b.z, heading: b.heading };
   },
   shots,
-  open(k, f) {
+  open(k, f, again) {
     const { stage, voyage } = k, z = sizeOf(k), her: HerShape = herShape(stage, voyage), side = her.half(0), rail = her.rail(0);
-    const fx = new Fx(stage), crew = new Crew(stage, her.crew), boat = voyage.boat as { speed: number }, speed = boat.speed;
-    boat.speed = 0;
+    const fx = new Fx(stage), crew = new Crew(stage, her.crew);
     const joints = new Float64Array(JOINTS * 3), line = new Line(200), q = new Float64Array(3);
     const face: Face = { jaw: 0.1, frill: 1, lids: 0.9, turn: 0, nod: 0, tilt: 0, eyeX: 0, eyeY: 0 };
     const kn = {
       n: -1, t: 5, phase: 'up', pt: 0, x: f.x, z: f.z, yaw: 0, v: 0, taken: 9, of: 10, hitAt: -Infinity, hitOn: -1, size: z, joints, signs: 1, sunk: 0, dir: 1,
       lane: null, coiling: null, coil: null, shade: null, sweeping: null, tail: null, struck: false, ending: null, endAt: 0, attack: null, last: null,
     } as unknown as SerpentNow;
+    // (Where hers lies, beaten: the film's comes up from there.)
+    const lay0 = again ? null : (contentOf(k.empire, serpent)?.now ?? null), was = lay0 ? Float64Array.from(lay0.joints) : null, under = new Float64Array(JOINTS * 3);
+    if (was) joints.set(was);
+    const yaw0 = lay0?.yaw ?? 0;
     const st: Staged = { k: kn, her: { x: f.x, z: f.z }, face, dt: 0 };
     stageSerpent(stage, st);
     const gap = BODY.gap * z, long = gap * (JOINTS - 1);
-    let frames = 0;
     let done = 0, drip = 0;
     const once = (n: number, t: number, at: number, run: () => void): void => {
       if (done & (1 << n) || t < at) return;
@@ -128,84 +137,88 @@ export default defineFilm({
       run();
     };
     /** Its joints along the line from `s0` columns down it. */
-    const lay = (s0: number): void => {
+    const lay = (s0: number, to: Float64Array): void => {
       for (let i = 0; i < JOINTS; i++) {
         line.at(s0 + i * gap, q);
         const p = pointOf(f, [q[0]!, 0, q[2]!]);
-        joints[i * 3] = p[0];
-        joints[i * 3 + 1] = q[1]!;
-        joints[i * 3 + 2] = p[2];
+        to[i * 3] = p[0];
+        to[i * 3 + 1] = q[1]!;
+        to[i * 3 + 2] = p[2];
       }
-      kn.x = joints[0]!;
-      kn.z = joints[2]!;
     };
+    /** When it turns from her and goes, and seconds its length then takes to go by; its film skipped, at once and faster. */
+    let off: number = AT.lifts, by = AT.gone - AT.lifts, last = 0, first: number | null = null;
     const splash = (a: number, h: number, size: number): void => {
       const p = pointOf(f, [a, 0, h]);
       splashAt(fx, stage, p[0], p[2], size);
       wakeRing(stage, p[0], p[2], 0.7 * size, 3 * size, 2.2);
     };
     return {
-      ready: () => frames > 3,
       step(t, dt) {
-        frames++;
         st.dt = dt;
         kn.t += dt;
         fx.step(dt);
         drip -= dt;
-        if (t < CUT.bow) {
-          // It rears over her, and stands; then its frill folds, and it begins to come down.
-          const tall = easeOut(share(t, -0.6, AT.tall)), down = easeInOut(share(t, AT.folds + 0.35, CUT.bow + 0.9)), sway = 0.28 * Math.sin(t * 1.3) * z;
-          const u = lerp(2.2, 5.7, tall) * z * (1 - 0.42 * down);
-          reared(line, z, [lerp(4.9, 3.6, down) * z, u, 3.3 * z + sway], [REAR.foot * z, REAR.ahead * z], t);
-          lay(0);
-          face.frill = lerp(1, 0.08, easeInOut(share(t, AT.folds, AT.folds + 0.9)));
-          face.jaw = t < 1.3 ? 0.75 * (1 - share(t, 0.7, 1.3)) + 0.1 : 0.08;
-          face.lids = lerp(0.72, 1, share(t, AT.folds, AT.folds + 0.6));
-          face.nod = -0.32 * tall + 0.1 * down;
-          face.tilt = 0.06 * Math.sin(t * 1.1);
-          // (The sea runs off it.)
-          if (drip <= 0 && t < 2 && dt > 0) {
-            drip = 0.22;
-            splash(REAR.foot * z + 0.5 * Math.sin(t * 9), REAR.ahead * z + 0.5 * Math.cos(t * 9), 0.55);
-          }
-        } else if (t < CUT.away) {
-          const come = easeOut(share(t, CUT.bow - 0.5, 4.0)), bow = easeInOut(share(t, AT.shuts - 0.1, AT.shuts + 0.75)), lift = easeInOut(share(t, AT.lifts - 0.1, CUT.away + 0.5));
-          const u = rail + (0.95 - 0.55 * come - 0.34 * bow + 0.3 * lift) * z, a = side + (BOW.off + 0.5 * (1 - come) + 0.5 * lift) * z;
-          reared(line, z, [a, u, BOW.ahead], [a + 3.1 * z, BOW.ahead + 1.7 * z], t);
-          lay(0);
-          face.frill = 0.06;
-          face.jaw = 0.05;
-          face.lids = lerp(0.95, 0, easeInOut(share(t, AT.shuts, AT.shuts + 0.5))) + 0.8 * lift;
-          face.nod = 0.05 - 0.42 * bow + 0.25 * lift;
-          face.tilt = 0;
-        } else {
-          // All its length goes by under her; its head is long down.
-          const u = share(t, CUT.away - 0.2, AT.gone);
+        first ??= t;
+        last = t;
+        // It rears over her, and stands; its frill folds, and it comes down beside her, looks, shuts its eyes and bows.
+        const tall = easeOut(share(t, -0.6, AT.tall)), down = easeInOut(share(t, AT.folds + 0.35, 4)), bow = easeInOut(share(t, AT.shuts - 0.1, AT.shuts + 0.75)), lift = easeInOut(share(t, AT.lifts - 0.1, CUT.away + 0.5));
+        const sway = 0.28 * Math.sin(t * 1.3) * z * (1 - down);
+        reared(
+          line,
+          z,
+          [lerp(4.9 * z, side + (BOW.off + 0.5 * lift) * z, down), lerp(lerp(2.2, 5.7, tall) * z, rail + (0.4 - 0.34 * bow + 0.3 * lift) * z, down), lerp(3.3 * z + sway, BOW.ahead, down)],
+          [lerp(REAR.foot * z, side + (BOW.off + 3.1) * z, down), lerp(REAR.ahead * z, BOW.ahead + 1.7 * z, down)],
+          t,
+        );
+        lay(0, joints);
+        // (From where hers lay.)
+        const came = was ? easeInOut(share(t, first, -0.05)) : 1;
+        if (was && came < 1) for (let i = 0; i < joints.length; i++) joints[i] = lerp(was[i]!, joints[i]!, came);
+        face.frill = lerp(1, 0.07, easeInOut(share(t, AT.folds, AT.folds + 0.9)));
+        face.jaw = t < 1.3 ? 0.75 * (1 - share(t, 0.7, 1.3)) + 0.1 : 0.06;
+        face.lids = lerp(lerp(0.72, 1, share(t, AT.folds, AT.folds + 0.6)), 0, easeInOut(share(t, AT.shuts, AT.shuts + 0.5))) + 0.9 * lift;
+        face.nod = (-0.32 * tall + 0.1) * (1 - down) + (0.05 - 0.42 * bow + 0.25 * lift) * down;
+        face.tilt = 0.06 * Math.sin(t * 1.1) * (1 - down);
+        // (The sea runs off it.)
+        if (drip <= 0 && t < 2 && dt > 0) {
+          drip = 0.22;
+          splash(REAR.foot * z + 0.5 * Math.sin(t * 9), REAR.ahead * z + 0.5 * Math.cos(t * 9), 0.55);
+        }
+        // Then its head goes down, and all its length after it, by under her.
+        const u = share(t, off, off + by), turned = easeInOut(share(t, off, off + 0.7));
+        if (t > off) {
           away(line, z, side, her.long / 2);
-          lay(lerp(-long * 0.24, -long - 1.8 * z, 1 - (1 - u) ** 1.6));
-          face.lids = 1;
+          lay(lerp(-long * 0.24, -long - 1.8 * z, 1 - (1 - u) ** 1.6), under);
+          for (let i = 0; i < JOINTS; i++) {
+            const w = easeInOut(share(t - off, (0.5 * i) / JOINTS, (0.5 * i) / JOINTS + 0.75)), dive = 2.2 * z * Math.sin(w * Math.PI);
+            for (let j = 0; j < 3; j++) joints[i * 3 + j] = lerp(joints[i * 3 + j]!, under[i * 3 + j]!, w) - (j === 1 ? dive : 0);
+          }
         }
-        // It faces her (its yaw is the way its neck carries it).
-        kn.yaw = t < CUT.away ? Math.atan2(f.x - kn.x, f.z - kn.z) : Math.atan2(joints[0]! - joints[9]!, joints[2]! - joints[11]!);
-        if (t >= CUT.bow && t < CUT.away) {
-          const p = pointOf(f, [0, 0, BOW.ahead]);
-          kn.yaw = Math.atan2(p[0] - kn.x, p[2] - kn.z);
-          [st.her.x, st.her.z] = [p[0], p[2]];
-        }
+        [kn.x, kn.z] = [joints[0]!, joints[2]!];
+        // It faces her, and as it goes the way its neck carries it.
+        const p = pointOf(f, [0, 0, BOW.ahead * down]), to = Math.atan2(p[0] - kn.x, p[2] - kn.z), on = Math.atan2(joints[0]! - joints[9]!, joints[2]! - joints[11]!);
+        kn.yaw = turning(turning(yaw0, to, came), on, turned);
+        [st.her.x, st.her.z] = [p[0], p[2]];
         once(0, t, 0.05, () => soundAt(stage, 'serpent-up', { x: kn.x, z: kn.z }, { gain: 0.7 }));
         once(1, t, AT.folds, () => soundAt(stage, 'serpent-call', { x: f.x, z: f.z }, { gain: 0.8, rate: 0.72 }));
         once(2, t, CUT.away + 0.1, () => soundAt(stage, 'serpent-dive', { x: f.x, z: f.z }, { gain: 0.8 }));
-        once(3, t, AT.gone - 0.1, () => {
+        once(3, t, off + by - 0.1, () => {
           splash(goes(side, z), 0.35 * (her.long / 2) + 1.5 * z * Math.sin(goes(side, z) * 0.2), 1);
           momentOf(stage, 'won');
         });
         crew.step(herFrame(stage, voyage), t < 1.6 ? AWED : t < AT.shuts ? STILL : t < CUT.away ? GREET : FAREWELL, kn.x, kn.z, dt);
       },
+      leave(skipped) {
+        crew.leave();
+        contentOf(k.empire, serpent)?.over();
+        if (skipped && last < off) [off, by] = [last, 1.7];
+      },
+      after: () => !crew.gone || fx.count > 0 || last < off + by,
       close() {
         stageSerpent(stage, null);
         crew.release();
         fx.release();
-        boat.speed = speed;
         contentOf(k.empire, serpent)?.over();
       },
     };

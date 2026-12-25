@@ -1,17 +1,16 @@
 // The first ironclad met (Slice 06): the first ships that need no wind. Owner: Slice.
 //
 //   0 to 2.9 s    over her own rail: far off, smoke stands on the sea, and under it three dark hulls come on in line
-//   2.9 to 5.8 s  low on the water before the first of them: its ram comes out of the picture's middle and goes by
-//   5.8 to 8.4 s  from over its quarter: the armoured battery and its funnels go past, its steam cries once, and there,
-//                 ahead of it and small, she lies
+//   2.9 to 5.8 s  low on the water before the first of them, its ram in the middle of the picture; and down its side
+//   5.8 to 8.4 s  over its quarter: the armoured battery, its funnels, and its steam cries once
 //
-// Told from her ship, ahead being the way they come from. The ships are the film's own (the Iron Fleet's drawing), so it is
-// the same film however the squadron lay; that one is left out of the picture meanwhile. It plays before a gun is fired.
+// Told from her ship, ahead being the way they lie. The ships are the very squadron she has met, where it is (Slice 08: one
+// camera, that goes to them, down the side of one, and home); seen again they are the film's own. It plays before a gun is fired.
 
 import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
-import { headingOf } from '@/empire/voyage/sailing';
+import { directionOf, headingOf } from '@/empire/voyage/sailing';
 import type { LifeStage, Signals } from '@/life/api';
 import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
 import { fly } from '@/life/motion/pose';
@@ -28,11 +27,11 @@ import { quiet } from '../calm';
 import { defineFilm, type FilmKit, type Place } from '../film';
 import lines from '../films.lines';
 import { Crew, herFrame, herShape } from '../her';
-import { pointOf, type Frame, type Shot } from '../shots';
+import { pointOf, type Frame, type Shot, type V3 } from '../shots';
 
 const CUT = { ram: 2.9, deck: 5.8, end: 8.4 } as const;
-/** How far ahead of her the first of them is as the film begins, and its pace: slow and never slackening (columns). */
-const LEAD = { far: 27, pace: 2.1 } as const;
+/** Seen again: how far ahead of her the first of them is (columns). */
+const LEAD = 24;
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The three: the ironclad leads, a turret ship on either quarter. */
 const LINE: readonly { kind: IronKind; across: number; behind: number }[] = [
@@ -40,27 +39,63 @@ const LINE: readonly { kind: IronKind; across: number; behind: number }[] = [
   { kind: 'turret', across: -6.5, behind: 4.5 },
   { kind: 'turret', across: 7, behind: 6 },
 ];
-const ahead = (t: number): number => LEAD.far - LEAD.pace * t;
 
-function shots(k: FilmKit): readonly Shot[] {
+/** One of them as the film finds it: its middle, and the way it heads (unit). */
+interface Seen {
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  kind: IronKind;
+}
+/** The one of the squadron the view goes to: an ironclad before a turret ship, the nearest first. (Seen again: the film's own.) */
+function leader(k: FilmKit, at: Place): Seen {
+  const b = k.voyage.boat, here = Math.hypot(b.x - at.x, b.z - at.z) < 1;
+  let best: Seen | null = null, least = Infinity;
+  for (const s of here ? (contentOf(k.empire, ironFleet)?.ships() ?? []) : []) {
+    const d = Math.hypot(s.x - at.x, s.z - at.z) - (s.kind === 'ironclad' ? 14 : 0);
+    if (s.sunk || s.mode !== 'line' || Math.hypot(s.x - at.x, s.z - at.z) > SOON || d >= least) continue;
+    const [dx, dz] = directionOf(s.heading);
+    [best, least] = [{ x: s.x, z: s.z, dx, dz, kind: s.kind }, d];
+  }
+  if (best) return best;
+  const [x, , z] = pointOf({ ...at, side: 1 }, [0, 0, LEAD]), [fx, fz] = directionOf(at.heading);
+  return { x, z, dx: -fx, dz: -fz, kind: 'ironclad' };
+}
+
+function shots(k: FilmKit, at: Place): readonly Shot[] {
   const her = herShape(k.stage, k.voyage), half = her.long / 2, up = her.rail(0), z = Math.max(1, her.long / 4);
-  const long = hullOfIron('ironclad').long, a = ahead(CUT.ram), b = ahead(CUT.deck);
+  const s = leader(k, at), long = hullOfIron(s.kind).long, [fx, fz] = directionOf(at.heading);
+  /** By the ship: `on` before its middle, `out` to the side the eye goes by on, `u` over the sea. */
+  const by = (on: number, out: number, u: number, side: number): V3 => {
+    const x = s.x + s.dx * on - s.dz * out * side - at.x, y = s.z + s.dz * on + s.dx * out * side - at.z;
+    return [y * fx - x * fz, u, x * fx + y * fz];
+  };
+  // (Down the side of it where there is open water, and none of the others.)
+  const others = (contentOf(k.empire, ironFleet)?.ships() ?? []).filter((o) => !o.sunk && Math.hypot(o.x - s.x, o.z - s.z) > 0.5);
+  const shut = (side: number): number => [9, 5, 1, -3, -7].reduce((n, on) => {
+    const [x, , w] = pointOf({ ...at, side: 1 }, by(on, 4, 0, side));
+    return n + (k.voyage.solid(x, w) ? 1 : 0) + (others.some((o) => Math.hypot(o.x - x, o.z - w) < 5) ? 1 : 0);
+  }, 0);
+  const side = shut(1) <= shut(-1) ? 1 : -1, look = by(0, 0, 1.5, side);
   return [
     {
       till: CUT.ram,
-      from: { eye: [2.1 * z, up + 1.7 * z, -half - 2.6 * z], at: [0.5, 1.5, LEAD.far], fov: 34 },
-      to: { eye: [2.0 * z, up + 1.55 * z, -half - 2.0 * z], at: [0.4, 1.6, LEAD.far], fov: 31 },
+      from: { eye: [2.1 * z, up + 1.7 * z, -half - 2.6 * z], at: look, fov: 34 },
+      to: { eye: [2.0 * z, up + 1.55 * z, -half - 2.0 * z], at: look, fov: 31 },
     },
     {
       till: CUT.deck,
-      from: { eye: [2.5, 0.6, a - long / 2 - 7.9], at: [0.1, 1.25, a - long / 2], fov: 42 },
-      to: { eye: [2.9, 0.7, a - long / 2 - 8.3], at: [0.3, 1.2, b - long / 2 + 0.6], fov: 42 },
+      into: 1.5,
+      from: { eye: by(long / 2 + 8.4, 2.9, 0.7, side), at: by(long / 2, 0, 1.25, side), fov: 42 },
+      to: { eye: by(long / 2 + 5.4, 3.3, 0.9, side), at: by(long / 2 - 1, 0, 1.3, side), fov: 42 },
     },
     {
       till: CUT.end,
+      into: 1.5,
       move: 'rest',
-      from: { eye: [3.5, 3.9, b + long / 2 + 3.2], at: [-0.5, 1.0, b - 3.5], fov: 44 },
-      to: { eye: [3.7, 4.3, b + long / 2 + 1.2], at: [-0.7, 0.9, b - 6.5], fov: 44 },
+      from: { eye: by(-long / 2 - 2.6, 5.2, 3.9, side), at: by(2.5, 0.3, 1.0, side), fov: 44 },
+      to: { eye: by(-long / 2 - 3.8, 5.0, 4.3, side), at: by(3.5, 0.3, 0.9, side), fov: 44 },
     },
   ];
 }
@@ -122,7 +157,7 @@ const ask = { x: -1e6, z: -1e6 };
 function built(at: Place): boolean {
   const view = appView() as { aheadAt?(x: number, z: number, reach?: number): void; aheadWhole?(): boolean } | undefined;
   if (!view?.aheadAt) return true;
-  const [x, , z] = pointOf({ ...at, side: 1 }, [0, 0, LEAD.far + 12]);
+  const [x, , z] = pointOf({ ...at, side: 1 }, [0, 0, LEAD + 12]);
   // (One place asked for while they come on: a new one each frame would never be all there.)
   if (Math.hypot(x - ask.x, z - ask.z) > 14) [ask.x, ask.z] = [x, z];
   view.aheadAt(ask.x, ask.z, 36);
@@ -131,7 +166,7 @@ function built(at: Place): boolean {
 
 /** Open water from her to them, wide enough for the three. */
 function clear(k: FilmKit, f: Frame): boolean {
-  for (let h = 6; h <= LEAD.far + 9; h += 3)
+  for (let h = 6; h <= LEAD + 9; h += 3)
     for (const a of [-8.5, -4, 0, 4, 8.5]) {
       const [x, , z] = pointOf(f, [a, 0, h]);
       if ((h > 14 || Math.abs(a) < 5) && k.voyage.solid(x, z)) return false;
@@ -144,7 +179,8 @@ export default defineFilm({
   name: () => lines.line('films.iron-fleet'),
   seconds: CUT.end,
   named: 6.4,
-  still: 4.3,
+  still: 4.8,
+  sided: false,
   due(k) {
     const f = contentOf(k.empire, ironFleet), b = k.voyage.boat;
     if (!f || !quiet(k)) return null;
@@ -166,22 +202,21 @@ export default defineFilm({
     return null;
   },
   shots,
-  open(k, f) {
-    const { stage, voyage } = k, her = herShape(stage, voyage), crew = new Crew(stage, her.crew), boat = voyage.boat as { speed: number }, speed = boat.speed;
-    boat.speed = 0;
-    stageIron(stage, true);
-    const line = LINE.map((l, i) => new Steamer(stage, l.kind, i));
+  open(k, f, again) {
+    const { stage, voyage } = k, her = herShape(stage, voyage), crew = new Crew(stage, her.crew), first = leader(k, f);
+    if (again) stageIron(stage, true);
+    const line = !again ? [] : LINE.map((l, i) => new Steamer(stage, l.kind, i));
     const o = pointOf(f, [0, 0, 0]), to = pointOf(f, [0, 0, -1]), yaw = Math.atan2(to[0] - o[0], to[2] - o[2]);
     let cried = 0;
     return {
       ready: () => built(f),
       step(t, dt, signals) {
         built(f);
-        LINE.forEach((l, i) => {
-          const [x, , z] = pointOf(f, [l.across, 0, ahead(t) + l.behind]);
-          line[i]!.step(x, z, yaw, dt, signals);
+        line.forEach((s, i) => {
+          const [x, , z] = pointOf(f, [LINE[i]!.across, 0, LEAD + LINE[i]!.behind]);
+          s.step(x, z, yaw, dt, signals);
         });
-        const [x, , z] = pointOf(f, [0, 0, ahead(t)]);
+        const { x, z } = first;
         if (cried === 0 && t > 0.5) {
           cried = 1;
           soundAt(stage, 'horn', { x: f.x, z: f.z }, { gain: 0.35, rate: 0.62 });
@@ -191,11 +226,12 @@ export default defineFilm({
         }
         crew.step(herFrame(stage, voyage), t < 1.6 ? LOOK : STARE, x, z, dt);
       },
+      leave: () => crew.leave(),
+      after: () => !crew.gone,
       close() {
         for (const s of line) s.release();
-        stageIron(stage, false);
+        if (again) stageIron(stage, false);
         crew.release();
-        boat.speed = speed;
       },
     };
   },

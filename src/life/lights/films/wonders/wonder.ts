@@ -20,6 +20,7 @@ import { fleetOf } from '../../ships/fleet.system';
 import { herPlace } from '../her';
 import { defineFilm, type Film, type FilmKit, type Place } from '../film';
 import { pointOf, type Look, type Shot, type V3 } from '../shots';
+import { setStillThere } from './stagecraft';
 import { meetWonder, saysFilm, wonderMet } from './meet';
 
 /** A place in the world (world units). */
@@ -98,15 +99,15 @@ export interface WonderFilm {
   seconds: number;
   named: number;
   still: number;
-  /** The view flies into it and home (../film.ts). */
-  flows?: true;
   /** `her`: where she lies. */
   shots(s: Sight, her: { readonly x: number; readonly z: number }): readonly Shot[];
   plays(k: FilmKit, s: Sight): WonderPlay;
 }
 
-/** Seconds under the cloud for it to come up out of the mist (its near view is made as the eye is set down by it). */
-const RISES = 0.25;
+/** Seconds the camera takes from her side to the wonder, and from there out to where all of it is seen. */
+const GOES = [0, 1.7, 1.7] as const;
+/** Seconds what the film added takes to go as the view goes home; skipped. */
+const LEAVES = { long: 2.6, skipped: 1.4 } as const;
 /** Its near view is built while she sails up to it, a little a frame, and its film waits for that: no longer than this (ms). */
 const BUILT_BY = 24000;
 /** ... and this long at the least: what the mist had over it comes into the world first (ms). */
@@ -154,7 +155,6 @@ export function defineWonder(d: WonderFilm): Film {
     named: d.named,
     still: d.still,
     sided: false,
-    ...(d.flows ? { flows: true as const } : {}),
     titled: (k) => lighthouseName(k.empire as Empire, wonderLightId(d.of)),
     due(k) {
       const m = wonderMet(k.stage), b = k.voyage.boat;
@@ -183,26 +183,36 @@ export function defineWonder(d: WonderFilm): Film {
       const land = (m: number): number => eyes(m).filter((e) => k.voyage.solid(e[0], e[2])).length;
       const hers = fleetOf(k.stage).filter((o) => o.id !== k.voyage.craft.ship);
       const m = clearest(SIDES, land, (q) => roomBefore(eyes(q), at, hers)), across = (l: Look): Look => wide(l, m);
-      return [{ ...first!, from: across(first!.from), to: across(first!.to) }, ...rest];
+      // (One camera: it goes from her side to the wonder and out again, never cut.)
+      return [{ ...first!, from: across(first!.from), to: across(first!.to) }, ...rest.map((q, i) => ({ into: GOES[i + 1] ?? 1.7, ...q }))];
     },
     open(k, f, again) {
       if (!again) wonderMet(k.stage)?.mark();
       meetWonder(k.stage, null);
       const play = d.plays(k, sightOfWonder(d.of, f, herPlace(k.stage, k.voyage)));
       const wide = sightAcross(d.of);
-      let behind = 0, told = false;
+      let told = false, going = 0, left = 1;
+      setStillThere(1);
       return {
-        ready: () => behind > RISES && built(f, wide),
+        ready: () => built(f, wide),
         step(t, dt, signals) {
           built(f, wide);
-          if (t <= 0) behind += dt;
-          else if (!told) {
+          if (going) {
+            left = Math.max(0, left - dt / going);
+            setStillThere(left * left * (3 - 2 * left));
+          }
+          if (t > 0 && !told) {
             told = true;
             momentOf(k.stage, 'wonder');
           }
           play.step(t, dt, signals);
         },
-        close: () => play.close(),
+        leave: (skipped) => void (going = skipped ? LEAVES.skipped : LEAVES.long),
+        after: () => left > 0,
+        close() {
+          play.close();
+          setStillThere(1);
+        },
         ...(play.evening ? { evening: (t: number) => play.evening!(t) } : {}),
         ...(play.shade ? { shade: (t: number) => play.shade!(t) } : {}),
       };

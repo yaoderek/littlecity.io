@@ -112,7 +112,6 @@ export default defineFilm({
   named: 0.15,
   still: 1,
   sided: false,
-  flows: true,
   due(k) {
     const a = now(k), view = appView() as { aheadAt?(x: number, z: number, reach?: number): void; aheadWhole?(): boolean } | undefined;
     const could = !!a && !a.fired && a.lead - a.t >= LEFT && a.ships.length > 0 && a.ships.every((q) => q.mode === 'waits' && q.taken === 0);
