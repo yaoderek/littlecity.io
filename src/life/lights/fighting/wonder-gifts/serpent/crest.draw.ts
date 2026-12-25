@@ -53,13 +53,13 @@ export class Crest {
     this.beat = 0;
     const i = this.n++, grown = Math.min(1, (k.api.now - d.at) / 0.35), fade = Math.min(1, (d.till - k.api.now) / 0.3);
     for (const s of [1, -1]) {
-      out(h.m, s * h.rig.halfBeam * 0.55, 0, h.rig.bow - 0.7, this.p);
+      out(h.m, s * h.rig.halfBeam * 0.55, 0, h.rig.bow + 0.6, this.p);
       const [x, , z] = this.p, fx = h.m[8]!, fz = h.m[10]!, fl = Math.hypot(fx, fz) || 1, ox = (h.m[0]! * s) / fl, oz = (h.m[2]! * s) / fl, ux = fx / fl, uz = fz / fl, high = WAVE.high * grown * fade * (0.9 + 0.2 * Math.sin(i * 1.7));
       // (Each faces out and a little ahead, so together they make one long curling wall off her bow.)
       const face = Math.atan2(ox * 0.86 + ux * 0.5, oz * 0.86 + uz * 0.5);
       k.fx.play(`crest-wave${i % 3}`, () => crestMesh(i % 3), WAVE.life, (u, m) => {
         const r = WAVE.out * easeOut(u), up = high * Math.min(1, u * 5 + 0.35) * (1 - u ** 2.2);
-        place(x + ox * r, SEA_Y + 0.01, z + oz * r, face, 1.15, Math.max(0.01, up), 0.95 * (1 - 0.35 * u), m);
+        place(x + ox * r, SEA_Y + 0.01, z + oz * r, face, 1.15 * (1 - 0.85 * u ** 5), Math.max(0.01, up), 0.95 * (1 - 0.35 * u), m);
       });
       if (i % 2) {
         const a = i * 2.4;

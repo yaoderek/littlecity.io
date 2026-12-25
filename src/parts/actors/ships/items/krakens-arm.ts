@@ -47,14 +47,14 @@ function hull(b: MeshBuilder, rig: ShipRig): void {
   // A feeler winding up each mast, its tip curled over the head.
   rig.masts.forEach((m, i) => {
     const tall = m.head - m.foot, up = round(m, m.foot + 0.05, m.head - 0.1, 2.2 + tall * 0.25, m.r0 * 1.5, i * 2), top = onMast(m, m.head), a = i * 2.1;
-    const tip: Vec3[] = [0, 1, 2, 3, 4, 5, 6].map((k): Vec3 => { const u = k / 6, c = u * 4.4, r = 0.34 * q * (1 - 0.72 * u); return [top[0] + Math.sin(a) * (0.12 + Math.sin(c) * r), top[1] + 0.1 + 0.42 * q - Math.cos(c) * r * 0.9 + 0.1 * u, top[2] + Math.cos(a) * (0.12 + Math.sin(c) * r)]; });
+    const tip: Vec3[] = Array.from({ length: 15 }, (_, k): Vec3 => { const u = k / 14, c = u * 4.4, r = 0.34 * q * (1 - 0.72 * u); return [top[0] + Math.sin(a) * (0.12 + Math.sin(c) * r), top[1] + 0.1 + 0.42 * q - Math.cos(c) * r * 0.9 + 0.1 * u, top[2] + Math.cos(a) * (0.12 + Math.sin(c) * r)]; });
     feeler(b, [...up, ...tip], 0.11 * q, 0.025, `feeler${i}`, [Math.sin(a), 0, Math.cos(a)]);
   });
   // Three stubs curling up over her stern rail.
   const y0 = h.rail(0), z0 = h.z(0, y0);
   for (const u of [-1, 0, 1]) {
     const x = u * rig.halfBeam * 0.55, r = 0.42 * q * (u ? 0.85 : 1.15);
-    feeler(b, [[x, y0 * 0.3, z0 - 0.1], [x * 1.1, y0 + 0.05, z0 - 0.24 * q], ...[0, 1, 2, 3, 4, 5].map((k): Vec3 => { const c = -0.4 + k * 0.95, d = r * (1 - 0.13 * k); return [x * 1.15 + u * 0.05 * k, y0 + 0.35 * q + r - Math.cos(c) * d, z0 - 0.12 * q - Math.sin(c + 0.5) * d]; })], 0.15 * q, 0.03, `stub${u}`, [0, 0, 1]);
+    feeler(b, [[x, y0 * 0.3, z0 - 0.1], [x * 1.1, y0 + 0.05, z0 - 0.24 * q], ...Array.from({ length: 14 }, (_, i): Vec3 => { const k = (i * 5) / 13, c = -0.4 + k * 0.95, d = r * (1 - 0.13 * k); return [x * 1.15 + u * 0.05 * k, y0 + 0.35 * q + r - Math.cos(c) * d, z0 - 0.12 * q - Math.sin(c + 0.5) * d]; })], 0.15 * q, 0.03, `stub${u}`, [0, 0, 1]);
   }
 }
 
