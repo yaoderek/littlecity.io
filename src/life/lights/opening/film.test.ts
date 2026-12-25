@@ -226,9 +226,9 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     const late = page('?empire=new&seed=7');
     late.run(4.8);
     expect(late.handle.t).toBeLessThan(AT.lit[0]);
-    late.run(FILM.length + 2);
+    late.run(FILM.length + 4.6 - AT.lit[0]);
     expect(late.handle.over).toBe(false);
-    late.run(FILM.length + 3.2);
+    late.run(FILM.length + 5.2 - AT.lit[0]);
     ends(late);
     // Its first picture never can be drawn: the loading page waits so long, and no longer.
     h.tower = 0;
@@ -274,7 +274,7 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
   });
 
   test('a second tap hands the game over at once, at any time; a key held down is one press', () => {
-    for (const from of [5, 25, 37, 41]) {
+    for (const from of [5, AT.hang, FILM.touch, FILM.down]) {
       const p = page('?empire=new&seed=7');
       p.run(from);
       p.send('keydown');

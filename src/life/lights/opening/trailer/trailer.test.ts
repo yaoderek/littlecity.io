@@ -7,7 +7,7 @@ import { beamOff, burns } from './world';
 
 describe('the opening film', () => {
   test('its moments follow one another, and it is over within 48 seconds', () => {
-    const all = [AT.out, AT.wind, AT.sail, AT.bow, AT.speck, AT.bolt, AT.under, AT.eye, AT.arm, AT.blow, AT.cups, AT.look, AT.thrown, AT.lands, AT.still, AT.falls, FILM.under, FILM.touch, FILM.hers, FILM.sand, FILM.down, TITLE.go, TITLE.gone, FILM.length];
+    const all = [AT.out, AT.wind, AT.sail, AT.bow, AT.speck, AT.bolt, AT.under, AT.eye, AT.arm, AT.blow, AT.coil, AT.grip, AT.hang, AT.draw, AT.thrown, AT.lands, FILM.under, AT.top, AT.over, AT.falls, FILM.touch, FILM.hers, FILM.sand, FILM.down, TITLE.go, TITLE.gone, FILM.length];
     all.forEach((t, i) => expect(t).toBeGreaterThan(all[i - 1] ?? 0));
     expect(FILM.length).toBeLessThan(48);
   });
@@ -15,14 +15,14 @@ describe('the opening film', () => {
     for (const p of AT.pass.slice(0, 2)) expect(Math.abs(beamOff(p))).toBeLessThan(0.02);
     expect(Math.abs(beamOff(AT.falter))).toBeLessThan(0.12);
     expect(beamOff(AT.out) - beamOff(AT.falter)).toBeCloseTo(0, 3);
-    expect(burns(1.5)).toBe(0);
+    expect(burns(AT.lit[0])).toBe(0);
     expect(burns(AT.falter)).toBe(1);
     expect(burns(AT.out)).toBe(0);
   });
   test('the great lamp never flashes more than three times in any second', () => {
     const turns: number[] = [];
-    let was = burns(11), up = false;
-    for (let t = 11; t < 14; t += 1 / 120) {
+    let was = burns(6), up = false;
+    for (let t = 6; t < 9; t += 1 / 120) {
       const b = burns(t);
       if (b > was + 1e-6 && !up) {
         turns.push(t);

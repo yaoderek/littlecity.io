@@ -35,7 +35,7 @@ Everything is a function of `t`, so a held moment is the moment played. Cover th
 | `strokes.ts` | lightning, beams, rings of light |
 | `shapes.ts` | a claw of foam, a drop, a gull |
 | `water.ts` | `Water`: the great wave (its section, its foam, the eye in it) and water flung up from a point; `onWall()` sets a boat on its foot |
-| `arm.ts` | a kraken's arm, six ways of bending; set and lean it with a matrix |
+| `arm.ts` | a kraken's arm: one straight drawing laid along a spine of 64 points (`bent`), so it is posed by the line it makes; `standing` gives six that rise from the sea |
 | `../sound.ts` | `FilmSound`: a film's sounds, piano, beds and silences written against its clock (the opening's: `../../opening/trailer/score.ts`) |
 | `pack.ts` | the game's meshes at sixteen bytes a corner (a worker can do it) |
 

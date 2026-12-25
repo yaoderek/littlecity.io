@@ -36,3 +36,10 @@ export function boatOf(): Boat {
 }
 export const seats = (): [number, number, number][] => [0, 1].map((i) => [0, RIG.seat.y + 0.02, RIG.seat.z + i * 0.95]);
 export const pair = (seed: number, still: PoseName, more: Partial<Pose> = {}): Packed[] => [0, 1].map((i) => pack([person(seed, i, still, more)]));
+/** A length of her planking, torn off: 1 long. */
+export function plank(): Packed {
+  const b = new MeshBuilder({ ink: 'torn' });
+  b.setColor('#8a5a35').box([-0.09, -0.02, -0.5], [0.09, 0.02, 0.32]);
+  b.setColor('#a8713f').box([-0.07, -0.018, 0.3], [0.01, 0.018, 0.5]);
+  return pack([b.build()]);
+}
