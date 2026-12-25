@@ -37,6 +37,8 @@ export const PILOT = {
   over: 0.62,
   fov: 68,
   wide: 90,
+  /** How much further the eye is left behind as it gathers speed (columns). */
+  left: 3,
   /** It slows to this share when it is this near (seconds) to what it will hit. */
   near: 0.2,
   slow: 0.42,
@@ -159,7 +161,7 @@ export function aimedAt(x: number, z: number, heading: number, towns: readonly {
 export function createPilot(host: PilotHost): Pilot {
   let on: Flown | null = null;
   let joinFrom: EyePose | null = null;
-  let camYaw = 0, camPitch = 0, fov: number = PILOT.fov, roll = 0, clock = 0, pace = 1;
+  let camYaw = 0, camPitch = 0, fov: number = PILOT.fov, roll = 0, clock = 0, pace = 1, behind = 0;
   let last: EyePose | null = null, first: EyePose | null = null, freedWas = false, told = 0;
   const ground = (x: number, z: number): number => (x >= 0 && z >= 0 && x < host.size && z < host.size ? (host.height[x + z * host.size] ?? 0) : 0);
   const air: Air = {
@@ -227,10 +229,13 @@ export function createPilot(host: PilotHost): Pilot {
     camYaw = (camYaw + turnTo(camYaw, f.heading) * k + 360) % 360;
     camPitch += (f.pitch - camPitch) * k;
     const fast = Math.max(0, (f.speed - FLIGHT.speed) / (FLIGHT.boost - FLIGHT.speed));
-    fov += (PILOT.fov + (PILOT.wide - PILOT.fov) * Math.min(1, fast) - fov) * (1 - Math.exp(-dt / 0.18));
+    fov += (PILOT.fov + (PILOT.wide - PILOT.fov) * Math.min(1.35, fast) - fov) * (1 - Math.exp(-dt / 0.18));
     roll += ((f.bank / DEG) * 0.34 - roll) * (1 - Math.exp(-dt / 0.14));
     const n = noseOf({ heading: camYaw, pitch: camPitch });
-    const back = PILOT.back - 0.5 * fast, sh = 0.012 + 0.03 * fast;
+    // (Gathering speed, it leaves the eye behind for a moment; a boom shakes it.)
+    behind += (f.speed - behind) * (1 - Math.exp(-dt / 0.28));
+    const boom = Math.max(0, 1 - (f.age - f.boomAt) / 0.45) ** 2;
+    const back = PILOT.back - 0.5 * fast + PILOT.left * Math.max(0, Math.min(1, (f.speed - behind) / 34)), sh = 0.012 + 0.03 * fast + 0.07 * boom;
     const x = f.x - n[0] * back + Math.sin(clock * 53) * sh, z = f.z - n[2] * back + Math.sin(clock * 47 + 1) * sh;
     const floor = Math.max(SEA_Y + 0.3, ground(Math.floor(x), Math.floor(z)) * CELL_H + 0.35);
     const y = Math.max(floor, f.y - n[1] * back + PILOT.over * Math.cos(camPitch * DEG) + Math.sin(clock * 61 + 2) * sh);
@@ -333,6 +338,7 @@ export function createPilot(host: PilotHost): Pilot {
       fov = PILOT.fov;
       roll = 0;
       pace = 1;
+      behind = on.f.speed;
       told = 0;
       freedWas = true;
       const a = aimedAt(from.x, from.z, way, host.towns());

@@ -9,6 +9,8 @@ export interface MissileSound {
   /** Each frame: speed 0 to 1.5 of cruising, how near the hit (0 to 1), fuel's share, the boost. */
   step(o: { speed: number; near: number; fuel: number; boost: boolean }): void;
   whoosh(side: number): void;
+  /** The sonic boom: a crack and the deep thump under it. */
+  boom(): void;
   /** The clock's beep; the last one is higher. */
   beep(last: boolean): void;
   end(): void;
@@ -60,7 +62,21 @@ export function missileSound(): MissileSound | null {
     src.start(when, Math.random());
     src.stop(when + len + 0.05);
   };
-  burst(260, 1700, 1.1, 0.75);
+  /** A deep thump, falling. */
+  const thump = (f0: number, f1: number, gain: number, len: number, when = ac.currentTime): void => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(f0, when);
+    o.frequency.exponentialRampToValueAtTime(f1, when + len * 0.7);
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(gain, when + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + len);
+    o.connect(g).connect(out);
+    o.start(when);
+    o.stop(when + len + 0.05);
+  };
+  burst(260, 1700, 1.3, 0.75);
+  burst(900, 160, 0.9, 0.9);
+  thump(95, 34, 0.8, 0.6);
   let ended = false;
   return {
     step({ speed, near, fuel, boost }) {
@@ -73,6 +89,12 @@ export function missileSound(): MissileSound | null {
       tone.frequency.setTargetAtTime(76 * speed + 40 + 420 * near * near, t, 0.05);
     },
     whoosh: (side) => burst(500, 2200, 0.7, 0.38, ac.currentTime, Math.max(-1, Math.min(1, side))),
+    boom() {
+      const t = ac.currentTime;
+      burst(3200, 240, 1.3, 0.3, t);
+      burst(420, 90, 1.2, 0.9, t + 0.03);
+      thump(120, 26, 1, 0.85, t);
+    },
     beep(last) {
       const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime, len = last ? 0.4 : 0.11;
       o.type = 'square';

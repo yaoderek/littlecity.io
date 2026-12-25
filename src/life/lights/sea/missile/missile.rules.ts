@@ -15,8 +15,8 @@ import { wrongTown } from '@/empire/lights/neighbours/memory';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 
 export const MISSILE = {
-  /** Gold for another (about a tenth of one good trip at the ironclad's stage, docs/studio/economy/README.md). */
-  price: 2000,
+  /** Gold for another (about a twentieth of one good trip at the ironclad's stage, docs/studio/economy/README.md). */
+  price: 1000,
   /** Columns from the blast an ordinary ship or a gun is beaten within; a boss's share of health; how far ships are shoved, and how far they go. */
   sinks: 22,
   bite: 0.25,

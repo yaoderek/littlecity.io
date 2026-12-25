@@ -130,6 +130,27 @@ export function tracerMesh(): MeshData {
   });
 }
 
+/** The sonic boom's collar of vapour: round Z, 1 out at its lip, flaring back along -Z, its lip scalloped; seen from both sides. */
+export function boomMesh(): MeshData {
+  return cached('missile-boom', () => {
+    const b = new MeshBuilder({ ink: 'missile-boom' }), n = 48;
+    b.setPattern(airborne(PATTERN.glow)).setInk('collar');
+    const at = (i: number, k: number): [number, number, number] => {
+      const a = (i / n) * Math.PI * 2, r = 0.8 + 0.2 * k + 0.035 * k * Math.sin(a * 11) + 0.02 * k * Math.sin(a * 5 + 1);
+      return [Math.cos(a) * r, Math.sin(a) * r, -0.16 * k * k];
+    };
+    for (const [k0, k1, color] of [[0, 0.5, '#dceef4'], [0.5, 1, PALETTE.white]] as const) {
+      b.setColor(color);
+      for (let i = 0; i < n; i++) {
+        const p = [at(i, k0), at(i + 1, k0), at(i + 1, k1), at(i, k1)];
+        b.polygon(p);
+        b.polygon([...p].reverse());
+      }
+    }
+    return b.build();
+  });
+}
+
 /** A line of rushing air: 1 long along Z, 1 wide, tapering both ways, seen from every side. */
 export function windMesh(): MeshData {
   return cached('missile-wind', () => {

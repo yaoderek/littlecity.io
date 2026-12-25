@@ -21,7 +21,7 @@ missile-beacon | NEW: knock down Firstlight | It falls where you hit it.
 missile-fallen | NEW: knock down the Fallen Tower | The same.
 missile-rock | NEW: knock down Wreckers' Rock | The same.
 town-bombarded | NEW: nothing hangs in the air | Flags, chimneys and cranes fall when what held them breaks.
-missile | NEW: fly the missile at the Iron City | A clock counts down in flight and it goes off at zero; Shift burns it faster. Click fires. W up, S down, A and D turn, Shift boosts, click blows it up. E buys the next one for 2,000 gold, ready at once.
+missile | NEW: a harder launch and sonic booms | It breaks the sound barrier as it launches, and again each time you hold Shift. A clock counts down in flight and it goes off at zero; Shift burns it faster. Click fires. W up, S down, A and D turn, Shift boosts, click blows it up. E buys the next one for 1,000 gold, ready at once.
 missile-fleet | NEW: fly the missile at a fleet | Eight warships ahead.
 # Fights
 fleet-lesson | NEW: learn to lead your fleet | Your new ship launches. Click "Add her to your fleet" after about 20 seconds, then "Learn to lead your fleet" in Missions. One small fight, under a minute.
