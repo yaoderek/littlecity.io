@@ -151,10 +151,7 @@ export function laySpot(w: LayWorld, m: MapDef, from: P): Spot | null {
   for (const p of m.by) {
     const q = layBy(w, p, at, s.lie);
     if (!q) continue;
-    if (m.lies?.at === 'town') {
-      const round = quietly(w, at, q);
-      if (round) by.push(round);
-    }
+    if (m.lies?.at === 'town') by.push(...quietly(w, at, q));
     by.push((at = q));
   }
   return { ...s, by };
@@ -162,19 +159,21 @@ export function laySpot(w: LayWorld, m: MapDef, from: P): Spot | null {
 
 const off = (way: readonly P[] | null, f: P): number => (way ?? []).reduce((d, p) => Math.min(d, Math.hypot(p.x - f.x, p.z - f.z)), way ? Infinity : 0);
 
-/** The first map asks for no fight: where the way from `a` to `b` runs under some foe's guns, a point to go by that takes it round them; null: none needed, or none found. */
-function quietly(w: LayWorld, a: P, b: P): P | null {
+/** The first map asks for no fight: where the way from `a` to `b` runs under some foe's guns, the points that take it round that foe in a wide bend; none: none needed, or no calm way. */
+function quietly(w: LayWorld, a: P, b: P): P[] {
+  const keep = (f: P & { keep?: number }): number => f.keep ?? LAY.quiet;
+  const calm = (way: readonly P[] | null): boolean => !!way && w.foes!.every((f) => Math.min(keep(f), Math.hypot(f.x - a.x, f.z - a.z)) <= off(way, f) + 1);
   const straight = w.foes?.length ? w.way(a, b) : null;
-  const calm = (way: readonly P[] | null): boolean => !!way && w.foes!.every((f) => Math.min(f.keep ?? LAY.quiet, Math.hypot(f.x - a.x, f.z - a.z)) <= off(way, f) + 1);
-  if (!straight || calm(straight)) return null;
-  const round: { at: P; d: number }[] = [];
-  // (Well on from where she sets out: a point she is beside already is behind her at once.)
-  for (let k = 0; k < 72; k++) {
-    const r = 30 + 14 * (k % 3), turn = (k / 36) * Math.PI, at = mid(a.x + Math.cos(turn) * r, a.z + Math.sin(turn) * r);
-    if (open(w, Math.floor(at.x), Math.floor(at.z), 2)) round.push({ at, d: Math.hypot(at.x - a.x, at.z - a.z) + Math.hypot(at.x - b.x, at.z - b.z) });
+  if (!straight || calm(straight)) return [];
+  const f = w.foes!.filter((o) => off(straight, o) < keep(o)).sort((p, q) => off(straight, p) - off(straight, q))[0]!;
+  const from = Math.atan2(a.z - f.z, a.x - f.x);
+  // (A quarter of the way round at a time; wider where land is in the way of the near bend.)
+  for (const [wide, side] of [[1.5, 1], [1.5, -1], [2.3, 1], [2.3, -1]] as const) {
+    const r = keep(f) * wide;
+    const bend = [1, 2, 3].map((k) => mid(f.x + Math.cos(from + (side * k * Math.PI) / 2) * r, f.z + Math.sin(from + (side * k * Math.PI) / 2) * r)).filter((p) => open(w, Math.floor(p.x), Math.floor(p.z), 2));
+    if (bend.length && [a, ...bend].every((p, i) => calm(w.way(p, bend[i] ?? b)))) return bend;
   }
-  round.sort((p, q) => p.d - q.d);
-  return round.slice(0, LAY.tries * 2).find((r) => calm(w.way(a, r.at)) && calm(w.way(r.at, b)))?.at ?? null;
+  return [];
 }
 
 /** Open water off the first town's pier, in sight of it, on the side away from home and never in home's own waters. */

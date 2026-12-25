@@ -107,13 +107,16 @@ function pictureOf(st: State, api: Treasure): CardAsk | null {
   if (m && r && x)
     return {
       title: treasureLines.line(m === GREAT ? 'treasure.great-title' : 'treasure.title'),
-      picture: { pts: r.pts.slice(r.at), x, by: api.spot(m.id)?.by.slice(api.leg) ?? [], hint: m.hint, watched: TOWERS, ground: api.ground, seed: seedOf(m.id) },
+      picture: { pts: r.pts.slice(r.at), x, by: api.spot(m.id)?.by.slice(api.leg).filter((p) => sight(m, p)) ?? [], hint: m.hint, watched: TOWERS, ground: api.ground, seed: seedOf(m.id) },
       quarters: m === GREAT ? QUARTERS : null,
     };
   const q = api.quarters;
   if (q > 0 && !api.dug.includes(GREAT.id)) return piecesOf(api);
   return null;
 }
+
+/** A point of the route is by something worth ringing, not only a bend round a foe (./lay.ts). */
+const sight = (m: MapDef, p: P): boolean => m.by.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < (q.off ?? 6) + 24);
 
 /** The pieces of the great map she has, laid together. */
 function piecesOf(api: Treasure): CardAsk {
@@ -374,7 +377,7 @@ export default defineSystem<State>({
     if (helm && !busy && !st.later && !st.card.open && !sea.fighting) sayLead(st, api);
     st.card.tagShown(helm && !busy && !!(api.up || (api.quarters > 0 && !api.dug.includes(GREAT.id))));
     st.card.step(dt, helm);
-    if (up) st.card.corner.step(st.her, v.boat.heading, st.hunt.route, x, up.by[api.leg] ?? null, api.ground);
+    if (up) st.card.corner.step(st.her, v.boat.heading, st.hunt.route, x, api.up && up.by[api.leg] && sight(api.up, up.by[api.leg]!) ? up.by[api.leg]! : null, api.ground);
     st.fx.step(dt);
   },
   dispose(st) {

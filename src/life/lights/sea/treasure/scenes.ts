@@ -51,7 +51,7 @@ export function huntUpTo(kit: SceneKit, id: string, found: boolean): Upto | null
     home: { x: v.berth.x, z: v.berth.z },
     town: g.plan.towns[0]?.berth ?? null,
     // (The wreckers' sloop is laid by the first tick, after this.)
-    foes: [...st.e.foes().filter((f) => enemy(f) && f.armed), ...g.plan.lighthouses.filter((l) => l.n === 4)],
+    foes: [...st.e.foes().filter((f) => enemy(f) && f.armed), ...g.plan.lighthouses.filter((l) => l.n === 4).map((l) => ({ x: l.x, z: l.z, keep: 26 }))],
   };
   let from: P = w.home;
   for (const m of MAPS) {
