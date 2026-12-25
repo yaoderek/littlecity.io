@@ -1637,7 +1637,7 @@ export function startSea(host: SeaHost): Sea {
       act: () => void (contentOf(empire, krakenRules)?.canSpear ? contentOf(empire, krakenRules)?.throwSpear() : ringedNow() ? doOffer(ringedNow()) : special.press() || throwHarpoon()),
     });
   /** (Look 04) What an act costs, for the context button. */
-  const priceOfOffer = (o: Offer): number | null => (o.act.name === 'join' ? neighboursOf(empire).joinPrice(o.target.id) : null);
+  const priceOfOffer = (o: Offer): number | null => (o.act.name === 'join' ? neighboursOf(empire).joinPrice(o.target.id) : o.act.name === 'sorry' ? neighboursOf(empire).sorryPrice(o.target.id) : null);
   const touchAct = (cur: Offer | null): TouchAct | null => {
     const k = contentOf(empire, krakenRules);
     if (k?.canSpear) return { name: 'spear', can: true, count: k.spears };

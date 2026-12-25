@@ -6,7 +6,6 @@ import { describe, expect, test } from 'vitest';
 import { createEmpire, type Empire } from '@/empire/lights-api';
 import type { ContentRules } from '@/empire/lights/shared/content';
 import { contentOf } from '@/empire/lights/shared/content';
-import { RAID } from '@/empire/lights/fighting/tuning';
 import { orchardTown, play, town, TOWNS } from '@/empire/lights/testing';
 import { allDefences } from '../defences/index';
 import { allRaiders } from './index';
@@ -76,8 +75,9 @@ describe('old saves', () => {
     expect(contentOf(again, thieves)!.of(id)).toBe(true);
     const before = again.gold;
     again.raidOver(id, { repelled: false, burnt: 0, stolen: true });
-    // Once, and never more than the largest share a raid may take.
-    expect(before - again.gold).toBeGreaterThan(0);
-    expect(before - again.gold).toBeLessThanOrEqual(Math.ceil(before * RAID.theft.siege));
+    // (Fighting 34: a raid that gets through takes 20 to 30% of her gold.)
+    const part = (before - again.gold) / before;
+    expect(part).toBeGreaterThan(0.19);
+    expect(part).toBeLessThan(0.31);
   });
 });

@@ -242,7 +242,7 @@ export const STEPS: readonly Step[] = [
     goal: true,
     when: (f) => f.chapter >= 4 && f.trader,
     done: (f) => f.seen.has('traded'),
-    text: () => t('A trader is at your shore. Tap her bubble to see her deals.'),
+    text: () => t('A trader is here! Tap the bubble to see what’s for sale.'),
     point: () => [{ world: 'trader' }],
   },
   {
@@ -251,7 +251,7 @@ export const STEPS: readonly Step[] = [
     kind: 'read',
     goal: true,
     when: (f) => f.chapter === 4 && f.goalDone < 1 && !f.trader,
-    text: () => t('A trader will come to your shore. Keep the town earning until she does.'),
+    text: () => t('A trader is on the way. Save some gold for when she lands!'),
   },
   {
     id: 'cannon',

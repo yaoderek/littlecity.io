@@ -27,3 +27,11 @@ Check with a strip of 24 pictures from the last moment of play to the first mome
 - Scenes: `film-storm`, `film-storm-out`, `film-serpent`, `film-ironclad`, `film-<wonder>`, `films-seen`.
 - Known: in the Sea Wall's film the camera passes close by her mast for a moment. Seen again and skipped, the serpent's last splash still comes about a second after the view is home.
 - Not measured: frame times of the part 2 films in real time; skipping them, but for the storm and the serpent seen again.
+
+## Result, part 3: the first storm (2026-12-24)
+
+- **The sky.** Under a storm the light goes to slate blue-grey (`src/render/gloom.ts`, a storm's own hue at any hour) and a bank of cloud closes over her from the wind's side (`rough-sea/bank.ts`), in the film and at the helm when the sky is in sight; from the high helm view the sea and light darken only. The mist is told of it too (`uMistStorm` in `src/render/mist.ts`): it took the dark for night and laid plum and umber on the sky and the water. Lightning lights the slate, it never brings the evening back.
+- **The great shot.** `films/storm/wall.ts`: a wall of water stands up behind her, comes on and lifts her; low at her side; on its crest two bolts at once behind her light the whole sea, one flash, slowly gone.
+- **Lightning at the helm.** First strike 14 s into a storm, then about every 30 to 44 s; the ship she steers is struck once in a storm at most, told 3.2 s ahead by the glow at her masthead and a line in all nine languages. Far bolts that harm nothing keep it a storm between.
+- **Not the opening's sea.** Its great wave is in shaders left out of ordinary visits and would freeze the picture as they were built; this wave is a mesh.
+- Seen: `film-storm`, in to out, thirty pictures. Not seen: the helm from a low view in a storm after the film; `film-storm-out` since the change; less motion.

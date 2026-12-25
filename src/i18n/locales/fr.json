@@ -315,8 +315,8 @@
   "Sail there": "Y naviguer",
   "Build up the fire for {gold} gold: its light reaches further": "Agrandis le feu pour {gold} d’or : sa lumière porte plus loin",
   "Next": "Suivant",
-  "A trader is at your shore. Tap her bubble to see her deals.": "Une marchande est sur ton rivage. Touche sa bulle pour voir ses offres.",
-  "A trader will come to your shore. Keep the town earning until she does.": "Une marchande viendra sur ton rivage. D’ici là, fais tourner la ville.",
+  "A trader is here! Tap the bubble to see what’s for sale.": "Une marchande est là ! Touche la bulle pour voir ce qu’elle vend.",
+  "A trader is on the way. Save some gold for when she lands!": "Une marchande est en route. Garde un peu d’or pour son arrivée !",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Des pillards sortiront de la brume. Pose un Canon près du rivage.",
   "{n} more people to house. Boats come to empty homes.": {
     "one": "Encore {n} personne à loger. Les bateaux viennent aux maisons vides.",
@@ -418,9 +418,9 @@
   "{gold} gold a block": "{gold} or le bloc",
   "Catch it yourself": "À pêcher toi-même",
   "From your {place}": "Vient de : {place}",
-  "Her trader is at your shore now": "Sa marchande est à ton rivage",
-  "Her trader is nearly here": "Sa marchande arrive bientôt",
-  "Her trader comes in about {n} minutes": {
+  "Their trader is at your shore now": "Sa marchande est à ton rivage",
+  "Their trader is nearly here": "Sa marchande arrive bientôt",
+  "Their trader comes in about {n} minutes": {
     "one": "Sa marchande arrive dans {n} minute environ",
     "other": "Sa marchande arrive dans {n} minutes environ"
   },
