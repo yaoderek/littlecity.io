@@ -614,7 +614,8 @@ const FIRST_LIT = 40;
 export interface LandfallFilm {
   readonly beach: Beach | null;
   hold(): void;
-  ashore(): void;
+  /** `from`: where the two stand already (left out: `comes`). */
+  ashore(from?: readonly Pt[]): void;
   done(): void;
   sky(dawn: number): void;
   /**
@@ -663,11 +664,10 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
         s.w.hide();
       }
     },
-    ashore() {
+    ashore(from = comes()) {
       const b = st.beach;
       if (!b || !st.shape || !st.held) return;
       st.held = false;
-      const from = comes();
       two().forEach((s, i) => {
         rest(s);
         // Up the sand from the hull's side, the one with a crate in her arms: hurrying (the storm is on them still),

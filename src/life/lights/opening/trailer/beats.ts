@@ -1,27 +1,28 @@
-// The opening film's one clock (Slice 07). Pure. Owner: Slice.
+// The opening film's one clock (Slice 07, 09). Pure. Owner: Slice.
 //
-//   0 to 14.8 s    the night: black water, one lantern; the great lamp's beam passes three times, and goes out (./night.ts)
-//   14.8 to 28.8   the storm, in cuts, until one wave stands over her and falls (./storm.ts)
-//   28.8 to 35.4   the paper white, and silence; the game's own morning washed in over it; the title; down to the town
+//   0 to 14.7 s    the night: black water, one lantern; the great lamp's beam passes three times, and goes out
+//   14.7 to 36.5    the storm, one unbroken way of the eye through twelve pictures (./way.ts), until one wave stands over her
+//   36.5 to 40.9    it falls and carries her: through the foam, up the sand, and back off it
+//   to 47.4        the game's own morning; the words; down to the town
 //
 // The morning is the game's own beach and Home's own hand-over, on its own clock (../beats.ts OPENING, fourteen seconds): `shore` says
-// where that clock stands. Under the night and the storm it waits at the moment the paper is taken off it.
+// where that clock stands. Under the night and the storm it waits at the moment the foam is taken off it.
 
-import { NIGHT } from './night';
-import { STORM_AT } from './storm';
 import { OPENING } from '../beats';
+import { AT } from './way';
 
 export const FILM = {
-  night: NIGHT.end,
-  white: STORM_AT.end,
-  /** The paper is washed away from… to… */
-  wash: [29.5, 31.3],
+  night: AT.wind,
+  /** The foam is over everything. */
+  white: AT.white,
+  /** It draws back from… to… */
+  wash: [38.1, 40.9],
   /** The eye comes down to the town from here. */
-  down: 32.7,
-  length: 35.4,
+  down: 44.7,
+  length: 47.4,
   noSkip: 1,
 } as const;
-/** The beach's clock while the paper is over it, and once the eye comes down. */
+/** The beach's clock while the foam is over it, and once the eye comes down. */
 const LIES = [10.02, 10.3] as const;
 
 export function shore(t: number): number {
@@ -29,11 +30,25 @@ export function shore(t: number): number {
   if (t < FILM.down) return LIES[0] + ((LIES[1] - LIES[0]) * (t - FILM.wash[0])) / (FILM.down - FILM.wash[0]);
   return Math.min(OPENING.length, LIES[1] + ((OPENING.length - LIES[1]) * (t - FILM.down)) / (FILM.length - FILM.down));
 }
-/** Reduced motion: the night from its second pass, no storm at all, the morning. Where the film stands `s` seconds in; `white`: the paper coming. */
-export const CALM = { from: 6.6, out: 13.6, paper: 1.2 } as const;
+
+/** The two leave her side for the fire: their line has gone. */
+export const LEAVE = 44.1;
+/** The title is written from… to…; all of it is gone by. */
+export const TITLE = { from: 41.7, to: 43.1, go: 45.3, gone: 46.1 } as const;
+
+/** The words: when each begins to be written, how long the hand takes, when it is washed away. */
+export const WORDS = [
+  { key: 'opening.light', from: 1.5, write: 1.5, gone: 6.9 },
+  { key: 'opening.from', from: 7.7, write: 1, gone: 11.4 },
+  { key: 'opening.out', from: 13.1, write: 0.5, gone: 15.2 },
+  { key: 'opening.ashore', from: 39.9, write: 0.9, gone: 43.4 },
+  { key: 'opening.again', from: 44, write: 0.6, gone: 45.75 },
+] as const;
+
+/** Reduced motion: the night, no storm and no rushing foam: it goes softly over (`paper` seconds) to the beach (from `on`); the words are the film. Where the film stands `s` seconds in; `white`: how far it has gone over. */
+export const CALM = { hold: AT.wind - 0.1, out: 16.4, paper: 1.6, on: 39.5 } as const;
 export function calmly(s: number): { t: number; white: number } {
-  const t = CALM.from + s;
-  if (t < CALM.out) return { t, white: 0 };
-  if (t < CALM.out + CALM.paper) return { t, white: (t - CALM.out) / CALM.paper };
-  return { t: FILM.white + (t - CALM.out - CALM.paper), white: 0 };
+  if (s < CALM.out) return { t: Math.min(s, CALM.hold), white: 0 };
+  if (s < CALM.out + CALM.paper) return { t: CALM.hold, white: (s - CALM.out) / CALM.paper };
+  return { t: CALM.on + (s - CALM.out - CALM.paper), white: 0 };
 }
