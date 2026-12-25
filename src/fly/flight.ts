@@ -1,7 +1,8 @@
 // Flying (fly mode, design section 7): a free eye moved Minecraft style. Pure.
 //
-// W and S move along the way the eye looks (up and down with it), A and D
-// sideways, Space and Shift straight up and down; speed eases in and out
+// W and S move level the way the eye faces (looking up or down does not
+// climb or dive: Space and Shift do that, so one can look round while flying
+// straight), A and D sideways, Space and Shift straight up and down; speed eases in and out
 // (no head bob, no gravity). The eye is a small box: it cannot pass through
 // anything the solid map says is in the way, and slides along what it meets
 // (each axis is moved and checked on its own, as Minecraft does). It keeps
@@ -79,10 +80,10 @@ export function clearAt(map: SolidMap, p: readonly [number, number, number]): bo
   return !(map.hidden(p[0], p[1], p[2]) || map.hidden(p[0] + r, p[1], p[2]) || map.hidden(p[0] - r, p[1], p[2]) || map.hidden(p[0], p[1], p[2] + r) || map.hidden(p[0], p[1], p[2] - r) || map.hidden(p[0], p[1] + r, p[2]) || map.hidden(p[0], p[1] - r, p[2]));
 }
 
-/** The unit vectors the eye moves along: forward (with the pitch), right (level). */
-export function axesOf(yaw: number, pitch: number): { forward: [number, number, number]; right: [number, number, number] } {
-  const y = (yaw * Math.PI) / 180, p = (pitch * Math.PI) / 180;
-  return { forward: [-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)], right: [Math.cos(y), 0, -Math.sin(y)] };
+/** The unit vectors the eye moves along: forward and right, both level (the pitch only turns the view). */
+export function axesOf(yaw: number): { forward: [number, number, number]; right: [number, number, number] } {
+  const y = (yaw * Math.PI) / 180;
+  return { forward: [-Math.sin(y), 0, -Math.cos(y)], right: [Math.cos(y), 0, -Math.sin(y)] };
 }
 
 /**
@@ -100,7 +101,7 @@ export function stepFlight(map: SolidMap, f: FlightState, input: FlightInput, dt
 }
 
 function tick(map: SolidMap, f: FlightState, input: FlightInput, dt: number): void {
-  const { forward, right } = axesOf(f.yaw, f.pitch);
+  const { forward, right } = axesOf(f.yaw);
   const want = [0, 1, 2].map((a) => forward[a]! * input.forward + right[a]! * input.strafe + (a === 1 ? input.rise : 0));
   const len = Math.hypot(want[0]!, want[1]!, want[2]!);
   const top = FLIGHT.speed * f.scale;
