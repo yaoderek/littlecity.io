@@ -82,21 +82,24 @@ export function fellTo(w: World, t: Terrain, cell: CellKey, down: Down = downIn(
 /**
  * What comes down after `from` went down: every block that stood on it, or hung from it, and what stood on those, in
  * the order they go. `down` must already say yes to `from`; `fell` marks each as it goes (`down` then says yes to it).
- * No more than `most` of them are gone round: the rest are given back, to be asked about next time.
+ * About `most` fall at a time: those still to be asked about are given back, for next time, with the same `asked` (what
+ * has fallen once does not fall again).
  */
-export function undermined(w: World, t: Terrain, from: Iterable<CellKey>, down: Down, fell: (c: CellKey, by: CellKey) => void, most = Infinity): CellKey[] {
+export function undermined(w: World, t: Terrain, from: Iterable<CellKey>, down: Down, fell: (c: CellKey, by: CellKey) => void, most = Infinity, asked = new Set<CellKey>()): CellKey[] {
   if (!footingCounts()) return [];
   const queue = [...from];
-  const asked = new Set<CellKey>(queue);
+  for (const c of queue) asked.add(c);
+  let n = 0;
   const ask = (c: CellKey, by: CellKey): void => {
     // (Rubble that lay on it falls on, once.)
     if (!w.blocks.has(c) || asked.has(c) || carried(w, t, c, down)) return;
     asked.add(c);
+    n++;
     fell(c, by);
     if (down(c)) queue.push(c);
   };
   for (let i = 0; i < queue.length; i++) {
-    if (i >= most) return queue.slice(i);
+    if (n >= most || i >= most * 12) return queue.slice(i);
     const c = queue[i]!;
     // Over it, across any gap a pillar stood in, up to the next thing that stands by itself.
     for (let up = above(c); up !== NO_CELL; up = above(up)) {

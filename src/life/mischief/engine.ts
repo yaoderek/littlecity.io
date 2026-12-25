@@ -246,17 +246,22 @@ export function createMischiefEngine(seed: number): MischiefEngine {
   /** Blocks gone down whose loads have not been asked about yet, and the buildings that came down with them. */
   let downs: CellKey[] = [];
   const fallen = new Set<StructureId>();
-  /** Downs whose loads are still to be asked about, MANY a step of the page. */
+  /** Downs whose loads are still to be asked about, about MANY falling a step of the page. */
   const later: { cells: CellKey[]; fly: boolean; out: (c: CellKey) => readonly [number, number] }[] = [];
+  /** What has fallen, or been asked about, since the queue was last empty: none of it falls twice. */
+  let asked = new Set<CellKey>();
   const MANY = 80;
   /**
    * (Fighting 39) What stood on the blocks that just went, or hung from them, comes down with them: another building, a
    * flag, a tree, a cannon. `out`: the way the blast blew (it goes over that way); `fly`: its pieces are seen to fall.
    */
-  const undermine = (fly: boolean, out: (c: CellKey) => readonly [number, number]): void => {
+  const undermine = (fly: boolean, out: (c: CellKey) => readonly [number, number], now = false): void => {
     if (downs.length === 0 || !world || !shape) return;
     const from = downs;
     downs = [];
+    // (Behind what waits already: each is asked about in its turn.)
+    if (later.length > 0 && !now) return void later.push({ cells: from, fly, out });
+    if (later.length === 0 && !now) asked = new Set();
     const w = world;
     const rest = undermined(w, shape.terrain, from, (c) => ruinStage(ruinOf(c)) === 3, (c, by) => {
       // (Fighting 38) Falls, or lies, as part of a great mass (lights/wonders/falling).
@@ -286,10 +291,10 @@ export function createMischiefEngine(seed: number): MischiefEngine {
         f.done = true;
         f.intensity = 0;
       }
-    }, MANY);
+    }, MANY, asked);
     downs = [];
     // (A wonder's whole wall gone at once: the rest in the frames to come, the same in the end whatever the order.)
-    if (rest.length) later.push({ cells: rest, fly, out });
+    if (rest.length) later.unshift({ cells: rest, fly, out });
   };
 
   /** Buildings with new pieces in the air, until `timeFalls` has said for how long. */
@@ -757,10 +762,15 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       return later.length > 0;
     },
     step(dt, env) {
-      const l = later.shift();
-      if (l) {
-        downs.push(...l.cells);
-        undermine(l.fly, l.out);
+      if (later.length > 0) {
+        for (let left = MANY * 4; left > 0 && later.length > 0; ) {
+          const l = later.shift()!, had = asked.size, waits = later.length;
+          left -= Math.min(l.cells.length, MANY);
+          downs.push(...l.cells);
+          undermine(l.fly, l.out, true);
+          left -= asked.size - had;
+          if (later.length > waits) break;
+        }
         timeFalls();
       }
       acc += dt;
