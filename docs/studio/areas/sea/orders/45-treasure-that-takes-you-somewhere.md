@@ -36,11 +36,12 @@ By night the open chest lights her crew. Nothing sees or fires on her meanwhile.
 Beside each, gold worth half a trip for her stage (`PAY.places.treasure`). Older saves keep what they found: the last thing goes on her biggest
 ship with a free slot (or her first boat), the rest into the store. An open map stays valid; a first map still lying near home is laid again once.
 
-**Far.** Along the drawn trail, steering counted. Seed 7, and seed 12 where it differs. (Map 1 is sailed in her first boat: 2.6 and 1.9 min.)
+**Far.** Along the drawn trail, steering counted. Seed 7, and seed 12 where it differs. (Map 1 is not in this measure: it was changed after,
+and is given as sailed in the game, seed 7, by her first boat.)
 
 | Map | Columns | By a cog | X in | Passes |
 |---|---|---|---|---|
-| colours | 646 / 492 | 3.1 / 2.3 min | between the cliffs by the Gull Arch | World Tree, Mossback, Green Stones |
+| colours | 534 | 156 s, first boat | between the cliffs by the Gull Arch | Mossback, Otter Reef, World Tree |
 | fireflies | 968 | 4.5 | the far north-west shore | World Tree, Cathedral, Sky Village |
 | stripes | 957 | 4.4 | the west, Stilt Shallows side | Sky Village, Star Fortress, Colossus |
 | parrot | 984 | 4.7 | the middle of the world | World Tree, Upside-Down, Greenhaven |
@@ -54,15 +55,17 @@ ship with a free slot (or her first boat), the rest into the store. An open map 
 
 After this was measured, places where a map lies were moved a few columns further off the shore.
 Getting to where a later map lies is a sail of its own, 100 to 780 columns from the last X. The first map drifts off the first town she met,
-never within 70 columns of home, and its trail goes round the wreckers' guns.
+never within 70 columns of home.
 
-**Played.** The first hunt whole from the helm with real keys, headless: bottle to X in 244 s, then dug and fitted. That trail was longer: it ran
-under the wreckers' guns and past its own X and back; both are changed, and it was not sailed whole again.
+The town lies between the wreckers' sloop and the Red Sails' longships, so where the short way runs under a gun the trail bends wide round it.
 
-**Scenes.** `treasure-found`, `treasure-route`, `treasure-x` (`&at=night` too), `treasure-guarded`, `treasure-moonpool`, `treasure-great`, `treasure-items` (a fight).
+**Played.** The first hunt whole from the helm with real keys, headless, seed 7: bottle to X in 156 s, not fired on, then dug, fitted and on.
+
+**Scenes.** `treasure-found`, `treasure-route`, `treasure-x` (`&at=night` too), `treasure-guarded`, `treasure-moonpool`, `treasure-great`, `treasure-items` (a fight), `treasure-galleon`.
 
 **Not done, or not seen.**
 - Seen working in a fight: parrot, fishbowl, gold ball. Not seen in play: the flag's friendship, fireflies' sight, ghost sails, figurehead, kite against a storm.
-- The dig with a ship from the yard (her own deck and crew) was not looked at, only with her first boat.
+- Seed 12's first trail was not measured or sailed after its last change; the test that her boat fits along every trail covers it.
+- An older note can speak against the trail in a rough sea ("Better turn back"): it came up once on the way to the first X.
 - Frame time was not measured.
 - Only the English was read on screen; the other eight languages are written, not seen in place.

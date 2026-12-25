@@ -238,7 +238,7 @@ export default defineRules<TreasureBag, Treasure>({
       },
       canDig(x, z) {
         const s = bag.up ? bag.spots[bag.up] : undefined;
-        return !!s && Math.min(Math.hypot(s.lie.x - x, s.lie.z - z), Math.hypot(s.x - x, s.z - z)) <= TREASURE.dig + ((atHelmOf(ctx)?.craft.kind ?? 'first') === 'first' ? 0 : TREASURE.long);
+        return !!s && Math.min(Math.hypot(s.lie.x - x, s.lie.z - z), Math.hypot(s.x - x, s.z - z)) <= TREASURE.dig + ((atHelmOf(ctx)?.craft?.kind ?? 'first') === 'first' ? 0 : TREASURE.long);
       },
       dig(x, z) {
         const m = mapOf(bag.up);
