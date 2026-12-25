@@ -63,6 +63,8 @@ import { giftRow } from './gifts';
 import lines from './dock.lines';
 import { goldText } from './words';
 import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
+import homewardRules from '@/life/lights/fighting/fleet/homeward.rules';
+import homeLines from './homeward.lines';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
 import { DYED } from '@/parts/actors/ships/empire/canvas';
 import { gearIcon, LOCK } from './gear-icons';
@@ -619,8 +621,10 @@ export function createDockUi(o: {
         o.say(t('Not enough gold'), ev.clientX, ev.clientY);
       },
     });
-    if (`${k}${goes}|g${gift.key}` === key) return;
-    key = `${k}${goes}|g${gift.key}`;
+    const now = `${k}${goes}|g${gift.key}|h${homeKey(ship)}`;
+    if (now === key) return;
+    key = now;
+    const back = homeButton(ship);
     const way = goes && typeof ship === 'number' ? routeRow(routesFrom(e, ship), ship, () => showTrade()) : null;
     card.dataset.ship = String(ship);
     const head = el('p', { class: 'lc-deal-head lc-dock-ship-head' }, [
@@ -628,7 +632,7 @@ export function createDockUi(o: {
       el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'dock-name' }, text: dockName(ship) }),
       el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) }),
     ]);
-    body.replaceChildren(head, ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks)), lampRow(st), ...gift.row, ...gearRows(s, st));
+    body.replaceChildren(head, ...(back ? [el('div', { class: 'lc-find-acts lc-dock-acts' }, [back])] : []), ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks)), lampRow(st), ...gift.row, ...gearRows(s, st));
   };
 
   // ── Shop ─────────────────────────────────────────────────────────────
@@ -769,13 +773,43 @@ export function createDockUi(o: {
   // ── Fleet ────────────────────────────────────────────────────────────
   /** (Sea 35) Where her fleet has each ship lie (moored, with her, lying at sea). */
   const liesOf = (ship: ShipRef): FleetShipView['lies'] | undefined => contentOf(o.empire(), fleetRules)?.ships().find((x) => x.ship === ship)?.lies;
+  const homeward = () => contentOf(o.empire(), homewardRules);
+  /** (Home 32) Where she stands with home, for a list's key: on her way, may be sent, or neither. */
+  const homeKey = (ship: ShipRef): string => (homeward()?.going(ship) ? 'g' : homeward()?.may(ship) ? 'm' : '');
+  /** (Home 32) "Send home", or "Stop here" on her way; null: she lies at home, or is in her hand. */
+  const homeButton = (ship: ShipRef): HTMLElement | null => {
+    const st = homeKey(ship);
+    if (!st) return null;
+    const b = el('button', { class: 'lc-text-btn', text: homeLines.line(st === 'g' ? 'homeward.stay' : 'homeward.send'), attrs: { type: 'button', 'data-act': st === 'g' ? 'stay' : 'send-home' } });
+    b.addEventListener('click', (ev) => {
+      const h = homeward();
+      if (h?.going(ship)) h.stay(ship);
+      else if (h?.send(ship) === 'fight') {
+        shake(b);
+        o.say(homeLines.line('homeward.fight'), ev.clientX, ev.clientY);
+        return;
+      }
+      key = '';
+      fill();
+    });
+    return b;
+  };
+  const allHome = (): HTMLElement => {
+    const b = el('button', { class: 'lc-text-btn', text: homeLines.line('homeward.all'), attrs: { type: 'button', 'data-act': 'all-home' } });
+    b.addEventListener('click', (ev) => {
+      if (homeward()?.sendAll().fight) o.say(homeLines.line('homeward.fight'), ev.clientX, ev.clientY);
+      key = '';
+      fill();
+    });
+    return el('div', { class: 'lc-find-acts lc-dock-all' }, [b]);
+  };
   const fleetRow = (s: DockShip): HTMLElement => {
     const l = levels(s.ship);
     const lies = liesOf(s.ship);
     const head = el('p', { class: 'lc-deal-head' }, [
       el('span', { class: 'lc-deal-pic', html: dockPicture(s.kind) }),
       el('span', { class: 'lc-ship-name', text: dockName(s.ship) }),
-      el('span', { class: 'lc-dock-where', attrs: { 'data-where': s.where }, text: whereWords(s.where, lies) }),
+      el('span', { class: 'lc-dock-where', attrs: { 'data-where': s.where }, text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : whereWords(s.where, lies) }),
     ]);
     const kind = el('p', { class: 'lc-dock-kind lc-dock-row-kind', text: dockKindWord(s.kind) });
     const ups = el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: lines.line(UP_WORD[w]) }), pips(l[w], w)])));
@@ -804,16 +838,18 @@ export function createDockUi(o: {
     const u = el('button', { class: 'lc-text-btn', text: lines.line('dock.upgrade'), attrs: { type: 'button', 'data-act': 'upgrade' } });
     u.addEventListener('click', () => showShip(s.ship));
     acts.append(u);
+    const back = homeButton(s.ship);
+    if (back) acts.append(back);
     return el('div', { class: 'lc-deal lc-dock-ship', attrs: { 'data-ship': String(s.ship) } }, [el('div', { class: 'lc-deal-words' }, [head, kind, ups, acts])]);
   };
   const fillFleet = (): void => {
     const list = shipsNow();
-    const k = `f|${list.map((s) => `${s.ship}:${s.kind}:${s.where}:${liesOf(s.ship) ?? ''}:${Object.values(levels(s.ship)).join('')}`).join(',')}`;
+    const k = `f|${list.map((s) => `${s.ship}:${s.kind}:${s.where}:${liesOf(s.ship) ?? ''}:${homeKey(s.ship)}:${Object.values(levels(s.ship)).join('')}`).join(',')}`;
     if (k === key) return;
     key = k;
     delete card.dataset.ship;
     if (!list.length) return void body.replaceChildren(el('p', { class: 'lc-lights-none', attrs: { 'data-ui': 'no-ships' }, text: lines.line('dock.none') }));
-    body.replaceChildren(el('p', { class: 'lc-deal-line lc-dock-rule', text: lines.line('dock.follow') }), ...list.map(fleetRow));
+    body.replaceChildren(el('p', { class: 'lc-deal-line lc-dock-rule', text: `${lines.line('dock.follow')} ${homeLines.line('homeward.rule')}` }), ...(list.filter((s) => homeKey(s.ship) === 'm').length > 1 ? [allHome()] : []), ...list.map(fleetRow));
   };
 
   const tabNow = (): DockTab | null => (open === null ? null : open === 'fleet' ? 'fleet' : open === 'shop' ? 'shop' : open === 'trade' ? 'trade' : 'ship');
