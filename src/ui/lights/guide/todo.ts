@@ -19,7 +19,6 @@ import { DOCK_FREE, shipBlocks, SHIPS } from '@/empire/lights/sea/tuning';
 import { townsAtSea } from '@/life/lights/towns/hail';
 import { stepText, townStep, townStepDone } from '@/life/lights/towns/town-step';
 import { todosOf } from '@/life/lights/todo';
-import { goldText } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
 import { REALM_ID, realmText, type RealmAct } from './realm-todo';
 import { LIGHT_ID, lightDone } from './next-light';

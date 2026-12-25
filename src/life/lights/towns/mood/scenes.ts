@@ -14,8 +14,8 @@ export interface Off {
   heading: number;
 }
 
-/** `off` columns off the first town's pier, out from it; `side`: her side to it, her guns bearing; else her bow. */
-export function offTown(st: Stage, off: number, side = false): Off | null {
+/** `off` columns off the first town's pier, out from it, her bow to it. */
+export function offTown(st: Stage, off: number): Off | null {
   const town = st.g.plan.towns?.[0];
   if (!town) return null;
   const atSea: number[] = [];
@@ -25,7 +25,7 @@ export function offTown(st: Stage, off: number, side = false): Off | null {
   for (const d of [off, off - 1.5, off + 1.5])
     for (const turn of [0, 15, -15, 30, -30, 45, -45, 60, -60, 90, -90]) {
       const a = out + (turn * Math.PI) / 180, x = bx + Math.cos(a) * d, z = bz + Math.sin(a) * d;
-      const heading = (headingOf(bx - x, bz - z) + (side ? 90 : 0)) % 360;
+      const heading = headingOf(bx - x, bz - z);
       if (hullFits(solid, x, z, heading)) return { x, z, heading };
     }
   return null;

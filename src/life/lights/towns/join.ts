@@ -37,8 +37,10 @@ export function askable(w: Pick<ActWorld, 'empire'>, id: string): boolean {
 /** Every friendly town in sight that may be asked to join: at her berth (its ring on the water by her pier, Sea 21). */
 export function joinTargets(w: ActWorld): ActTarget[] {
   const n = neighboursOf(w.empire);
+  // (Neighbours 10) Not in the breath after she said sorry there: a second press of E would pay for this too.
+  const just = new Set(n.deeds().filter((d) => d.what === 'sorry').map((d) => d.town));
   return (townsAtSea()?.towns ?? [])
-    .filter((tw) => n.hailed(tw.id) && !n.grudge(tw.id) && askable(w, tw.id) && seenAt(w, tw))
+    .filter((tw) => n.hailed(tw.id) && !n.grudge(tw.id) && !just.has(tw.id) && askable(w, tw.id) && seenAt(w, tw))
     .map((tw) => ({ id: tw.id, ...ringOf(tw), reach: TOWN_REACH }));
 }
 
