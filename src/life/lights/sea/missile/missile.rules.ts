@@ -11,7 +11,6 @@
 import { CELL_H } from '@/core/grid';
 import { atHelmOf, craftKey, enemy, foeById, foesOf, goneOf, hideShips, moveFoe, shipsSeen, strikeFoe, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
-import { NUKE_TIME, waveRadius } from '@/life/mischief/nuke-timing';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 
 export const MISSILE = {
@@ -23,6 +22,8 @@ export const MISSILE = {
   bite: 0.25,
   pushes: 30,
   shove: 5,
+  /** The nuke's wave as it is drawn (src/life/mischief/nuke-timing.ts): how far, in how long. */
+  wave: { far: 26, time: 0.85 },
   /** A town whose middle is this near the blast is hit by it (columns). */
   town: 21,
 } as const;
@@ -103,8 +104,8 @@ export default defineRules<MissileBag, Missile>({
     };
     /** When the wave is at `d` columns (seconds after the bang). */
     const reaches = (d: number): number => {
-      for (let t = 0; t < NUKE_TIME.waveTime; t += 0.05) if (waveRadius(t) >= d) return t;
-      return NUKE_TIME.waveTime + Math.max(0, d - NUKE_TIME.waveReach) * 0.03;
+      const { far, time } = MISSILE.wave;
+      return d >= far ? time + (d - far) * 0.03 : time * (1 - (1 - d / far) ** (1 / 2.4));
     };
     const api: Missile = {
       state() {

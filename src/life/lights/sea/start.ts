@@ -108,7 +108,7 @@ import jellies from './met/jellies/jellies.rules';
 import dolphins from './met/dolphins/dolphins.rules';
 import { carryHer, roughPace, type SeaAtHer } from './hostile/carry';
 import firstBoat from './firstboat.lines';
-import { actTag, setHow, shakeTag, tagWords } from '../tag/tag';
+import { actTag, setHow, tagWords } from '../tag/tag';
 import { hushed, mountPassing, passLine, setPassing } from '../tag/passing';
 import { viewShake } from '../fighting/blast/shake';
 import { inGreatFight } from '../fighting/wonder-fights/quiet.show';
@@ -2168,6 +2168,7 @@ export function startSea(host: SeaHost): Sea {
         fight: { ...fight.debug(), firing: fightFiring, her: fightHer ? screenBox(cornersOf(fightHer)) : null, foes: fightHeld.map((q) => ({ id: q.id, box: screenBox(cornersOf(q)) })) },
         reach: offers.map((o) => o.target.id),
         lit: show.lit,
+        flown: pilot.on,
         steps: steps.map((p) => ({ ...p })),
         finds: plan.finds.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })),
       };

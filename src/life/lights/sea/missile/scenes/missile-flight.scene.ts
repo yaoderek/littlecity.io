@@ -1,6 +1,6 @@
 // `?empire=new&ready=missile-flight` (Fighting 36): the missile just launched, the hands on it already.
 import { defineScene, type SceneHandle } from '@/app/ready/scene';
-import { submersibleOffIron } from './kit';
+import { submersibleOffIron } from './missile.scene';
 
 /** A click at the helm, as the player's, once the view has come down to her. */
 const fire = (lc: SceneHandle, tries = 60): void => {

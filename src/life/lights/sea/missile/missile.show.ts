@@ -155,7 +155,11 @@ export default defineSystem<State>({
           w.long = 1.6 + 2.6 * rand(i, k, 'long');
         }
         const m = fly(w.x, w.y, w.z, yaw, pitch, 0, 1, st.m), thin = 0.028, l = w.long * fast * fast;
-        for (let c = 0; c < 3; c++) (m[c] = m[c]! * thin), (m[4 + c] = m[4 + c]! * thin), (m[8 + c] = m[8 + c]! * l);
+        for (let c = 0; c < 3; c++) {
+          m[c] = m[c]! * thin;
+          m[4 + c] = m[4 + c]! * thin;
+          m[8 + c] = m[8 + c]! * l;
+        }
         w.h.setMatrix(m);
         w.h.setParams(0.5);
       });
