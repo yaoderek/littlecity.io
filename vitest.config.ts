@@ -1,4 +1,5 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
+import { Even } from './tests/helpers/even.ts';
 import viteConfig from './vite.config.ts';
 
 // Two projects, one runner:
@@ -16,13 +17,15 @@ import viteConfig from './vite.config.ts';
 const FULL = process.env.LC_FULL === '1';
 // The gate on GitHub (.github/workflows/gate.yml): its Mac has three slow cores, so two browsers at a time, and one more try.
 const CI = process.env.CI === 'true';
-// (Platform 34) The world sweeps, seed by seed: the gate runs the first ten seeds of each, the full run all of them.
-const FULL_ONLY = ['src/world/big/no-throw/!(001-010).test.ts', 'src/life/lights/sea/berth/seeds-!(01-10).test.ts'];
+// (Platform 34) The world sweeps, seed by seed: the gate runs the first ten seeds of each, the full run all of them. And two
+// long ones: every prepared scene opened, and what the look keeps against a look from nothing.
+const FULL_ONLY = ['src/app/ready/scenes.test.ts', 'src/empire/lights/shared/look.test.ts', 'src/world/big/no-throw/!(001-010).test.ts', 'src/life/lights/sea/berth/seeds-!(01-10).test.ts'];
 
 export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
+      sequence: { sequencer: Even },
       projects: [
         {
           extends: true,

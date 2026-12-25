@@ -12,7 +12,7 @@ import { sized } from '../../../tests/helpers/tier';
 afterAll(() => setMapSize(48));
 
 // (Platform 32) In the gate a few seeds, 7 and 12 among them; every seed in the full run.
-const seeds = sized([1, 2, 7, 12], Array.from({ length: 20 }, (_, i) => i + 1));
+const seeds = sized([7, 12], Array.from({ length: 20 }, (_, i) => i + 1));
 const made = new Map<number, EmpireWorld>();
 const worldOf = (seed: number): EmpireWorld => {
   if (!made.has(seed)) made.set(seed, generateEmpireWorld(seed));

@@ -1,6 +1,5 @@
-// One test over the prepared scenes (Platform 34): one small scene opened as the shell opens it and played a few frames
-// without throwing; every scene in the full run (LC_FULL=1). A scene has no test of its own: its play link is opened before
-// it is handed over.
+// Every prepared scene opened as the shell opens it and played a few frames without throwing: the full run (LC_FULL=1) only
+// (Platform 34). The gate opens none: a scene's play link is opened before it is handed over.
 import '@/life/lights/towns/grow';
 import { afterAll, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
@@ -8,18 +7,16 @@ import { setBuildGate } from '@/world/world';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { FOUND, readyBoot, SCENES } from '../lights-ready';
 import { runLights, skyNow } from '../lights';
-import { FULL, sized } from '../../../tests/helpers/tier';
 
 const NOW = 1_800_000_000_000;
 const ALL: readonly string[] = [...SCENES.filter((s) => !s.stub).map((s) => s.id), ...FOUND.map((s) => s.id)];
-const ids = FULL ? ALL : ['fresh'];
 
 afterAll(() => {
   setBuildGate(null);
   setMapSize(48);
 });
 
-test.each(ids)('%s opens and plays', (id) => {
+test.each(ALL)('%s opens and plays', (id) => {
   const boot = readyBoot(new URLSearchParams(`empire=new&ready=${id}&seed=7`), NOW, []);
   let clock = NOW + 300;
   const shape = resolveShape(boot.world, boot.terrain);
@@ -35,4 +32,4 @@ test.each(ids)('%s opens and plays', (id) => {
   }
   expect(run.empire.gold).toBeGreaterThanOrEqual(0);
   expect(run.empire.blocks).toBeGreaterThanOrEqual(0);
-}, sized(60_000, 120_000));
+}, 120_000);

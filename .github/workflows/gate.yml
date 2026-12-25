@@ -41,7 +41,7 @@ jobs:
       - run: npm run lint
 
   # The unit tests in six parts at once, each on its own machine (four cores each): the gate's time is the slowest part's,
-  # not the sum. Vitest's own sharding: every file in exactly one part.
+  # not the sum. Dealt out evenly by tests/helpers/even.ts: every file in exactly one part.
   unit:
     name: unit tests (part ${{ matrix.part }} of 6)
     runs-on: ubuntu-latest

@@ -2,6 +2,7 @@
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { resolveShape } from '@/resolve/index';
+import { JOIN } from '@/empire/lights/neighbours/tuning';
 import { setBuildGate } from '@/world/world';
 import { readyBoot } from '../lights-ready';
 import { runLights, type LightsBoot } from '../lights';
@@ -17,10 +18,10 @@ describe('an ally', () => {
   test('on the rules\' joined the town\'s light is the player\'s: its clearing is the player\'s land, kept so after a reload', () => {
     const boot: LightsBoot = readyBoot(new URLSearchParams('empire=new&ready=trader'), NOW, []);
     const town = boot.plan.towns[0]!;
-    // WRITTEN (as the rules would have it once she is friendly, her price in hand: Neighbours 02): standing 80, 800 gold.
+    // WRITTEN (as the rules would have it once she is friendly, her price in hand: Neighbours 02): standing 80.
     const snap = boot.state.empire as { played: number; gold: number; towns: Record<string, { met: boolean; standing: number; friendlySince?: number }> };
     snap.towns[town.id] = { ...(snap.towns[town.id] ?? { met: true, standing: 80 }), standing: 80, friendlySince: 0 };
-    snap.gold = Math.max(snap.gold, 800);
+    snap.gold = Math.max(snap.gold, JOIN.prices[0]);
     snap.played = Math.max(snap.played, 700);
     // Seen (so its light is in the field), as the trader's call has it.
     boot.seen[Math.round(town.x) + Math.round(town.z) * boot.plan.size] = 1;

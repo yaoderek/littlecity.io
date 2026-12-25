@@ -5,7 +5,7 @@
 //   the parts    the town's gold, an ordinary trip, what a stage costs: each read from the rules' tables, beside the model's
 //   the whole    those parts played together, a minute at a time, as the model plays (sailing 60% of the time, 35%, never;
 //                building works, or never): the times against the model's
-//   for real     the same hour and more played in a town on the real rules: works laid and grown, ships built at her yard,
+//   for real     (the full run, LC_FULL=1, only) the same hour and more played in a town on the real rules: works laid and grown, ships built at her yard,
 //                gold and Blocks by the clock
 //   no mint      nothing traded, sold or raced again makes gold out of nothing
 
@@ -25,6 +25,7 @@ import { shipBlocks, SHIPS } from '@/empire/lights/sea/tuning';
 import { UPGRADE_PRICE } from '@/empire/lights/sea/upgrades';
 import { buildTier } from '@/life/lights/ships/scenes/tiers';
 import { setBuildGate } from '@/world/world';
+import { FULL } from '../../../../tests/helpers/tier';
 import { routePay } from './realm';
 import { RATE, STALL_BREAD } from './tuning';
 import { blocksAt, makingPrice, paidAt, sellPrice, buyPrice, shareOf } from './works';
@@ -197,7 +198,7 @@ describe('for real', () => {
     setBuildGate(null);
     setMapSize(48);
   });
-  test('played on the real rules from her first sailing: a cog, a frigate and a cog, a galleon and a frigate in the model’s time', () => {
+  test.runIf(FULL)('played on the real rules from her first sailing: a cog, a frigate and a cog, a galleon and a frigate in the model’s time', () => {
     const st = new Stage(7);
     // (Every grant makes the empire again: each is told where the water lies, as the shell tells it at boot.)
     const fresh = st.fresh.bind(st), h = (x: number, z: number): number => st.g.terrain.height[columnIndex(x, z)] ?? 0;
