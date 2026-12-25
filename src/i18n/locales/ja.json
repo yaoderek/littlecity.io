@@ -309,8 +309,8 @@
   "Sail there": "そこへ行く",
   "Build up the fire for {gold} gold: its light reaches further": "{gold}ゴールドで火を大きくする：光がもっと遠くまで届きます",
   "Next": "次へ",
-  "A trader is at your shore. Tap her bubble to see her deals.": "商人が岸に来ています。ふきだしをタップして取引を見ましょう。",
-  "A trader will come to your shore. Keep the town earning until she does.": "やがて商人が岸にやって来ます。それまで町の稼ぎを保ちましょう。",
+  "A trader is here! Tap the bubble to see what’s for sale.": "商人が来たよ！ふきだしをタップして品物を見よう。",
+  "A trader is on the way. Save some gold for when she lands!": "商人がこちらに向かっている。着くまでに少しゴールドをためておこう！",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "霧の中から略奪者がやって来ます。岸辺に大砲を置きましょう。",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "あと{n}人の家がいります。空き家があると船が来ます。"
@@ -417,9 +417,9 @@
   "{gold} gold a block": "1ブロック{gold}ゴールド",
   "Catch it yourself": "自分で釣る",
   "From your {place}": "出どころ：{place}",
-  "Her trader is at your shore now": "この町の商人がいまあなたの岸に来ています",
-  "Her trader is nearly here": "この町の商人がもうすぐ着きます",
-  "Her trader comes in about {n} minutes": {
+  "Their trader is at your shore now": "この町の商人がいまあなたの岸に来ています",
+  "Their trader is nearly here": "この町の商人がもうすぐ着きます",
+  "Their trader comes in about {n} minutes": {
     "other": "この町の商人はあと{n}分ほどで来ます"
   },
   "{town} warns: raiders are coming.": "{town}から知らせ：海賊が来ます。",

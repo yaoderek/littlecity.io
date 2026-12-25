@@ -18,9 +18,9 @@ const CONTENT = [harbour, blocks, aLoad];
 
 describe('a change of stance, told once', () => {
   test('friend, warmer, cooler, wary; nothing when unchanged or first seen', () => {
-    expect(stanceLine('neutral', 'friendly', 'Haverstock')).toBe('Haverstock calls you friend');
-    expect(stanceLine('wary', 'neutral', 'Haverstock')).toBe('Haverstock trusts you more');
-    expect(stanceLine('friendly', 'neutral', 'Haverstock')).toBe('Haverstock is cooler toward you');
+    expect(stanceLine('neutral', 'friendly', 'Haverstock')).toBe('Haverstock is your friend now');
+    expect(stanceLine('wary', 'neutral', 'Haverstock')).toBe('Haverstock likes you better now');
+    expect(stanceLine('friendly', 'neutral', 'Haverstock')).toBe('Haverstock likes you a bit less');
     expect(stanceLine('neutral', 'wary', 'Haverstock')).toBe('Haverstock is wary of you');
     expect(stanceLine('neutral', 'neutral', 'Haverstock')).toBeNull();
     expect(stanceLine(null, 'friendly', 'Haverstock')).toBeNull();
@@ -30,9 +30,9 @@ describe('a change of stance, told once', () => {
     const w = new StanceWatch();
     const name = (id: string) => (id === 'hale' ? 'Hale' : 'Far');
     expect(w.step([{ id: 'hale', met: true, stance: 'neutral' }, { id: 'far', met: false, stance: 'wary' }], name)).toEqual([]);
-    expect(w.step([{ id: 'hale', met: true, stance: 'friendly' }, { id: 'far', met: false, stance: 'wary' }], name)).toEqual(['Hale calls you friend']);
+    expect(w.step([{ id: 'hale', met: true, stance: 'friendly' }, { id: 'far', met: false, stance: 'wary' }], name)).toEqual(['Hale is your friend now']);
     expect(w.step([{ id: 'hale', met: true, stance: 'friendly' }, { id: 'far', met: true, stance: 'wary' }], name)).toEqual([]);
-    expect(w.step([{ id: 'hale', met: true, stance: 'friendly' }, { id: 'far', met: true, stance: 'neutral' }], name)).toEqual(['Far trusts you more']);
+    expect(w.step([{ id: 'hale', met: true, stance: 'friendly' }, { id: 'far', met: true, stance: 'neutral' }], name)).toEqual(['Far likes you better now']);
   });
 
   test('her pier life by stance (the harbour\'s, and with no kind installed): wary seldom with no crew; neutral calls with crew; friendly adds her fishers', () => {

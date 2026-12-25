@@ -315,8 +315,8 @@
   "Sail there": "Hinsegeln",
   "Build up the fire for {gold} gold: its light reaches further": "Mach das Feuer für {gold} Gold größer: Sein Licht reicht weiter",
   "Next": "Weiter",
-  "A trader is at your shore. Tap her bubble to see her deals.": "Eine Händlerin liegt an deinem Ufer. Tippe auf ihre Blase und sieh ihre Angebote.",
-  "A trader will come to your shore. Keep the town earning until she does.": "Eine Händlerin wird an dein Ufer kommen. Lass die Stadt bis dahin verdienen.",
+  "A trader is here! Tap the bubble to see what’s for sale.": "Eine Händlerin ist da! Tippe auf die Blase und sieh, was es gibt.",
+  "A trader is on the way. Save some gold for when she lands!": "Eine Händlerin ist unterwegs. Spar etwas Gold, bis sie da ist!",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Aus dem Nebel werden Plünderer kommen. Stell eine Kanone ans Ufer.",
   "{n} more people to house. Boats come to empty homes.": {
     "one": "Noch {n} Person unterzubringen. Boote kommen zu leeren Häusern.",
@@ -427,9 +427,9 @@
   "{gold} gold a block": "{gold} Gold pro Block",
   "Catch it yourself": "Selbst fangen",
   "From your {place}": "Kommt aus: {place}",
-  "Her trader is at your shore now": "Ihre Händlerin liegt gerade an deiner Küste",
-  "Her trader is nearly here": "Ihre Händlerin ist fast da",
-  "Her trader comes in about {n} minutes": {
+  "Their trader is at your shore now": "Ihre Händlerin liegt gerade an deiner Küste",
+  "Their trader is nearly here": "Ihre Händlerin ist fast da",
+  "Their trader comes in about {n} minutes": {
     "one": "Ihre Händlerin kommt in etwa {n} Minute",
     "other": "Ihre Händlerin kommt in etwa {n} Minuten"
   },
