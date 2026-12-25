@@ -15,6 +15,7 @@
 
 import { defineRules } from '@/empire/lights/shared/content';
 import { key } from '@/core/grid';
+import { givePowerOf } from '../../fighting/powers/powers';
 import { layLead, laySpot, type LayWorld } from './lay';
 import { GREAT, isCloth, KEEPSAKES, mapOf, MAPS, QUARTERS, type Cloth, type Keepsake, type MapDef, type P } from './maps';
 
@@ -198,6 +199,7 @@ export default defineRules<TreasureBag, Treasure>({
         const m = mapOf(bag.up);
         if (!m || !api.canDig(x, z)) return null;
         bag.dug.push(m.id);
+        givePowerOf(ctx, 'bomb'); // (Fighting 37) and a bomb lay with it
         bag.up = null;
         bag.leg = 0;
         // A cloth just won is the one she sets.

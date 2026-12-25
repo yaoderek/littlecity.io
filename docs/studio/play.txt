@@ -46,6 +46,8 @@ crab | The giant crab | A strange meeting at sea.
 item-living-heart | NEW: the Living Heart | The World Tree's item. Sail through it and press E: it changes your ship.
 item-drowned-bell | NEW: the Drowned Bell | The Drowned Cathedral's item.
 # Raids on your town
+first-raid-tools | NEW: the first raid teaches lightning, the bomb and the Big One | You're given one of each. The hand shows you where to strike.
+bolt-on-ship | NEW: lightning on a raider ship | Tools, Lightning, then click a ship.
 raid-steals | NEW: raiders come for your gold | They land, take a quarter of it and run.
 raid-chase | NEW: chase the ship with your gold | Sink it and every coin comes back.
 raid | The first raid | Raiders land for the first time.
