@@ -21,7 +21,7 @@ export interface PostViewHost {
   linkBox?(text: string, link: string): void;
   /** Back to the feed, where the player was. */
   back(): void;
-  /** Closes the forum. */
+  /** Closes the whole forum (a visit begins). */
   close(): void;
   /** Opens another post (the one this was built on). */
   openPost(id: string): void;
@@ -119,7 +119,8 @@ export function createPostView(host: PostViewHost, id: string): PostView {
     el('span', { class: 'lc-btn-icon', html: glyph('back') }),
   ]);
   backButton.addEventListener('click', () => host.back());
-  const close = iconButton('close', t('Close'), { class: 'lc-round', attrs: { 'data-forum': 'close' }, on: { click: () => host.close() } });
+  // Closes this town only: Global Village stays open under it.
+  const close = iconButton('close', t('Close'), { class: 'lc-round', attrs: { 'data-forum': 'close' }, on: { click: () => host.back() } });
   const root = el('div', { class: 'lc-pop lc-forum-post', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('A town in Global Village'), 'data-forum': 'post', 'data-post': id } }, [
     el('div', { class: 'lc-forum-post-head' }, [backButton, close]),
     body,

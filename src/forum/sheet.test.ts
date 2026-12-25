@@ -161,6 +161,19 @@ describe('the feed', () => {
     expect(f.forum.isOpen).toBe(false);
     expect(f.forum.back()).toBe(false);
   });
+
+  test('the X on a post closes only the post; the X on the feed closes the forum', async () => {
+    const f = open(fakeApi());
+    f.forum.open();
+    await settle();
+    f.forum.openPost('a');
+    await settle();
+    f.root.querySelector('[data-forum="post"]')!.querySelector('[data-forum="close"]')!.click();
+    expect(f.root.querySelector('[data-forum="post"]')).toBeNull();
+    expect(f.forum.isOpen).toBe(true);
+    f.root.querySelector('[data-forum="close"]')!.click();
+    expect(f.forum.isOpen).toBe(false);
+  });
 });
 
 describe('a post', () => {
