@@ -8,7 +8,7 @@ Derek, 2026-12-24: treasure maps "should always orient to have your boat face ri
 Rules: `docs/studio/WAVE-2026-12-22.md`, nine languages, phone. The B key and M key are Home 31's work, on `lights/main` already. Scenes for each step; judge it by playing one hunt whole from the helm.
 
 ## Result
-Built on `yaoderek/sea-treasure-maps` (2026-12-24), not merged.
+Built on `yaoderek/sea-treasure-maps` (2026-12-24); `fix/next-check` (ed792f0ff) is merged into it, the branch itself is not merged anywhere.
 
 **How it reads.** A new map unrolls large, stays 3.6 s, and slides to a torn piece over the small chart (under the ship button on a phone).
 There her bow is always up and the land, trail and X turn under her; the letters stay upright. N folds it away and back, a click makes it
@@ -16,7 +16,7 @@ large. M is the main map: the trail and X are on it in ink, with a button in its
 
 **The dig.** E at the X: she stops, the view goes in one move to her and the X, her crew heave on ropes, the chest bursts open and the thing
 is held up with its name and one line. "Fit it" (E, or a tap) puts it on her and her sail drops open. The view flies back and she sails on.
-By night the open chest lights her crew. Nothing sees or fires on her meanwhile. The old whale at the end has the same move, from further off.
+By night the open chest lights her crew. Nothing sees or fires on her meanwhile. The old whale at the end has the same move, from further off, with one closer look as it comes up.
 
 **What they do.** All in Fighting 33's slot and store, one item a ship; her first boat has the slot too.
 
@@ -60,6 +60,7 @@ never within 70 columns of home.
 The town lies between the wreckers' sloop and the Red Sails' longships, so where the short way runs under a gun the trail bends wide round it.
 
 **Played.** The first hunt whole from the helm with real keys, headless, seed 7: bottle to X in 156 s, not fired on, then dug, fitted and on.
+Sailed again after the merge: 157 s, not fired on, the flag fitted. The later maps were measured, not sailed whole.
 
 **Scenes.** `treasure-found`, `treasure-route`, `treasure-x` (`&at=night` too), `treasure-guarded`, `treasure-moonpool`, `treasure-great`, `treasure-items` (a fight), `treasure-galleon`.
 
@@ -67,5 +68,7 @@ The town lies between the wreckers' sloop and the Red Sails' longships, so where
 - Seen working in a fight: parrot, fishbowl, gold ball. Not seen in play: the flag's friendship, fireflies' sight, ghost sails, figurehead, kite against a storm.
 - Seed 12's first trail was not measured or sailed after its last change; the test only shows that her boat fits along the trail without that bend.
 - An older note can speak against the trail in a rough sea ("Better turn back"): it came up once on the way to the first X.
+- Striped sails were seen fitted and drawn; the speed was not timed.
+- The other eight languages were not looked at on screen.
 - Frame time was not measured.
 - Only the English was read on screen; the other eight languages are written, not seen in place.
