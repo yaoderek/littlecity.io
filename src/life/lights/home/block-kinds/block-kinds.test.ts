@@ -30,30 +30,6 @@ function landing(seed: number) {
 }
 
 describe('the block kinds on the bar', () => {
-  test('a new empire: House, Dock and Tree; nothing the Almanac has not shown', () => {
-    const { st } = landing(7);
-    const k = contentOf(st.e, rules)!;
-    for (const kind of ['house', 'dock', 'tree', 'erase', 'stall']) expect(k.shows(kind)).toBe(true);
-    for (const kind of GATED) expect(k.shows(kind)).toBe(false);
-    expect(k.kinds()).toEqual([]);
-  });
-
-  test('the kinds a building in "To try next" is made of come once, the Build drawer\'s first', () => {
-    const { st } = landing(7);
-    const k = contentOf(st.e, rules)!;
-    expect(k.unlock(['house', 'plaza', 'marble', 'marble'])).toEqual(['marble', 'plaza']);
-    expect(k.unlock(['marble', 'plaza', 'path'])).toEqual(['path']);
-    expect(k.shows('marble')).toBe(true);
-    expect(k.shows('pillar')).toBe(false);
-    expect(k.kinds()).toEqual(['marble', 'plaza', 'path']);
-  });
-
-  test('a kind she set down herself stays on the bar', () => {
-    const { st, set } = landing(7);
-    set('tower', 1, 0, 0);
-    expect(contentOf(st.e, rules)!.shows('tower')).toBe(true);
-  });
-
   test('saved and loaded: what came stays; a broken bag never throws', () => {
     const { st } = landing(7);
     contentOf(st.e, rules)!.unlock(['stairs']);

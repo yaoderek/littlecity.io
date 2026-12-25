@@ -176,6 +176,8 @@ export interface Step {
   /** The player has done it already, by any route: taught without being shown. */
   done?(f: Facts): boolean;
   text(f: Facts): string;
+  /** (Sea 46) A few words over the hand itself, in place of the note, while the thing is on the screen. */
+  hand?(f: Facts): string;
   /** Where to point, the first that is on the screen. */
   point?(f: Facts): readonly Target[];
   /** A thing of the interface the note is about (ringed, when nothing of the interface is pointed at). */

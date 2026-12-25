@@ -123,7 +123,7 @@ export const PAY = {
   saved: [70, 150, 400, 1000, 2200] as ByStage,
   /** A raider on a trade route; ships that came for her town. */
   routeRaider: { gold: 250, blocks: 4 },
-  attackers: { sloop: { gold: 120, blocks: 3 }, brig: { gold: 300, blocks: 3 }, great: { gold: 2000, blocks: 20 } },
+  attackers: { sloop: { gold: 120, blocks: 3 }, brig: { gold: 300, blocks: 3 }, great: { gold: 2000, blocks: 20 }, longship: { gold: 60, blocks: 2 } },
   /** A lookout tower's stores: one gun near home, two guns further out, the Grey Court's. */
   towers: { near: { gold: 200, blocks: 8 }, far: { gold: 900, blocks: 8 }, court: { gold: 1900, blocks: 8 } },
   /** Every third tower's pay chest: this many times the stores of the tower that fell, and its Blocks. */

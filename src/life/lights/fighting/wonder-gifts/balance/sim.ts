@@ -1,8 +1,9 @@
-// The wonders' gifts in the same fights as a galleon, the same price class (Fighting 31): each fighting by herself as a ship of her fleet
-// does; and the fist at the helm. Tests only (./alone.test.ts, ./beside.test.ts, ./fist.test.ts).
+// The wonders' gifts in the same fights as a galleon (Fighting 31, 33): a galleon with each item on her beside the same galleon without,
+// and the isle ship, each fighting by herself as a ship of her fleet does; and the fist at the helm. Tests only (./alone.test.ts, ./beside.test.ts, ./fist.test.ts).
 // GIFT_TABLE=<file> writes the table there, GIFT_SEEDS fights a cell.
 import { appendFileSync } from 'node:fs';
 import { foesOf, tellHer } from '@/empire/lights/fighting/foes';
+import { isItem, type ItemId } from '@/empire/lights/sea/items';
 import { CRAFT } from '@/empire/lights/sea/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
@@ -13,8 +14,8 @@ import longship from '../../foes/longship/longship.rules';
 import warship from '../../foes/warship/warship.rules';
 import gifts from '../wonder-gifts.rules';
 
-export type Kind = 'galleon' | 'bellship' | 'isleship' | 'greenship';
-export const KINDS: readonly Kind[] = ['galleon', 'bellship', 'isleship', 'greenship'];
+export type Kind = 'galleon' | ItemId | 'isleship';
+export const KINDS: readonly Kind[] = ['galleon', 'living-heart', 'drowned-bell', 'isleship'];
 const DT = 0.25, LONG = 240;
 /** GIFT_TABLE: a file the table is written to (GIFT_SEEDS fights a cell). */
 const SHOW = process.env.GIFT_TABLE;
@@ -36,8 +37,9 @@ export interface Fight {
 }
 
 export function fight(kind: Kind, f: Fight, seed: number): Ended {
-  const all = [kind, ...(f.with ?? [])];
-  const w = fleetSea({ ships: all.map((k, i) => ({ id: i + 1, kind: k })), seed, more: [warship, longship, gifts] as never[], dt: DT, saved: { content: { gun: { fitted: false }, 'wonder-gifts': { given: ['cathedral', 'floating-isles', 'world-tree'] } } } });
+  const item = isItem(kind) ? kind : null, hull = item ? 'galleon' : kind;
+  const all = [hull, ...(f.with ?? [])];
+  const w = fleetSea({ ships: all.map((k, i) => ({ id: i + 1, kind: k })), seed, more: [warship, longship, gifts] as never[], dt: DT, saved: { content: { gun: { fitted: false }, 'wonder-gifts': { given: ['cathedral', 'floating-isles', 'world-tree'], on: item ? { [item]: 1 } : {} } } } });
   const m = contentOf(w.e, warship)!, l = contentOf(w.e, longship)!, ctx = w.ctx();
   w.f.moor(10.5, 100.5);
   all.forEach((_, i) => w.f.lay(i + 1, 60.5 - (i % 2) * 7, 100.5 + (i ? (i % 2 ? 5 : -7) : 0), 270));
@@ -54,7 +56,7 @@ export function fight(kind: Kind, f: Fight, seed: number): Ended {
     tellHer(ctx, her);
     w.run(DT);
   }
-  const h = contentOf(w.e, duel)!.hull({ kind, ship: 1 });
+  const h = contentOf(w.e, duel)!.hull({ kind: hull as 'galleon', ship: 1 });
   return { won: !foes().length, seconds: w.now(), left: w.f.ships().some((s) => s.ship === 1) ? 1 - h.hits / h.of : 0 };
 }
 

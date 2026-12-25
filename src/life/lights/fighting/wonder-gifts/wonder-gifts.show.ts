@@ -1,5 +1,6 @@
-// The wonders' gifts as they are seen (Fighting 31), from their rules (./wonder-gifts.rules.ts) and nothing else. Owner: Fighting.
-// What each does is drawn in its own folder (./cathedral, ./floating-isles, ./world-tree, ./colossus); how each is given, in ./giving.draw.ts.
+// The wonders' gifts as they are seen (Fighting 31, 33), from their rules (./wonder-gifts.rules.ts) and nothing else. Owner: Fighting.
+// What each does is drawn in its own folder (./cathedral, ./floating-isles, ./world-tree, ./colossus); how each is given, in
+// ./giving.draw.ts and ./adrift.draw.ts; an item's change going over a ship, in ./changing.draw.ts; the card it comes with, ./drop-card.ts.
 // With none of them in her fleet, and none being given, nothing is made and nothing is drawn.
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -8,13 +9,18 @@ import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { Cast } from '@/life/lights/sea/met/kit/cast';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
+import { isItem, type ItemId } from '@/empire/lights/sea/items';
+import { changingOf } from '@/life/lights/ships/fleet.system';
+import { AdriftDraw } from './adrift.draw';
 import { Bells } from './cathedral/bell.draw';
+import { ChangingDraw } from './changing.draw';
 import { Fist } from './colossus/fist.draw';
 import type { Kit } from './draw';
+import { DropCard, useDropKeys } from './drop-card';
 import { Isles } from './floating-isles/isle.draw';
 import lines from './gifts.lines';
 import { GivingDraw } from './giving.draw';
-import gifts from './wonder-gifts.rules';
+import gifts, { type WonderGifts } from './wonder-gifts.rules';
 import { Leaves } from './world-tree/leaf.draw';
 
 interface State {
@@ -25,7 +31,11 @@ interface State {
   fist: Fist;
   giving: GivingDraw;
   said: object | null;
-  ids: { bellship: number[]; isleship: number[]; greenship: number[] };
+  adrift: AdriftDraw;
+  changing: ChangingDraw;
+  card: DropCard;
+  isleships: number[];
+  all: number[];
   on: boolean;
 }
 const grid = (): number[] => new Array<number>(16).fill(0);
@@ -36,26 +46,33 @@ function caption(stage: LifeStage, text: string): void {
   else sayAtSea({ ui: 'wonder-gift', text, x: 0, y: 0, z: 0, life: 5 }, stage);
 }
 
+/** Taken out of the water: the card, and onto the ship she steers if she says so. */
+function offer(st: State, api: WonderGifts, item: ItemId, helm: number | null): void {
+  st.card.show(item, helm !== null && api.itemWhy(item, helm, true) === null ? () => void api.fit(item, helm, true) : null);
+}
+
 export default defineSystem<State>({
   id: 'lights.fighting.wonder-gifts',
   // (After the ships are posed: what is hung on them rides with them.)
   order: 48,
   create: (ctx) => ({
     k: { stage: ctx.stage, fx: new Fx(ctx.stage), cast: new Cast(ctx.stage), t: 0, dt: 0, m: grid(), m2: grid(), m3: grid() },
-    bells: new Bells(), isles: new Isles(), leaves: new Leaves(), fist: new Fist(), giving: new GivingDraw(), said: null, ids: { bellship: [], isleship: [], greenship: [] }, on: false,
+    bells: new Bells(), isles: new Isles(), leaves: new Leaves(), fist: new Fist(), giving: new GivingDraw(), adrift: new AdriftDraw(), changing: new ChangingDraw(), card: new DropCard(), said: null, isleships: [], all: [], on: false,
   }),
   update(st, dt, signals) {
     const stage = st.k.stage, empire = empireOf(stage) as Pick<Empire, 'ships' | 'foes'> | null, api = empire ? contentOf(empire as Empire, gifts) : null;
     st.k.fx.step(dt);
     if (!empire || !api) return;
-    const { ids } = st;
-    ids.bellship.length = ids.isleship.length = ids.greenship.length = 0;
-    let any = api.giving !== null || api.fist().on !== null;
-    for (const s of empire.ships()) if (s.state !== 'building' && Object.hasOwn(ids, s.kind)) {
-      ids[s.kind as keyof typeof ids].push(s.id);
-      any = true;
+    useDropKeys((e) => st.card.key(e));
+    const { isleships, all } = st, bell = api.on('drowned-bell'), heart = api.on('living-heart');
+    isleships.length = all.length = 0;
+    let any = api.giving !== null || api.adrift !== null || api.fist().on !== null || st.adrift.busy;
+    for (const s of empire.ships()) if (s.state !== 'building') {
+      all.push(s.id);
+      if (s.kind === 'isleship') isleships.push(s.id);
+      if (s.kind === 'isleship' || changingOf(stage, s.id)?.item) any = true;
     }
-    if (!any) {
+    if (!any && bell === null && heart === null) {
       if (st.on) {
         st.k.cast.clear();
         st.giving.release();
@@ -68,23 +85,34 @@ export default defineSystem<State>({
     const k = Object.assign(st.k, { api, t: signals.time.seconds, dt }) as Kit;
     k.cast.begin();
     const foes = api.tolls.length || api.bombs.length || api.punches.length ? empire.foes() : [];
-    st.bells.draw(k, ids.bellship, foes);
-    if (ids.isleship.length || api.bombs.length) st.isles.draw(k, ids.isleship, foes);
-    if (ids.greenship.length) st.leaves.draw(k, ids.greenship);
+    // (The bell hangs in its arch once the change has climbed to it.)
+    const turning = bell === null ? null : changingOf(stage, bell)?.now;
+    st.bells.draw(k, bell !== null && changingOf(stage, bell)?.item && (!turning || turning.u > 0.62) ? bell : null, foes);
+    if (isleships.length || api.bombs.length) st.isles.draw(k, isleships, foes);
+    if (heart !== null) st.leaves.draw(k, heart);
+    st.changing.draw(k, all);
     st.fist.draw(k, foes);
-    st.giving.draw(k, empire.ships().length + 1, api.giving ? seaOf(stage)?.voyage.craft.ship ?? null : null);
+    st.giving.draw(k, empire.ships().length + 1, api.giving ? (seaOf(stage)?.voyage.craft.ship ?? null) : null);
+    const helm = seaOf(stage)?.voyage.craft.ship ?? null;
+    st.adrift.draw(k, api.giving, api.adrift, helm);
     k.cast.end();
     if (api.giving && st.said !== api.giving) {
       st.said = api.giving;
       caption(stage, lines.line(`gift.won-${api.giving.wonder}` as 'gift.won-cathedral'));
     }
     const last = api.last;
-    if (last && st.said !== last && last.gift === 'fist' && last.on === null) {
+    if (st.card.open && !seaOf(stage)?.voyage.helm) st.card.close();
+    if (last && st.said !== last && isItem(last.gift)) {
+      st.said = last;
+      offer(st, api, last.gift, helm);
+    } else if (last && st.said !== last && last.gift === 'fist' && last.on === null) {
       st.said = last;
       caption(stage, lines.line('gift.fist-waits'));
     }
   },
   dispose(st) {
+    st.card.close();
+    useDropKeys(null);
     st.giving.release();
     st.bells.release();
     st.k.cast.release();

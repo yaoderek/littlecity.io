@@ -12,6 +12,7 @@ import { finishShip } from './empire/finish';
 import { livery } from './empire/livery';
 import { empireStyleOf } from './empire/style';
 import { drawShipHull, shipShape, wale } from './hull';
+import { itemLivery, wearItem } from './items';
 import { drawMast, lantern, line, prism, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
 import { onMast, rigOf, type ShipRig } from './rig';
@@ -65,10 +66,12 @@ export default definePart({
     const style = empireStyleOf(item.params, look);
     if (style) {
       // (Look 02) The Empire's ship style in its side's livery (./empire).
-      const rig = rigOf('pathfinder', look), liv = livery(style);
+      const rig = rigOf('pathfinder', look), liv = itemLivery(livery(style), item.params);
       drawPathfinder(b, rig, liv, true);
       finishShip(b, shipShape(rig.spec), liv, PATHFINDER_BANDS, { anchor: [0.88, 0.28], stern: [0.5, 2, 0.08] });
-    } else drawPathfinder(b, rigOf('pathfinder', look), shipPaint(look, 'cog'));
+      return { mesh: wearItem(b.build(), item.params, rig), animated: true };
+    }
+    drawPathfinder(b, rigOf('pathfinder', look), shipPaint(look, 'cog'));
     return { mesh: b.build(), animated: true };
   },
 });

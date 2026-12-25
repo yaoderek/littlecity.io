@@ -1,9 +1,14 @@
 # The whole game
-! start | A brand-new game from the start | NEW opening film (rough cut, no sound). Mend the boat and go straight to sea.
-opening-film | NEW: just the opening film | A rough cut. The lighthouse, the thing in the water, the storm.
+! start | A brand-new game from the start | NEW opening film, now with sound. Mend the boat and go straight to sea.
+opening-film | NEW: just the opening film | Click once first or the browser keeps it silent. The lighthouse, the thing in the water, the storm.
+first-launch | NEW: take the boat the second it's mended | The pointing hand is on it. Click any time, even mid-repair.
 set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
+# The missile
+missile | NEW: fly the missile at the Iron City | First rough version. Click fires, W up, S down, A and D turn, Shift boosts, click blows it up.
+missile-fleet | NEW: fly the missile at a fleet | Eight warships ahead.
 # Fights
+iron-high-guns | NEW: the Iron City's high guns can be hit | Move the mouse up and the crosshair climbs to them.
 incoming | NEW: enemy shots show where they land | Small red circles on the water. Dodge them.
 fight-from-town | NEW: a fight goes on without you | Leave the helm and your fleet keeps fighting.
 hard-fight | Your fleet against a Grey Court patrol | NEW: every gun reaches a quarter further.
@@ -34,13 +39,21 @@ star-fortress-guns | The Star Fortress's guns | A star-shaped fort.
 babel-guns | The Babel Spire's guns | The great spire that shoots.
 ghost-ship | The ghost ship | A strange meeting at sea.
 crab | The giant crab | A strange meeting at sea.
+# Boss items
+item-living-heart | NEW: the Living Heart | The World Tree's item. Sail through it and press E: it changes your ship.
+item-drowned-bell | NEW: the Drowned Bell | The Drowned Cathedral's item.
 # Raids on your town
-raid | The first raid | Raiders land for the first time. Stealing gold is being built.
+raid-steals | NEW: raiders come for your gold | They land, take a quarter of it and run.
+raid-chase | NEW: chase the ship with your gold | Sink it and every coin comes back.
+raid | The first raid | Raiders land for the first time.
 raid-big | A raid on a big town | The same on a town of 64.
-town-siege | Your town under siege | Being remade without the clouds.
+town-siege | Your town under siege | A long attack from the sea.
 town-night-raid | A night raid out of the fog | An attack in the dark.
 town-broken | After an attack | The town mending itself.
 # Films
+film-raid | NEW: raiders come to your town | One unbroken shot, no clouds.
+film-raid-night | NEW: raiders come at night | The same in the dark.
+film-raid-far | NEW: raiders come while you are far away | The view flies all the way home and back.
 film-colossus | Meeting the Colossus | No clouds: flies out and back.
 film-kraken | The first kraken beaten | No clouds: flies out and back.
 film-serpent | The first serpent beaten | Still the old cloud version.
@@ -94,5 +107,5 @@ harbour | A full harbour | Every kind of ship at its berth.
 boatyard | The Boatyard | Builds the ten small special boats.
 boats | All ten special boats | Side by side.
 lineup | Every ship you can own | Side by side.
-gift-fleet | The bosses' gift ships | These are becoming items that change your ship.
+items-fleet | NEW: ships changed by boss items | The first two, side by side.
 moor-in | Coming home to moor | Sailing into the dock.

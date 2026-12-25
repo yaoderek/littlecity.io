@@ -19,7 +19,7 @@ export interface FrameInput extends JobInput {
 }
 
 /** Keys a job takes (KeyboardEvent.code). */
-export const JOB_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'Enter', 'KeyQ', 'KeyT']);
+export const JOB_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'Enter', 'KeyQ', 'KeyT', 'ShiftLeft', 'ShiftRight']);
 
 export interface InputGather {
   key(code: string, down: boolean): void;
@@ -45,6 +45,7 @@ export function createInputGather(): InputGather {
   const thumbs = createThumbs();
   const look = newLook();
   let mouseDown = false;
+  let clicked = false;
   let mainFinger: number | null = null;
   let held = false;
   let wentDown = false;
@@ -70,6 +71,7 @@ export function createInputGather(): InputGather {
       update();
     },
     button(down) {
+      if (down && !mouseDown) clicked = true;
       mouseDown = down;
       touch = false;
       update();
@@ -128,8 +130,10 @@ export function createInputGather(): InputGather {
         act: tapped.has('KeyE') || tapped.has('Enter'),
         look: tapped.has('KeyQ'),
         target: tapped.has('KeyT'),
+        boost: keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('Space'),
+        button: clicked,
       };
-      wentDown = cameUp = false;
+      wentDown = cameUp = clicked = false;
       tapped.clear();
       look.dx = look.dy = 0;
       return out;

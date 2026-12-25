@@ -21,6 +21,7 @@ import { finishShip, ports } from './empire/finish';
 import { livery, type Livery } from './empire/livery';
 import { EMPIRE_STYLE, empireStyleOf } from './empire/style';
 import { drawShipHull, shipShape, sidePanel, wale } from './hull';
+import { itemLivery, wearItem } from './items';
 import { drawMast, line, lantern, prism, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
 import { drawHarpooner, HARPOONER_BANDS } from './harpooner';
@@ -155,12 +156,13 @@ export default definePart({
     }
     else if (style) {
       // (Look 02) The Empire's ship style in its side's livery (./empire): her cabin windows, anchors and figurehead.
-      const rig = rigOf('frigate', look), liv = livery(style);
+      const rig = rigOf('frigate', look), liv = itemLivery(livery(style), item.params);
       const o: { grey?: 'frigate' | 'line'; red?: boolean; lost: number } = grey ? { grey, lost } : isRedLook(look) ? { red: true, lost } : { lost };
       drawFrigate(b, rig, liv, { ...o, empire: liv });
       const hull = shipShape(rig.spec), rail0 = rig.spec.rail(0);
       const zs = hull.z(1, 0.5);
       finishShip(b, hull, liv, frigateBands(o), { anchor: [0.86, grey === 'line' ? 0.46 : 0.38], stern: [rail0 - 0.2, grey === 'line' ? 5 : 4, 0.09], figure: [0, 0.56, zs + 0.5] });
+      return { mesh: wearItem(b.build(), item.params, rig), animated: true };
     } else drawFrigate(b, rigOf('frigate', look), shipPaint(look, 'galleon'), grey ? { grey, lost } : isRedLook(look) ? { red: true, lost } : {});
     return { mesh: b.build(), animated: true };
   },

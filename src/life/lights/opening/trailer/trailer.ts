@@ -3,16 +3,21 @@
 // Three acts on one clock (./beats.ts): the night (./night.ts), the storm (./storm.ts), drawn by the ink stage (../../films/ink) on a
 // canvas of its own over the page; and the morning, which is the game's own beach, uncovered as the paper is washed away.
 
+import { arm } from '../../films/ink/arm';
 import { hue, type V3 } from '../../films/ink/maths';
 import type { Packed } from '../../films/ink/pack';
 import { InkStage, type Thing } from '../../films/ink/stage';
 import { STORM } from './looks';
 import { NIGHT, Night } from './night';
-import { arm, boatOf, pair, seats, type Boat } from './props';
+import { boatOf, pair, seats, type Boat } from './props';
 import type { SetOut } from './sets.worker';
-import { Storm } from './storm';
+import { Storm, STORM_AT } from './storm';
 
 const WHITE = hue('#fffdf6');
+/** What its first shot is drawn with. */
+const FIRST = ['page', 'sea', 'sky', 'thing', 'stroke', 'puff'] as const;
+/** Seconds of the film, one in each of its shots. */
+const SHOTS = [4.3, 8, 11.9, ...[0.05, 0.9, 2, 3.1, 4.1, 5.4, 7, 7.7, 8.3, 8.7, 9.2, 11.2].map((s) => STORM_AT.from + s)];
 
 export interface Props {
   boat: { hull: Thing; mast: Thing; sail: Thing; lamp: Thing; at: Boat };
@@ -28,6 +33,7 @@ export class Trailer {
   readonly night: Night;
   readonly props: Props;
   private worker: Worker | null;
+  private broken = false;
 
   constructor(parent: HTMLElement, seed: number) {
     this.ink = new InkStage(parent);
@@ -41,12 +47,30 @@ export class Trailer {
       this.worker?.terminate();
       this.worker = null;
     });
+    this.worker.addEventListener('error', () => (this.broken = true));
     this.worker.postMessage('great');
   }
 
-  /** What the film shows can be drawn (`false`: not yet; the lighthouse is still being built, or the programs). */
-  ready(): boolean {
-    return this.ink.ready() && this.night.has;
+  /** It can begin: what draws black water and one lantern is built. The rest is made behind them (`behind`). */
+  first(): boolean {
+    return this.ink.ready(FIRST);
+  }
+  /** All of it can be drawn: the clock does not go past the lamp's lighting before. */
+  whole(): boolean {
+    return this.ink.ready() && this.night.has && this.shots === SHOTS.length;
+  }
+  /**
+   * Asked each frame until it is whole. Each shot is drawn once before it is seen, one in three frames, and drawn over at once by the
+   * dark: the card makes what it draws a shot with the first time it is asked (a quarter of a second at the great wave).
+   */
+  behind(): void {
+    if (this.shots < SHOTS.length && this.ink.ready() && this.night.has && this.turn++ % 3 === 0) this.draw(SHOTS[this.shots++]!);
+  }
+  private shots = 0;
+  private turn = 0;
+  /** It cannot go on: the card has let go of it, or the lighthouse will not come. */
+  lost(): boolean {
+    return this.broken || this.ink.gl.isContextLost();
   }
 
   /** `white` 0 to 1: the paper coming over it (a tap: the rest is left for the morning). */

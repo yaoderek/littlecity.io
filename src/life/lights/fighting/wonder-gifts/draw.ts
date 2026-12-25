@@ -21,7 +21,7 @@ export type P3 = [number, number, number];
 export type Hull = NonNullable<ReturnType<typeof drawnHull>>;
 export type { InstanceHandle };
 
-/** Her ship's hull as drawn, by her craft's key (`bellship-7`) or id; null: not drawn now. */
+/** Her ship's hull as drawn, by her craft's key (`galleon-7`) or id; null: not drawn now. */
 export const hullBy = (k: Kit, ship: string | number): Hull | null => drawnHull(k.stage, typeof ship === 'number' ? ship : Number(ship.slice(ship.lastIndexOf('-') + 1)));
 
 /** A point of a frame, in the world. */
