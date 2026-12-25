@@ -7,6 +7,7 @@
 // (STALL_BREAD) once a Wheat field, a Windmill and a bakery stand.
 
 import { fishAboard } from '../neighbours/owed';
+import { tellsOf } from './tells';
 import { type CellKey, keyX, keyZ } from '@/core/grid';
 import { HARBOUR_KINDS, isHarbour } from '@/core/whole';
 import { COLLECTION } from '@/guide/collection';
@@ -569,6 +570,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     get shownRate() {
       return home.shownRate();
     },
+    tells: (cell, id, cells) => tellsOf(ctx, cell, id, cells),
     get blocksAMinute() {
       let n = 0;
       for (const p of ctx.list) if (isWork(p.kind) && p.work) n += p.work.blocks;

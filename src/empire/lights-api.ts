@@ -91,6 +91,16 @@ export interface Producer {
   work?: { blocks: number; level: 1 | 2 | 3; good: boolean; next: { gold: number; blocks: number; makes: number } | null; of?: string };
 }
 
+/** (Home 31) What a building of hers is and does: one of `gold` (a second), `blocks` (a minute), `people`, `defends`. */
+export interface Tells {
+  kind: ProducerKind | 'house' | 'cannon' | 'tower' | 'keep' | 'wall';
+  cells: readonly CellKey[];
+  gold: number;
+  blocks: number;
+  people: number;
+  defends: boolean;
+}
+
 /** (Home 18) The market post: whether it stands, what it costs, where the arrow points (−1 she sold many … 1 she bought many). */
 export interface MarketState {
   stands: boolean;
@@ -530,6 +540,8 @@ export interface Empire {
   /** What has become of each find so far: seen, salvaged, relit, mended (by id). */
   finds(): { seen: readonly string[]; salvaged: readonly string[]; relit: readonly string[]; mended: readonly string[] };
   producers(): readonly Producer[];
+  /** (Home 31) What the building of hers at `cell` is and does; `id`, `cells`: the structure it is of. Null: none of hers. */
+  tells?(cell: CellKey, id: number | null, cells: readonly CellKey[]): Tells | null;
   ripe(): readonly Ripe[];
   /** Three almanac buildings that could be made now with what the player holds, not yet made; cheapest first. */
   /** (Slice 04d) `isNew`: a kind not on her bar yet (the tries bring new kinds one at a time). */

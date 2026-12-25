@@ -75,6 +75,7 @@ import { createGreatUi, type GreatUi } from './works/great-ui';
 import { createAttackAlert, type AttackAlert } from './works/attack-alert';
 import { automendRow, createMendingUi, type MendingUi } from './works/mending-ui';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
+import { createTellsUi, type TellsUi } from './works/tells-ui';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
 import { createUnlockNotes, type UnlockNotes } from '../unlock';
@@ -87,7 +88,7 @@ import { rightTapAt } from './dock';
 import { blockIcon } from './block-icon';
 import { COIN } from './count';
 import { discoveryName } from './names';
-import { canvasBox, shows } from '@/life/lights/boxes';
+import { canvasBox, holds, shows } from '@/life/lights/boxes';
 
 /** A met survivor town answers a click within this many columns of its middle (its clearing is 12). */
 const TOWN_TAP = 8;
@@ -662,6 +663,9 @@ export function createLightsUi(o: {
       })
     : null;
   // (Home 18) The great works: what stands on her harbour's water, its card (./works/great-ui.ts).
+  // (Home 31) The pointer at rest on a building of hers: its name and what it makes.
+  const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
+  const noOtherTag = (): boolean => document.querySelector('.lc-yard-tag:not([hidden]):not(.lc-tells), .lc-ship-glow-on') === null;
   const great: GreatUi | null = view
     ? createGreatUi({
         empire,
@@ -854,6 +858,7 @@ export function createLightsUi(o: {
       market?.at(x, y);
       great?.at(x, y);
       charter?.at(x, y);
+      tells?.at(x, y);
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
       // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
@@ -928,6 +933,7 @@ export function createLightsUi(o: {
       if (mend) r.append(mend.el);
       if (works) r.append(works.el);
       if (market) r.append(market.el);
+      if (tells) r.prepend(tells.el);
       if (great) r.append(great.el);
       if (charter) r.append(charter.el);
       if (alert) r.append(alert.el);
@@ -1004,9 +1010,11 @@ export function createLightsUi(o: {
         hush = pointer;
         return true;
       }
+      const r = ray as ViewRay;
+      // (Home 31) A finger has no hover: its tap on a building of hers says what it is and makes.
+      if (holds('(pointer: coarse)') && !pieceHeld()) tells?.tap(r);
       // Stage 3: a tap on a met survivor town opens its card (their town is never built on).
       if (!towns) return false;
-      const r = ray as ViewRay;
       const dy = r.dir[1];
       if (!(dy < -1e-3)) return false;
       const k = (CELL_H - r.origin[1]) / dy;
@@ -1106,6 +1114,7 @@ export function createLightsUi(o: {
       if (view) greatInHand(view.stage, tray && !tray.state.idle && !map ? tray.state.item : null);
       great?.frame({ map, free: !pieceHeld() });
       charter?.frame({ map, free: !pieceHeld() });
+      tells?.frame({ free: !map && !pieceHeld() && !reading && !almanac.isOpen && !gold.isOpen && !view?.getEyeCamera?.(), clear: noOtherTag });
       attack?.frame();
       mending?.frame({ map });
       alert?.frame({ hidden: attack?.at() != null });
@@ -1202,6 +1211,7 @@ export function createLightsUi(o: {
       market?.dispose();
       great?.dispose();
       charter?.dispose();
+      tells?.dispose();
       fire?.dispose();
       pencil?.dispose();
       felling?.dispose();

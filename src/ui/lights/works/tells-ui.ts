@@ -1,0 +1,120 @@
+// (Home 31) The pointer resting on a building of hers in the town: a small label over it with its name and what it makes
+// ("Shop · 0.24 gold a second", "Homes: 4 people", "Tower · Defends"). Owner: UI.
+//
+// After a short rest of the pointer, gone at once as it leaves the building; on a phone, a tap. Never while a piece is in
+// hand, a card is open or the map is up, nor over what has its own tag (a block works, the market, the shipyard, her
+// ships). The label is the shipyard's (`.lc-yard-tag`), and lets every click through. What it says is the rules'
+// (`Empire.tells`), asked once a rest; each frame it only keeps its place over the building.
+
+import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import type { World } from '@/core/world';
+import type { Empire, Tells } from '@/empire/lights-api';
+import type { ShapePlan } from '@/resolve/plan';
+import type { Vec3 } from '@/core/mat4';
+import { el } from '../../dom';
+import { pickCell } from '../../pick';
+import { kindName } from '../words';
+import lines from './tells.lines';
+import { makesText, trim } from './works-ui';
+
+/** The pointer still this long, a moment (ms); it may tremble this much (px); a tap's label stays up this long (ms). */
+const REST = 380, STILL = 4, TAPPED = 3200;
+/** The roof above a building's highest cell (world units). */
+const ROOF = 0.75;
+
+export interface TellsUi {
+  readonly el: HTMLElement;
+  at(x: number | null, y?: number): void;
+  /** A tap at (x, y) that nothing else took: its label, or none. */
+  tap(ray: { origin: Vec3; dir: Vec3 }): void;
+  /** `free`: nothing in hand, no card open; `clear` (asked only when a label is up or due): no other tag under the pointer. */
+  frame(o: { free: boolean; clear(): boolean }): void;
+  dispose(): void;
+}
+
+/** The label's words. */
+export function tellsText(x: Tells): string {
+  if (x.people > 0) return lines.line('tells.people', { n: x.people });
+  const name = x.kind === 'keep' || x.kind === 'cannon' || x.kind === 'tower' || x.kind === 'wall' ? lines.line(`tells.${x.kind}`) : kindName(x.kind);
+  const does = x.defends ? lines.line('tells.defends') : x.blocks > 0 ? makesText({ gold: 0, blocks: x.blocks }) : x.gold > 0 ? lines.line('tells.gold', { n: trim(x.gold) }) : '';
+  return does ? `${name} · ${does}` : name;
+}
+
+export function createTellsUi(o: { empire(): Empire; plans(): { world: World; shape: ShapePlan }; worldToScreen(p: Vec3): readonly [number, number]; screenToRay(x: number, y: number): { origin: Vec3; dir: Vec3 } | undefined }): TellsUi {
+  const tag = el('div', { class: 'lc-yard-tag lc-tells', attrs: { 'data-ui': 'tells', hidden: '' } });
+  let pointer: { x: number; y: number } | null = null;
+  let since = 0, asked = false, until = Infinity;
+  /** What is told of now: its cells, and the point over its roof. */
+  let on: { cells: ReadonlySet<CellKey>; top: Vec3 } | null = null;
+
+  const hide = (): void => {
+    if (!on) return;
+    on = null;
+    tag.hidden = true;
+  };
+  const cellAt = (ray: { origin: Vec3; dir: Vec3 } | undefined): CellKey | null => {
+    if (!ray) return null;
+    const { world, shape } = o.plans(), pick = pickCell(ray, world, shape.terrain);
+    // (A field lies on the ground: the square over the ground hit.)
+    return !pick || pick.hit === 'water' ? null : pick.hit === 'block' ? pick.cell : pick.target;
+  };
+  const show = (cell: CellKey | null): void => {
+    if (cell === null) return hide();
+    const { shape } = o.plans(), id = shape.structureAt.get(cell) ?? null, st = id === null ? undefined : shape.structures.get(id);
+    const x = o.empire().tells?.(cell, id, st?.cells ?? [cell]);
+    if (!x) return hide();
+    // (Over the highest of it, by the middle of its ground: a field of many squares by the one pointed at.)
+    const wide = x.cells.length > 24 ? [cell] : x.cells;
+    let y = 0, sx = 0, sz = 0;
+    for (const c of wide) [y, sx, sz] = [Math.max(y, keyY(c)), sx + keyX(c) + 0.5, sz + keyZ(c) + 0.5];
+    on = { cells: new Set([cell, ...x.cells, ...(st?.cells ?? [])]), top: [sx / wide.length, (y + 1) * CELL_H + ROOF, sz / wide.length] };
+    const text = tellsText(x);
+    if (tag.textContent !== text) tag.textContent = text;
+    tag.hidden = false;
+  };
+
+  return {
+    el: tag,
+    at(x, y = 0) {
+      if (x === null) {
+        // (A finger lifted ends a hover too: the tap's label stays its time.)
+        pointer = null;
+        if (until === Infinity) hide();
+        return;
+      }
+      if (pointer && Math.hypot(pointer.x - x, pointer.y - y) < STILL) return;
+      pointer = { x, y };
+      since = performance.now();
+      asked = false;
+      until = Infinity;
+      if (!on) return;
+      const c = cellAt(o.screenToRay(x, y));
+      if (c === null || !on.cells.has(c)) hide();
+      else asked = true;
+    },
+    tap(ray) {
+      show(cellAt(ray));
+      asked = true;
+      until = on ? performance.now() + TAPPED : Infinity;
+    },
+    frame({ free, clear }) {
+      if (!free) {
+        hide();
+        since = performance.now();
+        asked = false;
+        return;
+      }
+      const now = performance.now();
+      if (on && now > until) hide();
+      if (!asked && pointer && now - since > REST) {
+        asked = true;
+        show(cellAt(o.screenToRay(pointer.x, pointer.y)));
+      }
+      if (!on) return;
+      if (!clear()) return hide();
+      const [x, y] = o.worldToScreen(on.top), at = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      if (tag.style.transform !== at) tag.style.transform = at;
+    },
+    dispose: () => tag.remove(),
+  };
+}
