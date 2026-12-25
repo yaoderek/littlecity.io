@@ -1577,7 +1577,7 @@ export function startSea(host: SeaHost): Sea {
     const next = [...towns].sort((p, q) => off(p) - off(q)).slice(0, 1).map((t) => ({ id: `town:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, sight: 110 }));
     return [...lit, ...home, ...next].map((l) => {
       const y = Math.max(groundAt(l.x, l.z), CLOUD_TOP);
-      return { id: l.id, x: l.x, z: l.z, foot: y, head: y + 1.6, ...('sight' in l ? { sight: l.sight as number } : {}) };
+      return { id: l.id, x: l.x, z: l.z, foot: y, head: y + 1.6, ...('sight' in l ? { sight: l.sight as number, top: true } : {}) };
     });
   };
   const onKey = (e: KeyboardEvent): void => {
@@ -1915,7 +1915,8 @@ export function startSea(host: SeaHost): Sea {
         firstHelm = false;
         keysSaid.seen = keysSaid.done = true;
       }
-      const keys = !touch && steering && !pilot.on && !keysSaid.done && (firstHelm || !host.jobs.frame.gliding);
+      // (Her new cannon's line stands alone till she has fired: rescue/call.show.ts.)
+      const keys = !touch && steering && !pilot.on && !keysSaid.done && !contentOf(empire, rescueRules)?.trying && (firstHelm || !host.jobs.frame.gliding);
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)

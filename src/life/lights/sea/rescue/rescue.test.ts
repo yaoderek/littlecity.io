@@ -30,11 +30,11 @@ test('their cannon and gold are hers once, though the page closes as they come o
   c.r.give();
   expect(c.r.take()).toBeNull();
   expect(game(c.save()).e.gold).toBe(c.e.gold);
-  const people = (c.save() as { people: number }).people;
   const her: Her = { x: 500, z: 500, heading: 0, kind: 'first', helm: false, home: { x: 500, z: 500 }, docked: true, wind: { x: 0, z: 1 }, dark: () => 40 };
   c.d.step(0.1, her);
   c.d.step(0.1, her);
-  expect((c.save() as { people: number }).people).toBe(people + 3);
+  // (No house here yet: they wait for beds, and a page closed meanwhile loses none of them.)
+  expect((game(c.save()).save().content as { rescue: unknown }).rescue).toEqual({ state: 'home', beds: 3 });
 });
 
 test('an older world, and a boat mended before them, keep their cannon', () => {
