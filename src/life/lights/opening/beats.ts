@@ -29,6 +29,8 @@ const BOLT_FLICKER: readonly [number, number][] = [
 export const THUNDER = { after: 0.62, long: 0.16, amount: 0.16 } as const;
 /** How far into the dawn the hand-over stands (0 its first dark, 1 full day): rose and gold, the ground green. */
 export const DAWN_AT = 0.62;
+/** (Slice 07) ... and this long after the strike it stands there: rose and gold already as the paper is washed off it. */
+export const DAWNS = 4.9;
 /** (Home 14) Her mast cracks this long after the strike (she has grounded), and is over the side MAST_SECONDS after. */
 export const DOWN = 0.5;
 export const MAST_SECONDS = 0.95;
@@ -47,8 +49,6 @@ export const THINGS = 1.7;
 export const WRECKED = 6.3;
 /** How bright the lightning is told to the game's own light (its grade and its cloud), 0 to 1, at a bolt's peak. */
 export const FLASH_AMOUNT = 0.38;
-/** The words are up from, and gone by, these seconds. */
-export const WORDS = { in: 0.35, out: 2.9, fade: 0.45 } as const;
 /** (Home 15) The view is the builder's own from this long before the film's end (./chase.ts MOVES ends its move there). */
 export const TURNED = 0.4;
 
@@ -118,7 +118,7 @@ export function stormAt(t: number): Beat {
     lamp: 1 - ease((after - 0.3) / (OPENING.clear - S - 0.3)),
     lantern: 1 - clamp((down - 0.5) / 0.3),
     // Dark until she strikes; then order 04's dawn, rising to the hand-over.
-    sky: t < S ? 0 : DAWN_AT * ease(after / (OPENING.length - S)),
+    sky: t < S ? 0 : DAWN_AT * ease(after / DAWNS),
     fall: clamp(down / MAST_SECONDS),
     wrecked: after >= WRECKED,
     things: after >= THINGS,

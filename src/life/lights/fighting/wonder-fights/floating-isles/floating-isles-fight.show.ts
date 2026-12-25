@@ -6,7 +6,7 @@
 //                its flyer comes down by parachute.
 //   the bombs    each one's round on the water fills as its time runs out (../signs.ts); chevrons run along a row the way they fall,
 //                and out through a ring's gap. The wave of an isle is the Colossus's (../water.ts), with foam chevrons by her bow.
-//   words        few: ./floating-isles.lines.ts. The bar is the three isles to bring down. Red pins stand over the chains (../../pins).
+//   words        few: ./floating-isles.lines.ts. The bar is the three isles to bring down.
 
 import { SEA_Y } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';

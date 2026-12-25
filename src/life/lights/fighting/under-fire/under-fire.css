@@ -1,0 +1,65 @@
+/* What the helm is told of the guns against her (Fighting 35, ./under-fire.show.ts), in the helm's ink and paper: one
+   short arc at the screen's edge for a shot from off it, and a gun's one "!" as it first sees her. Nothing loops. */
+.lc-fired,
+.lc-spotted {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.lc-fired {
+  width: 28px;
+  height: 68px;
+  margin: -34px 0 0 -14px;
+}
+.lc-fired svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: lc-fired 0.9s ease-out both;
+}
+.lc-fired path {
+  fill: none;
+  stroke-linecap: round;
+}
+.lc-fired-under {
+  stroke: #3a2e26;
+  stroke-width: 7;
+}
+.lc-fired-line {
+  stroke: #fff6dc;
+  stroke-width: 4;
+}
+@keyframes lc-fired {
+  0% { opacity: 0; transform: translateX(-10px) scale(0.7); }
+  18% { opacity: 1; transform: none; }
+  55% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(5px); }
+}
+.lc-spotted[hidden] {
+  display: none;
+}
+.lc-spotted span {
+  position: absolute;
+  left: -9px;
+  bottom: 6px;
+  width: 18px;
+  height: 22px;
+  border-radius: 6px;
+  background: #fff6dc;
+  border: 1.5px solid #3a2e26;
+  box-sizing: border-box;
+  color: #3a2e26;
+  font: 900 16px/19px system-ui, sans-serif;
+  text-align: center;
+  transform-origin: 50% 100%;
+  animation: lc-spotted 1.9s ease-out both;
+}
+@keyframes lc-spotted {
+  0% { opacity: 0; transform: translateY(4px) scale(0.3); }
+  12% { opacity: 1; transform: translateY(-2px) scale(1.25); }
+  22% { transform: none; }
+  75% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-6px); }
+}

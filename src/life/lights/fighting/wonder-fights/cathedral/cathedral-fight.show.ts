@@ -8,7 +8,7 @@
 //                them), sings (arms wide), falls quiet. Hushed, one goes down in a splash and a little light goes up.
 //   the boats    a ghost's rowing boat with a lantern, a red ring under it; shot or spent, it goes to mist.
 //   the fog      stands about the walls while it is awake and lifts when it is won.
-//   words        few: ./cathedral.lines.ts. The bar is the three verses. Red pins stand over the singers and the boats (../../pins).
+//   words        few: ./cathedral.lines.ts. The bar is the three verses.
 
 import { SEA_Y } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';

@@ -1,8 +1,8 @@
 // (Sea 22) A man-o'-war: a galleon-class foe the duel's rules run (../../duel/duel.rules.ts), what a frigate is
-// built to beat. A galleon's drawn hull and pace (CRAFT.galleon.top); 40 balls sink it; its broadside is fired a gun
-// at a time (reach 16: inside her 19, and as far as her ships keep off), a shot every 0.9 s. It hunts her
-// inside its home water and never boards. Sized by ./warship.test.ts: a frigate of hers beats it one on one in 59
-// of 60 seeds, a galleon in about six of seven. Beaten, it sinks: it is no prize. Placed only by a prepared scene for
+// built to beat. A galleon's drawn hull and pace (CRAFT.galleon.top); 36 balls sink it; its broadside is fired a gun
+// at a time (reach 15.75: inside her 19, and a little under DUEL.wearTo, so it is out of its own reach as it wears off), a shot every 0.9 s. It hunts her
+// inside its home water and never boards. Sized by ./warship.test.ts; its reach and hits
+// of Fighting 32 are chosen by judgement, not measured again. Beaten, it sinks: it is no prize. Placed only by a prepared scene for
 // now (`lay`); nothing in the campaign lays one.
 // Drawn by ./warship.show.ts. Pure.
 //
@@ -18,13 +18,13 @@ const [LONG, BEAM] = drawnHullOf('galleon');
 
 export const WARSHIP = {
   /** Balls it takes (her guns throw a broadside a side: a galleon's six balls a time, a frigate's four). */
-  hits: 40,
+  hits: 36,
   /** Its hull's radius for a ball (columns). */
   r: 1.6,
   long: LONG,
   beam: BEAM,
   /** Its broadside a gun at a time: a shot every 0.9 s, each laid in a second. */
-  armed: { reach: 16, lay: 1, wait: 1.5, reload: 0.9 } as FoeArms,
+  armed: { reach: 15.75, lay: 1, wait: 1.5, reload: 0.9 } as FoeArms,
   speed: CRAFT.galleon.top,
 } as const;
 

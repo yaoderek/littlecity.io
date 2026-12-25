@@ -3,7 +3,7 @@
 // The moment a place is conquered in play, its title is said at the top: "<its name> conquered" (its name the
 // chain's own, ../../lighthouses/chain.ts), as the helm's own caption (the helm job's `announce`, where the wonder's
 // name and "A hit!" are said), with a few notes of the piano (../../sound/moments.ts `won`). Off the
-// helm it is the sea's passing line. Its guns' pins are gone with its guns (../pins).
+// helm it is the sea's passing line.
 //
 // On the world map (M) every place she has conquered is hers to see: a pale wash hatched in gold (her colour, the ally band's),
 // as a claimed land is on a chart, inside a gold rim and a pencil line that wobble as if drawn by hand: a wonder's slot, the Red Fort's home
