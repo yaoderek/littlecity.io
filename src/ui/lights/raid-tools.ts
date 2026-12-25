@@ -98,7 +98,6 @@ export function createRaidToolsUi(o: {
     finger.style.transform = `translate(${Math.round(x - size * 0.475)}px, ${Math.round(y - size * 0.95)}px)`;
   };
   const handOn = (n: HTMLElement): void => {
-
     const r = n.getBoundingClientRect(), b = root.getBoundingClientRect();
     handTo(r.left - b.left + r.width / 2, r.top - b.top + 2);
     // (Pointing down at the bar, under the note: the note steps up out of its way.)
@@ -111,7 +110,7 @@ export function createRaidToolsUi(o: {
     const api = toolsOf(o.stage);
     if (!api || api.given || map || filmHolds() || filmShown() > 0 || inJob()) return false;
     const a = attackOf(o.empire())?.now ?? null;
-    if (!api.raiders().length || a?.kind === 'chase') {
+    if (!api.raiders().length || a?.kind === 'chase' || (!a && o.empire().raiding === null)) {
       seenAt = null;
       return false;
     }
@@ -125,6 +124,16 @@ export function createRaidToolsUi(o: {
     wanted = true;
     setLearning(o.stage, false);
     toolsOf(o.stage)?.teach();
+    say(null);
+    hideHand();
+    o.root()?.classList.remove('lc-tools-lesson');
+  };
+
+  /** The raid is over before she threw anything (her Cannon beat it): silent now, and the next raid shows her. */
+  const later = (): void => {
+    beat = null;
+    slowed = false;
+    setLearning(o.stage, false);
     say(null);
     hideHand();
     o.root()?.classList.remove('lc-tools-lesson');
@@ -223,7 +232,10 @@ export function createRaidToolsUi(o: {
       const under = api.raiders().length > 0 && attackOf(e)?.now?.kind !== 'chase';
       if (under) raided = true;
       if (api.given && !api.taught) {
-        if (beat === null && under && !o.flying() && !map && !inJob() && !filmHolds() && filmShown() === 0) {
+        // (A landing's boats rowing home, beaten, are still afloat: the raid itself is over.)
+        const on = under && (e.raiding !== null || (attackOf(e)?.now ?? null) !== null);
+        if (beat === 'strike' && !on && api.held('lightning') >= had.bolt) later();
+        if (beat === null && on && !o.flying() && !map && !inJob() && !filmHolds() && filmShown() === 0) {
           [began, beat] = [now(), 'strike'];
           had = { bolt: api.held('lightning'), bomb: api.held('bomb') };
           setLearning(o.stage, true);
