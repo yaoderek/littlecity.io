@@ -850,6 +850,8 @@ export function createGuide(o: {
     // (What the fire alone lights: a house that carries the light on over enough land past it.)
     const byFire = { level, lit: (x: number, z: number): boolean => Math.hypot(x - fire.x, z - fire.z) <= FIRE_REACH };
     claimIs = cellsOfKind(o.game.world, 'house').some((k) => Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 40 && newGround(byFire, keyX(k), keyZ(k)) >= CLAIMS);
+    // (Two houses up and no square near would claim any: nothing to ask.)
+    if (!claimIs && housesNow() >= 2 && !findClaim()) claimIs = true;
     return claimIs;
   };
   /** The top of the player's house nearest the fire with nothing on it, where a Block may be set (Home 05). */

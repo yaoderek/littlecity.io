@@ -17,8 +17,11 @@ export interface ClaimGround {
 
 /** Columns from the fire within which a square is looked for (its own reach, and the houses' round it). */
 const LOOK = 16;
-/** A house so near the fire's edge has carried the light on over this many columns of new ground at least. */
-export const CLAIMS = 8;
+/**
+ * A house that claims ground carries the light on over this many columns of it at least: one out by the edge (8 or more
+ * from the fire: 25 to 45). A house halfway there lights a sliver, and she has not seen the light move yet.
+ */
+export const CLAIMS = 20;
 
 /** The columns of land a house at (x, z) would light that no light reaches yet. */
 export function newGround(g: Pick<ClaimGround, 'level' | 'lit'>, x: number, z: number): number {
