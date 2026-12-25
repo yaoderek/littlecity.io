@@ -4,7 +4,7 @@
 // film is over. A frame: `begin(eye, look)`, draw what is in it, `end(page)`. See README.md.
 
 import type { Packed } from './pack';
-import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, THING_F, THING_V, WALL_F, WALL_V } from './glsl';
+import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, SURGE_F, SURGE_V, THING_F, THING_V, WALL_F, WALL_V } from './glsl';
 import { lensOf, type Eye, type Lens, type M4, mul, type V3 } from './maths';
 
 type Num = number | readonly number[] | Float32Array;
@@ -34,15 +34,8 @@ export interface Look {
   gone?: { from: readonly [number, number]; far: number; dark: V3; left: V3 } | null;
 }
 
-export interface Foam {
-  close: number;
-  back?: number;
-  day?: number;
-  slid?: number;
-  glow: { x: number; y: number; r: number; k: number };
-  /** The eye over the ground it lies on: its height, its place from the water's edge, the way it looks; the way to the sea; how far up the land it came. */
-  ground?: { eye: V3; right: V3; up: V3; fwd: V3; sea: readonly [number, number]; far: number };
-}
+/** What is under the canvas shows through: round a place on the water, over so much of the sky (0 to 1); `her`: how much of the things (not the white water) is still drawn; `day`: the dawn on the torn edge. */
+export interface Open { at: readonly [number, number]; far: number; sky: number; her: number; day: number }
 /** What the page's last pass is told (./glsl.ts PAGE_F); all left out: ink and paper alone. */
 export interface Page {
   ink?: V3;
@@ -56,8 +49,7 @@ export interface Page {
   rain?: { k: number; slant?: number; size?: number; colour?: V3 };
   fade?: { k: number; colour: V3 };
   wash?: { k: number; size?: number };
-  /** White water over it all. `close` 0 to 1: it closes round `glow`; `back` 0 to 1: it draws back over the sand to the sea, what is under the canvas showing; `day`: from the storm's blue to the dawn's rose; `slid`: how far its sheet has run toward the sea. */
-  foam?: Foam;
+  open?: Open | null;
   /** The picture the other way round (left is right). */
   flip?: boolean;
   lift?: V3;
@@ -148,6 +140,7 @@ const SOURCES = {
   shade: [THING_V, SHADE_F],
   wall: [WALL_V, WALL_F],
   many: [MANY_V, MANY_F],
+  surge: [SURGE_V, SURGE_F],
 } as const;
 export type ProgName = keyof typeof SOURCES;
 
@@ -502,9 +495,12 @@ export class InkStage {
       p.set('uM', m);
       p.set('uLo', t.lo as number[]);
       p.set('uSize', t.size as number[]);
+      // (Drawn the other way round, its faces wind the other way.)
+      gl.frontFace(m[0]! * (m[5]! * m[10]! - m[6]! * m[9]!) - m[4]! * (m[1]! * m[10]! - m[2]! * m[9]!) + m[8]! * (m[1]! * m[6]! - m[2]! * m[5]!) < 0 ? gl.CW : gl.CCW);
       gl.bindVertexArray(t.vao);
       gl.drawArrays(gl.TRIANGLES, 0, t.corners);
     }
+    gl.frontFace(gl.CCW);
   }
 
   private drawMany(name: 'puff' | 'many', m: Many, told: Told): void {
@@ -536,6 +532,14 @@ export class InkStage {
     const gl = this.gl, p = this.use('wall');
     p.set('uM', m);
     p.all(told);
+    gl.bindVertexArray(this.sheet.vao);
+    gl.drawElements(gl.TRIANGLES, this.sheet.n, gl.UNSIGNED_INT, 0);
+  }
+
+  /** The broken wave, running (./glsl.ts SURGE_V says what it is told). */
+  surge(told: Told): void {
+    const gl = this.gl;
+    this.use('surge').all(told);
     gl.bindVertexArray(this.sheet.vao);
     gl.drawElements(gl.TRIANGLES, this.sheet.n, gl.UNSIGNED_INT, 0);
   }
@@ -580,7 +584,7 @@ export class InkStage {
       gl.activeTexture(gl.TEXTURE2 + i);
       gl.bindTexture(gl.TEXTURE_2D, t);
     });
-    const s = o.speed, m = o.impact, r = o.rain, f = o.foam, g = f?.ground;
+    const s = o.speed, m = o.impact, r = o.rain, f = o.open, e = this.lens, by = (v: V3, k: number): V3 => [v[0] * k, v[1] * k, v[2] * k];
     p.all({
       tColor: 2, tId: 3, tDepth: 4, uPx: [1 / this.w, 1 / this.h], uLens: [this.lens.near, this.lens.far, (o.pen ?? 1.5) * size, this.aspect], uAspect: this.aspect,
       uInk: [...(o.ink ?? [0.2, 0.12, 0.16]), o.inkDark ?? 0.9], uInkK: [o.inner ?? 160, o.outer ?? 1400, 0.9 * size, 1],
@@ -589,8 +593,7 @@ export class InkStage {
       uRain: [r?.k ?? 0, r?.slant ?? 0.35, 1, r?.size ?? 1], uRainC: r?.colour ?? [0.8, 0.86, 1],
       uFade: [...(o.fade?.colour ?? [0, 0, 0]), o.fade?.k ?? 0], uWash: [o.wash?.k ?? 0, o.wash?.size ?? 0.8, 0, 0],
       uGrade: [o.lift ?? [0, 0, 0], o.gain ?? [1, 1, 1]], uPaper: o.paper ?? 0.07, uFlip: o.flip ? -1 : 1,
-      uFoam: [f?.close ?? 0, f?.back ?? 0, f?.day ?? 0, f?.slid ?? 0], uFoamGlow: f ? [f.glow.x, f.glow.y, f.glow.r, f.glow.k] : [0, 0, 1, 0],
-      uFoamRay: [g?.right ?? [0.6, 0, 0], g?.up ?? [0, 0.36, 0], g?.fwd ?? [0, -0.08, -1]], uFoamEye: [...(g?.eye ?? [0, 3, 0]), g?.far ?? 40], uFoamSea: g?.sea ?? [0, 1],
+      uOpen: f ? [1, f.far, f.sky, f.her] : [0, 0, 0, 1], uOpenAt: f ? [f.at[0], f.at[1], e.eye[1], f.day] : [0, 0, 1, 0], uRay: [by(e.right, e.tanX), by(e.up, e.tanY), e.fwd], uFrom: e.eye,
     });
     gl.bindVertexArray(this.quad);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -598,8 +601,17 @@ export class InkStage {
   }
 
   /** Everything let go: the card's memory too. */
+  /** Let go of, a piece at a time: all at once it holds a frame up for eighty milliseconds, in the middle of what follows it. */
   release(): void {
-    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
-    this.canvas.remove();
+    const { gl, canvas } = this, drop = (...t: (WebGLTexture | null)[]): void => t.forEach((x) => gl.deleteTexture(x));
+    canvas.style.visibility = 'hidden';
+    [
+      (): void => (gl.deleteFramebuffer(this.target), drop(this.color)),
+      (): void => drop(this.id, this.depth),
+      (): void => drop(this.shadow, this.noise),
+      (): void => void ([canvas.width, canvas.height] = [1, 1]),
+      (): void => canvas.remove(),
+      (): void => gl.getExtension('WEBGL_lose_context')?.loseContext(),
+    ].forEach((f, i) => setTimeout(f, 150 * (i + 1)));
   }
 }

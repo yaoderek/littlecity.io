@@ -33,17 +33,17 @@ export const SCORE: FilmScore = {
     [AT.bolt, 'thunder', 2.9, 1], [AT.bolt + 0.02, 'snap', 1.5, 0.6], [AT.under - 0.7, 'kraken-up', 2.2, 0.6], [AT.under, 'whale', 1.5, 0.42], [AT.eye, 'kraken-call', 3.1, 0.9], [AT.eye + 0.8, 'thunder', 1.4, 0.8],
     [AT.arm, 'kraken-warn', 2.3, 1.15], [AT.blow, 'splash-big', 2.5, 0.7], [AT.blow + 0.02, 'hit-wood', 3.3, 0.7], [AT.blow + 0.08, 'snap', 2.7, 0.7], [AT.blow + 0.2, 'crumble', 1.7, 1.5], [AT.cups, 'clank', 1, 0.6],
     [AT.look, 'kraken-blow', 2.6, 0.8], [AT.thrown, 'splash-big', 2.8, 0.65], [AT.thrown + 0.03, 'hit-wood', 2.1, 0.6], [AT.lands, 'splash-big', 2.4, 0.6], [AT.rises, 'thunder-far', 2.3, 0.6], [AT.still + 0.5, 'creak', 0.7, 0.7],
-    [AT.falls, 'crumble', 2.9, 0.55], [AT.falls + 0.05, 'thunder', 2.6, 0.7], [AT.falls + 0.2, 'splash-big', 3.1, 0.5], [AT.white - 0.3, 'splash-big', 2.8, 0.45], [AT.white + 0.5, 'splash-big', 1.4, 0.4],
-    [40.6, 'gull', 0.9], [43.9, 'gull', 1.2], [46.1, 'gull', 0.7],
+    [AT.falls, 'crumble', 2.9, 0.55], [AT.falls + 0.05, 'thunder', 2.6, 0.7], [AT.falls + 0.35, 'splash-big', 3.1, 0.5], [AT.broke, 'splash-big', 2.2, 0.45], [FILM.touch, 'splash-big', 1.6, 0.6], [FILM.touch + 0.06, 'hit-wood', 1.6, 0.6], [FILM.touch + 0.5, 'creak', 0.9, 0.7],
+    [FILM.sand - 0.3, 'gull', 0.9], [41.6, 'gull', 1.2], [43.7, 'gull', 0.7],
   ],
   // (C, as the town's own pieces are: they go on from it.)
-  notes: [[TITLE.from, 60, 0.95, 5], [TITLE.from + 0.01, 48, 0.6, 5], [44, 67, 0.6, 4], [45.7, 72, 0.7, 4], [45.72, 60, 0.45, 4]],
+  notes: [[TITLE.from, 60, 0.95, 5], [TITLE.from + 0.01, 48, 0.6, 5], [41.7, 67, 0.6, 4], [43.3, 72, 0.7, 4], [43.32, 60, 0.45, 4]],
   still: [AT.still - 0.05],
   beds: {
-    sea: [[0.2, 0], [1.4, 1.7], [AT.out, 1.3], [AT.sail, 0.6], [AT.still - 0.2, 0.6], [AT.still, 0], [AT.falls, 0], [AT.white, 1.2], [FILM.wash[0], 1.9], [FILM.wash[1], 1.3], [FILM.length, 0.9]],
-    wind: [[0.5, 0], [3, 0.1], [AT.falter, 0.18], [AT.out, 0.22], [AT.wind, 0.36], [AT.sail, 0.55], [AT.bolt, 0.5], [AT.under, 0.24], [AT.eye - 0.3, 0.3], [AT.blow, 0.6], [AT.still - 0.2, 0.95], [AT.still, 0.05], [AT.falls, 0.05], [AT.falls + 0.3, 1.1], [AT.white, 0.8], [FILM.wash[0], 0.2], [FILM.wash[1], 0]],
-    rough: [[AT.out + 0.4, 0], [AT.sail, 0.5], [AT.bolt, 0.55], [AT.under, 0.18], [AT.eye - 0.3, 0.25], [AT.blow, 0.65], [AT.still - 0.2, 1.4], [AT.still, 0.02], [AT.falls, 0.02], [AT.falls + 0.2, 1.8], [AT.white, 1.9], [FILM.wash[0], 0.8], [FILM.wash[1], 0.1], [FILM.down, 0]],
-    rain: [[AT.wind, 0], [AT.sail, 0.42], [AT.bolt, 0.42], [AT.under, 0.12], [AT.blow, 0.42], [AT.still - 0.2, 0.3], [AT.still, 0], [FILM.white, 0]],
+    sea: [[0.2, 0], [1.4, 1.7], [AT.out, 1.3], [AT.sail, 0.6], [AT.still - 0.2, 0.6], [AT.still, 0.05], [AT.falls, 0.05], [AT.broke, 1.4], [FILM.touch, 1.9], [FILM.sand, 1.3], [FILM.length, 0.9]],
+    wind: [[0.5, 0], [3, 0.1], [AT.falter, 0.18], [AT.out, 0.22], [AT.wind, 0.36], [AT.sail, 0.55], [AT.bolt, 0.5], [AT.under, 0.24], [AT.eye - 0.3, 0.3], [AT.blow, 0.6], [AT.still - 0.2, 0.95], [AT.still, 0.05], [AT.falls, 0.05], [AT.falls + 0.3, 1.1], [AT.broke, 0.8], [FILM.touch, 0.2], [FILM.sand, 0]],
+    rough: [[AT.out + 0.4, 0], [AT.sail, 0.5], [AT.bolt, 0.55], [AT.under, 0.18], [AT.eye - 0.3, 0.25], [AT.blow, 0.65], [AT.still - 0.2, 1.4], [AT.still, 0.02], [AT.falls, 0.02], [AT.falls + 0.2, 1.8], [AT.broke, 1.9], [FILM.touch, 0.9], [FILM.sand, 0.1], [FILM.down, 0]],
+    rain: [[AT.wind, 0], [AT.sail, 0.42], [AT.bolt, 0.42], [AT.under, 0.12], [AT.blow, 0.42], [AT.still - 0.2, 0.3], [AT.still, 0.1], [AT.falls + 1.2, 0]],
   },
   tone(t) {
     const on = burns(t), near = Math.exp(-((beamOff(t) / 0.34) ** 2)), third = t > AT.pass[2] - 0.5;
