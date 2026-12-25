@@ -190,16 +190,17 @@ export default defineSystem<State>({
       });
       // Skimming: two fans of spray thrown out, and a white line left on the water.
       if (f.skims && flown > st.wakeAt) {
-        st.wakeAt = flown + 1.5;
+        st.wakeAt = flown + 2.6;
+        const k0 = Math.floor(flown);
         for (const s of [1, -1]) {
-          const x = f.x - n[0] * 0.9, z = f.z - n[2] * 0.9;
-          st.fx.play('missile-spray', sprayMesh, 0.8, (t, m) => {
-            const out = s * (0.3 + 2.2 * easeOut(t)), k = 0.55 * Math.min(1, t * 8) * (1 - t);
-            place(x + across[0] * out, SEA_Y + 0.1 + 3 * t * (1 - t), z + across[2] * out, s, k, k, k, m);
-          });
-          st.fx.play('missile-wake', strokeMesh, 2.6, (t, m) => {
-            const out = s * (0.12 + 0.7 * easeOut(t));
-            place(x + across[0] * out, SEA_Y + 0.03, z + across[2] * out, yaw, 0.34 * (1 - t), 1, 2.6, m);
+          const x = f.x - n[0] * 0.7, z = f.z - n[2] * 0.7, big = 0.3 + 0.22 * rand(k0, s, 'fan'), high = 2.6 + 2.4 * rand(k0, s, 'up');
+          for (const late of [0, 0.03]) st.fx.play('missile-spray', sprayMesh, 0.6, (t, m) => {
+            const out = s * (0.35 + (1.9 - late * 20) * easeOut(t)), k = big * Math.min(1, 0.4 + t * 6) * (1 - t);
+            place(x + across[0] * out + n[0] * late * 40, SEA_Y + 0.05 + high * t * (1 - t), z + across[2] * out + n[2] * late * 40, s, k, k, k, m);
+          }, late);
+          st.fx.play('missile-wake', strokeMesh, 1, (t, m) => {
+            const out = s * (0.16 + 0.9 * easeOut(t));
+            place(x + across[0] * out, SEA_Y + 0.03, z + across[2] * out, yaw - s * 0.12, 0.09 * (1 - t), 1, 3.1, m);
           });
         }
       }

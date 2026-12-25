@@ -45,6 +45,8 @@ import { damagedCells } from '@/resolve/ruins';
 
 /** Seconds between the batches of hits a shockwave does on its way out. */
 const WAVE_BATCH = 0.2;
+/** (Fighting 36) The missile's great one: a few whole buildings at a time (`least`, or its share of `batches`), the next once the town shows the last. */
+const GREAT = { least: 3, batches: 12 } as const;
 
 export interface MischiefHost {
   /** Opens a batch: what follows is one undo step. */
@@ -326,10 +328,11 @@ export class Director {
    * The crater (`crater`) takes the land round the point; columns that are water already are left as they are.
    */
   private goNuke(id: number, point: readonly [number, number, number], spare?: (cell: CellKey) => boolean, size = 1): BlastEvent {
-    const plan = this.engine.blastPlan(point, NUKE.power * size, { fly: NUKE.fly * size, rim: true, wet: true });
     // (A bigger one's cracked glass goes little further than its wreckage: thousands of buildings lose no window.)
-    const hits = spare ? plan.hits.filter((h) => !spare(h.cell) && (h.stage > 1 || h.d < BLAST.wreck * NUKE.power * size * 1.1)) : plan.hits;
-    this.waves.push({ t: 0, hits, next: 0, size });
+    const plan = this.engine.blastPlan(point, NUKE.power * size, { fly: NUKE.fly * size, rim: true, wet: true, ...(size > 1 ? { reach: BLAST.wreck * NUKE.power * size * 1.1 } : {}) });
+    const hits = spare ? plan.hits.filter((h) => !spare(h.cell)) : plan.hits;
+    if (size > 1) this.unhurried = true;
+    this.waves.push({ t: 0, hits: size > 1 ? this.wholeFirst(hits) : hits, next: 0, size });
     const blast: BlastEvent = { point: [...point] as [number, number, number], power: NUKE.power * size, water: plan.water, hit: hits.map((h) => ({ cell: h.cell, stage: h.stage })), lit: [] };
     this.emit({ type: 'blast', bomb: id, blast, nuke: true, size });
     return blast;
@@ -344,6 +347,23 @@ export class Director {
     return this.goNuke(this.nextBomb++, point, spare, size);
   }
 
+  /** (Fighting 36) The hits building by building, the nearest building first: each falls in one go, its shape worked out once. */
+  private wholeFirst(hits: readonly Hit[]): Hit[] {
+    const by = new Map<StructureId | CellKey, Hit[]>();
+    for (const h of hits) {
+      const id = this.buildingOf(h), l = by.get(id);
+      if (l) l.push(h);
+      else by.set(id, [h]);
+    }
+    return [...by.values()].flat();
+  }
+  private buildingOf(h: Hit): StructureId | CellKey {
+    return this.shape?.structureAt.get(h.cell) ?? -1 - h.cell;
+  }
+  /** (Fighting 36) A great wave is on its way, a few buildings at a time: the town may be worked out unhurried. */
+  unhurried = false;
+  /** What the town was last asked to be made ready for: written as it was asked, though a fire has changed more since. */
+  private asked: readonly Edit[] | null = null;
   /** Shockwaves on their way out, and the hits still ahead of each. */
   private waves: { t: number; hits: Hit[]; next: number; size: number }[] = [];
   /** Edits the director makes itself (the crater), handed to the game with the engine's on the next flush. */
@@ -446,6 +466,11 @@ export class Director {
       const w = this.waves[i]!;
       const was = w.t;
       w.t += dt;
+      if (w.size > 1) {
+        this.greatWave(w);
+        if (w.next >= w.hits.length) this.waves.splice(i, 1);
+        continue;
+      }
       if (Math.floor(w.t / WAVE_BATCH) === Math.floor(was / WAVE_BATCH) && w.t < waveTime(w.size)) continue;
       const r = w.t >= waveTime(w.size) ? Infinity : waveRadius(w.t, w.size);
       while (w.next < w.hits.length && w.hits[w.next]!.d <= r) {
@@ -460,6 +485,23 @@ export class Director {
     if (this.mendClock >= 0.5 && !this.holdEdits) {
       this.mendTick(this.mendClock);
       this.mendClock = 0;
+    }
+  }
+
+  /** (Fighting 36) The next few buildings of a great wave its ring has reached, unless the town has yet to show the last few. */
+  private greatWave(w: { t: number; hits: Hit[]; next: number; size: number; few?: number }): void {
+    if (this.asked) return;
+    w.few ??= Math.max(GREAT.least, Math.ceil(new Set(w.hits.map((h) => this.buildingOf(h))).size / GREAT.batches));
+    const r = w.t >= waveTime(w.size) ? Infinity : waveRadius(w.t, w.size);
+    let n = 0, id: StructureId | CellKey | null = null;
+    for (; w.next < w.hits.length; w.next++) {
+      const h = w.hits[w.next]!, of = this.buildingOf(h);
+      if (of !== id) {
+        if (h.d > r || n++ >= w.few) return;
+        id = of;
+      }
+      this.engine.hit(h);
+      if (h.light) this.emit({ type: 'lit', cell: h.cell });
     }
   }
 
@@ -588,9 +630,11 @@ export class Director {
   /** The app, once a frame: hands the engine's edits to the game, and closes the act when all is quiet. */
   flush(): void {
     if (this.holdEdits || !(this.mending || this.writeDue())) return;
-    const edits = [...this.engine.takeEdits(), ...this.extra];
+    const edits = this.unhurried && this.asked ? [...this.asked] : [...this.engine.takeEdits(), ...this.extra];
     // (The engine's stay its own until the town holds them: asked for again, they are the same, and what was hit since.)
-    if (edits.length > 0 && this.host?.ready?.(edits) === false) return;
+    if (edits.length > 0 && this.host?.ready?.(edits) === false) return void (this.asked = edits);
+    this.asked = null;
+    if (this.unhurried && !this.waves.some((w) => w.size > 1)) this.unhurried = false;
     this.extra = [];
     if (edits.length > 0) {
       this.lastWrite = this.now();
@@ -635,6 +679,8 @@ export class Director {
     this.threats = [];
     this.extra = [];
     this.waves = [];
+    this.asked = null;
+    this.unhurried = false;
     this.mending = false;
     this.engine.cancel();
     this.mendOwed.clear();
