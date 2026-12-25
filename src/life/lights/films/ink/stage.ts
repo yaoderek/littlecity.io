@@ -28,6 +28,10 @@ export interface Look {
   airOver: number;
   airLow: number;
   ember?: { at: V3; reach: number; colour: V3 } | null;
+  /** A great lamp's beam going round: the lamp, where it points (yaw: 0 along +z), half its angle, its colour, how strong. */
+  beam?: { at: V3; yaw: number; half: number; colour: V3; k: number } | null;
+  /** The dark running over the world: where from (x, z), how far it has come; its own dark, and what is left of the light in it. */
+  gone?: { from: readonly [number, number]; far: number; dark: V3; left: V3 } | null;
 }
 
 /** What the page's last pass is told (./glsl.ts PAGE_F); all left out: ink and paper alone. */
@@ -402,7 +406,8 @@ export class InkStage {
     p.all({
       uVP: e.vp, uEye: e.eye, uT: this.t, uTwo: Math.floor(this.t * 12) / 12, uSun: L.sun, uLit: L.lit, uShade: L.shade, uDeep: L.deep, uRim: L.rim, uRimK: [...L.rimK, 0],
       uAirA: [...L.airA, L.airFrom], uAirB: [...L.airB, L.airOver], uAirC: [...L.airC, L.airLow], uEmber: L.ember ? [...L.ember.at, L.ember.reach] : [0, 0, 0, 0], uEmberC: L.ember?.colour ?? [0, 0, 0],
-      uShadowOn: this.shadowVP ? 1 : 0,
+      uShadowOn: this.shadowVP ? 1 : 0, uGone: L.gone ? [...L.gone.from, L.gone.far, 1] : [0, 0, 0, 0], uGoneC: L.gone?.dark ?? [0, 0, 0], uGoneL: L.gone?.left ?? [0, 0, 0],
+      uBeam: L.beam ? [L.beam.at[0], L.beam.at[2], L.beam.yaw, L.beam.half] : [0, 0, 0, 0], uBeamC: L.beam ? [...L.beam.colour, L.beam.k] : [0, 0, 0, 0], uBeamUp: L.beam?.at[1] ?? 0,
     });
     if (this.shadowVP) p.set('uShadowVP', this.shadowVP);
     return p;
@@ -506,7 +511,7 @@ export class InkStage {
   sky(told: Told): void {
     const gl = this.gl, e = this.lens, p = this.use('sky');
     const by = (v: V3, k: number): number[] => [v[0] * k, v[1] * k, v[2] * k];
-    p.all({ uRight: by(e.right, e.tanX), uUp: by(e.up, e.tanY), uFwd: e.fwd, uDark: [-1, 1, 0, 0], uSeaLine: -2 });
+    p.all({ uRight: by(e.right, e.tanX), uUp: by(e.up, e.tanY), uFwd: e.fwd, uDark: [-1, 1, 0, 0], uSeaLine: -2, uGlow: [0, 0, 0, 0], uMirror: [0, 0, 0, 0] });
     p.all(told);
     gl.depthMask(false);
     gl.bindVertexArray(this.quad);

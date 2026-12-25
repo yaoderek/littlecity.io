@@ -1,4 +1,4 @@
-// The ink kit's own shapes (Slice 07): a ball for clouds and drops, a claw of white water, a gull, a stack of rock. Pure. Owner: Slice.
+// The ink kit's own shapes (Slice 07): a ball for clouds and drops, a claw of white water, a gull. Pure. Owner: Slice.
 
 import { cross, hash, type V3, unit } from './maths';
 
@@ -83,10 +83,4 @@ export function gull(): Shape {
   for (const w of [-1, 1]) s.finger((u) => [w * u * 0.5, 0.06 * Math.sin(u * 3) , -0.05 * u + 0.16 * u * u], (u) => 0.075 * (1 - u) ** 0.7 + 0.004, 0.22, 6, 5);
   s.finger((u) => [0, 0, -0.16 + 0.34 * u], (u) => 0.045 * Math.sin(Math.PI * (0.12 + 0.85 * u)), 1, 6, 6);
   return s.done();
-}
-
-/** One stack of rock out of the sea, 1 high: leaning, ledged, greener at its crown (./pack.ts colours are the caller's). */
-export function stackRadius(look: number, y: number, a: number): number {
-  const ledge = Math.floor(y * 7) + 0.6 * hash(look, Math.floor(y * 7));
-  return 0.13 * (1.5 - 0.75 * y + 0.35 * Math.max(0, y - 0.8) * 4) * (0.86 + 0.2 * hash(look + 3, ledge)) * (1 + 0.16 * Math.sin(a * 3 + look + y * 4) + 0.09 * Math.sin(a * 7 + look * 2 - y * 9));
 }
