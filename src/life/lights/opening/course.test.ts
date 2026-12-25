@@ -129,6 +129,4 @@ describe('the storm by the clock (Home 04b, 13, 14)', () => {
     expect(OPENING.length).toBeGreaterThanOrEqual(10);
     expect(OPENING.length).toBeLessThanOrEqual(14);
   });
-  test('the words are in and out within the first three seconds', () => {
-  });
 });
