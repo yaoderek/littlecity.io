@@ -10,8 +10,8 @@ import { powersTown } from '../town';
 import wave from './wave.rules';
 
 describe('the wave', () => {
-  it('costs 400 gold: a line of at most 16 columns, 2 either side, one hit and 8 columns carried, hers too', () => {
-    expect(wave).toMatchObject({ name: 'wave', price: 400, mark: { kind: 'line', most: 16, width: 2, on: 'water' }, foe: { hits: 1, carry: 8, late: 20 }, own: { hits: 1, carry: 8, ruins: 2 } });
+  it('costs 1,000 gold: a line of at most 16 columns, 2 either side, one hit and 8 columns carried, hers too', () => {
+    expect(wave).toMatchObject({ name: 'wave', price: 1000, mark: { kind: 'line', most: 16, width: 2, on: 'water' }, foe: { hits: 1, carry: 8, late: 20 }, own: { hits: 1, carry: 8, ruins: 2 } });
   });
 
   it('hits every vessel within 2 columns of its line once and carries it 8 columns along; others are untouched', () => {

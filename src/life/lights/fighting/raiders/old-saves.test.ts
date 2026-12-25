@@ -75,6 +75,9 @@ describe('old saves', () => {
     expect(contentOf(again, thieves)!.of(id)).toBe(true);
     const before = again.gold;
     again.raidOver(id, { repelled: false, burnt: 0, stolen: true });
-    expect(before - again.gold).toBe(Math.min(50, Math.floor(before * 0.1)));
+    // (Fighting 34: a raid that gets through takes 20 to 30% of her gold.)
+    const part = (before - again.gold) / before;
+    expect(part).toBeGreaterThan(0.19);
+    expect(part).toBeLessThan(0.31);
   });
 });
