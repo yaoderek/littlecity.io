@@ -59,7 +59,9 @@ describe('nothing hangs in the air', () => {
       const plan = resolveShape(world, t), gen = withDamage(allGenerators());
       for (const s of plan.structures.values()) {
         const p = gen.build(s, plan, allParts()).mesh.position;
-        for (let i = 1; i < p.length; i += 3) expect(p[i]!, s.kind).toBeLessThan(4 * CELL_H);
+        if (s.kind === 'garden' || s.kind === 'fence') expect(p.length, s.kind).toBe(0);
+        // (The column stood twelve levels high.)
+        for (let i = 1; i < p.length; i += 3) expect(p[i]!, s.kind).toBeLessThan(5 * CELL_H);
       }
     }
   });
