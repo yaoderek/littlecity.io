@@ -123,7 +123,7 @@ export const PAY = {
   saved: [70, 150, 400, 1000, 2200] as ByStage,
   /** A raider on a trade route; ships that came for her town. */
   routeRaider: { gold: 250, blocks: 4 },
-  attackers: { sloop: { gold: 120, blocks: 3 }, brig: { gold: 300, blocks: 3 }, great: { gold: 2000, blocks: 20 } },
+  attackers: { sloop: { gold: 120, blocks: 3 }, brig: { gold: 300, blocks: 3 }, great: { gold: 2000, blocks: 20 }, longship: { gold: 60, blocks: 2 } },
   /** A lookout tower's stores: one gun near home, two guns further out, the Grey Court's. */
   towers: { near: { gold: 200, blocks: 8 }, far: { gold: 900, blocks: 8 }, court: { gold: 1900, blocks: 8 } },
   /** Every third tower's pay chest: this many times the stores of the tower that fell, and its Blocks. */
@@ -152,8 +152,12 @@ export const PAY = {
 
   // ── Races (once each; a race won again pays only its entry back) ──
   races: {
+    /** The one long race on the board now (Sea 44): it pays what the two short ones before it did. */
+    stacks: { prize: 2400, medal: { bronze: 600, silver: 1200, gold: 2300 } },
     needle: { prize: 900, medal: { bronze: 200, silver: 400, gold: 800 } },
     rockfall: { prize: 1500, medal: { bronze: 400, silver: 800, gold: 1500 } },
+    fire: { prize: 1800, medal: { bronze: 500, silver: 1000, gold: 1800 } },
+    maw: { prize: 2100, medal: { bronze: 600, silver: 1200, gold: 2100 } },
     again: 40,
   },
 

@@ -1883,23 +1883,19 @@
     },
     {
       "id": "s44",
-      "title": "The races of the Stacks: the dock and the first two races",
+      "title": "The long race: Through the Stacks",
       "area": "Ships & fleet",
       "ref": "Sea 44",
       "state": "review",
-      "what": "A racers' dock among the rock towers, a board of races, four rivals. The Needle's Eye goes through tight arches; in Rockfall the cliffs come down. Four more races are being built.",
+      "what": "One race, about a minute and a half: a slalom, a short way or a wide way, a current that slings you round, a leap, and four arches with the cliffs coming down. The two short races are off the board.",
       "links": [
         {
-          "label": "The racers' dock",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=races"
-        },
-        {
-          "label": "The Needle's Eye",
+          "label": "Race it",
           "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=race-1"
         },
         {
-          "label": "Rockfall",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=race-2"
+          "label": "The racers' dock",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=races"
         }
       ],
       "updated": "2026-12-25T18:00:00.000Z"
