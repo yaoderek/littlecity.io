@@ -1,10 +1,13 @@
 // (Home 33) The next goal's line: the ship after the best she has, and what is missing for her.
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
+import { loadContentLines } from '@/i18n/content';
 import type { Empire } from '../api';
 import { shipBlocks, SHIPS } from '@/empire/lights/sea/tuning';
 import { NEXT_ID, nextStops, todoDone } from './todo';
 import { factsAt } from './steps';
 import { nextShip, nextShipText, type NextKind } from './next-ship';
+
+beforeAll(async () => void (await loadContentLines()));
 
 const at = (o: { gold?: number; blocks?: number; ships?: string[]; tier?: number; offered?: NextKind[] }): Pick<Empire, 'gold' | 'blocks' | 'ships' | 'yards'> =>
   ({
