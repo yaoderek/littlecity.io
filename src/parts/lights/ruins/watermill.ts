@@ -246,13 +246,13 @@ export function watermillRuin(): MeshData {
     }));
     // Bare rafters on the back wall, one fallen across.
     look(b, OLD_WOOD_DARK, PATTERN.none, 'rafters', () => {
-      const bar = (p: Vec3, len: number, yaw: number, pitch: number, w = 0.065): void => b.at(compose(translation(...p), rotationY(yaw), rotationX(pitch)), () => b.box([-w, -w, 0], [w, w, len]));
+      const bar = (p: Vec3, len: number, yaw: number, pitch: number, w = 0.065): void => void b.at(compose(translation(...p), rotationY(yaw), rotationX(pitch)), () => b.box([-w, -w, 0], [w, w, len]));
       for (const x of [X0 + 0.25, X0 + 0.95, X0 + 1.65, X1 - 0.2]) bar([x, T + 2.25, Z0 + 0.1], 1.2 + 0.5 * chance(Math.round(x * 9), 3), 0, -0.55);
       bar([X0 + 0.1, T + 1.25, 0.7], 2.75, 1.25, 0.32);
       bar([X0 + 0.05, T + 2.35, Z0 + 0.25], 2.5, Math.PI / 2, 0.05, 0.08);
     });
     // Tiles that held on, along the back.
-    look(b, '#b98a78', PATTERN.shingles, 'tiles', () => b.at(compose(translation(X0 + 0.15, T + 2.36, Z0 + 0.12), rotationX(-0.55)), () => {
+    look(b, '#b98a78', PATTERN.shingles, 'tiles', () => void b.at(compose(translation(X0 + 0.15, T + 2.36, Z0 + 0.12), rotationX(-0.55)), () => {
       b.box([0, 0.07, -0.2], [1.05, 0.13, 0.75]);
       b.box([1.05, 0.07, -0.2], [1.6, 0.13, 0.32]);
     }));

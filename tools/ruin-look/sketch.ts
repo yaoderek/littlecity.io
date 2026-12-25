@@ -70,7 +70,7 @@ export function sketch(file: string, items: { mesh: MeshData; x: number; dx?: nu
 const [kinds = 'observatory', yaw = '35', pitch = '28'] = (process.env.RUIN ?? '').split(' ');
 mkdirSync('.context/ruins', { recursive: true });
 for (const kind of kinds.split(',') as RuinKind[]) {
-  const a = RUIN_ART[kind], g = 2.95, items = [{ mesh: a.ruin(), x: -g }, { mesh: a.whole(), x: g }];
+  const a = RUIN_ART[kind], g = 2.95, items: Parameters<typeof sketch>[1] = [{ mesh: a.ruin(), x: -g }, { mesh: a.whole(), x: g }];
   if (a.mover) items.push({ mesh: a.mover.mesh(), x: g, dx: a.mover.at[0], y: a.mover.at[1], z: a.mover.at[2] });
   sketch(`.context/ruins/${kind}-sketch.png`, items, (Number(yaw) * Math.PI) / 180, (Number(pitch) * Math.PI) / 180, 118, 2.3);
 }
