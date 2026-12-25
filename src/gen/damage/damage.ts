@@ -25,11 +25,11 @@
 // sound part up to its own roof line. Stone kinds never burn past soot.
 
 import { AIRBORNE } from '@/gen/airborne';
-import { SETTLING } from '@/world/damage';
+import { isLifted, SETTLING } from '@/world/damage';
 import { RUBBLE_REACH, shaftFall } from '@/world/rubble';
-import { fellWhole, footingCounts, lostEdge, lostFloor } from '@/world/stands';
+import { fellTo, fellWhole, footingCounts, lostEdge, lostFloor } from '@/world/stands';
 import { flagFrame } from '@/gen/flag/flag.gen';
-import { CELL_H, columnIndex, DIR4, SEA_Y, inColumnBounds, key, keyX, keyY, keyZ, type Dir4 } from '@/core/grid';
+import { CELL_H, columnIndex, DIR4, SEA_Y, SIZE_Y, inColumnBounds, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { hash, hashCombine, rand } from '@/core/rand';
 import { styleVersion } from '@/core/style';
 import { oneStep, type GenOutput, type GeneratorRegistry } from '@/gen/api';
@@ -45,8 +45,9 @@ import { afloatTopple, chunkMatrix, debrisOf, debrisSteps, restMatrix, shaftColo
 import { ashFloor, beam, crackShape, fallenBeams, groundColour, heap, raftersOn, scorchRing, sootShape, studsOn } from './extras';
 import { cutField, levelOf, profileOf, STONE_KINDS, type Column, type Plane, type Profile } from './field';
 import { isWall, mergeQuads, SHAFT_WALL, shaftOf, solidWall } from './masonry';
-import { area, backOf, bounds, centroid, clip, clonePoly, normalOf, polysOf as polysOfMesh, Soup, tint, transformPoly, vert, type Poly, type Vert } from './poly';
+import { area, backOf, bounds, centroid, clip, clonePoly, FACES_STEP, normalOf, polysOf as polysOfMesh, polysSteps, Soup, tint, transformPoly, vert, type Poly, type Vert } from './poly';
 import { scaffold } from './scaffold';
+import { cellBehind } from './whose';
 
 /** The colour of the open ground under a column (what its scorch mark recovers to). */
 const groundUnder = (prof: Profile, x: number, z: number): [number, number, number] =>
@@ -376,10 +377,13 @@ export function* blastSteps(intact: MeshData, s: Structure, plan: ShapePlan): Ge
   const prof = profileOf(s, plan);
   if (!prof.damaged || topplesWhole(prof) || s.kind === 'tree' || !apiece(prof) || fellWhole(s, plan.world, plan.terrain)) return blastChunks(intact, s, plan);
   const field = cutField(prof, 'now');
-  const polys = facesOf(intact, prof);
+  const polys = shaftOf(prof) ? facesOf(intact, prof) : yield* polysSteps(intact);
   yield;
-  const { removed } = breakPolys(polys, field, true);
-  yield;
+  const removed: Poly[] = [];
+  for (let i = 0; i < polys.length; i += FACES_STEP) {
+    for (const p of breakPolys(polys.length > FACES_STEP ? polys.slice(i, i + FACES_STEP) : polys, field, true).removed) removed.push(p);
+    yield;
+  }
   return yield* chunkSteps(intact, removed, prof, () => lookOf(polys, prof, field));
 }
 
@@ -456,9 +460,17 @@ function lookOf(polys: readonly Poly[], prof: Profile, field: Field): Look {
 
 /** The rubble heaps of a structure's columns blown down, as they lie once its pieces have landed (the flight raises them as the pieces come in). Null if there are none. */
 export function heapsOf(intact: MeshData, s: Structure, plan: ShapePlan): MeshData | null {
+  const g = heapSteps(intact, s, plan);
+  for (;;) {
+    const n = g.next();
+    if (n.done) return n.value;
+  }
+}
+export function* heapSteps(intact: MeshData, s: Structure, plan: ShapePlan): Generator<void, MeshData | null> {
   const prof = profileOf(s, plan);
   if (s.kind === 'dock' || s.kind === 'tree' || afloat(prof) || fellWhole(s, plan.world, plan.terrain)) return null;
-  const polys = polysOfMesh(intact);
+  const polys = yield* polysSteps(intact);
+  yield;
   const color = mix3(averageColor(polys, wallInks(polys)), rgb(DAMAGE_COLORS.rubble), 0.55);
   const b = new MeshBuilder({ ink: s.id });
   for (const col of prof.columns.values()) if (col.stage === 3 && col.cause === 'blast' && !col.mending && ownHeap(col)) heap(b, col, hash(s.seed, col.x, col.z), color);
@@ -478,8 +490,25 @@ function debrisPart(removed: readonly Poly[], prof: Profile): Poly[] {
 export function damageOutput(out: GenOutput, s: Structure, plan: ShapePlan): GenOutput {
   const prof = profileOf(s, plan);
   if (!prof.damaged || out.mesh.position.length === 0) return out;
+  // (Fighting 38) What was lifted out whole is drawn by what lifted it.
+  const lifted = s.cells.filter((c) => isLifted(plan.world.blocks.get(c)?.ruin));
+  // (Or the last of it, broken, lost its place after: there is nothing of it up there to be seen.)
+  if (lifted.length && s.cells.every((c) => lifted.includes(c) || fellTo(plan.world, plan.terrain, c) >= 0)) return { mesh: mergeMeshes([]), anchors: out.anchors };
+  if (lifted.length) out = { ...out, mesh: outOf(out.mesh, s, new Set(lifted)) };
   const mesh = fellWhole(s, plan.world, plan.terrain) ? wholeDamage(out.mesh, prof) : s.kind === 'tree' ? treeDamage(out.mesh, prof) : afloat(prof) ? afloatDamage(out.mesh, prof) : buildingDamage(out.mesh, prof);
   return { mesh, anchors: out.anchors };
+}
+
+/** A drawing without its faces in these cells. */
+function outOf(m: MeshData, s: Structure, cells: ReadonlySet<CellKey>): MeshData {
+  const at: number[] = [], all = new Set(s.cells), has = (c: CellKey): boolean => all.has(c);
+  for (let i = 0; i < m.position.length; i += 9) if (!cells.has(cellBehind(m, i, has))) at.push(i / 3, i / 3 + 1, i / 3 + 2);
+  const pick = <T extends Float32Array | Uint8Array | Uint16Array>(a: T, k: number): T => {
+    const out = new (a.constructor as new (n: number) => T)(at.length * k);
+    at.forEach((v, i) => { for (let d = 0; d < k; d++) out[i * k + d] = a[v * k + d]!; });
+    return out;
+  };
+  return { position: pick(m.position, 3), normal: pick(m.normal, 3), color: pick(m.color, 3), pattern: pick(m.pattern, 1), inkId: pick(m.inkId, 1), edge: pick(m.edge, 1), sway: pick(m.sway, 1) };
 }
 
 /** `rubble` false: no heap and no pieces lying about (a wreck that went over into the water instead). */
@@ -1113,41 +1142,64 @@ function meshFloats(m: MeshData): number {
   return n;
 }
 
+/** Drawings without damage made before the blow (a wonder flown at: src/life/lights/wonders/falling), so none is made in the frame it breaks. */
+const ready = new Map<number, { key: number; out: GenOutput }>();
+export function keepReady(s: Structure, plan: ShapePlan, out: GenOutput): void {
+  ready.set(s.id, { key: hashStructure(s, plan, true), out });
+}
+export const dropReady = (): void => ready.clear();
+
 /** (Fighting 39) What a floor or a run of railings has lost with the blocks under it: tests of a point of its drawing. */
 interface Lost {
+  /** Nothing of it is left. */
+  all: boolean;
   lost(x: number, y: number, z: number): boolean;
-  /** The columns it is within, a little over: x0, z0, x1, z1. */
+  /** The columns it is within, and as far out as a post or a bush of it reaches: x0, z0, x1, z1. */
   box: readonly [number, number, number, number];
 }
 function lostOf(s: Structure, plan: ShapePlan): Lost | null {
   if (!footingCounts()) return null;
-  const cells = s.edges.length > 0 ? [] : s.cells.filter((c) => plan.floorAt.get(c) === s.id && lostFloor(plan.world, c));
-  const edges = s.edges.filter((e) => lostEdge(plan.world, plan.terrain, e));
-  if (cells.length === 0 && edges.length === 0) return null;
-  const at = new Set(cells), rail = new Set(edges);
+  // (Its squares, or its edges: which of them still lie on something.)
+  const rail = s.edges.length > 0, own = new Map<number, boolean>();
+  if (rail) for (const e of s.edges) own.set(e, lostEdge(plan.world, plan.terrain, e));
+  else for (const c of s.cells) if (plan.floorAt.get(c) === s.id) own.set(c, lostFloor(plan.world, c));
+  const gone = [...own].filter(([, l]) => l).map(([c]) => (rail ? c >> 1 : c));
+  if (gone.length === 0) return null;
   const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const c of [...cells, ...edges.map((e) => e >> 1)]) {
-    box[0] = Math.min(box[0], keyX(c) - 0.4);
-    box[1] = Math.min(box[1], keyZ(c) - 0.4);
-    box[2] = Math.max(box[2], keyX(c) + 1.4);
-    box[3] = Math.max(box[3], keyZ(c) + 1.4);
+  for (const c of gone) {
+    box[0] = Math.min(box[0], keyX(c) - 0.8);
+    box[1] = Math.min(box[1], keyZ(c) - 0.8);
+    box[2] = Math.max(box[2], keyX(c) + 1.8);
+    box[3] = Math.max(box[3], keyZ(c) + 1.8);
   }
+  // (Whatever of it is there is of the nearest square or edge of its own, on its level or over it: a post, a bush and a
+  // kerb reach out of theirs. Between two as near, what stands keeps it.)
   const lost = (x: number, y: number, z: number): boolean => {
     const l = Math.floor((y + 0.3) / CELL_H), cx = Math.floor(x), cz = Math.floor(z);
-    // (A bush is taller than a level: what stands in the cell goes with it.)
-    if (at.size > 0) for (let k = l; k >= Math.max(0, l - 2); k--) if (inColumnBounds(cx, cz) && at.has(key(cx, k, cz))) return true;
-    if (rail.size > 0 && l >= 0) {
-      const ex = Math.round(x) - 1, ez = Math.round(z) - 1;
-      if (Math.abs(x - ex - 1) < 0.3 && inColumnBounds(ex, cz) && rail.has(key(ex, l, cz) * 2)) return true;
-      if (Math.abs(z - ez - 1) < 0.3 && inColumnBounds(cx, ez) && rail.has(key(cx, l, ez) * 2 + 1)) return true;
+    let near = Infinity, is = false;
+    const look = (id: number, x0: number, z0: number, x1: number, z1: number, off: number): void => {
+      const at = own.get(id);
+      if (at === undefined) return;
+      const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) + off;
+      if (d < near - 0.02) [near, is] = [d, at];
+      else if (d < near + 0.02) is &&= at;
+    };
+    for (let k = Math.max(0, l - 2); k <= Math.min(SIZE_Y - 1, l + 1); k++) for (let ex = cx - 1; ex <= cx + 1; ex++) for (let ez = cz - 1; ez <= cz + 1; ez++) {
+      if (!inColumnBounds(ex, ez)) continue;
+      const c = key(ex, k, ez), off = k > l ? 1.5 : (l - k) * 0.5;
+      if (rail) {
+        look(c * 2, ex + 1, ez, ex + 1, ez + 1, off);
+        look(c * 2 + 1, ex, ez + 1, ex + 1, ez + 1, off);
+      } else look(c, ex, ez, ex + 1, ez + 1, off);
     }
-    return false;
+    return is;
   };
-  return { lost, box };
+  return { all: gone.length === own.size, lost, box };
 }
 /** Its drawing without that: cut along the squares. */
-function withoutLost(out: GenOutput, { lost, box }: Lost): GenOutput {
+function withoutLost(out: GenOutput, { all, lost, box }: Lost): GenOutput {
   if (out.mesh.position.length === 0) return out;
+  if (all) return { mesh: mergeMeshes([]), anchors: out.anchors };
   const soup = new Soup();
   for (const whole of polysOfMesh(out.mesh)) {
     let parts: Poly[] = [whole];
@@ -1181,6 +1233,10 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
     floats -= cache.get(id)?.floats ?? 0;
     cache.delete(id);
   };
+  const sound = (s: Structure, plan: ShapePlan, parts: Parameters<GeneratorRegistry['build']>[2], key: number): GenOutput => {
+    const r = ready.get(s.id);
+    return r?.key === key ? r.out : reg.build(s, plan, parts);
+  };
   const build: GeneratorRegistry['build'] = (s, plan, parts) => {
     const hurt = s.cells.some((c) => plan.world.blocks.get(c)?.ruin), lost = lostOf(s, plan);
     if (!hurt && !lost) {
@@ -1193,7 +1249,7 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
     if (e && e.key === key && e.style === style && e.parts === parts) {
       if (e.hash === s.hash) return e.out;
     } else {
-      const intact = reg.build(s, plan, parts);
+      const intact = sound(s, plan, parts, key);
       e = { key, style, parts, intact, floats: meshFloats(intact.mesh), hash: 0, out: intact };
     }
     e.out = hurt ? damageOutput(e.intact, s, plan) : e.intact;
@@ -1215,7 +1271,7 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
       drop(s.id);
       return reg.steps(s, plan, parts);
     },
-    intact: reg,
+    intact: { ...reg, build: (s, plan, parts) => (ready.size ? sound(s, plan, parts, hashStructure(s, plan, true)) : reg.build(s, plan, parts)) },
     // The latest damaged drawing, without building one (null for a sound or never-drawn structure).
     peek: (sid) => {
       const e = cache.get(sid);

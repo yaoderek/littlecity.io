@@ -43,10 +43,11 @@ import lines from './colossus.lines';
 import { act, atRest, awakeIn } from './act';
 import { filmWater } from '../../../films/hold';
 import { stagedColossus } from './acting';
-import { ARM, HEAD, newFrames, stand, type Frames, type Pose, type V3 } from './bones';
-import { bandMesh, eyeMesh, pupilMesh, rubbleMesh, sparkMesh } from './colossus.meshes';
+import { ARM, HEAD, newFrames, stand, type Frames, type PartName, type Pose, type V3 } from './bones';
+import { layGiant, type Blast, type GiantBody } from './felled';
+import { bandMesh, eyeMesh, pupilMesh, rubbleMesh, sparkMesh, woundMesh } from './colossus.meshes';
 import colossus, { COLOSSUS, offEndOn, OWNER, type Colossus, type ColossusNow, type ColossusTold } from './colossus.rules';
-import { Giant, Hollow } from './giant';
+import { Giant, Hollow, nearBody } from './giant';
 import { CHAINS, PLACE, type ChainId } from './place';
 import { fistOver } from './pose';
 
@@ -56,12 +57,23 @@ const NEAR = 150;
 const CLOSE = 105;
 /** Seconds its empty bar stands once it is free. */
 const LAST = 1.2;
+/** A missile's wound (Fighting 38): how wide, how many at once, and how long till it has healed (seconds). */
+const WOUND = { r: 1.7, most: 4, heals: 180 } as const;
 
 const [X0, Z0] = slotBox(slotOf('colossus')!);
 interface Eye {
   ball: InstanceHandle;
   free: InstanceHandle;
   pupil: InstanceHandle;
+}
+
+/** Where it was bitten: the part, and the wound's place on it. */
+interface Wound {
+  part: PartName;
+  on: number[];
+  t: number;
+  smoke: number;
+  h: InstanceHandle;
 }
 
 interface State {
@@ -72,6 +84,9 @@ interface State {
   waves: Waves | null;
   giant: Giant;
   hollow: Hollow;
+  /** What a missile may do to it (./felled.ts), and has done. */
+  body: GiantBody;
+  wounds: Wound[];
   pose: Pose;
   frames: Frames;
   /** Standing asleep or far off, as drawn: nothing to move. */
@@ -133,6 +148,7 @@ function hideAll(st: State): void {
   st.shown = false;
   st.cannons?.release();
   for (const h of loose(st)) h.setMatrix(HIDDEN);
+  for (const w of st.wounds) w.h.setMatrix(HIDDEN);
   for (const c of CHAINS) st.chains[c].hide();
   st.signs.begin();
   st.signs.end();
@@ -325,6 +341,69 @@ function sparks(st: State, x: number, y: number, z: number, n: number, big = 1):
   }
 }
 
+/** A missile's blast on it, that it stands through: a bite out of it where it was struck, its stone flying. */
+function wound(st: State, b: Blast): void {
+  const M = PLACE.middle, body = nearBody(), x = b.x - M.x, z = b.z - M.z;
+  let best = Infinity, part: PartName | null = null, at = 0;
+  for (const [name, mesh] of body ?? []) {
+    const f = st.frames[name], dx = x - f[12]!, dy = b.y - f[13]!, dz = z - f[14]!, p = mesh.position;
+    const lx = f[0]! * dx + f[1]! * dy + f[2]! * dz, ly = f[4]! * dx + f[5]! * dy + f[6]! * dz, lz = f[8]! * dx + f[9]! * dy + f[10]! * dz;
+    for (let i = 0; i < p.length; i += 9) {
+      const d = (p[i]! - lx) ** 2 + (p[i + 1]! - ly) ** 2 + (p[i + 2]! - lz) ** 2;
+      if (d < best) [best, part, at] = [d, name, i];
+    }
+  }
+  if (!part) return;
+  const { position: p, normal: q } = body!.get(part)!, r = WOUND.r, f = st.frames[part];
+  // (Which way the skin faces there: all of it round about that looks at what came, not one fold.)
+  const back = [0, 1, 2].map((i) => -(f[i * 4]! * b.dir[0] + f[i * 4 + 2]! * b.dir[1])), o = [p[at]!, p[at + 1]!, p[at + 2]!];
+  let n = [back[0]! * 0.01, back[1]! * 0.01, back[2]! * 0.01];
+  for (let i = 0; i < p.length; i += 3) {
+    if ((p[i]! - o[0]!) ** 2 + (p[i + 1]! - o[1]!) ** 2 + (p[i + 2]! - o[2]!) ** 2 > r * r * 1.7) continue;
+    const to = q[i]! * back[0]! + q[i + 1]! * back[1]! + q[i + 2]! * back[2]!;
+    if (to > 0) n = n.map((v, k) => v + q[i + k]! * to);
+  }
+  const long = Math.hypot(...n);
+  n = n.map((v) => v / long);
+  const l = Math.hypot(n[0]!, n[2]!) || 1;
+  // (As far out as the skin about its middle stands, that no fold of it covers the hole.)
+  let out = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    const d = [p[i]! - o[0]!, p[i + 1]! - o[1]!, p[i + 2]! - o[2]!], h = d[0]! * n[0]! + d[1]! * n[1]! + d[2]! * n[2]!;
+    if (h < 1 && d[0]! ** 2 + d[1]! ** 2 + d[2]! ** 2 - h * h < r * r * 0.8) out = Math.max(out, h);
+  }
+  // (Its Z out of the skin, its Y as near up as that lets it.)
+  const u = [n[2]! / l, 0, -n[0]! / l], v = [n[1]! * u[2]!, n[2]! * u[0]! - n[0]! * u[2]!, -n[1]! * u[0]!];
+  const on = [u[0]! * r, 0, u[2]! * r, 0, v[0]! * r, v[1]! * r, v[2]! * r, 0, n[0]! * r, n[1]! * r, n[2]! * r, 0, o[0]! + n[0]! * out, o[1]! + n[1]! * out, o[2]! + n[2]! * out, 1];
+  if (st.wounds.length >= WOUND.most) st.wounds.shift()!.h.release();
+  st.wounds.push({ part, on, t: 0, smoke: 0, h: st.stage.spawnMesh(woundMesh(), HIDDEN) });
+  dust(st, b.x, b.y, b.z, 14, 3.5);
+  dust(st, b.x, b.y - 2, b.z, 8, 2);
+  st.shake = 1;
+  soundAt(st.stage, 'crumble', b, { rate: 0.75, gain: 1.4 });
+  soundAt(st.stage, 'horn', b, { rate: 0.5, wait: 0.5 });
+}
+function drawWounds(st: State, dt: number): void {
+  if (!st.wounds.length) return;
+  st.wounds = st.wounds.filter((w) => {
+    if ((w.t += dt) > WOUND.heals) return w.h.release(), false;
+    const m = mulInto(st.m2, st.frames[w.part], w.on), k = Math.min(1, w.t * 6, (WOUND.heals - w.t) / 4);
+    for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) m[i] = m[i]! * k;
+    m[12] = m[12]! + PLACE.middle.x;
+    m[14] = m[14]! + PLACE.middle.z;
+    w.h.setMatrix(m);
+    if ((w.smoke -= dt) < 0 && w.t < 60) {
+      w.smoke = 0.5 + w.t * 0.03;
+      const x = m[12]!, y = m[13]!, z = m[14]!, look = Math.floor(w.t * 7) % 4, big = 1.1 * (1 - w.t / 80);
+      st.fx.play(`smoke${look}`, () => powderSmokeMesh(look), 2.6, (u, q) => {
+        const s = Math.max(0.01, big * easeOut(Math.min(1, u * 2.5)) * (1 - clamp01((u - 0.5) / 0.5)));
+        place(x + u * 2.5, y + 0.4 + u * 5, z - u, w.t, s, s, s, q);
+      });
+    }
+    return true;
+  });
+}
+
 function sayTold(st: State, api: Colossus): void {
   const k = api.now, stage = st.stage;
   for (const tl of api.told) {
@@ -409,9 +488,10 @@ export default defineSystem<State>({
   create: (ctx) => {
     const stage = ctx.stage;
     const span = Math.hypot(PLACE.posts.west.x - PLACE.feet.west.x, PLACE.ankle.y - 1.7, PLACE.posts.west.z - PLACE.feet.west.z - 4);
+    const frames = newFrames();
     const st: State = {
       stage, shape: null, fx: new Fx(stage), signs: new Signs(stage), waves: null,
-      giant: new Giant(stage, PLACE.middle), hollow: new Hollow(stage, giantCells().map(([x, y, z]): CellKey => key(X0 + x, y, Z0 + z))), pose: atRest(), frames: newFrames(), still: '', cannons: null,
+      giant: new Giant(stage, PLACE.middle), hollow: new Hollow(stage, giantCells().map(([x, y, z]): CellKey => key(X0 + x, y, Z0 + z))), pose: atRest(), frames, body: layGiant(stage, frames), wounds: [], still: '', cannons: null,
       ball: null, bands: null, posts: null,
       chains: { west: new Chain(stage, span * 1.12), east: new Chain(stage, span * 1.12), wrist: new Chain(stage, PLACE.ball.chain) },
       eyes: [], fist: [0, 0, 0], laid: false, out: PLACE.ball.chain, shake: 0,
@@ -453,6 +533,16 @@ export default defineSystem<State>({
       st.hollow.empty(st.shape);
       if (far >= NEAR) standFar(st, k);
     }
+    // (Fighting 38) Felled, it is drawn by its fall (../../../wonders/falling); till its stones are cut it stands as it stood.
+    st.body.free = api.there && api.won && k.phase === 'won' && st.giant.ready() && (st.still !== '' || st.laid);
+    if (st.body.down !== 'no') {
+      if (st.body.down === 'gone') {
+        hideAll(st);
+        st.giant.hide();
+      }
+      st.still = '';
+      return claimFlesh(st.stage, null, null, 'colossus');
+    }
     const near = her && Math.hypot(her.x - PLACE.middle.x, her.z - PLACE.middle.z) < NEAR && api.there;
     if (!near || !st.shape) {
       claimFlesh(st.stage, null, null, 'colossus');
@@ -466,6 +556,8 @@ export default defineSystem<State>({
     st.cannons.pose(st.shape, HIDDEN);
     drawGiant(st, k, helm ? her : null, far < CLOSE || stagedColossus(st.stage) !== null, t, dt);
     st.still = '';
+    for (const b of st.body.hurt.splice(0)) wound(st, b);
+    drawWounds(st, dt);
     drawChains(st, k, t, dt);
     drawSigns(st, k, helm, t);
     st.waves ??= new Waves(st.stage, (x, z) => st.api?.reaches(x, z) ?? false);
@@ -481,6 +573,7 @@ export default defineSystem<State>({
     st.giant.release();
     st.hollow.release();
     for (const h of loose(st)) h.release();
+    for (const w of st.wounds) w.h.release();
     for (const c of CHAINS) st.chains[c].release();
     st.signs.release();
     st.waves?.release();

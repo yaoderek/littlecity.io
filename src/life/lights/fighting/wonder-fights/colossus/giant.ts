@@ -95,6 +95,9 @@ function bodyNow(): Body | null {
   return whole;
 }
 
+/** Its parts as shaped, once they are unpacked. */
+export const nearBody = (): ReadonlyMap<PartName, MeshData> | null => whole?.near ?? null;
+
 export class Giant {
   private readonly near = new Map<PartName, InstanceHandle>();
   private readonly far = new Map<PartName, InstanceHandle>();
@@ -127,6 +130,13 @@ export class Giant {
     this.shows = want;
     for (const h of this.near.values()) h.setVisible(close);
     for (const h of this.far.values()) h.setVisible(!close);
+  }
+
+  /** Not drawn, till it is drawn again. */
+  hide(): void {
+    if (this.shows === null) return;
+    this.shows = null;
+    for (const h of [...this.near.values(), ...this.far.values()]) h.setVisible(false);
   }
 
   release(): void {

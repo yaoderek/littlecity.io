@@ -28,7 +28,7 @@ import { styleVersion } from '@/core/style';
 import { fallSeconds } from '@/gen/damage/fall';
 import { SHAFT_KINDS } from '@/world/rubble';
 import { fellTo, undermined, WHOLE_KINDS } from '@/world/stands';
-import { MEND_STEPS, packRuin, ruinCause, ruinMending, ruinSettling, ruinStage, unpackRuin, type DamageCause, type DamageStage } from '@/world/damage';
+import { isLifted, LIFTED, MEND_STEPS, packRuin, ruinCause, ruinMending, ruinSettling, ruinStage, unpackRuin, type DamageCause, type DamageStage } from '@/world/damage';
 
 /** Fixed simulation step, seconds. */
 export const STEP = 0.1;
@@ -147,6 +147,12 @@ export interface MischiefEngine {
   repair(cell: CellKey, amount?: number | 'all'): boolean;
   /** (Fighting 38) A block as it stood before (its ruin then; 0: sound), any fire on it out. */
   stand(cell: CellKey, ruin: number): boolean;
+  /** (Fighting 38) These go from where they stood without a piece or a sound: they are drawn falling elsewhere. What stood on them and is not of them comes down. */
+  lift(cells: readonly CellKey[]): boolean;
+  /** (Fighting 38) Theirs to lift soon: what is under them may go, and they wait. */
+  claim(cells: readonly CellKey[]): void;
+  /** What the last blow left without a footing is still being asked for (its edits are not all there yet). */
+  readonly undermining: boolean;
   douse(cell: CellKey, amount: number): void;
   step(dt: number, env: Env): void;
   /** The edits since the last call, one per changed block, in cell order. */
@@ -155,6 +161,8 @@ export interface MischiefEngine {
   takeFallen(): StructureId[];
   /** Something is burning, or chunks are still in the air. */
   readonly busy: boolean;
+  /** Chunks are still in the air. */
+  readonly flying: boolean;
   burning(): Burning[];
   /** Fires out and forgotten, nothing pending: undo is taking it all back. */
   cancel(): void;
@@ -236,19 +244,32 @@ export function createMischiefEngine(seed: number): MischiefEngine {
     return true;
   };
 
+  const claimed = new Set<CellKey>();
+  /** Put up again by the world itself (`stand`): no mend of the player's, so it asks no light of theirs. */
+  const stood = new Set<CellKey>();
   /** Blocks gone down whose loads have not been asked about yet, and the buildings that came down with them. */
   let downs: CellKey[] = [];
   const fallen = new Set<StructureId>();
+  /** Downs whose loads are still to be asked about, about MANY falling a step of the page. */
+  const later: { cells: CellKey[]; fly: boolean; out: (c: CellKey) => readonly [number, number] }[] = [];
+  /** What has fallen, or been asked about, since the queue was last empty: none of it falls twice. */
+  let asked = new Set<CellKey>();
+  const MANY = 80;
   /**
    * (Fighting 39) What stood on the blocks that just went, or hung from them, comes down with them: another building, a
    * flag, a tree, a cannon. `out`: the way the blast blew (it goes over that way); `fly`: its pieces are seen to fall.
    */
-  const undermine = (fly: boolean, out: (c: CellKey) => readonly [number, number]): void => {
+  const undermine = (fly: boolean, out: (c: CellKey) => readonly [number, number], now = false): void => {
     if (downs.length === 0 || !world || !shape) return;
     const from = downs;
     downs = [];
+    // (Behind what waits already: each is asked about in its turn.)
+    if (later.length > 0 && !now) return void later.push({ cells: from, fly, out });
+    if (later.length === 0 && !now) asked = new Set();
     const w = world;
-    undermined(w, shape.terrain, from, (c) => ruinStage(ruinOf(c)) === 3, (c, by) => {
+    const rest = undermined(w, shape.terrain, from, (c) => ruinStage(ruinOf(c)) === 3, (c, by) => {
+      // (Fighting 38) Falls, or lies, as part of a great mass (lights/wonders/falling).
+      if (claimed.has(c) || isLifted(ruinOf(c))) return;
       const same = shape!.structureAt.get(c) === shape!.structureAt.get(by);
       const lay = ruinStage(ruinOf(c)) === 3;
       if (lay && (same || !fly)) return;
@@ -274,8 +295,10 @@ export function createMischiefEngine(seed: number): MischiefEngine {
         f.done = true;
         f.intensity = 0;
       }
-    });
+    }, MANY, asked);
     downs = [];
+    // (A wonder's whole wall gone at once: the rest in the frames to come, the same in the end whatever the order.)
+    if (rest.length) later.unshift({ cells: rest, fly, out });
   };
 
   /** Buildings with new pieces in the air, until `timeFalls` has said for how long. */
@@ -549,7 +572,10 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       shape = next;
       world = next.world;
       // Pending values the world now holds are done; blocks that are gone take their fires along.
-      for (const [cell, v] of pending) if ((world.blocks.get(cell)?.ruin ?? 0) === v || !world.blocks.has(cell)) pending.delete(cell);
+      for (const [cell, v] of pending) if ((world.blocks.get(cell)?.ruin ?? 0) === v || !world.blocks.has(cell)) {
+        pending.delete(cell);
+        stood.delete(cell);
+      }
       for (const cell of fires.keys()) if (!world.blocks.has(cell)) fires.delete(cell);
     },
     ignite(cell) {
@@ -707,7 +733,26 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       fires.delete(cell);
       settling.delete(cell);
       setRuin(cell, ruin);
+      stood.add(cell);
       return true;
+    },
+    claim(cells) {
+      for (const c of cells) claimed.add(c);
+    },
+    lift(cells) {
+      let any = false;
+      for (const c of cells) {
+        claimed.delete(c);
+        if (!world?.blocks.has(c)) continue;
+        fires.delete(c);
+        settling.delete(c);
+        setRuin(c, LIFTED);
+        downs.push(c);
+        any = true;
+      }
+      undermine(true, () => [0, 0]);
+      timeFalls();
+      return any;
     },
     douse(cell, amount) {
       const f = fires.get(cell);
@@ -721,7 +766,21 @@ export function createMischiefEngine(seed: number): MischiefEngine {
         }
       } else f.heat = Math.max(0, f.heat - amount);
     },
+    get undermining() {
+      return later.length > 0;
+    },
     step(dt, env) {
+      if (later.length > 0) {
+        for (let left = MANY * 4; left > 0 && later.length > 0; ) {
+          const l = later.shift()!, had = asked.size, waits = later.length;
+          left -= Math.min(l.cells.length, MANY);
+          downs.push(...l.cells);
+          undermine(l.fly, l.out, true);
+          left -= asked.size - had;
+          if (later.length > waits) break;
+        }
+        timeFalls();
+      }
       acc += dt;
       while (acc >= STEP - 1e-9) {
         acc -= STEP;
@@ -735,7 +794,7 @@ export function createMischiefEngine(seed: number): MischiefEngine {
         const v = pending.get(cell)!;
         const b = world.blocks.get(cell);
         if (!b || (b.ruin ?? 0) === v) continue;
-        out.push(v === 0 ? { type: 'repair', cell } : { type: 'setRuin', cell, ruin: v });
+        out.push(v === 0 && !stood.has(cell) ? { type: 'repair', cell } : { type: 'setRuin', cell, ruin: v });
       }
       return out;
     },
@@ -744,6 +803,9 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       const out = [...fallen];
       fallen.clear();
       return out;
+    },
+    get flying() {
+      return settling.size > 0;
     },
     get busy() {
       if (settling.size > 0) return true;
@@ -772,6 +834,9 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       settling.clear();
       dropped.clear();
       downs = [];
+      claimed.clear();
+      stood.clear();
+      later.length = 0;
       fallen.clear();
       acc = 0;
     },

@@ -14,7 +14,7 @@
 // Caps: a tower's gulls 3/2/0 while dark, 1/1/0 lit, 7/4/0 more as it is lit; at the rough levels no night pool.
 
 import type { Mat4Like } from '@/core/mat4';
-import { CELL_H, key, SEA_Y, SIZE_Y, type CellKey } from '@/core/grid';
+import { CELL_H, key } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire, Lighthouse } from '@/empire/lights-api';
@@ -25,7 +25,6 @@ import { beaconLay } from '@/life/lights/finds/layout';
 import { SeaGull } from '@/life/lights/sea/life/seabirds';
 import { seaOf } from '@/life/lights/sea/show';
 import { appView, capFor, rough } from '@/life/lights/view';
-import { mischiefOf } from '@/life/mischief/director';
 import { firelightMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
@@ -35,13 +34,16 @@ import { lampGlowMesh, rayMesh, towerBeamMesh, towerCut, towerMesh, towerOutline
 import { setTowerBoxes } from '@/render/mist';
 import type { ShapePlan } from '@/resolve/plan';
 import { slotOf } from '@/world/big/chart';
+import { ruinStage } from '@/world/damage';
+import gun from '../sea/acts/gun.rules';
 import { noseOf } from '../sea/missile/flight';
 import { flownOn } from '../sea/missile/pilot';
 import { standSolid } from '../fighting/blast/solid';
 import { PLATEAU } from '../wonders/great-lighthouse';
 import { greatOnWonder } from './chain';
+import { crushOn, landFrom } from './fall/land';
 import { Falling, UP } from './fall/falling';
-import { takeBlows, tellDown } from './fall/falls';
+import { blowAt, takeBlows, tellDown } from './fall/falls';
 import { drawingOf, tell, type LighthouseSeen } from './slot';
 import fallen, { N as FALLEN } from './fallen-tower/fallen-tower.rules';
 import { beamAt, lampAt, LIGHTING, towerLook, wonderLamps } from './towers';
@@ -89,6 +91,8 @@ interface Tower {
   lampBack: number;
   /** Its whole drawing is hidden. */
   gone: boolean;
+  /** (Fighting 38) Her balls on it since it last broke, and the seconds since the last. */
+  balls: { n: number; since: number };
 }
 
 interface State {
@@ -102,6 +106,8 @@ interface State {
   /** The wonders' own lanterns (./towers.ts `wonderLamps`), once asked. */
   lamps: ReturnType<typeof wonderLamps> | null;
   again: number;
+  /** Her balls already counted. */
+  counted: WeakSet<object>;
 }
 
 const states = new WeakMap<LifeStage, State>();
@@ -166,7 +172,7 @@ function look(st: State): void {
     if (!w) {
       const at = stand(st, l);
       if (!at) continue;
-      w = { l, ...at, mesh: null, drawn: null, t: l.state === 'lit' ? Infinity : -1, gulls: [], startled: [], glow: null, spark: null, beam: null, pool: null, rays: [], seed: hash(st.seed, 'light', l.id), fall: null, lampBack: 1, gone: false };
+      w = { l, ...at, mesh: null, drawn: null, t: l.state === 'lit' ? Infinity : -1, gulls: [], startled: [], glow: null, spark: null, beam: null, pool: null, rays: [], seed: hash(st.seed, 'light', l.id), fall: null, lampBack: 1, gone: false, balls: { n: 0, since: 0 } };
       st.towers.set(l.id, w);
     }
     w.l = l;
@@ -208,7 +214,7 @@ function eyeFrom(p: { x: number; y: number; z: number }): { yaw: number; pitch: 
 function drawLamp(st: State, w: Tower, signals: Signals): void {
   const { x, y, z } = w.lamp;
   const s = signals.time.seconds, night = 1 - signals.time.light;
-  const lamp = w.fall && !w.fall.whole ? { glow: 0, spark: 0, lit: false } : w.t < 0 ? { glow: 0, spark: 0, lit: false } : w.t === Infinity ? { glow: w.lampBack, spark: 0, lit: true } : lampAt(w.t);
+  const lamp = (w.fall && !w.fall.whole) || (!w.look && w.gone) ? { glow: 0, spark: 0, lit: false } : w.t < 0 ? { glow: 0, spark: 0, lit: false } : w.t === Infinity ? { glow: w.lampBack, spark: 0, lit: true } : lampAt(w.t);
   const eye = eyeFrom(w.lamp);
   const vast = w.look === 'pharos';
   const chain = w.look === 'stripes' || w.look === 'stone' || w.look === 'rock';
@@ -301,6 +307,36 @@ function drawGulls(st: State, w: Tower, dt: number): void {
 
 /** A missile's tower is made ready to break from this far (columns), and this near its nose (its cosine). */
 const AIMED = { far: 420, nose: 0.86 } as const;
+/** Her cannon's balls that bring down what they hit (a galleon's broadside and a bit; the Great Lighthouse two), forgotten after so many seconds with none; the stones one last ball bursts. */
+const BALLS = { small: 8, great: 12, forgot: 90, near: 1.5, reach: 2.4 } as const;
+
+/** A bomb from above bursts at this share of the height still standing. */
+const THROUGH = 0.62;
+
+/** How far a point is from a tower's wall as it stood whole (columns). */
+function offWall(w: Tower, look: TowerLook, b: { x: number; y: number; z: number }): number {
+  const h = Math.max(0, b.y - w.foot.y), out = towerOutline(look, true), end = out[out.length - 1]!;
+  const r = (out.find(([, top]) => top >= h) ?? end)[0];
+  return Math.hypot(Math.max(0, Math.hypot(b.x - w.foot.x, b.z - w.foot.z) - r), Math.max(0, h - end[1]), Math.min(0, b.y - w.foot.y + 6));
+}
+
+/** Her balls on a tower: each chips it (../sea/acts/gun.show.ts), and enough of them are a blow where the last one struck. */
+function countBalls(st: State, dt: number): void {
+  for (const w of st.towers.values()) if (w.balls.n && (w.balls.since += dt) > BALLS.forgot) w.balls.n = 0;
+  for (const f of contentOf(st.empire!, gun)?.falls ?? []) {
+    if (!f.stone || f.y === undefined || st.counted.has(f)) continue;
+    st.counted.add(f);
+    const at = { x: f.x, y: f.y, z: f.z };
+    for (const w of st.towers.values()) {
+      if (!w.look || offWall(w, w.look, at) > BALLS.near) continue;
+      const most = w.look === 'pharos' ? BALLS.great : BALLS.small;
+      w.balls = { n: w.balls.n + 1, since: 0 };
+      if (w.balls.n < most) continue;
+      w.balls.n = 0;
+      blowAt(st.stage, { ...at, dir: [-f.stone.nx, -f.stone.nz], near: BALLS.near, reach: BALLS.reach });
+    }
+  }
+}
 
 function fallingOf(st: State, w: Tower): Falling | null {
   if (!w.look) return null;
@@ -308,42 +344,35 @@ function fallingOf(st: State, w: Tower): Falling | null {
   // (The Fallen Tower, raised and not yet lit, is drawn by its own; in its pieces there is nothing to fell.)
   const drawn = w.drawn ?? (w.l.n === FALLEN && (contentOf(st.empire!, fallen)?.up() ?? 0) >= PIECES ? 'dead' : null);
   if (!drawn) return null;
-  const { x, y, z, yaw } = w.foot, land = st.shape!.terrain, size = land.height.length ** 0.5, c = Math.cos(yaw), s = Math.sin(yaw);
-  const ground = (lx: number, lz: number): number | null => {
-    const gx = Math.floor(x + lx * c + lz * s), gz = Math.floor(z + lz * c - lx * s);
-    const h = gx < 0 || gz < 0 || gx >= size || gz >= size ? 0 : land.height[gx + gz * size]!;
-    return h > 0 ? h * CELL_H - y : null;
-  };
-  // (What a stone lands on: every block over the ground there.)
-  const crush = (cx: number, cz: number, r: number): void => {
-    const cells: CellKey[] = [], blocks = st.shape!.world.blocks;
-    for (let gz = Math.floor(cz - r); gz <= cz + r; gz++) for (let gx = Math.floor(cx - r); gx <= cx + r; gx++) {
-      if (gx < 0 || gz < 0 || gx >= size || gz >= size) continue;
-      for (let gy = land.height[gx + gz * size]!, top = Math.min(SIZE_Y, gy + 6); gy < top; gy++) if (blocks.has(key(gx, gy, gz))) cells.push(key(gx, gy, gz));
-    }
-    if (cells.length) mischiefOf(st.stage).crushNow(cells);
-  };
-  return (w.fall = new Falling(st.stage, towerMesh(w.look, drawn), towerCut(w.look), w.foot, { ground, sea: SEA_Y - y }, w.seed, crush));
+  return (w.fall = new Falling(st.stage, towerMesh(w.look, drawn), towerCut(w.look), w.foot, landFrom(st.shape!, w.foot), w.seed, (x, z, r) => crushOn(st.stage, st.shape!, x, z, r)));
 }
 
 /** (Fighting 38) What was struck breaks; the tower a missile flies at is made ready; what is down is told, and goes up again. */
 function breakTowers(st: State, dt: number): void {
   const o = flownOn(st.stage), f = o && o.phase !== 'blast' ? o.f : null;
+  countBalls(st, dt);
   for (const b of takeBlows(st.stage)) {
     for (const w of st.towers.values()) {
       if (!w.look || Math.hypot(b.x - w.foot.x, b.z - w.foot.z) > 60) continue;
-      const h = Math.max(0, b.y - w.foot.y), out = towerOutline(w.look, true);
-      const r = (out.find(([, top]) => top >= h) ?? out[out.length - 1]!)[0], over = Math.max(0, h - out[out.length - 1]![1]);
-      if (Math.hypot(Math.max(0, Math.hypot(b.x - w.foot.x, b.z - w.foot.z) - r), over, Math.min(0, b.y - w.foot.y + 6)) > b.near) continue;
-      fallingOf(st, w)?.blow({ ...b, reach: Math.min(b.reach, 1.2 + towerSize(w.look).top * 0.07) });
+      if (offWall(w, w.look, b) > b.near) continue;
+      const y = b.above ? w.foot.y + THROUGH * Math.min(b.y - w.foot.y, towerSize(w.look).top, w.fall?.broke ?? Infinity) : b.y;
+      fallingOf(st, w)?.blow({ ...b, y, reach: Math.min(b.reach, 1.2 + towerSize(w.look).top * 0.07) });
     }
   }
   for (const w of st.towers.values()) {
-    if (!w.look) continue;
+    if (!w.look) {
+      // (A wonder's own lantern burns while its block stands: felled with the wonder, it is out, and comes back with it.)
+      const { x, y, z } = w.lamp;
+      w.gone = ruinStage(st.shape!.world.blocks.get(key(Math.floor(x), Math.floor(y / CELL_H), Math.floor(z)))?.ruin) === 3;
+      w.lampBack = w.gone ? 0 : Math.min(1, w.lampBack + dt / UP.lamp);
+      continue;
+    }
     if (f && !w.fall) {
       const n = noseOf(f), dx = w.foot.x - f.x, dz = w.foot.z - f.z, d = Math.hypot(dx, dz);
       if (d < AIMED.far && (dx * n[0] + dz * n[2]) / Math.max(1, d * Math.hypot(n[0], n[2])) > AIMED.nose) fallingOf(st, w);
     }
+    // (And one her guns have half broken.)
+    if (!w.fall && w.balls.n >= 4) fallingOf(st, w);
     const q = w.fall;
     if (w.lampBack < 1 && !(q && !q.whole)) w.lampBack = Math.min(1, w.lampBack + dt / UP.lamp);
     if (!q) continue;
@@ -353,7 +382,7 @@ function breakTowers(st: State, dt: number): void {
       w.lampBack = 0;
     }
     // (Up again; or made ready, and the missile went elsewhere.)
-    if (up || (q.whole && !o)) {
+    if (up || (q.whole && !o && !w.balls.n && !q.struck)) {
       q.release();
       w.fall = null;
       st.again = 0;
@@ -408,7 +437,7 @@ export default defineSystem<State>({
   id: 'lights.lighthouses.towers',
   order: 44,
   create(ctx) {
-    const st: State = { stage: ctx.stage, seed: ctx.seed, shape: null, empire: null, offs: [], towers: new Map(), told: new Map(), lamps: null, again: 0 };
+    const st: State = { stage: ctx.stage, seed: ctx.seed, shape: null, empire: null, offs: [], towers: new Map(), told: new Map(), lamps: null, again: 0, counted: new WeakSet() };
     states.set(ctx.stage, st);
     return st;
   },

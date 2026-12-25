@@ -8,17 +8,18 @@
 // What it does to ships is the rules' (./missile.rules.ts); what is seen and heard of it is ./missile.show.ts, which reads
 // `flownOn(stage)`.
 
-import { CELL_H, key, keyX, keyZ, SEA_Y, SIZE_Y, type CellKey } from '@/core/grid';
+import { CELL_H, key, SEA_Y, SIZE_Y, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { JobInput } from '@/empire/jobs/types';
 import type { LifeStage } from '@/life/api';
 import { mischiefOf } from '@/life/mischief/director';
 import type { EyePose } from '@/render/api';
-import { SLOTS, slotBox } from '@/world/big/chart';
+import { SLOTS, slotBox, slotOf } from '@/world/big/chart';
 import { unpackRuin } from '@/world/damage';
 import { inSolid } from '../../fighting/blast/solid';
-import { blowAt, downOn, type Down } from '../../lighthouses/fall/falls';
-import { ironRing } from '../../wonders/iron-city.plan';
+import { giantOn, inGiant } from '../../fighting/wonder-fights/colossus/felled';
+import { blowAt, burstAt, downOn, type Down } from '../../lighthouses/fall/falls';
+import { giantCells } from '../../wonders/colossus';
 import { FLIGHT, flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull } from './flight';
 
 export const PILOT = {
@@ -128,17 +129,16 @@ const turnTo = (a: number, b: number): number => ((((b - a) % 360) + 540) % 360)
 const DEG = Math.PI / 180;
 const NO_HANDS = { x: 0, y: 0, dx: 0, dy: 0, boost: false };
 
-/** What the blast leaves standing: the wonders and the great lighthouses. The Iron City's guns, walls and works break, its heart stands. */
-const KEPT = SLOTS.map((s) => ({ id: s.id, x: s.x, z: s.z, box: slotBox(s) }));
-export function spared(cell: CellKey, kind: string | undefined): boolean {
-  const x = keyX(cell), z = keyZ(cell);
-  for (const k of KEPT) {
-    const [x0, z0, x1, z1] = k.box;
-    if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
-    if (kind === 'cannon' || k.id === 'great-lighthouse') return false;
-    return k.id === 'iron-city' ? ironRing(x - x0, z - z0) === 'inner' && Math.hypot(x - k.x, z - k.z) < 12 : true;
+/** (Fighting 38) What the blast leaves as it is: only the blocks inside the Colossus, which nobody sees (its body is drawn, and falls by itself). */
+let inside: Set<CellKey> | null = null;
+export const spared = (cell: CellKey): boolean => insideGiant().has(cell);
+/** Those blocks. */
+export function insideGiant(): ReadonlySet<CellKey> {
+  if (!inside) {
+    const s = slotOf('colossus'), [x0, z0] = s ? slotBox(s) : [0, 0];
+    inside = new Set(s ? giantCells().map(([x, y, z]) => key(x0 + x, y, z0 + z)) : []);
   }
-  return false;
+  return inside;
 }
 
 /** What a nose laid this way comes to: the nearest wonder or town in its way within a flight, or the sea ahead. */
@@ -169,6 +169,9 @@ export function createPilot(host: PilotHost): Pilot {
     solid(x, y, z) {
       // (Lighthouses 11) A lighthouse's drawn tower.
       if (inSolid(x, y, z)) return true;
+      // (Fighting 38) The Colossus, as it stands: its drawn body, not the arches inside it.
+      const giant = giantOn(host.stage);
+      if (giant && inGiant(giant, x, y, z)) return true;
       const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
       if (cx < 0 || cz < 0 || cy < 0 || cx >= host.size || cz >= host.size || cy >= SIZE_Y) return false;
       const b = host.world().blocks.get(key(cx, cy, cz));
@@ -242,8 +245,8 @@ export function createPilot(host: PilotHost): Pilot {
     const d = mischiefOf(host.stage), town = d.town;
     host.goesOff({ x: p[0], z: p[2] });
     // (On a tower its cloud goes up a little short of it: the stem would hide the fall.)
-    const [bx, , bz] = noseOf({ heading: on.f.heading, pitch: 0 }), short = inSolid(x + bx, y, z + bz) || inSolid(x, y, z) ? PILOT.short : 0;
-    const was = d.nukeNow([p[0] - bx * short, p[1], p[2] - bz * short], (c) => spared(c, host.world().blocks.get(c)?.kind), PILOT.mega);
+    const [bx, , bz] = noseOf({ heading: on.f.heading, pitch: 0 }), g = giantOn(host.stage), short = inSolid(x + bx, y, z + bz) || inSolid(x, y, z) || (g && inGiant(g, x + bx, y, z + bz)) ? PILOT.short : 0;
+    const was = d.nukeNow([p[0] - bx * short, p[1], p[2] - bz * short], spared, PILOT.mega);
     const down = new Set<number>();
     for (const h of was.hit) {
       const id = h.stage >= 2 ? town?.structureAt.get(h.cell) : undefined;
@@ -252,6 +255,7 @@ export function createPilot(host: PilotHost): Pilot {
     on.buildings = down.size;
     host.blast({ x: p[0], y: p[1], z: p[2] });
     const [nx, , nz] = noseOf({ heading: on.f.heading, pitch: 0 });
+    burstAt(host.stage, { x: p[0], y: p[1], z: p[2], dir: [nx, nz], hit: was.hit });
     blowAt(host.stage, { x: p[0], y: p[1], z: p[2], dir: [nx, nz], near: PILOT.wall, reach: PILOT.stones });
   };
   const watched = (o: Flown): EyePose => {
@@ -277,7 +281,7 @@ export function createPilot(host: PilotHost): Pilot {
    * (Fighting 38) A tower comes down: from where it was thrown back to, the eye goes round to the side of its fall, far
    * enough off that all of it is in the picture, and follows it to the ground.
    */
-  let stand: { eye: [number, number, number]; aim: [number, number, number]; down: number } | null = null;
+  let stand: { eye: [number, number, number]; aim: [number, number, number]; down: number; from: number } | null = null;
   const beside = (o: Flown, base: EyePose, d: Down, dt: number): EyePose => {
     const { off, ease, after } = PILOT.stand, far = Math.max(PILOT.stand.least, d.tall * off), [dx, dz] = d.dir, f = d.foot;
     if (!stand) {
@@ -298,14 +302,14 @@ export function createPilot(host: PilotHost): Pilot {
       };
       // (The side it was thrown back to already; the other, if land is in the way there.)
       const lean = (base.eye[0] - f.x) * -dz + (base.eye[2] - f.z) * dx >= 0 ? 1 : -1, a = spot(lean), b = spot(-lean);
-      stand = { eye: b[1] < a[1] - 1 ? b : a, aim: [f.x, f.y + d.tall * 0.42, f.z], down: 0 };
+      stand = { eye: b[1] < a[1] - 1 ? b : a, aim: [f.x, f.y + d.tall * 0.42, f.z], down: 0, from: o.t };
     }
     // (Its aim goes with what falls, slowly, and never leaves the tower's foot out.)
     const m = d.middle, to = m ? [f.x + (m[0] - f.x) * 0.55, f.y + Math.max(d.tall * 0.16, (m[1] - f.y) * 0.7), f.z + (m[2] - f.z) * 0.55] : null, g = 1 - Math.exp(-dt / 0.7);
     if (to) for (let i = 0; i < 3; i++) stand.aim[i]! += (to[i]! - stand.aim[i]!) * g;
     stand.down = m ? 0 : stand.down + dt;
     if (stand.down > after) stand.down = Infinity;
-    const k = smooth(o.t / ease), e = base.eye.map((v, i) => v + (stand!.eye[i]! - v) * k) as [number, number, number];
+    const k = smooth((o.t - stand.from) / ease), e = base.eye.map((v, i) => v + (stand!.eye[i]! - v) * k) as [number, number, number];
     const ax = stand.aim[0] - e[0], ay = stand.aim[1] - e[1], az = stand.aim[2] - e[2], j = d.shake * d.shake * 0.5;
     const yaw = (Math.atan2(-ax, -az) / DEG + 360) % 360, pitch = Math.atan2(ay, Math.hypot(ax, az)) / DEG;
     return { ...base, eye: e, yaw: base.yaw + turnTo(base.yaw, yaw) * k + Math.sin(clock * 43) * j, pitch: base.pitch + (pitch - base.pitch) * k + Math.sin(clock * 39 + 1) * j, stream: [f.x, f.z, 0] };

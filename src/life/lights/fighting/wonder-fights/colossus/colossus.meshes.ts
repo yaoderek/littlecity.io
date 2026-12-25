@@ -59,6 +59,27 @@ export function rubbleMesh(): MeshData {
     return b.build();
   });
 }
+/** (Fighting 38) A bite out of its skin: a ragged black hollow, its broken rim pale and standing proud. Flat on z = 0, out along +Z, about 1 across its half. */
+export function woundMesh(): MeshData {
+  return cached('colossus-wound', () => {
+    const b = new MeshBuilder({ ink: 'colossus-wound' }), n = 13;
+    const at = (i: number, r: number, z: number): Vec3 => {
+      const a = (i / n) * Math.PI * 2, k = r * (1 + 0.24 * Math.sin(i * 2.7) + 0.14 * Math.sin(i * 5.3 + 1));
+      return [Math.cos(a) * k, Math.sin(a) * k, z];
+    };
+    b.setPattern(airborne(PATTERN.none));
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      b.setInk('scorch').setColor('#6d5b4c');
+      b.quad(at(i, 1.35, 0.05), at(j, 1.35, 0.05), at(j, 0.95, 0.22), at(i, 0.95, 0.22));
+      b.setInk('rim').setColor('#ead9b8');
+      b.quad(at(i, 0.95, 0.22), at(j, 0.95, 0.22), at(j, 0.72, 0.1), at(i, 0.72, 0.1));
+      b.setInk('hole').setColor('#2f2723');
+      b.tri(at(i, 0.72, 0.1), at(j, 0.72, 0.1), [0, 0, 0.07]);
+    }
+    return b.build();
+  });
+}
 /** Half a broken link, for the pieces of a chain that flies apart. */
 export function sparkMesh(): MeshData {
   return cached('colossus-spark', () => {

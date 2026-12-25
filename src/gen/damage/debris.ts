@@ -801,9 +801,12 @@ function toppleOf(removed: readonly Poly[], col: Column, prof: Profile): Chunk {
   const sides = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
   const start = Math.floor(rand(seed, 'topple') * 4);
   let dir: readonly [number, number] = sides[start]!;
+  // (Fighting 39) What it stood on is gone too: right over, any way, and down to where it lies.
+  const any = rand(seed, 'topple') * Math.PI * 2;
   // Blown over by a blast: away from it (the ruin keeps the way). Otherwise toward open ground.
   const fell = ruinFall(prof.plan.world.blocks.get(prof.s.cells[0]!)?.ruin);
-  if (fell >= 0) dir = DIR4[fell]!;
+  if (col.fell) dir = [Math.cos(any), Math.sin(any)];
+  else if (fell >= 0) dir = DIR4[fell]!;
   else {
     for (let i = 0; i < 4; i++) {
       const d = sides[(start + i) % 4]!;
@@ -824,7 +827,8 @@ function toppleOf(removed: readonly Poly[], col: Column, prof: Profile): Chunk {
   const ax = -dir[1];
   const az = dir[0];
   const height = Math.max(0.2, hi - lo);
-  const above = Math.max(0, lo - col.wreckBase);
+  const drop = col.fell ? Math.max(0, lo - col.wreckBase - (col.onHeap ?? 0)) : 0;
+  const above = col.fell ? 0 : Math.max(0, lo - col.wreckBase);
   const tip = -(Math.PI / 2 - Math.atan2(above, height * 0.7)) * 0.97;
   const dark = removed.length ? [removed[0]!.v[0]![6]! * 0.8, removed[0]!.v[0]![7]! * 0.8, removed[0]!.v[0]![8]! * 0.8] : null;
   return {
@@ -836,7 +840,7 @@ function toppleOf(removed: readonly Poly[], col: Column, prof: Profile): Chunk {
     tip,
     yaw: 0,
     key: hash(seed, 'topple'),
-    topple: { pivot },
+    topple: drop > 0 ? { pivot, drop } : { pivot },
   };
 }
 

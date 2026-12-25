@@ -63,7 +63,7 @@ export function goneWith(shape: ShapePlan, dressing: DressingPlan, ruined: Reado
   const inRuin = (cell: CellKey | undefined): boolean => {
     if (cell === undefined) return false;
     const s = shape.structureAt.get(cell);
-    // (Fighting 39: or it stood on the paving of a roof that is down.)
+    // (Fighting 39: or it stood on the paving of a roof that is down, or was lifted out.)
     return s === undefined ? lostFloor(world, cell) : ruined.has(s);
   };
   const sockets = new Map<string, Socket>();

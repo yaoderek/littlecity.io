@@ -35,11 +35,13 @@ export function vert(p: readonly number[], n: readonly number[], c: readonly num
  * faster than a buffer each: a burning building is cut up again at every step of its damage); each is its
  * own stretch of it, so changing one changes no other.
  */
-export function polysOf(mesh: MeshData): Poly[] {
+/** `polysOf`, so many faces at a time. */
+export function* polysSteps(mesh: MeshData): Generator<void, Poly[]> {
   const n = mesh.position.length / 9;
   const out: Poly[] = new Array(n);
   const buf = new Float64Array(n * 3 * VERT);
   for (let t = 0; t < n; t++) {
+    if (t % FACES_STEP === FACES_STEP - 1) yield;
     const v: Vert[] = new Array(3);
     for (let k = 0; k < 3; k++) {
       const i = t * 3 + k;
@@ -60,6 +62,15 @@ export function polysOf(mesh: MeshData): Poly[] {
     out[t] = { v, pattern: mesh.pattern[t * 3]!, ink: mesh.inkId[t * 3]! };
   }
   return out;
+}
+/** Faces of a mesh a step of work takes on. */
+export const FACES_STEP = 2500;
+export function polysOf(mesh: MeshData): Poly[] {
+  const g = polysSteps(mesh);
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value;
+  }
 }
 
 function lerpVert(a: Vert, b: Vert, t: number): Vert {

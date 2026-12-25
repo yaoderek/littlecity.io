@@ -18,7 +18,7 @@ import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, StructureId } from '
 import { dressingParts, socketOf } from '@/resolve/parts';
 import { damagedCells, goneWith, ruinedStructures } from '@/resolve/ruins';
 import { footingCounts, isDown, lostEdge, lostFloor } from '@/world/stands';
-import { ruinStage } from '@/world/damage';
+import { isLifted, ruinStage } from '@/world/damage';
 import type { SystemContext, Town } from '../api';
 import { dropsOf, type StandSpec, type Stood } from './drops';
 
@@ -100,7 +100,8 @@ export class Fittings {
       const up = above(c);
       if (up === NO_CELL) continue;
       const x = keyX(up) + 0.5, y = keyY(up) * CELL_H, z = keyZ(up) + 0.5, floor = w.floors.get(up);
-      if (floor && lostFloor(w, up)) this.waiting.push(() => void drops.fall({ mesh: () => slab(floor), at: translation(x, y, z), on: [c], small: true }));
+      // (Lifted out whole, a deck takes its floor along: lights/wonders/falling/stones.ts.)
+      if (floor && lostFloor(w, up) && !isLifted(w.blocks.get(c)?.ruin)) this.waiting.push(() => void drops.fall({ mesh: () => slab(floor), at: translation(x, y, z), on: [c], small: true }));
       for (let d = 0; d < 4; d++) {
         const e = edgeOf(up, d as Dir4), kind = e === NO_CELL ? undefined : w.edges.get(e);
         if (!kind || done.has(e) || !lostEdge(w, shape.terrain, e)) continue;

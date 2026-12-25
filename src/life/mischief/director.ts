@@ -183,6 +183,11 @@ export class Director {
     return this.engine.busy || this.bombs.length > 0 || this.waves.length > 0 || this.strikes.length > 0 || this.holds.size > 0;
   }
 
+  /** (Fighting 38) As `busy`, but a fire burning on somewhere, or a raid, does not count: what stands up again need not wait for those. */
+  get blowing(): boolean {
+    return this.engine.flying || this.engine.undermining || this.bombs.length > 0 || this.waves.length > 0 || this.strikes.length > 0;
+  }
+
   /**
    * Something that lasts minutes and has many causes (a raid, src/life/raid) holds the act open while it is on:
    * all it does is one undo step, and undo while it is on calls it off (the 'reset' event). Opens the act.
@@ -458,6 +463,19 @@ export class Director {
     return true;
   }
 
+  /** (Fighting 38) These blocks are gone from where they stood, with no pieces and no noise of their own: they are drawn falling (lights/wonders/falling). Free never calls it. */
+  liftOut(cells: readonly CellKey[]): void {
+    if (!this.engine.lift(cells)) return;
+    this.open();
+    this.unhurried = true;
+    this.lifting = true;
+  }
+  /** These are about to be lifted out: till then nothing brings them down block by block. */
+  claim(cells: readonly CellKey[]): void {
+    this.engine.claim(cells);
+  }
+  private lifting = false;
+
   private quietFrames = 0;
   private settleSoon(): void {
     this.quietFrames = 0;
@@ -658,17 +676,18 @@ export class Director {
   /** The mending has edits to write. */
   private mending = false;
   private writeDue(): boolean {
-    return this.editGap <= 0 || this.extra.length > 0 || this.waves.length > 0 || this.now() - this.lastWrite >= this.editGap;
+    return this.editGap <= 0 || this.lifting || this.extra.length > 0 || this.waves.length > 0 || this.now() - this.lastWrite >= this.editGap;
   }
 
   /** The app, once a frame: hands the engine's edits to the game, and closes the act when all is quiet. */
   flush(): void {
-    if (this.holdEdits || !(this.mending || this.writeDue())) return;
+    if (this.holdEdits || this.engine.undermining || !(this.mending || this.writeDue())) return;
     const edits = this.unhurried && this.asked ? [...this.asked] : [...this.engine.takeEdits(), ...this.extra];
     // (The engine's stay its own until the town holds them: asked for again, they are the same, and what was hit since.)
     if (edits.length > 0 && this.host?.ready?.(edits) === false) return void (this.asked = edits);
     this.asked = null;
     if (this.unhurried && !this.waves.some((w) => w.size > 1)) this.unhurried = false;
+    this.lifting = false;
     this.extra = [];
     if (edits.length > 0) {
       this.lastWrite = this.now();

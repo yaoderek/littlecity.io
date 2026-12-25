@@ -94,6 +94,13 @@ export const ruinCause = (v: number | undefined): DamageCause => ((v ?? 0) & BLA
 export const ruinMending = (v: number | undefined): boolean => ((v ?? 0) & MENDING) !== 0;
 export const ruinSettling = (v: number | undefined): boolean => ((v ?? 0) & SETTLING) !== 0;
 
+/**
+ * (Fighting 38) A block of a monument that fell in one piece with others: something else draws it, falling and lying, and nothing is
+ * drawn where it stood (a fire's rubble never flies: no other ruin has these bits). Never saved: a save has the monument standing.
+ */
+export const LIFTED = STAGE | SETTLING;
+export const isLifted = (v: number | undefined): boolean => ((v ?? 0) & (STAGE | BLAST | MENDING | SETTLING)) === LIFTED;
+
 /** Houses nobody, has no dressing, no shop: half-destroyed or worse, or in scaffolding. */
 export const ruinUninhabitable = (v: number | undefined): boolean => ruinStage(v) >= 2 || ruinMending(v);
 

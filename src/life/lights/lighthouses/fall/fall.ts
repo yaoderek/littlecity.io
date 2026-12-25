@@ -89,6 +89,8 @@ export interface Fall {
   middle(): [number, number, number] | null;
   /** A blast on it, standing, falling or down: as many as come, at any time. */
   blow(hit: Hit): void;
+  /** What has been cut loose of something built: these stones go together. */
+  topple(m: Mass, way: readonly [number, number]): void;
   step(dt: number, on: (e: FallEvent) => void): void;
   /** Stone `i` now, or null: under the sea. */
   pose(i: number): Lay | null;
@@ -99,6 +101,17 @@ export interface Fall {
 export interface Lay {
   at: readonly [number, number, number];
   turn: Rot;
+}
+
+/** A mass with nothing under it any more. */
+export interface Mass {
+  stones: number[];
+  /** Where it broke off: its height, the middle of the break and how far out from that it hinges. */
+  at: number;
+  mid: readonly [number, number];
+  r: number;
+  /** Nothing holds it at all. */
+  drop: boolean;
 }
 
 export interface Hit {
@@ -161,15 +174,23 @@ export function towerFall(stones: readonly Stone[], cut: Cut, world: FallWorld, 
     broke = at;
     dir = hit.dir;
     if (!over.length) return;
-    const top = Math.max(...over.map((i) => stones[i]!.from[1] + stones[i]!.half)), L = Math.max(1, top - at), e = R * 0.8;
+    goes(over, at, R * 0.8, [0, 0], dir);
+  };
+
+  /** These stones go over that way as one, hinged at height `at`, `e` out from `mid`; `drop`: nothing holds them, they just fall. */
+  function goes(over: number[], at: number, e: number, mid: readonly [number, number], [dx, dz]: readonly [number, number], drop = false): void {
+    const top = Math.max(...over.map((i) => stones[i]!.from[1] + stones[i]!.half)), L = Math.max(1, top - at);
     // The joints of the stages over the break; a long stage has one in its middle too.
     const joints = stages.flatMap((s) => (s.y1 - s.y0 > 12 * big ? [s.y0, (s.y0 + s.y1) / 2] : [s.y0])).filter((y) => y > at + 4 * big && y < top - 4 * big).sort((a, b) => b - a)
       .map((y, k) => ({ y, at: JOINT.first + JOINT.each * k + 0.06 * rand(seed, 'joint', k) }));
-    const f: [number, number, number] = [dx * e, at, dz * e];
+    const f: [number, number, number] = [mid[0] + dx * e, at, mid[1] + dz * e];
     const body: Body = { bits: over, axis: [dz, 0, -dx], from: t, foot: f, at: [...f], v: [0, 0, 0], lean: 0, w: 0, hinged: true, pull: (1.5 * G) / L, joints, struck: null };
     for (const i of over) Object.assign(bits[i]!, { state: 'with', body });
     bodies.push(body);
-  };
+    if (!drop) return;
+    free(body);
+    body.w = 0.06 + 0.1 * rand(seed, 'drop', over.length, at);
+  }
 
   function tumble(b: Bit, i: number, s: number): void {
     const a = rand(s, 'axis', i) * Math.PI * 2, l = Math.hypot(b.v[0], b.v[2]) || 1;
@@ -368,6 +389,13 @@ export function towerFall(stones: readonly Stone[], cut: Cut, world: FallWorld, 
       return n ? [x / n, y / n, z / n] : null;
     },
     blow,
+    topple(m, way) {
+      struckAt = t;
+      dir = way;
+      broke = m.at;
+      const ids = m.stones.filter((i) => bits[i]!.state === 'stands');
+      if (ids.length) goes(ids, m.at, m.r, m.mid, way, m.drop);
+    },
     step(dt, on) {
       for (spare += Math.min(dt, 0.1); spare >= STEP; spare -= STEP) tick(STEP, on);
     },
