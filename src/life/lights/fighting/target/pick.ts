@@ -39,7 +39,8 @@ export function pickAt(empire: Empire, her: { x: number; z: number }, eye: EyePo
   const seen: Seen[] = [];
   for (const foe of g.foes()) {
     if (!foe.afloat || foe.taken >= foe.hits || Math.hypot(foe.x - her.x, foe.z - her.z) > FOCUS.reach) continue;
-    const p = eyeToScreen(eye, [foe.x, 0.6, foe.z], w, h);
+    // (Fighting 35: a gun up on a tower where it is seen, not at the foot of its rock.)
+    const p = eyeToScreen(eye, [foe.x, foe.muzzle !== undefined && foe.long === undefined ? foe.muzzle : 0.6, foe.z], w, h);
     if (!p || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h) continue;
     seen.push({ id: foe.id, d: Math.hypot(p[0] - x, p[1] - y) });
   }

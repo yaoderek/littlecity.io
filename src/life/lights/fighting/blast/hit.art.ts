@@ -3,7 +3,7 @@
 //
 //   burst     a cartoon star of light, eight uneven points: cream at the heart, the lamp's yellow, a warm orange rim.
 //             Flat, drawn square to the eye (both faces), 1 across. Self-lit, so it reads by day and by night
-//   bang      the "!" over a struck ship: a warm red bar and dot inked round, flat, both faces, about 1 tall
+//   bang      the "!" over a struck ship: a golden bar and dot (red is a landing shot's and her target's alone, Fighting 35) inked round, flat, both faces, about 1 tall
 //   column    a chunky column of white water, 1 tall: a fat foot, a waist, a round head (the crown's drops fly off it)
 //   drop      one fat drop of water, about 0.2 across
 //   foam      a flat round of foam lying on the water, 1 across
@@ -19,7 +19,7 @@ import { PALETTE } from '@/style/palette';
 type P2 = readonly [number, number];
 
 /** The hit's colours: the lamp's warm light, never a harsh white. */
-export const HIT_COLOURS = { heart: '#fff6dc', light: PALETTE.yellow, rim: '#f19a48', bang: '#e2553c', ink: PALETTE.ink } as const;
+export const HIT_COLOURS = { heart: '#fff6dc', light: PALETTE.yellow, rim: '#f19a48', bang: '#f7c948', ink: PALETTE.ink } as const;
 
 /** Both faces of a flat picture: drawn as given, then turned half round about Y (its back faces −Z). */
 function twoFaced(b: MeshBuilder, draw: (z: number) => void): void {
@@ -70,7 +70,7 @@ export function burstMesh(): MeshData {
   });
 }
 
-/** The "!" over a struck ship: a warm red bar and dot, inked round, flat, both faces, its foot at the origin, 1 tall. */
+/** The "!" over a struck ship: a golden bar and dot (red is a landing shot's and her target's alone, Fighting 35), inked round, flat, both faces, its foot at the origin, 1 tall. */
 export function bangMesh(): MeshData {
   return cached('hit-bang', () => {
     const b = new MeshBuilder({ ink: 'hit-bang' });
@@ -82,7 +82,7 @@ export function bangMesh(): MeshData {
       flat(b, 'dot-ink', HIT_COLOURS.ink, roundPts(0, 0.11, 0.11 + 0.045), 0);
       flat(b, 'bar', HIT_COLOURS.bang, bar(0), 0.006);
       flat(b, 'dot', HIT_COLOURS.bang, roundPts(0, 0.11, 0.11), 0.006);
-      flat(b, 'shine', '#ffd2b8', [[-0.07, 0.62], [-0.02, 0.62], [-0.03, 0.92], [-0.09, 0.92]], 0.01);
+      flat(b, 'shine', '#fff1c4', [[-0.07, 0.62], [-0.02, 0.62], [-0.03, 0.92], [-0.09, 0.92]], 0.01);
     });
     return b.build();
   });

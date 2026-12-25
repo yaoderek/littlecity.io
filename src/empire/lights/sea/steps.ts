@@ -18,8 +18,8 @@ import { pierHead, type Found } from '../home/gold';
 import { onPier, type Pier } from './berths';
 
 export type BoatStepName = 'pier' | 'mend' | 'cast-off';
-/** What stops a step now: she is not mended (her pier, casting off), no pier stands (casting off), gold short by `short`. */
-export type BoatStepStop = 'no-pier' | 'unmended' | 'gold';
+/** What stops a step now: she is not mended (her pier, casting off), gold short by `short`. */
+export type BoatStepStop = 'unmended' | 'gold';
 
 export interface BoatStep {
   step: BoatStepName;
@@ -44,8 +44,8 @@ export interface BoatFacts {
 
 /**
  * The first boat's steps, in order; empty before chapter 2 (Slice 04b) and once she has cast off. (Slice 04) The mend first,
- * where she lies on the sand (the lamp oil, cut in Platform 26, came aboard with it); then her pier, which she comes
- * round to by herself; then casting off.
+ * where she lies on the sand (the lamp oil, cut in Platform 26, came aboard with it); (Home 32) then casting off,
+ * and her pier after, which she comes round to by herself.
  */
 export function boatSteps(f: BoatFacts): BoatStep[] {
   // (Slice 04b) From chapter 2: the mend is her first mission, asked before the stall.
@@ -53,11 +53,12 @@ export function boatSteps(f: BoatFacts): BoatStep[] {
   const gold = (price: number): { stop: BoatStepStop | null; short: number } => (f.gold >= price ? { stop: null, short: 0 } : { stop: 'gold', short: price - f.gold });
   const mendStop = f.repaired ? { stop: null, short: 0 } : gold(f.mendGold);
   const pierStop = f.pier ? { stop: null, short: 0 } : !f.repaired ? { stop: 'unmended' as const, short: 0 } : { stop: null, short: 0 };
-  const offStop = !f.repaired ? { stop: 'unmended' as const, short: 0 } : !f.pier ? { stop: 'no-pier' as const, short: 0 } : { stop: null, short: 0 };
+  // (Home 32) Mended, she is hers to sail: casting off waits for no pier, and comes before it.
+  const offStop = !f.repaired ? { stop: 'unmended' as const, short: 0 } : { stop: null, short: 0 };
   return [
     { step: 'mend', done: f.repaired, gold: f.mendGold, ...mendStop },
-    { step: 'pier', done: f.pier && f.repaired, gold: 0, ...pierStop },
     { step: 'cast-off', done: f.sailed, gold: 0, ...offStop },
+    { step: 'pier', done: f.pier && f.repaired, gold: 0, ...pierStop },
   ].map((s) => (s.done ? { ...s, stop: null, short: 0 } : s)) as BoatStep[];
 }
 

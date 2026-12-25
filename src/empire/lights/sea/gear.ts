@@ -125,7 +125,7 @@ export const GEAR: Readonly<Record<GearId, GearDef>> = {
 /** What each does, in numbers (see the header). */
 export const GEAR_FX = {
   lamp: 1.5,
-  long: 4,
+  long: 5,
   heavy: 1.5,
   chain: { pace: 0.5, seconds: 8 },
   fire: { every: 3, seconds: 9 },

@@ -1,6 +1,5 @@
-// `?empire=new&ready=orchard-sold` (Slice 04c): her orchard's apples have just sold at her stall. The note says
-// "Build what the Almanac shows to earn Blocks and gold and unlock new buildings. Or explore and find out.", the
-// Almanac's button breathes on the right; the Missions under it.
+// `?empire=new&ready=orchard-sold` (Slice 04c): her orchard's apples have just sold at her stall. The note asks for
+// what earns the mend's gold next (Home 32: the Almanac's own note comes after her first sail).
 
 import { overTown, stallTown } from '@/life/lights/home/scenes/first-sale.scene';
 import { defineScene } from '../scene';
@@ -11,7 +10,7 @@ export const PAST_ORCHARD: readonly string[] = ['roof', 'house-2', 'almanac', 'm
 export default defineScene({
   id: 'orchard-sold',
   name: 'The orchard sells',
-  sees: 'Homes, an orchard and a stall, its first apples just sold: the note says to build what the Almanac shows or explore, the Almanac button breathing.',
+  sees: 'Homes, an orchard and a stall, its first apples just sold: the note asks for the next thing that earns the mend’s gold.',
   from: 'night',
   make({ st, state, look }) {
     const { built, stall } = stallTown(st);

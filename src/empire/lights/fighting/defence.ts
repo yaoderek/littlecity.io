@@ -4,7 +4,7 @@
 // `defend(plan, defences, seed)` answers 03a's plan (./raid-plan.ts) with the stops the town's defence makes,
 // and what it did, for the screen to keep to (04b draws it). Life hands in what stands:
 //
-//   cannons  each Cannon (where it stands). Reach DEFENCE.reach (18) columns, over her own roofs. By itself
+//   cannons  each Cannon (where it stands). Reach DEFENCE.reach (22.5) columns, over her own roofs. By itself
 //            it fires at the gun's own pace, a ball every DEFENCE.reload seconds, from the moment a longship is
 //            in reach, each a hit DEFENCE.hits of the time (the ring OWN_RING round its mark): at a longship
 //            while she comes in (three hits sink her: nobody lands from her), then at the raiders ashore, the

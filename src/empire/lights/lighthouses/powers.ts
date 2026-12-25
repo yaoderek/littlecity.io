@@ -35,7 +35,7 @@ export const POWERS: Readonly<Record<string, LightPower>> = {
   /** The Sky Village: a following wind; her ships' pace. */
   'wonder-sky-village': { power: 'wind', n: 1.2 },
   /** The Babel Spire: her guns reach so many columns further. */
-  'wonder-babel': { power: 'range', n: 4 },
+  'wonder-babel': { power: 'range', n: 5 },
   /** The Sea Wall: her towns' cannons fire this share of the time between shots. */
   'wonder-sea-wall': { power: 'walls', n: 0.6 },
   /** The Star Fortress: each hit of her guns counts so many. */

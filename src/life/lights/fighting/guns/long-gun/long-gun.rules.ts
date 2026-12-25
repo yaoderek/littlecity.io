@@ -9,7 +9,7 @@ export default defineGun({
   name: 'long-gun',
   price: 250,
   fits: ['first', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad', 'explorer', 'steamer'],
-  reach: 15,
+  reach: 19,
   bears: { kind: 'sides', arc: 35 },
   lay: 2.0,
   reload: 3.6,

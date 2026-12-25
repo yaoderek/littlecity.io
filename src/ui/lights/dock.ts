@@ -61,6 +61,7 @@ import { itemPace } from '@/empire/lights/sea/items';
 import giftRules from '@/life/lights/fighting/wonder-gifts/wonder-gifts.rules';
 import { giftRow } from './gifts';
 import lines from './dock.lines';
+import { goldText } from './words';
 import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
 import { DYED } from '@/parts/actors/ships/empire/canvas';
@@ -96,8 +97,6 @@ export interface DockSource {
   helm(ship: ShipRef): boolean;
   /** (Sea 29) The ship of hers glowing under the pointer in the builder's view, or null. */
   hovered?(): ShipRef | null;
-  /** (Home 30) The first boat's gun while she has none: its price, and fitting it (false: not where she lies now, or not the gold). */
-  gun?(): { price: number; fit(): boolean } | null;
   /** (Home 18) The world's towns, by name (the Trade tab's). */
   towns?: readonly { id: string; name: string }[];
 }
@@ -117,6 +116,10 @@ export interface DockUi {
   openTrade(ship: ShipRef): boolean;
   openFleet(at?: { x: number; y: number; z: number } | null): boolean;
   close(): boolean;
+  /** (Home 31) The one button of the ship menu, in town and at the helm: opened on the tab it was last on (`ship`: whose, at her helm), or put away. */
+  toggle(ship?: ShipRef | null): void;
+  /** (Home 31) Opened by that button (or B): it stays up at a helm, where every other card closes. */
+  readonly asked: boolean;
   /** (Sea 29) A right click on the town: her card on the ship glowing under the pointer. True: taken. */
   rightTap(): boolean;
   /** Once a frame (`map`: the view is the map: the card closes; `helm`: she is at a helm: the hover card goes). */
@@ -286,8 +289,19 @@ export function createDockUi(o: {
     shake(helmFoot);
     o.say(whereWords(s.where, liesOf(s.ship)), ev.clientX, ev.clientY);
   });
+  // (Home 31) Her gold and Blocks, at a helm only: the counts are put away there, and everything here has a price.
+  const purseGold = el('span', {}), purseBlocks = el('span', {});
+  const purse = el('p', { class: 'lc-dock-purse', attrs: { 'data-ui': 'dock-purse', hidden: '' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), purseGold, el('span', { class: 'lc-dock-ico', html: blockIcon('lc-dock-block') }), purseBlocks]);
+  const fillPurse = (helm: boolean): void => {
+    setHidden(purse, !helm);
+    if (!helm) return;
+    const e = o.empire(), g = goldText(e.gold), b = goldText(e.blocks);
+    if (purseGold.textContent !== g) purseGold.textContent = g;
+    if (purseBlocks.textContent !== b) purseBlocks.textContent = b;
+  };
   const card = el('div', { class: 'lc-card lc-welcome lc-lights-card lc-trade-card lc-yard-card lc-dock-card', attrs: { 'data-ui': 'dock-card', role: 'dialog', hidden: '' } }, [
     title,
+    purse,
     body,
     helmFoot,
     iconButton('close', t('Close'), { class: 'lc-welcome-close', on: { click: () => api.close() } }),
@@ -435,25 +449,6 @@ export function createDockUi(o: {
     const price = upgradePrice(level);
     const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line(UP_WORD[what]) }), pips(level, what)]);
     // (Sea 24) The next level waits for a bigger shipyard: said in place of its price.
-    // (Home 30) The first boat's first gun is bought here, where her guns are, once she has a yard to fit it at.
-    const swivel = what === 'guns' && ship === 'first' && st.guns === 0 && tier > 0 ? o.source.gun?.() : null;
-    if (swivel) {
-      const btn = el('button', { class: 'lc-text-btn lc-ship-build lc-dock-buy', attrs: { type: 'button', 'data-ui': 'fit-gun', 'aria-label': `${lines.line(UP_WORD.guns)} · ${swivel.price}`, ...(gold < swivel.price ? { 'aria-disabled': 'true' } : {}) } }, [
-        el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: swivel.price.toLocaleString() })]),
-      ]);
-      btn.addEventListener('click', (ev) => {
-        if (swivel.fit()) {
-          key = '';
-          fill();
-          return pop(body.querySelector('[data-up="guns"] .lc-dock-bar'));
-        }
-        shake(btn);
-        if (o.empire().gold < swivel.price) o.shortGold?.();
-        o.say(o.empire().gold < swivel.price ? t('Not enough gold') : whereWords(s.where, liesOf(ship)), ev.clientX, ev.clientY);
-      });
-      head.append(btn);
-      return el('div', { class: 'lc-deal lc-dock-up', attrs: { 'data-up': what } }, [el('div', { class: 'lc-deal-words' }, [head, statLine(s, what, l, st)])]);
-    }
     const needs = price && tier < tierFor(level) ? yardLines.line('yard.why-level', { n: tierFor(level) }) : null;
     if (!price) head.append(el('span', { class: 'lc-dock-full', attrs: { 'data-ui': `full-${what}` }, text: lines.line('dock.full') }));
     else if (needs) return el('div', { class: 'lc-deal lc-dock-up lc-dock-wait', attrs: { 'data-up': what } }, [el('div', { class: 'lc-deal-words' }, [head, statLine(s, what, l, st), el('p', { class: 'lc-deal-line lc-dock-what lc-dock-need', attrs: { 'data-ui': `need-${what}` }, text: needs })])]);
@@ -998,8 +993,28 @@ export function createDockUi(o: {
   };
   let last = typeof performance !== 'undefined' ? performance.now() : 0;
 
+  /** (Home 31) The tab the menu was last on, and whether its button opened it. */
+  let lastTab: DockTab = 'ship', asked = false;
   const api: DockUi = {
     el: root,
+    get asked() {
+      return asked && open !== null;
+    },
+    toggle(ship = null) {
+      if (open) return void api.close();
+      const list = shipsNow();
+      if (!list.length) return;
+      const who = (ship !== null && find(ship) ? ship : null) ?? (on !== null && find(on) ? on : null) ?? list[list.length - 1]!.ship;
+      const tab = lastTab;
+      if (!api.openShip(who)) return;
+      // (By no ship: it stands in its own place, the same on every tab.)
+      [at, by, asked] = [null, null, true];
+      card.classList.add('lc-dock-asked');
+      if (tab === 'shop') showShop();
+      else if (tab === 'fleet') showFleet();
+      else if (tab === 'trade' && !tabTrade.hidden) showTrade();
+      place();
+    },
     get open() {
       return open;
     },
@@ -1044,7 +1059,10 @@ export function createDockUi(o: {
     },
     close() {
       if (!open) return false;
+      lastTab = tabNow() ?? lastTab;
       open = null;
+      asked = false;
+      card.classList.remove('lc-dock-asked');
       setHidden(card, true);
       return true;
     },
@@ -1063,6 +1081,7 @@ export function createDockUi(o: {
       // One card at a time: another of the interface's cards opened, or the map: this one closes.
       if (map || root.parentElement?.querySelector('.lc-lights-card:not([hidden]):not(.lc-dock-card)')) return void api.close();
       if (tabNow() === 'ship' && on !== null && !find(on)) return void showFleet();
+      fillPurse(helm);
       fill();
       if (open) place();
     },

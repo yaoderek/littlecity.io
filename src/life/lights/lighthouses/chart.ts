@@ -1,5 +1,5 @@
-// The lights on the map (Lighthouses 10): a light she knows and has not lit is a dark lamp, a lit one glows, a line of
-// light joins the lit ones to home and to each other, the goal is ringed, and by the Great Lighthouse stands how many of
+// The lights on the map (Lighthouses 10): a light she knows and has not lit is a dark lamp, a lit one glows, the
+// goal is ringed, and by the Great Lighthouse stands how many of
 // the wonders it wants are lit. The map's own renderer draws each one's small tower and its name
 // (src/render/mapmarks.ts); the interface of the finds (src/ui/lights/finds.ts) lays these over it. Pure.
 
@@ -34,33 +34,6 @@ export function lightMarks(empire: Reads, known: (id: string) => boolean): Light
   } catch {
     return [];
   }
-}
-
-/** The line of light: each lit light joined to the nearest already joined, from home out (columns). */
-export function lightLines(home: { x: number; z: number } | null, marks: readonly Pick<LightMark, 'x' | 'z' | 'lit'>[]): { from: { x: number; z: number }; to: { x: number; z: number } }[] {
-  const left = marks.filter((m) => m.lit);
-  const joined: { x: number; z: number }[] = home ? [home] : left.splice(0, 1);
-  const out: { from: { x: number; z: number }; to: { x: number; z: number } }[] = [];
-  while (left.length && joined.length) {
-    let best = Infinity, li = 0, ji = 0;
-    left.forEach((l, i) =>
-      joined.forEach((j, k) => {
-        const d = Math.hypot(l.x - j.x, l.z - j.z);
-        if (d < best) [best, li, ji] = [d, i, k];
-      }),
-    );
-    const to = left.splice(li, 1)[0]!;
-    out.push({ from: joined[ji]!, to });
-    joined.push(to);
-  }
-  return out;
-}
-
-/** One stretch of the line of light between two points on the screen (CSS px), lamp to lamp (`up` above each point), hung in a slight arc. */
-export function linePath(a: readonly [number, number], b: readonly [number, number], up: number): string {
-  const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - up - Math.min(40, d * 0.1);
-  return `M${a[0].toFixed(1)} ${(a[1] - up).toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${b[0].toFixed(1)} ${(b[1] - up).toFixed(1)}`;
 }
 
 /**

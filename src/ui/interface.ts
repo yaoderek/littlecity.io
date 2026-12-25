@@ -1334,7 +1334,7 @@ export function createInterface(host: InterfaceHost): Interface {
     // Empire: the wheel only zooms (./nav.ts), so the stepper says what sets the size there.
     if (nav) stepper.el.title = t('Shift + scroll, [ and ], or − and +');
   };
-  const stepper = createStepper((by) => changeLength(by));
+  const stepper = createStepper((by) => changeLength(by), lightsUi ? { many: t('How many'), wide: t('How wide') } : null);
   tray.el.append(stepper.el);
   tray.avoid(stepper.el);
   // (Home 19) Beside the bar while a Brickworks or a Factory is in hand, in the stepper's place: turns it, as R does.
@@ -1952,6 +1952,8 @@ export function createInterface(host: InterfaceHost): Interface {
     if (e.altKey) return;
     // (Home 19) R turns the Brickworks or the Factory in hand.
     if (key === 'r' && !e.repeat && turnWorks()) return;
+    // (Home 31) B: the ship menu, in town as at the helm.
+    if (key === 'b' && !e.repeat && lightsUi?.shipMenu?.ready() && !nav?.charting) return lightsUi.shipMenu.toggle();
     if (/^[0-9]$/.test(e.key)) tray.pickNumber(Number(e.key));
   };
   window.addEventListener('keydown', onKey);

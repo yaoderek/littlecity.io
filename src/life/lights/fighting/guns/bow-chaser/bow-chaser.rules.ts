@@ -8,7 +8,7 @@ export default defineGun({
   name: 'bow-chaser',
   price: 150,
   fits: ['first', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad', 'explorer', 'steamer'],
-  reach: 11,
+  reach: 14,
   bears: { kind: 'bow', arc: 35 },
   lay: 2.0,
   reload: 5.0,

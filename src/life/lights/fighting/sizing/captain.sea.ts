@@ -16,13 +16,14 @@ import type { GearId } from '@/empire/lights/sea/gear';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, type Levels } from '@/empire/lights/sea/upgrades';
 import { drawnHullOf, hullOf, stepBoat, type Boat, type HullBox } from '@/empire/voyage/sailing';
-import gun from '../../sea/acts/gun.rules';
+import gun, { flightOf } from '../../sea/acts/gun.rules';
 import duel, { boxOfFoe, boxOfShip } from '../duel/duel.rules';
 import { fleetStrength } from '../kraken/fair';
 import fleet from '../fleet/fleet.rules';
 import wreckage from '../wreckage/wreckage.rules';
 
-export type Captain = 'careless' | 'spinner' | 'plain' | 'good';
+/** `away`: she lets go of the helm two seconds in, and her fleet fights on by itself (Fighting 32). */
+export type Captain = 'careless' | 'spinner' | 'plain' | 'good' | 'away';
 
 /** A fleet of hers: the ship at the helm first, each with its levels and fittings. */
 export interface Hers {
@@ -96,7 +97,17 @@ export function captainSea(def: FightDef, hers: Hers, seed: number) {
   tellHulls(ctx!, hulls);
   def.lay(e, fleetStrength(hers.ships.map((kind) => ({ kind, levels: hers.up }))) + (hers.ships.includes('first') ? 0 : 1));
   const helm = { steer: 0, throttle: 0 };
+  let hand = true;
+  const leave = (): void => {
+    hand = false;
+    fl.lies(craft.ship ?? 'first', boat.x, boat.z, boat.heading);
+  };
   const steps = (each: () => void): void => {
+    if (!hand) {
+      play = Math.round((play + DT) * 1000) / 1000;
+      e.tick(play * 1000, play);
+      return;
+    }
     each();
     const not = hulls().filter((x) => x.what !== hullWhat(craft));
     Object.assign(boat, { throttle: helm.throttle });
@@ -115,7 +126,7 @@ export function captainSea(def: FightDef, hers: Hers, seed: number) {
       }
     }
   };
-  return { e, ctx: ctx! as Ctx, g, du, fl, boat, helm, craft: () => craft, steps, played: () => play };
+  return { e, ctx: ctx! as Ctx, g, du, fl, boat, helm, craft: () => craft, steps, leave, played: () => play };
 }
 export type CaptainSea = ReturnType<typeof captainSea>;
 
@@ -151,7 +162,7 @@ function look(s: CaptainSea, m: Mind, foes: readonly Foe[]): void {
 
 /** Her hand at the gun: loaded and in reach, at `f`; led by its way (`lead`), a hand's shake off (`seed`ed by the clock). */
 function shoot(s: CaptainSea, m: Mind, f: Foe, lead: boolean, shake: number): void {
-  const b = s.boat, d = Math.hypot(f.x - b.x, f.z - b.z), w = m.eye.get(f.id), t = 0.5 + 0.12 * d;
+  const b = s.boat, d = Math.hypot(f.x - b.x, f.z - b.z), w = m.eye.get(f.id), t = flightOf(d);
   const a0 = s.played() * 7.13;
   const at = { x: f.x + (lead && w ? w.vx * t : 0) + Math.sin(a0) * shake, z: f.z + (lead && w ? w.vz * t : 0) + Math.cos(a0 * 1.7) * shake };
   const a = s.g.aim(at);
@@ -235,10 +246,15 @@ export function playFight(def: FightDef, hers: Hers, who: Captain, seed: number)
   const of = hers.ships.length;
   let given = 0, last = hits0(), taken = 0, ids = def.left(s.e, s.ctx), won = false, over = false;
   const hull = new Map<string, number>();
+  let gone = false;
   while (s.played() - t0 < (def.seconds ?? 300) && !over) {
+    if (who === 'away' && s.played() - t0 >= 2 && !gone) {
+      gone = true;
+      s.leave();
+    }
     s.steps(() => {
       const left = foesOf(s.ctx).filter((f) => ids.includes(f.id) && f.afloat);
-      sail(s, who, m, left);
+      sail(s, who === 'away' ? 'plain' : who, m, left);
     });
     ids = def.left(s.e, s.ctx);
     const now = hits0();
@@ -250,7 +266,7 @@ export function playFight(def: FightDef, hers: Hers, who: Captain, seed: number)
       hull.set(o.key, h);
     }
     if (!ids.length) [won, over] = [true, true];
-    if (s.du.sinking || s.du.came) over = true;
+    if (s.du.sinking || s.du.came || !shipsSeen(s.ctx).some((o) => !s.du.hull(o.craft).sunk)) over = true;
   }
   const alive = shipsSeen(s.ctx).filter((o) => !s.du.hull(o.craft).sunk).length;
   return { won, lost: Math.max(0, of - alive), of, seconds: Math.round(s.played() - t0), taken, given };

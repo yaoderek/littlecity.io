@@ -1,0 +1,84 @@
+// The opening film, "The lights went out" (Slice 07): drawn, not filmed. Owner: Slice.
+//
+// Three acts on one clock (./beats.ts): the night (./night.ts), the storm (./storm.ts), drawn by the ink stage (../../films/ink) on a
+// canvas of its own over the page; and the morning, which is the game's own beach, uncovered as the paper is washed away.
+
+import { hue, type V3 } from '../../films/ink/maths';
+import type { Packed } from '../../films/ink/pack';
+import { InkStage, type Thing } from '../../films/ink/stage';
+import { STORM } from './looks';
+import { NIGHT, Night } from './night';
+import { arm, boatOf, pair, seats, type Boat } from './props';
+import type { SetOut } from './sets.worker';
+import { Storm } from './storm';
+
+const WHITE = hue('#fffdf6');
+
+export interface Props {
+  boat: { hull: Thing; mast: Thing; sail: Thing; lamp: Thing; at: Boat };
+  two: Thing[];
+  up: Thing[];
+  arms: Thing[];
+  seats: V3[];
+}
+
+export class Trailer {
+  readonly ink: InkStage;
+  readonly storm: Storm;
+  readonly night: Night;
+  readonly props: Props;
+  private worker: Worker | null;
+
+  constructor(parent: HTMLElement, seed: number) {
+    this.ink = new InkStage(parent);
+    const th = (p: Packed): Thing => this.ink.thing(p), b = boatOf();
+    this.props = { boat: { hull: th(b.hull), mast: th(b.mast), sail: th(b.sail), lamp: th(b.lamp), at: b }, two: pair(seed, 'sit').map(th), up: pair(seed, 'look').map(th), arms: [0, 1, 2, 3, 4, 5].map((i) => th(arm(i))), seats: seats() };
+    this.storm = new Storm(this.ink, this.props);
+    this.night = new Night(this.ink, this.props);
+    this.worker = new Worker(new URL('./sets.worker.ts', import.meta.url), { type: 'module' });
+    this.worker.addEventListener('message', (e: MessageEvent<SetOut>) => {
+      this.night.take(e.data);
+      this.worker?.terminate();
+      this.worker = null;
+    });
+    this.worker.postMessage('great');
+  }
+
+  /** What the film shows can be drawn (`false`: not yet; the lighthouse is still being built, or the programs). */
+  ready(): boolean {
+    return this.ink.ready() && this.night.has;
+  }
+
+  /** `white` 0 to 1: the paper coming over it (a tap: the rest is left for the morning). */
+  draw(t: number, white = 0): void {
+    const page = t < NIGHT.end ? this.night.draw(t) : this.storm.draw(t);
+    if (white > 0) page.fade = { k: white, colour: WHITE };
+    this.ink.end(page);
+  }
+  /**
+   * Told how long the last frame took (ms), it finds its own size: a machine that cannot keep up draws the pictures smaller, a step at a
+   * time (never back up in one film: a picture that changes its mind is seen).
+   */
+  pace(ms: number): void {
+    if (ms > 250) return;
+    this.took += (ms - this.took) * 0.08;
+    if (++this.frames < 40 || this.took < 21) return;
+    const least = this.took > 30 ? 0.5 : 0.75;
+    if (this.ink.scale <= least) return;
+    this.ink.scale = Math.max(least, this.ink.scale * (this.took > 40 ? 0.65 : 0.82));
+    this.frames = 0;
+  }
+  private took = 12;
+  private frames = 0;
+
+  /** The bare paper; `gone` 0 whole to 1 washed away, what is under it showing through. */
+  paper(gone: number): void {
+    this.ink.begin({ eye: [0, 0, 0], at: [0, 0, -1], fov: 40 }, { ...STORM.look, sun: STORM.sun }, 0);
+    this.ink.end({ fade: { k: 1, colour: WHITE }, wash: { k: gone, size: 0.55 }, paper: 0.012 });
+  }
+
+  release(): void {
+    this.worker?.terminate();
+    this.ink.release();
+  }
+}

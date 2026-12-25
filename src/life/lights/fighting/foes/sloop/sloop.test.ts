@@ -48,7 +48,7 @@ describe("the wreckers' sloop", () => {
     await loadContentRules();
   });
 
-  test('placed by name: waits for the water, then lies on the open water nearest its home; placed once; an armed foe of 6 hits that hunts and boards', () => {
+  test('placed by name: waits for the water, then lies on the open water nearest its home; placed once; an armed foe of 7 hits that hunts and boards', () => {
     const s = sea({}, false);
     placeSloop(s.ctx(), 'wreckers', { x: 100, z: 100 }, 20);
     expect(s.sl.ships).toEqual({});
@@ -63,19 +63,19 @@ describe("the wreckers' sloop", () => {
     placeSloop(s.ctx(), 'wreckers', { x: 10, z: 10 }, 5);
     expect(s.sl.ships.wreckers!.home.x).toBe(100);
     expect(s.e.foes()).toEqual([
-      { id: 'sloop-wreckers', owner: 'sloop', x: w.x, z: w.z, r: 1.2, hits: 6, taken: 0, long: 4, beam: 1.2, afloat: true, heading: 0, armed: { reach: 10, lay: 3, wait: 8, reload: 11 }, boards: true, moves: 'hunt', home: { x: 100, z: 100, r: 20 }, speed: 1.2 * HELM.top },
+      { id: 'sloop-wreckers', owner: 'sloop', x: w.x, z: w.z, r: 1.2, hits: 7, taken: 0, long: 4, beam: 1.2, afloat: true, heading: 0, armed: { reach: 12.5, lay: 3, wait: 8, reload: 11 }, boards: true, moves: 'hunt', home: { x: 100, z: 100, r: 20 }, speed: 1.2 * HELM.top },
     ]);
-    // Her gun outranges it: at 11 columns she fires and it cannot.
-    expect(SLOOP.armed.reach).toBeLessThan(11);
-    expect(GUN.reach).toBeGreaterThan(11);
+    // Her gun outranges it: at 14 columns she fires and it cannot.
+    expect(SLOOP.armed.reach).toBeLessThan(14);
+    expect(GUN.reach).toBeGreaterThan(14);
     expect([beaten(s.ctx(), 'wreckers'), taken(s.ctx(), 'wreckers'), beaten(s.ctx(), 'nobody')]).toEqual([false, false, false]);
     expect(lines.line('sloop.name')).toBe("The wreckers' sloop");
   });
 
-  test('six hits and it strikes its flag: beaten, a prize, no foe; taken alongside it is hers; kept through a save', () => {
+  test('seven hits and it strikes its flag: beaten, a prize, no foe; taken alongside it is hers; kept through a save', () => {
     const s = sea();
     placeSloop(s.ctx(), 'wreckers', { x: 60.5, z: 60.5 }, 20);
-    for (let i = 0; i < 5; i++) strikeFoe(s.ctx(), 'sloop-wreckers');
+    for (let i = 0; i < 6; i++) strikeFoe(s.ctx(), 'sloop-wreckers');
     expect(beaten(s.ctx(), 'wreckers')).toBe(false);
     strikeFoe(s.ctx(), 'sloop-wreckers');
     expect(beaten(s.ctx(), 'wreckers')).toBe(true);
@@ -98,11 +98,11 @@ describe("the wreckers' sloop", () => {
     expect(contentOf(back, duel)!.prizes()).toEqual([]);
   });
 
-  test('its bag reads whatever is saved: hits short of six, nothing broken kept', () => {
+  test('its bag reads whatever is saved: hits short of seven, nothing broken kept', () => {
     expect(sloop.read(undefined)).toEqual({ ships: {}, waiting: {} });
     for (const bag of [null, 'sloop', 7, [], { ships: { a: { x: 'x' }, b: { x: 1, z: 1, home: { x: 1, z: 1, r: 0 } } }, waiting: { c: { x: 1 } } }])
       expect(sloop.read(bag)).toEqual({ ships: {}, waiting: {} });
-    expect(sloop.read({ ships: { a: { x: 1, z: 2, home: { x: 1, z: 2, r: 9 }, taken: 9, won: true } } }).ships.a).toEqual({ x: 1, z: 2, heading: 0, home: { x: 1, z: 2, r: 9 }, taken: 5, struck: false, won: false });
+    expect(sloop.read({ ships: { a: { x: 1, z: 2, home: { x: 1, z: 2, r: 9 }, taken: 9, won: true } } }).ships.a).toEqual({ x: 1, z: 2, heading: 0, home: { x: 1, z: 2, r: 9 }, taken: 6, struck: false, won: false });
   });
   // (Platform 32) cut, its scene no longer sets it up: 'its scenes open as the shell opens them: the fitted boat, the sloop 14 columns off her bow in its home water; '
   // (Platform 32) cut, its scene no longer sets it up: 'in both scenes the hulk lies afloat 30 columns or more from home's berth, from her and from the sloop, so none'

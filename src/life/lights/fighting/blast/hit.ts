@@ -6,7 +6,7 @@
 //
 //   hitAt       a ball strikes something (a ship, a tower, the kraken): a cartoon star of light bursts there and
 //               shrinks away, splinters of her planking fly and fall into the sea (none off flesh), a puff of powder
-//               smoke rolls up, the struck ship shakes (`jolt`), and a warm red "!" pops up over it and drops away.
+//               smoke rolls up, the struck ship shakes (`jolt`), and a golden "!" pops up over it and drops away.
 //               A ball that sinks her (`kill`): all of it bigger, a second burst, more splinters and spray round her
 //   splashAt    a ball into the sea (a miss): a tall chunky column of white water jumps up with a crown of fat drops
 //               flying off its head, slumps back, a round of foam spreads at its foot and rings run out. Seen from
