@@ -38,7 +38,7 @@ const older = (st: Stage, kinds: readonly string[], yard: string, building: stri
 const locked = (st: Stage, i = 0): string[] => st.e.yards()[i]!.offers.filter((x) => x.unlock > 0).map((x) => x.kind);
 const mine = (kinds: readonly string[]): string[] => SHIP_LIST.filter((k) => SHIPS[k].unlock > 0 && !kinds.includes(k));
 
-test.each(sized([1, 6], [1, 2, 3, 4, 5, 6]))('a yard of size %i from an old save: her ships stay and are unlocked, and any ship can be built there', (tier) => {
+test.each(sized([6], [1, 2, 3, 4, 5, 6]))('a yard of size %i from an old save: her ships stay and are unlocked, and any ship can be built there', (tier) => {
   const kit = stage(), { st } = kit;
   if (tier === 6) ironCityHers(kit);
   st.grant({ setGold: 9000, setBlocks: 500 });

@@ -416,7 +416,8 @@ Merged `fix/next-check` first; files cut here that it had changed (prices, wordi
   another 242.
 - "Welcome to Empire mode" is out of the eight languages: nothing has said it since the opening film.
 - Then: `resolve/joined` in the full run only; `resolve/incremental` half its edits; `app/lights` two worlds fewer;
-  `ships/one-shipyard` the smallest and largest yard; `save-put-aside` the newest of three; `mate/fights-go-on` without its
+  `ships/one-shipyard` the largest yard and the old boathouse; `resolve/ruins` and
+  `world/land.property` under half their steps; `voyage` moors on seed 7; `save-put-aside` the newest of three; `mate/fights-go-on` without its
   three whole boss fights. `save-before-ridges` lets the Observatory stand where the hut was, and nothing else be different.
 - `check.yml` says how long each part took and which files took fifteen seconds; four workers on GitHub's four cores.
 
