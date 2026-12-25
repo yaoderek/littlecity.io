@@ -3,6 +3,7 @@
 // Whoever sets off something big says so here (`blowAt`: the missile's pilot, a mortar's bomb); ../towers.show.ts takes the
 // blows, breaks its towers (./falling.ts) and says what is coming down (`downOn`), which the pilot's eye stays with.
 
+import type { CellKey } from '@/core/grid';
 import type { LifeStage } from '@/life/api';
 
 export interface Blow {
@@ -32,20 +33,32 @@ export interface Down {
   shake: number;
 }
 
+/** A blast among something built (Fighting 38): what it broke, for ../../wonders/falling, which brings down what that held up. */
+export interface Burst {
+  x: number;
+  y: number;
+  z: number;
+  dir: readonly [number, number];
+  hit: readonly { cell: CellKey; stage: number }[];
+}
+
 interface Falls {
   blows: Blow[];
+  bursts: Burst[];
   down: Map<string, Down>;
 }
 const falls = new WeakMap<LifeStage, Falls>();
 const of = (stage: LifeStage): Falls => {
   let f = falls.get(stage);
-  if (!f) falls.set(stage, (f = { blows: [], down: new Map() }));
+  if (!f) falls.set(stage, (f = { blows: [], bursts: [], down: new Map() }));
   return f;
 };
 
 export const blowAt = (stage: LifeStage, b: Blow): void => void of(stage).blows.push(b);
 export const takeBlows = (stage: LifeStage): Blow[] => of(stage).blows.splice(0);
 export const tellDown = (stage: LifeStage, id: string, d: Down | null): void => void (d ? of(stage).down.set(id, d) : of(stage).down.delete(id));
+export const burstAt = (stage: LifeStage, b: Burst): void => void of(stage).bursts.push(b);
+export const takeBursts = (stage: LifeStage): Burst[] => of(stage).bursts.splice(0);
 /** This tower is broken: down, or going up again. */
 export const brokenOn = (stage: LifeStage, id: string): boolean => falls.get(stage)?.down.has(id) ?? false;
 /** The tower nearest a point that was hit in the last seconds and is down or coming down. */

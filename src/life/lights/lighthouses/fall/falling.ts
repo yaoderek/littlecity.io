@@ -9,7 +9,7 @@
 import type { Mat4Like } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { slice } from '@/core/slices';
-import type { Rot } from '@/gen/damage/turn';
+import { NO_TURN, type Rot } from '@/gen/damage/turn';
 import type { MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage } from '@/life/api';
 import { capFor } from '@/life/lights/view';
@@ -20,14 +20,14 @@ import type { Outline } from '../../fighting/blast/solid';
 import { Fx } from '../../sea/acts/gun.show';
 import { crownMesh } from '../../sea/life/splash';
 import { cutTower, type Cut, type Stone } from './cut';
-import { riseAt, towerFall, type Fall, type FallEvent, type FallWorld, type Lay } from './fall';
+import { riseAt, towerFall, type Fall, type FallEvent, type FallWorld, type Lay, type Mass } from './fall';
 import { fallSound, type FallSound } from './sound';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Seconds after the last blow it goes up again; the lamp comes back over so many after it stands. */
 export const UP = { after: 180, lamp: 4 } as const;
 /** Milliseconds of cutting in a frame; stones first drawn in one. */
-const WORK = { ms: 3.5, stones: 5 } as const;
+const WORK = { ms: 3.5, stones: 5, lumps: 9 } as const;
 const M = new Array<number>(16).fill(0);
 
 export interface TowerAt {
@@ -39,6 +39,7 @@ export interface TowerAt {
 
 export class Falling {
   phase: 'ready' | 'down' | 'rising' = 'ready';
+  private lumps: boolean;
   private cutting: Generator<void, Stone[]> | null;
   private stones: Stone[] = [];
   private drawn: InstanceHandle[] = [];
@@ -60,8 +61,12 @@ export class Falling {
   shake = 0;
   private waiting: { x: number; y: number; z: number; dir: readonly [number, number]; reach: number }[] = [];
 
-  constructor(private stage: LifeStage, mesh: MeshData, private cut: Cut, private at: TowerAt, private world: FallWorld, private seed: number, private crush: (x: number, z: number, r: number) => void) {
-    this.cutting = cutTower(mesh, cut, seed);
+  /** What is cut loose of something built (../../wonders/falling): it goes over by itself, no blow bursts it, and it stands as long as its caller says. */
+  private masses: { m: Mass; dir: readonly [number, number] }[] = [];
+
+  constructor(private stage: LifeStage, mesh: MeshData | Generator<void, Stone[]>, private cut: Cut, private at: TowerAt, private world: FallWorld, private seed: number, private crush: (x: number, z: number, r: number) => void) {
+    this.lumps = 'next' in mesh;
+    this.cutting = 'next' in mesh ? mesh : cutTower(mesh, cut, seed);
     this.big = Math.min(1, (cut.stages[0]!.r * cut.scale) / 8);
     this.cloud = this.big ** 0.8;
   }
@@ -108,6 +113,18 @@ export class Falling {
     return [this.at.x + x, this.at.y + p[1]!, this.at.z + z];
   }
 
+  /** Its stones are cut and drawn, in their places. */
+  get cutUp(): boolean {
+    return !this.cutting && this.drawn.length >= this.stones.length;
+  }
+  /** Drawn as they stood, over what they are of. */
+  show(): void {
+    this.stones.forEach((s, i) => this.pose(i, s.from, NO_TURN));
+  }
+  topple(m: Mass, dir: readonly [number, number]): void {
+    this.masses.push({ m, dir });
+  }
+
   /** A blast at a point of the world, flying that way. */
   blow(p: { x: number; y: number; z: number; dir: readonly [number, number]; reach: number }): void {
     const [x, z] = this.turn(p.x - this.at.x, p.z - this.at.z, -1);
@@ -127,7 +144,7 @@ export class Falling {
       } while (performance.now() < end);
       return false;
     }
-    for (let n = 0; n < WORK.stones && this.drawn.length < this.stones.length; n++) this.drawn.push(this.stage.spawnMesh(this.stones[this.drawn.length]!.mesh, HIDDEN));
+    for (let n = 0; n < (this.lumps ? WORK.lumps : WORK.stones) && this.drawn.length < this.stones.length; n++) this.drawn.push(this.stage.spawnMesh(this.stones[this.drawn.length]!.mesh, HIDDEN));
     if (this.drawn.length < this.stones.length) return false;
     if (!this.fx.length) {
       this.fx = [new Fx(this.stage), new Fx(this.stage), new Fx(this.stage)];
@@ -177,6 +194,15 @@ export class Falling {
       const p = this.out([w.x, w.y, w.z]);
       for (let i = 0; i < 9; i++) this.puff(p[0] + (rand(i, 'px') - 0.5) * 9 * this.big, p[1] + (rand(i, 'py') - 0.4) * 8 * this.big, p[2] + (rand(i, 'pz') - 0.5) * 9 * this.big, 2.6 + 2 * rand(i, 'pb'), 2.6, i * 0.03, 3);
       this.move();
+    }
+    for (const { m, dir } of this.masses.splice(0)) {
+      if (!this.fall) {
+        this.fall = towerFall(this.stones, this.cut, this.world, this.seed);
+        this.sound = fallSound(0.5 + 0.5 * this.big);
+      }
+      this.phase = 'down';
+      this.fall.topple(m, dir);
+      this.shake = 1;
     }
     if (this.phase === 'down') {
       const f = this.fall!;

@@ -14,7 +14,7 @@
 // Caps: a tower's gulls 3/2/0 while dark, 1/1/0 lit, 7/4/0 more as it is lit; at the rough levels no night pool.
 
 import type { Mat4Like } from '@/core/mat4';
-import { CELL_H, key, SEA_Y, SIZE_Y, type CellKey } from '@/core/grid';
+import { CELL_H } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire, Lighthouse } from '@/empire/lights-api';
@@ -25,7 +25,6 @@ import { beaconLay } from '@/life/lights/finds/layout';
 import { SeaGull } from '@/life/lights/sea/life/seabirds';
 import { seaOf } from '@/life/lights/sea/show';
 import { appView, capFor, rough } from '@/life/lights/view';
-import { mischiefOf } from '@/life/mischief/director';
 import { firelightMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
@@ -40,6 +39,7 @@ import { flownOn } from '../sea/missile/pilot';
 import { standSolid } from '../fighting/blast/solid';
 import { PLATEAU } from '../wonders/great-lighthouse';
 import { greatOnWonder } from './chain';
+import { crushOn, landFrom } from './fall/land';
 import { Falling, UP } from './fall/falling';
 import { takeBlows, tellDown } from './fall/falls';
 import { drawingOf, tell, type LighthouseSeen } from './slot';
@@ -308,22 +308,7 @@ function fallingOf(st: State, w: Tower): Falling | null {
   // (The Fallen Tower, raised and not yet lit, is drawn by its own; in its pieces there is nothing to fell.)
   const drawn = w.drawn ?? (w.l.n === FALLEN && (contentOf(st.empire!, fallen)?.up() ?? 0) >= PIECES ? 'dead' : null);
   if (!drawn) return null;
-  const { x, y, z, yaw } = w.foot, land = st.shape!.terrain, size = land.height.length ** 0.5, c = Math.cos(yaw), s = Math.sin(yaw);
-  const ground = (lx: number, lz: number): number | null => {
-    const gx = Math.floor(x + lx * c + lz * s), gz = Math.floor(z + lz * c - lx * s);
-    const h = gx < 0 || gz < 0 || gx >= size || gz >= size ? 0 : land.height[gx + gz * size]!;
-    return h > 0 ? h * CELL_H - y : null;
-  };
-  // (What a stone lands on: every block over the ground there.)
-  const crush = (cx: number, cz: number, r: number): void => {
-    const cells: CellKey[] = [], blocks = st.shape!.world.blocks;
-    for (let gz = Math.floor(cz - r); gz <= cz + r; gz++) for (let gx = Math.floor(cx - r); gx <= cx + r; gx++) {
-      if (gx < 0 || gz < 0 || gx >= size || gz >= size) continue;
-      for (let gy = land.height[gx + gz * size]!, top = Math.min(SIZE_Y, gy + 6); gy < top; gy++) if (blocks.has(key(gx, gy, gz))) cells.push(key(gx, gy, gz));
-    }
-    if (cells.length) mischiefOf(st.stage).crushNow(cells);
-  };
-  return (w.fall = new Falling(st.stage, towerMesh(w.look, drawn), towerCut(w.look), w.foot, { ground, sea: SEA_Y - y }, w.seed, crush));
+  return (w.fall = new Falling(st.stage, towerMesh(w.look, drawn), towerCut(w.look), w.foot, landFrom(st.shape!, w.foot), w.seed, (x, z, r) => crushOn(st.stage, st.shape!, x, z, r)));
 }
 
 /** (Fighting 38) What was struck breaks; the tower a missile flies at is made ready; what is down is told, and goes up again. */

@@ -19,7 +19,7 @@ import type { CellKey } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { BLAST } from '@/style/damage';
-import { MEND_STEPS } from '@/world/damage';
+import { LIFTED, MEND_STEPS } from '@/world/damage';
 import { rand } from '@/core/rand';
 
 /** The town mending itself: seconds of quiet after a building was hurt, a spread on top, seconds a step, a crew's speed, and the most cells a tick repairs. */
@@ -448,6 +448,17 @@ export class Director {
     return true;
   }
 
+  /** (Fighting 38) These blocks are gone from where they stood, with no pieces and no noise of their own: they are drawn falling (lights/wonders/falling). Free never calls it. */
+  liftOut(cells: readonly CellKey[]): void {
+    let any = false;
+    for (const c of cells) any = this.engine.stand(c, LIFTED) || any;
+    if (!any) return;
+    this.open();
+    this.unhurried = true;
+    this.lifting = true;
+  }
+  private lifting = false;
+
   private quietFrames = 0;
   private settleSoon(): void {
     this.quietFrames = 0;
@@ -644,7 +655,7 @@ export class Director {
   /** The mending has edits to write. */
   private mending = false;
   private writeDue(): boolean {
-    return this.editGap <= 0 || this.extra.length > 0 || this.waves.length > 0 || this.now() - this.lastWrite >= this.editGap;
+    return this.editGap <= 0 || this.lifting || this.extra.length > 0 || this.waves.length > 0 || this.now() - this.lastWrite >= this.editGap;
   }
 
   /** The app, once a frame: hands the engine's edits to the game, and closes the act when all is quiet. */
@@ -655,6 +666,7 @@ export class Director {
     if (edits.length > 0 && this.host?.ready?.(edits) === false) return void (this.asked = edits);
     this.asked = null;
     if (this.unhurried && !this.waves.some((w) => w.size > 1)) this.unhurried = false;
+    this.lifting = false;
     this.extra = [];
     if (edits.length > 0) {
       this.lastWrite = this.now();

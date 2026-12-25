@@ -25,7 +25,7 @@ import { clonePoly, Soup, tint } from '@/gen/damage/poly';
 import { allGenerators, allParts } from '@/gen/discover';
 import type { MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure, StructureId } from '@/resolve/plan';
-import { ruinCause, ruinMending, ruinSettling, ruinStage, ruinUninhabitable } from '@/world/damage';
+import { isLifted, ruinCause, ruinMending, ruinSettling, ruinStage, ruinUninhabitable } from '@/world/damage';
 import { shaftFall, SHAFT_KINDS } from '@/world/rubble';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SpawnSpec } from '../api';
 import { scaresOf } from '../birds/scare';
@@ -261,10 +261,14 @@ function spotsOf(shape: ShapePlan, cell: CellKey, sample: ((x: number, z: number
   return out;
 }
 
+/** Chunks of it are in the air. (Not a block lifted out: another draws it.) */
 function settlingOf(shape: ShapePlan, id: StructureId): boolean {
   const s = shape.structures.get(id);
   if (!s) return false;
-  for (const c of s.cells) if (ruinSettling(shape.world.blocks.get(c)?.ruin)) return true;
+  for (const c of s.cells) {
+    const r = shape.world.blocks.get(c)?.ruin;
+    if (ruinSettling(r) && !isLifted(r)) return true;
+  }
   return false;
 }
 
@@ -888,7 +892,7 @@ export default defineSystem<State>({
       // A block that fell lies in the heap at the foot of what fell with it: its embers go there, one lot a
       // column (they used to hang in the air where each storey of a burnt-out tower had been).
       const ash = ruinStage(r) === 3 ? footOfFall(shape, cell) : cell;
-      if (ruinStage(r) >= 2 && ruinCause(r) === 'fire' && (kind === 'house' || kind === 'windmill' || kind === 'stall') && !st.embers.has(ash)) {
+      if (ruinStage(r) >= 2 && ruinCause(r) === 'fire' && !isLifted(r) && (kind === 'house' || kind === 'windmill' || kind === 'stall') && !st.embers.has(ash)) {
         const h = pool(st, stage, 'ember', emberMesh).take();
         const y = keyY(ash) * CELL_H + 0.05;
         h.setMatrix(compose(translation(keyX(ash) + 0.5, y, keyZ(ash) + 0.5), rotationY(rand(ash, 'ember') * 6)));

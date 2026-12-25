@@ -24,6 +24,8 @@
 // (light beams, the ghost preview).
 
 import * as THREE from 'three';
+import { damagedCells } from '@/resolve/ruins';
+import { ruinStage } from '@/world/damage';
 import { allChunks, CELL_H, CHUNK, CHUNKS_X, CHUNKS_Z, chunkOf, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
 import { identity, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { allStyles, styleVersion } from '@/core/style';
@@ -2022,9 +2024,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (let cz = tileY(key) * s; cz < Math.min(CHUNKS_Z, tileY(key) * s + s); cz++)
       for (let cx = tileX(key) * s; cx < Math.min(CHUNKS_X, tileX(key) * s + s); cx++) {
         const list = byChunk.get(chunkKeyAt[cz * CHUNKS_X + cx]!);
-        if (list) for (let j = 0; j < list.length; j++) out.push(list[j]!);
+        if (list) for (const q of stillUp(list)) out.push(q);
       }
     return out;
+  };
+  /** (Fighting 38) What of these stands: from far off a block in rubble is not there (it stood whole again as soon as she was away from it). */
+  const stillUp = (list: readonly Structure[]): readonly Structure[] => {
+    const w = shape?.world;
+    if (!w || damagedCells(w).length === 0) return list;
+    const down = (c: CellKey): boolean => ruinStage(w.blocks.get(c)?.ruin) === 3;
+    if (!list.some((s) => s.cells.some(down))) return list;
+    return list.flatMap((s) => {
+      const cells = s.cells.filter((c) => !down(c));
+      return cells.length === s.cells.length ? [s] : cells.length ? [{ ...s, cells }] : [];
+    });
   };
   /** (Tiles 5) The scratch list a post packs from (packStructures copies it at once). */
   const postScratch: Structure[] = [];
@@ -2069,7 +2082,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     let filled = false;
     if (silDrawn[i] !== silNow[i]) {
       silDrawn[i] = silNow[i]!;
-      p.pool.put(`f:s:${k}`, silNow[i]!, silhouetteOf(byChunk.get(k) ?? [], next.terrain), 0);
+      p.pool.put(`f:s:${k}`, silNow[i]!, silhouetteOf(stillUp(byChunk.get(k) ?? []), next.terrain), 0);
       filled = true;
     }
     if (landDrawn[i] !== landNow[i]) {
@@ -2165,7 +2178,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         tiles.set(key, tiles.bytes[idx]!, hashCombine(silNow[i]!, landNow[i]!), 0);
         return true;
       }
-      if (!b.post({ kind: 'chunk', id, cx: x, cz: y, sil, land, taken: taken(next.terrain, next.world, chunk), structures: sil ? packStructures(byChunk.get(`${x}:${y}`) ?? []) : NO_STRUCTURES })) return false;
+      if (!b.post({ kind: 'chunk', id, cx: x, cz: y, sil, land, taken: taken(next.terrain, next.world, chunk), structures: sil ? packStructures(stillUp(byChunk.get(`${x}:${y}`) ?? [])) : NO_STRUCTURES })) return false;
       jobs.set(id, { key, idx, sil: sil ? silNow[i]! : NaN, land: land ? landNow[i]! : NaN, hash: 0, park: false });
     } else if (L === PAGE) {
       const side = CHUNK << L;
@@ -2388,7 +2401,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     syncBuilders(b, next);
     hashChunk(chunk, next);
     const id = nextJob++;
-    if (!b.post({ kind: 'chunk', id, cx: chunk.cx, cz: chunk.cz, sil: true, land: true, taken: taken(next.terrain, next.world, chunk), structures: packStructures(byChunk.get(chunkKey(chunk)) ?? []) })) return false;
+    if (!b.post({ kind: 'chunk', id, cx: chunk.cx, cz: chunk.cz, sil: true, land: true, taken: taken(next.terrain, next.world, chunk), structures: packStructures(stillUp(byChunk.get(chunkKey(chunk)) ?? [])) })) return false;
     jobs.set(id, { key: tileKey(0, chunk.cx, chunk.cz), idx: i, sil: silNow[i]!, land: landNow[i]!, hash: 0, park: true });
     parkAt[i] = id;
     return false;

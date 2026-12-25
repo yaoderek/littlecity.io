@@ -25,9 +25,9 @@
 // sound part up to its own roof line. Stone kinds never burn past soot.
 
 import { AIRBORNE } from '@/gen/airborne';
-import { SETTLING } from '@/world/damage';
+import { isLifted, SETTLING } from '@/world/damage';
 import { RUBBLE_REACH, shaftFall } from '@/world/rubble';
-import { CELL_H, columnIndex, DIR4, SEA_Y, inColumnBounds, keyX, keyY, keyZ, type Dir4 } from '@/core/grid';
+import { CELL_H, columnIndex, DIR4, SEA_Y, inColumnBounds, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { hash, hashCombine, rand } from '@/core/rand';
 import { styleVersion } from '@/core/style';
 import { oneStep, type GenOutput, type GeneratorRegistry } from '@/gen/api';
@@ -474,8 +474,28 @@ function debrisPart(removed: readonly Poly[], prof: Profile): Poly[] {
 export function damageOutput(out: GenOutput, s: Structure, plan: ShapePlan): GenOutput {
   const prof = profileOf(s, plan);
   if (!prof.damaged || out.mesh.position.length === 0) return out;
+  // (Fighting 38) What was lifted out whole is drawn by what lifted it.
+  const lifted = s.cells.filter((c) => isLifted(plan.world.blocks.get(c)?.ruin));
+  if (lifted.length === s.cells.length) return { mesh: mergeMeshes([]), anchors: out.anchors };
+  if (lifted.length) out = { ...out, mesh: outOf(out.mesh, new Set(lifted)) };
   const mesh = s.kind === 'tree' ? treeDamage(out.mesh, prof) : afloat(prof) ? afloatDamage(out.mesh, prof) : buildingDamage(out.mesh, prof);
   return { mesh, anchors: out.anchors };
+}
+
+/** A drawing without its faces in these cells. */
+function outOf(m: MeshData, cells: ReadonlySet<CellKey>): MeshData {
+  const p = m.position, n = m.normal, at: number[] = [];
+  for (let i = 0; i < p.length; i += 9) {
+    const mid = (d: number): number => (p[i + d]! + p[i + 3 + d]! + p[i + 6 + d]!) / 3 - n[i + d]! * 0.06;
+    const x = Math.floor(mid(0)), y = Math.floor(mid(1) / CELL_H), z = Math.floor(mid(2));
+    if (!cells.has(key(x, Math.max(0, y), z))) at.push(i / 3, i / 3 + 1, i / 3 + 2);
+  }
+  const pick = <T extends Float32Array | Uint8Array | Uint16Array>(a: T, k: number): T => {
+    const out = new (a.constructor as new (n: number) => T)(at.length * k);
+    at.forEach((v, i) => { for (let d = 0; d < k; d++) out[i * k + d] = a[v * k + d]!; });
+    return out;
+  };
+  return { position: pick(p, 3), normal: pick(n, 3), color: pick(m.color, 3), pattern: pick(m.pattern, 1), inkId: pick(m.inkId, 1), edge: pick(m.edge, 1), sway: pick(m.sway, 1) };
 }
 
 /** `rubble` false: no heap and no pieces lying about (a wreck that went over into the water instead). */
