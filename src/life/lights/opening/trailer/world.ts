@@ -16,8 +16,8 @@ import { FILM } from './beats';
 import type { Props } from './trailer';
 import { AT, beast, boat, eyeAt, limbs, lived, seas, track, wall } from './way';
 
-/** The tower: where it stands, how large. Its lamp, over the sea. */
-const TOWER: { at: V3; size: number; turn: number } = { at: [-330, -14, -1500], size: 13.5, turn: 0.42 };
+/** Its lamp, over the sea. The tower: ./sets.worker.ts TOWER, whose numbers these are (its code is not the page's). */
+const TOWER = { at: [-330, -14, -1500] as V3, size: 13.5, turn: 0.42 };
 export const TOP: V3 = [-330 + 9, 679, -1500 + 3];
 const TO_HER = Math.atan2(-TOP[0], -TOP[2]);
 /** It has four beams, a quarter turn apart; one pass to the next is this long. Half a beam's angle. */
