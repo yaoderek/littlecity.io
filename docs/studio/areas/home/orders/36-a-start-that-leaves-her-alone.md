@@ -12,3 +12,28 @@ Builds on Home 32 items 1 to 4. This replaces what the guide does after the orch
 5. **The Almanac:** opened only by her click, at the right-hand side beside its button, clear of the middle of the town, never by the guide. It is a line in the Missions, not a step that must be done. At 1280x720 and on a phone as well.
 6. **Measure:** seeds 7 and 12, by the guide and by a player who clicks nothing she is not told to: when the silence begins (aim under 2.5 min), and the first sail if she clicks "Mend your boat" at once (still under 5 min). Count the lines shown before the silence: 8 at the most, each under 12 words.
 Rules: `docs/studio/WAVE-2026-12-22.md`; nine languages, phone words. Old saves in the middle of a dropped step simply have it no more. A strip of the whole start at full size; scenes `claim-land`, `quiet-start`.
+
+## Result (2026-12-24)
+- **1, 2.** The start is a house, another, a tree, new ground, a stall, an orchard: six lines, none over 11 words. Land no light reaches lies in
+  dusk; while ground is claimed, and whenever a piece is held near or over it, the light's edge glows gold. A House in hand shows how far its light would
+  reach. Held in the dark it is red with "Too dark. Put a house nearer." at the cursor. New light rolls out over about 1.7 s with a run of notes and
+  tufts thrown up along its front (`src/render/claim.ts`, `src/life/lights/home/claim/`). The square asked for lies well inside the view and never
+  under the Missions. The line is shorter than the order's ("You can only build on lit land. A house claims more."): the pale square shows where.
+- **3.** After the orchard only two kinds of step speak by themselves (`Step.says`): the start's own, and a danger. A mission starts on her click,
+  its hints one at a time, a second click or the note's cross lets it go; done, it says "Done" and the next is a new line with a small dot. The mend's line
+  glows when its gold is there. Not kept in the save: a mission begun is only for the sitting.
+  - **Still speaks by itself:** the raid. At the helm, the sea's own short lines, each an answer to what she did or a danger there (aground, a tower
+    that has seen her, a fight's signs, a beaten foe, what she fished up), and a price she cannot pay; a town that has joined or been lost.
+  - **Waits for a click now:** the mend, set sail, bring something home, her dock, the shipyard's parts, her ship, its helm, the yard's next tiers, the
+    iron works, the ironclad, sailing out, the trader, the first cannon, more homes, the wheat field, the windmill, a shop, a second stall, a second
+    bakery, the Almanac.
+- **4.** Wheat is offered once she is home from her first voyage: a field and a windmill, which pay by themselves. The bakery step is gone, a second
+  bakery is offered only to her who has found one. The lines on loaves and apples are gone.
+- **5.** The Almanac opens only by her click. It lies at the right under its button on any screen; where there is no room under the Missions it lies over them
+  (before, it stood beside the column, over the middle).
+- **6.** The robot (`play-start.mjs --first`), which clicks only what it is told, from opening the page, the opening film watched to its end:
+  seed 7 silent from 1:39 (six lines), first sail at 4:20 with "Mend your boat" clicked at once (134 s of it the wait for the gold). Seed 12: the first run
+  found the square to claim under the Missions, mended; its times are still to come.
+  **The mend is 50 gold, was 150** (`BOAT_REPAIR`): bread, a shop and a second stall used to earn it; the first stall alone brings about 0.35 a second,
+  which is seven minutes for 150. Home 33's model should take this in.
+- Tests that pinned the old guide are deleted; `quiet-start.test.ts` and `claim-spot.test.ts` hold the new rules.
