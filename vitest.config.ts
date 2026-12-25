@@ -17,9 +17,9 @@ import viteConfig from './vite.config.ts';
 const FULL = process.env.LC_FULL === '1';
 // The gate on GitHub (.github/workflows/gate.yml): its Mac has three slow cores, so two browsers at a time, and one more try.
 const CI = process.env.CI === 'true';
-// (Platform 34) The world sweeps, seed by seed: the gate runs the first ten seeds of each, the full run all of them. And two
-// long ones: every prepared scene opened, and what the look keeps against a look from nothing.
-const FULL_ONLY = ['src/app/ready/scenes.test.ts', 'src/empire/lights/shared/look.test.ts', 'src/world/big/no-throw/!(001-010).test.ts', 'src/life/lights/sea/berth/seeds-!(01-10).test.ts'];
+// (Platform 34) The world sweeps, seed by seed: the gate runs the first ten seeds of each, the full run all of them. And three
+// long ones: every prepared scene opened, what the look keeps against a look from nothing, facts joined against the whole world's.
+const FULL_ONLY = ['src/app/ready/scenes.test.ts', 'src/empire/lights/shared/look.test.ts', 'src/resolve/joined.test.ts', 'src/world/big/no-throw/!(001-010).test.ts', 'src/life/lights/sea/berth/seeds-!(01-10).test.ts'];
 
 export default mergeConfig(
   viteConfig,
@@ -33,6 +33,8 @@ export default mergeConfig(
             name: 'unit',
             environment: 'node',
             sequence: { groupOrder: 0 },
+            // GitHub's machines have four cores and nothing else to do; vitest keeps one back by itself.
+            ...(CI ? { maxWorkers: 4 } : {}),
             // Several agents share this machine; the default 5 s is too tight under load.
             testTimeout: FULL ? 300_000 : 60_000,
             include: ['{src,server,tests,scenarios,gallery,tools}/**/*.test.ts'],

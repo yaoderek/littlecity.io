@@ -13,9 +13,11 @@ import { resolveShape } from '@/resolve/index';
 import { keyX, keyY, keyZ, setMapSize, type CellKey } from '@/core/grid';
 import { setBuildGate } from '@/world/world';
 import { inNear, slotBox, slotOf } from './chart';
-import { LANDING } from './empire-world';
+import { generateEmpireWorld, LANDING } from './empire-world';
+import type { Find } from './finds';
 import { geography } from './geography/geography';
 import { onlyRecipes, outerHash } from './relay';
+import { RUIN_FOOT } from './ruins';
 import { toRecord, type EmpireRecord } from './save';
 
 afterAll(() => {
@@ -39,12 +41,20 @@ const NOW = 1_900_000_000_000;
 // (World 18) Since then the Colossus was made again: his own water (his slot) is laid anew, and nothing outside it.
 const [cx0, cz0, cx1, cz1] = slotBox(slotOf('colossus')!);
 const outsideHis = (c: number): boolean => keyX(c as CellKey) < cx0 || keyX(c as CellKey) >= cx1 || keyZ(c as CellKey) < cz0 || keyZ(c as CellKey) >= cz1;
+// (Home 35) And the ruined hut is the Observatory now (./ruins.ts): the hut's own blocks and the world's trees on its ground are
+// taken up, its find says what it was, and where it stands is kept in `state.ruins`. Nothing else of the land, nothing of hers.
+const hut = generateEmpireWorld(rec.seed, { landing: 7 }).plan.finds.find((f) => f.id === 'hut')!;
+const ofTheHut = (plan: { finds: readonly Find[] }, [c, kind, , , seq]: readonly [number, string, number, number, number, ...unknown[]]): boolean => {
+  const now = plan.finds.find((f) => f.id === 'hut')!;
+  if (seq >= rec.state.empire.baseSeq || now.what !== 'observatory') return false;
+  return hut.cells!.includes(c as CellKey) || (kind === 'tree' && Math.max(Math.abs(keyX(c as CellKey) - now.x), Math.abs(keyZ(c as CellKey) - now.z)) <= RUIN_FOOT);
+};
 /** The plan with him as he stood in the save: his blocks in the order they were laid, his top, his lamp. */
 const planThen = (plan: NonNullable<Awaited<ReturnType<typeof bootLights>>>['plan']): unknown => {
   const his = rec.blocks.filter((q) => !outsideHis(q[0]) && q[4] < rec.state.empire.baseSeq).sort((p, q) => p[4] - q[4]);
   const cells = his.map((q) => q[0]);
   const lamp = his.filter((q) => (q[1] as string) === 'lighthouse').map((q) => q[0] as CellKey).sort((p, q) => keyY(q) - keyY(p))[0]!;
-  return { ...plan, wonders: plan.wonders!.map((w) => (w.id === 'colossus' ? { ...w, light: { x: keyX(lamp), y: keyY(lamp), z: keyZ(lamp) }, top: Math.max(...cells.map((c) => keyY(c as CellKey))), cells } : w)) };
+  return { ...plan, finds: plan.finds.map((f) => (f.id === 'hut' ? hut : f)), wonders: plan.wonders!.map((w) => (w.id === 'colossus' ? { ...w, light: { x: keyX(lamp), y: keyY(lamp), z: keyZ(lamp) }, top: Math.max(...cells.map((c) => keyY(c as CellKey))), cells } : w)) };
 };
 const inOrder = <T extends readonly unknown[]>(list: Iterable<T>): T[] => [...list].sort((a, b) => (a[0] as number) - (b[0] as number));
 
@@ -73,13 +83,14 @@ describe('an Empire saved before the mountains had ridges', () => {
       };
       const { state, blocks: _b, floors: _f, edges: _e, ...rest } = opened;
       expect(parts).toEqual(rest);
-      expect(inOrder([...b.world.blocks].filter(([c]) => outsideHis(c)).map(([c, q]) => [c, q.kind, q.color, q.rot, q.seq] as const))).toEqual(inOrder(rec.blocks.filter(([c]) => outsideHis(c)).map((q) => q.slice(0, 5) as unknown as readonly [number, unknown])));
+      expect(inOrder([...b.world.blocks].filter(([c]) => outsideHis(c)).map(([c, q]) => [c, q.kind, q.color, q.rot, q.seq] as const))).toEqual(inOrder(rec.blocks.filter((q) => outsideHis(q[0]) && !ofTheHut(b.plan, q as never)).map((q) => q.slice(0, 5) as unknown as readonly [number, unknown])));
       expect(inOrder([...b.world.floors].filter(([c]) => outsideHis(c)))).toEqual(inOrder(rec.floors.filter(([c]) => outsideHis(c))));
       expect(inOrder([...b.world.edges].filter(([e]) => outsideHis(e >> 1)))).toEqual(inOrder(rec.edges.filter(([e]) => outsideHis(e >> 1))));
       expect((b.state.voyage as { ships: unknown }).ships).toEqual(rec.state.voyage.ships);
       if (again) break;
       // Her state but for the mark of the sea it was laid on.
-      const was = structuredClone(b.state) as typeof rec.state & { empire: { laid?: unknown } };
+      const was = structuredClone(b.state) as typeof rec.state & { ruins?: unknown; empire: { laid?: unknown } };
+      delete was.ruins;
       const laid = (rec.state.empire as { laid?: unknown }).laid;
       was.outer = rec.state.outer;
       if (laid === undefined) delete was.empire.laid;

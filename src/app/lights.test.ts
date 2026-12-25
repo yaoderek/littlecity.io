@@ -27,22 +27,29 @@ describe('the Empire shell', () => {
   test('without ?empire there is no shell', async () => {
     expect(await bootLights(params('seed=3'), 1)).toBeNull();
   });
-  test('storage blocked: the empire plays and the player is told it will not be kept', async () => {
-    const b = (await bootLights(params('empire=1'), 1, async () => null))!;
-    expect(b.keeps).toBe(false);
-    expect(b.say.length).toBe(1);
-  });
-  test('a new empire is written, and comes back as it was', async () => {
+  test('a new empire is written, and comes back as it was; a second tab on it takes it over: the first stops writing and says so', async () => {
     const shelf = memoryShelf();
     const b = (await bootLights(params('empire=1'), 1, async () => shelf))!;
     expect(b.keeps).toBe(true);
-    const run = runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => 5);
+    const shape = resolveShape(b.world, b.terrain);
+    const told: string[] = [];
+    const run = runLights(b, b.world, shape, (l) => told.push(l), () => 5);
     await settle();
     expect(run.field.clear(b.plan.landing.fire.x, b.plan.landing.fire.z)).toBe(true);
     const again = (await bootLights(params('empire=1'), 2, async () => shelf))!;
     expect(again.world.seed).toBe(b.world.seed);
     expect([...again.world.blocks.keys()]).toEqual([...b.world.blocks.keys()]);
     expect(again.seen.some((v) => v !== 0)).toBe(true);
+    expect(run.takenOver).toBe(false);
+    runLights(b, b.world, shape, () => {}, () => 12);
+    await settle();
+    expect(run.takenOver).toBe(true);
+    expect(told.length).toBe(1);
+  });
+  test('storage blocked: the empire plays and the player is told it will not be kept', async () => {
+    const b = (await bootLights(params('empire=1'), 1, async () => null))!;
+    expect(b.keeps).toBe(false);
+    expect(b.say.length).toBe(1);
   });
   test('a broken save is put aside untouched and a new empire begun; a newer one is never written', async () => {
     const shelf = memoryShelf();
@@ -57,16 +64,6 @@ describe('the Empire shell', () => {
     runLights(n, n.world, resolveShape(n.world, n.terrain), () => {}, () => 9);
     await settle();
     expect(newer.rows.get('main')).toEqual({ id: 'main', v: RECORD_VERSION + 1 });
-  });
-  test('a second tab on the same empire takes it over: the first stops writing and says so', async () => {
-    const shelf = memoryShelf();
-    const b = (await bootLights(params('empire=1'), 1, async () => shelf))!;
-    const told: string[] = [];
-    const first = runLights(b, b.world, resolveShape(b.world, b.terrain), (l) => told.push(l), () => 11);
-    runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => 12);
-    await settle();
-    expect(first.takenOver).toBe(true);
-    expect(told.length).toBe(1);
   });
 });
 
