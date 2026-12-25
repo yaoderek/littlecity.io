@@ -23,6 +23,8 @@ export interface LayWorld {
   home: P;
   /** The berth of the first town she met, or null: none yet. */
   town?: P | null;
+  /** What would fire on her out there now: the first map keeps LAY.quiet columns off it. */
+  foes?: readonly P[];
 }
 
 export const LAY = {
@@ -33,8 +35,9 @@ export const LAY = {
   /** Columns she lies off an X on the water. */
   aside: 4,
   /** The first map drifts so many columns off the first town's berth, least and most, and no nearer home than this. */
-  off: [13, 34],
+  off: [13, 46],
   clear: 70,
+  quiet: 45,
   /** Columns' sail to a map or an X laid round home, least and most. */
   ring: [90, 200],
   /** Tries before a place is given up (each asks a way). */
@@ -155,11 +158,11 @@ export function laySpot(w: LayWorld, m: MapDef, from: P): Spot | null {
 /** Open water off the first town's pier, in sight of it, on the side away from home and never in home's own waters. */
 function layByTown(w: LayWorld, t: P): P | null {
   const out = Math.atan2(t.z - w.home.z, t.x - w.home.x);
-  for (const open3 of [4, 2])
+  for (const [open3, quiet] of [[4, LAY.quiet], [2, LAY.quiet], [4, LAY.quiet / 2], [2, 0]] as const)
     for (let r = LAY.off[0]; r <= LAY.off[1]; r += 3)
       for (let k = 0; k < 16; k++) {
         const a = out + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8), at = mid(t.x + Math.cos(a) * r, t.z + Math.sin(a) * r);
-        if (Math.hypot(at.x - w.home.x, at.z - w.home.z) >= LAY.clear && open(w, Math.floor(at.x), Math.floor(at.z), open3) && w.way(w.home, at)) return at;
+        if (Math.hypot(at.x - w.home.x, at.z - w.home.z) >= LAY.clear && !w.foes?.some((f) => Math.hypot(f.x - at.x, f.z - at.z) < quiet) && open(w, Math.floor(at.x), Math.floor(at.z), open3) && w.way(w.home, at)) return at;
       }
   return null;
 }

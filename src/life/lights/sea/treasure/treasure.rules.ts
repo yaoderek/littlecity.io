@@ -13,6 +13,8 @@
 // found map's X and points lie, `lead` where the next lies, `purse` gold not paid out yet. A save from before it has an empty
 // one, and begins with the first map, off the first town she met.
 
+import { placeSloop } from '../../fighting/foes/sloop/sloop.rules';
+import { atHelmOf, craftKey, enemy, foesOf, hideShips } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import { key } from '@/core/grid';
 import { townMet, wreckedAt } from '../rescue/early';
@@ -29,6 +31,9 @@ export const TREASURE = {
   /** Columns from a point the route goes by at which it is behind her. */
   pass: 12,
 } as const;
+
+/** (Sea 45) The sloops at an X: columns off where she would lie, how far they hunt, and how near she comes before they wake. */
+const GUARD = { off: 9, water: 46, wakes: 24 } as const;
 
 /** A map laid on the world: its X (`land`: on a shore), the water she lies in there, and the points its route goes by. */
 export interface Spot {
@@ -82,6 +87,8 @@ export interface Treasure {
   /** The gold in the last chest not paid out yet, and its paying out: how much, or 0. */
   readonly purse: number;
   spill(): number;
+  /** A chest is being hauled up, or no more: no foe sees her while it is. */
+  haul(on: boolean): void;
 }
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -135,7 +142,13 @@ export default defineRules<TreasureBag, Treasure>({
     const has = (k: MapDef['thing']): boolean => bag.dug.some((id) => mapOf(id)?.thing === k);
     // (Every quarter in hand and the great map not: a save whose table grew. It is hers.)
     if (!bag.up && quarters() >= QUARTERS && !bag.found.includes(GREAT.id)) [bag.up, bag.leg] = [bag.found[bag.found.push(GREAT.id) - 1]!, 0];
-    let relaid = false;
+    let relaid = false, hauling = false;
+    // (The film of it holds her still: nothing fires on her meanwhile.)
+    hideShips(ctx, 'treasure', (k) => hauling && k === craftKeyAt());
+    const craftKeyAt = (): string | null => {
+      const c = atHelmOf(ctx)?.craft;
+      return c ? craftKey(c) : null;
+    };
     /** (Sea 46) An older save's first map, adrift in her home waters: laid afresh off a town, once. */
     const nearHome = (home: P): boolean => !relaid && bag.lead?.id === MAPS[0]!.id && Math.hypot(bag.lead.x - home.x, bag.lead.z - home.z) < LAY.clear;
     const api: Treasure = {
@@ -166,7 +179,7 @@ export default defineRules<TreasureBag, Treasure>({
         const n = next(), up = mapOf(bag.up);
         if (!ctx.isWater || !ctx.ground || (n ? bag.lead?.id === n.id && !nearHome(home) : !up || !!bag.spots[up.id])) return false;
         const { isWater: water, ground } = ctx;
-        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home, town: ctx.townList.find((q) => ctx.s.towns[q.id]?.met) ?? null };
+        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home, town: ctx.townList.find((q) => ctx.s.towns[q.id]?.met) ?? null, foes: n?.lies?.at === 'town' ? foesOf(ctx).filter(enemy) : [] };
         if (n) {
           relaid = true;
           const at = layLead(w, n);
@@ -174,7 +187,10 @@ export default defineRules<TreasureBag, Treasure>({
           return !!at;
         }
         const s = laySpot(w, up!, home);
-        if (s) bag.spots[up!.id] = s;
+        if (s) {
+          bag.spots[up!.id] = s;
+          for (let i = 0; i < (up!.guards ?? 0); i++) placeSloop(ctx, `treasure-${up!.id}-${i}`, { x: s.lie.x + GUARD.off * (i ? -1 : 1), z: s.lie.z + GUARD.off }, GUARD.water, GUARD.wakes);
+        }
         return !!s;
       },
       layLead(at) {
@@ -216,6 +232,9 @@ export default defineRules<TreasureBag, Treasure>({
         return m;
       },
       has,
+      haul(on) {
+        hauling = on;
+      },
       get purse() {
         return bag.purse?.gold ?? 0;
       },

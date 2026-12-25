@@ -229,6 +229,7 @@ function startHaul(st: State, m: MapDef, api: Treasure): void {
   const at = { x: s.x, z: s.z, y: s.land ? groundY(st.shape, s.x, s.z) : SEA_Y, land: s.land };
   st.haul?.release();
   st.hunt.dig = { ...at, t: 0 };
+  api.haul(true);
   const item = thing === 'moonpool' ? null : thing, gifts = contentOf(empireOf(st.stage)!, giftRules);
   st.haul = new Haul(st.stage, st.fx, m, at, {
     her: () => ({ x: st.her.x, z: st.her.z, y: DECK + 0.8 }),
@@ -359,6 +360,7 @@ export default defineSystem<State>({
       st.haul.release();
       st.haul = null;
       st.hunt.dig = null;
+      api.haul(false);
       if (quarter) st.later = { what: 'quarter' };
     }
     st.pool?.step(dt, s, st.her);

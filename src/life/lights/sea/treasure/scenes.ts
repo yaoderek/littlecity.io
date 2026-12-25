@@ -5,6 +5,7 @@
 // eslint-disable-next-line no-restricted-imports
 import type { SceneKit } from '@/app/ready/scene';
 import { key } from '@/core/grid';
+import { enemy } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
 import { headingOf } from '@/empire/voyage/sailing';
 import { createVoyage } from '@/empire/voyage/voyage';
@@ -49,6 +50,7 @@ export function huntUpTo(kit: SceneKit, id: string, found: boolean): Upto | null
     way: v.way,
     home: { x: v.berth.x, z: v.berth.z },
     town: g.plan.towns[0]?.berth ?? null,
+    foes: st.e.foes().filter(enemy),
   };
   let from: P = w.home;
   for (const m of MAPS) {
