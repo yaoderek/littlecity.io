@@ -41,6 +41,9 @@ A saved town `--save record.json --url '?empire=1'` (the dock-fleet scene, kept)
 | Sky and table textures sent whole each frame | | | nothing to win: WebKit does not copy the whole array |
 | A collection forced all the way through the opening | 1250 page | 1125 page | not a fix; most of the peak is really held |
 
+First batch (the three kept rows), peak of page + graphics together: a saved town 1806 to 1654 (3 runs each); a new game with
+its film 2208 to 2038 and 25 s of sailing 2019 to 1890 (one run each: noise is 50 to 100). Opening time is the same.
+
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
 the time. Nothing lost at a desktop: same picture there, same Free digest.
