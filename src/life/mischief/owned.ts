@@ -70,6 +70,8 @@ export function ownStage(real: LifeStage): Owned {
       return h ? track(h) : null;
     },
     seeInto: (v) => real.seeInto?.(v),
+    detach: (item) => real.detach?.(item) ?? null,
+    detached: (item) => real.detached?.(item) ?? false,
     socket: (id) => real.socket(id),
   };
   return {

@@ -13,15 +13,15 @@ import type { World } from '@/core/world';
 import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
+import { dropsOf, type Stood } from '@/life/mischief/drops';
 import { place } from '@/life/motion/pose';
 import { PALETTE } from '@/style/palette';
 import { slotBox, slotOf } from '@/world/big/chart';
-import { isDown } from '@/world/stands';
+import { ruinStage } from '@/world/damage';
 import { islesBridges, islesFalls, SPANS, type Fall, type RopeBridge } from './floating-isles';
 import { isleMoved } from './isles-moved';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
-const STILL: Mat4Like = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const M = new Array<number>(16).fill(0);
 /** The falling water, its streaks, the rope. */
 const WATER = '#8cc6f0', STREAK = '#e6f4fd', ROPE = '#a5835c';
@@ -41,7 +41,13 @@ interface Drop {
 interface Span {
   cells: number[];
   mesh: MeshData;
+  at: number[];
+  long: number;
   shown: InstanceHandle | null;
+  /** Down: hanging from the end that holds, or fallen. */
+  fell: Stood | null;
+  held: number;
+  seen: boolean;
 }
 interface State {
   stage: LifeStage;
@@ -112,6 +118,14 @@ function bridgeMesh(a: [number, number, number], b: [number, number, number]): M
   return m.build();
 }
 
+/** A bridge in its own frame: the first end at the origin, the other along +X, so that it can swing from either. */
+function spanOf(a: [number, number, number], b: [number, number, number]): { mesh: MeshData; at: number[]; long: number } {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], long = Math.hypot(dx, dy, dz), run = Math.hypot(dx, dz);
+  const [x, y, z] = [dx / long, dy / long, dz / long], zx = -dz / run, zz = dx / run;
+  // (y = z × x.)
+  return { mesh: bridgeMesh([0, 0, 0], [long, 0, 0]), long, at: [x, y, z, 0, -zz * y, zz * x - zx * z, zx * y, 0, zx, 0, zz, 0, a[0], a[1], a[2], 1] };
+}
+
 /** Where they are in the world (the slot's box on the chart), null if the isles are not on this chart. */
 function lay(): { drops: Drop[]; spans: Span[] } | null {
   const slot = slotOf('floating-isles');
@@ -133,14 +147,18 @@ function lay(): { drops: Drop[]; spans: Span[] } | null {
     const ux = (bx - ax) / run, uz = (bz - az) / run;
     return {
       cells: [key(x0 + a.x, a.y - 1, z0 + a.z), key(x0 + b.x, b.y - 1, z0 + b.z)],
-      mesh: bridgeMesh([ax + ux * 0.5, a.y * CELL_H, az + uz * 0.5], [bx - ux * 0.5, b.y * CELL_H, bz - uz * 0.5]),
-      shown: null,
+      ...spanOf([ax + ux * 0.5, a.y * CELL_H, az + uz * 0.5], [bx - ux * 0.5, b.y * CELL_H, bz - uz * 0.5]),
+      shown: null, fell: null, held: 3, seen: false,
     };
   });
   return { drops, spans };
 }
 
-const stands = (w: World | null, cells: number[]): boolean => !!w && cells.every((c) => w.blocks.has(c) && !isDown(w, c));
+/** Half destroyed or worse: its edge has gone. */
+const broken = (w: World, c: number): boolean => ruinStage(w.blocks.get(c)?.ruin) >= 2;
+const stands = (w: World | null, cells: number[]): boolean => !!w && cells.every((c) => w.blocks.has(c) && !broken(w, c));
+/** (Fighting 39) Which of a bridge's ends hold: 3 both, 1 the first alone, 2 the other, 0 neither. */
+const holds = (w: World, cells: number[]): number => (broken(w, cells[0]!) ? 0 : 1) + (broken(w, cells[1]!) ? 0 : 2);
 
 export default defineSystem<State>({
   id: 'lights.floating-isles',
@@ -182,8 +200,21 @@ export default defineSystem<State>({
       });
     }
     for (const [i, s] of (st.spans ?? []).entries()) {
-      const show = on && stands(st.world, s.cells) && !SPANS[i]!.some((isle) => isleMoved(st.stage, isle));
-      if (show && !s.shown) s.shown = st.stage.spawnMesh(s.mesh, STILL);
+      const here = on && !!st.world && s.cells.every((c) => st.world!.blocks.has(c));
+      const held = here ? holds(st.world!, s.cells) : 3;
+      if (held !== s.held || !here) {
+        const at = s.fell?.frame() ?? s.at, drops = dropsOf(st.stage);
+        s.fell?.release();
+        s.fell = null;
+        if (here && held < 3) {
+          const on = s.cells.filter((c) => broken(st.world!, c));
+          s.fell = drops.fall({ mesh: () => s.mesh, at, on, ...(held > 0 ? { line: { span: s.long, end: held === 1 ? 0 : 1 } } : {}) }, null, !s.seen);
+        }
+        s.held = held;
+      }
+      s.seen ||= here;
+      const show = here && held === 3 && !SPANS[i]!.some((isle) => isleMoved(st.stage, isle));
+      if (show && !s.shown) s.shown = st.stage.spawnMesh(s.mesh, s.at);
       if (!show && s.shown) {
         s.shown.release();
         s.shown = null;
@@ -195,6 +226,9 @@ export default defineSystem<State>({
       d.sheet?.release();
       for (const s of d.streaks) s.release();
     }
-    for (const s of st.spans ?? []) s.shown?.release();
+    for (const s of st.spans ?? []) {
+      s.shown?.release();
+      s.fell?.release();
+    }
   },
 });

@@ -92,6 +92,12 @@ export class SlotTable {
     this.free.push(slot);
   }
 
+  /** The matrix a slot was last given. */
+  matrixOf(slot: number): number[] {
+    const k = slot * 12, t = this.matrix;
+    return [t[k]!, t[k + 4]!, t[k + 8]!, 0, t[k + 1]!, t[k + 5]!, t[k + 9]!, 0, t[k + 2]!, t[k + 6]!, t[k + 10]!, 0, t[k + 3]!, t[k + 7]!, t[k + 11]!, 1];
+  }
+
   setMatrix(slot: number, m: Mat4Like): void {
     const k = slot * 12;
     const t = this.matrix;

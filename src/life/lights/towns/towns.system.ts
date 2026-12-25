@@ -30,6 +30,7 @@ import { fly, mulInto, place } from '@/life/motion/pose';
 /** A frame for where a vessel stands without her bob, heel or sway (bubbles and cards over her stand still: Derek, 2026-12-09). */
 const STEADY: number[] = new Array<number>(16).fill(0);
 
+import { Footing } from '@/life/mischief/drops';
 import { ShipBody } from '@/life/ships/body';
 import { billowSails } from '@/life/lights/ships/billow';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
@@ -97,7 +98,9 @@ interface Smoke {
   next: number;
 }
 interface Banner {
-  pole: InstanceHandle;
+  pole: InstanceHandle | null;
+  /** (Fighting 39) The roof it stands on. */
+  foot: Footing;
   /** The banner flying (or being run up), and the one being hauled down. */
   up: { band: BannerBand; h: InstanceHandle; t: number; lift: number } | null;
   down: { h: InstanceHandle; t: number; lift: number } | null;
@@ -264,10 +267,25 @@ function stepBanners(st: State, show: TownsShow, dt: number, signals: Signals): 
     let b = st.banners.get(t.id);
     if (!b) {
       const pole = st.stage.spawnMesh(townPoleMesh(), place(t.banner.x, t.banner.y, t.banner.z, 0, BANNER_SCALE, BANNER_SCALE, BANNER_SCALE, st.m));
-      b = { pole, up: null, down: null, yaw: 0, drawnYaw: NaN, band: null };
+      b = { pole, foot: new Footing(st.stage, [t.banner.x, t.banner.y - 0.25, t.banner.z]), up: null, down: null, yaw: 0, drawnYaw: NaN, band: null };
       st.banners.set(t.id, b);
     }
     const band = show.banner(t.id);
+    // (Fighting 39) The roof it stands on gone, pole and banner fall with it; mended, they are put up again.
+    const was = b, tall = (y: number): Mat4 => place(t.banner.x, y, t.banner.z, was.yaw, BANNER_SCALE, BANNER_SCALE, BANNER_SCALE, new Array<number>(16).fill(0));
+    const stood = b.foot.stands(() => {
+      const colour = was.band === 'ally' ? (show.colour?.() ?? null) : null, fly = was.band, own = show.own(t.id), top = t.banner.y + (POLE_FOOT + BANNER_TOP) * BANNER_SCALE;
+      const cloth = fly ? [{ mesh: () => (colour !== null ? flagBannerMesh(colour, 0.5) : townBannerMesh(fly, own)), at: tall(top - (colour !== null ? FLAG.hoist * BANNER_SCALE : 0)), cloth: true }] : [];
+      return [{ mesh: townPoleMesh, at: tall(t.banner.y) }, ...cloth];
+    }, () => {
+      was.pole?.release();
+      was.up?.h.release();
+      was.down?.h.release();
+      was.pole = was.up = was.down = was.band = null;
+      was.drawnYaw = NaN;
+    });
+    if (!stood) continue;
+    b.pole ??= st.stage.spawnMesh(townPoleMesh(), place(t.banner.x, t.banner.y, t.banner.z, 0, BANNER_SCALE, BANNER_SCALE, BANNER_SCALE, st.m));
     // A change of stance: the flying banner is hauled down, the new one run up after it.
     if (band !== b.band) {
       b.band = band;
@@ -627,7 +645,8 @@ function release(st: State): void {
   for (const s of st.smoke.values()) for (const p of s.puffs) p.h.release();
   st.smoke.clear();
   for (const b of st.banners.values()) {
-    b.pole.release();
+    b.pole?.release();
+    b.foot.release();
     b.up?.h.release();
     b.down?.h.release();
   }

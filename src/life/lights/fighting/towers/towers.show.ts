@@ -39,7 +39,7 @@ import { FLAG } from '@/style/flag';
 import { RAMPS, PALETTE } from '@/style/palette';
 import type { WorldPlace } from '@/world/big/places';
 import { TOWER_WATCH, towerSite, type People } from '@/world/big/towers';
-import { ruinStage } from '@/world/damage';
+import { dropsOf, Footing } from '@/life/mischief/drops';
 import { empireOf } from '../../empire';
 import { nationsOf } from '../../nations/show';
 import { eyeToScreen } from '../../sea/eye';
@@ -85,6 +85,8 @@ interface Drawn {
   theirs: { h: InstanceHandle; t: number; down: boolean } | null;
   ours: { h: InstanceHandle; t: number } | null;
   yaw: number;
+  /** (Fighting 39) Its top gives way: brazier, pole and banner fall with it. */
+  foot: Footing | null;
 }
 
 interface State {
@@ -107,13 +109,13 @@ const towersOf = (stage: LifeStage): Towers | null => {
 };
 const peopleOf = (p: WorldPlace): People => towerSite(p.id)?.people ?? 'red-sails';
 
-/** The tower's top: its highest tower piece standing (not rubble) at its column. */
+/** The tower's top: its highest tower piece at its column, standing or not. */
 function topOf(w: World | null, p: WorldPlace): Drawn['top'] {
   if (!w) return null;
   for (let y = 40; y >= 1; y--) {
     const c = key(p.x, y, p.z);
     const b = w.blocks.get(c);
-    if (b?.kind === 'tower') return ruinStage(b.ruin) >= 2 ? null : { cell: c, x: p.x + 0.5, y: (y + 1) * CELL_H, z: p.z + 0.5 };
+    if (b?.kind === 'tower') return { cell: c, x: p.x + 0.5, y: (y + 1) * CELL_H, z: p.z + 0.5 };
   }
   return null;
 }
@@ -122,23 +124,50 @@ function spawn(st: State, p: WorldPlace, api: Towers): Drawn {
   const people = peopleOf(p);
   const top = topOf(st.world, p);
   const taken = api.taken(p.id);
-  const d: Drawn = { p, people, top, base: null, flames: [], glow: null, flare: 0, pole: null, theirs: null, ours: null, yaw: 0 };
+  const d: Drawn = { p, people, top, base: null, flames: [], glow: null, flare: 0, pole: null, theirs: null, ours: null, yaw: 0, foot: null };
   if (!top) return d;
+  d.foot = new Footing(st.stage, [top.x, top.y, top.z]);
+  if (!dropsOf(st.stage).sound(d.foot.on)) return d;
+  raise(st, d, top, taken);
+  return d;
+}
+
+/** What stands on the tower's top. */
+function raise(st: State, d: Drawn, top: NonNullable<Drawn['top']>, taken: boolean): void {
+  const { p, people } = d;
   d.base = st.stage.spawnMesh(watchfireMesh(), place(top.x, top.y, top.z, (p.x * 7.3 + p.z) % 6.28, BRAZIER, BRAZIER, BRAZIER, st.m));
   const px = top.x + POLE_OFF, pz = top.z - POLE_OFF;
   d.pole = st.stage.spawnMesh(rsPoleMesh(), place(px, top.y, pz, 0, POLE_K, POLE_K, POLE_K, st.m));
   if (!taken) d.theirs = { h: st.stage.spawnMesh(people === 'red-sails' ? rsBannerMesh() : greyBannerMesh(), HIDDEN), t: 2, down: false };
   else d.ours = { h: st.stage.spawnMesh(flagBannerMesh(colourOf(st), 0.5), HIDDEN), t: 9 };
-  return d;
 }
 
 function release(d: Drawn): void {
+  letDown(d);
+  d.foot?.release();
+}
+
+/** Its own handles let go. */
+function letDown(d: Drawn): void {
   d.base?.release();
   for (const h of d.flames) h.release();
   d.glow?.release();
   d.pole?.release();
   d.theirs?.h.release();
   d.ours?.h.release();
+  d.flames = [];
+  d.base = d.glow = d.pole = d.theirs = d.ours = null;
+}
+
+/** What falls when the top goes, as it stands now. */
+function fallen(st: State, d: Drawn, top: NonNullable<Drawn['top']>, taken: boolean): Parameters<Footing['stands']>[0] extends () => infer R ? R : never {
+  const px = top.x + POLE_OFF, pz = top.z - POLE_OFF, head = top.y + (POLE_H - 0.06) * POLE_K;
+  const colour = colourOf(st);
+  return [
+    { mesh: watchfireMesh, at: place(top.x, top.y, top.z, (d.p.x * 7.3 + d.p.z) % 6.28, BRAZIER, BRAZIER, BRAZIER, new Array<number>(16)) },
+    { mesh: rsPoleMesh, at: place(px, top.y, pz, 0, POLE_K, POLE_K, POLE_K, new Array<number>(16)) },
+    { mesh: () => (taken ? flagBannerMesh(colour, 0.5) : d.people === 'red-sails' ? rsBannerMesh() : greyBannerMesh()), at: place(px, head - (taken ? FLAG.hoist * POLE_K : 0), pz, d.yaw, POLE_K, POLE_K, POLE_K, new Array<number>(16)), cloth: true },
+  ];
 }
 
 /**
@@ -175,13 +204,10 @@ const colourOf = (st: State): number => nationsOf(st.stage)?.colour() ?? 0;
 /** The brazier's fire: low at rest, flared while the tower sees her, out once it is taken or its top is gone. */
 function drawFire(st: State, d: Drawn, api: Towers, dt: number, signals: Signals): void {
   const top = d.top;
-  const broken = !top || ruinStage(st.world?.blocks.get(top.cell)?.ruin) >= 2;
-  const out = broken || api.taken(d.p.id);
-  if (broken && d.base) {
-    d.base.release();
-    d.base = null;
-    d.pole?.setMatrix(HIDDEN);
-    d.theirs?.h.setMatrix(HIDDEN);
+  const taken = api.taken(d.p.id), out = taken;
+  if (top && d.foot) {
+    if (!d.foot.stands(() => fallen(st, d, top, taken), () => letDown(d))) return;
+    if (!d.base) raise(st, d, top, taken);
   }
   const want = api.watching(d.p.id) ? 1 : 0;
   d.flare += Math.sign(want - d.flare) * Math.min(Math.abs(want - d.flare), dt / FIRE.ease);

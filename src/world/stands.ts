@@ -6,22 +6,35 @@
 // ruin of stage 3) it holds on only if it is solid itself and has a solid block beside it that still stands on
 // its own; else it comes down too, to the first thing below that is standing (`footOf`).
 
-import { above, below, CELL_H, columnIndex, inColumnBounds, key, keyY, MAP_DEFAULT, neighbor, NO_CELL, SEA_Y, SIZE_X, SIZE_Y, type CellKey, type Dir4 } from '@/core/grid';
+import { above, below, CELL_H, columnIndex, edgeCells, inColumnBounds, key, keyY, MAP_DEFAULT, neighbor, NO_CELL, SEA_Y, SIZE_X, SIZE_Y, type CellKey, type Dir4, type EdgeKey } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
-import { isLifted, packRuin, ruinStage } from './damage';
+import { packRuin, ruinStage } from './damage';
 import { insideTerrain, isSolid } from './world';
 
-/** A block that is down: destroyed, and nothing stands on it (one being mended is down till it is whole). */
+/** A block that is down: destroyed, or lifted out whole (./damage.ts LIFTED), and nothing stands on it (one being mended is down till it is whole). */
 export const isDown = (w: World, c: CellKey): boolean => ruinStage(w.blocks.get(c)?.ruin) === 3;
 
 /** The rule is the Empire's: a Free town's ruins lie as they always have (its drawings are kept to the last bit). */
 export const footingCounts = (): boolean => SIZE_X > MAP_DEFAULT;
 
-/** The deck of a floor in this cell is down, or was lifted out from under it: the floor, its railing and what lay on it go too. (Asked of floors only: a block there comes down by the rule below.) */
-export const floorGone = (w: Pick<World, 'blocks'>, c: CellKey): boolean => {
-  const r = w.blocks.get(below(c))?.ruin;
-  return isLifted(r) || (ruinStage(r) === 3 && footingCounts());
+/** The paving, path or garden in this cell has lost the block it lay on (the Empire's rule). */
+export const lostFloor = (w: World, c: CellKey): boolean => {
+  if (!footingCounts() || w.blocks.has(c)) return false;
+  const u = below(c);
+  return u !== NO_CELL && isDown(w, u);
 };
+/** The fence or low wall on this edge has: one of the two blocks it stood between is down, and the other does not hold it. */
+export function lostEdge(w: World, t: Terrain, e: EdgeKey): boolean {
+  if (!footingCounts()) return false;
+  let any = false;
+  for (const c of edgeCells(e)) {
+    const u = c === NO_CELL ? NO_CELL : below(c);
+    if (u === NO_CELL) continue;
+    if (isDown(w, u)) any = true;
+    else if (w.blocks.has(u) || insideTerrain(t, u)) return false;
+  }
+  return any;
+}
 
 type Down = (c: CellKey) => boolean;
 const downIn = (w: World): Down => (c) => isDown(w, c);
@@ -155,7 +168,8 @@ export function liesOn(w: World, t: Terrain, x: number, z: number, from: number)
     const c = key(x, k, z), b = w.blocks.get(c);
     if (!b) continue;
     if (isDown(w, c)) {
-      pile = 0.22;
+      // (A dock's boards go down in the water: nothing to lie on.)
+      if (b.kind !== 'dock') pile = 0.22;
       continue;
     }
     if (k >= from) return null;

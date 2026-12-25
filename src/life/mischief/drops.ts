@@ -16,8 +16,8 @@
 // Many at once: the pieces of one mesh are cut once and shared; a frame spends FRAME_MS working falls out, the nearest
 // and biggest first (the rest stand a moment longer, shuddering); past MOST pieces, or WAIT, they go into dust.
 
-import { CELL_H, columnIndex, inColumnBounds, SEA_Y, type CellKey } from '@/core/grid';
-import { multiply, type Mat4, type Mat4Like } from '@/core/mat4';
+import { CELL_H, columnIndex, inColumnBounds, key, SEA_Y, type CellKey } from '@/core/grid';
+import { multiply, rotationZ, translation, type Mat4, type Mat4Like } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
 import { slice } from '@/core/slices';
 import type { ShapePlan } from '@/resolve/plan';
@@ -35,6 +35,10 @@ import { phoneSized } from '../quality';
 
 /** Pieces lying or falling at once, at most; milliseconds a frame spent working falls out; seconds one waits its turn. */
 const MOST = 320, FRAME_MS = 3, WAIT = 0.7;
+/** Pieces there may be before the small things go into dust; seconds a line swings. */
+const SMALL = 130, SWING = 4;
+/** Seconds a thing takes to go under. */
+const SINKS = 1.8;
 /** A thing this tall (world units) goes over like a tower; a lower one drops and tumbles. */
 const TALL = 1.5;
 
@@ -50,6 +54,10 @@ export interface StandSpec {
   lengths?: number;
   halves?: boolean;
   seed?: number;
+  /** Hung between two ends, along its +X, this long, and one still holds (`end`: 0 the first, 1 the other): it swings down from there. */
+  line?: { span: number; end: 0 | 1 };
+  /** One of many small ones (a street's signs and pots): the big ones go before it, and only so many fall in pieces. */
+  small?: boolean;
   /** Its glow and sway, for the drawn thing while it stands. */
   params?: readonly [number, number?, number?, number?];
 }
@@ -57,6 +65,10 @@ export interface StandSpec {
 export interface Stood {
   /** Asked as often as the drawer looks: whether what it stands on still stands. */
   look(stands: boolean): void;
+  /** The blocks it stands on. */
+  readonly on: readonly CellKey[];
+  /** Its frame now. */
+  frame(): Mat4;
   /** The drawn thing while it stands (null once it has gone): to turn it, hide it, light it. */
   readonly handle: InstanceHandle | null;
   release(): void;
@@ -75,6 +87,7 @@ interface Piece {
   from: [number, number, number];
   still: number;
   landed: boolean;
+  done: boolean;
   /** Turned to dust, or gone under, at the end. */
   gone: 'dust' | 'sunk' | null;
   size: number;
@@ -92,6 +105,11 @@ interface Wreck {
   body: Section | null;
   pieces: Piece[];
   age: number;
+  /** A line swinging from the end that holds, and how far down it comes (radians). */
+  line?: { span: number; end: 0 | 1 };
+  swing: { h: InstanceHandle; rest: number; m: Mat4 } | null;
+  /** Nobody asks after it: it goes when its ruin is mended or cleared away. */
+  loose: boolean;
   /** Every piece lies still. */
   lies: boolean;
 }
@@ -153,6 +171,31 @@ function bitsOf(mesh: MeshData, lengths: number, halves: boolean): Bit[] {
   return out;
 }
 
+const wholes = new WeakMap<MeshData, Bit[]>();
+/** A small thing that falls whole: its own mesh, and points enough of it to lie by. */
+function wholeBit(mesh: MeshData): Bit[] {
+  const had = wholes.get(mesh);
+  if (had) return had;
+  const p = mesh.position, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], ends = new Set<number>();
+  for (let a = 0; a < 3; a++) {
+    let i0 = 0, i1 = 0;
+    for (let i = a; i < p.length; i += 3) {
+      if (p[i]! < lo[a]!) [lo[a], i0] = [p[i]!, i - a];
+      if (p[i]! > hi[a]!) [hi[a], i1] = [p[i]!, i - a];
+    }
+    ends.add(i0).add(i1);
+  }
+  const step = Math.max(1, Math.ceil(p.length / 3 / 40)) * 3;
+  for (let i = 0; i < p.length; i += step) ends.add(i);
+  const mid: [number, number, number] = [(lo[0]! + hi[0]!) / 2, (lo[1]! + hi[1]!) / 2, (lo[2]! + hi[2]!) / 2];
+  const pts = new Float32Array(ends.size * 3);
+  let n = 0;
+  for (const i of ends) for (let a = 0; a < 3; a++) pts[n++] = p[i + a]! - mid[a]!;
+  const out = [{ mesh, mid, pts }];
+  wholes.set(mesh, out);
+  return out;
+}
+
 const DUST: SpawnSpec = { actor: 'puff', variant: 'dust' };
 const MIST: SpawnSpec = { actor: 'puff', variant: 'mist' };
 const apply = (m: Mat4Like, p: readonly number[]): [number, number, number] => [
@@ -169,12 +212,16 @@ class Standing implements Stood {
   /** Seen standing since it was drawn: only then does it fall; else it lies there already. */
   private seen = false;
   gone = false;
+  loose = false;
   readonly at: Mat4;
   readonly seed: number;
   constructor(private readonly all: Drops, readonly spec: StandSpec) {
     this.at = Array.from(spec.at) as Mat4;
     this.seed = spec.seed ?? hash(Math.round(this.at[12]! * 16), Math.round(this.at[13]! * 16), Math.round(this.at[14]! * 16));
     this.h = null;
+  }
+  get on(): readonly CellKey[] {
+    return this.spec.on;
   }
   get handle(): InstanceHandle | null {
     return this.waits < 0 ? this.h : null;
@@ -196,6 +243,9 @@ class Standing implements Stood {
     if (this.wreck || this.waits >= 0) return;
     this.waits = 0;
     this.all.ask(this, !this.seen);
+  }
+  frame(): Mat4 {
+    return this.wreck?.swing?.m ?? this.at;
   }
   /** Its handle's frame, if the drawer moved it since. */
   moved(m: Mat4Like): void {
@@ -226,9 +276,10 @@ export class Drops {
     return new Standing(this, spec);
   }
   /** A thing drawn already, whose blocks have just gone: falls now. Its `handle` is let go when it does. */
-  fall(spec: StandSpec, handle: InstanceHandle | null = null): Stood {
+  fall(spec: StandSpec, handle: InstanceHandle | null = null, rest = false): Stood {
     const s = new Standing(this, spec);
-    s.look(true);
+    s.loose = true;
+    if (!rest) s.look(true);
     handle?.release();
     s.look(false);
     return s;
@@ -238,11 +289,39 @@ export class Drops {
     return this.pieces;
   }
 
+  /** The block a point stands on (or in, or, over a drop, beside), as things that stand there are asked after: none on the ground. */
+  foot(x: number, y: number, z: number): CellKey[] {
+    const s = this.shape, cx = Math.floor(x), cz = Math.floor(z);
+    if (!s || !inColumnBounds(cx, cz)) return [];
+    const top = Math.floor((y + 0.12) / CELL_H);
+    const at = (px: number, pz: number): CellKey | null => {
+      if (!inColumnBounds(px, pz)) return null;
+      for (let l = top; l >= Math.max(0, top - 1); l--) if (s.world.blocks.has(key(px, l, pz))) return key(px, l, pz);
+      return null;
+    };
+    const own = at(cx, cz);
+    if (own !== null) return [own];
+    if (s.terrain.height[columnIndex(cx, cz)]! >= top) return [];
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const by = at(cx + dx, cz + dz);
+      if (by !== null) return [by];
+    }
+    return [];
+  }
+  /** Whether these blocks stand yet, all of them: none gone, none half destroyed or worse. */
+  sound(on: readonly CellKey[]): boolean {
+    const w = this.shape?.world;
+    return !w || on.every((c) => { const b = w.blocks.get(c); return !!b && ruinStage(b.ruin) < 2; });
+  }
   bang(x: number, z: number): void {
     this.blast = { x, z, at: this.time };
   }
   ask(s: Standing, rest: boolean): void {
-    this.waiting.push({ s, rest });
+    if (s.spec.small) this.waiting.push({ s, rest });
+    else {
+      const i = this.waiting.findIndex((w) => w.s.spec.small);
+      this.waiting.splice(i < 0 ? this.waiting.length : i, 0, { s, rest });
+    }
   }
   forget(s: Standing): void {
     const i = this.waiting.findIndex((w) => w.s === s);
@@ -251,6 +330,7 @@ export class Drops {
   clear(s: Standing): void {
     if (!s.wreck) return;
     for (const p of s.wreck.pieces) p.h.release();
+    s.wreck.swing?.h.release();
     this.pieces -= s.wreck.pieces.length;
     s.wreck = null;
     this.down.delete(s);
@@ -262,7 +342,7 @@ export class Drops {
     const w = shape.world;
     for (const s of [...this.down]) {
       const k = s.wreck!;
-      if (k.hurt && k.on.every((c) => ruinStage(w.blocks.get(c)?.ruin) === 0 && w.blocks.has(c))) {
+      if (k.hurt && k.on.every((c) => ruinStage(w.blocks.get(c)?.ruin) === 0 && (k.loose || w.blocks.has(c)))) {
         // (Its drawer puts it up again; a wreck nobody looks at any more goes by itself.)
         this.clear(s);
         continue;
@@ -282,7 +362,7 @@ export class Drops {
         p.path.held = true;
         p.under = now;
         p.gone = wet ? 'sunk' : null;
-        p.landed = false;
+        p.landed = p.done = false;
         p.still = restsAt(p.path);
         k.lies = false;
       }
@@ -317,7 +397,7 @@ export class Drops {
           s.h?.release();
           s.h = null;
           s.waits = -1;
-          s.wreck = { base: s.at, hurt: this.hurt(s), on: s.spec.on, body: null, pieces: [], age: 0, lies: true };
+          s.wreck = { base: s.at, hurt: this.hurt(s), on: s.spec.on, body: null, pieces: [], swing: null, loose: s.loose, age: 0, lies: true };
           this.down.add(s);
           this.puff(s.at[12]!, s.at[13]!, s.at[14]!, 0.6);
         } else if (s.h) {
@@ -353,8 +433,10 @@ export class Drops {
     k.age += dt;
     let all = true;
     for (const p of k.pieces) {
-      if (k.age >= p.still && p.landed) continue;
+      if (p.done) continue;
       const lands = (p.path.loose + p.path.t1) * p.slow;
+      // (What goes into the sea goes under, however long it is.)
+      const still = p.gone === 'sunk' ? Math.max(p.still, lands + SINKS) : p.still;
       if (!p.landed && k.age >= lands) {
         p.landed = true;
         const wet = p.gone === 'sunk';
@@ -367,11 +449,26 @@ export class Drops {
         f[12]! += a * 0.35;
         f[14]! += Math.cos(k.age * 4.1 + p.from[2]) * p.sway * Math.min(1, u * 4) * (1 - u * u) * 0.25;
       }
+      if (p.gone === 'sunk' && k.age > lands) f[13] = f[13]! - ((k.age - lands) / SINKS) ** 1.4 * (p.size + 0.4);
       p.h.setMatrix(multiply(f, k.base));
-      if (k.age >= p.still && p.gone) p.h.setVisible(false);
-      if (k.age < p.still) all = false;
+      p.done = k.age >= still;
+      if (p.done && p.gone) p.h.setVisible(false);
+      if (!p.done) all = false;
+    }
+    if (k.swing) {
+      this.pose(k, k.age);
+      all &&= k.age > SWING;
     }
     k.lies = all;
+  }
+
+  /** A line come loose at one end, `age` seconds after: down it swings, knocks and settles. */
+  private pose(k: Wreck, age: number): void {
+    const line = k.line!, w = k.swing!;
+    const a = age >= SWING ? w.rest : w.rest * (1 - Math.exp(-1.5 * age) * Math.abs(Math.cos(age * Math.sqrt((1.2 * GRAVITY) / Math.max(0.5, line.span)))));
+    const at = line.end === 0 ? 0 : line.span;
+    w.m = multiply(k.base, multiply(translation(at, 0, 0), multiply(rotationZ(line.end === 0 ? -a : a), translation(-at, 0, 0))));
+    w.h.setMatrix(w.m);
   }
 
   /** Works out how it falls, and lets it go. `rest`: it fell before anyone came: it lies there. */
@@ -380,18 +477,32 @@ export class Drops {
     const shape = this.shape;
     s.h?.release();
     s.h = null;
-    const k: Wreck = { base: s.at, hurt: this.hurt(s), on: s.spec.on, body: null, pieces: [], age: 0, lies: true };
+    const k: Wreck = { base: s.at, hurt: this.hurt(s), on: s.spec.on, body: null, pieces: [], swing: null, loose: s.loose, age: 0, lies: true };
     s.wreck = k;
     this.down.add(s);
     if (!shape) return;
-    const room = MOST * (phoneSized() ? 0.35 : 1) - this.pieces;
+    const { line } = s.spec;
+    if (line) {
+      const e = line.end === 0 ? 0 : line.span, [, py] = apply(s.at, [e, 0, 0]);
+      // (How far down there is room to hang: just off the wall or the edge it is tied to, not on it.)
+      const [fx, , fz] = apply(s.at, [Math.abs(e - Math.min(1, line.span * 0.4)), 0, 0]);
+      const h = py - this.under(fx, fz, py) - 0.05;
+      k.line = line;
+      k.swing = { h: this.stage.spawnMesh(s.spec.mesh(), s.at), rest: h >= line.span ? 1.52 : Math.asin(Math.max(0.05, h / line.span)), m: s.at };
+      k.lies = false;
+      if (rest) k.age = 1e6;
+      this.move(k, 0);
+      return;
+    }
+    const room = (s.spec.small ? SMALL : MOST) * (phoneSized() ? 0.35 : 1) - this.pieces;
     if (room <= 0) {
       if (!rest) this.puff(s.at[12]!, s.at[13]!, s.at[14]!, 0.8);
       return;
     }
     const { cloth = false } = s.spec, m = s.at;
     const lengths = s.spec.lengths ?? 0;
-    let bits = bitsOf(s.spec.mesh(), lengths, s.spec.halves ?? false);
+    const own = s.spec.small ? s.spec.mesh() : null, lit = own?.pattern.some((q) => q === PATTERN.glow || q === PATTERN.glass);
+    let bits = own && !lit ? wholeBit(own) : bitsOf(s.spec.mesh(), lengths, s.spec.halves ?? false);
     if (bits.length > room) bits = bitsOf(s.spec.mesh(), 0, false);
     // The way it was drawn (its turn and size), and its points as they stood round their middles.
     let lo = Infinity, hi = -Infinity, wide = 0;
@@ -467,7 +578,7 @@ export class Drops {
       const path = pathOf({ loose, p0: at.at, r0: at.turn, up: k.body ? 0.3 + r('up', i) * 0.9 : cloth ? 0 : 0.4 + r('up', i) * 0.8, to, r1: laid ? laid.turn : lie, hop: cloth ? 0 : 0.03 + r('hop', i) * 0.05, sunk: sea });
       const gone = sea ? 'sunk' : laid ? null : 'dust';
       if (rest && gone) continue;
-      const p: Piece = { h: this.stage.spawnMesh(bit.mesh, m), path, from, still: restsAt(path) * (cloth ? 1.8 : 1), landed: rest, gone, size, sway: cloth ? 1 : 0, slow: cloth ? 1.8 : 1, under: Number.isNaN(ground.bareAt(to[0], to[2])) ? floor : ground.bareAt(to[0], to[2]) };
+      const p: Piece = { h: this.stage.spawnMesh(bit.mesh, m), path, from, still: restsAt(path) * (cloth ? 1.8 : 1), landed: rest, done: rest, gone, size, sway: cloth ? 1 : 0, slow: cloth ? 1.8 : 1, under: Number.isNaN(ground.bareAt(to[0], to[2])) ? floor : ground.bareAt(to[0], to[2]) };
       k.pieces.push(p);
       if (rest) p.h.setMatrix(multiply(placed(path.r1, from, to), k.base));
     }
@@ -480,6 +591,40 @@ export class Drops {
   dispose(): void {
     for (const s of [...this.down]) this.clear(s);
     this.waiting.length = 0;
+  }
+}
+
+/**
+ * What a show draws on one foot with handles of its own (a pole and the banner that turns on it, a brazier): asked every
+ * frame whether to go on drawing them. When the foot goes they fall together; when it is mended the show draws them anew.
+ */
+export class Footing {
+  readonly on: readonly CellKey[];
+  private down: Stood[] | null = null;
+  private seen = false;
+  constructor(private readonly stage: LifeStage, at: readonly [number, number, number]) {
+    this.on = dropsOf(stage).foot(...at);
+  }
+  /** `things`: what stands there now, as it stands. `let` lets the show's own handles go; both only as it falls. */
+  stands(things: () => Omit<StandSpec, 'on'>[], letGo: () => void): boolean {
+    const all = dropsOf(this.stage);
+    if (all.sound(this.on)) {
+      this.lift();
+      return (this.seen = true);
+    }
+    if (!this.down) {
+      const rest = !this.seen;
+      this.down = things().map((t) => all.fall({ ...t, on: this.on }, null, rest));
+      letGo();
+    }
+    return false;
+  }
+  private lift(): void {
+    if (this.down) for (const s of this.down) s.release();
+    this.down = null;
+  }
+  release(): void {
+    this.lift();
   }
 }
 

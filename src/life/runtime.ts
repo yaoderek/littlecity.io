@@ -194,13 +194,24 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
     }
   };
 
+  const letGo = (items: ReadonlySet<Prop | Actor>): void => {
+    let any = false;
+    for (const [k, r] of running) {
+      if (!items.has(r.ctx.item)) continue;
+      dispose(r);
+      running.delete(k);
+      any = true;
+    }
+    if (any) active = [...running.values()];
+  };
+
   const syncItems = (next: Town): void => {
     const dressing = next.dressing;
     if (!dressing) return; // keep everything alive until the new dressing arrives
     const seen = new Set<string>();
     const visit = (category: 'prop' | 'actor', item: Prop | Actor): void => {
       const behaviour = behaviours.get(`${category}:${item.type}`);
-      if (!behaviour) return;
+      if (!behaviour || stage.detached?.(item)) return;
       let k = stateKey(category, item);
       // Two items of one type on one socket: the second keeps its own state under its own id.
       if (seen.has(k)) k = `${category}:${item.id}`;
@@ -299,7 +310,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
   /** One system's sync a step (see LifeRuntime.syncSteps). */
   function* syncSteps(next: Town): Generator<number, void> {
     if (!systemCtx) {
-      systemCtx = { stage, signals, seed: next.shape.world.seed };
+      systemCtx = { stage, signals, seed: next.shape.world.seed, letGo };
       const ok: System[] = [];
       for (const s of systems) {
         try {
