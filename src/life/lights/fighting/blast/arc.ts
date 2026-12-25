@@ -106,15 +106,15 @@ export function shotOf(
 /**
  * (Fighting 35) How high a ball must be lobbed from (fromX, fromZ) at the muzzle's height to come down at a point up on
  * something (`to`): the least of LOB.tries that lands within LOB.near of it, over whatever stands before it. None does:
- * the one that comes down nearest to it.
+ * the one that comes down nearest to it, and `lands` false (a cliff at her very side, a gun under a floating isle).
  */
-export function raise(w: World | null, fromX: number, fromZ: number, to: { x: number; y: number; z: number }, ground: Ground | null = null): number {
+export function raise(w: World | null, fromX: number, fromZ: number, to: { x: number; y: number; z: number }, ground: Ground | null = null): { lob: number; lands: boolean } {
   let best = 0, least = Infinity;
   for (const lob of LOB.tries) {
     const s = shotOf(w, fromX, fromZ, to.x, to.z, MUZZLE_Y, to.y, ground, lob);
     const off = s ? Math.hypot(s.x - to.x, s.y - to.y, s.z - to.z) : 0;
-    if (off <= LOB.near) return lob;
+    if (off <= LOB.near) return { lob, lands: true };
     if (off < least) [best, least] = [lob, off];
   }
-  return best;
+  return { lob: best, lands: false };
 }

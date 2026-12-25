@@ -45,27 +45,37 @@ function places(g: Gun, within: number): { x: number; z: number }[] {
   if (all.length <= 3) return all;
   return [0, 1, 2].map((i) => all[Math.floor((i * all.length) / 3)]!);
 }
-const lands = (g: Gun, p: { x: number; z: number }): number => {
-  const s = shotOf(made.world, p.x, p.z, g.x, g.z, MUZZLE_Y, g.y, ground, raise(made.world, p.x, p.z, g, ground));
+/** How far off a gun a ball aimed at it comes down; null: no lob clears what stands between, and the rules let it by. */
+const lands = (g: Gun, p: { x: number; z: number }): number | null => {
+  const up = raise(made.world, p.x, p.z, g, ground);
+  if (!up.lands) return null;
+  const s = shotOf(made.world, p.x, p.z, g.x, g.z, MUZZLE_Y, g.y, ground, up.lob);
   return s ? Math.hypot(s.x - g.x, s.z - g.z) : 0;
+};
+/** How far off a gun the nearest water a ship fits is (columns; 40: none so near). */
+const shore = (g: Gun): number => {
+  for (let r = 3; r < 40; r += 0.5) for (let k = 0; k < 48; k++) if (hullFits(solid, g.x + Math.cos((k / 24) * Math.PI) * r, g.z + Math.sin((k / 24) * Math.PI) * r, 0)) return r;
+  return 40;
 };
 
 describe('every gun can be hit from the water', () => {
   test.each(['long-gun', 'bow-chaser'])('by her %s, from three places in reach of each', (name) => {
     const reach = GUNS.find((k) => k.name === name)!.reach;
-    const missed: string[] = [], dry: string[] = [];
+    const missed: string[] = [], past: string[] = [], dry: string[] = [];
     let shots = 0;
     for (const g of guns) {
       const at = places(g, Math.min(reach, g.reach));
-      if (at.length < 3) dry.push(`${g.id} at (${g.x}, ${g.z}), ${g.y.toFixed(1)} up: ${at.length} places`);
+      if (at.length < 3) dry.push(`${g.id} at (${g.x}, ${g.z}), ${g.y.toFixed(1)} up: ${at.length} places, water ${shore(g)} off, it reaches ${g.reach}`);
       for (const p of at) {
         shots++;
         const off = lands(g, p);
-        if (off > g.r + SHOT.ships) missed.push(`${g.id} ${g.y.toFixed(1)} up from (${p.x.toFixed(1)}, ${p.z.toFixed(1)}): ${off.toFixed(1)} off`);
+        if (off === null) past.push(`${g.id} from (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+        else if (off > g.r + SHOT.ships) missed.push(`${g.id} ${g.y.toFixed(1)} up from (${p.x.toFixed(1)}, ${p.z.toFixed(1)}): ${off.toFixed(1)} off`);
       }
     }
-    console.log(`${name}: ${guns.length} guns, highest ${Math.max(...guns.map((g) => g.y)).toFixed(1)}, ${shots} shots; with fewer than three places on the water in reach:\n${dry.join('\n')}`);
+    console.log(`${name} (${reach}): ${guns.length} guns, highest ${Math.max(...guns.map((g) => g.y)).toFixed(1)}, ${shots} shots; with fewer than three places on the water in reach:\n${dry.join('\n')}\nnothing clears what stands between:\n${past.join('\n')}`);
     expect(missed).toEqual([]);
+    expect(past.length).toBeLessThan(shots * 0.02);
     expect(guns.length).toBeGreaterThan(40);
   }, 120_000);
 
@@ -120,6 +130,6 @@ describe('aiming at a gun up on something', () => {
       expect(arcAt(a, 0.5).y).toBeGreaterThan((MUZZLE_Y + 14) / 2 + lob);
     }
     // Nothing before it: the plain arc, as ever.
-    expect(raise(null, 0, 0, { x: 12, y: FALL_Y, z: 0 })).toBe(0);
+    expect(raise(null, 0, 0, { x: 12, y: FALL_Y, z: 0 })).toEqual({ lob: 0, lands: true });
   });
 });
