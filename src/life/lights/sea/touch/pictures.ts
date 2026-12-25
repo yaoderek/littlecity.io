@@ -77,6 +77,8 @@ const ART: Record<string, string> = {
     `<path d="M8.4 21.4 L16.4 20.6 L33.4 10.8 L35.4 35.4 L17 28.6 L9.2 28.6 Z" fill="${GOLD}"/><path d="M13.4 28.8 L16 38 L21.4 37.4 L19.8 30" fill="${RED}"/>` +
     `<path d="M39.4 16.4 L43.6 13.6 M40.4 23 L45 23 M39.6 29.4 L43.8 32.2"/>`,
   // Two hands of bunting: a town's flag up her pole.
+  sorry:
+    '<path d="M13 42V7" stroke-width="3"/><path d="M13 8c7-4 12 4 23 0v17c-11 4-16-4-23 0z" fill="#fffdf6"/><path d="M24.5 21c-6-4-3.500-8 0-5.500 3.500-2.500 6 1.500 0 5.500z" fill="#d0573f" stroke-width="1.4"/>',
   join:
     `<path stroke-width="2.8" d="M12.4 42 L12.8 6.4"/><path d="M13 8 L39.4 11.2 L32.6 18.2 L39.8 25.6 L13 26.2 Z" fill="${GOLD}"/>` +
     `<path d="M24 21.6 Q17.2 17 20.2 14.2 Q22.6 12.6 24 15.4 Q25.6 12.6 28 14.4 Q30.6 17.2 24 21.6 Z" fill="${RED}" ${thin}/>`,
