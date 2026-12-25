@@ -1,7 +1,7 @@
 # Slice 09: the opening as one film
 Derek, 2026-12-25, on the film as it is live: "intro frames are good but they feel very disconnected, like an individual thing rather than a cohesive animation. I like the storyboarding. Make it more cohesive and unified. Add some text."
 
-**Keep the storyboard**: the lantern in black water; the lamp's three passes; the arms standing round her; the light going out; the eye in the wave; the arm coming down; thrown; the great wave held still; white; the morning; the title. **Change how they join.**
+**Keep the storyboard, every shot of it**: the night's three framings, all twelve of the storm (7, below), white, the morning, the title. **Change how they join.**
 
 ## Why it falls apart today (seen in the whole film, a frame every 1.2 s)
 - The storm is twelve small worlds. Each cut sets its own boat (another heading, size, place), its own sea, its own hour of light, and the storm's whirl in another part of the sky.
@@ -10,13 +10,13 @@ Derek, 2026-12-25, on the film as it is live: "intro frames are good but they fe
 - Nothing that moves in one shot is still moving in the next.
 
 ## What it should be: one eye, one boat, one place, one night
-1. **One world.** One boat with one course (she sails left to right the whole film), one sea that grows from flat to mountainous, one kraken, one tower. Every shot is a place of the eye in that same world at that moment. No shot sets its own.
-2. **One unbroken move, or cuts nobody feels.** The eye follows her from the lantern to the beach. Where it must jump, something carries it over: a wave goes across the picture, an arm sweeps past, the bolt's white, the spray, the lantern's glow filling the frame; and the motion, the way she goes and her place in the picture are the same on both sides. At most three plain cuts in the whole film, each on a blow.
+1. **One world.** One boat with one course (she sails left to right the whole film), one sea that grows from flat to mountainous, one kraken, one tower. Every shot is a place of the eye in that same world at that moment. No shot sets its own; where a shot's picture needs a steeper sea or a nearer arm, the one world grows into it on the way there.
+2. **One unbroken move, or cuts nobody feels.** The eye follows her from the lantern to the beach. Where it must jump, something carries it over: a wave goes across the picture, an arm sweeps past, the bolt's white, the spray, the lantern's glow filling the frame; and the motion, the way she goes and her place in the picture are the same on both sides. No plain cuts.
 3. **The lantern is the thread.** It is in the picture from the first second to the last: the one warm thing in the dark, what lights the kraken, the last spark under the great wave, and then the lantern standing in the sand by the two of them, still lit, as the morning comes up.
 4. **The storm is born where the light died.** The whirl in the sky opens exactly at the dead lamp and stays there. The tower stands dark in the storm behind her, seen by lightning, and far off in the morning.
 5. **One cause after another.** The light goes out; the arms, already round her, begin to move; the wind takes the sail; the sea lifts her; the eye opens in the wave that lifts her; its arm comes down for her and takes the mast; that throws her; she comes down at the foot of the great wave; it stands, is still, falls; white is its foam, and the foam draws back over the sand of the morning.
 6. **One palette, moving.** Teal night goes slowly to ink blue as the storm grows; the kraken is one colour, dark, its orange only where her lantern or its own eye lights it; the boat, her sail and the two people look the same from the first frame to the wreck.
-7. **A breath.** Longer pictures, fewer of them: about six in the storm, none under a second. It may be up to 40 s in all.
+7. **All twelve storm shots stay.** Derek, 2026-12-25: "wait i liked the shots like i like all 12, i just think they should be continuous and connected and not cut so strongly." The sail cracks full; the bow leaves the water; a speck on a hillside; lightning draws the sky; something under her; the eye in the wave; the arm comes down; the mast goes; cups go by; its eye, close; thrown; the great wave. Each keeps its picture: its angle, its size, what makes it good. The eye travels from one to the next: it swoops up from the bow to the speck, falls with the bolt to the water, sinks to what is under her, rises with the wave that has the eye in it, and so on. Give the travelling the time it needs: the film may be up to about 45 s.
 
 ## The words
 Brushed by the same hand as the title, small, low in the picture, one line at a time; each writes itself in as the title does and is washed away by what happens (the beam, a wave, the foam). Never over the lantern or a face. In nine languages, through the usual lines; for languages the brush has no letters for, a hand-drawn face the game already has, faded in.
