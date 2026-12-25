@@ -5,18 +5,17 @@
 // saved of them is Sea's part of the save (./state.ts); the voyage (src/empire/voyage/) sails by them.
 
 import { ruinUninhabitable } from '@/world/damage';
-import { GIFT_KINDS, giftOffered, isGift } from './gifts';
+import { giftOffered, isGift } from './gifts';
 import { HOME } from '../home/realm';
 import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { Edit } from '@/core/world';
-import type { Empire } from '../../lights-api';
+import type { Empire, Yard } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import type { LightsState } from '../shared/state';
 import { powerOf } from '../lighthouses/powers';
-import { TOP_TIER, WORKS_TIER } from './yard';
-import { TOP_LEVEL } from './boatyard';
-import { BOAT_KINDS, isBoat } from './boats';
-import { shipBlocks, YARD_KINDS } from './tuning';
+import { slipOfHouse } from './boatyard';
+import { SHIP_LIST, shipBlocks } from './tuning';
+import { isUnlocked, keepUnlocked } from './unlocks';
 import { BOAT_REPAIR, BRIDGE, docksGold, FAR_SIGHT, LIT_WATER, SALVAGE, SHIP_WAR, SHIPS } from '../tuning';
 import type { SeaLight } from './water';
 import { boatSteps, homeBerth, type HomeBerth } from './steps';
@@ -110,6 +109,7 @@ export function installSea(ctx: Ctx): void {
     let changed = false;
     const gone = Math.max(0, s.now - slipsAt);
     slipsAt = s.now;
+    keepUnlocked(s);
     for (const sh of s.ships) {
       if (sh.state === 'building' && yardBroken(sh.yard)) sh.startedAt = Math.min(s.now, sh.startedAt + gone);
       if (sh.state !== 'building' || shipProgress(sh) < 1) continue;
@@ -127,6 +127,20 @@ export function installSea(ctx: Ctx): void {
 export function seaApi(ctx: Ctx): Partial<Empire> {
   const s = ctx.s;
   const emit = ctx.emit;
+  /** Her yards of both shapes: the slip of Docks, and (Sea 43) the boathouse older towns have. `slip` 0: a Dock of it is gone. */
+  const yardsAll = (): { key: string; at: CellKey; slip: number }[] => [...ctx.yardList, ...ctx.boatyards.map((y) => ({ key: y.key, at: y.at, slip: y.level }))];
+  /** (Home 37) What any yard's card shows: the ship on its slip, and the one list of ships. */
+  const slipAt = (yard: string, at: CellKey, slip: number): Pick<Yard, 'building' | 'offers'> => {
+    const on = s.ships.find((sh) => sh.yard === yard && sh.state === 'building'), blocks = ctx.blocksLeft();
+    return {
+      building: on ? on.id : null,
+      // (Fighting 31) A wonder's ship: one of each, once her wonder gave her.
+      offers: SHIP_LIST.filter((kind) => !isGift(kind) || giftOffered(s.content, s.ships, kind)).map((kind) => {
+        const price = ctx.realm.shipPrice(kind, at), unlock = isUnlocked(s, kind) ? 0 : SHIPS[kind].unlock;
+        return { kind, unlock, price, blocks: shipBlocks(kind), minutes: ctx.realm.shipMinutes(kind, at), can: !on && slip > 0 && unlock === 0 && s.gold >= price && blocks >= shipBlocks(kind) };
+      }),
+    };
+  };
   /** A quarter of her kind's price (the first boat's: 40 gold). */
   /**
    * (Sea 15) A pier of hers stands at home with water at its end for her to lie afloat (./steps.ts `homePier`).
@@ -288,61 +302,24 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       }));
     },
     yards() {
-      // (Sea 40) The ironclad is the Iron City's: offered once that is hers (and in a yard that has its iron works).
-      const iron = ctx.lighthouseLit('wonder-iron-city'), blocks = ctx.blocksLeft();
-      return ctx.yardList.map((y) => {
-        const on = s.ships.find((sh) => sh.yard === y.key && sh.state === 'building');
-        return {
-          key: y.key,
-          at: y.at,
-          slip: y.slip,
-          tier: y.slip,
-          top: iron || y.slip > TOP_TIER ? WORKS_TIER : TOP_TIER,
-          grow: y.grow ?? null,
-          ...(y.pieces ? { pieces: y.pieces } : {}),
-          building: on ? on.id : null,
-          offers: [...YARD_KINDS, ...GIFT_KINDS].filter((kind) => !isGift(kind) || giftOffered(s.content, s.ships, kind)).filter((kind) => SHIPS[kind].slip <= TOP_TIER || iron || y.slip >= SHIPS[kind].slip).map((kind) => ({
-            kind,
-            price: ctx.realm.shipPrice(kind, y.at),
-            ...(shipBlocks(kind) ? { blocks: shipBlocks(kind) } : {}),
-            minutes: ctx.realm.shipMinutes(kind, y.at),
-            can: !on && y.slip >= SHIPS[kind].slip && s.gold >= ctx.realm.shipPrice(kind, y.at) && (shipBlocks(kind) === 0 || blocks >= shipBlocks(kind)),
-          })),
-        };
-      });
+      return [
+        ...ctx.yardList.map((y) => ({ key: y.key, at: y.at, slip: y.slip, tier: y.slip, grow: y.grow ?? null, ...(y.pieces ? { pieces: y.pieces } : {}), ...slipAt(y.key, y.at, y.slip) })),
+        // (Sea 43; Home 37) An older town's boathouse: a small shipyard where it stands.
+        ...ctx.boatyards.map((y) => ({ key: y.key, at: y.at, slip: y.level, tier: y.level, grow: y.level === 0 ? { part: 'slip' as const, cols: slipOfHouse(y.house, y.rot).filter((c) => !y.docks.includes(key(c.x, 0, c.z))), y: 0 } : null, pieces: y.pieces, house: y.house, rot: y.rot, more: y.more, onto: y.onto, ...slipAt(y.key, y.at, y.level) })),
+      ];
     },
-    boatyards() {
-      return ctx.boatyards.map((y) => {
-        const on = s.ships.find((sh) => sh.yard === y.key && sh.state === 'building');
-        return {
-          key: y.key,
-          at: y.at,
-          house: y.house,
-          rot: y.rot,
-          slip: y.level,
-          tier: y.level,
-          top: TOP_LEVEL,
-          more: y.more,
-          onto: y.onto,
-          pieces: y.pieces,
-          building: on ? on.id : null,
-          offers: BOAT_KINDS.map((kind) => ({
-            kind,
-            price: ctx.realm.shipPrice(kind, y.at),
-            minutes: ctx.realm.shipMinutes(kind, y.at),
-            blocks: shipBlocks(kind),
-            can: !on && y.level >= SHIPS[kind].slip && s.gold >= ctx.realm.shipPrice(kind, y.at) && ctx.blocksLeft() >= shipBlocks(kind),
-          })),
-        };
-      });
+    unlockShip(kind) {
+      const gold = SHIPS[kind]?.unlock;
+      if (!gold || isUnlocked(s, kind) || s.gold < gold || !yardsAll().some((y) => y.slip > 0)) return false;
+      s.gold -= gold;
+      s.sea.unlocked.push(kind);
+      emit('changed', null);
+      return true;
     },
-    boatyardOffered: () => s.boatRepaired || ctx.boatyards.length > 0,
     buildShip(yard, kind) {
-      // (Sea 43) The light boats are the Boatyard's and nobody else's; the ships, the shipyard's.
-      const y = isBoat(kind) ? ctx.boatyards.map((b) => ({ key: b.key, at: b.at, slip: b.level })).find((x) => x.key === yard) : ctx.yardList.find((x) => x.key === yard);
-      const spec = SHIPS[kind];
-      if (isGift(kind) && !giftOffered(s.content, s.ships, kind)) return false; // (Fighting 31) one of each, once her wonder gave her
-      if (!y || !spec || y.slip < spec.slip || s.gold < ctx.realm.shipPrice(kind, y.at) || (shipBlocks(kind) > 0 && ctx.blocksLeft() < shipBlocks(kind)) || s.ships.some((sh) => sh.yard === yard && sh.state === 'building')) return false;
+      // (Home 37) Every yard whose slip is whole builds every kind she has unlocked, whatever its size.
+      const y = yardsAll().find((x) => x.key === yard);
+      if (!y || !slipAt(y.key, y.at, y.slip).offers.find((x) => x.kind === kind)?.can) return false;
       s.gold -= ctx.realm.shipPrice(kind, y.at);
       s.lost.blocks += shipBlocks(kind); // spent outside the world, as her upgrades' are
       s.ships.push({ id: s.nextShip++, kind, state: 'building', startedAt: s.now, yard, route: null });
@@ -362,8 +339,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       if (!afloat) return 'ship';
       const key = shipKey(ship);
       const l = levelsOf(s.sea.up, key);
-      // (Sea 24) Levels 2 and 3 need a bigger yard: her best yard's tier.
-      const why = upgradeWhy(l[what], s.gold, ctx.blocksLeft(), Math.max(0, ...ctx.yardList.map((y) => y.slip), ...ctx.boatyards.map((y) => y.level)));
+      const why = upgradeWhy(l[what], s.gold, ctx.blocksLeft());
       if (why) return why;
       const p = upgradePrice(l[what])!;
       s.gold -= p.gold;

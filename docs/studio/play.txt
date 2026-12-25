@@ -104,6 +104,8 @@ cold-north | The cold north | A region.
 hail | Talking to a town | The words are being rewritten.
 place-ruin | A ruin | Being remade: unique buildings that rebuild in seconds.
 # Your town and ships
+shipyard-shop | NEW: one shipyard sells every ship | Unlock a kind once with gold, then build it cheaply. The separate Boatyard is gone.
+ship-unlock | NEW: unlocking a new ship | Lots of gold once.
 building-names | Point at a building | Its name and what it makes.
 block-works | The block works | Where Blocks come from.
 factory | The Factory | The biggest workshop.

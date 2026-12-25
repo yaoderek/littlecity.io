@@ -84,7 +84,7 @@ test('listed among the first three lines, whatever else is open, and ticked when
   const stop = (id: string): TodoStop => ({ id, steps: [], done: () => false, text: () => id, picture: () => ({ boat: true }) });
   const f = factsAt({ chapter: 5, realm: step(), realmDone: done() });
   const mine = storyOf(f).filter((s) => s.id.startsWith('realm-'));
-  const story = [stop('ship'), stop('yard-grow'), ...mine, stop('next-light-3'), stop('town-a:hail'), stop('show-net')];
+  const story = [stop('ship'), stop('helm'), ...mine, stop('next-light-3'), stop('town-a:hail'), stop('show-net')];
   const rows = todoRows(f, { steps: [], story });
   expect(rows.map((r) => r.id)).toEqual(['ship', 'realm-charter', 'next-light-3']);
   expect(rows[1]!.text).toBe('Choose a charter');
