@@ -3,6 +3,7 @@
 // It has its own canvas over the game's (the game draws nothing under it while it covers the page) and lets everything go when the
 // film is over. A frame: `begin(eye, look)`, draw what is in it, `end(page)`. See README.md.
 
+import { firstCorner } from '@/render/first-corner';
 import type { Packed } from './pack';
 import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, SURGE_F, SURGE_V, THING_F, THING_V, WALL_F, WALL_V } from './glsl';
 import { lensOf, type Eye, type Lens, type M4, mul, type V3 } from './maths';
@@ -224,6 +225,8 @@ export class InkStage {
       throw new Error('ink: no webgl2');
     }
     this.gl = gl;
+    // (Or WebKit writes a list of every corner again for each drawing: the lighthouse's 37 MB held 450 on an iPhone's card.)
+    firstCorner(gl);
     // (All asked for at once, so the browser builds them side by side.)
     gl.getExtension('KHR_parallel_shader_compile');
     for (const name of Object.keys(SOURCES) as ProgName[]) {
