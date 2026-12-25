@@ -32,7 +32,7 @@ export function outWithSloop(kit: Kit, guns: readonly string[], o: { ahead: numb
   fitted(st);
   const pier = homePier(st, seed);
   const lies = { ...pier, helm: false, berth: pier };
-  if (guns.length > 0) st.grant({ gold: 400 * guns.length }); // (a grant makes the Stage's empire again: the gun's rules are asked after it)
+  if (guns.length > 0) st.grant({ gold: 2500 * guns.length }); // (a grant makes the Stage's empire again: the gun's rules are asked after it)
   const g = contentOf(st.e, gun);
   g?.fit(lies);
   for (const name of guns) g?.fitGun(name, lies);

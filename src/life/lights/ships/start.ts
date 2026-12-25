@@ -44,6 +44,7 @@ import { fleetOf } from './fleet.system';
 import { dockShips, dockSquares, type DockShip } from './dock';
 import { contentOf } from '@/empire/lights/shared/content';
 import fleetRules from '../fighting/fleet/fleet.rules';
+import attackRules from '../fighting/town-attack/town-attack.rules';
 import { seaOf } from '../sea/show';
 import { hoveredShip, setShipTap } from '../fighting/fleet/pier-helm';
 import { attackLamps } from '../fighting/town-attack/acting';
@@ -100,6 +101,8 @@ export interface ShipsHost {
 export const SHIP_SIGHT = 8;
 /** At most this many ships besides the boat have a live clearing (the view's own limit). */
 export const LAMPS = 3;
+/** (Fighting 34) Columns the ship running off with her gold parts the cloud: wide, so she sees which way it goes. */
+const THIEF_SIGHT = 15;
 
 /** The ships to give a live clearing: under way, the nearest the view's middle first, at most LAMPS. */
 export function nearestLamps<T extends { x: number; z: number }>(ships: readonly T[], cx: number, cz: number, n = LAMPS): T[] {
@@ -244,8 +247,14 @@ export function startShips(host: ShipsHost): Ships {
       host.keep();
     }
     const [cx, , cz] = view.getCamera().target;
-    // (Slice 08: those of an attack on her town before any other.)
+      // (Slice 08: those of an attack on her town before any other.)
     const near = [...attackLamps(view.stage), ...nearestLamps([...movers, ...theirs].filter((m) => Math.hypot(m.x - cx, m.z - cz) < 140), cx, cz).map((m) => ({ x: m.x, z: m.z, ...(m.heading !== undefined ? { heading: m.heading } : {}), reach: SHIP_SIGHT }))].slice(0, LAMPS);
+    // The ship that has her gold comes first, wherever the view is: never lost in the cloud while it runs, nor as it sinks.
+    const loot = empire ? contentOf(empire, attackRules)?.now?.loot : null;
+    if (loot?.ship && loot.end !== 'lost') {
+      near.unshift({ x: loot.x, z: loot.z, heading: loot.heading, reach: THIEF_SIGHT });
+      near.length = Math.min(LAMPS, near.length);
+    }
     const key = near.map((m) => `${m.x.toFixed(2)},${m.z.toFixed(2)}`).join('|');
     if (key !== lampsKey) {
       lampsKey = key;

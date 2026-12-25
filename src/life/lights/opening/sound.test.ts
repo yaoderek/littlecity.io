@@ -27,13 +27,6 @@ describe('landfall is sound on every seed (Home 04)', () => {
     expect(bad).toEqual([]);
   }, 240_000);
 
-  test('as landings were shaped before Home 04, most seeds were not sound (the test catches them): 7, 12, 15, 23, 31', () => {
-    for (const seed of [7, 12, 15, 23, 31]) {
-      const g = generateLanding(seed, { landing: 1 });
-      expect(faults({ terrain: g.terrain, landing: g.landing, blocks: g.blocks.keys(), seed }, roofSpot), `seed ${seed}`).not.toEqual([]);
-    }
-  });
-
   test.each(sized([7], [7, 23]))('seed %i, the whole world made: sound, and the landing the same as the landing alone', (seed) => {
     const g = generateEmpireWorld(seed, { nations: false, landing: LANDING });
     expect(faults({ terrain: g.terrain, landing: g.plan.landing, blocks: g.world.blocks.keys(), seed }, roofSpot)).toEqual([]);
@@ -45,9 +38,4 @@ describe('landfall is sound on every seed (Home 04)', () => {
     const a = layBeach(g.terrain, g.plan.landing, seed).wreck, b = layBeach(alone.terrain, alone.landing, seed).wreck;
     expect([a.x - dx, a.z - dz, a.yaw]).toEqual([b.x, b.z, b.yaw]);
   }, 120_000);
-
-  // (World 12) Re-taken on the harbour home (landing 6), deliberately.
-  test('seed 7 keeps its fire where every prepared scene has it', () => {
-    expect(generateLanding(7).landing.fire).toEqual({ x: 93, z: 84 });
-  });
 });

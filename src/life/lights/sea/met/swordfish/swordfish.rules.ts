@@ -14,6 +14,7 @@
 //
 // Its bag (`state.content.swordfish`): schools met and fish shot. The school itself is not saved.
 
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { goneOf, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
@@ -64,9 +65,6 @@ export const SWORD = {
   /** They let her go this many columns from where they met her, or after this many seconds. */
   leash: 78,
   most: 70,
-  /** Gold a fish, and this much more with `grow` whole. */
-  gold: 8,
-  more: 12,
   kept: 6,
 } as const;
 
@@ -146,7 +144,7 @@ export default defineRules<{ met: number; shot: number }, Swordfish>({
       f.leap = -1;
       now.wait = Math.max(now.wait, between(SWORD.between, now.strong));
       bag.shot++;
-      tell('shot', f, { gold: coin(ctx, f.x, f.z, SWORD.gold + SWORD.more * now.strong) });
+      tell('shot', f, { gold: coin(ctx, f.x, f.z, at(PAY.beasts.sword, stageOf(ctx.s, f.x, f.z))) });
       reclaim();
       ctx.emit('changed', null);
     });

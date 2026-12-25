@@ -15,7 +15,7 @@ export default defineScene({
   make({ st, seed, look }) {
     tellSea(st);
     if (!st.e.boat.pier) herPier(st, seed);
-    st.grant({ setGold: 6000, setBlocks: 60 });
+    st.grant({ setGold: 6000, setBlocks: 120 });
     const site = buildTier(st, 4);
     if (!site) throw new Error('yard-grown: no place near home for a shipyard of four tiers');
     st.look();

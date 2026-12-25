@@ -1,6 +1,6 @@
 // `?empire=new&ready=yard` (Sea 22, 22b): the yard's card open, gold for any one ship. Chapter 5's shipyard of
 // pieces, its slip laid on six more columns out to sea as a player lays it (twelve long: a slipway of 12, so every
-// kind can be built there, the galleon and the frigate's eight too), nothing on it, 5,000 gold: the Explore row
+// kind can be built there, the galleon and the frigate's eight too), nothing on it, 21,000 gold and 420 Blocks: the Explore row
 // (skiff, pathfinder) and the Fight row (cog, galleon, frigate) with their drawings, prices and Speed / Guns / Sight
 // bars, none pencilled, each one's Build button open.
 import { defineScene } from '@/app/ready/scene';
@@ -17,7 +17,7 @@ export const LONG_SLIP = Math.ceil(Math.max(...YARD_KINDS.map((k) => SHIPS[k].sl
 export default defineScene({
   id: 'yard',
   name: 'The yard: explore or fight',
-  sees: 'The shipyard’s card open over a long slip, 5,000 gold: two rows, Explore (skiff, pathfinder) and Fight (cog, galleon, frigate), each ship with her hull drawn, her price and Speed, Guns and Sight bars, every one of them open to build.',
+  sees: 'The shipyard’s card open over a long slip, 21,000 gold and 420 Blocks: two rows, Explore (skiff, pathfinder) and Fight (cog, galleon, frigate), each ship with her hull drawn, her price and Speed, Guns and Sight bars, every one of them open to build.',
   from: 'shipyard-town',
   make({ st, look }) {
     const height = st.g.terrain.height;
@@ -67,7 +67,7 @@ export default defineScene({
     }
     st.look();
     // WRITTEN: the gold in hand, what the town earned.
-    st.grant({ setGold: 5000 });
+    st.grant({ setGold: 21000, setBlocks: 420 });
     // The camera over the slip's middle, as it now runs.
     const now = findPieceYards(st.b.world, water)[0];
     const long = now ? slipOf(now) : slip;

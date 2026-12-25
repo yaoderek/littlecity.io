@@ -21,6 +21,7 @@
 // slot, where, bow, hits taken, sunk, what it is about), whether the world's were laid (and a scene's ask to lay them
 // out of its way). A broken bag reads empty.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { SEA_Y } from '@/core/grid';
 import { goneOf, shipsSeen, type FoeArms, type FoeClaim, type SeenShip } from '@/empire/lights/fighting/foes';
@@ -54,8 +55,8 @@ const round = (r: number, bearings: readonly number[]): [number, number][] => be
 
 export const FLEET = {
   kinds: {
-    ironclad: { hits: 295, arms: { reach: 26.25, volley: 3, lay: 2, wait: 9, reload: 8, power: 2, drilled: true }, speed: 2.0, turn: 22, look: IRON_LOOK.ironclad, scale: 1, stand: 3, wreck: { pieces: 5, gold: 160, blocks: 14 } },
-    turret: { hits: 215, arms: { reach: 28.75, volley: 2, lay: 2.2, wait: 8, reload: 7, power: 3, drilled: true }, speed: 2.4, turn: 30, look: IRON_LOOK.turret, scale: 1, stand: 3.75, wreck: { pieces: 4, gold: 130, blocks: 10 } },
+    ironclad: { hits: 295, arms: { reach: 26.25, volley: 3, lay: 2, wait: 9, reload: 8, power: 2, drilled: true }, speed: 2.0, turn: 22, look: IRON_LOOK.ironclad, scale: 1, stand: 3, wreck: PAY.foes.ironclad },
+    turret: { hits: 215, arms: { reach: 28.75, volley: 2, lay: 2.2, wait: 8, reload: 7, power: 3, drilled: true }, speed: 2.4, turn: 30, look: IRON_LOOK.turret, scale: 1, stand: 3.75, wreck: PAY.foes.turret },
   } as Record<IronKind, KindDef>,
   sight: 40,
   lose: 56,

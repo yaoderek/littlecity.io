@@ -2,7 +2,7 @@
 // mended at her pier, a yard of three tiers by real edits near the fire (./tiers.ts: the slip of four Docks, the small
 // house behind it, the slip run out to six), a skiff and a cog built at it and launched (WRITTEN: on the slip since
 // long enough ago, as harbour-full writes its fleet), 1,200 gold: the skiff, the cog and the pathfinder build there
-// (the pathfinder 600 gold short), the frigate's tile locked with "Needs a dock along the shore" and "Show me", the
+// (the pathfinder 1,000 gold short), the frigate's tile locked with "Needs a dock along the shore" and "Show me", the
 // galleon's "Needs shipyard level 5". No card open.
 import { defineScene } from '@/app/ready/scene';
 import { herPier, tellSea } from '@/life/lights/sea/scenes';
@@ -19,7 +19,7 @@ export default defineScene({
   make({ st, seed, look }) {
     tellSea(st);
     if (!st.e.boat.pier) herPier(st, seed);
-    st.grant({ setGold: 4000, setBlocks: 60 });
+    st.grant({ setGold: 4000, setBlocks: 100 });
     const site = buildTier(st, 3);
     if (!site) throw new Error('shipyard-built: no place near home for a shipyard of three tiers');
     st.look();
@@ -35,7 +35,7 @@ export default defineScene({
       st.look();
       st.tick(1);
     }
-    st.grant({ setGold: 1200 });
+    st.grant({ setGold: 1200, setBlocks: 60 });
     st.look();
     const at = siteLook(site, 1.5);
     return { x: at.x, z: at.z, zoom: Math.max(look.zoom, 2) };

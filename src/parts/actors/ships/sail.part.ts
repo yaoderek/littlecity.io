@@ -32,6 +32,7 @@ import { onCanvas } from './empire/canvas';
 import { livery } from './empire/livery';
 import { giftLivery, isGiftHull } from './gifts';
 import { empireStyleOf } from './empire/style';
+import { itemLivery, itemOf, itemYard } from './items';
 import { rigOf, shipOfIndex, type SailDef } from './rig';
 
 const GAP = 0.004;
@@ -101,7 +102,8 @@ export default definePart({
     } else if (style) {
       // (Look 02) The Empire's canvas: cut to fill, soft light across it, seams and the side's mark (./empire/cloth.ts).
       // (Sea 42) `canvas`: a treasure's cloth on her yards instead (./empire/canvas.ts).
-      const liv = onCanvas(isGiftHull(kind) ? giftLivery(kind) : isBoatHull(kind) ? boatLivery(kind) : livery(style), item.params?.canvas);
+      // (Fighting 33) `item`: a beaten giant's item on her makes her canvas its own, and hangs on her yards (./items).
+      const liv = itemOf(item.params) ? itemLivery(livery(style), item.params) : onCanvas(isGiftHull(kind) ? giftLivery(kind) : isBoatHull(kind) ? boatLivery(kind) : livery(style), item.params?.canvas);
       if (sail.kind === 'square') {
         if (furled) {
           const yard = sail.head / 2 + 0.14;
@@ -109,6 +111,7 @@ export default definePart({
             b.at([0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], () => b.lathe([[0, -yard - 0.02], [0.022, -yard], [0.042, 0], [0.022, yard], [0, yard + 0.02]], { segments: 6 }));
           });
           squareFurl(b, sail, liv);
+          itemYard(b, item.params, sail, 'x', -yard, yard);
         } else squareCloth(b, sail, liv);
       } else {
         const f = intoLateen(sail, sail.yardFore!), a = intoLateen(sail, sail.yardAft!);
@@ -118,6 +121,7 @@ export default definePart({
             b.at([1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1], () => b.lathe([[0, -lenF - 0.02], [0.024, -lenF], [0.04, 0], [0.02, lenA], [0, lenA + 0.02]], { segments: 6 }));
           });
           lateenFurl(b, liv, lenF, lenA);
+          itemYard(b, item.params, sail, 'z', -lenA, lenF);
         } else {
           const side = (item.params?.side ?? 1) < 0 ? -1 : 1;
           const clew = intoLateen(sail, [0, -sail.at[1] + rig.hull.rail(0.05) + 0.25, sail.yardAft![2] * 0.55]);

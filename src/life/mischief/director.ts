@@ -314,6 +314,30 @@ export class Director {
     return blast;
   }
 
+  /**
+   * The big one: decided now, done block by block as the shockwave reaches each (./nuke-timing.ts).
+   * It does not matter that it landed in a river, a pond or the sea: the town round it goes all the
+   * same (a nuke on water used to plan no hits at all: the cloud rose and nothing was touched).
+   * The crater (`crater`) takes the land round the point; columns that are water already are left as they are.
+   */
+  private goNuke(id: number, point: readonly [number, number, number], spare?: (cell: CellKey) => boolean): BlastEvent {
+    const plan = this.engine.blastPlan(point, NUKE.power, { fly: NUKE.fly, rim: true, wet: true });
+    const hits = spare ? plan.hits.filter((h) => !spare(h.cell)) : plan.hits;
+    this.waves.push({ t: 0, hits, next: 0 });
+    const blast: BlastEvent = { point: [...point] as [number, number, number], power: NUKE.power, water: plan.water, hit: hits.map((h) => ({ cell: h.cell, stage: h.stage })), lit: [] };
+    this.emit({ type: 'blast', bomb: id, blast, nuke: true });
+    return blast;
+  }
+
+  /**
+   * (Fighting 36) The nuke now, where it is, nothing falling first: the submersible's missile. `spare`: cells it leaves as
+   * they are (the wonders). No crater. Free never calls it.
+   */
+  nukeNow(point: readonly [number, number, number], spare?: (cell: CellKey) => boolean): BlastEvent {
+    this.open();
+    return this.goNuke(this.nextBomb++, point, spare);
+  }
+
   /** Shockwaves on their way out, and the hits still ahead of each. */
   private waves: { t: number; hits: Hit[]; next: number }[] = [];
   /** Edits the director makes itself (the crater), handed to the game with the engine's on the next flush. */
@@ -401,15 +425,8 @@ export class Director {
       if (b.age >= b.fall + (b.nuke ? NUKE.fuse : BLAST.fuse)) {
         this.bombs.splice(i, 1);
         if (b.nuke) {
-          // The big one: decided now, done block by block as the shockwave reaches each (./nuke-timing.ts).
-          // It does not matter that it landed in a river, a pond or the sea: the town round it goes all the
-          // same (a nuke on water used to plan no hits at all: the cloud rose and nothing was touched).
-          // The crater takes the land round the point; columns that are water already are left as they are.
-          const plan = this.engine.blastPlan(b.point, NUKE.power, { fly: NUKE.fly, rim: true, wet: true });
           this.crater(b.point);
-          this.waves.push({ t: 0, hits: plan.hits, next: 0 });
-          const blast: BlastEvent = { point: [...b.point], power: NUKE.power, water: plan.water, hit: plan.hits.map((h) => ({ cell: h.cell, stage: h.stage })), lit: [] };
-          this.emit({ type: 'blast', bomb: b.id, blast, nuke: true });
+          this.goNuke(b.id, b.point);
           continue;
         }
         const blast = this.engine.blast(b.point, 1);

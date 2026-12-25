@@ -31,6 +31,8 @@ export interface Finisher {
   who: Captain;
   dye: number;
   time: number | null;
+  /** She was sunk (a race with guns). */
+  sunk: boolean;
 }
 export interface Result {
   course: Course;
@@ -110,7 +112,7 @@ export class RaceCard {
       const had = k.medal ? MEDALS.indexOf(k.medal) : -1;
       b.innerHTML =
         `${mapOf(c)}<span class="lc-race-what"><b>${this.o.touch ? '' : `<kbd>${i + 1}</kbd>`}${esc(lines.line(`race.${c.id}`))}</b><small>${esc(lines.line(`race.${c.id}-is`))}</small>` +
-        `<span class="lc-race-facts"><span>${esc(lines.line('race.laps', { n: c.laps, t: clockTenth(Math.round(c.good / SHARE.silver / 5) * 5).slice(0, -2) }))}</span>${danger(c.danger)}<span class="lc-race-prize"><i class="lc-race-coin">${COIN_PICTURE}</i>${num(r.prize(c.id))}</span></span></span>` +
+        `<span class="lc-race-facts"><span>${esc(lines.line(c.laps === 1 ? 'race.one-run' : 'race.laps', { n: c.laps, t: clockTenth(Math.round(c.good / SHARE.silver / 5) * 5).slice(0, -2) }))}</span>${danger(c.danger)}<span class="lc-race-prize"><i class="lc-race-coin">${COIN_PICTURE}</i>${num(r.prize(c.id))}</span></span></span>` +
         `<span class="lc-race-medals">${MEDALS.map((m, n) => `<span${n <= had ? ' data-hers' : ''}>${medalArt(m, n <= had)}<i>${clockTenth(timeFor(c, m))}</i></span>`).join('')}${k.best === null ? '' : `<em>${esc(lines.line('race.your-best', { t: clockTenth(k.best) }))}</em>`}</span>`;
       b.addEventListener('click', () => this.o.start(c.id));
       rows.append(b);
@@ -138,11 +140,11 @@ export class RaceCard {
   field(f: readonly Finisher[]): void {
     const x = this.last;
     if (!this.table || !x || this.showing !== 'result') return;
-    const key = f.map((q) => q.time ?? '').join();
+    const key = f.map((q) => q.time ?? (q.sunk ? 's' : '')).join();
     if (key === this.drawn) return;
     this.drawn = key;
-    const rows = [{ name: lines.line('race.you'), cloth: '', time: x.t as number | null, you: true }, ...f.map((q) => ({ name: lines.line(`race.${q.who}`), cloth: q.dye ? DYED[q.dye - 1]!.cloth : '#8a8f98', time: q.time, you: false }))];
-    rows.sort((a, b) => (a.time ?? 1e6) - (b.time ?? 1e6));
-    this.table.innerHTML = rows.map((q) => `<li${q.you ? ' data-you' : ''}><i style="background:${q.cloth || '#fffdf6'}"></i><span>${esc(q.name)}</span><b>${q.time === null ? '…' : clockTenth(q.time)}</b></li>`).join('');
+    const rows = [{ name: lines.line('race.you'), cloth: '', time: x.t as number | null, you: true, sunk: false }, ...f.map((q) => ({ name: lines.line(`race.${q.who}`), cloth: q.dye ? DYED[q.dye - 1]!.cloth : '#8a8f98', time: q.time, you: false, sunk: q.sunk }))];
+    rows.sort((a, b) => (a.time ?? (a.sunk ? 2e6 : 1e6)) - (b.time ?? (b.sunk ? 2e6 : 1e6)));
+    this.table.innerHTML = rows.map((q) => `<li${q.you ? ' data-you' : ''}><i style="background:${q.cloth || '#fffdf6'}"></i><span>${esc(q.name)}</span><b>${q.time === null ? (q.sunk ? esc(lines.line('race.sunk')) : '…') : clockTenth(q.time)}</b></li>`).join('');
   }
 }

@@ -3,20 +3,25 @@
 // ../acts/race.act.ts; ./race.show.ts draws the boats, the gates and the rocks from `raceOf`, ./dock.show.ts the dock. Owner: Sea.
 
 import type { Empire } from '@/empire/lights-api';
+import type { FoeClaim } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
 import { headingOf, hullOf, type Afloat, type Boat, type HullBox, type SeaWind, type Solid } from '@/empire/voyage/sailing';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 import type { LifeStage } from '@/life/api';
 import { soundAt } from '@/life/lights/sound/hooks';
-import { RaceCard } from './board';
+import longGun from '../../fighting/guns/long-gun/long-gun.rules';
+import { RaceCard, type Finisher } from './board';
 import type { P2 } from './course';
-import { courseOf, COURSES, grid, type Captain, type Course, type RaceId, type Rival } from './courses';
-import { boxAt, DOCK, HARBOUR, JETTY_HULL, mayEnter, MOORED } from './dock';
+import { BOARD, courseOf, grid, type Captain, type Course, type RaceId, type Rival } from './courses';
+import { boxAt, DOCK, HARBOUR, JETTY_HULL, JETTY_ROUNDS, mayEnter, MOORED } from './dock';
 import { clock } from './clock';
 import lines from './race.lines';
 import rules, { type Races } from './race.rules';
 import { pilot, pilotAt, type Pilot } from './pilot';
-import { boxOfFall, boxOfRival, startRace, type RaceRun, type RaceTick } from './run';
+import { isLong, LONG_RUN, startLong, type LongRun, type LongTick } from './long.run';
+import { LONG, type LongCourse } from './long.course';
+import { DASH, paceOf } from './dash';
+import { boxOfFall, boxOfRival, RACE, startRace, type RaceRun, type RaceTick } from './run';
 import './race.css';
 
 export { clock };
@@ -52,7 +57,7 @@ export function raceNow(): { pts: readonly P2[]; next: P2 | null; rivals: readon
   if (!r || r.over) return null;
   // (This lap's way and no more, so the chart is not a knot of three.)
   const at = Math.floor(r.at), lap = r.marks.filter((m) => m.at > at)[Math.min(r.course.way[0]!.length - 1, r.marks.length - r.done - 1)];
-  return { pts: r.course.line.slice(at, (lap?.at ?? at) + 1), next: r.next, rivals: r.rivals.map((q) => q.boat) };
+  return { pts: r.course.line.slice(at, (lap?.at ?? at) + 1), next: r.next, rivals: r.rivals.filter((q) => q.sunk === null).map((q) => q.boat) };
 }
 
 const boards = new WeakMap<object, () => boolean>();
@@ -91,18 +96,29 @@ export interface RaceHost {
   /** Moors her other ships out of the way (true), or casts off again those it moored. */
   fleet(away: boolean, at: readonly { x: number; z: number; heading: number }[]): void;
   frame(): { escapeFirst: (() => boolean) | null } | undefined;
+  /** The helm's keys now, and her boat put where the long race's own step has her. */
+  helm(): { steer: number; throttle: number };
+  drive(at: { x: number; z: number; heading: number; speed: number; throttle: number }): void;
 }
 export interface RaceShell {
   /** Each frame; `her`: the boat at the helm (null: nobody is). */
   step(dt: number, her: Readonly<Boat> | null, kind: string): void;
   /** Her pace's share now. */
   readonly hold: number;
+  /** In the long race: her pace, 1 her best without a gust (null: no such race on). */
+  readonly chase: number | null;
+  /** The arch the eye must go under with her (see `HelmTarget.roof`). */
+  roof(ex: number, ez: number, x: number, z: number): { y: number; k: number; near: number } | null;
   /** The captains' boats, the jetty and the fallen rocks, for every other hull to keep off. */
   hulls(): Afloat[];
   /** A key at the helm: true, it was the races'. */
   key(e: KeyboardEvent): boolean;
 }
 
+/** An armed rival's gun: her own long gun's reach, slower to lay and to load, on a swivel at the bow. */
+const ARMS = { reach: longGun.reach, lay: 2.4, wait: 5, reload: 5, round: true } as const;
+/** Seconds after a race in which a ball may yet come down. */
+const CALM = 1.6;
 /** Hulls and dock are nobody's business further off than this. */
 const NEAR = 150;
 
@@ -113,7 +129,10 @@ interface Idle extends Drawn {
 
 export function mountRace(host: RaceHost): RaceShell {
   const { layer, empire, stage } = host;
-  let run: RaceRun | null = null, beat = 9, low = 0, hadHits = 0, near = false, since = 0;
+  let run: RaceRun | null = null, beat = 9, low = 0, hadHits = 0, near = false, since = 0, calm = 0;
+  /** The rivals as foes, made again each step (a race with guns). */
+  let lastHits = 0;
+  let foes: readonly FoeClaim[] = [];
   let herAt: P2 | null = null, herKind: CraftKind = 'first';
   const idle: Idle[] = MOORED.map((m) => ({ who: m.who, kind: m.kind, dye: m.dye, boat: { x: m.x, z: m.z, heading: m.heading, speed: 0, throttle: 0 }, home: null }));
   const see: RaceShown = { course: null, run: null, boats: idle, her: null, ticks: [], home: { n: 0, place: 0 } };
@@ -142,8 +161,11 @@ export function mountRace(host: RaceHost): RaceShell {
   const count = div('lc-race-count');
   const next = div('lc-race-next', '<svg viewBox="-22 -22 44 44" aria-hidden="true"><path d="M20 0 L-4 -15 L-4 -6.5 L-17 -6.5 L-17 6.5 L-4 6.5 L-4 15 Z" fill="#f0b83c" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>');
   const arrow = next.firstElementChild as SVGElement;
-  pill.hidden = count.hidden = next.hidden = true;
-  layer.append(pill, count, next);
+  // (And the gate after it, smaller and paler, so a turn is read before it is come to.)
+  const then = next.cloneNode(true) as HTMLElement, arrow2 = then.firstElementChild as SVGElement;
+  then.classList.add('lc-race-then');
+  pill.hidden = count.hidden = next.hidden = then.hidden = true;
+  layer.append(pill, count, then, next);
 
   const record = (): Races | null => contentOf(empire, rules);
   /** Escape's first asking while a card is up or a race is on. */
@@ -172,13 +194,26 @@ export function mountRace(host: RaceHost): RaceShell {
     return true;
   };
 
+  let cried = 0;
   const cry = (word: string): void => {
+    cried = 0;
     count.textContent = word;
     count.hidden = false;
     count.classList.remove('lc-race-beat');
     void count.offsetWidth;
     count.classList.add('lc-race-beat');
   };
+  /** (What the course did to her hull is mended at the dock: a race never costs her the ship.) */
+  const heal = (): void => {
+    const now = host.hits().hits;
+    if (now > hadHits) host.mend(now - hadHits);
+  };
+  const guard = (c: Course | null): void =>
+    record()?.arm(c ? { foes: () => foes, struck: (id) => {
+      const s = run?.rivals.find((q) => `race-${q.rival.who}` === id);
+      if (s) run!.shoot(s);
+    } } : null);
+  const fieldOf = (r: RaceRun): Finisher[] => r.rivals.map((s) => ({ who: s.rival.who, dye: s.rival.dye, time: s.time, sunk: s.sunk !== null }));
   /** The race is put away: the captains sail home, or lie there already where it is out of sight. */
   const finish = (): void => {
     const r = run;
@@ -187,15 +222,15 @@ export function mountRace(host: RaceHost): RaceShell {
     see.course = null;
     on.delete(empire);
     layer.ownerDocument.documentElement.classList.remove('lc-racing');
-    pill.hidden = next.hidden = count.hidden = true;
+    pill.hidden = next.hidden = then.hidden = count.hidden = true;
+    foes = [];
     holdEscape(null);
     host.fleet(false, HARBOUR);
-    const now = host.hits().hits;
-    // (What the course did to her hull is mended at the dock: a race never costs her the ship.)
-    if (now > hadHits) host.mend(now - hadHits);
+    heal();
+    calm = CALM;
     for (const s of r.rivals) {
       const i = idle.find((q) => q.who === s.rival.who)!, m = MOORED.find((q) => q.who === i.who)!;
-      const line = Math.hypot(s.boat.x - m.x, s.boat.z - m.z) < 70 ? host.way(s.boat, m) : null;
+      const line = s.sunk === null && Math.hypot(s.boat.x - m.x, s.boat.z - m.z) < 70 ? host.way(s.boat, m) : null;
       if (line && line.length > 1) {
         Object.assign(i.boat, s.boat);
         i.home = { line, pilot: pilotAt(line, 0), t: 0 };
@@ -214,15 +249,20 @@ export function mountRace(host: RaceHost): RaceShell {
     const c = courseOf(id);
     if (!c || !mayEnter(herKind)) return false;
     card.close();
+    if (run || calm > 0) heal();
     if (!run) {
-      hadHits = host.hits().hits;
+      // (A ball of the last race's may still be in the air: her hull as it was before that one.)
+      if (calm <= 0) hadHits = host.hits().hits;
       host.fleet(true, HARBOUR);
     }
     // (All of it in sight: a course is raced, not looked for.)
-    for (let i = 0; i < c.line.length; i += 4) host.look(c.line[i]!.x, c.line[i]!.z, 16);
+    for (let i = 0; i < c.line.length; i += 4) host.look(c.line[i]!.x, c.line[i]!.z, c.id === LONG.id ? 44 : 24);
     const slot = grid(c, c.rivals.length + 1)[c.rivals.length]!;
-    run = see.run = startRace(c);
+    run = see.run = c.id === LONG.id ? startLong(c as LongCourse, host.solid(), herKind, [...JETTY_ROUNDS, ...idle.filter((q) => !c.rivals.some((r) => r.who === q.who)).map((q) => ({ x: q.boat.x, z: q.boat.z, r: 1.1 }))]) : startRace(c);
     see.course = c;
+    calm = 0;
+    foes = [];
+    guard(c);
     see.ticks.length = 0;
     see.boats = [...run.rivals.map((s) => ({ who: s.rival.who, kind: s.rival.kind, dye: (s.rival as Rival).dye, boat: s.boat })), ...idle.filter((q) => !c.rivals.some((r) => r.who === q.who))];
     for (const q of idle) q.home = null;
@@ -240,21 +280,39 @@ export function mountRace(host: RaceHost): RaceShell {
     const r = record();
     if (run || !r) return false;
     r.see();
-    card.board(COURSES, r, mayEnter(herKind));
+    card.board(BOARD, r, mayEnter(herKind));
     holdEscape(escCard);
     return true;
   });
 
+  /** (The long race: a gate still far round the rocks is not pointed at through them, but the way on to it.) */
+  const onWay = (r: LongRun, k: number): P2 | null => {
+    const m = r.marks[r.done + k], { line, i } = r.path(), on = Math.min(line.length - 1, Math.round(i + 7 + k * 5));
+    return !m ? null : m.at - r.at > 9 + k * 5 ? line[on]! : m;
+  };
   const showWay = (her: P2): void => {
-    const to = run?.over ? null : run?.next;
+    if (isLong(run) && !run.over) {
+      const a = point(next, arrow, her, onWay(run, 0), false), b = point(then, arrow2, her, onWay(run, 1), true);
+      if (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 54) then.hidden = true;
+      return;
+    }
+    const a = point(next, arrow, her, run?.over ? null : (run?.next ?? null), false);
+    const b = point(then, arrow2, her, run && !run.over ? (run.marks[run.done + 1] ?? null) : null, true);
+    // (Two at one edge of the screen are one arrow too many.)
+    if (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 54) then.hidden = true;
+  };
+  const point = (next: HTMLElement, arrow: SVGElement, her: P2, to: P2 | null, second: boolean): [number, number] | null => {
     const W = layer.clientWidth, H = layer.clientHeight, m = 58;
-    if (!to || W === 0) return void (next.hidden = true);
+    if (!to || W === 0) {
+      next.hidden = true;
+      return null;
+    }
     next.hidden = false;
     const [sx, sy] = host.see([to.x, 2.2, to.z]);
     if (sx > m && sx < W - m && sy > 74 && sy < H - 60) {
-      next.style.transform = `translate(${Math.round(sx)}px, ${Math.round(sy - 14 - Math.abs(Math.sin(run!.t * 3.6)) * 12)}px)`;
+      next.style.transform = `translate(${Math.round(sx)}px, ${Math.round(sy - 14 - (second ? 0 : Math.abs(Math.sin(run!.t * 3.6)) * 12))}px)`;
       arrow.style.transform = 'rotate(90deg)';
-      return;
+      return [sx, sy];
     }
     // (By the way it lies from her on the screen, so one behind the eye points right too.)
     const [hx, hy] = host.see([her.x, 1, her.z]), d = Math.hypot(to.x - her.x, to.z - her.z) || 1;
@@ -264,8 +322,16 @@ export function mountRace(host: RaceHost): RaceShell {
     const k = Math.min(ux > 0 ? (W - m - cx) / ux : ux < 0 ? (m - cx) / ux : Infinity, uy > 0 ? (H - 130 - cy) / uy : uy < 0 ? (110 - cy) / uy : Infinity);
     next.style.transform = `translate(${Math.round(cx + ux * k)}px, ${Math.round(cy + uy * k)}px)`;
     arrow.style.transform = `rotate(${Math.round((Math.atan2(uy, ux) * 180) / Math.PI)}deg)`;
+    return [cx + ux * k, cy + uy * k];
   };
 
+  /** The long race has her boat: she is where its own step puts her (kept there after it too, till she is home and slow). */
+  const sailLong = (r: LongRun, k: LongTick): void => {
+    const d = r.hers;
+    host.drive({ x: d.x, z: d.z, heading: ((((d.h * 180) / Math.PI) % 360) + 360) % 360, speed: Math.max(0, -d.vx * Math.sin(d.h) - d.vz * Math.cos(d.h)), throttle: 0 });
+    if (k.missed) cry(lines.line('race.missed', { n: LONG_RUN.missed }));
+    for (const q of k.touched) if (q.who === 'her' && q.by.hard > 0.8) soundAt(stage, q.by.what === 'boat' ? 'hit-wood' : 'hit-stone', { x: q.by.x, z: q.by.z }, { gain: Math.min(0.8, 0.2 + q.by.hard * 0.09), rate: q.by.what === 'boat' ? 1.25 : 1.1 });
+  };
   const seaHulls = (): Afloat[] => host.hulls().filter((h) => !h.what.startsWith('race:') && !h.what.startsWith('ship:') && h.what !== 'first');
   /** The captains going home, and lying there. */
   const tend = (dt: number, her: HullBox | null): void => {
@@ -297,14 +363,36 @@ export function mountRace(host: RaceHost): RaceShell {
   };
 
   return {
+    get chase() {
+      return isLong(run) && !run.over ? paceOf(run.hers) / DASH.top : null;
+    },
+    roof(ex, ez, x, z) {
+      if (!isLong(run)) return null;
+      const far = Math.hypot(x - ex, z - ez) || 1, ux = (x - ex) / far, uz = (z - ez) / far;
+      let best: { y: number; k: number; near: number } | null = null;
+      for (const a of run.course.arches) {
+        const dx = (a.a.x + a.b.x) / 2 - ex, dz = (a.a.z + a.b.z) / 2 - ez, on = dx * ux + dz * uz, off = Math.abs(dx * -uz + dz * ux);
+        if (off > Math.hypot(a.b.x - a.a.x, a.b.z - a.a.z) / 2) continue;
+        const k = Math.max(0, Math.min(1, on < 0 ? 1 + (on + 2) / 4 : 1 - (on - far + 1) / 7));
+        if (k > (best?.k ?? 0)) best = { y: a.high - a.thick - 1.7, k, near: 1 };
+      }
+      // (So low, the eye keeps to the water: no farther back than the first rock behind her.)
+      if (best) for (let d = 3; d < far + 1.5; d += 0.5) if (run.shore.off(x - ux * d, z - uz * d) < 0.9) {
+        best.near = Math.max(4.5, d - 1.5) / far;
+        break;
+      }
+      return best;
+    },
     get hold() {
       return card.showing === 'board' ? 0.02 : (run?.pace ?? 1);
     },
     hulls() {
       if (!near) return [];
       const out: Afloat[] = [JETTY_HULL];
-      for (const q of see.boats) out.push({ what: `race:${q.who}`, ...boxAt({ ...q.boat, kind: q.kind }) });
+      for (const q of see.boats) if (!run?.rivals.some((s) => s.boat === q.boat && s.sunk !== null && run!.t - s.sunk > RACE.sinks * 0.6)) out.push({ what: `race:${q.who}`, ...boxAt({ ...q.boat, kind: q.kind }) });
       for (const r of run?.rocks ?? []) if (r.down && r.gone === 0) out.push({ what: 'race:rock', ...boxOfFall(r.fall) });
+      for (const q of isLong(run) ? run.solid : []) out.push({ what: 'race:rock', x: q.x, z: q.z, heading: 0, long: q.r * 1.8, beam: q.r * 1.8 });
+      for (const h of run?.maw?.hulls() ?? []) out.push({ what: 'race:arm', ...h });
       return out;
     },
     key(e) {
@@ -319,6 +407,10 @@ export function mountRace(host: RaceHost): RaceShell {
       herAt = her ? { x: her.x, z: her.z } : herAt;
       herKind = kind as CraftKind;
       near = !!run || (!!herAt && Math.hypot(herAt.x - DOCK.x, herAt.z - DOCK.z) < NEAR);
+      if (calm > 0 && !run && (calm -= dt) <= 0) {
+        heal();
+        guard(null);
+      }
       if (!r || !near) return;
       see.her = null;
       if (her) {
@@ -335,10 +427,17 @@ export function mountRace(host: RaceHost): RaceShell {
         giveUp();
         return;
       }
-      const [long, beam] = hullOf(herKind), over = run.over, others = seaHulls();
-      const tick = run.step(dt, Object.assign(Object.create(null) as object, her, { long, beam }) as Boat & { long: number; beam: number }, { wind: host.wind, solid: host.solid(), hulls: [JETTY_HULL, ...idle.filter((q) => !run!.rivals.some((s) => s.rival.who === q.who)).map((q) => boxAt({ ...q.boat, kind: q.kind })), ...others] });
-      if (tick.told.length || tick.down.length || tick.gate) see.ticks.push(tick);
-      if (tick.struck.includes('her')) {
+      const [long, beam] = hullOf(herKind), over = run.over, others = seaHulls(), guns = run.course.guns;
+      if (guns) {
+        const h = host.hits().hits;
+        if (h > lastHits) run.holed();
+        lastHits = h;
+      }
+      const tick = isLong(run) ? run.go(dt, host.helm()) : run.step(dt, Object.assign(Object.create(null) as object, her, { long, beam }) as Boat & { long: number; beam: number }, { wind: host.wind, solid: host.solid(), hulls: [JETTY_HULL, ...idle.filter((q) => !run!.rivals.some((s) => s.rival.who === q.who)).map((q) => boxAt({ ...q.boat, kind: q.kind })), ...others], torn: guns ? (s) => r.torn(`race-${s.rival.who}`) : undefined });
+      if (isLong(run)) sailLong(run, tick as LongTick);
+      if (guns) foes = run.over || run.t < 0 ? [] : run.rivals.filter((s) => s.sunk === null && s.time === null).map((s): FoeClaim => ({ id: `race-${s.rival.who}`, ...boxOfRival(s), hits: guns, taken: s.taken, afloat: true, moves: 'drift', ...(run!.aims(s, her, host.solid()) ? { armed: ARMS } : {}) }));
+      if (isLong(run) || tick.told.length || tick.down.length || tick.gate || tick.struck.length) see.ticks.push(tick);
+      if (tick.struck.includes('her') && !isLong(run)) {
         const h = host.hits();
         if (h.hits < h.of - 1) host.wound(1);
       }
@@ -348,7 +447,7 @@ export function mountRace(host: RaceHost): RaceShell {
         cry(left > 0 ? String(left) : lines.line('race.go'));
         soundAt(stage, left > 0 ? 'ready' : 'cannon', { x: her.x, z: her.z }, { gain: left > 0 ? 0.7 : 0.8 });
       }
-      if (run.t > 1.2 && !count.hidden) count.hidden = true;
+      if ((cried += dt) > 1.2 && !count.hidden) count.hidden = true;
       if (run.over === 'off') {
         host.say(lines.line('race.off'));
         finish();
@@ -359,16 +458,16 @@ export function mountRace(host: RaceHost): RaceShell {
         see.home = { n: see.home.n + 1, place };
         since = 0;
         soundAt(stage, 'bell', null, { gain: 0.8 });
-        pill.hidden = next.hidden = true;
-        card.result({ course: run.course, t, place, paid, had, field: run.rivals.map((s) => ({ who: s.rival.who, dye: s.rival.dye, time: s.time })) });
+        pill.hidden = next.hidden = then.hidden = true;
+        card.result({ course: run.course, t, place, paid, had, field: fieldOf(run) });
         holdEscape(escCard);
       } else if (run.over) {
         // (The rest of the field as it comes home; put away by itself once she has sailed on a while.)
-        card.field(run.rivals.map((s) => ({ who: s.rival.who, dye: s.rival.dye, time: s.time })));
+        card.field(fieldOf(run));
         if ((since += dt) > 25) escCard();
       } else {
         pill.hidden = false;
-        const time = clock(Math.max(0, run.t)), n = lines.line('race.lap', { n: run.lap, of: run.course.laps }), place = lines.line(`race.place-${run.place}`, { of: run.rivals.length + 1 });
+        const time = clock(Math.max(0, run.t + (isLong(run) ? run.fined : 0))), n = isLong(run) ? lines.line('race.way', { n: Math.round((run.at / run.marks[run.marks.length - 1]!.at) * 100) }) : lines.line('race.lap', { n: run.lap, of: run.course.laps }), place = lines.line(`race.place-${run.place}`, { of: run.rivals.length + 1 });
         if (tEl!.textContent !== time) tEl!.textContent = time;
         if (nEl!.textContent !== n) nEl!.textContent = n;
         if (placeEl!.textContent !== place) {

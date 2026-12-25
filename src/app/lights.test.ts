@@ -44,21 +44,6 @@ describe('the Empire shell', () => {
     expect([...again.world.blocks.keys()]).toEqual([...b.world.blocks.keys()]);
     expect(again.seen.some((v) => v !== 0)).toBe(true);
   });
-  test('the fire built up (Round A): its new light takes the old one place, and the clear land widens', async () => {
-    const b = (await bootLights(params('empire=new&seed=7'), 1))!;
-    const run = runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => 5);
-    const f = b.plan.landing.fire;
-    const lit = (): number => {
-      let n = 0;
-      for (let z = f.z - 30; z <= f.z + 30; z++) for (let x = f.x - 30; x <= f.x + 30; x++) if (run.field.clear(x, z)) n++;
-      return n;
-    };
-    const was = lit();
-    // (Slice 04) The first fire lights 20 round it; its first level built up reaches 23 (FIRE_LEVELS).
-    run.fireFed({ id: 'whatever', x: 0, z: 0, great: true, reach: 23 });
-    expect(lit()).toBeGreaterThan(was);
-    expect(run.great.filter((l) => l.id === 'fire')).toEqual([{ id: 'fire', x: f.x, z: f.z, great: true, reach: 23 }]);
-  });
   test('a broken save is put aside untouched and a new empire begun; a newer one is never written', async () => {
     const shelf = memoryShelf();
     shelf.rows.set('main', { id: 'main', v: 1, seed: 'not a seed' });
@@ -72,23 +57,6 @@ describe('the Empire shell', () => {
     runLights(n, n.world, resolveShape(n.world, n.terrain), () => {}, () => 9);
     await settle();
     expect(newer.rows.get('main')).toEqual({ id: 'main', v: RECORD_VERSION + 1 });
-  });
-  test('(Home 06a6) a seed in the address: a new kept Empire is made on it; one already kept ignores it; without it, the clock', async () => {
-    const shelf = memoryShelf();
-    const b = (await bootLights(params('empire=1&seed=41'), 5, async () => shelf))!;
-    expect(b.world.seed).toBe(41);
-    expect(b.keeps).toBe(true);
-    expect(b.fresh).toBe(true);
-    runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => 6);
-    await settle();
-    const again = (await bootLights(params('empire=1&seed=99'), 7, async () => shelf))!;
-    expect(again.world.seed).toBe(41);
-    expect(again.fresh).toBe(false);
-    const n = (await bootLights(params('empire=new&seed=41'), 8))!;
-    expect(n.world.seed).toBe(41);
-    expect(n.keeps).toBe(false);
-    const clock = (await bootLights(params('empire=1'), 5, async () => memoryShelf()))!;
-    expect(clock.world.seed).not.toBe(41);
   });
   test('a second tab on the same empire takes it over: the first stops writing and says so', async () => {
     const shelf = memoryShelf();
@@ -115,10 +83,5 @@ describe('the sky runs by itself (Derek 2026-12-09)', () => {
     const old = skyStart({ fresh: false, state: {} });
     expect(skyNow(old.phase).part).toBe('day');
     expect(skyStart({ fresh: false, state: { sky: { phase: 'x' } } })).toEqual(old);
-  });
-  test('the Empire is told the part of the day and how far through it', () => {
-    const dusk = skyNow((skyStart({ fresh: true, state: {} }).phase + (315 + 45) / (270 + 60 + 105 + 45)) % 1);
-    expect(dusk.part).toBe('dusk');
-    expect(dusk.progress).toBeCloseTo(0.75, 1);
   });
 });

@@ -12,7 +12,7 @@ import { addTodos, type TodoLine } from '@/life/lights/todo';
 import { capFor } from '@/life/lights/view';
 import { Walker } from '@/life/lights/walker';
 import type { Empire } from '@/empire/lights-api';
-import { COURSES } from './courses';
+import { BOARD } from './courses';
 import { DOCK, JETTY, mayEnter } from './dock';
 import { raceOf } from './race';
 import lines from './race.lines';
@@ -45,7 +45,7 @@ function everyone(): Person[] {
   const deck: [number, number, Person['idle']][] = [[604.6, -0.6, 'chat'], [605.3, -0.35, 'chat'], [607, 0.55, 'wave'], [607.8, -0.6, 'look'], [608.9, -0.55, 'clap'], [609.8, 0.5, 'stand'], [610.6, -0.6, 'wave']];
   for (const [x, o, idle] of deck) out.push({ x, y, z: JETTY.z + o, to: idle === 'chat' ? { x: x < 605 ? 606 : 604, z: JETTY.z } : race, idle, w: null });
   let k = 0;
-  for (const c of COURSES) for (const q of c.crowds) for (let i = 0; i < q.n; i++, k++) {
+  for (const c of BOARD) for (const q of c.crowds) for (let i = 0; i < q.n; i++, k++) {
     const a = i * 2.399, r = 0.75 * Math.sqrt(i + 0.3);
     out.push({ x: q.x + Math.cos(a) * r, y: SEA_Y, z: q.z + Math.sin(a) * r, to: q.to, idle: (['stand', 'wave', 'look', 'clap', 'stand'] as const)[k % 5]!, w: null });
   }

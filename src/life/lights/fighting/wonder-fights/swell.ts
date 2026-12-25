@@ -10,10 +10,15 @@ import wonderFights from './wonder-fights.rules';
 /** Half a wave's breadth as a hull feels it (columns), and how much of its slope she takes. */
 const WIDE = 1.9, TAKES = 0.62;
 const out: Swell = { heave: 0, roll: 0, pitch: 0 };
+/** (Sea 44) What a race's water does to her as well: its waves, a ledge she leaps from. Adds to `out`; one at a time. */
+type Toss = (x: number, z: number, yaw: number, out: Swell) => void;
+const tosses = new WeakMap<LifeStage, Toss>();
+export const tossedBy = (stage: LifeStage, fn: Toss | null): void => void (fn ? tosses.set(stage, fn) : tosses.delete(stage));
 
 /** The waves' swell at (x, z) for a ship whose bow points along `yaw` (sin x, cos z), in one object reused every call. */
 export function waveSwellOf(stage: LifeStage, x: number, z: number, yaw: number): Readonly<Swell> {
   out.heave = out.roll = out.pitch = 0;
+  tosses.get(stage)?.(x, z, yaw, out);
   const e = empireOf(stage), waves = e ? contentOf(e, wonderFights)?.crests : undefined;
   if (!waves?.length) return out;
   for (const w of waves) {

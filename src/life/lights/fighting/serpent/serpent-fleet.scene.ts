@@ -11,14 +11,14 @@ const FLEET: readonly Fitted[] = [
   { kind: 'frigate', gear: ['heavy', 'swivel', 'kitesail'], dye: 1, lanterns: true },
   { kind: 'submersible', gear: ['copper'] },
   { kind: 'galleon', gear: ['long', 'fire', 'plating', 'pumps'], dye: 3 },
-  { kind: 'bellship', gear: ['heavy'] },
+  { kind: 'galleon', gear: ['heavy'], item: 'drowned-bell' },
   { kind: 'whaler', gear: ['topsails'], dye: 5 },
 ];
 
 export default defineScene({
   id: 'serpent-fleet',
   name: 'The sea serpent against a whole fleet',
-  sees: 'At the helm of her frigate in the warm southern sea, a submersible, a galleon, the bell ship and a harpoon longboat with her, each fitted differently: the sea serpent breaches off her bow. R takes the helm of the next ship: on the submersible F dives, on the longboat F throws her harpoon.',
+  sees: 'At the helm of her frigate in the warm southern sea, a submersible, a galleon, another under the Drowned Bell and a harpoon longboat with her, each fitted differently: the sea serpent breaches off her bow. R takes the helm of the next ship: on the submersible F dives, on the longboat F throws her harpoon.',
   from: 'voyage',
   make(kit) {
     const s = kit.st.e.snapshot() as Record<string, unknown> & { content?: Record<string, unknown> };
