@@ -44,6 +44,21 @@ try {
       });
       for (let i = 0; i < Number(flags.fire); i++) await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${scene}-shot${i}.jpg`), type: 'jpeg', quality: 80 });
     }
+    if (flags.hit) {
+      // One shot of hers through the rules at the nearest lighthouse, --hit (0 to 1) of the way up it, pictured as it bursts.
+      const said = await page.evaluate(async (up) => {
+        const load = (p) => import(/* @vite-ignore */ p);
+        const { contentOf } = await load('/src/empire/lights/shared/content.ts');
+        const guns = contentOf(window.__lc.lights, (await load('/src/life/lights/sea/acts/gun.rules.ts')).default);
+        const b = window.__lc.sea.voyage.boat;
+        const l = [...window.__lc.lights.lighthouses()].sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
+        const solid = await load('/src/life/lights/fighting/blast/solid.ts');
+        const top = solid.solidTop(l.x + 0.01, l.z), y = (top ?? 0) * up;
+        return { light: l.id, top, boat: { x: b.x, z: b.z }, aim: guns?.aim({ x: l.x, z: l.z, y }) ?? null, fired: guns?.fireAt({ x: l.x, z: l.z, y }) ?? null };
+      }, Number(flags.hit));
+      console.log('  hit', JSON.stringify(said));
+      for (let i = 0; i < 14; i++) await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${scene}-hit${String(i).padStart(2, '0')}.jpg`), type: 'jpeg', quality: 85 });
+    }
     if (flags.round) {
       // Q: its look round.
       await page.evaluate(() => window.__lc.jobs.frame.testInput({ look: true }));
