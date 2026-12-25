@@ -162,7 +162,8 @@ export function liesOn(w: World, t: Terrain, x: number, z: number, from: number)
     const c = key(x, k, z), b = w.blocks.get(c);
     if (!b) continue;
     if (isDown(w, c)) {
-      pile = 0.22;
+      // (A dock's boards go down in the water: nothing to lie on.)
+      if (b.kind !== 'dock') pile = 0.22;
       continue;
     }
     if (k >= from) return null;
