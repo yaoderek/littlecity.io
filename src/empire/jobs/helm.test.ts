@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import type { EyePose } from '@/render/api';
 import type { Voyage } from '@/empire/voyage/voyage';
-import { askHelm, FRAME, NEAR_AIM, HELM_VIEW, helmJob, helmSize, takeHerHelm, TILT, WONDER, type HelmClick } from './helm';
+import { askHelm, FRAME, NEAR_AIM, HELM_VIEW, helmJob, helmSize, HIGH_AIM, takeHerHelm, TILT, WONDER, type HelmClick } from './helm';
 import { SEA_Y } from '@/core/grid';
 import { eyeFrame, eyeProject } from '@/render/eyecam';
 import type { JobContext, JobInput } from './types';
@@ -95,7 +95,7 @@ describe('the helm', () => {
     expect(eyes[eyes.length - 1]!.pitch).toBeCloseTo(p0 + 20 * HELM_VIEW.look * TILT.per, 0);
     job.step(0.05, { ...none, dy: -5000 });
     const far = eyes[eyes.length - 1]!;
-    expect(job.debug().look.tilt).toBe(TILT.up);
+    expect(job.debug().look.tilt).toBe(TILT.up + HIGH_AIM.more);
     // Never over the horizon: the view's middle always meets the water.
     expect(far.pitch).toBeLessThan(-2);
     job.step(0.05, { ...none, dy: 5000 });
@@ -348,8 +348,9 @@ describe('(Sea 27) the helm\'s view', () => {
       was = job.cursor()!.y;
     }
     expect(was).toBeCloseTo((H / 2) * (1 + FRAME.low * NEAR_AIM), 5);
+    // And all the way up it climbs to what stands high over her (Fighting 35).
     for (let i = 0; i < 20; i++) job.step(0.05, { ...none, dy: -40 });
-    expect(job.cursor()).toEqual({ x: W / 2, y: H / 2 });
+    expect(job.cursor()!.y).toBeLessThan(H / 2);
   });
 
   test('her boat sits about the lower third, seen from well above her', () => {

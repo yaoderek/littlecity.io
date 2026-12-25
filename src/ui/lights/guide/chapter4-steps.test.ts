@@ -20,7 +20,7 @@ describe("chapter 4's steps", () => {
     const town = STEPS.find((s) => s.id === 'town')!;
     const f = factsAt({ chapter: 4, town: { name: 'Haverstock', act: 'hail' } });
     expect(town.when(f)).toBe(false);
-    expect(town.text(f)).toBe('Take the helm, sail to Haverstock’s pier and press E to hail her.');
+    expect(town.text(f)).toBe('Take the helm, sail to Haverstock’s pier and press E to talk.');
     expect(town.point!(f)).toEqual([{ world: 'town' }, { world: 'boat' }]);
     expect(town.text(factsAt({ town: { name: 'Haverstock', act: 'join', gold: 800 } }))).toBe('Sail to Haverstock’s pier with 800 gold and press E to ask her to join.');
     expect(town.done!(factsAt({ town: null }))).toBe(true);

@@ -3,7 +3,7 @@
 // pieces of kit aboard, so no old voyage is stopped short.
 
 import type { SeaLight } from './water';
-import { CRAFT, type CraftKind } from './tuning';
+import { CRAFT, SHIP_KINDS, type CraftKind } from './tuning';
 import { readUpgrades, type Levels } from './upgrades';
 import { readKeptYards, type KeptYard } from './yard';
 
@@ -37,10 +37,12 @@ export interface SeaState {
    * slip is taken up (./yard.ts `seeYards`). Absent in older saves: their yards are found again by their blocks.
    */
   yards: KeptYard[];
+  /** (Home 37) The kinds of ship she has paid to unlock, or has had (./unlocks.ts). Absent in older saves: those she has. */
+  unlocked: (typeof SHIP_KINDS)[number][];
 }
 
 export function newSea(): SeaState {
-  return { seaLights: [], sunk: [], nextSunk: 1, sailed: false, up: {}, yards: [] };
+  return { seaLights: [], sunk: [], nextSunk: 1, sailed: false, up: {}, yards: [], unlocked: [] };
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -76,5 +78,6 @@ export function readSea(saved: unknown, mended: boolean): SeaState {
   s.sailed = 'sailed' in o ? o.sailed === true && mended : mended && rec(o.kit).oil === true;
   s.up = readUpgrades(o.up);
   s.yards = readKeptYards(o.yards);
+  if (Array.isArray(o.unlocked)) s.unlocked = SHIP_KINDS.filter((k) => (o.unlocked as unknown[]).includes(k));
   return s;
 }

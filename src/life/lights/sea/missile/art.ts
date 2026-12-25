@@ -62,6 +62,29 @@ export function tubeMesh(): MeshData {
   });
 }
 
+/**
+ * Its flame: from its bell at the origin back along -Z to a point 1 away, about 1 wide at its fullest. White-hot at the bell,
+ * then amber, then orange to the tip: from behind each shows round the next. One ink: one outline round it all.
+ */
+const FLAME = [
+  ['#fff6d2', [[0.3, 0], [0.45, 0.05], [0.5, 0.13]]],
+  ['#ffc545', [[0.5, 0.13], [0.46, 0.25], [0.37, 0.38]]],
+  ['#f5822f', [[0.37, 0.38], [0.22, 0.6], [0.09, 0.83], [0, 1]]],
+] as const;
+export function flameMesh(): MeshData {
+  return cached('missile-flame', () => {
+    const b = new MeshBuilder({ ink: 'missile-flame' });
+    b.setPattern(airborne(PATTERN.glow)).setInk('flame');
+    b.at(rotationX(-Math.PI / 2), () => {
+      for (const [color, line] of FLAME) {
+        b.setColor(color);
+        b.lathe(line.map(([r, y]) => [r, y] as [number, number]), { segments: 14 });
+      }
+    });
+    return b.build();
+  });
+}
+
 /** A gun's shot at it: a hot streak 1 long along Z. */
 export function tracerMesh(): MeshData {
   return cached('missile-tracer', () => {

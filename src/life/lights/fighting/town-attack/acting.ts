@@ -29,8 +29,10 @@ const PARTS = 9;
 const lamps = new WeakMap<LifeStage, { x: number; z: number; reach: number; heading?: number }[]>();
 /** Where they part the cloud now (../../ships/start.ts tells the view). */
 export const attackLamps = (stage: LifeStage): readonly { x: number; z: number; reach: number; heading?: number }[] => lamps.get(stage) ?? [];
+/** Seconds the mist stays off one going down. */
+const SINKS = 6;
 export function tellLamps(stage: LifeStage, ships: readonly Attacker[]): void {
-  const afloat = ships.filter((s) => s.mode !== 'sunk');
+  const afloat = ships.filter((s) => s.mode !== 'sunk' || s.t < SINKS);
   if (afloat.length || lamps.get(stage)?.length) lamps.set(stage, afloat.map((s) => ({ x: s.x, z: s.z, reach: PARTS })));
 }
 

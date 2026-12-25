@@ -2,8 +2,8 @@
 import type { BoatDef } from './define';
 
 export const towboat: BoatDef = {
-  level: 3,
-  price: 1500,
+  unlock: 1200,
+  build: 400,
   blocks: 45,
   minutes: 0.6,
   top: 2.3,

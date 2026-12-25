@@ -15,12 +15,10 @@
 import type { Good } from '../api';
 import { HANDS, IN_BLOCKS } from '@/empire/lights/home/tuning';
 import breadLines from '@/life/lights/home/bread/bread.lines';
-import { DOCK_FREE, shipBlocks, SHIPS } from '@/empire/lights/sea/tuning';
+import { DOCK_FREE } from '@/empire/lights/sea/tuning';
 import { townsAtSea } from '@/life/lights/towns/hail';
-import { townStep, townStepDone } from '@/life/lights/towns/town-step';
-import townLines from '@/life/lights/sea/acts/towns.lines';
+import { stepText, townStep, townStepDone } from '@/life/lights/towns/town-step';
 import { todosOf } from '@/life/lights/todo';
-import { goldText } from '../words';
 import { BOAT_STEP_IDS, boatLog } from './boat';
 import { REALM_ID, realmText, type RealmAct } from './realm-todo';
 import { LIGHT_ID, lightDone } from './next-light';
@@ -30,8 +28,7 @@ import start from './start.lines';
 import { nextShipText } from './next-ship';
 import type { Earner } from './earner-plan';
 import earnLines from './earn.lines';
-import { broughtBack, docked, earnerUp, felled, homeAgain, ironcladAsked, sailed, twoHouses, waitsForGold, worksAsked, yardTop } from './half-hour';
-import yardLines from '../yard.lines';
+import { broughtBack, docked, earnerUp, felled, homeAgain, sailed, twoHouses, waitsForGold } from './half-hour';
 import sail from './setsail.lines';
 
 /** The small drawing: the tray's picture of a piece, a building's drawing (a recipe's entry), a good, a Block, the boat. */
@@ -238,36 +235,6 @@ export const STOPS: readonly TodoStop[] = [
     picture: () => ({ boat: true }),
   },
   {
-    // (Sea 24) Her shipyard's second tier: a small house behind its slip (four House Blocks). (Sea 28) And every tier
-    // after it, of the yard she has: kept till it is as big as it grows; a tap on it shows the next part's squares.
-    id: 'yard-grow',
-    steps: ['yard-grow', 'yard-next'],
-    want: (f) => f.chapter >= 3 && f.yards > 0 && f.ships > 0 && !worksAsked(f),
-    done: yardTop,
-    text: () => yardLines.line('yard.grow'),
-    picture: () => ({ entry: 'shipyard' }),
-    cost: (f) => ({ blocks: f.yard?.left ?? 4 }),
-  },
-  {
-    // (Sea 40) The Iron City is hers: the iron works her yard now grows by, then the ironclad built in it.
-    id: 'yard-iron-works',
-    steps: ['yard-iron-works', 'yard-next'],
-    want: worksAsked,
-    done: (f) => (f.yard?.tier ?? 0) >= 6,
-    text: () => yardLines.line('yard.works'),
-    picture: () => ({ entry: 'shipyard' }),
-    cost: (f) => ({ blocks: f.yard?.left ?? 12 }),
-  },
-  {
-    id: 'yard-ironclad',
-    steps: ['yard-ironclad'],
-    want: (f) => ironcladAsked(f) || (f.yard?.tier ?? 0) >= 6,
-    done: (f) => f.ironclad === true,
-    text: () => yardLines.line('yard.build-ironclad'),
-    picture: () => ({ boat: true }),
-    cost: (f) => ({ gold: f.ironcladGold ?? SHIPS.ironclad.price, blocks: shipBlocks('ironclad') }),
-  },
-  {
     id: 'sail-out',
     steps: ['sail-out'],
     // (Home 30: once her ship is launched; from chapter 4 the next lighthouse's line leads. It came for the seconds she was on
@@ -297,7 +264,7 @@ export function boatStops(f: Facts): TodoStop[] {
 }
 
 /**
- * (Neighbours 03) The town in sight's one stop: "Hail Haverstock" while she is not hailed, "Ask Haverstock to join:
+ * (Neighbours 03) The town in sight's one stop: "Talk to Haverstock" while she is not hailed, "Ask Haverstock to join you:
  * 800 gold" once hailed (Neighbours 09: not wary of her; short of gold too, the gold is the way on); with her picture.
  * Of the towns in sight, the nearest to Home with something to do (src/life/lights/towns/town-step.ts); none while none has. Its id
  * names her and the act (`town-town-1:hail`): done is the rules' word, so the line is ticked as she is hailed or joins.
@@ -308,10 +275,7 @@ export function townStops(): TodoStop[] {
   const empire = townsAtSea()?.empire;
   if (!step || !empire) return [];
   const tw = step.town;
-  const text =
-    step.act === 'hail'
-      ? townLines.line('towns.hail', { town: tw.name })
-        : townLines.line('towns.join', { town: tw.name, gold: goldText(step.gold ?? 0) });
+  const text = stepText(step);
   return [
     {
       id: step.id,
@@ -320,7 +284,7 @@ export function townStops(): TodoStop[] {
       done: () => townStepDone(step.id) === true,
       text: () => text,
       picture: () => ({ icon: `town-${tw.character}` }),
-      ...(step.act === 'join' ? { cost: () => ({ gold: step.gold ?? 0 }) } : {}),
+      ...(step.act !== 'hail' ? { cost: () => ({ gold: step.gold ?? 0 }) } : {}),
       at: step.at,
     },
   ];
@@ -377,7 +341,7 @@ export function showStops(): TodoStop[] {
 
 /**
  * (Home 33) The next goal: the ship she builds next and what is missing for her. Always the last line of the fold but the
- * lighthouse's; done (ticked) once a ship of that kind is hers. Not while the guide asks for the same ship itself.
+ * lighthouse's; done (ticked) once a ship of that kind is hers.
  */
 export const NEXT_ID = 'next-ship-';
 export function nextStops(f: Facts): TodoStop[] {
@@ -387,7 +351,6 @@ export function nextStops(f: Facts): TodoStop[] {
     {
       id: `${NEXT_ID}${n.kind}`,
       steps: [],
-      want: (q) => !(n.kind === 'ironclad' && (ironcladAsked(q) || worksAsked(q))),
       done: () => false,
       text: () => nextShipText(n.name, n),
       picture: () => ({ boat: true }),
@@ -461,9 +424,9 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
 function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: readonly TodoStop[], n: number): TodoRow[] {
   // Three kinds of line keep a place in the first fold, not behind the story's, the last named the surest of it: the town in
   // sight's stop (Neighbours 03b), a show's own mission (World 11: a lookout tower that has seen her), and (Home 18) her
-  // first charter, route or great work, which is done in a moment, once. (Sea 40) And, surest, the Iron City's ironclad.
+  // first charter, route or great work, which is done in a moment, once.
   const room = n - 1;
-  const kept = ['town-', 'show-', REALM_ID, 'yard-iron'].map((p) => rest.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s);
+  const kept = ['town-', 'show-', REALM_ID].map((p) => rest.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s);
   let shown = rest.slice(0, room);
   if (room > 0 && kept.some((s) => !shown.includes(s))) {
     const keep = kept.slice(-room);

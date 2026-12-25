@@ -241,7 +241,7 @@ export function watermillRuin(): MeshData {
       bar([X0 + 0.05, T + 2.35, Z0 + 0.25], 2.5, Math.PI / 2, 0.05, 0.08);
     });
     // Tiles that held on, along the back.
-    look(b, '#b98a78', PATTERN.shingles, 'tiles', () => b.at(compose(translation(X0 + 0.15, T + 2.36, Z0 + 0.12), rotationX(-0.55)), () => {
+    look(b, '#b98a78', PATTERN.shingles, 'tiles', () => void b.at(compose(translation(X0 + 0.15, T + 2.36, Z0 + 0.12), rotationX(-0.55)), () => {
       b.box([0, 0.07, -0.2], [1.05, 0.13, 0.75]);
       b.box([1.05, 0.07, -0.2], [1.6, 0.13, 0.32]);
     }));

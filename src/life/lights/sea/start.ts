@@ -67,7 +67,8 @@ import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { LAMP_FULL, setLampReach } from '@/render/mist';
 import missileLines from './missile/missile.lines';
 import missileRules, { MISSILE } from './missile/missile.rules';
-import { createPilot } from './missile/pilot';
+import { aimedAt, createPilot } from './missile/pilot';
+import './missile/missile.css';
 import { isFilming } from '@/render/sea-storm';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
@@ -109,7 +110,8 @@ import dolphins from './met/dolphins/dolphins.rules';
 import { carryHer, roughPace, type SeaAtHer } from './hostile/carry';
 import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
-import { hushed, mountPassing, passLine, setPassing } from '../tag/passing';
+import { hushed, hushPassing, mountPassing, passLine, setPassing } from '../tag/passing';
+import { mischiefOf } from '@/life/mischief/director';
 import { ruinName } from '../ruins/names';
 import { viewShake } from '../fighting/blast/shake';
 import { inGreatFight } from '../fighting/wonder-fights/quiet.show';
@@ -413,7 +415,7 @@ export function startSea(host: SeaHost): Sea {
     // (2026-12-16) Never on a shipyard's Docks: the Gun's crate stood on the small yard's slip when it lay by her pier.
     const yardCols = new Set(slipCols(w));
     // (Sea 28) Her yards as the rules keep them, every piece of each; and any slip the blocks show besides.
-    for (const y of [...empire.yards(), ...empire.boatyards()]) for (const pc of y.pieces ?? []) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
+    for (const y of empire.yards()) for (const pc of y.pieces ?? []) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
     for (let dz = -12; dz <= 12; dz++)
       for (let dx = -12; dx <= 12; dx++) {
         const x = Math.floor(bx) + dx, z = Math.floor(bz) + dz;
@@ -605,6 +607,24 @@ export function startSea(host: SeaHost): Sea {
   // (Fighting 36) The submersible's missile, flown by hand (./missile).
   let counted = true, lookedAt = { x: -99, z: -99 };
   let escapeThen: (() => boolean) | null = null;
+  let asked: { x: number; z: number; far: number } | null = null, askIn = 0;
+  /** What stands where the missile is aimed has its shapes worked out (a far town's come when they are asked for). */
+  const stands = (): boolean => {
+    const w = host.world(), shape = mischiefOf(view.stage).town;
+    if (!asked || !shape) return true;
+    for (let dz = -asked.far; dz <= asked.far; dz += 5) for (let dx = -asked.far; dx <= asked.far; dx += 5) {
+      const x = Math.floor(asked.x + dx), z = Math.floor(asked.z + dz);
+      if (x < 0 || z < 0 || x >= plan.size || z >= plan.size) continue;
+      for (let y = 0; y < 12; y++) {
+        const c = key(x, y, z);
+        if (w.blocks.has(c)) {
+          if (!shape.kinds.has(c)) return false;
+          break;
+        }
+      }
+    }
+    return true;
+  };
   const setOff = (): boolean => pilot.setOff();
   const pilot = createPilot({
     stage: view.stage,
@@ -618,7 +638,9 @@ export function startSea(host: SeaHost): Sea {
       counted = false;
       contentOf(empire, missileRules)?.blast(p);
     },
-    ahead: (x, z, far) => view.expectAt?.(x, z, far),
+    ahead: (x, z, far) => void (asked = { x, z, far }, view.expectAt?.(x, z, far)),
+    whole: () => stands() && (view.expectWhole?.() ?? true),
+    towns: () => plan.towns ?? [],
     home: () => {
       if (host.jobs.frame.escapeFirst === setOff) host.jobs.frame.escapeFirst = escapeThen;
       contentOf(empire, missileRules)?.home();
@@ -633,6 +655,7 @@ export function startSea(host: SeaHost): Sea {
     }
     escapeThen = host.jobs.frame.escapeFirst;
     host.jobs.frame.escapeFirst = setOff;
+    if (m.flown === 1) passing.say({ key: 'missile', text: missileLines.line('missile.keys'), life: 5 });
     pilot.launch({ x: voyage.boat.x, z: voyage.boat.z, heading: voyage.boat.heading }, eye.yaw);
     return true;
   };
@@ -1122,6 +1145,8 @@ export function startSea(host: SeaHost): Sea {
   // (Fighting 10d) With a mouse its movement turns the view and a click fires at the circle: the line says so, and
   // says the click only with a gun aboard (set as it comes up).
   const keysText = (): string => {
+    // (Fighting 36) The submersible's missile aboard: the click sends it.
+    if (voyage.craft.kind === 'submersible' && contentOf(empire, missileRules)?.state()?.aboard) return missileLines.line('missile.helm-keys');
     const armed = (contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
     // (Fighting 17) With ships of hers out with her, T picks their target: the line says so.
     const base = armed && (contentOf(empire, fleetRules)?.all() ?? 0) > 0 ? `${targetLines.line('target.keys')} · ${nextLines.line('next.keys')}` : gunLines.line(armed ? 'gun.keys' : 'gun.keys-unarmed');
@@ -1618,8 +1643,19 @@ export function startSea(host: SeaHost): Sea {
   /** (Fighting 36) Her tube empty: another missile, for its price. */
   const missileTag = actTag({ ui: 'sea-missile', how: 'click', act: buyMissile });
   layer.appendChild(missileTag);
+  let clearSky = false;
   let missileSaid = '', loadingWas = false;
   const stepMissile = (free: boolean): void => {
+    // (What she would fire at is made ready while she lies at the helm: it stands before the missile leaves.)
+    const lies = view.getEyeCamera();
+    if (free && missileHere() && lies && (askIn -= 1) <= 0) {
+      askIn = 120;
+      const a = aimedAt(voyage.boat.x, voyage.boat.z, lies.yaw, plan.towns ?? []);
+      if (!asked || hyp(a.x - asked.x, a.z - asked.z) > 24 || !view.expecting?.()) {
+        asked = a;
+        view.expectAt?.(a.x, a.z, a.far);
+      }
+    }
     const s = free && missileHere() ? (contentOf(empire, missileRules)?.state() ?? null) : null;
     const empty = !!s && !s.aboard && s.wait === null;
     hide(missileTag, !empty);
@@ -1850,12 +1886,18 @@ export function startSea(host: SeaHost): Sea {
         firstHelm = false;
         keysSaid.seen = keysSaid.done = true;
       }
-      const keys = !touch && steering && !keysSaid.done && (firstHelm || !host.jobs.frame.gliding);
+      const keys = !touch && steering && !pilot.on && !keysSaid.done && (firstHelm || !host.jobs.frame.gliding);
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
       // (A film's view is the film's: the map is put away for it.)
       const flownNow = pilot.on;
+      if (!!flownNow !== clearSky) {
+        // (In flight nothing is on the picture but the flight: ./missile/missile.css. Only the missile's own lines pass.)
+        clearSky = !!flownNow;
+        document.documentElement.classList.toggle('lc-flying', clearSky);
+        hushPassing(view.stage, clearSky ? (k) => !k.startsWith('missile') : null, 'missile');
+      }
       const charting = !flownNow && atHelm && voyage.helm && !host.jobs.frame.gliding && !isFilming();
       worldMap.step(dt, charting);
       chart.step(dt, charting && !worldMap.open);
@@ -1864,6 +1906,10 @@ export function startSea(host: SeaHost): Sea {
         if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
         if (!keys) keysFade = KEYS.fade;
+      } else if (keys && !firstHelm && missileHere()) {
+        // (Her tube filled or emptied while the line is up.)
+        const now = keysText();
+        if (keysLine.textContent !== now) keysLine.textContent = now;
       }
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
       // her is handed to the voyage here and only here: its rough patches, its sideways set, her sight.
@@ -2207,6 +2253,7 @@ export function startSea(host: SeaHost): Sea {
     },
     dispose() {
       offFound();
+      document.documentElement.classList.remove('lc-flying');
       worldMap.dispose();
       helmButtons.dispose();
       chart.dispose();
