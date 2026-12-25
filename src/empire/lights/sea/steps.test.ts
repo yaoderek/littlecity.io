@@ -42,14 +42,14 @@ describe('the steps, said once (pure)', () => {
 
   test('unmended: the mend first, at the wreck, no pier needed; her pier and casting off wait for it', () => {
     expect(boatSteps(facts({ gold: 1000 }))).toEqual([
-      { step: 'mend', done: false, gold: 150, stop: null, short: 0 },
+      { step: 'mend', done: false, gold: BOAT_REPAIR, stop: null, short: 0 },
       { step: 'cast-off', done: false, gold: 0, stop: 'unmended', short: 0 },
       { step: 'pier', done: false, gold: 0, stop: 'unmended', short: 0 },
     ]);
   });
 
   test('gold short: the mend says by how much', () => {
-    expect(at(boatSteps(facts({ gold: 110 })), 'mend')).toEqual({ step: 'mend', done: false, gold: 150, stop: 'gold', short: 40 });
+    expect(at(boatSteps(facts({ gold: BOAT_REPAIR - 40 })), 'mend')).toEqual({ step: 'mend', done: false, gold: BOAT_REPAIR, stop: 'gold', short: 40 });
   });
 
   test('(Home 32) mended, no pier: she may cast off at once; her pier can wait', () => {
