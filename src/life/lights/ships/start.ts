@@ -44,6 +44,7 @@ import { fleetOf } from './fleet.system';
 import { dockShips, dockSquares, type DockShip } from './dock';
 import { contentOf } from '@/empire/lights/shared/content';
 import fleetRules from '../fighting/fleet/fleet.rules';
+import { seaOf } from '../sea/show';
 import { hoveredShip, setShipTap } from '../fighting/fleet/pier-helm';
 import { startLaunches } from './launch-plate';
 import { setYardHooks } from './hooks';
@@ -486,7 +487,8 @@ export function startShips(host: ShipsHost): Ships {
       return f && Number.isFinite(f.x) ? { x: f.x, y: SEA_Y + 2.4, z: f.z } : null;
     },
     helmOf: (ship) => (ship === 'first' ? firstHelm() : helm(ship)),
-    hovered: () => (host.busy() ? null : hoveredShip(view.stage)),
+    // (Home 32) Not while the first boat makes her way out after the mend: her card came up over her as she moved and took the click meant for her helm.
+    hovered: () => (host.busy() || seaOf(view.stage)?.voyage.launching ? null : hoveredShip(view.stage)),
     way: (id) => (fleetOf(view.stage).find((s) => s.id === id)?.walled ? wayLines.line('way.walled') : null),
     // (Sea 24) A yard of pieces: its tier as it is drawn (../../../empire/lights/sea/yard.ts), what a ship needs; the
     // base game's yard, the rules' own word.
