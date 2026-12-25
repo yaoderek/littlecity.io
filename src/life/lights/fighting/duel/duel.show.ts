@@ -43,7 +43,7 @@ import { WRECK_SCALE } from '@/parts/lights/landfall';
 import { ARC } from '../blast/arc';
 import { readScale, ZoomedFx } from '../fleet/readable';
 import lines from './duel.lines';
-import duel, { type Duel, type DuelBall, type DuelFall, type DuelRing, type Told } from './duel.rules';
+import duel, { type DuelBall, type DuelFall, type DuelRing, type Told } from './duel.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const FIRST: FoeCraft = { kind: 'first', ship: null };
