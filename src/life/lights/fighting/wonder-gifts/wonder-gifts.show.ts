@@ -9,7 +9,7 @@ import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { Cast } from '@/life/lights/sea/met/kit/cast';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
-import { isItem, type ItemId } from '@/empire/lights/sea/items';
+import { FIRST, isItem, type ItemId } from '@/empire/lights/sea/items';
 import { changingOf } from '@/life/lights/ships/fleet.system';
 import { AdriftDraw } from './adrift.draw';
 import { Bells } from './cathedral/bell.draw';
@@ -35,6 +35,8 @@ interface State {
   crest: Crest;
   giving: GivingDraw;
   said: object | null;
+  /** The last given that was shown. */
+  shown: object | null;
   adrift: AdriftDraw;
   changing: ChangingDraw;
   card: DropCard;
@@ -60,7 +62,7 @@ export default defineSystem<State>({
   order: 48,
   create: (ctx) => ({
     k: { stage: ctx.stage, fx: new Fx(ctx.stage), cast: new Cast(ctx.stage), t: 0, dt: 0, m: grid(), m2: grid(), m3: grid() },
-    bells: new Bells(), isles: new Isles(), leaves: new Leaves(), fist: new Fist(), arms: new Arms(), crest: new Crest(), giving: new GivingDraw(), adrift: new AdriftDraw(), changing: new ChangingDraw(), card: new DropCard(), said: null, all: [], on: false,
+    bells: new Bells(), isles: new Isles(), leaves: new Leaves(), fist: new Fist(), arms: new Arms(), crest: new Crest(), giving: new GivingDraw(), adrift: new AdriftDraw(), changing: new ChangingDraw(), card: new DropCard(), said: null, shown: null, all: [], on: false,
   }),
   update(st, dt, signals) {
     const stage = st.k.stage, empire = empireOf(stage) as Pick<Empire, 'ships' | 'foes'> | null, api = empire ? contentOf(empire as Empire, gifts) : null;
@@ -69,7 +71,7 @@ export default defineSystem<State>({
     useDropKeys((e) => st.card.key(e));
     const { all } = st, bell = api.on('drowned-bell'), heart = api.on('living-heart'), sky = api.on('sky-anchor'), arm = api.on('krakens-arm'), crest = api.on('serpents-crest');
     all.length = 0;
-    let any = api.giving !== null || api.adrift !== null || api.fist().on !== null || st.adrift.busy || arm !== null || crest !== null || api.seized !== null;
+    let any = api.giving !== null || api.adrift !== null || api.fist().on !== null || st.adrift.busy || arm !== null || crest !== null || api.seized !== null || st.card.open || (api.last !== null && st.shown !== api.last);
     for (const s of empire.ships()) if (s.state !== 'building') {
       all.push(s.id);
       if (changingOf(stage, s.id)?.item) any = true;
@@ -110,12 +112,11 @@ export default defineSystem<State>({
     }
     const last = api.last;
     if (st.card.open && !seaOf(stage)?.voyage.helm) st.card.close();
-    if (last && st.said !== last && isItem(last.gift)) {
-      st.said = last;
-      offer(st, api, last.gift, helm);
-    } else if (last && st.said !== last && last.gift === 'fist' && last.on === null) {
-      st.said = last;
-      caption(stage, lines.line('gift.fist-waits'));
+    if (last && st.shown !== last) {
+      st.shown = last;
+      // (Sea 45: her first boat takes a treasure.)
+      if (isItem(last.gift)) offer(st, api, last.gift, seaOf(stage)?.voyage.craft.kind === 'first' ? FIRST : helm);
+      else if (last.gift === 'fist' && last.on === null) caption(stage, lines.line('gift.fist-waits'));
     }
   },
   dispose(st) {

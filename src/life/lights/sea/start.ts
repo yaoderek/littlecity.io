@@ -126,6 +126,7 @@ import mortarLines from './mortar/mortar.lines';
 import giftRules from '../fighting/wonder-gifts/wonder-gifts.rules';
 import { DASH } from '../fighting/wonder-gifts/serpent/dash';
 import giftLines from '../fighting/wonder-gifts/gifts.lines';
+import { itemName } from './treasure/items.lines';
 import { itemPicture } from '../fighting/wonder-gifts/pictures';
 import harpooners from '../fighting/harpooners/harpooners.rules';
 import herHarpoonRules from '../fighting/harpooners/her-harpoon.rules';
@@ -145,6 +146,7 @@ import { chartSource } from './chart/source';
 import { mountHelmButtons } from './chart/helm-buttons';
 import { mountWorldMap } from './chart/world-map';
 import { treasureKey } from './treasure/card';
+import { huntNow } from './treasure/hunt';
 import { dropKey } from '../fighting/wonder-gifts/drop-card';
 import './sea.css';
 import { createLead, HELP, helpFoe, wordsIn } from './touch/aim-help';
@@ -376,7 +378,7 @@ export function startSea(host: SeaHost): Sea {
     wreck: laidFor,
     // (Sea 33) The bright lamp widens the lane she clears as she sails ("she sees further through the mist").
     // (Lighthouses 10) So does Firstlight (her chart fills in wider), and the Drowned Cathedral's lamp.
-    sightShare: (c) => (empire.lightPower('chart') ?? 1) * (1 + ((empire.lightPower('lamp') ?? 1) - 1) / 2) * lampShare(contentOf(empire, shopRules)?.bag, shipKey(c.kind === 'first' || c.ship === null ? 'first' : c.ship)) * (boatOf(c.kind)?.sees ?? 1),
+    sightShare: (c) => (huntNow()?.sees ?? 1) * (empire.lightPower('chart') ?? 1) * (1 + ((empire.lightPower('lamp') ?? 1) - 1) / 2) * lampShare(contentOf(empire, shopRules)?.bag, shipKey(c.kind === 'first' || c.ship === null ? 'first' : c.ship)) * (boatOf(c.kind)?.sees ?? 1),
     // (Sea 35) Her helm is taken where her fleet has her now (she may have sailed in a line, or been moored, since the
     // voyage last had her). Her first boat at home is where the voyage keeps her.
     lies: (c) => {
@@ -1699,7 +1701,7 @@ export function startSea(host: SeaHost): Sea {
     // (Fighting 33) Her giant's item: G, toward where the mouse points; on a phone it finds its own mark.
     now() {
       const p = contentOf(empire, giftRules)?.power();
-      return p ? { id: p.item, name: giftLines.line(`gift.${p.item}`), pic: itemPicture(p.item), ready: p.ready, on: p.on } : null;
+      return p ? { id: p.item, name: itemName(p.item), pic: itemPicture(p.item), ready: p.ready, on: p.on } : null;
     },
     use() {
       const eye = touch ? null : view.getEyeCamera();
@@ -1975,7 +1977,7 @@ export function startSea(host: SeaHost): Sea {
       // (Sea 43) And her storm keel, and what is up from her belt: a kite sail, an anchor dragging, oars.
       const upKey = craftUpKey(voyage.craft), sash = contentOf(empire, beltRules), shopBag = contentOf(empire, shopRules)?.bag;
       const keel = keelShare(shopBag, upKey);
-      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? (racing(empire) ? 1 : roughPace(empire, b.x, b.z, voyage.craft.kind, keel)) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
+      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? (racing(empire) ? 1 : roughPace(empire, b.x, b.z, voyage.craft.kind, keel, voyage.craft.ship)) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(shopBag, upKey) * scaleTurn(contentOf(empire, serpent)) * (voyage.helm ? (sash?.turn ?? 1) : 1);
       // (Fighting 33) The Serpent's Crest: she leaps to her pace at once, and hardly answers her helm.
@@ -2239,7 +2241,7 @@ export function startSea(host: SeaHost): Sea {
       // round her is her lamp's warning; left, what she explored is the light lane of explored sea, render/mist.ts
       // SEEN_SEA, and a boat lying out of the helm is not drawn.)
       const there = filmWater(); // (Slice 06) a film seen again: the water where it plays, and the ship in it
-      setLampReach(there ? FILM_LAMP : voyage.repaired && voyage.helm ? voyage.lamp * (empire.lightPower('lamp') ?? 1) : null);
+      setLampReach(there ? FILM_LAMP : voyage.repaired && voyage.helm ? voyage.lamp * (huntNow()?.sees ?? 1) * (empire.lightPower('lamp') ?? 1) : null);
       // (Fighting 36) What it did, once, small, as the light comes back; the water it flies over is clear and lit to it.
       if (flownNow?.phase === 'blast' && !counted && flownNow.t > 1.5) {
         counted = true;

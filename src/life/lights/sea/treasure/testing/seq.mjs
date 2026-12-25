@@ -5,6 +5,7 @@
 //   tools/turn.sh gpu node src/life/lights/sea/treasure/testing/seq.mjs treasure-x wait:1500 shot:x-1 key:KeyE wait:900 shot:x-2 + treasure-route …
 //
 //   wait:ms   shot:name[,x,y,w,h]   key:Code   down:Code   up:Code   mouse:x,y   click:x,y   wheel:n   eval:js   every:ms,n,name (n pictures ms apart)
+//   hunt:s,name  sails the ink line with W, A and D to its X, at most s seconds, a picture (<name>-n) each 15 s
 //   size:WxH before a scene's name sets the window (under 900 wide: a phone). `+` starts the next scene. Pictures: .context/sea-42/<name>.png
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +14,43 @@ import { ROOT, startServer } from '../../../../../../tools/lib/vite.mjs';
 
 const out = path.resolve(ROOT, '.context/sea-42');
 fs.mkdirSync(out, { recursive: true });
+
+/** One hunt from the helm, by the player's own keys. */
+async function hunt(page, most, name) {
+  const held = new Set(), t0 = Date.now();
+  const press = async (key, on) => {
+    if (on === held.has(key)) return;
+    await page.keyboard[on ? 'down' : 'up'](key);
+    if (on) held.add(key);
+    else held.delete(key);
+  };
+  let shots = 0, last;
+  for (;;) {
+    const t = (Date.now() - t0) / 1000;
+    last = await page.evaluate(async () => {
+      const { huntNow } = await import('/src/life/lights/sea/treasure/hunt.ts');
+      const r = huntNow()?.route, b = window.__lc.sea.boat(), heading = window.__lc.sea.voyage.boat.heading;
+      if (!r || !b) return null;
+      let near = 0, d = Infinity;
+      r.pts.forEach((p, i) => {
+        const q = Math.hypot(p.x - b.x, p.z - b.z);
+        if (q < d) [d, near] = [q, i];
+      });
+      const to = r.pts[Math.min(r.pts.length - 1, near + 9)], end = r.pts[r.pts.length - 1];
+      const want = (Math.atan2(-(to.x - b.x), -(to.z - b.z)) * 180) / Math.PI;
+      return { left: Math.hypot(end.x - b.x, end.z - b.z), turn: ((((want - heading) % 360) + 540) % 360) - 180, x: Math.round(b.x), z: Math.round(b.z) };
+    });
+    if (!last || last.left < 5 || t > most) break;
+    await press('KeyW', Math.abs(last.turn) < 100);
+    await press('KeyA', last.turn > 7);
+    await press('KeyD', last.turn < -7);
+    if (t > shots * 15) await page.screenshot({ path: path.join(out, `${name}-${shots++}.png`) });
+    await page.waitForTimeout(90);
+  }
+  for (const key of [...held]) await press(key, false);
+  console.log('   hunt', JSON.stringify(last), `${((Date.now() - t0) / 1000).toFixed(0)} s`);
+}
+
 const scenes = [[]];
 for (const a of process.argv.slice(2)) if (a === '+') scenes.push([]);
 else scenes[scenes.length - 1].push(a);
@@ -48,6 +86,7 @@ try {
       else if (k === 'mouse') await page.mouse.move(+n[0], +n[1], { steps: 8 });
       else if (k === 'click') await page.mouse.click(+n[0], +n[1]);
       else if (k === 'wheel') await page.mouse.wheel(0, Number(v));
+      else if (k === 'hunt') await hunt(page, Number(n[0]), n[1]);
       else if (k === 'eval') console.log('  ', JSON.stringify(await page.evaluate(v)));
     }
     await ctx.close();

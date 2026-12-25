@@ -25,6 +25,7 @@
 import { atHelmOf, goneOf, shipsSeen, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
+import { itemOf } from '@/empire/lights/sea/items';
 import { hullLeft, hurtShip } from '../../../fighting/duel/duel.rules';
 import { gripShip } from '../../../fighting/kraken/held';
 
@@ -198,6 +199,7 @@ export default defineRules<Bag, Whirlpools>({
         for (const k of under) if (!shipsSeen(ctx).some((s) => s.key === k)) under.delete(k);
         const seenKeys = new Set<string>();
         for (const s of shipsSeen(ctx)) {
+          if (itemOf(ctx.s.content, s.craft) === 'kite') continue; // (Sea 45: it holds her up)
           seenKeys.add(s.key);
           const f = flowAt(s.x, s.z);
           if (s.helm) {

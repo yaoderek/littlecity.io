@@ -1,9 +1,10 @@
 // The items drawn small, for the card that comes with one, a ship's card and the Almanac (Fighting 33): 48 × 48, the game's ink. Owner: Fighting.
 import type { ItemId } from '@/empire/lights/sea/items';
+import { WORN_ART } from '@/life/lights/sea/treasure/worn-art';
 
 const INK = 'stroke="#3a2f2a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"';
 
-const ART: Readonly<Record<ItemId, string>> = {
+const ART: Readonly<Partial<Record<ItemId, string>>> = {
   // A golden heart of a seed held in curled roots, two leaves at its stalk, blossom at its foot.
   'living-heart':
     `<path d="M24 45c-2-3-1.500-5 .5-7M10 20c-4 8-1 17 9 20M38 20c4 8 1 17-9 20" fill="none" stroke="#3a2f2a" stroke-width="5.600" stroke-linecap="round"/>` +
@@ -52,4 +53,4 @@ const ART: Readonly<Record<ItemId, string>> = {
     `<path d="M9 31.500c8 3.500 22 3.500 30 0l-1 4c-7.500 3-20.500 3-28 0z" fill="#f2c04a" ${INK}/><circle cx="24" cy="35.300" r="2.500" fill="#fff6cf" stroke="#3a2f2a" stroke-width="1.200"/>`,
 };
 
-export const itemPicture = (id: ItemId, cls = 'lc-item-pic'): string => `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${ART[id].replace(/(\.\d+?)0+(?=\D)/g, '$1')}</svg>`;
+export const itemPicture = (id: ItemId, cls = 'lc-item-pic'): string => `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${(ART[id] ?? `<g transform="scale(2)" fill="none" stroke="#3a2f2a" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round">${WORN_ART[id as keyof typeof WORN_ART]}</g>`).replace(/(\.\d+?)0+(?=\D)/g, '$1')}</svg>`;

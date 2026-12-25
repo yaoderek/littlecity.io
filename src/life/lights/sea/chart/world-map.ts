@@ -14,6 +14,7 @@ import { anchorOf, artBox, drawArt, homeNameNow, layMarks, rankOf, type MapMark,
 import { besideMark, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
 import { inkCross, inkRoute, inkScroll } from '../treasure/ink';
 import { ROUTE } from '../treasure/route';
+import { trailButton, trailOn } from '../treasure/trail-toggle';
 import { boatTurn, chartMarks, type ChartSource } from './chart';
 import lines from './chart.lines';
 import './world-map.css';
@@ -74,6 +75,9 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
   const how = document.createElement('p');
   how.className = 'lc-world-map-how';
   how.textContent = lines.line(o.touch ? 'chart.how-touch' : 'chart.how');
+  const trail = trailButton(() => draw());
+  disc.append(trail);
+  trail.addEventListener('pointerup', (e) => e.stopPropagation());
   el.append(disc, shut, how);
   parent.appendChild(el);
   const mg = map.getContext('bitmaprenderer'), g = marks.getContext('2d');
@@ -141,7 +145,8 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, S, S);
     const her = src.her(), [hx, hy] = at(her.x, her.z);
-    const hunt = src.hunt?.() ?? null;
+    const race = src.hunt?.() ?? null, some = !!race && !race.gate && !!(race.route || race.x || race.lead), hunt = some && !trailOn() ? null : race;
+    if (trail.hidden === some) trail.hidden = !some;
     if (hunt?.route) inkRoute(g, hunt.route.pts, hunt.route.at, (x, z, out) => ([out[0], out[1]] = at(x, z)), 2.4, ROUTE.pitch * k);
     // The map's own marks, those close together as one (as the town's map has them), then the lights it has none for.
     const names: { id: string; name: string; box: Box; rank: number }[] = [];
@@ -275,7 +280,9 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       el.hidden = false;
       size();
       font ||= `600 ${PX.name}px ${getComputedStyle(document.documentElement).getPropertyValue('--lc-font').trim() || 'ui-rounded, system-ui, sans-serif'}`;
-      look = keptLook({ x: her.x, z: her.z, span: look?.span ?? WORLD.first });
+      // (On a hunt it opens wide enough for the X.)
+      const goal = trailOn() ? src.hunt?.()?.x : null, wide = goal ? Math.max(Math.abs(goal.x - her.x), Math.abs(goal.z - her.z)) * 2 + 60 : 0;
+      look = keptLook({ x: her.x, z: her.z, span: Math.max(look?.span ?? WORLD.first, wide) });
       slide();
       [paintIn, drawIn] = [0, 0];
       o.opened(true);

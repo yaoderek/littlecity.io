@@ -53,6 +53,8 @@ import duel from '../fighting/duel/duel.rules';
 import { diveOf } from '../ships/boats/motion';
 import { Dress, levelsOn, type DressHull } from '../ships/dress';
 import { canvasOn } from '@/life/lights/sea/treasure/worn';
+import { HAUL } from '@/life/lights/sea/treasure/haul';
+import { huntNow } from '@/life/lights/sea/treasure/hunt';
 import type { Levels } from '@/empire/lights/sea/upgrades';
 import { seaOf, type SeaShow } from './show';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
@@ -749,9 +751,10 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
     st.sail!.setMatrix(HIDDEN);
     st.sail = cloth;
   }
-  // (Slice 05b) A sails moment lets her sail fall where she lies, to show it larger.
+  // (Slice 05b) A sails moment lets her sail fall where she lies, to show it larger. (Sea 45: and a treasure come aboard, it may be her canvas.)
   // (Sea 37: sailing in to moor, it comes down at once.)
-  const want = struck || v.sailingIn ? 0 : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)), dressed.dress.sailOut());
+  const dug = huntNow()?.dig;
+  const want = struck || v.sailingIn ? 0 : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)), dressed.dress.sailOut(), dug && !dug.whale && dug.t > HAUL.there - 0.2 ? 1 : 0);
   st.set += (want - st.set) * Math.min(1, dt * (struck ? 4.5 : 2.2));
   // (Slice 05) Her upgrades: iron bands and guns on her hull, her canvas larger.
   dressed.dress.pose(st.m);

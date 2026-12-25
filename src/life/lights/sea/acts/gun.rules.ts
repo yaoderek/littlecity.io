@@ -45,6 +45,7 @@ import { rand } from '@/core/rand';
 import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, tornOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
 import type { BoatKind } from '@/empire/lights/sea/boats';
+import { itemOf } from '@/empire/lights/sea/items';
 import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { meantForFoe, shotLanded } from '@/empire/lights/neighbours/memory';
@@ -145,7 +146,11 @@ export interface ShotFx {
   share: number;
   chain: boolean;
   fire: boolean;
+  /** (Sea 45) The golden cannon's tenth. */
+  golden?: boolean;
 }
+/** (Sea 45) The golden cannon: every tenth shot of hers hits so many times as hard. */
+export const GOLDEN = { every: 10, share: 3 } as const;
 
 /** Where her hand points (order 10a): the point held in reach, the circle's radius, the weapon, its seconds to load. */
 export interface GunAim {
@@ -299,8 +304,10 @@ export default defineRules<GunBag, Gun>({
     const moreOf = (craft: GunHer['craft']): number => reachMore(s.content.shop, craftUpKey(craft)) + (powerOf(s, 'range') ?? 0) + furtherOf(craft.kind);
     const fxOf = (craft: GunHer['craft']): ShotFx | null => {
       const key = craftUpKey(craft);
-      const share = hitShare(s.content.shop, key) * (powerOf(s, 'shot') ?? 1), shot = shotFxOf(s.content.shop, key);
-      return share === 1 && !shot.chain && !shot.fire ? null : { share, ...shot };
+      // (Sea 45) The golden cannon: every tenth shot of hers.
+      const golden = itemOf(s.content, craft) === 'goldgun' && (bag.shots + 1) % GOLDEN.every === 0;
+      const share = hitShare(s.content.shop, key) * (powerOf(s, 'shot') ?? 1) * (golden ? GOLDEN.share : 1), shot = shotFxOf(s.content.shop, key);
+      return share === 1 && !shot.chain && !shot.fire ? null : { share, ...shot, ...(golden ? { golden } : {}) };
     };
 
     /** The long gun's balls a side on a craft (0: none). */

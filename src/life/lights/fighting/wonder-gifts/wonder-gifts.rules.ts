@@ -13,7 +13,7 @@
 // The bag (`state.content['wonder-gifts']`): the wonders that have given, the ship each item is on, and the ship the fist is on or
 // whether it went down.
 import { atHelmOf, goneOf } from '@/empire/lights/fighting/foes';
-import { isItem, itemOn, ITEM_IDS, ITEM_KINDS, ITEMS, ITEMS_BAG, type ItemId } from '@/empire/lights/sea/items';
+import { FIRST, hasItem, isItem, itemFits, itemOn, ITEM_IDS, ITEM_KINDS, ITEMS, ITEMS_BAG, type ItemDef, type ItemId } from '@/empire/lights/sea/items';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import type { DrawnItem } from '@/parts/actors/ships/items';
@@ -71,7 +71,7 @@ export interface WonderGifts {
   /** The item is hers. */
   has(item: ItemId): boolean;
   /** The item on a ship of hers, or null. */
-  worn(ship: number): ItemId | null;
+  worn(ship: number | 'first'): ItemId | null;
   /** What a ship of hers is changed by, as her drawing knows it: her item, or the fist. */
   dressed(ship: number): DrawnItem | null;
   /** The ship it is on (null: in her store). */
@@ -98,6 +98,8 @@ export interface WonderGifts {
   fistWhy(ship: number): FistWhy | null;
   putFist(ship: number | null): boolean;
   castFist(ship: number): boolean;
+  /** (Sea 45) A treasure's item is held up for her to see: the card comes with it. */
+  found(item: ItemId): void;
   /** (A prepared scene) A wonder's gift is hers already. */
   give(wonder: string): void;
 }
@@ -168,9 +170,10 @@ export default defineRules<GiftsBag, WonderGifts>({
       const h = atHelmOf(ctx)?.craft?.ship;
       return typeof h === 'number' && bears(h) ? h : null;
     };
-    const carries = (id: number): boolean => {
+    const carries = (id: number, item: ItemId): boolean => {
+      if (id === FIRST) return itemFits(item, 'first') && s.boatRepaired && !goneOf(ctx, { kind: 'first', ship: null });
       const q = shipBy(id);
-      return !!q && q.state !== 'building' && ITEM_KINDS.includes(q.kind) && !goneOf(ctx, { kind: q.kind, ship: q.id });
+      return !!q && q.state !== 'building' && itemFits(item, q.kind) && !goneOf(ctx, { kind: q.kind, ship: q.id });
     };
     /** Her thinner hull is never holed through by the fitting alone: one hit is left her. */
     const keepAfloat = (id: number): void => {
@@ -205,15 +208,19 @@ export default defineRules<GiftsBag, WonderGifts>({
       get adrift() {
         return adrift;
       },
-      has: (item) => bag.given.includes(ITEMS[item].wonder),
+      has: (item) => hasItem(s.content, item),
       worn: (ship) => itemOn(s.content, ship),
-      dressed: (ship) => itemOn(s.content, ship) ?? (bag.fist.on === ship ? 'bronze-fist' : null),
+      dressed(ship) {
+        const id = itemOn(s.content, ship);
+        // (A treasure's changes no ship's hull: it is hung on her, ../../sea/treasure/worn.ts.)
+        return id === null ? (bag.fist.on === ship ? 'bronze-fist' : null) : (ITEMS[id] as ItemDef).map ? null : (id as DrawnItem);
+      },
       on: (item) => bag.on[item] ?? null,
       itemWhy(item, ship, now = false) {
         if (!api.has(item)) return 'none';
-        if (ship !== null && !carries(ship)) return 'ship';
+        if (ship !== null && !carries(ship, item)) return 'ship';
         const f = fleet(), was = api.on(item);
-        return now || !f || [ship, was].every((id) => id === null || f.docked(id)) ? null : 'dock';
+        return now || !f || [ship, was].every((id) => id === null || f.docked(id === FIRST ? 'first' : id)) ? null : 'dock';
       },
       fit(item, ship, now = false) {
         if (api.itemWhy(item, ship, now) !== null) return false;
@@ -222,7 +229,7 @@ export default defineRules<GiftsBag, WonderGifts>({
           if (bag.fist.on === ship) bag.fist.on = null;
         }
         bag.on[item] = ship;
-        if (ship !== null) keepAfloat(ship);
+        if (ship !== null && ship !== FIRST) keepAfloat(ship);
         ctx.emit('changed', null);
         return true;
       },
@@ -267,11 +274,27 @@ export default defineRules<GiftsBag, WonderGifts>({
         ctx.emit('changed', null);
         return true;
       },
+      found(item) {
+        bag.on[item] ??= null;
+        last = { wonder: '', gift: item, at: s.played, on: null };
+        ctx.emit('changed', null);
+      },
       give(wonder) {
         if (!bag.given.includes(wonder) && WONDER_GIFTS.some((g) => g.wonder === wonder)) bag.given.push(wonder);
         ctx.emit('changed', null);
       },
     };
+    // (Sea 45) A save from when a treasure was only worn by whichever ship she steered: the last one found goes on her biggest ship with
+    // nothing on it, the rest are in the store.
+    const olds = ITEM_IDS.filter((id) => (ITEMS[id] as ItemDef).map && bag.on[id] === undefined && api.has(id));
+    if (olds.length) {
+      for (const id of olds) bag.on[id] = null;
+      const ships = [...s.ships].filter((q) => q.state !== 'building').sort((a, b) => ITEM_KINDS.indexOf(b.kind) - ITEM_KINDS.indexOf(a.kind)).map((q) => q.id);
+      const bare = [...ships, FIRST].find((id) => itemOn(s.content, id) === null && bag.fist.on !== id && carries(id, olds[0]!));
+      const dug = (s.content.treasure as { dug?: unknown[] } | undefined)?.dug ?? [];
+      const best = olds.sort((a, b) => dug.indexOf(b) - dug.indexOf(a))[0]!;
+      if (bare !== undefined && !olds.some((id) => typeof bag.on[id] === 'number')) bag.on[best] = bare;
+    }
     return {
       api,
       tick(dt) {
@@ -282,7 +305,7 @@ export default defineRules<GiftsBag, WonderGifts>({
           bag.fist = { on: null, lost: true };
           changed = true;
         }
-        for (const id of ITEM_IDS) if (typeof bag.on[id] === 'number' && !shipBy(bag.on[id]!)) {
+        for (const id of ITEM_IDS) if (typeof bag.on[id] === 'number' && bag.on[id] !== FIRST && !shipBy(bag.on[id]!)) {
           bag.on[id] = null;
           changed = true;
         }

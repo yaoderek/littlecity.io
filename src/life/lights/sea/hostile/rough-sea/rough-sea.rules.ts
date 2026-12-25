@@ -27,6 +27,7 @@ import { rand } from '@/core/rand';
 import { atHelmOf, goneOf, shipsSeen, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
+import { itemOf } from '@/empire/lights/sea/items';
 import { hurtShip } from '../../../fighting/duel/duel.rules';
 
 export const ROUGH = {
@@ -337,7 +338,8 @@ export default defineRules<Bag, RoughSea>({
           const sh = shipsSeen(ctx).find((x) => x.key === k.key);
           if (sh && !goneOf(ctx, sh.craft)) {
             [k.x, k.z] = [sh.x, sh.z];
-            hurtShip(ctx, sh.craft, STORM.hits);
+            // (Sea 45: a star kite takes it, and she none.)
+            if (itemOf(ctx.s.content, sh.craft) !== 'kite') hurtShip(ctx, sh.craft, STORM.hits);
             bag.struck++;
             changed = true;
           }

@@ -5,7 +5,7 @@ import { atX, huntUpTo } from './scenes';
 export default defineScene({
   id: 'treasure-x',
   name: 'At the X',
-  sees: 'Her boat at a red X on the shore of the Stilt Shallows. E: the chest comes up and what is in it goes up on her masts; then a piece of the great map.',
+  sees: 'Her boat at a red X on the shore of the Stilt Shallows. E: she stops, the view swings round, her crew heave on their ropes, the chest bursts open. Its thing is held up with its name and what it does; “Fit it” puts it on her. Then a piece of the great map.',
   from: 'voyage',
   make(kit) {
     const u = huntUpTo(kit, 'stripes', true);

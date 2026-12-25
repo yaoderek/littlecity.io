@@ -21,6 +21,8 @@ import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { wakeRing } from '@/life/boats/afloat';
 import { phoneSized } from '@/life/quality';
 import { empireOf } from '@/life/lights/empire';
+import { dropOpen } from '@/life/lights/fighting/wonder-gifts/drop-card';
+import giftRules from '@/life/lights/fighting/wonder-gifts/wonder-gifts.rules';
 import duelRules from '@/life/lights/fighting/duel/duel.rules';
 import wreckageRules from '@/life/lights/fighting/wreckage/wreckage.rules';
 import { groundY } from '@/life/lights/paths';
@@ -38,17 +40,20 @@ import { TOWERS } from '@/world/big/towers';
 import { MapCard, seedOf, useTreasureKeys, type CardAsk } from './card';
 import { glintMesh, Haul } from './haul';
 import { endHunt, huntOf, type Hunt } from './hunt';
-import { GREAT, KEEPSAKES, mapOf, QUARTERS, type How, type Keepsake, type MapDef, type P } from './maps';
+import { GREAT, mapOf, QUARTERS, type How, type MapDef, type P } from './maps';
 import { bigBottleMesh, chestShutMesh, giftMesh, scrollMesh, shineMesh } from './meshes';
 import { OldWhale } from './old-whale';
 import { Pool } from './pool';
 import { clearOf, follow, plot, ROUTE } from './route';
 import { HIDDEN, Trail } from './trail';
+import itemRules from './items.rules';
 import treasure, { TREASURE, type Treasure } from './treasure.rules';
 
 /** Columns off at which a map adrift is drawn; seconds the parchment stays open by itself; seconds a map takes to come aboard. */
-const NEAR = 110, LOOK = 7.5, ABOARD = 1.05;
+const NEAR = 110, LOOK = 3.6, ABOARD = 1.05;
 const DECK = SEA_Y + 1.1;
+/** (Sea 45) How much further she sees by night with the jar of fireflies up. */
+const SEES = 2;
 
 type Later = { what: 'found' } | { what: 'quarter' };
 
@@ -94,30 +99,31 @@ const M: Mat4 = new Array<number>(16).fill(0);
 /** Where the next map lies, in words. */
 export function leadLine(m: MapDef): string {
   const l = m.lies!;
-  return l.place === 'home' ? treasureLines.line('treasure.lead-home') : treasureLines.line(`treasure.lead-${l.how}`, { place: cap(say(l.place)) });
+  return l.at === 'town' ? treasureLines.line('treasure.lead-home') : treasureLines.line(`treasure.lead-${l.how}`, { place: cap(say(l.place)) });
 }
 
-function pictureOf(st: State, api: Treasure): CardAsk {
-  const worn = KEEPSAKES.filter((k) => api.has(k)).map((k) => ({ k, on: api.worn().includes(k) }));
+function pictureOf(st: State, api: Treasure): CardAsk | null {
   const m = api.up, r = st.hunt.route, x = st.hunt.x;
   if (m && r && x)
     return {
       title: treasureLines.line(m === GREAT ? 'treasure.great-title' : 'treasure.title'),
-      picture: { pts: r.pts.slice(r.at), x, by: api.spot(m.id)?.by.slice(api.leg) ?? [], hint: m.hint, watched: TOWERS, ground: api.ground, seed: seedOf(m.id) },
+      picture: { pts: r.pts.slice(r.at), x, by: api.spot(m.id)?.by.slice(api.leg).filter((p) => sight(m, p)) ?? [], hint: m.hint, watched: TOWERS, ground: api.ground, seed: seedOf(m.id) },
       quarters: m === GREAT ? QUARTERS : null,
-      worn,
     };
   const q = api.quarters;
-  if (q > 0 && !api.dug.includes(GREAT.id)) return { ...piecesOf(api), worn };
-  return { title: treasureLines.line('treasure.worn'), picture: null, worn };
+  if (q > 0 && !api.dug.includes(GREAT.id)) return piecesOf(api);
+  return null;
 }
 
+/** A point of the route is by something worth ringing, not only a bend round a foe (./lay.ts). */
+const sight = (m: MapDef, p: P): boolean => m.by.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < (q.off ?? 6) + 24);
+
 /** The pieces of the great map she has, laid together. */
-function piecesOf(api: Treasure): Omit<CardAsk, 'worn'> {
+function piecesOf(api: Treasure): CardAsk {
   const x = GREAT.x as P;
   return {
     title: treasureLines.line('treasure.quarter', { n: api.quarters, of: QUARTERS }),
-    picture: { pts: [{ x: x.x - 90, z: x.z - 62 }, { x: x.x + 90, z: x.z + 62 }], x, by: [], hint: GREAT.hint, watched: [], ground: api.ground, seed: seedOf(GREAT.id) },
+    picture: { pts: [{ x: x.x - 250, z: x.z - 170 }, { x: x.x + 250, z: x.z + 170 }], x, by: [], hint: GREAT.hint, watched: [], ground: api.ground, seed: seedOf(GREAT.id) },
     quarters: api.quarters,
   };
 }
@@ -225,6 +231,9 @@ function startHaul(st: State, m: MapDef, api: Treasure): void {
   if (thing !== 'moonpool') st.hunt.held = thing;
   const at = { x: s.x, z: s.z, y: s.land ? groundY(st.shape, s.x, s.z) : SEA_Y, land: s.land };
   st.haul?.release();
+  st.hunt.dig = { ...at, t: 0 };
+  api.haul(true);
+  const item = thing === 'moonpool' ? null : thing, gifts = contentOf(empireOf(st.stage)!, giftRules);
   st.haul = new Haul(st.stage, st.fx, m, at, {
     her: () => ({ x: st.her.x, z: st.her.z, y: DECK + 0.8 }),
     eye() {
@@ -233,7 +242,10 @@ function startHaul(st: State, m: MapDef, api: Treasure): void {
       // (A pose at yaw 0 faces +Z; an eye at yaw 0 stands there and looks back along it.)
       return ((e?.yaw ?? 45) * Math.PI) / 180;
     },
-    named: () => void passLine(st.stage, { key: 'treasure-got', text: treasureLines.line('treasure.got', { thing: treasureLines.line(`treasure.${thing}`) }), life: 4 }),
+    // (Sea 45) An item's name is on its card, with the ship it goes on; the pool's is said.
+    named: () => (item ? gifts?.found(item) : void passLine(st.stage, { key: 'treasure-got', text: treasureLines.line('treasure.got', { thing: treasureLines.line(`treasure.${thing}`) }), life: 4 })),
+    open: () => void api.spill(),
+    asking: () => item !== null && dropOpen(),
     landed: () => {
       st.hunt.held = null;
       if (thing === 'moonpool') openPool(st, api, true);
@@ -280,8 +292,8 @@ export default defineSystem<State>({
     };
     st.card = new MapCard(
       {
-        wear: (k: Keepsake, on: boolean) => st.api?.wear(k, on),
-        ask: () => (st.api && (st.api.up || st.api.dug.length) ? pictureOf(st, st.api) : null),
+        hunting: () => !!st.api?.up && !!st.hunt.x,
+        ask: () => (st.api ? pictureOf(st, st.api) : null),
         frame: () => (globalThis as { __lc?: { jobs?: { frame?: { escapeFirst: (() => boolean) | null } } } }).__lc?.jobs?.frame,
         sound: (open) => soundAt(st.stage, 'sail', null, { gain: 0.5, rate: open ? 1.7 : 2.1 }),
       },
@@ -309,15 +321,19 @@ export default defineSystem<State>({
     st.helm = helm;
     st.her.x = v.boat.x;
     st.her.z = v.boat.z;
+    // The fireflies: she sees far round her in the dark.
+    st.hunt.sees = helm && signals.time.light < 0.5 && contentOf(empire, itemRules)?.wears(v.craft, 'fireflies') ? SEES : 1;
     if (st.dug < 0) {
       st.dug = api.dug.length;
       // (What was hers already is not hauled up again; its lead was said before.)
       if (api.dug.includes('moonpool')) openPool(st, api, false);
+      // (Left while a chest was coming up: its gold is hers all the same.)
+      if (api.purse) api.spill();
       const w = contentOf(empire, wreckageRules);
       st.seenWreck = w ? Math.max(0, ...w.taken.map((t) => t.at)) : 0;
     }
     // One thing laid a frame, and only when something is not.
-    api.lay((a, b) => v.way(a, b), v.berth);
+    api.lay((a, b) => v.way(a, b), v.berth, v.boat);
     const lead = api.lead;
     st.hunt.lead = lead ? { x: lead.x, z: lead.z } : null;
     if (helm && !st.haul) {
@@ -341,23 +357,27 @@ export default defineSystem<State>({
     st.trail.mark(up ?? null, up?.land ? groundY(st.shape, up.x, up.z) + 0.03 : SEA_Y + 0.016, flat ? 0 : st.cross, st.her, up ? Math.atan2(up.x - up.lie.x, up.z - up.lie.z) : 0);
     drawAdrift(st, api, busy ? null : st.hunt.lead, dt, s);
     drawAboard(st, dt);
-    if (st.haul && !st.haul.step(dt, s)) {
+    if (st.haul && st.hunt.dig) st.hunt.dig.t = st.haul.t;
+    if (st.haul && !st.haul.step(dt, s, signals.time.light)) {
       const quarter = st.haul.def.quarter;
       st.haul.release();
       st.haul = null;
+      st.hunt.dig = null;
+      api.haul(false);
       if (quarter) st.later = { what: 'quarter' };
     }
     st.pool?.step(dt, s, st.her);
     whaleStep(st, api, dt, s, v, signals.wind(v.boat.x, v.boat.z), !!sea.fighting);
     // The parchment, once nothing else is asked of her eyes.
     if (st.later && helm && !busy && !sea.fighting && (st.later.what === 'quarter' || st.hunt.route)) {
-      const ask = st.later.what === 'found' || api.up === GREAT ? pictureOf(st, api) : { ...piecesOf(api), worn: [] };
+      const ask = st.later.what === 'found' || api.up === GREAT ? pictureOf(st, api) : piecesOf(api);
       st.later = null;
-      st.card.show({ ...ask, worn: [], life: LOOK });
+      if (ask) st.card.show({ ...ask, life: LOOK });
     }
     if (helm && !busy && !st.later && !st.card.open && !sea.fighting) sayLead(st, api);
-    st.card.tagShown(helm && !sea.fighting && !!(api.up || api.dug.length));
+    st.card.tagShown(helm && !busy && !!(api.up || (api.quarters > 0 && !api.dug.includes(GREAT.id))));
     st.card.step(dt, helm);
+    if (up) st.card.corner.step(st.her, v.boat.heading, st.hunt.route, x, api.up && up.by[api.leg] && sight(api.up, up.by[api.leg]!) ? up.by[api.leg]! : null, api.ground);
     st.fx.step(dt);
   },
   dispose(st) {
@@ -402,12 +422,17 @@ function whaleStep(st: State, api: Treasure, dt: number, s: number, v: { boat: {
     // (Rings where it will come up, wider each time.)
     if (was === 0) {
       st.whale ??= new OldWhale(st.stage, st.fx);
-      st.whale.call(st.waters, b);
+      const up = st.whale.call(st.waters, b) ? st.whale : null;
+      if (up) st.hunt.dig = { x: up.x, y: SEA_Y, z: up.z, land: false, t: 0, whale: true };
+    }
+    if (st.hunt.dig?.whale) {
+      st.hunt.dig.t = st.bell;
+      if (st.bell > 8.6) st.hunt.dig = null;
     }
     for (const [at, r] of [[1.4, 1.2], [2, 1.8], [2.6, 2.4]] as const)
       if (was < at && st.bell >= at && st.whale) wakeRing(st.stage, st.whale.x, st.whale.z, r, 3, 2.2);
     if (st.bell < 3.2) return;
-    if (was < 7.5 && st.bell >= 7.5) passLine(st.stage, { key: 'treasure-got', text: treasureLines.line('treasure.got', { thing: treasureLines.line('treasure.whale') }), life: 5 });
+    if (was < 10 && st.bell >= 10) passLine(st.stage, { key: 'treasure-got', text: treasureLines.line('treasure.got', { thing: treasureLines.line('treasure.whale') }), life: 5 });
     if (st.bell > 12) st.bell = null;
   }
   st.whale ??= new OldWhale(st.stage, st.fx);

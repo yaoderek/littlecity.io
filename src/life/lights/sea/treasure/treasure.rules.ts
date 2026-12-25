@@ -6,28 +6,40 @@
 //   in hand        a map found is taken up at once; its X and the points its route goes by are laid once and kept, so it
 //                  never moves. `leg` counts the points she has passed
 //   the X          at it, the thing is hers for good (`dug`). The four quarters found, the great map is in her hand by itself
-//   worn           a thing found is worn at once by the ship she steers; put away and brought out again at will (`off`);
-//                  her canvas is one cloth or the other. Looks only: nothing she sails or fights by reads any of it
+//   (Sea 45) its thing is an item of a ship's one slot from then on (src/empire/lights/sea/items/treasures.ts, ./items.rules.ts), and
+//                  gold lies with it, half a trip of the ships she sails with: `spill` pays it as the chest bursts open
 //
 // Its bag (`state.content.treasure`): `found` and `dug` (maps, in order), `up` the one in hand, `leg`, `spots` where each
-// found map's X and points lie, `lead` where the next lies, `off` the things put away. A save from before it has an empty
-// one, and begins with the first map, off her own harbour.
+// found map's X and points lie, `lead` where the next lies, `purse` gold not paid out yet. A save from before it has an empty
+// one, and begins with the first map, off the first town she met.
 
+import { placeSloop } from '../../fighting/foes/sloop/sloop.rules';
+import { atHelmOf, craftKey, enemy, foesOf, hideShips } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import { key } from '@/core/grid';
 import { townMet, wreckedAt } from '../rescue/early';
+import { at as rowAt, PAY, stageWith } from '@/empire/lights/sea/pay';
 import { givePowerOf } from '../../fighting/powers/powers';
-import { layLead, laySpot, type LayWorld } from './lay';
-import { GREAT, isCloth, KEEPSAKES, mapOf, MAPS, QUARTERS, type Cloth, type Keepsake, type MapDef, type P } from './maps';
+import { LAY, layLead, laySpot, type LayWorld } from './lay';
+import { GREAT, mapOf, MAPS, QUARTERS, type MapDef, type P } from './maps';
 
 export const TREASURE = {
   /** Columns from her at which a map adrift is hers. */
   take: 3.2,
   /** Columns from the water by the X at which she can haul it up. */
   dig: 5,
+  /** So many more with a ship from the yard: she cannot come in as close, and her ropes are longer. */
+  long: 4,
   /** Columns from a point the route goes by at which it is behind her. */
   pass: 12,
 } as const;
+
+/** Their rock: the first map keeps off it, their sloop laid yet or not. */
+const WRECKERS = 'beacon-4';
+/** Columns past a foe's reach that the first trail keeps off it. */
+const ROOM = 13;
+/** (Sea 45) The sloops at an X: columns off where she would lie, how far they hunt, and how near she comes before they wake. */
+const GUARD = { off: 9, water: 46, wakes: 24 } as const;
 
 /** A map laid on the world: its X (`land`: on a shore), the water she lies in there, and the points its route goes by. */
 export interface Spot {
@@ -45,7 +57,7 @@ export interface TreasureBag {
   leg: number;
   spots: Record<string, Spot>;
   lead: { id: string; x: number; z: number } | null;
-  off: Keepsake[];
+  purse: { gold: number; x: number; z: number } | null;
 }
 
 export interface Treasure {
@@ -62,11 +74,13 @@ export interface Treasure {
   spot(id: string): Spot | null;
   /** The land's height at a column, 0 at sea: what a map's piece of the world is drawn from. */
   ground(x: number, z: number): number;
-  /** Lays one thing that is not laid yet, by the ways her smallest ship can sail from `home` (./lay.ts): the next map, or the X of the one in hand. True: it did. */
-  lay(way: LayWorld['way'], home: P): boolean;
+  /** Lays one thing that is not laid yet, by the ways her smallest ship can sail from `home` (./lay.ts): the next map, or the X of the one in hand, its trail from where she is (`her`). True: it did. */
+  lay(way: LayWorld['way'], home: P, her?: P): boolean;
   /** Laid there by hand (a prepared scene, a test). */
   layLead(at: P): void;
   laySpot(id: string, s: Spot): void;
+  /** (A prepared scene) The sloops that wait by a laid X. */
+  guard(id: string): void;
   /** She is at (x, z): the map lying in reach is taken up (which), or null. */
   sail(x: number, z: number): string | null;
   /** A captain is beaten: his chest holds the next map if it is a captain's (which), or null. */
@@ -77,12 +91,12 @@ export interface Treasure {
   canDig(x: number, z: number): boolean;
   /** Hauled up: the thing is hers. Which map, or null: none in reach. */
   dig(x: number, z: number): MapDef | null;
-  /** The things she has, and those worn now. */
   has(k: MapDef['thing']): boolean;
-  worn(): readonly Keepsake[];
-  cloth(): Cloth | null;
-  /** Puts a thing away or brings it out. */
-  wear(k: Keepsake, on: boolean): void;
+  /** The gold in the last chest not paid out yet, and its paying out: how much, or 0. */
+  readonly purse: number;
+  spill(): number;
+  /** A chest is being hauled up, or no more: no foe sees her while it is. */
+  haul(on: boolean): void;
 }
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -113,8 +127,9 @@ export function readTreasure(saved: unknown): TreasureBag {
   const up = typeof o.up === 'string' && found.includes(o.up) && !dug.includes(o.up) ? o.up : (found.find((id) => !dug.includes(id)) ?? null);
   const l = point(o.lead), lid = rec(o.lead).id;
   const lead = l && typeof lid === 'string' && mapOf(lid) && !found.includes(lid) ? { id: lid, ...l } : null;
-  const off = Array.isArray(o.off) ? KEEPSAKES.filter((k) => (o.off as unknown[]).includes(k)) : [];
-  return { found, dug, up, leg: num(o.leg) ? Math.max(0, Math.floor(o.leg)) : 0, spots, lead, off };
+  const pu = rec(o.purse), pa = point(o.purse);
+  const purse = pa && num(pu.gold) && pu.gold > 0 ? { gold: Math.floor(pu.gold), ...pa } : null;
+  return { found, dug, up, leg: num(o.leg) ? Math.max(0, Math.floor(o.leg)) : 0, spots, lead, purse };
 }
 
 export default defineRules<TreasureBag, Treasure>({
@@ -122,6 +137,18 @@ export default defineRules<TreasureBag, Treasure>({
   read: readTreasure,
   install({ ctx, bag, seed }) {
     const quarters = (): number => bag.dug.filter((id) => mapOf(id)?.quarter).length;
+    const guard = (m: MapDef, s: Spot): void => {
+      const wet = (x: number, z: number): boolean => {
+        for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (!ctx.isWater?.(Math.floor(x) + a, Math.floor(z) + b)) return false;
+        return true;
+      };
+      let left = m.guards ?? 0;
+      // (On open water round where she would lie, the second well round from the first.)
+      for (let k = 0; k < 48 && left > 0; k++) {
+        const a = k * 2.399963, r = GUARD.off + (k >> 3), x = s.lie.x + Math.cos(a) * r, z = s.lie.z + Math.sin(a) * r;
+        if (wet(x, z)) placeSloop(ctx, `treasure-${m.id}-${--left}`, { x, z }, GUARD.water, GUARD.wakes);
+      }
+    };
     const take = (id: string): string => {
       bag.found.push(id);
       bag.up = id;
@@ -135,7 +162,15 @@ export default defineRules<TreasureBag, Treasure>({
     const has = (k: MapDef['thing']): boolean => bag.dug.some((id) => mapOf(id)?.thing === k);
     // (Every quarter in hand and the great map not: a save whose table grew. It is hers.)
     if (!bag.up && quarters() >= QUARTERS && !bag.found.includes(GREAT.id)) [bag.up, bag.leg] = [bag.found[bag.found.push(GREAT.id) - 1]!, 0];
-    let wornKey = '', wornNow: Keepsake[] = [];
+    let relaid = false, hauling = false;
+    // (The film of it holds her still: nothing fires on her meanwhile.)
+    hideShips(ctx, 'treasure', (k) => hauling && k === craftKeyAt());
+    const craftKeyAt = (): string | null => {
+      const c = atHelmOf(ctx)?.craft;
+      return c ? craftKey(c) : null;
+    };
+    /** (Sea 46) An older save's first map, adrift in her home waters: laid afresh off a town, once. */
+    const nearHome = (home: P): boolean => !relaid && bag.lead?.id === MAPS[0]!.id && Math.hypot(bag.lead.x - home.x, bag.lead.z - home.z) < LAY.clear;
     const api: Treasure = {
       get found() {
         return bag.found;
@@ -160,19 +195,27 @@ export default defineRules<TreasureBag, Treasure>({
       },
       spot: (id) => bag.spots[id] ?? null,
       ground: (x, z) => (!ctx.isWater || ctx.isWater(x, z) ? 0 : (ctx.ground?.(x, z) ?? 0)),
-      lay(way, home) {
+      lay(way, home, her = home) {
         const n = next(), up = mapOf(bag.up);
-        if (!ctx.isWater || !ctx.ground || (n ? bag.lead?.id === n.id : !up || !!bag.spots[up.id])) return false;
+        if (!ctx.isWater || !ctx.ground || (n ? bag.lead?.id === n.id && !nearHome(home) : !up || !!bag.spots[up.id])) return false;
         const { isWater: water, ground } = ctx;
-        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home };
+        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home, town: ctx.townList.find((q) => ctx.s.towns[q.id]?.met) ?? null, foes: (n ?? up)?.lies?.at === 'town' ? [...foesOf(ctx).filter((f) => enemy(f) && f.armed).map((f) => ({ x: f.x, z: f.z, keep: f.armed!.reach + ROOM })), ...ctx.lighthouseList().filter((l) => l.id === WRECKERS && !ctx.lighthouseLit(l.id)).map((l) => ({ x: l.x, z: l.z, keep: ROOM * 2 }))] : [] };
         if (n) {
+          relaid = true;
           const at = layLead(w, n);
           if (at) bag.lead = { id: n.id, x: at.x, z: at.z };
           return !!at;
         }
-        const s = laySpot(w, up!, home);
-        if (s) bag.spots[up!.id] = s;
+        const s = laySpot(w, up!, her);
+        if (s) {
+          bag.spots[up!.id] = s;
+          guard(up!, s);
+        }
         return !!s;
+      },
+      guard(id) {
+        const m = mapOf(id), s = bag.spots[id];
+        if (m && s) guard(m, s);
       },
       layLead(at) {
         const n = next();
@@ -195,7 +238,7 @@ export default defineRules<TreasureBag, Treasure>({
       },
       canDig(x, z) {
         const s = bag.up ? bag.spots[bag.up] : undefined;
-        return !!s && Math.min(Math.hypot(s.lie.x - x, s.lie.z - z), Math.hypot(s.x - x, s.z - z)) <= TREASURE.dig;
+        return !!s && Math.min(Math.hypot(s.lie.x - x, s.lie.z - z), Math.hypot(s.x - x, s.z - z)) <= TREASURE.dig + ((atHelmOf(ctx)?.craft?.kind ?? 'first') === 'first' ? 0 : TREASURE.long);
       },
       dig(x, z) {
         const m = mapOf(bag.up);
@@ -204,8 +247,7 @@ export default defineRules<TreasureBag, Treasure>({
         givePowerOf(ctx, 'bomb'); // (Fighting 37) and a bomb lay with it
         bag.up = null;
         bag.leg = 0;
-        // A cloth just won is the one she sets.
-        if (isCloth(m.thing)) api.wear(m.thing, true);
+        if (m !== GREAT) bag.purse = { gold: rowAt(PAY.places.treasure.gold, stageWith(ctx.s.ships)) + (bag.purse?.gold ?? 0), x, z };
         if (m.id !== GREAT.id && quarters() >= QUARTERS && !bag.found.includes(GREAT.id)) {
           bag.found.push(GREAT.id);
           bag.up = GREAT.id;
@@ -214,19 +256,18 @@ export default defineRules<TreasureBag, Treasure>({
         return m;
       },
       has,
-      worn() {
-        // (Asked every frame by her dress: the same list while nothing changed.)
-        const key = `${bag.dug.length}/${bag.off.join()}`;
-        if (key !== wornKey) [wornKey, wornNow] = [key, KEEPSAKES.filter((k) => has(k) && !bag.off.includes(k))];
-        return wornNow;
+      haul(on) {
+        hauling = on;
       },
-      cloth: () => api.worn().find(isCloth) ?? null,
-      wear(k, on) {
-        if (!has(k)) return;
-        bag.off = bag.off.filter((o) => o !== k);
-        if (!on) bag.off.push(k);
-        else if (isCloth(k)) for (const o of KEEPSAKES) if (isCloth(o) && o !== k && !bag.off.includes(o)) bag.off.push(o);
-        ctx.emit('changed', null);
+      get purse() {
+        return bag.purse?.gold ?? 0;
+      },
+      spill() {
+        const p = bag.purse;
+        if (!p) return 0;
+        bag.purse = null;
+        ctx.payGold(p.gold, key(Math.max(0, Math.floor(p.x)), 0, Math.max(0, Math.floor(p.z))), 'salvage');
+        return p.gold;
       },
     };
     return { api };
