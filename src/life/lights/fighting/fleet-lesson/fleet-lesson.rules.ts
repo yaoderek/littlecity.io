@@ -297,6 +297,9 @@ export default defineRules<LessonBag, FleetLesson>({
       const there = (): true => {
         mendShip(ctx, craftOf(v), 99);
         [bag.limp, limpAt, sent] = [null, null, null];
+        // (The fight still on: whole again she comes back to it, so a poor shot is never left alone with the longship.)
+        const her = phase === 'fight' ? ships().find((x) => x.helm) : undefined;
+        if (her) f.send(v.ship, her.ship);
         change();
         return true;
       };
