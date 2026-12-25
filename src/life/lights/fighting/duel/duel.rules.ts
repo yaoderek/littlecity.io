@@ -79,7 +79,7 @@ export const DUEL = {
   /** Her hard turn: more than this many degrees in a second. */
   hard: 20,
   /** Seconds a ball is in the air, and how near her it must land to hit (columns). */
-  flight: 0.9,
+  flight: 1,
   hit: 0.9,
   /** Hits her hull takes, by her kind (a skiff and the dinghy are not in the order: kept small). */
   hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10, ironclad: 30, ...ofGifts((g) => g.hits), ...ofBoats((b) => b.hits) } as Record<string, number>,
@@ -103,12 +103,12 @@ export const DUEL = {
   /** And only square on: its hull within this many degrees of parallel to hers (05e; a look, not a fight number). */
   square: 15,
   /** The fight is over this many columns apart; a broken-off foe is whole this many seconds of play later. */
-  apart: 20,
+  apart: 25,
   whole: 300,
   /** (Fighting 12) Columns within which two of her ships lie as near a foe: hers at the helm is aimed at first. */
   tie: 0.5,
   /** A hunter closes to this many columns inside its reach; a boarder lays alongside with this much water between the hulls, never less than `gap`. */
-  stand: 2,
+  stand: 2.5,
   alongside: 0.6,
   gap: 0.35,
   /**
@@ -133,7 +133,7 @@ export const DUEL = {
    * away (a hard turn, which opens her ring), and comes back to lay its gun again: she gets a shot or two a round.
    */
   wear: 2,
-  wearTo: 13,
+  wearTo: 16,
   /** Seconds of the ring taken back by each second of her hard turn while it closes. */
   spoil: 4,
   /**
@@ -146,7 +146,7 @@ export const DUEL = {
    */
   steady: 2,
   after: 1.8,
-  still: { near: 4.6, over: 5, for: 4, load: 0.6 },
+  still: { near: 5.75, over: 5, for: 4, load: 0.6 },
   /** Degrees a second a foe turns. */
   turn: 60,
   /** Seconds of play after which where she was told is old (she has left the helm). */

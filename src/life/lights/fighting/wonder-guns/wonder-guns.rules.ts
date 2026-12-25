@@ -68,9 +68,9 @@ import { fightOf } from '../wonder-fights/fights';
 
 export const WGUN = {
   /** Its reach (columns, the tower to her middle), seconds to lay it, seconds after which it fires whatever its ring, its reload. */
-  reach: 18,
+  reach: 22.5,
   /** (2026-12-15) How near she comes before a gun turns to her and shows its "!" (columns): a little past its reach, so it is seen to turn before it fires. */
-  sight: 22,
+  sight: 27.5,
   lay: 2.4,
   wait: 4,
   reload: 6,
@@ -78,9 +78,9 @@ export const WGUN = {
    * (Fighting 29) A far lookout's guns (two or more): four balls a shot by a drilled crew's line, one gun after the other
    * and never both at once. (The near towers' one gun, and the outposts', as above.)
    */
-  far: { reach: 18, lay: 2, wait: 4, reload: 4, volley: 4, drilled: true } as FoeArms,
+  far: { reach: 22.5, lay: 2, wait: 4, reload: 4, volley: 4, drilled: true } as FoeArms,
   /** (Fighting 29) A guarded wonder's guns: two balls a shot, a drilled crew, and strikes each takes before the one that brings it down. */
-  wonder: { reach: 18, lay: 2.4, wait: 5, reload: 5, volley: 2, drilled: true } as FoeArms,
+  wonder: { reach: 22.5, lay: 2.4, wait: 5, reload: 5, volley: 2, drilled: true } as FoeArms,
   wonderArmour: 10,
   /** Its hull as a foe (columns): small, a tower's. */
   r: 0.6,

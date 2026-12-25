@@ -93,6 +93,8 @@ export const FLEET = {
   box: 24,
   /** (Sea 19d) Seconds she makes no way before her way is laid again from where she lies. */
   relay: 1.5,
+  /** (Fighting 32) Columns nearer her foe a ship goes that has no room to turn her side to it where she lies. */
+  closer: 4,
   /** Seconds the things to draw (falls, what happened) stay readable. */
   kept: 8,
   /** (Order 11) Columns off the home pier she must sail at the helm before her ships cast off with her. */
@@ -110,11 +112,11 @@ export const FLEET = {
   ease: 4,
   /**
    * (Sea 35) Columns from the ship at the helm within which an unmoored ship of hers comes to her and joins her line:
-   * the helm chart's reach (src/life/lights/sea/chart/chart.ts CHART.reach), so a ship that joins is one she can see
-   * on her chart. Once with her she keeps with her until she is `leave` columns behind.
+   * a quarter past the helm chart's rim (src/life/lights/sea/chart/chart.ts CHART.reach, 44), as every gun's reach grew
+   * (Fighting 32; 44 and 60 before). Once with her she keeps with her until she is `leave` columns behind.
    */
-  join: 44,
-  leave: 60,
+  join: 55,
+  leave: 75,
 } as const;
 
 /**
@@ -127,8 +129,9 @@ export const FLEET = {
  * (their room kept only near the foe, held ways laid round foes too) and the fights got shorter: at 2.5 she won 5 of
  * 5 in 20 to 28 s with two or three hits of four on her, none of hers lost; at 2, 2 of 2 in 19 s; engaging within 12
  * instead of 18, 2 of 2 in 30 to 37 s. Kept at 2.5: what can still go wrong is her own boat.
+ * (Fighting 32) Every gun reaches a quarter further, and these with it: 18, 2.5 and 26 before.
  */
-export const FLEET_FIGHT = { engage: 18, inside: 2.5, leash: 26 };
+export const FLEET_FIGHT = { engage: 23, inside: 3, leash: 33 };
 
 /**
  * Her gun as 02a sets it (src/life/lights/sea/acts/gun.rules.ts `GUN` and `own`; the rules may not import a life
@@ -136,9 +139,9 @@ export const FLEET_FIGHT = { engage: 18, inside: 2.5, leash: 26 };
  * it does not bear; seconds in the air; reload; the ring nobody's hand is on (one ball in two hits a FOE_HULL).
  */
 /** (Fighting 17) Her picked target is fought by her ships while it lies within `reach` columns of her. */
-export const FOCUS = { reach: 40 } as const;
+export const FOCUS = { reach: 50 } as const;
 
-export const FLEET_GUN = { reach: 15, arc: 35, flight: 0.9, reload: 3.6, own: FOE_HULL * Math.SQRT2 } as const;
+export const FLEET_GUN = { reach: 19, arc: 35, flight: 1, reload: 3.6, own: FOE_HULL * Math.SQRT2 } as const;
 
 /** (Lighthouses 08c) Her pace at the helm (columns a second) under which she lies to: her ships lay their ways round her. */
 const LYING = 0.5;
@@ -1144,14 +1147,26 @@ export default defineRules<FleetBag, Fleet>({
       }
       return null;
     }
-    /** Turns a ship's side to a point (the nearer of its bearing ± 90). */
-    function broadside(key: string, o: Out, px: number, pz: number, dt: number): void {
+    /**
+     * (Fighting 32) No room to turn her side where she lies (hers at the helm lying to on the very ring round the foe, a
+     * consort close by): how long she has been kept from it, and against which foe. After FLEET.relay seconds her
+     * station on it is FLEET.closer columns nearer it, past whoever is in her way; as long again, and as much again.
+     */
+    const cramped = new Map<string, { foe: string; for: number }>();
+    const crampedBy = (key: string, foe: string): number => {
+      const c = cramped.get(key);
+      return c && c.foe === foe ? Math.min(2, Math.floor(c.for / FLEET.relay)) * FLEET.closer : 0;
+    };
+    /** Turns a ship's side to a point (the nearer of its bearing ± 90); false: there is no room to turn it. */
+    function broadside(key: string, o: Out, px: number, pz: number, dt: number): boolean {
       const b = headingOf(px - o.x, pz - o.z);
       const a = (b + 90) % 360, c = (b + 270) % 360;
       const want = Math.abs(turnFrom(o.heading, a)) <= Math.abs(turnFrom(o.heading, c)) ? a : c;
       const turn = turnFrom(o.heading, want);
       const h = (o.heading + Math.sign(turn) * Math.min(Math.abs(turn), turnOf(key) * dt) + 360) % 360;
-      if (hullOk(key, o, o.x, o.z, h) && roomOk(key, o, o.x, o.z, h)) o.heading = h;
+      if (!hullOk(key, o, o.x, o.z, h) || !roomOk(key, o, o.x, o.z, h)) return Math.abs(turn) < 90 - FLEET_GUN.arc;
+      o.heading = h;
+      return true;
     }
 
     // ── her guns ──
@@ -1522,13 +1537,17 @@ export default defineRules<FleetBag, Fleet>({
               }
             } else if (order?.kind === 'fire') {
               const f = foes.find((x) => x.id === order.foe)!;
-              const stand = FLEET_GUN.reach + furtherOf(craftOfKey(key).kind) - FLEET_FIGHT.inside;
+              const stand = FLEET_GUN.reach + furtherOf(craftOfKey(key).kind) - FLEET_FIGHT.inside - crampedBy(key, f.id);
               const d = hyp(f.x - o.x, f.z - o.z);
               // (Fighting 06c) Out of range, to her own station round it (never all to one point); in range, or
               // there, her side to it. (Never off it again as it closes: it is fought, not run from.)
               const st = stationOn(key, f, stand);
               if (d > stand + 0.25 && (!st || hyp(st.x - o.x, st.z - o.z) > 1)) sail(key, o, st ? st.x : f.x, st ? st.z : f.z, dt);
-              else broadside(key, o, f.x, f.z, dt);
+              else if (!broadside(key, o, f.x, f.z, dt)) {
+                const c = cramped.get(key);
+                if (c?.foe === f.id) c.for += dt;
+                else cramped.set(key, { foe: f.id, for: dt });
+              }
             } else {
               // No gun, an armed foe near: out of its reach. Else her station in the line (her not leading: she lies).
               let near: Foe | null = null, nd = Infinity;

@@ -23,7 +23,7 @@ import ironFleet, { FLEET, IRON_PREFIX } from '../foes/iron-fleet/iron-fleet.rul
 
 export const PIN = {
   /** Columns past a wonder's half-width, or the fort's home water, within which its guns are pinned. */
-  near: 40,
+  near: 45,
   /** A pin's tip stands this far over a gun's muzzle (world units): just over the cannon block. */
   overGun: CELL_H * 0.75,
   /** A pin's tip over the water by a longship (world units): over its masthead. */

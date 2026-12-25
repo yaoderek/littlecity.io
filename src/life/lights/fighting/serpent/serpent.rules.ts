@@ -69,9 +69,9 @@ export const SERPENT = {
   // ── its size and health ──
   size: { first: 1, dinghy: 1, skiff: 1, cog: 1, pathfinder: 1.05, frigate: 1.12, galleon: 1.2, ironclad: 1.25, ...ofGifts(() => 1.15) } as Readonly<Record<string, number>>,
   /** Its health against one gun, and more for each gun of hers beyond it, at most; a ball on its body, on its head. */
-  health: 10,
-  gun: 9,
-  most: 200,
+  health: 12,
+  gun: 14,
+  most: 300,
   body: 1,
   head: 2,
   // ── its shape of fight (seconds) ──

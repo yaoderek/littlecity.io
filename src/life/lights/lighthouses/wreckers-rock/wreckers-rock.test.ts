@@ -133,7 +133,7 @@ describe("Wreckers' Rock", () => {
   test('beaten: struck, its light may be lit, free; lit, their hoard once and its power; it never comes back', () => {
     const e = opened();
     tick(e, 2);
-    for (let i = 0; i < 6; i++) strikeFoe(kept!, `sloop-${SHIP}`);
+    for (let i = 0; i < 7; i++) strikeFoe(kept!, `sloop-${SHIP}`);
     tick(e, 1);
     const me = contentOf(e, wreckers)!;
     expect(me.beaten()).toBe(true);
@@ -215,7 +215,7 @@ describe("Wreckers' Rock", () => {
     // Another light, and an unknown id: nothing holds it.
     expect(heldWords(e, 'beacon-3')).toBeNull();
     expect(heldWords(e, 'nowhere')).toBeNull();
-    for (let i = 0; i < 6; i++) strikeFoe(kept!, `sloop-${SHIP}`);
+    for (let i = 0; i < 7; i++) strikeFoe(kept!, `sloop-${SHIP}`);
     tick(e, 2);
     expect(contentOf(e, wreckers)!.beaten()).toBe(true);
     expect(heldWords(e, 'beacon-4')).toBeNull();

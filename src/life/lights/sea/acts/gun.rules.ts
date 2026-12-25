@@ -74,10 +74,10 @@ export const GUN = {
   /** A hard turn: her heading or the foe's changing by more than this many degrees in a second. */
   hard: 20,
   /** Seconds a ball is in the air. */
-  flight: 0.9,
+  flight: 1,
   /** Under her hand (order 10a): a ball's seconds in the air are `aimFlight + aimFlightPer` × columns to the point. */
   aimFlight: 0.5,
-  aimFlightPer: 0.12,
+  aimFlightPer: 0.095,
   /** Seconds to load the long gun again. */
   reload: LONG.reload,
   /** The first boat's long gun, fitted at the pier: gold (the Cannon's price, 3.2 minutes of the town's gold at the Flag). */

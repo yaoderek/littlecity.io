@@ -1,4 +1,4 @@
-// The bow chaser (Fighting, order 08a): it fires ahead, where the long gun cannot, and never to her side; reach 11 (9 till 2026-12-15),
+// The bow chaser (Fighting, order 08a): it fires ahead, where the long gun cannot, and never to her side; reach 14 (11 till Fighting 32),
 // reload 5.0 s; the act's word is its own; fitted once at her pier for 150 gold, one other beside the long gun.
 import { describe, expect, it } from 'vitest';
 import { addLines } from '@/i18n';
@@ -15,8 +15,8 @@ addLines(lines.byLang);
 const CHASER = { fits: { first: ['bow-chaser'] } };
 
 describe('the bow chaser', () => {
-  it('costs 150 gold, bears within 35° of her bow, reach 11 (9 till 2026-12-15), laid in 2.0 s, reloaded in 5.0 s, one hit', () => {
-    expect(chaser).toMatchObject({ name: 'bow-chaser', price: 150, bears: { kind: 'bow', arc: 35 }, reach: 11, lay: 2.0, reload: 5.0, hit: { hull: 1, cuts: false } });
+  it('costs 150 gold, bears within 35° of her bow, reach 14 (11 till Fighting 32), laid in 2.0 s, reloaded in 5.0 s, one hit', () => {
+    expect(chaser).toMatchObject({ name: 'bow-chaser', price: 150, bears: { kind: 'bow', arc: 35 }, reach: 14, lay: 2.0, reload: 5.0, hit: { hull: 1, cuts: false } });
   });
 
   it('fires dead ahead, where the long gun cannot, and never to her side', () => {
@@ -43,11 +43,11 @@ describe('the bow chaser', () => {
     expect(only.g.state('target-1')).toBe('fire');
   });
 
-  it('reaches 11 columns from her bow; hits laid tight, then loads for 5.0 s', () => {
+  it('reaches 14 columns from her bow; hits laid tight, then loads for 5.0 s', () => {
     const s = gunSea({ gun: CHASER });
-    s.put(off(0, 11 + 1.5));
+    s.put(off(0, 14 + 1.5));
     expect(s.g.aimed('target-1')).toBe('bow-chaser');
-    s.put(off(0, 11.1 + 1.5));
+    s.put(off(0, 14.1 + 1.5));
     expect(s.g.aimed('target-1')).toBe(null);
     expect(s.g.state('target-1')).toBe('side');
     s.put(off(0, 6));

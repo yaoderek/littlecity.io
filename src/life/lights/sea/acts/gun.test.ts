@@ -75,11 +75,11 @@ describe("the ship's gun", () => {
     berth = homePier(new Stage(7), 7);
   }, 60_000);
 
-  it('reaches 15 columns from her (12 till 2026-12-15), and bears more than 35° off her bow and off her stern', () => {
+  it('reaches 19 columns from her (15 till Fighting 32), and bears more than 35° off her bow and off her stern', () => {
     const s = sea();
-    s.put(off(90, 15));
+    s.put(off(90, 19));
     expect(s.g.state('target-1')).toBe('fire');
-    s.put(off(90, 15.1));
+    s.put(off(90, 19.1));
     expect(s.g.state('target-1')).toBe('far');
     for (const [deg, want] of [[36, 'fire'], [34, 'side'], [144, 'fire'], [146, 'side'], [-90, 'fire'], [0, 'side'], [180, 'side']] as const) {
       s.put(off(deg, 8));
@@ -134,7 +134,7 @@ describe("the ship's gun", () => {
     expect(s.g.ring('target-1')).toBe(GUN.wide);
     s.put(off(90, 8));
     s.run(2);
-    s.put(off(90, 16));
+    s.put(off(90, 20));
     s.run(0.1);
     expect(s.g.ring('target-1')).toBe(GUN.wide);
     s.put(off(90, 8));
@@ -337,7 +337,7 @@ describe("the ship's gun", () => {
     } as unknown as ActWorld;
     const [t] = gunAct.targets(w);
     // (Order 10: its length as the ring and the view take it, the way it lies, and whether it fires at her.)
-    expect(t).toEqual({ id: 'target-1', x: s.target.x, z: s.target.z, reach: 15, r: 3, foe: true, long: 0.9 * FOE_LONG, heading: 0, firing: false });
+    expect(t).toEqual({ id: 'target-1', x: s.target.x, z: s.target.z, reach: 19, r: 3, foe: true, long: 0.9 * FOE_LONG, heading: 0, firing: false });
     expect(gunAct.word(w, t!)).toBe('Fire');
     expect(gunAct.can(w, t!)).toBe(true);
     expect(gunAct.do(w, t!)).toBe(true);
@@ -365,8 +365,8 @@ describe("the ship's gun", () => {
         expect(a.x).toBeCloseTo(p.x, 9);
         expect(a.z).toBeCloseTo(p.z, 9);
       }
-      // Beyond reach: held at 15 columns on the same line.
-      const far = s.g.aim(off(30, 40))!, at = off(30, 15);
+      // Beyond reach: held at 19 columns on the same line.
+      const far = s.g.aim(off(30, 40))!, at = off(30, 19);
       expect(far.x).toBeCloseTo(at.x, 9);
       expect(far.z).toBeCloseTo(at.z, 9);
       // Not at a helm: no aim.

@@ -39,7 +39,7 @@ const PER = 12;
 /** Seconds a beaten foe's empty bar stands before the next, or before it fades. */
 const LINGER = 0.9;
 /** Columns within which a plain foe has a bar. */
-const NEAR = 26;
+const NEAR = 32;
 /** CSS pixels round the crosshair a ship's middle is still under her aim, at least. */
 const AIM = 46;
 

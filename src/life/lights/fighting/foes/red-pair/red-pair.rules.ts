@@ -50,8 +50,8 @@ import { helmsman } from '../helmsman';
 
 /** A brig's numbers: hits, its broadside, pace, turn, drawing, wreckage. */
 export const BRIG = {
-  hits: 28,
-  arms: { reach: 13, volley: 4, lay: 2.0, wait: 7, reload: 6.5, drilled: true } as Required<FoeArms>,
+  hits: 31,
+  arms: { reach: 16.25, volley: 4, lay: 2.0, wait: 7, reload: 6.5, drilled: true } as Required<FoeArms>,
   /** Columns a second: above her first boat's 2.6, her frigate's 2.4 and her cog's 2.2. */
   speed: 3.0,
   turn: 55,
@@ -62,9 +62,9 @@ export const BRIG = {
 
 export const PAIRS = {
   /** A ship of hers within this many columns of one of its brigs (inside its waters): the pair has seen her. */
-  sight: 30,
+  sight: 34,
   /** No ship of hers within this many columns of a brig in the hunt: the fight is over. */
-  lose: 44,
+  lose: 48,
   /** Columns past the furthest point of its route its waters reach. */
   water: 36,
   /** Share of its pace a pair cruises its route at. */
@@ -72,7 +72,7 @@ export const PAIRS = {
   /** Degrees off her dead astern each brig's station lies (one each side). */
   quarter: 38,
   /** Columns inside its reach it keeps from her. */
-  stand: 2.5,
+  stand: 3,
   /** Within this many columns of its station a brig holds it (runs along with her, its side to her). */
   station: 2.5,
   /** Share of its hull left at which it runs; seconds it runs; hits it patches as it runs. */

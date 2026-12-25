@@ -19,11 +19,11 @@ export const MATE = {
   most: 7,
   step: 0.2,
   /** He keeps her no nearer a foe than this (columns). */
-  near: 6,
+  near: 7.5,
   /** This share of the way out to the edge of a fight's own water he turns back. */
   inside: 0.7,
   /** The leading ship's guns take this much longer to load without her there to call the shots (times). */
-  reload: 1.4,
+  reload: 1.15,
 } as const;
 
 const ORDERS: readonly Order[] = [

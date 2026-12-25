@@ -138,10 +138,10 @@ export interface Station {
 }
 
 /** Columns off the nearest building a ship lies; the way out to sea it is looked for along; between two ships; and how far off the first the others lie. */
-export const LIE = { near: 11, far: 15, lane: 46, least: 16, apart: 7.5, beside: 18 } as const;
+export const LIE = { near: 14, far: 19, lane: 46, least: 16, apart: 7.5, beside: 18 } as const;
 
 /** They come at the harbour front where her guns stand, not round the back: guns within this many columns of a station count for it. */
-const GUNNED = 15;
+const GUNNED = 19;
 
 /** Up to `n` stations off her town, the best harbour front first: open water in reach of her buildings, a clear way in. */
 export function stationsOff(ctx: Ctx, t: TownSeen, n: number, reach: number): Station[] {

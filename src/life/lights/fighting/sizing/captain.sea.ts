@@ -16,7 +16,7 @@ import type { GearId } from '@/empire/lights/sea/gear';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, type Levels } from '@/empire/lights/sea/upgrades';
 import { drawnHullOf, hullOf, stepBoat, type Boat, type HullBox } from '@/empire/voyage/sailing';
-import gun from '../../sea/acts/gun.rules';
+import gun, { flightOf } from '../../sea/acts/gun.rules';
 import duel, { boxOfFoe, boxOfShip } from '../duel/duel.rules';
 import { fleetStrength } from '../kraken/fair';
 import fleet from '../fleet/fleet.rules';
@@ -162,7 +162,7 @@ function look(s: CaptainSea, m: Mind, foes: readonly Foe[]): void {
 
 /** Her hand at the gun: loaded and in reach, at `f`; led by its way (`lead`), a hand's shake off (`seed`ed by the clock). */
 function shoot(s: CaptainSea, m: Mind, f: Foe, lead: boolean, shake: number): void {
-  const b = s.boat, d = Math.hypot(f.x - b.x, f.z - b.z), w = m.eye.get(f.id), t = 0.5 + 0.12 * d;
+  const b = s.boat, d = Math.hypot(f.x - b.x, f.z - b.z), w = m.eye.get(f.id), t = flightOf(d);
   const a0 = s.played() * 7.13;
   const at = { x: f.x + (lead && w ? w.vx * t : 0) + Math.sin(a0) * shake, z: f.z + (lead && w ? w.vz * t : 0) + Math.cos(a0 * 1.7) * shake };
   const a = s.g.aim(at);
