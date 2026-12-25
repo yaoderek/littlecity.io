@@ -1,0 +1,13 @@
+/* The talk with the shipwrecked (Sea 46): what they say straight on the picture, in the film's lettering (../../films/films.css),
+   and her two answers as the game's own buttons. */
+.lc-talk { position: fixed; inset: 0; z-index: 2147482000; pointer-events: none; color: var(--lc-ink, #3a2f2a); opacity: 0; }
+.lc-talk-foot { position: absolute; left: 0; right: 0; bottom: 8%; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 0 6%; }
+.lc-talk-line { max-width: 640px; margin: 0; text-align: center; text-wrap: balance; font-size: 22px; font-weight: 700; line-height: 1.32; text-shadow: 0 0 3px var(--lc-card, #fdfaf3), 0 0 5px var(--lc-card, #fdfaf3), 0 0 8px var(--lc-card, #fdfaf3), 0 0 12px var(--lc-card, #fdfaf3), 0 0 20px var(--lc-card, #fdfaf3); }
+.lc-talk-line .lc-coin { width: 24px; height: 24px; vertical-align: -5px; margin: 0 3px 0 12px; }
+.lc-talk-row { display: flex; gap: 10px; min-height: 40px; align-items: center; }
+.lc-talk-row button { pointer-events: auto; }
+.lc-talk-next { font-size: 13px; font-weight: 600; opacity: 0.85; text-shadow: 0 0 3px var(--lc-card, #fdfaf3), 0 0 6px var(--lc-card, #fdfaf3), 0 0 10px var(--lc-card, #fdfaf3); }
+@media (max-height: 520px), (max-width: 620px) {
+  .lc-talk-line { font-size: 17px; }
+  .lc-talk-foot { bottom: calc(6% + env(safe-area-inset-bottom, 0px)); gap: 10px; }
+}

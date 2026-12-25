@@ -15,6 +15,7 @@
 
 import { defineRules } from '@/empire/lights/shared/content';
 import { key } from '@/core/grid';
+import { townMet, wreckedAt } from '../rescue/early';
 import { givePowerOf } from '../../fighting/powers/powers';
 import { layLead, laySpot, type LayWorld } from './lay';
 import { GREAT, isCloth, KEEPSAKES, mapOf, MAPS, QUARTERS, type Cloth, type Keepsake, type MapDef, type P } from './maps';
@@ -129,7 +130,8 @@ export default defineRules<TreasureBag, Treasure>({
       ctx.emit('changed', null);
       return id;
     };
-    const next = (): MapDef | null => (bag.up ? null : (MAPS.find((m) => m.lies && !bag.found.includes(m.id)) ?? null));
+    // (Sea 46: in a new world the first map drifts only once she has met a town.)
+    const next = (): MapDef | null => (bag.up || (wreckedAt(ctx) && !townMet(ctx)) ? null : (MAPS.find((m) => m.lies && !bag.found.includes(m.id)) ?? null));
     const has = (k: MapDef['thing']): boolean => bag.dug.some((id) => mapOf(id)?.thing === k);
     // (Every quarter in hand and the great map not: a save whose table grew. It is hers.)
     if (!bag.up && quarters() >= QUARTERS && !bag.found.includes(GREAT.id)) [bag.up, bag.leg] = [bag.found[bag.found.push(GREAT.id) - 1]!, 0];
