@@ -99,11 +99,12 @@ function begin(st: State, b: Burst, own: Monuments): void {
   if (!loose.length) return;
   const cells = loose.flatMap((l) => l.cells), top = Math.max(...cells.map((c) => keyY(c) + 1)) * CELL_H;
   const main = loose[0]!, mid = main.neck ?? { x: b.x, z: b.z }, ground = shape.terrain.height[Math.floor(mid.x) + Math.floor(mid.z) * shape.terrain.height.length ** 0.5] ?? 0;
-  const foot = { x: mid.x, y: ground * CELL_H, z: mid.z, yaw: 0 }, masses = loose.map((l): Mass => ({ stones: [], ids: l.ids }));
+  const foot = { x: mid.x, y: ground * CELL_H, z: mid.z, yaw: 0 }, masses = loose.map((l): Mass => ({ stones: [], ids: l.ids, cells: new Set(l.cells) }));
   const r = main.neck?.r ?? 4, low = main.neck?.y ?? 0, tall = top - foot.y;
   // (Its joints: a mass breaks every so many units of its height as it goes over.)
   const step = 12, stages = Array.from({ length: Math.max(1, Math.ceil(tall / step)) }, (_, i) => ({ name: `${i}`, y0: i * step, y1: (i + 1) * step, rings: 0, round: 0, r: Math.max(5, r), wall: 1 }));
   own.hold(cells, true);
+  mischiefOf(st.stage).claim(cells);
   const fall = new Falling(st.stage, lumpsOf(shape, masses, [foot.x, foot.y, foot.z], st.n), { stages, scale: 1 }, foot, landFrom(shape, foot), st.n, (x, z, q) => st.shape && crushOn(st.stage, st.shape, x, z, q));
   st.coming.push({ id: `wonder:${slot.id}:${st.n++}`, fall, loose, masses, cells, dir: b.dir, foot, tall, top: low, phase: 'cut', t: 0, age: 0, gone: 0 });
 }

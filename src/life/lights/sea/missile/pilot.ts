@@ -389,7 +389,8 @@ export function createPilot(host: PilotHost): Pilot {
           fov: joinFrom.fov + (to.fov - joinFrom.fov) * k,
           roll: roll * k,
         };
-        if (hit || shot || (click && on.t > 0.3)) goOff();
+        // (Its clock run out sets it off where it is: ./timer.ts.)
+        if (hit || shot || f.fuel <= 0 || (click && on.t > 0.3)) goOff();
         return last;
       }
       const d = on.at && downOn(host.stage, on.at[0], on.at[2]), falls = d && d.since < on.t + 0.5 && on.t < PILOT.stand.most ? d : null;

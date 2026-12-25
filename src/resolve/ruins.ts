@@ -9,9 +9,10 @@
 // down on the grass when the tree it leans on is gone. A town with no ruins passes
 // through untouched (the same object).
 
-import { neighbor, NO_CELL, opposite, type CellKey } from '@/core/grid';
-import { ruinUninhabitable } from '@/world/damage';
+import { above, neighbor, NO_CELL, opposite, type CellKey } from '@/core/grid';
+import { isLifted, ruinUninhabitable } from '@/world/damage';
 import { ruinedCells } from '@/world/standing';
+import { footingCounts } from '@/world/stands';
 import type { World } from '@/core/world';
 import { hashDressing, hashItem, hashShape, hashStructure } from './engine/hash';
 import { createFacts, type FactsBase } from './facts/api';
@@ -149,6 +150,13 @@ export function reshapeRuins(prev: ShapePlan, world: World): ShapePlan | null {
     if (s !== undefined) changed.add(s);
     const f = prev.floorAt.get(cell);
     if (f !== undefined) changed.add(f);
+    const deck = prev.floorAt.get(above(cell));
+    if (deck !== undefined && isLifted(world.blocks.get(cell)?.ruin) !== isLifted(prev.world.blocks.get(cell)?.ruin)) changed.add(deck);
+    // (Fighting 39) What lies over it in ruins lies lower, or higher, for it.
+    if (footingCounts()) for (let up = above(cell); up !== NO_CELL; up = above(up)) {
+      const over = prev.structureAt.get(up);
+      if (over !== undefined && world.blocks.get(up)?.ruin) changed.add(over);
+    }
   }
   const structures = new Map(prev.structures);
   for (const id of changed) structures.set(id, { ...prev.structures.get(id)! });

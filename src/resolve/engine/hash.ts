@@ -5,8 +5,9 @@
 import { above, below, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import { ALL_KINDS, EMPIRE_KINDS } from '@/core/kinds';
 import { hashCombine, hashString } from '@/core/rand';
-import { ruinCause, ruinStage } from '@/world/damage';
+import { floorGone, ruinCause, ruinStage } from '@/world/damage';
 import { rubbleColumns, shaftFall } from '@/world/rubble';
+import { fellTo, fellWhole, isDown, liesOn, WHOLE_REACH } from '@/world/stands';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, Structure, Support } from '../plan';
 import { structureStyle } from '../structures';
 
@@ -144,6 +145,8 @@ export function hashStructure(s: Structure, plan: ShapePlan, ignoreRuin = false)
     if (!ignoreRuin && block?.ruin) h = mix(mix(h, 0x7a1d), block.ruin);
     h = mix(h, kinds.has(c) ? KIND_CODE.get(kinds.get(c)!)! : 0);
     h = mix(h, floor ? KIND_CODE.get(floor)! : 0);
+    // (Fighting 38) A floor whose deck fell with a monument is not there.
+    if (floor && !ignoreRuin && floorGone(world, c)) h = mix(h, 0x38f1);
     h = mix(h, floorAt.get(c) ?? -1);
     h = mix(h, neighbourCode(above(c)));
     h = mix(h, neighbourCode(below(c)));
@@ -180,6 +183,25 @@ export function hashStructure(s: Structure, plan: ShapePlan, ignoreRuin = false)
     for (const [x, z] of rubbleColumns(s.cells[0]!, fell as Dir4)) {
       h = mix(h, height(x, z));
       if (inColumnBounds(x, z)) for (let y = height(x, z); y <= foot; y++) h = mix(h, kinds.has(key(x, y, z)) ? 1 : 0);
+    }
+  }
+
+  // (Fighting 39) Down, and nothing under it: where it lies is lower. One that fell whole lies over the columns round it.
+  if (!ignoreRuin) {
+    for (const c of s.cells) {
+      const u = below(c);
+      if (!world.blocks.get(c)?.ruin || u === NO_CELL || structureAt.get(u) === s.id) continue;
+      const to = fellTo(world, terrain, c);
+      if (to < 0) continue;
+      h = mix(mix(h, 0x39f1), to);
+      for (let y = to; y < keyY(c); y++) h = mix(h, isDown(world, key(keyX(c), y, keyZ(c))) ? 1 : 0);
+    }
+    if (fellWhole(s, world, terrain)) {
+      const c = s.cells[0]!;
+      for (let dz = -WHOLE_REACH; dz <= WHOLE_REACH; dz++) for (let dx = -WHOLE_REACH; dx <= WHOLE_REACH; dx++) {
+        const on = liesOn(world, terrain, keyX(c) + dx, keyZ(c) + dz, keyY(c));
+        h = mix(h, on ? Math.round(on.y * 100) : -1);
+      }
     }
   }
 

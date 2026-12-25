@@ -11,12 +11,13 @@
 import { CELL_H, columnIndex, DIR4, SEA_Y, type Dir4 } from '@/core/grid';
 import { ruinFall } from '@/world/damage';
 import { RUBBLE_REACH, rubbleColumns, shaftFall } from '@/world/rubble';
+import { liesOn, WHOLE_REACH } from '@/world/stands';
 import { hash, rand } from '@/core/rand';
 import type { Mat4 } from '@/core/mat4';
 import { MeshBuilder } from '@/gen/mesh';
 import { DAMAGE_COLORS, rgb, RUIN } from '@/style/damage';
 import { crumbledAt, landsAt, pathAt, pathOf, restsAt, sectionAt, sectionOf, type Path, type Section } from './fall';
-import { planeAt, STONE_KINDS, TOPPLE_KINDS, type Column, type Plane, type Profile } from './field';
+import { levelOf, planeAt, STONE_KINDS, TOPPLE_KINDS, type Column, type Plane, type Profile } from './field';
 import { breakShaft, crumb, openEdges, type Shaft } from './masonry';
 import { area, backOf, bounds, centroid, clip, normalOf, type Poly } from './poly';
 import { Ground, middleOf, placed, pointsOf } from './settle';
@@ -383,15 +384,19 @@ function groundOf(prof: Profile, look: Look, along: Dir4 | -1): { ground: Ground
   };
   for (const col of cols) {
     // Broken off well above the ground, a tower's top holds none of what fell; a house's floor does.
-    if (col.stage >= 3 && !(look.shaft && col.wreckBase > col.base + 0.01)) {
+    const water0 = col.fell && !col.onHeap && col.wreckBase === SEA_Y;
+    if (water0) {
+      water.add(prof.colKey(col.x, col.z));
+      ground.column(col.x, col.z, () => SEA_Y);
+    } else if (col.stage >= 3 && !(look.shaft && col.wreckBase > col.base + 0.01)) {
       ground.column(col.x, col.z, (x, z) => {
-        const h = col.wreckBase + heapHeight(col, x, z);
+        const h = col.wreckBase + heapHeight(col, x, z) + (col.onHeap ?? 0);
         const p = look.field(Math.floor(x / T), Math.floor(z / T));
         const edge = look.shaft ? Math.abs(Math.hypot(x - look.shaft.cx, z - look.shaft.cz) - 0.36) < 0.06 : Math.min(x - col.x, col.x + 1 - x, z - col.z, col.z + 1 - z) < 0.1 && DIR4.some(([dx, dz]) => !prof.columns.has(prof.colKey(col.x + dx, col.z + dz)));
         return p && edge ? Math.max(h, planeAt(p, x, z)) : h;
       });
     }
-    if (col.stage >= 2) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx !== 0 || dz !== 0) beside(col.x + dx, col.z + dz, col.base);
+    if (col.stage >= 2) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx !== 0 || dz !== 0) beside(col.x + dx, col.z + dz, levelOf(col));
   }
   let open = 0;
   if (along >= 0) {
@@ -401,10 +406,10 @@ function groundOf(prof: Profile, look: Look, along: Dir4 | -1): { ground: Ground
     let clear = true;
     const wide = rubbleColumns(prof.s.cells[0]!, along as Dir4);
     for (let i = 1; i <= RUBBLE_REACH && clear; i++) {
-      clear = beside(foot.x + dx * i, foot.z + dz * i, foot.base);
+      clear = beside(foot.x + dx * i, foot.z + dz * i, levelOf(foot));
       if (!clear) break;
       open = i;
-      for (const [x, z] of wide) if ((x - foot.x) * dx + (z - foot.z) * dz === i && Math.abs((x - foot.x) * dz) + Math.abs((z - foot.z) * dx) === 1) beside(x, z, foot.base);
+      for (const [x, z] of wide) if ((x - foot.x) * dx + (z - foot.z) * dz === i && Math.abs((x - foot.x) * dz) + Math.abs((z - foot.z) * dx) === 1) beside(x, z, levelOf(foot));
     }
   }
   return { ground, sea: (x, z) => water.has(prof.colKey(Math.floor(x), Math.floor(z))), open };
@@ -595,7 +600,7 @@ function* shaftDebris(removed: readonly Poly[], prof: Profile, look: Look, sh: S
     const start = Math.floor(rand(seed, 'topple') * 4);
     for (let i = 0; i < 4 && dir < 0; i++) {
       const [dx, dz] = DIR4[(start + i) % 4]!;
-      if (prof.openGround(col.x + dx, col.z + dz, col.base) !== null) dir = ((start + i) % 4) as Dir4;
+      if (prof.openGround(col.x + dx, col.z + dz, levelOf(col)) !== null) dir = ((start + i) % 4) as Dir4;
     }
   }
   const { ground, sea, open } = groundOf(prof, look, said ? (dir as Dir4) : -1);
@@ -618,7 +623,7 @@ function* shaftDebris(removed: readonly Poly[], prof: Profile, look: Look, sh: S
       const g = ground.bareAt(sh.cx + dx * u, sh.cz + dz * u);
       if (!Number.isNaN(g) && u > 0.55) return g;
       const n = ground.bareAt(sh.cx + dx * 0.9, sh.cz + dz * 0.9);
-      return Number.isNaN(n) ? col.base : n;
+      return Number.isNaN(n) ? levelOf(col) : n;
     },
   });
   const colors = shaftColors(look.wall);
@@ -687,6 +692,85 @@ function* shaftDebris(removed: readonly Poly[], prof: Profile, look: Look, sh: S
     out.push(ch);
   }
   return out;
+}
+
+/**
+ * (Fighting 39) A flag on its pole, a tree, a gun, when what it stood on goes: over it goes in one piece, the way the
+ * blast blew, off the edge and down, and lies on whatever is there. `flat`: the thin way through it (a banner), to lie on.
+ */
+export function wholeFall(polys: Poly[], prof: Profile, flat: readonly number[] | null): Chunk {
+  const { s, plan } = prof;
+  const col = [...prof.columns.values()][0]!;
+  const cell = s.cells[0]!;
+  const from = middleOf(polys);
+  const cx = col.x + 0.5, cz = col.z + 0.5, k = hash(s.seed, 'whole');
+  const r = WHOLE_REACH, level = Math.round(col.base / CELL_H);
+  const ground = new Ground(col.x - r, col.z - r, col.x + r + 1, col.z + r + 1);
+  const water = new Set<number>();
+  for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+    const on = liesOn(plan.world, plan.terrain, col.x + dx, col.z + dz, level);
+    if (!on) continue;
+    if (on.sea) water.add(prof.colKey(col.x + dx, col.z + dz));
+    ground.column(col.x + dx, col.z + dz, () => on.y);
+  }
+  let top = -Infinity;
+  for (const p of polys) for (const v of p.v) top = Math.max(top, v[1]!);
+  const tall = top - col.base;
+  const said = ruinFall(plan.world.blocks.get(cell)?.ruin);
+  const first = said >= 0 ? said : Math.floor(rand(k, 'dir') * 4);
+  const pts = pointsOf(polys, from);
+  const over = (d: number): { dir: readonly [number, number]; lie: Rot } => {
+    const [x, z] = DIR4[d]!;
+    const a = Math.atan2(z, x) + (rand(k, 'way', d) - 0.5) * 0.7;
+    const dir = [Math.cos(a), Math.sin(a)] as const;
+    let lie = about([dir[1], 0, -dir[0]], Math.PI / 2);
+    // The banner spread out on what it lies on.
+    if (flat) {
+      const n = turned(lie, flat);
+      lie = multiplyRot(between(n, [0, n[1] < 0 ? -1 : 1, 0]), lie);
+    }
+    return { dir, lie };
+  };
+  let way = over(first), laid: ReturnType<Ground['lay']> = null;
+  for (let i = 0; i < 4 && !laid; i++) {
+    const w = over((first + [0, 1, 3, 2][i]!) % 4), [dx, dz] = w.dir;
+    const places: [number, number][] = [];
+    for (let j = 0; j < 5; j++) {
+      const u = Math.max(0.35, tall * (0.75 - j * 0.12)), v = (rand(k, 'side', j) - 0.5) * 0.5;
+      places.push([cx + dx * u - dz * v, cz + dz * u + dx * v]);
+    }
+    laid = ground.lay(pts, w.lie, places, Infinity);
+    if (laid) way = w;
+  }
+  const ch: Chunk = { ...NO_CHUNK, polys, from, to: from, key: k, size: Math.max(tall, 0.5) };
+  const [dx, dz] = way.dir;
+  if (laid) {
+    ch.lie = laid.turn;
+    ch.to = laid.at;
+    if (water.has(prof.colKey(Math.floor(laid.at[0]), Math.floor(laid.at[2])))) ch.gone = 'sunk';
+  } else {
+    // Walled in all round: it leans in the hole on the heap.
+    const lean = about([dz, 0, -dx], 0.9);
+    const up = turned(lean, [0, from[1] - col.base, 0]);
+    ch.lie = lean;
+    ch.to = [cx - dx * 0.3 + up[0], levelOf(col) + 0.1 + up[1], cz - dz * 0.3 + up[2]];
+  }
+  ch.body = sectionOf({
+    dir: way.dir,
+    x: cx,
+    z: cz,
+    break: col.base,
+    top,
+    crumble: 0,
+    over: true,
+    ground: (u) => {
+      const g = ground.bareAt(cx + dx * u, cz + dz * u);
+      return Number.isNaN(g) ? levelOf(col) : g;
+    },
+  });
+  const loose = ch.body.strike, at = sectionAt(ch.body, loose, from);
+  ch.path = pathOf({ loose, p0: at.at, r0: at.turn, up: 0.3, to: ch.to, r1: ch.lie, hop: 0.03, sunk: ch.gone === 'sunk' });
+  return ch;
 }
 
 /** A dock's planks and slabs, dropping into the water and floating there. */

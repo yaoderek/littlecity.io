@@ -12,8 +12,8 @@ import type { BoatPose } from './crew';
 /** Seconds of the film. The night: her lantern, the great lamp up, its three passes, it falters, it is out. Then what each picture of the storm is about, as it comes. */
 export const AT = {
   lantern: 0.9, lit: [2.2, 3.4], pass: [4.3, 7.9, 11.5], falter: 12.35, out: 13.05,
-  wind: 14.7, sail: 16.1, bow: 17.9, speck: 20.3, bolt: 21.6, under: 23.6, eye: 26.3, arm: 27.8, blow: 28.6, cups: 30.2, look: 31.4, thrown: 31.8, lands: 33.2,
-  rises: 33.4, still: 35.5, falls: 36.5, white: 37.6,
+  wind: 14.7, sail: 16.1, bow: 17.9, speck: 20.3, bolt: 21.6, under: 23.6, eye: 26.3, arm: 27.8, blow: 28.6, cups: 30.2, look: 31.4, thrown: 31.8, lands: 32.95,
+  rises: 32.2, still: 34.5, falls: 35, broke: 36,
 } as const;
 
 export type Points = readonly (readonly [number, number])[];
@@ -34,9 +34,9 @@ function summed(rate: Points): (t: number) => number {
     return lerp(s[i]!, s[i + 1]!, f - i);
   };
 }
-/** The film's own time as the water and all that lives in it has it: it stops while the great wave stands. */
-export const lived = summed([[0, 1], [AT.still - 0.25, 1], [AT.still, 0], [AT.falls, 0], [AT.falls + 0.2, 2], [MOST, 2]]);
-const ran = summed([[0, 0.55], [AT.wind, 0.55], [AT.sail + 0.6, 1.15], [AT.bolt, 1.15], [AT.eye, 0.9], [AT.still - 0.25, 0.8], [AT.still, 0], [AT.falls, 0], [AT.falls + 0.2, 1.6], [MOST, 1.6]]);
+/** The film's own time as the water and all that lives in it has it: it nearly stops while the great wave stands. */
+export const lived = summed([[0, 1], [AT.still - 0.25, 1], [AT.still, 0.4], [AT.falls, 0.4], [AT.falls + 0.2, 1.6], [MOST, 1.6]]);
+const ran = summed([[0, 0.55], [AT.wind, 0.55], [AT.sail + 0.6, 1.15], [AT.bolt, 1.15], [AT.eye, 0.9], [AT.still - 0.25, 0.8], [AT.still, 0.3], [AT.falls, 0.3], [AT.falls + 0.2, 1.4], [MOST, 1.4]]);
 const sailed = summed([[0, 0], [AT.wind, 0], [AT.sail + 0.4, 5], [AT.bolt, 6], [AT.under, 3.4], [AT.eye, 1], [AT.blow, 0.7], [AT.lands, 0.2], [MOST, 0.2]]);
 
 /** Her course over the water, without the throw. */
@@ -46,7 +46,7 @@ const ANCHOR = { bolt: course(AT.bolt + 0.4), wall: course(AT.eye + 0.6) } as co
 const HILL_WAY = [0.6, 0.8] as const;
 /** The sea at `t`; `rock`: seconds more of the night's swell (the clock waited, the water did not). */
 export function seas(t: number, rock = 0): Seas {
-  const h = track([[0, 1.5], [AT.out, 1.5], [AT.sail, 6.5], [AT.bow, 5.5], [AT.speck, 8], [AT.bolt, 7], [AT.under, 3], [AT.eye - 0.6, 2.4], [AT.blow, 3.4], [AT.thrown, 3], [AT.lands + 0.4, 1.4], [AT.still, 1]], t);
+  const h = track([[0, 1.5], [AT.out, 1.5], [AT.sail, 6.5], [AT.bow, 5.5], [AT.speck, 8], [AT.bolt, 7], [AT.under, 3], [AT.eye - 0.6, 2.4], [AT.blow, 3.4], [AT.thrown, 3], [AT.lands + 0.4, 1.4], [AT.still, 1], [AT.falls, 1], [AT.falls + 1.2, 0.5]], t);
   const rough = smooth(AT.out, AT.sail, t), [cx, cz] = course(t);
   // One great sea lifts her: she goes over the top of it, and down its face as it grows.
   const past = track([[AT.sail, -14], [AT.bow, 1.5], [AT.speck, 17], [AT.bolt, 42]], t), tall = track([[AT.sail + 0.3, 0], [AT.bow, 13], [AT.speck, 34], [AT.speck + 0.45, 32], [AT.bolt - 0.05, 0]], t), wide = track([[AT.bow, 15], [AT.speck, 48]], t);
@@ -65,13 +65,13 @@ const flown = (t: number): { k: number; at: V3 } => {
 
 /** The wave with the eye in it, which goes down as it throws her; its water draws back and stands up again as the great wave. */
 export function wall(t: number): Wall | null {
-  if (t < AT.under + 0.5) return null;
-  const [ax, az] = ANCHOR.wall, back = smooth(AT.thrown + 0.5, AT.rises + 0.35, t), fall = clamp((t - AT.falls) / (AT.white - AT.falls));
+  if (t < AT.under + 0.5 || t >= AT.broke + 0.3) return null;
+  const [ax, az] = ANCHOR.wall, back = smooth(AT.thrown + 0.2, AT.lands + 0.35, t), fall = clamp((t - AT.falls) / (AT.broke - AT.falls)), down = smooth(0.35, 1, fall);
   const open = track([[AT.eye, 0], [AT.eye + 0.4, 1], [AT.arm + 0.2, 0.92], [AT.look - 0.3, 1], [AT.look + 0.1, 0.72], [AT.thrown, 0.66], [AT.thrown + 0.25, 0]], t);
   return {
-    at: [ax + lerp(9.1, 17, back), lerp(-3, -1, back), az + lerp(-41.8, -93, back) + 45 * easeIn(fall, 2.2)], yaw: 0,
-    tall: track([[AT.under + 0.5, 1], [AT.eye - 0.35, 38], [AT.eye + 0.8, 43.5], [AT.thrown, 43.5], [AT.lands - 0.1, 9], [AT.rises, 9], [AT.still, 73]], t), long: lerp(97, 172, back), fall: lerp(0.3, 0.42, back),
-    curl: track([[AT.under + 0.5, 0.1], [AT.eye + 0.2, 0.64], [AT.thrown, 0.7], [AT.lands - 0.1, 0], [AT.rises + 0.5, 0], [AT.still, 0.95]], t) + easeIn(fall, 2) * 0.35,
+    at: [ax + lerp(9.1, 17, back), lerp(-3, -1, back), az + lerp(-41.8, -93, back) + 26 * easeIn(fall, 1.8)], yaw: 0,
+    tall: track([[AT.under + 0.5, 1], [AT.eye - 0.35, 38], [AT.eye + 0.8, 43.5], [AT.thrown, 43.5], [AT.rises + 0.25, 24], [AT.lands - 0.2, 30], [AT.lands + 0.75, 56], [AT.still, 71], [AT.falls, 74]], t) * (1 - 0.9 * down), long: lerp(97, 172, back), fall: lerp(0.3, 0.42, back),
+    curl: track([[AT.under + 0.5, 0.1], [AT.eye + 0.2, 0.64], [AT.thrown, 0.7], [AT.rises + 0.2, 0.12], [AT.lands, 0.2], [AT.still, 0.93], [AT.falls, 1.02]], t) + easeIn(fall, 1.6) * 0.45,
     seed: lerp(2.2, 0.9, back), foam: lerp(0.75, 0.62, back),
     eye: open > 0 ? { u: 0.075, v: 0.4, r: 10.3, open, glow: 0.62, look: [track([[AT.eye + 0.4, 0.45], [AT.arm - 0.4, 0.45], [AT.arm - 0.15, -0.42]], t), track([[AT.eye + 0.4, 0.1], [AT.arm - 0.4, 0.1], [AT.arm - 0.15, -0.5]], t)], beast: smooth(AT.eye - 0.3, AT.eye + 0.25, t) * smooth(AT.lands, AT.thrown, t) } : null,
   };
@@ -156,7 +156,7 @@ const KEYS: readonly (readonly [number, V3, V3, number, number])[] = [
   // The eye in the wave. The arm comes down. The mast goes. Cups go by.
   [AT.eye - 0.3, [-6.8, 1.9, 16.5], [10.3, 12.5, -31], 62, -5], [AT.arm - 0.5, [-5.6, 1.6, 14.6], [10, 12.2, -31], 62, -3], [AT.arm + 0.15, [1.5, 0.9, 7.2], [-0.3, 5, -4], 82, 5], [AT.blow, [2.6, 0.85, 5.6], [-0.2, 3.4, -4], 82, -4], [AT.blow + 0.45, [3.8, 0.8, 2.9], [0.05, 1.45, -0.3], 72, 10], [AT.blow + 0.95, [2.9, 1, 3.9], [0, 1.35, -0.3], 70, 6], [AT.cups, [-1.7, 1.1, 3.1], [1, 1.1, -0.9], 64, -8], [AT.cups + 0.4, [-2.4, 1, 3.2], [1, 1.2, -1.2], 62, -7],
   // Its eye, close, over them. Thrown. The great wave: it stands up, and up; is still; falls.
-  [AT.look - 0.05, [-3, 1, 9], [NaN, 0, 0], 27, 7], [AT.look + 0.3, [-2.9, 1, 9.4], [NaN, 0, 0], 26, 8], [AT.thrown + 0.55, [6.1, 0.9, 11.4], [5.2, 3.6, 0.6], 66, 9], [AT.lands - 0.2, [9.6, 1.2, 13.5], [14.5, 3.4, 1], 64, 5], [AT.rises + 0.9, [14, 2.4, 25], [16.6, 9, -33], 56, 3], [AT.still, [15.2, 2.3, 23.4], [16.6, 21.5, -33], 72, 0], [AT.falls, [15.3, 2.3, 23.2], [16.6, 21.5, -33], 73, 0], [AT.white + 1, [15.3, 2.3, 23.2], [16.6, 21.5, -33], 74, 0],
+  [AT.look - 0.05, [-3, 1, 9], [NaN, 0, 0], 27, 7], [AT.look + 0.3, [-2.9, 1, 9.4], [NaN, 0, 0], 26, 8], [AT.thrown + 0.5, [4.6, 4.1, 12], [8, 4.9, 0.6], 64, 9], [AT.lands - 0.12, [11.8, 1.1, 15.5], [17.6, 2.6, 1], 63, 5], [AT.lands + 0.6, [14, 1.9, 22], [17, 11, -33], 62, 3], [AT.still, [15.4, 2.2, 23.6], [16.6, 20.5, -33], 71, 1], [AT.falls, [15.7, 2.3, 23.4], [16.6, 22.5, -33], 73, 0], [AT.falls + 1, [15.8, 2.3, 23.2], [16.6, 22.5, -33], 73, 0],
 ];
 const DEG = Math.PI / 180;
 interface Stop { t: number; v: number[] }
@@ -181,7 +181,7 @@ function along(t: number): number[] {
 }
 
 /** How much the picture shakes: at the sail, the bolt, the arm, the throw, the fall; never while the wave stands. */
-const shakes = (t: number): number => track([[AT.wind, 0], [AT.sail, 0.05], [AT.speck - 0.6, 0.04], [AT.speck, 0], [AT.bolt - 0.02, 0], [AT.bolt + 0.03, 0.12], [AT.bolt + 0.9, 0.02], [AT.eye, 0.02], [AT.eye + 0.3, 0.07], [AT.arm, 0.04], [AT.blow - 0.03, 0.12], [AT.blow, 0.24], [AT.blow + 0.8, 0.05], [AT.thrown, 0.04], [AT.thrown + 0.08, 0.2], [AT.lands, 0.12], [AT.still - 0.5, 0.05], [AT.still, 0], [AT.falls, 0], [AT.white, 0.5]], t);
+const shakes = (t: number): number => track([[AT.wind, 0], [AT.sail, 0.05], [AT.speck - 0.6, 0.04], [AT.speck, 0], [AT.bolt - 0.02, 0], [AT.bolt + 0.03, 0.12], [AT.bolt + 0.9, 0.02], [AT.eye, 0.02], [AT.eye + 0.3, 0.07], [AT.arm, 0.04], [AT.blow - 0.03, 0.12], [AT.blow, 0.24], [AT.blow + 0.8, 0.05], [AT.thrown, 0.04], [AT.thrown + 0.08, 0.2], [AT.lands, 0.12], [AT.still - 0.5, 0.05], [AT.still, 0.015], [AT.falls, 0]], t);
 
 /** The eye at `t`: over the water always, and her lantern (`lamp`, in the world) always in the picture. `aspect`: how wide the picture is for its height. */
 export function eyeAt(t: number, lamp: V3, aspect: number, rock = 0, s: Seas = seas(t, rock)): Eye {

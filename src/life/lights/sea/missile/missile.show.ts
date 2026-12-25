@@ -22,6 +22,7 @@ import { flameMesh, lidMesh, missileMesh, skimMesh, tracerMesh, tubeMesh, windMe
 import { FLIGHT, noseOf } from './flight';
 import { flownOn, type Flown } from './pilot';
 import { missileSound, type MissileSound } from './sound';
+import { LAST } from './timer';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const SIZE = 1.15;
@@ -58,6 +59,8 @@ interface State {
   stage: LifeStage;
   fx: Fx;
   sound: MissileSound | null;
+  /** The whole seconds of fuel left (./timer.ts). */
+  second: number;
   of: Flown | null;
   body: InstanceHandle | null;
   flames: InstanceHandle[];
@@ -100,7 +103,7 @@ function launchSpray(st: State, x: number, z: number): void {
 export default defineSystem<State>({
   id: 'lights.sea.missile',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, of: null, body: null, flames: [], hatch: null, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, boil: 0, burst: false, wakeAt: 0, sheets: [], skim: 0, close: 0, m: [...HIDDEN] }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, second: 0, of: null, body: null, flames: [], hatch: null, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, boil: 0, burst: false, wakeAt: 0, sheets: [], skim: 0, close: 0, m: [...HIDDEN] }),
   update(st, dt) {
     const o = flownOn(st.stage);
     if (!o && !st.of && !st.trail.length && !st.fx.count) return;
@@ -231,6 +234,9 @@ export default defineSystem<State>({
         st.sound?.whoosh(0);
         st.close = 0.35;
       } else st.close -= dt;
+      const second = Math.ceil(f.fuel);
+      if (second < st.second && second <= LAST) st.sound?.beep(second <= 1);
+      st.second = second;
       st.sound?.step({ speed: fast, near: o.near, fuel: left, boost: f.boosting });
     } else if (st.body) {
       for (const h of [st.body, ...st.flames, ...st.sheets, ...st.tracers, ...st.wind.map((w) => w.h)]) h.setMatrix(HIDDEN);

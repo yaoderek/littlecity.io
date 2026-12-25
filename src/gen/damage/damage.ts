@@ -25,8 +25,10 @@
 // sound part up to its own roof line. Stone kinds never burn past soot.
 
 import { AIRBORNE } from '@/gen/airborne';
-import { isLifted, SETTLING } from '@/world/damage';
+import { floorGone, isLifted, SETTLING } from '@/world/damage';
 import { RUBBLE_REACH, shaftFall } from '@/world/rubble';
+import { fellWhole } from '@/world/stands';
+import { flagFrame } from '@/gen/flag/flag.gen';
 import { CELL_H, columnIndex, DIR4, SEA_Y, inColumnBounds, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { hash, hashCombine, rand } from '@/core/rand';
 import { styleVersion } from '@/core/style';
@@ -39,9 +41,9 @@ import { capRoof, millCap } from '@/gen/windmill/cap';
 import { DAMAGE_COLORS, RUIN, rgb } from '@/style/damage';
 import { WINDMILL } from '@/style/houses';
 import { PALETTE } from '@/style/palette';
-import { afloatTopple, chunkMatrix, debrisOf, debrisSteps, restMatrix, shaftColors, WATER_Y, type Chunk, type Look } from './debris';
+import { afloatTopple, chunkMatrix, debrisOf, debrisSteps, restMatrix, shaftColors, WATER_Y, wholeFall, type Chunk, type Look } from './debris';
 import { ashFloor, beam, crackShape, fallenBeams, groundColour, heap, raftersOn, scorchRing, sootShape, studsOn } from './extras';
-import { cutField, profileOf, STONE_KINDS, type Column, type Plane, type Profile } from './field';
+import { cutField, levelOf, profileOf, STONE_KINDS, type Column, type Plane, type Profile } from './field';
 import { isWall, mergeQuads, SHAFT_WALL, shaftOf, solidWall } from './masonry';
 import { area, backOf, bounds, centroid, clip, clonePoly, normalOf, polysOf as polysOfMesh, Soup, tint, transformPoly, vert, type Poly, type Vert } from './poly';
 import { scaffold } from './scaffold';
@@ -362,6 +364,7 @@ export function blastChunks(intact: MeshData, s: Structure, plan: ShapePlan): Ch
     return a.toppled && !a.mending ? [toppleOf(intact, prof)] : [];
   }
   const field = cutField(prof, 'now');
+  if (fellWhole(s, plan.world, plan.terrain)) return wholeUp(prof) ? [] : [wholeOf(intact, prof)];
   if (s.kind === 'tree') return treeChunks(intact, prof);
   const polys = facesOf(intact, prof);
   const { removed } = breakPolys(polys, field, true);
@@ -371,7 +374,7 @@ export function blastChunks(intact: MeshData, s: Structure, plan: ShapePlan): Ch
 /** The same, a little at a time (the flight's start is spread over the frames of the crack: src/life/mischief). */
 export function* blastSteps(intact: MeshData, s: Structure, plan: ShapePlan): Generator<void, Chunk[]> {
   const prof = profileOf(s, plan);
-  if (!prof.damaged || topplesWhole(prof) || s.kind === 'tree' || !apiece(prof)) return blastChunks(intact, s, plan);
+  if (!prof.damaged || topplesWhole(prof) || s.kind === 'tree' || !apiece(prof) || fellWhole(s, plan.world, plan.terrain)) return blastChunks(intact, s, plan);
   const field = cutField(prof, 'now');
   const polys = facesOf(intact, prof);
   yield;
@@ -383,7 +386,7 @@ export function* blastSteps(intact: MeshData, s: Structure, plan: ShapePlan): Ge
 /** What a blast took off a building, still in one piece: what is seen till its pieces are worked out. */
 export function removedMesh(intact: MeshData, s: Structure, plan: ShapePlan): MeshData | null {
   const prof = profileOf(s, plan);
-  if (!prof.damaged || topplesWhole(prof) || s.kind === 'tree' || !apiece(prof)) return null;
+  if (!prof.damaged || topplesWhole(prof) || s.kind === 'tree' || !apiece(prof) || fellWhole(s, plan.world, plan.terrain)) return null;
   const soup = new Soup();
   for (const p of debrisPart(breakPolys(facesOf(intact, prof), cutField(prof, 'now'), true).removed, prof)) {
     const q = clonePoly(p);
@@ -408,8 +411,9 @@ function* chunkSteps(intact: MeshData, removed: readonly Poly[], prof: Profile, 
   let sig = hashCombine(s.seed, intact.position.length, styleVersion());
   for (const c of s.cells) sig = hashCombine(sig, c, (plan.world.blocks.get(c)?.ruin ?? 0) & ~SETTLING);
   const r = shaftFall(s, plan.world) >= 0 ? RUBBLE_REACH : 1;
+  for (const col of prof.columns.values()) if (col.fell) sig = hashCombine(sig, Math.round(col.wreckBase * 100), Math.round((col.onHeap ?? 0) * 100));
   for (const col of prof.columns.values())
-    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) sig = hashCombine(sig, Math.round((prof.openGround(col.x + dx, col.z + dz, Math.max(col.base, SEA_Y)) ?? -1) * 100));
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) sig = hashCombine(sig, Math.round((prof.openGround(col.x + dx, col.z + dz, Math.max(levelOf(col), SEA_Y)) ?? -1) * 100));
   let e = lately.get(s.id);
   if (!e || e.sig !== sig) {
     e = { sig, chunks: yield* debrisSteps(debrisPart(removed, prof), prof, look()) };
@@ -453,11 +457,11 @@ function lookOf(polys: readonly Poly[], prof: Profile, field: Field): Look {
 /** The rubble heaps of a structure's columns blown down, as they lie once its pieces have landed (the flight raises them as the pieces come in). Null if there are none. */
 export function heapsOf(intact: MeshData, s: Structure, plan: ShapePlan): MeshData | null {
   const prof = profileOf(s, plan);
-  if (s.kind === 'dock' || s.kind === 'tree' || afloat(prof)) return null;
+  if (s.kind === 'dock' || s.kind === 'tree' || afloat(prof) || fellWhole(s, plan.world, plan.terrain)) return null;
   const polys = polysOfMesh(intact);
   const color = mix3(averageColor(polys, wallInks(polys)), rgb(DAMAGE_COLORS.rubble), 0.55);
   const b = new MeshBuilder({ ink: s.id });
-  for (const col of prof.columns.values()) if (col.stage === 3 && col.cause === 'blast' && !col.mending) heap(b, col, hash(s.seed, col.x, col.z), color);
+  for (const col of prof.columns.values()) if (col.stage === 3 && col.cause === 'blast' && !col.mending && ownHeap(col)) heap(b, col, hash(s.seed, col.x, col.z), color);
   return b.vertexCount > 0 ? b.build() : null;
 }
 
@@ -478,7 +482,7 @@ export function damageOutput(out: GenOutput, s: Structure, plan: ShapePlan): Gen
   const lifted = s.cells.filter((c) => isLifted(plan.world.blocks.get(c)?.ruin));
   if (lifted.length === s.cells.length) return { mesh: mergeMeshes([]), anchors: out.anchors };
   if (lifted.length) out = { ...out, mesh: outOf(out.mesh, new Set(lifted)) };
-  const mesh = s.kind === 'tree' ? treeDamage(out.mesh, prof) : afloat(prof) ? afloatDamage(out.mesh, prof) : buildingDamage(out.mesh, prof);
+  const mesh = fellWhole(s, plan.world, plan.terrain) ? wholeDamage(out.mesh, prof) : s.kind === 'tree' ? treeDamage(out.mesh, prof) : afloat(prof) ? afloatDamage(out.mesh, prof) : buildingDamage(out.mesh, prof);
   return { mesh, anchors: out.anchors };
 }
 
@@ -640,7 +644,7 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
       if (!b) continue;
       // From where the column was destroyed, while it lies wrecked and while it is built back up (the new
       // walls rise in front of it): a sound neighbour is never left open to be seen into.
-      const floorY = a.stage === 3 ? a.wreckBase : Math.max(a.base, a.top - CELL_H);
+      const floorY = a.fell ? Math.max(a.wreckBase, b.base) : a.stage === 3 ? a.wreckBase : Math.max(a.base, a.top - CELL_H);
       const pts: [number, number, number][] = [];
       const steps = Math.round(1 / T);
       for (let i = 0; i <= steps; i++) {
@@ -691,7 +695,7 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
     const x0 = col.x + inset(-1, 0), x1 = col.x + 1 - inset(1, 0);
     const z0 = col.z + inset(0, -1), z1 = col.z + 1 - inset(0, 1);
     if (col.stage === 3 && (!col.mending || col.phases.clear < 1)) {
-      if (s.kind === 'dock') continue;
+      if (s.kind === 'dock' || (col.fell && !ownHeap(col))) continue;
       const color = col.cause === 'fire' && !stone ? C.ash : mix3(C.rubble, wallColor, 0.3);
       ashFloor(extras, x0, z0, x1, z1, col.wreckBase + 0.02, color);
     } else if (col.top - col.base > CELL_H + 1e-6 || col.stage === 3) {
@@ -779,7 +783,7 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
       extras.setColor(C.char).setPattern(PATTERN.none).setInk('beams');
       fallenBeams(extras, col, seed, col.wreckBase + (col.top - col.wreckBase) * 0.6);
     }
-    if (col.stage === 3 && col.cause === 'blast' && !settling && s.kind !== 'dock') {
+    if (col.stage === 3 && col.cause === 'blast' && !settling && s.kind !== 'dock' && ownHeap(col)) {
       heap(extras, col, hash(seed, col.x, col.z), mix3(wallColor, C.rubble, 0.55));
     }
     scorched(col);
@@ -842,6 +846,33 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
   if (!soup.empty) meshes.push(soup.build());
   if (extras.vertexCount > 0) meshes.push(extras.build());
   return meshes.length === 1 ? meshes[0]! : mergeMeshes(meshes);
+}
+
+/** (Fighting 39) It makes a heap of its own: not on another's, where what it stood on fell too, nor in the water. */
+const ownHeap = (col: Column): boolean => !col.fell || (!col.onHeap && col.wreckBase !== SEA_Y);
+
+/** Going up again: a flag being put back on what was mended under it. */
+const wholeUp = (prof: Profile): boolean => [...prof.columns.values()].some((c) => c.mending);
+function wholeOf(intact: MeshData, prof: Profile): Chunk {
+  const m = prof.s.kind === 'flag' ? flagFrame(prof.s.cells[0]!, prof.plan.world.seed) : null;
+  return wholeFall(polysOfMesh(intact), prof, m ? [m[8]!, m[9]!, m[10]!] : null);
+}
+/** A flag, a tree or a gun that came down with what it stood on: it lies where it fell. */
+function wholeDamage(intact: MeshData, prof: Profile): MeshData {
+  if (wholeUp(prof)) return intact;
+  const soup = new Soup();
+  if (![...prof.columns.values()].some((c) => c.settling)) {
+    const ch = wholeOf(intact, prof);
+    const m = restMatrix(ch);
+    if (!ch.gone) for (const p of ch.polys) {
+      transformPoly(p, m);
+      tint(p, rgb(DAMAGE_COLORS.dust), 0.12);
+      // (Cloth on the ground does not wave.)
+      for (const v of p.v) v[10] = 0;
+      soup.add(p);
+    }
+  }
+  return soup.empty ? mergeMeshes([]) : soup.build();
 }
 
 /** Where a blown-down tree snaps: just above its foot. */
@@ -1113,6 +1144,12 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
   };
   const build: GeneratorRegistry['build'] = (s, plan, parts) => {
     if (!s.cells.some((c) => plan.world.blocks.get(c)?.ruin)) {
+      // (Fighting 38) A floor whose deck was lifted out goes with it.
+      const bare = s.cells.filter((c) => floorGone(plan.world, c));
+      if (bare.length) {
+        const o = reg.build(s, plan, parts);
+        return { ...o, mesh: outOf(o.mesh, new Set(bare)) };
+      }
       drop(s.id);
       return reg.build(s, plan, parts);
     }

@@ -4,7 +4,7 @@
 // inside where it is open. Drawn in their places they are the mass again, to the last window.
 
 import { rand } from '@/core/rand';
-import { CELL_H } from '@/core/grid';
+import { above, CELL_H, key, type CellKey } from '@/core/grid';
 import { AIRBORNE } from '@/gen/airborne';
 import { allGenerators, allParts } from '@/gen/discover';
 import { PATTERN, type MeshData } from '@/gen/mesh';
@@ -31,23 +31,38 @@ export interface Mass {
   /** Its stones. */
   stones: number[];
   ids: readonly StructureId[];
+  cells: ReadonlySet<CellKey>;
 }
 
 /** `from`: the world point the stones' places are told from. Fills `masses` with which stones are whose. */
 export function* lumpsOf(shape: ShapePlan, masses: readonly Mass[], from: readonly [number, number, number], seed: number): Generator<void, Stone[]> {
   const inside = rgb('#b9a68f'), out: Stone[] = [];
-  const all = masses.reduce((n, m) => n + m.ids.reduce((k, id) => k + shape.structures.get(id)!.cells.length, 0), 0);
+  const all = masses.reduce((n, m) => n + m.cells.size, 0);
   // (A great mass in greater lumps: as many as there may be.)
   const grow = Math.max(1, (all / 22 / MOST) ** (1 / 3)), wide = LUMP.wide * grow, high = LUMP.high * grow;
   for (const [mi, m] of masses.entries()) {
     const lumps = new Map<number, { mesh: MeshData; corner: number }[]>();
     let n = 0;
-    for (const id of m.ids) {
+    // (The floors laid on its decks go with it.)
+    const decks = new Set<CellKey>(), floors = new Set<StructureId>();
+    for (const c of m.cells) {
+      const f = shape.floorAt.get(above(c));
+      if (f === undefined || shape.world.blocks.has(above(c))) continue;
+      floors.add(f);
+      decks.add(above(c));
+    }
+    for (const id of [...m.ids, ...floors]) {
+      const of = floors.has(id) ? decks : m.cells, all = shape.structures.get(id)?.cells.every((c) => of.has(c)) ?? false;
       const mesh = drawingOf(shape, id), p = mesh?.position;
       if (!mesh || !p) continue;
       yield;
       for (let i = 0; i < p.length; i += 9) {
         const x = (p[i]! + p[i + 3]! + p[i + 6]!) / 3, y = (p[i + 1]! + p[i + 4]! + p[i + 7]!) / 3, z = (p[i + 2]! + p[i + 5]! + p[i + 8]!) / 3;
+        if (!all) {
+          // (Only what is of this mass: the rest of the building stands.)
+          const nn = mesh.normal, cx = Math.floor(x - nn[i]! * 0.06), cz = Math.floor(z - nn[i + 2]! * 0.06), cy = Math.max(0, Math.floor((y - nn[i + 1]! * 0.06) / CELL_H));
+          if (!of.has(key(cx, cy, cz)) && !(cy > 0 && of.has(key(cx, cy - 1, cz)) && !shape.structureAt.has(key(cx, cy, cz)))) continue;
+        }
         const row = Math.floor(y / high), gx = Math.floor((x + (row % 2) * wide * 0.5) / wide), gz = Math.floor((z + (row % 2) * wide * 0.5) / wide);
         const k = row * 1048576 + gx * 1024 + gz, l = lumps.get(k), t = { mesh, corner: i / 3 };
         if (l) l.push(t);

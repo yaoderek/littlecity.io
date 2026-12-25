@@ -101,6 +101,9 @@ export const ruinSettling = (v: number | undefined): boolean => ((v ?? 0) & SETT
 export const LIFTED = STAGE | SETTLING;
 export const isLifted = (v: number | undefined): boolean => ((v ?? 0) & (STAGE | BLAST | MENDING | SETTLING)) === LIFTED;
 
+/** A floor (not a block) whose deck was lifted out. */
+export const floorGone = (w: Pick<World, 'blocks'>, c: CellKey): boolean => !w.blocks.has(c) && isLifted(w.blocks.get(below(c))?.ruin);
+
 /** Houses nobody, has no dressing, no shop: half-destroyed or worse, or in scaffolding. */
 export const ruinUninhabitable = (v: number | undefined): boolean => ruinStage(v) >= 2 || ruinMending(v);
 

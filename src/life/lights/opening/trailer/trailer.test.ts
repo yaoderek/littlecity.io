@@ -1,32 +1,15 @@
-// The opening film's clock, its words and its limits (Slice 07, 09), without a card.
+// The opening film's clock and its limits (Slice 07, 09), without a card.
 import { describe, expect, test } from 'vitest';
-import { LANGS } from '@/i18n/index';
 import { onWall, profile, wallAt, type Wall } from '../../films/ink/water';
-import lines from '../opening.lines';
-import { FILM, WORDS } from './beats';
-import { canWrite } from './hand';
+import { FILM, TITLE } from './beats';
 import { AT } from './way';
 import { beamOff, burns } from './world';
 
 describe('the opening film', () => {
   test('its moments follow one another, and it is over within 48 seconds', () => {
-    const all = [AT.out, AT.wind, AT.sail, AT.bow, AT.speck, AT.bolt, AT.under, AT.eye, AT.arm, AT.blow, AT.cups, AT.look, AT.thrown, AT.lands, AT.still, AT.falls, FILM.white, ...FILM.wash, FILM.down, FILM.length];
+    const all = [AT.out, AT.wind, AT.sail, AT.bow, AT.speck, AT.bolt, AT.under, AT.eye, AT.arm, AT.blow, AT.cups, AT.look, AT.thrown, AT.lands, AT.still, AT.falls, FILM.under, FILM.touch, FILM.hers, FILM.sand, FILM.down, TITLE.go, TITLE.gone, FILM.length];
     all.forEach((t, i) => expect(t).toBeGreaterThan(all[i - 1] ?? 0));
     expect(FILM.length).toBeLessThan(48);
-  });
-  test('one line at a time, none in the storm, each up long enough to be read twice in every language', () => {
-    WORDS.forEach((w, i) => {
-      if (i) expect(w.from).toBeGreaterThanOrEqual(WORDS[i - 1]!.gone);
-      expect(w.gone <= AT.sail || w.from >= FILM.wash[0]).toBe(true);
-      // (At 26 letters a second, or 12 characters.)
-      for (const l of LANGS) {
-        const text = lines.byLang[l][w.key] as string, pace = /[぀-鿿가-힯]/.test(text) ? 12 : 26;
-        expect(w.gone - w.from, `${w.key} ${l}`).toBeGreaterThan((2 * text.length) / pace);
-      }
-    });
-  });
-  test('the hand has every letter of the languages it writes', () => {
-    for (const l of ['en', 'es', 'fr', 'pt', 'de', 'tr'] as const) for (const w of WORDS) expect(canWrite(lines.byLang[l][w.key] as string), `${l} ${w.key}`).toBe(true);
   });
   test('the beam is on her at each of its passes, and has stopped there when it goes out', () => {
     for (const p of AT.pass.slice(0, 2)) expect(Math.abs(beamOff(p))).toBeLessThan(0.02);

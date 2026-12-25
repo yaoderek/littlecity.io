@@ -15,6 +15,7 @@ export class Morning {
   private yaw: number | null = null;
   private tower: HTMLCanvasElement | null = null;
   private across = 1;
+  private tried = 0;
   placed: { title: [number, number, number]; tower: [number, number]; horizon: number } | null = null;
 
   constructor(parent: HTMLElement) {
@@ -34,31 +35,37 @@ export class Morning {
     g.putImageData(im, 0, 0);
     this.tower = c;
   }
-  /** `side`: which side of the picture the tower stands on, as it did in the storm (-1 left, 1 right). */
-  draw(t: number, eye: EyePose | null, dark: string, side: -1 | 1): void {
+  /** `side`: which side of the picture the tower stands on, as it did in the storm (-1 left, 1 right). The title stands at `at`, `on` 1 to 0 (a tap: it stops there and goes). */
+  draw(t: number, eye: EyePose | null, dark: string, side: -1 | 1, at = t, on = 1): void {
     const g = this.g, w = this.canvas.clientWidth, h = this.canvas.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
     if (!g || !w) return;
     if (this.canvas.width !== Math.round(w * dpr)) [this.canvas.width, this.canvas.height] = [Math.round(w * dpr), Math.round(h * dpr)];
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    if (t < FILM.white || t >= TITLE.gone || !eye) return;
+    const title = (k: number, off: number): void => writeTitle(g, k, w * (w < h ? 0.585 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 860, h * 0.95), dark, off, dpr);
+    // (Drawn once under the film's first dark: made as it is first seen, it would hold the morning up.)
+    if (t < FILM.sand - 0.6 && this.tried < 3) {
+      this.tried++;
+      title(1, 0);
+    }
+    if (t < FILM.sand - 0.6 || t >= TITLE.gone || !eye) return;
     // (The tower keeps the place the still view gives it once the eye comes down: not the first eye seen, which may not have come to the beach yet.)
     if (this.yaw === null || t <= FILM.down) this.yaw = eye.yaw;
     const f = h / 2 / Math.tan((eye.fov * DEG) / 2), flat = h / 2 + Math.tan(eye.pitch * DEG) * f, left = 1 - smooth(TITLE.go, TITLE.gone, t);
     // The tower, ten degrees high, its foot lost in the morning's mist.
     const off = ((this.yaw + side * (w < h ? -8 : -24) - eye.yaw) * DEG), x = w / 2 - Math.tan(off) * f, tall = Math.tan(11 * DEG) * f;
     if (Math.abs(off) < 1 && tall < h * 2) {
-      g.globalAlpha = 0.55 * left;
+      g.globalAlpha = 0.55 * left * smooth(FILM.sand - 0.6, FILM.sand + 0.2, t);
       if (this.tower) g.drawImage(this.tower, x - (tall * this.across) / 2, flat - tall, tall * this.across, tall);
       g.globalAlpha = 1;
     }
     // Gulls, on twos; over the title or under it, never across it.
     const two = Math.floor(t * 12);
-    g.globalAlpha = 0.85 * left * smooth(FILM.wash[1] - 0.6, FILM.wash[1] + 0.2, t);
+    g.globalAlpha = 0.85 * left * smooth(FILM.sand - 0.4, FILM.sand + 0.4, t);
     g.strokeStyle = dark;
     g.lineCap = 'round';
     for (let i = 0; i < 6; i++) {
-      const s = (0.012 + 0.012 * hash(i, 2)) * Math.max(w, h) * 0.6, gx = w * (0.12 + 0.13 * i + 0.05 * hash(i, 3)) + (t - 40) * w * 0.012 * (1 + hash(i, 4)), sky = flat - tall * (0.5 + 1.1 * hash(i, 5)) - 4 * Math.sin(t + i), gy = sky > h * 0.05 && sky < h * 0.42 ? h * (0.02 + 0.045 * hash(i, 7)) : sky, up = Math.sin(two * 0.9 + i * 2) * 0.35 + 0.25;
+      const s = (0.012 + 0.012 * hash(i, 2)) * Math.max(w, h) * 0.6, gx = w * (0.12 + 0.13 * i + 0.05 * hash(i, 3)) + (t - 38.7) * w * 0.012 * (1 + hash(i, 4)), sky = flat - tall * (0.5 + 1.1 * hash(i, 5)) - 4 * Math.sin(t + i), gy = sky > h * 0.05 && sky < h * 0.42 ? h * (0.02 + 0.045 * hash(i, 7)) : sky, up = Math.sin(two * 0.9 + i * 2) * 0.35 + 0.25;
       g.lineWidth = Math.max(1.4, s * 0.11);
       g.beginPath();
       g.moveTo(gx - s, gy - s * up);
@@ -66,10 +73,10 @@ export class Morning {
       g.quadraticCurveTo(gx + s * 0.45, gy - s * (up + 0.35), gx + s, gy - s * up);
       g.stroke();
     }
-    this.placed = { title: [w * (w < h ? 0.46 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 620, h * 0.95)], tower: [Math.round(x), Math.round(tall)], horizon: Math.round(flat) };
-    g.globalAlpha = 1;
-    const k = clamp((t - TITLE.from) / (TITLE.to - TITLE.from));
-    if (k > 0) writeTitle(g, k, w * (w < h ? 0.46 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 620, h * 0.95), dark, clamp((t - TITLE.go) / (TITLE.gone - TITLE.go)));
+    this.placed = { title: [w * (w < h ? 0.585 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 860, h * 0.95)], tower: [Math.round(x), Math.round(tall)], horizon: Math.round(flat) };
+    g.globalAlpha = on;
+    const k = clamp((at - TITLE.from) / (TITLE.to - TITLE.from));
+    if (k > 0 && on > 0) title(k, clamp((at - TITLE.go) / (TITLE.gone - TITLE.go)));
     g.globalAlpha = 1;
   }
   release(): void {

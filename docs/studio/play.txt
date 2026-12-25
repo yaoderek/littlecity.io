@@ -1,6 +1,6 @@
 # The whole game
-! start | A brand-new game from the start | NEW opening: one unbroken film with words. For sound, click while it is still loading (a click later skips the film).
-opening-film | NEW: just the opening film, now one unbroken move | For sound, click while it is still loading (a click later skips it). 47 seconds, from the lantern to the beach.
+! start | A brand-new game from the start | NEW opening: no story text, a faster wave, she surfs onto your beach, new title. For sound, click while it is still loading (a click later skips the film).
+opening-film | NEW: just the opening film | For sound, click while it is still loading (a click later skips it). 45 seconds.
 first-launch | NEW: take the boat the second it's mended | The pointing hand is on it. Click any time, even mid-repair.
 set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
@@ -13,7 +13,12 @@ resting | NEW: the town while you're away | It earns slowly when nobody is playi
 # Around home
 send-home | NEW: send your ships home | One button for each ship and one for all. You can also sell a ship for half her price.
 # The missile
-missile | NEW: fly the missile at the Iron City | Click fires. W up, S down, A and D turn, Shift boosts, click blows it up. E buys the next one for 2,000 gold, ready at once.
+missile-great | NEW: knock down the Great Lighthouse | Click fires. Hit it at the foot, the middle or the lantern: it falls the way you were flying. Three minutes later it stands again.
+missile-beacon | NEW: knock down Firstlight | It falls where you hit it.
+missile-fallen | NEW: knock down the Fallen Tower | The same.
+missile-rock | NEW: knock down Wreckers' Rock | The same.
+town-bombarded | NEW: nothing hangs in the air | Flags, chimneys and cranes fall when what held them breaks.
+missile | NEW: fly the missile at the Iron City | A clock counts down in flight and it goes off at zero; Shift burns it faster. Click fires. W up, S down, A and D turn, Shift boosts, click blows it up. E buys the next one for 2,000 gold, ready at once.
 missile-fleet | NEW: fly the missile at a fleet | Eight warships ahead.
 # Fights
 fleet-lesson | NEW: learn to lead your fleet | Your new ship launches. Click "Add her to your fleet" after about 20 seconds, then "Learn to lead your fleet" in Missions. One small fight, under a minute.

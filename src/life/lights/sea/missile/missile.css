@@ -2,8 +2,43 @@
    out, and is back as the view comes home. What it needs stays: the layer that takes the hands, its own few words. */
 .lc-flying .lc-toasts,
 .lc-flying .lc-ui > :not([data-ui="job-layer"], [data-ui="sea"], .lc-whiteout, style),
-.lc-flying [data-ui="sea"] > :not(.lc-pass) {
+.lc-flying [data-ui="sea"] > :not(.lc-pass, .lc-fuse) {
   opacity: 0 !important;
   visibility: hidden !important;
   transition: opacity 0.25s ease, visibility 0s linear 0.25s;
 }
+
+/* The missile's clock (./timer.ts). */
+.lc-fuse {
+  position: absolute;
+  top: max(6vh, env(safe-area-inset-top));
+  left: 50%;
+  width: 190px;
+  margin-left: -95px;
+  text-align: center;
+  color: #fff;
+  font-size: 58px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  /* (The drawing's own ink round it: it reads on pale sky, cloud and stone alike.) */
+  -webkit-text-stroke: 7px #3a2a33;
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+.lc-fuse[hidden] { display: none; }
+.lc-fuse b { font-weight: inherit; }
+.lc-fuse i { font-style: normal; font-size: 0.55em; }
+.lc-fuse s {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: currentcolor;
+  box-shadow: 0 0 0 3px #3a2a33;
+}
+.lc-fuse-fast { color: #ffd76a; }
+.lc-fuse-last { color: #ff4b3a; animation: lc-fuse-beat 0.5s ease-out infinite; }
+@keyframes lc-fuse-beat { from { scale: 1.14; } to { scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .lc-fuse-last { animation: none; } }
+@media (max-width: 700px) { .lc-fuse { font-size: 44px; } }

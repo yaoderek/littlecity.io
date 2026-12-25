@@ -63,8 +63,8 @@ export class FilmSound {
     document.addEventListener('visibilitychange', this.hidden);
   }
 
-  /** The film stands at `t`; `level`: all of its beds and its tone brought down together (a tap: 0 as the paper comes). */
-  at(t: number, level = 1): void {
+  /** The film stands at `t`; `level`: all of its beds and its tone brought down together (a tap: 0 as the paper comes); `music` false: none of its notes. */
+  at(t: number, level = 1, music = true): void {
     const d = this.desk, s = this.score;
     if (!d) return;
     for (const id of Object.keys(s.beds) as LoopId[]) d.loop(id, Math.max(t < s.beds[id]!.at(-1)![0] ? COMING : 0, levelAt(s.beds[id]!, t) * level), 0.12);
@@ -72,7 +72,7 @@ export class FilmSound {
     if (passed(s.still.map((x) => [x] as const), this.was, t).length) d.still(0.12);
     for (const [, id, gain = 1, rate = 1] of passed(s.hits, this.was, t)) if (level > 0.5) d.play(id, null, { gain, rate });
     const notes = passed(s.notes, this.was, t);
-    if (notes.length) d.notes(notes.map(([, midi, hard, held = 2.6]) => ({ midi, hard, held, at: 0 })));
+    if (music && notes.length) d.notes(notes.map(([, midi, hard, held = 2.6]) => ({ midi, hard, held, at: 0 })));
     this.was = t;
     d.frame();
   }

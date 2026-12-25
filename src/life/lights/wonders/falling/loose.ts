@@ -96,8 +96,7 @@ export function looseAfter(shape: ShapePlan, box: readonly [number, number, numb
       neck = { y: (cut + 1) * CELL_H, x, z, r: Math.max(1, far[Math.floor(far.length * 0.9)]!) };
     }
   }
-  const now = masses(left, cut), out: Loose[] = [], taken = new Set<StructureId>();
-  // (A building goes with the greatest mass it is of.)
+  const now = masses(left, cut), out: Loose[] = [];
   for (const m of [...now.list].sort((a, b) => b.cells.length - a.cells.length)) {
     if (m.land) continue;
     const from = was.list[was.mass.get(m.cells[0]!)!]!;
@@ -105,20 +104,16 @@ export function looseAfter(shape: ShapePlan, box: readonly [number, number, numb
       const lost = from.cells.reduce((n, c) => n + (gone.has(c) ? 1 : 0), 0) / from.cells.length;
       if (lost === 0 || (lost < LOST && m.cells.length > from.cells.length * 0.5)) continue;
     }
-    const ids: StructureId[] = [], cells: CellKey[] = [];
+    const ids = new Set<StructureId>(), cells: CellKey[] = [];
     let low = Infinity;
     for (const c of m.cells) {
       const id = structureAt.get(c);
       low = Math.min(low, keyY(c));
-      if (id === undefined || taken.has(id) || leave(id)) continue;
-      taken.add(id);
-      const all = shape.structures.get(id)!.cells.filter((q) => left.has(q));
-      // (Most of it stands on the land: it stays.)
-      if (all.filter((q) => { const n = now.mass.get(q); return n !== undefined && now.list[n]!.land; }).length > all.length / 2) continue;
-      ids.push(id);
-      for (const q of all) cells.push(q);
+      if (id === undefined || leave(id)) continue;
+      ids.add(id);
+      cells.push(c);
     }
-    if (ids.length) out.push({ ids, cells, neck: neck && low >= cut && m.cells.length > 30 ? neck : null });
+    if (ids.size) out.push({ ids: [...ids], cells, neck: neck && low >= cut && m.cells.length > 30 ? neck : null });
   }
   // (Only the greatest goes over the neck; the rest have nothing left to lean on.)
   out.forEach((l, i) => i > 0 && (l.neck = null));
