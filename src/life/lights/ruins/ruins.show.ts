@@ -76,6 +76,8 @@ interface State {
   /** The quarter of the day the Carillon last played, and seconds to the Bathhouse's next steam. */
   quarter: number | null;
   steam: number;
+  /** How dark it is, 0 to 1. */
+  dark: number;
 }
 const states = new WeakMap<LifeStage, State>();
 
@@ -355,6 +357,14 @@ function look(st: State): void {
   }
 }
 
+/** The light a mended one spills round its foot at night (0 to 1), as a home's at its door: for the page's firelight (src/ui/lights/firelight.ts). */
+export function ruinPoolsOn(stage: LifeStage): readonly { x: number; y: number; z: number; reach: number; strength: number }[] {
+  const st = states.get(stage);
+  if (!st || st.dark < 0.25) return [];
+  const strength = 0.6 * Math.min(1, (st.dark - 0.25) / 0.5);
+  return [...st.drawn.values()].filter((d) => d.landed && d.t === null).map((d) => ({ x: d.x, y: d.y, z: d.z, reach: 5, strength }));
+}
+
 /** (Pictures) Seconds into its mending, or null. */
 export const mendingOf = (stage: LifeStage, id: string): number | null => states.get(stage)?.drawn.get(id)?.t ?? null;
 
@@ -362,7 +372,7 @@ export default defineSystem<State>({
   id: 'lights.ruins',
   order: 44,
   create(ctx) {
-    const st: State = { stage: ctx.stage, seed: ctx.seed, shape: null, drawn: new Map(), again: 0, day: null, quarter: null, steam: 0 };
+    const st: State = { stage: ctx.stage, seed: ctx.seed, shape: null, drawn: new Map(), again: 0, day: null, quarter: null, steam: 0, dark: 0 };
     states.set(ctx.stage, st);
     return st;
   },
@@ -378,6 +388,7 @@ export default defineSystem<State>({
       st.again = 0.4;
       look(st);
     }
+    st.dark = 1 - signals.time.light;
     alive(st, dt, signals);
     for (const d of st.drawn.values()) {
       if (d.t !== null) goUp(st, d, dt);

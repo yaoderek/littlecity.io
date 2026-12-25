@@ -38,6 +38,16 @@ try {
   await page.waitForTimeout(2500);
   await shot('after');
   console.log('columns seen', before, await seen(), 'gold a second, Blocks a minute', await page.evaluate(() => [window.__lc.lights.rate, window.__lc.lights.blocksAMinute]));
+  if (kind === 'sundial') {
+    // Mended, a click on it turns the day.
+    const phase = () => page.evaluate(() => window.__lc.signals.time.phase);
+    await page.evaluate(() => window.__lc.signals.hold('run'));
+    const was = await phase();
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(3500);
+    console.log('the day, before its click and after', was, await phase());
+    await hold('day');
+  }
   const cam = await page.evaluate(() => window.__lc.view.getCamera());
   await page.evaluate((c) => window.__lc.view.setCamera({ ...c, zoom: 0.35 }), cam);
   await page.waitForTimeout(1500);
