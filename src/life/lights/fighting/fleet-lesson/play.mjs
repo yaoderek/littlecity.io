@@ -54,11 +54,17 @@ const until = async (what, ok, most = 30, each) => {
     const s = await see();
     if (tell(s) && s.note) await shot(s.note.replace(/[^\w]+/g, '-').slice(0, 40));
     if (ok(s)) return s;
-    if (Date.now() > end) { log(`GAVE UP on: ${what}`); await shot('gave-up'); return null; }
+    if (Date.now() > end) { log(`GAVE UP on: ${what}  ${JSON.stringify(s)}`); await why(); await shot('gave-up'); throw new Error(what); }
     await each?.(s);
     await page.waitForTimeout(250);
   }
 };
+/** What the lesson itself says of now, when a step does not come. */
+const why = async () => log(JSON.stringify(await page.evaluate(async () => {
+  const at = '/src/life/lights/fighting/', [show, rules, fl, c, attack, hold, great, emp] = await Promise.all([`${at}fleet-lesson/fleet-lesson.show.ts`, `${at}fleet-lesson/fleet-lesson.rules.ts`, `${at}fleet/fleet.rules.ts`, '/src/empire/lights/shared/content.ts', `${at}town-attack/town-attack.rules.ts`, '/src/life/lights/films/hold.ts', `${at}wonder-fights/quiet.show.ts`, '/src/life/lights/empire.ts'].map((p) => import(p)));
+  const e = window.__lc.lights, stage = window.__lc.view?.stage, l = c.contentOf(e, rules.default);
+  return { ready: l?.ready, phase: l?.phase, foe: l?.foe, robbed: l?.robbed, swapTo: l?.swapTo?.key, out: l?.out, waits: stage ? show.lessonWaits(stage) : 'no stage', raiding: e.raiding, attack: !!c.contentOf(e, attack.default)?.now, film: [hold.filmHolds(), hold.filmShown()], great: stage ? great.inGreatFight(stage) : null, empire: stage ? !!emp.empireOf(stage) : null, ships: c.contentOf(e, fl.default)?.ships().map((s) => ({ key: s.key, lies: s.lies, guns: s.guns, order: s.order, x: Math.round(s.x), z: Math.round(s.z) })) };
+}).catch((e) => String(e))));
 const held = new Set();
 const keys = async (want) => {
   for (const k of [...held]) if (!want.includes(k)) { held.delete(k); await page.keyboard.up(k); }
@@ -81,7 +87,7 @@ try {
   await page.waitForTimeout(600);
   await shot('add-her');
   if (s) await press((await page.locator('[data-ui="fleet-lesson-add"]').boundingBox().then((b) => [b.x + b.width / 2, b.y + b.height / 2])));
-  s = await until('the row', (x) => x.lesson.state === 'wanted' && x.rows.some((r) => /lead your fleet/.test(r)), 20);
+  s = await until('the row', (x) => x.lesson.state === 'wanted' && x.rows.some((r) => /lead your fleet/.test(r)), 8);
   log(`missions: ${s?.rows.join(' / ')}`);
   await page.waitForTimeout(3500);
   await shot('she-falls-in');
@@ -147,6 +153,8 @@ try {
   await until('all quiet', (x) => !x.thanks && !x.note && !x.lesson.limp, 95);
   s = await see();
   log(`after: ships ${s.ships.join(', ')}; hits ${JSON.stringify(s.hits)}; gold ${s.gold}; rows ${s.rows.join(' / ')}`);
+} catch (e) {
+  console.log(`STOPPED: ${e.message}`);
 } finally {
   console.log(errors.length ? `PAGE ERRORS\n${errors.join('\n')}` : 'no page errors');
   await browser.close();

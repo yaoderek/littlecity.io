@@ -4,7 +4,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { strikeFoe, tellHer } from '@/empire/lights/fighting/foes';
 import duel from '../duel/duel.rules';
 import { fleetSea } from '../fleet/fleet.sea';
-import longship, { LESSON_BAND } from '../foes/longship/longship.rules';
+import longship from '../foes/longship/longship.rules';
 import lesson, { LESSON_FOE, SEA } from './fleet-lesson.rules';
 
 const COGS = [{ id: 1, kind: 'cog' }];

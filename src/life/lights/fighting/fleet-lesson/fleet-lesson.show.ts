@@ -10,6 +10,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
+import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf, drawingOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -40,7 +41,7 @@ export const lessonOf = (stage: LifeStage): FleetLesson | null => {
 
 /** Something that wants all of her is on: the lesson waits. */
 export function lessonWaits(stage: LifeStage): boolean {
-  const e = empireOf(stage);
+  const e = empireOf(stage) as Empire | null;
   if (!e) return true;
   const v = seaOf(stage)?.voyage;
   return e.raiding !== null || !!contentOf(e, townAttack)?.now || filmHolds() || filmShown() > 0 || inGreatFight(stage) || (!!v?.helm && roughPace(e, v.boat.x, v.boat.z) < 1);

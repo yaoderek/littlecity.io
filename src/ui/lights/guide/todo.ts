@@ -426,7 +426,9 @@ function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: re
   // sight's stop (Neighbours 03b), a show's own mission (World 11: a lookout tower that has seen her), and (Home 18) her
   // first charter, route or great work, which is done in a moment, once.
   const room = n - 1;
-  const kept = ['town-', 'show-', REALM_ID].map((p) => rest.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s);
+  // (Home 34) And the small fight that teaches her fleet, which waits for her click and is done once: the surest of all.
+  const others = rest.filter((s) => s.id !== 'show-fleet-lesson'), lesson = rest.filter((s) => s.id === 'show-fleet-lesson');
+  const kept = [...['town-', 'show-', REALM_ID].map((p) => others.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s), ...lesson];
   let shown = rest.slice(0, room);
   if (room > 0 && kept.some((s) => !shown.includes(s))) {
     const keep = kept.slice(-room);
