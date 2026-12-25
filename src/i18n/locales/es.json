@@ -315,7 +315,7 @@
   "Sail there": "Navegar hasta allí",
   "Build up the fire for {gold} gold: its light reaches further": "Agranda el fuego por {gold} de oro: su luz llega más lejos",
   "Next": "Siguiente",
-  "A trader is at your shore. Tap her bubble to see her deals.": "Hay una mercader en tu orilla. Toca su burbuja para ver sus tratos.",
+  "A trader is here! Tap the bubble to see what’s for sale.": "¡Ha llegado una comerciante! Toca la burbuja para ver qué vende.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Saldrán saqueadores de la niebla. Coloca un Cañón junto a la orilla.",
   "{n} more people to house. Boats come to empty homes.": {
     "one": "Falta alojar a {n} persona. Los botes vienen a las casas vacías.",
@@ -417,9 +417,9 @@
   "{gold} gold a block": "{gold} de oro por bloque",
   "Catch it yourself": "Péscalo tú",
   "From your {place}": "Sale de: {place}",
-  "Her trader is at your shore now": "Su comerciante está ahora en tu costa",
-  "Her trader is nearly here": "Su comerciante está a punto de llegar",
-  "Her trader comes in about {n} minutes": {
+  "Their trader is at your shore now": "Su comerciante está ahora en tu costa",
+  "Their trader is nearly here": "Su comerciante está a punto de llegar",
+  "Their trader comes in about {n} minutes": {
     "one": "Su comerciante llega en {n} minuto más o menos",
     "other": "Su comerciante llega en unos {n} minutos"
   },

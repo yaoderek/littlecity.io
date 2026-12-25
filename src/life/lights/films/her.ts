@@ -21,6 +21,7 @@ import { hullOf } from '../sea/boat.system';
 import { RIG } from '../sea/meshes';
 import { lookOf } from '../ships/director';
 import { drawnHull } from '../ships/fleet.system';
+import { waveSwellOf } from '../fighting/wonder-fights/swell';
 import { Walker } from '../walker';
 import type { Place } from './film';
 import { setCrewActs } from './hold';
@@ -70,8 +71,8 @@ export class StandIn {
     standIns.set(stage, this);
   }
   private lay(downwind: number, up: number): void {
-    const s = this.swell;
-    this.body.pose(fly(this.at.x, SEA_Y + s.heave * up, this.at.z, this.yaw, s.pitch * up, s.roll * up, this.scale, this.m), downwind, this.scale);
+    const s = this.swell, w = waveSwellOf(this.stage, this.at.x, this.at.z, this.yaw);
+    this.body.pose(fly(this.at.x, SEA_Y + (s.heave + w.heave) * up, this.at.z, this.yaw, (s.pitch + w.pitch) * up, (s.roll + w.roll) * up, this.scale, this.m), downwind, this.scale);
   }
   step(signals: Signals): void {
     const w = signals.wind(this.at.x, this.at.z);

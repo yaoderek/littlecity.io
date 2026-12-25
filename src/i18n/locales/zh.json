@@ -309,7 +309,7 @@
   "Sail there": "开船过去",
   "Build up the fire for {gold} gold: its light reaches further": "花{gold}金币把火烧大：火光照得更远",
   "Next": "下一条",
-  "A trader is at your shore. Tap her bubble to see her deals.": "有商人到了你的岸边。点她的气泡，看看她的买卖。",
+  "A trader is here! Tap the bubble to see what’s for sale.": "有商人来了！点一下气泡，看看卖什么。",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "强盗会从迷雾里出来。在岸边放一门大炮。",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "还要给{n}个人安家。有空房子，船就会来。"
@@ -407,9 +407,9 @@
   "{gold} gold a block": "每个方块 {gold} 金币",
   "Catch it yourself": "自己去钓",
   "From your {place}": "货从：{place}",
-  "Her trader is at your shore now": "他们的商人正停在你的岸边",
-  "Her trader is nearly here": "他们的商人快到了",
-  "Her trader comes in about {n} minutes": {
+  "Their trader is at your shore now": "他们的商人正停在你的岸边",
+  "Their trader is nearly here": "他们的商人快到了",
+  "Their trader comes in about {n} minutes": {
     "other": "他们的商人大约 {n} 分钟后到"
   },
   "{town} warns: raiders are coming.": "{town}报信：海盗要来了。",

@@ -13,9 +13,10 @@ import { resolveShape } from '@/resolve/index';
 import { keyX, keyY, keyZ, setMapSize, type CellKey } from '@/core/grid';
 import { setBuildGate } from '@/world/world';
 import { inNear, slotBox, slotOf } from './chart';
-import { LANDING } from './empire-world';
+import { generateEmpireWorld, LANDING } from './empire-world';
 import { geography } from './geography/geography';
 import { onlyRecipes, outerHash } from './relay';
+import { RUIN_FOOT } from './ruins';
 import { toRecord, type EmpireRecord } from './save';
 
 afterAll(() => {
@@ -39,12 +40,15 @@ const NOW = 1_900_000_000_000;
 // (World 18) Since then the Colossus was made again: his own water (his slot) is laid anew, and nothing outside it.
 const [cx0, cz0, cx1, cz1] = slotBox(slotOf('colossus')!);
 const outsideHis = (c: number): boolean => keyX(c as CellKey) < cx0 || keyX(c as CellKey) >= cx1 || keyZ(c as CellKey) < cz0 || keyZ(c as CellKey) >= cz1;
+// (Home 35) And the old ruins are the nine worth mending: their blasted blocks and the wild trees where the new ones stand are
+// taken up, nothing of hers; the far ones are found besides.
+const before = new Map(generateEmpireWorld(rec.seed, { landing: 7 }).plan.finds.map((f) => [f.id, f]));
 /** The plan with him as he stood in the save: his blocks in the order they were laid, his top, his lamp. */
 const planThen = (plan: NonNullable<Awaited<ReturnType<typeof bootLights>>>['plan']): unknown => {
   const his = rec.blocks.filter((q) => !outsideHis(q[0]) && q[4] < rec.state.empire.baseSeq).sort((p, q) => p[4] - q[4]);
   const cells = his.map((q) => q[0]);
   const lamp = his.filter((q) => (q[1] as string) === 'lighthouse').map((q) => q[0] as CellKey).sort((p, q) => keyY(q) - keyY(p))[0]!;
-  return { ...plan, wonders: plan.wonders!.map((w) => (w.id === 'colossus' ? { ...w, light: { x: keyX(lamp), y: keyY(lamp), z: keyZ(lamp) }, top: Math.max(...cells.map((c) => keyY(c as CellKey))), cells } : w)) };
+  return { ...plan, finds: plan.finds.flatMap((f) => (f.what ? before.get(f.id) ?? [] : f)), wonders: plan.wonders!.map((w) => (w.id === 'colossus' ? { ...w, light: { x: keyX(lamp), y: keyY(lamp), z: keyZ(lamp) }, top: Math.max(...cells.map((c) => keyY(c as CellKey))), cells } : w)) };
 };
 const inOrder = <T extends readonly unknown[]>(list: Iterable<T>): T[] => [...list].sort((a, b) => (a[0] as number) - (b[0] as number));
 
@@ -73,7 +77,15 @@ describe('an Empire saved before the mountains had ridges', () => {
       };
       const { state, blocks: _b, floors: _f, edges: _e, ...rest } = opened;
       expect(parts).toEqual(rest);
-      expect(inOrder([...b.world.blocks].filter(([c]) => outsideHis(c)).map(([c, q]) => [c, q.kind, q.color, q.rot, q.seq] as const))).toEqual(inOrder(rec.blocks.filter(([c]) => outsideHis(c)).map((q) => q.slice(0, 5) as unknown as readonly [number, unknown])));
+      const ruins = b.plan.finds.filter((f) => f.what);
+      expect(ruins.length).toBeGreaterThan(0);
+      const taken = new Set(rec.blocks.filter(([c]) => !b.world.blocks.has(c as CellKey) && outsideHis(c)).map(([c]) => c));
+      for (const q of rec.blocks) if (taken.has(q[0])) {
+        expect(q[4]).toBeLessThan(rec.state.empire.baseSeq);
+        const near = ruins.some((r) => Math.max(Math.abs(keyX(q[0] as CellKey) - r.x), Math.abs(keyZ(q[0] as CellKey) - r.z)) <= RUIN_FOOT);
+        expect(ruins.some((r) => before.get(r.id)?.cells?.includes(q[0] as CellKey)) || ((q[1] as string) === 'tree' && near)).toBe(true);
+      }
+      expect(inOrder([...b.world.blocks].filter(([c]) => outsideHis(c)).map(([c, q]) => [c, q.kind, q.color, q.rot, q.seq] as const))).toEqual(inOrder(rec.blocks.filter(([c]) => outsideHis(c) && !taken.has(c)).map((q) => q.slice(0, 5) as unknown as readonly [number, unknown])));
       expect(inOrder([...b.world.floors].filter(([c]) => outsideHis(c)))).toEqual(inOrder(rec.floors.filter(([c]) => outsideHis(c))));
       expect(inOrder([...b.world.edges].filter(([e]) => outsideHis(e >> 1)))).toEqual(inOrder(rec.edges.filter(([e]) => outsideHis(e >> 1))));
       expect((b.state.voyage as { ships: unknown }).ships).toEqual(rec.state.voyage.ships);
@@ -84,6 +96,7 @@ describe('an Empire saved before the mountains had ridges', () => {
       was.outer = rec.state.outer;
       if (laid === undefined) delete was.empire.laid;
       else was.empire.laid = laid;
+      delete (was as { ruins?: unknown }).ruins;
       expect(sha(JSON.stringify(was))).toBe(state);
       // Saved as the game saves it, and opened once more.
       const run = runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => NOW + 1000);

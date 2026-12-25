@@ -43,6 +43,12 @@ const ART: Record<string, string> = {
     `<ellipse cx="22.6" cy="11.4" rx="9.8" ry="3.6" transform="rotate(-18 22.6 11.4)" fill="#2f2c33"/>` +
     `<path d="M13.4 30 Q13 21 24.8 20.4 Q36.4 20.8 36.2 30 Z" fill="${IRON}"/>` +
     `<path d="M7 29.8 L41.4 29.4 L39 40.6 L9.4 40.8 Z" fill="${WOOD}"/><path ${thin} d="M17.6 30 L18 40.4 M29.8 30 L29.6 40.4"/>`,
+  // (Fighting 36) The submersible's missile going up: cream, a red nose and fins, its flame.
+  missile:
+    `<path d="M12.8 35.2 L7 41.4 L15.6 39.4 Z" fill="${GOLD}"/>` +
+    `<path d="M17 24.4 L9.4 26.8 L13 32.4 Z M23.8 31.2 L21.4 38.8 L15.8 35.2 Z" fill="${RED}"/>` +
+    `<path d="M13 32.4 L28.6 12.6 L35.4 19.4 L15.8 35.2 Z" fill="${WHITE}"/>` +
+    `<path d="M28.6 12.6 Q34.6 6.8 42 6 Q41.2 13.4 35.4 19.4 Z" fill="${RED}"/><path ${thin} d="M18.4 25.6 L22.6 29.8"/>`,
   // A long spear, its iron head up, its line trailing.
   spear:
     `<path stroke-width="3.4" stroke="${DARKWOOD}" d="M10.4 38 L31.6 16.4"/><path ${thin} d="M9 36.8 L30.4 15.2 M11.6 39.4 L32.8 17.6"/>` +
@@ -77,6 +83,8 @@ const ART: Record<string, string> = {
     `<path d="M8.4 21.4 L16.4 20.6 L33.4 10.8 L35.4 35.4 L17 28.6 L9.2 28.6 Z" fill="${GOLD}"/><path d="M13.4 28.8 L16 38 L21.4 37.4 L19.8 30" fill="${RED}"/>` +
     `<path d="M39.4 16.4 L43.6 13.6 M40.4 23 L45 23 M39.6 29.4 L43.8 32.2"/>`,
   // Two hands of bunting: a town's flag up her pole.
+  sorry:
+    '<path d="M13 42V7" stroke-width="3"/><path d="M13 8c7-4 12 4 23 0v17c-11 4-16-4-23 0z" fill="#fffdf6"/><path d="M24.5 21c-6-4-3.500-8 0-5.500 3.500-2.500 6 1.500 0 5.500z" fill="#d0573f" stroke-width="1.4"/>',
   join:
     `<path stroke-width="2.8" d="M12.4 42 L12.8 6.4"/><path d="M13 8 L39.4 11.2 L32.6 18.2 L39.8 25.6 L13 26.2 Z" fill="${GOLD}"/>` +
     `<path d="M24 21.6 Q17.2 17 20.2 14.2 Q22.6 12.6 24 15.4 Q25.6 12.6 28 14.4 Q30.6 17.2 24 21.6 Z" fill="${RED}" ${thin}/>`,

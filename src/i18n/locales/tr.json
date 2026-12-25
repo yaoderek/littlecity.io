@@ -315,7 +315,7 @@
   "Sail there": "Oraya yelken aç",
   "Build up the fire for {gold} gold: its light reaches further": "{gold} altına ateşi büyüt: ışığı daha uzağa ulaşır",
   "Next": "Sonraki",
-  "A trader is at your shore. Tap her bubble to see her deals.": "Kıyında bir tüccar var. Tekliflerini görmek için balonuna dokun.",
+  "A trader is here! Tap the bubble to see what’s for sale.": "Bir tüccar geldi! Ne sattığını görmek için balona dokun.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Sisin içinden yağmacılar çıkacak. Kıyıya bir Top yerleştir.",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "{n} kişiye daha ev gerek. Tekneler boş evlere gelir."
@@ -414,9 +414,9 @@
   "{gold} gold a block": "Blok başına {gold} altın",
   "Catch it yourself": "Kendin yakala",
   "From your {place}": "Geldiği yer: {place}",
-  "Her trader is at your shore now": "Tüccarları şu an kıyında",
-  "Her trader is nearly here": "Tüccarları neredeyse geldi",
-  "Her trader comes in about {n} minutes": {
+  "Their trader is at your shore now": "Tüccarları şu an kıyında",
+  "Their trader is nearly here": "Tüccarları neredeyse geldi",
+  "Their trader comes in about {n} minutes": {
     "one": "Tüccarları yaklaşık {n} dakika sonra gelir",
     "other": "Tüccarları yaklaşık {n} dakika sonra gelir"
   },

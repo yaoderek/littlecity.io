@@ -663,6 +663,7 @@ uniform vec4 uCloudRim;
 uniform vec4 uSeaLights[${SEA_LIGHTS}];
 uniform vec2 uSeaHeavy;
 uniform float uSeaLamp;
+uniform vec4 uMistStorm;     // (Slice 08) a storm over her: its water's colour, and how far it has come (render/gloom.ts)
 // Columns from the border of the clear land at the last point mistAt read (negative inside, the drift in it).
 float gMistEdge;
 float mistH(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 19.19); return fract(p.x * p.y); }
@@ -899,6 +900,12 @@ vec3 mistTone(float mott){
   c = mix(c, mix(lane, fair, gSeaFair), 0.94 * smoothstep(0.0, 1.5, gSeaEdge) * smoothstep(0.3, 0.9, gSeaSeen) * (1.0 - gSeaPool));
   // Her lamp: warm gold on the water and on the mist round her.
   c = mix(c, vec3(1.0, 0.84, 0.56) * mix(hour, 1.0, 0.6), gSeaPool * 0.7);
+  // (Slice 08) Under a storm none of that is warm or plum: slate cloud, and over explored water the slate sea's own tone.
+  if (uMistStorm.w > 0.0) {
+    float onSea = smoothstep(0.0, 1.5, gSeaEdge) * smoothstep(0.3, 0.9, gSeaSeen);
+    vec3 slate = mix(mix(uCloudShade, uCloudLit, lift), uMistStorm.rgb * (1.0 + 0.12 * sw), max(onSea, gSeaPool));
+    c = mix(c, slate, uMistStorm.w);
+  }
   return c + gMistGlint * 0.06;
 }
 // Sea 03e. The whole bank's tone at another point than the one mistAt read (the bank behind a hill that stands
