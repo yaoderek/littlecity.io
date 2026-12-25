@@ -63,8 +63,8 @@ try {
     requestAnimationFrame(f);
   });
   if (flags.slow) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(flags.slow) });
-  await page.goto(`${server.url}/?empire=new&seed=${flags.seed ?? 7}`);
-  await page.waitForFunction(() => window.__log.over > 0, null, { timeout: 150000, polling: 500 }).catch(() => errors.push('IT DID NOT END'));
+  await page.goto(`${server.url}/?empire=new&seed=${flags.seed ?? 7}`, { waitUntil: 'commit', timeout: 60000 });
+  await page.waitForFunction(() => window.__log?.over > 0, null, { timeout: 150000, polling: 500 }).catch(() => errors.push('IT DID NOT END'));
   await new Promise((r) => setTimeout(r, 1500));
   const log = await page.evaluate(() => window.__log), rec = await page.evaluate(async () => (window.__rec ? { at: window.__rec.at, data: await window.__rec.stop() } : null));
   const by = (a, b) => { const g = log.frames.filter(([t]) => t >= a && t < b).map((x) => x[1]).sort((x, y) => x - y); return g.length ? { n: g.length, median: +g[g.length >> 1].toFixed(1), p95: +g[Math.floor(g.length * 0.95)].toFixed(1), worst: +g.at(-1).toFixed(0) } : null; };
