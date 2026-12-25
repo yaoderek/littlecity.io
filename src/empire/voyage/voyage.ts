@@ -702,24 +702,19 @@ export function createVoyage(host: VoyageHost): Voyage {
     if (host.wreck?.yaw !== undefined) {
       const h = ((((host.wreck.yaw * 180) / Math.PI + 180) % 360) + 360) % 360;
       const [fx, fz] = directionOf(h);
-      const at = (d: number): { x: number; z: number } => ({ x: w.x - fx * d, z: w.z - fz * d });
-      if (!solid(w.x, w.z) && hullFits(solid, at(0.5).x, at(0.5).z, h)) return { ...at(0.5), heading: h };
-      let first = -1;
-      for (let d = 0.5; d <= 12 && (first < 0 || d <= first + 5); d += 0.25) {
-        const q = at(d);
-        if (first < 0 && hullFits(solid, q.x, q.z, h)) first = d;
-        if (first >= 0 && swings(q.x, q.z)) return { ...q, heading: out(q.x, q.z) ?? h };
-      }
-      if (first >= 0) return { ...at(first), heading: out(at(first).x, at(first).z) ?? h };
+      const at = { x: w.x - fx * 0.5, z: w.z - fz * 0.5 };
+      if (!solid(w.x, w.z) && hullFits(solid, at.x, at.z, h)) return { ...at, heading: h };
     }
-    for (let r = 0.5; r <= 10; r += 0.5) {
-      for (let k = 0; k < 24; k++) {
-        const a = (k / 24) * Math.PI * 2;
-        const x = w.x + Math.cos(a) * r, z = w.z + Math.sin(a) * r;
-        const h = out(x, z);
-        if (h !== null) return { x, z, heading: h };
+    // The nearest water to the wreck, whichever way she lies on the sand: with room to swing, else any she fits in.
+    for (const room of [swings, () => true])
+      for (let r = 0.5; r <= 12; r += 0.25) {
+        for (let k = 0; k < 48; k++) {
+          const a = (k / 48) * Math.PI * 2;
+          const x = w.x + Math.cos(a) * r, z = w.z + Math.sin(a) * r;
+          const h = room(x, z) ? out(x, z) : null;
+          if (h !== null) return { x, z, heading: h };
+        }
       }
-    }
     return { x: berth.x, z: berth.z, heading: berth.heading };
   };
   /** (Sea 46) Mended: she is hers. She floats off the beach in a moment and lies there; nothing sails her but her own helm. */
