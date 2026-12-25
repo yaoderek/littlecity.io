@@ -1,4 +1,4 @@
-// `?empire=new&ready=set-sail` (Slice 04d): her boat mended and lying at her new dock, no shipyard: the note says
+// `?empire=new&ready=set-sail` (Slice 04d): her boat just mended (Home 32: no dock asked for first), no shipyard: the note says
 // "Set sail and get exploring! Take the helm of your boat." with the hand at her wheel, and the Missions lead with it.
 
 import { herPier, tellSea } from '@/life/lights/sea/scenes';

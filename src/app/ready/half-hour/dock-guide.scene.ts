@@ -1,4 +1,4 @@
-// `?empire=new&ready=dock-guide` (Slice 04): her boat mended (on the sand, as the first half hour has it), no dock
+// `?empire=new&ready=dock-guide` (Slice 04): her boat mended and home from her first sail (Home 32), no dock
 // of hers: the note says "Build a dock for your boat", the Dock is ringed on the bar and three pale squares lie on
 // the water off the shore where a dock works.
 
@@ -20,7 +20,7 @@ export default defineScene({
     tellSea(st);
     st.look();
     st.grant({ setBlocks: 12 });
-    state.guide = keptOf({ taught: new Set([...taughtBefore(STEPS, 3), 'boat-mend']), showing: null, shownFor: 0 }, false);
+    state.guide = keptOf({ taught: new Set([...taughtBefore(STEPS, 3), 'boat-mend', 'set-sail', 'bring-home', 'more']), showing: null, shownFor: 0 }, false);
     return boatLook(st, seed);
   },
 });

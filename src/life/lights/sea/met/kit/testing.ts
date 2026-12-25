@@ -17,7 +17,7 @@ export const HOME = { x: 331, z: 354 };
 export const SOUTH = { x: 400, z: 784 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export function seaWith(rules: readonly ContentRules<any, any>[], o: { seed?: number; kind?: CraftKind; at?: { x: number; z: number }; home?: { x: number; z: number }; gun?: boolean; up?: { hull: number; guns: number; sails: number }; ships?: { id: number; kind: string }[]; bags?: Record<string, unknown>; water?: (x: number, z: number) => boolean; dt?: number } = {}) {
+export function seaWith(rules: readonly ContentRules<any, any>[], o: { seed?: number; kind?: CraftKind; at?: { x: number; z: number }; home?: { x: number; z: number }; up?: { hull: number; guns: number; sails: number }; ships?: { id: number; kind: string }[]; bags?: Record<string, unknown>; water?: (x: number, z: number) => boolean; dt?: number } = {}) {
   const seed = o.seed ?? 3, kind = o.kind ?? 'first', home = o.home ?? HOME;
   let ctx: Ctx | null = null;
   const spy = { ...deck, install: (kit: Parameters<typeof deck.install>[0]) => ((ctx = kit.ctx), deck.install(kit)) } as typeof deck;
@@ -25,7 +25,7 @@ export function seaWith(rules: readonly ContentRules<any, any>[], o: { seed?: nu
   const base = createEmpire(seed, null, 0, content).snapshot() as Record<string, unknown>;
   const ships = (o.ships ?? (kind === 'first' ? [] : [{ id: 9, kind }])).map((s) => ({ ...s, state: 'idle', startedAt: 0, yard: 'y', route: null }));
   const up = o.up ?? (kind === 'skiff' ? { hull: 0, guns: 1, sails: 0 } : undefined);
-  const e = createEmpire(seed, { ...base, chapter: 3, boatRepaired: true, ships, ...(up ? { sea: { ...(base.sea as object), up: { [kind === 'first' ? 'first' : String(ships[0]!.id)]: up } } } : {}), content: { gun: { fitted: o.gun !== false, shots: 0 }, ...o.bags } }, 0, content);
+  const e = createEmpire(seed, { ...base, chapter: 3, boatRepaired: true, ships, ...(up ? { sea: { ...(base.sea as object), up: { [kind === 'first' ? 'first' : String(ships[0]!.id)]: up } } } : {}), content: { gun: { fitted: true, shots: 0 }, ...o.bags } }, 0, content);
   const water = o.water ?? (() => true);
   e.setWater(water);
   e.setLighthouses([]);

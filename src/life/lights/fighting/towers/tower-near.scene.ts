@@ -12,7 +12,7 @@ export const NEAR_TOWER = { id: 'drowned-east', off: 16 } as const;
 export default defineScene({
   id: 'tower-near',
   name: 'A near lookout tower against her first boat',
-  sees: 'At the helm of her first boat by day, its long gun fitted, 16 columns off a near Red Sails lookout (one gun): its brazier flares, its gun turns to her under a red pin; a few of her balls crack its tower and the gun falls.',
+  sees: 'At the helm of her first boat by day, its long gun fitted, 16 columns off a near Red Sails lookout (one gun): its brazier flares, its gun turns to her; a few of her balls crack its tower and the gun falls.',
   from: 'voyage',
   make(kit) {
     const at = spotOffTower(kit, NEAR_TOWER.id, NEAR_TOWER.off);

@@ -6,7 +6,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { drawnHullOf, stepBoat, type Boat } from '@/empire/voyage/sailing';
-import gun from '../../sea/acts/gun.rules';
+import gun, { flightOf } from '../../sea/acts/gun.rules';
 import deck, { type Her } from '../../sea/met/deck/deck.rules';
 import duel from '../duel/duel.rules';
 import wreckage from '../wreckage/wreckage.rules';
@@ -126,7 +126,7 @@ export function shootWell(s: SerpentSea, miss: () => boolean = () => false): voi
 function pick(s: SerpentSea, k: Readonly<SerpentNow>, b: { x: number; z: number }): { x: number; z: number } | null {
   const reach = s.g.reach(s.craft as never);
   if (k.phase === 'up' && k.pt > 0.9) {
-    const d = Math.hypot(k.x - b.x, k.z - b.z), t = 0.5 + 0.12 * d;
+    const d = Math.hypot(k.x - b.x, k.z - b.z), t = flightOf(d);
     if (d < reach && k.upFor - k.pt > t * 0.6) return { x: k.x + Math.sin(k.yaw) * (k.v * t + 0.5), z: k.z + Math.cos(k.yaw) * (k.v * t + 0.5) };
   }
   // (Saves its ball for the head when an attack is on its way, but for a coil that holds her.)

@@ -6,7 +6,7 @@
 //                its flyer comes down by parachute.
 //   the bombs    each one's round on the water fills as its time runs out (../signs.ts); chevrons run along a row the way they fall,
 //                and out through a ring's gap. The wave of an isle is the Colossus's (../water.ts), with foam chevrons by her bow.
-//   words        few: ./floating-isles.lines.ts. The bar is the three isles to bring down. Red pins stand over the chains (../../pins).
+//   words        few: ./floating-isles.lines.ts. The bar is the three isles to bring down.
 
 import { SEA_Y } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -206,7 +206,9 @@ function drawSigns(st: State, k: Readonly<IslesNow>, her: { x: number; z: number
   g.end();
 }
 
-function caption(st: State, text: string): void {
+/** `steer`: a word to the hand at the helm: with nobody there (her crew fight on by themselves, Fighting 32) nothing is said. */
+function caption(st: State, text: string, steer = false): void {
+  if (steer && !seaOf(st.stage)?.voyage.helm) return;
   const helm = (globalThis as { __lc?: { sea?: { helm?: { announce?(t: string): void } } } }).__lc?.sea?.helm;
   if (seaOf(st.stage)?.voyage.helm && helm?.announce) helm.announce(text);
   else sayAtSea({ ui: 'isles', text, x: 0, y: 0, z: 0, life: 4 }, st.stage);
@@ -250,7 +252,7 @@ function sayTold(st: State, api: Api): void {
         soundAt(stage, 'horn', { x: MIDDLE.x, z: MIDDLE.z }, { rate: 1.5, wait: 0.5 });
         break;
       case 'sign':
-        if (tl.first && tl.raid) caption(st, lines.line(`isles.${tl.raid}`));
+        if (tl.first && tl.raid) caption(st, lines.line(`isles.${tl.raid}`), true);
         soundAt(stage, 'creak', tl, { rate: 1.5, gain: 0.9 });
         break;
       case 'bomb':
@@ -312,7 +314,7 @@ function sayTold(st: State, api: Api): void {
   if (k.phase !== st.phase) {
     if (k.phase === 'low' && !st.lowSaid) {
       st.lowSaid = true;
-      caption(st, lines.line('isles.low'));
+      caption(st, lines.line('isles.low'), true);
     }
     st.phase = k.phase;
   }

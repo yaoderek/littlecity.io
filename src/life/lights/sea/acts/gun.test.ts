@@ -1,5 +1,5 @@
 // The ship's gun (Fighting, order 02a): reach and bearing, the ring drawing tight and opening on a hard turn, the
-// balls' falls, reload, no gun, the first boat's gun fitted once; the act offered on a foe at the helm.
+// balls' falls, reload, no gun, the first boat's gun hers from the start; the act offered on a foe at the helm.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Stage } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
@@ -28,7 +28,7 @@ const off = (deg: number, d: number, heading = 0): { x: number; z: number } => {
 };
 
 /** An empire with the gun and one target foe, her boat mended; `run` ticks with her at the helm. */
-function sea(o: { fitted?: boolean; craft?: Craft; seed?: number; saved?: Record<string, unknown> } = {}) {
+function sea(o: { craft?: Craft; seed?: number; saved?: Record<string, unknown> } = {}) {
   const seed = o.seed ?? 3;
   const target = { x: 0, z: 0, heading: 0 as number | null, taken: 0, r: undefined as number | undefined, hits: 99, long: undefined as number | undefined, beam: undefined as number | undefined };
   const struck: string[] = [];
@@ -44,7 +44,7 @@ function sea(o: { fitted?: boolean; craft?: Craft; seed?: number; saved?: Record
     },
   });
   const base = createEmpire(seed, null, 0, [gun, foe]).snapshot() as Record<string, unknown>;
-  const content = o.fitted === false ? {} : { gun: { fitted: true, shots: 0 } };
+  const content = { gun: { fitted: true, shots: 0 } };
   const e = createEmpire(seed, { ...base, chapter: 3, boatRepaired: true, gold: 1000, content, ...o.saved }, 0, [gun, foe]);
   const g = contentOf(e, gun)!;
   const her = { ...HER, heading: 0, craft: o.craft ?? FIRST };
@@ -75,11 +75,11 @@ describe("the ship's gun", () => {
     berth = homePier(new Stage(7), 7);
   }, 60_000);
 
-  it('reaches 15 columns from her (12 till 2026-12-15), and bears more than 35° off her bow and off her stern', () => {
+  it('reaches 19 columns from her (15 till Fighting 32), and bears more than 35° off her bow and off her stern', () => {
     const s = sea();
-    s.put(off(90, 15));
+    s.put(off(90, 19));
     expect(s.g.state('target-1')).toBe('fire');
-    s.put(off(90, 15.1));
+    s.put(off(90, 19.1));
     expect(s.g.state('target-1')).toBe('far');
     for (const [deg, want] of [[36, 'fire'], [34, 'side'], [144, 'fire'], [146, 'side'], [-90, 'fire'], [0, 'side'], [180, 'side']] as const) {
       s.put(off(deg, 8));
@@ -134,7 +134,7 @@ describe("the ship's gun", () => {
     expect(s.g.ring('target-1')).toBe(GUN.wide);
     s.put(off(90, 8));
     s.run(2);
-    s.put(off(90, 16));
+    s.put(off(90, 20));
     s.run(0.1);
     expect(s.g.ring('target-1')).toBe(GUN.wide);
     s.put(off(90, 8));
@@ -252,8 +252,8 @@ describe("the ship's gun", () => {
     expect(g.g.state('target-1')).toBe('loading');
   });
 
-  it('no gun, no shot: the first boat unfitted, the dinghy, a skiff', () => {
-    for (const o of [{ fitted: false }, { craft: { kind: 'dinghy', ship: null } as Craft }, { craft: { kind: 'skiff', ship: 2 } as Craft }]) {
+  it('no gun, no shot: the dinghy, a skiff', () => {
+    for (const o of [{ craft: { kind: 'dinghy', ship: null } as Craft }, { craft: { kind: 'skiff', ship: 2 } as Craft }]) {
       const s = sea(o);
       s.put(off(90, 8));
       s.run(2);
@@ -264,29 +264,29 @@ describe("the ship's gun", () => {
     expect(sea({ craft: { kind: 'cog', ship: 1 } }).g.guns()).toBe(1);
   });
 
-  it('the first boat\'s gun is fitted once for 250 gold, and kept through a save', () => {
-    const s = sea({ fitted: false });
-    expect(s.g.fitted).toBe(false);
-    expect(s.g.price).toBe(250);
-    expect(s.g.unfit(lies())).toBeNull();
-    expect(s.g.fit(lies())).toBe(true);
-    expect(s.e.gold).toBe(750);
-    expect(s.g.unfit(lies())).toBe('fitted');
-    expect(s.g.fit(lies())).toBe(false);
-    expect(s.e.gold).toBe(750);
-    expect(s.g.guns(FIRST)).toBe(1);
-    const back = createEmpire(3, JSON.parse(JSON.stringify(s.e.snapshot())), 0, [gun]);
-    expect(contentOf(back, gun)!.fitted).toBe(true);
-    // (Not before she is mended, nor without the gold.)
-    const poor = sea({ fitted: false, saved: { gold: 249 } });
-    expect(poor.g.unfit(lies())).toBe('gold');
-    expect(poor.g.fit(lies())).toBe(false);
-    const wreck = sea({ fitted: false, saved: { boatRepaired: false } });
-    expect(wreck.g.unfit(lies())).toBe('unmended');
-    expect(wreck.g.fit(lies())).toBe(false);
+  it('(Home 32) the first boat has her gun from the start, free: a new game, a save whose boat had none, one from before the gun', () => {
+    for (const content of [{}, { gun: { fitted: false, shots: 3 } }, { gun: { fitted: true, shots: 3 } }]) {
+      const s = sea({ saved: { content } });
+      expect(s.g.fitted).toBe(true);
+      expect(s.g.guns(FIRST)).toBe(1);
+      expect(s.e.gold).toBe(1000);
+      // Aimed, laid, fired and reloaded as any other.
+      s.put(off(90, 8));
+      s.run(2);
+      expect(s.g.fire('target-1')).toBe(true);
+      expect(s.g.state('target-1')).toBe('loading');
+      s.run(1);
+      expect(s.struck).toEqual(['target-1']);
+      // Nothing to buy: fitting her first gun takes no gold.
+      expect(s.g.unfit(lies())).toBe('fitted');
+      expect(s.g.fit(lies())).toBe(false);
+      expect(s.e.gold).toBe(1000);
+      const back = createEmpire(3, JSON.parse(JSON.stringify(s.e.snapshot())), 0, [gun]);
+      expect(contentOf(back, gun)!.fitted).toBe(true);
+    }
   });
 
-  it('is fitted only where the shipwrights are: lying still within a boat\'s length of her own pier, never farther, at the helm or under way', () => {
+  it('another weapon is fitted only where the shipwrights are: lying still within a boat\'s length of her own pier, never farther, at the helm or under way', () => {
     expect(Number.isFinite(berth.x) && Number.isFinite(berth.z)).toBe(true);
     for (const [where, l, why] of [
       ['three columns and a little off', lies(3.2), 'away'],
@@ -296,31 +296,27 @@ describe("the ship's gun", () => {
       ['nobody said where', undefined, 'away'],
       ['a broken word', { x: NaN, z: 1, helm: false, berth } as Lying, 'away'],
     ] as const) {
-      const s = sea({ fitted: false });
-      expect(s.g.unfit(l), where).toBe(why);
-      expect(s.g.fit(l), where).toBe(false);
+      const s = sea();
+      expect(s.g.unfitGun('swivel', l), where).toBe(why);
+      expect(s.g.fitGun('swivel', l), where).toBe(false);
       expect(s.e.gold, where).toBe(1000);
-      expect(s.g.fitted, where).toBe(false);
     }
-    const s = sea({ fitted: false });
-    expect(s.g.fit(lies(0.3))).toBe(true);
-    expect(s.g.fitted).toBe(true);
+    expect(sea().g.fitGun('swivel', lies(0.3))).toBe(true);
     // (05g) Moored 1.1 columns short of her berth, as the game leaves her after Leave: the shipwrights still reach her.
-    const short = sea({ fitted: false });
-    expect(short.g.unfit(lies(1.1))).toBe(null);
-    expect(short.g.fit(lies(1.1))).toBe(true);
+    expect(sea().g.fitGun('swivel', lies(1.1))).toBe(true);
+    // (Not before she is mended, nor without the gold.)
+    expect(sea({ saved: { gold: 119 } }).g.unfitGun('swivel', lies())).toBe('gold');
+    expect(sea({ saved: { boatRepaired: false } }).g.unfitGun('swivel', lies())).toBe('unmended');
   });
 
   it('a broken or missing bag never throws', () => {
-    expect(gun.read(undefined)).toEqual({ fitted: false, shots: 0 });
-    expect(gun.read({ fitted: 'yes', shots: -3 })).toEqual({ fitted: false, shots: 0 });
+    expect(gun.read(undefined)).toEqual({ fitted: true, shots: 0 });
+    expect(gun.read({ fitted: 'yes', shots: -3 })).toEqual({ fitted: true, shots: 0 });
     expect(gun.read({ fitted: true, shots: 4.6 })).toEqual({ fitted: true, shots: 4 });
     for (const bag of [null, 'gun', 7, [], { shots: Infinity }]) {
       const base = createEmpire(1, null, 0, [gun]).snapshot() as Record<string, unknown>;
       expect(() => createEmpire(1, { ...base, content: { gun: bag } }, 0, [gun]).tick(0, 0)).not.toThrow();
     }
-    // (A save from before the gun: none fitted.)
-    expect(contentOf(createEmpire(1, null, 0, [gun]), gun)!.fitted).toBe(false);
   });
 
   it('the act: a foe in reach wears the ring at the gun\'s size, with "Fire", then "Loading"; "Turn her side"; "No gun"', () => {
@@ -337,7 +333,7 @@ describe("the ship's gun", () => {
     } as unknown as ActWorld;
     const [t] = gunAct.targets(w);
     // (Order 10: its length as the ring and the view take it, the way it lies, and whether it fires at her.)
-    expect(t).toEqual({ id: 'target-1', x: s.target.x, z: s.target.z, reach: 15, r: 3, foe: true, long: 0.9 * FOE_LONG, heading: 0, firing: false });
+    expect(t).toEqual({ id: 'target-1', x: s.target.x, z: s.target.z, reach: 19, r: 3, foe: true, long: 0.9 * FOE_LONG, heading: 0, firing: false });
     expect(gunAct.word(w, t!)).toBe('Fire');
     expect(gunAct.can(w, t!)).toBe(true);
     expect(gunAct.do(w, t!)).toBe(true);
@@ -345,9 +341,9 @@ describe("the ship's gun", () => {
     expect(gunAct.can(w, t!)).toBe(false);
     s.put(off(5, 8));
     expect(gunAct.word(w, gunAct.targets(w)[0]!)).toBe('Turn her side');
-    const bare = sea({ fitted: false });
+    const bare = sea({ craft: { kind: 'skiff', ship: 2 } });
     bare.put(off(90, 8));
-    const wb = { ...w, empire: bare.e } as ActWorld;
+    const wb = { ...w, empire: bare.e, voyage: { ...w.voyage, craft: { kind: 'skiff', ship: 2 } } } as unknown as ActWorld;
     expect(gunAct.word(wb, gunAct.targets(wb)[0]!)).toBe('No gun');
     expect(gunAct.do(wb, gunAct.targets(wb)[0]!)).toBe(false);
   });
@@ -365,8 +361,8 @@ describe("the ship's gun", () => {
         expect(a.x).toBeCloseTo(p.x, 9);
         expect(a.z).toBeCloseTo(p.z, 9);
       }
-      // Beyond reach: held at 15 columns on the same line.
-      const far = s.g.aim(off(30, 40))!, at = off(30, 15);
+      // Beyond reach: held at 19 columns on the same line.
+      const far = s.g.aim(off(30, 40))!, at = off(30, 19);
       expect(far.x).toBeCloseTo(at.x, 9);
       expect(far.z).toBeCloseTo(at.z, 9);
       // Not at a helm: no aim.
@@ -460,7 +456,7 @@ describe("the ship's gun", () => {
     });
 
     it('no gun aboard: nothing fires', () => {
-      const s = sea({ fitted: false });
+      const s = sea({ craft: { kind: 'skiff', ship: 2 } });
       expect(s.g.aim(off(90, 5))).toMatchObject({ gun: null });
       expect(s.g.fireAt(off(90, 5))).toBe(false);
     });

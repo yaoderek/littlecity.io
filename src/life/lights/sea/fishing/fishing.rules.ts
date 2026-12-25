@@ -8,6 +8,7 @@
 
 import { key } from '@/core/grid';
 import { defineRules } from '@/empire/lights/shared/content';
+import { fishAboard } from '@/empire/lights/neighbours/owed';
 import { atHelmOf } from '@/empire/lights/fighting/foes';
 import { holdShare } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
@@ -83,6 +84,8 @@ export default defineRules<FishingBag, Fishing>({
           bag.thin[id] = s.played + FISHING.again;
           bag.caught++;
           ctx.payGold(gold, key(Math.floor(x), 0, Math.floor(z)), 'salvage');
+          // (Home 31) A load of fish promised to the trader here: this catch is it.
+          fishAboard(ctx, key(Math.floor(x), 0, Math.floor(z)));
           return gold;
         },
       },

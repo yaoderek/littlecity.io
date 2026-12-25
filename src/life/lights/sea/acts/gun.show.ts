@@ -12,7 +12,6 @@
 import { hyp } from '@/core/hyp';
 import { SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
-import type { Lying } from '@/empire/lights/fighting/pier';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Voyage } from '@/empire/voyage/voyage';
 import { airborne } from '@/gen/airborne';
@@ -252,22 +251,6 @@ export function smoke(st: { fx: Fx; n: number }, at: { x: number; y: number; z: 
 
 /** The smoke of a shot is gone in this many seconds (the last ball's start to its end). */
 export const SMOKE = { life: 1.5 } as const;
-/** Where the first boat lies, as her own pier's rule (src/empire/lights/fighting/pier.ts) reads it. */
-export const lyingOf = (v: Voyage): Lying => ({
-  x: v.first.x,
-  z: v.first.z,
-  helm: v.helm && v.craft.kind === 'first',
-  moving: !v.repaired || !!v.sailingIn || v.launching,
-  berth: v.berth,
-});
-/** (Home 30) The first boat's gun while she has none, for her card (src/ui/lights/dock.ts): its price, and fitting it where she lies. */
-export function firstGun(stage: LifeStage): { price: number; fit(): boolean } | null {
-  const empire = empireOf(stage), v = seaOf(stage)?.voyage;
-  const g = empire ? contentOf(empire, gun) : null;
-  if (!g || !v || g.unfit(lyingOf(v)) === 'fitted') return null;
-  return { price: g.price, fit: () => g.fit(lyingOf(v)) };
-}
-
 /**
  * (Fighting 19) One of her balls come down, as it is seen: on a hull (her own fleet's or a town's too) the hit at the
  * hull's side nearest where it fell, the ball that sinks it a kill; on blocks a burst over the blast; on land a thud;

@@ -1,6 +1,10 @@
 // (Neighbours 04) Her card: at the side of the screen away from her, still, and closed when a deal is picked.
 import { describe, expect, test } from 'vitest';
+import { addLines } from '@/i18n';
 import { afterDeal, traderCardAt } from './towns';
+import works from './works/blockworks.lines';
+
+addLines(works.byLang);
 
 describe('her card at the side', () => {
   const W = 1440, w = 264, h = 220, ceiling = 170, floor = 780;
@@ -34,9 +38,9 @@ describe('a deal picked closes her card', () => {
   test('she has gone: closed', () => {
     expect(afterDeal({ ok: false, why: 'gone' }).close).toBe(true);
   });
-  test('not enough gold, or nobody to send the load: open, with its line', () => {
+  test('not enough gold: open, with how much is short', () => {
     expect(afterDeal({ ok: false, why: 'gold' })).toMatchObject({ close: false });
     expect(afterDeal({ ok: false, why: 'gold' }).line).toBeTruthy();
-    expect(afterDeal({ ok: false, why: 'nothing' }).line).toBeTruthy();
+    expect(afterDeal({ ok: false, why: 'gold' }, 120).line).toContain('120');
   });
 });

@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Things to play</title>
+<style>
+  body { font: 16px/1.45 system-ui, sans-serif; max-width: 860px; margin: 32px auto 120px; padding: 0 20px; color: #2b2724; background: #fbf8f2; }
+  h1 { font-size: 26px; margin: 0; } h2 { font-size: 18px; margin: 34px 0 6px; }
+  .row { display: grid; grid-template-columns: 38px 1fr; padding: 10px 0; border-top: 1px solid #e6dfd2; }
+  .n { color: #8d8478; font-variant-numeric: tabular-nums; } a { color: #1c5fa8; font-weight: 600; } a:visited { color: #7a5a93; }
+  .what { color: #5d554c; }
+  textarea { width: 100%; box-sizing: border-box; margin-top: 6px; font: inherit; font-size: 15px; padding: 6px 9px; border: 1px solid #d8cfbf; border-radius: 8px; background: #fff; resize: none; overflow: hidden; }
+  .s { font-size: 13px; color: #4d8a4f; min-height: 0; } .s.bad { color: #b3392b; }
+</style>
+<h1>Things to play</h1>
+<p id="top" class="what"></p>
+<div id="list"></div>
+<script type="module">
+  const { v, list, notes } = await (await fetch('/api/play')).json();
+  const site = 'https://yaoderek.github.io/littlecity-dev/';
+  document.getElementById('top').textContent = `Version ${v}. Type under any of them; it saves by itself and I read it from here.`;
+  const root = document.getElementById('list');
+  const add = (to, tag, cls, text) => { const e = to.appendChild(document.createElement(tag)); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  let n = 0;
+  for (const line of list.split('\n').filter(Boolean)) {
+    if (line[0] === '#') { add(root, 'h2', '', line.slice(1).trim()); continue; }
+    const [key, name, what] = line.split('|').map((x) => x.trim());
+    const fresh = key[0] === '!', id = fresh ? key.slice(1).trim() : key;
+    const row = add(root, 'div', 'row');
+    add(row, 'div', 'n', String(++n));
+    const box = add(row, 'div');
+    const a = add(box, 'a', '', name);
+    a.href = fresh ? `${site}?v=${v}&restart=1` : `${site}?v=${v}&empire=new&ready=${id}`;
+    a.target = '_blank';
+    add(box, 'div', 'what', what);
+    const t = add(box, 'textarea');
+    t.rows = 1; t.placeholder = 'Feedback'; t.value = notes[id]?.note ?? '';
+    const s = add(box, 'div', 's');
+    const fit = () => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
+    fit();
+    let wait = 0;
+    const save = async () => {
+      clearTimeout(wait);
+      try {
+        const r = await fetch('/api/play-note', { method: 'POST', body: JSON.stringify({ id, name, note: t.value, v }) });
+        s.className = r.ok ? 's' : 's bad'; s.textContent = r.ok ? 'Saved' : 'Not saved';
+      } catch { s.className = 's bad'; s.textContent = 'Not saved: the page has lost its server'; }
+    };
+    t.oninput = () => { fit(); s.textContent = ''; clearTimeout(wait); wait = setTimeout(save, 600); };
+    t.onblur = () => { if (s.textContent === '' && t.value !== (notes[id]?.note ?? '')) void save(); };
+  }
+</script>

@@ -12,8 +12,7 @@
 //                  Missions on the right ashore, and at the helm (../../helm-missions); (Fighting 16) the first line
 //                  while its patrol is in sight (`lead`).
 //
-// Its broadsides, its rings round her and its balls are the duel's (../../duel/duel.show.ts); its red pins and "!"
-// are the pins' (../../pins). Nothing loops.
+// Its broadsides and its balls are the duel's (../../duel/duel.show.ts); its "!" is ../../under-fire's. Nothing loops.
 
 import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';

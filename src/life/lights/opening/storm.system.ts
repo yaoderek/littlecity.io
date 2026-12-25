@@ -36,7 +36,7 @@ import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import type { WeatherSignal } from '@/life/season';
 import { warmAudio } from '@/life/sound/context';
-import type { CameraPose, TownView } from '@/render/api';
+import type { CameraPose, EyePose, TownView } from '@/render/api';
 import { setSeaLook } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
 import { setFilming, setSeaStorm, stormLift, type SeaStorm } from '@/render/sea-storm';
@@ -115,6 +115,7 @@ interface State {
   chase: Chase | null;
   chased: unknown;
   eyed: boolean;
+  looks: EyePose | null;
   /** The eye's shaders are ready (the film's clock waits for it under the night's veil). */
   ready: boolean;
   sea: SeaStorm;
@@ -159,6 +160,8 @@ export interface StormFilm {
   end(): void;
   /** (Home 15) The view's eye is ready to draw (its shaders made): the film's clock starts then. */
   readonly ready: boolean;
+  /** (Slice 07) How the view looks now (null: the town's own picture). */
+  readonly eye: EyePose | null;
   /** Her boat is on the water. */
   readonly afloat: boolean;
   /** Where her hull is (null: not drawn). */
@@ -242,6 +245,9 @@ export function stormFilm(stage: LifeStage): StormFilm | null {
     },
     get lod() {
       return st.cheap ? 1 : 0;
+    },
+    get eye() {
+      return st.eyed ? st.looks : null;
     },
     get afloat() {
       return st.on && !!st.hull && !st.wrecked;
@@ -401,14 +407,13 @@ function frame(st: State, dt: number, signals: Signals): void {
       if (c.shown) c.hide();
       return;
     }
-    const lz = RIG.seat.z + i * 0.95, ly = RIG.seat.y + 0.02;
-    const seat = { x: st.m[12]! + st.m[4]! * ly + st.m[8]! * lz, y: st.m[13]! + st.m[5]! * ly + st.m[9]! * lz, z: st.m[14]! + st.m[6]! * ly + st.m[10]! * lz };
+    // (Home 32) Each on a bench of hers, hips on the wood, heaving and rolling with her.
+    const b0 = RIG.sits[i]!;
+    c.sitAboard(st.m, b0.x, b0.y, b0.z);
     const to = out[i];
     const k = to ? ease((t - (OPENING.strike + ASHORE - STEP_OUT.long - (1 - i) * STEP_OUT.apart)) / STEP_OUT.long) : 0;
-    if (k <= 0 || !to) {
-      c.still = 'sit';
-      c.at(seat, at.yaw);
-    } else {
+    if (k > 0 && to) {
+      const seat = { x: c.x, y: c.y, z: c.z };
       // Up and over the gunwale and down onto the sand.
       c.still = k < 1 ? 'leap' : 'stand';
       c.at({ x: seat.x + (to.x - seat.x) * k, y: seat.y + (to.y - seat.y) * k + STEP_OUT.high * Math.sin(Math.PI * k), z: seat.z + (to.z - seat.z) * k }, Math.atan2(to.x - seat.x, to.z - seat.z));
@@ -469,6 +474,7 @@ function frame(st: State, dt: number, signals: Signals): void {
     view.setCamera(home);
   } else {
     view.setEyeCamera(eye);
+    st.looks = eye;
     st.eyed = true;
   }
 
@@ -511,7 +517,7 @@ export default defineSystem<State>({
   order: 42,
   create(ctx) {
     const m = (): number[] => new Array<number>(16).fill(0);
-    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, chase: null, chased: null, eyed: false, ready: false, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, gaps: [], lastT: -1, cheap: false, levelWas: null, lowered: -1, m: m(), m2: m(), m3: m(), m4: m() };
+    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, chase: null, chased: null, eyed: false, looks: null, ready: false, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, gaps: [], lastT: -1, cheap: false, levelWas: null, lowered: -1, m: m(), m2: m(), m3: m(), m4: m() };
     states.set(ctx.stage, st);
     return st;
   },

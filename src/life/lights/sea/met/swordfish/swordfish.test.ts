@@ -39,7 +39,7 @@ function play(s: TestSea, k: ReturnType<typeof met>['k'], late = 0.5, shoots = t
 
 describe('swordfish', () => {
   test('only with a gun aboard, never in a harbour’s water; from her first gun on', () => {
-    expect(met({ gun: false }).k.now).toBeNull();
+    expect(met({ kind: 'skiff', up: { hull: 0, guns: 0, sails: 0 } }).k.now).toBeNull();
     expect(met({ at: { x: HOME.x, z: HOME.z + 20 } }).k.now).toBeNull();
     const { k } = met({ at: { x: HOME.x, z: HOME.z + 75 } });
     expect(k.now).not.toBeNull();

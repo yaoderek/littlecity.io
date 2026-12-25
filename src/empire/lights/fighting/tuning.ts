@@ -63,7 +63,7 @@ export const RAID = {
 } as const;
 
 /**
- * The town's own defence (Fighting 04a, 04a2; ./defence.ts): seconds after the bell, columns. A Cannon reaches 18
+ * The town's own defence (Fighting 04a, 04a2; ./defence.ts): seconds after the bell, columns. A Cannon reaches 22.5
  * columns over her own roofs and by itself fires at the gun's own pace, a ball every `reload` (the one number, in
  * her hand or not), each falling anywhere in a ring where it hits `hits` of the time; three hits sink a longship,
  * and a hit on either man of a pair sends the pair home. In her hand a tight shot (ring `tight` or less) always
@@ -71,15 +71,17 @@ export const RAID = {
  * Cannon for each longship lost only 1% to 21% of what no defence loses; at 0.2 it loses 36% to 64% by size (one
  * ship of 4 raiders burns most, 9 raiders in three ships least), one Cannon against three longships 76% to
  * 87%, and her hand on one Cannon, a tight shot every reload, under a tenth of that.
+ * (Fighting 32) Reaching a quarter further it fires for some four seconds more as she comes in: `hits` 0.18 from 0.2
+ * keeps what is lost where it was (48% over all sizes; 49% before).
  * A castle's troop or a squad at home within `forms` columns of the beach forms up at the bell, marches at the
  * first keel's touch at `march` columns a second, and drives back the party it reaches first (within `meet`
  * columns of one of its men). A longship comes in at `shipIn` columns a second over her last stretch.
  */
 export const DEFENCE = {
-  reach: 18,
-  flight: 0.9,
+  reach: 22.5,
+  flight: 1,
   reload: 3.6,
-  hits: 0.2,
+  hits: 0.18,
   tight: 0.5,
   sinks: 3,
   forms: 20,
@@ -114,7 +116,7 @@ export const SHIP_WAR = {
    */
   quick: { frigate: 0.6 } as Partial<Record<'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad', number>>,
   /** (Sea 40) Columns her guns reach further than any other ship's: the ironclad's long rifles. */
-  further: { ironclad: 5 } as Partial<Record<string, number>>,
+  further: { ironclad: 6 } as Partial<Record<string, number>>,
 } as const;
 
 /** (Sea 22) A ship with two guns or more carries them half a side, each side loaded on its own (a broadside). */

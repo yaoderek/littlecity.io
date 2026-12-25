@@ -52,6 +52,15 @@ export function isFilming(): boolean {
   return filming;
 }
 
+let covered = false;
+/** (Slice 07) A drawn film covers the whole page: the game's own picture is not drawn under it (src/app/main.ts). */
+export function setCovered(on: boolean): void {
+  covered = on;
+}
+export function isCovered(): boolean {
+  return covered;
+}
+
 export function setSeaStorm(s: SeaStorm | null): void {
   told = s;
 }

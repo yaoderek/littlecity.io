@@ -5,20 +5,16 @@
 //                  ship lying at her berth casts off from where she is drawn (`drawn`).
 //   what she aims  each ball she fires is told to the rules (`mark`): the foe it was fired at, or the foe nearest
 //                  where her aimed ball falls. Her ships fire at that one first.
-//   in reach       a red ring on the water under every foe in reach of one of her ships, a bright one breathing
-//                  under the one she last fired at.
 //   her shots      each ship firing by herself: smoke at her rail, the ball's arc, and where it falls the one hit or
 //                  the big splash (Fighting 19, ../blast/hit.ts). A foe's ball on one of hers is the duel's to draw.
 //   the one line   the first time her ships follow her: what they do, said over her ship, once in a game.
 //   raids held     from a fleet ball's first shot until no ball has flown for FIGHT_OVER seconds ('fleet').
 //
-// Caps: eight rings, eight balls in the air.
+// Caps: eight balls in the air.
 
 import { SEA_Y } from '@/core/grid';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
-import { airborne } from '@/gen/airborne';
-import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { cannonBallMesh } from '@/life/cannon/art';
 import { useFleetPoses, type FleetPose as BattlePose } from './afloat';
@@ -32,42 +28,22 @@ import { fleetOf } from '@/life/lights/ships/fleet.system';
 import { arc } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
 import { dustPuffMesh, powderSmokeMesh, splashMesh, timberMesh } from '@/parts/lights/battle';
-import { cached } from '@/parts/lights/art';
 import type { ShapePlan } from '@/resolve/plan';
 import duel from '../duel/duel.rules';
 import { FIGHT_OVER } from '../duel/duel.show';
 import lines from './fleet.lines';
-import { filmShown } from '@/life/lights/films/hold';
 import { ARC } from '../blast/arc';
 import { PierHelms } from './pier-helm';
 import fleet, { type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView } from './fleet.rules';
 import { readScale, ZoomedFx } from './readable';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
-/** The ring's red, dim under a foe in reach and bright under hers. */
-const UNDER = '#fff1d6', RED = '#c2412f', BRIGHT = '#ff6a3d';
 /** The ball's arc and size (the duel's). */
 const BALL = 0.8;
-const CAP = { rings: 8 } as const;
-/** Foes that are living things, by their ids: their own signs on the water tell of them, never a red ring. */
-const BEASTS = /^(kraken|serpent|swordfish|jellies|sharks|crab|manta|ghost-ship)-/;
 /** Her aimed ball is about the foe nearest where it falls, within so many columns past its circle and the foe's hull. */
 const AIMED = 3;
 /** Seconds the one line stands; seconds a hit's flash lasts. */
 const SAY = 7;
-
-/** A thin ring lying on the water, 1 across, y = 0 the water. */
-function ringMesh(colour: string, ink: string): MeshData {
-  return cached(`fleet-${ink}`, () => {
-    const b = new MeshBuilder({ ink: `fleet-${ink}` });
-    // The duel's look (its ring over her foe): a pale band under, the colour laid on it, so it reads at night too.
-    b.setColor(UNDER).setPattern(airborne(PATTERN.none)).setInk('ring');
-    b.lathe([[1, 0], [0.84, 0]], { segments: 40 });
-    b.setColor(colour);
-    b.lathe([[0.96, 0.012], [0.88, 0.012]], { segments: 40 });
-    return b.build();
-  });
-}
 
 interface Flight {
   ball: FleetBall;
@@ -87,8 +63,6 @@ interface State {
   /** The rules' ships as last read, and each one's pose as given to Ships (with her way, from the last frame). */
   ships: FleetShipView[];
   poses: Map<number, BattlePose>;
-  rings: InstanceHandle[];
-  target: InstanceHandle | null;
   flights: Flight[];
   spare: InstanceHandle[];
   seenBalls: WeakSet<FleetBall>;
@@ -223,36 +197,6 @@ function markHers(st: State, empire: Town, f: Fleet): void {
   }
 }
 
-/** (Fighting 27) A Harpooner's winch and its rope can be hit, but the ring lies under the ship they are of. */
-const PARTS = /^harpooners-.*-(winch|rope\d)$/;
-
-const NO_MARKS: ReturnType<Fleet['inReach']> = [];
-/** A red ring under every foe in reach of a ship of hers; a bright one, breathing, under hers. */
-function drawReach(st: State, empire: Town, f: Fleet): void {
-  // (A film shows the sea without the marks of a fight on it: they draw in under the hulls as the view leaves, and out again as it lands.)
-  const gone = filmShown(), near = gone > 0.95 ? NO_MARKS : f.inReach();
-  const longOf = new Map((contentOf(empire, gun)?.foes() ?? []).map((x) => [x.id, x.long ?? 3]));
-  let ri = 0, hers = false;
-  for (const r of near) {
-    // (Fighting 18) Not under the kraken's arms and head: it has its own look and its own card. (Sea 36) Nor any beast of the sea, nor (Fighting 25) a wonder's own fight.
-    if (BEASTS.test(r.foe) || r.foe.startsWith('fight-') || PARTS.test(r.foe)) continue;
-    const half = (Math.max(r.r, (longOf.get(r.foe) ?? 3) / 2) + 0.8) * (1 - gone);
-    if (r.hers) {
-      hers = true;
-      const h = (st.target ??= st.stage.spawnMesh(ringMesh(BRIGHT, 'target'), HIDDEN));
-      const s = half * (1.08 + 0.06 * Math.sin(st.time * 4.2));
-      h.setMatrix(place(r.x, SEA_Y + 0.06, r.z, 0, s, 1, s, st.m));
-      continue;
-    }
-    if (ri >= CAP.rings) continue;
-    const h = (st.rings[ri] ??= st.stage.spawnMesh(ringMesh(RED, 'reach'), HIDDEN));
-    ri++;
-    h.setMatrix(place(r.x, SEA_Y + 0.05, r.z, 0, half, 1, half, st.m));
-  }
-  for (let i = ri; i < st.rings.length; i++) st.rings[i]!.setMatrix(HIDDEN);
-  if (!hers) st.target?.setMatrix(HIDDEN);
-}
-
 /** Columns off the helm an enemy is in sight for that line: about what the view shows round her. */
 const IN_SIGHT = 30;
 
@@ -276,7 +220,7 @@ export default defineSystem<State>({
   order: 46,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, fx: new ZoomedFx(ctx.stage), n: 0, time: 0, ships: [], poses: new Map(), rings: [], target: null,
+      stage: ctx.stage, shape: null, fx: new ZoomedFx(ctx.stage), n: 0, time: 0, ships: [], poses: new Map(),
       flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenAims: new WeakSet(), pierHelms: new PierHelms(),
       holds: { fight: false, quiet: 0 }, raids: null, moored: '', hooked: null, warmed: false, off: [], m: new Array<number>(16).fill(0),
     };
@@ -341,7 +285,6 @@ export default defineSystem<State>({
     for (const id of [...st.poses.keys()]) if (!seen.has(id)) st.poses.delete(id);
 
     markHers(st, empire, f);
-    drawReach(st, empire, f);
     sayOnce(st, f);
 
     // ── her shots, and raids held while her fleet fights ──
@@ -360,8 +303,6 @@ export default defineSystem<State>({
     st.pierHelms.release();
     for (const off of st.off) off();
     st.hooked?.drawn(null);
-    for (const r of st.rings) r.release();
-    st.target?.release();
     for (const fl of st.flights) fl.h.release();
     for (const h of st.spare) h.release();
     st.fx.release();
@@ -371,7 +312,5 @@ export default defineSystem<State>({
 
 function hideAll(st: State): void {
   st.pierHelms.update(st.stage, null, [], true);
-  for (const r of st.rings) r.setMatrix(HIDDEN);
-  st.target?.setMatrix(HIDDEN);
   st.poses.clear();
 }

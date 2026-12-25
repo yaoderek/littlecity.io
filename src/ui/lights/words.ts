@@ -31,6 +31,9 @@ export function rateNumber(rate: number, lang: string = locale()): string {
 /** "+3.2/s" in the player's language. */
 export const rateText = (rate: number): string => t('+{rate}/s', { rate: rateNumber(rate) });
 
+/** (Home 31) "+3/min": Blocks a minute, whole where they are whole. */
+export const blocksRateText = (n: number): string => t('+{n}/min', { n: (Math.round(Math.max(0, n) * 10) / 10).toLocaleString(locale(), { maximumFractionDigits: 1 }) });
+
 // ── the gold card ────────────────────────────────────────────────────────
 
 export interface GoldRow {
