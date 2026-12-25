@@ -37,10 +37,16 @@ type At = readonly [number, number, number];
 /** Its body, as wide as it is drawn: lengths of its parts (along each one's own axes), a radius at each end, how much flatter front to back. */
 const FLESH: readonly (readonly [PartName, At, At, number, number, number])[] = [
   ...(['west', 'east'] as const).flatMap((s) => [
-    [`foot-${s}`, [0, -1, 0.6], [0, -1.4, -2.6], 1.7, 1.3, 1], [`shin-${s}`, [0, 0, 0], [0, -LEG.shin, 0], 2.3, 1.6, 1], [`thigh-${s}`, [0, 0, 0], [0, -LEG.thigh, 0], 3.1, 2.3, 1],
-    [`upper-${s}`, [0, 0, 0], [0, -ARM.upper, 0], 2.1, 1.6, 1], [`fore-${s}`, [0, 0, 0], [0, -ARM.fore - ARM.grip, 0], 1.7, 1.4, 1],
+    [`foot-${s}`, [0, -1, 0.9], [0, -1.4, -2.8], 2, 1.8, 1], [`shin-${s}`, [0, 0, 0], [0, -LEG.shin, 0], 2.6, 2.1, 1], [`thigh-${s}`, [0, 0, 0], [0, -LEG.thigh, 0], 3.1, 2.3, 1],
+    // (The west arm is the one with the plates on its shoulder.)
+    [`upper-${s}`, [0, 0, 0], [0, -ARM.upper, 0], s === 'west' ? 3.2 : 2.4, 1.7, 1], [`fore-${s}`, [0, 0, 0], [0, -ARM.fore - ARM.grip, 0], 2.1, 2.2, 1],
   ] as const),
-  ['pelvis', [-2, -0.8, 0], [2, -0.8, 0], 3.6, 3.6, 0.9], ['chest', [0, 0, 0], [0, 8.4, 0], 3.8, 4.8, 0.75], ['chest', [-4, 8, 0], [4, 8, 0], 2.2, 2.2, 1], ['head', [0, 1.2, 0], [0, 4.4, 0], 2.7, 2.7, 1], ['hand-east', [0, -0.6, 0], [0, 0.9, 0], 1.6, 1.6, 1],
+  // The belt, and the skirt that flares under it.
+  ['pelvis', [-2.4, 0, 0], [2.4, 0, 0], 4.2, 4.2, 0.95], ['pelvis', [-4, -5.2, 0], [3.6, -5.2, 0], 4.7, 4.7, 1],
+  // The trunk, the shoulders, the scarf round its neck, the cloak behind it.
+  ['chest', [0, 0, 0], [0, 8.4, 0], 5.8, 5.8, 0.8], ['chest', [-4.4, 8.8, 0], [4.4, 8.8, 0], 2.8, 2.8, 1.2], ['chest', [-2.4, 11.4, 0.6], [2.4, 11.4, 0.6], 2.7, 2.7, 1], ['chest', [-1.6, 0, 4.2], [-2.4, -13, 5.6], 3, 4, 0.6],
+  // The head, wider at its crown.
+  ['head', [0, 0.4, 0.2], [0, 6.6, 0], 3.3, 4.1, 1], ['hand-east', [0, -2, 0], [0, 1.8, 0], 2.2, 2.6, 1],
 ];
 /** A point of the world is in its body as it stands now. */
 export function inGiant(b: GiantBody, x: number, y: number, z: number): boolean {
