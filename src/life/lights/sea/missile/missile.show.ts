@@ -25,8 +25,8 @@ import { missileSound, type MissileSound } from './sound';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const SIZE = 1.15;
-/** The trail: a puff every `every` columns, this many at most, staying this long (seconds) and growing to this. */
-const TRAIL = { every: 0.85, most: 760, life: 24, grow: 1.6, wide: 1.5 } as const;
+/** The trail: a puff every `every` columns, this many at most, staying this long (seconds) and growing to this; the first `near` go sooner, off the boat. */
+const TRAIL = { every: 0.85, most: 760, life: 24, grow: 1.6, wide: 1.4, near: 22 } as const;
 /** Its flame's skins: how wide and long each is (columns) and how solid, outer first. */
 const FLAMES = [[0.42, 1.75, 0.6], [0.42, 1.3, 0.85], [0.42, 0.8, 1]] as const;
 /** Her missile's hatch (columns ahead of her middle, over the water). */
@@ -231,18 +231,18 @@ export default defineSystem<State>({
     // The trail stays in the sky: each puff opens behind it, hangs, and thins away at the end.
     let kept = 0;
     for (const p of st.trail) {
-      const age = st.clock - p.born;
-      if (age > TRAIL.life) {
+      const age = st.clock - p.born, life = p.turn < TRAIL.near ? 5 : TRAIL.life, thins = p.turn < TRAIL.near ? 3 : 7;
+      if (age > life) {
         p.h.setMatrix(HIDDEN);
         st.spare[p.turn % 3]!.push(p.h);
         continue;
       }
       st.trail[kept++] = p;
-      if (age > TRAIL.grow && age < TRAIL.life - 7) {
+      if (age > TRAIL.grow && age < life - thins) {
         if (p.set) continue;
         p.set = true;
       }
-      const s = p.big * (0.16 + 0.84 * easeOut(Math.max(0, age - 0.05) / TRAIL.grow)) * Math.min(1, (TRAIL.life - age) / 7);
+      const s = p.big * (0.16 + 0.84 * easeOut(Math.max(0, age - 0.05) / TRAIL.grow)) * Math.min(1, (life - age) / thins);
       p.h.setMatrix(place(p.x, p.y, p.z, p.turn * 1.7, s, s * 0.9, s, st.m));
     }
     st.trail.length = kept;

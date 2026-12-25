@@ -614,8 +614,8 @@ export function startSea(host: SeaHost): Sea {
       if (x < 0 || z < 0 || x >= plan.size || z >= plan.size) continue;
       for (let y = 0; y < 12; y++) {
         const c = key(x, y, z);
-        if (w.blocks.get(c)?.kind === 'house') {
-          if (!shape.structureAt.has(c)) return false;
+        if (w.blocks.has(c)) {
+          if (!shape.kinds.has(c)) return false;
           break;
         }
       }
