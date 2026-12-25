@@ -17,7 +17,7 @@ import { dropsOf, type Stood } from '@/life/mischief/drops';
 import { place } from '@/life/motion/pose';
 import { PALETTE } from '@/style/palette';
 import { slotBox, slotOf } from '@/world/big/chart';
-import { isDown } from '@/world/stands';
+import { ruinStage } from '@/world/damage';
 import { islesBridges, islesFalls, SPANS, type Fall, type RopeBridge } from './floating-isles';
 import { isleMoved } from './isles-moved';
 
@@ -154,9 +154,11 @@ function lay(): { drops: Drop[]; spans: Span[] } | null {
   return { drops, spans };
 }
 
-const stands = (w: World | null, cells: number[]): boolean => !!w && cells.every((c) => w.blocks.has(c) && !isDown(w, c));
+/** Half destroyed or worse: its edge has gone. */
+const broken = (w: World, c: number): boolean => ruinStage(w.blocks.get(c)?.ruin) >= 2;
+const stands = (w: World | null, cells: number[]): boolean => !!w && cells.every((c) => w.blocks.has(c) && !broken(w, c));
 /** (Fighting 39) Which of a bridge's ends hold: 3 both, 1 the first alone, 2 the other, 0 neither. */
-const holds = (w: World, cells: number[]): number => (isDown(w, cells[0]!) ? 0 : 1) + (isDown(w, cells[1]!) ? 0 : 2);
+const holds = (w: World, cells: number[]): number => (broken(w, cells[0]!) ? 0 : 1) + (broken(w, cells[1]!) ? 0 : 2);
 
 export default defineSystem<State>({
   id: 'lights.floating-isles',
@@ -205,7 +207,7 @@ export default defineSystem<State>({
         s.fell?.release();
         s.fell = null;
         if (here && held < 3) {
-          const on = s.cells.filter((c) => isDown(st.world!, c));
+          const on = s.cells.filter((c) => broken(st.world!, c));
           s.fell = drops.fall({ mesh: () => s.mesh, at, on, ...(held > 0 ? { line: { span: s.long, end: held === 1 ? 0 : 1 } } : {}) }, null, !s.seen);
         }
         s.held = held;
