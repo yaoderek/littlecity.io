@@ -224,8 +224,8 @@ describe('one ship against one ship', () => {
     expect(s.d.came).toMatchObject({ laid: false });
     s.d.layHome();
     expect(s.d.came).toBeNull();
-    // Gone for good: no gun on her (fitted no more), and with a yard and the gold for a ship she is pointed to it.
-    expect((s.snap() as unknown as { content: { gun: { fitted: boolean } } }).content.gun.fitted).toBe(false);
+    // Gone for good: and with a yard and the gold for a ship she is pointed to it.
+    expect((s.snap() as unknown as { content: { gun: { fitted: boolean } } }).content.gun.fitted).toBe(true); // (Home 32: hers again when she is given back)
     expect(s.d.firstLost).toBe(true);
     expect(s.d.next()).toBeNull();
     s.run(30, false);

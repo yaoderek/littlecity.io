@@ -241,6 +241,8 @@ export interface Voyage {
   readonly reached: Find | null;
   /** Just mended: afloat off the beach where the wreck lay, and making her way out to her berth. */
   readonly launching: boolean;
+  /** (Home 32) Just mended and still being pushed off the sand: the moment she floats her helm is anybody's, out to her berth or not. */
+  readonly onSand: boolean;
   /**
    * (Sea 23) Her launch held a moment more before she makes her way out (the mend's hands are still walking down
    * from their doors): adds `dt` to the wait while she has not yet moved. Nothing otherwise.
@@ -1094,7 +1096,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (on === true) {
         if (firstSunk()) return null; // the dinghy
         if (!rules.boat.repaired) return 'unmended';
-        return launching ? 'launching' : null;
+        return v.onSand ? 'launching' : null;
       }
       const sh = rules.ships?.().find((x) => x.id === on);
       return sh && sh.state !== 'building' ? null : 'no-ship';
@@ -1104,6 +1106,9 @@ export function createVoyage(host: VoyageHost): Voyage {
     },
     get launching() {
       return launching !== null;
+    },
+    get onSand() {
+      return launching !== null && launching.wait > 0;
     },
     holdLaunch(dt) {
       if (launching && launching.s === 0 && launching.wait > 0 && Number.isFinite(dt) && dt > 0) launching.wait += Math.min(dt, 0.25);
@@ -1134,6 +1139,8 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (on !== false) {
         if (v.castOff(on)) return false;
         sailIn = null;
+        // (Home 32) Taken as she makes her way out to her berth: she is hers from where she is.
+        if (on === true) launching = null;
         // (Sea 35) Where she lies now as her fleet has her, unless told (command passing): her helm is taken there.
         const told = at ?? (on === true ? (firstSunk() ? null : host.lies?.(true)) : host.lies?.(on)) ?? null;
         // (Sea 37: where she is drawn, always: lying a hair in a shore, she is taken at the nearest water clear of it. She

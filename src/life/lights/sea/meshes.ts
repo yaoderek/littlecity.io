@@ -34,6 +34,8 @@ export const RIG = {
   drop: 1.5,
   half: 0.78,
   seat: { z: 0, y: 0 },
+  /** (Home 32) Where two sit in her: at the tiller, a little to one side of it, and on the middle thwart, to the other. */
+  sits: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }],
   /** Her stem-head and stern along her middle line (z), for the wake. */
   bow: 1.6,
   stern: -1.5,
@@ -72,6 +74,7 @@ export function boatMesh(): MeshData {
       RIG.yardY = (top - 0.035) * S;
       RIG.headY = (top + 0.03) * S;
       RIG.seat = { z: HOPE.seatZ * S, y: HOPE.seatY * S };
+      RIG.sits = [{ x: 0.07 * S, y: HOPE.seatY * S, z: HOPE.seatZ * S }, { x: -0.05 * S, y: HOPE.thwartY * S, z: HOPE.thwartZ * S }];
       RIG.bow = HOPE.stem[2] * S;
       RIG.stern = HOPE.stern[2] * S;
       RIG.free = hull.sheer(0.5) * S;

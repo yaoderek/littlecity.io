@@ -35,12 +35,6 @@ describe('the bow chaser', () => {
     expect(s.g.fire('target-1')).toBe(true);
     expect(s.g.aimed('target-1')).toBe('long-gun');
     expect(s.g.state('target-1')).toBe('loading');
-    // Only the chaser fitted: her side is "Turn her side", ahead "Fire".
-    const only = gunSea({ gun: { fitted: false, ...CHASER } });
-    only.put(off(90, 8));
-    expect(only.g.state('target-1')).toBe('side');
-    only.put(off(0, 8));
-    expect(only.g.state('target-1')).toBe('fire');
   });
 
   it('reaches 11 columns from her bow; hits laid tight, then loads for 5.0 s', () => {

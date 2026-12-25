@@ -1147,7 +1147,7 @@ export function startSea(host: SeaHost): Sea {
   // A click on her as she lies (or E while she glows under the pointer): the helm. (Sea 27: she glows and is picked
   // by her drawing, ../fighting/fleet/pier-helm.ts; no "Take the helm" pill.)
   setWheelAct(view.stage, () => {
-    if (!voyage.repaired || voyage.launching || host.jobs.frame.active !== null) return;
+    if (!voyage.repaired || voyage.onSand || host.jobs.frame.active !== null) return;
     void takeHelm();
   });
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {

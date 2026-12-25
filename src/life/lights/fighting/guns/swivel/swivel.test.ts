@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { gunSea, off } from '../sea';
 import swivel from './swivel.rules';
 
-const SWIVEL = { fitted: false, fits: { first: ['swivel'] } };
+/** (Home 32: the first boat's long gun is always aboard. It does not bear ahead: a foe off her bow is the swivel's alone.) */
+const SWIVEL = { fitted: true, fits: { first: ['swivel'] } };
 
 /** Lays the swivel tight on the target (1 s), fires, and lets the ball land. */
 function shoot(s: ReturnType<typeof gunSea>): void {
@@ -23,19 +24,23 @@ describe('the swivel gun', () => {
 
   it('bears all round within 6 columns of her bow, middle or stern', () => {
     const s = gunSea({ gun: SWIVEL });
+    // The long gun loading: the swivel bears wherever the foe lies.
+    s.put(off(90, 5));
+    s.run(2);
+    expect(s.g.fire('target-1')).toBe(true);
     for (const deg of [0, 45, 90, 135, 180, -90]) {
       s.put(off(deg, 6));
       expect(s.g.aimed('target-1'), `${deg}°`).toBe('swivel');
     }
     s.put(off(90, 6.1));
-    expect(s.g.state('target-1')).toBe('far');
+    expect(s.g.aimed('target-1')).not.toBe('swivel');
     s.put(off(0, 7.5)); // 6 from her bow
     expect(s.g.aimed('target-1')).toBe('swivel');
   });
 
   it('two hits make one on a hull', () => {
     const s = gunSea({ gun: SWIVEL });
-    s.put(off(90, 3));
+    s.put(off(0, 3));
     shoot(s);
     expect(s.struck).toEqual([]);
     shoot(s);
@@ -44,7 +49,7 @@ describe('the swivel gun', () => {
     expect(s.struck).toHaveLength(1);
     // The half is kept through a save.
     const back = gunSea({ gun: { ...((s.e.snapshot() as { content: Record<string, unknown> }).content.gun as object) } });
-    back.put(off(90, 3));
+    back.put(off(0, 3));
     back.target.taken = s.target.taken;
     shoot(back);
     expect(back.struck).toEqual(['target-1']);
@@ -52,7 +57,7 @@ describe('the swivel gun', () => {
 
   it('one hit on a foe whose grapnels are on her strikes at once (the duel cuts them); the half is owed back', () => {
     const s = gunSea({ gun: SWIVEL, saved: { content: { duel: { hits: {}, broke: {}, grapnels: { foe: 'target-1', at: 0 } } } } });
-    s.put(off(90, 2));
+    s.put(off(0, 3));
     shoot(s);
     expect(s.struck).toEqual(['target-1']);
     // The half struck early is owed back: over the fight it is still one hit for two.

@@ -401,14 +401,13 @@ function frame(st: State, dt: number, signals: Signals): void {
       if (c.shown) c.hide();
       return;
     }
-    const lz = RIG.seat.z + i * 0.95, ly = RIG.seat.y + 0.02;
-    const seat = { x: st.m[12]! + st.m[4]! * ly + st.m[8]! * lz, y: st.m[13]! + st.m[5]! * ly + st.m[9]! * lz, z: st.m[14]! + st.m[6]! * ly + st.m[10]! * lz };
+    // (Home 32) Each on a bench of hers, hips on the wood, heaving and rolling with her.
+    const b0 = RIG.sits[i]!;
+    c.sitAboard(st.m, b0.x, b0.y, b0.z);
     const to = out[i];
     const k = to ? ease((t - (OPENING.strike + ASHORE - STEP_OUT.long - (1 - i) * STEP_OUT.apart)) / STEP_OUT.long) : 0;
-    if (k <= 0 || !to) {
-      c.still = 'sit';
-      c.at(seat, at.yaw);
-    } else {
+    if (k > 0 && to) {
+      const seat = { x: c.x, y: c.y, z: c.z };
       // Up and over the gunwale and down onto the sand.
       c.still = k < 1 ? 'leap' : 'stand';
       c.at({ x: seat.x + (to.x - seat.x) * k, y: seat.y + (to.y - seat.y) * k + STEP_OUT.high * Math.sin(Math.PI * k), z: seat.z + (to.z - seat.z) * k }, Math.atan2(to.x - seat.x, to.z - seat.z));

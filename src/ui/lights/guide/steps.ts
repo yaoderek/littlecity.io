@@ -27,8 +27,9 @@ import start from './start.lines';
 /** (Home 06a4) `plot`: she has tapped the pencilled plot, or built, while the afternoon's invitation was up. */
 /** (Slice 04) `dock`: she has clicked her dock. */
 /** (Slice 04b) `almanac`: she has opened the Almanac; `almanac-more`: opened it with an orchard standing; `mend`: the mend asked for (its mission or the hammer clicked). */
+/** (Home 32) `brought`: something came aboard at the helm (a wreck's chest, a find, a light lit). */
 /** (Home 30) `ship-helm`: at the helm of a ship from her yard (`helm`: any, the first boat's too). */
-export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'asks' | 'helm' | 'relit' | 'traded' | 'plot' | 'dock' | 'almanac' | 'almanac-more' | 'mend' | 'sailed' | 'ship-helm';
+export type Seen = 'discovered' | 'sail' | 'felled' | 'gathered' | 'asks' | 'helm' | 'relit' | 'traded' | 'plot' | 'dock' | 'almanac' | 'almanac-more' | 'mend' | 'sailed' | 'brought' | 'ship-helm';
 
 /** What the steps read: the rules' numbers and what is on the screen, gathered a few times a second. */
 export interface Facts {
@@ -99,7 +100,7 @@ export interface Facts {
   ironcladGold?: number;
   /** (Sea 28) A shipyard of hers was taken up a moment ago (its slip gone): said once. */
   yardGone?: boolean;
-  /** (Slice 04) The nearest thing in the mist worth sailing to, by kind; null: none. */
+  /** (Slice 04) The nearest thing in the mist worth sailing to, by kind; null: none; absent: not known yet. */
   sailTo?: 'wreck' | 'beacon' | 'find' | null;
   /** (Slice 04b) Her House Blocks standing by the landing. */
   houses?: number;

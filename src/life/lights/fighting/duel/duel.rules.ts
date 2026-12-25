@@ -492,11 +492,10 @@ export default defineRules<DuelBag, Duel>({
     const tell = (what: Told['what'], foe: string | null, n?: number, more?: Partial<Told>): void => {
       told.push({ what, at: s.played, foe, ...(n === undefined ? {} : { n }), ...more });
     };
-    /** The guns fitted on this craft go down with her. */
+    /** The guns fitted on this craft go down with her. (Home 32: the first boat's own gun is always hers; given back, she has it.) */
     const loseGuns = (key: string): void => {
-      const g = s.content.gun as { fitted?: boolean; fits?: Record<string, unknown> } | undefined;
+      const g = s.content.gun as { fits?: Record<string, unknown> } | undefined;
       if (!g || typeof g !== 'object') return;
-      if (key === 'first') g.fitted = false;
       if (g.fits && typeof g.fits === 'object') delete g.fits[key];
     };
     /** At her last hit she goes down: her ship at the helm slowly (`sinking`), a ship of her fleet at once. */
