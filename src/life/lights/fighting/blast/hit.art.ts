@@ -161,7 +161,7 @@ export function chipMesh(): MeshData {
 /** Soot on a wall where a ball burst: a ragged black star, a pale pit in its middle; flat, 1 across, facing +Z. */
 export function scorchMesh(): MeshData {
   return cached('stone-scorch', () => {
-    const b = new MeshBuilder({ ink: null });
+    const b = new MeshBuilder({ ink: 'stone-scorch' });
     b.setPattern(airborne(PATTERN.none));
     flat(b, 'soot', '#8b7f7c', starPts(11, [0.5, 0.4, 0.47, 0.36, 0.44], 0.3), 0);
     flat(b, 'black', '#4d4449', starPts(9, [0.34, 0.27, 0.31, 0.24], 0.19, 0.2), 0.02);

@@ -1,15 +1,14 @@
 // The empire's lighthouses (Lighthouses 10), meshes only: src/life/lights/lighthouses/towers.show.ts places them.
 //
-// They are the Free game's own Lighthouse (src/gen/lighthouse/lighthouse.gen.ts: its tapering round tower in bands, the
-// dark gallery and its rail, the glazed lantern room, the red cone roof, the slit windows and the door), built big: a
-// storey here is 1.9 of the Free game's. Four kinds, by where they stand:
+// The chain's own are great ones, each a shape of its own (Lighthouses 11, Derek 2026-12-24: "too similar to normal ones"):
 //
-//   stripes   the Free game's red and white: a headland's (Firstlight)
-//   stone     pale coursed stone with two red bands: the Fallen Tower, in the pieces it is put up from
-//   rock      black and white, its foot flaring wide into the rock as a sea rock's tower does (Wreckers' Rock)
+//   stripes   Firstlight, stone the Fallen Tower, rock Wreckers' Rock (./great/chain.ts)
+//   pharos    the Great Lighthouse over its city (./great/pharos.ts)
+//
+// Two are the Free game's own Lighthouse (src/gen/lighthouse/lighthouse.gen.ts), built big: a storey is 1.9 of its:
+//
 //   harbour   short and white with one broad red band, on a square stone base: a town's mole
 //   great     the stripes again, half as tall once more, with a second gallery: an old world's Great one
-//   pharos    the Great Lighthouse over its city (./great/pharos.ts)
 //
 // Dead: its paint weathered to dust and fallen off in patches down to the stone, a crack down the wall, its panes dark
 // and some gone, its roof faded and slipped, ivy up its landward side. Solid always. Lit: its paint fresh, its panes and
@@ -28,12 +27,14 @@ import { PALETTE } from '@/style/palette';
 import { DUSKY } from '@/style/animation';
 import { cached } from './art';
 import { FINDS_LOOK } from './finds';
+import { chainMesh, chainOutline, chainSize, STUMP, type ChainLook } from './great/chain';
 import { PHAROS, PHAROS_FOOT, PHAROS_SHAPE, pharosMesh } from './great/pharos';
 
-export type TowerLook = 'stripes' | 'stone' | 'rock' | 'harbour' | 'great' | 'pharos';
+export type TowerLook = Built | ChainLook | 'pharos';
 
 /** Those built here from one shape. */
-type Built = Exclude<TowerLook, 'pharos'>;
+type Built = 'harbour' | 'great';
+const isBuilt = (look: TowerLook): look is Built => look === 'harbour' || look === 'great';
 
 /** The Free game's lighthouse, this many times over. */
 const BIG = 1.9;
@@ -54,9 +55,6 @@ interface Shape {
 }
 const FOOT = MONUMENTS.lightRadiusFoot * BIG, TOP = MONUMENTS.lightRadiusTop * BIG;
 const SHAPES: Readonly<Record<Built, Shape>> = {
-  stripes: { r0: FOOT, r1: TOP, deck: 5.9, bands: 5, flare: 0, second: 0, scale: 1 },
-  stone: { r0: FOOT * 1.04, r1: TOP * 1.06, deck: 5.7, bands: 3, flare: 0, second: 0, scale: 1 },
-  rock: { r0: FOOT * 0.94, r1: TOP, deck: 6.2, bands: 6, flare: 0.42, second: 0, scale: 1 },
   harbour: { r0: FOOT * 0.92, r1: TOP * 1.05, deck: 4.3, bands: 3, flare: 0, second: 0, scale: 1 },
   great: { r0: FOOT, r1: TOP, deck: 6.4, bands: 7, flare: 0.12, second: 3.7, scale: 1.55 },
 };
@@ -67,6 +65,7 @@ const RAIL = MONUMENTS.railHeight * BIG, OUT = MONUMENTS.galleryOut * BIG;
 /** The lamp's middle and the roof's tip over a tower's foot, and its wall's radius at the foot. */
 export function towerSize(look: TowerLook): { lamp: number; top: number; r: number } {
   if (look === 'pharos') return { ...PHAROS, r: PHAROS_FOOT };
+  if (!isBuilt(look)) return chainSize(look);
   const s = SHAPES[look];
   return { lamp: (s.deck + (ROOM.sill + ROOM.glass) / 2) * s.scale, top: (s.deck + ROOM.tip + 0.1) * s.scale, r: (s.r0 + s.flare) * s.scale };
 }
@@ -74,8 +73,8 @@ export function towerSize(look: TowerLook): { lamp: number; top: number; r: numb
 /** A tower's drawn shape: how wide it stands at each height, [radius, height] from its foot up. Not `whole`: a stump. */
 export function towerOutline(look: TowerLook, whole = true): readonly (readonly [number, number])[] {
   if (look === 'pharos') return PHAROS_SHAPE;
+  if (!isBuilt(look)) return chainOutline(look, whole ? undefined : STUMP);
   const s = SHAPES[look], k = s.scale;
-  if (!whole) return [[(s.r0 + s.flare) * k, 0], [wall(s, 1.2) * k, 1.2 * k]];
   const out: [number, number][] = [0, 0.15, 0.3, 0.5, 1].map((u) => [wall(s, s.deck * u) * k, s.deck * u * k]);
   return [...out, [ROOM.r * 1.2 * k, s.deck * k], [ROOM.r * 1.2 * k, (s.deck + ROOM.glass) * k], [0.05, (s.deck + ROOM.tip) * k]];
 }
@@ -102,14 +101,8 @@ interface Paint {
 }
 function bandPaint(look: Built, i: number, n: number, dead: boolean): Paint {
   const fromTop = n - 1 - i;
-  let color: string, pattern: PatternId = PATTERN.plaster;
-  if (look === 'stone') {
-    color = fromTop % 2 === 0 ? PALETTE.stone : PALETTE.stoneShade;
-    pattern = PATTERN.stone;
-  } else if (look === 'rock') color = fromTop % 2 === 0 ? NAVY : PALETTE.white;
-  else if (look === 'harbour') color = fromTop === 1 ? PALETTE.red : PALETTE.white;
-  else color = fromTop % 2 === 0 ? PALETTE.red : PALETTE.white;
-  return { color: dead ? worn(color, look === 'stone' ? 0.34 : 0.44) : color, pattern };
+  const red = look === 'harbour' ? fromTop === 1 : fromTop % 2 === 0, color = red ? PALETTE.red : PALETTE.white;
+  return { color: dead ? worn(color, 0.44) : color, pattern: PATTERN.plaster };
 }
 
 /** The wall from y0 to y1, in its bands. */
@@ -126,11 +119,6 @@ function shaft(b: MeshBuilder, look: Built, y0: number, y1: number, dead: boolea
       for (let k = 0; k <= n; k++) pts.push([wall(s, a + ((z - a) * k) / n), a + ((z - a) * k) / n]);
       b.lathe(pts, { segments: SEG });
     });
-    // The Fallen Tower's red: a slim painted course under each joint of its stone.
-    if (look === 'stone' && i > 0 && i * h > y0 + 0.05 && i * h < y1 - 0.05) {
-      const y = i * h;
-      b.with({ color: dead ? worn(PALETTE.red, 0.45) : PALETTE.red, pattern: PATTERN.plaster, ink: `course${i}` }, () => b.lathe([[wall(s, y - 0.2) + 0.012, y - 0.2], [wall(s, y - 0.2) + 0.03, y - 0.18], [wall(s, y + 0.16) + 0.03, y + 0.16], [wall(s, y + 0.18), y + 0.18]], { segments: SEG }));
-    }
   }
 }
 
@@ -153,8 +141,7 @@ function patch(b: MeshBuilder, s: Shape, a: number, w: number, y0: number, y1: n
 function years(b: MeshBuilder, look: Built, y0: number, y1: number): void {
   const s = SHAPES[look];
   const inside = (y: number): boolean => y > y0 + 0.1 && y < y1 - 0.1;
-  if (look !== 'stone')
-    b.with({ color: BARE, pattern: PATTERN.stone, ink: 'bare' }, () => {
+  b.with({ color: BARE, pattern: PATTERN.stone, ink: 'bare' }, () => {
       for (const [a, w, lo, hi] of [[0.55, 0.85, 0.5, 1.35], [2.5, 0.6, 1.9, 2.5], [-0.9, 0.95, 2.6, 3.5], [1.2, 0.7, 3.7, 4.35], [-2.3, 0.8, 0.9, 1.7], [3.6, 0.9, 4.3, 5.1]] as const) {
         const f = s.deck / 5.9;
         if (inside(lo * f) && inside(hi * f)) patch(b, s, a, w, lo * f, hi * f);
@@ -222,7 +209,7 @@ function gallery(b: MeshBuilder, s: Shape, y: number, dead: boolean): void {
 }
 
 /** The lantern room and its roof, its floor at y 0. */
-function lantern(b: MeshBuilder, look: Built, dead: boolean): void {
+function lantern(b: MeshBuilder, dead: boolean): void {
   const { r, sill, glass, tip } = ROOM;
   const red = dead ? worn(PALETTE.red, 0.5, '#7f6a60') : PALETTE.red;
   b.with({ color: dead ? worn(PALETTE.white, 0.5) : PALETTE.white, pattern: PATTERN.none, ink: 'kerb' }, () => b.lathe([[r + 0.06, 0], [r + 0.06, sill], [r, sill]], { segments: 16 }));
@@ -235,7 +222,7 @@ function lantern(b: MeshBuilder, look: Built, dead: boolean): void {
   } else b.with({ color: PALETTE.yellow, pattern: PATTERN.glow, ink: 'lantern' }, () => b.lathe([[r, sill], [r, glass]], { segments: 16 }));
   b.with({ color: PALETTE.metal, pattern: PATTERN.none, ink: 'lantern' }, () => around(b, 8, r, 0, () => b.box([-0.022, sill, -0.02], [0.022, glass, 0.02], { skip: ['bottom', 'top', 'n'] })));
   const roof = (): void => {
-    b.with({ color: look === 'rock' && !dead ? PALETTE.red : red, pattern: PATTERN.none, ink: 'roof' }, () => b.lathe([[r - 0.02, glass], [r + 0.19, glass - 0.04], [r + 0.19, glass + 0.02], [(r + 0.19) * 0.58, glass + 0.27], [0, tip - 0.08]], { segments: 18 }));
+    b.with({ color: red, pattern: PATTERN.none, ink: 'roof' }, () => b.lathe([[r - 0.02, glass], [r + 0.19, glass - 0.04], [r + 0.19, glass + 0.02], [(r + 0.19) * 0.58, glass + 0.27], [0, tip - 0.08]], { segments: 18 }));
     b.with({ color: PALETTE.metal, pattern: PATTERN.none, ink: 'finial' }, () => ball(b, 0, tip - 0.02, 0, 0.075, 0.075, 8));
   };
   // (Dead: the roof has slipped on its bars.)
@@ -279,6 +266,7 @@ const scaled = (b: MeshBuilder, k: number, draw: () => void): void => void b.at(
 /** A whole tower, dead or lit. */
 export function towerMesh(look: TowerLook, state: 'dead' | 'lit'): MeshData {
   if (look === 'pharos') return pharosMesh(state);
+  if (!isBuilt(look)) return chainMesh(look, state);
   return cached(`lighthouse-${look}-${state}`, () => {
     const s = SHAPES[look], dead = state === 'dead';
     const b = new MeshBuilder({ ink: `lighthouse-${look}` });
@@ -292,75 +280,11 @@ export function towerMesh(look: TowerLook, state: 'dead' | 'lit'): MeshData {
       openings(b, look, 0, s.deck, dead);
       if (s.second) gallery(b, s, s.second, dead);
       gallery(b, s, s.deck, dead);
-      b.at(translation(0, s.deck, 0), () => lantern(b, look, dead));
+      b.at(translation(0, s.deck, 0), () => lantern(b, dead));
     });
     return b.build();
   });
 }
-
-// ─────────────────────────────────────────── the Fallen Tower, in its pieces ──
-
-/** Where the stump is broken off, and each of the pieces on it: three drums of wall, then the gallery and its lantern room. */
-const STUMP = 1.5;
-const JOINT = (i: number): number => STUMP + ((SHAPES.stone.deck - STUMP) * i) / 3;
-/** Pieces in all: as many as the rules' courses (src/life/lights/lighthouses/fallen-tower). */
-export const PIECES = 4;
-/** A piece's own size: the height it stands at when it is up, how tall it is and its radius. */
-export function pieceSize(i: number): { y: number; tall: number; r: number } {
-  const s = SHAPES.stone;
-  if (i >= 3) return { y: s.deck, tall: ROOM.tip, r: s.r1 + OUT };
-  return { y: JOINT(i), tall: JOINT(i + 1) - JOINT(i), r: wall(s, JOINT(i)) };
-}
-
-/** A broken rim: the wall's thickness seen from above, its stones standing uneven, dark inside. */
-function rim(b: MeshBuilder, y: number, jagged: boolean): void {
-  const r = wall(SHAPES.stone, y);
-  b.with({ color: worn(PALETTE.stone, 0.4), pattern: PATTERN.stone, ink: 'rim' }, () => b.lathe([[r, y - 0.001], [r - 0.17, y]], { segments: SEG }));
-  b.with({ color: '#35302e', pattern: PATTERN.none, ink: 'hollow' }, () => b.lathe([[r - 0.17, y], [r - 0.18, y - 0.5], [0, y - 0.5]], { segments: SEG }));
-  if (!jagged) return;
-  b.with({ color: worn(PALETTE.stone, 0.32), pattern: PATTERN.stone, ink: 'teeth' }, () =>
-    around(b, 9, r - 0.09, 0.2, (i) => {
-      const h = [0.42, 0.2, 0.55, 0, 0.3, 0.16, 0, 0.36, 0.24][i]!;
-      if (h > 0) b.boxAt([0, y - 0.03, 0], [0.4, h, 0.17], { skip: ['bottom'] });
-    }),
-  );
-}
-
-/** The stump still standing (`jagged`: nothing on it yet). */
-export function stumpMesh(jagged: boolean): MeshData {
-  return cached(`lighthouse-stump-${jagged ? 1 : 0}`, () => {
-    const b = new MeshBuilder({ ink: 'lighthouse-stump' });
-    footing(b, 'stone', true);
-    shaft(b, 'stone', 0, STUMP, true);
-    openings(b, 'stone', 0, STUMP, true);
-    ivy(b, 'stone', STUMP * 0.9);
-    rim(b, STUMP, jagged);
-    return b.build();
-  });
-}
-
-/** Piece `i` (0 to PIECES - 1), its own foot at y 0. */
-export function pieceMesh(i: number): MeshData {
-  return cached(`lighthouse-piece-${i}`, () => {
-    const b = new MeshBuilder({ ink: `lighthouse-piece-${i}` });
-    const { y } = pieceSize(i);
-    b.at(translation(0, -y, 0), () => {
-      if (i >= 3) {
-        gallery(b, SHAPES.stone, SHAPES.stone.deck, true);
-        b.at(translation(0, SHAPES.stone.deck, 0), () => lantern(b, 'stone', true));
-        return;
-      }
-      const top = JOINT(i + 1);
-      shaft(b, 'stone', y, top, true);
-      openings(b, 'stone', y, top, true);
-      rim(b, top, false);
-      b.with({ color: '#35302e', pattern: PATTERN.none, ink: 'under' }, () => b.lathe([[0, y + 0.02], [wall(SHAPES.stone, y), y]], { segments: SEG }));
-    });
-    return b.build();
-  });
-}
-
-// ───────────────────────────────────────────────────────────── its light ──
 
 /** A beam's reach (columns): seen from far off, by day too (its draw's param c, src/render/shaders/surface.ts). */
 export const BEAM = { reach: 46, back: 0.6 } as const;
