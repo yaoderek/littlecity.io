@@ -25,7 +25,6 @@ Derek, 2026-12-24. He wants a player "out and about sailing" within 4 to 5 minut
 - **4.** Both men sit on her benches and roll with her; so does the helmsman in play. `Walker.sitAboard`, `RIG.sits`.
 - **Shared files touched:** `fighting/duel/duel.rules.ts`, `fighting/fleet/pier-helm.ts`, `sea/met/deck/deck.rules.ts`, `sea/start.ts`, `ships/start.ts`,
   `voyage.ts`, `jobs/helm.ts`, `ui/lights/dock.ts`, `app/main.ts` (each a few lines). Not `fleet.rules.ts`.
-- **Not done:** not looked at on a phone.
 
 ## Result, items 5 to 8 (2026-12-24)
 - **5.** "Send home" on each ship's row and card, "Send all home" over them: each sails to her berth and moors, "Sailing home" then "Moored at home".
@@ -40,3 +39,5 @@ Derek, 2026-12-24. He wants a player "out and about sailing" within 4 to 5 minut
 - **8.** A plain ruin's house icon answers every click: mended, or "Bring a light near to mend it." where she clicked.
 - **Shared files touched:** `core/world.ts`, `core/whole.ts`, `world/world.ts`, `world/big/save.ts`, `engine/hash.ts`, rules `J06.main-door` and `R-S01.stall`,
   `ui/actions.ts`, `ui/interface.ts`, `ui/length.ts`, `ui/lights/dock.ts`, `ui/lights/finds.ts`, `ships/fleet.system.ts`, `ships/start.ts`, `fleet.show.ts`.
+- **Phone (390x844):** the fleet sheet, the quiet start and the turn button looked at. A tap there places at once, with no ghost, so a turn made before the
+  tap is not seen until the house stands. Placing a turned house by tap was not tried. The ship's card with its Sell row was not looked at.
