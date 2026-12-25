@@ -30,6 +30,21 @@ export function haloMesh(): MeshData {
   });
 }
 
+/** Its flash: a four-pointed star in the XY plane, four short ones between, its long points 1 from the middle. */
+export function starMesh(): MeshData {
+  return cached('rescue-star', () => {
+    const b = new MeshBuilder({ ink: 'rescue-star' });
+    b.setPattern(airborne(PATTERN.glow)).setColor(ROAD).setInk('star');
+    const W = 0.09;
+    for (const [x, y] of [[0, 1], [0, -1], [1, 0], [-1, 0], [0.42, 0.42], [-0.42, 0.42], [0.42, -0.42], [-0.42, -0.42]] as const) {
+      const long = Math.hypot(x, y), sx = (-y / long) * W, sy = (x / long) * W;
+      b.quad([-sx, -sy, 0], [sx, sy, 0], [x, y, 0], [x, y, 0]);
+      b.quad([sx, sy, 0], [-sx, -sy, 0], [x, y, 0], [x, y, 0]);
+    }
+    return b.build();
+  });
+}
+
 /** Its light lying on the water round them: a flat wash, radius 1, stronger toward the middle. */
 export function poolMesh(): MeshData {
   return cached('rescue-pool', () => {

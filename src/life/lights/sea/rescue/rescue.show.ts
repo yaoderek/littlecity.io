@@ -21,7 +21,7 @@ import { smooth } from '../../films/flight';
 import { Ropes } from '../../fighting/harpooners/ropes.draw';
 import { groundY } from '../../paths';
 import { soundAt } from '../../sound/hooks';
-import { appView } from '../../view';
+import { appView, facingCamera } from '../../view';
 import { Walker } from '../../walker';
 import gunRules from '../acts/gun.rules';
 import { Fx, GUNNERS, splashAt, splintersAt } from '../acts/gun.show';
@@ -30,7 +30,7 @@ import { lanternMesh, RIG, sailMesh, yardMesh } from '../meshes';
 import { Cast } from '../met/kit/cast';
 import { seaOf, type SeaShow } from '../show';
 import { GREAT_OFF, layRescue, type Lay, type P } from './lay';
-import { barrelMesh, boulderMesh, glowMesh, greatHazeMesh, haloMesh, poolMesh, roadMesh } from './meshes';
+import { barrelMesh, boulderMesh, glowMesh, greatHazeMesh, haloMesh, poolMesh, roadMesh, starMesh } from './meshes';
 import rescue, { type Barrel, type Rescue } from './rescue.rules';
 import { HAUL, HOP, talkOf, type Talk } from './talk';
 
@@ -39,7 +39,7 @@ const NEAR = 90;
 /** How far off the Great Lighthouse is drawn, how tall, and how strongly at the most. */
 const GREAT = { off: GREAT_OFF, tall: 1.6, strong: 0.5 } as const;
 /** The lantern: its size, its swing (radians) and how fast, its glow and halo (each: close by, and from across the bay), and its light on the water round them. */
-const LANTERN = { size: 0.5, swing: [0.5, 0.95], rate: 1.9, glow: [0.75, 3.4], halo: [0.55, 2.6], air: [0.2, 0.34], pool: 3.6, road: 1.3 } as const;
+const LANTERN = { size: 0.5, swing: [0.5, 0.95], rate: 1.9, glow: [0.75, 2.3], halo: [0.55, 2.6], air: [0.2, 0.34], pool: 3.6, star: 1.5, road: 1.3 } as const;
 /** The boulder's flat top over its column. */
 const BOULDER = 0.62;
 /** Columns round them the mist is lifted as she first floats. */
@@ -204,14 +204,16 @@ export default defineSystem<State>({
       // (Its glow, its swing and its light grow with how far off it is seen from: a lamp close by, a light across the bay.)
       const eye = (appView()?.getEyeCamera?.() as { eye: readonly number[] } | null | undefined)?.eye, off = eye ? Math.max(0, Math.min(1, (Math.hypot(eye[0]! - l.high.x, eye[2]! - l.high.z) - 8) / 20)) : 0.6;
       const by = (r: readonly [number, number]): number => r[0] + (r[1] - r[0]) * off;
-      const w = st.men![0]!, a = by(LANTERN.swing) * Math.sin(now * LANTERN.rate), s = Math.sin(w.heading), c = Math.cos(w.heading), arm = 0.2 + 0.35 * off;
+      const w = st.men![0]!, a = by(LANTERN.swing) * Math.sin(now * LANTERN.rate), s = Math.sin(w.heading), c = Math.cos(w.heading), arm = 0.2 + 0.2 * off;
       const hx = w.x - c * 0.15 + s * 0.06, hy = w.y + 0.72 + 0.3 * off, hz = w.z + s * 0.15 + c * 0.06;
       st.cast.put('lantern', () => lanternMesh(true), fly(hx, hy, hz, w.heading, 0, a, LANTERN.size, m));
       const gx = hx + c * Math.sin(a) * arm, gy = hy - Math.cos(a) * arm * 0.6, gz = hz - s * Math.sin(a) * arm, flick = 1 + 0.05 * Math.sin(now * 9.3) + 0.03 * Math.sin(now * 15.7);
       const k = by(LANTERN.glow) * flick, h = by(LANTERN.halo) * flick;
       st.cast.put('glow', glowMesh, place(gx, gy - 0.12 * k, gz, now * 0.4, k, k, k, m), 1);
-      // (Its light in the air is told over the mist, as the Great Lighthouse below.)
-      st.cast.put('halo', haloMesh, place(gx, gy, gz, 0, h, h, h, m), by(LANTERN.air), 0, -1);
+      st.cast.put('halo', haloMesh, place(gx, gy, gz, 0, h, h, h, m), by(LANTERN.air));
+      // (From across the bay it flashes at each end of its swing, a star as the sea's own glints are.)
+      const flash = off * (0.45 + 0.55 * Math.abs(Math.sin(now * LANTERN.rate)) ** 3);
+      if (flash > 0.02) st.cast.put('star', starMesh, mulInto(st.m2, facingCamera(gx, gy, gz, LANTERN.star * flash, m), fly(0, 0, 0, 0, 0, a * 0.5, 1, new Array<number>(16))), 1);
       st.cast.put('pool', poolMesh, place(gx, SEA_Y + 0.07, gz, 0, LANTERN.pool * flick, 1, LANTERN.pool * flick, m), 0.5 * off);
       // (Its road only as far as there is water to lie on.)
       const to = yawTo(l.high, b);
