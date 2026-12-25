@@ -48,7 +48,7 @@ describe('the Boatyard', () => {
     expect(y).toMatchObject({ slip: 1, more: LEVELS[1] });
     expect(st.e.blocks).toBe(12);
     expect(st.e.dockPrice!()).toBe(docks);
-    st.grant({ gold: 5000 });
+    st.grant({ gold: 5000, blocks: 100 });
     expect(st.e.buildShip(y.key, 'explorer')).toBe(false);
     expect(st.e.buildShip(y.key, 'skiff')).toBe(false);
     expect(st.e.yards().some((s) => st.e.buildShip(s.key, 'sloop'))).toBe(false);

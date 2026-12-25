@@ -15,7 +15,7 @@ const yardTown = () => resolveScenario(guideScenario(ENTRIES.find((e) => e.id ==
 describe('the shipyard', () => {
   test("lists the slip's ships with prices; a cog builds on clock time, also while away, and is launched", () => {
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-    const e = createEmpire(1, { ...base, gold: 5000, chapter: 5, baseSeq: 1 }, 0);
+    const e = createEmpire(1, { ...base, gold: 5000, blocksIn: 500, chapter: 5, baseSeq: 1 }, 0);
     const t = yardTown();
     e.see(t.world, t.shape, t.dressing, null);
     e.tick(0, 0);
@@ -24,9 +24,10 @@ describe('the shipyard', () => {
     expect(yard!.slip).toBe(SHIPS.cog.slip); // the way itself: six (not the two side decks)
     expect(yard!.offers.find((o) => o.kind === 'galleon')!.can).toBe(false);
     expect(yard!.offers.find((o) => o.kind === 'cog')).toMatchObject({ price: SHIPS.cog.price, minutes: SHIPS.cog.minutes, can: true });
-    const gold = e.gold;
+    const gold = e.gold, blocks = e.blocks;
     expect(e.buildShip(yard!.key, 'cog')).toBe(true);
     expect(e.gold).toBe(gold - SHIPS.cog.price);
+    expect(blocks - e.blocks).toBe(SHIPS.cog.blocks);
     expect(e.buildShip(yard!.key, 'cog')).toBe(false); // the slip is taken
     e.tick(SHIPS.cog.minutes * 30_000, 1); // half her time on the slip
     expect(e.ships()[0]).toMatchObject({ kind: 'cog', state: 'building' });

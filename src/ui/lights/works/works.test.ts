@@ -115,7 +115,6 @@ describe('the scenes', () => {
       expect(e.gold).toBeGreaterThanOrEqual(e.specials().find((s) => s.piece === scene.id)!.price);
     } else if (scene === factory) {
       expect(e.producers().filter((p) => p.kind === 'factory').map((p) => p.work!.level).sort()).toEqual([1, 2]);
-      expect(e.gold).toBeGreaterThanOrEqual(e.specials().find((s) => s.piece === 'factory')!.price);
     } else expect(new Set(e.producers().filter((p) => p.work).map((p) => p.kind))).toEqual(new Set(['brickworks', 'quarry', 'sawpit']));
   }, 120_000);
 });

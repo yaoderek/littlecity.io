@@ -389,7 +389,7 @@ describe('the kraken', () => {
     expect(s.k.won).toBe(1);
     expect(wr.afloat.length).toBe(KRAKEN.firstHoard.pieces);
     for (const w of wr.afloat) {
-      expect(w.gold).toBe(KRAKEN.firstHoard.gold);
+      expect(KRAKEN.firstHoard.gold).toContain(w.gold);
       expect(w.blocks).toBe(KRAKEN.firstHoard.blocks);
     }
     const snap = s.e.snapshot() as { sea: { up: Record<string, { hull: number }> } };
