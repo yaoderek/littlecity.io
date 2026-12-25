@@ -2126,7 +2126,7 @@ export function startSea(host: SeaHost): Sea {
       const cc = helming && !flownNow && voyage.helm && !touch ? helm.cursor() : null;
       // (Sea 39) One mark for the aim: the gun's circle while it shows, the crosshair only without it.
       // (Sea 46) Nor before she has a gun to aim.
-      hide(cross, !cc || aimDrawn !== null || contentOf(empire, gun)?.fitted === false);
+      hide(cross, !cc || aimDrawn !== null || contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length === 0);
       if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)`;
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');

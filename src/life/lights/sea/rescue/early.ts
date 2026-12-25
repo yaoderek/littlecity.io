@@ -14,7 +14,8 @@ export const wreckedAt = (ctx: Ctx) => ctx.findsById.get('rescue') ?? null;
 
 export function unarmed(ctx: Ctx): boolean {
   const g = ctx.s.content.gun as { waits?: unknown } | undefined;
-  return g?.waits === true && ctx.s.ships.length === 0;
+  // (Guns bought at the dock arm her as well: the Guns row of her card.)
+  return g?.waits === true && ctx.s.ships.length === 0 && !((ctx.s.sea?.up?.first?.guns ?? 0) > 0);
 }
 
 export const townMet = (ctx: Ctx): boolean => Object.values(ctx.s.towns).some((t) => t.met);
