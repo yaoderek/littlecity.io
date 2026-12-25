@@ -90,7 +90,7 @@ export const COURSES: readonly Course[] = [
     arches: [
       { a: { x: 595.4, z: 890 }, b: { x: 605.6, z: 886.4 }, high: 6.2, thick: 1.5 },
       { a: { x: 637.6, z: 898.6 }, b: { x: 648.4, z: 905.6 }, high: 6.6, thick: 1.7 },
-      { a: { x: 586.2, z: 874 }, b: { x: 596.6, z: 876.4 }, high: 6, thick: 1.4 },
+      { a: { x: 666.2, z: 874.4 }, b: { x: 662.6, z: 886 }, high: 7.4, thick: 1.8 },
     ],
     crowds: [{ x: 598.5, z: 876.5, n: 5, to: { x: 612, z: 870 } }, { x: 621, z: 860, n: 6, to: { x: 620, z: 872 } }, { x: 619, z: 885, n: 5, to: { x: 616, z: 872 } }, { x: 662.5, z: 889, n: 4, to: { x: 670, z: 886 } }],
   },
@@ -98,13 +98,13 @@ export const COURSES: readonly Course[] = [
     id: 'rockfall', laps: 3, danger: 3, line: line(LINES.rockfall), good: 76, prize: 350, medal: { bronze: 100, silver: 200, gold: 400 },
     gates: [
       { x: 598.4, z: 979.4, half: 5 }, { x: 628, z: 975, half: 4.6 }, { x: 635, z: 1000, half: 6 }, { x: 617, z: 1005.3, half: 4.6 }, { x: 593, z: 991, half: 4.6 },
-      { x: 652.4, z: 979.6, half: 6 }, { x: 646.4, z: 996.8, half: 6 },
+      { x: 652, z: 979.6, half: 6 }, { x: 646.4, z: 996.8, half: 6 },
     ],
     way: [[1, 2, 3, 4, 0], [1, 5, 6, 3, 4, 0], [1, 2, 3, 4, 0]],
     rivals: [
       { who: 'brask', kind: 'steamer', pace: 1.28, look: 10, rams: true, dye: 0 },
-      { who: 'marten', kind: 'sloop', pace: 0.95, look: 10, dye: 1 },
-      { who: 'pell', kind: 'whaler', pace: 0.94, look: 15, side: -0.8, dye: 6 },
+      { who: 'marten', kind: 'sloop', pace: 1, look: 10, dye: 1 },
+      { who: 'pell', kind: 'whaler', pace: 0.87, look: 15, side: -0.8, dye: 6 },
       { who: 'finn', kind: 'sloop', pace: 0.9, look: 9, straight: 0.1, side: 1, dye: 4 },
     ],
     falls: [
@@ -113,7 +113,7 @@ export const COURSES: readonly Course[] = [
       // (The gap closes before her on the second lap: the buoys lead round the outside.)
       { on: 45, till: 90, x: 631.6, z: 985.6, r: 2.3, from: [625.5, 10, 992] },
       { on: 46.5, till: 90, x: 636.2, z: 984.4, r: 2, from: [640.5, 6, 984] },
-      { on: 55, till: 84, x: 654, z: 988, r: 2, from: [667.5, 7, 986] },
+      { on: 55, till: 84, x: 655.5, z: 989, r: 2, from: [667.5, 7, 986] },
       { on: 91.5, till: 140, x: 610.5, z: 974.2, r: 1.8, from: [606, 7.6, 969] },
       { on: 93.5, till: 140, x: 619.6, z: 977, r: 1.8, from: [627, 9, 966] },
       { on: 101, till: 140, x: 634, z: 990, r: 2.2, from: [626, 10, 993] },

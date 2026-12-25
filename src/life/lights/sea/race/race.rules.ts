@@ -7,6 +7,8 @@ import { key as cellKey } from '@/core/grid';
 import type { P2 } from './course';
 import { COURSES, courseOf, medalFor, MEDALS, type Medal } from './courses';
 import { RACE } from './run';
+import { mendShip } from '@/life/lights/fighting/duel/duel.rules';
+import type { FoeCraft } from '@/empire/lights/fighting/foes';
 
 interface Kept {
   best: number | null;
@@ -39,6 +41,8 @@ export interface Races {
   prize(id: string): number;
   /** Home in `t` seconds, in this place: what it brings her. */
   home(id: string, t: number, place: number, at: P2): RacePaid;
+  /** Mends hits a course did to her hull. */
+  mend(craft: FoeCraft, n: number): void;
   /** The Heron beaten off her Boatyard, before the races had waters of their own. */
   readonly old: { readonly won: number; readonly best: number | null };
 }
@@ -86,6 +90,7 @@ export default defineRules<Bag, Races>({
           else ctx.emit('changed', null);
           return { gold, medal, fresh: now > had, best };
         },
+        mend: (craft, n) => void mendShip(ctx, craft, n),
         get old() { return { won: bag.won, best: bag.best }; },
       },
     };

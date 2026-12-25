@@ -1,4 +1,5 @@
-// The race's course (Sea 43): a start buoy and six to round, on the open water nearest one of her Boatyards. Pure. Owner: Sea.
+// A course of open water (Sea 43): a start buoy and six to round. The races are sailed in the Stacks now (Sea 44, ./courses.ts); this one is
+// what the boats are timed against each other on (./balance.test.ts). Pure. Owner: Sea.
 // The shape is always the one below, turned and shrunk to fit: a long reach, a hairpin, a zigzag, so neither the quickest boat
 // nor the handiest has it all her own way.
 

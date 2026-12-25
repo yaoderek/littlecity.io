@@ -3,13 +3,14 @@
 // (../../../../empire/voyage/sailing.ts `stepBoat`), the same wind, hulls and shores as hers. Pure. Owner: Sea.
 
 import { boatOf } from '@/empire/lights/sea/boats';
+import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { headingOf, hullOf, stepBoat, turnFrom, type Boat, type HullBox, type SeaWind, type Solid } from '@/empire/voyage/sailing';
 import type { P2 } from './course';
 
 /** A way of sailing. */
 export interface Ways {
   /** The boat, and its pace as a share of that boat's own. */
-  kind: 'sloop' | 'catamaran' | 'whaler' | 'steamer';
+  kind: CraftKind;
   pace: number;
   /** Columns it looks ahead along the line: more cuts the corners. */
   look: number;
@@ -66,19 +67,22 @@ function clearWay(a: P2, b: P2, half: number, solid: Solid, hulls: readonly Hull
 const OFFS = [0, 2, -2, 3.6, -3.6, 5.2, -5.2] as const;
 
 /** Sails `b` on for a tick along `line`. `rocks`: what lies or is about to lie in the water; `boats`: the others; `her`: whom a rammer is after. */
-export function pilot(b: Boat, p: Pilot, w: Ways, line: readonly P2[], wind: SeaWind, solid: Solid, rocks: readonly HullBox[], boats: readonly HullBox[], her: HullBox | null, dt: number, share = 1): void {
-  const d = boatOf(w.kind)!, [long, beam] = hullOf(w.kind);
+export function pilot(b: Boat, p: Pilot, w: Ways, line: readonly P2[], wind: SeaWind, solid: Solid, rocks: readonly HullBox[], boats: readonly HullBox[], her: HullBox | null, dt: number, share = 1, gates: readonly { at: number; half: number }[] = []): void {
+  const d = CRAFT[w.kind], [long, beam] = hullOf(w.kind);
   p.at = onLine(line, p.at, b);
   if ((p.wait -= dt) <= 0) {
     p.wait = 0.12;
     const half = beam / 2 + 0.45, slower = boats.filter((h) => far(h, b) < 9);
     let to: P2 | null = null;
-    const step = far(line[0]!, line[1]!) || 3, most = Math.max(2, Math.round((w.look + b.speed * 0.8) / step));
-    look: for (const hulls of [[...rocks, ...slower], rocks]) for (let k = most; k >= 1; k--) {
+    const step = far(line[0]!, line[1]!) || 3, reach = Math.max(2, Math.round((w.look + b.speed * 0.8) / step));
+    look: for (const hulls of [[...rocks, ...slower], rocks]) for (let k = reach; k >= 1; k--) {
       const n = Math.floor(p.at) + k, q = point(line, n), r = point(line, n + 1), l = far(q, r) || 1;
-      // (To the right of the way it goes: +z of +x.)
+      // (To the right of the way it goes: +z of +x. At a gate, between its buoys.)
+      const most = gates.find((g) => Math.abs(g.at - n) <= 2)?.half ?? 9;
       for (const o of OFFS) {
-        const s = o + (o === 0 ? (w.side ?? 0) : 0), at = { x: q.x - ((r.z - q.z) / l) * s, z: q.z + ((r.x - q.x) / l) * s };
+        const s = o + (o === 0 ? (w.side ?? 0) : 0);
+        if (Math.abs(s) > most - 0.8) continue;
+        const at = { x: q.x - ((r.z - q.z) / l) * s, z: q.z + ((r.x - q.x) / l) * s };
         if (clearWay(b, at, half, solid, hulls)) {
           to = at;
           break look;
@@ -108,5 +112,5 @@ export function pilot(b: Boat, p: Pilot, w: Ways, line: readonly P2[], wind: Sea
   }
   const s = w.straight ?? 0;
   const top = d.top * w.pace * share * (1 + (a < 14 ? s : -s));
-  stepBoat(b, steer, wind, solid, dt, { top, turn: d.turn, hull: [long, beam], hulls: [...rocks, ...boats], momentum: true, engine: d.engine });
+  stepBoat(b, steer, wind, solid, dt, { top, turn: d.turn, hull: [long, beam], hulls: [...rocks, ...boats], momentum: true, engine: boatOf(w.kind)?.engine });
 }

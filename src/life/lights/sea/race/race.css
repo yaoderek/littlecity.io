@@ -1,4 +1,5 @@
-/* A race at the helm (Sea 43, ./race.ts): the count in the middle, then one pill at the top: the time, the buoy, the place. */
+/* The races at the helm (Sea 44, ./race.ts, ./board.ts): the count in the middle, one pill at the top (the time, the lap, the place, again,
+   give up), the board at the dock and the card a race ends with. The cards' paper, ink and type are the welcome card's (src/ui/ui.css). */
 .lc-race {
   position: absolute;
   left: 50%;
@@ -8,7 +9,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 5px 15px;
+  padding: 5px 8px 5px 15px;
   border: 1.6px solid var(--lc-ink);
   border-radius: 13px 12px 14px 12px;
   background: var(--lc-card);
@@ -19,13 +20,41 @@
   color: var(--lc-ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  pointer-events: none;
 }
 .lc-race[hidden], .lc-race-count[hidden], .lc-race-next[hidden] { display: none; }
 /* (Under a foe's bar, in a fight on the course.) */
 .lc-race.lc-race-low { top: calc(84px + env(safe-area-inset-top)); }
+.lc-race-n { font-size: 14px; font-weight: 600; }
 .lc-race-place { padding: 0 9px; border-radius: 9px; background: color-mix(in srgb, var(--lc-ink) 12%, transparent); }
 .lc-race-ahead .lc-race-place { background: var(--lc-pick); }
+.lc-race button {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  padding: 2px 3px;
+  background: none;
+  font: 600 12px var(--lc-font);
+  color: inherit;
+  opacity: 0.78;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.lc-race button svg { width: 24px; height: 24px; display: block; }
+.lc-race kbd, .lc-race-card kbd {
+  display: inline-block;
+  min-width: 11px;
+  padding: 0 4px;
+  border: 1.4px solid var(--lc-ink);
+  border-radius: 5px;
+  background: var(--lc-paper);
+  font: 700 11px/16px var(--lc-font);
+  text-align: center;
+}
+/* (While one is sailed its own keys are the ones that count, and nothing else is asked of her.) */
+.lc-racing .lc-sea-keys, .lc-racing .lc-helm-missions { display: none; }
 .lc-race-count {
   position: absolute;
   left: 50%;
@@ -47,7 +76,98 @@
   78% { opacity: 1; }
   100% { opacity: 0; }
 }
-/* The next buoy: an arrow bouncing over it, or at the screen's edge pointing its way. */
+/* The next gate: an arrow bouncing over it, or at the screen's edge pointing its way. */
 .lc-race-next { position: absolute; left: 0; top: 0; z-index: 2; width: 44px; height: 44px; margin: -22px 0 0 -22px; pointer-events: none; }
 .lc-race-next svg { display: block; width: 100%; height: 100%; overflow: visible; }
-@media (prefers-reduced-motion: reduce) { .lc-race-beat { animation: none; } }
+
+.lc-race-card {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  translate: -50% -50%;
+  z-index: 6;
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  padding: 14px 16px;
+  font-family: var(--lc-font);
+  font-size: 13px;
+  color: var(--lc-ink);
+  pointer-events: auto;
+  animation: lc-race-in 0.28s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+@keyframes lc-race-in { from { opacity: 0; scale: 0.94; } }
+.lc-race-card h2 { margin: 0 34px 10px 0; font-size: 17px; line-height: 1.25; font-weight: 700; }
+.lc-race-card p { margin: 0 0 10px; }
+.lc-race-x { position: absolute; right: 10px; top: 11px; padding: 3px; border: 0; background: none; color: inherit; cursor: pointer; }
+.lc-race-x svg { width: 22px; height: 22px; display: block; }
+.lc-race-board { width: 540px; }
+.lc-race-rows { display: grid; gap: 8px; max-height: min(58vh, 460px); overflow-y: auto; }
+.lc-race-row {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  grid-template-columns: 88px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  border: 1.4px solid color-mix(in srgb, var(--lc-ink) 34%, transparent);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--lc-card) 60%, white);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lc-race-row:not(:disabled):hover, .lc-race-row:focus-visible { border-color: var(--lc-ink); background: color-mix(in srgb, var(--lc-pick) 30%, white); outline: none; }
+.lc-race-row:disabled { cursor: default; opacity: 0.72; }
+.lc-race-no { font-weight: 600; }
+.lc-race-map { width: 88px; height: 62px; border-radius: 8px; background: #8fc1dc; display: block; }
+.lc-race-what { display: grid; gap: 3px; min-width: 0; }
+.lc-race-what b { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.lc-race-what small { font-size: 12px; line-height: 1.3; }
+.lc-race-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; font-weight: 600; }
+.lc-race-danger { display: flex; gap: 3px; }
+.lc-race-danger i { width: 8px; height: 8px; rotate: 45deg; border: 1.3px solid var(--lc-ink); border-radius: 2px; }
+.lc-race-danger i[data-on] { background: var(--lc-refuse); }
+.lc-race-prize { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.lc-race-prize svg { width: 17px; height: 17px; }
+.lc-race-medals { display: grid; grid-template-columns: repeat(3, 42px); justify-items: center; gap: 1px 2px; font-variant-numeric: tabular-nums; }
+.lc-race-medals > span { display: grid; justify-items: center; }
+.lc-medal { width: 26px; height: 26px; display: block; }
+.lc-race-medals i { font-size: 11px; font-style: normal; }
+.lc-race-medals em { grid-column: 1 / -1; font-size: 11px; font-weight: 700; font-style: normal; }
+
+/* How it ended: out of the way of the water ahead, for she sails on under it. */
+.lc-race-result { top: calc(16px + env(safe-area-inset-top)); translate: -50% 0; width: 300px; }
+.lc-race-result h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.lc-race-result h2 b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.lc-race-result p { margin-bottom: 8px; font-size: 12px; }
+.lc-race-result ol { margin: 0 0 9px; padding: 0; list-style: none; }
+.lc-race-result li { display: flex; align-items: center; gap: 8px; padding: 2px 6px; border-radius: 7px; font-variant-numeric: tabular-nums; }
+.lc-race-result li[data-you] { background: color-mix(in srgb, var(--lc-pick) 45%, transparent); font-weight: 700; }
+.lc-race-result li i { width: 12px; height: 12px; border: 1.3px solid var(--lc-ink); border-radius: 3px 9px 3px 3px; }
+.lc-race-result li b { margin-left: auto; font-weight: 600; }
+.lc-race-result footer { display: flex; align-items: center; justify-content: space-between; }
+.lc-race-go {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 10px;
+  background: var(--lc-pick);
+  font: 700 13px var(--lc-font);
+  color: inherit;
+  cursor: pointer;
+}
+@media (max-height: 460px) {
+  .lc-race-card { top: 50%; padding: 10px 12px; }
+  .lc-race-card h2 { margin-bottom: 6px; }
+  .lc-race-rows { max-height: calc(100vh - 84px); }
+  .lc-race-result { top: calc(8px + env(safe-area-inset-top)); left: auto; right: calc(10px + env(safe-area-inset-right)); translate: none; width: 262px; }
+}
+@media (prefers-reduced-motion: reduce) { .lc-race-beat, .lc-race-card { animation: none; } }

@@ -40,6 +40,8 @@ export interface Rock {
   /** Going under again: seconds since. */
   gone: number;
 }
+/** Five boats at the most. */
+export type Place = 1 | 2 | 3 | 4 | 5;
 export type RaceEnd = 'home' | 'off';
 
 export interface RaceRun {
@@ -54,7 +56,7 @@ export interface RaceRun {
   /** How far along the line she is, in points. */
   readonly at: number;
   /** 1 the first. */
-  readonly place: number;
+  readonly place: Place;
   readonly rivals: readonly Sailed[];
   readonly rocks: readonly Rock[];
   /** Her share of her pace now: held at the count, struck, in another's lee. */
@@ -112,7 +114,7 @@ export function startRace(course: Course): RaceRun {
     get lap() { return lapOf(done); },
     get next() { return all[done] ?? null; },
     get at() { return at; },
-    get place() { return place; },
+    get place() { return place as Place; },
     get lee() { return lee; },
     get pace() { return t < 0 ? 0.02 : (hurt > 0 ? RACE.slowed : 1) * (1 + (RACE.draught - 1) * lee); },
     get over() { return over; },
@@ -130,7 +132,7 @@ export function startRace(course: Course): RaceRun {
         // Her way: no further along the line than the gate she still owes.
         const m = all[done]!;
         at = Math.min(m.at, onLine(course.line, at, her, 7));
-        if (was && past(m, was) < 0 && past(m, her) >= 0 && Math.abs((her.x - m.x) * -m.uz + (her.z - m.z) * m.ux) <= m.half + 0.6) {
+        if (was && past(m, was) < 0 && past(m, her) >= 0 && Math.abs((her.x - m.x) * -m.uz + (her.z - m.z) * m.ux) <= m.half + 1.2) {
           done++;
           at = m.at;
           out.gate = true;
@@ -175,7 +177,7 @@ export function startRace(course: Course): RaceRun {
         if (s.time !== null && s.pilot.at >= course.line.length - 3) {
           s.boat.throttle = 0;
           s.boat.speed *= Math.exp(-dt * 1.5);
-        } else pilot(s.boat, s.pilot, s.rival, course.line, sea.wind(s.boat.x, s.boat.z), sea.solid, lying, others, s.time === null ? herBox : null, dt, share * (s.time === null ? 1 : 0.6));
+        } else pilot(s.boat, s.pilot, s.rival, course.line, sea.wind(s.boat.x, s.boat.z), sea.solid, lying, others, s.time === null ? herBox : null, dt, share * (s.time === null ? 1 : 0.6), all);
         boxes[i] = boxOfRival(s);
         if (s.time === null && s.pilot.at >= last.at - 1 && past(last, s.boat) >= 0) s.time = t;
       });

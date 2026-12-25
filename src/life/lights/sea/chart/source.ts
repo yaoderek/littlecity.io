@@ -29,6 +29,10 @@ import { chartShare } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import shopRules from '../shop/shop.rules';
 import { huntNow } from '../treasure/hunt';
+import { DOCK } from '../race/dock';
+import { raceNow } from '../race/race';
+import raceLines from '../race/race.lines';
+import raceRules from '../race/race.rules';
 
 export interface ChartHost {
   view: TownView;
@@ -59,9 +63,14 @@ export function chartSource(h: ChartHost): ChartSource {
         if (f.taken >= f.hits || (!seen(f.x, f.z) && !watched.has(f.id)) || f.town !== undefined) continue; // (Fighting 19: a town's ship is no foe's red dot)
         out.push({ x: f.x, z: f.z, tone: 'red', ...(f.id === target ? { ringed: true } : {}), ...(watched.has(f.id) ? { rim: true } : {}) });
       }
+      for (const b of raceNow()?.rivals ?? []) out.push({ x: b.x, z: b.z, tone: 'ink' });
       return out;
     },
-    hunt: huntNow,
+    // (Sea 44) In a race: the way yet to sail of this lap, and the next gate.
+    hunt() {
+      const r = raceNow();
+      return r ? { route: { pts: r.pts, at: 0 }, x: null, lead: null, gate: r.next } : huntNow();
+    },
     still() {
       const lights: { x: number; z: number; lit: boolean; name?: string }[] = [];
       for (const l of empire.lighthouses()) if (l.state === 'lit' || seen(l.x, l.z)) lights.push({ x: l.x, z: l.z, lit: l.state === 'lit', name: nameOf(l.n) });
@@ -79,6 +88,8 @@ export function chartSource(h: ChartHost): ChartSource {
       }
       // (Fighting 27) A ship of hers the Harpooners hold, where it lies: hers once its guard is beaten.
       for (const c of contentOf(empire, harpoonerRules)?.captives ?? []) dots.push({ x: c.x, z: c.z, tone: c.free ? 'gold' : 'red', name: harpoonerLines.line('harpooners.captive-mark'), rank: RANK.town });
+      // (Sea 44) The racers' dock, once come upon.
+      if (contentOf(empire, raceRules)?.seen) dots.push({ x: DOCK.x, z: DOCK.z, tone: 'gold', name: raceLines.line('race.dock'), rank: RANK.town });
       // (Home 30) The light the Missions ask for next (../../../../ui/lights/guide/next-light.ts: from chapter 4, or once one is lit).
       const next = empire.chapter >= 4 || lights.some((l) => l.lit) ? empire.nextLighthouse() : null;
       const goal = next ? empire.lighthouses().find((l) => l.id === next.id) : undefined;
