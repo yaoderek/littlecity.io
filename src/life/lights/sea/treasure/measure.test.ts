@@ -36,6 +36,7 @@ test.each([7, 12])('seed %i', (seed) => {
     water: (x, z) => x >= 0 && z >= 0 && x < size && z < size && h[x + z * size] === 0,
     ground: (x, z) => (x >= 0 && z >= 0 && x < size && z < size ? h[x + z * size]! : 0),
     bare: (x, z) => !g.world.blocks.has(key(x, w.ground(x, z), z)),
+    foes: g.plan.lighthouses.filter((l) => l.n === 4),
     town: g.plan.towns[0] ? { x: g.plan.towns[0].berth.x + 0.5, z: g.plan.towns[0].berth.z + 0.5 } : null,
   };
   const r0 = (p: P): string => `${Math.round(p.x)},${Math.round(p.z)}`;
@@ -51,7 +52,7 @@ test.each([7, 12])('seed %i', (seed) => {
     for (let i = 1; i < r.pts.length; i++) far += Math.hypot(r.pts[i]!.x - r.pts[i - 1]!.x, r.pts[i]!.z - r.pts[i - 1]!.z);
     const seen = [...(g.plan.wonders ?? []).filter((o) => r.pts.some((p) => Math.hypot(p.x - o.x, p.z - o.z) < 75)).map((o) => o.id.toUpperCase()), ...(g.plan.places ?? []).filter((o) => o.kind !== 'lookout' && r.pts.some((p) => Math.hypot(p.x - o.x, p.z - o.z) < 26)).map((o) => o.id)];
     const to = w.way(from, lead)?.length ?? 0;
-    say.push(`error: ${m.id} s${seed}: map ${r0(lead)} (${to} from the last) X ${r0(s)} ${s.land ? 'shore' : 'water'} lie ${r0(s.lie)} by ${s.by.map(r0).join(' ')} | ${Math.round(far)} columns, cog ${(secondsOf(r.pts, 2.2, 36) / 60).toFixed(1)} min, first ${(secondsOf(r.pts, 2.6, 45) / 60).toFixed(1)} min | block ${Math.floor(s.x / 256)},${Math.floor(s.z / 256)} | ${seen.join(' ')}`);
+    say.push(`error: ${m.id} s${seed}: map ${r0(lead)} (${to} from the last) X ${r0(s)} ${s.land ? 'shore' : 'water'} lie ${r0(s.lie)} by ${s.by.map(r0).join(' ')} | ${Math.round(far)} columns, cog ${(secondsOf(r.pts, 2.2, 36) / 60).toFixed(1)} min, first ${(secondsOf(r.pts, 2.6, 45) / 60).toFixed(1)} min | off the wreckers ${Math.round(Math.min(...r.pts.map((p) => Math.hypot(p.x - w.foes![0]!.x, p.z - w.foes![0]!.z))))} | block ${Math.floor(s.x / 256)},${Math.floor(s.z / 256)} | ${seen.join(' ')}`);
     from = s.lie;
   }
   // The land round some X's, 2 columns a letter.

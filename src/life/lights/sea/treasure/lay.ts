@@ -150,9 +150,30 @@ export function laySpot(w: LayWorld, m: MapDef, from: P): Spot | null {
   let at = from;
   for (const p of m.by) {
     const q = layBy(w, p, at, s.lie);
-    if (q) by.push((at = q));
+    if (!q) continue;
+    if (m.lies?.at === 'town') {
+      const round = quietly(w, at, q);
+      if (round) by.push(round);
+    }
+    by.push((at = q));
   }
   return { ...s, by };
+}
+
+const off = (way: readonly P[] | null, f: P): number => (way ?? []).reduce((d, p) => Math.min(d, Math.hypot(p.x - f.x, p.z - f.z)), way ? Infinity : 0);
+
+/** The first map asks for no fight: where the way from `a` to `b` runs under some foe's guns, a point to go by that takes it round them; null: none needed, or none found. */
+function quietly(w: LayWorld, a: P, b: P): P | null {
+  const straight = w.foes?.length ? w.way(a, b) : null, near = LAY.quiet * 0.9;
+  const f = straight && w.foes!.filter((o) => off(straight, o) < near).sort((p, q) => off(straight, p) - off(straight, q))[0];
+  if (!f) return null;
+  const round: { at: P; d: number }[] = [];
+  for (let k = 0; k < 12; k++) {
+    const at = mid(f.x + Math.cos((k / 6) * Math.PI) * LAY.quiet * 1.3, f.z + Math.sin((k / 6) * Math.PI) * LAY.quiet * 1.3);
+    if (open(w, Math.floor(at.x), Math.floor(at.z), 2)) round.push({ at, d: Math.hypot(at.x - a.x, at.z - a.z) + Math.hypot(at.x - b.x, at.z - b.z) });
+  }
+  round.sort((p, q) => p.d - q.d);
+  return round.slice(0, LAY.tries).find((r) => off(w.way(a, r.at), f) >= near && off(w.way(r.at, b), f) >= near)?.at ?? null;
 }
 
 /** Open water off the first town's pier, in sight of it, on the side away from home and never in home's own waters. */
