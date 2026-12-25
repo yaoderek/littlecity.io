@@ -1,0 +1,743 @@
+// The ink kit's shaders (Slice 07): everything a film draws, in the game's own manner but bolder: flat colour in two or three
+// tones with a hand-cut edge between them, one strong light, the game's ink line over it. Owner: Slice.
+//
+// Every surface writes two pictures: its colour (alpha: how much of the ink it takes, 0 none), and its turn with its ink number.
+// The last pass (PAGE) lays the ink where the number, the turn or the depth changes, then speed lines, impact frames, paper.
+// Two clocks: uT runs smooth (cameras, bodies), uTwo steps twelve times a second (whatever is drawn by hand: claws, rain, sparks).
+
+/** What every program is told of the light and the air (./stage.ts `Look`). */
+const COMMON = /* glsl */ `#version 300 es
+precision highp float;
+precision highp sampler2D;
+precision highp sampler3D;
+precision highp sampler2DShadow;
+uniform sampler3D tNoise;   // r, g: smooth chance, two grains; b, a: lumps (1 at a lump's middle, 0 between), two sizes
+uniform mat4 uVP;
+uniform vec3 uEye;
+uniform float uT, uTwo;
+uniform vec3 uSun;          // toward the light
+uniform vec3 uLit, uShade, uDeep, uRim;
+uniform vec4 uRimK;         // x how much, y where the rim begins (0 the middle to 1 the edge), z lamplight in windows, w
+uniform vec4 uAirA, uAirB;  // the far air toward the light and away from it; w: from this far, and over so far
+uniform vec4 uAirC;         // rgb the air low over the sea; w how thick
+uniform vec4 uEmber;        // a lantern: where, and how far it reaches
+uniform vec3 uEmberC;
+vec4 no3(vec3 p){ return texture(tNoise, p); }
+float h1(float n){ return fract(sin(n * 127.1 + 74.7) * 43758.5453); }
+float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+`;
+/** ... and what only a fragment can ask: a hand-cut edge, as soft as one pixel. */
+const FRAG = COMMON + /* glsl */ `float cut(float x, float w){ float f = max(fwidth(x), w); return smoothstep(-f, f, x); }
+`;
+
+const SURFACE = /* glsl */ `
+layout(location = 0) out vec4 oColor;
+layout(location = 1) out vec4 oId;
+uniform mat4 uShadowVP;
+uniform sampler2DShadow tShadow;
+uniform float uShadowOn;
+float shadowAt(vec3 p, vec3 n){
+  if (uShadowOn < 0.5) return 1.0;
+  vec4 q = uShadowVP * vec4(p + n * 0.25, 1.0);
+  vec3 s = q.xyz * 0.5 + 0.5;
+  if (any(lessThan(s, vec3(0.0))) || any(greaterThan(s, vec3(1.0)))) return 1.0;
+  vec2 px = vec2(1.0 / 2048.0);
+  float v = texture(tShadow, vec3(s.xy, s.z - 0.0012)) + texture(tShadow, vec3(s.xy + px * vec2(1.2, 0.5), s.z - 0.0012)) + texture(tShadow, vec3(s.xy + px * vec2(-0.6, 1.1), s.z - 0.0012));
+  return smoothstep(0.35, 0.65, v / 3.0);
+}
+vec3 ember(vec3 c, vec3 a, vec3 p, vec3 n){
+  if (uEmber.w <= 0.0) return c;
+  vec3 d = uEmber.xyz - p; float l = length(d), k = 1.0 - l / uEmber.w;
+  k *= 0.55 + 0.45 * dot(n, d / max(l, 1e-3));
+  k += (no3(p * 0.11).r - 0.5) * 0.06;
+  // (A lantern's light in three flat rings, as it is painted.)
+  float s = cut(k - 0.08, 0.004) * 0.35 + cut(k - 0.34, 0.004) * 0.35 + cut(k - 0.62, 0.004) * 0.3;
+  return mix(c, a * uEmberC * 1.25, s * 0.92);
+}
+vec3 air(vec3 c, vec3 p, out float k){
+  vec3 d = p - uEye; float l = length(d); d /= l;
+  float to = pow(clamp(dot(d, uSun) * 0.5 + 0.5, 0.0, 1.0), 3.0);
+  k = 1.0 - exp(-max(0.0, l - uAirA.w) / uAirB.w);
+  float low = (1.0 - exp(-max(0.0, l - uAirA.w * 0.5) / (uAirB.w * 0.55))) * exp(-max(p.y, 0.0) * 0.035) * uAirC.w;
+  c = mix(c, mix(uAirB.rgb, uAirA.rgb, to), k);
+  c = mix(c, uAirC.rgb, low);
+  k = max(k, low);
+  return c;
+}
+/** Flat light: one hard edge between lit and shade, a deeper tone under, a rim on the side of the light. */
+vec3 cel(vec3 a, vec3 n, vec3 p, float sh, float soft){
+  vec3 v = normalize(uEye - p);
+  float w = (no3(p * 0.045).r - 0.5) * 0.22 + (no3(p * 0.21).g - 0.5) * 0.07;
+  float nd = dot(n, uSun) + w * soft;
+  float lit = cut(nd - 0.06, 0.004) * sh;
+  vec3 c = mix(a * uShade, a * uLit, lit);
+  c = mix(c, a * uLit * 1.16 + 0.03, cut(nd - 0.72, 0.004) * sh * 0.5 * soft);
+  c = mix(c, a * uDeep, cut(-n.y + w - 0.28, 0.004) * (1.0 - lit) * 0.75);
+  float e = 1.0 - abs(dot(n, v));
+  float rim = cut(e - uRimK.y + w * 0.5, 0.006) * cut(dot(n, normalize(uSun + vec3(0.0, 0.35, 0.0))) + 0.32, 0.01);
+  c = mix(c, uRim, rim * uRimK.x * (0.35 + 0.65 * sh));
+  return c;
+}
+void put(vec3 c, float ink, vec3 n, float id){
+  oColor = vec4(c, ink);
+  vec3 r = n;
+  oId = vec4(r.xy * 0.5 + 0.5, floor(id / 256.0) / 255.0, mod(id, 256.0) / 255.0);
+}
+`;
+
+/** The game's own drawings (./pack.ts). */
+export const THING_V = COMMON + /* glsl */ `
+layout(location = 0) in vec4 aPos;    // xyz in the box, w the ink's low bits
+layout(location = 1) in vec4 aNor;    // w the pattern
+layout(location = 2) in vec4 aCol;
+uniform mat4 uM;
+uniform vec3 uLo, uSize;
+uniform vec2 uSway;
+flat out float vInk; flat out float vPat;
+out vec3 vP, vN, vC, vL;
+void main(){
+  vec3 l = uLo + aPos.xyz * uSize;
+  vec4 w = uM * vec4(l, 1.0);
+  w.x += aCol.a * uSway.x * sin(uT * 2.1 + w.x * 0.3 + w.z * 0.2) * 0.12;
+  vP = w.xyz; vL = l; vN = normalize(mat3(uM) * aNor.xyz); vC = aCol.rgb;
+  vInk = floor(aPos.w * 65535.0 + 0.5); vPat = floor(aNor.w * 127.0 + 0.5);
+  gl_Position = uVP * w;
+}
+`;
+export const THING_F = FRAG + SURFACE + /* glsl */ `
+flat in float vInk; flat in float vPat;
+in vec3 vP, vN, vC, vL;
+uniform vec4 uTint;      // rgb over its colour, w how much
+uniform vec4 uGlowC;     // rgb of what glows in it, w how lit
+uniform float uInkK, uInkAdd, uCut;
+// Rows a hand would draw: courses, shingles, boards. x across, y up.
+float rows(vec2 p, vec2 s, float w){ vec2 q = p / s; float r = floor(q.y); q.x += 0.5 * mod(r, 2.0); vec2 f = abs(fract(q) - 0.5); vec2 d = (0.5 - f) * s; float a = fwidth(p.x) + fwidth(p.y);
+  return (1.0 - smoothstep(w - a, w + a, min(d.x, d.y))) * (1.0 - smoothstep(0.06, 0.22, a / s.y)); }
+void main(){
+  if (vP.y < uCut) discard;
+  vec3 n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
+  vec3 a = pow(vC, vec3(1.12));
+  a = mix(a, uTint.rgb, uTint.w);
+  float pat = vPat, up = step(0.6, abs(n.y));
+  vec2 q = abs(n.x) > abs(n.z) ? vL.zy : vL.xy;
+  float pen = 0.0;
+  if (pat == 2.0) pen = rows(q, vec2(0.22, 0.16), 0.012) * 0.3;
+  else if (pat == 4.0 || pat == 8.0) pen = rows(q, vec2(0.62, 0.4), 0.014) * 0.3 * (1.0 - up);
+  else if (pat == 13.0) pen = rows(q, vec2(0.3, 0.14), 0.012) * 0.3 * (1.0 - up);
+  else if (pat == 6.0 || pat == 26.0 || pat == 16.0) pen = rows(q, vec2(1.7, 0.2), 0.01) * 0.25;
+  else if (pat == 3.0 || pat == 10.0 || pat == 42.0) pen = cut(no3(vec3(vL.xz * 0.05, vL.y * 0.42)).g - 0.62, 0.02) * 0.2 * (1.0 - up);
+  else if (pat == 17.0 || pat == 1.0) a *= 0.9 + 0.22 * step(0.55, no3(vL * 0.16).b);
+  a *= 1.0 - pen;
+  float sh = shadowAt(vP, n);
+  vec3 c = cel(a, n, vP, sh, 1.0);
+  float k;
+  c = ember(c, a, vP, n);
+  c = air(c, vP, k);
+  float lamp = (pat == 25.0 ? 1.0 : pat == 7.0 ? uRimK.z * step(0.35, h2(floor(vL.xz * 0.9) + floor(vL.y * 0.9))) : 0.0) * uGlowC.w;
+  c = mix(c, uGlowC.rgb, lamp * (1.0 - 0.45 * k));
+  put(c, uInkK, n, mod(vInk + uInkAdd, 65535.0) + 1.0);
+}
+`;
+/** The same, only its depth: the light's own view, for the shadows. */
+export const SHADE_F = /* glsl */ `#version 300 es
+precision mediump float; flat in float vInk; flat in float vPat; in vec3 vP, vN, vC, vL; void main(){}
+`;
+
+/** Cloud: lumps laid together, one lit side, no ink. (aPuff: where, how big; aMore: how flat, its chance, how deep it stands, how far along its cloud.) */
+export const PUFF_V = COMMON + /* glsl */ `
+layout(location = 0) in vec3 aBall;
+layout(location = 1) in vec4 aPuff;
+layout(location = 2) in vec4 aMore;
+uniform vec3 uDrift;
+out vec3 vP, vN; out vec4 vMore; out vec3 vQ;
+void main(){
+  vec3 s = vec3(1.0, aMore.x, 1.0), c = aPuff.xyz + uDrift;
+  vec3 q = (c + aBall * aPuff.w) * 0.0085 / 1.0;
+  float b = textureLod(tNoise, q + uT * vec3(0.0006, 0.0, 0.0004), 0.0).b;
+  vec3 w = c + aBall * s * aPuff.w * (0.78 + 0.42 * b);
+  vP = w; vN = normalize(aBall / s); vMore = aMore; vQ = q;
+  gl_Position = uVP * vec4(w, 1.0);
+}
+`;
+export const PUFF_F = FRAG + SURFACE + /* glsl */ `
+in vec3 vP, vN; in vec4 vMore; in vec3 vQ;
+uniform vec3 uCloudLit, uCloudMid, uCloudShade, uCloudDeep;
+uniform vec4 uCloudK;     // x the sea of cloud's top, y how far below it all is one tone, z how much the ember, w how torn
+void main(){
+  // The lumps on the lumps: the turn of the surface bent by them, so the edge of the light is scalloped as it is drawn.
+  vec3 q = vP * 0.021; float e = 0.012;
+  vec4 a = no3(q); float f0 = a.b;
+  vec3 g = vec3(no3(q + vec3(e, 0, 0)).b, no3(q + vec3(0, e, 0)).b, no3(q + vec3(0, 0, e)).b) - f0;
+  vec3 q2 = vP * 0.062; float f1 = no3(q2).b;
+  vec3 g2 = vec3(no3(q2 + vec3(e, 0, 0)).b, no3(q2 + vec3(0, e, 0)).b, no3(q2 + vec3(0, 0, e)).b) - f1;
+  float near = 1.0 - smoothstep(120.0, 420.0, length(vP - uEye));
+  vec3 n = normalize(normalize(vN) - g * 6.5 - g2 * 3.0 * near);
+  float d = dot(n, uSun) + (a.g - 0.5) * 0.12;
+  float lo = smoothstep(uCloudK.x - uCloudK.y, uCloudK.x + uCloudK.y * 0.6, vP.y + (f0 - 0.5) * uCloudK.y * 0.6);
+  vec3 c = mix(uCloudDeep, uCloudShade, cut(n.y + lo * 0.8 - 0.35, 0.01));
+  c = mix(c, uCloudMid, cut(d + 0.18, 0.012) * (0.25 + 0.75 * lo));
+  c = mix(c, uCloudLit, cut(d - 0.22, 0.012) * lo);
+  float r = 1.0 - max(0.0, dot(n, normalize(uEye - vP)));
+  c = mix(c, uRim, cut(r - 0.7, 0.01) * cut(d + 0.1, 0.01) * lo * 0.8);
+  c = ember(c, c * 1.4 + 0.1, vP, n);
+  float k; c = air(c, vP, k);
+  put(c, 0.0, n, 0.0);
+}
+`;
+
+/** The page behind everything: the painted sky. */
+export const SKY_V = /* glsl */ `#version 300 es
+precision highp float; layout(location = 0) in vec2 aP; out vec2 vUv; void main(){ vUv = aP; gl_Position = vec4(aP, 0.99999, 1.0); }
+`;
+export const CLAWS = /* glsl */ `
+/** How far inside a drawn, clawed edge a point lies (more than 0: inside). p.x runs along the edge, p.y out from it; one claw a unit, hooked by \`hook\`. */
+float claws(vec2 p, float hook, float seed){
+  float best = -p.y;
+  float s = 1.0;
+  for (int o = 0; o < 3; o++) {
+    vec2 q = p * s; q.x += seed * 7.3 + float(o) * 3.7;
+    float bend = hook * q.y * abs(q.y) * 0.5;
+    float x = q.x + bend, c = floor(x);
+    for (int i = -1; i <= 1; i++) {
+      float id = c + float(i), r = h1(id + seed * 13.0 + float(o) * 51.0), r2 = h1(id * 1.7 + 9.0 + seed);
+      float len = (0.35 + 1.25 * r * r) * (o == 0 ? 1.15 : 0.9);
+      float w = (0.36 + 0.2 * r2) * pow(clamp(1.0 - max(q.y, 0.0) / len, 0.0, 1.0), 0.62);
+      float in_ = w - abs(x - id - 0.5 - (r2 - 0.5) * 0.3);
+      if (q.y < len) best = max(best, in_ / s * (o == 0 ? 1.0 : 0.95));
+    }
+    s *= 2.15;
+  }
+  return best;
+}
+`;
+export const SKY_F = FRAG + CLAWS + /* glsl */ `
+in vec2 vUv;
+layout(location = 0) out vec4 oColor;
+layout(location = 1) out vec4 oId;
+uniform vec3 uRight, uUp, uFwd;       // times the lens's half width and height
+uniform vec3 uSky[5];                 // the horizon, a little over it, low, high, the top
+uniform vec4 uSkyAt;                  // where the middle three stand (the ray's rise)
+uniform vec4 uDisc;                   // the sun: rgb, its size (radians; 0 none)
+uniform vec4 uBank;                   // the cloud along the horizon: how high, how much, its size, its drift
+uniform vec3 uBankLit, uBankShade;
+uniform vec4 uStreak;                 // long brushed cloud: how much, how wide, its turn, how fast
+uniform vec3 uStreakC;
+uniform vec4 uStars;                  // rgb, how many
+uniform vec4 uDark;                   // the dark coming over: how far over the sky (−1 none to 2 all), how big its claws, the way it comes (az), how torn
+uniform vec3 uDarkC, uDarkEdge;
+uniform vec4 uStorm;                  // how much of the storm's turning cloud, where its eye stands (az, rise), lightning in it
+uniform vec3 uStormC[3];
+uniform vec3 uFlashC;
+uniform float uSeaLine;               // below this rise it is all the far sea's colour
+uniform vec3 uFarSea;
+float lumps(vec2 p){ return no3(vec3(p, 0.37)).b * 0.6 + no3(vec3(p * 2.1, 0.61)).b * 0.28 + no3(vec3(p * 4.7, 0.13)).a * 0.12; }
+void main(){
+  vec3 d = normalize(uFwd + uRight * vUv.x + uUp * vUv.y);
+  float az = atan(d.x, -d.z), y = d.y;
+  float br = (no3(vec3(az * 0.35, y * 1.6, 0.2)).r - 0.5) * 0.075 + (no3(vec3(az * 0.9, y * 5.0, 0.7)).g - 0.5) * 0.03;
+  float yy = y + br * smoothstep(0.0, 0.25, y);
+  vec3 c = uSky[0];
+  c = mix(c, uSky[1], smoothstep(0.0, uSkyAt.x, yy));
+  c = mix(c, uSky[2], smoothstep(uSkyAt.x, uSkyAt.y, yy));
+  c = mix(c, uSky[3], smoothstep(uSkyAt.y, uSkyAt.z, yy));
+  c = mix(c, uSky[4], smoothstep(uSkyAt.z, uSkyAt.w, yy));
+  if (uStars.w > 0.0) {
+    vec2 g = vec2(az * 26.0, asin(clamp(y, -1.0, 1.0)) * 30.0), i = floor(g), f = fract(g) - 0.5;
+    float r = h2(i); f -= (vec2(h2(i + 3.0), h2(i + 8.0)) - 0.5) * 0.7;
+    float tw = 0.7 + 0.3 * sin(uTwo * 3.0 + r * 40.0), z = (0.05 + 0.1 * h2(i + 5.0)) * tw;
+    float st = max(1.0 - smoothstep(z * 0.5, z * 0.5 + 0.03, length(f)), 1.0 - smoothstep(0.0, 0.02, abs(f.x * f.y) * 9.0 + max(abs(f.x), abs(f.y)) * 0.25 - z * 0.3));
+    c = mix(c, uStars.rgb, st * step(1.0 - uStars.w, r) * smoothstep(0.03, 0.2, y));
+  }
+  // The sun, a flat disc with two flat rings of its own light round it.
+  if (uDisc.w > 0.0) {
+    float a = acos(clamp(dot(d, uSun), -1.0, 1.0)) / uDisc.w;
+    a += (no3(vec3(az * 2.0, y * 2.0, 0.5)).r - 0.5) * 0.25 * smoothstep(1.0, 2.0, a);
+    c = mix(c, uDisc.rgb, (1.0 - smoothstep(2.6, 9.0, a)) * 0.34 + (1.0 - cut(a - 2.3, 0.01)) * 0.2);
+    c = mix(c, uDisc.rgb, 1.0 - cut(a - 1.0, 0.01));
+  }
+  // Long brushed cloud, drawn out toward one point as a wide lens sees it.
+  if (uStreak.x > 0.0) {
+    vec2 p = d.xz / (max(y, 0.0) + 0.16);
+    float s = sin(uStreak.z), co = cos(uStreak.z); p = vec2(p.x * co - p.y * s, p.x * s + p.y * co);
+    p += (no3(vec3(p * 0.06, 0.3)).rg - 0.5) * 1.4;
+    float f = no3(vec3(p.x * 0.035 + uT * uStreak.w, p.y * 0.21, 0.55)).r * 0.62 + no3(vec3(p.x * 0.09, p.y * 0.7, 0.15)).g * 0.38;
+    float m = cut(f - 1.0 + uStreak.y, 0.012) * smoothstep(0.02, 0.16, y);
+    float m2 = cut(f - 1.05 + uStreak.y, 0.012) * smoothstep(0.02, 0.16, y);
+    c = mix(c, uStreakC, m * uStreak.x * 0.55);
+    c = mix(c, mix(uStreakC, uDisc.rgb, 0.45), m2 * uStreak.x * 0.6);
+  }
+  // Great heaped cloud along the horizon, three ranges deep.
+  if (uBank.y > 0.0) for (int i = 2; i >= 0; i--) {
+    float fi = float(i), sz = uBank.z * (1.0 + fi * 0.75);
+    vec2 p = vec2(az * sz + fi * 3.1 + uT * uBank.w * (3.0 - fi), y * sz * 1.05);
+    float top = uBank.x * (0.42 + 0.36 * fi) * (0.35 + 1.15 * no3(vec3(az * 0.55 + fi * 0.37, 0.11, fi * 0.23)).r);
+    float f = lumps(p * 0.2), body = (top - y) / uBank.x + (f - 0.52) * 1.35;
+    float m = cut(body, 0.012);
+    float e = 0.03; vec2 g = vec2(lumps((p + vec2(e, 0.0)) * 0.2) - f, lumps((p + vec2(0.0, e)) * 0.2) - f) / e;
+    float side = sin(atan(uSun.x, -uSun.z) - az);
+    float l = dot(normalize(vec3(-g * 5.0, 0.8)), normalize(vec3(side, 0.42, 0.25))) - smoothstep(0.0, 1.1, body) * 0.55;
+    vec3 k = mix(uBankShade, mix(uBankShade, uBankLit, 0.5), cut(l + 0.12, 0.015));
+    k = mix(k, uBankLit, cut(l - 0.26, 0.015));
+    k = mix(k, uDisc.w > 0.0 ? uDisc.rgb : uBankLit, (1.0 - cut(body - 0.1, 0.01)) * 0.7 * smoothstep(0.3, 1.0, dot(d, uSun)));
+    k = mix(k, c, 0.22 + fi * 0.2);
+    k = mix(k, uSky[0], (1.0 - smoothstep(0.0, uBank.x * 0.35, y)) * 0.75);
+    c = mix(c, k, m * uBank.y);
+  }
+  // The storm: cloud turning about an eye in strokes as broad as hills, lit from within.
+  if (uStorm.x > 0.0) {
+    vec2 o = vec2(sin(az - uStorm.y) * 1.2, y - uStorm.z); float r = length(o * vec2(1.0, 1.7)), th = atan(o.y * 1.7, o.x);
+    vec2 p = vec2(th * 1.1 + 2.6 * log(r + 0.12) - uTwo * 0.22, log(r + 0.1) * 1.9);
+    p += (no3(vec3(p * 0.16, 0.8)).rg - 0.5) * 1.1;
+    float f = lumps(vec2(p.x * 0.16, p.y * 0.42)) * 0.75 + no3(vec3(p.x * 0.12, p.y * 0.9, 0.44)).g * 0.35;
+    vec3 k = mix(uStormC[0], uStormC[1], cut(f - 0.44, 0.012));
+    k = mix(k, uStormC[2], cut(f - 0.6, 0.012));
+    float fl = uStorm.w * smoothstep(1.5, 0.1, r);
+    k = mix(k, uFlashC, cut(f - 0.72 + fl * 0.42, 0.012) * min(1.0, fl * 1.4));
+    c = mix(c, k, uStorm.x);
+  }
+  if (y < uSeaLine) c = mix(c, uFarSea, cut(uSeaLine - y, 0.0005));
+  // The dark: a stain that runs over the sky with a clawed edge.
+  if (uDark.x > -0.99) {
+    float a = az - uDark.z, el = asin(clamp(y, -1.0, 1.0));
+    float o = length(vec2(a * 0.62, el - 0.02)) ;
+    float th = atan(el - 0.02, a * 0.62);
+    vec2 p = vec2(th * uDark.y, (o - uDark.x) * uDark.y / max(0.35, uDark.x + 0.35));
+    p.x += (no3(vec3(th * 0.4, o * 0.6, 0.3 + floor(uT * 12.0) * 0.004)).r - 0.5) * 0.8;
+    float m1 = claws(p, 0.55, 2.0), m0 = claws(p * vec2(0.8, 0.8) + vec2(0.4, -0.34), 0.5, 5.0);
+    float st = no3(vec3(th * 1.9, o * 0.3, 0.42)).r;
+    c = mix(c, uDarkEdge, cut(m0, 0.006));
+    c = mix(c, mix(uDarkC, uDarkEdge, 0.45 * cut(st - 0.62, 0.01) * smoothstep(1.4, 0.0, -p.y)), cut(m1, 0.006));
+  }
+  oColor = vec4(c, 0.0);
+  oId = vec4(0.5, 0.5, 0.0, 0.0);
+}
+`;
+
+/** The sea a film draws: seas as steep as hills or a calm with the light on it. Its height is said twice, here and in ./sea.ts. */
+export const SEA_SUM = /* glsl */ `
+uniform vec4 uWave[3];     // the way it runs (x, z), its length, its height
+uniform vec4 uWaveM;       // how fast they run, how steep they peak, calm round this one's middle: how far (0 none), how much is left
+uniform vec4 uHill;        // one great sea more: x, z, its half breadth, its height
+uniform vec4 uHillD;       // the way it faces (x, z), how long its crest is, how far it leans
+float crestOf(float th){ float s = 0.5 + 0.5 * cos(th + 0.55 * sin(th)); return mix(s, s * s * s, uWaveM.y); }
+float seaAt(vec2 p, out float peak, out float run){
+  float h = 0.0; peak = 0.0; run = 0.0;
+  for (int i = 0; i < 3; i++) {
+    vec4 w = uWave[i]; if (w.w <= 0.0) continue;
+    float k = 6.2831853 / w.z, sp = sqrt(9.0 * w.z) * 0.4;
+    float a = dot(p, w.xy), v = dot(p, vec2(-w.y, w.x));
+    float th = k * (a - sp * uT * uWaveM.x) + 1.3 * sin(v * k * 0.33 + float(i) * 2.0) + 0.5 * sin(v * k * 0.81 + 1.0);
+    float c = crestOf(th), set = 0.72 + 0.28 * sin(v * k * 0.22 + a * k * 0.09 + float(i) * 4.0);
+    h += w.w * (c * set - 0.32);
+    if (i == 0) { peak = c * set; run = th; }
+  }
+  if (uHill.w > 0.0) {
+    vec2 q = p - uHill.xy; float a = dot(q, uHillD.xy), v = dot(q, vec2(-uHillD.y, uHillD.x));
+    a += 0.0025 * v * v;
+    float g = a > 0.0 ? exp(-a * a / (uHill.z * uHill.z * 0.22)) : exp(-a * a / (uHill.z * uHill.z * 1.4));
+    g *= exp(-v * v / (uHillD.z * uHillD.z));
+    h = mix(h, h * 0.35, g) + uHill.w * g; peak = max(peak, g * step(0.4, g));
+  }
+  return h;
+}
+`;
+export const SEA_V = COMMON + SEA_SUM + /* glsl */ `
+layout(location = 0) in vec2 aRing;   // how far out (0 to 1), how far round (−1 to 1)
+uniform vec4 uGrid;                   // the way it opens (x, z), half its angle, how near it begins
+uniform float uGridFar;
+out vec3 vP; out vec2 vPeak;
+void main(){
+  float r = uGrid.w * pow(uGridFar / uGrid.w, aRing.x), a = aRing.y * uGrid.z;
+  vec2 d = vec2(uGrid.x * cos(a) - uGrid.y * sin(a), uGrid.x * sin(a) + uGrid.y * cos(a));
+  vec2 p = uEye.xz + d * r;
+  float pk, th; float h = seaAt(p, pk, th) * (1.0 - smoothstep(uGridFar * 0.5, uGridFar * 0.9, r));
+  vP = vec3(p.x, h, p.y); vPeak = vec2(pk, th);
+  gl_Position = uVP * vec4(vP, 1.0);
+}
+`;
+export const SEA_F = FRAG + SURFACE + SEA_SUM + CLAWS + /* glsl */ `
+in vec3 vP; in vec2 vPeak;
+uniform vec3 uSeaC[4];     // its deep, its body, its light, its foam
+uniform vec4 uSeaK;        // x the light's path on it, y how much foam, z drawn lines, w how the sky shows in it
+uniform vec3 uGlint;
+uniform vec4 uGone;        // the shadow running over it: x, z of where it comes from, how far it has come, 1 on
+uniform vec3 uGoneC;
+uniform vec4 uHull;        // white water round a hull: x, z, its heading, how much
+uniform vec4 uBeast;       // what goes by under it: x, z, its heading, its length (0 none)
+uniform vec3 uBeastC;
+void main(){
+  vec2 p = vP.xz; float pk, th, a_, b_;
+  float dist = length(vP - uEye), e = max(0.12, dist * 0.004);
+  float h = seaAt(p, pk, th);
+  vec3 n = normalize(vec3(h - seaAt(p + vec2(e, 0.0), a_, b_), e, h - seaAt(p + vec2(0.0, e), a_, b_)));
+  vec3 v = normalize(uEye - vP);
+  vec2 D = uWave[0].xy, Q = vec2(-D.y, D.x);
+  float along = dot(p, Q), down = dot(p, D), L = uWave[0].z;
+  vec2 warp = (no3(vec3(p * 0.012, uTwo * 0.004)).rg - 0.5);
+  float steep = 1.0 - n.y;
+  // Its tones, cut hard: deep in the troughs and on the faces turned from the light, its own colour, and the light through the tops.
+  float t = dot(n, normalize(vec3(uSun.x, max(uSun.y, 0.25), uSun.z))) + warp.x * 0.35;
+  vec3 c = mix(uSeaC[0], uSeaC[1], cut(t - 0.42, 0.01));
+  float thin = pk + warp.y * 0.5;
+  c = mix(c, uSeaC[2], cut(thin - 0.74, 0.012) * step(0.02, uWave[0].w) * 0.9);
+  float fres = pow(1.0 - max(0.0, dot(n, v)), 4.0);
+  c = mix(c, uAirC.rgb, cut(fres - 0.3 + warp.x * 0.3, 0.02) * uSeaK.w * 0.55);
+  // The strokes the brush leaves: long lines that run down the falls and along the seas, each its own weight.
+  if (uSeaK.z > 0.0) {
+    float s = along * (13.0 / L) + warp.x * 5.0 + 0.6 * sin(down * 6.2831853 / L * 1.5);
+    float i = floor(s), w = 0.05 + 0.2 * h1(i) * smoothstep(0.02, 0.35, steep);
+    float br = no3(vec3(i * 0.17, down * 0.016 - uTwo * 0.02, 0.3)).g;
+    float ln = (1.0 - cut(abs(fract(s) - 0.5) - w, 0.004)) * cut(br - 0.42, 0.03);
+    float fd = 1.0 - smoothstep(0.12, 0.45, fwidth(s));
+    c = mix(c, h1(i + 9.0) > 0.45 ? uSeaC[2] : uSeaC[0], ln * uSeaK.z * fd * smoothstep(0.01, 0.12, steep));
+  }
+  // The light's path: dashes of gold, longer the nearer, thronging under the sun.
+  if (uSeaK.x > 0.0) {
+    vec2 to = normalize(uSun.xz), r = p - uEye.xz; float q = dot(r, to), x = dot(r, vec2(-to.y, to.x));
+    float wide = 0.13 + 0.05 * (no3(vec3(q * 0.01, 0.2, uTwo * 0.03)).r - 0.5), in_ = 1.0 - smoothstep(0.0, wide, abs(x) / max(q, 1.0));
+    float lod = floor(log2(max(dist, 8.0) / 14.0)), sc = exp2(-lod);
+    vec2 g = vec2(x * 0.11, q * 0.62) * sc; g.x += h1(floor(g.y)) * 7.0;
+    float bit = no3(vec3(g.x * 0.33, floor(g.y) * 0.137, uTwo * 0.09 + lod * 0.2)).r;
+    float dash = cut(bit - 0.86 + in_ * 0.52, 0.02) * (1.0 - cut(abs(fract(g.y) - 0.5) - 0.3 * in_ - 0.1, 0.02)) * step(0.0, q);
+    c = mix(c, uGlint, dash * uSeaK.x * smoothstep(0.0, 0.12, in_));
+    vec2 g2 = p * 0.23 * sc; float b2 = no3(vec3(g2.x * 0.2, floor(g2.y * 2.0) * 0.171, 0.6 + uTwo * 0.03)).r;
+    c = mix(c, uSeaC[2], cut(b2 - 0.78, 0.02) * (1.0 - cut(abs(fract(g2.y * 2.0) - 0.5) - 0.12, 0.03)) * 0.5);
+  }
+  float k0; float id = 9.0, ink = 0.75;
+  // What goes by under it: a shape, longer than ships.
+  if (uBeast.w > 0.0) {
+    vec2 r = p - uBeast.xy; float s = sin(uBeast.z), co = cos(uBeast.z); r = vec2(r.x * co - r.y * s, r.x * s + r.y * co);
+    float u = r.y / uBeast.w + 0.5, x = r.x - sin(u * 9.0 - uT * 2.2) * uBeast.w * 0.035 * (0.3 + u);
+    float half_ = uBeast.w * 0.085 * pow(max(0.0, sin(clamp(u, 0.0, 1.0) * 3.1416)), 0.6) * (0.55 + 0.6 * smoothstep(0.35, 0.8, u));
+    float fin = uBeast.w * 0.12 * exp(-pow((u - 0.62) * 16.0 + abs(x) / uBeast.w * 34.0, 2.0) * 0.4) * step(0.0, u) * step(u, 1.0);
+    float in_ = max(half_, fin) - abs(x) + warp.x * 1.5;
+    c = mix(c, uBeastC, cut(in_, 0.05) * 0.92);
+  }
+  c = ember(c, uSeaC[2] * 0.9 + 0.12, vP, n);
+  // White water: a claw of it over every crest that breaks, its lower edge hooked and fingered.
+  if (uSeaK.y > 0.0) {
+    float per = 6.2831853, past = th - per * floor(th / per + 0.5);           // radians past the crest, ahead of it +
+    past = uHill.w > 0.0 ? past : past;
+    float setn = no3(vec3(along / L * 0.31, floor(th / per + 0.5) * 0.21, 0.4)).r;
+    float reach = (pk - 0.86 + (setn - 0.5) * 0.7) * 1.3 * uSeaK.y;
+    vec2 q = vec2(along * 9.0 / L + warp.x, (past * 1.15 - 0.12 - max(0.0, reach) * 1.5) * 1.7);
+    float m = reach > 0.0 ? claws(q, 0.6, floor(th / per + 0.5)) : -1.0;
+    float back = cut(0.35 + reach + past, 0.02);
+    float foam = cut(m, 0.01) * back;
+    float lace = cut(no3(vec3(p * 0.05, 0.2)).b * 0.6 + no3(vec3(p * 0.13, 0.7)).b * 0.4 - 0.34 - smoothstep(0.0, 1.9, -past) * 0.5, 0.02) * step(past, 0.1) * smoothstep(-2.0, -0.3, past) * step(0.05, reach);
+    if (foam > 0.5 || lace > 0.5) { c = mix(uSeaC[3] * mix(uShade, vec3(1.0), 0.35), uSeaC[3], cut(t - 0.3 + (no3(vP * 0.09).b - 0.5) * 0.7, 0.02)); id = 21.0; ink = 1.0; c = ember(c, uSeaC[3], vP, n); }
+  }
+  if (uHull.w > 0.0) {
+    vec2 r = p - uHull.xy; float s = sin(uHull.z), co = cos(uHull.z); r = vec2(r.x * co - r.y * s, r.x * s + r.y * co);
+    float q = length(r / vec2(0.78, 1.9)) - 1.0 + (no3(vec3(p * 0.3, uTwo * 0.4)).b - 0.5) * 0.7;
+    float wake = abs(r.x) - 0.35 - 0.24 * max(0.0, -r.y - 0.5) + (no3(vec3(p * 0.21, uTwo * 0.2)).b - 0.5) * 1.4;
+    float w = max(1.0 - cut(q - 0.16 * uHull.w, 0.02), (1.0 - cut(wake, 0.02)) * step(r.y, -0.6) * cut(no3(vec3(p * 0.16, 0.5)).b - 0.4 - smoothstep(0.0, 14.0 * uHull.w, -r.y) * 0.5, 0.02));
+    if (w > 0.5) { c = ember(uSeaC[3] * mix(uShade, vec3(1.0), 0.45), uSeaC[3], vP, n); id = 22.0; }
+  }
+  if (uGone.w > 0.0) {
+    vec2 r = p - uGone.xy; float o = length(r), an = atan(r.x, r.y);
+    float m = claws(vec2(an * 24.0, (o - uGone.z) * 0.02), 0.6, 3.0);
+    c = mix(c, uGoneC * (0.75 + 0.5 * cut(t - 0.45, 0.02)), cut(m, 0.004) * 0.94);
+  }
+  c = air(c, vP, k0);
+  put(c, ink * (1.0 - k0), vec3(n.x, n.z, n.y), id);
+}
+`;
+
+/** The great wave: a wall drawn from a section of itself (uProf), leaning over, its face ruled with the brush. */
+export const WALL_SUM = /* glsl */ `
+uniform vec2 uProf[14];   // its section, foot to lip to back: how far out, how high (its height 1)
+uniform vec4 uWall;       // how high, how long its crest is, how far its ends fall away, its chance
+vec2 profAt(float v){
+  float s = clamp(v, 0.0, 1.0) * 13.0; int i = min(int(s), 12); float f = s - float(i);
+  vec2 a = uProf[max(i - 1, 0)], b = uProf[i], c = uProf[i + 1], d = uProf[min(i + 2, 13)];
+  return 0.5 * (2.0 * b + (c - a) * f + (2.0 * a - 5.0 * b + 4.0 * c - d) * f * f + (3.0 * b - a - 3.0 * c + d) * f * f * f);
+}
+vec3 wallAt(float u, float v){
+  float w = 0.5 * sin(u * 3.1 + uWall.w) + 0.3 * sin(u * 7.3 + 2.0 * uWall.w);
+  float tall = uWall.x * (1.0 - uWall.z * smoothstep(0.1, 1.0, abs(u))) * (1.0 + 0.07 * w);
+  vec2 q = profAt(v);
+  return vec3(u * uWall.y, q.y * tall, q.x * uWall.x * (1.0 + 0.12 * w * v) - uWall.x * 0.35 * u * u);
+}
+`;
+export const WALL_V = COMMON + WALL_SUM + /* glsl */ `
+layout(location = 0) in vec2 aUV;
+uniform mat4 uM;
+out vec3 vP, vN; out vec2 vUV;
+void main(){
+  vec3 p = wallAt(aUV.x, aUV.y), a = wallAt(aUV.x + 0.004, aUV.y), b = wallAt(aUV.x, min(aUV.y + 0.004, 1.0)), b0 = wallAt(aUV.x, max(aUV.y - 0.004, 0.0));
+  vN = normalize(mat3(uM) * cross(a - p, b - b0)); vP = (uM * vec4(p, 1.0)).xyz; vUV = aUV;
+  gl_Position = uVP * vec4(vP, 1.0);
+}
+`;
+export const WALL_F = FRAG + SURFACE + CLAWS + /* glsl */ `
+in vec3 vP, vN; in vec2 vUV;
+uniform vec4 uWall;
+uniform vec3 uWallC[5];     // near black, deep, body, the light through it, foam
+uniform vec4 uWallK;        // where the foam of the lip begins (of its section), how the strokes run up it, the light through its top, how much foam falls down it
+uniform vec4 uEyeAt;        // an eye in it: where (u, v), its half breadth (world), how far it is open (0 to 1)
+uniform vec4 uEyeK;         // where it looks (x, y), how far its light carries, how much of the beast shows
+uniform vec3 uEyeC[4];      // its white-hot, its iris, its rim, the light it throws in the water
+const float PI = 3.14159265;
+float ell(vec2 p, vec2 r){ return (length(p / r) - 1.0) * min(r.x, r.y); }
+void main(){
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  float H = uWall.x;
+  vec2 p = vec2(vUV.x * uWall.y, vUV.y * H * 1.75);       // the face laid flat, world units
+  vec2 q = p; float lidk = 0.0, od = 1e3; vec2 ed = vec2(0.0);
+  float open = uEyeAt.w, R = uEyeAt.z;
+  if (R > 0.0) {
+    // The strokes part and run round what is in the water: the wave's own lines are its lids and its brow.
+    ed = p - vec2(uEyeAt.x * uWall.y, uEyeAt.y * H * 1.75);
+    ed.y += ed.x * 0.16;
+    od = length(ed / vec2(1.0, 0.72));
+    float pull = exp(-pow(od / (R * 1.9), 2.0));
+    q.x += ed.x * pull * -0.62; q.y += 0.0;
+    lidk = pull;
+  }
+  float v = vUV.y;
+  vec2 warp = no3(vec3(q * 0.006, 0.2)).rg - 0.5;
+  float fine = no3(vec3(q * 0.03, uTwo * 0.03)).g - 0.5;
+  // Strokes up the face, gathering toward the lip: broad bands of its three blues, a pale line down the side of some.
+  float gather = mix(1.0, 0.55, smoothstep(0.1, 0.75, v));
+  float sx = q.x / (H * 0.052) + warp.x * 6.5 + sin(q.y / H * 2.6 + q.x * 0.012) * 1.5 * uWallK.y;
+  float i = floor(sx), f = fract(sx), r = h1(i), r2 = h1(i + 31.0);
+  float flow = no3(vec3(i * 0.193, q.y * 0.007 - uTwo * 0.055 * (0.5 + r), 0.7)).r;
+  float edge = 0.5 + (flow - 0.5) * 0.9;
+  vec3 c = uWallC[1];
+  float band = cut(edge * 0.86 - abs(f - 0.5) * 1.7 + 0.12 * fine, 0.01);
+  c = mix(c, r > 0.62 ? uWallC[2] : r > 0.3 ? mix(uWallC[1], uWallC[2], 0.45) : uWallC[0], band);
+  float hair = 1.0 - cut(abs(f - 0.12 - 0.72 * r2) - 0.045 * smoothstep(0.34, 0.62, flow), 0.006);
+  c = mix(c, r2 > 0.5 ? uWallC[3] : uWallC[0], hair * cut(flow - 0.36, 0.02));
+  // The foot of it in the dark; the light coming through where it is thin.
+  c = mix(c, uWallC[0], (1.0 - cut(v - 0.1 - 0.12 * (flow - 0.4), 0.01)) * 0.75);
+  float thin = cut(v - 0.52 - 0.2 * (flow - 0.5) + 0.04 * sin(sx * 2.0), 0.012) * uWallK.z;
+  c = mix(c, mix(c, uWallC[3], 0.62), thin * (0.55 + 0.45 * band));
+  float lo = 1.0 - v;
+  c = mix(c, c * uShade, (1.0 - cut(dot(n, uSun) + 0.2 + fine * 0.3, 0.02)) * 0.35);
+  float id = 31.0, ink = 1.0;
+  // The beast in it: arms behind the water, their cups in rows; and its eye.
+  if (uEyeK.w > 0.0 && R > 0.0) {
+    float near = 1.0 - smoothstep(R * 1.2, R * 6.0, od);
+    for (int k = 0; k < 4; k++) {
+      float fk = float(k), side = k < 2 ? -1.0 : 1.0;
+      vec2 a = ed / R; a.x *= side;
+      float x = a.x - 1.1 - fk * 0.12, mid = -0.9 + 1.55 * mod(fk, 2.0) + 0.75 * sin(x * (0.8 + 0.13 * fk) + fk * 2.1 + uT * 0.7) + 0.13 * x * x * (mod(fk, 2.0) * 2.0 - 1.0);
+      float w = 0.52 * exp(-max(x, 0.0) * 0.2) * smoothstep(-0.9, 0.4, x), d = w - abs(a.y - mid);
+      float in_ = cut(d, 0.006) * smoothstep(-0.4, 0.2, x) * uEyeK.w;
+      c = mix(c, mix(uWallC[0], uEyeC[2], 0.1 + 0.16 * near), in_ * 0.9);
+      c = mix(c, uEyeC[2] * 0.62, in_ * (1.0 - cut(d - w * 0.16, 0.006)) * 0.8);
+      float sx2 = x * 3.1, cu = length(vec2(fract(sx2) - 0.5, (a.y - mid + w * 0.42) * 3.1 / 1.0)) ;
+      float cup = (1.0 - cut(cu - 0.34 * (0.4 + w), 0.02)) * step(0.0, x);
+      float cup2 = 1.0 - cut(cu - 0.17 * (0.4 + w), 0.02);
+      c = mix(c, mix(uEyeC[2], uEyeC[1], 0.35) * 0.85, in_ * cup);
+      c = mix(c, uWallC[0], in_ * cup * cup2);
+    }
+  }
+  if (R > 0.0 && open > 0.0) {
+    vec2 a = ed / R;
+    // Its light in the water: three flat rings, torn by the strokes.
+    float g = od / R + (flow - 0.5) * 1.1 + (r - 0.5) * 0.35, car = uEyeK.z * open;
+    c = mix(c, mix(c, uEyeC[3], 0.3), 1.0 - cut(g - 3.6 * car, 0.02));
+    c = mix(c, mix(c, uEyeC[3], 0.45), 1.0 - cut(g - 2.35 * car, 0.02));
+    c = mix(c, mix(c, uEyeC[3], 0.65), 1.0 - cut(g - 1.5 * car, 0.02));
+    // The lids: two arcs, the upper heavier, drawn down at its inner end.
+    float x = a.x, up = (0.66 * open) * sqrt(max(0.0, 1.0 - x * x)) * (1.0 + 0.3 * x) + 0.07 * x, dn = -(0.6 * open) * sqrt(max(0.0, 1.0 - x * x)) * (1.0 - 0.15 * x) + 0.07 * x;
+    float in_ = min(up - a.y, a.y - dn);
+    float rim = cut(in_ + 0.17 * (0.6 + 0.4 * a.y), 0.004) * step(abs(x), 1.09);
+    c = mix(c, uWallC[0] * 0.55, rim);
+    float glowRim = cut(in_ + 0.055, 0.004) * step(abs(x), 1.0);
+    c = mix(c, uEyeC[2], glowRim);
+    if (in_ > 0.0 && abs(x) < 1.0) {
+      vec2 l = a - uEyeK.xy * 0.3; float rr = length(l * vec2(1.0, 1.0)), an = atan(l.y, l.x);
+      c = mix(uEyeC[2] * 0.5, uEyeC[2], cut(0.86 - rr + 0.06 * (no3(vec3(l * 0.4, 0.1)).r - 0.5), 0.01));
+      float ray = no3(vec3(cos(an) * 0.45, sin(an) * 0.45, 0.33)).g;
+      c = mix(c, uEyeC[1], cut(0.62 + 0.22 * (ray - 0.5) - rr, 0.006));
+      c = mix(c, uEyeC[0], cut(0.4 + 0.5 * (ray - 0.5) - rr, 0.006));
+      c = mix(c, uEyeC[2] * 0.75, cut(ray - 0.6, 0.02) * cut(0.62 - rr, 0.01) * cut(rr - 0.2, 0.01) * 0.75);
+      float slit = 0.115 * (1.35 - open * 0.5) * sqrt(max(0.0, 1.0 - pow(abs(l.y) / 0.56, 1.7))) - abs(l.x + 0.05 * l.y);
+      c = mix(c, uWallC[0] * 0.3, cut(slit, 0.004) * step(abs(l.y), 0.56));
+      c = mix(c, uWallC[0] * 0.5, (1.0 - cut(in_ - 0.11 - 0.05 * x, 0.006)) * step(0.0, a.y - 0.02));
+      c = mix(c, vec3(1.0), 1.0 - cut(ell(l - vec2(-0.24, 0.24), vec2(0.1, 0.075)), 0.004));
+      c = mix(c, vec3(1.0), 1.0 - cut(length(l - vec2(0.17, -0.2)) - 0.035, 0.004));
+      id = 33.0;
+    } else if (rim > 0.5) id = 32.0;
+  }
+  // White water: the lip's, clawing down over the face; and torn threads of it running down.
+  float hang = uWallK.w;
+  vec2 cp = vec2(p.x / (H * 0.085) + warp.x * 1.2, (uWallK.x - v) * 17.0 - 0.2 - hang * (0.6 + 1.5 * no3(vec3(p.x * 0.006, 0.3, 0.9)).r));
+  float m = claws(cp, 0.5, 7.0);
+  float drip = no3(vec3(q.x * 0.022, q.y * 0.004 + uTwo * 0.03, 0.15)).b * 0.62 + no3(vec3(q.x * 0.06, q.y * 0.014 + uTwo * 0.05, 0.4)).b * 0.38;
+  float thread = cut(drip - 0.72 + hang * 0.1 + 0.42 * smoothstep(uWallK.x, uWallK.x - 0.38, v), 0.01);
+  float foam = max(cut(m, 0.008), thread * step(0.25, v) * step(R * 1.35, od));
+  if (foam > 0.5) {
+    float l = no3(vec3(p * 0.021, 0.5)).b * 0.6 + no3(vec3(p * 0.055, 0.2)).b * 0.4 + (v - uWallK.x) * 1.1;
+    vec3 fo = mix(uWallC[4] * uShade, mix(uWallC[4] * uShade, uWallC[4], 0.55), cut(l - 0.36, 0.012));
+    fo = mix(fo, uWallC[4], cut(l - 0.5, 0.012));
+    c = fo; id = 34.0;
+  }
+  c = ember(c, foam > 0.5 ? uWallC[4] : uWallC[3], vP, n);
+  float k; c = air(c, vP, k);
+  put(c, ink * (1.0 - 0.7 * k), n * 0.25, id);
+}
+`;
+
+/** Many of one small drawing: claws of foam, drops, gulls. (aAt: where, size; aTurn: a turn as a quaternion; aMore: tone, ink, flap, chance.) */
+export const MANY_V = COMMON + /* glsl */ `
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNor;
+layout(location = 2) in vec4 aAt;
+layout(location = 3) in vec4 aTurn;
+layout(location = 4) in vec4 aMore;
+out vec3 vP, vN; flat out vec4 vMore; out vec3 vL;
+vec3 turn(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+void main(){
+  vec3 l = aPos; l.y += aMore.z * abs(l.x) * abs(l.x) * 1.1;
+  vP = aAt.xyz + turn(aTurn, l * aAt.w); vN = turn(aTurn, aNor); vMore = aMore; vL = aPos;
+  gl_Position = uVP * vec4(vP, 1.0);
+}
+`;
+export const MANY_F = FRAG + SURFACE + /* glsl */ `
+in vec3 vP, vN; flat in vec4 vMore; in vec3 vL;
+uniform vec3 uManyC, uManyShade;
+uniform float uManyInk;
+void main(){
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  float d = dot(n, uSun) + (no3(vP * 0.06).b - 0.5) * 0.7;
+  vec3 c = mix(uManyShade, mix(uManyShade, uManyC, 0.6), cut(d + 0.12, 0.01));
+  c = mix(c, uManyC, cut(d - 0.2, 0.01));
+  c = ember(c, uManyC, vP, n);
+  float k; c = air(c, vP, k);
+  put(c, uManyInk * (1.0 - 0.8 * k), n * 0.5, 40.0 + vMore.y);
+}
+`;
+
+/** A brush stroke through the air, always turned to the eye: lightning, a beam, a ring of light. Laid over, never inked. */
+export const STROKE_V = COMMON + /* glsl */ `
+layout(location = 0) in vec4 aAt;     // where, and half how wide
+layout(location = 1) in vec4 aDir;    // the way it runs, and which side (−1, 1)
+layout(location = 2) in vec4 aCol;
+layout(location = 3) in vec2 aUv;
+out vec4 vC; out vec2 vUv; out vec3 vP;
+uniform float uHalo;
+void main(){
+  vec3 p = aAt.xyz;
+  if (uHalo > 0.5) { // a disc, turned to the eye
+    vec3 f = normalize(uEye - p), r = normalize(cross(vec3(0.0, 1.0, 0.0), f)), u = cross(f, r);
+    p += (r * aUv.x + u * aUv.y) * aAt.w + f * aDir.w;
+  } else p += normalize(cross(normalize(aDir.xyz), uEye - p)) * aAt.w * aDir.w;
+  vP = p; vC = aCol; vUv = aUv; gl_Position = uVP * vec4(p, 1.0);
+}
+`;
+export const STROKE_F = FRAG + /* glsl */ `
+in vec4 vC; in vec2 vUv; in vec3 vP;
+layout(location = 0) out vec4 oColor;
+uniform float uHalo, uKind;       // 0 a solid stroke, 1 a beam of light
+void main(){
+  float a = vC.a;
+  if (uHalo > 0.5) {
+    float r = length(vUv), an = atan(vUv.y, vUv.x);
+    r += (no3(vec3(cos(an) * 0.3, sin(an) * 0.3, uTwo * 0.05 + 0.2)).r - 0.5) * 0.16 * smoothstep(0.2, 0.7, r);
+    a *= (1.0 - cut(r - 0.96, 0.004)) * 0.14 + (1.0 - cut(r - 0.6, 0.004)) * 0.24 + (1.0 - cut(r - 0.3, 0.004)) * 0.62;
+  } else if (uKind > 0.5) {
+    float e = 1.0 - abs(vUv.y), w = no3(vec3(vUv.x * 1.3, vUv.y * 0.3, 0.3 + uT * 0.01)).r - 0.5;
+    a *= (cut(e - 0.05 + w * 0.12, 0.01) * 0.45 + cut(e - 0.46 + w * 0.3, 0.01) * 0.55) * (1.0 - smoothstep(0.1, 1.0, vUv.x));
+  }
+  if (a < 0.003) discard;
+  oColor = vec4(vC.rgb * a, a);
+}
+`;
+
+/** The page: the two pictures inked, struck and grained. */
+export const PAGE_F = /* glsl */ `#version 300 es
+precision highp float; precision highp sampler2D; precision highp sampler3D;
+in vec2 vUv;
+out vec4 oOut;
+uniform sampler2D tColor, tId, tDepth;
+uniform sampler3D tNoise;
+uniform vec2 uPx;            // one texel of the pictures
+uniform vec4 uLens;          // near, far, how thick the pen is (texels), aspect
+uniform vec4 uInk;           // rgb, how dark
+uniform vec4 uInkK;          // how far off lines inside a shape are drawn, how far off outlines, the wobble, boil
+uniform vec4 uSpeed;         // speed lines: how much, toward x, y (−1 to 1), how near they come
+uniform vec4 uSpeedC;        // rgb, 1 over dark
+uniform vec4 uImpact;        // an impact frame: 0 none, else 1; where its tones part; toward x, y
+uniform vec3 uImpactA, uImpactB;
+uniform vec4 uRain;          // how much, its slant, how fast, its size
+uniform vec3 uRainC;
+uniform vec4 uFade;          // rgb, how much
+uniform vec4 uWash;          // the paper showing through: 0 whole to 1 all gone (washes), its size, , 
+uniform vec3 uGrade[2];      // lift, gain
+uniform float uTwo, uAspect, uPaper;
+float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uLens.x * uLens.y / (uLens.y + uLens.x - z * (uLens.y - uLens.x)); }
+float h1(float n){ return fract(sin(n * 127.1 + 74.7) * 43758.5453); }
+void main(){
+  vec2 uv = vUv * 0.5 + 0.5;
+  vec2 wob = (texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * 1.9, floor(uTwo * 8.0) * 0.031 * uInkK.w)).rg - 0.5) * uInkK.z;
+  vec3 c = texture(tColor, uv).rgb;
+  float flat_ = texture(tColor, uv).a;
+  float ink = 0.0;
+  float swell = 0.75 + 0.6 * texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * 0.7, 0.3)).r;
+  for (int k = 0; k < 2; k++) {
+    vec2 at = uv + (wob + (k == 0 ? vec2(0.25, 0.12) : vec2(-0.25, -0.12))) * uPx * 2.0;
+    vec4 a0 = texture(tId, at); float d0 = lin(texture(tDepth, at).r), i0 = 1.0 / d0;
+    vec2 o = uPx * uLens.z * swell;
+    float seam = 0.0, turn = 0.0, jump = 0.0, take = texture(tColor, at).a, nearD = d0;
+    vec4 inv;
+    for (int j = 0; j < 4; j++) {
+      vec2 s = j == 0 ? vec2(o.x, 0.0) : j == 1 ? vec2(-o.x, 0.0) : j == 2 ? vec2(0.0, o.y) : vec2(0.0, -o.y);
+      vec4 b = texture(tId, at + s * 0.62); float d = lin(texture(tDepth, at + s).r);
+      inv[j] = 1.0 / d; nearD = min(nearD, d);
+      seam = max(seam, step(0.002, abs(b.z - a0.z) + abs(b.w - a0.w)));
+      turn = max(turn, length(b.xy - a0.xy));
+      take = d < d0 * 0.98 ? texture(tColor, at + s).a : take;
+    }
+    jump = max(abs(inv.x + inv.y - 2.0 * i0), abs(inv.z + inv.w - 2.0 * i0)) * d0;
+    float inner = 1.0 - smoothstep(uInkK.x * 0.4, uInkK.x, nearD), outer = 1.0 - smoothstep(uInkK.y * 0.3, uInkK.y, nearD);
+    float e = max(smoothstep(0.045, 0.11, jump) * outer, max(seam * 0.85, smoothstep(0.24, 0.36, turn) * 0.5) * inner);
+    ink += 0.5 * e * take;
+  }
+  c = mix(c, uInk.rgb, ink * uInk.w);
+  // Rain, drawn: long strokes on a slant, new ones every drawing.
+  if (uRain.x > 0.0) for (int k = 0; k < 2; k++) {
+    float fk = float(k), z = uRain.w * (1.0 + fk * 1.1);
+    vec2 p = vec2(uv.x * uAspect, uv.y); p.x += p.y * uRain.y;
+    float x = p.x * z * 34.0, i = floor(x), r = h1(i + floor(uTwo * 12.0) * 17.0 + fk * 311.0);
+    float y = fract(p.y * (0.55 + 0.3 * r) + r * 9.0);
+    float len = 0.1 + 0.32 * r * r, w = (0.05 + 0.07 * h1(i + 3.0)) * sin(clamp(y / len, 0.0, 1.0) * 3.1416);
+    float l = step(y, len) * step(1.0 - uRain.x * 0.62, h1(r * 91.0)) * smoothstep(w + 0.03, w, abs(fract(x) - 0.5));
+    c = mix(c, uRainC, l * (0.62 - 0.25 * fk));
+  }
+  // Speed: strokes rushing in from the edge toward where it goes, cut afresh every drawing.
+  if (uSpeed.x > 0.0) {
+    vec2 p = vec2((vUv.x - uSpeed.y) * uAspect, vUv.y - uSpeed.z); float r = length(p), a = atan(p.y, p.x);
+    for (int k = 0; k < 2; k++) {
+      float n = k == 0 ? 46.0 : 104.0, s = a / 6.2831853 * n, i = floor(s), f = abs(fract(s) - 0.5) * 2.0, h = h1(i + floor(uTwo * 12.0) * 7.0 + float(k) * 99.0);
+      float from = uSpeed.w * (0.8 + 1.1 * h1(h * 31.0)), w = (h - 0.35) * smoothstep(from, from + 1.0, r) * (k == 0 ? 0.9 : 0.75);
+      c = mix(c, uSpeedC.rgb, smoothstep(0.03, 0.0, f - w) * step(1.0 - uSpeed.x, h1(h * 57.0)) * smoothstep(from, from + 0.12, r) * uSpeedC.a);
+    }
+  }
+  c = uGrade[0] + c * (uGrade[1] - uGrade[0]);
+  if (uImpact.x > 0.0) {
+    float l = dot(c, vec3(0.3, 0.55, 0.15));
+    vec2 p = vec2((vUv.x - uImpact.z) * uAspect, vUv.y - uImpact.w); float r = length(p), a = atan(p.y, p.x);
+    float s = a / 6.2831853 * 38.0, i = floor(s), f = abs(fract(s) - 0.5) * 2.0, h = h1(i + floor(uTwo * 24.0) * 3.0);
+    float ray = step(f, (h - 0.25) * smoothstep(0.25 + h * 0.6, 1.9, r) * 1.5);
+    float m = step(uImpact.y, l + (texture(tNoise, vec3(uv * 0.7, 0.5)).b - 0.5) * 0.12);
+    c = mix(uImpactA, uImpactB, abs(m - ray));
+    c = mix(c, uImpactA, ink * m);
+  }
+  c = mix(c, uFade.rgb, uFade.w);
+  // The paper it is all on.
+  float g = texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * 9.0, 0.7)).r + texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * 23.0, 0.2)).g - 1.0;
+  c *= 1.0 + g * uPaper;
+  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  float al = 1.0;
+  if (uWash.x > 0.0) {
+    float w = texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * uWash.y, 0.4)).r * 0.6 + texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * uWash.y * 2.7, 0.6)).r * 0.25 + (1.0 - uv.y) * 0.3;
+    al = 1.0 - smoothstep(0.0, 0.16, uWash.x * 1.35 - w);
+  }
+  oOut = vec4(clamp(c, 0.0, 1.0) * al, al);
+}
+`;

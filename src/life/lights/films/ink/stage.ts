@@ -1,0 +1,565 @@
+// The ink stage (Slice 07): a small picture-maker of its own for films that are drawn, not filmed. Owner: Slice.
+//
+// It has its own canvas over the game's (the game draws nothing under it while it covers the page) and lets everything go when the
+// film is over. A frame: `begin(eye, look)`, draw what is in it, `end(page)`. See README.md.
+
+import type { Packed } from './pack';
+import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, THING_F, THING_V, WALL_F, WALL_V } from './glsl';
+import { lensOf, type Eye, type Lens, type M4, mul, type V3 } from './maths';
+
+type Num = number | readonly number[] | Float32Array;
+export type Told = Record<string, Num | readonly (readonly number[])[]>;
+
+/** The light and the air of an act: every uniform of ./glsl.ts COMMON that is colour. */
+export interface Look {
+  sun: V3;
+  lit: V3;
+  shade: V3;
+  deep: V3;
+  rim: V3;
+  /** How much rim, where it begins, how many windows are lit. */
+  rimK: V3;
+  /** The far air toward the light, away from it, low over the sea. */
+  airA: V3;
+  airB: V3;
+  airC: V3;
+  /** From this far, over so far; how thick low down. */
+  airFrom: number;
+  airOver: number;
+  airLow: number;
+  ember?: { at: V3; reach: number; colour: V3 } | null;
+}
+
+/** What the page's last pass is told (./glsl.ts PAGE_F); all left out: ink and paper alone. */
+export interface Page {
+  ink?: V3;
+  inkDark?: number;
+  /** How thick the pen is (CSS pixels at a picture 900 high), and how far off inner lines and outlines are drawn. */
+  pen?: number;
+  inner?: number;
+  outer?: number;
+  speed?: { k: number; x?: number; y?: number; near?: number; colour?: V3; a?: number };
+  impact?: { cut: number; a: V3; b: V3; x?: number; y?: number } | null;
+  rain?: { k: number; slant?: number; size?: number; colour?: V3 };
+  fade?: { k: number; colour: V3 };
+  wash?: { k: number; size?: number };
+  lift?: V3;
+  gain?: V3;
+  paper?: number;
+}
+
+export interface Thing {
+  readonly vao: WebGLVertexArrayObject;
+  readonly corners: number;
+  readonly lo: readonly number[];
+  readonly size: readonly number[];
+  readonly buffers: WebGLBuffer[];
+}
+/** Many of one drawing: twelve numbers each (./glsl.ts MANY_V), or a cloud's puffs (eight). */
+export interface Many {
+  readonly vao: WebGLVertexArrayObject;
+  readonly corners: number;
+  readonly each: WebGLBuffer;
+  readonly buffers: WebGLBuffer[];
+  count: number;
+}
+
+export interface ThingOpts {
+  tint?: V3;
+  tintK?: number;
+  glow?: V3;
+  glowK?: number;
+  ink?: number;
+  inkAdd?: number;
+  sway?: number;
+  /** Nothing of it lower than this is drawn. */
+  cut?: number;
+}
+
+class Prog {
+  private readonly at = new Map<string, { loc: WebGLUniformLocation; type: number; n: number }>();
+  constructor(private readonly gl: WebGL2RenderingContext, readonly p: WebGLProgram) {
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
+    for (let i = 0; i < n; i++) {
+      const u = gl.getActiveUniform(p, i)!, name = u.name.replace(/\[0\]$/, '');
+      this.at.set(name, { loc: gl.getUniformLocation(p, u.name)!, type: u.type, n: u.size });
+    }
+  }
+  set(name: string, v: Num | readonly (readonly number[])[]): void {
+    const u = this.at.get(name);
+    if (!u) return;
+    const gl = this.gl;
+    const a: Float32List = typeof v === 'number' ? [v] : ((Array.isArray(v) && Array.isArray(v[0]) ? (v as number[][]).flat() : v) as number[]);
+    if (u.type === gl.FLOAT) gl.uniform1fv(u.loc, a);
+    else if (u.type === gl.FLOAT_VEC2) gl.uniform2fv(u.loc, a);
+    else if (u.type === gl.FLOAT_VEC3) gl.uniform3fv(u.loc, a);
+    else if (u.type === gl.FLOAT_VEC4) gl.uniform4fv(u.loc, a);
+    else if (u.type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(u.loc, false, a);
+    else gl.uniform1i(u.loc, v as number);
+  }
+  all(o: Told): void {
+    for (const k in o) this.set(k, o[k]!);
+  }
+}
+
+const SOURCES = {
+  thing: [THING_V, THING_F],
+  shade: [THING_V, SHADE_F],
+  puff: [PUFF_V, PUFF_F],
+  sky: [SKY_V, SKY_F],
+  sea: [SEA_V, SEA_F],
+  wall: [WALL_V, WALL_F],
+  many: [MANY_V, MANY_F],
+  stroke: [STROKE_V, STROKE_F],
+  page: [SKY_V, PAGE_F],
+} as const;
+export type ProgName = keyof typeof SOURCES;
+
+/** Chance baked small: smooth in two grains, and lumps in two sizes; it repeats every way. */
+function noiseBytes(n: number): Uint8Array {
+  const out = new Uint8Array(n * n * n * 4);
+  let s = 90210;
+  const roll = (): number => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const lattice = (m: number): Float32Array => Float32Array.from({ length: m * m * m }, roll);
+  const smoothAt = (g: Float32Array, m: number, x: number, y: number, z: number): number => {
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
+    const u = f(x - i), v = f(y - j), w = f(z - k);
+    let r = 0;
+    for (let c = 0; c < 8; c++) {
+      const a = c & 1, b = (c >> 1) & 1, d = c >> 2;
+      r += g[((i + a) % m) + ((j + b) % m) * m + ((k + d) % m) * m * m]! * (a ? u : 1 - u) * (b ? v : 1 - v) * (d ? w : 1 - w);
+    }
+    return r;
+  };
+  const cells = (m: number): Float32Array => Float32Array.from({ length: m * m * m * 3 }, roll);
+  const lumpAt = (g: Float32Array, m: number, x: number, y: number, z: number): number => {
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z);
+    let best = 9;
+    for (let c = -1; c <= 1; c++) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      const o = (((i + a + m) % m) + ((j + b + m) % m) * m + ((k + c + m) % m) * m * m) * 3;
+      const dx = i + a + g[o]! - x, dy = j + b + g[o + 1]! - y, dz = k + c + g[o + 2]! - z, d = dx * dx + dy * dy + dz * dz;
+      if (d < best) best = d;
+    }
+    return Math.max(0, 1 - Math.sqrt(best));
+  };
+  const a1 = lattice(5), a2 = lattice(11), b1 = lattice(13), b2 = lattice(16), c1 = cells(5), c2 = cells(9);
+  let o = 0;
+  for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const at = (m: number): [number, number, number] => [(x / n) * m, (y / n) * m, (z / n) * m];
+    const spread = (v: number): number => Math.max(0, Math.min(255, (0.5 + (v - 0.5) * 1.7) * 255));
+    out[o++] = spread(smoothAt(a1, 5, ...at(5)) * 0.66 + smoothAt(a2, 11, ...at(11)) * 0.34);
+    out[o++] = spread(smoothAt(b1, 13, ...at(13)) * 0.6 + smoothAt(b2, 16, ...at(16)) * 0.4);
+    out[o++] = Math.min(255, lumpAt(c1, 5, ...at(5)) * 255);
+    out[o++] = Math.min(255, lumpAt(c2, 9, ...at(9)) * 255);
+  }
+  return out;
+}
+
+export class InkStage {
+  readonly canvas: HTMLCanvasElement;
+  readonly gl: WebGL2RenderingContext;
+  private readonly progs = new Map<ProgName, Prog>();
+  private readonly pending = new Map<ProgName, { p: WebGLProgram; v: WebGLShader; f: WebGLShader }>();
+  private noise: WebGLTexture;
+  private color!: WebGLTexture;
+  private id!: WebGLTexture;
+  private depth!: WebGLTexture;
+  private target!: WebGLFramebuffer;
+  private shadow: WebGLTexture;
+  private shadowTo: WebGLFramebuffer;
+  private quad: WebGLVertexArrayObject;
+  private grid: { vao: WebGLVertexArrayObject; n: number };
+  private sheet: { vao: WebGLVertexArrayObject; n: number };
+  private strokes: { vao: WebGLVertexArrayObject; buf: WebGLBuffer };
+  private readonly made: WebGLBuffer[] = [];
+  private w = 0;
+  private h = 0;
+  /** The pictures' size against the page's own pixels: 1.5 on a strong machine (sharper lines), down to 0.6 on a weak one. */
+  scale = 1.25;
+  lens!: Lens;
+  private look!: Look;
+  private t = 0;
+  private shadowVP: M4 | null = null;
+
+  constructor(parent: HTMLElement, z = 2147482980) {
+    this.canvas = document.createElement('canvas');
+    this.canvas.style.cssText = `position:fixed;inset:0;width:100%;height:100%;z-index:${z};pointer-events:none;`;
+    this.canvas.dataset.ui = 'ink';
+    parent.append(this.canvas);
+    const gl = this.canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
+    if (!gl) {
+      this.canvas.remove();
+      throw new Error('ink: no webgl2');
+    }
+    this.gl = gl;
+    // (All asked for at once, so the browser builds them side by side.)
+    gl.getExtension('KHR_parallel_shader_compile');
+    for (const name of Object.keys(SOURCES) as ProgName[]) {
+      const [vs, fs] = SOURCES[name], p = gl.createProgram();
+      const make = (kind: number, src: string): WebGLShader => {
+        const s = gl.createShader(kind)!;
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        gl.attachShader(p, s);
+        return s;
+      };
+      const v = make(gl.VERTEX_SHADER, vs), f = make(gl.FRAGMENT_SHADER, fs);
+      gl.linkProgram(p);
+      this.pending.set(name, { p, v, f });
+    }
+    this.noise = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_3D, this.noise);
+    const N = 48;
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, N, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, noiseBytes(N));
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.REPEAT);
+    // The shadows' own depth.
+    this.shadow = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.shadow);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 2048, 2048);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    this.shadowTo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadow, 0);
+    gl.drawBuffers([gl.NONE]);
+    this.quad = this.layout([[0, 2, new Float32Array([-1, -1, 3, -1, -1, 3])]]);
+    this.grid = this.fan(260, 220);
+    this.sheet = this.uvSheet(260, 150);
+    const vao = gl.createVertexArray(), buf = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    [4, 4, 4, 2].forEach((n, i) => {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, n, gl.FLOAT, false, 56, i * 16);
+    });
+    gl.bindVertexArray(null);
+    this.strokes = { vao, buf };
+    this.made.push(buf);
+  }
+
+  /** Its programs are built (asked each frame: it never stops the page to wait for them). */
+  ready(): boolean {
+    const gl = this.gl, ext = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+    for (const [name, { p, v, f }] of this.pending) {
+      if (ext && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) return false;
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`ink ${name}: ${gl.getShaderInfoLog(v) ?? ''}${gl.getShaderInfoLog(f) ?? ''}${gl.getProgramInfoLog(p) ?? ''}`);
+      gl.deleteShader(v);
+      gl.deleteShader(f);
+      this.progs.set(name, new Prog(gl, p));
+      this.pending.delete(name);
+    }
+    return true;
+  }
+
+  private layout(attrs: [number, number, Float32Array][]): WebGLVertexArrayObject {
+    const gl = this.gl, vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    for (const [i, n, data] of attrs) {
+      const b = gl.createBuffer();
+      this.made.push(b);
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0);
+    }
+    gl.bindVertexArray(null);
+    return vao;
+  }
+
+  private indexed(nx: number, ny: number, at: (i: number, j: number) => [number, number]): { vao: WebGLVertexArrayObject; n: number } {
+    const p = new Float32Array((nx + 1) * (ny + 1) * 2), idx = new Uint32Array(nx * ny * 6);
+    let o = 0;
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      const [a, b] = at(i, j);
+      p[o++] = a;
+      p[o++] = b;
+    }
+    o = 0;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+      idx.set([a, b, d, a, d, c], o);
+      o += 6;
+    }
+    const gl = this.gl, vao = this.layout([[0, 2, p]]), eb = gl.createBuffer();
+    this.made.push(eb);
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, n: idx.length };
+  }
+  private fan(out: number, round: number): { vao: WebGLVertexArrayObject; n: number } {
+    return this.indexed(round, out, (i, j) => [j / out, (i / round) * 2 - 1]);
+  }
+  private uvSheet(nu: number, nv: number): { vao: WebGLVertexArrayObject; n: number } {
+    return this.indexed(nu, nv, (i, j) => [(i / nu) * 2 - 1, j / nv]);
+  }
+
+  /** One of the game's drawings, put on the card. */
+  thing(p: Packed): Thing {
+    const gl = this.gl, vao = gl.createVertexArray(), b = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, p.bytes, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, true, 16, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.BYTE, true, 16, 8);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 16, 12);
+    gl.bindVertexArray(null);
+    return { vao, corners: p.corners, lo: p.lo, size: p.size, buffers: [b] };
+  }
+  drop(t: Thing | Many): void {
+    for (const b of t.buffers) this.gl.deleteBuffer(b);
+    this.gl.deleteVertexArray(t.vao);
+  }
+
+  /** Many of one small drawing. `floats`: how many numbers each has (12: MANY_V; 8: a puff). */
+  many(position: Float32Array, normal: Float32Array | null, floats: 8 | 12): Many {
+    const gl = this.gl, vao = gl.createVertexArray(), buffers: WebGLBuffer[] = [];
+    gl.bindVertexArray(vao);
+    const put = (i: number, data: Float32Array): void => {
+      const b = gl.createBuffer();
+      buffers.push(b);
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 0, 0);
+    };
+    put(0, position);
+    if (normal) put(1, normal);
+    const each = gl.createBuffer(), first = normal ? 2 : 1;
+    buffers.push(each);
+    gl.bindBuffer(gl.ARRAY_BUFFER, each);
+    for (let k = 0; k < floats / 4; k++) {
+      gl.enableVertexAttribArray(first + k);
+      gl.vertexAttribPointer(first + k, 4, gl.FLOAT, false, floats * 4, k * 16);
+      gl.vertexAttribDivisor(first + k, 1);
+    }
+    gl.bindVertexArray(null);
+    return { vao, corners: position.length / 3, each, buffers, count: 0 };
+  }
+  place(m: Many, data: Float32Array, count: number, moving = false): void {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.each);
+    gl.bufferData(gl.ARRAY_BUFFER, data, moving ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+    m.count = count;
+  }
+
+  private size(): void {
+    const gl = this.gl, dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cw = Math.max(2, Math.round(this.canvas.clientWidth * dpr)), ch = Math.max(2, Math.round(this.canvas.clientHeight * dpr));
+    if (this.canvas.width !== cw || this.canvas.height !== ch) [this.canvas.width, this.canvas.height] = [cw, ch];
+    // (A screen of two pixels to a point is already fine: never drawn larger than itself there.)
+    const s = dpr > 1.4 ? Math.min(1, this.scale) * Math.min(1, 1.6 / dpr) : this.scale;
+    const w = Math.max(2, Math.round(cw * s)), h = Math.max(2, Math.round(ch * s));
+    if (w === this.w && h === this.h) return;
+    [this.w, this.h] = [w, h];
+    if (this.target) {
+      gl.deleteFramebuffer(this.target);
+      for (const t of [this.color, this.id, this.depth]) gl.deleteTexture(t);
+    }
+    const tex = (kind: number, filter: number): WebGLTexture => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, kind, w, h);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    gl.activeTexture(gl.TEXTURE0);
+    this.color = tex(gl.RGBA8, gl.LINEAR);
+    this.id = tex(gl.RGBA8, gl.NEAREST);
+    this.depth = tex(gl.DEPTH_COMPONENT24, gl.NEAREST);
+    this.target = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.color, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.id, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.depth, 0);
+  }
+  get aspect(): number {
+    return this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+  }
+
+  private use(name: ProgName): Prog {
+    const gl = this.gl, p = this.progs.get(name)!, L = this.look, e = this.lens;
+    gl.useProgram(p.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_3D, this.noise);
+    p.set('tNoise', 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.shadow);
+    p.set('tShadow', 1);
+    p.all({
+      uVP: e.vp, uEye: e.eye, uT: this.t, uTwo: Math.floor(this.t * 12) / 12, uSun: L.sun, uLit: L.lit, uShade: L.shade, uDeep: L.deep, uRim: L.rim, uRimK: [...L.rimK, 0],
+      uAirA: [...L.airA, L.airFrom], uAirB: [...L.airB, L.airOver], uAirC: [...L.airC, L.airLow], uEmber: L.ember ? [...L.ember.at, L.ember.reach] : [0, 0, 0, 0], uEmberC: L.ember?.colour ?? [0, 0, 0],
+      uShadowOn: this.shadowVP ? 1 : 0,
+    });
+    if (this.shadowVP) p.set('uShadowVP', this.shadowVP);
+    return p;
+  }
+
+  /** The shadows of what `draw` draws, cast over `reach` round `mid`. Before `begin`'s first drawing. */
+  shadows(mid: V3, reach: number, draw: () => void): void {
+    const gl = this.gl, s = this.look.sun, eye: V3 = [mid[0] + s[0] * reach * 2, mid[1] + s[1] * reach * 2, mid[2] + s[2] * reach * 2];
+    const v = lensOf({ eye, at: mid, fov: 40 }, 1);
+    const view = new Float32Array([v.right[0], v.up[0], -v.fwd[0], 0, v.right[1], v.up[1], -v.fwd[1], 0, v.right[2], v.up[2], -v.fwd[2], 0, 0, 0, 0, 1]);
+    for (let r = 0; r < 3; r++) view[12 + r] = -(view[r]! * eye[0] + view[4 + r]! * eye[1] + view[8 + r]! * eye[2]);
+    const far = reach * 4, o = new Float32Array([1 / reach, 0, 0, 0, 0, 1 / reach, 0, 0, 0, 0, -2 / far, 0, 0, 0, -1, 1]);
+    const keep = this.lens;
+    this.lens = { ...keep, vp: mul(o, view) };
+    this.shading = true;
+    this.shadowVP = null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTo);
+    gl.viewport(0, 0, 2048, 2048);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    draw();
+    this.shading = false;
+    this.shadowVP = this.lens.vp;
+    this.lens = keep;
+    this.toPicture();
+  }
+  private shading = false;
+
+  private toPicture(): void {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
+    gl.viewport(0, 0, this.w, this.h);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+  }
+
+  begin(eye: Eye, look: Look, t: number): Lens {
+    const gl = this.gl;
+    this.size();
+    this.t = t;
+    this.look = look;
+    this.shadowVP = null;
+    this.lens = lensOf(eye, this.aspect);
+    this.toPicture();
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    return this.lens;
+  }
+
+  things(list: readonly (readonly [Thing, M4])[], o: ThingOpts = {}): void {
+    if (!list.length) return;
+    const gl = this.gl, p = this.use(this.shading ? 'shade' : 'thing');
+    p.all({ uTint: [...(o.tint ?? [0, 0, 0]), o.tintK ?? 0], uGlowC: [...(o.glow ?? [1, 0.86, 0.5]), o.glowK ?? 1], uInkK: o.ink ?? 1, uInkAdd: o.inkAdd ?? 0, uSway: [o.sway ?? 0, 0], uCut: o.cut ?? -1e6 });
+    for (const [t, m] of list) {
+      p.set('uM', m);
+      p.set('uLo', t.lo as number[]);
+      p.set('uSize', t.size as number[]);
+      gl.bindVertexArray(t.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, t.corners);
+    }
+  }
+
+  private drawMany(name: 'puff' | 'many', m: Many, told: Told): void {
+    if (!m.count || this.shading) return;
+    const gl = this.gl;
+    this.use(name).all(told);
+    gl.bindVertexArray(m.vao);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, m.corners, m.count);
+  }
+  puffs(m: Many, told: Told): void {
+    this.drawMany('puff', m, told);
+  }
+  crowd(m: Many, told: Told): void {
+    this.drawMany('many', m, told);
+  }
+
+  sea(told: Told, near = 0.6, far = 4000): void {
+    const gl = this.gl, e = this.lens, p = this.use('sea');
+    // (The fan opens the way the eye looks, wide enough for its corners; looking steeply down, all round.)
+    const flat = Math.hypot(e.fwd[0], e.fwd[2]), a = Math.atan2(Math.hypot(e.tanX, e.tanY), 1) * 1.15 + (1 - flat) * 2.2;
+    const half = Math.abs(e.fwd[1]) + Math.atan(e.tanY) * 0.9 > 0.95 ? Math.PI : Math.min(Math.PI, a);
+    p.all({ uGrid: [e.fwd[0] / (flat || 1), e.fwd[2] / (flat || 1), half, near], uGridFar: far });
+    p.all(told);
+    gl.bindVertexArray(this.grid.vao);
+    gl.drawElements(gl.TRIANGLES, this.grid.n, gl.UNSIGNED_INT, 0);
+  }
+
+  wall(m: M4, told: Told): void {
+    const gl = this.gl, p = this.use('wall');
+    p.set('uM', m);
+    p.all(told);
+    gl.bindVertexArray(this.sheet.vao);
+    gl.drawElements(gl.TRIANGLES, this.sheet.n, gl.UNSIGNED_INT, 0);
+  }
+
+  /** The painted sky, behind all that is drawn already. */
+  sky(told: Told): void {
+    const gl = this.gl, e = this.lens, p = this.use('sky');
+    const by = (v: V3, k: number): number[] => [v[0] * k, v[1] * k, v[2] * k];
+    p.all({ uRight: by(e.right, e.tanX), uUp: by(e.up, e.tanY), uFwd: e.fwd, uDark: [-1, 1, 0, 0], uSeaLine: -2 });
+    p.all(told);
+    gl.depthMask(false);
+    gl.bindVertexArray(this.quad);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.depthMask(true);
+  }
+
+  /** Strokes of light over what is drawn (./strokes.ts makes them). `kind`: 0 solid, 1 a beam; `halo`: discs of light. */
+  light(data: Float32Array, corners: number, o: { kind?: 0 | 1; halo?: boolean; add?: number } = {}): void {
+    if (!corners) return;
+    const gl = this.gl, p = this.use('stroke');
+    p.all({ uHalo: o.halo ? 1 : 0, uKind: o.kind ?? 0 });
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    // (The picture's alpha says how much ink it takes: left as it is.)
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    gl.bindVertexArray(this.strokes.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.strokes.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, corners * 14), gl.STREAM_DRAW);
+    gl.drawArrays(gl.TRIANGLES, 0, corners);
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+  }
+
+  end(o: Page = {}): void {
+    const gl = this.gl, p = this.use('page'), size = this.h / 900;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.disable(gl.DEPTH_TEST);
+    [this.color, this.id, this.depth].forEach((t, i) => {
+      gl.activeTexture(gl.TEXTURE2 + i);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+    });
+    const s = o.speed, m = o.impact, r = o.rain;
+    p.all({
+      tColor: 2, tId: 3, tDepth: 4, uPx: [1 / this.w, 1 / this.h], uLens: [this.lens.near, this.lens.far, (o.pen ?? 1.5) * size, this.aspect], uAspect: this.aspect,
+      uInk: [...(o.ink ?? [0.2, 0.12, 0.16]), o.inkDark ?? 0.9], uInkK: [o.inner ?? 160, o.outer ?? 1400, 0.9 * size, 1],
+      uSpeed: [s?.k ?? 0, s?.x ?? 0, s?.y ?? 0, s?.near ?? 0.7], uSpeedC: [...(s?.colour ?? [1, 1, 1]), s?.a ?? 0.8],
+      uImpact: [m ? 1 : 0, m?.cut ?? 0.5, m?.x ?? 0, m?.y ?? 0], uImpactA: m?.a ?? [0, 0, 0], uImpactB: m?.b ?? [1, 1, 1],
+      uRain: [r?.k ?? 0, r?.slant ?? 0.35, 1, r?.size ?? 1], uRainC: r?.colour ?? [0.8, 0.86, 1],
+      uFade: [...(o.fade?.colour ?? [0, 0, 0]), o.fade?.k ?? 0], uWash: [o.wash?.k ?? 0, o.wash?.size ?? 0.8, 0, 0],
+      uGrade: [o.lift ?? [0, 0, 0], o.gain ?? [1, 1, 1]], uPaper: o.paper ?? 0.07,
+    });
+    gl.bindVertexArray(this.quad);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+  }
+
+  /** Everything let go: the card's memory too. */
+  release(): void {
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    this.canvas.remove();
+  }
+}
