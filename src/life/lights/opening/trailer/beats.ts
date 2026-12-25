@@ -42,7 +42,7 @@ export const WORDS = [
   { key: 'opening.from', from: 7.7, write: 1, gone: 11.4 },
   { key: 'opening.out', from: 13.1, write: 0.5, gone: 15.2 },
   { key: 'opening.ashore', from: 39.9, write: 0.9, gone: 43.4 },
-  { key: 'opening.again', from: 44.15, write: 0.6, gone: 45.75 },
+  { key: 'opening.again', from: 44, write: 0.6, gone: 45.75 },
 ] as const;
 
 /** Reduced motion: the night, no storm and no rushing foam: it goes softly over (`paper` seconds) to the beach (from `on`); the words are the film. Where the film stands `s` seconds in; `white`: how far it has gone over. */
