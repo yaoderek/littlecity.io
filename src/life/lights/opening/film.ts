@@ -203,6 +203,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   let t0 = performance.now();
+  // (Where its clock begins: at the morning, on a device that cannot draw the film. Not asked of `film` itself, which is let go when the paper is.)
+  const from = film ? 0 : FILM.white;
   const born = t0;
   let begun = false, isHeld = false, ashore = false;
   let settled = 0, lastAt = t0;
@@ -225,7 +227,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       const k = (at - paper.at) / 1000;
       white = Math.min(1, k / PAPER);
       t = k < PAPER ? paper.from + k : FILM.white + (k - PAPER);
-    } else if (!film) t = FILM.white + s;
+    } else if (from > 0) t = from + s;
     else if (calm) ({ t, white } = calmly(s));
     else t = s;
     handle.t = t;
