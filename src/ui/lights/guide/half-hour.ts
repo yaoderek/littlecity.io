@@ -10,16 +10,17 @@
 //   missions     These are your missions: the first, mend your boat (its line in the Missions ringed)
 //   stall        Not enough gold: place a market stall anywhere (the Stall ringed; no house needed near it)
 //   stall-empty  It has nothing to sell: build an orchard (its plot pencilled by the stall, the Tree pointed at)
-//   more         Once the orchard sells: build what the Almanac shows (Blocks, gold, new buildings), or explore
 //   bread-field  (Slice 04e) While the mend's gold comes in: bake bread for your stall. A field (four Garden squares for
 //   bread-mill   one Block), a Windmill beside it, a bakery (a House right beside the Windmill), each part's squares
 //   bread-bakery pale on the ground where the chain fits by her stall (./bread-plan.ts), its piece pointed at
 //   bread-sold   Her stall sells bread: a loaf pays more than an apple (read once)
-//   fell         (Slice 04c) While the mend's gold comes in: (Home 17) hover a tree and click it to chop it down
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
+//   set-sail     (Home 32) The mended boat is her ship: take the helm, sail (Derek, 2026-12-24: "out and about sailing"
+//                within five minutes, one purchase before the sea). No dock, shipyard, tree or Almanac page is asked for first
+//   bring-home   (Home 32) Out there: the nearest wreck or dead lighthouse, till she has brought something back
+//   more         Home again: build what the Almanac shows (Blocks, gold, new buildings), or explore
+//   fell         Short of the Blocks a dock and a shipyard take: hover a tree and click it to chop it down
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
-//   set-sail     (Slice 04d) Set sail and get exploring! Take the helm (done when she has sailed out some way or
-//                found something); then the shipyard
 //   yard-part    (Sea 24) Build a shipyard: four Docks, two by two, out from the shore, their squares pale on the water
 //   yard-ship    Click the shipyard and build a ship
 //   fleet-helm   Her first ship launched: click her and take the helm (Home 30: hers, whoever has steered the first boat)
@@ -66,16 +67,22 @@ const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
 export const felled = (f: Facts): boolean => f.seen.has('felled') || f.taught.has('fell');
 const pier = (f: Facts): boolean => f.boat.pier === true;
 /**
- * (Slice 04f) She has had her dock: it stands, or the step was done before (taught), or she has sailed or has a yard.
+ * (Slice 04f) She has had her dock: it stands, or the step was done before (taught), or she has a yard.
  * Derek, 2026-12-16: "a player built a dock, then deleted the old dock and the boat, and the tutorial says build another
- * dock in the same spot". A dock taken up never asks for it again, and nothing after waits on it: her boat is not tied
- * to a dock (she lies afloat where she is, her helm hers).
+ * dock in the same spot". A dock taken up never asks for it again. (Home 32) It is asked for after her first sail: her
+ * mended boat lies afloat off the landing and is hers to steer with no dock at all.
  */
-export const docked = (f: Facts): boolean => pier(f) || f.taught.has('dock') || sailed(f) || f.yards > 0;
+export const docked = (f: Facts): boolean => pier(f) || f.taught.has('dock') || f.yards > 0;
 /** (Slice 04d) She has set sail and explored: sailed out some way or found something (this sitting), or the step was taught before. */
 export const sailed = (f: Facts): boolean => f.seen.has('sailed') || f.taught.has('set-sail');
-/** The shipyard is what she is asked for now: her boat mended at her dock, she has sailed out, no yard yet. */
-const yardAsked = (f: Facts): boolean => f.chapter >= 3 && f.boat.repaired && docked(f) && sailed(f) && f.yards === 0;
+/** (Home 32) She has come back with something: a wreck's chest, a find, a light lit (this sitting, or an earlier one). */
+export const broughtBack = (f: Facts): boolean => f.seen.has('brought') || f.seen.has('relit') || f.taught.has('bring-home') || f.taught.has('yard-part') || f.yards > 0;
+/** (Home 32) What is built next is asked for: she has sailed out and brought something back (or nothing lies out there). */
+export const homeAgain = (f: Facts): boolean => f.boat.repaired && sailed(f) && (broughtBack(f) || f.sailTo === null);
+/** The shipyard is what she is asked for now: home again, her dock had, no yard yet. */
+const yardAsked = (f: Facts): boolean => f.chapter >= 3 && homeAgain(f) && docked(f) && f.yards === 0;
+/** (Home 32) The Blocks a dock and the first shipyard take (three Docks, then four). */
+const NEXT_BLOCKS = 7;
 /**
  * (Slice 04e) The bread chain is asked for: after the orchard sells, in the wait for the mend's gold (like the felling).
  * Never once the mend is paid for or due (Derek: bread is a second earner, never a gate): the ship's steps lead then,
@@ -165,10 +172,13 @@ function yardLook(f: Facts): { ui: string } | null {
 }
 
 /** (Home 30) The steps that ask for a click on something of the town's: done with nothing in hand (../index.ts puts the piece away). */
-export const CLICKS_TOWN: ReadonlySet<string> = new Set(['fell', 'set-sail', 'yard-ship', 'fleet-helm', 'yard-ironclad']);
+export const CLICKS_TOWN: ReadonlySet<string> = new Set(['fell', 'set-sail', 'bring-home', 'yard-ship', 'fleet-helm', 'yard-ironclad']);
 
 /** (Home 30) She has had the helm of a ship from her yard: this sitting, or the step taught before (an older save's: any helm). */
 const shipHelmed = (f: Facts): boolean => f.seen.has('ship-helm') || f.taught.has('fleet-helm');
+
+/** What lies out there, in words: the wreck, the dead lighthouse, or something. */
+const sailWords = (f: Facts): string => halfLines.line(f.sailTo === 'wreck' ? 'half.sail-wreck' : f.sailTo === 'beacon' ? 'half.sail-beacon' : 'half.sail-find');
 
 export const HALF_HOUR: readonly Step[] = [
   {
@@ -232,20 +242,6 @@ export const HALF_HOUR: readonly Step[] = [
     point: () => [{ world: 'plot' }],
     look: (f) => (f.inHand === 'tree' ? null : item('tree')),
   },
-  {
-    // (Slice 04c) Derek, 2026-12-15: "After building the orchard, the next note should be: build the [buildings] in
-    // the Almanac to get more Blocks and gold and unlock the next set of buildings to build. Or explore and find
-    // out." Once the orchard sells (04b's "Find more buildings in the Almanac" came earlier, with two found). Read,
-    // or passed by opening the Almanac.
-    id: 'more',
-    // (Chapter 2's: an empire opened later without the guide's memory has it taught already.)
-    chapter: 2,
-    kind: 'read',
-    when: (f) => f.orchards > 0 && (selling(f) || f.chapter >= 3) && !f.boat.repaired && !f.atHelm && !f.seen.has('almanac-more'),
-    done: (f) => f.seen.has('almanac-more'),
-    text: () => start.line('start.more'),
-    point: () => [ALMANAC],
-  },
   // (Slice 04e) Derek, 2026-12-16: "Add the windmill and farm mechanics … the same progression mechanics as the early game
   // everywhere", one plain step at a time: the field, the Windmill, the bakery; then, once, that bread sells.
   breadStep('bread-field', 'field', 'garden', 'bread.field', 'bread.field-put'),
@@ -262,22 +258,6 @@ export const HALF_HOUR: readonly Step[] = [
   earnStep('shop'),
   earnStep('stall'),
   {
-    // (Slice 04c) "Add felling a tree to missions": in the wait for the mend's gold, the first time she has nothing
-    // else to do and will want Blocks (her dock, then the shipyard's). The nearest tree she may fell is pointed at;
-    // the timber mark comes on it under the pointer. Done the moment somebody is sent to fell one (or its Blocks come).
-    id: 'fell',
-    chapter: 3,
-    kind: 'do',
-    goal: true,
-    when: (f) => f.orchards > 0 && (selling(f) || f.chapter >= 3) && !f.boat.repaired && f.gold < f.boat.cost && !felled(f) && !f.atHelm,
-    done: (f) => felled(f) || f.boat.repaired,
-    // (Home 17) Derek, 2026-12-18: "Trees should show an axe icon when you hover over them; if you click them it chops
-    // down the tree with the axe icon cutting it down." A left-click with nothing in hand (or Auto) chops it down. The
-    // hand on the nearest tree she may fell.
-    text: () => fellLines.line('fell.hint'),
-    point: () => [{ world: 'tree' }],
-  },
-  {
     id: 'boat-mend',
     chapter: 3,
     kind: 'do',
@@ -288,12 +268,67 @@ export const HALF_HOUR: readonly Step[] = [
     point: (f) => (f.gold >= f.boat.cost ? [{ over: '[data-ui="sea-repair"]' }, { world: 'wreck' }] : [{ over: '[data-ui="sea-repair"]' }, GOLD]),
   },
   {
+    // (Slice 04d) Derek, 2026-12-16: "Set sail and get exploring!" (Home 32, Derek, 2026-12-24: "repairing the boat should
+    // be good enough, buying ships can be later") The moment she is mended: her boat pointed at (Sea 27: a click on her
+    // takes the helm). At the helm nothing is said (Platform 07); the Missions keep the line till she has sailed out some
+    // way or found something.
+    id: 'set-sail',
+    chapter: 3,
+    kind: 'do',
+    goal: true,
+    when: (f) => f.boat.repaired && !f.atHelm && f.yards === 0 && !sailed(f),
+    done: sailed,
+    text: () => sailLines.line('setsail.note'),
+    point: () => [{ world: 'boat' }],
+  },
+  {
+    // (Home 32) Out, but home with nothing yet: the nearest thing worth sailing to, her boat pointed at. Then the dock and
+    // the shipyard are asked for.
+    id: 'bring-home',
+    chapter: 3,
+    kind: 'do',
+    goal: true,
+    when: (f) => f.boat.repaired && sailed(f) && !broughtBack(f) && !!f.sailTo && !f.atHelm,
+    done: broughtBack,
+    text: sailWords,
+    point: () => [{ world: 'boat' }],
+  },
+  {
+    // (Slice 04c) Derek, 2026-12-15: "After building the orchard, the next note should be: build the [buildings] in
+    // the Almanac to get more Blocks and gold and unlock the next set of buildings to build. Or explore and find
+    // out." (Home 32) Once she is home from her first sail: before it nothing leads away from the sea. Read, or passed by
+    // opening the Almanac.
+    id: 'more',
+    // (Chapter 2's: an empire opened later without the guide's memory has it taught already.)
+    chapter: 2,
+    kind: 'read',
+    when: (f) => homeAgain(f) && f.yards === 0 && !f.yardGone && !f.atHelm && !f.seen.has('almanac-more'),
+    done: (f) => f.seen.has('almanac-more'),
+    text: () => start.line('start.more'),
+    point: () => [ALMANAC],
+  },
+  {
+    // (Slice 04c) "Add felling a tree to missions". (Home 32) Once she is home from her first sail and short of the Blocks
+    // her dock and shipyard take. The nearest tree she may fell is pointed at. Done the moment one is felled.
+    id: 'fell',
+    chapter: 3,
+    kind: 'do',
+    goal: true,
+    when: (f) => homeAgain(f) && f.yards === 0 && !f.yardGone && f.blocks < NEXT_BLOCKS && !felled(f) && !f.atHelm,
+    done: felled,
+    // (Home 17) Derek, 2026-12-18: "Trees should show an axe icon when you hover over them; if you click them it chops
+    // down the tree with the axe icon cutting it down." A left-click with nothing in hand (or Auto) chops it down. The
+    // hand on the nearest tree she may fell.
+    text: () => fellLines.line('fell.hint'),
+    point: () => [{ world: 'tree' }],
+  },
+  {
     // (Slice 04f) Done for good once her dock stands: a dock taken up is never asked for again (`docked`).
     id: 'dock',
     chapter: 3,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter >= 3 && f.boat.repaired && !docked(f) && !f.atHelm,
+    when: (f) => f.chapter >= 3 && homeAgain(f) && !docked(f) && !f.atHelm,
     done: (f) => f.boat.repaired && pier(f),
     text: (f) =>
       f.inHand !== 'dock' ? halfLines.line('half.dock') : f.blocks < 1 ? halfLines.line('half.blocks', { n: 1 }) : halfLines.line('half.dock-put'),
@@ -301,19 +336,6 @@ export const HALF_HOUR: readonly Step[] = [
     // gold is its price on the bar, like any priced piece: no note of its own.
     point: (f) => (f.inHand === 'dock' && f.blocks < 1 ? BLOCKS : [{ world: 'pier' }]),
     look: (f) => (f.inHand === 'dock' ? null : item('dock')),
-  },
-  {
-    // (Slice 04d) Derek, 2026-12-16: "After building the dock, the next piece of advice should be: Set sail and get
-    // exploring!" Her boat at the pier pointed at (Sea 27: a click on her takes the helm; her dock if she is not drawn). At the helm nothing is
-    // said (Platform 07); the Missions keep the line till she has sailed out some way or found something.
-    id: 'set-sail',
-    chapter: 3,
-    kind: 'do',
-    goal: true,
-    when: (f) => f.chapter >= 3 && f.boat.repaired && docked(f) && !f.atHelm && f.yards === 0 && !sailed(f),
-    done: sailed,
-    text: () => sailLines.line('setsail.note'),
-    point: () => [{ world: 'boat' }, { world: 'dock' }],
   },
   {
     // (Sea 28) A shipyard of hers taken up (every Dock of its slip): said once, plainly.
@@ -425,7 +447,7 @@ export const HALF_HOUR: readonly Step[] = [
     goal: true,
     when: (f) => f.ships > 0 && shipHelmed(f) && !!f.sailTo,
     done: (f) => f.seen.has('relit') || f.chapter > 3,
-    text: (f) => halfLines.line(f.sailTo === 'wreck' ? 'half.sail-wreck' : f.sailTo === 'beacon' ? 'half.sail-beacon' : 'half.sail-find'),
+    text: sailWords,
   },
 ];
 
