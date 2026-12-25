@@ -272,7 +272,8 @@ describe('an older save', () => {
     await loadContentRules();
     const st = new Stage(7);
     town(st);
-    const s = st.e.snapshot() as Record<string, unknown> & { gold: number; blocks: number; ships: unknown[]; nextShip: number };
+    const s = st.e.snapshot() as Record<string, unknown> & { gold: number; ships: unknown[]; nextShip: number };
+    const blocks = st.e.blocks;
     // WRITTEN: a rich empire of the prices before Home 33.
     Object.assign(s, { gold: 214_350, chapter: 9, boatRepaired: true, nextShip: 9, works: { ...(s.works as object), kept: { stall: 9, orchard: 4 } } });
     s.ships = (['skiff', 'cog', 'cog', 'pathfinder', 'frigate', 'galleon', 'ironclad'] as const).map((kind, i) => ({ id: i + 1, kind, state: 'idle', startedAt: 0, yard: '', route: null }));
@@ -281,9 +282,11 @@ describe('an older save', () => {
     st.look();
     const now = JSON.parse(JSON.stringify(st.e.snapshot())) as typeof s;
     expect(st.e.gold).toBe(214_350);
-    expect(st.e.blocks).toBe(s.blocks);
+    expect(st.e.blocks).toBe(blocks);
     expect(st.e.ships().map((x) => x.kind)).toEqual((s.ships as { kind: string }[]).map((x) => x.kind));
-    for (const k of ['made', 'bought', 'fire', 'levels', 'chapter', 'works', 'owned', 'held', 'sea', 'towns'] as const) expect(now[k], k).toEqual(JSON.parse(JSON.stringify(s))[k]);
+    // Everything else the save holds, but what is worked out anew as she looks round.
+    const kept = JSON.parse(JSON.stringify(s)) as Record<string, unknown>, differ = Object.keys(kept).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(kept[k]));
+    expect(differ, differ.map((k) => `${k}: ${JSON.stringify(kept[k])?.slice(0, 200)} → ${JSON.stringify(now[k])?.slice(0, 200)}`).join('\n')).toEqual([]);
     setMapSize(48);
   });
 });
