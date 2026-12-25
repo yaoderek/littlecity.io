@@ -27,9 +27,9 @@
 import { AIRBORNE } from '@/gen/airborne';
 import { isLifted, SETTLING } from '@/world/damage';
 import { RUBBLE_REACH, shaftFall } from '@/world/rubble';
-import { fellWhole, footingCounts, lostEdge, lostFloor } from '@/world/stands';
+import { fellTo, fellWhole, footingCounts, lostEdge, lostFloor } from '@/world/stands';
 import { flagFrame } from '@/gen/flag/flag.gen';
-import { CELL_H, columnIndex, DIR4, SEA_Y, inColumnBounds, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
+import { CELL_H, columnIndex, DIR4, SEA_Y, SIZE_Y, inColumnBounds, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { hash, hashCombine, rand } from '@/core/rand';
 import { styleVersion } from '@/core/style';
 import { oneStep, type GenOutput, type GeneratorRegistry } from '@/gen/api';
@@ -492,7 +492,8 @@ export function damageOutput(out: GenOutput, s: Structure, plan: ShapePlan): Gen
   if (!prof.damaged || out.mesh.position.length === 0) return out;
   // (Fighting 38) What was lifted out whole is drawn by what lifted it.
   const lifted = s.cells.filter((c) => isLifted(plan.world.blocks.get(c)?.ruin));
-  if (lifted.length === s.cells.length) return { mesh: mergeMeshes([]), anchors: out.anchors };
+  // (Or the last of it, broken, lost its place after: there is nothing of it up there to be seen.)
+  if (lifted.length && s.cells.every((c) => lifted.includes(c) || fellTo(plan.world, plan.terrain, c) >= 0)) return { mesh: mergeMeshes([]), anchors: out.anchors };
   if (lifted.length) out = { ...out, mesh: outOf(out.mesh, s, new Set(lifted)) };
   const mesh = fellWhole(s, plan.world, plan.terrain) ? wholeDamage(out.mesh, prof) : s.kind === 'tree' ? treeDamage(out.mesh, prof) : afloat(prof) ? afloatDamage(out.mesh, prof) : buildingDamage(out.mesh, prof);
   return { mesh, anchors: out.anchors };
@@ -1150,39 +1151,55 @@ export const dropReady = (): void => ready.clear();
 
 /** (Fighting 39) What a floor or a run of railings has lost with the blocks under it: tests of a point of its drawing. */
 interface Lost {
+  /** Nothing of it is left. */
+  all: boolean;
   lost(x: number, y: number, z: number): boolean;
-  /** The columns it is within, a little over: x0, z0, x1, z1. */
+  /** The columns it is within, and as far out as a post or a bush of it reaches: x0, z0, x1, z1. */
   box: readonly [number, number, number, number];
 }
 function lostOf(s: Structure, plan: ShapePlan): Lost | null {
   if (!footingCounts()) return null;
-  const cells = s.edges.length > 0 ? [] : s.cells.filter((c) => plan.floorAt.get(c) === s.id && lostFloor(plan.world, c));
-  const edges = s.edges.filter((e) => lostEdge(plan.world, plan.terrain, e));
-  if (cells.length === 0 && edges.length === 0) return null;
-  const at = new Set(cells), rail = new Set(edges);
+  // (Its squares, or its edges: which of them still lie on something.)
+  const rail = s.edges.length > 0, own = new Map<number, boolean>();
+  if (rail) for (const e of s.edges) own.set(e, lostEdge(plan.world, plan.terrain, e));
+  else for (const c of s.cells) if (plan.floorAt.get(c) === s.id) own.set(c, lostFloor(plan.world, c));
+  const gone = [...own].filter(([, l]) => l).map(([c]) => (rail ? c >> 1 : c));
+  if (gone.length === 0) return null;
   const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const c of [...cells, ...edges.map((e) => e >> 1)]) {
-    box[0] = Math.min(box[0], keyX(c) - 0.4);
-    box[1] = Math.min(box[1], keyZ(c) - 0.4);
-    box[2] = Math.max(box[2], keyX(c) + 1.4);
-    box[3] = Math.max(box[3], keyZ(c) + 1.4);
+  for (const c of gone) {
+    box[0] = Math.min(box[0], keyX(c) - 0.8);
+    box[1] = Math.min(box[1], keyZ(c) - 0.8);
+    box[2] = Math.max(box[2], keyX(c) + 1.8);
+    box[3] = Math.max(box[3], keyZ(c) + 1.8);
   }
+  // (Whatever of it is there is of the nearest square or edge of its own, on its level or over it: a post, a bush and a
+  // kerb reach out of theirs. Between two as near, what stands keeps it.)
   const lost = (x: number, y: number, z: number): boolean => {
     const l = Math.floor((y + 0.3) / CELL_H), cx = Math.floor(x), cz = Math.floor(z);
-    // (A bush is taller than a level: what stands in the cell goes with it.)
-    if (at.size > 0) for (let k = l; k >= Math.max(0, l - 2); k--) if (inColumnBounds(cx, cz) && at.has(key(cx, k, cz))) return true;
-    if (rail.size > 0 && l >= 0) {
-      const ex = Math.round(x) - 1, ez = Math.round(z) - 1;
-      if (Math.abs(x - ex - 1) < 0.3 && inColumnBounds(ex, cz) && rail.has(key(ex, l, cz) * 2)) return true;
-      if (Math.abs(z - ez - 1) < 0.3 && inColumnBounds(cx, ez) && rail.has(key(cx, l, ez) * 2 + 1)) return true;
+    let near = Infinity, is = false;
+    const look = (id: number, x0: number, z0: number, x1: number, z1: number, off: number): void => {
+      const at = own.get(id);
+      if (at === undefined) return;
+      const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) + off;
+      if (d < near - 0.02) [near, is] = [d, at];
+      else if (d < near + 0.02) is &&= at;
+    };
+    for (let k = Math.max(0, l - 2); k <= Math.min(SIZE_Y - 1, l + 1); k++) for (let ex = cx - 1; ex <= cx + 1; ex++) for (let ez = cz - 1; ez <= cz + 1; ez++) {
+      if (!inColumnBounds(ex, ez)) continue;
+      const c = key(ex, k, ez), off = k > l ? 1.5 : (l - k) * 0.5;
+      if (rail) {
+        look(c * 2, ex + 1, ez, ex + 1, ez + 1, off);
+        look(c * 2 + 1, ex, ez + 1, ex + 1, ez + 1, off);
+      } else look(c, ex, ez, ex + 1, ez + 1, off);
     }
-    return false;
+    return is;
   };
-  return { lost, box };
+  return { all: gone.length === own.size, lost, box };
 }
 /** Its drawing without that: cut along the squares. */
-function withoutLost(out: GenOutput, { lost, box }: Lost): GenOutput {
+function withoutLost(out: GenOutput, { all, lost, box }: Lost): GenOutput {
   if (out.mesh.position.length === 0) return out;
+  if (all) return { mesh: mergeMeshes([]), anchors: out.anchors };
   const soup = new Soup();
   for (const whole of polysOfMesh(out.mesh)) {
     let parts: Poly[] = [whole];
