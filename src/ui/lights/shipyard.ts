@@ -39,8 +39,6 @@
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import { guardedBy } from '@/empire/lights/home/realm';
-import { isGift } from '@/empire/lights/sea/gifts';
-import giftLines from '@/life/lights/fighting/wonder-gifts/gifts.lines';
 import { blockIcon } from './block-icon';
 import { isBoat } from '@/empire/lights/sea/boats';
 import { buildStageOf, SHIPS, type BuildStage } from '@/empire/lights/tuning';
@@ -136,14 +134,6 @@ const ART: Record<ShipKind, string> = {
     `<path d="M13.4 5.6c.2-2 2-1.6 2.2-3.2M18.4 5.6c.2-2 2-1.6 2.2-3.2" fill="none" ${INK} opacity=".5"/>` +
     `<path d="M6.8 14.5V2.5M25 14.5V3.5" fill="none" ${INK}/>` +
     `<path d="M4 4h5.6c.4 2.6.4 5 0 7.6H4c-.4-2.6-.4-5 0-7.6zM22.6 5h4.8c.4 2.2.4 4.4 0 6.6h-4.8c-.4-2.2-.4-4.4 0-6.6z" fill="${CLOTH}" ${INK}/>`,
-  // (Fighting 31) The Floating Isles' ship: the little isle on its chain.
-  isleship:
-    `<path d="M1 21.6c6 1.2 24 1.2 30 0" fill="none" ${INK} opacity=".45"/>` +
-    `<path d="M3 15.5c8 1.2 17 1 26-1.2l-3.6 6.2H6z" fill="#fbf6ea" ${INK}/><path d="M3.4 16.2c8 1.2 16.5 1 24.8-1" fill="none" stroke="#6fb4e0" stroke-width="1.7"/>` +
-    `<path d="M7.5 15.5V4" fill="none" ${INK}/><path d="M8 4.5c3 2.5 3.8 6 3.5 9.5H8z" fill="#6fb4e0" ${INK}/>` +
-    `<path d="M18 15.2l2-5.6" fill="none" ${INK} stroke-dasharray="1.5 1.3"/><circle cx="17.8" cy="15" r="1.7" fill="${OCHRE}" ${INK}/>` +
-    `<path d="M15.5 6.2h10.5c-1 2.2-3 4-5.2 4.6-2.3-.6-4.3-2.4-5.3-4.6z" fill="#b7aca0" ${INK}/><path d="M15.3 6.2c1-1.8 9.8-1.8 10.8 0z" fill="#8fc46a" ${INK}/>` +
-    `<circle cx="22.8" cy="3.2" r="1.9" fill="#6fa24d" ${INK}/><path d="M17.2 5.2V3.4l1.4-1.2L20 3.4v1.8z" fill="#e47a66" ${INK}/>`,
   // (Sea 22) Low, dark and broad, two rows of gun ports, three masts.
   frigate:
     `<path d="M1 21.5c6 1.3 24 1.3 30 0" fill="none" ${INK} opacity=".45"/>` +
@@ -166,7 +156,6 @@ function shipPortrait(kind: ShipKind, lines = false): HTMLElement {
 /** A ship's name as the cards write it. */
 export function shipName(kind: ShipKind): string {
   if (isBoat(kind) || kind === 'ironclad') return shipsLines.line(`ships.name-${kind}`);
-  if (isGift(kind)) return giftLines.line(`gift.${kind}`);
   return kind === 'skiff' ? t('Skiff') : kind === 'cog' ? t('Cog') : kind === 'galleon' ? t('Galleon') : kind === 'pathfinder' ? t('Pathfinder') : t('Frigate');
 }
 

@@ -58,6 +58,7 @@ import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage
 import { seaWay } from '@/empire/voyage/sea-way';
 import { nearestClear, seaBuilt } from '@/empire/voyage/solid';
 import { deepestIn, directionOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
+import { CRAFT } from '@/empire/lights/sea/tuning';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
 import { num, t } from '@/i18n';
@@ -122,8 +123,9 @@ import { mountMortarReticle } from './mortar/reticle';
 import mortarRules, { MORTAR } from './mortar/mortar.rules';
 import mortarLines from './mortar/mortar.lines';
 import giftRules from '../fighting/wonder-gifts/wonder-gifts.rules';
+import { DASH } from '../fighting/wonder-gifts/serpent/dash';
 import giftLines from '../fighting/wonder-gifts/gifts.lines';
-import { ISLE } from '../fighting/wonder-gifts/floating-isles/isle';
+import { itemPicture } from '../fighting/wonder-gifts/pictures';
 import harpooners from '../fighting/harpooners/harpooners.rules';
 import herHarpoonRules from '../fighting/harpooners/her-harpoon.rules';
 import shopRules from './shop/shop.rules';
@@ -984,11 +986,6 @@ export function startSea(host: SeaHost): Sea {
    */
   const onHelmClick = (point: { x: number; z: number; y?: number } | null): void => {
     if (missileHere()) return void fireMissile();
-    // (Fighting 31) The isle ship has no gun: a click sends her isle to its circle.
-    if (isleHere()) {
-      isleAim.fire();
-      return;
-    }
     // (Fighting 23) With the mortar chosen (C), a click fires it at its big circle.
     if (weapon === 'mortar' && mortarHere()) {
       mortarAim.fire();
@@ -1359,18 +1356,6 @@ export function startSea(host: SeaHost): Sea {
     say: (text: string) => void passLine(view.stage, { key: 'mortar', text }),
   };
   const mortarAim = mountMortarReticle(layer, lobbed);
-  // (Fighting 31) The isle ship's isle: the same circle, its own size and words.
-  const isleAim = mountMortarReticle(layer, {
-    ...lobbed,
-    piece: {
-      radius: ISLE.burst,
-      aim: (p) => contentOf(empire, giftRules)?.aim(p) ?? null,
-      fire: (p) => contentOf(empire, giftRules)?.send(p) ?? false,
-      ready: () => giftLines.line('gift.aim'),
-      near: () => mortarLines.line('mortar.near'),
-      loading: () => giftLines.line('gift.winding'),
-    },
-  });
   /** Points round a middle from angle a0 through `sweep` radians, `n` steps. */
   const arcOf = (x: number, z: number, r: number, a0: number, sweep: number, n: number): [number, number][] =>
     Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(a0 + (sweep * i) / n) * r, z + Math.sin(a0 + (sweep * i) / n) * r] as [number, number]);
@@ -1625,8 +1610,6 @@ export function startSea(host: SeaHost): Sea {
   // (Sea 29) At the helm with a mortar fitted. (Fighting 23: C chooses guns or the mortar, and a click fires the one
   // chosen; the right click and R no longer fire it.)
   const mortarHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && (contentOf(empire, mortarRules)?.armed() ?? false);
-  /** (Fighting 31) At the helm of the isle ship: her hand sends the isle. */
-  const isleHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && voyage.craft.kind === 'isleship';
   /** (Fighting 36) At the helm of the submersible: a click fires her missile. */
   const missileHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && voyage.craft.kind === 'submersible';
   const changeWeapon = (): void => void (weapon = weapon === 'mortar' ? 'guns' : 'mortar');
@@ -1638,9 +1621,8 @@ export function startSea(host: SeaHost): Sea {
         if (!eye) return false;
         if (missileHere()) return fireMissile();
         const mortar = weapon === 'mortar' && mortarHere();
-        const at = touchAim(eye, mortar || isleHere());
+        const at = touchAim(eye, mortar);
         if (!at) return false;
-        if (isleHere()) return contentOf(empire, giftRules)?.send(at) ?? false;
         if (mortar) return contentOf(empire, mortarRules)?.fire(at) ?? false;
         const fired = contentOf(empire, gun)?.fireAt(at) ?? false;
         if (fired) aimFired = true;
@@ -1707,7 +1689,19 @@ export function startSea(host: SeaHost): Sea {
     const [x, y] = seenOnScreen(view, [voyage.boat.x, SEA_Y + 2.7, voyage.boat.z]);
     missileTag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
-  const belt = mountBelt(layer, empire, touch, (text) => void passing.say({ key: 'belt', text, life: 2.4 }));
+  const belt = mountBelt(layer, empire, touch, (text) => void passing.say({ key: 'belt', text, life: 2.4 }), {
+    // (Fighting 33) Her giant's item: G, toward where the mouse points; on a phone it finds its own mark.
+    now() {
+      const p = contentOf(empire, giftRules)?.power();
+      return p ? { id: p.item, name: giftLines.line(`gift.${p.item}`), pic: itemPicture(p.item), ready: p.ready, on: p.on } : null;
+    },
+    use() {
+      const eye = touch ? null : view.getEyeCamera();
+      const g = contentOf(empire, giftRules), did = g?.use(eye ? waterAt(eyeRay(eye, ...aimPoint(), W(), H())) : null);
+      if (did === 'no' && g?.power()?.item === 'krakens-arm') passing.say({ key: 'belt', text: giftLines.line('gift.no-foe'), life: 2.4 });
+      return did === 'ok';
+    },
+  });
   /** (Sea 44) The races of the Stacks (./race). Her other ships lie moored in the pool by the dock while she sails one. */
   let penned: ('first' | number)[] = [];
   race = mountRace({
@@ -1778,6 +1772,11 @@ export function startSea(host: SeaHost): Sea {
       return true;
     }
     if (/^Digit[1-5]$/.test(e.code) && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm && belt.press(Number(e.code.slice(5)))) {
+      e.preventDefault();
+      return true;
+    }
+    // (Fighting 33) G: what her giant's item does.
+    if (e.code === 'KeyG' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm && belt.giant()) {
       e.preventDefault();
       return true;
     }
@@ -1962,6 +1961,12 @@ export function startSea(host: SeaHost): Sea {
       (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? (racing(empire) ? 1 : roughPace(empire, b.x, b.z, voyage.craft.kind, keel)) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(shopBag, upKey) * scaleTurn(contentOf(empire, serpent)) * (voyage.helm ? (sash?.turn ?? 1) : 1);
+      // (Fighting 33) The Serpent's Crest: she leaps to her pace at once, and hardly answers her helm.
+      const does = voyage.helm ? contentOf(empire, giftRules)?.power() : null;
+      if (does?.item === 'serpents-crest' && does.on) {
+        (b as Boat).turn! *= DASH.turn;
+        (b as Boat).speed = Math.max(b.speed, CRAFT[voyage.craft.kind].top * (b as Boat).pace! * 0.92);
+      }
       (b as Boat).oars = fitted(shopBag, upKey, 'oars');
       (b as Boat).ram = voyage.helm && !voyage.course && (sash?.ramming ?? false);
       // (Sea 43) A catamaran runs quicker where the water is shallow.
@@ -2173,19 +2178,17 @@ export function startSea(host: SeaHost): Sea {
       if (weapon === 'mortar' && !mortarHere()) weapon = 'guns';
       drawAim(eye, helming && !flownNow && !!voyage.helm && weapon === 'guns', dt);
       mortarAim.draw(eye, helming && !!voyage.helm && (!touch || !!thumbs?.aiming) && weapon === 'mortar', eye && helming ? (touch ? touchAim(eye, true) : mortarTarget(eyeRay(eye, ...aimPoint(), W(), H()))) : null, dt);
-      isleAim.draw(eye, helming && isleHere() && (!touch || !!thumbs?.aiming), eye && helming && isleHere() ? (touch ? touchAim(eye, true) : waterAt(eyeRay(eye, ...aimPoint(), W(), H()))) : null, dt);
       // (Look 04) A phone's thumbs: what they hold now.
       if (thumbs) {
         const on = helming && !flownNow && !!voyage.helm && !host.jobs.frame.gliding && helm.showing() === null;
         const both = on && mortarHere();
-        const p = on && eye ? touchAim(eye, weapon === 'mortar' || isleHere()) : null;
+        const p = on && eye ? touchAim(eye, weapon === 'mortar') : null;
         const g = p && weapon === 'guns' ? contentOf(empire, gun) : null, a = g && p ? g.aim(p) : null;
         const kind = a?.gun ? g?.kinds.find((q) => q.name === a.gun) : undefined;
-        const isle = on && isleHere();
         const tube = on && missileHere() ? contentOf(empire, missileRules)?.state() ?? null : null;
-        const armed = isle ? true : weapon === 'mortar' ? both : (g?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
-        const loaded = isle ? (p ? (contentOf(empire, giftRules)?.aim(p)?.loaded ?? 1) : 1) : weapon === 'mortar' ? (p ? (contentOf(empire, mortarRules)?.aim(p)?.loaded ?? 1) : 1) : a && kind ? 1 - a.loaded / Math.max(0.1, kind.handReload ?? kind.reload) : 1;
-        thumbs.step({ on, weapon: tube ? (tube.aboard || tube.wait !== null ? 'missile' : null) : isle ? 'mortar' : armed ? weapon : both ? 'mortar' : null, loaded: tube ? (tube.aboard ? 1 : tube.load) : loaded, both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1 });
+        const armed = weapon === 'mortar' ? both : (g?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
+        const loaded = weapon === 'mortar' ? (p ? (contentOf(empire, mortarRules)?.aim(p)?.loaded ?? 1) : 1) : a && kind ? 1 - a.loaded / Math.max(0.1, kind.handReload ?? kind.reload) : 1;
+        thumbs.step({ on, weapon: tube ? (tube.aboard || tube.wait !== null ? 'missile' : null) : armed ? weapon : both ? 'mortar' : null, loaded: tube ? (tube.aboard ? 1 : tube.load) : loaded, both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1 });
       }
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && !flownNow && voyage.helm && !touch ? helm.cursor() : null;

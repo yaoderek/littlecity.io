@@ -11,10 +11,19 @@ import beltRules, { BELT } from './belt.rules';
 import { beltIcon } from './icons';
 import './belt.css';
 
+/** (Fighting 33) What her giant's item does when asked: a button of its own before the belt's, G its key. */
+export interface GiantSlot {
+  /** Each frame at the helm: null, her ship has none that waits for a word. */
+  now(): { id: string; name: string; pic: string; ready: number; on: boolean } | null;
+  use(): boolean;
+}
+
 /** Round the ring. */
 const ROUND = 2 * Math.PI * 21;
 
 export interface BeltTag {
+  /** (Fighting 33) G at the helm. False: she has no such item. */
+  giant(): boolean;
   /** A number key at the helm (1 to 5). False: nothing is on it. */
   press(n: number): boolean;
   /** Each frame: `at` nobody at a helm, null. */
@@ -35,17 +44,17 @@ export function useBelt(empire: Empire, id: GearId, at: { x: number; z: number }
 interface Slot {
   el: HTMLButtonElement;
   ring: SVGCircleElement;
-  id: GearId;
+  use: () => boolean;
   ready: number;
 }
 
-export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, say: (words: string) => void): BeltTag {
+export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, say: (words: string) => void, giant?: GiantSlot): BeltTag {
   const box = document.createElement('div');
   box.className = `lc-belt${touch ? ' lc-belt-touch' : ''}`;
   box.dataset.ui = 'sea-belt';
   box.hidden = true;
   layer.appendChild(box);
-  let slots: Slot[] = [], shown = '', where: { x: number; z: number } | null = null;
+  let slots: Slot[] = [], big: Slot | null = null, shown = '', where: { x: number; z: number } | null = null;
   const again = (el: HTMLElement, cls: string): void => {
     el.classList.remove('lc-belt-no', 'lc-belt-go', 'lc-belt-full');
     void el.offsetWidth;
@@ -53,17 +62,17 @@ export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, sa
   };
   const use = (s: Slot): void => {
     if (!where) return;
-    again(s.el, useBelt(empire, s.id, where, say) === 'ok' ? 'lc-belt-go' : 'lc-belt-no');
+    again(s.el, s.use() ? 'lc-belt-go' : 'lc-belt-no');
   };
-  const make = (id: GearId, n: number): Slot => {
+  const make = (id: string, name: string, pic: string, key: string, does: () => boolean): Slot => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'lc-belt-item';
     el.dataset.belt = id;
-    el.title = lines.line(`shop.${id}`);
+    el.title = name;
     el.setAttribute('aria-label', el.title);
-    el.innerHTML = `<svg class="lc-belt-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/></svg><span class="lc-belt-pic">${beltIcon(id as NewGear)}</span>${touch ? '' : `<kbd>${n}</kbd>`}`;
-    const s: Slot = { el, ring: el.querySelector('circle')!, id, ready: 1 };
+    el.innerHTML = `<svg class="lc-belt-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/></svg><span class="lc-belt-pic">${pic}</span>${touch ? '' : `<kbd>${key}</kbd>`}`;
+    const s: Slot = { el, ring: el.querySelector('circle')!, use: does, ready: 1 };
     // (A press here is the belt's: never a shot, or the view's.)
     for (const what of ['pointerdown', 'mousedown', 'touchstart'] as const) el.addEventListener(what, (e) => e.stopPropagation());
     el.addEventListener('click', (e) => {
@@ -73,7 +82,23 @@ export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, sa
     });
     return s;
   };
+  const loaded = (s: Slot, ready: number, on: boolean, idle: boolean): void => {
+    const r = Math.round(ready * 120) / 120;
+    if (r !== s.ready) {
+      s.ring.style.strokeDashoffset = String(ROUND * (1 - r));
+      if (r === 1) again(s.el, 'lc-belt-full');
+      s.ready = r;
+    }
+    s.el.classList.toggle('lc-belt-loading', r < 1);
+    s.el.classList.toggle('lc-belt-on', on);
+    s.el.classList.toggle('lc-belt-idle', idle);
+  };
   return {
+    giant() {
+      if (!big || box.hidden) return false;
+      use(big);
+      return true;
+    },
     press(n) {
       const s = slots[n - 1];
       if (!s || box.hidden) return false;
@@ -83,26 +108,20 @@ export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, sa
     step(at) {
       where = at;
       const items = at ? (contentOf(empire, beltRules)?.items() ?? []) : [];
-      if (box.hidden !== !items.length) box.hidden = !items.length;
-      if (!items.length) return;
-      let key = '';
+      const her = at ? (giant?.now() ?? null) : null, none = !items.length && !her;
+      if (box.hidden !== none) box.hidden = none;
+      if (none) return;
+      let key = her ? `${her.id}!` : '';
       for (const i of items) key += `${i.id}|`;
       if (key !== shown) {
         shown = key;
-        slots = items.map((i) => make(i.id, i.n));
-        box.replaceChildren(...slots.map((s) => s.el));
+        slots = items.map((i) => make(i.id, lines.line(`shop.${i.id}`), beltIcon(i.id as NewGear), String(i.n), () => !!where && useBelt(empire, i.id, where, say) === 'ok'));
+        big = her && giant ? make(her.id, her.name, her.pic, 'G', giant.use) : null;
+        big?.el.classList.add('lc-belt-giant');
+        box.replaceChildren(...(big ? [big, ...slots] : slots).map((s) => s.el));
       }
-      items.forEach((it, i) => {
-        const s = slots[i]!, r = Math.round(it.ready * 120) / 120;
-        if (r !== s.ready) {
-          s.ring.style.strokeDashoffset = String(ROUND * (1 - r));
-          if (r === 1) again(s.el, 'lc-belt-full');
-          s.ready = r;
-        }
-        s.el.classList.toggle('lc-belt-loading', r < 1);
-        s.el.classList.toggle('lc-belt-on', it.on);
-        s.el.classList.toggle('lc-belt-idle', !it.can && !it.on);
-      });
+      items.forEach((it, i) => loaded(slots[i]!, it.ready, it.on, !it.can && !it.on));
+      if (big && her) loaded(big, her.ready, her.on, false);
     },
   };
 }
