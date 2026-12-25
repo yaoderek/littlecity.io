@@ -19,7 +19,7 @@ import { place } from '@/life/motion/pose';
 import type { Outline } from '../../fighting/blast/solid';
 import { Fx } from '../../sea/acts/gun.show';
 import { crownMesh } from '../../sea/life/splash';
-import { cutTower, type Stage, type Stone } from './cut';
+import { cutTower, type Cut, type Stone } from './cut';
 import { riseAt, towerFall, type Fall, type FallEvent, type FallWorld, type Lay } from './fall';
 import { fallSound, type FallSound } from './sound';
 
@@ -51,14 +51,19 @@ export class Falling {
   private smoke = 0;
   private splashed = 0;
   private dusted = 0;
-  private stones0 = 0;
+  private falls = 0;
+  /** How big it is beside the Great Lighthouse (1), and its clouds beside that one's. */
+  private big: number;
+  private cloud: number;
   private sound: FallSound | null = null;
   /** Seconds since it was hit first, and the ground's shake now. */
   shake = 0;
   private waiting: { x: number; y: number; z: number; dir: readonly [number, number]; reach: number }[] = [];
 
-  constructor(private stage: LifeStage, mesh: MeshData, readonly stages: readonly Stage[], private at: TowerAt, private world: FallWorld, private seed: number, private crush: (x: number, z: number, r: number) => void) {
-    this.cutting = cutTower(mesh, stages, seed);
+  constructor(private stage: LifeStage, mesh: MeshData, private cut: Cut, private at: TowerAt, private world: FallWorld, private seed: number, private crush: (x: number, z: number, r: number) => void) {
+    this.cutting = cutTower(mesh, cut, seed);
+    this.big = Math.min(1, (cut.stages[0]!.r * cut.scale) / 8);
+    this.cloud = this.big ** 0.8;
   }
 
   /** The whole tower is to be drawn: nothing has broken it yet. */
@@ -160,17 +165,17 @@ export class Falling {
     for (const w of this.waiting.splice(0)) {
       if (this.phase !== 'down') {
         // (Rising again: it breaks as it stands so far.)
-        const f = towerFall(this.stones, this.stages, this.world, this.seed + ++this.stones0);
+        const f = towerFall(this.stones, this.cut, this.world, this.seed + ++this.falls);
         this.fall = f;
         this.phase = 'down';
         this.sound?.end();
-        this.sound = fallSound(1);
+        this.sound = fallSound(0.5 + 0.5 * this.big);
       }
       this.fall!.blow(w);
       this.shake = 1;
       this.set.clear();
       const p = this.out([w.x, w.y, w.z]);
-      for (let i = 0; i < 9; i++) this.puff(p[0] + (rand(i, 'px') - 0.5) * 9, p[1] + (rand(i, 'py') - 0.4) * 8, p[2] + (rand(i, 'pz') - 0.5) * 9, 2.6 + 2 * rand(i, 'pb'), 2.6, i * 0.03, 3);
+      for (let i = 0; i < 9; i++) this.puff(p[0] + (rand(i, 'px') - 0.5) * 9 * this.big, p[1] + (rand(i, 'py') - 0.4) * 8 * this.big, p[2] + (rand(i, 'pz') - 0.5) * 9 * this.big, 2.6 + 2 * rand(i, 'pb'), 2.6, i * 0.03, 3);
       this.move();
     }
     if (this.phase === 'down') {
@@ -233,7 +238,8 @@ export class Falling {
     (this.fx.find((f) => f.count < 95) ?? this.fx[0]!).play(key, mesh, life, pose, delay);
   }
   /** A round cloud of its dust: it opens, rises a little, and shrinks away. */
-  private puff(x: number, y: number, z: number, big: number, life: number, delay = 0, up = 1.5): void {
+  private puff(x: number, y: number, z: number, size: number, life: number, delay = 0, rise = 1.5): void {
+    const big = size * this.cloud, up = rise * this.cloud;
     const look = Math.floor(rand(x, z, 'look') * 3), a = rand(z, x, 'turn') * 6;
     this.play(`dust${look}`, () => dustMesh(look), life, (t, m) => {
       const s = Math.max(0.01, big * easeOut(Math.min(1, t * 2.4)) * (1 - Math.max(0, (t - 0.45) / 0.55) ** 1.5));
@@ -241,18 +247,18 @@ export class Falling {
     }, delay);
   }
   /** The dust: it stands up over where it struck, and rolls out over the land, up and down the terraces, in one bank. */
-  private roll(x: number, z: number, big: number): void {
-    const n = capFor(44, 28, 14), up = capFor(12, 8, 4);
+  private roll(x: number, z: number, size: number): void {
+    const few = this.big < 0.5 ? 0.5 : 1, n = Math.round(capFor(44, 28, 14) * few), up = Math.round(capFor(12, 8, 4) * few), big = size * this.cloud;
     for (let i = 0; i < n; i++) {
       // (Side by side, each into the next: one bank, two rows deep.)
       const row = i % 2, a = (i / n) * Math.PI * 2, far = big * (row ? 2.6 : 4.1) * (0.9 + 0.2 * rand(i, z, 'far')), size = big * (row ? 1.6 : 1.3) * (0.75 + 0.5 * rand(i, 'size')), look = i % 3;
       this.play(`dust${look}`, () => dustMesh(look), 3.8 + 0.8 * rand(i, 'life'), (t, m) => {
         const k = 1 - (1 - t) ** 2.6, px = x + Math.cos(a) * (1 + far * k), pz = z + Math.sin(a) * (1 + far * k);
         const s = Math.max(0.01, size * Math.min(1, 0.45 + t * 2.4) * (1 + 0.25 * t) * (1 - Math.max(0, (t - 0.5) / 0.5) ** 1.6));
-        place(px, this.ground(px, pz) + s * 0.3 + 0.8 * t, pz, a + t, s * 1.15, s, s * 1.15, m);
+        place(px, this.ground(px, pz) + s * 0.3 + 0.8 * t * this.cloud, pz, a + t, s * 1.15, s, s * 1.15, m);
       });
     }
-    for (let i = 0; i < up; i++) this.puff(x + (rand(i, x, 'ux') - 0.5) * big * 2.4, this.ground(x, z) + big * 0.4, z + (rand(i, z, 'uz') - 0.5) * big * 2.4, big * (1 + 0.6 * rand(i, 'ub')), 3.4 + rand(i, 'ul'), i * 0.05, big * (1 + 1.6 * rand(i, 'uh')));
+    for (let i = 0; i < up; i++) this.puff(x + (rand(i, x, 'ux') - 0.5) * big * 2.4, this.ground(x, z) + big * 0.4, z + (rand(i, z, 'uz') - 0.5) * big * 2.4, size * (1 + 0.6 * rand(i, 'ub')), 3.4 + rand(i, 'ul'), i * 0.05, size * (1 + 1.6 * rand(i, 'uh')));
   }
   private ground(x: number, z: number): number {
     const [lx, lz] = this.turn(x - this.at.x, z - this.at.z, -1);
@@ -260,18 +266,18 @@ export class Falling {
   }
 
   private tell(e: FallEvent): void {
-    const [x, y, z] = this.out([e.x, e.y, e.z]), t = this.fall!.since;
+    const [x, y, z] = this.out([e.x, e.y, e.z]), t = this.fall!.since, size = e.size / this.big;
     if (e.kind === 'joint') {
-      for (let i = 0; i < 9; i++) this.puff(x + (rand(i, y, 'x') - 0.5) * 13, y + (rand(i, y, 'y') - 0.5) * 3, z + (rand(i, y, 'z') - 0.5) * 11, 2.2 + 2.2 * rand(i, y, 'b'), 2.2, i * 0.04, -3);
+      for (let i = 0; i < 9; i++) this.puff(x + (rand(i, y, 'x') - 0.5) * 13 * this.big, y + (rand(i, y, 'y') - 0.5) * 3 * this.big, z + (rand(i, y, 'z') - 0.5) * 11, 2.2 + 2.2 * rand(i, y, 'b'), 2.2, i * 0.04, -3);
       this.sound?.crash(0.6, false);
       return;
     }
     if (e.kind === 'sea') {
-      if (e.size < 0.9) return;
-      this.sound?.crash(Math.min(1, e.size / 2.6), true);
+      if (size < 0.9) return;
+      this.sound?.crash(Math.min(1, size / 2.6), true);
       if (t - this.splashed < 0.05) return;
       this.splashed = t;
-      const wide = Math.min(10, 2 + e.size * 2.3) * (e.whole ? 1 : 0.5), tall = wide * (2.3 + 0.8 * rand(x, z, 'tall'));
+      const wide = Math.min(10, 2 + size * 2.3) * (e.whole ? 1 : 0.5) * this.cloud, tall = wide * (2.3 + 0.8 * rand(x, z, 'tall'));
       for (const [k, h, wait] of [[0.7, 1, 0], [1.15, 0.5, 0.08]] as const)
         this.play('crown', () => crownMesh(11), 2.4, (q, m) => {
           const w = wide * k * (0.45 + 0.75 * easeOut(q)) * Math.min(1, (1 - q) * 3.5);
@@ -284,15 +290,15 @@ export class Falling {
           place(x + Math.cos(a) * out * q, this.at.y + this.world.sea + up * 4 * q * (1 - q), z + Math.sin(a) * out * q, a, s, s, s, m);
         });
       }
-      this.shake = Math.max(this.shake, Math.min(0.5, e.size * 0.15));
+      this.shake = Math.max(this.shake, Math.min(0.5, size * 0.15) * this.cloud);
       return;
     }
-    if (e.size < 0.7) return;
-    this.sound?.crash(Math.min(1, e.size / 2.4), false);
-    this.shake = Math.max(this.shake, Math.min(0.9, e.size * 0.28));
-    if (e.size > 0.9) this.crush(x, z, e.size);
-    this.puff(x, y, z, 1.2 + e.size * 1.5, 2 + e.size * 0.4, 0, 2.2);
-    if (e.size > 1.6 && t - this.dusted > 1.1 && t > 2.5) {
+    if (size < 0.7) return;
+    this.sound?.crash(Math.min(1, size / 2.4), false);
+    this.shake = Math.max(this.shake, Math.min(0.9, size * 0.28) * this.cloud);
+    if (size > 0.9) this.crush(x, z, e.size);
+    this.puff(x, y, z, 1.2 + size * 1.5, 2 + size * 0.4, 0, 2.2);
+    if (size > 1.6 && t - this.dusted > 1.1 && t > 2.5) {
       this.dusted = t;
       this.roll(x, z, 4.2);
     }
@@ -304,14 +310,14 @@ export class Falling {
     if ((this.smoke -= dt) > 0 || old > UP.after - 25) return;
     const k = Math.max(0.25, 1 - old / 60);
     this.smoke = 0.55 / k;
-    const r = 0.5 * (this.stages.find((s) => f.broke < s.y1) ?? this.stages[0]!).r, n = Math.floor(old * 10);
-    const p = this.out([(rand(n, 'sx') - 0.5) * r * 2, Math.max(1, f.broke - 1.5), (rand(n, 'sz') - 0.5) * r * 2]), look = n % 3, big = (2.2 + 1.8 * rand(n, 'sb')) * (0.45 + 0.65 * k) * Math.min(1, r / 2.5);
+    const r = 0.5 * (this.cut.stages.find((s) => f.broke < s.y1 * this.cut.scale) ?? this.cut.stages[0]!).r * this.cut.scale, n = Math.floor(old * 10);
+    const p = this.out([(rand(n, 'sx') - 0.5) * r * 2, Math.max(this.big, f.broke - 1.5 * this.big), (rand(n, 'sz') - 0.5) * r * 2]), look = n % 3, big = (2.2 + 1.8 * rand(n, 'sb')) * (0.45 + 0.65 * k) * Math.max(0.3, Math.min(1, r / 2.5));
     const shade = old < 20 ? n % 2 : 2;
     this.play(`smoke${look}${shade}`, () => smokeMesh(false, look, shade), 5.5, (t, m) => {
       const s = Math.max(0.01, big * (0.35 + 1.1 * easeOut(t)) * (1 - Math.max(0, (t - 0.55) / 0.45) ** 1.4));
-      place(p[0] + t * t * 9, p[1] + t * 15, p[2] - t * 1.6, n + t, s, s, s, m);
+      place(p[0] + t * t * 9 * this.cloud, p[1] + t * 15 * this.cloud, p[2] - t * 1.6, n + t, s, s, s, m);
     });
-    if (old < 25) this.play('ember', emberMesh, 1.6, (t, m) => {
+    if (old < 25 && this.big > 0.5) this.play('ember', emberMesh, 1.6, (t, m) => {
       const s = 0.5 * (1 - t);
       place(p[0] + Math.sin(n + t * 5) * 0.8, p[1] + t * 6, p[2] + Math.cos(n) * t, n + t * 6, s, s, s, m);
     });
