@@ -81,8 +81,9 @@ try {
     p0 = await page.evaluate(() => performance.now());
     await cdp.send('Profiler.start');
   }
+  // --to x,y,z: flown straight at that point of the world instead.
   // --probe 'js of lc': asked nine seconds after the blast. --draws: what goes to the card, each half second.
-  const shot = page.evaluate(async ({ plan, every, launch, from, small, second, probe, draws, staged }) => {
+  const shot = page.evaluate(async ({ plan, every, launch, from, small, second, probe, draws, staged, to }) => {
     let probed = null;
         const { blowAt } = second ? await import('/src/life/lights/lighthouses/fall/falls.ts') : {};
     let hitAt = 0;
@@ -156,8 +157,8 @@ try {
         if (o?.phase === 'flight') {
           const f = o.f;
           way ??= { x: o.from.x, z: o.from.z, h: (f.heading * Math.PI) / 180 };
-          const at = plan[Math.min(i, plan.length - 1)], fx = -Math.sin(way.h), fz = -Math.cos(way.h);
-          const tx = way.x + fx * at[0] - fz * at[1], tz = way.z + fz * at[0] + fx * at[1], dx = tx - f.x, dz = tz - f.z, d = Math.hypot(dx, dz);
+          const at = to ? [0, 0, to[1], 0] : plan[Math.min(i, plan.length - 1)], fx = -Math.sin(way.h), fz = -Math.cos(way.h);
+          const tx = to ? to[0] : way.x + fx * at[0] - fz * at[1], tz = to ? to[2] : way.z + fz * at[0] + fx * at[1], dx = tx - f.x, dz = tz - f.z, d = Math.hypot(dx, dz);
           if (d < 9 && i < plan.length - 1) i++;
           const off = ((((Math.atan2(-dx, -dz) * 180) / Math.PI - f.heading) % 360) + 540) % 360 - 180, up = (Math.atan2(at[2] - f.y, Math.max(4, d)) * 180) / Math.PI - f.pitch;
           lc.jobs.frame.testInput({ moveX: Math.max(-1, Math.min(1, -off / 14)), moveY: Math.max(-1, Math.min(1, up / 10)), boost: !!at[3] });
@@ -190,7 +191,7 @@ try {
       out.push(window.btoa(s));
     }
     return { out, gaps, log, sum, probed, bins: [...bins.values()] };
-  }, { probe: flags.probe ? String(flags.probe) : '', draws: !!flags.draws, staged: !!flags.staged, plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
+  }, { probe: flags.probe ? String(flags.probe) : '', draws: !!flags.draws, staged: !!flags.staged, to: flags.to ? String(flags.to).split(',').map(Number) : null, plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
   // The page in flight, words and all.
   await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'flight' && window.__lc.sea.debug().flown.t > 1.3, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'page.png') })).catch((e) => console.log('no flight', String(e).slice(0, 200)));
   // What is on the page over the picture, as it counts what the blast did.

@@ -94,7 +94,13 @@ function begin(st: State, b: Burst, own: Monuments): void {
     for (const c of id === undefined ? [h.cell] : shape.structures.get(id)!.cells) if (c === h.cell || (keyX(c) === keyX(h.cell) && keyZ(c) === keyZ(h.cell) && keyY(c) > keyY(h.cell))) gone.add(c);
   }
   if (!gone.size) return;
-  const hers = (id: StructureId): boolean => shape.structures.get(id)!.cells.some((c) => spared(c) || !own.worlds(shape.world.blocks.get(c)!.seq));
+  const asked = new Map<StructureId, boolean>();
+  const hers = (id: StructureId): boolean => {
+    let h = asked.get(id);
+    if (h === undefined) asked.set(id, (h = isHers(id)));
+    return h;
+  };
+  const isHers = (id: StructureId): boolean => shape.structures.get(id)!.cells.some((c) => spared(c) || !own.worlds(shape.world.blocks.get(c)!.seq));
   const loose = looseAfter(shape, slotBox(slot), gone, b, b.dir, hers);
   if (!loose.length) return;
   const cells = loose.flatMap((l) => l.cells), top = Math.max(...cells.map((c) => keyY(c) + 1)) * CELL_H;

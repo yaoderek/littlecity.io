@@ -16,6 +16,7 @@ import { empireOf } from '@/life/lights/empire';
 import { place } from '@/life/motion/pose';
 import { PALETTE } from '@/style/palette';
 import { slotBox, slotOf } from '@/world/big/chart';
+import { isDown } from '@/world/stands';
 import { islesBridges, islesFalls, SPANS, type Fall, type RopeBridge } from './floating-isles';
 import { isleMoved } from './isles-moved';
 
@@ -139,7 +140,7 @@ function lay(): { drops: Drop[]; spans: Span[] } | null {
   return { drops, spans };
 }
 
-const stands = (w: World | null, cells: number[]): boolean => !!w && cells.every((c) => w.blocks.has(c));
+const stands = (w: World | null, cells: number[]): boolean => !!w && cells.every((c) => w.blocks.has(c) && !isDown(w, c));
 
 export default defineSystem<State>({
   id: 'lights.floating-isles',

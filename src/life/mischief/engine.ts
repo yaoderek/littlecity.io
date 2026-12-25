@@ -27,7 +27,7 @@ import { BLAST, FIRE } from '@/style/damage';
 import { styleVersion } from '@/core/style';
 import { fallSeconds } from '@/gen/damage/fall';
 import { SHAFT_KINDS } from '@/world/rubble';
-import { fellTo, footingCounts, undermined, WHOLE_KINDS } from '@/world/stands';
+import { fellTo, undermined, WHOLE_KINDS } from '@/world/stands';
 import { isLifted, LIFTED, MEND_STEPS, packRuin, ruinCause, ruinMending, ruinSettling, ruinStage, unpackRuin, type DamageCause, type DamageStage } from '@/world/damage';
 
 /** Fixed simulation step, seconds. */
@@ -248,19 +248,17 @@ export function createMischiefEngine(seed: number): MischiefEngine {
   const fallen = new Set<StructureId>();
   /** Downs whose loads are still to be asked about, MANY a step of the page. */
   const later: { cells: CellKey[]; fly: boolean; out: (c: CellKey) => readonly [number, number] }[] = [];
-  const MANY = 250;
+  const MANY = 80;
   /**
    * (Fighting 39) What stood on the blocks that just went, or hung from them, comes down with them: another building, a
    * flag, a tree, a cannon. `out`: the way the blast blew (it goes over that way); `fly`: its pieces are seen to fall.
    */
   const undermine = (fly: boolean, out: (c: CellKey) => readonly [number, number]): void => {
     if (downs.length === 0 || !world || !shape) return;
-    // (A wonder's whole wall gone at once: the rest in the frames to come, the same in the end whatever the order.)
-    if (downs.length > MANY && footingCounts()) later.push({ cells: downs.splice(MANY), fly, out });
     const from = downs;
     downs = [];
     const w = world;
-    undermined(w, shape.terrain, from, (c) => ruinStage(ruinOf(c)) === 3, (c, by) => {
+    const rest = undermined(w, shape.terrain, from, (c) => ruinStage(ruinOf(c)) === 3, (c, by) => {
       // (Fighting 38) Falls, or lies, as part of a great mass (lights/wonders/falling).
       if (claimed.has(c) || isLifted(ruinOf(c))) return;
       const same = shape!.structureAt.get(c) === shape!.structureAt.get(by);
@@ -288,8 +286,10 @@ export function createMischiefEngine(seed: number): MischiefEngine {
         f.done = true;
         f.intensity = 0;
       }
-    });
+    }, MANY);
     downs = [];
+    // (A wonder's whole wall gone at once: the rest in the frames to come, the same in the end whatever the order.)
+    if (rest.length) later.push({ cells: rest, fly, out });
   };
 
   /** Buildings with new pieces in the air, until `timeFalls` has said for how long. */

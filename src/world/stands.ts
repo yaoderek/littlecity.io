@@ -82,9 +82,10 @@ export function fellTo(w: World, t: Terrain, cell: CellKey, down: Down = downIn(
 /**
  * What comes down after `from` went down: every block that stood on it, or hung from it, and what stood on those, in
  * the order they go. `down` must already say yes to `from`; `fell` marks each as it goes (`down` then says yes to it).
+ * No more than `most` of them are gone round: the rest are given back, to be asked about next time.
  */
-export function undermined(w: World, t: Terrain, from: Iterable<CellKey>, down: Down, fell: (c: CellKey, by: CellKey) => void): void {
-  if (!footingCounts()) return;
+export function undermined(w: World, t: Terrain, from: Iterable<CellKey>, down: Down, fell: (c: CellKey, by: CellKey) => void, most = Infinity): CellKey[] {
+  if (!footingCounts()) return [];
   const queue = [...from];
   const asked = new Set<CellKey>(queue);
   const ask = (c: CellKey, by: CellKey): void => {
@@ -95,6 +96,7 @@ export function undermined(w: World, t: Terrain, from: Iterable<CellKey>, down: 
     if (down(c)) queue.push(c);
   };
   for (let i = 0; i < queue.length; i++) {
+    if (i >= most) return queue.slice(i);
     const c = queue[i]!;
     // Over it, across any gap a pillar stood in, up to the next thing that stands by itself.
     for (let up = above(c); up !== NO_CELL; up = above(up)) {
@@ -117,6 +119,7 @@ export function undermined(w: World, t: Terrain, from: Iterable<CellKey>, down: 
       if (n !== NO_CELL) ask(n, c);
     }
   }
+  return [];
 }
 
 /** For a debug handle and the film's count: every block that has nothing under it and still stands. */
