@@ -270,8 +270,9 @@ export default defineSystem<State>({
         const b = st.bolts[k.n % st.bolts.length]!;
         const seen = boltPose(appView(), here.x, top, here.z, st.m);
         b.core.setMatrix(seen && on > 0.2 ? st.m : HIDDEN);
-        b.glow.setMatrix(seen ? st.m : HIDDEN);
-        b.glow.setParams(BOLT.light * on * (k.key === GREAT ? 0.3 : 1), 0, 0, 0);
+        // (The whole sky is a great one's light.)
+        b.glow.setMatrix(seen && k.key !== GREAT ? st.m : HIDDEN);
+        b.glow.setParams(BOLT.light * on, 0, 0, 0);
       }
     }
     if (tell) {
