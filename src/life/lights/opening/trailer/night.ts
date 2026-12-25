@@ -99,7 +99,7 @@ export class Night {
       if (up > 0) ARMS.forEach(([x, z, h, k, turn], i) => ink.things([[props.arms[k]!, pose(x, up < 1 ? -h * (1 - up) - (t < 7 ? 3 : 0) : -h * 0.03, z, turn + 0.05 * wander(t * 0.5, i), 0.03 * wander(t * 0.4, i + 9), 0.02 * wander(t * 0.45, i + 5), h)]], { inkAdd: 100 * i }));
     };
     if (on > 0 && near > 0.02) ink.shadows([0, 30, -45], 150, () => (arms(), drawBoat(ink, props, b, t)));
-    ink.things(this.tower, { glow: PALE, glowK: 0.9, ink: 0.6 });
+    ink.things(this.tower, { glow: PALE, glowK: 0.9, ink: 0 });
     arms();
     drawBoat(ink, props, b, t, { glowK: caught });
     ink.sea({ uSeaC: [hue('#02040a'), hue('#050a16'), mix3(hue('#0b1626'), hue('#34777c'), near), hue('#cfe0e0')], uSeaK: [on, 0, 0.5, 0.2], uGlint: PALE, ...seaTold(SEAS), uHull: [0, 0, b.yaw, 0] });
@@ -107,7 +107,7 @@ export class Night {
     const d: V3 = [TOP[0] - eye.eye[0], TOP[1] - eye.eye[1], TOP[2] - eye.eye[2]], az = Math.atan2(d[0], -d[2]), rise = d[1] / Math.hypot(...d);
     ink.sky({
       uSky: [mix3(hue('#0a1220'), hue('#4c9090'), face), mix3(hue('#070d1a'), hue('#256873'), face), mix3(hue('#050914'), hue('#123f52'), face), mix3(hue('#04070f'), hue('#0a2236'), face), hue('#03050b')], uSkyAt: [0.07, 0.22, 0.5, 1], uDisc: [1, 1, 1, 0], uBank: [0, 0, 1, 0], uBankLit: [0, 0, 0], uBankShade: [0, 0, 0],
-      uStreak: [0, 0, 0, 0], uStreakC: [0, 0, 0], uStars: [...mix3(hue('#8fa3b8'), hue('#3f8088'), face), 0.16], uStorm: [0, 0, 0, 0], uFarSea: hue('#060b16'), uGlow: [az, rise, lerp(0.26, 0.8, face), (0.22 + 0.5 * face) * on], uGlowC: mix3(hue('#5b8f8a'), hue('#ffdf94'), 0.2 + 0.8 * face), uGlowO: mix3(hue('#1b4a58'), hue('#2f8a8c'), face),
+      uStreak: [0, 0, 0, 0], uStreakC: [0, 0, 0], uStars: [...mix3(hue('#8fa3b8'), hue('#3f8088'), face), 0.16], uStorm: [0, 0, 0, 0], uFarSea: hue('#060b16'), uGlow: [az, rise, lerp(0.26, 0.8, face), (0.22 + 0.5 * face) * on], uGlowC: mix3(hue('#5b8f8a'), hue('#ffd67a'), 0.2 + 0.8 * face), uGlowO: mix3(hue('#1b4a58'), hue('#2f8a8c'), face),
     });
     // The beams themselves, over it all; and the lamp.
     const s = this.strokes.clear();

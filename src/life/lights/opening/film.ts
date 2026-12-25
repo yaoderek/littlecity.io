@@ -1,42 +1,31 @@
-// The opening (Home 04, 04b, 13, 14, 15): fourteen seconds, once, for a new Empire. Owner: Home.
+// The opening (Home 04 to 16; Slice 07): once, for a new Empire. Owner: Slice.
 //
-//   0 to 7 s    the game's own world at night, seen from right behind her through the perspective eye (Home 15,
-//               ./chase.ts: the eye rides the same sea astern of her, on her own wake): the real sea off her island
-//               rising and falling in long swells that roll in to the shore (the sea itself: src/render/shaders/storm.ts),
-//               her boat tossed on them (./voyage.ts: she floats on that water), her lantern lit, the game's rain
-//               slanting over it, the real shore ahead. "Welcome to Empire mode" on a small paper note in the lower
-//               third, gone by 3 s. Three forked bolts of lightning strike ahead of her (Home 13), each a few frames.
-//   4.5 to 7 s  a great wave, risen astern, takes her: her stern lifts, she runs down its face and is carried in on it
-//   7 s         it reaches the water's edge with her and breaks round her; its white water runs up the strand, throwing
-//               her things up it; she grounds, slews and heels as it drains, her mast goes over the side
-//   9 to 11 s   the two step out of her onto the sand and hurry up it; the next wash floats her a moment and pushes her
-//               up to where the wreck lies, and from 10.8 s the hull she was is the wreck (./storm.system.ts draws all
-//               of it, from the clock of ./beats.ts)
-//   7.4 to 14 s no cut: the view comes up and round to her on the strand, then out to the town's usual picture (the
-//               eye given back for the builder's camera at 13.6 s, the two pictures alike) while the rain thins and dawn rises,
-//               one kneels and the fire catches (src/life/lights/landfall.system.ts, `landfallFilm`)
-//   14 s        the hand-over: the interface rises. The same whether the film ran, was hurried (any tap
-//               or key after the first second) or was never played (`&opening=0`, `ready=landfall`).
+// A drawn film (./trailer/: its clock is ./trailer/beats.ts): a great lamp's beam goes round over black water and one small boat, finds
+// what stands in the water about her, and goes out; the storm; one wave. The paper goes white, and is washed away from the game's own
+// beach: the wreck, the two, the morning, the title. The eye comes down to the town's own view and the game begins, no cut.
 //
-// (Slice 04b, Derek: "if you do click it, it should just transition smoothly instead of abruptly") A tap no
-// longer cuts: the rest of the film plays, the same frames faster, over HURRY seconds, its clock easing from
-// the film's own speed into the hand-over, so the storm blends into the morning and nothing jumps.
+// The film is on a canvas of its own, and while it covers the page the game's picture is not drawn (render/sea-storm.ts setCovered).
+// The beach under it is made ready first, under the night's veil, as it always was; then it waits (./storm.system.ts, Home's: the wreck,
+// the two and the hand-over are as they were).
 //
-// Nothing of the storm is a picture laid over the page: this file only keeps the clock, the words, the skip
-// and the hand-over. Loaded only by src/app/lights.ts for a new Empire (its own chunk).
-// `&openingAt=<seconds>` holds the film at one moment (for pictures; `__lcOpening.seek(t)` then moves it, and
-// `window.__lcOpeningLook = { back, aside, up, ahead, lookUp, fov, sky, rain }` looks at it another way: ./storm.system.ts).
-// `window.__lcOpening` says where it is.
+// A tap or a key after the first second brings the paper over it at once and goes on from the morning; in the morning it takes the
+// rest to the hand-over in HURRY seconds. Reduced motion: the still night, no storm, the morning (./trailer/beats.ts calmly).
+//
+// Loaded only by src/app/lights.ts for a new Empire (its own chunk). `&openingAt=<seconds>` holds the film at one moment (for pictures;
+// `__lcOpening.seek(t)` then moves it). `window.__lcOpening` says where it is.
 
-import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
+import { setCovered } from '@/render/sea-storm';
 import { setAtHelm } from '../at-helm/at-helm';
 import { landfallFilm, landfallOn } from '../landfall.system';
-import { ASHORE, DAWN_AT, ease, OPENING, WORDS } from './beats';
-import lines from './opening.lines';
+import { ASHORE, DAWN_AT, OPENING } from './beats';
 import { stormFilm } from './storm.system';
+import { calmly, FILM, shore } from './trailer/beats';
+import { Morning } from './trailer/morning';
+import { Trailer } from './trailer/trailer';
 
-export { DAWN_AT, FLASHES, FLASH_SECONDS, OPENING } from './beats';
+export { DAWN_AT, OPENING } from './beats';
+export { FILM } from './trailer/beats';
 
 export interface OpeningHandle {
   /** Seconds into the film. */
@@ -51,7 +40,11 @@ export interface OpeningHandle {
   boat(): unknown;
   /** What the film has on the page now (nothing after the hand-over). */
   left(): number;
-  /** (Home 16) 1 once the film is drawn the cheap way on a slow device (storm.system.ts SLOW). */
+  /** Held: the moment asked for can be drawn. */
+  up(): boolean;
+  /** How large the film's pictures are drawn against the page (Trailer.pace), for tests. */
+  readonly scale: number;
+  /** (Home 16) 1 once the beach is drawn the cheap way on a slow device (storm.system.ts SLOW). */
   readonly lod: number;
   /** (Home 13) Held (`&openingAt=`): moves the held moment, for a sequence of pictures. */
   seek?(t: number): void;
@@ -62,6 +55,8 @@ const GUARDED = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseu
 const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
 /** (Slice 04b) Seconds a tap takes the rest of the film to the hand-over in. Less than this left: it plays on as it is. */
 export const HURRY = 1.5;
+/** Seconds a tap in the night or the storm takes to bring the paper over it. */
+export const PAPER = 0.4;
 /** (Home 15) Seconds, at most, the film's clock waits for the view's eye to be made ready before it starts. */
 const WAIT = 6;
 /**
@@ -77,13 +72,13 @@ const SETTLE = { frames: 6, gap: 50 } as const;
  * end), never back. At or past HURRY it is the film's end.
  */
 export function hurried(from: number, s: number): number {
-  const left = OPENING.length - from;
-  if (left <= 0) return OPENING.length;
+  const left = FILM.length - from;
+  if (left <= 0) return FILM.length;
   const u = Math.min(1, Math.max(0, s / HURRY));
   // Hermite from (0, from) with the film's speed (HURRY/left, in u) to (1, end) at rest.
   const k = Math.min(3, HURRY / left);
   const g = (u * u * u - 2 * u * u + u) * k + (3 * u * u - 2 * u * u * u);
-  return u >= 1 ? OPENING.length : from + left * g;
+  return u >= 1 ? FILM.length : from + left * g;
 }
 
 /** Starts the opening (or goes straight to its hand-over). */
@@ -91,6 +86,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   const params = new URLSearchParams(window.location.search);
   const stage = o.view.stage;
   const made: HTMLElement[] = [];
+  let film: Trailer | null = null, morning: Morning | null = null;
   const handle: OpeningHandle = {
     t: 0,
     over: false,
@@ -98,6 +94,10 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     who: () => landfallOn(stage)?.settlers ?? null,
     boat: () => stormFilm(stage)?.boat ?? null,
     left: () => made.filter((el) => el.isConnected).length,
+    up: () => !!film?.ready() && !!stormFilm(stage)?.eye,
+    get scale() {
+      return film?.ink.scale ?? 0;
+    },
     get lod() {
       return stormFilm(stage)?.lod ?? 0;
     },
@@ -113,14 +113,20 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   let stopped = false;
   /** (Slice 04b) The tap that hurries the film: when (performance.now) and where the film's clock was. */
   let hurry: { at: number; from: number } | null = null;
+  /** ... and the tap before the morning, that brings the paper over the storm: when, and where the clock was. */
+  let paper: { at: number; from: number } | null = null;
   const handOver = (rise: boolean): void => {
     if (handle.over) return;
     handle.over = true;
-    handle.t = OPENING.length;
+    handle.t = FILM.length;
+    setCovered(false);
+    film?.release();
+    morning?.release();
+    film = morning = null;
     stormFilm(stage)?.end();
-    const film = landfallFilm(stage);
-    film?.sky(DAWN_AT);
-    film?.done();
+    const beach = landfallFilm(stage);
+    beach?.sky(DAWN_AT);
+    beach?.done();
     o.view.setCamera(home);
     for (const el of made) el.remove();
     made.length = 0;
@@ -138,7 +144,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     if (handle.over) return;
     e.stopImmediatePropagation();
     if (e.type !== 'pointerdown' && e.type !== 'keydown') return;
-    if (handle.t < OPENING.noSkip || held !== null) return;
+    if (handle.t < FILM.noSkip || held !== null) return;
     if (e.type === 'pointerdown') {
       // The tap that skipped is not also a tap on the town: its release and its click are swallowed too.
       e.preventDefault();
@@ -150,11 +156,13 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       for (const k of TAIL) window.addEventListener(k, tail, true);
     }
     // (Less than the hurry's own length left: the film plays on as it is.)
-    if (!hurry && OPENING.length - handle.t > HURRY) hurry = { at: performance.now(), from: handle.t };
+    if (handle.t < FILM.white) paper ??= { at: performance.now(), from: handle.t };
+    else if (!hurry && FILM.length - handle.t > HURRY) hurry = { at: performance.now(), from: handle.t };
   };
   // The page left mid-film: nothing keeps running.
   const leave = (): void => {
     stopped = true;
+    setCovered(false);
   };
 
   // (Home 05e) The night is already over the page: laid with the page itself (src/app/lights.ts, startLightsJobs),
@@ -181,15 +189,18 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   const veil = early ?? document.createElement('div');
   veil.dataset.ui = 'opening-veil';
   veil.style.cssText = 'position:fixed;inset:0;z-index:2147482990;pointer-events:none;background:#2a1a3e;opacity:1;';
-  // The words: small, on the guide's paper, in the lower third.
-  const note = document.createElement('div');
-  note.dataset.ui = 'opening';
-  note.className = 'lc-card';
-  note.setAttribute('role', 'status');
-  note.textContent = lines.line('opening.welcome') || t('Welcome to Empire mode');
-  note.style.cssText = `position:fixed;left:50%;top:79%;z-index:2147483000;pointer-events:none;opacity:0;padding:7px 14px;font:14px/1.35 ${getComputedStyle(o.parent).fontFamily || 'sans-serif'};white-space:nowrap;background:var(--lc-card,#f7f0df);color:var(--lc-ink,#3a2a22);transform:translate(-50%,0) rotate(-1.2deg);`;
-  document.body.append(veil, note);
-  made.push(veil, note);
+  document.body.append(veil);
+  made.push(veil);
+  // (A device that cannot draw it goes from the veil straight to the morning.)
+  try {
+    film = new Trailer(document.body, params.has('seed') ? Number(params.get('seed')) : 7);
+    made.push(film.ink.canvas);
+  } catch (error) {
+    console.warn('the opening film cannot be drawn here', error);
+  }
+  morning = new Morning(document.body);
+  made.push(morning.canvas);
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   let t0 = performance.now();
   const born = t0;
@@ -198,43 +209,61 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   const frame = (): void => {
     if (stopped || handle.over) return;
     const at = performance.now();
-    // (Home 15) The clock waits, under the night's veil, for the landing and for the view's eye to be ready to draw
-    // (never long: WAIT at most), so the film's first second is seen.
-    if (stormFilm(stage)?.ready === false && at - born < WAIT * 1000) t0 = at;
-    else if (settled < SETTLE.frames && begun && held === null && at - born < WAIT * 1000) {
+    // The clock waits, under the night's veil, for the film to be ready to draw, and for the beach under it to have been drawn through the
+    // eye at an even pace (Home 15, 16): never longer than WAIT.
+    const beach = landfallFilm(stage), storm = stormFilm(stage), late = at - born >= WAIT * 1000;
+    if ((storm?.ready === false && !late) || (film && !film.ready() && at - born < 2 * WAIT * 1000)) t0 = at;
+    else if (settled < SETTLE.frames && begun && held === null && !late) {
       settled = at - lastAt < SETTLE.gap ? settled + 1 : 0;
       t0 = at;
     }
-    lastAt = at;
-    const t = held !== null ? held : hurry ? hurried(hurry.from, (at - hurry.at) / 1000) : (at - t0) / 1000;
+    let t: number, white = 0;
+    const s = (at - t0) / 1000;
+    if (held !== null) t = held;
+    else if (hurry) t = hurried(hurry.from, (at - hurry.at) / 1000);
+    else if (paper) {
+      const k = (at - paper.at) / 1000;
+      white = Math.min(1, k / PAPER);
+      t = k < PAPER ? paper.from + k : FILM.white + (k - PAPER);
+    } else if (!film) t = FILM.white + s;
+    else if (calm) ({ t, white } = calmly(s));
+    else t = s;
     handle.t = t;
-    const film = landfallFilm(stage), storm = stormFilm(stage);
-    if (film?.beach) {
+    if (beach?.beach) {
       if (!isHeld) {
         isHeld = true;
-        film.hold();
+        beach.hold();
       }
       if (!begun && storm) {
         begun = true;
         storm.begin(o.view, home);
       }
-      storm?.at(t, hurry !== null);
-      if (!ashore && t >= OPENING.strike + ASHORE) {
+      storm?.at(shore(t), true);
+      if (!ashore && t >= FILM.white && shore(t) >= OPENING.strike + ASHORE) {
         ashore = true;
-        film.ashore();
+        beach.ashore();
       }
     }
-    if (t >= OPENING.length) {
+    if (t >= FILM.length) {
       handOver(true);
       return;
     }
-    // The veil lifts once her boat is on the water; the note comes and goes.
-    const lift = (storm?.afloat && (settled >= SETTLE.frames || held !== null || at - born >= WAIT * 1000)) || t > OPENING.strike ? 1 : 0;
-    veil.style.opacity = String(Math.max(0, Number(veil.style.opacity) - (lift ? 0.045 : 0)));
-    if (held !== null && lift) veil.style.opacity = '0';
-    const shown = ease((t - WORDS.in) / WORDS.fade) * (1 - ease((t - (WORDS.out - WORDS.fade)) / WORDS.fade));
-    note.style.opacity = shown.toFixed(3);
-    note.style.transform = `translate(-50%,${((1 - shown) * 8).toFixed(1)}px) rotate(-1.2deg)`;
+    // The veil lifts once there is a picture under it.
+    const lift = (!film || film.ready()) && (settled >= SETTLE.frames || held !== null || late) ? 1 : 0;
+    veil.style.opacity = String(Math.max(0, held !== null && lift ? 0 : Number(veil.style.opacity) - (lift ? 0.045 : 0)));
+    // The film, while it covers the page (the game's own picture is not drawn under it until just before the paper opens).
+    const drawn = !!film?.ready() && t < FILM.wash[1];
+    setCovered(!!lift && drawn && t < FILM.wash[0] - 0.35);
+    if (film && drawn) {
+      if (t < FILM.white) film.draw(t, white);
+      else film.paper(Math.max(0, (t - FILM.wash[0]) / (FILM.wash[1] - FILM.wash[0])));
+      if (held === null && t < FILM.white) film.pace(at - lastAt);
+    } else if (film && t >= FILM.wash[1] && held === null) {
+      film.release();
+      film = null;
+    } else if (film && t >= FILM.wash[1]) film.paper(1);
+    morning?.draw(t < FILM.white ? 0 : t, storm?.eye ?? null, '#46284a');
+    lastAt = at;
     if (t > 1) handle.worst = Math.max(handle.worst, performance.now() - at);
     requestAnimationFrame(frame);
   };

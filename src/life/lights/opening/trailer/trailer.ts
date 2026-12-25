@@ -3,13 +3,16 @@
 // Three acts on one clock (./beats.ts): the night (./night.ts), the storm (./storm.ts), drawn by the ink stage (../../films/ink) on a
 // canvas of its own over the page; and the morning, which is the game's own beach, uncovered as the paper is washed away.
 
-import type { V3 } from '../../films/ink/maths';
+import { hue, type V3 } from '../../films/ink/maths';
 import type { Packed } from '../../films/ink/pack';
 import { InkStage, type Thing } from '../../films/ink/stage';
+import { STORM } from './looks';
 import { NIGHT, Night } from './night';
 import { arm, boatOf, pair, seats, type Boat } from './props';
 import type { SetOut } from './sets.worker';
 import { Storm } from './storm';
+
+const WHITE = hue('#fffdf6');
 
 export interface Props {
   boat: { hull: Thing; mast: Thing; sail: Thing; lamp: Thing; at: Boat };
@@ -46,8 +49,32 @@ export class Trailer {
     return this.ink.ready() && this.night.has;
   }
 
-  draw(t: number): void {
-    this.ink.end(t < NIGHT.end ? this.night.draw(t) : this.storm.draw(t));
+  /** `white` 0 to 1: the paper coming over it (a tap: the rest is left for the morning). */
+  draw(t: number, white = 0): void {
+    const page = t < NIGHT.end ? this.night.draw(t) : this.storm.draw(t);
+    if (white > 0) page.fade = { k: white, colour: WHITE };
+    this.ink.end(page);
+  }
+  /**
+   * Told how long the last frame took (ms), it finds its own size: a machine that cannot keep up draws the pictures smaller, a step at a
+   * time (never back up in one film: a picture that changes its mind is seen).
+   */
+  pace(ms: number): void {
+    if (ms > 250) return;
+    this.took += (ms - this.took) * 0.08;
+    if (++this.frames < 40 || this.took < 21) return;
+    const least = this.took > 30 ? 0.5 : 0.75;
+    if (this.ink.scale <= least) return;
+    this.ink.scale = Math.max(least, this.ink.scale * (this.took > 40 ? 0.65 : 0.82));
+    this.frames = 0;
+  }
+  private took = 12;
+  private frames = 0;
+
+  /** The bare paper; `gone` 0 whole to 1 washed away, what is under it showing through. */
+  paper(gone: number): void {
+    this.ink.begin({ eye: [0, 0, 0], at: [0, 0, -1], fov: 40 }, { ...STORM.look, sun: STORM.sun }, 0);
+    this.ink.end({ fade: { k: 1, colour: WHITE }, wash: { k: gone, size: 0.55 }, paper: 0.05 });
   }
 
   release(): void {

@@ -39,12 +39,12 @@ export class Strokes {
    * where it turned. `age` 0 to 1: how much of it has gone. `swell`: more on every width (its edge's colour drawn under it).
    */
   bolt(a: V3, b: V3, wide: number, c: V3, seed: number, age = 0, forks = 2, swell = 0): void {
-    const n = 5 + Math.floor(hash(seed, 77) * 4), d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len = Math.hypot(...d), s = unit(cross(d, [0, 0, 1])), at: number[] = [0];
+    const n = 7 + Math.floor(hash(seed, 77) * 4), d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len = Math.hypot(...d), s = unit(cross(d, [0, 0, 1])), at: number[] = [0];
     for (let i = 1; i <= n; i++) at.push(at[i - 1]! + 0.35 + hash(seed, i));
     let p = a, side = 0;
     for (let i = 1; i <= n; i++) {
       const k = at[i]! / at[n]!, k0 = at[i - 1]! / at[n]!;
-      side = i === n ? 0 : side * 0.35 + (hash(seed + 5, i) - 0.5 + (i % 2 ? 0.28 : -0.28)) * len * 0.2;
+      side = i === n ? 0 : side * 0.35 + (hash(seed + 5, i) - 0.5 + (i % 2 ? 0.28 : -0.28)) * len * 0.13;
       const q: V3 = [a[0] + d[0] * k + s[0] * side, a[1] + d[1] * k + s[1] * side, a[2] + d[2] * k];
       const w = (j: number, u: number): number => (wide * (1 - 0.86 * u) * (0.35 + 0.95 * hash(seed + 9, j)) + swell * (1 - 0.7 * u)) * (1 - age);
       const over = 0.35 * wide / Math.max(1, Math.hypot(q[0] - p[0], q[1] - p[1])), m: V3 = [q[0] + (q[0] - p[0]) * over, q[1] + (q[1] - p[1]) * over, q[2]];

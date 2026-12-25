@@ -88,19 +88,22 @@ uniform vec4 uBeam;        // a great lamp's beam going round: x, z of the lamp,
 uniform vec4 uBeamC;       // its colour, how strong
 uniform float uBeamUp;     // how high the lamp stands
 /** How much of the beam falls here: its hard edge, and what stands in its way. */
-float beamAt(vec3 p, vec3 n){
+float beamOn(vec3 p){
   if (uBeamC.w <= 0.0) return 0.0;
   vec2 r = p.xz - uBeam.xy; float w = abs(mod(atan(r.x, r.y) - uBeam.z + 3.14159265, 6.2831853) - 3.14159265);
-  return cut(uBeam.w - w + (no3(vec3(p.xz * 0.004, 0.3)).r - 0.5) * uBeam.w * 0.25, 0.0015) * uBeamC.w * shadowAt(p, n);
+  return cut(uBeam.w - w + (no3(vec3(p.xz * 0.004, 0.3)).r - 0.5) * uBeam.w * 0.25, 0.0015) * uBeamC.w;
 }
+float beamAt(vec3 p, vec3 n){ float k = beamOn(p); return k > 0.0 ? k * shadowAt(p, n) : 0.0; }
 vec3 lantern(vec3 c, vec3 a, vec3 p, vec3 n);
 vec3 ember(vec3 c, vec3 a, vec3 p, vec3 n){
-  float in_ = beamAt(p, n);
-  if (in_ > 0.0) {
+  float raw = beamOn(p);
+  if (raw > 0.0) {
+    float in_ = raw * shadowAt(p, n);
     vec3 l = normalize(vec3(uBeam.x, uBeamUp, uBeam.y) - p), v = normalize(uEye - p);
     float nd = dot(n, l) + (no3(p * 0.05).r - 0.5) * 0.2, e = 1.0 - abs(dot(n, v));
     c = mix(c, a * uBeamC.rgb, in_ * cut(nd - 0.3, 0.006));
-    c = mix(c, uBeamC.rgb, in_ * cut(e - 0.7, 0.01) * cut(dot(n, l) + 0.62, 0.01));
+    // (Its edge, where the light comes round it to the eye.)
+    c = mix(c, uBeamC.rgb, raw * cut(e - 0.76 + (no3(p * 0.12).g - 0.5) * 0.12, 0.01) * cut(dot(n, l) + 0.3, 0.01));
   }
   return lantern(c, a, p, n);
 }
@@ -461,13 +464,21 @@ void main(){
   // What goes by under it: a shape, longer than ships.
   if (uBeast.w > 0.0) {
     vec2 r = p - uBeast.xy; float s = sin(uBeast.z), co = cos(uBeast.z); r = vec2(r.x * co - r.y * s, r.x * s + r.y * co);
-    float u = r.y / uBeast.w + 0.5, x = r.x - sin(u * 9.0 - uT * 2.2) * uBeast.w * 0.035 * (0.3 + u);
-    float half_ = uBeast.w * 0.085 * pow(max(0.0, sin(clamp(u, 0.0, 1.0) * 3.1416)), 0.6) * (0.55 + 0.6 * smoothstep(0.35, 0.8, u));
-    float fin = uBeast.w * 0.12 * exp(-pow((u - 0.62) * 16.0 + abs(x) / uBeast.w * 34.0, 2.0) * 0.4) * step(0.0, u) * step(u, 1.0);
-    float in_ = max(half_, fin) - abs(x) + warp.x * 1.5;
-    c = mix(c, uBeastC, cut(in_, 0.05) * 0.92);
+    // (Its long hood before, its head, and its arms trailing after it, each on its own wave.)
+    float u = r.y / uBeast.w + 0.5, x = r.x / uBeast.w + warp.x * 0.012, in_ = -1.0;
+    x -= sin(u * 5.0 - uT * 1.6) * 0.012;
+    if (u > 0.56 && u < 1.0) { float q = (u - 0.56) / 0.44; in_ = 0.105 * pow(1.0 - q, 0.55) * (0.62 + 0.75 * sin(min(q * 3.4, 1.9))) - abs(x); }
+    for (int k = 0; k < 7; k++) {
+      float fk = float(k) - 3.0, back = 0.6 - u;
+      if (back < 0.0 || u < 0.03 + 0.05 * abs(fk)) continue;
+      float mid = fk * (0.017 + back * 0.075) + sin(u * 13.0 + uT * 2.4 + fk * 1.7) * back * 0.05;
+      in_ = max(in_, 0.02 * pow(clamp((u - 0.03) / 0.57, 0.0, 1.0), 0.6) + 0.002 - abs(x - mid));
+    }
+    c = mix(c, uBeastC, cut(in_, 0.0006) * 0.94);
+    // (One of its eyes, a long way down.)
+    c = mix(c, vec3(0.62, 0.26, 0.07), (1.0 - cut(length(vec2(x - 0.066, (u - 0.635) * 0.8)) - 0.011, 0.0005)) * 0.8);
   }
-  c = lantern(c, uSeaC[2] * 0.9 + 0.12, vP, n);
+  c = lantern(c, vec3(0.6, 0.4, 0.24), vP, n);
   // White water: a claw of it over every crest that breaks, its lower edge hooked and fingered.
   if (uSeaK.y > 0.0) {
     float per = 6.2831853, past = th - per * floor(th / per + 0.5);           // radians past the crest, ahead of it +
@@ -559,7 +570,7 @@ void main(){
   float hair = 1.0 - cut(abs(f - 0.12 - 0.72 * r2) - 0.045 * smoothstep(0.34, 0.62, flow), 0.006);
   c = mix(c, r2 > 0.5 ? uWallC[3] : uWallC[0], hair * cut(flow - 0.36, 0.02));
   // The foot of it in the dark; the light coming through where it is thin.
-  c = mix(c, uWallC[0], (1.0 - cut(v - 0.1 - 0.12 * (flow - 0.4), 0.01)) * 0.75);
+  c = mix(c, uWallC[0], (1.0 - cut(v - 0.1 - 0.12 * (flow - 0.4), 0.01)) * 0.4);
   float thin = cut(v - 0.52 - 0.2 * (flow - 0.5) + 0.04 * sin(sx * 2.0), 0.012) * uWallK.z;
   c = mix(c, mix(c, uWallC[3], 0.62), thin * (0.55 + 0.45 * band));
   float lo = 1.0 - v;
@@ -626,8 +637,8 @@ void main(){
   float thread = cut(drip - 0.72 + hang * 0.1 - 0.42 * smoothstep(uWallK.x, uWallK.x - 0.38, v), 0.01);
   float foam = max(cut(m, 0.008), thread * step(0.25, v) * step(R * 1.35, od));
   if (foam > 0.5) {
-    float l = no3(vec3(p * 0.021, 0.5)).b * 0.6 + no3(vec3(p * 0.055, 0.2)).b * 0.4 + (v - uWallK.x) * 1.1;
-    vec3 fo = mix(uWallC[4] * uShade, mix(uWallC[4] * uShade, uWallC[4], 0.55), cut(l - 0.36, 0.012));
+    float l = no3(vec3(p.x * 0.02, p.y * 0.009, 0.5)).b * 0.75 + no3(vec3(p * vec2(0.055, 0.03), 0.2)).b * 0.25 + (v - uWallK.x) * 1.1;
+    vec3 low = uWallC[4] * vec3(0.4, 0.56, 0.84), fo = mix(low, mix(low, uWallC[4], 0.55), cut(l - 0.36, 0.012));
     fo = mix(fo, uWallC[4], cut(l - 0.5, 0.012));
     c = fo; id = 34.0;
   }

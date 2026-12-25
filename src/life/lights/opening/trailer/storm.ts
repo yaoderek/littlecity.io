@@ -17,7 +17,7 @@ export const STORM_AT = { from: NIGHT.end, end: NIGHT.end + 14 } as const;
 
 /** The great wave's section as it rises, and as it stands over her: how far out, how high; foot, face, lip. */
 const RISE: readonly (readonly [number, number])[] = [[2.2, 0], [1.6, 0.03], [1.15, 0.1], [0.82, 0.22], [0.58, 0.38], [0.42, 0.56], [0.32, 0.74], [0.28, 0.89], [0.27, 0.98], [0.23, 1.0], [0.16, 0.98], [0.08, 0.93], [0, 0.86], [-0.1, 0.77]];
-const CURL: readonly (readonly [number, number])[] = [[1.9, 0], [1.36, 0.015], [0.94, 0.07], [0.62, 0.19], [0.41, 0.36], [0.3, 0.55], [0.3, 0.73], [0.4, 0.88], [0.58, 0.975], [0.78, 0.985], [0.95, 0.92], [1.05, 0.82], [1.09, 0.72], [1.1, 0.64]];
+const CURL: readonly (readonly [number, number])[] = [[2.15, 0.002], [1.5, 0.02], [0.98, 0.075], [0.62, 0.19], [0.41, 0.36], [0.3, 0.55], [0.3, 0.73], [0.4, 0.88], [0.58, 0.975], [0.78, 0.985], [0.95, 0.92], [1.05, 0.82], [1.09, 0.72], [1.1, 0.64]];
 export const profile = (k: number): number[][] => RISE.map((a, i) => [lerp(a[0], CURL[i]![0], k), lerp(a[1], CURL[i]![1], k)]);
 function section(prof: readonly number[][], v: number): [number, number] {
   const s = clamp(v) * 13, i = Math.min(12, Math.floor(s)), f = s - i, a = prof[Math.max(0, i - 1)]!, b = prof[i]!, c = prof[i + 1]!, d = prof[Math.min(13, i + 2)]!;
@@ -123,6 +123,8 @@ export class Storm {
     const m = Math.round(260 * dropsAll), d = new Float32Array(Math.max(1, m) * 12);
     for (let i = 0; i < m; i++) {
       const u = (hash(i, 21) * 2 - 1) * 0.8, p = wallAt(w, prof, u, 0.99), f = hash(i, 22), far = f * f * w.tall * 0.42, a = hash(i, 23) * 6.283;
+      // (None over the eye: nothing comes between it and them.)
+      if (e && Math.abs(u - e.u) < 0.2) continue;
       d.set([p[0] + Math.cos(a) * far * 0.8 + Math.sin(w.yaw) * far * 0.7, p[1] - far * (0.15 + 1.05 * hash(i, 24)) + 0.4 * Math.sin(two * 2 + i), p[2] + Math.sin(a) * far * 0.6 + Math.cos(w.yaw) * far * 0.8, w.tall * (0.0028 + 0.0095 * hash(i, 25) ** 4), 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], i * 12);
     }
     this.ink.place(this.drops, d, m, true);
@@ -216,7 +218,7 @@ export class Storm {
         drawBoat(ink, props, b, t);
         ink.sea({ ...STORM.sea, ...seaTold(seas) });
         this.skyOf(fl * 0.3, 0.25, 0.46);
-        if (on) this.bolt([150, 420, -300], [-24, 4, -240], 13, 4 + Math.floor(s * 5), smooth(0.35, 0.7, s));
+        if (on) this.bolt([60, 470, -300], [-40, 4, -240], 15, 4 + Math.floor(s * 5), smooth(0.35, 0.7, s));
         this.lamp(lampOf(b, props), 1);
         return { rain: { k: 0.75, slant: 0.4, size: 1 }, impact: s < 0.17 ? { cut: 0.3, a: s < 0.085 ? white : STORM.ink, b: s < 0.085 ? STORM.ink : white, x: 0.15, y: 0.5 } : null };
       } },
@@ -241,8 +243,8 @@ export class Storm {
       } },
       { t: 6.7, name: 'an arm comes down', draw: (u, s, t) => {
         const seas: Seas = { ...big, wave: [[0.2, 0.98, 74, 6], [-0.55, 0.83, 29, 2], [0.85, 0.5, 13, 0.8]] }, b = floats(seas, t, 0, 0, -0.6), y = b.at[1], down = easeIn(s / 0.62, 2.2);
-        ink.begin(nudge({ eye: [3.1, y + 0.9, 5.8], at: [-0.8, y + 4.4, -3], fov: 88, roll: 11 }, shake(t, 0.05 + 0.4 * smooth(0.6, 0.65, s))), this.lookOf(lit(b, 8)), t);
-        ink.things([[props.arms[2]!, pose(-11, y - 5, -5, 0.2, -0.1, lerp(0.38, -0.66, down), 27)]], {});
+        ink.begin(nudge({ eye: [-5.2, y + 0.9, 6.6], at: [0.9, y + 4.9, -1], fov: 78, roll: -9 }, shake(t, 0.05 + 0.4 * smooth(0.6, 0.65, s))), this.lookOf(lit(b, 6)), t);
+        ink.things([[props.arms[2]!, pose(9, y - 7, -8, 2.7, 0, lerp(-0.5, 0.5, down), 27)]], {});
         ink.things([[props.arms[0]!, pose(17, y - 8, -30, 2.7, 0, 0.1, 58)]], { inkAdd: 200 });
         drawBoat(ink, props, b, t);
         ink.sea({ ...STORM.sea, ...seaTold(seas) });
@@ -270,7 +272,7 @@ export class Storm {
         return { rain: { k: 0.9, slant: 0.6, size: 0.55 }, speed: { k: 0.35, near: 1 }, pen: 2.8 };
       } },
       { t: 8.55, name: 'its eye, close', draw: (u, _s, t) => {
-        const w: Wall = { at: [0, -4, -58], yaw: 0, tall: 74, long: 165, fall: 0.3, curl: 0.4, seed: 2.2, foam: -3, eye: { u: 0, v: 0.45, r: 17.5, open: 1 - 0.35 * easeOut(u, 3), look: [-0.1, -0.35], beast: 1 } }, p = wallAt(w, profile(w.curl), 0, 0.45);
+        const w: Wall = { at: [0, -4, -58], yaw: 0, tall: 74, long: 165, fall: 0.3, curl: 0.05, seed: 2.2, foam: -3, eye: { u: 0, v: 0.45, r: 17.5, open: 1 - 0.35 * easeOut(u, 3), look: [-0.1, -0.35], beast: 1 } }, p = wallAt(w, profile(w.curl), 0, 0.45);
         ink.begin(nudge({ eye: [p[0] - 9, p[1] - 5, p[2] + 33 - u * 5], at: [p[0] + 1, p[1], p[2]], fov: 50, roll: 12 }, shake(t, 0.12)), this.lookOf({ sun: [-0.42, 0.6, 0.68], airFrom: 200 }), t);
         this.wall(w, t, 0, true);
         this.skyOf(0.5);
@@ -281,7 +283,7 @@ export class Storm {
         ink.begin(nudge({ eye: [b.at[0] - 9, b.at[1] + 5, 14], at: [b.at[0] + 3, b.at[1] + 1.5, 0], fov: 60, roll: 24 - u * 10 }, shake(t, 0.25)), this.lookOf(this.torch(b, 9)), t);
         drawBoat(ink, props, b, t);
         ink.sea({ ...STORM.sea, ...seaTold(seas), uHull: [b.at[0], b.at[2], b.yaw, 1.6] });
-        this.spray([b.at[0] - 1.5, b.at[1] + 0.4, 5], [0.4, 0.5, 0], 0.15 + u * 0.35, 200, 0.3, 31);
+        this.spray([b.at[0] + 4.5, b.at[1] - 0.2, 3], [0.6, 0.6, -0.3], 0.2 + u * 0.35, 160, 0.13, 31);
         this.skyOf(0.85, 0.6, 0.35);
         this.lamp(this.held(b), 1.4);
         return { rain: { k: 0.8, slant: -0.5, size: 1 }, speed: { k: 0.4, near: 0.95 } };
@@ -289,12 +291,12 @@ export class Storm {
       { t: 9.4, name: 'the great wave', draw: (_u, s, t) => {
         // It stands up, and up, and up; is still, for one second; falls.
         const fall = clamp((s - 3.35) / 1.15), still = s > 2.3 && s < 3.35, rise = smooth(0, 2.35, s) * 0.86 + 0.14, at = s < 2.3 ? t : t - s + 2.3 + Math.max(0, s - 3.35) * 2, curl = smooth(0.8, 2.4, s) * 0.95 + easeIn(fall, 2) * 0.35;
-        const w: Wall = { at: [0, -5, -128 + 66 * easeIn(fall, 2.2)], yaw: 0, tall: 106 * rise, long: 250, fall: 0.42, curl, seed: 0.9, foam: 0.3 + 0.5 * curl, eye: null }, prof = profile(curl);
-        const x = 4, z = 14, f = onWall(w, prof, x, z), b: BoatPose = { at: [x, Math.max(-0.2, f.y - 0.1), z], yaw: 1.95, pitch: -0.05, roll: -f.pitch * 0.6, size: 1.45, fall: 1, up: true }, k = smooth(0, 3.2, s);
+        const w: Wall = { at: [0, -1.2, -128 + 66 * easeIn(fall, 2.2)], yaw: 0, tall: 106 * rise, long: 250, fall: 0.42, curl, seed: 0.9, foam: 0.3 + 0.5 * curl, eye: null }, prof = profile(curl);
+        const x = 4, z = 14, f = onWall(w, prof, x, z), b: BoatPose = { at: [x, f.y - 0.12, z], yaw: 1.95, pitch: -0.05, roll: -f.pitch * 0.6, size: 1.45, fall: 1, up: true }, k = smooth(0, 3.2, s);
         ink.begin(nudge({ eye: [-4 + k * 2, 3.6, 45 - k * 3], at: [lerp(1, 0, k), lerp(12, 34, smooth(0.2, 2.2, s)), -40], fov: lerp(52, 74, k), roll: 3 - 3 * k }, shake(t, still ? 0 : 0.08 + fall * 0.5)), this.lookOf({ ...this.torch(b, 9), sun: [-0.35, 0.66, 0.66], airFrom: 190 }), at);
         drawBoat(ink, props, b, at);
         this.wall(w, at, smooth(1.4, 2.3, s));
-        ink.sea({ ...STORM.sea, ...seaTold({ wave: [[0.1, 1, 34, 2.1], [-0.55, 0.83, 17, 1], [0.85, 0.5, 8, 0.35]], pace: 0.8, peak: 0.8 }), uSeaK: [0, 1, 1, 0.5], uHull: [b.at[0], b.at[2], b.yaw, 0.7] });
+        ink.sea({ ...STORM.sea, ...seaTold({ wave: [[0.1, 1, 34, 1.1], [-0.55, 0.83, 17, 0.5], [0.85, 0.5, 8, 0.2]], pace: 0.8, peak: 0.8 }), uSeaK: [0, 1, 1, 0.5], uHull: [b.at[0], b.at[2], b.yaw, 0.7] });
         this.skyOf(still ? 0.7 : 0.35, 0.3, 0.6);
         this.lamp(this.held(b), 1.5);
         return { rain: { k: still ? 0 : 0.6 * (1 - fall), slant: 0.4, size: 1.1 }, speed: { k: fall > 0 ? 0.8 * fall : 0, x: 0.05, y: -0.5, near: 0.4 }, fade: { k: smooth(0.62, 0.98, fall), colour: hue('#fffdf6') } };

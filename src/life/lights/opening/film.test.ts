@@ -2,25 +2,56 @@
 // goes straight to the hand-over, `opening=0` and `ready=landfall` never play it, and it leaves nothing behind.
 // (Once per Empire is the boot's `fresh`, which only a new Empire has: ./before.test.ts.)
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { isCovered } from '@/render/sea-storm';
 import { atHelm } from '../at-helm/at-helm';
-import { ASHORE, OPENING } from './beats';
-import { HURRY, hurried, playOpening, type OpeningHandle } from './film';
+import { OPENING } from './beats';
+import { HURRY, hurried, PAPER, playOpening, type OpeningHandle } from './film';
+import { calmly, CALM, FILM, shore } from './trailer/beats';
 
 const h = vi.hoisted(() => {
   const calls: string[] = [];
   const said = (name: string) => (): void => void calls.push(name);
   return {
     calls,
+    drawn: [] as [number, number][],
+    papers: [] as number[],
+    noCard: false,
+    layer: () => ({ isConnected: false }),
     film: { beach: {}, hold: said('hold'), ashore: said('ashore'), done: said('done'), sky: () => {}, wreck: () => {} },
     storm: { begin: said('begin'), at: () => {}, end: said('end'), afloat: true, boat: null },
   };
 });
 vi.mock('../landfall.system', () => ({ landfallFilm: () => h.film, landfallOn: () => null }));
 vi.mock('./storm.system', () => ({ stormFilm: () => h.storm }));
+// (The drawing itself needs a card: ./trailer/trailer.test.ts draws nothing either; here only what the film asks of it.)
+vi.mock('./trailer/trailer', () => ({
+  Trailer: class {
+    ink = { canvas: h.layer(), scale: 1.25 };
+    constructor() {
+      if (h.noCard) throw new Error('no webgl2');
+      this.ink.canvas.isConnected = true;
+    }
+    ready = (): boolean => true;
+    draw = (t: number, white = 0): void => void h.drawn.push([t, white]);
+    paper = (gone: number): void => void h.papers.push(gone);
+    pace = (): void => {};
+    release = (): void => void (this.ink.canvas.isConnected = false);
+  },
+}));
+vi.mock('./trailer/morning', () => ({
+  Morning: class {
+    canvas = h.layer();
+    constructor() {
+      this.canvas.isConnected = true;
+    }
+    draw = (): void => {};
+    release = (): void => void (this.canvas.isConnected = false);
+  },
+}));
 
 type Fn = (e: unknown) => void;
 
-function page(search: string) {
+function page(search: string, calm = false) {
   let now = 0;
   let frames: (() => void)[] = [];
   const listeners = new Map<string, Set<Fn>>();
@@ -31,6 +62,7 @@ function page(search: string) {
   };
   const win: Record<string, unknown> = {
     location: { search },
+    matchMedia: () => ({ matches: calm }),
     addEventListener: (k: string, f: Fn) => void (listeners.get(k) ?? listeners.set(k, new Set()).get(k)!).add(f),
     removeEventListener: (k: string, f: Fn) => void listeners.get(k)?.delete(f),
   };
@@ -41,7 +73,7 @@ function page(search: string) {
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   const parent = { style: {} as Record<string, string>, classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) }, animate: () => {} };
   const view = { stage: {}, getCamera: () => ({ yaw: 45, pitch: 35, zoom: 2.7, target: [70, 1, 94] }), setCamera: vi.fn() };
-  h.calls.length = 0;
+  h.calls.length = h.drawn.length = h.papers.length = 0;
   playOpening({ view, parent, hud: { hide: () => {}, hidden: false } } as never);
   return {
     handle: win.__lcOpening as OpeningHandle,
@@ -80,17 +112,23 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(h.calls).toEqual(['hold', 'begin']);
     expect(atHelm()).toBe(true);
     expect(p.classes.has('lc-hud-hidden')).toBe(true);
-    expect(p.handle.left()).toBe(2); // the veil and the words (Home 13: no flash laid over the page; the lightning is in the world)
+    expect(p.handle.left()).toBe(3); // the veil, the film, and what is painted over the morning
     expect(p.handle.over).toBe(false);
-    // (Home 14) The two step out onto the sand once the first wash has drained from under her.
-    p.run(OPENING.strike + ASHORE - 0.1);
+    // The two step ashore under the white paper, never under the storm.
+    p.run(FILM.white - 0.1);
     expect(h.calls).not.toContain('ashore');
+    expect(isCovered()).toBe(true);
     // (Home 16: the film's clock starts after the eye's first six even frames under the veil, a tenth of a second late.)
-    p.run(OPENING.strike + ASHORE + 0.25);
+    p.run(FILM.white + 0.25);
     expect(h.calls).toContain('ashore');
-    p.run(OPENING.length - 0.1);
+    // The game draws again before the paper opens, and the film is let go once it has.
+    p.run(FILM.wash[0]);
+    expect(isCovered()).toBe(false);
+    p.run(FILM.wash[1] + 0.25);
+    expect(p.handle.left()).toBe(2);
+    p.run(FILM.length - 0.1);
     expect(p.handle.over).toBe(false);
-    p.run(OPENING.length + 0.25);
+    p.run(FILM.length + 0.25);
     expect(p.handle.over).toBe(true);
     expect(h.calls).toEqual(['hold', 'begin', 'ashore', 'end', 'done']);
     expect(p.view.setCamera).toHaveBeenLastCalledWith({ yaw: 45, pitch: 35, zoom: 2.7, target: [70, 1, 94] });
@@ -102,30 +140,36 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(p.classes.has('lc-hud-hidden')).toBe(false);
     expect(p.parent.style.visibility).toBe('');
     // And it does not play again in this sitting.
-    p.run(OPENING.length + 3);
+    p.run(FILM.length + 3);
     expect(h.calls.filter((c) => c === 'begin')).toHaveLength(1);
     expect(h.calls.filter((c) => c === 'done')).toHaveLength(1);
   });
 
-  test.each(['pointerdown', 'keydown'] as const)('a %s in the first second is not a skip; after it, the rest eased through to the same hand-over (Slice 04b)', (kind) => {
+  test.each(['pointerdown', 'keydown'] as const)('a %s in the first second is not a skip; after it, the paper comes over the storm and the morning follows', (kind) => {
     const p = page('?empire=new&seed=7');
-    p.run(OPENING.noSkip - 0.2);
+    p.run(FILM.noSkip - 0.2);
     // (Nothing done in the storm reaches the game under it: no block is set down by a tap.)
     for (const k of [kind, 'pointerup', 'click', 'pointermove', 'wheel', 'keyup']) expect(p.send(k), k).toBe(false);
-    expect(p.handle.over).toBe(false);
-    p.run(OPENING.noSkip + 0.3);
+    p.run(FILM.noSkip + 0.5);
+    expect(p.handle.t).toBeLessThan(2);
     expect(p.send(kind)).toBe(false);
-    // (Slice 04b) No cut: the same film, faster, for HURRY seconds; the clock never jumps a frame.
-    expect(p.handle.over).toBe(false);
+    p.run(FILM.noSkip + 0.5 + PAPER - 0.05);
+    // No cut: the same picture goes white, evenly.
+    const whites = h.drawn.filter(([, w]) => w > 0).map(([, w]) => w);
+    expect(whites.length).toBeGreaterThan(15);
+    whites.forEach((w, i) => expect(w - (whites[i - 1] ?? 0)).toBeLessThan(0.06));
+    p.run(FILM.noSkip + 0.5 + PAPER + 0.1);
+    expect(p.handle.t).toBeGreaterThanOrEqual(FILM.white);
+    // A tap more takes the rest of the morning to the hand-over in HURRY seconds, the clock never jumping.
+    expect(p.send(kind)).toBe(false);
     let was = p.handle.t;
     for (let s = 0.1; s < HURRY - 0.05; s += 0.1) {
-      p.run(OPENING.noSkip + 0.3 + s);
+      p.run(FILM.noSkip + 0.5 + PAPER + 0.1 + s);
       expect(p.handle.t).toBeGreaterThanOrEqual(was);
-      expect(p.handle.t - was).toBeLessThan(1.6);
+      expect(p.handle.t - was).toBeLessThan(1.2);
       was = p.handle.t;
-      expect(p.handle.over).toBe(false);
     }
-    p.run(OPENING.noSkip + 0.3 + HURRY + 0.05);
+    p.run(FILM.noSkip + 0.5 + PAPER + 0.1 + HURRY + 0.05);
     expect(p.handle.over).toBe(true);
     // The tap that skipped is not a tap on the town: its release and click are kept too; the next tap is hers.
     if (kind === 'pointerdown') {
@@ -133,26 +177,50 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
       expect(p.send('click')).toBe(false);
     }
     expect(p.send('pointerdown')).toBe(true);
-    expect(p.send('click')).toBe(true);
     expect(p.send('keydown')).toBe(true);
-    expect(p.handle.t).toBe(OPENING.length);
     expect(h.calls).toEqual(['hold', 'begin', 'ashore', 'end', 'done']);
     expect(p.view.setCamera).toHaveBeenLastCalledWith({ yaw: 45, pitch: 35, zoom: 2.7, target: [70, 1, 94] });
     expect(p.handle.left()).toBe(0);
     expect(p.listening()).toBe(0);
+    expect(isCovered()).toBe(false);
     expect(atHelm()).toBe(false);
-    expect(p.classes.has('lc-hud-hidden')).toBe(false);
-    p.run(OPENING.length + 1);
-    expect(p.waiting()).toBe(0);
-    expect(h.calls.filter((c) => c === 'done')).toHaveLength(1);
+  });
+
+  test('reduced motion: the still night and the morning, no storm at all', () => {
+    const p = page('?empire=new&seed=7', true);
+    const long = CALM.out - CALM.from + CALM.paper + FILM.length - FILM.white;
+    p.run(long + 0.4);
+    expect(p.handle.over).toBe(true);
+    expect(long).toBeLessThan(16);
+    expect(h.drawn.length).toBeGreaterThan(100);
+    expect(h.drawn.every(([t]) => t <= CALM.out + CALM.paper && t < FILM.night)).toBe(true);
+    expect(calmly(0).t).toBe(CALM.from);
+  });
+
+  test('a device that cannot draw it opens on the morning', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    h.noCard = true;
+    const p = page('?empire=new&seed=7');
+    h.noCard = false;
+    p.run(1);
+    expect(p.handle.t).toBeGreaterThanOrEqual(FILM.white);
+    p.run(FILM.length - FILM.white + 0.4);
+    expect(p.handle.over).toBe(true);
+    expect(h.calls).toEqual(['hold', 'begin', 'ashore', 'end', 'done']);
+  });
+
+  test("the beach's own clock waits under the film, never goes back, and ends as Home's hand-over does", () => {
+    expect(shore(0)).toBe(shore(FILM.white));
+    expect(shore(FILM.length)).toBeCloseTo(OPENING.length, 6);
+    for (let t = 0; t < FILM.length; t += 0.02) expect(shore(t + 0.02)).toBeGreaterThanOrEqual(shore(t));
   });
 
   test('the hurried clock starts at the film\'s own speed and comes to rest at its end', () => {
-    const from = 2;
+    const from = FILM.white;
     expect(hurried(from, 0)).toBe(from);
     expect((hurried(from, 0.001) - from) / 0.001).toBeCloseTo(1, 1);
-    expect(hurried(from, HURRY)).toBe(OPENING.length);
-    expect(OPENING.length - hurried(from, HURRY - 0.01)).toBeLessThan(0.01);
+    expect(hurried(from, HURRY)).toBe(FILM.length);
+    expect(FILM.length - hurried(from, HURRY - 0.01)).toBeLessThan(0.01);
     for (let s = 0; s < HURRY; s += 0.05) expect(hurried(from, s + 0.05)).toBeGreaterThanOrEqual(hurried(from, s));
   });
 

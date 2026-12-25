@@ -47,8 +47,6 @@ export const THINGS = 1.7;
 export const WRECKED = 6.3;
 /** How bright the lightning is told to the game's own light (its grade and its cloud), 0 to 1, at a bolt's peak. */
 export const FLASH_AMOUNT = 0.38;
-/** The words are up from, and gone by, these seconds. */
-export const WORDS = { in: 0.35, out: 2.9, fade: 0.45 } as const;
 /** (Home 15) The view is the builder's own from this long before the film's end (./chase.ts MOVES ends its move there). */
 export const TURNED = 0.4;
 
