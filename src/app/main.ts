@@ -758,6 +758,8 @@ let mischiefCost = 0;
 let ahead: { key: number; world: World; steps: Generator<void, unknown> } | null = null;
 let aheadSince = -Infinity, aheadMs = 0;
 const AHEAD_MOST = 80;
+/** (Fighting 36) The missile's great wave, a few buildings at a time under its white flash: these may take longer, never a long frame. */
+const AHEAD_GREAT = 400;
 /** The town as those edits leave it, and what flies off it. */
 function* townAhead(edits: readonly Edit[]): Generator<void, void> {
   const shape = yield* game.aheadSteps!(edits);
@@ -776,7 +778,7 @@ function workedAhead(edits: readonly Edit[]): boolean {
   if (from - aheadSince > 10 * AHEAD_MOST) aheadSince = from;
   if (ahead?.key !== key || ahead.world !== game.world) ahead = { key, world: game.world, steps: townAhead(edits) };
   const until = from + slice(DRESS_SLICE_MS);
-  let done = from - aheadSince > AHEAD_MOST;
+  let done = from - aheadSince > (mischief.unhurried ? AHEAD_GREAT : AHEAD_MOST);
   while (!done && performance.now() < until) done = ahead.steps.next().done === true;
   aheadMs += performance.now() - from;
   if (done) {
