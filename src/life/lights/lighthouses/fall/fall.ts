@@ -36,6 +36,8 @@ export interface FallEvent {
   y: number;
   z: number;
   size: number;
+  /** It came down with the rest of a stage, not by itself. */
+  whole?: boolean;
 }
 
 type State = 'stands' | 'with' | 'loose' | 'lies' | 'gone';
@@ -218,11 +220,11 @@ export function towerFall(stones: readonly Stone[], stages: readonly Stage[], wo
     q.body = null;
     tumble(q, i, seed);
   };
-  const strike = (i: number, on: (e: FallEvent) => void): 'none' | 'land' | 'sea' => {
+  const strike = (i: number, on: (e: FallEvent) => void, whole = false): 'none' | 'land' | 'sea' => {
     const q = bits[i]!, s = stones[i]!, g = world.ground(q.at[0], q.at[2]);
     if (g === null) {
       if (q.at[1] > world.sea) return 'none';
-      on({ kind: 'sea', x: q.at[0], y: world.sea, z: q.at[2], size: s.half });
+      on({ kind: 'sea', x: q.at[0], y: world.sea, z: q.at[2], size: s.half, whole });
       return 'sea';
     }
     return q.at[1] - s.half * 0.45 > g ? 'none' : 'land';
@@ -256,7 +258,7 @@ export function towerFall(stones: readonly Stone[], stages: readonly Stage[], wo
       for (const i of b.bits) {
         const q = bits[i]!, foot = b.hinged && (b.lean < 0.5 || stones[i]!.from[1] < b.foot[1] + 9);
         // (Over its hinge its lowest stones grind on the ground: that breaks nothing.)
-        const hit = foot ? 'none' : strike(i, on);
+        const hit = foot ? 'none' : strike(i, on, true);
         if (hit === 'none') {
           if (t < q.due) continue;
           loosen(i, b, 0.7);

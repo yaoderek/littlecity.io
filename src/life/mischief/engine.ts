@@ -142,6 +142,8 @@ export interface MischiefEngine {
   hit(h: Hit): boolean;
   applyDamage(cell: CellKey, cause: DamageCause, amount?: number): boolean;
   repair(cell: CellKey, amount?: number | 'all'): boolean;
+  /** (Fighting 38) A block as it stood before (its ruin then; 0: sound), any fire on it out. */
+  stand(cell: CellKey, ruin: number): boolean;
   douse(cell: CellKey, amount: number): void;
   step(dt: number, env: Env): void;
   /** The edits since the last call, one per changed block, in cell order. */
@@ -636,6 +638,13 @@ export function createMischiefEngine(seed: number): MischiefEngine {
         return true;
       }
       setRuin(cell, packRuin({ ...d, stage: d.stage, mending: true, settling: false, progress }));
+      return true;
+    },
+    stand(cell, ruin) {
+      if (!world?.blocks.has(cell) || ruinOf(cell) === ruin) return false;
+      fires.delete(cell);
+      settling.delete(cell);
+      setRuin(cell, ruin);
       return true;
     },
     douse(cell, amount) {

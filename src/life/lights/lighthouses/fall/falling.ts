@@ -271,7 +271,7 @@ export class Falling {
       this.sound?.crash(Math.min(1, e.size / 2.6), true);
       if (t - this.splashed < 0.05) return;
       this.splashed = t;
-      const wide = Math.min(10, 2 + e.size * 2.3), tall = wide * (2.3 + 0.8 * rand(x, z, 'tall'));
+      const wide = Math.min(10, 2 + e.size * 2.3) * (e.whole ? 1 : 0.5), tall = wide * (2.3 + 0.8 * rand(x, z, 'tall'));
       for (const [k, h, wait] of [[0.7, 1, 0], [1.15, 0.5, 0.08]] as const)
         this.play('crown', () => crownMesh(11), 2.4, (q, m) => {
           const w = wide * k * (0.45 + 0.75 * easeOut(q)) * Math.min(1, (1 - q) * 3.5);

@@ -23,8 +23,8 @@ const GROUNDS = SLOTS.filter((s) => s.id !== 'iron-city').map((s) => ({ id: s.id
 export interface Monuments {
   /** A blast here: every wonder whose ground lies within `near` columns of it may be broken by it. */
   hit(x: number, z: number, near: number): void;
-  /** Its own blocks that stand worse than they did, of the wonders whose time has come (all of them: `all`). */
-  broken(all?: boolean): readonly CellKey[];
+  /** Its own blocks that stand worse than they did, of the wonders whose time has come (all of them: `all`), each with its ruin then. */
+  broken(all?: boolean): (readonly [CellKey, number])[];
   /** The world with every monument standing as it did. */
   stood(w: World): World;
   readonly down: readonly string[];
@@ -50,22 +50,24 @@ export default defineRules<Record<string, never>, Monuments>({
     });
     const api: Monuments = {
       hit(x, z, near) {
+        const world = ctx.world;
+        if (!world) return;
         for (const g of GROUNDS) {
           const [x0, z0, x1, z1] = g.box;
           if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) > near) continue;
           const d = down.get(g.id);
           if (d) d.at = ctx.s.played;
-          else down.set(g.id, { ...g, before: ctx.world, at: ctx.s.played });
+          else down.set(g.id, { ...g, before: world, at: ctx.s.played });
         }
       },
       broken(all = false) {
-        const out: CellKey[] = [];
+        const out: [CellKey, number][] = [];
         for (const d of [...down.values()]) {
           if (!all && ctx.s.played - d.at < MONUMENT.after) continue;
-          const cells = of(ctx.world, d);
+          const cells = ctx.world ? of(ctx.world, d) : [];
           // (All of it stands.)
           if (!cells.length && ctx.s.played - d.at > MONUMENT.after) down.delete(d.id);
-          out.push(...cells);
+          for (const c of cells) out.push([c, d.before.blocks.get(c)!.ruin ?? 0]);
         }
         return out;
       },

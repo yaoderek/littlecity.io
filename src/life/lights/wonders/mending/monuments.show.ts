@@ -1,18 +1,17 @@
-// A broken monument's town goes up again (Fighting 38): the scaffolding a few buildings at a time, and the town's own
-// builders see it through (src/life/mischief/director.ts, `mendTick`). Its drawn tower: ../../lighthouses/fall. Owner: World.
+// A broken monument's own buildings stand again (Fighting 38), a few at a time from the ground up, while its drawn tower
+// goes up (../../lighthouses/fall). Owner: World.
 
-import type { CellKey } from '@/core/grid';
+import { keyY, type CellKey } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire } from '@/empire/lights-api';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { flownOn } from '@/life/lights/sea/missile/pilot';
 import { mischiefOf } from '@/life/mischief/director';
-import { ruinMending } from '@/world/damage';
 import monuments from './monuments.rules';
 
 /** Every so many seconds, so many buildings. */
-const PACE = { every: 0.8, buildings: 6 } as const;
+const PACE = { every: 0.5, buildings: 3 } as const;
 
 export default defineSystem<{ stage: LifeStage; in: number }>({
   id: 'lights.wonders.mending',
@@ -25,13 +24,13 @@ export default defineSystem<{ stage: LifeStage; in: number }>({
     if (!m?.down.length || flownOn(st.stage)) return;
     const d = mischiefOf(st.stage), shape = d.town;
     if (!shape || d.busy) return;
-    const firsts = new Map<number, CellKey>();
-    for (const c of m.broken()) {
-      const id = shape.structureAt.get(c);
-      if (id === undefined || firsts.has(id) || ruinMending(shape.world.blocks.get(c)?.ruin)) continue;
-      firsts.set(id, c);
-      if (firsts.size >= PACE.buildings) break;
+    const ids = new Set<number>(), now: (readonly [CellKey, number])[] = [];
+    for (const c of [...m.broken()].sort((a, b) => keyY(a[0]) - keyY(b[0]))) {
+      const id = shape.structureAt.get(c[0]);
+      if (id === undefined || (!ids.has(id) && ids.size >= PACE.buildings)) continue;
+      ids.add(id);
+      now.push(c);
     }
-    if (firsts.size) d.autoMendAll([...firsts.values()]);
+    if (now.length) d.mendSoon(now);
   },
 });

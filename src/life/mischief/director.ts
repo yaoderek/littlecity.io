@@ -428,16 +428,23 @@ export class Director {
 
   /** The town's builders: one step of mending on a whole building, no undo step of its own. */
   autoMend(cell: CellKey): boolean {
-    return this.autoMendAll([cell]);
-  }
-  /** (Fighting 38) The same, of several buildings at once (a cell of each). */
-  autoMendAll(cells: readonly CellKey[]): boolean {
     let any = false;
-    for (const cell of cells) for (const c of this.cellsOf(cell)) any = this.engine.repair(c, 1) || any;
+    for (const c of this.cellsOf(cell)) any = this.engine.repair(c, 1) || any;
     if (!any) return false;
     const edits = this.engine.takeEdits();
     if (this.act) this.host?.apply(edits);
     else this.host?.amend(edits);
+    return true;
+  }
+
+  /**
+   * (Fighting 38) These blocks stand again as they did (each with its ruin then; 0: sound), written with the next flush, the town worked out unhurried a
+   * slice at a time. False: the last are not written yet. No undo step of its own.
+   */
+  mendSoon(cells: readonly (readonly [CellKey, number])[]): boolean {
+    if (this.asked || this.mending) return false;
+    for (const [cell, ruin] of cells) this.mending = this.engine.stand(cell, ruin) || this.mending;
+    this.unhurried = this.mending;
     return true;
   }
 

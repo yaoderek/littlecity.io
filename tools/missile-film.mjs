@@ -22,6 +22,31 @@ const PLANS = {
   high: [[40, 10, 14, 0], [90, 20, 24, 0], [118, 0, 4, 1]],
 };
 const plan = PLANS[flags.plan ?? 'city'], every = Number(flags.every ?? 0.25);
+/** Each long frame by itself: what had the page between the two pictures. `gaps`: [what, ms, at (s), when it ended (ms of the page's clock)]. */
+function longFrames(profile, p0, gaps) {
+  const node = new Map(profile.nodes.map((n) => [n.id, n])), up = new Map();
+  for (const n of profile.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+  let clock = p0;
+  const longs = gaps.filter((g) => g[1] > 34).map((g) => ({ g, end: g[3], by: new Map(), self: new Map(), busy: 0 }));
+  profile.samples.forEach((id, i) => {
+    const dt = profile.timeDeltas[i] / 1000;
+    clock += dt;
+    const q = longs.find((l) => clock > l.end - l.g[1] && clock <= l.end);
+    if (!q) return;
+    const me = node.get(id).callFrame, own = `${me.functionName || '?'} ${me.url.split('/').pop().split('?')[0]}:${me.lineNumber + 1}`;
+    if (me.functionName === '(idle)' || me.functionName === '(program)') return;
+    q.busy += dt;
+    q.self.set(own, (q.self.get(own) ?? 0) + dt);
+    const seen = new Set();
+    for (let k = id; k !== undefined; k = up.get(k)) {
+      const f = node.get(k).callFrame, name = `${f.functionName || '?'} ${f.url.split('/').pop().split('?')[0]}:${f.lineNumber + 1}`;
+      if (!seen.has(name)) q.by.set(name, (q.by.get(name) ?? 0) + dt);
+      seen.add(name);
+    }
+  });
+  const line = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${v.toFixed(0)} ${k}`).join(', ');
+  for (const q of longs.sort((a, b) => b.g[1] - a.g[1]).slice(0, 7)) console.log(`${q.g[1].toFixed(0)} ms ${q.g[0]} at ${q.g[2].toFixed(2)}, busy ${q.busy.toFixed(0)}: ${line(q.by, 26)}\n   self: ${line(q.self, 7)}`);
+}
 // --from blast: pictures only from the blast on. --second s: a second one is set off there so many seconds later.
 const from = flags.from === 'blast', small = Number(flags.pics ?? 0);
 const width = Number(flags.width ?? 1440), height = Number(flags.height ?? 900);
@@ -47,7 +72,9 @@ try {
     p0 = await page.evaluate(() => performance.now());
     await cdp.send('Profiler.start');
   }
-  const shot = page.evaluate(async ({ plan, every, launch, from, small }) => {
+  const shot = page.evaluate(async ({ plan, every, launch, from, small, second }) => {
+    const { blowAt } = second ? await import('/src/life/lights/lighthouses/fall/falls.ts') : {};
+    let hitAt = 0;
     const lc = window.__lc, canvas = lc.view.canvas, pics = [], gaps = [], log = [];
     if (launch) {
       const layer = document.querySelector('[data-ui="job-layer"]'), at = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 700, clientY: 400 };
@@ -74,6 +101,12 @@ try {
           const off = ((((Math.atan2(-dx, -dz) * 180) / Math.PI - f.heading) % 360) + 540) % 360 - 180, up = (Math.atan2(at[2] - f.y, Math.max(4, d)) * 180) / Math.PI - f.pitch;
           lc.jobs.frame.testInput({ moveX: Math.max(-1, Math.min(1, -off / 14)), moveY: Math.max(-1, Math.min(1, up / 10)), boost: !!at[3] });
         }
+        // (--second: another blast on the same tower so long after, from the side.)
+        if (o?.at) hitAt ||= now;
+        if (second && hitAt && now - hitAt > second * 1000) {
+          second = 0;
+          blowAt(lc.view.stage, { x: sum.at[0], y: 26, z: sum.at[2], dir: [1, 0], near: 14, reach: 6.5 });
+        }
         if (o?.at) sum = { at: o.at, buildings: o.buildings, age: o.f.age, fuel: o.f.fuel };
         if (from && !sum) next = (now - begun) / 1000 + every * 0.5;
         if ((now - begun) / 1000 >= next) {
@@ -96,47 +129,29 @@ try {
       out.push(window.btoa(s));
     }
     return { out, gaps, log, sum, sunk: null };
-  }, { plan, every, from, small, launch: flags.scene !== 'missile-flight' });
+  }, { plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
   // The page in flight, words and all.
   await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'flight' && window.__lc.sea.debug().flown.t > 1.3, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'page.png') })).catch((e) => console.log('no flight', String(e).slice(0, 200)));
   // What is on the page over the picture, as it counts what the blast did.
   await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'blast' && window.__lc.sea.debug().flown.t > 2, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'count.png') })).catch((e) => console.log('no blast', String(e).slice(0, 200)));
   const r = await shot;
   if (cdp) {
-    const { profile } = await cdp.send('Profiler.stop'), node = new Map(profile.nodes.map((n) => [n.id, n])), up = new Map();
-    for (const n of profile.nodes) for (const c of n.children ?? []) up.set(c, n.id);
-    // Each long frame by itself: what had the page between the two pictures.
-    let clock = p0;
-    const longs = r.gaps.filter((g) => g[1] > 34).map((g) => ({ g, end: g[3], by: new Map(), self: new Map(), busy: 0 }));
-    profile.samples.forEach((id, i) => {
-      const dt = profile.timeDeltas[i] / 1000;
-      clock += dt;
-      const q = longs.find((l) => clock > l.end - l.g[1] && clock <= l.end);
-      if (!q) return;
-      const me = node.get(id).callFrame, own = `${me.functionName || '?'} ${me.url.split('/').pop().split('?')[0]}:${me.lineNumber + 1}`;
-      if (me.functionName === '(idle)' || me.functionName === '(program)') return;
-      q.busy += dt;
-      q.self.set(own, (q.self.get(own) ?? 0) + dt);
-      const seen = new Set();
-      for (let k = id; k !== undefined; k = up.get(k)) {
-        const f = node.get(k).callFrame, name = `${f.functionName || '?'} ${f.url.split('/').pop().split('?')[0]}:${f.lineNumber + 1}`;
-        if (!seen.has(name)) q.by.set(name, (q.by.get(name) ?? 0) + dt);
-        seen.add(name);
-      }
-    });
-    const line = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${v.toFixed(0)} ${k}`).join(', ');
-    for (const q of longs.sort((a, b) => b.g[1] - a.g[1]).slice(0, 9)) console.log(`${q.g[1].toFixed(0)} ms ${q.g[0]} at ${q.g[2].toFixed(2)}, busy ${q.busy.toFixed(0)}: ${line(q.by, 26)}\n   self: ${line(q.self, 7)}`);
+    const { profile } = await cdp.send('Profiler.stop');
+    longFrames(profile, p0, r.gaps);
   }
   // --raise: it is told its time has come, and going up again is pictured from her helm.
   if (flags.raise) {
+    const u0 = await page.evaluate(() => performance.now());
+    if (cdp) await cdp.send('Profiler.start');
     const up = await page.evaluate(async (small) => {
       const { UP } = await import('/src/life/lights/lighthouses/fall/falling.ts'), { MONUMENT } = await import('/src/life/lights/wonders/mending/monuments.rules.ts');
       UP.after = MONUMENT.after = 1;
       const lc = window.__lc, out = [], from = performance.now();
-      let last = from, worst = [];
+      const worst = [];
+      let last = from;
       for (let next = 0; performance.now() - from < 24000;) {
         const now = await new Promise((r) => requestAnimationFrame(r));
-        worst.push(now - last);
+        worst.push(['rising', now - last, (now - from) / 1000, now]);
         last = now;
         if (now - from < next) continue;
         next += 750;
@@ -147,9 +162,13 @@ try {
         for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode(...u.subarray(k, k + 8192));
         out.push(window.btoa(s));
       }
-      return { out, worst: worst.sort((a, b) => b - a).slice(0, 6).map(Math.round) };
+      return { out, gaps: worst };
     }, small || 720);
-    console.log('rising, worst frames', up.worst.join(' '));
+    console.log('rising, worst frames', up.gaps.map((g) => Math.round(g[1])).sort((a, b) => b - a).slice(0, 8).join(' '));
+    if (cdp) {
+      const { profile } = await cdp.send('Profiler.stop');
+      longFrames(profile, u0, up.gaps);
+    }
     up.out.forEach((b, i) => fs.writeFileSync(path.join(OUT, `up${String(i).padStart(2, '0')}.jpg`), Buffer.from(b, 'base64')));
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(OUT, 'up%02d.jpg'), '-vf', `scale=480:-1,tile=6x${Math.ceil(up.out.length / 6)}`, '-frames:v', '1', path.join(OUT, 'up.jpg')]);
   }
