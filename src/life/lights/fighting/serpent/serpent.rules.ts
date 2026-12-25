@@ -45,6 +45,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, drawnHullOf, headingOf } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
 import { hullLeft, hurtShip } from '../duel/duel.rules';
+import { unarmed } from '../../sea/rescue/early';
 import { FAIR, fleetStrength, safeWater, shipsOwned } from '../kraken/fair';
 import { leaveWreck } from '../wreckage/wreckage.rules';
 import { joinDeck, type Her } from '../../sea/met/deck/deck.rules';
@@ -349,7 +350,7 @@ export default defineRules<SerpentBag, Serpent>({
       for (let q = r; q > 0.5; q -= 3) for (let i = 0; i < n; i++) if (!w(Math.floor(x + Math.sin((i / n) * TAU) * q), Math.floor(z + Math.cos((i / n) * TAU) * q))) return false;
       return true;
     };
-    const safe = (x: number, z: number, her: Readonly<Her>): boolean => safeWater(x, z, her.home, her.bay, ctx.yardList.map((y) => ({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 })));
+    const safe = (x: number, z: number, her: Readonly<Her>): boolean => unarmed(ctx) || safeWater(x, z, her.home, her.bay, ctx.yardList.map((y) => ({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 })));
     /** The warm southern deep, clear of any pier, town's shore or lighthouse. */
     const itsWater = (x: number, z: number, her: Readonly<Her>): boolean => {
       if (z < her.home.z + SERPENT.south || waterWarmth(x, z) < SERPENT.warm || safe(x, z, her)) return false;

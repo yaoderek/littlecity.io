@@ -25,6 +25,8 @@ import { createEmpire, type Empire, type ProducerKind } from '@/empire/lights-ap
 import { standingLights } from '@/empire/lights/lighthouses/goals';
 import { FIRST_DARK, skyAt } from '@/empire/lights/sky';
 import { FIND_REACH } from '@/world/big/finds';
+import { contentOf } from '@/empire/lights/shared/content';
+import rescueRules from '@/life/lights/sea/rescue/rescue.rules';
 import { hullFits } from '@/empire/voyage/sailing';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { layBeach } from '@/life/lights/beach';
@@ -907,6 +909,8 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
   }
   // A scene found by file name: its own thing, set up on top of the scene it starts from.
   if (found) look = found.make({ st, state, seed, look } satisfies SceneKit);
+  // (Sea 46) A scene with her boat mended is past the shipwrecked off the harbour, its cannon aboard; but theirs.
+  if (st.e.boat.repaired && !id.startsWith('rescue')) contentOf(st.e, rescueRules)?.none();
   if (id === 'fresh') {
     // (Platform 06.) The landing as a new Empire has it (src/app/lights.ts, bootLights' `fresh`): its number,
     // nothing built, no rules' record, and `fresh`, so the opening plays.

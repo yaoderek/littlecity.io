@@ -29,7 +29,7 @@ describe('the acts at sea', () => {
   it('finds every act file by its name', () => {
     const files = readdirSync(here).filter((f) => f.endsWith('.act.ts')).map((f) => f.replace(/\.act\.ts$/, '')).sort();
     expect(allActs().map((a) => a.name)).toEqual(files);
-    expect(files).toEqual(['cast-off', 'castaways', 'gun', 'hail', 'join', 'mend', 'moor', 'place', 'race', 'raise', 'read', 'relight', 'salvage', 'take', 'treasure']);
+    expect(files).toEqual(['cast-off', 'castaways', 'gun', 'hail', 'join', 'mend', 'moor', 'place', 'race', 'raise', 'read', 'relight', 'salvage', 'take', 'talk', 'treasure']);
   });
 
   it('refuses an act not named as its file is, and two of one name', () => {

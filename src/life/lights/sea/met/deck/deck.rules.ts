@@ -29,6 +29,7 @@ import type { CraftKind } from '@/empire/lights/sea/tuning';
 import type { RoughPatch } from '@/empire/lights/sea/water';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
+import { calmHome, unarmed } from '../../rescue/early';
 import { directionOf } from '@/empire/voyage/sailing';
 import { carryLead, leadOf } from '@/empire/lights/fighting/foes';
 import { claimBattle } from '../../../fighting/mate/danger';
@@ -197,7 +198,7 @@ export default defineRules<DeckBag, Deck>({
     let helm = false;
     /** Seconds of sailing since the helm was taken. */
     let out = 0;
-    const green = (her: Readonly<Her>): boolean => her.kind === 'first' && bag.voyages <= 1 && out < DECK.green;
+    const green = (her: Readonly<Her>): boolean => (her.kind === 'first' && bag.voyages <= 1 && out < DECK.green) || unarmed(ctx);
     let effect: MetEffect = NONE;
     claimBattle(ctx, 'deck', () => (current?.fight ? { at: null } : null));
     const sorted = (): MetEntry[] => [...table.entries.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -324,6 +325,8 @@ export default defineRules<DeckBag, Deck>({
               return;
             }
           }
+          // (Sea 46: in a new world's harbour and off it nothing comes by chance.)
+          if (calmHome(ctx, her.x, her.z)) return;
           quiet += dt;
           if (quiet < DECK.gap) return;
           tryIn -= dt;

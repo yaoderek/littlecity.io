@@ -16,6 +16,7 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { craftSea } from '@/empire/voyage/solid';
 import { hurtShip } from '../../../fighting/duel/duel.rules';
 import { fightsOf } from '../../../fighting/wonder-fights/fights';
+import { unarmed } from '../../rescue/early';
 import { FAIR, fleetStrength, safeWater, shipsOwned } from '../../../fighting/kraken/fair';
 import type { Her } from '../deck/deck.rules';
 
@@ -68,7 +69,7 @@ export function wet(ctx: Ctx, x: number, z: number, r = 1): boolean {
 }
 
 /** Home waters, or a shipyard's: nothing hunts her there. */
-export const harbour = (ctx: Ctx, x: number, z: number, her: Readonly<Her>): boolean => safeWater(x, z, her.home, her.bay, ctx.yardList.map((y) => ({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 })));
+export const harbour = (ctx: Ctx, x: number, z: number, her: Readonly<Her>): boolean => unarmed(ctx) || safeWater(x, z, her.home, her.bay, ctx.yardList.map((y) => ({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 })));
 
 /** Where a foe of the sea may be met: out of every harbour, clear of the lighthouses, `least` columns from home. */
 export function wildWater(ctx: Ctx, x: number, z: number, her: Readonly<Her>, least: number = BEAST.near): boolean {

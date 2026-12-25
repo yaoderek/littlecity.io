@@ -88,7 +88,7 @@ export default defineRules<CastBag, Castaways>({
         const d = Math.hypot(x + 0.5 - home.x, z + 0.5 - home.z);
         if (!best || d < best.d) best = { id, d };
       };
-      for (const f of ctx.findsById.values()) consider(f.id, f.x, f.z);
+      for (const f of ctx.findsById.values()) if (f.kind !== 'rescue') consider(f.id, f.x, f.z);
       for (const l of ctx.lighthouseList?.() ?? []) if (!ctx.lighthouseLit?.(l.id)) consider(l.id, l.x, l.z);
       const id = (best as { id: string } | null)?.id ?? null;
       if (!id) return null;

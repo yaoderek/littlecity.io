@@ -72,6 +72,7 @@ import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, repairing, seaMarks } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
+import type { RescueRocks } from './rescue/lay';
 import { heldWords, lighthouseName } from '../lighthouses/chain';
 import chainLines from '../lighthouses/chain.lines';
 import { addTapTargets, tapAt as townTap, type Ray } from '../taps';
@@ -249,6 +250,8 @@ export function findName(f: Pick<Find, 'kind' | 'id'>): string {
       return t('A bottle with a chart in it');
     case 'timber':
       return t('Good timber');
+    case 'rescue':
+      return '';
   }
 }
 
@@ -383,6 +386,13 @@ export function startSea(host: SeaHost): Sea {
   const craftShip = (): 'first' | number | null => (voyage.craft.kind === 'dinghy' ? null : (voyage.craft.ship ?? 'first'));
   // Her masthead lamp is lit once she is mended (./boat.system.ts).
   const show: SeaShow = { voyage, wreck: lies, brailed: false, lit: empire.boat.repaired, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
+  // (Sea 46) The shipwrecked off the harbour's tip.
+  const rocks = plan.finds.find((f) => f.kind === 'rescue');
+  if (rocks) {
+    const great = empire.lighthouses().find((l) => l.step === 'great');
+    show.rocks = { find: rocks as unknown as RescueRocks, great: great ? { x: great.x, z: great.z } : null };
+    show.look = (x, z, r) => void host.field.look(Math.floor(x), Math.floor(z), r);
+  }
   useSea(view.stage, show);
   /**
    * The columns of the slips and what stands at them that a world's blocks show, whosever, about her berth: found once a
@@ -2018,7 +2028,8 @@ export function startSea(host: SeaHost): Sea {
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && voyage.helm && !touch ? helm.cursor() : null;
       // (Sea 39) One mark for the aim: the gun's circle while it shows, the crosshair only without it.
-      hide(cross, !cc || aimDrawn !== null);
+      // (Sea 46) Nor before she has a gun to aim.
+      hide(cross, !cc || aimDrawn !== null || contentOf(empire, gun)?.fitted === false);
       if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)`;
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');

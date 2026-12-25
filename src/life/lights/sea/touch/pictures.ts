@@ -91,6 +91,9 @@ const ART: Record<string, string> = {
   // A life ring.
   castaways:
     `<circle cx="24" cy="24" r="15.8" fill="${WHITE}"/><path d="M19.4 9 L28.6 9 L27 17.4 L21 17.4 Z M39 19.4 L39 28.6 L30.6 27 L30.6 21 Z M28.6 39 L19.4 39 L21 30.6 L27 30.6 Z M9 28.6 L9 19.4 L17.4 21 L17.4 27 Z" fill="${RED}"/><circle cx="24" cy="24" r="6.8" fill="${SEA}"/>`,
+  // (Sea 46) Words: a speech bubble.
+  talk:
+    `<path d="M7 13 Q7 8 12 8 L36 7.6 Q41 8 41 13 L41.2 27 Q41 32 36 32 L22 32.2 L12.4 41 L14 32.2 L12 32 Q7 32 7 27 Z" fill="${WHITE}"/><path ${thin} d="M14.6 16.4 L33.4 16 M14.8 23.6 L28 23.2"/>`,
   // A rolled letter.
   read:
     `<path d="M12 11.6 L34.6 10.8 L35.6 36.6 L13 37.4 Z" fill="${WHITE}"/><path d="M9 11.8 Q9 7.6 13 7.8 L36.6 7.2 Q39.6 8.6 37.6 11.2 L12 12 Z" fill="${WOOD}"/><path d="M12.4 37.2 Q9.6 40.6 13.4 41.6 L37 40.8 Q40 38.4 36.8 36.4 Z" fill="${WOOD}"/>` +

@@ -233,7 +233,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     },
     found(id) {
       const f = ctx.findsById.get(id);
-      if (!f || s.seen.includes(id)) return false;
+      // (Sea 46: the shipwrecked are met, not found: no bell, no mark.)
+      if (!f || f.kind === 'rescue' || s.seen.includes(id)) return false;
       s.seen.push(id);
       emit('found', { id, kind: f.kind, x: f.x, z: f.z });
       emit('changed', null);
