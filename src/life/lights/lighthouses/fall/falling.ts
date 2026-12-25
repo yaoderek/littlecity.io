@@ -75,6 +75,10 @@ export class Falling {
   get whole(): boolean {
     return this.phase === 'ready';
   }
+  /** It was hit, and its stones are not cut yet. */
+  get struck(): boolean {
+    return this.waiting.length > 0;
+  }
   get since(): number {
     return this.fall?.since ?? 0;
   }

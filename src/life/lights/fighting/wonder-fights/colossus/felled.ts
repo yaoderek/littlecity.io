@@ -6,7 +6,7 @@
 
 import type { MeshData } from '@/gen/mesh';
 import type { LifeStage } from '@/life/api';
-import { ARM, LEG, PARTS, type Frames, type PartName, type V3 } from './bones';
+import { ARM, LEG, PARTS, type Frames, type PartName } from './bones';
 import { nearBody } from './giant';
 import { PLACE } from './place';
 
@@ -33,8 +33,9 @@ export function layGiant(stage: LifeStage, frames: Frames): GiantBody {
   return b;
 }
 
+type At = readonly [number, number, number];
 /** Its body, as wide as it is drawn: lengths of its parts (along each one's own axes), a radius at each end, how much flatter front to back. */
-const FLESH: readonly (readonly [PartName, V3, V3, number, number, number])[] = [
+const FLESH: readonly (readonly [PartName, At, At, number, number, number])[] = [
   ...(['west', 'east'] as const).flatMap((s) => [
     [`foot-${s}`, [0, -1, 0.6], [0, -1.4, -2.6], 1.7, 1.3, 1], [`shin-${s}`, [0, 0, 0], [0, -LEG.shin, 0], 2.3, 1.6, 1], [`thigh-${s}`, [0, 0, 0], [0, -LEG.thigh, 0], 3.1, 2.3, 1],
     [`upper-${s}`, [0, 0, 0], [0, -ARM.upper, 0], 2.1, 1.6, 1], [`fore-${s}`, [0, 0, 0], [0, -ARM.fore - ARM.grip, 0], 1.7, 1.4, 1],

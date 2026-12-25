@@ -72,7 +72,7 @@ export interface ShellFall {
   /** Foes it hurt (their ids), and ships of her own (by craft key). */
   foes: string[];
   own: string[];
-  /** (Lighthouses 11) It came down on a lighthouse's tower: it bursts on it and breaks nothing. */
+  /** (Lighthouses 11) It came down on a lighthouse's tower: it bursts on it, and breaks no blocks (the tower: ../../lighthouses/towers.show.ts). */
   stone?: true;
 }
 

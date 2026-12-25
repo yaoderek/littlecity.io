@@ -24,6 +24,7 @@ import { place } from '@/life/motion/pose';
 import { ARCS, fireLobeMesh, fireballMesh, shockRingMesh, smokeMesh } from '@/life/mischief/meshes';
 import { powderSmokeMesh } from '@/parts/lights/battle';
 import type { Mat4Like } from '@/core/mat4';
+import { blowAt } from '../../lighthouses/fall/falls';
 import { Fx } from '../acts/gun.show';
 import mortar, { MORTAR, type ShellFall } from './mortar.rules';
 
@@ -52,6 +53,8 @@ interface State {
   /** Each fall's blast on blocks, one object for its whole life (the blast's drawing blasts each object once). */
   blasts: Map<number, { x: number; y: number; z: number; power: number }>;
   warmed: boolean;
+  /** (Fighting 38) The way each shell flies, level. */
+  ways: Map<number, readonly [number, number]>;
 }
 
 /** The small nuke where a shell came down (`y`: what stood there, or the sea). (Sea 43) A fire ship goes up in it too. */
@@ -142,7 +145,7 @@ function waterBurst(st: { fx: Fx; stage: LifeStage }, f: Pick<ShellFall, 'x' | '
 export default defineSystem<State>({
   id: 'lights.sea.mortar',
   order: 46,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), balls: new Map(), spare: [], seen: new Set(), trailAt: new Map(), blasts: new Map(), warmed: false }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), balls: new Map(), spare: [], seen: new Set(), trailAt: new Map(), blasts: new Map(), warmed: false, ways: new Map() }),
   update(st, dt) {
     st.fx.step(dt);
     const e = empireOf(st.stage);
@@ -159,6 +162,10 @@ export default defineSystem<State>({
     const flying = new Set<number>();
     for (const sh of m.shells) {
       flying.add(sh.n);
+      if (!st.ways.has(sh.n)) {
+        const dx = sh.x - sh.fromX, dz = sh.z - sh.fromZ, d = Math.hypot(dx, dz) || 1;
+        st.ways.set(sh.n, [dx / d, dz / d]);
+      }
       let h = st.balls.get(sh.n);
       if (!h) {
         h = st.spare.pop() ?? st.stage.spawnMesh(cannonBallMesh(), HIDDEN);
@@ -201,6 +208,9 @@ export default defineSystem<State>({
       }
       if (st.seen.has(f.n)) continue;
       st.seen.add(f.n);
+      // (Fighting 38) On a drawn tower one bomb is enough: it breaks where it came down, and goes over the way it flew.
+      if (f.stone && f.y !== undefined && m.now - f.at < 1.5) blowAt(st.stage, { x: f.x, y: f.y, z: f.z, dir: st.ways.get(f.n) ?? [1, 0], near: 2, reach: 4, above: true });
+      st.ways.delete(f.n);
       if (m.now - f.at < 1.5) smallNuke(st, f, e as Partial<Pick<Empire, 'foes'>>);
     }
     for (const n of st.blasts.keys()) if (!kept.has(n)) st.blasts.delete(n);

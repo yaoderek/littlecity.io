@@ -15,6 +15,8 @@ export interface Blow {
   /** How near a tower's wall it must be, and how far its stones burst (columns). */
   near: number;
   reach: number;
+  /** It came down from above: through the roof, and burst inside. */
+  above?: true;
 }
 
 /** A tower that is down or coming down, for the eye that watches it. World units. */
