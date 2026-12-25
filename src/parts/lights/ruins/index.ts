@@ -3,8 +3,10 @@ import type { MeshData } from '@/gen/mesh';
 import type { RuinWhat } from '@/world/big/ruins';
 import { OBSERVATORY, observatoryDome, observatoryRuin, observatoryWhole } from './observatory';
 
+import { bathhouseRuin, bathhouseWhole } from './bathhouse';
 import { CARILLON, carillonDrum, carillonRuin, carillonWhole } from './carillon';
 import { glasshouseRuin, glasshouseWhole } from './glasshouse';
+import { libraryRuin, libraryWhole } from './library';
 import { WATERMILL, watermillRuin, watermillWheel, watermillWhole } from './watermill';
 
 export type RuinKind = RuinWhat;
@@ -23,4 +25,6 @@ export const RUIN_ART: Readonly<Record<RuinKind, RuinArt>> = {
   watermill: { across: 5, top: 4.9, ruin: watermillRuin, whole: watermillWhole, mover: { mesh: watermillWheel, at: WATERMILL.at, about: 'x', turn: 9 } },
   carillon: { across: 5, top: 7.6, ruin: carillonRuin, whole: carillonWhole, mover: { mesh: carillonDrum, at: CARILLON.at, about: 'x', turn: 14 } },
   glasshouse: { across: 5, top: 5.2, ruin: glasshouseRuin, whole: glasshouseWhole },
+  bathhouse: { across: 5, top: 4.2, ruin: bathhouseRuin, whole: bathhouseWhole },
+  library: { across: 5, top: 5.2, ruin: libraryRuin, whole: libraryWhole },
 };
