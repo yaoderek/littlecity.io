@@ -1,0 +1,41 @@
+# A builder's quick check on GitHub's machines instead of Derek's Mac (2026-12-24: the Mac's memory was full and a typecheck
+# took over five minutes there; here it takes one). tools/check.sh pushes a commit to try/<name>; its message names the test
+# files to run, if any. Nothing is published and nothing here stops a merge: the gate is gate.yml.
+name: check
+on:
+  push:
+    branches: ['try/**']
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [typecheck, lint, digest, tests]
+    name: ${{ matrix.what }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - if: matrix.what == 'typecheck'
+        run: npm run typecheck
+      - if: matrix.what == 'lint'
+        run: npm run lint
+      - if: matrix.what == 'digest'
+        run: |
+          d=$(node tools/digest.mjs 2>/dev/null | grep -v '^empire\.' | shasum | cut -d' ' -f1)
+          echo "digest $d"; [ "$d" = a3a8703fb59950ff03cc9336e7dadfab8110c48a ] || { echo "error: the Free game changed"; exit 1; }
+      - if: matrix.what == 'tests'
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          paths=$(printf '%s\n' "$MESSAGE" | sed -n 's/^tests: //p' | tr ' ' '\n' | grep -E '^(src|tests|tools)/[A-Za-z0-9_./-]+$' | tr '\n' ' ')
+          [ -n "$paths" ] || { echo "no tests asked for"; exit 0; }
+          npx vitest run --project unit $paths
