@@ -14,8 +14,10 @@ import type { SetOut } from './sets.worker';
 import { Storm, STORM_AT } from './storm';
 
 const WHITE = hue('#fffdf6');
-/** Seconds of the film, one in each of its shots; the milliseconds, at most, they are rehearsed for. */
-const SHOTS = [4.3, 8, 11.9, ...[0.05, 0.9, 2, 3.1, 4.1, 5.4, 7, 7.7, 8.3, 8.7, 9.2, 11.2].map((s) => STORM_AT.from + s)], PATIENCE = 1500;
+/** What its first shot is drawn with. */
+const FIRST = ['page', 'sea', 'sky', 'thing', 'stroke', 'puff'] as const;
+/** Seconds of the film, one in each of its shots. */
+const SHOTS = [4.3, 8, 11.9, ...[0.05, 0.9, 2, 3.1, 4.1, 5.4, 7, 7.7, 8.3, 8.7, 9.2, 11.2].map((s) => STORM_AT.from + s)];
 
 export interface Props {
   boat: { hull: Thing; mast: Thing; sail: Thing; lamp: Thing; at: Boat };
@@ -49,29 +51,23 @@ export class Trailer {
     this.worker.postMessage('great');
   }
 
-  /** It can begin: its programs are built. (Its first seconds are black water and one lantern: the lighthouse may still be on its way.) */
-  ready(): boolean {
-    return this.ink.ready() && this.rehearsed();
+  /** It can begin: what draws black water and one lantern is built. The rest is made behind them (`behind`). */
+  first(): boolean {
+    return this.ink.ready(FIRST);
+  }
+  /** All of it can be drawn: the clock does not go past the lamp's lighting before. */
+  whole(): boolean {
+    return this.ink.ready() && this.night.has && this.shots === SHOTS.length;
   }
   /**
-   * Each shot is drawn once before the film begins, one a call, under the veil: the card makes what it draws a shot with the first time
-   * it is asked (a quarter of a second at the great wave), and that is not to be seen. Never for longer than PATIENCE: a slow machine
-   * begins with what it has.
+   * Asked each frame until it is whole. Each shot is drawn once before it is seen, one in three frames, and drawn over at once by the
+   * dark: the card makes what it draws a shot with the first time it is asked (a quarter of a second at the great wave).
    */
-  private rehearsed(): boolean {
-    if (this.shots === SHOTS.length) return true;
-    const now = performance.now();
-    this.began ||= now;
-    if (now - this.began > PATIENCE) this.shots = SHOTS.length;
-    else this.draw(SHOTS[this.shots++]!);
-    return false;
+  behind(): void {
+    if (this.shots < SHOTS.length && this.ink.ready() && this.night.has && this.turn++ % 3 === 0) this.draw(SHOTS[this.shots++]!);
   }
   private shots = 0;
-  private began = 0;
-  /** All that it shows is there: the clock does not go past the lamp's lighting before. */
-  whole(): boolean {
-    return this.night.has;
-  }
+  private turn = 0;
   /** It cannot go on: the card has let go of it, or the lighthouse will not come. */
   lost(): boolean {
     return this.broken || this.ink.gl.isContextLost();

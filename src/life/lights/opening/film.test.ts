@@ -19,6 +19,8 @@ const h = vi.hoisted(() => {
     noCard: false,
     /** When its lighthouse is built (ms); its card lost; its drawing broken. */
     tower: 0,
+    /** When its first shot can be drawn (ms). */
+    first: 0,
     lost: false,
     broken: false,
     layer: () => {
@@ -40,7 +42,8 @@ vi.mock('./trailer/trailer', () => ({
       this.ink.canvas.isConnected = true;
     }
     night = { rock: 0 };
-    ready = (): boolean => true;
+    first = (): boolean => performance.now() >= h.first;
+    behind = (): void => {};
     whole = (): boolean => performance.now() >= h.tower;
     lost = (): boolean => h.lost;
     draw = (t: number, white = 0): void => {
@@ -134,7 +137,6 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     p.run(FILM.white - 0.1);
     expect(h.calls).not.toContain('ashore');
     expect(isCovered()).toBe(true);
-    // (Home 16: the film's clock starts after the eye's first six even frames under the veil, a tenth of a second late.)
     p.run(FILM.white + 0.25);
     expect(h.calls).toContain('ashore');
     // The game draws again before the paper opens, and the film is let go once it has.
@@ -230,11 +232,18 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(late.handle.over).toBe(false);
     late.run(FILM.length + 3.2);
     ends(late);
+    // Its first picture never can be drawn: the loading page waits so long, and no longer.
+    h.tower = 0;
+    h.first = Infinity;
+    const none = page('?empire=new&seed=7');
+    none.run(8 + FILM.length - FILM.white + 1);
+    ends(none);
+    h.first = 0;
     // One that never comes, with the film and with less motion.
     h.tower = Infinity;
     for (const calm of [false, true]) {
       const p = page('?empire=new&seed=7', calm);
-      p.run(24);
+      p.run(26);
       ends(p);
     }
     h.tower = 0;

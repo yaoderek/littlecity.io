@@ -63,17 +63,14 @@ const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
 export const HURRY = 1.5;
 /** Seconds a tap in the night or the storm takes to bring the paper over it. */
 export const PAPER = 0.4;
-/** Seconds, at most, the film is waited for before it begins, and its lighthouse once it has: then the morning comes without it. */
-const PATIENCE = { begin: 8, tower: 7 } as const;
-/** (Home 15) Seconds, at most, the film's clock waits for the view's eye to be made ready before it starts. */
-const WAIT = 6;
-/**
- * (Home 16) And then for this many frames in a row drawn through the eye at an even pace (each under `gap` ms after the
- * last): the card makes what it draws with on its first frames (a third of a second, after the shaders), and that is
- * better spent under the veil than in the film's first second. Within WAIT all the same.
- */
-const SETTLE = { frames: 6, gap: 50 } as const;
-
+/** Seconds, at most, the loading drawing waits for the film's first picture; the dark for all that comes after it, and for the game's own start; the white for the beach. */
+const PATIENCE = { begin: 8, night: 7, game: 3, white: 6 } as const;
+/** Seconds the loading page takes to go down into the dark, and the dark to come off the film. */
+const DARK = 0.35, OFF = 0.15;
+/** The film's second, just before the great lamp is lit, at which its clock waits for what is not built yet. */
+const DARK_TILL = NIGHT.lit[0] - 0.1;
+/** The page's paper, and the night (or, with no film, the morning's own paper) it goes into. */
+const PAGE = [242, 237, 227], NIGHT_IS = [1, 2, 8], WHITE_IS = [255, 253, 246];
 /**
  * (Slice 04b) The film's clock `s` seconds after a tap at `from` (the film running at its own speed then): it eases
  * from that speed into the hand-over over HURRY seconds (a cubic: the film's own pace at the tap, at rest at the
@@ -102,7 +99,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     who: () => landfallOn(stage)?.settlers ?? null,
     boat: () => stormFilm(stage)?.boat ?? null,
     left: () => made.filter((el) => el.isConnected).length,
-    up: () => !!film?.ready() && film.whole() && !!stormFilm(stage)?.eye,
+    up: () => !!film?.whole() && !!stormFilm(stage)?.eye,
     get placed() {
       return morning?.placed ?? null;
     },
@@ -136,6 +133,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     film = morning = null;
     sound?.release();
     sound = null;
+    drawing?.remove();
     soundRoom(stage, false);
     stormFilm(stage)?.end();
     const beach = landfallFilm(stage);
@@ -188,6 +186,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   const early = typeof document.querySelector === 'function' ? document.querySelector<HTMLDivElement>('[data-ui="opening-veil"]') : null;
   if (none) {
     early?.remove();
+    document.querySelector?.('.lc-loading')?.remove();
     // No film: the hand-over as soon as the landing is up.
     const wait = (n: number): void => {
       if (landfallFilm(stage)?.beach || n > 600) handOver(false);
@@ -203,10 +202,13 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   setAtHelm(true);
   for (const k of GUARDED) window.addEventListener(k, guard, true);
   window.addEventListener('pagehide', leave, { once: true });
-  // The night falls over the page as the film begins (no cut from the loading page), in the night's own plum.
+  // The loading drawing, on the page's own paper, stays until there is a first picture to follow it.
+  const drawing = typeof document.querySelector === 'function' ? document.querySelector<HTMLElement>('.lc-loading') : null;
+  /** The game itself is up (its own first picture drawn): only then may it stop drawing under the film. */
+  const gameUp = (): boolean => !drawing || drawing.dataset.state === 'done';
   const veil = early ?? document.createElement('div');
   veil.dataset.ui = 'opening-veil';
-  veil.style.cssText = 'position:fixed;inset:0;z-index:2147482990;pointer-events:none;background:#2a1a3e;opacity:1;';
+  veil.style.cssText = 'position:fixed;inset:0;z-index:2147482990;pointer-events:none;background:#f2ede3;opacity:1;';
   document.body.append(veil);
   made.push(veil);
   // (A device that cannot draw it goes from the veil straight to the morning.)
@@ -226,8 +228,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   // (Where its clock begins: at the morning, on a device that cannot draw the film. Not asked of `film` itself, which is let go when the paper is.)
   let from = film ? 0 : FILM.white;
   const born = t0;
-  let begun = false, isHeld = false, ashore = false;
-  let settled = 0, lastAt = t0, towerFor = 0;
+  let begun = false, isHeld = false, ashore = false, started = false;
+  let lastAt = t0, inDark = 0, inWhite = 0;
   /** The film cannot go on (its card, its programs, its lighthouse): the paper is over it and the morning comes, from here. */
   const drop = (at: number): void => {
     console.warn('the opening film goes straight to its morning');
@@ -235,7 +237,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     film = null;
     setCovered(false);
     t0 = at;
-    from = FILM.white;
+    if (!paper) from = FILM.white;
     sound?.still();
     try {
       f?.release();
@@ -243,7 +245,19 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       // its card is gone already
     }
   };
-  let faults = 0;
+  let faults = 0, begunAt = 0;
+  /** The beach is made ready under it, as soon as it is there. */
+  const begin = (beach: ReturnType<typeof landfallFilm>, storm: ReturnType<typeof stormFilm>): void => {
+    if (!beach?.beach) return;
+    if (!isHeld) {
+      isHeld = true;
+      beach.hold();
+    }
+    if (!begun && storm) {
+      begun = true;
+      storm.begin(o.view, home);
+    }
+  };
   const frame = (): void => {
     if (stopped || handle.over) return;
     // (Nothing that goes wrong in a frame of the film may keep the player from the game.)
@@ -258,43 +272,50 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   };
   const step = (): void => {
     const at = performance.now();
-    if (film && (film.lost() || (!film.ready() && at - born > PATIENCE.begin * 1000) || (calm && !film.whole() && at - born > (PATIENCE.begin + PATIENCE.tower) * 1000))) drop(at);
-    // The clock waits, under the night's veil, for the film to be ready to draw, and for the beach under it to have been drawn through the
-    // eye at an even pace (Home 15, 16): never longer than WAIT.
-    const beach = landfallFilm(stage), storm = stormFilm(stage), late = at - born >= WAIT * 1000;
-    if ((storm?.ready === false && !late) || (film && (!film.ready() || (calm && !film.whole())))) t0 = at;
-    else if (settled < SETTLE.frames && begun && held === null && !late) {
-      settled = at - lastAt < SETTLE.gap ? settled + 1 : 0;
+    const beach = landfallFilm(stage), storm = stormFilm(stage), d = at - lastAt;
+    const shoreUp = !!beach?.beach && !!storm && storm.ready !== false, all = calm || held !== null;
+    if (film && (film.lost() || (!started && at - born > (PATIENCE.begin + (all ? PATIENCE.night : 0)) * 1000))) drop(at);
+    // It begins as soon as its first shot can be drawn: the rest is built behind that. (With no film: when the beach can be seen.)
+    if (!started) {
+      if (film && all) film.behind();
+      started = film ? (all ? film.whole() : film.first()) : shoreUp || at - born > (PATIENCE.begin + PATIENCE.white) * 1000;
       t0 = at;
+      if (!started) {
+        lastAt = at;
+        begin(beach, storm);
+        return;
+      }
+      begunAt = at;
     }
-    // Her lantern may be lit before the lighthouse is built: then she rocks in the dark a little longer, the clock held, the water not.
-    if (film && !film.whole() && !paper && held === null && !calm && at - t0 > (NIGHT.lit[0] - 0.1) * 1000) {
-      const d = at - lastAt;
+    // In the dark before the great lamp is lit the clock waits for all that follows; the water does not.
+    if (film && (!film.whole() || (!gameUp() && inDark < PATIENCE.game * 1000)) && !paper && !all && at - t0 > DARK_TILL * 1000 && at - t0 < NIGHT.lit[0] * 1000 + d) {
       t0 += d;
       film.night.rock += d / 1000;
-      if ((towerFor += d) > PATIENCE.tower * 1000) paper = { at, from: NIGHT.lit[0] - 0.1 };
+      if ((inDark += d) > PATIENCE.night * 1000 && !film.whole()) paper = { at, from: DARK_TILL };
     }
-    let t: number, white = 0;
-    const s = (at - t0) / 1000;
-    if (held !== null) t = held;
-    else if (hurry) t = hurried(hurry.from, (at - hurry.at) / 1000);
-    else if (paper) {
-      const k = (at - paper.at) / 1000;
-      white = Math.min(1, k / PAPER);
-      t = k < PAPER ? paper.from + k : FILM.white + (k - PAPER);
-    } else if (from > 0) t = from + s;
-    else if (calm) ({ t, white } = calmly(s));
-    else t = s;
+    const clock = (): { t: number; white: number } => {
+      const s = (at - t0) / 1000;
+      if (held !== null) return { t: held, white: 0 };
+      if (hurry) return { t: hurried(hurry.from, (at - hurry.at) / 1000), white: 0 };
+      if (paper) {
+        const k = (at - paper.at) / 1000;
+        // (What is not built yet is not drawn: the paper comes over the dark as it is.)
+        return { t: k < PAPER ? Math.min(paper.from + k, film && !film.whole() ? DARK_TILL : Infinity) : FILM.white + (k - PAPER), white: Math.min(1, k / PAPER) };
+      }
+      if (from > 0) return { t: from + s, white: 0 };
+      return calm ? calmly(s) : { t: s, white: 0 };
+    };
+    let { t, white } = clock();
+    // Under the white paper it waits for the beach, if that is not up.
+    if (held === null && !shoreUp && t > FILM.white + 0.2 && t < FILM.wash[0] && inWhite < PATIENCE.white * 1000) {
+      inWhite += d;
+      t0 += d;
+      if (paper) paper.at += d;
+      ({ t, white } = clock());
+    }
     handle.t = t;
+    begin(beach, storm);
     if (beach?.beach) {
-      if (!isHeld) {
-        isHeld = true;
-        beach.hold();
-      }
-      if (!begun && storm) {
-        begun = true;
-        storm.begin(o.view, home);
-      }
       storm?.at(shore(t), true);
       if (!ashore && t >= FILM.white && shore(t) >= OPENING.strike + ASHORE) {
         ashore = true;
@@ -305,22 +326,30 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       handOver(true);
       return;
     }
-    // The veil lifts once there is a picture under it.
-    const lift = (!film || film.ready()) && (settled >= SETTLE.frames || held !== null || late) ? 1 : 0;
-    veil.style.opacity = String(Math.max(0, held !== null && lift ? 0 : Number(veil.style.opacity) - (lift ? 0.045 : 0)));
+    // The loading page goes down into the dark, and the dark comes off the film (whose own first moment is as dark).
+    const on = (at - begunAt) / 1000, into = film || from === 0 ? NIGHT_IS : WHITE_IS, k = Math.min(1, on / DARK);
+    if (drawing?.isConnected) {
+      drawing.style.opacity = String(held !== null ? 0 : Math.max(0, 1 - k * 1.3));
+      // (Out of the page once the game has said it is up: it says so on the drawing, src/app/loader.ts.)
+      if ((k >= 1 || held !== null) && gameUp()) drawing.remove();
+    }
+    veil.style.background = `rgb(${PAGE.map((c, i) => Math.round(c + (into[i]! - c) * k)).join()})`;
+    veil.style.opacity = String(held !== null ? 0 : Math.max(0, Math.min(1, 1 - (on - DARK) / OFF)));
     // The film, while it covers the page (the game's own picture is not drawn under it until just before the paper opens).
-    const drawn = !!film?.ready() && t < FILM.wash[1];
-    setCovered(!!lift && drawn && t < FILM.wash[0] - 0.35);
+    const drawn = !!film && t < FILM.wash[1];
+    setCovered(drawn && gameUp() && on > DARK && t < FILM.wash[0] - 0.35);
     if (film && drawn) {
+      if (!film.whole() && t < FILM.white) film.behind();
       if (t < FILM.white) film.draw(t, white);
       else film.paper(Math.max(0, (t - FILM.wash[0]) / (FILM.wash[1] - FILM.wash[0])));
-      if (held === null && t < FILM.white) film.pace(at - lastAt);
+      // (Its size is found by its own frames, not by the game's start under it.)
+      if (held === null && t > NIGHT.lit[0] && t < FILM.white) film.pace(at - lastAt);
     } else if (film && t >= FILM.wash[1] && held === null) {
       film.release();
       film = null;
     } else if (film && t >= FILM.wash[1]) film.paper(1);
     morning?.draw(t < FILM.white ? 0 : t, storm?.eye ?? null, '#46284a');
-    if (held === null && (settled >= SETTLE.frames || late)) sound?.at(t, t < FILM.white ? 1 - white : 1);
+    if (held === null) sound?.at(t, t < FILM.white ? 1 - white : 1);
     lastAt = at;
     if (t > 1) handle.worst = Math.max(handle.worst, performance.now() - at);
   };

@@ -1,20 +1,23 @@
 #!/usr/bin/env node
-/* global Buffer, setTimeout, requestAnimationFrame, performance, AudioNode, AudioContext, MediaRecorder, FileReader, Blob */
+/* global Buffer, getComputedStyle, setTimeout, requestAnimationFrame, performance, AudioNode, AudioContext, MediaRecorder, FileReader, Blob */
 // The opening film played through in the game, not held (Slice 07): what it sounds like (recorded as it plays), when its first picture
 // comes, how even its frames are, and that it ends. Through tools/turn.sh gpu only; about a minute.
 //
-//   tools/turn.sh gpu node tools/film/play.mjs [--label play] [--seed 7] [--slow 4] [--dist dir] [--width 1440 --height 900] [--reduced]
+//   tools/turn.sh gpu node tools/film/play.mjs [--label play] [--seed 7] [--slow 4] [--dist dir] [--width 1440 --height 900] [--reduced] [--base url]
 //
 // Writes .context/film/<label>/sound.webm, wave.png (its loudness and its pitches over time) and report.json.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { preview } from 'vite';
 import { parseArgs, ROOT, startServer } from '../lib/vite.mjs';
 const { flags } = parseArgs(process.argv.slice(2));
 const OUT = path.join(ROOT, '.context/film', String(flags.label ?? 'play'));
 fs.mkdirSync(OUT, { recursive: true });
-const server = await startServer();
+// (`--dist`: the built game, as the players have it, `npx vite build --outDir <dir>`; `--base`: a site already up.)
+const built = flags.dist ? await preview({ root: ROOT, logLevel: 'error', build: { outDir: path.resolve(ROOT, String(flags.dist)) }, preview: { port: 0, host: '127.0.0.1' } }) : null;
+const server = flags.base ? { url: String(flags.base), close: async () => {} } : built ? { url: `http://127.0.0.1:${built.httpServer.address().port}`, close: () => new Promise((ok) => built.httpServer.close(ok)) } : await startServer();
 // (Never heard on this machine: the browser is headless and muted; what it would play is recorded.)
 const browser = await chromium.launch({ headless: true, args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] });
 try {
@@ -38,10 +41,15 @@ try {
       }
       return was.call(this, d, ...r);
     };
-    const log = (window.__log = { frames: [], first: 0, begun: 0, over: 0 });
+    const log = (window.__log = { frames: [], first: 0, begun: 0, over: 0, film: 0, drawing: 0, game: 0, lantern: 0, lit: 0 });
     let last = 0;
     const f = () => {
-      const o = window.__lcOpening, now = performance.now();
+      const o = window.__lcOpening, now = performance.now(), l = document.querySelector('.lc-loading');
+      if (o) log.film ||= now;
+      if (o && (!l || Number(getComputedStyle(l).opacity) < 0.05 || (document.querySelector('[data-ui="opening-veil"]') && !l.dataset.kept))) log.drawing ||= now;
+      if (!l || l.dataset.state === 'done') log.game ||= now;
+      if (o?.t > 1.05) log.lantern ||= now;
+      if (o?.t > 3) log.lit ||= now;
       if (o && !log.over) {
         const veil = document.querySelector('[data-ui="opening-veil"]');
         if (!log.first && veil && Number(veil.style.opacity) < 0.5) log.first = now;
@@ -60,7 +68,9 @@ try {
   await new Promise((r) => setTimeout(r, 1500));
   const log = await page.evaluate(() => window.__log), rec = await page.evaluate(async () => (window.__rec ? { at: window.__rec.at, data: await window.__rec.stop() } : null));
   const by = (a, b) => { const g = log.frames.filter(([t]) => t >= a && t < b).map((x) => x[1]).sort((x, y) => x - y); return g.length ? { n: g.length, median: +g[g.length >> 1].toFixed(1), p95: +g[Math.floor(g.length * 0.95)].toFixed(1), worst: +g.at(-1).toFixed(0) } : null; };
-  const report = { firstPicture: Math.round(log.first), begun: Math.round(log.begun), over: Math.round(log.over), lasted: +((log.over - log.begun) / 1000).toFixed(2), night: by(0.2, 14.8), storm: by(14.8, 28.8), morning: by(28.8, 36), scale: log.frames.at(-900)?.[2], last: log.frames.at(-1)?.[0], hitches: log.frames.filter((x) => x[1] > 40).sort((a, b) => b[1] - a[1]).slice(0, 8).map((x) => `${x[0].toFixed(2)}s ${x[1].toFixed(0)}ms`), soundFrom: rec && +((rec.at - log.begun) / 1000).toFixed(2), errors: [...new Set(errors)].slice(0, 8) };
+  // Milliseconds from the page's start: the film asked for; the loading drawing gone; her lantern lit; the game up under it; the great lamp lit.
+  const start = Object.fromEntries(['film', 'drawing', 'lantern', 'game', 'lit'].map((k) => [k, Math.round(log[k])]));
+  const report = { start, blank: Math.round(log.lantern - log.drawing), heapMB: await page.evaluate(() => Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576)), firstPicture: Math.round(log.first), begun: Math.round(log.begun), over: Math.round(log.over), lasted: +((log.over - log.begun) / 1000).toFixed(2), night: by(0.2, 14.8), storm: by(14.8, 28.8), morning: by(28.8, 36), scale: log.frames.at(-900)?.[2], last: log.frames.at(-1)?.[0], hitches: log.frames.filter((x) => x[1] > 40).sort((a, b) => b[1] - a[1]).slice(0, 8).map((x) => `${x[0].toFixed(2)}s ${x[1].toFixed(0)}ms`), soundFrom: rec && +((rec.at - log.begun) / 1000).toFixed(2), errors: [...new Set(errors)].slice(0, 8) };
   fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 1));
   console.log(JSON.stringify(report));
   if (rec) {
