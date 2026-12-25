@@ -12,6 +12,7 @@
 import { above, neighbor, NO_CELL, opposite, type CellKey } from '@/core/grid';
 import { ruinUninhabitable } from '@/world/damage';
 import { ruinedCells } from '@/world/standing';
+import { footingCounts } from '@/world/stands';
 import type { World } from '@/core/world';
 import { hashDressing, hashItem, hashShape, hashStructure } from './engine/hash';
 import { createFacts, type FactsBase } from './facts/api';
@@ -150,7 +151,7 @@ export function reshapeRuins(prev: ShapePlan, world: World): ShapePlan | null {
     const f = prev.floorAt.get(cell);
     if (f !== undefined) changed.add(f);
     // (Fighting 39) What lies over it in ruins lies lower, or higher, for it.
-    for (let up = above(cell); up !== NO_CELL; up = above(up)) {
+    if (footingCounts()) for (let up = above(cell); up !== NO_CELL; up = above(up)) {
       const over = prev.structureAt.get(up);
       if (over !== undefined && world.blocks.get(up)?.ruin) changed.add(over);
     }

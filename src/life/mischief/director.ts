@@ -20,7 +20,7 @@ import type { Edit } from '@/core/world';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { BLAST } from '@/style/damage';
 import { MEND_STEPS } from '@/world/damage';
-import { carried, isDown } from '@/world/stands';
+import { carried, footingCounts, isDown } from '@/world/stands';
 import { rand } from '@/core/rand';
 
 /** The town mending itself: seconds of quiet after a building was hurt, a spread on top, seconds a step, a crew's speed, and the most cells a tick repairs. */
@@ -567,7 +567,7 @@ export class Director {
       const kind = shape.structures.get(sid)?.kind;
       if (this.paidMending && !ruins.some((r) => (r & 8) !== 0) && kind !== 'tree' && kind !== 'flag') continue;
       // (Fighting 39) Nothing is built on what is down: it waits for what it stands on.
-      if (cells.some((c) => !carried(shape.world, shape.terrain, c, (n) => isDown(shape.world, n) && shape.structureAt.get(n) !== sid))) continue;
+      if (footingCounts() && cells.some((c) => !carried(shape.world, shape.terrain, c, (n) => isDown(shape.world, n) && shape.structureAt.get(n) !== sid))) continue;
       const owed = this.mendOwed.get(sid);
       const rate = this.crewed.has(sid) || this.remote.has(sid) ? MEND.crew : 1;
       // First the scaffolding goes up (one repair); then a step each time the owed seconds reach MEND.step.

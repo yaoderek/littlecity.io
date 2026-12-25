@@ -6,13 +6,16 @@
 // ruin of stage 3) it holds on only if it is solid itself and has a solid block beside it that still stands on
 // its own; else it comes down too, to the first thing below that is standing (`footOf`).
 
-import { above, below, CELL_H, columnIndex, inColumnBounds, key, keyY, neighbor, NO_CELL, SEA_Y, SIZE_Y, type CellKey, type Dir4 } from '@/core/grid';
+import { above, below, CELL_H, columnIndex, inColumnBounds, key, keyY, MAP_DEFAULT, neighbor, NO_CELL, SEA_Y, SIZE_X, SIZE_Y, type CellKey, type Dir4 } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
 import { ruinStage } from './damage';
 import { insideTerrain, isSolid } from './world';
 
 /** A block that is down: destroyed, and nothing stands on it (one being mended is down till it is whole). */
 export const isDown = (w: World, c: CellKey): boolean => ruinStage(w.blocks.get(c)?.ruin) === 3;
+
+/** The rule is the Empire's: a Free town's ruins lie as they always have (its drawings are kept to the last bit). */
+export const footingCounts = (): boolean => SIZE_X > MAP_DEFAULT;
 
 type Down = (c: CellKey) => boolean;
 const downIn = (w: World): Down => (c) => isDown(w, c);
@@ -66,7 +69,7 @@ export function footOf(w: World, t: Terrain, cell: CellKey, down: Down = downIn(
 
 /** A destroyed block with nothing under it any more: how far down its rubble lies (a level), or −1 if it lies where it stood. */
 export function fellTo(w: World, t: Terrain, cell: CellKey, down: Down = downIn(w)): number {
-  if (!down(cell)) return -1;
+  if (!footingCounts() || !down(cell)) return -1;
   const u = below(cell);
   if (u === NO_CELL || insideTerrain(t, u) || (isSolid(w, t, u) && !down(u))) return -1;
   const y = footOf(w, t, cell, down);
@@ -78,6 +81,7 @@ export function fellTo(w: World, t: Terrain, cell: CellKey, down: Down = downIn(
  * the order they go. `down` must already say yes to `from`; `fell` marks each as it goes (`down` then says yes to it).
  */
 export function undermined(w: World, t: Terrain, from: Iterable<CellKey>, down: Down, fell: (c: CellKey, by: CellKey) => void): void {
+  if (!footingCounts()) return;
   const queue = [...from];
   const asked = new Set<CellKey>(queue);
   const ask = (c: CellKey, by: CellKey): void => {
@@ -126,7 +130,7 @@ export const WHOLE_REACH = 3;
 
 /** A piece fallen whole (its one cell): what lies round it says how it lies, so its drawing's hash covers that. */
 export function fellWhole(s: { kind: string; cells: readonly CellKey[] }, w: World, t: Terrain): boolean {
-  return WHOLE_KINDS.has(s.kind) && s.cells.length > 0 && isDown(w, s.cells[0]!) && (s.kind === 'flag' || fellTo(w, t, s.cells[0]!) >= 0);
+  return footingCounts() && WHOLE_KINDS.has(s.kind) && s.cells.length > 0 && isDown(w, s.cells[0]!) && (s.kind === 'flag' || fellTo(w, t, s.cells[0]!) >= 0);
 }
 
 /** How high (world y) a thing fallen from level `from` lies in a column: on what stands there, on its rubble, or on the ground. Null: something there still stands as high. */

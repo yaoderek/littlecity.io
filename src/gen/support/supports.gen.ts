@@ -22,7 +22,7 @@ import { defineLayer } from '@/gen/api';
 import { MeshBuilder, PATTERN } from '@/gen/mesh';
 import type { ShapePlan, Support } from '@/resolve/plan';
 import { insideTerrain } from '@/world/world';
-import { isDown } from '@/world/stands';
+import { footingCounts, isDown } from '@/world/stands';
 import { MONUMENTS } from '@/style/monuments';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { dockColors } from '@/gen/dock/wood';
@@ -136,6 +136,7 @@ function timberLegs(s: Support, plan: ShapePlan): number {
  */
 function gone(s: Support, plan: ShapePlan): boolean {
   const { world, terrain } = plan;
+  if (!footingCounts()) return false;
   if (isDown(world, s.carries)) return true;
   if (s.type === 'bracket') return s.against !== undefined && isDown(world, neighbor(s.carries, s.against));
   return s.bottomY > 0 && isDown(world, key(keyX(s.carries), s.bottomY - 1, keyZ(s.carries))) && !insideTerrain(terrain, key(keyX(s.carries), s.bottomY - 1, keyZ(s.carries)));
