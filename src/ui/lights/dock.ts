@@ -1006,6 +1006,10 @@ export function createDockUi(o: {
   let hoverKey = '';
   let hoverOff = 0;
   let overHover = false;
+  /** The mouse on the page. */
+  let at0: { x: number; y: number } | null = null;
+  const onMouse = (ev: PointerEvent): void => void (at0 = { x: ev.clientX, y: ev.clientY });
+  window.addEventListener('pointermove', onMouse, { passive: true });
   hoverEl.addEventListener('pointerenter', () => void (overHover = true));
   hoverEl.addEventListener('pointerleave', () => void (overHover = false));
   const statRow = (word: string, v: number, most: number, num: string | null): HTMLElement =>
@@ -1069,6 +1073,11 @@ export function createDockUi(o: {
     let left = mx + half + 14;
     if (left + w > W - 10) left = mx - half - 14 - w;
     const top = Math.min(Math.max(ceiling, (my + wy) / 2 - h / 2), floor - h);
+    // (Home 36: never under the pointer: it is on her, and a card there would take the click that is hers.)
+    if (at0 && !overHover && at0.x > left - 8 && at0.x < left + w + 8 && at0.y > top - 8 && at0.y < top + h + 8) {
+      left = at0.x + 40;
+      if (left + w > W - 10) left = at0.x - 40 - w;
+    }
     hoverEl.style.transform = `translate(${Math.max(10, left).toFixed(0)}px, ${top.toFixed(0)}px)`;
   };
   let last = typeof performance !== 'undefined' ? performance.now() : 0;
@@ -1170,6 +1179,7 @@ export function createDockUi(o: {
     },
     dispose() {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointermove', onMouse);
       root.remove();
     },
   };

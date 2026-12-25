@@ -493,7 +493,9 @@ export function startShips(host: ShipsHost): Ships {
     fleetCount: () => dockShips(empire, null).length,
     topOf: (ship) => {
       if (ship !== 'first') return shipTop(ship);
-      const f = dockShips(empire, null).find((x) => x.ship === 'first');
+      // (Home 36: not out with the fleet, she lies where the voyage has her, as she is drawn; the rules' mooring is a spot by the pier.)
+      const out = contentOf(empire, fleetRules)?.ships().find((x) => x.ship === 'first')?.out;
+      const f = !out ? seaOf(view.stage)?.voyage.first : dockShips(empire, null).find((x) => x.ship === 'first');
       return f && Number.isFinite(f.x) ? { x: f.x, y: SEA_Y + 2.4, z: f.z } : null;
     },
     helmOf: (ship) => (ship === 'first' ? firstHelm() : helm(ship)),
