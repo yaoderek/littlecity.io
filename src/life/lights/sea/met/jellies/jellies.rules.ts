@@ -4,6 +4,7 @@
 // round, or to shoot a way through: one ball each, and a popped one pops the ones close by, one after another. A little gold
 // each. Left astern, they are let be: the field sinks away.
 
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { goneOf, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -35,8 +36,6 @@ export const JELLY = {
   chain: 2.8,
   after: 0.28,
   r: 0.75,
-  gold: 3,
-  more: 4,
   /** Let be this far astern, this far off, or after so long. */
   astern: 24,
   lost: 46,
@@ -88,7 +87,7 @@ export default defineRules<{ met: number; popped: number }, Jellies>({
       j.dead = 0;
       j.soon = null;
       bag.popped++;
-      teller.tell('pop', j.x, j.z, { i: j.i, gold: coin(ctx, j.x, j.z, JELLY.gold + JELLY.more * k.strong) });
+      teller.tell('pop', j.x, j.z, { i: j.i, gold: coin(ctx, j.x, j.z, at(PAY.beasts.jelly, stageOf(ctx.s, j.x, j.z))) });
       for (const o of k.all) if (o.dead === null && o.soon === null && Math.hypot(o.x - j.x, o.z - j.z) < JELLY.chain) o.soon = JELLY.after;
     };
     ctx.claimFoes('jellies', () => claims, (id) => {

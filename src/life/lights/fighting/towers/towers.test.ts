@@ -1,6 +1,7 @@
 // (World 11) The lookout towers: each laid on its ground with its guns and hittable from the water; they keep apart;
 // a tower sees her, calls and is taken when its guns fall (its stores float out, its water is lit, its place done),
 // every third a pay chest; an old or broken bag opens; the scenes open as the shell opens them.
+import { PAY } from '@/empire/lights/sea/pay';
 import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { CELL_H, keyX, keyY, keyZ, setMapSize } from '@/core/grid';
@@ -141,7 +142,7 @@ describe('a tower’s watch and its taking', () => {
     expect(snap.content.towers.taken).toEqual([p.id]);
     // Its two guns' wreckage and its stores.
     expect(afloat() - before).toBe(3);
-    expect(contentOf(sea.e, wreckage)!.afloat.some((w) => w.gold === TOWER.stores.gold && w.blocks === TOWER.stores.blocks)).toBe(true);
+    expect(contentOf(sea.e, wreckage)!.afloat.some((w) => Object.values(PAY.towers).some((t) => w.gold === t.gold && w.blocks === t.blocks))).toBe(true);
     // The Missions point at the next tower that saw her: the Stacks' north one.
     expect(api.next(p.x, p.z)?.id).toBe('stacks-north');
     expect(api.count()).toEqual({ taken: 1, toChest: TOWER.chest.every - 1 });
@@ -154,7 +155,7 @@ describe('a tower’s watch and its taking', () => {
     sea.run(WGUN.look + 1);
     expect(ids.every((id) => api.taken(id))).toBe(true);
     expect(api.news.filter((n) => n.what === 'chest').length).toBe(1);
-    expect(contentOf(sea.e, wreckage)!.afloat.some((w) => w.gold === TOWER.chest.gold && w.blocks === TOWER.chest.blocks)).toBe(true);
+    expect(contentOf(sea.e, wreckage)!.afloat.some((w) => w.blocks === PAY.towerChest.blocks)).toBe(true);
     expect((sea.e.snapshot() as { content: { towers: { chests: number } } }).content.towers.chests).toBe(1);
   }, 120_000);
 

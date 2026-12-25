@@ -32,9 +32,14 @@
       "title": "The economy rebuilt: the first two hours",
       "area": "Start & economy",
       "ref": "Home 33",
-      "state": "building",
+      "state": "review",
       "what": "Exploring pays far more than the town, gold buys workshops, ships cost gold and Blocks. Cog in about 16 minutes, frigate 47, galleon 2 hours. The town slows down while you are away.",
-      "links": [],
+      "links": [
+        {
+          "label": "What the next ship wants",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=next-ship"
+        }
+      ],
       "updated": "2026-12-25T05:00:00.000Z"
     },
     {
@@ -2201,7 +2206,7 @@
       "title": "One shipyard, unlock then build",
       "area": "Ships & fleet",
       "ref": "Home 37",
-      "state": "todo",
+      "state": "building",
       "what": "The Boatyard goes. One cheap shipyard, one list of ships. Pay a lot of gold once to unlock a type, then build it cheaply.",
       "links": []
     },

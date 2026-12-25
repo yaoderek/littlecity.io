@@ -1,4 +1,5 @@
 // Raiders on her trade routes (Home 18, part 2; ./route-raid.rules.ts), on an open sea with a headland in it.
+import { PAY } from '@/empire/lights/sea/pay';
 import { describe, expect, test } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
 import { strikeFoe } from '@/empire/lights/fighting/foes';
@@ -12,7 +13,7 @@ import { CRUISE, Ply } from '../../ships/ply';
 import raid, { RAIDER_ID, type RouteRaid, type RouteRaidBag, type Trader } from './route-raid.rules';
 
 type Struck = (id: string) => void;
-function make(o: { saved?: unknown; open?: boolean; land?: (x: number, z: number) => boolean } = {}) {
+function make(o: { saved?: unknown; open?: boolean; land?: (x: number, z: number) => boolean; resting?: boolean } = {}) {
   const land = o.land ?? (() => false);
   const s = { played: 0, content: {} as Record<string, unknown> }, robbed: number[] = [];
   let foes: () => { id: string }[] = () => [], strike: Struck = () => undefined;
@@ -21,6 +22,7 @@ function make(o: { saved?: unknown; open?: boolean; land?: (x: number, z: number
     isWater: (x: number, z: number) => !land(x, z),
     world: undefined,
     emit: () => undefined,
+    resting: () => o.resting ?? false,
     claimFoes: (_n: string, list: typeof foes, struck: Struck) => ([foes, strike] = [list, struck]),
     realm: {
       open: () => o.open ?? true,
@@ -74,6 +76,11 @@ describe('raiders on her routes', () => {
     w.run(20, true);
     expect(w.foes()).toEqual([]);
   });
+  test('(Home 33) none sets out while nobody is at the game', () => {
+    const w = make({ resting: true });
+    expect(w.run(ROUTE_RAID.first + 120)).toEqual([]);
+    expect(w.api.raider).toBeNull();
+  });
   test('it never sails over land, and a headland between them does not stop it', () => {
     // A long headland north of her way: the raider's straight line to her is cut soon after it sees her.
     const land = (x: number, z: number): boolean => x >= 104 && x < 128 && z >= 5 && z < 30;
@@ -125,7 +132,7 @@ test('in the whole game: sunk, its prize floats there as a wreck', () => {
   for (let k = 0; k < ROUTE_RAID.hits; k++) strikeFoe(ctx!, RAIDER_ID);
   const left = JSON.parse(JSON.stringify(e.snapshot())) as { content: Record<string, unknown> };
   expect(left.content['route-raid']).toMatchObject({ raider: null });
-  expect(JSON.stringify(left.content.wreckage)).toContain(`"gold":${ROUTE_RAID.prize.gold},"blocks":${ROUTE_RAID.prize.blocks}`);
+  expect(JSON.stringify(left.content.wreckage)).toContain(`"gold":${PAY.routeRaider.gold},"blocks":${PAY.routeRaider.blocks}`);
 });
 
 test('an escort keeps with the ship it guards, out and back, and lies when she lies', () => {

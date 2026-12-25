@@ -5,7 +5,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { createEmpire } from '@/empire/lights/empire';
 import places, { dealOf } from '@/empire/lights/places/places.rules';
-import { CHART_PRICE, PLACE_PAY } from '@/empire/lights/places/tuning';
+import { CHART_PRICE } from '@/empire/lights/places/tuning';
+import { placePay, stageOf } from '@/empire/lights/sea/pay';
 import { contentOf } from '@/empire/lights/shared/content';
 import { addLines, t } from '@/i18n';
 import { checkLines, isContentLines, type ContentLines } from '@/i18n/content';
@@ -46,10 +47,12 @@ describe('the places', () => {
     const earned: { gold: number }[] = [];
     empire.on('earned', (e) => void earned.push(e as { gold: number }));
     const gold = () => empire.gold;
+    const fire = (empire.snapshot() as unknown as { fire: { x: number | null; z: number | null } }).fire;
+    const pays = (p: { x: number; z: number }, d: Parameters<typeof placePay>[0]): number => placePay(d, stageOf({ fire }, p.x, p.z)).gold;
     const village = api.all().find((p) => p.kind === 'fishing-village')!;
     const g0 = gold();
-    expect(api.visit(village.id)).toMatchObject({ deal: 'village', gold: PLACE_PAY.village.gold });
-    expect(gold() - g0).toBe(PLACE_PAY.village.gold);
+    expect(api.visit(village.id)).toMatchObject({ deal: 'village', gold: pays(village, 'village') });
+    expect(gold() - g0).toBe(pays(village, 'village'));
     expect(earned.length).toBeGreaterThan(0);
     expect(api.visit(village.id)).toBeNull();
     expect(api.deal(village.id)).toBeNull();
@@ -57,8 +60,8 @@ describe('the places', () => {
       const d = dealOf(p);
       if (!d || d === 'chart' || d === 'hermit' || d === 'harbour' || p.id === village.id) continue;
       const before = gold();
-      expect(api.visit(p.id)?.gold, p.id).toBe(PLACE_PAY[d].gold);
-      expect(gold() - before, p.id).toBe(PLACE_PAY[d].gold);
+      expect(api.visit(p.id)?.gold, p.id).toBe(pays(p, d));
+      expect(gold() - before, p.id).toBe(pays(p, d));
       expect(api.visit(p.id), p.id).toBeNull();
     }
   });

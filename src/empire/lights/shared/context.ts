@@ -99,6 +99,8 @@ export interface Ctx {
   ahead(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): Generator<void, void>;
   tick(clock: number, play: number): void;
   payAway(): void;
+  /** (Home 33) Nobody has touched the game for IDLE.after seconds of play: the town rests. */
+  resting(): boolean;
   /** Every content's tick (content.ts), in its order; true: something changed. */
   contentTick(dt: number): boolean;
 

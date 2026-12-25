@@ -4,6 +4,9 @@ opening-film | NEW: just the opening film | Click once first or the browser keep
 first-launch | NEW: take the boat the second it's mended | The pointing hand is on it. Click any time, even mid-repair.
 set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
+# The new economy
+next-ship | NEW: what your next ship costs | Sailing now earns far more than the town. The list tells you what the next ship still needs.
+resting | NEW: the town while you're away | It earns slowly when nobody is playing.
 # The missile
 missile | NEW: fly the missile at the Iron City | First rough version. Click fires, W up, S down, A and D turn, Shift boosts, click blows it up.
 missile-fleet | NEW: fly the missile at a fleet | Eight warships ahead.

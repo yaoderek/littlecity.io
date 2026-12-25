@@ -74,6 +74,7 @@ import { greatInHand } from '@/life/lights/home/great/great.show';
 import { harboursideOf } from '@/life/lights/home/great/harbourside';
 import { fleetOf } from '@/life/lights/ships/fleet.system';
 import { REALM_ID, realmStep } from './guide/realm-todo';
+import { NEXT_ID } from './guide/todo';
 import { createCharterUi, type CharterUi } from './works/charter-ui';
 import { createGreatUi, type GreatUi } from './works/great-ui';
 import { createAttackAlert, type AttackAlert } from './works/attack-alert';
@@ -224,6 +225,8 @@ export interface LightsUi {
   showYard?(): boolean;
   /** (Home 18) The ship's card on its Trade tab (the shell's: the card is made there). */
   openTrade?: (ship: number) => boolean;
+  /** (Home 33) The shipyard's card (the shell's), on the yard of this key. */
+  openYard?: (key: string) => boolean;
   /** (Home 31) The ship menu (ship, shop, fleet, trade), the shell's: whether she has a ship, and opened on its last tab or put away. */
   shipMenu?: { ready(): boolean; toggle(): void };
   /** (Sea 28) A click at (x, y) on a pale square of the shipyard's part, the piece in hand: every cell of the part to lay (../guide). */
@@ -551,10 +554,17 @@ export function createLightsUi(o: {
     if (ship) glide(ship.x, ship.z, 2.8);
     return api.openTrade?.(go.ship!) ?? false;
   };
+  /** (Home 33) The next ship's line tapped: the view goes to her biggest shipyard, its card opens. */
+  const nextGo = (id: string): boolean => {
+    const y = id.startsWith(NEXT_ID) ? [...empire().yards()].sort((a, b) => (b.tier ?? 0) - (a.tier ?? 0))[0] : undefined;
+    if (!y) return false;
+    glide(keyX(y.at) + 0.5, keyZ(y.at) + 0.5, 2.8);
+    return api.openYard?.(y.key) ?? false;
+  };
   // (Slice 04b) The Missions, on the right from the first roof: the guide's To do.
   const logbook: Logbook = createLogbook(empire, {
     todo: () => guide?.todo() ?? [],
-    show: (steps, id) => realmGo(id) || (guide?.show(steps, id) ?? false),
+    show: (steps, id) => realmGo(id) || nextGo(id) || (guide?.show(steps, id) ?? false),
     done: (id) => guide?.isDone(id) ?? false,
     finished: () => view && momentOf(view.stage, 'mission'),
     shown: () => empire().chapter > 1 || empire().homes > 0,

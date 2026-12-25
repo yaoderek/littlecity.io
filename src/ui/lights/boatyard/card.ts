@@ -43,7 +43,7 @@ export function boatyardBecomes(yards: readonly Pick<Boatyard, 'slip' | 'more' |
   return null;
 }
 
-export function boatyardCardOf(y: Pick<Boatyard, 'slip' | 'top' | 'offers' | 'building' | 'more' | 'onto'>, gold: number, ships: readonly Pick<Ship, 'id' | 'kind' | 'state' | 'progress'>[], launched: number | null): YardCard {
+export function boatyardCardOf(y: Pick<Boatyard, 'slip' | 'top' | 'offers' | 'building' | 'more' | 'onto'>, gold: number, ships: readonly Pick<Ship, 'id' | 'kind' | 'state' | 'progress'>[], launched: number | null, blocks = Infinity): YardCard {
   const level = y.slip, of = y.top ?? level;
   const on = y.building !== null ? ships.find((x) => x.id === y.building) : undefined;
   const out = launched !== null ? ships.find((x) => x.id === launched && x.state !== 'building') : undefined;
@@ -52,7 +52,7 @@ export function boatyardCardOf(y: Pick<Boatyard, 'slip' | 'top' | 'offers' | 'bu
     .map((x) => {
       const need = isBoat(x.kind) ? BOATS[x.kind].level : 1, can = level >= need;
       const docks = level === 0 ? (y.more ?? 0) : LEVELS[need - 1]! - y.onto.length;
-      return { kind: x.kind, price: x.price, can, short: Math.max(0, x.price - gold), blocks: 0, shortBlocks: 0, need: can ? null : lines.line('boatyard.why-docks', { n: docks }), show: false, need0: need };
+      return { kind: x.kind, price: x.price, can, short: Math.max(0, x.price - gold), blocks: x.blocks ?? 0, shortBlocks: Math.max(0, (x.blocks ?? 0) - blocks), need: can ? null : lines.line('boatyard.why-docks', { n: docks }), show: false, need0: need };
     })
     .sort((a, b) => Number(b.can) - Number(a.can) || a.need0 - b.need0 || a.price - b.price)
     .map(({ need0: _n, ...tile }) => tile);

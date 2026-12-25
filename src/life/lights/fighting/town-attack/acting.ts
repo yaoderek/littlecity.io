@@ -26,9 +26,9 @@ export const stagedAttack = (stage: LifeStage): number | null => staged.get(stag
 
 /** Columns the cloud over the sea parts round each of them, as it does round her own ships: seen coming, not a shadow in the mist. */
 const PARTS = 9;
-const lamps = new WeakMap<LifeStage, { x: number; z: number; reach: number }[]>();
+const lamps = new WeakMap<LifeStage, { x: number; z: number; reach: number; heading?: number }[]>();
 /** Where they part the cloud now (../../ships/start.ts tells the view). */
-export const attackLamps = (stage: LifeStage): readonly { x: number; z: number; reach: number }[] => lamps.get(stage) ?? [];
+export const attackLamps = (stage: LifeStage): readonly { x: number; z: number; reach: number; heading?: number }[] => lamps.get(stage) ?? [];
 export function tellLamps(stage: LifeStage, ships: readonly Attacker[]): void {
   const afloat = ships.filter((s) => s.mode !== 'sunk');
   if (afloat.length || lamps.get(stage)?.length) lamps.set(stage, afloat.map((s) => ({ x: s.x, z: s.z, reach: PARTS })));

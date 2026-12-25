@@ -1,5 +1,4 @@
-// Away (design 7.2): producers go on earning for up to 2 hours, lengthened by a town hall and warehouses to
-// 8; the `away` event with a sum per building; a hidden tab is time away too; a pause is not.
+// Away (design 7.2): the town rests (Home 33): twenty minutes of its gold and Blocks at a quarter, at the most; the `away` event with a sum per building; a hidden tab is time away too; a pause is not.
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
@@ -8,7 +7,7 @@ import type { TownBuilder } from '@/scenario/builder';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { awayEarnings, awayHours, TILL_SECONDS } from './shared/away';
 import { fedStalls, play, played, town, TOWNS } from './testing';
-import { AWAY_MAX_HOURS, BOAT_EVERY } from './tuning';
+import { AWAY_MAX_HOURS, BOAT_EVERY, IDLE } from './tuning';
 
 const HOUR = 3600_000;
 /** (Slice 04) Two Stalls fed by an orchard: a Stall with nothing reaching it sells nothing. */
@@ -23,7 +22,7 @@ function working(build = stalls) {
 }
 
 describe('away', () => {
-  test('back after an hour: each building has filled its till (forty loads, twenty minutes of its rate), biggest first', () => {
+  test('back after an hour: each building pays a quarter of twenty minutes of its rate, biggest first', () => {
     const { e, t, at } = working();
     const rate = e.rate;
     const snap = JSON.parse(JSON.stringify(e.snapshot()));
@@ -38,14 +37,14 @@ describe('away', () => {
     expect(got[0]!.hours).toBeCloseTo(1, 2);
     expect(TILL_SECONDS).toBe(1200);
     // Each building's till is counted in whole gold: a gold short at most for each.
-    expect(got[0]!.gold).toBeGreaterThanOrEqual(Math.floor(rate * TILL_SECONDS) - got[0]!.by.length);
-    expect(got[0]!.gold).toBeLessThanOrEqual(Math.ceil(rate * TILL_SECONDS));
+    expect(got[0]!.gold).toBeGreaterThanOrEqual(Math.floor(rate * TILL_SECONDS * IDLE.share) - got[0]!.by.length);
+    expect(got[0]!.gold).toBeLessThanOrEqual(Math.ceil(rate * TILL_SECONDS * IDLE.share));
     expect(got[0]!.by.length).toBe(e.producers().filter((p) => p.rate > 0).length);
     expect(got[0]!.by[0]!.gold).toBeGreaterThanOrEqual(got[0]!.by[1]!.gold);
     expect(r.gold).toBe(e.gold + got[0]!.gold);
   });
 
-  test('earnings stop at 2 hours; a town hall makes it 4, each warehouse one more, to 8 at most', () => {
+  test('the hours counted: 2; a town hall makes it 4, each warehouse one more, to 8 at most', () => {
     expect(awayHours(0, 0)).toBe(2);
     expect(awayHours(1, 0)).toBe(4);
     expect(awayHours(2, 0)).toBe(4);
@@ -77,7 +76,7 @@ describe('away', () => {
     expect(paid).toBe(0);
     e.tick(at.now + 30_000 + 900_000, at.play); // a quarter of an hour hidden: the tills not yet full
     expect(paid).toBeGreaterThan(0);
-    expect(paid).toBeCloseTo(e.rate * 900, -1);
+    expect(paid).toBeCloseTo(e.rate * 900 * IDLE.share, -1);
   });
 
   test('nothing else moves while away: no settlers, nothing ripens', () => {
@@ -99,18 +98,18 @@ describe('away', () => {
     expect(r.ripe().length).toBe(0);
   });
 
-  test("the till: a seller away fills its till and stops; a ship's route fills its quay the same; a town's trader sails on; each pays once", () => {
+  test('twenty minutes at a quarter at the most: a building, her ship’s route and a town’s own trader alike', () => {
     const stall = { key: 's', kind: 'stall' as const, at: 1, rate: 0.5, staffed: true, worker: null };
     const route = { key: 'route@t1', kind: 'route' as const, at: 2, rate: 0.5, staffed: true, worker: null };
     const ship = { key: 'ship@1', kind: 'route' as const, at: 2, rate: 0.5, staffed: true, worker: null };
-    expect(awayEarnings([stall], 600, 2).gold).toBe(300);
-    expect(awayEarnings([stall], 2 * 3600, 2).gold).toBe(0.5 * TILL_SECONDS);
-    expect(awayEarnings([stall, route], 2 * 3600, 2).gold).toBe(0.5 * TILL_SECONDS + 3600);
-    expect(awayEarnings([ship], 600, 2).gold).toBe(300);
-    expect(awayEarnings([stall, ship], 8 * 3600, 8).gold).toBe(0.5 * TILL_SECONDS + 0.5 * TILL_SECONDS);
+    for (const p of [stall, route, ship]) {
+      expect(awayEarnings([p], 600, 2).gold).toBe(75);
+      expect(awayEarnings([p], 2 * 3600, 2).gold).toBe(150);
+      expect(awayEarnings([p], 8 * 3600, 8).gold).toBe(150);
+    }
   });
 
-  test('an old save with a cog on her route opens with her route and its gold; back after 8 hours her quay pays 20 minutes of her route', () => {
+  test('an old save with a cog on her route opens with her route and its gold; back after 8 hours it pays a quarter of 20 minutes', () => {
     // Saved on 2026-12-13, before a route's quay was capped (Platform 05b): a cog on her route to Hale.
     const old = JSON.parse(readFileSync(new URL('./sea/fixtures/save-route-2026-12-13.json', import.meta.url), 'utf8')) as { gold: number; now: number };
     const r = createEmpire(1, old, old.now + 8 * HOUR);
@@ -128,8 +127,30 @@ describe('away', () => {
     expect(ship.rate).toBeGreaterThan(0);
     expect(got.length).toBe(1);
     expect(got[0]!.hours).toBe(2);
-    // Her quay holds TILL_SECONDS of her route; Hale's own trader sails the whole two hours (Home's).
-    expect(got[0]!.gold).toBe(Math.floor(ship.rate * TILL_SECONDS + trader.rate * 2 * 3600));
+    expect(got[0]!.gold).toBe(Math.floor((ship.rate + trader.rate) * TILL_SECONDS * IDLE.share));
     expect(r.gold).toBe(old.gold + got[0]!.gold);
+  });
+
+  test('(Home 33) nobody at the game for three minutes: a quarter of the gold, said by the shown rate, whole again at the first touch', () => {
+    const { e, at } = working();
+    let { now, play: p } = at;
+    const run = (seconds: number): number => {
+      const g = e.gold;
+      for (let i = 0; i < seconds; i++) e.tick((now += 1000), (p += 1));
+      return e.gold - g;
+    };
+    e.touched(p);
+    expect(e.resting).toBe(false);
+    const awake = run(170);
+    expect(awake).toBeGreaterThan(e.rate * 170 * 0.8);
+    run(12);
+    expect(e.resting).toBe(true);
+    expect(e.shownRate).toBeLessThan(e.rate * 0.6);
+    const asleep = run(680);
+    expect(asleep).toBeGreaterThan(e.rate * 170 * 0.8);
+    expect(asleep).toBeLessThan(e.rate * 680 * 0.45);
+    e.touched(p);
+    expect(e.resting).toBe(false);
+    expect(run(170)).toBeGreaterThan(e.rate * 170 * 0.8);
   });
 });

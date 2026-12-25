@@ -594,7 +594,7 @@ export function createShipyardUi(o: {
     const y = yardOf(k);
     if (!y) return void api.close();
     const e = o.empire();
-    const c = 'house' in y ? boatyardCardOf(y, e.gold, e.ships(), launchedOf(k)) : yardCardOf({ ...y, slip: slipOf(y), tier: slipOf(y) }, e.gold, e.ships(), launchedOf(k), e.blocks);
+    const c = 'house' in y ? boatyardCardOf(y, e.gold, e.ships(), launchedOf(k), e.blocks) : yardCardOf({ ...y, slip: slipOf(y), tier: slipOf(y) }, e.gold, e.ships(), launchedOf(k), e.blocks);
     // (The slip's bar moves every frame, the card is written again only when what it says changes.)
     if (c.slip.state === 'building' && slipFill) slipFill.style.width = `${(Math.max(0, Math.min(1, c.slip.progress)) * 100).toFixed(1)}%`;
     const said = shortSaid && now() < shortSaid.until ? shortSaid.kind : '';

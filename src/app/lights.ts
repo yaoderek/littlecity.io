@@ -554,9 +554,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     })();
   };
   // ── Defence owner (Stage 3): raids set out only in a game being played (the rules' touched) ──
-  // Any input (a key, a press, the wheel) reports the seconds played so far: an idle game is never attacked.
+  // Any input (a key, a press, the wheel; Home 33: the pointer moved) reports the seconds played so far: an idle game is never
+  // attacked, and its town rests (src/empire/lights/shared/tuning.ts IDLE).
   const touch = (): void => guarded('touch', () => empire.touched(play));
-  const TOUCHED_BY = ['pointerdown', 'keydown', 'wheel'] as const;
+  const TOUCHED_BY = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
   for (const type of TOUCHED_BY) globalThis.addEventListener?.(type, touch, { passive: true, capture: true });
   // ── end Defence owner ──
   // A new empire is written at once.

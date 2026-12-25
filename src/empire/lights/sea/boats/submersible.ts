@@ -4,7 +4,8 @@ import type { BoatDef } from './define';
 
 export const submersible: BoatDef = {
   level: 5,
-  price: 4000,
+  price: 6000,
+  blocks: 140,
   minutes: 1,
   top: 2.2,
   turn: 55,

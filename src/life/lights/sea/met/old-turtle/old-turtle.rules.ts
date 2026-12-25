@@ -3,6 +3,7 @@
 // It is nobody's foe and is claimed as none. Come alongside slowly and lie by it a moment, and it lets her take the chest;
 // come at it fast and it is startled: it goes under, trees and all, and that is that. It gives once. Then it swims off.
 
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { defineRules } from '@/empire/lights/shared/content';
 import { hullFrom } from '../../../fighting/serpent/dodge';
@@ -25,8 +26,6 @@ export const TURTLE = {
   fast: 2.7,
   /** It stays this long after it has given. */
   after: 10,
-  gold: 45,
-  more: 55,
   lost: 48,
   most: 120,
 } as const;
@@ -101,7 +100,7 @@ export default defineRules<{ met: number; gifts: number }, OldTurtle>({
           k.by = side < TURTLE.by && way.speed < TURTLE.slow ? k.by + dt / TURTLE.waits : Math.max(0, k.by - dt);
           if (k.by >= 1) {
             bag.gifts++;
-            teller.tell('gift', k.x, k.z, { gold: coin(ctx, k.x, k.z, TURTLE.gold + TURTLE.more * k.strong) });
+            teller.tell('gift', k.x, k.z, { gold: coin(ctx, k.x, k.z, at(PAY.beasts.turtle, stageOf(ctx.s, k.x, k.z))) });
             ctx.emit('changed', null);
             go(k, 'given');
           }
