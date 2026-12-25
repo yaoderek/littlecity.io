@@ -137,7 +137,7 @@ export interface MischiefEngine {
   blast(point: readonly [number, number, number], power?: number, opts?: { fly?: number; rim?: boolean }): BlastEvent;
   /** The same blast, decided but not done: every block's hit, nearest first (a shockwave does them as it passes). */
   /** `wet`: a landing in water still hits what stands round it (the nuke); without it a water landing plans nothing (a bomb's spout). */
-  blastPlan(point: readonly [number, number, number], power?: number, opts?: { fly?: number; rim?: boolean; wet?: boolean }): { water: boolean; hits: Hit[] };
+  blastPlan(point: readonly [number, number, number], power?: number, opts?: { fly?: number; rim?: boolean; wet?: boolean; /** Nothing further than this is hit (cells). */ reach?: number }): { water: boolean; hits: Hit[] };
   /** Does one planned hit. True if the block was damaged. */
   hit(h: Hit): boolean;
   applyDamage(cell: CellKey, cause: DamageCause, amount?: number): boolean;
@@ -566,17 +566,17 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       const atCell = key(px, Math.max(0, Math.floor(point[1] / CELL_H)), pz);
       out.water = groundH === 0 && !world.blocks.has(atCell) && !world.blocks.has(key(px, 0, pz));
       if (out.water && !opts.wet) return out;
-      const shake = BLAST.shake * power;
+      const shake = Math.min(opts.reach ?? Infinity, BLAST.shake * power);
       const r = Math.ceil(shake) + 1;
       for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
         const x = px + dx, z = pz + dz;
         if (!inColumnBounds(x, z)) continue;
         for (let y = 0; y < SIZE_Y; y++) {
-          const cell = key(x, y, z);
-          if (!world.blocks.has(cell)) continue;
           const ox = x + 0.5 - point[0], oz = z + 0.5 - point[2];
           const d = Math.hypot(ox, (y + 0.5) * CELL_H - point[1], oz);
           if (d > shake) continue;
+          const cell = key(x, y, z);
+          if (!world.blocks.has(cell)) continue;
           const k = stoneAt(cell) ? BLAST.stone : 1;
           const stage: DamageStage = d <= BLAST.rubble * power * k ? 3 : d <= BLAST.wreck * power * k ? 2 : 1;
           const fall = fallFrom(cell, ox, oz) || (stage === 3 ? leanFrom(cell, ox, oz, true) : 0);

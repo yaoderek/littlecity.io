@@ -1,18 +1,16 @@
 // The shipyard, grown by building onto it (Sea order 06; Sea 24): recognised from the player's blocks. Owner: Sea.
 // Pure: the world's blocks and the water in, the yards out (no clock, no chance, no DOM).
 //
-// Derek, 2026-12-16: "I should be able to build a really basic shipyard out of just a couple small dock pieces …
-// if you build [an upgrade] then you have access to more … Shipyard building and complexity should correlate to the
-// boat complexity." A yard has five tiers, each one piece built onto the one before (YARD_PARTS); each builds a
-// bigger ship (SHIPS[kind].slip in ./tuning.ts is the tier she needs) and opens a higher level of her upgrades
-// (./upgrades.ts UPGRADE_TIER). Laid out from the slip's land end, `i` out to sea and `k` across (`yardLayout`):
+// A yard's tiers, each one piece built onto the one before (YARD_PARTS). (Home 37) They are only how big she makes it look:
+// four Docks build every ship she has unlocked (./unlocks.ts), and gold is the one gate. Laid out from the slip's land end,
+// `i` out to sea and `k` across (`yardLayout`):
 //
-//   1 slip         Docks two wide, two or more out from the shore, nothing beside it   4 Docks   the skiff
-//   2 timber shed  a House of one storey, 2 × 2, behind the slip's head                  4 Houses  the cog, upgrades 2
-//   3 long slip    the slip run out to six                                               8 Docks   the pathfinder, upgrades 3
-//   4 quay         Docks two wide and four along the shore beside the slip's head        8 Docks   the frigate
-//   5 sail loft    a House of two storeys, 2 × 2, behind the quay beside the shed        8 Houses  the galleon
-//   6 iron works   a House of three storeys, 2 × 2, behind the quay beside the loft      12 Houses the ironclad
+//   1 slip         Docks two wide, two or more out from the shore, nothing beside it   4 Docks
+//   2 timber shed  a House of one storey, 2 × 2, behind the slip's head                  4 Houses
+//   3 long slip    the slip run out to six                                               8 Docks
+//   4 quay         Docks two wide and four along the shore beside the slip's head        8 Docks
+//   5 sail loft    a House of two storeys, 2 × 2, behind the quay beside the shed        8 Houses
+//   6 iron works   a House of three storeys, 2 × 2, behind the quay beside the loft      12 Houses
 //                  (Sea 40: asked for, and read, only once the Iron City is hers, `YardSight.works`)
 //
 //   slip         a dock two wide running straight out from the shore, its land end against the shore, open water

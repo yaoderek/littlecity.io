@@ -90,6 +90,13 @@ export class Rings {
   }
 }
 
+let there = 1;
+/** How much of what a film added is still there, 1 to 0: as the view goes home it dwindles, small and far off, and is gone (./wonder.ts). */
+export const stillThere = (): number => there;
+export function setStillThere(k: number): void {
+  there = k;
+}
+
 /** Some of one mesh, each posed every frame. */
 export class Many {
   private readonly list: InstanceHandle[] = [];
@@ -101,10 +108,10 @@ export class Many {
     this.list[i]!.setMatrix(HIDDEN);
   }
   put(i: number, x: number, y: number, z: number, yaw: number, sx: number, sy: number, sz: number): void {
-    this.list[i]!.setMatrix(place(x, y, z, yaw, sx, sy, sz, this.m));
+    this.list[i]!.setMatrix(place(x, y, z, yaw, sx * there, sy * there, sz * there, this.m));
   }
   turn(i: number, x: number, y: number, z: number, yaw: number, pitch: number, roll: number, size: number, flap = 1): void {
-    const m = fly(x, y, z, yaw, pitch, roll, size, this.m);
+    const m = fly(x, y, z, yaw, pitch, roll, size * there, this.m);
     m[4] = m[4]! * flap;
     m[5] = m[5]! * flap;
     m[6] = m[6]! * flap;

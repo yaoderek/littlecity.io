@@ -105,6 +105,7 @@ export default defineFilm({
   name: () => lines.line('town-attack.seen-shelling'),
   titled: (k) => {
     const a = now(k);
+    if (a?.by) return lines.line('town-attack.seen-revenge', { town: a.by.name });
     return a && a.kind !== 'chase' ? lines.line(`town-attack.seen-${a.kind}`) : null;
   },
   seconds: HOLD,
@@ -112,7 +113,6 @@ export default defineFilm({
   named: 0.15,
   still: 1,
   sided: false,
-  flows: true,
   due(k) {
     const a = now(k), view = appView() as { aheadAt?(x: number, z: number, reach?: number): void; aheadWhole?(): boolean } | undefined;
     const could = !!a && !a.fired && a.lead - a.t >= LEFT && a.ships.length > 0 && a.ships.every((q) => q.mode === 'waits' && q.taken === 0);

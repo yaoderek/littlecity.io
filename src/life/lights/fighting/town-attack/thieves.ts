@@ -45,6 +45,13 @@ export const CHASE = {
   after: 5,
 } as const;
 
+/** (Neighbours 10) A survivor town whose own ship this is: its name, and its seed (its colours). */
+export interface ByTown {
+  town: string;
+  name: string;
+  seed: number;
+}
+
 /** Gold on its way out to sea: whose hands, how much, and how it ended. */
 export interface Loot {
   gold: number;
@@ -63,6 +70,8 @@ export interface Loot {
   since: number;
   /** A landing's longship as it was drawn. */
   look?: number;
+  /** (Neighbours 10) The town whose ships they are. */
+  by?: ByTown;
 }
 
 /** The boat that goes for her gold. */

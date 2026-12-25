@@ -86,6 +86,8 @@ import { createRouteAlert, type RouteAlert } from './works/route-alert';
 import { createTellsUi, type TellsUi } from './works/tells-ui';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
+import { neighboursOf } from '@/empire/lights/neighbours/rules';
+import moodLines from '@/life/lights/towns/mood/mood.lines';
 import { createUnlockNotes, type UnlockNotes } from '../unlock';
 import { celebrate } from '@/life/feedback/celebrate';
 import { FEEDBACK } from '@/style/animation';
@@ -105,7 +107,7 @@ const TOWN_TAP = 8;
 import type { Ray as ViewRay } from '@/render/api';
 import { CELL_H, columnIndex, inColumnBounds, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import { pickCell } from '../pick';
-import { boatyardsToBuild, onGround, ontoYard } from './onto-yard';
+import { yardsToBuild, onGround, ontoYard } from './onto-yard';
 import { CLICKS_TOWN } from './guide/half-hour';
 import type { Edit } from '@/core/world';
 
@@ -223,7 +225,7 @@ export interface LightsUi {
   pieceHeld?(): boolean;
   /** (Home 30) The guide's step its note asks for now, or null. */
   calls?(): string | null;
-  /** (Sea 28) The shipyard card's "Show me": the guide's note and hand on the yard's next part, the view brought to it. */
+  /** (Sea 28) The shipyard card's "Show me": the guide's note and hand on the Dock gone from its slip, the view brought to it. */
   showYard?(): boolean;
   /** (Home 18) The ship's card on its Trade tab (the shell's: the card is made there). */
   openTrade?: (ship: number) => boolean;
@@ -558,9 +560,9 @@ export function createLightsUi(o: {
     if (ship) glide(ship.x, ship.z, 2.8);
     return api.openTrade?.(go.ship!) ?? false;
   };
-  /** (Home 33) The next ship's line tapped: the view goes to her biggest shipyard, its card opens. */
+  /** (Home 33) The next ship's line tapped: the view goes to her shipyard, its card opens. */
   const nextGo = (id: string): boolean => {
-    const y = id.startsWith(NEXT_ID) ? [...empire().yards()].sort((a, b) => (b.tier ?? 0) - (a.tier ?? 0))[0] : undefined;
+    const y = id.startsWith(NEXT_ID) ? (empire().yards().find((x) => x.slip > 0) ?? empire().yards()[0]) : undefined;
     if (!y) return false;
     glide(keyX(y.at) + 0.5, keyZ(y.at) + 0.5, 2.8);
     return api.openYard?.(y.key) ?? false;
@@ -622,7 +624,11 @@ export function createLightsUi(o: {
         screen: (p) => view.worldToScreen(p),
         ...(view.screenToRay ? { ray: (x: number, y: number) => view.screenToRay!(x, y) } : {}),
         show: (kinds, say) => newBlocks.show(kinds, say),
-        flying: () => newBlocks.flying().length > 0,
+        telling: () => newBlocks.telling(),
+        look: (x, z) => {
+          const cam = guideCamera?.pose();
+          if (cam) guideCamera!.turn({ yaw: cam.yaw, pitch: cam.pitch, target: [x, 1, z] });
+        },
       })
     : null;
   // (In a corner card of its own, as the left corner's buttons stand: the same card, the same round button.)
@@ -922,7 +928,12 @@ export function createLightsUi(o: {
       const states = empire().towns();
       // (World 16) Every town goes to the map with whether it is met: the map marks one only once met or its island
       // explored (src/render/mapmarks.ts `marksOfMask`). Smoke told of over the mist is no finding of it.
-      const list = (o.host.towns?.list ?? []).map((tw) => ({ id: tw.id, x: tw.x, z: tw.z, name: tw.name, met: !!states.find((s) => s.id === tw.id)?.met }));
+      // (Neighbours 10) One she has fired on says so by its name.
+      const cross = (tw: { id: string; name: string }): string => {
+        const g = neighboursOf(empire()).grudge(tw.id);
+        return g ? moodLines.line(`mood.${g}`, { town: tw.name }) : tw.name;
+      };
+      const list = (o.host.towns?.list ?? []).map((tw) => ({ id: tw.id, x: tw.x, z: tw.z, name: cross(tw), met: !!states.find((s) => s.id === tw.id)?.met }));
       return { towns: list, raid: attack?.thief() ?? raid?.from() ?? null };
     },
     hover(x, y, pick) {
@@ -1113,7 +1124,7 @@ export function createLightsUi(o: {
         const cell = onGround(item, x, z, terrain.height[columnIndex(x, z)]!);
         return cell !== null && o.game.can({ type: 'placeBlock', cell, kind: item, color: 'auto', from: null }).ok ? cell : null;
       };
-      return ontoYard([...empire().yards(), ...boatyardsToBuild(empire().boatyards?.() ?? [])], item, r.origin, r.dir, pickCell(r, o.game.world, terrain)?.target ?? NO_CELL, lay);
+      return ontoYard(yardsToBuild(empire().yards()), item, r.origin, r.dir, pickCell(r, o.game.world, terrain)?.target ?? NO_CELL, lay);
     },
     pieceHeld,
     calls: () => guide?.calling() ?? null,

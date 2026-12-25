@@ -113,6 +113,7 @@ import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
 import { hushed, hushPassing, mountPassing, passLine, setPassing } from '../tag/passing';
 import { mischiefOf } from '@/life/mischief/director';
+import { ruinName } from '../ruins/names';
 import { viewShake } from '../fighting/blast/shake';
 import { inGreatFight } from '../fighting/wonder-fights/quiet.show';
 import { mountMortarReticle } from './mortar/reticle';
@@ -244,7 +245,8 @@ const HAMMER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l8
 const FLAME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.2 3 2.2 3.4C11.4 8.8 11 6 12 3z"/><path d="M8 21h8"/></svg>';
 
 /** A find's name as the player reads it when it comes out of the mist. */
-export function findName(f: Pick<Find, 'kind' | 'id'>): string {
+export function findName(f: Pick<Find, 'kind' | 'id' | 'what'>): string {
+  if (f.what) return ruinName(f.what, false);
   switch (f.kind) {
     case 'wreck':
       return t('A wreck');
@@ -415,7 +417,7 @@ export function startSea(host: SeaHost): Sea {
     // (2026-12-16) Never on a shipyard's Docks: the Gun's crate stood on the small yard's slip when it lay by her pier.
     const yardCols = new Set(slipCols(w));
     // (Sea 28) Her yards as the rules keep them, every piece of each; and any slip the blocks show besides.
-    for (const y of [...empire.yards(), ...empire.boatyards()]) for (const pc of y.pieces ?? []) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
+    for (const y of empire.yards()) for (const pc of y.pieces ?? []) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
     for (let dz = -12; dz <= 12; dz++)
       for (let dx = -12; dx <= 12; dx++) {
         const x = Math.floor(bx) + dx, z = Math.floor(bz) + dz;
@@ -1140,6 +1142,8 @@ export function startSea(host: SeaHost): Sea {
   // (Fighting 10d) With a mouse its movement turns the view and a click fires at the circle: the line says so, and
   // says the click only with a gun aboard (set as it comes up).
   const keysText = (): string => {
+    // (Fighting 36) The submersible's missile aboard: the click sends it.
+    if (voyage.craft.kind === 'submersible' && contentOf(empire, missileRules)?.state()?.aboard) return missileLines.line('missile.helm-keys');
     const armed = (contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
     // (Fighting 17) With ships of hers out with her, T picks their target: the line says so.
     const base = armed && (contentOf(empire, fleetRules)?.all() ?? 0) > 0 ? `${targetLines.line('target.keys')} · ${nextLines.line('next.keys')}` : gunLines.line(armed ? 'gun.keys' : 'gun.keys-unarmed');
@@ -1901,6 +1905,10 @@ export function startSea(host: SeaHost): Sea {
         if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
         if (!keys) keysFade = KEYS.fade;
+      } else if (keys && !firstHelm && missileHere()) {
+        // (Her tube filled or emptied while the line is up.)
+        const now = keysText();
+        if (keysLine.textContent !== now) keysLine.textContent = now;
       }
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
       // her is handed to the voyage here and only here: its rough patches, its sideways set, her sight.

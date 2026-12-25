@@ -56,15 +56,17 @@ town-siege | Your town under siege | A long attack from the sea.
 town-night-raid | A night raid out of the fog | An attack in the dark.
 town-broken | After an attack | The town mending itself.
 # Films
+film-ironclad | NEW: the ironclads, one unbroken shot | The camera goes from your view into the film and back, no clouds.
+films-seen | NEW: watch a film again from the Almanac | It flies there and back too.
 film-raid | NEW: raiders come to your town | One unbroken shot, no clouds.
 film-raid-night | NEW: raiders come at night | The same in the dark.
 film-raid-far | NEW: raiders come while you are far away | The view flies all the way home and back.
 film-colossus | Meeting the Colossus | No clouds: flies out and back.
 film-kraken | The first kraken beaten | No clouds: flies out and back.
-film-serpent | The first serpent beaten | Still the old cloud version.
-film-storm | The first storm | Still the old cloud version, and it flickers.
-film-great-lighthouse | Meeting the Great Lighthouse | Still the old cloud version.
-film-world-tree | Meeting the World Tree | Still the old cloud version.
+film-serpent | NEW: the first serpent beaten | One unbroken shot.
+film-storm | NEW: the first storm | One unbroken shot, and the flicker is gone.
+film-great-lighthouse | NEW: meeting the Great Lighthouse | One unbroken shot.
+film-world-tree | NEW: meeting the World Tree | One unbroken shot.
 # The map and menus
 world-map-helm | The big map while sailing (M) | New in this version.
 ship-menu-helm | The ship menu while sailing (B) | New in this version.
@@ -101,15 +103,20 @@ red-sails-waters | The Red Sails' Waters | Pirate country.
 cold-north | The cold north | A region.
 hail | Talking to a town | The words are being rewritten.
 place-ruin | A ruin | Being remade: unique buildings that rebuild in seconds.
+# Towns that remember
+town-first-shot | NEW: fire on a town | Its people run and its flag goes grey. Fire again: the flag goes red and it fires back.
+town-sorry | NEW: say sorry | Press E, pay 200 gold, and it forgives you.
+town-revenge | NEW: a town takes revenge | Its own ships come to your harbour, by name.
 # Your town and ships
+ruin-observatory | NEW: the first ruin you can rebuild | One click, 5 Blocks: it flies up stone by stone and opens the map all round.
+shipyard-shop | NEW: one shipyard sells every ship | Unlock a kind once with gold, then build it cheaply. The separate Boatyard is gone.
+ship-unlock | NEW: unlocking a new ship | Lots of gold once.
 building-names | Point at a building | Its name and what it makes.
 block-works | The block works | Where Blocks come from.
 factory | The Factory | The biggest workshop.
 great-work | The great works | Big one-time buildings.
 over-the-water | Homes over the water | Building past the shore.
-yard-ladder | The shipyard, small to large | How it grows.
 harbour | A full harbour | Every kind of ship at its berth.
-boatyard | The Boatyard | Builds the ten small special boats.
 boats | All ten special boats | Side by side.
 lineup | Every ship you can own | Side by side.
 items-fleet | NEW: ships changed by boss items | The first two, side by side.

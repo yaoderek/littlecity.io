@@ -1,9 +1,7 @@
-// `?empire=new&ready=shipyard-built` (Sea 34): a shipyard grown to level 3 with two ships of hers. Chapter 3, her boat
+// `?empire=new&ready=shipyard-built` (Sea 34): a shipyard of three parts with two ships of hers. Chapter 3, her boat
 // mended at her pier, a yard of three tiers by real edits near the fire (./tiers.ts: the slip of four Docks, the small
 // house behind it, the slip run out to six), a skiff and a cog built at it and launched (WRITTEN: on the slip since
-// long enough ago, as harbour-full writes its fleet), 1,200 gold: the skiff, the cog and the pathfinder build there
-// (the pathfinder 1,000 gold short), the frigate's tile locked with "Needs a dock along the shore" and "Show me", the
-// galleon's "Needs shipyard level 5". No card open.
+// long enough ago, as harbour-full writes its fleet), 1,200 gold. No card open.
 import { defineScene } from '@/app/ready/scene';
 import { herPier, tellSea } from '@/life/lights/sea/scenes';
 import { SHIPS } from '@/empire/lights/sea/tuning';
@@ -13,8 +11,8 @@ const FLEET = ['skiff', 'cog'] as const;
 
 export default defineScene({
   id: 'shipyard-built',
-  name: 'A shipyard at level 3, two ships',
-  sees: 'A shipyard of three tiers (slip of six Docks, a small house) with a skiff and a cog of hers lying off it, 1,200 gold, nothing open: click it for the skiff, cog and pathfinder to build, the frigate locked with “Show me”.',
+  name: 'A bigger shipyard, two ships',
+  sees: 'A shipyard of three tiers (slip of six Docks, a small house) with a skiff and a cog of hers lying off it, 1,200 gold, nothing open: click it for its shop.',
   from: 'voyage',
   make({ st, seed, look }) {
     tellSea(st);

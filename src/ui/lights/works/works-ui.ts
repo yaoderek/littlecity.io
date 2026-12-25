@@ -37,8 +37,6 @@ import lines from './blockworks.lines';
 import greatLines from './great.lines';
 import tellsLines from './tells.lines';
 import type { NoWorks, Stamp } from './stamp';
-import { boatyardBecomes } from '../boatyard/card';
-import { becomesLine } from '../shipyard';
 import './works.css';
 
 const BLOCK = blockIcon('lc-works-block');
@@ -364,9 +362,7 @@ export function createWorksUi(o: {
         if (!why) return hide(tag);
         put(tag, `<span>${why}</span>`, true);
       } else {
-        // (Home 30) Held where it would join her shipyard, or her Boatyard: what the yard becomes with it.
-        const yard = p.stamp ? null : (becomesLine(o.empire().yards(), p.item, keyX(p.cell), keyZ(p.cell), p.n) ?? boatyardBecomes(o.empire().boatyards?.() ?? [], p.item, keyX(p.cell), keyZ(p.cell), p.n));
-        const html = yard !== null ? `<span>${yard}</span>` : joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || ((p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false));
+        const html = joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || ((p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false));
         if (!html) return hide(tag);
         put(tag, html, false);
       }

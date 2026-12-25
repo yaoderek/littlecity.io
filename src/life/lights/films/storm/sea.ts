@@ -1,4 +1,5 @@
-// The storm the storm's films show (Slice 06): one of their own, its clock the film's, on her ship. Owner: Slice.
+// The storm the storm's films show (Slice 06), its clock the film's: the one she is in, run on from where it is (Slice 08: as
+// the view comes home the storm is as far on as it was seen), or, seen again, one of their own on her ship. Owner: Slice.
 
 import type { LifeStage } from '@/life/api';
 import { boltLight, FLASH_SECONDS } from '@/life/lights/opening/beats';
@@ -21,14 +22,15 @@ export class FilmStorm {
   private heard = 0;
   private t = 0;
 
-  constructor(private readonly stage: LifeStage, at: { x: number; z: number }, wind: { dirX: number; dirZ: number }, private readonly gathers: number, private readonly bolts: readonly { at: number; x: number; z: number; far?: boolean }[]) {
+  constructor(private readonly stage: LifeStage, at: { x: number; z: number }, wind: { dirX: number; dirZ: number }, private readonly gathers: number, private readonly bolts: readonly { at: number; x: number; z: number; far?: boolean }[], real: Readonly<StormNow> | null = null, private readonly rate = 1, around: SeaSeen | null = null) {
     // (A number of its own: the sheets and the bolts' looks are told apart by it.)
-    this.now = { n: -++films, x: at.x, z: at.z, r: STORM.r, phase: 'gathering', t: 0, k: 0, patch: -1 };
+    this.now = { n: real?.n ?? -++films, x: real?.x ?? at.x, z: real?.z ?? at.z, r: STORM.r, phase: 'gathering', t: 0, k: 0, patch: -1 };
     const now = this.now, strikes = this.strikes, clock = (): number => this.t;
     const stormAt = (x: number, z: number): number => now.k * smooth((now.r - Math.hypot(x - now.x, z - now.z)) / 6 + 0.5);
     const sea: SeaSeen = {
-      patches: () => [],
-      roughAt: stormAt,
+      // (The rough water it came out of is about her still.)
+      patches: () => around?.patches() ?? [],
+      roughAt: (x, z) => Math.max(around?.roughAt(x, z) ?? 0, stormAt(x, z)),
       storm: now,
       stormAt,
       strikes,
@@ -42,10 +44,14 @@ export class FilmStorm {
     stageStorm(stage, this.told);
   }
 
+  /** Seconds since it began to gather, as it is shown now. */
+  get since(): number {
+    return this.gathers + this.t * this.rate;
+  }
   step(t: number, dt: number): void {
-    const s = this.gathers + t;
     this.t = t;
-    this.told.dt = dt;
+    const s = this.since;
+    this.told.dt = dt * this.rate;
     this.now.phase = s < STORM.gather ? 'gathering' : 'raging';
     this.now.t = s < STORM.gather ? s : s - STORM.gather;
     this.now.k = smooth(s / STORM.gather);

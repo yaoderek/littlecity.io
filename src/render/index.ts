@@ -4669,7 +4669,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
             if (x >= 0 && z >= 0 && x < nx && z < nz) out[z * nx + x] = 1;
           }
       }
-    for (const [x0, z0, x1, z1] of WONDER_BOXES) markChunks(out, x0 - VEIL_EDGE, z0 - VEIL_EDGE, x1 + VEIL_EDGE, z1 + VEIL_EDGE);
     return (seen = out);
   }
   function markChunks(out: Uint8Array, x0: number, z0: number, x1: number, z1: number): void {
@@ -4697,7 +4696,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     veilShown.set(base);
     // Every ship's clearing (hers and the others'), as the shader parts the cloud round them.
     const r = Math.max(LAMP_REACH, NEAR_CLEAR) + VEIL_EDGE;
-    for (const [x0, z0, x1, z1] of TOWER_BOXES) markChunks(veilShown, x0, z0, x1, z1);
+    // (Slice 07) The wonders, seen through the cloud; not in the opening film's morning, whose sky holds one lighthouse (./mist.ts wondersNear).
+    if (!isFilming()) {
+      for (const [x0, z0, x1, z1] of WONDER_BOXES) markChunks(veilShown, x0 - VEIL_EDGE, z0 - VEIL_EDGE, x1 + VEIL_EDGE, z1 + VEIL_EDGE);
+      for (const [x0, z0, x1, z1] of TOWER_BOXES) markChunks(veilShown, x0, z0, x1, z1);
+    }
     if (lamp) markChunks(veilShown, lamp.x - r, lamp.z - r, lamp.x + r, lamp.z + r);
     for (const o of others) markChunks(veilShown, o.x - o.reach - VEIL_EDGE, o.z - o.reach - VEIL_EDGE, o.x + o.reach + VEIL_EDGE, o.z + o.reach + VEIL_EDGE);
     for (let i = 0; i < chunkPoolAt.length; i++) chunkPoolAt[i]!.veiled = veilShown[i] === 0;

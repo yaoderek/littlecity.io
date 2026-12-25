@@ -1,12 +1,10 @@
 // Little Empire tuning: the Sea (sailing, finds, ships, the shipyard) numbers. Re-exported whole by ../tuning.ts.
 // Prices re-set by Platform 05 against Home 03's gold; "g/s" is the model player's active income (its town, its
 // fishing and its taps) where the price is first offered, as the simulator measured it on seed 1.
-// (Sea 43) The Boatyard's boats have theirs in ./boats, a file each; the tables here take them in (`ofBoats`).
+// (Sea 43) The light boats have theirs in ./boats, a file each; the tables here take them in (`ofBoats`).
 
 import { PAY } from './pay';
 import { BOAT_KINDS, ofBoats } from './boats';
-
-
 
 /** Chapter 3 (the Sea's core, 2026-12-13): mending the settlers' boat costs this much gold and no blocks: two minutes of the flagged town's gold (1.28 g/s, Platform 05). */
 export const BOAT_REPAIR = 150;
@@ -53,50 +51,45 @@ export const TIMBER_STAND = 4;
 
 /** A ship's two prices, and both together. */
 const costs = (unlock: number, build: number): { unlock: number; build: number; price: number } => ({ unlock, build, price: unlock + build });
-const threeQuarters = (price: number): number => Math.round((price * 0.75) / 50) * 50;
 
 /**
- * The shipyard (design 12; Stage 4): what a slip builds, its price in gold, minutes on the slip (clock time, also
- * while away) and the slipway it needs. A skiff for scouting; a cog for trade (six slipways); a galleon (eight).
- * Platform 05, at the shipyard's town (1.68 g/s): skiff 1.5 min, cog 4 min (it was 600: the model's first cog came
- * 80 minutes after its yard); the galleon 27 min of an 80-people town with one route (3.1 g/s since Platform 05b's
- * route rate; 4.5 before), 21 with two (4.05), 17 with three (5.0).
- * Derek, 2026-12-14: "make the shipyard build way faster": skiff 15 s, cog 30 s, galleon 90 s (were 2, 4, 12 min).
- * (Sea 24) `slip`: the yard's tier she needs (./yard.ts): a slip of four Docks builds the skiff; its timber shed the
- * cog; its long slip the pathfinder; its quay the frigate; its sail loft the galleon. "Shipyard building and
- * complexity should correlate to the boat complexity" (Derek, 2026-12-16).
+ * What a shipyard builds (design 12; Stage 4): each kind's gold, Blocks and minutes on the slip (clock time, also while away).
+ * Derek, 2026-12-14: "make the shipyard build way faster": 15 s for a skiff to two minutes for an ironclad.
  *
- * (Home 33) Priced by the stage each opens (docs/studio/economy/model.py): the cog about 16 minutes after she first sails;
- * the frigate and a second cog 4,500 and 110 Blocks together, about 47 minutes; the galleon and a second frigate 20,000 and
- * 400, about 2.1 hours; the ironclad 80,000 and 1,200.
+ * (Home 37, Derek 2026-12-24: "You have to first unlock a type of ship before building it … with a good amount of gold.") Two
+ * numbers each: `unlock`, once for the kind (../sea/unlocks.ts), about three quarters, and `build`, for every ship of it, the rest
+ * with her Blocks. The skiff and the cog come unlocked. Gold is the one gate: every yard whose slip is whole builds every kind,
+ * however big it is. `price`: both together, what the first of a kind costs.
  *
- * Two numbers each (Derek, 2026-12-24): `unlock`, once for the kind, about three quarters, and `build`, for every ship of it, the
- * rest with her Blocks; the cog and the skiff come unlocked. Till the one shipyard sells them so (Home 37) a ship costs `price`, both.
+ * Priced by the stage each opens (Home 33, docs/studio/economy/model.py): the cog about 16 minutes after she first sails; the
+ * frigate and a second cog 4,500 and 110 Blocks together, about 47 minutes; the galleon and a second frigate 20,000 and 400, about
+ * 2.1 hours; the ironclad 80,000 and 1,200. The light boats stand between by what they do (./boats).
  */
 export const SHIPS = {
-  skiff: { ...costs(0, 150), blocks: 5, minutes: 0.25, slip: 1, trades: false },
-  cog: { ...costs(0, 600), blocks: 25, minutes: 0.5, slip: 2, trades: true },
-  galleon: { ...costs(12100, 4000), blocks: 315, minutes: 1.5, slip: 5, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
+  skiff: { ...costs(0, 150), blocks: 5, minutes: 0.25, trades: false },
+  cog: { ...costs(0, 600), blocks: 25, minutes: 0.5, trades: true },
+  galleon: { ...costs(14250, 4750), blocks: 315, minutes: 1.5, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
   // (Sea 22, World's cards S-pathfinder and F-frigate) The explorer, 45 s; the fighting ship, 60 s. Neither trades:
   // one is for the edge of the dark, the other for a fight.
-  pathfinder: { ...costs(1650, 550), blocks: 60, minutes: 0.75, slip: 3, trades: false },
-  frigate: { ...costs(2900, 1000), blocks: 85, minutes: 1, slip: 4, trades: false },
-  // (Sea 40) The ironclad, once the Iron City is hers (./yard.ts the iron works): the top of the ladder, two minutes on the slip.
-  ironclad: { ...costs(60000, 20000), blocks: 1200, minutes: 2, slip: 6, trades: false },
-  // (Sea 43) `slip`: the Boatyard's level, not a shipyard's (./boatyard.ts).
-  ...ofBoats((b) => ({ ...costs(threeQuarters(b.price), b.price - threeQuarters(b.price)), blocks: b.blocks, minutes: b.minutes, slip: b.level as number, trades: false })),
+  pathfinder: { ...costs(1650, 550), blocks: 60, minutes: 0.75, trades: false },
+  frigate: { ...costs(2900, 1000), blocks: 85, minutes: 1, trades: false },
+  // (Sea 40) The ironclad: the end of the list, two minutes on the slip.
+  ironclad: { ...costs(60000, 20000), blocks: 1200, minutes: 2, trades: false },
+  ...ofBoats((b) => ({ ...costs(b.unlock, b.build), blocks: b.blocks, minutes: b.minutes, trades: false })),
 } as const;
 
 /** The Blocks a ship costs besides her gold (Home 33: every ship; Sea 40: only the ironclad's plates did). */
 export const shipBlocks = (kind: keyof typeof SHIPS): number => (SHIPS[kind] as { blocks?: number }).blocks ?? 0;
 
-/** What a shipyard builds. */
+/** The great ships. */
 export const YARD_KINDS = ['skiff', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad'] as const;
-/** Every ship she can have: the shipyard's and (Sea 43) the Boatyard's boats. */
+/** Every ship she can have: the great ships and (Sea 43) the light boats. */
 export const SHIP_KINDS = [...YARD_KINDS, ...BOAT_KINDS] as const;
 
-/** (Sea 22) The yard's two rows: ships for exploring and ships for fighting, each cheapest first. */
-export const SHIP_ROWS = { explore: ['skiff', 'pathfinder'], fight: ['cog', 'galleon', 'frigate', 'ironclad'] } as const;
+/** (Home 37) The one list a shipyard shows and builds, small to great: by what the first of a kind costs. */
+export const SHIP_LIST: readonly (typeof SHIP_KINDS)[number][] = [
+  ...[...YARD_KINDS, ...BOAT_KINDS].sort((a, b) => SHIPS[a].price - SHIPS[b].price || SHIPS[a].unlock - SHIPS[b].unlock),
+];
 
 /**
  * (Sea 22) What the slip is doing, by the rules' progress (0–1): the keel laid, the ribs going up, the planking,

@@ -55,7 +55,8 @@ import { bumpsOf, clearHeading, hullsRound, hullsOf, hullWhat, mayLie, ram, ROOM
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
-import { boatOf, isBoat } from '@/empire/lights/sea/boats';
+import { boatOf } from '@/empire/lights/sea/boats';
+import { isUnlocked } from '@/empire/lights/sea/unlocks';
 import { spared } from '@/empire/lights/shared/spared';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { ofBoats } from '@/empire/lights/sea/boats';
@@ -599,7 +600,7 @@ export default defineRules<DuelBag, Duel>({
     const stuck = (): 'yard' | 'gold' | null => {
       if (!bag.firstLost || bag.sinking || s.ships.length > 0) return null;
       if (!ctx.yardList.length && !ctx.boatyards.length) return 'yard';
-      const cheapest = Math.min(...[...ctx.yardList.map((y) => ({ slip: y.slip, boats: false })), ...ctx.boatyards.map((y) => ({ slip: y.level, boats: true }))].flatMap((y) => SHIP_KINDS.filter((k) => isBoat(k) === y.boats && y.slip >= SHIPS[k].slip).map((k) => SHIPS[k].price)));
+      const cheapest = Math.min(...SHIP_KINDS.filter((k) => isUnlocked(s, k)).map((k) => SHIPS[k].build));
       return s.gold >= cheapest ? null : 'gold';
     };
     // (Sea 19b) The water as a craft sees it: no column anything is built in (a pier, a quay, a span). When it
