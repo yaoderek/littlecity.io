@@ -120,7 +120,7 @@ function piecesOf(api: Treasure): CardAsk {
   const x = GREAT.x as P;
   return {
     title: treasureLines.line('treasure.quarter', { n: api.quarters, of: QUARTERS }),
-    picture: { pts: [{ x: x.x - 90, z: x.z - 62 }, { x: x.x + 90, z: x.z + 62 }], x, by: [], hint: GREAT.hint, watched: [], ground: api.ground, seed: seedOf(GREAT.id) },
+    picture: { pts: [{ x: x.x - 250, z: x.z - 170 }, { x: x.x + 250, z: x.z + 170 }], x, by: [], hint: GREAT.hint, watched: [], ground: api.ground, seed: seedOf(GREAT.id) },
     quarters: api.quarters,
   };
 }

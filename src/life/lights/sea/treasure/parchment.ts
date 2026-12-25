@@ -379,6 +379,19 @@ export function drawParchment(canvas: HTMLCanvasElement, m: MapPicture | null, s
       g.restore();
     }
     g.restore();
+    // What is still missing: the whole sheet's outline and its folds, dotted.
+    g.save();
+    torn(g, w, h, seed);
+    g.moveTo(w / 2, 8);
+    g.lineTo(w / 2, h - 8);
+    g.moveTo(8, h / 2);
+    g.lineTo(w - 8, h / 2);
+    g.globalCompositeOperation = 'destination-over';
+    g.setLineDash([7, 7]);
+    g.lineWidth = 2;
+    g.strokeStyle = 'rgba(255, 250, 232, 0.85)';
+    g.stroke();
+    g.restore();
   }
   // The torn edge's own pen line.
   if (quarters === null || quarters >= 4) {
