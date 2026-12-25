@@ -1313,7 +1313,7 @@ The sound room's words (Look 05, ./sound-room.ts): `s-<id>` a sound of the bank,
 - `tap.start.fell` Tap a tree to fell it.
 - `tap.yard.put` Tap a pale square.
 - `tap.harpooners.gift` New: Harpoon. Tap Harpoon to hook a ship and haul it in
-- **New** `tap.town-step.sorry` Bring {gold} gold to {town}’s pier and tap Say sorry.
+- **New** `tap.town-step.sorry` Bring {gold} gold to {town}’s pier and tap Sorry!
 
 ## life/lights/towns/hail-light/hail-light
 (Sea 33) What she is told when her hail lights a town's shore (./hail-light.rules.ts): what she can do there. Nine languages.
