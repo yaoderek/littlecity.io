@@ -40,7 +40,7 @@ export function drawItem(k: Kit, item: ItemId, x: number, y: number, z: number, 
   } else if (item === 'krakens-arm') {
     // (It is not quite dead: it flexes.)
     const w = 1 + 0.04 * Math.sin(k.t * 2.6);
-    k.cast.put('item-arm', armItemMesh, mulInto(k.m, fly(x, y, z, yaw, lean, 0.1 * Math.sin(k.t * 1.9), 1.25 * size, k.m2), fly(0, 0, 0, 0, 0, 0, w, k.m3)));
+    k.cast.put('item-arm', armItemMesh, mulInto(k.m, fly(x, y, z, yaw, lean, 0.1 * Math.sin(k.t * 1.9), 1.5 * size, k.m2), fly(0, 0, 0, 0, 0, 0, w, k.m3)));
   } else if (item === 'serpents-crest') k.cast.put('item-crest', crestItemMesh, fly(x, y - 0.1 * size, z, yaw, lean, 0, 1.1 * size, k.m));
   else {
     fly(x, y + 0.95 * size, z, yaw, lean, 0, size, k.m);
