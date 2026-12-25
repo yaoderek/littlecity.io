@@ -159,18 +159,6 @@ export const crestMesh = (): MeshData =>
     });
     return b.build();
   });
-/** A line of wind in the air, 1 half long along z, seen from above and from the side. */
-export const windMesh = (): MeshData =>
-  cached('race-wind', () => {
-    const b = new MeshBuilder({ ink: 'terrain' });
-    b.with({ color: '#ffffff', pattern: airborne(PATTERN.none), ink: 'sea' }, () => {
-      b.quad([-0.035, 0, 0.7], [0.035, 0, 0.7], [0.008, 0, -1], [-0.008, 0, -1]);
-      b.quad([0, -0.035, 0.7], [0, 0.035, 0.7], [0, 0.008, -1], [0, -0.008, -1]);
-      b.quad([0, 0.035, 0.7], [0, -0.035, 0.7], [0, -0.008, -1], [0, 0.008, -1]);
-    });
-    return b.build();
-  });
-
 /** A patch of foam lying on the water, longer than wide (1 half long along z). */
 export const ribbonMesh = (): MeshData =>
   cached('race-ribbon', () => {

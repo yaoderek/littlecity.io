@@ -54,7 +54,7 @@
   text-align: center;
 }
 /* (While one is sailed its own keys are the ones that count, and nothing else is asked of her.) */
-.lc-racing .lc-pin, .lc-racing .lc-pin-edge, .lc-racing .lc-sea-cross, .lc-racing .lc-sea-keys, .lc-racing .lc-helm-missions, .lc-racing .lc-job-hint, .lc-racing .lc-job-leave-touch { display: none; }
+.lc-racing .lc-pin, .lc-racing .lc-tutor-hand, .lc-racing .lc-pin-edge, .lc-racing .lc-sea-cross, .lc-racing .lc-sea-keys, .lc-racing .lc-helm-missions, .lc-racing .lc-job-hint, .lc-racing .lc-job-leave-touch { display: none; }
 .lc-race-count {
   position: absolute;
   left: 50%;

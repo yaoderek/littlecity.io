@@ -234,7 +234,7 @@ export const WONDER = { reach: 90, ease: 1.1, room: 1.25, rise: 0.62, aim: 0.42,
 /** The mouse steers only once dragged this far with its button held (CSS pixels). */
 const DRAG = 8;
 /** (Sea 44) The race's eye: its height round her (degrees), how far off for the chase's own, both at rest and how much more at full pace; how soon it follows her round, comes in and goes out; how much farther ahead of her it looks. */
-export const RACE_EYE = { elev: 25, far: 0.74, back: 0.26, wide: 11, turn: 3.4, ease: 1.6, look: 0.7, ahead: 3 } as const;
+export const RACE_EYE = { elev: 24, far: 0.56, back: 0.3, wide: 11, turn: 3.4, ease: 1.6, look: 0.7, ahead: 5 } as const;
 /** The eye rises at most this much over land between it and her. */
 const LIFT = 4;
 /** Half the hull's length (world units). */

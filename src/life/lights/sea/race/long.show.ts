@@ -20,7 +20,7 @@ import { dustPuffMesh, powderSmokeMesh, timberMesh } from '@/parts/lights/battle
 import { wayAt } from './courses';
 import { DASH, paceOf, type Dash } from './dash';
 import type { LongCourse, Slide } from './long.course';
-import { blockMesh, crackMesh, crestMesh, gustMesh, leapMesh, ribbonMesh, stackMesh, windMesh } from './long.meshes';
+import { blockMesh, crackMesh, crestMesh, gustMesh, leapMesh, ribbonMesh, stackMesh } from './long.meshes';
 import { flowAt, LONG_RUN, type Falling, type LongRun, type LongTick } from './long.run';
 import { shadowMesh } from './race.meshes';
 
@@ -134,7 +134,7 @@ export class LongDrawn {
   private drawLedges(r: LongRun, t: number, dt: number): void {
     const low = rough();
     for (const l of this.ledges) {
-      const s = l.slide, [fx, fy, fz] = s.from, f = (l.f ??= r.falling.find((q) => q.slide === s) ?? null), sx = -l.oz, sz = l.ox;
+      const s = l.slide, [fx, , fz] = s.from, fy = s.from[1] - s.r * 0.8, f = (l.f ??= r.falling.find((q) => q.slide === s) ?? null), sx = -l.oz, sz = l.ox;
       const near = Math.hypot(r.hers.x - fx, r.hers.z - fz);
       if (near > 110) {
         for (const b of l.blocks) b.h.setMatrix(HIDDEN);
@@ -238,15 +238,15 @@ export class LongDrawn {
     }
   }
 
-  /** Lines of wind running past her: more, and longer, the faster she goes. */
+  /** Lines of wind on the water, running past her: more, and longer, the faster she goes. */
   private drawWind(d: Dash, dt: number): void {
     const way = paceOf(d) / DASH.top, rate = Math.max(0, way - 0.72) * 34 + (d.gust > 0 ? 22 : 0) + d.lee * 14;
     if (rate <= 0 || (this.wind += dt * rate * (rough() ? 0.35 : 1)) < 1) return;
     this.wind = 0;
-    const k = this.n++, a = d.h, fx = -Math.sin(a), fz = -Math.cos(a), yaw = Math.atan2(fx, fz), side = (k % 2 ? 1 : -1) * (1.6 + spread(k, 1) * 5), on = 3 + spread(k, 2) * 9, y = SEA_Y + 0.5 + spread(k, 3) * 2.8, long = 1.6 + way * 1.6 + spread(k, 4);
+    const k = this.n++, a = d.h, fx = -Math.sin(a), fz = -Math.cos(a), yaw = Math.atan2(fx, fz), side = (k % 2 ? 1 : -1) * (1.6 + spread(k, 1) * 5), on = 3 + spread(k, 2) * 9, long = 1.6 + way * 1.6 + spread(k, 4);
     const x = d.x + fx * on - fz * side, z = d.z + fz * on + fx * side, back = 5 + way * 4;
-    this.foam.play('race-wind', windMesh, 0.5, (t, m) => {
-      place(x - fx * back * t, y, z - fz * back * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.95), 1, long * (0.4 + Math.sin(t * Math.PI)), m);
+    this.foam.play('race-flow', strokeMesh, 0.5, (t, m) => {
+      place(x - fx * back * t, SEA_Y + 0.09, z - fz * back * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.17), 1, long * (0.6 + 1.4 * Math.sin(t * Math.PI)), m);
     });
   }
 

@@ -73,7 +73,7 @@ const CROWDS: readonly Crowd[] = [
 ];
 
 export const LONG: LongCourse = {
-  id: 'stacks', laps: 1, danger: 3, line: MAIN, good: 100,
+  id: 'stacks', laps: 1, danger: 3, line: MAIN, good: 93,
   gates: [
     gate(1, 7), gate(11, 4.4), gate(20, 4.4), gate(27, 3.6), gate(34, 3.6), gate(41, 3.4), gate(48, 3.4), gate(90, 6), gate(107, 5), gate(118, 5),
     gate(137, 5), gate(145, 4.4), gate(158, 5.5), gate(173, 4.6), gate(188, 3.2), gate(203, 5), gate(219, 5.5), gate(233, 4.6), gate(247, 4), gate(264, 7),

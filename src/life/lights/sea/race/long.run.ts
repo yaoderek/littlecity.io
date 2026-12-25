@@ -344,7 +344,10 @@ export function startLong(course: LongCourse, solid: Solid, kind: CraftKind, mor
         // Home: on to where she lies to, out of the way.
         const far = Math.hypot(lies.x - d.x, lies.z - d.z), to = wrap(Math.atan2(-(lies.x - d.x), -(lies.z - d.z)) - d.h);
         move(d, m.along, far < 2 ? 0 : Math.max(-1, Math.min(1, -to * 2)), far < 3 ? 0 : Math.min(0.55, far / 14), 1, m.caught, s, out, dt);
-        if (far < 3) d.vx *= 1 - dt * 2, d.vz *= 1 - dt * 2;
+        if (far < 3) {
+          d.vx *= 1 - dt * 2;
+          d.vz *= 1 - dt * 2;
+        }
       } else {
         const turn = Math.abs(d.w), helm = steerOf(m, i);
         m.still = paceOf(d) < 1.3 && t > 3 ? m.still + dt : 0;
