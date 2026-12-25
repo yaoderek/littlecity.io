@@ -14,7 +14,6 @@
 // --gc: a collection at the end, and what is left. --parts: at the end, what kinds of memory each process holds. --eval: a script put in the page before its own.
 // Prints the footprint over time, its peak, and when the loader went.
 
-/* global localStorage, navigator */
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
