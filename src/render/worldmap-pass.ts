@@ -175,6 +175,8 @@ export interface WorldMapPass {
   ready(): void;
   /** (Tiles T4) Another view of the chart (the helm's small chart): its tiles are wanted too, for a few seconds. */
   look(view: MapView): void;
+  /** A view of it was asked for (the map's, the helm's chart's). */
+  asked(): boolean;
   /** True once anything of the land is there to show. */
   shows(): boolean;
   stats(): MapTileStats;
@@ -498,6 +500,7 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
       views.look = view;
       views.lookAt = performance.now();
     },
+    asked: () => asked,
     shows() {
       return uniforms.tTiles!.value !== null;
     },

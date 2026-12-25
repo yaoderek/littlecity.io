@@ -9,9 +9,16 @@
   pointer-events: none;
   mix-blend-mode: screen;
   opacity: 0;
+  /* (Platform 35) Unlit it leaves the page once faded: seen through, each of the seven kept a layer of the whole screen
+     on the card, 9 MB at a phone's three dots a point. */
+  visibility: hidden;
+  transition: opacity 0.18s ease, visibility 0s linear 0.18s;
+}
+.lc-ship-glow.lc-ship-glow-on {
+  opacity: 1;
+  visibility: visible;
   transition: opacity 0.18s ease;
 }
-.lc-ship-glow.lc-ship-glow-on { opacity: 1; }
 .lc-ship-glow g { filter: blur(6px); }
 .lc-ship-glow path {
   stroke: #ffcf7a;

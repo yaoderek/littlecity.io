@@ -69,6 +69,8 @@ export interface Horizon {
 export function createHorizon(layer: HTMLElement): Horizon {
   const canvas = document.createElement('canvas');
   canvas.className = 'lc-sea-horizon';
+  // (Platform 35) Out of the page while it shows nothing: empty, it still kept a layer of the whole screen on the card.
+  canvas.hidden = true;
   layer.prepend(canvas);
   const g = canvas.getContext('2d');
   let time = 0;
@@ -137,6 +139,7 @@ export function createHorizon(layer: HTMLElement): Horizon {
         held.of(x, STEP).of(footY, STEP).of(hpx, STEP).of(a, 1 / 256);
       }
       for (const id of presence.keys()) if (!seenNow.has(id)) presence.delete(id);
+      canvas.hidden = last.length === 0;
       if (held.same()) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       held.wipe(g);
@@ -149,6 +152,7 @@ export function createHorizon(layer: HTMLElement): Horizon {
     clear() {
       if (g) held.wipe(g);
       held.forget();
+      canvas.hidden = true;
       last = [];
       presence.clear();
       time = 0;
