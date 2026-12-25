@@ -13,6 +13,26 @@
   ],
   "cards": [
     {
+      "id": "h32",
+      "title": "Sailing within five minutes, with a cannon",
+      "area": "Start & economy",
+      "ref": "Home 32",
+      "state": "building",
+      "what": "Repair the boat and go: no second 150 gold, and she starts armed. Also: send ships home, sell a ship, R turns houses, ruins that answer a click, the man on the deck.",
+      "links": [],
+      "updated": "2026-12-25T04:30:00.000Z"
+    },
+    {
+      "id": "h31",
+      "title": "Menus and buildings that explain themselves",
+      "area": "Start & economy",
+      "ref": "Home 31",
+      "state": "building",
+      "what": "Panels scroll, selling fish works, hover shows what a building makes, Blocks a minute, M opens the map at sea, one button for ships, shop and trade.",
+      "links": [],
+      "updated": "2026-12-25T04:30:00.000Z"
+    },
+    {
       "id": "p28",
       "title": "Sailing playable again",
       "area": "Performance",
