@@ -5,7 +5,7 @@
 import { defineRules } from '@/empire/lights/shared/content';
 import { key as cellKey } from '@/core/grid';
 import type { P2 } from './course';
-import { COURSES, courseOf, medalFor, MEDALS, type Medal } from './courses';
+import { BOARD, COURSES, courseOf, medalFor, MEDALS, type Medal } from './courses';
 import { AGAIN, PRIZES } from './prizes';
 import { mendShip, truceFor } from '../../fighting/duel/duel.rules';
 import { paceOf, type FoeClaim, type FoeCraft } from '@/empire/lights/fighting/foes';
@@ -87,7 +87,7 @@ export default defineRules<Bag, Races>({
           ctx.emit('changed', null);
         },
         of: (id) => bag.races[id] ?? NONE,
-        get golds() { return COURSES.filter((c) => bag.races[c.id]?.medal === 'gold').length; },
+        get golds() { return [...BOARD, ...COURSES].filter((c) => bag.races[c.id]?.medal === 'gold').length; },
         prize,
         home(id, t, place, at) {
           const c = courseOf(id)!, k = (bag.races[id] ??= { ...NONE }), medal = medalFor(c, t);

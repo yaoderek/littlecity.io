@@ -4,6 +4,8 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('race', {
   en: {
+    'race.stacks': 'Through the Stacks', 'race.stacks-is': 'One long run: towers, currents, a leap, and the cliffs coming down behind you.',
+    'race.way': '{n}%', 'race.missed': 'Missed a gate: +{n} s', 'race.one-run': 'One run · {t}',
     'race.dock': 'Racers’ Dock', 'race.open': 'See the races', 'race.board': 'Races of the Stacks', 'race.too-slow': 'Come back in a fast boat: a sloop, a catamaran, a whaler, a steamer, a skiff or a pathfinder.',
     'race.needle': 'The Needle’s Eye', 'race.needle-is': 'Twice round, through tight arches of rock.', 'race.rockfall': 'Rockfall', 'race.rockfall-is': 'Watch for dust and shadows: the cliffs come down.',
     'race.fire': 'Running Fire', 'race.fire-is': 'Two captains carry guns. Keep a rock between you and them, or fire back.',
@@ -16,6 +18,8 @@ export default defineLines('race', {
     'race.todo': 'Race in the Stacks', 'race.todo-hint': 'Sail your fast boat to the Racers’ Dock, far to the south',
   },
   zh: {
+    'race.stacks': '穿越石林', 'race.stacks-is': '一路到底：石塔、急流、一次飞跃，还有身后崩塌的悬崖。',
+    'race.way': '{n}%', 'race.missed': '漏过一道门：+{n} 秒', 'race.one-run': '单程 · {t}',
     'race.dock': '赛船码头', 'race.open': '看看比赛', 'race.board': '石林竞速赛', 'race.too-slow': '请驾快船再来：单桅快船、双体船、捕鲸船、蒸汽船、小帆艇或探路船。',
     'race.needle': '针眼', 'race.needle-is': '绕两圈，穿过狭窄的石拱。', 'race.rockfall': '落石', 'race.rockfall-is': '留意尘土和影子：崖石会塌下来。',
     'race.fire': '炮火追逐', 'race.fire-is': '两位船长带着炮。用岩石挡住他们，或者开炮还击。',
@@ -28,6 +32,8 @@ export default defineLines('race', {
     'race.todo': '去石林比赛', 'race.todo-hint': '驾快船去南方远处的赛船码头',
   },
   es: {
+    'race.stacks': 'A través de los Farallones', 'race.stacks-is': 'Una sola carrera larga: torres, corrientes, un salto y los acantilados cayendo a tu espalda.',
+    'race.way': '{n} %', 'race.missed': 'Puerta perdida: +{n} s', 'race.one-run': 'Un recorrido · {t}',
     'race.dock': 'Muelle de Regatas', 'race.open': 'Ver las regatas', 'race.board': 'Regatas de los Farallones', 'race.too-slow': 'Vuelve con un barco rápido: balandra, catamarán, ballenero, vapor, esquife o explorador.',
     'race.needle': 'El Ojo de la Aguja', 'race.needle-is': 'Dos vueltas por arcos de roca estrechos.', 'race.rockfall': 'Desprendimiento', 'race.rockfall-is': 'Atención al polvo y las sombras: los acantilados se caen.',
     'race.fire': 'A Cañonazos', 'race.fire-is': 'Dos capitanes llevan cañones. Pon una roca de por medio o responde al fuego.',
@@ -40,6 +46,8 @@ export default defineLines('race', {
     'race.todo': 'Compite en los Farallones', 'race.todo-hint': 'Lleva tu barco rápido al Muelle de Regatas, lejos al sur',
   },
   fr: {
+    'race.stacks': 'À travers les Piliers', 'race.stacks-is': 'Une seule longue course : des tours, des courants, un saut, et les falaises qui s’écroulent derrière vous.',
+    'race.way': '{n} %', 'race.missed': 'Porte manquée : +{n} s', 'race.one-run': 'Une traite · {t}',
     'race.dock': 'Quai des Régates', 'race.open': 'Voir les courses', 'race.board': 'Courses des Aiguilles', 'race.too-slow': 'Revenez avec un bateau rapide : sloop, catamaran, baleinier, vapeur, esquif ou éclaireur.',
     'race.needle': 'Le Chas de l’aiguille', 'race.needle-is': 'Deux tours, sous des arches de roche étroites.', 'race.rockfall': 'L’Éboulement', 'race.rockfall-is': 'Guettez la poussière et les ombres : les falaises tombent.',
     'race.fire': 'Sous le Feu', 'race.fire-is': 'Deux capitaines ont des canons. Gardez un rocher entre eux et vous, ou ripostez.',
@@ -52,6 +60,8 @@ export default defineLines('race', {
     'race.todo': 'Courir dans les Aiguilles', 'race.todo-hint': 'Menez votre bateau rapide au Quai des Régates, loin au sud',
   },
   pt: {
+    'race.stacks': 'Pelas Torres de Pedra', 'race.stacks-is': 'Uma só corrida longa: torres, correntes, um salto e as falésias a cair atrás de você.',
+    'race.way': '{n}%', 'race.missed': 'Porta perdida: +{n} s', 'race.one-run': 'Um percurso · {t}',
     'race.dock': 'Cais das Regatas', 'race.open': 'Ver as regatas', 'race.board': 'Regatas dos Rochedos', 'race.too-slow': 'Volte com um barco rápido: chalupa, catamarã, baleeiro, vapor, esquife ou explorador.',
     'race.needle': 'O Buraco da Agulha', 'race.needle-is': 'Duas voltas por arcos de rocha apertados.', 'race.rockfall': 'Derrocada', 'race.rockfall-is': 'Atenção à poeira e às sombras: as falésias caem.',
     'race.fire': 'Fogo Cruzado', 'race.fire-is': 'Dois capitães levam canhões. Mantenha uma rocha entre vocês ou atire de volta.',
@@ -64,6 +74,8 @@ export default defineLines('race', {
     'race.todo': 'Corra nos Rochedos', 'race.todo-hint': 'Leve seu barco rápido ao Cais das Regatas, longe ao sul',
   },
   ja: {
+    'race.stacks': '奇岩群を抜けて', 'race.stacks-is': 'ひと続きの長いレース。岩の塔、急流、大ジャンプ、そして背後で崩れる崖。',
+    'race.way': '{n}%', 'race.missed': 'ゲートを逃した：+{n}秒', 'race.one-run': '片道 · {t}',
     'race.dock': 'レース桟橋', 'race.open': 'レースを見る', 'race.board': '石柱群のレース', 'race.too-slow': '速い船で来てください：スループ、カタマラン、捕鯨船、蒸気船、スキフ、探検船。',
     'race.needle': '針の目', 'race.needle-is': '狭い岩のアーチをくぐって2周。', 'race.rockfall': '落石', 'race.rockfall-is': '土ぼこりと影に注意。崖が崩れてきます。',
     'race.fire': '砲火の中を', 'race.fire-is': 'ふたりの船長が大砲を積んでいる。岩を盾にするか、撃ち返そう。',
@@ -76,6 +88,8 @@ export default defineLines('race', {
     'race.todo': '石柱群でレースをする', 'race.todo-hint': '速い船で、はるか南のレース桟橋へ',
   },
   ko: {
+    'race.stacks': '바위 숲을 지나', 'race.stacks-is': '한 번에 달리는 긴 경주: 바위탑, 급류, 한 번의 도약, 그리고 뒤에서 무너지는 절벽.',
+    'race.way': '{n}%', 'race.missed': '관문을 놓침: +{n}초', 'race.one-run': '단판 · {t}',
     'race.dock': '경주 부두', 'race.open': '경주 보기', 'race.board': '바위기둥 경주', 'race.too-slow': '빠른 배로 다시 오세요: 슬루프, 쌍동선, 포경선, 증기선, 스키프, 탐험선.',
     'race.needle': '바늘귀', 'race.needle-is': '좁은 바위 아치를 지나 두 바퀴.', 'race.rockfall': '낙석', 'race.rockfall-is': '먼지와 그림자를 조심하세요. 절벽이 무너집니다.',
     'race.fire': '포화 속으로', 'race.fire-is': '선장 둘이 대포를 실었어요. 바위 뒤로 피하거나 맞서 쏘세요.',
@@ -88,6 +102,8 @@ export default defineLines('race', {
     'race.todo': '바위기둥에서 경주하기', 'race.todo-hint': '빠른 배로 먼 남쪽의 경주 부두에 가세요',
   },
   de: {
+    'race.stacks': 'Durch die Felsnadeln', 'race.stacks-is': 'Ein einziger langer Lauf: Türme, Strömungen, ein Sprung und Klippen, die hinter dir einstürzen.',
+    'race.way': '{n} %', 'race.missed': 'Tor verpasst: +{n} s', 'race.one-run': 'Ein Lauf · {t}',
     'race.dock': 'Regattasteg', 'race.open': 'Rennen ansehen', 'race.board': 'Rennen der Felsnadeln', 'race.too-slow': 'Komm mit einem schnellen Boot wieder: Slup, Katamaran, Walfänger, Dampfer, Skiff oder Kundschafter.',
     'race.needle': 'Das Nadelöhr', 'race.needle-is': 'Zwei Runden durch enge Felsbögen.', 'race.rockfall': 'Steinschlag', 'race.rockfall-is': 'Achte auf Staub und Schatten: Die Klippen stürzen ein.',
     'race.fire': 'Feuergefecht', 'race.fire-is': 'Zwei Kapitäne haben Kanonen. Halte einen Felsen dazwischen oder schieß zurück.',
@@ -100,6 +116,8 @@ export default defineLines('race', {
     'race.todo': 'Rennen in den Felsnadeln', 'race.todo-hint': 'Segle dein schnelles Boot zum Regattasteg, weit im Süden',
   },
   tr: {
+    'race.stacks': 'Kaya Kulelerinin İçinden', 'race.stacks-is': 'Tek uzun bir yarış: kuleler, akıntılar, bir atlayış ve arkanda çöken kayalıklar.',
+    'race.way': '%{n}', 'race.missed': 'Kapı kaçtı: +{n} sn', 'race.one-run': 'Tek koşu · {t}',
     'race.dock': 'Yarış İskelesi', 'race.open': 'Yarışlara bak', 'race.board': 'Kaya Kuleleri Yarışları', 'race.too-slow': 'Hızlı bir tekneyle gel: şalopa, katamaran, balina teknesi, buharlı, skif ya da kâşif.',
     'race.needle': 'İğne Deliği', 'race.needle-is': 'Dar kaya kemerlerinden geçerek iki tur.', 'race.rockfall': 'Kaya Düşmesi', 'race.rockfall-is': 'Toza ve gölgelere dikkat: yamaçlar çöküyor.',
     'race.fire': 'Ateş Altında', 'race.fire-is': 'İki kaptanın topu var. Araya bir kaya koy ya da karşılık ver.',

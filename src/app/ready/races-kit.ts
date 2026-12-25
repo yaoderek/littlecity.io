@@ -2,7 +2,7 @@
 import type { SceneKit } from './scene';
 import { helmAt, layBoatyard, writtenBoats } from './boatyard-kit';
 import type { Course } from '@/life/lights/sea/race/courses';
-import { COURSES } from '@/life/lights/sea/race/courses';
+import { BOARD } from '@/life/lights/sea/race/courses';
 import { DOCK } from '@/life/lights/sea/race/dock';
 import { beginHere } from '@/life/lights/sea/race/race';
 
@@ -12,7 +12,7 @@ export function atRaces(kit: SceneKit, at: { x: number; z: number; heading: numb
   const [id] = writtenBoats(st, [kind]);
   if (id === undefined) return look;
   st.field.look(DOCK.x, DOCK.z, 70);
-  for (const c of COURSES) for (let i = 0; i < c.line.length; i += 6) st.field.look(Math.floor(c.line[i]!.x), Math.floor(c.line[i]!.z), 26);
+  for (const c of BOARD) for (let i = 0; i < c.line.length; i += 6) st.field.look(Math.floor(c.line[i]!.x), Math.floor(c.line[i]!.z), 26);
   helmAt(kit, id, at);
   // (No wonder near takes the helm's eye for its first look round.)
   state.seaWondersSeen = (st.g.plan.wonders ?? []).map((w) => w.id);

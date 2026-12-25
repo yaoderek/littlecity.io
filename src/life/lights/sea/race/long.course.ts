@@ -77,6 +77,8 @@ export const LONG: LongCourse = {
   gates: [
     gate(1, 7), gate(11, 4.4), gate(20, 4.4), gate(27, 3.6), gate(34, 3.6), gate(41, 3.4), gate(48, 3.4), gate(90, 6), gate(107, 5), gate(118, 5),
     gate(137, 5), gate(145, 4.4), gate(158, 5.5), gate(173, 4.6), gate(188, 3.2), gate(203, 5), gate(219, 5.5), gate(233, 4.6), gate(247, 4), gate(264, 7),
+    // (The mouths of the two ways: marked, and neither owed.)
+    gate(56, 4.6), { ...TEETH[4]!, half: 2.7, u: [0.94, 0.34] },
   ],
   way: [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]],
   rivals: RIVALS, falls: [], arches: ARCHES, crowds: CROWDS, slot: 2,

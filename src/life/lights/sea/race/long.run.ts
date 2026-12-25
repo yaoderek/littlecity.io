@@ -68,6 +68,8 @@ export interface LongRun extends RaceRun {
   /** Which gusts blow for her yet. */
   readonly caught: ReadonlySet<P2>;
   readonly solid: readonly Round[];
+  /** The way she is on, and how far along it. */
+  path(): { line: readonly P2[]; i: number };
   go(dt: number, helm: { steer: number; throttle: number }): LongTick;
 }
 export const isLong = (r: RaceRun | null | undefined): r is LongRun => !!r && 'hers' in r;
@@ -212,9 +214,8 @@ export function startLong(course: LongCourse, solid: Solid, kind: CraftKind, mor
     // The ledge: she runs up it and is thrown off its lip.
     const now = ledge(d);
     if (!wasUp) {
-      if (now > 0 && d.vx * lx + d.vz * lz > 2) d.up = Math.max(0, now * lip.high);
-      else if (on0 > 0.55 && now === 0 && past({ ...last, x: lip.x, z: lip.z, ux: lx, uz: lz }, d) > 0) {
-        d.up = lip.high;
+      if (now > 0 && d.vx * lx + d.vz * lz > 2) d.up = Math.min(now * lip.high, d.up + dt * 7);
+      else if (on0 > 0.55 && d.up > lip.high * 0.4 && now === 0 && past({ ...last, x: lip.x, z: lip.z, ux: lx, uz: lz }, d) > 0) {
         d.rise = lip.up;
         d.air = true;
         out.leapt.push(who);
@@ -281,6 +282,7 @@ export function startLong(course: LongCourse, solid: Solid, kind: CraftKind, mor
   const run: LongRun = {
     course, marks: all, rivals: mates.map((m) => m.s), rocks, maw: null, hers: her, falling, waves, caught, solid: rounds,
     dash: (s) => byBoat.get(s)!.d,
+    path: () => along.way(false),
     get t() { return t; },
     get done() { return done; },
     get lap() { return 1; },

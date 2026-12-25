@@ -4,6 +4,7 @@
 export type Medal = 'bronze' | 'silver' | 'gold';
 
 export const PRIZES = {
+  stacks: { win: 350, bronze: 100, silver: 200, gold: 400 },
   needle: { win: 200, bronze: 60, silver: 120, gold: 250 },
   rockfall: { win: 350, bronze: 100, silver: 200, gold: 400 },
   fire: { win: 500, bronze: 150, silver: 300, gold: 600 },

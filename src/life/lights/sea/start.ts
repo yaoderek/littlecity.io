@@ -633,6 +633,7 @@ export function startSea(host: SeaHost): Sea {
     click: (_x: number, _y: number, eye: EyePose, at: HelmClick) => helmClick({ ...at }, eye),
     act: () => void doOffer(ringedNow()),
     rush: () => contentOf(empire, dolphins)?.rush ?? 0,
+    chase: () => race?.chase ?? null,
     shake: (dt: number) => viewShake(view.stage, dt),
     // (No line at the bottom for what is in reach: the ring's word carries the key.)
     inReach: () => null,
@@ -1564,6 +1565,8 @@ export function startSea(host: SeaHost): Sea {
       }
     },
     frame: () => host.jobs.frame,
+    helm: () => ({ steer: voyage.steer, throttle: voyage.throttle }),
+    drive: (at) => void Object.assign(voyage.boat as Boat, at),
   });
   /** (2026-12-25) The next ship of hers with her takes the helm where it is (../fighting/command/next). False: none near. */
   const helmOfNext = (): boolean => {

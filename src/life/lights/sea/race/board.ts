@@ -112,7 +112,7 @@ export class RaceCard {
       const had = k.medal ? MEDALS.indexOf(k.medal) : -1;
       b.innerHTML =
         `${mapOf(c)}<span class="lc-race-what"><b>${this.o.touch ? '' : `<kbd>${i + 1}</kbd>`}${esc(lines.line(`race.${c.id}`))}</b><small>${esc(lines.line(`race.${c.id}-is`))}</small>` +
-        `<span class="lc-race-facts"><span>${esc(lines.line('race.laps', { n: c.laps, t: clockTenth(Math.round(c.good / SHARE.silver / 5) * 5).slice(0, -2) }))}</span>${danger(c.danger)}<span class="lc-race-prize"><i class="lc-race-coin">${COIN_PICTURE}</i>${num(r.prize(c.id))}</span></span></span>` +
+        `<span class="lc-race-facts"><span>${esc(lines.line(c.laps === 1 ? 'race.one-run' : 'race.laps', { n: c.laps, t: clockTenth(Math.round(c.good / SHARE.silver / 5) * 5).slice(0, -2) }))}</span>${danger(c.danger)}<span class="lc-race-prize"><i class="lc-race-coin">${COIN_PICTURE}</i>${num(r.prize(c.id))}</span></span></span>` +
         `<span class="lc-race-medals">${MEDALS.map((m, n) => `<span${n <= had ? ' data-hers' : ''}>${medalArt(m, n <= had)}<i>${clockTenth(timeFor(c, m))}</i></span>`).join('')}${k.best === null ? '' : `<em>${esc(lines.line('race.your-best', { t: clockTenth(k.best) }))}</em>`}</span>`;
       b.addEventListener('click', () => this.o.start(c.id));
       rows.append(b);

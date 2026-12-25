@@ -23,10 +23,14 @@ import { ShipBody } from '@/life/ships/body';
 import { canvasOfDye } from '@/parts/actors/ships/empire/canvas';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { dustPuffMesh, powderSmokeMesh, swivelGunMesh } from '@/parts/lights/battle';
-import { COURSES, wayAt, type Course } from './courses';
+import { BOARD, wayAt, type Course } from './courses';
 import { DOCK } from './dock';
 import { raceOf, type Drawn, type RaceShown } from './race';
 import { MawDrawn } from './maw.draw';
+import { LongDrawn } from './long.show';
+import { isLong, type LongTick } from './long.run';
+import type { LongCourse } from './long.course';
+import { waveSwellOf } from '@/life/lights/fighting/wonder-fights/swell';
 import { archMesh, boulderMesh, buoyMesh, scrapMesh, shadowMesh, streakMesh, trophyMesh, wayMesh } from './race.meshes';
 import rules from './race.rules';
 import { RACE, type Rock, type Sailed } from './run';
@@ -80,6 +84,7 @@ interface State {
   /** Arrowheads on the water, to the next two gates. */
   way: InstanceHandle[];
   maw: MawDrawn | null;
+  long: LongDrawn | null;
   streak: number;
   home: number;
   m: Mat4;
@@ -104,6 +109,8 @@ function clearCourse(st: State): void {
   st.way.length = 0;
   st.maw?.release();
   st.maw = null;
+  st.long?.release();
+  st.long = null;
   st.course = null;
 }
 function clearAll(st: State): void {
@@ -127,7 +134,7 @@ function layCourse(st: State, c: Course): void {
       const d = Math.hypot(p.x - g.x, p.z - g.z);
       if (d < near - 0.4) [near, at] = [d, i];
     });
-    const [ux, uz] = wayAt(c.line, gate === 0 ? Math.max(at, 1) : at);
+    const [ux, uz] = g.u ?? wayAt(c.line, gate === 0 ? Math.max(at, 1) : at);
     for (const s of [-1, 1] as const) {
       const look = gate === 0 ? 'start' : s < 0 ? 'left' : 'right';
       st.buoys.push({ gate, x: g.x - uz * g.half * s, z: g.z + ux * g.half * s, ox: 0, oz: 0, yaw: 0, look, h: st.stage.spawnMesh(buoyMesh(look), HIDDEN), gilt: null });
@@ -189,8 +196,8 @@ function drawBoats(st: State, r: RaceShown, dt: number, t: number, signals: Sign
     body.setAll(r.run?.rivals.some((q) => q.boat === boat) || way > 0.05 ? 1 : 0.3);
     body.trim(dt, { lee, along: w.dirX * sin + w.dirZ * cos, strength: w.strength }, 0.8);
     swellAt(t, 0.61 + i * 0.27, 1.5, w.strength * (1 + way), b.swell);
-    const mid = ((body.rig.bow + body.rig.stern) / 2) * b.scale;
-    fly(boat.x - sin * mid, SEA_Y + b.swell.heave * 0.5, boat.z - cos * mid, b.yaw, b.swell.pitch * 0.5 - way * 0.03, b.swell.roll * 0.5 + Math.sign(lee || 1) * way * 0.18, b.scale, st.m);
+    const mid = ((body.rig.bow + body.rig.stern) / 2) * b.scale, toss = waveSwellOf(st.stage, boat.x, boat.z, b.yaw);
+    fly(boat.x - sin * mid, SEA_Y + b.swell.heave * 0.5 + toss.heave, boat.z - cos * mid, b.yaw, b.swell.pitch * 0.5 - way * 0.03 + toss.pitch, b.swell.roll * 0.5 + Math.sign(lee || 1) * way * 0.18 + toss.roll, b.scale, st.m);
     if (sunk >= 0) {
       // Beaten: she heels over, settles by the stern and is gone, her captain left waving in the water.
       const u = Math.min(1, sunk / RACE.sinks), e = u * u;
@@ -216,7 +223,7 @@ function drawBoats(st: State, r: RaceShown, dt: number, t: number, signals: Sign
     b.man.at({ x: m[0]! * cx + m[4]! * y + m[8]! * back + m[12]!, y: m[1]! * cx + m[5]! * y + m[9]! * back + m[13]!, z: m[2]! * cx + m[6]! * y + m[10]! * back + m[14]! }, b.yaw);
     if (sunk > 0.8) b.man.at({ x: boat.x - sin * 1.6, y: SEA_Y - 0.42 + Math.sin(t * 2.2 + i) * 0.07, z: boat.z - cos * 1.6 }, b.yaw + Math.sin(t * 0.7) * 0.4);
     b.man.update(dt);
-    if ((b.wake -= dt) <= 0 && way > 0.12 && sunk < 0) {
+    if ((b.wake -= dt) <= 0 && way > 0.12 && sunk < 0 && !isLong(r.run)) {
       b.wake = 0.32;
       wakeRing(st.stage, boat.x - fx * 1.9, boat.z - fz * 1.9, 0.3, 2.6, 1.5);
     }
@@ -284,17 +291,23 @@ function drawRocks(st: State, r: RaceShown, dt: number, t: number): void {
 function drawWay(st: State, r: RaceShown, t: number): void {
   const run = r.run, a = run && !run.over ? run.next : null, last = run?.marks[run.done + 1] ?? a, line = run?.course.line;
   let n = 0;
-  if (run && a && last && line) {
-    const from = Math.max(run.at + 1.4, 0), to = Math.min(last.at, from + WAY);
-    for (let s = Math.ceil(from) + ((t * 1.6) % 1) - 1; s < to && n < WAY; s += 1) {
+  const lay = (line: readonly { x: number; z: number }[], at: number, end: number, first: number, most: number): void => {
+    const from = Math.max(at + 1.4, 0), to = Math.min(end, from + most);
+    for (let s = Math.ceil(from) + ((t * 1.6) % 1) - 1; s < to && n < WAY * 2; s += 1) {
       if (s < from) continue;
       const i = Math.min(line.length - 2, Math.floor(s)), u = s - i, p = line[i]!, q = line[i + 1]!;
       // (Grown in before her and gone at the far gate; none under a buoy's line.)
-      const k = Math.min(1, (s - from) / 1.2, (to - s) / 1.2) * (s > a.at ? 0.62 : 1);
+      const k = Math.min(1, (s - from) / 1.2, (to - s) / 1.2) * (s > first ? 0.62 : 1);
       const h = (st.way[n++] ??= st.stage.spawnMesh(wayMesh(), HIDDEN));
       h.setMatrix(place(p.x + (q.x - p.x) * u, SEA_Y + 0.1, p.z + (q.z - p.z) * u, Math.atan2(q.x - p.x, q.z - p.z), Math.max(0.01, k), 1, Math.max(0.01, k), st.m));
     }
-  }
+  };
+  if (isLong(run) && !run.over) {
+    // (Where the way parts both are marked, till she has taken one.)
+    const c = run.course.short, w = run.path();
+    lay(w.line, w.i, w.line.length - 1, w.i + 9, WAY);
+    if (run.short === null && run.at > c.from - 12 && run.at < c.from + 6) lay(c.line, Math.max(-1.4, run.at - c.from - 1.4), c.line.length - 1, 99, Math.max(4, run.at + WAY - c.from));
+  } else if (run && a && last && line) lay(line, run.at, last.at, a.at, WAY);
   for (; n < st.way.length; n++) st.way[n]!.setMatrix(HIDDEN);
 }
 
@@ -311,6 +324,7 @@ function drawSunk(st: State, r: RaceShown): void {
 /** What came of the race's last ticks: a rock breaking off, one down, someone struck. */
 function drawTicks(st: State, r: RaceShown): void {
   for (const k of r.ticks) {
+    if (isLong(r.run) && st.long) st.long.tick(r.run, k as LongTick);
     for (const q of k.told) soundAt(st.stage, 'hit-stone', { x: q.fall.from[0], z: q.fall.from[2], y: q.fall.from[1] }, { gain: 0.9, rate: 0.8 });
     for (const q of k.down) {
       const f = q.fall;
@@ -371,7 +385,7 @@ function drawTrophies(st: State, t: number, signals: Signals): void {
 export default defineSystem<State>({
   id: 'lights.sea.race',
   order: 49,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), course: null, buoys: [], boats: new Map(), arches: [], lumps: [], trophies: [], way: [], maw: null, streak: 0, home: 0, m: [...HIDDEN], m2: [...HIDDEN], m3: [...HIDDEN], lost: new WeakSet() }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), course: null, buoys: [], boats: new Map(), arches: [], lumps: [], trophies: [], way: [], maw: null, long: null, streak: 0, home: 0, m: [...HIDDEN], m2: [...HIDDEN], m3: [...HIDDEN], lost: new WeakSet() }),
   update(st, dt, signals) {
     const r = raceOf(st.stage), from = lookingFrom(st.stage), t = signals.time.seconds;
     drawTrophies(st, t, signals);
@@ -380,7 +394,7 @@ export default defineSystem<State>({
       if (st.boats.size || st.course) clearAll(st);
       return;
     }
-    if (!st.arches.length) for (const c of COURSES) c.arches.forEach((a, i) => {
+    if (!st.arches.length) for (const c of BOARD) c.arches.forEach((a, i) => {
       const dx = a.b.x - a.a.x, dz = a.b.z - a.a.z;
       st.arches.push(st.stage.spawnMesh(archMesh(Math.hypot(dx, dz), a.high, a.thick, i + 1), fly((a.a.x + a.b.x) / 2, SEA_Y, (a.a.z + a.b.z) / 2, Math.atan2(-dz, dx))));
     });
@@ -391,6 +405,7 @@ export default defineSystem<State>({
     if (st.course) drawBuoys(st, r, dt, t, signals);
     drawBoats(st, r, dt, t, signals);
     drawRocks(st, r, dt, t);
+    if (isLong(r.run)) (st.long ??= new LongDrawn(st.stage, r.course as LongCourse)).draw(r.run, t, dt);
     drawWay(st, r, t);
     if (r.run?.maw || st.maw) (st.maw ??= new MawDrawn(st.stage, st.fx)).draw(r.run?.maw ?? null, r.her ?? from, t, dt);
     drawSunk(st, r);

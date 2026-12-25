@@ -4,6 +4,7 @@
 
 import type { P2 } from './course';
 import { LINES } from './lines.data';
+import { LONG } from './long.course';
 import type { Maw } from './maw';
 import type { Ways } from './pilot';
 import type { Medal } from './prizes';
@@ -55,8 +56,8 @@ export interface Course {
   /** 1 to 5. */
   danger: number;
   line: readonly P2[];
-  /** The gates, the start (and finish) first; `half`: columns from the middle to a buoy. */
-  gates: readonly (P2 & { half: number })[];
+  /** The gates, the start (and finish) first; `half`: columns from the middle to a buoy; `u`: the way through, where the line does not tell it. */
+  gates: readonly (P2 & { half: number; u?: readonly [number, number] })[];
   /** Each lap's gates in turn, the finish the last of the last. */
   way: readonly (readonly number[])[];
   rivals: readonly Rival[];
@@ -183,9 +184,11 @@ export const COURSES: readonly Course[] = [
     },
   },
 ];
-/** The races on the board. (2026-12-25, Derek on Rockfall: "it's genuinely not fun": the others are kept, and off it, till one race is a joy.) */
-export const BOARD: readonly Course[] = COURSES.filter((c) => c.id === 'needle');
-export const courseOf = (id: string): Course | null => COURSES.find((c) => c.id === id) ?? null;
+/** (2026-12-25, Derek on Rockfall: "it's genuinely not fun": the four before the long race are kept, sailed by their tests, and off the board.) */
+/** What is on the board now: the one long race. */
+export const BOARD: readonly Course[] = [LONG];
+const ALL: readonly Course[] = [...BOARD, ...COURSES];
+export const courseOf = (id: string): Course | null => ALL.find((c) => c.id === id) ?? null;
 
 /** Seconds for a medal of a course. */
 export const timeFor = (c: Course, m: Medal): number => Math.round((c.good / SHARE[m]) * 10) / 10;
