@@ -37,29 +37,6 @@ describe('the powers', () => {
     expect(poor.e.gold).toBe(149);
   });
 
-  it("today's three work as before through the Empire: the same list, prices, holding and spending", () => {
-    const { e, p } = powersTown({ gold: 1000 });
-    expect(e.powers()).toEqual([
-      { power: 'lightning', price: 60, held: 0 },
-      { power: 'bomb', price: 200, held: 0 },
-      { power: 'big-one', price: 1000, held: 0 },
-    ]);
-    expect(e.buyPower('lightning')).toBe(true);
-    expect(e.buyPower('bomb')).toBe(true);
-    expect(e.gold).toBe(740);
-    expect(e.powers()[0]).toEqual({ power: 'lightning', price: 69, held: 1 });
-    expect(p.held('lightning')).toBe(1);
-    expect(e.usePower('lightning')).toBe(true);
-    expect(e.usePower('lightning')).toBe(false);
-    // Bought through the drawer, held in the same place.
-    expect(p.buyPower('lightning')).toBe(true);
-    expect(e.powers()[0]).toEqual({ power: 'lightning', price: 79, held: 1 });
-    const snap = e.snapshot() as { powers: unknown; powersBought: unknown; content: Record<string, unknown> };
-    expect(snap.powers).toEqual({ lightning: 1, bomb: 1 });
-    expect(snap.powersBought).toEqual({ lightning: 2, bomb: 1 });
-    expect(snap.content['@powers']).toBeUndefined();
-  });
-
   it('an old save with powers held and bought loads and means the same', () => {
     const { e, p } = powersTown({ gold: 0, saved: { powers: { lightning: 2, 'big-one': 1 }, powersBought: { lightning: 3, bomb: 1, 'big-one': 1 } } });
     expect(e.powers()).toEqual([

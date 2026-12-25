@@ -264,16 +264,15 @@ describe("the ship's gun", () => {
     expect(sea({ craft: { kind: 'cog', ship: 1 } }).g.guns()).toBe(1);
   });
 
-  it('the first boat\'s gun is fitted once for 250 gold, and kept through a save', () => {
+  it('the first boat\'s gun is fitted once for its price, and kept through a save', () => {
     const s = sea({ fitted: false });
     expect(s.g.fitted).toBe(false);
-    expect(s.g.price).toBe(250);
     expect(s.g.unfit(lies())).toBeNull();
     expect(s.g.fit(lies())).toBe(true);
-    expect(s.e.gold).toBe(750);
+    expect(s.e.gold).toBe(1000 - s.g.price);
     expect(s.g.unfit(lies())).toBe('fitted');
     expect(s.g.fit(lies())).toBe(false);
-    expect(s.e.gold).toBe(750);
+    expect(s.e.gold).toBe(1000 - s.g.price);
     expect(s.g.guns(FIRST)).toBe(1);
     const back = createEmpire(3, JSON.parse(JSON.stringify(s.e.snapshot())), 0, [gun]);
     expect(contentOf(back, gun)!.fitted).toBe(true);

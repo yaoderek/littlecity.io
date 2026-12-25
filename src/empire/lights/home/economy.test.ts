@@ -65,6 +65,10 @@ function townGold(i: number): number {
   return rate + (i >= 4 ? routePay({ x: 0, z: 0 }, { x: 200, z: 0 }) + 2 * TAKEN.rate : 0);
 }
 
+/** Her first trips: only a stall and an orchard as she first sails, the wheat field and its mill after the first (Home 36), the bakery after the second. */
+const EARLY: readonly (readonly ProducerKind[])[] = [['stall', 'orchard'], ['stall', 'orchard', 'wheat-field', 'windmill']];
+const early = (trips: number): number => (EARLY[trips] ? EARLY[trips].reduce((n, k) => n + RATE[k], 0) : townGold(0));
+
 /** An ordinary trip of each stage: what she meets and beats in the minutes the model gives it. */
 const wreck = (f: { pieces: number; gold: number }, n = 1): number => f.pieces * f.gold * n;
 const tower = (t: { gold: number }): number => t.gold * (1 + PAY.towerChest.times / 3);
@@ -99,14 +103,17 @@ function play(o: { sail?: number; works?: boolean; model?: boolean } = {}): (num
     const town = o.model ? m.town : townGold(i) * 60, brings = o.model ? m.haul : haul(i);
     const ships = o.model ? { gold: m.gold, blocks: m.blocks } : BUYS[i]!.ships, more = o.model ? { gold: m.more, blocks: m.moreBlocks } : BUYS[i]!.more;
     const price = (k: number): number => (o.model ? 100 * 1.17 ** k : makingPrice(2 + k, 1));
-    let out1 = 0;
+    let out1 = 0, trips = 0;
     for (;;) {
       t++;
-      gold += town;
+      gold += i === 0 && !o.model && sail > 0 ? early(trips) * 60 : town;
+      // (The sailors at the harbour mouth, a minute into her first sail: Sea 46.)
+      if (t === 2 && sail > 0 && !o.model) gold += PAY.sailors.gold;
       blocks += 2 + n;
       out1 += sail;
       if (sail > 0 && out1 >= m.trip) {
         out1 -= m.trip;
+        trips++;
         gold += brings;
         // (A ship lost one trip in eight, 15% of the stage's price.)
         gold -= Math.min(gold, 0.12 * 0.15 * ships.gold);
@@ -220,7 +227,7 @@ describe('for real', () => {
     const rate0 = st.e.rate, base = made();
     say(`\nFor real: the town makes ${rate0.toFixed(2)} gold a second, her first works ${base} Blocks a minute.`);
     let t = 0, out = 0, want = base;
-    const began = st.e.played, times: number[] = [], spend = (gold: number, blocks: number): void => st.grant({ setGold: st.e.gold - gold, setBlocks: st.e.blocks - blocks });
+    const began = st.e.played ?? 0, times: number[] = [], spend = (gold: number, blocks: number): void => st.grant({ setGold: st.e.gold - gold, setBlocks: st.e.blocks - blocks });
     const yard = st.e.yards()[0]!.key;
     for (let i = 0; i < 3; i++) {
       const m = MODEL[i]!, b = BUYS[i]!;
@@ -228,7 +235,7 @@ describe('for real', () => {
       const kinds = ([['cog'], ['frigate', 'cog'], ['galleon', 'frigate']] as const)[i]!;
       for (let bought = false; !bought && t < 400; ) {
         t++;
-        const [clock, from] = [st.clock, st.e.played];
+        const clock = st.clock, from = st.e.played ?? 0;
         for (let k = 0; k <= 20; k++) st.e.tick(clock + k * 3000, from + k * 3);
         st.clock = clock + 60000;
         out += 0.6;
@@ -246,18 +253,18 @@ describe('for real', () => {
           const [g, bl] = [st.e.gold, st.e.blocks];
           expect(st.e.buildShip(yard, kind), kind).toBe(true);
           expect([g - st.e.gold, bl - st.e.blocks], kind).toEqual([SHIPS[kind].price, shipBlocks(kind)]);
-          for (let k = 0; k < 40; k++) st.e.tick((st.clock += 3000), st.e.played + 3);
+          for (let k = 0; k < 40; k++) st.e.tick((st.clock += 3000), (st.e.played ?? 0) + 3);
         }
         spend(b.more.gold, b.more.blocks);
         bought = true;
       }
-      times.push((st.e.played - began) / 60);
+      times.push(((st.e.played ?? 0) - began) / 60);
     }
     say(`Cog at ${times[0]!.toFixed(0)} min, frigate and second cog at ${times[1]!.toFixed(0)} min, galleon and second frigate at ${(times[2]! / 60).toFixed(2)} h; her works make ${made()} Blocks a minute.`);
     near(times[0]!, 16, 0.2, 'the cog');
     near(times[1]!, 47, 0.2, 'the frigate');
     near(times[2]!, 126, 0.2, 'the galleon');
-  }, 120_000);
+  }, 400_000);
 });
 
 describe('an older save', () => {

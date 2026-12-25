@@ -157,6 +157,9 @@ export const PAY = {
     again: 40,
   },
 
+  /** The shipwrecked sailors at the harbour mouth, a minute into her first sail: gold, with the cannon they give her (Sea 46). */
+  sailors: { gold: 100 },
+
   /** Her own ships' wreckage, to pick up again. */
   hers: {
     first: { gold: 5, blocks: 2 }, dinghy: { gold: 5, blocks: 1 }, cog: { gold: 40, blocks: 4 },
