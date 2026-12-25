@@ -40,6 +40,17 @@ export function tellsText(x: Tells): string {
   return does ? `${name} · ${does}` : name;
 }
 
+/**
+ * (Home 38) Why it pays what it pays, under its name: "×2.5 for 1 town and 2 lighthouses"; before the first of either, what
+ * would make it more. '' for what pays no gold, and while she has not sailed yet.
+ */
+export function reachText(x: Tells, sails: boolean): string {
+  if (!x.reach) return '';
+  const { towns, lights, times } = x.reach;
+  if (towns + lights === 0) return sails ? lines.line('tells.reach-none') : '';
+  return lines.line('tells.reach', { k: trim(times), towns: lines.line('tells.towns', { n: towns }), lights: lines.line('tells.lights', { n: lights }) });
+}
+
 export function createTellsUi(o: { empire(): Empire; plans(): { world: World; shape: ShapePlan }; worldToScreen(p: Vec3): readonly [number, number]; screenToRay(x: number, y: number): { origin: Vec3; dir: Vec3 } | undefined }): TellsUi {
   const tag = el('div', { class: 'lc-yard-tag lc-tells', attrs: { 'data-ui': 'tells', hidden: '' } });
   let pointer: { x: number; y: number } | null = null;
@@ -68,8 +79,8 @@ export function createTellsUi(o: { empire(): Empire; plans(): { world: World; sh
     let y = 0, sx = 0, sz = 0;
     for (const c of wide) [y, sx, sz] = [Math.max(y, keyY(c)), sx + keyX(c) + 0.5, sz + keyZ(c) + 0.5];
     on = { cells: new Set([cell, ...x.cells, ...(st?.cells ?? [])]), top: [sx / wide.length, (y + 1) * CELL_H + ROOF, sz / wide.length] };
-    const text = tellsText(x);
-    if (tag.textContent !== text) tag.textContent = text;
+    const text = tellsText(x), why = reachText(x, o.empire().boat.repaired);
+    if (tag.textContent !== text + why) tag.replaceChildren(el('span', { text }), ...(why ? [el('small', { text: why })] : []));
     tag.hidden = false;
   };
 

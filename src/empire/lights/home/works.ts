@@ -17,7 +17,7 @@
 import type { ProducerKind } from '../../lights-api';
 import { BLOCK_PRICE } from '../shared/tuning';
 import { DIR4, keyX, keyZ, type CellKey } from '@/core/grid';
-import { FACTORY, FURTHER, GROWS, MARKET, RATE, WORKS } from './tuning';
+import { FACTORY, FURTHER, GROWS, MARKET, RATE, REACH_PAYS, WORKS } from './tuning';
 
 export type WorkKind = 'sawpit' | 'quarry' | 'brickworks' | 'factory';
 export const WORK_KINDS: readonly WorkKind[] = ['sawpit', 'quarry', 'brickworks', 'factory'];
@@ -64,7 +64,10 @@ export function shareOf(kind: ProducerKind, n: number): number {
 }
 
 /** Gold a second at that share, as it is said and paid: whole hundredths, never nothing. */
-export const paidAt = (full: number, share: number): number => (full <= 0 ? 0 : share >= 1 ? full : Math.max(0.01, cents(full * share)));
+export const paidAt = (full: number, share: number): number => (full <= 0 ? 0 : share === 1 ? full : Math.max(0.01, cents(full * share)));
+
+/** (Home 38) How many times its first pay a building pays, with so many towns joined and lighthouses lit. */
+export const reachTimes = (n: number): number => 1 + REACH_PAYS.each * n;
 
 /** Blocks a minute a yard makes. */
 export function blocksAt(kind: WorkKind, level: 1 | 2 | 3, good: boolean, share = 1): number {
