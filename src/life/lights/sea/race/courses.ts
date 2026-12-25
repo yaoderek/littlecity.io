@@ -8,7 +8,7 @@ import type { Maw } from './maw';
 import type { Ways } from './pilot';
 import type { Medal } from './prizes';
 
-export type RaceId = 'needle' | 'rockfall' | 'fire' | 'maw';
+export type RaceId = 'stacks' | 'needle' | 'rockfall' | 'fire' | 'maw';
 export type { Medal };
 export const MEDALS: readonly Medal[] = ['bronze', 'silver', 'gold'];
 export type Captain = 'marten' | 'oda' | 'finn' | 'pell' | 'brask';
@@ -224,7 +224,7 @@ export function marks(c: Course): readonly Mark[] {
 }
 /** The line's way at a point of it (a unit). */
 export function wayAt(l: readonly P2[], i: number): [number, number] {
-  const a = l[Math.max(0, i - 1)]!, b = l[Math.min(l.length - 1, i + 1)]!, d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  const a = l[Math.max(0, Math.min(l.length - 2, i - 1))]!, b = l[Math.max(1, Math.min(l.length - 1, i + 1))]!, d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
   return [(b.x - a.x) / d, (b.z - a.z) / d];
 }
 /** Where the boats lie at the start: two rows behind the line, the rivals in turn and hers (the last of the list) at the course's own `slot`. */
