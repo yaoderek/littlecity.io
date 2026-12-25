@@ -2,7 +2,7 @@
 // ./index.ts, which every table of the ships reads (speed, lamp, hull, slots, prices): a new one is a file here and its drawing.
 
 /** The ships the wonders give, one of each. */
-export type GiftKind = 'bellship' | 'isleship' | 'greenship';
+export type GiftKind = 'isleship';
 
 export interface GiftDef {
   /** The wonder that gives her (its slot on the chart: src/world/big/chart.ts). */
@@ -10,6 +10,8 @@ export interface GiftDef {
   /** Sunk, she is built again at a shipyard of this level for this gold, in these minutes. */
   slip: number;
   price: number;
+  /** Blocks, besides (Home 33). */
+  blocks: number;
   minutes: number;
   /** Columns a second and degrees a second at the helm. */
   top: number;

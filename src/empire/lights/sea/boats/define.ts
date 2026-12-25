@@ -9,6 +9,8 @@ export interface BoatDef {
   level: 1 | 2 | 3 | 4 | 5;
   /** Gold, and minutes on the slip. */
   price: number;
+  /** Blocks, besides (Home 33). */
+  blocks: number;
   minutes: number;
   /** Columns a second and degrees a second at the helm. */
   top: number;

@@ -11,7 +11,8 @@ const ms: number[] = [];
 let play = -1;
 const frame = (): void => {
   try {
-    if (film.ready()) {
+    film.behind();
+    if (film.whole()) {
       if (play >= 0) at = (performance.now() - play) / 1000;
       const b = (window as unknown as { board?: string }).board;
       if (b) film.ink.end(BOARDS[b]!(film));

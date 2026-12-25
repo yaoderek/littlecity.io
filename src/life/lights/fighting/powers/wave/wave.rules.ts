@@ -5,7 +5,7 @@ import { definePower } from '../define';
 
 export default definePower({
   name: 'wave',
-  price: 400,
+  price: 1000,
   mark: { kind: 'line', most: 16, width: 2, on: 'water' },
   lasts: 0,
   foe: { hits: 1, carry: 8, wide: false, late: 20 },

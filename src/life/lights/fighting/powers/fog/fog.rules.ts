@@ -5,7 +5,7 @@ import { definePower } from '../define';
 
 export default definePower({
   name: 'fog',
-  price: 150,
+  price: 250,
   mark: { kind: 'circle', r: 8, on: 'water' },
   lasts: 30,
   foe: { hits: 0, carry: 0, wide: true, late: 20 },

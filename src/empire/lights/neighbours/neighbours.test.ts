@@ -158,13 +158,13 @@ describe('joining for a price', () => {
     return start({ ...snap, gold });
   }
 
-  test('800 for the first town asked, 1,200 for the next; refused wary or short of gold', () => {
+  test('one price for the first town asked, a dearer for the next; refused wary or short of gold', () => {
     const { e, n } = friendly(JOIN.prices[0]! + JOIN.prices[1]!);
-    expect(n.joinPrice('hale')).toBe(800);
+    expect(n.joinPrice('hale')).toBe(JOIN.prices[0]);
     expect(e.askToJoin('hale')).toBe(true);
     expect(e.gold).toBe(JOIN.prices[1]);
     expect(n.joinWhy('hale')).toBe('joined');
-    expect(n.joinPrice('far')).toBe(1200);
+    expect(n.joinPrice('far')).toBe(JOIN.prices[1]);
     expect(e.askToJoin('far')).toBe(true);
     expect(e.gold).toBe(0);
     expect(e.towns().every((t) => t.joined)).toBe(true);
@@ -188,12 +188,12 @@ describe('joining for a price', () => {
     expect(cool.e.askToJoin('hale')).toBe(true);
   });
 
-  test('the count of towns asked is saved: the next price stays 1,200', () => {
-    const { e } = friendly(800);
+  test('the count of towns asked is saved: the next price stays the dearer', () => {
+    const { e } = friendly(JOIN.prices[0]!);
     e.askToJoin('hale');
     const back = createEmpire(1, e.snapshot(), 0, CONTENT);
     back.setTowns(TOWNS);
-    expect(neighboursOf(back).joinPrice('far')).toBe(1200);
+    expect(neighboursOf(back).joinPrice('far')).toBe(JOIN.prices[1]);
     expect(neighboursOf(back).joinPrice('hale')).toBeNull();
   });
 });
@@ -216,7 +216,7 @@ describe('a save from before this order', () => {
     const n = neighboursOf(old);
     expect(n.hailed('hale')).toBe(true);
     expect(n.hail('hale')).toBe(false);
-    expect(n.joinPrice('hale')).toBe(800);
+    expect(n.joinPrice('hale')).toBe(JOIN.prices[0]);
 
     // (Slice 03) A bag from before take-on and give were cut: its hold, wants met and loads are read and dropped.
     snap.content[NEIGHBOURS_BAG] = { towns: { hale: { hailed: true, met: ['apples'], loads: 1, quiet: 3 } }, hold: 'apples', joins: 1 };

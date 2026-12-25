@@ -188,9 +188,9 @@ export function buildingsNear(shape: ShapePlan, beach: { x: number; z: number },
 /** Plans the raid at its first longship, and starts keeping it: the bell at `bellAt` on the stage's clock. */
 export function keepRaid(
   s: KeptState,
-  o: { id: number; seed: number; first: boolean; raiders: number; ships: number; beach: { x: number; z: number }; buildings: RaidBuilding[]; treasury: { x: number; z: number } | null; warned: boolean; kind?: RaidPlan['input']['kind']; bellAt: number },
+  o: { id: number; seed: number; first: boolean; raiders: number; ships: number; beach: { x: number; z: number }; buildings: RaidBuilding[]; treasury: { x: number; z: number } | null; warned: boolean; kind?: RaidPlan['input']['kind']; folk?: boolean; walled?: number; bellAt: number },
 ): Kept {
-  const plan = planRaid({ seed: o.seed, id: o.id, first: o.first, raiders: o.raiders, ships: o.ships, beach: o.beach, buildings: o.buildings, treasury: o.treasury, warned: o.warned, ...(o.kind ? { kind: o.kind } : {}) });
+  const plan = planRaid({ seed: o.seed, id: o.id, first: o.first, raiders: o.raiders, ships: o.ships, beach: o.beach, buildings: o.buildings, treasury: o.treasury, warned: o.warned, ...(o.kind ? { kind: o.kind } : {}), ...(o.folk ? { folk: true } : {}), ...(o.walled ? { walled: o.walled } : {}) });
   const bands = plan.ships.map((sh) => plan.raiders.filter((r) => r.ship === sh.ship).map((r) => r.raider));
   const k: Kept = {
     id: o.id,

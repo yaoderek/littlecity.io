@@ -23,8 +23,8 @@ const gunner = defineRules({
 const layOf = (e: Empire): number => (e as unknown as { foes(): readonly Foe[] }).foes().find((f) => f.id === 'gunner-1')!.armed!.lay;
 
 describe('fog', () => {
-  it('costs 150 gold: a circle of 8 columns on the water that lasts 30 s, every ring wide, longships 20 s late, no hits', () => {
-    expect(fog).toMatchObject({ name: 'fog', price: 150, mark: { kind: 'circle', r: 8, on: 'water' }, lasts: 30, foe: { hits: 0, carry: 0, wide: true, late: 20 }, own: { hits: 0, carry: 0, wide: true, ruins: 0 } });
+  it('is a circle of 8 columns on the water that lasts 30 s, every ring wide, longships 20 s late, no hits', () => {
+    expect(fog).toMatchObject({ name: 'fog', mark: { kind: 'circle', r: 8, on: 'water' }, lasts: 30, foe: { hits: 0, carry: 0, wide: true, late: 20 }, own: { hits: 0, carry: 0, wide: true, ruins: 0 } });
   });
 
   it('holds her gun wide on a foe inside it, and every foe gun laid at her inside it; tight again when it lifts', () => {
@@ -32,7 +32,7 @@ describe('fog', () => {
     const p = contentOf(s.e, powers)!;
     s.put(off(90, 6));
     expect(p.buyPower('fog')).toBe(true);
-    expect(s.e.gold).toBe(850);
+    expect(s.e.gold).toBe(1000 - fog.price);
     // Laid on a foe in the fog: the ring stays wide however long she bears.
     expect(p.usePower('fog', { x: s.target.x, z: s.target.z + 3 })).not.toBe(null);
     s.run(5);

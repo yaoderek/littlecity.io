@@ -23,6 +23,7 @@
 // Its bag (`state.content['iron-city']`): seen, the boom down, the stores and the treasury given, the plate taken. A
 // broken bag reads as none of these.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { defineRules } from '@/empire/lights/shared/content';
 import { shipsSeen, goneOf } from '@/empire/lights/fighting/foes';
 import { craftUpKey, levelsOf, UPGRADE_TOP } from '@/empire/lights/sea/upgrades';
@@ -42,9 +43,9 @@ export const SIEGE = {
   /** Her ball within this of a timber of the standing boom rings off it. */
   boom: 1.6,
   /** The gate's stores when the boom goes: pieces, each worth. */
-  stores: { pieces: 3, gold: 220, blocks: 16 },
+  stores: PAY.wonders.ironStores,
   /** The treasury when the Iron Light is lit: pieces, each worth (the biggest pickup in the world). */
-  treasury: { pieces: 8, gold: 900, blocks: 60 },
+  treasury: PAY.wonders.ironTreasury,
   /** Levels of Hull and Guns the city's iron plate gives every ship of hers. */
   plate: 1,
 } as const;

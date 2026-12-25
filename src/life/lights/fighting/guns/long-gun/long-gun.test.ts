@@ -7,7 +7,7 @@ import longGun from './long-gun.rules';
 describe('the long gun', () => {
   it("is 02a's gun moved in unchanged: 250 gold, off her sides, reach 19 (15 till Fighting 32), laid in 2.0 s, reloaded in 3.6 s", () => {
     expect(longGun).toMatchObject({ name: 'long-gun', price: 250, reach: 19, bears: { kind: 'sides', arc: 35 }, lay: 2.0, reload: 3.6, hit: { hull: 1 }, built: true });
-    expect([...longGun.fits]).toEqual(['first', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad', 'bellship', 'greenship', 'explorer', 'steamer']);
+    expect([...longGun.fits]).toEqual(['first', 'cog', 'galleon', 'pathfinder', 'frigate', 'ironclad', 'explorer', 'steamer']);
     expect(GUN).toMatchObject({ reach: 19, arc: 35, lay: 2.0, reload: 3.6, price: 250, wide: 3.0, tight: 0.5 });
   });
 

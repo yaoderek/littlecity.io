@@ -27,6 +27,7 @@ import { finishShip } from './empire/finish';
 import { livery } from './empire/livery';
 import { empireStyleOf } from './empire/style';
 import { drawShipHull, shipShape, sidePanel, type ShipHull } from './hull';
+import { itemLivery, wearItem } from './items';
 import { drawMast, figurehead, lantern, line, prism, shipsBoat, shrouds } from './kit';
 import { shipPaint, type ShipPaint } from './paint';
 import { onMast, rigOf, type ShipRig } from './rig';
@@ -169,10 +170,12 @@ export default definePart({
     const style = empireStyleOf(item.params, look);
     if (style) {
       // (Look 02) The Empire's ship style in its side's livery (./empire): her own stern windows and figurehead.
-      const rig = rigOf('galleon', look), liv = livery(style);
+      const rig = rigOf('galleon', look), liv = itemLivery(livery(style), item.params);
       drawGalleon(b, rig, liv);
       finishShip(b, shipShape(rig.spec), liv, GALLEON_BANDS, { anchor: [0.86, 0.4] });
-    } else drawGalleon(b, rigOf('galleon', look), shipPaint(look, 'galleon'));
+      return { mesh: wearItem(b.build(), item.params, rig), animated: true };
+    }
+    drawGalleon(b, rigOf('galleon', look), shipPaint(look, 'galleon'));
     return { mesh: b.build(), animated: true };
   },
 });

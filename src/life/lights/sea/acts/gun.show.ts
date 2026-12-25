@@ -373,7 +373,7 @@ export default defineSystem<State>({
       // (Slice 02: a ball on blocks comes down where it met them, at their height.)
       const dx = b.x - f.from.x, dz = b.z - f.from.z, dy = (b.y ?? FALL_Y) - f.from.y;
       const far = hyp(dx, dz);
-      const high = ARC.base + far * ARC.by;
+      const high = ARC.base + far * ARC.by + (b.lob ?? 0);
       const x = f.from.x + dx * u, z = f.from.z + dz * u, y = f.from.y + dy * u + arc(u) * high;
       f.h.setMatrix(place(x, y, z, 0, BALL, BALL, BALL, st.m));
       // The stroke lies along the way it has come.

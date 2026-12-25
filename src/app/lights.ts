@@ -554,9 +554,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     })();
   };
   // ── Defence owner (Stage 3): raids set out only in a game being played (the rules' touched) ──
-  // Any input (a key, a press, the wheel) reports the seconds played so far: an idle game is never attacked.
+  // Any input (a key, a press, the wheel; Home 33: the pointer moved) reports the seconds played so far: an idle game is never
+  // attacked, and its town rests (src/empire/lights/shared/tuning.ts IDLE).
   const touch = (): void => guarded('touch', () => empire.touched(play));
-  const TOUCHED_BY = ['pointerdown', 'keydown', 'wheel'] as const;
+  const TOUCHED_BY = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
   for (const type of TOUCHED_BY) globalThis.addEventListener?.(type, touch, { passive: true, capture: true });
   // ── end Defence owner ──
   // A new empire is written at once.
@@ -680,7 +681,20 @@ export function startLightsJobs(o: {
   track?(event: string, props: Record<string, string | number>): void;
 }): EmpireJobs {
   // (Home 04: the opening, for a new empire only. Its own chunk: nothing else loads it.)
-  if (o.boot.fresh) { document.body.insertAdjacentHTML('beforeend', '<div data-ui="opening-veil" style="position:fixed;inset:0;z-index:2147482990;pointer-events:none;background:#2a1a3e"></div>'); void import('@/life/lights/opening/film').then((m) => m.playOpening({ view: o.view, parent: o.parent, hud: o.hud }), () => document.querySelector('[data-ui="opening-veil"]')?.remove()); }
+  // (Slice 07: the page's own paper is laid over the town with the loading drawing kept on top of it, so that neither the town nor an
+  // empty page is seen before the film: ./loader.ts leaves the drawing to the film.)
+  if (o.boot.fresh) {
+    document.body.insertAdjacentHTML('beforeend', '<div data-ui="opening-veil" style="position:fixed;inset:0;z-index:2147482990;pointer-events:none;background:#f2ede3"></div>');
+    const drawing = document.querySelector<HTMLElement>('.lc-loading');
+    if (drawing) {
+      drawing.dataset.kept = '1';
+      drawing.style.cssText += 'z-index:2147482991;opacity:1;transition:none;';
+    }
+    void import('@/life/lights/opening/film').then((m) => m.playOpening({ view: o.view, parent: o.parent, hud: o.hud })).catch(() => {
+      document.querySelector('[data-ui="opening-veil"]')?.remove();
+      drawing?.remove();
+    });
+  }
   return createEmpireJobs({
     view: o.view,
     parent: o.parent,

@@ -31,6 +31,8 @@ export const AWAY = 10;
 const GREAT_LOOK = 21;
 /** Drawings of the sloop by its holes. */
 const HOLES = 5;
+/** (Fighting 34) Where a chest stands on each deck, in its hull's own frame: abaft the main mast. */
+const DECK = { x: 0, y: 0, z: 0, m: HIDDEN };
 const SHAPE = { belly: 1, swing: 0 };
 
 interface Hull {
@@ -86,6 +88,8 @@ export class AttackShips {
     const t = signals.time.seconds;
     this.live.clear();
     for (const s of ships) {
+      // (A landing's longship is the raiders' own hull: ./robbery.draw.ts.)
+      if (s.kind === 'longship') continue;
       let d = this.drawn.get(s.id);
       if (s.mode === 'sunk' && (!d || d.sink >= 1)) continue;
       this.live.add(s.id);
@@ -103,7 +107,7 @@ export class AttackShips {
     const spec = SHIPS[s.kind];
     const [fx, fz] = directionOf(s.heading);
     // (Over: the rules sail it no further; it goes on, and is lost in the haze.)
-    const on = s.mode === 'leaves' ? after * spec.pace * 1.4 : 0, x = s.x + fx * on, z = s.z + fz * on;
+    const on = s.mode === 'leaves' ? after * spec.pace * 1.4 : s.mode === 'runs' ? after * spec.pace : 0, x = s.x + fx * on, z = s.z + fz * on;
     const size = s.mode === 'leaves' ? Math.max(0.02, 1 - Math.max(0, after - AWAY * 0.5) / (AWAY * 0.5)) : 1;
     const turn = Math.atan2(fx, fz) - d.yaw;
     d.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4);
@@ -144,6 +148,18 @@ export class AttackShips {
         d.jibs[i]!.setMatrix(HIDDEN);
       }
     }
+  }
+
+  /** (Fighting 34) A ship's deck, abaft her main mast: her hull's matrix and the spot in it. Null: not drawn. */
+  deckOf(id: string): { m: Mat4; x: number; y: number; z: number } | null {
+    const d = this.drawn.get(id);
+    if (!d) return null;
+    DECK.m = d.m;
+    if (d.body) {
+      const rig = d.body.rig, main = rig.masts[Math.min(1, rig.masts.length - 1)], aft = rig.masts[2];
+      [DECK.y, DECK.z] = [main?.foot ?? 0.3, aft && main ? (main.z + aft.z) / 2 : (main?.z ?? 0) - 0.5];
+    } else [DECK.y, DECK.z] = [SLOOP_RIG.deckY, SLOOP_RIG.mastZ - 0.55];
+    return DECK;
   }
 
   /** The height of a ship's lantern (world units): its masthead. */

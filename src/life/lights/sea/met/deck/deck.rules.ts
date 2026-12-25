@@ -328,7 +328,8 @@ export default defineRules<DeckBag, Deck>({
           // (Sea 46: in a new world's harbour and off it nothing comes by chance.)
           if (calmHome(ctx, her.x, her.z)) return;
           quiet += dt;
-          if (quiet < DECK.gap) return;
+          // (Home 33) Nothing sets on her while nobody is at the game.
+          if (quiet < DECK.gap || ctx.resting()) return;
           tryIn -= dt;
           if (tryIn > 0) return;
           tryIn = DECK.every;

@@ -18,6 +18,7 @@
 // the cogs; the ships' clock moved with the save's (as the ships' scenes do).
 
 import type { NationId } from '@/empire/lights-api';
+import { SHIPS } from '@/empire/lights/sea/tuning';
 import { ASSAULT } from '@/empire/lights/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
@@ -61,7 +62,7 @@ export function fleetReady(st: Stage): { ships: number[] } {
   if (yard) {
     for (let i = 0; i < 3; i++) {
       // WRITTEN: a cog's price, earned between them.
-      st.grant({ gold: 700 });
+      st.grant({ gold: SHIPS.cog.price + 100, blocks: SHIPS.cog.blocks });
       const id = launch(st, yard.key);
       if (id !== null) ships.push(id);
     }

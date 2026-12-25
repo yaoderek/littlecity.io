@@ -19,7 +19,7 @@ export default defineScene({
   make({ st, seed, look }) {
     tellSea(st);
     if (!st.e.boat.pier) herPier(st, seed);
-    st.grant({ setGold: 20000, setBlocks: 120 });
+    st.grant({ setGold: 40000, setBlocks: 120 });
     // Her fire built up to its last level (the rules' price): its light over the whole bay.
     while (st.feedFire());
     if (!buildTier(st, 5)) throw new Error('harbour-full: no place by the fire for a shipyard of every tier');

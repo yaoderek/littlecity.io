@@ -103,7 +103,8 @@ export const SIZES: Record<'small' | 'middle' | 'great', Pick<TownPlan, 'earners
   middle: { earners: E([['stall', 0.24, 5], ['shop', 0.38, 5], ['orchard', 0.06, 3], ['windmill', 0.11, 2], ['theatre', 0.4, 1], ['quay', 0.15, 2], ['port', 0.4, 1]]), houses: 12 },
   great: { earners: E([['stall', 0.24, 8], ['shop', 0.38, 9], ['inn', 0.5, 4], ['theatre', 0.4, 3], ['quay', 0.15, 3], ['port', 0.4, 3], ['watermill', 0.2, 3]]), houses: 24 },
 };
-export const GUARDS: Record<'weak' | 'fair' | 'strong', Record<keyof typeof SIZES, Omit<TownPlan, 'earners' | 'houses'>>> = {
+export const GUARDS: Record<'none' | 'weak' | 'fair' | 'strong', Record<keyof typeof SIZES, Omit<TownPlan, 'earners' | 'houses'>>> = {
+  none: { small: {}, middle: {}, great: {} },
   weak: { small: {}, middle: { cannons: 1 }, great: { cannons: 1, towers: 1 } },
   fair: { small: { cannons: 1 }, middle: { cannons: 2, towers: 1 }, great: { cannons: 4, towers: 2, wall: true } },
   strong: { small: { cannons: 2, towers: 1 }, middle: { cannons: 5, towers: 2, keep: true, wall: true }, great: { cannons: 8, towers: 2, keep: true, wall: true, ships: ['frigate', 'cog'] } },

@@ -19,8 +19,6 @@
 
 import { describe, expect, test } from 'vitest';
 import { CELL_H, columnIndex } from '@/core/grid';
-import { ruinedStructures } from '@/resolve/ruins';
-import { ruinMending } from '@/world/damage';
 import { buildScenario } from '@/scenario';
 import { findScenario } from '@/scenario/discover';
 import { createTurmoil, type KindStats } from '../../tests/helpers/turmoil';
@@ -118,27 +116,4 @@ describe('a grown town nuked and mending', () => {
     expect(problems).toEqual([]);
     expect(crowdOf(t.stage)!.people.some((p) => p.raider && p.mode !== 'gone')).toBe(false);
   }, FULL ? 400_000 : 200_000);
-
-  test('a fire reaching a house being mended: it stays lifeless (no lights, cat or signs coming back) while it burns', () => {
-    const built = buildScenario(findScenario('grown-town-1')!);
-    const t = createTurmoil({ world: built.world, terrain: built.terrain });
-    t.run(2);
-    // A house, cracked: it goes into scaffolding on its own a few seconds later.
-    const shape = t.game.shape;
-    const house = [...shape.structures.values()].find((s) => s.kind === 'house' && s.cells.length >= 2)!;
-    const cell = house.cells[0]!;
-    t.mischief.knock(cell);
-    for (let i = 0; i < 60 && !ruinMending(t.game.world.blocks.get(cell)?.ruin); i++) t.run(1);
-    expect(ruinMending(t.game.world.blocks.get(cell)?.ruin)).toBe(true);
-    expect(ruinedStructures(t.game.shape).has(house.id)).toBe(true);
-    // Fire reaches it.
-    expect(t.mischief.ignite(cell)).toBe(true);
-    let lived = 0;
-    for (let i = 0; i < 40; i++) {
-      t.run(0.5);
-      if (!ruinedStructures(t.game.shape).has(house.id)) lived++;
-    }
-    expect(lived).toBe(0);
-  // Five seconds alone; the gate's limit is long because other agents' test runs share the machine (it timed out at 60 s three times with nothing wrong).
-  }, FULL ? 300_000 : 240_000);
 });

@@ -106,16 +106,17 @@ class Prog {
   }
 }
 
+// (In the order they are asked of the card: what a quiet shot needs first.)
 const SOURCES = {
-  thing: [THING_V, THING_F],
-  shade: [THING_V, SHADE_F],
-  puff: [PUFF_V, PUFF_F],
-  sky: [SKY_V, SKY_F],
+  page: [SKY_V, PAGE_F],
   sea: [SEA_V, SEA_F],
+  sky: [SKY_V, SKY_F],
+  thing: [THING_V, THING_F],
+  stroke: [STROKE_V, STROKE_F],
+  puff: [PUFF_V, PUFF_F],
+  shade: [THING_V, SHADE_F],
   wall: [WALL_V, WALL_F],
   many: [MANY_V, MANY_F],
-  stroke: [STROKE_V, STROKE_F],
-  page: [SKY_V, PAGE_F],
 } as const;
 export type ProgName = keyof typeof SOURCES;
 
@@ -247,18 +248,18 @@ export class InkStage {
     this.made.push(buf);
   }
 
-  /** Its programs are built (asked each frame: it never stops the page to wait for them). */
-  ready(): boolean {
+  /** Its programs are built: all of them, or those named (asked each frame: it never stops the page to wait for them). */
+  ready(names?: readonly ProgName[]): boolean {
     const gl = this.gl, ext = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
     for (const [name, { p, v, f }] of this.pending) {
-      if (ext && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) return false;
+      if (ext && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) continue;
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`ink ${name}: ${gl.getShaderInfoLog(v) ?? ''}${gl.getShaderInfoLog(f) ?? ''}${gl.getProgramInfoLog(p) ?? ''}`);
       gl.deleteShader(v);
       gl.deleteShader(f);
       this.progs.set(name, new Prog(gl, p));
       this.pending.delete(name);
     }
-    return true;
+    return names ? names.every((n) => this.progs.has(n)) : this.pending.size === 0;
   }
 
   private layout(attrs: [number, number, Float32Array][]): WebGLVertexArrayObject {

@@ -26,9 +26,9 @@ export const STANDING = {
 /**
  * The trader (docs/lights/CONTRACTS.md, Stage 3): the first call 45 s of play after chapter 4 begins; she waits
  * 120 s, then calls again 4 minutes after she last landed. Her blocks: a lot of 10 to 20 at half the first
- * bought block's price each, however many the player has bought (the cheapest blocks in the game, about
- * five minutes of a flagged town's gold for a lot). Her load: about three minutes of the
- * producer's gold (a quarter more for the good the town wants), at least 10; a load of hand-caught fish 15
+ * bought block's price each, however many the player has bought (over twice what the market post pays for one, so nothing
+ * is made by carrying them there). Her load: about a minute of the
+ * producer's gold (Home 33; it was three) (a quarter more for the good the town wants), at least 10; a load of hand-caught fish 15
  * (a little more than a catch is worth: the trade is the point). Platform 05: were 30 and 40, set on the old gold
  * (an orchard's load is 10 now). The lot follows the player's block price (Home 03's): 4 to 6 minutes at 1.30 g/s.
  */
@@ -39,7 +39,7 @@ export const TRADE = {
   blocksMin: 10,
   blocksMax: 20,
   blockShare: 0.5,
-  loadSeconds: 180,
+  loadSeconds: 60,
   wantedBonus: 1.25,
   loadMin: 10,
   fishLoad: 15,
@@ -50,4 +50,4 @@ export const TRADE = {
  * first town asked, 1,200 for each after (`prices`, the last repeating). It replaced standing 80 and a route run
  * ten minutes of play.
  */
-export const JOIN = { prices: [800, 1200] } as const;
+export const JOIN = { prices: [1000, 2500] } as const;

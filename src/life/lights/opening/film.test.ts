@@ -7,6 +7,7 @@ import { atHelm } from '../at-helm/at-helm';
 import { OPENING } from './beats';
 import { HURRY, hurried, PAPER, playOpening, type OpeningHandle } from './film';
 import { calmly, CALM, FILM, shore } from './trailer/beats';
+import { NIGHT } from './trailer/night';
 
 const h = vi.hoisted(() => {
   const calls: string[] = [];
@@ -16,6 +17,12 @@ const h = vi.hoisted(() => {
     drawn: [] as [number, number][],
     papers: [] as number[],
     noCard: false,
+    /** When its lighthouse is built (ms); its card lost; its drawing broken. */
+    tower: 0,
+    /** When its first shot can be drawn (ms). */
+    first: 0,
+    lost: false,
+    broken: false,
     layer: () => {
       const el = { isConnected: false, remove: () => void (el.isConnected = false) };
       return el;
@@ -34,13 +41,22 @@ vi.mock('./trailer/trailer', () => ({
       if (h.noCard) throw new Error('no webgl2');
       this.ink.canvas.isConnected = true;
     }
-    ready = (): boolean => true;
-    draw = (t: number, white = 0): void => void h.drawn.push([t, white]);
+    night = { rock: 0 };
+    first = (): boolean => performance.now() >= h.first;
+    behind = (): void => {};
+    whole = (): boolean => performance.now() >= h.tower;
+    lost = (): boolean => h.lost;
+    draw = (t: number, white = 0): void => {
+      if (h.broken) throw new Error('broken');
+      h.drawn.push([t, white]);
+    };
     paper = (gone: number): void => void h.papers.push(gone);
     pace = (): void => {};
     release = (): void => void (this.ink.canvas.isConnected = false);
   },
 }));
+vi.mock('../films/sound', () => ({ FilmSound: class { at = (): void => {}; still = (): void => {}; release = (): void => {}; } }));
+vi.mock('../sound/sound.show', () => ({ soundRoom: () => {} }));
 vi.mock('./trailer/morning', () => ({
   Morning: class {
     canvas = h.layer();
@@ -121,7 +137,6 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     p.run(FILM.white - 0.1);
     expect(h.calls).not.toContain('ashore');
     expect(isCovered()).toBe(true);
-    // (Home 16: the film's clock starts after the eye's first six even frames under the veil, a tenth of a second late.)
     p.run(FILM.white + 0.25);
     expect(h.calls).toContain('ashore');
     // The game draws again before the paper opens, and the film is let go once it has.
@@ -198,6 +213,48 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(h.drawn.length).toBeGreaterThan(100);
     expect(h.drawn.every(([t]) => t <= CALM.out + CALM.paper && t < FILM.night)).toBe(true);
     expect(calmly(0).t).toBe(CALM.from);
+  });
+
+  test('it never hangs: no lighthouse, a card lost in the storm, a frame that fails; each comes to the morning and the game', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const ends = (p: ReturnType<typeof page>): void => {
+      expect(p.handle.over).toBe(true);
+      expect(p.handle.left()).toBe(0);
+      expect(p.listening()).toBe(0);
+      expect(isCovered()).toBe(false);
+    };
+    // A lighthouse that is late: the clock waits in the dark for it, and then all of the film is played.
+    h.tower = 5000;
+    const late = page('?empire=new&seed=7');
+    late.run(4.8);
+    expect(late.handle.t).toBeLessThan(NIGHT.lit[0]);
+    late.run(FILM.length + 2);
+    expect(late.handle.over).toBe(false);
+    late.run(FILM.length + 3.2);
+    ends(late);
+    // Its first picture never can be drawn: the loading page waits so long, and no longer.
+    h.tower = 0;
+    h.first = Infinity;
+    const none = page('?empire=new&seed=7');
+    none.run(8 + FILM.length - FILM.white + 1);
+    ends(none);
+    h.first = 0;
+    // One that never comes, with the film and with less motion.
+    h.tower = Infinity;
+    for (const calm of [false, true]) {
+      const p = page('?empire=new&seed=7', calm);
+      p.run(26);
+      ends(p);
+    }
+    h.tower = 0;
+    for (const what of ['lost', 'broken'] as const) {
+      const p = page('?empire=new&seed=7');
+      p.run(20);
+      h[what] = true;
+      p.run(20 + FILM.length - FILM.white + 0.5);
+      h[what] = false;
+      ends(p);
+    }
   });
 
   test('a device that cannot draw it opens on the morning', () => {

@@ -92,6 +92,10 @@ export interface RaidPlanInput {
   warned?: boolean;
   /** What kind of raid (a raider's slot); left out, today's. */
   kind?: RaidShape;
+  /** (Fighting 34) Her townsfolk drive the men who go for the gold back to their ship. */
+  folk?: boolean;
+  /** (Fighting 34) Seconds the Walls on their way to the gold hold them up. */
+  walled?: number;
   /** The bell rings this many seconds sooner (a watch by the shore): the first keel touches RAID.unwarnedLead + this after it. */
   sooner?: number;
 }
@@ -124,7 +128,7 @@ export interface PlannedParty {
   catches: number | null;
   /** When the gold is taken (null: it never is). */
   takes: number | null;
-  /** When the gold was taken back from them on the way home (null: it was not; only a shape that `takenBack`). */
+  /** When the gold was taken back from them on the way home, or went down with their ship (null: it was not). */
   returned?: number | null;
   /** When a bucket chain put its building out, after it caught and before it was a ruin (null: it was not). */
   out?: number | null;
@@ -264,10 +268,12 @@ function work(input: RaidPlanInput, stops: readonly RaidStop[]): RaidPlan {
     const w = to ? walkTo(beach, to) : 0;
     const latestHome = t + shape.ashoreMost - RAID.pushOff;
     // His time: the deed done by the horn and with the walk home before his ship must push off.
-    const reach = t + w;
+    const goes = !!aim && 'gold' in aim;
+    const held = goes && typeof input.walled === 'number' && Number.isFinite(input.walled) ? Math.max(0, input.walled) : 0;
+    const reach = t + w + held;
     const torch = aim && !('gold' in aim) ? torchOf(aim.building) : RAID.torch;
     const deed = aim ? ('gold' in aim ? reach : reach + torch) : null;
-    const can = deed !== null && deed <= horn && deed + w <= latestHome;
+    const can = !(goes && input.folk === true) && deed !== null && deed <= horn && deed + w <= latestHome;
     let didCatch: number | null = null;
     let didTake: number | null = null;
     let reachedBy: number | null = null;
@@ -326,15 +332,15 @@ function work(input: RaidPlanInput, stops: readonly RaidStop[]): RaidPlan {
     }
     parties.push({ party: p, ship: g.ship, men: g.men, aim, reach: reachedBy, torch: didCatch !== null ? didCatch - torch : null, catches: didCatch, takes: didTake, returned: null, out: null });
   });
-  // The gold carried home is taken back from a party stopped on the way (a shape that says so).
-  if (shape.takenBack)
-    for (const party of parties) {
-      if (party.takes === null) continue;
-      const mine = out.filter((r) => r.party === party.party);
-      const late = stops.filter((st) => 'raider' in st.who && party.men.includes(st.who.raider) && st.at + 1e-9 >= party.takes!).map((st) => st.at);
-      if (late.length > 0) party.returned = Math.min(...late);
-      else if (!mine.some((r) => r.fate === 'aboard')) party.returned = Math.max(...mine.map((r) => r.done));
-    }
+  // The gold carried home is taken back from a party stopped on the way (a shape that says so), and from any when no man
+  // of it gets away (Fighting 34: a longship sunk with it aboard has stolen nothing).
+  for (const party of parties) {
+    if (party.takes === null) continue;
+    const mine = out.filter((r) => r.party === party.party);
+    const late = !shape.takenBack ? [] : stops.filter((st) => 'raider' in st.who && party.men.includes(st.who.raider) && st.at + 1e-9 >= party.takes!).map((st) => st.at);
+    if (late.length > 0) party.returned = Math.min(...late);
+    else if (!mine.some((r) => r.fate === 'aboard')) party.returned = Math.max(...mine.map((r) => r.done));
+  }
   // A bucket chain puts out the first of its buildings to catch.
   const chains = new Map<string, PlannedParty>();
   for (const party of parties) {

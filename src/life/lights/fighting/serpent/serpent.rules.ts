@@ -33,6 +33,7 @@
 // Its bag (`state.content.serpent`): how many were met and beaten, when the last ended (seconds of play), the scale, and
 // only in a prepared scene's save `prep`. The fight itself is not saved: closing the game, it is gone.
 
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { ofGifts } from '@/empire/lights/sea/gifts';
 import { keyX, keyZ } from '@/core/grid';
 import { rand } from '@/core/rand';
@@ -144,8 +145,8 @@ export const SERPENT = {
   water: 64,
   dies: 4.2,
   leaves: 2.4,
-  hoard: { pieces: 3, gold: 40, blocks: 4 },
-  firstHoard: { pieces: 5, gold: 60, blocks: 6 },
+  hoard: PAY.monsters.serpent,
+  firstHoard: PAY.monsters.serpentFirst,
   spread: 2.4,
   kept: 8,
 } as const;
@@ -606,7 +607,7 @@ export default defineRules<SerpentBag, Serpent>({
         const a = rand(seed, 'serpent', k.n, i, 'hoard') + (i * TAU) / hoard.pieces;
         let x = k.x + Math.sin(a) * SERPENT.spread, z = k.z + Math.cos(a) * SERPENT.spread;
         if (!wet(x, z, 1)) [x, z] = [k.x, k.z];
-        leaveWreck(ctx, x, z, { gold: hoard.gold, blocks: hoard.blocks });
+        leaveWreck(ctx, x, z, { gold: at(hoard.gold, stageOf(ctx.s, x, z)), blocks: hoard.blocks });
       }
       tell('won', k.x, k.z);
       if (!bag.scale) {
