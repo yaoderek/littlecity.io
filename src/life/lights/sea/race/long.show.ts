@@ -12,7 +12,6 @@ import { shakeView } from '@/life/lights/fighting/blast/shake';
 import { tossedBy } from '@/life/lights/fighting/wonder-fights/swell';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { crownMesh } from '@/life/lights/sea/life/splash';
-import { strokeMesh } from '@/life/lights/sea/meshes';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { rough } from '@/life/lights/view';
 import { fly, place } from '@/life/motion/pose';
@@ -20,7 +19,7 @@ import { dustPuffMesh, powderSmokeMesh, timberMesh } from '@/parts/lights/battle
 import { wayAt } from './courses';
 import { DASH, paceOf, type Dash } from './dash';
 import type { LongCourse, Slide } from './long.course';
-import { blockMesh, crackMesh, crestMesh, gustMesh, leapMesh, ribbonMesh, stackMesh } from './long.meshes';
+import { blockMesh, crackMesh, crestMesh, gustMesh, leapMesh, ribbonMesh, streakMesh, stackMesh } from './long.meshes';
 import { flowAt, LONG_RUN, type Falling, type LongRun, type LongTick } from './long.run';
 import { shadowMesh } from './race.meshes';
 
@@ -245,7 +244,7 @@ export class LongDrawn {
     this.wind = 0;
     const k = this.n++, a = d.h, fx = -Math.sin(a), fz = -Math.cos(a), yaw = Math.atan2(fx, fz), side = (k % 2 ? 1 : -1) * (1.6 + spread(k, 1) * 5), on = 3 + spread(k, 2) * 9, long = 1.6 + way * 1.6 + spread(k, 4);
     const x = d.x + fx * on - fz * side, z = d.z + fz * on + fx * side, back = 5 + way * 4;
-    this.foam.play('race-flow', strokeMesh, 0.5, (t, m) => {
+    this.foam.play('race-flow', streakMesh, 0.5, (t, m) => {
       place(x - fx * back * t, SEA_Y + 0.09, z - fz * back * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.17), 1, long * (0.6 + 1.4 * Math.sin(t * Math.PI)), m);
     });
   }
@@ -260,7 +259,7 @@ export class LongDrawn {
     if (v < 0.8) return;
     const yaw = Math.atan2(f[0], f[1]), long = 1 + v * 0.55, white = k % 3 === 0;
     if (white) this.foam.play('race-ribbon', ribbonMesh, 0.9, (t, m) => place(x + f[0] * 1.5 * t, SEA_Y + 0.05, z + f[1] * 1.5 * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.34), 1, Math.max(0.01, Math.sin(t * Math.PI) * long * 0.5), m));
-    else this.foam.play('race-flow', strokeMesh, 0.9, (t, m) => place(x + f[0] * 1.5 * t, SEA_Y + 0.06, z + f[1] * 1.5 * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.3), 1, long, m));
+    else this.foam.play('race-flow', streakMesh, 0.9, (t, m) => place(x + f[0] * 1.5 * t, SEA_Y + 0.06, z + f[1] * 1.5 * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.3), 1, long, m));
   }
 
   /** What came of a tick: knocks, gusts caught, leaps and landings, rock beginning to go. */

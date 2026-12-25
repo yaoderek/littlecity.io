@@ -107,6 +107,8 @@ export interface RaceShell {
   readonly hold: number;
   /** In the long race: her pace, 1 her best without a gust (null: no such race on). */
   readonly chase: number | null;
+  /** The arch the eye must go under with her (see `HelmTarget.roof`). */
+  roof(ex: number, ez: number, x: number, z: number): { y: number; k: number } | null;
   /** The captains' boats, the jetty and the fallen rocks, for every other hull to keep off. */
   hulls(): Afloat[];
   /** A key at the helm: true, it was the races'. */
@@ -363,6 +365,18 @@ export function mountRace(host: RaceHost): RaceShell {
   return {
     get chase() {
       return isLong(run) && !run.over ? paceOf(run.hers) / DASH.top : null;
+    },
+    roof(ex, ez, x, z) {
+      if (!isLong(run)) return null;
+      const far = Math.hypot(x - ex, z - ez) || 1, ux = (x - ex) / far, uz = (z - ez) / far;
+      let best: { y: number; k: number } | null = null;
+      for (const a of run.course.arches) {
+        const dx = (a.a.x + a.b.x) / 2 - ex, dz = (a.a.z + a.b.z) / 2 - ez, on = dx * ux + dz * uz, off = Math.abs(dx * -uz + dz * ux);
+        if (off > Math.hypot(a.b.x - a.a.x, a.b.z - a.a.z) / 2) continue;
+        const k = Math.max(0, Math.min(1, on < 0 ? 1 + (on + 2) / 4 : 1 - (on - far + 1) / 7));
+        if (k > (best?.k ?? 0)) best = { y: a.high - a.thick - 1.7, k };
+      }
+      return best;
     },
     get hold() {
       return card.showing === 'board' ? 0.02 : (run?.pace ?? 1);

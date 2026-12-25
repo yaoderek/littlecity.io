@@ -92,6 +92,8 @@ export interface HelmTarget {
   rush?(): number;
   /** (Sea 44) In a race the view stays behind her by itself, low, and draws back and widens with her pace (0 to 1 of it, and over); null: no race. A look round with the mouse eases back. */
   chase?(): number | null;
+  /** (Sea 44) In a race: how low the eye must keep to pass under what spans the water between it (`ex`, `ez`) and her, and how much so (0 to 1); null: open sky. */
+  roof?(ex: number, ez: number, x: number, z: number): { y: number; k: number } | null;
   /** (Fighting 27b) A blow felt in the view: degrees off its rest now (yaw, pitch), over in half a second; null: at rest. */
   shake?(dt: number): readonly [number, number] | null;
   /** What is in reach to do now (for the hint), or null. */
@@ -305,6 +307,8 @@ export function helmJob(): HelmJob {
   /** (Sea 44) 0 to 1 in a race's eye, and her pace in it, both eased. */
   let race = 0, quick = 0, raced = false;
   let lift = 0;
+  /** (Sea 44) How far the eye keeps down under an arch (0 to 1), and how low. */
+  let duck = 0, under = 0;
   let near = 0;
   /** How far the eye is out at a wonder's look round (0: her own view; 1: round the wonder). */
   let wonderK = 0;
@@ -530,7 +534,11 @@ export function helmJob(): HelmJob {
       const need = blocked(ex, base + lift, ez, boat.x, boat.z) * 1.2 * auto;
       const want = need > 0 ? Math.min(LIFT, lift + need) : auto > 0.5 && blocked(ex, base, ez, boat.x, boat.z) > 0 ? lift : 0;
       lift += (want - lift) * Math.min(1, dt * (want > lift ? 2.5 : 0.8));
-      const ey = base + lift + bob;
+      // (Sea 44) Under an arch with her, never over it.
+      const roof = racing ? target.roof?.(ex, ez, boat.x, boat.z) ?? null : null;
+      if (roof) under = roof.y;
+      duck += ((roof?.k ?? 0) - duck) * Math.min(1, dt * 7);
+      const open = base + lift + bob, ey = open + Math.min(0, under - open) * duck;
       // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her. (With a
       // mouse: at the water ahead of her along the view's way, the chase eye turned round her whole.)
       const ax = ml ? lx : fx, az = ml ? lz : fz;

@@ -257,6 +257,11 @@ export function startLong(course: LongCourse, solid: Solid, kind: CraftKind, mor
       if (a < 0.5 || a > 6.5 || Math.abs(side) > 2.4 || paceOf(o) > u - 0.25) continue;
       want += side > 0 ? -2.6 : 2.6;
     }
+    // (Nor right in her wake for long: a rival astern of her comes up on one side of her, to be seen and to pass.)
+    {
+      const dx = her.x - d.x, dz = her.z - d.z, a = dx * fx + dz * fz, side = dx * -fz + dz * fx;
+      if (a > 0.5 && a < 8 && Math.abs(side) < 2.6) want += (side > 0 ? -1 : 1) * (2.8 - Math.abs(side));
+    }
     for (const q of falling) if (!q.down && q.t > q.slide.wait * 0.6) {
       const dx = q.slide.to.x - d.x, dz = q.slide.to.z - d.z, a = dx * fx + dz * fz, side = dx * -fz + dz * fx;
       if (a > 0 && a < 12 && Math.abs(side) < q.slide.r + 1.4) want += side > 0 ? -2.4 : 2.4;

@@ -149,7 +149,7 @@ export const crackMesh = (look: number): MeshData =>
 export const crestMesh = (): MeshData =>
   cached('race-crest', () => {
     const b = new MeshBuilder({ ink: 'terrain' }), n = 72;
-    const rows: [r: number, y: number, tone: string][] = [[1.1, 0, '#b9dfe4'], [1.045, 0.6, '#d3eef0'], [1.012, 0.95, '#ffffff'], [0.985, 0.9, '#ffffff'], [0.95, 0.5, '#d3eef0'], [0.86, 0, '']];
+    const rows: [r: number, y: number, tone: string][] = [[1.1, 0, '#a5d6e2'], [1.045, 0.6, '#bfe5ea'], [1.012, 0.95, '#ffffff'], [0.985, 0.9, '#ffffff'], [0.95, 0.5, '#b4dde6'], [0.86, 0, '']];
     for (let i = 0; i + 1 < rows.length; i++) b.with({ color: rows[i]![2], pattern: airborne(PATTERN.none), ink: 'sea' }, () => {
       const at = (k: number, j: number): Vec3 => {
         const a = (j / n) * Math.PI * 2, [r, y] = rows[k]!, rag = k === 2 || k === 3 ? (noise(j % n, k) - 0.5) * 0.02 : 0;
@@ -157,6 +157,15 @@ export const crestMesh = (): MeshData =>
       };
       for (let j = 0; j < n; j++) b.quad(at(i, j + 1), at(i, j), at(i + 1, j), at(i + 1, j + 1));
     });
+    return b.build();
+  });
+/** A line of wind on the water, 1 long along z, thin at both ends: foam's own stuff, so no pen line goes round it. */
+export const streakMesh = (): MeshData =>
+  cached('race-streak', () => {
+    const b = new MeshBuilder({ ink: 'terrain' });
+    b.setColor(PALETTE.foam).setPattern(airborne(PATTERN.foam)).setInk('sea');
+    const w = [0, 0.3, 0.5, 0.3, 0];
+    for (let i = 0; i < 4; i++) b.quad([-w[i]!, 0, i / 4], [-w[i + 1]!, 0, (i + 1) / 4], [w[i + 1]!, 0, (i + 1) / 4], [w[i]!, 0, i / 4]);
     return b.build();
   });
 /** A patch of foam lying on the water, longer than wide (1 half long along z). */
