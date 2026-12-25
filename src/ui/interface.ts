@@ -14,9 +14,10 @@
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_KEY, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn, writeVolume } from '@/life/sound/volume';
 import { maybeWelcome } from './welcome';
 import { CELL_H, columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, SEA_Y, type CellKey, type Dir4 } from '@/core/grid';
-import { onWater, turnsWhole } from '@/core/whole';
+import { readFront } from '@/rules/roles/ground-props';
+import { hasFront, onWater, turnsWhole } from '@/core/whole';
 import type { Vec3 } from '@/core/mat4';
-import type { Edit, Terrain, World } from '@/core/world';
+import type { Edit, Front, Terrain, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { celebrate } from '@/life/feedback/celebrate';
 import type { TimeHold } from '@/life/api';
@@ -1044,6 +1045,7 @@ export function createInterface(host: InterfaceHost): Interface {
     swatch: tray.state.swatch,
     style: tray.state.style,
     ...(isLandTool(tray.state.item) ? { brush: heldLength() ?? 1 } : {}),
+    ...(front && front.item === tray.state.item ? { front: front.side } : {}),
   });
 
   /** Empire (Slice 04f): the pick of a click on a marked square: its cell is the target, the ground (or block) under it hit. */
@@ -1231,10 +1233,27 @@ export function createInterface(host: InterfaceHost): Interface {
   let stampWas: Stamp | null = null;
   /** (Home 19) The way she has turned a Brickworks or a Factory (R); none: it stands whichever way there is room. */
   const turned = new Map<ItemId, Dir4>();
-  /** Turns the works in hand a quarter; false: nothing in hand that turns. */
+  /** (Home 32) The side the house, stall or windmill in hand is turned to (R), till it is put away; none: the rules choose. */
+  let front: { item: ItemId; side: Front } | null = null;
+  /** The side the preview's front stands on now, or null. */
+  const frontShown = (): Dir4 | null => {
+    const id = ghost?.show[0];
+    if (!ghost || id === undefined) return null;
+    const door = ghost.plan.features.find((f) => f.type === 'door' && f.structure === id && (f.params as { main?: number } | undefined)?.main === 1);
+    if (door?.dir !== undefined) return door.dir;
+    return readFront(ghost.plan.tags.get(id)) ?? null;
+  };
+  /** Turns the works, or the piece with a front, in hand a quarter; false: nothing in hand that turns. */
   const turnWorks = (): boolean => {
     const item = tray.state.item;
-    if (tray.state.idle || !turnsWhole(item)) return false;
+    if (tray.state.idle) return false;
+    if (lightsUi && hasFront(item)) {
+      const was = front?.item === item ? front.side - 1 : (frontShown() ?? 1);
+      front = { item, side: (((was + 1) & 3) + 1) as Front };
+      ghostPace.want();
+      return true;
+    }
+    if (!turnsWhole(item)) return false;
     turned.set(item, (((turned.get(item) ?? stampWas?.turn ?? 1) + 1) & 3) as Dir4);
     ghostPace.want();
     return true;
@@ -1345,7 +1364,9 @@ export function createInterface(host: InterfaceHost): Interface {
   const heldLength = (): number | null =>
     tray.state.idle || growthOf(tray.state.item) === null ? null : (lengths.get(lengthKey(tray.state.item)) ?? lightsUi?.startLength?.(tray.state.item) ?? 1);
   const showStepper = (): void => {
-    turner?.toggleAttribute('hidden', tray.state.idle || !turnsWhole(tray.state.item));
+    if (tray.state.idle || front?.item !== tray.state.item) front = null;
+    turner?.toggleAttribute('hidden', tray.state.idle || !(turnsWhole(tray.state.item) || hasFront(tray.state.item)));
+    turner?.classList.toggle('lc-turner-beside', heldLength() !== null);
     stepper.show(heldLength(), maxLengthOf(tray.state.item), isLandTool(tray.state.item) ? 'Brush' : !tray.state.idle && growthOf(tray.state.item) === 'area' ? 'Size' : 'Length');
     // Empire: the wheel only zooms (./nav.ts), so the stepper says what sets the size there.
     if (nav) stepper.el.title = t('Shift + scroll, [ and ], or − and +');

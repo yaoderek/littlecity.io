@@ -10,6 +10,9 @@ import type { EdgeKind, FloorKind, PlacedKind } from './kinds';
 
 export type Rot = 0 | 1 | 2 | 3;
 
+/** A side a front is turned to: its Dir4 + 1. */
+export type Front = 1 | 2 | 3 | 4;
+
 export interface Block {
   kind: PlacedKind;
   /** Palette index 0–7. */
@@ -24,6 +27,12 @@ export interface Block {
    * its lowest-seq block. (Added 2026-11-19, docs/swarm/requests/house-styles.md.)
    */
   style?: number;
+  /**
+   * (Home 32) The side she has turned its front to, a Dir4 + 1 (1–4); absent: the dressing rules choose, as they always
+   * have. Only a house, a stall or a windmill keeps one (FRONTED), and only Empire's hand sets it: Free build and every
+   * share code know none. Read by J06 (the main door) and R-S01 (a stall's counter), where it can stand on that side.
+   */
+  front?: Front;
   /**
    * Damage (design section 13b, "Mischief"): absent = sound. A packed byte
    * read and written only through src/world/damage.ts: stage 1–3 (hurt,
@@ -71,6 +80,8 @@ export type Edit =
       rot?: Rot;
       /** House style 1–6; absent or 0 = Random. Stored only on a house. */
       style?: number;
+      /** (Home 32) The side its front is turned to; stored only on a piece with one (FRONTED). */
+      front?: Front;
     }
   | { type: 'placeFloor'; cell: CellKey; floor: FloorKind }
   | { type: 'placeEdge'; edge: EdgeKey; kind: EdgeKind }
