@@ -23,8 +23,8 @@ export interface LayWorld {
   home: P;
   /** The berth of the first town she met, or null: none yet. */
   town?: P | null;
-  /** What would fire on her out there now: the first map keeps LAY.quiet columns off it. */
-  foes?: readonly P[];
+  /** What would fire on her out there now: the first map keeps LAY.quiet columns off it, and its trail `keep` (left out: the same). */
+  foes?: readonly (P & { keep?: number })[];
 }
 
 export const LAY = {
@@ -164,8 +164,8 @@ const off = (way: readonly P[] | null, f: P): number => (way ?? []).reduce((d, p
 
 /** The first map asks for no fight: where the way from `a` to `b` runs under some foe's guns, a point to go by that takes it round them; null: none needed, or none found. */
 function quietly(w: LayWorld, a: P, b: P): P | null {
-  const near = LAY.quiet * 0.9, straight = w.foes?.length ? w.way(a, b) : null;
-  const calm = (way: readonly P[] | null): boolean => !!way && w.foes!.every((f) => Math.min(near, Math.hypot(f.x - a.x, f.z - a.z)) <= off(way, f) + 1);
+  const straight = w.foes?.length ? w.way(a, b) : null;
+  const calm = (way: readonly P[] | null): boolean => !!way && w.foes!.every((f) => Math.min(f.keep ?? LAY.quiet, Math.hypot(f.x - a.x, f.z - a.z)) <= off(way, f) + 1);
   if (!straight || calm(straight)) return null;
   const round: { at: P; d: number }[] = [];
   // (Well on from where she sets out: a point she is beside already is behind her at once.)

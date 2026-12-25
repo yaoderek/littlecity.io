@@ -36,6 +36,8 @@ export const TREASURE = {
 
 /** Their rock: the first map keeps off it, their sloop laid yet or not. */
 const WRECKERS = 'beacon-4';
+/** Columns past a foe's reach that the first trail keeps off it. */
+const ROOM = 13;
 /** (Sea 45) The sloops at an X: columns off where she would lie, how far they hunt, and how near she comes before they wake. */
 const GUARD = { off: 9, water: 46, wakes: 24 } as const;
 
@@ -197,7 +199,7 @@ export default defineRules<TreasureBag, Treasure>({
         const n = next(), up = mapOf(bag.up);
         if (!ctx.isWater || !ctx.ground || (n ? bag.lead?.id === n.id && !nearHome(home) : !up || !!bag.spots[up.id])) return false;
         const { isWater: water, ground } = ctx;
-        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home, town: ctx.townList.find((q) => ctx.s.towns[q.id]?.met) ?? null, foes: (n ?? up)?.lies?.at === 'town' ? [...foesOf(ctx).filter((f) => enemy(f) && f.armed), ...ctx.lighthouseList().filter((l) => l.id === WRECKERS && !ctx.lighthouseLit(l.id))] : [] };
+        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home, town: ctx.townList.find((q) => ctx.s.towns[q.id]?.met) ?? null, foes: (n ?? up)?.lies?.at === 'town' ? [...foesOf(ctx).filter((f) => enemy(f) && f.armed).map((f) => ({ x: f.x, z: f.z, keep: f.armed!.reach + ROOM })), ...ctx.lighthouseList().filter((l) => l.id === WRECKERS && !ctx.lighthouseLit(l.id)).map((l) => ({ x: l.x, z: l.z, keep: ROOM * 2 }))] : [] };
         if (n) {
           relaid = true;
           const at = layLead(w, n);
