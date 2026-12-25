@@ -206,7 +206,9 @@ function drawSigns(st: State, k: Readonly<IslesNow>, her: { x: number; z: number
   g.end();
 }
 
-function caption(st: State, text: string): void {
+/** `steer`: a word to the hand at the helm: with nobody there (her crew fight on by themselves, Fighting 32) nothing is said. */
+function caption(st: State, text: string, steer = false): void {
+  if (steer && !seaOf(st.stage)?.voyage.helm) return;
   const helm = (globalThis as { __lc?: { sea?: { helm?: { announce?(t: string): void } } } }).__lc?.sea?.helm;
   if (seaOf(st.stage)?.voyage.helm && helm?.announce) helm.announce(text);
   else sayAtSea({ ui: 'isles', text, x: 0, y: 0, z: 0, life: 4 }, st.stage);
@@ -250,7 +252,7 @@ function sayTold(st: State, api: Api): void {
         soundAt(stage, 'horn', { x: MIDDLE.x, z: MIDDLE.z }, { rate: 1.5, wait: 0.5 });
         break;
       case 'sign':
-        if (tl.first && tl.raid) caption(st, lines.line(`isles.${tl.raid}`));
+        if (tl.first && tl.raid) caption(st, lines.line(`isles.${tl.raid}`), true);
         soundAt(stage, 'creak', tl, { rate: 1.5, gain: 0.9 });
         break;
       case 'bomb':
@@ -312,7 +314,7 @@ function sayTold(st: State, api: Api): void {
   if (k.phase !== st.phase) {
     if (k.phase === 'low' && !st.lowSaid) {
       st.lowSaid = true;
-      caption(st, lines.line('isles.low'));
+      caption(st, lines.line('isles.low'), true);
     }
     st.phase = k.phase;
   }
