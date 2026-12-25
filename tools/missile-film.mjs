@@ -17,6 +17,7 @@ const PLANS = {
   skim: [[25, 0, 3, 0], [45, 0, 0.5, 0], [80, 3, 0.4, 1], [130, 0, 0.4, 1]],
   fleet: [[20, -14, 6, 0], [40, -10, 2, 0], [62, 0, 0.9, 0], [90, 0, 0.6, 0]],
   tour: [[40, 25, 9, 0], [80, 60, 14, 1], [40, 100, 6, 0], [-20, 80, 1, 0], [-40, 20, 0.5, 1], [30, 0, 10, 0], [118, 0, 12, 0], [140, 0, 2, 0]],
+  home: [[30, 0, 5, 0], [70, 0, 1.5, 0], [140, 0, 1, 0]],
   high: [[40, 10, 14, 0], [90, 20, 24, 0], [118, 0, 4, 1]],
 };
 const plan = PLANS[flags.plan ?? 'city'], every = Number(flags.every ?? 0.25);
@@ -101,12 +102,17 @@ try {
     const top = (id) => { let q = id; while (up.has(up.get(q))) q = up.get(q); return q; };
     // Runs of one task: samples under the same root call, not idle.
     const runs = [];
+    let clock = 0;
     profile.samples.forEach((id, i) => {
-      const dt = profile.timeDeltas[i] / 1000, name = node.get(id).callFrame.functionName, idle = name === '(idle)' || name === '(program)';
+      const dt = profile.timeDeltas[i] / 1000;
+      clock += dt;
+      const name = node.get(id).callFrame.functionName, idle = name === '(idle)' || name === '(program)';
       const last = runs.at(-1);
       if (idle) return void (last && (last.open = dt < 2 && last.open));
       if (last?.open && last.top === top(id)) last.ms += dt;
-      else runs.push({ top: top(id), ms: dt, by: new Map(), open: true });
+      else runs.push({ at: clock / 1000, top: top(id), ms: dt, by: new Map(), self: new Map(), open: true });
+      const me = node.get(id).callFrame, own = `${me.functionName || '?'} ${me.url.split('/').pop().split('?')[0]}:${me.lineNumber + 1}`;
+      runs.at(-1).self.set(own, (runs.at(-1).self.get(own) ?? 0) + dt);
       const seen = new Set();
       for (let q = id; q !== undefined; q = up.get(q)) {
         const f = node.get(q).callFrame, k = `${f.functionName || '?'} ${f.url.split('/').pop().split('?')[0]}:${f.lineNumber + 1}`;
@@ -114,7 +120,7 @@ try {
         seen.add(k);
       }
     });
-    for (const q of runs.sort((a, b) => b.ms - a.ms).slice(0, 4)) console.log(`${q.ms.toFixed(0)} ms:\n${[...q.by].sort((a, b) => b[1] - a[1]).slice(0, 26).map(([k, v]) => `   ${v.toFixed(0)} ${k}`).join('\n')}`);
+    for (const q of runs.sort((a, b) => b.ms - a.ms).slice(0, 4)) console.log(`${q.ms.toFixed(0)} ms at ${q.at.toFixed(2)} s:\n${[...q.by].sort((a, b) => b[1] - a[1]).slice(0, 26).map(([k, v]) => `   ${v.toFixed(0)} ${k}`).join('\n')}\n  self: ${[...q.self].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${v.toFixed(0)} ${k}`).join(', ')}`);
   }
   r.out.forEach((b, i) => fs.writeFileSync(path.join(OUT, `f${String(i).padStart(2, '0')}.jpg`), Buffer.from(b, 'base64')));
   r.log.forEach((l, i) => console.log(String(i).padStart(2, '0'), l));
@@ -122,6 +128,7 @@ try {
     const g = r.gaps.filter((q) => q[0] === ph).map((q) => q[1]).sort((a, b) => a - b);
     if (g.length) console.log(ph, 'frames', g.length, 'median', g[g.length >> 1].toFixed(1), 'p95', g[Math.floor(g.length * 0.95)].toFixed(1), 'worst', g.slice(-4).map((x) => x.toFixed(0)).join(' '), 'over 34 ms', g.filter((x) => x > 34).length);
   }
+  console.log('long', r.gaps.filter((g) => g[1] > 34).map((g) => `${g[0]} ${g[2].toFixed(2)}: ${g[1].toFixed(0)}`).join(', '));
   console.log(JSON.stringify(r.sum), 'errors', errors.slice(0, 5));
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(OUT, 'f%02d.jpg'), '-vf', `scale=480:-1,tile=5x${Math.ceil(r.out.length / 5)}`, '-frames:v', '1', path.join(OUT, 'strip.jpg')]);
 } finally {

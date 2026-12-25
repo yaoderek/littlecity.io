@@ -103,7 +103,12 @@ red-sails-waters | The Red Sails' Waters | Pirate country.
 cold-north | The cold north | A region.
 hail | Talking to a town | The words are being rewritten.
 place-ruin | A ruin | Being remade: unique buildings that rebuild in seconds.
+# Towns that remember
+town-first-shot | NEW: fire on a town | Its people run and its flag goes grey. Fire again: the flag goes red and it fires back.
+town-sorry | NEW: say sorry | Press E, pay 200 gold, and it forgives you.
+town-revenge | NEW: a town takes revenge | Its own ships come to your harbour, by name.
 # Your town and ships
+ruin-observatory | NEW: the first ruin you can rebuild | One click, 5 Blocks: it flies up stone by stone and opens the map all round.
 shipyard-shop | NEW: one shipyard sells every ship | Unlock a kind once with gold, then build it cheaply. The separate Boatyard is gone.
 ship-unlock | NEW: unlocking a new ship | Lots of gold once.
 building-names | Point at a building | Its name and what it makes.
@@ -111,9 +116,7 @@ block-works | The block works | Where Blocks come from.
 factory | The Factory | The biggest workshop.
 great-work | The great works | Big one-time buildings.
 over-the-water | Homes over the water | Building past the shore.
-yard-ladder | The shipyard, small to large | How it grows.
 harbour | A full harbour | Every kind of ship at its berth.
-boatyard | The Boatyard | Builds the ten small special boats.
 boats | All ten special boats | Side by side.
 lineup | Every ship you can own | Side by side.
 items-fleet | NEW: ships changed by boss items | The first two, side by side.

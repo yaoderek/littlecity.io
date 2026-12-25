@@ -57,6 +57,8 @@ export interface Rescue {
   /** None here after all (a prepared scene that is about another thing): her cannon is hers. */
   none(): void;
   readonly barrels: readonly Barrel[];
+  /** Barrels float by and her new cannon has not been fired. */
+  readonly trying: boolean;
   layBarrels(at: readonly { x: number; z: number }[]): void;
   /** People come ashore as she came in, told once. */
   ashore(): number;
@@ -164,6 +166,9 @@ export default defineRules<{ state: RescueState; owed?: boolean }, Rescue>({
         },
         get barrels() {
           return barrels;
+        },
+        get trying() {
+          return barrels.length > 0 && gun(ctx)?.shots === 0;
         },
         layBarrels(at) {
           barrels = at.slice(0, RESCUE.barrels).map((p, i) => ({ id: `barrel-${i}`, x: p.x, z: p.z, hit: null }));

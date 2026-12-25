@@ -1,17 +1,9 @@
-// <Name>, a kind of town: makes something in each character it covers, and its hail's lines are in its lines
-// file in every language.
+// <Name>, a kind of town: makes something in each character it covers.
 import { describe, expect, test } from 'vitest';
 import kind from './<name>.rules';
-import lines from './<name>.lines';
 
 describe('<name>', () => {
   test('makes something in each character it covers', () => {
     for (const c of kind.kind.covers) expect(kind.kind.makes[c]!.length).toBeGreaterThan(0);
-  });
-
-  test('its hail\'s lines are in its lines file, in every language', () => {
-    const l = kind.kind.lines;
-    const keys = [...Object.values(l.greet), l.makes, l.terms, l.redSails];
-    for (const lang of Object.values(lines.byLang)) for (const k of keys) expect((lang as Record<string, unknown>)[k]).toBeTruthy();
   });
 });

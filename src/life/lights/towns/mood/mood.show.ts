@@ -1,0 +1,238 @@
+// How a town takes it (Neighbours 10), as it is seen from the helm. Owner: Neighbours.
+//
+//   people       a few of them stand on the pier's end as she comes by (come and gone out of her sight, NEAR). Fired on, they
+//                run up into the town while its bell rings, and stay in till it is calm; thanking her, or made up with, they wave.
+//   its words    said by the town there and then, in its own voice (../voices): once each, never over and over.
+//   its gun      run out down the pier when it has had enough, turned to her, kicking back at each shot (./mood.rules.ts; its
+//                balls and its smoke are the duel's), and run back in after.
+//
+// Its flag is ./../start.ts's, its name on the maps the map's (src/ui/lights/index.ts `mapTowns`).
+
+import { CELL_H } from '@/core/grid';
+import type { Empire } from '@/empire/lights-api';
+import type { Deed, DeedWhat } from '@/empire/lights/neighbours/memory';
+import { neighboursOf } from '@/empire/lights/neighbours/rules';
+import { voiceKey, type Moment } from '@/empire/lights/neighbours/voices';
+import { contentOf } from '@/empire/lights/shared/content';
+import { drawCannon } from '@/gen/cannon/draw';
+import { MeshBuilder, type MeshData } from '@/gen/mesh';
+import { t } from '@/i18n';
+import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
+import { clamp01, easeInOut } from '@/life/motion/ease';
+import { place } from '@/life/motion/pose';
+import duel from '@/life/lights/fighting/duel/duel.rules';
+import { sayAtSea, seaOf } from '@/life/lights/sea/show';
+import { soundAt } from '@/life/lights/sound/hooks';
+import { cached } from '@/parts/lights/art';
+import type { WorldTown } from '@/world/big/towns';
+import { townsAtSea, type Spot, type TownPier } from '../hail';
+import voices from '../voices/voices.lines';
+import { Walker, type Pt } from '../../walker';
+import moodRules, { MOOD } from './mood.rules';
+
+/** Columns from her within which a town's people are out, and past which they are gone; how many; seconds of calm before they come out again. */
+const NEAR = [38, 46] as const;
+const PEOPLE = 4;
+const CALM = 25;
+const RUN = 1.9;
+/** Seconds a line is held; the bell's strokes; seconds before a town says the same thing again. */
+const LIFE = 4.6;
+const BELL = [0, 0.45, 0.9, 1.6, 2.05, 2.5] as const;
+const SAME = 40;
+/** The gun: its size, seconds to run it in, columns it kicks back, radians a second it turns. */
+const GUN = { size: 1.25, back: 1.6, kick: 0.22, slew: 1.4 } as const;
+
+const WORDS: Readonly<Record<DeedWhat, Moment>> = { first: 'first', again: 'again', sorry: 'sorry', thanks: 'thanks', quits: 'quits', 'once-more': 'more' };
+const BAD: ReadonlySet<DeedWhat> = new Set<DeedWhat>(['first', 'again']);
+
+const gunMesh = (): MeshData => cached('towns-pier-gun', () => {
+  const b = new MeshBuilder({ ink: 'towns-pier-gun' });
+  drawCannon(b, { seed: 3, color: 0, noBalls: true });
+  return b.build();
+});
+
+/** What a town says, its name to it. */
+export const says = (town: string, moment: Moment, vars: Record<string, string> = {}): string => voices.line('voices.says', { town, line: t(voiceKey(town, moment), vars) });
+
+interface Folk {
+  town: WorldTown;
+  pier: TownPier;
+  mode: 'out' | 'in' | 'comes';
+  calm: number;
+  waves: number;
+}
+
+interface Drawn {
+  h: InstanceHandle;
+  town: string;
+  x: number;
+  z: number;
+  /** Where it is run out from: up the pier. */
+  from: Spot;
+  out: number;
+  yaw: number;
+  shot: number;
+  kick: number;
+}
+
+interface State {
+  stage: LifeStage;
+  seen: WeakSet<Deed>;
+  said: Map<string, number>;
+  walkers: Walker[];
+  folk: Folk | null;
+  guns: Map<string, Drawn>;
+  t: number;
+  m: number[];
+}
+
+const side = (i: number): number => (i % 2 ? 0.24 : -0.24);
+/** The unit way down a pier toward its end. */
+function way(p: TownPier): { x: number; z: number } {
+  const a = p.up[0] ?? p.head, dx = p.head.x - a.x, dz = p.head.z - a.z, d = Math.hypot(dx, dz);
+  return d > 1e-6 ? { x: dx / d, z: dz / d } : { x: 0, z: 1 };
+}
+const beside = (s: Spot, i: number, w: { x: number; z: number }): Pt => ({ x: s.x - w.z * side(i), y: s.y, z: s.z + w.x * side(i) });
+/** Where each stands: two at the pier's end, two a step behind. */
+const standOf = (p: TownPier, i: number): Pt => beside(i < 2 ? p.head : (p.up[0] ?? p.head), i, way(p));
+
+function comeOut(st: State, f: Folk): void {
+  const w = way(f.pier);
+  f.mode = 'out';
+  for (let i = 0; i < PEOPLE; i++) {
+    const k = st.walkers[i]!;
+    k.still = 'stand';
+    k.pace = 0.8 + i * 0.04;
+    const down = f.pier.up.slice(i < 2 ? 0 : 1).reverse().map((q) => beside(q, i, w));
+    k.walk([...down, standOf(f.pier, i)]);
+  }
+}
+
+/** The people of the town she is by. */
+function people(st: State, her: { x: number; z: number } | null, e: Empire, dt: number): void {
+  const at = townsAtSea()!, n = neighboursOf(e);
+  let f = st.folk;
+  const far = (tw: WorldTown): number => (her ? Math.hypot(tw.x - her.x, tw.z - her.z) : Infinity);
+  if (f && far(f.town) > NEAR[1]) {
+    for (const w of st.walkers) w.hide();
+    f = st.folk = null;
+  }
+  if (!f && her) {
+    const near = at.towns.filter((tw) => far(tw) < NEAR[0] && (at.piers.get(tw.id)?.up.length ?? 0) > 0 && n.joinWhy(tw.id) !== 'joined').sort((a, b) => far(a) - far(b))[0];
+    if (near) {
+      const pier = at.piers.get(near.id)!, w = way(pier);
+      f = st.folk = { town: near, pier, mode: 'out', calm: 0, waves: 0 };
+      for (let i = 0; i < PEOPLE; i++) {
+        const k = (st.walkers[i] ??= new Walker(st.stage, 0x5a11, 40 + i));
+        k.still = 'stand';
+        k.at(standOf(pier, i), Math.atan2(w.x, w.z));
+      }
+      // (Cross with her, nobody stands about.)
+      if (n.grudge(near.id) === 'hostile') hide(st, f, true);
+    }
+  }
+  if (!f) return;
+  f.waves = Math.max(0, f.waves - dt);
+  if (f.mode === 'in') {
+    f.calm -= dt;
+    if (n.grudge(f.town.id) === 'hostile') f.calm = Math.max(f.calm, 1);
+    if (f.calm <= 0) comeOut(st, f);
+  }
+  st.walkers.forEach((w, i) => {
+    if (f.mode === 'in' && w.arrived) w.hide();
+    if (f.mode === 'out' && w.arrived && her) {
+      w.face(her.x, her.z);
+      w.still = f.waves > 0 ? (i % 2 ? 'wave' : 'cheer') : 'stand';
+    }
+    if (w.shown) w.update(dt);
+  });
+}
+
+/** Up the pier and in among the houses, at a run. */
+function hide(st: State, f: Folk, gone = false): void {
+  f.calm = CALM;
+  f.waves = 0;
+  if (f.mode === 'in') return;
+  f.mode = 'in';
+  const w = way(f.pier);
+  for (let i = 0; i < PEOPLE; i++) {
+    const k = st.walkers[i]!;
+    if (gone) {
+      k.hide();
+      continue;
+    }
+    k.still = 'stand';
+    k.pace = RUN + (i % 3) * 0.15;
+    k.walk(f.pier.up.slice(i < 2 ? 0 : 1).map((q) => beside(q, i, w)));
+  }
+}
+
+function hears(st: State, d: Deed): void {
+  const at = townsAtSea()!, tw = at.towns.find((q) => q.id === d.town);
+  if (!tw) return;
+  const p = at.piers.get(tw.id)?.head ?? { x: tw.x, y: 1, z: tw.z };
+  const f = st.folk?.town.id === d.town ? st.folk : null;
+  if (BAD.has(d.what)) {
+    if (f) hide(st, f);
+    for (const wait of BELL) soundAt(st.stage, 'bell', { x: tw.x, z: tw.z }, { wait, rate: 1.25, gain: 1.1 });
+  } else if (f && (d.what === 'thanks' || d.what === 'sorry')) {
+    if (f.mode === 'in') comeOut(st, f);
+    f.waves = 14;
+  }
+  const word = `${d.town}:${d.what}`;
+  if (st.t - (st.said.get(word) ?? -Infinity) < SAME) return;
+  st.said.set(word, st.t);
+  sayAtSea({ ui: 'town-says', text: says(tw.name, WORDS[d.what]), x: p.x, y: p.y + 1.5, z: p.z, life: LIFE }, st.stage);
+}
+
+function gunsNow(st: State, e: Empire, her: { x: number; z: number } | null, dt: number): void {
+  const api = contentOf(e, moodRules), up = api?.guns() ?? [], at = townsAtSea()!;
+  for (const g of up) {
+    if (st.guns.has(g.id)) continue;
+    const pier = at.piers.get(g.town), from = pier?.up[Math.min(2, pier.up.length - 1)] ?? { x: g.x, y: CELL_H, z: g.z };
+    st.guns.set(g.id, { h: st.stage.spawnMesh(gunMesh(), place(from.x, -60, from.z, 0, 1, 1, 1, st.m)), town: g.town, x: g.x, z: g.z, from, out: 0, yaw: Math.atan2(g.x - from.x, g.z - from.z), shot: -1, kick: 0 });
+  }
+  if (!st.guns.size) return;
+  const balls = contentOf(e, duel)?.balls ?? [];
+  for (const [id, g] of st.guns) {
+    const on = up.some((q) => q.id === id);
+    g.out = clamp01(g.out + (on ? dt / MOOD.out : -dt / GUN.back));
+    if (!on && g.out <= 0) {
+      g.h.release();
+      st.guns.delete(id);
+      continue;
+    }
+    const ball = balls.find((b) => b.foe === id);
+    if (ball && ball.fired !== g.shot) [g.shot, g.kick] = [ball.fired, 1];
+    g.kick = Math.max(0, g.kick - dt * 1.6);
+    const want = her && on ? Math.atan2(her.x - g.x, her.z - g.z) : Math.atan2(g.x - g.from.x, g.z - g.from.z), d = Math.atan2(Math.sin(want - g.yaw), Math.cos(want - g.yaw));
+    g.yaw += Math.sign(d) * Math.min(Math.abs(d), GUN.slew * dt);
+    // Out of the houses, down the pier, a little back at each shot.
+    const k = easeInOut(g.out), back = GUN.kick * g.kick * g.kick, s = GUN.size * Math.min(1, g.out * 6);
+    g.h.setMatrix(place(g.from.x + (g.x - g.from.x) * k - Math.sin(g.yaw) * back, g.from.y + (CELL_H - g.from.y) * k, g.from.z + (g.z - g.from.z) * k - Math.cos(g.yaw) * back, g.yaw, s, s, s, st.m));
+  }
+}
+
+export default defineSystem<State>({
+  id: 'lights.towns.mood',
+  order: 46,
+  create: (ctx) => ({ stage: ctx.stage, seen: new WeakSet(), said: new Map(), walkers: [], folk: null, guns: new Map(), t: 0, m: new Array<number>(16).fill(0) }),
+  update(st, dt) {
+    const at = townsAtSea();
+    if (!at) return;
+    st.t += dt;
+    const v = seaOf(st.stage)?.voyage, her = v?.helm ? v.boat : null;
+    people(st, her, at.empire, dt);
+    for (const d of neighboursOf(at.empire).deeds()) {
+      if (st.seen.has(d)) continue;
+      st.seen.add(d);
+      hears(st, d);
+    }
+    gunsNow(st, at.empire, her, dt);
+  },
+  dispose(st) {
+    for (const w of st.walkers) w.release();
+    for (const g of st.guns.values()) g.h.release();
+    st.guns.clear();
+  },
+});

@@ -48,7 +48,7 @@ import { powerOf } from '@/empire/lights/lighthouses/powers';
 import type { BoatKind } from '@/empire/lights/sea/boats';
 import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
-import { gunFiredAt } from '@/empire/lights/neighbours/guns';
+import { meantForFoe, shotLanded } from '@/empire/lights/neighbours/memory';
 import { defineRules } from '@/empire/lights/shared/content';
 import { broadside, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
@@ -131,6 +131,8 @@ export interface Ball {
   y?: number;
   /** (Fighting 35) Lobbed this much higher than the plain arc, to come down on something high (../../fighting/blast/arc.ts `raise`). */
   lob?: number;
+  /** (Neighbours 10) Her hand laid it by an enemy: where it falls wrongs no town. */
+  meant?: boolean;
   /** (Sea 29) Her shot's equipment when it was fired: a hit counts `share` (heavy shot), tears sails (chain), burns (fire). Left out: plain. */
   fx?: ShotFx;
 }
@@ -516,6 +518,8 @@ export default defineRules<GunBag, Gun>({
           if (b.circle) {
             // Her hand's ball: every hull touching the circle is hit, (Fighting 19) a town's ship or her own too.
             const c = b.circle;
+            // (Neighbours 10) On a town or beside it: it is noticed.
+            shotLanded(ctx, b.x, b.z, { block: b.y !== undefined, meant: b.meant === true });
             const struck = foes.filter((f) => touches(f, c)).map((f) => f.id);
             const g = kindOf(b.gun ?? LONG.name) ?? LONG;
             for (const id of struck) hit(g, id, b.fx);
@@ -565,7 +569,6 @@ export default defineRules<GunBag, Gun>({
           }
           bag.shots++;
           loaded.set(gunKey(g, h, f), t + reloadOf(h.craft.kind, g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft)));
-          gunFiredAt(ctx, h.x, h.z); // (a town in reach of her gun cools: Neighbours 02b)
           return true;
         },
         aim(p) {
@@ -581,15 +584,15 @@ export default defineRules<GunBag, Gun>({
           const lands = t + flightOf(a.d) + lob * LOB.slow;
           const n = ballsOf(g, h.craft);
           const fx = fxOf(h.craft);
+          const meant = meantForFoe(ctx, a.x, a.z);
           for (let i = 0; i < n; i++) {
             // (One ball lands at the point; a galleon's others spread inside the one circle.)
             const { dx, dz } = i === 0 ? { dx: 0, dz: 0 } : landing(seed, bag.shots, i, a.r);
-            balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r }, ...(lob ? { lob } : {}), ...(fx ? { fx } : {}) }, a.y, past));
+            balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r }, ...(meant ? { meant } : {}), ...(lob ? { lob } : {}), ...(fx ? { fx } : {}) }, a.y, past));
           }
           bag.shots++;
           // (Fighting 23 §5) Swivel guns: her reload shorter.
           loaded.set(gunKey(g, h, a), t + reloadOf(h.craft.kind, g.handReload ?? g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft)));
-          gunFiredAt(ctx, h.x, h.z);
           return true;
         },
         guns: (craft) => {

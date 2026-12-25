@@ -53,6 +53,8 @@ import { groundY } from '../paths';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
 import { capFor, rough } from '../view';
 import { bubbleOf, findsOf, isHut, tellFinds, type Find, type FindsHost } from './finds';
+import { RUIN_ART } from '@/parts/lights/ruins';
+import { footOf, mendRuin } from '../ruins/ruins.show';
 import { beaconLay, ruinLay, timberTrees, wreckLay, type RuinLay, type WreckLay } from './layout';
 import { reefPlaces, rocksOf, type Rock } from './rocks';
 
@@ -162,6 +164,11 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     lay.perches.slice(0, capFor(3, 2, 0)).forEach((p, i) => d.sitters.push(sitter(stage.spawn({ actor: 'gull' }, HIDDEN), p, hash(st.seed, f.id, 'gull', i), 1.6)));
     d.top = { x: lay.hull.x, y: SEA_Y + 1.6, z: lay.hull.z };
     d.taps = [{ x: lay.hull.x, y: SEA_Y + 0.5, z: lay.hull.z, r: 1.6 }];
+  } else if (f.what) {
+    // (Home 35) A building of its own, drawn and mended by ../ruins/ruins.show.ts: here its name's place and its click.
+    const y = footOf(shape, f), tall = RUIN_ART[f.what].top;
+    d.top = { x: f.x + 0.5, y: y + tall + 0.2, z: f.z + 0.5 };
+    for (const [up, r] of [[0.7, 2.4], [2.2, 1.9], [3.6, 1.4]] as const) if (up < tall) d.taps.push({ x: f.x + 0.5, y: y + up, z: f.z + 0.5, r });
   } else if (f.kind === 'ruin') {
     const lay = ruinLay(shape, f, st.seed, isHut(f));
     const per = capFor(3, 2, 1);
@@ -369,6 +376,7 @@ export function tapBubble(stage: LifeStage, id: string): boolean {
     if (got.blocks > 0) riseTo(stage, at.x, at.y, at.z, Math.min(4, Math.max(1, Math.round(got.blocks / 3))), { card: 'blocks', big: 1.1, up: 1.2, spread: 0.6 });
     return true;
   }
+  if (f.what) return mendRuin(stage, f);
   if (f.kind === 'ruin') {
     if (!host.rules.mend(id)) return false;
     // The town's builders take it from here; the crows go.
@@ -393,7 +401,7 @@ function look(st: State): void {
       if (d) st.drawn.set(f.id, d);
     }
     // The ruins not yet mended are left as they are: the town does not mend them by itself.
-    if (f.kind === 'ruin' && !host.rules.status(f.id).done) {
+    if (f.kind === 'ruin' && !f.what && !host.rules.status(f.id).done) {
       const lay = ruinLay(shape, f, st.seed, isHut(f));
       for (const b of lay.buildings) keep.add(b.sid);
       // The old empire's buildings came (or went) since it was laid out (a world given its ruins after it was
@@ -460,7 +468,7 @@ function frame(st: State, dt: number): void {
     }
     const kind = bubbleOf(f, s, host.mist(f.x, f.z), boat);
     if (!kind) continue;
-    const at = kind === 'mend' ? d.ruin!.lay.bubble : d.wreck ? { x: d.wreck.lay.hull.x, y: SEA_Y + 1.5, z: d.wreck.lay.hull.z } : { x: f.x + 0.5, y: SEA_Y + 0.6, z: f.z + 0.5 };
+    const at = f.what ? d.top : kind === 'mend' ? d.ruin!.lay.bubble : d.wreck ? { x: d.wreck.lay.hull.x, y: SEA_Y + 1.5, z: d.wreck.lay.hull.z } : { x: f.x + 0.5, y: SEA_Y + 0.6, z: f.z + 0.5 };
     st.bubbles.set(f.id, { ...at, kind });
   }
 }
@@ -469,7 +477,9 @@ function targets(st: State): TapTarget[] {
   const out: TapTarget[] = [];
   for (const d of st.drawn.values()) {
     if (d.bottle && d.bottle.up >= 0) continue;
-    out.push({ hit: (o, dir) => {
+    // (Home 35: a ruin mended has nothing more to click.)
+    if (d.find.what && st.host!.rules.status(d.find.id).done) continue;
+    out.push({ ...(d.find.what ? { shows: true } : {}), hit: (o, dir) => {
       let best: number | null = null;
       for (const c of d.taps) {
         const t = hitSphere(o, dir, c, c.r);

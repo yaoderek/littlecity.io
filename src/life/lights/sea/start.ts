@@ -114,6 +114,7 @@ import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
 import { hushed, hushPassing, mountPassing, passLine, setPassing } from '../tag/passing';
 import { mischiefOf } from '@/life/mischief/director';
+import { ruinName } from '../ruins/names';
 import { viewShake } from '../fighting/blast/shake';
 import { inGreatFight } from '../fighting/wonder-fights/quiet.show';
 import { mountMortarReticle } from './mortar/reticle';
@@ -244,7 +245,8 @@ const HAMMER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l8
 const FLAME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.2 3 2.2 3.4C11.4 8.8 11 6 12 3z"/><path d="M8 21h8"/></svg>';
 
 /** A find's name as the player reads it when it comes out of the mist. */
-export function findName(f: Pick<Find, 'kind' | 'id'>): string {
+export function findName(f: Pick<Find, 'kind' | 'id' | 'what'>): string {
+  if (f.what) return ruinName(f.what, false);
   switch (f.kind) {
     case 'wreck':
       return t('A wreck');
@@ -1155,6 +1157,8 @@ export function startSea(host: SeaHost): Sea {
   // (Fighting 10d) With a mouse its movement turns the view and a click fires at the circle: the line says so, and
   // says the click only with a gun aboard (set as it comes up).
   const keysText = (): string => {
+    // (Fighting 36) The submersible's missile aboard: the click sends it.
+    if (voyage.craft.kind === 'submersible' && contentOf(empire, missileRules)?.state()?.aboard) return missileLines.line('missile.helm-keys');
     const armed = (contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
     // (Fighting 17) With ships of hers out with her, T picks their target: the line says so.
     const base = armed && (contentOf(empire, fleetRules)?.all() ?? 0) > 0 ? `${targetLines.line('target.keys')} · ${nextLines.line('next.keys')}` : gunLines.line(armed ? 'gun.keys' : 'gun.keys-unarmed');
@@ -1900,7 +1904,8 @@ export function startSea(host: SeaHost): Sea {
         firstHelm = false;
         keysSaid.seen = keysSaid.done = true;
       }
-      const keys = !touch && steering && !pilot.on && !keysSaid.done && (firstHelm || !host.jobs.frame.gliding);
+      // (Her new cannon's line stands alone till she has fired: rescue/call.show.ts.)
+      const keys = !touch && steering && !pilot.on && !keysSaid.done && !contentOf(empire, rescueRules)?.trying && (firstHelm || !host.jobs.frame.gliding);
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
@@ -1920,6 +1925,10 @@ export function startSea(host: SeaHost): Sea {
         if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
         if (!keys) keysFade = KEYS.fade;
+      } else if (keys && !firstHelm && missileHere()) {
+        // (Her tube filled or emptied while the line is up.)
+        const now = keysText();
+        if (keysLine.textContent !== now) keysLine.textContent = now;
       }
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
       // her is handed to the voyage here and only here: its rough patches, its sideways set, her sight.

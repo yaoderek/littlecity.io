@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 /** A world of the given finds, all found, her bow to the north at (x, z). */
 function world(finds: { id: string; kind: string; x: number; z: number }[], at: { x: number; z: number }, over: Partial<ActWorld> = {}): ActWorld {
   return {
-    empire: { salvageWhy: () => null, salvage: () => ({ gold: 0, blocks: 0 }), lighthouses: () => [], gold: 0, content: () => null } as unknown as ActWorld['empire'],
+    empire: { salvageWhy: () => null, salvage: () => ({ gold: 0, blocks: 0 }), lighthouses: () => [], gold: 0, content: () => null, deeds: () => [], sorryPrice: () => null } as unknown as ActWorld['empire'],
     voyage: { boat: { x: at.x, z: at.z, heading: 0, speed: 0, throttle: 0 }, reached: null, offersRelight: () => false, relight: () => 'far', relighting: null } as unknown as ActWorld['voyage'],
     finds: finds as unknown as ActWorld['finds'],
     status: () => ({ found: true, done: false }),
@@ -29,7 +29,7 @@ describe('the acts at sea', () => {
   it('finds every act file by its name', () => {
     const files = readdirSync(here).filter((f) => f.endsWith('.act.ts')).map((f) => f.replace(/\.act\.ts$/, '')).sort();
     expect(allActs().map((a) => a.name)).toEqual(files);
-    expect(files).toEqual(['cast-off', 'castaways', 'gun', 'hail', 'join', 'mend', 'moor', 'place', 'race', 'raise', 'read', 'relight', 'salvage', 'take', 'talk', 'treasure']);
+    expect(files).toEqual(['cast-off', 'castaways', 'gun', 'hail', 'join', 'mend', 'moor', 'place', 'race', 'raise', 'read', 'relight', 'salvage', 'sorry', 'take', 'talk', 'treasure']);
   });
 
   it('refuses an act not named as its file is, and two of one name', () => {

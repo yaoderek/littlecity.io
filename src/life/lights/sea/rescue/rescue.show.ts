@@ -30,7 +30,7 @@ import { lanternMesh, RIG, sailMesh, yardMesh } from '../meshes';
 import { Cast } from '../met/kit/cast';
 import { seaOf, type SeaShow } from '../show';
 import { GREAT_OFF, layRescue, type Lay, type P } from './lay';
-import { barrelMesh, boulderMesh, glowMesh, greatHazeMesh, haloMesh, roadMesh } from './meshes';
+import { barrelMesh, boulderMesh, glowMesh, greatHazeMesh, haloMesh, poolMesh, roadMesh } from './meshes';
 import rescue, { type Barrel, type Rescue } from './rescue.rules';
 import { HAUL, HOP, talkOf, type Talk } from './talk';
 
@@ -38,12 +38,12 @@ import { HAUL, HOP, talkOf, type Talk } from './talk';
 const NEAR = 90;
 /** How far off the Great Lighthouse is drawn, how tall, and how strongly at the most. */
 const GREAT = { off: GREAT_OFF, tall: 1.6, strong: 0.5 } as const;
-/** The lantern: its size, its swing (radians) and how fast, its glow and halo. */
-const LANTERN = { size: 0.5, swing: 0.5, rate: 1.5, glow: [0.75, 2.5], halo: [0.55, 1.5], air: 0.2, road: 1.3 } as const;
+/** The lantern: its size, its swing (radians) and how fast, its glow and halo (each: close by, and from across the bay), and its light on the water round them. */
+const LANTERN = { size: 0.5, swing: [0.5, 0.95], rate: 1.9, glow: [0.75, 3.4], halo: [0.55, 2.6], air: [0.2, 0.34], pool: 3.6, road: 1.3 } as const;
 /** The boulder's flat top over its column. */
 const BOULDER = 0.62;
 /** Columns round them the mist is lifted as she first floats. */
-const SEEN = 9;
+const SEEN = 15;
 type V = { x: number; y: number; z: number };
 
 interface State {
@@ -201,16 +201,18 @@ export default defineSystem<State>({
 
     // ── the lantern, in the highest one's raised hand, swinging slowly; its road on the water toward her ──
     if (r.state === 'waiting' && near) {
-      const w = st.men![0]!, a = LANTERN.swing * Math.sin(now * LANTERN.rate), s = Math.sin(w.heading), c = Math.cos(w.heading);
-      const hx = w.x - c * 0.15 + s * 0.06, hy = w.y + 0.72, hz = w.z + s * 0.15 + c * 0.06;
+      // (Its glow, its swing and its light grow with how far off it is seen from: a lamp close by, a light across the bay.)
+      const eye = (appView()?.getEyeCamera?.() as { eye: readonly number[] } | null | undefined)?.eye, off = eye ? Math.max(0, Math.min(1, (Math.hypot(eye[0]! - l.high.x, eye[2]! - l.high.z) - 8) / 20)) : 0.6;
+      const by = (r: readonly [number, number]): number => r[0] + (r[1] - r[0]) * off;
+      const w = st.men![0]!, a = by(LANTERN.swing) * Math.sin(now * LANTERN.rate), s = Math.sin(w.heading), c = Math.cos(w.heading), arm = 0.2 + 0.35 * off;
+      const hx = w.x - c * 0.15 + s * 0.06, hy = w.y + 0.72 + 0.3 * off, hz = w.z + s * 0.15 + c * 0.06;
       st.cast.put('lantern', () => lanternMesh(true), fly(hx, hy, hz, w.heading, 0, a, LANTERN.size, m));
-      const gx = hx + c * Math.sin(a) * 0.2, gy = hy - Math.cos(a) * 0.12, gz = hz - s * Math.sin(a) * 0.2, flick = 1 + 0.05 * Math.sin(now * 9.3) + 0.03 * Math.sin(now * 15.7);
-      // (Its glow grows with how far off it is seen from: a lamp close by, a light across the bay.)
-      const eye = (appView()?.getEyeCamera?.() as { eye: readonly number[] } | null | undefined)?.eye, off = eye ? Math.max(0, Math.min(1, (Math.hypot(eye[0]! - gx, eye[2]! - gz) - 8) / 20)) : 0.6;
-      const k = (LANTERN.glow[0] + (LANTERN.glow[1] - LANTERN.glow[0]) * off) * flick;
+      const gx = hx + c * Math.sin(a) * arm, gy = hy - Math.cos(a) * arm * 0.6, gz = hz - s * Math.sin(a) * arm, flick = 1 + 0.05 * Math.sin(now * 9.3) + 0.03 * Math.sin(now * 15.7);
+      const k = by(LANTERN.glow) * flick, h = by(LANTERN.halo) * flick;
       st.cast.put('glow', glowMesh, place(gx, gy - 0.12 * k, gz, now * 0.4, k, k, k, m), 1);
-      const h = LANTERN.halo[0] + (LANTERN.halo[1] - LANTERN.halo[0]) * off;
-      st.cast.put('halo', haloMesh, place(gx, gy, gz, 0, h, h, h, m), LANTERN.air);
+      // (Its light in the air is told over the mist, as the Great Lighthouse below.)
+      st.cast.put('halo', haloMesh, place(gx, gy, gz, 0, h, h, h, m), by(LANTERN.air), 0, -1);
+      st.cast.put('pool', poolMesh, place(gx, SEA_Y + 0.07, gz, 0, LANTERN.pool * flick, 1, LANTERN.pool * flick, m), 0.5 * off);
       // (Its road only as far as there is water to lie on.)
       const to = yawTo(l.high, b);
       let far = 1.5;

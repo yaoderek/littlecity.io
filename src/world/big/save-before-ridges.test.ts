@@ -104,7 +104,7 @@ describe('an Empire saved before the mountains had ridges', () => {
     const b = (await bootLights(new URLSearchParams('empire=1&seed=7'), NOW, async () => shelf))!;
     expect(b.fresh).toBe(true);
     expect(b.state).toMatchObject({ landing: LANDING, outer: outerHash(LANDING) });
-    expect(LANDING).toBe(9);
+    expect(LANDING).toBe(10);
     expect(outerHash(LANDING)).not.toBe(outerHash(7));
     expect(onlyRecipes(rec.state.outer, 7)).toEqual(['colossus']);
     expect(toRecord('main', b.world, b.plan.size, b.seen, b.state, NOW).v).toBe(2);

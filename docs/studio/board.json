@@ -2134,9 +2134,22 @@
       "title": "Towns that talk and remember",
       "area": "World & sea",
       "ref": "Neighbours 10",
-      "state": "todo",
+      "state": "building",
       "what": "Natural lines. Fire on a town and it remembers, then comes back for revenge under its own name.",
-      "links": []
+      "links": [
+        {
+          "label": "Fire on a town",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=145&empire=new&ready=town-first-shot"
+        },
+        {
+          "label": "Say sorry",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=145&empire=new&ready=town-sorry"
+        },
+        {
+          "label": "Their revenge",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=145&empire=new&ready=town-revenge"
+        }
+      ]
     },
     {
       "id": "l11-great",
@@ -2161,9 +2174,14 @@
       "title": "Ruins worth mending",
       "area": "World & sea",
       "ref": "Home 35",
-      "state": "todo",
+      "state": "building",
       "what": "Unique buildings that rebuild in two seconds and give a real reward.",
-      "links": []
+      "links": [
+        {
+          "label": "The first ruin",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=145&empire=new&ready=ruin-observatory"
+        }
+      ]
     },
     {
       "id": "h36-start",

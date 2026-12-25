@@ -16,7 +16,7 @@ import { headingOf } from '@/empire/voyage/sailing';
 import { empireOf } from '../../empire';
 import { flight, flightSeconds, smooth } from '../../films/flight';
 import { appView } from '../../view';
-import { sayAtSea, seaOf, type SeaShow } from '../show';
+import { seaOf, type SeaShow } from '../show';
 import { alongside, barrelsBy, layRescue, type Lay } from './lay';
 import lines from './rescue.lines';
 import rescue, { RESCUE, type Rescue } from './rescue.rules';
@@ -283,7 +283,7 @@ export default defineSystem<State>({
   dispose: (st) => stop(st, true),
 });
 
-/** It is over: the helm is hers, and with a new cannon the barrels to try it on and how to fire it. */
+/** It is over: the helm is hers, and with a new cannon the barrels to try it on (how to fire it: ./call.show.ts). */
 function stop(st: State, gone = false): void {
   const g = st.going, t = talkOf(st.stage);
   if (!g) return;
@@ -296,8 +296,6 @@ function stop(st: State, gone = false): void {
   if (t.yes !== null) r?.give();
   if (!gone && show && r && t.yes !== null && t.gun) {
     r.layBarrels(barrelsBy(show.voyage.solid, show.voyage.boat, g.lay.high, RESCUE.barrels));
-    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    sayAtSea({ ui: 'rescue-fire', text: lines.line(touch ? 'rescue.fire-tap' : 'rescue.fire'), x: 0, y: 0, z: 0, life: 9 }, st.stage);
   }
   Object.assign(t, { beat: null, t: 0, yes: t.yes === null ? null : Math.max(t.yes, 99) });
 }

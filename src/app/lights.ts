@@ -46,6 +46,7 @@ import { nearSoon } from './near-soon';
 import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
+import { layRuins, onRuin, ruinGround } from '@/world/big/ruins';
 import { setBuildGate } from '@/world/world';
 import { cellsOfKind } from '@/world/standing';
 import { setDownOldWorks } from '@/empire/lights/home/old-works';
@@ -190,6 +191,8 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   const boot = await bootOf(params, now, open, save);
   // (Lighthouses 10) The old chain's lights that are no goal and that she never lit do not stand.
   if (boot) boot.plan = standingLights(boot.plan, relitIn(boot.state.empire));
+  // (Home 35) The ruins worth mending, where the old ones stood.
+  if (boot) Object.assign(boot, layRuins(boot));
   return boot;
 }
 
@@ -359,6 +362,8 @@ export interface LightsRun {
 
 /** ms from a light's lighting to the mist rolling back from it (its lamp caught and its beam out first: src/life/lights/lighthouses/towers.ts LIGHTING). */
 export const RELIT_SPREAD_MS = 1300;
+/** (Home 35) ms from a ruin's mending to its last piece in place (src/life/lights/ruins/ruins.show.ts MEND). */
+export const RUIN_UP_MS = 2100;
 /** Voyage (Stage 2): the boat's lamp, columns: what she is beside shows in colour. */
 export const BOAT_LAMP = 4.5;
 
@@ -410,7 +415,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       return field.bytes;
     },
   };
-  setBuildGate((e) => mayBuild(landMask, e));
+  const ruins = ruinGround(boot.plan.finds);
+  setBuildGate((e) => onRuin(ruins, e) ?? mayBuild(landMask, e));
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
   let dressing: DressingPlan | null = null;
   /**
@@ -440,6 +446,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     field.setLights(lights);
   };
   for (const l of empire.lights()) addGreat(l);
+  // (Home 35) A ruin mended whose gift is the sight of the land round it: as its last piece lands.
+  empire.on('mended', (p) => void (p.sight && setTimeout(() => field.look(p.x, p.z, p.sight), RUIN_UP_MS)));
   // A beacon relit (from the boat's bubble or the find's card): its light joins the field once the lamp is
   // burning (the Finds owner's lamp: a spark, a flare, then settled), never before. Saved at once by the rules.
   empire.on('relit', (p) => void setTimeout(() => addGreat(p.light), RELIT_SPREAD_MS));

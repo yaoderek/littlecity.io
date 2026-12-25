@@ -28,6 +28,7 @@
 import { key, type CellKey } from '@/core/grid';
 import { rand, randInt } from '@/core/rand';
 import { MAT, type Block } from '@/core/world';
+import type { RuinWhat } from './ruins';
 import { packRuin } from '@/world/damage';
 
 export type FindKind = 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment' | 'rescue';
@@ -50,6 +51,9 @@ export interface Find {
   /** (Sea 46) The shipwrecked: the highest rock, and the way their broken hull lies along the reef (radians, its bow +z). */
   high?: { x: number; z: number };
   yaw?: number;
+  /** (Home 35) A ruin worth mending: the building it was (./ruins.ts), and the way its door looks (radians from +Z toward +X). */
+  what?: RuinWhat;
+  face?: number;
 }
 
 /** A boat acts on a find (dives, lands, relights) with her middle within this many columns of it. */
@@ -99,6 +103,8 @@ export interface FindsInput {
   /** (Sea 46) Landing 9: the harbour's bay, and where the Great Lighthouse lies: the shipwrecked are on the horn on that side. */
   bay?: { x: number; z: number; across: number; deep: number; out: { x: number; z: number } };
   great?: { x: number; z: number };
+  /** Landing 10: water all round their rocks (a world begun on 9 keeps them where they are). */
+  rocksClear?: boolean;
 }
 
 export interface FindsOut {
@@ -262,10 +268,20 @@ function placeRescue(o: FindsInput, bay: NonNullable<FindsInput['bay']>): Find |
     for (let v = 3; v <= 20; v++) {
       const tip = [far, far - 1, far - 2].find((u) => land(u, v * s));
       if (tip === undefined) continue;
-      const c = { u: tip + 3, v: (v + 2) * s };
-      const reef = [];
-      for (let du = -1; du <= 1; du++) for (let dv = -2; dv <= 2; dv++) if (!(du && Math.abs(dv) === 2)) reef.push(at(c.u + du, c.v + dv));
-      if (reef.some((p) => height[p.x + p.z * size]! > 0)) continue;
+      // (Water all round them: rocks that touched the shore were drawn as one with its cliff. Further out where they must be.)
+      const rocks = (u: number): { x: number; z: number }[] => {
+        const r = [];
+        for (let du = -1; du <= 1; du++) for (let dv = -2; dv <= 2; dv++) if (!(du && Math.abs(dv) === 2)) r.push(at(u + du, (v + 2) * s + dv));
+        return r;
+      };
+      const dry = (p: { x: number; z: number }): boolean => {
+        const r = o.rocksClear ? 1 : 0;
+        for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (height[p.x + dx + (p.z + dz) * size]! > 0) return true;
+        return false;
+      };
+      const u = (o.rocksClear ? [3, 4, 5] : [3]).map((k) => tip + k).find((k) => !rocks(k).some(dry));
+      if (u === undefined) continue;
+      const c = { u, v: (v + 2) * s }, reef = rocks(u);
       for (const p of reef) {
         height[p.x + p.z * size] = 1;
         material[p.x + p.z * size] = MAT.rock;

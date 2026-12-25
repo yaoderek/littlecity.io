@@ -30,6 +30,16 @@ export function haloMesh(): MeshData {
   });
 }
 
+/** Its light lying on the water round them: a flat wash, radius 1, stronger toward the middle. */
+export function poolMesh(): MeshData {
+  return cached('rescue-pool', () => {
+    const b = new MeshBuilder({ ink: 'rescue-pool' });
+    b.setColor(ROAD).setPattern(MIST).setInk('pool');
+    [1, 0.72, 0.45].forEach((r, i) => b.lathe([[r, i * 0.01], [0, i * 0.01 + 0.004]], { segments: 28 }));
+    return b.build();
+  });
+}
+
 /** Its road on the water: broad flakes along +Z, thinner and further apart away from it. */
 export function roadMesh(): MeshData {
   return cached('rescue-road', () => {

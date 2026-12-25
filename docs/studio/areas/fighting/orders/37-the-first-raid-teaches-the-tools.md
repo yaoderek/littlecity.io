@@ -40,4 +40,10 @@ New tests: `tools.test.ts` (gift once and kept in a save, a boss never finished,
 
 **Pictures looked at**, 1440x900: the whole lesson at sea, the bomb sinking a brig, the Big One clearing three.
 
-**Not seen yet** (their pictures wait in the Mac's queue): the new flames on a struck ship, the lesson in a landing after its last mend, and a phone's size.
+**Mended after the director's look**: as she takes the Lightning with none of their ships in view, the view glides once to the lead ship; ground markers
+lie under the bottom bar and every card (all such markers, not this scene's only); the hand waits till the last tool's name is gone.
+
+**Then looked at**, 1280x720 and a phone's 390x844: the glide, the flames on a struck ship, the lesson at a landing (scene `raid`), the phone. A landing of one
+ship already hurt by a Cannon can sink from the first bolt: then the bomb's line is skipped and the Big One is named.
+
+**Not seen**: the phone note's even margins, set after those pictures.
