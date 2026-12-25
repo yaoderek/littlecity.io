@@ -118,7 +118,8 @@ import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import { createChartWindow, type ChartWindow } from './chart-window';
 import { createMapCover, type Cover, type MapCover } from './map-cover';
 import { CHART_WATERS, waterWarmth } from './worldmap';
-import { cloudPlain, SEA_LIGHTS, seaLook } from './cloud';
+import { cloudPlain, SEA_LIGHTS, seaLook, skyAt } from './cloud';
+import { createSkyClouds, SUN, type SkyClouds } from './sky-clouds';
 import { isFilming, seaStorm, stormRows } from './sea-storm';
 
 /** (Platform 33) The sea stays cut in quarters in the chunks whose middle is this near the landing's fire, while the opening's storm may lift it: 46 columns round the water's edge she comes in at, and a chunk's reach. */
@@ -188,9 +189,6 @@ const FIRST_DRAWS_MS = 5000;
 export type { CameraPose, Ghost, Ray, TownView, ViewOptions, ViewStats, EyePose, MistMask } from './api';
 export { overrideRegistries, registriesFor } from './registries';
 
-/** The fixed light every surface is shaded from (the spike's). */
-/** (A trial of the day sky, ./shaders/day-sky.ts: which of the four the address asks for; 0, the sky as it is.) */
-const SKY_TRY = typeof location === 'undefined' ? 0 : Math.max(0, Math.min(4, Math.floor(Number(new URLSearchParams(location.search).get('sky')) || 0)));
 export const LIGHT: Vec3 = (() => {
   const v = [0.35, 1, 0.6] as const;
   const len = Math.hypot(...v);
@@ -410,6 +408,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const townFragment = townPass(grounded(overlayFragment));
   /** The half-resolution ink mask: made the first time a level uses it. */
   let inkRT: THREE.WebGLRenderTarget | null = null;
+  /** The Empire's clouds by day (./sky-clouds.ts), made when an eye first sees the sky. */
+  let skyClouds: SkyClouds | null = null;
   const inkTarget = (): THREE.WebGLRenderTarget => {
     if (inkRT) return inkRT;
     inkRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
@@ -493,8 +493,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uSeaHeavy: { value: new THREE.Vector2() },
     uSeaLamp: { value: 0 },
     uMistStorm: { value: new THREE.Vector4() },
-    uSkyTry: { value: 0 },
-    uSunAz: { value: 0 },
+    uSkyOn: { value: 0 },
+    uSkyWarm: { value: 0 },
+    uSkyDim: { value: 0 },
+    uSunAz: { value: SUN.az as number },
   };
   const surfaceUniforms = {
     ...mistUniforms,
@@ -710,6 +712,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     tDepth: { value: town.depth as THREE.Texture },
     tNoise: { value: noiseTex as THREE.Texture },
     tInk: { value: null as THREE.Texture | null },
+    tClouds: { value: null as THREE.Texture | null },
     uOut: { value: new THREE.Vector2(1, 1) },
     uPR: { value: 1 },
     uOrigin: { value: new THREE.Vector2() },
@@ -4177,12 +4180,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // (Slice 08: a storm's goes to slate, no lighter than the hour's own.)
         const blue = stormCloud(), shut = 1 - 0.68 * gloom() * (1 - 0.35 * blue);
         const cloudTo = (v: readonly number[], to: readonly number[]): [number, number, number] => [v[0]! + (to[0]! - v[0]!) * blue, v[1]! + (to[1]! - v[1]!) * blue, v[2]! + (to[2]! - v[2]!) * blue];
-        {
-          // (A trial: `?sky=1` to `4` in the address; a tool may set it on the page.)
-          const sky = (globalThis as { __sky?: { n: number; az: number } }).__sky;
-          mistUniforms.uSkyTry.value = sky?.n ?? SKY_TRY;
-          mistUniforms.uSunAz.value = sky?.az ?? 5.44;
-        }
+        mistUniforms.uSkyOn.value = 1;
+        const at = skyAt(hour);
+        mistUniforms.uSkyWarm.value = at.warm;
+        mistUniforms.uSkyDim.value = at.dim;
         mistUniforms.uCloudLit.value.set(...cloudTo(c.lit, slateIn(c.lit, SLATE_CLOUD.lit))).multiplyScalar(shut);
         mistUniforms.uCloudShade.value.set(...cloudTo(c.shade, slateIn(c.shade, SLATE_CLOUD.shade))).multiplyScalar(shut);
         mistUniforms.uCloudRim.value.set(...cloudTo(c.rim, slateIn([c.rim[0], c.rim[1], c.rim[2]], SLATE_CLOUD.rim)), c.rim[3]).multiplyScalar(shut);
@@ -4511,6 +4512,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mistBlocks.draw(lens !== null);
         mark('mist');
       }
+      // (Only where the picture's top is over the horizon, and not by night.)
+      if (mistTex && lens && grade.glow < 0.98 && lens.forward[1] + lens.up[1] * lens.tanY + Math.abs(lens.right[1]) * lens.tanX > 0) {
+        if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
+        const k = targetPR > 1.5 || phone ? 0.5 : 1;
+        skyClouds.draw(perspCamera, Math.max(4, Math.round(target.draw.width * k)), Math.max(4, Math.round(target.draw.height * k)), seconds);
+        mark('clouds');
+      }
       renderer.setRenderTarget(null);
       renderer.render(postScene, postCamera);
       mark('composite');
@@ -4682,6 +4690,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (eye) disposeTarget(eye);
       unpackMaterial?.dispose();
       inkRT?.dispose();
+      skyClouds?.dispose();
       slotTex.dispose();
       windTex.dispose();
       noiseTex.dispose();

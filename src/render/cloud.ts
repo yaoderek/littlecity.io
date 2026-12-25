@@ -149,6 +149,17 @@ export function cloudAt(time: Pick<TimeSignal, 'part' | 'phase'>, snowOrSky: num
   return seaTold ? seaInto(c, seaTold) : c;
 }
 
+/** The sky over the Empire's sea at a time (./shaders/day-sky.ts): `warm`, how far it is in the evening's (or morning's) colours, 0 by
+ *  day; `dim`, how far its light has gone as night comes (or has yet to come), 1 at night. */
+export function skyAt(time: Pick<TimeSignal, 'part' | 'phase'>): { warm: number; dim: number } {
+  if (time.part === 'day') return { warm: 0, dim: 0 };
+  if (time.part === 'night') return { warm: 1, dim: 1 };
+  const span = partPhases()[time.part];
+  const within = Math.min(1, Math.max(0, (time.phase - span.start) / (span.end - span.start)));
+  const w = time.part === 'dusk' ? within : 1 - within;
+  return { warm: smooth(Math.min(1, w / 0.45)), dim: smooth(Math.min(1, Math.max(0, (w - 0.45) / 0.5))) };
+}
+
 /** The cloud's colours themselves (see above `CloudSky`): each number 0 to 1, whatever the sea has told. */
 export function cloudPlain(time: Pick<TimeSignal, 'part' | 'phase'>, snowOrSky: number | CloudSky = 0, stormArg = 0): Cloud {
   const sky: CloudSky = typeof snowOrSky === 'number' ? { snow: snowOrSky, storm: stormArg } : snowOrSky;

@@ -926,7 +926,7 @@ void main(){
       float dW = length(wp.xz - uEye.xz);
       silK = clamp(wonder * 2.0, 0.0, 1.0) * (1.0 - lit) * (1.0 - seen) * (1.0 - lampSeen) * smoothstep(SIL_CLOSE, SIL_CLOSE + 30.0, dW);
       float form = clamp(dot(g, LUM) / max(dot(mc, LUM), 1e-3), 0.5, 1.3);
-      if (uSkyTry > 0.5) silC = mix(mix(skyMid(), puffShade(), 0.5) * mix(0.72, 0.95, smoothstep(40.0, 420.0, dW)) * mix(1.0, form, 0.12), mc, night);
+      if (uSkyOn > 0.5) silC = mix(mix(skyMid(), puffShade(), 0.5) * mix(0.72, 0.95, smoothstep(40.0, 420.0, dW)) * mix(1.0, form, 0.12), mc, night);
       else silC = mc * mix(0.74, 0.9, smoothstep(40.0, 260.0, dW)) * mix(1.0, form, 0.06);
     }
 #endif
@@ -960,9 +960,9 @@ void main(){
     }
 #endif
 #ifdef PERSP
-    if (uSkyTry > 0.5) {
-      float day = (1.0 - night) * (1.0 - dusk * 0.0) * (1.0 - uMistStorm.w);
-      if (bg > 0.5 && upM > -0.02) g = mix(g, daySky(normalize(rayM), 1.0 / max(uFocal * uPR, 1.0), uTime), day * smoothstep(-0.02, 0.0, upM) * (1.0 - step(0.996, glow)));
+    if (uSkyOn > 0.5) {
+      float day = (1.0 - night) * (1.0 - uMistStorm.w);
+      if (bg > 0.5 && upM > -0.02) g = mix(g, daySky(normalize(rayM), 1.0 / max(uFocal * uPR, 1.0), vUv, 1.0 / uOut), day * smoothstep(-0.02, 0.0, upM) * (1.0 - step(0.996, glow)));
       // The far land and sea go into the sky's own foot.
       else if (bg < 0.5) g = mix(g, skyLow(), day * 0.55 * smoothstep(90.0, 520.0, length(wp - uEye)) * (1.0 - step(0.996, glow)));
     }
