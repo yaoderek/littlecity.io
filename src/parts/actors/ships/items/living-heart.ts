@@ -5,7 +5,6 @@
 import type { Vec3 } from '@/core/mat4';
 import { PATTERN, type MeshBuilder } from '@/gen/mesh';
 import { mixColor, type Rgb } from '@/parts/ground/kit';
-import { RAMPS } from '@/style/palette';
 import type { ShipHull } from '../hull';
 import { onMast, type ShipRig } from '../rig';
 import type { ItemDrawing } from './define';
@@ -189,6 +188,7 @@ export const livingHeart: ItemDrawing = {
     return l < 0.3 ? mixColor(c, '#4f3b2d', 0.75) : l < 0.62 ? mixColor(c, '#8a7a4c', 0.8) : mixColor(c, '#b9c07c', 0.7);
   },
   hull,
+  sweep: 'aft',
   yard(b, sail, along, from, to) {
     const at = (k: number, y: number, o = 0): Vec3 => { const u = from + (to - from) * k; return along === 'x' ? [u, y, o] : [o, y, u]; };
     const n = Math.max(4, Math.round((to - from) / 0.24));

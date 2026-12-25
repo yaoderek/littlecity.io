@@ -1,19 +1,26 @@
-// What a wonder gives her when it is won (Fighting 31, Derek 2026-12-23: "custom vessels or custom things you can add to fleet").
-// Owner: Fighting. Pure.
+// What a wonder gives her when it is won (Fighting 31), and its items that change a ship (Fighting 33, Derek 2026-12-24: "an item that
+// transforms your ship, when equipped"). Owner: Fighting. Pure.
 //
-// Each wonder won gives one thing nobody else has (./gifts.ts): three ships, and the Colossus's fist for a bow. It is given where
-// it was won, before her eyes: a few seconds after (or, won in an older save, the next time she sails there) the giving begins
-// near her on open water; at its end the ship is hers and lies there, unmoored, so she joins her line. Quit in the middle of it,
-// it is given again next time. There is one of each: gone down, a ship is built again at the yard (src/empire/lights/sea/gifts),
-// the fist cast again from a ship's card.
+// Each wonder won gives one thing nobody else has (./gifts.ts): an item, a ship, or the Colossus's fist. It is given where it was won,
+// before her eyes: a few seconds after (or, won in an older save, the next time she sails there) the giving begins near her on open water.
 //
-// The bag (`state.content['wonder-gifts']`): the wonders that have given, and the ship the fist is on or whether it went down.
+//   an item   comes up out of the wonder and floats there, glowing, till she sails through it: it is hers, and can be fitted there and
+//             then (`fit` with `now`), or kept in her store. If she is slow to come it drifts to her; sailed away from, or the game
+//             left, it is given again next time. Fitted and moved between ships at any dock, one a ship, the fist counting as one
+//             (what each costs her: src/empire/lights/sea/items). Her ship gone down, it is in the store again
+//   a ship    lies there at the giving's end, unmoored, so she joins her line; gone down, she is built again at the yard
+//   the fist  is on her bow; gone down with a ship, it is cast again from a ship's card
+//
+// The bag (`state.content['wonder-gifts']`): the wonders that have given, the ship each item is on, and the ship the fist is on or
+// whether it went down.
 import { atHelmOf, goneOf } from '@/empire/lights/fighting/foes';
-import { GIFTS_BAG, isGift, type GiftKind } from '@/empire/lights/sea/gifts';
+import { isGift } from '@/empire/lights/sea/gifts';
+import { isItem, itemOn, ITEM_IDS, ITEM_KINDS, ITEMS, ITEMS_BAG, type ItemId } from '@/empire/lights/sea/items';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { slotBox, slotOf } from '@/world/big/chart';
 import { fleetOf } from '../fleet/fleet.rules';
+import { hullLeft, mendShip } from '../duel/duel.rules';
 import { fightOf } from '../wonder-fights/fights';
 import { bells, type Toll } from './cathedral/toll';
 import { FIST, FIST_KINDS, fist, type Punch } from './colossus/fist';
@@ -24,13 +31,29 @@ import { mending } from './world-tree/mending';
 
 /** Columns from a wonder's water she is there; and off her ship a gift comes to lie, nearest first. */
 export const GIVING = { near: 16, off: [9, 11, 13, 16, 19] } as const;
+/** An item afloat: her hull within `take` columns of it takes it; after `waits` seconds it drifts to her, `drift` columns a second; left `gone` columns behind, it is given again another time. */
+export const ADRIFT = { take: 2.4, waits: 25, drift: 0.7, gone: 90 } as const;
 
 export interface GiftsBag {
   given: string[];
+  /** Each item of hers: the id of the ship it is on (null, or not here: in her store). */
+  on: Partial<Record<ItemId, number | null>>;
   /** The fist: the id of the ship it is on (null: none), and whether it went down with one. */
   fist: { on: number | null; lost: boolean };
 }
 export type FistWhy = 'none' | 'lost' | 'ship' | 'gold';
+/** Why an item cannot go on a ship: not hers, no ship for it (too small, building, gone), or one of the two ships is not at a dock. */
+export type ItemWhy = 'none' | 'ship' | 'dock';
+
+/** An item floating where it was given. */
+export interface Adrift {
+  wonder: string;
+  item: ItemId;
+  x: number;
+  z: number;
+  /** Since when (seconds of play). */
+  at: number;
+}
 
 export interface WonderGifts {
   /** Every gift there is, and whether it was given. */
@@ -40,6 +63,17 @@ export interface WonderGifts {
   readonly now: number;
   /** The last one given, for what is said of it. */
   readonly last: Readonly<{ wonder: string; gift: Given; at: number; on: number | null }> | null;
+  readonly adrift: Readonly<Adrift> | null;
+  /** The item is hers. */
+  has(item: ItemId): boolean;
+  /** The item on a ship of hers, or null. */
+  worn(ship: number): ItemId | null;
+  /** The ship it is on (null: in her store). */
+  on(item: ItemId): number | null;
+  /** Why it cannot go on this ship, or off it (null), or null: it can. `now`: just taken out of the water, no dock wanted. */
+  itemWhy(item: ItemId, ship: number | null, now?: boolean): ItemWhy | null;
+  /** Fits it to a ship of hers (what that ship had goes to the store), or takes it off (null). */
+  fit(item: ItemId, ship: number | null, now?: boolean): boolean;
   readonly tolls: readonly Toll[];
   readonly mends: readonly { ship: string; at: number }[];
   isle(ship: string): Readonly<IsleNow> | null;
@@ -58,12 +92,19 @@ export interface WonderGifts {
 }
 
 export default defineRules<GiftsBag, WonderGifts>({
-  name: GIFTS_BAG,
+  name: ITEMS_BAG,
   read(saved) {
-    const o = (saved && typeof saved === 'object' ? saved : {}) as { given?: unknown; fist?: { on?: unknown; lost?: unknown } | null };
+    const o = (saved && typeof saved === 'object' ? saved : {}) as { given?: unknown; on?: unknown; fist?: { on?: unknown; lost?: unknown } | null };
     const known = new Set(WONDER_GIFTS.map((g) => g.wonder));
+    const on: GiftsBag['on'] = {}, taken = new Set<unknown>();
+    // (One item a ship: a second on the same one is in the store.)
+    for (const [k, v] of Object.entries(o.on && typeof o.on === 'object' ? o.on : {})) if (isItem(k)) {
+      on[k] = Number.isInteger(v) && !taken.has(v) ? (v as number) : null;
+      taken.add(v);
+    }
     return {
       given: Array.isArray(o.given) ? [...new Set(o.given.filter((w): w is string => typeof w === 'string' && known.has(w)))] : [],
+      on,
       fist: { on: Number.isInteger(o.fist?.on) ? (o.fist!.on as number) : null, lost: o.fist?.lost === true },
     };
   },
@@ -72,7 +113,7 @@ export default defineRules<GiftsBag, WonderGifts>({
     const fleet = () => fleetOf(ctx);
     const bell = bells(ctx), leaf = mending(ctx), isle = isles(ctx, () => fleet()?.focused ?? null);
     const hand = fist(ctx, () => bag.fist.on);
-    let giving: Giving | null = null, last: WonderGifts['last'] = null;
+    let giving: Giving | null = null, adrift: Adrift | null = null, last: WonderGifts['last'] = null;
     /** When each wonder was first seen won, she near it (seconds of play). */
     const since = new Map<string, number>();
     const won = (slot: string): boolean => fightOf(ctx, slot)?.won() || ctx.lighthouseLit(`wonder-${slot}`) || ((s.content.conquest as { won?: string[] } | undefined)?.won?.includes(slot) ?? false);
@@ -81,8 +122,8 @@ export default defineRules<GiftsBag, WonderGifts>({
       return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) <= GIVING.near;
     };
     /** Open water for a hull near (x, z), toward `to` first but a little to one side of the way there; clear of hers. */
-    const water = (kind: GiftKind, x: number, z: number, heading: number, to: { x: number; z: number }): { x: number; z: number } | null => {
-      const [long, beam] = drawnHullOf(kind), [fx, fz] = directionOf(heading), a0 = Math.atan2(to.z - z, to.x - x) + 0.7;
+    const water = (hull: readonly [number, number], x: number, z: number, heading: number, to: { x: number; z: number }): { x: number; z: number } | null => {
+      const [long, beam] = hull, [fx, fz] = directionOf(heading), a0 = Math.atan2(to.z - z, to.x - x) + 0.7;
       const free = (cx: number, cz: number): boolean => {
         for (let a = -long / 2 - 1; a <= long / 2 + 1; a += 0.8) for (let b = -beam / 2 - 1; b <= beam / 2 + 1; b += 0.8) if (!ctx.isWater?.(Math.floor(cx + fx * a - fz * b), Math.floor(cz + fz * a + fx * b))) return false;
         return !ctx.s.ships.some((q) => {
@@ -107,11 +148,27 @@ export default defineRules<GiftsBag, WonderGifts>({
       const h = atHelmOf(ctx)?.craft?.ship;
       return typeof h === 'number' && bears(h) ? h : null;
     };
-    const grant = (g: Giving): void => {
+    const carries = (id: number): boolean => {
+      const q = shipBy(id);
+      return !!q && q.state !== 'building' && ITEM_KINDS.includes(q.kind) && !goneOf(ctx, { kind: q.kind, ship: q.id });
+    };
+    /** Her thinner hull is never holed through by the fitting alone: one hit is left her. */
+    const keepAfloat = (id: number): void => {
+      const q = shipBy(id), h = q && hullLeft(ctx, { kind: q.kind, ship: id });
+      if (h && h.hits >= h.of) mendShip(ctx, { kind: q.kind, ship: id }, h.hits - h.of + 1);
+    };
+    /** Sailed through: the hull she steers, from bow to stern. */
+    const through = (a: { x: number; z: number }, her: { x: number; z: number; heading: number; craft?: { kind: string } | null }): boolean => {
+      const [long] = drawnHullOf((her.craft?.kind ?? 'first') as Parameters<typeof drawnHullOf>[0]), [fx, fz] = directionOf(her.heading);
+      const along = Math.max(-long / 2, Math.min(long / 2, (a.x - her.x) * fx + (a.z - her.z) * fz));
+      return Math.hypot(a.x - her.x - fx * along, a.z - her.z - fz * along) <= ADRIFT.take;
+    };
+    const grant = (g: Pick<Giving, 'wonder' | 'gift' | 'x' | 'z' | 'heading'>): void => {
       if (bag.given.includes(g.wonder)) return;
       bag.given.push(g.wonder);
       let on: number | null = null;
-      if (g.gift === 'fist') bag.fist = { on: (on = bowFor()), lost: false };
+      if (g.gift === 'fist') api.putFist((on = bowFor()));
+      else if (isItem(g.gift)) bag.on[g.gift] = null;
       else if (!s.ships.some((q) => q.kind === g.gift)) {
         const id = s.nextShip++;
         s.ships.push({ id, kind: g.gift, state: 'idle', startedAt: 0, yard: '', route: null });
@@ -121,10 +178,38 @@ export default defineRules<GiftsBag, WonderGifts>({
       last = { wonder: g.wonder, gift: g.gift, at: s.played, on };
       ctx.emit('changed', null);
     };
+    /** (The fist is a giant's item too: what the ship had goes to the store.) */
+    const fistOn = (ship: number | null): void => {
+      if (ship !== null) for (const id of ITEM_IDS) if (bag.on[id] === ship) bag.on[id] = null;
+      bag.fist.on = ship;
+    };
     const api: WonderGifts = {
       all: () => WONDER_GIFTS.map((g) => ({ wonder: g.wonder, gift: g.gift, given: bag.given.includes(g.wonder) })),
       get giving() {
         return giving;
+      },
+      get adrift() {
+        return adrift;
+      },
+      has: (item) => bag.given.includes(ITEMS[item].wonder),
+      worn: (ship) => itemOn(s.content, ship),
+      on: (item) => bag.on[item] ?? null,
+      itemWhy(item, ship, now = false) {
+        if (!api.has(item)) return 'none';
+        if (ship !== null && !carries(ship)) return 'ship';
+        const f = fleet(), was = api.on(item);
+        return now || !f || [ship, was].every((id) => id === null || f.docked(id)) ? null : 'dock';
+      },
+      fit(item, ship, now = false) {
+        if (api.itemWhy(item, ship, now) !== null) return false;
+        if (ship !== null) {
+          for (const id of ITEM_IDS) if (bag.on[id] === ship) bag.on[id] = null;
+          if (bag.fist.on === ship) bag.fist.on = null;
+        }
+        bag.on[item] = ship;
+        if (ship !== null) keepAfloat(ship);
+        ctx.emit('changed', null);
+        return true;
       },
       get now() {
         return s.played;
@@ -143,14 +228,15 @@ export default defineRules<GiftsBag, WonderGifts>({
       fistWhy: (ship) => (!bag.given.includes('colossus') ? 'none' : !bears(ship) ? 'ship' : bag.fist.lost ? (s.gold < FIST.price ? 'gold' : 'lost') : null),
       putFist(ship) {
         if (ship !== null && api.fistWhy(ship) !== null) return false;
-        bag.fist.on = ship;
+        fistOn(ship);
         ctx.emit('changed', null);
         return true;
       },
       castFist(ship) {
         if (api.fistWhy(ship) !== 'lost') return false;
         s.gold -= FIST.price;
-        bag.fist = { on: ship, lost: false };
+        bag.fist.lost = false;
+        fistOn(ship);
         ctx.emit('changed', null);
         return true;
       },
@@ -169,8 +255,25 @@ export default defineRules<GiftsBag, WonderGifts>({
           bag.fist = { on: null, lost: true };
           changed = true;
         }
-        if (giving && t >= giving.at + giving.lasts) {
-          grant(giving);
+        for (const id of ITEM_IDS) if (typeof bag.on[id] === 'number' && !shipBy(bag.on[id]!)) {
+          bag.on[id] = null;
+          changed = true;
+        }
+        if (adrift) {
+          const her = atHelmOf(ctx), d = her ? Math.hypot(her.x - adrift.x, her.z - adrift.z) : 0;
+          if (her && through(adrift, her)) {
+            const a = adrift;
+            adrift = null;
+            grant({ wonder: a.wonder, gift: a.item, x: a.x, z: a.z, heading: her.heading });
+            changed = true;
+          } else if (d > ADRIFT.gone) adrift = null;
+          else if (her && t - adrift.at > ADRIFT.waits) {
+            const k = (ADRIFT.drift * dt) / Math.max(1, d), x = adrift.x + (her.x - adrift.x) * k, z = adrift.z + (her.z - adrift.z) * k;
+            if (ctx.isWater?.(Math.floor(x), Math.floor(z)) ?? true) [adrift.x, adrift.z] = [x, z];
+          }
+        } else if (giving && t >= giving.at + giving.lasts) {
+          if (isItem(giving.gift)) adrift = { wonder: giving.wonder, item: giving.gift, x: giving.x, z: giving.z, at: t };
+          else grant(giving);
           giving = null;
           changed = true;
         } else if (!giving && bag.given.length < WONDER_GIFTS.length) {
@@ -184,7 +287,7 @@ export default defineRules<GiftsBag, WonderGifts>({
               }
               if (!since.has(g.wonder)) since.set(g.wonder, t);
               if (t - since.get(g.wonder)! < g.after) continue;
-              const at = isGift(g.gift) ? water(g.gift, her.x, her.z, her.heading, g.from) : { x: her.x, z: her.z };
+              const at = isGift(g.gift) || isItem(g.gift) ? water(isGift(g.gift) ? drawnHullOf(g.gift) : [1.5, 1.5], her.x, her.z, her.heading, g.from) : { x: her.x, z: her.z };
               if (!at) continue;
               giving = { wonder: g.wonder, gift: g.gift, at: t, lasts: g.lasts, fromX: g.from.x, fromZ: g.from.z, x: at.x, z: at.z, heading: her.heading };
               changed = true;

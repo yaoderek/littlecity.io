@@ -151,6 +151,7 @@ export const drownedBell: ItemDrawing = {
     return mixColor(c, mixColor('#3f5b5a', '#eef1e6', l), 0.86);
   },
   hull,
+  sweep: 'up',
   noLateen: true,
   yard(b, sail, along, from, to) {
     const n = Math.max(5, Math.round((to - from) / 0.17));

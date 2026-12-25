@@ -1,7 +1,7 @@
-// The living ship's holes grow shut (Fighting 31). Owner: Fighting. Pure. A hit every MENDS.every seconds, in a fight or out of it.
+// The holes of the ship the Living Heart is on grow shut (Fighting 31, 33). Owner: Fighting. Pure. A hit every MENDS.every seconds, in a fight or out of it.
 import type { Ctx } from '@/empire/lights/shared/context';
 import { mendShip } from '../../duel/duel.rules';
-import { keepLate, shipsOf } from '../gift';
+import { keepLate, shipsWith } from '../gift';
 
 export const MENDS = { every: 4, kept: 4 } as const;
 
@@ -13,7 +13,7 @@ export function mending(ctx: Ctx) {
       const t = ctx.s.played;
       keepLate(mends, t, MENDS.kept);
       let did = false;
-      for (const o of shipsOf(ctx, 'greenship')) {
+      for (const o of shipsWith(ctx, 'living-heart')) {
         const g = (grown.get(o.key) ?? 0) + dt;
         grown.set(o.key, g >= MENDS.every ? 0 : g);
         if (g < MENDS.every || !mendShip(ctx, o.craft, 1)) continue;

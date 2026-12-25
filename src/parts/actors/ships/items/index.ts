@@ -1,6 +1,7 @@
 // The beaten giants' items as they change a ship's drawing (Fighting 33): one file each beside this one. Owner: Fighting.
 // A ship is spawned with `item` (its place here, 0 or none: a plain ship); her parts ask `itemLivery` for her paint and give their
 // finished mesh to `wearItem`, which paints what the livery did not reach and joins on what grows on her.
+// While the change goes over her as it is fitted (`turn`, 1 to TURNS - 1; 0: it is done) she is part one ship and part the other.
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import type { Rgb } from '@/parts/ground/kit';
 import type { Livery } from '../empire/livery';
@@ -20,8 +21,18 @@ type Params = Readonly<Record<string, number>> | undefined;
 export const itemOf = (params: Params): ItemDrawing | null => LIST[Math.round(params?.item ?? 0) - 1] ?? null;
 export const itemDrawn = (index: number): ItemDrawing | null => LIST[index - 1] ?? null;
 
-/** Her side's livery as her item paints it. */
-export const itemLivery = (hers: Livery, params: Params): Livery => itemOf(params)?.livery(hers) ?? hers;
+/** The steps the change goes over her in, and where on her it is at a step (her frame: a place it has `passed` is the item's). */
+export const TURNS = 9;
+export function passed(item: ItemDrawing, rig: ShipRig, turn: number, y: number, z: number): boolean {
+  if (turn <= 0) return true;
+  const u = turn / TURNS;
+  if (item.sweep === 'aft') return z > rig.bow + 0.9 - u * (rig.bow - rig.stern + 1.5);
+  return y < -0.3 + u * (Math.max(...rig.masts.map((m) => m.head)) + 1.2);
+}
+const turnOf = (params: Params): number => Math.round(params?.turn ?? 0);
+
+/** Her side's livery as her item paints it (half changed, her own: `wearItem` paints the part that is). */
+export const itemLivery = (hers: Livery, params: Params): Livery => (turnOf(params) ? hers : (itemOf(params)?.livery(hers) ?? hers));
 
 const GLOWS: ReadonlySet<number> = new Set([PATTERN.glow, PATTERN.glow | 128]);
 const memo = new Map<string, Rgb>();
@@ -56,7 +67,25 @@ export function wearItem(mesh: MeshData, params: Params, rig: ShipRig): MeshData
   if (!item) return mesh;
   const b = new MeshBuilder({ ink: `ship-item-${Math.round(params!.item!)}` });
   item.hull(b, rig);
-  return joined(tinted(mesh, item, String(params!.item)), b.build());
+  const own = tinted(mesh, item, String(params!.item)), more = b.build(), turn = turnOf(params);
+  return turn ? partly(mesh, own, more, item, rig, turn) : joined(own, more);
+}
+
+/** Half changed: her triangles in the item's paint where the change has passed, and what grows on her there. */
+function partly(plain: MeshData, own: MeshData, more: MeshData, item: ItemDrawing, rig: ShipRig, turn: number): MeshData {
+  const at = (m: MeshData, i: number, k: 1 | 2): number => (m.position[9 * i + k]! + m.position[9 * i + 3 + k]! + m.position[9 * i + 6 + k]!) / 3;
+  const color = new Uint8Array(plain.color), n = color.length / 9;
+  for (let i = 0; i < n; i++) if (passed(item, rig, turn, at(plain, i, 1), at(plain, i, 2))) color.set(own.color.subarray(9 * i, 9 * i + 9), 9 * i);
+  const keep: number[] = [];
+  for (let i = 0; i < more.position.length / 9; i++) if (passed(item, rig, turn, at(more, i, 1), at(more, i, 2))) keep.push(i);
+  const some = <T extends Float32Array | Uint8Array | Uint16Array>(all: T): T => {
+    const each = all.length / (more.position.length / 9), out = new (all.constructor as new (n: number) => T)(keep.length * each);
+    keep.forEach((i, j) => out.set(all.subarray(i * each, (i + 1) * each), j * each));
+    return out;
+  };
+  return joined({ ...plain, color }, {
+    position: some(more.position), normal: some(more.normal), color: some(more.color), pattern: some(more.pattern), inkId: some(more.inkId), edge: some(more.edge), sway: some(more.sway),
+  });
 }
 
 /** What her item hangs on a yard (into the yard's own mesh). */

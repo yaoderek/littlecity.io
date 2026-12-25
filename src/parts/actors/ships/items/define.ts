@@ -19,6 +19,8 @@ export interface ItemDrawing {
   hull(b: MeshBuilder, rig: ShipRig): void;
   /** What hangs on a yard: in the sail's own frame (../sail.part.ts), a square sail's yard along X, a lateen's along Z. */
   yard?(b: MeshBuilder, sail: SailDef, along: 'x' | 'z', from: number, to: number): void;
+  /** How the change goes over her as it is fitted: from her stem aft, or up out of the water. */
+  sweep: 'aft' | 'up';
   /** Her lateen is gone (what the item sets amidships stands in its way). */
   noLateen?: boolean;
 }

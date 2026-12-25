@@ -3,6 +3,8 @@
 import type { helmScene } from '../foes/grey-navy/grey-patrol.scene';
 import { contentOf } from '@/empire/lights/shared/content';
 import { GEAR, type GearId } from '@/empire/lights/sea/gear';
+import { ITEMS, type ItemId } from '@/empire/lights/sea/items';
+import gifts from '../wonder-gifts/wonder-gifts.rules';
 import shop from '@/life/lights/sea/shop/shop.rules';
 
 type SceneKit = Parameters<typeof helmScene>[0];
@@ -12,6 +14,8 @@ export interface Fitted {
   gear: readonly GearId[];
   dye?: number;
   lanterns?: boolean;
+  /** (Fighting 33) A beaten giant's item on her. */
+  item?: ItemId;
 }
 
 /** `ships` in the order they were WRITTEN (helmScene's `kinds`). */
@@ -26,6 +30,11 @@ export function fitOut(kit: SceneKit, ships: readonly Fitted[]): void {
   ships.forEach((s, i) => {
     const id = ids[i]?.id;
     if (id === undefined || ids[i]!.kind !== s.kind) return;
+    if (s.item) {
+      const g = contentOf(st.e, gifts);
+      g?.give(ITEMS[s.item].wonder);
+      g?.fit(s.item, id, true);
+    }
     for (const g of s.gear) sh.buy(g, id);
     if (s.dye || s.lanterns) sh.wear(id, { dye: s.dye ?? 0, lanterns: s.lanterns ?? false });
   });
