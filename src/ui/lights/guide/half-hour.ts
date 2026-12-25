@@ -253,6 +253,7 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 3,
     kind: 'do',
     goal: true,
+    says: 'hand',
     when: (f) => f.boat.repaired && !f.atHelm && f.yards === 0 && !sailed(f),
     done: sailed,
     text: () => sailLines.line('setsail.note'),

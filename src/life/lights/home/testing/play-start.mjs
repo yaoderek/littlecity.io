@@ -60,6 +60,8 @@ try {
     await page.waitForTimeout(700);
     const s = await see();
     const line = `${s.note} | held ${s.held}`;
+    // (Sea 46) A few words over the hand itself, no note: the hand's fingertip clicked (her boat, afloat).
+    if (s.over && s.hand && !s.note && !s.helm) { if (flags.first && step.note !== s.over) { await stepOver(s.over); await shot(s.over); console.log(`${at()} s  HAND ${s.over}`); } await click([s.hand[0] + s.hand[2] * 0.475, s.hand[1] + s.hand[2] * 0.95]); continue; }
     const plain = s.note?.replace(/\d+/g, 'n') ?? null;
     if (s.note && !silentAt) said.add(s.note);
     if (plain !== last) {

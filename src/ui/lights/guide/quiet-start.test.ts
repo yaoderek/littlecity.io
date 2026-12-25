@@ -19,7 +19,7 @@ const START: [string | null, Partial<Facts>][] = [
   ['stall-empty', { stall: { ...stall, built: 1 } }],
   [null, { orchards: 1, stall: { ...stall, built: 1, earning: 1 } }],
   [null, { chapter: 3, gold: 500 }],
-  [null, { boat: { repaired: true, cost: 20 } }],
+  ['set-sail', { boat: { repaired: true, cost: 20 } }],
   [null, { seen: new Set(['felled', 'sailed', 'brought', 'helm']), sailTo: 'wreck' }],
   [null, { yards: 1, ships: 1 }],
   [null, { chapter: 4, trader: true }],
@@ -27,7 +27,7 @@ const START: [string | null, Partial<Facts>][] = [
 ];
 
 describe('the guide', () => {
-  test('two houses, a tree, new ground, a stall, an orchard; then not a word by itself', () => {
+  test('two houses, a tree, new ground, a stall, an orchard; then not a word by itself, only the hand on her mended boat', () => {
     const p: Progress = { taught: new Set(), showing: null, shownFor: 0 };
     let f = factsAt();
     const lines = new Set<string>();
@@ -36,7 +36,7 @@ describe('the guide', () => {
       let said = null;
       for (let i = 0; i < 12; i++) {
         said = advance(STEPS, f, p, 1, { speaks: speaksOf }).step;
-        if (said) lines.add(said.text(f));
+        if (said && !said.hand) lines.add(said.text(f));
       }
       expect(said?.id ?? null).toBe(id);
     }

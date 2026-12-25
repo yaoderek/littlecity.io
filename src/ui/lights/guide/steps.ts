@@ -161,9 +161,9 @@ export interface Step {
   /**
    * (Home 36) It is said by itself: `start`, the short guided part (two houses, a tree, new ground, a stall, an orchard);
    * `danger`, a raid. Every other step is silent till she clicks its mission (Derek, 2026-12-24: "Trigger the mission only
-   * when the mission is clicked").
+   * when the mission is clicked"). `hand`: only the pointing hand comes by itself (Sea 46: on her boat the moment she floats).
    */
-  says?: 'start' | 'danger';
+  says?: 'start' | 'danger' | 'hand';
   /** A chapter's card (Platform 07): said before anything else the moment it can be seen, never held back. */
   mark?: true;
   /** (Home 06b3) Asked each time it is wanted: acting on it does not teach it for good (a home each time the town is full). */
@@ -382,7 +382,7 @@ export function advance(
   return { step, changed };
 }
 
-/** (Home 36) What the guide says by itself: the start's few steps and a danger, nothing else. */
+/** (Home 36) What the guide says by itself: the start's few steps, the hand on her mended boat and a danger, nothing else. */
 export const speaksOf = (s: Step): boolean => s.says !== undefined;
 
 /**
