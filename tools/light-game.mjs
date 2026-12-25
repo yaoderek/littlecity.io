@@ -35,6 +35,15 @@ try {
       console.log(name, String(e).split('\n')[0]);
     }
     await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${name.replace(/[:=&]/g, '-')}.png`) });
+    if (flags.fire) {
+      // One shot where she looks, pictured as it goes.
+      await page.evaluate(() => {
+        const at = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 720, clientY: 450 }, layer = document.querySelector('[data-ui="job-layer"]');
+        layer.dispatchEvent(new window.PointerEvent('pointerdown', at));
+        layer.dispatchEvent(new window.PointerEvent('pointerup', at));
+      });
+      for (let i = 0; i < Number(flags.fire); i++) await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${scene}-shot${i}.jpg`), type: 'jpeg', quality: 80 });
+    }
     if (flags.round) {
       // Q: its look round.
       await page.evaluate(() => window.__lc.jobs.frame.testInput({ look: true }));
