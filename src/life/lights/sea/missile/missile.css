@@ -7,7 +7,3 @@
   visibility: hidden !important;
   transition: opacity 0.25s ease, visibility 0s linear 0.25s;
 }
-/* Being made ready: a line to read, nothing to press. */
-.lc-missile-waits .lc-act-how {
-  display: none;
-}

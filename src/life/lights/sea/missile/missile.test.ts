@@ -39,7 +39,7 @@ it('a broken or missing bag loads as a boat with one aboard', () => {
 });
 
 it('one aboard; another for its gold, taken once, and only when her tube is empty', () => {
-  const { e, m, run } = sea(MISSILE.price * 3);
+  const { e, m } = sea(MISSILE.price * 3);
   expect(m.buy()).toBe(false);
   expect(m.launch()).toBe(true);
   m.home();
@@ -48,7 +48,6 @@ it('one aboard; another for its gold, taken once, and only when her tube is empt
   expect(m.buy()).toBe(true);
   expect(m.buy()).toBe(false);
   expect(had - e.gold).toBeCloseTo(MISSILE.price, 0);
-  run(MISSILE.ready + 1);
   expect(m.launch()).toBe(true);
   const poor = sea(MISSILE.price - 1);
   poor.m.launch();
