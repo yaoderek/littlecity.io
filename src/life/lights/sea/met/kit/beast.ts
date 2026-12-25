@@ -9,7 +9,7 @@
 //   coin       paid at once where the beast was, with its coin (as a net's catch is): nothing to go and fetch
 
 import { key, keyX, keyZ } from '@/core/grid';
-import { atHelmOf, craftKey, enemy, foesOf, goneOf, type FoeCraft } from '@/empire/lights/fighting/foes';
+import { craftKey, enemy, foesOf, goneOf, leadOf, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import type { Ctx } from '@/empire/lights/shared/context';
@@ -43,8 +43,8 @@ export const num = (x: unknown, d: number): number => (typeof x === 'number' && 
 export const whole = (x: unknown): number => Math.max(0, Math.floor(num(x, 0)));
 export const bagOf = (saved: unknown): Record<string, unknown> => (saved && typeof saved === 'object' && !Array.isArray(saved) ? (saved as Record<string, unknown>) : {});
 
-/** Her craft at the helm. */
-export const helmCraft = (ctx: Ctx, her: Readonly<Her>): FoeCraft => atHelmOf(ctx)?.craft ?? { kind: her.kind, ship: null };
+/** Her craft at the helm (left in a fight, the one that leads her fleet on: Fighting 32). */
+export const helmCraft = (ctx: Ctx, her: Readonly<Her>): FoeCraft => leadOf(ctx)?.craft ?? { kind: her.kind, ship: null };
 
 /** Balls she fires at a click (0: no gun aboard). */
 export function gunsAboard(ctx: Ctx, c: FoeCraft): number {

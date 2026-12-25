@@ -1,0 +1,37 @@
+// Her boat and the two aboard, as the film draws them (Slice 07). Owner: Slice.
+
+import { mul, pose, type M4, type V3 } from '../../films/ink/maths';
+import type { InkStage, ThingOpts } from '../../films/ink/stage';
+import type { Props } from './trailer';
+
+export interface BoatPose {
+  at: V3;
+  yaw: number;
+  pitch?: number;
+  roll?: number;
+  size?: number;
+  /** How full her sail is (1), and how far her mast has gone over (0 to 1). */
+  fill?: number;
+  fall?: number;
+  /** The two on their feet, looking up. */
+  up?: boolean;
+  none?: boolean;
+}
+export const boatM = (b: BoatPose): M4 => pose(b.at[0], b.at[1], b.at[2], b.yaw, b.pitch ?? 0, b.roll ?? 0, b.size ?? 1);
+/** A point of her, in the film. */
+export const ofBoat = (m: M4, p: V3): [number, number, number] => [m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!, m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!, m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]!];
+const mastM = (b: BoatPose, props: Props, m: M4): M4 => {
+  const f = (b.fall ?? 0) ** 2, a = props.boat.at.mastAt;
+  return mul(m, pose(a[0] + f * 0.3, a[1] - f * 0.35, a[2], 0, -f * 0.5, -f * 1.85));
+};
+/** Where her lantern is. */
+export function lampOf(b: BoatPose, props: Props): V3 {
+  const B = props.boat.at;
+  return ofBoat(mastM(b, props, boatM(b)), [0, B.lampAt[1] - B.mastAt[1] - 0.12, B.lampAt[2] - B.mastAt[2]]);
+}
+export function drawBoat(ink: InkStage, props: Props, b: BoatPose, t: number, o: ThingOpts = {}): M4 {
+  const m = boatM(b), B = props.boat, mm = mastM(b, props, m), fill = (b.fill ?? 1) * (1 + 0.07 * Math.sin(Math.floor(t * 12) * 1.9)), up = B.at.sailAt[1] - B.at.mastAt[1], fore = B.at.sailAt[2] - B.at.mastAt[2], fall = b.fall ?? 0;
+  ink.things([[B.hull, m], [B.mast, mm], [B.sail, mul(mm, pose(0, up, fore, -fall * 1.25, 0, 0, [1, 1 - 0.4 * fall, Math.max(0.05, fill)]))], [B.lamp, mul(mm, pose(0, B.at.lampAt[1] - B.at.mastAt[1], fore))]], { glow: [1, 0.86, 0.45], ...o });
+  if (!b.none) (b.up ? props.up : props.two).forEach((p, i) => ink.things([[p, mul(m, pose(props.seats[i]![0], b.up ? 0.08 : props.seats[i]![1], props.seats[i]![2] + (b.up ? 0.25 : 0), b.up ? 0.2 * i : 0))]], { ...o, inkAdd: 700 + i * 90 }));
+  return m;
+}

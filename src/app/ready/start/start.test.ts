@@ -49,18 +49,18 @@ describe('the start in Derek’s order: its scenes', () => {
     expect(said(s, {})).toBe('stall');
   });
 
-  test('(Slice 04c) orchard-sold: the orchard sells, some gold, the boat not mended; the note says to build what the Almanac shows', () => {
+  test('(Slice 04c) orchard-sold: the orchard sells, some gold, the boat not mended; the note is the mend (Home 32)', () => {
     const s = open('orchard-sold');
     expect(s.empire.gold).toBeGreaterThan(0);
     expect(s.empire.gold).toBeLessThan(150);
     expect(s.empire.boatRepaired ?? false).toBe(false);
-    expect(said(s, { stall: { ...stall, built: 1, earning: 1 }, orchards: 1 })).toBe('more');
+    expect(said(s, { stall: { ...stall, built: 1, earning: 1 }, orchards: 1 })).toBe('boat-mend');
   });
 
-  test('(Slice 04c) fell-tree: the Almanac note read, the mend short; the note asks her to fell a tree', () => {
+  test('(Slice 04c) fell-tree: mended and home from her first sail, two Blocks; the note asks her to fell a tree', () => {
     const s = open('fell-tree');
-    expect(s.empire.gold).toBeLessThan(150);
-    expect(said(s, { stall: { ...stall, built: 1, earning: 1 }, orchards: 1 })).toBe('fell');
+    expect(s.empire.boatRepaired).toBe(true);
+    expect(said(s, { stall: { ...stall, built: 1, earning: 1 }, orchards: 1, blocks: 2, sailTo: 'wreck', boat: { repaired: true, cost: 150 } })).toBe('fell');
   });
 
   test('(Slice 04c) a new empire starts its bar with House and Dock: no block kind the Almanac has not shown', () => {

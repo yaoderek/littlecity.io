@@ -5,6 +5,10 @@
 // Missions) and does only what a hand can: move, click, a key held. Nothing is given, no clock is hurried.
 //
 //   tools/turn.sh gpu node src/life/lights/home/testing/play-start.mjs --dist .context/tmp/dist --out .context/home-30b/start [--seed 7] [--minutes 12]
+//
+// (Home 32) `--first`: the storm watched to its end, and the clock stopped at the first moment she is under way at a helm, with
+// the seconds each note took. `--slow`: a slow player, every note she acts on taking twice as long (the same time again
+// spent idle before the next; a wait for gold is the town's, not hers, and is not doubled).
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,13 +35,22 @@ const see = () => page.evaluate(seen);
 const click = async (p) => { await page.mouse.move(p[0], p[1], { steps: 6 }); await page.waitForTimeout(120); await page.mouse.click(p[0], p[1]); };
 
 let last = '', stuck = 0, sailedAt = 0, lastLine = '', ordered = false;
+const steps = [];
+let step = { note: 'the storm', from: Date.now() };
+/** The note she was on is over: its seconds written down, and with `--slow` as long again spent before the next. */
+const stepOver = async (note) => {
+  const took = Date.now() - step.from;
+  if (flags.slow && note !== null && !/to go/.test(step.note) && step.note !== 'the storm') await page.waitForTimeout(took);
+  steps.push([step.note, Math.round((Date.now() - step.from) / 1000)]);
+  step = { note: note ?? '', from: Date.now() };
+};
 const end = Date.now() + Number(flags.minutes ?? 12) * 60000;
 try {
   await page.goto(`http://127.0.0.1:${port}/?empire=1&seed=${flags.seed ?? 7}`);
   await page.waitForFunction(() => window.__lc?.view && !document.querySelector('.lc-loading'), null, { timeout: 90000 });
   await page.waitForTimeout(2500);
   await shot('storm');
-  await page.mouse.click(720, 420);
+  if (!flags.first) await page.mouse.click(720, 420);
   while (Date.now() < end && !sailedAt) {
     await page.waitForTimeout(700);
     const s = await see();
@@ -45,6 +58,7 @@ try {
     const plain = s.note?.replace(/\d+/g, 'n') ?? null;
     if (plain !== last) {
       last = plain;
+      if (flags.first) await stepOver(s.note ?? 'no note');
       stuck = 0;
       await page.waitForTimeout(500);
       await shot(s.note ?? 'no note');
@@ -69,6 +83,18 @@ try {
       if (flags.save) await ctx.storageState({ path: path.resolve(ROOT, String(flags.save)), indexedDB: true });
       break;
     }
+    if (s.helm && flags.first) {
+      await page.keyboard.down('w');
+      await page.waitForFunction(() => (window.__lc.sea.voyage.boat.speed ?? 0) > 0.3, null, { timeout: 15000 }).catch(() => console.log('no speed read'));
+      await stepOver(null);
+      const secs = (Date.now() - t0) / 1000;
+      console.log(`FIRST UNDER SAIL at ${secs.toFixed(0)} s (${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}), seed ${flags.seed ?? 7}${flags.slow ? ', slow' : ''}`);
+      for (const [note, took] of steps) console.log(`${String(took).padStart(5)} s  ${note}`);
+      await page.waitForTimeout(5000);
+      await shot('under sail');
+      await page.keyboard.up('w');
+      break;
+    }
     if (s.helm) {
       await shot('at the helm');
       await page.keyboard.down('w');
@@ -85,6 +111,11 @@ try {
       if (b.missions.join().includes('leet') || flags.once) sailedAt = 1;
       continue;
     }
+    if (flags.first && Date.now() - step.from > 12000 * (step.told + 1 || 1) && !/to go/.test(s.note ?? '')) {
+      step.told = (step.told ?? 0) + 1;
+      console.log(`${at()} s  still: ${line} squares ${JSON.stringify(s.squares.map((q) => q.at.map(Math.round)))} ring ${s.ring} hand ${s.hand} point ${s.point} blocks ${s.blocks} said ${s.said.join(' / ')} cards ${s.cards.join(' / ').slice(0, 120)}`);
+      await shot(`still ${step.told}`);
+    }
     if (line === lastLine) stuck++;
     else stuck = 0;
     lastLine = line;
@@ -100,7 +131,8 @@ try {
     // A thing of the town's pointed at (a tree, the yard, her boat): the arrow stands over it, or the hand beside it.
     if (/tree|shipyard and build|Build a ship|helm|Set sail/i.test(s.note ?? '') && (s.point || s.hand)) {
       const p = s.point ?? [s.hand[0] + s.hand[2] * 0.3, s.hand[1]];
-      await click([p[0] + [0, -8, 8, 0][stuck % 4], p[1] + 14 + (stuck % 9) * 9]);
+      // (Her boat's arrow stands over her masthead: her hull is a good way under it.)
+      await click(/Set sail/.test(s.note ?? '') ? [p[0], p[1] + [70, 90, 110, 50][stuck % 4]] : [p[0] + [0, -8, 8, 0][stuck % 4], p[1] + 14 + (stuck % 9) * 9]);
       continue;
     }
     if (s.next && stuck > 3) { await click(s.next); continue; }

@@ -108,6 +108,9 @@ export const HOPE = {
   /** The stern bench's top and its middle (the helmsman's seat). */
   seatY: 0,
   seatZ: 0,
+  /** (Home 32) The middle thwart's top and its middle. */
+  thwartY: 0,
+  thwartZ: 0,
   /** Her stem head (the forestay's foot) and the transom's top. */
   stem: [0, 0, 0] as Vec3,
   stern: [0, 0, 0] as Vec3,
@@ -170,7 +173,9 @@ export function drawHope(b: MeshBuilder, paint: HopePaint, parts: HopeParts = {}
   // The thwarts: the mast thwart, a middle one, and the stern bench (wider: she is steered from it).
   b.with({ color: paint.seat, ink: 'thwarts' }, () => {
     thwart(b, hull, HOPE.mastT, 0.055, hull.sheer(HOPE.mastT) - 0.028, 0.018);
-    thwart(b, hull, 0.4, 0.05, hull.sheer(0.4) - 0.03, 0.018);
+    HOPE.thwartY = hull.sheer(0.4) - 0.03;
+    HOPE.thwartZ = hull.z(0.4, HOPE.thwartY);
+    thwart(b, hull, 0.4, 0.05, HOPE.thwartY, 0.018);
   });
   const benchT = 0.1, benchY = hull.sheer(benchT) - 0.034;
   b.with({ color: paint.seat, ink: 'bench' }, () => thwart(b, hull, benchT, 0.11, benchY, 0.02));

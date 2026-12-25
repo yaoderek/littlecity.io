@@ -153,7 +153,8 @@ describe('they fire by themselves, hers first (order 11)', () => {
     expect(foe.taken).toBe(6);
     expect(inReach).toBe(1);
     expect(nearest).toBeLessThan(FLEET_GUN.reach);
-    expect(nearest).toBeGreaterThan(FLEET_GUN.reach - FLEET_FIGHT.inside - 1.5);
+    // (Fighting 32: she lies to on their ring round it: with no room to turn their sides there they go in past her.)
+    expect(nearest).toBeGreaterThan(FLEET_GUN.reach - FLEET_FIGHT.inside - 2 * FLEET.closer - 1.5);
     expect(done).toBe(true);
     // Back in her line.
     expect(w.f.ships().filter((s) => !s.helm).every((s) => s.following && s.order === null)).toBe(true);
@@ -203,7 +204,7 @@ describe('they fire by themselves, hers first (order 11)', () => {
   });
 
   test('foes fire back at the nearest of her ships; beaten, she sinks and is lost for good; then the foe holds', () => {
-    const m = mark({ x: 82.5, z: 96.5, hits: 99, armed: { reach: 16, lay: 0.5, wait: 1, reload: 1.5 } });
+    const m = mark({ x: 82.5, z: 96.5, hits: 99, armed: { reach: 20, lay: 0.5, wait: 1, reload: 1.5 } });
     const w = fleetSea({ cast: true, ships: [{ id: 1, kind: 'cog' }], more: [m] });
     const her = helm(w, 70.5, 96.5, 270, 0);
     const d = contentOf(w.e, duel)!;

@@ -73,13 +73,13 @@ interface KindDef {
 
 export const NAVY = {
   kinds: {
-    frigate: { hits: 80, arms: { reach: 17, volley: 5, lay: 2, wait: 9.5, reload: 9, drilled: true }, speed: 2.25, turn: 32, look: GREY_LOOK.frigate, scale: 1, stand: 2.5, wreck: { pieces: 3, gold: 80, blocks: 6 } },
-    line: { hits: 180, arms: { reach: 19, volley: 7, lay: 2.4, wait: 12, reload: 11, drilled: true }, speed: 1.8, turn: 20, look: GREY_LOOK.line, scale: 1.08, stand: 2, wreck: { pieces: 5, gold: 120, blocks: 10 } },
+    frigate: { hits: 76, arms: { reach: 21.25, volley: 5, lay: 2, wait: 9.5, reload: 9, drilled: true }, speed: 2.25, turn: 32, look: GREY_LOOK.frigate, scale: 1, stand: 3, wreck: { pieces: 3, gold: 80, blocks: 6 } },
+    line: { hits: 171, arms: { reach: 23.75, volley: 7, lay: 2.4, wait: 12, reload: 11, drilled: true }, speed: 1.8, turn: 20, look: GREY_LOOK.line, scale: 1.08, stand: 2.5, wreck: { pieces: 5, gold: 120, blocks: 10 } },
   } as Record<NavyKind, KindDef>,
   /** A ship of hers within this many columns of one of its ships (inside its waters): the patrol has seen her. */
-  sight: 32,
+  sight: 37,
   /** No ship of hers within this many columns of any of its ships in the fight: the fight is over. */
-  lose: 46,
+  lose: 51,
   /** Columns past the furthest point of its route its waters reach (it chases her no further; the duel's home). */
   water: 40,
   /** Share of its slowest ship's pace a patrol cruises at. */
