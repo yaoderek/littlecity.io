@@ -64,6 +64,8 @@ export const PAY = {
   },
   /** (Home 35) A ruin mended, by its water: what mending costs, and what lay under it (a third of an ordinary trip). */
   ruins: { cost: [5, 12, 25, 50, 80] as ByStage, gold: share(TRIP.gold, 1 / 3) },
+  /** What a mended ruin gives for good: Blocks a minute (the Water Mill), gold a second (the Glasshouse, the Arena). A help beside the sea's pay, not a living. */
+  given: { mill: 2, glasshouse: 0.4, arena: 2 },
   /** The finds of the near sea (all in the first water). */
   finds: {
     wreck: { gold: 100, blocks: 10 },
