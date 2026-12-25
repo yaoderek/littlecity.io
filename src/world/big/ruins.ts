@@ -73,10 +73,10 @@ function fits(g: Ground, x: number, z: number): number | null {
   return free ? hi - lo : null;
 }
 
-/** The way to the nearest open water within 12 columns, by eighths of a turn; toward the eye of the town's view if none. */
+/** The way to the nearest open water within 12 columns, of the three that show its front in the town's view; straight toward that eye if none. */
 function toWater(g: Ground, x: number, z: number): number {
   let best = Infinity, face = Math.PI / 4;
-  for (let k = 0; k < 8; k++) {
+  for (let k = 0; k < 3; k++) {
     const a = (k * Math.PI) / 4, s = Math.sin(a), c = Math.cos(a);
     for (let d = RUIN_FOOT + 1; d <= 12; d++) {
       if (level(g, Math.round(x + s * d), Math.round(z + c * d)) > 0) continue;
