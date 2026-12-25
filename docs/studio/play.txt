@@ -14,6 +14,9 @@ resting | NEW: the town while you're away | It earns slowly when nobody is playi
 send-home | NEW: send your ships home | One button for each ship and one for all. You can also sell a ship for half her price.
 # The missile
 missile-great | NEW: knock down the Great Lighthouse | Click fires. Hit it at the foot, the middle or the lantern: it falls the way you were flying. Three minutes later it stands again.
+missile-tree | NEW: knock down the World Tree | Click fires. It grows back about three minutes after the last hit.
+missile-colossus | NEW: knock down the Colossus | Hit it at the shin and all of it falls.
+mortar-beacon | NEW: knock a tower down with cannon and mortar | Wreckers' Rock. Click fires the cannon (about eight hits), R or right-click the mortar (one takes the top off).
 missile-beacon | NEW: knock down Firstlight | It falls where you hit it.
 missile-fallen | NEW: knock down the Fallen Tower | The same.
 missile-rock | NEW: knock down Wreckers' Rock | The same.
