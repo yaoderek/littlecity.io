@@ -245,7 +245,7 @@ export class LongDrawn {
     const k = this.n++, a = d.h, fx = -Math.sin(a), fz = -Math.cos(a), yaw = Math.atan2(fx, fz), side = (k % 2 ? 1 : -1) * (1.6 + spread(k, 1) * 5), on = 3 + spread(k, 2) * 9, long = 1.6 + way * 1.6 + spread(k, 4);
     const x = d.x + fx * on - fz * side, z = d.z + fz * on + fx * side, back = 5 + way * 4;
     this.foam.play('race-flow', streakMesh, 0.5, (t, m) => {
-      place(x - fx * back * t, SEA_Y + 0.09, z - fz * back * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.17), 1, long * (0.6 + 1.4 * Math.sin(t * Math.PI)), m);
+      place(x - fx * back * t, SEA_Y + 0.02, z - fz * back * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.17), 1, long * (0.6 + 1.4 * Math.sin(t * Math.PI)), m);
     });
   }
 
@@ -258,8 +258,8 @@ export class LongDrawn {
     const v = Math.hypot(f[0], f[1]);
     if (v < 0.8) return;
     const yaw = Math.atan2(f[0], f[1]), long = 1 + v * 0.55, white = k % 3 === 0;
-    if (white) this.foam.play('race-ribbon', ribbonMesh, 0.9, (t, m) => place(x + f[0] * 1.5 * t, SEA_Y + 0.05, z + f[1] * 1.5 * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.34), 1, Math.max(0.01, Math.sin(t * Math.PI) * long * 0.5), m));
-    else this.foam.play('race-flow', streakMesh, 0.9, (t, m) => place(x + f[0] * 1.5 * t, SEA_Y + 0.06, z + f[1] * 1.5 * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.3), 1, long, m));
+    if (white) this.foam.play('race-ribbon', ribbonMesh, 0.9, (t, m) => place(x + f[0] * 1.5 * t, SEA_Y + 0.02, z + f[1] * 1.5 * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.34), 1, Math.max(0.01, Math.sin(t * Math.PI) * long * 0.5), m));
+    else this.foam.play('race-flow', streakMesh, 0.9, (t, m) => place(x + f[0] * 1.5 * t, SEA_Y + 0.018, z + f[1] * 1.5 * t, yaw, Math.max(0.01, Math.sin(t * Math.PI) * 0.3), 1, long, m));
   }
 
   /** What came of a tick: knocks, gusts caught, leaps and landings, rock beginning to go. */
@@ -316,12 +316,12 @@ export class LongDrawn {
     this.rockFx.step(dt);
     this.course.gusts.forEach((g, i) => {
       const on = !r.caught.has(g), near = Math.hypot(g.x - r.hers.x, g.z - r.hers.z) < 90, k = 2 * (1 + Math.sin(t * 3 + i) * 0.07);
-      this.gusts[i]!.setMatrix(on && near ? place(g.x, SEA_Y + 0.07, g.z, -t * 3.2 + i, k, 1, k, this.m) : HIDDEN);
+      this.gusts[i]!.setMatrix(on && near ? place(g.x, SEA_Y + 0.022, g.z, -t * 3.2 + i, k, 1, k, this.m) : HIDDEN);
     });
     this.drawLedges(r, t, dt);
     r.waves.forEach((w, i) => {
       const h = (this.crests[i] ??= this.stage.spawnMesh(crestMesh(), HIDDEN)), u = w.t / LONG_RUN.wave.life, R = 1 + w.t * LONG_RUN.wave.speed;
-      h.setMatrix(place(w.x, SEA_Y - 0.04, w.z, 0, R, Math.max(0.01, 0.75 * w.amp * (1 - u) * Math.min(1, w.t * 6)), R, this.m));
+      h.setMatrix(u > 0.96 ? HIDDEN : place(w.x, SEA_Y + 0.021 - 0.05 * Math.max(0, u - 0.6), w.z, i * 1.7, R, 1, R, this.m));
     });
     for (let i = r.waves.length; i < this.crests.length; i++) this.crests[i]!.setMatrix(HIDDEN);
     if (r.t > 0) {

@@ -145,18 +145,21 @@ export const crackMesh = (look: number): MeshData =>
     return b.build();
   });
 
-/** A wave's ring, 1 half wide to its crest and 1 tall: a broad back of the sea's own colours, white where it breaks. */
+/** A wave's crest from above, 1 half wide: broken lengths of foam lying on the water in a ring, ragged inside, a thinner line behind. (Its height is felt in the boats it lifts: banks of colour round it looked like a kerb.) */
 export const crestMesh = (): MeshData =>
   cached('race-crest', () => {
-    const b = new MeshBuilder({ ink: 'terrain' }), n = 72;
-    const rows: [r: number, y: number, tone: string][] = [[1.1, 0, '#a5d6e2'], [1.045, 0.6, '#bfe5ea'], [1.012, 0.95, '#ffffff'], [0.985, 0.9, '#ffffff'], [0.95, 0.5, '#b4dde6'], [0.86, 0, '']];
-    for (let i = 0; i + 1 < rows.length; i++) b.with({ color: rows[i]![2], pattern: airborne(PATTERN.none), ink: 'sea' }, () => {
-      const at = (k: number, j: number): Vec3 => {
-        const a = (j / n) * Math.PI * 2, [r, y] = rows[k]!, rag = k === 2 || k === 3 ? (noise(j % n, k) - 0.5) * 0.02 : 0;
-        return [Math.cos(a) * (r + rag), y * (0.82 + noise(j % n, 7) * 0.18), Math.sin(a) * (r + rag)];
+    const b = new MeshBuilder({ ink: 'terrain' }), n = 120;
+    b.setColor(PALETTE.foam).setPattern(airborne(PATTERN.foam)).setInk('sea');
+    const ring = (r: number, thick: number, seed: number): void => {
+      const full = (j: number): number => Math.max(0, Math.min(1, 0.55 + Math.sin(j * 0.31 + seed) * 0.5 + Math.sin(j * 0.105 * 2 + seed * 2) * 0.45)) * (0.7 + noise(j % n, seed) * 0.5);
+      const at = (j: number, side: number): Vec3 => {
+        const a = (j / n) * Math.PI * 2, w = (j % n === 0 ? 0 : full(j)) * thick, q = r - (side ? w : 0);
+        return [Math.cos(a) * q, 0, Math.sin(a) * q];
       };
-      for (let j = 0; j < n; j++) b.quad(at(i, j + 1), at(i, j), at(i + 1, j), at(i + 1, j + 1));
-    });
+      for (let j = 0; j < n; j++) if (full(j) + full(j + 1) > 0.05) b.quad(at(j, 1), at(j + 1, 1), at(j + 1, 0), at(j, 0));
+    };
+    ring(1, 0.06, 1);
+    ring(0.86, 0.022, 4);
     return b.build();
   });
 /** A line of wind on the water, 1 long along z, thin at both ends: foam's own stuff, so no pen line goes round it. */

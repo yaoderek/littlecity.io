@@ -92,8 +92,8 @@ export interface HelmTarget {
   rush?(): number;
   /** (Sea 44) In a race the view stays behind her by itself, low, and draws back and widens with her pace (0 to 1 of it, and over); null: no race. A look round with the mouse eases back. */
   chase?(): number | null;
-  /** (Sea 44) In a race: how low the eye must keep to pass under what spans the water between it (`ex`, `ez`) and her, and how much so (0 to 1); null: open sky. */
-  roof?(ex: number, ez: number, x: number, z: number): { y: number; k: number } | null;
+  /** (Sea 44) In a race: how low the eye must keep to pass under what spans the water between it (`ex`, `ez`) and her, and how much so (0 to 1), and the share of its way off it may stand and be clear of rock; null: open sky. */
+  roof?(ex: number, ez: number, x: number, z: number): { y: number; k: number; near: number } | null;
   /** (Fighting 27b) A blow felt in the view: degrees off its rest now (yaw, pitch), over in half a second; null: at rest. */
   shake?(dt: number): readonly [number, number] | null;
   /** What is in reach to do now (for the hint), or null. */
@@ -307,8 +307,8 @@ export function helmJob(): HelmJob {
   /** (Sea 44) 0 to 1 in a race's eye, and her pace in it, both eased. */
   let race = 0, quick = 0, raced = false;
   let lift = 0;
-  /** (Sea 44) How far the eye keeps down under an arch (0 to 1), and how low. */
-  let duck = 0, under = 0;
+  /** (Sea 44) How far the eye keeps down under an arch (0 to 1), how low, and how near her (a share of its way off). */
+  let duck = 0, under = 0, nigh = 1;
   let near = 0;
   /** How far the eye is out at a wonder's look round (0: her own view; 1: round the wonder). */
   let wonderK = 0;
@@ -527,8 +527,8 @@ export function helmJob(): HelmJob {
       const hd = D * Math.cos((eyeElev * Math.PI) / 180);
       // (Sea 39: with a mouse straight behind her, so she sails up the middle of the picture, at the crosshair.)
       const port = ml ? 0 : CHASE.port * auto * size * (1 - race);
-      const ex = boat.x - lx * hd + lz * port;
-      const ez = boat.z - lz * hd - lx * port;
+      let ex = boat.x - lx * hd + lz * port;
+      let ez = boat.z - lz * hd - lx * port;
       // Over land between the eye and her it rises until she is clear (not while the player looks).
       const base = SEA_Y + D * Math.sin((eyeElev * Math.PI) / 180);
       const need = blocked(ex, base + lift, ez, boat.x, boat.z) * 1.2 * auto;
@@ -537,6 +537,9 @@ export function helmJob(): HelmJob {
       // (Sea 44) Under an arch with her, never over it.
       const roof = racing ? target.roof?.(ex, ez, boat.x, boat.z) ?? null : null;
       if (roof) under = roof.y;
+      nigh += (Math.min(1, roof?.near ?? 1) - nigh) * Math.min(1, dt * ((roof?.near ?? 1) < nigh ? 12 : 2));
+      ex = boat.x + (ex - boat.x) * nigh;
+      ez = boat.z + (ez - boat.z) * nigh;
       duck += ((roof?.k ?? 0) - duck) * Math.min(1, dt * 7);
       const open = base + lift + bob, ey = open + Math.min(0, under - open) * duck;
       // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her. (With a
