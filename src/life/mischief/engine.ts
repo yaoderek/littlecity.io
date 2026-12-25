@@ -161,6 +161,8 @@ export interface MischiefEngine {
   takeFallen(): StructureId[];
   /** Something is burning, or chunks are still in the air. */
   readonly busy: boolean;
+  /** Chunks are still in the air. */
+  readonly flying: boolean;
   burning(): Burning[];
   /** Fires out and forgotten, nothing pending: undo is taking it all back. */
   cancel(): void;
@@ -243,6 +245,8 @@ export function createMischiefEngine(seed: number): MischiefEngine {
   };
 
   const claimed = new Set<CellKey>();
+  /** Put up again by the world itself (`stand`): no mend of the player's, so it asks no light of theirs. */
+  const stood = new Set<CellKey>();
   /** Blocks gone down whose loads have not been asked about yet, and the buildings that came down with them. */
   let downs: CellKey[] = [];
   const fallen = new Set<StructureId>();
@@ -568,7 +572,10 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       shape = next;
       world = next.world;
       // Pending values the world now holds are done; blocks that are gone take their fires along.
-      for (const [cell, v] of pending) if ((world.blocks.get(cell)?.ruin ?? 0) === v || !world.blocks.has(cell)) pending.delete(cell);
+      for (const [cell, v] of pending) if ((world.blocks.get(cell)?.ruin ?? 0) === v || !world.blocks.has(cell)) {
+        pending.delete(cell);
+        stood.delete(cell);
+      }
       for (const cell of fires.keys()) if (!world.blocks.has(cell)) fires.delete(cell);
     },
     ignite(cell) {
@@ -726,6 +733,7 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       fires.delete(cell);
       settling.delete(cell);
       setRuin(cell, ruin);
+      stood.add(cell);
       return true;
     },
     claim(cells) {
@@ -786,7 +794,7 @@ export function createMischiefEngine(seed: number): MischiefEngine {
         const v = pending.get(cell)!;
         const b = world.blocks.get(cell);
         if (!b || (b.ruin ?? 0) === v) continue;
-        out.push(v === 0 ? { type: 'repair', cell } : { type: 'setRuin', cell, ruin: v });
+        out.push(v === 0 && !stood.has(cell) ? { type: 'repair', cell } : { type: 'setRuin', cell, ruin: v });
       }
       return out;
     },
@@ -795,6 +803,9 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       const out = [...fallen];
       fallen.clear();
       return out;
+    },
+    get flying() {
+      return settling.size > 0;
     },
     get busy() {
       if (settling.size > 0) return true;
@@ -824,6 +835,7 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       dropped.clear();
       downs = [];
       claimed.clear();
+      stood.clear();
       later.length = 0;
       fallen.clear();
       acc = 0;

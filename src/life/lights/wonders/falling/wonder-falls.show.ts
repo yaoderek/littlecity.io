@@ -174,7 +174,7 @@ function step(st: State, c: Coming, own: Monuments, dt: number): boolean {
       }
     } else {
       c.t = 0;
-      if (!d.busy) d.mendSoon(c.cells.map((q) => [q, own.was(q) ?? 0] as const));
+      if (!d.blowing) d.mendSoon(c.cells.map((q) => [q, own.was(q) ?? 0] as const));
     }
   }
   if (c.cells.length >= SIGHT && c.phase !== 'back') {

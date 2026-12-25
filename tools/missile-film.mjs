@@ -222,15 +222,21 @@ try {
     const up = await page.evaluate(async (small) => {
       const { UP } = await import('/src/life/lights/lighthouses/fall/falling.ts'), { MONUMENT } = await import('/src/life/lights/wonders/mending/monuments.rules.ts');
       UP.after = MONUMENT.after = 1;
-      const lc = window.__lc, out = [], from = performance.now();
+      const lc = window.__lc, out = [], from = performance.now(), said = [];
+      const [{ mischiefOf }, { contentOf }, { empireOf }, { default: rules }] = await Promise.all(['/src/life/mischief/director.ts', '/src/empire/lights/shared/content.ts', '/src/life/lights/empire.ts', '/src/life/lights/wonders/mending/monuments.rules.ts'].map((m) => import(m)));
+      const state = () => {
+        const d = mischiefOf(lc.view.stage), m = contentOf(empireOf(lc.view.stage), rules);
+        return `${m.down.length} down, ${m.broken().length}/${m.broken(true).length} broken${d.busy ? ', busy' : ''}${d.blowing ? ', blowing' : ''}, ${d.engine.burning().length} burn, ${(lc.falling?.coming ?? []).map((c) => c.phase)}`;
+      };
       const worst = [];
       let last = from;
-      for (let next = 0; performance.now() - from < 24000;) {
+      for (let next = 0; performance.now() - from < 45000;) {
         const now = await new Promise((r) => requestAnimationFrame(r));
         worst.push(['rising', now - last, (now - from) / 1000, now]);
         last = now;
         if (now - from < next) continue;
-        next += 750;
+        next += 1500;
+        said.push(await state());
         const b = await createImageBitmap(lc.view.canvas, { resizeWidth: small }), c = new OffscreenCanvas(b.width, b.height);
         c.getContext('2d').drawImage(b, 0, 0);
         const u = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.88 })).arrayBuffer());
@@ -238,8 +244,9 @@ try {
         for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode(...u.subarray(k, k + 8192));
         out.push(window.btoa(s));
       }
-      return { out, gaps: worst };
+      return { out, gaps: worst, said };
     }, small || 720);
+    console.log(`rising: ${up.said.join(' | ')}`);
     console.log('rising, worst frames', up.gaps.map((g) => Math.round(g[1])).sort((a, b) => b - a).slice(0, 8).join(' '));
     if (cdp) {
       const { profile } = await cdp.send('Profiler.stop');

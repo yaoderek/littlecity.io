@@ -183,6 +183,11 @@ export class Director {
     return this.engine.busy || this.bombs.length > 0 || this.waves.length > 0 || this.strikes.length > 0 || this.holds.size > 0;
   }
 
+  /** (Fighting 38) As `busy`, but a fire burning on somewhere, or a raid, does not count: what stands up again need not wait for those. */
+  get blowing(): boolean {
+    return this.engine.flying || this.engine.undermining || this.bombs.length > 0 || this.waves.length > 0 || this.strikes.length > 0;
+  }
+
   /**
    * Something that lasts minutes and has many causes (a raid, src/life/raid) holds the act open while it is on:
    * all it does is one undo step, and undo while it is on calls it off (the 'reset' event). Opens the act.
