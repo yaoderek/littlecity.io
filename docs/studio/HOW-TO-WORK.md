@@ -1,5 +1,12 @@
 # How to work (every agent reads this first, and little else)
 
+**Tests and the gate** (Platform 34, 2026-12-24; wins over what is below). Write a test only for what would really hurt if
+it broke unseen: saves load, old ones too; gold and Blocks never lost, doubled or stuck; no crash, no NaN; the player can
+never get stuck; the Free game unchanged; the build's own rules (translations, module borders, the free graph). No test for
+a number, a look, a feel, a wording, that a scene opens (open its play link yourself; only the full run opens them all) or
+that something is gone. Browser tests are three (`tests/e2e`) and stay three. Check with `tools/check.sh <files>`, on
+GitHub, not on the Mac. The gate (`gate.yml`) never holds up a publish to the dev site; it is green before the live site.
+
 You are one member of a small studio building **Little Empire: The lights went out**, a second mode of the
 hand-drawn browser city builder Little City. The player lands with one boat on a big world under mist,
 builds a town whose light clears the mist, sails, trades, fights, and in the end relights the Great
@@ -47,8 +54,8 @@ a list. Copy `src/life/lights/sea/met/driftwood/` and rename. Each file `export 
   with `lines.line(key, vars)`. Never in `src/i18n/locales/*.json`, never a shared line's key.
 - `<name>.scene.ts` `defineScene` (`src/app/ready/scene.ts`): starts `from` a listed scene and sets up yours;
   opens at `?empire=new&ready=<name>`, listed at `?empire=scenes`. May import what `src/app` may.
-- `<name>.test.ts`: the rules through `createEmpire(seed, saved, now, [rules])`. The lines and the scene
-  names are checked by the shared tests.
+- `<name>.test.ts`, only if it keeps something in the save or pays: the rules through
+  `createEmpire(seed, saved, now, [rules])`. The lines and the scenes are checked by the shared tests.
 
 A card never edits `main.ts`, `lights.ts`, `lights-ready.ts`, `empire.ts`, `state.ts`, `clock.ts`,
 `context.ts`, a `tuning.ts`, `eslint.config.js`, `src/i18n/**` or any `*.system.ts`: its `git diff --stat`
@@ -81,7 +88,7 @@ Your order is done when:
 
 1. Its "Done when" list holds.
 2. A **prepared scene** opens the game already set up with your thing in front of the camera within ten
-   seconds (`?empire=new&ready=<scene>`), with a test that opens it as the shell does.
+   seconds (`?empire=new&ready=<scene>`). It needs no test of its own.
 3. You have looked at it once in the **built** game and saved the picture; the picture's path is in your
    Result. Judge it honestly: if it is ugly, cluttered or hard to read at the usual zoom, fix it or say so.
 4. Your targeted tests, typecheck and lint pass, and `npm run perf:edit` is within budget if you touched

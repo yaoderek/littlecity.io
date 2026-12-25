@@ -1,17 +1,10 @@
 // The Fallen Tower's rules (number 3: raised from her ship for its one price, then lit, free; a Monument once;
-// travel) through createEmpire, and its prepared scene opened as the shell opens it (`readyScene`, seed 7).
+// travel) through createEmpire.
 import { describe, expect, test } from 'vitest';
-import { readyScene } from '@/app/lights-ready';
 import { createEmpire, type Empire, type Find } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { play } from '@/empire/lights/testing';
-import { hullFits } from '@/empire/voyage/sailing';
-import { solidOf } from '@/empire/voyage/voyage';
-import { EMPIRE_SIZE } from '@/world/big/empire-world';
-import firstlight from '../firstlight/firstlight.rules';
-import { OFF } from '../scenes';
 import fallenTower, { COURSES, RAISE_PRICE, UNDER_THE_STONES } from './fallen-tower.rules';
-import scene from './light-tower.scene';
 
 const FINDS: Find[] = [
   { id: 'beacon', kind: 'beacon', x: 100, z: 100, landmass: 1 },
@@ -74,26 +67,5 @@ describe('The Fallen Tower', () => {
       expect(contentOf(opened({ content: { 'fallen-tower': bag } }), fallenTower)!.state()).toBe('dead');
     }
     expect(fallenTower.read({ up: 99 })).toEqual({ up: COURSES });
-  });
-});
-
-describe("The Fallen Tower's scene", () => {
-  test('Firstlight lit, the boat afloat within reach, the tower down: one E raises it, the next lights it', () => {
-    const r = readyScene(scene.from, 7, 1_700_000_000_000, [], scene);
-    const { plan, terrain, state } = r.boot;
-    const e = createEmpire(7, state.empire, 1_700_000_000_000, [firstlight, fallenTower]);
-    e.setFire(plan.landing.fire.x, plan.landing.fire.z);
-    e.setFinds(plan.finds);
-    e.setLighthouses(plan.lighthouses ?? []);
-    const me = contentOf(e, fallenTower)!;
-    const at = me.place!;
-    expect(at.n).toBe(3);
-    const lying = state.voyage as { x: number; z: number; heading: number };
-    expect(Math.hypot(lying.x - (at.x + 0.5), lying.z - (at.z + 0.5))).toBeLessThanOrEqual(OFF);
-    expect(hullFits(solidOf(EMPIRE_SIZE, terrain.height, []).solid, lying.x, lying.z, lying.heading)).toBe(true);
-    expect(contentOf(e, firstlight)!.state()).toBe('lit');
-    expect(me.up()).toBe(0);
-    expect(me.raise()).toBe(true);
-    expect(e.relight(at.id)).not.toBeNull();
   });
 });

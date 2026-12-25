@@ -8,6 +8,7 @@ import { Stage } from '@/app/lights-ready';
 import { lotFor, layWorks } from '@/app/ready/works-lots';
 import { pier } from '@/life/lights/home/scenes/market-post.scene';
 import { blocksAt, joinedWorks, levelOfSize } from './works';
+import { FULL } from '../../../../tests/helpers/tier';
 
 describe('the sums', () => {
   test('how many side by side make each level, and how many more the next wants', () => {
@@ -43,7 +44,7 @@ describe('in a town', () => {
     setBuildGate(null);
     setMapSize(48);
   });
-  test('a second brickworks against the first makes one of level 2, said before it is set down; apart they are two', () => {
+  test.runIf(FULL)('a second brickworks against the first makes one of level 2, said before it is set down; apart they are two', () => {
     const lot = lotFor(st, 'brickworks', st.fire.x, st.fire.z)!;
     const first = layWorks(st, lot), one = st.e.producers().find((p) => p.key === first)!.work!;
     // A square beside it, on the same ground: the rules only read the squares.
