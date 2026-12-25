@@ -13,7 +13,18 @@ import { hullBy, out, type Kit, type P3 } from './draw';
 import { puffs } from './floating-isles/isle.draw';
 import { leaves } from './world-tree/leaf.draw';
 
-const HEART = itemIndex('living-heart'), SKY = itemIndex('sky-anchor');
+const HEART = itemIndex('living-heart'), SKY = itemIndex('sky-anchor'), BRONZE = itemIndex('bronze-fist');
+
+/** Sparks struck off her plates: up, out and down. */
+function sparks(k: Kit, x: number, y: number, z: number, n: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + x * 3 + z, r = 0.7 + 0.5 * ((i * 7) % 5) / 4;
+    k.fx.play('item-mote-living-heart', () => moteMesh('living-heart'), 0.7, (u, m) => {
+      const q = 0.16 * (1 - u) + 0.002;
+      place(x + Math.sin(a) * r * u, y + 1.6 * u - 2.2 * u * u, z + Math.cos(a) * r * u, 0, q, q, q, m);
+    }, i * 0.04);
+  }
+}
 
 export class ChangingDraw {
   private readonly at = new Map<number, number>();
@@ -26,9 +37,9 @@ export class ChangingDraw {
         if (this.at.delete(id)) this.ended(k, id);
         continue;
       }
-      const green = c.item === HEART, sky = c.item === SKY, id0 = sky ? 'sky-anchor' : 'drowned-bell', was = this.at.get(id) ?? -1, n = Math.floor(c.u * 26), { rig } = h;
+      const bronze = c.item === BRONZE, green = c.item === HEART || bronze, sky = c.item === SKY, id0 = sky ? 'sky-anchor' : 'drowned-bell', was = this.at.get(id) ?? -1, n = Math.floor(c.u * 26), { rig } = h;
       this.at.set(id, n);
-      if (was < 0) soundAt(k.stage, green ? 'creak' : sky ? 'rope' : 'whale', { x: h.m[12]!, z: h.m[14]! }, { rate: 0.8, gain: 1.6 });
+      if (was < 0) soundAt(k.stage, bronze ? 'clank' : green ? 'creak' : sky ? 'rope' : 'whale', { x: h.m[12]!, z: h.m[14]! }, { rate: 0.8, gain: 1.6 });
       const z = rig.bow + 0.5 - c.u * (rig.bow - rig.stern + 1), top = Math.max(...rig.masts.map((m) => m.head)), y = 0.1 + c.u * top;
       // A soft light where the change is.
       out(h.m, 0, green ? top * 0.35 : y, green ? z : (rig.bow + rig.stern) / 2, this.p);
@@ -36,10 +47,13 @@ export class ChangingDraw {
       if (green) k.cast.put('gold', goldMesh, place(this.p[0], this.p[1], this.p[2], 0, 1.5, 2.4, 1.5, k.m), glow);
       else k.cast.put(`halo-${id0}`, () => haloMesh(id0), place(this.p[0], this.p[1], this.p[2], Math.atan2(h.m[8]!, h.m[10]!), 1.5, 0.35, (rig.bow - rig.stern) * 0.55, k.m), glow);
       if (n === was) continue;
+      // (Plate after plate rung on to her.)
+      if (bronze && n % 4 === 0) soundAt(k.stage, 'clank', { x: this.p[0], z: this.p[2] }, { rate: 0.8 + 0.07 * (n % 5), gain: 1 });
       for (const s of [1, -1]) {
         if (green) {
           out(h.m, s * rig.halfBeam, 0.7 + (n % 4) * top * 0.2, z, this.p);
-          leaves(k, this.p[0], this.p[1], this.p[2], 3, 1, 0.8, 1.7);
+          if (bronze) sparks(k, this.p[0], this.p[1], this.p[2], 3);
+          else leaves(k, this.p[0], this.p[1], this.p[2], 3, 1, 0.8, 1.7);
         } else {
           out(h.m, s * rig.halfBeam, y, rig.stern + ((n * 0.618) % 1) * (rig.bow - rig.stern), this.p);
           const [x, yy, zz] = this.p;
@@ -62,6 +76,9 @@ export class ChangingDraw {
     if (item === HEART) {
       leaves(k, x, SEA_Y + 2.6, z, 18, 3, 1.8, 3);
       soundAt(k.stage, 'dolphin', { x, z }, { rate: 0.8, gain: 1.2 });
+    } else if (item === BRONZE) {
+      for (const s of [1, -1]) for (let i = 0; i < 4; i++) { out(h.m, s * h.rig.halfBeam, 0.5, h.rig.stern + (i + 0.5) * 0.25 * (h.rig.bow - h.rig.stern), this.p); sparks(k, this.p[0], this.p[1], this.p[2], 3); }
+      soundAt(k.stage, 'bell', { x, z }, { rate: 0.55, gain: 1.3 });
     } else if (item === SKY) {
       puffs(k, x, SEA_Y + 0.6, z, 16, 3.6, 0.8);
       soundAt(k.stage, 'clank', { x, z }, { rate: 0.8, gain: 1.3 });

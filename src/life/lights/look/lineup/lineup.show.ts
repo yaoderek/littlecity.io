@@ -33,6 +33,9 @@ import { Vessel } from '@/life/raid/vessel';
 import { ShipBody } from '@/life/ships/body';
 import { ITEMS_DRAWN, itemIndex, type DrawnItem } from '@/parts/actors/ships/items';
 import { bellAt } from '@/parts/actors/ships/items/drowned-bell';
+import { fistY } from '@/parts/actors/ships/items/bronze-fist';
+import { FIST_SIZE } from '@/life/lights/fighting/wonder-gifts/colossus/fist.draw';
+import { fistMesh } from '@/life/lights/fighting/wonder-gifts/colossus/fist.meshes';
 import { winchAt } from '@/parts/actors/ships/items/sky-anchor';
 import { SIZE as ISLE_SIZE } from '@/life/lights/fighting/wonder-gifts/floating-isles/isle.draw';
 import { ISLE_POINT, isleMesh, MILL_HUB, millSailsMesh } from '@/life/lights/fighting/wonder-gifts/floating-isles/isle.meshes';
@@ -93,7 +96,7 @@ const itemRows = (item: DrawnItem): readonly Entry[] => {
   const row = [['cog', 12, 1, 7], ['frigate', 14, 1, 8.4], ['galleon', 15, 1, 8.8], ['ironclad', 16, IRONCLAD_SCALE, 12.5]] as const;
   return [0, itemIndex(item)].flatMap((n) => row.map(([kind, look, scale, len]): Entry => ({ what: 'body', kind, look, style: EMPIRE_STYLE.hers, scale, len, item: n })));
 };
-const BELL = itemIndex('drowned-bell'), SKY = itemIndex('sky-anchor'), LINKS = 14;
+const BELL = itemIndex('drowned-bell'), SKY = itemIndex('sky-anchor'), FIST = itemIndex('bronze-fist'), LINKS = 14;
 const isItem = (group: LineupGroup): group is DrawnItem => group in ITEMS_DRAWN;
 
 export function lineupOf(group: LineupGroup): readonly Entry[] {
@@ -130,6 +133,7 @@ function make(st: State, e: Entry, off: number, i: number): Drawn {
     d.body = new ShipBody(st.stage, e.kind, e.look, HIDDEN, 1, { style: e.style, ...(e.item ? { item: e.item } : {}) });
     d.body.setAll(1);
     if (e.item === BELL) d.meshes = [st.stage.spawnMesh(choirBellMesh(), HIDDEN)];
+    if (e.item === FIST) d.meshes = [st.stage.spawnMesh(fistMesh(false), HIDDEN)];
     if (e.item === SKY) d.meshes = [isleMesh(), millSailsMesh(), ...Array.from({ length: LINKS }, () => linkMesh(1))].map((m) => st.stage.spawnMesh(m, HIDDEN));
   } else if (e.what === 'hope') {
     d.meshes = [st.stage.spawnMesh(boatMesh(), HIDDEN), st.stage.spawnMesh(yardMesh(), HIDDEN), st.stage.spawnMesh(sailMesh(0, false), HIDDEN)];
@@ -218,6 +222,9 @@ export default defineSystem<State>({
           d.meshes[0]!.setMatrix(st.m);
           d.meshes[1]!.setMatrix(mulInto(new Array<number>(16).fill(0), st.m, fly(MILL_HUB[0], MILL_HUB[1], MILL_HUB[2], 0, 0, -t * 1.3, 1, st.m2)));
           for (let j = 0; j < LINKS; j++) d.meshes[2 + j]!.setMatrix(fly(wx, y0 + (j + 0.5) * one, wz, 0, Math.PI / 2, j % 2 ? Math.PI / 2 : 0, one * 1.12, st.m));
+        } else if (e.item === FIST) {
+          const y = fistY(d.body.rig.hull);
+          d.meshes[0]!.setMatrix(mulInto(st.m, d.m, fly(0, y, d.body.rig.hull.z(1, y) + 0.5 * FIST_SIZE, 0, 0.06, 0, FIST_SIZE, st.m2)));
         } else if (d.meshes[0]) {
           const b = bellAt(d.body.rig);
           d.meshes[0].setMatrix(mulInto(st.m, d.m, fly(0, b.y, b.z, 0, 0.06 * Math.sin(t * 1.3 + i), 0, b.size, st.m2)));

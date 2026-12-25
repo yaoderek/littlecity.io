@@ -54,26 +54,26 @@ function cloud(b: MeshBuilder, p: Vec3, r: number, ink: string, seed: number): v
   });
 }
 
-/** A wing folded back along her bow: three rows of gilt-edged feathers, longest above. */
+/** A wing spread from her bow, up and back: long white feathers over sky-blue ones over gilt. */
 function wing(b: MeshBuilder, rig: ShipRig, s: number): void {
-  const h = rig.hull, long = Math.min(1.9, rig.spec.length * 0.27), root = railAt(h, 0.9, s, 0.02, 0.02);
-  ([[0, 1, 0.52, WHITE], [1, 0.76, 0.32, SKY], [2, 0.5, 0.15, GOLD]] as const).forEach(([row, share, up, c]) => {
-    for (let i = 0; i < 6 - row; i++) {
-      const a = up + 0.17 * (5 - row - i) * 0.55, l = long * share * (1 - 0.1 * i), o = 0.05 + 0.03 * row;
-      const tip: Vec3 = [root[0] + s * (0.42 + 0.16 * share) * l * 0.62, root[1] + Math.sin(a) * l * 0.92, root[2] - Math.cos(a) * l * 0.86 - i * 0.03], mid: Vec3 = [root[0] + s * (0.3 * l * 0.6 + o), root[1] + Math.sin(a) * l * 0.62, root[2] - Math.cos(a) * l * 0.4];
-      b.with({ color: i % 2 && row < 2 ? mixColor(c, PALE, 0.55) : c, pattern: PATTERN.none, ink: `wing${row}${i % 2}` }, () => tube(b, [[root[0] + s * o * 0.6, root[1] - 0.05 * i, root[2]], mid, tip], [0.05, 0.1 - 0.012 * row, 0.028], { seg: 6, capEnd: true }));
+  const h = rig.hull, long = Math.min(2.1, rig.spec.length * 0.33), root = railAt(h, 0.9, s, 0.02, 0.03);
+  ([[0, 1, WHITE, PALE, 7], [1, 0.66, SKY, '#a5d3f0', 6], [2, 0.36, GOLD, '#f4d27e', 5]] as const).forEach(([row, share, c, d, n]) => {
+    for (let i = 0; i < n; i++) {
+      const a = 0.12 + (1.12 * i) / (n - 1), l = long * share * (0.72 + 0.28 * Math.sin((0.25 + (0.75 * i) / (n - 1)) * Math.PI * 0.6)), o = 0.04 * row;
+      const at = (k: number, up: number): Vec3 => [root[0] + s * (o + 0.3 * k * l + 0.05), root[1] + Math.sin(a) * l * k + up, root[2] - Math.cos(a) * l * k];
+      b.with({ color: i % 2 ? d : c, pattern: PATTERN.none, ink: `wing${row}${i % 2}` }, () => tube(b, [at(0, 0), at(0.35, 0.02), at(0.78, 0), at(1, -0.05 * l)], [0.05, 0.1 * long * 0.55 + 0.03, 0.085 * long * 0.55 + 0.03, 0.012], { seg: 6 }));
     }
   });
-  b.with({ color: GOLD, pattern: PATTERN.none, ink: 'wing-root' }, () => lump(b, root[0] + s * 0.05, root[1] - 0.05, root[2] + 0.02, 0.13, 0.16, 0.16, { seg: 8, rings: 5 }));
+  b.with({ color: GOLD, pattern: PATTERN.none, ink: 'wing-root' }, () => lump(b, root[0] + s * 0.06, root[1], root[2] + 0.02, 0.15, 0.19, 0.18, { seg: 8, rings: 5 }));
 }
 
 function hull(b: MeshBuilder, rig: ShipRig): void {
   const h = rig.hull, len = rig.spec.length;
   winch(b, rig);
   // Cloud along her water line, thick at her ends, and a curl of it under her stem.
-  const n = Math.round(len * 1.55);
+  const n = Math.round(len * 1.2);
   for (const s of [1, -1]) for (let i = 0; i <= n; i++) {
-    const t = 0.02 + (0.95 * i) / n, end = Math.abs(t - 0.5) * 2, r = (0.17 + 0.1 * pick(i, s + 3) + 0.13 * end ** 3) * (len > 8 ? 1.25 : 1);
+    const t = 0.02 + (0.95 * i) / n, end = Math.abs(t - 0.5) * 2, r = (0.16 + 0.2 * pick(i, s + 3) ** 1.5 + 0.15 * end ** 3) * (len > 8 ? 1.25 : 1);
     cloud(b, sideAt(h, t, 0.05 + 0.05 * pick(i, s + 5), s, 0.03), r, `cloud${i % 3}`, i + s);
   }
   cloud(b, [0, 0.1, h.z(1, 0.1) + 0.12], 0.34, 'cloud-bow', 3);

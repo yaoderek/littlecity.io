@@ -16,6 +16,7 @@ import { atHelmOf, goneOf } from '@/empire/lights/fighting/foes';
 import { isItem, itemOn, ITEM_IDS, ITEM_KINDS, ITEMS, ITEMS_BAG, type ItemId } from '@/empire/lights/sea/items';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
+import type { DrawnItem } from '@/parts/actors/ships/items';
 import { slotBox, slotOf } from '@/world/big/chart';
 import { fleetOf } from '../fleet/fleet.rules';
 import { hullLeft, mendShip } from '../duel/duel.rules';
@@ -68,6 +69,8 @@ export interface WonderGifts {
   has(item: ItemId): boolean;
   /** The item on a ship of hers, or null. */
   worn(ship: number): ItemId | null;
+  /** What a ship of hers is changed by, as her drawing knows it: her item, or the fist. */
+  dressed(ship: number): DrawnItem | null;
   /** The ship it is on (null: in her store). */
   on(item: ItemId): number | null;
   /** Why it cannot go on this ship, or off it (null), or null: it can. `now`: just taken out of the water, no dock wanted. */
@@ -195,6 +198,7 @@ export default defineRules<GiftsBag, WonderGifts>({
       },
       has: (item) => bag.given.includes(ITEMS[item].wonder),
       worn: (ship) => itemOn(s.content, ship),
+      dressed: (ship) => itemOn(s.content, ship) ?? (bag.fist.on === ship ? 'bronze-fist' : null),
       on: (item) => bag.on[item] ?? null,
       itemWhy(item, ship, now = false) {
         if (!api.has(item)) return 'none';
