@@ -32,9 +32,9 @@ Upgrades cost what they did; no yard level is asked. Missions no longer tell her
 **Old saves**, tested: a yard at each of the six tiers; a Boatyard with a build under way and a fleet of light boats. Every ship she has is unlocked, the build goes on, gold and Blocks are taken once. An old Boatyard works as a shipyard where it stands and keeps its boathouse look.
 
 **Looked at:** the shop, the unlock and a frigate laid down, on desktop and phone.
-**Not yet:** a galleon or an ironclad on a slip of four Docks; the other languages' cards in pictures; anyone playing it.
-**Next, polish:** the pictures are simple drawings, coarse when the unlock shows them large, and frigate and galleon look alike. They should be made from the real hulls.
+**Polished since:** the ships in the shop and in the unlock are drawn from their real hulls (`node tools/ships/pictures.mjs`, no browser; `public/ships`, 0.8 MB, loaded when the shop opens). Run it again when a hull changes. Seen in English, German and French. A galleon and an ironclad were laid down on a slip of four Docks: it works, and the ironclad's keel reaches far out over the water.
+**Not yet:** the other six languages in pictures; anyone playing it.
 
 **Merging into `fix/next-check`:** one small conflict, the order of two import lines in `town-attack.rules.ts`.
 
-**Checked on GitHub** (`try/tbilisi`): typecheck, lint and the Free game's digest pass. 244 of 254 tests pass. Nine of the ten failures are `tap-words.test.ts` (`firstboat.sail`, `missile.aboard`), already mended on `fix/next-check`. The tenth, `scenes.test.ts` "night opens and plays", ran past its 60 s; it passed in the check before, with only a type annotation between them. It was started again, and the answer is not read: GitHub refused all calls (hourly limit).
+**Checked on GitHub** at the end: typecheck, lint, the Free game's digest and every test named pass, `night opens and plays` too (it had once run past its 60 s). Not named in that last run: `tap-words.test.ts`, which fails here on `firstboat.sail` and `missile.aboard` and is already mended on `fix/next-check`.

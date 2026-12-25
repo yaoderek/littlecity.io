@@ -15,7 +15,7 @@
 /* A small heading, and plain bars, each with its word: the dock card's and the routes' too. */
 .lc-ship-row { margin: 7px 0 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.55; }
 .lc-ship-row:first-child { margin-top: 2px; }
-.lc-ship-bars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; padding-left: 43px; margin: 0; }
+.lc-ship-bars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; padding-left: 55px; margin: 0; }
 .lc-ship-bar { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lc-ship-bar-word { font-size: 10px; line-height: 1.15; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lc-ship-bar-track { display: block; height: 4px; border-radius: 2px; background: rgba(58, 47, 42, 0.13); overflow: hidden; }
@@ -25,7 +25,7 @@
 .lc-yard-card .lc-ship-build { display: inline-flex; align-items: baseline; gap: 4px; margin-left: auto; padding-left: 7px; padding-right: 7px; }
 .lc-yard-card .lc-ship-build .lc-ship-price { margin-left: 0; }
 /* On the slip: what the wrights are at and the seconds left, in words. */
-.lc-ship-stage { padding-left: 43px; font-size: 12.5px; font-weight: 600; }
+.lc-ship-stage { padding-left: 55px; font-size: 12.5px; font-weight: 600; }
 
 /* (Slice 05) "Your fleet": a small inked link at the card's foot (the dock card's Fleet tab). */
 .lc-yard-card p.lc-yard-fleet { margin: 0; text-align: right; }
@@ -53,9 +53,9 @@
 .lc-yard-slip { margin: 0 0 8px; padding: 0; }
 .lc-yard-card p.lc-yard-slip-free { margin: 0 0 8px; font-size: 12.5px; font-style: italic; opacity: 0.7; }
 .lc-yard-slip .lc-deal-head { gap: 7px; }
-.lc-yard-slip .lc-deal-head .lc-ship-pic { width: 36px; height: 27px; }
+.lc-yard-slip .lc-deal-head .lc-ship-portrait { width: 48px; height: 36px; }
 .lc-yard-slip .lc-ship-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-yard-card .lc-yard-slip p.lc-yard-slip-bar { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; padding-left: 43px; }
+.lc-yard-card .lc-yard-slip p.lc-yard-slip-bar { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; padding-left: 55px; }
 .lc-yard-slip-track { flex: 1 1 auto; height: 6px; border-radius: 3px; background: rgba(58, 47, 42, 0.13); overflow: hidden; }
 .lc-yard-slip-fill { display: block; height: 100%; border-radius: 3px; background: #c08a48; transition: width 0.25s linear; }
 .lc-yard-slip-bar .lc-ship-stage { flex: none; padding-left: 0; font-size: 12px; }
@@ -79,7 +79,7 @@
   text-align: center;
 }
 .lc-ship-portrait { display: block; width: 100%; height: 100%; object-fit: contain; }
-.lc-yard-tile-pic { width: 100px; height: 75px; line-height: 0; }
+.lc-yard-tile-pic { width: 88px; height: 66px; line-height: 0; }
 .lc-yard-tile-name { max-width: 100%; font-size: 13px; line-height: 1.15; text-wrap: balance; }
 .lc-yard-tile-role { margin-bottom: auto; padding: 1px 0 4px; font-size: 11px; line-height: 1.2; opacity: 0.75; text-wrap: balance; }
 .lc-yard-tile-buy.lc-text-btn { display: flex; flex-direction: column; align-items: center; align-self: stretch; gap: 0; width: 100%; min-height: 36px; margin: 0; padding: 2px 4px; }
