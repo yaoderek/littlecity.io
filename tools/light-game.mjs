@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+/* global requestAnimationFrame, performance */
+// (Lighthouses 11) Prepared scenes in the real game, pictured at the helm, with their frame times.
+//   tools/turn.sh gpu node tools/light-game.mjs great-lighthouse great-far:off=500 great-lit:at=night [--label a] [--wait 4]
+// Pictures: .context/lights11/game/<label>-<scene>[-<params>].png
+import fs from 'node:fs';
+import path from 'node:path';
+import { launchBrowser, openPage } from './lib/browser.mjs';
+import { parseArgs, ROOT, startServer } from './lib/vite.mjs';
+
+const { flags, positional, _ } = parseArgs(process.argv.slice(2));
+const OUT = path.join(ROOT, '.context/lights11/game');
+fs.mkdirSync(OUT, { recursive: true });
+const server = await startServer();
+const browser = await launchBrowser();
+try {
+  for (const name of positional ?? _) {
+    const [scene, params = ''] = name.split(':');
+    const { page, errors } = await openPage(browser, `${server.url}/?empire=new&ready=${scene}${params && `&${params}`}`, { width: 1440, height: 900 });
+    try {
+      await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 60000 });
+      await page.waitForTimeout(500);
+      await page.evaluate((up) => window.__lc.jobs.frame.testInput({ dy: -up }), Number(flags.up ?? 120));
+      await page.waitForTimeout(Number(flags.wait ?? 2.5) * 1000);
+      const gaps = await page.evaluate(() => new Promise((done) => {
+        const out = [];
+        let last = performance.now();
+        const step = (t) => (out.push(t - last), (last = t), out.length < 120 ? requestAnimationFrame(step) : done(out.slice(5)));
+        requestAnimationFrame(step);
+      }));
+      gaps.sort((a, b) => a - b);
+      const s = await page.evaluate(() => { const v = window.__lc.view.stats(); return { draws: v.drawCalls, tri: v.triangles }; });
+      console.log(name, 'median', gaps[gaps.length >> 1].toFixed(1), 'p95', gaps[Math.floor(gaps.length * 0.95)].toFixed(1), JSON.stringify(s));
+    } catch (e) {
+      console.log(name, String(e).split('\n')[0]);
+    }
+    await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${name.replace(/[:=&]/g, '-')}.png`) });
+    if (flags.round) {
+      // Q: its look round.
+      await page.evaluate(() => window.__lc.jobs.frame.testInput({ look: true }));
+      await page.waitForTimeout(3500);
+      await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${name.replace(/[:=&]/g, '-')}-round.png`) });
+    }
+    if (errors.length) console.log('  errors', errors.slice(0, 3));
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  server.close();
+}
