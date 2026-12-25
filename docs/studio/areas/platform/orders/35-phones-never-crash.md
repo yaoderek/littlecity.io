@@ -40,6 +40,8 @@ A saved town `--save record.json --url '?empire=1'` (the dock-fleet scene, kept)
 | Moving meshes stay off the card until shown | together 1702 | 1742 | lost |
 | Sky and table textures sent whole each frame | | | nothing to win: WebKit does not copy the whole array |
 | A collection forced all the way through the opening | 1250 page | 1125 page | not a fix; most of the peak is really held |
+| Safari is seen to look for what nobody holds every half second (`Looks`, src/core/rest.ts), in the page and in both workers. Now and then, once it had looked through everything, it let 1.8 GB be made before the next look, and what we held to make it look raised that further | with 16 GB told, 4 openings in about 16 ran away: page 1773 to 2230 and rising | no run away in the 6 runs so far; a usual opening as before | kept |
+| The buffers that make it look are 64 MB, not 256 | | | same looking in Safari on an empty page (32 too, 8 not) and in Chrome |
 
 First batch (the three kept rows), peak of page + graphics together: a saved town 1806 to 1654 (3 runs each); a new game with
 its film 2208 to 2038 and 25 s of sailing 2019 to 1890 (one run each: noise is 50 to 100). Opening time is the same.

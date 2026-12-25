@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Rest } from './rest';
+import { Looks, Rest } from './rest';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -68,5 +68,18 @@ describe('(Platform 33) a burst of work and the rest after it', () => {
     const r = new Rest(100);
     r.worked(0);
     expect(() => r.rest(200)).not.toThrow();
+  });
+});
+
+describe("(Platform 35) a phone's Safari, looked after frame by frame", () => {
+  it('asks only once it has not looked for so long, and stops as soon as it has', () => {
+    const b = browser(20), l = new Looks(500, b.ask);
+    for (let t = 0; t < 500; t += 16) l.frame(t);
+    expect(b.asks()).toBe(0);
+    for (let t = 512; t < 512 + 16 * 5; t += 16) l.frame(t);
+    expect(b.asks()).toBe(20);
+    // (It looked: nothing more is asked for as long again.)
+    for (let t = 592; t < 1080; t += 16) l.frame(t);
+    expect(b.asks()).toBe(20);
   });
 });
