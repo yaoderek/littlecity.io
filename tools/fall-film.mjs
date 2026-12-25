@@ -24,11 +24,17 @@ try {
   await page.waitForFunction(() => window.__lc?.sea && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 90000 });
   await new Promise((r) => setTimeout(r, 1500));
   console.log('open', ((Date.now() - t0) / 1000).toFixed(1), 's');
-  const r = await page.evaluate(async ({ at, eye, size, power, nuke, find, seconds, every, wait, twice }) => {
+  const r = await page.evaluate(async ({ at, iron, eye, size, power, nuke, find, seconds, every, wait, twice }) => {
     const lc = window.__lc, w = lc.world(), view = lc.view;
     const stands = await import('/src/world/stands.ts'), grid = await import('/src/core/grid.ts'), drops = await import('/src/life/mischief/drops.ts').catch(() => null);
     const f0 = view.streamFocus?.() ?? [0, 0];
     at ??= [f0[0], 0, f0[1]];
+    if (iron) {
+      // (`--iron x,y,z`: a point of the Iron City's own map, told by the gate towers' flags.)
+      const f = [...w.blocks].filter(([, b]) => b.kind === 'flag').map(([c]) => [grid.keyX(c), grid.keyZ(c)]).filter(([x, z]) => Math.hypot(x - 811, z - 429) < 40);
+      const x0 = Math.min(...f.map((q) => q[0])) - 13, z0 = Math.max(...f.map((q) => q[1])) - 65;
+      at = [iron[0] + x0, iron[1], iron[2] + z0];
+    }
     let p = at;
     if (find) {
       let best = Infinity, c0 = null;
@@ -60,8 +66,14 @@ try {
           next += every;
           pics.push(createImageBitmap(view.canvas));
         }
-        if (banged === 0 && t > 0.3) (banged = 1), go();
-        if (twice && banged === 1 && t > twice) (banged = 2), go();
+        if (banged === 0 && t > 0.3) {
+          banged = 1;
+          go();
+        }
+        if (twice && banged === 1 && t > twice) {
+          banged = 2;
+          go();
+        }
         if (t > seconds) return done();
         requestAnimationFrame(step);
       };
@@ -78,7 +90,7 @@ try {
     }
     const left = stands.hanging(lc.world(), lc.terrain());
     return { out, gaps, p, before, left: left.length, some: left.slice(0, 6).map((c) => `${lc.world().blocks.get(c).kind} ${grid.keyX(c)},${grid.keyY(c)},${grid.keyZ(c)}`), pieces: drops?.dropsOf?.(view.stage).live };
-  }, { at: three(flags.at, null), eye: three(flags.eye, [9, 5, 9]), size: Number(flags.size ?? 1), power: Number(flags.power ?? 1), nuke: !!flags.nuke, find: flags.find ?? null, seconds: Number(flags.seconds ?? 6), every: Number(flags.every ?? 0.125), wait: Number(flags.wait ?? 3), twice: Number(flags.twice ?? 0) });
+  }, { at: three(flags.at, null), iron: three(flags.iron, null), eye: three(flags.eye, [9, 5, 9]), size: Number(flags.size ?? 1), power: Number(flags.power ?? 1), nuke: !!flags.nuke, find: flags.find ?? null, seconds: Number(flags.seconds ?? 6), every: Number(flags.every ?? 0.125), wait: Number(flags.wait ?? 3), twice: Number(flags.twice ?? 0) });
   if (r.none) throw new Error('none found');
   r.out.forEach((b, i) => fs.writeFileSync(path.join(OUT, `f${String(i).padStart(2, '0')}.jpg`), Buffer.from(b, 'base64')));
   const g = r.gaps.map((q) => q[1]).sort((a, b) => a - b);

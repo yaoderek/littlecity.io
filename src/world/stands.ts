@@ -8,7 +8,7 @@
 
 import { above, below, CELL_H, columnIndex, inColumnBounds, key, keyY, MAP_DEFAULT, neighbor, NO_CELL, SEA_Y, SIZE_X, SIZE_Y, type CellKey, type Dir4 } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
-import { ruinStage } from './damage';
+import { packRuin, ruinStage } from './damage';
 import { insideTerrain, isSolid } from './world';
 
 /** A block that is down: destroyed, and nothing stands on it (one being mended is down till it is whole). */
@@ -155,4 +155,20 @@ export function liesOn(w: World, t: Terrain, x: number, z: number, from: number)
   // (Rubble fills a column of the sea to its foot.)
   if (pile > 0 && sea) return { y: Math.max(y, pile), sea: false };
   return { y: y + pile, sea };
+}
+
+/** A world opened from before this rule, with what hung in it down (the same world when nothing did). Nothing else is touched. */
+export function settled(w: World, t: Terrain): World {
+  const from: CellKey[] = [];
+  w.blocks.forEach((_b, c) => void (isDown(w, c) && from.push(c)));
+  const gone = new Set(from), fell: CellKey[] = [];
+  undermined(w, t, from, (c) => gone.has(c), (c) => {
+    if (gone.has(c)) return;
+    gone.add(c);
+    fell.push(c);
+  });
+  if (fell.length === 0) return w;
+  const blocks = new Map(w.blocks);
+  for (const c of fell) blocks.set(c, { ...blocks.get(c)!, ruin: packRuin({ stage: 3, cause: 'blast' }) });
+  return { ...w, blocks };
 }
