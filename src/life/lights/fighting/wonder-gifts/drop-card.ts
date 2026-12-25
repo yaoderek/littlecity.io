@@ -60,7 +60,7 @@ export class DropCard {
     el.append(name, what, acts);
     layer.appendChild(el);
     this.el = el;
-    now = this;
+    isOpen = () => this.el !== null;
     this.fit = fits;
     const f = frameNow();
     if (f) {
@@ -93,8 +93,8 @@ export class DropCard {
 }
 
 /** (Sea 45) The card is up (the treasure is held over its chest till it is answered). */
-export const dropOpen = (): boolean => now?.open ?? false;
-let now: DropCard | null = null;
+export const dropOpen = (): boolean => isOpen();
+let isOpen = (): boolean => false;
 let keys: ((e: KeyboardEvent) => boolean) | null = null;
 export const useDropKeys = (fn: ((e: KeyboardEvent) => boolean) | null): void => void (keys = fn);
 /** The helm's keys, asked first by src/life/lights/sea/start.ts: E while the card is open. */

@@ -40,7 +40,7 @@ export function frameOf(pts: readonly P[], x: P, w: number, h: number, pad: numb
 }
 
 /** The torn outline: a rough rectangle, its edge bitten and frayed. */
-function torn(g: CanvasRenderingContext2D, w: number, h: number, seed: number, cut = 7): void {
+export function torn(g: CanvasRenderingContext2D, w: number, h: number, seed: number, cut = 7): void {
   g.beginPath();
   const side = (ax: number, ay: number, bx: number, by: number, s: number): void => {
     const n = Math.round(Math.hypot(bx - ax, by - ay) / 9);
@@ -60,7 +60,7 @@ function torn(g: CanvasRenderingContext2D, w: number, h: number, seed: number, c
 }
 
 /** The land and its shore, washed and inked a pixel at a time into `out` (w × h pixels of `k` a column). */
-function chartInto(img: ImageData, f: { x: number; z: number; k: number }, scale: number, ground: MapPicture['ground']): void {
+export function chartInto(img: ImageData, f: { x: number; z: number; k: number }, scale: number, ground: MapPicture['ground']): void {
   const { width: w, height: h, data } = img;
   const k = f.k * scale;
   // How much land lies round each column (a soft count), so the shore is a drawn line and not steps.

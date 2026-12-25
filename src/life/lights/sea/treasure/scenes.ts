@@ -30,6 +30,9 @@ export function huntUpTo(kit: SceneKit, id: string, found: boolean): Upto | null
   tellSea(st);
   const t = contentOf(st.e, treasure);
   if (!t) return null;
+  // (Sea 46: no map drifts before she has met a town.)
+  const met = st.g.plan.towns[0];
+  if (met) st.e.meet(met.id);
   const { g } = st, size = g.plan.size, h = g.terrain.height;
   const inside = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size;
   const v = createVoyage({

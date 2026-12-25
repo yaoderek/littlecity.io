@@ -109,6 +109,10 @@ function eyeOf(show: SeaShow, at: Dig, long: number, wide: number): EyePose {
     for (let r = 2.5; r <= far + 1; r++) if (v.solid(look.x + nx * r, look.z + nz * r)) bad += r > far - 2 ? 2 : 1;
     if (!best || bad < best.bad) best = { x: nx, z: nz, bad };
   }
+  // (All of it a little to the left: the card stands at the right.)
+  const off = wide < 1 ? 0 : far * 0.17, rx = best!.z * off, rz = -best!.x * off;
+  look.x += rx;
+  look.z += rz;
   const eye: [number, number, number] = [look.x + best!.x * far, Math.max(SEA_Y, at.y) + high, look.z + best!.z * far];
   const ex = look.x - eye[0], ey = at.y + 2.5 - eye[1], ez = look.z - eye[2];
   return { eye, yaw: headingOf(ex, ez), pitch: (Math.atan2(ey, Math.hypot(ex, ez)) * 180) / Math.PI, fov: wide < 1 ? 62 : 46 };

@@ -50,7 +50,7 @@ import itemRules from './items.rules';
 import treasure, { TREASURE, type Treasure } from './treasure.rules';
 
 /** Columns off at which a map adrift is drawn; seconds the parchment stays open by itself; seconds a map takes to come aboard. */
-const NEAR = 110, LOOK = 7.5, ABOARD = 1.05;
+const NEAR = 110, LOOK = 3.6, ABOARD = 1.05;
 const DECK = SEA_Y + 1.1;
 /** (Sea 45) How much further she sees by night with the jar of fireflies up. */
 const SEES = 2;
@@ -288,6 +288,7 @@ export default defineSystem<State>({
     };
     st.card = new MapCard(
       {
+        hunting: () => !!st.api?.up && !!st.hunt.x,
         ask: () => (st.api ? pictureOf(st, st.api) : null),
         frame: () => (globalThis as { __lc?: { jobs?: { frame?: { escapeFirst: (() => boolean) | null } } } }).__lc?.jobs?.frame,
         sound: (open) => soundAt(st.stage, 'sail', null, { gain: 0.5, rate: open ? 1.7 : 2.1 }),
@@ -369,8 +370,9 @@ export default defineSystem<State>({
       if (ask) st.card.show({ ...ask, life: LOOK });
     }
     if (helm && !busy && !st.later && !st.card.open && !sea.fighting) sayLead(st, api);
-    st.card.tagShown(helm && !sea.fighting && !!(api.up || (api.quarters > 0 && !api.dug.includes(GREAT.id))));
+    st.card.tagShown(helm && !busy && !!(api.up || (api.quarters > 0 && !api.dug.includes(GREAT.id))));
     st.card.step(dt, helm);
+    if (up) st.card.corner.step(st.her, v.boat.heading, st.hunt.route, x, up.by[api.leg] ?? null, api.ground);
     st.fx.step(dt);
   },
   dispose(st) {

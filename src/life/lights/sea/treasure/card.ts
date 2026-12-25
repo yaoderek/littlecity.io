@@ -1,18 +1,19 @@
-// The map in her hands (Sea 42): the parchment that unrolls over the sea, and the small rolled map beside the helm's chart
-// that brings it out again. Owner: Sea.
+// The map in her hands (Sea 42, 45). Owner: Sea.
 //
-//   found      it unrolls by itself, stays long enough to be looked at, and rolls itself up into its place by the chart
-//   N          (Home 31: M is the world map's; or a tap on the rolled map) brings it out and puts it away; Escape puts it away too
+//   found      it unrolls large by itself, stays a moment to be looked at, then slides down to its corner
+//   the hunt   a small torn piece over the helm's chart that turns with her (./corner.ts). N folds it away, to a small rolled map
+//              beside the chart, and out again; a click on it brings the whole map out large
+//   large      N, a click, Escape or its time up sends it back to the corner
 //
-// It never stops her: she sails on under it, W and the rest go to the helm as ever. Drawn once each time it opens.
+// It never stops her: she sails on under it, W and the rest go to the helm as ever. The large one is drawn once each time it opens.
 
 import { seaLayer } from '@/life/page';
 import { rand } from '@/core/rand';
 import { drawParchment, PAPER, type MapPicture } from './parchment';
+import { CornerMap } from './corner';
+import { TAG_ART } from './tag-art';
 import lines from './treasure.lines';
 import './treasure.css';
-
-const TAG_ART = '<svg viewBox="0 0 24 24"><path d="M5 5.500l14-1.500v14L5 19.500z" fill="#f0dfae"/><path d="M7.500 9.500q3-2 4.500 1t4 1" stroke="#6e3a24" stroke-dasharray="2 1.700"/><path d="M14.800 12.800l3 3M17.800 12.800l-3 3" stroke="#c8362f" stroke-width="1.900"/><path d="M5 5.500q-2 .4-1.600 2 .5 1.200 1.600.6M19 18q2-.4 1.600-2-.5-1.200-1.600-.6"/></svg>'.replace(/(\.\d)00/g, '$1');
 
 export interface CardAsk {
   title: string;
@@ -24,6 +25,8 @@ export interface CardAsk {
 }
 
 export interface CardHost {
+  /** A map is in hand: there is a hunt to show in the corner. */
+  hunting(): boolean;
   /** N, or the rolled map tapped: what is shown now, or null: nothing to show. */
   ask(): CardAsk | null;
   /** The job's frame: Escape's first asking. */
@@ -31,7 +34,7 @@ export interface CardHost {
   sound(open: boolean): void;
 }
 
-const CLOSE = 0.28;
+const CLOSE = 0.42;
 
 export class MapCard {
   private el: HTMLElement | null = null;
@@ -41,14 +44,21 @@ export class MapCard {
   private now: CardAsk | null = null;
   private hadEscape: (() => boolean) | null = null;
   private escape: (() => boolean) | null = null;
-  constructor(private host: CardHost, private touch: boolean) {}
+  readonly corner: CornerMap;
+  /** The corner's piece is folded away. */
+  private folded = false;
+  constructor(private host: CardHost, private touch: boolean) {
+    this.corner = new CornerMap(touch, () => lines.line('treasure.case'), () => this.large());
+  }
 
   get open(): boolean {
     return this.now !== null;
   }
 
-  /** The rolled map beside the chart: there while she has a map or anything from one, at the helm. */
-  tagShown(on: boolean): void {
+  /** The corner's piece while a map is in hand; the rolled map beside the chart while that is folded away, or she has only pieces of the great one. */
+  tagShown(at: boolean): void {
+    const piece = at && !this.folded && !this.now && this.shut <= 0 && this.host.hunting(), on = at && !piece && !this.now && this.shut <= 0;
+    this.corner.show(piece, seaLayer());
     if (!on) {
       if (this.tag && !this.tag.hidden) this.tag.hidden = true;
       return;
@@ -74,6 +84,13 @@ export class MapCard {
       this.close();
       return true;
     }
+    if (!this.host.hunting()) return this.large();
+    this.folded = !this.folded;
+    this.host.sound(!this.folded);
+    return true;
+  }
+
+  private large(): boolean {
     const ask = this.host.ask();
     if (!ask) return false;
     this.show(ask);
@@ -118,6 +135,7 @@ export class MapCard {
       }
     }
     this.now = ask;
+    this.folded = false;
     this.left = ask.life ?? Infinity;
     this.shut = 0;
     this.host.sound(true);
@@ -128,7 +146,14 @@ export class MapCard {
     this.now = null;
     const f = this.host.frame();
     if (f && f.escapeFirst === this.escape) f.escapeFirst = this.hadEscape;
-    this.el?.classList.replace('lc-open', 'lc-shut');
+    // It goes where its piece will lie.
+    const el = this.el, a = el?.getBoundingClientRect(), b = this.corner.box;
+    if (el && a && b && this.host.hunting()) {
+      el.style.setProperty('--dx', `${(b.x + b.width / 2 - a.x - a.width / 2).toFixed(0)}px`);
+      el.style.setProperty('--dy', `${(b.y + b.height / 2 - a.y - a.height / 2).toFixed(0)}px`);
+      el.style.setProperty('--ds', (b.width / Math.max(1, a.width)).toFixed(3));
+    }
+    el?.classList.replace('lc-open', 'lc-shut');
     this.shut = CLOSE;
     this.host.sound(false);
   }
@@ -151,6 +176,7 @@ export class MapCard {
     this.close();
     this.el?.remove();
     this.tag?.remove();
+    this.corner.dispose();
   }
 }
 
