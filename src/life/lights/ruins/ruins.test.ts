@@ -50,10 +50,11 @@ describe('ruins worth mending', () => {
 
   test('it takes Blocks, pays once, and is hers when the save is opened again', () => {
     const { plan } = layRuins({ ...g, state: {} }), f = plan.finds.find((q) => q.id === 'hut')!;
-    const { empire, ruins } = opened(plan.finds, null);
+    const { empire } = opened(plan.finds, null);
     empire.setFire(plan.landing.fire.x, plan.landing.fire.z);
-    expect(ruins.lack(f.id, true)).toBe('blocks');
-    expect(ruins.mend(f.id, true)).toBeNull();
+    const poor = opened(plan.finds, { ...(empire.snapshot() as object), blocksIn: 0 });
+    expect(poor.ruins.lack(f.id, true)).toBe('blocks');
+    expect(poor.ruins.mend(f.id, true)).toBeNull();
     const rich = opened(plan.finds, { ...(empire.snapshot() as object), blocksIn: 50 });
     const gold = rich.empire.gold, blocks = rich.empire.blocks, got = rich.ruins.mend(f.id, true)!;
     expect(got.gold).toBeGreaterThan(0);

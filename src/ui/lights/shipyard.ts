@@ -158,6 +158,11 @@ export function shipPicture(kind: ShipKind): string {
   return `<svg class="lc-ship-pic" viewBox="0 0 32 24" aria-hidden="true" focusable="false">${ART[kind]}</svg>`;
 }
 
+/** (Home 37) Her portrait, drawn from her real hull (tools/ships/pictures.mjs), or its `lines` alone: the shop's tiles and the unlock. */
+function shipPortrait(kind: ShipKind, lines = false): HTMLElement {
+  return el('img', { class: 'lc-ship-portrait', attrs: { src: `${import.meta.env.BASE_URL}ships/${kind}${lines ? '-lines' : ''}.webp`, alt: '', width: '640', height: '480', decoding: 'sync', draggable: 'false' } });
+}
+
 /** A ship's name as the cards write it. */
 export function shipName(kind: ShipKind): string {
   if (isBoat(kind) || kind === 'ironclad') return shipsLines.line(`ships.name-${kind}`);
@@ -415,7 +420,7 @@ export function createShipyardUi(o: {
   /** (Home 37) One ship's tile: her hull, her name, what she is for, her button; locked, a dark shape and what each costs once she is not. */
   const tileOf = (y: Yard, c: YardCard, x: YardTile): HTMLElement =>
     el('div', { class: `lc-yard-tile${x.unlock ? ' lc-yard-tile-locked' : ''}`, attrs: { 'data-offer': x.kind, 'data-can': String(!x.unlock) } }, [
-      el('span', { class: 'lc-yard-tile-pic', html: shipPicture(x.kind) }),
+      el('span', { class: 'lc-yard-tile-pic' }, [shipPortrait(x.kind)]),
       el('span', { class: 'lc-ship-name lc-yard-tile-name', text: shipName(x.kind) }),
       el('span', { class: 'lc-yard-tile-role', text: shipFor(x.kind) }),
       ...(x.unlock ? [el('span', { class: 'lc-dock-cost lc-yard-tile-each', attrs: { 'data-ui': `each-${x.kind}`, title: shipsLines.line('ships.each') } }, [el('span', { class: 'lc-yard-tile-one', html: shipPicture('skiff') }), ...costOf(x)])] : []),
@@ -471,13 +476,11 @@ export function createShipyardUi(o: {
     const c = y && yardCardOf(y, o.empire().gold, o.empire().ships(), null, o.empire().blocks), tile = c?.tiles.find((q) => q.kind === kind);
     if (!y || !c || !tile) return;
     moment?.remove();
-    const lines = el('span', { class: 'lc-unroll-lines', html: shipPicture(kind) });
-    for (const p of lines.querySelectorAll('path,circle,ellipse,rect')) p.setAttribute('pathLength', '1');
     const buy = buttonOf(y, c, tile);
     buy.dataset.ui = 'unrolled-build';
     moment = el('div', { class: 'lc-yard-unroll', attrs: { 'data-ui': 'ship-unlocked', 'data-kind': kind } }, [
       el('div', { class: 'lc-unroll-sheet' }, [
-        el('span', { class: 'lc-unroll-pic' }, [lines, el('span', { class: 'lc-unroll-hull', html: shipPicture(kind) })]),
+        el('span', { class: 'lc-unroll-pic' }, [el('span', { class: 'lc-unroll-lines' }, [shipPortrait(kind, true)]), el('span', { class: 'lc-unroll-hull' }, [shipPortrait(kind)])]),
         el('strong', { class: 'lc-unroll-title', text: shipsLines.line('ships.unlocked', { ship: shipName(kind) }) }),
         el('span', { class: 'lc-unroll-for', text: shipFor(kind) }),
         buy,
