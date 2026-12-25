@@ -1,6 +1,6 @@
 // A town asked to join (Neighbours 05). Owner: Neighbours.
 //
-// At a friendly town's berth, not joined, her berth wears "Ask <name> to join: 800 gold" (the neighbours' rules' `joinPrice`: 800 the first, 1,200
+// At a friendly town's berth, not joined, her berth wears "Ask <name> to join you: 800 gold" (the neighbours' rules' `joinPrice`: 800 the first, 1,200
 // after). E pays and calls `askToJoin`; short of gold the word stays and E says "Not enough gold yet", with no coin.
 //
 // The moment (./join.show.ts draws it, ./towns.system.ts runs the banners): her banner hauled down and the player's
@@ -38,11 +38,11 @@ export function askable(w: Pick<ActWorld, 'empire'>, id: string): boolean {
 export function joinTargets(w: ActWorld): ActTarget[] {
   const n = neighboursOf(w.empire);
   return (townsAtSea()?.towns ?? [])
-    .filter((tw) => n.hailed(tw.id) && askable(w, tw.id) && seenAt(w, tw))
+    .filter((tw) => n.hailed(tw.id) && !n.grudge(tw.id) && askable(w, tw.id) && seenAt(w, tw))
     .map((tw) => ({ id: tw.id, ...ringOf(tw), reach: TOWN_REACH }));
 }
 
-/** "Ask Haverstock to join: 800 gold". */
+/** "Ask Haverstock to join you: 800 gold". */
 export function joinWord(w: Pick<ActWorld, 'empire'>, id: string): string {
   const tw = townsAtSea()?.towns.find((q) => q.id === id);
   const price = neighboursOf(w.empire).joinPrice(id);

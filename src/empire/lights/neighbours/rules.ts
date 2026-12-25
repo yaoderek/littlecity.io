@@ -19,8 +19,9 @@ import { dealCounted, deedsOf, isHostile, isSore, saySorry, shotLanded, sorryPri
 import { nationsOf, unseenIn, warnsAt } from './nations';
 import { cargoOf, kindFor, type KindDef } from './slots';
 import { drawDeals, GOOD_OF, stanceOf } from './towns';
+import { voiceKey } from './voices';
 
-/** One line of a town's hail, by key (her kind's `*.lines.ts`): the shell fills `{town}`, `{good}` (the good's name) and `{gold}`. */
+/** One line of a town's hail, by key (its voice's: ./voices.ts, src/life/lights/towns/voices/voices.lines.ts): the shell fills `{town}`, `{good}` (the good's name) and `{gold}`. */
 export interface HailWord {
   key: string;
   town: string;
@@ -37,7 +38,7 @@ export interface Neighbours {
   hail(id: string): boolean;
   /** Whether she has been hailed. */
   hailed(id: string): boolean;
-  /** What she says when hailed, in order: a greeting by stance, her make, her terms (not wary, not joined), a warning of each nation installed (placed, not yet noticed; friendly or neutral towns only). */
+  /** What it says when first talked to, in order: a greeting by stance; what its trader pays for (the town whose trader calls on her); its terms (not wary, not joined); a warning of each nation installed (placed, not yet noticed; friendly or neutral towns only). */
   hailWords(id: string): readonly HailWord[];
   /** Her kind (a kind folder's), or null (none installed). */
   kindOf(id: string): KindDef | null;
@@ -257,10 +258,12 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
       const st = ctx.townOf(id);
       const stance = stanceOf(st.standing);
       const out: HailWord[] = [];
-      if (kind) out.push({ key: kind.lines.greet[stance], town: town.name }, { key: kind.lines.makes, town: town.name, good: town.makes });
-      if (kind && stance !== 'wary' && !st.joined && my.joinPrice(id) !== null) out.push({ key: kind.lines.terms, town: town.name, gold: my.joinPrice(id)! });
+      if (!kind) return out;
+      out.push({ key: voiceKey(town.name, stance), town: town.name });
+      if (town === ctx.townList[0] && !st.joined && !isHostile(ctx, id)) out.push({ key: voiceKey(town.name, 'wants'), town: town.name, good: town.wants });
+      if (stance !== 'wary' && !st.joined && my.joinPrice(id) !== null) out.push({ key: voiceKey(town.name, 'terms'), town: town.name, gold: my.joinPrice(id)! });
       // (Neighbours 06) Each nation installed, placed and not yet noticed: a friendly or neutral town warns of her.
-      if (kind && warnsAt(st.standing)) for (const n of nationsOf(ctx)) if (unseenIn(s, n.id)) out.push({ key: kind.lines[n.warns], town: town.name });
+      if (warnsAt(st.standing)) for (const n of nationsOf(ctx)) if (unseenIn(s, n.id)) out.push({ key: voiceKey(town.name, n.warns), town: town.name });
       return out;
     },
     kindOf(id) {

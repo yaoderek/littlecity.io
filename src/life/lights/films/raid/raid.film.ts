@@ -105,6 +105,7 @@ export default defineFilm({
   name: () => lines.line('town-attack.seen-shelling'),
   titled: (k) => {
     const a = now(k);
+    if (a?.by) return lines.line('town-attack.seen-revenge', { town: a.by.name });
     return a && a.kind !== 'chase' ? lines.line(`town-attack.seen-${a.kind}`) : null;
   },
   seconds: HOLD,

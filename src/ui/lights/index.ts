@@ -84,6 +84,8 @@ import { createRouteAlert, type RouteAlert } from './works/route-alert';
 import { createTellsUi, type TellsUi } from './works/tells-ui';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
+import { neighboursOf } from '@/empire/lights/neighbours/rules';
+import moodLines from '@/life/lights/towns/mood/mood.lines';
 import { createUnlockNotes, type UnlockNotes } from '../unlock';
 import { celebrate } from '@/life/feedback/celebrate';
 import { FEEDBACK } from '@/style/animation';
@@ -905,7 +907,12 @@ export function createLightsUi(o: {
       const states = empire().towns();
       // (World 16) Every town goes to the map with whether it is met: the map marks one only once met or its island
       // explored (src/render/mapmarks.ts `marksOfMask`). Smoke told of over the mist is no finding of it.
-      const list = (o.host.towns?.list ?? []).map((tw) => ({ id: tw.id, x: tw.x, z: tw.z, name: tw.name, met: !!states.find((s) => s.id === tw.id)?.met }));
+      // (Neighbours 10) One she has fired on says so by its name.
+      const cross = (tw: { id: string; name: string }): string => {
+        const g = neighboursOf(empire()).grudge(tw.id);
+        return g ? moodLines.line(`mood.${g}`, { town: tw.name }) : tw.name;
+      };
+      const list = (o.host.towns?.list ?? []).map((tw) => ({ id: tw.id, x: tw.x, z: tw.z, name: cross(tw), met: !!states.find((s) => s.id === tw.id)?.met }));
       return { towns: list, raid: attack?.thief() ?? raid?.from() ?? null };
     },
     hover(x, y, pick) {

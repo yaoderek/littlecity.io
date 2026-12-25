@@ -237,6 +237,7 @@ function open(st: State): void {
       const l = a?.loot;
       if (l && at) return l.end ? [] : [{ id: 'town-attack', text: lines.line('town-attack.do-loot', { gold: num(l.gold) }), picture: 'cannon', at: Number.isFinite(l.x) ? { x: l.x, z: l.z } : at, hint: lines.line('town-attack.hint-loot'), lead: true }];
       if (!a || !at || a.kind === 'chase' || !a.ships.some((s) => s.mode !== 'sunk' && s.mode !== 'leaves')) return [];
+      if (a.by) return [{ id: 'town-attack', text: lines.line('town-attack.do-revenge', { town: a.by.name }), picture: 'cannon', at, hint: lines.line('town-attack.hint-revenge'), lead: true }];
       return [{ id: 'town-attack', text: lines.line(`town-attack.do-${a.kind}`), picture: 'cannon', at, hint: lines.line(`town-attack.hint-${a.kind}`), lead: true }];
     }),
     addFoeBar(st.stage, () => {
@@ -246,7 +247,7 @@ function open(st: State): void {
       if (!a || !her || !town || (Math.hypot(town.x - her.x, town.z - her.z) > HOME && !(a.loot && Math.hypot(a.loot.x - her.x, a.loot.z - her.z) < BAR))) return null;
       const up = a.ships.filter((s) => s.mode !== 'leaves' && Math.hypot(s.x - her.x, s.z - her.z) < BAR);
       return up.some((s) => s.mode !== 'sunk')
-        ? { id: 'town-attack', ships: up.map((s) => ({ id: s.id, name: lines.line(`town-attack.${s.kind}`), x: s.x, z: s.z, left: Math.max(0, s.hits - s.taken), of: s.hits, sunk: s.mode === 'sunk' })) }
+        ? { id: 'town-attack', ships: up.map((s) => ({ id: s.id, name: a.by ? lines.line('town-attack.by-ship', { town: a.by.name }) : lines.line(`town-attack.${s.kind}`), x: s.x, z: s.z, left: Math.max(0, s.hits - s.taken), of: s.hits, sunk: s.mode === 'sunk' })) }
         : null;
     }),
   );

@@ -178,7 +178,8 @@ export function startTowns(host: TownsHost): Towns {
     towns,
     banner: (id) => {
       const s = stateOf(id);
-      return s?.joined ? 'ally' : s?.met ? BAND[s.stance] : null;
+      // (Neighbours 10) Fired on again and again: red.
+      return s?.joined ? 'ally' : neighboursOf(empire).grudge(id) === 'hostile' ? 'hostile' : s?.met || neighboursOf(empire).grudge(id) ? BAND[s!.stance] : null;
     },
     colour: () => flagColour(host.world()),
     own: (id) => TOWN_COLOURS[Math.abs(towns.find((t) => t.id === id)?.seed ?? 0) % TOWN_COLOURS.length]!,
@@ -301,7 +302,9 @@ export function startTowns(host: TownsHost): Towns {
         readIn = 0.25;
         states = empire.towns();
         // (Neighbours 04) A change of a met town's stance, told once.
-        for (const line of watch.step(states, (id) => towns.find((tw) => tw.id === id)?.name ?? '')) host.tell(line);
+        // (Neighbours 10) Not one it is saying itself just now, in its own words (./mood).
+        const says = neighboursOf(empire).deeds();
+        for (const line of watch.step(states, (id) => towns.find((tw) => tw.id === id)?.name ?? '', (id) => says.some((d) => d.town === id))) host.tell(line);
         // The towns in sight, not joined, nearest to Home first (the logbook's stop is the first with something to
         // do: ./town-step.ts; Neighbours 09: a town with nothing to do no longer hides the next one's).
         const home = plan.landing.fire;
