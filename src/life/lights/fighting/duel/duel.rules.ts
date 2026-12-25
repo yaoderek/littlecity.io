@@ -402,6 +402,10 @@ export const mendShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => mendB
 const spares = new WeakMap<Ctx, (c: FoeCraft) => boolean>();
 export const spareShips = (ctx: Ctx, ask: (c: FoeCraft) => boolean): void => void spares.set(ctx, ask);
 
+/** (Sea 44) While it says so (a race with guns), nothing sinks a ship of hers: her last hit is left her, and no figurehead's blessing is spent. */
+const holds = new WeakMap<Ctx, (c: FoeCraft) => boolean>();
+export const holdAfloat = (ctx: Ctx, ask: (c: FoeCraft) => boolean): void => void holds.set(ctx, ask);
+
 /** (Fighting 15) Hits each of her craft has taken and takes, for another rules (a foe choosing her weakest ship). */
 const hullsBy = new WeakMap<Ctx, (c: FoeCraft) => { hits: number; of: number }>();
 export const hullLeft = (ctx: Ctx, craft: FoeCraft): { hits: number; of: number } | null => hullsBy.get(ctx)?.(craft) ?? null;
@@ -546,7 +550,8 @@ export default defineRules<DuelBag, Duel>({
       if (gone(c) || spared(ctx)) return;
       bag.hits[key] = Math.min(of, (bag.hits[key] ?? 0) + n);
       if (bag.hits[key]! >= of) {
-        if (!boarded && of > 1 && spares.get(ctx)?.(c)) bag.hits[key] = Math.floor(of / 2);
+        if (holds.get(ctx)?.(c)) bag.hits[key] = of - 1;
+        else if (!boarded && of > 1 && spares.get(ctx)?.(c)) bag.hits[key] = Math.floor(of / 2);
         else sink(c, boarded);
       }
       ctx.emit('changed', null);

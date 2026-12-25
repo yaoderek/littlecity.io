@@ -5,6 +5,7 @@
 //   arch       a bridge of the Stacks' own rock from cliff to cliff, its crown under the helm's eye
 //   boulder    what falls; `shadow` what is told of it on the water
 //   the dock   a jetty on piles with its hut, the race board, a start mast; bunting between any two points
+//   way        an arrowhead on the water, along the way to the next two gates
 //   streak     the lee of a boat ahead; `scrap` a bit of paper over the winner
 
 import { translation, type Vec3 } from '@/core/mat4';
@@ -96,6 +97,19 @@ export const shadowMesh = (): MeshData =>
     const b = new MeshBuilder({ ink: 'race-shadow' });
     b.with({ color: '#3f6f9b', pattern: PATTERN.none, ink: 'shade' }, () => b.lathe([[0.86, 0], [0, 0.004]], { segments: 22 }));
     b.with({ color: '#e8674f', pattern: PATTERN.none, ink: 'ring' }, () => b.lathe([[1.06, 0.004], [0.92, 0.012]], { segments: 26 }));
+    return b.build();
+  });
+/** An arrowhead of gold lying on the water, pointing along +z, about 1 wide: the way to the next gates. */
+export const wayMesh = (): MeshData =>
+  cached('race-way', () => {
+    const b = new MeshBuilder({ ink: 'race-way' });
+    b.with({ color: '#ffd65c', pattern: PATTERN.none, ink: 'way' }, () => {
+      for (const s of [-1, 1] as const) {
+        const q: Vec3[] = [[0, 0, 0.55], [0, 0, 0.13], [s * 0.62, 0, -0.42], [s * 0.62, 0, 0]];
+        if (s < 0) b.quad(q[0]!, q[3]!, q[2]!, q[1]!);
+        else b.quad(q[0]!, q[1]!, q[2]!, q[3]!);
+      }
+    });
     return b.build();
   });
 export const streakMesh = (): MeshData =>

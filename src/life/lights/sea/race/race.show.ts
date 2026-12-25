@@ -18,20 +18,23 @@ import { rough } from '@/life/lights/view';
 import { Walker } from '@/life/lights/walker';
 import { empireOf } from '@/life/lights/empire';
 import { contentOf } from '@/empire/lights/shared/content';
-import { fly, place } from '@/life/motion/pose';
+import { fly, mulInto, place } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import { canvasOfDye } from '@/parts/actors/ships/empire/canvas';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
-import { dustPuffMesh, powderSmokeMesh } from '@/parts/lights/battle';
+import { dustPuffMesh, powderSmokeMesh, swivelGunMesh } from '@/parts/lights/battle';
 import { COURSES, wayAt, type Course } from './courses';
 import { DOCK } from './dock';
 import { raceOf, type Drawn, type RaceShown } from './race';
-import { archMesh, boulderMesh, buoyMesh, scrapMesh, shadowMesh, streakMesh, trophyMesh } from './race.meshes';
+import { MawDrawn } from './maw.draw';
+import { archMesh, boulderMesh, buoyMesh, scrapMesh, shadowMesh, streakMesh, trophyMesh, wayMesh } from './race.meshes';
 import rules from './race.rules';
-import { RACE, type Rock } from './run';
+import { RACE, type Rock, type Sailed } from './run';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const NEAR = 130;
+/** Arrowheads on the water, at most. */
+const WAY = 16;
 
 interface Buoy {
   gate: number;
@@ -53,6 +56,10 @@ interface Boat {
   wake: number;
   swell: Swell;
   scale: number;
+  /** An armed captain's gun, and the way it points. */
+  gun: InstanceHandle | null;
+  aim: number;
+  gurgle: number;
 }
 interface Lump {
   rock: Rock;
@@ -70,9 +77,16 @@ interface State {
   arches: InstanceHandle[];
   lumps: Lump[];
   trophies: InstanceHandle[];
+  /** Arrowheads on the water, to the next two gates. */
+  way: InstanceHandle[];
+  maw: MawDrawn | null;
   streak: number;
   home: number;
   m: Mat4;
+  m2: Mat4;
+  m3: Mat4;
+  /** Rivals whose sinking was shown. */
+  lost: WeakSet<Sailed>;
 }
 
 function clearCourse(st: State): void {
@@ -86,6 +100,10 @@ function clearCourse(st: State): void {
     l.shade.release();
   }
   st.lumps.length = 0;
+  for (const h of st.way) h.release();
+  st.way.length = 0;
+  st.maw?.release();
+  st.maw = null;
   st.course = null;
 }
 function clearAll(st: State): void {
@@ -93,6 +111,7 @@ function clearAll(st: State): void {
   for (const b of st.boats.values()) {
     b.body.release();
     b.man.release();
+    b.gun?.release();
   }
   st.boats.clear();
   for (const a of st.arches) a.release();
@@ -117,7 +136,7 @@ function layCourse(st: State, c: Course): void {
 }
 
 function drawBuoys(st: State, r: RaceShown, dt: number, t: number, signals: Signals): void {
-  const next = r.run?.over ? -1 : (r.run?.next?.gate ?? -1), box: HullBox = { x: 0, z: 0, heading: 0, long: 1.3, beam: 1.3 };
+  const run = r.run?.over ? null : r.run, next = run?.next?.gate ?? -1, then = run ? (run.marks[run.done + 1]?.gate ?? -1) : -1, box: HullBox = { x: 0, z: 0, heading: 0, long: 1.3, beam: 1.3 };
   const hulls: HullBox[] = r.boats.map((d) => ({ x: d.boat.x, z: d.boat.z, heading: d.boat.heading, long: hullOf(d.kind)[0], beam: hullOf(d.kind)[1] }));
   if (r.her) hulls.push(r.her);
   st.buoys.forEach((b, i) => {
@@ -136,7 +155,7 @@ function drawBuoys(st: State, r: RaceShown, dt: number, t: number, signals: Sign
         b.oz += fx * side * 0.3;
       }
     }
-    const w = signals.wind(b.x, b.z), lean = Math.min(0.5, Math.hypot(b.ox, b.oz) * 0.25), gilt = b.gate === next && b.look !== 'start', big = b.gate === next ? 1.5 + Math.sin(t * 4) * 0.05 : 1.15;
+    const w = signals.wind(b.x, b.z), lean = Math.min(0.5, Math.hypot(b.ox, b.oz) * 0.25), gilt = b.gate === next && b.look !== 'start', big = b.gate === next ? 1.5 + Math.sin(t * 4) * 0.05 : b.gate === then ? 1.35 : 1.15;
     fly(b.x + b.ox, SEA_Y + Math.sin(t * 1.5 + i * 1.7) * 0.06, b.z + b.oz, Math.atan2(-w.dirZ, w.dirX) + Math.sin(t * 0.9 + i) * 0.12, Math.sin(t * 1.2 + i * 2) * 0.06, Math.sin(t * 1.05 + i) * 0.08 + lean, big, st.m);
     if (gilt) b.gilt ??= st.stage.spawnMesh(buoyMesh(b.look, true), HIDDEN);
     b.h.setMatrix(gilt ? HIDDEN : st.m);
@@ -148,6 +167,7 @@ function drawBoats(st: State, r: RaceShown, dt: number, t: number, signals: Sign
   for (const [who, b] of st.boats) if (!r.boats.some((d) => d.who === who && d.kind === b.d.kind)) {
     b.body.release();
     b.man.release();
+    b.gun?.release();
     st.boats.delete(who);
   }
   r.boats.forEach((d, i) => {
@@ -156,9 +176,10 @@ function drawBoats(st: State, r: RaceShown, dt: number, t: number, signals: Sign
       const g = drawingOf(d.kind as Parameters<typeof drawingOf>[0]), body = new ShipBody(st.stage, g.hull as ConstructorParameters<typeof ShipBody>[1], 0, HIDDEN, 1, { style: EMPIRE_STYLE.hers });
       body.recloth(canvasOfDye(d.dye));
       const [fx, fz] = directionOf(d.boat.heading);
-      st.boats.set(d.who, (b = { d, body, man: new Walker(st.stage, 0x5ace + i * 41, i + 7), yaw: Math.atan2(fx, fz), wake: 0, swell: { heave: 0, roll: 0, pitch: 0 }, scale: g.scale }));
+      st.boats.set(d.who, (b = { d, body, man: new Walker(st.stage, 0x5ace + i * 41, i + 7), yaw: Math.atan2(fx, fz), wake: 0, swell: { heave: 0, roll: 0, pitch: 0 }, scale: g.scale, gun: null, aim: 0, gurgle: 0 }));
     }
     b.d = d;
+    const s = r.run?.rivals.find((q) => q.boat === d.boat) ?? null, sunk = s && s.sunk !== null ? r.run!.t - s.sunk : -1;
     const { body } = b, boat = d.boat, [fx, fz] = directionOf(boat.heading), way = Math.min(1, Math.abs(boat.speed) / 3.5);
     // (Set down somewhere else at once, at a start: her head goes with her.)
     let turn = Math.atan2(fx, fz) - b.yaw;
@@ -170,14 +191,32 @@ function drawBoats(st: State, r: RaceShown, dt: number, t: number, signals: Sign
     swellAt(t, 0.61 + i * 0.27, 1.5, w.strength * (1 + way), b.swell);
     const mid = ((body.rig.bow + body.rig.stern) / 2) * b.scale;
     fly(boat.x - sin * mid, SEA_Y + b.swell.heave * 0.5, boat.z - cos * mid, b.yaw, b.swell.pitch * 0.5 - way * 0.03, b.swell.roll * 0.5 + Math.sign(lee || 1) * way * 0.18, b.scale, st.m);
+    if (sunk >= 0) {
+      // Beaten: she heels over, settles by the stern and is gone, her captain left waving in the water.
+      const u = Math.min(1, sunk / RACE.sinks), e = u * u;
+      fly(boat.x - sin * mid, SEA_Y + b.swell.heave * 0.5 - e * 5.2, boat.z - cos * mid, b.yaw, -0.75 * Math.min(1, u * 1.5), 0.55 * Math.min(1, u * 2), b.scale, st.m);
+      if (u < 1 && (b.gurgle -= dt) <= 0) {
+        b.gurgle = rough() ? 0.5 : 0.25;
+        splashAt(st.fx, st.stage, boat.x + Math.sin(t * 7) * 1.2, boat.z + Math.cos(t * 5) * 1.2, 0.7);
+        wakeRing(st.stage, boat.x, boat.z, 0.8, 3, 1.6);
+      }
+    }
     body.pose(st.m, Math.atan2(w.dirX, w.dirZ), 1);
     billowSails(body, st.m, b.scale, w.dirX * sin + w.dirZ * cos, w.strength, way, dt, t, 61 + i);
     // Her captain, aft at the tiller; home first, both arms up.
     const [cx, y, back] = [...body.rig.crew].sort((p, q) => p[2] - q[2])[0] ?? [0, 0.62, body.rig.stern + 0.75], m = st.m;
-    b.man.still = r.run?.over && r.run.rivals.some((q) => q.boat === boat && q.time !== null) ? 'cheer' : way > 0.1 ? 'ready' : i % 2 ? 'look' : 'wave';
+    if (r.run && s?.rival.gun) {
+      // Her gun, on the bow, turned at whom she can see.
+      const to = r.her && r.run.aims(s, r.her, () => false) ? Math.atan2(r.her.x - boat.x, r.her.z - boat.z) - b.yaw : 0, off = Math.atan2(Math.sin(to - b.aim), Math.cos(to - b.aim));
+      b.aim += off * Math.min(1, dt * 3);
+      b.gun ??= st.stage.spawnMesh(swivelGunMesh(), HIDDEN);
+      b.gun.setMatrix(mulInto(st.m2, st.m, place(0, y, body.rig.bow - 1, b.aim, 1.15, 1.15, 1.15, st.m3)));
+    } else b.gun?.setMatrix(HIDDEN);
+    b.man.still = sunk >= 0 ? 'wave' : r.run?.over && r.run.rivals.some((q) => q.boat === boat && q.time !== null) ? 'cheer' : way > 0.1 ? 'ready' : i % 2 ? 'look' : 'wave';
     b.man.at({ x: m[0]! * cx + m[4]! * y + m[8]! * back + m[12]!, y: m[1]! * cx + m[5]! * y + m[9]! * back + m[13]!, z: m[2]! * cx + m[6]! * y + m[10]! * back + m[14]! }, b.yaw);
+    if (sunk > 0.8) b.man.at({ x: boat.x - sin * 1.6, y: SEA_Y - 0.42 + Math.sin(t * 2.2 + i) * 0.07, z: boat.z - cos * 1.6 }, b.yaw + Math.sin(t * 0.7) * 0.4);
     b.man.update(dt);
-    if ((b.wake -= dt) <= 0 && way > 0.12) {
+    if ((b.wake -= dt) <= 0 && way > 0.12 && sunk < 0) {
       b.wake = 0.32;
       wakeRing(st.stage, boat.x - fx * 1.9, boat.z - fz * 1.9, 0.3, 2.6, 1.5);
     }
@@ -238,6 +277,34 @@ function drawRocks(st: State, r: RaceShown, dt: number, t: number): void {
       l.h.setMatrix(m);
       l.shade.setMatrix(HIDDEN);
     }
+  }
+}
+
+/** The way to the next two gates: arrowheads of gold on the water along the line, running on, paler past the first of them. */
+function drawWay(st: State, r: RaceShown, t: number): void {
+  const run = r.run, a = run && !run.over ? run.next : null, last = run?.marks[run.done + 1] ?? a, line = run?.course.line;
+  let n = 0;
+  if (run && a && last && line) {
+    const from = Math.max(run.at + 1.4, 0), to = Math.min(last.at, from + WAY);
+    for (let s = Math.ceil(from) + ((t * 1.6) % 1) - 1; s < to && n < WAY; s += 1) {
+      if (s < from) continue;
+      const i = Math.min(line.length - 2, Math.floor(s)), u = s - i, p = line[i]!, q = line[i + 1]!;
+      // (Grown in before her and gone at the far gate; none under a buoy's line.)
+      const k = Math.min(1, (s - from) / 1.2, (to - s) / 1.2) * (s > a.at ? 0.62 : 1);
+      const h = (st.way[n++] ??= st.stage.spawnMesh(wayMesh(), HIDDEN));
+      h.setMatrix(place(p.x + (q.x - p.x) * u, SEA_Y + 0.1, p.z + (q.z - p.z) * u, Math.atan2(q.x - p.x, q.z - p.z), Math.max(0.01, k), 1, Math.max(0.01, k), st.m));
+    }
+  }
+  for (; n < st.way.length; n++) st.way[n]!.setMatrix(HIDDEN);
+}
+
+/** Someone's boat beaten: heard, and its wreck's splash. */
+function drawSunk(st: State, r: RaceShown): void {
+  for (const s of r.run?.rivals ?? []) if (s.sunk !== null && !st.lost.has(s)) {
+    st.lost.add(s);
+    soundAt(st.stage, 'sinking', { x: s.boat.x, z: s.boat.z }, { gain: 0.9 });
+    hitAt(st.fx, st.stage, s.boat.x, SEA_Y + 0.8, s.boat.z);
+    splashAt(st.fx, st.stage, s.boat.x, s.boat.z, 1.6);
   }
 }
 
@@ -304,7 +371,7 @@ function drawTrophies(st: State, t: number, signals: Signals): void {
 export default defineSystem<State>({
   id: 'lights.sea.race',
   order: 49,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), course: null, buoys: [], boats: new Map(), arches: [], lumps: [], trophies: [], streak: 0, home: 0, m: [...HIDDEN] }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), course: null, buoys: [], boats: new Map(), arches: [], lumps: [], trophies: [], way: [], maw: null, streak: 0, home: 0, m: [...HIDDEN], m2: [...HIDDEN], m3: [...HIDDEN], lost: new WeakSet() }),
   update(st, dt, signals) {
     const r = raceOf(st.stage), from = lookingFrom(st.stage), t = signals.time.seconds;
     drawTrophies(st, t, signals);
@@ -324,6 +391,9 @@ export default defineSystem<State>({
     if (st.course) drawBuoys(st, r, dt, t, signals);
     drawBoats(st, r, dt, t, signals);
     drawRocks(st, r, dt, t);
+    drawWay(st, r, t);
+    if (r.run?.maw || st.maw) (st.maw ??= new MawDrawn(st.stage, st.fx)).draw(r.run?.maw ?? null, r.her ?? from, t, dt);
+    drawSunk(st, r);
     drawTicks(st, r);
     drawLee(st, r, dt);
     drawWin(st, r);

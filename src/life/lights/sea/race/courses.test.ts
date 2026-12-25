@@ -18,7 +18,7 @@ function sail(c: Course, kind: (typeof ENTRANTS)[number], dir: number) {
   const b: Boat & { long: number; beam: number } = { x: s.x, z: s.z, heading: headingOf(...s.heading), speed: 0, throttle: 0, long, beam }, p = pilotAt(c.line, 0);
   let rock = 0, hull = 0, struck = 0;
   while (!run.over && run.t < 200) {
-    if (run.t >= 0) pilot(b, p, { kind, pace: 1, look: 11 }, c.line, wind, solid, run.rocks.filter((r) => r.down && !r.gone).map((r) => boxOfFall(r.fall)), run.rivals.map(boxOfRival), null, DT, run.pace, marks(c));
+    if (run.t >= 0) pilot(b, p, { kind, pace: 1, look: 11 }, c.line, wind, solid, [...run.rocks.filter((r) => r.down && !r.gone).map((r) => boxOfFall(r.fall)), ...(run.maw?.hulls() ?? [])], run.rivals.map(boxOfRival), null, DT, run.pace, marks(c), run.maw?.shun());
     struck += run.step(DT, b, { wind: () => wind, solid, hulls: [JETTY_HULL] }).struck.filter((q) => q === 'her').length;
     const boxes: HullBox[] = run.rivals.map(boxOfRival);
     for (let i = 0; i < boxes.length; i++) {

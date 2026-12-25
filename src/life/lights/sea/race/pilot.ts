@@ -66,8 +66,8 @@ function clearWay(a: P2, b: P2, half: number, solid: Solid, hulls: readonly Hull
 
 const OFFS = [0, 2, -2, 3.6, -3.6, 5.2, -5.2] as const;
 
-/** Sails `b` on for a tick along `line`. `rocks`: what lies or is about to lie in the water; `boats`: the others; `her`: whom a rammer is after. */
-export function pilot(b: Boat, p: Pilot, w: Ways, line: readonly P2[], wind: SeaWind, solid: Solid, rocks: readonly HullBox[], boats: readonly HullBox[], her: HullBox | null, dt: number, share = 1, gates: readonly { at: number; half: number }[] = []): void {
+/** Sails `b` on for a tick along `line`. `rocks`: what lies or is about to lie in the water; `boats`: the others; `her`: whom a rammer is after; `shun`: water to steer round, though nothing lies in it yet. */
+export function pilot(b: Boat, p: Pilot, w: Ways, line: readonly P2[], wind: SeaWind, solid: Solid, rocks: readonly HullBox[], boats: readonly HullBox[], her: HullBox | null, dt: number, share = 1, gates: readonly { at: number; half: number }[] = [], shun: readonly HullBox[] = []): void {
   const d = CRAFT[w.kind], [long, beam] = hullOf(w.kind);
   p.at = onLine(line, p.at, b);
   if ((p.wait -= dt) <= 0) {
@@ -75,7 +75,7 @@ export function pilot(b: Boat, p: Pilot, w: Ways, line: readonly P2[], wind: Sea
     const half = beam / 2 + 0.45, slower = boats.filter((h) => far(h, b) < 9);
     let to: P2 | null = null;
     const step = far(line[0]!, line[1]!) || 3, reach = Math.max(2, Math.round((w.look + b.speed * 0.8) / step));
-    look: for (const hulls of [[...rocks, ...slower], rocks]) for (let k = reach; k >= 1; k--) {
+    look: for (const hulls of shun.length ? [[...rocks, ...shun, ...slower], [...rocks, ...shun], rocks] : [[...rocks, ...slower], rocks]) for (let k = reach; k >= 1; k--) {
       const n = Math.floor(p.at) + k, q = point(line, n), r = point(line, n + 1), l = far(q, r) || 1;
       // (To the right of the way it goes: +z of +x. At a gate, between its buoys.)
       const most = gates.find((g) => Math.abs(g.at - n) <= 4)?.half ?? 9;

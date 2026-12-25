@@ -31,6 +31,8 @@ export interface Finisher {
   who: Captain;
   dye: number;
   time: number | null;
+  /** She was sunk (a race with guns). */
+  sunk: boolean;
 }
 export interface Result {
   course: Course;
@@ -138,11 +140,11 @@ export class RaceCard {
   field(f: readonly Finisher[]): void {
     const x = this.last;
     if (!this.table || !x || this.showing !== 'result') return;
-    const key = f.map((q) => q.time ?? '').join();
+    const key = f.map((q) => q.time ?? (q.sunk ? 's' : '')).join();
     if (key === this.drawn) return;
     this.drawn = key;
-    const rows = [{ name: lines.line('race.you'), cloth: '', time: x.t as number | null, you: true }, ...f.map((q) => ({ name: lines.line(`race.${q.who}`), cloth: q.dye ? DYED[q.dye - 1]!.cloth : '#8a8f98', time: q.time, you: false }))];
-    rows.sort((a, b) => (a.time ?? 1e6) - (b.time ?? 1e6));
-    this.table.innerHTML = rows.map((q) => `<li${q.you ? ' data-you' : ''}><i style="background:${q.cloth || '#fffdf6'}"></i><span>${esc(q.name)}</span><b>${q.time === null ? '…' : clockTenth(q.time)}</b></li>`).join('');
+    const rows = [{ name: lines.line('race.you'), cloth: '', time: x.t as number | null, you: true, sunk: false }, ...f.map((q) => ({ name: lines.line(`race.${q.who}`), cloth: q.dye ? DYED[q.dye - 1]!.cloth : '#8a8f98', time: q.time, you: false, sunk: q.sunk }))];
+    rows.sort((a, b) => (a.time ?? (a.sunk ? 2e6 : 1e6)) - (b.time ?? (b.sunk ? 2e6 : 1e6)));
+    this.table.innerHTML = rows.map((q) => `<li${q.you ? ' data-you' : ''}><i style="background:${q.cloth || '#fffdf6'}"></i><span>${esc(q.name)}</span><b>${q.time === null ? (q.sunk ? esc(lines.line('race.sunk')) : '…') : clockTenth(q.time)}</b></li>`).join('');
   }
 }
