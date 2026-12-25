@@ -97,7 +97,7 @@ export function wall(t: number): Wall | null {
 /** The great wave: it is coming from the first blow on, behind the beast and higher than it; it never stops. */
 export function tide(t: number): Wall | null {
   if (t < AT.arm + 0.2 || t >= AT.broke + 0.3) return null;
-  const [ax, az] = ANCHOR.wall, fall = clamp((t - AT.falls) / (AT.broke - AT.falls)), down = smooth(0, 0.65, fall);
+  const [ax, az] = ANCHOR.wall, fall = clamp((t - AT.falls) / (AT.broke - AT.falls)), down = smooth(0.04, 0.72, fall);
   return {
     at: [ax + 12, -2, az + through(TIDE, t)[0]!], yaw: 0,
     tall: track([[AT.arm + 0.2, 1], [AT.blow, 34], [AT.hang, 88], [AT.lands, 76], [AT.top, 44], [AT.over + 0.2, 38], [AT.falls, 11]], t) * (1 - 0.9 * down), long: 340, fall: 0.55,
@@ -136,7 +136,7 @@ const axes = (yaw: number, pitch: number, roll: number): { fwd: V3; up: V3 } => 
 function ridden(t: number): { at: V3; fwd: V3; up: V3 } {
   const w = tide(t)!, [u, v] = through(RIDE, t) as [number, number], f = onFace(w, u, v), rise = track([[AT.lands, 0.35], [AT.lands + 0.8, 0.75], [AT.top, 0.5], [AT.over, 0.1], [AT.over + 0.5, -0.6], [AT.falls, -0.35]], t), rock = 0.09 * wander(t * 2.3, 5);
   const lip = smooth(AT.top - 1, AT.top + 0.1, t), dive = track([[AT.over, 0.02], [AT.over + 0.55, 0.5], [AT.falls, 0.15]], t), up = unit(mix3(unit(add(f.out, [0, 1, 0], 0.18 + 0.1 * wander(t * 2.9, 8))), [0.06 * wander(t * 2.4, 6), 1, dive], lip));
-  return { at: add(f.at, up, 0.12), fwd: unit(mix3(unit(add([1, 0, 0], f.up, rise + rock)), [0.35, -dive, 1], lip)), up };
+  return { at: add(f.at, up, 0.12 + track([[AT.top - 0.6, 0], [AT.top - 0.2, 1.3], [AT.top, 1], [AT.top + 0.4, 0]], t)), fwd: unit(mix3(unit(add([1, 0, 0], f.up, rise + rock)), [0.35, -dive, 1], lip)), up };
 }
 
 /** Her, at `t`. */
@@ -287,7 +287,7 @@ const KEYS: readonly (readonly [number, V3, V3, number, number])[] = [
   // Up out of the sea; before its eye; back; and gone.
   [AT.hang - 0.45, [-8.6, -4.4, 13.5], [2.6, 0.8, -8], 62, 3], [AT.hang + 0.1, [-6.6, -1, 11.6], [5.4, 0.6, -14], 54, 5], [AT.draw, [-6.2, -0.8, 11.2], [5.4, 0.5, -14], 53, 6], [AT.thrown - 0.2, [-5.4, -0.6, 9.4], [0.8, 0.6, -2], 62, -4], [AT.thrown + 0.05, [-3.6, -1.8, 7.6], [0.5, 0.2, -2], 66, -12], [AT.thrown + 0.45, [-3.2, -1, 6.4], [0.6, 0.4, -2], 68, -16],
   // On the wave's face: by her rail, going up with her, the sea falling away under them.
-  [AT.lands, [-3.8, -1, 5.6], [0.4, 0.5, -0.6], 64, -8], [AT.lands + 0.5, [-3.3, 0.9, 4.2], [0.3, 1.1, 0.4], 70, -18], [AT.lands + 1.4, [-4.1, 1.7, 3.4], [0.6, 1, 0.5], 70, -18], [AT.top - 0.3, [-4.4, 2.3, 1.4], [1.1, 0.5, 0.8], 74, -10],
+  [AT.lands, [-3.8, -1, 5.6], [0.4, 0.5, -0.6], 64, -8], [AT.lands + 0.5, [-3.3, 0.9, 4.2], [0.3, 1.1, 0.4], 70, -18], [AT.lands + 1.4, [-4.1, 1.7, 3.4], [0.6, 1, 0.5], 70, -18], [AT.top - 0.35, [-4.4, 3.6, 3.6], [0.9, 0.5, 0.2], 76, -10],
   // Over the lip: round behind her, and there is land under the dawn. Then down with it.
   [AT.over - 0.05, [-3.6, 4, -4], [0.8, -0.3, 3], 80, -5], [AT.over + 0.5, [-3, 4.6, -6.2], [0.6, 0.1, 3], 80, 3], [AT.falls, [-2.9, 3.6, -7], [0.4, -0.4, 1], 68, 0], [AT.broke + 2, [-2.9, 3.6, -7], [0.4, -0.4, 1], 68, 0],
 ];

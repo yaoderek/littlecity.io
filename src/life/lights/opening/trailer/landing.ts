@@ -109,13 +109,13 @@ export function moment(t: number, was: Eye, aspect: number, shore: Shore | null,
   const z = z0 + OFF - left(s), land = beach && l ? put(l, beach) : end, k = smooth(TOUCH - 0.35, TOUCH + 0.1, s);
   const at0: V3 = [lerp(x0, end[0], smooth(0.4, TOUCH, s)) + 0.5 * wander(s * 1.1, 4) * smooth(0.3, 0.9, s) * (1 - smooth(1.6, TOUCH, s)), 0, z];
   const edge = shore && l ? drawn(l, shore.edge.x, 0, shore.edge.z)[2] : z0 + OFF + 1, strand = shore ? shore.strand - shore.sea : 0.4, rest = shore && l ? put(l, shore.her(beachAt(FILM.sand)))[2] : z0 + OFF + 2;
-  const run = z + track([[0.05, -12], [0.4, 1.9], [2, 2.4], [TOUCH, 2.6]], s), up = rest + 2.7, back = smooth(TOUCH + 0.6, FILM.sand - T0 + 0.15, s);
+  const run = z + track([[0.05, -12], [0.3, 1.9], [2, 2.4], [TOUCH, 2.6]], s), up = rest + 2.7, back = smooth(TOUCH + 0.6, FILM.sand - T0 + 0.15, s);
   const front = s < TOUCH ? Math.min(run, up) : lerp(lerp(run, up, smooth(TOUCH, TOUCH + 0.5, s)), edge - 6.5, back);
   const surge: Surge | null = s < 0.05 ? null : {
     x: at0[0], front, high: track([[0.05, 2.4], [0.95, 1.5], [2, 1], [TOUCH, 0.36], [TOUCH + 0.6, 0.08]], s), rise: track([[0.05, 0.14], [0.95, 0.06], [2, 0.04], [TOUCH, 0]], s),
     wide: track([[0.2, 150], [1.2, 90], [2.1, 34], [TOUCH, 17], [FILM.sand - T0, 13]], s), thin: smooth(TOUCH + 0.6, FILM.sand - T0 - 0.05, s), edge, strand,
   };
-  const lift = surge ? onSurge(surge, at0[0], z) : 0, bow = surge ? onSurge(surge, at0[0], z + 1.5) : 0, stern = surge ? onSurge(surge, at0[0], z - 1.5) : 0, on = smooth(0.08, 0.75, s);
+  const lift = surge ? onSurge(surge, at0[0], z) : 0, bow = surge ? onSurge(surge, at0[0], z + 1.5) : 0, stern = surge ? onSurge(surge, at0[0], z - 1.5) : 0, on = smooth(0.08, 0.52, s);
   const yaw1 = beach && l ? wrap((beach.yaw - l.turn) * (l.flip ? -1 : 1)) : 0, m = l?.flip ? -1 : 1, lies = beach ?? { pitch: 0, roll: 0.3 };
   const ridden = lerp(b0.at[1], (lift + Math.max(bow, stern)) / 2 - 0.05, on), pitch = lerp(b0.pitch ?? 0, Math.atan2(stern - bow, 3) * 0.75 + 0.07 * wander(s * 2.6, 1), on), roll = lerp(b0.roll ?? 0, 0.13 * wander(s * 2.1, 2), on);
   const yaw = lerp(b0.yaw, 0.12 * wander(s * 1.4, 3), smooth(0.08, 0.95, s));

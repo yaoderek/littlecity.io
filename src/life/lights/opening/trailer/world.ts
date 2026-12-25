@@ -50,14 +50,14 @@ const BLOWS = [
   { at: AT.lands, kind: 3, turn: -0.25, size: 0.95, x: 0, y: -0.1 },
 ] as const;
 const INKED = hue('#04060f'), PAPER = hue('#f4f7ff'), HOT = hue('#ff6a1f'), COLD = hue('#2f5c9c');
-function blown(t: number, x: number, y: number): Page['impact'] {
+function blown(t: number, x: number, y: number, aspect: number): Page['impact'] {
   for (const b of BLOWS) {
     const n = Math.floor((t - b.at) * 24 + 1e-4);
     if (n < 0 || n > 4) continue;
-    const at = { x: x + b.x, y: y + b.y }, seed = b.kind * 11;
-    if (n < 2) return { ...at, cut: 0.34, a: INKED, b: PAPER, c: PAPER, blow: [b.kind, b.turn, b.size * 0.8, seed] };
-    if (n < 3) return { ...at, cut: 0.42, a: INKED, b: HOT, c: PAPER, blow: [b.kind, b.turn, b.size * 1.12, seed + 4] };
-    return { ...at, cut: 0.3, a: hue('#070d22'), b: COLD, c: hue('#a9cdf5'), blow: [b.kind, b.turn, b.size * 1.3, seed + 7] };
+    const at = { x: x + b.x, y: y + b.y }, seed = b.kind * 11, size = b.size * Math.min(1, 0.3 + 0.45 * aspect);
+    if (n < 2) return { ...at, cut: 0.34, a: INKED, b: PAPER, c: PAPER, blow: [b.kind, b.turn, size * 0.8, seed] };
+    if (n < 3) return { ...at, cut: 0.42, a: INKED, b: HOT, c: PAPER, blow: [b.kind, b.turn, size * 1.12, seed + 4] };
+    return { ...at, cut: 0.3, a: hue('#070d22'), b: COLD, c: hue('#a9cdf5'), blow: [b.kind, b.turn, size * 1.3, seed + 7] };
   }
   return null;
 }
@@ -125,7 +125,7 @@ export class World {
     const ink = this.ink, props = this.props, rock = this.rock, T = lived(t) + rock, sea = seas(t, rock), w = wall(t), g = tide(t), b: BoatPose = { ...(run?.her ?? boat(t, rock, sea, w)), mirror: mirror && t >= AT.lands }, lamp = lampOf(b, props), day = run?.day ?? DAWN * smooth(AT.top - 0.3, AT.falls, t), handed = smooth(FILM.touch - 0.3, FILM.hers, t);
     const eye = run?.eye ?? eyeAt(t, lamp, ink.aspect, rock, sea), far = Math.hypot(lamp[0] - eye.eye[0], lamp[1] - eye.eye[1], lamp[2] - eye.eye[2]);
     // The great lamp; and how far the night has gone over to the storm.
-    const struckNow = t >= AT.blow && t < AT.lands + 0.21 ? blown(t, 0, 0) : null, off = beamOff(t), on = burns(t), face = Math.exp(-((off / (HALF * 1.25)) ** 2)) * on, near = Math.exp(-((off / (HALF * 3)) ** 2)) * on;
+    const struckNow = t >= AT.blow && t < AT.lands + 0.21 ? blown(t, 0, 0, ink.aspect) : null, off = beamOff(t), on = burns(t), face = Math.exp(-((off / (HALF * 1.25)) ** 2)) * on, near = Math.exp(-((off / (HALF * 3)) ** 2)) * on;
     const m = smooth(AT.out + 0.6, AT.sail + 0.5, t), fl = struck(t), front = smooth(AT.eye - 0.9, AT.eye + 0.1, t);
     const caught = smooth(AT.lantern, AT.lantern + 0.5, t) * (t < AT.lantern + 0.25 && hash(Math.floor(t * 12), 9) > 0.6 ? 0.4 : 1);
     const dark = hue('#04070f'), lit = hue('#2c6f78'), S = STORM.look, tint = 0.3;
@@ -197,7 +197,7 @@ export class World {
       ink: mix3(hue('#010208'), STORM.ink, m), pen: lerp(lerp(1.8, lerp(2.6, 2.1, smooth(4, 14, far)), m), 1.2, handed), inner: lerp(140, 120, m), outer: lerp(2200, 900, m), paper: lerp(lerp(0.06, 0.09, m), 0.012, day), inkDark: 0.96,
       rain: { k: track([[AT.wind, 0], [AT.sail, 0.8], [AT.bow, 0.8], [AT.speck, 0.5], [AT.bolt, 0.75], [AT.under, 0.3], [AT.eye, 0.5], [AT.blow, 0.8], [AT.hang, 0.45], [AT.lands, 0.7], [AT.top, 0.5], [AT.falls + 0.6, 0.35], [AT.falls + 1.3, 0]], t), slant: 0.42, size: 0.95 },
       speed: { k: Math.max(0, track([[AT.sail - 0.05, 0], [AT.sail + 0.1, 0.5], [AT.sail + 0.8, 0], [AT.bow - 0.2, 0], [AT.bow, 0.45], [AT.bow + 0.7, 0], [AT.blow - 0.2, 0], [AT.blow, 0.9], [AT.blow + 0.45, 0], [AT.thrown - 0.15, 0], [AT.thrown + 0.05, 0.8], [AT.lands, 0.5], [AT.lands + 0.7, 0.25], [AT.top - 0.4, 0.1], [AT.over, 0], [AT.over + 0.5, 0.35], [AT.falls + 0.4, 0]], t)), x: 0, y: 0.1, near: 0.85 },
-      impact: t >= AT.bolt && t < AT.bolt + 0.17 ? { cut: 0.3, a: t < AT.bolt + 0.085 ? STORM.white : STORM.ink, b: t < AT.bolt + 0.085 ? STORM.ink : STORM.white, x: -0.1, y: 0.4 } : struckNow ? blown(t, this.light.x, this.light.y) : null,
+      impact: t >= AT.bolt && t < AT.bolt + 0.17 ? { cut: 0.3, a: t < AT.bolt + 0.085 ? STORM.white : STORM.ink, b: t < AT.bolt + 0.085 ? STORM.ink : STORM.white, x: -0.1, y: 0.4 } : struckNow ? blown(t, this.light.x, this.light.y, ink.aspect) : null,
       fade: { k: 1 - smooth(0.1, 0.8, t), colour: hue('#010208') },
       open: run && t >= FILM.under ? { ...run.clear, her: 1 - smooth(FILM.hers, FILM.hers + 0.3, t), day: smooth(AT.falls + 0.8, AT.falls + 1.4, t) } : land ? { ...land, her: 1, day: 1 } : null,
     };

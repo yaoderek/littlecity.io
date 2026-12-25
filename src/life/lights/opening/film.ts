@@ -338,7 +338,9 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     // What of the beach is seen: all of it, once the drawn picture goes softly over to it; or what that has let go of, through its eye.
     const soft = white > 0 && t < FILM.sand, b = soft ? FILM.sand : t;
     // (Rehearsed under the dark, every other picture with her in it.)
-    const trial = held === null && !calm && !paper && !skip && !!film?.shore && gameUp() && t < AT.lit[0] && rehearsed < REHEARSED ? FILM.under + ((FILM.sand - 0.1 - FILM.under) * rehearsed++) / (REHEARSED - 1) : null;
+    // (And once more under the drawing that is held as the wave has her: the game has not drawn for twenty seconds, and its first picture after that is slow.)
+    const may = held === null && !calm && !paper && !skip && !!film?.shore && gameUp();
+    const trial = may && t < AT.lit[0] && rehearsed < REHEARSED ? FILM.under + ((FILM.sand - 0.1 - FILM.under) * rehearsed++) / (REHEARSED - 1) : may && t >= AT.lands && t < AT.lands + 0.08 ? FILM.under + 0.05 : null;
     if (beach?.beach) {
       storm?.at(shore(trial ?? b), true);
       storm?.tell({ eye: soft ? null : (film?.view(trial ?? t) ?? null), hers: (trial ?? b) >= FILM.hers, out: [0, 1].map((i) => (white > 0 ? 1 : (b - OUT.from - (1 - i) * OUT.each) / OUT.long)), light: Math.max(0, Math.min(1, (b - FILM.hers) / 0.4)), come: (b - FILM.touch) * 5 });

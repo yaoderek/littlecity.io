@@ -71,7 +71,8 @@ export class Water {
     });
     if (bare) return;
     // Claws along the lip, in three ranks: the great ones at its edge, smaller behind and above.
-    const n = Math.round(230 * Math.max(1, w.long / w.tall / 2.3)), data = [0, 1, 2].map(() => new Float32Array(n * 12)), count = [0, 0, 0];
+    // (Always as many, so that each keeps its place from one drawing to the next.)
+    const n = near ? 400 : 230, data = [0, 1, 2].map(() => new Float32Array(n * 12)), count = [0, 0, 0];
     for (let i = 0; i < n; i++) {
       const rank = i % 3, k = i % 3 === 0 ? 0 : 1 + (i % 2), u = -1 + (2 * (i + hash(i, w.seed))) / n, v = rank === 0 ? 0.985 : rank === 1 ? 0.9 + 0.06 * hash(i, 5) : 0.74 + 0.14 * hash(i, 6);
       const p = wallAt(w, prof, u, v), near = 1 - 0.55 * Math.abs(u), size = w.tall * (rank === 0 ? 0.15 : rank === 1 ? 0.1 : 0.062) * (0.6 + 0.75 * hash(i, 7)) * near * (0.35 + 0.65 * Math.max(0.45, w.curl));
