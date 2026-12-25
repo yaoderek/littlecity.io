@@ -435,7 +435,7 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
     if (step) {
       at = story.findIndex((s) => s.steps.includes(step.id));
       // (Home 36) The guided part: the one thing the note asks, and nothing yet of what is to come.
-      if (step.says === 'start' && at >= 0) return [rowOf(story[at]!, f)];
+      if (step.says === 'start' && at >= 0 && !story.some((s) => s.lead)) return [rowOf(story[at]!, f)];
       // A goal step no stop owns: listed as itself, in its own words (its card's, else its note's).
       first = at >= 0 ? rowOf(story[at]!, f, undefined, on) : { id: step.id, text: step.card?.(f) ?? step.text(f), picture: { icon: 'point' }, cost: null, pays: null, done: false, steps: [step.id], ...(on === step.id ? { on: true as const } : {}) };
     }

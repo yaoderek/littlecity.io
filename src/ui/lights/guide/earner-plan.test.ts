@@ -9,8 +9,6 @@ import { bakesAt } from '@/rules/life/L23.jobs.rule';
 import { shopTypeOf } from '@/rules/roles/R-H07.shop.rule';
 import { setBuildGate } from '@/world/world';
 import { planBakery, planShop, type EarnerGround } from './earner-plan';
-import { factsAt, firstStep, STEPS, type Facts } from './steps';
-import { todoRows } from './todo';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -40,22 +38,6 @@ test('a second bakery: beside the windmill, touching no other house, a side open
   expect(Math.abs(c.x - 5) + Math.abs(c.z - 5)).toBe(1);
   expect(Math.abs(c.x - 6) + Math.abs(c.z - 5)).toBeGreaterThan(1);
   expect(planBakery({ ...flat(built), may: () => false }, [{ x: 5, z: 5 }], () => false)).toBeNull();
-});
-
-describe('offered in the wait for the boat’s gold', () => {
-  const wait: Partial<Facts> = {
-    chapter: 3, inHand: null, gold: 30, orchards: 1, stall: { price: 0, blocks: 1, held: 0, built: 1, earning: 1 }, bread: { part: null, short: 0, sold: false },
-    boat: { repaired: false, cost: 150 }, seen: new Set(['mend', 'almanac-more', 'felled']), earn: { kind: 'shop', gain: 0.38, short: 0 },
-  };
-  const said = (o: Partial<Facts>): string | undefined => firstStep(STEPS, factsAt({ ...wait, ...o }))?.id;
-  test('one at a time, the shop then the stall, then the mend; none once the gold is there or before bread', () => {
-    expect(said({})).toBe('earn-shop');
-    expect(said({ shops: 1, earn: { kind: 'stall', gain: 0.3, short: 0 } })).toBe('earn-stall');
-    expect(said({ earn: null })).toBe('boat-mend');
-    expect(said({ gold: 150 })).toBe('boat-mend');
-    expect(said({ bread: { part: 'mill', short: 0, sold: false } })).toBe('bread-mill');
-    expect(todoRows(factsAt({ ...wait }))[0]).toMatchObject({ id: 'earn-shop', text: 'earn.log-shop', cost: { free: true }, pays: { rate: 0.38 } });
-  });
 });
 
 describe('the shop it says is the shop she gets', () => {

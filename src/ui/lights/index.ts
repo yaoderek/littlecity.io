@@ -35,8 +35,7 @@ import { createPencilPicture } from './pencil';
 import { AXE_CURSOR, createFelling, isAxeCursor, type Picker } from './fell';
 import { LIGHTHOUSE_REACH, SMALL_REACH, type Light } from '@/empire/light';
 import { setClaimLook } from '@/render/claim';
-import { KINDS } from '@/core/kinds';
-import type { BlockKind } from '@/core/vocab';
+import { KINDS, type Kind } from '@/core/kinds';
 import type { FireEmpire } from '@/life/lights/shore/fire';
 import { chapterPlayable, goldText, POWER_OF_TOOL } from './words';
 import { aboardOn } from '@/life/lights/settlers.system';
@@ -666,7 +665,7 @@ export function createLightsUi(o: {
   };
   const showClaim = (map: boolean): void => {
     const p = map || !pieceHeld() ? null : held;
-    const kind = p && p.item in KINDS ? KINDS[p.item as BlockKind] : null;
+    const kind = p && p.item in KINDS ? KINDS[p.item as Kind] : null;
     setClaimLook({
       edge: map ? 0 : p?.dark || guide?.asking() === 'claim' ? 1 : p && byTheDark(p.cell) ? 0.6 : 0,
       // (A column's own middle, and half of it more: the light is counted from middle to middle.)
