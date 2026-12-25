@@ -43,6 +43,10 @@ A saved town `--save record.json --url '?empire=1'` (the dock-fleet scene, kept)
 | Safari is seen to look for what nobody holds every half second (`Looks`, src/core/rest.ts), in the page and in both workers. Now and then, once it had looked through everything, it let 1.8 GB be made before the next look, and what we held to make it look raised that further | with 16 GB told, 4 openings in about 16 ran away: page 1773 to 2230 and rising | no run away in the 6 runs so far; a usual opening as before | kept |
 | The buffers that make it look are 64 MB, not 256 | | | same looking in Safari on an empty page (32 too, 8 not) and in Chrome |
 | A phone works out the districts within 48 columns before its first frame, not 240 (the desktop's reach: its own 120 came only after); the rest come from the worker | saved 1612, new game 1466 | saved 1563, new game 1357 | kept, 3 to 4 runs each; same picture at 0, 1.5 and 5 s after the loader |
+| The town worker lets a district's tables go after its shape too, not only after its dressing (with the workers looked after as above) | saved 1612, new game 1466 | saved 1549, new game 1354 | kept, 4 runs each |
+| The movers' table sent whole each frame, not in some 35 spans | saved 1549, new game 1354 | 1596, 1482 | lost (3 runs) |
+| Safari made to look between the pieces of the first drawing; frames 80 or 250 ms apart through the opening | saved 1695 | 1652 to 1705; 1690 to 1847 | lost |
+| A phone drawn softer: 1.5 times, 1 time | graphics 539 | 545; 465 | 1.5 wins nothing; 1 is a blur |
 
 First batch (the three kept rows), peak of page + graphics together: a saved town 1806 to 1654 (3 runs each); a new game with
 its film 2208 to 2038 and 25 s of sailing 2019 to 1890 (one run each: noise is 50 to 100). Opening time is the same.
