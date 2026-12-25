@@ -76,7 +76,14 @@ export class World {
     });
   }
   get has(): boolean {
-    return this.tower.length > 0;
+    return this.outline !== null;
+  }
+  /** The night is over for good: its tower, and the shadows the great lamp cast, are let go before the beach comes. */
+  spent(): void {
+    if (!this.tower.length) return;
+    for (const [t] of this.tower) this.ink.drop(t);
+    this.tower = [];
+    this.ink.noShadows();
   }
 
   /** Where her light stands on the picture just drawn (-1 to 1 each way), and how far off. */

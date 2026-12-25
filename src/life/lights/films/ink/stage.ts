@@ -249,17 +249,9 @@ export class InkStage {
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.REPEAT);
-    // The shadows' own depth.
-    this.shadow = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.shadow);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 2048, 2048);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    // The shadows' own depth. (A small picture shows no finer one.)
     this.shadowTo = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadow, 0);
-    gl.drawBuffers([gl.NONE]);
+    this.shadow = this.shadowOf(this.high * this.w < 1.2e6 ? 1024 : 2048);
     this.quad = this.layout([[0, 2, new Float32Array([-1, -1, 3, -1, -1, 3])]]);
     this.grid = this.fan(260, 220);
     this.sheet = this.uvSheet(260, 150);
@@ -273,6 +265,27 @@ export class InkStage {
     gl.bindVertexArray(null);
     this.strokes = { vao, buf };
     this.made.push(buf);
+  }
+
+  private shadowOf(size: number): WebGLTexture {
+    const gl = this.gl, t = gl.createTexture();
+    this.shadowSize = size;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
+    gl.drawBuffers([gl.NONE]);
+    return t;
+  }
+  private shadowSize = 0;
+  /** No shadow is cast from here on: its map is let go. */
+  noShadows(): void {
+    this.gl.deleteTexture(this.shadow);
+    this.shadow = this.shadowOf(1);
   }
 
   /** Its programs are built: all of them, or those named (asked each frame: it never stops the page to wait for them). */
@@ -459,7 +472,7 @@ export class InkStage {
     this.shading = true;
     this.shadowVP = null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTo);
-    gl.viewport(0, 0, 2048, 2048);
+    gl.viewport(0, 0, this.shadowSize, this.shadowSize);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, null);
