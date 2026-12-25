@@ -45,6 +45,13 @@ Each stays long enough to be read twice in the slowest language. With reduced mo
 Pictures through `tools/turn.sh gpu`, one at a time, no visible window. Few tests: the clock and the words. `tools/check.sh src/life/lights/opening src/life/lights/films tools/translate`.
 Scenes: `opening-film`, `&openingAt=<seconds>`.
 
+## Second notes (Derek, 2026-12-25, having watched it on the dev site)
+"Remove all text cards except for the Little Empire at the end. Make the wave crashing final scene a bit faster. It's a bit sketchy still how it ends up into the gameplay area; maybe a smoother transition instead of just fogging the lens."
+1. **No words but the title.** All six story lines go, in every language, with their code. "Little Empire" stays, alone. This overrides "The words" above.
+2. **The great wave is quicker.** From the first sight of it to its fall about a third shorter: it rises faster, the held breath is half a second, it falls at once.
+3. **The landing is seen, never hidden.** The lens is never covered: no foam, fog or swirl across the whole picture. The wave breaks BEHIND and round her and becomes a long rushing slope of white water with her on the front of it; the eye runs along with her, low and close behind. Ahead the storm's cloud tears open on the dawn, and under it the land is there: the game's own beach, small, then nearer. She rides the surge in, it runs up the sand, turns her to lie as the wreck lies, spreads thin and slides back. One move, about four seconds, everything in it visible.
+   So the change from the drawn film to the game happens in the open, piece by piece, both seen through one eye in one world: the game's land and sky show through first, far off, as the storm opens; the drawn sea, the surge and the boat stay drawn on top until she touches the sand; then her drawn hull becomes the wreck under her own spray, low in the picture, and the drawn sea thins to the game's as the surge slides back. Horizon, shoreline and light agree from the moment the land is first seen.
+
 ## Result
 
 One film of 47.4 s, no cuts: one eye follows one boat through one world, from the first dark to the town, all twelve storm shots kept. It is in `src/life/lights/opening/trailer/`: `way.ts` is where everything is at each moment, `world.ts` draws it, `beats.ts` is the clock.
