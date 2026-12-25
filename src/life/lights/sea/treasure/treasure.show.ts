@@ -419,12 +419,17 @@ function whaleStep(st: State, api: Treasure, dt: number, s: number, v: { boat: {
     // (Rings where it will come up, wider each time.)
     if (was === 0) {
       st.whale ??= new OldWhale(st.stage, st.fx);
-      st.whale.call(st.waters, b);
+      const up = st.whale.call(st.waters, b) ? st.whale : null;
+      if (up) st.hunt.dig = { x: up.x, y: SEA_Y, z: up.z, land: false, t: 0, whale: true };
+    }
+    if (st.hunt.dig?.whale) {
+      st.hunt.dig.t = st.bell;
+      if (st.bell > 8.6) st.hunt.dig = null;
     }
     for (const [at, r] of [[1.4, 1.2], [2, 1.8], [2.6, 2.4]] as const)
       if (was < at && st.bell >= at && st.whale) wakeRing(st.stage, st.whale.x, st.whale.z, r, 3, 2.2);
     if (st.bell < 3.2) return;
-    if (was < 7.5 && st.bell >= 7.5) passLine(st.stage, { key: 'treasure-got', text: treasureLines.line('treasure.got', { thing: treasureLines.line('treasure.whale') }), life: 5 });
+    if (was < 10 && st.bell >= 10) passLine(st.stage, { key: 'treasure-got', text: treasureLines.line('treasure.got', { thing: treasureLines.line('treasure.whale') }), life: 5 });
     if (st.bell > 12) st.bell = null;
   }
   st.whale ??= new OldWhale(st.stage, st.fx);

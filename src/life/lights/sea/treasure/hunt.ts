@@ -14,8 +14,8 @@ export interface Hunt {
   lead: P | null;
   /** The thing being held up over the chest now: not on her yet. */
   held: Keepsake | null;
-  /** (Sea 45) What is being hauled up, and where, while the film of it is on (./dig.show.ts); `t` its seconds. */
-  dig: { x: number; y: number; z: number; land: boolean; t: number } | null;
+  /** (Sea 45) What is being hauled up, and where, while the film of it is on (./dig.show.ts); `t` its seconds. `whale`: nothing is hauled, the old whale comes up there. */
+  dig: { x: number; y: number; z: number; land: boolean; t: number; whale?: true } | null;
   /** How much further she sees now: a jar of fireflies by night (read by ../start.ts). */
   sees: number;
   /** The hidden pool, once it is hers. */

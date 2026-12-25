@@ -4,6 +4,7 @@
 //              (../../films/flight.ts). Two or three of her crew heave on ropes that go down where the X was
 //   the find   it is held up over its chest; its card is beside it (../../fighting/wonder-gifts/drop-card.ts), and one click or E
 //              fits it to her
+//   the whale  the last find is no chest: the same move, from further off, for the old whale coming up beside her
 //   over       it goes aboard, the view flies back to the one she would have had, and the helm is hers as it lands
 //
 // Stepped before the other shows, as the films are: her helm has set its own eye by then. Owner: Sea.
@@ -100,8 +101,8 @@ function deck(stage: LifeStage, show: SeaShow, at: Dig): { feet: Point[]; long: 
 /** The film's eye: her and the chest in one picture, the chest near its middle and she to the left, the card's side left free. */
 function eyeOf(show: SeaShow, at: Dig, long: number, wide: number): EyePose {
   const b = show.voyage.boat, v = show.voyage, dx = at.x - b.x, dz = at.z - b.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
-  const far = (wide < 1 ? 11.5 : 8.6) + long * 0.42, high = 3.1 + long * 0.12;
-  const look = { x: at.x - ux * Math.min(1.4, l * 0.3), z: at.z - uz * Math.min(1.4, l * 0.3) };
+  const far = at.whale ? (wide < 1 ? 27 : 19) : (wide < 1 ? 11.5 : 8.6) + long * 0.42, high = at.whale ? 6 : 3.1 + long * 0.12;
+  const back = at.whale ? l * 0.35 : Math.min(1.4, l * 0.3), look = { x: at.x - ux * back, z: at.z - uz * back };
   let best: { x: number; z: number; bad: number } | null = null;
   // (She to the chest's left is one side of the line between them; a little round either way to keep out of land.)
   for (const turn of [0, 0.35, -0.35, 0.7, -0.7, Math.PI, Math.PI - 0.5, Math.PI + 0.5]) {
@@ -111,7 +112,7 @@ function eyeOf(show: SeaShow, at: Dig, long: number, wide: number): EyePose {
     if (!best || bad < best.bad) best = { x: nx, z: nz, bad };
   }
   // (All of it a little to the left: the card stands at the right.)
-  const off = wide < 1 ? 0 : far * 0.17, rx = best!.z * off, rz = -best!.x * off;
+  const off = wide < 1 || at.whale ? 0 : far * 0.17, rx = best!.z * off, rz = -best!.x * off;
   look.x += rx;
   look.z += rz;
   const eye: [number, number, number] = [look.x + best!.x * far, Math.max(SEA_Y, at.y) + high, look.z + best!.z * far];
@@ -122,7 +123,7 @@ function eyeOf(show: SeaShow, at: Dig, long: number, wide: number): EyePose {
 function crew(st: State, show: SeaShow, at: Dig, dt: number): void {
   const d = deck(st.stage, show, at), heaving = at.t < HAUL.open;
   st.ropes.begin();
-  if (d) {
+  if (d && !at.whale) {
     const men = (st.men ??= [new Walker(st.stage, 0x90b1, 11), new Walker(st.stage, 0x90b2, 12), new Walker(st.stage, 0x90b4, 3)]);
     men.forEach((w, i) => {
       const f = d.feet[i];
