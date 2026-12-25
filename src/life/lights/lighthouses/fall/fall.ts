@@ -10,11 +10,11 @@
 
 import { rand } from '@/core/rand';
 import { about, between, multiplyRot, NO_TURN, partTurn, turned, type Rot } from '@/gen/damage/turn';
-import type { Stage, Stone } from './cut';
+import type { Cut, Stone } from './cut';
 
 const G = 9.5;
-/** Seconds it stands cracked before it goes; how far over and how fast it starts (radians, a second); it leaves its hinge at `free`. */
-export const LEAN = { crack: 0.55, start: 0.05, speed: 0.045, free: 1.02 } as const;
+/** Seconds it stands cracked before it goes (a small one `small` more: the fireball is as big as it is); how far over and how fast it starts (radians, a second); it leaves its hinge at `free`. */
+export const LEAN = { crack: 0.55, small: 0.75, start: 0.05, speed: 0.045, free: 1.02 } as const;
 /** The first joint to give goes at this lean, each under it so much later (radians). */
 const JOINT = { first: 0.24, each: 0.11 } as const;
 /** How fast the break runs through what has struck (world units a second). */
@@ -113,8 +113,10 @@ export interface Hit {
 }
 
 /** A whole tower, standing, ready to be hit. */
-export function towerFall(stones: readonly Stone[], stages: readonly Stage[], world: FallWorld, seed: number): Fall {
-  const foot = stages[0]!.y0;
+export function towerFall(stones: readonly Stone[], cut: Cut, world: FallWorld, seed: number): Fall {
+  const stages = cut.stages.map((s) => ({ ...s, y0: s.y0 * cut.scale, y1: s.y1 * cut.scale, r: s.r * cut.scale }));
+  /** How big it is beside the Great Lighthouse (1). */
+  const big = Math.min(1, stages[0]!.r / 8), foot = stages[0]!.y0, crack = LEAN.crack + LEAN.small * (1 - big);
   const bits: Bit[] = stones.map((s) => ({ state: 'stands', body: null, at: [...s.from], turn: NO_TURN, v: [0, 0, 0], axis: [1, 0, 0], spin: 0, due: Infinity, hops: 0, flat: null, since: 0 }));
   let bodies: Body[] = [];
   let t = 0, spare = 0, hits = 0, struckAt = 0, broke = stages[stages.length - 1]!.y1, dir: readonly [number, number] = [0, 1];
@@ -133,6 +135,8 @@ export function towerFall(stones: readonly Stone[], stages: readonly Stage[], wo
       if (b.state === 'gone' || b.hops === 9) return;
       const d = Math.hypot(b.at[0] - hit.x, b.at[1] - hit.y, b.at[2] - hit.z);
       if (d >= hit.reach) return;
+      // (A thin tower: only the side struck bursts; the far side carries what is over it as it goes.)
+      if (b.state === 'stands' && R < hit.reach * 1.2 && b.at[0] * dx + b.at[2] * dz > -R * 0.15) return;
       if (b.body) cut.set(b.body, Math.max(cut.get(b.body) ?? -Infinity, stones[i]!.from[1]));
       // Thrown out from the hit, most of them back the way it came and to the sides.
       const k = 1 - d / hit.reach, out = 7 + 13 * k * (0.6 + 0.8 * rand(seed, 'out', i, n)), l = Math.max(0.5, d), o = b.state === 'stands' ? 5 : 0;
@@ -152,14 +156,14 @@ export function towerFall(stones: readonly Stone[], stages: readonly Stage[], wo
       if (b.state !== 'stands') return [];
       const s = stones[i]!, side = (s.from[0] * dx + s.from[2] * dz) / Math.max(1, R);
       // (The rim: highest on the far side, where it hinged.)
-      return s.from[1] > at + (side > 0 ? 1.4 : 2.4) * side * Math.min(1, R / 6) + (rand(seed, 'rim', i) - 0.5) * 2.6 ? [i] : [];
+      return s.from[1] > at + ((side > 0 ? 1.4 : 2.4) * side * Math.min(1, R / (6 * big)) + (rand(seed, 'rim', i) - 0.5) * 2.6) * big ? [i] : [];
     });
     broke = at;
     dir = hit.dir;
     if (!over.length) return;
-    const top = Math.max(...over.map((i) => stones[i]!.from[1] + stones[i]!.half)), L = Math.max(3, top - at), e = R * 0.8;
+    const top = Math.max(...over.map((i) => stones[i]!.from[1] + stones[i]!.half)), L = Math.max(1, top - at), e = R * 0.8;
     // The joints of the stages over the break; a long stage has one in its middle too.
-    const joints = stages.flatMap((s) => (s.y1 - s.y0 > 12 ? [s.y0, (s.y0 + s.y1) / 2] : [s.y0])).filter((y) => y > at + 4 && y < top - 4).sort((a, b) => b - a)
+    const joints = stages.flatMap((s) => (s.y1 - s.y0 > 12 * big ? [s.y0, (s.y0 + s.y1) / 2] : [s.y0])).filter((y) => y > at + 4 * big && y < top - 4 * big).sort((a, b) => b - a)
       .map((y, k) => ({ y, at: JOINT.first + JOINT.each * k + 0.06 * rand(seed, 'joint', k) }));
     const f: [number, number, number] = [dx * e, at, dz * e];
     const body: Body = { bits: over, axis: [dz, 0, -dx], from: t, foot: f, at: [...f], v: [0, 0, 0], lean: 0, w: 0, hinged: true, pull: (1.5 * G) / L, joints, struck: null };
@@ -174,7 +178,7 @@ export function towerFall(stones: readonly Stone[], stages: readonly Stage[], wo
     b.axis = [x / n, y / n, z / n];
     b.spin = Math.min(4.5, 0.9 + (2.2 * Math.hypot(...b.v)) / Math.max(2, stones[i]!.half * 2.6)) * (0.6 + 0.8 * rand(s, 'spin', i));
   }
-  const turnOf = (b: Body): Rot => about(b.axis, b.lean + (b.hinged && t - b.from < LEAN.crack ? Math.sin(t * 60) * 0.0035 : 0));
+  const turnOf = (b: Body): Rot => about(b.axis, b.lean + (b.hinged && t - b.from < crack ? Math.sin(t * 60) * 0.0035 : 0));
   const placeIn = (b: Body, r: Rot, p: readonly number[]): [number, number, number] => {
     const q = turned(r, [p[0]! - b.foot[0], p[1]! - b.foot[1], p[2]! - b.foot[2]]);
     return [b.at[0] + q[0], b.at[1] + q[1], b.at[2] + q[2]];
@@ -208,10 +212,10 @@ export function towerFall(stones: readonly Stone[], stages: readonly Stage[], wo
     off.w *= 0.4 + 0.12 * rand(seed, 'lag', Math.round(y));
     // (And a little out along itself: a gap opens between them.)
     const up1 = turned(turnOf(b), [0, 1, 0]);
-    for (let k = 0; k < 3; k++) off.v[k]! += up1[k]! * 2.4;
+    for (let k = 0; k < 3; k++) off.v[k]! += up1[k]! * 2.4 * big ** 0.5;
     bodies.push(off);
     const p = placeIn(b, turnOf(b), [0, y, 0]);
-    on({ kind: 'joint', x: p[0], y: p[1], z: p[2], size: 6 });
+    on({ kind: 'joint', x: p[0], y: p[1], z: p[2], size: 6 * big });
   };
   const loosen = (i: number, b: Body, share: number): void => {
     const q = bits[i]!;
@@ -233,7 +237,7 @@ export function towerFall(stones: readonly Stone[], stages: readonly Stage[], wo
     t += dt;
     for (const b of [...bodies]) {
       if (b.hinged) {
-        if (t - b.from >= LEAN.crack) {
+        if (t - b.from >= crack) {
           if (b.lean === 0) [b.lean, b.w] = [LEAN.start * 0.2, LEAN.speed];
           b.w += b.pull * Math.sin(b.lean + LEAN.start) * dt;
           b.lean += b.w * dt;
@@ -256,7 +260,7 @@ export function towerFall(stones: readonly Stone[], stages: readonly Stage[], wo
       }
       let first: number[] | null = null;
       for (const i of b.bits) {
-        const q = bits[i]!, foot = b.hinged && (b.lean < 0.5 || stones[i]!.from[1] < b.foot[1] + 9);
+        const q = bits[i]!, foot = b.hinged && (b.lean < 0.5 || stones[i]!.from[1] < b.foot[1] + 9 * big);
         // (Over its hinge its lowest stones grind on the ground: that breaks nothing.)
         const hit = foot ? 'none' : strike(i, on, true);
         if (hit === 'none') {

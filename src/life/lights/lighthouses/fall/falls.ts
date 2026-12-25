@@ -46,6 +46,8 @@ const of = (stage: LifeStage): Falls => {
 export const blowAt = (stage: LifeStage, b: Blow): void => void of(stage).blows.push(b);
 export const takeBlows = (stage: LifeStage): Blow[] => of(stage).blows.splice(0);
 export const tellDown = (stage: LifeStage, id: string, d: Down | null): void => void (d ? of(stage).down.set(id, d) : of(stage).down.delete(id));
+/** This tower is broken: down, or going up again. */
+export const brokenOn = (stage: LifeStage, id: string): boolean => falls.get(stage)?.down.has(id) ?? false;
 /** The tower nearest a point that was hit in the last seconds and is down or coming down. */
 export function downOn(stage: LifeStage, x: number, z: number, near = 60): Down | null {
   let best: Down | null = null, far = near;

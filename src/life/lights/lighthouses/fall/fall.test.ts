@@ -1,11 +1,11 @@
 // What would hurt unseen: a tower that never comes to rest (it would never stand again), or loses stones as it is cut.
 import { expect, it } from 'vitest';
-import { PHAROS_STAGES, pharosMesh } from '@/parts/lights/great/pharos';
+import { towerCut, towerMesh } from '@/parts/lights/lighthouse';
 import { cutTower, type Stone } from './cut';
 import { OVER, RISE, riseAt, towerFall, type Hit } from './fall';
 
 function cut(): Stone[] {
-  const g = cutTower(pharosMesh('lit'), PHAROS_STAGES, 3);
+  const g = cutTower(towerMesh('pharos', 'lit'), towerCut('pharos'), 3);
   for (;;) {
     const r = g.next();
     if (r.done) return r.value;
@@ -17,7 +17,7 @@ it('hit anywhere, twice, at any time, it comes to rest, and every stone goes bac
   const stones = cut();
   expect(stones.length).toBeGreaterThan(100);
   for (const [first, second, wait] of [[8, 30, 3], [40, 5, 5], [60, 60, 0.2]] as const) {
-    const f = towerFall(stones, PHAROS_STAGES, { ground: (x, z) => (Math.hypot(x, z) < 29 ? -4 : null), sea: -12 }, 5);
+    const f = towerFall(stones, towerCut('pharos'), { ground: (x, z) => (Math.hypot(x, z) < 29 ? -4 : null), sea: -12 }, 5);
     f.blow(at(first));
     for (let t = 0; t < wait; t += 0.05) f.step(0.05, () => {});
     f.blow(at(second, [1, 0]));

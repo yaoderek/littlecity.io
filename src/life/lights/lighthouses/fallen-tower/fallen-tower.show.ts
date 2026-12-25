@@ -20,6 +20,7 @@ import { arc, easeIn, easeInOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { pieceMesh, PIECES, pieceSize, stumpMesh } from '@/parts/lights/great/chain';
 import type { ShapePlan } from '@/resolve/plan';
+import { brokenOn } from '../fall/falls';
 import { drawLighthouse, type LighthouseSeen } from '../slot';
 import fallenTower, { N } from './fallen-tower.rules';
 
@@ -82,6 +83,7 @@ interface State {
   up: number;
   going: number;
   shiver: number;
+  broken: boolean;
   off: () => void;
 }
 
@@ -169,7 +171,7 @@ export default defineSystem<State>({
   id: 'lights.lighthouses.fallen-tower',
   order: 45,
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, seen: null, stale: false, stump: null, jagged: false, pieces: [], lying: [], up: 0, going: -1, shiver: Infinity, off: () => {} };
+    const st: State = { stage: ctx.stage, shape: null, seen: null, stale: false, stump: null, jagged: false, pieces: [], lying: [], up: 0, going: -1, shiver: Infinity, broken: false, off: () => {} };
     st.off = drawLighthouse({
       n: N,
       dark: true,
@@ -188,11 +190,18 @@ export default defineSystem<State>({
     st.shape = next.shape;
   },
   update(st, dt) {
-    if (st.stale) {
+    if (st.stale && !st.broken) {
       st.stale = false;
       draw(st);
     }
-    step(st, dt);
+    // (Fighting 38: a missile brought it down: ../fall draws it till it stands again.)
+    const broken = !!st.seen && brokenOn(st.stage, st.seen.id);
+    if (broken !== st.broken) {
+      st.broken = broken;
+      if (broken) clear(st);
+      else st.stale = true;
+    }
+    if (!broken) step(st, dt);
   },
   dispose(st) {
     st.off();

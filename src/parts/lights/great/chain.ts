@@ -297,6 +297,33 @@ export function pieceSize(i: number): { y: number; tall: number; r: number } {
 }
 /** The stump's height (world units). */
 export const STUMP = BREAK[0] * S;
+
+/** (Fighting 38) How each breaks: its stages in the drawing's units, S world units each. */
+export const CHAIN_CUTS = {
+  stripes: { scale: S, stages: [
+    { name: 'steps', y0: -7, y1: 3.4, rings: 2, round: 7, r: 5.6, wall: 1 },
+    { name: 'hall', y0: 3.4, y1: 11, rings: 2, round: 7, r: 3.9, wall: 0.8 },
+    { name: 'shaft', y0: 11, y1: 32.5, rings: 5, round: 6, r: 2.7, wall: 0.7 },
+    { name: 'gallery', y0: 32.5, y1: 34, rings: 1, round: 7, r: 3, wall: 0 },
+    { name: 'lantern', y0: 34, y1: 38.8, rings: 1, round: 7, r: 1.95, wall: 0 },
+    { name: 'sun', y0: 38.8, y1: 49, rings: 1, round: 7, r: 2.2, wall: 0 },
+  ] },
+  stone: { scale: S, stages: [
+    { name: 'steps', y0: -7, y1: 3.3, rings: 2, round: 7, r: 5.9, wall: 1 },
+    { name: 'hall', y0: 3.3, y1: BREAK[0], rings: 2, round: 8, r: DRUMS[0], wall: 0.8 },
+    { name: 'drum 1', y0: BREAK[0], y1: BREAK[1], rings: 2, round: 8, r: DRUMS[1], wall: 0.7 },
+    { name: 'drum 2', y0: BREAK[1], y1: BREAK[2], rings: 2, round: 8, r: DRUMS[2], wall: 0.7 },
+    { name: 'drum 3', y0: BREAK[2], y1: BREAK[3], rings: 2, round: 7, r: DRUMS[3], wall: 0.6 },
+    { name: 'crown', y0: BREAK[3], y1: 51, rings: 2, round: 7, r: 3, wall: 0 },
+  ] },
+  rock: { scale: S, stages: [
+    { name: 'rock', y0: -7, y1: 3.4, rings: 1, round: 8, r: 5.6, wall: 0 },
+    { name: 'foot', y0: 3.4, y1: 11, rings: 2, round: 7, r: 3.2, wall: 0.8 },
+    { name: 'shaft', y0: 11, y1: 29.4, rings: 4, round: 6, r: 2.9, wall: 0.7 },
+    { name: 'lantern', y0: 29.4, y1: 38, rings: 2, round: 7, r: 2.4, wall: 0 },
+    { name: 'mast', y0: 38, y1: 53, rings: 2, round: 2, r: 1, wall: 0 },
+  ] },
+} as const;
 /** The stump still standing (`jagged`: nothing on it yet). */
 export function stumpMesh(jagged: boolean): MeshData {
   return cached(`chain-stump-${jagged ? 1 : 0}`, () => {

@@ -46,8 +46,9 @@ export const PILOT = {
   /** (Fighting 38) A tower's stones burst this near it, if it goes off this near its wall. */
   stones: 6.5,
   wall: 9,
-  /** A tower coming down: the eye is this many times its height off, takes so long to get there, and stays so long after, at most so long. */
-  stand: { off: 0.98, ease: 2.6, after: 1.8, most: 15 },
+  short: 5,
+  /** A tower coming down: the eye is this many times its height off (this at the least), takes so long to get there, and stays so long after, at most so long. */
+  stand: { off: 0.98, least: 19, ease: 2.6, after: 1.8, most: 15 },
 } as const;
 
 /** The enemy's guns at it: how near they open (columns), seconds between one gun's shots, a shot's speed, how wide they aim, how near is a hit. */
@@ -240,7 +241,9 @@ export function createPilot(host: PilotHost): Pilot {
     joinFrom = last;
     const d = mischiefOf(host.stage), town = d.town;
     host.goesOff({ x: p[0], z: p[2] });
-    const was = d.nukeNow(p, (c) => spared(c, host.world().blocks.get(c)?.kind), PILOT.mega);
+    // (On a tower its cloud goes up a little short of it: the stem would hide the fall.)
+    const [bx, , bz] = noseOf({ heading: on.f.heading, pitch: 0 }), short = inSolid(x + bx, y, z + bz) || inSolid(x, y, z) ? PILOT.short : 0;
+    const was = d.nukeNow([p[0] - bx * short, p[1], p[2] - bz * short], (c) => spared(c, host.world().blocks.get(c)?.kind), PILOT.mega);
     const down = new Set<number>();
     for (const h of was.hit) {
       const id = h.stage >= 2 ? town?.structureAt.get(h.cell) : undefined;
@@ -276,12 +279,21 @@ export function createPilot(host: PilotHost): Pilot {
    */
   let stand: { eye: [number, number, number]; aim: [number, number, number]; down: number } | null = null;
   const beside = (o: Flown, base: EyePose, d: Down, dt: number): EyePose => {
-    const { off, ease, after } = PILOT.stand, far = Math.max(PILOT.off, d.tall * off), [dx, dz] = d.dir, f = d.foot;
+    const { off, ease, after } = PILOT.stand, far = Math.max(PILOT.stand.least, d.tall * off), [dx, dz] = d.dir, f = d.foot;
     if (!stand) {
       const spot = (side: number): [number, number, number] => {
         const x = f.x + dx * d.tall * 0.2 - dx * far * 0.42 - dz * side * far * 0.9, z = f.z + dz * d.tall * 0.2 - dz * far * 0.42 + dx * side * far * 0.9;
         let y = SEA_Y + f.y * 0.4 + 4 + d.tall * 0.1;
-        while (y < 60 && (air.solid(x, y - 1, z) || y - 2 < ground(Math.floor(x), Math.floor(z)) * CELL_H)) y += 0.5;
+        // (Over any cliff between it and the tower, its foot and where it comes to lie.)
+        const hides = (to: readonly [number, number, number]): boolean => {
+          for (let i = 1; i < 28; i++) {
+            const k = i / 34;
+            if (ground(Math.floor(x + (to[0] - x) * k), Math.floor(z + (to[2] - z) * k)) * CELL_H > y + (to[1] - y) * k) return true;
+          }
+          return false;
+        };
+        const seen = [[f.x, f.y + d.tall * 0.12, f.z], [f.x + dx * d.tall * 0.7, f.y + d.tall * 0.12, f.z + dz * d.tall * 0.7]] as const;
+        while (y < 60 && (air.solid(x, y - 1, z) || y - 2 < ground(Math.floor(x), Math.floor(z)) * CELL_H || seen.some(hides))) y += 0.5;
         return [x, y, z];
       };
       // (The side it was thrown back to already; the other, if land is in the way there.)

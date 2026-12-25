@@ -45,9 +45,16 @@ const SMALL = 1.1;
 const PART = 260;
 const FLOOR = '#b48a5e', FLOOR_EDGE = '#8a6646';
 
-/** The tower's stones; a yield wherever a frame may end. */
-export function* cutTower(mesh: MeshData, stages: readonly Stage[], seed: number): Generator<void, Stone[]> {
+/** How a tower is cut: its stages in its drawing's own units, and world units for each of them. */
+export interface Cut {
+  stages: readonly Stage[];
+  scale: number;
+}
+
+/** The tower's stones, in world units; a yield wherever a frame may end. */
+export function* cutTower(mesh: MeshData, { stages, scale }: Cut, seed: number): Generator<void, Stone[]> {
   const faces = mergeQuads(polysOf(mesh));
+  if (scale !== 1) for (const p of faces) for (const v of p.v) for (let i = 0; i < 3; i++) v[i]! /= scale;
   yield;
   const groups = new Map<number, Poly[]>();
   const add = (id: number, p: Poly): void => {
@@ -161,8 +168,8 @@ export function* cutTower(mesh: MeshData, stages: readonly Stage[], seed: number
     }
     const from: [number, number, number] = [(lo[0]! + hi[0]!) / 2, (lo[1]! + hi[1]!) / 2, (lo[2]! + hi[2]!) / 2];
     // (Drawn about its own middle.)
-    for (let i = 0; i < p.length; i++) p[i]! -= from[i % 3]!;
-    out.push({ stage: si, from, half: Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!) / 2, thin: Math.max(0.25, s.wall), out: way, mesh: m });
+    for (let i = 0; i < p.length; i++) p[i] = (p[i]! - from[i % 3]!) * scale;
+    out.push({ stage: si, from: [from[0] * scale, from[1] * scale, from[2] * scale], half: (Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!) / 2) * scale, thin: Math.max(0.25, s.wall) * scale, out: way, mesh: m });
   }
   return out;
 }

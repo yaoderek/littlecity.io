@@ -27,8 +27,8 @@ import { PALETTE } from '@/style/palette';
 import { DUSKY } from '@/style/animation';
 import { cached } from './art';
 import { FINDS_LOOK } from './finds';
-import { chainMesh, chainOutline, chainSize, STUMP, type ChainLook } from './great/chain';
-import { PHAROS, PHAROS_FOOT, PHAROS_SHAPE, pharosMesh } from './great/pharos';
+import { CHAIN_CUTS, chainMesh, chainOutline, chainSize, STUMP, type ChainLook } from './great/chain';
+import { PHAROS, PHAROS_CUT, PHAROS_FOOT, PHAROS_SHAPE, pharosMesh } from './great/pharos';
 
 export type TowerLook = Built | ChainLook | 'pharos';
 
@@ -68,6 +68,15 @@ export function towerSize(look: TowerLook): { lamp: number; top: number; r: numb
   if (!isBuilt(look)) return chainSize(look);
   const s = SHAPES[look];
   return { lamp: (s.deck + (ROOM.sill + ROOM.glass) / 2) * s.scale, top: (s.deck + ROOM.tip + 0.1) * s.scale, r: (s.r0 + s.flare) * s.scale };
+}
+
+/** (Fighting 38) How a tower breaks: its stages from the foot up (as src/life/lights/lighthouses/fall/cut.ts asks), in units of `scale`. */
+export function towerCut(look: TowerLook) {
+  if (look === 'pharos') return PHAROS_CUT;
+  if (!isBuilt(look)) return CHAIN_CUTS[look];
+  // (Cut as if it were as big as the others.)
+  const s = SHAPES[look], scale = 0.2 * s.scale, u = 1 / 0.2, stage = (name: string, y0: number, y1: number, rings: number, round: number, r: number, thick: number) => ({ name, y0: y0 * u, y1: y1 * u, rings, round, r: r * u, wall: thick });
+  return { scale, stages: [stage('base', -1.2, 0.34, 1, 7, s.r0 + s.flare, 0.8), stage('shaft', 0.34, s.deck - 0.15, 5, 6, (s.r0 + s.r1) / 2, 0.6), stage('gallery', s.deck - 0.15, s.deck + 0.12, 1, 7, s.r1, 0), stage('lantern', s.deck + 0.12, s.deck + ROOM.tip + 0.1, 1, 7, ROOM.r, 0)] };
 }
 
 /** A tower's drawn shape: how wide it stands at each height, [radius, height] from its foot up. Not `whole`: a stump. */

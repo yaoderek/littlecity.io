@@ -30,9 +30,9 @@ import { firelightMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { glintMesh } from '@/parts/lights/art';
-import { lampGlowMesh, rayMesh, towerBeamMesh, towerMesh, towerOutline, towerSize, type TowerLook } from '@/parts/lights/lighthouse';
+import { PIECES } from '@/parts/lights/great/chain';
+import { lampGlowMesh, rayMesh, towerBeamMesh, towerCut, towerMesh, towerOutline, towerSize, type TowerLook } from '@/parts/lights/lighthouse';
 import { setTowerBoxes } from '@/render/mist';
-import { PHAROS_STAGES } from '@/parts/lights/great/pharos';
 import type { ShapePlan } from '@/resolve/plan';
 import { slotOf } from '@/world/big/chart';
 import { noseOf } from '../sea/missile/flight';
@@ -40,7 +40,6 @@ import { flownOn } from '../sea/missile/pilot';
 import { standSolid } from '../fighting/blast/solid';
 import { PLATEAU } from '../wonders/great-lighthouse';
 import { greatOnWonder } from './chain';
-import type { Stage } from './fall/cut';
 import { Falling, UP } from './fall/falling';
 import { takeBlows, tellDown } from './fall/falls';
 import { drawingOf, tell, type LighthouseSeen } from './slot';
@@ -300,15 +299,15 @@ function drawGulls(st: State, w: Tower, dt: number): void {
   w.startled.forEach((q, i) => q.g.wheel(x + k * 14, z - k * 10, dt, { sits: false, wide: q.from + easeOut(k) * (3 + (i % 3)), lift: y - 1.5 + easeOut(k) * (6 + (i % 4) * 1.3) }, rough()));
 }
 
-/** How a drawn tower breaks: its stages, or null: it does not yet. */
-const stagesOf = (look: TowerLook | null): readonly Stage[] | null => (look === 'pharos' ? PHAROS_STAGES : null);
 /** A missile's tower is made ready to break from this far (columns), and this near its nose (its cosine). */
 const AIMED = { far: 420, nose: 0.86 } as const;
 
 function fallingOf(st: State, w: Tower): Falling | null {
-  const stages = stagesOf(w.look);
-  if (!w.look || !stages || !w.drawn) return null;
+  if (!w.look) return null;
   if (w.fall) return w.fall;
+  // (The Fallen Tower, raised and not yet lit, is drawn by its own; in its pieces there is nothing to fell.)
+  const drawn = w.drawn ?? (w.l.n === FALLEN && (contentOf(st.empire!, fallen)?.up() ?? 0) >= PIECES ? 'dead' : null);
+  if (!drawn) return null;
   const { x, y, z, yaw } = w.foot, land = st.shape!.terrain, size = land.height.length ** 0.5, c = Math.cos(yaw), s = Math.sin(yaw);
   const ground = (lx: number, lz: number): number | null => {
     const gx = Math.floor(x + lx * c + lz * s), gz = Math.floor(z + lz * c - lx * s);
@@ -324,7 +323,7 @@ function fallingOf(st: State, w: Tower): Falling | null {
     }
     if (cells.length) mischiefOf(st.stage).crushNow(cells);
   };
-  return (w.fall = new Falling(st.stage, towerMesh(w.look, w.drawn), stages, w.foot, { ground, sea: SEA_Y - y }, w.seed, crush));
+  return (w.fall = new Falling(st.stage, towerMesh(w.look, drawn), towerCut(w.look), w.foot, { ground, sea: SEA_Y - y }, w.seed, crush));
 }
 
 /** (Fighting 38) What was struck breaks; the tower a missile flies at is made ready; what is down is told, and goes up again. */
@@ -336,7 +335,7 @@ function breakTowers(st: State, dt: number): void {
       const h = Math.max(0, b.y - w.foot.y), out = towerOutline(w.look, true);
       const r = (out.find(([, top]) => top >= h) ?? out[out.length - 1]!)[0], over = Math.max(0, h - out[out.length - 1]![1]);
       if (Math.hypot(Math.max(0, Math.hypot(b.x - w.foot.x, b.z - w.foot.z) - r), over, Math.min(0, b.y - w.foot.y + 6)) > b.near) continue;
-      fallingOf(st, w)?.blow(b);
+      fallingOf(st, w)?.blow({ ...b, reach: Math.min(b.reach, 1.2 + towerSize(w.look).top * 0.07) });
     }
   }
   for (const w of st.towers.values()) {
