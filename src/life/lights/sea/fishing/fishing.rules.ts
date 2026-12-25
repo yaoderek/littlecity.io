@@ -6,6 +6,7 @@
 // Its bag (`state.content.fishing`): when each fished shoal comes back (seconds of play, by its id), whether she has
 // seen a shoal yet, and how many catches she has had.
 
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { key } from '@/core/grid';
 import { defineRules } from '@/empire/lights/shared/content';
 import { fishAboard } from '@/empire/lights/neighbours/owed';
@@ -16,12 +17,10 @@ import { craftUpKey } from '@/empire/lights/sea/upgrades';
 export const FISHING = {
   /** Seconds of play a fished shoal stays thin. */
   again: 240,
-  /** Gold a catch, by its fish. */
-  gold: { cod: 30, mackerel: 25, snapper: 35, tuna: 40 },
 } as const;
 
-export type Catch = keyof typeof FISHING.gold;
-export const CATCHES = Object.keys(FISHING.gold) as Catch[];
+export type Catch = keyof typeof PAY.fish;
+export const CATCHES = Object.keys(PAY.fish) as Catch[];
 
 export interface FishingBag {
   thin: Record<string, number>;
@@ -79,7 +78,7 @@ export default defineRules<FishingBag, Fishing>({
         haul(id, x, z, fish, share = 1) {
           if (thin(id)) return 0;
           // (Fighting 23 §5) A big hold brings in more of it.
-          const gold = Math.round((FISHING.gold[fish] ?? 0) * share * holdShare(s.content.shop, craftUpKey(atHelmOf(ctx)?.craft ?? { kind: 'first', ship: null })));
+          const gold = Math.round((PAY.fish[fish] ? at(PAY.fish[fish], stageOf(s, x, z)) : 0) * share * holdShare(s.content.shop, craftUpKey(atHelmOf(ctx)?.craft ?? { kind: 'first', ship: null })));
           if (gold <= 0) return 0;
           bag.thin[id] = s.played + FISHING.again;
           bag.caught++;

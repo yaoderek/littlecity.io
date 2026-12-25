@@ -34,7 +34,6 @@ export default defineWonder({
   seconds: 12,
   named: 9.3,
   still: 7.9,
-  flows: true,
   shots(s, her) {
     // (Places about him: x east, z north, whichever way she came.)
     const by = (x: number, y: number, z: number) => {

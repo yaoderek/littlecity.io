@@ -1,4 +1,4 @@
-// The wonders that give something, one row each from its own folder (Fighting 31). Owner: Fighting. Pure.
+// The wonders that give something, one row each from its own folder (Fighting 31, 33). Owner: Fighting. Pure.
 import colossus from './colossus/gift';
 import cathedral from './cathedral/gift';
 import floatingIsles from './floating-isles/gift';

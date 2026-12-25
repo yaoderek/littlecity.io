@@ -13,12 +13,12 @@ export default defineScene({
   sees: 'By the town’s trees: three Sawpits at levels 1, 2 and 3 (a loading crane, then the wind engine over the shed). Click one for its card. Pick the Sawpit on the build bar, press R to turn it, and place it by three trees: it costs gold.',
   from: 'town',
   make({ st }) {
-    st.grant({ gold: 9000, blocks: 200 });
+    st.grant({ gold: 20000, blocks: 200 });
     while (st.feedFire());
     st.look();
     const at = row(st, 'sawpit', [1, 2, 3], 3);
     st.tick(65);
-    st.grant({ setGold: 420, setBlocks: 30 });
+    st.grant({ setGold: st.e.specials().find((x) => x.piece === 'sawpit')!.price + 200, setBlocks: 30 });
     round = at.round;
     return { x: at.x, z: at.z, zoom: 3.4 };
   },

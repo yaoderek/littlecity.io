@@ -3,6 +3,7 @@
 
 import type { CellKey, EdgeKey } from '@/core/grid';
 import { SPECIAL_PIECES, type Deal, type NationId, type Power, type ShipKind, type SpecialPiece } from '../../lights-api';
+import { giftShipsToItems } from '../sea/items';
 import { FIRE_LEVELS, SHIP_KINDS, STANDING, WRECK_BLOCKS } from '../tuning';
 import { newSea, readSea, type SeaState } from '../sea/state';
 import { newChain, readChain, type ChainState } from '../lighthouses/state';
@@ -188,7 +189,8 @@ function readLaid(v: unknown): [number, number][] {
 }
 
 /** A saved state read back; anything missing or broken takes its new value (never throws). */
-export function readState(saved: unknown, seed: number, now: number): LightsState {
+export function readState(was: unknown, seed: number, now: number): LightsState {
+  const saved = giftShipsToItems(was); // (Fighting 33) an older save's bell ship and living ship are galleons, and their items hers
   const s = newState(seed, now);
   if (!saved || typeof saved !== 'object' || (saved as { v?: unknown }).v !== 1) return s;
   const o = saved as Partial<Record<keyof LightsState, unknown>>;

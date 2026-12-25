@@ -152,6 +152,11 @@ export class Director {
    * spent, a mend paid for); a reason refuses it. Null in Free build.
    */
   gate: ((tool: 'torch' | 'bomb' | 'nuke' | 'mend', cell: CellKey | null) => string | null) | null = null;
+  /**
+   * Empire only (src/life/lights/fighting/tools): where a bolt, a bomb or the Big One sent to `point` comes down: on the
+   * ship under the pointer, or ahead of one under way. Null (and always in Free build): where it was sent.
+   */
+  aim: ((tool: 'torch' | 'bomb' | 'nuke', point: readonly [number, number, number]) => [number, number, number] | null) | null = null;
   /** Where the reader looks from (degrees; the app sets it each frame): flames are drawn turned toward them. */
   camera = { yaw: 45, pitch: 35 };
 

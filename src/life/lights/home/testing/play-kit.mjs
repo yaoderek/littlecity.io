@@ -7,7 +7,7 @@ export const seen = () => {
   const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   const q = (s) => [...document.querySelectorAll(s)].filter(shown);
   const text = (s) => q(s).map((e) => e.textContent.trim().replace(/\s+/g, ' '));
-  const hand = q('.lc-tutor-hand')[0], ring = q('.lc-tutor-ring')[0], point = q('.lc-tutor-point')[0];
+  const hand = q('.lc-tutor-hand')[0], ring = q('.lc-tutor-ring')[0], point = null;
   const next = q('[data-ui="tutor-next"]')[0], build = q('[data-ui^="build-"]').filter((e) => e.getAttribute('aria-disabled') !== 'true')[0];
   return {
     note: text('.lc-tutor-text')[0] ?? null,

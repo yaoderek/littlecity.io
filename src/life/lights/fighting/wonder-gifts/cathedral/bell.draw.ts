@@ -1,4 +1,4 @@
-// The bell ship's bell as it is seen (Fighting 31): hung in her belfry, swaying with her. It tolls: it swings wide, glows, three rings
+// The Drowned Bell as it is seen on a ship (Fighting 31, 33): hung in its arch, swaying with her. It tolls: it swings wide, glows, three rings
 // run out over the water as far as it is heard, and round the masthead of every enemy it dazed three gold stars go round.
 import { SEA_Y } from '@/core/grid';
 import { PATTERN, MeshBuilder, type MeshData } from '@/gen/mesh';
@@ -8,9 +8,10 @@ import { Pool } from '@/life/lights/sea/met/kit/signs';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { cached } from '@/parts/lights/art';
-import { BELL_AT, bellZ } from '@/parts/actors/ships/gifts/bellship/bellship';
-import { choirBellMesh, goldMesh } from '../../wonder-fights/cathedral/choir.meshes';
-import { hullBy, out, type Kit, type P3 } from '../draw';
+import { bellAt } from '@/parts/actors/ships/items/drowned-bell';
+import { ghostMesh } from '../adrift.meshes';
+import { choirBellMesh } from '../../wonder-fights/cathedral/choir.meshes';
+import { hullBy, out, type Hull, type Kit, type P3 } from '../draw';
 import { TOLL, type Toll } from './toll';
 
 /** A fat five-pointed star, 1 across, standing in the XY plane. */
@@ -48,14 +49,15 @@ const RING = { strokes: 26, life: 2.2 } as const;
 const swingOf = (since: number): number => (since < 7 ? 0.75 * Math.exp(-since * 0.42) * Math.sin(since * 4.4) : 0);
 const at: P3 = [0, 0, 0];
 
-/** One bell in a belfry whose hull is drawn at `m`; `since`: seconds since it tolled. */
-export function drawBell(k: Kit, m: ArrayLike<number>, since: number): void {
+/** The bell in its arch on a hull as drawn; `since`: seconds since it tolled. */
+export function drawBell(k: Kit, h: Hull, since: number): void {
+  const m = h.m, hung = bellAt(h.rig);
   const swing = swingOf(since) + 0.035 * Math.sin(k.t * 1.3);
-  k.cast.put('bell', choirBellMesh, mulInto(k.m, m, fly(0, BELL_AT.y, bellZ(), 0, swing, 0, BELL_AT.size, k.m2)), 1, 0, 0, 0);
+  k.cast.put('bell', choirBellMesh, mulInto(k.m, m, fly(0, hung.y, hung.z, 0, swing, 0, hung.size, k.m2)), 1, 0, 0, 0);
   const glow = Math.max(0, 1 - since / 2.4);
   if (glow <= 0.02) return;
-  out(m, 0, BELL_AT.y - 0.45, bellZ(), at);
-  k.cast.put('gold', goldMesh, place(at[0], at[1], at[2], 0, 1 + 0.6 * glow, 1 + 0.6 * glow, 1 + 0.6 * glow, k.m), 0.6 * glow);
+  out(m, 0, hung.y - 0.5, hung.z, at);
+  k.cast.put('ghost', ghostMesh, place(at[0], at[1], at[2], 0, 1 + 0.6 * glow, 1 + 0.6 * glow, 1 + 0.6 * glow, k.m), 0.6 * glow);
 }
 
 export class Bells {
@@ -70,7 +72,7 @@ export class Bells {
     this.rings.length = 0;
   }
 
-  draw(k: Kit, ships: readonly number[], foes: readonly Foe[]): void {
+  draw(k: Kit, ship: number | null, foes: readonly Foe[]): void {
     const now = k.api.now;
     for (const t of k.api.tolls) {
       if (this.rung.has(t)) continue;
@@ -98,12 +100,11 @@ export class Bells {
       }
     }
     this.strokes?.end();
-    for (const id of ships) {
-      const h = hullBy(k, id);
-      if (!h) continue;
+    const h = ship === null ? null : hullBy(k, ship);
+    if (h) {
       let since = 99;
-      for (const t of k.api.tolls) if (t.ship === `bellship-${id}`) since = Math.min(since, now - t.at);
-      drawBell(k, h.m, since);
+      for (const t of k.api.tolls) if (t.ship.endsWith(`-${ship}`)) since = Math.min(since, now - t.at);
+      drawBell(k, h, since);
     }
     // (The stars, on whichever toll of the last seconds still holds.)
     for (const t of k.api.tolls) {

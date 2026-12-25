@@ -5,6 +5,7 @@
 // turns on her: it goes under, its shadow marked where it will come down, leaps, and falls flat there. It lies winded on the
 // water after: that is when to shoot. (Not an enemy till then: its claim is of the `sea`, as a friendly town's ship is.)
 
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { goneOf, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -35,8 +36,6 @@ export const MANTA = {
   slam: 0.75,
   r: 1.5,
   dies: 5,
-  gold: 40,
-  more: 45,
   lost: 44,
   most: 150,
 } as const;
@@ -92,7 +91,7 @@ export default defineRules<{ met: number; beaten: number }, Manta>({
         k.mark = null;
         go(k, 'dead');
         bag.beaten++;
-        teller.tell('dead', k.x, k.z, { gold: coin(ctx, k.x, k.z, MANTA.gold + MANTA.more * k.strong) });
+        teller.tell('dead', k.x, k.z, { gold: coin(ctx, k.x, k.z, at(PAY.beasts.manta, stageOf(ctx.s, k.x, k.z))) });
       } else teller.tell('hit', k.x, k.z);
       reclaim();
       ctx.emit('changed', null);

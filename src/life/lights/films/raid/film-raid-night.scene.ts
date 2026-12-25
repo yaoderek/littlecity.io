@@ -7,7 +7,7 @@ import { comes, guarded, tillNight } from '../../fighting/town-attack/scenes';
 export default defineScene({
   id: 'film-raid-night',
   name: 'Film: the first attack, by night',
-  sees: 'At the helm in her harbour at night: black sloops are seen, and their film plays: they come out of the fog, her people turn and look, the alarm bell is rung, and from over their heads what is coming. Then the helm exactly as she left it, twelve seconds before they come in.',
+  sees: 'At the helm in her harbour at night: black sloops are seen, and in one move the view flies from her helm to them, coming on out of their fog with red lanterns, and back to the helm exactly as she left it, twelve seconds before they come in.',
   from: 'shipyard-town',
   make({ st, state }) {
     launchAll(st, state, ['cog']);

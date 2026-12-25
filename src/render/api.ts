@@ -81,6 +81,11 @@ export interface EyePose {
   stream?: readonly [x: number, z: number, lift: number];
   /** (Fighting 36) The eye leaned over to its right (degrees): a missile's turn. Left out: level. */
   roll?: number;
+  /**
+   * (Slice 08) How much of the picture is the drawn map, 0 to 1: laid on the sea as this eye sees it, so a view that leaves
+   * the map for the world (and comes back to it) goes in one move. At 1 nothing else is drawn.
+   */
+  map?: number;
 }
 
 export interface Ray {

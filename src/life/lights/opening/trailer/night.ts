@@ -48,6 +48,8 @@ const ARMS: readonly (readonly [number, number, number, number, number])[] = [
 const SUN = unit(TOP);
 
 export class Night {
+  /** Seconds the sea has rocked her while the film's clock waited for the tower: the water never stops. */
+  rock = 0;
   private tower: [Thing, M4][] = [];
   private readonly mist: Many;
   private readonly strokes = new Strokes();
@@ -84,7 +86,7 @@ export class Night {
   draw(t: number, eye: Eye = this.eye(t)): Page {
     const ink = this.ink, props = this.props, off = beamOff(t), on = burns(t), face = Math.exp(-((off / (HALF * 1.25)) ** 2)) * on, near = Math.exp(-((off / (HALF * 3)) ** 2)) * on;
     const caught = smooth(NIGHT.lantern, NIGHT.lantern + 0.5, t) * (t < NIGHT.lantern + 0.25 && hash(Math.floor(t * 12), 9) > 0.6 ? 0.4 : 1);
-    const l = lies(SEAS, t, 0, 0, 2.75), b: BoatPose = { at: [0, l.y, 0], yaw: 2.75, pitch: l.pitch, roll: l.roll, fill: 0.5 + 0.7 * smooth(14.35, 14.8, t), up: t > NIGHT.pass[2] - 0.6 };
+    const l = lies(SEAS, t + this.rock, 0, 0, 2.75), b: BoatPose = { at: [0, l.y, 0], yaw: 2.75, pitch: l.pitch, roll: l.roll, fill: 0.5 + 0.7 * smooth(14.35, 14.8, t), up: t > NIGHT.pass[2] - 0.6 };
     const lamp = lampOf(b, props), dark = hue('#04070f'), lit = hue('#2c6f78');
     const airA = mix3(dark, mix3(lit, PALE, 0.22), face), airB = mix3(hue('#03050b'), hue('#123a4c'), face);
     const look: Look = {
@@ -92,7 +94,7 @@ export class Night {
       ember: { at: lamp, reach: 9.5 * caught + 0.01, colour: [1.3, 0.78, 0.36] },
       beam: { at: TOP, yaw: TO_HER + off, half: HALF, colour: [1.35, 1.2, 0.86], k: on },
     };
-    ink.begin({ far: 5000, ...eye }, look, t);
+    ink.begin({ far: 5000, ...eye }, look, t + this.rock);
     // What the beam finds: nothing; low backs that were not there; arms as high as masts, and higher, standing quite still.
     const up = t < 5.9 ? 0 : t < 9.6 ? 0.075 : 1;
     const arms = (): void => {

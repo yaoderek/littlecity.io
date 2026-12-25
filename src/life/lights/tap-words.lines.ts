@@ -6,6 +6,7 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('tap', {
   en: {
+    'tap.firstboat.sail': 'Push the stick to sail',
     'tap.missile.aboard': 'Missile aboard',
     'tap.missile.keys': 'Left thumb: steer · tap: boom',
     'tap.fishing.hint': 'Cross it slowly: the net comes up full',
@@ -32,6 +33,7 @@ export default defineLines('tap', {
     'tap.harpooners.gift': 'New: Harpoon. Tap Harpoon to hook a ship and haul it in',
   },
   zh: {
+    'tap.firstboat.sail': '推动摇杆航行',
     'tap.missile.aboard': '导弹已就位',
     'tap.missile.keys': '左拇指转向 · 轻触引爆',
     'tap.fishing.hint': '慢慢驶过：渔网满载而归',
@@ -58,6 +60,7 @@ export default defineLines('tap', {
     'tap.harpooners.gift': '新：鱼叉。点“鱼叉”叉住一艘船，把它拖过来',
   },
   es: {
+    'tap.firstboat.sail': 'Mueve la palanca para navegar',
     'tap.missile.aboard': 'Misil a bordo',
     'tap.missile.keys': 'Pulgar izquierdo: girar · toca: ¡bum!',
     'tap.fishing.hint': 'Crúzalo despacio: la red sube llena',
@@ -84,6 +87,7 @@ export default defineLines('tap', {
     'tap.harpooners.gift': 'Nuevo: arpón. Toca Arpón para enganchar un barco y traerlo',
   },
   fr: {
+    'tap.firstboat.sail': 'Pousse le stick pour naviguer',
     'tap.missile.aboard': 'Missile à bord',
     'tap.missile.keys': 'Pouce gauche : diriger · touche : boum',
     'tap.fishing.hint': 'Traverse-le lentement : le filet remonte plein',
@@ -110,6 +114,7 @@ export default defineLines('tap', {
     'tap.harpooners.gift': 'Nouveau : harpon. Touche Harpon pour accrocher un navire et le tirer à toi',
   },
   pt: {
+    'tap.firstboat.sail': 'Mova o direcional para navegar',
     'tap.missile.aboard': 'Míssil a bordo',
     'tap.missile.keys': 'Polegar esquerdo: virar · toque: bum',
     'tap.fishing.hint': 'Atravesse devagar: a rede sobe cheia',
@@ -136,6 +141,7 @@ export default defineLines('tap', {
     'tap.harpooners.gift': 'Novo: arpão. Toque em Arpão para fisgar um navio e puxá-lo',
   },
   ja: {
+    'tap.firstboat.sail': 'スティックを倒して進む',
     'tap.missile.aboard': 'ミサイル搭載',
     'tap.missile.keys': '左の親指：操縦・タップ：爆発',
     'tap.fishing.hint': 'ゆっくり通ろう：網がいっぱいで上がる',
@@ -162,6 +168,7 @@ export default defineLines('tap', {
     'tap.harpooners.gift': '新しい装備：銛。「銛」をタップして船に打ち込み、引き寄せる',
   },
   ko: {
+    'tap.firstboat.sail': '스틱을 밀어 항해',
     'tap.missile.aboard': '미사일 탑재',
     'tap.missile.keys': '왼쪽 엄지: 조종 · 탭: 폭발',
     'tap.fishing.hint': '천천히 지나가세요: 그물이 가득 차요',
@@ -188,6 +195,7 @@ export default defineLines('tap', {
     'tap.harpooners.gift': '새 장비: 작살. 작살을 눌러 배를 걸고 끌어오세요',
   },
   de: {
+    'tap.firstboat.sail': 'Schieb den Stick zum Segeln',
     'tap.missile.aboard': 'Rakete an Bord',
     'tap.missile.keys': 'Linker Daumen: lenken · tippen: Bumm',
     'tap.fishing.hint': 'Fahr langsam hinüber: Das Netz kommt voll herauf',
@@ -214,6 +222,7 @@ export default defineLines('tap', {
     'tap.harpooners.gift': 'Neu: Harpune. Tippe auf Harpune, um ein Schiff festzuhaken und heranzuziehen',
   },
   tr: {
+    'tap.firstboat.sail': 'Yelken için kolu it',
     'tap.missile.aboard': 'Füze hazır',
     'tap.missile.keys': 'Sol başparmak: yön ver · dokun: bum',
     'tap.fishing.hint': 'Yavaşça geç: ağ dolu çıkar',

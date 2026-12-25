@@ -7,7 +7,7 @@ import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
 import { stanceOf } from '../neighbours/towns';
 import { ASSAULT, FORT_REBUILD, FORTS, MEND, RAID, SHIP_WAR } from '../tuning';
-import { assaultRaider, chooseRaider, FIGHTING_BAG, fightingBag, heldHard, leadOf, raiderOfRaid, raidSize, readFightingBag, seaAttacksOf, stolenBy, stolenFrom } from './raids';
+import { assaultRaider, bossFight, chooseRaider, FIGHTING_BAG, fightingBag, heldHard, leadOf, nextIn, raiderOfRaid, raidSize, readFightingBag, seaAttacksOf, theftOf } from './raids';
 import { endLine, isOutcome, type RaidOutcome } from './raid-plan';
 import { assaultSize } from './war';
 import { foesApi, installFoes } from './foes';
@@ -15,7 +15,7 @@ import { isWorlds } from '../shared/own';
 import { dropUpgrades } from '../sea/upgrades';
 import { powerOf } from '../lighthouses/powers';
 import { dropGear } from '../sea/gear';
-import { buyPowerOf, installPowers, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
+import { buyPowerOf, givePowerOf, installPowers, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
 
 /** Fighting's own bag of the save (`s.content['@fighting']`, raids.ts): whether a raid has burnt anything yet (the end line's Mend hint), the raids' kinds. */
 export { FIGHTING_BAG };
@@ -28,11 +28,14 @@ interface RaidHolds {
   part: 'day' | 'dusk' | 'night' | 'dawn';
   /** Raids begun in this session: one under way that was not (a save made mid-raid) is closed at once, nothing lost. */
   begun: Set<number>;
+  /** (Fighting 34) Nobody has touched the game for a while: the clock stands still; and for how long so far. */
+  idle: boolean;
+  idleFor: number;
 }
 const holdsOf = new WeakMap<Ctx, RaidHolds>();
 const holds = (ctx: Ctx): RaidHolds => {
   let h = holdsOf.get(ctx);
-  if (!h) holdsOf.set(ctx, (h = { why: new Set(), lastPlayed: null, part: 'day', begun: new Set() }));
+  if (!h) holdsOf.set(ctx, (h = { why: new Set(), lastPlayed: null, part: 'day', begun: new Set(), idle: false, idleFor: 0 }));
   return h;
 };
 
@@ -65,15 +68,31 @@ export function installFighting(ctx: Ctx): void {
     const clamp = (v: number) => Math.max(0, Math.min(m.size - 1, Math.round(v)));
     return { x: clamp(cx + Math.cos(a) * reach), z: clamp(cz + Math.sin(a) * reach) };
   }
+  /**
+   * (Fighting 34) The one clock of every attack: it stands still while she is idle, runs no nearer than RAID.afterHold as she
+   * is back, and never comes within RAID.sailing seconds of her first sailing. A save raided already sailed long ago.
+   */
+  function raidClock(dt: number): void {
+    const r = s.raid;
+    const idle = s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin;
+    if (r.nextAt !== null && idle) r.nextAt += dt;
+    if (r.nextAt !== null && !idle && held.idleFor > RAID.touchedWithin) r.nextAt = Math.max(r.nextAt, s.played + RAID.afterHold);
+    held.idle = idle;
+    held.idleFor = idle ? held.idleFor + dt : 0;
+    if (!s.sea.sailed) return;
+    const at = readFightingBag(s).sailedAt, sailedAt = typeof at === 'number' && Number.isFinite(at) ? at : (fightingBag(s).sailedAt = r.count > 0 ? 0 : s.played);
+    if (r.nextAt !== null && r.nextAt < sailedAt + RAID.sailing) r.nextAt = sailedAt + RAID.sailing;
+  }
   function raidTick(): boolean {
     const r = s.raid;
     // While a hold is on (away from the town, at a helm, in a fight) the time to the next raid does not run.
     const dt = held.lastPlayed === null ? 0 : Math.max(0, s.played - held.lastPlayed);
     held.lastPlayed = s.played;
+    if (!r.under) raidClock(dt);
     // (Fighting 30: once attacks from the sea come for her town it runs on while she is only elsewhere: they come then too.)
     const sea = seaAttacksOf(ctx), soft = held.why.size > 0, dark = held.part === 'dusk' || held.part === 'night';
     const seaComes = !!sea && r.count > 0 && sea.ready(r.count);
-    if ((seaComes ? heldHard(held.why) : soft) && !r.under && r.nextAt !== null) r.nextAt += dt;
+    if (!held.idle && (seaComes ? heldHard(held.why) : soft) && !r.under && r.nextAt !== null) r.nextAt += dt;
     // A save made mid-raid: nothing of it is on the screen, so it is called off with nothing lost. It was not seen off
     // (leaving at the bell must not count as answering it): the same raid comes again once she has been back a while.
     if (r.under && !held.begun.has(r.under.id)) {
@@ -87,12 +106,17 @@ export function installFighting(ctx: Ctx): void {
     }
     if (r.under) {
       // Never reported (the page closed mid-raid and Defence did not take it up): closed, nothing lost.
-      if (!sea?.under(r.under.id) && s.played - r.under.startedAt >= RAID.staleAfter) closeRaid({ repelled: true, burnt: 0, stolen: false });
+      if (!sea?.under(r.under.id) && s.played - r.under.startedAt >= RAID.staleAfter) closeRaid({ repelled: true, burnt: 0, stolen: false, prize: null });
       return false;
     }
     if (r.nextAt === null || s.played < r.nextAt) return false;
     // Only while playing: an idle game is never attacked (design 11.2; Review Focus 1).
-    if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) return false;
+    if (held.idle) return false;
+    // (Fighting 34) Nor in a boss fight: it waits till that is over.
+    if (bossFight(ctx)) {
+      r.nextAt = s.played + RAID.afterHold;
+      return false;
+    }
     if (seaComes && !heldHard(held.why) && sea.wants({ count: r.count, soft, dark })) {
       const id = r.nextId;
       if (sea.begin(id, { soft, dark })) {
@@ -126,12 +150,17 @@ export function installFighting(ctx: Ctx): void {
     emit('raid', { id, ...size, from: raidFrom(id), warned, landsIn: leadOf(ctx, warned ? RAID.warnedLead : RAID.unwarnedLead), first, ...(friend ? { warnedBy: friend.name } : {}) });
     return true;
   }
-  function closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean }) {
+  /**
+   * `took`: gold already carried off in it (an attack from the sea takes it as the chest comes aboard). (Fighting 37)
+   * `prize`: the power a raid beaten off leaves her (lightning; null: none).
+   */
+  function closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean; took?: number; prize?: string | null }) {
     const r = s.raid;
     const under = r.under!;
     const kind = raiderOfRaid(ctx, under.id);
-    const stolen = rep.stolen ? stolenBy(kind, s.gold, under.first) : 0;
-    s.gold -= stolen;
+    const left = rep.stolen ? theftOf(ctx, { first: under.first }) : 0;
+    s.gold -= left;
+    const stolen = left + (rep.took ?? 0);
     const burnt = Math.max(0, Math.floor(rep.burnt));
     const seenOff = burnt === 0;
     // A nation's kind beaten off weakens their fort, as their assault does.
@@ -140,8 +169,9 @@ export function installFighting(ctx: Ctx): void {
     else r.owed = true;
     r.under = null;
     if (burnt > 0) fightingBag(s).grace = true;
-    const sea = seaAttacksOf(ctx);
-    r.nextAt = s.played + (sea?.ready(r.count) ? sea.every(under.id) : RAID.every) * (powerOf(s, 'guard') ?? 1); // (Lighthouses 10: the Colossus keeps them off)
+    if (rep.repelled && rep.prize !== null) givePowerOf(ctx, rep.prize ?? 'lightning');
+    r.nextAt = s.played + nextIn(ctx, under.id) * (powerOf(s, 'guard') ?? 1); // (Lighthouses 10: the Colossus keeps them off)
+    if (left > 0 && !under.first) seaAttacksOf(ctx)?.robbed(left);
     emit('raidEnded', { id: under.id, repelled: rep.repelled, burnt, gold: stolen });
     ctx.checkChapter();
     emit('changed', null);
@@ -175,6 +205,8 @@ export function installFighting(ctx: Ctx): void {
       if (n.nextAt === null || s.played < n.nextAt) continue;
       // Only while playing: an idle game is never attacked (Review Focus 1).
       if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) continue;
+      // (Fighting 34) It comes in the place of a raid, as one is due: all attacks go by one clock.
+      if (s.raid.under || (s.raid.nextAt !== null && s.played < s.raid.nextAt) || bossFight(ctx)) continue;
       const cannons = ctx.world ? [...ctx.world.blocks.values()].filter((b) => b.kind === 'cannon' && !b.ruin && !isWorlds(b.seq, s)).length : 0;
       const size = assaultSize(id, cannons);
       const aid = s.raid.nextId++;
@@ -182,6 +214,7 @@ export function installFighting(ctx: Ctx): void {
       n.under = { id: aid, startedAt: s.played };
       n.count++;
       n.nextAt = null;
+      if (s.raid.nextAt !== null) s.raid.nextAt = s.played + nextIn(ctx, aid) * (powerOf(s, 'guard') ?? 1);
       if (!s.raided) {
         s.raided = true;
         ctx.restaff();
@@ -195,8 +228,9 @@ export function installFighting(ctx: Ctx): void {
   function closeAssault(id: NationId, rep: { repelled: boolean; burnt: number; stolen: boolean }) {
     const n = ctx.nation(id);
     const under = n.under!;
-    const stolen = rep.stolen ? stolenFrom(s.gold, false) : 0;
+    const stolen = rep.stolen ? theftOf(ctx) : 0;
     s.gold -= stolen;
+    if (stolen > 0) seaAttacksOf(ctx)?.robbed(stolen);
     const burnt = Math.max(0, Math.floor(rep.burnt));
     if (burnt > 0) s.raid.owed = true;
     n.under = null;

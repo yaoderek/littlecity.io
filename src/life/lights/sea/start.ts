@@ -39,7 +39,7 @@ import { findPieceYards } from '@/empire/lights/sea/yard';
 import { CELL_H, key, keyX, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
-import { AIM_CLIMB } from '@/life/lights/fighting/blast/arc';
+import { gunOnRay, upHigh } from '@/life/lights/fighting/blast/aim-gun';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
@@ -138,6 +138,7 @@ import { chartSource } from './chart/source';
 import { mountHelmButtons } from './chart/helm-buttons';
 import { mountWorldMap } from './chart/world-map';
 import { treasureKey } from './treasure/card';
+import { dropKey } from '../fighting/wonder-gifts/drop-card';
 import './sea.css';
 import { createLead, HELP, helpFoe, wordsIn } from './touch/aim-help';
 import { mountHelmTouch, type HelmTouch, type TouchAct } from './touch/controls';
@@ -702,6 +703,8 @@ export function startSea(host: SeaHost): Sea {
     click: (_x: number, _y: number, eye: EyePose, at: HelmClick) => helmClick({ ...at }, eye),
     act: () => void doOffer(ringedNow()),
     rush: () => contentOf(empire, dolphins)?.rush ?? 0,
+    chase: () => race?.chase ?? null,
+    roof: (ex: number, ez: number, x: number, z: number) => race?.roof(ex, ez, x, z) ?? null,
     shake: (dt: number) => viewShake(view.stage, dt),
     pilot: (dt: number, input: JobInput, shown: EyePose | null) => pilot.step(dt, input, shown, host.jobs.frame.mouse === 'freed'),
     // (No line at the bottom for what is in reach: the ring's word carries the key.)
@@ -733,7 +736,10 @@ export function startSea(host: SeaHost): Sea {
       sayLack(line);
     },
     // (Sea 37) Mooring: E at a dock of hers, and she sails in to it, the view still behind her, and is tied there.
-    dock: () => (voyage.helm && craftShip() !== null ? voyage.dock() : null),
+    dock: () => {
+      if (leaving && hyp(voyage.boat.x - leaving.x, voyage.boat.z - leaving.z) > BERTH_REACH + 4) leaving = null;
+      return voyage.helm && !leaving && craftShip() !== null ? voyage.dock() : null;
+    },
     moor: () => {
       return craftShip() !== null && voyage.moor() !== null;
     },
@@ -770,9 +776,11 @@ export function startSea(host: SeaHost): Sea {
     let from: readonly [number, number] | null = [W() / 2, H() / 2];
     if (f) {
       const b = voyage.boat, d = hyp(f.x - b.x, f.z - b.z);
-      const p = lead.at(f, mortar ? MORTAR.flight + MORTAR.flightPer * d : flightOf(d));
+      // (Fighting 35: a gun up on a tower is aimed at up there; it needs no lead.)
+      const gunUp = mortar ? undefined : empire.foes().find((q) => q.id === f.id && upHigh(q));
+      const p: { x: number; z: number; y?: number } = gunUp ? { x: gunUp.x, z: gunUp.z, y: gunUp.muzzle! } : lead.at(f, mortar ? MORTAR.flight + MORTAR.flightPer * d : flightOf(d));
       if (Math.abs(dx) + Math.abs(dy) < 1) return p;
-      from = projectEye(eye, [p.x, SEA_Y, p.z], W(), H());
+      from = projectEye(eye, [p.x, p.y ?? SEA_Y, p.z], W(), H());
       if (!from) return p;
     }
     return at(eyeRay(eye, Math.max(0, Math.min(W(), from[0] + dx)), Math.max(0, Math.min(H(), from[1] + dy)), W(), H()));
@@ -851,7 +859,7 @@ export function startSea(host: SeaHost): Sea {
   };
   /**
    * (2026-12-15, Derek: "if there's a wall you can aim up on it a bit") Where her aim first meets what stands (a
-   * block that is not rubble, or the land) within her reach and a few cells over the water: the point a little inside
+   * block that is not rubble, or the land) within her reach (Fighting 35: at any height): the point a little inside
    * it, at its height. Past that, or with nothing in the way, where the ray meets the water (`waterAt`).
    */
   /**
@@ -888,9 +896,12 @@ export function startSea(host: SeaHost): Sea {
     const sea = waterAt(ray);
     const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
     const len = Math.hypot(d[0]!, d[1]!, d[2]!);
-    if (!sea || len < 1e-9 || d[1]! >= 0) return sea;
     const b = voyage.boat, g = contentOf(empire, gun);
     const reach = (g?.reach(voyage.craft as Parameters<Gun['reach']>[0]) ?? 0) + 1;
+    // (Fighting 35) A gun up on a tower or a wall first of all, at any height: looked up at over the horizon too.
+    const high = gunOnRay(empire.foes(), o, d, b, reach - 1);
+    if (high) return high;
+    if (!sea || len < 1e-9 || d[1]! >= 0) return sea;
     const w = host.world();
     const k = (0.5 * CELL_H - o[1]!) / d[1]!;
     const step = 0.15 / len;
@@ -904,7 +915,7 @@ export function startSea(host: SeaHost): Sea {
     for (let t = 0; t < k; t += step) {
       if (flesh && t >= flesh.t) return { x: flesh.x, z: flesh.z, y: flesh.y };
       const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;
-      if (y > SEA_Y + AIM_CLIMB + CELL_H || hyp(x - b.x, z - b.z) > reach) continue;
+      if (hyp(x - b.x, z - b.z) > reach) continue;
       const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
       if (cx < 0 || cz < 0 || cx >= plan.size || cz >= plan.size) continue;
       const land = (host.height[cx + cz * plan.size] ?? 0) > cy;
@@ -1052,6 +1063,10 @@ export function startSea(host: SeaHost): Sea {
   };
   /** Columns a screen's height shows at zoom 1 (the 48-column island). */
   const pxPerColumn = (zoom: number): number => (view.canvas.clientHeight / 48) * zoom;
+  /** (Sea 46) Her very first helm, till she first sails: one line, "W to sail". */
+  let firstHelm = false;
+  /** (Sea 46) Where she first cast off, till she is well away from it: no "Moor" as she only just leaves. */
+  let leaving: { x: number; z: number } | null = null;
   const takeHelm = (): boolean => {
     // (Fighting 12) Her first boat is lost and none is laid again: the shipyard is the way back to sea.
     // (Lighthouses 08b: unless a ship of hers lies at home, whose helm she takes instead.)
@@ -1065,6 +1080,8 @@ export function startSea(host: SeaHost): Sea {
     if (ok && voyage.craft.kind === 'first' && boatNow.length > 0 && empire.castOff('first', true) === null) {
       boatNow = empire.boatSteps();
       host.keep();
+      firstHelm = !touch;
+      leaving = { x: voyage.boat.x, z: voyage.boat.z };
     }
     return ok;
   };
@@ -1084,7 +1101,7 @@ export function startSea(host: SeaHost): Sea {
     if (!a || !to || !voyage.repaired || voyage.launching || voyage.craft.kind === 'dinghy' || hyp(to.x - b.x, to.z - b.z) < TRAVEL.home) return null;
     if (inFight()) return 'fight';
     if (!go) return 'ok';
-    const foe = a.ships.find((s) => s.mode !== 'sunk') ?? a.ships[0]!;
+    const foe = a.ships.find((s) => s.mode === 'runs') ?? a.ships.find((s) => s.mode !== 'sunk') ?? a.ships[0]!;
     return arrive({ x: to.x, z: to.z, heading: headingOf(foe.x - to.x, foe.z - to.z) }) ? 'ok' : null;
   };
   /** A foe near her, or one laying its guns on her: no going anywhere at once. */
@@ -1213,7 +1230,7 @@ export function startSea(host: SeaHost): Sea {
   // A click on her as she lies (or E while she glows under the pointer): the helm. (Sea 27: she glows and is picked
   // by her drawing, ../fighting/fleet/pier-helm.ts; no "Take the helm" pill.)
   setWheelAct(view.stage, () => {
-    if (!voyage.repaired || voyage.onSand || host.jobs.frame.active !== null) return;
+    if (!voyage.repaired || host.jobs.frame.active !== null) return;
     void takeHelm();
   });
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
@@ -1686,6 +1703,8 @@ export function startSea(host: SeaHost): Sea {
       }
     },
     frame: () => host.jobs.frame,
+    helm: () => ({ steer: voyage.steer, throttle: voyage.throttle }),
+    drive: (at) => void Object.assign(voyage.boat as Boat, at),
   });
   /** (2026-12-25) The next ship of hers with her takes the helm where it is (../fighting/command/next). False: none near. */
   const helmOfNext = (): boolean => {
@@ -1713,6 +1732,11 @@ export function startSea(host: SeaHost): Sea {
     return helmKey(e);
   };
   const helmKey = (e: KeyboardEvent): boolean => {
+    // (Fighting 33) E fits a beaten giant's item just taken out of the water, while its card is open.
+    if (host.jobs.frame.active === 'helm' && voyage.helm && dropKey(e)) {
+      e.preventDefault();
+      return true;
+    }
     // (Sea 42) N brings the treasure map out; its numbers while it is open.
     if (host.jobs.frame.active === 'helm' && treasureKey(e)) {
       e.preventDefault();
@@ -1853,7 +1877,12 @@ export function startSea(host: SeaHost): Sea {
         } else if (keysSaid.seen) keysSaid.done = true;
       }
       // (Look 04: on a phone no line: her first helm shows the stick as a picture, ./touch/controls.ts.)
-      const keys = !touch && steering && !pilot.on && !keysSaid.done && !host.jobs.frame.gliding;
+      // (Sea 46) At her very first helm one line, from the click on, gone at the first press; no list of keys after it.
+      if (firstHelm && atHelm && voyage.throttle > 0.1) {
+        firstHelm = false;
+        keysSaid.seen = keysSaid.done = true;
+      }
+      const keys = !touch && steering && !pilot.on && !keysSaid.done && (firstHelm || !host.jobs.frame.gliding);
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
@@ -1870,7 +1899,7 @@ export function startSea(host: SeaHost): Sea {
       chart.step(dt, charting && !worldMap.open);
       helmButtons.show(charting, host.menu?.ready() ?? false);
       if (keys !== keysUp) {
-        if (keys) keysLine.textContent = keysText();
+        if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
         if (!keys) keysFade = KEYS.fade;
       }
@@ -1886,11 +1915,11 @@ export function startSea(host: SeaHost): Sea {
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
       }
       // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
-      // (Sea 30) Rough water takes a share of it too. (Sea 36) Dolphins at her bow carry her along quicker.
+      // (Sea 30) Rough water takes a share of it too (Sea 44: none in a race, her rivals sail the same water). (Sea 36) Dolphins at her bow carry her along quicker.
       // (Sea 43) And her storm keel, and what is up from her belt: a kite sail, an anchor dragging, oars.
       const upKey = craftUpKey(voyage.craft), sash = contentOf(empire, beltRules), shopBag = contentOf(empire, shopRules)?.bag;
       const keel = keelShare(shopBag, upKey);
-      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z, voyage.craft.kind, keel) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
+      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? (racing(empire) ? 1 : roughPace(empire, b.x, b.z, voyage.craft.kind, keel)) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(shopBag, upKey) * scaleTurn(contentOf(empire, serpent)) * (voyage.helm ? (sash?.turn ?? 1) : 1);
       (b as Boat).oars = fitted(shopBag, upKey, 'oars');

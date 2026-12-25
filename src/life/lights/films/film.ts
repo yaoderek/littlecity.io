@@ -43,7 +43,7 @@ export interface FilmKit {
 }
 
 export interface Playing {
-  /** Everything it shows has been made: the cloud it is seen again through stays till then (never long). */
+  /** Everything it shows has been made (asked for a still alone; a film that is flown to is asked for once it is: `due`). */
   ready?(): boolean;
   /** Once a frame from the moment its set is laid: `t` seconds into the film; before 0 the view is still flying in, past its end flying home. */
   step(t: number, dt: number, signals: Signals): void;
@@ -64,7 +64,7 @@ export interface FilmDef {
   id: string;
   /** Its name, said once low on the picture, and the Almanac's. */
   name(): string;
-  /** 4 to 9 seconds; a wonder's up to 12. */
+  /** 4 to 9 seconds; a wonder's up to 12. A short one (`way`) 1.5 or more. */
   seconds: number;
   /** When its name comes (seconds in). */
   named: number;
@@ -73,8 +73,8 @@ export interface FilmDef {
   sided?: false;
   /** The side its eyes stand on, where the film knows better than what stands clear. */
   side?(k: FilmKit, at: Place): 1 | -1 | null;
-  /** The view flies into it and home. (Until all do: without it, through cloud.) */
-  flows?: true;
+  /** The most seconds its way in and its way home take, for one that must be over soon. */
+  way?: { readonly in: number; readonly out: number };
   /** Its name as this Empire has it, if not `name`'s. */
   titled?(k: FilmKit): string | null;
   due?(k: FilmKit): Place | null;
@@ -91,7 +91,8 @@ export interface Film extends FilmDef {
 
 export function defineFilm(f: FilmDef): Film {
   if (!/^[a-z][a-z0-9-]*$/.test(f.id)) throw new Error(`defineFilm: '${f.id}' is not a film's name (a-z, 0-9, -)`);
-  if (!(f.seconds >= 4 && f.seconds <= 12)) throw new Error(`defineFilm: '${f.id}' is ${f.seconds} s long (4 to 12)`);
+  const least = f.way ? 1.5 : 4;
+  if (!(f.seconds >= least && f.seconds <= 12)) throw new Error(`defineFilm: '${f.id}' is ${f.seconds} s long (${least} to 12)`);
   return Object.freeze({ ...f, $type: 'film' as const });
 }
 

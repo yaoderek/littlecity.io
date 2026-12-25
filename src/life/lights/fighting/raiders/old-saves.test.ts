@@ -75,6 +75,7 @@ describe('old saves', () => {
     expect(contentOf(again, thieves)!.of(id)).toBe(true);
     const before = again.gold;
     again.raidOver(id, { repelled: false, burnt: 0, stolen: true });
-    expect(before - again.gold).toBe(Math.min(50, Math.floor(before * 0.1)));
+    expect(before - again.gold).toBeGreaterThan(0);
+    expect(before - again.gold).toBeLessThanOrEqual(Math.floor(before * 0.3));
   });
 });

@@ -203,6 +203,15 @@ export function createMischiefTools(host: {
         hint(tool);
         return true;
       }
+      // Empire (Fighting 37): on a raider's ship under the pointer.
+      const aimed = pick && pick.hit === 'water' && (tool === 'torch' || tool === 'bomb' || tool === 'nuke') ? (director.aim?.(tool, pick.point) ?? null) : null;
+      if (aimed) {
+        if (!paid(tool as 'torch' | 'bomb' | 'nuke', null)) return false;
+        if (tool === 'nuke') director.dropNuke(aimed);
+        else if (tool === 'bomb') director.dropBomb(aimed);
+        else director.strikeVessel(aimed);
+        return true;
+      }
       if (tool === 'bomb' || tool === 'nuke') {
         if (!pick) return false;
         // On whatever was clicked: a roof, the ground, the sea.

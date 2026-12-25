@@ -2,7 +2,7 @@
 // Owner: Platform.
 
 import type { Empire } from '../../lights-api';
-import { AWAY_MIN, BLOCK_EASE, BOAT_MAX, BOAT_SIGHTED, MAX_TICK } from '../tuning';
+import { AWAY_MIN, BLOCK_EASE, BLOCK_WORKS, BOAT_MAX, BOAT_SIGHTED, IDLE, MAX_TICK } from '../tuning';
 import { awayEarnings, awayHours } from './away';
 import type { Ctx } from './context';
 import { coinOf } from './ledger';
@@ -10,6 +10,8 @@ import { coinOf } from './ledger';
 export function installClock(ctx: Ctx): void {
   const s = ctx.s;
   const emit = ctx.emit;
+  // (An Empire never touched, a model's or a test's, never rests.)
+  const resting = (): boolean => s.lastTouch !== null && s.played - s.lastTouch > IDLE.after;
   function tick(clock: number, play: number): void {
     const dt = ctx.lastPlay === null ? 0 : Math.max(0, Math.min(MAX_TICK, play - ctx.lastPlay));
     // Clock time the play did not cover is time away (a hidden tab); a blink of it is only a pause.
@@ -25,9 +27,11 @@ export function installClock(ctx: Ctx): void {
     if (dt <= 0) return;
     s.played += dt;
     let changed = false;
+    // (Home 33) What the town makes in this tick: resting, a quarter of it.
+    const works = resting() ? dt * IDLE.share : dt;
     for (const p of ctx.list) {
       if (!p.staffed || p.rate <= 0) continue;
-      const m = (s.made[p.key] ?? 0) + p.rate * dt;
+      const m = (s.made[p.key] ?? 0) + p.rate * works;
       const coin = coinOf(p.rate);
       if (m >= coin) {
         const n = Math.floor(m / coin);
@@ -37,8 +41,8 @@ export function installClock(ctx: Ctx): void {
         changed = true;
       } else s.made[p.key] = m;
     }
-    if (ctx.ripen(dt)) changed = true;
-    if (ctx.cutTick(dt)) changed = true;
+    if (ctx.ripen(works)) changed = true;
+    if (ctx.cutTick(works)) changed = true;
     if (ctx.warTick()) changed = true;
     // The bought blocks' price eases back a step each minute of play without buying (mend 5).
     const ease = s.bought.blocks > 0 ? BLOCK_EASE / Math.max(1, ctx.realm.count('marketpost')) : BLOCK_EASE;
@@ -91,19 +95,26 @@ export function installClock(ctx: Ctx): void {
   }
   function payAway(): void {
     const hours = awayHours(ctx.halls, ctx.warehouses);
-    // Ripe bubbles go on swelling while away, up to the away limit.
+    // (Home 33) What the time away was worth: a quarter of IDLE.most seconds at the most, for the gold, the bubbles and the Blocks.
+    const works = Math.min(ctx.awaySeconds, IDLE.most) * IDLE.share;
     for (const k of s.ripe) {
       const w = (s.swell[k] ??= { play: 0, away: 0 });
-      w.away = Math.min(hours * 3600, w.away + ctx.awaySeconds);
+      w.away = Math.max(w.away, Math.min(IDLE.most * IDLE.share, w.away + works));
     }
     const a = awayEarnings(ctx.list, ctx.awaySeconds, hours);
     ctx.awaySeconds = 0;
+    for (const p of ctx.list) {
+      if (!p.work || p.work.blocks <= 0) continue;
+      const t = (s.cut[p.key] ?? 0) + works * p.work.blocks, n = Math.floor(t / BLOCK_WORKS.every);
+      s.cut[p.key] = t - n * BLOCK_WORKS.every;
+      if (n > 0) ctx.addBlocks(n, p.at, p.kind as 'sawpit');
+    }
     if (a.gold <= 0) return;
     s.gold += a.gold;
     emit('away', a);
     emit('changed', null);
   }
-  Object.assign(ctx, { tick, payAway });
+  Object.assign(ctx, { tick, payAway, resting });
 }
 
 export function clockApi(ctx: Ctx): Partial<Empire> {
@@ -112,6 +123,9 @@ export function clockApi(ctx: Ctx): Partial<Empire> {
     tick: ctx.tick,
     touched() {
       s.lastTouch = s.played;
+    },
+    get resting() {
+      return ctx.resting();
     },
   };
 }
