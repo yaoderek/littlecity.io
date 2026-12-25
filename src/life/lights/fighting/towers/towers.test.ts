@@ -17,7 +17,7 @@ import { inNear, SLOTS, slotBox } from '@/world/big/chart';
 import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type EmpireWorld } from '@/world/big/empire-world';
 import { REGIONS } from '@/world/big/regions';
 import { LOOKOUT, TOWER_WATCH, TOWERS } from '@/world/big/towers';
-import { AIM_CLIMB, FALL_Y, MUZZLE_Y, SHOT, shotOf } from '../blast/arc';
+import { MUZZLE_Y, raise, SHOT, shotOf } from '../blast/arc';
 import { gunSea } from '../guns/sea';
 import { strikeFoe } from '@/empire/lights/fighting/foes';
 import wonderGuns, { ARMOUR, armourOf, WGUN } from '../wonder-guns/wonder-guns.rules';
@@ -47,7 +47,7 @@ describe('the lookout towers on the chart', () => {
       expect(ground(t.x, t.z), t.id).toBeGreaterThanOrEqual(3);
       const guns = p.cells.filter((c) => g.world.blocks.get(c)?.kind === 'cannon');
       expect(guns.length, t.id).toBe(t.guns);
-      // From open water within her long gun's reach, aimed at each gun (laid up to her climb), the ball comes down on
+      // From open water within her long gun's reach, aimed at each gun, the ball comes down on
       // the tower or the rock under it: within the gun's hull and the blast's circle.
       let spots = 0;
       for (let k = 0; k < 48; k++) {
@@ -57,7 +57,7 @@ describe('the lookout towers on the chart', () => {
           if (!hullFits(solid, x, z, 0) || !hullFits(solid, x, z, 90)) continue;
           const ok = guns.every((c) => {
             const gx = keyX(c) + 0.5, gz = keyZ(c) + 0.5, gy = (keyY(c) + 0.5) * CELL_H;
-            const s = shotOf(g.world, x, z, gx, gz, MUZZLE_Y, Math.min(gy, FALL_Y + AIM_CLIMB), ground);
+            const s = shotOf(g.world, x, z, gx, gz, MUZZLE_Y, gy, ground, raise(g.world, x, z, { x: gx, y: gy, z: gz }, ground));
             return !s || Math.hypot(s.x - gx, s.z - gz) <= TOWER_WATCH.gunR + SHOT.ships;
           });
           if (ok) spots++;

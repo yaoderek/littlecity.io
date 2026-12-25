@@ -16,8 +16,13 @@ import { ruinStage } from '@/world/damage';
  * from 0.5 + 0.07 a column to a lob that comes down on the circle: at her long gun's 15 columns, 3.9 high.)
  */
 export const ARC = { base: 0.9, by: 0.2 } as const;
-/** How far up her hand may lay a ball on what stands in her way (world units over the water: three cells). */
-export const AIM_CLIMB = 3 * CELL_H;
+/**
+ * (Fighting 35, Derek 2026-12-24: "I can't even reach some of the cannons on the Iron Fleet because they're literally too
+ * high up") A ball laid on something over the water is lobbed as much higher than the plain arc as it takes to come down
+ * there past what stands before it: the first of these (world units over the plain arc's middle) that does (`raise`);
+ * `near`: how near its mark a ball must come down for that; `slow`: seconds more in the air for each.
+ */
+export const LOB = { tries: [0, 1, 2, 3.5, 5, 7, 9.5, 12.5, 16, 20, 25, 31], near: 1.5, slow: 0.03 } as const;
 /** The land's height (cells) of a column, 0 at sea: a ball meets the ground as it meets a block. */
 export type Ground = (x: number, z: number) => number;
 
@@ -37,12 +42,14 @@ export const FALL_Y = SEA_Y + 0.2;
 export interface ArcEnds {
   from: { x: number; y: number; z: number };
   to: { x: number; y: number; z: number };
+  /** (Fighting 35) Lobbed this much higher in the middle than the plain arc (world units). Left out: 0. */
+  lob?: number;
 }
 
 /** A point of the arc at u (0 to 1). */
 export function arcAt(a: ArcEnds, u: number): { x: number; y: number; z: number } {
   const dx = a.to.x - a.from.x, dz = a.to.z - a.from.z, dy = a.to.y - a.from.y;
-  const high = ARC.base + Math.hypot(dx, dz) * ARC.by;
+  const high = ARC.base + Math.hypot(dx, dz) * ARC.by + (a.lob ?? 0);
   return { x: a.from.x + dx * u, y: a.from.y + dy * u + 4 * u * (1 - u) * high, z: a.from.z + dz * u };
 }
 
@@ -67,7 +74,7 @@ function stands(w: World | null, ground: Ground | null, x: number, y: number, z:
 export function strikeOf(w: World | null, a: ArcEnds, ground: Ground | null = null): Strike | null {
   if (!w && !ground) return null;
   const far = Math.hypot(a.to.x - a.from.x, a.to.z - a.from.z);
-  const len = far + Math.abs(a.to.y - a.from.y) + 1;
+  const len = far + Math.abs(a.to.y - a.from.y) + 1 + 2 * (a.lob ?? 0);
   const steps = Math.max(2, Math.ceil(len / SHOT.step));
   const start = far > 0 ? Math.min(0.5, SHOT.from / far) : 1;
   for (let i = 0; i <= steps; i++) {
@@ -91,6 +98,23 @@ export function shotOf(
   fromY = MUZZLE_Y,
   toY = FALL_Y,
   ground: Ground | null = null,
+  lob = 0,
 ): Strike | null {
-  return strikeOf(w, { from: { x: fromX, y: fromY, z: fromZ }, to: { x, y: toY, z } }, ground);
+  return strikeOf(w, { from: { x: fromX, y: fromY, z: fromZ }, to: { x, y: toY, z }, lob }, ground);
+}
+
+/**
+ * (Fighting 35) How high a ball must be lobbed from (fromX, fromZ) at the muzzle's height to come down at a point up on
+ * something (`to`): the least of LOB.tries that lands within LOB.near of it, over whatever stands before it. None does:
+ * the one that comes down nearest to it.
+ */
+export function raise(w: World | null, fromX: number, fromZ: number, to: { x: number; y: number; z: number }, ground: Ground | null = null): number {
+  let best = 0, least = Infinity;
+  for (const lob of LOB.tries) {
+    const s = shotOf(w, fromX, fromZ, to.x, to.z, MUZZLE_Y, to.y, ground, lob);
+    const off = s ? Math.hypot(s.x - to.x, s.y - to.y, s.z - to.z) : 0;
+    if (off <= LOB.near) return lob;
+    if (off < least) [best, least] = [lob, off];
+  }
+  return best;
 }
