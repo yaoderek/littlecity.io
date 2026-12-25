@@ -40,6 +40,7 @@ uniform vec3 uRight;      // camera right × half width
 uniform vec3 uUp;         // camera up × half height
 uniform vec3 uForward;
 uniform float uAlpha;
+uniform float uPersp;     // (Slice 08) 1: the eye is a point (EyePose.map), uRight and uUp its half widths one unit off
 uniform vec3 uInk;
 // The page's grade (the composite's): the land is graded as the 3D world's lit faces are.
 uniform vec3 uTint;
@@ -74,8 +75,9 @@ vec3 grade(vec3 c){
 }
 void main(){
   vec2 ndc = vUv * 2.0 - 1.0;
-  vec3 p3 = uEye + uRight * ndc.x + uUp * ndc.y;
-  vec3 hit = p3 + uForward * ((${SEA_Y.toFixed(4)} - p3.y) / min(uForward.y, -1e-4));
+  vec3 over = uRight * ndc.x + uUp * ndc.y;
+  vec3 p3 = uEye + over * (1.0 - uPersp), way = uForward + over * uPersp;
+  vec3 hit = p3 + way * ((${SEA_Y.toFixed(4)} - p3.y) / min(way.y, -1e-4));
   vec2 p = hit.xz;
   float px = 1.0 / max(uCss, 1e-3);   // columns a CSS pixel
   vec4 tm = chartAt(p);
@@ -203,6 +205,7 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     uRight: { value: new THREE.Vector3() },
     uUp: { value: new THREE.Vector3() },
     uForward: { value: new THREE.Vector3(0, -1, 0) },
+    uPersp: { value: 0 },
     uAlpha: { value: 0 },
   };
   const material = new THREE.RawShaderMaterial({
@@ -354,9 +357,12 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let c = 0; c < 4; c++) {
       const a = c & 1 ? 1 : -1, b = c & 2 ? 1 : -1;
-      const px = e.x + r.x * a + u.x * b, py = e.y + r.y * a + u.y * b, pz = e.z + r.z * a + u.z * b;
-      const t = (SEA_Y - py) / Math.min(f.y, -1e-4);
-      const hx = px + f.x * t, hz = pz + f.z * t;
+      const ox = r.x * a + u.x * b, oy = r.y * a + u.y * b, oz = r.z * a + u.z * b;
+      const eye = uniforms.uPersp!.value as number, flat = 1 - eye;
+      const px = e.x + ox * flat, py = e.y + oy * flat, pz = e.z + oz * flat;
+      // (An eye that sees the horizon wants no more of the chart than is near.)
+      const t = Math.min((SEA_Y - py) / Math.min(f.y + oy * eye, -1e-4), eye > 0 ? 4 * (e.y - SEA_Y) : Infinity);
+      const hx = px + (f.x + ox * eye) * t, hz = pz + (f.z + oz * eye) * t;
       x0 = Math.min(x0, hx);
       z0 = Math.min(z0, hz);
       x1 = Math.max(x1, hx);

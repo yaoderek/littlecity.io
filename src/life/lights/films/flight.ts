@@ -7,6 +7,8 @@
 // speed. The eye goes round what the film is about (never through it), nearer or farther by its log; what it looks at
 // slides from the one to the other.
 
+import { eyeOf, jobOrbit, type Orbit } from '@/empire/jobs/glide';
+import { SEA_Y } from '@/core/grid';
 import type { EyePose } from '@/render/api';
 import { headingOf } from '@/empire/voyage/sailing';
 
@@ -50,6 +52,41 @@ export function flight(a: EyePose, b: EyePose, s: number, mid: { readonly x: num
 function ahead(p: EyePose, r: number): [number, number, number] {
   const d = Math.max(NEAR, Math.min(FAR, r)), y = p.yaw * DEG, x = p.pitch * DEG;
   return [p.eye[0] - Math.sin(y) * Math.cos(x) * d, p.eye[1] + Math.sin(x) * d, p.eye[2] - Math.cos(y) * Math.cos(x) * d];
+}
+
+/** An eye that goes farther than this over the world (columns) rises and comes down (`overland`). */
+export const FAR_OFF = 60;
+/** How high it rises for how far it goes (the less, the higher), and how steeply it looks down from there (degrees). */
+const RISE = 1.05, STEEP = 58;
+/** What an eye looks at, as a point on the water. */
+export const orbitOf = (e: EyePose): Orbit => jobOrbit(e, SEA_Y);
+
+/**
+ * A long way, `s` of it (0 to 1, already eased): up from the one view till both places are nearly in the picture, over, and
+ * down into the other, all in one curve on which the picture passes at one even pace (van Wijk and Nuij, "Smooth and
+ * efficient zooming and panning", 2003). From a view that already sees far (the map) it only comes down.
+ */
+export function overland(a: Orbit, b: Orbit, s: number): EyePose {
+  if (s <= 0) return eyeOf(a);
+  if (s >= 1) return eyeOf(b);
+  const d = Math.hypot(b.at[0] - a.at[0], b.at[2] - a.at[2]), w0 = a.half * 2, w1 = b.half * 2;
+  let along = s, w = Math.exp(lerp(Math.log(w0), Math.log(w1), s));
+  if (d > 0.5) {
+    const q = RISE * RISE, m = w1 * w1 - w0 * w0, r = (n: number): number => Math.asinh(-n);
+    const r0 = r((m + q * q * d * d) / (2 * w0 * q * d)), r1 = r((m - q * q * d * d) / (2 * w1 * q * d)), x = r0 + (r1 - r0) * s;
+    along = (w0 * (Math.cosh(r0) * Math.tanh(x) - Math.sinh(r0))) / (q * d);
+    w = (w0 * Math.cosh(r0)) / Math.cosh(x);
+  }
+  // (From overhead it keeps looking down till it is low; from the water it looks down as it rises.)
+  const down = a.pitch < -70 ? s * s : s, up = smooth(Math.log(w / Math.max(w1, Math.min(w0, w1 * 4))) / Math.log(12));
+  const pitch = lerp(a.pitch, b.pitch, down);
+  return eyeOf({
+    at: [lerp(a.at[0], b.at[0], along), lerp(a.at[1], b.at[1], s), lerp(a.at[2], b.at[2], along)],
+    yaw: a.yaw + turnOf(a.yaw, b.yaw) * s,
+    pitch: Math.min(pitch, lerp(pitch, -STEEP, up)),
+    half: w / 2,
+    fov: (2 * Math.atan(lerp(Math.tan((a.fov * DEG) / 2), Math.tan((b.fov * DEG) / 2), s))) / DEG,
+  });
 }
 
 export const FLIGHT = {

@@ -46,6 +46,7 @@ import { firstGun } from '../sea/acts/gun.show';
 import { contentOf } from '@/empire/lights/shared/content';
 import fleetRules from '../fighting/fleet/fleet.rules';
 import { hoveredShip, setShipTap } from '../fighting/fleet/pier-helm';
+import { attackLamps } from '../fighting/town-attack/acting';
 import { startLaunches } from './launch-plate';
 import { setYardHooks } from './hooks';
 import { pieceYardsOf } from './piece-geo';
@@ -245,7 +246,8 @@ export function startShips(host: ShipsHost): Ships {
       host.keep();
     }
     const [cx, , cz] = view.getCamera().target;
-    const near = nearestLamps([...movers, ...theirs].filter((m) => Math.hypot(m.x - cx, m.z - cz) < 140), cx, cz).map((m) => ({ x: m.x, z: m.z, ...(m.heading !== undefined ? { heading: m.heading } : {}), reach: SHIP_SIGHT }));
+    // (Slice 08: those of an attack on her town before any other.)
+    const near = [...attackLamps(view.stage), ...nearestLamps([...movers, ...theirs].filter((m) => Math.hypot(m.x - cx, m.z - cz) < 140), cx, cz).map((m) => ({ x: m.x, z: m.z, ...(m.heading !== undefined ? { heading: m.heading } : {}), reach: SHIP_SIGHT }))].slice(0, LAMPS);
     const key = near.map((m) => `${m.x.toFixed(2)},${m.z.toFixed(2)}`).join('|');
     if (key !== lampsKey) {
       lampsKey = key;

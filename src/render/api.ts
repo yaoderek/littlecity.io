@@ -79,6 +79,11 @@ export interface EyePose {
    * near the view went back to its silhouette and was built again, most of it in one frame, at the glide's end.
    */
   stream?: readonly [x: number, z: number, lift: number];
+  /**
+   * (Slice 08) How much of the picture is the drawn map, 0 to 1: laid on the sea as this eye sees it, so a view that leaves
+   * the map for the world (and comes back to it) goes in one move. At 1 nothing else is drawn.
+   */
+  map?: number;
 }
 
 export interface Ray {

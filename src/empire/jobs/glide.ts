@@ -42,7 +42,7 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const turn = (a: number, b: number): number => ((((b - a) % 360) + 540) % 360) - 180;
 
 /** An eye as an orbit: the point it looks at, its heading and slope, the picture's half height there, its lens. */
-interface Orbit {
+export interface Orbit {
   at: [number, number, number];
   yaw: number;
   pitch: number;
@@ -51,7 +51,7 @@ interface Orbit {
 }
 
 /** The builder's picture as an orbit: the point all its lenses' eyes look at, and its half height there. */
-function builderOrbit(builder: (fov: number) => EyePose): Orbit {
+export function builderOrbit(builder: (fov: number) => EyePose): Orbit {
   const a = builder(FLAT_FOV), b = builder(PROBE_FOV);
   const f = forward(a);
   // Both eyes stand on one line through the point, `half / tan(fov / 2)` back from it.
@@ -66,14 +66,14 @@ function builderOrbit(builder: (fov: number) => EyePose): Orbit {
  * The job's eye as an orbit: it looks at the water (at the height of the builder's point, `floor`) where its view meets
  * it, never nearer than 4 or farther than 80 (a view looking up or flat).
  */
-function jobOrbit(to: EyePose, floor: number): Orbit {
+export function jobOrbit(to: EyePose, floor: number): Orbit {
   const f = forward(to);
   const d = f[1] < -0.02 ? Math.min(80, Math.max(4, (floor - to.eye[1]) / f[1])) : 40;
   return { at: [to.eye[0] + f[0] * d, to.eye[1] + f[1] * d, to.eye[2] + f[2] * d], yaw: to.yaw, pitch: to.pitch, half: d * Math.tan((to.fov * DEG) / 2), fov: to.fov };
 }
 
 /** The eye of an orbit. */
-function eyeOf(o: Orbit): EyePose {
+export function eyeOf(o: Orbit): EyePose {
   const f = forward(o);
   const d = o.half / Math.tan((o.fov * DEG) / 2);
   return { eye: [o.at[0] - f[0] * d, o.at[1] - f[1] * d, o.at[2] - f[2] * d], yaw: o.yaw, pitch: o.pitch, fov: o.fov };

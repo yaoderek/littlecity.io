@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import rules, { FILMS } from './films.rules';
 import { collectFilms, defineFilm } from './film';
-import { FLIGHT, flight, flightSeconds, paceAt, smooth, stillToGo } from './flight';
+import { COMING, COMING_SECONDS, toGo } from '../fighting/town-attack/acting';
+import { FLIGHT, flight, flightSeconds, orbitOf, overland, paceAt, smooth, stillToGo } from './flight';
 import { FILM_LIST } from './index';
 import { eyeAt, pointOf, shotAt, type Shot } from './shots';
 
@@ -92,6 +93,33 @@ describe('(Slice 06) from play into a film and home', () => {
       expect(apart(e, was)).toBeLessThan(3);
       was = e;
     }
+  });
+  it('a long way goes up and over and comes down, never leaps in the picture, and starts and ends on the very views', () => {
+    const there = { eye: [700, 1.6, 300], yaw: 200, pitch: 0.5, fov: 44 } as const, a = orbitOf(HELM), b = orbitOf(there);
+    expect(apart(overland(a, b, 0), HELM)).toBeLessThan(1e-9);
+    expect(apart(overland(a, b, 1), there)).toBeLessThan(1e-9);
+    expect(apart(overland(a, b, 1e-6), HELM)).toBeLessThan(0.01);
+    expect(apart(overland(a, b, 1 - 1e-6), there)).toBeLessThan(0.01);
+    let was = overland(a, b, 0), top = 0, turned = 0;
+    for (let i = 1; i <= 200; i++) {
+      const e = overland(a, b, i / 200), up = Math.max(e.eye[1], was.eye[1], 4);
+      // (How far it goes in a step, for how high it is: what the picture moves by.)
+      expect(Math.hypot(...e.eye.map((x, k) => x - was.eye[k]!)) / up, `${i}`).toBeLessThan(0.35);
+      if (e.eye[1] < was.eye[1] && turned === 0) turned = i;
+      // (Up once and down once.)
+      if (turned > 0) expect(e.eye[1], `${i}`).toBeLessThanOrEqual(was.eye[1] + 0.05);
+      top = Math.max(top, e.eye[1]);
+      was = e;
+    }
+    expect(top).toBeGreaterThan(120);
+  });
+  it('the raid is over in five seconds, both ways with it, and they are still coming as she looks', () => {
+    const raid = FILM_LIST.find((f) => f.id === 'raid')!;
+    expect(raid.way!.in + raid.seconds + raid.way!.out).toBeLessThanOrEqual(5);
+    expect(toGo(raid.way!.in + 0.5)).toBeGreaterThan(COMING.from * 0.4);
+    expect(toGo(0)).toBeCloseTo(COMING.from, 6);
+    expect(toGo(COMING_SECONDS + 0.01)).toBe(0);
+    for (let t = 0; t < 8; t += 1 / 60) expect(toGo(t) - toGo(t + 1 / 60)).toBeGreaterThanOrEqual(0);
   });
   it('takes 1 to 1.8 seconds, skipped about half a one', () => {
     for (const b of [HELM, SHOT, { ...SHOT, eye: [400, 60, 400] as const }]) {

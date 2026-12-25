@@ -34,7 +34,8 @@ import { addFoeBar } from '../bar/bar';
 import { arcAt } from '../blast/arc';
 import { hitAt, splashAt, thudAt, warmHits } from '../blast/hit';
 import { lookingFrom } from '../sight';
-import { stagedAttack } from './acting';
+import { filmShown } from '@/life/lights/films/hold';
+import { Coming, stagedAttack, tellLamps } from './acting';
 import { Fogbank } from './fogbank';
 import { Harm } from './harm';
 import { AttackShips, AWAY, HIDDEN } from './ships.draw';
@@ -62,6 +63,7 @@ interface State {
   api: TownAttack | null;
   ships: AttackShips;
   fog: Fogbank;
+  coming: Coming;
   harm: Harm;
   fx: Fx;
   n: number;
@@ -246,7 +248,7 @@ export default defineSystem<State>({
   order: 26.5,
   create: (ctx) => {
     const st: State = {
-      stage: ctx.stage, api: null, ships: new AttackShips(ctx.stage), fog: new Fogbank(ctx.stage), harm: new Harm(ctx.stage), fx: new Fx(ctx.stage), n: 0,
+      stage: ctx.stage, api: null, ships: new AttackShips(ctx.stage), fog: new Fogbank(ctx.stage), coming: new Coming(), harm: new Harm(ctx.stage), fx: new Fx(ctx.stage), n: 0,
       flying: new Map(), idle: [], idleFlames: [], fell: 0, id: null, drumIn: 0, fleeIn: 0, turned: false, after: Infinity, lantern: (s) => st.ships.lantern(s), guests: [],
       gunners: { ships: () => guestsOf(st), struck: (id) => st.api?.struck(id), hand: (cell) => st.api?.hand(cell) },
       un: [], m: new Array<number>(16).fill(0),
@@ -264,27 +266,28 @@ export default defineSystem<State>({
     }
     const a = api.now;
     laidOn(st.stage, a ? st.gunners : null);
-    // (While a film shows them the first time, the bell is the film's; it rings here as she has her hands back.)
-    const filmed = stagedAttack(st.stage);
-    if (a && api.town && st.id !== a.id && !filmHolds()) begins(st, a, api.town);
+    if (a && api.town && st.id !== a.id) begins(st, a, api.town);
     else if (!a && st.id !== null) {
       st.id = null;
       hushAt(st.stage, 'town-attack', false);
     }
     // (After it is over the last go down in sight, and the rest sail off into the haze.)
     st.after = a ? 0 : st.after + dt;
-    st.ships.step(filmed ? NONE : a ? a.ships : api.last && st.after < AWAY ? api.last.ships : NONE, st.after, dt, signals);
+    const filmed = stagedAttack(st.stage) !== null, seen = st.coming.step(a, st.stage, dt, seaOf(st.stage)?.voyage?.solid ?? null);
+    tellLamps(st.stage, seen?.ships ?? NONE);
+    st.ships.step(seen ? seen.ships : api.last && st.after < AWAY ? api.last.ships : NONE, st.after, dt, signals);
     const from = a || st.fog.up ? lookingFrom(st.stage) : null, at = api.town;
-    st.fog.step(a, !!from && (!at || Math.hypot(from.x - at.x, from.z - at.z) < SEEN), st.lantern, dt, signals);
-    if (filmed) st.fog.hide();
+    // (A film that shows them to her far off brings the view to their dark, and away from it.)
+    const near = !!from && (!at || Math.hypot(from.x - at.x, from.z - at.z) < SEEN);
+    st.fog.step(seen, near ? 1 : filmed ? filmShown() : 0, st.lantern, dt, signals, filmed ? filmShown() : 0);
     balls(st, api, signals);
     for (const f of api.falls) {
       if (f.n <= st.fell) continue;
       st.fell = f.n;
       comeDown(st, f, a ?? api.last);
     }
+    if (a) hear(st, a, dt);
     if (a && !filmHolds()) {
-      hear(st, a, dt);
       runIn(st, a, raidsOf(st.stage).board, dt);
     }
     st.harm.frame(dt);
