@@ -4,6 +4,7 @@ import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { generateEmpireWorld, generateEmpireWorldSoon, keptNear, LANDING, type EmpireWorld, type NearKeep } from './empire-world';
+import { FULL } from '../../../tests/helpers/tier';
 
 afterAll(() => setMapSize(48));
 
@@ -43,7 +44,7 @@ describe('the near sea kept between loads', () => {
     }
   });
 
-  test('a broken, partial or other seed’s copy is not taken: the sea is made again', async () => {
+  test.runIf(FULL)('a broken, partial or other seed’s copy is not taken: the sea is made again', async () => {
     const keep = memoryKeep();
     await generateEmpireWorldSoon(seed, { landing: LANDING }, Promise.resolve(), keep);
     const good = keep.rows.get(`${seed}:1:9`) as EmpireWorld;

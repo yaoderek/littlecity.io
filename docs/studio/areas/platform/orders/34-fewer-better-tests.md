@@ -419,6 +419,10 @@ Merged `fix/next-check` first; files cut here that it had changed (prices, wordi
   `ships/one-shipyard` the largest yard and the old boathouse; `resolve/ruins` and
   `world/land.property` under half their steps; `voyage` moors on seed 7; `home/works` without the further Stall's pay; `save-put-aside` the newest of three; `mate/fights-go-on` without its
   three whole boss fights. `save-before-ridges` lets the Observatory stand where the hut was, and nothing else be different.
+- In the full run only, nothing of the order's list in them: `render/card-pool`, `render/tiles/image-tiles`, `gen/floor/path-cache`,
+  `gen/layout-again`, `resolve/districts-delta`, `voyage/solid-same` (a quicker way gives what the plain way gives), and one test
+  each of `near-keep`, `raid/defence` (the longships' show), `debug-save` (a throwaway), `home/joined` (the levels). Nothing runs
+  the full run by itself: whoever changes one of these runs it (`LC_FULL=1`).
 - `check.yml` says how long each part took and which files took fifteen seconds; four workers on GitHub's four cores.
 
 ### 4. Kept, and what I was unsure of

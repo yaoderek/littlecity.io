@@ -6,6 +6,7 @@ import { resolveShape } from '@/resolve/index';
 import { setBuildGate } from '@/world/world';
 import { DEBUG_SAVE, debugAsked, keepTopped, saveKeyOf } from './debug';
 import { bootLights, runLights, type LightsBoot, type Shelf } from './lights';
+import { FULL } from '../../tests/helpers/tier';
 
 afterAll(() => {
   setBuildGate(null);
@@ -74,7 +75,7 @@ describe('his real town is safe', () => {
     r.dispose();
   }, 180_000);
 
-  test('a debug session on a throwaway or a prepared scene writes nothing at all', async () => {
+  test.runIf(FULL)('a debug session on a throwaway or a prepared scene writes nothing at all', async () => {
     const shelf = memoryShelf();
     shelf.rows.set('main', { id: 'main', v: 1, seed: 'kept as it is' });
     const before = JSON.stringify([...shelf.rows]);

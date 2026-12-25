@@ -17,6 +17,7 @@ import { fakeEmpire } from '../testing/fake';
 import type { DefenceEmpire, Power } from './empire';
 import { lightsRaidsOf } from './raid.system';
 import { loadContentShows } from '@/life/discover';
+import { FULL } from '../../../../tests/helpers/tier';
 
 interface Fake extends DefenceEmpire {
   calls: unknown[][];
@@ -140,7 +141,7 @@ describe('raiders out of the mist', () => {
     setStyle('raid', 'sally', 1);
   });
 
-  test('the rules raid plays as longships with their band, warned with the bell, and its end is reported once', () => {
+  test.runIf(FULL)('the rules raid plays as longships with their band, warned with the bell, and its end is reported once', () => {
     const e = defenceFake();
     const t = town(e);
     const sounds: string[] = [];

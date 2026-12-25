@@ -17,9 +17,22 @@ import viteConfig from './vite.config.ts';
 const FULL = process.env.LC_FULL === '1';
 // The gate on GitHub (.github/workflows/gate.yml): its Mac has three slow cores, so two browsers at a time, and one more try.
 const CI = process.env.CI === 'true';
-// (Platform 34) The world sweeps, seed by seed: the gate runs the first ten seeds of each, the full run all of them. And three
-// long ones: every prepared scene opened, what the look keeps against a look from nothing, facts joined against the whole world's.
-const FULL_ONLY = ['src/app/ready/scenes.test.ts', 'src/empire/lights/shared/look.test.ts', 'src/resolve/joined.test.ts', 'src/world/big/no-throw/!(001-010).test.ts', 'src/life/lights/sea/berth/seeds-!(01-10).test.ts'];
+// (Platform 34) The full run only: the world sweeps past their first ten seeds; every prepared scene opened; and the long proofs
+// that a quicker way (kept, joined, a step at a time) gives just what the plain way gives. Run those after touching one:
+// LC_FULL=1 npx vitest run --project unit <file>.
+const FULL_ONLY = [
+  'src/world/big/no-throw/!(001-010).test.ts',
+  'src/life/lights/sea/berth/seeds-!(01-10).test.ts',
+  'src/app/ready/scenes.test.ts',
+  'src/empire/lights/shared/look.test.ts',
+  'src/empire/voyage/solid-same.test.ts',
+  'src/gen/floor/path-cache.test.ts',
+  'src/gen/layout-again.test.ts',
+  'src/render/card-pool.test.ts',
+  'src/render/tiles/image-tiles.test.ts',
+  'src/resolve/districts-delta.test.ts',
+  'src/resolve/joined.test.ts',
+];
 
 export default mergeConfig(
   viteConfig,
