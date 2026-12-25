@@ -85,8 +85,12 @@ light-map | The lighthouses on the map | NEW: the yellow lines are gone.
 ship-shop | The ship's shop | Buying gear for a ship.
 ship-card | A ship's card | Everything about one ship.
 # Exploring
-treasure-found | Finding a treasure map | Being reworked: farther, better prizes.
-treasure-route | Following a treasure map | The trail on the water.
+treasure-found | NEW: find a treasure map and follow it | The map stays in the corner and the ink line on the sea leads to the X. About three minutes.
+treasure-route | NEW: on the way to the X | Partway along the first map.
+treasure-x | NEW: dig up the treasure | You're at the X. Press E.
+treasure-guarded | NEW: a treasure with guards | A later map, with wreckers near the X.
+treasure-items | NEW: what the treasures do | Treasures at work in a fight.
+treasure-great | NEW: the last treasure | Press E to ring the bell and see what comes up.
 treasure-moonpool | The Moon Pool | Where the best map leads.
 races | The racers' dock | Where races start.
 race-1 | NEW: the long race, Through the Stacks | One race, about a minute and a half: slalom, a short way or a wide way, a current that slings you, a leap, and arches with the cliffs coming down.
