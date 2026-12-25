@@ -45,6 +45,8 @@ import { raidSayingOf } from '@/life/lights/raid/kept';
 import { seaOf } from '@/life/lights/sea/show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { townsOf } from '@/life/lights/towns/show';
+import { shipName } from '../shipyard';
+import { nextShip } from './next-ship';
 import { todoDone, todoRows, type TodoRow } from './todo';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
@@ -706,6 +708,10 @@ export function createGuide(o: {
       gun: !!visible('[data-ui="gun-bubble"]'),
       yards: e.yards().length,
       ships: ships.length,
+      next: (() => {
+        const n = nextShip(e);
+        return n && { ...n, name: shipName(n.kind) };
+      })(),
       ironclad: ships.some((s) => s.kind === 'ironclad'),
       ironcladGold: e.yards()[0]?.offers.find((x) => x.kind === 'ironclad')?.price,
       // (Home 30: not while she still goes down the ways, where a click is the yard's.)

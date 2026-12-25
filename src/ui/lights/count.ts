@@ -18,6 +18,7 @@ import { t } from '@/i18n';
 import { el } from '../dom';
 import type { Empire } from './api';
 import { goalWords, goldText, rateText } from './words';
+import rest from './rest.lines';
 import './lights.css';
 
 /** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
@@ -76,10 +77,12 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   const goldN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'gold' } });
   const peopleN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'people' } });
   const rate = el('span', { class: 'lc-rate', attrs: { 'data-ui': 'rate' } });
+  // (Home 33) The town at rest: the word by its rate, till the next touch.
+  const resting = el('span', { class: 'lc-rate lc-resting', attrs: { 'data-ui': 'resting', hidden: '' }, text: rest.line('rest.resting') });
   const gold = el(
     'button',
     { class: 'lc-stat lc-gold', attrs: { type: 'button', 'data-ui': 'gold-open', 'aria-label': t('Where the gold comes from') }, on: { click: () => opts.openGold() } },
-    [el('span', { class: 'lc-stat-glyph', html: COIN }), goldN, rate],
+    [el('span', { class: 'lc-stat-glyph', html: COIN }), goldN, rate, resting],
   );
   const town = el(
     'button',
@@ -163,6 +166,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
         rateWas = tenth;
         set(rate, rateText(r));
       }
+      setHidden(resting, !e.resting);
       const goldOn = goldHere(e);
       if (gold.hidden === goldOn) {
         setHidden(gold, !goldOn);

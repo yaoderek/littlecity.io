@@ -284,12 +284,11 @@ export function createWorksUi(o: {
     ];
     const why = kind === 'factory' ? null : w.good ? goodLine(kind) : lines.line(`blockworks.more-${kind}`);
     if (why) rows.push(el('p', { class: `lc-works-ground${w.good ? ' lc-works-good' : ''}`, text: why }));
-    if ((p.share ?? 1) < 1) rows.push(el('p', { class: 'lc-works-ground', text: lines.line(`blockworks.fewer-${kind}`) }));
     if (next) {
       const lacks = short!.gold > 0 || short!.blocks > 0;
       const b = el('button', { class: 'lc-text-btn lc-primary lc-works-grow', attrs: { type: 'button', 'data-act': 'grow', 'aria-disabled': String(lacks) } }, [
         el('span', { text: lines.line('blockworks.grow', { n: trim(next.makes) }) }),
-        el('span', { class: 'lc-works-price', html: `${COIN}<b${short!.gold > 0 ? ' class="lc-short"' : ''}>${goldText(next.gold)}</b>${BLOCK}<b${short!.blocks > 0 ? ' class="lc-short"' : ''}>${goldText(next.blocks)}</b>` }),
+        el('span', { class: 'lc-works-price', html: `${COIN}<b${short!.gold > 0 ? ' class="lc-short"' : ''}>${goldText(next.gold)}</b>${next.blocks > 0 ? `${BLOCK}<b${short!.blocks > 0 ? ' class="lc-short"' : ''}>${goldText(next.blocks)}</b>` : ''}` }),
       ]);
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();

@@ -15,6 +15,7 @@ import { item } from './item';
 import { num, t } from '@/i18n';
 import townStep from '@/life/lights/towns/town-step.lines';
 import type { NextLight } from './next-light';
+import type { NextShip } from './next-ship';
 import type { RealmStep } from './realm-todo';
 import { boatSteps as boatRules, type BoatStep } from '@/empire/lights/sea/steps';
 import { HALF_HOUR } from './half-hour';
@@ -133,6 +134,8 @@ export interface Facts {
   lit?: ReadonlySet<number>;
   /** (Neighbours 09) Her Cannons standing. Absent: not counted. */
   cannons?: number;
+  /** (Home 33) The ship she builds next, and her name (./next-ship.ts). Absent or null: none. */
+  next?: (NextShip & { name: string }) | null;
   seen: ReadonlySet<Seen>;
   taught: ReadonlySet<string>;
 }
