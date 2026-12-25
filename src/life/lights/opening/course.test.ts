@@ -3,7 +3,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { columnIndex, inColumnBounds, setMapSize } from '@/core/grid';
 import { generateLanding } from '@/world/big/empire-world';
 import { layBeach } from '../beach';
-import { ASHORE, boltLight, DAWN_AT, DOWN, FLASH_AMOUNT, FLASHES, FLASH_SECONDS, MAST_SECONDS, OPENING, stormAt, THINGS, THUNDER, WORDS, WRECKED } from './beats';
+import { ASHORE, boltLight, DAWN_AT, DOWN, FLASH_AMOUNT, FLASHES, FLASH_SECONDS, MAST_SECONDS, OPENING, stormAt, THINGS, THUNDER, WRECKED } from './beats';
 import { COURSE_LENGTH, stormCourse } from './course';
 import { AT_REST, WASH } from './voyage';
 
@@ -128,9 +128,5 @@ describe('the storm by the clock (Home 04b, 13, 14)', () => {
     // The film is ten to fourteen seconds.
     expect(OPENING.length).toBeGreaterThanOrEqual(10);
     expect(OPENING.length).toBeLessThanOrEqual(14);
-  });
-  test('the words are in and out within the first three seconds', () => {
-    expect(WORDS.in).toBeGreaterThanOrEqual(0);
-    expect(WORDS.out).toBeLessThanOrEqual(3);
   });
 });

@@ -1,10 +1,13 @@
 # The whole game
-! start | A brand-new game from the start | The opening, mending the boat, first sail. The opening film is being remade.
+! start | A brand-new game from the start | NEW opening film (rough cut, no sound). Mend the boat and go straight to sea.
+opening-film | NEW: just the opening film | A rough cut. The lighthouse, the thing in the water, the storm.
 set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
 # Fights
-hard-fight | Your fleet against a Grey Court patrol | A hard, even fight. Longer range is coming.
-fleet-target | Target with T, switch ships with R | You lead three ships against two brigs. The gold flag is becoming a red crosshair.
+incoming | NEW: enemy shots show where they land | Small red circles on the water. Dodge them.
+fight-from-town | NEW: a fight goes on without you | Leave the helm and your fleet keeps fighting.
+hard-fight | Your fleet against a Grey Court patrol | NEW: every gun reaches a quarter further.
+fleet-target | Target with T, switch ships with R | You lead three ships against two brigs. NEW: a red crosshair, no flag.
 command-passes | Your ship sinks, you get the next one | What happens when the ship you steer is lost.
 frigate-duel | One frigate against a big warship | A one-on-one duel.
 harpooner | A Harpooner hunts you | A ship that spears you and drags you in.
@@ -48,7 +51,7 @@ film-world-tree | Meeting the World Tree | Still the old cloud version.
 world-map-helm | The big map while sailing (M) | New in this version.
 ship-menu-helm | The ship menu while sailing (B) | New in this version.
 helm-chart | The small chart in the corner | What it shows while you sail.
-light-map | The lighthouses on the map | The yellow lines are gone in the next version.
+light-map | The lighthouses on the map | NEW: the yellow lines are gone.
 ship-shop | The ship's shop | Buying gear for a ship.
 ship-card | A ship's card | Everything about one ship.
 # Exploring

@@ -12,7 +12,7 @@
 //   the Missions   her mission while it holds (the logbook's hook, ../../../todo.ts), its hint with it, leading the
 //                  Missions while the pair is in sight (`lead`).
 //
-// Its broadsides, rings and balls are the duel's (../../duel/duel.show.ts); its pins and "!" the pins' (../../pins).
+// Its broadsides and balls are the duel's (../../duel/duel.show.ts); its "!" is ../../under-fire's.
 
 import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';

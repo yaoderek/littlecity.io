@@ -1,0 +1,70 @@
+// What is painted over the game's own morning (Slice 07): the Great Lighthouse, far off and dark; gulls; the title. One flat canvas,
+// each thing where it stands in the world as the game's eye sees it, gone before the eye comes down to the town. Owner: Slice.
+
+import type { EyePose } from '@/render/api';
+import { clamp, hash, smooth } from '../../films/ink/maths';
+import { writeTitle } from './title';
+
+/** Seconds of the film: the title is written from… to…; all of it is gone by. */
+export const TITLE = { from: 30.7, to: 32.1, go: 33.0, gone: 33.7 } as const;
+const DEG = Math.PI / 180;
+
+export class Morning {
+  readonly canvas = document.createElement('canvas');
+  private readonly g: CanvasRenderingContext2D | null;
+  private yaw: number | null = null;
+
+  constructor(parent: HTMLElement) {
+    this.canvas.dataset.ui = 'opening-morning';
+    this.canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:2147482970;pointer-events:none;';
+    parent.append(this.canvas);
+    this.g = this.canvas.getContext('2d');
+  }
+  draw(t: number, eye: EyePose | null, dark: string): void {
+    const g = this.g, w = this.canvas.clientWidth, h = this.canvas.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (!g || !w) return;
+    if (this.canvas.width !== Math.round(w * dpr)) [this.canvas.width, this.canvas.height] = [Math.round(w * dpr), Math.round(h * dpr)];
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    if (t < 28 || t >= TITLE.gone || !eye) return;
+    this.yaw ??= eye.yaw;
+    const f = h / 2 / Math.tan((eye.fov * DEG) / 2), flat = h / 2 + Math.tan(eye.pitch * DEG) * f, left = 1 - smooth(TITLE.go, TITLE.gone, t);
+    // The tower, ten degrees high, its foot lost in the morning's mist.
+    const off = ((this.yaw + (w < h ? -8 : -24) - eye.yaw) * DEG), x = w / 2 - Math.tan(off) * f, tall = Math.tan(11 * DEG) * f;
+    if (Math.abs(off) < 1 && tall < h * 2) {
+      const fade = g.createLinearGradient(0, flat - tall, 0, flat - tall * 0.08);
+      fade.addColorStop(0, dark);
+      fade.addColorStop(0.45, dark);
+      fade.addColorStop(1, `${dark}00`);
+      g.fillStyle = fade;
+      g.globalAlpha = 0.5 * left;
+      g.beginPath();
+      // (Its own outline: four great steps, a last thin tower and the dead lamp.)
+      const step: [number, number][] = [[0.3, 0], [0.27, 0.12], [0.2, 0.16], [0.17, 0.4], [0.145, 0.42], [0.13, 0.62], [0.105, 0.64], [0.095, 0.8], [0.06, 0.815], [0.055, 0.9], [0.02, 0.905], [0.016, 0.965], [0.02, 0.97], [0, 1]];
+      step.forEach(([a, b], i) => (i ? g.lineTo(x - a * tall, flat - b * tall) : g.moveTo(x - a * tall, flat)));
+      for (const [a, b] of [...step].reverse()) g.lineTo(x + a * tall, flat - b * tall);
+      g.fill();
+    }
+    // Gulls, on twos.
+    const two = Math.floor(t * 12);
+    g.globalAlpha = 0.85 * left * smooth(29.6, 30.2, t);
+    g.strokeStyle = dark;
+    g.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const s = (0.012 + 0.012 * hash(i, 2)) * Math.max(w, h) * 0.6, gx = w * (0.12 + 0.13 * i + 0.05 * hash(i, 3)) + (t - 30) * w * 0.012 * (1 + hash(i, 4)), gy = flat - tall * (0.5 + 1.1 * hash(i, 5)) - 4 * Math.sin(t + i), up = Math.sin(two * 0.9 + i * 2) * 0.35 + 0.25;
+      g.lineWidth = Math.max(1.4, s * 0.11);
+      g.beginPath();
+      g.moveTo(gx - s, gy - s * up);
+      g.quadraticCurveTo(gx - s * 0.45, gy - s * (up + 0.35), gx, gy);
+      g.quadraticCurveTo(gx + s * 0.45, gy - s * (up + 0.35), gx + s, gy - s * up);
+      g.stroke();
+    }
+    g.globalAlpha = left;
+    const k = clamp((t - TITLE.from) / (TITLE.to - TITLE.from));
+    if (k > 0) writeTitle(g, k, w * (w < h ? 0.5 : 0.53), h * 0.2, Math.min(w * 0.82, 620, h * 0.95), dark);
+    g.globalAlpha = 1;
+  }
+  release(): void {
+    this.canvas.remove();
+  }
+}

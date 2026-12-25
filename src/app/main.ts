@@ -57,7 +57,7 @@ import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
 import { liftOf } from '@/render/stream';
-import { isFilming } from '@/render/sea-storm';
+import { isFilming, isCovered } from '@/render/sea-storm';
 import { asSettled } from '@/life/ships/ferry.system';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
@@ -1059,7 +1059,7 @@ function homeCamera(): CameraPose {
 view.setCamera(scenarioCamera ?? homeCamera());
 
 function render(): void {
-  view.render(signals);
+  if (!isCovered()) view.render(signals);
 }
 
 // Empire on one world: the light over the land, the gate on edits, the Empire's rules, the empire kept
