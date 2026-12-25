@@ -5,8 +5,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { isCovered } from '@/render/sea-storm';
 import { atHelm } from '../at-helm/at-helm';
 import { OPENING } from './beats';
-import { HURRY, hurried, PAPER, playOpening, type OpeningHandle } from './film';
-import { calmly, CALM, FILM, LEAVE, shore } from './trailer/beats';
+import { playOpening, type OpeningHandle } from './film';
+import { calmly, CALM, FILM, LEAVE, shore, SKIP, skipped } from './trailer/beats';
 import { AT } from './trailer/way';
 
 const h = vi.hoisted(() => {
@@ -123,9 +123,9 @@ function page(search: string, calm = false) {
       }
     },
     /** One event at the window; true if the game under the film would have had it. */
-    send(kind: string): boolean {
+    send(kind: string, repeat = false): boolean {
       let through = true;
-      for (const f of [...(listeners.get(kind) ?? [])]) f({ type: kind, stopImmediatePropagation: () => (through = false), preventDefault: () => {} });
+      for (const f of [...(listeners.get(kind) ?? [])]) f({ type: kind, repeat, stopImmediatePropagation: () => (through = false), preventDefault: () => {} });
       return through;
     },
     waiting: () => frames.length,
@@ -180,7 +180,7 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(h.calls.filter((c) => c === 'done')).toHaveLength(1);
   });
 
-  test.each(['pointerdown', 'keydown'] as const)('a %s in the first second is not a skip; after it, the foam comes over the storm and the morning follows', (kind) => {
+  test.each(['pointerdown', 'keydown'] as const)('a %s in the first second is not a skip; after it, the foam comes and goes and the game is there within three and a half seconds', (kind) => {
     const p = page('?empire=new&seed=7');
     p.run(FILM.noSkip - 0.2);
     // (Nothing done in the storm reaches the game under it: no block is set down by a tap.)
@@ -188,23 +188,16 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     p.run(FILM.noSkip + 0.5);
     expect(p.handle.t).toBeLessThan(2);
     expect(p.send(kind)).toBe(false);
-    p.run(FILM.noSkip + 0.5 + PAPER - 0.05);
+    const tapped = FILM.noSkip + 0.5;
+    p.run(tapped + SKIP.close - 0.03);
     // No cut: the foam closes over the same picture, evenly.
     const whites = h.drawn.filter(([, w]) => w > 0).map(([, w]) => w);
     expect(whites.length).toBeGreaterThan(15);
     whites.forEach((w, i) => expect(w - (whites[i - 1] ?? 0)).toBeLessThan(0.06));
-    p.run(FILM.noSkip + 0.5 + PAPER + 0.1);
-    expect(p.handle.t).toBeGreaterThanOrEqual(FILM.white);
-    // A tap more takes the rest of the morning to the hand-over in HURRY seconds, the clock never jumping.
-    expect(p.send(kind)).toBe(false);
-    let was = p.handle.t;
-    for (let s = 0.1; s < HURRY - 0.05; s += 0.1) {
-      p.run(FILM.noSkip + 0.5 + PAPER + 0.1 + s);
-      expect(p.handle.t).toBeGreaterThanOrEqual(was);
-      expect(p.handle.t - was).toBeLessThan(1.2);
-      was = p.handle.t;
-    }
-    p.run(FILM.noSkip + 0.5 + PAPER + 0.1 + HURRY + 0.05);
+    p.run(tapped + SKIP.off + 0.05);
+    expect(p.handle.t).toBeGreaterThanOrEqual(FILM.wash[1]);
+    expect(p.handle.over).toBe(false);
+    p.run(tapped + 3.5);
     expect(p.handle.over).toBe(true);
     // The tap that skipped is not a tap on the town: its release and click are kept too; the next tap is hers.
     if (kind === 'pointerdown') {
@@ -292,13 +285,30 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     for (let t = 0; t < FILM.length; t += 0.02) expect(shore(t + 0.02)).toBeGreaterThanOrEqual(shore(t));
   });
 
-  test('the hurried clock starts at the film\'s own speed and comes to rest at its end', () => {
-    const from = FILM.white;
-    expect(hurried(from, 0)).toBe(from);
-    expect((hurried(from, 0.001) - from) / 0.001).toBeCloseTo(1, 1);
-    expect(hurried(from, HURRY)).toBe(FILM.length);
-    expect(FILM.length - hurried(from, HURRY - 0.01)).toBeLessThan(0.01);
-    for (let s = 0; s < HURRY; s += 0.05) expect(hurried(from, s + 0.05)).toBeGreaterThanOrEqual(hurried(from, s));
+  test('a second tap hands the game over at once, at any time; a key held down is one press', () => {
+    for (const from of [5, 25, 39, 43, 46]) {
+      const p = page('?empire=new&seed=7');
+      p.run(from);
+      p.send('keydown');
+      p.run(from + 0.1);
+      p.send('keydown', true);
+      p.run(from + 0.2);
+      expect(p.handle.over).toBe(false);
+      p.send('keydown');
+      p.run(from + 0.3);
+      expect(p.handle.over).toBe(true);
+      expect(p.handle.left()).toBe(0);
+      expect(p.listening()).toBe(0);
+      expect(isCovered()).toBe(false);
+    }
+  });
+
+  test('from wherever it is skipped its clock never goes back, and it is soon over', () => {
+    for (const less of [false, true]) for (let from = 1; from < FILM.length; from += 1.3) {
+      expect(skipped(from, 0, less).t).toBeCloseTo(from, 6);
+      for (let k = 0; k < 3.4; k += 0.05) expect(skipped(from, k + 0.05, less).t).toBeGreaterThanOrEqual(skipped(from, k, less).t);
+      expect(skipped(from, SKIP.off + SKIP.town + 0.001, less).t).toBe(FILM.length);
+    }
   });
 
   test.each(['?empire=new&seed=7&opening=0', '?empire=new&seed=7&ready=landfall'])('%s: no film, the hand-over at once', (search) => {

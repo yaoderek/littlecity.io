@@ -9,8 +9,8 @@
 // The beach under it is made ready first, under the night's veil, as it always was; then it waits (./storm.system.ts, Home's: the wreck,
 // the two and the hand-over are as they were).
 //
-// A tap or a key after the first second brings the foam over it at once and goes on from the morning; in the morning it takes the
-// rest to the hand-over in HURRY seconds. Reduced motion: the still night, no storm, the morning (./trailer/beats.ts calmly).
+// A tap or a key after the first second skips it (./trailer/beats.ts SKIP): the foam comes over it, draws off the beach, and the eye goes
+// straight down to the town, no words and no title; in the morning the same from there. A second one hands over at once. Reduced motion: the still night, no storm, the morning (./trailer/beats.ts calmly).
 //
 // Loaded only by src/app/lights.ts for a new Empire (its own chunk). `&openingAt=<seconds>` holds the film at one moment (for pictures;
 // `__lcOpening.seek(t)` then moves it). `window.__lcOpening` says where it is.
@@ -23,7 +23,7 @@ import { DAWN_AT } from './beats';
 import { stormFilm } from './storm.system';
 import { FilmSound } from '../films/sound';
 import { soundRoom } from '../sound/sound.show';
-import { CALM, calmly, FILM, LEAVE, shore } from './trailer/beats';
+import { CALM, calmly, FILM, LEAVE, shore, SKIP, skipped } from './trailer/beats';
 import { Morning } from './trailer/morning';
 import { SCORE } from './trailer/score';
 import { Trailer } from './trailer/trailer';
@@ -61,10 +61,8 @@ export interface OpeningHandle {
 /** What is kept from the game while the film plays, and what follows the tap that skips it. */
 const GUARDED = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'mousemove', 'click', 'dblclick', 'contextmenu', 'wheel', 'keydown', 'keyup'] as const;
 const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
-/** (Slice 04b) Seconds a tap takes the rest of the film to the hand-over in. Less than this left: it plays on as it is. */
-export const HURRY = 1.5;
-/** Seconds a tap in the night or the storm takes to bring the foam over it. */
-export const PAPER = 0.4;
+/** Seconds the words and the title take to go after a tap. */
+const HUSH = 0.3;
 /** Seconds, at most, the loading drawing waits for the film's first picture; the dark for all that comes after it, and for the game's own start; the foam for the beach. */
 const PATIENCE = { begin: 8, night: 7, game: 3, white: 6 } as const;
 /** Seconds the loading page takes to go down into the dark, and the dark to come off the film. */
@@ -73,21 +71,6 @@ const DARK = 0.35, OFF = 0.15;
 const DARK_TILL = AT.lit[0] - 0.1;
 /** The page's paper, and the night (or, with no film, the morning's own paper) it goes into. */
 const PAGE = [242, 237, 227], NIGHT_IS = [1, 2, 8], WHITE_IS = [255, 253, 246];
-/**
- * (Slice 04b) The film's clock `s` seconds after a tap at `from` (the film running at its own speed then): it eases
- * from that speed into the hand-over over HURRY seconds (a cubic: the film's own pace at the tap, at rest at the
- * end), never back. At or past HURRY it is the film's end.
- */
-export function hurried(from: number, s: number): number {
-  const left = FILM.length - from;
-  if (left <= 0) return FILM.length;
-  const u = Math.min(1, Math.max(0, s / HURRY));
-  // Hermite from (0, from) with the film's speed (HURRY/left, in u) to (1, end) at rest.
-  const k = Math.min(3, HURRY / left);
-  const g = (u * u * u - 2 * u * u + u) * k + (3 * u * u - 2 * u * u * u);
-  return u >= 1 ? FILM.length : from + left * g;
-}
-
 /** Starts the opening (or goes straight to its hand-over). */
 export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hide(on: boolean): void; readonly hidden?: boolean } | undefined }): void {
   const params = new URLSearchParams(window.location.search);
@@ -123,16 +106,30 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   // The loading drawing, on the page's own paper, stays until there is a first picture to follow it.
   const drawing = typeof document.querySelector === 'function' ? document.querySelector<HTMLElement>('.lc-loading') : null;
   let stopped = false;
-  /** (Slice 04b) The tap that hurries the film: when (performance.now) and where the film's clock was. */
-  let hurry: { at: number; from: number } | null = null;
-  /** ... and the tap before the morning, that brings the foam over the storm: when, and where the clock was. */
+  /** The tap that skips the film: when (performance.now) and where its clock was; and a second one: the game now. */
+  let skip: { at: number; from: number } | null = null, now = false;
+  /** What is not built in time: the foam comes over the dark, and all of the morning follows. When, and where the clock was. */
   let paper: { at: number; from: number } | null = null;
-  const handOver = (rise: boolean): void => {
+  const lift = (f: Trailer): void => {
+    let n = 0;
+    const wait = (): void => {
+      if (++n < 3) return void requestAnimationFrame(wait);
+      const goes = f.ink.canvas.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' });
+      if (goes) goes.onfinish = () => f.release();
+      else f.release();
+    };
+    requestAnimationFrame(wait);
+  };
+  const handOver = (rise: boolean, soft = false): void => {
     if (handle.over) return;
+    // (Cut short: the film's last picture stays over the game until the game has drawn the town, and goes.)
+    const cloth = soft && film ? film : null;
+    if (cloth) made.splice(made.indexOf(cloth.ink.canvas), 1);
     handle.over = true;
     handle.t = FILM.length;
     setCovered(false);
-    film?.release();
+    if (cloth) lift(cloth);
+    else film?.release();
     morning?.release();
     words?.release();
     film = morning = words = null;
@@ -156,7 +153,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     if (rise) o.parent.animate?.([{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
   };
   // Nothing the player does reaches the game under the film (no block set down, no view moved, by a tap in
-  // the storm); a tap or a key after the first second hurries it to its end (HURRY), smoothly.
+  // the storm); a tap or a key after the first second skips it (SKIP), a second one ends it.
   const guard = (e: Event): void => {
     if (handle.over) return;
     e.stopImmediatePropagation();
@@ -172,11 +169,13 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       };
       for (const k of TAIL) window.addEventListener(k, tail, true);
     }
-    // (Less than the hurry's own length left: the film plays on as it is.)
-    if (handle.t < FILM.white) {
-      if (!paper) sound?.still(PAPER);
-      paper ??= { at: performance.now(), from: handle.t };
-    } else if (!hurry && FILM.length - handle.t > HURRY) hurry = { at: performance.now(), from: handle.t };
+    // (A key held down is one press.)
+    if ((e as KeyboardEvent).repeat) return;
+    if (skip) now = true;
+    else {
+      if (handle.t < FILM.white) sound?.still(SKIP.close);
+      skip = paper && handle.t < FILM.white ? paper : { at: performance.now(), from: handle.t };
+    }
   };
   // The page left mid-film: nothing keeps running.
   const leave = (): void => {
@@ -241,7 +240,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     film = null;
     setCovered(false);
     t0 = at;
-    if (!paper) from = FILM.white;
+    if (!paper && !skip) from = FILM.white;
     sound?.still();
     try {
       f?.release();
@@ -293,7 +292,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       begunAt = at;
     }
     // In the dark before the great lamp is lit the clock waits for all that follows; the water does not.
-    if (film && (!film.whole() || ((!gameUp() || !film.shore) && inDark < PATIENCE.game * 1000)) && !paper && !all && at - t0 > DARK_TILL * 1000 && at - t0 < AT.lit[0] * 1000 + d) {
+    if (film && (!film.whole() || ((!gameUp() || !film.shore) && inDark < PATIENCE.game * 1000)) && !paper && !skip && !all && at - t0 > DARK_TILL * 1000 && at - t0 < AT.lit[0] * 1000 + d) {
       t0 += d;
       film.world.rock += d / 1000;
       if ((inDark += d) > PATIENCE.night * 1000 && !film.whole()) paper = { at, from: DARK_TILL };
@@ -301,27 +300,33 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     const clock = (): { t: number; white: number } => {
       const s = (at - t0) / 1000;
       if (held !== null) return { t: held, white: 0 };
-      if (hurry) return { t: hurried(hurry.from, (at - hurry.at) / 1000), white: 0 };
+      // (What is not built yet is not drawn: the foam comes over the dark as it is.)
+      const dark = film && !film.whole() ? DARK_TILL : Infinity;
+      if (skip) {
+        const c = skipped(skip.from, (at - skip.at) / 1000, calm);
+        return c.t < FILM.white ? { t: Math.min(c.t, dark), white: c.white } : c;
+      }
       if (paper) {
         const k = (at - paper.at) / 1000;
-        // (What is not built yet is not drawn: the foam comes over the dark as it is.)
-        return { t: k < PAPER ? Math.min(paper.from + k, film && !film.whole() ? DARK_TILL : Infinity) : (calm ? CALM.on : FILM.white) + (k - PAPER), white: Math.min(1, k / PAPER) };
+        return { t: k < SKIP.close ? Math.min(paper.from + k, dark) : (calm ? CALM.on : FILM.white) + (k - SKIP.close), white: Math.min(1, k / SKIP.close) };
       }
       if (from > 0) return { t: from + s, white: 0 };
       return calm ? calmly(s) : { t: s, white: 0 };
     };
     // (Less motion: the beach is there before the night goes over to it.)
-    if (calm && film && held === null && !shoreUp && (paper || at - t0 > CALM.hold * 1000) && inWhite < PATIENCE.white * 1000) {
+    if (calm && film && held === null && !shoreUp && (paper || skip || at - t0 > CALM.hold * 1000) && inWhite < PATIENCE.white * 1000) {
       inWhite += d;
-      if (paper) paper.at += d;
+      if (skip) skip.at += d;
+      else if (paper) paper.at += d;
       else t0 += d;
     }
     let { t, white } = clock();
-    // Under the foam it waits for the beach, if that is not up.
-    if (held === null && !shoreUp && t > FILM.white + 0.2 && t < FILM.wash[0] && inWhite < PATIENCE.white * 1000) {
+    // Under the foam it waits for the beach, if that is not up (a tap that came early: and for the game's own first picture).
+    if (held === null && !(shoreUp && (!skip || gameUp())) && t > FILM.white + 0.2 && t < FILM.wash[0] && inWhite < PATIENCE.white * 1000) {
       inWhite += d;
       t0 += d;
-      if (paper) paper.at += d;
+      if (skip) skip.at += d;
+      else if (paper) paper.at += d;
       ({ t, white } = clock());
     }
     handle.t = t;
@@ -334,8 +339,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
         beach.ashore(storm?.stand);
       }
     }
-    if (t >= FILM.length) {
-      handOver(true);
+    if (t >= FILM.length || (now && shoreUp && gameUp())) {
+      handOver(true, t < FILM.length);
       return;
     }
     // The loading page goes down into the dark, and the dark comes off the film (whose own first moment is as dark).
@@ -351,7 +356,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     const gone = calm ? FILM.white : FILM.wash[1], drawn = !!film && t < gone;
     mirrored = film?.flip ?? mirrored;
     if (film?.world.outline && t >= AT.falls) morning?.stand(film.world.outline, '#46284a', mirrored);
-    setCovered(drawn && gameUp() && on > DARK && t < (calm ? CALM.hold : FILM.wash[0] - 0.35) && !(calm && paper));
+    setCovered(drawn && gameUp() && on > DARK && t < (calm ? CALM.hold : FILM.wash[0] - 0.35) && !(calm && (paper || skip)));
     if (film && drawn) {
       if (held !== null) film.ink.canvas.style.visibility = '';
       if (!film.whole() && t < FILM.white) film.behind();
@@ -364,9 +369,11 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       film.release();
       film = null;
     } else if (film) film.ink.canvas.style.visibility = 'hidden';
-    morning?.draw(t < FILM.white ? 0 : t, storm?.eye ?? null, '#46284a', mirrored ? 1 : -1);
-    words?.draw(t, t < FILM.white ? 1 - white : 1, calm);
-    if (held === null) sound?.at(t, t < FILM.white ? 1 - white : 1);
+    // (After a tap the words and the title stand as they were, and are soon gone; none is begun.)
+    const hush = skip ? Math.max(0, 1 - (at - skip.at) / 1000 / HUSH) : 1;
+    morning?.draw(t < FILM.white ? 0 : t, storm?.eye ?? null, '#46284a', mirrored ? 1 : -1, skip?.from ?? t, hush);
+    words?.draw(skip?.from ?? t, skip ? hush : t < FILM.white ? 1 - white : 1, calm);
+    if (held === null) sound?.at(t, t < FILM.white ? 1 - white : 1, !skip);
     lastAt = at;
     if (t > 1) handle.worst = Math.max(handle.worst, performance.now() - at);
   };

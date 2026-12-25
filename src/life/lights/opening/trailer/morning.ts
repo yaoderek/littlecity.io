@@ -34,8 +34,8 @@ export class Morning {
     g.putImageData(im, 0, 0);
     this.tower = c;
   }
-  /** `side`: which side of the picture the tower stands on, as it did in the storm (-1 left, 1 right). */
-  draw(t: number, eye: EyePose | null, dark: string, side: -1 | 1): void {
+  /** `side`: which side of the picture the tower stands on, as it did in the storm (-1 left, 1 right). The title stands at `at`, `on` 1 to 0 (a tap: it stops there and goes). */
+  draw(t: number, eye: EyePose | null, dark: string, side: -1 | 1, at = t, on = 1): void {
     const g = this.g, w = this.canvas.clientWidth, h = this.canvas.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
     if (!g || !w) return;
     if (this.canvas.width !== Math.round(w * dpr)) [this.canvas.width, this.canvas.height] = [Math.round(w * dpr), Math.round(h * dpr)];
@@ -67,9 +67,9 @@ export class Morning {
       g.stroke();
     }
     this.placed = { title: [w * (w < h ? 0.46 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 620, h * 0.95)], tower: [Math.round(x), Math.round(tall)], horizon: Math.round(flat) };
-    g.globalAlpha = 1;
-    const k = clamp((t - TITLE.from) / (TITLE.to - TITLE.from));
-    if (k > 0) writeTitle(g, k, w * (w < h ? 0.46 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 620, h * 0.95), dark, clamp((t - TITLE.go) / (TITLE.gone - TITLE.go)));
+    g.globalAlpha = on;
+    const k = clamp((at - TITLE.from) / (TITLE.to - TITLE.from));
+    if (k > 0 && on > 0) writeTitle(g, k, w * (w < h ? 0.46 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 620, h * 0.95), dark, clamp((at - TITLE.go) / (TITLE.gone - TITLE.go)));
     g.globalAlpha = 1;
   }
   release(): void {
