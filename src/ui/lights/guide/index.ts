@@ -1269,6 +1269,9 @@ export function createGuide(o: {
         : target.world === 'pier' ? (pierInSight() ? (pierLeft()[0] ?? null) : null)
         : null;
       const corners = (q: P2 & { y: number }): string => ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([q.x + ax, q.y + 0.02, q.z + az])).map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
+      // (Home 36, seed 12) The square to claim from takes the click as it is drawn: a rise of dark ground before it caught the ray,
+      // and the House was refused as too dark.
+      if (target.world === 'claim' && claimAt) marks.push({ x: claimAt.x, z: claimAt.z, top: claimAt.y, cell: key(claimAt.x, Math.round(claimAt.y / CELL_H), claimAt.z), piece: 'house' });
       // (Both squares for the second Block: beside the house, and its top.)
       if (target.world === 'second' && beside && onTop) {
         attr(square2, 'data-square', 'top');
