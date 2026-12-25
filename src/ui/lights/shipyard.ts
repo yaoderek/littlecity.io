@@ -376,7 +376,7 @@ export function createShipyardUi(o: {
     }
     if (sl.state === 'free') return el('p', { class: 'lc-yard-slip lc-yard-slip-free', attrs: { 'data-ui': 'yard-slip', 'data-slip': 'free' }, text: yardLines.line('yard.free') });
     const head = el('p', { class: 'lc-deal-head lc-yard-slip-head' }, [
-      el('span', { class: 'lc-deal-pic', html: shipPicture(sl.kind) }),
+      el('span', { class: 'lc-deal-pic' }, [shipPortrait(sl.kind)]),
       el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'slip-name' }, text: sl.state === 'launched' ? yardLines.line('yard.launched', { ship: herName(sl.id) }) : herName(sl.id) }),
       el('span', { class: 'lc-dock-kind', text: shipName(sl.kind) }),
     ]);
