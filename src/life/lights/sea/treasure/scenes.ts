@@ -45,6 +45,7 @@ export function huntUpTo(kit: SceneKit, id: string, found: boolean): Upto | null
     bare: (x, z) => !g.world.blocks.has(key(x, w.ground(x, z), z)),
     way: v.way,
     home: { x: v.berth.x, z: v.berth.z },
+    town: g.plan.towns[0]?.berth ?? null,
   };
   let from: P = w.home;
   for (const m of MAPS) {

@@ -61,7 +61,7 @@ import { spared } from '@/empire/lights/shared/spared';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { ofBoats } from '@/empire/lights/sea/boats';
 import { ofGifts } from '@/empire/lights/sea/gifts';
-import { itemHull, itemOn, itemPace } from '@/empire/lights/sea/items';
+import { itemHull, itemOf, itemPace } from '@/empire/lights/sea/items';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
@@ -426,6 +426,10 @@ const toldBy = new WeakMap<Ctx, () => readonly Told[]>();
 /** The duel's `told` on this context, the last DUEL.kept seconds' (none before the duel is installed). */
 export const duelTold = (ctx: Ctx): readonly Told[] => toldBy.get(ctx)?.() ?? [];
 
+/** (Sea 45) Where foes' balls came down, the last DUEL.kept seconds' (the same objects each time). */
+const fallsBy = new WeakMap<Ctx, () => readonly DuelFall[]>();
+export const duelFalls = (ctx: Ctx): readonly DuelFall[] => fallsBy.get(ctx)?.() ?? [];
+
 export default defineRules<DuelBag, Duel>({
   name: 'duel',
   read(saved) {
@@ -484,6 +488,7 @@ export default defineRules<DuelBag, Duel>({
     let falls: DuelFall[] = [];
     let told: Told[] = [];
     toldBy.set(ctx, () => told);
+    fallsBy.set(ctx, () => falls);
     /** The prizes seen last tick (null until the first: a prize loaded from a save is not news). */
     let prizesSeen: Set<string> | null = null;
 
@@ -496,7 +501,7 @@ export default defineRules<DuelBag, Duel>({
     // (Lighthouses 10: the Iron City's light. Fighting 33: a giant's item's price.) `more`: with so many more hull upgrades.
     const ofHull = (c: FoeCraft, more = 0): number => {
       const up = upOf(c), hull = hullShare(s.content.shop, craftUpKey(c), hullWith(hullOf(c.kind), more ? { ...up, hull: up.hull + more } : up));
-      return Math.max(1, Math.round(hull * (powerOf(s, 'iron') ?? 1) * itemHull(itemOn(s.content, c.ship))));
+      return Math.max(1, Math.round(hull * (powerOf(s, 'iron') ?? 1) * itemHull(itemOf(s.content, c))));
     };
     /** (Fighting 12) Going down, or gone: no foe sees it, it fires no more, it keeps no way. */
     const gone = (c: FoeCraft): boolean => bag.sinking?.key === craftKey(c) || (c.ship === null && c.kind === 'first' && bag.firstLost) || sunkKeys.has(craftKey(c));
@@ -976,7 +981,7 @@ export default defineRules<DuelBag, Duel>({
     function craftPace(c: FoeCraft): number {
       // (Slice 05) Her sails' upgrades: a share more of her kind's pace, at the helm and following.
       // (Fighting 23 §5) And her fittings: copper sheathing, topsails, iron plating.
-      return gone(c) ? 0 : paceWith(upOf(c)) * paceShare(s.content.shop, craftUpKey(c)) * itemPace(itemOn(s.content, c.ship)) * (powerOf(s, 'wind') ?? 1); // (Lighthouses 10: the Sky Village's following wind)
+      return gone(c) ? 0 : paceWith(upOf(c)) * paceShare(s.content.shop, craftUpKey(c)) * itemPace(itemOf(s.content, c)) * (powerOf(s, 'wind') ?? 1); // (Lighthouses 10: the Sky Village's following wind)
     }
     keepHull(ctx, gone);
     Object.assign(ctx, { craftPace });

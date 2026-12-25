@@ -85,6 +85,9 @@ const byCtx = new WeakMap<Ctx, Wreckage>();
 /** (World 08) Leaves wreckage of `worth` at (x, z) (a raider camp's stash floating out): null without the wreckage rules. */
 export const leaveWreck = (ctx: Ctx, x: number, z: number, worth: { gold: number; blocks: number }): Wreck | null => byCtx.get(ctx)?.leave(x, z, 'foe', undefined, worth) ?? null;
 
+/** (Sea 45) What floats now, for another rules to move. */
+export const wrecksAfloat = (ctx: Ctx): Wreck[] => (byCtx.get(ctx)?.afloat as Wreck[] | undefined) ?? [];
+
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 function readWreck(v: unknown): Wreck | null {
@@ -196,7 +199,7 @@ export default defineRules<WreckageBag, Wreckage>({
         }
         // Her ships sail through it: taken at once.
         if (bag.afloat.length) {
-          const ships = shipsSeen(ctx);
+          const ships = shipsSeen(ctx, true); // (hidden from foes or not)
           const left: Wreck[] = [];
           for (const w of bag.afloat) {
             const by = ships.find((o) => Math.hypot(o.x - w.x, o.z - w.z) <= WRECK.pick);

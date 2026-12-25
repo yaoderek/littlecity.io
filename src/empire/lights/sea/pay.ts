@@ -34,6 +34,12 @@ export function stageOf(s: { readonly fire: { readonly x: number | null; readonl
   return s.fire.x === null || s.fire.z === null ? 1 : waterAt(Math.hypot(x - s.fire.x, z - s.fire.z));
 }
 
+/** (Sea 45) The stage of the ships she sails with: her first boat, a cog, a frigate, a galleon, an ironclad. */
+export function stageWith(ships: readonly { readonly kind: string; readonly state?: string }[]): Stage {
+  const row: Record<string, Stage> = { cog: 2, pathfinder: 2, frigate: 3, galleon: 4, ironclad: 5 };
+  return ships.reduce<Stage>((n, q) => (q.state === 'building' ? n : (Math.max(n, row[q.kind] ?? 1) as Stage)), 1);
+}
+
 /** A row's number for a stage. */
 export const at = (row: ByStage, stage: Stage): number => row[stage - 1]!;
 
@@ -57,6 +63,8 @@ export const PAY = {
     tower: { gold: share(PLACE, 0.5), blocks: 12 },
     /** A hidden chest. */
     chest: { gold: share(PLACE, 1.2), blocks: 10 },
+    /** (Sea 45) What lies in a treasure map's chest beside its item: half a trip, by the ships she sails with. */
+    treasure: { gold: share(TRIP.gold, 0.5), blocks: 0 },
     /** A wreck to salvage. */
     wreck: { gold: PLACE, blocks: 10 },
     /** Greenhaven's welcome. */
@@ -136,6 +144,9 @@ export const PAY = {
   harpooned: 25,
   /** The grapnel's boarding: this much, and this much a hit the ship could take. */
   boarded: { least: 40, hit: 3 },
+
+  /** (Sea 45) Her parrot robs a ship she hits, once: this share of what its wreck pays. */
+  parrot: 0.2,
 
   // ── Wonders, once each ──
   wonders: {

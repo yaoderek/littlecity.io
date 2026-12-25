@@ -208,7 +208,7 @@ export function shipStats(e: Empire, s: Pick<DockShip, 'ship' | 'kind'>, l?: Lev
   const sh = contentOf(e, shopRules);
   const gear = sh?.on(s.ship) ?? [];
   const guns = contentOf(e, gunRules)?.guns(c as never) ?? 0;
-  const slowed = typeof s.ship === 'number' ? itemPace(contentOf(e, giftRules)?.worn(s.ship) ?? null) : 1;
+  const slowed = itemPace(contentOf(e, giftRules)?.worn(s.ship) ?? null);
   return {
     hull: { left: Math.max(0, of - (h?.hits ?? 0)), of, next: d?.hullNext(c as never) ?? of + UPGRADE.hull },
     guns,

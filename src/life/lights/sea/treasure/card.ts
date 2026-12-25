@@ -3,14 +3,12 @@
 //
 //   found      it unrolls by itself, stays long enough to be looked at, and rolls itself up into its place by the chart
 //   N          (Home 31: M is the world map's; or a tap on the rolled map) brings it out and puts it away; Escape puts it away too
-//   under it   what the maps gave her: a number key, or a click, puts a thing on her ship or away
 //
 // It never stops her: she sails on under it, W and the rest go to the helm as ever. Drawn once each time it opens.
 
 import { seaLayer } from '@/life/page';
 import { rand } from '@/core/rand';
-import type { Cloth, Keepsake } from './maps';
-import { drawParchment, PAPER, WORN_ART, type MapPicture } from './parchment';
+import { drawParchment, PAPER, type MapPicture } from './parchment';
 import lines from './treasure.lines';
 import './treasure.css';
 
@@ -21,15 +19,11 @@ export interface CardAsk {
   /** What is drawn, and of the great map how many quarters (null: a map of its own). */
   picture: MapPicture | null;
   quarters?: number | null;
-  /** The things she has, worn or not. */
-  worn: readonly { k: Keepsake | Cloth; on: boolean }[];
   /** Seconds until it rolls itself up (left out: it stays). */
   life?: number;
 }
 
 export interface CardHost {
-  /** Puts a thing on or away; the card asks afresh with `again`. */
-  wear(k: Keepsake, on: boolean): void;
   /** N, or the rolled map tapped: what is shown now, or null: nothing to show. */
   ask(): CardAsk | null;
   /** The job's frame: Escape's first asking. */
@@ -111,7 +105,6 @@ export class MapCard {
     title.textContent = ask.title;
     el.append(title);
     this.el = el;
-    this.wornRow(ask);
     layer.appendChild(el);
     if (!this.now) {
       const f = this.host.frame();
@@ -130,38 +123,6 @@ export class MapCard {
     this.host.sound(true);
   }
 
-  private wornRow(ask: CardAsk): void {
-    const el = this.el!;
-    el.querySelector('.lc-treasure-worn')?.remove();
-    if (!ask.worn.length) return;
-    const row = document.createElement('div');
-    row.className = 'lc-treasure-worn';
-    ask.worn.forEach(({ k, on }, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.setAttribute('aria-pressed', String(on));
-      b.setAttribute('aria-label', lines.line(`treasure.${k}`));
-      b.title = lines.line(`treasure.${k}`);
-      b.innerHTML = `<svg viewBox="0 0 24 24">${WORN_ART[k]}</svg><i>${i + 1}</i>`;
-      b.addEventListener('click', () => this.turn(i));
-      row.append(b);
-    });
-    el.append(row);
-  }
-
-  private turn(i: number): boolean {
-    const w = this.now?.worn[i];
-    if (!w) return false;
-    this.host.wear(w.k, !w.on);
-    const next = this.host.ask();
-    if (!next || !this.now) return true;
-    this.now = { ...this.now, worn: next.worn };
-    // (She is choosing: it stays until she puts it away.)
-    this.left = Infinity;
-    this.wornRow(this.now);
-    return true;
-  }
-
   close(): void {
     if (!this.now) return;
     this.now = null;
@@ -175,9 +136,7 @@ export class MapCard {
   /** A key at the helm: taken, or not hers. */
   key(e: KeyboardEvent): boolean {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return false;
-    if (e.code === 'KeyN') return this.toggle();
-    const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
-    return !!n && this.open && this.turn(Number(n[1]) - 1);
+    return e.code === 'KeyN' && this.toggle();
   }
 
   step(dt: number, atHelm: boolean): void {
