@@ -203,7 +203,7 @@ export class Haul {
     if (warm > 0.01) {
       this.warm ??= this.stage.spawnMesh(firelightMesh(), HIDDEN);
       this.warm.setMatrix(place(x, y + 0.8, z, 0, 3.4, 2.4, 3.4, M));
-      this.warm.setParams(0.32 * warm * (1 + 0.05 * Math.sin(seconds * 5)));
+      this.warm.setParams(0.2 * warm * (1 + 0.05 * Math.sin(seconds * 5)));
     } else this.warm?.setMatrix(HIDDEN);
     // (Lit from inside, it shows its own colours while it stands open.)
     if (light > 0.4 !== this.lit) {

@@ -51,7 +51,7 @@ export interface MapDef {
 }
 
 export const MAPS: readonly MapDef[] = [
-  { id: 'colours', lies: { how: 'bottle', at: 'town', place: 'town' }, by: [{ x: 386, z: 232, off: 12 }, { x: 488, z: 34, off: 14 }], x: { x: 314, z: 150 }, shore: false, hint: 'arch', thing: 'colours' },
+  { id: 'colours', lies: { how: 'bottle', at: 'town', place: 'town' }, by: [{ x: 386, z: 232, off: 12 }, { x: 412, z: 96, off: 48 }], x: { x: 314, z: 150 }, shore: false, hint: 'arch', thing: 'colours' },
   { id: 'fireflies', lies: { how: 'wreck', at: { x: 424, z: 200 }, place: 'greenwood.timber-barge' }, by: [{ x: 488, z: 34, off: 14 }, { x: 412, z: 96, off: 48 }, { x: 232, z: 276, off: 10 }, { x: 230, z: 446, off: 10 }, { x: 104, z: 404, off: 50 }, { x: 136, z: 116, off: 50 }], x: { x: 96, z: 150 }, shore: true, hint: 'moon', thing: 'fireflies' },
   { id: 'stripes', lies: { how: 'gift', at: { x: 224, z: 318 }, place: 'stilt-shallows.pelican-key' }, by: [{ x: 104, z: 404, off: 50 }, { x: 360, z: 660, off: 48 }, { x: 388, z: 904, off: 50 }, { x: 304, z: 806, off: 18 }], x: { x: 116, z: 705 }, shore: true, hint: 'palm', thing: 'stripes', quarter: true },
   { id: 'parrot', lies: { how: 'bottle', at: { x: 304, z: 48 }, place: 'greenwood.greenhaven' }, by: [{ x: 412, z: 96, off: 48 }, { x: 652, z: 150, off: 44 }, { x: 856, z: 440, off: 92 }], x: { x: 573, z: 557 }, shore: true, hint: 'palm', thing: 'parrot', guards: 1 },
