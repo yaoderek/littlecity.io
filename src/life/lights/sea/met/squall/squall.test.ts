@@ -1,13 +1,10 @@
-// The squall: dealt only in dark water; 18 columns across, crossing her course at 1.2 columns a second; under
-// it a rough patch adding 20 columns of dark, deepening from its edge over 6, her sight closed to 8, a set of up
-// to 0.4 columns a second sideways (a cog or a galleon rides it); it ends 25 columns astern, one time in two
-// leaving a spar that is picked up for 2 blocks; a broken bag never throws; its prepared scene opens.
+// The squall: what a save holds of it is read, a broken bag never throws.
 import { beforeAll, describe, expect, test } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import deck, { type Her } from '../deck/deck.rules';
-import squall, {  } from './squall.rules';
+import squall from './squall.rules';
 
 const HOME = { x: 500, z: 500 };
 

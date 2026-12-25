@@ -1,4 +1,4 @@
-// How a building comes down (Look 06): what its pieces are, how they lie, and that mending gives it back whole.
+// How a building comes down (Look 06): a ruin from an old save still opens.
 
 import { describe, expect, test } from 'vitest';
 import { keyY } from '@/core/grid';

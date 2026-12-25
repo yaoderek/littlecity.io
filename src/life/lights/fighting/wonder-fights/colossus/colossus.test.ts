@@ -1,12 +1,10 @@
-// The Colossus's fight (Fighting 25), by the game's own sailing (../fight.sea.ts) and a plain good player who answers what is
-// drawn half a second late: won by a cog and two consorts in a few minutes; every attack is signed first and may be sailed
-// out of; nothing is ever stuck; what is broken stays broken.
+// The Colossus's fight (Fighting 25): what a save holds of it is read, an old conquest and a broken bag alike.
 import { describe, expect, test } from 'vitest';
 import { fightSea, type FightSea, type FightSeaOptions } from '../fight.sea';
 import colossus, { type Colossus } from './colossus.rules';
 import { PLACE } from './place';
 
-const M = PLACE.middle, S = PLACE.shoulder;
+const M = PLACE.middle;
 type Sea = FightSea<Colossus>;
 const sea = (o: Partial<FightSeaOptions> = {}): Sea => fightSea<Colossus>(colossus, { slot: 'colossus', at: { x: M.x + 2, z: M.z - 28, heading: 180 }, ...o });
 

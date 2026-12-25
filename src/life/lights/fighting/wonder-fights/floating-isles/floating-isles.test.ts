@@ -1,4 +1,4 @@
-// The Floating Isles' fight (Fighting 25), by the game's own sailing and a plain good player who answers half a second late.
+// The Floating Isles' fight (Fighting 25): what a save holds of it is read, an old conquest and a broken bag alike.
 import { describe, expect, test } from 'vitest';
 import { fightSea, type FightSea, type FightSeaOptions } from '../fight.sea';
 import isles, { type Isles } from './floating-isles.rules';

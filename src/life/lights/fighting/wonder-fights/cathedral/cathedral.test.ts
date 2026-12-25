@@ -1,4 +1,4 @@
-// The Drowned Cathedral's fight (Fighting 25), by the game's own sailing and a plain good player who answers half a second late.
+// The Drowned Cathedral's fight (Fighting 25): what a save holds of it is read, an old conquest and a broken bag alike.
 import { describe, expect, test } from 'vitest';
 import { foesOf } from '@/empire/lights/fighting/foes';
 import { fightSea, type FightSea, type FightSeaOptions } from '../fight.sea';

@@ -1,5 +1,4 @@
-// The raid as a plan (./raid-plan.ts): every time decided before a raider is drawn, kept within its bounds over
-// 300 seeds and every raid size; `stop` at every step; the end line in its order.
+// The raid as a plan (./raid-plan.ts): broken input never throws, and a stopped plan can be saved and worked out again.
 
 import { describe, expect, test } from 'vitest';
 import { planRaid, stop, type RaidBuilding, type RaidPlan } from './raid-plan';

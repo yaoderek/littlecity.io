@@ -1,7 +1,4 @@
-// The finds (finds.ts, finds.system.ts) on a recording stage against the rules standing in (memoryRules):
-// a find is told to the rules when first seen and drawn from then on; a wreck shows its salvage bubble
-// only with the boat by her, and a tap takes the crates at once and pays once, leaving her picked clean; a
-// ruin is left unmended by the town until the player mends it, its bubble only once lit; the good timber's firs stand over its trees and the first felled pays. Nothing in Free build.
+// The finds (finds.ts, finds.system.ts) on a recording stage: a wreck's salvage pays once and leaves her picked clean.
 
 import { describe, expect, test } from 'vitest';
 import { keyX, keyZ } from '@/core/grid';
