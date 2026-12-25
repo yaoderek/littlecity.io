@@ -34,7 +34,7 @@ import { allyLight, FIRE_REACH, lightsOf, maskOf, mayBuild, townLight, type Ligh
 import { t } from '@/i18n';
 import { loadContentLines } from '@/i18n/content';
 import { standingLights } from '@/empire/lights/lighthouses/goals';
-import { loadContentRules } from '@/empire/lights/shared/content';
+import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { loadContentShows } from '@/life/discover';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
@@ -46,6 +46,7 @@ import { nearSoon } from './near-soon';
 import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
+import monuments from '@/life/lights/wonders/mending/monuments.rules';
 import { pharosGround } from '@/life/lights/wonders/great-lighthouse';
 import { layRuins, onRuin, ruinGround } from '@/world/big/ruins';
 import { setBuildGate } from '@/world/world';
@@ -556,7 +557,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     boot.state.play = play;
     changedSince = false;
     lastWrite = now();
-    const rec = toRecord(id, current, boot.plan.size, boot.seen, boot.state, now(), groundOf(current, boot.state.empire as Record<string, unknown>, boot.terrain, boot.plan.size));
+    const rec = toRecord(id, contentOf(empire, monuments)?.stood(current) ?? current, boot.plan.size, boot.seen, boot.state, now(), groundOf(current, boot.state.empire as Record<string, unknown>, boot.terrain, boot.plan.size));
     void (async () => {
       const before = await shelf.get(id);
       if (before) await shelf.put({ ...(before as Record<string, unknown>), id: `${id}.prev` });

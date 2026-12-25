@@ -428,8 +428,12 @@ export class Director {
 
   /** The town's builders: one step of mending on a whole building, no undo step of its own. */
   autoMend(cell: CellKey): boolean {
+    return this.autoMendAll([cell]);
+  }
+  /** (Fighting 38) The same, of several buildings at once (a cell of each). */
+  autoMendAll(cells: readonly CellKey[]): boolean {
     let any = false;
-    for (const c of this.cellsOf(cell)) any = this.engine.repair(c, 1) || any;
+    for (const cell of cells) for (const c of this.cellsOf(cell)) any = this.engine.repair(c, 1) || any;
     if (!any) return false;
     const edits = this.engine.takeEdits();
     if (this.act) this.host?.apply(edits);

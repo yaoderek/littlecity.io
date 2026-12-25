@@ -99,6 +99,8 @@ export interface PilotHost {
   towns(): readonly { x: number; z: number }[];
   /** The enemy's guns afloat and ashore. */
   guns(): readonly Gun[];
+  /** Its blast goes off here (before it breaks anything). */
+  goesOff(p: { x: number; z: number }): void;
   /** Its blast goes off here. */
   blast(p: { x: number; y: number; z: number }): void;
   /** The world near this point is about to be flown over. */
@@ -237,6 +239,7 @@ export function createPilot(host: PilotHost): Pilot {
     Object.assign(on, { phase: 'blast', t: 0, at: p, near: 1, shots: [] });
     joinFrom = last;
     const d = mischiefOf(host.stage), town = d.town;
+    host.goesOff({ x: p[0], z: p[2] });
     const was = d.nukeNow(p, (c) => spared(c, host.world().blocks.get(c)?.kind), PILOT.mega);
     const down = new Set<number>();
     for (const h of was.hit) {

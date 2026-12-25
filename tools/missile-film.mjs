@@ -127,6 +127,32 @@ try {
     const line = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${v.toFixed(0)} ${k}`).join(', ');
     for (const q of longs.sort((a, b) => b.g[1] - a.g[1]).slice(0, 9)) console.log(`${q.g[1].toFixed(0)} ms ${q.g[0]} at ${q.g[2].toFixed(2)}, busy ${q.busy.toFixed(0)}: ${line(q.by, 26)}\n   self: ${line(q.self, 7)}`);
   }
+  // --raise: it is told its time has come, and going up again is pictured from her helm.
+  if (flags.raise) {
+    const up = await page.evaluate(async (small) => {
+      const { UP } = await import('/src/life/lights/lighthouses/fall/falling.ts'), { MONUMENT } = await import('/src/life/lights/wonders/mending/monuments.rules.ts');
+      UP.after = MONUMENT.after = 1;
+      const lc = window.__lc, out = [], from = performance.now();
+      let last = from, worst = [];
+      for (let next = 0; performance.now() - from < 24000;) {
+        const now = await new Promise((r) => requestAnimationFrame(r));
+        worst.push(now - last);
+        last = now;
+        if (now - from < next) continue;
+        next += 750;
+        const b = await createImageBitmap(lc.view.canvas, { resizeWidth: small }), c = new OffscreenCanvas(b.width, b.height);
+        c.getContext('2d').drawImage(b, 0, 0);
+        const u = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.88 })).arrayBuffer());
+        let s = '';
+        for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode(...u.subarray(k, k + 8192));
+        out.push(window.btoa(s));
+      }
+      return { out, worst: worst.sort((a, b) => b - a).slice(0, 6).map(Math.round) };
+    }, small || 720);
+    console.log('rising, worst frames', up.worst.join(' '));
+    up.out.forEach((b, i) => fs.writeFileSync(path.join(OUT, `up${String(i).padStart(2, '0')}.jpg`), Buffer.from(b, 'base64')));
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(OUT, 'up%02d.jpg'), '-vf', `scale=480:-1,tile=6x${Math.ceil(up.out.length / 6)}`, '-frames:v', '1', path.join(OUT, 'up.jpg')]);
+  }
   r.out.forEach((b, i) => fs.writeFileSync(path.join(OUT, `f${String(i).padStart(3, '0')}.jpg`), Buffer.from(b, 'base64')));
   r.log.forEach((l, i) => console.log(String(i).padStart(2, '0'), l));
   for (const ph of ['breath', 'flight', 'blast', 'home']) {
