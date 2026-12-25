@@ -44,6 +44,7 @@ import { nearKeep } from './near-keep';
 import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, keptNear, LANDING, landOf, nearKeyOf, shapeOf, type NearKeep, type Shape, type WorldPlan } from '@/world/big/empire-world';
 import { nearSoon } from './near-soon';
 import { geographySoon } from '@/world/big/geography/soon';
+import { settled } from '@/world/stands';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
 import monuments from '@/life/lights/wonders/mending/monuments.rules';
@@ -306,6 +307,8 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
     const piers = cellsOfKind(w, 'dock').map((at) => ({ kind: 'pier' as const, at }));
     return postSpot(w, terrain, piers, null, beachKeepOff(terrain, landing, w.seed), landing.fire);
   }));
+  // (Fighting 39) Nothing of a town broken before hangs where what it stood on is gone.
+  world = settled(world, terrain);
   return { world, terrain: g.terrain, plan: g.plan, seen, state, say, keeps: true, shelf, fresh: false, save };
 }
 

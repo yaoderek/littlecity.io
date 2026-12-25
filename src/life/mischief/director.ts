@@ -20,6 +20,7 @@ import type { Edit } from '@/core/world';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { BLAST } from '@/style/damage';
 import { MEND_STEPS } from '@/world/damage';
+import { carried, footingCounts, isDown } from '@/world/stands';
 import { rand } from '@/core/rand';
 
 /** The town mending itself: seconds of quiet after a building was hurt, a spread on top, seconds a step, a crew's speed, and the most cells a tick repairs. */
@@ -106,6 +107,8 @@ export type MischiefEvent =
   | { type: 'blast'; bomb: number; blast: BlastEvent; nuke?: boolean; /** (Fighting 36) How many times the nuke's size. */ size?: number }
   | { type: 'knock'; structure: StructureId; cell: CellKey }
   | { type: 'mend'; structure: StructureId; cell: CellKey }
+  /** (Fighting 39) What they stood on went: these come down with it. */
+  | { type: 'under'; structures: readonly StructureId[] }
   /** Everything going on was called off (undo mid-act, or a different town): drop whatever is still showing. */
   | { type: 'reset' }
   /** The player pressed undo (after any act was over): a show tied to nothing in the town (a nuke over the sea) ends. */
@@ -317,8 +320,14 @@ export class Director {
     this.open();
     const blast = this.engine.blast(point, power);
     this.emit({ type: 'blast', bomb: this.nextBomb++, blast });
+    this.tellFallen();
     for (const cell of blast.lit) this.emit({ type: 'lit', cell });
     return blast;
+  }
+
+  private tellFallen(): void {
+    const structures = this.engine.takeFallen();
+    if (structures.length > 0) this.emit({ type: 'under', structures });
   }
 
   /**
@@ -408,6 +417,7 @@ export class Director {
     for (const c of this.cellsOf(cell)) any = this.engine.applyDamage(c, 'blast', 1) || any;
     const sid = s.structureAt.get(cell);
     if (any && sid !== undefined) this.emit({ type: 'knock', structure: sid, cell });
+    this.tellFallen();
     return any;
   }
 
@@ -501,6 +511,7 @@ export class Director {
       if (w.next >= w.hits.length) this.waves.splice(i, 1);
     }
     this.engine.step(dt, env);
+    this.tellFallen();
     this.mendClock += dt;
     if (this.mendClock >= 0.5 && !this.holdEdits) {
       this.mendTick(this.mendClock);
@@ -572,8 +583,11 @@ export class Director {
         continue;
       }
       if (ruins.some((r) => (r & 16) !== 0)) continue; // chunks still in the air
-      // Empire: only what was paid for (scaffolding up), and trees.
-      if (this.paidMending && !ruins.some((r) => (r & 8) !== 0) && shape.structures.get(sid)?.kind !== 'tree') continue;
+      // Empire: only what was paid for (scaffolding up), and trees; and a Flag, which takes no harm but what fell under it.
+      const kind = shape.structures.get(sid)?.kind;
+      if (this.paidMending && !ruins.some((r) => (r & 8) !== 0) && kind !== 'tree' && kind !== 'flag') continue;
+      // (Fighting 39) Nothing is built on what is down: it waits for what it stands on.
+      if (footingCounts() && cells.some((c) => !carried(shape.world, shape.terrain, c, (n) => isDown(shape.world, n) && shape.structureAt.get(n) !== sid))) continue;
       const owed = this.mendOwed.get(sid);
       const rate = this.crewed.has(sid) || this.remote.has(sid) ? MEND.crew : 1;
       // First the scaffolding goes up (one repair); then a step each time the owed seconds reach MEND.step.
