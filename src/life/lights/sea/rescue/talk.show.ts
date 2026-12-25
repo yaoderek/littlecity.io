@@ -24,7 +24,7 @@ import { HAUL, talkOf, type Beat, type Talk } from './talk';
 import './talk.css';
 
 /** The count's own coin (src/ui/lights/count.ts, a later layer). */
-const COIN = '<svg class="lc-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="#f2c14e" stroke="currentColor" stroke-width="1.8"/></svg>';
+const COIN = '<svg class="lc-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="#f2c14e" stroke="currentColor" stroke-width="1.8"/><path d="M9.2 9.6c0-1.3 1.2-2 2.8-2s2.8.7 2.8 1.9M14.8 14.4c0 1.3-1.2 2-2.8 2s-2.8-.7-2.8-1.9M12 6v12" fill="none" stroke="#9a6a12" stroke-width="1.4" stroke-linecap="round"/></svg>';
 /** Seconds she takes to come alongside; seconds from one view of the talk to the other. */
 const GLIDE = 3.2, TURN = 1.6;
 /** Seconds "New: Cannon" is up before a click may end it, and at the most. */
