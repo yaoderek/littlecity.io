@@ -173,7 +173,7 @@ export default defineFilm({
   name: () => lines.line('town-attack.seen-shelling'),
   titled: (k) => {
     const a = now(k);
-    return a ? lines.line(`town-attack.seen-${a.kind}`) : null;
+    return a && a.kind !== 'chase' ? lines.line(`town-attack.seen-${a.kind}`) : null;
   },
   seconds: CUT.end,
   named: 4.3,

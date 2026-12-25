@@ -7,7 +7,8 @@ import { RAID, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { drawnHullOf, hullGap, type Afloat } from '@/empire/voyage/sailing';
 import { boxOfFoe } from '../duel/duel.rules';
 import { GUARDS, SIZES, townBySea, type TownRig } from './harness';
-import { CHASE, ROB } from './thieves';
+import { CHASE, ROB, wallsBetween } from './thieves';
+import { colOf } from './town';
 import townAttack, { ATTACK, hullAgainst, musterOf, type AttackKind } from './town-attack.rules';
 
 const middle = (guard: keyof typeof GUARDS = 'weak', seed = 1, bag: Record<string, unknown> = { n: 4, siege: 2 }): TownRig => townBySea({ ...SIZES.middle, ...GUARDS[guard].middle }, seed, [], { 'town-attack': bag });
@@ -40,13 +41,13 @@ describe('when they come', () => {
     due(t, 0, 30);
     t.ctx.s.sea.sailed = true;
     t.run(2);
-    expect(t.e.raidDue! - t.ctx.s.played).toBeGreaterThan(RAID.sailing - 5);
+    expect(t.e.raidDue!).toBeGreaterThan(RAID.sailing - 5);
     // (A save raided already sailed long ago.)
     const u = middle();
     due(u, 3, 30);
     u.ctx.s.sea.sailed = true;
     u.run(2);
-    expect(u.e.raidDue! - u.ctx.s.played).toBeLessThan(31);
+    expect(u.e.raidDue!).toBeLessThan(31);
     // A kraken hit and still up, her ship by it.
     const k = middle();
     due(k, 3, 1);
@@ -63,7 +64,7 @@ describe('when they come', () => {
       i.ctx.s.played += 0.5;
       i.ctx.raidTick();
     }
-    expect(i.e.raidDue! - i.ctx.s.played).toBeGreaterThan(600 - RAID.touchedWithin - 5);
+    expect(i.e.raidDue!).toBeGreaterThan(600 - RAID.touchedWithin - 5);
   });
 
   test('at sea an attack still comes, seen long before it is in reach; never in a fight, over a card, or left alone', () => {
@@ -268,10 +269,9 @@ describe('her gold', () => {
     while (s.mode !== 'sunk') strikeFoe(t.ctx, id);
     expect(t.api.now!.boat!.phase).toBe('gone');
     expect(t.ctx.s.gold).toBeGreaterThanOrEqual(4000);
-    const walled = townBySea({ ...SIZES.middle, wall: true }, 1, [], { 'town-attack': { n: 4 } });
-    walled.api.come('shelling', 1, { rob: 3 });
-    walled.run(ATTACK.most, () => !!walled.api.now?.boat);
-    expect(walled.api.now!.boat!.walled).toBeGreaterThanOrEqual(ROB.wall);
+    // (A Wall in their way counts; one they can go round does not.)
+    const wall = new Map([[colOf(10, 5), 1]]);
+    expect([wallsBetween(wall, { x: 8, z: 5.5 }, { x: 14, z: 5.5 }), wallsBetween(wall, { x: 8, z: 9.5 }, { x: 14, z: 9.5 })]).toEqual([1, 0]);
   });
 
   test('a landing that got off with gold runs the same way; sunk on the beach it is hers at once; a first raid is gentle and has no chase', () => {

@@ -149,7 +149,7 @@ export interface GoldSafety {
  * How safe: the hits a second her guns land against the hulls a common attack on a town of this size brings (`hulls`), as the
  * order's table has it (Fighting 34): under `poor` most attacks get through, from `good` hardly any.
  */
-export const SAFE = { fair: 0.021, good: 0.045, ship: 0.12, wall: 1.15 } as const;
+export const SAFE = { fair: 0.014, good: 0.024, ship: 0.12, wall: 1.15 } as const;
 export function safetyOf(t: Pick<TownSeen, 'guns' | 'walls'>, o: { hulls: number; ships: number; power: (g: TownSeen['guns'][number]) => number }): GoldSafety {
   const n = (k: string): number => t.guns.filter((g) => g.kind === k).length;
   const walls = t.walls.size;

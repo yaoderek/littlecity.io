@@ -46,8 +46,11 @@ describe('when raiders come', () => {
     const later = play(e, 3600, t); // an hour on screen, untouched
     expect(raids).toEqual([]);
     expect(e.raiding).toBeNull();
+    // Back at it, she has a moment before one comes.
     e.touched(later.play);
-    play(e, 1, later);
+    const back = play(e, RAID.afterHold - 5, later);
+    expect(raids).toEqual([]);
+    play(e, 10, back);
     expect(raids.length).toBe(1);
   });
 

@@ -232,7 +232,7 @@ function open(st: State): void {
       const a = st.api?.now, at = st.api?.town;
       const l = a?.loot;
       if (l && at) return l.end ? [] : [{ id: 'town-attack', text: lines.line('town-attack.do-loot', { gold: num(l.gold) }), picture: 'cannon', at: Number.isFinite(l.x) ? { x: l.x, z: l.z } : at, hint: lines.line('town-attack.hint-loot'), lead: true }];
-      if (!a || !at || !a.ships.some((s) => s.mode !== 'sunk' && s.mode !== 'leaves')) return [];
+      if (!a || !at || a.kind === 'chase' || !a.ships.some((s) => s.mode !== 'sunk' && s.mode !== 'leaves')) return [];
       return [{ id: 'town-attack', text: lines.line(`town-attack.do-${a.kind}`), picture: 'cannon', at, hint: lines.line(`town-attack.hint-${a.kind}`), lead: true }];
     }),
     addFoeBar(st.stage, () => {

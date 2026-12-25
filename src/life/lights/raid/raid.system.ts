@@ -328,13 +328,13 @@ function keepTo(st: State, f: Fleet, raid: Raid, k: number, tail: number): void 
   const raids = raidsOf(st.stage);
   const shape = raids.shape;
   if (!f.kept && k === 0 && shape && st.empire) {
-    const l = raid.site.beached ?? raid.site.landings[0];
+    const landing = raid.site.landings[0], l = raid.site.beached ?? landing;
     if (!l) return;
     const beach = { x: l.x, z: l.z };
     const kind = raiderOf(st.empire, f.e.id)?.shape;
     // (Fighting 34) They rob what earns most within their reach; her Walls hold them up, her people may drive them off.
     const near = buildingsNear(shape, beach, ruinedNow(st.stage, shape));
-    const gold = f.e.first ? null : goldBy(st.stage, st.empire, { ...beach, y: keyY(l.cell) }, near);
+    const gold = f.e.first ? null : goldBy(st.stage, st.empire, landing ? { ...beach, y: keyY(landing.cell) } : beach, near);
     const met = gold ? townAttackOf(st.empire)?.hinder(f.e.id, beach, gold) : null;
     f.kept = keepRaid(st.kept, {
       id: f.e.id,

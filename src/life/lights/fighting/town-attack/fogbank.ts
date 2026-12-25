@@ -19,7 +19,7 @@ import { HIDDEN } from './ships.draw';
 export const FOG = -4, LAMP = -5;
 const WHO = 'town-attack';
 /** How far the light goes down for each kind, and the seconds it takes to come and to lift. */
-export const DARK: Record<AttackKind, number> = { shelling: 0.22, night: 0.3, siege: 0.62 };
+export const DARK: Record<AttackKind, number> = { shelling: 0.22, night: 0.3, siege: 0.62, chase: 0 };
 const COMES = 6, LIFTS = 5;
 /** Banks of fog round each ship, how thick; the lanterns of at most this many ships. */
 const BANKS = 7, THICK = 0.62, LAMPS = 5;

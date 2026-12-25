@@ -45,6 +45,7 @@ export function sayNow(a: Pick<Attack, 'kind' | 'ships' | 'fired'> & Partial<Pic
   if (b && b.phase !== 'gone' && !b.empty) return lines.line(b.phase === 'out' ? 'town-attack.on-boat' : 'town-attack.on-rob');
   if (b?.folk && b.phase === 'back') return lines.line('town-attack.loot-folk');
   if (a.ships.some((s) => s.kind === 'great' && (s.mode === 'comes' || s.mode === 'fires'))) return lines.line('town-attack.on-great');
+  if (a.kind === 'chase') return '';
   return a.fired ? lines.line(`town-attack.on-${a.kind}`) : lines.line(`town-attack.seen-${a.kind}`);
 }
 /** Her gold: gone, back, or lost. */
