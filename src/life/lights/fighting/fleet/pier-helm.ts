@@ -27,7 +27,7 @@ import type { ShipKind } from '@/empire/lights-api';
 import type { LifeStage } from '@/life/api';
 import { addTapTargets, type V3 } from '@/life/lights/taps';
 import { appView, inJob } from '@/life/lights/view';
-import { hullOf as boatHullOf } from '@/life/lights/sea/boat.system';
+import { hullOf as boatHullOf, launchHull } from '@/life/lights/sea/boat.system';
 import { RIG } from '@/life/lights/sea/meshes';
 import { drawnHull } from '@/life/lights/ships/fleet.system';
 import { rigOf, type ShipRig } from '@/parts/actors/ships/rig';
@@ -333,10 +333,10 @@ export class PierHelms {
       return;
     }
     const looked: Looked[] = [];
-    // The voyage's own craft (taken by the sea's own act), once she is mended and lies free.
-    if (voyage.repaired && !voyage.onSand) {
+    // The voyage's own craft (taken by the sea's own act). (Sea 46) From the click that pays for her mend: worked on, sliding, afloat.
+    if (voyage.repaired) {
       if (voyage.craft.kind === 'first' || voyage.craft.ship === null) {
-        const b = boatHullOf(stage);
+        const b = boatHullOf(stage) ?? launchHull(stage);
         if (b) looked.push({ who: 'wheel', m: b.m, parts: boatParts() });
       } else {
         const d = drawnHull(stage, voyage.craft.ship);

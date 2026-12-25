@@ -2180,7 +2180,12 @@
       "ref": "Sea 46",
       "state": "building",
       "what": "Take the helm the moment the boat is mended. At the harbour mouth, wrecked sailors with a lantern give you a cannon and gold, and tell of the Great Lighthouse.",
-      "links": []
+      "links": [
+        {
+          "label": "Take the boat",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=first-launch"
+        }
+      ]
     },
     {
       "id": "p34-tests",
