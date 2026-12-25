@@ -127,7 +127,7 @@ export interface InterfaceHost {
    * (Platform 18) The Empire's interface makers, handed in with `lights` by the shell, which fetches the Empire's
    * code only on an Empire address (src/app/lights-main.ts): Free build never loads ./lights.
    */
-  lightsKit?: { createLightsUi: typeof createLightsUi; LIGHTS_REFUSED: string; refusedByMist(): boolean; stampWorks: typeof stampWorks; noWorksLine: typeof noWorksLine };
+  lightsKit?: { createLightsUi: typeof createLightsUi; LIGHTS_REFUSED: string; refusedByMist(reason?: string | null): boolean; stampWorks: typeof stampWorks; noWorksLine: typeof noWorksLine };
 }
 
 export interface Interface {
@@ -1079,6 +1079,8 @@ export function createInterface(host: InterfaceHost): Interface {
   const refuse = (reason: string, x: number, y: number): void => {
     // Empire on the one world: Blocks or gold refused it (./lights/gate.ts), shown its own way.
     if (lightsUi?.showRefusal(x, y) || reason === kit?.LIGHTS_REFUSED) return;
+    // (Home 36) In the dark the pointer says why already: the bar shakes its head, nothing is said twice.
+    if (hoverAt && claimAt?.dark && kit?.refusedByMist(reason)) return tray.shake();
     const r = canvas.getBoundingClientRect();
     feedback.refuse(reason, x + r.left, y + r.top);
     refused(reason, tray.state.idle ? 'hand' : tray.state.item);
@@ -1183,13 +1185,13 @@ export function createInterface(host: InterfaceHost): Interface {
   const setGhost = (next: Ghost | null, key: string): void => {
     ghostKey = key;
     making = null;
-    // Empire, over the mist (art-1 fix 13): no red wire cube hangs where the pointer rests; while the player
-    // presses, a soft red tint on the cell (the pointer's line says why).
+    // Empire, over the dark (Home 36; Derek, 2026-12-24: "make it clear that you can't build in these areas"): a soft red
+    // tint on the square the moment the pointer is there, and why beside the pointer. No wire cube (art-1 fix 13).
     if (lightsUi) {
       // (A press ends the hover: the tint stays until the press is let go.)
       if (next === null && pressing && misted) return;
-      misted = next?.refuse !== undefined && next.show.length === 0 && kit!.refusedByMist() ? next : null;
-      if (misted) next = pressing ? { ...misted, refuseSoft: true } : null;
+      misted = next?.refuse !== undefined && next.show.length === 0 && (darkRun || kit!.refusedByMist()) ? next : null;
+      if (misted) next = { ...misted, refuseSoft: true };
     }
     if (next === null && ghost === null) return;
     // (Sea 31) Empire: a piece's moving parts are in its ghost too (a Windmill's sails: before, a faint white stub).
@@ -1200,9 +1202,9 @@ export function createInterface(host: InterfaceHost): Interface {
   if (lightsUi) {
     const press = (on: boolean): void => {
       pressing = on;
-      if (!misted) return;
-      ghost = on ? { ...misted, refuseSoft: true } : null;
-      view.setGhost(ghost);
+      if (on || !misted || hoverAt) return;
+      ghost = null;
+      view.setGhost(null);
     };
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button === 0) press(true);
@@ -1256,6 +1258,10 @@ export function createInterface(host: InterfaceHost): Interface {
   let dressedThisFrame = false;
   /** (Home 18) What the piece in hand would make was said by the pointer this time. */
   let placingSaid = false;
+  /** (Home 36) The square the piece in hand is held over, and whether it lies in the dark. */
+  let claimAt: { cell: CellKey; dark: boolean } | null = null;
+  /** (Home 36) The run on show was refused for the dark (its preview asks no rule of its own). */
+  let darkRun = false;
   const updateGhost = (): void => {
     if (placingRun) return;
     if (growth.active) return setGhost(null, '');
@@ -1298,24 +1304,34 @@ export function createInterface(host: InterfaceHost): Interface {
         if (lightsUi && run.placed > 0) {
           placingSaid = true;
           lightsUi.works?.placing({ item: tray.state.item, cell: run.at, n: run.placed });
+          claimAt = { cell: run.at, dark: false };
+        } else if (lightsUi && kit!.refusedByMist(run.refusal)) {
+          placingSaid = true;
+          lightsUi.works?.placing({ item: tray.state.item, cell: run.at, dark: true });
+          claimAt = { cell: run.at, dark: true };
+          darkRun = true;
         }
         const key = `${worldVersion}|${tray.state.item}|${tray.state.swatch}|${tray.state.style}|${length}|${run.at}|${run.dir}|${corner}|${JSON.stringify(run.edits[0] ?? run.refusal)}`;
         if (shownAs(key)) return;
         return ghostNow(() => ghostForRun(run, handGame), key);
       }
       const plan = planUse(tool(), seen.pick, seen.ctx);
-      if (lightsUi && !plan.refusal) {
-        placingSaid = true;
-        lightsUi.works?.placing({ item: tray.state.item, cell: plan.at });
-      }
       // The same piece on the same target in the same world: nothing to work out again.
       const key = `${worldVersion}|${tray.state.item}|${tray.state.swatch}|${tray.state.style}|${plan.at}|${JSON.stringify(plan.tries[0] ?? plan.refusal ?? null)}`;
-      if (shownAs(key)) return;
-      ghostNow(() => ghostSteps(plan, handGame), key);
+      if (!shownAs(key)) ghostNow(() => ghostSteps(plan, handGame), key);
+      if (lightsUi && !plan.refusal) {
+        placingSaid = true;
+        const dark = plan.tries.length > 0 && plan.tries.every((e) => !handGame.can(e).ok) && kit!.refusedByMist();
+        lightsUi.works?.placing({ item: tray.state.item, cell: plan.at, ...(dark ? { dark } : {}) });
+        claimAt = { cell: plan.at, dark };
+      }
     };
     shownRun = null;
     placingSaid = false;
+    claimAt = null;
+    darkRun = false;
     ghostOf();
+    lightsUi?.claiming?.(claimAt ? { ...(claimAt as { cell: CellKey; dark: boolean }), item: tray.state.item } : null);
     if (!placingSaid) lightsUi?.works?.placing(null);
     showCount();
   };

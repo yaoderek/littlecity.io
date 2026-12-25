@@ -533,7 +533,8 @@ export const WONDER_BOXES: readonly (readonly [number, number, number, number])[
 /** `close`: under whole cloud a wonder is its silhouette, its own colours and lines coming through from `close` + 30
  * columns in to `close` (composite.ts). */
 export const WONDER_SIGHT = { reach: 300, fade: 25, near: 0.72, far: 0.5, close: 35 } as const;
-export const SPREAD_SMALL = 0.5;
+/** (Home 36: half a second was over before she had looked: a house's light rolls out over new ground to be watched.) */
+export const SPREAD_SMALL = 1.7;
 /**
  * (Lighthouses 10) What else stands over the mist as a wonder does: the dark lighthouses she is to light, each a small
  * box round its foot (src/life/lights/lighthouses/towers.show.ts says which). The view reads them each frame.

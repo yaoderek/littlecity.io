@@ -38,7 +38,7 @@
   "Within reach: tap it": "手の届くところ：タップして",
   "Within reach: click it, or press E": "手の届くところ：クリックするか、Eを押して",
   "She sails there by herself: steer to take her yourself": "船はひとりでそこへ向かう。舵を切れば自分で操れる",
-  "The mist is too thick to build here: build nearer first, every house lights the land around it.": "霧が濃すぎて、ここには建てられません。まず近くに建てましょう。家はどれも周りの土地を照らします。",
+  "Too dark. Put a house nearer.": "暗すぎる。もっと近くに家を置こう。",
   "This is their town.": "ここは彼らの町です。",
   "Get a roof up and a fire lit before dark": "暗くなる前に屋根を上げ、火をおこそう",
   "Settle twelve people and get a stall earning": "12人を住まわせ、屋台で稼ごう",
@@ -311,7 +311,6 @@
   "Build up the fire for {gold} gold: its light reaches further": "{gold}ゴールドで火を大きくする：光がもっと遠くまで届きます",
   "Next": "次へ",
   "A trader is at your shore. Tap her bubble to see her deals.": "商人が岸に来ています。ふきだしをタップして取引を見ましょう。",
-  "A trader will come to your shore. Keep the town earning until she does.": "やがて商人が岸にやって来ます。それまで町の稼ぎを保ちましょう。",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "霧の中から略奪者がやって来ます。岸辺に大砲を置きましょう。",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "あと{n}人の家がいります。空き家があると船が来ます。"

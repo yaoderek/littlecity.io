@@ -38,7 +38,7 @@
   "Within reach: tap it": "就在手边：点一下",
   "Within reach: click it, or press E": "就在手边：点一下，或按 E",
   "She sails there by herself: steer to take her yourself": "船会自己开过去：转舵就由你来掌舵",
-  "The mist is too thick to build here: build nearer first, every house lights the land around it.": "这里雾太浓，无法建造：先在近处建造，每座房子都会照亮周围的土地。",
+  "Too dark. Put a house nearer.": "太暗了。先在近一点的地方放房屋。",
   "This is their town.": "这是他们的小镇。",
   "Get a roof up and a fire lit before dark": "天黑前盖起屋顶、点起篝火",
   "Settle twelve people and get a stall earning": "安顿十二个人，让摊位赚钱",
@@ -311,7 +311,6 @@
   "Build up the fire for {gold} gold: its light reaches further": "花{gold}金币把火烧大：火光照得更远",
   "Next": "下一条",
   "A trader is at your shore. Tap her bubble to see her deals.": "有商人到了你的岸边。点她的气泡，看看她的买卖。",
-  "A trader will come to your shore. Keep the town earning until she does.": "会有商人来到你的岸边。在那之前，让小镇继续赚钱。",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "强盗会从迷雾里出来。在岸边放一门大炮。",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "还要给{n}个人安家。有空房子，船就会来。"

@@ -38,7 +38,7 @@
   "Within reach: tap it": "À portée : touche-le",
   "Within reach: click it, or press E": "À portée : clique, ou appuie sur E",
   "She sails there by herself: steer to take her yourself": "Il y va tout seul : tourne la barre pour le mener toi-même",
-  "The mist is too thick to build here: build nearer first, every house lights the land around it.": "La brume est trop épaisse pour construire ici : construis d’abord plus près, chaque maison éclaire la terre autour d’elle.",
+  "Too dark. Put a house nearer.": "Trop sombre. Pose une maison plus près.",
   "This is their town.": "C’est leur ville.",
   "Get a roof up and a fire lit before dark": "Dresse un toit et allume un feu avant la nuit",
   "Settle twelve people and get a stall earning": "Installe douze personnes et fais rapporter un étal",
@@ -317,7 +317,6 @@
   "Build up the fire for {gold} gold: its light reaches further": "Agrandis le feu pour {gold} d’or : sa lumière porte plus loin",
   "Next": "Suivant",
   "A trader is at your shore. Tap her bubble to see her deals.": "Une marchande est sur ton rivage. Touche sa bulle pour voir ses offres.",
-  "A trader will come to your shore. Keep the town earning until she does.": "Une marchande viendra sur ton rivage. D’ici là, fais tourner la ville.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Des pillards sortiront de la brume. Pose un Canon près du rivage.",
   "{n} more people to house. Boats come to empty homes.": {
     "one": "Encore {n} personne à loger. Les bateaux viennent aux maisons vides.",

@@ -75,6 +75,7 @@ export default defineLines('sound-room', {
     'sound-room.s-drum': 'War drum',
     'sound-room.s-snap': 'Rope snaps taut',
     'sound-room.s-clank': 'Winch clanks',
+    'sound-room.m-ground': 'New ground claimed',
   },
   zh: {
     'sound-room.title': '音效室',
@@ -149,6 +150,7 @@ export default defineLines('sound-room', {
     'sound-room.s-drum': '战鼓',
     'sound-room.s-snap': '绳索骤然绷紧',
     'sound-room.s-clank': '绞盘铿锵',
+    'sound-room.m-ground': '占下新土地',
   },
   es: {
     'sound-room.title': 'Sala de sonidos',
@@ -223,6 +225,7 @@ export default defineLines('sound-room', {
     'sound-room.s-drum': 'Tambor de guerra',
     'sound-room.s-snap': 'La cuerda se tensa',
     'sound-room.s-clank': 'El torno chirría',
+    'sound-room.m-ground': 'Tierra nueva ganada',
   },
   fr: {
     'sound-room.title': 'Salle des sons',
@@ -297,6 +300,7 @@ export default defineLines('sound-room', {
     'sound-room.s-drum': 'Tambour de guerre',
     'sound-room.s-snap': 'La corde claque',
     'sound-room.s-clank': 'Le treuil cliquette',
+    'sound-room.m-ground': 'Nouveau terrain gagné',
   },
   pt: {
     'sound-room.title': 'Sala de sons',
@@ -371,6 +375,7 @@ export default defineLines('sound-room', {
     'sound-room.s-drum': 'Tambor de guerra',
     'sound-room.s-snap': 'A corda estica',
     'sound-room.s-clank': 'O guincho range',
+    'sound-room.m-ground': 'Nova terra conquistada',
   },
   ja: {
     'sound-room.title': 'サウンドルーム',
@@ -445,6 +450,7 @@ export default defineLines('sound-room', {
     'sound-room.s-drum': '戦太鼓',
     'sound-room.s-snap': 'ロープが張る',
     'sound-room.s-clank': '巻き上げ機の音',
+    'sound-room.m-ground': '新しい土地',
   },
   ko: {
     'sound-room.title': '사운드 룸',
@@ -519,6 +525,7 @@ export default defineLines('sound-room', {
     'sound-room.s-drum': '전쟁 북',
     'sound-room.s-snap': '밧줄이 팽팽해짐',
     'sound-room.s-clank': '권양기 소리',
+    'sound-room.m-ground': '새 땅을 얻음',
   },
   de: {
     'sound-room.title': 'Klangzimmer',
@@ -593,6 +600,7 @@ export default defineLines('sound-room', {
     'sound-room.s-drum': 'Kriegstrommel',
     'sound-room.s-snap': 'Das Seil strafft sich',
     'sound-room.s-clank': 'Die Winde klirrt',
+    'sound-room.m-ground': 'Neues Land gewonnen',
   },
   tr: {
     'sound-room.title': 'Ses odası',
@@ -667,5 +675,6 @@ export default defineLines('sound-room', {
     'sound-room.s-drum': 'Savaş davulu',
     'sound-room.s-snap': 'Halat gerilir',
     'sound-room.s-clank': 'Vinç şakırdar',
+    'sound-room.m-ground': 'Yeni yer kazanıldı',
   },
 });

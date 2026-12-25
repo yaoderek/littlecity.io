@@ -38,7 +38,7 @@
   "Within reach: tap it": "Yakında: dokun",
   "Within reach: click it, or press E": "Yakında: tıkla ya da E'ye bas",
   "She sails there by herself: steer to take her yourself": "Tekne oraya kendi gidiyor: kendin sürmek için dümeni çevir",
-  "The mist is too thick to build here: build nearer first, every house lights the land around it.": "Sis burada inşa etmek için fazla yoğun: önce daha yakına inşa et, her ev çevresindeki toprağı aydınlatır.",
+  "Too dark. Put a house nearer.": "Çok karanlık. Daha yakına bir ev koy.",
   "This is their town.": "Burası onların kasabası.",
   "Get a roof up and a fire lit before dark": "Hava kararmadan bir çatı kur ve bir ateş yak",
   "Settle twelve people and get a stall earning": "On iki kişiyi yerleştir ve bir tezgâhı kazandır",
@@ -317,7 +317,6 @@
   "Build up the fire for {gold} gold: its light reaches further": "{gold} altına ateşi büyüt: ışığı daha uzağa ulaşır",
   "Next": "Sonraki",
   "A trader is at your shore. Tap her bubble to see her deals.": "Kıyında bir tüccar var. Tekliflerini görmek için balonuna dokun.",
-  "A trader will come to your shore. Keep the town earning until she does.": "Kıyına bir tüccar gelecek. O gelene kadar kasaban kazanmayı sürdürsün.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Sisin içinden yağmacılar çıkacak. Kıyıya bir Top yerleştir.",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "{n} kişiye daha ev gerek. Tekneler boş evlere gelir."
