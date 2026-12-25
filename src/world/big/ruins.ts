@@ -18,8 +18,16 @@ import { worldsSeq } from './save';
 
 export type RuinWhat = 'observatory' | 'watermill' | 'carillon' | 'glasshouse' | 'bathhouse' | 'library' | 'aviary' | 'sundial' | 'arena';
 
-/** What each of the plan's ruins was, by its find's id. (One whose kind is not here yet stays as it was.) */
-const WAS: Readonly<Record<string, RuinWhat>> = { hut: 'observatory' };
+/** The ruins out over the chart, by hand (chart columns; each on the nearest free level ground): on coasts she sails by, clear of its places. */
+const OUTER: readonly { what: RuinWhat; x: number; z: number }[] = [
+  { what: 'bathhouse', x: 204, z: 290 }, // the Stilt Shallows' warm water
+  { what: 'library', x: 166, z: 176 }, // the Drowned Reach
+  { what: 'aviary', x: 224, z: 480 }, // the south of the shallows, a small green isle
+  { what: 'sundial', x: 174, z: 608 }, // the Banks, all sun
+  { what: 'arena', x: 478, z: 876 }, // the Old Country, across from the Colossus
+];
+/** What each of the plan's ruins was, by its find's id: home's own, the three on the near isles, the outer ones. */
+const WAS: Readonly<Record<string, RuinWhat>> = { hut: 'observatory', 'ruin-1': 'watermill', 'ruin-2': 'carillon', 'ruin-3': 'glasshouse', ...Object.fromEntries(OUTER.map((o) => [`ruin-${o.what}`, o.what])) };
 
 /** Columns from a ruin's middle one that it stands on, each way; and those kept clear round it as its place is chosen. */
 export const RUIN_FOOT = 2;
@@ -109,7 +117,8 @@ export function layRuins<P extends { finds: Find[] }>(boot: RuinsOf<P>): { world
   const laid = Array.isArray(e.laid) ? (e.laid as [number, number][]) : undefined;
   const was = (boot.state.ruins ?? {}) as Record<string, unknown>;
   const mended = new Set(Array.isArray(e.mended) ? e.mended.map((m: { id?: unknown } | null) => m?.id) : []);
-  const mine = boot.plan.finds.filter((f) => f.kind === 'ruin' && WAS[f.id] && (was[f.id] !== undefined || !mended.has(f.id)));
+  const outer = OUTER.filter((o) => !boot.plan.finds.some((f) => f.id === `ruin-${o.what}`)).map((o): Find => ({ id: `ruin-${o.what}`, kind: 'ruin', x: o.x, z: o.z, landmass: -1 }));
+  const mine = [...boot.plan.finds, ...outer].filter((f) => f.kind === 'ruin' && WAS[f.id] && (f.what || was[f.id] !== undefined || !mended.has(f.id)));
   if (!mine.length) return boot;
   const old = new Set(mine.flatMap((f) => f.cells ?? []));
   const g: Ground = { height: boot.terrain.height, world: boot.world, hers: (b) => base !== null && !worldsSeq(b.seq, base, laid), old };
@@ -150,7 +159,7 @@ export function layRuins<P extends { finds: Find[] }>(boot: RuinsOf<P>): { world
     for (const c of gone) blocks.delete(c);
     world = { ...world, blocks };
   }
-  return { world, plan: { ...boot.plan, finds: boot.plan.finds.map((f) => finds.get(f.id) ?? f) } };
+  return { world, plan: { ...boot.plan, finds: [...boot.plan.finds.map((f) => finds.get(f.id) ?? f), ...outer.flatMap((f) => finds.get(f.id) ?? [])] } };
 }
 
 /** The columns the ruins stand on. */

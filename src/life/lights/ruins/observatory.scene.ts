@@ -20,7 +20,7 @@ export function atRuin(kit: SceneKit, what: RuinWhat): SceneKit['look'] {
     }
   }
   st.e.found(f.id);
-  st.grant({ setGold: 300, setBlocks: 30 });
+  st.grant({ setGold: 300, setBlocks: 90 });
   st.look();
   return { x: f.x + 0.5, z: f.z + 0.5, zoom: 3 };
 }
@@ -28,7 +28,7 @@ export function atRuin(kit: SceneKit, what: RuinWhat): SceneKit['look'] {
 export default defineScene({
   id: 'ruin-observatory',
   name: 'A ruin worth mending: the Observatory',
-  sees: 'The Observatory in ruins near home, 30 Blocks in hand. Click it: it goes up in two seconds, pays gold, and the map opens a long way round.',
+  sees: 'The Observatory in ruins near home, 90 Blocks in hand. Click it: it goes up in two seconds, pays gold, and the map opens a long way round.',
   from: 'town' satisfies SceneId,
   make: (kit) => atRuin(kit, 'observatory'),
 });

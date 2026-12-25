@@ -66,6 +66,32 @@ function tree(b: MeshBuilder, bark: string, ink: string): void {
   });
 }
 
+/** The birds that are let out: seven on the wing in a ring about the cage, going round it. */
+export function aviaryFlock(): MeshData {
+  return cached('ruin-aviary-flock', () => {
+    const b = new MeshBuilder({ ink: 'aviary-flock' });
+    for (let i = 0; i < 7; i++) {
+      const t = (i / 7) * TAU + 0.5 * chance(i, 3), s = 0.24, c = BIRDS[i % 5]!, up = i % 2 ? 0.55 : -0.1;
+      b.at(compose(rotationY(t), translation(0, 1.1 * chance(i, 5), 2.55 + 0.35 * chance(i, 4)), rotationY(Math.PI / 2), rotationZ(-0.25)), () => {
+        look(b, c, PATTERN.none, `fly${i % 5}`, () => {
+          ball(b, 0, 0, 0, s * 0.36, s * 0.36, 8);
+          ball(b, 0, s * 0.2, s * 0.46, s * 0.26, s * 0.26, 8);
+          b.box([-s * 0.13, -s * 0.05, -s * 1.3], [s * 0.13, s * 0.05, -s * 0.2]);
+        });
+        look(b, BIRDS[(i + 2) % 5]!, PATTERN.none, `flywing${i % 5}`, () => {
+          for (const e of [-1, 1]) {
+            const w: Vec3[] = [[e * s * 0.2, s * 0.1, s * 0.3], [e * s * 1.35, s * (0.1 + up), s * 0.05], [e * s * 1.1, s * (0.05 + up * 0.7), -s * 0.35], [e * s * 0.2, s * 0.05, -s * 0.3]];
+            b.polygon(w);
+            b.polygon([...w].reverse());
+          }
+        });
+        look(b, '#ffcf55', PATTERN.none, 'beak', () => b.box([-s * 0.06, s * 0.12, s * 0.66], [s * 0.06, s * 0.24, s * 0.9]));
+      });
+    }
+    return b.build();
+  });
+}
+
 export function aviaryWhole(): MeshData {
   return cached('ruin-aviary', () => {
     const b = new MeshBuilder({ ink: 'aviary' });

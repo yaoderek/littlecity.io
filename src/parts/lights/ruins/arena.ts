@@ -61,10 +61,10 @@ export function arenaWhole(): MeshData {
       look(b, k ? HONEY_DARK : RED, PATTERN.none, k ? 'riser' : 'ring-wall', () => sweep(b, [[r0, k ? y - h : T], [r0, y]], g + 0.12, TAU - g - 0.12, seg, true));
       look(b, k % 2 ? CREAM : HONEY, PATTERN.none, `seat${k % 2}`, () => sweep(b, [[r0 + w, y], [r0, y]], g, TAU - g, seg));
     }
-    look(b, HONEY_DARK, PATTERN.none, 'riser', () => sweep(b, [[OUT - 0.22, TOP - 0.3], [OUT - 0.22, TOP + 0.03]], g, TAU - g, seg, true));
+    look(b, HONEY_DARK, PATTERN.none, 'riser', () => sweep(b, [[OUT - 0.22, T + 0.42 + (ROWS - 1) * h], [OUT - 0.22, TOP + 0.03]], g, TAU - g, seg, true));
     look(b, R.gold, PATTERN.none, 'ring-gilt', () => sweep(b, [[IN - 0.012, T + 0.35], [IN - 0.012, T + 0.42]], g + 0.12, TAU - g - 0.12, seg, true));
     for (let i = 0; i < 6; i++) b.at(rotationY(0.9 + (i / 5) * (TAU - 1.8)), () => look(b, CREAM, PATTERN.none, 'aisle', () => {
-      for (let k = 0; k < ROWS * 2 - 1; k++) b.box([-0.07, T + 0.42, IN + 0.02 + (k * w) / 2], [0.07, T + 0.42 + ((k + 1) * h) / 2, IN + 0.02 + ((k + 1) * w) / 2 + 0.01], { skip: ['bottom', 's'] });
+      for (let k = 0; k < ROWS * 2 - 2; k++) b.box([-0.07, T + 0.42, IN + 0.02 + (k * w) / 2], [0.07, T + 0.43 + (Math.ceil(k / 2) * h + Math.floor(k / 2) * h) / 2, IN + 0.02 + ((k + 1) * w) / 2 + 0.01], { skip: ['bottom', 's'] });
     }));
     // People's cushions and parasols, dots of colour in the rows.
     for (let i = 0; i < 46; i++) {

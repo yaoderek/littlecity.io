@@ -10,7 +10,7 @@ import { CELL_H, columnIndex, inColumnBounds, key as keyOf, keyX, keyZ } from '@
 import type { Mat4Like } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import type { Empire } from '@/empire/lights-api';
-import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
+import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SignalsDriver } from '@/life/api';
 import { fxOf } from '@/life/fx/fx';
 import { arc, easeIn, easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
@@ -71,6 +71,11 @@ interface State {
   shape: ShapePlan | null;
   drawn: Map<string, Drawn>;
   again: number;
+  /** The Sundial's turn of the day: seconds into it, and the phase it began at. */
+  day: { t: number; from: number } | null;
+  /** The quarter of the day the Carillon last played, and seconds to the Bathhouse's next steam. */
+  quarter: number | null;
+  steam: number;
 }
 const states = new WeakMap<LifeStage, State>();
 
@@ -89,6 +94,7 @@ export const besideRuin = (stage: LifeStage, f: { x: number; z: number }): boole
 
 /** A click on it, or E from her ship: mended if it can be, and what it gave told. */
 export function mendRuin(stage: LifeStage, f: Find): boolean {
+  if (f.what === 'sundial' && turnDay(stage, f)) return true;
   const got = ruinsOf(empireOf(stage) as unknown as Empire)?.mend(f.id, besideRuin(stage, f)) ?? null;
   if (!got) return false;
   const st = states.get(stage), d = st?.drawn.get(f.id);
@@ -102,6 +108,60 @@ export function mendRuin(stage: LifeStage, f: Find): boolean {
   }
   tellFinds(stage, { type: 'mended', find: f, line: giftLine(got.what, got.gold) });
   return true;
+}
+
+/** The Sundial's click, mended: a quarter of the day goes by. */
+const DAY_TURN = 1.6;
+function turnDay(stage: LifeStage, f: Find): boolean {
+  const st = states.get(stage), d = st?.drawn.get(f.id);
+  if (!st || !d?.landed || !findsOf(stage)?.rules.status(f.id).done) return false;
+  if (!st.day) {
+    st.day = { t: 0, from: -1 };
+    soundAt(stage, 'bell', { x: d.x, z: d.z, y: d.y }, { gain: 0.5, rate: 1.26 });
+  }
+  return true;
+}
+
+/** The Carillon's tune: semitones over its great bell, and the beat each is struck on. */
+const TUNE = [[7, 0], [4, 1], [5, 2], [0, 3], [2, 4.5], [7, 5.5], [9, 6.5], [7, 7.5], [4, 9], [2, 10], [0, 11.5]] as const;
+function play(st: State, d: Drawn): void {
+  const at = { x: d.x, z: d.z, y: d.y + 5 };
+  for (const [n, beat] of TUNE) soundAt(st.stage, 'bell', at, { gain: 0.34, rate: 1.1 * 2 ** (n / 12), wait: beat * 0.36 });
+  for (let i = 0; i < capFor(11, 6, 0); i++) {
+    const a = rand(st.seed, 'ruin-note', i) * Math.PI * 2;
+    fxOf(st.stage).play(STARS[i % 2]!, 1.5, (t, m) => {
+      const k = 0.42 * Math.sin(Math.min(1, t * 1.05) * Math.PI), r = 1.1 + 0.9 * t;
+      place(d.x + Math.sin(a) * r, d.y + 5.2 + 1.3 * t, d.z + Math.cos(a) * r, a + t, k, k, k, m);
+    }, { smooth: true, delay: TUNE[i % TUNE.length]![1] * 0.36 });
+  }
+}
+/** Steam off the Bathhouse's pool. */
+function steam(st: State, d: Drawn, i: number): void {
+  const c = Math.cos(d.yaw), s = Math.sin(d.yaw), x = (rand(st.seed, 'ruin-steam', i) - 0.5) * 3, z = 1.2 + 0.8 * rand(st.seed, 'ruin-steam-z', i), big = 0.3 + 0.25 * rand(st.seed, 'ruin-steam-k', i);
+  fxOf(st.stage).play(DUST[i % 4]!, 2.6, (t, m) => {
+    const k = big * Math.sin(Math.PI * Math.min(1, t * 1.02)) * (0.7 + 0.6 * t), w = 0.25 * Math.sin(t * 4 + i);
+    place(d.x + (x + w) * c + z * s, d.y + 0.35 + 1.7 * t, d.z - (x + w) * s + z * c, i, k, k, k, m);
+  }, { smooth: true });
+}
+/** What the mended ones do as time goes by. */
+function alive(st: State, dt: number, signals: Signals): void {
+  const phase = signals.time.phase;
+  if (st.day) {
+    if (st.day.from < 0) st.day.from = phase;
+    st.day.t = Math.min(DAY_TURN, st.day.t + dt);
+    const u = st.day.t / DAY_TURN;
+    (signals as Partial<SignalsDriver>).setPhase?.((st.day.from + 0.25 * u * u * (3 - 2 * u)) % 1);
+    if (u >= 1) st.day = null;
+  }
+  const quarter = Math.floor(phase * 4), struck = st.quarter !== null && quarter !== st.quarter;
+  st.quarter = quarter;
+  st.steam -= dt;
+  for (const d of st.drawn.values()) {
+    if (!d.landed || d.t !== null) continue;
+    if (struck && d.find.what === 'carillon') play(st, d);
+    if (st.steam <= 0 && d.find.what === 'bathhouse') steam(st, d, Math.floor(signals.time.seconds * 7) % 97);
+  }
+  if (st.steam <= 0) st.steam = capFor(0.28, 0.6, 2);
 }
 
 const set = (h: InstanceHandle | null, m: Mat4Like): void => void h?.setMatrix(m);
@@ -268,7 +328,10 @@ function goUp(st: State, d: Drawn, dt: number): void {
   const since = t - MEND.whole;
   if (since > 0) rock(d, since);
   if (since >= 0.32 && d.stones.length) stand(st, d);
-  if (since > 0.4 && !d.trees.length) d.t = null;
+  if (since > 0.4 && !d.trees.length) {
+    d.t = null;
+    if (d.find.what === 'carillon') play(st, d);
+  }
 }
 
 const release = (d: Drawn): void => {
@@ -299,14 +362,14 @@ export default defineSystem<State>({
   id: 'lights.ruins',
   order: 44,
   create(ctx) {
-    const st: State = { stage: ctx.stage, seed: ctx.seed, shape: null, drawn: new Map(), again: 0 };
+    const st: State = { stage: ctx.stage, seed: ctx.seed, shape: null, drawn: new Map(), again: 0, day: null, quarter: null, steam: 0 };
     states.set(ctx.stage, st);
     return st;
   },
   sync(st, next) {
     st.shape = next.shape;
   },
-  update(st, dt) {
+  update(st, dt, signals) {
     if (!findsOf(st.stage) || !empireOf(st.stage) || !st.shape) {
       if (st.drawn.size) clear(st);
       return;
@@ -315,6 +378,7 @@ export default defineSystem<State>({
       st.again = 0.4;
       look(st);
     }
+    alive(st, dt, signals);
     for (const d of st.drawn.values()) {
       if (d.t !== null) goUp(st, d, dt);
       if (d.whole && d.landed && !d.stones.length && d.mover) {

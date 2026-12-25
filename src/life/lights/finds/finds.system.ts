@@ -477,8 +477,8 @@ function targets(st: State): TapTarget[] {
   const out: TapTarget[] = [];
   for (const d of st.drawn.values()) {
     if (d.bottle && d.bottle.up >= 0) continue;
-    // (Home 35: a ruin mended has nothing more to click.)
-    if (d.find.what && st.host!.rules.status(d.find.id).done) continue;
+    // (Home 35: a ruin mended has nothing more to click, but the Sundial, which turns the day.)
+    if (d.find.what && d.find.what !== 'sundial' && st.host!.rules.status(d.find.id).done) continue;
     out.push({ ...(d.find.what ? { shows: true } : {}), hit: (o, dir) => {
       let best: number | null = null;
       for (const c of d.taps) {

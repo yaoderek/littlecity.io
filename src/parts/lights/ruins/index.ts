@@ -4,7 +4,7 @@ import type { RuinWhat } from '@/world/big/ruins';
 import { OBSERVATORY, observatoryDome, observatoryRuin, observatoryWhole } from './observatory';
 
 import { arenaRuin, arenaWhole } from './arena';
-import { aviaryRuin, aviaryWhole } from './aviary';
+import { aviaryFlock, aviaryRuin, aviaryWhole } from './aviary';
 import { bathhouseRuin, bathhouseWhole } from './bathhouse';
 import { CARILLON, carillonDrum, carillonRuin, carillonWhole } from './carillon';
 import { glasshouseRuin, glasshouseWhole } from './glasshouse';
@@ -24,13 +24,13 @@ export interface RuinArt {
   mover?: { mesh(): MeshData; at: readonly [number, number, number]; about: 'x' | 'y'; turn: number };
 }
 export const RUIN_ART: Readonly<Record<RuinKind, RuinArt>> = {
-  observatory: { across: 5, top: 5, ruin: observatoryRuin, whole: observatoryWhole, mover: { mesh: observatoryDome, at: [0, OBSERVATORY.foot, 0], about: 'y', turn: 150 } },
-  watermill: { across: 5, top: 4.9, ruin: watermillRuin, whole: watermillWhole, mover: { mesh: watermillWheel, at: WATERMILL.at, about: 'x', turn: 9 } },
-  carillon: { across: 5, top: 7.6, ruin: carillonRuin, whole: carillonWhole, mover: { mesh: carillonDrum, at: CARILLON.at, about: 'x', turn: 14 } },
-  glasshouse: { across: 5, top: 5.2, ruin: glasshouseRuin, whole: glasshouseWhole },
-  bathhouse: { across: 5, top: 4.2, ruin: bathhouseRuin, whole: bathhouseWhole },
-  library: { across: 5, top: 5.2, ruin: libraryRuin, whole: libraryWhole },
-  aviary: { across: 5, top: 5.9, ruin: aviaryRuin, whole: aviaryWhole },
-  sundial: { across: 5, top: 5.6, ruin: sundialRuin, whole: sundialWhole },
-  arena: { across: 5, top: 3.6, ruin: arenaRuin, whole: arenaWhole },
+  observatory: { across: 5, top: 5.1, ruin: observatoryRuin, whole: observatoryWhole, mover: { mesh: observatoryDome, at: [0, OBSERVATORY.foot, 0], about: 'y', turn: 150 } },
+  watermill: { across: 5, top: 5.0, ruin: watermillRuin, whole: watermillWhole, mover: { mesh: watermillWheel, at: WATERMILL.at, about: 'x', turn: 9 } },
+  carillon: { across: 5, top: 8.1, ruin: carillonRuin, whole: carillonWhole, mover: { mesh: carillonDrum, at: CARILLON.at, about: 'x', turn: 14 } },
+  glasshouse: { across: 5, top: 5.4, ruin: glasshouseRuin, whole: glasshouseWhole },
+  bathhouse: { across: 5, top: 4.3, ruin: bathhouseRuin, whole: bathhouseWhole },
+  library: { across: 5, top: 5.3, ruin: libraryRuin, whole: libraryWhole },
+  aviary: { across: 5, top: 6.2, ruin: aviaryRuin, whole: aviaryWhole, mover: { mesh: aviaryFlock, at: [0, 3.9, 0], about: 'y', turn: 15 } },
+  sundial: { across: 5, top: 6.5, ruin: sundialRuin, whole: sundialWhole },
+  arena: { across: 5, top: 4.1, ruin: arenaRuin, whole: arenaWhole },
 };
