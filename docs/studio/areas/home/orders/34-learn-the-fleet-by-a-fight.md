@@ -15,11 +15,11 @@ Built, and played from the click to the win. Scene: `?empire=new&ready=fleet-les
 
 - **At launch** one line only: "Add her to your fleet" over the ship, glowing, with the hand. Left alone it goes. "Learn to lead your fleet" then waits in the Missions and starts only when clicked.
 - **The fight**: take the helm, T (the longship anywhere in sight is enough), R, her ship is out of the fight and the helm passes on, won. About 40 to 60 s by a headless player that knows what to do; no person has timed it.
-- **No ship is lost**: at the hit that would sink her she is out of it, sails home and is mended free. Outside the lesson the next ship's helm comes after the same short beat, with the plain line the first two times.
+- **No ship is lost**: at the hit that would sink her she is out of it, sails home and is mended free, and comes back if the fight is still on. Outside the lesson the next ship's helm comes after the same short beat, with the plain line the first two times.
 - **"I know this"** at each step that asks something (X at the helm) ends it for good. An old save whose fleet has fired never sees it.
 - **Phone**: a button for the next ship, and the hand goes on to "Take the helm" on her card.
 - Rules and scene `src/life/lights/fighting/fleet-lesson`, words and hand `src/ui/lights/fleet-lesson.ts`. Played by `fleet-lesson/play.mjs` (`--how leave|away|early|phone|skip`).
 
-Played: right, phone, leaving the helm and coming back, "I know this". Sailing off: the player never got far enough, the longship put her out and it was won without R; the rule itself is in a test, as is sinking the longship early.
+Played: right, phone, leaving the helm and coming back, "I know this", never pressing R. (Phone, leaving and "I know this" were played before the last changes to how the hurt ship goes home and comes back.) Sailing off: the player never got far enough, the longship put her out and it was won without R; the rule itself is in a test, as is sinking the longship early.
 
 Weak: the thanks are not seen if the fishing boat is off the screen at the win (so it was on the phone). The hand is missing when the ship it means is off the screen; the line still says the key. Only English was looked at on screen. The longship's place was only seen in this one harbour. Waiting for a storm, raid or boss is built but was not played.
