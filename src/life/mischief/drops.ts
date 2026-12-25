@@ -476,8 +476,10 @@ export class Drops {
     if (!shape) return;
     const { line } = s.spec;
     if (line) {
-      const e = line.end === 0 ? 0 : line.span, [px, py, pz] = apply(s.at, [e, 0, 0]);
-      const h = py - this.under(px, pz, py) - 0.05;
+      const e = line.end === 0 ? 0 : line.span, [, py] = apply(s.at, [e, 0, 0]);
+      // (How far down there is room to hang: just off the wall or the edge it is tied to, not on it.)
+      const [fx, , fz] = apply(s.at, [Math.abs(e - Math.min(1, line.span * 0.4)), 0, 0]);
+      const h = py - this.under(fx, fz, py) - 0.05;
       k.line = line;
       k.swing = { h: this.stage.spawnMesh(s.spec.mesh(), s.at), rest: h >= line.span ? 1.52 : Math.asin(Math.max(0.05, h / line.span)), m: s.at };
       k.lies = false;
