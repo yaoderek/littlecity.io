@@ -48,3 +48,14 @@ export function inSolid(x: number, y: number, z: number): Face | null {
   }
   return null;
 }
+
+/** The top (world units) of what stands drawn over a column's point, or null: nothing. */
+export function solidTop(x: number, z: number): number | null {
+  let top: number | null = null;
+  for (const s of solids.values()) {
+    const d = Math.hypot(x - s.x, z - s.z);
+    if (d > s.widest) continue;
+    for (const [r, h] of s.outline) if (r >= d) top = Math.max(top ?? -Infinity, s.foot + h);
+  }
+  return top;
+}

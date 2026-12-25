@@ -40,6 +40,7 @@ import { CELL_H, key, keyX, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
 import { gunOnRay, upHigh } from '@/life/lights/fighting/blast/aim-gun';
+import { inSolid, solidTop } from '@/life/lights/fighting/blast/solid';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
@@ -903,7 +904,15 @@ export function startSea(host: SeaHost): Sea {
     // (Fighting 35) A gun up on a tower or a wall first of all, at any height: looked up at over the horizon too.
     const high = gunOnRay(empire.foes(), o, d, b, reach - 1);
     if (high) return high;
-    if (!sea || len < 1e-9 || d[1]! >= 0) return sea;
+    if (len < 1e-9) return sea;
+    // (Lighthouses 11) Looked up at over the horizon, the first drawn tower within reach stops the aim.
+    if (!sea || d[1]! >= 0) {
+      for (let q = 0, far = reach + 30; q < far; q += 0.15) {
+        const x = o[0]! + (d[0]! * q) / len, y = o[1]! + (d[1]! * q) / len, z = o[2]! + (d[2]! * q) / len, off = hyp(x - b.x, z - b.z);
+        if (off <= reach && off >= 2 && inSolid(x, y, z)) return { x, z, y };
+      }
+      return sea;
+    }
     const w = host.world();
     const k = (0.5 * CELL_H - o[1]!) / d[1]!;
     const step = 0.15 / len;
@@ -922,7 +931,7 @@ export function startSea(host: SeaHost): Sea {
       if (cx < 0 || cz < 0 || cx >= plan.size || cz >= plan.size) continue;
       const land = (host.height[cx + cz * plan.size] ?? 0) > cy;
       const bl = land ? null : w.blocks.get(key(cx, cy, cz));
-      if (!land && !(bl && ruinStage(bl.ruin) < 3)) continue;
+      if (!land && !(bl && ruinStage(bl.ruin) < 3) && !inSolid(x, y, z)) continue;
       // (Her own rail and the hull she stands on are never what she aims at.)
       if (hyp(x - b.x, z - b.z) < 2) continue;
       return { x, z, y };
@@ -948,7 +957,7 @@ export function startSea(host: SeaHost): Sea {
       const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
       if (cx < 0 || cz < 0 || cx >= plan.size || cz >= plan.size) continue;
       const bl = w.blocks.get(key(cx, cy, cz));
-      if ((host.height[cx + cz * plan.size] ?? 0) > cy || (bl && ruinStage(bl.ruin) < 3)) return { x, z };
+      if ((host.height[cx + cz * plan.size] ?? 0) > cy || (bl && ruinStage(bl.ruin) < 3) || inSolid(x, y, z)) return { x, z };
     }
     return sea;
   };
@@ -1326,6 +1335,8 @@ export function startSea(host: SeaHost): Sea {
     heightAt: (x: number, z: number) => {
       const cx = Math.floor(x), cz = Math.floor(z), w = host.world();
       if (cx < 0 || cz < 0 || cx >= plan.size || cz >= plan.size) return SEA_Y;
+      const drawn = solidTop(x, z);
+      if (drawn !== null) return drawn;
       const land = host.height[cx + cz * plan.size] ?? 0;
       for (let cy = 40; cy >= land; cy--) {
         const bl = w.blocks.get(key(cx, cy, cz));
