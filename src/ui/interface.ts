@@ -1952,6 +1952,8 @@ export function createInterface(host: InterfaceHost): Interface {
     if (e.altKey) return;
     // (Home 19) R turns the Brickworks or the Factory in hand.
     if (key === 'r' && !e.repeat && turnWorks()) return;
+    // (Home 31) B: the ship menu, in town as at the helm.
+    if (key === 'b' && !e.repeat && lightsUi?.shipMenu?.ready() && !nav?.charting) return lightsUi.shipMenu.toggle();
     if (/^[0-9]$/.test(e.key)) tray.pickNumber(Number(e.key));
   };
   window.addEventListener('keydown', onKey);

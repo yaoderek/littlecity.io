@@ -4,6 +4,14 @@
 /* Its button: Free build's (the same picture and round size), in a corner card as the left corner's buttons are. */
 .lc-almanac-card { display: flex; padding: 3px; }
 .lc-almanac-card:has(> .lc-almanac-open[hidden]) { display: none; }
+/* (Home 31) The ship menu's button: left of the Almanac's, in its row (the column's next line starts where it did). On a
+   phone it stands in the column like the others. */
+.lc-ship-menu-card[hidden] { display: none; }
+.lc-ship-menu-card .lc-btn-icon svg { display: block; width: 30px; height: 30px; }
+.lc-lights:not(.lc-touch) .lc-ship-menu-card { margin: 0 54px calc(-6px - var(--lc-side-btn, 48px)) 0; }
+/* Its menu opens under it, so the one button puts it away again where it opened it (at a helm the button is by the chart). */
+.lc-lights:not(.lc-touch, .lc-hud-hidden, .lc-flying) .lc-welcome.lc-trade-card.lc-dock-asked:not(.lc-trade-card-beside) { margin-top: 52px; }
+.lc-lights:not(.lc-touch):has(.lc-dock-asked:not([hidden])) .lc-lights-side-away .lc-ship-menu-card { visibility: visible; }
 .lc-almanac-open[hidden] { display: none; }
 /* (Home 17) Zoomed out: the button steps back, softly, its place kept (the Missions under it do not move). */
 .lc-almanac-card { transition: opacity 0.3s ease, visibility 0.3s; }

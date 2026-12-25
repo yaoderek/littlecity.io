@@ -62,7 +62,7 @@ export function chartSource(h: ChartHost): ChartSource {
       return out;
     },
     hunt: huntNow,
-    still() {
+    still(reach = 200) {
       const lights: { x: number; z: number; lit: boolean; name?: string }[] = [];
       for (const l of empire.lighthouses()) if (l.state === 'lit' || seen(l.x, l.z)) lights.push({ x: l.x, z: l.z, lit: l.state === 'lit', name: nameOf(l.n) });
       const api = contentOf(empire, places);
@@ -72,7 +72,7 @@ export function chartSource(h: ChartHost): ChartSource {
         const lookout = p.kind === LOOKOUT;
         const over = api!.done(p.id) || api!.taken(p.id) || (lookout && !!watch?.taken(p.id));
         // (Only near her: the rest is off the chart.)
-        if (Math.abs(p.x - voyage.boat.x) > 200 || Math.abs(p.z - voyage.boat.z) > 200) continue;
+        if (Math.abs(p.x - voyage.boat.x) > reach || Math.abs(p.z - voyage.boat.z) > reach) continue;
         if (!api!.marked(p.id) && !over && !placeFound(p, seen)) continue;
         const name = lookout ? towerLines.line(`towers.${towerSite(p.id)?.people ?? 'red-sails'}`) : placeName(p);
         dots.push({ x: p.x + 0.5, z: p.z + 0.5, tone: lookout || guarded(p) ? (over ? 'gold' : 'red') : 'ink', name: name.charAt(0).toLocaleUpperCase() + name.slice(1), rank: p.signature ? RANK.town : RANK.place });
