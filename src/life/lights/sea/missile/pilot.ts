@@ -22,7 +22,9 @@ import { FLIGHT, flyOn, launched, noseOf, passing, until, type Air, type Flight,
 export const PILOT = {
   breath: 0.5,
   /** Seconds the eye takes to fall in behind it. */
-  join: 0.95,
+  join: 0.75,
+  /** In the held breath it comes down to her: this far behind her, this high, looking this far down (degrees). */
+  dip: { back: 9, up: 4.6, pitch: -17 },
   /** The eye behind it (columns; more at a boost), over it, and its lens (degrees). */
   back: 3.3,
   over: 0.62,
@@ -33,8 +35,8 @@ export const PILOT = {
   slow: 0.42,
   /** The blast is watched this long, from this far off and this high. */
   watch: 3.5,
-  off: 36,
-  up: 15,
+  off: 27,
+  up: 9,
 } as const;
 
 /** The enemy's guns at it: how near they open (columns), seconds between one gun's shots, a shot's speed, how wide they aim, how near is a hit. */
@@ -125,7 +127,7 @@ export function createPilot(host: PilotHost): Pilot {
   let on: Flown | null = null;
   let joinFrom: EyePose | null = null;
   let camYaw = 0, camPitch = 0, fov: number = PILOT.fov, roll = 0, clock = 0, pace = 1;
-  let last: EyePose | null = null, freedWas = false, told = 0;
+  let last: EyePose | null = null, first: EyePose | null = null, freedWas = false, told = 0;
   const ground = (x: number, z: number): number => (x >= 0 && z >= 0 && x < host.size && z < host.size ? (host.height[x + z * host.size] ?? 0) : 0);
   const air: Air = {
     size: host.size,
@@ -237,7 +239,7 @@ export function createPilot(host: PilotHost): Pilot {
     launch(from, way) {
       on = { phase: 'breath', t: 0, from: { ...from }, f: launched(from.x, from.z, way), near: 0, close: 0, at: null, shots: [], buildings: 0 };
       flowns.set(host.stage, on);
-      joinFrom = last = null;
+      joinFrom = last = first = null;
       camYaw = way;
       camPitch = FLIGHT.rise;
       fov = PILOT.fov;
@@ -259,12 +261,22 @@ export function createPilot(host: PilotHost): Pilot {
       clock += dt;
       on.t += dt;
       if (on.phase === 'breath') {
-        last ??= was;
+        first ??= was;
+        if (!first) return chase(on.f, dt);
+        const { back, up, pitch } = PILOT.dip, [nx, , nz] = noseOf({ heading: on.f.heading, pitch: 0 }), k = smooth(on.t / PILOT.breath);
+        const to: [number, number, number] = [on.from.x - nx * back, SEA_Y + up, on.from.z - nz * back];
+        last = {
+          ...first,
+          eye: [first.eye[0] + (to[0] - first.eye[0]) * k, first.eye[1] + (to[1] - first.eye[1]) * k, first.eye[2] + (to[2] - first.eye[2]) * k],
+          yaw: first.yaw + turnTo(first.yaw, on.f.heading) * k,
+          pitch: first.pitch + (pitch - first.pitch) * k,
+          fov: first.fov + (PILOT.fov - first.fov) * k,
+        };
         if (on.t >= PILOT.breath) {
           Object.assign(on, { phase: 'flight', t: 0 });
-          joinFrom = was;
+          joinFrom = last;
         }
-        return was ?? chase(on.f, dt);
+        return last;
       }
       if (on.phase === 'flight') {
         const f = on.f;

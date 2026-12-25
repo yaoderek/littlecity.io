@@ -1819,7 +1819,7 @@ export function startSea(host: SeaHost): Sea {
         } else if (keysSaid.seen) keysSaid.done = true;
       }
       // (Look 04: on a phone no line: her first helm shows the stick as a picture, ./touch/controls.ts.)
-      const keys = !touch && steering && !keysSaid.done && !host.jobs.frame.gliding;
+      const keys = !touch && steering && !pilot.on && !keysSaid.done && !host.jobs.frame.gliding;
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
