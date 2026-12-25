@@ -27,6 +27,7 @@
 import { COLOR, NOISE } from './surface';
 import { CLAIM_GLSL } from '../claim';
 import { MIST_GLSL } from '../mist';
+import { DAY_SKY, DAY_SKY_TONES } from './day-sky';
 import { MIST_PAGE, MOTTLE } from './mist-page';
 import { PAGE_GROUND_LOOK } from './page-ground';
 
@@ -255,6 +256,10 @@ float linZ(float d){
 ${NOISE}
 ${MOTTLE}
 ${COLOR}
+#if defined(PERSP) && defined(LIGHT_MIST)
+${DAY_SKY_TONES}
+${DAY_SKY}
+#endif
 #if defined(PAGE_GROUND) && !defined(INK_ONLY) && !defined(GHOST)
 #define PAGE_LOOK
 ${PAGE_GROUND_LOOK}
@@ -484,6 +489,9 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
         mc = mix(mc, mistToneBehind(behind, mB), tall);
       }
     }
+#endif
+#ifdef PERSP
+    mc = daySkyMist(mc, smoothstep(60.0, 420.0, bg > 0.5 ? 1e4 : length(wp - uEye)), night, normalize(rayM));
 #endif
     return Cloud(mc, mistCover(wp.xz, seen, night, water, lampSeen), seen, lampSeen, tall);
 }
@@ -918,7 +926,8 @@ void main(){
       float dW = length(wp.xz - uEye.xz);
       silK = clamp(wonder * 2.0, 0.0, 1.0) * (1.0 - lit) * (1.0 - seen) * (1.0 - lampSeen) * smoothstep(SIL_CLOSE, SIL_CLOSE + 30.0, dW);
       float form = clamp(dot(g, LUM) / max(dot(mc, LUM), 1e-3), 0.5, 1.3);
-      silC = mc * mix(0.74, 0.9, smoothstep(40.0, 260.0, dW)) * mix(1.0, form, 0.06);
+      if (uSkyTry > 0.5) silC = mix(mix(skyMid(), puffShade(), 0.5) * mix(0.72, 0.95, smoothstep(40.0, 420.0, dW)) * mix(1.0, form, 0.12), mc, night);
+      else silC = mc * mix(0.74, 0.9, smoothstep(40.0, 260.0, dW)) * mix(1.0, form, 0.06);
     }
 #endif
     // (By night open water is moonlit: lighter and bluer than the night's cloud.)
@@ -948,6 +957,14 @@ void main(){
       float day = (1.0 - night) * (1.0 - dusk);
       vec3 skyDay = mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.92, 1.1), uMistStorm.w) * uTint + uLift;
       g = mix(g, mix(mc, skyDay, 0.6), bg * smoothstep(0.0, 0.03, upM) * smoothstep(-0.02, 0.3, upM) * day * (1.0 - step(0.996, glow)));
+    }
+#endif
+#ifdef PERSP
+    if (uSkyTry > 0.5) {
+      float day = (1.0 - night) * (1.0 - dusk * 0.0) * (1.0 - uMistStorm.w);
+      if (bg > 0.5 && upM > -0.02) g = mix(g, daySky(normalize(rayM), 1.0 / max(uFocal * uPR, 1.0), uTime), day * smoothstep(-0.02, 0.0, upM) * (1.0 - step(0.996, glow)));
+      // The far land and sea go into the sky's own foot.
+      else if (bg < 0.5) g = mix(g, skyLow(), day * 0.55 * smoothstep(90.0, 520.0, length(wp - uEye)) * (1.0 - step(0.996, glow)));
     }
 #endif
     // Outlines: faint pencil over seen ground, none in the unknown (fading a little ahead of the colour,

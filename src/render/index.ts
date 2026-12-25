@@ -189,6 +189,8 @@ export type { CameraPose, Ghost, Ray, TownView, ViewOptions, ViewStats, EyePose,
 export { overrideRegistries, registriesFor } from './registries';
 
 /** The fixed light every surface is shaded from (the spike's). */
+/** (A trial of the day sky, ./shaders/day-sky.ts: which of the four the address asks for; 0, the sky as it is.) */
+const SKY_TRY = typeof location === 'undefined' ? 0 : Math.max(0, Math.min(4, Math.floor(Number(new URLSearchParams(location.search).get('sky')) || 0)));
 export const LIGHT: Vec3 = (() => {
   const v = [0.35, 1, 0.6] as const;
   const len = Math.hypot(...v);
@@ -491,6 +493,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uSeaHeavy: { value: new THREE.Vector2() },
     uSeaLamp: { value: 0 },
     uMistStorm: { value: new THREE.Vector4() },
+    uSkyTry: { value: 0 },
+    uSunAz: { value: 0 },
   };
   const surfaceUniforms = {
     ...mistUniforms,
@@ -4173,6 +4177,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // (Slice 08: a storm's goes to slate, no lighter than the hour's own.)
         const blue = stormCloud(), shut = 1 - 0.68 * gloom() * (1 - 0.35 * blue);
         const cloudTo = (v: readonly number[], to: readonly number[]): [number, number, number] => [v[0]! + (to[0]! - v[0]!) * blue, v[1]! + (to[1]! - v[1]!) * blue, v[2]! + (to[2]! - v[2]!) * blue];
+        {
+          // (A trial: `?sky=1` to `4` in the address; a tool may set it on the page.)
+          const sky = (globalThis as { __sky?: { n: number; az: number } }).__sky;
+          mistUniforms.uSkyTry.value = sky?.n ?? SKY_TRY;
+          mistUniforms.uSunAz.value = sky?.az ?? 5.44;
+        }
         mistUniforms.uCloudLit.value.set(...cloudTo(c.lit, slateIn(c.lit, SLATE_CLOUD.lit))).multiplyScalar(shut);
         mistUniforms.uCloudShade.value.set(...cloudTo(c.shade, slateIn(c.shade, SLATE_CLOUD.shade))).multiplyScalar(shut);
         mistUniforms.uCloudRim.value.set(...cloudTo(c.rim, slateIn([c.rim[0], c.rim[1], c.rim[2]], SLATE_CLOUD.rim)), c.rim[3]).multiplyScalar(shut);
