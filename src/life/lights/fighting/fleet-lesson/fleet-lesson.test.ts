@@ -42,6 +42,9 @@ test('the ship she steers is out of the fight, never sunk; the helm passes on, a
   expect(g.d.hull({ kind: 'first', ship: null }).sunk).toBe(false);
   key = 'cog-1';
   g.l.passed();
+  g.step(2);
+  // (Not mended where she lies: she goes home first.)
+  expect(g.l.limping).toBe('first');
   g.step(SEA.limps + 5);
   expect(g.d.hull({ kind: 'first', ship: null })).toMatchObject({ hits: 0, sunk: false });
   expect(g.l.limping).toBeNull();

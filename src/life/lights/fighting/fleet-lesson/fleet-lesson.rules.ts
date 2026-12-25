@@ -286,6 +286,8 @@ export default defineRules<LessonBag, FleetLesson>({
       if (!f || !v) return (bag.limp = null), true;
       if (v.helm) return false;
       limpAt ??= s.played;
+      // (Where she was left is the fleet's to note first: till then she reads as at home.)
+      if (s.played - limpAt < 0.5) return false;
       const there = (): true => {
         mendShip(ctx, craftOf(v), 99);
         [bag.limp, limpAt] = [null, null];
