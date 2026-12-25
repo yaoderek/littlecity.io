@@ -1,11 +1,12 @@
 // The mortar (Sea 29, the Shop's last item): one great shell, a long reload, a small nuke where it lands. Pure.
 //
-// Fitted to a frigate or a galleon (src/empire/lights/sea/gear.ts), it is fired from her helm by her own hand: a right
-// click or R at the point her view looks at (the mortar's big circle there: ./mortar.show.ts). The shell is lobbed
+// Fitted to a frigate or a galleon (src/empire/lights/sea/gear.ts), it is fired from her helm by her own hand: C, then
+// a click at the point her view looks at (the mortar's big circle there: ./mortar.show.ts). The shell is lobbed
 // high and lands MORTAR.flight seconds later; there:
-//   - every foe whose hull touches the blast's circle (MORTAR.radius) is badly hurt (a foe ashore only by a shell come
-//     down on the land or blocks, never one into the sea below it): MORTAR.hurt of its hits, never
-//     fewer than MORTAR.least (a frigate of the Grey Court loses a quarter of her timbers in one shell);
+//   - every foe whose hull touches the blast's circle (MORTAR.radius) is badly hurt, the nearer the worse (a foe ashore only by a shell come
+//     down on the land or blocks, never one into the sea below it): MORTAR.hurt.middle of its hits
+//     where the shell comes down to MORTAR.hurt.edge at the circle's edge, never fewer than MORTAR.least (a monster or a
+//     great fight's part: MORTAR.boss, once a shell);
 //   - a ship of her own in it is hurt too (MORTAR.own hits): it is a bomb, not a friend;
 //   - what stands there is blasted with the Free game's own blast at MORTAR.power (the nuke is 7, a cannonball 1.5):
 //     the drawing makes it, with a small mushroom of the nuke's own smoke over it.
@@ -15,7 +16,7 @@
 // Its bag (`state.content.mortar`): when each ship's mortar is loaded again (seconds of play), and shells fired.
 
 import { CELL_H, key, SEA_Y } from '@/core/grid';
-import { atHelmOf, foesOf, goneOf, shipsSeen, strikeFoe, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
+import { atHelmOf, blowFoe, foesOf, goneOf, shipsSeen, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { shotLanded } from '@/empire/lights/neighbours/memory';
 import { fitted } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
@@ -31,14 +32,17 @@ export const MORTAR = {
   reach: 30,
   min: 6,
   /** The blast's circle on the water (columns): every hull touching it is hurt. */
-  radius: 4.5,
+  radius: 7.5,
   /** Seconds the shell is in the air (and a little more a column). */
-  flight: 2.2,
-  flightPer: 0.04,
-  /** A foe in it loses this share of its hits, never fewer than `least`; a ship of her own takes `own`. */
-  hurt: 0.25,
-  least: 5,
+  flight: 1.3,
+  flightPer: 0.03,
+  /** A foe in it loses this share of its hits, never fewer than `least`; a monster `boss`; a gun up on a tower takes `gun` strikes; a ship of her own within `near` takes `own`. */
+  hurt: { middle: 0.75, edge: 0.4 },
+  least: 8,
+  boss: { middle: 0.3, edge: 0.15 },
+  gun: 20,
   own: 3,
+  near: 4.5,
   /** The blast on blocks (the Free bomb 1, a cannonball 1.5, the nuke 7). */
   power: 3.5,
   /** Seconds a fall is kept for the drawing. */
@@ -103,6 +107,9 @@ export interface Mortar {
   load(): void;
 }
 
+/** A monster, or a part of a great fight: no shell takes most of it. */
+const bossy = (f: Foe): boolean => f.owner === 'kraken' || f.owner === 'serpent' || f.owner.startsWith('fight-');
+
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 
 export default defineRules<MortarBag, Mortar>({
@@ -137,15 +144,15 @@ export default defineRules<MortarBag, Mortar>({
       const wait = Math.max(0, (bag.next[h.key] ?? 0) - s.played);
       return { x: h.x + dx, z: h.z + dz, held, near: d < MORTAR.min, wait, loaded: 1 - Math.min(1, wait / MORTAR.reload), key: h.key, from: { x: h.x, z: h.z }, d };
     };
-    /** A hull touches the circle: its rectangle where it has one, else its radius. */
-    const touches = (f: { x: number; z: number; r: number; heading?: number | null; long?: number; beam?: number }, c: { x: number; z: number; r: number }): boolean => {
+    /** Columns from a point to a hull: to its rectangle where it has one, else to its radius. */
+    const away = (f: { x: number; z: number; r: number; heading?: number | null; long?: number; beam?: number }, c: { x: number; z: number }): number => {
       const dx = c.x - f.x, dz = c.z - f.z;
       if (f.long && f.beam && f.heading !== null && f.heading !== undefined) {
         const [fx, fz] = directionOf(f.heading);
         const along = Math.max(0, Math.abs(dx * fx + dz * fz) - f.long / 2), across = Math.max(0, Math.abs(dz * fx - dx * fz) - f.beam / 2);
-        return Math.hypot(along, across) <= c.r;
+        return Math.hypot(along, across);
       }
-      return Math.hypot(dx, dz) <= f.r + c.r;
+      return Math.max(0, Math.hypot(dx, dz) - f.r);
     };
     /** What stands at a column: the top of its highest block or the land (world units), or undefined: the sea. */
     const standsAt = (x: number, z: number): number | undefined => {
@@ -161,20 +168,28 @@ export default defineRules<MortarBag, Mortar>({
       const c = { x: sh.x, z: sh.z, r: MORTAR.radius };
       const hurt: string[] = [];
       const y = standsAt(sh.x, sh.z);
-      for (const f of foesOf(ctx) as Foe[]) {
+      /** Monsters it has hurt: one is many foes (a head, its loops), and takes one blow a shell. */
+      const once = new Set<string>();
+      const near = [...(foesOf(ctx) as Foe[])].map((f) => ({ f, d: away(f, c) })).sort((a, b) => a.d - b.d);
+      for (const { f, d } of near) {
         // (A foe ashore, a gun on a tower, is hurt only by a shell come down on the land or the blocks it stands on, not
         // by one into the sea at the cliff's foot.)
         if (!f.afloat && (y === undefined || Math.hypot(f.x - c.x, f.z - c.z) > c.r)) continue;
-        if (!touches(f, c)) continue;
-        const n = Math.max(MORTAR.least, Math.ceil(f.hits * MORTAR.hurt));
-        for (let i = 0; i < n && f.taken + i < f.hits; i++) if (!strikeFoe(ctx, f.id)) break;
+        if (d > c.r) continue;
+        const boss = bossy(f), share = boss ? MORTAR.boss : MORTAR.hurt, by = share.middle + (share.edge - share.middle) * (d / c.r);
+        if (f.owner === 'serpent') {
+          if (once.has(f.owner)) continue;
+          once.add(f.owner);
+        }
+        const n = f.owner === 'wonder-guns' ? MORTAR.gun : Math.max(boss ? 1 : MORTAR.least, Math.ceil(f.hits * by));
+        blowFoe(ctx, f.id, n);
         hurt.push(f.id);
       }
       const own: string[] = [];
       for (const o of shipsSeen(ctx)) {
         if (goneOf(ctx, o.craft as FoeCraft)) continue;
         const [long, beam] = drawnHullOf(o.craft.kind as Parameters<typeof drawnHullOf>[0]);
-        if (!touches({ x: o.x, z: o.z, r: beam / 2, heading: o.heading, long, beam }, c)) continue;
+        if (away({ x: o.x, z: o.z, r: beam / 2, heading: o.heading, long, beam }, c) > MORTAR.near) continue;
         hurtShip(ctx, o.craft as FoeCraft, MORTAR.own);
         own.push(o.key);
       }

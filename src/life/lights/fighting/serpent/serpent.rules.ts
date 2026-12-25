@@ -649,13 +649,13 @@ export default defineRules<SerpentBag, Serpent>({
       }
     };
 
-    const struck = (id: string): void => {
+    const struck = (id: string, blow?: number): void => {
       const k = now;
       if (!k || k.ending) return;
       const head = id === serpentHead(k.n);
       if (head && !headOut(k)) return;
       const before = k.taken * 2 >= k.of;
-      k.taken = Math.min(k.of, k.taken + (head ? SERPENT.head : SERPENT.body));
+      k.taken = Math.min(k.of, k.taken + (blow ?? (head ? SERPENT.head : SERPENT.body)));
       k.hitAt = k.t;
       const c = claims.find((f) => f.id === id);
       const loop = head ? null : k.loops.find((o, i) => i < k.outs && id.endsWith(`-loop-${o.n}`));
@@ -675,7 +675,7 @@ export default defineRules<SerpentBag, Serpent>({
       reclaim(k);
       ctx.emit('changed', null);
     };
-    ctx.claimFoes('serpent', () => claims, struck);
+    ctx.claimFoes('serpent', () => claims, (id) => struck(id), { blow: struck });
 
     /** One step of it. False: it is over. */
     const step = (dt: number, her: Readonly<Her>): boolean => {

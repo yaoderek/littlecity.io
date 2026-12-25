@@ -13,6 +13,7 @@ import type { Edit, EditResult, World } from '@/core/world';
 import { MIST_REFUSAL } from '@/empire/light';
 import { deltaBetween } from '@/world/delta';
 import type { Empire, SpecialPiece } from './api';
+import { goldBlockLeft } from './tray';
 import { SPECIAL } from './words';
 
 /** The reason a refused edit carries: the interface shows the Empire's refusal instead of a line. */
@@ -78,6 +79,8 @@ export function keptSquare(fire: { x: number; z: number } | null, x: number, z: 
 export function lightsGame(game: Game, empire: () => Empire, refused: (r: LightsRefusal) => void, fire: () => { x: number; z: number } | null = () => null, looked: () => void = () => {}): Game {
   const no: EditResult = { ok: false, reason: LIGHTS_REFUSED };
   const onFire = (e: Edit): boolean => {
+    // (The dev site's gold block pays once: there is no second.)
+    if (e.type === 'placeBlock' && e.kind === 'goldblock') return !goldBlockLeft(empire());
     if (e.type !== 'placeBlock' && e.type !== 'placeFloor' && e.type !== 'setKind') return false;
     return keptSquare(fire(), keyX(e.cell), keyZ(e.cell));
   };

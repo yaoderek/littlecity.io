@@ -1350,19 +1350,19 @@ export default defineRules<KrakenBag, Kraken>({
       }
     };
     /** One ball hit an arm or the head (its gun's owner told the foes: `strikeFoe`). */
-    const struck = (id: string): void => {
+    const struck = (id: string, hits = 1): void => {
       const k = now;
       if (!k || k.ending) return;
       if (id === headId(k.n)) {
-        if (!headUp(k.head) || k.t - k.head.ballAt < KRAKEN.headGap) return;
+        if (!headUp(k.head) || (hits === 1 && k.t - k.head.ballAt < KRAKEN.headGap)) return;
         k.head.ballAt = k.t;
-        hurtHead(k, 1, true);
+        hurtHead(k, hits, true);
         ctx.emit('changed', null);
         return;
       }
       const a = k.arms.find((x) => armId(k.n, x.i) === id);
       if (!a || !armStands(a)) return;
-      a.taken++;
+      a.taken = Math.min(k.armOf, a.taken + hits);
       a.hitAt = k.t;
       tell('hit', a.x, a.z, { part: a.i });
       if (a.taken >= k.armOf) {
@@ -1428,7 +1428,8 @@ export default defineRules<KrakenBag, Kraken>({
         if (headUp(h)) out.push({ id: headId(k.n), x: h.x, z: h.z, r: KRAKEN.headR * k.size, long: KRAKEN.headR * 2 * k.size, beam: KRAKEN.headR * 2 * k.size, hits: h.of, taken: h.taken, afloat: true });
         return out;
       },
-      struck,
+      (id) => struck(id),
+      { blow: struck },
     );
 
     // (Fighting 32) Its signs, for her mate when nobody is at a helm.

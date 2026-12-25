@@ -8,7 +8,7 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
 rescue-talk | NEW: straight to their talk | The last part of the rescue.
 # The new economy
-next-ship | NEW: what your next ship costs | Sailing now earns far more than the town. The list tells you what the next ship still needs.
+next-ship | NEW: the 100k gold block | It is in Blocks, once per game. Also here, what your next ship costs: sailing now earns far more than the town. The list tells you what the next ship still needs.
 resting | NEW: the town while you're away | It earns slowly when nobody is playing.
 # Around home
 send-home | NEW: send your ships home | One button for each ship and one for all. You can also sell a ship for half her price.
@@ -16,7 +16,7 @@ send-home | NEW: send your ships home | One button for each ship and one for all
 missile-great | NEW: knock down the Great Lighthouse | Click fires. Hit it at the foot, the middle or the lantern: it falls the way you were flying. Three minutes later it stands again.
 missile-tree | NEW: knock down the World Tree | Click fires. It grows back about three minutes after the last hit.
 missile-colossus | NEW: knock down the Colossus | Hit it at the shin and all of it falls.
-mortar-beacon | NEW: knock a tower down with cannon and mortar | Wreckers' Rock. Click fires the cannon (about eight hits), R or right-click the mortar (one takes the top off).
+mortar-beacon | NEW: knock a tower down with cannon and mortar | Wreckers' Rock. Click fires the cannon (about eight hits). Press C for the mortar, then click (one takes the top off).
 missile-beacon | NEW: knock down Firstlight | It falls where you hit it.
 missile-fallen | NEW: knock down the Fallen Tower | The same.
 missile-rock | NEW: knock down Wreckers' Rock | The same.
@@ -38,7 +38,8 @@ iron-fleet | An Iron Fleet squadron | The toughest ordinary ships.
 grey-patrol-lone | A patrol against only your first boat | Tests whether the start is too harsh.
 tower-near | A lookout tower against your first boat | Shoot a tower down.
 tower-falls | Towers to shoot down | Look at how they break.
-mortar | The mortar | A big slow bomb against a tower.
+mortar-fleet | NEW: the mortar against ships | Press C, then click. Everything in the red circle is badly hurt.
+mortar | The mortar | Press C, then click: a big bomb against a tower.
 fire-shot | Fire shot | Sets a ship burning.
 # Bosses
 kraken | The kraken | One ship against it.

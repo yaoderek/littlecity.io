@@ -274,6 +274,11 @@ const DRAWINGS: Record<string, string> = {
     `<path d="M21.4 10.6 Q21 7.4 22.6 6.4 Q22 4.4 24 3.8 Q26 4.4 25.4 6.4 Q27 7.4 26.6 10.4 Z" fill="${C.white}"/>` +
     `<path d="M25.4 6.6 L29.6 3.2" stroke-width="1.6"/><path d="M29 3.6 Q30.4 0.6 31.6 3.4 Q30.6 4.6 29 3.6 Z" fill="${C.yellow}"/>`,
 
+  // The dev site's gold block: a stack of bars.
+  goldblock:
+    `<path d="M3 42 L5 33 L15 33 L17 42 Z" fill="${C.yellow}"/><path d="M17 42 L19 33 L29 33 L31 42 Z" fill="${C.yellow}"/><path d="M31 42 L33 33 L43 33 L45 42 Z" fill="${C.yellow}"/>` +
+    `<path d="M10 32 L12 23 L22 23 L24 32 Z" fill="${C.yellow}"/><path d="M24 32 L26 23 L36 23 L38 32 Z" fill="${C.yellow}"/><path d="M17 22 L19 13 L29 13 L31 22 Z" fill="${C.yellow}"/>`,
+
   fence:
     `<path d="M4.6 23 L43.4 22.6 L43.5 26 L4.7 26.4 Z" fill="${C.white}"/><path d="M4.6 32.4 L43.4 32 L43.5 35.4 L4.7 35.8 Z" fill="${C.white}"/>` +
     picket(7.4) + picket(16.6) + picket(25.8) + picket(35) +

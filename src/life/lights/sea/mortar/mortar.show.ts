@@ -114,7 +114,7 @@ export function smallNuke(st: { fx: Fx; stage: LifeStage }, f: Pick<ShellFall, '
  * racing over the water, white spray settling; every hull struck shows the hit. */
 function waterBurst(st: { fx: Fx; stage: LifeStage }, f: Pick<ShellFall, 'x' | 'z' | 'foes'>, e: Partial<Pick<Empire, 'foes'>>): void {
   const fx = st.fx, x = f.x, z = f.z;
-  splashAt(fx, st.stage, x, z, 3.2);
+  splashAt(fx, st.stage, x, z, 4.4);
   for (let i = 0; i < ARCS; i++) {
     const a = (i / ARCS) * Math.PI * 2;
     fx.play('m-ring', shockRingMesh, NUKE.ringLife, (t, m) => {
@@ -122,16 +122,17 @@ function waterBurst(st: { fx: Fx; stage: LifeStage }, f: Pick<ShellFall, 'x' | '
       place(x, SEA_Y + 0.06, z, -a, r, 1, r, m);
     });
   }
-  const ring = 6;
-  for (let i = 0; i < ring; i++) {
-    const a = (i / ring) * Math.PI * 2 + 0.3, r = 1.6 + (i % 2) * 0.9;
-    splashAt(fx, st.stage, x + Math.cos(a) * r, z + Math.sin(a) * r, 1.3 + (i % 2) * 0.4);
-  }
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.2;
+  // (As wide as what it hurts: MORTAR.radius.)
+  for (const [n, share, size] of [[5, 0.4, 2.4], [9, 0.85, 1.7]] as const)
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + share, r = MORTAR.radius * share;
+      splashAt(fx, st.stage, x + Math.cos(a) * r, z + Math.sin(a) * r, size + (i % 2) * 0.4);
+    }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.2;
     fx.play(`m-spray${i % 3}`, () => smokeMesh(false, i % 3, 0), 2.2, (t, m) => {
-      const out = 0.6 + 2.2 * easeOut(t);
-      const s = 1.1 * (t < 0.15 ? t / 0.15 : 1 - easeOut(Math.max(0, t - 0.35) / 0.65));
+      const out = 1 + (MORTAR.radius - 2) * easeOut(t);
+      const s = 1.8 * (t < 0.15 ? t / 0.15 : 1 - easeOut(Math.max(0, t - 0.35) / 0.65));
       place(x + Math.cos(a) * out, SEA_Y + 0.6 + 1.6 * easeOut(Math.min(1, t * 2)) - 0.8 * t, z + Math.sin(a) * out, a, s, s * 0.7, s, m);
     }, 0.1);
   }

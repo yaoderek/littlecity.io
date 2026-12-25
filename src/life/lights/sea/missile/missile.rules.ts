@@ -9,7 +9,7 @@
 // Its bag (`state.content.missile`): when each boat's next is ready (by her id; -1: her tube is empty), and how many she flew.
 
 import { CELL_H } from '@/core/grid';
-import { atHelmOf, craftKey, enemy, foeById, foesOf, goneOf, hideShips, moveFoe, shipsSeen, strikeFoe, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
+import { atHelmOf, blowFoe, craftKey, enemy, foeById, foesOf, goneOf, hideShips, moveFoe, shipsSeen, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import { wrongTown } from '@/empire/lights/neighbours/memory';
 import { hurtShip } from '../../fighting/duel/duel.rules';
@@ -99,7 +99,7 @@ export default defineRules<MissileBag, Missile>({
       const f = foeById(ctx, id);
       if (!f) return false;
       const left = f.hits - f.taken, n = share >= 1 ? left : Math.min(left - 1, Math.ceil(f.hits * share));
-      for (let i = 0; i < n; i++) if (!strikeFoe(ctx, id)) break;
+      if (n > 0) blowFoe(ctx, id, n);
       return share >= 1 && n > 0;
     };
     /** When the wave is at `d` columns (seconds after the bang). */
