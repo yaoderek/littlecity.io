@@ -16,7 +16,7 @@ const G = 9.5;
 /** Seconds it stands cracked before it goes; how far over and how fast it starts (radians, a second); it leaves its hinge at `free`. */
 export const LEAN = { crack: 0.55, start: 0.05, speed: 0.045, free: 1.02 } as const;
 /** The first joint to give goes at this lean, each under it so much later (radians). */
-const JOINT = { first: 0.3, each: 0.13 } as const;
+const JOINT = { first: 0.24, each: 0.11 } as const;
 /** How fast the break runs through what has struck (world units a second). */
 const RUN = 26;
 const STEP = 1 / 90;
@@ -57,6 +57,9 @@ interface Bit {
 }
 interface Body {
   bits: number[];
+  /** What it goes over about, and since when. */
+  axis: [number, number, number];
+  from: number;
   /** It turns about `foot` (as it stood), which is `at` now, by `lean` toward the way it falls. */
   foot: [number, number, number];
   at: [number, number, number];
@@ -72,17 +75,28 @@ interface Body {
 
 export interface Fall {
   readonly t: number;
+  /** Seconds since the last blow. */
+  readonly since: number;
   /** Every stone lies, stands or is gone. */
   readonly still: boolean;
-  /** The height it broke at, and the highest that stood over it. */
+  /** The height it is broken off at. */
   readonly broke: number;
+  /** The way it goes over (the last that felled anything). */
   readonly dir: readonly [number, number];
   /** The middle of what is still coming down (its own frame), or null. */
   middle(): [number, number, number] | null;
+  /** A blast on it, standing, falling or down: as many as come, at any time. */
+  blow(hit: Hit): void;
   step(dt: number, on: (e: FallEvent) => void): void;
   /** Stone `i` now, or null: under the sea. */
-  pose(i: number): { at: readonly [number, number, number]; turn: Rot } | null;
+  pose(i: number): Lay | null;
+  /** Where it came to rest, the sea's floor too. */
+  lay(i: number): Lay;
   stands(i: number): boolean;
+}
+export interface Lay {
+  at: readonly [number, number, number];
+  turn: Rot;
 }
 
 export interface Hit {
@@ -96,43 +110,60 @@ export interface Hit {
   reach: number;
 }
 
-export function fellTower(stones: readonly Stone[], stages: readonly Stage[], hit: Hit, world: FallWorld, seed: number): Fall {
-  const [dx, dz] = hit.dir, top = stages[stages.length - 1]!.y1, foot = stages[0]!.y0;
-  const axis: [number, number, number] = [dz, 0, -dx];
-  const stage = stages.find((s) => hit.y < s.y1) ?? stages[stages.length - 1]!;
-  /** Hit at the foot, all of it goes but its lowest stones. */
-  const broke = Math.max(foot + (stages[0]!.y1 - foot) * 0.45, Math.min(hit.y, top - 1));
-  const R = stage.r;
-  const bits: Bit[] = stones.map((s, i) => {
-    const d = Math.hypot(s.from[0] - hit.x, s.from[1] - hit.y, s.from[2] - hit.z);
-    const side = (s.from[0] * dx + s.from[2] * dz) / Math.max(1, R);
-    // (The rim: highest on the far side, where it hinged.)
-    const rim = broke + (side > 0 ? 1.4 : 2.4) * side * Math.min(1, R / 6) + (rand(seed, 'rim', i) - 0.5) * 2.6;
-    const state: State = d < hit.reach ? 'loose' : s.from[1] <= rim ? 'stands' : 'with';
-    const b: Bit = { state, body: null, at: [...s.from], turn: NO_TURN, v: [0, 0, 0], axis: [1, 0, 0], spin: 0, due: Infinity, hops: 0, flat: null, since: 0 };
-    if (state === 'loose') {
-      // Thrown out from the hit, most of them back the way it came and to the sides.
-      const k = 1 - d / hit.reach, out = 7 + 13 * k * (0.6 + 0.8 * rand(seed, 'out', i)), l = Math.max(0.5, d);
-      b.v = [((s.from[0] - hit.x) / l) * out - dx * 5 + s.out[0] * 5, 3 + 9 * rand(seed, 'up', i), ((s.from[2] - hit.z) / l) * out - dz * 5 + s.out[2] * 5];
-      tumble(b, i, seed);
-    }
-    return b;
-  });
+/** A whole tower, standing, ready to be hit. */
+export function towerFall(stones: readonly Stone[], stages: readonly Stage[], world: FallWorld, seed: number): Fall {
+  const foot = stages[0]!.y0;
+  const bits: Bit[] = stones.map((s) => ({ state: 'stands', body: null, at: [...s.from], turn: NO_TURN, v: [0, 0, 0], axis: [1, 0, 0], spin: 0, due: Infinity, hops: 0, flat: null, since: 0 }));
   let bodies: Body[] = [];
-  const over = bits.flatMap((b, i) => (b.state === 'with' ? [i] : []));
-  let mark = 0;
-  if (over.length) {
-    const high = Math.max(...over.map((i) => stones[i]!.from[1] + stones[i]!.half)), L = Math.max(3, high - broke), e = R * 0.8;
-    const joints: Body['joints'] = [];
+  let t = 0, spare = 0, hits = 0, struckAt = 0, broke = stages[stages.length - 1]!.y1, dir: readonly [number, number] = [0, 1];
+
+  const blow = (hit: Hit): void => {
+    const n = ++hits, [dx, dz] = hit.dir;
+    struckAt = t;
+    let high = -Infinity;
+    for (let i = 0; i < bits.length; i++) if (bits[i]!.state === 'stands') high = Math.max(high, stones[i]!.from[1] + stones[i]!.half * 0.5);
+    const stage = stages.find((s) => hit.y < s.y1) ?? stages[stages.length - 1]!, R = stage.r;
+    /** Hit at the foot, all of it goes but its lowest stones. */
+    const at = Math.max(foot + (stages[0]!.y1 - foot) * 0.45, hit.y);
+    // The bodies it catches on their way down break where it caught them.
+    const cut = new Map<Body, number>();
+    bits.forEach((b, i) => {
+      if (b.state === 'gone' || b.hops === 9) return;
+      const d = Math.hypot(b.at[0] - hit.x, b.at[1] - hit.y, b.at[2] - hit.z);
+      if (d >= hit.reach) return;
+      if (b.body) cut.set(b.body, Math.max(cut.get(b.body) ?? -Infinity, stones[i]!.from[1]));
+      // Thrown out from the hit, most of them back the way it came and to the sides.
+      const k = 1 - d / hit.reach, out = 7 + 13 * k * (0.6 + 0.8 * rand(seed, 'out', i, n)), l = Math.max(0.5, d), o = b.state === 'stands' ? 5 : 0;
+      b.v = [((b.at[0] - hit.x) / l) * out - dx * 5 + stones[i]!.out[0] * o, 3 + 9 * rand(seed, 'up', i, n), ((b.at[2] - hit.z) / l) * out - dz * 5 + stones[i]!.out[2] * o];
+      Object.assign(b, { state: 'loose', body: null, hops: 0, flat: null });
+      tumble(b, i, seed + n);
+    });
+    for (const [b, y] of cut) {
+      b.bits = b.bits.filter((i) => bits[i]!.body === b);
+      if (!b.bits.length) continue;
+      breakOff(b, y, () => {});
+      if (b.hinged) free(b);
+    }
+    bodies = bodies.filter((b) => b.bits.length);
+    if (at >= high) return;
+    const over = bits.flatMap((b, i) => {
+      if (b.state !== 'stands') return [];
+      const s = stones[i]!, side = (s.from[0] * dx + s.from[2] * dz) / Math.max(1, R);
+      // (The rim: highest on the far side, where it hinged.)
+      return s.from[1] > at + (side > 0 ? 1.4 : 2.4) * side * Math.min(1, R / 6) + (rand(seed, 'rim', i) - 0.5) * 2.6 ? [i] : [];
+    });
+    broke = at;
+    dir = hit.dir;
+    if (!over.length) return;
+    const top = Math.max(...over.map((i) => stones[i]!.from[1] + stones[i]!.half)), L = Math.max(3, top - at), e = R * 0.8;
     // The joints of the stages over the break; a long stage has one in its middle too.
-    const ys = stages.flatMap((s) => (s.y1 - s.y0 > 12 ? [s.y0, (s.y0 + s.y1) / 2] : [s.y0])).filter((y) => y > broke + 4 && y < high - 4).sort((a, b) => b - a);
-    ys.forEach((y, k) => joints.push({ y, at: JOINT.first + JOINT.each * k + 0.06 * rand(seed, 'joint', k) }));
-    const f: [number, number, number] = [dx * e, broke, dz * e];
-    const body: Body = { bits: over, foot: f, at: [...f], v: [0, 0, 0], lean: 0, w: 0, hinged: true, pull: (1.5 * G) / L, joints, struck: null };
-    for (const i of over) bits[i]!.body = body;
+    const joints = stages.flatMap((s) => (s.y1 - s.y0 > 12 ? [s.y0, (s.y0 + s.y1) / 2] : [s.y0])).filter((y) => y > at + 4 && y < top - 4).sort((a, b) => b - a)
+      .map((y, k) => ({ y, at: JOINT.first + JOINT.each * k + 0.06 * rand(seed, 'joint', k) }));
+    const f: [number, number, number] = [dx * e, at, dz * e];
+    const body: Body = { bits: over, axis: [dz, 0, -dx], from: t, foot: f, at: [...f], v: [0, 0, 0], lean: 0, w: 0, hinged: true, pull: (1.5 * G) / L, joints, struck: null };
+    for (const i of over) Object.assign(bits[i]!, { state: 'with', body });
     bodies.push(body);
-  }
-  let t = 0, spare = 0;
+  };
 
   function tumble(b: Bit, i: number, s: number): void {
     const a = rand(s, 'axis', i) * Math.PI * 2, l = Math.hypot(b.v[0], b.v[2]) || 1;
@@ -141,14 +172,14 @@ export function fellTower(stones: readonly Stone[], stages: readonly Stage[], hi
     b.axis = [x / n, y / n, z / n];
     b.spin = Math.min(4.5, 0.9 + (2.2 * Math.hypot(...b.v)) / Math.max(2, stones[i]!.half * 2.6)) * (0.6 + 0.8 * rand(s, 'spin', i));
   }
-  const turnOf = (b: Body): Rot => about(axis, b.lean + (b.hinged && t < LEAN.crack ? Math.sin(t * 60) * 0.0035 : 0));
+  const turnOf = (b: Body): Rot => about(b.axis, b.lean + (b.hinged && t - b.from < LEAN.crack ? Math.sin(t * 60) * 0.0035 : 0));
   const placeIn = (b: Body, r: Rot, p: readonly number[]): [number, number, number] => {
     const q = turned(r, [p[0]! - b.foot[0], p[1]! - b.foot[1], p[2]! - b.foot[2]]);
     return [b.at[0] + q[0], b.at[1] + q[1], b.at[2] + q[2]];
   };
   /** The speed of a point (now at `p`) of a body. */
   const speedAt = (b: Body, p: readonly number[]): [number, number, number] => {
-    const rx = p[0]! - b.at[0], ry = p[1]! - b.at[1], rz = p[2]! - b.at[2], w = b.w;
+    const rx = p[0]! - b.at[0], ry = p[1]! - b.at[1], rz = p[2]! - b.at[2], w = b.w, axis = b.axis;
     return [b.v[0] + w * (axis[1] * rz - axis[2] * ry), b.v[1] + w * (axis[2] * rx - axis[0] * rz), b.v[2] + w * (axis[0] * ry - axis[1] * rx)];
   };
   /** Lets go of the hinge: from here it turns about its own middle. */
@@ -172,10 +203,13 @@ export function fellTower(stones: readonly Stone[], stages: readonly Stage[], hi
     for (const i of up) bits[i]!.body = off;
     free(off);
     // (It lags: the part under it goes on faster, and they come apart.)
-    off.w *= 0.72 + 0.12 * rand(seed, 'lag', Math.round(y));
+    off.w *= 0.4 + 0.12 * rand(seed, 'lag', Math.round(y));
+    // (And a little out along itself: a gap opens between them.)
+    const up1 = turned(turnOf(b), [0, 1, 0]);
+    for (let k = 0; k < 3; k++) off.v[k]! += up1[k]! * 2.4;
     bodies.push(off);
     const p = placeIn(b, turnOf(b), [0, y, 0]);
-    on({ kind: 'joint', x: p[0], y: p[1], z: p[2], size: R });
+    on({ kind: 'joint', x: p[0], y: p[1], z: p[2], size: 6 });
   };
   const loosen = (i: number, b: Body, share: number): void => {
     const q = bits[i]!;
@@ -197,9 +231,7 @@ export function fellTower(stones: readonly Stone[], stages: readonly Stage[], hi
     t += dt;
     for (const b of [...bodies]) {
       if (b.hinged) {
-        if (t < LEAN.crack) {
-          b.lean = 0;
-        } else {
+        if (t - b.from >= LEAN.crack) {
           if (b.lean === 0) [b.lean, b.w] = [LEAN.start * 0.2, LEAN.speed];
           b.w += b.pull * Math.sin(b.lean + LEAN.start) * dt;
           b.lean += b.w * dt;
@@ -222,7 +254,9 @@ export function fellTower(stones: readonly Stone[], stages: readonly Stage[], hi
       }
       let first: number[] | null = null;
       for (const i of b.bits) {
-        const q = bits[i]!, hit = strike(i, on);
+        const q = bits[i]!, foot = b.hinged && (b.lean < 0.5 || stones[i]!.from[1] < b.foot[1] + 9);
+        // (Over its hinge its lowest stones grind on the ground: that breaks nothing.)
+        const hit = foot ? 'none' : strike(i, on);
         if (hit === 'none') {
           if (t < q.due) continue;
           loosen(i, b, 0.7);
@@ -304,27 +338,35 @@ export function fellTower(stones: readonly Stone[], stages: readonly Stage[], hi
     get t() {
       return t;
     },
-    get still() {
-      return t > OVER || !bits.some((q) => q.state === 'with' || q.state === 'loose');
+    get since() {
+      return t - struckAt;
     },
-    broke,
-    dir: [dx, dz],
+    get still() {
+      return t - struckAt > OVER || !bits.some((q) => q.state === 'with' || q.state === 'loose');
+    },
+    get broke() {
+      return broke;
+    },
+    get dir() {
+      return dir;
+    },
     middle() {
       let x = 0, y = 0, z = 0, n = 0;
-      bits.forEach((q) => {
-        if (q.state !== 'with' && (q.state !== 'loose' || q.hops > 0)) return;
+      for (const q of bits) {
+        if (q.state !== 'with' && (q.state !== 'loose' || q.hops > 0)) continue;
         x += q.at[0];
         y += q.at[1];
         z += q.at[2];
         n++;
-      });
-      mark = n;
-      return mark ? [x / n, y / n, z / n] : null;
+      }
+      return n ? [x / n, y / n, z / n] : null;
     },
+    blow,
     step(dt, on) {
       for (spare += Math.min(dt, 0.1); spare >= STEP; spare -= STEP) tick(STEP, on);
     },
     pose: (i) => (bits[i]!.state === 'gone' ? null : bits[i]!),
+    lay: (i) => bits[i]!,
     stands: (i) => bits[i]!.state === 'stands',
   };
 }
@@ -332,8 +374,8 @@ export function fellTower(stones: readonly Stone[], stages: readonly Stage[], hi
 /** Seconds a stone takes back to its place, and all of them. */
 export const RISE = { one: 1.5, all: 13 } as const;
 
-/** A stone on its way back up, `t` seconds into the rising: from where it lay (`lay`; null: the sea under its place) to its place. */
-export function riseAt(s: Stone, order: number, lay: { at: readonly number[]; turn: Rot }, t: number): { at: [number, number, number]; turn: Rot; k: number } {
+/** A stone on its way back up, `t` seconds into the rising: from where it lay (`lay`) to its place. */
+export function riseAt(s: Stone, order: number, lay: Lay, t: number): { at: [number, number, number]; turn: Rot; k: number } {
   const from = order * (RISE.all - RISE.one), u = Math.max(0, Math.min(1, (t - from) / RISE.one));
   const k = u * u * (3 - 2 * u), up = Math.max(2, s.half) * 4 * u * (1 - u);
   // Up first, then over: it clears what already stands.

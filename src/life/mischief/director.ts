@@ -347,6 +347,15 @@ export class Director {
     return this.goNuke(this.nextBomb++, point, spare, size);
   }
 
+  /** (Fighting 38) What a falling tower lands on: these cells are rubble, a few buildings at a time, no bang. Free never calls it. */
+  crushNow(cells: readonly CellKey[]): void {
+    const at = this.shape?.world.blocks, hits = cells.filter((c) => at?.has(c)).map((cell): Hit => ({ cell, d: 0, stage: 3, fly: false, fall: 0, light: false }));
+    if (!hits.length) return;
+    this.open();
+    this.unhurried = true;
+    this.waves.push({ t: 0, hits: this.wholeFirst(hits), next: 0, size: 2 });
+  }
+
   /** (Fighting 36) The hits building by building, the nearest building first: each falls in one go, its shape worked out once. */
   private wholeFirst(hits: readonly Hit[]): Hit[] {
     const by = new Map<StructureId | CellKey, Hit[]>();

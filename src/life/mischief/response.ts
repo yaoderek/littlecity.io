@@ -220,7 +220,18 @@ export function fireChain(given?: Director): FireChain {
   /** Standing cells a ring away from the fire, nearest first, none too hot. */
   const ringAround = (board: Board, hot: readonly CellKey[], near: number, far: number): CellKey[] => {
     const out: { c: CellKey; d: number }[] = [];
+    // (Fighting 38: a far-off block is passed over before every fire is measured; the answer is the same.)
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const b of hot) {
+      const x = keyX(b), z = keyZ(b);
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
+    }
     for (const c of standable(board)) {
+      const x = keyX(c), z = keyZ(c);
+      if (x < x0 - far || x > x1 + far || z < z0 - far || z > z1 + far) continue;
       const { d } = nearestTo(c, hot);
       if (d >= near && d <= far && !tooHot(c, hot)) out.push({ c, d });
     }

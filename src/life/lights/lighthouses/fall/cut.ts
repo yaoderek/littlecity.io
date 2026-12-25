@@ -160,6 +160,8 @@ export function* cutTower(mesh: MeshData, stages: readonly Stage[], seed: number
       hi[i % 3] = Math.max(hi[i % 3]!, p[i]!);
     }
     const from: [number, number, number] = [(lo[0]! + hi[0]!) / 2, (lo[1]! + hi[1]!) / 2, (lo[2]! + hi[2]!) / 2];
+    // (Drawn about its own middle.)
+    for (let i = 0; i < p.length; i++) p[i]! -= from[i % 3]!;
     out.push({ stage: si, from, half: Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!) / 2, thin: Math.max(0.25, s.wall), out: way, mesh: m });
   }
   return out;

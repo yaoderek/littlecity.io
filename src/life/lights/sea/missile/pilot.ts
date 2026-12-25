@@ -17,6 +17,7 @@ import type { EyePose } from '@/render/api';
 import { SLOTS, slotBox } from '@/world/big/chart';
 import { unpackRuin } from '@/world/damage';
 import { inSolid } from '../../fighting/blast/solid';
+import { blowAt, downOn, type Down } from '../../lighthouses/fall/falls';
 import { ironRing } from '../../wonders/iron-city.plan';
 import { FLIGHT, flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull } from './flight';
 
@@ -42,6 +43,11 @@ export const PILOT = {
   watch: 3.5,
   off: 36,
   up: 13,
+  /** (Fighting 38) A tower's stones burst this near it, if it goes off this near its wall. */
+  stones: 6.5,
+  wall: 9,
+  /** A tower coming down: the eye is this many times its height off, takes so long to get there, and stays so long after, at most so long. */
+  stand: { off: 0.98, ease: 2.6, after: 1.8, most: 15 },
 } as const;
 
 /** The enemy's guns at it: how near they open (columns), seconds between one gun's shots, a shot's speed, how wide they aim, how near is a hit. */
@@ -126,7 +132,7 @@ export function spared(cell: CellKey, kind: string | undefined): boolean {
   for (const k of KEPT) {
     const [x0, z0, x1, z1] = k.box;
     if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
-    if (kind === 'cannon') return false;
+    if (kind === 'cannon' || k.id === 'great-lighthouse') return false;
     return k.id === 'iron-city' ? ironRing(x - x0, z - z0) === 'inner' && Math.hypot(x - k.x, z - k.z) < 12 : true;
   }
   return false;
@@ -239,6 +245,8 @@ export function createPilot(host: PilotHost): Pilot {
     }
     on.buildings = down.size;
     host.blast({ x: p[0], y: p[1], z: p[2] });
+    const [nx, , nz] = noseOf({ heading: on.f.heading, pitch: 0 });
+    blowAt(host.stage, { x: p[0], y: p[1], z: p[2], dir: [nx, nz], near: PILOT.wall, reach: PILOT.stones });
   };
   const watched = (o: Flown): EyePose => {
     const p = o.at!, from = joinFrom!;
@@ -259,9 +267,37 @@ export function createPilot(host: PilotHost): Pilot {
       stream: [p[0], p[2], 0],
     };
   };
+  /**
+   * (Fighting 38) A tower comes down: from where it was thrown back to, the eye goes round to the side of its fall, far
+   * enough off that all of it is in the picture, and follows it to the ground.
+   */
+  let stand: { eye: [number, number, number]; aim: [number, number, number]; down: number } | null = null;
+  const beside = (o: Flown, base: EyePose, d: Down, dt: number): EyePose => {
+    const { off, ease, after } = PILOT.stand, far = Math.max(PILOT.off, d.tall * off), [dx, dz] = d.dir, f = d.foot;
+    if (!stand) {
+      const spot = (side: number): [number, number, number] => {
+        const x = f.x + dx * d.tall * 0.2 - dx * far * 0.42 - dz * side * far * 0.9, z = f.z + dz * d.tall * 0.2 - dz * far * 0.42 + dx * side * far * 0.9;
+        let y = SEA_Y + f.y * 0.4 + 4 + d.tall * 0.1;
+        while (y < 60 && (air.solid(x, y - 1, z) || y - 2 < ground(Math.floor(x), Math.floor(z)) * CELL_H)) y += 0.5;
+        return [x, y, z];
+      };
+      // (The side it was thrown back to already; the other, if land is in the way there.)
+      const lean = (base.eye[0] - f.x) * -dz + (base.eye[2] - f.z) * dx >= 0 ? 1 : -1, a = spot(lean), b = spot(-lean);
+      stand = { eye: b[1] < a[1] - 1 ? b : a, aim: [f.x, f.y + d.tall * 0.42, f.z], down: 0 };
+    }
+    // (Its aim goes with what falls, slowly, and never leaves the tower's foot out.)
+    const m = d.middle, to = m ? [f.x + (m[0] - f.x) * 0.55, f.y + Math.max(d.tall * 0.16, (m[1] - f.y) * 0.7), f.z + (m[2] - f.z) * 0.55] : null, g = 1 - Math.exp(-dt / 0.7);
+    if (to) for (let i = 0; i < 3; i++) stand.aim[i]! += (to[i]! - stand.aim[i]!) * g;
+    stand.down = m ? 0 : stand.down + dt;
+    if (stand.down > after) stand.down = Infinity;
+    const k = smooth(o.t / ease), e = base.eye.map((v, i) => v + (stand!.eye[i]! - v) * k) as [number, number, number];
+    const ax = stand.aim[0] - e[0], ay = stand.aim[1] - e[1], az = stand.aim[2] - e[2], j = d.shake * d.shake * 0.5;
+    const yaw = (Math.atan2(-ax, -az) / DEG + 360) % 360, pitch = Math.atan2(ay, Math.hypot(ax, az)) / DEG;
+    return { ...base, eye: e, yaw: base.yaw + turnTo(base.yaw, yaw) * k + Math.sin(clock * 43) * j, pitch: base.pitch + (pitch - base.pitch) * k + Math.sin(clock * 39 + 1) * j, stream: [f.x, f.z, 0] };
+  };
   const stop = (): void => {
     if (!on) return;
-    on = last = joinFrom = null;
+    on = last = joinFrom = stand = null;
     flowns.delete(host.stage);
     host.home();
   };
@@ -343,11 +379,16 @@ export function createPilot(host: PilotHost): Pilot {
         if (hit || shot || (click && on.t > 0.3)) goOff();
         return last;
       }
-      if (on.t >= PILOT.watch) {
+      const d = on.at && downOn(host.stage, on.at[0], on.at[2]), falls = d && d.since < on.t + 0.5 && on.t < PILOT.stand.most ? d : null;
+      const press = (!!input.button && !freed && !freedWas) || !!input.click;
+      freedWas = freed || (!!input.button && on.t < 0.8);
+      const over = falls ? stand?.down === Infinity || (press && on.t > 0.8) : on.t >= PILOT.watch;
+      if (over) {
         stop();
         return null;
       }
-      return watched(on);
+      const base = watched(on);
+      return falls ? beside(on, base, falls, dt) : base;
     },
   };
 }
