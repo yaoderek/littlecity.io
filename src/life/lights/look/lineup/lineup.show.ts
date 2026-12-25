@@ -32,6 +32,9 @@ import { fly, mulInto } from '@/life/motion/pose';
 import { Vessel } from '@/life/raid/vessel';
 import { ShipBody } from '@/life/ships/body';
 import { GIFT_HULLS } from '@/parts/actors/ships/gifts';
+import { ITEMS_DRAWN, itemIndex, type DrawnItem } from '@/parts/actors/ships/items';
+import { bellAt } from '@/parts/actors/ships/items/drowned-bell';
+import { choirBellMesh } from '@/life/lights/fighting/wonder-fights/cathedral/choir.meshes';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { GREY_LOOK, IRON_LOOK, RED_LOOK, type ShipKind } from '@/parts/actors/ships/rig';
 import { skiffMesh } from '@/parts/lights/landfall';
@@ -42,7 +45,7 @@ const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const CYCLE = 4;
 
 type Entry =
-  | { what: 'body'; kind: ShipKind; look: number; style: number; scale: number; len: number }
+  | { what: 'body'; kind: ShipKind; look: number; style: number; scale: number; len: number; item?: number }
   | { what: 'hope' | 'settlers' | 'sloop' | 'hulk' | 'longship'; len: number };
 
 /** Hers, then the others, each with the room it takes in the line (columns: its length and a little sea round it). */
@@ -88,7 +91,16 @@ const GIFT_SHIPS: readonly Entry[] = [
   ...GIFT_HULLS.map((kind, i) => ({ what: 'body', kind, look: 21 + i, style: EMPIRE_STYLE.hers, scale: GIFT_SCALE, len: 8 }) as const),
 ];
 
+/** (Fighting 33) Her cog, frigate, galleon and ironclad, plain in one row and changed by an item in the row beside it. */
+const itemRows = (item: DrawnItem): readonly Entry[] => {
+  const row = [['cog', 12, 1, 7], ['frigate', 14, 1, 8.4], ['galleon', 15, 1, 8.8], ['ironclad', 16, IRONCLAD_SCALE, 12.5]] as const;
+  return [0, itemIndex(item)].flatMap((n) => row.map(([kind, look, scale, len]): Entry => ({ what: 'body', kind, look, style: EMPIRE_STYLE.hers, scale, len, item: n })));
+};
+const BELL = itemIndex('drowned-bell');
+const isItem = (group: LineupGroup): group is DrawnItem => group in ITEMS_DRAWN;
+
 export function lineupOf(group: LineupGroup): readonly Entry[] {
+  if (isItem(group)) return itemRows(group);
   return group === 'hers' ? HERS : group === 'others' ? OTHERS : group === 'iron' ? IRON : group === 'gifts' ? GIFT_SHIPS : group === 'boats' ? BOATS : [...HERS, ...OTHERS];
 }
 
@@ -118,8 +130,9 @@ interface State {
 function make(st: State, e: Entry, off: number, i: number): Drawn {
   const d: Drawn = { e, off, body: null, meshes: [], vessel: null, canvas: newCanvas(i * 7 + 3), swell: { heave: 0, roll: 0, pitch: 0 }, m: new Array<number>(16).fill(0) };
   if (e.what === 'body') {
-    d.body = new ShipBody(st.stage, e.kind, e.look, HIDDEN, 1, { style: e.style });
+    d.body = new ShipBody(st.stage, e.kind, e.look, HIDDEN, 1, { style: e.style, ...(e.item ? { item: e.item } : {}) });
     d.body.setAll(1);
+    if (e.item === BELL) d.meshes = [st.stage.spawnMesh(choirBellMesh(), HIDDEN)];
   } else if (e.what === 'hope') {
     d.meshes = [st.stage.spawnMesh(boatMesh(), HIDDEN), st.stage.spawnMesh(yardMesh(), HIDDEN), st.stage.spawnMesh(sailMesh(0, false), HIDDEN)];
   } else if (e.what === 'settlers') {
@@ -164,9 +177,11 @@ export default defineSystem<State>({
           x -= e.len;
         });
         // (Sea 43) The Boatyard's boats are too many for one line on a screen: three rows, side by side.
-        if (l?.group === 'boats') {
-          const n = Math.ceil(all.length / 3);
-          for (const [from, side] of [[0, -6.5], [n, 0], [2 * n, 6.5]] as const) {
+        // (Fighting 33) And an item's ships beside the plain ones, in two.
+        const rows = l?.group === 'boats' ? 3 : isItem(l!.group) ? 2 : 1;
+        if (rows > 1) {
+          const n = Math.ceil(all.length / rows);
+          for (const [from, side] of rows === 3 ? ([[0, -6.5], [n, 0], [2 * n, 6.5]] as const) : ([[0, 3.6], [n, -3.6]] as const)) {
             const row = all.slice(from, from + n), long = row.reduce((s, e) => s + e.len, 0);
             let at0 = long / 2;
             row.forEach((e, i) => {
@@ -199,6 +214,10 @@ export default defineSystem<State>({
         d.body.trim(dt, { lee: luff ? -0.3 : 0.05, along, strength }, 1.2);
         fly(x, SEA_Y + d.swell.heave * 0.5, z, yaw, d.swell.pitch * 0.5, d.swell.roll * 0.5, e.scale, d.m);
         d.body.pose(d.m, downwind, e.scale);
+        if (d.meshes[0]) {
+          const b = bellAt(d.body.rig);
+          d.meshes[0].setMatrix(mulInto(st.m, d.m, fly(0, b.y, b.z, 0, 0.06 * Math.sin(t * 1.3 + i), 0, b.size, st.m2)));
+        }
         billowSails(d.body, d.m, 1, along, strength, way, dt, t, 61 + i);
       } else if (e.what === 'hope') {
         trimCanvas(d.canvas, dt, along, strength, way);

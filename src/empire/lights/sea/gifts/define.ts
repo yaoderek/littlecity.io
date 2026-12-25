@@ -2,7 +2,7 @@
 // ./index.ts, which every table of the ships reads (speed, lamp, hull, slots, prices): a new one is a file here and its drawing.
 
 /** The ships the wonders give, one of each. */
-export type GiftKind = 'bellship' | 'isleship' | 'greenship';
+export type GiftKind = 'isleship';
 
 export interface GiftDef {
   /** The wonder that gives her (its slot on the chart: src/world/big/chart.ts). */

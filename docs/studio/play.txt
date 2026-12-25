@@ -38,6 +38,9 @@ star-fortress-guns | The Star Fortress's guns | A star-shaped fort.
 babel-guns | The Babel Spire's guns | The great spire that shoots.
 ghost-ship | The ghost ship | A strange meeting at sea.
 crab | The giant crab | A strange meeting at sea.
+# Boss items
+item-living-heart | NEW: the Living Heart | The World Tree's item. Sail through it and press E: it changes your ship.
+item-drowned-bell | NEW: the Drowned Bell | The Drowned Cathedral's item.
 # Raids on your town
 raid-steals | NEW: raiders come for your gold | They land, take a quarter of it and run.
 raid-chase | NEW: chase the ship with your gold | Sink it and every coin comes back.
@@ -103,5 +106,5 @@ harbour | A full harbour | Every kind of ship at its berth.
 boatyard | The Boatyard | Builds the ten small special boats.
 boats | All ten special boats | Side by side.
 lineup | Every ship you can own | Side by side.
-gift-fleet | The bosses' gift ships | These are becoming items that change your ship.
+items-fleet | NEW: ships changed by boss items | The first two, side by side.
 moor-in | Coming home to moor | Sailing into the dock.

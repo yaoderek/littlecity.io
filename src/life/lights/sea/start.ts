@@ -136,6 +136,7 @@ import { chartSource } from './chart/source';
 import { mountHelmButtons } from './chart/helm-buttons';
 import { mountWorldMap } from './chart/world-map';
 import { treasureKey } from './treasure/card';
+import { dropKey } from '../fighting/wonder-gifts/drop-card';
 import './sea.css';
 import { createLead, HELP, helpFoe, wordsIn } from './touch/aim-help';
 import { mountHelmTouch, type HelmTouch, type TouchAct } from './touch/controls';
@@ -1684,6 +1685,11 @@ export function startSea(host: SeaHost): Sea {
     return helmKey(e);
   };
   const helmKey = (e: KeyboardEvent): boolean => {
+    // (Fighting 33) E fits a beaten giant's item just taken out of the water, while its card is open.
+    if (host.jobs.frame.active === 'helm' && voyage.helm && dropKey(e)) {
+      e.preventDefault();
+      return true;
+    }
     // (Sea 42) N brings the treasure map out; its numbers while it is open.
     if (host.jobs.frame.active === 'helm' && treasureKey(e)) {
       e.preventDefault();

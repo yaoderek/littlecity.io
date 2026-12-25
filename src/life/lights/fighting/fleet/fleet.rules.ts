@@ -300,6 +300,8 @@ export interface Fleet {
   lies(ship: FleetShip, x: number, z: number, heading: number): void;
   /** (Sea 35) Where a ship lies now (her record; at home, where she is drawn, else her mooring), or null. */
   where(ship: FleetShip): { x: number; z: number; heading: number } | null;
+  /** (Fighting 33) She lies at a dock of hers: at home, moored, or anywhere within FLEET.mooring of a pier of hers. */
+  docked(ship: FleetShip): boolean;
   /** The shell tells where each ship lies drawn (her berth): a ship casting off with her starts from there. */
   drawn(fn: ((ship: FleetShip) => { x: number; z: number; heading: number } | null) | null): void;
   /** (Before order 11 these picked ships; nothing is picked now. Kept for the Red Fort's scenes, which call them: they do nothing.) */
@@ -1319,6 +1321,10 @@ export default defineRules<FleetBag, Fleet>({
         if (!fin(x, z) || pierNear(x, z, FLEET.moor)) return;
         bag.piers.push({ x, z });
         ctx.emit('changed', null);
+      },
+      docked(ship) {
+        const key = keyOf(ship), at = key ? whereOf(key) : null;
+        return !!key && ((!bag.out[key] && key !== helmKey()) || bag.out[key]?.moored === true || (!!at && pierNear(at.x, at.z, FLEET.mooring) !== null));
       },
       get piers() {
         return bag.piers;

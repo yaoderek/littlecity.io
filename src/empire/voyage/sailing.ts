@@ -115,9 +115,7 @@ const PAST_RIG = {
   frigate: { stern: 0.17, bow: 0.1, beam: 0.06 },
   // (Sea 40) Her ironclad's rudder; her ram is in her rig's bow already.
   ironclad: { stern: 0.17, bow: 0.03, beam: 0.06 },
-  bellship: GIFTS_DRAWN.bellship.past,
   isleship: GIFTS_DRAWN.isleship.past,
-  greenship: GIFTS_DRAWN.greenship.past,
   ...(Object.fromEntries(BOAT_HULLS.map((k) => [k, BOATS_DRAWN[k].past])) as Record<BoatHull, { stern: number; bow: number; beam: number }>),
 } as const;
 

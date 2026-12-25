@@ -42,9 +42,22 @@
       "title": "Bosses drop items that transform your ship",
       "area": "Enemies & fights",
       "ref": "Fighting 33",
-      "state": "building",
+      "state": "review",
       "what": "Living Heart, Drowned Bell, Sky Anchor, Bronze Fist, Kraken's Arm, Serpent's Crest. They replace the wonder ships.",
-      "links": [],
+      "links": [
+        {
+          "label": "The Living Heart",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=item-living-heart"
+        },
+        {
+          "label": "The Drowned Bell",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=item-drowned-bell"
+        },
+        {
+          "label": "Side by side",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=items-fleet"
+        }
+      ],
       "updated": "2026-12-25T05:00:00.000Z"
     },
     {
@@ -1742,11 +1755,11 @@
       "links": [
         {
           "label": "World Tree: living ship",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=gift-world-tree"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=item-living-heart"
         },
         {
           "label": "Cathedral: bell ship",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=gift-cathedral"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=item-drowned-bell"
         },
         {
           "label": "Floating isles: isle ship",
@@ -1758,7 +1771,7 @@
         },
         {
           "label": "All in a fight",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=gift-fleet"
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=142&empire=new&ready=items-fleet"
         },
         {
           "label": "Throw the isle",
