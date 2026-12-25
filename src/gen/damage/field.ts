@@ -8,12 +8,13 @@
 // All of it is seeded by the structure, so the same ruin always breaks the
 // same way.
 
-import { CELL_H, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import { below, CELL_H, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import type { StructureKind } from '@/core/kinds';
 import { rand } from '@/core/rand';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 import { RUIN } from '@/style/damage';
 import { SHAFT_KINDS } from '@/world/rubble';
+import { fellTo, isDown } from '@/world/stands';
 import { MEND_STEPS, unpackRuin, type DamageCause, type DamageStage } from '@/world/damage';
 
 /**
@@ -80,7 +81,14 @@ export interface Column {
   damaged: boolean;
   /** How far its rubble heap spreads: out over the ground round it, or, broken off high up, only as far as its walls hold it. */
   heapR: number;
+  /** (Fighting 39) What it stood on is gone too: all of it lies at `wreckBase`, lower down. */
+  fell?: boolean;
+  /** With `fell`: another's rubble heap is there already, and how much deeper this lies on it. */
+  onHeap?: number;
 }
+
+/** The level its rubble spills from. */
+export const levelOf = (c: Column): number => Math.min(c.base, c.wreckBase);
 
 export interface Plane {
   h: number;
@@ -139,9 +147,27 @@ export function profileOf(s: Structure, plan: ShapePlan): Profile {
     col.settling ||= d.settling;
     col.damaged ||= d.stage > 0 || d.mending;
   }
+  /** (Fighting 39) With nothing under it, it lies on the first thing below that stands. */
+  const drop = (col: Column): void => {
+    const c = key(col.x, Math.round(col.base / CELL_H), col.z);
+    const u = below(c);
+    if (plan.kinds.get(u) === 'dock') return;
+    const to = fellTo(plan.world, plan.terrain, c);
+    if (to < 0) return;
+    col.fell = true;
+    // (Nothing is built on what is down: it waits, a heap.)
+    col.mending = false;
+    col.cause = 'blast';
+    col.wreckBase = to * CELL_H;
+    let heaps = 0;
+    for (let y = to; y < keyY(c); y++) if (isDown(plan.world, key(col.x, y, col.z))) heaps++;
+    if (heaps > 0) col.onHeap = Math.min(0.3, 0.07 * heaps);
+    else if (to === 0 && plan.terrain.height[columnIndex(col.x, col.z)] === 0) col.wreckBase = SEA_Y;
+  };
   let damaged = false;
   for (const col of columns.values()) {
     if (!Number.isFinite(col.wreckBase)) col.wreckBase = col.top;
+    if (col.stage === 3 && col.wreckBase === col.base && col.base > 0) drop(col);
     if (col.mending) col.phases = mendPhases(col.stage, col.progress);
     if (col.wreckBase > col.base + 1e-6) col.heapR = SHAFT_KINDS.has(s.kind) ? 0.33 : 0.5;
     damaged ||= col.damaged;
@@ -257,7 +283,7 @@ export function cutField(prof: Profile, mode: FieldMode = 'now'): (ix: number, i
   /** Stone (and any tower) breaks along its courses: level steps, never a slant. */
   function tilePlane(col: Column, ix: number, iz: number, cx: number, cz: number): Plane | null {
     const p = slantPlane(col, ix, iz, cx, cz);
-    if (!p || !(stoneish || SHAFT_KINDS.has(prof.s.kind)) || prof.s.kind === 'dock' || (p.gx === 0 && p.gz === 0)) return p;
+    if (!p || col.fell || !(stoneish || SHAFT_KINDS.has(prof.s.kind)) || prof.s.kind === 'dock' || (p.gx === 0 && p.gz === 0)) return p;
     const course = CELL_H / 4;
     const k = Math.max(1, Math.round((p.h - col.base) / course));
     // At least one course is always left of a stub, and at least one gone from under the top.
@@ -273,6 +299,8 @@ export function cutField(prof: Profile, mode: FieldMode = 'now'): (ix: number, i
     const fz = cz - col.z;
     const corner = (fx < 0.3 || fx > 0.7) && (fz < 0.3 || fz > 0.7) ? 1 : 0;
     const shell = (cause: DamageCause): Plane | null => {
+      // None of it is left up there.
+      if (col.fell) return { h: col.wreckBase - 1, gx: 0, gz: 0, cx, cz };
       if (prof.s.kind === 'dock') return r1 < 0.8 ? { h: SEA_Y + 0.04 + r1 * 0.15, gx: r2, gz: r3, cx, cz } : null;
       if (cause === 'fire' && !stoneish) {
         const h = col.wreckBase + CELL_H * (RUIN.shellMin + (RUIN.shellMax - RUIN.shellMin) * r1 + corner * 0.25);

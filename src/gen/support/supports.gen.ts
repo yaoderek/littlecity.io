@@ -14,13 +14,15 @@
 //
 // Supports are never blocks and own no sockets.
 
-import { CELL_H, chunkOf, columnIndex, columnKey, DIR4, E, inColumnBounds, key, keyX, keyY, keyZ, S, SEA_Y, type Chunk } from '@/core/grid';
+import { CELL_H, chunkOf, columnIndex, columnKey, DIR4, E, inColumnBounds, key, keyX, keyY, keyZ, neighbor, S, SEA_Y, type Chunk } from '@/core/grid';
 import { KINDS, type Kind } from '@/core/kinds';
 import { compose, rotationY, translation } from '@/core/mat4';
 import { hashCombine, hashString, rand } from '@/core/rand';
 import { defineLayer } from '@/gen/api';
 import { MeshBuilder, PATTERN } from '@/gen/mesh';
 import type { ShapePlan, Support } from '@/resolve/plan';
+import { insideTerrain } from '@/world/world';
+import { isDown } from '@/world/stands';
 import { MONUMENTS } from '@/style/monuments';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { dockColors } from '@/gen/dock/wood';
@@ -128,11 +130,26 @@ function timberLegs(s: Support, plan: ShapePlan): number {
   return id !== undefined && plan.tags.get(id)?.has('plank-walls') ? 0 : -1;
 }
 
+/**
+ * (Fighting 39) It has gone with what it carried (down, and nothing holds up a ruin that has fallen), or with what it
+ * stood on or was fixed to.
+ */
+function gone(s: Support, plan: ShapePlan): boolean {
+  const { world, terrain } = plan;
+  if (isDown(world, s.carries)) return true;
+  if (s.type === 'bracket') return s.against !== undefined && isDown(world, neighbor(s.carries, s.against));
+  return s.bottomY > 0 && isDown(world, key(keyX(s.carries), s.bottomY - 1, keyZ(s.carries))) && !insideTerrain(terrain, key(keyX(s.carries), s.bottomY - 1, keyZ(s.carries)));
+}
+
 export const supportsLayer = defineLayer({
   layer: 'supports',
   hash(chunk, plan) {
     let h = hashCombine(0x5e, chunk.cx, chunk.cz);
     for (const s of supportsIn(chunk, plan)) {
+      if (gone(s, plan)) {
+        h = hashCombine(h, 0x39, s.carries);
+        continue;
+      }
       const block = plan.world.blocks.get(s.carries);
       h = hashCombine(h, hashString(s.type), s.carries, s.bottomY, s.against ?? -1);
       for (const d of s.arcadeTo ?? []) h = hashCombine(h, d);
@@ -145,6 +162,7 @@ export const supportsLayer = defineLayer({
     const b = new MeshBuilder({ ink: 'supports' });
     const stone = RAMPS.stone[1]!;
     for (const s of supportsIn(chunk, plan)) {
+      if (gone(s, plan)) continue;
       const x = keyX(s.carries), y = keyY(s.carries), z = keyZ(s.carries);
       const kind = plan.kinds.get(s.carries);
       const wood = timbered(kind);

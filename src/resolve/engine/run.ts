@@ -7,6 +7,7 @@
 import type { CellKey } from '@/core/grid';
 import type { Role, Tag } from '@/core/vocab';
 import { RUBBLE_REACH, shaftFall } from '@/world/rubble';
+import { fellWhole, WHOLE_REACH } from '@/world/stands';
 import { createFacts, type FactsBase } from '../facts/api';
 import { contentKeys, memosOn, regionKey, RegionMemo, registerMemo } from '../facts/content-keys.fact';
 import type {
@@ -376,7 +377,7 @@ export function* shapeStageSteps(base: FactsBase, rules: readonly Rule[], opts: 
   hashMemo.begin();
   for (const s of base.structures.values()) {
     // (A blown-down tower's reads the columns its rubble lies on too.)
-    keys.around(s.cells, shaftFall(s, base.world) >= 0 ? RUBBLE_REACH + 1 : 1, k, s.edges);
+    keys.around(s.cells, shaftFall(s, base.world) >= 0 ? RUBBLE_REACH + 1 : fellWhole(s, base.world, base.terrain) ? WHOLE_REACH + 1 : 1, k, s.edges);
     k.a = mix(mix(k.a, s.id), lanes.laneA(s.id));
     k.b = mix(mix(k.b, s.id ^ 0x2d), lanes.laneB(s.id));
     if (base.supports.length) {

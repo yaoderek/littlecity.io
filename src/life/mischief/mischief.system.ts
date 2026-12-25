@@ -606,6 +606,8 @@ function onEvent(st: State, stage: LifeStage, signals: Signals, e: MischiefEvent
       if (stg >= 2) st.toFly.add(sid);
       else if (!e.nuke && shaken++ < 30) st.toShake.push({ id: sid, amp: 0.05 });
     }
+  } else if (e.type === 'under') {
+    for (const id of e.structures) st.toFly.add(id);
   } else if (e.type === 'knock') {
     st.toFly.add(e.structure);
     st.toShake.push({ id: e.structure, amp: 0.06 });
