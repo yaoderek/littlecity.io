@@ -139,7 +139,7 @@ afterEach(() => {
 });
 
 describe('the opening plays once and gets out of the way (Home 04b)', () => {
-  test('it plays through: the interface and the guide wait, they come ashore once she is aground and the wash has drained, and at the end nothing of it is left', () => {
+  test('it plays through: the interface and the guide wait, the two go up to the fire once their line has gone, and at the end nothing of it is left', () => {
     const p = page('?empire=new&seed=7');
     p.run(0.5);
     expect(h.calls).toEqual(['hold', 'begin']);

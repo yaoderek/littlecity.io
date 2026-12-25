@@ -264,7 +264,7 @@ export function stormFilm(stage: LifeStage): StormFilm | null {
     get eye() {
       return st.eyed ? st.looks : null;
     },
-    get shore() {
+    get shore(): StormFilm['shore'] {
       const v = st.voyage;
       return st.eyed && st.looks && v && st.stood ? { eye: st.looks, her: { x: st.pose.x, y: st.pose.y, z: st.pose.z, yaw: st.pose.yaw, pitch: st.pose.pitch, roll: st.pose.roll }, edge: v.landing, dir: v.dir, ground: st.stood[1], lamp: [st.stood[0], st.stood[1] + STOOD * 0.24, st.stood[2]] } : null;
     },
