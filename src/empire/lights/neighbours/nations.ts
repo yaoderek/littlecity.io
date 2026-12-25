@@ -17,7 +17,7 @@ import { contentOf, defineRules, type ContentRules } from '../shared/content';
 import type { Ctx } from '../shared/context';
 import type { LightsState } from '../shared/state';
 import { neighboursBag } from './bag';
-import type { KindDef } from './slots';
+import type { Moment } from './voices';
 import { stanceOf } from './towns';
 
 export interface NationDef {
@@ -31,8 +31,8 @@ export interface NationDef {
   notices: { chapter: number; reach: number };
   /** Her lines (keys of her own `<name>.lines.ts`): told once, large, when she notices you. */
   lines: { noticed: string };
-  /** The line of a town's hail that warns of her (a key of the town's kind's lines). */
-  warns: Exclude<keyof KindDef['lines'], 'greet'>;
+  /** What a town says to warn of her when first talked to (its voice's: ./voices.ts). */
+  warns: Moment;
   /** Her colours: her sail's two, and the smudge she makes on the map before she is met. */
   colours: { sail: string; stripe: string; smudge: string };
   /** How she falls: by war, at this lighthouse (Fighting's). */

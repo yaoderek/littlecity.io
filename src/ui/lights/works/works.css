@@ -108,6 +108,7 @@
 
 /* An attack on her town at the top, and what it broke (Fighting 30: ./attack-alert.ts, ./mending-ui.ts). */
 .lc-attack-alert { color: var(--lc-refuse); }
+.lc-foe-bar-up .lc-attack-alert { top: calc(14px + env(safe-area-inset-top) + var(--lc-foe-bar-h, 0px)); }
 .lc-attack-alert .lc-text-btn { color: var(--lc-ink); }
 .lc-mend-bar .lc-mend-less { color: var(--lc-refuse); font-weight: 700; }
 .lc-mend-bar .lc-mend-less:empty { display: none; }
@@ -119,4 +120,13 @@
 .lc-automend-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
 .lc-automend-row p { margin: 2px 0 0; font-size: 12.5px; opacity: 0.75; }
 .lc-automend { flex: none; }
+.lc-loot-tag { position: absolute; left: 0; top: 0; z-index: 3; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 6px; border-radius: 999px; background: var(--lc-paper, #fbf6ea); color: var(--lc-refuse); font-size: 15px; font-weight: 700; box-shadow: 0 1px 4px rgb(60 40 20 / 0.28); pointer-events: none; white-space: nowrap; }
+.lc-loot-tag[hidden] { display: none; }
+.lc-loot-tag .lc-coin { width: 17px; height: 17px; }
+.lc-safe-row { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); max-width: 250px; }
+div > .lc-safe-row:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.lc-gold-card .lc-lights-card-body { max-height: min(440px, calc(100dvh - 200px)); }
+.lc-safe-row p { margin: 2px 0 0; font-size: 12.5px; opacity: 0.75; }
+.lc-safe-row .lc-safe-is { font-size: 13.5px; opacity: 1; }
+.lc-safe-row[data-safe='none'] .lc-safe-is, .lc-safe-row[data-safe='poor'] .lc-safe-is { color: var(--lc-refuse); }
 .lc-attack-alert:not([hidden]) ~ .lc-mend-bar { display: none; }

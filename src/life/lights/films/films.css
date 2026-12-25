@@ -9,8 +9,8 @@
 }
 /* The light of a storm: over the picture, under the words. */
 .lc-film-shade { position: fixed; inset: 0; z-index: 2147481999; pointer-events: none; opacity: 0; mix-blend-mode: multiply; background: linear-gradient(#5a6480, #8b95ab 45%, #a3acbd); }
-/* The warm cloud it is seen again through; and the picture before, fading, for someone who asks for less motion. */
-.lc-film-cloud, .lc-film-last { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2147481999; pointer-events: none; opacity: 0; will-change: transform, opacity; }
+/* The picture before, fading, for someone who asks for less motion. */
+.lc-film-last { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2147481999; pointer-events: none; opacity: 0; will-change: transform, opacity; }
 /* Everything else on the page fades as the view leaves, and is back as it lands. */
 .lc-ui { transition: opacity 0.45s ease; }
 .lc-filming .lc-ui { opacity: 0 !important; }

@@ -46,6 +46,7 @@ import { nearSoon } from './near-soon';
 import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
+import { layRuins, onRuin, ruinGround } from '@/world/big/ruins';
 import { setBuildGate } from '@/world/world';
 import { cellsOfKind } from '@/world/standing';
 import { setDownOldWorks } from '@/empire/lights/home/old-works';
@@ -190,6 +191,8 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   const boot = await bootOf(params, now, open, save);
   // (Lighthouses 10) The old chain's lights that are no goal and that she never lit do not stand.
   if (boot) boot.plan = standingLights(boot.plan, relitIn(boot.state.empire));
+  // (Home 35) The ruins worth mending, where the old ones stood.
+  if (boot) Object.assign(boot, layRuins(boot));
   return boot;
 }
 
@@ -359,6 +362,8 @@ export interface LightsRun {
 
 /** ms from a light's lighting to the mist rolling back from it (its lamp caught and its beam out first: src/life/lights/lighthouses/towers.ts LIGHTING). */
 export const RELIT_SPREAD_MS = 1300;
+/** (Home 35) ms from a ruin's mending to its last piece in place (src/life/lights/ruins/ruins.show.ts MEND). */
+export const RUIN_UP_MS = 2100;
 /** Voyage (Stage 2): the boat's lamp, columns: what she is beside shows in colour. */
 export const BOAT_LAMP = 4.5;
 
@@ -410,7 +415,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       return field.bytes;
     },
   };
-  setBuildGate((e) => mayBuild(landMask, e));
+  const ruins = ruinGround(boot.plan.finds);
+  setBuildGate((e) => onRuin(ruins, e) ?? mayBuild(landMask, e));
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
   let dressing: DressingPlan | null = null;
   /**
@@ -440,6 +446,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     field.setLights(lights);
   };
   for (const l of empire.lights()) addGreat(l);
+  // (Home 35) A ruin mended whose gift is the sight of the land round it: as its last piece lands.
+  empire.on('mended', (p) => void (p.sight && setTimeout(() => field.look(p.x, p.z, p.sight), RUIN_UP_MS)));
   // A beacon relit (from the boat's bubble or the find's card): its light joins the field once the lamp is
   // burning (the Finds owner's lamp: a spark, a flare, then settled), never before. Saved at once by the rules.
   empire.on('relit', (p) => void setTimeout(() => addGreat(p.light), RELIT_SPREAD_MS));
@@ -554,9 +562,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     })();
   };
   // ── Defence owner (Stage 3): raids set out only in a game being played (the rules' touched) ──
-  // Any input (a key, a press, the wheel) reports the seconds played so far: an idle game is never attacked.
+  // Any input (a key, a press, the wheel; Home 33: the pointer moved) reports the seconds played so far: an idle game is never
+  // attacked, and its town rests (src/empire/lights/shared/tuning.ts IDLE).
   const touch = (): void => guarded('touch', () => empire.touched(play));
-  const TOUCHED_BY = ['pointerdown', 'keydown', 'wheel'] as const;
+  const TOUCHED_BY = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
   for (const type of TOUCHED_BY) globalThis.addEventListener?.(type, touch, { passive: true, capture: true });
   // ── end Defence owner ──
   // A new empire is written at once.
@@ -680,7 +689,20 @@ export function startLightsJobs(o: {
   track?(event: string, props: Record<string, string | number>): void;
 }): EmpireJobs {
   // (Home 04: the opening, for a new empire only. Its own chunk: nothing else loads it.)
-  if (o.boot.fresh) { document.body.insertAdjacentHTML('beforeend', '<div data-ui="opening-veil" style="position:fixed;inset:0;z-index:2147482990;pointer-events:none;background:#2a1a3e"></div>'); void import('@/life/lights/opening/film').then((m) => m.playOpening({ view: o.view, parent: o.parent, hud: o.hud }), () => document.querySelector('[data-ui="opening-veil"]')?.remove()); }
+  // (Slice 07: the page's own paper is laid over the town with the loading drawing kept on top of it, so that neither the town nor an
+  // empty page is seen before the film: ./loader.ts leaves the drawing to the film.)
+  if (o.boot.fresh) {
+    document.body.insertAdjacentHTML('beforeend', '<div data-ui="opening-veil" style="position:fixed;inset:0;z-index:2147482990;pointer-events:none;background:#f2ede3"></div>');
+    const drawing = document.querySelector<HTMLElement>('.lc-loading');
+    if (drawing) {
+      drawing.dataset.kept = '1';
+      drawing.style.cssText += 'z-index:2147482991;opacity:1;transition:none;';
+    }
+    void import('@/life/lights/opening/film').then((m) => m.playOpening({ view: o.view, parent: o.parent, hud: o.hud })).catch(() => {
+      document.querySelector('[data-ui="opening-veil"]')?.remove();
+      drawing?.remove();
+    });
+  }
   return createEmpireJobs({
     view: o.view,
     parent: o.parent,

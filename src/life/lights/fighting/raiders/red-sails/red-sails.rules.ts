@@ -25,7 +25,6 @@ export default defineRaider({
     takenBack: false,
   },
   call: 'horn',
-  steal: { share: RAID.stealShare, most: RAID.stealMax, firstMost: RAID.stealMax },
   lines: { coming: 'red-sails.coming', comingEmpty: 'red-sails.comingEmpty' },
   nation: 'red-sails',
 });

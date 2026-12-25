@@ -51,6 +51,9 @@ export interface JobInput {
   look?: boolean;
   /** (Fighting 17) T went down this frame: the helm's target for her fleet (src/empire/jobs/helm.ts). */
   target?: boolean;
+  /** (Fighting 36) Shift or Space is held (a missile's boost), and the mouse's button went down this frame (it goes off). */
+  boost?: boolean;
+  button?: boolean;
   /** Voyage (Stage 2, marked), a job with `freePointer`: a click or tap this frame (CSS pixels on the canvas), and the wheel's turn. */
   click?: { x: number; y: number } | null;
   wheel?: number;

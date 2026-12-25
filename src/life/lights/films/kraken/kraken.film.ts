@@ -126,7 +126,6 @@ export default defineFilm({
     const b = k.voyage.boat;
     return { x: b.x, z: b.z, heading: b.heading };
   },
-  flows: true,
   side: (k, at) => (beaten(k) ? (headFrom(k, at, 1)[0] < 0 ? -1 : 1) : null),
   shots,
   open(k, f, again) {

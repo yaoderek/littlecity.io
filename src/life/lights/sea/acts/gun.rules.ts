@@ -48,13 +48,14 @@ import { powerOf } from '@/empire/lights/lighthouses/powers';
 import type { BoatKind } from '@/empire/lights/sea/boats';
 import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
-import { gunFiredAt } from '@/empire/lights/neighbours/guns';
+import { meantForFoe, shotLanded } from '@/empire/lights/neighbours/memory';
 import { defineRules } from '@/empire/lights/shared/content';
 import { broadside, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
-import { AIM_CLIMB, FALL_Y, MUZZLE_Y, shotOf, SHOT } from '../../fighting/blast/arc';
+import { upHigh } from '../../fighting/blast/aim-gun';
+import { FALL_Y, LOB, MUZZLE_Y, raise, shotOf, SHOT } from '../../fighting/blast/arc';
 import { bearsAt, CARRIES, collectGuns, offBowDeg, type GunCraft, type GunKind } from '../../fighting/guns/define';
 
 /** Every weapon in the slot, the longest reach first (found by file name). */
@@ -128,6 +129,10 @@ export interface Ball {
   circle?: { x: number; z: number; r: number };
   /** (Slice 02) It comes down on blocks, at this height: a blast there. */
   y?: number;
+  /** (Fighting 35) Lobbed this much higher than the plain arc, to come down on something high (../../fighting/blast/arc.ts `raise`). */
+  lob?: number;
+  /** (Neighbours 10) Her hand laid it by an enemy: where it falls wrongs no town. */
+  meant?: boolean;
   /** (Sea 29) Her shot's equipment when it was fired: a hit counts `share` (heavy shot), tears sails (chain), burns (fire). Left out: plain. */
   fx?: ShotFx;
 }
@@ -143,7 +148,7 @@ export interface ShotFx {
 export interface GunAim {
   x: number;
   z: number;
-  /** Laid up what stands there (world units, at most AIM_CLIMB over the water), or absent: on the water. */
+  /** Laid up what stands there (world units: any height, Fighting 35), or absent: on the water. */
   y?: number;
   r: number;
   /** The weapon that would fire there, or null: nothing aboard fires (r is then the long gun's circle). */
@@ -264,9 +269,11 @@ export default defineRules<GunBag, Gun>({
     const loaded = new Map<string, number>();
     let balls: Ball[] = [];
     /** (Slice 02) A ball whose arc meets a standing block comes down there, sooner: a blast, and every hull within SHOT.ships of it is hit. */
-    const onBlocks = (b: Ball, toY = FALL_Y): Ball => {
-      const on = shotOf(ctx.world, b.fromX, b.fromZ, b.x, b.z, MUZZLE_Y, toY, ctx.ground);
-      if (!on) return b;
+    const onBlocks = (b: Ball, toY = FALL_Y, past = false): Ball => {
+      // (Fighting 35, `past`: laid on a gun no lob comes down on. The gun's own balls pass what stands between, so does hers.)
+      const on = past ? null : shotOf(ctx.world, b.fromX, b.fromZ, b.x, b.z, MUZZLE_Y, toY, ctx.ground, b.lob ?? 0);
+      // (Fighting 35: laid on something up there and nothing met before it, it comes down where it was laid.)
+      if (!on) return toY > FALL_Y ? { ...b, y: toY } : b;
       return { ...b, x: on.x, z: on.z, y: on.y, lands: b.fired + (b.lands - b.fired) * on.u, circle: { x: on.x, z: on.z, r: Math.max(SHOT.ships, b.circle?.r ?? 0) } };
     };
     let falls: Fall[] = [];
@@ -335,7 +342,7 @@ export default defineRules<GunBag, Gun>({
       const d0 = hyp(dx, dz);
       if (d0 > far) [dx, dz] = [(dx * far) / d0, (dz * far) / d0];
       // (Laid up a wall only where the point is in reach: held back to the reach, it is on the water.)
-      const up = p.y !== undefined && d0 <= far && p.y > FALL_Y ? Math.min(p.y, FALL_Y + AIM_CLIMB) : undefined;
+      const up = p.y !== undefined && d0 <= far && p.y > FALL_Y ? p.y : undefined;
       const at = { x: h.x + dx, z: h.z + dz, ...(up !== undefined ? { y: up } : {}) }, d = Math.min(d0, far);
       const reaching = arms.filter((g) => d <= g.reach + more + 1e-9);
       const g = reaching.find((k) => waitOf(k, h, at) <= 1e-6) ?? reaching[0] ?? null;
@@ -502,6 +509,8 @@ export default defineRules<GunBag, Gun>({
           if (b.circle) {
             // Her hand's ball: every hull touching the circle is hit, (Fighting 19) a town's ship or her own too.
             const c = b.circle;
+            // (Neighbours 10) On a town or beside it: it is noticed.
+            shotLanded(ctx, b.x, b.z, { block: b.y !== undefined, meant: b.meant === true });
             const struck = foes.filter((f) => touches(f, c)).map((f) => f.id);
             const g = kindOf(b.gun ?? LONG.name) ?? LONG;
             for (const id of struck) hit(g, id, b.fx);
@@ -542,13 +551,15 @@ export default defineRules<GunBag, Gun>({
           const r = ringOf(id);
           const n = ballsOf(g, h.craft);
           const fx = fxOf(h.craft);
+          // (Fighting 35: a gun up on a tower is fired at up there.)
+          const toY = f.muzzle !== undefined && f.long === undefined ? f.muzzle : FALL_Y;
+          const up = toY > FALL_Y ? raise(ctx.world, h.x, h.z, { x: cx, y: toY, z: cz }, ctx.ground) : null, lob = up?.lob ?? 0;
           for (let i = 0; i < n; i++) {
             const { dx, dz } = landing(seed, bag.shots, i, r);
-            balls.push(onBlocks({ foe: id, ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: cx + dx, z: cz + dz, fired: t, lands: t + GUN.flight, ...(fx ? { fx } : {}) }));
+            balls.push(onBlocks({ foe: id, ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: cx + dx, z: cz + dz, fired: t, lands: t + GUN.flight, ...(lob ? { lob } : {}), ...(fx ? { fx } : {}) }, toY, up?.lands === false));
           }
           bag.shots++;
           loaded.set(gunKey(g, h, f), t + reloadOf(h.craft.kind, g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft)));
-          gunFiredAt(ctx, h.x, h.z); // (a town in reach of her gun cools: Neighbours 02b)
           return true;
         },
         aim(p) {
@@ -559,18 +570,20 @@ export default defineRules<GunBag, Gun>({
           const a = aimAt(p);
           if (!a || !a.g || a.loaded > 1e-6) return false;
           const h = her!, g = a.g, t = s.played;
-          const lands = t + flightOf(a.d);
+          const up = a.y === undefined ? null : raise(ctx.world, h.x, h.z, { x: a.x, y: a.y, z: a.z }, ctx.ground), lob = up?.lob ?? 0;
+          const past = up?.lands === false && afloat().some((f) => upHigh(f) && hyp(f.x - a.x, f.z - a.z) < 0.1 && Math.abs(f.muzzle! - a.y!) < 0.1);
+          const lands = t + flightOf(a.d) + lob * LOB.slow;
           const n = ballsOf(g, h.craft);
           const fx = fxOf(h.craft);
+          const meant = meantForFoe(ctx, a.x, a.z);
           for (let i = 0; i < n; i++) {
             // (One ball lands at the point; a galleon's others spread inside the one circle.)
             const { dx, dz } = i === 0 ? { dx: 0, dz: 0 } : landing(seed, bag.shots, i, a.r);
-            balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r }, ...(fx ? { fx } : {}) }, a.y));
+            balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r }, ...(meant ? { meant } : {}), ...(lob ? { lob } : {}), ...(fx ? { fx } : {}) }, a.y, past));
           }
           bag.shots++;
           // (Fighting 23 §5) Swivel guns: her reload shorter.
           loaded.set(gunKey(g, h, a), t + reloadOf(h.craft.kind, g.handReload ?? g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft)));
-          gunFiredAt(ctx, h.x, h.z);
           return true;
         },
         guns: (craft) => {

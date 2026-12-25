@@ -31,23 +31,21 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   // 3.2 minutes of chapter 4's town (1.30 g/s).
   cannon: { price: 250, growth: 1.25, chapter: 4 },
   // Platform 05, at chapter 5's start (1.26 g/s): a Monument 12 minutes (2,500 was 33). (The Flag is cut, Slice 03b.)
-  monument: { price: 900, growth: 1.4, chapter: 5 },
-  // (Home 19) The two works bought with gold, brought by no chapter (0): home/offer.ts says when each is on the bar. A
-  // Brickworks' 1.5 Blocks a minute at the market's 14 gold pay for it in under eight minutes. A Factory is dear: 1,500, by
-  // the middle game's model. Neither grows dearer: a further one makes less instead (home/works.ts shareOf).
-  brickworks: { price: 160, growth: 1, chapter: 0 },
-  factory: { price: 1500, growth: 1, chapter: 0 },
-  // (Home 19b) So are the first two works: a Block a minute each, 7 and 8.6 minutes to pay for themselves.
+  monument: { price: 2000, growth: 1.4, chapter: 5 },
+  // (Home 19) The works, brought by no chapter (0): home/offer.ts says when each is on the bar. (Home 33) Their prices are
+  // not these: one law prices every Block a minute she adds (home/works.ts `makingPrice`; ctx.specialPrice). These are the first's.
+  brickworks: { price: 100, growth: 1, chapter: 0 },
+  factory: { price: 2240, growth: 1, chapter: 0 },
   sawpit: { price: 100, growth: 1, chapter: 0 },
-  quarry: { price: 120, growth: 1, chapter: 0 },
+  quarry: { price: 100, growth: 1, chapter: 0 },
   // (Home 30) Her harbour's, one price paid once: the post was 150 and 4 Blocks, the three on the water four stages each
   // (5,200, 3,600 and 7,200 in all, and Blocks). A second does as much again (home/realm.ts), so it is dearer.
   // (The post 100, not 200: played from a new game it was two minutes of waiting, and it adds no income of its own.)
-  marketpost: { price: 100, growth: 1.5, chapter: 0 },
-  greatmarket: { price: 4500, growth: 1.5, chapter: 0 },
-  drydock: { price: 3200, growth: 1.5, chapter: 0 },
-  seafort: { price: 6000, growth: 1.5, chapter: 0 },
-  // (Sea 43) The Boatyard: offered once her first boat is mended (sea/rules.ts `boatyardOffered`), beside the shipyard and not after it.
+  marketpost: { price: 100, growth: 2, chapter: 0 },
+  greatmarket: { price: 2500, growth: 1.5, chapter: 0 },
+  drydock: { price: 6000, growth: 1.5, chapter: 0 },
+  seafort: { price: 12000, growth: 1.5, chapter: 0 },
+  // (Sea 43) An older town's boathouse. (Home 37) No longer sold: the price is what one taken up was worth.
   boatyard: { price: 250, growth: 1.5, chapter: 0 },
 };
 
@@ -75,7 +73,7 @@ export const MEND_NEAR = 6;
 /** Chapter 5's goal (design 4): 80 people, a shipyard, a ship launched. */
 export const CH5 = { people: 80 } as const;
 
-/** Away (design 7.2): earnings go on for 2 hours, a town hall adds 2 and each warehouse 1, to 8 at most. */
+/** Away (design 7.2): the hours counted, a town hall 2 more and each warehouse 1, to 8 at most. (Home 33: what is earned in them is IDLE's.) */
 export const AWAY_BASE_HOURS = 2;
 
 export const AWAY_PER_TOWN_HALL = 2;
@@ -83,6 +81,13 @@ export const AWAY_PER_TOWN_HALL = 2;
 export const AWAY_PER_WAREHOUSE = 1;
 
 export const AWAY_MAX_HOURS = 8;
+
+/**
+ * (Home 33, Derek 2026-12-24) The town rests while nobody plays: no input for `after` seconds of play and it makes this
+ * `share` of its gold and its Blocks, whole again at the first touch; away it makes that share too, of `most` seconds at the
+ * most (away.ts). No attack begins while it rests.
+ */
+export const IDLE = { after: 180, share: 0.25, most: 1200 } as const;
 
 /** Less than this many seconds away is a pause, not time away (no shower of coins for a blink). */
 export const AWAY_MIN = 60;

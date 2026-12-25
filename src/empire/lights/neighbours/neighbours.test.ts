@@ -12,6 +12,7 @@ import { orchardTown, play, town, TOWNS } from '../testing';
 import { JOIN, STANDING, TOWN_DAY } from '../tuning';
 import { NEIGHBOURS_BAG } from './bag';
 import { neighboursOf } from './rules';
+import { voiceKey, type Moment } from './voices';
 
 const CONTENT = [harbour, blocks, aLoad, redSails];
 
@@ -47,27 +48,19 @@ describe('the hail', () => {
     expect(standing('hale')).toBe(STANDING.start + STANDING.hailed);
   });
 
-  test('what she says: greeting by stance, her make; her terms when not wary (Neighbours 09); red sails when placed and not met (friendly or neutral towns)', () => {
-    const { e, n } = start();
-    const keys = () => n.hailWords('hale').map((w) => w.key);
-    expect(keys()).toEqual(['harbour.greetNeutral', 'harbour.makes', 'harbour.terms']);
-    expect(n.hailWords('hale')[1]).toMatchObject({ town: 'Hale', good: 'wool' });
-
-    const snap = e.snapshot() as { towns: Record<string, { standing: number }> };
-    snap.towns.hale!.standing = STANDING.friendly;
-    const f = start(snap);
-    expect(f.n.hailWords('hale').map((w) => w.key)).toEqual(['harbour.greetFriendly', 'harbour.makes', 'harbour.terms']);
-    expect(f.n.hailWords('hale')[2]!.gold).toBe(JOIN.prices[0]);
-
-    // (Neighbours 06) The Red Sails placed, her entry installed: a neutral town warns of her; a wary one does not.
-    snap.towns.hale!.standing = STANDING.start;
-    const nu = start(snap);
-    nu.e.setNations([{ id: 'red-sails', x: 200, z: 60 }]);
-    expect(nu.n.hailWords('hale').map((x) => x.key)).toEqual(['harbour.greetNeutral', 'harbour.makes', 'harbour.terms', 'harbour.redSails']);
-    snap.towns.hale!.standing = 10;
-    const w = start(snap);
-    w.e.setNations([{ id: 'red-sails', x: 200, z: 60 }]);
-    expect(w.n.hailWords('hale').map((x) => x.key)).toEqual(['harbour.greetWary', 'harbour.makes']);
+  test('what it says: a greeting by stance, what its trader pays for, its terms when not wary; red sails when placed and not met', () => {
+    const said = (standing: number, sails = false) => {
+      const snap = start().e.snapshot() as { towns: Record<string, { standing: number }> };
+      snap.towns.hale!.standing = standing;
+      const { e, n } = start(snap);
+      if (sails) e.setNations([{ id: 'red-sails', x: 200, z: 60 }]);
+      return n.hailWords('hale');
+    };
+    const of = (...m: Moment[]) => m.map((k) => voiceKey('Hale', k));
+    expect(said(STANDING.start).map((w) => w.key)).toEqual(of('neutral', 'wants', 'terms'));
+    expect(said(STANDING.friendly)[2]!.gold).toBe(JOIN.prices[0]);
+    expect(said(STANDING.start, true).map((w) => w.key)).toEqual(of('neutral', 'wants', 'terms', 'redSails'));
+    expect(said(10, true).map((w) => w.key)).toEqual(of('wary', 'wants'));
   });
 
   test('with no kind installed she says nothing (an empire made without its content)', () => {
@@ -79,14 +72,6 @@ describe('the hail', () => {
 });
 
 describe('standing', () => {
-  test('a gun fired within reach of her: -10; out of reach, nothing', () => {
-    const { n, standing } = start();
-    const hale = TOWNS[0]!;
-    expect(n.gunFired(hale.x + 30, hale.z)).toEqual([]);
-    expect(n.gunFired(hale.x + 5, hale.z)).toEqual(['hale']);
-    expect(standing('hale')).toBe(STANDING.start + STANDING.gun);
-  });
-
   test('her trader leaving with nothing: -3; a deal: +4', () => {
     const { e, at, n, standing } = start({ gold: 5000 });
     n.hail('hale');
@@ -107,7 +92,6 @@ describe('standing', () => {
 
   test('a town day with none of these drifts her 1 toward 25; not before met, nor once joined', () => {
     const { e, at, n, standing } = start({ chapter: 3 }); // no trader calling
-    expect(n.gunFired(TOWNS[1]!.x, TOWNS[1]!.z)).toEqual(['far']); // not met: no drift back either
     const farLow = standing('far');
     n.hail('hale'); // 35
     let t = play(e, TOWN_DAY - 5, at);
@@ -158,13 +142,13 @@ describe('joining for a price', () => {
     return start({ ...snap, gold });
   }
 
-  test('800 for the first town asked, 1,200 for the next; refused wary or short of gold', () => {
+  test('one price for the first town asked, a dearer for the next; refused wary or short of gold', () => {
     const { e, n } = friendly(JOIN.prices[0]! + JOIN.prices[1]!);
-    expect(n.joinPrice('hale')).toBe(800);
+    expect(n.joinPrice('hale')).toBe(JOIN.prices[0]);
     expect(e.askToJoin('hale')).toBe(true);
     expect(e.gold).toBe(JOIN.prices[1]);
     expect(n.joinWhy('hale')).toBe('joined');
-    expect(n.joinPrice('far')).toBe(1200);
+    expect(n.joinPrice('far')).toBe(JOIN.prices[1]);
     expect(e.askToJoin('far')).toBe(true);
     expect(e.gold).toBe(0);
     expect(e.towns().every((t) => t.joined)).toBe(true);
@@ -188,12 +172,12 @@ describe('joining for a price', () => {
     expect(cool.e.askToJoin('hale')).toBe(true);
   });
 
-  test('the count of towns asked is saved: the next price stays 1,200', () => {
-    const { e } = friendly(800);
+  test('the count of towns asked is saved: the next price stays the dearer', () => {
+    const { e } = friendly(JOIN.prices[0]!);
     e.askToJoin('hale');
     const back = createEmpire(1, e.snapshot(), 0, CONTENT);
     back.setTowns(TOWNS);
-    expect(neighboursOf(back).joinPrice('far')).toBe(1200);
+    expect(neighboursOf(back).joinPrice('far')).toBe(JOIN.prices[1]);
     expect(neighboursOf(back).joinPrice('hale')).toBeNull();
   });
 });
@@ -216,7 +200,7 @@ describe('a save from before this order', () => {
     const n = neighboursOf(old);
     expect(n.hailed('hale')).toBe(true);
     expect(n.hail('hale')).toBe(false);
-    expect(n.joinPrice('hale')).toBe(800);
+    expect(n.joinPrice('hale')).toBe(JOIN.prices[0]);
 
     // (Slice 03) A bag from before take-on and give were cut: its hold, wants met and loads are read and dropped.
     snap.content[NEIGHBOURS_BAG] = { towns: { hale: { hailed: true, met: ['apples'], loads: 1, quiet: 3 } }, hold: 'apples', joins: 1 };

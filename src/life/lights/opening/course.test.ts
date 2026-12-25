@@ -3,7 +3,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { columnIndex, inColumnBounds, setMapSize } from '@/core/grid';
 import { generateLanding } from '@/world/big/empire-world';
 import { layBeach } from '../beach';
-import { ASHORE, boltLight, DAWN_AT, DOWN, FLASH_AMOUNT, FLASHES, FLASH_SECONDS, MAST_SECONDS, OPENING, stormAt, THINGS, THUNDER, WRECKED } from './beats';
+import { ASHORE, DAWN_AT, DOWN, MAST_SECONDS, OPENING, stormAt, THINGS, WRECKED } from './beats';
 import { COURSE_LENGTH, stormCourse } from './course';
 import { AT_REST, WASH } from './voyage';
 
@@ -55,42 +55,6 @@ describe('the storm by the clock (Home 04b, 13, 14)', () => {
   const every = (from: number, to: number, fn: (t: number) => void): void => {
     for (let t = from; t <= to + 1e-9; t += 0.01) fn(Math.round(t * 100) / 100);
   };
-  test('three bolts, each a few frames (a stroke, a flicker, the return stroke), all before the wave breaks; the cloud flickers again after each, softer', () => {
-    expect(FLASHES.length).toBe(3);
-    expect(FLASH_SECONDS).toBeLessThan(0.3);
-    FLASHES.forEach((f, k) => {
-      expect(f + Math.max(FLASH_SECONDS, THUNDER.after + THUNDER.long)).toBeLessThanOrEqual(OPENING.strike);
-      expect(stormAt(f + 0.01).bolt).toEqual({ k, on: expect.any(Number) });
-      expect(stormAt(f + 0.01).flash).toBeGreaterThan(0.3);
-      // The flicker: dimmer between the stroke and the return stroke.
-      expect(boltLight(0.07)).toBeLessThan(boltLight(0.02) * 0.5);
-      expect(boltLight(0.12)).toBeGreaterThan(0.8);
-      expect(stormAt(f + FLASH_SECONDS + 0.01).bolt).toBeNull();
-      expect(stormAt(f - 0.01).flash).toBeLessThan(1e-9);
-      // The thunder's delay: a softer flicker, no bolt.
-      const th = stormAt(f + THUNDER.after + THUNDER.long / 2);
-      expect(th.bolt).toBeNull();
-      expect(th.flash).toBeGreaterThan(0.05);
-      expect(th.flash).toBeLessThan(FLASH_AMOUNT * 0.5);
-    });
-    // Never the whole picture flat white: the game's own light is told less than full.
-    every(0, OPENING.length, (t) => expect(stormAt(t).flash).toBeLessThanOrEqual(FLASH_AMOUNT));
-    expect(FLASH_AMOUNT).toBeLessThan(0.5);
-  });
-  test('the rain is heavier until the wave breaks and nothing soon after; the swell and her clearing are gone when the storm is', () => {
-    let last = 0;
-    every(0, OPENING.strike, (t) => {
-      const r = stormAt(t).rain;
-      expect(r).toBeGreaterThanOrEqual(last);
-      last = r;
-    });
-    expect(last).toBeGreaterThan(0.95);
-    every(OPENING.clear, OPENING.length, (t) => {
-      expect(stormAt(t).rain).toBe(0);
-      expect(stormAt(t).heavy).toBe(0);
-      expect(stormAt(t).lamp).toBe(0);
-    });
-  });
   test('dark until the wave breaks, then the dawn rising to the hand-over (never the night\'s own part: the first night is the rules\'); her lantern is out before the storm is gone', () => {
     every(0, OPENING.length, (t) => expect(stormAt(t).sky).toBeGreaterThanOrEqual(0));
     every(0, OPENING.strike - 0.01, (t) => {

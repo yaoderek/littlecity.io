@@ -632,8 +632,10 @@ function syncJobs(): void {
         say: (line, x, y) => toast.refuse(line, x, y),
         short: () => lightsUi.count.bump(false),
         track,
+        // (Home 37) A kind of ship unlocked: its sound.
+        unlocked: () => L!.momentOf(view.stage, 'unlocked'),
         fleet: () => dockUi?.openFleet(),
-        // (Sea 28) The ladder's "Show me": the guide's note and hand on the yard's next part, the view brought to it.
+        // (Sea 28) A slip's "Show me": the guide's note and hand on its missing Dock, the view brought to it.
         showMe: () => lightsUi.showYard?.() ?? false,
         // (Sea 34) The slip's launched ship: her card; the foot's "Shop": her card's Shop on the newest ship.
         shipCard: (id) => void dockUi?.openShip(id),
@@ -662,6 +664,7 @@ function syncJobs(): void {
   if (dockUi) ui.el.append(dockUi.el);
   if (lightsUi) lightsUi.shipMenu = shipMenu;
   if (lightsUi) lightsUi.openTrade = (ship) => dockUi?.openTrade(ship) ?? false;
+  if (lightsUi) lightsUi.openYard = (key) => shipyardUi?.openYard(key) ?? false;
   // (Interface: at the helm the first Escape closes an open card, the next leaves the helm.)
   jobs.frame.escapeFirst = closeCards;
   const opening = (then: () => void): void => {
@@ -757,6 +760,8 @@ let mischiefCost = 0;
 let ahead: { key: number; world: World; steps: Generator<void, unknown> } | null = null;
 let aheadSince = -Infinity, aheadMs = 0;
 const AHEAD_MOST = 80;
+/** (Fighting 36) The missile's great wave, a few buildings at a time under its white flash: these may take longer, never a long frame. */
+const AHEAD_GREAT = 400;
 /** The town as those edits leave it, and what flies off it. */
 function* townAhead(edits: readonly Edit[]): Generator<void, void> {
   const shape = yield* game.aheadSteps!(edits);
@@ -775,7 +780,7 @@ function workedAhead(edits: readonly Edit[]): boolean {
   if (from - aheadSince > 10 * AHEAD_MOST) aheadSince = from;
   if (ahead?.key !== key || ahead.world !== game.world) ahead = { key, world: game.world, steps: townAhead(edits) };
   const until = from + slice(DRESS_SLICE_MS);
-  let done = from - aheadSince > AHEAD_MOST;
+  let done = from - aheadSince > (mischief.unhurried ? AHEAD_GREAT : AHEAD_MOST);
   while (!done && performance.now() < until) done = ahead.steps.next().done === true;
   aheadMs += performance.now() - from;
   if (done) {
@@ -1744,7 +1749,7 @@ function frame(now: number): void {
   const findMarks = ui?.lights?.finds?.marks() ?? null;
   // (Interface, Stage 3, marked: the survivor towns and a raid's longship on the map, handed when they change.)
   const mapTowns = lightsRun ? (ui?.lights?.mapTowns() ?? null) : null;
-  const townsKeyNow = mapTowns ? `${mapTowns.towns.map((x) => `${x.id}${x.met ? '+' : '-'}`).join(',')}|${mapTowns.raid ? `${mapTowns.raid.x},${mapTowns.raid.z}` : ''}` : '';
+  const townsKeyNow = mapTowns ? `${mapTowns.towns.map((x) => `${x.name}${x.met ? '+' : '-'}`).join(',')}|${mapTowns.raid ? `${mapTowns.raid.x},${mapTowns.raid.z}` : ''}` : '';
   if (lightsRun && !survey && (lightsRun.field.version !== mistVersion || (findMarks && findMarks.key !== marksKey) || (towns && towns.smokeKey !== smokeKey) || townsKeyNow !== mapTownsKey || (nations && nations.marksKey !== nationsKey))) {
     mistVersion = lightsRun.field.version;
     nationsKey = nations?.marksKey ?? '';

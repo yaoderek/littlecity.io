@@ -85,7 +85,7 @@ describe('proposal 10: swelling bubbles', () => {
     void t;
   });
 
-  test('it swells through time away too, up to the away limit', () => {
+  test('(Home 33) it swells through time away too, a quarter of twenty minutes at most', () => {
     const e = createEmpire(1, null, 0);
     const { t: town_ } = played(orchard, e);
     const t = play(e, RIPEN + 20);
@@ -93,7 +93,7 @@ describe('proposal 10: swelling bubbles', () => {
     back.see(town_.world, town_.shape, town_.dressing, null);
     back.tick(t.now + 3600_000, 0);
     back.tick(t.now + 3600_000 + 16, 0.016);
-    expect(back.ripe()[0]!.size).toBe(3);
+    expect(back.ripe()[0]!.size).toBe(2);
   });
 });
 

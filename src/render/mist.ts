@@ -19,6 +19,7 @@
 // as it spreads (revealOf, below; the view blends the field before and after it on the card).
 
 import { SLOTS, slotBox } from '@/world/big/chart';
+import { isFilming } from './sea-storm';
 import { bakedNoise, MIST_CELLS } from './shaders/baked-noise';
 
 /** Columns over which the explored ground's edge softens (the light's own edge is EDGE_IN to EDGE_OUT). */
@@ -549,6 +550,8 @@ export function setTowerBoxes(boxes: readonly (readonly [number, number, number,
  * `out` from its first; how many. (The shader looked every pixel up in all of them, near or far.)
  */
 export function wondersNear(x: number, z: number, out: readonly { set(x: number, y: number, z: number, w: number): unknown }[]): number {
+  // (Slice 07) Not over the opening film's morning: one dark lighthouse stands in that sky, which the film paints itself, on every map.
+  if (isFilming()) return 0;
   let n = 0;
   for (const boxes of [WONDER_BOXES, TOWER_BOXES])
     for (const [x0, z0, x1, z1] of boxes)

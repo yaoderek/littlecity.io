@@ -11,12 +11,12 @@
 
 import type { CellKey } from '@/core/grid';
 import { hash } from '@/core/rand';
-import type { Boatyard, Empire, Ship, ShipKind, Yard } from '@/empire/lights-api';
+import type { Empire, Ship, ShipKind, Yard } from '@/empire/lights-api';
 import { drawingOf, SKIFF_SCALE } from '@/empire/voyage/sailing';
 import type { Afloat, YardHooks, YardOrder } from './hooks';
 
 /** The part of the rules the ships read. */
-export type ShipsEmpire = Pick<Empire, 'ships' | 'yards' | 'on'> & Partial<Pick<Empire, 'boatyards'>>;
+export type ShipsEmpire = Pick<Empire, 'ships' | 'yards' | 'on'>;
 
 /** A ship's drawing and its scale live in the rules (src/empire/voyage/sailing.ts, beside `HULL`), given on from here. */
 export { drawingOf, SKIFF_SCALE };
@@ -29,8 +29,8 @@ export function lookOf(ship: number): number {
 export class Director {
   /** Read once a frame (`refresh`): the rules' ships and yards. */
   ships: readonly Ship[] = [];
-  /** Her shipyards, and (Sea 43) her Boatyards after them: both have a slip, a hull on it and a launch. */
-  yards: readonly (Yard | Boatyard)[] = [];
+  /** Her shipyards, (Sea 43) an older town's boathouses after them: each has a slip, a hull on it and a launch. */
+  yards: readonly Yard[] = [];
   /** Launched by the rules and not yet down the ways, by yard key. */
   readonly pending = new Map<string, { ship: number; kind: ShipKind }>();
   /** Down the ways and not yet at rest (the yard draws them). */
@@ -67,7 +67,7 @@ export class Director {
   /** Once a frame. A launch whose yard has gone is dropped (she lies at the quay). */
   refresh(): void {
     this.ships = this.empire.ships();
-    this.yards = [...this.empire.yards(), ...(this.empire.boatyards?.() ?? [])];
+    this.yards = this.empire.yards();
     for (const k of [...this.pending.keys()]) if (!this.yards.some((y) => y.key === k)) this.pending.delete(k);
   }
 

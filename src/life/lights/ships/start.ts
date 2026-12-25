@@ -20,8 +20,7 @@
 import { canvasBox, under } from '@/life/lights/boxes';
 import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
-import type { Empire } from '@/empire/lights-api';
-import { isBoatyardKey } from '@/empire/lights/sea/boatyard';
+import { isBoathouse, type Empire } from '@/empire/lights-api';
 import { t } from '@/i18n';
 import type { EmpireJobs } from '@/empire/jobs';
 import { askHelm } from '@/empire/jobs/helm';
@@ -44,8 +43,10 @@ import { fleetOf } from './fleet.system';
 import { dockShips, dockSquares, type DockShip } from './dock';
 import { contentOf } from '@/empire/lights/shared/content';
 import fleetRules from '../fighting/fleet/fleet.rules';
+import attackRules from '../fighting/town-attack/town-attack.rules';
 import { seaOf } from '../sea/show';
 import { hoveredShip, setShipTap } from '../fighting/fleet/pier-helm';
+import { attackLamps } from '../fighting/town-attack/acting';
 import { startLaunches } from './launch-plate';
 import { setYardHooks } from './hooks';
 import { pieceYardsOf } from './piece-geo';
@@ -99,6 +100,8 @@ export interface ShipsHost {
 export const SHIP_SIGHT = 8;
 /** At most this many ships besides the boat have a live clearing (the view's own limit). */
 export const LAMPS = 3;
+/** (Fighting 34) Columns the ship running off with her gold parts the cloud: wide, so she sees which way it goes. */
+const THIEF_SIGHT = 15;
 
 /** The ships to give a live clearing: under way, the nearest the view's middle first, at most LAMPS. */
 export function nearestLamps<T extends { x: number; z: number }>(ships: readonly T[], cx: number, cz: number, n = LAMPS): T[] {
@@ -243,7 +246,14 @@ export function startShips(host: ShipsHost): Ships {
       host.keep();
     }
     const [cx, , cz] = view.getCamera().target;
-    const near = nearestLamps([...movers, ...theirs].filter((m) => Math.hypot(m.x - cx, m.z - cz) < 140), cx, cz).map((m) => ({ x: m.x, z: m.z, ...(m.heading !== undefined ? { heading: m.heading } : {}), reach: SHIP_SIGHT }));
+      // (Slice 08: those of an attack on her town before any other.)
+    const near: { x: number; z: number; reach: number; heading?: number }[] = [...attackLamps(view.stage), ...nearestLamps([...movers, ...theirs].filter((m) => Math.hypot(m.x - cx, m.z - cz) < 140), cx, cz).map((m) => ({ x: m.x, z: m.z, ...(m.heading !== undefined ? { heading: m.heading } : {}), reach: SHIP_SIGHT }))].slice(0, LAMPS);
+    // The ship that has her gold comes first, wherever the view is: never lost in the cloud while it runs, nor as it sinks.
+    const loot = empire ? contentOf(empire, attackRules)?.now?.loot : null;
+    if (loot?.ship && loot.end !== 'lost') {
+      near.unshift({ x: loot.x, z: loot.z, heading: loot.heading, reach: THIEF_SIGHT });
+      near.length = Math.min(LAMPS, near.length);
+    }
     const key = near.map((m) => `${m.x.toFixed(2)},${m.z.toFixed(2)}`).join('|');
     if (key !== lampsKey) {
       lampsKey = key;
@@ -285,7 +295,7 @@ export function startShips(host: ShipsHost): Ships {
     if (!g) {
       // (Sea 43) A Boatyard whose slip is missing a Dock: over its house.
       const y = director.yards.find((x) => x.key === key);
-      return y && 'house' in y ? { x: keyX(y.house) + 0.5, y: 2.2, z: keyZ(y.house) + 0.5 } : null;
+      return y && isBoathouse(y) ? { x: keyX(y.house) + 0.5, y: 2.2, z: keyZ(y.house) + 0.5 } : null;
     }
     const p = onSlip(g, 0, g.n * 0.5);
     return { x: p.x, y: 2.2, z: p.z };
@@ -341,7 +351,7 @@ export function startShips(host: ShipsHost): Ships {
         shape = y ? yardOnScreen(y, (p) => view.worldToScreen(p)) : null;
       }
     }
-    yardHover.paint(key, shape, key && isBoatyardKey(key) ? t('Boatyard') : t('Shipyard'));
+    yardHover.paint(key, shape, t('Shipyard'));
   };
   // (Sea 29) The dock no longer opens a card: a ship's card is her own, a right click on her (../../../ui/lights/dock.ts).
 

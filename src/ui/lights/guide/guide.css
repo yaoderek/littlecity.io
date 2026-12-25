@@ -58,26 +58,12 @@
 .lc-tutor-next:hover { color: var(--lc-ink); }
 .lc-tutor-next:focus-visible { outline: 2px dashed var(--lc-ink); outline-offset: 3px; border-radius: 4px; }
 
-/* The arrow over a thing in the town: small, in ink with paper behind it (it reads at night), bobbing gently. */
-.lc-tutor-point {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 20px;
-  height: 25px;
-  margin: -27px 0 0 -10px;
-}
-.lc-tutor-point[hidden], .lc-tutor-ring[hidden], .lc-guide-hand[hidden] { display: none; }
+.lc-tutor-ring[hidden], .lc-tutor-say[hidden], .lc-guide-hand[hidden] { display: none; }
 /* (Free build's tutorial hand, ui.css .lc-tutor-hand, at a thing of the interface; upside down from below.) */
 .lc-guide-hand { z-index: 2; }
 .lc-guide-hand.lc-guide-hand-up .lc-icon { scale: 1 -1; animation-name: lc-tutor-bounce-up; }
-.lc-tutor-point svg { display: block; width: 100%; height: 100%; overflow: visible; animation: lc-tutor-bob 1.9s ease-in-out infinite; }
-.lc-tutor-arrow-paper { stroke: var(--lc-card); stroke-width: 6.5; }
-.lc-tutor-arrow-ink { stroke: var(--lc-ink); stroke-width: 2.4; }
-@keyframes lc-tutor-bob {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -4px; }
-}
+/* (Sea 46) The words stand over the hand itself: no note to read as well. */
+.lc-tutor-note.lc-tutor-by-hand { visibility: hidden; }
 /* The soft ring on a thing of the interface. */
 .lc-tutor-ring {
   position: absolute;
@@ -118,7 +104,7 @@
   50% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lc-tutor-point svg, .lc-tutor-ring, .lc-tutor-ghost polygon { animation: none; }
+  .lc-tutor-ring, .lc-tutor-ghost polygon { animation: none; }
   .lc-tutor-note.lc-card { transition: none; }
 }
 @media (pointer: coarse), (max-width: 640px) {

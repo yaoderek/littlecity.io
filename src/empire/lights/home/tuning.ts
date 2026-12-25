@@ -21,29 +21,34 @@ export const PRIZE_GOLD_PER_BLOCK = 4;
  * usual happiness (62 to 74 on seed 7, ×1.12 to ×1.24) with what it was usually carried folded in, so the start keeps
  * its pace (on seed 7 the mend's 150 gold at 517 s of play with the orchard alone, as before; 360 s with bread, was
  * 355; ./pace.test.ts).
+ *
+ * (Home 33, Derek 2026-12-24: "it should soon be outpaced by the bounty from exploration") The first stall, its bread and
+ * its orchard as they were; everything after them far less, and a further one of a kind under a third (FURTHER): about 0.7 a
+ * second as she first sails, 1 with a cog, 1.5 with the frigate, 2.2 with the galleon, 3 with every kind built and her
+ * routes out (./economy.test.ts).
  */
 export const RATE: Record<ProducerKind, number> = {
   stall: 0.24, // once the town makes something to sell, anywhere (STALL_SELLS); nothing to sell: 0. Its apples, honey and part of the taught rock fisher's catch folded in
-  shop: 0.38, // was 0.126 ×1.5 on a plaza with a stall, with goods carried in, ×1.24 happy: 0.42 in the chapter 2 town
-  inn: 0.5,
+  shop: 0.2,
+  inn: 0.2,
   bakery: 0.21,
-  pier: 0.075,
+  pier: 0.06,
   windmill: 0.11, // its grain folded in
   'wheat-field': 0.04,
   orchard: 0.06,
-  paddock: 0.06,
-  'herb-garden': 0.05,
-  hives: 0.05,
-  // (Home 18) The big buildings pay for their size now: they were 0.025 to 0.3, and a second Shop beat them all.
-  barn: 0.12,
-  smithy: 0.12,
-  watermill: 0.2,
-  greenhouse: 0.08,
-  bandstand: 0.2,
-  theatre: 0.4,
-  quay: 0.15,
-  port: 0.4,
-  route: 0.21, // a friendly town's trade route, paid while her trader sails (set in towns)
+  paddock: 0.05,
+  'herb-garden': 0.04,
+  hives: 0.04,
+  // (Home 33) The big ones a little more than a shop, no more: what the sea brings outpaces the town from the frigate on.
+  barn: 0.08,
+  smithy: 0.08,
+  watermill: 0.12,
+  greenhouse: 0.06,
+  bandstand: 0.1,
+  theatre: 0.22,
+  quay: 0.08,
+  port: 0.22,
+  route: 0.08, // a friendly town's trade route, paid while her trader sails (set in towns)
   sawpit: 0, // blocks, not gold (BLOCK_WORKS)
   quarry: 0, // blocks, not gold (BLOCK_WORKS)
   brickworks: 0, // blocks, not gold (Home 18)
@@ -142,40 +147,36 @@ export const PENCIL = { within: 300, reach: 3, bonus: 1.5 } as const;
 export const BLOCK_WORKS = { every: 60 } as const;
 
 /**
- * (Home 18) The block works, chosen with the middle game's model (./middle.test.ts). `level`: Blocks a minute at levels 1
- * to 3; `size`: a brickworks is half as big again, in what it makes and what its levels cost; `ground`: more a minute on
- * the best ground; `up`: what levels 2 and 3 cost; `fall`: each further yard of a kind in a town makes this share of the
- * one before (the woods and the rock are shared), so a level is worth more than a third yard.
+ * (Home 18) The block works. `level`: Blocks a minute at levels 1 to 3; `size`: a brickworks is half as big again; `ground`:
+ * more a minute on the best ground.
+ *
+ * (Home 33) What they cost is one law, in gold alone (./works.ts `makingPrice`): each further Block a minute is dearer
+ * than the one before, `first` gold for the third she makes (her first works bring the first two, for the same), `growth`
+ * times it for each after. A yard more, a level more, a factory: whichever way she takes it. So each makes in full,
+ * however many she has.
  */
 export const WORKS = {
   level: [1, 2, 4],
   size: { sawpit: 1, quarry: 1, brickworks: 1.5, factory: 1 },
   ground: 1,
-  up: [
-    { gold: 120, blocks: 4 },
-    { gold: 500, blocks: 16 },
-  ],
-  fall: 0.5,
+  price: { first: 100, growth: 1.17, free: 2 },
 } as const;
 
-/**
- * (Home 19) The Factory: Blocks a minute at its two levels (a brickworks at its third makes 6), whatever ground it stands
- * on, and what the second costs. The first two in a town make this in full, each further one less (FURTHER).
- */
-export const FACTORY = { level: [12, 20], up: [{ gold: 1500, blocks: 40 }] } as const;
+/** (Home 19) The Factory: Blocks a minute at its two levels (a brickworks at its third makes 6), whatever ground it stands on. */
+export const FACTORY = { level: [12, 20] } as const;
 
 /**
- * (Home 30) The more is built onto one, the more it is. `works`: how many of a kind set side by side are each level (five
- * sawpits, 500 gold, are a third level's 720 and its Blocks: ground for gold); `factory`: the same for its two. `pier`: how
+ * (Home 30) The more is built onto one, the more it is. `works`: how many of a kind set side by side are each level (never
+ * less than they make each by itself); `factory`: the same for its two. `pier`: how
  * many Docks joined make each level of a dock, which pays its rate once, twice, three times.
  */
 export const GROWS = { works: [1, 2, 5], factory: [1, 2], pier: [1, 8, 16] } as const;
 
 /**
- * (Home 18) Of each kind of building the first `full` in a town pay in full; each one after pays `fall` of the one
- * before, never under `least`. Without it a Stall for one Block paid more than a Theatre for thirty, for ever.
+ * (Home 33) Of each kind of building her first `full`, in whichever of her towns, pays in full; each one after pays `fall` of
+ * the one before, never under `least`. Without it a Stall for one Block paid more than a Theatre for thirty, for ever.
  */
-export const FURTHER = { full: 2, fall: 0.65, least: 0.05 } as const;
+export const FURTHER = { full: 1, fall: 0.3, least: 0.02 } as const;
 
 /**
  * (Home 18) The market post: a Block's home price and what each one bought adds to it (gentler than BLOCK_PRICE, never
@@ -230,13 +231,13 @@ export const ISLAND_MOST = 9000;
  * this many times the gold; `harbour`: ships from a yard there cost this share and take this share of the time, and a
  * route with an end there pays `route` times. The first is free; `change`: gold to take another.
  */
-export const CHARTER = { timber: 1.5, trade: 1.25, harbour: { price: 0.75, minutes: 0.5, route: 1.25 }, change: 400 } as const;
+export const CHARTER = { timber: 1.5, trade: 1.25, harbour: { price: 0.75, minutes: 0.5, route: 1.25 }, change: 1000 } as const;
 
 /**
- * A trade route: gold a second by the columns between its two harbours, `base + columns × per`, `least` (what every route
- * paid before) to `most`. `slots`: routes a harbour takes; the great market makes it one more.
+ * A trade route: gold a second by the columns between its two harbours, `base + columns × per`, `least` to `most` (Home 33:
+ * a fifth of what they were; the sea pays her who sails it). `slots`: routes a harbour takes; the great market makes it one more.
  */
-export const ROUTE = { base: 0.3, per: 1 / 320, least: 0.5, most: 1.8, slots: 2 } as const;
+export const ROUTE = { base: 0.05, per: 1 / 2500, least: 0.08, most: 0.25, slots: 2 } as const;
 
 /** Raiders on a route: robbed, she earns nothing for `robbed` seconds of play (she limps home and mends). */
 export const ROUTE_RAID = {
@@ -251,18 +252,17 @@ export const ROUTE_RAID = {
   alongside: 8,
   /** An escort fires on it within `reach` columns, a ball each `each` seconds, and `off` hits drive it away. */
   guard: { reach: 11, each: 2.4, off: 3 },
-  /** Sunk by her own guns: what floats up. */
-  prize: { gold: 80, blocks: 4 },
+  /** Sunk by her own guns, its wreckage pays ../sea/pay.ts PAY.routeRaider. */
 } as const;
 
 /**
  * What stands on her harbour's water (Home 18; Home 30: pieces on the build bar, their price in ../shared/tuning.ts SPECIAL).
- * Each comes to the bar once there is a use for it: the dry dock by a yard of tier `yard`, the sea fort to a fleet of `ships`,
+ * Each comes to the bar once there is a use for it: the dry dock by a shipyard and the sea fort, each to a fleet of `ships`,
  * the great market once a market post stands. `slots`: routes more at every harbour, for each. A yard builds one time
  * faster for each dry dock. No raider touches a trader within `guards` columns of a fort.
  */
 export const GREAT = {
-  drydock: { yard: 3 },
+  drydock: { ships: 2 },
   greatmarket: { slots: 1 },
   seafort: { guards: 90, ships: 3 },
 } as const;

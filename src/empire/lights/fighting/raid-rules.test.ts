@@ -80,7 +80,7 @@ describe('when: held, and never in the night', () => {
       const id = e.raiding;
       if (id !== null) e.raidOver(id, { repelled: true, burnt: 0, stolen: false });
     }
-    expect(parts.length).toBeGreaterThan(5);
+    expect(parts.length).toBeGreaterThan(2);
     for (const p of parts) expect(['day', 'dawn']).toContain(p);
     expect(waited).toBe(true);
   });

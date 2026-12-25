@@ -1,31 +1,33 @@
 // Stage 4, chapter 5 "The town works": the shipyard and its ships, routes, sawpits and quarries, chapter 5's goal.
 // (Slice 03e: the second town a Flag founded went with the Flag in Slice 03b; its test with it.)
 
+import { ROUTE } from '@/empire/lights/home/tuning';
 import { describe, expect, test } from 'vitest';
 import { ENTRIES, guideScenario } from '@/guide/entries';
 import { resolveScenario } from '@/scenario';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { goalOf } from './shared/chapters';
 import { play, played, town, TOWNS } from './testing';
-import { BLOCK_WORKS, BOAT_EVERY, CH5, SHIP_ROUTE, SHIPS } from './tuning';
+import { BLOCK_WORKS, BOAT_EVERY, CH5, SHIPS } from './tuning';
 
 const yardTown = () => resolveScenario(guideScenario(ENTRIES.find((e) => e.id === 'shipyard')!));
 
 describe('the shipyard', () => {
   test("lists the slip's ships with prices; a cog builds on clock time, also while away, and is launched", () => {
     const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-    const e = createEmpire(1, { ...base, gold: 5000, chapter: 5, baseSeq: 1 }, 0);
+    const e = createEmpire(1, { ...base, gold: 5000, blocksIn: 500, chapter: 5, baseSeq: 1 }, 0);
     const t = yardTown();
     e.see(t.world, t.shape, t.dressing, null);
     e.tick(0, 0);
     const [yard] = e.yards();
     expect(yard).toBeDefined();
-    expect(yard!.slip).toBe(SHIPS.cog.slip); // the way itself: six (not the two side decks)
+    expect(yard!.slip).toBe(2); // the way itself (not the two side decks)
     expect(yard!.offers.find((o) => o.kind === 'galleon')!.can).toBe(false);
     expect(yard!.offers.find((o) => o.kind === 'cog')).toMatchObject({ price: SHIPS.cog.price, minutes: SHIPS.cog.minutes, can: true });
-    const gold = e.gold;
+    const gold = e.gold, blocks = e.blocks;
     expect(e.buildShip(yard!.key, 'cog')).toBe(true);
     expect(e.gold).toBe(gold - SHIPS.cog.price);
+    expect(blocks - e.blocks).toBe(SHIPS.cog.blocks);
     expect(e.buildShip(yard!.key, 'cog')).toBe(false); // the slip is taken
     e.tick(SHIPS.cog.minutes * 30_000, 1); // half her time on the slip
     expect(e.ships()[0]).toMatchObject({ kind: 'cog', state: 'building' });
@@ -53,7 +55,7 @@ describe('the shipyard', () => {
     const route = e.producers().find((p) => p.key === 'ship@1')!;
     expect(route).toMatchObject({ kind: 'route', staffed: true });
     expect(route.rate).toBe(e.realm.routes()[0]!.pays);
-    expect(route.rate).toBeGreaterThanOrEqual(SHIP_ROUTE.rate); // (Home 18) by how far she sails, never under what it was
+    expect(route.rate).toBeGreaterThanOrEqual(ROUTE.least); // (Home 18) by how far she sails, never under what it was
     expect(e.ships()[0]).toMatchObject({ state: 'route', route: 'hale' });
     expect(e.recall(1)).toBe(true);
     expect(e.producers().some((p) => p.key === 'ship@1')).toBe(false);

@@ -43,12 +43,24 @@ export function tillNight(st: Stage): void {
 }
 
 /** In the page, once her town is known to the rules: the attack, `lead` seconds from coming in. */
-export function comes(lights: Empire | null | undefined, kind: AttackKind, lead: number): void {
+export function comes(lights: Empire | null | undefined, kind: AttackKind, lead: number, o: { rob?: number; by?: string } = {}): void {
   const api = lights && contentOf(lights, rules);
   if (!api || typeof requestAnimationFrame !== 'function') return;
   const from = performance.now();
   const ask = (): void => {
-    if (api.come(kind, lead, { had: 3, near: 0.5 }) || performance.now() - from > 30_000) return;
+    if (api.come(kind, lead, { had: 3, near: 0.5, ...o }) || performance.now() - from > 30_000) return;
+    requestAnimationFrame(ask);
+  };
+  ask();
+}
+
+/** (Fighting 34) In the page, once her town is known to the rules: a brig off her harbour runs with `gold` of hers. */
+export function runs(lights: Empire | null | undefined, gold: number): void {
+  const api = lights && contentOf(lights, rules);
+  if (!api || typeof requestAnimationFrame !== 'function') return;
+  const from = performance.now();
+  const ask = (): void => {
+    if (api.flee('brig', gold) || performance.now() - from > 30_000) return;
     requestAnimationFrame(ask);
   };
   ask();

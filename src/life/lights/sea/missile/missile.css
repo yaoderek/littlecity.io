@@ -1,0 +1,9 @@
+/* (Fighting 36) While the missile flies the picture is the flight's alone: every card, line and button of the page fades
+   out, and is back as the view comes home. What it needs stays: the layer that takes the hands, its own few words. */
+.lc-flying .lc-toasts,
+.lc-flying .lc-ui > :not([data-ui="job-layer"], [data-ui="sea"], .lc-whiteout, style),
+.lc-flying [data-ui="sea"] > :not(.lc-pass) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+}

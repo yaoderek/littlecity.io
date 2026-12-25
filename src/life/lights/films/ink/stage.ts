@@ -80,6 +80,7 @@ export interface ThingOpts {
   cut?: number;
 }
 
+const NOTHING = new Float32Array(256);
 class Prog {
   private readonly at = new Map<string, { loc: WebGLUniformLocation; type: number; n: number }>();
   constructor(private readonly gl: WebGL2RenderingContext, readonly p: WebGLProgram) {
@@ -89,9 +90,24 @@ class Prog {
       this.at.set(name, { loc: gl.getUniformLocation(p, u.name)!, type: u.type, n: u.size });
     }
   }
+  /** What was told of it since it was last begun. */
+  private readonly told = new Set<string>();
+  /** Each drawing starts from nothing: what it does not say is 0, never what the drawing before it (another shot, another film) said. */
+  begin(): void {
+    const gl = this.gl;
+    for (const k of this.told) {
+      const { loc, type, n } = this.at.get(k)!;
+      if (type === gl.FLOAT) gl.uniform1fv(loc, NOTHING, 0, n);
+      else if (type === gl.FLOAT_VEC2) gl.uniform2fv(loc, NOTHING, 0, n * 2);
+      else if (type === gl.FLOAT_VEC3) gl.uniform3fv(loc, NOTHING, 0, n * 3);
+      else if (type === gl.FLOAT_VEC4) gl.uniform4fv(loc, NOTHING, 0, n * 4);
+    }
+    this.told.clear();
+  }
   set(name: string, v: Num | readonly (readonly number[])[]): void {
     const u = this.at.get(name);
     if (!u) return;
+    this.told.add(name);
     const gl = this.gl;
     const a: Float32List = typeof v === 'number' ? [v] : ((Array.isArray(v) && Array.isArray(v[0]) ? (v as number[][]).flat() : v) as number[]);
     if (u.type === gl.FLOAT) gl.uniform1fv(u.loc, a);
@@ -106,16 +122,17 @@ class Prog {
   }
 }
 
+// (In the order they are asked of the card: what a quiet shot needs first.)
 const SOURCES = {
-  thing: [THING_V, THING_F],
-  shade: [THING_V, SHADE_F],
-  puff: [PUFF_V, PUFF_F],
-  sky: [SKY_V, SKY_F],
+  page: [SKY_V, PAGE_F],
   sea: [SEA_V, SEA_F],
+  sky: [SKY_V, SKY_F],
+  thing: [THING_V, THING_F],
+  stroke: [STROKE_V, STROKE_F],
+  puff: [PUFF_V, PUFF_F],
+  shade: [THING_V, SHADE_F],
   wall: [WALL_V, WALL_F],
   many: [MANY_V, MANY_F],
-  stroke: [STROKE_V, STROKE_F],
-  page: [SKY_V, PAGE_F],
 } as const;
 export type ProgName = keyof typeof SOURCES;
 
@@ -247,18 +264,18 @@ export class InkStage {
     this.made.push(buf);
   }
 
-  /** Its programs are built (asked each frame: it never stops the page to wait for them). */
-  ready(): boolean {
+  /** Its programs are built: all of them, or those named (asked each frame: it never stops the page to wait for them). */
+  ready(names?: readonly ProgName[]): boolean {
     const gl = this.gl, ext = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
     for (const [name, { p, v, f }] of this.pending) {
-      if (ext && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) return false;
+      if (ext && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) continue;
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`ink ${name}: ${gl.getShaderInfoLog(v) ?? ''}${gl.getShaderInfoLog(f) ?? ''}${gl.getProgramInfoLog(p) ?? ''}`);
       gl.deleteShader(v);
       gl.deleteShader(f);
       this.progs.set(name, new Prog(gl, p));
       this.pending.delete(name);
     }
-    return true;
+    return names ? names.every((n) => this.progs.has(n)) : this.pending.size === 0;
   }
 
   private layout(attrs: [number, number, Float32Array][]): WebGLVertexArrayObject {
@@ -397,6 +414,7 @@ export class InkStage {
   private use(name: ProgName): Prog {
     const gl = this.gl, p = this.progs.get(name)!, L = this.look, e = this.lens;
     gl.useProgram(p.p);
+    p.begin();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_3D, this.noise);
     p.set('tNoise', 0);

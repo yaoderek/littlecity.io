@@ -53,6 +53,7 @@ import routeRaid from '@/life/lights/home/routes/route-raid.rules';
 import fleet from '../fighting/fleet/fleet.rules';
 import { CRUISE, EASE, Ply } from './ply';
 import { billowSails } from './billow';
+import { ItemChange, type Changing } from './change';
 import { Dress, levelsOn, rigHull } from './dress';
 import { canvasOn } from '@/life/lights/sea/treasure/worn';
 import { shipsOf, type ShipsShow } from './show';
@@ -108,6 +109,8 @@ interface Drawn {
   body: ShipBody;
   /** (Slice 05) Her upgrades as she shows them (./dress.ts): made the first time she is posed. */
   dress?: Dress;
+  /** (Fighting 33) The beaten giant's item she is changed by, and the change going over her. */
+  change?: ItemChange;
   /** Drawn now. */
   x: number;
   z: number;
@@ -188,6 +191,12 @@ export function drawnHull(stage: LifeStage, id: number): { m: Mat4; rig: ShipBod
   const d = states.get(stage)?.ships.get(id);
   return d && d.m[15] === 1 ? { m: d.m, rig: d.body.rig } : null;
 }
+
+/** (Fighting 33) The item a ship of hers is seen changed by (its number, 0 none), and the change going over her now, or null. */
+export const changingOf = (stage: LifeStage, id: number): { item: number; now: Changing | null } | null => {
+  const d = states.get(stage)?.ships.get(id);
+  return d && d.m[15] === 1 ? { item: d.body.item, now: d.change?.now ?? null } : null;
+};
 
 /** A ship as drawn now (taps, the map, her card): where, her masthead, what she is doing. */
 export interface FleetShip {
@@ -964,8 +973,10 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   d.dress ??= new Dress(st.stage, rigHull(d.body.rig));
   d.dress.set(up, dt);
   const kick = d.dress.kick();
+  d.change ??= new ItemChange();
+  const turned = d.change.step(st.stage, d.body, d.id, d.m, dt);
   d.body.recloth(canvasOn(st.stage, d.id)); // (Sea 42) a treasure's canvas on the ship she steers
-  fly(dx, SEA_Y + (boat?.rise ?? 0) - dive * DIVE_DEPTH + d.swell.heave * calm + seas.heave + crest.heave - sk * sk * 3.2 + kick.heave * d.scale, dz, d.yaw, d.swell.pitch * calm + seas.pitch + crest.pitch - (boat ? boat.bow : way * 0.02) - sk * 0.3 + kick.pitch, d.swell.roll * calm + seas.roll + crest.roll + heel + sk * (battle?.list ?? 1) * 0.45 + kick.roll, d.scale, d.m);
+  fly(dx, SEA_Y + (boat?.rise ?? 0) - dive * DIVE_DEPTH + d.swell.heave * calm + seas.heave + crest.heave - sk * sk * 3.2 + kick.heave * d.scale + turned.heave, dz, d.yaw, d.swell.pitch * calm + seas.pitch + crest.pitch - (boat ? boat.bow : way * 0.02) - sk * 0.3 + kick.pitch, d.swell.roll * calm + seas.roll + crest.roll + heel + sk * (battle?.list ?? 1) * 0.45 + kick.roll + turned.roll, d.scale, d.m);
   d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
   d.dress.pose(d.m);
   // (Look 01) Her canvas grown by the dress, and filling, breathing and luffing with the wind and her way (./billow.ts).

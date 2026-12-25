@@ -114,7 +114,7 @@ export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Lo
   /** The missions' lines last seen, and those since done: ticked, then gone. */
   let last: TodoRow[] = [];
   const ticked: { row: TodoRow; at: number; seen: number | null }[] = [];
-  let drawn = '';
+  let drawn = '', stood = '';
   /** (Home 36) The lines she has had before her: one that comes after them wears a small dot till she points at it. */
   let known: Set<string> | null = null;
   const looked = (row: HTMLElement, id: string): void => {
@@ -195,6 +195,16 @@ export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Lo
     drawn = key;
     // (The first lines a sitting opens with are no news.)
     known ??= new Set(rows.map((r) => r.id));
+    // (Home 33) Only words changed (what is still missing, with every coin): written in place, so a row pressed is the row let go.
+    const same = shown.map((r) => `${r.id}:${r.done}:${r.on}:${r.ready}:${JSON.stringify(r.cost)}:${JSON.stringify(r.pays)}`).join('|');
+    if (same === stood && list.childElementCount === shown.length) {
+      shown.forEach((r, i) => {
+        const b = list.children[i]!.querySelector('b');
+        if (b && b.textContent !== r.text) b.textContent = r.text;
+      });
+      return;
+    }
+    stood = same;
     let rank = 0;
     list.replaceChildren(...shown.map((r) => rowEl(r, r.done ? -1 : rank++)));
   };
@@ -206,7 +216,7 @@ export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Lo
     el: root,
     isOpen: false,
     open() {
-      drawn = '';
+      drawn = stood = '';
       draw(follow());
       root.classList.remove('lc-missions-look');
       void root.offsetWidth;

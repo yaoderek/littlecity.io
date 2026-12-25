@@ -27,6 +27,7 @@ export { createShipyardUi } from '@/ui/lights/shipyard';
 export { createDockUi } from '@/ui/lights/dock';
 export { drawnTrader, townsLife } from '@/life/lights/towns/towns.system';
 export { seenOnScreen } from '@/life/lights/sea/eye';
+export { momentOf } from '@/life/lights/sound/hooks';
 export { TOWN_COLOURS } from '@/parts/lights/towns';
 export { mineOf } from '@/world/big/relay';
 export { worldsSeq } from '@/world/big/save';

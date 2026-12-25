@@ -1,13 +1,13 @@
 // The gold thieves: drawn from her third raid on, about one raid in four; two men in a skiff that one hit sinks,
-// straight for her gold, ashore 40 s at most, a tenth of it and 50 at most; against no defence they take gold
+// straight for her gold, ashore 40 s at most, their share of it; against no defence they take gold
 // every time (300 seeds), and a troop within 10 columns of the beach takes it back every time.
 
+import { RAID } from '@/empire/lights/fighting/tuning';
 import { describe, expect, test } from 'vitest';
 import { rand } from '@/core/rand';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defend } from '@/empire/lights/fighting/defence';
 import { planRaid, type RaidBuilding, type RaidPlanInput } from '@/empire/lights/fighting/raid-plan';
-import { stolenBy } from '@/empire/lights/fighting/raids';
 import torchmen from '../torchmen/torchmen.rules';
 import { raiding, untilRaid } from '../testing';
 import lines from './gold-thieves.lines';
@@ -69,11 +69,6 @@ describe('the gold thieves', () => {
     for (const p of plan.parties) expect(p.aim && 'gold' in p.aim).toBe(true);
   });
 
-  test('a tenth of her gold, 50 at most', () => {
-    expect(stolenBy(thieves.kind, 300, false)).toBe(30);
-    expect(stolenBy(thieves.kind, 1000, false)).toBe(50);
-  });
-
   test('against no defence they take gold every time; against a troop within 10 columns of the beach, never (300 seeds)', () => {
     let took = 0, kept = 0;
     for (let seed = 1; seed <= 300; seed++) {
@@ -85,7 +80,7 @@ describe('the gold thieves', () => {
     expect(kept).toBe(300);
   });
 
-  test('through the rules: asked for, two men in one skiff; seen off with the gold, a tenth of hers, 50 at most', () => {
+  test('through the rules: asked for, two men in one skiff; off with the gold, a small town’s fifth', () => {
     const { e, t, raids } = raiding([torchmen, thieves]);
     contentOf(e, thieves)!.next();
     untilRaid(e, t);
@@ -93,7 +88,7 @@ describe('the gold thieves', () => {
     expect(contentOf(e, thieves)!.of(e.raiding!)).toBe(true);
     const before = e.gold;
     e.raidOver(e.raiding!, { repelled: false, burnt: 0, stolen: true });
-    expect(before - e.gold).toBe(Math.min(50, Math.floor(before * 0.1)));
+    expect(before - e.gold).toBe(Math.floor(before * RAID.theft.small));
   });
 
   test('the line names the shore', () => {

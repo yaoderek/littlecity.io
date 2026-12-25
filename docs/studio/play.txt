@@ -1,9 +1,17 @@
 # The whole game
-! start | A brand-new game from the start | NEW opening film (rough cut, no sound). Mend the boat and go straight to sea.
-opening-film | NEW: just the opening film | A rough cut. The lighthouse, the thing in the water, the storm.
+! start | A brand-new game from the start | NEW opening film, now with sound. Mend the boat and go straight to sea.
+opening-film | NEW: just the opening film | Click once first or the browser keeps it silent. The lighthouse, the thing in the water, the storm.
+first-launch | NEW: take the boat the second it's mended | The pointing hand is on it. Click any time, even mid-repair.
 set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
+# The new economy
+next-ship | NEW: what your next ship costs | Sailing now earns far more than the town. The list tells you what the next ship still needs.
+resting | NEW: the town while you're away | It earns slowly when nobody is playing.
+# The missile
+missile | NEW: fly the missile at the Iron City | Now with a real flame, a far bigger blast and a redrawn submarine. Click fires, W up, S down, A and D turn, Shift boosts, click blows it up.
+missile-fleet | NEW: fly the missile at a fleet | Eight warships ahead.
 # Fights
+iron-high-guns | NEW: the Iron City's high guns can be hit | Move the mouse up and the crosshair climbs to them.
 incoming | NEW: enemy shots show where they land | Small red circles on the water. Dodge them.
 fight-from-town | NEW: a fight goes on without you | Leave the helm and your fleet keeps fighting.
 hard-fight | Your fleet against a Grey Court patrol | NEW: every gun reaches a quarter further.
@@ -34,19 +42,31 @@ star-fortress-guns | The Star Fortress's guns | A star-shaped fort.
 babel-guns | The Babel Spire's guns | The great spire that shoots.
 ghost-ship | The ghost ship | A strange meeting at sea.
 crab | The giant crab | A strange meeting at sea.
+# Boss items
+item-living-heart | NEW: the Living Heart | The World Tree's item. Sail through it and press E: it changes your ship.
+item-drowned-bell | NEW: the Drowned Bell | The Drowned Cathedral's item.
 # Raids on your town
-raid | The first raid | Raiders land for the first time. Stealing gold is being built.
+first-raid-tools | NEW: the first raid teaches lightning, the bomb and the Big One | You're given one of each. The hand shows you where to strike.
+bolt-on-ship | NEW: lightning on a raider ship | Tools, Lightning, then click a ship.
+raid-steals | NEW: raiders come for your gold | They land, take a quarter of it and run.
+raid-chase | NEW: chase the ship with your gold | Sink it and every coin comes back.
+raid | The first raid | Raiders land for the first time.
 raid-big | A raid on a big town | The same on a town of 64.
-town-siege | Your town under siege | Being remade without the clouds.
+town-siege | Your town under siege | A long attack from the sea.
 town-night-raid | A night raid out of the fog | An attack in the dark.
 town-broken | After an attack | The town mending itself.
 # Films
+film-ironclad | NEW: the ironclads, one unbroken shot | The camera goes from your view into the film and back, no clouds.
+films-seen | NEW: watch a film again from the Almanac | It flies there and back too.
+film-raid | NEW: raiders come to your town | One unbroken shot, no clouds.
+film-raid-night | NEW: raiders come at night | The same in the dark.
+film-raid-far | NEW: raiders come while you are far away | The view flies all the way home and back.
 film-colossus | Meeting the Colossus | No clouds: flies out and back.
 film-kraken | The first kraken beaten | No clouds: flies out and back.
-film-serpent | The first serpent beaten | Still the old cloud version.
-film-storm | The first storm | Still the old cloud version, and it flickers.
-film-great-lighthouse | Meeting the Great Lighthouse | Still the old cloud version.
-film-world-tree | Meeting the World Tree | Still the old cloud version.
+film-serpent | NEW: the first serpent beaten | One unbroken shot.
+film-storm | NEW: the first storm | One unbroken shot, and the flicker is gone.
+film-great-lighthouse | NEW: meeting the Great Lighthouse | One unbroken shot.
+film-world-tree | NEW: meeting the World Tree | One unbroken shot.
 # The map and menus
 world-map-helm | The big map while sailing (M) | New in this version.
 ship-menu-helm | The ship menu while sailing (B) | New in this version.
@@ -59,7 +79,7 @@ treasure-found | Finding a treasure map | Being reworked: farther, better prizes
 treasure-route | Following a treasure map | The trail on the water.
 treasure-moonpool | The Moon Pool | Where the best map leads.
 races | The racers' dock | Where races start.
-race-1 | Race 1: The Needle's Eye | Being replaced by one great long race.
+race-1 | NEW: the long race, Through the Stacks | One race, about a minute and a half: slalom, a short way or a wide way, a current that slings you, a leap, and arches with the cliffs coming down.
 storm | A storm at sea | How it looks and sails.
 whirlpool | A whirlpool | A danger in the water.
 rough-sea | Rough seas | Big waves.
@@ -83,16 +103,21 @@ red-sails-waters | The Red Sails' Waters | Pirate country.
 cold-north | The cold north | A region.
 hail | Talking to a town | The words are being rewritten.
 place-ruin | A ruin | Being remade: unique buildings that rebuild in seconds.
+# Towns that remember
+town-first-shot | NEW: fire on a town | Its people run and its flag goes grey. Fire again: the flag goes red and it fires back.
+town-sorry | NEW: say sorry | Press E, pay 200 gold, and it forgives you.
+town-revenge | NEW: a town takes revenge | Its own ships come to your harbour, by name.
 # Your town and ships
+ruin-observatory | NEW: the first ruin you can rebuild | One click, 5 Blocks: it flies up stone by stone and opens the map all round.
+shipyard-shop | NEW: one shipyard sells every ship | Unlock a kind once with gold, then build it cheaply. The separate Boatyard is gone.
+ship-unlock | NEW: unlocking a new ship | Lots of gold once.
 building-names | Point at a building | Its name and what it makes.
 block-works | The block works | Where Blocks come from.
 factory | The Factory | The biggest workshop.
 great-work | The great works | Big one-time buildings.
 over-the-water | Homes over the water | Building past the shore.
-yard-ladder | The shipyard, small to large | How it grows.
 harbour | A full harbour | Every kind of ship at its berth.
-boatyard | The Boatyard | Builds the ten small special boats.
 boats | All ten special boats | Side by side.
 lineup | Every ship you can own | Side by side.
-gift-fleet | The bosses' gift ships | These are becoming items that change your ship.
+items-fleet | NEW: ships changed by boss items | The first two, side by side.
 moor-in | Coming home to moor | Sailing into the dock.

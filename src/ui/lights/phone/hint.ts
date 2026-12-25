@@ -38,10 +38,7 @@ export const SHORT: Readonly<Record<string, Key>> = {
   'yard-part': 'phone-hint.squares',
   'yard-next': 'phone-hint.squares',
   'yard-ship': 'phone-hint.yard',
-  'yard-iron-works': 'phone-hint.squares',
-  'yard-ironclad': 'phone-hint.yard',
   'fleet-helm': 'phone-hint.boat',
-  'yard-grow': 'phone-hint.squares',
   'sail-out': 'phone-hint.sail-out',
   raid: 'phone-hint.raid',
   trader: 'phone-hint.trader',
@@ -60,7 +57,6 @@ const uiOf = (t: Target): string | undefined => ('ui' in t ? t.ui : undefined);
 export function phoneHint(s: Pick<Step, 'id' | 'point' | 'look'>, f: Facts): string | null {
   const key = SHORT[s.id];
   if (!key) return null;
-  if (f.yard?.cramped && s.id.startsWith('yard-')) return lines.line('phone-hint.cramped');
   const points = s.point?.(f) ?? [];
   const look = typeof s.look === 'function' ? s.look(f) : s.look;
   const piece = pieceIn(look?.ui) ?? points.map((t) => pieceIn(uiOf(t))).find((x) => x) ?? null;

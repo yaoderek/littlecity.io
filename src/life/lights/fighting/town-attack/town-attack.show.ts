@@ -5,6 +5,7 @@
 //                  raider's burns as it flies), and the one hit, splash and thud (../blast/hit.ts)
 //   her Cannons    crewed and turned on them before they are in reach, and fired as the rules fire them (../../../cannon/guns.ts
 //                  `laidOn`); one in her own hand fires for her
+//   the robbers    their boat, her gold on the deck of the ship that runs with it: ./robbery.draw.ts
 //   what breaks    ./harm.ts
 //   what is heard  the bell as they are seen, their war drum beating nearer, the horn as they turn away; the calm music silent
 //   her people     run in as it begins
@@ -29,14 +30,17 @@ import { flameMesh } from '@/life/mischief/meshes';
 import { place } from '@/life/motion/pose';
 import { raidsOf } from '@/life/raid/raids';
 import type { Board } from '@/life/town/board';
+import { num } from '@/i18n';
 import { hushAt, soundAt } from '../../sound/hooks';
 import { addFoeBar } from '../bar/bar';
 import { arcAt } from '../blast/arc';
 import { hitAt, splashAt, thudAt, warmHits } from '../blast/hit';
 import { lookingFrom } from '../sight';
-import { stagedAttack } from './acting';
+import { filmShown } from '@/life/lights/films/hold';
+import { Coming, stagedAttack, tellLamps } from './acting';
 import { Fogbank } from './fogbank';
 import { Harm } from './harm';
+import { RobberyDraw } from './robbery.draw';
 import { AttackShips, AWAY, HIDDEN } from './ships.draw';
 import lines from './town-attack.lines';
 import rules, { SHIPS, type Attack, type Attacker, type AttackBall, type AttackFall, type TownAttack } from './town-attack.rules';
@@ -61,7 +65,9 @@ interface State {
   stage: LifeStage;
   api: TownAttack | null;
   ships: AttackShips;
+  robbers: RobberyDraw;
   fog: Fogbank;
+  coming: Coming;
   harm: Harm;
   fx: Fx;
   n: number;
@@ -78,6 +84,8 @@ interface State {
   lantern: (s: Attacker) => number;
   guests: GunGuest[];
   gunners: GunGuests;
+  /** Every ship drawn, a friendly town's too (the same list each frame). */
+  all: Attacker[];
   un: (() => void)[];
   m: Mat4;
 }
@@ -89,7 +97,8 @@ function begins(st: State, a: Readonly<Attack>, town: { x: number; z: number }):
   st.turned = false;
   st.drumIn = 1.2;
   warmHits(st.fx);
-  raidsOf(st.stage).emit({ type: 'bell', x: town.x, z: town.z });
+  // (A landing's own bell rang for it.)
+  if (a.kind !== 'chase') raidsOf(st.stage).emit({ type: 'bell', x: town.x, z: town.z });
 }
 
 /** The drum, nearer and louder as they come; the horn as the last of them turns away. */
@@ -98,7 +107,7 @@ function hear(st: State, a: Readonly<Attack>, dt: number): void {
   hushAt(st.stage, 'town-attack', !!lead);
   if (!lead) {
     const off = a.ships.find((s) => s.mode === 'leaves');
-    if (!st.turned && off && a.wave >= a.waves) {
+    if (!st.turned && a.kind !== 'chase' && off && a.wave >= a.waves) {
       st.turned = true;
       raidsOf(st.stage).emit({ type: 'horn', x: off.x, z: off.z, long: true });
     }
@@ -225,31 +234,44 @@ function open(st: State): void {
   st.un.push(
     addTodos(st.stage, () => {
       const a = st.api?.now, at = st.api?.town;
-      if (!a || !at || !a.ships.some((s) => s.mode !== 'sunk' && s.mode !== 'leaves')) return [];
+      const l = a?.loot;
+      if (l && at) return l.end ? [] : [{ id: 'town-attack', text: lines.line('town-attack.do-loot', { gold: num(l.gold) }), picture: 'cannon', at: Number.isFinite(l.x) ? { x: l.x, z: l.z } : at, hint: lines.line('town-attack.hint-loot'), lead: true }];
+      if (!a || !at || a.kind === 'chase' || !a.ships.some((s) => s.mode !== 'sunk' && s.mode !== 'leaves')) return [];
+      if (a.by) return [{ id: 'town-attack', text: lines.line('town-attack.do-revenge', { town: a.by.name }), picture: 'cannon', at, hint: lines.line('town-attack.hint-revenge'), lead: true }];
       return [{ id: 'town-attack', text: lines.line(`town-attack.do-${a.kind}`), picture: 'cannon', at, hint: lines.line(`town-attack.hint-${a.kind}`), lead: true }];
     }),
     addFoeBar(st.stage, () => {
       const a = st.api?.now, her = seaOf(st.stage)?.voyage?.boat;
       const town = st.api?.town;
       // (Far off, the line at the top tells of them: ../../../../ui/lights/works/attack-alert.ts.)
-      if (!a || !her || !town || Math.hypot(town.x - her.x, town.z - her.z) > HOME) return null;
+      if (!a || !her || !town || (Math.hypot(town.x - her.x, town.z - her.z) > HOME && !(a.loot && Math.hypot(a.loot.x - her.x, a.loot.z - her.z) < BAR))) return null;
       const up = a.ships.filter((s) => s.mode !== 'leaves' && Math.hypot(s.x - her.x, s.z - her.z) < BAR);
       return up.some((s) => s.mode !== 'sunk')
-        ? { id: 'town-attack', ships: up.map((s) => ({ id: s.id, name: lines.line(`town-attack.${s.kind}`), x: s.x, z: s.z, left: Math.max(0, s.hits - s.taken), of: s.hits, sunk: s.mode === 'sunk' })) }
+        ? { id: 'town-attack', ships: up.map((s) => ({ id: s.id, name: a.by ? lines.line('town-attack.by-ship', { town: a.by.name }) : lines.line(`town-attack.${s.kind}`), x: s.x, z: s.z, left: Math.max(0, s.hits - s.taken), of: s.hits, sunk: s.mode === 'sunk' })) }
         : null;
     }),
   );
+}
+
+/** Theirs, and the ship a town sent to help her. */
+function withAlly(st: State, a: Readonly<Attack> | null): readonly Attacker[] {
+  if (!a) return NONE;
+  if (!a.ally) return a.ships;
+  st.all.length = 0;
+  st.all.push(...a.ships, a.ally.ship);
+  return st.all;
 }
 
 export default defineSystem<State>({
   id: 'lights.fighting.town-attack',
   order: 26.5,
   create: (ctx) => {
+    const ships = new AttackShips(ctx.stage);
     const st: State = {
-      stage: ctx.stage, api: null, ships: new AttackShips(ctx.stage), fog: new Fogbank(ctx.stage), harm: new Harm(ctx.stage), fx: new Fx(ctx.stage), n: 0,
+      stage: ctx.stage, api: null, ships, robbers: new RobberyDraw(ctx.stage, ships), fog: new Fogbank(ctx.stage), coming: new Coming(), harm: new Harm(ctx.stage), fx: new Fx(ctx.stage), n: 0,
       flying: new Map(), idle: [], idleFlames: [], fell: 0, id: null, drumIn: 0, fleeIn: 0, turned: false, after: Infinity, lantern: (s) => st.ships.lantern(s), guests: [],
       gunners: { ships: () => guestsOf(st), struck: (id) => st.api?.struck(id), hand: (cell) => st.api?.hand(cell) },
-      un: [], m: new Array<number>(16).fill(0),
+      all: [], un: [], m: new Array<number>(16).fill(0),
     };
     return st;
   },
@@ -264,27 +286,29 @@ export default defineSystem<State>({
     }
     const a = api.now;
     laidOn(st.stage, a ? st.gunners : null);
-    // (While a film shows them the first time, the bell is the film's; it rings here as she has her hands back.)
-    const filmed = stagedAttack(st.stage);
-    if (a && api.town && st.id !== a.id && !filmHolds()) begins(st, a, api.town);
+    if (a && api.town && st.id !== a.id) begins(st, a, api.town);
     else if (!a && st.id !== null) {
       st.id = null;
       hushAt(st.stage, 'town-attack', false);
     }
     // (After it is over the last go down in sight, and the rest sail off into the haze.)
     st.after = a ? 0 : st.after + dt;
-    st.ships.step(filmed ? NONE : a ? a.ships : api.last && st.after < AWAY ? api.last.ships : NONE, st.after, dt, signals);
+    const filmed = stagedAttack(st.stage) !== null, seen = st.coming.step(a, st.stage, dt, seaOf(st.stage)?.voyage?.solid ?? null);
+    tellLamps(st.stage, withAlly(st, seen));
+    st.ships.step(withAlly(st, seen ?? (st.after < AWAY ? api.last : null)), st.after, dt, signals);
+    st.robbers.frame(filmed ? null : a ?? (st.after < AWAY ? api.last : null), st.after, dt, signals);
     const from = a || st.fog.up ? lookingFrom(st.stage) : null, at = api.town;
-    st.fog.step(a, !!from && (!at || Math.hypot(from.x - at.x, from.z - at.z) < SEEN), st.lantern, dt, signals);
-    if (filmed) st.fog.hide();
+    // (A film that shows them to her far off brings the view to their dark, and away from it.)
+    const near = !!from && (!at || Math.hypot(from.x - at.x, from.z - at.z) < SEEN);
+    st.fog.step(seen, near ? 1 : filmed ? filmShown() : 0, st.lantern, dt, signals, filmed ? filmShown() : 0);
     balls(st, api, signals);
     for (const f of api.falls) {
       if (f.n <= st.fell) continue;
       st.fell = f.n;
       comeDown(st, f, a ?? api.last);
     }
+    if (a) hear(st, a, dt);
     if (a && !filmHolds()) {
-      hear(st, a, dt);
       runIn(st, a, raidsOf(st.stage).board, dt);
     }
     st.harm.frame(dt);
@@ -293,6 +317,7 @@ export default defineSystem<State>({
   dispose(st) {
     laidOn(st.stage, null);
     hushAt(st.stage, 'town-attack', false);
+    st.robbers.release();
     st.ships.release();
     st.fog.release();
     st.fx.release();

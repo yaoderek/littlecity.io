@@ -66,7 +66,7 @@ export function createChartWindow(): ChartWindow {
   let taking = false;
   let pboBytes = 0;
   let gl: WebGL2RenderingContext | null = null;
-  const keep = { eye: new THREE.Vector3(), right: new THREE.Vector3(), up: new THREE.Vector3(), forward: new THREE.Vector3() };
+  const keep = { eye: new THREE.Vector3(), right: new THREE.Vector3(), up: new THREE.Vector3(), forward: new THREE.Vector3(), persp: 0 };
   const viewWas = new THREE.Vector4();
   /** The map pass's own uniforms as they were before the picture (the page's map is as it was). */
   const putBack = (u: Record<string, THREE.IUniform>, alpha: number, css: number): void => {
@@ -74,6 +74,7 @@ export function createChartWindow(): ChartWindow {
     (u.uRight!.value as THREE.Vector3).copy(keep.right);
     (u.uUp!.value as THREE.Vector3).copy(keep.up);
     (u.uForward!.value as THREE.Vector3).copy(keep.forward);
+    u.uPersp!.value = keep.persp;
     u.uAlpha!.value = alpha;
     u.uCss!.value = css;
   };
@@ -141,6 +142,8 @@ export function createChartWindow(): ChartWindow {
       right.set(half, 0, 0);
       up.set(0, 0, half);
       fwd.set(0, -1, 0);
+      keep.persp = u.uPersp!.value as number;
+      u.uPersp!.value = 0;
       u.uAlpha!.value = 1;
       u.uCss!.value = a.css;
       const was = renderer.getRenderTarget();

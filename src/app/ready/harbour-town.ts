@@ -6,6 +6,7 @@ import { key } from '@/core/grid';
 import { mayBuild } from '@/empire/light';
 import type { ShipKind } from '@/empire/lights-api';
 import type { Settlement } from '@/empire/lights/home/realm';
+import { shipBlocks, SHIPS } from '@/empire/lights/sea/tuning';
 import { skyAt } from '@/empire/lights/sky';
 import { islandOf } from '@/terrain/land';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
@@ -24,11 +25,12 @@ export function tellSea(st: Stage): void {
 export function launchAll(st: Stage, state: Record<string, unknown>, kinds: readonly ShipKind[]): number[] {
   const ids: number[] = [];
   for (const kind of kinds) {
-    st.grant({ gold: 3000 });
+    st.grant({ gold: Math.max(3000, SHIPS[kind].price), blocks: shipBlocks(kind) });
     tellSea(st);
     const yard = st.e.yards()[0];
     if (!yard) break;
     const was = new Set(st.e.ships().map((s) => s.id));
+    st.e.unlockShip(kind);
     if (!st.e.buildShip(yard.key, kind)) continue;
     const id = st.e.ships().find((s) => !was.has(s.id))!.id;
     for (let i = 0; i < 4 * 400 && st.e.ships().find((s) => s.id === id)?.state === 'building'; i++) st.tick(0.25);

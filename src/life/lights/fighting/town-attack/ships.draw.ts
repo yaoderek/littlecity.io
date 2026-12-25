@@ -14,6 +14,7 @@ import type { InstanceHandle, LifeStage, Signals } from '@/life/api';
 import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
+import { canvasOfTown } from '@/parts/actors/ships/empire/canvas';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { RED_LOOK, rigOf } from '@/parts/actors/ships/rig';
 import { canvasShape, newCanvas, trimCanvas, type Canvas } from '../../sea/canvas';
@@ -31,6 +32,8 @@ export const AWAY = 10;
 const GREAT_LOOK = 21;
 /** Drawings of the sloop by its holes. */
 const HOLES = 5;
+/** (Fighting 34) Where a chest stands on each deck, in its hull's own frame: abaft the main mast. */
+const DECK = { x: 0, y: 0, z: 0, m: HIDDEN };
 const SHAPE = { belly: 1, swing: 0 };
 
 interface Hull {
@@ -62,6 +65,7 @@ interface Drawn {
   sink: number;
   swell: Swell;
   m: Mat4;
+  split: boolean;
 }
 
 export class AttackShips {
@@ -75,10 +79,13 @@ export class AttackShips {
   private make(s: Attacker): Drawn {
     const st = this.stage;
     const part = (p: 'hull' | 'main' | 'jib'): InstanceHandle[] => (s.kind === 'sloop' ? Array.from({ length: HOLES }, (_v, k) => st.spawnMesh(sloopMesh(k, false, p), HIDDEN)) : []);
-    const body = s.kind === 'brig' ? new ShipBody(st, 'frigate', RED_LOOK.brig, HIDDEN, 1) : s.kind === 'great' ? new ShipBody(st, 'galleon', GREAT_LOOK, HIDDEN, 1, { style: EMPIRE_STYLE.red, pennant: 1.6 }) : null;
+    // (Neighbours 10) A town's own: the same hull in oiled wood, its canvas in the town's colours.
+    const theirs = s.town !== undefined;
+    const body = s.kind === 'brig' ? new ShipBody(st, 'frigate', RED_LOOK.brig, HIDDEN, 1, theirs ? { style: EMPIRE_STYLE.merchant } : {}) : s.kind === 'great' ? new ShipBody(st, 'galleon', GREAT_LOOK, HIDDEN, 1, { style: EMPIRE_STYLE.red, pennant: 1.6 }) : null;
+    if (theirs) body?.recloth(canvasOfTown(s.town!));
     body?.setAll(1);
     const [fx, fz] = directionOf(s.heading);
-    return { body, hulls: part('hull'), mains: part('main'), jibs: part('jib'), canvas: newCanvas(this.made), slot: this.made++, yaw: Math.atan2(fx, fz), way: 0, wake: 0, sink: 0, swell: { heave: 0, roll: 0, pitch: 0 }, m: new Array<number>(16).fill(0) };
+    return { body, hulls: part('hull'), mains: part('main'), jibs: part('jib'), canvas: newCanvas(this.made), slot: this.made++, yaw: Math.atan2(fx, fz), way: 0, wake: 0, sink: 0, swell: { heave: 0, roll: 0, pitch: 0 }, m: new Array<number>(16).fill(0), split: false };
   }
 
   /** Every frame: `ships` now (none: all let go); `after`: seconds since it was over. */
@@ -86,6 +93,8 @@ export class AttackShips {
     const t = signals.time.seconds;
     this.live.clear();
     for (const s of ships) {
+      // (A landing's longship is the raiders' own hull: ./robbery.draw.ts.)
+      if (s.kind === 'longship') continue;
       let d = this.drawn.get(s.id);
       if (s.mode === 'sunk' && (!d || d.sink >= 1)) continue;
       this.live.add(s.id);
@@ -103,7 +112,7 @@ export class AttackShips {
     const spec = SHIPS[s.kind];
     const [fx, fz] = directionOf(s.heading);
     // (Over: the rules sail it no further; it goes on, and is lost in the haze.)
-    const on = s.mode === 'leaves' ? after * spec.pace * 1.4 : 0, x = s.x + fx * on, z = s.z + fz * on;
+    const on = s.mode === 'leaves' ? after * spec.pace * 1.4 : s.mode === 'runs' ? after * spec.pace : 0, x = s.x + fx * on, z = s.z + fz * on;
     const size = s.mode === 'leaves' ? Math.max(0.02, 1 - Math.max(0, after - AWAY * 0.5) / (AWAY * 0.5)) : 1;
     const turn = Math.atan2(fx, fz) - d.yaw;
     d.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4);
@@ -126,6 +135,11 @@ export class AttackShips {
       const h = hullOf(s.kind === 'great' ? 'great' : 'brig');
       fly(x - sin * h.mid * size, y, z - cos * h.mid * size, d.yaw, pitch, roll, h.scale * size, d.m);
       // (Lying to fire it takes in half its canvas.)
+      if (s.split && !d.split) {
+        // (Fighting 37) Lightning took a mast: its yards and sails are gone from it.
+        d.split = true;
+        d.body.damage({ mast: Math.min(1, d.body.rig.masts.length - 1) });
+      }
       d.body.setAll(s.mode === 'sunk' ? 0 : s.mode === 'fires' || s.mode === 'waits' ? 0.55 : 1);
       d.body.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along, strength: w.strength }, 1.2);
       d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), h.scale * size);
@@ -144,6 +158,18 @@ export class AttackShips {
         d.jibs[i]!.setMatrix(HIDDEN);
       }
     }
+  }
+
+  /** (Fighting 34) A ship's deck, abaft her main mast: her hull's matrix and the spot in it. Null: not drawn. */
+  deckOf(id: string): { m: Mat4; x: number; y: number; z: number } | null {
+    const d = this.drawn.get(id);
+    if (!d) return null;
+    DECK.m = d.m;
+    if (d.body) {
+      const rig = d.body.rig, main = rig.masts[Math.min(1, rig.masts.length - 1)], aft = rig.masts[2];
+      [DECK.y, DECK.z] = [main?.foot ?? 0.3, aft && main ? (main.z + aft.z) / 2 : (main?.z ?? 0) - 0.5];
+    } else [DECK.y, DECK.z] = [SLOOP_RIG.deckY, SLOOP_RIG.mastZ - 0.55];
+    return DECK;
   }
 
   /** The height of a ship's lantern (world units): its masthead. */

@@ -2,6 +2,8 @@
 Not the game: every number here is a choice to be tried, and a player is reduced to minutes, gold and Blocks."""
 import itertools, random
 # stage: what she saves for next; `trip` minutes out, `haul` gold home; `town` the town's own gold a minute.
+# (Home 37) a stage's price is its first ship, unlocked and built, and any further ship at its build price only: frigate
+# 2,900 + 1,000 and a cog 600; galleon 14,250 + 4,750 and a second frigate 1,000; ironclad 60,000 + 20,000.
 STAGES = [ # name           trip haul   town  buys(name)                 gold    Blocks  extras(gear, fittings, defences): gold, Blocks
     ('First boat',          4,   350,   40,  'Cog',                       600,    25,    200,   15),
     ('Cog',                 6,   1500,  60,  'Frigate and a second cog',  4500,   110,   1500,  70),

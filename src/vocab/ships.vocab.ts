@@ -80,12 +80,8 @@ declare module '@/core/vocab' {
     'submersible': true;
     'submersible.look': number;
     // (Fighting 31) Empire only: the ships the wonders give (src/parts/actors/ships/gifts).
-    'bellship': true;
-    'bellship.look': number;
     'isleship': true;
     'isleship.look': number;
-    'greenship': true;
-    'greenship.look': number;
     // A sail, or the yard it is furled on. Frame: the middle of its yard, on the mast's fore side.
     'ship-sail': true;
     'ship-sail/cloth': true; //  the cloth, hanging from the yard (scaled down to furl it)

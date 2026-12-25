@@ -2,9 +2,10 @@
 // rocks that come down on it. The rivals are sailed by the helm's own step (./pilot.ts), so they are held by the same wind, rock and
 // hulls as she is, and nothing ever hurries one that has fallen behind. Pure: nothing here reads the clock or the page. Owner: Sea.
 
-import { headingOf, hullOf, type Boat, type HullBox, type SeaWind, type Solid } from '@/empire/voyage/sailing';
+import { directionOf, headingOf, hullOf, type Boat, type HullBox, type SeaWind, type Solid } from '@/empire/voyage/sailing';
 import type { P2 } from './course';
 import { grid, marks, type Course, type Fall, type Mark, type Rival } from './courses';
+import { startMaw, type MawRun } from './maw';
 import { onLine, pilot, pilotAt, type Pilot } from './pilot';
 
 export const RACE = {
@@ -18,8 +19,12 @@ export const RACE = {
   hurt: 2.4, slowed: 0.35,
   /** In the lee of a boat ahead: columns behind it, to either side, degrees off its heading, and the pace it gives. */
   lee: 9, leeSide: 1.5, leeTurn: 28, draught: 1.13,
-  /** Gold for every race won after the first time. */
-  again: 40,
+  /** Struck by a ball (a race with guns): seconds she is slowed, a rival is, and to what share. */
+  shot: 1.3, shotThem: 4, holed: 0.6,
+  /** Seconds after the gun before any rival fires. */
+  peace: 5,
+  /** Seconds a beaten boat takes to go under. */
+  sinks: 4.5,
 } as const;
 
 /** A rival out on the course. */
@@ -31,8 +36,12 @@ export interface Sailed {
   time: number | null;
   /** Once home: its way off the line to where it lies. */
   off: readonly P2[] | null;
-  /** Seconds it is slowed yet. */
+  /** Seconds it is slowed yet, and to what share of its pace. */
   hurt: number;
+  slow: number;
+  /** Hits it has taken (a race with guns), and when it was sunk. */
+  taken: number;
+  sunk: number | null;
 }
 /** A rock: told and not yet down (`down` false, `t` seconds since it was told), or lying in the water. */
 export interface Rock {
@@ -66,13 +75,23 @@ export interface RaceRun {
   /** 0 to 1: how well she lies in another boat's lee. */
   readonly lee: number;
   readonly over: RaceEnd | null;
+  /** What wakes under the course, or null. */
+  readonly maw: MawRun | null;
+  /** A ball struck a rival: 'sunk' if it was the last it could take. */
+  shoot(s: Sailed): 'hit' | 'sunk' | null;
+  /** A ball struck her. */
+  holed(): void;
+  /** A rival's gun may be laid at her now: past the first seconds, afloat, no rock between. */
+  aims(s: Sailed, her: P2, solid: Solid): boolean;
   /** One tick. What came of it: a rock down (`down`), one that struck her or a rival, a gate sailed through, one missed. */
-  step(dt: number, her: Boat & { long: number; beam: number }, sea: { wind(x: number, z: number): SeaWind; solid: Solid; hulls: readonly HullBox[] }): RaceTick;
+  step(dt: number, her: Boat & { long: number; beam: number }, sea: { wind(x: number, z: number): SeaWind; solid: Solid; hulls: readonly HullBox[]; torn?(s: Sailed): number }): RaceTick;
 }
 export interface RaceTick {
   told: Rock[];
   down: Rock[];
   struck: ('her' | Sailed)[];
+  /** Of those, whom an arm of the Maw's struck. */
+  lashed: ('her' | Sailed)[];
   gate: boolean;
 }
 
@@ -102,12 +121,14 @@ export function startRace(course: Course): RaceRun {
   const all = marks(course), slots = grid(course, course.rivals.length + 1), last = all[all.length - 1]!;
   const rivals: Sailed[] = course.rivals.map((rival, i) => {
     const s = slots[i]!, boat: Boat = { x: s.x, z: s.z, heading: headingOf(...s.heading), speed: 0, throttle: 0 };
-    return { rival, boat, pilot: pilotAt(course.line, 0), time: null, off: null, hurt: 0 };
+    return { rival, boat, pilot: pilotAt(course.line, 0), time: null, off: null, hurt: 0, slow: RACE.slowed, taken: 0, sunk: null };
   });
   const rocks: Rock[] = [];
-  let t: number = -RACE.count, done = 0, at = 0, over: RaceEnd | null = null, lee = 0, hurt = 0, place = rivals.length + 1;
+  let t: number = -RACE.count, done = 0, at = 0, over: RaceEnd | null = null, lee = 0, hurt = 0, slow: number = RACE.slowed, place = rivals.length + 1;
   let was: P2 | null = null;
-  const fallen = new Set<Fall>();
+  const fallen = new Set<Fall>(), maw = course.maw ? startMaw(course.maw) : null;
+  /** Gone under, or nearly: no hull to keep off. */
+  const under = (s: Sailed): boolean => s.sunk !== null && t - s.sunk > RACE.sinks * 0.6;
   /** How far ahead of a gate's line a point lies (over 0: past it). */
   const past = (m: Mark, p: P2): number => (p.x - m.x) * m.ux + (p.z - m.z) * m.uz;
   const lapOf = (n: number): number => {
@@ -116,7 +137,27 @@ export function startRace(course: Course): RaceRun {
     return k + 1;
   };
   return {
-    course, marks: all, rivals, rocks,
+    course, marks: all, rivals, rocks, maw,
+    shoot(s) {
+      if (!course.guns || s.sunk !== null || s.time !== null || t < 0) return null;
+      s.taken++;
+      if (s.taken < course.guns) {
+        [s.hurt, s.slow] = [RACE.shotThem, RACE.holed];
+        return 'hit';
+      }
+      s.sunk = t;
+      return 'sunk';
+    },
+    holed() {
+      if (hurt <= 0) slow = RACE.holed;
+      hurt = Math.max(hurt, RACE.shot);
+    },
+    aims(s, her, solid) {
+      if (!course.guns || !s.rival.gun || over || t < RACE.peace || s.sunk !== null || s.time !== null) return false;
+      const d = Math.hypot(her.x - s.boat.x, her.z - s.boat.z), n = Math.ceil(d);
+      for (let i = 1; i < n; i++) if (solid(s.boat.x + ((her.x - s.boat.x) * i) / n, s.boat.z + ((her.z - s.boat.z) * i) / n)) return false;
+      return true;
+    },
     get t() { return t; },
     get done() { return done; },
     get lap() { return lapOf(done); },
@@ -124,10 +165,10 @@ export function startRace(course: Course): RaceRun {
     get at() { return at; },
     get place() { return place as Place; },
     get lee() { return lee; },
-    get pace() { return t < 0 ? 0.02 : (hurt > 0 ? RACE.slowed : 1) * (1 + (RACE.draught - 1) * lee); },
+    get pace() { return t < 0 ? 0.02 : (hurt > 0 ? slow : 1) * (1 + (RACE.draught - 1) * lee); },
     get over() { return over; },
     step(dt, her, sea) {
-      const out: RaceTick = { told: [], down: [], struck: [], gate: false };
+      const out: RaceTick = { told: [], down: [], struck: [], lashed: [], gate: false };
       if (over === 'off') return out;
       t += dt;
       if (t < 0) {
@@ -164,38 +205,56 @@ export function startRace(course: Course): RaceRun {
           out.down.push(r);
           const near = (b: P2, more: number): boolean => Math.hypot(b.x - r.fall.x, b.z - r.fall.z) < r.fall.r + more;
           if (near(her, her.beam / 2 + 0.9)) {
-            hurt = RACE.hurt;
+            [hurt, slow] = [RACE.hurt, RACE.slowed];
             out.struck.push('her');
           }
           for (const s of rivals) if (near(s.boat, 1.4)) {
-            s.hurt = RACE.hurt;
+            [s.hurt, s.slow] = [RACE.hurt, RACE.slowed];
             out.struck.push(s);
           }
         }
         if (lead > r.fall.till && (at > r.fall.till - 30 || lead > r.fall.till + 9) && r.down) r.gone += dt;
         if (r.gone > 3) rocks.splice(i, 1);
       }
-      const lying = rocks.filter((r) => r.gone === 0).map((r) => boxOfFall(r.fall));
+      const afloat = rivals.filter((s) => s.sunk === null);
+      for (const n of maw?.step(dt, at, her, [her, ...afloat.map((s) => s.boat)]) ?? []) {
+        const s = n === 0 ? null : afloat[n - 1]!;
+        if (s) [s.hurt, s.slow] = [RACE.hurt, RACE.slowed];
+        else [hurt, slow] = [RACE.hurt, RACE.slowed];
+        out.struck.push(s ?? 'her');
+        out.lashed.push(s ?? 'her');
+      }
+      const limbs = maw?.hulls() ?? [], shun = maw?.shun() ?? [];
+      const lying = rocks.filter((r) => r.gone === 0).map((r) => boxOfFall(r.fall)).concat(limbs);
       const boxes = rivals.map(boxOfRival);
       rivals.forEach((s, i) => {
         s.hurt = Math.max(0, s.hurt - dt);
-        const others = [...boxes.filter((_, k) => k !== i), ...sea.hulls, herBox];
-        const share = (s.hurt > 0 ? RACE.slowed : 1) * (1 + (RACE.draught - 1) * Math.max(0, leeOf(s.boat, her), ...rivals.map((o) => (o === s ? 0 : leeOf(s.boat, o.boat)))));
+        if (s.sunk !== null) {
+          s.boat.throttle = 0;
+          s.boat.speed *= Math.exp(-dt * 1.2);
+          s.boat.x += directionOf(s.boat.heading)[0] * s.boat.speed * dt * 0.3;
+          s.boat.z += directionOf(s.boat.heading)[1] * s.boat.speed * dt * 0.3;
+          if (sea.solid(s.boat.x, s.boat.z)) s.boat.speed = 0;
+          boxes[i] = boxOfRival(s);
+          return;
+        }
+        const others = [...boxes.filter((_, k) => k !== i && !under(rivals[k]!)), ...sea.hulls, herBox];
+        const share = (s.hurt > 0 ? s.slow : 1) * (sea.torn?.(s) ?? 1) * (1 + (RACE.draught - 1) * Math.max(0, leeOf(s.boat, her), ...rivals.map((o) => (o === s || o.sunk !== null ? 0 : leeOf(s.boat, o.boat)))));
         // (Home, it runs on easily past the line and lies to beside it, out of the others' way.)
         const lies = s.off?.[s.off.length - 1];
         if (lies && Math.hypot(lies.x - s.boat.x, lies.z - s.boat.z) < 2.2) {
           s.boat.throttle = 0;
           s.boat.speed *= Math.exp(-dt * 1.5);
-        } else pilot(s.boat, s.pilot, s.rival, s.off ?? course.line, sea.wind(s.boat.x, s.boat.z), sea.solid, lying, others, s.time === null ? herBox : null, dt, share * (s.time === null ? 1 : 0.6), s.time === null ? all : []);
+        } else pilot(s.boat, s.pilot, s.rival, s.off ?? course.line, sea.wind(s.boat.x, s.boat.z), sea.solid, lying, others, s.time === null ? herBox : null, dt, share * (s.time === null ? 1 : 0.6), s.time === null ? all : [], shun);
         boxes[i] = boxOfRival(s);
         if (s.time === null && s.pilot.at >= last.at - 1 && past(last, s.boat) >= 0) {
           s.off = offTo(course, rivals.filter((q) => q.time !== null).length);
           s.time = t;
         }
       });
-      lee = Math.max(0, ...rivals.map((s) => leeOf(her, s.boat)));
+      lee = Math.max(0, ...rivals.map((s) => (s.sunk !== null ? 0 : leeOf(her, s.boat))));
       if (!over) {
-        place = 1 + rivals.filter((s) => (s.time !== null || s.pilot.at > at)).length;
+        place = 1 + rivals.filter((s) => s.sunk === null && (s.time !== null || s.pilot.at > at)).length;
         const m = all[done];
         if (!m) {
           over = 'home';

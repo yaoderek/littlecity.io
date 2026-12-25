@@ -110,7 +110,7 @@ import { planDelta, refreshChunks, structureChunk, structuresByChunk } from './p
 import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG, BIG_FAR, BIG_NEAR, type StreamPlan } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
-import { eyeFrame, SEA_EYE_FAR, type EyeFrame } from './eyecam';
+import { eyeFrame, eyeProject, SEA_EYE_FAR, type EyeFrame } from './eyecam';
 import { flatFade, flatPose, flatTurn, MAP_OFF, mapMoving, snapMap, stepMap, type MapSwitch } from './sea/plan';
 import { createWorldMapPass, type WorldMapPass } from './worldmap-pass';
 import { createChartWindow, type ChartWindow } from './chart-window';
@@ -2745,6 +2745,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    */
   let nearMissing = false;
   let landHeld = 0;
+  /** (Slice 08) CSS pixels a column of the map as an eye sees it (EyePose.map). */
+  let mapCss = 1;
+  /** A mark of the map's under an eye (behind it: off the page). */
+  const markAt = (f: EyeFrame, x: number, z: number): [number, number] => {
+    const p = eyeProject(f, [x, SEA_Y, z], width, height);
+    return p[2] > 0 ? [p[0], p[1]] : [-1e4, -1e4];
+  };
   /** (Platform 24) The flat map shows, is coming or is going (the 3D world is not what is looked at). */
   const chartingNow = (): boolean => worldMapOn() && !eyePose && (mapSw.on || mapSw.k > 0);
   /** Where the stream and the dressing centre: held while the map shows, the ground it comes down to as it goes. */
@@ -2781,7 +2788,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // loader now: in play the silhouettes stand in while the stream brings the near chunks in, LAND_MS a frame, their land
     // and pieces from the workers.
     const charting = chartingNow();
-    if (charting && mapSw.on) {
+    // (Slice 08: but what is built ahead of a view about to be set down, `aheadAt`, is built under the map too.)
+    if (charting && mapSw.on && !(ahead && performance.now() <= ahead.till)) {
       if (arriving) {
         const k = chunkKey(arriving.chunk);
         if (stepArrival(next, streamShare.budget(performance.now()))) toFollow.add(k);
@@ -3607,7 +3615,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       applyEyeCamera();
     },
     setEyeCamera(pose) {
-      eyePose = pose ? { eye: [pose.eye[0], pose.eye[1], pose.eye[2]], yaw: pose.yaw, pitch: pose.pitch, fov: pose.fov, ...(pose.stream ? { stream: [pose.stream[0], pose.stream[1], pose.stream[2]] as const } : {}) } : null;
+      eyePose = pose ? { eye: [pose.eye[0], pose.eye[1], pose.eye[2]], yaw: pose.yaw, pitch: pose.pitch, fov: pose.fov, ...(pose.roll ? { roll: pose.roll } : {}), ...(pose.stream ? { stream: [pose.stream[0], pose.stream[1], pose.stream[2]] as const } : {}), ...(pose.map ? { map: pose.map } : {}) } : null;
       applyEyeCamera();
     },
     prepareEye() {
@@ -3828,6 +3836,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     aheadWhole: () => aheadBuilt,
     expecting: () => (expected ? { x: expected.x, z: expected.z } : null),
+    // (A chunk drawn in full has no far tile; a coarser tile only has to be there for the cut to come down through it.)
+    expectWhole: () => !expected || expected.keys.every((k) => (tileLevel(k) === 0 ? wholeAt[tileY(k) * CHUNKS_X + tileX(k)] === 1 || (tiles.ready(k) && !tiles.isStale(k)) : tiles.ready(k))),
 
     buildsAhead() {
       return buildsAhead;
@@ -4369,24 +4379,31 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         chartWin?.step(renderer, wm.pass, flatPass === null && (lens !== null || flatFade(mapSw.k) <= 0));
         mark('chart');
       }
-      if (!flatPass && worldMapOn() && !lens) {
-        const fade = flatFade(mapSw.k);
+      if (!flatPass && worldMapOn()) {
+        // (Slice 08: or as an eye sees it that leaves the map for the world: EyePose.map.)
+        const eyed = lens, fade = eyed ? (eyePose?.map ?? 0) : flatFade(mapSw.k);
         if (fade > 0 && worldMap) {
           const wm = worldMap;
           const u = wm.pass.uniforms;
-          (u.uEye!.value as THREE.Vector3).set(...frame.eye);
-          (u.uRight!.value as THREE.Vector3).set(frame.right[0] * frame.halfW, frame.right[1] * frame.halfW, frame.right[2] * frame.halfW);
-          (u.uUp!.value as THREE.Vector3).set(frame.up[0] * frame.halfH, frame.up[1] * frame.halfH, frame.up[2] * frame.halfH);
-          (u.uForward!.value as THREE.Vector3).set(...frame.forward);
+          const by = eyed ?? frame, wide = eyed ? eyed.tanX : frame.halfW, high = eyed ? eyed.tanY : frame.halfH;
+          (u.uEye!.value as THREE.Vector3).set(...by.eye);
+          (u.uRight!.value as THREE.Vector3).set(by.right[0] * wide, by.right[1] * wide, by.right[2] * wide);
+          (u.uUp!.value as THREE.Vector3).set(by.up[0] * high, by.up[1] * high, by.up[2] * high);
+          (u.uForward!.value as THREE.Vector3).set(...by.forward);
+          u.uPersp!.value = eyed ? 1 : 0;
           u.uAlpha!.value = fade;
+          if (eyed) mapCss = (eyed.focal * Math.max(0.05, -eyed.forward[1])) / Math.max(1, eyed.eye[1] - SEA_Y);
+          const cssWas = u.uCss!.value as number;
+          if (eyed) u.uCss!.value = mapCss;
           // (Tiles T4) The tiles this view needs are wanted (it never paints the whole chart here).
           wm.pass.ready();
+          u.uCss!.value = cssWas;
           flatPass = { scene: wm.pass.scene, camera: wm.pass.camera, fade };
           // The marks and the boat, laid on the screen this frame.
           const marks = mapMarks ??= createMapMarks();
           const list = lamp ? [...markList, { id: 'boat', x: lamp.x, z: lamp.z, art: 'boat' as const, heading: lamp.heading ?? 0 }] : markList;
           const f = frame;
-          marks.update(list, (x, z) => project(f, [x, SEA_Y, z], width, height), width, height, fade);
+          marks.update(list, (x, z) => (eyed ? markAt(eyed, x, z) : project(f, [x, SEA_Y, z], width, height)), width, height, fade);
         }
       }
       const flatOnly = flatPass !== null && flatPass.fade >= 0.999;
@@ -4485,7 +4502,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       if (flatPass) {
         renderer.setRenderTarget(null);
+        const u = lens && worldMap ? worldMap.pass.uniforms : null, cssWas = u?.uCss!.value as number;
+        if (u) u.uCss!.value = mapCss;
         renderer.render(flatPass.scene, flatPass.camera);
+        if (u) u.uCss!.value = cssWas;
         if (mapMarks) renderer.render(mapMarks.scene, mapMarks.camera);
         mark('flat');
       }
@@ -4658,7 +4678,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
             if (x >= 0 && z >= 0 && x < nx && z < nz) out[z * nx + x] = 1;
           }
       }
-    for (const [x0, z0, x1, z1] of WONDER_BOXES) markChunks(out, x0 - VEIL_EDGE, z0 - VEIL_EDGE, x1 + VEIL_EDGE, z1 + VEIL_EDGE);
     return (seen = out);
   }
   function markChunks(out: Uint8Array, x0: number, z0: number, x1: number, z1: number): void {
@@ -4686,7 +4705,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     veilShown.set(base);
     // Every ship's clearing (hers and the others'), as the shader parts the cloud round them.
     const r = Math.max(LAMP_REACH, NEAR_CLEAR) + VEIL_EDGE;
-    for (const [x0, z0, x1, z1] of TOWER_BOXES) markChunks(veilShown, x0, z0, x1, z1);
+    // (Slice 07) The wonders, seen through the cloud; not in the opening film's morning, whose sky holds one lighthouse (./mist.ts wondersNear).
+    if (!isFilming()) {
+      for (const [x0, z0, x1, z1] of WONDER_BOXES) markChunks(veilShown, x0 - VEIL_EDGE, z0 - VEIL_EDGE, x1 + VEIL_EDGE, z1 + VEIL_EDGE);
+      for (const [x0, z0, x1, z1] of TOWER_BOXES) markChunks(veilShown, x0, z0, x1, z1);
+    }
     if (lamp) markChunks(veilShown, lamp.x - r, lamp.z - r, lamp.x + r, lamp.z + r);
     for (const o of others) markChunks(veilShown, o.x - o.reach - VEIL_EDGE, o.z - o.reach - VEIL_EDGE, o.x + o.reach + VEIL_EDGE, o.z + o.reach + VEIL_EDGE);
     for (let i = 0; i < chunkPoolAt.length; i++) chunkPoolAt[i]!.veiled = veilShown[i] === 0;

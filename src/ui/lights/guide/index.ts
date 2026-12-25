@@ -5,7 +5,7 @@
 //   ┌────────────────────────────────────────────┐
 //   │ The House is in your hand. Tap the marked  │        and a pointer at the exact thing to touch:
 //   │ ground to put up a roof.                   │          a soft ring on a thing of the interface,
-//   └────────────────────────────────────────────┘          a small ink arrow over a thing in the town,
+//   └────────────────────────────────────────────┘          the pointing hand on a thing in the town,
 //   ┌ Blocks ┊ Auto [House] Tower …              ┐          a marked square of ground for the first roof
 //
 // Nothing is dimmed and play is never stopped: the note waits, and passes the moment the player does the
@@ -49,6 +49,8 @@ import { missionOver, todoDone, todoRows, type TodoRow } from './todo';
 import { CLAIMS, claimSpot, LOOK as CLAIM_LOOK, newGround } from './claim-spot';
 import { SMALL_REACH } from '@/empire/light';
 import { litColumn } from '../gate';
+import { shipName } from '../shipyard';
+import { nextShip } from './next-ship';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { fellableTrees, fellingOn } from '@/life/lights/work/fell.system';
@@ -97,7 +99,7 @@ export interface Guide {
   asking(): string | null;
   /**
    * (Home 06b5) The pointer at (x, y), its ray (origin, unit dir), would tap the fire: on its square or its flames,
-   * or (while the note asks for the fire) close enough under the arrow. The interface shows no piece's preview there.
+   * or (while the note asks for the fire) close enough by the hand. The interface shows no piece's preview there.
    */
   overFire(origin: readonly [number, number, number], dir: readonly [number, number, number], x: number, y: number): boolean;
   /**
@@ -152,12 +154,6 @@ const SAND = 5;
 const EVERY = 12;
 /** A note leaves, and the next comes, over this long (ms): never a jump. */
 const SWAP_MS = 380;
-
-const ARROW =
-  '<svg viewBox="0 0 24 30" aria-hidden="true" focusable="false"><g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
-  '<path class="lc-tutor-arrow-paper" d="M12.4 3.2c-.5 6.4-.3 12.6.1 19.6M5.6 16.8c2.4 2.6 4.8 5.6 6.9 9.4 1.6-3.8 3.6-7 6.2-9.8"/>' +
-  '<path class="lc-tutor-arrow-ink" d="M12.4 3.2c-.5 6.4-.3 12.6.1 19.6M5.6 16.8c2.4 2.6 4.8 5.6 6.9 9.4 1.6-3.8 3.6-7 6.2-9.8"/></g></svg>';
-
 export function createGuide(o: {
   empire(): Empire;
   source: GuideSource;
@@ -187,13 +183,15 @@ export function createGuide(o: {
   // listed; a click on that mission brings it back; the next mission's hint shows again.
   const tuck = iconButton('close', start.line('start.tuck'), { class: 'lc-tutor-tuck', attrs: { 'data-ui': 'tutor-tuck' } });
   const note = el('div', { class: 'lc-card lc-tutor-note', attrs: { 'data-ui': 'tutor-note', role: 'status', hidden: '' } }, [text, next, tuck]);
-  const arrow = el('div', { class: 'lc-tutor-point', attrs: { 'data-ui': 'tutor-point', 'aria-hidden': 'true', hidden: '' }, html: ARROW });
   const ring = el('div', { class: 'lc-tutor-ring', attrs: { 'data-ui': 'tutor-ring', 'aria-hidden': 'true', hidden: '' } });
   // (2026-12-15, Derek: "reuse the hand from the initial tutorial of the game … point you where the almanac is, the way
   // you should click … do it for the on-screen stuff too".) Free build's tutorial hand (../../tutorial.ts, its look in
   // ui.css), bouncing at the thing of the interface to click: from above at what is low on the screen, from below
   // (upside down) at what is high.
   const finger = el('div', { class: 'lc-tutor-hand lc-guide-hand', attrs: { 'data-ui': 'tutor-hand', 'aria-hidden': 'true', hidden: '' }, html: icon('point') });
+  // (Sea 46, Derek: "I don't know why it's an arrow instead of the pointing hand here") The same hand at a thing in the
+  // town, its fingertip on it; a few words over it where the step has them (`Step.hand`, the first tutorial's own look).
+  const handSays = el('div', { class: 'lc-tutor-say', attrs: { 'data-ui': 'tutor-say', hidden: '' } });
   const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   ghost.setAttribute('class', 'lc-tutor-ghost');
   ghost.setAttribute('data-ui', 'tutor-ghost');
@@ -226,7 +224,7 @@ export function createGuide(o: {
     const cam = o.camera?.pose();
     if (cam && awayTo) o.camera!.turn({ yaw: cam.yaw, pitch: cam.pitch, target: awayTo });
   });
-  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, arrow, finger, away.el, note]);
+  const root = el('div', { class: 'lc-tutor', attrs: { 'data-ui': 'tutor', 'data-ui-keep': '' } }, [ghost, ring, finger, handSays, away.el, note]);
   next.addEventListener('pointerdown', (e) => e.stopPropagation());
   tuck.addEventListener('pointerdown', (e) => e.stopPropagation());
   // (Home 09) The note is a way into the logbook: a tap on it (not on Next) opens it, and goes no further.
@@ -393,26 +391,22 @@ export function createGuide(o: {
     return n;
   };
   const partNeeds = (part: YardPart, cols: readonly P2[]): number => cols.length * PART_OF[part].storeys;
-  /** (Sea 28) The pieces each part takes whole: what `begun` is read against. */
-  const PART_COLS: Readonly<Record<YardPart, number>> = { slip: 4, shed: 4, long: 8, quay: 8, loft: 4, works: 4 };
   /** (Home 30) Since when the planned slip's four Docks stand with no yard come of them (ms; 0: they do not). */
   let slipSince = 0;
   const yardNow = (e: Empire): Facts['yard'] => {
     // (Sea 24) A yard standing: its next tier where the rules lay it (`Yard.grow`), its squares the ghost's.
     // (Sea 28) Her first yard, always: the guide speaks only of the one she has, whatever else stands; never of a new one.
+    // (Home 37) Only what stops it: a Dock gone from its slip. However big it is, it builds every ship.
     const ys = e.yards();
     if (ys.length > 0) {
-      const y = ys.find((x) => x.pieces) ?? ys[0]!;
-      const tier = y.tier ?? y.slip;
-      const g = y.grow ?? null;
-      if (!g) return { part: null, short: 0, tier };
-      if (g.cramped || !g.cols.length) return { part: g.part, short: 0, left: 0, tier, cramped: !!g.cramped };
+      const y = ys.find((x) => x.slip > 0) ?? ys[0]!;
+      const tier = y.slip, g = tier === 0 ? (y.grow ?? null) : null;
+      if (!g || g.part !== 'slip' || !g.cols.length) return { part: null, short: 0, tier };
       const none = { cols: [], y: 0 };
-      yardPlan = { parts: { slip: none, shed: none, long: none, quay: none, loft: none, works: none, [g.part]: { cols: [...g.cols], y: g.y } }, dx: 0, dz: 0 };
+      yardPlan = { parts: { slip: { cols: [...g.cols], y: g.y }, shed: none, long: none, quay: none, loft: none, works: none }, dx: 0, dz: 0 };
       growing = true;
-      const built = yardBuilt(g.part, g.cols, g.y);
-      const left = partNeeds(g.part, g.cols) - built;
-      return { part: g.part, short: Math.max(0, left - e.blocks), left, tier, begun: g.part === 'slip' || built > 0 || g.cols.length < PART_COLS[g.part] };
+      const left = partNeeds('slip', g.cols) - yardBuilt('slip', g.cols, g.y);
+      return { part: 'slip', short: Math.max(0, left - e.blocks), tier };
     }
     const fire = o.source.fire;
     // (Home 30: nor before her dock stands. Planned at the mend, the slip could share the water her pier was then laid on: on seed 12
@@ -703,8 +697,10 @@ export function createGuide(o: {
       gun: !!visible('[data-ui="gun-bubble"]'),
       yards: e.yards().length,
       ships: ships.length,
-      ironclad: ships.some((s) => s.kind === 'ironclad'),
-      ironcladGold: e.yards()[0]?.offers.find((x) => x.kind === 'ironclad')?.price,
+      next: (() => {
+        const n = nextShip(e);
+        return n && { ...n, name: shipName(n.kind) };
+      })(),
       // (Home 30: not while she still goes down the ways, where a click is the yard's.)
       afloat: ships.filter((s) => s.state !== 'building' && !goingDown.some((l) => l.ship === s.id)).length,
       houses: housesNow(),
@@ -977,15 +973,16 @@ export function createGuide(o: {
       case 'skiff':
         return skiffPoint();
       case 'boat': {
-        // (Sea 27) Her mended boat as she lies, over her masthead (a click on her takes the helm): drawn afloat, and
+        // (Sea 27) Her mended boat as she lies, a click on her takes the helm: drawn afloat, and
         // not while she is at a helm or out of the town's view.
         const h = hullOf(o.stage);
-        return h ? [h.x, h.y + 2.6, h.z] : null;
+        // (Sea 46: on her hull, where the click goes.)
+        return h ? [h.x, h.y + 0.35, h.z] : null;
       }
       case 'ship': {
-        // (Home 30) Her first ship as she is drawn, over her masthead: on her way to her mooring too.
+        // (Home 30) Her first ship as she is drawn, on her hull: on her way to her mooring too.
         const h = fleetOf(o.stage)[0];
-        return h ? [h.top.x, h.top.y + 0.4, h.top.z] : null;
+        return h ? [h.x, SEA_Y + 0.5, h.z] : null;
       }
       case 'town': {
         // (Neighbours 09) The town in sight's banner, a little over its foot (her roofs round it).
@@ -1014,7 +1011,7 @@ export function createGuide(o: {
       }
       case 'wreck': {
         const w = o.source.wreck?.() ?? null;
-        return w ? [w.x, level(Math.floor(w.x), Math.floor(w.z)) * CELL_H + 1.4, w.z] : null;
+        return w ? [w.x, level(Math.floor(w.x), Math.floor(w.z)) * CELL_H + 0.5, w.z] : null;
       }
       case 'discovery':
         return discoveredAt === null ? null : cellPoint(discoveredAt, 1.6);
@@ -1029,8 +1026,8 @@ export function createGuide(o: {
         return null;
       }
       case 'yard': {
-        const y = e.yards()[0];
-        return y ? cellPoint(y.at, 1.6) : null;
+        const ys = e.yards(), y = ys.find((x) => x.slip > 0) ?? ys[0];
+        return y ? cellPoint(y.at, 0.6) : null;
       }
       case 'tree': {
         // (Slice 04c) The nearest tree she may fell, at its top (where its timber mark comes under the pointer).
@@ -1211,6 +1208,25 @@ export function createGuide(o: {
     // (The fingertip is at (0.475, 0.95) of the drawing; drawn upside down when pointing up: ../../tutorial.ts.)
     place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
   };
+  /** (Sea 46) The hand's fingertip on a thing in the town, from above (from below where the top of the screen is too near). */
+  const handOver = (x: number, y: number, h: number): void => {
+    const size = fingerSize(), up = y < size + 70 && y < h / 2;
+    finger.classList.toggle('lc-guide-hand-up', up);
+    place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
+  };
+  /** The hand is on a thing in the town now (the note keeps clear of it). */
+  let inTown = false;
+  /** A few words over the hand, inside the screen. */
+  let saidWide = 0;
+  const sayOver = (words: string, at: { x: number; y: number }, w: number): void => {
+    if (handSays.textContent !== words || handSays.hidden) {
+      handSays.textContent = words;
+      handSays.hidden = false;
+      saidWide = handSays.offsetWidth;
+    }
+    const size = fingerSize(), up = finger.classList.contains('lc-guide-hand-up');
+    place(handSays, Math.max(8, Math.min(w - saidWide - 8, at.x - saidWide / 2)), up ? at.y + size + 16 : at.y - size - 44);
+  };
   const point = (): void => {
     const host = parent();
     // One note at a time (Home 05c): while the guide's note is up, the brush's own tip (the length stepper's
@@ -1219,9 +1235,9 @@ export function createGuide(o: {
     const says = !!written && !note.hidden && note.classList.contains('lc-tutor-in');
     if (host && host.classList.contains('lc-guide-says') !== says) host.classList.toggle('lc-guide-says', says);
     if (!host || !written || note.hidden || !note.classList.contains('lc-tutor-in')) {
-      hide(arrow);
       hide(ring);
       hide(finger);
+      hide(handSays);
       ghost.style.display = 'none';
       away.show(null, 0, 0);
       if (host?.classList.contains('lc-guide-marks')) host.classList.remove('lc-guide-marks');
@@ -1230,8 +1246,10 @@ export function createGuide(o: {
     const r0 = canvasBox(host);
     lift = 0;
     marks = [];
-    let ringOn = false, arrowOn = false, handOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0, plotOn = false;
+    let ringOn = false, handOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0, plotOn = false;
     awayTo = null;
+    /** The thing of the town pointed at, on the screen: the hand's, unless a piece is to be picked first. */
+    let there: { x: number; y: number } | null = null;
     let past: { x: number; y: number } | null = null;
     for (const target of targets) {
       if ('ui' in target) {
@@ -1313,8 +1331,7 @@ export function createGuide(o: {
         }
         partOn = i;
         ghostOn = i > 0;
-        place(arrow, x, y - 10);
-        arrowOn = true;
+        there = { x, y };
         break;
       }
       // (Slice 04e) The bread chain's next part: its squares still to build, pale on the ground.
@@ -1331,8 +1348,7 @@ export function createGuide(o: {
         }
         partOn = i;
         ghostOn = i > 0;
-        place(arrow, x, y - 10);
-        arrowOn = true;
+        there = { x, y };
         break;
       }
       // (Home 30) What earns more in a wait: the same, its squares pale on the ground.
@@ -1349,12 +1365,11 @@ export function createGuide(o: {
         }
         partOn = i;
         ghostOn = i > 0;
-        place(arrow, x, y - 10);
-        arrowOn = true;
+        there = { x, y };
         break;
       }
       // (Slice 04f) The orchard: every tree's own square pale on the plot, two apart as the orchard needs, the next one
-      // marked as before (its square breathes, the arrow over it).
+      // marked as before (its square breathes, the hand on it).
       if (target.world === 'plot' && plot) {
         let i = 0;
         for (const q of [plot, ...plotLeft]) {
@@ -1372,10 +1387,8 @@ export function createGuide(o: {
         const c = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([ax, az]) => o.worldToScreen([sq.x + ax, sq.y + 0.02, sq.z + az]));
         attr(square, 'points', c.map(([cx, cy]) => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' '));
         ghostOn = true;
-        // (The arrow stands a little above the square, clear of the house that will rise there.)
-        place(arrow, x, y - 10);
-      } else place(arrow, x, target.world === 'ripe' ? y - 8 : y);
-      arrowOn = true;
+      }
+      there = { x, y };
       break;
     }
     // Nothing of the interface pointed at: the thing the note is about is ringed.
@@ -1389,12 +1402,21 @@ export function createGuide(o: {
         handOn = true;
       }
     }
-    away.show(arrowOn || handOn ? null : past, r0.width, r0.height);
+    if (!handOn && there) {
+      handOver(there.x, there.y, r0.height);
+      handOn = true;
+    }
+    const words = there && handOn && !looking ? (written.hand?.(now!) ?? '') : '';
+    if (words) sayOver(words, there!, r0.width);
+    else hide(handSays);
+    // (Nor before there is anything to point at: her boat still sliding down the beach.)
+    note.classList.toggle('lc-tutor-by-hand', !!words || (!!written.hand && !handOn && !past));
+    inTown = !!there && !ringOn;
+    away.show(handOn ? null : past, r0.width, r0.height);
     // (Look 04: a tag over the squares she is to fill takes no tap from them: ../phone/phone.css.)
     host.classList.toggle('lc-guide-marks', ghostOn || partOn > 0);
     attr(ring, 'data-kind', look ? 'look' : 'tap');
     if (!ringOn) hide(ring);
-    if (!arrowOn) hide(arrow);
     if (!handOn) {
       hide(finger);
       lift = 0;
@@ -1422,7 +1444,7 @@ export function createGuide(o: {
 
   // (Home 06b5) The fire's own square is the fire's: a tap anywhere on it (its ground, its flames, a piece an old
   // save left there) is a tap on the fire, never a piece laid there, whatever is in hand (../gate.ts refuses the
-  // square to a run). While the note asks for the fire, a tap a little off it (under the arrow) is the fire's too,
+  // square to a run). While the note asks for the fire, a tap a little off it (by the hand) is the fire's too,
   // and builds it up (../fire.ts `asked`). Before, every tap under the arrow laid the House in hand behind it.
   const fireSquare = (): TapTarget[] => {
     const f = o.source.fire;
@@ -1441,7 +1463,7 @@ export function createGuide(o: {
     ];
   };
   offs.push(addTapTargets(o.stage, fireSquare));
-  /** The fire's square as the tap sees it (one box), with the arrow's point while its note is up. */
+  /** The fire's square as the tap sees it (one box), with the hand's point while its note is up. */
   const overFire = (origin: readonly [number, number, number], dir: readonly [number, number, number], x: number, y: number): boolean => {
     const t = fireSquare()[0];
     if (!t) return false;
@@ -1560,8 +1582,8 @@ export function createGuide(o: {
               const r = s.getBoundingClientRect();
               if (r.height > 0 && r.bottom > top - 8 - nh && r.top < top && r.left < hr.left + hr.width / 2 + half && r.right > hr.left + hr.width / 2 - half) top = Math.min(top, r.top - 4);
             }
-            // The arrow over that square stays in sight too.
-            const a = arrow.hidden ? null : arrow.getBoundingClientRect();
+            // The hand over that square stays in sight too.
+            const a = finger.hidden || !inTown ? null : finger.getBoundingClientRect();
             if (a && a.height > 0 && a.bottom > top - 8 - nh && a.top < tr.top && a.left < hr.left + hr.width / 2 + half && a.right > hr.left + hr.width / 2 - half) top = Math.min(top, a.top - 4);
           }
           note.style.bottom = `${Math.round(hr.bottom - top + 8)}px`;
@@ -1578,6 +1600,7 @@ export function createGuide(o: {
         if (t0 >= swapAt) {
           written = want;
           if (written && now) {
+            note.classList.toggle('lc-tutor-by-hand', !!written.hand);
             write(written, now);
             note.hidden = false;
             void note.offsetWidth;
@@ -1618,7 +1641,7 @@ export function createGuide(o: {
     },
     showYard() {
       const f = now ?? facts();
-      const ok = mission?.id === 'yard-grow' || api.show(['yard-grow', 'yard-next', 'yard-part'], 'yard-grow');
+      const ok = mission?.id === 'yard-next' || api.show(['yard-next'], 'yard-next');
       const part = f.yard?.part;
       const cols = part && yardPlan ? yardPlan.parts[part].cols : [];
       const cam = o.camera?.pose();

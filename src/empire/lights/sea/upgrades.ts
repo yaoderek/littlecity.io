@@ -16,9 +16,6 @@
 // 1.3–1.7 gold a second, felled trees and found buildings paying blocks): level 1 (100 gold, 6 blocks) is about a
 // minute and a half after the dock; level 2 (250, 15) a few minutes more; level 3 (600, 30) a goal of the first hour,
 // all nine of one ship 2,850 gold and 153 blocks.
-//
-// (Sea 24) Levels 2 and 3 need a bigger shipyard (UPGRADE_TIER, her best yard's tier: ./yard.ts): level 2 its timber
-// shed, level 3 its long slip. Level 1 needs none (the first boat's, bought before any yard).
 
 export type Upgrade = 'hull' | 'guns' | 'sails';
 export const UPGRADES: readonly Upgrade[] = ['hull', 'guns', 'sails'];
@@ -30,20 +27,12 @@ export const UPGRADE_TOP = 3;
 /** What each level adds: hits before she sinks, guns a side, a share of her pace. */
 export const UPGRADE = { hull: 2, guns: 1, sails: 0.12 } as const;
 
-/** The price of level 1, 2 and 3 of any upgrade, on any ship: gold and blocks, both. */
+/** The price of level 1, 2 and 3 of any upgrade, on any ship: gold and blocks, both. (Home 33: a cog's stage, a frigate's, a galleon's.) */
 export const UPGRADE_PRICE: readonly { gold: number; blocks: number }[] = [
   { gold: 100, blocks: 6 },
-  { gold: 250, blocks: 15 },
-  { gold: 600, blocks: 30 },
+  { gold: 500, blocks: 20 },
+  { gold: 2500, blocks: 70 },
 ];
-
-/** (Sea 24) The yard tier each level needs (her best yard's: ./yard.ts): level 1 none, 2 a shed, 3 the long slip. */
-export const UPGRADE_TIER: readonly number[] = [0, 2, 3];
-
-/** (Sea 24) The yard tier the next level of an upgrade at `level` needs (0: none; at the top, 0). */
-export function tierFor(level: number): number {
-  return level >= 0 && level < UPGRADE_TOP ? UPGRADE_TIER[Math.floor(level)]! : 0;
-}
 
 /** The key a ship's upgrades are saved by: `'first'` for the first boat, else her id. */
 export function shipKey(ship: 'first' | number | null | undefined): string {
@@ -100,12 +89,10 @@ export function paceWith(l: Levels): number {
 }
 
 /** Why an upgrade cannot be bought now, or null: it can. */
-export type UpgradeWhy = 'top' | 'yard' | 'gold' | 'blocks' | 'ship';
-/** `tier`: her best shipyard's (0: none); a level whose yard is not built yet is 'yard'. */
-export function upgradeWhy(level: number, gold: number, blocks: number, tier = Infinity): Exclude<UpgradeWhy, 'ship'> | null {
+export type UpgradeWhy = 'top' | 'gold' | 'blocks' | 'ship';
+export function upgradeWhy(level: number, gold: number, blocks: number): Exclude<UpgradeWhy, 'ship'> | null {
   const p = upgradePrice(level);
   if (!p) return 'top';
-  if (tier < tierFor(level)) return 'yard';
   if (gold < p.gold) return 'gold';
   if (blocks < p.blocks) return 'blocks';
   return null;

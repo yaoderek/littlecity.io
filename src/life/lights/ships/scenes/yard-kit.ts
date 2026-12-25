@@ -6,7 +6,7 @@
 
 // eslint-disable-next-line no-restricted-imports
 import type { Stage } from '@/app/lights-ready';
-import { SHIPS } from '@/empire/lights/sea/tuning';
+import { shipBlocks, SHIPS } from '@/empire/lights/sea/tuning';
 import type { ShipKind } from '@/empire/lights-api';
 import { partPhases } from '@/life/signals';
 
@@ -20,8 +20,9 @@ export function clearSlip(st: Stage): void {
 export function built(st: Stage, kind: ShipKind): number | null {
   const yard = st.e.yards()[0];
   if (!yard) return null;
-  st.grant({ gold: SHIPS[kind].price });
+  st.grant({ gold: SHIPS[kind].price, blocks: shipBlocks(kind) });
   const was = new Set(st.e.ships().map((s) => s.id));
+  st.e.unlockShip(kind);
   if (!st.e.buildShip(yard.key, kind)) return null;
   const id = st.e.ships().find((s) => !was.has(s.id))?.id ?? null;
   for (let i = 0; i < 4 * 400 && st.e.ships().find((s) => s.id === id)?.state === 'building'; i++) st.tick(0.25);

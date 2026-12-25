@@ -3,8 +3,8 @@ import type { GiftDef } from './define';
 
 export const isleship: GiftDef = {
   wonder: 'floating-isles',
-  slip: 4,
-  price: 4500,
+  price: 12000,
+  blocks: 240,
   minutes: 1.25,
   top: 2.2,
   turn: 34,

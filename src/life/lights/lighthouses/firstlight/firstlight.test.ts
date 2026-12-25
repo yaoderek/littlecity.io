@@ -1,16 +1,9 @@
 // Firstlight's rules (number 1: reach it, light it, free; the keeper's store once; its power) through createEmpire, and
 // its prepared scene opened as the shell opens it (src/app/lights-ready.ts `readyScene`, seed 7).
 import { describe, expect, test } from 'vitest';
-import { readyScene } from '@/app/lights-ready';
 import { createEmpire, type Empire, type EmpireEvents, type Find } from '@/empire/lights-api';
 import { contentOf, type ContentRules } from '@/empire/lights/shared/content';
-import { hullFits } from '@/empire/voyage/sailing';
-import { solidOf } from '@/empire/voyage/voyage';
-import { EMPIRE_SIZE } from '@/world/big/empire-world';
-import fallenTower from '../fallen-tower/fallen-tower.rules';
-import { OFF } from '../scenes';
 import firstlight, { KEEPERS_STORE } from './firstlight.rules';
-import scene from './light-first.scene';
 
 const FINDS: Find[] = [
   { id: 'beacon', kind: 'beacon', x: 100, z: 100, landmass: 1 },
@@ -71,26 +64,5 @@ describe('Firstlight', () => {
       expect(contentOf(e, firstlight)!.state()).toBe('dead');
     }
     expect(() => opened({ content: 'junk' })).not.toThrow();
-  });
-});
-
-describe("Firstlight's scene", () => {
-  test('the boat afloat within reach of number 1, dark: E lights it now', () => {
-    const r = readyScene(scene.from, 7, 1_700_000_000_000, [], scene);
-    const { plan, terrain, state } = r.boot;
-    const e = createEmpire(7, state.empire, 1_700_000_000_000, [firstlight, fallenTower]);
-    e.setFire(plan.landing.fire.x, plan.landing.fire.z);
-    e.setFinds(plan.finds);
-    e.setLighthouses(plan.lighthouses ?? []);
-    const me = contentOf(e, firstlight)!.place!;
-    expect(me.n).toBe(1);
-    const lying = state.voyage as { x: number; z: number; heading: number };
-    expect(Math.hypot(lying.x - (me.x + 0.5), lying.z - (me.z + 0.5))).toBeLessThanOrEqual(OFF);
-    expect(hullFits(solidOf(EMPIRE_SIZE, terrain.height, []).solid, lying.x, lying.z, lying.heading)).toBe(true);
-    expect(r.look).toMatchObject({ x: lying.x, z: lying.z, on: 'boat' });
-    expect(e.nextLighthouse()?.id).toBe(me.id);
-    expect(e.relightBlock(me.id)).toBeNull();
-    expect(e.relight(me.id)).not.toBeNull();
-    expect(contentOf(e, firstlight)!.state()).toBe('lit');
   });
 });

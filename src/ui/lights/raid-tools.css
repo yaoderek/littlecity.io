@@ -1,0 +1,29 @@
+/* Her first tools (Fighting 37, ./raid-tools.ts): the lesson's note is the guide's own, and stands where it does. */
+.lc-raid-tools {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+.lc-raid-tools .lc-guide-hand[hidden] { display: none; }
+.lc-raid-tools-mark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* Where the bomb falls: the red of the raid's marks, a light halo under it so it reads on any water. */
+.lc-raid-tools-mark path {
+  fill: color-mix(in srgb, #c8362f 22%, transparent);
+  stroke: #c8362f;
+  stroke-width: 2.6;
+  stroke-dasharray: 9 6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 1.5px #fffdf4) drop-shadow(0 0 1px #fffdf4);
+}
+/* The hand points at the bar: the note stands over it. */
+.lc-raid-tools .lc-raid-tools-up.lc-tutor-note { bottom: calc(176px + env(safe-area-inset-bottom)); }
+/* One note at a time: the guide's waits while she is shown. */
+.lc-lights.lc-tools-lesson .lc-tutor { display: none; }

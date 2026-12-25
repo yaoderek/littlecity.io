@@ -2,8 +2,9 @@
 import type { BoatDef } from './define';
 
 export const salvager: BoatDef = {
-  level: 4,
-  price: 2200,
+  unlock: 6500,
+  build: 2200,
+  blocks: 150,
   minutes: 0.8,
   top: 1.9,
   turn: 34,

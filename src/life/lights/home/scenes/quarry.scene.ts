@@ -19,7 +19,7 @@ export default defineScene({
   sees: 'By the town: three Quarries along a rock face at levels 1, 2 and 3 (a gantry, then the treadwheel crane). Click one for its card. Pick the Quarry on the build bar and place it at the rock: it turns to the face by itself, and costs gold.',
   from: 'town',
   make({ st }) {
-    st.grant({ gold: 9000, blocks: 200 });
+    st.grant({ gold: 20000, blocks: 200 });
     while (st.feedFire());
     st.look();
     // WRITTEN: the lit land has no long rock face, so one is raised (the land tools do it in play), along the north of the nearest open ground, its trees felled.
@@ -64,7 +64,7 @@ export default defineScene({
       pts.push([x, at.z + ROCK]);
     }
     st.tick(65);
-    st.grant({ setGold: 420, setBlocks: 30 });
+    st.grant({ setGold: st.e.specials().find((x) => x.piece === 'quarry')!.price + 200, setBlocks: 30 });
     round = pts.flatMap(([x, z]) => [[x - 1, 0.6, z + 2.5], [x + 2, 0.6, z + 2.5], [x + 0.5, 4.4, z]] as [number, number, number][]);
     return { x: at.x + 4.5, z: at.z + ROCK + 1, zoom: 3 };
   },

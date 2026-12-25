@@ -34,12 +34,18 @@ Everything is a function of `t`, so a held moment is the moment played. Cover th
 | `sea.ts` | the sea's height in numbers, sum for sum as the shader has it: `lies()` sets a hull on it |
 | `strokes.ts` | lightning, beams, rings of light |
 | `shapes.ts` | a claw of foam, a drop, a gull |
+| `water.ts` | `Water`: the great wave (its section, its foam, the eye in it) and water flung up from a point; `onWall()` sets a boat on its foot |
+| `arm.ts` | a kraken's arm, six ways of bending; set and lean it with a matrix |
+| `../sound.ts` | `FilmSound`: a film's sounds, piano, beds and silences written against its clock (the opening's: `../../opening/trailer/score.ts`) |
 | `pack.ts` | the game's meshes at sixteen bytes a corner (a worker can do it) |
 
 ## Traps
 
 - An impact frame is a flash: two or three frames, and never more than three flashes in any second. Nothing checks this for you.
-- `ink.sea` draws over whatever stands lower than it: put a boat on it with `lies()`, on a wall's foot with the film's `onWall()`.
+- `ink.sea` draws over whatever stands lower than it: put a boat on it with `lies()`, on a wall's foot with `onWall()` (`water.ts`).
 - Close to a hull, put the eye in her own frame, or the next sea will be between them.
+- A lantern's reach that lights a tall thing also turns the sea under it to sand: give `ink.sea` a shorter one of its own (`uEmber`).
+- A frame of a film that throws, a card that is lost or a worker that fails must bring the film to its end, never stop it (`opening/film.ts` `drop`).
+- Play it through, not only held: `tools/film/play.mjs` records its sound, its frame times and that it ends.
 - `scale` is how large the pictures are drawn against the page (1.25: crisper lines than the screen). Lower it on a weak machine.
 - `fwidth` belongs in fragment code only (`cut`); the vertex shaders share `COMMON`, not `FRAG`.

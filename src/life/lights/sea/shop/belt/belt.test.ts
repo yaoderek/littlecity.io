@@ -1,4 +1,5 @@
 // Her belt at the helm (Sea 43): what each thing from the Shop does when it is used, and the two that work by themselves.
+import { PAY } from '@/empire/lights/sea/pay';
 import { describe, expect, test } from 'vitest';
 import { claimShips, goneOf, shipsSeen } from '@/empire/lights/fighting/foes';
 import { USED, type GearId } from '@/empire/lights/sea/gear';
@@ -118,7 +119,7 @@ describe('her belt', () => {
     expect(s.b.use('grapnel')).toBe('ok');
     s.run(BELT.haul + 0.3);
     expect(s.target.taken).toBe(80);
-    expect(s.e.gold - gold).toBeGreaterThanOrEqual(BELT.loot + 80 * BELT.plunder);
+    expect(s.e.gold - gold).toBeGreaterThanOrEqual(PAY.boarded.least + 80 * PAY.boarded.hit);
     expect(s.b.grapple).toBeNull();
   });
 

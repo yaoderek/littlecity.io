@@ -1,4 +1,4 @@
-// The towns' acts at sea (Neighbours 03): "Hail <name>" on her berth once she is in sight, once; the net not
+// The towns' acts at sea (Neighbours 03): "Talk to <name>" on her berth once she is in sight, once; the net not
 // offered while a town's act is. (Slice 03: take-on, give and the bringing alongside are cut.)
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -7,7 +7,8 @@ import type { Empire } from '@/empire/lights-api';
 import { orchardTown, play, town, TOWNS } from '@/empire/lights/testing';
 import { addLines } from '@/i18n';
 import harbour from '@/life/lights/towns/kinds/harbour/harbour.rules';
-import harbourLines from '@/life/lights/towns/kinds/harbour/harbour.lines';
+import { says } from '@/life/lights/towns/mood/mood.show';
+import voices from '@/life/lights/towns/voices/voices.lines';
 import blocks from '@/life/lights/towns/cargo/blocks/blocks.rules';
 import aLoad from '@/life/lights/towns/cargo/a-load/a-load.rules';
 import { ringOf, tickHail, useTownsAtSea } from '@/life/lights/towns/hail';
@@ -19,7 +20,7 @@ import lines from './towns.lines';
 
 addLines(lines.byLang);
 addLines(actsLines.byLang);
-addLines(harbourLines.byLang);
+addLines(voices.byLang);
 
 const CONTENT = [harbour, blocks, aLoad];
 const HALE = { ...TOWNS[0]!, character: 'harbour' as const };
@@ -67,13 +68,13 @@ afterEach(() => {
 });
 
 describe("the towns' acts at sea", () => {
-  it('her berth wears "Hail Hale" once she is in sight, and only near her', () => {
+  it('her berth wears "Talk to Hale" once she is in sight, and only near her', () => {
     const e = empire();
     atSea(e);
     const near = inReach(allActs(), world(e, { x: 106, z: 90.5 }));
     expect(ringed(near, null)?.act.name).toBe('hail');
     expect(ringed(near, null)?.target.id).toBe('hale');
-    expect(ringed(near, null)!.act.word(world(e, { x: 106, z: 90.5 }), ringed(near, null)!.target)).toBe('Hail Hale');
+    expect(ringed(near, null)!.act.word(world(e, { x: 106, z: 90.5 }), ringed(near, null)!.target)).toBe('Talk to Hale');
     // (In the mist, or far off: not offered.)
     expect(inReach(allActs(), world(e, { x: 106, z: 90.5 }, 0)).some((o) => o.act.name === 'hail')).toBe(false);
     expect(inReach(allActs(), world(e, { x: 90, z: 90.5 })).some((o) => o.act.name === 'hail')).toBe(false);
@@ -99,10 +100,10 @@ describe("the towns' acts at sea", () => {
     expect(e.towns().find((q) => q.id === 'hale')!.met).toBe(true);
     expect(bells).toBe(1);
     expect(said).toEqual([expect.objectContaining({ ui: 'town-name', text: 'Hale', name: true })]);
-    // Her lines: greeting, make; each held a few seconds before the next.
+    // Its lines, in its own voice: a greeting, what its trader pays for; each held a few seconds before the next.
     for (let i = 0; i < 40; i++) tickHail(0.5);
     // (Neighbours 09) And her terms: hailed and not wary of her, she may be asked to join.
-    expect(said.slice(1).map((l) => l.text)).toEqual(['Hale here. Well met, neighbour.', 'We make wool.', 'Your banner over Hale? For 800 gold, we are yours.']);
+    expect(said.slice(1).map((l) => l.text)).toEqual((['neutral', 'wants', 'terms'] as const).map((m) => says('Hale', m, { good: 'apples', gold: '1,000' })));
     expect(said.slice(1).every((l) => l.ui === 'town-says' && !l.name)).toBe(true);
     // Hailed: no second hail at her pier; the join is offered there now.
     expect(inReach(allActs(), w).some((q) => q.act.name === 'hail')).toBe(false);

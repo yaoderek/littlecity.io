@@ -4,6 +4,7 @@
 // will come down is drawn on the water; turn out of that, and shoot while the claws are up (long enough for a ball laid as
 // they lift). Struck open, it drops the rock. Three to five balls. Sail on and it sinks back.
 
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { goneOf, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -37,8 +38,6 @@ export const CRAB = {
   bored: 5,
   lost: 40,
   most: 130,
-  gold: 26,
-  more: 34,
 } as const;
 
 export type CrabPhase = 'rise' | 'shut' | 'lift' | 'open' | 'reel' | 'dead' | 'sink';
@@ -115,7 +114,7 @@ export default defineRules<{ met: number; beaten: number }, Crab>({
       if (k.taken >= k.hits) {
         go(k, 'dead');
         bag.beaten++;
-        teller.tell('dead', k.x, k.z, { gold: coin(ctx, k.x, k.z, CRAB.gold + CRAB.more * k.strong) });
+        teller.tell('dead', k.x, k.z, { gold: coin(ctx, k.x, k.z, at(PAY.beasts.crab, stageOf(ctx.s, k.x, k.z))) });
       } else {
         go(k, 'reel');
         teller.tell('hit', k.x, k.z);

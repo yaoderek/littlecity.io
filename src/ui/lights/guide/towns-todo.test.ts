@@ -37,7 +37,7 @@ describe("the logbook's stop for a town", () => {
     useTownsAtSea({ empire: e, towns: [hale], piers: new Map(), stand: () => 0, bell: () => {} });
     expect(townStops()).toEqual([]);
     noteSighted('hale');
-    expect(texts()).toEqual(['Hail Hale']);
+    expect(texts()).toEqual(['Talk to Hale']);
     expect(townStops()[0]!.picture(null as never)).toEqual({ icon: 'town-harbour' });
     const hail = townStops()[0]!.id;
     expect(hail).toBe('town-hale:hail');
@@ -46,8 +46,8 @@ describe("the logbook's stop for a town", () => {
     expect(todoDone(factsAt({ chapter: 4 }), hail)).toBe(false);
     neighboursOf(e).hail('hale');
     expect(e.towns()[0]!.stance).toBe('neutral');
-    expect(texts()).toEqual(['Ask Hale to join: 800 gold']);
-    expect(townStops()[0]!.cost?.(null as never)).toEqual({ gold: 800 });
+    expect(texts()).toEqual(['Ask Hale to join you: 1,000 gold']);
+    expect(townStops()[0]!.cost?.(null as never)).toEqual({ gold: 1000 });
     // Gone from the list, the hail's line is read as done (the Missions tick it as it leaves).
     expect(todoDone(factsAt({ chapter: 4 }), hail)).toBe(true);
   });
@@ -59,7 +59,7 @@ describe("the logbook's stop for a town", () => {
     e.setTowns([HALE, FAR]);
     useTownsAtSea({ empire: e, towns: [hale, far], piers: new Map(), stand: () => 0, bell: () => {} });
     noteSighted(['hale', far.id]);
-    expect(texts()).toEqual([`Hail ${far.name}`]);
+    expect(texts()).toEqual([`Talk to ${far.name}`]);
   });
 
   it('Ask her to join for her price once she is friendly', () => {
@@ -69,6 +69,6 @@ describe("the logbook's stop for a town", () => {
     const e = empire(snap as unknown as Record<string, unknown>);
     useTownsAtSea({ empire: e, towns: [hale], piers: new Map(), stand: () => 0, bell: () => {} });
     noteSighted('hale');
-    expect(texts()).toEqual(['Ask Hale to join: 800 gold']);
+    expect(texts()).toEqual(['Ask Hale to join you: 1,000 gold']);
   });
 });

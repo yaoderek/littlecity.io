@@ -14,13 +14,15 @@
 // Its bag (`state.content.wreckage`): the wreckage afloat (where, since when, what it is worth) and a counter for
 // its ids. What was taken is kept a few seconds for the drawing, not saved.
 
+import { at, PAY, stageOf, type Pay, type Stage } from '@/empire/lights/sea/pay';
 import { boatOf } from '@/empire/lights/sea/boats';
 import { key } from '@/core/grid';
 import { foesOf, prizesOf, shipsSeen } from '@/empire/lights/fighting/foes';
 import type { Ctx } from '@/empire/lights/shared/context';
+import { raiderSunk } from '@/empire/lights/neighbours/memory';
 import { defineRules } from '@/empire/lights/shared/content';
 import { duelTold } from '../duel/duel.rules';
-import { gunsLostOf } from '../wonder-guns/wonder-guns.rules';
+import { gunsFound, gunsLostOf } from '../wonder-guns/wonder-guns.rules';
 
 export const WRECK = {
   /** Seconds it floats. */
@@ -31,11 +33,6 @@ export const WRECK = {
   fresh: 4,
   /** Seconds a taking is kept for the drawing. */
   told: 5,
-  /** What each leaves: gold and blocks. A ship of hers by its kind (another kind: `ship`). */
-  foe: { gold: 30, blocks: 3 },
-  gun: { gold: 50, blocks: 6 },
-  ship: { gold: 20, blocks: 4 },
-  kinds: { first: { gold: 5, blocks: 2 }, dinghy: { gold: 5, blocks: 1 }, cog: { gold: 20, blocks: 4 }, galleon: { gold: 45, blocks: 8 }, ironclad: { gold: 90, blocks: 16 } } as Record<string, { gold: number; blocks: number }>,
   /** Columns looked round for water when something goes down on land (a gun tower). */
   shore: 10,
   /** At most this many afloat at once (the oldest goes under first). */
@@ -44,7 +41,7 @@ export const WRECK = {
 
 /** Owners whose foes leave no wreckage here (they have their own, or are not ships: the kraken's arms leave its hoard, ../kraken; the Grey Court's
  * warships their own, more: ../foes/grey-navy). */
-const NOT = new Set(['hulk', 'wonder-guns', 'kraken', 'serpent', 'harpooners', 'grey-navy', 'red-pair', 'iron-fleet', 'fight-colossus', 'fight-floating-isles', 'fight-cathedral']);
+const NOT = new Set(['town-guns', 'hulk', 'wonder-guns', 'kraken', 'serpent', 'harpooners', 'grey-navy', 'red-pair', 'iron-fleet', 'fight-colossus', 'fight-floating-isles', 'fight-cathedral']);
 
 export type WreckFrom = 'foe' | 'ship' | 'gun';
 
@@ -78,7 +75,7 @@ export interface Wreckage {
   readonly taken: readonly WreckTaken[];
   /** Seconds of play now (the drawing's clock for its float). */
   readonly now: number;
-  /** Leaves wreckage at (x, z) now (`from` says what went down; its worth is WRECK's for that, or `worth`). */
+  /** Leaves wreckage at (x, z) now (`from` says what went down; its worth is the table's for that, or `worth`). */
   leave(x: number, z: number, from: WreckFrom, kind?: string, worth?: { gold: number; blocks: number }): Wreck;
 }
 
@@ -97,11 +94,14 @@ function readWreck(v: unknown): Wreck | null {
   return { id: num(o.id, 0), x: o.x, z: o.z, at: num(o.at, 0), from, gold: Math.max(0, Math.floor(num(o.gold, 0))), blocks: Math.max(0, Math.floor(num(o.blocks, 0))) };
 }
 
-/** What wreckage of `from` (and, a ship of hers, of `kind`) is worth. */
-export function worthOf(from: WreckFrom, kind?: string): { gold: number; blocks: number } {
-  if (from === 'gun') return WRECK.gun;
-  if (from === 'foe') return WRECK.foe;
-  return (kind && WRECK.kinds[kind]) || WRECK.ship;
+/** What wreckage of `from` is worth: a foe or a ship of hers by its `kind`, a gun by its water (the one table: @/empire/lights/sea/pay). */
+export function worthOf(from: WreckFrom, kind?: string, stage: Stage = 1): Pay {
+  if (from === 'gun') return { gold: at(PAY.gun.gold, stage), blocks: PAY.gun.blocks };
+  if (from === 'foe') {
+    const p = kind === 'longship' || kind === 'sloop' ? PAY.foes[kind] : PAY.foes.other;
+    return { gold: p.gold, blocks: p.blocks };
+  }
+  return (kind ? PAY.hers[kind] : undefined) ?? PAY.hers.other!;
 }
 
 export default defineRules<WreckageBag, Wreckage>({
@@ -132,7 +132,8 @@ export default defineRules<WreckageBag, Wreckage>({
     };
     const leave = (x0: number, z0: number, from: WreckFrom, kind?: string, worth?: { gold: number; blocks: number }): Wreck => {
       const { x, z } = afloatNear(x0, z0);
-      const w: Wreck = { id: bag.n++, x, z, at: s.played, from, ...(worth ?? worthOf(from, kind)) };
+      if (from === 'foe') raiderSunk(ctx, x, z); // (Neighbours 10: a town it lay off is grateful)
+      const w: Wreck = { id: bag.n++, x, z, at: s.played, from, ...(worth ?? worthOf(from, kind, stageOf(s, x, z))) };
       bag.afloat.push(w);
       if (bag.afloat.length > WRECK.most) bag.afloat.splice(0, bag.afloat.length - WRECK.most);
       return w;
@@ -153,7 +154,7 @@ export default defineRules<WreckageBag, Wreckage>({
         for (const [id, f] of seen) {
           if (now.has(id) || prizes.has(id)) continue;
           if (s.played - f.hitAt <= WRECK.fresh || f.taken >= f.hits - 1) {
-            leave(f.x, f.z, 'foe');
+            leave(f.x, f.z, 'foe', f.owner);
             changed = true;
           }
         }
@@ -188,7 +189,9 @@ export default defineRules<WreckageBag, Wreckage>({
         for (const l of gunsLostOf(ctx)) {
           if (done.has(l)) continue;
           done.add(l);
-          leave(l.x, l.z, 'gun');
+          // (Home 33) A wonder held by guns alone pays as they fall, each its share of the wonder's gold.
+          const all = PAY.gunWonders[l.wonder], n = gunsFound(ctx, l.wonder);
+          leave(l.x, l.z, 'gun', undefined, all && n ? { gold: Math.round(all / n), blocks: PAY.gun.blocks } : undefined);
           changed = true;
         }
         // Her ships sail through it: taken at once.
@@ -198,11 +201,11 @@ export default defineRules<WreckageBag, Wreckage>({
           for (const w of bag.afloat) {
             const by = ships.find((o) => Math.hypot(o.x - w.x, o.z - w.z) <= WRECK.pick);
             if (by) {
-              const at = key(Math.max(0, Math.floor(w.x)), 0, Math.max(0, Math.floor(w.z)));
+              const cell = key(Math.max(0, Math.floor(w.x)), 0, Math.max(0, Math.floor(w.z)));
               // (Sea 43) A salvage barge gets more out of it.
               const n = boatOf(by.craft.kind)?.wreckage ?? 1, got = n > 1 ? { ...w, gold: w.gold * n, blocks: w.blocks * n } : w;
-              if (got.gold > 0) ctx.payGold(got.gold, at, 'salvage');
-              if (got.blocks > 0) ctx.addBlocks(got.blocks, at, 'salvage');
+              if (got.gold > 0) ctx.payGold(got.gold, cell, 'salvage');
+              if (got.blocks > 0) ctx.addBlocks(got.blocks, cell, 'salvage');
               taken.push({ wreck: got, by: by.key, at: s.played });
               changed = true;
             } else if (s.played - w.at >= WRECK.floats) changed = true;

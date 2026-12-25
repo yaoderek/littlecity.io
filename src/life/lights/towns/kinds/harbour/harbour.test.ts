@@ -1,10 +1,8 @@
-// The harbour town, a kind of town: it covers every character the town-maker draws, makes something in each,
-// its hail's lines are in its lines file in every language; a second kind covering one of its characters throws.
+// The harbour town, a kind of town: it covers every character the town-maker draws, makes something in each; a second kind covering one of its characters throws.
 import { describe, expect, test } from 'vitest';
 import { CHARACTERS, defineKind, kindFor, kindsOf } from '@/empire/lights/neighbours/slots';
 import type { Ctx } from '@/empire/lights/shared/context';
 import harbour from './harbour.rules';
-import lines from './harbour.lines';
 
 describe('the harbour town', () => {
   test('covers every character, and makes something in each', () => {
@@ -25,11 +23,5 @@ describe('the harbour town', () => {
     harbour.install({ ctx, bag: {}, seed: 1 });
     const other = defineKind({ ...harbour.kind, name: 'other', covers: ['hill'] });
     expect(() => other.install({ ctx, bag: {}, seed: 1 })).toThrow(/hill/);
-  });
-
-  test('its hail\'s lines are in its lines file, in every language', () => {
-    const l = harbour.kind.lines;
-    const keys = [...Object.values(l.greet), l.makes, l.terms, l.redSails];
-    for (const lang of Object.values(lines.byLang)) for (const k of keys) expect((lang as Record<string, unknown>)[k]).toBeTruthy();
   });
 });

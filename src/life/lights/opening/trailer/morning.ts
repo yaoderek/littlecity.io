@@ -3,6 +3,7 @@
 
 import type { EyePose } from '@/render/api';
 import { clamp, hash, smooth } from '../../films/ink/maths';
+import { FILM } from './beats';
 import { writeTitle } from './title';
 
 /** Seconds of the film: the title is written from… to…; all of it is gone by. */
@@ -13,6 +14,7 @@ export class Morning {
   readonly canvas = document.createElement('canvas');
   private readonly g: CanvasRenderingContext2D | null;
   private yaw: number | null = null;
+  placed: { title: [number, number, number]; tower: [number, number]; horizon: number } | null = null;
 
   constructor(parent: HTMLElement) {
     this.canvas.dataset.ui = 'opening-morning';
@@ -27,7 +29,8 @@ export class Morning {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     if (t < 28 || t >= TITLE.gone || !eye) return;
-    this.yaw ??= eye.yaw;
+    // (The tower keeps the place the still view gives it once the eye comes down: not the first eye seen, which may not have come to the beach yet.)
+    if (this.yaw === null || t <= FILM.down) this.yaw = eye.yaw;
     const f = h / 2 / Math.tan((eye.fov * DEG) / 2), flat = h / 2 + Math.tan(eye.pitch * DEG) * f, left = 1 - smooth(TITLE.go, TITLE.gone, t);
     // The tower, ten degrees high, its foot lost in the morning's mist.
     const off = ((this.yaw + (w < h ? -8 : -24) - eye.yaw) * DEG), x = w / 2 - Math.tan(off) * f, tall = Math.tan(11 * DEG) * f;
@@ -45,13 +48,13 @@ export class Morning {
       for (const [a, b] of [...step].reverse()) g.lineTo(x + a * tall, flat - b * tall);
       g.fill();
     }
-    // Gulls, on twos.
+    // Gulls, on twos; over the title or under it, never across it.
     const two = Math.floor(t * 12);
     g.globalAlpha = 0.85 * left * smooth(29.6, 30.2, t);
     g.strokeStyle = dark;
     g.lineCap = 'round';
     for (let i = 0; i < 6; i++) {
-      const s = (0.012 + 0.012 * hash(i, 2)) * Math.max(w, h) * 0.6, gx = w * (0.12 + 0.13 * i + 0.05 * hash(i, 3)) + (t - 30) * w * 0.012 * (1 + hash(i, 4)), gy = flat - tall * (0.5 + 1.1 * hash(i, 5)) - 4 * Math.sin(t + i), up = Math.sin(two * 0.9 + i * 2) * 0.35 + 0.25;
+      const s = (0.012 + 0.012 * hash(i, 2)) * Math.max(w, h) * 0.6, gx = w * (0.12 + 0.13 * i + 0.05 * hash(i, 3)) + (t - 30) * w * 0.012 * (1 + hash(i, 4)), sky = flat - tall * (0.5 + 1.1 * hash(i, 5)) - 4 * Math.sin(t + i), gy = sky > h * 0.05 && sky < h * 0.31 ? (i % 2 ? h * (0.3 + 0.075 * hash(i, 6)) : h * (0.02 + 0.035 * hash(i, 7))) : sky, up = Math.sin(two * 0.9 + i * 2) * 0.35 + 0.25;
       g.lineWidth = Math.max(1.4, s * 0.11);
       g.beginPath();
       g.moveTo(gx - s, gy - s * up);
@@ -59,6 +62,7 @@ export class Morning {
       g.quadraticCurveTo(gx + s * 0.45, gy - s * (up + 0.35), gx + s, gy - s * up);
       g.stroke();
     }
+    this.placed = { title: [w * (w < h ? 0.5 : 0.53), h * 0.2, Math.min(w * 0.82, 620, h * 0.95)], tower: [Math.round(x), Math.round(tall)], horizon: Math.round(flat) };
     g.globalAlpha = left;
     const k = clamp((t - TITLE.from) / (TITLE.to - TITLE.from));
     if (k > 0) writeTitle(g, k, w * (w < h ? 0.5 : 0.53), h * 0.2, Math.min(w * 0.82, 620, h * 0.95), dark);

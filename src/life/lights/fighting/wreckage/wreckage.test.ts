@@ -1,6 +1,7 @@
 // Wreckage (Slice 02, item 3): what goes down floats a minute; her ship sailing through it takes its gold and
 // blocks into her store at once.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { describe, expect, test } from 'vitest';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
 import { gunSea, HER } from '../guns/sea';
@@ -26,8 +27,8 @@ describe('wreckage', () => {
     expect(w.afloat).toEqual([]);
     expect(w.taken.map((t) => t.wreck.from)).toEqual(['gun']);
     const after = store(sea.e);
-    expect(after.gold - before.gold).toBe(WRECK.gun.gold);
-    expect(after.blocks - before.blocks).toBe(WRECK.gun.blocks);
+    expect(after.gold - before.gold).toBe(PAY.gun.gold[0]);
+    expect(after.blocks - before.blocks).toBe(PAY.gun.blocks);
   });
 
   test('left alone it goes under after a minute and pays nothing', () => {
