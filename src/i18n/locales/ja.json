@@ -361,6 +361,8 @@
   "Buildings": "建物",
   "Buy {n}": "{n}個買う",
   "+{rate}/s": "+{rate}/秒",
+  "+{n}/min": "+{n}/分",
+  "Blocks a minute": "1分あたりのブロック",
   "Market stall": "市場の屋台",
   "Shop": "お店",
   "Inn": "宿屋",

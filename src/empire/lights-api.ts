@@ -392,6 +392,8 @@ export interface Empire {
    * starts at `rate` and fills in. Only the count reads it: prices, the guide, the scenes and the sim keep `rate`.
    */
   readonly shownRate: number;
+  /** (Home 31) The Blocks a minute her works make now: the sum of what the rules pay (`home/rules.ts` cutTick). */
+  readonly blocksAMinute?: number;
   readonly blocks: number;
   readonly people: number;
   /** How many the town's sound houses hold (one person per two house blocks). */

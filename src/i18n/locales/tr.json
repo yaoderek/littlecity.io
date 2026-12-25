@@ -368,6 +368,8 @@
   "Buildings": "Binalar",
   "Buy {n}": "{n} tane al",
   "+{rate}/s": "+{rate}/sn",
+  "+{n}/min": "+{n}/dk",
+  "Blocks a minute": "Dakikada blok",
   "Market stall": "Pazar tezgâhı",
   "Shop": "Dükkân",
   "Inn": "Han",

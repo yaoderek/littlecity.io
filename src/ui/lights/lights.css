@@ -28,6 +28,9 @@
 }
 .lc-lights-count[hidden], .lc-lights-goal[hidden] { display: none; }
 .lc-lights-count .lc-stat-glyph .lc-coin { width: 16px; height: 16px; }
+.lc-blocks-rate { display: inline-flex; align-items: center; gap: 5px; }
+.lc-blocks-rate[hidden] { display: none; }
+.lc-count-block { display: block; width: 18px; height: 18px; }
 .lc-gold, .lc-town, .lc-lights-goal {
   appearance: none;
   -webkit-appearance: none;

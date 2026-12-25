@@ -361,6 +361,8 @@
   "Buildings": "건물",
   "Buy {n}": "{n}개 사기",
   "+{rate}/s": "+{rate}/초",
+  "+{n}/min": "+{n}/분",
+  "Blocks a minute": "분당 블록",
   "Market stall": "장터 노점",
   "Shop": "가게",
   "Inn": "여관",

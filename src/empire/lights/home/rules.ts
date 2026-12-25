@@ -569,6 +569,11 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     get shownRate() {
       return home.shownRate();
     },
+    get blocksAMinute() {
+      let n = 0;
+      for (const p of ctx.list) if (isWork(p.kind) && p.work) n += p.work.blocks;
+      return (n * 60) / BLOCK_WORKS.every;
+    },
     get people() {
       return ctx.awake();
     },

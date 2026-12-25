@@ -369,6 +369,8 @@
   "Buildings": "Gebäude",
   "Buy {n}": "{n} kaufen",
   "+{rate}/s": "+{rate}/s",
+  "+{n}/min": "+{n}/Min.",
+  "Blocks a minute": "Blöcke pro Minute",
   "Market stall": "Marktstand",
   "Shop": "Laden",
   "Inn": "Gasthaus",

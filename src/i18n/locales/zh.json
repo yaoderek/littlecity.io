@@ -361,6 +361,8 @@
   "Buildings": "建筑",
   "Buy {n}": "买 {n} 个",
   "+{rate}/s": "+{rate}/秒",
+  "+{n}/min": "+{n}/分",
+  "Blocks a minute": "每分钟方块数",
   "Market stall": "集市摊位",
   "Shop": "商店",
   "Inn": "客栈",
