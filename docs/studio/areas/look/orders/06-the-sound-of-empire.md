@@ -35,3 +35,10 @@ He has heard that and asks for more: the bar is a film score and a living world,
 - Not in the Free game (its digest must not change). The volume switch governs all of it. The film's sound starts only after a click, as browsers demand.
 - Do not touch the film's pictures (`src/life/lights/opening/` but for `sound.ts`).
 - First send: the opening score, as the film with its sound on, and as an .mp3 with its path. New lines in the sound room for all of it, so Derek can press each one.
+
+## Result
+
+**1. The opening's score** (2026-12-25): "The Lamp Goes Out", 35.9 s and four seconds of ringing. `tools/music/opening.py` (score), `storm.py` (its storm), `orchestra.py`
+(the players: VSCO 2 CE and VCSL, CC0). Files: `public/music/empire/opening.mp3`, `public/sound/empire/opening-storm.mp3`. The film no longer fetches the
+guns', beasts', sky's, ship's and dread's sounds or the piano. It is in `trailer/score.ts`; the `opening/sound.ts` this order names is a check of the landing, not sound.
+Three lines of `opening/film.ts` changed, all of its sound: how it is let go at the end.

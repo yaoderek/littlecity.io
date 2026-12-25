@@ -353,7 +353,7 @@ BALANCE = dict(night=-1, storm=-1, under=-1, terror=-1.5, breath=0, wave=1.5, fa
 def held_back(x, tail):
     """Where the film stops, what rings stops too (a hall would run on through the silence)."""
     t = np.arange(len(x)) / SR
-    g = np.interp(t, [0, AT.out, AT.out + .35, AT.wind - .3, AT.wind, AT.blow - .13, AT.blow - .05, AT.blow - .004, AT.hang - .02, AT.hang + .2, AT.draw, AT.thrown], [1, 1, .3, .3, 1, 1, tail, 1, 1, tail, .7, 1])
+    g = np.interp(t, [0, AT.out, AT.out + .35, AT.wind - .3, AT.wind, AT.blow - .13, AT.blow - .05, AT.blow - .004, AT.hang - .02, AT.hang + .2, AT.draw, AT.thrown, AT.lands - .09, AT.lands - .05, AT.lands - .004, AT.falls - .16, AT.falls - .09, AT.falls - .004], [1, 1, .3, .3, 1, 1, tail, 1, 1, tail, .7, 1, 1, .4, 1, 1, tail, 1])
     return x * g[:, None].astype(np.float32)
 
 
@@ -386,6 +386,7 @@ def mix():
     s = eq(halled(w, wet=.7, rt=2.2), ('hp', 26))
     # The storm makes room where the tune lies, and steps back while the music strikes.
     s = eq(s, ('peak', 420, -2.5, .6), ('peak', 1800, -2, .7))
+    s *= np.interp(np.arange(len(s)) / SR, [AT.falls - .16, AT.falls - .09, AT.falls - .012, AT.falls], [1, .3, .3, 1])[:, None].astype(np.float32)
     m *= lin(MUSIC) / np.sqrt(np.mean(m[int(AT.sail * SR):int(AT.falls * SR)] ** 2))
     s *= lin(STORM) / np.sqrt(np.mean(s[int(AT.sail * SR):int(AT.falls * SR)] ** 2))
     fade = np.interp(np.arange(len(m)) / SR, [0, .05, LONG - 1.6, LONG], [0, 1, 1, 0])[:, None].astype(np.float32)

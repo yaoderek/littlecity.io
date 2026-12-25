@@ -14,6 +14,18 @@ Hear all of it on one page: `?empire=new&ready=sound-room`.
 | `hooks.ts` | what other content may ask for (below) |
 | `bank.ts`, `beats.ts` | made by `tools/empire-sound.mjs` and `tools/empire-beats.mjs`: do not edit |
 
+## The orchestra, and the opening film's score (Look 06)
+
+`tools/music/orchestra.py` plays notes with sampled instruments (Versilian Studios' VSCO 2 Community Edition and VCSL, CC0 1.0), a choir made of
+its own harmonics (no recording), and a hall made there. `--fetch` gets the recordings into `.context/orchestra.noindex` (1 GB, never committed).
+`tools/music/opening.py` is the opening's score, every cue hung on the film's own names (`AT`, `FILM`, `TITLE`), with `storm.py` the storm it sits in.
+
+- Hear it: `?empire=new&ready=opening-film`, or alone, whole or in its two halves, at the top of the sound room.
+- The film is cut again: `python3 tools/music/opening.py check` says what moved; then `score`, `mix`, `ship`.
+- `../films/sound.ts` plays it beside the film's clock: quiet where the clock waits, taken up again at the right place where it leaps.
+
+**The Empire's tune**: C D G—, F E♭ C—, D B♭—. In the night it stops there, unfinished; on the beach, in the major, it goes on: D B—C.
+
 ## Asking for a sound
 
 From a `*.show.ts` (a drawing), never from rules. With sound off, in Free build or in a test, every call does nothing.
