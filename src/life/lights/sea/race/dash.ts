@@ -127,10 +127,10 @@ function off(b: Dash, along: number, deep: number, nx: number, nz: number, headO
     b.vx = nx * Math.min(1.8, 0.7 - v * 0.2);
     b.vz = nz * Math.min(1.8, 0.7 - v * 0.2);
     // (And her bow falls off to the side it was the more turned to, so she is not held nose to the wall.)
-    b.w = (fx * -nz + fz * nx >= 0 ? 1 : -1) * 2.4;
+    b.w = (fx * -nz + fz * nx >= 0 ? 1 : -1) * 3.8;
   } else {
-    // (A scrape: a little of her way, by how hard.)
-    const k = 1 - Math.min(0.3, -v * DASH.scrape);
+    // (A scrape: a little of her way, by how hard; nothing of it while she is only getting away again.)
+    const k = pace < 3 ? 1 : 1 - Math.min(0.3, -v * DASH.scrape);
     b.vx *= k;
     b.vz *= k;
   }

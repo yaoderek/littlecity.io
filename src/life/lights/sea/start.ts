@@ -639,7 +639,7 @@ export function startSea(host: SeaHost): Sea {
     act: () => void doOffer(ringedNow()),
     rush: () => contentOf(empire, dolphins)?.rush ?? 0,
     chase: () => race?.chase ?? null,
-    roof: (ex, ez, x, z) => race?.roof(ex, ez, x, z) ?? null,
+    roof: (ex: number, ez: number, x: number, z: number) => race?.roof(ex, ez, x, z) ?? null,
     shake: (dt: number) => viewShake(view.stage, dt),
     // (No line at the bottom for what is in reach: the ring's word carries the key.)
     inReach: () => null,

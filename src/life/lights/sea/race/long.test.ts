@@ -30,7 +30,7 @@ function race(kind: (typeof ENTRANTS)[number], o: { short?: boolean; wild?: numb
 }
 
 describe('her boat', () => {
-  const wall = layShore((x) => x > 20, 0, 0, 40, 60), going = (deg: number): Dash => {
+  const wall = layShore((x) => x > 20, 0, -40, 40, 100), going = (deg: number): Dash => {
     const b = newDash(14, 40, (-deg * Math.PI) / 180, 4, 1.3);
     [b.vx, b.vz] = [-Math.sin(b.h) * DASH.top, -Math.cos(b.h) * DASH.top];
     return b;
@@ -38,7 +38,7 @@ describe('her boat', () => {
   test.each([12, 30, 50])('a wall met at %d degrees slides her along it and costs her a little', (deg) => {
     const b = going(deg);
     let least = 99, stopped = false;
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 330; i++) {
       sail(b, 0, 1, 1, [0, 0], 1 / 60);
       stopped ||= hold(b, wall, [])?.stopped ?? false;
       least = Math.min(least, paceOf(b));
