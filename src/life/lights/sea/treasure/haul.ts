@@ -23,6 +23,7 @@ import { facingCamera } from '@/life/lights/view';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
 import { arc, clamp01, easeIn, easeInOut, easeOut, lerp, pop, settle, span } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
+import { firelightMesh } from '@/life/mischief/meshes';
 import { cached } from '@/parts/lights/art';
 import { dustPuffMesh } from '@/parts/lights/battle';
 import { splash } from '../life/splash';
@@ -90,6 +91,9 @@ export class Haul {
   private body: InstanceHandle;
   private lid: InstanceHandle;
   private shine: InstanceHandle;
+  /** By night, what the open chest's light falls on: her crew, the shore. */
+  private warm: InstanceHandle | null = null;
+  private lit = false;
   private thing: InstanceHandle | null = null;
   private size = { lo: 0, hi: 1, wide: 1 };
   private yaw: number;
@@ -145,7 +149,7 @@ export class Haul {
   }
 
   /** False: it is over. */
-  step(dt: number, seconds: number): boolean {
+  step(dt: number, seconds: number, day: number): boolean {
     const H = HAUL;
     if (this.t < H.held || !this.w.asking()) this.t = Math.max(this.t + dt, this.t > H.held && this.held ? H.go : 0);
     else this.held = true;
@@ -195,6 +199,18 @@ export class Haul {
     const light = easeOut(span(t, H.open + 0.1, H.open + 0.7)) * (1 - easeInOut(span(t, H.go, H.there)));
     if (light > 0.01) this.shine.setMatrix(place(x, y + cy + CHEST.rim * S * 0.8, z, this.yaw + seconds * 0.25, 2.7 * light, 4.6 * light, 2.7 * light, M));
     else this.shine.setMatrix(HIDDEN);
+    const warm = light * (1 - day);
+    if (warm > 0.01) {
+      this.warm ??= this.stage.spawnMesh(firelightMesh(), HIDDEN);
+      this.warm.setMatrix(place(x, y + 1.2, z, 0, 7.5, 5, 7.5, M));
+      this.warm.setParams(0.32 * warm * (1 + 0.05 * Math.sin(seconds * 5)));
+    } else this.warm?.setMatrix(HIDDEN);
+    // (Lit from inside, it shows its own colours while it stands open.)
+    if (light > 0.4 !== this.lit) {
+      this.lit = !this.lit;
+      this.body.setParams(1, 0, 0, this.lit ? 2 : 0);
+      this.lid.setParams(1, 0, 0, this.lit ? 2 : 0);
+    }
     if (this.thing) this.drawThing(this.thing, t, y + cy + CHEST.rim * S * 0.7);
     if (this.once(6, H.there)) {
       this.w.landed();
@@ -235,7 +251,7 @@ export class Haul {
   }
 
   release(): void {
-    for (const h of [this.body, this.lid, this.shine, this.thing]) h?.release();
+    for (const h of [this.body, this.lid, this.shine, this.warm, this.thing]) h?.release();
   }
 }
 

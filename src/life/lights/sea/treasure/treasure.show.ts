@@ -355,7 +355,7 @@ export default defineSystem<State>({
     drawAdrift(st, api, busy ? null : st.hunt.lead, dt, s);
     drawAboard(st, dt);
     if (st.haul && st.hunt.dig) st.hunt.dig.t = st.haul.t;
-    if (st.haul && !st.haul.step(dt, s)) {
+    if (st.haul && !st.haul.step(dt, s, signals.time.light)) {
       const quarter = st.haul.def.quarter;
       st.haul.release();
       st.haul = null;
