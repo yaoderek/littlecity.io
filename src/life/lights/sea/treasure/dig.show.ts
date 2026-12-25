@@ -101,8 +101,8 @@ function deck(stage: LifeStage, show: SeaShow, at: Dig): { feet: Point[]; long: 
 /** The film's eye: her and the chest in one picture, the chest near its middle and she to the left, the card's side left free. */
 function eyeOf(show: SeaShow, at: Dig, long: number, wide: number): EyePose {
   const b = show.voyage.boat, v = show.voyage, dx = at.x - b.x, dz = at.z - b.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
-  const far = at.whale ? (wide < 1 ? 27 : 19) : (wide < 1 ? 11.5 : 8.6) + long * 0.42, high = at.whale ? 6 : 3.1 + long * 0.12;
-  const back = at.whale ? l * 0.35 : Math.min(1.4, l * 0.3), look = { x: at.x - ux * back, z: at.z - uz * back };
+  const far = at.whale ? (wide < 1 ? 30 : 22) : (wide < 1 ? 11.5 : 8.6) + long * 0.42, high = at.whale ? 6 : 3.1 + long * 0.12;
+  const back = at.whale ? l * 0.2 : Math.min(1.4, l * 0.3), look = { x: at.x - ux * back, z: at.z - uz * back };
   let best: { x: number; z: number; bad: number } | null = null;
   // (She to the chest's left is one side of the line between them; a little round either way to keep out of land.)
   for (const turn of [0, 0.35, -0.35, 0.7, -0.7, Math.PI, Math.PI - 0.5, Math.PI + 0.5]) {
