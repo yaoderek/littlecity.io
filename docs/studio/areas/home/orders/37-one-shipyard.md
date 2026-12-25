@@ -37,4 +37,4 @@ Upgrades cost what they did; no yard level is asked. Missions no longer tell her
 
 **Merging into `fix/next-check`:** one small conflict, the order of two import lines in `town-attack.rules.ts`.
 
-**Checked on GitHub** (`try/tbilisi`): typecheck, lint and the Free game's digest pass. 244 of 254 tests pass. Nine of the ten failures are `tap-words.test.ts` (`firstboat.sail`, `missile.aboard`), already mended on `fix/next-check`. The tenth, `scenes.test.ts` "night opens and plays", ran past its 60 s; it passed in the check before, with only a type annotation between them. It was started again, and the answer is not read: GitHub refused all calls (hourly limit).
+**Checked on GitHub** at the end: typecheck, lint, the Free game's digest and every test named pass, `night opens and plays` too (it had once run past its 60 s). Not named in that last run: `tap-words.test.ts`, which fails here on `firstboat.sail` and `missile.aboard` and is already mended on `fix/next-check`.
