@@ -376,7 +376,7 @@ export function helmJob(): HelmJob {
     keyLeaves: true,
     start(c, tg) {
       const v = tg.voyage;
-      if (!v.repaired || v.launching) return false;
+      if (!v.repaired || v.onSand) return false;
       ctx = c;
       target = tg;
       shown = null;

@@ -1,70 +1,95 @@
 // The films played (Slice 06): ./film.ts says what a film is. Owner: Slice.
 //
-//   closing   0.3 s: the paper closes over the picture; the world is held from its first frame (./hold.ts)
-//   dark      the film lays its set behind the paper; it parts once all it shows is made (never long: WAIT)
-//   playing   the shots, between two thin bars; the hud is away; any key or click ends it
-//   leaving   0.26 s: the paper closes; the set is struck, the view given back exactly
-//   parting   0.45 s: the paper leaves; the world goes on, and for a moment nothing hurts her (./films.rules.ts)
+//   in        the view leaves her (or the town) and flies into the first shot in one move (./flight.ts); the world slows to a
+//             stand as it goes, the hud fades, the film's own light comes up
+//   playing   the shots; any key or click ends it
+//   out       the last shot flows home the same way, sooner when skipped, and its light with it; the world gathers way and
+//             her hands are on the controls as it lands, exactly on the view she would have had
+//   after     she plays; what the film showed that has not gone yet goes (a beaten arm slides under)
+//
+// Where there is no way to fly (seen again from the Almanac, it may be the other end of the sea) `in` and `out` pass through
+// the game's warm cloud, and the set is `laid` under it; for someone who asks for less motion they are a plain cross-fade.
 //
 // It is stepped before every other show, so the eye it sets is the one the frame is drawn through and what they draw is
-// told by the film. Once a film in a save; another never within FILMS.apart seconds; the Almanac's again at any time.
+// told by the film. Her helm has set its own eye by then, every frame, held or not: that is the view it leaves and lands on.
+// Once a film in a save; another never within FILMS.apart seconds; the Almanac's again at any time.
 
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
+import { glidePose } from '@/empire/jobs/glide';
+import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { setLifeFocus } from '@/life/focus';
 import { empireOf } from '@/life/lights/empire';
 import { seaOf } from '@/life/lights/sea/show';
 import type { CameraPose, EyePose } from '@/render/api';
+import { eyeMatchingOrbit } from '@/render/eyecam';
 import { setEvening } from '@/render/evening';
 import { appView } from '../view';
-import { mountBars, type Bars } from './bars';
 import type { Film, FilmKit, Place, Playing } from './film';
 import lines from './films.lines';
 import rules, { type Films } from './films.rules';
+import { FLIGHT, flight, flightSeconds, paceAt, smooth, stillToGo } from './flight';
 import { guardHands } from './guard';
 import { craftNow, StandIn, type HerCraft } from './her';
-import { setFilmHolds, setFilmLaid, setFilmWater } from './hold';
+import { setFilmHolds, setFilmPace, setFilmShown, setFilmWater } from './hold';
 import { FILM_LIST } from './index';
+import { mountOverlay, type Overlay } from './overlay';
 import { eyeAt, type Frame, type Shot } from './shots';
 
-export const PAPER = { close: 0.3, leave: 0.26, part: 0.5, off: 0.45 } as const;
-/** Seconds the paper stays shut at the most, where it happened and seen again (a far place is laid out first), and at the least. */
+/** Through cloud: seconds it takes to close and to part. The cross-fade's. */
+const CLOUD = { close: 0.55, part: 0.8 } as const;
+const FADE = 0.6;
+/** Seconds the cloud stays at the most, where it happened and seen again (a far place is laid out first), and at the least. */
 const WAIT = { here: 1.6, again: 7, least: 0.12 } as const;
-/** Frames each shot is drawn for behind the paper. */
+/** Frames each shot is drawn for under the cloud. */
 const TRIED = 3;
 /** Seconds of the still shown to someone who wants less motion. */
 const STILL = 2.8;
+/** Seconds of the way home the hud takes to come back. */
+const HUD = 0.5;
+/** What a film showed is gone this long after she plays again, whatever it says (seconds). */
+const LINGER = 6;
 /** Seen again: how far round it the water is lit (columns). */
 const LIT = 160;
 /** How far round the film's eye life is awake (columns). */
 const AWAKE = 110;
 
-type Phase = 'closing' | 'dark' | 'playing' | 'leaving' | 'parting';
+type Phase = 'in' | 'laid' | 'playing' | 'out' | 'after';
 
 interface FilmView {
   getEyeCamera?(): EyePose | null;
   setEyeCamera?(p: EyePose | null): void;
   getCamera?(): CameraPose;
   setCamera?(p: Partial<CameraPose>): void;
-  aheadAt?(x: number, z: number): void;
-  canvas?: { clientWidth: number; clientHeight: number };
+  nav?: { shown(): CameraPose };
+  canvas?: HTMLCanvasElement;
 }
 
 interface Reel {
   film: Film;
   place: Place;
   again: boolean;
+  /** How it is come to and left. */
+  way: 'flight' | 'cloud' | 'fade';
   phase: Phase;
-  /** Seconds in the phase, and into the film. */
+  /** Seconds in the phase, and into the film (before 0: on the way in). */
   pt: number;
   t: number;
+  /** Seconds the way in takes, and the way out; how much of the picture was the film's as it turned for home. */
+  in: number;
+  out: number;
+  from: number;
+  /** It began in the town: the builder's view then. */
+  town: CameraPose | null;
+  /** It is about her ship, which still goes a little on as the world slows: her pace then (columns a second). */
+  drift: { along: number } | null;
   frame: Frame;
   playing: Playing | null;
   shots: readonly Shot[];
-  bars: Bars;
-  still: boolean;
-  free: () => void;
+  over: Overlay;
+  part: 'day' | 'dusk' | 'night' | 'dawn';
+  free: (() => void) | null;
   skipped: boolean;
   title: string;
   /** The builder's camera as it was (seen again, far from it). */
@@ -74,7 +99,7 @@ interface Reel {
   craft: HerCraft | null;
   her: StandIn | null;
   kit: FilmKit | null;
-  /** Frames drawn behind the paper of the shots to come. */
+  /** Frames drawn under the cloud of the shots to come. */
   tried: number;
 }
 
@@ -85,12 +110,17 @@ interface State {
   at: number;
   /** (`&filmAt=<s>`, for pictures) It runs in even steps to there and waits; `__lcFilm.seek` sends it on. */
   held: number | null;
+  /** (`__lcFilm.first`) One to start now, as though it had just happened. */
+  now: { film: Film; at: Place } | null;
 }
 
 const states = new WeakMap<LifeStage, State>();
 
 /** The film playing now (its id), or null. */
-export const filmPlaying = (stage: LifeStage): string | null => states.get(stage)?.reel?.film.id ?? null;
+export const filmPlaying = (stage: LifeStage): string | null => {
+  const r = states.get(stage)?.reel;
+  return r && r.phase !== 'after' ? r.film.id : null;
+};
 /** The Almanac: every film she has seen, in the order seen, by the name it had. */
 export function filmsSeen(stage: LifeStage): { id: string; name: string }[] {
   const st = states.get(stage), k = st ? kitOf(st) : null, films = k ? contentOf(k.empire, rules) : null;
@@ -109,11 +139,7 @@ export function playAgain(stage: LifeStage, id: string): boolean {
 }
 
 const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ease = (t: number): number => {
-  const u = Math.max(0, Math.min(1, t));
-  return u * u * (3 - 2 * u);
-};
-const easeIn = (t: number): number => Math.max(0, Math.min(1, t)) ** 2;
+const atHelm = (): boolean => (globalThis as { __lc?: { jobs?: { frame?: { active?: unknown } } } }).__lc?.jobs?.frame?.active === 'helm';
 
 function kitOf(st: State): FilmKit | null {
   const empire = empireOf(st.stage) as Empire | null, voyage = seaOf(st.stage)?.voyage;
@@ -137,154 +163,236 @@ function sideOf(k: FilmKit, shots: readonly Shot[], at: Place): 1 | -1 {
   return best;
 }
 
-function begin(st: State, films: Films, film: Film, place: Place, again: HerCraft | null, k: FilmKit): void {
-  const ui = document.querySelector<HTMLElement>('.lc-ui') ?? document.body;
-  const still = lessMotion(), touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  const reel: Reel = {
-    film, place, again: !!again, craft: again, her: null, kit: null, tried: 0, phase: 'closing', pt: 0, t: 0, frame: { ...place, side: 1 }, playing: null, shots: [], still, skipped: false, title: '', camera: null, eye: false,
-    bars: mountBars(document.body, getComputedStyle(ui).fontFamily, lines.line(touch ? 'films.skip-tap' : 'films.skip'), still),
-    free: () => {},
-  };
-  reel.free = guardHands(() => (reel.skipped = true));
-  if (still) {
-    reel.bars.set(2);
-    reel.bars.fade(0);
+const sizeOf = (view: FilmView | undefined): readonly [number, number] => [Math.max(1, view?.canvas?.clientWidth || window.innerWidth), Math.max(1, view?.canvas?.clientHeight || window.innerHeight)];
+const shotEye = (r: Reel, view: FilmView | undefined): EyePose => {
+  const [w, h] = sizeOf(view);
+  return eyeAt(r.shots, r.way === 'fade' ? r.film.still : r.t, r.frame, w / h);
+};
+
+/** Its set laid: its shots, the side they are seen from, what plays in them. */
+function lay(st: State, r: Reel, k: FilmKit): boolean {
+  try {
+    if (r.craft) {
+      r.her = new StandIn(st.stage, r.craft, r.film.her?.(r.place, k) ?? r.place);
+      setFilmWater({ x: r.place.x, z: r.place.z, reach: LIT, her: r.her.at });
+      k = { ...k, kind: r.her.kind };
+    }
+    if (r.way === 'fade') k = { ...k, still: true };
+    r.kit = k;
+    r.shots = r.film.shots(k, r.place);
+    Object.assign(r.frame, r.place, { side: r.film.sided === false ? 1 : (r.film.side?.(k, r.place) ?? sideOf(k, r.shots, r.place)) });
+    r.playing = r.film.open(k, r.frame, r.again);
+    r.title = r.film.titled?.(k) ?? r.film.name();
+    return true;
+  } catch (error) {
+    console.error(`films: '${r.film.id}' could not be laid`, error);
+    return false;
   }
-  setFilmHolds(true);
-  document.documentElement.classList.add('lc-filming');
-  st.reel = reel;
+}
+
+function begin(st: State, films: Films, film: Film, place: Place, again: HerCraft | null, k: FilmKit, signals: Signals): void {
+  const ui = document.querySelector<HTMLElement>('.lc-ui') ?? document.body, view = appView() as FilmView | undefined;
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, helm = atHelm();
+  const reel: Reel = {
+    film, place: { ...place }, again: !!again, way: lessMotion() ? 'fade' : again || !film.flows ? 'cloud' : 'flight', phase: 'in', pt: 0, t: 0, in: 0, out: 0, from: 1, town: null, drift: null,
+    frame: { ...place, side: 1 }, playing: null, shots: [], over: mountOverlay(document.body, getComputedStyle(ui).fontFamily, lines.line(touch ? 'films.skip-tap' : 'films.skip')), part: signals.time.part,
+    free: null, skipped: false, title: '', camera: null, eye: false, craft: again, her: null, kit: null, tried: 0,
+  };
   if (!again) films.begin(film.id, { ...place, ...craftNow(k.voyage) });
+  st.reel = reel;
+  if (reel.way === 'flight') {
+    // (The builder's view as shown, not where an ease still under way is going: src/empire/jobs/frame.ts.)
+    if (!helm && view?.getCamera) view.setCamera?.((reel.town = view.nav?.shown() ?? view.getCamera()));
+    const b = k.voyage.boat;
+    if (helm && Math.hypot(b.x - place.x, b.z - place.z) < 0.01) reel.drift = { along: Math.abs(b.speed) > 0.05 ? b.speed : 0 };
+    settle(reel, k, 0);
+    if (!lay(st, reel, k)) return end(st);
+    const play = helm ? view?.getEyeCamera?.() : null;
+    reel.in = play ? flightSeconds(play, shotEye(reel, view)) : FLIGHT.most - 0.2;
+    reel.t = -reel.in;
+  } else if (reel.way === 'fade' && view?.canvas) reel.over.hold(view.canvas);
+  reel.free = guardHands(() => (reel.skipped = true));
+  setFilmHolds(true);
+  setFilmPace(reel.way === 'flight' && st.held === null ? 1 : 0);
+  document.documentElement.classList.add('lc-filming');
+}
+
+/** A film about her is told from where she comes to a stand. */
+function settle(r: Reel, k: FilmKit, t: number): void {
+  if (!r.drift) return;
+  const b = k.voyage.boat, [dx, dz] = directionOf(b.heading), go = r.drift.along * stillToGo(t);
+  r.frame.x = r.place.x = b.x + dx * go;
+  r.frame.z = r.place.z = b.z + dz * go;
+  r.frame.heading = r.place.heading = b.heading;
 }
 
 /** The set struck and the view given back. */
 function strike(st: State, r: Reel): void {
-  setFilmLaid(false);
   r.playing?.close();
   r.playing = null;
   r.her?.release();
   r.her = null;
   setFilmWater(null);
-  r.bars.shade(0, 0);
+  if (r.camera) (appView() as FilmView | undefined)?.setCamera?.(r.camera);
+  r.camera = null;
+  letGo(r);
+}
+/** The picture is play's again: its light, its eye. (At a helm the job gives its own in its next step.) */
+function letGo(r: Reel): void {
+  setFilmShown(0);
+  r.over.shade(0, 0);
   setEvening(0);
-  const view = appView() as FilmView | undefined;
-  // (At a helm the job gives its own eye again in its next step; in the town there is none.)
-  if (r.camera) view?.setCamera?.(r.camera);
-  if (r.eye && !(globalThis as { __lc?: { jobs?: { frame?: { active?: unknown } } } }).__lc?.jobs?.frame?.active) view?.setEyeCamera?.(null);
+  if (r.eye && !atHelm()) (appView() as FilmView | undefined)?.setEyeCamera?.(null);
   r.eye = false;
   document.documentElement.classList.remove('lc-filming');
 }
 
-function look(st: State, r: Reel, t: number): void {
+/** The picture `s` of the way (0 to 1) from play's to the film's: its eye, its light. */
+function look(r: Reel, s: number): void {
   const view = appView() as FilmView | undefined;
   if (!r.playing || !view?.setEyeCamera) return;
-  const c = view.canvas, e = eyeAt(r.shots, t, r.frame, (c?.clientWidth ?? 16) / Math.max(1, c?.clientHeight ?? 10));
+  const film = shotEye(r, view), play = r.way === 'flight' && atHelm() ? view.getEyeCamera?.() : null, town = r.town;
+  let e = film;
+  if (s < 1 && play) e = flight(play, film, s, r.frame);
+  else if (s < 1 && town) {
+    const [w, h] = sizeOf(view);
+    e = glidePose((fov) => eyeMatchingOrbit(town, fov, w, h), film, s, [town.target[0], town.target[2]]);
+  }
   view.setEyeCamera(e);
   r.eye = true;
-  setLifeFocus(e.eye[0], e.eye[2], AWAKE);
-  const dark = r.playing.shade?.(t);
-  if (dark) r.bars.shade(dark[0], dark[1]);
-  setEvening(r.playing.evening?.(t) ?? 0);
+  // (From the town the eye comes from far over it: life is awake round what it looks at.)
+  const x = town ? town.target[0] + (film.eye[0] - town.target[0]) * s : e.eye[0], z = town ? town.target[2] + (film.eye[2] - town.target[2]) * s : e.eye[2];
+  setLifeFocus(x, z, AWAKE);
+  setFilmShown(s);
+  const t = r.way === 'fade' ? r.film.still : r.t, dark = r.playing.shade?.(t);
+  if (dark) r.over.shade(dark[0] * s, dark[1]);
+  setEvening((r.playing.evening?.(t) ?? 0) * s);
 }
 
 function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals: Signals): void {
   r.pt += dt;
   k = r.kit ?? k;
   r.her?.step(signals);
+  const view = appView() as FilmView | undefined;
   const go = (p: Phase): void => {
     r.phase = p;
     r.pt = 0;
   };
-  const paper = (k01: number): void => (r.still ? r.bars.fade(k01) : r.bars.set(2 * k01));
+  /** How much of the picture the cloud (or the picture before) covers. */
+  const cover = (k01: number): void => (r.way === 'fade' ? r.over.fade(k01) : r.over.cloud(smooth(k01), r.part));
+  const flies = r.way === 'flight';
+  /** Turns for home, from a picture `s` the film's. */
+  const home = (s: number): void => {
+    r.from = s;
+    const play = flies && atHelm() ? view?.getEyeCamera?.() : null;
+    r.out = !flies ? (r.way === 'fade' ? 0 : CLOUD.close * (r.skipped ? 0.7 : 1)) : play ? flightSeconds(play, shotEye(r, view), r.skipped) : r.skipped ? FLIGHT.skipped + 0.15 : FLIGHT.most - 0.4;
+    r.playing?.leave?.(r.skipped);
+    if (r.way === 'fade' && view?.canvas) r.over.hold(view.canvas);
+    go('out');
+  };
+  /** The film's clock, its actors, and its words (`said`: how much of them shows). */
+  const play = (said: number): void => {
+    r.t += dt;
+    r.playing!.step(r.way === 'fade' ? r.film.still : r.t, dt, signals);
+    const named = r.way === 'fade' ? 0.2 : r.film.named;
+    r.over.name(r.title, smooth((r.t - named) / 0.5) * said);
+    r.over.skip(0.85 * smooth((r.t - 0.5) / 0.5) * said);
+  };
   switch (r.phase) {
-    case 'closing': {
-      paper(easeIn(r.pt / PAPER.close));
-      if (r.pt < PAPER.close) return;
-      paper(1);
-      setFilmLaid(true);
+    case 'in': {
+      if (flies) {
+        if (st.held === null) setFilmPace(paceAt(r.pt));
+        if (r.pt <= FLIGHT.slows) settle(r, k, r.pt);
+        play(0);
+        const s = smooth((r.t + r.in) / r.in);
+        look(r, s);
+        if (r.skipped) home(s);
+        else if (r.t >= 0) go('playing');
+        return;
+      }
+      if (r.way === 'fade' ? !r.over.held : r.pt < CLOUD.close) return cover(r.way === 'fade' ? 1 : r.pt / CLOUD.close);
+      cover(1);
+      setFilmShown(1);
       if (r.again) {
-        const view = appView() as FilmView | undefined;
         r.camera = view?.getCamera?.() ?? null;
         view?.setCamera?.({ target: [r.place.x, 0.5, r.place.z] });
       }
-      try {
-        if (r.craft) {
-          r.her = new StandIn(st.stage, r.craft, r.film.her?.(r.place, k) ?? r.place);
-          setFilmWater({ x: r.place.x, z: r.place.z, reach: LIT, her: r.her.at });
-          k = r.kit = { ...k, kind: r.her.kind };
-        }
-        r.shots = r.film.shots(k, r.place);
-        r.frame = { ...r.place, side: r.film.sided === false ? 1 : sideOf(k, r.shots, r.place) };
-        r.playing = r.film.open(k, r.frame, r.again);
-      } catch (error) {
-        console.error(`films: '${r.film.id}' could not be laid`, error);
-        r.skipped = true;
-        go('leaving');
-        r.pt = PAPER.leave;
-        return;
+      if (!lay(st, r, k)) {
+        strike(st, r);
+        films.ended();
+        setFilmHolds(false);
+        return go('after');
       }
-      go('dark');
-      return;
+      return go('laid');
     }
-    case 'dark': {
-      r.title = r.film.titled?.(k) ?? r.film.name();
-      r.playing!.step(r.still ? r.film.still : 0, dt, signals);
-      look(st, r, r.still ? r.film.still : 0);
-      if (r.skipped) {
-        go('leaving');
-        r.pt = PAPER.leave;
-        return;
+    case 'laid': {
+      r.playing!.step(r.way === 'fade' ? r.film.still : 0, dt, signals);
+      look(r, 1);
+      if (!r.skipped) {
+        if (r.pt < WAIT.least || (r.playing!.ready?.() === false && r.pt < (r.again ? WAIT.again : WAIT.here))) return;
+        // (Each shot is drawn a moment under the cloud first: what a cut shows is on the card before it is cut to.)
+        if (r.way !== 'fade' && r.tried < r.shots.length * TRIED) {
+          const i = Math.floor(r.tried++ / TRIED) + 1;
+          r.t = i < r.shots.length ? r.shots[i - 1]!.till + (r.shots[i]!.into ?? 0) + 0.01 : 0;
+          look(r, 1);
+          r.t = 0;
+          return;
+        }
       }
-      if (r.pt < WAIT.least || (r.playing!.ready?.() === false && r.pt < (r.again ? WAIT.again : WAIT.here))) return;
-      // (Each shot is drawn a moment behind the paper first: what a cut shows is on the card before it is cut to.)
-      if (!r.still && r.tried < r.shots.length * TRIED) {
-        const i = Math.floor(r.tried++ / TRIED) + 1;
-        look(st, r, i < r.shots.length ? r.shots[i - 1]!.till + 0.01 : 0);
-        return;
-      }
-      if (r.still) r.bars.set(1);
+      r.t = 0;
       go('playing');
       return;
     }
     case 'playing': {
-      r.t += dt;
-      const t = r.still ? r.film.still : r.t, end = r.still ? STILL : r.film.seconds;
-      r.playing!.step(t, dt, signals);
-      look(st, r, t);
-      if (!r.still) r.bars.set(1 + (1 - ease(r.t / PAPER.part)));
-      const named = r.still ? 0.2 : r.film.named;
-      r.bars.name(r.title, ease((r.t - named) / 0.5));
-      r.bars.skip(0.75 * ease((r.t - 0.5) / 0.5));
-      if (r.skipped || r.t >= end) go('leaving');
+      play(1);
+      look(r, 1);
+      if (!flies) cover(1 - r.pt / (r.way === 'fade' ? FADE : CLOUD.part));
+      if (r.skipped || r.t >= (r.way === 'fade' ? STILL : r.film.seconds)) home(1);
       return;
     }
-    case 'leaving': {
-      // (The last shot goes on behind the closing paper.)
-      if (r.playing && r.pt < PAPER.leave) {
-        if (!r.still) r.t += dt;
-        // (Less motion: the still stays as it is under the paper.)
-        r.playing.step(r.still ? r.film.still : r.t, dt, signals);
-        look(st, r, r.still ? r.film.still : Math.min(r.t, r.film.seconds + PAPER.leave));
-        paper(0.5 + 0.5 * easeIn(r.pt / PAPER.leave));
-        const gone = 1 - ease(r.pt / (PAPER.leave * 0.6));
-        r.bars.name(r.title, Math.min(1, gone));
-        r.bars.skip(0.75 * gone);
-        return;
+    case 'out': {
+      // (The last shot goes on as it is left.)
+      play(1 - smooth(r.pt / Math.min(0.35, r.out || 1)));
+      if (flies) {
+        const left = r.out - r.pt, slows = Math.min(FLIGHT.slows, r.out * 0.7);
+        look(r, r.from * (1 - smooth(r.pt / r.out)));
+        if (left < HUD) document.documentElement.classList.remove('lc-filming');
+        if (left < slows) {
+          if (st.held === null) setFilmPace(paceAt(left, slows));
+          r.free?.();
+          r.free = null;
+        }
+        if (left > 0) return;
+        letGo(r);
+        films.ended();
+        setFilmHolds(false);
+        return go('after');
       }
-      if (r.still) r.bars.set(2);
-      paper(1);
-      r.bars.name(r.title, 0);
-      r.bars.skip(0);
+      look(r, 1);
+      if (r.way === 'fade' ? !r.over.held : r.pt < r.out) return cover(r.way === 'fade' ? 0 : r.pt / r.out);
+      cover(1);
       strike(st, r);
       films.ended();
-      go('parting');
+      go('after');
       return;
     }
-    case 'parting': {
-      // (One frame behind the paper, so the first picture seen is hers again.)
+    case 'after': {
+      if (flies) {
+        r.playing?.step(r.t += dt, dt, signals);
+        if (r.pt < LINGER && r.playing?.after?.()) return;
+        return end(st);
+      }
+      // (One frame under the cloud, so the first picture seen is hers again.)
       if (r.pt > 0.05) setFilmHolds(false);
-      paper(1 - ease((r.pt - 0.05) / PAPER.off));
-      if (r.pt < PAPER.off + 0.06) return;
-      end(st);
+      const part = r.way === 'fade' ? FADE : CLOUD.part, words = 1 - smooth(r.pt / 0.25);
+      r.over.name(r.title, Math.min(words, r.skipped && r.way !== 'fade' ? 0 : 1));
+      r.over.skip(r.way === 'fade' ? 0.85 * words : 0);
+      cover(1 - (r.pt - 0.05) / part);
+      if (r.pt > 0.3) {
+        r.free?.();
+        r.free = null;
+      }
+      if (r.pt >= part + 0.06) end(st);
     }
   }
 }
@@ -293,12 +401,15 @@ function end(st: State): void {
   const r = st.reel;
   if (!r) return;
   st.reel = null;
-  if (r.playing) strike(st, r);
-  setFilmLaid(false);
+  if (r.phase === 'after' && r.playing) {
+    // (She has had her view back since it landed.)
+    r.playing.close();
+    r.playing = null;
+  } else if (r.phase !== 'after') strike(st, r);
   setFilmHolds(false);
   document.documentElement.classList.remove('lc-filming');
-  r.free();
-  r.bars.remove();
+  r.free?.();
+  r.over.remove();
 }
 
 /** The world is on the screen, and nothing else has the view: a film may begin. */
@@ -311,14 +422,14 @@ export default defineSystem<State>({
   id: 'lights.films',
   order: -50,
   create(ctx) {
-    const st: State = { stage: ctx.stage, reel: null, asked: null, at: 0, held: null };
+    const st: State = { stage: ctx.stage, reel: null, asked: null, at: 0, held: null, now: null };
     states.set(ctx.stage, st);
     if (typeof window !== 'undefined') {
       const at = new URLSearchParams(window.location?.search ?? '').get('filmAt');
       if (at !== null) st.held = Number(at);
       // (For pictures and tests: where it is, and to have it wait at a moment.)
       (window as unknown as { __lcFilm?: unknown }).__lcFilm = {
-        now: () => (st.reel ? { id: st.reel.film.id, phase: st.reel.phase, t: st.reel.t, side: st.reel.frame.side } : null),
+        now: () => (st.reel ? { id: st.reel.film.id, phase: st.reel.phase, t: st.reel.t, side: st.reel.frame.side, in: st.reel.in, out: st.reel.out, way: st.reel.way } : null),
         seek: (t: number | null) => void (st.held = t),
         again: (id: string) => playAgain(st.stage, id),
         // (As though its first had just happened to the ship she steers now.)
@@ -326,7 +437,7 @@ export default defineSystem<State>({
           const k = kitOf(st), films = k ? contentOf(k.empire, rules) : null, film = FILM_LIST.find((f) => f.id === id);
           if (!k || !films || !film || st.reel) return false;
           const b = k.voyage.boat;
-          begin(st, films, film, { x: b.x, z: b.z, heading: b.heading }, null, k);
+          st.now = { film, at: { x: b.x, z: b.z, heading: b.heading } };
           return true;
         },
       };
@@ -338,24 +449,30 @@ export default defineSystem<State>({
     const now = performance.now();
     let dt = Math.max(0, Math.min(0.05, (now - st.at) / 1000));
     st.at = now;
-    if (st.held !== null && st.reel?.phase === 'playing') dt = st.reel.t < st.held - 1e-6 ? Math.min(1 / 30, st.held - st.reel.t) : 0;
+    const r = st.reel;
+    if (st.held !== null && r && r.phase !== 'after' && (r.phase === 'playing' || r.way === 'flight')) dt = r.t < st.held - 1e-6 ? Math.min(1 / 30, st.held - r.t) : 0;
     const k = kitOf(st), films = k ? contentOf(k.empire, rules) : null;
     if (!k || !films) {
       end(st);
       return;
     }
-    if (st.reel) return step(st, st.reel, k, films, dt, signals);
+    if (r) return step(st, r, k, films, dt, signals);
+    if (st.now) {
+      const { film, at } = st.now;
+      st.now = null;
+      return begin(st, films, film, at, null, k, signals);
+    }
     if (st.asked) {
       const film = FILM_LIST.find((f) => f.id === st.asked), at = film ? films.seen(film.id) : null;
       st.asked = null;
-      if (film && at) begin(st, films, film, at, { kind: at.kind ?? k.voyage.craft.kind, look: at.look ?? 0 }, k);
+      if (film && at) begin(st, films, film, at, { kind: at.kind ?? k.voyage.craft.kind, look: at.look ?? 0 }, k, signals);
       return;
     }
     if (!films.may) return;
     for (const film of FILM_LIST) {
       if (!film.due || films.seen(film.id)) continue;
       const at = film.due(k);
-      if (at && open()) return begin(st, films, film, at, null, k);
+      if (at && open()) return begin(st, films, film, at, null, k, signals);
     }
   },
   dispose(st) {

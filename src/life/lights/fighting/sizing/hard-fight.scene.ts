@@ -11,7 +11,7 @@ export const HARD = { ships: ['galleon', 'frigate', 'frigate'], ahead: 36 } as c
 export default defineScene({
   id: 'hard-fight',
   name: 'A hard fight: her fleet against a Grey Court patrol',
-  sees: 'At the helm of her galleon by day, two frigates of hers beside her (Hull and Guns 2); a Grey Court patrol comes on: the ship of the line stands before her, a frigate goes wide round each flank, their rings close one after another. Turn hard across a ring as it closes, never sit in one place, come in close under the ship of the line, and sink a flanker with all your ships (T).',
+  sees: 'At the helm of her galleon by day, two frigates of hers beside her (Hull and Guns 2); a Grey Court patrol comes on: the ship of the line stands before her, a frigate goes wide round each flank, their broadsides fall one after another, a small red circle on the water where each ball will land. Turn hard out of them, never sit in one place, come in close under the ship of the line, and sink a flanker with all your ships (T).',
   from: 'launch',
   make(kit) {
     const r = patrolScene(kit, HARD.ships);

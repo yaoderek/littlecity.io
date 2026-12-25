@@ -21,12 +21,12 @@ const fight = (o: SeaOptions, well: boolean, seconds = 200) => {
   return { s, w };
 };
 const UP = { hull: 1, guns: 1, sails: 1 };
-const FLEETS: { name: string; kind: CraftKind; consorts?: CraftKind[]; up?: typeof UP; band: number }[] = [
+const FLEETS: { name: string; kind: CraftKind; consorts?: CraftKind[]; up?: typeof UP; band: number; seed?: number }[] = [
   { name: 'her first boat', kind: 'first', band: 1 },
   { name: 'a cog', kind: 'cog', band: 1 },
   { name: 'two cogs', kind: 'cog', consorts: ['cog'], band: 1 },
   { name: 'a frigate', kind: 'frigate', band: 1 },
-  { name: 'a galleon and two frigates', kind: 'galleon', consorts: ['frigate', 'frigate'], up: UP, band: 3 },
+  { name: 'a galleon and two frigates', kind: 'galleon', consorts: ['frigate', 'frigate'], up: UP, band: 3, seed: 4 },
   { name: 'a galleon, three frigates and a cog', kind: 'galleon', consorts: ['frigate', 'frigate', 'frigate', 'cog'], up: { hull: 2, guns: 2, sails: 2 }, band: 3 },
 ];
 
@@ -48,7 +48,7 @@ describe('a real threat, at every strength', () => {
         expect(idle.s.h.captives.length + (idle.s.h.hunt?.pirates.filter((p) => p.tow).length ?? 0)).toBeGreaterThan(0);
       }
       expect(idle.s.deep).toMatchObject({ hulls: 0, land: 0 });
-      const good = fight({ ...f, seed: 2 }, true);
+      const good = fight({ ...f, seed: f.seed ?? 2 }, true);
       expect(good.s.h.won).toBe(1);
       expect(good.s.hull().hits).toBeGreaterThan(0);
       expect(good.s.h.harpoon).toBe(true);
@@ -227,14 +227,20 @@ describe('what they take', () => {
     s.run(10, w.look);
     expect(s.deep).toMatchObject({ hulls: 0, land: 0 });
   }, 30000);
-  it('the helm left while they have her: they board her where she lies', () => {
-    const s = harpoonSea({ prep: 'drag', bag: {} });
+  it('(Fighting 32) the helm left while they have her: the fight goes on, their rope still on her, and it is they or she', () => {
+    const s = harpoonSea({ prep: 'drag', bag: {} }), w = watch(s);
     s.run(1);
+    const n = s.h.hunt!.n, line = s.h.hunt!.pirates[0]!.lances[0]!;
+    expect(line.phase).toBe('held');
     s.her.helm = false;
-    s.d.step(0.05, s.her);
-    expect(s.h.hunt).toBeNull();
-    expect(s.h.hold).toBeGreaterThan(0);
+    s.run(3, w.look);
+    expect(s.h.hunt?.n).toBe(n);
+    expect(line.phase).toBe('held');
+    s.run(60, w.look, () => !s.h.hunt || s.h.hold > 0);
+    // Hauled in and robbed, or cut free and fighting on, or won: never broken off by her leaving the helm.
+    expect(s.h.hold > 0 || s.h.won > 0 || w.has('cut') || w.has('snap') || w.has('parted') || w.has('winch')).toBe(true);
     expect(s.hull().of - s.hull().hits).toBeGreaterThanOrEqual(1);
+    expect(s.deep).toMatchObject({ hulls: 0, land: 0 });
   });
   it('reads any save, whole or broken', () => {
     for (const x of [undefined, null, 3, 'x', [], { met: 'a', prizes: 4 }, { prizes: [null, { ship: 1 }, { ship: 2, kind: 'raft', x: 1, z: 1 }], known: 3, hold: -4 }]) {

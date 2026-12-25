@@ -29,6 +29,7 @@ import { hullFrom, sailOn, waysOut, type Sailing } from '../../serpent/dodge';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { shieldWith } from '../../wonder-guns/wonder-guns.rules';
 import { claimFight, clamp01, ease, healthFor, matches, shipsNow, slowness, strike, Told, toward, Way, wrap, type Ship } from '../fights';
+import { claimDangers, type Danger } from '../../mate/danger';
 import { CHAINS, onBody, PLACE, type ChainId } from './place';
 
 export const COLOSSUS = {
@@ -403,9 +404,50 @@ export default defineRules<ColossusBag, Colossus>({
     // Her balls chip its stone, never break it: it is the prize.
     shieldWith(ctx, (x, z) => (onBody(x, z) ? { x, y: 3, z, power: 0.05 } : null));
 
+    // (Fighting 32) Its signs, for her mate when nobody is at a helm.
+    claimDangers(ctx, OWNER, () => {
+      const out: Danger[] = [], p = now.pt, id = `${OWNER}-${now.attacks}-`;
+      if (!awake()) return out;
+      if ((now.phase === 'sweep-sign' || now.phase === 'sweep') && now.lane) {
+        const l = now.lane, runs = (Math.abs(l.to - l.from) * l.r) / COLOSSUS.pace, at = now.phase === 'sweep-sign' ? now.signs - p : -p;
+        out.push({
+          id: `${id}sweep`, ends: at + runs,
+          hits: (t, h, kind) => {
+            const u = (t - at) / runs;
+            if (u < 0) return false;
+            // (All it is dragged over in the last step.)
+            for (let q = Math.max(0, u - 0.2 / runs); q <= Math.min(1, u); q += 0.08 / runs) {
+              const g = l.from + (l.to - l.from) * q;
+              if (hullFrom(kind, h.x, h.z, h.heading, S.x + Math.sin(g) * l.r, S.z + Math.cos(g) * l.r) < COLOSSUS.wide + 0.5) return true;
+            }
+            return false;
+          },
+        });
+      } else if ((now.phase === 'slam-sign' || now.phase === 'slam') && now.slam) {
+        const q = now.slam, at = (now.phase === 'slam-sign' ? now.signs : 0) + COLOSSUS.drops - p;
+        out.push({ id: `${id}slam`, ends: at + 0.2, hits: (t, h, kind) => t >= at - 0.1 && hullFrom(kind, h.x, h.z, h.heading, q.x, q.z) < COLOSSUS.round + 0.4 });
+      }
+      const w = COLOSSUS.wave;
+      const wave = (name: string, r: (t: number) => number): void => {
+        const spent = (w.to - r(0)) / w.pace;
+        out.push({
+          id: name, ends: Math.min(6, spent),
+          hits: (t, h) => {
+            const d = Math.hypot(h.x - M.x, h.z - M.z), q = r(t);
+            return q >= w.from && Math.abs(q - d) < w.thick + 0.7 && reaches(h.x, h.z) && offEndOn(h.x, h.z, h.heading) > COLOSSUS.endOn - 6;
+          },
+        });
+      };
+      now.waves.forEach((v, i) => wave(`${id}wave-${i}`, (t) => v.r + t * w.pace));
+      if (now.phase === 'stamp-sign') wave(`${id}stamp`, (t) => w.from + (t - (now.signs - p)) * w.pace);
+      return out;
+    });
+
     // (A chain's pin over its post, the ball's over the ball while it lies.)
     const targets = () => list.map((f) => ({ id: f.id, x: f.x, y: f.id.endsWith('wrist') ? 4.4 : 3.6, z: f.z }));
-    claimFight(ctx, { slot: 'colossus', won: () => bag.won, awake, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: M.x, z: M.z, r: v.r, high: crestHigh(v.r) })) });
+    // (Off its mouth till the ball's chain is gone: between its feet no ball falls, and none lies to be shot at.)
+    const stay = () => (broken('wrist') ? { x: PLACE.basin.x, z: PLACE.basin.z, r: 5 } : { x: M.x - 5, z: M.z - 17, r: 6 });
+    claimFight(ctx, { slot: 'colossus', won: () => bag.won, awake, stay, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: M.x, z: M.z, r: v.r, high: crestHigh(v.r) })) });
 
     const sleep = (): void => {
       if (now.phase !== 'asleep') tell('sleeps', M.x, M.z);

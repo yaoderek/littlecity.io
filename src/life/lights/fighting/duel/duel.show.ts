@@ -1,8 +1,5 @@
 // The duel as it is seen (Fighting, order 05b), drawn from the duel's rules (./duel.rules.ts) and nothing else.
 //
-//   the foe's ring   round her ship on the water where the rules say it lies, in the foe's red (her own aim is the
-//                    cursor's pencil circle, Sea's, Fighting 10b): wide when its gun first bears, drawing tight, opening as she
-//                    turns hard. A line on the water itself, so her hull hides what lies behind it.
 //   a foe's shot     smoke at its rail, its ball in the air, a splash where it falls or splinters off her.
 //   her hits         a torn hole in each of her sides for each ball that struck, one more at each.
 //   sunk             (order 12) she heels, settles and goes down in DUEL.down (Sea's boat, told by the rig's
@@ -15,7 +12,7 @@
 //   raids held       no raid comes while she is at a helm, nor from a foe's first shot until the fight is over.
 //
 // Nothing here waits on `show.hidden()`: at a helm it is always true.
-// Caps: four rings of 44 strokes, three balls, three ropes of six lengths.
+// Caps: three balls, three ropes of six lengths.
 
 import { SEA_Y } from '@/core/grid';
 import { scaling, type Mat4Like, type Vec3 } from '@/core/mat4';
@@ -46,15 +43,10 @@ import { WRECK_SCALE } from '@/parts/lights/landfall';
 import { ARC } from '../blast/arc';
 import { readScale, ZoomedFx } from '../fleet/readable';
 import lines from './duel.lines';
-import { filmLaid } from '@/life/lights/films/hold';
-import duel, { type Duel, type DuelBall, type DuelFall, type DuelRing, type Told } from './duel.rules';
+import duel, { type DuelBall, type DuelFall, type DuelRing, type Told } from './duel.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const FIRST: FoeCraft = { kind: 'first', ship: null };
-/** The foe's red (the raiders' shields, the wreckers' pennant) and the pale line under it so it reads on dark water. */
-const FOE_RED = '#c8362f', UNDER = '#fff1d6';
-/** The foe's ring: its strokes, how wide the red line and the pale one under it (columns), how far over the water. */
-const RING = { strokes: 44, red: 0.032, under: 0.075, lift: 0.05, clear: 0.12, aim: 0.7, rings: 4, lead: 4 } as const;
 /** The foe's ball: its arc over the straight line, its size (the gun's own). */
 const BALL = 0.8;
 /**
@@ -71,20 +63,6 @@ const ROPE = '#b39563', IRON = '#3b3632', RAW = '#e2c597', DARK = '#241a18';
 const SAID = 3.2;
 /** Her crippled line stays this long (seconds): it rides with her as she rows home, so it can be read on the way. */
 const SAID_HOME = 6;
-
-/** One stroke of the ring: a unit length along X lying flat, the red line over the pale one. */
-function ringStrokeMesh(): MeshData {
-  return cached('duel-ring-stroke', () => {
-    const b = new MeshBuilder({ ink: 'duel-ring' });
-    b.setPattern(airborne(PATTERN.none)).setInk('ring');
-    const strip = (w: number, y: number): Vec3[] => [[-0.5, y, -w / 2], [0.5, y, -w / 2], [0.5, y, w / 2], [-0.5, y, w / 2]];
-    b.setColor(UNDER);
-    flat(b, strip(RING.under, 0), [0, 1, 0]);
-    b.setColor(FOE_RED);
-    flat(b, strip(RING.red, 0.012), [0, 1, 0]);
-    return b.build();
-  });
-}
 
 /** A length of rope: unit long along +Z from the origin. (Also the kraken spear's line: ../kraken.) */
 export function ropeMesh(): MeshData {
@@ -182,7 +160,6 @@ interface State {
   fx: ZoomedFx;
   n: number;
   back: (() => void)[];
-  rings: InstanceHandle[][];
   flights: Flight[];
   spare: InstanceHandle[];
   seenBalls: WeakSet<DuelBall>;
@@ -230,7 +207,6 @@ function warm(st: State): void {
   st.fx.warm('splash', splashMesh);
   st.fx.warm('dust', dustPuffMesh);
   warmHits(st.fx);
-  st.rings.push(Array.from({ length: RING.strokes }, () => st.stage.spawnMesh(ringStrokeMesh(), HIDDEN)));
   st.holes = [1, 2, 3].map((k) => st.stage.spawnMesh(herHolesMesh(k), HIDDEN));
   st.ropes = Array.from({ length: ROPES.n * ROPES.lengths }, () => st.stage.spawnMesh(ropeMesh(), HIDDEN));
   st.hooks = Array.from({ length: ROPES.n }, () => st.stage.spawnMesh(grapnelMesh(), HIDDEN));
@@ -250,34 +226,6 @@ function railOf(foe: { x: number; z: number; r?: number; muzzle?: number }, to: 
 export function publishRings(rings: readonly DuelRing[]): void {
   const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
   if (lc) lc.duelRings = rings.map((r) => ({ foe: r.foe, r: r.r, in: r.in, closing: r.closing }));
-}
-
-/**
- * The foe's rings on the water. The rules lay a ring where its ship will be when the ball lands; the ship at the helm
- * wears hers round her hull as it is drawn now (`her`), as Sea's ring is worn by a foe: a ring is how well the gun is
- * laid, and a ring sailing a length ahead of her reads as aimed at nothing.
- */
-function drawRings(st: State, d: Duel, her: { x: number; z: number } | null): void {
-  // (Slice 06: a film shows the sea without them; the guns are held, and the rings there again after it.)
-  const rings = filmLaid() ? [] : d.rings().slice(0, RING.rings);
-  publishRings(rings);
-  const half = (RIG.bow - RIG.stern) / 2;
-  for (let i = 0; i < Math.max(rings.length, st.rings.length); i++) {
-    const r = rings[i];
-    if (!r) {
-      if (st.rings[i]![0]) for (const h of st.rings[i]!) h.setMatrix(HIDDEN);
-      continue;
-    }
-    const set = (st.rings[i] ??= Array.from({ length: RING.strokes }, () => st.stage.spawnMesh(ringStrokeMesh(), HIDDEN)));
-    const rad = half + RING.clear + r.r * RING.aim;
-    const c = her && Math.hypot(r.x - her.x, r.z - her.z) <= RING.lead ? her : r;
-    // (Each stroke a chord of the ring, a hair long so the joins close.)
-    const len = 2 * rad * Math.sin(Math.PI / RING.strokes) * 1.06;
-    for (let k = 0; k < RING.strokes; k++) {
-      const a = (k / RING.strokes) * Math.PI * 2;
-      set[k]!.setMatrix(place(c.x + Math.cos(a) * rad, SEA_Y + RING.lift, c.z + Math.sin(a) * rad, Math.PI / 2 - a, len, 1, 1, st.m));
-    }
-  }
 }
 
 /** One rope from `a` to `c`, sagging by `sag`, drawn with the lengths from `at` in the pool; its grapnel at `c`. */
@@ -326,7 +274,7 @@ export default defineSystem<State>({
   id: 'lights.fighting.duel',
   order: 45,
   create: (ctx) => ({
-    stage: ctx.stage, fx: new ZoomedFx(ctx.stage), n: 0, back: [], rings: [], flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenTold: new WeakSet(),
+    stage: ctx.stage, fx: new ZoomedFx(ctx.stage), n: 0, back: [], flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenTold: new WeakSet(),
     said: new Set(), holes: null, fade: 0, sheet: null, wrecked: new Set(), foam: 0, ropes: null, hooks: null, thrown: null, side: 0,
     holds: { helm: false, fight: false, quiet: 0 }, raids: null, warmed: false,
     m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
@@ -351,8 +299,8 @@ export default defineSystem<State>({
     const armed = foes.some((f) => f.armed);
     if (armed || d.hull(FIRST).hits > 0) warm(st);
 
-    // ── the foe's ring round her, on the water ──
-    if (st.warmed) drawRings(st, d, helm && hull ? hull : null);
+    // (Fighting 35: a gun's ring is the rules' alone; where its shot lands is marked on the water by ../landing.)
+    publishRings(d.rings());
 
     // ── a foe's shot: smoke at its rail, the ball in the air ──
     let shot = false;
@@ -490,7 +438,7 @@ export default defineSystem<State>({
       const ride = (): ReturnType<typeof hullOf> => hullOf(stage);
       if (x.what === 'grapnels' && over) say(st, 'sea-duel-grapnels', lines.line('duel.grapnels'), over.x, over.y, over.z, ride);
       else if (x.what === 'sunk' && x.sunk) say(st, 'sea-duel-sunk', lines.line('duel.sunk'), x.sunk.x, SEA_Y + 3.2, x.sunk.z, undefined, SAID_HOME);
-      else if (x.what === 'fleet-sunk' && x.sunk && !x.to) say(st, 'sea-duel-fleet-sunk', lines.line('duel.fleet-sunk'), x.sunk.x, SEA_Y + 3.2, x.sunk.z);
+      else if (x.what === 'fleet-sunk' && x.sunk && !x.to && helm) say(st, 'sea-duel-fleet-sunk', lines.line('duel.fleet-sunk'), x.sunk.x, SEA_Y + 3.2, x.sunk.z);
       else if (x.what === 'first-back' && over) say(st, 'sea-duel-first-back', lines.line(x.why === 'gold' ? 'duel.first-back.gold' : 'duel.first-back.yard'), over.x, over.y, over.z, ride, SAID_HOME);
       else if (x.what === 'boarded' && over) say(st, 'sea-duel-boarded', lines.line('duel.boarded', { n: x.n ?? 0 }), over.x, over.y, over.z, ride);
       else if (x.what === 'strikes') {
@@ -511,7 +459,6 @@ export default defineSystem<State>({
     st.fx.release();
     st.sheet?.remove();
     for (const b of st.back) b();
-    for (const set of st.rings) for (const h of set) h.release();
     for (const h of [...(st.holes ?? []), ...(st.ropes ?? []), ...(st.hooks ?? []), ...st.spare]) h.release();
     for (const f of st.flights) f.h.release();
     if (st.raids) {

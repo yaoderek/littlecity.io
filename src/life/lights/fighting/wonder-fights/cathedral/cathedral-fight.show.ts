@@ -8,7 +8,7 @@
 //                them), sings (arms wide), falls quiet. Hushed, one goes down in a splash and a little light goes up.
 //   the boats    a ghost's rowing boat with a lantern, a red ring under it; shot or spent, it goes to mist.
 //   the fog      stands about the walls while it is awake and lifts when it is won.
-//   words        few: ./cathedral.lines.ts. The bar is the three verses. Red pins stand over the singers and the boats (../../pins).
+//   words        few: ./cathedral.lines.ts. The bar is the three verses.
 
 import { SEA_Y } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -217,7 +217,9 @@ function drawMotes(st: State, dt: number): void {
   }
 }
 
-function caption(st: State, text: string): void {
+/** `steer`: a word to the hand at the helm: with nobody there (her crew fight on by themselves, Fighting 32) nothing is said. */
+function caption(st: State, text: string, steer = false): void {
+  if (steer && !seaOf(st.stage)?.voyage.helm) return;
   const helm = (globalThis as { __lc?: { sea?: { helm?: { announce?(t: string): void } } } }).__lc?.sea?.helm;
   if (seaOf(st.stage)?.voyage.helm && helm?.announce) helm.announce(text);
   else sayAtSea({ ui: 'cathedral', text, x: 0, y: 0, z: 0, life: 4 }, st.stage);
@@ -240,7 +242,7 @@ function sayTold(st: State, api: Choir): void {
         for (let i = 0; i < 3; i++) soundAt(stage, 'bell', church, { rate: 0.6, wait: i * 1.1, gain: 1.2 });
         break;
       case 'show':
-        if (tl.first) caption(st, lines.line('cathedral.show'));
+        if (tl.first) caption(st, lines.line('cathedral.show'), true);
         break;
       case 'shown':
         soundAt(stage, 'bell', tl, { rate: NOTES[tl.bell ?? 0], gain: 0.8 });
@@ -254,10 +256,10 @@ function sayTold(st: State, api: Choir): void {
       case 'wrong':
         soundAt(stage, 'hit-stone', tl, { rate: 0.7, gain: 0.8 });
         soundAt(stage, 'bell', tl, { rate: 0.5, gain: 0.5 });
-        caption(st, lines.line('cathedral.wrong'));
+        caption(st, lines.line('cathedral.wrong'), true);
         break;
       case 'boats':
-        if (tl.first) caption(st, lines.line('cathedral.boats'));
+        if (tl.first) caption(st, lines.line('cathedral.boats'), true);
         soundAt(stage, 'creak', tl, { rate: 0.8, gain: 1.1 });
         break;
       case 'sunk':
@@ -267,13 +269,13 @@ function sayTold(st: State, api: Choir): void {
         st.motes.push({ x: tl.x, y: SEA_Y + 0.8, z: tl.z, t: 0 });
         break;
       case 'rise':
-        if (tl.first) caption(st, lines.line('cathedral.choir'));
+        if (tl.first) caption(st, lines.line('cathedral.choir'), true);
         for (const q of SINGERS) if (k.singers[q.i]! < 1) spray(st.fx, q.x, q.z, 5, 3.5, 1.2, 1.1);
         soundAt(stage, 'splash-big', tl, { rate: 0.8 });
         soundAt(stage, 'whale', tl, { rate: 0.8, gain: 1, wait: 0.4 });
         break;
       case 'sign':
-        if (tl.first) caption(st, lines.line('cathedral.song'));
+        if (tl.first) caption(st, lines.line('cathedral.song'), true);
         soundAt(stage, 'whale', tl, { rate: 1.35, gain: 0.8 });
         break;
       case 'sing':

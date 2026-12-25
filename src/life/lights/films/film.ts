@@ -2,10 +2,12 @@
 // first storm, first encounter with the monuments"). Owner: Slice.
 //
 // A film is one file, `<name>/<name>.film.ts`, found by its name: `export default defineFilm({...})`. ./films.show.ts plays
-// it: the paper closes over the picture, the film lays its set behind it (`open`), the paper parts to two thin bars, the
-// shots play, the paper closes again and she has her helm back as she left it. A film says:
+// it: from the very view she plays through the camera flies into the first shot, and from the last one back to her helm
+// (./flight.ts), with nothing over the picture. So nothing hides what a film does to the world: it goes on from what is
+// really there, what it adds comes in out of frame or by itself (out of the sea, out of the mist), and what is still about
+// as she lands goes by itself (`after`). A film says:
 //
-//   due      asked each frame while nothing plays: has its first happened, just now? Where (null: no)
+//   due      asked each frame while nothing plays: has its first happened, just now, and is all it shows built? Where (null: no)
 //   shots    where the eye stands (./shots.ts), told from the place
 //   open     lays its set there, and gives what plays in it. `again`: seen again from the Almanac, when nothing of what
 //            happened is there any more: everything it shows must be its own
@@ -36,25 +38,31 @@ export interface FilmKit {
   readonly voyage: Voyage;
   /** The ship she sails. */
   readonly kind: CraftKind;
+  /** One moment of it is shown, still (someone asks for less motion): laid as it is seen again, all its own. */
+  readonly still?: boolean;
 }
 
 export interface Playing {
-  /** Everything it shows has been made: the paper stays closed until then (never long). */
+  /** Everything it shows has been made: the cloud it is seen again through stays till then (never long). */
   ready?(): boolean;
-  /** Once a frame from the moment its set is laid: `t` seconds into the film (0 behind the paper). */
+  /** Once a frame from the moment its set is laid: `t` seconds into the film; before 0 the view is still flying in, past its end flying home. */
   step(t: number, dt: number, signals: Signals): void;
   /** The light gone from the picture now (0 to 1), and lightning in it. */
   shade?(t: number): readonly [number, number];
   /** How far on toward night the picture is now (0 the hour it is, 1 night): real lamplight for what it lights. The picture only. */
   evening?(t: number): number;
-  /** It is over (or skipped), the paper closed again: everything as it was. */
+  /** The view turns for home, at its end or (`skipped`) at any moment before: what it shows begins to go. */
+  leave?(skipped: boolean): void;
+  /** She plays again. Once a frame while some of what it showed is still going: false, it is all gone. */
+  after?(): boolean;
+  /** It is over: everything as it was. */
   close(): void;
 }
 
 export interface FilmDef {
   /** Its folder's name; what the save remembers. */
   id: string;
-  /** Its name, said once on the lower bar, and the Almanac's. */
+  /** Its name, said once low on the picture, and the Almanac's. */
   name(): string;
   /** 4 to 9 seconds; a wonder's up to 12. */
   seconds: number;
@@ -63,6 +71,10 @@ export interface FilmDef {
   still: number;
   /** false: it is about a place that stands one way, never seen mirrored. */
   sided?: false;
+  /** The side its eyes stand on, where the film knows better than what stands clear. */
+  side?(k: FilmKit, at: Place): 1 | -1 | null;
+  /** The view flies into it and home. (Until all do: without it, through cloud.) */
+  flows?: true;
   /** Its name as this Empire has it, if not `name`'s. */
   titled?(k: FilmKit): string | null;
   due?(k: FilmKit): Place | null;

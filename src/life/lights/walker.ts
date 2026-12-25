@@ -10,7 +10,7 @@ import { rand } from '@/core/rand';
 import { applyHold } from '@/parts/people/hands';
 import { carriedMesh, HEAVY, HOLD_OF, holdAnchor } from '@/parts/people/loads';
 import { buildPerson, lookOf, PIECES, rigOf, type Look, type Rig } from '@/parts/people/person';
-import { poseOf, rigMatrices, type PoseName } from '@/parts/people/pose';
+import { poseOf, rigMatrices, sitDrop, type PoseName } from '@/parts/people/pose';
 import type { InstanceHandle, LifeStage } from '@/life/api';
 import type { Load } from '../people/errand';
 import { CLIMB_PACE, footing, groundOf, HOP_PACE, ladderOf, laddersOf, squashOf, stepAct, stepLine, type Foot, type StepKind } from '../people/footing';
@@ -59,6 +59,8 @@ export class Walker {
   /** A small lift off the ground (a hop), world units. */
   lift = 0;
   shown = false;
+  /** (Home 32) The bench he sits on, in a boat's own frame, or null: he is where `at` or his line has him. */
+  private bench: { m: Mat4Like; x: number; y: number; z: number } | null = null;
 
   constructor(private stage: LifeStage, seed: number, i: number, child = false) {
     const lookSeed = (rand(seed, 'settler', i) * 1e9) >>> 0;
@@ -71,6 +73,7 @@ export class Walker {
 
   /** Stands at a place (shown from now on). */
   at(p: Pt, heading: number): void {
+    this.bench = null;
     this.line = [p];
     this.lens = [0];
     this.acts = [null];
@@ -83,8 +86,19 @@ export class Walker {
     this.shown = true;
   }
 
+  /**
+   * (Home 32) Sits on a bench of a boat: `m` her hull's matrix (read again at every draw), (x, y, z) the bench's top in
+   * her frame. His hips are on it and he faces her bow; he heaves, pitches and rolls with her, whatever lies under her.
+   */
+  sitAboard(m: Mat4Like, x: number, y: number, z: number): void {
+    this.at({ x: m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, y: m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, z: m[2]! * x + m[6]! * y + m[10]! * z + m[14]! }, Math.atan2(m[8]!, m[10]!));
+    this.still = 'sit';
+    this.bench = { m, x, y, z };
+  }
+
   /** Sets off along a line of points from where he stands. */
   walk(points: readonly Pt[]): void {
+    this.bench = null;
     // Every step in the land on the way is hopped or climbed (footing.ts), whoever drew the line.
     const ground = groundOf(this.stage);
     const here = { x: this.x, y: this.y, z: this.z };
@@ -165,7 +179,22 @@ export class Walker {
     const load = this.load;
     applyHold(pose, this.rig, { tool: null, load, hold: load ? HOLD_OF[load] : null, anchor: load ? holdAnchor(load) : null });
     if (load && walking && HEAVY.has(load)) pose.lean += 0.14;
-    rigMatrices(this.look, pose, this.local, 0, this.rig);
+    const bench = this.bench;
+    rigMatrices(this.look, pose, this.local, bench ? sitDrop(this.rig, 0) : 0, this.rig);
+    if (bench) {
+      // In her frame: her matrix, the bench's place, his size.
+      const { m: h, x, y, z } = bench, sc = this.look.scale, m = this.world;
+      for (let k = 0; k < 80; k += 16) {
+        for (let o = k; o < k + 16; o += 4) {
+          const on = o === k + 12 ? 1 : 0;
+          const lx = this.local[o]! * sc + x * on, ly = this.local[o + 1]! * sc + y * on, lz = this.local[o + 2]! * sc + z * on;
+          for (let r = 0; r < 3; r++) m[o + r] = h[r]! * lx + h[4 + r]! * ly + h[8 + r]! * lz + h[12 + r]! * on;
+          m[o + 3] = on;
+        }
+        this.pieces[k / 16]!.setMatrix(m.subarray(k, k + 16));
+      }
+      return;
+    }
     // THE INVARIANT (footing.ts): feet on or above the land under him, his body clear of any higher column.
     let px = this.x, py = this.y + this.lift, pz = this.z;
     const ground = groundOf(this.stage);

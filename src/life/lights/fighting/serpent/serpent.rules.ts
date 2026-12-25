@@ -37,7 +37,7 @@ import { ofGifts } from '@/empire/lights/sea/gifts';
 import { keyX, keyZ } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { waterWarmth } from '@/core/warmth';
-import { atHelmOf, craftKey, foesOf, goneOf, shipsSeen, type FoeClaim, type FoeCraft } from '@/empire/lights/fighting/foes';
+import { craftKey, foesOf, goneOf, leadOf, shipsSeen, type FoeClaim, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
@@ -48,6 +48,7 @@ import { hullLeft, hurtShip } from '../duel/duel.rules';
 import { FAIR, fleetStrength, safeWater, shipsOwned } from '../kraken/fair';
 import { leaveWreck } from '../wreckage/wreckage.rules';
 import { joinDeck, type Her } from '../../sea/met/deck/deck.rules';
+import { claimBattle, claimDangers, type Danger } from '../mate/danger';
 import { BODY, girth, halfGap, JOINTS, lieOut, loopsOf, onCoil, pose, Trail, type Coil, type Lie, type Loop } from './body';
 import { clears, hullFrom, sailOn, sailTo, waysOut, type Sailing } from './dodge';
 
@@ -68,9 +69,9 @@ export const SERPENT = {
   // ── its size and health ──
   size: { first: 1, dinghy: 1, skiff: 1, cog: 1, pathfinder: 1.05, frigate: 1.12, galleon: 1.2, ironclad: 1.25, ...ofGifts(() => 1.15) } as Readonly<Record<string, number>>,
   /** Its health against one gun, and more for each gun of hers beyond it, at most; a ball on its body, on its head. */
-  health: 10,
-  gun: 9,
-  most: 200,
+  health: 12,
+  gun: 14,
+  most: 300,
   body: 1,
   head: 2,
   // ── its shape of fight (seconds) ──
@@ -283,6 +284,8 @@ export default defineRules<SerpentBag, Serpent>({
     let now: SerpentNow | null = null;
     let told: SerpentTold[] = [];
     let inView = true, unseen = 0;
+    /** Who it was stepped against last (where her home lies). */
+    let lately: Readonly<Her> | null = null;
     /** Seconds she has been too far from it. */
     let lost = 0;
     let asked: SerpentAttack | null = null;
@@ -300,7 +303,7 @@ export default defineRules<SerpentBag, Serpent>({
     const forget = (): void => {
       if (told.length && told[0]!.at < s.played - SERPENT.kept) told = told.filter((t) => t.at >= s.played - SERPENT.kept);
     };
-    const herCraft = (her: Readonly<Her>): FoeCraft => atHelmOf(ctx)?.craft ?? { kind: her.kind, ship: null };
+    const herCraft = (her: Readonly<Her>): FoeCraft => leadOf(ctx)?.craft ?? { kind: her.kind, ship: null };
     const gunsOn = (c: FoeCraft): number => {
       const g = s.content.gun as { fitted?: boolean; fits?: Record<string, unknown> } | undefined;
       const base = c.kind === 'first' ? (g?.fitted === true ? 1 : 0) : ((SHIP_WAR.guns as Record<string, number>)[c.kind] ?? 0);
@@ -693,6 +696,7 @@ export default defineRules<SerpentBag, Serpent>({
       const all = ships(her);
       const down = goneOf(ctx, herCraft(her));
       helmKind = her.kind;
+      lately = her;
       keelsOf(k, all);
       k.give = toward(k.give, k.phase === 'round' || k.phase === 'draw' || k.phase === 'shut' || k.phase === 'hold' ? 0 : 1, 5, dt);
 
@@ -1053,6 +1057,37 @@ export default defineRules<SerpentBag, Serpent>({
       k.yaw = wrap(a + (Math.PI / 2) * k.coil!.dir);
       k.v = 0;
     };
+
+    // (Fighting 32) Its signs, for her mate when nobody is at a helm.
+    claimBattle(ctx, 'serpent', () => (now && !now.ending ? { at: { x: now.x, z: now.z, r: 9 }, water: { x: now.home.x, z: now.home.z, r: SERPENT.water }, shuns: (x, z) => !wet(x, z, SERPENT.shore) || (!!lately && safe(x, z, lately)) } : null));
+    claimDangers(ctx, 'serpent', () => {
+      const k = now, out: Danger[] = [];
+      if (!k || k.ending) return out;
+      const id = (a: string): string => `serpent-${k.n}-${k.attacks}-${a}`, p = k.pt, slow = slowness(helmKind);
+      if ((k.phase === 'aim' || k.phase === 'lunge') && k.lane) {
+        const l = k.lane, long = Math.hypot(l.x1 - l.x0, l.z1 - l.z0) || 1, v = SERPENT.lungeAt * mad(k), from = k.phase === 'aim' ? k.signs - p : -p;
+        out.push({
+          id: id('lunge'),
+          ends: from + long / v,
+          hits: (t, h, kind) => {
+            // (All it sweeps in the last step.)
+            for (let q = Math.max(0, (t - from - 0.2) * v); q <= Math.min(long, (t - from) * v); q += 0.8) if (hullFrom(kind, h.x, h.z, h.heading, l.x0 + ((l.x1 - l.x0) * q) / long, l.z0 + ((l.z1 - l.z0) * q) / long) < SERPENT.width * k.size + 0.3) return true;
+            return false;
+          },
+        });
+      } else if ((k.phase === 'ring' || k.phase === 'round' || k.phase === 'draw') && k.coiling && !k.coiling.free) {
+        const c = k.coiling;
+        const ends = (k.phase === 'ring' ? k.signs + (SERPENT.round + SERPENT.draw) * slow : k.phase === 'round' ? (SERPENT.round + SERPENT.draw) * slow : SERPENT.draw * slow) - p;
+        out.push({ id: id('coil'), ends, hits: (t, h) => t > ends - 0.5 && Math.hypot(h.x - c.x, h.z - c.z) < c.r0 + 0.6, to: { x: c.x + Math.sin(c.gap) * (c.r0 + 4), z: c.z + Math.cos(c.gap) * (c.r0 + 4) } });
+      } else if (k.phase === 'mark' && k.shade) {
+        const q = k.shade, at = k.signs - p;
+        out.push({ id: id('dive'), ends: at + 0.3, hits: (t, h, kind) => t > at - 0.2 && hullFrom(kind, h.x, h.z, h.heading, q.x, q.z) < SERPENT.burstR * k.size + 0.2 });
+      } else if ((k.phase === 'tail' || k.phase === 'sweep') && k.sweeping) {
+        const q = k.sweeping, at = k.phase === 'tail' ? k.signs - p : -p;
+        out.push({ id: id('tail'), ends: at + SERPENT.sweep, hits: (t, h, kind) => t > at && hullFrom(kind, h.x, h.z, h.heading, q.x, q.z) < SERPENT.tailReach * k.size + 0.2 });
+      }
+      return out;
+    });
 
     joinDeck(ctx, {
       name: 'serpent',

@@ -15,7 +15,17 @@ export interface Stepper {
   hint(text: string | null): void;
 }
 
-export function createStepper(change: (by: number) => void): Stepper {
+/**
+ * (Home 31) In the Empire the box says what it sets: a word before the buttons, and for a square of pieces how many
+ * that is (2 × 2 is 4), not the length of its side. Without `words` the box is Free build's.
+ */
+export interface StepperWords {
+  many: string;
+  wide: string;
+}
+
+export function createStepper(change: (by: number) => void, words: StepperWords | null = null): Stepper {
+  const word = words ? el('span', { class: 'lc-length-word', attrs: { 'data-ui': 'length-word' } }) : null;
   const less = iconButton('less', t('Shorter'), { class: 'lc-step', attrs: { 'data-ui': 'length-less' }, on: { click: () => change(-1) } });
   const more = iconButton('more', t('Longer'), { class: 'lc-step', attrs: { 'data-ui': 'length-more' }, on: { click: () => change(1) } });
   const value = el('output', { class: 'lc-length-value', attrs: { 'data-ui': 'length-value', 'aria-live': 'polite' } });
@@ -24,17 +34,18 @@ export function createStepper(change: (by: number) => void): Stepper {
   const root = el(
     'div',
     { class: 'lc-card lc-stepper', title: t('Length: scroll over the island, or press − and +'), attrs: { role: 'group', 'aria-label': t('Length'), 'data-ui': 'length', hidden: '' } },
-    [less, value, more, note],
+    [...(word ? [word] : []), less, value, more, note],
   );
   return {
     el: root,
     show(length, max = MAX_LENGTH, label = 'Length') {
       root.toggleAttribute('hidden', length === null);
       if (length === null) return;
-      value.textContent = String(length);
       const brush = label === 'Brush';
       // A square of pieces (houses, marble, a plaza): its side, the way the brush has a width.
       const size = label === 'Size';
+      value.textContent = String(words && size ? length * length : length);
+      if (word && words) word.textContent = brush ? words.wide : words.many;
       value.setAttribute('aria-label', brush ? t('Brush {n}', { n: length }) : size ? t('Size {n}', { n: length }) : t('Length {n}', { n: length }));
       root.setAttribute('aria-label', brush ? t('Brush') : size ? t('Size') : t('Length'));
       root.title = brush ? t('Brush: scroll over the island, or press − and +') : size ? t('Size: scroll over the island, or press − and +') : t('Length: scroll over the island, or press − and +');

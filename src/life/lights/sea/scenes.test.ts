@@ -92,8 +92,8 @@ describe("Sea's prepared scenes", () => {
     e.setWater((x, z) => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE && h[x + z * EMPIRE_SIZE] === 0);
     return e;
   };
-  // (Slice 04) The mend comes first, where she lies on the sand: then her pier, then casting off.
-  it('boat-pier: chapter 3, the boat mended on the sand, no Dock standing, 250 gold and Blocks for a pier; the pier is the step', () => {
+  // (Slice 04) The mend comes first, where she lies on the sand: then casting off, then her pier (Home 32).
+  it('boat-pier: chapter 3, the boat mended on the sand, no Dock standing, 250 gold and Blocks for a pier; casting off waits for none', () => {
     const { r, state } = opened(boatPier);
     const e = booted(r, state);
     expect(e.boat.pier).toBe(false);
@@ -102,7 +102,7 @@ describe("Sea's prepared scenes", () => {
     expect(e.gold).toBe(250);
     expect(e.blocks).toBeGreaterThanOrEqual(3);
     expect(docksOf(r)).toHaveLength(0);
-    expect(e.boatSteps().map((s) => [s.step, s.done, s.stop])).toEqual([['mend', true, null], ['pier', false, null], ['cast-off', false, 'no-pier']]);
+    expect(e.boatSteps().map((s) => [s.step, s.done, s.stop])).toEqual([['mend', true, null], ['cast-off', false, null], ['pier', false, null]]);
     expect((state.guide as { taught: string[] }).taught).toContain('chapter-3');
   });
 

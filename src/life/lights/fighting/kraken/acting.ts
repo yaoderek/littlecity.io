@@ -29,7 +29,9 @@ export interface Acting {
   /** The arm that lies where `lay` says (its `i`), −1: none. */
   arm: number;
   lay(out: Spine, len: number): void;
-  /** Behind the paper: make its meshes as fast as may be. */
+  /** How far it lies there (0: as it moves by itself, 1: wholly). Left out: wholly. */
+  hold?: number;
+  /** Under the cloud: make its meshes as fast as may be. */
   hurry: boolean;
 }
 

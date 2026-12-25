@@ -37,9 +37,9 @@ export interface IronGunDef {
  * crews: their shots come one after another.)
  */
 export const IRON_GUNS: Record<IronPart, IronGunDef> = {
-  gate: { arms: { reach: 23, lay: 2.2, wait: 3.6, reload: 4.6, power: 2, drilled: true }, sight: 30, armour: 14, r: 1.6 },
-  wall: { arms: { reach: 22, lay: 2.2, wait: 3.6, reload: 5, power: 2, drilled: true }, sight: 28, armour: 8, r: 1.4 },
-  inner: { arms: { reach: 26, lay: 2.6, wait: 4.4, reload: 5.6, power: 3, drilled: true }, sight: 32, armour: 14, r: 1.6 },
+  gate: { arms: { reach: 28.75, lay: 2.2, wait: 3.6, reload: 4.6, power: 2, drilled: true }, sight: 36, armour: 14, r: 1.6 },
+  wall: { arms: { reach: 27.5, lay: 2.2, wait: 3.6, reload: 5, power: 2, drilled: true }, sight: 34, armour: 8, r: 1.4 },
+  inner: { arms: { reach: 32.5, lay: 2.6, wait: 4.4, reload: 5.6, power: 3, drilled: true }, sight: 39, armour: 14, r: 1.6 },
 };
 
 /** The city's three guarded boxes (each the whole slot, its cannons told apart by where they stand); none if no slot. */

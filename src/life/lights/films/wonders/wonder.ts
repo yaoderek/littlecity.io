@@ -16,9 +16,10 @@ import { sightOf, wonderLightId } from '../../sea/first-sight/first-sight';
 import { momentOf } from '../../sound/hooks';
 import { appView } from '../../view';
 import { quiet } from '../calm';
+import { fleetOf } from '../../ships/fleet.system';
 import { herPlace } from '../her';
 import { defineFilm, type Film, type FilmKit, type Place } from '../film';
-import { eyeAt, type Look, type Shot, type V3 } from '../shots';
+import { pointOf, type Look, type Shot, type V3 } from '../shots';
 import { meetWonder, saysFilm, wonderMet } from './meet';
 
 /** A place in the world (world units). */
@@ -97,11 +98,14 @@ export interface WonderFilm {
   seconds: number;
   named: number;
   still: number;
-  shots(s: Sight): readonly Shot[];
+  /** The view flies into it and home (../film.ts). */
+  flows?: true;
+  /** `her`: where she lies. */
+  shots(s: Sight, her: { readonly x: number; readonly z: number }): readonly Shot[];
   plays(k: FilmKit, s: Sight): WonderPlay;
 }
 
-/** Seconds behind the paper for it to come up out of the mist (its near view is made as the eye is set down by it). */
+/** Seconds under the cloud for it to come up out of the mist (its near view is made as the eye is set down by it). */
 const RISES = 0.25;
 /** Its near view is built while she sails up to it, a little a frame, and its film waits for that: no longer than this (ms). */
 const BUILT_BY = 24000;
@@ -119,6 +123,28 @@ function built(at: { x: number; z: number }, across: number): boolean {
   return view.aheadWhole?.() ?? true;
 }
 
+/** Where the first eye may stand: its own place times this, across her (the first that is clear is taken). */
+const SIDES = [1, -1, 1.8, -1.8, 2.8, -2.8, 4, -4] as const;
+/** A ship this near the way before the eye fills the picture (columns); how far before it that is asked. */
+const ROOM = 4.5, BEFORE = 12;
+/** How near any of `ships` comes to what lies before these eyes, on their way to the middle. */
+export function roomBefore(eyes: readonly (readonly [number, number, number])[], mid: { readonly x: number; readonly z: number }, ships: readonly { readonly x: number; readonly z: number }[]): number {
+  let room = Infinity;
+  for (const [x, , z] of eyes) {
+    const dx = mid.x - x, dz = mid.z - z, d = Math.hypot(dx, dz) || 1;
+    for (const o of ships) {
+      const t = Math.max(0, Math.min(BEFORE, ((o.x - x) * dx + (o.z - z) * dz) / d));
+      room = Math.min(room, Math.hypot(o.x - x - (dx / d) * t, o.z - z - (dz / d) * t));
+    }
+  }
+  return room;
+}
+/** The first of `ways` over open sea with room before it; failing that, the one with the least land, then the most room. */
+export function clearest(ways: readonly number[], land: (m: number) => number, room: (m: number) => number): number {
+  const all = ways.map((m) => ({ m, land: land(m), room: room(m) }));
+  return (all.find((w) => w.land === 0 && w.room >= ROOM) ?? all.sort((a, b) => a.land - b.land || b.room - a.room)[0]!).m;
+}
+
 export function defineWonder(d: WonderFilm): Film {
   saysFilm(d.of);
   return defineFilm({
@@ -128,6 +154,7 @@ export function defineWonder(d: WonderFilm): Film {
     named: d.named,
     still: d.still,
     sided: false,
+    ...(d.flows ? { flows: true as const } : {}),
     titled: (k) => lighthouseName(k.empire as Empire, wonderLightId(d.of)),
     due(k) {
       const m = wonderMet(k.stage), b = k.voyage.boat;
@@ -149,13 +176,13 @@ export function defineWonder(d: WonderFilm): Film {
       return { x: at.x + fx * r, z: at.z + fz * r, heading: (at.heading + 180) % 360 };
     },
     shots(k, at) {
-      const [first, ...rest] = d.shots(sightOfWonder(d.of, at, herPlace(k.stage, k.voyage)));
-      // (Its first eye stands on whichever side of her has no land.)
-      const over = (m: number): number => [first!.from, first!.to].filter((l) => {
-        const e = eyeAt([{ till: 1, from: { ...l, eye: [l.eye[0] * m, l.eye[1], l.eye[2]] }, to: { ...l, eye: [l.eye[0] * m, l.eye[1], l.eye[2]] } }], 0, { ...at, side: 1 }, 1.6).eye;
-        return k.voyage.solid(e[0], e[2]);
-      }).length;
-      const m = over(-1) < over(1) ? -1 : 1, across = (l: Look): Look => ({ ...l, eye: [l.eye[0] * m, l.eye[1], l.eye[2]] });
+      const [first, ...rest] = d.shots(sightOfWonder(d.of, at, herPlace(k.stage, k.voyage)), herPlace(k.stage, k.voyage));
+      // (Its first eye stands where there is no land and no other ship of hers before it: on either side of her, or farther out.)
+      const wide = (l: Look, m: number): Look => ({ ...l, eye: [l.eye[0] * m, l.eye[1], l.eye[2]] });
+      const eyes = (m: number): (readonly [number, number, number])[] => [first!.from, first!.to].map((l) => pointOf({ ...at, side: 1 }, wide(l, m).eye));
+      const land = (m: number): number => eyes(m).filter((e) => k.voyage.solid(e[0], e[2])).length;
+      const hers = fleetOf(k.stage).filter((o) => o.id !== k.voyage.craft.ship);
+      const m = clearest(SIDES, land, (q) => roomBefore(eyes(q), at, hers)), across = (l: Look): Look => wide(l, m);
       return [{ ...first!, from: across(first!.from), to: across(first!.to) }, ...rest];
     },
     open(k, f, again) {

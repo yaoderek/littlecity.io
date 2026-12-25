@@ -574,8 +574,9 @@ function drawWater(st: State, k: Readonly<SerpentNow>, dt: number): void {
   }
 }
 
-/** The helm's caption (the top line), else the sea's said line. */
-function caption(st: State, text: string): void {
+/** The helm's caption (the top line), else the sea's said line. `steer`: a word to the hand at the helm: with nobody there (her crew fight on by themselves, Fighting 32) nothing is said. */
+function caption(st: State, text: string, steer = false): void {
+  if (steer && !seaOf(st.stage)?.voyage.helm) return;
   const helm = (globalThis as { __lc?: { sea?: { helm?: { announce?(t: string): void } } } }).__lc?.sea?.helm;
   if (seaOf(st.stage)?.voyage.helm && helm?.announce) helm.announce(text);
   else sayAtSea({ ui: 'serpent', text, x: 0, y: 0, z: 0, life: SAY }, st.stage);
@@ -595,12 +596,12 @@ function sayTold(st: State, api: Serpent, k: Readonly<SerpentNow> | null): void 
         wakeRing(st.stage, tl.x, tl.z, 1.4, 4, 2.4);
         break;
       case 'sign':
-        if (tl.first && tl.attack) caption(st, lines.line(`serpent.${tl.attack}`));
+        if (tl.first && tl.attack) caption(st, lines.line(`serpent.${tl.attack}`), true);
         break;
       case 'miss':
         if (!st.headSaid && api.won === 0) {
           st.headSaid = true;
-          caption(st, lines.line('serpent.head'));
+          caption(st, lines.line('serpent.head'), true);
         }
         wakeRing(st.stage, tl.x, tl.z, 1, 3.4, 2);
         break;
@@ -610,7 +611,7 @@ function sayTold(st: State, api: Serpent, k: Readonly<SerpentNow> | null): void 
         wakeRing(st.stage, tl.x, tl.z, 1.2, 3.4, 2.4);
         break;
       case 'caught':
-        caption(st, lines.line('serpent.caught'));
+        caption(st, lines.line('serpent.caught'), true);
         break;
       case 'half':
         soundAt(st.stage, 'serpent-call', tl);

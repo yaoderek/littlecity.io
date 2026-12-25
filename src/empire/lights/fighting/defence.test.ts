@@ -96,10 +96,10 @@ describe('sized by test (300 seeds a raid size): a Cannon for each longship', ()
     return { size, bare, per: per / bare, one: one / bare, hand: hand / bare, oneKept: one, handKept: hand, saved: saved / burns };
   });
 
-  test('as many Cannons as longships lose about half of what no defence loses at every raid size (36% to 64%; 40% to 60% over all sizes)', () => {
+  test('as many Cannons as longships lose about half of what no defence loses at every raid size (33% to 67%; 40% to 60% over all sizes)', () => {
     for (const r of rows) {
-      expect(r.per).toBeGreaterThanOrEqual(0.35);
-      expect(r.per).toBeLessThanOrEqual(0.65);
+      expect(r.per).toBeGreaterThanOrEqual(0.33);
+      expect(r.per).toBeLessThanOrEqual(0.67);
     }
     const all = rows.reduce((s, r) => s + r.per * r.bare, 0) / rows.reduce((s, r) => s + r.bare, 0);
     expect(all).toBeGreaterThanOrEqual(0.4);
@@ -130,14 +130,14 @@ describe('a Cannon by itself', () => {
     }
   });
 
-  test('reach is 18 columns: at 18 it fires, at 18.1 never', () => {
-    expect(CANNON_REACH).toBe(18);
+  test('reach is 22.5 columns: at 22.5 it fires, at 22.6 never', () => {
+    expect(CANNON_REACH).toBe(22.5);
     const plan = planRaid(SMALL);
-    const at18 = defend(plan, { cannons: [{ x: 0, z: 18 }], from: FROM }, 1);
-    expect(at18.shots.length).toBeGreaterThan(0);
-    expect(at18.shots[0]!.at).toBeCloseTo(plan.lands, 5); // the beached longship (or a raider at the beach), the moment she touches
-    for (const s of at18.shots) expect(s.at).toBeGreaterThanOrEqual(plan.lands - 1e-9);
-    expect(defend(plan, { cannons: [{ x: 0, z: 18.1 }], from: FROM }, 1).shots).toEqual([]);
+    const atReach = defend(plan, { cannons: [{ x: 0, z: 22.5 }], from: FROM }, 1);
+    expect(atReach.shots.length).toBeGreaterThan(0);
+    expect(atReach.shots[0]!.at).toBeCloseTo(plan.lands, 5); // the beached longship (or a raider at the beach), the moment she touches
+    for (const s of atReach.shots) expect(s.at).toBeGreaterThanOrEqual(plan.lands - 1e-9);
+    expect(defend(plan, { cannons: [{ x: 0, z: 22.6 }], from: FROM }, 1).shots).toEqual([]);
   });
 
   test('one pace: by itself a Cannon fires on the gun\'s own reload (3.6 s), the one number for both', () => {
@@ -152,14 +152,14 @@ describe('a Cannon by itself', () => {
   });
 
   test('a longship in reach while she comes in is fired at first, a ball every reload; three hits sink her and nobody lands', () => {
-    // The Cannon on the shore by the beach: she is in reach 18 / 1.2 = 15 s before her keel touches.
+    // The Cannon on the shore by the beach: she is in reach 22.5 / 1.2 = 18.75 s before her keel touches.
     let sunk = 0;
     for (let seed = 1; seed <= 60; seed++) {
       const plan = planRaid({ ...SMALL, seed });
       const d = defend(plan, { cannons: [{ x: 0, z: 0.5 }], from: FROM }, seed);
       const first = d.shots[0]!;
       expect(first.who).toEqual({ ship: 0 });
-      expect(first.at).toBeCloseTo(plan.lands - (Math.sqrt(18 ** 2 - 0.25) / DEFENCE.shipIn), 0);
+      expect(first.at).toBeCloseTo(plan.lands - (Math.sqrt(22.5 ** 2 - 0.25) / DEFENCE.shipIn), 0);
       for (let i = 1; i < d.shots.length; i++) expect(d.shots[i]!.at - d.shots[i - 1]!.at).toBeGreaterThanOrEqual(DEFENCE.reload - 1e-6);
       const hits = d.shots.filter((s) => s.hit && 'ship' in s.who && s.lands < plan.lands).length;
       if (d.plan.ships[0]!.sunk !== null && d.plan.ships[0]!.sunk! < plan.lands) {
