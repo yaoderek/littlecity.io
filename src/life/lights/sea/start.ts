@@ -39,7 +39,7 @@ import { findPieceYards } from '@/empire/lights/sea/yard';
 import { CELL_H, key, keyX, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
-import { AIM_CLIMB } from '@/life/lights/fighting/blast/arc';
+import { gunOnRay, upHigh } from '@/life/lights/fighting/blast/aim-gun';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
@@ -747,9 +747,11 @@ export function startSea(host: SeaHost): Sea {
     let from: readonly [number, number] | null = [W() / 2, H() / 2];
     if (f) {
       const b = voyage.boat, d = hyp(f.x - b.x, f.z - b.z);
-      const p = lead.at(f, mortar ? MORTAR.flight + MORTAR.flightPer * d : flightOf(d));
+      // (Fighting 35: a gun up on a tower is aimed at up there; it needs no lead.)
+      const gunUp = mortar ? undefined : empire.foes().find((q) => q.id === f.id && upHigh(q));
+      const p: { x: number; z: number; y?: number } = gunUp ? { x: gunUp.x, z: gunUp.z, y: gunUp.muzzle! } : lead.at(f, mortar ? MORTAR.flight + MORTAR.flightPer * d : flightOf(d));
       if (Math.abs(dx) + Math.abs(dy) < 1) return p;
-      from = projectEye(eye, [p.x, SEA_Y, p.z], W(), H());
+      from = projectEye(eye, [p.x, p.y ?? SEA_Y, p.z], W(), H());
       if (!from) return p;
     }
     return at(eyeRay(eye, Math.max(0, Math.min(W(), from[0] + dx)), Math.max(0, Math.min(H(), from[1] + dy)), W(), H()));
@@ -828,7 +830,7 @@ export function startSea(host: SeaHost): Sea {
   };
   /**
    * (2026-12-15, Derek: "if there's a wall you can aim up on it a bit") Where her aim first meets what stands (a
-   * block that is not rubble, or the land) within her reach and a few cells over the water: the point a little inside
+   * block that is not rubble, or the land) within her reach (Fighting 35: at any height): the point a little inside
    * it, at its height. Past that, or with nothing in the way, where the ray meets the water (`waterAt`).
    */
   /**
@@ -865,9 +867,12 @@ export function startSea(host: SeaHost): Sea {
     const sea = waterAt(ray);
     const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
     const len = Math.hypot(d[0]!, d[1]!, d[2]!);
-    if (!sea || len < 1e-9 || d[1]! >= 0) return sea;
     const b = voyage.boat, g = contentOf(empire, gun);
     const reach = (g?.reach(voyage.craft as Parameters<Gun['reach']>[0]) ?? 0) + 1;
+    // (Fighting 35) A gun up on a tower or a wall first of all, at any height: looked up at over the horizon too.
+    const high = gunOnRay(empire.foes(), o, d, b, reach - 1);
+    if (high) return high;
+    if (!sea || len < 1e-9 || d[1]! >= 0) return sea;
     const w = host.world();
     const k = (0.5 * CELL_H - o[1]!) / d[1]!;
     const step = 0.15 / len;
@@ -881,7 +886,7 @@ export function startSea(host: SeaHost): Sea {
     for (let t = 0; t < k; t += step) {
       if (flesh && t >= flesh.t) return { x: flesh.x, z: flesh.z, y: flesh.y };
       const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;
-      if (y > SEA_Y + AIM_CLIMB + CELL_H || hyp(x - b.x, z - b.z) > reach) continue;
+      if (hyp(x - b.x, z - b.z) > reach) continue;
       const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
       if (cx < 0 || cz < 0 || cx >= plan.size || cz >= plan.size) continue;
       const land = (host.height[cx + cz * plan.size] ?? 0) > cy;
