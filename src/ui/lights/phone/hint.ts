@@ -38,6 +38,7 @@ export const SHORT: Readonly<Record<string, Key>> = {
   'boat-mend': 'phone-hint.mend-boat',
   dock: 'phone-hint.squares',
   'set-sail': 'phone-hint.boat',
+  'bring-home': 'phone-hint.sail-out',
   'yard-gone': 'phone-hint.yard-gone',
   'yard-part': 'phone-hint.squares',
   'yard-next': 'phone-hint.squares',

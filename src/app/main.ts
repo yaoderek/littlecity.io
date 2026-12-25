@@ -572,6 +572,8 @@ function syncJobs(): void {
     keep: () => run.keep(),
     tell: (line) => toast.toast(line),
     hidden: () => hud.hidden === true,
+    // (Home 31) The ship menu's button and B at the helm: the same menu as the town's button opens.
+    menu: { ready: () => shipMenu.ready(), toggle: () => shipMenu.toggle(), close: () => void dockUi?.close() },
   });
   // ── end Voyage owner ──
   // ── Towns owner (Stage 3, marked): the survivor towns, their smoke and banners, the trader's boat (src/life/lights/towns) ──
@@ -649,7 +651,7 @@ function syncJobs(): void {
   dockUi = lightsUi
     ? L!.createDockUi({
         empire: () => run.empire,
-        source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false, hovered: () => ships?.hovered() ?? null, gun: () => ships?.firstGun() ?? null, towns: boot.plan.towns ?? [] },
+        source: { ships: () => ships?.dockShips() ?? [], shipTop: (s) => ships?.topOf(s) ?? null, helm: (s) => ships?.helmOf(s) ?? false, hovered: () => ships?.hovered() ?? null, towns: boot.plan.towns ?? [] },
         worldToScreen: (p) => L!.seenOnScreen(view as never, p as [number, number, number]),
         say: (line, x, y) => toast.refuse(line, x, y),
         shortGold: () => lightsUi.count.bump(false),
@@ -658,6 +660,7 @@ function syncJobs(): void {
       })
     : null;
   if (dockUi) ui.el.append(dockUi.el);
+  if (lightsUi) lightsUi.shipMenu = shipMenu;
   if (lightsUi) lightsUi.openTrade = (ship) => dockUi?.openTrade(ship) ?? false;
   // (Interface: at the helm the first Escape closes an open card, the next leaves the helm.)
   jobs.frame.escapeFirst = closeCards;
@@ -710,11 +713,25 @@ let nationsKey = '';
 let ships: Ships | null = null;
 let shipyardUi: ShipyardUi | null = null;
 let dockUi: DockUi | null = null;
+/** (Home 31) She was at a helm at the last frame too (a menu open as she takes one closes). */
+let helmedWas = false;
 /** (Sea 34) Her newest ship (the highest id; the first boat if she has no other), or null: none. */
 function newestShip(): number | 'first' | null {
   const list = ships?.dockShips() ?? [];
   return list.reduce<number | 'first' | null>((a, s) => (typeof s.ship === 'number' && (a === null || a === 'first' || s.ship > a) ? s.ship : (a ?? s.ship)), null);
 }
+/** (Home 31) The ship menu, one button in town and at the helm: ship, shop, fleet and trade, on the tab it was last on. */
+const shipMenu = {
+  ready: (): boolean => dockUi !== null && (ships?.fleetCount() ?? 0) > 0,
+  toggle(): void {
+    const c = sea?.voyage.craft, aboard = !!L?.atHelm() && c ? (c.kind === 'first' || c.ship === null ? 'first' : c.ship) : null;
+    if (!dockUi?.open) {
+      ui?.lights?.closeAll();
+      shipyardUi?.close();
+    }
+    dockUi?.toggle(aboard);
+  },
+};
 /** Every Empire card closes (the interface's, the shipyard's, the dock's); true if one was open. */
 function closeCards(): boolean {
   const a = ui?.lights?.closeAll() ?? false;
@@ -1710,7 +1727,12 @@ function frame(now: number): void {
   dockUi?.frame(ships?.onMap ?? false, !!lightsRun && L!.atHelm());
   // (Slice 05b) At a helm no card stays open and none opens (Derek, 2026-12-15: "all the cards should close when
   // I'm in commanding mode"): taking any helm closes them, and one opened there closes the frame it shows.
-  if (lightsRun && L!.atHelm() && ui && [...ui.el.getElementsByClassName('lc-lights-card')].some((c) => !(c as HTMLElement).hidden)) closeCards();
+  // (Home 31; Derek, 2026-12-24: "ship, shop, fleet and trade in one place, always on screen") But the ship menu, asked
+  // for there with its button: it stays, and the cursor is hers while it is up.
+  const helmed = !!lightsRun && L!.atHelm(), menuUp = helmed && !!dockUi?.asked && helmedWas && !filmed;
+  if (helmed && ui && [...ui.el.getElementsByClassName('lc-lights-card')].some((c) => !(c as HTMLElement).hidden && !(menuUp && dockUi!.el.contains(c)))) closeCards();
+  helmedWas = helmed;
+  jobs?.frame.hand('menu', menuUp && !!dockUi?.open);
   defence?.frame();
   census('cards+defence');
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);

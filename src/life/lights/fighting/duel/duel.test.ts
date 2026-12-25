@@ -179,11 +179,11 @@ describe('one ship against one ship', () => {
     b.run(2.1);
     expect(b.g.state('mark-1')).toBe('fire');
     expect(b.g.fire('mark-1')).toBe(true);
-    b.run(1);
+    b.run(1.1);
     expect(b.foe.taken).toBe(1);
     expect(b.d.grapnels).toBeNull();
     expect(b.d.told.map((x) => x.what)).toEqual(['grapnels', 'cut']);
-    b.run(9.8);
+    b.run(9.7);
     expect(b.d.grapnels).toBeNull();
     b.run(0.3);
     expect(b.d.grapnels).not.toBeNull();
@@ -224,8 +224,8 @@ describe('one ship against one ship', () => {
     expect(s.d.came).toMatchObject({ laid: false });
     s.d.layHome();
     expect(s.d.came).toBeNull();
-    // Gone for good: no gun on her (fitted no more), and with a yard and the gold for a ship she is pointed to it.
-    expect((s.snap() as unknown as { content: { gun: { fitted: boolean } } }).content.gun.fitted).toBe(false);
+    // Gone for good: and with a yard and the gold for a ship she is pointed to it.
+    expect((s.snap() as unknown as { content: { gun: { fitted: boolean } } }).content.gun.fitted).toBe(true); // (Home 32: hers again when she is given back)
     expect(s.d.firstLost).toBe(true);
     expect(s.d.next()).toBeNull();
     s.run(30, false);
@@ -307,12 +307,12 @@ describe('one ship against one ship', () => {
       expect(() => createEmpire(1, { ...base, content: { duel: junk } }, 0, [duel, gun]).tick(100, 1)).not.toThrow();
   });
 
-  test('breaking off: 20 columns apart, or her outside its home water, the fight is over; its hits are kept 300 s of play, then it is whole', () => {
+  test('breaking off: 25 columns apart, or her outside its home water, the fight is over; its hits are kept 300 s of play, then it is whole', () => {
     const s = sea(mark({ at: BEAM, moves: 'hunt', speed: 2, home: { x: BEAM.x, z: BEAM.z, r: 30 } }));
     strikeFoe(s.ctx(), 'mark-1');
     strikeFoe(s.ctx(), 'mark-1');
     expect(s.foe.taken).toBe(2);
-    s.her.x = BEAM.x - 21;
+    s.her.x = BEAM.x - 26;
     s.run(30);
     expect(s.d.balls).toEqual([]);
     expect(s.d.falls).toEqual([]);

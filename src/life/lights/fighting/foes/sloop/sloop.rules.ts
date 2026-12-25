@@ -1,5 +1,5 @@
 // The wreckers' sloop (Fighting, order 05a): an armed foe that the duel's rules run (../../duel/duel.rules.ts).
-// 6 hits (order 05c), one gun a side of reach 10 (hers is 12: at 11 she fires and it cannot) firing every 11 s
+// 7 hits (6 till Fighting 32), one gun a side of reach 12.5 (hers is 19: at 14 she fires and it cannot) firing every 11 s
 // at most, it hunts her inside its home water, closes alongside once a ball has hit her and throws grapnels beam to
 // beam, at 1.2 times the first boat's speed. Beaten, it does
 // not sink: it strikes its flag and lies still, a prize the helm can take ("Take her"). Drawn by 05b.
@@ -22,10 +22,10 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 
 export const SLOOP = {
-  hits: 6,
+  hits: 7,
   /** Her hull's radius for a ball (columns): within this of her middle a ball strikes her. */
   r: 1.2,
-  armed: { reach: 10, lay: 3, wait: 8, reload: 11 } as FoeArms,
+  armed: { reach: 12.5, lay: 3, wait: 8, reload: 11 } as FoeArms,
   /** Columns a second: 1.2 times the first boat's top speed (she cannot outrun it: she leaves its home water or fights). */
   speed: 1.2 * HELM.top,
   /** Open water this many columns all round where it is laid; searched out to this many columns from its home. */

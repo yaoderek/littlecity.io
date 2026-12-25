@@ -1,10 +1,10 @@
-// The lights on the map (./chart.ts): which are shown and how, the line of light that joins the lit ones, and the ink.
+// The lights on the map (./chart.ts): which are shown and how and the ink.
 import { describe, expect, test } from 'vitest';
 import type { Lighthouse } from '@/empire/lights-api';
 import { addLines } from '@/i18n';
 import { stepOf } from '@/empire/lights/lighthouses/goals';
 import lines from './chain.lines';
-import { CHART, lampSvg, lightLines, lightMarks, linePath, ringPath, ringSvg } from './chart';
+import { CHART, lampSvg, lightMarks, ringPath, ringSvg } from './chart';
 
 addLines(lines.byLang);
 
@@ -31,23 +31,6 @@ describe('the lights on the map', () => {
   });
   test('a broken empire gives none and never throws', () => {
     expect(lightMarks({ nextLighthouse: () => null, lightsLit: () => ({ lit: 0, need: 0, awake: false }), lighthouses: () => { throw new Error('none'); } }, () => true)).toEqual([]);
-  });
-});
-
-describe('the line of light', () => {
-  const at = (x: number, z: number, lit = true) => ({ x, z, lit });
-  test('joins every lit light to the nearest already joined, from home out; dark ones never', () => {
-    expect(lightLines({ x: 0, z: 0 }, [at(30, 0), at(10, 0), at(12, 0, false), at(30, 5)])).toEqual([
-      { from: { x: 0, z: 0 }, to: at(10, 0) },
-      { from: at(10, 0), to: at(30, 0) },
-      { from: at(30, 0), to: at(30, 5) },
-    ]);
-    expect(lightLines({ x: 0, z: 0 }, [at(5, 5, false)])).toEqual([]);
-    expect(lightLines(null, [at(5, 5)])).toEqual([]);
-    expect(lightLines(null, [at(5, 5), at(9, 5)])).toHaveLength(1);
-  });
-  test('is drawn lamp to lamp', () => {
-    expect(linePath([0, 100], [100, 100], 20)).toBe('M0.0 80.0Q50.0 70.0 100.0 80.0');
   });
 });
 

@@ -9,3 +9,20 @@ Derek, 2026-12-24. He wants a player "out and about sailing" within 4 to 5 minut
 7. **R turns a house, and any piece that has a front,** before it is placed, with the turn seen in the ghost, and a turn button on a phone as the works have (`turnWorks` in `src/ui/interface.ts`). A house's front is chosen by the dressing rules today: a chosen side wins where a door can stand, and is kept in the save. The Free game's towns must not change (digest) and old saves must look as they did. If houses cannot be turned safely, stop there and report why.
 8. **The house icon on a ruin does nothing.** A click mends it or says what it needs ("Bring a light near to mend it") where she clicked.
 **Rules**: `docs/studio/WAVE-2026-12-22.md`. New text in nine languages, phone words too. No other price or rate changes: the economy is being designed apart from this. Home 31 works beside you on the menus. Commit items one at a time; report after 1 to 4, then go on.
+
+## Result, items 1 to 4 (2026-12-24)
+- **1.** Mended, she is hers to sail: the note and the Missions go from the mend straight to "Set sail". Her dock, the shipyard, felling a tree, the
+  Almanac's second note and the shops' errands wait until she has brought something home (new step `bring-home`). The Almanac step before the
+  mend stays: it is in Derek's own start order. The mend stays 150.
+- **2.** The first boat's long gun is always fitted, free, in new games and old saves; the Guns row's purchase is gone; a boat given back after a
+  sinking has it too. Being armed no longer brings the hunters early: on the first sail in the first boat nothing is dealt that hunts her for
+  240 s (`DECK.green`).
+- **3.** From opening the page to way on her, the storm watched, the guide followed by a robot (`play-start.mjs --first [--slow]`):
+  seed 7 3:06, seed 12 3:06; slow, seed 7 4:17, seed 12 4:05. The robot reads nothing and hardly hesitates: a person will be slower. Longest: the
+  wait for the mend's gold (53 to 58 s), then the mend itself (about 13 s on the sand, up to 8 of them her people walking down: `HAND_WAIT`).
+  One earlier slow run took 5:43: 152 s on the orchard, cause not found, not seen again.
+  Found on the way: her helm could not be taken until she had moored, and her card came up over her and took the click. Both mended.
+- **4.** Both men sit on her benches and roll with her; so does the helmsman in play. `Walker.sitAboard`, `RIG.sits`.
+- **Shared files touched:** `fighting/duel/duel.rules.ts`, `fighting/fleet/pier-helm.ts`, `sea/met/deck/deck.rules.ts`, `sea/start.ts`, `ships/start.ts`,
+  `voyage.ts`, `jobs/helm.ts`, `ui/lights/dock.ts`, `app/main.ts` (each a few lines). Not `fleet.rules.ts`.
+- **Not done:** items 5 to 8. Not looked at on a phone.

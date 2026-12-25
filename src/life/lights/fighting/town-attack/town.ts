@@ -119,6 +119,16 @@ function defences(ctx: Ctx, w: World, inTown: (x: number, z: number) => boolean)
   return { guns, walls };
 }
 
+/** (Home 31) What of the town's defence these cells of hers are (a gun, a tower, a castle, her wall), or null. */
+export function defendsWith(ctx: Ctx, cells: readonly CellKey[]): GunKind | 'wall' | null {
+  const w = ctx.world, home = ctx.homeTownsAt[0];
+  if (!w || !home || !cells.some((c) => DEFEND.has(w.blocks.get(c)?.kind ?? ''))) return null;
+  const { guns, walls } = defences(ctx, w, (x, z) => Math.hypot(x - home.x, z - home.z) <= TOWN_R);
+  const own = new Set(cells);
+  return guns.find((g) => own.has(g.cell))?.kind ?? (cells.some((c) => walls.get(colOf(keyX(c), keyZ(c))) !== undefined && w.blocks.get(c)?.kind === 'wall') ? 'wall' : null);
+}
+const DEFEND: ReadonlySet<string> = new Set(['cannon', 'tower', 'marble', 'wall']);
+
 /** The wall of hers a ball from (x, z) to the target meets in its last `reach` columns, or null. */
 export function wallOnWay(walls: ReadonlyMap<number, CellKey>, from: { x: number; z: number }, to: { x: number; z: number }, reach = 7): CellKey | null {
   if (walls.size === 0) return null;
@@ -138,10 +148,10 @@ export interface Station {
 }
 
 /** Columns off the nearest building a ship lies; the way out to sea it is looked for along; between two ships; and how far off the first the others lie. */
-export const LIE = { near: 11, far: 15, lane: 46, least: 16, apart: 7.5, beside: 18 } as const;
+export const LIE = { near: 14, far: 19, lane: 46, least: 16, apart: 7.5, beside: 18 } as const;
 
 /** They come at the harbour front where her guns stand, not round the back: guns within this many columns of a station count for it. */
-const GUNNED = 15;
+const GUNNED = 19;
 
 /** Up to `n` stations off her town, the best harbour front first: open water in reach of her buildings, a clear way in. */
 export function stationsOff(ctx: Ctx, t: TownSeen, n: number, reach: number): Station[] {

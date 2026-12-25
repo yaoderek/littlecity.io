@@ -10,7 +10,7 @@ import { bumpsOf, tellHulls } from '@/empire/lights/fighting/hulls';
 import { contentOf, defineRules, type ContentRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf, drawnHullOf, hullGap, type Afloat, type HullBox } from '@/empire/voyage/sailing';
-import duel, { boxOfFoe } from '@/life/lights/fighting/duel/duel.rules';
+import duel, { DUEL, boxOfFoe } from '@/life/lights/fighting/duel/duel.rules';
 import navy from '@/life/lights/fighting/foes/grey-navy/grey-navy.rules';
 import hulk from '@/life/lights/fighting/foes/hulk/hulk.rules';
 import iron from '@/life/lights/fighting/foes/iron-fleet/iron-fleet.rules';
@@ -65,7 +65,7 @@ interface Run {
   bumps: number;
 }
 
-function sail(rules: Rules[], lay: (e: ReturnType<typeof createEmpire>, ctx: Ctx) => void, seconds: number, o: { her?: { x: number; z: number; to?: number } | null } = {}): Run {
+function sail(rules: Rules[], lay: (e: ReturnType<typeof createEmpire>, ctx: Ctx) => void, seconds: number, o: { her?: { x: number; z: number; to?: number } | null; duel?: boolean } = {}): Run {
   let kept: Ctx | null = null;
   const probe = defineRules<Record<string, never>, null>({ name: 'probe', read: () => ({}), install: ({ ctx }) => ((kept = ctx), { api: null }) });
   const content = [duel, gun, probe, ...rules];
@@ -107,7 +107,9 @@ function sail(rules: Rules[], lay: (e: ReturnType<typeof createEmpire>, ctx: Ctx
         const d = Math.hypot(f.x - w.x, f.z - w.z);
         out.sailed += d;
         w.still = d < 0.002 ? w.still + DT : 0;
-        if (!mine || Math.hypot(f.x - mine.x, f.z - mine.z) > 22) out.still = Math.max(out.still, w.still);
+        // (Fighting 32: past DUEL.apart, 25 now, one the duel sails has broken off, and lies where it is.)
+        const off = mine ? Math.hypot(f.x - mine.x, f.z - mine.z) : Infinity;
+        if (off > 22 && !(mine && o.duel && off > DUEL.apart)) out.still = Math.max(out.still, w.still);
         [w.x, w.z] = [f.x, f.z];
       } else was.set(f.what, { x: f.x, z: f.z, still: 0 });
     }
@@ -119,7 +121,7 @@ function sail(rules: Rules[], lay: (e: ReturnType<typeof createEmpire>, ctx: Ctx
 
 const api = <T>(e: ReturnType<typeof createEmpire>, r: Rules): T => contentOf(e, r) as T;
 /** Her ship among the crowd, a hull of hers between her and them, sailing off north. */
-const CHASED = { her: { x: 88, z: 100.5, to: 72 } };
+const CHASED = { her: { x: 88, z: 100.5, to: 72 }, duel: true };
 const ROUTE = [{ x: 140, z: 100 }, { x: 60, z: 100 }];
 
 const KINDS: { name: string; run: () => Run; still?: number }[] = [

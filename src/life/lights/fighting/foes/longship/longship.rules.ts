@@ -1,5 +1,5 @@
 // The raiders' longship (Fighting, order 06a): an armed foe the duel's rules run (../../duel/duel.rules.ts), the
-// one the fleet is sized against. 3 hits, one gun of reach 8.5 (hers is 15), it hunts the nearest of her ships
+// one the fleet is sized against. 3 hits, one gun of reach 10.6 (hers is 19), it hunts the nearest of her ships
 // inside its home water at 0.8 of the first boat's speed, never boards, and sinks when beaten. Drawn by 06b.
 //
 // Any content places a band by its own name: `placeLongships(ctx, id, n, home, radius)` lays n longships on the
@@ -37,7 +37,7 @@ export const LONGSHIP = {
    * (from 8: at 8 three cogs lost to five in only 79% of 300 seeds; 150 seeds at 8.5: 89% cheap wins over three,
    * 92% lost to five, every fight of a galleon and three cogs won).
    */
-  armed: { reach: 8.5, lay: 1.5, wait: 6, reload: 6.0 } as FoeArms,
+  armed: { reach: 10.6, lay: 1.5, wait: 6, reload: 6.0 } as FoeArms,
   /** Columns a second: 0.8 of the first boat's top speed. */
   speed: 0.8 * HELM.top,
   /** Open water this many columns all round where one is laid; ships of a band this many columns apart; searched out this far. */

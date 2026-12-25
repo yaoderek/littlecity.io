@@ -100,7 +100,7 @@
 /* The map put away, beside the helm's small chart: its key on it. A tap on a phone. */
 .lc-treasure-tag {
   position: absolute;
-  left: calc(170px + env(safe-area-inset-left));
+  left: calc(274px + env(safe-area-inset-left));
   bottom: calc(18px + env(safe-area-inset-bottom));
   width: 36px;
   height: 36px;
@@ -133,7 +133,7 @@
 }
 .lc-treasure-touch .lc-treasure-worn button { width: 42px; height: 42px; }
 .lc-treasure-touch i { display: none; }
-.lc-treasure-tag.lc-treasure-touch { left: auto; bottom: auto; right: calc(18px + env(safe-area-inset-right)); top: calc(112px + env(safe-area-inset-top)); width: 42px; height: 42px; }
+.lc-treasure-tag.lc-treasure-touch { left: auto; bottom: auto; right: calc(18px + env(safe-area-inset-right)); top: calc(162px + env(safe-area-inset-top)); width: 42px; height: 42px; }
 @media (max-width: 560px) {
   .lc-treasure { scale: 0.66; }
   .lc-treasure-touch .lc-treasure-worn button { width: 56px; height: 56px; }

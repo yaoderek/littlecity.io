@@ -8,7 +8,7 @@ import { fleetInto, RED_SAILS_START } from '../place.scene';
 export default defineScene({
   id: 'red-sails-waters',
   name: 'The Red Sails’ Waters',
-  sees: 'Her galleon at the helm by day at the near corner of the Red Sails’ Waters, heading for the Star Fortress: red pins on outposts and towers about her.',
+  sees: 'Her galleon at the helm by day at the near corner of the Red Sails’ Waters, heading for the Star Fortress: outposts and towers about her.',
   from: 'voyage',
   make: (kit) => fleetInto(kit, RED_SAILS_START, 'star-fortress', 'red-sails') ?? kit.look,
   up: (lc) => void lc.sea?.takeHelm(),

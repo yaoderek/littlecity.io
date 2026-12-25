@@ -8,7 +8,7 @@
 // trader's cargo and her kind are the slots' (slots.ts), found by file name under src/life/lights/towns/.
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
-import type { Empire, Good, NationId, Town, TownState } from '../../lights-api';
+import type { Empire, Good, NationId, ProducerKind, Town, TownState } from '../../lights-api';
 import { ruinUninhabitable } from '@/world/damage';
 import { fortNow } from '../fighting/war';
 import type { Ctx } from '../shared/context';
@@ -18,7 +18,7 @@ import { neighboursBag, townBag } from './bag';
 import { gunFiredAt } from './guns';
 import { nationsOf, unseenIn, warnsAt } from './nations';
 import { cargoOf, kindFor, type KindDef } from './slots';
-import { drawDeals, stanceOf } from './towns';
+import { drawDeals, GOOD_OF, stanceOf } from './towns';
 
 /** One line of a town's hail, by key (her kind's `*.lines.ts`): the shell fills `{town}`, `{good}` (the good's name) and `{gold}`. */
 export interface HailWord {
@@ -308,15 +308,19 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
         emit('changed', null);
         return { ok: true, gathering: null, fish: true };
       }
-      const p = ctx.byKey.get(d.producer);
-      if (!p || !p.staffed) return { ok: false, why: 'nothing' };
+      // (Home 31) The building it was to come from has been built onto or pulled down since she called (its key is another
+      // now): another of that good, else any of hers that makes something, else straight from the shore. A load agreed
+      // on her card is never refused.
+      const kind = d.producer.split('@')[0] as ProducerKind, good = d.good;
+      const p = ctx.byKey.get(d.producer) ?? ctx.list.find((q) => q.kind === kind) ?? ctx.list.find((q) => GOOD_OF[q.kind] === good) ?? ctx.list.find((q) => GOOD_OF[q.kind]);
+      const shore = ctx.landingAt() ?? p?.at;
+      if (shore === undefined) return { ok: false, why: 'gone' };
       d.done = true;
-      const shore = ctx.landingAt() ?? p.at;
-      const stops: CellKey[] = [p.at, shore];
+      const stops: CellKey[] = [p?.at ?? shore, shore];
       const id = s.nextGathering++;
       s.carrying.push({ id, gold: d.gold, at: shore, last: stops.length - 1, due: s.played + GATHER_TIMEOUT, deal: { town, index } });
       emit('changed', null);
-      return { ok: true, gathering: { id, key: p.key, kind: p.kind, gold: d.gold, stops }, fish: false };
+      return { ok: true, gathering: { id, key: p?.key ?? d.producer, kind: p?.kind ?? kind, gold: d.gold, stops }, fish: false };
     },
     setNations(list) {
       s.forts = list.map((f) => ({ id: f.id, x: f.x, z: f.z }));

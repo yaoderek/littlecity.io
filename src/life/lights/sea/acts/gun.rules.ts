@@ -74,13 +74,13 @@ export const GUN = {
   /** A hard turn: her heading or the foe's changing by more than this many degrees in a second. */
   hard: 20,
   /** Seconds a ball is in the air. */
-  flight: 0.9,
+  flight: 1,
   /** Under her hand (order 10a): a ball's seconds in the air are `aimFlight + aimFlightPer` × columns to the point. */
   aimFlight: 0.5,
-  aimFlightPer: 0.12,
+  aimFlightPer: 0.095,
   /** Seconds to load the long gun again. */
   reload: LONG.reload,
-  /** The first boat's long gun, fitted at the pier: gold (the Cannon's price, 3.2 minutes of the town's gold at the Flag). */
+  /** The long gun's price, gold (the first boat's is hers free: Home 32). */
   price: LONG.price,
   /** Seconds of play after which where she was last told is old (she has left the helm). */
   stale: 0.5,
@@ -197,7 +197,7 @@ export interface Gun {
   /** The balls in the air, and the falls of the last few seconds (the drawing's: 02b). */
   readonly balls: readonly Ball[];
   readonly falls: readonly Fall[];
-  /** The first boat's gun: its price, whether it is fitted, and fitting it (once, paid in gold, at her own pier). */
+  /** (Home 32) The first boat's gun is hers from the start: `fitted` is always true, `unfit` always 'fitted'. */
   readonly price: number;
   readonly fitted: boolean;
   /** Why the gun cannot be fitted now with her lying so (the tag's word), or null: it can. */
@@ -247,7 +247,8 @@ export default defineRules<GunBag, Gun>({
     const part: Record<string, number> = {};
     const p = o.part && typeof o.part === 'object' && !Array.isArray(o.part) ? (o.part as Record<string, unknown>) : {};
     for (const [k, v] of Object.entries(p)) if (typeof v === 'number' && Number.isFinite(v)) part[k] = Math.max(-1, Math.min(1, v));
-    return { fitted: o.fitted === true, shots: Math.max(0, Math.floor(num(o.shots, 0))), ...(Object.keys(fits).length ? { fits } : {}), ...(Object.keys(part).length ? { part } : {}) };
+    // (Home 32) The first boat's gun is hers from the start, free: a new game's, and an older save's whose boat had none.
+    return { fitted: true, shots: Math.max(0, Math.floor(num(o.shots, 0))), ...(Object.keys(fits).length ? { fits } : {}), ...(Object.keys(part).length ? { part } : {}) };
   },
   install({ ctx, bag, seed }) {
     const s = ctx.s;

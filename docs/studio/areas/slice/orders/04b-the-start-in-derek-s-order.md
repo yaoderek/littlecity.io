@@ -175,3 +175,7 @@ the count, or any card laid over it), the column steps aside until it closes. Th
 2. A run should time the start on seed 7, now that trees cost a Block.
 3. Someone should fix or retire the stale rules tests listed above. They are not mine.
 4. Slice 05b's agent should know the right-hand column, and that it hides only under a card that covers it.
+
+**Changed by Home 32 (Derek, 2026-12-24, "out and about sailing" within five minutes):** the order is now houses, Almanac, the mend asked, stall,
+orchard, what earns the mend's gold, the mend, **set sail at once**, bring something home, then the Almanac's note, a tree, her dock, the
+shipyard, a ship. The steps are in `src/ui/lights/guide/half-hour.ts`, the Missions in `todo.ts`.

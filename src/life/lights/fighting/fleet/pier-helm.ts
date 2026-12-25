@@ -334,7 +334,7 @@ export class PierHelms {
     }
     const looked: Looked[] = [];
     // The voyage's own craft (taken by the sea's own act), once she is mended and lies free.
-    if (voyage.repaired && !voyage.launching) {
+    if (voyage.repaired && !voyage.onSand) {
       if (voyage.craft.kind === 'first' || voyage.craft.ship === null) {
         const b = boatHullOf(stage);
         if (b) looked.push({ who: 'wheel', m: b.m, parts: boatParts() });

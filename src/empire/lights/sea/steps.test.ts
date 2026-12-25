@@ -35,16 +35,16 @@ const facts = (f: Partial<BoatFacts>): BoatFacts => ({ chapter: 3, gold: 0, repa
 const at = (steps: BoatStep[], name: BoatStep['step']) => steps.find((s) => s.step === name)!;
 
 describe('the steps, said once (pure)', () => {
-  test('(Slice 04, 04b) in order: the mend, her pier, casting off; none before chapter 2', () => {
+  test('(Slice 04, 04b; Home 32) in order: the mend, casting off, her pier; none before chapter 2', () => {
     expect(boatSteps(facts({ chapter: 1 }))).toEqual([]);
-    expect(boatSteps(facts({})).map((s) => s.step)).toEqual(['mend', 'pier', 'cast-off']);
+    expect(boatSteps(facts({})).map((s) => s.step)).toEqual(['mend', 'cast-off', 'pier']);
   });
 
   test('unmended: the mend first, at the wreck, no pier needed; her pier and casting off wait for it', () => {
     expect(boatSteps(facts({ gold: 1000 }))).toEqual([
       { step: 'mend', done: false, gold: 150, stop: null, short: 0 },
-      { step: 'pier', done: false, gold: 0, stop: 'unmended', short: 0 },
       { step: 'cast-off', done: false, gold: 0, stop: 'unmended', short: 0 },
+      { step: 'pier', done: false, gold: 0, stop: 'unmended', short: 0 },
     ]);
   });
 
@@ -52,10 +52,11 @@ describe('the steps, said once (pure)', () => {
     expect(at(boatSteps(facts({ gold: 110 })), 'mend')).toEqual({ step: 'mend', done: false, gold: 150, stop: 'gold', short: 40 });
   });
 
-  test('mended, no pier: the pier is next, casting off waits for it; then free', () => {
+  test('(Home 32) mended, no pier: she may cast off at once; her pier can wait', () => {
     const s = boatSteps(facts({ repaired: true }));
     expect(at(s, 'pier')).toMatchObject({ done: false, stop: null });
-    expect(at(s, 'cast-off').stop).toBe('no-pier');
+    expect(at(s, 'cast-off').stop).toBeNull();
+    expect(s.find((q) => !q.done)!.step).toBe('cast-off');
     expect(at(boatSteps(facts({ repaired: true, pier: true })), 'cast-off').stop).toBeNull();
   });
 
@@ -146,13 +147,13 @@ describe('her pier as the rules find it', () => {
 });
 
 describe('(Slice 04) the mend first (the rules on a real town)', () => {
-  test('no pier at home: the mend is taken where she lies; her pier is next', () => {
+  test('no pier at home: the mend is taken where she lies; casting off is next (Home 32)', () => {
     const e = coast(1000, house);
     expect(e.boat.pier).toBe(false);
     expect(e.repairBoat()).toBe(true);
     expect(e.boat.repaired).toBe(true);
     expect(e.gold).toBe(1000 - BOAT_REPAIR);
-    expect(e.boatSteps().find((s) => !s.done)?.step).toBe('pier');
+    expect(e.boatSteps().find((s) => !s.done)?.step).toBe('cast-off');
   });
 
   test('gold short: the mend is refused', () => {

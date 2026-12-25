@@ -52,8 +52,8 @@ export interface ChartWindow {
   dispose(): void;
 }
 
-/** The picture's pixels a side at most (a 2x screen's 200 CSS pixels and a margin). */
-const MOST = 512;
+/** The picture's pixels a side at most: the small chart's (a 2x screen's 200 CSS pixels and a margin) well under it, (Home 31) the world map's at the helm. */
+const MOST = 1024;
 
 export function createChartWindow(): ChartWindow {
   let rt: THREE.WebGLRenderTarget | null = null;
