@@ -87,6 +87,15 @@
 }
 .lc-ht-weapon svg { width: 32px; height: 32px; }
 
+/* (Home 34) The next ship of hers: beside her other weapon's place, over Fire and in from the edge. */
+.lc-ht-next {
+  right: calc(var(--ht-right) + 84px);
+  bottom: calc(var(--ht-bottom) + 100px);
+  width: 56px;
+  height: 56px;
+}
+.lc-ht-next svg { width: 38px; height: 38px; }
+
 /* What is in reach: beside Fire, its one word (and its price) under the picture. */
 .lc-ht-act {
   right: calc(var(--ht-right) + 104px);

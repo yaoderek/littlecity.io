@@ -289,6 +289,11 @@ export interface Fleet {
    * nearest of hers, else none named). She never moves by herself till her helm is taken or she is cast off.
    */
   tie(ship: FleetShip, x: number, z: number, heading: number, pier?: { x: number; z: number }): boolean;
+  /**
+   * (Home 34) Sends a ship by herself: `home`, to her mooring at the home pier, where she is tied up again; or a ship of
+   * hers, to open water close by it. She casts off if she lies moored. False: she is at the helm, or there is no way.
+   */
+  send(ship: FleetShip, to: 'home' | FleetShip): boolean;
   /** (Sea 35) Casts a moored ship off (at home: from where she is drawn); (Sea 39) moored or lying anywhere, she comes to the ship at the helm. False: she is with her already. */
   loose(ship: FleetShip): boolean;
   /**
@@ -1358,6 +1363,36 @@ export default defineRules<FleetBag, Fleet>({
         } else castOff(key);
         ctx.emit('changed', null);
         return !!bag.out[key];
+      },
+      send(ship, to) {
+        const key = keyOf(ship);
+        if (!key || key === helmKey() || gone(key) || !afloat().includes(key)) return false;
+        const by = to === 'home' ? null : keyOf(to), at = to === 'home' ? mooringOf(key) : by ? (api.where(to) ?? whereOf(by)) : null;
+        if (!at) return false;
+        if (!bag.out[key]) castOff(key);
+        const o = bag.out[key];
+        if (!o) return false;
+        let goal: { x: number; z: number } | null = to === 'home' ? { x: at.x, z: at.z } : null;
+        if (!goal) {
+          // Open water a few columns off it, clear of every ship of hers, the nearest to where she lies.
+          const others = afloat().filter((k) => k !== key).flatMap((k) => whereOf(k) ?? []), long = drawn(key, o).long;
+          const f = fieldTo(o.x, o.z, [at]);
+          let best = Infinity;
+          for (let dz = -14; dz <= 14; dz++)
+            for (let dx = -14; dx <= 14; dx++) {
+              const x = Math.floor(at.x) + dx + 0.5, z = Math.floor(at.z) + dz + 0.5, d = hyp(x - at.x, z - at.z), steps = stepsAt(f, x, z);
+              if (d < long + FLEET.apart || steps < 0 || !water(x, z) || !N8.every(([a, b]) => water(x + 2 * a, z + 2 * b))) continue;
+              if (others.some((p) => hyp(p.x - x, p.z - z) < long + 1)) continue;
+              const score = d * 2 + steps * 0.25;
+              if (score < best) [goal, best] = [{ x, z }, score];
+            }
+        }
+        if (!goal) return false;
+        delete o.moored;
+        delete o.pier;
+        o.order = { kind: 'sail', x: goal.x, z: goal.z };
+        ctx.emit('changed', null);
+        return true;
       },
       lies(ship, x, z, heading) {
         const key = keyOf(ship);
