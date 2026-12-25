@@ -2197,12 +2197,16 @@
       "title": "The first sail and the rescue",
       "area": "Start & economy",
       "ref": "Sea 46",
-      "state": "building",
+      "state": "review",
       "what": "Take the helm the moment the boat is mended. At the harbour mouth, wrecked sailors with a lantern give you a cannon and gold, and tell of the Great Lighthouse.",
       "links": [
         {
-          "label": "Take the boat",
+          "label": "Mend the boat and sail",
           "url": "https://yaoderek.github.io/littlecity-dev/?v=145&empire=new&ready=first-launch"
+        },
+        {
+          "label": "The rescue",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=145&empire=new&ready=rescue"
         }
       ]
     },
