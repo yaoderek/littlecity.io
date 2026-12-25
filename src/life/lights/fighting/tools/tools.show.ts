@@ -15,9 +15,9 @@ import type { Empire } from '@/empire/lights-api';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
-import { appView } from '@/life/lights/view';
+import { appView, facingCamera } from '@/life/lights/view';
 import { mischiefOf, type Director, type Strike } from '@/life/mischief/director';
-import { fireLobeMesh, smokeMesh } from '@/life/mischief/meshes';
+import { flameMesh, smokeMesh } from '@/life/mischief/meshes';
 import { waveRadius } from '@/life/mischief/nuke-timing';
 import { directionOf } from '@/empire/voyage/sailing';
 import type { Foe } from '@/empire/lights/fighting/foes';
@@ -90,14 +90,14 @@ function strike(st: State, power: ToolPower, x: number, z: number, o: { on?: str
 
 /** Flames along its deck, licking up, and its smoke. */
 function burns(st: State, f: Foe, b: { next: number; n: number }): void {
-  b.next = 0.13;
-  const n = b.n++, [ux, uz] = directionOf(f.heading ?? 0), k = (((n * 37) % 11) / 11 - 0.5) * (f.long ?? 3) * 0.6, x = f.x + ux * k, z = f.z + uz * k;
-  const tone = 1 + (n % 3), w = st.ways.get(f.id);
-  st.fx.play(`tools-fire${n % 3}${tone}`, () => fireLobeMesh(n % 3, tone), 0.75, (t, m) => {
-    const s = 0.62 * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8);
-    place(x + (w?.vx ?? 0) * t * 0.75, SEA_Y + 0.65 + 1.2 * t, z + (w?.vz ?? 0) * t * 0.75, n, s, s * 1.5, s, m);
+  b.next = 0.11;
+  const n = b.n++, [ux, uz] = directionOf(f.heading ?? 0), k = (n % 5) / 4 - 0.5, half = (f.long ?? 3) * 0.72, x = f.x + ux * half * k, z = f.z + uz * half * k;
+  const look = n % 3, w = st.ways.get(f.id), tall = 1 + ((n * 7) % 5) * 0.14;
+  st.fx.play(`tools-flame${look}`, () => flameMesh(look), 0.62, (t, m) => {
+    const s = tall * (t < 0.25 ? 0.4 + 2.4 * t : 1 - ((t - 0.25) / 0.75) ** 2);
+    facingCamera(x + (w?.vx ?? 0) * t * 0.62, SEA_Y + 0.55 + 0.5 * t, z + (w?.vz ?? 0) * t * 0.62, Math.max(0.01, s), m);
   });
-  if (n % 3 === 0)
+  if (n % 4 === 0)
     st.fx.play('tools-smoke', () => smokeMesh(false, 1, 0), 2.2, (t, m) => {
       const s = 0.6 * (0.5 + t) * (1 - t);
       place(x + t * 0.9, SEA_Y + 1.8 + 3 * t, z, n, s, s, s, m);

@@ -1281,7 +1281,7 @@ export function createLightsUi(o: {
     get quietHand() {
       // (Slice 04f) Nor while the guide's note is up: opening a drawer to the piece it points at put the hand down, and
       // "Nothing in hand" hid the note and the hand just as they moved on to that piece (the Tree in Nature).
-      return quietHand || !!guide?.asking();
+      return quietHand || !!guide?.asking() || !!raidTools?.teaching;
     },
     debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : almanac.isOpen ? 'almanac' : null, fire: o.host.guide?.fire ?? null }),
     dispose() {
