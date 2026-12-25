@@ -10,6 +10,8 @@ rescue-talk | NEW: straight to their talk | The last part of the rescue.
 # The new economy
 next-ship | NEW: what your next ship costs | Sailing now earns far more than the town. The list tells you what the next ship still needs.
 resting | NEW: the town while you're away | It earns slowly when nobody is playing.
+# Around home
+send-home | NEW: send your ships home | One button for each ship and one for all. You can also sell a ship for half her price.
 # The missile
 missile | NEW: fly the missile at the Iron City | Now with a real flame, a far bigger blast and a redrawn submarine. Click fires, W up, S down, A and D turn, Shift boosts, click blows it up.
 missile-fleet | NEW: fly the missile at a fleet | Eight warships ahead.
@@ -48,6 +50,10 @@ crab | The giant crab | A strange meeting at sea.
 # Boss items
 item-living-heart | NEW: the Living Heart | The World Tree's item. Sail through it and press E: it changes your ship.
 item-drowned-bell | NEW: the Drowned Bell | The Drowned Cathedral's item.
+sky-anchor-fight | NEW: the Sky Anchor, in a fight | A little flying isle on a chain over your ship. G sends it over an enemy to drop its bomb.
+krakens-arm-fight | NEW: the Kraken's Arm, in a fight | G sends two great arms to seize a near ship and crush it.
+serpents-crest-fight | NEW: the Serpent's Crest, in a fight | G makes you dash behind a wave that throws enemies aside.
+gift-fist | NEW: the Bronze Fist | The whole ship cast in bronze. Ram something.
 # Raids on your town
 first-raid-tools | NEW: the first raid teaches lightning, the bomb and the Big One | You're given one of each. The hand shows you where to strike.
 bolt-on-ship | NEW: lightning on a raider ship | Tools, Lightning, then click a ship.
@@ -126,5 +132,5 @@ over-the-water | Homes over the water | Building past the shore.
 harbour | A full harbour | Every kind of ship at its berth.
 boats | All ten special boats | Side by side.
 lineup | Every ship you can own | Side by side.
-items-fleet | NEW: ships changed by boss items | The first two, side by side.
+items-fleet | NEW: five ships changed by boss items | Side by side.
 moor-in | Coming home to moor | Sailing into the dock.
