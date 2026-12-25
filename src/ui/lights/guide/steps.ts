@@ -89,16 +89,11 @@ export interface Facts {
   boatSteps?: readonly BoatStep[];
   /** (Slice 04) What one Dock costs in gold besides its Block. */
   dockGold?: number;
-  /** (Slice 04) The shipyard's next part to build where the guide plans it (./yard-plan.ts), and the Blocks short for it; null: none planned. */
   /**
-   * (Sea 28) Once a yard stands, all of it is her first yard's (the rules' `Yard.grow`): `part` its next part (`slip`: a
-   * Dock of its slip to put back), `left` the Blocks that part still takes, `begun` some of it stands already,
-   * `cramped` nowhere beside the yard fits it, `tier` the yard's tier now.
+   * Her shipyard to build: its slip where the guide plans it (./yard-plan.ts), and the Blocks short for it; null: none planned.
+   * Once a yard stands, `part` is `slip` only while a Dock of it is gone (`tier` 0), else null.
    */
-  yard?: { part: YardPart | null; short: number; left?: number; begun?: boolean; cramped?: boolean; tier?: number } | null;
-  /** (Sea 40) An ironclad of hers, afloat or on the slip; and what one costs in gold at her yard. */
-  ironclad?: boolean;
-  ironcladGold?: number;
+  yard?: { part: YardPart | null; short: number; tier?: number } | null;
   /** (Sea 28) A shipyard of hers was taken up a moment ago (its slip gone): said once. */
   yardGone?: boolean;
   /** (Slice 04) The nearest thing in the mist worth sailing to, by kind; null: none; absent: not known yet. */

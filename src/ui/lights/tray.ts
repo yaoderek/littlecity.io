@@ -214,7 +214,7 @@ export function createLightsTray(
    */
   const listed = (id: ItemId): boolean => {
     const e = empire();
-    if (id === 'boatyard') return e.boatyardOffered?.() ?? false;
+    if (id === 'boatyard') return e.specials().some((s) => s.piece === id && s.held > 0); // (Home 37) one she has in hand, never sold
     if (isWorkItem(id)) return e.worksOffered?.().includes(id) ?? false;
     if (!onTray(id, e.specials(), e.chapter)) return false;
     // (Slice 04c) A block kind waits for the Almanac (block-kinds.rules.ts): House and Dock from the start.

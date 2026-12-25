@@ -411,7 +411,7 @@ export function startSea(host: SeaHost): Sea {
     // (2026-12-16) Never on a shipyard's Docks: the Gun's crate stood on the small yard's slip when it lay by her pier.
     const yardCols = new Set(slipCols(w));
     // (Sea 28) Her yards as the rules keep them, every piece of each; and any slip the blocks show besides.
-    for (const y of [...empire.yards(), ...empire.boatyards()]) for (const pc of y.pieces ?? []) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
+    for (const y of empire.yards()) for (const pc of y.pieces ?? []) for (const c of pc.cols) yardCols.add(c.x + c.z * plan.size);
     for (let dz = -12; dz <= 12; dz++)
       for (let dx = -12; dx <= 12; dx++) {
         const x = Math.floor(bx) + dx, z = Math.floor(bz) + dz;

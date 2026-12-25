@@ -189,7 +189,7 @@ export function installRealm(ctx: Ctx): Realm {
     if (count(k) > 0 || (s.bought.specials[k] ?? 0) > 0 || (s.owned[k] ?? 0) > 0) return true;
     if (k === 'marketpost') return s.chapter >= 2 && (ctx.yardList.length > 0 || ctx.found.some((p) => p.kind === 'pier' || p.kind === 'quay'));
     if (k === 'greatmarket') return count('marketpost') > 0;
-    return k === 'drydock' ? ctx.yardList.some((y) => y.slip >= (y.pieces ? GREAT.drydock.yard : 1)) : s.ships.length >= GREAT.seafort.ships;
+    return k === 'drydock' ? ctx.yardList.length + ctx.boatyards.length > 0 && s.ships.length >= GREAT.drydock.ships : s.ships.length >= GREAT.seafort.ships;
   };
   const onRoute = () => s.ships.filter((sh) => sh.state === 'route' && sh.route !== null && guardedBy(sh.route) === null);
   const fromOf = (ship: number): string => bag.from[ship] ?? HOME;
@@ -313,7 +313,7 @@ export function installRealm(ctx: Ctx): Realm {
       ctx.emit('changed', null);
       return null;
     },
-    shipPrice: (kind, yard) => Math.round(SHIPS[kind].price * (charterAt(nearest(keyX(yard), keyZ(yard))?.id ?? '') === 'harbour' ? CHARTER.harbour.price : 1)),
+    shipPrice: (kind, yard) => Math.round(SHIPS[kind].build * (charterAt(nearest(keyX(yard), keyZ(yard))?.id ?? '') === 'harbour' ? CHARTER.harbour.price : 1)),
     shipMinutes: (kind, yard) =>
       (SHIPS[kind].minutes / (1 + count('drydock'))) * (yard !== null && charterAt(nearest(keyX(yard), keyZ(yard))?.id ?? '') === 'harbour' ? CHARTER.harbour.minutes : 1),
     tick() {

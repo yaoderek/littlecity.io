@@ -128,14 +128,14 @@ describe('the first half hour, one step at a time', () => {
 
   test('a yard: build a ship; a ship: take the helm; then grow the yard; then out to the nearest thing in the mist', () => {
     const base = { chapter: 3, inHand: null, stall: stall(1, 1), orchards: 1, boat: boat(true, true), seen: new Set(['sailed'] as const) };
-    expect(said({ ...base, yards: 1, ships: 0, yard: { part: 'shed', short: 0 } })).toBe('yard-ship');
+    expect(said({ ...base, yards: 1, ships: 0, yard: { part: null, short: 0, tier: 1 } })).toBe('yard-ship');
     const ship = STEPS.find((s) => s.id === 'yard-ship')!;
     expect(ship.text(factsAt({ ...base, yards: 1, gold: 149.5 }))).toBe('half.ship-short');
     expect(ship.text(factsAt({ ...base, yards: 1, gold: 150 }))).toBe('half.ship');
-    expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
+    expect(said({ ...base, yards: 1, ships: 1, yard: { part: null, short: 0, tier: 1 } })).toBe('fleet-helm');
     // (Sea 34) Her ship still on the slip: not "Take the helm" yet (it pointed at the first boat); once she is afloat.
-    expect(said({ ...base, yards: 1, ships: 1, afloat: 0, yard: { part: 'shed', short: 0 } })).not.toBe('fleet-helm');
-    expect(said({ ...base, yards: 1, ships: 1, afloat: 1, yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
+    expect(said({ ...base, yards: 1, ships: 1, afloat: 0, yard: { part: null, short: 0, tier: 1 } })).not.toBe('fleet-helm');
+    expect(said({ ...base, yards: 1, ships: 1, afloat: 1, yard: { part: null, short: 0, tier: 1 } })).toBe('fleet-helm');
     // (Home 30) Gold short for her, and something that would earn it: that is offered first, what it adds said; with the gold, the ship.
     const oven = { ...base, yards: 1, gold: 60, bakeries: 1, earn: { kind: 'bakery' as const, gain: 0.21, short: 0 } };
     expect(said(oven)).toBe('earn-bakery');
@@ -143,46 +143,14 @@ describe('the first half hour, one step at a time', () => {
     expect(said({ ...oven, bakeries: 2 })).toBe('yard-ship');
     const helmed = { ...base, yards: 1, ships: 1, sailTo: 'wreck' as const, seen: new Set(['sailed', 'helm', 'ship-helm'] as const) };
     // (Home 30) The first boat's helm is not the new ship's: hers is still asked for, before the yard.
-    expect(said({ ...helmed, seen: new Set(['sailed', 'helm'] as const), yard: { part: 'shed', short: 0 } })).toBe('fleet-helm');
-    // Opened again after it (only the steps taught are kept): the yard still, and the Missions' first line with it.
-    const again = factsAt({ ...helmed, seen: new Set(['sailed', 'helm'] as const), taught: new Set(['fleet-helm']), yard: { part: 'shed', short: 0 } });
-    expect(firstStep(STEPS, again)?.id).toBe('yard-grow');
-    expect(todoRows(again)[0]).toMatchObject({ id: 'yard-grow', done: false });
-    // (Sea 24) "Grow your shipyard": the small house behind its slip, its squares on the ground, the House pointed at.
-    expect(said({ ...helmed, yard: { part: 'shed', short: 0 } })).toBe('yard-grow');
-    const grow = STEPS.find((s) => s.id === 'yard-grow')!;
-    expect(grow.text(factsAt({ ...helmed, yard: { part: 'shed', short: 0 } }))).toBe('yard.grow-house');
-    expect(grow.point!(factsAt({ ...helmed, yard: { part: 'shed', short: 0 } }))).toEqual([{ world: 'part' }]);
-    expect((grow.look as (f: Facts) => { ui: string } | null)(factsAt({ ...helmed, yard: { part: 'shed', short: 0 } }))!.ui).toMatch(/data-item="house"/);
-    expect(grow.point!(factsAt({ ...helmed, inHand: 'house', yard: { part: 'shed', short: 3 } }))[0]).toEqual({ ui: '[data-ui="buy-blocks-1"]' });
-    // Grown (its next part the long slip, or none): out to sea.
-    expect(grow.done!(factsAt({ ...helmed, yard: { part: 'long', short: 0 } }))).toBe(true);
-    expect(said({ ...helmed, yard: { part: 'long', short: 0 } })).toBe('sail-out');
+    expect(said({ ...helmed, seen: new Set(['sailed', 'helm'] as const), yard: { part: null, short: 0, tier: 1 } })).toBe('fleet-helm');
     expect(said({ ...helmed, yard: { part: null, short: 0 } })).toBe('sail-out');
   });
 
-  test('(Sea 28) once a yard stands it is the only one spoken of: its next part at every tier, never a new yard', () => {
+  test('once a yard stands no other is asked for; only a Dock gone from its slip is', () => {
     const base = { chapter: 3, inHand: null, boat: boat(true, true), sailTo: 'wreck' as const, seen: new Set(['sailed', 'helm', 'ship-helm'] as const) };
-    const part = STEPS.find((s) => s.id === 'yard-part')!;
-    const next = STEPS.find((s) => s.id === 'yard-next')!;
-    for (const p of ['slip', 'shed', 'long', 'quay', 'loft', null] as const)
-      for (const ships of [0, 1]) expect(part.when(factsAt({ ...base, yards: 1, ships, yard: { part: p, short: 0, begun: true } }))).toBe(false);
-    // Under way (some of it laid), the next part's note and squares, the first time it grows; after that (Home 30) any shape
-    // does and the yard says so itself. Not begun, Missions and the card ask.
-    expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'shed', short: 0, begun: true, tier: 1 } })).toBe('yard-next');
-    expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'quay', short: 0, begun: true, tier: 3 } })).toBe('sail-out');
-    expect(said({ ...base, yards: 1, ships: 1, yard: { part: 'quay', short: 0, tier: 3 } })).toBe('sail-out');
-    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'long', short: 0, begun: true } }))).toBe('yard.grow-dock');
-    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'loft', short: 0, begun: true } }))).toBe('yard.grow-house');
-    expect(next.point!(factsAt({ ...base, yards: 1, yard: { part: 'loft', short: 0, begun: true } }))).toEqual([{ world: 'part' }]);
-    // The piece in hand: one click on a pale square lays the whole part.
-    expect(next.text(factsAt({ ...base, yards: 1, inHand: 'dock', yard: { part: 'quay', short: 0, begun: true } }))).toBe('yard.put');
-    // A Dock of its slip taken up: put back, before anything else of the yard, and no ship asked for meanwhile.
+    expect(said({ ...base, yards: 1, ships: 1, yard: { part: null, short: 0, tier: 1 } })).toBe('sail-out');
     expect(said({ ...base, yards: 1, ships: 0, yard: { part: 'slip', short: 0, tier: 0 } })).toBe('yard-next');
-    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'slip', short: 0, tier: 0 } }))).toBe('yard.mend');
-    // Nowhere beside it fits: said plainly, the yard pointed at.
-    expect(next.text(factsAt({ ...base, yards: 1, yard: { part: 'shed', short: 0, begun: true, cramped: true } }))).toBe('yard.cramped');
-    expect(next.point!(factsAt({ ...base, yards: 1, yard: { part: 'shed', short: 0, begun: true, cramped: true } }))).toEqual([{ world: 'yard' }]);
     // Taken up: said once.
     expect(said({ ...base, yards: 0, yardGone: true, taught: new Set(['yard-part']), yard: { part: 'slip', short: 0 } })).toBe('yard-gone');
   });

@@ -406,22 +406,20 @@ export function createGuide(o: {
   const yardNow = (e: Empire): Facts['yard'] => {
     // (Sea 24) A yard standing: its next tier where the rules lay it (`Yard.grow`), its squares the ghost's.
     // (Sea 28) Her first yard, always: the guide speaks only of the one she has, whatever else stands; never of a new one.
+    // (Home 37) Only what stops it: a Dock gone from its slip. However big it is, it builds every ship.
     const ys = e.yards();
     const keys = ys.filter((y) => y.pieces).map((y) => y.key);
     if (yardKeys && yardKeys.some((k) => !keys.includes(k))) goneAt = performance.now();
     yardKeys = keys;
     if (ys.length > 0) {
-      const y = ys.find((x) => x.pieces) ?? ys[0]!;
-      const tier = y.tier ?? y.slip;
-      const g = y.grow ?? null;
-      if (!g) return { part: null, short: 0, tier };
-      if (g.cramped || !g.cols.length) return { part: g.part, short: 0, left: 0, tier, cramped: !!g.cramped };
+      const y = ys.find((x) => x.slip > 0) ?? ys[0]!;
+      const tier = y.slip, g = tier === 0 ? (y.grow ?? null) : null;
+      if (!g || g.part !== 'slip' || !g.cols.length) return { part: null, short: 0, tier };
       const none = { cols: [], y: 0 };
-      yardPlan = { parts: { slip: none, shed: none, long: none, quay: none, loft: none, works: none, [g.part]: { cols: [...g.cols], y: g.y } }, dx: 0, dz: 0 };
+      yardPlan = { parts: { slip: { cols: [...g.cols], y: g.y }, shed: none, long: none, quay: none, loft: none, works: none }, dx: 0, dz: 0 };
       growing = true;
-      const built = yardBuilt(g.part, g.cols, g.y);
-      const left = partNeeds(g.part, g.cols) - built;
-      return { part: g.part, short: Math.max(0, left - e.blocks), left, tier, begun: g.part === 'slip' || built > 0 || g.cols.length < PART_COLS[g.part] };
+      const left = partNeeds('slip', g.cols) - yardBuilt('slip', g.cols, g.y);
+      return { part: 'slip', short: Math.max(0, left - e.blocks), tier };
     }
     const fire = o.source.fire;
     // (Home 30: nor before her dock stands. Planned at the mend, the slip could share the water her pier was then laid on: on seed 12
@@ -717,8 +715,6 @@ export function createGuide(o: {
         const n = nextShip(e);
         return n && { ...n, name: shipName(n.kind) };
       })(),
-      ironclad: ships.some((s) => s.kind === 'ironclad'),
-      ironcladGold: e.yards()[0]?.offers.find((x) => x.kind === 'ironclad')?.price,
       // (Home 30: not while she still goes down the ways, where a click is the yard's.)
       afloat: ships.filter((s) => s.state !== 'building' && !goingDown.some((l) => l.ship === s.id)).length,
       houses: housesNow(),
@@ -990,7 +986,7 @@ export function createGuide(o: {
         return null;
       }
       case 'yard': {
-        const y = e.yards()[0];
+        const ys = e.yards(), y = ys.find((x) => x.slip > 0) ?? ys[0];
         return y ? cellPoint(y.at, 0.6) : null;
       }
       case 'tree': {
@@ -1491,7 +1487,7 @@ export function createGuide(o: {
           if (r.changed) save();
           // (Home 09) A tapped to-do is said over whatever else, for its while, unless it is done.
           // (Sea 28) A yard's step shown on a tap goes once the yard has no part left to build.
-          if (pinned && (t0 > pinned.until || pinned.step.done?.(now) || away || ((pinned.step.id === 'yard-grow' || pinned.step.id === 'yard-next') && !now.yard?.part))) pinned = null;
+          if (pinned && (t0 > pinned.until || pinned.step.done?.(now) || away || (pinned.step.id === 'yard-next' && !now.yard?.part))) pinned = null;
           if (pinned) step = pinned.step;
           // (Slice 04b) A tucked hint stays put away while its step is the one wanted; the next one is said again.
           wanted = step?.id ?? null;
@@ -1598,7 +1594,7 @@ export function createGuide(o: {
       }
     },
     showYard() {
-      const ok = api.show(['yard-grow', 'yard-next', 'yard-part'], 'yard-grow');
+      const ok = api.show(['yard-next'], 'yard-next');
       const f = now ?? facts();
       const part = f.yard?.part;
       const cols = part && yardPlan ? yardPlan.parts[part].cols : [];

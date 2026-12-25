@@ -21,7 +21,6 @@ import { canvasBox, under } from '@/life/lights/boxes';
 import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { Empire } from '@/empire/lights-api';
-import { isBoatyardKey } from '@/empire/lights/sea/boatyard';
 import { t } from '@/i18n';
 import type { EmpireJobs } from '@/empire/jobs';
 import { askHelm } from '@/empire/jobs/helm';
@@ -352,7 +351,7 @@ export function startShips(host: ShipsHost): Ships {
         shape = y ? yardOnScreen(y, (p) => view.worldToScreen(p)) : null;
       }
     }
-    yardHover.paint(key, shape, key && isBoatyardKey(key) ? t('Boatyard') : t('Shipyard'));
+    yardHover.paint(key, shape, t('Shipyard'));
   };
   // (Sea 29) The dock no longer opens a card: a ship's card is her own, a right click on her (../../../ui/lights/dock.ts).
 

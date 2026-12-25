@@ -9,7 +9,7 @@ import gun from '@/life/lights/sea/acts/gun.rules';
 import type { Empire } from '@/empire/lights-api';
 import { town } from '@/empire/lights/testing';
 import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
-import { levelsOf, readUpgrades, tierFor, UPGRADE, UPGRADE_PRICE, UPGRADE_TIER, UPGRADE_TOP, upgradePrice, upgradeWhy } from './upgrades';
+import { levelsOf, readUpgrades, UPGRADE, UPGRADE_PRICE, UPGRADE_TOP, upgradePrice, upgradeWhy } from './upgrades';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -65,29 +65,6 @@ describe('the prices', () => {
   });
 });
 
-describe('(Sea 24) levels 2 and 3 need a bigger shipyard', () => {
-  test('level 1 needs no yard, level 2 its timber shed, level 3 its long slip', () => {
-    expect(UPGRADE_TIER).toEqual([0, 2, 3]);
-    expect([0, 1, 2, 3].map(tierFor)).toEqual([0, 2, 3, 0]);
-    expect(upgradeWhy(0, 1e6, 1e6, 0)).toBeNull();
-    expect(upgradeWhy(1, 1e6, 1e6, 1)).toBe('yard');
-    expect(upgradeWhy(1, 1e6, 1e6, 2)).toBeNull();
-    expect(upgradeWhy(2, 1e6, 1e6, 2)).toBe('yard');
-    expect(upgradeWhy(2, 1e6, 1e6, 3)).toBeNull();
-    expect(upgradeWhy(3, 1e6, 1e6, 0)).toBe('top');
-  });
-
-  test('the rules ask for the yard: no yard, level 1 only; a shed, level 2; the long slip, level 3', () => {
-    for (const [tier, top] of [[0, 1], [1, 1], [2, 2], [3, 3]] as const) {
-      const { e } = harbour(100_000, 1000);
-      withYard(e, tier);
-      expect(e.yards().map((y) => y.slip)).toEqual(tier ? [tier] : []);
-      for (let i = 0; i < top; i++) expect(e.upgrade!('first', 'hull')).toBeNull();
-      expect(e.upgrade!('first', 'hull')).toBe(top < 3 ? 'yard' : 'top');
-      expect(e.upgrades!('first').hull).toBe(top);
-    }
-  });
-});
 
 describe('buying an upgrade', () => {
   test('takes its gold and its blocks, and the level rises', () => {

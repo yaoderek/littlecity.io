@@ -33,6 +33,7 @@ import { expectBlockCards, riseTo } from '../gold.system';
 import { CARDS_A_CRATE, crateCards, cratesOf } from './crates';
 import { actTag, tagWords } from '../tag/tag';
 import { fishSpots, TraderBoat } from './trader';
+import { isBoathouse } from '@/empire/lights-api';
 import { boatyardColumns, liesClear, wayIn, type WayIn } from './way-in';
 import { PIER_LIFE, StanceWatch } from './standing-seen';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
@@ -128,7 +129,7 @@ export function startTowns(host: TownsHost): Towns {
   let world = host.world();
   /** The player's docks at the sea's level a visitor may lie at (column indices): not a survivor town's, nor (Sea 43) a Boatyard's, whose slip must stay open. */
   const docksOf = (w: World): Set<number> => {
-    const out = new Set<number>(), yards = boatyardColumns(empire.boatyards?.() ?? [], size);
+    const out = new Set<number>(), yards = boatyardColumns(empire.yards().filter(isBoathouse), size);
     for (const c of cellsOfKind(w, 'dock')) {
       const i = keyX(c) + keyZ(c) * size;
       if (keyY(c) === 0 && !yards.has(i) && !towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 14)) out.add(i);

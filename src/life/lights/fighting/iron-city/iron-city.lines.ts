@@ -19,8 +19,6 @@ export default defineLines('iron-city', {
     'iron-city.called': 'A gun falls, and the city calls its ironclads to you',
     'iron-city.treasury': 'The Iron City’s treasury floats out: sail through it',
     'iron-city.plate': 'New: iron plate. Every ship of yours +1 Hull and +1 Guns',
-    'iron-city.ironclad': 'New ship: the ironclad',
-    'iron-city.ironclad-hint': 'Sail home: your shipyard can build it',
   },
   zh: {
     'iron-city.first': '钢铁之城！',
@@ -37,8 +35,6 @@ export default defineLines('iron-city', {
     'iron-city.called': '一门炮倒下了，城里召来铁甲舰对付你',
     'iron-city.treasury': '钢铁之城的金库漂了出来：驶过去收下',
     'iron-city.plate': '新：铁甲板。你的每艘船船身 +1、火炮 +1',
-    'iron-city.ironclad': '新船：铁甲舰',
-    'iron-city.ironclad-hint': '驶回家：你的造船厂可以建造它',
   },
   es: {
     'iron-city.first': '¡La Ciudad de Hierro!',
@@ -55,8 +51,6 @@ export default defineLines('iron-city', {
     'iron-city.called': 'Cae un cañón y la ciudad llama a sus acorazados contra ti',
     'iron-city.treasury': 'El tesoro de la Ciudad de Hierro sale flotando: navega a través de él',
     'iron-city.plate': 'Nuevo: blindaje de hierro. Cada barco tuyo +1 Casco y +1 Cañones',
-    'iron-city.ironclad': 'Nuevo barco: el acorazado',
-    'iron-city.ironclad-hint': 'Navega a casa: tu astillero puede construirlo',
   },
   fr: {
     'iron-city.first': 'La Cité de fer !',
@@ -73,8 +67,6 @@ export default defineLines('iron-city', {
     'iron-city.called': 'Un canon tombe, et la cité lance ses cuirassés contre toi',
     'iron-city.treasury': 'Le trésor de la Cité de fer part à la dérive : passe dessus',
     'iron-city.plate': 'Nouveau : blindage de fer. Chacun de tes navires +1 Coque et +1 Canons',
-    'iron-city.ironclad': 'Nouveau navire : le cuirassé',
-    'iron-city.ironclad-hint': 'Rentre au port : ton chantier naval peut le construire',
   },
   pt: {
     'iron-city.first': 'A Cidade de Ferro!',
@@ -91,8 +83,6 @@ export default defineLines('iron-city', {
     'iron-city.called': 'Cai um canhão, e a cidade chama os couraçados contra ti',
     'iron-city.treasury': 'O tesouro da Cidade de Ferro sai a flutuar: passa por cima dele',
     'iron-city.plate': 'Novo: blindagem de ferro. Cada navio teu +1 Casco e +1 Canhões',
-    'iron-city.ironclad': 'Novo navio: o couraçado',
-    'iron-city.ironclad-hint': 'Navegue para casa: seu estaleiro pode construí-lo',
   },
   ja: {
     'iron-city.first': '鉄の都だ！',
@@ -109,8 +99,6 @@ export default defineLines('iron-city', {
     'iron-city.called': '大砲が一門落ちた。都が装甲艦を呼び寄せる',
     'iron-city.treasury': '鉄の都の宝物庫が流れ出た：その上を通って拾おう',
     'iron-city.plate': '新しく：鉄の装甲。すべての船の船体 +1、大砲 +1',
-    'iron-city.ironclad': '新しい船：装甲艦',
-    'iron-city.ironclad-hint': '帰ろう：きみの造船所で造れる',
   },
   ko: {
     'iron-city.first': '강철의 도시다!',
@@ -127,8 +115,6 @@ export default defineLines('iron-city', {
     'iron-city.called': '대포 하나가 무너지자 도시가 철갑함을 불러냅니다',
     'iron-city.treasury': '강철의 도시의 보물이 떠내려옵니다: 지나가며 거두세요',
     'iron-city.plate': '새로운 것: 철갑. 내 모든 배의 선체 +1, 대포 +1',
-    'iron-city.ironclad': '새 배: 철갑함',
-    'iron-city.ironclad-hint': '집으로 돌아가세요: 조선소에서 만들 수 있어요',
   },
   de: {
     'iron-city.first': 'Die Eiserne Stadt!',
@@ -145,8 +131,6 @@ export default defineLines('iron-city', {
     'iron-city.called': 'Eine Kanone fällt, und die Stadt ruft ihre Panzerschiffe gegen dich',
     'iron-city.treasury': 'Der Schatz der Eisernen Stadt treibt hinaus: fahr hindurch',
     'iron-city.plate': 'Neu: Eisenpanzer. Jedes deiner Schiffe +1 Rumpf und +1 Kanonen',
-    'iron-city.ironclad': 'Neues Schiff: das Panzerschiff',
-    'iron-city.ironclad-hint': 'Segle heim: Deine Werft kann es bauen',
   },
   tr: {
     'iron-city.first': 'Demir Şehir!',
@@ -163,7 +147,5 @@ export default defineLines('iron-city', {
     'iron-city.called': 'Bir top düştü; şehir zırhlılarını üstüne çağırıyor',
     'iron-city.treasury': 'Demir Şehir’in hazinesi suya döküldü: içinden geç',
     'iron-city.plate': 'Yeni: demir zırh. Her gemine +1 Gövde ve +1 Toplar',
-    'iron-city.ironclad': 'Yeni gemi: zırhlı',
-    'iron-city.ironclad-hint': 'Eve dön: tersanen onu yapabilir',
   },
 });
