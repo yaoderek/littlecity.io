@@ -85,6 +85,35 @@ export function flameMesh(): MeshData {
   });
 }
 
+/**
+ * (Skimming) One side's sheet of water thrown up behind it, 1 long back along -Z and leaning out to +X (`side` 1) or -X:
+ * thin at its belly, a torn crest at its full height, down to nothing. Two looks (`v`), shown in turn, so it runs.
+ */
+export function skimMesh(side: 1 | -1, v: 0 | 1): MeshData {
+  return cached(`missile-skim-${side}-${v}`, () => {
+    const b = new MeshBuilder({ ink: 'missile-skim' }), n = 11, none = airborne(PATTERN.none);
+    type P = [number, number, number];
+    const at = (i: number, k: number): P => {
+      const s = i / n, torn = i % 2 === v ? 1 : 0.7, h = Math.sin(Math.PI * s ** 0.75) * torn;
+      return [side * (0.06 + 0.5 * s + 0.55 * h * k * k), h * k, -s - 0.07 * h * k];
+    };
+    const both = (p: P[]): void => {
+      b.polygon(p);
+      b.polygon([...p].reverse());
+    };
+    b.setPattern(none).setInk('sheet');
+    for (const [c, k0, k1] of [['#cfe6ef', 0, 0.45], [PALETTE.white, 0.45, 1]] as const) {
+      b.setColor(c);
+      for (let i = 0; i < n; i++) {
+        const [p, q, r, s] = [at(i, k0), at(i + 1, k0), at(i + 1, k1), at(i, k1)];
+        if (i < n - 1) both([p, q, r]);
+        if (i > 0) both([p, r, s]);
+      }
+    }
+    return b.build();
+  });
+}
+
 /** A gun's shot at it: a hot streak 1 long along Z. */
 export function tracerMesh(): MeshData {
   return cached('missile-tracer', () => {

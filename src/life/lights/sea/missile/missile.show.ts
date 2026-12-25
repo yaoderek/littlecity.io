@@ -18,7 +18,7 @@ import { MISSILE_HATCH } from '@/parts/actors/ships/boats/submersible/submersibl
 import { Fx } from '../acts/gun.show';
 import { crownMesh } from '../life/splash';
 import { strokeMesh } from '../meshes';
-import { flameMesh, lidMesh, missileMesh, tracerMesh, tubeMesh, windMesh } from './art';
+import { flameMesh, lidMesh, missileMesh, skimMesh, tracerMesh, tubeMesh, windMesh } from './art';
 import { FLIGHT, noseOf } from './flight';
 import { flownOn, type Flown } from './pilot';
 import { missileSound, type MissileSound } from './sound';
@@ -31,6 +31,8 @@ const TRAIL = { every: 0.85, most: 760, life: 24, grow: 1.6, wide: 1.4, near: 22
 const FLAME = { wide: 0.25, long: 1.15 } as const;
 /** Her missile's hatch (columns ahead of her middle, over the water). */
 const HATCH = { z: MISSILE_HATCH.z, y: MISSILE_HATCH.y + 0.06 } as const;
+/** Skimming: the sheets it throws up (columns: long, high, wide), and how soon they rise and fall (a second). */
+const SKIM = { long: 3, high: 0.62, wide: 1.5, ease: 7 } as const;
 const WIND = { n: 30, ahead: 22 } as const;
 
 /** Everything the nuke draws: each once before it is wanted, one a frame, so the bang costs no long frame. */
@@ -71,6 +73,9 @@ interface State {
   boil: number;
   burst: boolean;
   wakeAt: number;
+  /** The skim's two sheets, two looks each, and how far up they are (0 to 1). */
+  sheets: InstanceHandle[];
+  skim: number;
   close: number;
   m: number[];
 }
@@ -95,7 +100,7 @@ function launchSpray(st: State, x: number, z: number): void {
 export default defineSystem<State>({
   id: 'lights.sea.missile',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, of: null, body: null, flames: [], hatch: null, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, boil: 0, burst: false, wakeAt: 0, close: 0, m: [...HIDDEN] }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, of: null, body: null, flames: [], hatch: null, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, boil: 0, burst: false, wakeAt: 0, sheets: [], skim: 0, close: 0, m: [...HIDDEN] }),
   update(st, dt) {
     const o = flownOn(st.stage);
     if (!o && !st.of && !st.trail.length && !st.fx.count) return;
@@ -107,6 +112,7 @@ export default defineSystem<State>({
       st.burst = false;
       st.puffs = 0;
       st.wakeAt = 0;
+      st.skim = 0;
       st.close = 0;
       warmHits(st.fx);
       st.boil = 0;
@@ -188,19 +194,28 @@ export default defineSystem<State>({
         w.h.setMatrix(m);
         w.h.setParams(1);
       });
-      // Skimming: two fans of spray thrown out, and a white line left on the water.
+      // Skimming: a sheet of water thrown up on either side, running; drops off it, and a white line left on the water.
+      st.skim += ((f.skims ? 1 : 0) - st.skim) * Math.min(1, dt * SKIM.ease);
+      if (!st.sheets.length) st.sheets = [spawn(() => skimMesh(1, 0)), spawn(() => skimMesh(-1, 0)), spawn(() => skimMesh(1, 1)), spawn(() => skimMesh(-1, 1))];
+      const look = Math.floor(st.clock * 16) % 2;
+      st.sheets.forEach((h, i) => {
+        if (st.skim < 0.04 || i >> 1 !== look) return h.setMatrix(HIDDEN);
+        const rise = st.skim * (1 + 0.14 * Math.sin(st.clock * 31 + i * 2));
+        h.setMatrix(place(f.x + n[0] * 0.3, SEA_Y + 0.01, f.z + n[2] * 0.3, yaw, SKIM.wide * st.skim, SKIM.high * rise, SKIM.long * st.skim, st.m));
+        h.setParams(1);
+      });
       if (f.skims && flown > st.wakeAt) {
         st.wakeAt = flown + 2.6;
         const k0 = Math.floor(flown);
         for (const s of [1, -1]) {
-          const x = f.x - n[0] * 0.7, z = f.z - n[2] * 0.7, big = 0.3 + 0.22 * rand(k0, s, 'fan'), high = 2.6 + 2.4 * rand(k0, s, 'up');
+          const x = f.x - n[0] * 0.7, z = f.z - n[2] * 0.7, big = 0.07 + 0.07 * rand(k0, s, 'fan'), high = 2.6 + 2.4 * rand(k0, s, 'up');
           for (const late of [0, 0.03]) st.fx.play('missile-spray', sprayMesh, 0.6, (t, m) => {
             const out = s * (0.35 + (1.9 - late * 20) * easeOut(t)), k = big * Math.min(1, 0.4 + t * 6) * (1 - t);
             place(x + across[0] * out + n[0] * late * 40, SEA_Y + 0.05 + high * t * (1 - t), z + across[2] * out + n[2] * late * 40, s, k, k, k, m);
           }, late);
           st.fx.play('missile-wake', strokeMesh, 1, (t, m) => {
             const out = s * (0.16 + 0.9 * easeOut(t));
-            place(x + across[0] * out, SEA_Y + 0.03, z + across[2] * out, yaw - s * 0.12, 0.09 * (1 - t), 1, 3.1, m);
+            place(x + across[0] * out, SEA_Y + 0.03, z + across[2] * out, yaw - s * 0.12, 0.05 * (1 - t), 1, 3.1, m);
           });
         }
       }
@@ -218,7 +233,7 @@ export default defineSystem<State>({
       } else st.close -= dt;
       st.sound?.step({ speed: fast, near: o.near, fuel: left, boost: f.boosting });
     } else if (st.body) {
-      for (const h of [st.body, ...st.flames, ...st.tracers, ...st.wind.map((w) => w.h)]) h.setMatrix(HIDDEN);
+      for (const h of [st.body, ...st.flames, ...st.sheets, ...st.tracers, ...st.wind.map((w) => w.h)]) h.setMatrix(HIDDEN);
       for (const w of st.wind) w.y = -99;
       st.sound?.end();
       st.sound = null;
@@ -227,7 +242,8 @@ export default defineSystem<State>({
       st.of = null;
       for (const h of st.warm) h.release();
       st.warm = [];
-      for (const h of [st.body, ...st.flames, ...st.tracers, ...st.wind.map((w) => w.h)]) h?.release();
+      for (const h of [st.body, ...st.flames, ...st.sheets, ...st.tracers, ...st.wind.map((w) => w.h)]) h?.release();
+      st.sheets = [];
       st.tracers = [];
       st.body = null;
       st.flames = [];
@@ -258,6 +274,6 @@ export default defineSystem<State>({
   dispose(st) {
     st.sound?.end();
     st.fx.release();
-    for (const h of [st.body, ...st.flames, ...st.tracers, ...st.warm, ...st.wind.map((w) => w.h), ...st.trail.map((p) => p.h), ...st.spare.flat(), st.hatch?.lid, st.hatch?.tube]) h?.release();
+    for (const h of [st.body, ...st.flames, ...st.sheets, ...st.tracers, ...st.warm, ...st.wind.map((w) => w.h), ...st.trail.map((p) => p.h), ...st.spare.flat(), st.hatch?.lid, st.hatch?.tube]) h?.release();
   },
 });
