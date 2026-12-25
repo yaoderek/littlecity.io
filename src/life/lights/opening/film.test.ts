@@ -268,7 +268,7 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
   });
 
   test("the beach's own clock waits under the film, never goes back, and ends as Home's hand-over does", () => {
-    expect(shore(0)).toBe(shore(FILM.sand));
+    expect(shore(0)).toBe(shore(FILM.touch));
     expect(shore(FILM.length)).toBeCloseTo(OPENING.length, 6);
     for (let t = 0; t < FILM.length; t += 0.02) expect(shore(t + 0.02)).toBeGreaterThanOrEqual(shore(t));
   });

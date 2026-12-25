@@ -62,6 +62,7 @@ After the second notes:
 - The landing is in the open. The wave breaks behind her into a slope of white water, she runs on its front, the storm tears open on the game's own beach ahead, the sand takes her, the water slides back. The drawn world is set down on the game's and both are seen through one eye: land and sky change first, then her hull, the sea last. The two climb out with the lantern.
 - The wave: 0.5 s of held breath, then 3.8 s from its fall to the wreck on the sand.
 - No standstill: she falls, and the wave is already climbing. From 29 to 37 s at 12 a second the picture never changes by less than 9 (of 255) from one to the next; before, 1.5 to 3 for a whole second.
+- The title is no longer brushed: soft, round, warm letters with a plum edge, the dot of the first i her lantern, which lights first. Drawn paths (from Fraunces, OFL), no font loaded. Four letterings were shown; this is the maker's pick until Derek's.
 - A tap: softly over to the beach and down to the town.
 
 Measured on the built game at 2560x1440, on the studio Mac: median 16.7 ms; longest frame 20 ms, but for one of 96 ms in the first dark, 0.1 s in. 595 MB. (The game's beach is drawn a few times under the first dark, or its first picture under the wave took 71 ms; the film's card is let go in pieces, or it took 84.) From a tap to the game: night and storm 2.7 s, the landing 3.4, the morning 2.2, less motion 2.7; a second tap at once. Seeds 7, 1, 2 and 11 and the 390x844 phone looked at.
