@@ -668,7 +668,10 @@ export function startSea(host: SeaHost): Sea {
       sayLack(line);
     },
     // (Sea 37) Mooring: E at a dock of hers, and she sails in to it, the view still behind her, and is tied there.
-    dock: () => (voyage.helm && craftShip() !== null ? voyage.dock() : null),
+    dock: () => {
+      if (leaving && hyp(voyage.boat.x - leaving.x, voyage.boat.z - leaving.z) > BERTH_REACH + 4) leaving = null;
+      return voyage.helm && !leaving && craftShip() !== null ? voyage.dock() : null;
+    },
     moor: () => {
       return craftShip() !== null && voyage.moor() !== null;
     },
@@ -986,6 +989,10 @@ export function startSea(host: SeaHost): Sea {
   };
   /** Columns a screen's height shows at zoom 1 (the 48-column island). */
   const pxPerColumn = (zoom: number): number => (view.canvas.clientHeight / 48) * zoom;
+  /** (Sea 46) Her very first helm, till she first sails: one line, "W to sail". */
+  let firstHelm = false;
+  /** (Sea 46) Where she first cast off, till she is well away from it: no "Moor" as she only just leaves. */
+  let leaving: { x: number; z: number } | null = null;
   const takeHelm = (): boolean => {
     // (Fighting 12) Her first boat is lost and none is laid again: the shipyard is the way back to sea.
     // (Lighthouses 08b: unless a ship of hers lies at home, whose helm she takes instead.)
@@ -999,6 +1006,8 @@ export function startSea(host: SeaHost): Sea {
     if (ok && voyage.craft.kind === 'first' && boatNow.length > 0 && empire.castOff('first', true) === null) {
       boatNow = empire.boatSteps();
       host.keep();
+      firstHelm = !touch;
+      leaving = { x: voyage.boat.x, z: voyage.boat.z };
     }
     return ok;
   };
@@ -1147,7 +1156,7 @@ export function startSea(host: SeaHost): Sea {
   // A click on her as she lies (or E while she glows under the pointer): the helm. (Sea 27: she glows and is picked
   // by her drawing, ../fighting/fleet/pier-helm.ts; no "Take the helm" pill.)
   setWheelAct(view.stage, () => {
-    if (!voyage.repaired || voyage.onSand || host.jobs.frame.active !== null) return;
+    if (!voyage.repaired || host.jobs.frame.active !== null) return;
     void takeHelm();
   });
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
@@ -1759,7 +1768,12 @@ export function startSea(host: SeaHost): Sea {
         } else if (keysSaid.seen) keysSaid.done = true;
       }
       // (Look 04: on a phone no line: her first helm shows the stick as a picture, ./touch/controls.ts.)
-      const keys = !touch && steering && !keysSaid.done && !host.jobs.frame.gliding;
+      // (Sea 46) At her very first helm one line, from the click on, gone at the first press; no list of keys after it.
+      if (firstHelm && atHelm && voyage.throttle > 0.1) {
+        firstHelm = false;
+        keysSaid.seen = keysSaid.done = true;
+      }
+      const keys = !touch && steering && !keysSaid.done && (firstHelm || !host.jobs.frame.gliding);
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
@@ -1769,7 +1783,7 @@ export function startSea(host: SeaHost): Sea {
       chart.step(dt, charting && !worldMap.open);
       helmButtons.show(charting, host.menu?.ready() ?? false);
       if (keys !== keysUp) {
-        if (keys) keysLine.textContent = keysText();
+        if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
       }
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to

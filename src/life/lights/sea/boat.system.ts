@@ -3,12 +3,12 @@
 //   the repair  the moment the Rules say she is repaired, three of the town's own people come out of their doors
 //               (the nearest homes; up from the fire if there are none) and walk down to the wreck by the town's
 //               ways (Sea 23: nobody appears out of nowhere; the mend waits for them, and her launch with it), work
-//               on her (hammers, 2.5 s), the mast is stepped, they put their shoulders to her and she goes stern
-//               first straight down the sand into the water (1.5 s, easing in), a ring of water as she
-//               floats and a small settle; then one of them steps aboard at the tiller and she makes her
-//               own way out to her berth (the voyage's), and the others walk back home and go in. She never
-//               turns on the sand. (The town's wreck is put away in the same frame the mending starts: the
-//               wreck drawn here is the same mesh, where it lay.)
+//               on her (hammers, 2 s), the mast is stepped, they put their shoulders to her and (Sea 46) she goes
+//               down the sand into the water in one move of 1.5 s, stern first, her bow coming round to the open
+//               water as she takes to it, a ring of water as she floats and a small settle; she lies there, and
+//               they walk back home and go in. From the click that pays she can be clicked (`launchHull`): her helm
+//               held, the mend skips to its last stroke and she goes at once. (The town's wreck is put away in the
+//               same frame the mending starts: the wreck drawn here is the same mesh, where it lay.)
 //   afloat      she rides the swell (src/life/boats/afloat.ts); the yard is braced 25° to the wind's side,
 //               the sail raised and lowered from it over a second (furled, a bundle on the yard; not drawn
 //               from the bow's eyes)
@@ -64,7 +64,9 @@ import { crownMesh } from './life/splash';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The repair, seconds from the moment she is mended: walking down, mending, the mast, the push, the settle. */
-export const REPAIR = { mend: 1.2, mast: 3.2, push: 3.6, afloat: 5.1, aboard: LAUNCH_WAIT } as const;
+export const REPAIR = { mend: 1.2, mast: 3.2, push: 3.6, afloat: LAUNCH_WAIT } as const;
+/** (Sea 46) Her bow comes round to the open water: from this long after the push begins, over this long. */
+const SWING = { from: 0.45, over: 1.75 } as const;
 /** Columns of way between two strokes of the bow's V, and of the trail astern. */
 const WAKE = 0.55;
 /** The yard braced off square, radians. */
@@ -122,6 +124,8 @@ interface State {
   lantern: InstanceHandle | null;
   /** Her lantern unlit (Sea, order 04): drawn dark until she is mended. */
   lanternDark: InstanceHandle | null;
+  /** (Sea 46) She is being mended or slides down the beach this frame (`m` is her hull's matrix). */
+  sliding: boolean;
   /** Her hull as drawn this frame (its matrix is `m`), or null: the kit aboard is drawn on it (./kit.show.ts). */
   pose: { x: number; y: number; z: number; yaw: number } | null;
   wreck: InstanceHandle | null;
@@ -133,6 +137,8 @@ interface State {
   doors: Pt[];
   /** (Sea 23) Seconds the mend has waited for its hands to get there. */
   waited: number;
+  /** (Sea 46) How far her bow comes round as she takes to the water (radians), told as she begins to slide. */
+  swing: number | null;
   dressing: DressingPlan | null;
   paths: Paths;
   /** (Sea, order 03) Two of the crew bailing as she takes water. */
@@ -235,7 +241,12 @@ export function hullOf(stage: LifeStage): { m: readonly number[]; x: number; y: 
 /** The repair as drawn (for tests and the shell's camera): seconds into it, or null. */
 export function repairing(stage: LifeStage): number | null {
   const r = states.get(stage)?.repair ?? null;
-  return r !== null && r < REPAIR.aboard ? r : null;
+  return r !== null && r < REPAIR.afloat ? r : null;
+}
+/** (Sea 46) Her hull while she is mended and slides down to the water, as drawn this frame: she can be clicked from the click that pays. */
+export function launchHull(stage: LifeStage): { m: readonly number[] } | null {
+  const st = states.get(stage);
+  return st && st.sliding ? { m: st.m } : null;
 }
 
 function ensure(st: State): void {
@@ -279,8 +290,8 @@ const clamp01 = (t: number): number => Math.max(0, Math.min(1, t));
 
 /** (Sea 23) Hands of the mend: seconds between one stepping out of a door and the next, their pace, the most the mend waits for them, and the most they take to get home again after. */
 const HAND_APART = 0.5;
-const HAND_PACE = 1.6;
-const HAND_WAIT = 8;
+const HAND_PACE = 2.6;
+const HAND_WAIT = 3;
 const HOME_MOST = 16;
 
 /**
@@ -323,7 +334,9 @@ function drawRepair(st: State, dt: number): boolean {
   const v = show.voyage;
   if (st.repair === null || !w) return false;
   st.repair += dt;
-  const t = st.repair;
+  // (Sea 46) Her helm taken while they work on her: the last stroke now, and down she goes.
+  if (v.helm && st.repair < REPAIR.mast) st.repair = REPAIR.mast;
+  let t = st.repair;
   const b = v.boat;
   if (w.afloat) return drawMendAfloat(st, t, dt);
   const sx = Math.sin(w.yaw), sz = Math.cos(w.yaw);
@@ -343,12 +356,12 @@ function drawRepair(st: State, dt: number): boolean {
     h.walk(st.paths.way(from, at));
     st.hands.push(h);
   }
-  // The mend waits for its hands (and her launch with it), at most HAND_WAIT s.
-  if (t > REPAIR.mend && st.waited < HAND_WAIT && (st.hands.length < 3 || st.hands.some((h) => !h.arrived))) {
+  // The mend waits for the first of its hands (and her launch with it), at most HAND_WAIT s; the others join in.
+  if (t > REPAIR.mend && t < REPAIR.mast && st.waited < HAND_WAIT && !st.hands.some((h) => h.arrived)) {
     st.waited += dt;
-    st.repair = REPAIR.mend;
-    v.holdLaunch?.(dt);
+    st.repair = t = REPAIR.mend;
   }
+  v.floatsIn?.(REPAIR.afloat - t);
   st.hull!.setVisible(true);
   if (t < REPAIR.mast) {
     // The wreck as it lay, with them at work on it: hammers, two strokes a second.
@@ -368,43 +381,53 @@ function drawRepair(st: State, dt: number): boolean {
   st.wreck = null;
   // Mended: righted over the mast's 0.4 s, then pushed stern first down the sand (eased in), afloat.
   const u = clamp01((t - REPAIR.push) / (REPAIR.afloat - REPAIR.push));
-  const k = u * u;
+  const k = ease(u);
   const right = ease(clamp01((t - REPAIR.mast) / 0.4));
   const x = w.x + (b.x - w.x) * k, z = w.z + (b.z - w.z) * k;
   const y = w.y + (SEA_Y - 0.03 - w.y) * ease(u);
-  const settle = t > REPAIR.afloat ? Math.sin((t - REPAIR.afloat) * 9) * 0.03 * Math.max(0, 1 - (t - REPAIR.afloat) * 2) : 0;
-  st.hull!.setMatrix(fly(x, y + settle, z, w.yaw, w.pitch * (1 - right), w.roll * (1 - right), 1, st.m));
+  const yaw = (b.heading * Math.PI) / 180 + Math.PI + swinging(st, w.yaw);
+  st.hull!.setMatrix(fly(x, y, z, yaw, w.pitch * (1 - right), w.roll * (1 - right), 1, st.m));
   st.furl!.setMatrix(mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, 0, 1, 1, 1, st.m2)));
   st.yard!.setMatrix(st.m3);
   st.sail!.setMatrix(HIDDEN);
   if (u > 0 && t - dt <= REPAIR.afloat && t > REPAIR.afloat) wakeRing(st.stage, x, z, 0.6, 4, 2.4);
   for (let i = 0; i < st.hands.length; i++) {
-    const h = st.hands[i]!;
-    if (t >= REPAIR.push && t < REPAIR.afloat) {
-      // Shoulders to her bow and quarters, walking her down.
+    const h = st.hands[i]! as Walker & { home?: boolean; there?: boolean };
+    h.there ??= h.arrived;
+    if (h.there && t >= REPAIR.push && t < REPAIR.afloat - 0.45) {
+      // Shoulders to her bow and quarters, walking her down till the water takes her.
       const side = i === 1 ? 0 : i === 0 ? 1 : -1;
       const px = x + ax * side * 0.9 + sx * (side === 0 ? 2 : 0.8), pz = z + az * side * 0.9 + sz * (side === 0 ? 2 : 0.8);
       h.still = 'carry';
-      h.at({ x: px, y: Math.max(SEA_Y, ground(px, pz)), z: pz }, w.yaw + Math.PI);
-    } else if (t >= REPAIR.afloat && h.arrived && !(h as { home?: boolean }).home) {
+      if (isLand(st.shape, px, pz)) h.at({ x: px, y: ground(px, pz), z: pz }, w.yaw + Math.PI);
+    } else if (t >= REPAIR.push && !h.home && (!h.there || t >= REPAIR.afloat)) {
       // (Sea 23) Back to the door they came out of, and in.
-      (h as { home?: boolean }).home = true;
+      h.home = true;
       h.still = 'stand';
       h.walk(st.paths.way(h, st.doors[i] ?? h));
-    } else if ((h as { home?: boolean }).home && h.arrived) h.hide();
-    else if (t < REPAIR.push) h.still = 'stand';
+    } else if (h.home && h.arrived) h.hide();
+    else if (!h.home) h.still = 'stand';
     h.update(dt);
   }
-  // He who steps aboard: the middle one, at the stern, once she floats.
-  if (t >= REPAIR.aboard && st.hands.length) st.hands[1]!.hide();
-  if (t > REPAIR.aboard && (t > REPAIR.aboard + HOME_MOST || st.hands.every((h, i) => i === 1 || ((h as { home?: boolean }).home && h.arrived)))) {
-    for (const h of st.hands) h.release();
-    st.hands = [];
-    st.repair = null;
-    st.waited = 0;
-    return false;
-  }
-  return t < REPAIR.aboard;
+  if (t > REPAIR.afloat + SWING.over && (t > REPAIR.afloat + HOME_MOST || st.hands.every((h) => (h as { home?: boolean }).home && h.arrived))) endRepair(st);
+  return t < REPAIR.afloat;
+}
+
+/** (Sea 46) How far her bow still is from the way she will lie, sliding off the beach and just after (radians, eased to 0). */
+function swinging(st: State, from: number): number {
+  if (st.repair === null) return 0;
+  const to = (st.show!.voyage.first.heading * Math.PI) / 180 + Math.PI;
+  st.swing ??= Math.atan2(Math.sin(from - to), Math.cos(from - to));
+  return st.swing * (1 - ease(clamp01((st.repair - REPAIR.push - SWING.from) / SWING.over)));
+}
+
+/** The mend is over and its hands are home. */
+function endRepair(st: State): void {
+  for (const h of st.hands) h.release();
+  st.hands = [];
+  st.repair = null;
+  st.swing = null;
+  st.waited = 0;
 }
 
 /**
@@ -428,10 +451,11 @@ function drawMendAfloat(st: State, t: number, dt: number): boolean {
       st.hands.push(h);
     });
   }
-  if (t > REPAIR.mend && st.waited < HAND_WAIT && st.hands.some((h) => !h.arrived)) {
+  if (t > REPAIR.mend && t < REPAIR.mast && st.waited < HAND_WAIT && !st.hands.some((h) => h.arrived)) {
     st.waited += dt;
     st.repair = t = REPAIR.mend;
   }
+  show.voyage.floatsIn?.(REPAIR.afloat - t);
   st.hull!.setVisible(true);
   if (t < REPAIR.mast) {
     st.wreck ??= st.stage.spawnMesh(wreckMesh(), HIDDEN);
@@ -452,8 +476,7 @@ function drawMendAfloat(st: State, t: number, dt: number): boolean {
   const u = ease(clamp01((t - REPAIR.mast) / (REPAIR.afloat - REPAIR.mast)));
   const x = w.x + (b.x - w.x) * u, z = w.z + (b.z - w.z) * u;
   const y = w.y + (SEA_Y - 0.03 - w.y) * u;
-  const settle = t > REPAIR.afloat ? Math.sin((t - REPAIR.afloat) * 9) * 0.03 * Math.max(0, 1 - (t - REPAIR.afloat) * 2) : 0;
-  st.hull!.setMatrix(fly(x, y + settle, z, w.yaw, w.pitch * (1 - right), w.roll * (1 - right), 1, st.m));
+  st.hull!.setMatrix(fly(x, y, z, w.yaw, w.pitch * (1 - right), w.roll * (1 - right), 1, st.m));
   st.furl!.setMatrix(mulInto(st.m3, st.m, place(0, RIG.yardY, RIG.mastZ, 0, 1, 1, 1, st.m2)));
   st.yard!.setMatrix(st.m3);
   st.sail!.setMatrix(HIDDEN);
@@ -468,14 +491,8 @@ function drawMendAfloat(st: State, t: number, dt: number): boolean {
     else if (t < REPAIR.afloat) h.still = 'stand';
     h.update(dt);
   }
-  if (t > REPAIR.aboard + 3 && (t > REPAIR.aboard + HOME_MOST || st.hands.every((h) => (h as { home?: boolean }).home && h.arrived))) {
-    st.waited = 0;
-    for (const h of st.hands) h.release();
-    st.hands = [];
-    st.repair = null;
-    return false;
-  }
-  return t < REPAIR.aboard;
+  if (t > REPAIR.afloat + 3 && (t > REPAIR.afloat + HOME_MOST || st.hands.every((h) => (h as { home?: boolean }).home && h.arrived))) endRepair(st);
+  return t < REPAIR.afloat;
 }
 
 // ───────────────────────────────────────────────────── wake and streaks ──
@@ -657,6 +674,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   }
   if (st.was === false && st.repair === null && show.wreck) st.repair = 0;
   st.was = true;
+  st.sliding = false;
   if (drawRepair(st, dt)) {
     st.pennant!.setMatrix(HIDDEN);
     st.lantern!.setMatrix(HIDDEN);
@@ -664,6 +682,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
     st.helmsman!.hide();
     st.drawn = null;
     st.pose = null;
+    st.sliding = true;
     return;
   }
   // Her way and how fast she is turning (degrees a second, + to port), smoothed.
@@ -673,7 +692,10 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const way = Math.min(1, b.speed / HELM.top);
   const accel = dt > 0 ? (b.speed - st.speedWas) / dt : 0;
   st.speedWas = b.speed;
-  const yaw = (b.heading * Math.PI) / 180 + Math.PI;
+  // (Sea 46) Just off the beach her bow is still coming round, and she settles as the water takes her.
+  const launched = st.repair !== null && v.craft.kind === 'first' && show.wreck && !show.wreck.afloat ? st.repair - REPAIR.afloat : null;
+  const settle = launched === null ? 0 : Math.sin(launched * 9) * 0.03 * Math.max(0, 1 - launched * 2);
+  const yaw = (b.heading * Math.PI) / 180 + Math.PI + (launched === null ? 0 : swinging(st, show.wreck!.yaw));
   const swell = joltOf(st.stage, b.x, b.z, seconds, swellAt(seconds, 0.61, 3.2, w.strength * (1 + way))); // (Fighting 19) a hit shakes her
   // Heel: to leeward with the wind across her sail, out of a turn; the bow lifts with her way.
   const sx = Math.sin(yaw), sz = Math.cos(yaw);
@@ -697,7 +719,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const dressed = dressFirst(st, dt), kick = dressed.dress.kick();
   // (Fighting 25) A wonder's great wave: she climbs it end on, or it rolls her.
   const crest = waveSwellOf(st.stage, b.x, b.z, yaw);
-  const x = b.x, y = SEA_Y - 0.03 + swell.heave * (1 - way * 0.4) + hHeave + crest.heave - st.low * RIG.free * 0.75 - under * (RIG.headY + 1) + kick.heave, z = b.z;
+  const x = b.x, y = SEA_Y - 0.03 + settle + swell.heave * (1 - way * 0.4) + hHeave + crest.heave - st.low * RIG.free * 0.75 - under * (RIG.headY + 1) + kick.heave, z = b.z;
   st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch) + crest.pitch - 0.3 * Math.min(1, sink * 1.6) + kick.pitch, toss(swell.roll + heel + hRoll) + crest.roll + 0.55 * Math.min(1, sink * 2) + kick.roll, 1, st.m));
   st.pose = { x, y, z, yaw };
   // Spray breaks at her bow as it comes down into a swell.
@@ -729,7 +751,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   }
   // (Slice 05b) A sails moment lets her sail fall where she lies, to show it larger.
   // (Sea 37: sailing in to moor, it comes down at once.)
-  const want = struck || v.sailingIn ? 0 : v.launching ? (b.speed > 0.1 ? 0.55 : 0) : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)), dressed.dress.sailOut());
+  const want = struck || v.sailingIn ? 0 : Math.max(asked, Math.min(1, b.speed / (HELM.top * 0.6)), dressed.dress.sailOut());
   st.set += (want - st.set) * Math.min(1, dt * (struck ? 4.5 : 2.2));
   // (Slice 05) Her upgrades: iron bands and guns on her hull, her canvas larger.
   dressed.dress.pose(st.m);
@@ -753,8 +775,8 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // (The wheel and relight bubbles over her masthead, without the swell: they follow her, never her bob or heel.)
   const still = mulInto(st.m3, fly(x, SEA_Y - 0.03, z, yaw, 0, 0, 1, STEADY), place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   st.drawn = { x: still[12]!, y: still[13]! + 0.5, z: still[14]! };
-  // The helmsman at the tiller while she is sailed, comes in, or is launched.
-  const aboard = v.helm || v.launching;
+  // The helmsman at the tiller while she is sailed.
+  const aboard = v.helm;
   if (aboard && st.helmsman) {
     // (Home 32) On her stern bench beside the tiller, heeling with her.
     const b0 = RIG.sits[0]!;
@@ -878,7 +900,7 @@ export default defineSystem<State>({
   order: 41,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], canvasNow: 0, furl: null, yard: null, canvas: newCanvas(1), follows: newCanvas(2), cloth: { belly: 1, swing: 0 }, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, rush: 0, foam: null, plunged: false,
+      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], canvasNow: 0, furl: null, yard: null, canvas: newCanvas(1), follows: newCanvas(2), cloth: { belly: 1, swing: 0 }, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, swing: null, sliding: false, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, rush: 0, foam: null, plunged: false,
       set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, drawn: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };

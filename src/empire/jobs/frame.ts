@@ -449,8 +449,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     wheel = 0;
     // (Fighting 10d) A freed cursor's movement is nobody's: the view holds still.
     if (holds() && mouse === 'freed') input.dx = input.dy = 0;
-    // Hands off while the eye is still on its way down.
-    if (glide) Object.assign(input, { held: false, pressed: false, released: false, dx: 0, dy: 0, moveX: 0, moveY: 0, click: null, wheel: 0 });
+    // Hands off while the eye is still on its way down. (Sea 46: but the helm's sailing keys: W sails her from the click on her.)
+    if (glide) Object.assign(input, { held: false, pressed: false, released: false, dx: 0, dy: 0, click: null, wheel: 0 }, holds() ? null : { moveX: 0, moveY: 0 });
     if (forced) {
       // A test's `held` lasts until it is changed (as a finger's would); the rest is for this frame.
       if (forced.held !== undefined) {
