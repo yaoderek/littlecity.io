@@ -202,14 +202,14 @@ export default defineRules<LessonBag, FleetLesson>({
       return false;
     }
 
-    /** It goes for the ship she steers, who is out of it in SEA.blows hits; once the helm has passed, slowly. */
+    /** It goes for the ship she steers, who is out of it in SEA.blows hits; once the helm has passed it keeps its place and fires slowly. */
     function arm(key: string): void {
       const v = ships().find((x) => x.key === key), left = v ? hullLeft(ctx, craftOf(v)) : null;
       armed = true;
       had = key;
       const late = bag.limp !== null && phase === 'fight';
       const power = late || !left ? 1 : Math.max(1, Math.min(6, Math.ceil((left.of - left.hits) / SEA.blows)));
-      longshipsOf(ctx)?.way(LESSON_BAND, { hits: SEA.hits, moves: 'hunt', prefer: key, armed: late ? { reach: 10.6, lay: 1.5, wait: 6, reload: 9 } : { reach: 12, lay: 1, wait: 3, reload: 2.4, power, drilled: true } });
+      longshipsOf(ctx)?.way(LESSON_BAND, { hits: SEA.hits, moves: late ? 'hold' : 'hunt', prefer: key, armed: late ? { reach: 10.6, lay: 1.5, wait: 6, reload: 9 } : { reach: 12, lay: 1, wait: 3, reload: 2.4, power, drilled: true } });
     }
 
     /** At the hit that would sink a ship of hers while the fight is on. */

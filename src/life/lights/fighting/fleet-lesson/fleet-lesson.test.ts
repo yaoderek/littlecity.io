@@ -63,9 +63,10 @@ test('sunk early it is won, once: never offered again, nor after a load', () => 
   expect(contentOf(again.e, lesson)!.state).toBe('done');
 });
 
-test('left at the helm it fires no more and can be begun again', () => {
+test.each(['helm left', 'sailed off'])('%s: it fires no more and can be begun again', (how) => {
   const g = begun();
-  g.at.on = false;
+  if (how === 'helm left') g.at.on = false;
+  else g.at.x += 2 * SEA.far;
   g.step(3);
   expect(g.l.phase).toBeNull();
   expect(g.l.ready).toBe(true);

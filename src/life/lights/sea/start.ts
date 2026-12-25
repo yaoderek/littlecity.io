@@ -1789,6 +1789,13 @@ export function startSea(host: SeaHost): Sea {
       e.preventDefault();
       return true;
     }
+    // (Home 34) X: "I know this", while the lesson of her fleet asks something of her.
+    const asks = contentOf(empire, fleetLesson);
+    if (e.code === 'KeyX' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && asks && (asks.phase === 'target' || asks.swapTo)) {
+      asks.skip();
+      e.preventDefault();
+      return true;
+    }
     if (e.code !== 'KeyC' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !mortarHere()) return false;
     e.preventDefault();
     changeWeapon();

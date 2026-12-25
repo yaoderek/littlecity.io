@@ -92,7 +92,7 @@ export function createFleetLessonUi(o: {
     const parts = lines.line(key, { key: KEY }).split(KEY);
     words.replaceChildren(...parts.flatMap((p, i) => (i ? [el('kbd', { text: cap }), document.createTextNode(p)] : [document.createTextNode(p)])));
     skip.hidden = !mayskip;
-    // (At the helm the mouse is the view's: a key does it.)
+    // (At the helm the mouse is the view's: a key does it, src/life/lights/sea/start.ts.)
     skip.replaceChildren(...(helm ? [el('kbd', { text: 'X' })] : []), document.createTextNode(lines.line('fleet-lesson.skip')));
   };
   const hideHand = (): void => {
@@ -140,16 +140,6 @@ export function createFleetLessonUi(o: {
     const d = shipsDrawn(o.stage).find((s) => s.id === ship);
     return d ? { x: d.x, z: d.z, heading: (d.yaw * 180) / Math.PI - 180, kind: v.kind } : Number.isFinite(v.x) ? v : null;
   };
-
-  const onKey = (e: KeyboardEvent): void => {
-    if (e.code !== 'KeyX' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || note.hidden || skip.hidden || !inJob()) return;
-    const t = e.target as HTMLElement | null;
-    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    lessonOf(o.stage)?.skip();
-  };
-  window.addEventListener('keydown', onKey, true);
 
   const quiet = (): void => {
     say(null);
@@ -264,7 +254,6 @@ export function createFleetLessonUi(o: {
     },
     dispose() {
       off();
-      window.removeEventListener('keydown', onKey, true);
       o.root()?.classList.remove('lc-fleet-joining');
       root.remove();
     },

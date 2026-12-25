@@ -1093,9 +1093,10 @@ export default defineRules<DuelBag, Duel>({
           // DUEL.tie); none in reach, the nearest within DUEL.apart. Inside its home water.
           let on: SeenShip | null = null, d = Infinity;
           const nearer = (dd: number, o: SeenShip): boolean => dd < d - DUEL.tie || (dd <= d + DUEL.tie && o.helm && !on!.helm) || (Math.abs(dd - d) <= DUEL.tie && o.helm === on!.helm && dd < d);
-          // (Fighting 15) The ship it names, when she is whole, in its reach and inside its home water.
+          // (Fighting 15) The ship it names, when she is whole, in its reach and inside its home water (Home 34: a hunter that
+          // names one goes for her from farther off).
           const pick = f.prefer ? whole.find((o) => o.key === f.prefer) : undefined;
-          if (pick && hyp(pick.x - f.x, pick.z - f.z) <= f.armed!.reach && inHome(f, pick.x, pick.z)) [on, d] = [pick, hyp(pick.x - f.x, pick.z - f.z)];
+          if (pick && hyp(pick.x - f.x, pick.z - f.z) <= (f.moves === 'hunt' ? DUEL.apart : f.armed!.reach) && inHome(f, pick.x, pick.z)) [on, d] = [pick, hyp(pick.x - f.x, pick.z - f.z)];
           for (const pass of on ? [] : [f.armed!.reach, DUEL.apart]) {
             for (const o of whole) {
               const dd = hyp(o.x - f.x, o.z - f.z);

@@ -139,7 +139,7 @@ try {
       await until('the R line again', (x) => /R to/.test(x.note ?? '') || x.lesson.state === 'done', 40, fight(false));
     }
     if (how === 'away') {
-      await until('sailed off', (x) => x.note === null && x.foe && Math.hypot(x.foe.x - x.boat.x, x.foe.z - x.boat.z) > 61, 90, async (x) => { const d = off(x, 180); await keys(['w', ...(d > 12 ? ['d'] : d < -12 ? ['a'] : [])]); });
+      await until('sailed off', (x) => x.note === null && x.foe && Math.hypot(x.foe.x - x.boat.x, x.foe.z - x.boat.z) > 61, 90, async (x) => { const d = ((((Math.atan2(240 - x.boat.x, -(345 - x.boat.z)) * 180) / Math.PI - x.boat.heading) % 360) + 540) % 360 - 180; await keys(['w', ...(d > 12 ? ['d'] : d < -12 ? ['a'] : [])]); });
       await shot('sailed-off');
       await until('back by it', (x) => /press T|R to/.test(x.note ?? '') || x.lesson.state === 'done', 90, fight(false));
       if (/press T/.test((await see()).note ?? '')) await page.keyboard.press('t');
