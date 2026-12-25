@@ -74,8 +74,7 @@ film-colossus | Meeting the Colossus | No clouds: flies out and back.
 film-kraken | The first kraken beaten | No clouds: flies out and back.
 film-serpent | NEW: the first serpent beaten | One unbroken shot.
 film-storm | NEW: the first storm | A slate-grey sky and a wall of water that lifts your ship.
-film-great-lighthouse | NEW: the Great Lighthouse, by day | You look up at the whole tower from the water. Shots now burst on towers and leave a mark.
-great-lit | NEW: the Great Lighthouse, lit | The end of the campaign.
+film-great-lighthouse | NEW: meeting the Great Lighthouse | One unbroken shot, then the helm with the whole tower before you.
 film-world-tree | NEW: meeting the World Tree | One unbroken shot.
 # The map and menus
 world-map-helm | The big map while sailing (M) | New in this version.
