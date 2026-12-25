@@ -18,7 +18,7 @@ const chunk = (type: string, data: Buffer): Buffer => {
   return Buffer.concat([len, b, crc]);
 };
 
-export function sketch(file: string, items: { mesh: MeshData; x: number; y?: number; z?: number }[], yaw: number, pitch: number, px: number, mid: number): void {
+export function sketch(file: string, items: { mesh: MeshData; x: number; dx?: number; y?: number; z?: number }[], yaw: number, pitch: number, px: number, mid: number): void {
   const col = new Uint8Array(W * H * 3), z = new Float32Array(W * H).fill(-1e9), ink = new Int32Array(W * H).fill(-1);
   for (let i = 0; i < W * H; i++) { col[i * 3] = 196; col[i * 3 + 1] = 224; col[i * 3 + 2] = 164; }
   const ca = Math.cos(yaw), sa = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -27,11 +27,11 @@ export function sketch(file: string, items: { mesh: MeshData; x: number; y?: num
     const r = x * ca - zz * sa, f = x * sa + zz * ca;
     return [r, y * cp - f * sp, y * sp + f * cp];
   };
-  items.forEach(({ mesh: m, x: ox, y: oy = 0, z: oz = 0 }, k) => {
+  items.forEach(({ mesh: m, x: ox, dx = 0, y: oy = 0, z: oz = 0 }, k) => {
     const n = m.position.length / 3, P = m.position, N = m.normal;
     for (let v = 0; v < n; v += 3) {
       const q = [0, 1, 2].map((j) => {
-        const [a, b, c] = view(P[(v + j) * 3]!, P[(v + j) * 3 + 1]! + oy, P[(v + j) * 3 + 2]! + oz);
+        const [a, b, c] = view(P[(v + j) * 3]! + dx, P[(v + j) * 3 + 1]! + oy, P[(v + j) * 3 + 2]! + oz);
         return [W / 2 + (a + ox) * px, H * 0.5 - (b - mid * cp) * px, c] as const;
       });
       const [a, b, c] = q as [typeof q[0], typeof q[0], typeof q[0]];
@@ -71,6 +71,6 @@ const [kinds = 'observatory', yaw = '35', pitch = '28'] = (process.env.RUIN ?? '
 mkdirSync('.context/ruins', { recursive: true });
 for (const kind of kinds.split(',') as RuinKind[]) {
   const a = RUIN_ART[kind], g = 2.95, items = [{ mesh: a.ruin(), x: -g }, { mesh: a.whole(), x: g }];
-  if (a.mover) items.push({ mesh: a.mover.mesh(), x: g + 0, y: a.mover.at[1] } as never);
+  if (a.mover) items.push({ mesh: a.mover.mesh(), x: g, dx: a.mover.at[0], y: a.mover.at[1], z: a.mover.at[2] });
   sketch(`.context/ruins/${kind}-sketch.png`, items, (Number(yaw) * Math.PI) / 180, (Number(pitch) * Math.PI) / 180, 118, 2.3);
 }

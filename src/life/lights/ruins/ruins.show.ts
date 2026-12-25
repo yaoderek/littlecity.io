@@ -30,8 +30,6 @@ import { ruinsOf } from './ruins.rules';
 export const MEND = { down: 0.5, from: 0.1, to: 1.45, flight: 0.4, crown: 0.42, whole: 2.1 } as const;
 /** The gust after: how fast it goes out (columns a second), how far, how far a tree leans (radians), and how long it rocks. */
 const GUST = { pace: 15, reach: 13, lean: 0.17, rocks: 1.1 } as const;
-/** Seconds the Observatory's dome takes to turn once. */
-const TURN = 150;
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
@@ -145,8 +143,10 @@ function stand(st: State, d: Drawn): void {
 }
 
 function turnMover(d: Drawn): void {
-  const at = d.art.mover?.at;
-  if (at) set(d.mover, place(d.x + at[0] * Math.cos(d.yaw) + at[2] * Math.sin(d.yaw), d.y + at[1], d.z - at[0] * Math.sin(d.yaw) + at[2] * Math.cos(d.yaw), d.yaw + d.turn, 1, 1, 1, M));
+  const m = d.art.mover;
+  if (!m) return;
+  const c = Math.cos(d.yaw), s = Math.sin(d.yaw), x = d.x + m.at[0] * c + m.at[2] * s, z = d.z - m.at[0] * s + m.at[2] * c;
+  set(d.mover, m.about === 'y' ? place(x, d.y + m.at[1], z, d.yaw + d.turn, 1, 1, 1, M) : fly(x, d.y + m.at[1], z, d.yaw, -d.turn, 0, 1, M));
 }
 
 function puffs(st: State, d: Drawn, n: number, r0: number, r1: number, y: number, big: number, wait = 0): void {
@@ -175,8 +175,8 @@ function land(st: State, d: Drawn): void {
       place(d.x + Math.sin(a) * r, d.y + top * 0.72 + (high ? 1.7 : 0.8) * easeOut(Math.min(1, t * 1.5)) - 0.5 * t * t, d.z + Math.cos(a) * r, a + spin * t, k, k, k, m);
     }, { smooth: true, delay: (i % 5) * 0.02 });
   }
-  fxOf(stage).play({ actor: 'dust-ring' }, GUST.reach / GUST.pace, (t, m) => {
-    const k = 2.6 + (GUST.reach - 2.6) * t;
+  fxOf(stage).play({ actor: 'dust-ring' }, 0.45, (t, m) => {
+    const k = 2.6 + 4.2 * easeOut(t);
     place(d.x, d.y + 0.08, d.z, 0, k, 1, k, m);
   }, { smooth: true });
   // The trees round it, each taken out of its ground's drawing while it rocks.
@@ -258,7 +258,7 @@ function goUp(st: State, d: Drawn, dt: number): void {
     if (k <= 0) set(d.mover, HIDDEN);
     else {
       const drop = 3 * (1 - easeIn(Math.min(1, k))), z = Math.min(1, 0.3 + k * 2.4), n = z * (k > 1 ? 1 + 0.06 * Math.sin(Math.min(1, (t - MEND.whole) / 0.3) * Math.PI) : 1);
-      set(d.mover, place(d.x + mover.at[0] * c + mover.at[2] * s, d.y + mover.at[1] + drop, d.z - mover.at[0] * s + mover.at[2] * c, d.yaw - 1.6 * (1 - Math.min(1, k)), n, k > 1 ? 2 - n : z, n, M));
+      set(d.mover, place(d.x + mover.at[0] * c + mover.at[2] * s, d.y + mover.at[1] + drop, d.z - mover.at[0] * s + mover.at[2] * c, d.yaw - (mover.about === 'y' ? 1.6 : 0) * (1 - Math.min(1, k)), n, k > 1 ? 2 - n : z, n, M));
     }
   }
   if (!d.landed && t >= MEND.whole) {
@@ -318,7 +318,7 @@ export default defineSystem<State>({
     for (const d of st.drawn.values()) {
       if (d.t !== null) goUp(st, d, dt);
       if (d.whole && d.landed && !d.stones.length && d.mover) {
-        d.turn += (dt / TURN) * Math.PI * 2;
+        d.turn = (d.turn + (dt / d.art.mover!.turn) * Math.PI * 2) % (Math.PI * 2);
         turnMover(d);
       }
     }

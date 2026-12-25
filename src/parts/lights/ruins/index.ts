@@ -1,8 +1,11 @@
 // Every ruin's drawing, by kind (Home 35): as she finds it, mended, and the part of it that moves.
 import type { MeshData } from '@/gen/mesh';
+import type { RuinWhat } from '@/world/big/ruins';
 import { OBSERVATORY, observatoryDome, observatoryRuin, observatoryWhole } from './observatory';
 
-export type RuinKind = 'observatory';
+import { WATERMILL, watermillRuin, watermillWheel, watermillWhole } from './watermill';
+
+export type RuinKind = RuinWhat;
 export interface RuinArt {
   /** Squares a side. */
   across: number;
@@ -10,9 +13,10 @@ export interface RuinArt {
   top: number;
   ruin(): MeshData;
   whole(): MeshData;
-  /** What moves once it is mended: its mesh, and where its middle is. */
-  mover?: { mesh(): MeshData; at: readonly [number, number, number] };
+  /** What turns once it is mended: its mesh, where its middle is, the axis it turns about and the seconds a turn takes. */
+  mover?: { mesh(): MeshData; at: readonly [number, number, number]; about: 'x' | 'y'; turn: number };
 }
 export const RUIN_ART: Readonly<Record<RuinKind, RuinArt>> = {
-  observatory: { across: 5, top: 5, ruin: observatoryRuin, whole: observatoryWhole, mover: { mesh: observatoryDome, at: [0, OBSERVATORY.foot, 0] } },
+  observatory: { across: 5, top: 5, ruin: observatoryRuin, whole: observatoryWhole, mover: { mesh: observatoryDome, at: [0, OBSERVATORY.foot, 0], about: 'y', turn: 150 } },
+  watermill: { across: 5, top: 4.9, ruin: watermillRuin, whole: watermillWhole, mover: { mesh: watermillWheel, at: WATERMILL.at, about: 'x', turn: 9 } },
 };

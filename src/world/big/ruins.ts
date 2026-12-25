@@ -16,7 +16,7 @@ import type { Block, Edit, EditResult, World } from '@/core/world';
 import type { Find } from './finds';
 import { worldsSeq } from './save';
 
-export type RuinWhat = 'observatory';
+export type RuinWhat = 'observatory' | 'watermill';
 
 /** What each of the plan's ruins was, by its find's id. (One whose kind is not here yet stays as it was.) */
 const WAS: Readonly<Record<string, RuinWhat>> = { hut: 'observatory' };
