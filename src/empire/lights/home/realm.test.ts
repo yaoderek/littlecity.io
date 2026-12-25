@@ -21,6 +21,7 @@ function make(content: Record<string, unknown> = {}) {
     townList: [{ id: 'ally', x: 20, z: 220 }, { id: 'cold', x: 200, z: 220 }],
     townOf: (id: string) => ({ standing: standing[id], joined: false }),
     yardList: [{ slip: 3 }],
+    boatyards: [],
     blocksLeft: () => 1000 - s.lost.blocks,
     restaff: () => undefined,
     emit: () => undefined,
