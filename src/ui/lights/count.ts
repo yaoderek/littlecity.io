@@ -7,6 +7,7 @@
 // Free build's own strip is src/ui/stats and is not this file. Owner: Interface.
 //
 //   ● 1,240 +1.3/s   👥 23                  the gold opens the gold card; people, The town asks
+//   (Home 31: ▣ +3/min between them, once a sawpit or another works makes Blocks)
 //   Away 6 hours: 412 gold came in          (a passing line under it)
 //
 // In chapter 1 there is nothing yet to count: the card holds one line instead, the chapter's goal, and a tap
@@ -17,7 +18,8 @@
 import { t } from '@/i18n';
 import { el } from '../dom';
 import type { Empire } from './api';
-import { goalWords, goldText, rateText } from './words';
+import { blockIcon } from './block-icon';
+import { blocksRateText, goalWords, goldText, rateText } from './words';
 import rest from './rest.lines';
 import './lights.css';
 
@@ -84,6 +86,9 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
     { class: 'lc-stat lc-gold', attrs: { type: 'button', 'data-ui': 'gold-open', 'aria-label': t('Where the gold comes from') }, on: { click: () => opts.openGold() } },
     [el('span', { class: 'lc-stat-glyph', html: COIN }), goldN, rate, resting],
   );
+  // (Home 31) Beside it, the Blocks a minute her works make: the same look, there while there are any.
+  const blocksRate = el('span', { class: 'lc-rate', attrs: { 'data-ui': 'blocks-rate' } });
+  const blocks = el('span', { class: 'lc-stat lc-blocks-rate', attrs: { hidden: '', title: t('Blocks a minute'), 'aria-label': t('Blocks a minute') } }, [el('span', { class: 'lc-stat-glyph', html: blockIcon('lc-count-block') }), blocksRate]);
   const town = el(
     'button',
     {
@@ -98,7 +103,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
     },
     [el('span', { class: 'lc-stat lc-people' }, [el('span', { class: 'lc-stat-glyph', html: PEOPLE }), el('span', { class: 'lc-stat-sr', text: `${t('Residents')} ` }), peopleN])],
   );
-  const numbers = el('div', { class: 'lc-card lc-lights-count', attrs: { 'data-ui': 'count' } }, [gold, town]);
+  const numbers = el('div', { class: 'lc-card lc-lights-count', attrs: { 'data-ui': 'count' } }, [gold, blocks, town]);
   const goal = el('button', {
     class: 'lc-card lc-lights-goal',
     attrs: { type: 'button', 'data-ui': 'goal-line', title: t('The town asks') },
@@ -121,6 +126,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   let onMap = false;
   /** The rate as last written (what its words round to): the words are made again only when it changes. */
   let rateWas = NaN;
+  let blocksWas = NaN;
   const set = (node: HTMLElement, text: string): void => {
     if (node.textContent !== text) node.textContent = text;
   };
@@ -167,6 +173,12 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
         set(rate, rateText(r));
       }
       setHidden(resting, !e.resting);
+      const made = e.blocksAMinute ?? 0;
+      if (made !== blocksWas) {
+        blocksWas = made;
+        set(blocksRate, blocksRateText(made));
+        setHidden(blocks, !(made > 0));
+      }
       const goldOn = goldHere(e);
       if (gold.hidden === goldOn) {
         setHidden(gold, !goldOn);

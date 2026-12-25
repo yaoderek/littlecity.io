@@ -122,7 +122,7 @@ describe('the Red Sails’ raiders', () => {
   }, 60_000);
 
   test('hurt more, it loses its mainmast, limps to its cove, mends there and sails back to its mate; damage is saved', () => {
-    const s = sea({ taken: [Math.floor(BRIG.hits * (1 - PAIRS.home)) - 1, 0] });
+    const s = sea({ taken: [Math.ceil(BRIG.hits * (1 - PAIRS.home)) - 1, 0] });
     expect(mastLost(s.rp.brig('p-0')!.taken)).toBe(false);
     strike(s.ctx, 'p-0', 1);
     s.run(0.4);

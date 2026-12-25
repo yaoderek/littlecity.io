@@ -34,9 +34,9 @@ export const KINDS: Readonly<Record<PirateKind, {
   turn: number;
   haul: number;
 }>> = {
-  hunter: { scale: 0.74, lances: 1, both: false, one: 8, more: 3.2, most: 72, winch: 4, rope: 1, turn: 44, haul: 1 },
+  hunter: { scale: 0.74, lances: 1, both: false, one: 8, more: 2.6, most: 72, winch: 4, rope: 1, turn: 44, haul: 1 },
   big: { scale: 0.95, lances: 2, both: false, one: 9, more: 7.5, most: 110, winch: 3.6, rope: 1.5, turn: 36, haul: 1.05 },
-  flagship: { scale: 1.16, lances: 2, both: true, one: 12, more: 4, most: 200, winch: 4, rope: 2, turn: 30, haul: 1.1 },
+  flagship: { scale: 1.16, lances: 2, both: true, one: 12, more: 3.3, most: 200, winch: 4, rope: 2, turn: 30, haul: 1.1 },
 };
 
 /** The band that hunts a fleet of this strength. */

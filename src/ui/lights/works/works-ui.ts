@@ -35,6 +35,7 @@ import { goldText } from '../words';
 import { holds } from '@/life/lights/boxes';
 import lines from './blockworks.lines';
 import greatLines from './great.lines';
+import tellsLines from './tells.lines';
 import type { NoWorks, Stamp } from './stamp';
 import { boatyardBecomes } from '../boatyard/card';
 import { becomesLine } from '../shipyard';
@@ -42,7 +43,7 @@ import './works.css';
 
 const BLOCK = blockIcon('lc-works-block');
 /** Two places at most, no trailing noughts. */
-const trim = (n: number): number => Math.round(n * 100) / 100;
+export const trim = (n: number): number => Math.round(n * 100) / 100;
 
 /** "0.24 a second" or "2 Blocks a minute", with its picture; '' for what makes neither. */
 export function makesText(m: { gold: number; blocks: number }): string {
@@ -194,6 +195,11 @@ export function createWorksUi(o: {
     // (Home 30: one that stands with others of its kind opens the card of them all.)
     key = (key !== null && o.empire().producers().find((p) => p.key === key)?.work?.of) || key;
     return key !== null && byKey(key) ? key : null;
+  };
+  /** (Home 31) Its name and what it makes: "Sawpit · 2 Blocks a minute". */
+  const named = (p: Producer): string => {
+    const name = trayItem(p.kind as ItemId, true).label;
+    return p.work?.blocks ? `${name} · ${makesText({ gold: 0, blocks: p.work.blocks })}` : p.rate > 0 ? `${name} · ${tellsLines.line('tells.gold', { n: trim(p.rate) })}` : name;
   };
   const screenOf = (key: string): { shapes: Pt[][]; tag: Pt } | null => {
     const list = [...(standing().get(key) ?? []), ...o.empire().producers().flatMap((p) => (p.work?.of === key ? (standing().get(p.key) ?? []) : []))];
@@ -415,7 +421,7 @@ export function createWorksUi(o: {
       }
       if (map) hide(tag);
       const key = free && !map && pointer && !open ? under(pointer.x, pointer.y) : open;
-      hoverGlow.paint(map ? null : key, key && !map ? screenOf(key) : null, key && !open ? trayItem(byKey(key)?.kind as ItemId, true).label : '');
+      hoverGlow.paint(map ? null : key, key && !map ? screenOf(key) : null, key && !open ? named(byKey(key)!) : '');
       if (!open) return;
       if (map || root.parentElement?.querySelector('.lc-lights-card:not([hidden]):not(.lc-works-card)')) return void api.close();
       fill(open);

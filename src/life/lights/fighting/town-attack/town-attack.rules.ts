@@ -55,9 +55,9 @@ export const ATTACK = {
   lead: { shelling: { home: 32, away: 120 }, night: { home: 12, away: 100 }, siege: { home: 50, away: 150 } },
   watch: 14,
   /** Columns their guns reach. */
-  reach: 26,
+  reach: 32.5,
   /** And how much further one held up by a hull in its way fires, over it. */
-  over: 6,
+  over: 7.5,
   /** Under way it hits this much less often. */
   underWay: 0.4,
   /** Hits that break a building, and a wall. */
@@ -83,9 +83,9 @@ export const ATTACK = {
 
 /** What the town fires back with by itself: reach, seconds a shot, how often it hits. */
 export const GUNS: Record<GunKind, { reach: number; reload: number; hit: number }> = {
-  cannon: { reach: 21, reload: 3.4, hit: 0.56 },
-  tower: { reach: 20, reload: 4.2, hit: 0.44 },
-  keep: { reach: 21, reload: 4, hit: 0.5 },
+  cannon: { reach: 26.25, reload: 3.4, hit: 0.56 },
+  tower: { reach: 25, reload: 4.2, hit: 0.44 },
+  keep: { reach: 26.25, reload: 4, hit: 0.5 },
 };
 
 export type AttackerMode = 'waits' | 'comes' | 'fires' | 'leaves' | 'sunk';
@@ -196,9 +196,9 @@ export const ATTACK_PREFIX = 'town-attack-';
 export const OWNER = 'town-attack';
 const DIMS = { brig: SHIPS.brig, sloop: SHIPS.sloop, great: SHIPS.great };
 const ARMS = {
-  brig: { reach: 11, lay: 2.2, wait: 8, reload: 9, volley: 2 },
-  sloop: { reach: 10, lay: 2.4, wait: 8, reload: 9 },
-  great: { reach: 13, lay: 2.4, wait: 8, reload: 8, volley: 5 },
+  brig: { reach: 13.75, lay: 2.2, wait: 8, reload: 9, volley: 2 },
+  sloop: { reach: 12.5, lay: 2.4, wait: 8, reload: 9 },
+  great: { reach: 16.25, lay: 2.4, wait: 8, reload: 8, volley: 5 },
 } as const;
 const KINDS: readonly AttackKind[] = ['shelling', 'night', 'siege'];
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);

@@ -103,14 +103,14 @@ export const HUNT = {
 
 export const LANCE = {
   /** Columns it throws from at most, and the water there must be between the hulls (a drag, not a grab); how far the harpoon runs; half the width of its line. */
-  reach: 13,
+  reach: 16.25,
   close: 4,
-  runs: 16.5,
+  runs: 20.6,
   half: 0.55,
   /** Seconds its line lies on the water: a hunter's, a big ship's, a flagship's (times ../wonder-fights/fights.ts `slowness`). */
   sign: { hunter: 2, big: 1.8, flagship: 1.8 } as Readonly<Record<PirateKind, number>>,
   /** Columns a second it flies. */
-  flies: 20,
+  flies: 25,
   /** Degrees off its bow its gun swings to. */
   swing: 80,
   /** Seconds to load again: after a miss, after its rope was cut. */

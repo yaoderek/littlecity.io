@@ -58,7 +58,7 @@ describe('the longship', () => {
     expect(w.l.bands.fort!.ships).toHaveLength(5);
     const foes = foesOf(w.ctx()).filter((f) => f.id.startsWith('longship-fort-'));
     expect(foes).toHaveLength(5);
-    expect(foes[0]).toMatchObject({ hits: 3, armed: { reach: 8.5 }, boards: false, moves: 'hunt' });
+    expect(foes[0]).toMatchObject({ hits: 3, armed: { reach: 10.6 }, boards: false, moves: 'hunt' });
     expect(t('longship.name')).toBe('Longship');
   });
 
@@ -105,15 +105,17 @@ describe('the longship', () => {
     w.run(10);
     const still = w.l.bands.one!.ships[0]!;
     expect([still.x, still.z]).toEqual([100.5, 100.5]);
-    w.f.lay(1, 100.5, 118.5, 90);
-    // Its nearest in those 15 s (after a shot it wears off to 13 columns, so where it lies at the end is no measure).
-    let nearest = Infinity;
-    for (let i = 0; i < 15; i++) {
+    // (Near: her cog's gun reaches 19 columns now, and from further off she sinks it before it is in its own reach.)
+    w.f.lay(1, 100.5, 108.5, 90);
+    // Its nearest in those 20 s (after a shot it wears off to 16 columns, so where it lies at the end is no measure).
+    let nearest = Infinity, shots = 0;
+    for (let i = 0; i < 20; i++) {
       w.run(1);
       const s = w.l.bands.one!.ships[0]!;
-      nearest = Math.min(nearest, Math.hypot(s.x - 100.5, s.z - 118.5));
+      nearest = Math.min(nearest, Math.hypot(s.x - 100.5, s.z - 108.5));
+      shots += contentOf(w.e, duel)!.falls.length + contentOf(w.e, duel)!.balls.length;
     }
     expect(nearest).toBeLessThan(10);
-    expect(contentOf(w.e, duel)!.falls.length + contentOf(w.e, duel)!.balls.length).toBeGreaterThan(0);
+    expect(shots).toBeGreaterThan(0);
   });
 });

@@ -9,7 +9,7 @@
 //   its blows    drawn on the water first (../signs.ts): the sweep's curved lane with chevrons running the way the ball will come;
 //                the slam's round under the ball's shadow. The stamp's sign is its foot in the air; then the wave itself, tall
 //                and white (../water.ts), and foam chevrons by her bow that say which way to turn, until she is end on.
-//   words        few: ./colossus.lines.ts. The bar has its three chains as three parts. Red pins stand over what to shoot (../../pins).
+//   words        few: ./colossus.lines.ts. The bar has its three chains as three parts.
 //
 // Its four gun towers stand without their cannons: they are the harbour's watch towers now (they never fire: ../fights.ts).
 
@@ -280,8 +280,9 @@ function drawSigns(st: State, k: Readonly<ColossusNow>, her: { x: number; z: num
   g.end();
 }
 
-/** The helm's caption (the top line), else the sea's said line. */
-function caption(st: State, text: string): void {
+/** The helm's caption (the top line), else the sea's said line. `steer`: a word to the hand at the helm: with nobody there (her crew fight on by themselves, Fighting 32) nothing is said. */
+function caption(st: State, text: string, steer = false): void {
+  if (steer && !seaOf(st.stage)?.voyage.helm) return;
   const helm = (globalThis as { __lc?: { sea?: { helm?: { announce?(t: string): void } } } }).__lc?.sea?.helm;
   if (seaOf(st.stage)?.voyage.helm && helm?.announce) helm.announce(text);
   else sayAtSea({ ui: 'colossus', text, x: 0, y: 0, z: 0, life: 4 }, st.stage);
@@ -338,7 +339,7 @@ function sayTold(st: State, api: Colossus): void {
         st.shake = 0.6;
         break;
       case 'sign':
-        if (tl.first && tl.attack) caption(st, lines.line(`colossus.${tl.attack}`));
+        if (tl.first && tl.attack) caption(st, lines.line(`colossus.${tl.attack}`), true);
         if (tl.attack === 'stamp') soundAt(stage, 'crumble', PLACE.feet[k.foot], { rate: 0.8, gain: 0.8 });
         else soundAt(stage, 'creak', { ...k.ball }, { rate: 0.55, gain: 1.4 });
         break;
@@ -395,7 +396,7 @@ function sayTold(st: State, api: Colossus): void {
   if (k.phase !== st.phase) {
     if (k.phase === 'lies' && !st.ballSaid) {
       st.ballSaid = true;
-      caption(st, lines.line('colossus.ball'));
+      caption(st, lines.line('colossus.ball'), true);
     }
     if (k.phase === 'sweep') soundAt(stage, 'splash-big', k.ball, { rate: 1.2 });
     st.phase = k.phase;

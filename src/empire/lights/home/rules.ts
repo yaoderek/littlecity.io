@@ -6,6 +6,8 @@
 // first night's spars. A Stall sells once the town makes anything to sell, anywhere (STALL_SELLS), and sells bread too
 // (STALL_BREAD) once a Wheat field, a Windmill and a bakery stand.
 
+import { fishAboard } from '../neighbours/owed';
+import { tellsOf } from './tells';
 import { type CellKey, keyX, keyZ } from '@/core/grid';
 import { HARBOUR_KINDS, isHarbour } from '@/core/whole';
 import { COLLECTION } from '@/guide/collection';
@@ -568,6 +570,12 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     get shownRate() {
       return home.shownRate();
     },
+    tells: (cell, id, cells) => tellsOf(ctx, cell, id, cells),
+    get blocksAMinute() {
+      let n = 0;
+      for (const p of ctx.list) if (isWork(p.kind) && p.work) n += p.work.blocks;
+      return ((n * 60) / BLOCK_WORKS.every) * (ctx.resting() ? IDLE.share : 1);
+    },
     get people() {
       return ctx.awake();
     },
@@ -621,17 +629,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
         if (goes === 1) gold = Math.max(gold, JOB.firstFish);
         ctx.pay(gold, at, 'job');
         // A load of fish promised to the trader here goes aboard (her price, besides the catch's own).
-        const owed = s.trader.fish;
-        const h = s.trader.here;
-        if (owed && h && h.town === owed.town) {
-          const d = h.deals[owed.index];
-          s.trader.fish = null;
-          if (d && d.kind === 'buy-load' && !d.done) {
-            d.done = true;
-            ctx.pay(d.gold, at, 'deal');
-            ctx.dealDone(owed.town, owed.index);
-          }
-        }
+        fishAboard(ctx, at);
         emit('changed', null);
         return { gold, blocks: 0 };
       }

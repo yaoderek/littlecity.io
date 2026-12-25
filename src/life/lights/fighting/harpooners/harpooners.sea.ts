@@ -10,7 +10,7 @@ import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { paceWith, levelsOf, type Levels } from '@/empire/lights/sea/upgrades';
 import { deepestIn, drawnHullOf, HULL_GAP, hullFits, hullOf, overlapOf, stepBoat, type Boat, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { depthIn } from '@/empire/voyage/solid';
-import gun from '../../sea/acts/gun.rules';
+import gun, { flightOf } from '../../sea/acts/gun.rules';
 import deck, { type Her } from '../../sea/met/deck/deck.rules';
 import duel, { boxOfFoe, boxOfShip } from '../duel/duel.rules';
 import fleet from '../fleet/fleet.rules';
@@ -105,19 +105,24 @@ export function harpoonSea(o: SeaOptions = {}) {
       d.step(DT, her);
       mineMs = Math.max(mineMs, performance.now() - t1);
       look('after theirs');
-      Object.assign(boat, { throttle: helm.throttle });
-      stepBoat(boat, helm.steer, { dirX: 1, dirZ: 0, strength: 0 } as never, solid, DT, { top: CRAFT[kind].top * paceWith(levels), turn: CRAFT[kind].turn, momentum: true, hull: drawnHullOf(kind), hulls: not });
-      const { set, turn = 0 } = d.effect;
-      const [hl, hb] = hullOf(kind);
-      const at = (x: number, z: number, a: number): HullBox => ({ x, z, heading: a, long: hl + 2 * HULL_GAP, beam: hb + 2 * HULL_GAP });
-      const nx = boat.x + set.x * DT, nz = boat.z + set.z * DT;
-      if (hullFits(solid, nx, nz, boat.heading) && deepestIn(at(nx, nz, boat.heading), not) <= deepestIn(at(boat.x, boat.z, boat.heading), not) + 1e-9) [boat.x, boat.z] = [nx, nz];
-      const a = (boat.heading + turn * DT + 360) % 360;
-      if (hullFits(solid, boat.x, boat.z, a) && deepestIn(at(boat.x, boat.z, a), not) <= deepestIn(at(boat.x, boat.z, boat.heading), not) + 1e-9) boat.heading = a;
-      Object.assign(her, { x: boat.x, z: boat.z, heading: boat.heading });
+      // (Fighting 32: nobody at the helm: her fleet sails by itself.)
+      if (her.helm) {
+        Object.assign(boat, { throttle: helm.throttle });
+        stepBoat(boat, helm.steer, { dirX: 1, dirZ: 0, strength: 0 } as never, solid, DT, { top: CRAFT[kind].top * paceWith(levels), turn: CRAFT[kind].turn, momentum: true, hull: drawnHullOf(kind), hulls: not });
+        const { set, turn = 0 } = d.effect;
+        const [hl, hb] = hullOf(kind);
+        const at = (x: number, z: number, a: number): HullBox => ({ x, z, heading: a, long: hl + 2 * HULL_GAP, beam: hb + 2 * HULL_GAP });
+        const nx = boat.x + set.x * DT, nz = boat.z + set.z * DT;
+        if (hullFits(solid, nx, nz, boat.heading) && deepestIn(at(nx, nz, boat.heading), not) <= deepestIn(at(boat.x, boat.z, boat.heading), not) + 1e-9) [boat.x, boat.z] = [nx, nz];
+        const a = (boat.heading + turn * DT + 360) % 360;
+        if (hullFits(solid, boat.x, boat.z, a) && deepestIn(at(boat.x, boat.z, a), not) <= deepestIn(at(boat.x, boat.z, boat.heading), not) + 1e-9) boat.heading = a;
+        Object.assign(her, { x: boat.x, z: boat.z, heading: boat.heading });
+      }
       play = Math.round((play + DT) * 1000) / 1000;
-      tell();
-      g.her({ x: her.x, z: her.z, heading: her.heading, craft });
+      if (her.helm) {
+        tell();
+        g.her({ x: her.x, z: her.z, heading: her.heading, craft });
+      }
       const t0 = performance.now();
       e.tick(play * 1000, play);
       longest = Math.max(longest, performance.now() - t0);
@@ -161,10 +166,10 @@ export function playWell(s: HarpoonSea, o: { late?: number; miss?: () => boolean
     const side = across + bow * 2 < 0 ? -1 : 1;
     steerTo(s, headingTo((-dz / d) * side, (dx / d) * side));
   } else {
-    const dx = near.x - b.x, dz = near.z - b.z, D = Math.hypot(dx, dz), a = Math.atan2(dx, dz) + (D > 10 ? 0.7 : D < 7 ? 2 : Math.PI / 2);
+    const dx = near.x - b.x, dz = near.z - b.z, D = Math.hypot(dx, dz), a = Math.atan2(dx, dz) + (D > 12.5 ? 0.7 : D < 9 ? 2 : Math.PI / 2);
     steerTo(s, headingTo(Math.sin(a), Math.cos(a)));
   }
-  const p = holder ?? near, r = (p.heading * Math.PI) / 180, D = Math.hypot(p.x - b.x, p.z - b.z), t = 0.5 + 0.12 * D;
+  const p = holder ?? near, r = (p.heading * Math.PI) / 180, D = Math.hypot(p.x - b.x, p.z - b.z), t = flightOf(D);
   const at = { x: p.x - Math.sin(r) * p.way * t, z: p.z - Math.cos(r) * p.way * t };
   const a = s.g.aim(at);
   if (!a || !a.gun || a.loaded > 0) return;

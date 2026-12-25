@@ -16,8 +16,8 @@
 //                it: its name, one line, and what can be done ("Sail there", "Salvage", "Light it", "Mend");
 //                nothing else. A light's says what holds it, or, lit, shows the power it gives; with the Fallen
 //                Tower lit, a lit light's button is "Travel here"
-//   the lights   on the map (Lighthouses 10): over the renderer's small towers each lit one glows, a line of
-//                light joins the lit ones, the goal is ringed, and by the Great one stands "3 of 6"
+//   the lights   on the map (Lighthouses 10): over the renderer's small towers each lit one glows,
+//                the goal is ringed, and by the Great one stands "3 of 6"
 //
 // The town's side (drawing, bubbles, the builders) is src/life/lights/finds; this file
 // gives it the `FindsHost` (`useFinds`) built from what the shell hands the interface.
@@ -28,7 +28,7 @@ import type { LifeStage } from '@/life/api';
 import { findBubbles, findDrawn, findTop, tapBubble } from '@/life/lights/finds/finds.system';
 import { heldWords, lighthouseName } from '@/life/lights/lighthouses/chain';
 import chainLines from '@/life/lights/lighthouses/chain.lines';
-import { CHART, lampSvg, lightLines, lightMarks, linePath, ringSvg, type LightMark, watchedFoes } from '@/life/lights/lighthouses/chart';
+import { CHART, lampSvg, lightMarks, ringSvg, type LightMark, watchedFoes } from '@/life/lights/lighthouses/chart';
 import { powerOfLight } from '@/empire/lights/lighthouses/powers';
 import { powerSvg } from '@/life/lights/lighthouses/powers.art';
 import powerLines from '@/life/lights/lighthouses/powers.lines';
@@ -180,7 +180,7 @@ export function createFindsUi(o: {
   const names = el('div', { class: 'lc-unlocks lc-find-names' });
   const pins = el('div', { class: 'lc-find-pins', attrs: { 'data-ui': 'find-pins' } });
   const pills = el('div', { class: 'lc-find-pills' });
-  // (Lighthouses 10: the lights' own ink over the map's towers: the line of light, the glows, the goal's ring, the count.)
+  // (Lighthouses 10: the lights' own ink over the map's towers: the glows, the goal's ring, the count.)
   const chain = el('div', { class: 'lc-chain-marks', attrs: { 'data-ui': 'chain-marks' } });
   hide(chain, true);
   root.append(chain, pins, pills, names);
@@ -382,20 +382,10 @@ export function createFindsUi(o: {
     }
   };
 
-  // ── the lights on the map: the line of light, the lit ones' glow, the goal's ring, the Great one's count ──
+  // ── the lights on the map: the lit ones' glow, the goal's ring, the Great one's count ──
   let lightsKey = '';
   let lights: LightMark[] = [];
   let lightsIn = 0;
-  const NS = 'http://www.w3.org/2000/svg';
-  const lineSvg = document.createElementNS(NS, 'svg');
-  lineSvg.setAttribute('class', 'lc-chain-line');
-  const lineWide = document.createElementNS(NS, 'path');
-  lineWide.setAttribute('class', 'lc-chain-line-wide');
-  const lineCore = document.createElementNS(NS, 'path');
-  lineCore.setAttribute('class', 'lc-chain-line-core');
-  lineSvg.append(lineWide, lineCore);
-  chain.append(lineSvg);
-  let lineWas = '';
   const lightNodes = new Map<string, HTMLElement>();
   /** The enemy ships Wreckers' Rock's light shows: a red dot each. */
   const foeDots: HTMLElement[] = [];
@@ -441,13 +431,6 @@ export function createFindsUi(o: {
   const drawLights = (): void => {
     const asks: LabelAsk[] = [], boxes: Box[] = [];
     const at = (m: { x: number; z: number }): readonly [number, number] => o.worldToScreen([m.x + 0.5, 0, m.z + 0.5]);
-    const home = seaOf(o.stage)?.voyage.berth ?? null;
-    const d = lightLines(home, lights).map((l) => linePath(at(l.from), at(l.to), CHART.glow.up)).join('');
-    if (d !== lineWas) {
-      lineWas = d;
-      lineWide.setAttribute('d', d);
-      lineCore.setAttribute('d', d);
-    }
     for (const m of lights) {
       const [x, y] = at(m);
       lightNodes.get(m.id)!.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;

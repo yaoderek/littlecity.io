@@ -23,6 +23,7 @@ import { hullFrom, sailOn, waysOut, type Sailing } from '../../serpent/dodge';
 import { shieldWith } from '../../wonder-guns/wonder-guns.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { claimFight, clamp01, ease, healthFor, matches, shipsNow, slowness, strike, Told, Way, type Ship } from '../fights';
+import { claimDangers, type Danger } from '../../mate/danger';
 import { between, pose, round, type Pose } from './flight';
 import { HUNG, LIT, MIDDLE, onFoot, RING } from './place';
 
@@ -346,6 +347,24 @@ export default defineRules<IslesBag, Isles>({
     ctx.claimFoes(OWNER, () => list, hurt);
     shieldWith(ctx, (x, z) => (onFoot(x, z) ? { x, y: 2, z, power: 0.05 } : null));
     const targets = () => list.map((f) => ({ id: f.id, x: f.x, y: f.id.includes('glider') ? 5 : 2.2, z: f.z }));
+    // (Fighting 32) Its signs, for her mate when nobody is at a helm: a raid's bombs, an isle's wave.
+    claimDangers(ctx, OWNER, () => {
+      const out: Danger[] = [], p = now.pt, w = F.wave;
+      if (!awake()) return out;
+      if (now.phase === 'raid') out.push({
+        id: `${OWNER}-raid-${now.raids}`, ends: now.ends + 0.1 - p,
+        hits: (t, q, kind) => now.drops.some((d) => !d.fell && Math.abs(t + p - d.at) <= 0.11 && hullFrom(kind, q.x, q.z, q.heading, d.x, d.z) < d.r + 0.35),
+      });
+      const wave = (id: string, x: number, z: number, r: (t: number) => number): void => void out.push({
+        id, ends: Math.min(6, (w.to - 2 - r(0)) / w.pace),
+        hits: (t, q) => r(t) >= w.from && Math.abs(r(t) - Math.hypot(q.x - x, q.z - z)) < w.thick + 0.7 && offEnd(x, z, q.x, q.z, q.heading) > F.endOn - 6,
+      });
+      for (const v of now.waves) wave(`${OWNER}-wave-${v.x}`, v.x, v.z, (t) => v.r + t * w.pace);
+      const h = now.falling === null || now.down.includes(now.falling) ? null : HUNG[now.falling]!;
+      const falls = now.phase === 'creak' ? Math.max(0, F.creaks - p) + F.drops : F.drops - p;
+      if (h) wave(`${OWNER}-wave-${h.x}`, h.x, h.z, (t) => w.from + (t - falls) * w.pace);
+      return out;
+    });
     claimFight(ctx, { slot: 'floating-isles', won: () => bag.won, awake, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: v.x, z: v.z, r: v.r, high: crestOf(v.r) })) });
 
     /** She can lay herself end on before the wave of an isle that comes down `signs` from now is on her. */

@@ -21,6 +21,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { drawnHullOf, directionOf } from '@/empire/voyage/sailing';
 import { DODGE, hullFrom, waysOut } from '../../serpent/dodge';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
+import { claimDangers, type Danger } from '../../mate/danger';
 import { claimFight, clamp01, ease, healthFor, matches, shipsNow, slowness, strike, Told, Way, type Ship } from '../fights';
 import { BELLS, inNave, MIDDLE, NAVE, SINGERS, WINDOWS, X0 } from './place';
 
@@ -251,7 +252,21 @@ export default defineRules<ChoirBag, Choir>({
     };
     ctx.claimFoes(OWNER, () => list, hurt);
     const targets = () => list.map((f) => ({ id: f.id, x: f.x, y: f.id.includes('boat') ? 2.6 : 5, z: f.z }));
-    claimFight(ctx, { slot: 'cathedral', won: () => bag.won, awake, push: () => push, targets });
+    // (Fighting 32) Nobody at a helm: her crew keep to the nave, and ring only the bell the light rests on (they do not
+    // know the order as she saw it); as the choir draws breath they sail out of its reach.
+    const keeps = (): Readonly<{ x: number; z: number; r: number }> => {
+      const at = now.phase === 'ring' && now.lit !== null ? BELLS[now.lit]! : null;
+      return at ? { x: at.x, z: at.z, r: 0 } : { x: up() ? NAVE.x1 - 5 : NAVE.x0 + 13, z: NAVE.z, r: 1 };
+    };
+    claimDangers(ctx, OWNER, () => {
+      const out: Danger[] = [], p = now.pt;
+      if (now.phase !== 'sign' && now.phase !== 'sing') return out;
+      const her = shipsNow(ctx)[0], signs = now.phase === 'sign' ? F.sign * slowness(her?.craft.kind ?? 'cog') - p : -p, sings = F.sings[now.verse]!;
+      const to = { x: NAVE.x1 + 3, z: NAVE.z + ((her?.z ?? 0) < NAVE.z ? -3 : 3) };
+      out.push({ id: `${OWNER}-song`, ends: signs + sings, to, hits: (t, q, kind) => t > signs && inNave(q.x, q.z) && west(kind, now.phase === 'sing' ? q.x : q.x - strength * Math.min(sings, t - signs), q.heading) < F.reach + 0.4 });
+      return out;
+    });
+    claimFight(ctx, { slot: 'cathedral', won: () => bag.won, awake, stay: keeps, push: () => push, targets });
 
     // ── the ghost boats ──
     const launch = (her: Ship): void => {

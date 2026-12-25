@@ -15,17 +15,27 @@ const bought = (over: Partial<Facts> = {}): Facts =>
   factsAt({ chapter: 2, goldShown: true, stall: STALL, knows: KNOWS, people: 6, homes: 6, gold: 20, ...over });
 
 describe("the logbook's To do", () => {
-  test("(Slice 04) the first line is the guide's step now, then the story's next stops: the boat mended, her dock", () => {
+  test("(Slice 04) the first line is the guide's step now, then the story's next stops: the boat mended, then her first sail", () => {
     const f = bought({ chapter: 3, boat: { repaired: false, cost: 150, pier: false } });
     const rows = todoRows(f);
     expect(rows[0]!.id).toBe('mend');
-    // (Slice 04c) Felling a tree comes in the wait for the mend's gold.
-    expect(rows.map((r) => r.id)).toEqual(['mend', 'fell', 'dock']);
+    // (Home 32) Nothing between the mend and the sea; the dock and the shipyard are not listed yet.
+    expect(rows.map((r) => r.id)).toEqual(['mend', 'set-sail']);
     expect(rows[0]!.cost).toEqual({ gold: 150 });
   });
 
-  test('(Slice 04d) after her dock: "Set sail and get exploring!", then (sailed, in this sitting or an earlier) the shipyard', () => {
-    const f = bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true }, taught: new Set(['set-sail']), yard: { part: 'slip', short: 0 } });
+  test('(Home 32) the mended boat: "Set sail and get exploring!", then something to bring home, then her dock and the shipyard', async () => {
+    const mended = { repaired: true, cost: 150, pier: false };
+    const { addTodos } = await import('@/life/lights/todo');
+    const off = addTodos({} as Parameters<typeof addTodos>[0], () => [{ id: 'shop-net', text: 'Buy a fishing net', picture: 'dock' }]);
+    // A show's errand waits for the first sail.
+    expect(todoRows(bought({ chapter: 3, boat: mended })).map((r) => r.id)).toEqual(['set-sail']);
+    const out = bought({ chapter: 3, boat: mended, seen: new Set(['sailed'] as const), sailTo: 'wreck' });
+    expect(todoRows(out).map((r) => r.id)).toEqual(['bring-home', 'show-shop-net']);
+    off();
+    const home = bought({ chapter: 3, boat: mended, seen: new Set(['sailed', 'brought'] as const), sailTo: 'wreck' });
+    expect(todoRows(home, { n: 9 }).map((r) => r.id)).toEqual(expect.arrayContaining(['dock', 'yard', 'ship']));
+    const f = bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true }, taught: new Set(['set-sail', 'bring-home', 'fell', 'dock']), yard: { part: 'slip', short: 0 } });
     expect(todoRows(f)[0]!.id).toBe('yard');
     const docked = todoRows(bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true } }));
     expect(docked[0]!.id).toBe('set-sail');
@@ -33,7 +43,7 @@ describe("the logbook's To do", () => {
   });
 
   test('a stop done leaves; the next moves up', () => {
-    const f = bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true }, seen: new Set(['sailed'] as const), yard: { part: 'slip', short: 0 } });
+    const f = bought({ chapter: 3, boat: { repaired: true, cost: 150, pier: true }, seen: new Set(['sailed', 'brought', 'felled'] as const), yard: { part: 'slip', short: 0 } });
     expect(todoDone(f, 'mend')).toBe(true);
     expect(todoDone(f, 'set-sail')).toBe(true);
     expect(todoRows(f)[0]!.id).toBe('yard');

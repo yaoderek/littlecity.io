@@ -274,8 +274,15 @@ export function createGuide(o: {
     // A settlers' sail in sight, until they land.
     e0.on('boat', () => void seen.add('sail')),
     e0.on('settlers', () => void seen.delete('sail')),
-    e0.on('blocks', (b) => void (b.why === 'felling' && seen.add('felled'))),
-    e0.on('earned', (p) => void (p.why === 'gather' && seen.add('gathered'))),
+    e0.on('blocks', (b) => {
+      if (b.why === 'felling') seen.add('felled');
+      // (Home 32) Blocks or gold that came aboard at her helm: she has something to bring home.
+      if ((b.why === 'salvage' || b.why === 'wreck') && atHelm()) seen.add('brought');
+    }),
+    e0.on('earned', (p) => {
+      if (p.why === 'gather') seen.add('gathered');
+      if ((p.why === 'salvage' || p.why === 'job' || p.why === 'deal') && atHelm()) seen.add('brought');
+    }),
     e0.on('relit', () => void seen.add('relit')),
     // (Slice 04d) Something found at sea, from her helm: she has been exploring.
     e0.on('found', () => void (atHelm() && seen.add('sailed'))),
@@ -423,7 +430,7 @@ export function createGuide(o: {
     const fire = o.source.fire;
     // (Home 30: nor before her dock stands. Planned at the mend, the slip could share the water her pier was then laid on: on seed 12
     // two of its four Docks were the pier's, no yard came of them, and the guide said nothing more.)
-    if (!fire || !e.boat.repaired || !(e.boat.pier === true || progress.taught.has('dock') || seen.has('sailed'))) return null;
+    if (!fire || !e.boat.repaired || !(e.boat.pier === true || progress.taught.has('dock'))) return null;
     const k = `${o.game.world.blocks.size}|${o.game.world.floors.size}`;
     if (growing) [yardPlan, growing] = [null, false];
     if (k !== yardKey || !yardPlan) {
@@ -601,8 +608,10 @@ export function createGuide(o: {
   const sailNow = (e: Empire): Facts['sailTo'] => {
     const fire = o.source.fire;
     const list = findsOf(o.stage)?.finds ?? [];
-    if (!fire || !list.length) return null;
+    if (!fire || !list.length) return undefined;
     const done = e.finds();
+    // (Home 32) Found in an earlier sitting (or an older save): she has brought something home already.
+    if (done.salvaged.length || done.relit.length) seen.add('brought');
     let best: Facts['sailTo'] = null, bd = Infinity;
     for (const f of list) {
       const kind = (f as { kind?: string }).kind;

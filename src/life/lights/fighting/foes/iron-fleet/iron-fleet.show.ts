@@ -10,7 +10,7 @@
 //   the words      the first sight of the Iron Fleet (the helm's caption), a squadron seen again, a ship steaming
 //                  home, a ship sunk.
 //
-// Its broadsides, rings and balls are the duel's; its red pins and "!" the pins'. Its mission is the siege's
+// Its broadsides and balls are the duel's, its "!" ../../under-fire's. Its mission is the siege's
 // (../../iron-city): sink the walls' squadron.
 
 import { SEA_Y } from '@/core/grid';

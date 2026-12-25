@@ -377,8 +377,9 @@ function broadside(st: State, d: PirateDrawing, to: { x: number; z: number }): v
   }
 }
 
-/** The helm's caption (the top line), else the sea's said line. */
-function caption(st: State, text: string): void {
+/** The helm's caption (the top line), else the sea's said line. `steer`: a word to the hand at the helm: with nobody there (her crew fight on by themselves, Fighting 32) nothing is said. */
+function caption(st: State, text: string, steer = false): void {
+  if (steer && !seaOf(st.stage)?.voyage.helm) return;
   const helm = (globalThis as { __lc?: { sea?: { helm?: { announce?(t: string): void } } } }).__lc?.sea?.helm;
   if (seaOf(st.stage)?.voyage.helm && helm?.announce) helm.announce(text);
   else sayAtSea({ ui: 'harpooners', text, x: 0, y: 0, z: 0, life: SAY }, st.stage);
@@ -404,7 +405,7 @@ function sayTold(st: State, h: Harpooners, t: number): void {
         break;
       case 'aim':
         soundAt(st.stage, 'creak', at, { gain: 1.1, rate: 1.35 });
-        if (tl.her && h.once('aim')) caption(st, lines.line('harpooners.aim'));
+        if (tl.her && h.once('aim')) caption(st, lines.line('harpooners.aim'), true);
         break;
       case 'throw': {
         soundAt(st.stage, 'cannon', at, { gain: 0.8, rate: 1.45 });
@@ -432,7 +433,7 @@ function sayTold(st: State, h: Harpooners, t: number): void {
             st.lean.vp += l.pitch;
           }
         }
-        if (tl.her && (tl.first || t - lastBite > 40)) caption(st, lines.line('harpooners.bite'));
+        if (tl.her && (tl.first || t - lastBite > 40)) caption(st, lines.line('harpooners.bite'), true);
         if (tl.her) lastBite = t;
         break;
       case 'miss':

@@ -7,7 +7,7 @@ import { lieOff, writeLit } from './scenes';
 export default defineScene({
   id: 'light-map',
   name: 'The lights on the map',
-  sees: 'The map with four lights lit, glowing and joined by a line of light; Wreckers\' Rock dark and ringed, the goal; by the Great Lighthouse "2 of 6". Click a lit one: "Travel here", and she is there.',
+  sees: 'The map with four lights lit and glowing; Wreckers\' Rock dark and ringed, the goal; by the Great Lighthouse "2 of 6". Click a lit one: "Travel here", and she is there.',
   from: 'voyage',
   make: (kit) => {
     const look = lieOff(kit, { n: 1, lit: [1, 3, TREE, CATHEDRAL] });

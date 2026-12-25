@@ -30,7 +30,7 @@ import start from './start.lines';
 import { nextShipText } from './next-ship';
 import type { Earner } from './earner-plan';
 import earnLines from './earn.lines';
-import { docked, earnerUp, felled, ironcladAsked, sailed, twoHouses, waitsForGold, worksAsked, yardTop } from './half-hour';
+import { broughtBack, docked, earnerUp, felled, homeAgain, ironcladAsked, sailed, twoHouses, waitsForGold, worksAsked, yardTop } from './half-hour';
 import yardLines from '../yard.lines';
 import sail from './setsail.lines';
 
@@ -170,11 +170,29 @@ export const STOPS: readonly TodoStop[] = [
   earnStop('shop', () => ({ free: true })),
   earnStop('stall', () => ({ blocks: 1 })),
   {
-    // (Slice 04c) Felling a tree, in the wait for the mend's gold.
+    // (Slice 04d) "Set sail and get exploring!" (Home 32) Right after the mend, listed under it from the first.
+    id: 'set-sail',
+    steps: ['set-sail'],
+    want: (f) => f.chapter >= 2,
+    done: (f) => sailed(f) || f.yards > 0,
+    text: () => sail.line('setsail.log'),
+    picture: () => ({ boat: true }),
+  },
+  {
+    // (Home 32) Her first sail's errand: the nearest wreck or dead lighthouse.
+    id: 'bring-home',
+    steps: ['bring-home'],
+    want: (f) => f.boat.repaired && sailed(f) && !!f.sailTo && f.chapter <= 3,
+    done: broughtBack,
+    text: (f) => half.line(f.sailTo === 'wreck' ? 'half.sail-wreck' : f.sailTo === 'beacon' ? 'half.sail-beacon' : 'half.log-sail'),
+    picture: () => ({ boat: true }),
+  },
+  {
+    // (Slice 04c) Felling a tree, once she has sailed (Home 32): Blocks for her dock and shipyard.
     id: 'fell',
     steps: ['fell'],
-    want: (f) => f.orchards > 0 || f.chapter >= 3,
-    done: (f) => felled(f) || f.boat.repaired,
+    want: (f) => homeAgain(f) && f.yards === 0,
+    done: felled,
     text: () => start.line('start.log-fell'),
     picture: () => ({ icon: 'tree' }),
     pays: () => ({ blocks: HANDS.fellBlocks }),
@@ -182,27 +200,19 @@ export const STOPS: readonly TodoStop[] = [
   {
     id: 'dock',
     steps: ['dock'],
-    want: (f) => f.chapter >= 2,
+    // (Home 32) Listed once she has sailed.
+    want: homeAgain,
     // (Slice 04f) Done for good once she has had her dock (a dock taken up asks for nothing again).
-    done: (f) => f.boat.repaired && docked(f),
+    done: docked,
     text: () => half.line('half.log-dock'),
     picture: () => ({ icon: 'dock' }),
     // (Slice 04d) Her first two Docks are free: the pier's three cost one Dock's gold.
     cost: (f) => ({ blocks: 3, gold: Math.max(0, 3 - DOCK_FREE) * (f.dockGold ?? 0) }),
   },
   {
-    // (Slice 04d) "Set sail and get exploring!" after her dock, before the shipyard.
-    id: 'set-sail',
-    steps: ['set-sail'],
-    want: (f) => f.chapter >= 3,
-    done: (f) => sailed(f) || f.yards > 0,
-    text: () => sail.line('setsail.log'),
-    picture: () => ({ boat: true }),
-  },
-  {
     id: 'yard',
     steps: ['yard-part'],
-    want: (f) => f.chapter >= 3,
+    want: (f) => f.chapter >= 3 && (homeAgain(f) || f.yards > 0),
     done: (f) => f.yards > 0,
     text: () => half.line('half.log-yard'),
     picture: () => ({ entry: 'shipyard' }),
@@ -213,7 +223,7 @@ export const STOPS: readonly TodoStop[] = [
   {
     id: 'ship',
     steps: ['yard-ship'],
-    want: (f) => f.chapter >= 3,
+    want: (f) => f.chapter >= 3 && (homeAgain(f) || f.yards > 0),
     done: (f) => f.ships > 0,
     text: () => half.line('half.log-ship'),
     picture: () => ({ boat: true }),
@@ -385,9 +395,14 @@ export function nextStops(f: Facts): TodoStop[] {
   ];
 }
 
+/** (Home 32) She waits for her first sail: mended, no yard, never out. */
+const firstSail = (f: Facts): boolean => f.boat.repaired && f.yards === 0 && f.chapter <= 3 && !sailed(f);
+
 /** The whole story now: the stops in order, `more` after them, her first charter, route or great work, the next lighthouse's, the town in sight's, then the shows' own. */
 export function storyOf(f: Facts, more: readonly TodoStop[] = []): TodoStop[] {
-  return [...STOPS, ...more, ...realmStops(f), ...nextStops(f), ...lightStops(f), ...townStops(), ...showStops()];
+  // (Home 32) Her boat mended and never sailed: a show's errand (a net to buy) waits, so nothing leads away from the helm.
+  const shows = showStops();
+  return [...STOPS, ...more, ...realmStops(f), ...nextStops(f), ...lightStops(f), ...townStops(), ...(firstSail(f) ? shows.filter((s) => s.lead) : shows)];
 }
 
 const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({
