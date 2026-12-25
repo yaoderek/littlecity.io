@@ -5,7 +5,8 @@ import { setMapSize } from '@/core/grid';
 import { resolveShape } from '@/resolve/index';
 import { RECORD_VERSION } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
-import { bootLights, runLights, skyNow, skyStart, type Shelf } from './lights';
+import type { ShapePlan } from '@/resolve/plan';
+import { bootLights, runLights, skyNow, skyStart, type LightsBoot, type Shelf } from './lights';
 
 afterAll(() => {
   setBuildGate(null);
@@ -21,6 +22,9 @@ function memoryShelf(): Shelf & { rows: Map<string, unknown> } {
   };
 }
 const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
+/** What stands in it, worked out once a seed: that is most of the time this takes. */
+const shapes = new Map<number, ShapePlan>();
+const seen = (b: LightsBoot): ShapePlan => shapes.get(b.world.seed) ?? shapes.set(b.world.seed, resolveShape(b.world, b.terrain)).get(b.world.seed)!;
 const params = (q: string): URLSearchParams => new URLSearchParams(q);
 
 describe('the Empire shell', () => {
@@ -29,9 +33,9 @@ describe('the Empire shell', () => {
   });
   test('a new empire is written, and comes back as it was; a second tab on it takes it over: the first stops writing and says so', async () => {
     const shelf = memoryShelf();
-    const b = (await bootLights(params('empire=1'), 1, async () => shelf))!;
+    const b = (await bootLights(params('empire=1&seed=7'), 1, async () => shelf))!;
     expect(b.keeps).toBe(true);
-    const shape = resolveShape(b.world, b.terrain);
+    const shape = seen(b);
     const told: string[] = [];
     const run = runLights(b, b.world, shape, (l) => told.push(l), () => 5);
     await settle();
@@ -59,9 +63,9 @@ describe('the Empire shell', () => {
     expect(b.say.length).toBe(1);
     const newer = memoryShelf();
     newer.rows.set('main', { id: 'main', v: RECORD_VERSION + 1 });
-    const n = (await bootLights(params('empire=1'), 8, async () => newer))!;
+    const n = (await bootLights(params('empire=1&seed=7'), 8, async () => newer))!;
     expect(n.keeps).toBe(false);
-    runLights(n, n.world, resolveShape(n.world, n.terrain), () => {}, () => 9);
+    runLights(n, n.world, seen(n), () => {}, () => 9);
     await settle();
     expect(newer.rows.get('main')).toEqual({ id: 'main', v: RECORD_VERSION + 1 });
   });

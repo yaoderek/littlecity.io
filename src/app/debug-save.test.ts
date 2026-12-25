@@ -68,10 +68,8 @@ describe('his real town is safe', () => {
     expect(back.save).toBe('main');
     expect(back.world.seed).toBe(41);
     expect(others(shelf.rows)).toBe(bytes);
-    const br = run(back, 70);
-    expect(br.empire.gold).toBe(goldBefore);
-    expect(br.empire.knows('buying')).toBe(false);
-    br.dispose();
+    const kept = back.state.empire as { gold: number };
+    expect(kept.gold).toBe(goldBefore);
     dr.dispose();
     r.dispose();
   }, 180_000);

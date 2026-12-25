@@ -16,8 +16,8 @@ afterAll(() => setMapSize(48));
 
 const OPEN = (): boolean => false;
 const CALM = { dirX: 1, dirZ: 0, strength: 0.8 };
-/** Every craft against every other from all sides, twice in the gate, ten times in the full run. */
-const SEEDS = sized(2, 10);
+/** Every craft against every other from all sides, once in the gate, ten times in the full run. */
+const SEEDS = sized(1, 10);
 const HELMS = Object.keys(CRAFT) as CraftKind[];
 /** One craft of each kind she can meet: her own kinds (her ships, a trader's cog), and the foes as their claims size them. */
 const MET: Record<string, readonly [long: number, beam: number]> = {

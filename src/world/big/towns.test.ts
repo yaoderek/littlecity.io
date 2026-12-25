@@ -51,8 +51,8 @@ describe('the survivor towns', () => {
   test('a world made while an empire runs (its light gating edits) grows the same towns', () => {
     setBuildGate(() => ({ ok: false, reason: 'mist' }));
     try {
-      const again = generateEmpireWorld(3);
-      expect(again.plan.towns.map((t) => [t.id, t.x, t.z, t.cells])).toEqual(worldOf(3).plan.towns.map((t) => [t.id, t.x, t.z, t.cells]));
+      const again = generateEmpireWorld(7);
+      expect(again.plan.towns.map((t) => [t.id, t.x, t.z, t.cells])).toEqual(worldOf(7).plan.towns.map((t) => [t.id, t.x, t.z, t.cells]));
     } finally {
       setBuildGate(null);
     }

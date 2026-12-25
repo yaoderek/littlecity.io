@@ -404,7 +404,7 @@ Merged `fix/next-check` first; files cut here that it had changed (prices, wordi
 - `app/ready/scenes.test.ts`, `empire/lights/shared/look.test.ts`: the full run (`LC_FULL=1`) only. Even one small scene is 49 s.
 - Old saves, quicker and not gone: `opening/before` (seed 23, the one that moved, instead of three seeds; the reload of a new
   save is `world/big/save.test.ts`'s), `berth/old-save` (two seeds, each world made once), `app/debug-save` (one world fewer),
-  `app/ready/battle` (by the rules, not the whole shell). The full run still does every seed.
+  `app/ready/battle` is cut after all: `fleet/old-fight.test.ts` holds the same old saves, and more, in 4 s. The full run still does every seed.
 - One world instead of three, the same rules held: `home/first-shape`, `home/bread`.
 - `fighting/harpooners`: to its saves, what is paid and won back, and never held for good. `empire/lights/sim`: never stuck, to
   chapter 5 on 5 seeds. `voyage/hulls`: 2 seeds of its sweep (was 10). `world/big/lighthouses`, `towns`: two seeds.
@@ -417,7 +417,7 @@ Merged `fix/next-check` first; files cut here that it had changed (prices, wordi
 - "Welcome to Empire mode" is out of the eight languages: nothing has said it since the opening film.
 - Then: `resolve/joined` in the full run only; `resolve/incremental` half its edits; `app/lights` two worlds fewer;
   `ships/one-shipyard` the largest yard and the old boathouse; `resolve/ruins` and
-  `world/land.property` under half their steps; `voyage` moors on seed 7; `save-put-aside` the newest of three; `mate/fights-go-on` without its
+  `world/land.property` under half their steps; `voyage` moors on seed 7; `home/works` without the further Stall's pay; `save-put-aside` the newest of three; `mate/fights-go-on` without its
   three whole boss fights. `save-before-ridges` lets the Observatory stand where the hut was, and nothing else be different.
 - `check.yml` says how long each part took and which files took fifteen seconds; four workers on GitHub's four cores.
 
