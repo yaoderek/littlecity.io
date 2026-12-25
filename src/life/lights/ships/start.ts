@@ -363,12 +363,14 @@ export function startShips(host: ShipsHost): Ships {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'lc-ships-map-svg');
   layer.appendChild(svg);
-  layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s linear;';
+  layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .4s linear,visibility .4s;';
   svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;';
   host.parent.appendChild(layer);
   const marks = new Map<number, { line: SVGPolylineElement; hull: SVGPathElement; key: string }>();
   const drawMap = (on: boolean): void => {
     layer.style.opacity = on ? '1' : '0';
+    // (Platform 35) Faded out it leaves the page: seen through, it kept a layer of the whole screen on the card.
+    layer.style.visibility = on ? 'visible' : 'hidden';
     if (!on) return;
     const list = fleetOf(view.stage).filter((s) => s.line && s.town);
     const ids = new Set(list.map((s) => s.id));

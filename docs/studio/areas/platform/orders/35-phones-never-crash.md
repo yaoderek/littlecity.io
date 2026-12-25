@@ -25,6 +25,18 @@ it. In Chrome the live heap is 145 plus 240 of array buffers, in many holders of
 a finished `warming` generator holding its tables, `packedOf`, three.js objects (10 MB of Object3D for pool meshes).
 Vertex pools 157 on the card: far 47, movers 45, chunk 41, dynamic 14.
 
+## Tried (iPhone ruler, MB, page + graphics; medians, WebKit told it has 4 GB as a phone has)
+A saved town `--save record.json --url '?empire=1'` (the dock-fleet scene, kept) unless said. Its peak at the start: 1208 + 614,
+1771 together. Kept rows are one commit each.
+
+| | before | after | |
+|---|---|---|---|
+| Ten unseen full-screen layers of the interface (the ships' glows, the ships' map, the horizon's canvas) leave the page while unlit | peak gfx 614, together 1771; end gfx 561 | peak gfx 532, together 1715; end gfx 519 | kept, 3 runs each |
+| A district's own land, its quay and its lane without whole-map tables (720 MB of them asked for in one opening) | together 1817 | 1841 | lost: a new table costs only what is written on it |
+| Moving meshes stay off the card until shown | together 1702 | 1742 | lost |
+| Sky and table textures sent whole each frame | | | nothing to win: WebKit does not copy the whole array |
+| A collection forced all the way through the opening | 1250 page | 1125 page | not a fix; most of the peak is really held |
+
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
 the time. Nothing lost at a desktop: same picture there, same Free digest.
