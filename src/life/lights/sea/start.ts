@@ -1741,11 +1741,11 @@ export function startSea(host: SeaHost): Sea {
         if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
       }
       // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
-      // (Sea 30) Rough water takes a share of it too. (Sea 36) Dolphins at her bow carry her along quicker.
+      // (Sea 30) Rough water takes a share of it too (Sea 44: none in a race, her rivals sail the same water). (Sea 36) Dolphins at her bow carry her along quicker.
       // (Sea 43) And her storm keel, and what is up from her belt: a kite sail, an anchor dragging, oars.
       const upKey = craftUpKey(voyage.craft), sash = contentOf(empire, beltRules), shopBag = contentOf(empire, shopRules)?.bag;
       const keel = keelShare(shopBag, upKey);
-      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? roughPace(empire, b.x, b.z, voyage.craft.kind, keel) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
+      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? (racing(empire) ? 1 : roughPace(empire, b.x, b.z, voyage.craft.kind, keel)) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(shopBag, upKey) * scaleTurn(contentOf(empire, serpent)) * (voyage.helm ? (sash?.turn ?? 1) : 1);
       (b as Boat).oars = fitted(shopBag, upKey, 'oars');

@@ -624,6 +624,7 @@ export default defineRules<DuelBag, Duel>({
     };
     /** The ship lies off the foe's side (not within DUEL.arc of its bow or stern). */
     const bears = (f: Foe, her: Mark): boolean => {
+      if (f.armed?.round) return true;
       const off = Math.abs(turnFrom(f.heading ?? 0, headingOf(her.x - f.x, her.z - f.z)));
       return off > DUEL.arc && off < 180 - DUEL.arc;
     };

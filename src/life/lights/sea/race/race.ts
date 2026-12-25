@@ -105,8 +105,8 @@ export interface RaceShell {
   key(e: KeyboardEvent): boolean;
 }
 
-/** An armed rival's gun: her own long gun's reach, slower to lay and to load. */
-const ARMS = { reach: longGun.reach, lay: 2.4, wait: 5, reload: 5 } as const;
+/** An armed rival's gun: her own long gun's reach, slower to lay and to load, on a swivel at the bow. */
+const ARMS = { reach: longGun.reach, lay: 2.4, wait: 5, reload: 5, round: true } as const;
 /** Seconds after a race in which a ball may yet come down. */
 const CALM = 1.6;
 /** Hulls and dock are nobody's business further off than this. */

@@ -99,6 +99,8 @@ export interface FoeArms {
    * .still). Left out: a raider's crew.
    */
   drilled?: boolean;
+  /** (Sea 44) A gun on a swivel: it bears all round, over bow and stern too. Left out: it bears to her sides. */
+  round?: boolean;
 }
 
 /** `drift`: the duel leaves it be; `hold`: keeps its place, turns its side to her; `hunt`: closes on her, then turns its side. */
@@ -255,7 +257,7 @@ function armsOf(f: FoeClaim): Pick<Foe, 'armed' | 'boards' | 'moves' | 'home' | 
   const h = f.home;
   const home = h && typeof h === 'object' && Number.isFinite(h.x) && Number.isFinite(h.z) && finite(h.r, 0) > 0 ? { x: h.x, z: h.z, r: h.r } : null;
   return {
-    armed: { reach, lay, wait, reload, ...(volley > 1 ? { volley: Math.min(12, volley) } : {}), ...(power > 1 ? { power } : {}), ...(a.drilled === true ? { drilled: true } : {}) },
+    armed: { reach, lay, wait, reload, ...(volley > 1 ? { volley: Math.min(12, volley) } : {}), ...(power > 1 ? { power } : {}), ...(a.drilled === true ? { drilled: true } : {}), ...(a.round === true ? { round: true } : {}) },
     boards: f.boards === true,
     moves: MOVES.includes(f.moves as FoeMoves) ? f.moves! : 'drift',
     home,

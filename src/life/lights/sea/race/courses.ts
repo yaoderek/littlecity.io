@@ -143,9 +143,9 @@ export const COURSES: readonly Course[] = [
     ],
     way: [[1, 2, 3, 4, 5, 6, 7, 0], [1, 2, 3, 4, 5, 6, 7, 0], [1, 2, 3, 4, 5, 6, 7, 0]],
     rivals: [
-      { who: 'brask', kind: 'steamer', pace: 1.26, look: 10, rams: true, dye: 0, gun: true },
+      { who: 'brask', kind: 'steamer', pace: 1.36, look: 10, rams: true, dye: 0, gun: true },
       { who: 'marten', kind: 'sloop', pace: 0.95, look: 10, dye: 1 },
-      { who: 'oda', kind: 'catamaran', pace: 0.95, look: 8, dye: 2, gun: true },
+      { who: 'oda', kind: 'catamaran', pace: 1.05, look: 8, dye: 2, gun: true },
       { who: 'finn', kind: 'sloop', pace: 0.88, look: 9, straight: 0.1, side: 1, dye: 4 },
     ],
     falls: [], arches: [], slot: 2,
