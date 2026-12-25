@@ -1500,6 +1500,8 @@ export function startSea(host: SeaHost): Sea {
         layer.appendChild(el);
         said.push({ el, at: { x: mistAt.x + 0.5, y: mistAt.y + 0.3, z: mistAt.z + 0.5 }, age: 0 });
       },
+      // (Home 36) With a piece in hand the click is the piece's: by the light's edge this took it, and nothing was built.
+      card: true,
     },
   ];
   window.addEventListener('keydown', onKey);
