@@ -65,6 +65,8 @@ import { goldText } from './words';
 import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
 import homewardRules from '@/life/lights/fighting/fleet/homeward.rules';
 import homeLines from './homeward.lines';
+import sellRules from '@/life/lights/ships/sell.rules';
+import sellLines from './sell.lines';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
 import { DYED } from '@/parts/actors/ships/empire/canvas';
 import { gearIcon, LOCK } from './gear-icons';
@@ -621,7 +623,7 @@ export function createDockUi(o: {
         o.say(t('Not enough gold'), ev.clientX, ev.clientY);
       },
     });
-    const now = `${k}${goes}|g${gift.key}|h${homeKey(ship)}`;
+    const now = `${k}${goes}|g${gift.key}|h${homeKey(ship)}|s${selling === ship ? 1 : 0}`;
     if (now === key) return;
     key = now;
     const back = homeButton(ship);
@@ -632,7 +634,7 @@ export function createDockUi(o: {
       el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'dock-name' }, text: dockName(ship) }),
       el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) }),
     ]);
-    body.replaceChildren(head, ...(back ? [el('div', { class: 'lc-find-acts lc-dock-acts' }, [back])] : []), ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks)), lampRow(st), ...gift.row, ...gearRows(s, st));
+    body.replaceChildren(head, ...(back ? [el('div', { class: 'lc-find-acts lc-dock-acts' }, [back])] : []), ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks)), lampRow(st), ...gift.row, ...gearRows(s, st), ...sellRow(ship));
   };
 
   // ── Shop ─────────────────────────────────────────────────────────────
@@ -794,6 +796,54 @@ export function createDockUi(o: {
     });
     return b;
   };
+  /** (Home 32) The ship asked about: "Sell for 300?". Asked once; her card left, it is asked anew. */
+  let selling: ShipRef | null = null;
+  /** (Home 32) At the foot of her card: "Sell", then what she fetches and "Keep her". */
+  const sellRow = (ship: ShipRef): HTMLElement[] => {
+    const r = contentOf(o.empire(), sellRules), p = ship === 'first' ? null : (r?.price(ship) ?? null);
+    if (!r || !p || ship === 'first') return [];
+    const again = (): void => {
+      key = '';
+      fill();
+    };
+    const refused = (b: HTMLElement, ev: MouseEvent): boolean => {
+      const why = r.why(ship);
+      if (!why) return false;
+      shake(b);
+      if (why !== 'ship') o.say(sellLines.line(`sell.${why}`), ev.clientX, ev.clientY);
+      return true;
+    };
+    if (selling !== ship) {
+      const b = el('button', { class: 'lc-text-btn', text: sellLines.line('sell.sell'), attrs: { type: 'button', 'data-act': 'sell' } });
+      b.addEventListener('click', (ev) => {
+        if (refused(b, ev)) return;
+        selling = ship;
+        again();
+      });
+      return [el('div', { class: 'lc-find-acts lc-dock-sell' }, [b])];
+    }
+    const yes = el('button', { class: 'lc-text-btn lc-primary', attrs: { type: 'button', 'data-act': 'sell-yes', 'aria-label': `${sellLines.line('sell.ask')} ${lines.line('dock.price', { gold: goldText(p.gold), blocks: String(p.blocks) })}` } }, [
+      el('span', { text: sellLines.line('sell.ask') }),
+      el('span', { class: 'lc-dock-cost' }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: goldText(p.gold) })]),
+      el('span', { class: 'lc-dock-cost' }, [el('span', { class: 'lc-dock-ico', html: blockIcon('lc-dock-block') }), el('span', { text: String(p.blocks) })]),
+    ]);
+    yes.addEventListener('click', (ev) => {
+      if (refused(yes, ev)) return;
+      const name = dockName(ship), kind = find(ship)?.kind;
+      if (!r.sell(ship, o.empire())) return;
+      o.track?.('empire_ship_sold', { kind: kind ?? '' });
+      o.say(sellLines.line('sell.sold', { name }), ev.clientX, ev.clientY);
+      selling = null;
+      on = null;
+      showFleet();
+    });
+    const no = el('button', { class: 'lc-text-btn', text: sellLines.line('sell.keep'), attrs: { type: 'button', 'data-act': 'sell-no' } });
+    no.addEventListener('click', () => {
+      selling = null;
+      again();
+    });
+    return [el('div', { class: 'lc-find-acts lc-dock-sell' }, [yes, no])];
+  };
   const allHome = (): HTMLElement => {
     const b = el('button', { class: 'lc-text-btn', text: homeLines.line('homeward.all'), attrs: { type: 'button', 'data-act': 'all-home' } });
     b.addEventListener('click', (ev) => {
@@ -870,6 +920,7 @@ export function createDockUi(o: {
     card.dataset.tab = tb;
   };
   const show = (what: string): void => {
+    selling = null;
     open = what;
     key = '';
     tabs();
