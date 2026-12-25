@@ -86,8 +86,8 @@ export const DUEL = {
   hit: 0.9,
   /** Hits her hull takes, by her kind (a skiff and the dinghy are not in the order: kept small). */
   hulls: { first: 4, cog: 4, galleon: 10, skiff: 3, dinghy: 1, pathfinder: 4, frigate: 10, ironclad: 30, ...ofBoats((b) => b.hits) } as Record<string, number>,
-  /** (Fighting 19) A ship of hers within this many columns of her ship at the helm as it goes down takes command. */
-  pass: 40,
+  /** (Fighting 19; Home 34: as far as her fleet keeps with her, FLEET.leave, 40 before) A ship of hers within this many columns of her ship at the helm as it goes down takes command. */
+  pass: 75,
   /** (Fighting 19) Seconds a pass waits for the shell to take it; not taken by then, she is carried home as before. */
   passWait: 2,
   /** (Fighting 12) Seconds her ship takes to go down at her last hit, and the view's fade out (and in again at home). */
@@ -417,6 +417,13 @@ export const spareShips = (ctx: Ctx, ask: (c: FoeCraft) => boolean): void => voi
 const truces = new WeakMap<Ctx, () => string | null>();
 export const truceFor = (ctx: Ctx, ask: () => string | null): void => void truces.set(ctx, ask);
 
+/**
+ * (Home 34) The lesson's fight: asked at the hit that would sink a ship of hers. True: she is out of it with her last hit
+ * left, and whoever asked passes the helm on. No real ship is lost to a lesson.
+ */
+const outs = new WeakMap<Ctx, (c: FoeCraft) => boolean>();
+export const bowOut = (ctx: Ctx, ask: (c: FoeCraft) => boolean): void => void outs.set(ctx, ask);
+
 /** (Fighting 15) Hits each of her craft has taken and takes, for another rules (a foe choosing her weakest ship). */
 const hullsBy = new WeakMap<Ctx, (c: FoeCraft) => { hits: number; of: number }>();
 export const hullLeft = (ctx: Ctx, craft: FoeCraft): { hits: number; of: number } | null => hullsBy.get(ctx)?.(craft) ?? null;
@@ -542,6 +549,8 @@ export default defineRules<DuelBag, Duel>({
         bag.going.push({ key, kind: c.kind, ship: c.ship, ...where, at: s.played });
         sinkings.push({ key, kind: c.kind, ...where, at: s.played });
         if (heir) bag.pass = { from: key, to: heir, at: s.played };
+        // (Home 34) The one who was to take command goes down in the beat before the helm is hers: the next, if there is one.
+        else if (bag.pass?.to === key) bag.pass = { ...bag.pass, to: heirOf(key, where) ?? key };
         tell('fleet-sunk', null, undefined, { sunk: { key, kind: c.kind, ...where }, ...(heir ? { to: heir } : {}) });
       }
     };
@@ -564,7 +573,7 @@ export default defineRules<DuelBag, Duel>({
       if (gone(c) || spared(ctx)) return;
       bag.hits[key] = Math.min(of, (bag.hits[key] ?? 0) + n);
       if (bag.hits[key]! >= of) {
-        if (truces.get(ctx)?.()) bag.hits[key] = of - 1;
+        if (truces.get(ctx)?.() || outs.get(ctx)?.(c)) bag.hits[key] = of - 1;
         else if (!boarded && of > 1 && spares.get(ctx)?.(c)) bag.hits[key] = Math.floor(of / 2);
         else sink(c, boarded);
       }
@@ -1090,9 +1099,10 @@ export default defineRules<DuelBag, Duel>({
           // DUEL.tie); none in reach, the nearest within DUEL.apart. Inside its home water.
           let on: SeenShip | null = null, d = Infinity;
           const nearer = (dd: number, o: SeenShip): boolean => dd < d - DUEL.tie || (dd <= d + DUEL.tie && o.helm && !on!.helm) || (Math.abs(dd - d) <= DUEL.tie && o.helm === on!.helm && dd < d);
-          // (Fighting 15) The ship it names, when she is whole, in its reach and inside its home water.
+          // (Fighting 15) The ship it names, when she is whole, in its reach and inside its home water (Home 34: a hunter that
+          // names one goes for her from farther off).
           const pick = f.prefer ? whole.find((o) => o.key === f.prefer) : undefined;
-          if (pick && hyp(pick.x - f.x, pick.z - f.z) <= f.armed!.reach && inHome(f, pick.x, pick.z)) [on, d] = [pick, hyp(pick.x - f.x, pick.z - f.z)];
+          if (pick && hyp(pick.x - f.x, pick.z - f.z) <= (f.moves === 'hunt' ? DUEL.apart : f.armed!.reach) && inHome(f, pick.x, pick.z)) [on, d] = [pick, hyp(pick.x - f.x, pick.z - f.z)];
           for (const pass of on ? [] : [f.armed!.reach, DUEL.apart]) {
             for (const o of whole) {
               const dd = hyp(o.x - f.x, o.z - f.z);

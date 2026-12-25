@@ -119,6 +119,11 @@ const ART: Record<string, string> = {
   // A spyglass: a place looked into, a wonder looked round.
   place:
     `<path d="M6.8 31.4 L10.4 37.8 L21 32.4 L17 25.2 Z" fill="${DARKWOOD}"/><path d="M16.4 25 L21.4 33.6 L32.4 27 L27.6 18.4 Z" fill="${WOOD}"/><path d="M26.6 17.4 L33 28.8 L43 22.4 L36.2 9.8 Z" fill="${GOLD}"/><path ${thin} d="M36.8 10.6 Q42.8 14.6 43 22"/>`,
+  // (Home 34) A ship, and an arrow over to the next.
+  next:
+    `<path d="M4.6 30.4 L20.4 30 L17.8 38 L7.6 38.2 Z" fill="${WOOD}"/><path d="M12.4 30 L12.6 18 L19 27 Z" fill="${WHITE}" ${thin}/>` +
+    `<path d="M27.4 30.2 L43.6 29.8 L40.8 38 L30.4 38.2 Z" fill="${RED}"/><path d="M35.4 29.8 L35.6 15.6 L42.8 26.6 Z" fill="${GOLD}" ${thin}/>` +
+    `<path stroke-width="2.8" d="M11 12.4 Q21 4.6 30.8 10.4 M31.6 4.8 L31.4 11.2 L25 11.4"/>` + wave(43.4),
   leave: `<path stroke-width="3" d="M14 14.4 L34.2 34 M34 14.2 L14.2 34"/>`,
 };
 

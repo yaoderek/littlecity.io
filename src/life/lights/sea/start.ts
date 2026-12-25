@@ -93,7 +93,8 @@ import gunLines from './acts/gun.lines';
 import { cornersOf, createFightView, FIGHT, hides, secondOf, touchMargins, type Held, type Second } from './fight-view';
 import { createHorizon, type Horizon, type Standing } from './horizon';
 import { setWheelAct } from '@/life/lights/fighting/fleet/pier-helm';
-import fleetRules from '@/life/lights/fighting/fleet/fleet.rules';
+import fleetRules, { type Fleet } from '@/life/lights/fighting/fleet/fleet.rules';
+import fleetLesson from '@/life/lights/fighting/fleet-lesson/fleet-lesson.rules';
 import { pickAt } from '@/life/lights/fighting/target/pick';
 import { fleshOnRay } from '@/life/lights/fighting/kraken/flesh';
 import krakenRules from '@/life/lights/fighting/kraken/kraken.rules';
@@ -326,6 +327,9 @@ export function startSea(host: SeaHost): Sea {
     });
     // (Sea 37) The raiders' own boats: a raid's on its way in or out, an assault's from its harbour.
     out.push(...raidHulls(raidsOf(view.stage).list), ...fleetHulls(view.stage));
+    // (Home 34) The fishing boat robbed off her harbour.
+    const robbed = contentOf(empire, fleetLesson)?.robbed;
+    if (robbed) out.push({ what: 'fisher', x: robbed.x, z: robbed.z, heading: robbed.heading, long: craftHull('smack')[0], beam: 1.5 });
     // (Sea 44) The racers' dock, its captains' boats, and the rocks fallen on a course.
     if (race) out.push(...race.hulls());
     return out;
@@ -1630,6 +1634,7 @@ export function startSea(host: SeaHost): Sea {
         return fired;
       },
       weapon: () => void (mortarHere() && changeWeapon()),
+      next: () => void helmOfNext(),
       act: () => void (contentOf(empire, krakenRules)?.canSpear ? contentOf(empire, krakenRules)?.throwSpear() : ringedNow() ? doOffer(ringedNow()) : special.press() || throwHarpoon()),
     });
   /** (Look 04) What an act costs, for the context button. */
@@ -1736,12 +1741,16 @@ export function startSea(host: SeaHost): Sea {
     helm: () => ({ steer: voyage.steer, throttle: voyage.throttle }),
     drive: (at) => void Object.assign(voyage.boat as Boat, at),
   });
+  /** The ship R would give her now: hers, near, and not going down (Home 34: nor out of a fight, on her way home). */
+  const nextNow = (): ReturnType<Fleet['ships']>[number] | null => {
+    const f = contentOf(empire, fleetRules), c = voyage.craft, d = contentOf(empire, duel), l = contentOf(empire, fleetLesson);
+    if (!f || !voyage.helm || racing(empire) || d?.sinking || d?.pass || l?.out) return null;
+    const now = c.kind === 'first' || c.kind === 'dinghy' ? c.kind : `${c.kind}-${c.ship ?? 0}`;
+    return nextShip(f.ships(), now, voyage.boat, (s) => s.key !== l?.limping && !d?.sinkings.some((k) => k.key === s.key));
+  };
   /** (2026-12-25) The next ship of hers with her takes the helm where it is (../fighting/command/next). False: none near. */
   const helmOfNext = (): boolean => {
-    const f = contentOf(empire, fleetRules), c = voyage.craft;
-    if (!f || racing(empire) || contentOf(empire, duel)?.sinking) return false;
-    const now = c.kind === 'first' || c.kind === 'dinghy' ? c.kind : `${c.kind}-${c.ship ?? 0}`;
-    const to = nextShip(f.ships(), now, voyage.boat, (s) => !contentOf(empire, duel)?.sinkings.some((k) => k.key === s.key));
+    const to = nextNow();
     if (!to || !voyage.takeHelm(to.ship === 'first' ? true : to.ship, { x: to.x, z: to.z, heading: to.heading })) return false;
     passing.say({ key: 'next', text: to.ship === 'first' ? nextLines.line('next.first') : nextLines.line('next.took', { ship: nameOf(to.kind as ShipKind, to.ship) }), life: 2.4 });
     return true;
@@ -1790,6 +1799,13 @@ export function startSea(host: SeaHost): Sea {
     }
     // (2026-12-25) R: the helm of the next ship of hers sailing with her.
     if (e.code === 'KeyR' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm && helmOfNext()) {
+      e.preventDefault();
+      return true;
+    }
+    // (Home 34) X: "I know this", while the lesson of her fleet asks something of her.
+    const asks = contentOf(empire, fleetLesson);
+    if (e.code === 'KeyX' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && asks && (asks.phase === 'target' || asks.swapTo)) {
+      asks.skip();
       e.preventDefault();
       return true;
     }
@@ -2189,7 +2205,7 @@ export function startSea(host: SeaHost): Sea {
         const tube = on && missileHere() ? contentOf(empire, missileRules)?.state() ?? null : null;
         const armed = weapon === 'mortar' ? both : (g?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
         const loaded = weapon === 'mortar' ? (p ? (contentOf(empire, mortarRules)?.aim(p)?.loaded ?? 1) : 1) : a && kind ? 1 - a.loaded / Math.max(0.1, kind.handReload ?? kind.reload) : 1;
-        thumbs.step({ on, weapon: tube ? (tube.aboard || tube.wait !== null ? 'missile' : null) : armed ? weapon : both ? 'mortar' : null, loaded: tube ? (tube.aboard ? 1 : tube.load) : loaded, both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1 });
+        thumbs.step({ on, weapon: tube ? (tube.aboard || tube.wait !== null ? 'missile' : null) : armed ? weapon : both ? 'mortar' : null, loaded: tube ? (tube.aboard ? 1 : tube.load) : loaded, both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1, next: on && nextNow() !== null });
       }
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && !flownNow && voyage.helm && !touch ? helm.cursor() : null;

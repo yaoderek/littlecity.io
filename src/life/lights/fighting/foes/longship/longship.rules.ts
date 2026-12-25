@@ -12,7 +12,7 @@
 
 import { directionOf, HELM, hullGap } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
-import type { FoeArms } from '@/empire/lights/fighting/foes';
+import type { FoeArms, FoeMoves } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 
@@ -111,6 +111,21 @@ export interface LongshipBag {
   waiting: Record<string, { x: number; z: number; r: number; n: number }>;
 }
 
+/**
+ * (Home 34) A band that fights another way than LONGSHIP's, told by the content that laid it: the lesson's one longship,
+ * which lies by the boat it robs and fires on nobody (`armed` null) till it is told to. Never saved.
+ */
+export interface BandWay {
+  hits?: number;
+  armed?: FoeArms | null;
+  moves?: FoeMoves;
+  /** The ship of hers it goes for (its craft key). */
+  prefer?: string;
+}
+
+/** (Home 34) The lesson's band (../../fleet-lesson): its fight begins again after a load, so it is let go in the save. */
+export const LESSON_BAND = 'fleet-lesson';
+
 export interface Longships {
   /** Places band `id` of n longships on the open water nearest `home`, its home water a circle of `radius`; nothing if already placed. */
   place(id: string, n: number, home: { x: number; z: number }, radius: number): void;
@@ -121,6 +136,14 @@ export interface Longships {
   /** Longships of band `id` still afloat. */
   afloat(id: string): number;
   readonly bands: Readonly<Record<string, Readonly<LongshipBand>>>;
+  /** (Home 34) How band `id` fights from now on (null: as every longship). */
+  way(id: string, way: BandWay | null): void;
+  /** (Home 34) Hits a longship of band `id` takes. */
+  hitsOf(id: string): number;
+  /** (Home 34) Leaves ship `i` of band `id` no more than `left` hits. */
+  weaken(id: string, i: number, left: number): void;
+  /** (Home 34) Band `id` is gone, as if never laid. */
+  drop(id: string): void;
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -138,6 +161,9 @@ const ofId = (fid: string): [string, number] | null => {
 
 /** Each empire's longships, by its context (so other content asks through `placeLongships` and `beaten`). */
 const byCtx = new WeakMap<Ctx, Longships>();
+
+/** (Home 34) The longships' own rules on a context, for the content that lays a band with a way of its own. */
+export const longshipsOf = (ctx: Ctx): Longships | null => byCtx.get(ctx) ?? null;
 
 /** Places band `id` of n longships on the open water nearest `home` (once), its home water a circle of `radius`. */
 export function placeLongships(ctx: Ctx, id: string, n: number, home: { x: number; z: number }, radius: number): void {
@@ -166,7 +192,7 @@ export default defineRules<LongshipBag, Longships>({
     const bands: Record<string, LongshipBand> = {};
     for (const [id, raw] of Object.entries(rec(o.bands))) {
       const b = rec(raw), home = circle(b.home);
-      if (!home || !Array.isArray(b.ships)) continue;
+      if (!home || !Array.isArray(b.ships) || id === LESSON_BAND) continue;
       const ships: LongshipShip[] = [];
       for (const r of b.ships.slice(0, LONGSHIP.most)) {
         const s = rec(r);
@@ -184,6 +210,8 @@ export default defineRules<LongshipBag, Longships>({
     return { bands, waiting };
   },
   install({ ctx, bag }) {
+    const byWay = new Map<string, BandWay>();
+    const hitsOf = (id: string): number => byWay.get(id)?.hits ?? LONGSHIP.hits;
     // (Sea 19b) Laid only on water nothing is built in.
     const open = (x: number, z: number): boolean => {
       const sea = craftSea(ctx.isWater, ctx.world)!;
@@ -215,6 +243,10 @@ export default defineRules<LongshipBag, Longships>({
       const k = ofId(fid);
       return k ? (bag.bands[k[0]]?.ships[k[1]] ?? null) : null;
     };
+    const armsOf = (id: string): { armed?: FoeArms } => {
+      const a = byWay.get(id)?.armed;
+      return a === null ? {} : { armed: a ?? LONGSHIP.armed };
+    };
     ctx.claimFoes(
       'longship',
       () =>
@@ -222,14 +254,14 @@ export default defineRules<LongshipBag, Longships>({
           b.ships.flatMap((s, i) =>
             s.sunk
               ? []
-              : [{ id: longshipId(id, i), x: s.x, z: s.z, heading: s.heading, long: LONGSHIP_LONG, beam: LONGSHIP_BEAM, hits: LONGSHIP.hits, taken: s.taken, afloat: true, armed: LONGSHIP.armed, boards: false, moves: 'hunt' as const, home: b.home, speed: LONGSHIP.speed }],
+              : [{ id: longshipId(id, i), x: s.x, z: s.z, heading: s.heading, long: LONGSHIP_LONG, beam: LONGSHIP_BEAM, hits: hitsOf(id), taken: s.taken, afloat: true, ...armsOf(id), boards: false, moves: byWay.get(id)?.moves ?? ('hunt' as const), home: b.home, speed: LONGSHIP.speed, ...(byWay.get(id)?.prefer ? { prefer: byWay.get(id)!.prefer! } : {}) }],
           ),
         ),
       (fid) => {
         const s = shipOf(fid);
         if (!s || s.sunk) return;
         s.taken++;
-        if (s.taken >= LONGSHIP.hits) s.sunk = true;
+        if (s.taken >= hitsOf(ofId(fid)![0])) s.sunk = true;
         ctx.emit('changed', null);
       },
       {
@@ -263,6 +295,17 @@ export default defineRules<LongshipBag, Longships>({
       afloat: (id) => bag.bands[id]?.ships.filter((s) => !s.sunk).length ?? 0,
       get bands() {
         return bag.bands;
+      },
+      way: (id, way) => void (way ? byWay.set(id, way) : byWay.delete(id)),
+      hitsOf,
+      weaken(id, i, left) {
+        const s = bag.bands[id]?.ships[i];
+        if (s && !s.sunk) s.taken = Math.max(s.taken, hitsOf(id) - Math.max(1, left));
+      },
+      drop(id) {
+        delete bag.bands[id];
+        byWay.delete(id);
+        ctx.emit('changed', null);
       },
     };
     byCtx.set(ctx, api);

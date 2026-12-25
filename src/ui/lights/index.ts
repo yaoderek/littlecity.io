@@ -43,6 +43,7 @@ import { mendQuote } from '@/life/lights/raid/defence.system';
 import { createTownsUi, metTownNear, type TownsSource, type TownsUi } from './towns';
 import { createRaidUi, type RaidUi } from './raid';
 import { createRaidToolsUi, type RaidToolsUi } from './raid-tools';
+import { createFleetLessonUi, type FleetLessonUi } from './fleet-lesson';
 import toolLines from '@/life/lights/fighting/tools/tools.lines';
 import { createRaidMark, type RaidMark } from './raid-mark';
 import { createFightMark, type FightMark } from './fight-mark';
@@ -229,6 +230,8 @@ export interface LightsUi {
   pieceHeld?(): boolean;
   /** (Home 30) The guide's step its note asks for now, or null. */
   calls?(): string | null;
+  /** (Home 34) Her new ship waits to be added to her fleet: no other line about her. */
+  joining?(): boolean;
   /** (Sea 28) The shipyard card's "Show me": the guide's note and hand on the Dock gone from its slip, the view brought to it. */
   showYard?(): boolean;
   /** (Home 18) The ship's card on its Trade tab (the shell's: the card is made there). */
@@ -548,6 +551,8 @@ export function createLightsUi(o: {
     const go = view && id.startsWith(REALM_ID) ? realmStep(empire(), view.stage) : null;
     // (Fighting 37) The lasting answer to a raid: a Cannon in her hand.
     if (id === 'show-guard-harbour' && tray) return tray.select('cannon'), true;
+    // (Home 34) The small fight that teaches her fleet begins.
+    if (id === 'show-fleet-lesson') return fleetLesson?.begin() ?? false;
     if (!view || go?.id !== id) return false;
     if (go.act === 'charter') {
       const c = standardAt(view.stage, go.town!);
@@ -639,6 +644,16 @@ export function createLightsUi(o: {
           const cam = guideCamera?.pose();
           if (cam) guideCamera!.turn({ yaw: cam.yaw, pitch: cam.pitch, target: [x, 1, z] });
         },
+      })
+    : null;
+  // (Home 34) Her first ship in the water, and the small fight that teaches her fleet.
+  const fleetLesson: FleetLessonUi | null = view
+    ? createFleetLessonUi({
+        empire,
+        stage: view.stage,
+        root: () => root,
+        screen: (p) => seenOnScreen(view as never, p),
+        look: (x, z) => glide(x, z, 3),
       })
     : null;
   // (In a corner card of its own, as the left corner's buttons stand: the same card, the same round button.)
@@ -1045,6 +1060,7 @@ export function createLightsUi(o: {
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (raidTools) r.append(raidTools.el);
+      if (fleetLesson) r.append(fleetLesson.el);
       if (raidMark) r.append(raidMark.el);
       if (fightMark) r.append(fightMark.el);
       if (towns) r.append(towns.el);
@@ -1160,6 +1176,7 @@ export function createLightsUi(o: {
     pieceHeld,
     claiming: (p) => void (held = p),
     calls: () => guide?.calling() ?? null,
+    joining: () => fleetLesson?.joining ?? false,
     showYard() {
       return guide?.showYard() ?? false;
     },
@@ -1288,6 +1305,7 @@ export function createLightsUi(o: {
       count.el.classList.toggle('lc-lights-carded', gold.isOpen);
       finds?.frame(map);
       raidTools?.frame(map);
+      fleetLesson?.frame(map);
       raidFrame(map);
       fightFrame(map);
       if (lightsTray.specialsChanged()) {
@@ -1335,6 +1353,7 @@ export function createLightsUi(o: {
       towns?.dispose();
       raid?.dispose();
       raidTools?.dispose();
+      fleetLesson?.dispose();
       mend?.el.remove();
       works?.dispose();
       market?.dispose();
