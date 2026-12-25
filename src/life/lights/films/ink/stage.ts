@@ -630,9 +630,10 @@ export class InkStage {
       (): void => (gl.deleteFramebuffer(this.target), drop(this.color)),
       (): void => drop(this.id, this.depth),
       (): void => drop(this.shadow, this.noise),
-      (): void => void ([canvas.width, canvas.height] = [1, 1]),
       (): void => canvas.remove(),
       (): void => gl.getExtension('WEBGL_lose_context')?.loseContext(),
-    ].forEach((f, i) => setTimeout(f, 150 * (i + 1)));
+      // (Last: while its context lives, a canvas made small waits for the card, 65 ms.)
+      (): void => void ([canvas.width, canvas.height] = [1, 1]),
+    ].forEach((f, i) => setTimeout(() => (f(), gl.flush()), 150 * (i + 1)));
   }
 }
