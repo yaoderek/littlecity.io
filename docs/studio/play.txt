@@ -4,6 +4,9 @@ opening-film | NEW: just the opening film | Click once first or the browser keep
 first-launch | NEW: take the boat the second it's mended | The pointing hand is on it. Click any time, even mid-repair.
 set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
+# Your first sail
+rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
+rescue-talk | NEW: straight to their talk | The last part of the rescue.
 # The new economy
 next-ship | NEW: what your next ship costs | Sailing now earns far more than the town. The list tells you what the next ship still needs.
 resting | NEW: the town while you're away | It earns slowly when nobody is playing.

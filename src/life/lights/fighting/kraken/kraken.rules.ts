@@ -83,6 +83,7 @@ import { claimDangers, type Danger } from '../mate/danger';
 import { fleetStrength, restFor, safeWater, shipsOwned, type Wild } from './fair';
 import { spearsOn, takeSpear } from '@/empire/lights/sea/gear';
 import { keyX, keyZ } from '@/core/grid';
+import { unarmed } from '../../sea/rescue/early';
 import { seaWildAt } from '../../sea/hostile/rough-sea/rough-sea.rules';
 
 export const KRAKEN = {
@@ -538,6 +539,7 @@ export default defineRules<KrakenBag, Kraken>({
     /** (Fighting 23) Home waters for her as she is told (./fair.ts): her home harbour, her shipyards' water. */
     const safe = (x: number, z: number, her: Readonly<Her> | null = herNow): boolean => {
       if (!her) return false;
+      if (unarmed(ctx)) return true;
       yards.length = 0;
       for (const y of [...ctx.yardList, ...ctx.boatyards]) yards.push({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 });
       return safeWater(x, z, her.home, her.bay, yards);

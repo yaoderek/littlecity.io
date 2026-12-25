@@ -94,6 +94,11 @@ export function installFighting(ctx: Ctx): void {
     held.lastPlayed = s.played;
     if (!r.under) raidClock(dt);
     // (Fighting 30: once attacks from the sea come for her town it runs on while she is only elsewhere: they come then too.)
+    // (Sea 46) Her cannon is still with the shipwrecked, and she has no other ship: nothing comes, however long she waits.
+    if ((s.content.gun as { waits?: unknown } | undefined)?.waits === true && s.ships.length === 0 && !r.under) {
+      if (r.nextAt !== null) r.nextAt += dt;
+      return false;
+    }
     const sea = seaAttacksOf(ctx), soft = held.why.size > 0, dark = held.part === 'dusk' || held.part === 'night';
     const seaComes = !!sea && r.count > 0 && sea.ready(r.count);
     if (!held.idle && (seaComes ? heldHard(held.why) : soft) && !r.under && r.nextAt !== null) r.nextAt += dt;
