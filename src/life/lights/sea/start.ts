@@ -126,6 +126,7 @@ import mortarLines from './mortar/mortar.lines';
 import giftRules from '../fighting/wonder-gifts/wonder-gifts.rules';
 import { DASH } from '../fighting/wonder-gifts/serpent/dash';
 import giftLines from '../fighting/wonder-gifts/gifts.lines';
+import { itemName } from ./treasure/items.lines;
 import { itemPicture } from '../fighting/wonder-gifts/pictures';
 import harpooners from '../fighting/harpooners/harpooners.rules';
 import herHarpoonRules from '../fighting/harpooners/her-harpoon.rules';
@@ -1700,7 +1701,7 @@ export function startSea(host: SeaHost): Sea {
     // (Fighting 33) Her giant's item: G, toward where the mouse points; on a phone it finds its own mark.
     now() {
       const p = contentOf(empire, giftRules)?.power();
-      return p ? { id: p.item, name: giftLines.line(`gift.${p.item}`), pic: itemPicture(p.item), ready: p.ready, on: p.on } : null;
+      return p ? { id: p.item, name: itemName(p.item), pic: itemPicture(p.item), ready: p.ready, on: p.on } : null;
     },
     use() {
       const eye = touch ? null : view.getEyeCamera();
