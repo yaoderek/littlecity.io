@@ -112,7 +112,7 @@ export interface ChartSource {
    * (Sea 42) The treasure map in hand: its route's line from the point abreast of her, and its X; or where the next map
    * lies. Left out, or null: none. Read every frame.
    */
-  hunt?(): { route: { readonly pts: readonly { x: number; z: number }[]; readonly at: number } | null; x: { x: number; z: number } | null; lead: { x: number; z: number } | null } | null;
+  hunt?(): { route: { readonly pts: readonly { x: number; z: number }[]; readonly at: number } | null; x: { x: number; z: number } | null; lead: { x: number; z: number } | null; /** (Sea 44) The next gate of a race. */ gate?: { x: number; z: number } | null } | null;
   /** What stands still: her lighthouses and the dead ones she has seen, and the places the map marks (dots). Read a few times a second. */
   still(): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[]; goal?: { x: number; z: number } | null };
 }
@@ -337,7 +337,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     for (const d of dots) held.of(d.x, step).of(d.z, step).of(d.tone.charCodeAt(0)).of(d.ringed ? 1 : 0);
     // (Sea 42) The treasure map's line and X.
     const hunt = src.hunt?.() ?? null;
-    held.of(hunt?.route ? hunt.route.at : -1).of(hunt?.route ? hunt.route.pts.length : 0).of(hunt?.x ? hunt.x.x + hunt.x.z * 1024 : 0).of(hunt?.lead ? hunt.lead.x + hunt.lead.z * 1024 : 0);
+    held.of(hunt?.route ? hunt.route.at : -1).of(hunt?.route ? hunt.route.pts.length : 0).of(hunt?.x ? hunt.x.x + hunt.x.z * 1024 : 0).of(hunt?.lead ? hunt.lead.x + hunt.lead.z * 1024 : 0).of(hunt?.gate ? hunt.gate.x + hunt.gate.z * 1024 : 0);
     if ((anywayIn -= dt) <= 0) {
       anywayIn = 1;
       held.forget();
@@ -368,6 +368,16 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
         const q = on ? 1 : (R - 10) / far, gx = R + (sx - R) * q, gy = R + (sy - R) * q, r = (on ? 7 : 5.5) * m1;
         if (hunt.x) inkCross(g, gx, gy, r);
         else inkScroll(g, gx, gy, r);
+      }
+      if (hunt.gate) {
+        const [sx, sy] = at(hunt.gate.x, hunt.gate.z), far = Math.hypot(sx - R, sy - R), q = far <= R - 9 ? 1 : (R - 10) / far;
+        g.beginPath();
+        g.arc(R + (sx - R) * q, R + (sy - R) * q, 5 * m1, 0, Math.PI * 2);
+        g.fillStyle = '#f0b83c';
+        g.strokeStyle = '#3a2f2a';
+        g.lineWidth = 1.5 * m1;
+        g.fill();
+        g.stroke();
       }
     }
     const inside = (sx: number, sy: number, pad: number): boolean => Math.hypot(sx - R, sy - R) <= R - pad;

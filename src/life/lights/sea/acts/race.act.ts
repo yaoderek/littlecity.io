@@ -1,20 +1,14 @@
-// Race the Heron (Sea 43): at the start buoy off her Boatyard, E sets the two of them on the line and counts down. Its course and
-// what it pays: ../race.
+// The races of the Stacks (Sea 44): at the racers' dock E opens the board of the races. The board, the courses and what they pay: ../race.
 
-import { contentOf } from '@/empire/lights/shared/content';
-import { num } from '@/i18n';
-import { beginRace, racing } from '../race/race';
+import { DOCK } from '../race/dock';
+import { openBoard, racing } from '../race/race';
 import lines from '../race/race.lines';
-import races from '../race/race.rules';
 import { defineAct } from './act';
 
 export default defineAct({
   name: 'race',
-  targets(w) {
-    const start = racing(w.empire) || w.voyage.helm === false ? null : contentOf(w.empire, races)?.course?.[0];
-    return start ? [{ id: 'race-start', x: start.x, z: start.z, reach: 7, r: 1.5 }] : [];
-  },
-  word: (w) => lines.line('race.start', { n: num(contentOf(w.empire, races)?.prize ?? 0) }),
+  targets: (w) => (racing(w.empire) || w.voyage.helm === false ? [] : [{ id: 'race-dock', x: DOCK.at.x, z: DOCK.at.z, reach: DOCK.reach, r: 1.6 }]),
+  word: () => lines.line('race.open'),
   can: () => true,
-  do: (w) => beginRace(w.empire),
+  do: (w) => openBoard(w.empire),
 });

@@ -1,4 +1,4 @@
-// Nothing of hers is best at everything (Sea 43): every ship and boat sailed round the races' own course by the same helmsman, her
+// Nothing of hers is best at everything (Sea 43): every ship and boat sailed round one course of open water by the same helmsman, her
 // neighbours fought gun for gun, and the Shop's things for sailing sailed with and without. The Result's table is these numbers
 // (`BALANCE=file npx vitest run <this>` writes them out).
 import { writeFileSync } from 'node:fs';
@@ -12,7 +12,14 @@ import { hullOf as hitsOf } from '@/life/lights/fighting/duel/duel.rules';
 import LONG from '@/life/lights/fighting/guns/long-gun/long-gun.rules';
 import { BELT } from '../shop/belt/belt.rules';
 import { layCourse, openBy } from './course';
-import { RACE, steerFor } from './run';
+
+/** Columns from a buoy that round it; the paces the round is timed at too, as shares of a sloop's own. */
+const PASS = 5, PACES = [0.62, 0.8, 0.94] as const;
+/** The helmsman: what it steers and how much way it asks for, making for (x, z). */
+function steerFor(b: Boat, to: { x: number; z: number }): { steer: number; throttle: number } {
+  const off = turnFrom(b.heading, headingOf(to.x - b.x, to.z - b.z));
+  return { steer: -Math.max(-1, Math.min(1, off / 16)), throttle: Math.abs(off) > 75 ? 0.5 : 1 };
+}
 
 const sea = (): boolean => false, course = layCourse({ x: 0, z: 0 }, openBy(sea))!;
 const KINDS = ['skiff', 'cog', 'pathfinder', 'frigate', 'galleon', 'ironclad', ...BOAT_KINDS] as const;
@@ -35,7 +42,7 @@ function round(kind: Kind, o: { shallow?: boolean; on?: readonly GearId[]; pace?
       b.pace = (o.shallow ? (d?.shallows ?? 1) : 1) * (on('copper') ? GEAR_FX.copper : 1) * (on('topsails') ? GEAR_FX.topsails.pace : 1) * (on('plating') ? GEAR_FX.plating.pace : 1) * (flying ? BELT.kitePace : 1) * (swung ? BELT.drag : 1);
       b.turn = (on('rudder') ? GEAR_FX.rudder : 1) * (on('topsails') ? GEAR_FX.topsails.turn : 1) * (swung ? BELT.swing : 1);
       stepBoat(b, h.steer, { dirX, dirZ, strength: 0.6 }, sea, 0.05, { top: CRAFT[kind].top * (o.pace ?? 1), turn: CRAFT[kind].turn, hull: hullOf(kind as CraftKind), momentum: true, engine: d?.engine });
-      if (Math.hypot(to.x - b.x, to.z - b.z) <= RACE.pass) n++;
+      if (Math.hypot(to.x - b.x, to.z - b.z) <= PASS) n++;
     }
     sum += t;
   }
@@ -91,8 +98,8 @@ describe('no boat is best at everything', () => {
   });
 });
 
-test('the Heron: the first time any quick boat beats her, the third only a racing boat', () => {
-  const [first, , third] = RACE.pace.map((pace) => round('sloop', { pace }));
+test('every boat that may enter a race is quicker than a slow sloop; only the racing boats keep up with a good one', () => {
+  const [first, , third] = PACES.map((pace) => round('sloop', { pace }));
   for (const k of ['skiff', 'sloop', 'catamaran', 'whaler', 'steamer', 'pathfinder'] as const) expect(deep[k], k).toBeLessThan(first!);
   expect(KINDS.filter((k) => deep[k] < third!)).toEqual(['sloop', 'catamaran']);
 });
@@ -112,5 +119,5 @@ if (process.env.BALANCE) test('written out', () => {
   const line = (k: Kind): string => [k, SHIPS[k].price, deep[k].toFixed(1), CRAFT[k].top, CRAFT[k].turn, hitsOf(k), SHIP_WAR.guns[k], fires(k).toFixed(2), SLOTS[k as GearKind]].join(' | ');
   const pairs = KINDS.flatMap((a, i) => KINDS.slice(i + 1).map((b) => ({ a, b, f: fight(a, b) }))).filter((p) => p.f).map((p) => `${p.a} v ${p.b}: ${p.f!.wins} in ${p.f!.seconds.toFixed(0)} s, ${Math.round(p.f!.left * 100)}% left`);
   const gear = (['frigate', 'galleon', 'sloop', 'cog'] as const).map((k) => `${k} ${deep[k].toFixed(1)}: ` + (['copper', 'topsails', 'rudder', 'oars', 'kitesail', 'anchor', 'plating'] as const).map((id) => `${id} ${round(k, { on: [id] }).toFixed(1)}`).join(', '));
-  writeFileSync(process.env.BALANCE!, [...KINDS.map(line), `catamaran shallow ${round('catamaran', { shallow: true }).toFixed(1)}`, `frigate about, lying: ${about(false).toFixed(1)} s, with oars ${about(true).toFixed(1)} s`, `heron ${RACE.pace.map((pace) => round('sloop', { pace }).toFixed(1)).join(' ')}`, ...pairs, ...gear].join('\n'));
+  writeFileSync(process.env.BALANCE!, [...KINDS.map(line), `catamaran shallow ${round('catamaran', { shallow: true }).toFixed(1)}`, `frigate about, lying: ${about(false).toFixed(1)} s, with oars ${about(true).toFixed(1)} s`, `heron ${PACES.map((pace) => round('sloop', { pace }).toFixed(1)).join(' ')}`, ...pairs, ...gear].join('\n'));
 });
