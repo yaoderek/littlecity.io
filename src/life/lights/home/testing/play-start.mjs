@@ -111,6 +111,11 @@ try {
       if (b.missions.join().includes('leet') || flags.once) sailedAt = 1;
       continue;
     }
+    if (flags.first && Date.now() - step.from > 12000 * (step.told + 1 || 1) && !/to go/.test(s.note ?? '')) {
+      step.told = (step.told ?? 0) + 1;
+      console.log(`${at()} s  still: ${line} squares ${JSON.stringify(s.squares.map((q) => q.at.map(Math.round)))} ring ${s.ring} hand ${s.hand} point ${s.point} blocks ${s.blocks} said ${s.said.join(' / ')} cards ${s.cards.join(' / ').slice(0, 120)}`);
+      await shot(`still ${step.told}`);
+    }
     if (line === lastLine) stuck++;
     else stuck = 0;
     lastLine = line;
@@ -126,7 +131,8 @@ try {
     // A thing of the town's pointed at (a tree, the yard, her boat): the arrow stands over it, or the hand beside it.
     if (/tree|shipyard and build|Build a ship|helm|Set sail/i.test(s.note ?? '') && (s.point || s.hand)) {
       const p = s.point ?? [s.hand[0] + s.hand[2] * 0.3, s.hand[1]];
-      await click([p[0] + [0, -8, 8, 0][stuck % 4], p[1] + 14 + (stuck % 9) * 9]);
+      // (Her boat's arrow stands over her masthead: her hull is a good way under it.)
+      await click(/Set sail/.test(s.note ?? '') ? [p[0], p[1] + [70, 90, 110, 50][stuck % 4]] : [p[0] + [0, -8, 8, 0][stuck % 4], p[1] + 14 + (stuck % 9) * 9]);
       continue;
     }
     if (s.next && stuck > 3) { await click(s.next); continue; }
