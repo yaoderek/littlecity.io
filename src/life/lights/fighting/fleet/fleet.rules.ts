@@ -303,7 +303,7 @@ export interface Fleet {
    * (Home 34) Sends a ship by herself: `home`, to her mooring at the home pier, where she is tied up again; or a ship of
    * hers, to open water close by it. She casts off if she lies moored. False: she is at the helm, or there is no way.
    */
-  send(ship: FleetShip, to: 'home' | FleetShip): boolean;
+  sendTo(ship: FleetShip, to: 'home' | FleetShip): boolean;
   /** (Sea 35) Casts a moored ship off (at home: from where she is drawn); (Sea 39) moored or lying anywhere, she comes to the ship at the helm. False: she is with her already. */
   loose(ship: FleetShip): boolean;
   /**
@@ -1385,7 +1385,7 @@ export default defineRules<FleetBag, Fleet>({
         ctx.emit('changed', null);
         return !!bag.out[key];
       },
-      send(ship, to) {
+      sendTo(ship, to) {
         const key = keyOf(ship);
         if (!key || key === helmKey() || gone(key) || !afloat().includes(key)) return false;
         const by = to === 'home' ? null : keyOf(to), at = to === 'home' ? mooringOf(key) : by ? (api.where(to) ?? whereOf(by)) : null;

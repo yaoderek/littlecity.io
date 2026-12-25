@@ -55,7 +55,7 @@ jobs:
           echo "$WHAT: $STATUS$took, the job $(( $(date +%s) - $(cat /tmp/began) )) s" > "answer/$n.txt"
           # The files that took fifteen seconds or more: cut them, or weigh them in tests/helpers/even.ts.
           sed $'s/\x1b\\[[0-9;]*m//g' out.log 2>/dev/null | grep -oE '[A-Za-z0-9_./-]+\.test\.ts \([0-9]+ tests?[^)]*\) +[0-9]+ms' | awk '{n=$NF; sub("ms","",n); if (n+0>=15000) printf "  %d s  %s\n", n/1000, $1}' >> "answer/$n.txt" || true
-          [ "$STATUS" = success ] || sed $'s/\x1b\\[[0-9;]*m//g' out.log 2>/dev/null | grep -E "error|FAIL|AssertionError|✖|^ +[0-9]+:[0-9]+ |^ +[-+] |❯ src|Tests |digest" | cut -c1-600 | awk '!s[$0]++' | head -60 >> "answer/$n.txt" || true
+          [ "$STATUS" = success ] || sed $'s/\x1b\\[[0-9;]*m//g' out.log 2>/dev/null | grep -E "[Ee]rror|FAIL|AssertionError|✖|^ +[0-9]+:[0-9]+ |^ +[-+] |❯ src|Tests |digest" | cut -c1-600 | awk '!s[$0]++' | head -60 >> "answer/$n.txt" || true
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: 'answer-${{ strategy.job-index }}', path: answer, retention-days: 1 }

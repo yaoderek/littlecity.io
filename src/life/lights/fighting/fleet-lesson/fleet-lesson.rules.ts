@@ -299,14 +299,14 @@ export default defineRules<LessonBag, FleetLesson>({
         [bag.limp, limpAt, sent] = [null, null, null];
         // (The fight still on: whole again she comes back to it, so a poor shot is never left alone with the longship.)
         const her = phase === 'fight' ? ships().find((x) => x.helm) : undefined;
-        if (her) f.send(v.ship, her.ship);
+        if (her) f.sendTo(v.ship, her.ship);
         change();
         return true;
       };
       // (Sent once, from where she is: one whose helm was only just left has no place in the fleet's book yet, and reads as at home.)
       if (sent !== v.key) {
         sent = v.key;
-        return f.send(v.ship, 'home') ? true : there();
+        return f.sendTo(v.ship, 'home') ? true : there();
       }
       if (v.lies === 'home') return there();
       if (v.order?.kind === 'sail' && s.played - limpAt < SEA.limps) return false;
@@ -319,7 +319,7 @@ export default defineRules<LessonBag, FleetLesson>({
         return there();
       }
       // (No way home: she is mended where she lies.)
-      return f.send(v.ship, 'home') ? true : there();
+      return f.sendTo(v.ship, 'home') ? true : there();
     }
     const homeOf = (): { x: number; z: number } | undefined => (s.content.fleet as { home?: { x: number; z: number } | null } | undefined)?.home ?? undefined;
 
@@ -332,7 +332,7 @@ export default defineRules<LessonBag, FleetLesson>({
       },
       join() {
         if (bag.state !== 'join' || bag.ship === null) return;
-        fleetOf(ctx)?.send(bag.ship, 'first');
+        fleetOf(ctx)?.sendTo(bag.ship, 'first');
         api.joinLater();
       },
       joinLater() {
@@ -349,7 +349,7 @@ export default defineRules<LessonBag, FleetLesson>({
         const now = mine.find((v) => v.helm) ?? mine[0]!, others = mine.filter((v) => v !== now);
         lead = now.ship;
         // (None out by her: one casts off and comes to lie by. The rest keep their piers.)
-        if (!others.some((v) => (v.lies === 'with' || v.lies === 'sea') && Math.hypot(v.x - now.x, v.z - now.z) < 40)) f.send(others[0]!.ship, now.ship);
+        if (!others.some((v) => (v.lies === 'with' || v.lies === 'sea') && Math.hypot(v.x - now.x, v.z - now.z) < 40)) f.sendTo(others[0]!.ship, now.ship);
         f.say();
         f.teach();
         to('helm');
