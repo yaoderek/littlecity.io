@@ -17,6 +17,11 @@ export const smooth = (t: number): number => {
   const k = Math.max(0, Math.min(1, t));
   return k * k * (3 - 2 * k);
 };
+/** Softer at both ends: for a long way, where the first and last hundredth are many columns. */
+export const softer = (t: number): number => {
+  const k = Math.max(0, Math.min(1, t));
+  return k * k * k * (k * (k * 6 - 15) + 10);
+};
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 /** Degrees from a to b the short way. */
 export const turnOf = (a: number, b: number): number => ((((b - a) % 360) + 540) % 360) - 180;

@@ -30,7 +30,7 @@ import { appView } from '../view';
 import type { Film, FilmKit, Place, Playing } from './film';
 import lines from './films.lines';
 import rules, { type Films } from './films.rules';
-import { FAR_OFF, FLIGHT, flight, flightSeconds, orbitOf, overland, paceAt, smooth, stillToGo } from './flight';
+import { FAR_OFF, FLIGHT, flight, flightSeconds, orbitOf, overland, paceAt, smooth, softer, stillToGo } from './flight';
 import { guardHands } from './guard';
 import { craftNow, StandIn, type HerCraft } from './her';
 import { setFilmHolds, setFilmPace, setFilmShown, setFilmWater } from './hold';
@@ -334,7 +334,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
         if (st.held === null) setFilmPace(paceAt(r.pt));
         if (r.pt <= FLIGHT.slows) settle(r, k, r.pt);
         play(0);
-        const s = smooth((r.t + r.in) / r.in);
+        const s = (r.far ? softer : smooth)((r.t + r.in) / r.in);
         look(r, s);
         if (r.skipped) home(s);
         else if (r.t >= 0) go('playing');
@@ -385,7 +385,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
       play(1 - smooth(r.pt / Math.min(0.35, r.out || 1)));
       if (flies) {
         const left = r.out - r.pt, slows = Math.min(FLIGHT.slows, r.out * 0.7);
-        look(r, r.from * (1 - smooth(r.pt / r.out)));
+        look(r, r.from * (1 - (r.far ? softer : smooth)(r.pt / r.out)));
         if (left < HUD) document.documentElement.classList.remove('lc-filming');
         if (left < slows) {
           if (st.held === null) setFilmPace(paceAt(left, slows));
