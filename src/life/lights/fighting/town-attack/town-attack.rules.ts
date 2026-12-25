@@ -116,6 +116,8 @@ export interface Attacker extends Steered<AttackerKind> {
   /** Columns its guns reach. */
   reach: number;
   at: Station;
+  /** (Fighting 37) Lightning took its mast. */
+  split?: boolean;
 }
 
 /** A ball in the air, of theirs or of the town's. */
@@ -229,6 +231,14 @@ export interface TownAttack {
   putOff(at: { x: number; z: number; heading: number; taken?: number; look?: number }): void;
   /** It went down on the beach: her gold is hers again. */
   sunkAshore(): void;
+  /** (Fighting 37) Hits given in `fn` all tell, with her at no helm or gun: a bolt or a bomb of hers, not her moored ships' guns. */
+  sure(fn: () => void): void;
+  /** (Fighting 37) A bolt or a blast at (x, z), `r` columns about: their boat, or its men on their way, are in it. True: they were, and the boat is gone. */
+  blown(x: number, z: number, r: number): boolean;
+  /** (Fighting 37) Lightning took this one's mast: it makes half its way. */
+  dismast(id: string): void;
+  /** (Fighting 37) They come on at half their pace for this many seconds (0: no longer). */
+  slowly(seconds: number): void;
   /** What they would take of her gold now. */
   stake(): number;
   /** How safe her gold is behind what stands now; null: no raid has come yet, or she has no town. */
@@ -245,7 +255,7 @@ const ARMS = {
   longship: { reach: 0, lay: 9, wait: 99, reload: 99 },
 } as const;
 const KINDS: readonly AttackKind[] = ['shelling', 'night', 'siege'];
-const LANDS = `${ATTACK_PREFIX}landing-`;
+export const LANDS = `${ATTACK_PREFIX}landing-`;
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /** Her gold at sea as a save has it; anything broken in it is no chase (`read` cannot pay it back: a sum that reads is kept). */
@@ -287,6 +297,9 @@ export default defineRules<TownAttackBag, TownAttack>({
     let tried = new Set<string>(), goal: { x: number; z: number } | null = null, stuck = 0, waited = 0, resumeIn = 0;
     let hulls: LandingHull[] = [], hitOf: (id: string) => void = () => {}, ashore: TownSeen | null = null;
     const told = new Map<string, number>();
+    // (Fighting 37) Her own bolt or bomb is what strikes now; until when they come on slowly (seconds of play).
+    let sure = false, slowTill = -Infinity;
+    const paceNow = (s: Attacker): number => (s.split ? 0.5 : 1) * (ctx.s.played < slowTill ? 0.5 : 1);
     const helm = helmsman<AttackerKind>(ctx, DIMS, 0.8);
 
     const claims = new Map<string, FoeClaim>();
@@ -330,14 +343,14 @@ export default defineRules<TownAttackBag, TownAttack>({
       if (id.startsWith(LANDS)) {
         if (!hulls.some((h) => h.id === id)) return;
         const last = told.get(id) ?? -Infinity;
-        if (hers && atHelmOf(ctx) === null && ctx.s.played - last < ATTACK.moored) return;
+        if (hers && !sure && atHelmOf(ctx) === null && ctx.s.played - last < ATTACK.moored) return;
         if (hers) told.set(id, ctx.s.played);
         return hitOf(id);
       }
       const s = a?.ships.find((q) => q.id === id);
       if (!a || !s || !afloat(s)) return;
       // (Her ships lying in harbour help the town's guns; they do not end it in one broadside. With her at a helm there they do their all.)
-      if (hers && !herAt) {
+      if (hers && !herAt && !sure) {
         if (s.spared > 0) return;
         s.spared = ATTACK.moored;
       }
@@ -453,7 +466,7 @@ export default defineRules<TownAttackBag, TownAttack>({
       const spec = SHIPS[s.kind], x = s.x, z = s.z;
       const open = (px: number, pz: number): boolean => helm.wet(px, pz) && helm.wet(px + 1.5, pz) && helm.wet(px - 1.5, pz) && helm.wet(px, pz + 1.5) && helm.wet(px, pz - 1.5);
       if (!goal || stuck > 3 || hyp(goal.x - s.x, goal.z - s.z) < 4) [goal, stuck] = [fleeTo(s, town.at, open), 0];
-      if (goal) helm.sailTo(s.id, s, goal, CHASE.pace[s.kind], spec.turn, dt);
+      if (goal) helm.sailTo(s.id, s, goal, CHASE.pace[s.kind] * (s.split ? 0.5 : 1), spec.turn, dt);
       const way = dt > 0 ? hyp(s.x - x, s.z - z) / dt : 0;
       s.way = way;
       stuck = way < 0.25 ? stuck + dt : 0;
@@ -689,7 +702,7 @@ export default defineRules<TownAttackBag, TownAttack>({
           a.lead = Math.min(a.lead, a.t);
           [s.mode, s.t] = ['comes', 0];
         } else if (s.mode === 'comes') {
-          const d = helm.sailTo(s.id, s, s.at, spec.pace, spec.turn, dt);
+          const d = helm.sailTo(s.id, s, s.at, spec.pace * paceNow(s), spec.turn, dt);
           // (It fires as it comes, once a building is in its reach.)
           s.load = Math.max(0, s.load - dt);
           if (s.load <= 0 && s.turned <= 0) {
@@ -769,7 +782,7 @@ export default defineRules<TownAttackBag, TownAttack>({
       town = null;
       claims.clear();
       held = null;
-      if (open && ctx.s.raid.under?.id === last.id) ctx.closeRaid({ repelled: last.over === 'beaten', burnt, stolen: false });
+      if (open && ctx.s.raid.under?.id === last.id) ctx.closeRaid({ repelled: last.over === 'beaten', burnt, stolen: false, prize: last.kind === 'siege' ? 'bomb' : 'lightning' });
       else ctx.emit('changed', null);
     }
 
@@ -846,6 +859,34 @@ export default defineRules<TownAttackBag, TownAttack>({
         held = gun;
       },
       struck: (id) => strike(id, true),
+      sure(fn) {
+        sure = true;
+        try {
+          fn();
+        } finally {
+          sure = false;
+        }
+      },
+      blown(x, z, r) {
+        const b = a?.boat;
+        if (!a || !b || b.phase === 'gone') return false;
+        // (The boat on its way; ashore, the boat on the sand and its men between it and her gold.)
+        const mix = (p: { x: number; z: number }, q: { x: number; z: number }, k: number): boolean => hyp(p.x + (q.x - p.x) * k - x, p.z + (q.z - p.z) * k - z) <= r;
+        const k = Math.max(0, Math.min(1, b.t / Math.max(0.1, b.lasts)));
+        const men = Math.max(0, Math.min(1, Math.min(b.t, b.lasts - b.t) / Math.max(0.1, b.run)));
+        if (!(b.phase === 'out' ? mix(b.from, b.shore, k) : b.phase === 'back' ? mix(b.shore, b.from, k) : mix(b.shore, b.gold, 0) || mix(b.shore, b.gold, men))) return false;
+        Object.assign(b, { phase: 'gone', t: 0, empty: true });
+        tried.add(b.ship);
+        ctx.emit('changed', null);
+        return true;
+      },
+      dismast(id) {
+        const s = a?.ships.find((q) => q.id === id);
+        if (s && afloat(s)) s.split = true;
+      },
+      slowly(seconds) {
+        slowTill = seconds > 0 ? ctx.s.played + seconds : -Infinity;
+      },
       landing(now, hit) {
         hitOf = hit;
         if (now.length === 0 && hulls.length === 0) return;
