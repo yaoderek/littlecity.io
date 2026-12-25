@@ -9,3 +9,19 @@ Only one thing matters: it must be a thrill. Tune it by flying it, again and aga
 6. The world must be drawn along a path no ship takes at speeds no ship reaches: load ahead of its nose, no holes, no freeze. 60 frames a second in flight; prepare the blast's meshes and shaders at launch. The edge of the world: a gentle turn back.
 7. On a phone: left thumb steers, a tap sets it off.
 The submarine is the submersible of Sea 43 (`src/life/lights/sea/boatyard/submersible`); she should look like a real little submarine worth wanting: see her at full size and redraw her if not. Another order (Home 37) moves her to the one shipyard. Scenes: `missile` (submarine off the Iron City, ready to fire), `missile-fleet` (a fleet of eight ahead), `missile-flight` (just launched). Bring filmed strips of three whole flights. Rules: `docs/studio/WAVE-2026-12-22.md`, its last section on checks first.
+
+## Result
+
+Flown from the submersible's helm: a click (a phone: its button), the hatch, a held breath, out of the water, and it is hers to steer until it hits, is set off, or runs dry.
+
+- **Flight**: `src/life/lights/sea/missile` (`flight.ts` the numbers, `pilot.ts` the eye and what it hits, `missile.rules.ts` price and what it does, `missile.show.ts` and `art.ts` how it looks, `sound.ts`). W/S and A/D or the mouse, Shift faster; cards and lines go while it flies.
+- **Breath**: held until the place it is aimed at stands whole, ten seconds at most.
+- **Hit**: the Free game's nuke at 1.8 times its size (`nukeNow` in `src/life/mischief/director.ts`). Buildings fall a few whole ones at a time, the next once the town shows the last. Free's own nuke keeps its old path.
+- **Skim**: two running sheets of water. **Helm line**: "click fires the missile" while one is aboard, nine languages. **Phone**: the button shows a missile.
+- **Scenes**: `missile`, `missile-fleet`, `missile-flight`, `missile-home`. All but `missile-flight` open looking out at the target; in ordinary play the helm keeps its top-down rest.
+
+Numbers, from filmed runs (`tools/missile-film.mjs`, headless, 1440 × 900): median frame 16.7 ms throughout. Longest frame of a hit on the Iron City 317 ms before the buildings were spread; in five runs since, 100, 83, 67, 250 and 83 ms. The 250 came once and was not found. City hit 24 buildings (skimming in at the wall, 15), her own home 16 (longest frame 67 ms), the fleet 7 of 8 ships in an earlier run.
+
+Seen on film: the city, the skim, the fleet, her own home, the phone's launch, steering and tap.
+
+Not done or not checked: the sound has never been listened to; a boss hit has not been seen in the game; the lines have been seen on screen only in English; no real phone.
