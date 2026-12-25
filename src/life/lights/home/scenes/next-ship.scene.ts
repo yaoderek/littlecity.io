@@ -8,7 +8,7 @@ import { byDay, writtenShip } from '@/life/lights/ships/scenes/yard-kit';
 export default defineScene({
   id: 'next-ship',
   name: 'The next ship, always in sight',
-  sees: 'A shipyard with its small house, a skiff of hers off it. In Missions, what the next ship still wants: “Cog: 240 more gold, 6 more Blocks”. Click the yard: every ship on its card costs gold and Blocks.',
+  sees: 'A shipyard with its small house, a skiff of hers off it. In Missions, what the next ship still wants: “Cog: 240 more gold, 6 more Blocks”. Build it, and the line goes on to the frigate: the gold to unlock her.',
   from: 'voyage',
   make({ st, seed, look }) {
     tellSea(st);

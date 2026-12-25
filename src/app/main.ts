@@ -632,8 +632,10 @@ function syncJobs(): void {
         say: (line, x, y) => toast.refuse(line, x, y),
         short: () => lightsUi.count.bump(false),
         track,
+        // (Home 37) A kind of ship unlocked: its sound.
+        unlocked: () => L!.momentOf(view.stage, 'unlocked'),
         fleet: () => dockUi?.openFleet(),
-        // (Sea 28) The ladder's "Show me": the guide's note and hand on the yard's next part, the view brought to it.
+        // (Sea 28) A slip's "Show me": the guide's note and hand on its missing Dock, the view brought to it.
         showMe: () => lightsUi.showYard?.() ?? false,
         // (Sea 34) The slip's launched ship: her card; the foot's "Shop": her card's Shop on the newest ship.
         shipCard: (id) => void dockUi?.openShip(id),

@@ -7,8 +7,7 @@ export type GiftKind = 'isleship';
 export interface GiftDef {
   /** The wonder that gives her (its slot on the chart: src/world/big/chart.ts). */
   wonder: string;
-  /** Sunk, she is built again at a shipyard of this level for this gold, in these minutes. */
-  slip: number;
+  /** Sunk, she is built again at a shipyard for this gold, in these minutes. */
   price: number;
   /** Blocks, besides (Home 33). */
   blocks: number;
