@@ -10,6 +10,9 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash
 jobs:
   check:
     strategy:
@@ -20,18 +23,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - run: date +%s > /tmp/began
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm ci --prefer-offline --no-audit --no-fund
       - if: matrix.what == 'typecheck'
-        run: npm run typecheck
+        run: npm run typecheck 2>&1 | tee out.log
       - if: matrix.what == 'lint'
-        run: npm run lint
+        run: npm run lint 2>&1 | tee out.log
       - if: matrix.what == 'digest'
         run: |
           d=$(node tools/digest.mjs 2>/dev/null | grep -v '^empire\.' | shasum | cut -d' ' -f1)
-          echo "digest $d"; [ "$d" = a3a8703fb59950ff03cc9336e7dadfab8110c48a ] || { echo "error: the Free game changed"; exit 1; }
+          echo "digest $d" | tee out.log; [ "$d" = a3a8703fb59950ff03cc9336e7dadfab8110c48a ] || { echo "error: the Free game changed" | tee -a out.log; exit 1; }
       - if: startsWith(matrix.what, 'tests')
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
@@ -39,4 +43,38 @@ jobs:
         run: |
           paths=$(printf '%s\n' "$MESSAGE" | sed -n 's/^tests: //p' | tr ' ' '\n' | grep -E '^(src|tests|tools)/[A-Za-z0-9_./-]+$' | tr '\n' ' ')
           [ -n "$paths" ] || { echo "no tests asked for"; exit 0; }
-          npx vitest run --project unit --passWithNoTests --shard="${PART#tests }" $paths
+          npx vitest run --project unit --passWithNoTests --shard="${PART#tests }" $paths 2>&1 | tee out.log
+      - if: always()
+        env:
+          WHAT: ${{ matrix.what }}
+          STATUS: ${{ job.status }}
+        run: |
+          mkdir -p answer; n="$(printf '%s' "$WHAT" | tr ' /' '--')"
+          took="$(sed $'s/\x1b\\[[0-9;]*m//g' out.log 2>/dev/null | sed -nE 's/^ *(Duration +[0-9.]+m?s).*/, \1/p' | tail -1)"
+          echo "$WHAT: $STATUS$took, the job $(( $(date +%s) - $(cat /tmp/began) )) s" > "answer/$n.txt"
+          # The files that took fifteen seconds or more: cut them, or weigh them in tests/helpers/even.ts.
+          sed $'s/\x1b\\[[0-9;]*m//g' out.log 2>/dev/null | grep -oE '[A-Za-z0-9_./-]+\.test\.ts \([0-9]+ tests?[^)]*\) +[0-9]+ms' | awk '{n=$NF; sub("ms","",n); if (n>=15000) printf "  %d s  %s\n", n/1000, $1}' >> "answer/$n.txt" || true
+          [ "$STATUS" = success ] || sed $'s/\x1b\\[[0-9;]*m//g' out.log 2>/dev/null | grep -E "error|FAIL|AssertionError|✖|^ +[0-9]+:[0-9]+ |^ +[-+] |❯ src|Tests |digest" | cut -c1-600 | awk '!s[$0]++' | head -60 >> "answer/$n.txt" || true
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: 'answer-${{ strategy.job-index }}', path: answer, retention-days: 1 }
+
+  # The answer goes to the branch checked/<name> as a commit's message, read with plain git: GitHub's API allows all of us
+  # together 5,000 questions an hour, and ten builders asking for their checks used them up (2026-12-24).
+  answer:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with: { path: answers, merge-multiple: true }
+      - env:
+          RESULT: ${{ needs.check.result }}
+        run: |
+          { echo "$RESULT $GITHUB_SHA"; echo; cat answers/*.txt; } > message.txt
+          git config user.name check; git config user.email check@users.noreply.github.com
+          c="$(git commit-tree "$(git hash-object -t tree -w /dev/null)" -F message.txt)"
+          git push -q -f origin "$c:refs/heads/checked/${GITHUB_REF_NAME#try/}"

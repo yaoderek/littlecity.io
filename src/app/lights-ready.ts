@@ -36,6 +36,7 @@ import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { TownBuilder } from '@/scenario/builder';
 import { TIME } from '@/style/time';
 import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type EmpireWorld } from '@/world/big/empire-world';
+import { layRuins } from '@/world/big/ruins';
 import { setBuildGate } from '@/world/world';
 import { FIRST_EVENING, FIRST_YEAR, relitIn, type LightsBoot } from './lights';
 import { worksScene, WORKS_SCENE } from './ready/pieces';
@@ -300,7 +301,9 @@ export class Stage {
   constructor(seed: number) {
     this.seed = seed;
     // (Platform 06: on the landing a new Empire gets, so a scene is what a player has.)
-    this.g = generateEmpireWorld(seed, { landing: LANDING });
+    const g = generateEmpireWorld(seed, { landing: LANDING });
+    // (Home 35) Its ruins as the page lays them when it opens.
+    this.g = { ...g, ...layRuins({ ...g, state: {} }) };
     this.fire = this.g.plan.landing.fire;
     // (Platform 14c) The game the scene is handed to takes its districts as worked out here, not again.
     // (Platform 14e) Only those round the fire and those the scene holds are worked out and dressed here (`stageFocus`);

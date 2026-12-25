@@ -24,8 +24,6 @@
 //   yard-part    (Sea 24) Build a shipyard: four Docks, two by two, out from the shore, their squares pale on the water
 //   yard-ship    Click the shipyard and build a ship
 //   fleet-helm   Her first ship launched: click her and take the helm (Home 30: hers, whoever has steered the first boat)
-//   yard-grow    (Sea 24) Grow your shipyard: a small house behind its slip (the cog, upgrades to level 2), its
-//                squares pale on the ground; the tiers after it are the yard card's to tell
 //   sail-out     Sail to the nearest thing in the mist worth it (a wreck, a dead lighthouse)
 //
 // Read from the facts alone (./steps.ts `Facts`), like every step; no clock. Owner: Slice.
@@ -135,17 +133,6 @@ function earnStep(kind: Earner): Step {
   };
 }
 
-/** (Sea 24) Her shipyard has grown past its first tier (its next part is no longer the small house). */
-export const yardGrown = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yard.part !== 'shed' && (f.yard.tier ?? 2) >= 2;
-/** (Sea 28) Her shipyard is as big as it grows. */
-export const yardTop = (f: Facts): boolean => f.yards > 0 && !!f.yard && f.yard.part === null;
-
-/** (Sea 28) What each part's step asks, in words: the slip's missing Dock, or the part grown onto the yard. */
-const YARD_ASK = { slip: 'yard.mend', shed: 'yard.grow-house', long: 'yard.grow-dock', quay: 'yard.grow-dock', loft: 'yard.grow-house', works: 'yard.grow-house' } as const;
-/** (Sea 40) The Iron City is hers and her yard is whole but for its iron works: that is asked for. */
-export const worksAsked = (f: Facts): boolean => f.yards > 0 && f.yard?.part === 'works';
-/** (Sea 40) Her yard has its iron works and she has no ironclad yet: she is to build one. */
-export const ironcladAsked = (f: Facts): boolean => (f.yard?.tier ?? 0) >= 6 && f.ironclad !== true;
 /**
  * (Sea 28) A yard step's note: its ask till the piece is in hand; in hand, the Blocks it is short, else that one click
  * on a pale square lays the whole part; nowhere beside the yard for it, that plainly.
@@ -153,7 +140,6 @@ export const ironcladAsked = (f: Facts): boolean => (f.yard?.tier ?? 0) >= 6 && 
 function yardSaid(f: Facts, ask: Parameters<typeof yardLines.line>[0]): string {
   const y = f.yard;
   if (!y?.part) return yardLines.line(ask);
-  if (y.cramped) return yardLines.line('yard.cramped');
   if (f.inHand !== PART_PIECE[y.part]) return yardLines.line(ask);
   return y.short > 0 ? halfLines.line('half.blocks', { n: y.short }) : yardLines.line('yard.put');
 }
@@ -161,18 +147,17 @@ function yardSaid(f: Facts, ask: Parameters<typeof yardLines.line>[0]): string {
 function yardPoint(f: Facts): readonly Target[] {
   const y = f.yard;
   if (!y?.part) return [];
-  if (y.cramped) return [{ world: 'yard' }];
   if (f.inHand === PART_PIECE[y.part] && y.short > 0) return BLOCKS;
   return [{ world: 'part' }];
 }
 /** (Sea 28) The piece a yard step wants, ringed on the bar till it is in hand. */
 function yardLook(f: Facts): { ui: string } | null {
   const part = f.yard?.part;
-  return !part || f.yard?.cramped || f.inHand === PART_PIECE[part] ? null : item(PART_PIECE[part]);
+  return !part || f.inHand === PART_PIECE[part] ? null : item(PART_PIECE[part]);
 }
 
 /** (Home 30) The steps that ask for a click on something of the town's: done with nothing in hand (../index.ts puts the piece away). */
-export const CLICKS_TOWN: ReadonlySet<string> = new Set(['fell', 'set-sail', 'bring-home', 'yard-ship', 'fleet-helm', 'yard-ironclad']);
+export const CLICKS_TOWN: ReadonlySet<string> = new Set(['fell', 'set-sail', 'bring-home', 'yard-ship', 'fleet-helm']);
 
 /** (Home 30) She has had the helm of a ship from her yard: this sitting, or the step taught before (an older save's: any helm). */
 const shipHelmed = (f: Facts): boolean => f.seen.has('ship-helm') || f.taught.has('fleet-helm');
@@ -364,16 +349,14 @@ export const HALF_HOUR: readonly Step[] = [
     look: yardLook,
   },
   {
-    // (Sea 28) Her yard's next part while it is under way (some of it laid; Home 30: of itself only till the yard has grown
-    // once, for after that any shape does and the yard says so), or its slip missing a Dock: this yard's
-    // squares, never a new yard's. Also what a tap on Missions' "Grow your shipyard", or the yard card's "Show me", says
-    // and points at for any tier (./todo.ts, ../shipyard.ts).
+    // (Sea 28) Her yard's slip is missing a Dock: this yard's square, never a new yard's. (Home 37: nothing else of the yard is
+    // asked for: however big it is, it builds every ship.) Also what the yard card's "Show me" says and points at.
     id: 'yard-next',
     chapter: 3,
     kind: 'do',
     again: true,
-    when: (f) => f.yards > 0 && !f.atHelm && !!f.yard?.part && (f.yard.part === 'slip' || (f.yard.begun === true && (f.yard.tier ?? 1) < 2)),
-    text: (f) => yardSaid(f, f.yard?.part ? YARD_ASK[f.yard.part] : 'yard.grow'),
+    when: (f) => f.yards > 0 && !f.atHelm && f.yard?.part === 'slip',
+    text: (f) => yardSaid(f, 'yard.mend'),
     point: yardPoint,
     look: yardLook,
   },
@@ -397,49 +380,10 @@ export const HALF_HOUR: readonly Step[] = [
     goal: true,
     // (Sea 34) Once she is afloat: while her ship was still on the slip this pointed at the first boat.
     when: (f) => (f.afloat ?? f.ships) > 0 && f.boat.repaired && !f.atHelm && !shipHelmed(f),
-    // (A second ship, or a yard grown without it: she is past it.)
-    done: (f) => shipHelmed(f) || f.ships > 1 || (f.ships > 0 && yardGrown(f)),
+    // (A second ship: she is past it.)
+    done: (f) => shipHelmed(f) || f.ships > 1,
     text: () => halfLines.line('half.helm'),
     point: () => [{ world: 'ship' }],
-  },
-  {
-    // (Sea 24) Derek, 2026-12-16: "if you build [an upgrade to your shipyard] then you have access to more". Once her
-    // ship is out and her helm taken: the small house behind the slip, its squares pale on the ground (the rules'
-    // `Yard.grow`), the House pointed at. Done the moment the yard is past its first tier, by any route. (Sea 28) The
-    // tiers after it: Missions keep "Grow your shipyard" and a tap on it, or the yard card's "Show me", shows them.
-    id: 'yard-grow',
-    chapter: 3,
-    kind: 'do',
-    goal: true,
-    when: (f) => f.yards > 0 && f.ships > 0 && shipHelmed(f) && f.yard?.part === 'shed' && !f.atHelm,
-    done: yardGrown,
-    text: (f) => yardSaid(f, 'yard.grow-house'),
-    point: yardPoint,
-    look: yardLook,
-  },
-  {
-    // (Sea 40) The Iron City is hers: an iron works beside the yard, its squares pale on the ground.
-    id: 'yard-iron-works',
-    // (Late in the story: never counted as taught by an empire opened at chapter 4 or later.)
-    chapter: 9,
-    kind: 'do',
-    goal: true,
-    when: (f) => worksAsked(f) && !f.atHelm,
-    done: (f) => (f.yard?.tier ?? 0) >= 6,
-    text: (f) => yardSaid(f, 'yard.grow-works'),
-    point: yardPoint,
-    look: yardLook,
-  },
-  {
-    // (Sea 40) And in it, the ironclad: the yard pointed at (its card has her price in gold and Blocks).
-    id: 'yard-ironclad',
-    chapter: 9,
-    kind: 'do',
-    goal: true,
-    when: (f) => ironcladAsked(f) && !f.atHelm,
-    done: (f) => f.ironclad === true,
-    text: () => yardLines.line('yard.build-ironclad'),
-    point: () => [{ world: 'yard' }],
   },
   {
     // Out at sea: the nearest thing worth sailing to. Said ashore; the logbook keeps it.

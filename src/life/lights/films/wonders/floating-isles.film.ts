@@ -4,7 +4,7 @@
 
 import { HUNG } from '../../fighting/wonder-fights/floating-isles/place';
 import { stageIsles } from '../../fighting/wonder-fights/floating-isles/acting';
-import { Birds, share } from './stagecraft';
+import { Birds, share, stillThere } from './stagecraft';
 import { defineWonder } from './wonder';
 
 export default defineWonder({
@@ -24,8 +24,9 @@ export default defineWonder({
     stageIsles(k.stage, (i, out) => {
       // Each in its turn, round the ring; the highest last.
       const u = share(now, 0.7 + i * 0.75, 5.2 + i * 0.75), w = Math.sin(u * Math.PI * 2) * Math.sin(u * Math.PI);
-      out.down = 1.5 * Math.sin(u * Math.PI) ** 2 * (i % 2 ? 1 : -0.8);
-      out.tilt = 0.24 * w;
+      const still = stillThere();
+      out.down = still * 1.5 * Math.sin(u * Math.PI) ** 2 * (i % 2 ? 1 : -0.8);
+      out.tilt = still * 0.24 * w;
       out.way = i * 1.05 + u * 1.6;
     });
     return {

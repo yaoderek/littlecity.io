@@ -125,6 +125,19 @@ export function buyPowerOf(ctx: Ctx, name: string): boolean {
   return true;
 }
 
+/** (Fighting 37) Hers for nothing (a gift, a raid beaten, a treasure): the next one's price is as it was. */
+export function givePowerOf(ctx: Ctx, name: string, n = 1): boolean {
+  const p = powerNamed(name);
+  if (!p || !(n > 0)) return false;
+  if (p.raid) ctx.s.powers[raidPower(p)] = (ctx.s.powers[raidPower(p)] ?? 0) + n;
+  else {
+    const bag = powersBag(ctx, true);
+    bag.held[name] = (bag.held[name] ?? 0) + n;
+  }
+  ctx.emit('changed', null);
+  return true;
+}
+
 const water = (ctx: Ctx, x: number, z: number): boolean => (ctx.isWater ? ctx.isWater(Math.round(x), Math.round(z)) : true);
 
 /** Columns from (x, z) to the segment a–b, and how far along it (0..1) the nearest point lies. */

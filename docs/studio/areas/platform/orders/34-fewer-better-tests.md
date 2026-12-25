@@ -59,7 +59,7 @@ Cut whole (bring one back with `git checkout c444df2b1~1 -- <file>`):
 - `src/app/ready/every-scene/*` (24 files and their check): never ran in the gate; `src/app/ready/scenes.test.ts` replaces them (first 8 scenes; since section 3 the full run only, all of them with LC_FULL=1)
 
 Trimmed to what guards saves, gold, crashes and being stuck: `app/lights`, `life/raid/raid`, `home/block-kinds`, `home/bread`, `home/first-shape`, `lights/raid/defence`, `world/big/towns`, `world/big/empire-world`, `empire/lights/sim`, `opening/sound`, `sea/fishing`, `lighthouses/firstlight`, `life/under-fire`.
-New: `sea/boatyard/pays-once.test.ts`, the one gold rule kept out of the Boatyard's scenes test.
+New then, gone with the Boatyard (one shipyard): `sea/boatyard/pays-once.test.ts`.
 
 ### 2. Scenes, balance, then the rest by folder
 Bring one back with `git checkout 2dd412481 -- <file>`.

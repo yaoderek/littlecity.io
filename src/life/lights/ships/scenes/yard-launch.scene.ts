@@ -20,7 +20,7 @@ export default defineScene({
     const height = st.g.terrain.height;
     const water = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < EMPIRE_SIZE && z < EMPIRE_SIZE && height[x + z * EMPIRE_SIZE] === 0;
     const yard = findPieceYards(st.b.world, water)[0];
-    if (!yard || yard.slip < SHIPS.pathfinder.slip) return look;
+    if (!yard) return look;
     // WRITTEN: her price paid (the gold left), and her on the slip since her time less LAUNCH_IN.
     st.grant({ setGold: 600 });
     const s = st.e.snapshot() as { ships: { id: number; kind: string; state: string; startedAt: number; yard: string; route: null }[]; nextShip: number };

@@ -14,22 +14,24 @@ import { splashAt, warmHits } from '@/life/lights/fighting/blast/hit';
 import { ashMesh, dustMesh, dustWallMesh, emberMesh, fireLobeMesh, firelightMesh, nukeCoreMesh, shockBandMesh, shockRingMesh, smokeMesh, sprayMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
-import { powderSmokeMesh } from '@/parts/lights/battle';
+import { MISSILE_HATCH } from '@/parts/actors/ships/boats/submersible/submersible';
 import { Fx } from '../acts/gun.show';
 import { crownMesh } from '../life/splash';
 import { strokeMesh } from '../meshes';
-import { lidMesh, missileMesh, tracerMesh, tubeMesh, windMesh } from './art';
+import { flameMesh, lidMesh, missileMesh, tracerMesh, tubeMesh, windMesh } from './art';
 import { FLIGHT, noseOf } from './flight';
 import { flownOn, type Flown } from './pilot';
 import { missileSound, type MissileSound } from './sound';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const SIZE = 1.15;
-/** The trail: a puff every `every` columns, this many at most, staying this long (seconds) and growing to this. */
-const TRAIL = { every: 1.5, most: 420, life: 26, grow: 1.5, wide: 1.25 } as const;
-/** The top of her tower (../boatyard/submersible: columns ahead of her middle, over the water). */
-const HATCH = { z: 0.05, y: 1.08 } as const;
-const WIND = { n: 22, ahead: 26 } as const;
+/** The trail: a puff every `every` columns, this many at most, staying this long (seconds) and growing to this; the first `near` go sooner, off the boat. */
+const TRAIL = { every: 0.85, most: 760, life: 24, grow: 1.6, wide: 1.4, near: 22 } as const;
+/** Its flame: how wide and long (columns). */
+const FLAME = { wide: 0.25, long: 1.15 } as const;
+/** Her missile's hatch (columns ahead of her middle, over the water). */
+const HATCH = { z: MISSILE_HATCH.z, y: MISSILE_HATCH.y + 0.06 } as const;
+const WIND = { n: 30, ahead: 22 } as const;
 
 /** Everything the nuke draws: each once before it is wanted, one a frame, so the bang costs no long frame. */
 const NUKE_MESHES: readonly (() => MeshData)[] = [
@@ -66,26 +68,25 @@ interface State {
   gone: number;
   warm: InstanceHandle[];
   clock: number;
+  boil: number;
   burst: boolean;
   wakeAt: number;
   close: number;
   m: number[];
 }
 
-/** The column of water it comes up through. */
+/** The water it bursts out of: a tall crown thrown open, a wider and lower one round it, drops falling back. */
 function launchSpray(st: State, x: number, z: number): void {
-  splashAt(st.fx, st.stage, x, z, 3);
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2.4, r = i === 0 ? 0 : 0.7 + (i % 3) * 0.35, tall = 3.4 - r;
-    st.fx.play('missile-crown', () => crownMesh(11), 1.25 + (i % 3) * 0.12, (t, m) => {
-      const w = (0.9 + 1.5 * easeOut(t)) * Math.min(1, (1 - t) * 4);
-      place(x + Math.cos(a) * r * (1 + t), SEA_Y - 0.05, z + Math.sin(a) * r * (1 + t), a, w, Math.max(0.02, tall * Math.sin(Math.PI * Math.min(1, t * 1.15) ** 0.7)), w, m);
-    }, i * 0.025);
-  }
-  for (let i = 0; i < 16; i++) {
-    const a = i * 2.399, out = 0.6 + 2.6 * rand(i, 'spray'), up = 3 + 4.5 * rand(i, 'high');
+  splashAt(st.fx, st.stage, x, z, 0.6);
+  for (const [i, [wide, tall, life, wait]] of ([[1.5, 4.6, 1.1, 0], [2.6, 2.9, 1.25, 0.05], [4, 1.5, 1.4, 0.11]] as const).entries())
+    st.fx.play('missile-crown', () => crownMesh(11), life, (t, m) => {
+      const w = wide * (0.45 + 0.85 * easeOut(t)) * Math.min(1, (1 - t) * 4);
+      place(x, SEA_Y - 0.06, z, i * 0.9, w, Math.max(0.02, tall * Math.sin(Math.PI * Math.min(1, t * 1.1) ** 0.62)), w, m);
+    }, wait);
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.399, out = 1 + 3.6 * rand(i, 'spray'), up = 1.4 + 3.4 * rand(i, 'high');
     st.fx.play('missile-spray', sprayMesh, 1.5, (t, m) => {
-      const s = 0.95 * Math.min(1, t * 9) * (1 - t) ** 0.7 * (0.6 + 0.6 * rand(i, 'big'));
+      const s = 0.42 * Math.min(1, t * 9) * (1 - t) ** 0.7 * (0.6 + 0.6 * rand(i, 'big'));
       place(x + Math.cos(a) * out * t, SEA_Y + up * 4 * t * (1 - t) + 0.1, z + Math.sin(a) * out * t, a, s, s, s, m);
     }, 0.02 + i * 0.012);
   }
@@ -94,7 +95,7 @@ function launchSpray(st: State, x: number, z: number): void {
 export default defineSystem<State>({
   id: 'lights.sea.missile',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, of: null, body: null, flames: [], hatch: null, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, burst: false, wakeAt: 0, close: 0, m: [...HIDDEN] }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, of: null, body: null, flames: [], hatch: null, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, boil: 0, burst: false, wakeAt: 0, close: 0, m: [...HIDDEN] }),
   update(st, dt) {
     const o = flownOn(st.stage);
     if (!o && !st.of && !st.trail.length && !st.fx.count) return;
@@ -108,8 +109,13 @@ export default defineSystem<State>({
       st.wakeAt = 0;
       st.close = 0;
       warmHits(st.fx);
+      st.boil = 0;
+    }
+    // (The water boils over her as long as the breath is held.)
+    if (o?.phase === 'breath' && (st.boil -= dt) <= 0) {
+      st.boil = 0.4;
       for (let i = 0; i < 9; i++) {
-        const a = i * 2.2, r = 0.25 + 0.5 * rand(i, 'boil');
+        const a = i * 2.2 + st.clock, r = 0.25 + 0.5 * rand(i, 'boil');
         st.fx.play('life-crown', () => crownMesh(6), 0.4, (t, m) => {
           const w = 0.3 + 0.7 * t;
           place(o.from.x + Math.cos(a) * r, SEA_Y - 0.04, o.from.z + Math.sin(a) * r, a, w, Math.max(0.01, 0.7 * w * Math.sin(Math.PI * t)), w, m);
@@ -140,22 +146,26 @@ export default defineSystem<State>({
       st.body.setMatrix(fly(f.x, f.y, f.z, yaw, pitch, f.bank, SIZE, st.m));
       // Its flame: as long as its fuel lasts, white at its heart; the last three seconds it coughs.
       const left = f.fuel / FLIGHT.fuel, cough = f.fuel <= 0 ? 0 : f.fuel < 3 && Math.sin(st.clock * 23) * Math.sin(st.clock * 7.3) > 0.25 ? 0.35 : 1;
-      while (st.flames.length < 5) st.flames.push(spawn(() => fireLobeMesh(st.flames.length, [3, 2, 2, 1, 0][st.flames.length]!)));
-      const long = (0.5 + 0.75 * left) * cough * (f.boosting ? 1.7 : 1);
-      st.flames.forEach((h, i) => {
-        const back = (0.8 + (i * 0.24 + 0.02) * long) * SIZE + 0.05 * Math.sin(st.clock * 40 + i * 2), s = [0.3, 0.36, 0.3, 0.22, 0.13][i]! * (0.55 + 0.45 * long) * cough * (0.88 + 0.12 * Math.sin(st.clock * 57 + i));
-        h.setMatrix(place(f.x - n[0] * back, f.y - n[1] * back, f.z - n[2] * back, i + st.clock * 9, s, s, s, st.m));
-        h.setParams(1);
-      });
-      // The trail, a puff every so far along the way flown.
+      if (!st.flames.length) st.flames.push(spawn(flameMesh));
+      const lick = 1 + 0.1 * Math.sin(st.clock * 61) + 0.07 * Math.sin(st.clock * 97 + 1), back = 0.74 * SIZE;
+      const wide = FLAME.wide * (0.6 + 0.4 * cough) * (f.boosting ? 1.2 : 1) * (2 - lick), far = FLAME.long * (0.45 + 0.55 * left) * cough * (f.boosting ? 1.5 : 1) * lick;
+      const flame = fly(f.x - n[0] * back, f.y - n[1] * back, f.z - n[2] * back, yaw, pitch, f.bank, 1, st.m);
+      for (let c = 0; c < 3; c++) {
+        flame[c] = flame[c]! * wide;
+        flame[4 + c] = flame[4 + c]! * wide;
+        flame[8 + c] = flame[8 + c]! * far;
+      }
+      st.flames[0]!.setMatrix(far < 0.01 ? HIDDEN : flame);
+      st.flames[0]!.setParams(1);
+      // The trail, a puff every so far along the way flown (behind the eye: it is seen on a turn, and from where the blast is watched).
       const flown = f.age * FLIGHT.speed;
       while (st.puffs * TRAIL.every < flown && f.fuel > 0) {
-        const back = flown - st.puffs * TRAIL.every + 1.1, i = st.puffs++, look = i % 3;
+        const back = flown - st.puffs * TRAIL.every + 4.2, i = st.puffs++, look = i % 3;
         if (st.trail.length >= TRAIL.most) {
           const old = st.trail.shift()!;
           st.spare[old.turn % 3]!.push(old.h);
         }
-        st.trail.push({ h: st.spare[look]!.pop() ?? spawn(() => powderSmokeMesh(look)), x: f.x - n[0] * back, y: f.y - n[1] * back - 0.05, z: f.z - n[2] * back, born: st.clock, big: TRAIL.wide * (0.8 + 0.4 * rand(i, 'puff')), turn: i, set: false });
+        st.trail.push({ h: st.spare[look]!.pop() ?? spawn(() => smokeMesh(false, look, 2)), x: f.x - n[0] * back, y: f.y - n[1] * back - 0.05, z: f.z - n[2] * back, born: st.clock, big: TRAIL.wide * (0.85 + 0.3 * rand(i, 'puff')), turn: i, set: false });
       }
       // Lines of wind: they hang in the air and it goes by them.
       const across: [number, number, number] = [Math.cos(yaw), 0, -Math.sin(yaw)], fast = f.speed / FLIGHT.speed;
@@ -163,33 +173,34 @@ export default defineSystem<State>({
       st.wind.forEach((w, i) => {
         const ahead = (w.x - f.x) * n[0] + (w.y - f.y) * n[1] + (w.z - f.z) * n[2];
         if (w.y < -50 || ahead < -4 || ahead > WIND.ahead * 2) {
-          const k = Math.floor(st.clock * 60), a = rand(i, k, 'way') * Math.PI * 2, r = 2.2 + 5 * rand(i, k, 'off'), d = (w.y < -50 ? rand(i, 'at') : 0.6 + 0.6 * rand(i, k, 'far')) * WIND.ahead;
+          const k = Math.floor(st.clock * 60), a = rand(i, k, 'way') * Math.PI * 2, r = 1.5 + 3.8 * rand(i, k, 'off') ** 1.5, d = (w.y < -50 ? rand(i, 'at') : 0.4 + 0.8 * rand(i, k, 'far')) * WIND.ahead;
           w.x = f.x + n[0] * d + across[0] * Math.cos(a) * r;
           w.y = Math.max(SEA_Y + 0.4, f.y + n[1] * d + Math.sin(a) * r);
           w.z = f.z + n[2] * d + across[2] * Math.cos(a) * r;
-          w.long = 1.6 + 2.6 * rand(i, k, 'long');
+          w.long = 2.5 + 3.5 * rand(i, k, 'long');
         }
-        const m = fly(w.x, w.y, w.z, yaw, pitch, 0, 1, st.m), thin = 0.028, l = w.long * fast * fast;
+        const m = fly(w.x, w.y, w.z, yaw, pitch, 0, 1, st.m), thin = 0.06, l = w.long * fast * fast;
         for (let c = 0; c < 3; c++) {
           m[c] = m[c]! * thin;
           m[4 + c] = m[4 + c]! * thin;
           m[8 + c] = m[8 + c]! * l;
         }
         w.h.setMatrix(m);
-        w.h.setParams(0.5);
+        w.h.setParams(1);
       });
       // Skimming: two fans of spray thrown out, and a white line left on the water.
       if (f.skims && flown > st.wakeAt) {
-        st.wakeAt = flown + 1.5;
+        st.wakeAt = flown + 2.6;
+        const k0 = Math.floor(flown);
         for (const s of [1, -1]) {
-          const x = f.x - n[0] * 0.9, z = f.z - n[2] * 0.9;
-          st.fx.play('missile-spray', sprayMesh, 0.8, (t, m) => {
-            const out = s * (0.3 + 2.2 * easeOut(t)), k = 0.55 * Math.min(1, t * 8) * (1 - t);
-            place(x + across[0] * out, SEA_Y + 0.1 + 3 * t * (1 - t), z + across[2] * out, s, k, k, k, m);
-          });
-          st.fx.play('missile-wake', strokeMesh, 2.6, (t, m) => {
-            const out = s * (0.12 + 0.7 * easeOut(t));
-            place(x + across[0] * out, SEA_Y + 0.03, z + across[2] * out, yaw, 0.34 * (1 - t), 1, 2.6, m);
+          const x = f.x - n[0] * 0.7, z = f.z - n[2] * 0.7, big = 0.3 + 0.22 * rand(k0, s, 'fan'), high = 2.6 + 2.4 * rand(k0, s, 'up');
+          for (const late of [0, 0.03]) st.fx.play('missile-spray', sprayMesh, 0.6, (t, m) => {
+            const out = s * (0.35 + (1.9 - late * 20) * easeOut(t)), k = big * Math.min(1, 0.4 + t * 6) * (1 - t);
+            place(x + across[0] * out + n[0] * late * 40, SEA_Y + 0.05 + high * t * (1 - t), z + across[2] * out + n[2] * late * 40, s, k, k, k, m);
+          }, late);
+          st.fx.play('missile-wake', strokeMesh, 1, (t, m) => {
+            const out = s * (0.16 + 0.9 * easeOut(t));
+            place(x + across[0] * out, SEA_Y + 0.03, z + across[2] * out, yaw - s * 0.12, 0.09 * (1 - t), 1, 3.1, m);
           });
         }
       }
@@ -225,18 +236,18 @@ export default defineSystem<State>({
     // The trail stays in the sky: each puff opens behind it, hangs, and thins away at the end.
     let kept = 0;
     for (const p of st.trail) {
-      const age = st.clock - p.born;
-      if (age > TRAIL.life) {
+      const age = st.clock - p.born, life = p.turn < TRAIL.near ? 5 : TRAIL.life, thins = p.turn < TRAIL.near ? 3 : 7;
+      if (age > life) {
         p.h.setMatrix(HIDDEN);
         st.spare[p.turn % 3]!.push(p.h);
         continue;
       }
       st.trail[kept++] = p;
-      if (age > TRAIL.grow && age < TRAIL.life - 7) {
+      if (age > TRAIL.grow && age < life - thins) {
         if (p.set) continue;
         p.set = true;
       }
-      const s = p.big * (0.14 + 0.86 * easeOut(Math.max(0, age - 0.1) / TRAIL.grow)) * Math.min(1, (TRAIL.life - age) / 7);
+      const s = p.big * (0.16 + 0.84 * easeOut(Math.max(0, age - 0.05) / TRAIL.grow)) * Math.min(1, (life - age) / thins);
       p.h.setMatrix(place(p.x, p.y, p.z, p.turn * 1.7, s, s * 0.9, s, st.m));
     }
     st.trail.length = kept;

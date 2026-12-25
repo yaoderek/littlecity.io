@@ -24,6 +24,7 @@ import type { CellKey, Dir4 } from '@/core/grid';
 import type { HarbourKind } from '@/core/whole';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
+import type { RuinWhat } from '@/world/big/ruins';
 import type { Light, LightMask } from './light';
 import type { SeaLight } from './lights/sea/water';
 import type { GiftKind } from './lights/sea/gifts';
@@ -152,12 +153,10 @@ export interface BattleResult {
 export interface Yard {
   key: string;
   at: CellKey;
-  /** (Sea 24) Its tier, 1–5 (src/empire/lights/sea/yard.ts): a ship needs SHIPS[kind].slip. */
+  /** (Sea 24) Its tier, 1–5 (src/empire/lights/sea/yard.ts): how big it looks (Home 37: no ship waits for it). 0: a Dock of its slip is gone, nothing is built. */
   slip: number;
   /** (Sea 24) The same: its tier. */
   tier?: number;
-  /** (Sea 40) The tier it can grow to: 5, or 6 (its iron works) once the Iron City is hers. */
-  top?: number;
   /**
    * (Sea 24) Where its next tier goes (the part, its columns still to build, its houses' ground), or null at the top.
    * (Sea 28) `slip`: Docks of its slip to put back (tier 0); `moved`: not in its usual place (taken), beside the yard
@@ -167,20 +166,25 @@ export interface Yard {
   grow?: { part: 'slip' | 'shed' | 'long' | 'quay' | 'loft' | 'works'; cols: readonly { x: number; z: number }[]; y: number; moved?: boolean; cramped?: boolean; more?: number; onto?: readonly { x: number; z: number }[] } | null;
   /** (Sea 28) A yard of pieces: its pieces as the rules read them (src/empire/lights/sea/yard.ts `YardPiece`), drawn so. */
   pieces?: readonly { kind: 'slip' | 'quay' | 'shed' | 'loft' | 'works' | 'more'; cols: readonly { x: number; z: number }[]; y: number; dx: number; dz: number; n: number; x: number; z: number; tops?: readonly number[] }[];
-  /** (Sea 40) `blocks`: what she costs besides her gold. The ironclad is offered once the Iron City is hers. */
-  offers: readonly { kind: ShipKind; price: number; blocks?: number; minutes: number; can: boolean }[];
+  /**
+   * (Home 37) The one list of ships, small to great, the same at every yard. `unlock`: gold to unlock her kind, once (0: it is);
+   * `price` and `blocks`: each ship of it; `can`: she can be laid down now.
+   */
+  offers: readonly { kind: ShipKind; unlock: number; price: number; blocks: number; minutes: number; can: boolean }[];
   /** A ship on the slip now (its id), or null. */
   building: number | null;
 }
-/** (Sea 43) A Boatyard of hers (./lights/sea/boatyard.ts). */
+/** (Sea 43) A shipyard of hers that is one whole boathouse, from an older town (./lights/sea/boatyard.ts). */
 export interface Boatyard extends Yard {
   house: CellKey;
   /** The way it runs, from its back to the water. */
   rot: Dir4;
+  /** Docks to put back in its slip at level 0; else those to its next level (null: the top). */
   more: number | null;
   /** The Docks built onto it, in the order they were reached from its slip. */
   onto: readonly CellKey[];
 }
+export const isBoathouse = (y: Yard): y is Boatyard => 'house' in y;
 /** Stage 4: one of the player's own towns (the landing, and each Flag planted more than 40 columns from another). */
 export interface HomeTown {
   id: string;
@@ -230,6 +234,9 @@ export interface Find {
   x: number;
   z: number;
   landmass: number;
+  /** (Home 35) A ruin worth mending: the building it was, and the way its door looks (src/world/big/ruins.ts). */
+  what?: RuinWhat;
+  face?: number;
 }
 
 /**
@@ -327,6 +334,8 @@ export type EarnedWhy = 'rate' | 'gather' | 'auto' | 'job' | 'salvage' | 'deal' 
 export interface EmpireEvents {
   /** A raid's loss was taken (`raidOver`, or a raid never reported closed by the rules): `gold` carried off. */
   raidEnded: { id: number; repelled: boolean; burnt: number; gold: number };
+  /** (Home 35) A ruin worth mending was mended: `sight`, columns round it that its gift shows her on the map. */
+  mended: { id: string; what: RuinWhat; x: number; z: number; sight: number };
   /** The player first reached a survivor town (its boat or light): +5 standing. */
   met: { town: string };
   /** A town's trader has landed with her two deals. */
@@ -456,11 +465,9 @@ export interface Empire {
   ships(): readonly Ship[];
   /** The player's shipyards, each with its menu. */
   yards(): readonly Yard[];
-  /** (Sea 43) Her Boatyards: the same, `slip` their level, `more` the Docks wanted for the next one (null: the top), or to put back (level 0). */
-  boatyards(): readonly Boatyard[];
-  /** (Sea 43) A Boatyard is on the Buildings tab: her first boat is mended, or one stands already. */
-  boatyardOffered(): boolean;
-  /** Pay for and lay down a ship on a yard's slip. False: no gold, a slip too short, or one already on it. */
+  /** (Home 37) Pay once to unlock a kind of ship. False: it is, no yard of hers stands, or not the gold. */
+  unlockShip(kind: ShipKind): boolean;
+  /** Pay for and lay down a ship on a yard's slip. False: her kind is locked, no gold or Blocks, a Dock of the slip gone, or one already on it. */
   buildShip(yard: string, kind: ShipKind): boolean;
   /** Put an idle cog on a route to a friendly town (one route per town). False if not. */
   sendTrader(ship: number, town: string): boolean;

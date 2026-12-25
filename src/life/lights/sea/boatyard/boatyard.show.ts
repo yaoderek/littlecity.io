@@ -4,7 +4,7 @@
 // Owner: Sea. Nothing here moves: placed when a yard changes, never touched again.
 
 import { CELL_H, keyX, keyZ, type CellKey } from '@/core/grid';
-import type { Boatyard } from '@/empire/lights-api';
+import { isBoathouse, type Boatyard } from '@/empire/lights-api';
 import { slipCells } from '@/empire/lights/sea/boatyard';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { place } from '@/life/motion/pose';
@@ -53,7 +53,7 @@ export default defineSystem<State>({
     st.read = all;
     const seen = new Set<string>();
     for (const y of all ?? []) {
-      if (!('house' in y)) continue;
+      if (!isBoathouse(y)) continue;
       seen.add(y.key);
       const k = `${y.slip}|${y.onto.join()}`, was = st.yards.get(y.key);
       if (was?.k === k) continue;

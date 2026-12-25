@@ -14,6 +14,7 @@ import type { InstanceHandle, LifeStage, Signals } from '@/life/api';
 import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
+import { canvasOfTown } from '@/parts/actors/ships/empire/canvas';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { RED_LOOK, rigOf } from '@/parts/actors/ships/rig';
 import { canvasShape, newCanvas, trimCanvas, type Canvas } from '../../sea/canvas';
@@ -64,6 +65,7 @@ interface Drawn {
   sink: number;
   swell: Swell;
   m: Mat4;
+  split: boolean;
 }
 
 export class AttackShips {
@@ -77,10 +79,13 @@ export class AttackShips {
   private make(s: Attacker): Drawn {
     const st = this.stage;
     const part = (p: 'hull' | 'main' | 'jib'): InstanceHandle[] => (s.kind === 'sloop' ? Array.from({ length: HOLES }, (_v, k) => st.spawnMesh(sloopMesh(k, false, p), HIDDEN)) : []);
-    const body = s.kind === 'brig' ? new ShipBody(st, 'frigate', RED_LOOK.brig, HIDDEN, 1) : s.kind === 'great' ? new ShipBody(st, 'galleon', GREAT_LOOK, HIDDEN, 1, { style: EMPIRE_STYLE.red, pennant: 1.6 }) : null;
+    // (Neighbours 10) A town's own: the same hull in oiled wood, its canvas in the town's colours.
+    const theirs = s.town !== undefined;
+    const body = s.kind === 'brig' ? new ShipBody(st, 'frigate', RED_LOOK.brig, HIDDEN, 1, theirs ? { style: EMPIRE_STYLE.merchant } : {}) : s.kind === 'great' ? new ShipBody(st, 'galleon', GREAT_LOOK, HIDDEN, 1, { style: EMPIRE_STYLE.red, pennant: 1.6 }) : null;
+    if (theirs) body?.recloth(canvasOfTown(s.town!));
     body?.setAll(1);
     const [fx, fz] = directionOf(s.heading);
-    return { body, hulls: part('hull'), mains: part('main'), jibs: part('jib'), canvas: newCanvas(this.made), slot: this.made++, yaw: Math.atan2(fx, fz), way: 0, wake: 0, sink: 0, swell: { heave: 0, roll: 0, pitch: 0 }, m: new Array<number>(16).fill(0) };
+    return { body, hulls: part('hull'), mains: part('main'), jibs: part('jib'), canvas: newCanvas(this.made), slot: this.made++, yaw: Math.atan2(fx, fz), way: 0, wake: 0, sink: 0, swell: { heave: 0, roll: 0, pitch: 0 }, m: new Array<number>(16).fill(0), split: false };
   }
 
   /** Every frame: `ships` now (none: all let go); `after`: seconds since it was over. */
@@ -130,6 +135,11 @@ export class AttackShips {
       const h = hullOf(s.kind === 'great' ? 'great' : 'brig');
       fly(x - sin * h.mid * size, y, z - cos * h.mid * size, d.yaw, pitch, roll, h.scale * size, d.m);
       // (Lying to fire it takes in half its canvas.)
+      if (s.split && !d.split) {
+        // (Fighting 37) Lightning took a mast: its yards and sails are gone from it.
+        d.split = true;
+        d.body.damage({ mast: Math.min(1, d.body.rig.masts.length - 1) });
+      }
       d.body.setAll(s.mode === 'sunk' ? 0 : s.mode === 'fires' || s.mode === 'waits' ? 0.55 : 1);
       d.body.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along, strength: w.strength }, 1.2);
       d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), h.scale * size);

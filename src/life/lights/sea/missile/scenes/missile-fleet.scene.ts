@@ -1,6 +1,7 @@
 // `?empire=new&ready=missile-fleet` (Fighting 36): a fleet of eight ahead of the submersible.
 import { defineScene } from '@/app/ready/scene';
 import { layPatrol, patrolScene } from '@/life/lights/fighting/foes/grey-navy/grey-patrol.scene';
+import { helmLookingOut } from './missile.scene';
 import { helmAt, layBoatyard, writtenBoats } from '@/app/ready/boatyard-kit';
 
 export default defineScene({
@@ -11,7 +12,7 @@ export default defineScene({
   make(kit) {
     const { st } = kit;
     if (!layBoatyard(st, st.fire.x, st.fire.z, 5)) return kit.look;
-    const r = patrolScene(kit, ['frigate']);
+    const r = patrolScene(kit, []);
     const [boat] = writtenBoats(st, ['submersible']);
     if (!r || boat === undefined) return kit.look;
     st.grant({ gold: 20000 });
@@ -25,8 +26,8 @@ export default defineScene({
       { kind: 'frigate', across: 0, along: -13 },
       { kind: 'frigate', across: 13, along: -2 },
       { kind: 'frigate', across: -14, along: -2 },
-    ], 62);
+    ], 54);
     return { x: r.her.x, z: r.her.z, zoom: 2.4, on: 'boat' };
   },
-  up: (lc) => void lc.sea?.takeHelm(),
+  up: (lc) => helmLookingOut(lc),
 });

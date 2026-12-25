@@ -33,6 +33,7 @@ import { expectBlockCards, riseTo } from '../gold.system';
 import { CARDS_A_CRATE, crateCards, cratesOf } from './crates';
 import { actTag, tagWords } from '../tag/tag';
 import { fishSpots, TraderBoat } from './trader';
+import { isBoathouse } from '@/empire/lights-api';
 import { boatyardColumns, liesClear, wayIn, type WayIn } from './way-in';
 import { PIER_LIFE, StanceWatch } from './standing-seen';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
@@ -128,7 +129,7 @@ export function startTowns(host: TownsHost): Towns {
   let world = host.world();
   /** The player's docks at the sea's level a visitor may lie at (column indices): not a survivor town's, nor (Sea 43) a Boatyard's, whose slip must stay open. */
   const docksOf = (w: World): Set<number> => {
-    const out = new Set<number>(), yards = boatyardColumns(empire.boatyards?.() ?? [], size);
+    const out = new Set<number>(), yards = boatyardColumns(empire.yards().filter(isBoathouse), size);
     for (const c of cellsOfKind(w, 'dock')) {
       const i = keyX(c) + keyZ(c) * size;
       if (keyY(c) === 0 && !yards.has(i) && !towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 14)) out.add(i);
@@ -178,7 +179,8 @@ export function startTowns(host: TownsHost): Towns {
     towns,
     banner: (id) => {
       const s = stateOf(id);
-      return s?.joined ? 'ally' : s?.met ? BAND[s.stance] : null;
+      // (Neighbours 10) Fired on again and again: red.
+      return s?.joined ? 'ally' : neighboursOf(empire).grudge(id) === 'hostile' ? 'hostile' : s?.met || neighboursOf(empire).grudge(id) ? BAND[s!.stance] : null;
     },
     colour: () => flagColour(host.world()),
     own: (id) => TOWN_COLOURS[Math.abs(towns.find((t) => t.id === id)?.seed ?? 0) % TOWN_COLOURS.length]!,
@@ -301,7 +303,9 @@ export function startTowns(host: TownsHost): Towns {
         readIn = 0.25;
         states = empire.towns();
         // (Neighbours 04) A change of a met town's stance, told once.
-        for (const line of watch.step(states, (id) => towns.find((tw) => tw.id === id)?.name ?? '')) host.tell(line);
+        // (Neighbours 10) Not one it is saying itself just now, in its own words (./mood).
+        const says = neighboursOf(empire).deeds();
+        for (const line of watch.step(states, (id) => towns.find((tw) => tw.id === id)?.name ?? '', (id) => says.some((d) => d.town === id))) host.tell(line);
         // The towns in sight, not joined, nearest to Home first (the logbook's stop is the first with something to
         // do: ./town-step.ts; Neighbours 09: a town with nothing to do no longer hides the next one's).
         const home = plan.landing.fire;

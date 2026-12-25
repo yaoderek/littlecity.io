@@ -62,6 +62,8 @@ export const PAY = {
     /** Greenhaven's welcome. */
     welcome: { gold: share(PLACE, 1.5), blocks: 0 },
   },
+  /** (Home 35) A ruin mended, by its water: what mending costs, and what lay under it (a third of an ordinary trip). */
+  ruins: { cost: [5, 12, 25, 50, 80] as ByStage, gold: share(TRIP.gold, 1 / 3) },
   /** The finds of the near sea (all in the first water). */
   finds: {
     wreck: { gold: 100, blocks: 10 },
@@ -160,6 +162,9 @@ export const PAY = {
     maw: { prize: 2100, medal: { bronze: 600, silver: 1200, gold: 2100 } },
     again: 40,
   },
+
+  /** (Neighbours 10) What she pays a town she fired on to be forgiven, by its water: about half a trip. */
+  sorry: [200, 700, 2200, 6000, 15000] as ByStage,
 
   /** The shipwrecked sailors at the harbour mouth, a minute into her first sail: gold, with the cannon they give her (Sea 46). */
   sailors: { gold: 100 },

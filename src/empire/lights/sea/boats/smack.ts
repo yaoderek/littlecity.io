@@ -3,8 +3,8 @@
 import type { BoatDef } from './define';
 
 export const smack: BoatDef = {
-  level: 1,
-  price: 300,
+  unlock: 300,
+  build: 100,
   blocks: 12,
   minutes: 0.4,
   top: 2.4,

@@ -40,3 +40,22 @@ A was chosen because one thing gives the film its dread and its clock, and it ne
 **Checks.** Eslint clean. The digest, the free-graph test and the rest of the opening's tests were not run on this code (the director's rule of this evening): an earlier run had 7 failures in 3 files; two causes are fixed, the third file was never seen and is probably `chase.test.ts`, because the view of the beach (`BEACH`) is lower now.
 
 **Traps.** `src/app/main.ts` skips the game's drawing while `isCovered()`: a film that covers the page must uncover it. `opening.lines.ts` is deleted (the film has no words but its title).
+
+## Result (second delivery: the start, the sound, the weak cuts, 2026-12-24)
+**The start.** Version 141 showed about 13 s of empty purple: it waited for the lighthouse behind a veil laid over the loading drawing. Now the drawing stays until the film's first picture is ready, then fades into black water. The lighthouse (in a worker), the shaders and one rehearsal of each shot are made behind her lantern. If they are late the clock holds at 2.1 s with the water still moving, 7 s at most, then goes to the morning. Any failure (graphics lost, worker error, exception) goes to the morning too; a third one hands over at once.
+
+| Built game, headless, seconds from the page's start | Full speed | Processor slowed 4× |
+|---|---|---|
+| Film asked for (the game's own loading till then) | 4.2 | 12.0 |
+| Loading drawing gone | 4.5 | 12.4 |
+| Lantern lit | 5.3 | 13.1 |
+| Great lamp lit | 7.7 | 16.8 |
+| Median frame, worst in the storm | 16.7 ms, 21 ms | 16.7 ms, 21 ms |
+| Longest frames | 175 ms at 0.2 s, 116 ms at 31.3 s | 373 ms at 0.4 s, 132 ms at 30.3 s |
+| Script memory at the end | 561 MB | 307 MB |
+
+**The rest.** The arm coming down and the thrown cut are redrawn; the dark line across the wave was a seam and is gone; the black dot under the boat was a hole in the sea and is closed. Sound is the game's own engine and piano (`trailer/score.ts`, `films/sound.ts`): quiet, a silence, the storm, a silence under the wave, piano at dawn. Title and tower looked at on seeds 1, 2, 3, 11, 42 and 1234.
+
+**Not done.** The sound was judged by its loudness only; nobody has listened to it. Only the processor was slowed, not the graphics card: no real weak laptop yet. Total memory (graphics included) is not measured. The long frames above are still there. A faint ghost of a wonder shows through the morning mist on some seeds (seed 1, by the L).
+
+**Traps.** Browsers keep a page silent until its first click or key, and either one skips the film: a player who comes straight to it sees it without sound. Play the film through (`tools/film/play.mjs --dist <dir>`) before a delivery: held pictures did not show that the first delivery cut off its own title.

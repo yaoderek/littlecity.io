@@ -24,11 +24,14 @@ export const NUKE_TIME = {
   gone: 42,
 } as const;
 
+/** (Fighting 36) The missile's nuke is `size` times as big; its wave takes this long to its reach. */
+export const waveTime = (size = 1): number => NUKE_TIME.waveTime * Math.sqrt(size);
+
 /** The shockwave's radius (cells) at `t`: very fast at first, easing as it runs out. */
-export function waveRadius(t: number): number {
+export function waveRadius(t: number, size = 1): number {
   if (t <= 0) return 0;
-  const u = Math.min(1, t / NUKE_TIME.waveTime);
-  return NUKE_TIME.waveReach * (1 - (1 - u) ** 2.4);
+  const u = Math.min(1, t / waveTime(size));
+  return NUKE_TIME.waveReach * size * (1 - (1 - u) ** 2.4);
 }
 
 /** 0 → 1 easing out (fast, then slow). */

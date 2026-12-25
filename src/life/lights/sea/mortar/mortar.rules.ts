@@ -16,6 +16,7 @@
 
 import { CELL_H, key, SEA_Y } from '@/core/grid';
 import { atHelmOf, foesOf, goneOf, shipsSeen, strikeFoe, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
+import { shotLanded } from '@/empire/lights/neighbours/memory';
 import { fitted } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -172,6 +173,7 @@ export default defineRules<MortarBag, Mortar>({
         hurtShip(ctx, o.craft as FoeCraft, MORTAR.own);
         own.push(o.key);
       }
+      shotLanded(ctx, sh.x, sh.z, { block: y !== undefined });
       return { n: sh.n, x: sh.x, z: sh.z, at: sh.lands, ...(y === undefined ? {} : { y: Math.max(SEA_Y, y) }), foes: hurt, own };
     };
     const api: Mortar = {
