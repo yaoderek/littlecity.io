@@ -40,7 +40,6 @@
 // down there (`shotOf`, ../../fighting/blast/arc.ts): its fall has the height it came down at (`y`), the drawing
 // makes the Free game's blast there, and every hull within SHOT.ships of it is hit.
 
-import type { GiftKind } from '@/empire/lights/sea/gifts';
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
 import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, tornOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
@@ -54,6 +53,7 @@ import { broadside, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighti
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
+import { itemGuns } from '@/empire/lights/sea/items';
 import { AIM_CLIMB, FALL_Y, MUZZLE_Y, shotOf, SHOT } from '../../fighting/blast/arc';
 import { bearsAt, CARRIES, collectGuns, offBowDeg, type GunCraft, type GunKind } from '../../fighting/guns/define';
 
@@ -100,7 +100,7 @@ export const own = FOE_HULL * Math.SQRT2;
 /** Half her hull (columns): reach is measured from her bow, her middle or her stern (as ./act.ts does). */
 const HALF = 1.5;
 
-export type CraftKind = 'first' | 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | 'dinghy' | GiftKind | BoatKind;
+export type CraftKind = 'first' | 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | 'dinghy' | BoatKind;
 
 /** Where she is and what she is, as the act tells it at the helm. */
 export interface GunHer {
@@ -292,7 +292,7 @@ export default defineRules<GunBag, Gun>({
       const more = levelsOf(s.sea?.up, craftUpKey(craft));
       if (craft.kind === 'first') return gunsWith(bag.fitted ? 1 : 0, more);
       const all = SHIP_WAR.guns[craft.kind] ?? 0;
-      return gunsWith(all >= 2 ? Math.floor(all / 2) : all, more);
+      return itemGuns(s.content, craft.ship, gunsWith(all >= 2 ? Math.floor(all / 2) : all, more));
     };
     /** The weapons on a craft, the longest reach first (none going down: Fighting 12). */
     const armsOf = (craft: GunHer['craft']): GunKind[] => {

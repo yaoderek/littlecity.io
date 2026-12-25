@@ -8,4 +8,6 @@ export interface ItemDef {
   /** Its price: her pace, and the hits her hull takes, as shares of her own (left out: as they were). */
   pace?: number;
   hull?: number;
+  /** Its price in guns: the share of a side she keeps (never her last one). */
+  guns?: number;
 }

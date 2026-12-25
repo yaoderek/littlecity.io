@@ -24,6 +24,17 @@ const ART: Readonly<Record<ItemId, string>> = {
     `<path d="M8 37c1.700-1.700 2.800-3.500 3.600-5.600h24.800C37.200 33.500 38.300 35.300 40 37z" fill="#dba947" ${INK}/><path d="M13.500 21h21" fill="none" stroke="#dba947" stroke-width="2.400"/>` +
     `<path d="M15.500 13c-1.500 4 .5 7-1.200 12M20 10.500c-1.500 4 1.200 6-.4 10.500M31.500 12c2 4-.8 7 1.200 13M27 10c1 3-1 5 .3 8.500" fill="none" stroke="#467a58" stroke-width="2.600" stroke-linecap="round"/>` +
     `<g fill="#fbf7ea" stroke="#3a2f2a" stroke-width="1.100"><circle cx="17" cy="34.300" r="1.700"/><circle cx="21" cy="35" r="1.200"/><circle cx="33" cy="34.200" r="1.700"/></g>`,
+  // A little isle with its windmill, a gilt anchor on its chain, a cloud either side.
+  'sky-anchor':
+    `<circle cx="24" cy="24" r="21" fill="#bfe2f6"/>` +
+    `<path d="M12 18.500h24c-1.500 4.500-6 5-7.500 7.500-1.200 1.800-3 2.500-4.500 4-1.500-1.500-3.300-2.200-4.500-4-1.500-2.500-6-3-7.500-7.500z" fill="#b9b0a6" ${INK}/>` +
+    `<path d="M10.500 18.500c0-3.500 5-4.500 13.500-4.500s13.500 1 13.500 4.500c0 1.800-3 2-5 1.500-2 1.500-4.500 1.500-6.500.2-2.200 1.500-5.500 1.300-7-.2-3 1-8.500 1-8.500-1.500z" fill="#8fc45a" ${INK}/>` +
+    `<path d="M17 15l1-7.500h4L23 15z" fill="#fdf8ea" ${INK}/><path d="M17.500 7.500L20 4.500l2.500 3z" fill="#d9674e" ${INK}/>` +
+    `<path d="M20 8.500L14 3.500M20 8.500l6-5M20 8.500l-5.500 5.500M20 8.500l5.500 5.500" fill="none" ${INK}/>` +
+    `<path d="M28 15v-4.500l3-2.500 3 2.500V15z" fill="#fdf8ea" ${INK}/><path d="M26.800 11l4.200-3.800L35.200 11z" fill="#d9674e" ${INK}/>` +
+    `<path d="M24 30v14M19 34h10M14 36.500c.5 5 4.500 8 10 8s9.500-3 10-8" fill="none" stroke="#3a2f2a" stroke-width="6.200" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="M24 30v14M19 34h10M14 36.500c.5 5 4.500 8 10 8s9.500-3 10-8" fill="none" stroke="#eab84c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="M3 31c-1.500-3 1.500-5 3.500-4 1-2.500 5-2 5 .5 2.500 0 2.500 3.500 0 3.500zM36.500 30c-1.500-2.500 1-4.500 3-3.500 1-2 4.300-1.500 4.300.7 2 .3 1.900 2.800 0 2.800z" fill="#fff" ${INK}/>`,
 };
 
 export const itemPicture = (id: ItemId, cls = 'lc-item-pic'): string => `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${ART[id].replace(/(\.\d+?)0+(?=\D)/g, '$1')}</svg>`;

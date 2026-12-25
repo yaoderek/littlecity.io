@@ -70,6 +70,10 @@
   75% { translate: 4px; }
 }
 
+/* (Fighting 33) Her giant's item: larger, on gold. */
+.lc-belt-giant { width: 64px; height: 64px; margin-top: -12px; background: #ffe9ae; }
+.lc-belt-giant .lc-belt-pic, .lc-belt-giant .lc-belt-pic svg { width: 42px; height: 42px; }
+
 /* On a phone: a row over the thumb's buttons, beside her other weapon (../../touch/touch.css). */
 .lc-belt-touch {
   right: calc(98px + env(safe-area-inset-right));
@@ -78,6 +82,8 @@
 }
 .lc-belt-touch .lc-belt-item { width: 46px; height: 46px; }
 .lc-belt-touch .lc-belt-pic, .lc-belt-touch .lc-belt-pic svg { width: 27px; height: 27px; }
+.lc-belt-touch .lc-belt-giant { width: 54px; height: 54px; margin-top: -8px; }
+.lc-belt-touch .lc-belt-giant .lc-belt-pic, .lc-belt-touch .lc-belt-giant .lc-belt-pic svg { width: 35px; height: 35px; }
 @media (orientation: portrait) {
   .lc-belt-touch { bottom: calc(168px + env(safe-area-inset-bottom)); }
 }

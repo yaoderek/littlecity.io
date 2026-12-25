@@ -1,5 +1,5 @@
 // What flies up where an item's change goes over her (Fighting 33; the change itself: src/life/lights/ships/change.ts): for the Heart,
-// leaves and petals along both her sides as it runs aft; for the Bell, spray and green light at the line it has climbed to.
+// leaves and petals along both her sides as it runs aft; for the Bell and the Anchor, spray and green light, or cloud, at the line it has climbed to.
 import { SEA_Y } from '@/core/grid';
 import { wakeRing } from '@/life/boats/afloat';
 import { changingOf } from '@/life/lights/ships/fleet.system';
@@ -8,11 +8,12 @@ import { place } from '@/life/motion/pose';
 import { itemIndex } from '@/parts/actors/ships/items';
 import { goldMesh } from '../wonder-fights/cathedral/choir.meshes';
 import { spray } from '../wonder-fights/water';
-import { ghostMesh, moteMesh } from './adrift.meshes';
+import { haloMesh, moteMesh } from './adrift.meshes';
 import { hullBy, out, type Kit, type P3 } from './draw';
+import { puffs } from './floating-isles/isle.draw';
 import { leaves } from './world-tree/leaf.draw';
 
-const HEART = itemIndex('living-heart');
+const HEART = itemIndex('living-heart'), SKY = itemIndex('sky-anchor');
 
 export class ChangingDraw {
   private readonly at = new Map<number, number>();
@@ -25,15 +26,15 @@ export class ChangingDraw {
         if (this.at.delete(id)) this.ended(k, id);
         continue;
       }
-      const green = c.item === HEART, was = this.at.get(id) ?? -1, n = Math.floor(c.u * 26), { rig } = h;
+      const green = c.item === HEART, sky = c.item === SKY, id0 = sky ? 'sky-anchor' : 'drowned-bell', was = this.at.get(id) ?? -1, n = Math.floor(c.u * 26), { rig } = h;
       this.at.set(id, n);
-      if (was < 0) soundAt(k.stage, green ? 'creak' : 'whale', { x: h.m[12]!, z: h.m[14]! }, { rate: green ? 0.8 : 0.8, gain: 1.6 });
+      if (was < 0) soundAt(k.stage, green ? 'creak' : sky ? 'rope' : 'whale', { x: h.m[12]!, z: h.m[14]! }, { rate: 0.8, gain: 1.6 });
       const z = rig.bow + 0.5 - c.u * (rig.bow - rig.stern + 1), top = Math.max(...rig.masts.map((m) => m.head)), y = 0.1 + c.u * top;
       // A soft light where the change is.
       out(h.m, 0, green ? top * 0.35 : y, green ? z : (rig.bow + rig.stern) / 2, this.p);
       const glow = 0.5 * Math.sin(Math.PI * Math.min(1, c.u * 1.1 + 0.05));
       if (green) k.cast.put('gold', goldMesh, place(this.p[0], this.p[1], this.p[2], 0, 1.5, 2.4, 1.5, k.m), glow);
-      else k.cast.put('ghost', ghostMesh, place(this.p[0], this.p[1], this.p[2], Math.atan2(h.m[8]!, h.m[10]!), 1.5, 0.35, (rig.bow - rig.stern) * 0.55, k.m), glow);
+      else k.cast.put(`halo-${id0}`, () => haloMesh(id0), place(this.p[0], this.p[1], this.p[2], Math.atan2(h.m[8]!, h.m[10]!), 1.5, 0.35, (rig.bow - rig.stern) * 0.55, k.m), glow);
       if (n === was) continue;
       for (const s of [1, -1]) {
         if (green) {
@@ -42,11 +43,12 @@ export class ChangingDraw {
         } else {
           out(h.m, s * rig.halfBeam, y, rig.stern + ((n * 0.618) % 1) * (rig.bow - rig.stern), this.p);
           const [x, yy, zz] = this.p;
-          k.fx.play('item-mote-0', () => moteMesh(false), 1.2, (u, m) => {
+          k.fx.play(`item-mote-${id0}`, () => moteMesh(id0), 1.2, (u, m) => {
             const q = 0.15 * Math.min(1, u * 6, (1 - u) * 3) + 0.002;
             place(x, yy + 0.9 * u, zz, 0, q, q, q, m);
           });
-          if (n % 2) spray(k.fx, x, zz, 2, 1.4, 0.6);
+          if (sky) puffs(k, x, yy, zz, 2, 0.7, 0.4, 1.1);
+          else if (n % 2) spray(k.fx, x, zz, 2, 1.4, 0.6);
         }
       }
     }
@@ -60,6 +62,9 @@ export class ChangingDraw {
     if (item === HEART) {
       leaves(k, x, SEA_Y + 2.6, z, 18, 3, 1.8, 3);
       soundAt(k.stage, 'dolphin', { x, z }, { rate: 0.8, gain: 1.2 });
+    } else if (item === SKY) {
+      puffs(k, x, SEA_Y + 0.6, z, 16, 3.6, 0.8);
+      soundAt(k.stage, 'clank', { x, z }, { rate: 0.8, gain: 1.3 });
     } else {
       spray(k.fx, x, z, 12, 3.4, 2.6);
       soundAt(k.stage, 'bell', { x, z }, { rate: 0.75, gain: 1.4 });

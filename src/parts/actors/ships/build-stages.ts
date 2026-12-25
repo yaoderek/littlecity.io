@@ -32,7 +32,6 @@ import { drawPathfinder } from './pathfinder.part';
 import { BOAT_HULLS, boatLivery, BOATS_DRAWN, isBoatHull, type BoatHull } from './boats';
 import { livery } from './empire/livery';
 import { shipShape } from './hull';
-import { giftLivery, GIFTS_DRAWN, isGiftHull, type GiftHull } from './gifts';
 import { shipPaint } from './paint';
 import { rigOf } from './rig';
 
@@ -43,7 +42,7 @@ export type YardKind = 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad'
 const INK = 'shipyard-hull';
 
 /** How many ribs each kind is framed with, and how many strakes it is planked in. */
-const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13, pathfinder: 11, frigate: 13, ironclad: 15, isleship: 11, ...(Object.fromEntries(BOAT_HULLS.map((k) => [k, 9])) as Record<BoatHull, number>) };
+const RIBS: Record<YardKind, number> = { cog: 9, galleon: 13, pathfinder: 11, frigate: 13, ironclad: 15, ...(Object.fromEntries(BOAT_HULLS.map((k) => [k, 9])) as Record<BoatHull, number>) };
 const STRAKES = 7;
 /** The paint goes on to these heights (hull frame), one band a step: none, bottom and boot, to the wale, the upper works, all. */
 const PAINT = [-9, 0.08, 0.3, 0.62, 9];
@@ -104,7 +103,6 @@ function full(kind: YardKind, look: number, style = 0): Full {
   const liv = style ? livery(style) : null;
   if (isBoatHull(kind)) BOATS_DRAWN[kind].draw(b, rig, boatLivery(kind));
   else if (kind === 'ironclad') drawHerIronclad(b, rig);
-  else if (isGiftHull(kind)) GIFTS_DRAWN[kind].draw(b, rig, giftLivery(kind));
   else if (liv) {
     if (kind === 'cog') drawCog(b, rig, liv, true);
     else if (kind === 'pathfinder') drawPathfinder(b, rig, liv, true);
@@ -118,7 +116,6 @@ function full(kind: YardKind, look: number, style = 0): Full {
   const rigNames = ['mast', 'mast-top', 'rigging', 'bowsprit'];
   // (Sea 40) An ironclad's funnels are stepped with her masts.
   if (kind === 'ironclad') for (let i = 0; i < 2; i++) rigNames.push(`funnel-foot${i}`, `funnel${i}`, `funnel-band${i}`, `funnel-ring${i}`, `funnel-top${i}`, `steam-pipe${i}`, `funnel-stays${i}`);
-  if (isGiftHull(kind)) rigNames.push(...(GIFTS_DRAWN[kind].lastUp ?? []));
   for (let i = 0; i < 3; i++) rigNames.push(`mast${i}`, `mast${i}-top`, `lantern${i}-iron`, `lantern${i}-glow`);
   if (isBoatHull(kind)) rigNames.push(...(BOATS_DRAWN[kind].lastUp ?? []));
   f = { mesh: b.build(), skin, rig: new Set(rigNames.map((n) => b.inkOf(n))) };

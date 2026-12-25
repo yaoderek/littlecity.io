@@ -7,8 +7,9 @@
 // wind, or the two in turn every few seconds).
 
 import { defineRules } from '@/empire/lights/shared/content';
+import { ITEMS_DRAWN, type DrawnItem } from '@/parts/actors/ships/items';
 
-export type LineupGroup = 'hers' | 'others' | 'all' | 'iron' | 'gifts' | 'boats' | 'living-heart' | 'drowned-bell';
+export type LineupGroup = 'hers' | 'others' | 'all' | 'iron' | 'boats' | DrawnItem;
 export type LineupMode = 'full' | 'luff' | 'cycle';
 
 export interface LineupBag {
@@ -26,7 +27,7 @@ export interface Lineup {
 }
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
-const GROUPS: readonly LineupGroup[] = ['hers', 'others', 'all', 'iron', 'gifts', 'boats', 'living-heart', 'drowned-bell'];
+const GROUPS: readonly LineupGroup[] = ['hers', 'others', 'all', 'iron', 'boats', ...(Object.keys(ITEMS_DRAWN) as DrawnItem[])];
 const MODES: readonly LineupMode[] = ['full', 'luff', 'cycle'];
 
 export default defineRules<LineupBag, Lineup>({

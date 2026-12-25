@@ -9,9 +9,10 @@ import type { SailDef, ShipRig } from '../rig';
 import type { ItemDrawing } from './define';
 import { drownedBell } from './drowned-bell';
 import { livingHeart } from './living-heart';
+import { skyAnchor } from './sky-anchor';
 
 /** By id, in the order they are numbered by (a new one goes last). */
-export const ITEMS_DRAWN = { 'living-heart': livingHeart, 'drowned-bell': drownedBell } as const satisfies Record<string, ItemDrawing>;
+export const ITEMS_DRAWN = { 'living-heart': livingHeart, 'drowned-bell': drownedBell, 'sky-anchor': skyAnchor } as const satisfies Record<string, ItemDrawing>;
 export type DrawnItem = keyof typeof ITEMS_DRAWN;
 const LIST = Object.values(ITEMS_DRAWN) as readonly ItemDrawing[];
 

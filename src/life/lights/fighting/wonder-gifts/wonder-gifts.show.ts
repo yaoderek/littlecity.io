@@ -34,7 +34,6 @@ interface State {
   adrift: AdriftDraw;
   changing: ChangingDraw;
   card: DropCard;
-  isleships: number[];
   all: number[];
   on: boolean;
 }
@@ -57,22 +56,21 @@ export default defineSystem<State>({
   order: 48,
   create: (ctx) => ({
     k: { stage: ctx.stage, fx: new Fx(ctx.stage), cast: new Cast(ctx.stage), t: 0, dt: 0, m: grid(), m2: grid(), m3: grid() },
-    bells: new Bells(), isles: new Isles(), leaves: new Leaves(), fist: new Fist(), giving: new GivingDraw(), adrift: new AdriftDraw(), changing: new ChangingDraw(), card: new DropCard(), said: null, isleships: [], all: [], on: false,
+    bells: new Bells(), isles: new Isles(), leaves: new Leaves(), fist: new Fist(), giving: new GivingDraw(), adrift: new AdriftDraw(), changing: new ChangingDraw(), card: new DropCard(), said: null, all: [], on: false,
   }),
   update(st, dt, signals) {
     const stage = st.k.stage, empire = empireOf(stage) as Pick<Empire, 'ships' | 'foes'> | null, api = empire ? contentOf(empire as Empire, gifts) : null;
     st.k.fx.step(dt);
     if (!empire || !api) return;
     useDropKeys((e) => st.card.key(e));
-    const { isleships, all } = st, bell = api.on('drowned-bell'), heart = api.on('living-heart');
-    isleships.length = all.length = 0;
+    const { all } = st, bell = api.on('drowned-bell'), heart = api.on('living-heart'), sky = api.on('sky-anchor');
+    all.length = 0;
     let any = api.giving !== null || api.adrift !== null || api.fist().on !== null || st.adrift.busy;
     for (const s of empire.ships()) if (s.state !== 'building') {
       all.push(s.id);
-      if (s.kind === 'isleship') isleships.push(s.id);
-      if (s.kind === 'isleship' || changingOf(stage, s.id)?.item) any = true;
+      if (changingOf(stage, s.id)?.item) any = true;
     }
-    if (!any && bell === null && heart === null) {
+    if (!any && bell === null && heart === null && sky === null) {
       if (st.on) {
         st.k.cast.clear();
         st.giving.release();
@@ -88,11 +86,13 @@ export default defineSystem<State>({
     // (The bell hangs in its arch once the change has climbed to it.)
     const turning = bell === null ? null : changingOf(stage, bell)?.now;
     st.bells.draw(k, bell !== null && changingOf(stage, bell)?.item && (!turning || turning.u > 0.62) ? bell : null, foes);
-    if (isleships.length || api.bombs.length) st.isles.draw(k, isleships, foes);
+    // (The isle comes down to her out of the sky as the change ends; taken off, it goes up again.)
+    const aloft = sky === null ? null : changingOf(stage, sky);
+    if (sky !== null || api.bombs.length) st.isles.draw(k, sky, !aloft?.item ? 0 : aloft.now ? Math.max(0, (aloft.now.u - 0.6) / 0.4) : 1, foes);
     if (heart !== null) st.leaves.draw(k, heart);
     st.changing.draw(k, all);
     st.fist.draw(k, foes);
-    st.giving.draw(k, empire.ships().length + 1, api.giving ? (seaOf(stage)?.voyage.craft.ship ?? null) : null);
+    st.giving.draw(k, api.giving ? (seaOf(stage)?.voyage.craft.ship ?? null) : null);
     const helm = seaOf(stage)?.voyage.craft.ship ?? null;
     st.adrift.draw(k, api.giving, api.adrift, helm);
     k.cast.end();

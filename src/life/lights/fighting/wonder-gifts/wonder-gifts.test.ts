@@ -3,16 +3,13 @@
 import { describe, expect, test } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
 import { dazedOf, tellHer } from '@/empire/lights/fighting/foes';
-import { giftOffered, GIFTS } from '@/empire/lights/sea/gifts';
 import { giftShipsToItems, type ItemId } from '@/empire/lights/sea/items';
-import { SHIPS } from '@/empire/lights/sea/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import { drawnHullOf } from '@/empire/voyage/sailing';
 import { slotOf } from '@/world/big/chart';
 import duel, { hurtShip } from '../duel/duel.rules';
 import { fleetSea } from '../fleet/fleet.sea';
 import { FIST } from './colossus/fist';
-import { ISLE } from './floating-isles/isle';
 import gifts from './wonder-gifts.rules';
 
 const given = (w: string[], fist: { on: number | null; lost: boolean } = { on: null, lost: false }, on: Partial<Record<ItemId, number>> = {}) => ({ gun: { fitted: true }, 'wonder-gifts': { given: w, on, fist } });
@@ -100,15 +97,6 @@ describe('given where it was won', () => {
   });
 });
 
-test('a yard builds a wonder’s ship again only once she was given and is gone', () => {
-  const bag = { 'wonder-gifts': { given: ['floating-isles'] } };
-  expect(giftOffered(bag, [], 'isleship')).toBe(true);
-  expect(giftOffered(bag, [{ kind: 'isleship' }], 'isleship')).toBe(false);
-  expect(giftOffered(undefined, [], 'isleship')).toBe(false);
-  expect(GIFTS.isleship.wonder).toBe('floating-isles');
-  expect(SHIPS.isleship.price).toBeGreaterThan(0);
-});
-
 describe('the items', () => {
   test('one a ship, moved from ship to ship at a dock; none on a skiff; the fist counts as one', () => {
     const w = sea(['galleon', 'cog', 'skiff'], { given: ['world-tree', 'cathedral', 'colossus'], fist: { on: 1, lost: false } });
@@ -154,24 +142,26 @@ describe('the items', () => {
   });
 });
 
-test('a save with the bell ship and the living ship: each a galleon with her name, damage and gear, her item in the store', () => {
+test('a save with the bell ship, the living ship and the isle ship: each a galleon with her name, damage and gear, her item in the store', () => {
   const base = createEmpire(1, null, 0, [duel, gifts] as never[]).snapshot() as Record<string, unknown>;
   const ship = (id: number, kind: string) => ({ id, kind, state: 'idle', startedAt: 0, yard: 'y', route: null });
   const saved = {
-    ...base, chapter: 3, ships: [ship(4, 'bellship'), ship(5, 'greenship'), ship(6, 'cog')],
-    content: { 'wonder-gifts': { given: ['cathedral', 'world-tree'], fist: { on: null, lost: false } }, duel: { hits: { 'bellship-4': 3, 'cog-6': 1 } }, shop: { open: ['long'], store: {}, on: { 4: ['long'] } }, raise: { lost: [{ id: 2, kind: 'greenship', x: 1, z: 1 }] } },
+    ...base, chapter: 3, ships: [ship(4, 'bellship'), ship(5, 'greenship'), ship(6, 'cog'), ship(7, 'isleship')],
+    content: { 'wonder-gifts': { given: ['cathedral', 'world-tree', 'floating-isles'], fist: { on: null, lost: false } }, duel: { hits: { 'bellship-4': 3, 'cog-6': 1 } }, shop: { open: ['long'], store: {}, on: { 4: ['long'] } }, raise: { lost: [{ id: 2, kind: 'greenship', x: 1, z: 1 }] } },
   };
   const e = createEmpire(1, structuredClone(saved) as never, 0, [duel, gifts] as never[]), g = contentOf(e, gifts)!;
-  expect(e.ships().map((q) => [q.id, q.kind])).toEqual([[4, 'galleon'], [5, 'galleon'], [6, 'cog']]);
+  expect(e.ships().map((q) => [q.id, q.kind])).toEqual([[4, 'galleon'], [5, 'galleon'], [6, 'cog'], [7, 'galleon']]);
   expect(contentOf(e, duel)!.hull({ kind: 'galleon', ship: 4 }).hits).toBe(3);
-  expect([g.has('drowned-bell'), g.has('living-heart'), g.on('drowned-bell'), g.on('living-heart')]).toEqual([true, true, null, null]);
+  expect([g.has('drowned-bell'), g.has('living-heart'), g.has('sky-anchor'), g.on('drowned-bell'), g.on('living-heart'), g.on('sky-anchor')]).toEqual([true, true, true, null, null, null]);
   const out = e.snapshot() as { content: Record<string, { on?: unknown; lost?: { kind: string }[] }> };
   expect(out.content.shop!.on).toEqual({ 4: ['long'] });
   expect(out.content.raise!.lost![0]!.kind).toBe('galleon');
-  expect(JSON.stringify(out)).not.toMatch(/bellship|greenship/);
-  // Read again, nothing more is changed; and a save with neither is not touched.
+  expect(JSON.stringify(out)).not.toMatch(/bellship|greenship|isleship/);
+  // Read again, nothing more is changed; and a save with none is not touched. One already read once, the isle ship still in it, is read the same way.
   expect(giftShipsToItems(out)).toBe(out);
   expect(giftShipsToItems(base)).toBe(base);
+  const between = { ...base, ships: [], content: { 'wonder-gifts': { given: ['floating-isles', 'world-tree'], on: { 'living-heart': null }, fist: { on: null, lost: false } }, raise: { lost: [{ id: 7, kind: 'isleship', x: 1, z: 1 }] } } };
+  expect(JSON.stringify(giftShipsToItems(between))).not.toContain('isleship');
 });
 
 test('the bell dazes an armed enemy near her for a while, then is silent till it is wound', () => {
@@ -207,27 +197,17 @@ test('the Heart’s ship mends under fire, a hit every four seconds', () => {
   expect(w.d.hull(w.her.craft).hits).toBe(3);
 });
 
-describe('the isle', () => {
-  test('of her fleet goes out by itself, drops one bomb, and is a long time coming again', () => {
-    const w = sea(['cog', 'isleship'], { given: ['floating-isles'], foe: { x: 108, z: 100, hits: 999 } });
-    w.go(9);
-    const once = w.foe!.taken;
-    expect(once).toBeGreaterThanOrEqual(ISLE.hits);
-    expect(once).toBeLessThan(ISLE.hits + 4);
-    w.go(4);
-    expect(w.g.isle('isleship-2')!.phase).toBe('home');
-  });
-  test('at the helm it goes where she clicks, not too near, not before it is wound in', () => {
-    const w = sea(['isleship'], { given: ['floating-isles'], foe: { x: 112.5, z: 100.5, hits: 999 } });
-    w.go(5);
-    expect(w.foe!.taken).toBe(0);
-    expect(w.g.send({ x: 102, z: 100 })).toBe(false);
-    expect(w.g.aim({ x: 200, z: 100.5 })!.x).toBeCloseTo(100.5 + ISLE.reach, 3);
-    expect(w.g.send({ x: 112.5, z: 100.5 })).toBe(true);
-    expect(w.g.send({ x: 112.5, z: 100.5 })).toBe(false);
-    w.go(5);
-    expect(w.foe!.taken).toBe(ISLE.hits);
-  });
+test('the Sky Anchor: sent by her word it drops its bomb and must be wound in; nothing to send without it', () => {
+  const w = sea(['galleon'], { given: ['floating-isles'], on: { 'sky-anchor': 1 }, foe: { x: 112.5, z: 100.5, hits: 999 } });
+  w.go(2);
+  expect(w.g.power()).toMatchObject({ item: 'sky-anchor', ready: 1 });
+  expect(w.g.use({ x: 112.5, z: 100.5 })).toBe('ok');
+  expect(w.g.use({ x: 112.5, z: 100.5 })).toBe('wait');
+  w.go(5);
+  expect(w.foe!.taken).toBeGreaterThan(0);
+  const plain = sea(['galleon'], { given: ['floating-isles'] });
+  plain.go(0.2);
+  expect([plain.g.power(), plain.g.use(null)]).toEqual([null, 'no']);
 });
 
 describe('the fist', () => {

@@ -61,6 +61,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT, SHIP_KINDS } from '@/empire/lights/sea/tuning';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
+import { itemGuns } from '@/empire/lights/sea/items';
 import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
 import { directionOf, headingOf, drawnHullOf as craftHull, HULL_GAP, hullGap, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
@@ -557,7 +558,7 @@ export default defineRules<FleetBag, Fleet>({
       if (key === 'first') return gunsWith(rec(s.content.gun).fitted === true ? 1 : 0, more);
       const kind = key.slice(0, key.lastIndexOf('-')) as keyof typeof SHIP_WAR.guns;
       const g = SHIP_WAR.guns[kind] ?? 0;
-      return gunsWith(twoSided(kind) ? g / 2 : g, more);
+      return itemGuns(s.content, Number(key.slice(key.lastIndexOf('-') + 1)), gunsWith(twoSided(kind) ? g / 2 : g, more));
     };
     const speedOf = (key: string): number => {
       const kind = (key === 'first' ? 'first' : key.slice(0, key.lastIndexOf('-'))) as keyof typeof CRAFT;

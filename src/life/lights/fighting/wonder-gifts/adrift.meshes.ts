@@ -1,5 +1,6 @@
 // The items by themselves (Fighting 33): what comes up out of a beaten giant and floats till she sails through it. Each hangs from or
 // stands about the origin and is about 1.6 across. Owner: Fighting.
+import type { ItemId } from '@/empire/lights/sea/items';
 import { translation } from '@/core/mat4';
 import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
@@ -52,29 +53,36 @@ export const bellWeedMesh = (): MeshData =>
     return b.build();
   });
 
-/** A ghost's light (MIST), 1 in radius. */
-export const ghostMesh = (): MeshData =>
-  cached('item-ghost-light', () => {
+/** Each item's light: what glows round it and stands up in a shaft over it, and the motes that go up out of it. */
+const LIGHT: Readonly<Record<ItemId, readonly [halo: string, mote: string]>> = {
+  'living-heart': ['#ffe9a0', '#ffe28a'],
+  'drowned-bell': ['#a9f7e2', '#b8ffe9'],
+  'sky-anchor': ['#d4efff', '#ffffff'],
+};
+
+/** An item's light (MIST), 1 in radius. */
+export const haloMesh = (item: ItemId): MeshData =>
+  cached(`item-halo-${item}`, () => {
     const b = new MeshBuilder({ ink: 'sea36-halo' });
-    b.setPattern(MIST).setInk('halo').setColor('#a9f7e2');
+    b.setPattern(MIST).setInk('halo').setColor(LIGHT[item][0]);
     smoothBall(b, 0, 0, 0, 1, 1, 1, 14, 9);
     return b.build();
   });
 
 /** A shaft of light standing on the water (MIST): 1 high, 1 in radius at its foot, narrowing up. */
-export const shaftMesh = (green: boolean): MeshData =>
-  cached(`item-shaft-${green ? 1 : 0}`, () => {
+export const shaftMesh = (item: ItemId): MeshData =>
+  cached(`item-shaft-${item}`, () => {
     const b = new MeshBuilder({ ink: 'sea36-halo' });
-    b.setPattern(MIST).setInk('halo').setColor(green ? '#ffe9a0' : '#a9f7e2');
+    b.setPattern(MIST).setInk('halo').setColor(LIGHT[item][0]);
     b.lathe([[1, 0], [0.8, 0.35], [0.5, 0.75], [0.16, 1]], { segments: 14 });
     return b.build();
   });
 
 /** A mote of light. */
-export const moteMesh = (green: boolean): MeshData =>
-  cached(`item-mote-${green ? 1 : 0}`, () => {
+export const moteMesh = (item: ItemId): MeshData =>
+  cached(`item-mote-${item}`, () => {
     const b = new MeshBuilder({ ink: 'item-mote' });
-    b.setPattern(airborne(PATTERN.glow)).setInk('mote').setColor(green ? '#ffe28a' : '#b8ffe9');
+    b.setPattern(airborne(PATTERN.glow)).setInk('mote').setColor(LIGHT[item][1]);
     smoothBall(b, 0, 0, 0, 0.5, 0.5, 0.5, 8, 5);
     return b.build();
   });

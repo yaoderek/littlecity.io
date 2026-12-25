@@ -19,7 +19,6 @@ import { scaling, type Mat4Like, type Vec3 } from '@/core/mat4';
 import type { FoeCraft } from '@/empire/lights/fighting/foes';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
-import { isGift } from '@/empire/lights/sea/gifts';
 import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
@@ -377,7 +376,7 @@ export default defineSystem<State>({
       const id = `${x.key}@${x.at}`;
       if (st.wrecked.has(id)) continue;
       st.wrecked.add(id);
-      wreckAt(st, x.x, x.z, x.kind === 'ironclad' ? 2.2 : x.kind === 'galleon' || isGift(x.kind) ? 1.6 : 1.2);
+      wreckAt(st, x.x, x.z, x.kind === 'ironclad' ? 2.2 : x.kind === 'galleon' ? 1.6 : 1.2);
     }
     // The view darkens as she goes under, stays dark until she is at her pier, and clears there.
     const dark = d.came && !d.came.laid ? 1 : (d.sunkShare()?.dark ?? 0);

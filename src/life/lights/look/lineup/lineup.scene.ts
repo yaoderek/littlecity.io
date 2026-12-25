@@ -9,7 +9,7 @@ import { AT } from '@/life/lights/sea/open-sea.scene';
 import lineup, { type LineupGroup, type LineupMode } from './lineup.rules';
 
 /** Half the line's length (columns) for each group, and the room either side of it. */
-const HALF = { hers: 26, others: 29, all: 53, iron: 17, gifts: 17, boats: 14, 'living-heart': 18, 'drowned-bell': 18 } as const;
+const HALF = { hers: 26, others: 29, all: 53, iron: 17, boats: 14, item: 18 } as const;
 const FORE_AFT = 5;
 /** (The helm's scene) open water this far either side of the line, for her boat to lie in. */
 const HELM_ROOM = 14;
@@ -21,7 +21,7 @@ const HELM_ROOM = 14;
 export function layLineup({ st }: SceneKit, group: LineupGroup, mode: LineupMode, room = FORE_AFT): { x: number; z: number } | null {
   const h = st.g.terrain.height;
   const water = (x: number, z: number): boolean => x >= 1 && z >= 1 && x < EMPIRE_SIZE - 1 && z < EMPIRE_SIZE - 1 && h[x + z * EMPIRE_SIZE] === 0;
-  const half = HALF[group];
+  const half = group in HALF ? HALF[group as keyof typeof HALF] : HALF.item;
   const open = (cx: number, cz: number): boolean => {
     for (let z = cz - room; z <= cz + room; z++) for (let x = cx - half; x <= cx + half; x++) if (!water(x, z)) return false;
     return true;
