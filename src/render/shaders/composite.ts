@@ -485,6 +485,9 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
       }
     }
 #endif
+#ifdef PERSP
+    mc = daySkyMist(mc, smoothstep(60.0, 420.0, bg > 0.5 ? 1e4 : length(wp - uEye)), night);
+#endif
     return Cloud(mc, mistCover(wp.xz, seen, night, water, lampSeen), seen, lampSeen, tall);
 }
 #endif
@@ -948,6 +951,14 @@ void main(){
       float day = (1.0 - night) * (1.0 - dusk);
       vec3 skyDay = mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.92, 1.1), uMistStorm.w) * uTint + uLift;
       g = mix(g, mix(mc, skyDay, 0.6), bg * smoothstep(0.0, 0.03, upM) * smoothstep(-0.02, 0.3, upM) * day * (1.0 - step(0.996, glow)));
+    }
+#endif
+#ifdef PERSP
+    if (uSkyTry > 0.5) {
+      float day = (1.0 - night) * (1.0 - dusk * 0.0) * (1.0 - uMistStorm.w);
+      if (bg > 0.5 && upM > -0.004) g = mix(g, daySky(normalize(rayM), 1.0 / max(uFocal * uPR, 1.0), uTime), day * (1.0 - step(0.996, glow)));
+      // The far land and sea go into the sky's own foot.
+      else if (bg < 0.5) g = mix(g, skyLow(), day * 0.55 * smoothstep(90.0, 520.0, length(wp - uEye)) * (1.0 - step(0.996, glow)));
     }
 #endif
     // Outlines: faint pencil over seen ground, none in the unknown (fading a little ahead of the colour,
