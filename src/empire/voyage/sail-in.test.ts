@@ -133,6 +133,8 @@ describe('sailing in to moor (Sea 37)', () => {
         const full = [north, south, lying('ship:4', 38.6, 48.5, 0, 'galleon'), lying('ship:5', 29.4, 48.5 - off, 90), lying('ship:6', 29.4, 48.5 + off, 90)];
         const two = harbour(row(48, 30, 35), kind, { x: 42, z: 52, heading }, full);
         two.v.takeHelm(two.ship);
+        // (A long hull laid here may start in one of theirs: nobody is at the helm there.)
+        if (deepestIn({ x: 42, z: 52, heading, long: hullOf(kind)[0], beam: hullOf(kind)[1] }, full) > 0) continue;
         const at = sailIn(two.v, kind, full, 0);
         expect(at, `${kind} ${heading}`).not.toBeNull();
         expect(at!.bad, `${kind} ${heading}`).toEqual([]);

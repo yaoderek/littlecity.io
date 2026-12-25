@@ -8,7 +8,7 @@ import { loadContentRules } from '@/empire/lights/shared/content';
 import { deepestIn, HULL, type Afloat } from '@/empire/voyage/sailing';
 import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
 import { homeBerth } from '../scenes';
-import { bringIn, giveShips, haverstock, SIX, voyageOf } from './moor-kit';
+import { bringIn, giveShips, haverstock, pierBy, SIX, voyageOf } from './moor-kit';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -23,7 +23,7 @@ describe('six ships at one pier (Sea 47)', () => {
         id: 'many', name: '', sees: '', from: 'fleet',
         make(kit: SceneKit) {
           const b = where === 'home' ? homeBerth(kit.st, seed) : null, t = haverstock(kit.st)!;
-          const at = b ?? { x: t.berth.x + 0.5, z: t.berth.z + 0.5 };
+          const at = (b && pierBy(kit.st, b.x, b.z)) ?? { x: t.berth.x + 0.5, z: t.berth.z + 0.5 };
           const first: Afloat[] = b ? [{ what: 'first', x: b.x, z: b.z, heading: b.heading, long: HULL[0], beam: HULL[1] }] : [];
           const ids = giveShips(kit.st, SIX), { lying, left } = bringIn(kit, ids, at.x, at.z, first);
           expect(left).toEqual([]);
