@@ -3603,7 +3603,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       applyEyeCamera();
     },
     setEyeCamera(pose) {
-      eyePose = pose ? { eye: [pose.eye[0], pose.eye[1], pose.eye[2]], yaw: pose.yaw, pitch: pose.pitch, fov: pose.fov, ...(pose.stream ? { stream: [pose.stream[0], pose.stream[1], pose.stream[2]] as const } : {}) } : null;
+      eyePose = pose ? { eye: [pose.eye[0], pose.eye[1], pose.eye[2]], yaw: pose.yaw, pitch: pose.pitch, fov: pose.fov, ...(pose.roll ? { roll: pose.roll } : {}), ...(pose.stream ? { stream: [pose.stream[0], pose.stream[1], pose.stream[2]] as const } : {}) } : null;
       applyEyeCamera();
     },
     prepareEye() {

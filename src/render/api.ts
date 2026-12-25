@@ -79,6 +79,8 @@ export interface EyePose {
    * near the view went back to its silhouette and was built again, most of it in one frame, at the glide's end.
    */
   stream?: readonly [x: number, z: number, lift: number];
+  /** (Fighting 36) The eye leaned over to its right (degrees): a missile's turn. Left out: level. */
+  roll?: number;
 }
 
 export interface Ray {
