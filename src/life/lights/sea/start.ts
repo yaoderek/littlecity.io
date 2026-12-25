@@ -126,7 +126,7 @@ import mortarLines from './mortar/mortar.lines';
 import giftRules from '../fighting/wonder-gifts/wonder-gifts.rules';
 import { DASH } from '../fighting/wonder-gifts/serpent/dash';
 import giftLines from '../fighting/wonder-gifts/gifts.lines';
-import { itemName } from ./treasure/items.lines;
+import { itemName } from './treasure/items.lines';
 import { itemPicture } from '../fighting/wonder-gifts/pictures';
 import harpooners from '../fighting/harpooners/harpooners.rules';
 import herHarpoonRules from '../fighting/harpooners/her-harpoon.rules';
