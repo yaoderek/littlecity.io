@@ -36,7 +36,7 @@ vi.mock('./storm.system', () => ({ stormFilm: () => h.storm }));
 // (The drawing itself needs a card: ./trailer/trailer.test.ts draws nothing either; here only what the film asks of it.)
 vi.mock('./trailer/trailer', () => ({
   Trailer: class {
-    ink = { canvas: h.layer(), scale: 1.25 };
+    ink = { canvas: Object.assign(h.layer(), { style: {} }), scale: 1.25 };
     constructor() {
       if (h.noCard) throw new Error('no webgl2');
       this.ink.canvas.isConnected = true;
@@ -223,11 +223,12 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
 
   test('reduced motion: the still night and the morning, no storm at all', () => {
     const p = page('?empire=new&seed=7', true);
-    const long = CALM.out + CALM.paper + FILM.length - FILM.white;
+    const long = CALM.out + CALM.paper + FILM.length - CALM.on;
     p.run(long + 0.4);
     expect(p.handle.over).toBe(true);
     expect(h.drawn.length).toBeGreaterThan(100);
     expect(h.drawn.every(([t]) => t < FILM.night)).toBe(true);
+    expect(h.papers).toEqual([]); // and no foam
     expect(calmly(CALM.out).t).toBe(CALM.hold);
   });
 

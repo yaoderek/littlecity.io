@@ -23,7 +23,7 @@ import { DAWN_AT } from './beats';
 import { stormFilm } from './storm.system';
 import { FilmSound } from '../films/sound';
 import { soundRoom } from '../sound/sound.show';
-import { calmly, FILM, LEAVE, shore } from './trailer/beats';
+import { CALM, calmly, FILM, LEAVE, shore } from './trailer/beats';
 import { Morning } from './trailer/morning';
 import { SCORE } from './trailer/score';
 import { Trailer } from './trailer/trailer';
@@ -305,11 +305,17 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       if (paper) {
         const k = (at - paper.at) / 1000;
         // (What is not built yet is not drawn: the foam comes over the dark as it is.)
-        return { t: k < PAPER ? Math.min(paper.from + k, film && !film.whole() ? DARK_TILL : Infinity) : FILM.white + (k - PAPER), white: Math.min(1, k / PAPER) };
+        return { t: k < PAPER ? Math.min(paper.from + k, film && !film.whole() ? DARK_TILL : Infinity) : (calm ? CALM.on : FILM.white) + (k - PAPER), white: Math.min(1, k / PAPER) };
       }
       if (from > 0) return { t: from + s, white: 0 };
       return calm ? calmly(s) : { t: s, white: 0 };
     };
+    // (Less motion: the beach is there before the night goes over to it.)
+    if (calm && film && held === null && !shoreUp && (paper || at - t0 > CALM.hold * 1000) && inWhite < PATIENCE.white * 1000) {
+      inWhite += d;
+      if (paper) paper.at += d;
+      else t0 += d;
+    }
     let { t, white } = clock();
     // Under the foam it waits for the beach, if that is not up.
     if (held === null && !shoreUp && t > FILM.white + 0.2 && t < FILM.wash[0] && inWhite < PATIENCE.white * 1000) {
@@ -342,18 +348,19 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     veil.style.background = `rgb(${PAGE.map((c, i) => Math.round(c + (into[i]! - c) * k)).join()})`;
     veil.style.opacity = String(held !== null ? 0 : Math.max(0, Math.min(1, 1 - (on - DARK) / OFF)));
     // The film, while it covers the page (the game's own picture is not drawn under it until just before the foam draws back).
-    const drawn = !!film && t < FILM.wash[1];
+    const gone = calm ? FILM.white : FILM.wash[1], drawn = !!film && t < gone;
     mirrored = film?.flip ?? mirrored;
     if (film?.world.outline && t >= AT.falls) morning?.stand(film.world.outline, '#46284a', mirrored);
-    setCovered(drawn && gameUp() && on > DARK && t < FILM.wash[0] - 0.35);
+    setCovered(drawn && gameUp() && on > DARK && t < (calm ? CALM.hold : FILM.wash[0] - 0.35) && !(calm && paper));
     if (film && drawn) {
       if (held !== null) film.ink.canvas.style.visibility = '';
       if (!film.whole() && t < FILM.white) film.behind();
-      if (t < FILM.white) film.draw(t, white);
+      if (calm) film.ink.canvas.style.opacity = String(1 - white);
+      if (t < FILM.white) film.draw(t, calm ? 0 : white);
       else film.wash(t);
       // (Its size is found by its own frames, not by the game's start under it.)
       if (held === null && t > AT.lit[0] && t < FILM.white) film.pace(at - lastAt);
-    } else if (film && t >= FILM.wash[1] && held === null) {
+    } else if (film && t >= gone && held === null) {
       film.release();
       film = null;
     } else if (film) film.ink.canvas.style.visibility = 'hidden';

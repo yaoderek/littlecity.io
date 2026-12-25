@@ -34,7 +34,7 @@ export function shore(t: number): number {
 /** The two leave her side for the fire: their line has gone. */
 export const LEAVE = 44.1;
 /** The title is written from… to…; all of it is gone by. */
-export const TITLE = { from: 41.7, to: 43.1, go: 45.8, gone: 46.6 } as const;
+export const TITLE = { from: 41.7, to: 43.1, go: 45.3, gone: 46.1 } as const;
 
 /** The words: when each begins to be written, how long the hand takes, when it is washed away. */
 export const WORDS = [
@@ -42,13 +42,13 @@ export const WORDS = [
   { key: 'opening.from', from: 7.7, write: 1, gone: 11.4 },
   { key: 'opening.out', from: 13.1, write: 0.5, gone: 15.2 },
   { key: 'opening.ashore', from: 39.9, write: 0.9, gone: 43.4 },
-  { key: 'opening.again', from: 44.15, write: 0.6, gone: 45.9 },
+  { key: 'opening.again', from: 44.15, write: 0.6, gone: 45.75 },
 ] as const;
 
-/** Reduced motion: the night, no storm at all, the morning; the words are the film. Where the film stands `s` seconds in; `white`: the foam coming. */
-export const CALM = { hold: AT.wind - 0.1, out: 16.4, paper: 1.2 } as const;
+/** Reduced motion: the night, no storm and no rushing foam: it goes softly over (`paper` seconds) to the beach (from `on`); the words are the film. Where the film stands `s` seconds in; `white`: how far it has gone over. */
+export const CALM = { hold: AT.wind - 0.1, out: 16.4, paper: 1.6, on: 39.5 } as const;
 export function calmly(s: number): { t: number; white: number } {
   if (s < CALM.out) return { t: Math.min(s, CALM.hold), white: 0 };
   if (s < CALM.out + CALM.paper) return { t: CALM.hold, white: (s - CALM.out) / CALM.paper };
-  return { t: FILM.white + (s - CALM.out - CALM.paper), white: 0 };
+  return { t: CALM.on + (s - CALM.out - CALM.paper), white: 0 };
 }
