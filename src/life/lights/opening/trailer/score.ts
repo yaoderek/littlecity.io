@@ -1,28 +1,26 @@
-// What is heard in the opening film (Slice 07), against its clock. Played by ../../films/sound.ts. Pure. Owner: Slice.
+// What is heard in the opening film (Slice 07, 09), against its clock. Played by ../../films/sound.ts. Pure. Owner: Slice.
 //
 // The night is nearly nothing: water, a timber, and the low note of the great lamp, which swells as its beam comes over them. It goes down
-// with the lamp; one breath with nothing in it at all. Then everything at once: a drum on every cut and between them, the wood, the wind,
-// the thing itself. The great wave takes the drums away: only the sea, drawing back. Then the sea comes down, and there is no sound. Water;
-// gulls; the first notes of the piano, one of them as the last stroke of the title is laid.
+// with the lamp, and under it the wind begins: the storm comes up out of the dying light and never lets go, one swell with the drums
+// running faster in it, to the great wave. It stands: nothing at all. Then the sea comes down, and runs up the sand, and back. Gulls; one
+// note as the title begins.
 
 import type { FilmScore, Hit } from '../../films/sound';
-import { beamOff, burns, NIGHT } from './night';
-import { STORM_AT } from './storm';
 import { FILM } from './beats';
+import { TITLE } from './morning';
+import { AT } from './way';
+import { beamOff, burns } from './world';
 
-const S = STORM_AT.from;
-/** The storm's drums: a stroke on each cut, and lighter ones running between them, faster as it goes. */
-const CUTS = [0, 0.6, 1.4, 2.7, 3.6, 4.7, 6.7, 7.4, 8.1, 8.55, 8.95] as const;
+/** The drums: a stroke where something happens, and lighter ones running between them, faster as it goes. */
+const BLOWS = [AT.sail, AT.bow, AT.speck, AT.bolt, AT.eye, AT.arm, AT.blow, AT.cups, AT.look, AT.thrown, AT.lands] as const;
 function drums(): Hit[] {
-  const out: Hit[] = CUTS.map((t) => [S + t + 0.001, 'drum', 3.4, 0.9]);
-  CUTS.forEach((from, i) => {
-    const to = CUTS[i + 1] ?? 9.4, n = Math.round((to - from) / 0.23);
-    // (None while something goes by under her, nor in the breath before the eye opens.)
-    if (from === 3.6) return;
+  const out: Hit[] = BLOWS.map((t, i) => [t, 'drum', 2 + 1.4 * (i / 10), 0.9]);
+  BLOWS.forEach((from, i) => {
+    const to = BLOWS[i + 1] ?? AT.still - 0.5, n = Math.round((to - from) / (0.36 - 0.013 * i));
     for (let k = 1; k < n; k++) {
       const t = from + ((to - from) * k) / n;
-      if (from === 4.7 && t < 5.05) continue;
-      out.push([S + t, 'drum', k % 3 === 0 ? 1.2 : 0.6, k % 3 === 0 ? 1.12 : 1.38]);
+      // (None while something goes by under her, nor in the breath before the eye opens.)
+      if (t < AT.under - 0.5 || t > AT.eye) out.push([t, 'drum', k % 3 === 0 ? 1.1 : 0.5, k % 3 === 0 ? 1.12 : 1.38]);
     }
   });
   return out;
@@ -30,40 +28,28 @@ function drums(): Hit[] {
 
 export const SCORE: FilmScore = {
   hits: [
-    // The night.
     [1.7, 'creak', 0.55, 0.82], [5.2, 'rope', 0.4, 0.8], [6.7, 'creak', 0.7, 0.76], [8.1, 'whale', 0.5, 0.52], [10.2, 'creak', 0.45, 0.7], [11.35, 'drum', 0.6, 0.6], [11.5, 'kraken-warn', 0.5, 0.62],
-    // The storm.
-    ...drums(),
-    [S, 'snap', 2.52, 0.9], [S + 0.02, 'sail', 3.15, 1], [S + 0.03, 'thunder', 1.68, 1.1],
-    [S + 0.62, 'splash-big', 2.31, 0.8], [S + 0.8, 'creak', 2.31, 1.15],
-    [S + 1.45, 'splash-big', 1.68, 0.55],
-    [S + 2.7, 'thunder', 2.94, 1], [S + 2.72, 'snap', 1.47, 0.6],
-    [S + 3.62, 'kraken-up', 2.31, 0.6], [S + 3.7, 'whale', 1.47, 0.42],
-    [S + 5.02, 'kraken-call', 3.15, 0.9], [S + 5.05, 'drum', 2.94, 0.6], [S + 5.9, 'thunder', 1.47, 0.8],
-    [S + 6.72, 'kraken-warn', 2.31, 1.15], [S + 7.36, 'splash-big', 2.73, 0.7],
-    [S + 7.41, 'hit-wood', 3.36, 0.7], [S + 7.46, 'snap', 2.73, 0.7], [S + 7.55, 'crumble', 1.68, 1.5],
-    [S + 8.12, 'clank', 1.05, 0.6], [S + 8.55, 'kraken-blow', 2.73, 0.8], [S + 8.97, 'splash-big', 2.94, 0.65], [S + 9.0, 'hit-wood', 2.1, 0.6],
-    // It stands up. It is still. It falls.
-    [S + 9.45, 'thunder-far', 2.31, 0.6], [S + 10.3, 'drum', 1.47, 0.5], [S + 11.1, 'drum', 1.89, 0.5], [S + 12.0, 'creak', 0.8, 0.7], [S + 12.35, 'drum', 0.5, 0.45],
-    [S + 12.76, 'crumble', 2.94, 0.55], [S + 12.8, 'thunder', 2.73, 0.7], [S + 12.95, 'splash-big', 3.15, 0.5], [S + 13.4, 'splash-big', 3.15, 0.45],
-    // The morning.
-    [30.25, 'gull', 1], [31.55, 'gull', 1.3], [33.3, 'gull', 0.8],
+    [AT.wind - 0.3, 'thunder-far', 1.2, 0.7], [AT.wind + 0.4, 'rope', 1, 0.9], ...drums(),
+    [AT.sail, 'snap', 2.4, 0.9], [AT.sail + 0.02, 'sail', 3, 1], [AT.sail + 0.4, 'thunder', 1.5, 1.1], [AT.bow - 0.3, 'splash-big', 2.3, 0.8], [AT.bow + 0.6, 'splash-big', 2.1, 0.6], [AT.speck - 0.4, 'creak', 1.6, 1.1],
+    [AT.bolt, 'thunder', 2.9, 1], [AT.bolt + 0.02, 'snap', 1.5, 0.6], [AT.under - 0.7, 'kraken-up', 2.2, 0.6], [AT.under, 'whale', 1.5, 0.42], [AT.eye, 'kraken-call', 3.1, 0.9], [AT.eye + 0.8, 'thunder', 1.4, 0.8],
+    [AT.arm, 'kraken-warn', 2.3, 1.15], [AT.blow, 'splash-big', 2.5, 0.7], [AT.blow + 0.02, 'hit-wood', 3.3, 0.7], [AT.blow + 0.08, 'snap', 2.7, 0.7], [AT.blow + 0.2, 'crumble', 1.7, 1.5], [AT.cups, 'clank', 1, 0.6],
+    [AT.look, 'kraken-blow', 2.6, 0.8], [AT.thrown, 'splash-big', 2.8, 0.65], [AT.thrown + 0.03, 'hit-wood', 2.1, 0.6], [AT.lands, 'splash-big', 2.4, 0.6], [AT.rises, 'thunder-far', 2.3, 0.6], [AT.still + 0.5, 'creak', 0.7, 0.7],
+    [AT.falls, 'crumble', 2.9, 0.55], [AT.falls + 0.05, 'thunder', 2.6, 0.7], [AT.falls + 0.2, 'splash-big', 3.1, 0.5], [AT.white - 0.3, 'splash-big', 2.8, 0.45], [AT.white + 0.5, 'splash-big', 1.4, 0.4],
+    [40.1, 'gull', 0.9], [43.4, 'gull', 1.2], [45.6, 'gull', 0.7],
   ],
-  notes: [
-    // (C, as the town's own pieces are: they go on from it.)
-    [30.7, 48, 0.81, 4], [30.98, 55, 0.65, 4], [31.3, 64, 0.86, 3], [31.68, 67, 0.76, 3], [FILM.white + 3.34, 74, 1.19, 4], [33.1, 72, 0.81, 4], [33.12, 60, 0.54, 4],
-  ],
-  still: [NIGHT.out, S + 11.72, FILM.white - 0.1],
+  // (C, as the town's own pieces are: they go on from it.)
+  notes: [[TITLE.from, 60, 0.95, 5], [TITLE.from + 0.01, 48, 0.6, 5], [43.3, 67, 0.6, 4], [45.2, 72, 0.7, 4], [45.22, 60, 0.45, 4]],
+  still: [AT.still - 0.05],
   beds: {
-    sea: [[0.2, 0], [1.4, 1.7], [NIGHT.out - 0.05, 1.7], [NIGHT.out, 0], [29.7, 0], [30.8, 0.9], [FILM.length, 0.9]],
-    wind: [[0.5, 0], [3, 0.1], [NIGHT.pass[2], 0.18], [NIGHT.out - 0.05, 0.18], [NIGHT.out, 0], [S - 0.05, 0], [S, 0.5], [S + 3.55, 0.5], [S + 3.6, 0.12], [S + 4.7, 0.15], [S + 5.1, 0.5], [S + 9.4, 0.5], [S + 11.6, 0.8], [S + 11.8, 0.09], [S + 12.7, 0.09], [S + 12.9, 1.1], [FILM.white - 0.1, 1.1], [FILM.white, 0]],
-    rough: [[S - 0.05, 0], [S, 0.55], [S + 3.55, 0.55], [S + 3.6, 0.16], [S + 4.7, 0.16], [S + 5.1, 0.55], [S + 9.4, 0.6], [S + 11.55, 1.4], [S + 11.75, 0.03], [S + 12.7, 0.03], [S + 12.85, 1.8], [FILM.white - 0.1, 1.9], [FILM.white, 0]],
-    rain: [[S - 0.05, 0], [S, 0.42], [S + 3.55, 0.42], [S + 3.6, 0.1], [S + 4.7, 0.12], [S + 5.1, 0.42], [S + 11.5, 0.42], [S + 11.7, 0], [FILM.white, 0]],
+    sea: [[0.2, 0], [1.4, 1.7], [AT.out, 1.3], [AT.sail, 0.6], [AT.still - 0.2, 0.6], [AT.still, 0], [AT.falls, 0], [AT.white, 1.2], [FILM.wash[0], 1.9], [FILM.wash[1], 1.3], [FILM.length, 0.9]],
+    wind: [[0.5, 0], [3, 0.1], [AT.falter, 0.18], [AT.out, 0.22], [AT.wind, 0.36], [AT.sail, 0.55], [AT.bolt, 0.5], [AT.under, 0.24], [AT.eye - 0.3, 0.3], [AT.blow, 0.6], [AT.still - 0.2, 0.95], [AT.still, 0.05], [AT.falls, 0.05], [AT.falls + 0.3, 1.1], [AT.white, 0.8], [FILM.wash[0], 0.2], [FILM.wash[1], 0]],
+    rough: [[AT.out + 0.4, 0], [AT.sail, 0.5], [AT.bolt, 0.55], [AT.under, 0.18], [AT.eye - 0.3, 0.25], [AT.blow, 0.65], [AT.still - 0.2, 1.4], [AT.still, 0.02], [AT.falls, 0.02], [AT.falls + 0.2, 1.8], [AT.white, 1.9], [FILM.wash[0], 0.8], [FILM.wash[1], 0.1], [FILM.down, 0]],
+    rain: [[AT.wind, 0], [AT.sail, 0.42], [AT.bolt, 0.42], [AT.under, 0.12], [AT.blow, 0.42], [AT.still - 0.2, 0.3], [AT.still, 0], [FILM.white, 0]],
   },
   tone(t) {
-    const on = burns(t), near = Math.exp(-((beamOff(t) / 0.34) ** 2)), third = t > NIGHT.pass[2] - 0.5;
+    const on = burns(t), near = Math.exp(-((beamOff(t) / 0.34) ** 2)), third = t > AT.pass[2] - 0.5;
     // (It goes down in pitch as the lamp dies, like a wheel let go.)
-    const down = t > NIGHT.falter ? (t - NIGHT.falter) / (NIGHT.out - NIGHT.falter) : 0;
+    const down = t > AT.falter ? (t - AT.falter) / (AT.out - AT.falter) : 0;
     return { level: on * (0.035 + (third ? 0.27 : 0.13) * near), hz: 65.4 * (1 + 0.06 * near) * (1 - 0.32 * down) };
   },
 };

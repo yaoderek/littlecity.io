@@ -77,6 +77,8 @@ const STEP_OUT = { long: 0.55, apart: 0.22, high: 0.32 } as const;
  * end: nothing flips back and forth. `window.__lcOpeningLod = 0 | 1` holds it either way (for pictures).
  */
 export const SLOW = { frame: 0.034, window: 1, share: 0.6, after: 0.4, rain: 0.55, pixels: 1.5 } as const;
+/** (Slice 09) How large the lantern in the sand is (1: as it hung at her masthead). */
+const STOOD = 1.25;
 /** An instance's own fourth number that says it floats by its own reckoning (src/render/shaders/storm.ts, SEA_FLOAT). */
 const AFLOAT = 0.5;
 
@@ -137,6 +139,8 @@ interface State {
   cheap: boolean;
   /** (Home 16) The view's level before the film lowered it (null: it did not). */
   levelWas: number | null;
+  /** (Slice 09) Where the lantern stands in the sand by the two, lit, from when they are ashore. */
+  stood: [number, number, number] | null;
   /** (Home 16) The level it lowered the view to. */
   lowered: number;
   m: number[];
@@ -162,6 +166,8 @@ export interface StormFilm {
   readonly ready: boolean;
   /** (Slice 07) How the view looks now (null: the town's own picture). */
   readonly eye: EyePose | null;
+  /** (Slice 09) The beach as the drawn film must meet it: the view's eye, her hull, the water's edge and the way the water comes, and the lantern in the sand by the two (null: not there yet). */
+  readonly shore: { eye: EyePose; her: { x: number; y: number; z: number; yaw: number }; edge: { x: number; z: number }; dir: { x: number; z: number }; ground: number; lamp: [number, number, number] } | null;
   /** Her boat is on the water. */
   readonly afloat: boolean;
   /** Where her hull is (null: not drawn). */
@@ -190,6 +196,7 @@ function release(st: State): void {
   for (const c of st.crew) c.release();
   st.crew = [];
   st.course = null;
+  st.stood = null;
   useWarmLight(1, null);
 }
 
@@ -248,6 +255,10 @@ export function stormFilm(stage: LifeStage): StormFilm | null {
     },
     get eye() {
       return st.eyed ? st.looks : null;
+    },
+    get shore() {
+      const v = st.voyage;
+      return st.eyed && st.looks && v && st.stood ? { eye: st.looks, her: { x: st.pose.x, y: st.pose.y, z: st.pose.z, yaw: st.pose.yaw }, edge: v.landing, dir: v.dir, ground: st.stood[1], lamp: [st.stood[0], st.stood[1] + STOOD * 0.24, st.stood[2]] } : null;
     },
     get afloat() {
       return st.on && !!st.hull && !st.wrecked;
@@ -396,7 +407,7 @@ function frame(st: State, dt: number, signals: Signals): void {
     st.wrecked = b.wrecked;
     const L = voyage.landing, D = voyage.dir;
     film.wreck(b.wrecked, coming ? (x, z) => (x - L.x) * D.x + (z - L.z) * D.z < thrown - 0.5 : b.things);
-    if (b.wrecked) for (const h of [st.hull, st.mast, st.sail, st.lamp]) h?.setMatrix(HIDDEN);
+    if (b.wrecked) for (const h of [st.hull, st.mast, st.sail]) h?.setMatrix(HIDDEN);
   }
   // The two aboard: at her tiller and on her thwart; once the first wash has drained from under her they step out
   // over her side onto the sand, one after the other, to where the landing's two then stand (the same two: from
@@ -439,6 +450,16 @@ function frame(st: State, dt: number, signals: Signals): void {
     gx = st.m4[12]! - st.m4[4]! * 0.22;
     gy = st.m4[13]! - st.m4[5]! * 0.22;
     gz = st.m4[14]! - st.m4[6]! * 0.22;
+  }
+  // (Slice 09) It came ashore with them: it stands in the sand beside the first of the two, a little to the sea's side, still lit.
+  if (!st.stood && out[0]) {
+    const x = out[0].x - voyage.dir.x * 0.1 + (out[0].x - W.x) * 0.35, z = out[0].z - voyage.dir.z * 0.1 + (out[0].z - W.z) * 0.35;
+    st.stood = [x, groundAt(shape, x, z), z];
+  }
+  if (b.ashore && st.stood) {
+    const [x, y, z] = st.stood;
+    st.lamp!.setMatrix(fly(x, y + 0.25 * STOOD, z, 0.5, 0.06, 0.12, STOOD, st.m4));
+    [lit, gx, gy, gz] = [1, x, y + 0.24 * STOOD, z];
   }
   // Her lantern is a light in the picture: on her sail, her hull and the water round her.
   const flicker = 0.93 + 0.07 * Math.sin(t * 17) * Math.sin(t * 7.3);
@@ -517,7 +538,7 @@ export default defineSystem<State>({
   order: 42,
   create(ctx) {
     const m = (): number[] => new Array<number>(16).fill(0);
-    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, chase: null, chased: null, eyed: false, looks: null, ready: false, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, gaps: [], lastT: -1, cheap: false, levelWas: null, lowered: -1, m: m(), m2: m(), m3: m(), m4: m() };
+    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, chase: null, chased: null, eyed: false, looks: null, ready: false, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, gaps: [], lastT: -1, cheap: false, levelWas: null, stood: null, lowered: -1, m: m(), m2: m(), m3: m(), m4: m() };
     states.set(ctx.stage, st);
     return st;
   },

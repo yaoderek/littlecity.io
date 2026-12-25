@@ -76,7 +76,7 @@ export function written(text: string, fine: number, space = 0.56): Written {
   const key = `${fine}|${space}|${text}`, was = kept.get(key);
   if (was) return was;
   const out: Dab[] = [], chars = [...text.normalize('NFD').replace(/(i)(?=[\u0301\u0300\u0302\u0308])/g, 'ı')];
-  let x = 0, ink = 0, before = 0, mid = 0, up = 0;
+  let x = 0, ink = 0, mid = 0, up = 0;
   const lay = (s: readonly P[], ox: number, oy: number): void => {
     const n = (s.length - 1) * fine;
     let last: Dab | null = null;
@@ -100,10 +100,9 @@ export function written(text: string, fine: number, space = 0.56): Written {
     }
     const l = G[c];
     if (!l) continue;
-    before = x;
+    mid = x + l.w * 0.47;
     for (const s of l.s) lay(s, x, 0);
     x += c === ' ' ? space : l.w;
-    mid = before + l.w * 0.47;
     up = TALL.test(c) ? 0.98 : 0;
   }
   for (const d of out) d.at /= ink || 1;
