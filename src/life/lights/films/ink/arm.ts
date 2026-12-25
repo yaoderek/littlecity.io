@@ -27,7 +27,7 @@ export function arm(look: number): Packed {
   };
   for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) {
     const A = ring(j + 1, i), B = ring(j + 1, i + 1), C = ring(j, i + 1), D = ring(j, i), pale = (A.under + C.under) / 2 > 0.52;
-    b.setColor(pale ? '#d58a72' : hash(look * 7 + Math.floor(j / 3), Math.floor(i / 3)) > 0.8 ? '#6d2f4d' : '#84395a').setPattern(PATTERN.none).setInk(pale ? 'pale' : 'skin');
+    b.setColor(pale ? '#80506a' : hash(look * 7 + Math.floor(j / 3), Math.floor(i / 3)) > 0.8 ? '#43203f' : '#52294c').setPattern(PATTERN.none).setInk(pale ? 'pale' : 'skin');
     b.quad(A.p, B.p, C.p, D.p, { normals: [A.n, B.n, C.n, D.n] });
   }
   for (let j = 8; j < rows - 3; j += Math.max(1, Math.round(2.4 * (1 - j / rows)) + 1)) for (const side of [-1, 1]) {
@@ -39,8 +39,8 @@ export function arm(look: number): Packed {
       const c: P = [o[0] + n[0] * up, o[1] + n[1] * up, o[2] + n[2] * up];
       for (let k = 0; k < 12; k++) b.tri(c, at(k), at(k + 1), { normals: [n, n, n] });
     };
-    disc(q * 0.36, q * 0.05, '#f2c09a', `cup-${j}`);
-    disc(q * 0.17, q * 0.1, '#5a2236', `cup-in-${j}`);
+    disc(q * 0.36, q * 0.05, '#b98791', `cup-${j}`);
+    disc(q * 0.17, q * 0.1, '#2c1226', `cup-in-${j}`);
   }
   return pack([b.build()]);
 }

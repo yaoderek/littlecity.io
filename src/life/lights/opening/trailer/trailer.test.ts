@@ -9,10 +9,10 @@ import { AT } from './way';
 import { beamOff, burns } from './world';
 
 describe('the opening film', () => {
-  test('its moments follow one another, and it is over within 47 seconds', () => {
+  test('its moments follow one another, and it is over within 48 seconds', () => {
     const all = [AT.out, AT.wind, AT.sail, AT.bow, AT.speck, AT.bolt, AT.under, AT.eye, AT.arm, AT.blow, AT.cups, AT.look, AT.thrown, AT.lands, AT.still, AT.falls, FILM.white, ...FILM.wash, FILM.down, FILM.length];
     all.forEach((t, i) => expect(t).toBeGreaterThan(all[i - 1] ?? 0));
-    expect(FILM.length).toBeLessThan(47);
+    expect(FILM.length).toBeLessThan(48);
   });
   test('one line at a time, none in the storm, each up long enough to be read twice in every language', () => {
     WORDS.forEach((w, i) => {

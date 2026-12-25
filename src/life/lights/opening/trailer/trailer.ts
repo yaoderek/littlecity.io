@@ -10,22 +10,21 @@ import { clamp, lerp, smooth, type V3 } from '../../films/ink/maths';
 import type { Packed } from '../../films/ink/pack';
 import { type Foam, InkStage, type Thing } from '../../films/ink/stage';
 import { FILM } from './beats';
-import { STORM } from './looks';
 import { boatOf, pair, seats, type Boat } from './props';
 import type { SetOut } from './sets.worker';
-import { AT, lived } from './way';
+import { AT } from './way';
 import { type Landing, World } from './world';
 
 const DEG = Math.PI / 180;
 /** What its first picture is drawn with. */
 const FIRST = ['page', 'sea', 'sky', 'thing', 'stroke', 'puff'] as const;
 /** Seconds of the film, one for each thing it draws. */
-const SHOTS = [AT.pass[0], AT.pass[1], AT.pass[2], AT.sail, AT.bow, AT.speck, AT.bolt + 0.05, AT.under, AT.eye, AT.arm, AT.blow, AT.cups, AT.look, AT.thrown + 0.4, AT.still, AT.falls + 0.6];
+const SHOTS = [AT.pass[0], AT.pass[1], AT.pass[2], AT.sail, AT.bow, AT.speck, AT.bolt + 0.05, AT.under, AT.eye, AT.arm, AT.blow, AT.cups, AT.look, AT.thrown + 0.4, AT.still, AT.falls + 0.6, FILM.white + 0.3];
 
 /** The game's own beach as the foam finds it: its eye, where her hull lies in it, the water's edge and the way the water comes, the ground's height, the lantern in the sand. */
 export interface Shore {
   eye: EyePose;
-  her: { x: number; y: number; z: number; yaw: number };
+  her: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
   edge: { x: number; z: number };
   dir: { x: number; z: number };
   ground: number;
@@ -84,7 +83,7 @@ export class Trailer {
    * dark: the card makes what it draws it with the first time it is asked (a quarter of a second at the great wave).
    */
   behind(): void {
-    if (this.shots < SHOTS.length && this.ink.ready() && this.world.has && this.turn++ % 3 === 0) this.draw(SHOTS[this.shots++]!);
+    if (this.shots < SHOTS.length && this.ink.ready() && this.world.has && this.turn++ % 3 === 0) this.show(SHOTS[this.shots++]!);
   }
   private shots = 0;
   private turn = 0;
@@ -103,29 +102,33 @@ export class Trailer {
     if (t < AT.lit[0] + 0.1 || !this.landing) this.flip = off[0] > 0;
     const m = off[0] > 0 ? -1 : 1, narrow = this.ink.aspect < 1.15 ? Math.min(1.7, Math.sqrt(1.15 / this.ink.aspect) * 1.06) : 1;
     // (From the wrong side, told too late: no matching, the foam carries it alone.)
-    this.landing = this.flip === off[0] > 0 ? { off: [off[0] * m, off[1], off[2]], way: [way[0] * m, way[1], way[2]], fov: (2 * Math.atan(Math.tan((eye.fov * DEG) / 2) / narrow)) / DEG } : null;
+    this.landing = this.flip === off[0] > 0 ? { off: [off[0] * m, off[1], off[2]], way: [way[0] * m, way[1], way[2]], fov: (2 * Math.atan(Math.tan((eye.fov * DEG) / 2) / narrow)) / DEG, pitch: her.pitch, roll: her.roll * m } : null;
+  }
+  private show(t: number): void {
+    if (t < FILM.white) this.draw(t);
+    else this.wash(t);
   }
   shore: Shore | null = null;
   flip = false;
   private landing: Landing | null = null;
-  /** Where her light was on the last picture drawn: the foam keeps it. */
-  private light = { x: 0, y: -0.2 };
 
   /** `white` 0 to 1: the foam comes over it now (a tap: the rest is left for the morning). */
   draw(t: number, white = 0): void {
     const page = this.world.draw(t, this.landing), l = this.world.light;
-    this.light = { x: clamp(l.x, -1, 1) * (this.flip ? -1 : 1), y: clamp(l.y, -1, 1) };
+    const light = { x: clamp(l.x, -1, 1) * (this.flip ? -1 : 1), y: clamp(l.y, -1, 1) };
     page.flip = this.flip;
     const f = white > 0 ? { close: white ** 1.3, day: 0.15 * white, r: lerp(0.16, 0.5, white) } : page.foam ? { close: page.foam.close, day: page.foam.day ?? 0, r: page.foam.glow.r } : null;
-    if (f) page.foam = this.foam(t, { close: f.close, day: f.day, glow: { ...this.light, r: f.r, k: 1 } });
+    if (f) page.foam = this.foam(t, { close: f.close, day: f.day, glow: { ...light, r: f.r, k: 1 } });
     this.ink.end(page);
   }
-  /** The foam alone, once it is over everything; it runs up the sand, slows, and draws back to the sea off the game's own beach. */
+  /** Inside the wave, she with it; it runs up the sand, thins, and draws back to the sea off the game's own beach. */
   wash(t: number): void {
-    const from = FILM.wash[0], back = clamp((t - from) / (FILM.wash[1] - from)), day = lerp(0.15, 1, smooth(FILM.white, FILM.wash[1] - 0.9, t));
-    const k = smooth(0, 1, (t - FILM.white) / (from + 0.8 - FILM.white)), to = this.shore ? seenAt(this.shore.eye, this.ink.aspect, this.shore.lamp) : [0, -0.3];
-    this.ink.begin({ eye: [0, 0, 0], at: [0, 0, -1], fov: 40 }, { ...STORM.look, sun: STORM.sun }, lived(t) + this.world.rock);
-    this.ink.end({ foam: this.foam(t, { close: 1, back, day, glow: { x: lerp(this.light.x, to[0]!, k), y: lerp(this.light.y, to[1]!, k), r: lerp(0.5, 0.13, k), k: 1 - smooth(0.55, 0.8, back) } }), paper: lerp(0.09, 0.012, day) });
+    const from = FILM.wash[0], back = clamp((t - from) / (FILM.wash[1] - from)), day = lerp(0.15, 1, smooth(FILM.white + 0.3, from + 1.3, t));
+    const page = this.world.tumble(t, this.landing, smooth(FILM.white + 0.5, from + 0.45, t)), l = this.world.light, k = smooth(from + 0.3, from + 1.1, t), to = this.shore ? seenAt(this.shore.eye, this.ink.aspect, this.shore.lamp) : [l.x, l.y];
+    page.flip = this.flip;
+    page.paper = lerp(0.09, 0.012, day);
+    page.foam = this.foam(t, { close: 1, back, day, glow: { x: lerp(clamp(l.x, -1, 1) * (this.flip ? -1 : 1), to[0]!, k), y: lerp(clamp(l.y, -1, 1), to[1]!, k), r: lerp(0.5, 0.3, k), k: 1 - smooth(0.4, 0.6, back) } });
+    this.ink.end(page);
   }
   private foam(t: number, f: Foam): Foam {
     const s = this.shore;
@@ -133,7 +136,7 @@ export class Trailer {
     const up = smooth(AT.falls, FILM.wash[0] + 0.3, t), slid = 14 * (1 - up) ** 2 + 15 * smooth(FILM.wash[0] + 0.1, FILM.wash[1] + 0.6, t);
     if (!s) return { ...f, slid };
     const r = raysOf(s.eye, this.ink.aspect), e = s.eye.eye;
-    return { ...f, slid, ground: { eye: [e[0] - s.edge.x, Math.max(0.3, e[1] - s.ground), e[2] - s.edge.z], right: r.right, up: r.up, fwd: r.fwd, sea: [-s.dir.x, -s.dir.z], far: 14 } };
+    return { ...f, slid, ground: { eye: [e[0] - s.edge.x, Math.max(0.3, e[1] - s.ground), e[2] - s.edge.z], right: r.right, up: r.up, fwd: r.fwd, sea: [-s.dir.x, -s.dir.z], far: (s.her.x - s.edge.x) * s.dir.x + (s.her.z - s.edge.z) * s.dir.z + 3 } };
   }
   /**
    * Told how long the last frame took (ms), it finds its own size: a machine that cannot keep up draws the pictures smaller, a step at a

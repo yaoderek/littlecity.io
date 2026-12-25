@@ -116,6 +116,16 @@ vec3 lantern(vec3 c, vec3 a, vec3 p, vec3 n){
   float s = cut(k - 0.08, 0.004) * 0.35 + cut(k - 0.34, 0.004) * 0.35 + cut(k - 0.62, 0.004) * 0.3;
   return mix(c, a * uEmberC * 1.25, s * 0.92);
 }
+/** ... and on water: flat ambers of its own, not the blue with yellow over it (which is mud). */
+vec3 onWater(vec3 c, vec3 p, vec3 n){
+  if (uEmber.w <= 0.0) return c;
+  vec3 d = uEmber.xyz - p; float l = length(d), k = 1.0 - l / uEmber.w, lum = dot(c, vec3(0.3, 0.5, 0.2));
+  k *= 0.55 + 0.45 * dot(n, d / max(l, 1e-3));
+  k += (no3(p * 0.11).r - 0.5) * 0.06;
+  c = mix(c, vec3(0.33, 0.18, 0.065) + lum * vec3(0.55, 0.3, 0.12), cut(k - 0.2, 0.004));
+  c = mix(c, vec3(0.6, 0.35, 0.1) + lum * vec3(0.6, 0.4, 0.15), cut(k - 0.4, 0.004));
+  return mix(c, vec3(0.9, 0.56, 0.19) + lum * vec3(0.4, 0.4, 0.2), cut(k - 0.64, 0.004));
+}
 vec3 air(vec3 c, vec3 p, out float k){
   vec3 d = p - uEye; float l = length(d); d /= l;
   float to = pow(clamp(dot(d, uSun) * 0.5 + 0.5, 0.0, 1.0), 3.0);
@@ -176,7 +186,7 @@ flat in float vInk; flat in float vPat;
 in vec3 vP, vN, vC, vL;
 uniform vec4 uTint;      // rgb over its colour, w how much
 uniform vec4 uGlowC;     // rgb of what glows in it, w how lit
-uniform float uInkK, uInkAdd, uCut;
+uniform float uInkK, uInkAdd, uCut, uFlesh;   // uFlesh: her light comes round its edge and through it
 // Rows a hand would draw: courses, shingles, boards. x across, y up.
 float rows(vec2 p, vec2 s, float w){ vec2 q = p / s; float r = floor(q.y); q.x += 0.5 * mod(r, 2.0); vec2 f = abs(fract(q) - 0.5); vec2 d = (0.5 - f) * s; float a = fwidth(p.x) + fwidth(p.y);
   return (1.0 - smoothstep(w - a, w + a, min(d.x, d.y))) * (1.0 - smoothstep(0.06, 0.22, a / s.y)); }
@@ -199,7 +209,19 @@ void main(){
   float sh = shadowAt(vP, n);
   vec3 c = cel(a, n, vP, sh, 1.0);
   float k;
-  c = ember(c, a, vP, n);
+  c = ember(c, uFlesh > 0.0 ? mix(a, vec3(0.42, 0.3, 0.26), 0.55) : a, vP, n);
+  if (uFlesh > 0.0 && uEmber.w > 0.0) {
+    // (An arm between her lantern and the eye: the light runs along its edge and on its cups, and glows through it where the lantern is.)
+    vec3 v = normalize(vP - uEye), h = uEmber.xyz - uEye; float far = dot(h, v), off = length(h - v * far) / max(1.0, far * 0.22), way = length(uEmber.xyz - vP) / uEmber.w, g = (no3(vP * 0.4).b - 0.5) * 0.5, g2 = (no3(vP * vec3(0.9, 0.16, 0.9)).b - 0.42) * 1.9 + (no3(vP * 1.7).g - 0.5) * 0.7;
+    float e = 1.0 - abs(dot(n, v)), cup = step(0.44, dot(vC, vec3(0.34)));
+    c = mix(c, vec3(1.0, 0.6, 0.24), uFlesh * cut(e - 0.62 + g * 0.3, 0.01) * cut(1.5 - way + g, 0.01) * 0.95);
+    if (distance(vP, uEye) < far) {
+      c = mix(c, vec3(0.5, 0.13, 0.1), uFlesh * cut(1.35 - off + g2, 0.01));
+      c = mix(c, vec3(0.86, 0.34, 0.1), uFlesh * cut(0.7 - off + g2, 0.01));
+      c = mix(c, vec3(1.0, 0.74, 0.34), uFlesh * cut(0.16 - off + g2 * 0.7, 0.01));
+      c = mix(c, vec3(1.0, 0.7, 0.36), uFlesh * cup * cut(2.6 - off + g, 0.01) * 0.8);
+    }
+  }
   c = air(c, vP, k);
   float lamp = (pat == 25.0 ? 1.0 : pat == 7.0 ? uRimK.z * step(0.35, h2(floor(vL.xz * 0.9) + floor(vL.y * 0.9))) : 0.0) * uGlowC.w;
   c = mix(c, uGlowC.rgb, lamp * (1.0 - 0.45 * k));
@@ -489,7 +511,7 @@ void main(){
     float lid = 0.42 * (1.0 - e.y * e.y) - abs(e.x), slit = 0.1 * (1.0 - e.y * e.y * 1.3) - abs(e.x);
     c = mix(c, mix(vec3(0.95, 0.34, 0.06), vec3(1.0, 0.72, 0.2), 1.0 - cut(length(e) - 0.42, 0.02)), cut(lid, 0.015) * (1.0 - cut(slit, 0.015)));
   }
-  c = lantern(c, vec3(0.46, 0.55, 0.5), vP, n);
+  c = onWater(c, vP, n);
   // White water: a claw of it over every crest that breaks, its lower edge hooked and fingered.
   if (uSeaK.y > 0.0) {
     float per = 6.2831853, past = th - per * floor(th / per + 0.5);           // radians past the crest, ahead of it +
@@ -550,6 +572,7 @@ uniform vec4 uEyeAt;        // an eye in it: where (u, v), its half breadth (wor
 uniform vec4 uEyeK;         // where it looks (x, y), how far its light carries, how much of the beast shows
 uniform vec3 uEyeC[4];      // its white-hot, its iris, its rim, the light it throws in the water
 const float PI = 3.14159265;
+const vec3 SKIN = vec3(0.17, 0.075, 0.185);   // the one skin it has (./arm.ts), as the storm's light leaves it
 float ell(vec2 p, vec2 r){ return (length(p / r) - 1.0) * min(r.x, r.y); }
 void main(){
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
@@ -596,22 +619,24 @@ void main(){
       float x = a.x - 1.1 - fk * 0.12, mid = -0.9 + 1.55 * mod(fk, 2.0) + 0.75 * sin(x * (0.8 + 0.13 * fk) + fk * 2.1 + uT * 0.7) + 0.13 * x * x * (mod(fk, 2.0) * 2.0 - 1.0);
       float w = 0.52 * exp(-max(x, 0.0) * 0.2) * smoothstep(-0.9, 0.4, x), d = w - abs(a.y - mid);
       float in_ = cut(d, 0.006) * smoothstep(-0.4, 0.2, x) * uEyeK.w;
-      c = mix(c, mix(uWallC[0], uEyeC[2], 0.1 + 0.16 * near), in_ * 0.9);
-      c = mix(c, uEyeC[2] * 0.62, in_ * (1.0 - cut(d - w * 0.16, 0.006)) * 0.8);
+      c = mix(c, SKIN, in_ * 0.94);
+      c = mix(c, mix(SKIN * 1.7, uEyeC[2] * 0.62, near * near), in_ * (1.0 - cut(d - w * 0.16, 0.006)) * 0.8);
       float sx2 = x * 3.1, cu = length(vec2(fract(sx2) - 0.5, (a.y - mid + w * 0.42) * 3.1 / 1.0)) ;
       float cup = (1.0 - cut(cu - 0.34 * (0.4 + w), 0.02)) * step(0.0, x);
       float cup2 = 1.0 - cut(cu - 0.17 * (0.4 + w), 0.02);
-      c = mix(c, mix(uEyeC[2], uEyeC[1], 0.35) * 0.85, in_ * cup);
-      c = mix(c, uWallC[0], in_ * cup * cup2);
+      c = mix(c, mix(vec3(0.43, 0.27, 0.37), mix(uEyeC[2], uEyeC[1], 0.35) * 0.85, near * near), in_ * cup);
+      c = mix(c, SKIN * 0.5, in_ * cup * cup2);
     }
   }
   if (R > 0.0 && open > 0.0) {
     vec2 a = ed / R;
     // Its light in the water: three flat rings, torn by the strokes.
     float g = od / R + (flow - 0.5) * 1.1 + (r - 0.5) * 0.35, car = uEyeK.z * open;
-    c = mix(c, mix(c, uEyeC[3], 0.3), 1.0 - cut(g - 3.6 * car, 0.02));
-    c = mix(c, mix(c, uEyeC[3], 0.45), 1.0 - cut(g - 2.35 * car, 0.02));
-    c = mix(c, mix(c, uEyeC[3], 0.65), 1.0 - cut(g - 1.5 * car, 0.02));
+    // (Its head about the eye is the same dark skin; the eye's own fire lights it close by, and only there.)
+    c = mix(c, SKIN * (0.8 + 0.45 * step(0.5, r)), (1.0 - cut(g - 4.1 * car, 0.02)) * 0.9 * uEyeK.w);
+    c = mix(c, vec3(0.36, 0.1, 0.12), 1.0 - cut(g - 2.75 * car, 0.02));
+    c = mix(c, vec3(0.62, 0.2, 0.09), 1.0 - cut(g - 2.05 * car, 0.02));
+    c = mix(c, vec3(0.86, 0.36, 0.12), 1.0 - cut(g - 1.6 * car, 0.02));
     // The lids: two arcs, the upper heavier, drawn down at its inner end.
     float x = a.x, up = (0.66 * open) * sqrt(max(0.0, 1.0 - x * x)) * (1.0 + 0.3 * x) + 0.07 * x, dn = -(0.6 * open) * sqrt(max(0.0, 1.0 - x * x)) * (1.0 - 0.15 * x) + 0.07 * x;
     float in_ = min(up - a.y, a.y - dn);
@@ -653,7 +678,7 @@ void main(){
     fo = mix(fo, uWallC[4], cut(l - 0.5, 0.012));
     c = fo; id = 34.0;
   }
-  c = ember(c, foam > 0.5 ? uWallC[4] : vec3(0.46, 0.55, 0.5), vP, n);
+  c = foam > 0.5 ? ember(c, uWallC[4], vP, n) : onWater(c, vP, n);
   float k; c = air(c, vP, k);
   put(c, ink * (1.0 - 0.7 * k), n * 0.25, id);
 }
@@ -754,48 +779,71 @@ uniform vec2 uFoamSea;       // the way to the sea
 float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uLens.x * uLens.y / (uLens.y + uLens.x - z * (uLens.y - uLens.x)); }
 float h1(float n){ return fract(sin(n * 127.1 + 74.7) * 43758.5453); }
 float foamAt(vec2 p){ return texture(tNoise, vec3(p * 0.21, 0.3)).b * 0.55 + texture(tNoise, vec3(p * 0.53, 0.62)).b * 0.3 + texture(tNoise, vec3(p * 1.4, 0.15)).g * 0.15; }
+/**
+ * Inside the wave: folds of white water rushing out past the eye, turning as they come, dark blue in the hollows between them. n: 0 in the
+ * hollow to 1 on the fold. (All in the way out from where it comes from and the turn about it: no up or down in it, no horizon.)
+ */
+vec3 mass(vec2 q, vec3 scene, float her, out float n, out float lump){
+  vec2 o = q - vec2(0.24 * sin(uT * 0.45), 0.1 + 0.12 * cos(uT * 0.37)); float z = 0.5 * log(dot(o, o) + 0.17), a = atan(o.y, o.x) + 1.15 * z + uT * 0.16;
+  // (Drawn in to nothing at its middle: no petals.)
+  vec2 u = vec2(cos(a), sin(a)) * length(o) / sqrt(dot(o, o) + 0.17); float zf = z - uT * 0.62;
+  vec4 w = texture(tNoise, vec3(u * 0.2, zf * 0.17));
+  float h = zf * 1.05 + (w.r - 0.5) * 3.0, f = fract(h), l2 = texture(tNoise, vec3(u * 1.15, zf * 0.95)).b;
+  lump = texture(tNoise, vec3(u * 0.5, zf * 0.42)).b;
+  float e = f - 0.47 + (lump - 0.42) * 0.62 + (l2 - 0.42) * 0.26, px = clamp(fwidth(e), 0.003, 0.05);
+  n = smoothstep(-0.45, 0.4, e);
+  vec3 h0 = mix(vec3(0.045, 0.1, 0.27), vec3(0.4, 0.33, 0.5), uFoam.z), h1c = mix(vec3(0.11, 0.24, 0.5), vec3(0.6, 0.47, 0.57), uFoam.z), lo = mix(vec3(0.42, 0.57, 0.86), vec3(0.86, 0.68, 0.66), uFoam.z), mid = mix(vec3(0.7, 0.8, 0.97), vec3(0.97, 0.84, 0.77), uFoam.z), hi = mix(vec3(0.957, 0.969, 1.0), vec3(1.0, 0.968, 0.93), uFoam.z);
+  // The hollow: strokes of its two blues running the way it goes; what is in the water is seen there.
+  float st = texture(tNoise, vec3(u * 1.9, zf * 0.1)).g;
+  vec3 c = mix(h0, h1c, smoothstep(0.49, 0.51, st + 0.35 * e + 0.12));
+  c = mix(c, scene, her);
+  // The fold: its shade under the lip, its white, the back of it going down into the next.
+  vec3 w3 = mix(lo, mid, smoothstep(0.1, 0.115, e + (l2 - 0.4) * 0.25));
+  w3 = mix(w3, hi, smoothstep(0.2, 0.215, e + (l2 - 0.4) * 0.45));
+  w3 = mix(w3, lo, smoothstep(0.86, 0.87, f + (l2 - 0.4) * 0.16));
+  float on = smoothstep(-px, px, e);
+  c = mix(c, w3, on);
+  // Her lantern in it: it catches the folds that turn to it, and the hollows hold its amber. Never a disc.
+  if (uFoamGlow.w > 0.0) {
+    float g = 1.0 - length(q - vec2(uFoamGlow.x * uAspect, uFoamGlow.y)) / (uFoamGlow.z * 1.5) + (lump - 0.45) * 1.1 + (l2 - 0.45) * 0.5 + (w.g - 0.5) * 0.8;
+    g -= on * 0.18 + (1.0 - uFoamGlow.w);
+    c = mix(c, mix(mix(c, vec3(0.42, 0.18, 0.08), 0.85 * (1.0 - her)), w3 * vec3(1.0, 0.76, 0.46), on), smoothstep(0.16, 0.175, g));
+    c = mix(c, mix(mix(c, vec3(0.8, 0.42, 0.12), 0.85 * (1.0 - her)), vec3(1.0, 0.86, 0.55), on), smoothstep(0.5, 0.515, g));
+  }
+  return c;
+}
 /** The white water: its colour, and how much of it is here. */
-vec4 foamOver(){
-  vec2 q = vec2(vUv.x * uAspect, vUv.y);
+vec4 foamOver(vec3 scene){
+  vec2 q = vec2(vUv.x * uAspect, vUv.y), at0 = vec2(uFlip < 0.0 ? -vUv.x : vUv.x, vUv.y) * 0.5 + 0.5;
+  // (What is in the water with us: at first all of the storm, in the end only her.)
+  vec4 id = texture(tId, at0); float her = max(step(40.5, floor(id.z * 255.0 + 0.5) * 256.0 + floor(id.w * 255.0 + 0.5)), 1.0 - smoothstep(0.45, 0.95, uFoam.x)), n, lump;
+  if (uFoam.x >= 1.0 && her < 0.5) her = 0.0;
+  vec3 c = mass(q, scene, her, n, lump);
+  if (uFoam.x < 1.0) {
+    // Closing: from every side, round her light last.
+    float r = length((q - vec2(uFoamGlow.x * uAspect, uFoamGlow.y)) * vec2(0.8, 1.0));
+    return vec4(c, smoothstep(-0.008, 0.008, r - 2.5 * (1.0 - uFoam.x) + (n - 0.5) * 1.1 + (lump - 0.45) * 0.7 + uFoam.x * 0.6));
+  }
+  if (uFoam.y <= 0.0) return vec4(c, 1.0);
+  // It thins: the hollows open first, the folds last; what is left of it lies on the wet sand and runs back to the sea, its edge in scallops, lace after it.
+  float thin = clamp((uFoam.y - 0.13) / 0.34, 0.0, 1.0), T = n * 0.75 + lump * 0.6 + 0.12 - thin * 1.65, whole = smoothstep(-0.006, 0.006, T);
   vec3 d = normalize(uFoamRay[2] + uFoamRay[0] * vUv.x + uFoamRay[1] * vUv.y);
-  // Two waters: the sheet that lies on the ground, and what stands in the air over it.
   float down = max(-d.y, 0.012), l = uFoamEye.y / down; vec2 g = uFoamEye.xz + d.xz * l;
   float s = dot(g, uFoamSea), v = dot(g, vec2(-uFoamSea.y, uFoamSea.x)), lies = smoothstep(0.02, 0.11, -d.y);
-  vec2 pg = vec2(v * 0.5, (s - uFoam.w) * 0.24), pa = vec2(q.x * 1.3 + 0.35 * q.y + 0.25 * sin(q.y * 3.0 + uTwo), q.y * 1.05 + uTwo * 0.6) * 1.3;
-  float n = mix(foamAt(pa + 0.35 * (texture(tNoise, vec3(q * 0.3, uTwo * 0.06)).rg - 0.5)), foamAt(pg), lies);
-  float fine = mix(foamAt(pa * 2.3 + 4.0), foamAt(pg * 2.2 + 3.0), lies);
-  // Closing: from every side, round her light last.
-  float r = length((q - vec2(uFoamGlow.x * uAspect, uFoamGlow.y)) * vec2(0.8, 1.0));
-  float m = uFoam.x >= 1.0 ? 1.0 : smoothstep(-0.008, 0.008, r - 2.5 * (1.0 - uFoam.x) + (n - 0.5) * 1.5 + (fine - 0.5) * 0.5 + uFoam.x * 0.5);
-  float edge = 1.0, wet = 0.0;
-  if (uFoam.y > 0.0) {
-    // Drawing back: what stood in the air falls first; then the sheet runs off the land to the sea, its edge in scallops, lace after it.
-    float land = -uFoamEye.w, front = mix(land - 6.0, 16.0, uFoam.y * uFoam.y * (3.0 - 2.0 * uFoam.y));
-    float air = land + 1.0 - 6.6 * smoothstep(-0.05, 0.42, d.y), at = mix(air, s, lies);
-    float sc = abs(sin(v * 0.55 + 2.0 * n)) * 1.5 + (n - 0.5) * 7.0 + (fine - 0.5) * 2.2, far = mix(1.2, max(1.0, l * 0.045), lies);
-    edge = (at - front) / far + sc * 0.8;
-    float px = max(fwidth(edge), 0.01);
-    float lace = smoothstep(0.05, 0.075, fine - 0.44 - 0.055 * -edge) * step(-5.0, edge) * lies;
-    wet = smoothstep(-9.0, -0.5, edge) * lies * 0.22;
-    m = max(smoothstep(-px, px, edge), lace * 0.9);
-  }
+  vec2 pg = vec2(v * 0.5, (s - uFoam.w) * 0.24);
+  float m = foamAt(pg), fine = foamAt(pg * 2.2 + 3.0), back = clamp((uFoam.y - 0.2) / 0.8, 0.0, 1.0), front = mix(-uFoamEye.w, 16.0, back * back * (3.0 - 2.0 * back));
+  float edge = (s - front) / max(1.0, l * 0.045) + (abs(sin(v * 0.55 + 2.0 * m)) * 1.5 + (m - 0.5) * 7.0 + (fine - 0.5) * 2.2) * 0.8, px = max(fwidth(edge), 0.01);
+  float lace = smoothstep(0.05, 0.075, fine - 0.44 - 0.055 * -edge) * step(-5.0, edge) * step(-uFoamEye.w, s), sheet = max(smoothstep(-px, px, edge), lace * 0.9) * lies, wet = smoothstep(-9.0, -0.5, edge) * lies * step(-uFoamEye.w, s) * 0.22;
   vec3 lo = mix(vec3(0.36, 0.47, 0.72), vec3(0.80, 0.62, 0.62), uFoam.z), mid = mix(vec3(0.66, 0.76, 0.94), vec3(0.97, 0.84, 0.77), uFoam.z), hi = mix(vec3(0.957, 0.969, 1.0), vec3(1.0, 0.968, 0.93), uFoam.z);
-  vec3 c = mix(lo, mid, smoothstep(0.395, 0.405, n + 0.1 * (fine - 0.5)));
-  c = mix(c, hi, smoothstep(0.475, 0.485, n + 0.22 * (fine - 0.5)));
-  // (A deeper band just inside its edge, where it is thick and turns over.)
-  c = mix(c, mid, (1.0 - smoothstep(0.5, 0.56, edge)) * step(0.0, edge) * 0.9);
-  // Her lantern in it: three torn rings, as in the water.
-  if (uFoamGlow.w > 0.0) {
-    float o = length((q - vec2(uFoamGlow.x * uAspect, uFoamGlow.y)) * mix(vec2(1.0), vec2(0.72, 1.7), lies)) / uFoamGlow.z + (n - 0.5) * 0.7 + (fine - 0.5) * 0.3;
-    vec3 w = vec3(1.0, 0.69, 0.29);
-    c = mix(c, c * mix(vec3(1.0), w, 0.75), (1.0 - smoothstep(0.99, 1.0, o)) * uFoamGlow.w);
-    c = mix(c, mix(w, vec3(1.0, 0.84, 0.5), n), (1.0 - smoothstep(0.59, 0.6, o)) * 0.7 * uFoamGlow.w);
-    c = mix(c, vec3(1.0, 0.95, 0.76), (1.0 - smoothstep(0.27, 0.28, o)) * 0.9 * uFoamGlow.w);
-  }
-  return vec4(mix(mix(vec3(0.2, 0.24, 0.34), vec3(0.45, 0.28, 0.26), uFoam.z), c, step(0.01, m)), max(m, wet));
+  vec3 k = mix(lo, mid, smoothstep(0.395, 0.405, m + 0.1 * (fine - 0.5)));
+  k = mix(k, hi, smoothstep(0.475, 0.485, m + 0.22 * (fine - 0.5)));
+  k = mix(k, mid, (1.0 - smoothstep(0.5, 0.56, edge)) * step(0.0, edge) * 0.9);
+  k = mix(vec3(0.45, 0.28, 0.26), k, step(0.01, sheet));
+  // (A drawn edge round what is left hanging.)
+  c = mix(c, mix(vec3(0.36, 0.47, 0.72), vec3(0.80, 0.62, 0.62), uFoam.z), (1.0 - smoothstep(0.035, 0.045, T)) * step(0.001, thin));
+  return vec4(mix(k, c, whole), mix(max(sheet, wet), 1.0, whole));
 }
 void main(){
-  vec4 foam = uFoam.x > 0.0 ? foamOver() : vec4(0.0);
   vec2 sUv = vUv; if (uFlip < 0.0) sUv.x = -sUv.x;
   vec2 uv = sUv * 0.5 + 0.5;
   vec2 wob = (texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * 1.9, floor(uTwo * 8.0) * 0.031 * uInkK.w)).rg - 0.5) * uInkK.z;
@@ -853,6 +901,7 @@ void main(){
     c = mix(c, uImpactA, ink * m);
   }
   c = mix(c, uFade.rgb, uFade.w);
+  vec4 foam = uFoam.x > 0.0 ? foamOver(c) : vec4(0.0);
   c = mix(c, foam.rgb, uFoam.y > 0.0 ? 1.0 : foam.a);
   // The paper it is all on.
   // (Read on a slant through the block of chance, so that it never comes round to itself as a tile.)

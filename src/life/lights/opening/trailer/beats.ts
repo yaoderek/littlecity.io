@@ -1,9 +1,9 @@
 // The opening film's one clock (Slice 07, 09). Pure. Owner: Slice.
 //
 //   0 to 14.7 s    the night: black water, one lantern; the great lamp's beam passes three times, and goes out
-//   14.7 to 36     the storm, one unbroken way of the eye through twelve pictures (./way.ts), until one wave stands over her
-//   36 to 40.1     it falls and carries her: through the foam, up the sand, and back off it
-//   to 46.9        the game's own morning; the words; down to the town
+//   14.7 to 36.5    the storm, one unbroken way of the eye through twelve pictures (./way.ts), until one wave stands over her
+//   36.5 to 40.9    it falls and carries her: through the foam, up the sand, and back off it
+//   to 47.4        the game's own morning; the words; down to the town
 //
 // The morning is the game's own beach and Home's own hand-over, on its own clock (../beats.ts OPENING, fourteen seconds): `shore` says
 // where that clock stands. Under the night and the storm it waits at the moment the foam is taken off it.
@@ -16,10 +16,10 @@ export const FILM = {
   /** The foam is over everything. */
   white: AT.white,
   /** It draws back from… to… */
-  wash: [37.6, 40.4],
+  wash: [38.1, 40.9],
   /** The eye comes down to the town from here. */
-  down: 44.2,
-  length: 46.9,
+  down: 44.7,
+  length: 47.4,
   noSkip: 1,
 } as const;
 /** The beach's clock while the foam is over it, and once the eye comes down. */
@@ -31,16 +31,18 @@ export function shore(t: number): number {
   return Math.min(OPENING.length, LIES[1] + ((OPENING.length - LIES[1]) * (t - FILM.down)) / (FILM.length - FILM.down));
 }
 
+/** The two leave her side for the fire: their line has gone. */
+export const LEAVE = 43.9;
 /** The title is written from… to…; all of it is gone by. */
-export const TITLE = { from: 41.2, to: 42.6, go: 45.4, gone: 46.2 } as const;
+export const TITLE = { from: 41.7, to: 43.1, go: 45.8, gone: 46.6 } as const;
 
 /** The words: when each begins to be written, how long the hand takes, when it is washed away. */
 export const WORDS = [
   { key: 'opening.light', from: 1.5, write: 1.5, gone: 6.9 },
   { key: 'opening.from', from: 7.7, write: 1, gone: 11.4 },
   { key: 'opening.out', from: 13.1, write: 0.5, gone: 15.2 },
-  { key: 'opening.ashore', from: 39.4, write: 0.9, gone: 43 },
-  { key: 'opening.again', from: 43.3, write: 0.6, gone: 46.2 },
+  { key: 'opening.ashore', from: 39.9, write: 0.9, gone: 43.2 },
+  { key: 'opening.again', from: 44, write: 0.6, gone: 45.9 },
 ] as const;
 
 /** Reduced motion: the night, no storm at all, the morning; the words are the film. Where the film stands `s` seconds in; `white`: the foam coming. */

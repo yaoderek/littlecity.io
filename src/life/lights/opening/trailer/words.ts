@@ -8,7 +8,7 @@ import { clamp, hash, smooth } from '../../films/ink/maths';
 import { FILM, WORDS } from './beats';
 import { canWrite, written } from './hand';
 
-const NIGHT = '#f6e9cb', DAY = '#46284a';
+const NIGHT = '#fdf1d6', DAY = '#46284a';
 /** Seconds a line takes to go. */
 const GOES = 0.75;
 /** Brush faces as they come with the machines people have; then what stands nearest. */
@@ -41,17 +41,20 @@ export class Words {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     if (!l) return;
-    const text = lines.line(l.key), day = t > FILM.white, size = Math.max(11.5, Math.min(w, h * 1.45) * 0.0158), y = h * (l.key === 'opening.again' ? 0.35 : w < h ? 0.86 : day ? 0.925 : 0.885);
+    const text = lines.line(l.key), day = t > FILM.white, size = Math.max(14.5, Math.min(w, h * 1.45) * 0.0225), y = h * (day ? 0.355 : w < h ? 0.85 : 0.905);
     g.globalAlpha = left * (still ? k * (1 - off) : 1);
     g.fillStyle = day ? DAY : NIGHT;
     // (A breath of the picture's own dark, or of the day's paper, round the letters: they are read on any water.)
     g.shadowColor = day ? 'rgba(255,244,228,0.95)' : 'rgba(1,3,10,0.85)';
-    g.shadowBlur = size * 0.7 * dpr;
+    g.shadowBlur = size * 0.85 * dpr;
+    this.room = w < h ? 0.9 : day ? 0.6 : 0.88;
     const K = still ? 1 : k, O = still ? 0 : off;
     if (canWrite(text)) this.brush(g, text, K, O, w, y, size);
-    else this.face(g, text, K, O, w, y, size * 1.95);
+    else this.face(g, text, K, O, w, y, size * 1.8);
   }
 
+  /** How wide a line may be: in the morning it stands in the sky, clear of the tower. */
+  private room = 0.88;
   /** Two lines where one is too long for the picture. */
   private static cut(text: string, fits: (s: string) => boolean, gap: RegExp): string[] {
     if (fits(text)) return [text];
@@ -63,7 +66,7 @@ export class Words {
     return best;
   }
   private brush(g: CanvasRenderingContext2D, text: string, k: number, off: number, w: number, y: number, size: number): void {
-    const rows = Words.cut(text, (x) => written(x, 7).long * size < w * 0.88, / /g), s = Math.min(size, ...rows.map((r) => (w * 0.88) / written(r, 7).long)), all = rows.reduce((n, r) => n + written(r, 7).long, 0);
+    const rows = Words.cut(text, (x) => written(x, 7).long * size < w * this.room, / /g), s = Math.min(size, ...rows.map((r) => (w * this.room) / written(r, 7).long)), all = rows.reduce((n, r) => n + written(r, 7).long, 0);
     let done = 0;
     rows.forEach((r, i) => {
       const { dabs, long } = written(r, 7), part = long / all, here = clamp((k - done) / part), x0 = w / 2 - (long * s) / 2, y0 = y + (i - (rows.length - 1) / 2) * s * 3.1;
@@ -72,19 +75,21 @@ export class Words {
       for (const p of dabs) {
         if (p.at > here) break;
         // Washed off from the side the water comes from: each touch lifts, thins and runs with it.
-        const go = off > 0 ? clamp(off * 2.1 - (p.x / long) * 0.75 - hash(Math.floor(p.x * 3), i) * 0.35) : 0, q = p.r * (1 - go) * 1.12;
+        const go = off > 0 ? clamp(off * 2.1 - (p.x / long) * 0.75 - hash(Math.floor(p.x * 3), i) * 0.35) : 0, q = p.r * (1 - go) * 1.42;
         if (q <= 0.004) continue;
         const px = x0 + (p.x - p.y * 0.1 * -1 + go * go * 2.6) * s, py = y0 - (p.y + go * go * 0.9 * (hash(Math.floor(p.x * 5), 2) - 0.2)) * s;
         g.moveTo(px + q * s, py);
         g.ellipse(px, py, q * s * 1.12, q * s * 0.88, -0.7, 0, 6.2832);
       }
+      // (Twice: the soft edge under it is laid twice as deep.)
+      g.fill();
       g.fill();
     });
   }
   private face(g: CanvasRenderingContext2D, text: string, k: number, off: number, w: number, y: number, size: number): void {
     const font = (px: number): string => `${px}px ${FACES[currentLang()] ?? 'serif'}`, alpha = g.globalAlpha;
     g.font = font(size);
-    const rows = Words.cut(text, (x) => g.measureText(x).width < w * 0.88, /[，、,。 ]/g), px = size * Math.min(1, ...rows.map((r) => (w * 0.88) / g.measureText(r).width));
+    const rows = Words.cut(text, (x) => g.measureText(x).width < w * this.room, /[，、,。 ]/g), px = size * Math.min(1, ...rows.map((r) => (w * this.room) / g.measureText(r).width));
     g.font = font(px);
     const n = [...rows.join('')].length;
     let i = 0;

@@ -6,7 +6,7 @@ import { isCovered } from '@/render/sea-storm';
 import { atHelm } from '../at-helm/at-helm';
 import { OPENING } from './beats';
 import { HURRY, hurried, PAPER, playOpening, type OpeningHandle } from './film';
-import { calmly, CALM, FILM, shore } from './trailer/beats';
+import { calmly, CALM, FILM, LEAVE, shore } from './trailer/beats';
 import { AT } from './trailer/way';
 
 const h = vi.hoisted(() => {
@@ -28,7 +28,7 @@ const h = vi.hoisted(() => {
       return el;
     },
     film: { beach: {}, hold: said('hold'), ashore: said('ashore'), done: said('done'), sky: () => {}, wreck: () => {} },
-    storm: { begin: said('begin'), at: () => {}, end: said('end'), afloat: true, boat: null },
+    storm: { begin: said('begin'), at: () => {}, end: said('end'), leave: () => {}, stand: [], afloat: true, boat: null },
   };
 });
 vi.mock('../landfall.system', () => ({ landfallFilm: () => h.film, landfallOn: () => null }));
@@ -41,7 +41,7 @@ vi.mock('./trailer/trailer', () => ({
       if (h.noCard) throw new Error('no webgl2');
       this.ink.canvas.isConnected = true;
     }
-    world = { rock: 0 };
+    world = { rock: 0, outline: null };
     shore = {};
     flip = false;
     land = (): void => {};
@@ -77,6 +77,7 @@ vi.mock('./trailer/morning', () => ({
       this.canvas.isConnected = true;
     }
     draw = (): void => {};
+    stand = (): void => {};
     release = (): void => void (this.canvas.isConnected = false);
   },
 }));
@@ -151,11 +152,15 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(h.calls).not.toContain('ashore');
     expect(isCovered()).toBe(true);
     p.run(FILM.wash[0]);
-    expect(h.calls).toContain('ashore');
     // The game draws again before the foam draws back, and the film is let go once it has.
     expect(isCovered()).toBe(false);
     p.run(FILM.wash[1] + 0.25);
     expect(p.handle.left()).toBe(3);
+    // They stay beside her until their line has gone; then up to the fire.
+    p.run(LEAVE - 0.1);
+    expect(h.calls).not.toContain('ashore');
+    p.run(LEAVE + 0.1);
+    expect(h.calls).toContain('ashore');
     p.run(FILM.length - 0.1);
     expect(p.handle.over).toBe(false);
     p.run(FILM.length + 0.25);

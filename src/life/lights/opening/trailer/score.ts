@@ -34,10 +34,10 @@ export const SCORE: FilmScore = {
     [AT.arm, 'kraken-warn', 2.3, 1.15], [AT.blow, 'splash-big', 2.5, 0.7], [AT.blow + 0.02, 'hit-wood', 3.3, 0.7], [AT.blow + 0.08, 'snap', 2.7, 0.7], [AT.blow + 0.2, 'crumble', 1.7, 1.5], [AT.cups, 'clank', 1, 0.6],
     [AT.look, 'kraken-blow', 2.6, 0.8], [AT.thrown, 'splash-big', 2.8, 0.65], [AT.thrown + 0.03, 'hit-wood', 2.1, 0.6], [AT.lands, 'splash-big', 2.4, 0.6], [AT.rises, 'thunder-far', 2.3, 0.6], [AT.still + 0.5, 'creak', 0.7, 0.7],
     [AT.falls, 'crumble', 2.9, 0.55], [AT.falls + 0.05, 'thunder', 2.6, 0.7], [AT.falls + 0.2, 'splash-big', 3.1, 0.5], [AT.white - 0.3, 'splash-big', 2.8, 0.45], [AT.white + 0.5, 'splash-big', 1.4, 0.4],
-    [40.1, 'gull', 0.9], [43.4, 'gull', 1.2], [45.6, 'gull', 0.7],
+    [40.6, 'gull', 0.9], [43.9, 'gull', 1.2], [46.1, 'gull', 0.7],
   ],
   // (C, as the town's own pieces are: they go on from it.)
-  notes: [[TITLE.from, 60, 0.95, 5], [TITLE.from + 0.01, 48, 0.6, 5], [43.3, 67, 0.6, 4], [45.2, 72, 0.7, 4], [45.22, 60, 0.45, 4]],
+  notes: [[TITLE.from, 60, 0.95, 5], [TITLE.from + 0.01, 48, 0.6, 5], [44, 67, 0.6, 4], [45.7, 72, 0.7, 4], [45.72, 60, 0.45, 4]],
   still: [AT.still - 0.05],
   beds: {
     sea: [[0.2, 0], [1.4, 1.7], [AT.out, 1.3], [AT.sail, 0.6], [AT.still - 0.2, 0.6], [AT.still, 0], [AT.falls, 0], [AT.white, 1.2], [FILM.wash[0], 1.9], [FILM.wash[1], 1.3], [FILM.length, 0.9]],

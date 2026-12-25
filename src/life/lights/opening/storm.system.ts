@@ -141,6 +141,9 @@ interface State {
   levelWas: number | null;
   /** (Slice 09) Where the lantern stands in the sand by the two, lit, from when they are ashore. */
   stood: [number, number, number] | null;
+  /** ... where the two stand, and whether they have gone up the sand. */
+  beside: { x: number; y: number; z: number }[];
+  left: boolean;
   /** (Home 16) The level it lowered the view to. */
   lowered: number;
   m: number[];
@@ -167,7 +170,10 @@ export interface StormFilm {
   /** (Slice 07) How the view looks now (null: the town's own picture). */
   readonly eye: EyePose | null;
   /** (Slice 09) The beach as the drawn film must meet it: the view's eye, her hull, the water's edge and the way the water comes, and the lantern in the sand by the two (null: not there yet). */
-  readonly shore: { eye: EyePose; her: { x: number; y: number; z: number; yaw: number }; edge: { x: number; z: number }; dir: { x: number; z: number }; ground: number; lamp: [number, number, number] } | null;
+  readonly shore: { eye: EyePose; her: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number }; edge: { x: number; z: number }; dir: { x: number; z: number }; ground: number; lamp: [number, number, number] } | null;
+  /** (Slice 09) Where the two stand beside her on the sand; and they go from there (the landing's two take over: landfall.system.ts `ashore`). */
+  readonly stand: { x: number; y: number; z: number }[];
+  leave(): void;
   /** Her boat is on the water. */
   readonly afloat: boolean;
   /** Where her hull is (null: not drawn). */
@@ -197,6 +203,8 @@ function release(st: State): void {
   st.crew = [];
   st.course = null;
   st.stood = null;
+  st.beside = [];
+  st.left = false;
   useWarmLight(1, null);
 }
 
@@ -258,7 +266,13 @@ export function stormFilm(stage: LifeStage): StormFilm | null {
     },
     get shore() {
       const v = st.voyage;
-      return st.eyed && st.looks && v && st.stood ? { eye: st.looks, her: { x: st.pose.x, y: st.pose.y, z: st.pose.z, yaw: st.pose.yaw }, edge: v.landing, dir: v.dir, ground: st.stood[1], lamp: [st.stood[0], st.stood[1] + STOOD * 0.24, st.stood[2]] } : null;
+      return st.eyed && st.looks && v && st.stood ? { eye: st.looks, her: { x: st.pose.x, y: st.pose.y, z: st.pose.z, yaw: st.pose.yaw, pitch: st.pose.pitch, roll: st.pose.roll }, edge: v.landing, dir: v.dir, ground: st.stood[1], lamp: [st.stood[0], st.stood[1] + STOOD * 0.24, st.stood[2]] } : null;
+    },
+    get stand() {
+      return st.beside;
+    },
+    leave() {
+      st.left = true;
     },
     get afloat() {
       return st.on && !!st.hull && !st.wrecked;
@@ -412,10 +426,30 @@ function frame(st: State, dt: number, signals: Signals): void {
   // The two aboard: at her tiller and on her thwart; once the first wash has drained from under her they step out
   // over her side onto the sand, one after the other, to where the landing's two then stand (the same two: from
   // there they are the landing's, coming up the sand).
+  // (Slice 09) They stay beside her on the sand, on the eye's side of her, their lantern standing by them still lit, until the film sends them up to the fire.
   const out = film.comes();
+  if (!st.stood && out[0] && st.looks && t >= OPENING.strike + ASHORE) {
+    const F = beach.fire, D = voyage.dir, unitTo = (x: number, z: number): [number, number] => [(x - W.x) / (Math.hypot(x - W.x, z - W.z) || 1), (z - W.z) / (Math.hypot(x - W.x, z - W.z) || 1)], e = unitTo(st.looks.eye[0], st.looks.eye[2]), f = unitTo(F.x, F.z);
+    const spot = (toEye: number, toFire: number): { x: number; y: number; z: number } => {
+      let x = W.x + e[0] * toEye + f[0] * toFire, z = W.z + e[1] * toEye + f[1] * toFire;
+      // (Never in the water: up the sand until it is dry.)
+      for (let i = 0; i < 12 && (x - voyage.landing.x) * D.x + (z - voyage.landing.z) * D.z < 1.1; i++) [x, z] = [x + D.x * 0.25, z + D.z * 0.25];
+      return { x, y: groundAt(shape, x, z) + 0.02, z };
+    };
+    st.beside = [spot(2.7, 2.5), spot(2.95, 3.2)].slice(0, out.length);
+    const l = spot(3.35, 2.45);
+    st.stood = [l.x, l.y - 0.02, l.z];
+  }
   st.crew.forEach((c, i) => {
+    const by = st.beside[i];
     if (b.ashore) {
-      if (c.shown) c.hide();
+      if (st.left || !by || !st.looks) {
+        if (c.shown) c.hide();
+        return;
+      }
+      c.still = i ? 'chat' : 'look';
+      c.at(by, Math.atan2(st.looks.eye[0] - by.x, st.looks.eye[2] - by.z) + (i ? 0.7 : -0.9));
+      c.update(dt);
       return;
     }
     // (Home 32) Each on a bench of hers, hips on the wood, heaving and rolling with her.
@@ -450,12 +484,6 @@ function frame(st: State, dt: number, signals: Signals): void {
     gx = st.m4[12]! - st.m4[4]! * 0.22;
     gy = st.m4[13]! - st.m4[5]! * 0.22;
     gz = st.m4[14]! - st.m4[6]! * 0.22;
-  }
-  // (Slice 09) It came ashore with them: it stands in the sand on their way up from her, on the eye's side of it, still lit.
-  if (!st.stood && out[0] && st.looks) {
-    const F = beach.fire, mx = out[0].x + (F.x - out[0].x) * 0.55, mz = out[0].z + (F.z - out[0].z) * 0.55, ex = st.looks.eye[0] - mx, ez = st.looks.eye[2] - mz, far = Math.hypot(ex, ez) || 1;
-    const x = mx + (ex / far) * 0.9, z = mz + (ez / far) * 0.9;
-    st.stood = [x, groundAt(shape, x, z), z];
   }
   if (b.ashore && st.stood) {
     const [x, y, z] = st.stood;
@@ -539,7 +567,7 @@ export default defineSystem<State>({
   order: 42,
   create(ctx) {
     const m = (): number[] => new Array<number>(16).fill(0);
-    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, chase: null, chased: null, eyed: false, looks: null, ready: false, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, gaps: [], lastT: -1, cheap: false, levelWas: null, stood: null, lowered: -1, m: m(), m2: m(), m3: m(), m4: m() };
+    const st: State = { stage: ctx.stage, shape: null, on: false, t: 0, view: null, home: null, course: null, hull: null, mast: null, sail: null, lamp: null, crew: [], bolts: [], voyage: null, chase: null, chased: null, eyed: false, looks: null, ready: false, sea: {} as SeaStorm, pose: {} as Afloat, boltLit: false, side: 1, seed: ctx.seed, wrecked: true, shown: 3, weather: null, gaps: [], lastT: -1, cheap: false, levelWas: null, stood: null, beside: [], left: false, lowered: -1, m: m(), m2: m(), m3: m(), m4: m() };
     states.set(ctx.stage, st);
     return st;
   },

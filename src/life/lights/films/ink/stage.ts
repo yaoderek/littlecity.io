@@ -82,6 +82,8 @@ export interface Many {
 }
 
 export interface ThingOpts {
+  /** A lantern's light comes round its edge, and through it (an arm across the eye). */
+  flesh?: number;
   tint?: V3;
   tintK?: number;
   glow?: V3;
@@ -495,7 +497,7 @@ export class InkStage {
   things(list: readonly (readonly [Thing, M4])[], o: ThingOpts = {}): void {
     if (!list.length) return;
     const gl = this.gl, p = this.use(this.shading ? 'shade' : 'thing');
-    p.all({ uTint: [...(o.tint ?? [0, 0, 0]), o.tintK ?? 0], uGlowC: [...(o.glow ?? [1, 0.86, 0.5]), o.glowK ?? 1], uInkK: o.ink ?? 1, uInkAdd: o.inkAdd ?? 0, uSway: [o.sway ?? 0, 0], uCut: o.cut ?? -1e6 });
+    p.all({ uTint: [...(o.tint ?? [0, 0, 0]), o.tintK ?? 0], uGlowC: [...(o.glow ?? [1, 0.86, 0.5]), o.glowK ?? 1], uInkK: o.ink ?? 1, uInkAdd: o.inkAdd ?? 0, uSway: [o.sway ?? 0, 0], uCut: o.cut ?? -1e6, uFlesh: o.flesh ?? 0 });
     for (const [t, m] of list) {
       p.set('uM', m);
       p.set('uLo', t.lo as number[]);

@@ -19,11 +19,11 @@ import type { TownView } from '@/render/api';
 import { setCovered } from '@/render/sea-storm';
 import { setAtHelm } from '../at-helm/at-helm';
 import { landfallFilm, landfallOn } from '../landfall.system';
-import { ASHORE, DAWN_AT, OPENING } from './beats';
+import { DAWN_AT } from './beats';
 import { stormFilm } from './storm.system';
 import { FilmSound } from '../films/sound';
 import { soundRoom } from '../sound/sound.show';
-import { calmly, FILM, shore } from './trailer/beats';
+import { calmly, FILM, LEAVE, shore } from './trailer/beats';
 import { Morning } from './trailer/morning';
 import { SCORE } from './trailer/score';
 import { Trailer } from './trailer/trailer';
@@ -322,9 +322,10 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     begin(beach, storm);
     if (beach?.beach) {
       storm?.at(shore(t), true);
-      if (!ashore && t >= FILM.wash[0] - 0.1 && shore(t) >= OPENING.strike + ASHORE) {
+      if (!ashore && t >= LEAVE) {
         ashore = true;
-        beach.ashore();
+        storm?.leave();
+        beach.ashore(storm?.stand);
       }
     }
     if (t >= FILM.length) {
@@ -343,6 +344,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     // The film, while it covers the page (the game's own picture is not drawn under it until just before the foam draws back).
     const drawn = !!film && t < FILM.wash[1];
     mirrored = film?.flip ?? mirrored;
+    if (film?.world.outline && t >= AT.falls) morning?.stand(film.world.outline, '#46284a', mirrored);
     setCovered(drawn && gameUp() && on > DARK && t < FILM.wash[0] - 0.35);
     if (film && drawn) {
       if (held !== null) film.ink.canvas.style.visibility = '';

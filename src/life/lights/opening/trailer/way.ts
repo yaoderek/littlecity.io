@@ -12,8 +12,8 @@ import type { BoatPose } from './crew';
 /** Seconds of the film. The night: her lantern, the great lamp up, its three passes, it falters, it is out. Then what each picture of the storm is about, as it comes. */
 export const AT = {
   lantern: 0.9, lit: [2.2, 3.4], pass: [4.3, 7.9, 11.5], falter: 12.35, out: 13.05,
-  wind: 14.7, sail: 16.1, bow: 17.9, speck: 19.8, bolt: 21.1, under: 23.1, eye: 25.8, arm: 27.3, blow: 28.1, cups: 29.7, look: 30.9, thrown: 31.3, lands: 32.7,
-  rises: 32.9, still: 35, falls: 36, white: 37.1,
+  wind: 14.7, sail: 16.1, bow: 17.9, speck: 20.3, bolt: 21.6, under: 23.6, eye: 26.3, arm: 27.8, blow: 28.6, cups: 30.2, look: 31.4, thrown: 31.8, lands: 33.2,
+  rises: 33.4, still: 35.5, falls: 36.5, white: 37.6,
 } as const;
 
 export type Points = readonly (readonly [number, number])[];
@@ -25,7 +25,7 @@ export function track(p: Points, t: number): number {
 }
 
 /** What runs on through the film is summed once: how far the sea has run, how far she has sailed. */
-const STEP = 1 / 60, MOST = 52;
+const STEP = 1 / 60, MOST = 53;
 function summed(rate: Points): (t: number) => number {
   const n = Math.ceil(MOST / STEP) + 2, s = new Float64Array(n);
   for (let i = 1; i < n; i++) s[i] = s[i - 1]! + STEP * track(rate, (i - 0.5) * STEP);
