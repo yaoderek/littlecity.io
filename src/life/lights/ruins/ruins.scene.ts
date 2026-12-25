@@ -34,14 +34,6 @@ export function allRuins(kit: SceneKit, done: boolean): SceneKit['look'] {
   for (const [c, q] of blocks) if (q.kind === 'tree' && Math.max(Math.abs(keyX(c) - at.x), Math.abs(keyZ(c) - at.z)) < 13) blocks.delete(c);
   st.b.world = { ...st.b.world, blocks };
   st.field.look(at.x, at.z, 40);
-  for (const [dx, dz] of [[-4, -4], [4, -4], [-4, 4], [4, 4], [-13, 0], [13, 0], [0, 13], [0, -13]] as const) {
-    const was = st.b.world;
-    try {
-      st.b.put('house', at.x + dx, at.z + dz);
-    } catch {
-      st.b.world = was;
-    }
-  }
   st.look();
   for (const f of finds) st.e.found(f.id);
   st.grant({ setGold: 300, setBlocks: 600 });

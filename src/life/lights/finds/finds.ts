@@ -122,14 +122,14 @@ export type Bubble = 'salvage' | 'mend' | null;
 
 /**
  * The bubble a find shows over it now: a wreck not yet salvaged with the boat lying by it, salvage; a ruin
- * not yet mended with a light reaching it, mend; nothing else (a beacon is relit from its card or by the
+ * not yet mended with a light reaching it (Home 35, one worth mending: once she has seen it), mend; nothing else (a beacon is relit from its card or by the
  * Voyage owner's landing, the timber is felled one tree at a time).
  */
 export function bubbleOf(f: Find, s: FindStatus, mist: number, boat: { x: number; z: number } | null): Bubble {
   if (!s.found || s.done) return null;
   if (f.kind === 'wreck' || f.kind === 'fragment') return boat && near(boat, f, BY_BOAT) ? 'salvage' : null;
   // (Home 35: a ruin overseas is mended from her ship.)
-  if (f.kind === 'ruin') return mist >= 2 || (!!f.what && !!boat && near(boat, f, BY_RUIN)) ? 'mend' : null;
+  if (f.kind === 'ruin') return mist >= (f.what ? 1 : 2) || (!!f.what && !!boat && near(boat, f, BY_RUIN)) ? 'mend' : null;
   return null;
 }
 
@@ -146,8 +146,8 @@ export function actionsOf(f: Find, s: FindStatus, mist: number, boat: { x: numbe
   const sail: Action[] = canSail && boat && !by && f.kind !== 'ruin' ? [{ kind: 'sail' }] : [];
   if (f.kind === 'wreck' || f.kind === 'fragment') return by ? [{ kind: 'salvage' }] : sail;
   if (f.kind === 'beacon') return by && mayLight ? [{ kind: 'relight' }] : sail;
-  // A ruin: mended once a light reaches it.
-  return mist >= 2 ? [{ kind: 'mend' }] : [];
+  // A ruin: mended once a light reaches it, one worth mending (Home 35) once it is seen.
+  return mist >= (f.what ? 1 : 2) ? [{ kind: 'mend' }] : [];
 }
 
 export type MarkKind = 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber';

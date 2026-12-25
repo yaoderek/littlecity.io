@@ -3,22 +3,11 @@ import { defineScene, type SceneKit } from '@/app/ready/scene';
 import type { SceneId } from '@/app/lights-ready';
 import type { RuinWhat } from '@/world/big/ruins';
 
-/** The view on a ruin of the plan, its mist cleared, a house or two of hers beside it, Blocks and gold in hand. */
+/** The view on a ruin of the plan, its mist cleared, Blocks and gold in hand. */
 export function atRuin(kit: SceneKit, what: RuinWhat): SceneKit['look'] {
   const { st } = kit, f = st.g.plan.finds.find((q) => q.what === what);
   if (!f) throw new Error(`no ruin '${what}' on this seed`);
   st.field.look(f.x, f.z, 24);
-  // Two houses of hers beside it: their light is what lets her mend it.
-  for (const [dx, dz] of [[-5, 0], [0, -5], [5, 0], [0, 5], [-4, -4], [4, -4]] as const) {
-    const was = st.b.world;
-    try {
-      st.b.put('house', f.x + dx, f.z + dz);
-      st.look();
-      if (st.field.clear(f.x, f.z)) break;
-    } catch {
-      st.b.world = was;
-    }
-  }
   st.e.found(f.id);
   st.grant({ setGold: 300, setBlocks: 90 });
   st.look();

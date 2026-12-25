@@ -53,7 +53,7 @@ export const GIFTS: Readonly<Record<RuinWhat, Gift>> = {
   arena: { gold: PAY.given.arena },
 };
 
-/** Why it cannot be mended now: it is hers already, it lies in the dark, or she is short of Blocks. */
+/** Why it cannot be mended now: it is hers already, she has never seen it, or she is short of Blocks. */
 export type RuinLack = 'done' | 'dark' | 'blocks';
 
 export interface Ruins {
@@ -88,7 +88,7 @@ const ruins = defineRules<object, Ruins>({
       lack(id, beside) {
         const f = of(id);
         if (!f || s.mended.some((m) => m.id === id)) return 'done';
-        if (!beside && ctx.lastMask && !ctx.lastMask.clear(f.x, f.z)) return 'dark';
+        if (!beside && ctx.lastMask && !ctx.lastMask.seen(f.x, f.z)) return 'dark';
         return ctx.blocksLeft() < api.cost(id) ? 'blocks' : null;
       },
       mend(id, beside) {
