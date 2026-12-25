@@ -34,6 +34,8 @@ export const TREASURE = {
   pass: 12,
 } as const;
 
+/** Their rock: the first map keeps off it, their sloop laid yet or not. */
+const WRECKERS = 'beacon-4';
 /** (Sea 45) The sloops at an X: columns off where she would lie, how far they hunt, and how near she comes before they wake. */
 const GUARD = { off: 9, water: 46, wakes: 24 } as const;
 
@@ -70,8 +72,8 @@ export interface Treasure {
   spot(id: string): Spot | null;
   /** The land's height at a column, 0 at sea: what a map's piece of the world is drawn from. */
   ground(x: number, z: number): number;
-  /** Lays one thing that is not laid yet, by the ways her smallest ship can sail from `home` (./lay.ts): the next map, or the X of the one in hand. True: it did. */
-  lay(way: LayWorld['way'], home: P): boolean;
+  /** Lays one thing that is not laid yet, by the ways her smallest ship can sail from `home` (./lay.ts): the next map, or the X of the one in hand, its trail from where she is (`her`). True: it did. */
+  lay(way: LayWorld['way'], home: P, her?: P): boolean;
   /** Laid there by hand (a prepared scene, a test). */
   layLead(at: P): void;
   laySpot(id: string, s: Spot): void;
@@ -191,18 +193,18 @@ export default defineRules<TreasureBag, Treasure>({
       },
       spot: (id) => bag.spots[id] ?? null,
       ground: (x, z) => (!ctx.isWater || ctx.isWater(x, z) ? 0 : (ctx.ground?.(x, z) ?? 0)),
-      lay(way, home) {
+      lay(way, home, her = home) {
         const n = next(), up = mapOf(bag.up);
         if (!ctx.isWater || !ctx.ground || (n ? bag.lead?.id === n.id && !nearHome(home) : !up || !!bag.spots[up.id])) return false;
         const { isWater: water, ground } = ctx;
-        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home, town: ctx.townList.find((q) => ctx.s.towns[q.id]?.met) ?? null, foes: (n ?? up)?.lies?.at === 'town' ? foesOf(ctx).filter(enemy) : [] };
+        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home, town: ctx.townList.find((q) => ctx.s.towns[q.id]?.met) ?? null, foes: (n ?? up)?.lies?.at === 'town' ? [...foesOf(ctx).filter(enemy), ...ctx.lighthouseList().filter((l) => l.id === WRECKERS && !ctx.lighthouseLit(l.id))] : [] };
         if (n) {
           relaid = true;
           const at = layLead(w, n);
           if (at) bag.lead = { id: n.id, x: at.x, z: at.z };
           return !!at;
         }
-        const s = laySpot(w, up!, home);
+        const s = laySpot(w, up!, her);
         if (s) {
           bag.spots[up!.id] = s;
           guard(up!, s);

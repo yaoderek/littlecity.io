@@ -330,7 +330,7 @@ export default defineSystem<State>({
       st.seenWreck = w ? Math.max(0, ...w.taken.map((t) => t.at)) : 0;
     }
     // One thing laid a frame, and only when something is not.
-    api.lay((a, b) => v.way(a, b), v.berth);
+    api.lay((a, b) => v.way(a, b), v.berth, v.boat);
     const lead = api.lead;
     st.hunt.lead = lead ? { x: lead.x, z: lead.z } : null;
     if (helm && !st.haul) {
