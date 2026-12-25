@@ -137,7 +137,7 @@ export interface Ctx {
   // ── Fighting (fighting/) ──
   raidFrom(id: number): { x: number; z: number };
   raidTick(): boolean;
-  closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean }): { stolen: number; burnt: number; seenOff: boolean };
+  closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean; took?: number }): { stolen: number; burnt: number; seenOff: boolean };
   /** (Fighting 30) She is at a helm or looks elsewhere than her town (the raids' own holds). */
   elsewhere(): boolean;
   /** (Fighting 30) An attack a content rules began itself is the one under way now (else the save's clock sends them). */

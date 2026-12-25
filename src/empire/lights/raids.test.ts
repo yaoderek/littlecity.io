@@ -6,7 +6,7 @@ import { key } from '@/core/grid';
 import type { TownBuilder } from '@/scenario/builder';
 import { packRuin } from '@/world/damage';
 import { createEmpire, type Empire, type EmpireEvents } from '../lights-api';
-import { raidSize, stolenFrom } from './fighting/raids';
+import { raidSize, stolenFrom, theftOf } from './fighting/raids';
 import { inChapter4, orchardTown, play, town, TOWNS } from './testing';
 import { BOAT_EVERY, MEND, POWER, RAID, TRADE } from './tuning';
 
@@ -67,8 +67,9 @@ describe('when raiders come', () => {
     expect(e.raidOver(id, { repelled: false, burnt: 0, stolen: true })).toBeNull();
     expect(e.gold).toBe(gold - loss.stolen);
     expect(e.raiding).toBeNull();
-    // The next comes no sooner than 12 minutes of play on.
-    expect(e.raidDue).toBeGreaterThanOrEqual(RAID.every - 1);
+    // The next comes about 30 minutes of play on.
+    expect(e.raidDue).toBeGreaterThanOrEqual(RAID.every - RAID.spread - 1);
+    expect(e.raidDue).toBeLessThanOrEqual(RAID.every + RAID.spread);
     void u;
   });
 
@@ -104,7 +105,13 @@ describe('how big, what it takes', () => {
     expect(RAID.firstStealMax).toBeLessThanOrEqual(40);
   });
 
-  test('later: one raider per 8 people (2 to 12), up to 3 longships; at most 10% of the treasury, 150 at most', () => {
+  test('a raid that gets through takes a share of all she holds: a fifth of a small town\'s, a quarter, 30% in a siege; no cap', () => {
+    const of = (n: number, o = {}): number => theftOf({ s: { gold: 100_000 }, found: Array(n).fill({}), homeList: [] } as never, o);
+    expect([of(5), of(RAID.theft.town), of(60), of(60, { siege: true })]).toEqual([20_000, 25_000, 25_000, 30_000]);
+    expect(of(60, { first: true })).toBe(RAID.firstStealMax);
+  });
+
+  test('later: one raider per 8 people (2 to 12), up to 3 longships; boarders at sea 10%, capped', () => {
     expect(raidSize(8, false)).toEqual({ raiders: 2, ships: 1 });
     expect(raidSize(40, false)).toEqual({ raiders: 5, ships: 2 });
     expect(raidSize(500, false)).toEqual({ raiders: 12, ships: 3 });
@@ -215,7 +222,7 @@ describe('raidEnded', () => {
     const loss = e.raidOver(raids[0]!.id, { repelled: false, burnt: 1, stolen: true })!;
     e.raidOver(raids[0]!.id, { repelled: false, burnt: 1, stolen: true });
     expect(ended).toEqual([{ id: raids[0]!.id, repelled: false, burnt: 1, gold: loss.stolen }]);
-    u = playTouched(e, RAID.every + 5, u);
+    u = playTouched(e, RAID.every + RAID.spread + 5, u);
     expect(raids.length).toBe(2);
     play(e, RAID.staleAfter + 5, u);
     expect(ended[1]).toEqual({ id: raids[1]!.id, repelled: true, burnt: 0, gold: 0 });

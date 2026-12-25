@@ -15,6 +15,5 @@ export default defineRaider({
   size: raidSize,
   shape: RAID_SHAPE,
   call: 'bell',
-  steal: { share: RAID.stealShare, most: RAID.stealMax, firstMost: RAID.firstStealMax },
   lines: { coming: 'torchmen.coming', comingEmpty: 'torchmen.comingEmpty' },
 });
