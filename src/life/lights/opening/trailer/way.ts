@@ -148,7 +148,7 @@ function gaze(): V3 {
 const KEYS: readonly (readonly [number, V3, V3, number, number])[] = [
   // Far off and low; close behind them; drawn back, when there is something to draw back from.
   // (Until the great lamp is up she is in the very middle: the picture may still be turned the other way round, ./trailer.ts.)
-  [0, [7, 4.2, 40], [-10.5, 21, -60], 50, 0], [2.3, [6.6, 4.2, 39.4], [-10, 21, -60], 50, 0], [4.7, [5.9, 4, 38], [-26, 21, -60], 50, 0], [7.4, [3.2, 2.55, 9], [-7, 7.4, -40], 44, 0], [8.7, [2.9, 2.55, 8.6], [-7, 7.6, -40], 44, 0], [11, [5.7, 5, 34], [-3, 20, -30], 63, -2.5], [AT.out, [6, 5.4, 37], [-3, 21, -30], 64, -3], [AT.wind, [5.7, 4.7, 32], [-3, 18, -30], 64, -4],
+  [0, [7, 4.2, 40], [-10.5, 21, -60], 50, 0], [2.3, [6.6, 4.2, 39.4], [-10, 21, -60], 50, 0], [4.7, [5.9, 4, 38], [-26, 21, -60], 50, 0], [7.4, [3.2, 2.55, 9], [-7, 3.6, -40], 52, 0], [8.7, [2.9, 2.55, 8.6], [-7, 3.8, -40], 52, 0], [11, [5.7, 5, 34], [-3, 20, -30], 63, -2.5], [AT.out, [6, 5.4, 37], [-3, 21, -30], 64, -3], [AT.wind, [5.7, 4.7, 32], [-3, 18, -30], 64, -4],
   // The sail cracks full. The bow leaves the water. A speck on a hillside.
   [AT.sail, [3.3, 1, 3.5], [-0.2, 1.75, -0.3], 62, -14], [AT.sail + 0.6, [2.9, 0.7, 3.4], [-0.1, 1.7, -0.3], 63, -9], [AT.bow - 0.15, [2.7, -1.5, 3.1], [0.4, 0.8, -0.3], 72, 10], [AT.bow + 0.45, [2.7, -1.2, 3.6], [0.2, 0.9, -0.3], 72, 7], [AT.speck - 0.1, [30, 56, 60], [-2, -11, -6], 54, -10], [AT.speck + 0.5, [26, 50, 60], [-2, -9, -6], 55, -6],
   // Lightning draws the sky. Something under her.
@@ -189,10 +189,13 @@ export function eyeAt(t: number, lamp: V3, aspect: number, rock = 0, s: Seas = s
   // (It rides as she does, but slower: the mean of the water under her about now.)
   let ride = 0;
   for (let i = -3; i <= 3; i++) ride += seaAt(seas(t + i * 0.16, rock), lived(t + i * 0.16) + rock, ...course(t + i * 0.16)) / 7;
-  const k = shakes(t), x = cx + ex + wander(t * 14, 1) * k, z = cz + ez + wander(t * 13, 3) * k, over = seaAt(s, T, x, z) + 0.55, y0 = ride + ey + wander(t * 15, 2) * k, y = y0 > over + 1 ? y0 : over + (y0 > over - 1 ? (y0 - over + 1) ** 2 / 4 : 0);
+  // (And up the foot of the wave, as she goes.)
+  const w = wall(t), prof = w && profile(w.curl), foot = (px: number, pz: number): number => (w && prof ? Math.max(0, onWall(w, prof, px, pz).y) * smooth(2, 20, w.tall) : 0), fly = flown(t).at;
+  ride += foot(cx + fly[0], cz + fly[2]);
+  const k = shakes(t), x = cx + ex + wander(t * 14, 1) * k, z = cz + ez + wander(t * 13, 3) * k, over = Math.max(seaAt(s, T, x, z), foot(x, z)) + 0.55, y0 = ride + ey + wander(t * 15, 2) * k, y = y0 > over + 1 ? y0 : over + (y0 > over - 1 ? (y0 - over + 1) ** 2 / 4 : 0);
   // Turned no further than leaves her light inside the picture's edge.
   const tall = Math.tan((fov * DEG) / 2) * (aspect < 1.15 ? Math.min(1.7, Math.sqrt(1.15 / aspect) * 1.06) : 1), d: V3 = [lamp[0] - x, lamp[1] - y, lamp[2] - z], flat = Math.hypot(d[0], d[2]);
-  const side = Math.atan(tall * aspect * 0.8) / DEG, high = Math.atan(tall * 0.8) / DEG, la = Math.atan2(d[0], -d[2]) / DEG, lu = Math.atan2(d[1], flat) / DEG;
+  const side = Math.atan(tall * aspect * (aspect < 1.15 ? 0.66 : 0.8)) / DEG, high = Math.atan(tall * 0.8) / DEG, la = Math.atan2(d[0], -d[2]) / DEG, lu = Math.atan2(d[1], flat) / DEG;
   const u = clamp(up, lu - high, lu + high), steep = 1 - smooth(50, 65, Math.abs(u)), off = ((la - az + 540) % 360) - 180, a = az + (Math.abs(off) > side ? (off - Math.sign(off) * side) * steep : 0);
   const c = Math.cos(u * DEG);
   return { eye: [x, y, z], at: [x + Math.sin(a * DEG) * c * 10, y + Math.sin(u * DEG) * 10, z - Math.cos(a * DEG) * c * 10], fov, roll, near: 0.08, far: 5000 };

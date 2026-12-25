@@ -761,7 +761,7 @@ vec4 foamOver(){
   // Two waters: the sheet that lies on the ground, and what stands in the air over it.
   float down = max(-d.y, 0.012), l = uFoamEye.y / down; vec2 g = uFoamEye.xz + d.xz * l;
   float s = dot(g, uFoamSea), v = dot(g, vec2(-uFoamSea.y, uFoamSea.x)), lies = smoothstep(0.02, 0.11, -d.y);
-  vec2 pg = vec2(v * 0.5, (s - uFoam.w) * 0.24), pa = vec2(q.x * 1.5 + 0.25 * sin(q.y * 3.0 + uTwo), q.y * 0.75 + uTwo * 0.5) * 1.3;
+  vec2 pg = vec2(v * 0.5, (s - uFoam.w) * 0.24), pa = vec2(q.x * 1.3 + 0.35 * q.y + 0.25 * sin(q.y * 3.0 + uTwo), q.y * 1.05 + uTwo * 0.6) * 1.3;
   float n = mix(foamAt(pa + 0.35 * (texture(tNoise, vec3(q * 0.3, uTwo * 0.06)).rg - 0.5)), foamAt(pg), lies);
   float fine = mix(foamAt(pa * 2.3 + 4.0), foamAt(pg * 2.2 + 3.0), lies);
   // Closing: from every side, round her light last.
@@ -771,8 +771,8 @@ vec4 foamOver(){
   if (uFoam.y > 0.0) {
     // Drawing back: what stood in the air falls first; then the sheet runs off the land to the sea, its edge in scallops, lace after it.
     float land = -uFoamEye.w, front = mix(land - 6.0, 16.0, uFoam.y * uFoam.y * (3.0 - 2.0 * uFoam.y));
-    float air = -uFoamEye.w * (1.0 + 5.0 * max(0.0, d.y + 0.05)), at = mix(air, s, lies);
-    float sc = abs(sin(v * 0.55 + 2.0 * n)) * 1.5 + (n - 0.5) * 7.0 + (fine - 0.5) * 2.2, far = max(1.0, l * 0.045);
+    float air = land + 1.0 - 6.6 * smoothstep(-0.05, 0.42, d.y), at = mix(air, s, lies);
+    float sc = abs(sin(v * 0.55 + 2.0 * n)) * 1.5 + (n - 0.5) * 7.0 + (fine - 0.5) * 2.2, far = mix(1.2, max(1.0, l * 0.045), lies);
     edge = (at - front) / far + sc * 0.8;
     float px = max(fwidth(edge), 0.01);
     float lace = smoothstep(0.05, 0.075, fine - 0.44 - 0.055 * -edge) * step(-5.0, edge) * lies;
@@ -786,7 +786,7 @@ vec4 foamOver(){
   c = mix(c, mid, (1.0 - smoothstep(0.5, 0.56, edge)) * step(0.0, edge) * 0.9);
   // Her lantern in it: three torn rings, as in the water.
   if (uFoamGlow.w > 0.0) {
-    float o = length(q - vec2(uFoamGlow.x * uAspect, uFoamGlow.y)) / uFoamGlow.z + (n - 0.5) * 0.7 + (fine - 0.5) * 0.3;
+    float o = length((q - vec2(uFoamGlow.x * uAspect, uFoamGlow.y)) * mix(vec2(1.0), vec2(0.72, 1.7), lies)) / uFoamGlow.z + (n - 0.5) * 0.7 + (fine - 0.5) * 0.3;
     vec3 w = vec3(1.0, 0.69, 0.29);
     c = mix(c, c * mix(vec3(1.0), w, 0.75), (1.0 - smoothstep(0.99, 1.0, o)) * uFoamGlow.w);
     c = mix(c, mix(w, vec3(1.0, 0.84, 0.5), n), (1.0 - smoothstep(0.59, 0.6, o)) * 0.7 * uFoamGlow.w);

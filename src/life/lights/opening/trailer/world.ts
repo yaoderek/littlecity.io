@@ -88,7 +88,7 @@ export class World {
     const m = smooth(AT.out + 0.6, AT.sail + 0.5, t), fl = struck(t), front = smooth(AT.eye - 0.9, AT.eye + 0.1, t), dawn = smooth(AT.falls + 0.5, AT.white + 0.4, t);
     const caught = smooth(AT.lantern, AT.lantern + 0.5, t) * (t < AT.lantern + 0.25 && hash(Math.floor(t * 12), 9) > 0.6 ? 0.4 : 1);
     const dark = hue('#04070f'), lit = hue('#2c6f78'), S = STORM.look, tint = 0.3;
-    const reach = lerp(5.4, 9.5, smooth(3, 8, far)) + 8 * smooth(40, 85, far);
+    const reach = lerp(3.8, 7.5, smooth(4, 12, far)) + 8 * smooth(40, 85, far);
     const look: Look = {
       sun: unit(mix3(mix3(SUN, BEHIND, m), BEFORE, front)), lit: mix3(mix3([0.11, 0.14, 0.24], S.lit, m), [1.5, 1.5, 1.7], fl), shade: mix3(mix3([0.055, 0.07, 0.14], [0.1, 0.1, 0.17], face), S.shade, m), deep: mix3([0.03, 0.04, 0.09], S.deep, m), rim: mix3(hue('#22304a'), S.rim, m), rimK: [lerp(0.5, 0.9, m), lerp(0.74, 0.7, m), 0],
       airA: mix3(mix3(dark, mix3(lit, PALE, 0.22), face), hue('#141d38'), m), airB: mix3(mix3(hue('#03050b'), hue('#123a4c'), face), hue('#0a1122'), m), airC: mix3(mix3(dark, hue('#3b7f84'), face), hue('#141e3a'), m),
@@ -168,7 +168,7 @@ export class World {
     at(AT.blow, 1, () => ofBoat(m, [0, 0.4, 0.4]), [0.3, 0.6, 0.3], 130, 0.12, 14);
     const a = boat(AT.thrown).at, z = boat(AT.lands).at;
     at(AT.thrown, 1.1, () => [a[0], a[1], a[2]], [0.6, 1.1, 0.2], 230, 0.36, 31);
-    at(AT.lands - 0.06, 1.2, () => [z[0], z[1], z[2] + 1.5], [0, 1.2, 0.5], 230, 0.42, 47);
+    at(AT.lands - 0.06, 1.2, () => [z[0] - 0.6, z[1], z[2] - 1.9], [0, 1.2, -0.3], 230, 0.42, 47);
   }
   private bolt(a: V3, b: V3, wide: number, seed: number, age: number): void {
     const s = this.strokes.clear();

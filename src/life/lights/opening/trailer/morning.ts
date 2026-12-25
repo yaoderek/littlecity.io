@@ -3,11 +3,9 @@
 
 import type { EyePose } from '@/render/api';
 import { clamp, hash, smooth } from '../../films/ink/maths';
-import { FILM } from './beats';
+import { FILM, TITLE } from './beats';
 import { writeTitle } from './title';
 
-/** Seconds of the film: the title is written from… to…; all of it is gone by. */
-export const TITLE = { from: 41.2, to: 42.6, go: 45.4, gone: 46.2 } as const;
 const DEG = Math.PI / 180;
 
 export class Morning {

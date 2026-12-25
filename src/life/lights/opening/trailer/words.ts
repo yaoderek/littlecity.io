@@ -41,7 +41,7 @@ export class Words {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     if (!l) return;
-    const text = lines.line(l.key), day = t > FILM.white, size = Math.max(11.5, Math.min(w, h * 1.45) * 0.0158), y = h * (w < h ? 0.86 : 0.885);
+    const text = lines.line(l.key), day = t > FILM.white, size = Math.max(11.5, Math.min(w, h * 1.45) * 0.0158), y = h * (w < h ? 0.86 : day ? 0.925 : 0.885);
     g.globalAlpha = left * (still ? k * (1 - off) : 1);
     g.fillStyle = day ? DAY : NIGHT;
     // (A breath of the picture's own dark, or of the day's paper, round the letters: they are read on any water.)

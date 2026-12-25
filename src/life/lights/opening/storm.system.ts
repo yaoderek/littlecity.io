@@ -451,15 +451,16 @@ function frame(st: State, dt: number, signals: Signals): void {
     gy = st.m4[13]! - st.m4[5]! * 0.22;
     gz = st.m4[14]! - st.m4[6]! * 0.22;
   }
-  // (Slice 09) It came ashore with them: it stands in the sand beside the first of the two, a little to the sea's side, still lit.
-  if (!st.stood && out[0]) {
-    const x = out[0].x - voyage.dir.x * 0.1 + (out[0].x - W.x) * 0.35, z = out[0].z - voyage.dir.z * 0.1 + (out[0].z - W.z) * 0.35;
+  // (Slice 09) It came ashore with them: it stands in the sand on their way up from her, on the eye's side of it, still lit.
+  if (!st.stood && out[0] && st.looks) {
+    const F = beach.fire, mx = out[0].x + (F.x - out[0].x) * 0.55, mz = out[0].z + (F.z - out[0].z) * 0.55, ex = st.looks.eye[0] - mx, ez = st.looks.eye[2] - mz, far = Math.hypot(ex, ez) || 1;
+    const x = mx + (ex / far) * 0.9, z = mz + (ez / far) * 0.9;
     st.stood = [x, groundAt(shape, x, z), z];
   }
   if (b.ashore && st.stood) {
     const [x, y, z] = st.stood;
     st.lamp!.setMatrix(fly(x, y + 0.25 * STOOD, z, 0.5, 0.06, 0.12, STOOD, st.m4));
-    [lit, gx, gy, gz] = [1, x, y + 0.24 * STOOD, z];
+    [lit, gx, gy, gz] = [0.7, x, y + 0.5, z];
   }
   // Her lantern is a light in the picture: on her sail, her hull and the water round her.
   const flicker = 0.93 + 0.07 * Math.sin(t * 17) * Math.sin(t * 7.3);

@@ -31,11 +31,14 @@ export function shore(t: number): number {
   return Math.min(OPENING.length, LIES[1] + ((OPENING.length - LIES[1]) * (t - FILM.down)) / (FILM.length - FILM.down));
 }
 
+/** The title is written from… to…; all of it is gone by. */
+export const TITLE = { from: 41.2, to: 42.6, go: 45.4, gone: 46.2 } as const;
+
 /** The words: when each begins to be written, how long the hand takes, when it is washed away. */
 export const WORDS = [
   { key: 'opening.light', from: 1.5, write: 1.5, gone: 6.9 },
-  { key: 'opening.from', from: 7.7, write: 1, gone: 11.3 },
-  { key: 'opening.out', from: 13.2, write: 0.6, gone: 15.8 },
+  { key: 'opening.from', from: 7.7, write: 1, gone: 11.4 },
+  { key: 'opening.out', from: 13.1, write: 0.5, gone: 15.2 },
   { key: 'opening.ashore', from: 39.4, write: 0.9, gone: 43 },
   { key: 'opening.again', from: 43.3, write: 0.6, gone: 46.2 },
 ] as const;
