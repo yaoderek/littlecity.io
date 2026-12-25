@@ -176,3 +176,14 @@ export function pharosMesh(state: 'dead' | 'lit'): MeshData {
     return b.build();
   });
 }
+
+/** (Fighting 38) How it breaks: its stages from the foot up, each in so many rings of so many blocks. */
+export const PHAROS_STAGES = [
+  { name: 'podium', y0: -3.2, y1: 5.6, rings: 2, round: 10, r: PODIUM.r, wall: 1.1 },
+  { name: 'hall', y0: 5.6, y1: DRUM.y, rings: 6, round: 9, r: HALL.r, wall: 0.95 },
+  { name: 'drum', y0: DRUM.y, y1: NECK_Y, rings: 6, round: 8, r: DRUM.r, wall: 0.8 },
+  { name: 'neck', y0: NECK_Y, y1: HOUSE.y, rings: 2, round: 7, r: NECK.r - 0.7, wall: 0.6 },
+  { name: 'lantern', y0: HOUSE.y, y1: DOME.foot - 0.8, rings: 2, round: 9, r: HOUSE.r, wall: 0 },
+  { name: 'dome', y0: DOME.foot - 0.8, y1: DOME.foot + DOME.h, rings: 1, round: 7, r: HOUSE.r, wall: 0 },
+  { name: 'crown', y0: DOME.foot + DOME.h, y1: PHAROS.top, rings: 1, round: 1, r: 1, wall: 0 },
+] as const;

@@ -14,7 +14,7 @@
 // Caps: a tower's gulls 3/2/0 while dark, 1/1/0 lit, 7/4/0 more as it is lit; at the rough levels no night pool.
 
 import type { Mat4Like } from '@/core/mat4';
-import { CELL_H } from '@/core/grid';
+import { CELL_H, key, SEA_Y, SIZE_Y, type CellKey } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire, Lighthouse } from '@/empire/lights-api';
@@ -25,17 +25,24 @@ import { beaconLay } from '@/life/lights/finds/layout';
 import { SeaGull } from '@/life/lights/sea/life/seabirds';
 import { seaOf } from '@/life/lights/sea/show';
 import { appView, capFor, rough } from '@/life/lights/view';
+import { mischiefOf } from '@/life/mischief/director';
 import { firelightMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { glintMesh } from '@/parts/lights/art';
 import { lampGlowMesh, rayMesh, towerBeamMesh, towerMesh, towerOutline, towerSize, type TowerLook } from '@/parts/lights/lighthouse';
 import { setTowerBoxes } from '@/render/mist';
+import { PHAROS_STAGES } from '@/parts/lights/great/pharos';
 import type { ShapePlan } from '@/resolve/plan';
 import { slotOf } from '@/world/big/chart';
+import { noseOf } from '../sea/missile/flight';
+import { flownOn } from '../sea/missile/pilot';
 import { standSolid } from '../fighting/blast/solid';
 import { PLATEAU } from '../wonders/great-lighthouse';
 import { greatOnWonder } from './chain';
+import type { Stage } from './fall/cut';
+import { Falling, UP } from './fall/falling';
+import { takeBlows, tellDown } from './fall/falls';
 import { drawingOf, tell, type LighthouseSeen } from './slot';
 import fallen, { N as FALLEN } from './fallen-tower/fallen-tower.rules';
 import { beamAt, lampAt, LIGHTING, towerLook, wonderLamps } from './towers';
@@ -78,6 +85,11 @@ interface Tower {
   pool: InstanceHandle | null;
   rays: InstanceHandle[];
   seed: number;
+  /** (Fighting 38) Cut and ready to break, broken, or going up again; how far its lamp is back since (0 to 1). */
+  fall: Falling | null;
+  lampBack: number;
+  /** Its whole drawing is hidden. */
+  gone: boolean;
 }
 
 interface State {
@@ -108,11 +120,15 @@ export function towersOn(stage: LifeStage): { id: string; look: TowerLook | null
 
 function release(w: Tower): void {
   for (const h of [w.mesh, w.glow, w.spark, w.beam, w.pool, ...w.rays]) h?.release();
+  w.fall?.release();
   for (const g of [...w.gulls, ...w.startled.map((q) => q.g)]) g.release();
 }
 
 function clear(st: State): void {
-  for (const id of st.towers.keys()) standSolid(id, null);
+  for (const id of st.towers.keys()) {
+    standSolid(id, null);
+    tellDown(st.stage, id, null);
+  }
   for (const w of st.towers.values()) release(w);
   st.towers.clear();
   for (const n of st.told.keys()) drawingOf(n)?.show(null, st.stage);
@@ -151,13 +167,16 @@ function look(st: State): void {
     if (!w) {
       const at = stand(st, l);
       if (!at) continue;
-      w = { l, ...at, mesh: null, drawn: null, t: l.state === 'lit' ? Infinity : -1, gulls: [], startled: [], glow: null, spark: null, beam: null, pool: null, rays: [], seed: hash(st.seed, 'light', l.id) };
+      w = { l, ...at, mesh: null, drawn: null, t: l.state === 'lit' ? Infinity : -1, gulls: [], startled: [], glow: null, spark: null, beam: null, pool: null, rays: [], seed: hash(st.seed, 'light', l.id), fall: null, lampBack: 1, gone: false };
       st.towers.set(l.id, w);
     }
     w.l = l;
     if (l.state === 'lit' && w.t < 0) w.t = 0;
     // (Lighthouses 11) No ball passes it. (The Fallen Tower: its stump only, till it is raised.)
-    if (w.look) standSolid(l.id, { x: w.foot.x, z: w.foot.z, foot: w.foot.y, outline: towerOutline(w.look, l.n !== FALLEN || w.t >= 0 || (contentOf(e, fallen)?.up() ?? 0) > 0) });
+    if (w.look) {
+      const outline = towerOutline(w.look, l.n !== FALLEN || w.t >= 0 || (contentOf(e, fallen)?.up() ?? 0) > 0);
+      standSolid(l.id, { x: w.foot.x, z: w.foot.z, foot: w.foot.y, outline: w.fall && !w.fall.whole ? w.fall.outline(outline) : outline });
+    }
     if (w.look && w.look !== 'pharos' && w.t < 0) boxes.push([w.foot.x - BOX, w.foot.z - BOX, w.foot.x + BOX, w.foot.z + BOX]);
     if (w.look) tell(st.told, l.n, status?.(l.id).found || l.state === 'lit' ? { n: l.n, id: l.id, state: l.state, foot: { x: w.foot.x, y: w.foot.y, z: w.foot.z }, front: frontOf(st, w.foot) } : null, st.stage);
   }
@@ -190,7 +209,7 @@ function eyeFrom(p: { x: number; y: number; z: number }): { yaw: number; pitch: 
 function drawLamp(st: State, w: Tower, signals: Signals): void {
   const { x, y, z } = w.lamp;
   const s = signals.time.seconds, night = 1 - signals.time.light;
-  const lamp = w.t < 0 ? { glow: 0, spark: 0, lit: false } : w.t === Infinity ? { glow: 1, spark: 0, lit: true } : lampAt(w.t);
+  const lamp = w.fall && !w.fall.whole ? { glow: 0, spark: 0, lit: false } : w.t < 0 ? { glow: 0, spark: 0, lit: false } : w.t === Infinity ? { glow: w.lampBack, spark: 0, lit: true } : lampAt(w.t);
   const eye = eyeFrom(w.lamp);
   const vast = w.look === 'pharos';
   const chain = w.look === 'stripes' || w.look === 'stone' || w.look === 'rock';
@@ -218,7 +237,7 @@ function drawLamp(st: State, w: Tower, signals: Signals): void {
   const yaw = ((s / LAMP.turn) % 1) * Math.PI * 2 + (w.seed % 628) / 100 + ahead;
   const turned = Math.abs(Math.atan2(Math.sin(yaw - eye.yaw), Math.cos(yaw - eye.yaw)));
   const away = Math.max(0, Math.min(1, (turned - LAMP.gone) / (LAMP.full - LAMP.gone)));
-  const strong = (LAMP.day + (LAMP.night - LAMP.day) * night) * away * (w.t === Infinity ? 1 : 1 + 0.5 * Math.max(0, 1 - w.t / LIGHTING.over));
+  const strong = (LAMP.day + (LAMP.night - LAMP.day) * night) * away * (w.t === Infinity ? w.lampBack : 1 + 0.5 * Math.max(0, 1 - w.t / LIGHTING.over));
   if (out > 0.01 && strong > 0.01) {
     w.beam ??= st.stage.spawnMesh(towerBeamMesh(), HIDDEN);
     w.beam.setMatrix(place(x, y, z, yaw, big, big, big * out, M));
@@ -234,6 +253,7 @@ function drawLamp(st: State, w: Tower, signals: Signals): void {
 
 /** The Great Lighthouse's crown: one ray for each wonder it needs, those lit burning; awake and lit, they turn. */
 function drawCrown(st: State, w: Tower, signals: Signals): void {
+  if (w.fall && !w.fall.whole) return void w.rays.forEach((h) => h.setMatrix(HIDDEN));
   const { lit, need, awake } = st.empire!.lightsLit();
   const on = w.l.state === 'lit' ? need : Math.min(lit, need);
   const turn = w.l.state === 'lit' ? (signals.time.seconds / CROWN.slow) * Math.PI * 2 : 0;
@@ -258,6 +278,7 @@ const raysOut = new WeakMap<InstanceHandle, number>();
 function drawGulls(st: State, w: Tower, dt: number): void {
   if (!w.look) return;
   const dark = w.t < 0;
+  if (w.fall && !w.fall.whole) return void w.gulls.splice(0).forEach((g) => g.release());
   const want = dark ? capFor(3, 2, 0) : capFor(1, 1, 0);
   const tall = towerSize(w.look).top;
   while (w.gulls.length < want) w.gulls.push(new SeaGull(st.stage, hash(w.seed, 'gull', w.gulls.length), w.gulls.length, 3));
@@ -279,6 +300,69 @@ function drawGulls(st: State, w: Tower, dt: number): void {
   w.startled.forEach((q, i) => q.g.wheel(x + k * 14, z - k * 10, dt, { sits: false, wide: q.from + easeOut(k) * (3 + (i % 3)), lift: y - 1.5 + easeOut(k) * (6 + (i % 4) * 1.3) }, rough()));
 }
 
+/** How a drawn tower breaks: its stages, or null: it does not yet. */
+const stagesOf = (look: TowerLook | null): readonly Stage[] | null => (look === 'pharos' ? PHAROS_STAGES : null);
+/** A missile's tower is made ready to break from this far (columns), and this near its nose (its cosine). */
+const AIMED = { far: 420, nose: 0.86 } as const;
+
+function fallingOf(st: State, w: Tower): Falling | null {
+  const stages = stagesOf(w.look);
+  if (!w.look || !stages || !w.drawn) return null;
+  if (w.fall) return w.fall;
+  const { x, y, z, yaw } = w.foot, land = st.shape!.terrain, size = land.height.length ** 0.5, c = Math.cos(yaw), s = Math.sin(yaw);
+  const ground = (lx: number, lz: number): number | null => {
+    const gx = Math.floor(x + lx * c + lz * s), gz = Math.floor(z + lz * c - lx * s);
+    const h = gx < 0 || gz < 0 || gx >= size || gz >= size ? 0 : land.height[gx + gz * size]!;
+    return h > 0 ? h * CELL_H - y : null;
+  };
+  // (What a stone lands on: every block over the ground there.)
+  const crush = (cx: number, cz: number, r: number): void => {
+    const cells: CellKey[] = [], blocks = st.shape!.world.blocks;
+    for (let gz = Math.floor(cz - r); gz <= cz + r; gz++) for (let gx = Math.floor(cx - r); gx <= cx + r; gx++) {
+      if (gx < 0 || gz < 0 || gx >= size || gz >= size) continue;
+      for (let gy = land.height[gx + gz * size]!, top = Math.min(SIZE_Y, gy + 6); gy < top; gy++) if (blocks.has(key(gx, gy, gz))) cells.push(key(gx, gy, gz));
+    }
+    if (cells.length) mischiefOf(st.stage).crushNow(cells);
+  };
+  return (w.fall = new Falling(st.stage, towerMesh(w.look, w.drawn), stages, w.foot, { ground, sea: SEA_Y - y }, w.seed, crush));
+}
+
+/** (Fighting 38) What was struck breaks; the tower a missile flies at is made ready; what is down is told, and goes up again. */
+function breakTowers(st: State, dt: number): void {
+  const o = flownOn(st.stage), f = o && o.phase !== 'blast' ? o.f : null;
+  for (const b of takeBlows(st.stage)) {
+    for (const w of st.towers.values()) {
+      if (!w.look || Math.hypot(b.x - w.foot.x, b.z - w.foot.z) > 60) continue;
+      const h = Math.max(0, b.y - w.foot.y), out = towerOutline(w.look, true);
+      const r = (out.find(([, top]) => top >= h) ?? out[out.length - 1]!)[0], over = Math.max(0, h - out[out.length - 1]![1]);
+      if (Math.hypot(Math.max(0, Math.hypot(b.x - w.foot.x, b.z - w.foot.z) - r), over, Math.min(0, b.y - w.foot.y + 6)) > b.near) continue;
+      fallingOf(st, w)?.blow(b);
+    }
+  }
+  for (const w of st.towers.values()) {
+    if (!w.look) continue;
+    if (f && !w.fall) {
+      const n = noseOf(f), dx = w.foot.x - f.x, dz = w.foot.z - f.z, d = Math.hypot(dx, dz);
+      if (d < AIMED.far && (dx * n[0] + dz * n[2]) / Math.max(1, d * Math.hypot(n[0], n[2])) > AIMED.nose) fallingOf(st, w);
+    }
+    const q = w.fall;
+    if (w.lampBack < 1 && !(q && !q.whole)) w.lampBack = Math.min(1, w.lampBack + dt / UP.lamp);
+    if (!q) continue;
+    const was = q.phase, up = q.step(dt, !o);
+    if (q.phase !== was) {
+      st.again = 0;
+      w.lampBack = 0;
+    }
+    // (Up again; or made ready, and the missile went elsewhere.)
+    if (up || (q.whole && !o)) {
+      q.release();
+      w.fall = null;
+      st.again = 0;
+    }
+    tellDown(st.stage, w.l.id, w.fall && !q.whole ? { id: w.l.id, foot: w.foot, tall: towerSize(w.look).top, broke: q.broke, dir: q.dir, since: q.since, middle: q.middle, shake: q.shake } : null);
+  }
+}
+
 function drawTower(st: State, w: Tower, dt: number, signals: Signals): void {
   const was = w.t;
   if (w.t >= 0 && w.t !== Infinity) {
@@ -296,7 +380,15 @@ function drawTower(st: State, w: Tower, dt: number, signals: Signals): void {
       w.mesh?.release();
       const { x, y, z, yaw } = w.foot;
       w.mesh = want ? st.stage.spawnMesh(towerMesh(w.look, want), place(x, y, z, yaw, 1, 1, 1, M)) : null;
+      w.gone = false;
+      // (Its stones are of the old drawing: its light is lit, and it stands.)
+      if (w.fall) w.fall.release();
+      w.fall = null;
     }
+    // (Fighting 38) Broken, its stones are drawn in its place.
+    const { x, y, z, yaw } = w.foot, gone = !!w.fall && !w.fall.whole;
+    if (gone !== w.gone) w.mesh?.setMatrix(gone ? HIDDEN : place(x, y, z, yaw, 1, 1, 1, M));
+    w.gone = gone;
     if (want === 'lit') w.mesh!.setParams(1);
   }
   drawLamp(st, w, signals);
@@ -332,6 +424,7 @@ export default defineSystem<State>({
       st.again = LOOK;
       look(st);
     }
+    breakTowers(st, dt);
     for (const w of st.towers.values()) drawTower(st, w, dt, signals);
   },
   dispose(st) {

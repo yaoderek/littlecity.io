@@ -151,8 +151,8 @@ function waterCells(board: Board): CellKey[] {
   return [...new Set(out)].sort((a, b) => a - b);
 }
 
-/** Distance on the ground plan from a cell's middle to the nearest of some blocks. */
-function nearestTo(cell: CellKey, blocks: readonly CellKey[]): { d: number; block: CellKey } {
+/** Distance on the ground plan from a cell's middle to the nearest of some blocks (or to the first found under `under`). */
+function nearestTo(cell: CellKey, blocks: readonly CellKey[], under = -1): { d: number; block: CellKey } {
   let best = Infinity, block = blocks[0]!;
   const x = keyX(cell) + 0.5, z = keyZ(cell) + 0.5;
   for (const b of blocks) {
@@ -160,6 +160,7 @@ function nearestTo(cell: CellKey, blocks: readonly CellKey[]): { d: number; bloc
     if (d < best) {
       best = d;
       block = b;
+      if (d < under) break;
     }
   }
   return { d: best, block };
@@ -220,10 +221,23 @@ export function fireChain(given?: Director): FireChain {
   /** Standing cells a ring away from the fire, nearest first, none too hot. */
   const ringAround = (board: Board, hot: readonly CellKey[], near: number, far: number): CellKey[] => {
     const out: { c: CellKey; d: number }[] = [];
-    for (const c of standable(board)) {
-      const { d } = nearestTo(c, hot);
-      if (d >= near && d <= far && !tooHot(c, hot)) out.push({ c, d });
+    // (Fighting 38: a great fire has hundreds of blocks: a cell far from all of them, or too near one, is passed over
+    // before the rest are measured. The answer is the same.)
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const b of hot) {
+      const x = keyX(b), z = keyZ(b);
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
     }
+    const least = Math.max(near, 1.45);
+    board.nav?.each(({ cell: c }) => {
+      const x = keyX(c), z = keyZ(c);
+      if (x < x0 - far || x > x1 + far || z < z0 - far || z > z1 + far) return;
+      const { d } = nearestTo(c, hot, least);
+      if (d >= least && d <= far) out.push({ c, d });
+    });
     return out.sort((a, b) => a.d - b.d || a.c - b.c).map((o) => o.c);
   };
 

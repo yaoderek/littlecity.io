@@ -69,6 +69,7 @@ import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { LAMP_FULL, setLampReach } from '@/render/mist';
 import missileLines from './missile/missile.lines';
 import missileRules, { MISSILE } from './missile/missile.rules';
+import monuments from '../wonders/mending/monuments.rules';
 import { aimedAt, createPilot } from './missile/pilot';
 import { missileTimer } from './missile/timer';
 import './missile/missile.css';
@@ -657,6 +658,7 @@ export function startSea(host: SeaHost): Sea {
     // (What stands over the rail is masts and sails: flown between.)
     hulls: () => crowd().map((h) => ({ ...h, tall: Math.min(2.2, 0.5 + h.long * 0.12) })),
     guns: () => empire.foes().filter((f) => f.armed && f.town === undefined).map((f) => ({ id: f.id, x: f.x, y: f.muzzle ?? SEA_Y + 1, z: f.z })),
+    goesOff: (p) => contentOf(empire, monuments)?.hit(p.x, p.z, 60),
     blast: (p) => {
       counted = false;
       contentOf(empire, missileRules)?.blast(p);
