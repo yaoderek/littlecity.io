@@ -48,7 +48,7 @@ export class Trailer {
       this.worker = null;
     });
     this.worker.addEventListener('error', () => (this.broken = true));
-    this.worker.postMessage('great');
+    this.worker.postMessage(this.ink.high);
   }
 
   /** It can begin: what draws black water and one lantern is built. The rest is made behind them (`behind`). */

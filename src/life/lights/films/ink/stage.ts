@@ -3,6 +3,7 @@
 // It has its own canvas over the game's (the game draws nothing under it while it covers the page) and lets everything go when the
 // film is over. A frame: `begin(eye, look)`, draw what is in it, `end(page)`. See README.md.
 
+import { firstCorner } from '@/render/first-corner';
 import type { Packed } from './pack';
 import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, SURGE_F, SURGE_V, THING_F, THING_V, WALL_F, WALL_V } from './glsl';
 import { lensOf, type Eye, type Lens, type M4, mul, type V3 } from './maths';
@@ -224,6 +225,8 @@ export class InkStage {
       throw new Error('ink: no webgl2');
     }
     this.gl = gl;
+    // (Or WebKit writes a list of every corner again for each drawing: the lighthouse's 37 MB held 450 on an iPhone's card.)
+    firstCorner(gl);
     // (All asked for at once, so the browser builds them side by side.)
     gl.getExtension('KHR_parallel_shader_compile');
     for (const name of Object.keys(SOURCES) as ProgName[]) {
@@ -246,17 +249,9 @@ export class InkStage {
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.REPEAT);
-    // The shadows' own depth.
-    this.shadow = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.shadow);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 2048, 2048);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    // The shadows' own depth. (A small picture shows no finer one.)
     this.shadowTo = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadow, 0);
-    gl.drawBuffers([gl.NONE]);
+    this.shadow = this.shadowOf(this.high * this.w < 1.2e6 ? 1024 : 2048);
     this.quad = this.layout([[0, 2, new Float32Array([-1, -1, 3, -1, -1, 3])]]);
     this.grid = this.fan(260, 220);
     this.sheet = this.uvSheet(260, 150);
@@ -270,6 +265,27 @@ export class InkStage {
     gl.bindVertexArray(null);
     this.strokes = { vao, buf };
     this.made.push(buf);
+  }
+
+  private shadowOf(size: number): WebGLTexture {
+    const gl = this.gl, t = gl.createTexture();
+    this.shadowSize = size;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
+    gl.drawBuffers([gl.NONE]);
+    return t;
+  }
+  private shadowSize = 0;
+  /** No shadow is cast from here on: its map is let go. */
+  noShadows(): void {
+    this.gl.deleteTexture(this.shadow);
+    this.shadow = this.shadowOf(1);
   }
 
   /** Its programs are built: all of them, or those named (asked each frame: it never stops the page to wait for them). */
@@ -415,6 +431,11 @@ export class InkStage {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.id, 0);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.depth, 0);
   }
+  /** How many pixels high its pictures are drawn. */
+  get high(): number {
+    this.size();
+    return this.h;
+  }
   get aspect(): number {
     return this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
   }
@@ -451,7 +472,7 @@ export class InkStage {
     this.shading = true;
     this.shadowVP = null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTo);
-    gl.viewport(0, 0, 2048, 2048);
+    gl.viewport(0, 0, this.shadowSize, this.shadowSize);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, null);
@@ -609,9 +630,10 @@ export class InkStage {
       (): void => (gl.deleteFramebuffer(this.target), drop(this.color)),
       (): void => drop(this.id, this.depth),
       (): void => drop(this.shadow, this.noise),
-      (): void => void ([canvas.width, canvas.height] = [1, 1]),
       (): void => canvas.remove(),
       (): void => gl.getExtension('WEBGL_lose_context')?.loseContext(),
-    ].forEach((f, i) => setTimeout(f, 150 * (i + 1)));
+      // (Last: while its context lives, a canvas made small waits for the card, 65 ms.)
+      (): void => void ([canvas.width, canvas.height] = [1, 1]),
+    ].forEach((f, i) => setTimeout(() => (f(), gl.flush()), 150 * (i + 1)));
   }
 }

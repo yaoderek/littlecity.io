@@ -26,80 +26,92 @@ const LANTERN = [LETTERS[1]![0] + 0.19, -1.02] as const;
 const ROOM = 0.4, BOX = { wide: 2.1, up: 1.6, down: 0.75 } as const;
 
 /** Its pieces, drawn once at the size they are shown (a soft shadow drawn anew each frame holds the frame up): each letter's edge, each one's face, the lantern in its light. */
-interface Pieces { s: number; edges: HTMLCanvasElement[]; faces: HTMLCanvasElement[]; lamp: HTMLCanvasElement }
+interface Pieces { s: number; sheet: HTMLCanvasElement; w: number; h: number }
 let kept: Pieces | null = null;
-function piece(s: number, draw: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement {
-  const c = document.createElement('canvas'), g = c.getContext('2d');
-  [c.width, c.height] = [Math.ceil(BOX.wide * s), Math.ceil((BOX.up + BOX.down) * s)];
-  if (g) {
+/** (All on one sheet, side by side: a phone's browser holds every canvas on its card.) Edges in the first row, faces in the second, the lantern last. */
+function pieces(s: number, dark: string): Pieces {
+  if (kept?.s === s) return kept;
+  const w = Math.ceil(BOX.wide * s), h = Math.ceil((BOX.up + BOX.down) * s), n = LETTERS.length, sheet = document.createElement('canvas');
+  [sheet.width, sheet.height] = [w * (n + 1), h * 2];
+  kept = { s, sheet, w, h };
+  const g = sheet.getContext('2d');
+  if (!g) return kept;
+  const at = (column: number, row: number, draw: () => void): void => {
+    g.save();
+    g.beginPath();
+    g.rect(column * w, row * h, w, h);
+    g.clip();
+    g.translate(column * w, row * h);
     g.scale(s, s);
     g.translate(ROOM, BOX.up);
     g.lineJoin = 'round';
-    draw(g);
-  }
-  return c;
-}
-function pieces(s: number, dark: string): Pieces {
-  if (kept?.s === s) return kept;
-  const paths = LETTERS.map(([, d]) => new Path2D(d));
-  return (kept = {
-    s,
-    edges: paths.map((p) => piece(s, (g) => {
+    draw();
+    g.restore();
+  };
+  LETTERS.forEach(([, d], i) => {
+    const p = new Path2D(d);
+    at(i, 0, () => {
       [g.shadowColor, g.shadowBlur, g.shadowOffsetY] = ['rgba(120,50,70,0.55)', s * 0.2, s * 0.05];
       g.fillStyle = g.strokeStyle = '#6b3350';
       g.lineWidth = 0.085;
       g.stroke(p);
       g.fill(p);
-    })),
-    faces: paths.map((p) => piece(s, (g) => {
+    });
+    at(i, 1, () => {
       const cream = g.createLinearGradient(0, -1.15, 0, 0.3);
       cream.addColorStop(0, '#fffbe9');
       cream.addColorStop(0.55, '#ffeec4');
       cream.addColorStop(1, '#ffc983');
       g.fillStyle = cream;
       g.fill(p);
-    })),
-    // (Its middle is at half a column along, on the line.)
-    lamp: piece(s, (g) => {
-      g.translate(0.6, -0.4);
-      const glow = g.createRadialGradient(0, 0, 0.02, 0, 0, 0.75);
-      glow.addColorStop(0, 'rgba(255,236,170,0.95)');
-      glow.addColorStop(0.3, 'rgba(255,214,130,0.45)');
-      glow.addColorStop(1, 'rgba(255,200,120,0)');
-      g.fillStyle = glow;
-      g.fillRect(-0.8, -0.8, 1.6, 1.6);
-      g.strokeStyle = dark;
-      g.lineWidth = 0.035;
-      g.fillStyle = '#ffe58a';
-      g.beginPath();
-      g.rect(-0.1, -0.1, 0.2, 0.22);
-      g.fill();
-      g.stroke();
-      g.fillStyle = dark;
-      g.beginPath();
-      g.moveTo(-0.16, -0.1);
-      g.lineTo(0, -0.27);
-      g.lineTo(0.16, -0.1);
-      g.closePath();
-      g.fill();
-      g.stroke();
-    }),
+    });
   });
+  // (Its middle is at 0.6 of its box along, on the line.)
+  at(n, 0, () => {
+    g.translate(0.6, -0.4);
+    const glow = g.createRadialGradient(0, 0, 0.02, 0, 0, 0.75);
+    glow.addColorStop(0, 'rgba(255,236,170,0.95)');
+    glow.addColorStop(0.3, 'rgba(255,214,130,0.45)');
+    glow.addColorStop(1, 'rgba(255,200,120,0)');
+    g.fillStyle = glow;
+    g.fillRect(-0.8, -0.8, 1.6, 1.6);
+    g.strokeStyle = dark;
+    g.lineWidth = 0.035;
+    g.fillStyle = '#ffe58a';
+    g.beginPath();
+    g.rect(-0.1, -0.1, 0.2, 0.22);
+    g.fill();
+    g.stroke();
+    g.fillStyle = dark;
+    g.beginPath();
+    g.moveTo(-0.16, -0.1);
+    g.lineTo(0, -0.27);
+    g.lineTo(0.16, -0.1);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  });
+  return kept;
+}
+/** The title will not be written again. */
+export function dropTitle(): void {
+  if (kept) kept.sheet.width = kept.sheet.height = 0;
+  kept = null;
 }
 
 /** Writes it: `k` 0 to 1 how far it has come (the lantern first, then letter after letter out of its light), `off` 0 to 1 how far it has gone; the middle of it at (x, y), `wide` across, `dpr` the canvas's own pixels to one of those. */
 export function writeTitle(g: CanvasRenderingContext2D, k: number, x: number, y: number, wide: number, dark: string, off: number, dpr: number): void {
   const s = wide / LONG, p = pieces(s * dpr, dark), all = g.globalAlpha, light = smooth(0, 0.3, k) * (1 - smooth(0.6, 1, off));
-  const lay = (c: HTMLCanvasElement, at: number, up: number, on: number): void => {
+  const lay = (column: number, row: number, at: number, up: number, on: number): void => {
     if (on <= 0) return;
     g.globalAlpha = all * on;
-    g.drawImage(c, x - wide / 2 + (at - ROOM) * s, y + (0.5 + up - BOX.up) * s, c.width / dpr, c.height / dpr);
+    g.drawImage(p.sheet, column * p.w, row * p.h, p.w, p.h, x - wide / 2 + (at - ROOM) * s, y + (0.5 + up - BOX.up) * s, p.w / dpr, p.h / dpr);
   };
   // (All the edges first, then all the faces: no letter's edge lies over its neighbour.)
-  for (const set of [p.edges, p.faces]) set.forEach((c, i) => {
-    const at = LETTERS[i]![0], far = Math.abs(at - LETTERS[1]![0]) / LONG, on = smooth(0.1 + far * 0.65, 0.4 + far * 0.65, k), go = smooth(far * 0.4, 0.6 + far * 0.4, off);
-    lay(c, at, 0.12 * (1 - on) - 0.12 * go, on * (1 - go));
+  for (const row of [0, 1]) LETTERS.forEach(([at], i) => {
+    const far = Math.abs(at - LETTERS[1]![0]) / LONG, on = smooth(0.1 + far * 0.65, 0.4 + far * 0.65, k), go = smooth(far * 0.4, 0.6 + far * 0.4, off);
+    lay(i, row, at, 0.12 * (1 - on) - 0.12 * go, on * (1 - go));
   });
-  lay(p.lamp, LANTERN[0] - 0.6, LANTERN[1] + 0.4, light);
+  lay(LETTERS.length, 0, LANTERN[0] - 0.6, LANTERN[1] + 0.4, light);
   g.globalAlpha = all;
 }

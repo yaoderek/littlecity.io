@@ -372,6 +372,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       film.ink.canvas.style.opacity = String(1 - white);
       film.draw(t >= FILM.under && ran(storm, tick) ? drawnAt : t);
       drawnAt = t;
+      if (held === null && t > AT.falls && !skip) film.world.spent();
       // (Its size is found by its own frames, not by the game's start under it.)
       if (held === null && t > AT.lit[0]) film.pace(at - lastAt);
     } else if (film && held === null) {

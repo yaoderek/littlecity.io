@@ -5,7 +5,7 @@ import type { EyePose } from '@/render/api';
 import { clamp, hash, smooth } from '../../films/ink/maths';
 import { FILM, TITLE } from './beats';
 import type { SetOut } from './sets.worker';
-import { writeTitle } from './title';
+import { dropTitle, writeTitle } from './title';
 
 const DEG = Math.PI / 180;
 
@@ -80,6 +80,8 @@ export class Morning {
     g.globalAlpha = 1;
   }
   release(): void {
+    dropTitle();
+    this.canvas.width = this.canvas.height = 0;
     this.canvas.remove();
   }
 }

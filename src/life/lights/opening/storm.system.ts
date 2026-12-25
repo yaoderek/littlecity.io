@@ -77,6 +77,11 @@ const STEP_OUT = 0.32;
  * end: nothing flips back and forth. `window.__lcOpeningLod = 0 | 1` holds it either way (for pictures).
  */
 export const SLOW = { frame: 0.034, window: 1, share: 0.6, after: 0.4, rain: 0.55, pixels: 1.5 } as const;
+/**
+ * (Platform 35) How far off a phone's stream takes the land to be (columns, src/render/stream.ts `lift`): only what stands round the beach
+ * is built in full for the film, the rest are the silhouettes its town is seen in anyway. All of it built held 300 MB more, and went on to.
+ */
+const REACH = (): number => (Math.min(window.innerWidth, window.innerHeight) < 600 ? 62 : 0);
 /** (Slice 09) How large the lantern in the sand is (1: as it hung at her masthead). */
 const STOOD = 0.72;
 /** An instance's own fourth number that says it floats by its own reckoning (src/render/shaders/storm.ts, SEA_FLOAT). */
@@ -541,7 +546,8 @@ function frame(st: State, dt: number, signals: Signals): void {
     her: (at) => ({ ...voyage.at(at, {} as Afloat) }),
     edge: voyage.landing, dir: voyage.dir, sea: SEA_Y, strand: groundAt(shape, W.x, W.z),
   };
-  const own = chase.at(t), eye: EyePose = told.eye ? { ...told.eye, ...(own.stream ? { stream: own.stream } : {}) } : own;
+  const own = chase.at(t), eye: EyePose = { ...(told.eye ?? own) };
+  if (own.stream) eye.stream = [own.stream[0], own.stream[1], REACH()];
   const yaw = eye.yaw;
   if (b.turn >= 1) {
     if (st.eyed) view.setEyeCamera(null);

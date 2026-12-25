@@ -41,7 +41,7 @@ vi.mock('./trailer/trailer', () => ({
       if (h.noCard) throw new Error('no webgl2');
       this.ink.canvas.isConnected = true;
     }
-    world = { rock: 0, outline: null };
+    world = { rock: 0, outline: null, spent: (): void => {} };
     shore = {};
     flip = false;
     land = (): void => {};
