@@ -32,8 +32,8 @@ export const FLIGHT = {
   shallow: 24,
   skim: 0.42,
   /** The climb out of the water: seconds, and the nose's slope as it breaks the surface. */
-  climb: 0.85,
-  rise: 74,
+  climb: 0.62,
+  rise: 70,
   /** The world's edge turns it back from this many columns in. */
   edge: 34,
   high: 60,
@@ -153,7 +153,7 @@ export function flyOn(f: Flight, hands: Hands, air: Air, dt: number): Touched | 
     // Out of the water it noses over by itself; the hands come in as it does.
     const own = f.age / FLIGHT.climb;
     turning *= own;
-    lifting = lifting * own - (FLIGHT.rise - 7) / FLIGHT.climb;
+    lifting = lifting * own - (FLIGHT.rise - 2) / FLIGHT.climb;
   }
   if (dry) lifting = Math.min(lifting, 0) * 0.4 - FLIGHT.drop;
   // The edge of the world: a gentle turn back to the middle, stronger the nearer.
@@ -192,7 +192,7 @@ export function flyOn(f: Flight, hands: Hands, air: Air, dt: number): Touched | 
     f.y += (ny * way) / n;
     f.z += (nz * way) / n;
     if (f.skims && f.y < SEA_Y + 0.2) f.y = SEA_Y + 0.2;
-    if (climbing && f.age < 0.5) continue;
+    if (climbing && f.age < 0.35) continue;
     const what = touches(air, f.x, f.y, f.z);
     if (what) return what;
   }

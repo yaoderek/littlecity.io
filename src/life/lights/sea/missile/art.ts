@@ -39,6 +39,16 @@ export function missileMesh(): MeshData {
   });
 }
 
+/** A gun's shot at it: a hot streak 1 long along Z. */
+export function tracerMesh(): MeshData {
+  return cached('missile-tracer', () => {
+    const b = new MeshBuilder({ ink: 'missile-tracer' });
+    b.setColor('#ffcf5c').setPattern(airborne(PATTERN.glow)).setInk('tracer');
+    b.at(rotationX(Math.PI / 2), () => b.lathe([[0, -0.75], [0.03, -0.1], [0.05, 0.15], [0, 0.25]], { segments: 6 }));
+    return b.build();
+  });
+}
+
 /** A line of rushing air: 1 long along Z, 1 wide, tapering both ways, seen from every side. */
 export function windMesh(): MeshData {
   return cached('missile-wind', () => {

@@ -37,6 +37,24 @@ export const PILOT = {
   up: 15,
 } as const;
 
+/** The enemy's guns at it: how near they open (columns), seconds between one gun's shots, a shot's speed, how wide they aim, how near is a hit. */
+export const FLAK = { reach: 46, every: 0.85, speed: 85, wide: 3.4, hit: 0.22, most: 24, life: 0.9 } as const;
+export interface Shot {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  age: number;
+}
+export interface Gun {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
 export interface Flown {
   phase: 'breath' | 'flight' | 'blast';
   /** Seconds into the phase. */
@@ -49,6 +67,8 @@ export interface Flown {
   close: number;
   /** Where it went off. */
   at: [number, number, number] | null;
+  /** The enemy's shots at it, in the air. */
+  shots: Shot[];
   /** Buildings its blast brought down. */
   buildings: number;
 }
@@ -62,6 +82,8 @@ export interface PilotHost {
   height: ArrayLike<number>;
   world(): World;
   hulls(): readonly Hull[];
+  /** The enemy's guns afloat and ashore. */
+  guns(): readonly Gun[];
   /** Its blast goes off here. */
   blast(p: { x: number; y: number; z: number }): void;
   /** The world near this point is about to be flown over. */
@@ -122,6 +144,37 @@ export function createPilot(host: PilotHost): Pilot {
       return true;
     },
   };
+  /** When each gun fires next (seconds of `clock`). */
+  const nextShot = new Map<string, number>();
+  /** The guns that see it lay ahead of it and miss by a little; one that passes through it sets it off. */
+  const flak = (o: Flown, dt: number): boolean => {
+    const f = o.f, n = noseOf(f);
+    let hit = false;
+    o.shots = o.shots.filter((s) => {
+      s.age += dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.z += s.vz * dt;
+      if (Math.hypot(s.x - f.x, s.y - f.y, s.z - f.z) < FLAK.hit) hit = true;
+      return s.age < FLAK.life && s.y > SEA_Y;
+    });
+    if (f.age < 1.2) return hit;
+    for (const g of host.guns()) {
+      const d = Math.hypot(g.x - f.x, g.y - f.y, g.z - f.z);
+      if (d > FLAK.reach || d < 5 || o.shots.length >= FLAK.most) continue;
+      const due = nextShot.get(g.id);
+      if (due === undefined || clock - due > 3) {
+        nextShot.set(g.id, clock + Math.random() * FLAK.every);
+        continue;
+      }
+      if (clock < due) continue;
+      nextShot.set(g.id, clock + FLAK.every * (0.7 + 0.6 * Math.random()));
+      const t = d / (FLAK.speed + f.speed * 0.6), wide = () => (Math.random() + Math.random() - 1) * FLAK.wide;
+      const dx = f.x + n[0] * f.speed * t + wide() - g.x, dy = f.y + n[1] * f.speed * t + wide() * 0.7 - g.y, dz = f.z + n[2] * f.speed * t + wide() - g.z, l = Math.hypot(dx, dy, dz) / FLAK.speed;
+      o.shots.push({ x: g.x, y: g.y, z: g.z, vx: dx / l, vy: dy / l, vz: dz / l, age: 0 });
+    }
+    return hit;
+  };
   const chase = (f: Flight, dt: number): EyePose => {
     const k = 1 - Math.exp(-dt / 0.1);
     camYaw = (camYaw + turnTo(camYaw, f.heading) * k + 360) % 360;
@@ -140,7 +193,7 @@ export function createPilot(host: PilotHost): Pilot {
   const goOff = (): void => {
     if (!on) return;
     const { x, y, z } = on.f, p: [number, number, number] = [x, Math.max(SEA_Y, y), z];
-    Object.assign(on, { phase: 'blast', t: 0, at: p, near: 1 });
+    Object.assign(on, { phase: 'blast', t: 0, at: p, near: 1, shots: [] });
     joinFrom = last;
     const d = mischiefOf(host.stage), town = d.town;
     const was = d.nukeNow(p, (c) => spared(c, host.world().blocks.get(c)?.kind));
@@ -182,7 +235,7 @@ export function createPilot(host: PilotHost): Pilot {
       return on;
     },
     launch(from, way) {
-      on = { phase: 'breath', t: 0, from: { ...from }, f: launched(from.x, from.z, way), near: 0, close: 0, at: null, buildings: 0 };
+      on = { phase: 'breath', t: 0, from: { ...from }, f: launched(from.x, from.z, way), near: 0, close: 0, at: null, shots: [], buildings: 0 };
       flowns.set(host.stage, on);
       joinFrom = last = null;
       camYaw = way;
@@ -221,6 +274,7 @@ export function createPilot(host: PilotHost): Pilot {
         pace += ((wait < PILOT.near ? PILOT.slow : 1) - pace) * Math.min(1, dt * 18);
         const hands = { x: input.moveX, y: input.moveY, dx: input.dx, dy: input.dy, boost: !!input.boost };
         const hit = flyOn(f, on.t < 0.25 ? NO_HANDS : hands, air, dt * pace);
+        const shot = flak(on, dt * pace);
         on.close = passing(f, air);
         // (A press sets it off at once; one that only took the freed mouse back does not. A finger's tap does.)
         const click = (!!input.button && !freed && !freedWas) || !!input.click;
@@ -240,7 +294,7 @@ export function createPilot(host: PilotHost): Pilot {
           fov: joinFrom.fov + (to.fov - joinFrom.fov) * k,
           roll: roll * k,
         };
-        if (hit || (click && on.t > 0.3)) goOff();
+        if (hit || shot || (click && on.t > 0.3)) goOff();
         return last;
       }
       if (on.t >= PILOT.watch) {

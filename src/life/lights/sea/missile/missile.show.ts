@@ -18,7 +18,7 @@ import { powderSmokeMesh } from '@/parts/lights/battle';
 import { Fx } from '../acts/gun.show';
 import { crownMesh } from '../life/splash';
 import { strokeMesh } from '../meshes';
-import { missileMesh, windMesh } from './art';
+import { missileMesh, tracerMesh, windMesh } from './art';
 import { FLIGHT, noseOf } from './flight';
 import { flownOn, type Flown } from './pilot';
 import { missileSound, type MissileSound } from './sound';
@@ -55,6 +55,7 @@ interface State {
   of: Flown | null;
   body: InstanceHandle | null;
   flames: InstanceHandle[];
+  tracers: InstanceHandle[];
   wind: { h: InstanceHandle; x: number; y: number; z: number; long: number }[];
   trail: Puff[];
   spare: InstanceHandle[][];
@@ -90,7 +91,7 @@ function launchSpray(st: State, x: number, z: number): void {
 export default defineSystem<State>({
   id: 'lights.sea.missile',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, of: null, body: null, flames: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, burst: false, wakeAt: 0, close: 0, m: [...HIDDEN] }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, of: null, body: null, flames: [], tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, burst: false, wakeAt: 0, close: 0, m: [...HIDDEN] }),
   update(st, dt) {
     const o = flownOn(st.stage);
     if (!o && !st.of && !st.trail.length && !st.fx.count) return;
@@ -178,13 +179,21 @@ export default defineSystem<State>({
           });
         }
       }
+      // The enemy's shots at it: hot streaks past its nose.
+      while (st.tracers.length < o.shots.length) st.tracers.push(spawn(tracerMesh));
+      st.tracers.forEach((h, i) => {
+        const s = o.shots[i];
+        if (!s) return h.setMatrix(HIDDEN);
+        h.setMatrix(fly(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), Math.atan2(s.vy, Math.hypot(s.vx, s.vz)), 0, 1.5, st.m));
+        h.setParams(1);
+      });
       if (o.close > 0.3 && st.close <= 0) {
         st.sound?.whoosh(0);
         st.close = 0.35;
       } else st.close -= dt;
       st.sound?.step({ speed: fast, near: o.near, fuel: left, boost: f.boosting });
     } else if (st.body) {
-      for (const h of [st.body, ...st.flames, ...st.wind.map((w) => w.h)]) h.setMatrix(HIDDEN);
+      for (const h of [st.body, ...st.flames, ...st.tracers, ...st.wind.map((w) => w.h)]) h.setMatrix(HIDDEN);
       for (const w of st.wind) w.y = -99;
       st.sound?.end();
       st.sound = null;
@@ -193,7 +202,8 @@ export default defineSystem<State>({
       st.of = null;
       for (const h of st.warm) h.release();
       st.warm = [];
-      for (const h of [st.body, ...st.flames, ...st.wind.map((w) => w.h)]) h?.release();
+      for (const h of [st.body, ...st.flames, ...st.tracers, ...st.wind.map((w) => w.h)]) h?.release();
+      st.tracers = [];
       st.body = null;
       st.flames = [];
       st.wind = [];
@@ -223,6 +233,6 @@ export default defineSystem<State>({
   dispose(st) {
     st.sound?.end();
     st.fx.release();
-    for (const h of [st.body, ...st.flames, ...st.warm, ...st.wind.map((w) => w.h), ...st.trail.map((p) => p.h), ...st.spare.flat()]) h?.release();
+    for (const h of [st.body, ...st.flames, ...st.tracers, ...st.warm, ...st.wind.map((w) => w.h), ...st.trail.map((p) => p.h), ...st.spare.flat()]) h?.release();
   },
 });

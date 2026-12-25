@@ -28,7 +28,7 @@ const browser = await launchBrowser();
 try {
   const t0 = Date.now();
   const { page, errors } = await openPage(browser, `${server.url}/?empire=new&ready=${flags.scene ?? 'missile'}`, { width, height });
-  await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 200000 });
+  await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 90000 });
   console.log('open', ((Date.now() - t0) / 1000).toFixed(1), 's');
   await new Promise((r) => setTimeout(r, 2500));
   await page.screenshot({ path: path.join(OUT, 'helm.png') });
@@ -39,14 +39,16 @@ try {
       layer.dispatchEvent(new window.PointerEvent('pointerdown', at));
       layer.dispatchEvent(new window.PointerEvent('pointerup', at));
     }
-    let last = performance.now(), begun = 0, next = 0, i = 0, way = null, gone = 0, sum = null;
+    const asked = performance.now();
+    let last = asked, begun = 0, next = 0, i = 0, way = null, gone = 0, sum = null;
     await new Promise((done) => {
       const step = (now) => {
         const o = lc.sea.debug().flown, gap = now - last;
         last = now;
         if (!o && begun) gone ||= now;
         if (o && !begun) begun = now;
-        if (!begun) return now - 0 > 1e9 ? done() : requestAnimationFrame(step);
+        if (!begun) return now - asked > 5000 ? done() : requestAnimationFrame(step);
+        if (now - begun > 28000) return done();
         gaps.push([o?.phase ?? 'home', gap, (now - begun) / 1000]);
         if (o?.phase === 'flight') {
           const f = o.f;
@@ -80,7 +82,7 @@ try {
     return { out, gaps, log, sum, sunk: null };
   }, { plan, every, launch: flags.scene !== 'missile-flight' });
   // What is on the page over the picture, as it counts what the blast did.
-  await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'blast' && window.__lc.sea.debug().flown.t > 2, null, { timeout: 60000 }).then(() => page.screenshot({ path: path.join(OUT, 'count.png') })).catch((e) => console.log('no blast', String(e).slice(0, 200)));
+  await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'blast' && window.__lc.sea.debug().flown.t > 2, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'count.png') })).catch((e) => console.log('no blast', String(e).slice(0, 200)));
   const r = await shot;
   r.out.forEach((b, i) => fs.writeFileSync(path.join(OUT, `f${String(i).padStart(2, '0')}.jpg`), Buffer.from(b, 'base64')));
   r.log.forEach((l, i) => console.log(String(i).padStart(2, '0'), l));

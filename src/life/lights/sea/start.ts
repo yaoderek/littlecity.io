@@ -610,6 +610,7 @@ export function startSea(host: SeaHost): Sea {
     world: () => host.world(),
     // (What stands over the rail is masts and sails: flown between.)
     hulls: () => crowd().map((h) => ({ ...h, tall: Math.min(2.2, 0.5 + h.long * 0.12) })),
+    guns: () => empire.foes().filter((f) => f.armed && f.town === undefined).map((f) => ({ id: f.id, x: f.x, y: f.muzzle ?? SEA_Y + 1, z: f.z })),
     blast: (p) => {
       counted = false;
       contentOf(empire, missileRules)?.blast(p);
