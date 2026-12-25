@@ -44,6 +44,9 @@ function sideScore(f: Facts, cell: CellKey, d: Dir4): number {
 const PREFERENCE: readonly Dir4[] = [2, 1, 3, 0];
 
 export function stallFront(f: Facts, cell: CellKey): Dir4 {
+  // (Home 32) The side she has turned it to, if someone can stand there.
+  const turned = f.world.blocks.get(cell)?.front;
+  if (turned && sideScore(f, cell, (turned - 1) as Dir4) > -4) return (turned - 1) as Dir4;
   let best: Dir4 = PREFERENCE[0]!;
   let bestScore = -Infinity;
   for (const d of PREFERENCE) {

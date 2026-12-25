@@ -537,7 +537,8 @@ export const WONDER_SIGHT = { reach: 300, fade: 25, near: 0.72, far: 0.5, close:
 /** (Lighthouses 11) The Great Lighthouse is seen from twice as far as any other: its box, and that reach (columns). */
 const GREAT_BOX = slotBox(SLOTS.find((s) => s.id === 'great-lighthouse')!);
 const GREAT_REACH = 620;
-export const SPREAD_SMALL = 0.5;
+/** (Home 36: half a second was over before she had looked: a house's light rolls out over new ground to be watched.) */
+export const SPREAD_SMALL = 1.7;
 /**
  * (Lighthouses 10) What else stands over the mist as a wonder does: the dark lighthouses she is to light, each a small
  * box round its foot (src/life/lights/lighthouses/towers.show.ts says which). The view reads them each frame.

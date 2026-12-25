@@ -155,7 +155,8 @@ export type FleetShip = number | 'first';
 
 /**
  * What a ship out is about. With none she keeps her station in her line (or lies where she is, her not at the helm).
- * `fire` is a fight she is in, chosen each tick (never saved); `sail` is the sea's solid check's (never saved).
+ * `fire` is a fight she is in, chosen each tick (never saved); `sail` is a ship sent home (./homeward.rules.ts, which
+ * keeps who) and the sea's solid check's (never saved).
  */
 export type FleetOrder =
   | { kind: 'sail'; x: number; z: number }
@@ -309,6 +310,12 @@ export interface Fleet {
   where(ship: FleetShip): { x: number; z: number; heading: number } | null;
   /** (Fighting 33) She lies at a dock of hers: at home, moored, or anywhere within FLEET.mooring of a pier of hers. */
   docked(ship: FleetShip): boolean;
+  /** (Home 32) She sails to (x, z) by herself, whoever is at the helm (./homeward.rules.ts); null: she stops where she is. */
+  send(ship: FleetShip, x: number | null, z?: number): boolean;
+  /** (Home 32) She is home: her record goes, and Ships brings her in to her berth from where she is. */
+  settle(ship: FleetShip): void;
+  /** The home pier, once the shell has told it. */
+  readonly home: { x: number; z: number } | null;
   /** The shell tells where each ship lies drawn (her berth): a ship casting off with her starts from there. */
   drawn(fn: ((ship: FleetShip) => { x: number; z: number; heading: number } | null) | null): void;
   /** (Before order 11 these picked ships; nothing is picked now. Kept for the Red Fort's scenes, which call them: they do nothing.) */
@@ -1362,7 +1369,8 @@ export default defineRules<FleetBag, Fleet>({
         const key = keyOf(ship);
         if (!key || gone(key) || !afloat().includes(key)) return false;
         const o = bag.out[key];
-        if (key === helmKey() || (o && !o.moored && joined.has(key))) return false;
+        if (key === helmKey() || (o && !o.moored && joined.has(key) && o.order?.kind !== 'sail')) return false;
+        if (o) o.order = null;
         called.add(key);
         if (o) {
           delete o.moored;
@@ -1379,7 +1387,7 @@ export default defineRules<FleetBag, Fleet>({
         if (key === helmKey()) letHerGo(ctx);
         const o = bag.out[key];
         // (Fighting 32) A fight on: her own crew has her from where she lies, not the last of the helm's way.
-        if (!o || api.sailsOn(ship)) return;
+        if (!o || o.order?.kind === 'sail' || api.sailsOn(ship)) return;
         [o.x, o.z, o.heading] = [x, z, heading];
       },
       where(ship) {
@@ -1396,6 +1404,27 @@ export default defineRules<FleetBag, Fleet>({
         }
         const w = whereOf(key);
         return w ? { x: w.x, z: w.z, heading: w.heading } : null;
+      },
+      send(ship, x, z) {
+        const key = keyOf(ship), at = key ? whereOf(key) : null;
+        if (!key || !at || key === helmKey() || gone(key) || !afloat().includes(key)) return false;
+        const to = x !== null && z !== undefined && fin(x, z) ? { x, z } : null;
+        bag.out[key] = { x: at.x, z: at.z, heading: at.heading, order: to && { kind: 'sail', ...to } };
+        joined.delete(key);
+        called.delete(key);
+        ways.delete(key);
+        return true;
+      },
+      settle(ship) {
+        const key = keyOf(ship);
+        if (!key || key === helmKey()) return;
+        delete bag.out[key];
+        joined.delete(key);
+        ways.delete(key);
+        ctx.emit('changed', null);
+      },
+      get home() {
+        return bag.home;
       },
       drawn(fn) {
         drawnAt = typeof fn === 'function' ? fn : null;
@@ -1487,7 +1516,7 @@ export default defineRules<FleetBag, Fleet>({
         // FLEET.leave behind. Moored ships, ships at home, and every ship while nobody is at a helm: nobody.
         for (const key of ships) {
           const o = bag.out[key];
-          if (!her || key === first || !o || o.moored || gone(key)) {
+          if (!her || key === first || !o || o.moored || o.order?.kind === 'sail' || gone(key)) {
             joined.delete(key);
             continue;
           }

@@ -94,6 +94,9 @@
 /* A tag over the squares to fill steps back and lets the tap through. */
 .lc-touch.lc-guide-marks .lc-sea-bubble { opacity: 0.35; pointer-events: none; }
 
+/* (Home 32) The turn button over the stepper; on its side, before it. */
+.lc-touch .lc-turner-beside { right: 8px; bottom: calc(100% + 8px); }
+
 /* On its side the tray is one line: the tabs stand at the row's end, the stepper over it. */
 @media (max-height: 500px) {
   .lc-touch .lc-tray { flex-direction: row; align-items: flex-end; justify-content: center; gap: 6px; max-width: min(720px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
@@ -102,4 +105,5 @@
   .lc-touch .lc-tray-card { min-width: 0; }
   .lc-touch .lc-row { width: auto; }
   .lc-touch .lc-stepper { right: 0; bottom: calc(100% + 5px); }
+  .lc-touch .lc-turner-beside { right: 200px; }
 }

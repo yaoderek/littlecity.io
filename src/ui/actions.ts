@@ -11,10 +11,11 @@ import { columnIndex, DIR4, edgeOf, inBounds, inColumnBounds, key, keyX, keyY, k
 import { AUTO_KINDS, KINDS, PALETTE_SIZE, placedInfo, type Kind, type PlacedKind } from '@/core/kinds';
 import type { Vec3 } from '@/core/mat4';
 import { phrase } from '@/core/phrase';
-import type { Edit, Rot, Terrain, World } from '@/core/world';
+import type { Edit, Front, Rot, Terrain, World } from '@/core/world';
 import { houseStyle } from '@/style/houses';
 import { islandOf, LAND_MAX } from '@/terrain/land';
 import { applyEdit, canApply } from '@/world/world';
+import { hasFront } from '@/core/whole';
 import { faceZone, type Pick } from './pick';
 import { isEdgePiece, isFloorPiece, isLandTool, isToolId, isWorkItem, type ItemId, type LandId } from './pieces';
 
@@ -25,6 +26,8 @@ export interface ToolState {
   swatch: number | 'auto';
   /** The house style for a new house: 0 or absent = Random. */
   style?: number;
+  /** (Home 32) The side a piece with a front is turned to; absent: the rules choose. */
+  front?: Front;
   /** Raise, Dig and Level: the brush, 1 to BRUSH_MAX columns across (the held length). Default 1. */
   brush?: number;
   /** Level during a stroke: the height the stroke began at. Default: the height of the column pointed at. */
@@ -182,6 +185,7 @@ export function planUse(tool: ToolState, pick: Pick, ctx: ActionContext): Plan {
 
   const edit: Edit = { type: 'placeBlock', cell: target, kind: item, color: tool.swatch, from: pick.from };
   if (item === 'stairs') edit.rot = stairsRot(target, pick.point, ctx);
+  if (tool.front && hasFront(item)) edit.front = tool.front;
   if (item === 'house' && tool.style) {
     edit.style = tool.style;
     // A chosen style brings its own wall colour (unless the swatch is set), wherever the click

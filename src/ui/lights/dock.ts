@@ -63,6 +63,10 @@ import { giftRow } from './gifts';
 import lines from './dock.lines';
 import { goldText } from './words';
 import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
+import homewardRules from '@/life/lights/fighting/fleet/homeward.rules';
+import homeLines from './homeward.lines';
+import sellRules from '@/life/lights/ships/sell.rules';
+import sellLines from './sell.lines';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
 import { DYED } from '@/parts/actors/ships/empire/canvas';
 import { gearIcon, LOCK } from './gear-icons';
@@ -619,8 +623,10 @@ export function createDockUi(o: {
         o.say(t('Not enough gold'), ev.clientX, ev.clientY);
       },
     });
-    if (`${k}${goes}|g${gift.key}` === key) return;
-    key = `${k}${goes}|g${gift.key}`;
+    const now = `${k}${goes}|g${gift.key}|h${homeKey(ship)}|s${selling === ship ? 1 : 0}`;
+    if (now === key) return;
+    key = now;
+    const back = homeButton(ship);
     const way = goes && typeof ship === 'number' ? routeRow(routesFrom(e, ship), ship, () => showTrade()) : null;
     card.dataset.ship = String(ship);
     const head = el('p', { class: 'lc-deal-head lc-dock-ship-head' }, [
@@ -628,7 +634,7 @@ export function createDockUi(o: {
       el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'dock-name' }, text: dockName(ship) }),
       el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) }),
     ]);
-    body.replaceChildren(head, ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks)), lampRow(st), ...gift.row, ...gearRows(s, st));
+    body.replaceChildren(head, ...(back ? [el('div', { class: 'lc-find-acts lc-dock-acts' }, [back])] : []), ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks)), lampRow(st), ...gift.row, ...gearRows(s, st), ...sellRow(ship));
   };
 
   // ── Shop ─────────────────────────────────────────────────────────────
@@ -769,13 +775,91 @@ export function createDockUi(o: {
   // ── Fleet ────────────────────────────────────────────────────────────
   /** (Sea 35) Where her fleet has each ship lie (moored, with her, lying at sea). */
   const liesOf = (ship: ShipRef): FleetShipView['lies'] | undefined => contentOf(o.empire(), fleetRules)?.ships().find((x) => x.ship === ship)?.lies;
+  const homeward = () => contentOf(o.empire(), homewardRules);
+  /** (Home 32) Where she stands with home, for a list's key: on her way, may be sent, or neither. */
+  const homeKey = (ship: ShipRef): string => (homeward()?.going(ship) ? 'g' : homeward()?.may(ship) ? 'm' : '');
+  /** (Home 32) "Send home", or "Stop here" on her way; null: she lies at home, or is in her hand. */
+  const homeButton = (ship: ShipRef): HTMLElement | null => {
+    const st = homeKey(ship);
+    if (!st) return null;
+    const b = el('button', { class: 'lc-text-btn', text: homeLines.line(st === 'g' ? 'homeward.stay' : 'homeward.send'), attrs: { type: 'button', 'data-act': st === 'g' ? 'stay' : 'send-home' } });
+    b.addEventListener('click', (ev) => {
+      const h = homeward();
+      if (h?.going(ship)) h.stay(ship);
+      else if (h?.send(ship) === 'fight') {
+        shake(b);
+        o.say(homeLines.line('homeward.fight'), ev.clientX, ev.clientY);
+        return;
+      }
+      key = '';
+      fill();
+    });
+    return b;
+  };
+  /** (Home 32) The ship asked about: "Sell for 300?". Asked once; her card left, it is asked anew. */
+  let selling: ShipRef | null = null;
+  /** (Home 32) At the foot of her card: "Sell", then what she fetches and "Keep her". */
+  const sellRow = (ship: ShipRef): HTMLElement[] => {
+    const r = contentOf(o.empire(), sellRules), p = ship === 'first' ? null : (r?.price(ship) ?? null);
+    if (!r || !p || ship === 'first') return [];
+    const again = (): void => {
+      key = '';
+      fill();
+    };
+    const refused = (b: HTMLElement, ev: MouseEvent): boolean => {
+      const why = r.why(ship);
+      if (!why) return false;
+      shake(b);
+      if (why !== 'ship') o.say(sellLines.line(`sell.${why}`), ev.clientX, ev.clientY);
+      return true;
+    };
+    if (selling !== ship) {
+      const b = el('button', { class: 'lc-text-btn', text: sellLines.line('sell.sell'), attrs: { type: 'button', 'data-act': 'sell' } });
+      b.addEventListener('click', (ev) => {
+        if (refused(b, ev)) return;
+        selling = ship;
+        again();
+      });
+      return [el('div', { class: 'lc-find-acts lc-dock-sell' }, [b])];
+    }
+    const yes = el('button', { class: 'lc-text-btn lc-primary', attrs: { type: 'button', 'data-act': 'sell-yes', 'aria-label': `${sellLines.line('sell.ask')} ${lines.line('dock.price', { gold: goldText(p.gold), blocks: String(p.blocks) })}` } }, [
+      el('span', { text: sellLines.line('sell.ask') }),
+      el('span', { class: 'lc-dock-cost' }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: goldText(p.gold) })]),
+      el('span', { class: 'lc-dock-cost' }, [el('span', { class: 'lc-dock-ico', html: blockIcon('lc-dock-block') }), el('span', { text: String(p.blocks) })]),
+    ]);
+    yes.addEventListener('click', (ev) => {
+      if (refused(yes, ev)) return;
+      const name = dockName(ship), kind = find(ship)?.kind;
+      if (!r.sell(ship, o.empire())) return;
+      o.track?.('empire_ship_sold', { kind: kind ?? '' });
+      o.say(sellLines.line('sell.sold', { name }), ev.clientX, ev.clientY);
+      selling = null;
+      on = null;
+      showFleet();
+    });
+    const no = el('button', { class: 'lc-text-btn', text: sellLines.line('sell.keep'), attrs: { type: 'button', 'data-act': 'sell-no' } });
+    no.addEventListener('click', () => {
+      selling = null;
+      again();
+    });
+    return [el('div', { class: 'lc-find-acts lc-dock-sell' }, [yes, no])];
+  };
+  const allHome = (): HTMLElement => {
+    const b = el('button', { class: 'lc-text-btn', text: homeLines.line('homeward.all'), attrs: { type: 'button', 'data-act': 'all-home' } });
+    b.addEventListener('click', (ev) => {
+      if (homeward()?.sendAll().fight) o.say(homeLines.line('homeward.fight'), ev.clientX, ev.clientY);
+      key = '';
+      fill();
+    });
+    return el('div', { class: 'lc-find-acts lc-dock-all' }, [b]);
+  };
   const fleetRow = (s: DockShip): HTMLElement => {
     const l = levels(s.ship);
     const lies = liesOf(s.ship);
     const head = el('p', { class: 'lc-deal-head' }, [
       el('span', { class: 'lc-deal-pic', html: dockPicture(s.kind) }),
       el('span', { class: 'lc-ship-name', text: dockName(s.ship) }),
-      el('span', { class: 'lc-dock-where', attrs: { 'data-where': s.where }, text: whereWords(s.where, lies) }),
+      el('span', { class: 'lc-dock-where', attrs: { 'data-where': s.where }, text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : whereWords(s.where, lies) }),
     ]);
     const kind = el('p', { class: 'lc-dock-kind lc-dock-row-kind', text: dockKindWord(s.kind) });
     const ups = el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: lines.line(UP_WORD[w]) }), pips(l[w], w)])));
@@ -804,16 +888,18 @@ export function createDockUi(o: {
     const u = el('button', { class: 'lc-text-btn', text: lines.line('dock.upgrade'), attrs: { type: 'button', 'data-act': 'upgrade' } });
     u.addEventListener('click', () => showShip(s.ship));
     acts.append(u);
+    const back = homeButton(s.ship);
+    if (back) acts.append(back);
     return el('div', { class: 'lc-deal lc-dock-ship', attrs: { 'data-ship': String(s.ship) } }, [el('div', { class: 'lc-deal-words' }, [head, kind, ups, acts])]);
   };
   const fillFleet = (): void => {
     const list = shipsNow();
-    const k = `f|${list.map((s) => `${s.ship}:${s.kind}:${s.where}:${liesOf(s.ship) ?? ''}:${Object.values(levels(s.ship)).join('')}`).join(',')}`;
+    const k = `f|${list.map((s) => `${s.ship}:${s.kind}:${s.where}:${liesOf(s.ship) ?? ''}:${homeKey(s.ship)}:${Object.values(levels(s.ship)).join('')}`).join(',')}`;
     if (k === key) return;
     key = k;
     delete card.dataset.ship;
     if (!list.length) return void body.replaceChildren(el('p', { class: 'lc-lights-none', attrs: { 'data-ui': 'no-ships' }, text: lines.line('dock.none') }));
-    body.replaceChildren(el('p', { class: 'lc-deal-line lc-dock-rule', text: lines.line('dock.follow') }), ...list.map(fleetRow));
+    body.replaceChildren(el('p', { class: 'lc-deal-line lc-dock-rule', text: `${lines.line('dock.follow')} ${homeLines.line('homeward.rule')}` }), ...(list.filter((s) => homeKey(s.ship) === 'm').length > 1 ? [allHome()] : []), ...list.map(fleetRow));
   };
 
   const tabNow = (): DockTab | null => (open === null ? null : open === 'fleet' ? 'fleet' : open === 'shop' ? 'shop' : open === 'trade' ? 'trade' : 'ship');
@@ -834,6 +920,7 @@ export function createDockUi(o: {
     card.dataset.tab = tb;
   };
   const show = (what: string): void => {
+    selling = null;
     open = what;
     key = '';
     tabs();
@@ -919,6 +1006,10 @@ export function createDockUi(o: {
   let hoverKey = '';
   let hoverOff = 0;
   let overHover = false;
+  /** The mouse on the page. */
+  let at0: { x: number; y: number } | null = null;
+  const onMouse = (ev: PointerEvent): void => void (at0 = { x: ev.clientX, y: ev.clientY });
+  window.addEventListener('pointermove', onMouse, { passive: true });
   hoverEl.addEventListener('pointerenter', () => void (overHover = true));
   hoverEl.addEventListener('pointerleave', () => void (overHover = false));
   const statRow = (word: string, v: number, most: number, num: string | null): HTMLElement =>
@@ -982,6 +1073,11 @@ export function createDockUi(o: {
     let left = mx + half + 14;
     if (left + w > W - 10) left = mx - half - 14 - w;
     const top = Math.min(Math.max(ceiling, (my + wy) / 2 - h / 2), floor - h);
+    // (Home 36: never under the pointer: it is on her, and a card there would take the click that is hers.)
+    if (at0 && !overHover && at0.x > left - 8 && at0.x < left + w + 8 && at0.y > top - 8 && at0.y < top + h + 8) {
+      left = at0.x + 40;
+      if (left + w > W - 10) left = at0.x - 40 - w;
+    }
     hoverEl.style.transform = `translate(${Math.max(10, left).toFixed(0)}px, ${top.toFixed(0)}px)`;
   };
   let last = typeof performance !== 'undefined' ? performance.now() : 0;
@@ -1083,6 +1179,7 @@ export function createDockUi(o: {
     },
     dispose() {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointermove', onMouse);
       root.remove();
     },
   };

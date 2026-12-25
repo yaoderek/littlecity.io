@@ -20,7 +20,7 @@ import { createAwayTag, createGoldCard, type Card } from './cards';
 import { filmsSeen, playAgain } from '@/life/lights/films/films.show';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
-import { keptSquare, lightsGame, type LightsRefusal } from './gate';
+import { keptSquare, lightsGame, litColumn, type LightsRefusal } from './gate';
 import { createDiscoveryNames, type DiscoveryNames } from './names';
 import { NAME_FOR } from '@/life/lights/discovery.system';
 import { createFindsUi, type FindsSource, type FindsUi } from './finds';
@@ -33,7 +33,9 @@ import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
 import { AXE_CURSOR, createFelling, isAxeCursor, type Picker } from './fell';
-import type { Light } from '@/empire/light';
+import { LIGHTHOUSE_REACH, SMALL_REACH, type Light } from '@/empire/light';
+import { setClaimLook } from '@/render/claim';
+import { KINDS, type Kind } from '@/core/kinds';
 import type { FireEmpire } from '@/life/lights/shore/fire';
 import { chapterPlayable, goldText, POWER_OF_TOOL } from './words';
 import { aboardOn } from '@/life/lights/settlers.system';
@@ -172,6 +174,8 @@ const ALMANAC_AWAY = 1.35;
 const ALMANAC_BACK = 1.55;
 
 export interface LightsUi {
+  /** (Home 36) The square the piece in hand is held over (null: none), and whether it lies in the dark. */
+  claiming?(p: { cell: CellKey; dark: boolean; item: ItemId } | null): void;
   readonly count: Count;
   readonly tray: LightsTray;
   readonly gold: Card;
@@ -570,7 +574,7 @@ export function createLightsUi(o: {
   // (Slice 04b) The Missions, on the right from the first roof: the guide's To do.
   const logbook: Logbook = createLogbook(empire, {
     todo: () => guide?.todo() ?? [],
-    show: (steps, id) => realmGo(id) || nextGo(id) || (guide?.show(steps, id) ?? false),
+    show: (steps, id) => (id === 'almanac' ? openAlmanac() : realmGo(id) || nextGo(id)) || (guide?.show(steps, id) ?? false),
     done: (id) => guide?.isDone(id) ?? false,
     finished: () => view && momentOf(view.stage, 'mission'),
     shown: () => empire().chapter > 1 || empire().homes > 0,
@@ -578,6 +582,12 @@ export function createLightsUi(o: {
   });
   const phone: Phone = createPhone({ logbook });
   /** The Missions looked at: the card comes in afresh; on a phone its sheet comes up. */
+  /** (Home 36) The Almanac's line in the Missions: her click opens it, at the side. */
+  const openAlmanac = (): boolean => {
+    if (phone.on) phone.close();
+    almanac.open();
+    return true;
+  };
   const openLog = (): void => {
     if (phone.on) only(almanac);
     if (phone.on) phone.openMissions();
@@ -679,6 +689,27 @@ export function createLightsUi(o: {
   };
   /** (Home 30) What the guide wanted when it was last looked at. */
   let calledFor: string | null = null;
+  /** (Home 36) Where the piece in hand is held, and the light's border and a building's reach shown for it (src/render/claim.ts). */
+  let held: { cell: CellKey; dark: boolean; item: ItemId } | null = null;
+  let nearFor = '', nearDark = false;
+  /** The dark begins within three columns of this square. */
+  const byTheDark = (c: CellKey): boolean => {
+    const k = `${c}|${o.game.world.blocks.size}`;
+    if (k === nearFor) return nearDark;
+    nearFor = k;
+    const h = o.game.shape.terrain.height;
+    const lit = (x: number, z: number): boolean => !inColumnBounds(x, z) || h[columnIndex(x, z)] === 0 || litColumn(o.game, x, z, h[columnIndex(x, z)]!);
+    return (nearDark = [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]].some(([dx, dz]) => !lit(keyX(c) + dx!, keyZ(c) + dz!)));
+  };
+  const showClaim = (map: boolean): void => {
+    const p = map || !pieceHeld() ? null : held;
+    const kind = p && p.item in KINDS ? KINDS[p.item as Kind] : null;
+    setClaimLook({
+      edge: map ? 0 : p?.dark || guide?.asking() === 'claim' ? 1 : p && byTheDark(p.cell) ? 0.6 : 0,
+      // (A column's own middle, and half of it more: the light is counted from middle to middle.)
+      reach: p && !p.dark && kind?.building ? { x: keyX(p.cell) + 0.5, z: keyZ(p.cell) + 0.5, r: (p.item === 'lighthouse' ? LIGHTHOUSE_REACH : SMALL_REACH) + 0.4 } : null,
+    });
+  };
   /** (Slice 04f) A piece (or a tool) is in hand: a click places it, it never opens a building's card. Auto is "nothing". */
   const pieceHeld = (): boolean => !!tray && !tray.state.idle && tray.state.item !== 'auto';
   /** (Home 17) The axe is on: nothing in hand (or Auto), the town in view (not the map), no town's card open. */
@@ -1127,6 +1158,7 @@ export function createLightsUi(o: {
       return ontoYard(yardsToBuild(empire().yards()), item, r.origin, r.dir, pickCell(r, o.game.world, terrain)?.target ?? NO_CELL, lay);
     },
     pieceHeld,
+    claiming: (p) => void (held = p),
     calls: () => guide?.calling() ?? null,
     showYard() {
       return guide?.showYard() ?? false;
@@ -1225,6 +1257,7 @@ export function createLightsUi(o: {
       pencil?.frame(map);
       firelight?.frame(map);
       guide?.frame(map);
+      showClaim(map);
       phone.frame(map);
       // (Home 30) As the note comes to ask for a click on something of the town's (a tree, her boat, the yard), the piece just
       // laid goes back on the bar: with it in hand the click was one more House or Dock laid there.
@@ -1285,8 +1318,6 @@ export function createLightsUi(o: {
             if (r.width > 0 && r.left < sr.right && r.right > sr.left && r.top < sr.bottom && r.bottom > sr.top) over = true;
           }
         side.classList.toggle('lc-lights-side-away', over);
-        // (Slice 04b) The Almanac's button breathes while the guide asks her to look in it (its hint tucked or not).
-        almanac.call(!almanac.isOpen && (guide?.calling() === 'almanac' || guide?.calling() === 'more'));
       }
     },
     get quietHand() {
@@ -1296,6 +1327,7 @@ export function createLightsUi(o: {
     },
     debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : almanac.isOpen ? 'almanac' : null, fire: o.host.guide?.fire ?? null }),
     dispose() {
+      setClaimLook({ edge: 0, reach: null });
       for (const off of offs) off();
       flyTargets(null, null);
       names?.dispose();

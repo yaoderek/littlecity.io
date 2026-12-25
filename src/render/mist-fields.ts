@@ -5,6 +5,7 @@
 // change, and what was written is told, so that only that is sent. The same bytes as made whole (mist-fields.test.ts).
 // Pure: no Three.js.
 
+import { tellGrown } from './claim';
 import { blendField, exploredInto, frontAt, maskChange, mistField, patchField, revealOf, seenPatch, type MistLight, type MistRect, type Reveal } from './mist';
 
 const union = (a: MistRect | null, b: MistRect): MistRect => (a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b);
@@ -105,6 +106,7 @@ export class MistFields {
     // What is explored is always the newest, in both: only the light's edge waits for its front.
     exploredInto(size, old, field, both);
     this.spread = { r, from: now };
+    if (r.grow) tellGrown(r.x, r.z, r.reach, r.seconds);
     return { light: true, field: at, old: both };
   }
 

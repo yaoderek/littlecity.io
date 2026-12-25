@@ -34,6 +34,7 @@ import { FIGHT_OVER } from '../duel/duel.show';
 import lines from './fleet.lines';
 import { ARC } from '../blast/arc';
 import { PierHelms } from './pier-helm';
+import homewardRules, { type Homeward } from './homeward.rules';
 import fleet, { type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView } from './fleet.rules';
 import { readScale, ZoomedFx } from './readable';
 
@@ -75,6 +76,7 @@ interface State {
   moored: string;
   /** The rules the drawn berths were last handed to (a scene's fresh empire is a new one). */
   hooked: Fleet | null;
+  berths: Homeward | null;
   warmed: boolean;
   off: (() => void)[];
   m: number[];
@@ -223,7 +225,7 @@ export default defineSystem<State>({
     const st: State = {
       stage: ctx.stage, shape: null, fx: new ZoomedFx(ctx.stage), n: 0, time: 0, ships: [], poses: new Map(),
       flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenAims: new WeakSet(), pierHelms: new PierHelms(),
-      holds: { fight: false, quiet: 0 }, raids: null, moored: '', hooked: null, warmed: false, off: [], m: new Array<number>(16).fill(0),
+      holds: { fight: false, quiet: 0 }, raids: null, moored: '', hooked: null, berths: null, warmed: false, off: [], m: new Array<number>(16).fill(0),
     };
     useFleetPoses(ctx.stage, (id) => st.poses.get(id) ?? null);
     st.off.push(() => useFleetPoses(ctx.stage, null));
@@ -260,6 +262,16 @@ export default defineSystem<State>({
         }
         const d = fleetOf(st.stage).find((x) => x.id === ship);
         return d ? { x: d.x, z: d.z, heading: headingOfYaw(d.yaw) } : null;
+      });
+    }
+    // (Home 32) And where her berth is, for a ship sent home.
+    const homeward = contentOf(empire, homewardRules);
+    if (homeward && st.berths !== homeward) {
+      st.berths = homeward;
+      homeward.berths((ship) => {
+        if (ship === 'first') return seaOf(st.stage)?.voyage.berth ?? null;
+        const m = fleetOf(st.stage).find((x) => x.id === ship)?.moor;
+        return m ? { x: m.x, z: m.z, heading: headingOfYaw(m.yaw) } : null;
       });
     }
     st.ships = f.ships();
@@ -304,6 +316,7 @@ export default defineSystem<State>({
     st.pierHelms.release();
     for (const off of st.off) off();
     st.hooked?.drawn(null);
+    st.berths?.berths(null);
     for (const fl of st.flights) fl.h.release();
     for (const h of st.spare) h.release();
     st.fx.release();

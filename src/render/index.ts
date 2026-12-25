@@ -83,6 +83,7 @@ import { rainSheets } from './rain-sheets';
 import { createFirstDraws, type FirstDraw, type FirstDraws } from './first-draws';
 import { stillScene } from './still-scene';
 import { frontAt, SEEN_EASE, type MistRect } from './mist';
+import { stepClaim } from './claim';
 import { MistFields } from './mist-fields';
 import type { PieceMaker } from './pieces';
 import { registriesFor, type Registries } from './registries';
@@ -466,6 +467,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistSize: { value: new THREE.Vector2(1, 1) },
     uMistReveal: { value: new THREE.Vector4() },
     uMistTime: { value: 0 },
+    // (Home 36) The lit land's edge while she builds (./claim.ts).
+    uClaimAt: { value: new THREE.Vector4() },
+    uClaimEdge: { value: 0 },
     uMistLamps: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
     // (Slice 01c) The wonders' boxes: their pieces stand over the mist (mist.ts WONDER_SIGHT).
     uMistWonders: { value: Array.from({ length: WONDER_BOXES.length + MAX_TOWERS }, () => new THREE.Vector4()) },
@@ -3933,6 +3937,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       groundMotion.tick(seconds);
       mistUniforms.uMistTime.value = seconds;
       stepMistEase(dt);
+      if (mist) {
+        const c = stepClaim(dt);
+        mistUniforms.uClaimAt.value.set(c.x, c.z, c.r, c.share);
+        mistUniforms.uClaimEdge.value = c.edge;
+      }
       // The Lights: the light's front, spreading from its lamp (or the mist closing in), until it is done.
       const spread = mist?.spread;
       if (mist && spread) {

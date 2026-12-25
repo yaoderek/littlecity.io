@@ -179,7 +179,8 @@ export function planRun(tool: ToolState, pick: Pick, ctx: ActionContext, length:
     const color = w.blocks.get(first.cell)!.color;
     cell = first.cell;
     dir = growth === 'up' ? 'up' : groundDirection(pick);
-    make = (c) => ({ type: 'placeBlock', cell: c, kind, color, from: null });
+    const front = first.front ? { front: first.front } : null;
+    make = (c) => ({ type: 'placeBlock', cell: c, kind, color, from: null, ...front });
   } else {
     return { edits, world: w, dir: null, placed: 1, wanted: 1, at: plan.at, refusal: null };
   }

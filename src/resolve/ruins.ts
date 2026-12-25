@@ -142,7 +142,7 @@ export function reshapeRuins(prev: ShapePlan, world: World): ShapePlan | null {
   for (const [cell, b] of world.blocks) {
     const o = was.blocks.get(cell);
     if (o === b) continue;
-    if (!o || o.kind !== b.kind || o.color !== b.color || o.rot !== b.rot || o.seq !== b.seq || (o.style ?? 0) !== (b.style ?? 0)) return null;
+    if (!o || o.kind !== b.kind || o.color !== b.color || o.rot !== b.rot || o.seq !== b.seq || (o.style ?? 0) !== (b.style ?? 0) || o.front !== b.front) return null;
     if ((o.ruin ?? 0) === (b.ruin ?? 0)) continue;
     // The block's structure, and a floor lying in the same cell (a tree on a plaza): both hash its damage.
     const s = prev.structureAt.get(cell);

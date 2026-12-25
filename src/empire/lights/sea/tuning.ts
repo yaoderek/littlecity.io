@@ -7,8 +7,12 @@ import { PAY } from './pay';
 import { BOAT_KINDS, ofBoats } from './boats';
 import { GIFT_KINDS, ofGifts } from './gifts';
 
-/** Chapter 3 (the Sea's core, 2026-12-13): mending the settlers' boat costs this much gold and no blocks: two minutes of the flagged town's gold (1.28 g/s, Platform 05). */
-export const BOAT_REPAIR = 150;
+/**
+ * Mending the settlers' boat: this much gold, no Blocks. (Home 36) 50: the guide falls silent at the orchard and no longer
+ * asks for bread, a shop and a second stall, so the first stall alone earns it (about 0.35 a second): two and a half
+ * minutes. It was 150, which those errands earned in one.
+ */
+export const BOAT_REPAIR = 50;
 
 /** Lit water: the sea within this many columns of the home pier, a lit lighthouse, a relit beacon or a sea light. Calm and bright. */
 export const LIT_WATER = 30;
