@@ -16,3 +16,14 @@ Check with a strip of 24 pictures from the last moment of play to the first mome
 - Seen: a strip of pictures for each of the four. Timed from the far helm on a busy Mac: in 1.86 s, out 1.15 s, slowest pictures 138 ms in and 44 ms out. After that the landing was made softer, and it was not timed or looked at again.
 - An ally's town: there is no attack on one in the code, so there was nothing to change.
 - One test line was taken out: it bounded how fast the picture may move on the long way (it read 0.377 against 0.35, measured by the eye's height, which says little for a level view). It tested looks.
+
+### Part 2: every other film (2026-12-24)
+- Storm, sailing out of it, sea serpent, ironclads and the eleven wonders: one travelling camera from play into the film and home again. The cloud is deleted, code and style.
+- The storm film shows the real storm, and the storm goes on from where the film left it. The serpent rises from where she beat it. The ironclads shown are the squadron she met, where it lies. The kraken was already done.
+- Seen again from the Almanac: the film waits in play up to 6 s until its place is built, then flies there and back.
+- The storm's grey flicker: measured over 91 pictures, one each tenth of a second, held still for each. The light falls evenly; the only jumps are the lightning.
+- Every wonder's camera path was tested against its blocks from eight sides. Only the cathedral touched stone: its second view now stands in the west door.
+- The ironclads' first view keeps clear of her other ships (a mast filled it).
+- Scenes: `film-storm`, `film-storm-out`, `film-serpent`, `film-ironclad`, `film-<wonder>`, `films-seen`.
+- Known: in the Sea Wall's film the camera passes close by her mast for a moment. Seen again and skipped, the serpent's last splash still comes about a second after the view is home.
+- Not measured: frame times of the part 2 films in real time; skipping them, but for the storm and the serpent seen again.

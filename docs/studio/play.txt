@@ -56,15 +56,17 @@ town-siege | Your town under siege | A long attack from the sea.
 town-night-raid | A night raid out of the fog | An attack in the dark.
 town-broken | After an attack | The town mending itself.
 # Films
+film-ironclad | NEW: the ironclads, one unbroken shot | The camera goes from your view into the film and back, no clouds.
+films-seen | NEW: watch a film again from the Almanac | It flies there and back too.
 film-raid | NEW: raiders come to your town | One unbroken shot, no clouds.
 film-raid-night | NEW: raiders come at night | The same in the dark.
 film-raid-far | NEW: raiders come while you are far away | The view flies all the way home and back.
 film-colossus | Meeting the Colossus | No clouds: flies out and back.
 film-kraken | The first kraken beaten | No clouds: flies out and back.
-film-serpent | The first serpent beaten | Still the old cloud version.
-film-storm | The first storm | Still the old cloud version, and it flickers.
-film-great-lighthouse | Meeting the Great Lighthouse | Still the old cloud version.
-film-world-tree | Meeting the World Tree | Still the old cloud version.
+film-serpent | NEW: the first serpent beaten | One unbroken shot.
+film-storm | NEW: the first storm | One unbroken shot, and the flicker is gone.
+film-great-lighthouse | NEW: meeting the Great Lighthouse | One unbroken shot.
+film-world-tree | NEW: meeting the World Tree | One unbroken shot.
 # The map and menus
 world-map-helm | The big map while sailing (M) | New in this version.
 ship-menu-helm | The ship menu while sailing (B) | New in this version.
