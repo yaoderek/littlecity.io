@@ -8,13 +8,13 @@
 import { key, keyX, keyZ } from '@/core/grid';
 import type { Stage } from '@/app/lights-ready';
 import { defineScene } from '@/app/ready/scene';
-import { PAST_ORCHARD } from '@/app/ready/start/orchard-sold.scene';
+import { PAST_ORCHARD } from '@/app/ready/start/quiet-start.scene';
 import { overTown, stallTown } from '@/life/lights/home/scenes/first-sale.scene';
 import { BREAD_PIECE, planBread, type BreadPart, type BreadPlan } from '@/ui/lights/guide/bread-plan';
 import { canApply } from '@/world/world';
 
 /** The steps a town whose orchard sells and whose Almanac note was read is past. */
-export const PAST_MORE: readonly string[] = [...PAST_ORCHARD, 'more'];
+export const PAST_MORE: readonly string[] = [...PAST_ORCHARD];
 
 /** Where the bread chain fits by her stall, as the guide plans it (but for what is in sight: no screen here). */
 export function breadPlanOf(st: Stage, stallAt: number, stallKey = ''): BreadPlan | null {

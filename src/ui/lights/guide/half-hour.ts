@@ -5,21 +5,22 @@
 // it tells you … check the almanac … then … your first mission is to mend the boat … 'To earn gold, place down a
 // market stall somewhere' … 'the stall has nothing to sell. Build an orchard'":
 //
+//   (Home 36: Derek, 2026-12-24: "Give the player a little bit of a break … Trigger the mission only when the mission is
+//   clicked". The first five are said by themselves (`says: 'start'`), the note silent from the orchard on; every step after
+//   them speaks only once she has clicked its mission.)
 //   house-2      Place another house (the first is the roof step's, ./steps.ts)
-//   almanac      Check the Almanac: each new building pays gold and Blocks (its button on the right, pulsing)
-//   missions     These are your missions: the first, mend your boat (its line in the Missions ringed)
-//   stall        Not enough gold: place a market stall anywhere (the Stall ringed; no house needed near it)
-//   stall-empty  It has nothing to sell: build an orchard (its plot pencilled by the stall, the Tree pointed at)
+//   fell         Click a tree: Blocks
+//   claim        You can only build on lit land; a house by the edge claims more (./claim-spot.ts)
+//   stall        A market stall earns gold: anywhere (the Stall ringed)
+//   stall-empty  It needs something to sell: four trees on the pale squares, an orchard. Then silence
+//   ── on a click ──
 //   bread-field  (Slice 04e) While the mend's gold comes in: bake bread for your stall. A field (four Garden squares for
 //   bread-mill   one Block), a Windmill beside it, a bakery (a House right beside the Windmill), each part's squares
 //   bread-bakery pale on the ground where the chain fits by her stall (./bread-plan.ts), its piece pointed at
-//   bread-sold   Her stall sells bread: a loaf pays more than an apple (read once)
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   set-sail     (Home 32) The mended boat is her ship: take the helm, sail (Derek, 2026-12-24: "out and about sailing"
 //                within five minutes, one purchase before the sea). No dock, shipyard, tree or Almanac page is asked for first
 //   bring-home   (Home 32) Out there: the nearest wreck or dead lighthouse, till she has brought something back
-//   more         Home again: build what the Almanac shows (Blocks, gold, new buildings), or explore
-//   fell         Short of the Blocks a dock and a shipyard take: hover a tree and click it to chop it down
 //   dock         Build a dock for your boat: the Dock pointed at, three pale squares in the water off the shore
 //   yard-part    (Sea 24) Build a shipyard: four Docks, two by two, out from the shore, their squares pale on the water
 //   yard-ship    Click the shipyard and build a ship
@@ -37,7 +38,6 @@ import earnLines from './earn.lines';
 import halfLines from './half-hour.lines';
 import yardLines from '../yard.lines';
 import sailLines from './setsail.lines';
-import fellLines from '../fell.lines';
 import orchardLines from './orchard.lines';
 import start from './start.lines';
 import bread from '@/life/lights/home/bread/bread.lines';
@@ -53,15 +53,14 @@ const BLOCKS: readonly Target[] = [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[d
 export const PART_PIECE: Readonly<Record<YardPart, 'dock' | 'house'>> = { slip: 'dock', shed: 'house', long: 'dock', quay: 'dock', loft: 'house', works: 'house' };
 
 const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
-const ALMANAC: Target = { ui: '[data-ui="almanac-open"]' };
 /** (Slice 04b) The second house is up: two of hers, or the first shape found (a second Block set beside or on top). */
 export const twoHouses = (f: Facts): boolean => (f.houses ?? 0) >= 2 || f.shapes > 0 || f.chapter >= 3;
 /** (Slice 04b) The Almanac has been looked in (this sitting, or the step taught before). */
-const almanacSeen = (f: Facts): boolean => f.seen.has('almanac') || f.taught.has('almanac');
-/** (Slice 04b) The mend has been asked for: its mission (or the hammer over her) clicked, or the step taught before. */
-const mendAsked = (f: Facts): boolean => f.seen.has('mend') || f.taught.has('missions');
-/** (Slice 04b) Before the stall: the mend asked, gold short, nothing earning yet. */
-const beforeStall = (f: Facts): boolean => !f.boat.repaired && f.gold < f.boat.cost && !stallUp(f) && f.chapter <= 2;
+export const almanacSeen = (f: Facts): boolean => f.seen.has('almanac') || f.taught.has('almanac');
+/** (Home 36) New ground is hers: a house by the light's edge, or the step taught before. (Not looked at: as if it were.) */
+export const claimed = (f: Facts): boolean => f.claimed !== false || f.taught.has('claim');
+/** (Home 36) The guided part is not over: no orchard yet, and nothing of the later game done (an older save's town). */
+const starting = (f: Facts): boolean => f.chapter >= 2 && f.chapter <= 3 && !f.boat.repaired && f.orchards === 0 && !f.atHelm;
 const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
 /** (Slice 04c) She has had a tree felled: this sitting, or the step taught before. */
 export const felled = (f: Facts): boolean => f.seen.has('felled') || f.taught.has('fell');
@@ -81,8 +80,6 @@ export const broughtBack = (f: Facts): boolean => f.seen.has('brought') || f.see
 export const homeAgain = (f: Facts): boolean => f.boat.repaired && sailed(f) && (broughtBack(f) || f.sailTo === null);
 /** The shipyard is what she is asked for now: home again, her dock had, no yard yet. */
 const yardAsked = (f: Facts): boolean => f.chapter >= 3 && homeAgain(f) && docked(f) && f.yards === 0;
-/** (Home 32) The Blocks a dock and the first shipyard take (three Docks, then four). */
-const NEXT_BLOCKS = 7;
 /**
  * (Slice 04e) The bread chain is asked for: after the orchard sells, in the wait for the mend's gold (like the felling).
  * Never once the mend is paid for or due (Derek: bread is a second earner, never a gate): the ship's steps lead then,
@@ -102,7 +99,6 @@ function breadStep(id: string, part: BreadPart, piece: 'garden' | 'windmill' | '
     id,
     chapter: 3,
     kind: 'do',
-    goal: true,
     when: (f) => breadAsked(f, part),
     done: (f) => breadPast(f, part),
     text: (f) => (f.inHand !== piece ? bread.line(ask) : (f.bread?.short ?? 0) > 0 ? halfLines.line('half.blocks', { n: f.bread!.short }) : bread.line(put)),
@@ -124,7 +120,6 @@ function earnStep(kind: Earner): Step {
     id: `earn-${kind}`,
     chapter: 3,
     kind: 'do',
-    goal: true,
     again: true,
     when: (f) => waitsForGold(f) && !f.atHelm && f.earn?.kind === kind,
     done: (f) => earnerUp(f, kind),
@@ -172,7 +167,7 @@ function yardLook(f: Facts): { ui: string } | null {
 }
 
 /** (Home 30) The steps that ask for a click on something of the town's: done with nothing in hand (../index.ts puts the piece away). */
-export const CLICKS_TOWN: ReadonlySet<string> = new Set(['fell', 'set-sail', 'bring-home', 'yard-ship', 'fleet-helm', 'yard-ironclad']);
+export const CLICKS_TOWN: ReadonlySet<string> = new Set(['fell', 'boat-mend', 'set-sail', 'bring-home', 'yard-ship', 'fleet-helm', 'yard-ironclad']);
 
 /** (Home 30) She has had the helm of a ship from her yard: this sitting, or the step taught before (an older save's: any helm). */
 const shipHelmed = (f: Facts): boolean => f.seen.has('ship-helm') || f.taught.has('fleet-helm');
@@ -186,33 +181,40 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
+    says: 'start',
     when: (f) => f.chapter >= 2 && !twoHouses(f),
     done: twoHouses,
-    text: (f) => start.line(f.inHand === 'house' ? 'start.house-2' : 'start.house-2-pick'),
+    text: () => start.line('start.house-2'),
     // (Both squares: beside the first, and its top.)
     point: (f) => (f.inHand === 'house' ? [{ world: 'second' }] : [item('house')]),
   },
   {
-    id: 'almanac',
+    // (Home 36) Derek, 2026-12-24: "First start with the tree chop to get more blocks." One click on the nearest tree; its
+    // Block is seen flying to the count. (Slice 04c's step, by its id: a save past it is past this one.)
+    id: 'fell',
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter === 2 && twoHouses(f) && !almanacSeen(f),
-    done: almanacSeen,
-    text: () => start.line('start.almanac'),
-    point: () => [ALMANAC],
+    says: 'start',
+    when: (f) => starting(f) && twoHouses(f) && !felled(f) && !stallUp(f),
+    done: felled,
+    text: () => start.line('start.chop'),
+    point: () => [{ world: 'tree' }],
   },
   {
-    // "These are some of your missions": the first, the mend, ringed in the Missions on the right. A click on it (or
-    // on the hammer over her) with too little gold is the next step's.
-    id: 'missions',
+    // (Home 36) "Tell the player to build a house to light up an area and claim it. Make it clear that you can't build in
+    // these areas because you don't have a house." The light's edge glows (../ground/claim.ts) and the square where a house
+    // claims the most new ground is pale; any house by the edge will do.
+    id: 'claim',
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => almanacSeen(f) && beforeStall(f) && !mendAsked(f),
-    done: (f) => mendAsked(f) || f.boat.repaired || stallUp(f),
-    text: () => start.line('start.missions'),
-    point: () => [{ ui: '[data-ui="missions"] [data-todo="mend"]' }, { ui: '[data-ui="missions"]' }, { ui: '[data-ui="missions-open"]' }],
+    says: 'start',
+    when: (f) => starting(f) && twoHouses(f) && felled(f) && !claimed(f) && !stallUp(f),
+    done: (f) => f.claimed === true,
+    text: (f) => start.line(f.blocks < 1 ? 'start.chop' : 'start.claim'),
+    point: (f) => [{ world: f.blocks < 1 ? 'tree' : 'claim' }],
+    look: (f) => (f.inHand === 'house' || f.blocks < 1 ? null : item('house')),
   },
   {
     // "To earn gold, place down a market stall somewhere. It doesn't have to be next to the house." Anywhere.
@@ -220,9 +222,10 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
-    when: (f) => f.chapter >= 2 && !!f.stall && f.stall.built === 0 && mendAsked(f) && !f.boat.repaired,
+    says: 'start',
+    when: (f) => starting(f) && !!f.stall && f.stall.built === 0 && twoHouses(f) && felled(f) && claimed(f),
     done: stallUp,
-    text: (f) => start.line(f.inHand === 'stall' ? 'start.stall-put' : 'start.stall'),
+    text: () => start.line('start.stall'),
     point: (f) => (f.inHand === 'stall' ? [] : [item('stall')]),
   },
   {
@@ -232,12 +235,14 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 2,
     kind: 'do',
     goal: true,
+    says: 'start',
     when: (f) => stallUp(f) && !selling(f) && f.orchards === 0,
     done: (f) => selling(f) || f.orchards > 0,
     // (Slice 04f) Derek, 2026-12-16: "the fact that you need to place the trees one square apart for it to count as an
     // orchard" was not said, and the Tree was not shown once the Nature tab was open. Said now; and every tree's square is
     // pale on the plot (./index.ts), the next one marked, and the hand goes from the tab to the Tree once it shows.
-    text: (f) => orchardLines.line(f.inHand === 'tree' && f.plot === 'orchard' ? 'orchard.plant' : 'orchard.how'),
+    // (Home 36: one line, the pale squares and the hand at the Tree show the rest.)
+    text: () => orchardLines.line('orchard.plant'),
     // (The plot's next square pale on the ground and pointed at; the Tree, or the Nature drawer's tab, ringed till in hand.)
     point: () => [{ world: 'plot' }],
     look: (f) => (f.inHand === 'tree' ? null : item('tree')),
@@ -247,13 +252,6 @@ export const HALF_HOUR: readonly Step[] = [
   breadStep('bread-field', 'field', 'garden', 'bread.field', 'bread.field-put'),
   breadStep('bread-mill', 'mill', 'windmill', 'bread.mill', 'bread.mill-put'),
   breadStep('bread-bakery', 'bakery', 'house', 'bread.bakery', 'bread.bakery-put'),
-  {
-    id: 'bread-sold',
-    chapter: 3,
-    kind: 'read',
-    when: (f) => !!f.bread?.sold && !f.atHelm,
-    text: () => bread.line('bread.sold'),
-  },
   // (Home 30) The director, 2026-12-24: the two long waits for gold each have something to build that shortens them.
   earnStep('shop'),
   earnStep('stall'),
@@ -262,7 +260,7 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 3,
     kind: 'do',
     goal: true,
-    when: (f) => (f.chapter >= 3 || (mendAsked(f) && stallUp(f) && f.gold >= f.boat.cost)) && !f.boat.repaired && !f.atHelm,
+    when: (f) => (f.chapter >= 3 || f.orchards > 0) && !f.boat.repaired && !f.atHelm,
     done: (f) => f.boat.repaired,
     text: (f) => (f.gold >= f.boat.cost ? halfLines.line('half.mend', { gold: f.boat.cost }) : halfLines.line('half.mend-short', { gold: f.boat.cost, short: Math.ceil(f.boat.cost - f.gold) })),
     point: (f) => (f.gold >= f.boat.cost ? [{ over: '[data-ui="sea-repair"]' }, { world: 'wreck' }] : [{ over: '[data-ui="sea-repair"]' }, GOLD]),
@@ -294,35 +292,6 @@ export const HALF_HOUR: readonly Step[] = [
     point: () => [{ world: 'boat' }],
   },
   {
-    // (Slice 04c) Derek, 2026-12-15: "After building the orchard, the next note should be: build the [buildings] in
-    // the Almanac to get more Blocks and gold and unlock the next set of buildings to build. Or explore and find
-    // out." (Home 32) Once she is home from her first sail: before it nothing leads away from the sea. Read, or passed by
-    // opening the Almanac.
-    id: 'more',
-    // (Chapter 2's: an empire opened later without the guide's memory has it taught already.)
-    chapter: 2,
-    kind: 'read',
-    when: (f) => homeAgain(f) && f.yards === 0 && !f.yardGone && !f.atHelm && !f.seen.has('almanac-more'),
-    done: (f) => f.seen.has('almanac-more'),
-    text: () => start.line('start.more'),
-    point: () => [ALMANAC],
-  },
-  {
-    // (Slice 04c) "Add felling a tree to missions". (Home 32) Once she is home from her first sail and short of the Blocks
-    // her dock and shipyard take. The nearest tree she may fell is pointed at. Done the moment one is felled.
-    id: 'fell',
-    chapter: 3,
-    kind: 'do',
-    goal: true,
-    when: (f) => homeAgain(f) && f.yards === 0 && !f.yardGone && f.blocks < NEXT_BLOCKS && !felled(f) && !f.atHelm,
-    done: felled,
-    // (Home 17) Derek, 2026-12-18: "Trees should show an axe icon when you hover over them; if you click them it chops
-    // down the tree with the axe icon cutting it down." A left-click with nothing in hand (or Auto) chops it down. The
-    // hand on the nearest tree she may fell.
-    text: () => fellLines.line('fell.hint'),
-    point: () => [{ world: 'tree' }],
-  },
-  {
     // (Slice 04f) Done for good once her dock stands: a dock taken up is never asked for again (`docked`).
     id: 'dock',
     chapter: 3,
@@ -336,15 +305,6 @@ export const HALF_HOUR: readonly Step[] = [
     // gold is its price on the bar, like any priced piece: no note of its own.
     point: (f) => (f.inHand === 'dock' && f.blocks < 1 ? BLOCKS : [{ world: 'pier' }]),
     look: (f) => (f.inHand === 'dock' ? null : item('dock')),
-  },
-  {
-    // (Sea 28) A shipyard of hers taken up (every Dock of its slip): said once, plainly.
-    id: 'yard-gone',
-    chapter: 3,
-    kind: 'read',
-    again: true,
-    when: (f) => f.yardGone === true && !f.atHelm,
-    text: () => yardLines.line('yard.gone'),
   },
   {
     // (Sea 24) The first shipyard: four Docks out from the shore, their squares pale on the water, the Dock on the bar

@@ -11,7 +11,6 @@ export default defineLines('bread', {
     'bread.mill-put': 'Set the Mill on the pale square beside your field.',
     'bread.bakery': 'Build a bakery: a House right beside the windmill. Pick the House.',
     'bread.bakery-put': 'Set the House on the pale square beside the windmill: it bakes the flour into bread.',
-    'bread.sold': 'Your stall sells bread now. A loaf pays more than an apple.',
     'bread.log': 'Bake bread for your stall',
   },
   zh: {
@@ -21,7 +20,6 @@ export default defineLines('bread', {
     'bread.mill-put': '把风车放在田边那个淡色的格子上。',
     'bread.bakery': '建一间面包房：紧挨着风车的一座房子。拿起房子。',
     'bread.bakery-put': '把房子放在风车旁边那个淡色的格子上：它会把面粉烤成面包。',
-    'bread.sold': '你的摊位现在卖面包了。一个面包比一个苹果赚得多。',
     'bread.log': '为你的摊位烤面包',
   },
   es: {
@@ -31,7 +29,6 @@ export default defineLines('bread', {
     'bread.mill-put': 'Pon el Molino en la casilla pálida junto a tu campo.',
     'bread.bakery': 'Construye una panadería: una Casa justo al lado del molino. Toma la Casa.',
     'bread.bakery-put': 'Pon la Casa en la casilla pálida junto al molino: allí la harina se hace pan.',
-    'bread.sold': 'Tu puesto ya vende pan. Una hogaza paga más que una manzana.',
     'bread.log': 'Hornea pan para tu puesto',
   },
   fr: {
@@ -41,7 +38,6 @@ export default defineLines('bread', {
     'bread.mill-put': 'Pose le Moulin sur la case pâle à côté de ton champ.',
     'bread.bakery': 'Construis une boulangerie : une Maison juste à côté du moulin. Prends la Maison.',
     'bread.bakery-put': 'Pose la Maison sur la case pâle à côté du moulin : la farine y devient du pain.',
-    'bread.sold': 'Ton étal vend du pain maintenant. Une miche rapporte plus qu’une pomme.',
     'bread.log': 'Fais du pain pour ton étal',
   },
   pt: {
@@ -51,7 +47,6 @@ export default defineLines('bread', {
     'bread.mill-put': 'Ponha o Moinho no quadrado claro ao lado do seu campo.',
     'bread.bakery': 'Construa uma padaria: uma Casa bem ao lado do moinho. Pegue a Casa.',
     'bread.bakery-put': 'Ponha a Casa no quadrado claro ao lado do moinho: ali a farinha vira pão.',
-    'bread.sold': 'Sua barraca já vende pão. Um pão rende mais que uma maçã.',
     'bread.log': 'Asse pão para sua barraca',
   },
   ja: {
@@ -61,7 +56,6 @@ export default defineLines('bread', {
     'bread.mill-put': '畑のとなりの薄いマスに風車を置こう。',
     'bread.bakery': 'パン屋を建てよう：風車のすぐとなりに家を一軒。家を選ぼう。',
     'bread.bakery-put': '風車のとなりの薄いマスに家を置こう：粉をパンに焼いてくれる。',
-    'bread.sold': '屋台でパンが売れるようになった。パンはりんごより高く売れる。',
     'bread.log': '屋台で売るパンを焼こう',
   },
   ko: {
@@ -71,7 +65,6 @@ export default defineLines('bread', {
     'bread.mill-put': '밭 옆의 옅은 칸에 풍차를 놓으세요.',
     'bread.bakery': '빵집을 지으세요: 풍차 바로 옆에 집 하나. 집을 고르세요.',
     'bread.bakery-put': '풍차 옆의 옅은 칸에 집을 놓으세요: 밀가루를 빵으로 구워요.',
-    'bread.sold': '이제 노점에서 빵이 팔려요. 빵은 사과보다 더 벌어요.',
     'bread.log': '노점에서 팔 빵 굽기',
   },
   de: {
@@ -81,7 +74,6 @@ export default defineLines('bread', {
     'bread.mill-put': 'Setz die Mühle auf das helle Feld neben deinem Acker.',
     'bread.bakery': 'Bau eine Bäckerei: ein Haus direkt neben der Windmühle. Nimm das Haus.',
     'bread.bakery-put': 'Setz das Haus auf das helle Feld neben der Windmühle: dort wird das Mehl zu Brot.',
-    'bread.sold': 'Dein Stand verkauft jetzt Brot. Ein Laib bringt mehr als ein Apfel.',
     'bread.log': 'Back Brot für deinen Stand',
   },
   tr: {
@@ -91,7 +83,6 @@ export default defineLines('bread', {
     'bread.mill-put': 'Değirmen’i tarlanın yanındaki soluk kareye koy.',
     'bread.bakery': 'Bir fırın kur: yel değirmeninin hemen yanına bir Ev. Ev’i al.',
     'bread.bakery-put': 'Ev’i değirmenin yanındaki soluk kareye koy: un orada ekmeğe dönüşür.',
-    'bread.sold': 'Tezgâhın artık ekmek satıyor. Bir somun bir elmadan daha çok kazandırır.',
     'bread.log': 'Tezgâhın için ekmek pişir',
   },
 });

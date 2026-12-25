@@ -27,7 +27,7 @@ import './logbook.css';
 const BOAT = `<svg class="lc-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="${PALETTE.ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 30 L41 30 L35 39 L13 39 Z" fill="${RAMPS.wood[3]}"/><path d="M24 30 L24 7"/><path d="M25.5 9 L37 27 L25.5 27 Z" fill="${PALETTE.white}"/><path d="M4 42 Q10 39.5 16 42 T28 42 T40 42 T46 41" stroke="${PALETTE.sea}"/></svg>`;
 
 /** A done to-do stays ticked this long once it has been seen (ms), then leaves (logbook.css fades it). */
-const TICKED_MS = 1800;
+const TICKED_MS = 3200;
 /** A to-do done while the sheet was shut is still shown ticked when it opens within this long (ms). */
 const TICK_KEPT_MS = 90_000;
 
@@ -115,6 +115,12 @@ export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Lo
   let last: TodoRow[] = [];
   const ticked: { row: TodoRow; at: number; seen: number | null }[] = [];
   let drawn = '';
+  /** (Home 36) The lines she has had before her: one that comes after them wears a small dot till she points at it. */
+  let known: Set<string> | null = null;
+  const looked = (row: HTMLElement, id: string): void => {
+    known?.add(id);
+    row.removeAttribute('data-new');
+  };
 
   const follow = (): TodoRow[] => {
     let rows: TodoRow[];
@@ -150,8 +156,13 @@ export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Lo
     const terms = [cost, paysOfRow(r.pays, !!cost)].filter((x): x is HTMLElement => !!x);
     return el(
       'button',
-      { class: `lc-logbook-row${r.done ? ' lc-logbook-done' : ''}`, attrs: { type: 'button', 'data-todo': r.id, 'data-rank': String(rank), ...(r.done ? { 'data-done': '' } : {}) }, on: {
-          click: () => (r.done ? undefined : o.show?.(r.steps, r.id)),
+      { class: `lc-logbook-row${r.done ? ' lc-logbook-done' : ''}`, attrs: { type: 'button', 'data-todo': r.id, 'data-rank': String(rank), ...(r.done ? { 'data-done': '' } : {}), ...(r.on ? { 'data-on': '', 'aria-pressed': 'true' } : {}), ...(r.ready ? { 'data-ready': '' } : {}), ...(!r.done && known && !known.has(r.id) ? { 'data-new': '' } : {}) }, on: {
+          pointerenter: (e) => looked(e.currentTarget as HTMLElement, r.id),
+          click: (e) => {
+            looked(e.currentTarget as HTMLElement, r.id);
+            if (!r.done) o.show?.(r.steps, r.id);
+            api.refresh();
+          },
           // Folded away, a ticked line is gone for good: the card hidden and shown again (the map, a card over it) would
           // play its leaving from the start.
           animationend: (e) => {
@@ -162,7 +173,8 @@ export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Lo
       [
         el('span', { class: 'lc-logbook-pic', html: picture(r.picture), attrs: { 'aria-hidden': 'true' } }),
         el('span', { class: 'lc-logbook-words' }, [el('b', { text: r.text }), ...(terms.length ? [el('span', { class: 'lc-logbook-terms' }, terms)] : [])]),
-        ...(r.done ? [el('span', { class: 'lc-logbook-tick', html: icon('tick'), attrs: { 'aria-label': lines.line('logbook.done') } })] : []),
+        // (Home 36) "Done", what it paid under it, and that is all: nothing follows by itself.
+        ...(r.done ? [el('span', { class: 'lc-logbook-tick' }, [el('span', { class: 'lc-logbook-tick-word', text: lines.line('logbook.done') }), el('span', { html: icon('tick'), attrs: { 'aria-hidden': 'true' } })])] : []),
       ],
     );
   };
@@ -178,9 +190,11 @@ export function createLogbook(_empire: () => Empire, o: LogbookOptions = {}): Lo
     }
     const hide = !wanted || shown.length === 0;
     if (root.hidden !== hide) root.hidden = hide;
-    const key = shown.map((r) => `${r.id}:${r.done}:${r.text}:${JSON.stringify(r.cost)}`).join('|');
+    const key = shown.map((r) => `${r.id}:${r.done}:${r.on}:${r.ready}:${r.text}:${JSON.stringify(r.cost)}`).join('|');
     if (key === drawn) return;
     drawn = key;
+    // (The first lines a sitting opens with are no news.)
+    known ??= new Set(rows.map((r) => r.id));
     let rank = 0;
     list.replaceChildren(...shown.map((r) => rowEl(r, r.done ? -1 : rank++)));
   };
