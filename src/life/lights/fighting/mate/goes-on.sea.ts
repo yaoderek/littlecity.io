@@ -22,6 +22,8 @@ import kraken from '../kraken/kraken.rules';
 import serpent from '../serpent/serpent.rules';
 import wonderFights from '../wonder-fights/wonder-fights.rules';
 import colossus from '../wonder-fights/colossus/colossus.rules';
+import cathedral from '../wonder-fights/cathedral/cathedral.rules';
+import isles from '../wonder-fights/floating-isles/floating-isles.rules';
 import wonderGuns from '../wonder-guns/wonder-guns.rules';
 import wreckage from '../wreckage/wreckage.rules';
 
@@ -44,7 +46,7 @@ export function goesOn(o: GoesOnOptions) {
   const seed = o.seed ?? 3;
   let ctx: Ctx | null = null;
   const spy = { ...gun, install: (kit: Parameters<typeof gun.install>[0]) => ((ctx = kit.ctx), gun.install(kit)) } as typeof gun;
-  const content = [deck, duel, fleet, spy, serpent, kraken, wreckage, conquest, ...(o.slot ? [wonderGuns, wonderFights, colossus] : [wonderFights]), ...(o.more ?? [])] as ContentRules[];
+  const content = [deck, duel, fleet, spy, serpent, kraken, wreckage, conquest, ...(o.slot ? [wonderGuns, wonderFights, colossus, cathedral, isles] : [wonderFights]), ...(o.more ?? [])] as ContentRules[];
   const base = createEmpire(seed, null, 0, content).snapshot() as Record<string, unknown>;
   const ships = o.kinds.map((kind, i) => ({ id: 9 + i, kind, state: 'idle', startedAt: 0, yard: 'y', route: null }));
   const up = Object.fromEntries(ships.map((s) => [craftUpKey({ kind: s.kind, ship: s.id })!, { hull: 2, guns: 1, sails: 1 }]));
@@ -146,6 +148,8 @@ export function goesOn(o: GoesOnOptions) {
     serpent: contentOf(e, serpent)!,
     kraken: contentOf(e, kraken)!,
     colossus: contentOf(e, colossus),
+    cathedral: contentOf(e, cathedral),
+    isles: contentOf(e, isles),
   };
 }
 export type GoesOn = ReturnType<typeof goesOn>;
