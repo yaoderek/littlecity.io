@@ -83,7 +83,7 @@ export function bathhouseWhole(): MeshData {
     look(b, SEA_LIGHT, PATTERN.none, 'tile-top', () => b.box([-X - 0.035, T + 0.36, Z0 - 0.035], [X + 0.035, T + 0.41, Z1 + 0.035]));
     look(b, R.trim, PATTERN.none, 'cornice', () => b.box([-X - 0.12, WALL - 0.02, Z0 - 0.12], [X + 0.12, WALL + 0.12, Z1 + 0.12]));
     // Windows round the sides, each a star over a light.
-    const side = (at: Vec3, turn: number, k: string): void => b.at(compose(translation(...at), rotationY(turn)), () => window(b, k, 0.32, 0.74));
+    const side = (at: Vec3, turn: number, k: string): void => void b.at(compose(translation(...at), rotationY(turn)), () => window(b, k, 0.32, 0.74));
     for (const z of [-1.7, -1.05, -0.4]) {
       side([X, T + 0.54, z], Math.PI / 2, `e${z}`);
       side([-X, T + 0.54, z], -Math.PI / 2, `w${z}`);
@@ -143,6 +143,11 @@ export function bathhouseWhole(): MeshData {
       look(b, '#ffffff', PATTERN.none, 'foam', () => {
         for (let k = 0; k < 6; k++) ball(b, -s * 0.46 + 0.13 * Math.sin((k / 6) * TAU), -0.09, 0.13 * Math.cos((k / 6) * TAU), 0.06, 0.035, 6);
       });
+    });
+    // Two lamps by the steps, lit at dusk.
+    for (const x of [-1.05, 1.05]) b.at(translation(x, T, 0.98 - 0.22), () => {
+      look(b, R.gold, PATTERN.none, 'lamp', () => b.lathe([[0.07, 0], [0.025, 0.06], [0.025, 0.4], [0.08, 0.44]], { segments: 8 }));
+      look(b, '#ffe6a8', PATTERN.glass, 'lamp-light', () => ball(b, 0, 0.53, 0, 0.1, 0.1, 10));
     });
     // Towels on a rail, stools, and white rings on the water.
     look(b, '#a57f58', PATTERN.none, 'rail', () => {

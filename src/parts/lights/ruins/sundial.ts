@@ -64,7 +64,7 @@ function stair(b: MeshBuilder, to: number, old: boolean): void {
   const dz = (ZF - ZB) / STEPS, rose = old ? OLD_ROSE : ROSE, cream = old ? OLD_CREAM : CREAM;
   for (let i = 0; i < to; i++) {
     const z1 = ZF - i * dz, z0 = z1 - dz, y = high(z0), low = old && i > to - 5 ? high(ZF - (to - 5) * dz) - 0.35 * chance(i, 4) - (5 - (to - i)) * -0.1 : 0;
-    look(b, rose, PATTERN.bricks, 'stair-side', () => b.box([-HW, low, z0], [HW, y - 0.03, z1], { skip: low ? ['top'] : ['bottom', 'top'] }));
+    look(b, rose, PATTERN.brick, 'stair-side', () => b.box([-HW, low, z0], [HW, y - 0.03, z1], { skip: low ? ['top'] : ['bottom', 'top'] }));
     look(b, cream, PATTERN.none, `tread${i % 2}`, () => b.box([-HW + 0.08, y - 0.04, z0], [HW - 0.08, y, z1 + 0.02], { skip: ['bottom'] }));
     // The two white edges that throw the shadow, a course over the treads.
     if (!old || chance(i, 9) > 0.18) look(b, old ? '#e2dccb' : '#fffdf6', PATTERN.none, 'edge', () => {
@@ -90,7 +90,7 @@ export function sundialWhole(): MeshData {
     for (const s of [-1, 1]) {
       scale(b, s, 0, 1, false);
       // A stepped pier under each scale, and a small stair up to its tip.
-      look(b, ROSE, PATTERN.bricks, 'pier', () => {
+      look(b, ROSE, PATTERN.brick, 'pier', () => {
         b.box([s > 0 ? 1.42 : -1.9, T, CZ - DEEP + 0.08], [s > 0 ? 1.9 : -1.42, 1.2, CZ + DEEP - 0.08], { skip: ['bottom', 'top'] });
       });
       b.at(translation(s * 1.66, T, CZ + DEEP - 0.08), () => opening(b, 0.26, 0.6, CREAM, '#8d5a4d', 'arch'));
@@ -102,7 +102,7 @@ export function sundialWhole(): MeshData {
     }
     // The lantern at the stair's head: four columns, a white dome in blue ribs, a gold sun over it.
     b.at(translation(0, TOP, ZB - 0.22), () => {
-      look(b, ROSE, PATTERN.bricks, 'tower', () => b.box([-0.52, -TOP, -0.42], [0.52, -0.08, 0.36], { skip: ['bottom', 'top'] }));
+      look(b, ROSE, PATTERN.brick, 'tower', () => b.box([-0.52, -TOP, -0.42], [0.52, -0.08, 0.36], { skip: ['bottom', 'top'] }));
       for (const y of [-1.0, -2.5]) b.at(compose(translation(0, y, -0.42), rotationY(Math.PI)), () => opening(b, 0.34, 0.7, CREAM, '#8d5a4d', 'arch'));
       look(b, CREAM, PATTERN.none, 'lantern-floor', () => b.box([-0.62, -0.1, -0.52], [0.62, 0.02, 0.46]));
       for (const x of [-0.42, 0.42]) for (const z of [-0.36, 0.3]) b.at(translation(x, 0.02, z), () => column(b, 0.8, 0.055));
@@ -124,7 +124,7 @@ export function sundialRuin(): MeshData {
     face(b, true);
     stair(b, 14, true);
     // The tower that held its head: a broken stump of it still behind, daylight between them.
-    look(b, OLD_ROSE, PATTERN.bricks, 'tower', () => {
+    look(b, OLD_ROSE, PATTERN.brick, 'tower', () => {
       b.box([-0.52, -0.4, ZB - 0.64], [0.52, 2.2, ZB + 0.14], { skip: ['bottom'] });
       b.box([-0.52, 2.2, ZB - 0.64], [0.1, 2.75, ZB + 0.14], { skip: ['bottom'] });
       b.box([-0.52, 2.75, ZB - 0.64], [-0.2, 3.3, ZB - 0.1], { skip: ['bottom'] });
@@ -133,7 +133,7 @@ export function sundialRuin(): MeshData {
     // The left scale stands, cracked at its tip; the right one is down in three pieces.
     scale(b, -1, 0, 0.86, true);
     scale(b, 1, 0, 0.34, true);
-    look(b, OLD_ROSE, PATTERN.bricks, 'pier', () => {
+    look(b, OLD_ROSE, PATTERN.brick, 'pier', () => {
       b.box([-1.9, T, CZ - DEEP + 0.08], [-1.42, 1.2, CZ + DEEP - 0.08], { skip: ['bottom', 'top'] });
       b.box([1.42, T, CZ - DEEP + 0.08], [1.9, 0.75, CZ + DEEP - 0.08], { skip: ['bottom'] });
     });

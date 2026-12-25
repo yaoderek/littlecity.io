@@ -69,7 +69,7 @@ export function glasshouseWhole(): MeshData {
     four(b, (i) => {
       // The barrel: a low wall of stone, the glass over it, its ribs and rails.
       for (const s of [-1, 1]) {
-        look(b, TILE, PATTERN.bricks, 'low', () => b.box([s > 0 ? W - 0.02 : -W - 0.07, T, 0.9], [s > 0 ? W + 0.07 : -W + 0.02, SILL - 0.05, LONG], { skip: ['bottom'] }));
+        look(b, TILE, PATTERN.brick, 'low', () => b.box([s > 0 ? W - 0.02 : -W - 0.07, T, 0.9], [s > 0 ? W + 0.07 : -W + 0.02, SILL - 0.05, LONG], { skip: ['bottom'] }));
         look(b, IRON, PATTERN.none, 'sill', () => b.box([s > 0 ? W - 0.04 : -W - 0.11, SILL - 0.05, 0.9], [s > 0 ? W + 0.11 : -W + 0.04, SILL + 0.01, LONG + 0.04]));
         look(b, PANE, PATTERN.glass, 'glass', () => {
           if (s > 0) b.quad([W, SILL, LONG], [W, SILL, 0.8], [W, WALL, 0.8], [W, WALL, LONG]);
@@ -92,7 +92,7 @@ export function glasshouseWhole(): MeshData {
       // Its end: a fan of glass over three lights; the front one's door stands open on the green.
       const fan = headed(2 * W, W * 0.92 + WALL - SILL, 0, 14).map(([x, y]): Vec3 => [x, y + SILL, LONG]);
       look(b, PANE_DEEP, PATTERN.glass, 'end-glass', () => b.polygon(fan));
-      look(b, TILE, PATTERN.bricks, 'low', () => {
+      look(b, TILE, PATTERN.brick, 'low', () => {
         if (i === 0) {
           b.box([-W - 0.05, T, LONG - 0.08], [-0.42, SILL - 0.05, LONG + 0.02], { skip: ['bottom'] });
           b.box([0.42, T, LONG - 0.08], [W + 0.05, SILL - 0.05, LONG + 0.02], { skip: ['bottom'] });
@@ -183,7 +183,7 @@ export function glasshouseRuin(): MeshData {
     // The barrels' bare ribs: whole behind, bent and short in front.
     four(b, (i) => {
       const alive = [0.55, 0.8, 1, 0.9][i]!;
-      look(b, '#c08d76', PATTERN.bricks, 'low', () => {
+      look(b, '#c08d76', PATTERN.brick, 'low', () => {
         for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
           const h = (SILL - T) * (0.35 + 0.65 * chance(i * 9 + k + s, 5));
           b.box([s > 0 ? W : -W - 0.1, T, 0.95 + k * 0.29], [s > 0 ? W + 0.1 : -W, T + h, 1.24 + k * 0.29], { skip: ['bottom'] });

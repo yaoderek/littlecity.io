@@ -110,6 +110,18 @@ export function aviaryWhole(): MeshData {
       look(b, BLOSSOM_LIGHT, PATTERN.none, 'petal', () => b.at(compose(translation(x, T + 0.03, z), rotationY(t)), () => b.polygon([[-0.05, 0, 0.03], [0.05, 0, 0.03], [0.04, 0, -0.04], [-0.04, 0, -0.04]])));
     }
     for (const [i, [x, y, z, t]] of ([[1.25, 2.72, 0.95, 0.6], [-1.2, 2.2, 1.1, -0.3], [0.35, 2.55, 1.35, 0.2], [-0.35, 3.45, 0.75, -0.6], [0.9, 3.6, 0.75, 0.9], [1.5, 2.1, -0.3, 1.5], [-1.55, 2.65, 0.1, -1.3], [0.2, 4.35, 0.1, 0.4]] as const).entries()) bird(b, x, y, z, t, 0.2, i);
+    // Lanterns hung under the great hoop: they light at dusk.
+    for (let i = 0; i < 6; i++) {
+      const [x, , z] = on(((i + 0.5) / 6) * TAU + 0.26, R0 - 0.3, 0);
+      look(b, R.gold, PATTERN.none, 'lantern', () => {
+        b.boxAt([x, 2.55, z], [0.02, 0.45, 0.02]);
+        b.at(translation(x, 2.2, z), () => {
+          b.lathe([[0.13, 0.3], [0.05, 0.38], [0, 0.4]], { segments: 8, capBottom: true });
+          b.lathe([[0, 0], [0.09, 0.03]], { segments: 8 });
+        });
+      });
+      look(b, '#ffe6a8', PATTERN.glass, 'lantern-light', () => b.at(translation(x, 2.2, z), () => b.lathe([[0.09, 0.03], [0.13, 0.12], [0.12, 0.3]], { segments: 8 })));
+    }
     // Two swings and a bath.
     for (const [k, [x, z, y]] of ([[-0.62, 1.25, 1.55], [0.85, 1.15, 1.75]] as const).entries()) {
       look(b, R.gold, PATTERN.none, 'swing', () => {
@@ -196,7 +208,7 @@ export function aviaryRuin(): MeshData {
       look(b, main ? RUST_DARK : RUST, PATTERN.none, main ? 'bar-main' : 'bar', () => tube(b, pts, main ? 0.046 : 0.028, { seg: main ? 6 : 4 }));
     }
     look(b, RUST_DARK, PATTERN.none, 'hoop', () => {
-      const bent = (r: number, y: number, from: number, to: number, w: number, dip: number): void => tube(b, Array.from({ length: 19 }, (_, k): Vec3 => {
+      const bent = (r: number, y: number, from: number, to: number, w: number, dip: number): void => void tube(b, Array.from({ length: 19 }, (_, k): Vec3 => {
         const u = k / 18, t = from + (to - from) * u;
         return on(t, r + 0.12 * Math.abs(u - 0.5), y - dip * (2 * u - 1) ** 4);
       }), w, { seg: 5 });
