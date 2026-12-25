@@ -20,8 +20,8 @@ export default defineWonder({
     const nave = s.own(30, 0, 31.5), spire = s.own(38.5, 0, 31.5);
     return [
       { till: 3.6, from: { eye: [-6, 2.6, s.off + 7], at: [0, s.top * 0.36, 0], fov: 30 }, to: { eye: [-5, 3, s.off + 2], at: [0, s.top * 0.38, 0], fov: 30 } },
-      // In the nave itself, low over its floor of sea, up to the spire at its end.
-      { till: 7.2, from: { eye: s.own(16.5, 3.4, 31.8), at: [spire[0], s.top * 0.3, spire[2]], fov: 62 }, to: { eye: s.own(20.5, 3.8, 31.6), at: [spire[0], s.top * 0.36, spire[2]], fov: 62 } },
+      // In at its west door, low over its floor of sea, up the nave to the spire. (No farther: the way out would go through a wall.)
+      { till: 7.2, from: { eye: s.own(6, 3.4, 31.5), at: [spire[0], s.top * 0.3, spire[2]], fov: 62 }, to: { eye: s.own(10, 3.8, 31.5), at: [spire[0], s.top * 0.36, spire[2]], fov: 62 } },
       { till: 11, move: 'rest', from: { eye: s.round(38, s.r * 1.75, s.top * 0.4, 0, 40).eye, at: [nave[0], s.top * 0.36, nave[2]], fov: 46 }, to: { eye: s.round(30, s.r * 2.05, s.top * 0.48, 0, 40).eye, at: [nave[0], s.top * 0.36, nave[2]], fov: 46 } },
     ];
   },

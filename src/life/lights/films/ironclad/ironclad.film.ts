@@ -28,6 +28,8 @@ import { defineFilm, type FilmKit, type Place } from '../film';
 import lines from '../films.lines';
 import { Crew, herFrame, herShape } from '../her';
 import { pointOf, type Frame, type Shot, type V3 } from '../shots';
+import { fleetOf } from '../../ships/fleet.system';
+import { clearest, roomBefore, SIDES } from '../wonders/wonder';
 
 const CUT = { ram: 2.9, deck: 5.8, end: 8.4 } as const;
 /** Seen again: how far ahead of her the first of them is (columns). */
@@ -78,11 +80,15 @@ function shots(k: FilmKit, at: Place): readonly Shot[] {
     return n + (k.voyage.solid(x, w) ? 1 : 0) + (others.some((o) => Math.hypot(o.x - x, o.z - w) < 5) ? 1 : 0);
   }, 0);
   const side = shut(1) <= shut(-1) ? 1 : -1, look = by(0, 0, 1.5, side);
+  // (Over her rail from where none of her other ships stands before the eye.)
+  const hers = fleetOf(k.stage).filter((o) => o.id !== k.voyage.craft.ship);
+  const eyes = (m: number): V3[] => [pointOf({ ...at, side: 1 }, [2.1 * z * m, 0, -half - 2.6 * z]), pointOf({ ...at, side: 1 }, [2 * z * m, 0, -half - 2 * z])];
+  const m = clearest(SIDES, (q) => eyes(q).filter((e) => k.voyage.solid(e[0], e[2])).length, (q) => roomBefore(eyes(q), s, hers));
   return [
     {
       till: CUT.ram,
-      from: { eye: [2.1 * z, up + 1.7 * z, -half - 2.6 * z], at: look, fov: 34 },
-      to: { eye: [2.0 * z, up + 1.55 * z, -half - 2.0 * z], at: look, fov: 31 },
+      from: { eye: [2.1 * z * m, up + 1.7 * z, -half - 2.6 * z], at: look, fov: 34 },
+      to: { eye: [2 * z * m, up + 1.55 * z, -half - 2.0 * z], at: look, fov: 31 },
     },
     {
       till: CUT.deck,

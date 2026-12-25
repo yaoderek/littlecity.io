@@ -125,7 +125,7 @@ function built(at: { x: number; z: number }, across: number): boolean {
 }
 
 /** Where the first eye may stand: its own place times this, across her (the first that is clear is taken). */
-const SIDES = [1, -1, 1.8, -1.8, 2.8, -2.8, 4, -4] as const;
+export const SIDES = [1, -1, 1.8, -1.8, 2.8, -2.8, 4, -4] as const;
 /** A ship this near the way before the eye fills the picture (columns); how far before it that is asked. */
 const ROOM = 4.5, BEFORE = 12;
 /** How near any of `ships` comes to what lies before these eyes, on their way to the middle. */
