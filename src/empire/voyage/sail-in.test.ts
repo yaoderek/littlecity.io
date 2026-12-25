@@ -120,7 +120,7 @@ describe('sailing in to moor (Sea 37)', () => {
 
   const lying = (what: string, x: number, z: number, heading: number, kind: CraftKind = 'cog'): Afloat => ({ what, x, z, heading, long: hullOf(kind)[0], beam: hullOf(kind)[1] });
 
-  test('a crowded pier: she takes the free water, touching no hull; none free: no "Moor" there', () => {
+  test('a crowded pier: she takes the free water, touching no hull; none free (Sea 47): she lies at anchor by it, clear of them all', () => {
     const [, beam] = hullOf('cog'), off = 0.5 + beam / 2 + 0.15;
     const north = lying('ship:2', 33, 48.5 - off, 90), south = lying('ship:3', 33.5, 48.5 + off, 90);
     for (const kind of KINDS)
@@ -129,13 +129,13 @@ describe('sailing in to moor (Sea 37)', () => {
         one.v.takeHelm(one.ship);
         const r = sailIn(one.v, kind, [north], 1);
         expect(r?.bad, `${kind} ${heading}`).toEqual([]);
-        // Both sides and the head taken (a galleon lying across it): no free water, no word.
+        // Both sides and the head taken (a galleon lying across it): no side free.
         const full = [north, south, lying('ship:4', 38.6, 48.5, 0, 'galleon'), lying('ship:5', 29.4, 48.5 - off, 90), lying('ship:6', 29.4, 48.5 + off, 90)];
         const two = harbour(row(48, 30, 35), kind, { x: 42, z: 52, heading }, full);
         two.v.takeHelm(two.ship);
-        expect(two.v.dock(), `${kind} ${heading}`).toBeNull();
-        expect(two.v.moor()).toBeNull();
-        expect(two.v.helm).toBe(true);
+        const at = sailIn(two.v, kind, full, 0);
+        expect(at, `${kind} ${heading}`).not.toBeNull();
+        expect(at!.bad, `${kind} ${heading}`).toEqual([]);
       }
   });
 

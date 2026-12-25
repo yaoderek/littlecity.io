@@ -34,6 +34,8 @@ export interface ShipsShow {
   lit(x: number, z: number): boolean;
   /** The player's ships lying idle where the shell last saved them ('yard' off its yard, 'quay' at the quay). */
   lying: Record<number, 'yard' | 'quay'>;
+  /** (Sea 47) Exactly where each lay idle, and whether at a pier's berth: she lies there again as the save opens, whoever came in after her. */
+  places?: Record<number, { x: number; z: number; yaw: number; berth: boolean }>;
   /** (Home 18) A ship opened under way on her route, this far along it (0 … 1): a scene's, taken once she is drawn there. */
   under?: Record<number, number>;
   /** Where an idle ship now lies changed: kept with the empire. */

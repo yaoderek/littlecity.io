@@ -144,6 +144,8 @@ export interface Ships {
 
 interface Kept {
   lying?: Record<number, 'yard' | 'quay'>;
+  /** (Sea 47) Exactly where (./show.ts `places`). */
+  places?: Record<number, { x: number; z: number; yaw: number; berth: boolean }>;
   /** (A scene's) Ships opened under way: how far along their routes. */
   under?: Record<number, number>;
   /** (An old save's) Where a skiff's own voyage left her. */
@@ -155,6 +157,7 @@ export function startShips(host: ShipsHost): Ships {
   const size = plan.size;
   const kept: Kept = (host.state.ships && typeof host.state.ships === 'object' ? host.state.ships : (host.state.ships = {})) as Kept;
   kept.lying ??= {};
+  if (!kept.places || typeof kept.places !== 'object') kept.places = {};
   const director = new Director(empire);
   setYardHooks(view.stage, director.hooks);
 
@@ -278,6 +281,7 @@ export function startShips(host: ShipsHost): Ships {
     size,
     lit: (x, z) => host.landClear(Math.floor(x), Math.floor(z)),
     lying: kept.lying,
+    places: kept.places,
     ...(kept.under ? { under: kept.under } : {}),
     keep: () => host.keep(),
     pieceYards: () => pieceYards(director.yards),

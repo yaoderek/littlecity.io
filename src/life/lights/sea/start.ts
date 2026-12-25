@@ -370,6 +370,11 @@ export function startSea(host: SeaHost): Sea {
   const voyage = createVoyage({
     // (Sea 43) Under water she passes beneath every hull.
     hulls: () => (contentOf(empire, diveRules)?.down ? [] : hullsNow()),
+    // (Sea 47) One of hers lying moored has another alongside when the pier is full.
+    moored: (what) => {
+      const at = contentOf(empire, fleetRules)?.ships().find((s) => (s.ship === 'first' ? 'first' : `ship:${s.ship}`) === what);
+      return !!at && (at.lies === 'home' || at.lies === 'moored');
+    },
     plan,
     height: host.height,
     material: host.material,
