@@ -4,7 +4,7 @@
 import type { Vec3 } from '@/core/mat4';
 import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
-import { lump, mixColor, tube } from '@/parts/ground/kit';
+import { lump, tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
 import type { ShipRig } from '@/parts/actors/ships/rig';
 import { HUE } from '../../kraken/kraken.meshes';
@@ -16,15 +16,24 @@ const cross = (a: Vec3, c: Vec3): Vec3 => [a[1] * c[2] - a[2] * c[1], a[2] * c[0
 
 /** An arm along points: coral, wine along its back, two rows of suckers along the side that faces `under(i)`. */
 function arm(b: MeshBuilder, pts: readonly Vec3[], rs: readonly number[], under: (i: number) => Vec3, ink: string, seg = 11): void {
+  const n = pts.length;
+  /** Which way its suckers look at a point, square to it; and across it. */
+  const looks = pts.map((_, i): [Vec3, Vec3] => {
+    const way = unit(sub(pts[Math.min(n - 1, i + 1)]!, pts[Math.max(0, i - 1)]!)), u0 = under(i), d = u0[0] * way[0] + u0[1] * way[1] + u0[2] * way[2], u = unit([u0[0] - d * way[0], u0[1] - d * way[1], u0[2] - d * way[2]]);
+    return [u, cross(way, u)];
+  });
   b.setInk(ink).setColor(HUE.skin);
   tube(b, pts, rs, { seg });
+  // Its back, wine red, one smooth stripe; paler along its belly.
+  b.setInk(`${ink}-back`).setColor(HUE.back);
+  tube(b, pts.map((p, i): Vec3 => { const u = looks[i]![0], r = rs[i]! * 0.36; return [p[0] - u[0] * r, p[1] - u[1] * r, p[2] - u[2] * r]; }), rs.map((r) => r * 0.76), { seg });
+  b.setInk(`${ink}-belly`).setColor(HUE.belly);
+  tube(b, pts.map((p, i): Vec3 => { const u = looks[i]![0], r = rs[i]! * 0.42; return [p[0] + u[0] * r, p[1] + u[1] * r, p[2] + u[2] * r]; }), rs.map((r) => r * 0.68), { seg });
   pts.forEach((p, i) => {
-    if (i === 0 || i === pts.length - 1) return;
-    const way = unit(sub(pts[i + 1]!, pts[i - 1]!)), u0 = under(i), d = u0[0] * way[0] + u0[1] * way[1] + u0[2] * way[2], u = unit([u0[0] - d * way[0], u0[1] - d * way[1], u0[2] - d * way[2]]), side = cross(way, u), r = rs[i]!;
-    b.setInk(`${ink}-back`).setColor(i % 2 ? HUE.back : mixColor(HUE.back, HUE.skin, 0.4));
-    lump(b, p[0] - u[0] * r * 0.5, p[1] - u[1] * r * 0.5, p[2] - u[2] * r * 0.5, r * 0.7, r * 0.66, r * 0.7, { seg: 8, rings: 5 });
+    if (i === 0 || i === n - 1) return;
+    const [u, side] = looks[i]!, r = rs[i]!;
     for (const s of [1, -1]) {
-      const at = (o: number): Vec3 => [p[0] + (u[0] * 0.86 + side[0] * 0.46 * s) * r * o, p[1] + (u[1] * 0.86 + side[1] * 0.46 * s) * r * o, p[2] + (u[2] * 0.86 + side[2] * 0.46 * s) * r * o];
+      const at = (o: number): Vec3 => [p[0] + (u[0] * 0.94 + side[0] * 0.44 * s) * r * o, p[1] + (u[1] * 0.94 + side[1] * 0.44 * s) * r * o, p[2] + (u[2] * 0.94 + side[2] * 0.44 * s) * r * o];
       b.setInk(`${ink}-cups`).setColor(HUE.sucker);
       lump(b, ...at(0.94), r * 0.36, r * 0.36, r * 0.36, { seg: 8, rings: 4 });
       b.setInk(`${ink}-holes`).setColor(HUE.cup);
@@ -63,17 +72,18 @@ export const armItemMesh = (): MeshData =>
   cached('item-krakens-arm', () => {
     const b = new MeshBuilder({ ink: 'item-krakens-arm' });
     b.setPattern(NONE);
-    const pts: Vec3[] = [], rs: number[] = [], N = 30;
+    const pts: Vec3[] = [], rs: number[] = [], N = 26;
     for (let i = 0; i <= N; i++) {
       const u = i / N;
-      if (u < 0.42) { const k = u / 0.42; pts.push([-0.5 + 0.2 * Math.sin(k * 3), -0.95 + 1.05 * k, 0.06 * Math.sin(k * 5)]); } else {
-        const k = (u - 0.42) / 0.58, a = Math.PI - k * 7.6, d = 0.56 * (1 - 0.8 * k);
-        pts.push([0.09 + 0.04 * k + Math.cos(a) * d, 0.12 + Math.sin(a) * d, 0.05 + 0.1 * k]);
+      // Up from its root in a bow, then over in an open curl that winds out toward us.
+      if (u < 0.45) { const k = u / 0.45; pts.push([-0.42 - 0.24 * Math.sin(k * Math.PI), -1.15 + 1.25 * k, 0]); } else {
+        const k = (u - 0.45) / 0.55, a = Math.PI - k * 6.4, d = 0.6 * (1 - 0.72 * k);
+        pts.push([0.18 + Math.cos(a) * d, 0.1 + Math.sin(a) * d * 1.1, 0.42 * k * k]);
       }
-      rs.push(0.3 * (1 - u) ** 0.8 + 0.035);
+      rs.push(0.31 * (1 - u) ** 0.75 + 0.03);
     }
-    arm(b, pts, rs, (i) => sub([0.12, 0.1, 0.1], pts[i]!), 'item-arm', 12);
+    arm(b, pts, rs, (i) => sub([0.2, i < 12 ? pts[i]![1] + 0.1 : 0.1, 0.1], pts[i]!), 'item-arm', 12);
     b.setInk('raw').setColor(HUE.raw);
-    lump(b, -0.5, -0.96, 0, 0.28, 0.07, 0.28, { seg: 12, rings: 4 });
+    lump(b, -0.42, -1.16, 0, 0.3, 0.07, 0.3, { seg: 12, rings: 4 });
     return b.build();
   });
