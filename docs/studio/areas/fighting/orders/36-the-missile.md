@@ -20,7 +20,7 @@ Flown from the submersible's helm: a click (a phone: its button), the hatch, a h
 - **Skim**: two running sheets of water. **Helm line**: "click fires the missile" while one is aboard, nine languages. **Phone**: the button shows a missile.
 - **Scenes**: `missile`, `missile-fleet`, `missile-flight`, `missile-home`. All but `missile-flight` open looking out at the target; in ordinary play the helm keeps its top-down rest.
 
-Numbers, from filmed runs (`tools/missile-film.mjs`, headless, 1440 × 900): median frame 16.7 ms throughout. Longest frame of a hit on the Iron City 317 ms before the buildings were spread; in five runs since, 100, 83, 67, 250 and 83 ms. The 250 came once and was not found. City hit 24 buildings (skimming in at the wall, 15), her own home 16 (longest frame 67 ms), the fleet 7 of 8 ships in an earlier run.
+Numbers, from filmed runs (`tools/missile-film.mjs`, headless, 1440 × 900): median frame 16.7 ms throughout. Longest frame of a hit on the Iron City 317 ms before the buildings were spread; in eight runs since, 100, 83, 67, 250, 83, 117, 83 and 83 ms. The 250 came once, in a run without the profiler; four profiled runs of the same flight never showed it, so its cause is not known. (The film tool's profile joins busy frames that follow each other: its "ms at" is not one frame's length, the `long` line is.) City hit 24 buildings (skimming in at the wall, 15), her own home 16 (longest frame 67 ms), the fleet 7 of 8 ships in an earlier run.
 
 Seen on film: the city, the skim, the fleet, her own home, the phone's launch, steering and tap.
 
