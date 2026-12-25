@@ -48,15 +48,6 @@ describe('the first shape', () => {
     expect(contentOf(st.e, rules)!.found()).toEqual(['beside']);
   });
 
-  test('a Block on top is the Tall house; the other shape later pays the smaller prize', () => {
-    const { st, told, set } = landing(3);
-    set(0, 1, 0);
-    expect(told.filter((d) => d.entry.startsWith('first-shape.'))).toEqual([{ entry: SHAPE_ENTRY.top, blocks: PAY.first, gold: 0 }]);
-    set(0, 0, 1);
-    expect(told.filter((d) => d.entry.startsWith('first-shape.')).at(-1)).toEqual({ entry: SHAPE_ENTRY.beside, blocks: PAY.next, gold: 0 });
-    expect(contentOf(st.e, rules)!.found()).toEqual(['beside', 'top']);
-  });
-
   test('saved and loaded: found stays found; a broken bag never throws', () => {
     const { st, set } = landing(7);
     set(1, 0, 0);

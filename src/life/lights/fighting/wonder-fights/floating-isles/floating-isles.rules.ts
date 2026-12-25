@@ -12,6 +12,7 @@
 // A raid she could not sail out of is never flown (../../serpent/dodge.ts). Sailing off ends it; what is down stays down.
 // The highest isle, with the light, hangs in the middle of them and is never shot down.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import type { FoeClaim } from '@/empire/lights/fighting/foes';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
@@ -60,8 +61,8 @@ export const ISLE_FIGHT = {
   /** Its rock at the water turns ships aside: within this many columns of its middle, this fast at most. */
   shoal: { r: 8.4, pace: 5 },
   rises: 7,
-  hoard: { pieces: 6, gold: 70, blocks: 6 },
-  prize: 40,
+  hoard: PAY.wonders['floating-isles'],
+  prize: PAY.wonders.glider,
 } as const;
 
 export type IslesPhase = 'asleep' | 'wake' | 'watch' | 'raid' | 'low' | 'climb' | 'creak' | 'crash' | 'rise' | 'won';

@@ -1,0 +1,35 @@
+/* The card that comes with a beaten giant's item (Fighting 33, ./drop-card.ts): the welcome card's paper, type and buttons. */
+.lc-drop {
+  position: absolute;
+  /* (Beside her, never over her: the change is to be seen.) */
+  left: calc(50% + 330px);
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  translate: -50% 0;
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 2px 14px;
+  align-items: center;
+  padding: 12px 16px 13px 13px;
+  color: var(--lc-ink);
+  font-family: var(--lc-font);
+  pointer-events: auto;
+  z-index: 6;
+  animation: lc-drop-in 0.42s cubic-bezier(0.25, 1.3, 0.45, 1) both;
+}
+.lc-drop.lc-shut { animation: lc-drop-out 0.22s ease-in both; pointer-events: none; }
+.lc-drop .lc-item-pic { grid-row: 1 / span 2; width: 76px; height: 76px; display: block; animation: lc-drop-pic 0.7s 0.12s cubic-bezier(0.25, 1.5, 0.4, 1) both; }
+.lc-drop > strong { font-size: 17px; font-weight: 800; line-height: 1.2; align-self: end; }
+.lc-drop > p { margin: 0; font-size: 13px; font-weight: 500; line-height: 1.35; align-self: start; text-wrap: pretty; }
+.lc-drop-acts { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 9px; }
+.lc-drop-acts .lc-primary { flex: 1; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.lc-drop-acts kbd { font: 700 11px var(--lc-font); min-width: 17px; padding: 1px 4px; box-sizing: border-box; background: var(--lc-card); border: 1.3px solid var(--lc-ink); border-radius: 5px; text-align: center; }
+.lc-touch .lc-drop kbd { display: none; }
+@keyframes lc-drop-in { from { opacity: 0; translate: -50% 26px; scale: 0.94; } to { opacity: 1; translate: -50% 0; scale: 1; } }
+@keyframes lc-drop-out { to { opacity: 0; translate: -50% 14px; } }
+@keyframes lc-drop-pic { from { scale: 0.4; rotate: -14deg; } to { scale: 1; rotate: 0deg; } }
+@media (max-width: 1020px) { .lc-drop { left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); } }
+@media (max-height: 470px) { .lc-drop { bottom: calc(10px + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .lc-drop, .lc-drop .lc-item-pic, .lc-drop.lc-shut { animation: none; } .lc-drop.lc-shut { display: none; } }

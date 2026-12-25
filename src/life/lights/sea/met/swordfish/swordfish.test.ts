@@ -1,5 +1,6 @@
 // Swordfish (Sea 36): a school from her first gun on, one turning on her at a time with its lane drawn long enough before
 // it darts; a plain turn is clear of it; one ball each; a nibble at most; sailed on, they let her go.
+import { PAY } from '@/empire/lights/sea/pay';
 import { describe, expect, test } from 'vitest';
 import { flightOf } from '../../acts/gun.rules';
 import { HOME, seaWith, type TestSea } from '../kit/testing';
@@ -104,7 +105,7 @@ describe('swordfish', () => {
     let hit = false;
     s.run(12, () => play(s, k), () => (hit = k.shot > 0));
     expect(hit).toBe(true);
-    expect(s.e.gold - gold).toBeGreaterThanOrEqual(SWORD.gold - 1);
+    expect(s.e.gold - gold).toBeGreaterThanOrEqual(PAY.beasts.sword[0] - 1);
     s.run(40, () => (s.helm.steer = 0), () => !k.now);
     expect(k.now).toBeNull();
     expect(((s.e.snapshot() as { content: { wreckage?: { afloat: unknown[] } } }).content.wreckage?.afloat ?? []).length).toBe(0);

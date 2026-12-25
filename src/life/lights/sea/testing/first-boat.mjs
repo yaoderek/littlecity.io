@@ -51,7 +51,7 @@ try {
         goal: txt('[data-ui="goal-line"]').concat([...document.querySelectorAll('[data-ui="goal-line"] [data-guide], [data-guide]')].map((n) => `guide: ${n.dataset.guide}`)),
         sea: txt('.lc-sea-bubble'),
         told: txt('.lc-toast, [data-ui="toast"], .lc-tell'),
-        ring: [...document.querySelectorAll('.lc-tutor-ring, .lc-tutor-point, .lc-tutor-ghost')].filter(seen).map((n) => n.getAttribute('class')),
+        ring: [...document.querySelectorAll('.lc-tutor-ring, .lc-guide-hand, .lc-tutor-ghost')].filter(seen).map((n) => n.getAttribute('class')),
         steps: e?.boatSteps?.().map((s) => `${s.step}:${s.done ? 'done' : (s.stop ?? 'now')}${s.short ? `(${s.short})` : ''}`).join(' '),
         gold: e?.gold,
       };

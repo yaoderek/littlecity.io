@@ -10,6 +10,7 @@
 //
 // Its bag (`state.content['route-raid']`): the raider now, when the next comes (seconds of play), how many have come.
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { ROUTE_RAID } from '@/empire/lights/home/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -177,7 +178,7 @@ export default defineRules<RouteRaidBag, RouteRaid>({
         if (!r) return;
         r.taken++;
         if (r.taken >= ROUTE_RAID.hits) {
-          leaveWreck(ctx, r.x, r.z, ROUTE_RAID.prize);
+          leaveWreck(ctx, r.x, r.z, PAY.routeRaider);
           over('sunk');
           bag.raider = null;
         }
@@ -210,7 +211,8 @@ export default defineRules<RouteRaidBag, RouteRaid>({
             bag.next = now + ROUTE_RAID.first;
             return {};
           }
-          if (now < bag.next) return {};
+          // (Home 33) None sets out while nobody is at the game.
+          if (now < bag.next || ctx.resting()) return {};
           const ends = ctx.realm.harbours(), out = ctx.realm.routes();
           const can = traders.filter((t) => t.sailing && (out.find((o) => o.ship === t.ship)?.robbed ?? 1) === 0 && ends.every((h) => Math.hypot(h.x - t.x, h.z - t.z) > HARBOUR));
           if (!can.length) return {};

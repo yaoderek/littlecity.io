@@ -8,11 +8,12 @@
 //   conquest rules say it (../fighting/conquest). A struck sloop never sails again.
 // - An ARMED WATCHTOWER (variant 1) is done when its gun falls: its tower's wreckage floats (../fighting/wreckage).
 // - A RAIDER CAMP puts out two longships, more against a stronger fleet (`camp:<id>`, ../fighting/foes/longship;
-//   ../fighting/foes/muster.ts), when she comes within GUARDS.camp.near; when all are sunk its stash floats out (GUARDS.stash, as wreckage) and it is done: the camp
+//   ../fighting/foes/muster.ts), when she comes within GUARDS.camp.near; when all are sunk its stash floats out (PAY.stash, as wreckage) and it is done: the camp
 //   stays empty and its tents fall (./guarded.show.ts).
 //
 // Nothing of its own is saved: the sloops and longships keep their bags, the places theirs (`done`, `taken`).
 
+import { PAY } from '@/empire/lights/sea/pay';
 import { shipsSeen } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import { placesOf } from '@/empire/lights/places/places.rules';
@@ -65,7 +66,7 @@ export default defineRules<Record<string, never>, null>({
             if (d <= GUARDS.camp.near) placeLongships(ctx, band, GUARDS.camp.n + moreFor(MUSTER.camp, strengthOf(ctx)), pierOf(p), GUARDS.camp.r);
             if (bandBeaten(ctx, band)) {
               const at = pierOf(p);
-              leaveWreck(ctx, at.x, at.z, GUARDS.stash);
+              leaveWreck(ctx, at.x, at.z, PAY.stash);
               api.finish(p.id);
               changed = true;
             }

@@ -17,6 +17,7 @@
 
 import type { Mat4, Mat4Like } from '@/core/mat4';
 import { lateenFrame } from '@/parts/actors/ships/sail.part';
+import { itemDrawn, passed } from '@/parts/actors/ships/items';
 import { rigOf, shipIndex, type ShipKind, type ShipRig } from '@/parts/actors/ships/rig';
 import type { InstanceHandle, LifeStage } from '../api';
 import { approach, clamp01, easeInOut } from '../motion/ease';
@@ -81,6 +82,10 @@ export class ShipBody {
   private released = false;
   /** (Sea 42) Which canvas her sails are drawn in (src/parts/actors/ships/empire/canvas.ts), 0 her side's own. */
   private canvasNow = 0;
+  /** (Fighting 33) The beaten giant's item she is changed by (src/parts/actors/ships/items `itemIndex`), 0 none. */
+  private itemNow = 0;
+  /** How far the change to it has gone over her (its `TURNS`), 0: all of her. */
+  private turnNow = 0;
   /** (Look 02) The Empire's drawing and livery its pieces were spawned in (0: the Free game's). */
   readonly style: number;
 
@@ -89,10 +94,14 @@ export class ShipBody {
    * `style`: (Look 02) the Empire's own drawing of every piece (src/parts/actors/ships/empire), its livery by
    * `style` (EMPIRE_STYLE); never given in Free build, so nothing of a Free ship's drawing changes.
    */
-  constructor(private stage: LifeStage, readonly kind: ShipKind, readonly look: number, at: Mat4Like, set = 1, opts: { pennant?: number; style?: number } = {}) {
+  constructor(private stage: LifeStage, readonly kind: ShipKind, readonly look: number, at: Mat4Like, set = 1, opts: { pennant?: number; style?: number; item?: number } = {}) {
     this.rig = rigOf(kind, look);
     const style: Record<string, number> = opts.style ? { style: opts.style } : {};
     this.style = opts.style ?? 0;
+    if (opts.style && opts.item) {
+      style.item = this.itemNow = opts.item;
+      this.lateens();
+    }
     this.hull = stage.spawn({ actor: kind, params: { look, ...style } }, at);
     const ship = shipIndex(kind);
     this.rig.sails.forEach((def, i) => {
@@ -113,9 +122,50 @@ export class ShipBody {
   recloth(canvas: number): void {
     if (canvas === this.canvasNow || !this.style) return;
     this.canvasNow = canvas;
+    this.resail();
+  }
+
+  /**
+   * (Fighting 33) She is changed by an item, by another, or back again (the Empire's ships alone): her hull drawn anew where she is, and
+   * the sails it changes. `turn`: the change is that far over her (src/parts/actors/ships/items), 0: all of her.
+   */
+  wear(item: number, at: Mat4Like, turn = 0): void {
+    if ((item === this.itemNow && turn === this.turnNow) || !this.style || this.released) return;
+    const was = this.sails.map((_, i) => this.wornBy(i));
+    this.itemNow = item;
+    this.turnNow = turn;
+    this.hull.release();
+    this.hull = this.stage.spawn({ actor: this.kind, params: { look: this.look, style: this.style, ...(item ? { item } : {}), ...(turn ? { turn } : {}) } }, at);
+    this.lateens();
+    this.resail(was);
+  }
+  /** What she is changed by now. */
+  get item(): number {
+    return this.itemNow;
+  }
+  /** The item this sail and its yard are changed by (none while the change has not come to them). */
+  private wornBy(i: number): number {
+    const item = itemDrawn(this.itemNow), at = this.rig.sails[i]!.at;
+    return item && passed(item, this.rig, this.turnNow, at[1], at[2]) ? this.itemNow : 0;
+  }
+  /** Her lateens put away while her item stands in their way. */
+  private lateens(): void {
+    const gone = itemDrawn(this.itemNow)?.noLateen ?? false;
+    this.rig.sails.forEach((d, i) => {
+      if (d.kind !== 'lateen') return;
+      if (gone && this.wornBy(i)) this.lost.add(i);
+      else this.lost.delete(i);
+    });
+  }
+
+  /** Her yards and cloths made again (`was`: only those not changed by what they were changed by before). */
+  private resail(was?: readonly number[]): void {
+    const canvas = this.canvasNow;
     const ship = shipIndex(this.kind);
     this.sails.forEach((s, i) => {
-      const params: Record<string, number> = { ship, sail: i, look: this.look, style: this.style, ...(canvas ? { canvas } : {}) };
+      const item = this.wornBy(i);
+      if (was && was[i] === item) return;
+      const params: Record<string, number> = { ship, sail: i, look: this.look, style: this.style, ...(canvas ? { canvas } : {}), ...(item ? { item } : {}) };
       const again = (h: InstanceHandle, variant: string, side?: number): InstanceHandle => {
         h.release();
         return this.stage.spawn({ actor: 'ship-sail', variant, params: side === undefined ? params : { ...params, side } }, HIDDEN);

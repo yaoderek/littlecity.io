@@ -3,7 +3,8 @@
 
 import { describe, expect, test } from 'vitest';
 import { contentOf } from '@/empire/lights/shared/content';
-import { raidSize, stolenFrom } from '@/empire/lights/fighting/raids';
+import { raidSize } from '@/empire/lights/fighting/raids';
+import { RAID as RAIDS } from '@/empire/lights/fighting/tuning';
 import { RAID_SHAPE } from '@/empire/lights/fighting/raid-plan';
 import { allRaiders } from '../index';
 import { raiding, raidsOf, untilRaid } from '../testing';
@@ -27,11 +28,11 @@ describe('torchmen', () => {
     expect(api.of(999)).toBe(false);
   });
 
-  test('the gold they carry off is as before: 10%, 50 at most, 15 the first time', () => {
+  test('the first raid ever is gentle: 15 gold at most', () => {
     const { e, t } = raiding([torchmen], 1000);
     untilRaid(e, t);
     const before = e.gold;
     const loss = e.raidOver(e.raiding!, { repelled: false, burnt: 0, stolen: true })!;
-    expect(loss.stolen).toBe(stolenFrom(before, true));
+    expect(loss.stolen).toBe(Math.min(RAIDS.firstStealMax, Math.floor(before * RAIDS.theft.small)));
   });
 });

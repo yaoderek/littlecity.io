@@ -46,3 +46,5 @@ export const boxAt = (m: { kind: CraftKind } & Berth): HullBox => {
   const [long, beam] = hullOf(m.kind);
   return { x: m.x, z: m.z, heading: m.heading, long, beam };
 };
+/** The jetty as a racing boat meets it: a row of round piles. */
+export const JETTY_ROUNDS: readonly { x: number; z: number; r: number }[] = Array.from({ length: 7 }, (_, i) => ({ x: JETTY.x0 + JETTY.half + ((JETTY.x1 - JETTY.x0 - JETTY.half * 2) * i) / 6, z: JETTY.z, r: JETTY.half }));

@@ -22,7 +22,7 @@
 
 import { t } from '@/i18n';
 import { el } from '../dom';
-import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, isWorkItem, WORK_IDS, type DrawerId, type ItemId } from '../pieces';
+import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, isWorkItem, trayItem, WORK_IDS, type DrawerId, type ItemId } from '../pieces';
 import type { TrayOptions } from '../tray';
 import type { Empire, Power, SpecialPiece } from './api';
 import { blockIcon } from './block-icon';
@@ -30,6 +30,7 @@ import { COIN, goldHere } from './count';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import blockKinds, { type BlockKinds } from '@/life/lights/home/block-kinds/block-kinds.rules';
+import toolLines from '@/life/lights/fighting/tools/tools.lines';
 import { goldText, onTray, POWER_OF_TOOL, SPECIAL, TOOLS_FROM } from './words';
 import './lights.css';
 
@@ -81,7 +82,7 @@ export function createLightsTray(
     /** Stage 3: a power was bought from the tray (a tap on it with none held). */
     boughtPower?(power: Power, gold: number): void;
     /** Stage 3: a power could not be bought: not enough gold (at the pointer). */
-    short?(x: number, y: number): void;
+    short?(x: number, y: number, price?: number): void;
     /** The number the Blocks tile shows (it rises as the cards land: ./blocks-shown.ts); default the rules' count. */
     shownBlocks?(): number;
   } = {},
@@ -170,6 +171,11 @@ export function createLightsTray(
     const offer = offerOf(id);
     let pill = button.querySelector<HTMLElement>(':scope > .lc-price');
     let badge = button.querySelector<HTMLElement>(':scope > .lc-held');
+    // (Fighting 37) None left: the button's own words say where more come from.
+    if (powerOf(id) && offer) {
+      const tip = offer.held > 0 ? trayItem(id, true).hint : toolLines.line('raid-tools.none', { gold: goldText(offer.price) });
+      if (button.dataset.tip !== tip) [button.dataset.tip, button.title] = [tip, tip];
+    }
     if (powerOf(id) && offer && offer.held > 0) {
       button.classList.remove('lc-priced', 'lc-price-short');
       pill?.remove();
@@ -216,6 +222,8 @@ export function createLightsTray(
     const e = empire();
     if (id === 'boatyard') return e.boatyardOffered?.() ?? false;
     if (isWorkItem(id)) return e.worksOffered?.().includes(id) ?? false;
+    // (Fighting 37) A power she holds is on it, whatever the chapter.
+    if (powerOf(id) && (offerOf(id)?.held ?? 0) > 0) return true;
     if (!onTray(id, e.specials(), e.chapter)) return false;
     // (Slice 04c) A block kind waits for the Almanac (block-kinds.rules.ts): House and Dock from the start.
     if (!kindShown(e, id)) return false;
@@ -230,7 +238,7 @@ export function createLightsTray(
   /** What the specials were when the tray was last drawn: a new chapter's pieces redraw it. */
   let specialsKey = '';
   /** The specials, and whether the Tools drawer holds the powers yet (chapter 4). */
-  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM}|${buildings().join(',')}|${kindsNow(empire()).join(',')}`;
+  const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM ? 'all' : empire().powers().filter((p) => p.held > 0).map((p) => p.power).join()}|${buildings().join(',')}|${kindsNow(empire()).join(',')}`;
 
   const restart = (node: Element | null | undefined, cls: string): void => {
     if (!node) return;
@@ -260,7 +268,7 @@ export function createLightsTray(
             if (!empire().buyPower(power)) {
               ev.stopImmediatePropagation();
               restart(button.querySelector(':scope > .lc-price'), 'lc-shake');
-              opts.short?.(ev.clientX, ev.clientY);
+              opts.short?.(ev.clientX, ev.clientY, offer.price);
               return;
             }
             opts.boughtPower?.(power, offer.price);

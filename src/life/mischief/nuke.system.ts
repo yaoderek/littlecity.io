@@ -35,7 +35,7 @@ import { scaresOf } from '../birds/scare';
 import { ownStage, type Owned } from './owned';
 import { mischiefOf, NUKE, type Director, type MischiefEvent } from './director';
 import { ARCS, ashMesh, dustMesh, dustWallMesh, emberMesh, fireLobeMesh, firelightMesh, nukeCasingMesh, nukeCoreMesh, shockBandMesh, shockRingMesh, smokeMesh, sprayMesh } from './meshes';
-import { easeOut, NUKE_TIME as T, riseHeight, waveRadius } from './nuke-timing';
+import { easeOut, NUKE_TIME as T, riseHeight, waveRadius, waveTime } from './nuke-timing';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -50, 0, 1];
 const FPS = 12;
@@ -89,6 +89,8 @@ interface Nuke {
   y: number;
   z: number;
   t: number;
+  /** (Fighting 36) How many times the nuke's own size (Free: 1). */
+  size: number;
   water: boolean;
   slots: Slot[];
   core: InstanceHandle | null;
@@ -265,6 +267,25 @@ function cloudAt(n: Nuke, t: number, shape: ShapePlan | null, wind: { dirX: numb
   return out;
 }
 
+/** (Fighting 36) The gap between the cap's two rolls and its dome, filled with lobes like those round them. */
+function fillCap(n: Nuke, t: number, lobes: Lobe[]): void {
+  const cap = lobes.slice(0, 30);
+  if (t < T.lift + 0.2 || cap.length < 30) return;
+  let x = 0, y = 0, z = 0, far = 0;
+  for (const l of cap) {
+    x += l.x / 30;
+    y += l.y / 30;
+    z += l.z / 30;
+  }
+  for (const l of cap) far = Math.max(far, Math.hypot(l.x - x, l.z - z));
+  const smoke = cap.find((l) => l.mat.k !== 'fire') ?? cap[0]!, fire = cap.find((l) => l.mat.k === 'fire');
+  for (let i = 0; i < 10; i++) {
+    const a = i * 2.4 + t * 0.2, r = i === 0 ? 0 : far * (i < 4 ? 0.35 : 0.72);
+    const l = fire && i % 4 === 1 ? fire : smoke;
+    lobes.push({ ...l, x: x + Math.cos(a) * r, y: y + 0.35, z: z + Math.sin(a) * r, r: cap[0]!.r * 1.1, look: i % 3 });
+  }
+}
+
 /** The scorched crater: blackened ground over the bowl, a dark glassy rim, drawn on the terrain as it now is. */
 /**
  * The scorch fades on its own (the owner: "make scorch marks fade over time"): from `from` seconds after the
@@ -359,7 +380,7 @@ function onEvent(st: State, stage: LifeStage, signals: Signals, e: MischiefEvent
       near.push({ id: sid, d: Math.hypot(keyX(c) + 0.5 - x, keyZ(c) + 0.5 - z) });
     }
     near.sort((a, b) => a.d - b.d);
-    st.nukes.push({ id: e.bomb, x, y, z, t: 0, water: e.blast.water, slots: [], core: null, band: null, arcs: [], light: null, near, nextShake: 0, ash: [], scorch: null, scorchOf: null, dug: null, done: false, scorchStep: 0, embers: [], frame: -1 });
+    st.nukes.push({ id: e.bomb, x, y, z, t: 0, size: e.size ?? 1, water: e.blast.water, slots: [], core: null, band: null, arcs: [], light: null, near, nextShake: 0, ash: [], scorch: null, scorchOf: null, dug: null, done: false, scorchStep: 0, embers: [], frame: -1 });
   }
 }
 
@@ -452,7 +473,7 @@ export default defineSystem<State>({
         continue;
       }
       // The ring reaches buildings in order of distance: each shudders as it passes.
-      const r = waveRadius(t);
+      const r = waveRadius(t, n.size), waveFor = waveTime(n.size);
       while (n.nextShake < n.near.length && n.near[n.nextShake]!.d <= r) {
         const s = n.near[n.nextShake++]!;
         if (n.nextShake <= 60) st.toShake.push({ id: s.id, amp: Math.max(0.02, 0.09 - s.d * 0.003) });
@@ -461,7 +482,7 @@ export default defineSystem<State>({
       // The core: white-hot, shrinking fast.
       if (t < 0.35) {
         n.core ??= st.own.stage.spawnMesh(nukeCoreMesh(), HIDDEN);
-        const s = 2.6 * (1 - t / 0.35) ** 1.5 + 0.3;
+        const s = (2.6 * (1 - t / 0.35) ** 1.5 + 0.3) * n.size;
         n.core.setMatrix([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, n.x, n.y + s * 0.5, n.z, 1]);
         n.core.setParams(1);
         n.core.setVisible(true);
@@ -473,17 +494,17 @@ export default defineSystem<State>({
       // behind, a low wall of dust (spray over the sea) that rises fast, then settles into a thinning wash.
       // Drawn in arcs, so what would hang off the edge of the island is left out.
       const g0 = groundAt(st.shape, n.x, n.z).y;
-      if (t < T.waveTime + 0.35) {
+      if (t < waveFor + 0.35) {
         n.band ??= st.own.stage.spawnMesh(shockBandMesh(), HIDDEN);
         const rr = Math.max(0.2, r);
-        n.band.setMatrix([rr, 0, 0, 0, 0, 0.9, 0, 0, 0, 0, rr, 0, n.x, g0, n.z, 1]);
-        n.band.setParams(0.55 * Math.max(0, 1 - t / (T.waveTime + 0.35)));
+        n.band.setMatrix([rr, 0, 0, 0, 0, 0.9 * n.size, 0, 0, 0, 0, rr, 0, n.x, g0, n.z, 1]);
+        n.band.setParams(0.55 * Math.max(0, 1 - t / (waveFor + 0.35)));
         n.band.setVisible(true);
       } else if (n.band) {
         n.band.release();
         n.band = null;
       }
-      const wr = Math.max(0.3, waveRadius(t - 0.05) * 0.97);
+      const wr = Math.max(0.3, waveRadius(t - 0.05, n.size) * 0.97);
       const up = Math.min(1, t * 5) * (t < 1.4 ? 1 : Math.max(0.4, 1 - (t - 1.4) / 2));
       for (let k = 0; k < ARCS; k++) {
         const arc = (n.arcs[k] ??= { ring: null, wall: null, mist: null, kind: '' });
@@ -498,7 +519,7 @@ export default defineSystem<State>({
           h.setVisible(true);
         };
         // The ring.
-        const ringOn = t < T.waveTime + 0.15 && inColumnBounds(Math.floor(n.x + Math.cos(am) * r), Math.floor(n.z + Math.sin(am) * r));
+        const ringOn = t < waveFor + 0.15 && inColumnBounds(Math.floor(n.x + Math.cos(am) * r), Math.floor(n.z + Math.sin(am) * r));
         if (ringOn) {
           arc.ring ??= st.own.stage.spawnMesh(shockRingMesh(), HIDDEN);
           place(arc.ring, Math.max(0.2, r), groundAt(st.shape, n.x + Math.cos(am) * r, n.z + Math.sin(am) * r).y + 0.06, 1);
@@ -517,7 +538,7 @@ export default defineSystem<State>({
         if (wallOn) {
           arc.wall ??= pool(st, stage, `wall-${kind}${k % 3}`, () => dustWallMesh(kind, k)).take();
           arc.kind = kind;
-          place(arc.wall, wr, ground.y, up * (ground.water ? 1.8 : 1.3));
+          place(arc.wall, wr, ground.y, up * (ground.water ? 1.8 : 1.3) * n.size);
         } else if (arc.wall) {
           pool(st, stage, `wall-${arc.kind}${k % 3}`, () => dustWallMesh(arc.kind as 'dust', k)).give(arc.wall);
           arc.wall = null;
@@ -538,8 +559,8 @@ export default defineSystem<State>({
       const glow = t < 0.12 ? 1 : Math.max(0, 1 - (t - 0.12) / 5) ** 1.5;
       if (glow > 0.01) {
         n.light ??= st.own.stage.spawnMesh(firelightMesh(), HIDDEN);
-        const lr = 9 + 5 * Math.min(1, t);
-        n.light.setMatrix([lr, 0, 0, 0, 0, lr * 0.7, 0, 0, 0, 0, lr, 0, n.x, n.y + riseHeight(t) * 0.6, n.z, 1]);
+        const lr = (9 + 5 * Math.min(1, t)) * n.size;
+        n.light.setMatrix([lr, 0, 0, 0, 0, lr * 0.7, 0, 0, 0, 0, lr, 0, n.x, n.y + riseHeight(t) * 0.6 * n.size, n.z, 1]);
         n.light.setParams((0.12 + 0.5 * dark) * glow);
         n.light.setVisible(true);
       } else if (n.light) {
@@ -602,6 +623,16 @@ export default defineSystem<State>({
       if (frame === n.frame) continue;
       n.frame = frame;
       const lobes = t < T.gone ? cloudAt(n, t, st.shape, signals.wind(n.x, n.z)) : [];
+      // (Fighting 36) A bigger one is the same cloud grown from its foot, its middle filled: it is seen from the side, near.
+      if (n.size !== 1) {
+        fillCap(n, t, lobes);
+        for (const l of lobes) {
+          l.x = n.x + (l.x - n.x) * n.size;
+          l.y = n.y + (l.y - n.y) * n.size;
+          l.z = n.z + (l.z - n.z) * n.size;
+          l.r *= n.size;
+        }
+      }
       while (n.slots.length < lobes.length) n.slots.push({ h: null, key: '' });
       n.slots.forEach((slot, i) => {
         const l = lobes[i];

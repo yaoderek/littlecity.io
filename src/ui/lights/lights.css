@@ -55,6 +55,8 @@
 }
 /* (Home 10) On the bar: the count's own ink, smaller, on the number's line; it never moves by itself. */
 .lc-lights-count .lc-rate { color: inherit; font-weight: inherit; align-self: baseline; }
+.lc-lights-count .lc-resting { font-style: italic; opacity: 0.75; }
+.lc-lights-count .lc-resting[hidden] { display: none; }
 .lc-gold.lc-bump .lc-coin { animation: lc-coin-bump 0.36s ease-out; }
 @keyframes lc-coin-bump {
   0%, 100% { scale: 1; }

@@ -1,4 +1,5 @@
 // The ladder of sea foes (Sea 36): each beaten by a skiff with one gun, by its own habit, where it is first met.
+import { PAY } from '@/empire/lights/sea/pay';
 import { describe, expect, test } from 'vitest';
 import { contentOf } from '@/empire/lights/shared/content';
 import { flightOf } from '../acts/gun.rules';
@@ -6,9 +7,9 @@ import crab, { CRAB } from './crab/crab.rules';
 import ghost, { GHOST } from './ghost-ship/ghost-ship.rules';
 import jellies, { JELLY } from './jellies/jellies.rules';
 import { HOME, seaWith, type TestSea } from './kit/testing';
-import manta, { MANTA } from './manta/manta.rules';
+import manta from './manta/manta.rules';
 import turtle, { TURTLE } from './old-turtle/old-turtle.rules';
-import sharks, { SHARK } from './sharks/sharks.rules';
+import sharks from './sharks/sharks.rules';
 
 const AT = { x: HOME.x + 105, z: HOME.z + 30 };
 const SEEDS = [1, 2, 3, 4, 5];
@@ -119,7 +120,7 @@ describe('the ladder of the sea', () => {
     }, () => !k.now);
     expect(k.beaten).toBe(n);
     expect(s.hull().hits).toBeLessThanOrEqual(2);
-    expect(s.e.gold).toBeGreaterThan(n * SHARK.gold - 1);
+    expect(s.e.gold).toBeGreaterThan(n * PAY.beasts.shark[0] - 1);
   });
 
   // A shore to the south of her course for the crab.
@@ -174,7 +175,7 @@ describe('the ladder of the sea', () => {
     }, () => !k.now);
     expect(k.beaten).toBe(1);
     expect(s.hull().hits).toBeLessThanOrEqual(2);
-    expect(s.e.gold).toBeGreaterThanOrEqual(MANTA.gold - 1);
+    expect(s.e.gold).toBeGreaterThanOrEqual(PAY.beasts.manta[0] - 1);
   });
 
   test.each(SEEDS)('the ghost ship, seed %i: stared at it goes; as it fires it stands, and is beaten', (seed) => {
@@ -215,7 +216,7 @@ describe('the ladder of the sea', () => {
     };
     const kind = go(false);
     expect(kind.gifts).toBe(1);
-    expect(kind.gold).toBeGreaterThanOrEqual(TURTLE.gold - 1);
+    expect(kind.gold).toBeGreaterThanOrEqual(PAY.beasts.turtle[0] - 1);
     expect(go(true).gifts).toBe(0);
   });
 

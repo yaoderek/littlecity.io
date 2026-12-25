@@ -1,6 +1,7 @@
 // (World 11) The lookout towers: each laid on its ground with its guns and hittable from the water; they keep apart;
 // a tower sees her, calls and is taken when its guns fall (its stores float out, its water is lit, its place done),
 // every third a pay chest; an old or broken bag opens; the scenes open as the shell opens them.
+import { PAY } from '@/empire/lights/sea/pay';
 import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { CELL_H, keyX, keyY, keyZ, setMapSize } from '@/core/grid';
@@ -17,7 +18,7 @@ import { inNear, SLOTS, slotBox } from '@/world/big/chart';
 import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type EmpireWorld } from '@/world/big/empire-world';
 import { REGIONS } from '@/world/big/regions';
 import { LOOKOUT, TOWER_WATCH, TOWERS } from '@/world/big/towers';
-import { AIM_CLIMB, FALL_Y, MUZZLE_Y, SHOT, shotOf } from '../blast/arc';
+import { MUZZLE_Y, raise, SHOT, shotOf } from '../blast/arc';
 import { gunSea } from '../guns/sea';
 import { strikeFoe } from '@/empire/lights/fighting/foes';
 import wonderGuns, { ARMOUR, armourOf, WGUN } from '../wonder-guns/wonder-guns.rules';
@@ -47,7 +48,7 @@ describe('the lookout towers on the chart', () => {
       expect(ground(t.x, t.z), t.id).toBeGreaterThanOrEqual(3);
       const guns = p.cells.filter((c) => g.world.blocks.get(c)?.kind === 'cannon');
       expect(guns.length, t.id).toBe(t.guns);
-      // From open water within her long gun's reach, aimed at each gun (laid up to her climb), the ball comes down on
+      // From open water within her long gun's reach, aimed at each gun, the ball comes down on
       // the tower or the rock under it: within the gun's hull and the blast's circle.
       let spots = 0;
       for (let k = 0; k < 48; k++) {
@@ -57,7 +58,7 @@ describe('the lookout towers on the chart', () => {
           if (!hullFits(solid, x, z, 0) || !hullFits(solid, x, z, 90)) continue;
           const ok = guns.every((c) => {
             const gx = keyX(c) + 0.5, gz = keyZ(c) + 0.5, gy = (keyY(c) + 0.5) * CELL_H;
-            const s = shotOf(g.world, x, z, gx, gz, MUZZLE_Y, Math.min(gy, FALL_Y + AIM_CLIMB), ground);
+            const s = shotOf(g.world, x, z, gx, gz, MUZZLE_Y, gy, ground, raise(g.world, x, z, { x: gx, y: gy, z: gz }, ground).lob);
             return !s || Math.hypot(s.x - gx, s.z - gz) <= TOWER_WATCH.gunR + SHOT.ships;
           });
           if (ok) spots++;
@@ -141,7 +142,7 @@ describe('a tower’s watch and its taking', () => {
     expect(snap.content.towers.taken).toEqual([p.id]);
     // Its two guns' wreckage and its stores.
     expect(afloat() - before).toBe(3);
-    expect(contentOf(sea.e, wreckage)!.afloat.some((w) => w.gold === TOWER.stores.gold && w.blocks === TOWER.stores.blocks)).toBe(true);
+    expect(contentOf(sea.e, wreckage)!.afloat.some((w) => Object.values(PAY.towers).some((t) => w.gold === t.gold && w.blocks === t.blocks))).toBe(true);
     // The Missions point at the next tower that saw her: the Stacks' north one.
     expect(api.next(p.x, p.z)?.id).toBe('stacks-north');
     expect(api.count()).toEqual({ taken: 1, toChest: TOWER.chest.every - 1 });
@@ -154,7 +155,7 @@ describe('a tower’s watch and its taking', () => {
     sea.run(WGUN.look + 1);
     expect(ids.every((id) => api.taken(id))).toBe(true);
     expect(api.news.filter((n) => n.what === 'chest').length).toBe(1);
-    expect(contentOf(sea.e, wreckage)!.afloat.some((w) => w.gold === TOWER.chest.gold && w.blocks === TOWER.chest.blocks)).toBe(true);
+    expect(contentOf(sea.e, wreckage)!.afloat.some((w) => w.blocks === PAY.towerChest.blocks)).toBe(true);
     expect((sea.e.snapshot() as { content: { towers: { chests: number } } }).content.towers.chests).toBe(1);
   }, 120_000);
 

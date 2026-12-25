@@ -84,8 +84,9 @@ export interface GearDef {
 }
 
 /**
- * Prices in gold (the town makes about 1.3–1.7 g/s in the first half hour, several g/s by the frigate): the net is a
- * minute's gold, the lamp and long guns a few minutes', the shots a goal of the first hour, the mortar "a lot of gold".
+ * Prices in gold, by the stage a thing helps in (Home 33): the net to the lamp in her first boat's water, for a trip or
+ * less; the spyglass to the long guns with a cog; what a fleet fights with (heavy shot to fire) with a frigate; the
+ * figurehead and the mortar with a galleon.
  */
 export const GEAR: Readonly<Record<GearId, GearDef>> = {
   net: { unlock: 40, price: 25 },
@@ -94,32 +95,32 @@ export const GEAR: Readonly<Record<GearId, GearDef>> = {
   rudder: { unlock: 90, price: 50 },
   pumps: { unlock: 120, price: 60 },
   lamp: { unlock: 150, price: 80 },
-  spyglass: { unlock: 180, price: 90 },
-  plating: { unlock: 220, price: 110 },
-  hold: { unlock: 240, price: 120 },
-  topsails: { unlock: 260, price: 130 },
-  long: { unlock: 300, price: 150 },
-  heavy: { unlock: 400, price: 180 },
-  chain: { unlock: 450, price: 200 },
-  swivel: { unlock: 500, price: 220 },
-  fire: { unlock: 600, price: 250 },
-  spear: { unlock: 300, price: 50 },
+  spyglass: { unlock: 250, price: 120 },
+  plating: { unlock: 450, price: 200 },
+  hold: { unlock: 450, price: 200 },
+  topsails: { unlock: 500, price: 220 },
+  long: { unlock: 600, price: 280 },
+  heavy: { unlock: 1500, price: 600 },
+  chain: { unlock: 1500, price: 600 },
+  swivel: { unlock: 1800, price: 700 },
+  fire: { unlock: 2200, price: 900 },
+  spear: { unlock: 400, price: 80 },
   // (Sea 43)
   oars: { unlock: 80, price: 45 },
   anchor: { unlock: 140, price: 70 },
   dye: { unlock: 150, price: 0 },
   lanterns: { unlock: 200, price: 0 },
-  ram: { unlock: 200, price: 100 },
-  smoke: { unlock: 260, price: 130 },
-  bell: { unlock: 280, price: 140 },
-  keel: { unlock: 320, price: 160 },
-  mines: { unlock: 350, price: 160 },
-  rocket: { unlock: 350, price: 150 },
-  kitesail: { unlock: 380, price: 180 },
-  grapnel: { unlock: 420, price: 200 },
-  decoy: { unlock: 450, price: 200 },
-  maiden: { unlock: 900, price: 400 },
-  mortar: { unlock: 2500, price: 1000, kinds: ['frigate', 'galleon', 'ironclad'] },
+  ram: { unlock: 400, price: 180 },
+  smoke: { unlock: 400, price: 180 },
+  bell: { unlock: 400, price: 180 },
+  keel: { unlock: 500, price: 220 },
+  mines: { unlock: 1200, price: 500 },
+  rocket: { unlock: 1200, price: 500 },
+  kitesail: { unlock: 1200, price: 500 },
+  grapnel: { unlock: 1600, price: 650 },
+  decoy: { unlock: 1500, price: 600 },
+  maiden: { unlock: 6000, price: 2500 },
+  mortar: { unlock: 9000, price: 3500, kinds: ['frigate', 'galleon', 'ironclad'] },
 };
 
 /** What each does, in numbers (see the header). */
