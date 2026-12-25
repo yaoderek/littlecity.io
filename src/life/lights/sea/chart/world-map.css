@@ -48,6 +48,12 @@
   cursor: pointer;
 }
 .lc-world-map-shut svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* (Sea 47) A ship of hers clicked: her name, her helm. */
+.lc-world-map-ship { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 5px 7px 5px 11px; font-size: 13px; white-space: nowrap; cursor: default; }
+.lc-world-map-ship[hidden], .lc-world-map-ship .lc-text-btn[hidden] { display: none; }
+.lc-world-map-ship:has(.lc-text-btn[hidden]) { padding-right: 11px; }
+.lc-world-map-ship .lc-text-btn { min-height: 28px; padding: 3px 10px; font-size: 12.5px; }
+.lc-touch .lc-world-map-ship .lc-text-btn { min-height: 42px; }
 .lc-world-map-how { margin: 3px 0 0; text-align: center; font-size: 12px; font-weight: 600; opacity: 0.72; }
 .lc-world-map.lc-world-map-touch { top: 46%; translate: -50% -50%; }
 .lc-world-map-touch .lc-world-map-shut { width: 42px; height: 42px; padding: 7px; }
@@ -92,3 +98,23 @@
 .lc-helm-btn-touch[data-ui='helm-map'] { display: none; }
 /* The ship menu up at the helm stands where the Missions do: they wait behind it. */
 .lc-ui:has(.lc-dock-card.lc-dock-asked:not([hidden])) [data-ui='helm-missions'] { visibility: hidden; }
+
+/* (Sea 47) The way to the mission chosen, at the edge of the helm's view (./goal-arrow.show.ts): the map's pin and how far. */
+.lc-goal-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0.86; }
+.lc-goal-arrow[hidden] { display: none; }
+.lc-goal-arrow svg { position: absolute; left: -10px; top: -21.5px; transform-origin: 10px 21.5px; }
+.lc-goal-arrow span { position: absolute; translate: -50% -50%; white-space: nowrap; font: 700 12px/1 var(--lc-font); color: #3a2f2a; -webkit-text-stroke: 3.2px #fbf7ee; paint-order: stroke fill; }
+
+/* (Sea 47) Her ships and her missions on the town's map (./town-map.show.ts). */
+.lc-her-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lc-her-marks[hidden], .lc-map-boat[hidden] { display: none; }
+.lc-map-boat, .lc-map-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.lc-map-pin svg { position: absolute; left: -10px; top: -21.5px; }
+.lc-map-boat img { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; pointer-events: auto; cursor: pointer; }
+.lc-map-boat i { position: absolute; left: 1px; top: -16px; min-width: 14px; height: 14px; border-radius: 7px; text-align: center; background: #3a2f2a; color: #fbf7ee; font: 700 10px/14px var(--lc-font); pointer-events: auto; cursor: pointer; }
+.lc-map-boat i:empty { display: none; }
+/* (The map draws her own boat itself: only the ring round it.) */
+.lc-map-boat-hers img { display: none; }
+.lc-map-boat-hers::before { content: ''; position: absolute; left: -17px; top: -17px; width: 30px; height: 30px; border: 2.2px solid rgb(214, 146, 28); border-radius: 50%; }
+.lc-map-boat-hers i { left: 6px; top: -20px; }
+.lc-her-marks .lc-world-map-ship { pointer-events: auto; z-index: 1; }

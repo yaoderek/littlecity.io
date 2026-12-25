@@ -98,6 +98,8 @@ export interface Facts {
   yard?: { part: YardPart | null; short: number; tier?: number } | null;
   /** (Slice 04) The nearest thing in the mist worth sailing to, by kind; null: none; absent: not known yet. */
   sailTo?: 'wreck' | 'beacon' | 'find' | null;
+  /** (Sea 47) Where that is (columns). */
+  sailAt?: { x: number; z: number } | null;
   /** (Slice 04b) Her House Blocks standing by the landing. */
   houses?: number;
   /** (Slice 04b) Buildings found so far: the first shapes and the rules' Discoveries. */

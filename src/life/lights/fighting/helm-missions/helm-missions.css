@@ -38,6 +38,8 @@
 .lc-helm-tuck:hover { background: color-mix(in srgb, var(--lc-ink) 8%, transparent); }
 .lc-helm-tuck:focus-visible { outline: 2px dashed var(--lc-ink); }
 .lc-helm-missions .lc-logbook-row { grid-template-columns: minmax(0, 1fr); cursor: default; }
+.lc-helm-missions .lc-logbook-row.lc-helm-goes { cursor: pointer; }
+.lc-helm-missions .lc-logbook-row.lc-helm-goes:hover { background: color-mix(in srgb, var(--lc-ink) 7%, transparent); }
 .lc-helm-hint { font-size: 12px; font-weight: 700; line-height: 1.25; color: color-mix(in srgb, var(--lc-ink) 72%, transparent); }
 
 /* (Look 04) A phone: one line beside the way out (the first mission's name), 44 px to a finger; a tap opens the card. */

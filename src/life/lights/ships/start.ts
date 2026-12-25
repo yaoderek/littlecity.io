@@ -443,6 +443,7 @@ export function startShips(host: ShipsHost): Ships {
     if (v.craft.ship !== null) askHelm(v, true as unknown as number);
     return sea.takeHelm();
   };
+  show.helm = (ship) => (ship === 'first' ? firstHelm() : helm(ship));
   const launches = startLaunches({
     view,
     parent: host.parent,
@@ -504,7 +505,7 @@ export function startShips(host: ShipsHost): Ships {
       const f = !out ? seaOf(view.stage)?.voyage.first : dockShips(empire, null).find((x) => x.ship === 'first');
       return f && Number.isFinite(f.x) ? { x: f.x, y: SEA_Y + 2.4, z: f.z } : null;
     },
-    helmOf: (ship) => (ship === 'first' ? firstHelm() : helm(ship)),
+    helmOf: (ship) => show.helm!(ship),
     // (Home 32) Not while the first boat makes her way out after the mend: her card came up over her as she moved and took the click meant for her helm.
     hovered: () => (host.busy() || seaOf(view.stage)?.voyage.launching ? null : hoveredShip(view.stage)),
     way: (id) => (fleetOf(view.stage).find((s) => s.id === id)?.walled ? wayLines.line('way.walled') : null),

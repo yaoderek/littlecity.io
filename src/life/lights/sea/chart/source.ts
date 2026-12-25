@@ -17,7 +17,8 @@ import towers from '@/life/lights/fighting/towers/towers.rules';
 import { isArmedTower } from '@/life/lights/places/guarded.rules';
 import harpoonerRules from '../../fighting/harpooners/harpooners.rules';
 import harpoonerLines from '../../fighting/harpooners/harpooners.lines';
-import { fleetOf } from '../../ships/fleet.system';
+import { goalsOf } from './goals';
+import { herShips } from './her-ships';
 import { CHART, type ChartDot, type ChartSource } from './chart';
 import { placeFound, RANK } from '@/render/maplabels';
 import { placeName } from '../acts/place.act';
@@ -55,8 +56,6 @@ export function chartSource(h: ChartHost): ChartSource {
     reach: () => CHART.reach * chartShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * (boatOf(voyage.craft.kind)?.sees ? 1.5 : 1),
     dots() {
       const out: ChartDot[] = [];
-      const mine = voyage.craft.ship;
-      for (const s of fleetOf(view.stage)) if (s.id !== mine) out.push({ x: s.x, z: s.z, tone: 'gold' });
       const target = contentOf(empire, fleetRules)?.focused ?? null;
       const watched = new Set(watchedFoes(empire, voyage.boat).map((f) => f.id));
       for (const f of empire.foes()) {
@@ -66,6 +65,8 @@ export function chartSource(h: ChartHost): ChartSource {
       for (const b of raceNow()?.rivals ?? []) out.push({ x: b.x, z: b.z, tone: 'ink' });
       return out;
     },
+    ships: () => herShips(view.stage, empire, voyage),
+    goals: () => goalsOf(view.stage, voyage.boat),
     // (Sea 44) In a race: the way yet to sail of this lap, and the next gate.
     hunt() {
       const r = raceNow();
@@ -90,10 +91,7 @@ export function chartSource(h: ChartHost): ChartSource {
       for (const c of contentOf(empire, harpoonerRules)?.captives ?? []) dots.push({ x: c.x, z: c.z, tone: c.free ? 'gold' : 'red', name: harpoonerLines.line('harpooners.captive-mark'), rank: RANK.town });
       // (Sea 44) The racers' dock, once come upon.
       if (contentOf(empire, raceRules)?.seen) dots.push({ x: DOCK.x, z: DOCK.z, tone: 'gold', name: raceLines.line('race.dock'), rank: RANK.town });
-      // (Home 30) The light the Missions ask for next (../../../../ui/lights/guide/next-light.ts: from chapter 4, or once one is lit).
-      const next = empire.chapter >= 4 || lights.some((l) => l.lit) ? empire.nextLighthouse() : null;
-      const goal = next ? empire.lighthouses().find((l) => l.id === next.id) : undefined;
-      return { lights, places: dots, goal: goal ? { x: goal.x, z: goal.z } : null };
+      return { lights, places: dots };
     },
   };
 }
