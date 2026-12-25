@@ -78,8 +78,8 @@
   border-radius: 9px 7px 10px 6px / 7px 10px 6px 9px;
   text-align: center;
 }
-.lc-yard-tile-pic { line-height: 0; }
-.lc-yard-tile-pic .lc-ship-pic { width: 76px; height: 57px; }
+.lc-ship-portrait { display: block; width: 100%; height: 100%; object-fit: contain; }
+.lc-yard-tile-pic { width: 100px; height: 75px; line-height: 0; }
 .lc-yard-tile-name { max-width: 100%; font-size: 13px; line-height: 1.15; text-wrap: balance; }
 .lc-yard-tile-role { margin-bottom: auto; padding: 1px 0 4px; font-size: 11px; line-height: 1.2; opacity: 0.75; text-wrap: balance; }
 .lc-yard-tile-buy.lc-text-btn { display: flex; flex-direction: column; align-items: center; align-self: stretch; gap: 0; width: 100%; min-height: 36px; margin: 0; padding: 2px 4px; }
@@ -95,7 +95,7 @@
 .lc-yard-tile-short .lc-ship-price { color: var(--lc-refuse); }
 /* Not unlocked: a dark shape of her on a tile of old paper. */
 .lc-yard-tile-locked { border-style: dashed; background: rgba(58, 47, 42, 0.05); }
-.lc-yard-tile-locked .lc-ship-pic { filter: brightness(0); opacity: 0.62; }
+.lc-yard-tile-locked .lc-ship-portrait { filter: brightness(0); opacity: 0.62; }
 
 /* The moment a kind is unlocked: her drawing unrolls down the card, its lines draw themselves, and the hull lights up. */
 .lc-yard-unroll { position: absolute; inset: 0; z-index: 3; overflow: hidden; border-radius: inherit; cursor: pointer; }
@@ -126,10 +126,10 @@
   box-shadow: 0 5px 9px rgba(20, 30, 50, 0.4);
   animation: lc-unroll-rod 0.75s cubic-bezier(0.3, 0.1, 0.25, 1) forwards;
 }
-.lc-unroll-pic { position: relative; display: block; width: min(300px, 76%); aspect-ratio: 4 / 3; max-height: 55%; }
+.lc-unroll-pic { position: relative; display: block; width: min(420px, 86%); aspect-ratio: 4 / 3; max-height: 55%; }
 .lc-unroll-pic > span { position: absolute; inset: 0; }
-.lc-unroll-pic .lc-ship-pic { width: 100%; height: 100%; }
-.lc-unroll-lines .lc-ship-pic * { fill: none; stroke: #eaf3ff; stroke-width: 0.5; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 1; animation: lc-unroll-line 0.9s 0.55s ease-in-out forwards; }
+/* (Her lines are drawn from stern to bow.) */
+.lc-unroll-lines { clip-path: inset(0 100% 0 0); animation: lc-unroll-line 0.95s 0.55s ease-in-out forwards; }
 .lc-unroll-hull { opacity: 0; color: #3a2f2a; animation: lc-unroll-hull 0.8s 1.5s ease-out forwards; }
 .lc-yard-unroll .lc-unroll-title { font-size: 24px; line-height: 1.15; }
 .lc-yard-unroll .lc-unroll-for { font-size: 15px; opacity: 0.9; }
@@ -138,7 +138,7 @@
 .lc-yard-unroll .lc-yard-tile-buy[aria-disabled='true'] { opacity: 0.8; }
 @keyframes lc-unroll-sheet { to { clip-path: inset(0); } }
 @keyframes lc-unroll-rod { 85% { opacity: 1; } to { top: 100%; opacity: 0; } }
-@keyframes lc-unroll-line { to { stroke-dashoffset: 0; } }
+@keyframes lc-unroll-line { to { clip-path: inset(0); } }
 @keyframes lc-unroll-hull {
   0% { opacity: 0; filter: brightness(2.2) drop-shadow(0 0 0 #ffd36e); }
   55% { opacity: 1; filter: brightness(1.35) drop-shadow(0 0 16px #ffd36e); }
