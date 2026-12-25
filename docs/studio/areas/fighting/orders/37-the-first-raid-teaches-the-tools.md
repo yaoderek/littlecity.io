@@ -34,3 +34,10 @@ None left: "None left. More for 100 gold, or beat a raid".
 
 **Shared files changed**: `src/life/mischief/director.ts` and `src/ui/mischief.ts` (an `aim` hook, null in the Free game), `src/empire/lights/fighting/rules.ts`
 and `shared/context.ts` (`closeRaid` takes `prize`), `src/life/lights/sea/treasure/treasure.rules.ts`, `src/ui/lights/{index,tray,new-block}.ts`.
+
+**Checked** on GitHub with `tools/check.sh`: typecheck, lint, the Free game's digest, and the tests of the tools, powers, town attack, raids, treasure and lines.
+New tests: `tools.test.ts` (gift once and kept in a save, a boss never finished, a sunk thief pays back once).
+
+**Pictures looked at**, 1440x900: the whole lesson at sea, the bomb sinking a brig, the Big One clearing three.
+
+**Not seen yet** (their pictures wait in the Mac's queue): the new flames on a struck ship, the lesson in a landing after its last mend, and a phone's size.
