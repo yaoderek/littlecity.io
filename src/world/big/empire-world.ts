@@ -411,29 +411,30 @@ function nearWorld(seed: number, opts: { nations?: boolean; landing: NearShape }
  * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
  * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 8;
+export const LANDING = 9;
 /**
  * How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its
  * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders), 5 (World 06: as 4 on the wide
  * chart, 1024 a side, the wonders spread out), 6 (World 12: as 5, but the home island a harbour home, ./harbour.ts: a
  * wide flat island round a big C-shaped bay, the wreck on the bay's sandy shore), 7 (World 15: as 6, but the near sea
  * laid in the chart's block (1,1), ./chart.ts NEAR_AT, the chart's blocks rearranged round it), 8 (World 17: as 7, but
- * the sea's mountains have sharp ridges: `landOf`). 7 is opened as it was made, for good. 4 to 6 are never made
+ * the sea's mountains have sharp ridges: `landOf`), 9 (Sea 46: as 8, but the shipwrecked lie on rocks off the harbour's tip,
+ * and nothing else is found in the home waters: ./finds.ts `rescue`). 7 and 8 are opened as they were made, for good. 4 to 6 are never made
  * new, and a save of 4 to 6 is not opened (src/app/lights.ts: it is put aside and a new Empire begun).
  */
-export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 /** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
 export function shapeOf(v: unknown): Shape {
-  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 ? v : 1;
+  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 || v === 9 ? v : 1;
 }
 /** (World 17) The land beyond the near sea that an Empire of this landing was begun on, and keeps (./geography). */
 export function landOf(landing: number): Land {
   return landing >= 8 ? 5 : 4;
 }
-/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 to 8 the harbour home. */
-type NearShape = 1 | 2 | 3 | 6;
+/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 to 8 the harbour home, 9 the shipwrecked off its tip. */
+type NearShape = 1 | 2 | 3 | 6 | 9;
 function nearShape(landing: Shape): NearShape {
-  return landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
+  return landing >= 9 ? 9 : landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
 }
 
 /**
@@ -666,7 +667,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   let shaped: Landing | null = null;
   // (World 12) Landing 6: the harbour home (./harbour.ts), drawn for the seed (and drawn again only where it cannot
   // be shaped, or is passed over).
-  for (let k = 0; landingV === 6 && !shaped && k < 12; k++) {
+  for (let k = 0; landingV >= 6 && !shaped && k < 12; k++) {
     const hb = harbourIsland(k === 0 ? seed : hash(seed, 'harbour-again', k) | 0);
     const m = MARGIN_HOME + 2;
     home = stamp(hb, m + (hb.x1 - hb.x0) / 2 + randInt(0, 3, seed, 'lx', k), m + (hb.z1 - hb.z0) / 2 + randInt(0, 3, seed, 'lz', k), m, false);
@@ -678,7 +679,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     }
     if (!shaped) unstamp(home);
   }
-  for (let k = 0; landingV !== 6 && !shaped && k < 60; k++) {
+  for (let k = 0; landingV < 6 && !shaped && k < 60; k++) {
     const isl = island(hash(seed, 'landing', k) | 0);
     if (isl.bx1 < 0) continue;
     const across = Math.max(isl.bx1 - isl.bx0, isl.bz1 - isl.bz0) + 1;
@@ -871,6 +872,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   const placed = placeFinds({
     seed, size, height, material, owner, lands, home: lp.id, next: next?.id ?? null, fire: landingPlan.fire, cove: landingPlan.cove,
     share: shareOf, timber, hut, margin: MARGIN_HOME, fireReach: SHAPED_FOR.fireReach, blocks, nextSeq: seq, lenient,
+    ...(landingV >= 9 && landingPlan.bay ? { bay: landingPlan.bay, great: { x: cp.x, z: cp.z } } : {}),
   });
   seq = placed.nextSeq;
 
@@ -882,7 +884,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   const firstTown = grown.towns[0];
   const bottle = placed.finds.find((f) => f.kind === 'fragment');
   if (bottle && firstTown) bottle.shows = { x: Math.round(firstTown.x), z: Math.round(firstTown.z), landmass: firstTown.landmass };
-  const asHolding: Record<Find['kind'], HoldingKind> = { wreck: 'wreck', ruin: 'ruins', beacon: 'dead-beacon', timber: 'good-timber', shoal: 'shoal', fragment: 'shoal' };
+  const asHolding: Record<Find['kind'], HoldingKind> = { wreck: 'wreck', ruin: 'ruins', beacon: 'dead-beacon', timber: 'good-timber', shoal: 'shoal', fragment: 'shoal', rescue: 'wreck' };
   for (const land of lands) {
     if (land.band !== 'wilds' || land.islet) continue;
     land.holds = land.holds.filter((h) => !['wreck', 'ruins', 'dead-beacon', 'shoal'].includes(h.kind));

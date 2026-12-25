@@ -77,6 +77,8 @@ import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, repairing, seaMarks } from './boat.system';
 import { findsOf } from '../finds/finds';
 import { findTop, tapBubble } from '../finds/finds.system';
+import { clearWay, layRescue, type RescueRocks } from './rescue/lay';
+import rescueRules from './rescue/rescue.rules';
 import { heldWords, lighthouseName } from '../lighthouses/chain';
 import chainLines from '../lighthouses/chain.lines';
 import { addTapTargets, tapAt as townTap, type Ray } from '../taps';
@@ -258,6 +260,8 @@ export function findName(f: Pick<Find, 'kind' | 'id' | 'what'>): string {
       return t('A bottle with a chart in it');
     case 'timber':
       return t('Good timber');
+    case 'rescue':
+      return '';
   }
 }
 
@@ -392,6 +396,14 @@ export function startSea(host: SeaHost): Sea {
   const craftShip = (): 'first' | number | null => (voyage.craft.kind === 'dinghy' ? null : (voyage.craft.ship ?? 'first'));
   // Her masthead lamp is lit once she is mended (./boat.system.ts).
   const show: SeaShow = { voyage, wreck: lies, brailed: false, lit: empire.boat.repaired, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
+  // (Sea 46) The shipwrecked off the harbour's tip.
+  const rocks = plan.finds.find((f) => f.kind === 'rescue');
+  if (rocks) {
+    const great = empire.lighthouses().find((l) => l.step === 'great');
+    const find = rocks as unknown as RescueRocks, top = (x: number, z: number): number => { const h = host.height[Math.floor(x) + Math.floor(z) * plan.size] ?? 0; return h > 1 ? h * CELL_H + 1.4 : 0; };
+    show.rocks = { find, way: great ? clearWay(top, layRescue(find).high, great) : null };
+    show.look = (x, z, r) => void host.field.look(Math.floor(x), Math.floor(z), r);
+  }
   useSea(view.stage, show);
   /**
    * The columns of the slips and what stands at them that a world's blocks show, whosever, about her berth: found once a
@@ -1546,9 +1558,15 @@ export function startSea(host: SeaHost): Sea {
   const standing = (): Standing[] => {
     const lit = empire.litWater().filter((l) => !l.id.startsWith('beacon:'));
     const home = lit.some((l) => l.id === 'fire') ? [] : [{ id: 'fire', x: plan.landing.fire.x + 0.5, z: plan.landing.fire.z + 0.5 }];
-    return [...lit, ...home].map((l) => {
+    // (Sea 46) The shipwrecked aboard, or sailed past, and no town met yet: the nearest one's light stands over the sea, however far. No marker.
+    const r = contentOf(empire, rescueRules);
+    const off = (p: { x: number; z: number }): number => hyp(p.x - voyage.berth.x, p.z - voyage.berth.z);
+    const past = r?.state === 'waiting' && voyage.helm && !!show.rocks && off(voyage.boat) > off(show.rocks.find) + 6;
+    const towns = r && (r.state === 'aboard' || r.state === 'home' || past) && !empire.towns().some((t) => t.met) ? (plan.towns ?? []) : [];
+    const next = [...towns].sort((p, q) => off(p) - off(q)).slice(0, 1).map((t) => ({ id: `town:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, sight: 110 }));
+    return [...lit, ...home, ...next].map((l) => {
       const y = Math.max(groundAt(l.x, l.z), CLOUD_TOP);
-      return { id: l.id, x: l.x, z: l.z, foot: y, head: y + 1.6 };
+      return { id: l.id, x: l.x, z: l.z, foot: y, head: y + 1.6, ...('sight' in l ? { sight: l.sight as number } : {}) };
     });
   };
   const onKey = (e: KeyboardEvent): void => {
@@ -2158,7 +2176,8 @@ export function startSea(host: SeaHost): Sea {
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && !flownNow && voyage.helm && !touch ? helm.cursor() : null;
       // (Sea 39) One mark for the aim: the gun's circle while it shows, the crosshair only without it.
-      hide(cross, !cc || aimDrawn !== null);
+      // (Sea 46) Nor before she has a gun to aim.
+      hide(cross, !cc || aimDrawn !== null || contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length === 0);
       if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)`;
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');

@@ -9,7 +9,9 @@ import { billowSails } from '@/life/lights/ships/billow';
 import { ShipBody } from '@/life/ships/body';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { allParts } from '@/gen/discover';
-import type { Actor, WorldPlan } from '@/resolve/plan';
+import type { Actor } from '@/resolve/plan';
+
+type WorldPlan = Parameters<ReturnType<typeof allParts>['actor']>[1]['plan'];
 
 const W = 640, H = 480, SS = 3;
 /** Degrees round from her beam toward her bow, and above the water. */

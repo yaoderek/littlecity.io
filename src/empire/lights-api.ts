@@ -227,7 +227,7 @@ export const CUT_IDEAS: readonly string[] = ['almanac', 'chain', 'wish', 'flag']
  * A find of the world (design 8): placed by the generator (`WorldPlan.finds`, the Voyage owner's) and handed to
  * the empire with `setFinds` once the world is made (it is not saved with the empire: the world gives it back).
  */
-export type FindKind = 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment';
+export type FindKind = 'wreck' | 'ruin' | 'beacon' | 'timber' | 'shoal' | 'fragment' | 'rescue';
 export interface Find {
   id: string;
   kind: FindKind;
