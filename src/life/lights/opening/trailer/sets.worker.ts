@@ -4,7 +4,7 @@
 import { allChunks, CELL_H } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
 import { allGenerators, allParts } from '@/gen/discover';
-import { transformMesh, type MeshData } from '@/gen/mesh';
+import { PATTERN, transformMesh, type MeshData } from '@/gen/mesh';
 import { translation } from '@/core/mat4';
 import { PHAROS, pharosMesh } from '@/parts/lights/great/pharos';
 import { resolveShape } from '@/resolve/index';
@@ -27,6 +27,8 @@ export interface SetOut {
 export const TOWER: { at: [number, number, number]; size: number; turn: number } = { at: [-330, -14, -1500], size: 13.5, turn: 0.42 };
 /** Where the film's eye ever stands while the tower is seen, with room to spare (./way.ts): what turns away from all of it is not kept. */
 const EYES = { lo: [-15, 0, -30], hi: [85, 95, 75] } as const;
+/** How far (the tower's own columns) its lit windows stand off the walls. */
+const OFF = 0.14;
 /** The sea's own sheet and its foam: the film has a sea of its own. */
 const SEA = new Set([11, 24, 40]);
 const post = (self as unknown as { postMessage(m: unknown, t?: Transferable[]): void }).postMessage.bind(self);
@@ -57,6 +59,8 @@ function great(high: number): void {
     return eyes.some((e) => (e[0]! - x) * nx + (e[1]! - y) * ny + (e[2]! - z) * nz > 0);
   });
   onOwnMap(w.across, () => draw(w, (m) => packing.add(m)));
+  // (Its lit windows stand off its walls: at this distance the two lay in one plane and broke through each other.)
+  for (let i = 0; i < tower.pattern.length; i++) if ((tower.pattern[i]! & 63) === PATTERN.glow && tower.position[i * 3 + 1]! < foot + PHAROS.lamp - 7) for (let d = 0; d < 3; d++) tower.position[i * 3 + d]! += tower.normal[i * 3 + d]! * OFF;
   packing.add(tower);
   const packed = packing.end();
   const at = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -half, 0, -half, 1];
