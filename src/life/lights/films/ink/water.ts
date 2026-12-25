@@ -28,6 +28,8 @@ export interface Wall {
   seed: number;
   /** How much white water hangs down it, and an eye in it: u, v, half its breadth, how open; where it looks. */
   foam?: number;
+  /** How much of its white water is there at all (1; 0: a bare back, going under). */
+  white?: number;
   eye?: { u: number; v: number; r: number; open: number; look?: readonly [number, number]; glow?: number; beast?: number } | null;
 }
 /** A point of the wall (./../../films/ink/glsl.ts WALL_SUM `wallAt`). */
@@ -62,20 +64,20 @@ export class Water {
 
   /** The great wave, its white claws, and the drops that hang about its lip. */
   wall(w: Wall, t: number, dropsAll = 1, bare = false, near = false): void {
-    const prof = profile(w.curl), two = Math.floor(t * 12) / 12, e = w.eye;
+    const prof = profile(w.curl), two = Math.floor(t * 12) / 12, e = w.eye, white = w.white ?? 1;
     this.ink.wall(pose(w.at[0], w.at[1], w.at[2], w.yaw), {
       uProf: prof, uWall: [w.tall, w.long, w.fall, w.seed],
-      uWallC: [hue('#050916'), hue('#0c1a3c'), hue('#1c4374'), hue('#4f9dbb'), WHITE], uWallK: [bare ? 3 : 0.735, 1, bare ? 0 : 0.8, w.foam ?? 0.7],
+      uWallC: [hue('#050916'), hue('#0c1a3c'), hue('#1c4374'), hue('#4f9dbb'), WHITE], uWallK: [bare ? 3 : lerp(1.6, 0.735, white), 1, bare ? 0 : 0.8, (w.foam ?? 0.7) * white],
       uEyeAt: e ? [e.u, e.v, e.r, e.open] : [0, 0, 0, 0], uEyeK: e ? [e.look?.[0] ?? 0, e.look?.[1] ?? 0, e.glow ?? 1, e.beast ?? 1] : [0, 0, 0, 0],
       uNear: near ? 1 : 0, uEyeC: [hue('#fff6b8'), hue('#ffc21f'), hue('#ff5a1a'), hue('#ff7a2a')],
     });
-    if (bare) return;
+    if (bare || white <= 0) return;
     // Claws along the lip, in three ranks: the great ones at its edge, smaller behind and above.
     // (Always as many, so that each keeps its place from one drawing to the next.)
     const n = near ? 400 : 230, data = [0, 1, 2].map(() => new Float32Array(n * 12)), count = [0, 0, 0];
     for (let i = 0; i < n; i++) {
       const rank = i % 3, k = i % 3 === 0 ? 0 : 1 + (i % 2), u = -1 + (2 * (i + hash(i, w.seed))) / n, v = rank === 0 ? 0.985 : rank === 1 ? 0.9 + 0.06 * hash(i, 5) : 0.74 + 0.14 * hash(i, 6);
-      const p = wallAt(w, prof, u, v), near = 1 - 0.55 * Math.abs(u), size = w.tall * (rank === 0 ? 0.15 : rank === 1 ? 0.1 : 0.062) * (0.6 + 0.75 * hash(i, 7)) * near * (0.35 + 0.65 * Math.max(0.45, w.curl));
+      const p = wallAt(w, prof, u, v), near = 1 - 0.55 * Math.abs(u), size = w.tall * (rank === 0 ? 0.15 : rank === 1 ? 0.1 : 0.062) * (0.6 + 0.75 * hash(i, 7)) * near * (0.35 + 0.65 * Math.max(0.45, w.curl)) * white;
       const roll = (hash(i, 8) - 0.5) * 0.9 + 0.06 * Math.sin(two * 5 + i), yaw = w.yaw + (hash(i, 9) - 0.5) * 0.8 + (hash(i, 11) > 0.5 ? Math.PI : 0), pitch = -0.35 + 0.5 * hash(i, 12);
       const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
       // (yaw, then pitch, then roll, as a quaternion)

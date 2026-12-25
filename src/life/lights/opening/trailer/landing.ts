@@ -11,7 +11,7 @@ import type { EyePose } from '@/render/api';
 import { clamp, lerp, smooth, unit, wander, type Eye, type V3 } from '../../films/ink/maths';
 import { FILM, shore as beachAt } from './beats';
 import type { BoatPose } from './crew';
-import { AT, boat, track } from './way';
+import { AT, boat, lipAt, track } from './way';
 
 /** Her as the game has her: where, and how she lies (nose up +). */
 export interface Her { x: number; y: number; z: number; yaw: number; pitch: number; roll: number }
@@ -117,7 +117,7 @@ export function moment(t: number, was: Eye, aspect: number, shore: Shore | null,
   };
   const lift = surge ? onSurge(surge, at0[0], z) : 0, bow = surge ? onSurge(surge, at0[0], z + 1.5) : 0, stern = surge ? onSurge(surge, at0[0], z - 1.5) : 0, on = smooth(0.08, 0.52, s);
   const yaw1 = beach && l ? wrap((beach.yaw - l.turn) * (l.flip ? -1 : 1)) : 0, m = l?.flip ? -1 : 1, lies = beach ?? { pitch: 0, roll: 0.3 };
-  const ridden = lerp(b0.at[1], (lift + Math.max(bow, stern)) / 2 - 0.05, on), pitch = lerp(b0.pitch ?? 0, Math.atan2(stern - bow, 3) * 0.75 + 0.07 * wander(s * 2.6, 1), on), roll = lerp(b0.roll ?? 0, 0.13 * wander(s * 2.1, 2), on);
+  const ridden = s < 0.9 ? Math.max(lipAt(t), lerp(0, (lift + Math.max(bow, stern)) / 2 - 0.05, on)) : (lift + Math.max(bow, stern)) / 2 - 0.05, pitch = lerp(b0.pitch ?? 0, Math.atan2(stern - bow, 3) * 0.75 + 0.07 * wander(s * 2.6, 1), on), roll = lerp(b0.roll ?? 0, 0.13 * wander(s * 2.1, 2), on);
   const yaw = lerp(b0.yaw, 0.12 * wander(s * 1.4, 3), smooth(0.08, 0.95, s));
   const her: BoatPose = {
     ...b0, at: [lerp(at0[0], land[0], k), Math.max(lerp(ridden, land[1], k), lerp(ridden, land[1], smooth(TOUCH + 0.2, FILM.hers - T0 - 0.05, s))), lerp(z, land[2], k)], yaw: yaw + wrap(yaw1 - yaw) * smooth(TOUCH - 1.25, TOUCH + 0.1, s), pitch: lerp(pitch, -lies.pitch, k), roll: lerp(roll, lies.roll * m, k),
