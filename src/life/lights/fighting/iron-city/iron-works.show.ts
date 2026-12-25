@@ -107,7 +107,7 @@ export default defineSystem<State>({
     const sea = seaOf(st.stage);
     const seen = (x: number, z: number): boolean => sea?.seen?.(x, z) !== false;
     for (const p of st.pieces) {
-      const near = !!city && d <= (p.stood ? FAR : NEAR) && seen(city.x0 + p.x, city.z0 + p.z) && (!p.boom || !!api?.boomHolds());
+      const near = !!city && d <= (p.stood ? FAR : NEAR) && seen(city.x0 + p.x, city.z0 + p.z);
       if (!near) {
         p.stood?.release();
         p.stood = null;
@@ -115,7 +115,7 @@ export default defineSystem<State>({
       }
       const on = [p.on, ...(p.also ?? [])];
       p.stood ??= dropsOf(st.stage).stand({ mesh: p.mesh, at: place(city.x0 + p.x, p.y, city.z0 + p.z, p.yaw, 1, 1, 1, st.m), on: on.map((c) => key(city.x0 + c[0], c[1], city.z0 + c[2])), lengths: p.lengths, halves: p.halves });
-      p.stood.look(on.every(sound));
+      p.stood.look(on.every(sound) && (!p.boom || !!api?.boomHolds()));
     }
   },
   sync(st, next) {

@@ -27,6 +27,8 @@ try {
   const r = await page.evaluate(async ({ at, eye, size, power, nuke, find, seconds, every, wait, twice }) => {
     const lc = window.__lc, w = lc.world(), view = lc.view;
     const stands = await import('/src/world/stands.ts'), grid = await import('/src/core/grid.ts'), drops = await import('/src/life/mischief/drops.ts').catch(() => null);
+    const f0 = view.streamFocus?.() ?? [0, 0];
+    at ??= [f0[0], 0, f0[1]];
     let p = at;
     if (find) {
       let best = Infinity, c0 = null;
@@ -41,7 +43,7 @@ try {
     const set = view.setEyeCamera.bind(view), from = [p[0] + eye[0], p[1] + eye[1], p[2] + eye[2]], d = [-eye[0], 0.8 - eye[1], -eye[2]];
     view.setEyeCamera = () => undefined;
     // (The eye looks along (-sin yaw, -cos yaw), degrees.)
-    const pose = { eye: from, yaw: (Math.atan2(-d[0], -d[2]) * 180) / Math.PI, pitch: (Math.atan2(d[1], Math.hypot(d[0], d[2])) * 180) / Math.PI, fov: 45, stream: p };
+    const pose = { eye: from, yaw: (Math.atan2(-d[0], -d[2]) * 180) / Math.PI, pitch: (Math.atan2(d[1], Math.hypot(d[0], d[2])) * 180) / Math.PI, fov: 45, stream: [p[0], p[2], 0] };
     set(pose);
     const t1 = performance.now();
     await new Promise((done) => { const f = () => (performance.now() - t1 > wait * 1000 && view.expectWhole?.() !== false || performance.now() - t1 > 15000 ? done() : requestAnimationFrame(f)); f(); });

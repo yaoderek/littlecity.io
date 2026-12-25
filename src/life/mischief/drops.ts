@@ -86,6 +86,8 @@ interface Piece {
 }
 interface Wreck {
   base: Mat4;
+  /** One of its blocks was in ruins when it fell (it goes when they are mended; else when its drawer says). */
+  hurt: boolean;
   on: readonly CellKey[];
   body: Section | null;
   pieces: Piece[];
@@ -260,7 +262,7 @@ export class Drops {
     const w = shape.world;
     for (const s of [...this.down]) {
       const k = s.wreck!;
-      if (k.on.length > 0 && k.on.every((c) => ruinStage(w.blocks.get(c)?.ruin) === 0 && w.blocks.has(c))) {
+      if (k.hurt && k.on.every((c) => ruinStage(w.blocks.get(c)?.ruin) === 0 && w.blocks.has(c))) {
         // (Its drawer puts it up again; a wreck nobody looks at any more goes by itself.)
         this.clear(s);
         continue;
@@ -285,6 +287,9 @@ export class Drops {
         k.lies = false;
       }
     }
+  }
+  private hurt(s: Standing): boolean {
+    return s.spec.on.some((c) => ruinStage(this.shape?.world.blocks.get(c)?.ruin) > 0);
   }
   /** World y of what a thing at height `below` in this column lies on. */
   private under(x: number, z: number, below: number): number {
@@ -312,7 +317,7 @@ export class Drops {
           s.h?.release();
           s.h = null;
           s.waits = -1;
-          s.wreck = { base: s.at, on: s.spec.on, body: null, pieces: [], age: 0, lies: true };
+          s.wreck = { base: s.at, hurt: this.hurt(s), on: s.spec.on, body: null, pieces: [], age: 0, lies: true };
           this.down.add(s);
           this.puff(s.at[12]!, s.at[13]!, s.at[14]!, 0.6);
         } else if (s.h) {
@@ -375,7 +380,7 @@ export class Drops {
     const shape = this.shape;
     s.h?.release();
     s.h = null;
-    const k: Wreck = { base: s.at, on: s.spec.on, body: null, pieces: [], age: 0, lies: true };
+    const k: Wreck = { base: s.at, hurt: this.hurt(s), on: s.spec.on, body: null, pieces: [], age: 0, lies: true };
     s.wreck = k;
     this.down.add(s);
     if (!shape) return;
