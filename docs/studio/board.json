@@ -2092,6 +2092,15 @@
       "state": "todo",
       "what": "Unique buildings that rebuild in two seconds and give a real reward.",
       "links": []
+    },
+    {
+      "id": "h36-start",
+      "title": "A start that leaves you alone",
+      "area": "Start & economy",
+      "ref": "Home 36",
+      "state": "building",
+      "what": "Two houses, chop a tree, claim dark land with a house, stall, orchard, then silence. Missions start only when you click them. Windmill much later, no bakery step.",
+      "links": []
     }
   ],
   "quick": [
