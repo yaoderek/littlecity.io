@@ -1,7 +1,7 @@
-// `?empire=new&ready=iron-high-guns` (Fighting 35): the Iron City's highest guns, to be aimed at and hit. By day at the
-// helm of her upgraded frigate, alone (her fleet would silence them before she has aimed), inside the lagoon close under
-// the inner ring, lying along the lagoon with the inner wall over her on her beam. WRITTEN (`breakIron`): the two inner
-// guns nearest her stand, every other gun of the city is broken and the boom blown apart; the walls' squadron is sunk.
+// `?empire=new&ready=iron-high-guns` (Fighting 35): the Iron City's high guns, to be aimed at and hit. By day at the
+// helm of her upgraded ironclad, alone (her fleet would silence it before she has aimed), inside the lagoon close under
+// the inner ring, lying along the lagoon with the inner wall over her on her beam. WRITTEN (`breakIron`): the inner gun
+// nearest her stands, every other gun of the city is broken and the boom blown apart; the walls' squadron is sunk.
 // The cursor over a gun raises her own: the arc goes through it, and a click hits it.
 
 import { defineScene } from '@/app/ready/scene';
@@ -17,12 +17,12 @@ export const UNDER = { off: 34, bearing: 191 } as const;
 export default defineScene({
   id: 'iron-high-guns',
   name: 'The Iron City’s high guns',
-  sees: 'By day at the helm of her frigate inside the Iron City’s lagoon, alone, two guns of the inner ring high over her. Lay the cursor on one: her own guns rise to it, the arc goes through it, and a click strikes it. Nothing is too high.',
+  sees: 'By day at the helm of her ironclad inside the Iron City’s lagoon, alone, one gun of the inner ring still standing, high over her. Lay the cursor on it: her own guns rise to it, the arc goes through it, and a click strikes it. Nothing is too high.',
   from: 'launch',
   make(kit) {
     const a = (UNDER.bearing * Math.PI) / 180, c = ironCityOf(kit);
-    if (c) breakIron(kit, ['gate', 'wall', 'inner'], true, { x: c.x + Math.cos(a) * UNDER.off, z: c.z + Math.sin(a) * UNDER.off, n: 2 });
-    const r = ironScene(kit, 'iron-high-guns', ['frigate'], UNDER.off, UNDER.bearing);
+    if (c) breakIron(kit, ['gate', 'wall', 'inner'], true, { x: c.x + Math.cos(a) * UNDER.off, z: c.z + Math.sin(a) * UNDER.off, n: 1 });
+    const r = ironScene(kit, 'iron-high-guns', ['ironclad'], UNDER.off, UNDER.bearing);
     if (!r) return kit.look;
     const walls = FLEET.squadrons[0]!;
     contentOf(kit.st.e, ironFleet)?.lay('walls', { route: walls.route.map(([x, z]) => ({ x, z })), berth: { x: walls.berth[0], z: walls.berth[1] }, ships: [] });

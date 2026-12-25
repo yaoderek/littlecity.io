@@ -199,6 +199,14 @@ export const HELM_VIEW = { look: 0.15, drag: 0.3, lift: 0.2, minZoom: 0.55, maxZ
 export const TILT = { up: 34, down: 14, per: 0.5 } as const;
 
 /**
+ * (Fighting 35, Derek 2026-12-24: "I can't even reach some of the cannons on the Iron Fleet because they're literally too
+ * high up") Close under a wall its guns stand high in the picture, and no tilt brings the middle up to them. So as the mouse
+ * goes on up past the lowest the eye swings, `more` degrees of tilt, the view stays and the crosshair climbs the picture,
+ * from the middle to `share` of the way to its top.
+ */
+export const HIGH_AIM = { more: 24, share: 0.86 } as const;
+
+/**
  * (Sea 27, Derek 2026-12-16: "Have the boat be higher on my screen, it's a bit too low") How the view a mouse turns
  * frames her: the eye stands `elev` degrees up round her (and `rise` more for each unit of her size past 1, BIG), and
  * looks so that her middle sits `low` of the half height under the picture's middle (0.33: about the lower third), the
@@ -427,7 +435,7 @@ export function helmJob(): HelmJob {
         // should not be a dead zone.") Every movement turns and tilts the view at once; the crosshair stays at the aim
         // point (`cursor`), so wherever the view points is where the gun aims. (Fighting 17's box is gone.)
         mouseYaw = (((mouseYaw - input.dx * HELM_VIEW.look) % 360) + 360) % 360;
-        tilt = Math.max(-TILT.down, Math.min(TILT.up, tilt - input.dy * HELM_VIEW.look * TILT.per));
+        tilt = Math.max(-TILT.down, Math.min(TILT.up + HIGH_AIM.more, tilt - input.dy * HELM_VIEW.look * TILT.per));
       }
       // (Fighting 17) T: her fleet's target, the enemy ship nearest the crosshair (or the view's middle).
       if (input.target && target.pick) {
@@ -496,7 +504,7 @@ export function helmJob(): HelmJob {
       const D = Math.hypot(back, up) * zoom * size * (ml ? FRAME.far : 1);
       const own = (Math.atan2(up, back) * 180) / Math.PI + (size - 1) * BIG.rise;
       // (Sea 27) With a mouse the eye stands at FRAME's height round her.
-      if (ml) userElev = FRAME.elev + (size - 1) * FRAME.rise - tilt - own;
+      if (ml) userElev = FRAME.elev + (size - 1) * FRAME.rise - Math.min(TILT.up, tilt) - own;
       const elev = Math.max(LOOK.minElev, Math.min(LOOK.maxElev, own + userElev));
       userElev = elev - own;
       const yr = ((camYaw + userYaw) * Math.PI) / 180;
@@ -618,7 +626,8 @@ export function helmJob(): HelmJob {
       const sc = target?.screen?.();
       if (!target || target.touch || !target.mouseLook || !sc || !(sc.w > 0)) return null;
       const down = tilt < 0 ? Math.min(1, -tilt / TILT.down) : 0;
-      return { x: sc.w / 2, y: (sc.h / 2) * (1 + FRAME.low * NEAR_AIM * down) };
+      const high = tilt > TILT.up ? (tilt - TILT.up) / HIGH_AIM.more : 0;
+      return { x: sc.w / 2, y: (sc.h / 2) * (1 + FRAME.low * NEAR_AIM * down - HIGH_AIM.share * high) };
     },
     behind(heading) {
       camYaw = mouseYaw = ((heading % 360) + 360) % 360;
