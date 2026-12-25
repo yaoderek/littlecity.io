@@ -137,8 +137,8 @@ function play(st: State, d: Drawn): void {
 }
 /** Steam off the Bathhouse's pool. */
 function steam(st: State, d: Drawn, i: number): void {
-  const c = Math.cos(d.yaw), s = Math.sin(d.yaw), x = (rand(st.seed, 'ruin-steam', i) - 0.5) * 3, z = 1.2 + 0.8 * rand(st.seed, 'ruin-steam-z', i), big = 0.3 + 0.25 * rand(st.seed, 'ruin-steam-k', i);
-  fxOf(st.stage).play(DUST[i % 4]!, 2.6, (t, m) => {
+  const c = Math.cos(d.yaw), s = Math.sin(d.yaw), x = (rand(st.seed, 'ruin-steam', i) - 0.5) * 3, z = 1.2 + 0.8 * rand(st.seed, 'ruin-steam-z', i), big = 0.4 + 0.35 * rand(st.seed, 'ruin-steam-k', i);
+  fxOf(st.stage).play({ actor: 'puff', variant: 'smoke' }, 2.6, (t, m) => {
     const k = big * Math.sin(Math.PI * Math.min(1, t * 1.02)) * (0.7 + 0.6 * t), w = 0.25 * Math.sin(t * 4 + i);
     place(d.x + (x + w) * c + z * s, d.y + 0.35 + 1.7 * t, d.z - (x + w) * s + z * c, i, k, k, k, m);
   }, { smooth: true });
@@ -161,7 +161,7 @@ function alive(st: State, dt: number, signals: Signals): void {
     if (struck && d.find.what === 'carillon') play(st, d);
     if (st.steam <= 0 && d.find.what === 'bathhouse') steam(st, d, Math.floor(signals.time.seconds * 7) % 97);
   }
-  if (st.steam <= 0) st.steam = capFor(0.28, 0.6, 2);
+  if (st.steam <= 0) st.steam = capFor(0.45, 0.8, 2);
 }
 
 const set = (h: InstanceHandle | null, m: Mat4Like): void => void h?.setMatrix(m);

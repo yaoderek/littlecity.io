@@ -182,10 +182,10 @@ export function bell(b: MeshBuilder, r: number, colour: ColorInput = R.gold, dar
   });
 }
 
-/** A round-headed opening in shadow on a wall facing +Z, its frame of stone round it. */
-export function opening(b: MeshBuilder, w: number, h: number, frame: ColorInput = R.trim, inside: ColorInput = R.hollow, ink = 'opening'): void {
+/** A round-headed opening in shadow on a wall facing +Z, its frame of stone round it; `lit`: lamplight in it at dusk. */
+export function opening(b: MeshBuilder, w: number, h: number, frame: ColorInput = R.trim, inside: ColorInput = R.hollow, ink = 'opening', lit = false): void {
   look(b, frame, PATTERN.none, `${ink}-frame`, () => b.polygon(headed(w + 0.14, h + 0.08, 0.012)));
-  look(b, inside, PATTERN.none, ink, () => b.polygon(headed(w, h, 0.02)));
+  look(b, inside, lit ? PATTERN.glass : PATTERN.none, ink, () => b.polygon(headed(w, h, 0.02)));
 }
 
 /** Two sloped faces and a gable's thickness: a roof over x0..x1, its ridge along Z, eaves at y `eave`. */

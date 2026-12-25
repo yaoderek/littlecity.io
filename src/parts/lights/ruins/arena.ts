@@ -35,9 +35,9 @@ export function arenaWhole(): MeshData {
       sweep(b, [[OUT + 0.07, T], [OUT + 0.07, T + 0.12], [OUT, T + 0.14]], g, TAU - g, seg);
     });
     bays((t, i) => {
-      facing(b, t, OUT - 0.018, T + 0.12, () => opening(b, 0.44, 0.98, CREAM, SHADOW, `low${i % 3}`));
+      facing(b, t, OUT - 0.018, T + 0.12, () => opening(b, 0.44, 0.98, CREAM, SHADOW, `low${i % 3}`, true));
       facing(b, t, OUT - 0.018, ONE + 0.1, () => {
-        opening(b, 0.4, 0.86, CREAM, SHADOW, `up${i % 3}`);
+        opening(b, 0.4, 0.86, CREAM, SHADOW, `up${i % 3}`, i % 2 === 1);
         // A white figure in every other arch.
         if (i % 2) look(b, '#fffdf6', PATTERN.none, 'figure', () => {
           b.boxAt([0, 0, 0.05], [0.2, 0.09, 0.1]);

@@ -113,6 +113,8 @@ export function carillonWhole(): MeshData {
     });
     look(b, R.stone, PATTERN.plaster, 'shaft', () => b.box([-HS, FOOT, -HS], [HS, SHAFT, HS], { skip: ['bottom'] }));
     look(b, R.shade, PATTERN.none, 'belfry-roof', () => b.box([-0.95, BELL - 0.04, -0.95], [0.95, BELL + 0.06, 0.95]));
+    // A lamp on the belfry's floor, lit at dusk.
+    look(b, '#ffe6a8', PATTERN.glass, 'belfry-light', () => ball(b, 0, SHAFT + 0.3, 0, 0.26, 0.2, 12));
     // The great bell in the middle.
     b.at(translation(0, BELL - 0.12, 0), () => bell(b, 0.42));
     // The cap: copper, swelling and drawn in to a lantern and a gold spike.

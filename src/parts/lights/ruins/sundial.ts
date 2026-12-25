@@ -79,7 +79,7 @@ function stair(b: MeshBuilder, to: number, old: boolean): void {
   }
   // Arches in its sides, taller as it climbs.
   for (const e of [-1, 1]) for (const [z, w, h, y] of [[0.62, 0.4, 0.86, T], [-0.95, 0.5, 1.5, T], [-0.95, 0.34, 0.72, T + 1.95], [-1.42, 0.26, 0.6, T + 2.75]] as const)
-    if (!old || high(z - 0.3) < high(ZF - to * dz) + 0.1) b.at(compose(translation(e * HW, y, z), rotationY((e * Math.PI) / 2)), () => opening(b, w, h, cream, old ? R.hollow : '#8d5a4d', 'arch'));
+    if (!old || high(z - 0.3) < high(ZF - to * dz) + 0.1) b.at(compose(translation(e * HW, y, z), rotationY((e * Math.PI) / 2)), () => opening(b, w, h, cream, old ? R.hollow : '#8d5a4d', 'arch', !old));
 }
 
 export function sundialWhole(): MeshData {
@@ -93,7 +93,7 @@ export function sundialWhole(): MeshData {
       look(b, ROSE, PATTERN.brick, 'pier', () => {
         b.box([s > 0 ? 1.42 : -1.9, T, CZ - DEEP + 0.08], [s > 0 ? 1.9 : -1.42, 1.2, CZ + DEEP - 0.08], { skip: ['bottom', 'top'] });
       });
-      b.at(translation(s * 1.66, T, CZ + DEEP - 0.08), () => opening(b, 0.26, 0.6, CREAM, '#8d5a4d', 'arch'));
+      b.at(translation(s * 1.66, T, CZ + DEEP - 0.08), () => opening(b, 0.26, 0.6, CREAM, '#8d5a4d', 'arch', true));
       look(b, CREAM, PATTERN.none, 'tip', () => b.box([s > 0 ? RI - 0.05 : -RO - 0.08, CY - 0.02, CZ - DEEP - 0.05], [s > 0 ? RO + 0.08 : -RI + 0.05, CY + 0.1, CZ + DEEP + 0.05]));
       look(b, R.gold, PATTERN.none, 'finial', () => {
         b.at(translation(s * (RI + RO) * 0.5, CY + 0.1, CZ), () => b.lathe([[0.09, 0], [0.04, 0.08], [0.03, 0.16]], { segments: 8 }));
@@ -103,9 +103,11 @@ export function sundialWhole(): MeshData {
     // The lantern at the stair's head: four columns, a white dome in blue ribs, a gold sun over it.
     b.at(translation(0, TOP, ZB - 0.22), () => {
       look(b, ROSE, PATTERN.brick, 'tower', () => b.box([-0.52, -TOP, -0.42], [0.52, -0.08, 0.36], { skip: ['bottom', 'top'] }));
-      for (const y of [-1.0, -2.5]) b.at(compose(translation(0, y, -0.42), rotationY(Math.PI)), () => opening(b, 0.34, 0.7, CREAM, '#8d5a4d', 'arch'));
+      for (const y of [-1.0, -2.5]) b.at(compose(translation(0, y, -0.42), rotationY(Math.PI)), () => opening(b, 0.34, 0.7, CREAM, '#8d5a4d', 'arch', true));
       look(b, CREAM, PATTERN.none, 'lantern-floor', () => b.box([-0.62, -0.1, -0.52], [0.62, 0.02, 0.46]));
       for (const x of [-0.42, 0.42]) for (const z of [-0.36, 0.3]) b.at(translation(x, 0.02, z), () => column(b, 0.8, 0.055));
+      look(b, '#ffe6a8', PATTERN.glass, 'lantern-light', () => ball(b, 0, 0.36, -0.03, 0.2, 0.24, 12));
+      look(b, R.gold, PATTERN.none, 'lantern-foot', () => b.at(translation(0, 0.02, -0.03), () => b.lathe([[0.2, 0], [0.1, 0.06], [0.08, 0.14]], { segments: 10 })));
       look(b, CREAM, PATTERN.none, 'lantern-top', () => b.box([-0.62, 0.8, -0.54], [0.62, 0.9, 0.48]));
       look(b, '#fffdf6', PATTERN.none, 'dome', () => b.at(translation(0, 0.9, -0.03), () => b.lathe([[0.46, 0], [0.5, 0.12], [0.44, 0.32], [0.26, 0.48], [0.08, 0.56], [0.04, 0.66]], { segments: 20 })));
       look(b, BLUE, PATTERN.none, 'dome-band', () => b.at(translation(0, 0.9, -0.03), () => b.lathe([[0.485, 0.0], [0.51, 0.02], [0.518, 0.1], [0.49, 0.12]], { segments: 20 })));

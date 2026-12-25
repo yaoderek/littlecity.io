@@ -19,7 +19,7 @@ export function allRuins(kit: SceneKit, done: boolean): SceneKit['look'] {
       uneven += q !== lv(x, z) ? 1 : 0;
     }
     if (lo === 0 || (hi - lo) * 10 + uneven >= best) continue;
-    const s = built.filter(([p, q]) => Math.max(Math.abs(p - x), Math.abs(q - z)) < 12).length * 3 + (hi - lo) * 10 + uneven + Math.hypot(x - home.x, z - home.z) * 0.1;
+    const s = built.filter(([p, q]) => Math.max(Math.abs(p - x), Math.abs(q - z)) < 12).length * 60 + (hi - lo) * 10 + uneven + Math.hypot(x - home.x, z - home.z) * 0.1;
     if (s < best) [best, at] = [s, { x, z }];
   }
   const finds = st.g.plan.finds.filter((f) => f.what);

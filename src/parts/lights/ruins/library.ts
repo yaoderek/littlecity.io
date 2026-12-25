@@ -128,6 +128,11 @@ export function libraryWhole(): MeshData {
         }
         for (let i = 0; i <= 6; i++) b.at(compose(rotationY(A0 + 0.04 + (i / 6) * (A1 - A0 - 0.08)), translation(0, T, IN - 0.24)), () => b.box([-0.032, 0, 0], [0.032, SPRING - T + 0.04, 0.2], { skip: ['bottom', 's'] }));
       });
+      // Lamps on the shelves' uprights, lit at dusk.
+      for (const i of [1, 2, 3, 4, 5]) b.at(compose(rotationY(A0 + 0.04 + (i / 6) * (A1 - A0 - 0.08)), translation(0, T + 1.5, IN - 0.32)), () => {
+        look(b, R.brass, PATTERN.none, 'sconce', () => b.box([-0.03, -0.12, -0.02], [0.03, -0.06, 0.1]));
+        look(b, '#ffe6a8', PATTERN.glass, 'sconce-light', () => ball(b, 0, 0.02, 0, 0.085, 0.1, 8));
+      });
       // The ladder, leaning; the reader's desk, its book and lamp; the globe.
       look(b, '#d9a566', PATTERN.none, 'ladder', () => b.at(compose(rotationY(Math.PI * 1.22), translation(0, T, IN - 0.72), rotationX(0.17)), () => {
         for (const x of [-0.15, 0.15]) b.box([x - 0.022, 0, -0.022], [x + 0.022, 2.35, 0.022]);
