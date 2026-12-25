@@ -839,11 +839,18 @@ export function createGuide(o: {
     const hidden = plotHiddenOf(o.stage);
     // (Near the middle of the view, not at its corner: half the new ground lay off the screen there.)
     const w = window.innerWidth / 2, h = window.innerHeight / 2;
+    // (Seed 12: the square lay under the Missions, where no click reached it. Their column at the right, with room for its lines.)
+    const col = document.querySelector('[data-ui="lights-side"]')?.getBoundingClientRect() ?? null;
+    const under = (x: number, z: number): boolean => {
+      if (!col || col.width <= 0) return false;
+      const [px, py] = o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5]);
+      return px > col.left - 40 && py < Math.max(col.bottom, col.top + 280) + 30;
+    };
     const aside = (x: number, z: number): number => {
       const [px, py] = o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5]);
       return Math.max(Math.abs(px - w) / w, Math.abs(py - h) / h);
     };
-    const at = claimSpot({ level, lit: litAt, may: (x, z) => canBlock(x, z, 'house') && !hidesFire(x, z), seen: hidden ? (x, z) => !hidden(x + 0.5, level(x, z) * CELL_H, z + 0.5) : undefined, aside }, fire);
+    const at = claimSpot({ level, lit: litAt, may: (x, z) => canBlock(x, z, 'house') && !hidesFire(x, z), seen: (x, z) => !under(x, z) && !hidden?.(x + 0.5, level(x, z) * CELL_H, z + 0.5), aside }, fire);
     return at && { ...at, y: level(at.x, at.z) * CELL_H };
   };
   /**
