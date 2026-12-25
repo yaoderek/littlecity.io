@@ -3,6 +3,10 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('sound-room', {
   en: {
+    'sound-room.film': 'The opening film',
+    'sound-room.f-film': 'The film: score and storm',
+    'sound-room.f-film-score': 'Its score alone',
+    'sound-room.f-film-storm': 'Its storm alone',
     'sound-room.title': 'Sound room',
     'sound-room.hint': 'Listen. ✕ what should go, then copy the list.',
     'sound-room.music': 'Music',
@@ -79,6 +83,10 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': 'New ground claimed',
   },
   zh: {
+    'sound-room.film': '开场影片',
+    'sound-room.f-film': '影片：配乐与风暴',
+    'sound-room.f-film-score': '仅配乐',
+    'sound-room.f-film-storm': '仅风暴',
     'sound-room.title': '音效室',
     'sound-room.hint': '试听。不要的选 ✕，然后复制清单。',
     'sound-room.music': '音乐',
@@ -155,6 +163,10 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': '占下新土地',
   },
   es: {
+    'sound-room.film': 'La película inicial',
+    'sound-room.f-film': 'La película: música y tormenta',
+    'sound-room.f-film-score': 'Solo la música',
+    'sound-room.f-film-storm': 'Solo la tormenta',
     'sound-room.title': 'Sala de sonidos',
     'sound-room.hint': 'Escucha. Marca ✕ lo que sobre y copia la lista.',
     'sound-room.music': 'Música',
@@ -231,6 +243,10 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': 'Tierra nueva ganada',
   },
   fr: {
+    'sound-room.film': 'Le film d’ouverture',
+    'sound-room.f-film': 'Le film : musique et tempête',
+    'sound-room.f-film-score': 'La musique seule',
+    'sound-room.f-film-storm': 'La tempête seule',
     'sound-room.title': 'Salle des sons',
     'sound-room.hint': 'Écoutez. ✕ ce qui doit partir, puis copiez la liste.',
     'sound-room.music': 'Musique',
@@ -307,6 +323,10 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': 'Nouveau terrain gagné',
   },
   pt: {
+    'sound-room.film': 'O filme de abertura',
+    'sound-room.f-film': 'O filme: música e tempestade',
+    'sound-room.f-film-score': 'Só a música',
+    'sound-room.f-film-storm': 'Só a tempestade',
     'sound-room.title': 'Sala de sons',
     'sound-room.hint': 'Ouça. Marque ✕ o que deve sair e copie a lista.',
     'sound-room.music': 'Música',
@@ -383,6 +403,10 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': 'Nova terra conquistada',
   },
   ja: {
+    'sound-room.film': 'オープニング映像',
+    'sound-room.f-film': '映像：音楽と嵐',
+    'sound-room.f-film-score': '音楽だけ',
+    'sound-room.f-film-storm': '嵐だけ',
     'sound-room.title': 'サウンドルーム',
     'sound-room.hint': '聴いてみて。いらない音は ✕、最後にリストをコピー。',
     'sound-room.music': '音楽',
@@ -459,6 +483,10 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': '新しい土地',
   },
   ko: {
+    'sound-room.film': '오프닝 영상',
+    'sound-room.f-film': '영상: 음악과 폭풍',
+    'sound-room.f-film-score': '음악만',
+    'sound-room.f-film-storm': '폭풍만',
     'sound-room.title': '사운드 룸',
     'sound-room.hint': '눌러서 들어 보세요. 뺄 것은 ✕, 그다음 목록을 복사하세요.',
     'sound-room.music': '음악',
@@ -535,6 +563,10 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': '새 땅을 얻음',
   },
   de: {
+    'sound-room.film': 'Der Eröffnungsfilm',
+    'sound-room.f-film': 'Der Film: Musik und Sturm',
+    'sound-room.f-film-score': 'Nur die Musik',
+    'sound-room.f-film-storm': 'Nur der Sturm',
     'sound-room.title': 'Klangzimmer',
     'sound-room.hint': 'Anhören. ✕ für alles, was wegsoll, dann Liste kopieren.',
     'sound-room.music': 'Musik',
@@ -611,6 +643,10 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': 'Neues Land gewonnen',
   },
   tr: {
+    'sound-room.film': 'Açılış filmi',
+    'sound-room.f-film': 'Film: müzik ve fırtına',
+    'sound-room.f-film-score': 'Yalnız müzik',
+    'sound-room.f-film-storm': 'Yalnız fırtına',
     'sound-room.title': 'Ses odası',
     'sound-room.hint': 'Dinle. Gidecekleri ✕ ile işaretle, sonra listeyi kopyala.',
     'sound-room.music': 'Müzik',

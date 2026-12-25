@@ -4,6 +4,8 @@
 // A click plays it (a piece or a loop again: stops it); ✕ crosses it out, and "Copy the list" copies the names crossed
 // out. What is crossed out is remembered in this browser only; nothing of the game reads it.
 
+import { FilmSound } from '../films/sound';
+import { SCORE } from '../opening/trailer/score';
 import { momentIds } from './moments';
 import { BANK, LOOPS, type Group, type LoopId, type SoundId } from './bank';
 import { CALM, FIGHTS, PLACES, type CalmId, type FightId, type Place } from './pieces';
@@ -23,9 +25,13 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text =
 };
 const word = (key: string, vars?: Record<string, string>): string => lines.line(`sound-room.${key}` as Parameters<typeof lines.line>[0], vars);
 
+/** The opening film's sound: all of it, or one of its two alone. */
+const FILM = { film: SCORE.tracks, 'film-score': SCORE.tracks.slice(0, 1), 'film-storm': SCORE.tracks.slice(1) } as const;
+type FilmPart = keyof typeof FILM;
+
 /** Every name the room offers: a piece's, a moment's, a loop's, a sound's id. */
 export function roomIds(): string[] {
-  return [...Object.keys(CALM), ...Object.keys(FIGHTS), ...momentIds.map((m) => `moment-${m}`), ...Object.keys(LOOPS).map((l) => `loop-${l}`), ...Object.keys(BANK)];
+  return [...Object.keys(FILM), ...Object.keys(CALM), ...Object.keys(FIGHTS), ...momentIds.map((m) => `moment-${m}`), ...Object.keys(LOOPS).map((l) => `loop-${l}`), ...Object.keys(BANK)];
 }
 
 /**
@@ -73,6 +79,27 @@ export function openSoundRoom(sound: () => Sound | null, open: (on: boolean) => 
     relight();
   };
 
+  /** The film's sound, run by a clock of its own. */
+  let film: { part: FilmPart; sound: FilmSound; clock: ReturnType<typeof setInterval> } | null = null;
+  const show = (part: FilmPart | null): void => {
+    if (film) {
+      clearInterval(film.clock);
+      film.sound.release(true);
+    }
+    film = null;
+    if (part) {
+      only(null);
+      const s = new FilmSound({ tracks: FILM[part], beds: {}, ring: SCORE.ring });
+      let t0 = performance.now();
+      const run = (): void => {
+        if (!s.ready) t0 = performance.now();
+        else s.at((performance.now() - t0) / 1000);
+      };
+      film = { part, sound: s, clock: setInterval(run, 30) };
+    }
+    relight();
+  };
+
   const head = make('header', '');
   const copy = make('button', '', word('copy'));
   copy.dataset.ui = 'sound-room-copy';
@@ -87,6 +114,7 @@ export function openSoundRoom(sound: () => Sound | null, open: (on: boolean) => 
   stop.addEventListener('click', () => {
     for (const l of around) now((s) => s.desk.loop(l, 0, 0.3));
     around.clear();
+    show(null);
     only(null);
   });
   head.append(make('h2', '', word('title')), make('p', '', word('hint')), stop, copy);
@@ -126,6 +154,8 @@ export function openSoundRoom(sound: () => Sound | null, open: (on: boolean) => 
     to.append(row);
   };
 
+  const films = section('film', 'wide');
+  for (const part of Object.keys(FILM) as FilmPart[]) item(films, part, word(`f-${part}`), null, button('lc-sound-play', word(`f-${part}`), () => show(film?.part === part ? null : part), () => film?.part === part));
   const music = section('music', 'wide');
   for (const place of Object.keys(PLACES) as Place[])
     for (const id of PLACES[place]) {
@@ -169,6 +199,7 @@ export function openSoundRoom(sound: () => Sound | null, open: (on: boolean) => 
   parent.append(root);
   return () => {
     clearInterval(again);
+    show(null);
     root.remove();
     open(false);
   };

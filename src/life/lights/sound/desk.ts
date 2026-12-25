@@ -78,6 +78,8 @@ export interface Desk {
   readonly ac: AudioContext;
   /** Where the music goes in. */
   readonly music: GainNode;
+  /** Where the sounds go in (a film's own; all others by `play`). */
+  readonly sounds: GainNode;
   /** The music may sound (its volume over nothing, the sound on). */
   readonly musicOn: boolean;
   readonly soundsOn: boolean;
@@ -237,6 +239,7 @@ export function createDesk(): Desk {
   const desk: Desk = {
     ac,
     music,
+    sounds,
     get musicOn() {
       return on && musicLevel > 0;
     },
