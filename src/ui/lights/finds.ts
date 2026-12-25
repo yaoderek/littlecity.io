@@ -304,7 +304,9 @@ export function createFindsUi(o: {
         const id = b.id;
         n.addEventListener('click', (ev) => {
           ev.stopPropagation();
-          if (!tapBubble(o.stage, id) && byId(id)?.what) o.say(ruinWants(byId(id)!), ...clicked);
+          // (Home 32.8) A ruin's house icon always answers: it is mended, or it says what it needs.
+          const f = byId(id);
+          if (!tapBubble(o.stage, id) && f?.kind === 'ruin') o.say(f.what ? ruinWants(f) : t('Bring a light near to mend it.'), ...clicked);
         });
         pills.append(n);
         pillNodes.set(b.id, n);
