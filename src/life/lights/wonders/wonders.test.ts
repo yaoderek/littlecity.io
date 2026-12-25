@@ -8,7 +8,6 @@ import type { Wonder } from '@/world/big/wonders';
 import { makeBabel } from './babel';
 import { channelOf, makeColossus } from './colossus';
 import { islesBridges, islesFalls, makeFloatingIsles } from './floating-isles';
-import { makeGreatLighthouse } from './great-lighthouse';
 import { makeIronCity } from './iron-city';
 import { gateOf, makeSeaWall } from './sea-wall';
 import { harbourOf, makeStarFortress } from './star-fortress';
@@ -46,13 +45,13 @@ export function posts(w: Wonder): { x: number; y: number; z: number; kind: strin
 const kindAt = (w: Wonder, x: number, y: number, z: number): string | undefined =>
   onOwnMap(w.across, () => w.blocks.find(([c]) => c === key(x, y, z))?.[1].kind);
 
+// (The Great Lighthouse is not here: its tower is drawn, @/parts/lights/great/pharos.)
 describe.each([
   ['upside-down', makeUpsideDown],
   ['sky-village', makeSkyVillage],
   ['colossus', makeColossus],
   ['babel', makeBabel],
   ['floating-isles', makeFloatingIsles],
-  ['great-lighthouse', makeGreatLighthouse],
   ['sea-wall', makeSeaWall],
   ['star-fortress', makeStarFortress],
   ['iron-city', makeIronCity],
@@ -129,14 +128,6 @@ describe('the Floating Isles', () => {
         expect(a.y).not.toBe(b.y);
       }
     });
-  });
-});
-
-describe('the Great Lighthouse', () => {
-  test('its light is the top of the sky, above the light of every other wonder (World 04)', () => {
-    const w = makeGreatLighthouse();
-    expect(w.light.y).toBe(63);
-    for (const other of [makeBabel(), makeColossus(), makeFloatingIsles(), makeSkyVillage(), makeUpsideDown()]) expect(other.light.y).toBeLessThan(w.light.y);
   });
 });
 

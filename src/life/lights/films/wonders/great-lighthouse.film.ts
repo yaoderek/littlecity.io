@@ -4,6 +4,9 @@
 //   stays black. Its birds leave the dead lamp. Then, once, the lens answers her own light: a glint, and it is gone.
 //   (It is never lit here: that is the end of the road, and hers to do.)
 
+import { CELL_H } from '@/core/grid';
+import { PHAROS } from '@/parts/lights/great/pharos';
+import { PLATEAU } from '../../wonders/great-lighthouse';
 import { herPlace } from '../her';
 import { Birds, glow, Many, share } from './stagecraft';
 import { defineWonder, type At } from './wonder';
@@ -24,9 +27,9 @@ export default defineWonder({
     { till: 12, move: 'rest', from: s.round(-24, s.r * 2.1, 5, s.top * 0.44, 50), to: s.round(-18, s.r * 2.3, 7, s.top * 0.45, 50) },
   ],
   plays(k, s) {
-    const c = (s.across - 1) / 2, lamp = s.world(c, s.top / 0.8 - 1.2, c), core = new Many(k.stage, glow('#fff6da'), 1), rays = new Many(k.stage, glow('#ffe3a6'), 4);
+    const lamp = { x: s.x, y: PLATEAU * CELL_H + PHAROS.lamp, z: s.z }, core = new Many(k.stage, glow('#fff6da'), 1), rays = new Many(k.stage, glow('#ffe3a6'), 4);
     const perch: At[] = [];
-    for (let i = 0; i < 14; i++) perch.push({ x: lamp.x + 3.5 * Math.cos(i * 1.9), y: lamp.y - 1 - (i % 4) * 2.2, z: lamp.z + 3.5 * Math.sin(i * 1.9) });
+    for (let i = 0; i < 14; i++) perch.push({ x: lamp.x + 8 * Math.cos(i * 1.9), y: lamp.y - 3.4, z: lamp.z + 8 * Math.sin(i * 1.9) });
     const birds = new Birds(k.stage, 42, { x: s.x, z: s.z, from: perch, at: 4.6, r: 19, high: s.top * 0.96, up: 9 });
     return {
       step(t) {

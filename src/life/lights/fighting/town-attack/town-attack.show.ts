@@ -34,7 +34,7 @@ import { num } from '@/i18n';
 import { hushAt, soundAt } from '../../sound/hooks';
 import { addFoeBar } from '../bar/bar';
 import { arcAt } from '../blast/arc';
-import { hitAt, splashAt, thudAt, warmHits } from '../blast/hit';
+import { hitAt, splashAt, stoneAt, thudAt, warmHits } from '../blast/hit';
 import { lookingFrom } from '../sight';
 import { filmShown } from '@/life/lights/films/hold';
 import { Coming, stagedAttack, tellLamps } from './acting';
@@ -191,6 +191,10 @@ function comeDown(st: State, f: AttackFall, a: Readonly<Attack> | null): void {
     const kill = a?.ships.some((s) => s.mode === 'sunk' && s.t < 0.3 && Math.hypot(s.x - f.x, s.z - f.z) < 1) ?? false;
     hitAt(st.fx, st.stage, f.x, SEA_Y + 0.6, f.z, { kill });
     return say('hit');
+  }
+  if (f.stone) {
+    stoneAt(st.fx, f.x, f.y, f.z, f.stone);
+    return say('thud');
   }
   if (f.on === 'miss') {
     const shape = raidsOf(st.stage).shape;

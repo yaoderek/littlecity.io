@@ -40,7 +40,7 @@ const gunsOf = (stage: LifeStage) => {
 blastsFrom((stage) => {
   const e = empireOf(stage);
   const d = e && contentOf(e, duel);
-  return d ? d.falls.filter((f) => isWonderGun(f.foe)) : [];
+  return d ? d.falls.filter((f) => isWonderGun(f.foe) && !f.stop) : [];
 });
 // A strike on a gun: a blast on its tower.
 blastsFrom((stage) => gunsOf(stage)?.blasts ?? [], null);

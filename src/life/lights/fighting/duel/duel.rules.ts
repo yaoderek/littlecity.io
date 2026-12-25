@@ -69,6 +69,8 @@ import { dropGear, hullShare, paceShare, pumpsEvery } from '@/empire/lights/sea/
 import { directionOf, HULL, headingOf, hullGap, drawnHullOf as craftHull, turnFrom, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { aimAlong, bowTurns, wayRound } from '@/empire/voyage/keepoff';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
+import { upHigh } from '../blast/aim-gun';
+import { stopBall, type Stopped } from '../blast/arc';
 
 export const DUEL = {
   /** The foe's ring round her ship (radius, columns): when its side first bears, and once laid. */
@@ -234,6 +236,8 @@ export interface DuelBall {
   volley?: true;
   /** (World 13) Hits it does if it strikes her (its foe's `armed.power`); left out: one. */
   power?: number;
+  /** (Lighthouses 11) What stood in its way: it bursts there. */
+  stop?: Stopped;
 }
 
 export interface DuelFall {
@@ -242,6 +246,7 @@ export interface DuelFall {
   z: number;
   at: number;
   hit: boolean;
+  stop?: Stopped;
 }
 
 /**
@@ -951,18 +956,20 @@ export default defineRules<DuelBag, Duel>({
       const n = f.armed!.volley ?? 1;
       const power = f.armed!.power && f.armed!.power > 1 ? { power: f.armed!.power } : {};
       const [kx, kz] = directionOf(f.heading ?? 0);
+      // (Lighthouses 11) A ball stops on what stands in its way; a gun up on a wall fires over its own.
+      const stopped = (b: DuelBall): DuelBall => stopBall(ctx.world, ctx.ground, b, { ...(f.muzzle === undefined ? {} : { muzzle: f.muzzle }), through: upHigh(f) });
       for (let i = 0; i < n; i++) {
         const ang = rand(seed, 'duel', bag.shots, 'a') * Math.PI * 2;
         const d = Math.sqrt(rand(seed, 'duel', bag.shots, 'r')) * r;
         bag.shots++;
         if (n === 1) {
-          balls.push({ foe: f.id, fromX: f.x, fromZ: f.z, x: c.x + Math.cos(ang) * d, z: c.z + Math.sin(ang) * d, fired: t, lands: t + DUEL.flight, craft: her.key, ...power });
+          balls.push(stopped({ foe: f.id, fromX: f.x, fromZ: f.z, x: c.x + Math.cos(ang) * d, z: c.z + Math.sin(ang) * d, fired: t, lands: t + DUEL.flight, craft: her.key, ...power }));
           break;
         }
         // (Fighting 15) A broadside: gun by gun from bow to stern, each ball as far along its keel as its gun stands.
         const k = ((n - 1) / 2 - i) * DUEL.spread, at = t + i * DUEL.ripple;
         const sa = rand(seed, 'duel', bag.shots, 's') * Math.PI * 2, sd = Math.sqrt(rand(seed, 'duel', bag.shots, 'd')) * DUEL.scatter;
-        const ball: DuelBall = { foe: f.id, fromX: f.x + kx * k, fromZ: f.z + kz * k, x: c.x + Math.cos(ang) * d + kx * k + Math.cos(sa) * sd, z: c.z + Math.sin(ang) * d + kz * k + Math.sin(sa) * sd, fired: at, lands: at + DUEL.flight, craft: her.key, volley: true, ...power };
+        const ball = stopped({ foe: f.id, fromX: f.x + kx * k, fromZ: f.z + kz * k, x: c.x + Math.cos(ang) * d + kx * k + Math.cos(sa) * sd, z: c.z + Math.sin(ang) * d + kz * k + Math.sin(sa) * sd, fired: at, lands: at + DUEL.flight, craft: her.key, volley: true, ...power });
         if (i === 0) balls.push(ball);
         else queued.push(ball);
       }
@@ -1210,7 +1217,7 @@ export default defineRules<DuelBag, Duel>({
           }
           const now = seen.find((o) => o.key === b.craft);
           const hit = !!now && !gone(now.craft) && (hyp(b.x - now.x, b.z - now.z) <= DUEL.hit || (!!b.volley && onHull(boxOfShip(now), b.x, b.z)));
-          falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
+          falls.push({ foe: b.foe, x: b.x, z: b.z, at: b.lands, hit, ...(b.stop ? { stop: b.stop } : {}) });
           if (hit) hurt(now!.craft, b.power ?? 1);
           // A boarder whose ball struck her at the helm closes to lay alongside.
           const by = aims.get(b.foe), bf = by && foeById(ctx, b.foe);

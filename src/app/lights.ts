@@ -46,6 +46,7 @@ import { nearSoon } from './near-soon';
 import { geographySoon } from '@/world/big/geography/soon';
 import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
+import { pharosGround } from '@/life/lights/wonders/great-lighthouse';
 import { layRuins, onRuin, ruinGround } from '@/world/big/ruins';
 import { setBuildGate } from '@/world/world';
 import { cellsOfKind } from '@/world/standing';
@@ -415,7 +416,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       return field.bytes;
     },
   };
-  const ruins = ruinGround(boot.plan.finds);
+  // (Lighthouses 11: nor under the Great Lighthouse's drawn tower.)
+  const ruins = new Set([...ruinGround(boot.plan.finds), ...pharosGround()]);
   setBuildGate((e) => onRuin(ruins, e) ?? mayBuild(landMask, e));
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
   let dressing: DressingPlan | null = null;

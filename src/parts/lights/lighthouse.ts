@@ -9,6 +9,7 @@
 //   rock      black and white, its foot flaring wide into the rock as a sea rock's tower does (Wreckers' Rock)
 //   harbour   short and white with one broad red band, on a square stone base: a town's mole
 //   great     the stripes again, half as tall once more, with a second gallery: an old world's Great one
+//   pharos    the Great Lighthouse over its city (./great/pharos.ts)
 //
 // Dead: its paint weathered to dust and fallen off in patches down to the stone, a crack down the wall, its panes dark
 // and some gone, its roof faded and slipped, ivy up its landward side. Solid always. Lit: its paint fresh, its panes and
@@ -27,8 +28,12 @@ import { PALETTE } from '@/style/palette';
 import { DUSKY } from '@/style/animation';
 import { cached } from './art';
 import { FINDS_LOOK } from './finds';
+import { PHAROS, PHAROS_FOOT, PHAROS_SHAPE, pharosMesh } from './great/pharos';
 
-export type TowerLook = 'stripes' | 'stone' | 'rock' | 'harbour' | 'great';
+export type TowerLook = 'stripes' | 'stone' | 'rock' | 'harbour' | 'great' | 'pharos';
+
+/** Those built here from one shape. */
+type Built = Exclude<TowerLook, 'pharos'>;
 
 /** The Free game's lighthouse, this many times over. */
 const BIG = 1.9;
@@ -48,7 +53,7 @@ interface Shape {
   scale: number;
 }
 const FOOT = MONUMENTS.lightRadiusFoot * BIG, TOP = MONUMENTS.lightRadiusTop * BIG;
-const SHAPES: Readonly<Record<TowerLook, Shape>> = {
+const SHAPES: Readonly<Record<Built, Shape>> = {
   stripes: { r0: FOOT, r1: TOP, deck: 5.9, bands: 5, flare: 0, second: 0, scale: 1 },
   stone: { r0: FOOT * 1.04, r1: TOP * 1.06, deck: 5.7, bands: 3, flare: 0, second: 0, scale: 1 },
   rock: { r0: FOOT * 0.94, r1: TOP, deck: 6.2, bands: 6, flare: 0.42, second: 0, scale: 1 },
@@ -61,8 +66,18 @@ const RAIL = MONUMENTS.railHeight * BIG, OUT = MONUMENTS.galleryOut * BIG;
 
 /** The lamp's middle and the roof's tip over a tower's foot, and its wall's radius at the foot. */
 export function towerSize(look: TowerLook): { lamp: number; top: number; r: number } {
+  if (look === 'pharos') return { ...PHAROS, r: PHAROS_FOOT };
   const s = SHAPES[look];
   return { lamp: (s.deck + (ROOM.sill + ROOM.glass) / 2) * s.scale, top: (s.deck + ROOM.tip + 0.1) * s.scale, r: (s.r0 + s.flare) * s.scale };
+}
+
+/** A tower's drawn shape: how wide it stands at each height, [radius, height] from its foot up. Not `whole`: a stump. */
+export function towerOutline(look: TowerLook, whole = true): readonly (readonly [number, number])[] {
+  if (look === 'pharos') return PHAROS_SHAPE;
+  const s = SHAPES[look], k = s.scale;
+  if (!whole) return [[(s.r0 + s.flare) * k, 0], [wall(s, 1.2) * k, 1.2 * k]];
+  const out: [number, number][] = [0, 0.15, 0.3, 0.5, 1].map((u) => [wall(s, s.deck * u) * k, s.deck * u * k]);
+  return [...out, [ROOM.r * 1.2 * k, s.deck * k], [ROOM.r * 1.2 * k, (s.deck + ROOM.glass) * k], [0.05, (s.deck + ROOM.tip) * k]];
 }
 
 const wall = (s: Shape, y: number): number => {
@@ -85,7 +100,7 @@ interface Paint {
   color: string;
   pattern: PatternId;
 }
-function bandPaint(look: TowerLook, i: number, n: number, dead: boolean): Paint {
+function bandPaint(look: Built, i: number, n: number, dead: boolean): Paint {
   const fromTop = n - 1 - i;
   let color: string, pattern: PatternId = PATTERN.plaster;
   if (look === 'stone') {
@@ -98,7 +113,7 @@ function bandPaint(look: TowerLook, i: number, n: number, dead: boolean): Paint 
 }
 
 /** The wall from y0 to y1, in its bands. */
-function shaft(b: MeshBuilder, look: TowerLook, y0: number, y1: number, dead: boolean): void {
+function shaft(b: MeshBuilder, look: Built, y0: number, y1: number, dead: boolean): void {
   const s = SHAPES[look];
   const h = s.deck / s.bands;
   for (let i = 0; i < s.bands; i++) {
@@ -135,7 +150,7 @@ function patch(b: MeshBuilder, s: Shape, a: number, w: number, y0: number, y1: n
 }
 
 /** The years on a dead tower between y0 and y1: paint gone down to the stone, and a crack running down the wall. */
-function years(b: MeshBuilder, look: TowerLook, y0: number, y1: number): void {
+function years(b: MeshBuilder, look: Built, y0: number, y1: number): void {
   const s = SHAPES[look];
   const inside = (y: number): boolean => y > y0 + 0.1 && y < y1 - 0.1;
   if (look !== 'stone')
@@ -168,7 +183,7 @@ function years(b: MeshBuilder, look: TowerLook, y0: number, y1: number): void {
 }
 
 /** Ivy climbing the wall up to `high`, thick at the foot, fingers higher. */
-function ivy(b: MeshBuilder, look: TowerLook, high: number): void {
+function ivy(b: MeshBuilder, look: Built, high: number): void {
   const s = SHAPES[look];
   b.setPattern(PATTERN.leaves);
   const rnd = (i: number, k: number): number => {
@@ -207,7 +222,7 @@ function gallery(b: MeshBuilder, s: Shape, y: number, dead: boolean): void {
 }
 
 /** The lantern room and its roof, its floor at y 0. */
-function lantern(b: MeshBuilder, look: TowerLook, dead: boolean): void {
+function lantern(b: MeshBuilder, look: Built, dead: boolean): void {
   const { r, sill, glass, tip } = ROOM;
   const red = dead ? worn(PALETTE.red, 0.5, '#7f6a60') : PALETTE.red;
   b.with({ color: dead ? worn(PALETTE.white, 0.5) : PALETTE.white, pattern: PATTERN.none, ink: 'kerb' }, () => b.lathe([[r + 0.06, 0], [r + 0.06, sill], [r, sill]], { segments: 16 }));
@@ -229,7 +244,7 @@ function lantern(b: MeshBuilder, look: TowerLook, dead: boolean): void {
 }
 
 /** What it stands on: the headland's own rock, gathered round its foot and running down past the ground. */
-function footing(b: MeshBuilder, look: TowerLook, dead: boolean): void {
+function footing(b: MeshBuilder, look: Built, dead: boolean): void {
   const s = SHAPES[look];
   const r = s.r0 + s.flare;
   if (look === 'harbour') {
@@ -242,7 +257,7 @@ function footing(b: MeshBuilder, look: TowerLook, dead: boolean): void {
   });
 }
 
-function openings(b: MeshBuilder, look: TowerLook, y0: number, y1: number, dead: boolean): void {
+function openings(b: MeshBuilder, look: Built, y0: number, y1: number, dead: boolean): void {
   const s = SHAPES[look];
   const frame = dead ? worn(PALETTE.white, 0.45) : PALETTE.white;
   const foot = look === 'harbour' ? 0.34 : 0.26;
@@ -263,6 +278,7 @@ const scaled = (b: MeshBuilder, k: number, draw: () => void): void => void b.at(
 
 /** A whole tower, dead or lit. */
 export function towerMesh(look: TowerLook, state: 'dead' | 'lit'): MeshData {
+  if (look === 'pharos') return pharosMesh(state);
   return cached(`lighthouse-${look}-${state}`, () => {
     const s = SHAPES[look], dead = state === 'dead';
     const b = new MeshBuilder({ ink: `lighthouse-${look}` });

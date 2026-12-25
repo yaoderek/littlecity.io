@@ -63,6 +63,8 @@ import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
 import { directionOf, headingOf, drawnHullOf as craftHull, HULL_GAP, hullGap, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
+import { upHigh } from '../blast/aim-gun';
+import { raise, stopBall, type Stopped } from '../blast/arc';
 import { boxOfFoe, hullLeft } from '../duel/duel.rules';
 import { heldOf } from '../kraken/held';
 import { battleOf, dangersOf } from '../mate/danger';
@@ -198,6 +200,11 @@ export interface FleetBall {
   z: number;
   fired: number;
   lands: number;
+  /** (Fighting 35) Laid on a gun up there: how high, and how much higher it is lobbed (../blast/arc.ts `raise`). */
+  y?: number;
+  lob?: number;
+  /** (Lighthouses 11) What stood in its way: it bursts there. */
+  stop?: Stopped;
 }
 
 export interface FleetFall {
@@ -207,6 +214,7 @@ export interface FleetFall {
   z: number;
   at: number;
   hit: boolean;
+  stop?: Stopped;
 }
 
 /** What happened, for the drawing: a ship going home, an order done. */
@@ -1212,10 +1220,14 @@ export default defineRules<FleetBag, Fleet>({
       loaded.set(slot, t + reloadOf(kind, FLEET_GUN.reload) * reloadShare(s.content.shop, gearKey(key)) * (lead?.key === key ? MATE.reload : 1));
       const w = foeWas.get(foe.id);
       const cx = foe.x + (w?.vx ?? 0) * FLEET_GUN.flight, cz = foe.z + (w?.vz ?? 0) * FLEET_GUN.flight;
+      // (Lighthouses 11) Her fleet's balls stop on what stands in their way; at a gun up on a wall they are lobbed over it, as hers.
+      const y = upHigh(foe) ? foe.muzzle! : undefined;
+      const up = y === undefined ? null : raise(ctx.world, at.x, at.z, { x: cx, y, z: cz }, ctx.ground);
+      const high = y === undefined ? {} : { y, ...(up!.lob ? { lob: up!.lob } : {}) };
       for (let i = 0; i < guns; i++) {
         const a = rand(seed, 'fleet', bag.shots, i, 'a') * Math.PI * 2;
         const d = Math.sqrt(rand(seed, 'fleet', bag.shots, i, 'r')) * FLEET_GUN.own;
-        balls.push({ ship: key, foe: foe.id, fromX: at.x, fromZ: at.z, x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, fired: t, lands: t + FLEET_GUN.flight });
+        balls.push(stopBall(ctx.world, ctx.ground, { ship: key, foe: foe.id, fromX: at.x, fromZ: at.z, x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, fired: t, lands: t + FLEET_GUN.flight, ...high }, { ...(y === undefined ? {} : { at: y }), lob: up?.lob ?? 0, through: up?.lands === false }));
       }
       bag.shots++;
     }
@@ -1619,7 +1631,7 @@ export default defineRules<FleetBag, Fleet>({
           }
           const f = foeById(ctx, b.foe);
           const hit = !!f && hyp(b.x - f.x, b.z - f.z) <= f.r;
-          falls.push({ ship: b.ship, foe: b.foe, x: b.x, z: b.z, at: b.lands, hit });
+          falls.push({ ship: b.ship, foe: b.foe, x: b.x, z: b.z, at: b.lands, hit, ...(b.stop ? { stop: b.stop } : {}) });
           if (hit) {
             // (Sea 29) Her equipment: heavy shot counts more (parts add up), chain shot tears sails, fire shot burns.
             const gk = gearKey(b.ship), fx = shotFxOf(s.content.shop, gk);

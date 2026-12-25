@@ -21,10 +21,10 @@ afterAll(() => {
 const saved = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/before-cathedral-2.json.gz', import.meta.url))).toString());
 
 test('a save from before the new Colossus is known as one with only that wonder changed', () => {
-  expect(onlyRecipes(outerHash(7, { colossus: 1 }), 7)).toEqual(['colossus']);
+  expect(onlyRecipes(outerHash(7, { colossus: 1, 'great-lighthouse': 1 }), 7)).toEqual(['colossus', 'great-lighthouse']);
 });
 
-test.each([['before both', null], ['between the two', { colossus: 1 }]] as const)('a save of %s opens with the new giant, all she had seen kept', async (_, was) => {
+test.each([['before both', null], ['between the two', { colossus: 1, 'great-lighthouse': 1 }]] as const)('a save of %s opens with the new giant, all she had seen kept', async (_, was) => {
   const save = structuredClone(saved);
   if (was) save.state.outer = outerHash(7, was);
   const seen = new Uint8Array(save.size * save.size);

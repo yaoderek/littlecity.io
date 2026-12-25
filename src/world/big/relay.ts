@@ -45,6 +45,10 @@ export type Ground = [number, number, number];
  * named here built otherwise. No land moved, so only the changed wonder's own water is laid anew.
  */
 const BEFORE: readonly Readonly<Record<string, number>>[] = [
+  // (Lighthouses 11: the Great Lighthouse's tower drawn, its city moved off its foot; its land is as it was.)
+  { 'great-lighthouse': 1 },
+  { cathedral: 1, colossus: 1, 'great-lighthouse': 1 },
+  { colossus: 1, 'great-lighthouse': 1 },
   { cathedral: 1, colossus: 1 },
   // (World 18: the Colossus sculpted; its land is as it was.)
   { colossus: 1 },

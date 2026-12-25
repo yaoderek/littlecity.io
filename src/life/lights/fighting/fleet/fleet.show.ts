@@ -21,7 +21,7 @@ import { useFleetPoses, type FleetPose as BattlePose } from './afloat';
 import { empireOf } from '@/life/lights/empire';
 import gun, { type Ball } from '@/life/lights/sea/acts/gun.rules';
 import { hullSide, smoke } from '@/life/lights/sea/acts/gun.show';
-import { hitAt, splashAt as bigSplashAt, thudAt, warmHits } from '../blast/hit';
+import { hitAt, splashAt as bigSplashAt, stopAt, thudAt, warmHits } from '../blast/hit';
 import { fleshAt } from '../kraken/flesh';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { fleetOf } from '@/life/lights/ships/fleet.system';
@@ -150,8 +150,8 @@ function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
       st.flights.splice(i, 1);
       continue;
     }
-    const dx = b.x - fl.from.x, dz = b.z - fl.from.z, dy = SEA_Y + 0.35 - fl.from.y;
-    const high = ARC.base + Math.hypot(dx, dz) * ARC.by;
+    const dx = b.x - fl.from.x, dz = b.z - fl.from.z, dy = (b.stop?.y ?? b.y ?? SEA_Y + 0.35) - fl.from.y;
+    const high = ARC.base + Math.hypot(dx, dz) * ARC.by + (b.lob ?? 0);
     const ball = BALL * readScale();
     fl.h.setMatrix(place(fl.from.x + dx * u, fl.from.y + dy * u + arc(u) * high, fl.from.z + dz * u, 0, ball, ball, ball, st.m));
   }
@@ -166,7 +166,8 @@ function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
         const foe = foeNow(st, fall.foe);
         const at = foe ? hullSide(fall, foe) : fall;
         hitAt(st.fx, st.stage, at.x, SEA_Y + 0.6, at.z, { kill: !foe || foe.taken >= foe.hits, flesh: fleshAt(st.stage, fall.x, fall.z) });
-      } else if (seaOf(st.stage)?.voyage.solid(fall.x, fall.z)) thudAt(st.fx, fall.x, SEA_Y + 0.3, fall.z);
+      } else if (fall.stop) stopAt(st.fx, fall.x, fall.z, fall.stop);
+      else if (seaOf(st.stage)?.voyage.solid(fall.x, fall.z)) thudAt(st.fx, fall.x, SEA_Y + 0.3, fall.z);
       else bigSplashAt(st.fx, st.stage, fall.x, fall.z);
     });
   }

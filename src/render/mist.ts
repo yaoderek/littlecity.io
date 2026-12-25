@@ -534,6 +534,9 @@ export const WONDER_BOXES: readonly (readonly [number, number, number, number])[
 /** `close`: under whole cloud a wonder is its silhouette, its own colours and lines coming through from `close` + 30
  * columns in to `close` (composite.ts). */
 export const WONDER_SIGHT = { reach: 300, fade: 25, near: 0.72, far: 0.5, close: 35 } as const;
+/** (Lighthouses 11) The Great Lighthouse is seen from twice as far as any other: its box, and that reach (columns). */
+const GREAT_BOX = slotBox(SLOTS.find((s) => s.id === 'great-lighthouse')!);
+const GREAT_REACH = 620;
 export const SPREAD_SMALL = 0.5;
 /**
  * (Lighthouses 10) What else stands over the mist as a wonder does: the dark lighthouses she is to light, each a small
@@ -554,7 +557,7 @@ export function wondersNear(x: number, z: number, out: readonly { set(x: number,
   let n = 0;
   for (const boxes of [WONDER_BOXES, TOWER_BOXES])
     for (const [x0, z0, x1, z1] of boxes)
-      if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < WONDER_SIGHT.reach) out[n++]!.set(x0, z0, x1, z1);
+      if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < (x0 === GREAT_BOX[0] && z0 === GREAT_BOX[1] ? GREAT_REACH : WONDER_SIGHT.reach)) out[n++]!.set(x0, z0, x1, z1);
   return n;
 }
 
@@ -776,8 +779,10 @@ float mistWonder(vec3 wp, vec2 eye, float fogY){
     if (wp.x >= b.x && wp.z >= b.y && wp.x < b.z && wp.z < b.w) inside = 1.0;
   }
   float d = length(wp.xz - eye);
+  bool great = wp.x >= ${GREAT_BOX[0].toFixed(1)} && wp.z >= ${GREAT_BOX[1].toFixed(1)} && wp.x < ${GREAT_BOX[2].toFixed(1)} && wp.z < ${GREAT_BOX[3].toFixed(1)};
+  float reach = great ? ${GREAT_REACH.toFixed(1)} : ${WONDER_SIGHT.reach.toFixed(1)};
   return inside * mix(${WONDER_SIGHT.near.toFixed(2)}, ${WONDER_SIGHT.far.toFixed(2)}, smoothstep(40.0, ${WONDER_SIGHT.reach.toFixed(1)}, d))
-    * (1.0 - smoothstep(${(WONDER_SIGHT.reach - WONDER_SIGHT.fade).toFixed(1)}, ${WONDER_SIGHT.reach.toFixed(1)}, d));
+    * (1.0 - smoothstep(reach - ${WONDER_SIGHT.fade.toFixed(1)}, reach, d));
 }
 // (Platform 33) How far a point is from the nearest ship's clearing (columns; negative inside it, before its billows).
 float mistLampAway(vec2 xz){
