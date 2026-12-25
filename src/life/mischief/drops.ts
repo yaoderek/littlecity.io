@@ -36,7 +36,7 @@ import { phoneSized } from '../quality';
 /** Pieces lying or falling at once, at most; milliseconds a frame spent working falls out; seconds one waits its turn. */
 const MOST = 320, FRAME_MS = 3, WAIT = 0.7;
 /** Pieces there may be before the small things go into dust; seconds a line swings. */
-const SMALL = 200, SWING = 4;
+const SMALL = 130, SWING = 4;
 /** A thing this tall (world units) goes over like a tower; a lower one drops and tumbles. */
 const TALL = 1.5;
 
@@ -165,6 +165,31 @@ function bitsOf(mesh: MeshData, lengths: number, halves: boolean): Bit[] {
     out.push({ mesh: soup.build(), mid, pts: pointsOf(g, mid) });
   }
   by.set(k, out);
+  return out;
+}
+
+const wholes = new WeakMap<MeshData, Bit[]>();
+/** A small thing that falls whole: its own mesh, and points enough of it to lie by. */
+function wholeBit(mesh: MeshData): Bit[] {
+  const had = wholes.get(mesh);
+  if (had) return had;
+  const p = mesh.position, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], ends = new Set<number>();
+  for (let a = 0; a < 3; a++) {
+    let i0 = 0, i1 = 0;
+    for (let i = a; i < p.length; i += 3) {
+      if (p[i]! < lo[a]!) [lo[a], i0] = [p[i]!, i - a];
+      if (p[i]! > hi[a]!) [hi[a], i1] = [p[i]!, i - a];
+    }
+    ends.add(i0).add(i1);
+  }
+  const step = Math.max(1, Math.ceil(p.length / 3 / 40)) * 3;
+  for (let i = 0; i < p.length; i += step) ends.add(i);
+  const mid: [number, number, number] = [(lo[0]! + hi[0]!) / 2, (lo[1]! + hi[1]!) / 2, (lo[2]! + hi[2]!) / 2];
+  const pts = new Float32Array(ends.size * 3);
+  let n = 0;
+  for (const i of ends) for (let a = 0; a < 3; a++) pts[n++] = p[i + a]! - mid[a]!;
+  const out = [{ mesh, mid, pts }];
+  wholes.set(mesh, out);
   return out;
 }
 
@@ -467,7 +492,8 @@ export class Drops {
     }
     const { cloth = false } = s.spec, m = s.at;
     const lengths = s.spec.lengths ?? 0;
-    let bits = bitsOf(s.spec.mesh(), lengths, s.spec.halves ?? false);
+    const own = s.spec.small ? s.spec.mesh() : null, lit = own?.pattern.some((q) => q === PATTERN.glow || q === PATTERN.glass);
+    let bits = own && !lit ? wholeBit(own) : bitsOf(s.spec.mesh(), lengths, s.spec.halves ?? false);
     if (bits.length > room) bits = bitsOf(s.spec.mesh(), 0, false);
     // The way it was drawn (its turn and size), and its points as they stood round their middles.
     let lo = Infinity, hi = -Infinity, wide = 0;

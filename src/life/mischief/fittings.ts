@@ -8,6 +8,7 @@
 //
 // Empire only, as all of the rule is.
 
+import { slice } from '@/core/slices';
 import type { CellKey } from '@/core/grid';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, StructureId } from '@/resolve/plan';
 import { dressingParts, socketOf } from '@/resolve/parts';
@@ -26,6 +27,9 @@ const THINGS: ReadonlySet<string> = new Set(['weathervane', 'bell', 'mill-cap', 
 const ENDS: ReadonlySet<string> = new Set(['smoke', 'window-light', 'lighthouse-beam', 'beam-glow', 'water-jet', 'insect', 'leaf']);
 const BIG: ReadonlySet<string> = new Set(['mill-cap', 'windmill-sails', 'water-wheel', 'port-crane', 'barracks', 'work-yard', 'statue', 'street-tree', 'maypole']);
 
+/** Milliseconds a frame spent taking them off their walls. */
+const TAKE_MS = 1.5;
+
 interface Line { stood: Stood; spec: StandSpec; holds: StructureId }
 
 export class Fittings {
@@ -34,7 +38,17 @@ export class Fittings {
   private ruined: ReadonlySet<StructureId> | null = null;
   /** Swinging from one end: they fall when that goes too. */
   private lines: Line[] = [];
+  private readonly waiting: (() => void)[] = [];
   constructor(private readonly ctx: SystemContext) {}
+
+  /** Takes a few of them down each frame: hundreds in one were a frame of 60 ms. */
+  step(): void {
+    if (this.waiting.length === 0) return;
+    const till = performance.now() + slice(TAKE_MS);
+    let n = 0;
+    while (n < this.waiting.length && (n === 0 || performance.now() < till)) this.waiting[n++]!();
+    this.waiting.splice(0, n);
+  }
 
   town(next: Town): void {
     if (!footingCounts()) return;
@@ -85,9 +99,11 @@ export class Fittings {
     for (const f of falls) ended.add(f.item);
     if (ended.size === 0) return;
     letGo?.(ended);
-    for (const { item, line } of falls) {
-      const had = stage.detach(item);
-      if (!had) continue;
+    // (Those that only end: out of the picture too, not left standing without their behaviour.)
+    for (const i of ended) if (ENDS.has(i.type)) stage.detach(i);
+    for (const { item, line } of falls) this.waiting.push(() => {
+      const had = stage.detach?.(item);
+      if (!had) return;
       const mesh = had.mesh, type = item.type;
       const spec: StandSpec = { mesh: () => mesh, at: had.at, on: this.under(item, shape, fresh, cellsOf), cloth: CLOTH.has(type), small: !BIG.has(type), ...(type === 'barracks' || type === 'work-yard' ? { lengths: 0.9, halves: true } : {}) };
       if (line) {
@@ -97,13 +113,11 @@ export class Fittings {
           const swung: StandSpec = { ...spec, line: { span, end: line.end } };
           const stood = drops.fall(swung);
           if (line.holds !== undefined) this.lines.push({ stood, spec: swung, holds: line.holds });
-          continue;
+          return;
         }
       }
       drops.fall(spec);
-    }
-    // (Those that only end: out of the picture too, not left standing without their behaviour.)
-    for (const i of ended) if (ENDS.has(i.type)) stage.detach(i);
+    });
   }
 
   /** The ruined blocks it goes with: its wreck lies for as long as they do. */

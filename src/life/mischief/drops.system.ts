@@ -18,6 +18,7 @@ export default defineSystem<{ d: Drops; f: Fittings; off: () => void }>({
     st.f.town(next);
   },
   update(st, dt) {
+    st.f.step();
     st.d.step(dt);
   },
   dispose(st) {
