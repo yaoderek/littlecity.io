@@ -7,6 +7,8 @@ export function dismissLoader(doc: Document = document): void {
   if (!el || el.dataset.state === 'done') return;
   gone = doc;
   el.dataset.state = 'done';
+  // (Slice 07) A new Empire's opening keeps the drawing up until its first picture can follow it, and takes it away itself.
+  if (el.dataset.kept) return;
   if (doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches) return el.remove();
   el.addEventListener('transitionend', (e) => {
     if (e.target === el) el.remove();
