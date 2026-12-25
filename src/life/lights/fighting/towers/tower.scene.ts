@@ -8,7 +8,7 @@ import { offTower } from './off-tower.scene';
 export default defineScene({
   id: 'tower',
   name: 'A lookout tower on a peak',
-  sees: 'Her galleon at the helm by day 24 columns off a Red Sails lookout high on a stack: its brazier flares, its two guns turn to her under red pins, and the hand points at it.',
+  sees: 'Her galleon at the helm by day 24 columns off a Red Sails lookout high on a stack: its brazier flares, its two guns turn to her, and the hand points at it.',
   from: 'voyage',
   make: (kit) => offTower(kit) ?? kit.look,
   up: (lc) => void lc.sea?.takeHelm(),
