@@ -160,7 +160,7 @@ export function shipPicture(kind: ShipKind): string {
 
 /** (Home 37) Her portrait, drawn from her real hull (tools/ships/pictures.mjs), or its `lines` alone: the shop's tiles and the unlock. */
 function shipPortrait(kind: ShipKind, lines = false): HTMLElement {
-  return el('img', { class: 'lc-ship-portrait', attrs: { src: `${import.meta.env.BASE_URL}guide/ships/${kind}${lines ? '-lines' : ''}.webp`, alt: '', width: '640', height: '480', decoding: 'sync', draggable: 'false' } });
+  return el('img', { class: 'lc-ship-portrait', attrs: { src: `${import.meta.env.BASE_URL}ships/${kind}${lines ? '-lines' : ''}.webp`, alt: '', width: '640', height: '480', decoding: 'sync', draggable: 'false' } });
 }
 
 /** A ship's name as the cards write it. */

@@ -1,4 +1,4 @@
-// Draws every ship's two pictures for the shipyard's shop into public/guide/ships: <kind>.webp in colour, <kind>-lines.webp
+// Draws every ship's two pictures for the shipyard's shop into public/ships: <kind>.webp in colour, <kind>-lines.webp
 // as the drawing that unrolls when she is unlocked. Needs python3 with Pillow for the webp. About half a minute.
 //   node tools/ships/pictures.mjs [kind ...]
 import { execFileSync } from 'node:child_process';
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { loadModule, ROOT } from '../lib/vite.mjs';
 
 const { mod, close } = await loadModule('/tools/ships/pictures.main.ts');
-const out = path.join(ROOT, 'public/guide/ships'), tmp = mkdtempSync(path.join(tmpdir(), 'ships-'));
+const out = path.join(ROOT, 'public/ships'), tmp = mkdtempSync(path.join(tmpdir(), 'ships-'));
 mkdirSync(out, { recursive: true });
 const jobs = [];
 for (const kind of process.argv.length > 2 ? process.argv.slice(2) : mod.KINDS) {
