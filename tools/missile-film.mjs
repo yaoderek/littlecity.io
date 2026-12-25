@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global setTimeout, requestAnimationFrame, performance, document, window, createImageBitmap, OffscreenCanvas */
+/* global setTimeout, requestAnimationFrame, performance, createImageBitmap, OffscreenCanvas, Buffer */
 // (Fighting 36) A whole flight of the submersible's missile, flown by a script in a headless browser and pictured as it goes.
 //   tools/turn.sh gpu node tools/missile-film.mjs --scene missile --plan city --label a [--every 0.25] [--width 1440 --height 900]
 // Pictures: .context/tmp/missile/<label>/f<nn>.jpg and strip.jpg; prints the frames' times in flight.
