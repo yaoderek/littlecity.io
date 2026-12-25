@@ -12,7 +12,9 @@
 // Missions after it was tapped or done with.
 
 import { burnFoe, foesOf, slowFoe, strikeFoe, type Foe } from '@/empire/lights/fighting/foes';
+import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
+import { hersIn } from '@/empire/lights/shared/own';
 import { directionOf } from '@/empire/voyage/sailing';
 import { isBoss } from '../../sea/missile/missile.rules';
 import { givePowerOf, heldOf } from '../powers/powers';
@@ -75,6 +77,8 @@ export interface RaidTools {
   /** After her first raid with them: "Guard your harbour" waits in the Missions, till it is done with. */
   readonly guard: ToolsBag['guard'];
   setGuard(to: ToolsBag['guard']): void;
+  /** A Cannon of hers stands, or an armed ship lies in her harbour. */
+  guarded(): boolean;
   held(p: ToolPower): number;
   /** The ships of a raid on her town now. */
   raiders(): readonly Foe[];
@@ -89,6 +93,7 @@ export default defineRules<ToolsBag, RaidTools>({
     return { given: o.given === true, taught: o.taught === true, guard: o.guard === 'wanted' || o.guard === 'done' ? o.guard : 'no' };
   },
   install({ ctx, bag }) {
+    let looked: { world: typeof ctx.world; is: boolean } | null = null;
     const change = (): void => ctx.emit('changed', null);
     return {
       api: {
@@ -116,6 +121,13 @@ export default defineRules<ToolsBag, RaidTools>({
           if (bag.guard === to) return;
           bag.guard = to;
           change();
+        },
+        guarded() {
+          if (ctx.s.ships.some((s) => s.state === 'idle' && SHIP_WAR.guns[s.kind] > 0)) return true;
+          const world = ctx.world;
+          if (!world) return false;
+          if (looked?.world !== world) looked = { world, is: hersIn(world, ctx.s).some((c) => world.blocks.get(c)?.kind === 'cannon' && !world.blocks.get(c)?.ruin) };
+          return looked.is;
         },
         held: (p) => heldOf(ctx, p),
         raiders: () => foesOf(ctx).filter((f) => f.afloat && f.id.startsWith(ATTACK_PREFIX)),

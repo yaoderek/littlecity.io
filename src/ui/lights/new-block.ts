@@ -23,8 +23,8 @@ const SIZE = 34;
 
 export interface NewBlocks {
   readonly el: HTMLElement;
-  /** These kinds just came to the bar. */
-  show(kinds: readonly string[]): void;
+  /** These kinds just came to the bar. (Fighting 37) `say`: other words than "New block", by the thing's name on the bar. */
+  show(kinds: readonly string[], say?: (name: string) => string): void;
   /** The kinds flying now (tests, the console). */
   flying(): string[];
   dispose(): void;
@@ -34,6 +34,7 @@ export function createNewBlocks(o: { root: () => HTMLElement | null; tray: () =>
   const layer = el('div', { class: 'lc-new-blocks', attrs: { 'data-ui': 'new-blocks' } });
   const queue: string[] = [];
   const now: string[] = [];
+  const says = new Map<string, (name: string) => string>();
   let timer = 0;
   let busy = false;
   let said: HTMLElement | null = null;
@@ -76,7 +77,7 @@ export function createNewBlocks(o: { root: () => HTMLElement | null; tray: () =>
     const b = box();
     const name = trayItem(kind as ItemId, true).label;
     said?.remove();
-    const w = el('div', { class: 'lc-unlock lc-new-block-said', attrs: { 'data-ui': 'new-block', 'data-kind': kind, role: 'status' } }, [el('strong', { text: lines.line('newblock.one', { name }) })]);
+    const w = el('div', { class: 'lc-unlock lc-new-block-said', attrs: { 'data-ui': 'new-block', 'data-kind': kind, role: 'status' } }, [el('strong', { text: says.get(kind)?.(name) ?? lines.line('newblock.one', { name }) })]);
     said = w;
     layer.append(w);
     // Over the bar's tabs, never off the screen's edge; above the guide's note if it is in the way.
@@ -146,8 +147,9 @@ export function createNewBlocks(o: { root: () => HTMLElement | null; tray: () =>
   };
   return {
     el: layer,
-    show(kinds) {
+    show(kinds, say) {
       if (!kinds.length) return;
+      for (const k of kinds) if (say) says.set(k, say);
       for (const k of kinds) if (!queue.includes(k) && !now.includes(k)) {
         queue.push(k);
         now.push(k);
