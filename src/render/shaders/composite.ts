@@ -491,7 +491,7 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
     }
 #endif
 #ifdef PERSP
-    mc = daySkyMist(mc, smoothstep(60.0, 420.0, bg > 0.5 ? 1e4 : length(wp - uEye)), night, normalize(rayM));
+    mc = daySkyMist(mc, smoothstep(60.0, 420.0, bg > 0.5 ? 1e4 : length(wp - uEye)), night, normalize(rayM), wp.xz, cpp);
 #endif
     return Cloud(mc, mistCover(wp.xz, seen, night, water, lampSeen), seen, lampSeen, tall);
 }

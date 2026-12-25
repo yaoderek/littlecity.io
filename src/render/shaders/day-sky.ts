@@ -13,8 +13,14 @@ vec3 skyLow(){ return skyPick(vec3(0.90, 0.95, 0.97), vec3(1.00, 0.83, 0.80), ve
 vec3 puffLit(){ return skyPick(vec3(1.00, 0.99, 0.96), vec3(1.00, 0.93, 0.87), vec3(1.00, 1.00, 0.98), vec3(1.00, 0.98, 0.92)); }
 vec3 puffShade(){ return skyPick(vec3(0.70, 0.79, 0.93), vec3(0.75, 0.62, 0.86), vec3(0.55, 0.70, 0.88), vec3(0.66, 0.82, 0.86)); }
 vec3 sunGlow(){ return skyPick(vec3(1.00, 0.97, 0.86), vec3(1.00, 0.86, 0.62), vec3(1.00, 0.98, 0.90), vec3(1.00, 0.93, 0.70)); }
-// The mist from an eye by day: its own billows, in the sky's light; far off it goes to the sky's own foot.
-vec3 daySkyMist(vec3 c, float far, float night, vec3 dir){
+// The height of the mist's billows over a place: round heaps with creases between them, small ones on large.
+float heap(vec2 p){
+  p += 5.0 * (vec2(n2(p * 0.07 + 11.0), n2(p * 0.07 + 23.0)) - 0.5);
+  return 0.62 * abs(2.0 * n2(p * 0.085) - 1.0) + 0.38 * abs(2.0 * n2(p * 0.21 + 5.0) - 1.0);
+}
+// The mist from an eye by day: its own billows, in the sky's light; far off it goes to the sky's own foot. \`cpp\`: how much of
+// the world a pixel spans there.
+vec3 daySkyMist(vec3 c, float far, float night, vec3 dir, vec2 at, float cpp){
   if (uSkyTry < 0.5) return c;
   float k = smoothstep(0.62, 0.95, dot(c, vec3(0.299, 0.587, 0.114)));
   vec3 lit = mix(puffLit(), skyLow(), 0.25), shade = mix(puffShade(), skyLow(), 0.45);
@@ -23,6 +29,12 @@ vec3 daySkyMist(vec3 c, float far, float night, vec3 dir){
   float row = log2(dn + 0.012) * 3.4 + 0.9 * n2(vec2(az * 9.0, dn * 14.0)) + 0.35 * n2(vec2(az * 34.0, dn * 40.0 + 3.0));
   float bank = fract(row), some = 0.45 + 0.55 * n2(vec2(az * 5.0, floor(row) * 3.7));
   float fold = smoothstep(0.0, 0.12, bank) * (1.0 - smoothstep(0.12, 0.85, bank)) * some;
+  // (Near by, heaps of cloud seen from over them, lit from the sun's side.)
+  float near = (1.0 - far) * (1.0 - smoothstep(1.2, 5.0, cpp));
+  if (near > 0.0) {
+    float h = heap(at), away = heap(at + 2.2 * vec2(sin(uSunAz), cos(uSunAz)));
+    k = mix(k, clamp(0.3 + 0.75 * h + 1.5 * (h - away), 0.0, 1.0), near);
+  }
   k = mix(k, 1.0 - fold, far);
   vec3 m = mix(mix(shade, lit, k), skyLow(), far * 0.35 * smoothstep(0.12, 0.0, dn));
   return mix(c, m, 1.0 - night);
