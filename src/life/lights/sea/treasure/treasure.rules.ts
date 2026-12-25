@@ -197,7 +197,7 @@ export default defineRules<TreasureBag, Treasure>({
         const n = next(), up = mapOf(bag.up);
         if (!ctx.isWater || !ctx.ground || (n ? bag.lead?.id === n.id && !nearHome(home) : !up || !!bag.spots[up.id])) return false;
         const { isWater: water, ground } = ctx;
-        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home, town: ctx.townList.find((q) => ctx.s.towns[q.id]?.met) ?? null, foes: (n ?? up)?.lies?.at === 'town' ? [...foesOf(ctx).filter(enemy), ...ctx.lighthouseList().filter((l) => l.id === WRECKERS && !ctx.lighthouseLit(l.id))] : [] };
+        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home, town: ctx.townList.find((q) => ctx.s.towns[q.id]?.met) ?? null, foes: (n ?? up)?.lies?.at === 'town' ? [...foesOf(ctx).filter((f) => enemy(f) && f.armed), ...ctx.lighthouseList().filter((l) => l.id === WRECKERS && !ctx.lighthouseLit(l.id))] : [] };
         if (n) {
           relaid = true;
           const at = layLead(w, n);
