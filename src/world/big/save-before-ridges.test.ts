@@ -40,15 +40,15 @@ const NOW = 1_900_000_000_000;
 // (World 18) Since then the Colossus was made again: his own water (his slot) is laid anew, and nothing outside it.
 const [cx0, cz0, cx1, cz1] = slotBox(slotOf('colossus')!);
 const outsideHis = (c: number): boolean => keyX(c as CellKey) < cx0 || keyX(c as CellKey) >= cx1 || keyZ(c as CellKey) < cz0 || keyZ(c as CellKey) >= cz1;
-// (Home 35) And the ruined hut on home's hill is the Observatory in ruins: the hut's blasted blocks and the wild trees where it
-// stands are taken up, nothing of hers.
-const hut = generateEmpireWorld(rec.seed, { landing: 7 }).plan.finds.find((f) => f.id === 'hut')!;
+// (Home 35) And the old ruins are the nine worth mending: their blasted blocks and the wild trees where the new ones stand are
+// taken up, nothing of hers.
+const before = new Map(generateEmpireWorld(rec.seed, { landing: 7 }).plan.finds.map((f) => [f.id, f]));
 /** The plan with him as he stood in the save: his blocks in the order they were laid, his top, his lamp. */
 const planThen = (plan: NonNullable<Awaited<ReturnType<typeof bootLights>>>['plan']): unknown => {
   const his = rec.blocks.filter((q) => !outsideHis(q[0]) && q[4] < rec.state.empire.baseSeq).sort((p, q) => p[4] - q[4]);
   const cells = his.map((q) => q[0]);
   const lamp = his.filter((q) => (q[1] as string) === 'lighthouse').map((q) => q[0] as CellKey).sort((p, q) => keyY(q) - keyY(p))[0]!;
-  return { ...plan, finds: plan.finds.map((f) => (f.id === 'hut' ? hut : f)), wonders: plan.wonders!.map((w) => (w.id === 'colossus' ? { ...w, light: { x: keyX(lamp), y: keyY(lamp), z: keyZ(lamp) }, top: Math.max(...cells.map((c) => keyY(c as CellKey))), cells } : w)) };
+  return { ...plan, finds: plan.finds.map((f) => (f.what ? before.get(f.id)! : f)), wonders: plan.wonders!.map((w) => (w.id === 'colossus' ? { ...w, light: { x: keyX(lamp), y: keyY(lamp), z: keyZ(lamp) }, top: Math.max(...cells.map((c) => keyY(c as CellKey))), cells } : w)) };
 };
 const inOrder = <T extends readonly unknown[]>(list: Iterable<T>): T[] => [...list].sort((a, b) => (a[0] as number) - (b[0] as number));
 
@@ -77,12 +77,13 @@ describe('an Empire saved before the mountains had ridges', () => {
       };
       const { state, blocks: _b, floors: _f, edges: _e, ...rest } = opened;
       expect(parts).toEqual(rest);
-      const ruin = b.plan.finds.find((f) => f.id === 'hut')!;
+      const ruins = b.plan.finds.filter((f) => f.what);
+      expect(ruins.length).toBeGreaterThan(0);
       const taken = new Set(rec.blocks.filter(([c]) => !b.world.blocks.has(c as CellKey) && outsideHis(c)).map(([c]) => c));
       for (const q of rec.blocks) if (taken.has(q[0])) {
         expect(q[4]).toBeLessThan(rec.state.empire.baseSeq);
-        const near = Math.max(Math.abs(keyX(q[0] as CellKey) - ruin.x), Math.abs(keyZ(q[0] as CellKey) - ruin.z)) <= RUIN_FOOT;
-        expect(hut.cells!.includes(q[0] as CellKey) || ((q[1] as string) === 'tree' && near)).toBe(true);
+        const near = ruins.some((r) => Math.max(Math.abs(keyX(q[0] as CellKey) - r.x), Math.abs(keyZ(q[0] as CellKey) - r.z)) <= RUIN_FOOT);
+        expect(ruins.some((r) => before.get(r.id)!.cells?.includes(q[0] as CellKey)) || ((q[1] as string) === 'tree' && near)).toBe(true);
       }
       expect(inOrder([...b.world.blocks].filter(([c]) => outsideHis(c)).map(([c, q]) => [c, q.kind, q.color, q.rot, q.seq] as const))).toEqual(inOrder(rec.blocks.filter(([c]) => outsideHis(c) && !taken.has(c)).map((q) => q.slice(0, 5) as unknown as readonly [number, unknown])));
       expect(inOrder([...b.world.floors].filter(([c]) => outsideHis(c)))).toEqual(inOrder(rec.floors.filter(([c]) => outsideHis(c))));
