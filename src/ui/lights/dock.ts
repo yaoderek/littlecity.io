@@ -57,6 +57,8 @@ import type { Empire } from './api';
 import { blockIcon } from './block-icon';
 import { cardBandIn } from './bounds';
 import { COIN } from './count';
+import { itemPace } from '@/empire/lights/sea/items';
+import giftRules from '@/life/lights/fighting/wonder-gifts/wonder-gifts.rules';
 import { giftRow } from './gifts';
 import lines from './dock.lines';
 import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
@@ -180,10 +182,12 @@ const mostFor = (e: Empire): typeof MOST => (e.ships().some((s) => s.kind === 'i
 /** (Sea 29) Her stats as the card and the hover card show them. */
 export interface ShipStats {
   /** Hits she takes before she sinks, and hits left now. */
-  hull: { left: number; of: number };
+  hull: { left: number; of: number; next: number };
   /** Guns a side (0: none), her speed (columns a second at the helm), her lamp's reach. */
   guns: number;
   speed: number;
+  /** (Fighting 33) The share of her pace a giant's item leaves her (1: none). */
+  slowed: number;
   lamp: number;
   /** What is fitted to her, and her slots. */
   gear: readonly GearId[];
@@ -196,16 +200,18 @@ const craftOf = (s: Pick<DockShip, 'ship' | 'kind'>): { kind: 'first' | DockKind
 export function shipStats(e: Empire, s: Pick<DockShip, 'ship' | 'kind'>, l?: Levels): ShipStats {
   const lv = l ?? (e.upgrades?.(s.ship) as Levels | undefined) ?? levelsOf(null, null);
   const c = craftOf(s);
-  const h = contentOf(e, duelRules)?.hull(c as never);
+  const d = contentOf(e, duelRules), h = d?.hull(c as never);
   const sh0 = contentOf(e, shopRules)?.bag;
   const of = h?.of ?? hullShare(sh0, shipKey(s.ship), hullOf(s.kind) + UPGRADE.hull * lv.hull);
   const sh = contentOf(e, shopRules);
   const gear = sh?.on(s.ship) ?? [];
   const guns = contentOf(e, gunRules)?.guns(c as never) ?? 0;
+  const slowed = typeof s.ship === 'number' ? itemPace(contentOf(e, giftRules)?.worn(s.ship) ?? null) : 1;
   return {
-    hull: { left: Math.max(0, of - (h?.hits ?? 0)), of },
+    hull: { left: Math.max(0, of - (h?.hits ?? 0)), of, next: d?.hullNext(c as never) ?? of + UPGRADE.hull },
     guns,
-    speed: CRAFT[s.kind].top * paceWith(lv) * paceShare(sh?.bag, shipKey(s.ship)),
+    speed: CRAFT[s.kind].top * paceWith(lv) * paceShare(sh?.bag, shipKey(s.ship)) * slowed,
+    slowed,
     lamp: LAMP[s.kind] * lampShare(sh?.bag, shipKey(s.ship)),
     gear,
     slots: SLOTS[s.kind as GearKind] ?? 0,
@@ -404,8 +410,7 @@ export function createDockUi(o: {
     const full = mostFor(o.empire());
     if (what === 'hull') {
       [v, most] = [st.hull.of, full.hull];
-      // (Fighting 23 §5: with iron plating the next level's hits are plated too.)
-      nv = next ? (st.gear.includes('plating') ? Math.round((Math.round(st.hull.of / GEAR_FX.plating.hull) + UPGRADE.hull) * GEAR_FX.plating.hull) : st.hull.of + UPGRADE.hull) : undefined;
+      nv = next ? st.hull.next : undefined;
       words = lines.line('dock.hits', { n: st.hull.of });
     } else if (what === 'guns') {
       [v, most] = [st.guns, full.guns];
@@ -414,10 +419,10 @@ export function createDockUi(o: {
     } else {
       [v, most] = [st.speed, full.speed];
       nv = next ? (st.speed * paceWith(next)) / paceWith(l) : undefined;
-      words = `${Math.round(paceWith(l) * 100)}%`;
+      words = `${Math.round(paceWith(l) * st.slowed * 100)}%`;
     }
     const fit = gearNotes(st.gear, what);
-    const then = nv !== undefined ? (what === 'sails' ? `${Math.round(paceWith(next!) * 100)}%` : String(nv)) : null;
+    const then = nv !== undefined ? (what === 'sails' ? `${Math.round(paceWith(next!) * st.slowed * 100)}%` : String(nv)) : null;
     return el('p', { class: 'lc-deal-line lc-dock-what lc-dock-stat', attrs: { title: lines.line(UP_WHAT[what]) } }, [
       bar(v, most, nv),
       el('span', { class: 'lc-dock-num', text: words }),
@@ -616,6 +621,10 @@ export function createDockUi(o: {
         key = '';
         fill();
       },
+      no: (ev, at, words) => {
+        shake(at);
+        o.say(words, ev.clientX, ev.clientY);
+      },
       short: (ev, at) => {
         shake(at);
         o.shortGold?.();
@@ -631,7 +640,7 @@ export function createDockUi(o: {
       el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'dock-name' }, text: dockName(ship) }),
       el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) }),
     ]);
-    body.replaceChildren(head, ...gift.row, ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks, tier)), lampRow(st), ...gearRows(s, st));
+    body.replaceChildren(head, ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks, tier)), lampRow(st), ...gift.row, ...gearRows(s, st));
   };
 
   // ── Shop ─────────────────────────────────────────────────────────────
