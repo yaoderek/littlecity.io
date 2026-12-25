@@ -4,11 +4,8 @@ opening-film | NEW: just the opening film | The kraken takes the ship, the wave 
 first-launch | NEW: take the boat the second it's mended | The pointing hand is on it. Click any time, even mid-repair.
 set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
-# Pick a day sky
-town-first-shot&sky=1 | Sky 1: Clear blue morning | Look out to the horizon, then sail around.
-town-first-shot&sky=2 | Sky 2: Violet and rose, low sun | Look out to the horizon, then sail around.
-town-first-shot&sky=3 | Sky 3: Deep blue, towering clouds | Look out to the horizon, then sail around.
-town-first-shot&sky=4 | Sky 4: Soft turquoise and cream | Look out to the horizon, then sail around.
+# The new sky
+town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # Your first sail
 rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
 rescue-talk | NEW: straight to their talk | The last part of the rescue.

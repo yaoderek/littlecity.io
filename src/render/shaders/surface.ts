@@ -663,13 +663,14 @@ ${STORM_UNDER}
       oColor = vec4(warm * a, a * mix(1.0, 0.45, uGlow));
     } else {
       // Soft at its sides (its walls thin where they turn away), long, dying toward its tip.
-      float a = pow(e, mix(0.6, 1.15, uGlow)) * smoothstep(0.0, mix(0.32, 0.7, uGlow), abs(vn.z)) * k;
+      float a = pow(e, mix(0.6, 1.15, uGlow)) * smoothstep(0.0, mix(0.95, 0.7, uGlow), abs(vn.z)) * k;
       a *= smoothstep(0.3, 2.4, length(vW.xz - vOrigin.xz));
       // (Both its walls are drawn: each is half of it.)
       // By day it is painted, a pale bright yellow the page and the sea are both darker than; by night it is light.
       a = min(a, 1.4);
-      vec3 day = mix(vec3(1.0, 0.94, 0.6), vec3(1.0, 0.98, 0.78), e);
-      oColor = vec4(mix(day * 0.66, warm * 0.2, uGlow) * a, a * mix(0.66, 0.035, uGlow));
+      // (Under the evening's light as everything is.)
+      vec3 day = mix(vec3(1.0, 0.94, 0.6), vec3(1.0, 0.98, 0.78), e) * mix(uTint, vec3(1.0), 0.35);
+      oColor = vec4(mix(day * 0.5, warm * 0.2, uGlow) * a, a * mix(0.5, 0.035, uGlow));
     }
   }
   else

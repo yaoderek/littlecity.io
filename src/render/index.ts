@@ -771,7 +771,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Platform 33) the mist worked out once a block (./mist-blocks.ts), and how many pixels one is
     tMistTone: { value: null as THREE.Texture | null },
     tMistField: { value: null as THREE.Texture | null },
-    tMistEasy: { value: null as THREE.Texture | null },
     tMottle: { value: null as THREE.Texture | null },
     uBlockPx: { value: 1 },
   };

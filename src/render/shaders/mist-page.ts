@@ -30,8 +30,7 @@ export const MIST_PAGE = /* glsl */ `
 #ifdef MIST_LOW
 uniform sampler2D tMistTone;   // the cloud's tone; how much of it
 uniform sampler2D tMistField;  // the light's edge, explored, the ships' clearings, the place read at (placeOf)
-uniform sampler2D tMistEasy;   // 1 where a cell's four corners say the same or nearly
-uniform sampler2D tMottle;     // the paper's slow mottling (mottleFragment)
+uniform sampler2D tMottle;     // r, g the paper's slow mottling (mottleFragment); b 1 where a cell's four corners say the same or nearly
 #endif
 `;
 
@@ -56,7 +55,7 @@ void main(){
   bool edge = b1.x < -2.1 || b0.x > ${(MIST_WHOLE + 0.1).toFixed(1)} || b.x < ${MIST_EASY.edge};
   bool lit = b1.x < -2.1;
   bool cloud = max(a.r, max(a.g, a.b)) < ${MIST_EASY.tone} && a.a < ${MIST_EASY.cover} && b.y < ${MIST_EASY.seen} && b.z < ${MIST_EASY.lamps};
-  oColor = vec4(edge && (lit || cloud) ? 1.0 : 0.0);
+  oColor = vec4(0.0, 0.0, edge && (lit || cloud) ? 1.0 : 0.0, 0.0);   // (Added to the mottling's picture: a page may read sixteen and no more.)
 }
 `;
 

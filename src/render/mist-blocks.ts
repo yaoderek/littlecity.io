@@ -25,17 +25,19 @@ export const canBlockMist = (renderer: THREE.WebGLRenderer): boolean => renderer
 export function createMistBlocks(renderer: THREE.WebGLRenderer, o: { vertex: string; fragment: string; mottle: string; geometry: THREE.BufferGeometry; uniforms: Record<string, THREE.IUniform>; reversed: boolean }): MistBlocks {
   const plain = { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace } as const;
   const cloud = new THREE.WebGLRenderTarget(4, 4, { ...plain, count: 2, type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  const easy = new THREE.WebGLRenderTarget(4, 4, { ...plain, type: THREE.UnsignedByteType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  const mottle = new THREE.WebGLRenderTarget(4, 4, { ...plain, type: THREE.UnsignedByteType, format: THREE.RGFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  const mottle = new THREE.WebGLRenderTarget(4, 4, { ...plain, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const { uniforms } = o;
   uniforms.tMistTone!.value = cloud.textures[0]!;
   uniforms.tMistField!.value = cloud.textures[1]!;
-  uniforms.tMistEasy!.value = easy.texture;
   uniforms.tMottle!.value = mottle.texture;
   const material = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, defines: Record<string, number> = {}): THREE.RawShaderMaterial =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: o.vertex, fragmentShader, uniforms, defines, depthTest: false, depthWrite: false });
   const above = material(o.fragment, uniforms, MIST_PASS), eyed = material(o.fragment, uniforms, atEye(MIST_PASS, o.reversed));
   const cells = material(mistEasyFragment, { tMistTone: uniforms.tMistTone!, tMistField: uniforms.tMistField! });
+  // (Its answer is added to the mottling's picture, in blue.)
+  cells.blending = THREE.CustomBlending;
+  cells.blendSrc = cells.blendDst = THREE.OneFactor;
+  cells.transparent = true;
   const waves = material(o.mottle, { uOut: uniforms.uOut!, uPR: uniforms.uPR!, uOrigin: uniforms.uOrigin!, ...(uniforms.tHash ? { tHash: uniforms.tHash } : {}) });
   const camera = new THREE.Camera();
   const sceneOf = (m: THREE.Material): THREE.Scene => {
@@ -49,29 +51,26 @@ export function createMistBlocks(renderer: THREE.WebGLRenderer, o: { vertex: str
       const block = MIST_BLOCK * Math.max(1, Math.round(ratio));
       const w = Math.max(1, Math.ceil(width / block)), h = Math.max(1, Math.ceil(height / block));
       cloud.setSize(w, h);
-      easy.setSize(w, h);
       mottle.setSize(w, h);
       uniforms.uBlockPx!.value = width / w;
     },
     draw(eye) {
       renderer.setRenderTarget(cloud);
       renderer.render(eye ? scenes.eyed : scenes.above, camera);
-      renderer.setRenderTarget(easy);
-      renderer.render(scenes.cells, camera);
       renderer.setRenderTarget(mottle);
       renderer.render(scenes.waves, camera);
+      renderer.render(scenes.cells, camera);
     },
     passes: (eye) => [
       { scene: eye ? scenes.eyed : scenes.above, target: cloud },
-      { scene: scenes.cells, target: easy },
       { scene: scenes.waves, target: mottle },
+      { scene: scenes.cells, target: mottle },
     ],
     compile(eye) {
       return Promise.all([renderer.compileAsync(eye ? scenes.eyed : scenes.above, camera), renderer.compileAsync(scenes.cells, camera), renderer.compileAsync(scenes.waves, camera)]);
     },
     dispose() {
       cloud.dispose();
-      easy.dispose();
       mottle.dispose();
       for (const m of [above, eyed, cells, waves]) m.dispose();
     },

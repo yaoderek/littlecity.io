@@ -534,8 +534,8 @@ void main(){
   float wonderM = -1.0;   // (how much of a wonder shows here through the cloud, once it is asked)
 #ifdef MIST_LOW
   {
-    ivec2 cells = textureSize(tMistEasy, 0);
-    if (texelFetch(tMistEasy, clamp(ivec2(floor(vUv * vec2(cells) - 0.5)), ivec2(0), cells - 1), 0).r > 0.5) {
+    ivec2 cells = textureSize(tMottle, 0);
+    if (texelFetch(tMottle, clamp(ivec2(floor(vUv * vec2(cells) - 0.5)), ivec2(0), cells - 1), 0).b > 0.5) {
       fieldM = texture(tMistField, vUv);
       easy = samePlace(fieldM.w, wpM, rayM);
     }
