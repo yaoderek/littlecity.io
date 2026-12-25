@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global requestAnimationFrame */
 // One moment of the opening film on many Empires, one picture each and a sheet (Slice 07): is the title clear, is the tower seen?
-//   tools/turn.sh gpu node tools/film/seeds.mjs [--seeds 1,2,3,4,5,6] [--at 42.6] [--label seeds] [--width 1440 --height 900] [--cols 3]
+//   tools/turn.sh gpu node tools/film/seeds.mjs [--seeds 1,2,3,4,5,6] [--at 41.3] [--label seeds] [--width 1440 --height 900] [--cols 3]
 // Prints what the morning's painter chose for each (`__lcOpening.placed`).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { launchBrowser, openPage } from '../lib/browser.mjs';
 import { parseArgs, ROOT, startServer } from '../lib/vite.mjs';
 const { flags } = parseArgs(process.argv.slice(2));
-const OUT = path.join(ROOT, '.context/film', String(flags.label ?? 'seeds')), at = Number(flags.at ?? 42.6), seeds = String(flags.seeds ?? '1,2,3,4,5,6').split(',');
+const OUT = path.join(ROOT, '.context/film', String(flags.label ?? 'seeds')), at = Number(flags.at ?? 41.3), seeds = String(flags.seeds ?? '1,2,3,4,5,6').split(',');
 const width = Number(flags.width ?? 1440), height = Number(flags.height ?? 900), cols = Number(flags.cols ?? 3);
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (/^(s\d+|sheet)\.png$/.test(f)) fs.rmSync(path.join(OUT, f));

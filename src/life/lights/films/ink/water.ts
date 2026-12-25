@@ -98,14 +98,14 @@ export class Water {
     this.ink.crowd(this.drops, { ...told, uManyInk: 0.8 });
   }
   /** White water flung up from a point: gobs of it, thrown and falling. */
-  spray(at: V3, way: V3, s: number, n: number, size: number, seed: number, shade = hue('#6f8fc4')): void {
+  spray(at: V3, way: V3, s: number, n: number, size: number, seed: number, shade = hue('#6f8fc4'), ink = 1): void {
     const d = new Float32Array(n * 12), k = Math.floor(s * 12) / 12 + 0.04;
     for (let i = 0; i < n; i++) {
       const sp = 0.4 + 1.1 * hash(i, seed), x = (hash(i, seed + 1) - 0.5) * 1.4, y = 0.5 + 0.9 * hash(i, seed + 2), z = (hash(i, seed + 3) - 0.5) * 1.4;
       const v: V3 = [(way[0] + x) * sp, (way[1] + y) * sp, (way[2] + z) * sp], l = Math.hypot(...way) || 1;
       d.set([at[0] + v[0] * k * 9, at[1] + v[1] * k * 9 - 6 * k * k * 2.2, at[2] + v[2] * k * 9, size * (0.16 + 0.8 * hash(i, seed + 4) ** 4) * Math.max(0.15, 1 - k * 0.7) * Math.min(1, l), 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], i * 12);
     }
-    const told = { uManyC: WHITE, uManyShade: shade, uManyInk: 1 }, m = Math.floor(n / 4), c = new Float32Array(m * 12);
+    const told = { uManyC: WHITE, uManyShade: shade, uManyInk: ink }, m = Math.floor(n / 4), c = new Float32Array(m * 12);
     this.ink.place(this.drops, d, n, true);
     this.ink.crowd(this.drops, told);
     // (Torn with it, claws of white water nearer to where it broke.)

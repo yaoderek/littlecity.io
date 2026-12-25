@@ -1,16 +1,18 @@
 // The opening (Home 04 to 16; Slice 07): once, for a new Empire. Owner: Slice.
 //
 // A drawn film (./trailer/: its clock is ./trailer/beats.ts), one unbroken way of the eye: a great lamp's beam goes round over black water
-// and one small boat, finds what stands in the water about her, and goes out; the storm opens where it died; one wave falls on her, and its
-// foam runs up the game's own beach and draws back off it: the wreck, the two, the lantern in the sand, the morning, the title. The eye
-// comes down to the town's own view and the game begins, no cut. A few lines are brushed over it (./trailer/words.ts).
+// and one small boat, finds what stands in the water about her, and goes out; the storm opens where it died; one wave falls behind her and
+// carries her in, and the storm tears open on the game's own beach ahead of her: the wreck, the two, the lantern in the sand, the morning,
+// the title. The eye comes down to the town's own view and the game begins, no cut.
 //
-// The film is on a canvas of its own, and while it covers the page the game's picture is not drawn (render/sea-storm.ts setCovered).
+// The film is on a canvas of its own, and while it covers the page the game's picture is not drawn (render/sea-storm.ts setCovered). From
+// the wave's fall on both are drawn, through one eye: what the drawn picture has let go of shows the game's (./trailer/landing.ts).
 // The beach under it is made ready first, under the night's veil, as it always was; then it waits (./storm.system.ts, Home's: the wreck,
 // the two and the hand-over are as they were).
 //
-// A tap or a key after the first second skips it (./trailer/beats.ts SKIP): the foam comes over it, draws off the beach, and the eye goes
-// straight down to the town, no words and no title; in the morning the same from there. A second one hands over at once. Reduced motion: the still night, no storm, the morning (./trailer/beats.ts calmly).
+// A tap or a key after the first second skips it (./trailer/beats.ts SKIP): it goes softly over to the beach, and the eye goes straight down
+// to the town, no title; in the morning the same from there. A second one hands over at once. Reduced motion: the still night, no storm, the
+// morning (./trailer/beats.ts calmly).
 //
 // Loaded only by src/app/lights.ts for a new Empire (its own chunk). `&openingAt=<seconds>` holds the film at one moment (for pictures;
 // `__lcOpening.seek(t)` then moves it). `window.__lcOpening` says where it is.
@@ -20,15 +22,14 @@ import { setCovered } from '@/render/sea-storm';
 import { setAtHelm } from '../at-helm/at-helm';
 import { landfallFilm, landfallOn } from '../landfall.system';
 import { DAWN_AT } from './beats';
-import { stormFilm } from './storm.system';
+import { type StormFilm, stormFilm } from './storm.system';
 import { FilmSound } from '../films/sound';
 import { soundRoom } from '../sound/sound.show';
-import { CALM, calmly, FILM, LEAVE, shore, SKIP, skipped } from './trailer/beats';
+import { CALM, calmly, FILM, LEAVE, OUT, shore, SKIP, skipped } from './trailer/beats';
 import { Morning } from './trailer/morning';
 import { SCORE } from './trailer/score';
 import { Trailer } from './trailer/trailer';
 import { AT } from './trailer/way';
-import { Words } from './trailer/words';
 
 export { DAWN_AT, OPENING } from './beats';
 export { FILM } from './trailer/beats';
@@ -61,22 +62,29 @@ export interface OpeningHandle {
 /** What is kept from the game while the film plays, and what follows the tap that skips it. */
 const GUARDED = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'mousemove', 'click', 'dblclick', 'contextmenu', 'wheel', 'keydown', 'keyup'] as const;
 const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
-/** Seconds the words and the title take to go after a tap. */
+/** Seconds the title takes to go after a tap. */
 const HUSH = 0.3;
-/** Seconds, at most, the loading drawing waits for the film's first picture; the dark for all that comes after it, and for the game's own start; the foam for the beach. */
-const PATIENCE = { begin: 8, night: 7, game: 3, white: 6 } as const;
+/** Seconds, at most, the loading drawing waits for the film's first picture; the dark for all that comes after it, and for the game's own start; the wave for the beach. */
+const PATIENCE = { begin: 8, night: 7, game: 3, beach: 6 } as const;
 /** Seconds the loading page takes to go down into the dark, and the dark to come off the film. */
 const DARK = 0.35, OFF = 0.15;
 /** The film's second, just before the great lamp is lit, at which its clock waits for what is not built yet. */
 const DARK_TILL = AT.lit[0] - 0.1;
+/** Frames of the game's own beach drawn under the dark, along the way the eye will come to it, before the lamp is lit: what its card makes for them is made there, not under the wave. */
+const REHEARSED = 12;
 /** The page's paper, and the night (or, with no film, the morning's own paper) it goes into. */
 const PAGE = [242, 237, 227], NIGHT_IS = [1, 2, 8], WHITE_IS = [255, 253, 246];
+/**
+ * The game has already drawn its picture for this frame of the page, with the eye it was given in the last one (which of the two comes first
+ * in a frame is the browser's to say): the film is then drawn at that moment too, or the two would slide on one another.
+ */
+const ran = (storm: StormFilm | null, tick: number): boolean => !!storm && storm.seen >= tick;
 /** Starts the opening (or goes straight to its hand-over). */
 export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hide(on: boolean): void; readonly hidden?: boolean } | undefined }): void {
   const params = new URLSearchParams(window.location.search);
   const stage = o.view.stage;
   const made: HTMLElement[] = [];
-  let film: Trailer | null = null, morning: Morning | null = null, words: Words | null = null, sound: FilmSound | null = null;
+  let film: Trailer | null = null, morning: Morning | null = null, sound: FilmSound | null = null;
   const handle: OpeningHandle = {
     t: 0,
     over: false,
@@ -108,7 +116,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   let stopped = false;
   /** The tap that skips the film: when (performance.now) and where its clock was; and a second one: the game now. */
   let skip: { at: number; from: number } | null = null, now = false;
-  /** What is not built in time: the foam comes over the dark, and all of the morning follows. When, and where the clock was. */
+  /** What is not built in time: the dark goes softly over to the beach, and all of the morning follows. When, and where the clock was. */
   let paper: { at: number; from: number } | null = null;
   const lift = (f: Trailer): void => {
     let n = 0;
@@ -131,8 +139,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     if (cloth) lift(cloth);
     else film?.release();
     morning?.release();
-    words?.release();
-    film = morning = words = null;
+    film = morning = null;
     sound?.release();
     sound = null;
     drawing?.remove();
@@ -173,8 +180,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     if ((e as KeyboardEvent).repeat) return;
     if (skip) now = true;
     else {
-      if (handle.t < FILM.white) sound?.still(SKIP.close);
-      skip = paper && handle.t < FILM.white ? paper : { at: performance.now(), from: handle.t };
+      if (handle.t < FILM.sand) sound?.still(SKIP.over);
+      skip = paper && handle.t < FILM.sand ? paper : { at: performance.now(), from: handle.t };
     }
   };
   // The page left mid-film: nothing keeps running.
@@ -221,18 +228,16 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   }
   morning = new Morning(document.body);
   made.push(morning.canvas);
-  words = new Words(document.body);
-  made.push(words.canvas);
   sound = new FilmSound(SCORE);
   soundRoom(stage, true);
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   let t0 = performance.now();
-  // (Where its clock begins: at the morning, on a device that cannot draw the film. Not asked of `film` itself, which is let go when the foam is gone.)
-  let from = film ? 0 : FILM.white;
+  // (Where its clock begins: at the morning, on a device that cannot draw the film. Not asked of `film` itself, which is let go when nothing of it is left.)
+  let from = film ? 0 : FILM.sand;
   const born = t0;
   let begun = false, isHeld = false, ashore = false, started = false;
-  let lastAt = t0, inDark = 0, inWhite = 0;
+  let lastAt = t0, inDark = 0, inWait = 0, drawnAt = 0, rehearsed = 0;
   /** The film cannot go on (its card, its programs, its lighthouse): the morning comes, from here. */
   const drop = (at: number): void => {
     console.warn('the opening film goes straight to its morning');
@@ -240,7 +245,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     film = null;
     setCovered(false);
     t0 = at;
-    if (!paper && !skip) from = FILM.white;
+    if (!paper && !skip) from = FILM.sand;
     sound?.still();
     try {
       f?.release();
@@ -261,11 +266,11 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       storm.begin(o.view, home);
     }
   };
-  const frame = (): void => {
+  const frame = (tick = Infinity): void => {
     if (stopped || handle.over) return;
     // (Nothing that goes wrong in a frame of the film may keep the player from the game.)
     try {
-      step();
+      step(tick);
     } catch (error) {
       console.warn('the opening film', error);
       if (faults++ > 1) handOver(true);
@@ -273,7 +278,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     }
     if (!stopped && !handle.over) requestAnimationFrame(frame);
   };
-  const step = (): void => {
+  const step = (tick: number): void => {
     const at = performance.now();
     const beach = landfallFilm(stage), storm = stormFilm(stage), d = at - lastAt;
     const shoreUp = !!beach?.beach && !!storm && storm.ready !== false, all = calm || held !== null;
@@ -282,7 +287,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     // It begins as soon as its first shot can be drawn: the rest is built behind that. (With no film: when the beach can be seen.)
     if (!started) {
       if (film && all) film.behind();
-      started = film ? (all ? film.whole() : film.first()) : shoreUp || at - born > (PATIENCE.begin + PATIENCE.white) * 1000;
+      started = film ? (all ? film.whole() : film.first()) : shoreUp || at - born > (PATIENCE.begin + PATIENCE.beach) * 1000;
       t0 = at;
       if (!started) {
         lastAt = at;
@@ -292,7 +297,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       begunAt = at;
     }
     // In the dark before the great lamp is lit the clock waits for all that follows; the water does not.
-    if (film && (!film.whole() || ((!gameUp() || !film.shore) && inDark < PATIENCE.game * 1000)) && !paper && !skip && !all && at - t0 > DARK_TILL * 1000 && at - t0 < AT.lit[0] * 1000 + d) {
+    if (film && (!film.whole() || ((!gameUp() || !film.shore || rehearsed < REHEARSED) && inDark < PATIENCE.game * 1000)) && !paper && !skip && !all && at - t0 > DARK_TILL * 1000 && at - t0 < AT.lit[0] * 1000 + d) {
       t0 += d;
       film.world.rock += d / 1000;
       if ((inDark += d) > PATIENCE.night * 1000 && !film.whole()) paper = { at, from: DARK_TILL };
@@ -300,30 +305,29 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     const clock = (): { t: number; white: number } => {
       const s = (at - t0) / 1000;
       if (held !== null) return { t: held, white: 0 };
-      // (What is not built yet is not drawn: the foam comes over the dark as it is.)
+      // (What is not built yet is not drawn: the dark goes over to the beach as it is.)
       const dark = film && !film.whole() ? DARK_TILL : Infinity;
       if (skip) {
-        const c = skipped(skip.from, (at - skip.at) / 1000, calm);
-        return c.t < FILM.white ? { t: Math.min(c.t, dark), white: c.white } : c;
+        const c = skipped(skip.from, (at - skip.at) / 1000);
+        return c.t < FILM.sand ? { t: Math.min(c.t, dark), white: c.white } : c;
       }
       if (paper) {
         const k = (at - paper.at) / 1000;
-        return { t: k < SKIP.close ? Math.min(paper.from + k, dark) : (calm ? CALM.on : FILM.white) + (k - SKIP.close), white: Math.min(1, k / SKIP.close) };
+        return k < SKIP.over ? { t: Math.min(paper.from + k, dark), white: k / SKIP.over } : { t: FILM.sand + (k - SKIP.over), white: 1 };
       }
       if (from > 0) return { t: from + s, white: 0 };
       return calm ? calmly(s) : { t: s, white: 0 };
     };
     // (Less motion: the beach is there before the night goes over to it.)
-    if (calm && film && held === null && !shoreUp && (paper || skip || at - t0 > CALM.hold * 1000) && inWhite < PATIENCE.white * 1000) {
-      inWhite += d;
-      if (skip) skip.at += d;
-      else if (paper) paper.at += d;
-      else t0 += d;
+    if (calm && film && held === null && !shoreUp && !paper && !skip && at - t0 > CALM.hold * 1000 && inWait < PATIENCE.beach * 1000) {
+      inWait += d;
+      t0 += d;
     }
     let { t, white } = clock();
-    // Under the foam it waits for the beach, if that is not up (a tap that came early: and for the game's own first picture).
-    if (held === null && !(shoreUp && (!skip || gameUp())) && t > FILM.white + 0.2 && t < FILM.wash[0] && inWhite < PATIENCE.white * 1000) {
-      inWhite += d;
+    // It waits for the beach and the game's own first picture, if they are not up: in the breath under the wave, or as it was when a tap came.
+    if (held === null && !(shoreUp && gameUp() && (!film || film.shore)) && (white > 0 || !film ? t < FILM.sand + 0.1 : t >= AT.falls - 0.1 && t < FILM.under) && inWait < PATIENCE.beach * 1000) {
+      inWait += d;
+      if (film && !skip) film.world.rock += d / 1000;
       t0 += d;
       if (skip) skip.at += d;
       else if (paper) paper.at += d;
@@ -331,8 +335,13 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     }
     handle.t = t;
     begin(beach, storm);
+    // What of the beach is seen: all of it, once the drawn picture goes softly over to it; or what that has let go of, through its eye.
+    const soft = white > 0 && t < FILM.sand, b = soft ? FILM.sand : t;
+    // (Rehearsed under the dark, every other picture with her in it.)
+    const trial = held === null && !calm && !paper && !skip && !!film?.shore && gameUp() && t < AT.lit[0] && rehearsed < REHEARSED ? FILM.under + ((FILM.sand - 0.1 - FILM.under) * rehearsed++) / (REHEARSED - 1) : null;
     if (beach?.beach) {
-      storm?.at(shore(t), true);
+      storm?.at(shore(trial ?? b), true);
+      storm?.tell({ eye: soft ? null : (film?.view(trial ?? t) ?? null), hers: (trial ?? b) >= FILM.hers, out: [0, 1].map((i) => (white > 0 ? 1 : (b - OUT.from - (1 - i) * OUT.each) / OUT.long)), light: Math.max(0, Math.min(1, (b - FILM.hers) / 0.4)), come: (b - FILM.touch) * 5 });
       if (!ashore && t >= LEAVE) {
         ashore = true;
         storm?.leave();
@@ -352,28 +361,27 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     }
     veil.style.background = `rgb(${PAGE.map((c, i) => Math.round(c + (into[i]! - c) * k)).join()})`;
     veil.style.opacity = String(held !== null ? 0 : Math.max(0, Math.min(1, 1 - (on - DARK) / OFF)));
-    // The film, while it covers the page (the game's own picture is not drawn under it until just before the foam draws back).
-    const gone = calm ? FILM.white : FILM.wash[1], drawn = !!film && t < gone;
+    // The film, while any of it is seen (the game's own picture is drawn under it from just before).
+    const drawn = !!film && t < FILM.sand && white < 1;
     mirrored = film?.flip ?? mirrored;
-    if (film?.world.outline && t >= AT.falls) morning?.stand(film.world.outline, '#46284a', mirrored);
-    setCovered(drawn && gameUp() && on > DARK && t < (calm ? CALM.hold : FILM.wash[0] - 0.35) && !(calm && (paper || skip)));
+    if (film?.world.outline && (t >= AT.falls || white > 0)) morning?.stand(film.world.outline, '#46284a', mirrored);
+    setCovered(drawn && gameUp() && on > DARK && t < (calm ? CALM.hold : FILM.under) && trial === null && !paper && !skip);
     if (film && drawn) {
       if (held !== null) film.ink.canvas.style.visibility = '';
-      if (!film.whole() && t < FILM.white) film.behind();
-      if (calm) film.ink.canvas.style.opacity = String(1 - white);
-      if (t < FILM.white) film.draw(t, calm ? 0 : white);
-      else film.wash(t);
+      if (!film.whole()) film.behind();
+      film.ink.canvas.style.opacity = String(1 - white);
+      film.draw(t >= FILM.under && ran(storm, tick) ? drawnAt : t);
+      drawnAt = t;
       // (Its size is found by its own frames, not by the game's start under it.)
-      if (held === null && t > AT.lit[0] && t < FILM.white) film.pace(at - lastAt);
-    } else if (film && t >= gone && held === null) {
+      if (held === null && t > AT.lit[0]) film.pace(at - lastAt);
+    } else if (film && held === null) {
       film.release();
       film = null;
     } else if (film) film.ink.canvas.style.visibility = 'hidden';
-    // (After a tap the words and the title stand as they were, and are soon gone; none is begun.)
+    // (After a tap the title stands as it was, and is soon gone; none is begun.)
     const hush = skip ? Math.max(0, 1 - (at - skip.at) / 1000 / HUSH) : 1;
-    morning?.draw(t < FILM.white ? 0 : t, storm?.eye ?? null, '#46284a', mirrored ? 1 : -1, skip?.from ?? t, hush);
-    words?.draw(skip?.from ?? t, skip ? hush : t < FILM.white ? 1 - white : 1, calm);
-    if (held === null) sound?.at(t, t < FILM.white ? 1 - white : 1, !skip);
+    morning?.draw(b < FILM.under ? 0 : b, storm?.eye ?? null, '#46284a', mirrored ? 1 : -1, skip?.from ?? t, hush);
+    if (held === null) sound?.at(t, t < FILM.sand ? 1 - white : 1, !skip);
     lastAt = at;
     if (t > 1) handle.worst = Math.max(handle.worst, performance.now() - at);
   };

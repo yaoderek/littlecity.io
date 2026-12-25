@@ -14,7 +14,7 @@ const OUT = path.join(ROOT, '.context/film/skip');
 fs.mkdirSync(OUT, { recursive: true });
 const site = await preview({ root: ROOT, logLevel: 'error', build: { outDir: path.resolve(ROOT, String(flags.dist)) }, preview: { port: 0, host: '127.0.0.1' } });
 const browser = await chromium.launch({ headless: true, args: ['--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] });
-const RUNS = [['night', 6], ['storm', 25], ['foam', 39], ['morning', 42.8], ['second', 25, 0.6], ['secondmorning', 42.8, 0.3], ['calm', 5]].filter(([n]) => !flags.only || String(flags.only).split(',').includes(n));
+const RUNS = [['night', 6], ['storm', 25], ['landing', 37], ['morning', 41], ['second', 25, 0.3], ['secondmorning', 41, 0.3], ['calm', 5]].filter(([n]) => !flags.only || String(flags.only).split(',').includes(n));
 const run = async ([name, at, again], shoot) => {
   const page = await (await browser.newContext({ viewport: { width: Number(flags.width ?? 1280), height: Number(flags.height ?? 720) }, reducedMotion: name === 'calm' ? 'reduce' : 'no-preference' })).newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));

@@ -14,8 +14,8 @@ const h = vi.hoisted(() => {
   const said = (name: string) => (): void => void calls.push(name);
   return {
     calls,
+    /** When each picture of the film was drawn, and how much of it was seen. */
     drawn: [] as [number, number][],
-    papers: [] as number[],
     noCard: false,
     /** When its lighthouse is built (ms); its card lost; its drawing broken. */
     tower: 0,
@@ -28,7 +28,7 @@ const h = vi.hoisted(() => {
       return el;
     },
     film: { beach: {}, hold: said('hold'), ashore: said('ashore'), done: said('done'), sky: () => {}, wreck: () => {} },
-    storm: { begin: said('begin'), at: () => {}, end: said('end'), leave: () => {}, stand: [], afloat: true, boat: null },
+    storm: { begin: said('begin'), at: () => {}, tell: () => {}, seen: -1, end: said('end'), leave: () => {}, stand: [], afloat: true, boat: null },
   };
 });
 vi.mock('../landfall.system', () => ({ landfallFilm: () => h.film, landfallOn: () => null }));
@@ -49,27 +49,17 @@ vi.mock('./trailer/trailer', () => ({
     behind = (): void => {};
     whole = (): boolean => performance.now() >= h.tower;
     lost = (): boolean => h.lost;
-    draw = (t: number, white = 0): void => {
+    view = (): null => null;
+    draw = (t: number): void => {
       if (h.broken) throw new Error('broken');
-      h.drawn.push([t, white]);
+      h.drawn.push([t, Number((this.ink.canvas.style as { opacity?: string }).opacity ?? 1)]);
     };
-    wash = (t: number): void => void h.papers.push(t);
     pace = (): void => {};
     release = (): void => void (this.ink.canvas.isConnected = false);
   },
 }));
 vi.mock('../films/sound', () => ({ FilmSound: class { at = (): void => {}; still = (): void => {}; release = (): void => {}; } }));
 vi.mock('../sound/sound.show', () => ({ soundRoom: () => {} }));
-vi.mock('./trailer/words', () => ({
-  Words: class {
-    canvas = h.layer();
-    constructor() {
-      this.canvas.isConnected = true;
-    }
-    draw = (): void => {};
-    release = (): void => void (this.canvas.isConnected = false);
-  },
-}));
 vi.mock('./trailer/morning', () => ({
   Morning: class {
     canvas = h.layer();
@@ -106,7 +96,7 @@ function page(search: string, calm = false) {
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   const parent = { style: {} as Record<string, string>, classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) }, animate: () => {} };
   const view = { stage: {}, getCamera: () => ({ yaw: 45, pitch: 35, zoom: 2.7, target: [70, 1, 94] }), setCamera: vi.fn() };
-  h.calls.length = h.drawn.length = h.papers.length = 0;
+  h.calls.length = h.drawn.length = 0;
   playOpening({ view, parent, hud: { hide: () => {}, hidden: false } } as never);
   return {
     handle: win.__lcOpening as OpeningHandle,
@@ -139,24 +129,22 @@ afterEach(() => {
 });
 
 describe('the opening plays once and gets out of the way (Home 04b)', () => {
-  test('it plays through: the interface and the guide wait, the two go up to the fire once their line has gone, and at the end nothing of it is left', () => {
+  test('it plays through: the interface and the guide wait, the two go up to the fire, and at the end nothing of it is left', () => {
     const p = page('?empire=new&seed=7');
     p.run(0.5);
     expect(h.calls).toEqual(['hold', 'begin']);
     expect(atHelm()).toBe(true);
     expect(p.classes.has('lc-hud-hidden')).toBe(true);
-    expect(p.handle.left()).toBe(4); // the veil, the film, what is painted over the morning, and the words
+    expect(p.handle.left()).toBe(3); // the veil, the film, and what is painted over the morning
     expect(p.handle.over).toBe(false);
-    // The two step ashore under the foam, never under the storm.
-    p.run(FILM.white - 0.1);
-    expect(h.calls).not.toContain('ashore');
+    // The game's picture is not drawn under the storm; it is again before any of it is seen, and the film is let go once none of it is.
+    p.run(FILM.under - 0.1);
     expect(isCovered()).toBe(true);
-    p.run(FILM.wash[0]);
-    // The game draws again before the foam draws back, and the film is let go once it has.
+    p.run(FILM.under + 0.1);
     expect(isCovered()).toBe(false);
-    p.run(FILM.wash[1] + 0.25);
-    expect(p.handle.left()).toBe(3);
-    // They stay beside her until their line has gone; then up to the fire.
+    p.run(FILM.sand + 0.1);
+    expect(p.handle.left()).toBe(2);
+    // The two stay beside her for a while; then up to the fire.
     p.run(LEAVE - 0.1);
     expect(h.calls).not.toContain('ashore');
     p.run(LEAVE + 0.1);
@@ -180,7 +168,7 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(h.calls.filter((c) => c === 'done')).toHaveLength(1);
   });
 
-  test.each(['pointerdown', 'keydown'] as const)('a %s in the first second is not a skip; after it, the foam comes and goes and the game is there within three and a half seconds', (kind) => {
+  test.each(['pointerdown', 'keydown'] as const)('a %s in the first second is not a skip; after it, it goes softly over to the beach and the game is there within three and a half seconds', (kind) => {
     const p = page('?empire=new&seed=7');
     p.run(FILM.noSkip - 0.2);
     // (Nothing done in the storm reaches the game under it: no block is set down by a tap.)
@@ -189,13 +177,14 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(p.handle.t).toBeLessThan(2);
     expect(p.send(kind)).toBe(false);
     const tapped = FILM.noSkip + 0.5;
-    p.run(tapped + SKIP.close - 0.03);
-    // No cut: the foam closes over the same picture, evenly.
-    const whites = h.drawn.filter(([, w]) => w > 0).map(([, w]) => w);
-    expect(whites.length).toBeGreaterThan(15);
-    whites.forEach((w, i) => expect(w - (whites[i - 1] ?? 0)).toBeLessThan(0.06));
-    p.run(tapped + SKIP.off + 0.05);
-    expect(p.handle.t).toBeGreaterThanOrEqual(FILM.wash[1]);
+    p.run(tapped + SKIP.over - 0.03);
+    // No cut: the same picture goes, evenly, and the game's is drawn under it.
+    expect(isCovered()).toBe(false);
+    const left = h.drawn.filter(([, on]) => on < 1).map(([, on]) => on);
+    expect(left.length).toBeGreaterThan(15);
+    left.forEach((on, i) => expect((left[i - 1] ?? 1) - on).toBeLessThan(0.06));
+    p.run(tapped + SKIP.over + 0.05);
+    expect(p.handle.t).toBeGreaterThanOrEqual(FILM.sand);
     expect(p.handle.over).toBe(false);
     p.run(tapped + 3.5);
     expect(p.handle.over).toBe(true);
@@ -221,7 +210,6 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(p.handle.over).toBe(true);
     expect(h.drawn.length).toBeGreaterThan(100);
     expect(h.drawn.every(([t]) => t < FILM.night)).toBe(true);
-    expect(h.papers).toEqual([]); // and no foam
     expect(calmly(CALM.out).t).toBe(CALM.hold);
   });
 
@@ -246,7 +234,7 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     h.tower = 0;
     h.first = Infinity;
     const none = page('?empire=new&seed=7');
-    none.run(8 + FILM.length - FILM.white + 1);
+    none.run(8 + FILM.length - FILM.sand + 1);
     ends(none);
     h.first = 0;
     // One that never comes, with the film and with less motion.
@@ -261,7 +249,7 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
       const p = page('?empire=new&seed=7');
       p.run(20);
       h[what] = true;
-      p.run(20 + FILM.length - FILM.white + 0.5);
+      p.run(20 + FILM.length - FILM.sand + 0.5);
       h[what] = false;
       ends(p);
     }
@@ -273,20 +261,20 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     const p = page('?empire=new&seed=7');
     h.noCard = false;
     p.run(1);
-    expect(p.handle.t).toBeGreaterThanOrEqual(FILM.white);
-    p.run(FILM.length - FILM.white + 0.4);
+    expect(p.handle.t).toBeGreaterThanOrEqual(FILM.sand);
+    p.run(FILM.length - FILM.sand + 0.4);
     expect(p.handle.over).toBe(true);
     expect(h.calls).toEqual(['hold', 'begin', 'ashore', 'end', 'done']);
   });
 
   test("the beach's own clock waits under the film, never goes back, and ends as Home's hand-over does", () => {
-    expect(shore(0)).toBe(shore(FILM.white));
+    expect(shore(0)).toBe(shore(FILM.sand));
     expect(shore(FILM.length)).toBeCloseTo(OPENING.length, 6);
     for (let t = 0; t < FILM.length; t += 0.02) expect(shore(t + 0.02)).toBeGreaterThanOrEqual(shore(t));
   });
 
   test('a second tap hands the game over at once, at any time; a key held down is one press', () => {
-    for (const from of [5, 25, 39, 43, 46]) {
+    for (const from of [5, 25, 37, 41]) {
       const p = page('?empire=new&seed=7');
       p.run(from);
       p.send('keydown');
@@ -304,10 +292,10 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
   });
 
   test('from wherever it is skipped its clock never goes back, and it is soon over', () => {
-    for (const less of [false, true]) for (let from = 1; from < FILM.length; from += 1.3) {
-      expect(skipped(from, 0, less).t).toBeCloseTo(from, 6);
-      for (let k = 0; k < 3.4; k += 0.05) expect(skipped(from, k + 0.05, less).t).toBeGreaterThanOrEqual(skipped(from, k, less).t);
-      expect(skipped(from, SKIP.off + SKIP.town + 0.001, less).t).toBe(FILM.length);
+    for (let from = 1; from < FILM.length; from += 1.3) {
+      expect(skipped(from, 0).t).toBeCloseTo(from, 6);
+      for (let k = 0; k < 3.4; k += 0.05) expect(skipped(from, k + 0.05).t).toBeGreaterThanOrEqual(skipped(from, k).t);
+      expect(skipped(from, SKIP.in + SKIP.town + 0.001).t).toBe(FILM.length);
     }
   });
 
