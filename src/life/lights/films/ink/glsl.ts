@@ -103,7 +103,7 @@ vec3 ember(vec3 c, vec3 a, vec3 p, vec3 n){
     float nd = dot(n, l) + (no3(p * 0.05).r - 0.5) * 0.2, e = 1.0 - abs(dot(n, v));
     c = mix(c, a * uBeamC.rgb, in_ * cut(nd - 0.3, 0.006));
     // (Its edge, where the light comes round it to the eye.)
-    c = mix(c, uBeamC.rgb, raw * cut(e - 0.76 + (no3(p * 0.12).g - 0.5) * 0.12, 0.01) * cut(dot(n, l) + 0.3, 0.01));
+    c = mix(c, uBeamC.rgb, raw * cut(e - 0.5 + (no3(p * 0.09).g - 0.5) * 0.3, 0.01) * cut(dot(n, l) + 0.56, 0.01));
   }
   return lantern(c, a, p, n);
 }
@@ -478,7 +478,7 @@ void main(){
     // (One of its eyes, a long way down.)
     c = mix(c, vec3(0.62, 0.26, 0.07), (1.0 - cut(length(vec2(x - 0.066, (u - 0.635) * 0.8)) - 0.011, 0.0005)) * 0.8);
   }
-  c = lantern(c, vec3(0.6, 0.4, 0.24), vP, n);
+  c = lantern(c, vec3(0.46, 0.55, 0.5), vP, n);
   // White water: a claw of it over every crest that breaks, its lower edge hooked and fingered.
   if (uSeaK.y > 0.0) {
     float per = 6.2831853, past = th - per * floor(th / per + 0.5);           // radians past the crest, ahead of it +
@@ -642,7 +642,7 @@ void main(){
     fo = mix(fo, uWallC[4], cut(l - 0.5, 0.012));
     c = fo; id = 34.0;
   }
-  c = ember(c, foam > 0.5 ? uWallC[4] : uWallC[3], vP, n);
+  c = ember(c, foam > 0.5 ? uWallC[4] : vec3(0.46, 0.55, 0.5), vP, n);
   float k; c = air(c, vP, k);
   put(c, ink * (1.0 - 0.7 * k), n * 0.25, id);
 }
@@ -800,7 +800,11 @@ void main(){
   float al = 1.0;
   if (uWash.x > 0.0) {
     float w = texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * uWash.y, 0.4)).r * 0.6 + texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * uWash.y * 2.7, 0.6)).r * 0.25 + (1.0 - uv.y) * 0.3;
-    al = 1.0 - smoothstep(0.0, 0.16, uWash.x * 1.35 - w);
+    w += (texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * 5.3, 0.8)).g - 0.5) * 0.09;
+    // (A wash's edge: sharp, and a little darker where the water stopped.)
+    float q = uWash.x * 1.35 - w;
+    al = 1.0 - smoothstep(0.0, 0.022, q);
+    c *= 1.0 - 0.1 * smoothstep(-0.05, 0.0, q);
   }
   oOut = vec4(clamp(c, 0.0, 1.0) * al, al);
 }

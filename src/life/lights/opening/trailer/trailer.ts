@@ -74,7 +74,7 @@ export class Trailer {
   /** The bare paper; `gone` 0 whole to 1 washed away, what is under it showing through. */
   paper(gone: number): void {
     this.ink.begin({ eye: [0, 0, 0], at: [0, 0, -1], fov: 40 }, { ...STORM.look, sun: STORM.sun }, 0);
-    this.ink.end({ fade: { k: 1, colour: WHITE }, wash: { k: gone, size: 0.55 }, paper: 0.05 });
+    this.ink.end({ fade: { k: 1, colour: WHITE }, wash: { k: gone, size: 0.55 }, paper: 0.012 });
   }
 
   release(): void {

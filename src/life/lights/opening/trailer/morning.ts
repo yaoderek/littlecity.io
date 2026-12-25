@@ -30,7 +30,7 @@ export class Morning {
     this.yaw ??= eye.yaw;
     const f = h / 2 / Math.tan((eye.fov * DEG) / 2), flat = h / 2 + Math.tan(eye.pitch * DEG) * f, left = 1 - smooth(TITLE.go, TITLE.gone, t);
     // The tower, ten degrees high, its foot lost in the morning's mist.
-    const off = ((this.yaw + (w < h ? 7 : 17) - eye.yaw) * DEG), x = w / 2 - Math.tan(off) * f, tall = Math.tan(11 * DEG) * f;
+    const off = ((this.yaw + (w < h ? -8 : -24) - eye.yaw) * DEG), x = w / 2 - Math.tan(off) * f, tall = Math.tan(11 * DEG) * f;
     if (Math.abs(off) < 1 && tall < h * 2) {
       const fade = g.createLinearGradient(0, flat - tall, 0, flat - tall * 0.08);
       fade.addColorStop(0, dark);
@@ -61,7 +61,7 @@ export class Morning {
     }
     g.globalAlpha = left;
     const k = clamp((t - TITLE.from) / (TITLE.to - TITLE.from));
-    if (k > 0) writeTitle(g, k, w / 2, h * 0.2, Math.min(w * 0.82, 620, h * 0.95), dark);
+    if (k > 0) writeTitle(g, k, w * (w < h ? 0.5 : 0.53), h * 0.2, Math.min(w * 0.82, 620, h * 0.95), dark);
     g.globalAlpha = 1;
   }
   release(): void {
