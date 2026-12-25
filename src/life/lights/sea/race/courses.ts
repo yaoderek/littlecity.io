@@ -1,0 +1,175 @@
+// The races of the Stacks (Sea 44): each course as it is laid through the real rocks of the chart: its racing line, the gates to
+// sail between (two buoys each) lap by lap, who sails it, what falls on it, what it pays. All of it is fixed, the same every time,
+// so it can be learnt. Pure data and what is read off it. Owner: Sea.
+
+import type { P2 } from './course';
+import { LINES } from './lines.data';
+import type { Ways } from './pilot';
+
+export type RaceId = 'needle' | 'rockfall';
+export type Medal = 'bronze' | 'silver' | 'gold';
+export const MEDALS: readonly Medal[] = ['bronze', 'silver', 'gold'];
+export type Captain = 'marten' | 'oda' | 'finn' | 'pell' | 'brask';
+
+export interface Rival extends Ways {
+  who: Captain;
+  /** Her sails (a dye of the Shop's: src/parts/actors/ships/empire/canvas.ts). */
+  dye: number;
+}
+
+/** A rock that comes down once she is `on` points along the line: told `RACE.told` seconds ahead by dust and its shadow, and gone under again once the first boat is past `till`. */
+export interface Fall {
+  on: number;
+  till: number;
+  x: number;
+  z: number;
+  /** Half its width. */
+  r: number;
+  /** The ledge it breaks from, and how high that is over the sea. */
+  from: readonly [x: number, y: number, z: number];
+}
+
+/** An arch of rock from cliff to cliff over the course: its two feet (columns), its crown's height. */
+export interface Arch {
+  a: P2;
+  b: P2;
+  high: number;
+  thick: number;
+}
+
+/** People on a rock or a stand: where, how many, which way they look. */
+export interface Crowd {
+  x: number;
+  z: number;
+  n: number;
+  to: P2;
+}
+
+export interface Course {
+  id: RaceId;
+  laps: number;
+  /** 1 to 5. */
+  danger: number;
+  line: readonly P2[];
+  /** The gates, the start (and finish) first; `half`: columns from the middle to a buoy. */
+  gates: readonly (P2 & { half: number })[];
+  /** Each lap's gates in turn, the finish the last of the last. */
+  way: readonly (readonly number[])[];
+  rivals: readonly Rival[];
+  falls: readonly Fall[];
+  arches: readonly Arch[];
+  crowds: readonly Crowd[];
+  /** Seconds a good line takes a sloop (`courses.test.ts` measures it): the medals are shares of its pace. */
+  good: number;
+  /** Gold the first time she is home first, and for each medal once. */
+  prize: number;
+  medal: Readonly<Record<Medal, number>>;
+}
+
+/** The medals' shares of a good line's pace. */
+export const SHARE: Readonly<Record<Medal, number>> = { bronze: 0.85, silver: 0.95, gold: 1.02 };
+
+const line = (flat: readonly number[]): P2[] => Array.from({ length: flat.length / 2 }, (_, i) => ({ x: flat[i * 2]!, z: flat[i * 2 + 1]! }));
+const LAP = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0] as const;
+
+export const COURSES: readonly Course[] = [
+  {
+    id: 'needle', laps: 2, danger: 1, line: line(LINES.needle), good: 72, prize: 200, medal: { bronze: 60, silver: 120, gold: 250 },
+    gates: [
+      { x: 612, z: 870.6, half: 4.2 }, { x: 638, z: 876.3, half: 3.4 }, { x: 659, z: 879.6, half: 3.4 }, { x: 670.4, z: 889, half: 3 }, { x: 653.4, z: 895.3, half: 2.8 },
+      { x: 642.6, z: 902.8, half: 2.8 }, { x: 622, z: 907.4, half: 3.2 }, { x: 603, z: 900, half: 3 }, { x: 592.4, z: 877, half: 3 }, { x: 599.5, z: 868.2, half: 3 },
+    ],
+    way: [LAP, LAP],
+    rivals: [
+      { who: 'marten', kind: 'sloop', pace: 0.9, look: 10, dye: 1 },
+      { who: 'finn', kind: 'sloop', pace: 0.83, look: 9, straight: 0.1, side: -1, dye: 4 },
+      { who: 'pell', kind: 'whaler', pace: 0.97, look: 15, side: 0.8, dye: 6 },
+      { who: 'oda', kind: 'catamaran', pace: 0.9, look: 8, dye: 2 },
+    ],
+    falls: [],
+    arches: [
+      { a: { x: 595.4, z: 890 }, b: { x: 605.6, z: 886.4 }, high: 6.2, thick: 1.5 },
+      { a: { x: 637.6, z: 898.6 }, b: { x: 648.4, z: 905.6 }, high: 6.6, thick: 1.7 },
+      { a: { x: 586.2, z: 874 }, b: { x: 596.6, z: 876.4 }, high: 6, thick: 1.4 },
+    ],
+    crowds: [{ x: 598.5, z: 876.5, n: 5, to: { x: 612, z: 870 } }, { x: 621, z: 860, n: 6, to: { x: 620, z: 872 } }, { x: 619, z: 885, n: 5, to: { x: 616, z: 872 } }, { x: 662.5, z: 889, n: 4, to: { x: 670, z: 886 } }],
+  },
+  {
+    id: 'rockfall', laps: 3, danger: 3, line: line(LINES.rockfall), good: 76, prize: 350, medal: { bronze: 100, silver: 200, gold: 400 },
+    gates: [
+      { x: 598.4, z: 979.4, half: 5 }, { x: 628, z: 975, half: 4.6 }, { x: 635, z: 1000, half: 6 }, { x: 617, z: 1005.3, half: 4.6 }, { x: 593, z: 991, half: 4.6 },
+      { x: 652.4, z: 979.6, half: 6 }, { x: 646.4, z: 996.8, half: 6 },
+    ],
+    way: [[1, 2, 3, 4, 0], [1, 5, 6, 3, 4, 0], [1, 2, 3, 4, 0]],
+    rivals: [
+      { who: 'brask', kind: 'steamer', pace: 1.28, look: 10, rams: true, dye: 0 },
+      { who: 'marten', kind: 'sloop', pace: 0.95, look: 10, dye: 1 },
+      { who: 'pell', kind: 'whaler', pace: 0.94, look: 15, side: -0.8, dye: 6 },
+      { who: 'finn', kind: 'sloop', pace: 0.9, look: 9, straight: 0.1, side: 1, dye: 4 },
+    ],
+    falls: [
+      { on: 1, till: 34, x: 613.5, z: 975.6, r: 1.9, from: [606, 7.6, 969] },
+      { on: 9, till: 90, x: 637.6, z: 990, r: 2, from: [626, 10, 993] },
+      // (The gap closes before her on the second lap: the buoys lead round the outside.)
+      { on: 45, till: 90, x: 631.6, z: 985.6, r: 2.3, from: [625.5, 10, 992] },
+      { on: 46.5, till: 90, x: 636.2, z: 984.4, r: 2, from: [640.5, 6, 984] },
+      { on: 55, till: 84, x: 654, z: 988, r: 2, from: [667.5, 7, 986] },
+      { on: 91.5, till: 140, x: 610.5, z: 974.2, r: 1.8, from: [606, 7.6, 969] },
+      { on: 93.5, till: 140, x: 619.6, z: 977, r: 1.8, from: [627, 9, 966] },
+      { on: 101, till: 140, x: 634, z: 990, r: 2.2, from: [626, 10, 993] },
+      { on: 110.5, till: 140, x: 622.5, z: 1003.8, r: 2, from: [625, 9, 996] },
+    ],
+    arches: [],
+    crowds: [{ x: 616, z: 984.5, n: 9, to: { x: 612, z: 975 } }, { x: 606, z: 966, n: 4, to: { x: 606, z: 976 } }, { x: 642, z: 984, n: 4, to: { x: 636, z: 986 } }],
+  },
+];
+export const courseOf = (id: string): Course | null => COURSES.find((c) => c.id === id) ?? null;
+
+/** Seconds for a medal of a course. */
+export const timeFor = (c: Course, m: Medal): number => Math.round((c.good / SHARE[m]) * 10) / 10;
+/** The best medal a time takes, or null. */
+export const medalFor = (c: Course, t: number): Medal | null => [...MEDALS].reverse().find((m) => t <= timeFor(c, m)) ?? null;
+
+/** A gate as it comes in a race: which, how far along the line, and the way through it (a unit). */
+export interface Mark extends P2 {
+  gate: number;
+  at: number;
+  half: number;
+  ux: number;
+  uz: number;
+}
+const marksOf = new Map<Course, readonly Mark[]>();
+/** Every gate of the race in turn, the last the finish. */
+export function marks(c: Course): readonly Mark[] {
+  let out = marksOf.get(c);
+  if (out) return out;
+  let from = 2;
+  out = c.way.flat().map((gate) => {
+    const g = c.gates[gate]!;
+    // (The first time the line comes to it: on from the last one, till it leaves it again.)
+    let at = from, near = Infinity;
+    for (let i = Math.floor(from); i < c.line.length; i++) {
+      const d = Math.hypot(c.line[i]!.x - g.x, c.line[i]!.z - g.z);
+      if (d < near) [near, at] = [d, i];
+      else if (near < 5 && d > near + 4) break;
+    }
+    from = at + 1;
+    const [ux, uz] = wayAt(c.line, at);
+    return { gate, at, x: g.x, z: g.z, half: g.half, ux, uz };
+  });
+  marksOf.set(c, out);
+  return out;
+}
+/** The line's way at a point of it (a unit). */
+export function wayAt(l: readonly P2[], i: number): [number, number] {
+  const a = l[Math.max(0, i - 1)]!, b = l[Math.min(l.length - 1, i + 1)]!, d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  return [(b.x - a.x) / d, (b.z - a.z) / d];
+}
+/** Where the boats lie at the start: two rows behind the line, hers the last place. */
+export function grid(c: Course, n: number): (P2 & { heading: [number, number] })[] {
+  const g = c.gates[0]!, [ux, uz] = wayAt(c.line, c.id === 'needle' ? 1 : 2);
+  return Array.from({ length: n }, (_, i) => {
+    const row = i < 3 ? 0 : 1, side = row === 0 ? (i - 1) * 3 : (i - 3.5) * 3.2, back = 3 + row * 5.6;
+    return { x: g.x - ux * back - uz * side, z: g.z - uz * back + ux * side, heading: [ux, uz] };
+  });
+}
