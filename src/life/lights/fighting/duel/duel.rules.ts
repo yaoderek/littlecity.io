@@ -46,11 +46,11 @@
 // (DUEL.spread between guns): a broadside on her beam strikes down her length, one end on throws most of it wide. A
 // broadside's ball hits where it falls on her hull as drawn (or within DUEL.hit of her middle). A foe that names
 // a ship of hers (`prefer`, the Grey Court's: her weakest) lays its guns on her when she is in its reach.
-// Her ships mend while she is ashore (no hand on a helm): a hit every DUEL.mend seconds of play off each.
+// Her ships mend while she is ashore (no hand on a helm, and no foe on any of them: Fighting 32): a hit every DUEL.mend seconds of play off each.
 
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
-import { atHelmOf, craftKey, dazedOf, foeById, foesOf, herOf, keepHull, moveFoe, paceOf, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
+import { atHelmOf, craftKey, dazedOf, foeById, foesOf, herOf, keepHull, leadOf, moveFoe, paceOf, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
 import { bumpsOf, clearHeading, hullsRound, hullsOf, hullWhat, mayLie, ram, ROOM, shoved, tellHulls, type Bump } from '@/empire/lights/fighting/hulls';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -1019,8 +1019,9 @@ export default defineRules<DuelBag, Duel>({
           tn.z += (o.z - tn.z) * k;
           tn.still = o.helm && hyp(o.x - tn.x, o.z - tn.z) < DUEL.still.near ? tn.still + dt : 0;
         }
-        const herCraft = craftOf(her?.craft);
         const herMark = seen.find((o) => o.helm);
+        // (Fighting 32) Nobody at a helm in a fight: the ship that leads her fleet on is grappled and boarded as hers is.
+        const herCraft = herMark?.craft ?? craftOf(her?.craft);
         const beaten = !!herMark && gone(herCraft);
         const whole = seen.filter((o) => !gone(o.craft));
         // (Fighting 12) Her ship is down: she is carried home. With no ship left and none to be had, the first boat again.
@@ -1145,7 +1146,9 @@ export default defineRules<DuelBag, Duel>({
           queued = queued.filter((b) => b.fired > t + 1e-9 && live.has(b.foe));
         }
         // (Fighting 15) Her ships mend while she is ashore (she has had a hand on a helm, and has let go): a hit off each every DUEL.mend seconds.
-        if (!her && herOf(ctx) && !bag.sinking && Object.keys(bag.hits).length) {
+        // (Fighting 32) Never while a foe is on her fleet: a fight she left goes on.
+        const pressed = !her && (!!leadOf(ctx) || [...aims.values()].some((a) => a.on !== null));
+        if (!her && !pressed && herOf(ctx) && !bag.sinking && Object.keys(bag.hits).length) {
           if ((mending += dt) >= DUEL.mend) {
             mending -= DUEL.mend;
             for (const k of Object.keys(bag.hits)) if ((bag.hits[k] = bag.hits[k]! - 1) <= 0) delete bag.hits[k];
@@ -1154,7 +1157,7 @@ export default defineRules<DuelBag, Duel>({
         } else mending = 0;
         // (Fighting 23 §5) At sea, a ship of hers with pumps mends a hit every GEAR_FX.pumps seconds out of a fight:
         // no new hit on her, and no foe laying its gun on her, for that long.
-        if (her && !bag.sinking) {
+        if ((her || pressed) && !bag.sinking) {
           for (const k of Object.keys(bag.hits)) {
             // (Lighthouses 10) The World Tree's light mends every ship of hers so, pumps or none; the quicker of the two.
             const pumps = pumpsEvery(s.content.shop, k === 'first' ? 'first' : k.slice(k.lastIndexOf('-') + 1)), tree = powerOf(s, 'mend');

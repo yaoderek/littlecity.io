@@ -1726,6 +1726,11 @@ export function startSea(host: SeaHost): Sea {
       // lies and is taken there again.
       const fl = contentOf(empire, fleetRules), ship = craftShip();
       if (fl && ship !== null && !voyage.helm && (wasHelm || Math.abs(b.speed) > 1e-3 || voyage.coming)) fl.lies(ship, b.x, b.z, b.heading);
+      // (Fighting 32) Left in a fight, her own crew sails her on: the voyage has her where they do, so she is drawn and taken there.
+      if (fl && ship !== null && !voyage.helm && !voyage.coming && fl.sailsOn(ship)) {
+        const at = fl.where(ship);
+        if (at) Object.assign(b as Boat, { x: at.x, z: at.z, heading: at.heading, speed: 0, throttle: 0 });
+      }
       wasHelm = voyage.helm;
       const set = met?.effect.set, swing = met?.effect.turn ?? 0;
       if (set && (set.x !== 0 || set.z !== 0 || swing !== 0) && voyage.helm && !voyage.course && !voyage.sailingIn) {

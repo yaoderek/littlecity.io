@@ -68,7 +68,7 @@
 
 import { ofGifts } from '@/empire/lights/sea/gifts';
 import { rand } from '@/core/rand';
-import { atHelmOf, craftKey, goneOf, shipsSeen, type FoeCraft, type FoeClaim } from '@/empire/lights/fighting/foes';
+import { craftKey, goneOf, leadOf, shipsSeen, type FoeCraft, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import { craftUpKey, gunsWith, levelsOf, UPGRADE_TOP } from '@/empire/lights/sea/upgrades';
@@ -78,6 +78,7 @@ import { hurtShip } from '../duel/duel.rules';
 import { leaveWreck } from '../wreckage/wreckage.rules';
 import { joinDeck, type Her } from '../../sea/met/deck/deck.rules';
 import { gripShip, letGoAll } from './held';
+import { claimDangers, type Danger } from '../mate/danger';
 import { fleetStrength, restFor, safeWater, shipsOwned, type Wild } from './fair';
 import { spearsOn, takeSpear } from '@/empire/lights/sea/gear';
 import { keyX, keyZ } from '@/core/grid';
@@ -557,7 +558,7 @@ export default defineRules<KrakenBag, Kraken>({
       return true;
     };
     /** Her craft at the helm (with its shipyard id, as the gun's act tells it). */
-    const herCraft = (her: Readonly<Her>): FoeCraft => atHelmOf(ctx)?.craft ?? { kind: her.kind, ship: null };
+    const herCraft = (her: Readonly<Her>): FoeCraft => leadOf(ctx)?.craft ?? { kind: her.kind, ship: null };
     /** Guns a ship of hers fires at a click or a reload (her first boat's long gun one). */
     const gunsOn = (c: FoeCraft): number => {
       const base = ARMED_KINDS[c.kind] ?? (c.kind === 'first' ? 1 : 0);
@@ -1427,6 +1428,44 @@ export default defineRules<KrakenBag, Kraken>({
       },
       struck,
     );
+
+    // (Fighting 32) Its signs, for her mate when nobody is at a helm.
+    claimDangers(ctx, 'kraken', () => {
+      const k = now, out: Danger[] = [];
+      if (!k || k.ending) return out;
+      const sign = signOf(k), z = k.size;
+      for (const a of k.arms) {
+        const id = `kraken-${k.n}-${a.i}-${a.phase}`;
+        if (a.phase === 'rear' && a.aim) {
+          const at = KRAKEN.rear * sign + KRAKEN.slam - a.pt, dir = Math.atan2(a.aim.x - a.x, a.aim.z - a.z), fx = Math.sin(dir), fz = Math.cos(dir);
+          out.push({
+            id, ends: at + 0.2,
+            hits: (t, h) => {
+              const on = Math.max(0, Math.min(KRAKEN.long * z, (h.x - a.x) * fx + (h.z - a.z) * fz));
+              return t >= at - 0.1 && Math.hypot(h.x - a.x - fx * on, h.z - a.z - fz * on) < KRAKEN.blow * Math.sqrt(z) + 0.35;
+            },
+          });
+        } else if (a.phase === 'coil' && a.sweep) {
+          const at = KRAKEN.coil * sign - a.pt;
+          out.push({ id, ends: at + KRAKEN.sweep, hits: (t, h) => t >= at && Math.hypot(h.x - a.x, h.z - a.z) < KRAKEN.sweepReach * z + 0.6 });
+        } else if (a.phase === 'reach' && a.aim) {
+          const at = KRAKEN.reachOut * sign + KRAKEN.lash - a.pt, q = a.aim;
+          out.push({ id, ends: at + 0.2, hits: (t, h) => t >= at - 0.1 && Math.hypot(h.x - q.x, h.z - q.z) < KRAKEN.grabR + 0.35 });
+        }
+      }
+      const l = k.head.lane;
+      if (k.head.phase === 'gather' && l) {
+        const at = KRAKEN.gather * sign - k.head.pt, dx = l.x1 - l.x0, dz = l.z1 - l.z0, dl = Math.hypot(dx, dz) || 1;
+        out.push({
+          id: `kraken-${k.n}-lunge`, ends: at + KRAKEN.lunge,
+          hits: (t, h) => {
+            const on = Math.max(0, Math.min(dl, ((h.x - l.x0) * dx + (h.z - l.z0) * dz) / dl));
+            return t >= at && Math.hypot(h.x - l.x0 - (dx / dl) * on, h.z - l.z0 - (dz / dl) * on) < KRAKEN.lane * z + 0.6;
+          },
+        });
+      }
+      return out;
+    });
 
     joinDeck(ctx, {
       name: 'kraken',

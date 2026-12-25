@@ -8,7 +8,7 @@
 // Its water may carry her ship (`push`: a wave, a current): the sea's own hook asks for it (../../sea/hostile/carry.ts, by
 // ./wonder-fights.rules.ts).
 
-import { atHelmOf, craftKey, goneOf, shipsSeen, type FoeCraft } from '@/empire/lights/fighting/foes';
+import { craftKey, goneOf, leadOf, shipsSeen, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
@@ -77,9 +77,9 @@ export interface Ship {
   helm: boolean;
 }
 
-/** Her ships afloat, hers at the helm first; none while nobody is at a helm. */
+/** Her ships afloat, hers at the helm first; (Fighting 32) left in a fight, the one that leads her fleet on. None while neither is. */
 export function shipsNow(ctx: Ctx): Ship[] {
-  if (!atHelmOf(ctx)) return [];
+  if (!leadOf(ctx)) return [];
   return shipsSeen(ctx).filter((o) => !goneOf(ctx, o.craft));
 }
 
