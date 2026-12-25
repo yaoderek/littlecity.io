@@ -44,10 +44,10 @@ describe("a town's card", () => {
   });
   test('when her trader comes, in words that do not tick', () => {
     expect(traderWhen(null, false)).toBeNull();
-    expect(traderWhen(null, true)).toBe('Her trader is at your shore now');
-    expect(traderWhen(30, false)).toBe('Her trader is nearly here');
-    expect(traderWhen(60, false)).toBe('Her trader comes in about 1 minute');
-    expect(traderWhen(150, false)).toBe('Her trader comes in about 3 minutes');
+    expect(traderWhen(null, true)).toBe('Their trader is at your shore now');
+    expect(traderWhen(30, false)).toBe('Their trader is nearly here');
+    expect(traderWhen(60, false)).toBe('Their trader comes in about 1 minute');
+    expect(traderWhen(150, false)).toBe('Their trader comes in about 3 minutes');
   });
 });
 

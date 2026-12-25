@@ -36,7 +36,7 @@ export interface TouchNow {
   /** She is at the helm, the glide down to her done. */
   on: boolean;
   /** Her weapon now, how far loaded (0 to 1), or null: nothing aboard fires. */
-  weapon: 'guns' | 'mortar' | null;
+  weapon: 'guns' | 'mortar' | 'missile' | null;
   loaded: number;
   /** She carries both: the small button over Fire. */
   both: boolean;

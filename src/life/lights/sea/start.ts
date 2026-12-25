@@ -1637,7 +1637,7 @@ export function startSea(host: SeaHost): Sea {
       act: () => void (contentOf(empire, krakenRules)?.canSpear ? contentOf(empire, krakenRules)?.throwSpear() : ringedNow() ? doOffer(ringedNow()) : special.press() || throwHarpoon()),
     });
   /** (Look 04) What an act costs, for the context button. */
-  const priceOfOffer = (o: Offer): number | null => (o.act.name === 'join' ? neighboursOf(empire).joinPrice(o.target.id) : null);
+  const priceOfOffer = (o: Offer): number | null => (o.act.name === 'join' ? neighboursOf(empire).joinPrice(o.target.id) : o.act.name === 'sorry' ? neighboursOf(empire).sorryPrice(o.target.id) : null);
   const touchAct = (cur: Offer | null): TouchAct | null => {
     const k = contentOf(empire, krakenRules);
     if (k?.canSpear) return { name: 'spear', can: true, count: k.spears };
@@ -2172,7 +2172,7 @@ export function startSea(host: SeaHost): Sea {
         const tube = on && missileHere() ? contentOf(empire, missileRules)?.state() ?? null : null;
         const armed = isle ? true : weapon === 'mortar' ? both : (g?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
         const loaded = isle ? (p ? (contentOf(empire, giftRules)?.aim(p)?.loaded ?? 1) : 1) : weapon === 'mortar' ? (p ? (contentOf(empire, mortarRules)?.aim(p)?.loaded ?? 1) : 1) : a && kind ? 1 - a.loaded / Math.max(0.1, kind.handReload ?? kind.reload) : 1;
-        thumbs.step({ on, weapon: tube ? (tube.aboard || tube.wait !== null ? 'mortar' : null) : isle ? 'mortar' : armed ? weapon : both ? 'mortar' : null, loaded: tube ? (tube.aboard ? 1 : tube.load) : loaded, both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1 });
+        thumbs.step({ on, weapon: tube ? (tube.aboard || tube.wait !== null ? 'missile' : null) : isle ? 'mortar' : armed ? weapon : both ? 'mortar' : null, loaded: tube ? (tube.aboard ? 1 : tube.load) : loaded, both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1 });
       }
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && !flownNow && voyage.helm && !touch ? helm.cursor() : null;

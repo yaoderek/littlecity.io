@@ -92,9 +92,10 @@ describe('rough water and storms', () => {
     s.run(STORM.tell + 0.2, tell);
     expect(s.r.strikes[0]!.bolt).not.toBeNull();
     expect(s.hits('frigate-1') + s.hits('cog-2')).toBe(STORM.hits);
-    s.run(30, tell);
-    expect(s.r.struck).toBeGreaterThanOrEqual(3);
-    expect(s.hits('frigate-1')).toBeGreaterThan(0);
+    // Rare: in a whole storm a strike or three, the ship at the helm once at most.
+    s.run(STORM.rage, tell);
+    expect(s.r.struck).toBeLessThanOrEqual(3);
+    expect(s.hits('frigate-1')).toBeLessThanOrEqual(STORM.hits);
   });
 
   test('out of the storm nothing strikes; far enough out it ends; never near home', () => {

@@ -22,14 +22,14 @@ export const DYED: readonly ClothLook[] = [
   { cloth: '#a67bb8', emblem: '#fbf1dc', seam: '#7a558c' },
   { cloth: '#55596e', emblem: '#fbf1dc', seam: '#383b4c' },
 ];
-/** (Neighbours 10) A survivor town's own cloth, in the order of its colours (src/parts/lights/towns.ts `TOWN_COLOURS`): each its colour striped with cream. */
+/** (Neighbours 10) A survivor town's own cloth, in the order of its colours (src/parts/lights/towns.ts `TOWN_COLOURS`): each its colour striped with cream, brighter than its flag: a sail is seen from above and half in shade. */
 export const TOWN_CLOTHS: readonly ClothLook[] = [
-  { cloth: '#2f5d8a', emblem: '#fbf1dc', seam: '#24486c' },
-  { cloth: '#8a3b2f', emblem: '#f2c04e', seam: '#6c2d24' },
-  { cloth: '#6b4a8a', emblem: '#fbf1dc', seam: '#53386c' },
-  { cloth: '#2f7a6e', emblem: '#fbf1dc', seam: '#245f55' },
-  { cloth: '#9a6b2a', emblem: '#fbf1dc', seam: '#785320' },
-  { cloth: '#3d4f6b', emblem: '#f2c04e', seam: '#2e3c52' },
+  { cloth: '#3f7fc0', emblem: '#fbf1dc', seam: '#24486c' },
+  { cloth: '#c4452f', emblem: '#f2c04e', seam: '#6c2d24' },
+  { cloth: '#8f5fc0', emblem: '#fbf1dc', seam: '#53386c' },
+  { cloth: '#33a08c', emblem: '#fbf1dc', seam: '#245f55' },
+  { cloth: '#e09a2c', emblem: '#fbf1dc', seam: '#785320' },
+  { cloth: '#4d6fa3', emblem: '#f2c04e', seam: '#2e3c52' },
 ];
 /** By a spawn's `canvas`: 1 the stripes, 2 the ghost's, then the dyes, then the towns'. */
 export const CANVASES: readonly (ClothLook | null)[] = [null, STRIPE_CLOTH, GHOST_CLOTH, ...DYED, ...TOWN_CLOTHS];

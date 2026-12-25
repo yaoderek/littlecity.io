@@ -309,8 +309,8 @@
   "Sail there": "거기로 항해",
   "Build up the fire for {gold} gold: its light reaches further": "{gold} 골드로 불을 키우세요: 불빛이 더 멀리 닿아요",
   "Next": "다음",
-  "A trader is at your shore. Tap her bubble to see her deals.": "상인이 해안에 와 있어요. 말풍선을 탭해서 거래를 보세요.",
-  "A trader will come to your shore. Keep the town earning until she does.": "상인이 해안으로 찾아올 거예요. 그때까지 마을이 계속 벌게 하세요.",
+  "A trader is here! Tap the bubble to see what’s for sale.": "상인이 왔어요! 말풍선을 탭해서 뭘 파는지 보세요.",
+  "A trader is on the way. Save some gold for when she lands!": "상인이 오고 있어요. 도착할 때까지 골드를 좀 모아 두세요!",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "안개 속에서 약탈자가 나타날 거예요. 해안가에 대포를 놓으세요.",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "{n}명이 살 집이 더 필요해요. 빈집이 있으면 배가 와요."
@@ -408,9 +408,9 @@
   "{gold} gold a block": "블록당 {gold} 골드",
   "Catch it yourself": "직접 잡기",
   "From your {place}": "보내는 곳: {place}",
-  "Her trader is at your shore now": "이 마을 상인이 지금 당신의 해안에 있어요",
-  "Her trader is nearly here": "이 마을 상인이 거의 다 왔어요",
-  "Her trader comes in about {n} minutes": {
+  "Their trader is at your shore now": "이 마을 상인이 지금 당신의 해안에 있어요",
+  "Their trader is nearly here": "이 마을 상인이 거의 다 왔어요",
+  "Their trader comes in about {n} minutes": {
     "other": "이 마을 상인은 약 {n}분 뒤에 와요"
   },
   "{town} warns: raiders are coming.": "{town}의 경고: 약탈자가 오고 있어요.",
