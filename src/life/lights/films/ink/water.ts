@@ -1,7 +1,7 @@
 // White water and the great wave (Slice 07): one wave with a section of its own, that rises and curls over, clawed with foam; and water
 // flung up from a point. Its sums are the shader's own (./glsl.ts WALL_SUM), so a boat can lie on its foot. Owner: Slice.
 
-import { clamp, hash, hue, lerp, pose, smooth, type V3 } from './maths';
+import { add, clamp, cross, hash, hue, lerp, pose, smooth, sub, unit, type Eye, type V3 } from './maths';
 import { ball, claw } from './shapes';
 import type { InkStage, Many } from './stage';
 
@@ -61,20 +61,20 @@ export class Water {
   }
 
   /** The great wave, its white claws, and the drops that hang about its lip. */
-  wall(w: Wall, t: number, dropsAll = 1, bare = false): void {
+  wall(w: Wall, t: number, dropsAll = 1, bare = false, near = false): void {
     const prof = profile(w.curl), two = Math.floor(t * 12) / 12, e = w.eye;
     this.ink.wall(pose(w.at[0], w.at[1], w.at[2], w.yaw), {
       uProf: prof, uWall: [w.tall, w.long, w.fall, w.seed],
       uWallC: [hue('#050916'), hue('#0c1a3c'), hue('#1c4374'), hue('#4f9dbb'), WHITE], uWallK: [bare ? 3 : 0.735, 1, bare ? 0 : 0.8, w.foam ?? 0.7],
       uEyeAt: e ? [e.u, e.v, e.r, e.open] : [0, 0, 0, 0], uEyeK: e ? [e.look?.[0] ?? 0, e.look?.[1] ?? 0, e.glow ?? 1, e.beast ?? 1] : [0, 0, 0, 0],
-      uEyeC: [hue('#fff6b8'), hue('#ffc21f'), hue('#ff5a1a'), hue('#ff7a2a')],
+      uNear: near ? 1 : 0, uEyeC: [hue('#fff6b8'), hue('#ffc21f'), hue('#ff5a1a'), hue('#ff7a2a')],
     });
     if (bare) return;
     // Claws along the lip, in three ranks: the great ones at its edge, smaller behind and above.
-    const n = 230, data = [0, 1, 2].map(() => new Float32Array(n * 12)), count = [0, 0, 0];
+    const n = Math.round(230 * Math.max(1, w.long / w.tall / 2.3)), data = [0, 1, 2].map(() => new Float32Array(n * 12)), count = [0, 0, 0];
     for (let i = 0; i < n; i++) {
       const rank = i % 3, k = i % 3 === 0 ? 0 : 1 + (i % 2), u = -1 + (2 * (i + hash(i, w.seed))) / n, v = rank === 0 ? 0.985 : rank === 1 ? 0.9 + 0.06 * hash(i, 5) : 0.74 + 0.14 * hash(i, 6);
-      const p = wallAt(w, prof, u, v), near = 1 - 0.55 * Math.abs(u), size = w.tall * (rank === 0 ? 0.15 : rank === 1 ? 0.1 : 0.062) * (0.6 + 0.75 * hash(i, 7)) * near * (0.35 + 0.65 * w.curl);
+      const p = wallAt(w, prof, u, v), near = 1 - 0.55 * Math.abs(u), size = w.tall * (rank === 0 ? 0.15 : rank === 1 ? 0.1 : 0.062) * (0.6 + 0.75 * hash(i, 7)) * near * (0.35 + 0.65 * Math.max(0.45, w.curl));
       const roll = (hash(i, 8) - 0.5) * 0.9 + 0.06 * Math.sin(two * 5 + i), yaw = w.yaw + (hash(i, 9) - 0.5) * 0.8 + (hash(i, 11) > 0.5 ? Math.PI : 0), pitch = -0.35 + 0.5 * hash(i, 12);
       const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
       // (yaw, then pitch, then roll, as a quaternion)
@@ -87,15 +87,29 @@ export class Water {
       this.ink.crowd(c, told);
     });
     // Drops flung off it, hung in the air.
-    const m = Math.round(260 * dropsAll), d = new Float32Array(Math.max(1, m) * 12);
+    const m = Math.round((near ? 130 : 260) * dropsAll), d = new Float32Array(Math.max(1, m) * 12);
     for (let i = 0; i < m; i++) {
       const u = (hash(i, 21) * 2 - 1) * 0.8, p = wallAt(w, prof, u, 0.99), f = hash(i, 22), far = f * f * w.tall * 0.42, a = hash(i, 23) * 6.283;
       // (None over the eye: nothing comes between it and them.)
       if (e && Math.abs(u - e.u) < 0.2) continue;
-      d.set([p[0] + Math.cos(a) * far * 0.8 + Math.sin(w.yaw) * far * 0.7, p[1] - far * (0.15 + 1.05 * hash(i, 24)) + 0.4 * Math.sin(two * 2 + i), p[2] + Math.sin(a) * far * 0.6 + Math.cos(w.yaw) * far * 0.8, w.tall * (0.0028 + 0.0095 * hash(i, 25) ** 4), 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], i * 12);
+      d.set([p[0] + Math.cos(a) * far * 0.8 + Math.sin(w.yaw) * far * 0.7, p[1] - far * (0.15 + 1.05 * hash(i, 24)) + 0.4 * Math.sin(two * 2 + i), p[2] + Math.sin(a) * far * 0.6 + Math.cos(w.yaw) * far * 0.8, Math.min(45, w.tall) * (0.0028 + 0.0095 * hash(i, 25) ** 4), 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], i * 12);
     }
     this.ink.place(this.drops, d, m, true);
     this.ink.crowd(this.drops, { ...told, uManyInk: 0.8 });
+  }
+  /** Water on the glass before the eye: gobs of it that strike, and run down it. `k`: how much of it. */
+  lens(e: Eye, t: number, k: number): void {
+    const f = unit(sub(e.at, e.eye)), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), n = 14, d = new Float32Array(n * 12);
+    let m = 0;
+    for (let i = 0; i < n; i++) {
+      const life = t * 1.7 + hash(i, 71), turn = Math.floor(life), age = life - turn;
+      if (hash(i, turn + 80) > k) continue;
+      const x = (hash(i, turn + 90) - 0.5) * 1.5, y = (hash(i, turn + 91) - 0.5) * 0.95 - 0.22 * age * age, s = 0.006 * (0.5 + 1.6 * hash(i, turn + 92) ** 3) * (1 - age), at = add(add(add(e.eye, f, 0.6), r, x * 0.6), u, y * 0.6);
+      d.set([...at, s, 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], m++ * 12);
+    }
+    if (!m) return;
+    this.ink.place(this.drops, d, m, true);
+    this.ink.crowd(this.drops, { uManyC: WHITE, uManyShade: hue('#a9c4ec'), uManyInk: 0.5 });
   }
   /** White water flung up from a point: gobs of it, thrown and falling. */
   spray(at: V3, way: V3, s: number, n: number, size: number, seed: number, shade = hue('#6f8fc4'), ink = 1): void {

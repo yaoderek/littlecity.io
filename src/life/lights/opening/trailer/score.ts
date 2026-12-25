@@ -27,7 +27,7 @@ function drums(): Hit[] {
 
 export const SCORE: FilmScore = {
   hits: [
-    [1.1, 'creak', 0.55, 0.82], [2.4, 'rope', 0.4, 0.8], [3.7, 'creak', 0.7, 0.76], [4.35, 'whale', 0.6, 0.52], [5.75, 'drum', 0.8, 0.6], [5.9, 'kraken-warn', 0.6, 0.62],
+    [0.9, 'creak', 0.55, 0.82], [1.9, 'rope', 0.4, 0.8], [3, 'creak', 0.7, 0.76], [AT.pass[1] - 0.05, 'whale', 0.6, 0.52], [AT.pass[2] - 0.15, 'drum', 0.8, 0.6], [AT.pass[2], 'kraken-warn', 0.6, 0.62],
     [AT.wind - 0.3, 'thunder-far', 1.2, 0.7], [AT.wind + 0.4, 'rope', 1, 0.9], ...drums(),
     [AT.sail, 'snap', 2.4, 0.9], [AT.sail + 0.02, 'sail', 3, 1], [AT.sail + 0.4, 'thunder', 1.5, 1.1], [AT.bow - 0.3, 'splash-big', 2.3, 0.8], [AT.bow + 0.6, 'splash-big', 2.1, 0.6], [AT.speck - 0.4, 'creak', 1.6, 1.1],
     [AT.bolt, 'thunder', 2.9, 1], [AT.bolt + 0.02, 'snap', 1.5, 0.6], [AT.under - 0.7, 'kraken-up', 2.2, 0.6], [AT.under, 'whale', 1.5, 0.42], [AT.eye, 'kraken-call', 3.1, 0.9], [AT.eye + 0.8, 'thunder', 1.4, 0.8],

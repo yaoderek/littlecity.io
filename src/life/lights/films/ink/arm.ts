@@ -54,14 +54,14 @@ export function curve(p: readonly V3[], n = 12): V3[] {
 
 /**
  * An arm laid along a line from its root to its tip. It is `long` from the tip back (a longer line's rest is under the sea with the beast; a
- * shorter one is drawn on straight, down from its root), and `thick` at its root. `under`: the way its cups face at a point of it (0 root to 1 tip).
+ * shorter one is drawn on straight, down from its root), and `thick` at its root (or as told, 0 at its tip to 1). `near`: its points gathered at the tip (for one that coils), so much of them evenly. `under`: the way its cups face at a point of it (0 root to 1 tip).
  */
-export function bent(line: readonly V3[], long: number, thick: number, under: (u: number, p: V3) => V3, ink: number, smear?: V3): Bent {
+export function bent(line: readonly V3[], long: number, thick: number | ((o: number) => number), under: (u: number, p: V3) => V3, ink: number, smear?: V3, near = 0): Bent {
   const spine = new Float32Array(SPINE * 4), side = new Float32Array(SPINE * 4);
   let i = line.length - 1, back = 0, p = line[i]!, q = line[i - 1]!, l = Math.hypot(...sub(q, p));
   const at: V3[] = [];
   for (let k = SPINE - 1; k >= 0; k--) {
-    const off = 1 - k / (SPINE - 1), far = long * off * off;
+    const off = 1 - k / (SPINE - 1), far = long * (near > 0 ? near * off + (1 - near) * off ** 4 : off * off);
     while (far > back + l && i > 1) {
       back += l;
       i--;
@@ -69,8 +69,8 @@ export function bent(line: readonly V3[], long: number, thick: number, under: (u
       l = Math.hypot(...sub(q, p));
     }
     at[k] = add(p, sub(q, p), (far - back) / (l || 1));
-    const o = off * off;
-    spine.set([...at[k]!, thick * (0.012 + 0.988 * o ** 0.8 * (1 - 0.12 * o))], k * 4);
+    const o = far / long;
+    spine.set([...at[k]!, typeof thick === 'number' ? thick * (0.012 + 0.988 * o ** 0.8 * (1 - 0.12 * o)) : thick(o)], k * 4);
   }
   for (let k = 0; k < SPINE; k++) {
     const t = unit(sub(at[Math.min(SPINE - 1, k + 1)]!, at[Math.max(0, k - 1)]!)), u = unit(under(k / (SPINE - 1), at[k]!));

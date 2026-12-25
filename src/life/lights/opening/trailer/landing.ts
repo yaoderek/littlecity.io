@@ -73,7 +73,9 @@ export function onSurge(s: Surge, x: number, z: number): number {
 }
 
 /** The land seen from the top of the wave, before it falls: a tear in the storm over the landing, so wide on the water, so far over the sky. */
-const LAND = { far: 48, sky: 0.42 } as const;
+const LAND = { far: 32, sky: 0.62 } as const;
+/** The dawn there is already as the wave falls. */
+export const DAWN = 0.35;
 export function ahead(t: number, s: Shore | null, l: Laid | null): Moment['clear'] | null {
   if (!s || !l || t < FILM.under) return null;
   const h = put(l, s.her(beachAt(FILM.touch))), k = smooth(FILM.under, AT.over + 0.1, t);
@@ -107,13 +109,13 @@ export function moment(t: number, was: Eye, aspect: number, shore: Shore | null,
   const z = z0 + OFF - left(s), land = beach && l ? put(l, beach) : end, k = smooth(TOUCH - 0.35, TOUCH + 0.1, s);
   const at0: V3 = [lerp(x0, end[0], smooth(0.4, TOUCH, s)) + 0.5 * wander(s * 1.1, 4) * smooth(0.3, 0.9, s) * (1 - smooth(1.6, TOUCH, s)), 0, z];
   const edge = shore && l ? drawn(l, shore.edge.x, 0, shore.edge.z)[2] : z0 + OFF + 1, strand = shore ? shore.strand - shore.sea : 0.4, rest = shore && l ? put(l, shore.her(beachAt(FILM.sand)))[2] : z0 + OFF + 2;
-  const run = z + track([[0.2, -30], [0.95, 1.9], [2, 2.4], [TOUCH, 2.6]], s), up = rest + 2.7, back = smooth(TOUCH + 0.6, FILM.sand - T0 + 0.15, s);
+  const run = z + track([[0.05, -12], [0.4, 1.9], [2, 2.4], [TOUCH, 2.6]], s), up = rest + 2.7, back = smooth(TOUCH + 0.6, FILM.sand - T0 + 0.15, s);
   const front = s < TOUCH ? Math.min(run, up) : lerp(lerp(run, up, smooth(TOUCH, TOUCH + 0.5, s)), edge - 6.5, back);
-  const surge: Surge | null = s < 0.2 ? null : {
-    x: at0[0], front, high: track([[0.2, 5], [0.95, 1.5], [2, 1], [TOUCH, 0.36], [TOUCH + 0.6, 0.08]], s), rise: track([[0.2, 0.3], [0.95, 0.06], [2, 0.04], [TOUCH, 0]], s),
+  const surge: Surge | null = s < 0.05 ? null : {
+    x: at0[0], front, high: track([[0.05, 2.4], [0.95, 1.5], [2, 1], [TOUCH, 0.36], [TOUCH + 0.6, 0.08]], s), rise: track([[0.05, 0.14], [0.95, 0.06], [2, 0.04], [TOUCH, 0]], s),
     wide: track([[0.2, 150], [1.2, 90], [2.1, 34], [TOUCH, 17], [FILM.sand - T0, 13]], s), thin: smooth(TOUCH + 0.6, FILM.sand - T0 - 0.05, s), edge, strand,
   };
-  const lift = surge ? onSurge(surge, at0[0], z) : 0, bow = surge ? onSurge(surge, at0[0], z + 1.5) : 0, stern = surge ? onSurge(surge, at0[0], z - 1.5) : 0, on = smooth(0.2, 0.95, s);
+  const lift = surge ? onSurge(surge, at0[0], z) : 0, bow = surge ? onSurge(surge, at0[0], z + 1.5) : 0, stern = surge ? onSurge(surge, at0[0], z - 1.5) : 0, on = smooth(0.08, 0.75, s);
   const yaw1 = beach && l ? wrap((beach.yaw - l.turn) * (l.flip ? -1 : 1)) : 0, m = l?.flip ? -1 : 1, lies = beach ?? { pitch: 0, roll: 0.3 };
   const ridden = lerp(b0.at[1], (lift + Math.max(bow, stern)) / 2 - 0.05, on), pitch = lerp(b0.pitch ?? 0, Math.atan2(stern - bow, 3) * 0.75 + 0.07 * wander(s * 2.6, 1), on), roll = lerp(b0.roll ?? 0, 0.13 * wander(s * 2.1, 2), on);
   const yaw = lerp(b0.yaw, 0.12 * wander(s * 1.4, 3), smooth(0.08, 0.95, s));
@@ -132,5 +134,5 @@ export function moment(t: number, was: Eye, aspect: number, shore: Shore | null,
   }
   const [round, r, high, off, tip, fov, lean] = a, ex = her.at[0] + Math.sin(round) * r, ez = her.at[2] + Math.cos(round) * r, ey = Math.max(her.at[1] + high, (surge ? onSurge(surge, ex, ez) + 0.7 : 0) * (1 - K2)), look = round + Math.PI + off, c = Math.cos(tip);
   const eye: Eye = { eye: [ex, ey, ez], at: [ex + Math.sin(look) * c * 10, ey + Math.sin(tip) * 10, ez + Math.cos(look) * c * 10], fov, roll: lean, near: 0.08, far: 5000 };
-  return { her, eye, surge, clear: { at: [end[0], end[2] + 6], far: LAND.far + 60 * smooth(0.6, 2, s) ** 1.3 + 1e4 * smooth(1.8, 2.3, s) ** 3, sky: lerp(LAND.sky, 1, smooth(0.5, 2.25, s)) }, day: smooth(0.9, 2.3, s) };
+  return { her, eye, surge, clear: { at: [end[0], end[2] + 6], far: LAND.far + 60 * smooth(0.6, 2, s) ** 1.3 + 1e4 * smooth(1.8, 2.3, s) ** 3, sky: lerp(LAND.sky, 1, smooth(0.5, 2.25, s)) }, day: lerp(DAWN, 1, smooth(0.2, 2.3, s)) };
 }

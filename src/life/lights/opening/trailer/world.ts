@@ -11,7 +11,7 @@ import { Puffs } from './clouds';
 import { boatM, drawBoat, lampOf, ofBoat, type BoatPose } from './crew';
 import { BOLT, EMBER, LAMP, STORM } from './looks';
 import type { SetOut } from './sets.worker';
-import { type Laid, type Moment, moment, type Shore } from './landing';
+import { DAWN, type Laid, type Moment, moment, type Shore } from './landing';
 import { FILM } from './beats';
 import type { Props } from './trailer';
 import { AT, beast, boat, eyeAt, limbs, lived, seas, tide, track, wall } from './way';
@@ -21,7 +21,7 @@ const TOWER = { at: [-330, -14, -1500] as V3, size: 13.5, turn: 0.42 };
 export const TOP: V3 = [-330 + 9, 679, -1500 + 3];
 const TO_HER = Math.atan2(-TOP[0], -TOP[2]);
 /** It has four beams, a quarter turn apart; one pass to the next is this long. Half a beam's angle. */
-const APART = 1.5, HALF = 0.125;
+const APART = 1.25, HALF = 0.125;
 const PALE = hue('#ffe9b0');
 
 /** Where the nearest beam points, off her (radians), at `t`; it slows and stops on what it finds. */
@@ -122,14 +122,14 @@ export class World {
 
   /** `run`: the landing (she, the eye and the white water are its). `mirror`: she is drawn the other way round, once her own splash hides that she turns. */
   draw(t: number, run: Moment | null = null, mirror = false, land: Moment['clear'] | null = null): Page {
-    const ink = this.ink, props = this.props, rock = this.rock, T = lived(t) + rock, sea = seas(t, rock), w = wall(t), g = tide(t), b: BoatPose = { ...(run?.her ?? boat(t, rock, sea, w)), mirror: mirror && t >= AT.lands }, lamp = lampOf(b, props), day = run?.day ?? 0, handed = smooth(FILM.touch - 0.3, FILM.hers, t);
+    const ink = this.ink, props = this.props, rock = this.rock, T = lived(t) + rock, sea = seas(t, rock), w = wall(t), g = tide(t), b: BoatPose = { ...(run?.her ?? boat(t, rock, sea, w)), mirror: mirror && t >= AT.lands }, lamp = lampOf(b, props), day = run?.day ?? DAWN * smooth(AT.top - 0.3, AT.falls, t), handed = smooth(FILM.touch - 0.3, FILM.hers, t);
     const eye = run?.eye ?? eyeAt(t, lamp, ink.aspect, rock, sea), far = Math.hypot(lamp[0] - eye.eye[0], lamp[1] - eye.eye[1], lamp[2] - eye.eye[2]);
     // The great lamp; and how far the night has gone over to the storm.
     const struckNow = t >= AT.blow && t < AT.lands + 0.21 ? blown(t, 0, 0) : null, off = beamOff(t), on = burns(t), face = Math.exp(-((off / (HALF * 1.25)) ** 2)) * on, near = Math.exp(-((off / (HALF * 3)) ** 2)) * on;
     const m = smooth(AT.out + 0.6, AT.sail + 0.5, t), fl = struck(t), front = smooth(AT.eye - 0.9, AT.eye + 0.1, t);
     const caught = smooth(AT.lantern, AT.lantern + 0.5, t) * (t < AT.lantern + 0.25 && hash(Math.floor(t * 12), 9) > 0.6 ? 0.4 : 1);
     const dark = hue('#04070f'), lit = hue('#2c6f78'), S = STORM.look, tint = 0.3;
-    const reach = lerp(3.8, 7.5, smooth(4, 12, far)) + 8 * smooth(40, 85, far) - 1.9 * smooth(AT.lands, AT.lands + 0.3, t) * smooth(AT.broke + 0.4, AT.falls, t);
+    const reach = lerp(3.8, 7.5, smooth(4, 12, far)) + 8 * smooth(40, 85, far) - 0.6 * smooth(AT.lands, AT.lands + 0.3, t) * smooth(AT.broke + 0.4, AT.falls, t);
     const look: Look = {
       sun: unit(mix3(mix3(SUN, BEHIND, m), BEFORE, front)), lit: mix3(mix3(mix3([0.11, 0.14, 0.24], S.lit, m), [1.5, 1.5, 1.7], fl), [1.02, 0.86, 0.8], day), shade: mix3(mix3(mix3([0.055, 0.07, 0.14], [0.1, 0.1, 0.17], face), S.shade, m), [0.6, 0.47, 0.54], day), deep: mix3([0.03, 0.04, 0.09], S.deep, m), rim: mix3(hue('#22304a'), S.rim, m), rimK: [lerp(0.5, 0.9, m), lerp(0.74, 0.7, m), 0],
       airA: mix3(mix3(dark, mix3(lit, PALE, 0.22), face), hue('#141d38'), m), airB: mix3(mix3(hue('#03050b'), hue('#123a4c'), face), hue('#0a1122'), m), airC: mix3(mix3(dark, hue('#3b7f84'), face), hue('#141e3a'), m),
@@ -140,14 +140,14 @@ export class World {
     // (An impact frame has no half light.)
     if (struckNow) [look.lit, look.shade, look.deep, look.rimK] = [[2.4, 2.4, 2.4], [0.12, 0.12, 0.12], [0, 0, 0], [1.4, 0.55, 0]];
     const lens = ink.begin(eye, look, T), arms = limbs(t, b);
-    const draw = (): void => ink.bent(props.arm, arms, { flesh: m, tint: t < AT.under + 0.5 ? STORM.ink : hue('#b8431d'), tintK: (t < AT.under + 0.5 ? tint : 0.5) * m + 0.35 * fl });
+    const draw = (): void => ink.bent(props.arm, arms, { flesh: m * (1 + smooth(AT.eye, AT.arm - 0.5, t)), tint: STORM.ink, tintK: tint * m + 0.35 * fl });
     if (on > 0 && near > 0.02) ink.shadows([0, 30, -45], 150, () => (draw(), drawBoat(ink, props, b, T)));
     // (Behind the wave, and from right overhead, the tower is not seen.)
     if ((!w || w.tall < 30) && t < AT.arm) ink.things(this.tower, { glow: PALE, glowK: 0.9 * on, ink: 0 });
     draw();
     if (!run || t < FILM.hers + 0.3) drawBoat(ink, props, b, T, { glowK: caught });
     if (w) this.water.wall(w, T, smooth(AT.eye - 0.4, AT.eye + 0.2, t));
-    if (g) this.water.wall(g, T, 1);
+    if (g) this.water.wall(g, T, 1, false, true);
     if (run?.surge) {
       const s = run.surge, u = t - AT.falls;
       ink.surge({ uSurge: [s.x, s.front, s.high, s.rise], uSurgeK: [s.wide, s.thin, s.edge, s.strand], uSurgeM: [s.front * 0.5 - 8 * smooth(FILM.touch + 0.5, FILM.sand, t), day, 0, 0] });
@@ -182,11 +182,16 @@ export class World {
     ink.light(s.data, s.corners, { kind: 1 });
     if (fl > 0) this.bolt([b.at[0] + 50, 470, -300], [b.at[0] - 46, 4, -240], 15, 4 + Math.floor((t - AT.bolt) * 5), smooth(0.35, 0.75, t - AT.bolt));
     this.pours(t, b);
+    this.flung(t);
     s.clear();
     if (on > 0) s.halo(TOP, lerp(46, 190, face) * (0.97 + 0.03 * Math.sin(t * 9)), PALE, on, 60);
     const held = caught * (1 - smooth(FILM.hers, FILM.hers + 0.3, t));
-    if (held > 0) s.halo(lamp, Math.max(0.62, far * 0.04) * (0.94 + 0.06 * Math.sin(T * 17 + t * 6)), mix3(EMBER, LAMP, 0.35), 0.95 * held * (1 - 0.35 * day), 0.2);
     ink.light(s.data, s.corners, { halo: true });
+    s.clear();
+    if (held > 0) s.halo(lamp, 1.5 * Math.max(0.62, far * 0.04) * (0.94 + 0.06 * Math.sin(T * 17 + t * 6)), mix3(EMBER, LAMP, 0.35), 0.95 * held * (1 - 0.35 * day), 0.2);
+    ink.light(s.data, s.corners, { halo: true, kind: 1 });
+    const wetted = track([[AT.lands + 0.15, 0], [AT.lands + 0.3, 0.9], [AT.top - 0.4, 0.45], [AT.over, 0], [AT.over + 0.4, 0.5], [AT.falls + 0.5, 0.6], [AT.falls + 1.2, 0]], t);
+    if (wetted > 0) this.water.lens(eye, t, wetted);
     this.seen(lens.vp, lamp, far);
     return {
       ink: mix3(hue('#010208'), STORM.ink, m), pen: lerp(lerp(1.8, lerp(2.6, 2.1, smooth(4, 14, far)), m), 1.2, handed), inner: lerp(140, 120, m), outer: lerp(2200, 900, m), paper: lerp(lerp(0.06, 0.09, m), 0.012, day), inkDark: 0.96,
@@ -225,6 +230,25 @@ export class World {
       }
       this.ink.things(list, { tint: STORM.ink, tintK: 0.12 });
     }
+  }
+  /** The way she was thrown, drawn after her: long strokes, and the water she tears along; and the rope of her rig, flung by the blow. */
+  private flung(t: number): void {
+    const s = this.strokes.clear(), two = Math.floor(t * 24), pale = hue('#eaf2ff'), blue = hue('#6d9ad0'), tan = hue('#c79a5c');
+    if (t > AT.thrown - 0.12 && t < AT.lands) for (let i = 0; i < 30; i++) {
+      const a = hash(i, 1) * 6.283, r = 0.25 + 1.5 * hash(i, 2), w = 0.03 + 0.06 * hash(i, two), long = 0.04 + 0.08 * hash(i, two + 3), off: V3 = [Math.cos(a) * r, Math.sin(a) * r, 0], p = [w, w + long * 0.5, w + long].map((k) => boat(Math.max(AT.thrown - 0.24, t - k)).at).map((q): V3 => [q[0] + off[0], q[1] + off[1], q[2]]);
+      const wide = 0.012 + 0.045 * hash(i, 5) ** 3, c = i % 3 ? pale : blue;
+      s.line(p[0]!, p[1]!, wide * 0.7, wide, c, 0.95);
+      s.line(p[1]!, p[2]!, wide, 0.004, c, 0.95);
+    }
+    const u = Math.floor((t - AT.blow) * 12) / 12 + 1 / 12;
+    if (t > AT.blow + 0.17 && u < 1.5) {
+      const o = boat(AT.blow).at;
+      for (let k = 0; k < 2; k++) {
+        const at = (i: number): V3 => { const f = i / 12, v = 5 + 3 * f; return [o[0] + (k ? 3.5 : -3) * u + (k ? 1 : -1) * 2.4 * f * Math.min(1, u * 3) + 0.4 * Math.sin(f * 9 + u * 8), o[1] + 1.4 + v * u - 8 * u * u + 0.55 * Math.sin(f * 7 - u * 9 + k), o[2] + 2.5 * u + 0.5 * Math.cos(f * 8 + u * 5)]; };
+        for (let i = 0; i < 12; i++) s.line(at(i), at(i + 1), 0.022, 0.022, tan, 1);
+      }
+    }
+    if (s.corners) this.ink.light(s.data, s.corners);
   }
   /** Water running off her as she is lifted: strokes of it, new ones each drawing, broken further down. */
   private pours(t: number, b: BoatPose): void {
