@@ -126,3 +126,12 @@ export function settle(st: Stage): { town: Settlement; pier: { x: number; z: num
   const town = st.e.realm.settlements()[0];
   return town ? { town, pier } : null;
 }
+
+/** (Home 38) WRITTEN: the first `towns` towns of the chart hers, and the first `lights` lighthouses lit. */
+export function reachOut(st: Stage, towns: number, lights: number): void {
+  litLights(st, st.e.lighthouses().slice(0, lights).map((l) => l.id));
+  const s = st.e.snapshot() as Record<string, unknown> & { towns: Record<string, object> };
+  for (const t of st.e.towns().slice(0, towns)) s.towns[t.id] = { ...(s.towns[t.id] ?? {}), met: true, joined: true };
+  st.e = st.fresh(s);
+  tellSea(st);
+}

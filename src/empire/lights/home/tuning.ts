@@ -179,6 +179,14 @@ export const GROWS = { works: [1, 2, 5], factory: [1, 2], pier: [1, 8, 16] } as 
 export const FURTHER = { full: 1, fall: 0.3, least: 0.02 } as const;
 
 /**
+ * (Home 38, Derek 2026-12-25: "orchards and fields are like extremely ineffective at late game prices") What her town sells is
+ * worth more the more of the world she reaches: `each` of a building's first pay more for every town that joined her (kindly or
+ * by force) and every lighthouse lit, on every building that pays gold. So the first orchard is still worth keeping at the end.
+ * RATE is what each pays before any of it (docs/studio/economy/model.py).
+ */
+export const REACH_PAYS = { each: 0.5 } as const;
+
+/**
  * (Home 18) The market post: a Block's home price and what each one bought adds to it (gentler than BLOCK_PRICE, never
  * dearer: ten cost 194, the next ten 381); what one sells for and what each one sold takes off it. `sell` is under the cheapest Block there is (13.2), so
  * trading makes no gold. A step home each BLOCK_EASE. `price`: what the post costs; `swing`: how many steps lay the arrow right over.

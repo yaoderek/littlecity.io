@@ -13,18 +13,54 @@ STAGES = [ # name           trip haul   town  buys(name)                 gold   
 ]
 BASE = 2.0                    # Blocks a minute with the first works
 def work_cost(n): return 100 * 1.17 ** n   # gold for one more Block a minute, the n-th
-def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=None, today=False, cap=60*60):
+# (Home 38) What a trip really brings, from what lies in the world (seed 7, counted from the rules, 2026-12-25), by water 1 to 5.
+WATER = (0, 150, 260, 430, 600)            # columns from her fire where each water begins
+SPEED = (2.6, 2.2, 2.4, 1.9, 2.2)          # columns a second: first boat, cog, frigate, galleon, ironclad
+ONCE = (670, 4500, 18000, 34700, 59400)    # all that pays once: places, towers with their chests, the Court's and the Iron ships
+FIND = (120, 500, 1400, 2850, 3500)        # of it, what one trip takes: a tower, or a place or two, or a ship of a fleet
+BEAST = (50, 130, 350, 900, 2200)          # what the sea deals: a fight about every two minutes, she wins half (a guess)
+FISH = (35, 50, 130, 320, 760)             # a catch every four minutes
+AGAIN = (0, 100, 900, 1300, 1800)          # comes back: the Red pair (20 min), a kraken won now and then, a merchant saved
+def sailed(i, richer=None):
+    """(what comes back again, what pays once) on one trip of stage i: she sails out through the nearer waters and home again."""
+    T, v, out, again = STAGES[i][1], SPEED[i] * 60, WATER[i] + 30, 0.
+    left = T
+    for w in range(i + 1):
+        end = WATER[w + 1] if w < i else out
+        m = left if w == i else 2 * (end - WATER[w]) / v
+        m = min(m, left); left -= m
+        again += m * (.4 * BEAST[w] + FISH[w] / 4)
+    return again + AGAIN[i] + (richer[i] if richer else 0), FIND[i]
+# The town's gold a minute and a trip's haul: as the game stood on 2026-12-25, and as Home 38 makes it.
+WAS_TOWN = (43, 59, 87, 127, 165)
+# Every town that joined her and every lighthouse lit: half as much again. How many she has as each stage goes on:
+REACH, HALF = (0, 3, 7, 11, 16), .5
+grown = lambda i: WAS_TOWN[i] * (1 + HALF * REACH[i])
+# The new earners standing by then, gold a second before the world's share (fish market, counting house, glassworks, great exchange, mint).
+EARNERS = (0, .15, .35, .8, 1.1)
+# Idle ships trading, gold a second in all (a cog 0.4, a galleon 3 ...).
+SHIPS_EARN = (0, .4, 1.2, 4.5, 8)
+def home(i, part=4):
+    x = grown(i)
+    if part >= 2: x += EARNERS[i] * 60 * (1 + HALF * REACH[i])
+    if part >= 3: x += SHIPS_EARN[i] * 60
+    return x
+def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=None, today=False, cap=60*60, town_of=None, richer=None, real=False):
     """sail: share of her time at sea. raids: minutes between raids; gets: share that get through; take: of the gold she holds;
     back: share chased down. lose: chance a trip costs her a ship (15% of the stage's price). Returns minutes at each step."""
     g = b = t = 0.; n = 0; out = []; sea = own = lost = 0.; shares = []
-    for (name, trip, haul, town, _, G, B, eg, eb), more in zip(STAGES, plan):
+    for i, ((name, trip, haul, town, _, G, B, eg, eb), more) in enumerate(zip(STAGES, plan)):
+        if town_of: town = town_of(i)
+        if real: haul, find = sailed(i, richer); pool = ONCE[i] * .7
         want = n + more; s0, o0 = sea, own; clock = 0.
         while True:
             t += 1; g += town; own += town; b += BASE + n
             if sail:
                 clock += sail
                 if clock >= trip:
-                    clock -= trip; h = haul * (rng.uniform(.6, 1.4) if rng else 1); g += h; sea += h
+                    clock -= trip; h = haul * (rng.uniform(.6, 1.4) if rng else 1)
+                    if real: f = min(pool, find); pool -= f; h += f
+                    g += h; sea += h
                     l = lose * .15 * G if rng is None else (.15 * G if rng.random() < lose else 0)
                     l = min(l, g); g -= l
             if len(out) >= 1 and raids:
@@ -53,3 +89,22 @@ if __name__ == '__main__':
     rng = random.Random(7); runs = [play(p, rng=rng)[0] for _ in range(300)]
     for i, s in enumerate(STAGES):
         v = sorted(r[i] or 9e9 for r in runs); print(f'{s[4]:30} luck: 1 in 10 by {h(v[30])}, half by {h(v[150])}, 9 in 10 by {h(v[270])}')
+    print('\nHome 38. A trip: what it was to bring; what it brings (comes back again + once only, while it lasts); the town, gold a second: was, by reach, with earners, with ships')
+    for i, s in enumerate(STAGES):
+        a, f = sailed(i); print(f'{s[0]:15} {s[2]:>6}  {a:6.0f} + {f:<5} once in all {ONCE[i]:>6}   {WAS_TOWN[i]/60:5.2f} {home(i,1)/60:6.1f} {home(i,2)/60:6.1f} {home(i,3)/60:6.1f}')
+    row('as the table hoped', o)
+    row('as it was, really', play(p, town_of=lambda i: WAS_TOWN[i], real=True))
+    for part, name in ((1, '1 the world buys'), (2, '1 and new earners'), (3, '1, 2 and idle ships')): row(name, play(p, town_of=lambda i: home(i, part), real=True))
+    want = [max(0, s[2] - sailed(i)[0]) for i, s in enumerate(STAGES)]
+    print('a trip needs this much more that comes back:', [round(x) for x in want])
+    # (More gold buys more works: her plan is chosen afresh.)
+    now = dict(town_of=lambda i: home(i), real=True, richer=want)
+    q, a = best(**now); print('plan', q)
+    row('all four: trips as the table says', a)
+    row('all four, sails 35%', play(q, sail=.35, **now))
+    row('all four, no defences, raids every 10 min', play(q, gets=.85, back=.2, raids=10, **now))
+    # (Who never sails has no town join and no light lit: her town pays as it did.)
+    row('all four, never sails', play((0, 0, 0, 0, 0), sail=0, town_of=lambda i: WAS_TOWN[i]))
+    ITEMS = (5, 12, 15, 14, 12)   # things bought in a stage: ships, unlocks, fittings, gear, cannons, works, buildings
+    for name, f, r in (('was', lambda i: WAS_TOWN[i], None), ('now', home, want)):
+        print(f'minutes of income to the next thing bought, {name}:', [round((s[5] + s[7]) / ITEMS[i] / (f(i) + .6 * sum(sailed(i, r)) / s[1]), 1) for i, s in enumerate(STAGES)])

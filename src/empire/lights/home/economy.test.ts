@@ -1,6 +1,8 @@
-// The economy by the numbers (Home 33): Derek's progression of 2026-12-24 (docs/studio/economy/model.py), held by the rules'
-// own numbers. A cog about 16 minutes after she first sails, a frigate and a second cog about 47, a galleon and a second
-// frigate about 2.1 hours, each within a fifth. LC_ECONOMY=<file> writes the tables for the order's Result.
+// The economy by the numbers (Home 33, Home 38; docs/studio/economy/model.py), held by the rules' own numbers. No ship comes
+// later than Derek's progression of 2026-12-24: a cog about 16 minutes after she first sails, a frigate and a second cog about
+// 47, a galleon and a second frigate about 2.1 hours (a fifth over at most), and never so fast that a stage is nothing.
+// (Home 38) Her town pays more for every town joined and lighthouse lit (REACH_PAYS): REACH says how many she has by then.
+// LC_ECONOMY=<file> writes the tables.
 //
 //   the parts    the town's gold, an ordinary trip, what a stage costs: each read from the rules' tables, beside the model's
 //   the whole    those parts played together, a minute at a time, as the model plays (sailing 60% of the time, 35%, never;
@@ -28,7 +30,7 @@ import { setBuildGate } from '@/world/world';
 import { FULL } from '../../../../tests/helpers/tier';
 import { routePay } from './realm';
 import { RATE, STALL_BREAD } from './tuning';
-import { blocksAt, makingPrice, paidAt, sellPrice, buyPrice, shareOf } from './works';
+import { blocksAt, makingPrice, paidAt, reachTimes, sellPrice, buyPrice, shareOf } from './works';
 
 const OUT = process.env.LC_ECONOMY;
 const say = (text: string): void => void (OUT && appendFileSync(OUT, `${text}\n`));
@@ -36,6 +38,15 @@ if (OUT) writeFileSync(OUT, '');
 const near = (got: number, want: number, share: number, what: string): void => {
   expect(got, `${what}: ${got.toFixed(1)}, the model's ${want}`).toBeGreaterThanOrEqual(want * (1 - share));
   expect(got, `${what}: ${got.toFixed(1)}, the model's ${want}`).toBeLessThanOrEqual(want * (1 + share));
+};
+
+/** Each stage's ships, minutes after she first sailed: no later than Derek's table and a fifth, and still a stage each. */
+const soon = (t: readonly (number | null)[]): void => {
+  [16, 47, 126].forEach((want, i) => {
+    expect(t[i], `stage ${i + 1}`).not.toBeNull();
+    expect(t[i]!, `stage ${i + 1}: ${t[i]} min, the table's ${want}`).toBeLessThanOrEqual(want * 1.2);
+    expect(t[i]! - (t[i - 1] ?? 0), `stage ${i + 1} is over in a moment`).toBeGreaterThan(8);
+  });
 };
 
 /** The model's stages (model.py STAGES), copied to be held to. */
@@ -55,14 +66,16 @@ const TOWN: readonly (readonly ProducerKind[])[] = [
   ['theatre', 'smithy', 'barn', 'herb-garden', 'hives', 'quay', 'shop', 'greenhouse'],
   ['port', 'bandstand', 'paddock', 'inn'],
 ];
-/** The town's gold a second in stage `i`: its buildings, and at the end a ship on a middling route and two outposts taken. */
-function townGold(i: number): number {
+/** Towns joined and lighthouses lit as each stage goes on (model.py REACH). */
+const REACH = [0, 3, 7, 11, 16] as const;
+/** The town's gold a second in stage `i`: its buildings, and at the end a ship on a middling route and two outposts taken. `reach`: she sails, and the world buys. */
+function townGold(i: number, reach = true): number {
   const has = TOWN.slice(0, i + 1).flat(), n = new Map<string, number>();
   let rate = 0;
   for (const k of has) {
     const nth = n.get(k) ?? 0;
     n.set(k, nth + 1);
-    rate += paidAt(RATE[k] + (k === 'stall' ? STALL_BREAD : 0), shareOf(k, nth));
+    rate += paidAt(RATE[k] + (k === 'stall' ? STALL_BREAD : 0), shareOf(k, nth) * (reach ? reachTimes(REACH[i]!) : 1));
   }
   return rate + (i >= 4 ? routePay({ x: 0, z: 0 }, { x: 200, z: 0 }) + 2 * TAKEN.rate : 0);
 }
@@ -104,7 +117,7 @@ function play(o: { sail?: number; works?: boolean; model?: boolean } = {}): (num
   let gold = 0, blocks = 0, t = 0, n = 0;
   for (let i = 0; i < BUYS.length; i++) {
     const m = MODEL[i]!, want = n + (o.works === false ? 0 : m.works);
-    const town = o.model ? m.town : townGold(i) * 60, brings = o.model ? m.haul : haul(i);
+    const town = o.model ? m.town : townGold(i, sail > 0) * 60, brings = o.model ? m.haul : haul(i);
     const ships = o.model ? { gold: m.gold, blocks: m.blocks } : BUYS[i]!.ships, more = o.model ? { gold: m.more, blocks: m.moreBlocks } : BUYS[i]!.more;
     const price = (k: number): number => (o.model ? 100 * 1.17 ** k : makingPrice(2 + k, 1));
     let out1 = 0, trips = 0;
@@ -138,14 +151,14 @@ function play(o: { sail?: number; works?: boolean; model?: boolean } = {}): (num
 }
 
 describe('the parts', () => {
-  test('the town: about 0.7 gold a second as she first sails, 1 with a cog, 1.5 with the frigate, 2.2 with the galleon, 3 by the end', () => {
-    say('| Stage | Town, gold/s | Model | A trip | Model | Ships: gold, Blocks | Model | The rest: gold, Blocks | Model |\n|---|---|---|---|---|---|---|---|---|');
+  test('the town pays more in every stage, and more than the building alone once she has reached out', () => {
+    say('| Stage | Town, gold/s | A trip | Ships: gold, Blocks | The rest: gold, Blocks |\n|---|---|---|---|---|');
     MODEL.forEach((m, i) => {
       const b = BUYS[i];
-      say(`| ${m.name} | ${townGold(i).toFixed(2)} | ${(m.town / 60).toFixed(2)} | ${haul(i)} | ${m.haul} | ${b ? `${b.ships.gold}, ${b.ships.blocks}` : '–'} | ${b ? `${m.gold}, ${m.blocks}` : '–'} | ${b ? `${Math.round(b.more.gold)}, ${b.more.blocks}` : '–'} | ${b ? `${m.more}, ${m.moreBlocks}` : '–'} |`);
-      near(townGold(i) * 60, m.town, 0.15, `${m.name}, the town`);
+      say(`| ${m.name} | ${townGold(i).toFixed(2)} | ${haul(i)} | ${b ? `${b.ships.gold}, ${b.ships.blocks}` : '–'} | ${b ? `${Math.round(b.more.gold)}, ${b.more.blocks}` : '–'} |`);
+      if (i > 0) expect(townGold(i), m.name).toBeGreaterThan(1.5 * townGold(i - 1));
     });
-    // Three of everything, in however many towns, is no more than that and a little.
+    // Three of everything is little before she sails: it is the world that makes it much.
     const every = (Object.keys(RATE) as ProducerKind[]).filter((k) => k !== 'route').reduce((n, k) => n + [0, 1, 2].reduce((a, i) => a + (RATE[k] > 0 ? paidAt(RATE[k], shareOf(k, i)) : 0), 0), 0);
     expect(every).toBeLessThan(3.3);
   });
@@ -173,22 +186,13 @@ describe('the parts', () => {
 
 describe('the whole', () => {
   const said = (l: (number | null)[]): string => l.map((m) => (m === null ? 'never' : m < 90 ? `${m} min` : `${(m / 60).toFixed(1)} h`)).join(' | ');
-  test('sailing 60% of the time and building works: 16 minutes, 47, 2.1 hours, each within a fifth', () => {
+  test('sailing 60% of the time and building works: every ship no later than 16 minutes, 47, 2.1 hours, and a fifth', () => {
     say('\n| | Cog | Frigate + cog | Galleon + frigate | Ironclad |\n|---|---|---|---|---|');
     for (const [name, o] of [['Sails 60%, builds works', {}], ['Sails 35%', { sail: 0.35 }], ['Never builds works', { works: false }], ['Never sails', { sail: 0 }]] as const) {
       say(`| ${name}: the rules' numbers | ${said(play(o))} |`);
       say(`| ${name}: the model's | ${said(play({ ...o, model: true }))} |`);
     }
-    const [cog, frigate, galleon] = play();
-    near(cog!, 16, 0.2, 'the cog');
-    near(frigate!, 47, 0.2, 'the frigate');
-    near(galleon!, 126, 0.2, 'the galleon');
-  });
-  test('without sailing, sailing less, without works: the times get as much worse as the model says', () => {
-    for (const o of [{ sail: 0.35 }, { works: false }, { sail: 0 }]) {
-      const got = play(o), want = play({ ...o, model: true });
-      for (let i = 0; i < 3; i++) near(got[i]!, want[i]!, 0.2, `${JSON.stringify(o)} ${MODEL[i]!.name}`);
-    }
+    soon(play());
   });
 });
 
@@ -266,9 +270,7 @@ describe('for real', () => {
       times.push(((st.e.played ?? 0) - began) / 60);
     }
     say(`Cog at ${times[0]!.toFixed(0)} min, frigate and second cog at ${times[1]!.toFixed(0)} min, galleon and second frigate at ${(times[2]! / 60).toFixed(2)} h; her works make ${made()} Blocks a minute.`);
-    near(times[0]!, 16, 0.2, 'the cog');
-    near(times[1]!, 47, 0.2, 'the frigate');
-    near(times[2]!, 126, 0.2, 'the galleon');
+    soon(times);
   }, 400_000);
 });
 

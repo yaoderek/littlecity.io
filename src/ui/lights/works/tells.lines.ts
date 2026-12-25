@@ -3,6 +3,10 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('tells', {
   en: {
+    'tells.reach': '×{k} for {towns} and {lights}',
+    'tells.reach-none': 'Pays half as much again for each town that joins you and each lighthouse you light',
+    'tells.towns': { one: '{n} town', other: '{n} towns' },
+    'tells.lights': { one: '{n} lighthouse', other: '{n} lighthouses' },
     'tells.gold': '{n} gold a second',
     'tells.people': { one: 'Homes: {n} person', other: 'Homes: {n} people' },
     'tells.defends': 'Defends',
@@ -12,6 +16,10 @@ export default defineLines('tells', {
     'tells.wall': 'Wall',
   },
   zh: {
+    'tells.reach': '{towns}、{lights}：×{k}',
+    'tells.reach-none': '每有一座城镇加入、每点亮一座灯塔，收入就再多一半',
+    'tells.towns': { one: '{n} 座城镇', other: '{n} 座城镇' },
+    'tells.lights': { one: '{n} 座灯塔', other: '{n} 座灯塔' },
     'tells.gold': '每秒 {n} 金币',
     'tells.people': { one: '住 {n} 人', other: '住 {n} 人' },
     'tells.defends': '守卫城镇',
@@ -21,6 +29,10 @@ export default defineLines('tells', {
     'tells.wall': '城墙',
   },
   es: {
+    'tells.reach': '×{k} por {towns} y {lights}',
+    'tells.reach-none': 'Paga la mitad más por cada ciudad que se te une y cada faro que enciendes',
+    'tells.towns': { one: '{n} ciudad', many: '{n} ciudades', other: '{n} ciudades' },
+    'tells.lights': { one: '{n} faro', many: '{n} faros', other: '{n} faros' },
     'tells.gold': '{n} de oro por segundo',
     'tells.people': { one: 'Hogar: {n} persona', other: 'Hogar: {n} personas' },
     'tells.defends': 'Defiende',
@@ -30,6 +42,10 @@ export default defineLines('tells', {
     'tells.wall': 'Muralla',
   },
   fr: {
+    'tells.reach': '×{k} pour {towns} et {lights}',
+    'tells.reach-none': 'Rapporte moitié plus pour chaque ville qui vous rejoint et chaque phare allumé',
+    'tells.towns': { one: '{n} ville', many: '{n} villes', other: '{n} villes' },
+    'tells.lights': { one: '{n} phare', many: '{n} phares', other: '{n} phares' },
     'tells.gold': '{n} or par seconde',
     'tells.people': { one: 'Logement : {n} personne', other: 'Logement : {n} personnes' },
     'tells.defends': 'Défend la ville',
@@ -39,6 +55,10 @@ export default defineLines('tells', {
     'tells.wall': 'Muraille',
   },
   pt: {
+    'tells.reach': '×{k} por {towns} e {lights}',
+    'tells.reach-none': 'Rende metade a mais para cada cidade que se junta a você e cada farol que você acende',
+    'tells.towns': { one: '{n} cidade', many: '{n} cidades', other: '{n} cidades' },
+    'tells.lights': { one: '{n} farol', many: '{n} faróis', other: '{n} faróis' },
     'tells.gold': '{n} de ouro por segundo',
     'tells.people': { one: 'Moradia: {n} pessoa', other: 'Moradia: {n} pessoas' },
     'tells.defends': 'Defende',
@@ -48,6 +68,10 @@ export default defineLines('tells', {
     'tells.wall': 'Muralha',
   },
   ja: {
+    'tells.reach': '{towns}と{lights}で ×{k}',
+    'tells.reach-none': '町が仲間になるたび、灯台をともすたびに、収入が半分ずつ増える',
+    'tells.towns': { one: '町{n}つ', other: '町{n}つ' },
+    'tells.lights': { one: '灯台{n}基', other: '灯台{n}基' },
     'tells.gold': '毎秒 {n} ゴールド',
     'tells.people': { one: '住まい：{n}人', other: '住まい：{n}人' },
     'tells.defends': '町を守る',
@@ -57,6 +81,10 @@ export default defineLines('tells', {
     'tells.wall': '城壁',
   },
   ko: {
+    'tells.reach': '{towns}, {lights}: ×{k}',
+    'tells.reach-none': '마을이 합류할 때마다, 등대를 밝힐 때마다 수입이 절반씩 늘어요',
+    'tells.towns': { one: '마을 {n}곳', other: '마을 {n}곳' },
+    'tells.lights': { one: '등대 {n}곳', other: '등대 {n}곳' },
     'tells.gold': '초당 골드 {n}',
     'tells.people': { one: '집: {n}명', other: '집: {n}명' },
     'tells.defends': '마을을 지킴',
@@ -66,6 +94,10 @@ export default defineLines('tells', {
     'tells.wall': '성벽',
   },
   de: {
+    'tells.reach': '×{k} für {towns} und {lights}',
+    'tells.reach-none': 'Bringt für jede Stadt, die sich dir anschließt, und jeden entzündeten Leuchtturm die Hälfte mehr',
+    'tells.towns': { one: '{n} Stadt', other: '{n} Städte' },
+    'tells.lights': { one: '{n} Leuchtturm', other: '{n} Leuchttürme' },
     'tells.gold': '{n} Gold pro Sekunde',
     'tells.people': { one: 'Zuhause: {n} Person', other: 'Zuhause: {n} Personen' },
     'tells.defends': 'Verteidigt',
@@ -75,6 +107,10 @@ export default defineLines('tells', {
     'tells.wall': 'Mauer',
   },
   tr: {
+    'tells.reach': '{towns} ve {lights} için ×{k}',
+    'tells.reach-none': 'Sana katılan her kasaba ve yaktığın her fener için yarısı kadar fazla kazandırır',
+    'tells.towns': { one: '{n} kasaba', other: '{n} kasaba' },
+    'tells.lights': { one: '{n} fener', other: '{n} fener' },
     'tells.gold': 'saniyede {n} altın',
     'tells.people': { one: 'Ev: {n} kişi', other: 'Ev: {n} kişi' },
     'tells.defends': 'Savunur',

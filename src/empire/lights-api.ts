@@ -99,6 +99,8 @@ export interface Tells {
   blocks: number;
   people: number;
   defends: boolean;
+  /** (Home 38) What pays gold: the towns that joined her, the lighthouses lit, and how many times its first pay it pays for them. */
+  reach?: { towns: number; lights: number; times: number };
 }
 
 /** (Home 18) The market post: whether it stands, what it costs, where the arrow points (−1 she sold many … 1 she bought many). */
