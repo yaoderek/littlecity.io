@@ -18,7 +18,7 @@ import { powderSmokeMesh } from '@/parts/lights/battle';
 import { Fx } from '../acts/gun.show';
 import { crownMesh } from '../life/splash';
 import { strokeMesh } from '../meshes';
-import { missileMesh, tracerMesh, windMesh } from './art';
+import { lidMesh, missileMesh, tracerMesh, tubeMesh, windMesh } from './art';
 import { FLIGHT, noseOf } from './flight';
 import { flownOn, type Flown } from './pilot';
 import { missileSound, type MissileSound } from './sound';
@@ -27,6 +27,8 @@ const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const SIZE = 1.15;
 /** The trail: a puff every `every` columns, this many at most, staying this long (seconds) and growing to this. */
 const TRAIL = { every: 1.5, most: 420, life: 26, grow: 1.5, wide: 1.25 } as const;
+/** The top of her tower (../boatyard/submersible: columns ahead of her middle, over the water). */
+const HATCH = { z: 0.05, y: 1.08 } as const;
 const WIND = { n: 22, ahead: 26 } as const;
 
 /** Everything the nuke draws: each once before it is wanted, one a frame, so the bang costs no long frame. */
@@ -55,6 +57,7 @@ interface State {
   of: Flown | null;
   body: InstanceHandle | null;
   flames: InstanceHandle[];
+  hatch: { lid: InstanceHandle; tube: InstanceHandle } | null;
   tracers: InstanceHandle[];
   wind: { h: InstanceHandle; x: number; y: number; z: number; long: number }[];
   trail: Puff[];
@@ -91,7 +94,7 @@ function launchSpray(st: State, x: number, z: number): void {
 export default defineSystem<State>({
   id: 'lights.sea.missile',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, of: null, body: null, flames: [], tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, burst: false, wakeAt: 0, close: 0, m: [...HIDDEN] }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, of: null, body: null, flames: [], hatch: null, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, gone: 0, warm: [], clock: 0, burst: false, wakeAt: 0, close: 0, m: [...HIDDEN] }),
   update(st, dt) {
     const o = flownOn(st.stage);
     if (!o && !st.of && !st.trail.length && !st.fx.count) return;
@@ -114,6 +117,17 @@ export default defineSystem<State>({
       }
     }
     if (o && st.warm.length < NUKE_MESHES.length) st.warm.push(spawn(NUKE_MESHES[st.warm.length]!));
+    // The hatch on her tower, thrown open in the held breath, and shut as she goes under.
+    if (o && o.phase === 'breath') {
+      const h = (st.hatch ??= { lid: spawn(lidMesh), tube: spawn(tubeMesh) }), yaw = (o.from.heading * Math.PI) / 180 + Math.PI, k = easeOut(Math.min(1, o.t / 0.28));
+      const x = o.from.x + Math.sin(yaw) * HATCH.z, z = o.from.z + Math.cos(yaw) * HATCH.z;
+      h.tube.setMatrix(place(x, SEA_Y + HATCH.y, z, yaw, 1, 1, 1, st.m));
+      h.lid.setMatrix(fly(x - Math.sin(yaw) * 0.27, SEA_Y + HATCH.y + 0.02, z - Math.cos(yaw) * 0.27, yaw, k * 1.9, 0, 1, st.m));
+    } else if (st.hatch && (!o || o.t > 0.25)) {
+      st.hatch.lid.release();
+      st.hatch.tube.release();
+      st.hatch = null;
+    }
     const f = o?.phase === 'flight' ? o.f : null;
     if (f && o) {
       if (!st.burst) {
@@ -233,6 +247,6 @@ export default defineSystem<State>({
   dispose(st) {
     st.sound?.end();
     st.fx.release();
-    for (const h of [st.body, ...st.flames, ...st.tracers, ...st.warm, ...st.wind.map((w) => w.h), ...st.trail.map((p) => p.h), ...st.spare.flat()]) h?.release();
+    for (const h of [st.body, ...st.flames, ...st.tracers, ...st.warm, ...st.wind.map((w) => w.h), ...st.trail.map((p) => p.h), ...st.spare.flat(), st.hatch?.lid, st.hatch?.tube]) h?.release();
   },
 });

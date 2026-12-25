@@ -39,6 +39,29 @@ export function missileMesh(): MeshData {
   });
 }
 
+/** The submersible's hatch thrown open: the lid, hinged at the origin and lying along +Z when shut; and the dark of the tube under it. */
+export function lidMesh(): MeshData {
+  return cached('missile-lid', () => {
+    const b = new MeshBuilder({ ink: 'missile-lid' });
+    b.setColor(BRASS).setPattern(PATTERN.none).setInk('lid');
+    b.at(translation(0, 0, 0.27), () => {
+      b.lathe([[0.29, 0], [0.29, 0.06], [0.18, 0.12], [0, 0.14]], { segments: 16 });
+      b.lathe([[0, 0], [0.29, 0]], { segments: 16 });
+    });
+    return b.build();
+  });
+}
+export function tubeMesh(): MeshData {
+  return cached('missile-tube', () => {
+    const b = new MeshBuilder({ ink: 'missile-tube' });
+    b.setColor('#4a3a38').setPattern(PATTERN.none).setInk('tube');
+    b.lathe([[0.27, 0.005], [0, 0.005]], { segments: 16 });
+    b.setColor(BRASS).setInk('rim');
+    b.lathe([[0.3, -0.12], [0.3, 0.02], [0.25, 0.02], [0.25, 0]], { segments: 16 });
+    return b.build();
+  });
+}
+
 /** A gun's shot at it: a hot streak 1 long along Z. */
 export function tracerMesh(): MeshData {
   return cached('missile-tracer', () => {
