@@ -100,7 +100,7 @@ describe('Running Fire', () => {
   });
   test('a ball slows a rival, the last sinks her: out of the race, behind for good, no hull left to keep off', () => {
     const run = begun(), s = run.rivals[0]!, had = run.place;
-    expect(Array.from({ length: fire.guns! }, () => run.shoot(s))).toEqual(['hit', 'hit', 'sunk']);
+    expect(Array.from({ length: fire.guns! }, () => run.shoot(s))).toEqual(['hit', 'sunk']);
     expect(run.shoot(s)).toBe(null);
     run.step(0.05, boat(712, 881, 90), sea);
     expect(run.place).toBe(had - 1);

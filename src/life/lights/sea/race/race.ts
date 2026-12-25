@@ -54,7 +54,7 @@ export function raceNow(): { pts: readonly P2[]; next: P2 | null; rivals: readon
   if (!r || r.over) return null;
   // (This lap's way and no more, so the chart is not a knot of three.)
   const at = Math.floor(r.at), lap = r.marks.filter((m) => m.at > at)[Math.min(r.course.way[0]!.length - 1, r.marks.length - r.done - 1)];
-  return { pts: r.course.line.slice(at, (lap?.at ?? at) + 1), next: r.next, rivals: r.rivals.map((q) => q.boat) };
+  return { pts: r.course.line.slice(at, (lap?.at ?? at) + 1), next: r.next, rivals: r.rivals.filter((q) => q.sunk === null).map((q) => q.boat) };
 }
 
 const boards = new WeakMap<object, () => boolean>();

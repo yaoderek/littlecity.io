@@ -19,8 +19,8 @@ export const RACE = {
   hurt: 2.4, slowed: 0.35,
   /** In the lee of a boat ahead: columns behind it, to either side, degrees off its heading, and the pace it gives. */
   lee: 9, leeSide: 1.5, leeTurn: 28, draught: 1.13,
-  /** Struck by a ball (a race with guns), or by an arm of the Maw's kraken: seconds slowed, and to what share. */
-  shot: 1.3, holed: 0.6,
+  /** Struck by a ball (a race with guns): seconds she is slowed, a rival is, and to what share. */
+  shot: 1.3, shotThem: 4, holed: 0.6,
   /** Seconds after the gun before any rival fires. */
   peace: 5,
   /** Seconds a beaten boat takes to go under. */
@@ -142,7 +142,7 @@ export function startRace(course: Course): RaceRun {
       if (!course.guns || s.sunk !== null || s.time !== null || t < 0) return null;
       s.taken++;
       if (s.taken < course.guns) {
-        [s.hurt, s.slow] = [RACE.shot, RACE.holed];
+        [s.hurt, s.slow] = [RACE.shotThem, RACE.holed];
         return 'hit';
       }
       s.sunk = t;
