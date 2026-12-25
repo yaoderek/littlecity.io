@@ -10,6 +10,8 @@ export interface GiftDef {
   /** Sunk, she is built again at a shipyard of this level for this gold, in these minutes. */
   slip: number;
   price: number;
+  /** Blocks, besides (Home 33). */
+  blocks: number;
   minutes: number;
   /** Columns a second and degrees a second at the helm. */
   top: number;

@@ -392,6 +392,8 @@ export interface Empire {
    * starts at `rate` and fills in. Only the count reads it: prices, the guide, the scenes and the sim keep `rate`.
    */
   readonly shownRate: number;
+  /** (Home 33) Nobody has touched the game for three minutes of play: the town makes a quarter of its gold and its Blocks (the shown rate says so) till the next touch. */
+  readonly resting?: boolean;
   readonly blocks: number;
   readonly people: number;
   /** How many the town's sound houses hold (one person per two house blocks). */

@@ -3,6 +3,7 @@
 // fishing and its taps) where the price is first offered, as the simulator measured it on seed 1.
 // (Sea 43) The Boatyard's boats have theirs in ./boats, a file each; the tables here take them in (`ofBoats`).
 
+import { PAY } from './pay';
 import { BOAT_KINDS, ofBoats } from './boats';
 
 
@@ -47,11 +48,7 @@ export const FAR_SIGHT = 90;
 
 
 /** What salvage pays, once (design 8): a wreck's chest (half the boat's repair again: a minute of the flagged town's gold, 1.28 g/s), the good timber's stand (a house's worth of blocks), a chart fragment's bottle (a little gold, half a minute's: its worth is the shape it shows). Kept by Platform 05. */
-export const SALVAGE = {
-  wreck: { blocks: 10, gold: 80 },
-  timber: { blocks: 12, gold: 0 },
-  fragment: { blocks: 0, gold: 40 },
-} as const;
+export const SALVAGE = PAY.finds;
 
 /** The good timber's stand: its trees within this many columns of the find (the woodcutter leaves them to salvage). */
 export const TIMBER_STAND = 4;
@@ -66,25 +63,28 @@ export const TIMBER_STAND = 4;
  * (Sea 24) `slip`: the yard's tier she needs (./yard.ts): a slip of four Docks builds the skiff; its timber shed the
  * cog; its long slip the pathfinder; its quay the frigate; its sail loft the galleon. "Shipyard building and
  * complexity should correlate to the boat complexity" (Derek, 2026-12-16).
+ *
+ * (Home 33) Priced by the stage each opens (docs/studio/economy/model.py): the cog about 16 minutes after she first sails;
+ * the frigate and a second cog 4,500 and 110 Blocks together, about 47 minutes; the galleon and a second frigate 20,000 and
+ * 400, about 2.1 hours; the ironclad 80,000 and 1,200.
  */
 export const SHIPS = {
-  skiff: { price: 150, minutes: 0.25, slip: 1, trades: false },
-  cog: { price: 400, minutes: 0.5, slip: 2, trades: true },
-  galleon: { price: 5000, minutes: 1.5, slip: 5, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
+  skiff: { price: 150, blocks: 5, minutes: 0.25, slip: 1, trades: false },
+  cog: { price: 600, blocks: 25, minutes: 0.5, slip: 2, trades: true },
+  galleon: { price: 16100, blocks: 315, minutes: 1.5, slip: 5, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
   // (Sea 22, World's cards S-pathfinder and F-frigate) The explorer, 45 s; the fighting ship, 60 s. Neither trades:
   // one is for the edge of the dark, the other for a fight.
-  pathfinder: { price: 1800, minutes: 0.75, slip: 3, trades: false },
-  frigate: { price: 2400, minutes: 1, slip: 4, trades: false },
-  // (Sea 40) The ironclad, once the Iron City is hers (./yard.ts the iron works): the top of the ladder, dear in gold and
-  // Blocks (the city's treasury pays about two thirds of her), two minutes on the slip.
-  ironclad: { price: 12000, blocks: 150, minutes: 2, slip: 6, trades: false },
+  pathfinder: { price: 2200, blocks: 60, minutes: 0.75, slip: 3, trades: false },
+  frigate: { price: 3900, blocks: 85, minutes: 1, slip: 4, trades: false },
+  // (Sea 40) The ironclad, once the Iron City is hers (./yard.ts the iron works): the top of the ladder, two minutes on the slip.
+  ironclad: { price: 80000, blocks: 1200, minutes: 2, slip: 6, trades: false },
   // (Fighting 31) The wonders' ships: never bought first, only built again when lost (./rules.ts `yards`).
-  ...ofGifts((g) => ({ price: g.price, minutes: g.minutes, slip: g.slip, trades: false })),
+  ...ofGifts((g) => ({ price: g.price, blocks: g.blocks, minutes: g.minutes, slip: g.slip, trades: false })),
   // (Sea 43) `slip`: the Boatyard's level, not a shipyard's (./boatyard.ts).
-  ...ofBoats((b) => ({ price: b.price, minutes: b.minutes, slip: b.level as number, trades: false })),
+  ...ofBoats((b) => ({ price: b.price, blocks: b.blocks, minutes: b.minutes, slip: b.level as number, trades: false })),
 } as const;
 
-/** (Sea 40) The Blocks a ship costs besides her gold (only the ironclad's plates cost any). */
+/** The Blocks a ship costs besides her gold (Home 33: every ship; Sea 40: only the ironclad's plates did). */
 export const shipBlocks = (kind: keyof typeof SHIPS): number => (SHIPS[kind] as { blocks?: number }).blocks ?? 0;
 
 /** What a shipyard builds. */

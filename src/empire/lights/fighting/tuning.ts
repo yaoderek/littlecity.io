@@ -90,7 +90,7 @@ export const MEND = { squaresPerBlock: 3, goldShare: 0.8 } as const;
  * purchase. The Big One 1,000 (was 5,000): 13 minutes, the dearest a first offer may be; chapter 6's town makes it
  * in under four. Each bought makes the next 15% dearer.
  */
-export const POWER = { lightning: 60, bomb: 200, 'big-one': 1000, growth: 1.15 } as const;
+export const POWER = { lightning: 100, bomb: 500, 'big-one': 4000, growth: 1.15 } as const;
 
 /**
  * Stage 5a, chapter 6: warships, bridges, the nations.

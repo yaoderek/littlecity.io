@@ -30,11 +30,11 @@ export const UPGRADE_TOP = 3;
 /** What each level adds: hits before she sinks, guns a side, a share of her pace. */
 export const UPGRADE = { hull: 2, guns: 1, sails: 0.12 } as const;
 
-/** The price of level 1, 2 and 3 of any upgrade, on any ship: gold and blocks, both. */
+/** The price of level 1, 2 and 3 of any upgrade, on any ship: gold and blocks, both. (Home 33: a cog's stage, a frigate's, a galleon's.) */
 export const UPGRADE_PRICE: readonly { gold: number; blocks: number }[] = [
   { gold: 100, blocks: 6 },
-  { gold: 250, blocks: 15 },
-  { gold: 600, blocks: 30 },
+  { gold: 500, blocks: 20 },
+  { gold: 2500, blocks: 70 },
 ];
 
 /** (Sea 24) The yard tier each level needs (her best yard's: ./yard.ts): level 1 none, 2 a shed, 3 the long slip. */

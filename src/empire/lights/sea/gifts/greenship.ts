@@ -4,7 +4,8 @@ import type { GiftDef } from './define';
 export const greenship: GiftDef = {
   wonder: 'world-tree',
   slip: 4,
-  price: 4500,
+  price: 12000,
+  blocks: 240,
   minutes: 1.25,
   top: 1.5,
   turn: 26,
