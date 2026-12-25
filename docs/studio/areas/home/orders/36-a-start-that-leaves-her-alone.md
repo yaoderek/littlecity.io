@@ -33,7 +33,9 @@ Rules: `docs/studio/WAVE-2026-12-22.md`; nine languages, phone words. Old saves 
   (before, it stood beside the column, over the middle).
 - **6.** The robot (`play-start.mjs --first`), which clicks only what it is told, from opening the page, the opening film watched to its end:
   seed 7 silent from 1:39 (six lines), first sail at 4:20 with "Mend your boat" clicked at once (134 s of it the wait for the gold). Seed 12:
-  silent from 1:15 (six lines, the longest 11 words), first sail at 3:59 (138 s of it the wait for the gold). Both before `fix/next-check` was merged in.
+  silent from 1:15 (six lines, the longest 11 words), first sail at 3:59 (138 s of it the wait for the gold). Both before `fix/next-check` was merged in;
+  after it, seed 7 is under sail at 3:49. The hand "Take the helm" comes by itself once she is mended. Her small card had come up over the first boat and taken
+  the click on her helm: it stands beside her now.
   **The mend is 50 gold, was 150** (`BOAT_REPAIR`): bread, a shop and a second stall used to earn it; the first stall alone brings about 0.35 a second,
   which is seven minutes for 150. Home 33's model should take this in.
 - Tests that pinned the old guide are deleted; `quiet-start.test.ts` and `claim-spot.test.ts` hold the new rules.

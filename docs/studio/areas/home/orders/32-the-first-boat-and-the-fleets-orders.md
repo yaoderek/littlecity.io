@@ -36,7 +36,7 @@ Derek, 2026-12-24. He wants a player "out and about sailing" within 4 to 5 minut
   never bought (`ships/sell.rules.ts`).
 - **7.** R turns a house, a stall and a windmill before it is placed, seen in the ghost; the turn button stands for them too. Kept in Empire's save, and
   only when chosen, so old saves and the Free game's towns read as before. A side where no door can stand falls back to the dressing rules' own.
-  A row dragged with Shift does not carry the turn. Free build has the key too, but a shared code does not keep it.
+  A row dragged with Shift does not carry the turn. Only in Empire: Free build has no such key.
 - **8.** A plain ruin's house icon answers every click: mended, or "Bring a light near to mend it." where she clicked.
 - **Shared files touched:** `core/world.ts`, `core/whole.ts`, `world/world.ts`, `world/big/save.ts`, `engine/hash.ts`, rules `J06.main-door` and `R-S01.stall`,
   `ui/actions.ts`, `ui/interface.ts`, `ui/length.ts`, `ui/lights/dock.ts`, `ui/lights/finds.ts`, `ships/fleet.system.ts`, `ships/start.ts`, `fleet.show.ts`.
