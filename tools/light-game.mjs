@@ -18,9 +18,11 @@ try {
     const [scene, params = ''] = name.split(':');
     const { page, errors } = await openPage(browser, `${server.url}/?empire=new&ready=${scene}${params && `&${params}`}`, { width: 1440, height: 900 });
     try {
-      await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 60000 });
+      // (--town: a scene with no helm.)
+      if (flags.town) await page.waitForFunction(() => document.querySelector('.lc-loading')?.dataset.state !== 'loading' && window.__lc?.lights, null, { timeout: 60000 });
+      else await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 60000 });
       await page.waitForTimeout(500);
-      await page.evaluate((up) => window.__lc.jobs.frame.testInput({ dy: -up }), Number(flags.up ?? 0));
+      if (!flags.town) await page.evaluate((up) => window.__lc.jobs.frame.testInput({ dy: -up }), Number(flags.up ?? 0));
       await page.waitForTimeout(Number(flags.wait ?? 2.5) * 1000);
       const gaps = await page.evaluate(() => new Promise((done) => {
         const out = [];
@@ -29,10 +31,15 @@ try {
         requestAnimationFrame(step);
       }));
       gaps.sort((a, b) => a - b);
-      const s = await page.evaluate(() => { const v = window.__lc.view.stats(); return { draws: v.drawCalls, tri: v.triangles }; });
+      const s = await page.evaluate(() => { const v = window.__lc.view.stats(); const mid = (k) => { const l = window.__lc.costs().map((c) => c[k]).sort((a, b) => a - b); return [+l[l.length >> 1].toFixed(2), +l[Math.floor(l.length * 0.95)].toFixed(2)]; }; return { draws: v.drawCalls, tri: v.triangles, life: mid(0), render: mid(1) }; });
       console.log(name, 'median', gaps[gaps.length >> 1].toFixed(1), 'p95', gaps[Math.floor(gaps.length * 0.95)].toFixed(1), JSON.stringify(s));
     } catch (e) {
       console.log(name, String(e).split('\n')[0]);
+    }
+    if (flags.key) {
+      // One key pressed, and what is there --after seconds later.
+      await page.keyboard.press(flags.key);
+      await page.waitForTimeout(Number(flags.after ?? 8) * 1000);
     }
     if (flags.film) {
       // A film skipped as soon as it plays: what the helm has when it is handed back.
@@ -61,7 +68,9 @@ try {
         const l = [...window.__lc.lights.lighthouses()].sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
         const solid = await load('/src/life/lights/fighting/blast/solid.ts');
         const top = solid.solidTop(l.x + 0.01, l.z), y = (top ?? 0) * up;
-        return { light: l.id, top, boat: { x: b.x, z: b.z }, aim: guns?.aim({ x: l.x, z: l.z, y }) ?? null, fired: guns?.fireAt({ x: l.x, z: l.z, y }) ?? null };
+        const n = [window.__lc.nations?.world].flat().find((q) => q?.id === 'red-sails');
+        const met = n && [1, 3, 5].map((h) => solid.inSolid(n.x + 0.6, n.level * 0.8 + h, n.z + 0.5) !== null);
+        return { light: l.id, top, fort: met, boat: { x: b.x, z: b.z }, aim: guns?.aim({ x: l.x, z: l.z, y }) ?? null, fired: guns?.fireAt({ x: l.x, z: l.z, y }) ?? null };
       }, Number(flags.hit));
       console.log('  hit', JSON.stringify(said));
       for (let i = 0; i < 44; i++) await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${scene}-hit${String(i).padStart(2, '0')}.jpg`), type: 'jpeg', quality: 85, clip: { x: 420, y: 60, width: 600, height: 500 } });
