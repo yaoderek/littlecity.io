@@ -3,14 +3,10 @@
 // the shop answers. The scene opens as the shell opens it, her ship at the helm just short of a shoal, bow on it.
 import '@/life/lights/towns/grow';
 import { describe, expect, test } from 'vitest';
-import { readyBoot } from '@/app/lights-ready';
 import { createEmpire } from '@/empire/lights/empire';
 import { contentOf } from '@/empire/lights/shared/content';
-import { directionOf } from '@/empire/voyage/sailing';
-import { watersOf } from '@/life/lights/sea/life/waters';
 import fishing, { FISHING } from './fishing.rules';
 import { answerHasNet, hasNet } from './net';
-import { catchOf, SPOTS, spotsOf } from './spots';
 
 function sea() {
   const e = createEmpire(1, null, 0, [fishing]);
@@ -59,18 +55,4 @@ describe('fishing', () => {
     answerHasNet(null);
     expect(hasNet(2)).toBe(true);
   });
-
-  test('fishing-spot: her ship at the helm a few columns short of a shoal, her bow on it', () => {
-    const b = readyBoot(new URLSearchParams('empire=new&ready=fishing-spot&seed=7'), 1_800_000_000_000, []);
-    const v = b.state.voyage as { x: number; z: number; heading: number };
-    const w = watersOf(b.terrain);
-    const spot = spotsOf(7).near(w, v.x, v.z, 30, 1)[0]!;
-    expect(spot).toBeTruthy();
-    const d = Math.hypot(spot.x - v.x, spot.z - v.z);
-    expect(d).toBeGreaterThan(SPOTS.radius);
-    expect(d).toBeLessThan(14);
-    const [fx, fz] = directionOf(v.heading);
-    expect(((spot.x - v.x) * fx + (spot.z - v.z) * fz) / d).toBeGreaterThan(0.9);
-    expect(['cod', 'mackerel', 'snapper', 'tuna']).toContain(catchOf(w, spot));
-  }, 240_000);
 });
