@@ -30,8 +30,10 @@ try {
   const { page, errors } = await openPage(browser, `${server.url}/?empire=new&ready=${flags.scene ?? 'missile'}`, { width, height });
   await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 90000 });
   console.log('open', ((Date.now() - t0) / 1000).toFixed(1), 's');
-  await new Promise((r) => setTimeout(r, 2500));
-  await page.screenshot({ path: path.join(OUT, 'helm.png') });
+  if (flags.scene !== 'missile-flight') {
+    await new Promise((r) => setTimeout(r, Number(flags.wait ?? 2.5) * 1000));
+    await page.screenshot({ path: path.join(OUT, 'helm.png') });
+  }
   const shot = page.evaluate(async ({ plan, every, launch }) => {
     const lc = window.__lc, canvas = lc.view.canvas, pics = [], gaps = [], log = [];
     if (launch) {
@@ -47,7 +49,7 @@ try {
         last = now;
         if (!o && begun) gone ||= now;
         if (o && !begun) begun = now;
-        if (!begun) return now - asked > 5000 ? done() : requestAnimationFrame(step);
+        if (!begun) return now - asked > 9000 ? done() : requestAnimationFrame(step);
         if (now - begun > 28000) return done();
         gaps.push([o?.phase ?? 'home', gap, (now - begun) / 1000]);
         if (o?.phase === 'flight') {
@@ -81,6 +83,8 @@ try {
     }
     return { out, gaps, log, sum, sunk: null };
   }, { plan, every, launch: flags.scene !== 'missile-flight' });
+  // The page in flight, words and all.
+  await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'flight' && window.__lc.sea.debug().flown.t > 1.3, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'page.png') })).catch((e) => console.log('no flight', String(e).slice(0, 200)));
   // What is on the page over the picture, as it counts what the blast did.
   await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'blast' && window.__lc.sea.debug().flown.t > 2, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'count.png') })).catch((e) => console.log('no blast', String(e).slice(0, 200)));
   const r = await shot;

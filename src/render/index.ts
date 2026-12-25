@@ -3824,6 +3824,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     aheadWhole: () => aheadBuilt,
     expecting: () => (expected ? { x: expected.x, z: expected.z } : null),
+    expectWhole: () => !expected || expected.keys.every((k) => tiles.ready(k) && !tiles.isStale(k)),
 
     buildsAhead() {
       return buildsAhead;

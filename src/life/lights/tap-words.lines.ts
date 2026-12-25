@@ -6,6 +6,8 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('tap', {
   en: {
+    'tap.missile.aboard': 'Missile aboard',
+    'tap.missile.keys': 'Left thumb: steer · tap: boom',
     'tap.fishing.hint': 'Cross it slowly: the net comes up full',
     'tap.fishing.no-net': 'You need a net: tap your ship, then Shop',
     'tap.mortar.ready': 'Mortar',
@@ -30,6 +32,8 @@ export default defineLines('tap', {
     'tap.harpooners.gift': 'New: Harpoon. Tap Harpoon to hook a ship and haul it in',
   },
   zh: {
+    'tap.missile.aboard': '导弹已就位',
+    'tap.missile.keys': '左拇指转向 · 轻触引爆',
     'tap.fishing.hint': '慢慢驶过：渔网满载而归',
     'tap.fishing.no-net': '你需要渔网：点你的船，再点商店',
     'tap.mortar.ready': '臼炮',
@@ -54,6 +58,8 @@ export default defineLines('tap', {
     'tap.harpooners.gift': '新：鱼叉。点“鱼叉”叉住一艘船，把它拖过来',
   },
   es: {
+    'tap.missile.aboard': 'Misil a bordo',
+    'tap.missile.keys': 'Pulgar izquierdo: girar · toca: ¡bum!',
     'tap.fishing.hint': 'Crúzalo despacio: la red sube llena',
     'tap.fishing.no-net': 'Necesitas una red: toca tu barco y luego Tienda',
     'tap.mortar.ready': 'Mortero',
@@ -78,6 +84,8 @@ export default defineLines('tap', {
     'tap.harpooners.gift': 'Nuevo: arpón. Toca Arpón para enganchar un barco y traerlo',
   },
   fr: {
+    'tap.missile.aboard': 'Missile à bord',
+    'tap.missile.keys': 'Pouce gauche : diriger · touche : boum',
     'tap.fishing.hint': 'Traverse-le lentement : le filet remonte plein',
     'tap.fishing.no-net': 'Il te faut un filet : touche ton navire, puis Boutique',
     'tap.mortar.ready': 'Mortier',
@@ -102,6 +110,8 @@ export default defineLines('tap', {
     'tap.harpooners.gift': 'Nouveau : harpon. Touche Harpon pour accrocher un navire et le tirer à toi',
   },
   pt: {
+    'tap.missile.aboard': 'Míssil a bordo',
+    'tap.missile.keys': 'Polegar esquerdo: virar · toque: bum',
     'tap.fishing.hint': 'Atravesse devagar: a rede sobe cheia',
     'tap.fishing.no-net': 'Você precisa de uma rede: toque no seu navio e depois em Loja',
     'tap.mortar.ready': 'Morteiro',
@@ -126,6 +136,8 @@ export default defineLines('tap', {
     'tap.harpooners.gift': 'Novo: arpão. Toque em Arpão para fisgar um navio e puxá-lo',
   },
   ja: {
+    'tap.missile.aboard': 'ミサイル搭載',
+    'tap.missile.keys': '左の親指：操縦・タップ：爆発',
     'tap.fishing.hint': 'ゆっくり通ろう：網がいっぱいで上がる',
     'tap.fishing.no-net': '漁網が必要です：船をタップして、ショップへ',
     'tap.mortar.ready': '臼砲',
@@ -150,6 +162,8 @@ export default defineLines('tap', {
     'tap.harpooners.gift': '新しい装備：銛。「銛」をタップして船に打ち込み、引き寄せる',
   },
   ko: {
+    'tap.missile.aboard': '미사일 탑재',
+    'tap.missile.keys': '왼쪽 엄지: 조종 · 탭: 폭발',
     'tap.fishing.hint': '천천히 지나가세요: 그물이 가득 차요',
     'tap.fishing.no-net': '어망이 필요해요: 배를 누른 다음 상점',
     'tap.mortar.ready': '박격포',
@@ -174,6 +188,8 @@ export default defineLines('tap', {
     'tap.harpooners.gift': '새 장비: 작살. 작살을 눌러 배를 걸고 끌어오세요',
   },
   de: {
+    'tap.missile.aboard': 'Rakete an Bord',
+    'tap.missile.keys': 'Linker Daumen: lenken · tippen: Bumm',
     'tap.fishing.hint': 'Fahr langsam hinüber: Das Netz kommt voll herauf',
     'tap.fishing.no-net': 'Du brauchst ein Netz: Tippe auf dein Schiff, dann Laden',
     'tap.mortar.ready': 'Mörser',
@@ -198,6 +214,8 @@ export default defineLines('tap', {
     'tap.harpooners.gift': 'Neu: Harpune. Tippe auf Harpune, um ein Schiff festzuhaken und heranzuziehen',
   },
   tr: {
+    'tap.missile.aboard': 'Füze hazır',
+    'tap.missile.keys': 'Sol başparmak: yön ver · dokun: bum',
     'tap.fishing.hint': 'Yavaşça geç: ağ dolu çıkar',
     'tap.fishing.no-net': 'Bir ağ gerek: gemine dokun, sonra Dükkân',
     'tap.mortar.ready': 'Havan topu',

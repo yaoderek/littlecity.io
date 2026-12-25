@@ -36,7 +36,7 @@ const MEND_CLICK = MEND_STEPS / 4;
 import type { LifeStage } from '../api';
 import type { Brigade, PumpCart } from './response';
 import { createMischiefEngine, type BlastEvent, type Env, type Hit, type MischiefEngine } from './engine';
-import { NUKE_TIME, waveRadius } from './nuke-timing';
+import { waveRadius, waveTime } from './nuke-timing';
 import { mischiefDrawn } from './owned';
 import { harbourOf } from '../ships/visit';
 import { boatNear } from './boatwreck';
@@ -101,7 +101,7 @@ export type MischiefEvent =
   | { type: 'cloud'; strike: Strike }
   /** The bolt comes down (the building catches now, if it can). */
   | { type: 'strike'; strike: Strike }
-  | { type: 'blast'; bomb: number; blast: BlastEvent; nuke?: boolean }
+  | { type: 'blast'; bomb: number; blast: BlastEvent; nuke?: boolean; /** (Fighting 36) How many times the nuke's size. */ size?: number }
   | { type: 'knock'; structure: StructureId; cell: CellKey }
   | { type: 'mend'; structure: StructureId; cell: CellKey }
   /** Everything going on was called off (undo mid-act, or a different town): drop whatever is still showing. */
@@ -320,26 +320,27 @@ export class Director {
    * same (a nuke on water used to plan no hits at all: the cloud rose and nothing was touched).
    * The crater (`crater`) takes the land round the point; columns that are water already are left as they are.
    */
-  private goNuke(id: number, point: readonly [number, number, number], spare?: (cell: CellKey) => boolean): BlastEvent {
-    const plan = this.engine.blastPlan(point, NUKE.power, { fly: NUKE.fly, rim: true, wet: true });
-    const hits = spare ? plan.hits.filter((h) => !spare(h.cell)) : plan.hits;
-    this.waves.push({ t: 0, hits, next: 0 });
-    const blast: BlastEvent = { point: [...point] as [number, number, number], power: NUKE.power, water: plan.water, hit: hits.map((h) => ({ cell: h.cell, stage: h.stage })), lit: [] };
-    this.emit({ type: 'blast', bomb: id, blast, nuke: true });
+  private goNuke(id: number, point: readonly [number, number, number], spare?: (cell: CellKey) => boolean, size = 1): BlastEvent {
+    const plan = this.engine.blastPlan(point, NUKE.power * size, { fly: NUKE.fly * size, rim: true, wet: true });
+    // (A bigger one's cracked glass goes little further than its wreckage: thousands of buildings lose no window.)
+    const hits = spare ? plan.hits.filter((h) => !spare(h.cell) && (h.stage > 1 || h.d < BLAST.wreck * NUKE.power * size * 1.1)) : plan.hits;
+    this.waves.push({ t: 0, hits, next: 0, size });
+    const blast: BlastEvent = { point: [...point] as [number, number, number], power: NUKE.power * size, water: plan.water, hit: hits.map((h) => ({ cell: h.cell, stage: h.stage })), lit: [] };
+    this.emit({ type: 'blast', bomb: id, blast, nuke: true, size });
     return blast;
   }
 
   /**
    * (Fighting 36) The nuke now, where it is, nothing falling first: the submersible's missile. `spare`: cells it leaves as
-   * they are (the wonders). No crater. Free never calls it.
+   * they are (the wonders). `size`: how many times the nuke's own. No crater. Free never calls it.
    */
-  nukeNow(point: readonly [number, number, number], spare?: (cell: CellKey) => boolean): BlastEvent {
+  nukeNow(point: readonly [number, number, number], spare?: (cell: CellKey) => boolean, size = 1): BlastEvent {
     this.open();
-    return this.goNuke(this.nextBomb++, point, spare);
+    return this.goNuke(this.nextBomb++, point, spare, size);
   }
 
   /** Shockwaves on their way out, and the hits still ahead of each. */
-  private waves: { t: number; hits: Hit[]; next: number }[] = [];
+  private waves: { t: number; hits: Hit[]; next: number; size: number }[] = [];
   /** Edits the director makes itself (the crater), handed to the game with the engine's on the next flush. */
   private extra: Edit[] = [];
 
@@ -440,8 +441,8 @@ export class Director {
       const w = this.waves[i]!;
       const was = w.t;
       w.t += dt;
-      if (Math.floor(w.t / WAVE_BATCH) === Math.floor(was / WAVE_BATCH) && w.t < NUKE_TIME.waveTime) continue;
-      const r = w.t >= NUKE_TIME.waveTime ? Infinity : waveRadius(w.t);
+      if (Math.floor(w.t / WAVE_BATCH) === Math.floor(was / WAVE_BATCH) && w.t < waveTime(w.size)) continue;
+      const r = w.t >= waveTime(w.size) ? Infinity : waveRadius(w.t, w.size);
       while (w.next < w.hits.length && w.hits[w.next]!.d <= r) {
         const h = w.hits[w.next++]!;
         this.engine.hit(h);

@@ -232,6 +232,8 @@ export interface TownView {
   aheadWhole?(): boolean;
   /** The place `expectAt` was told of, for that while; null: none (its shapes are worked out first: src/app/main.ts). */
   expecting?(): { x: number; z: number } | null;
+  /** (Fighting 36) All that `expectAt` asked for has its shapes (nothing asked for: true). */
+  expectWhole?(): boolean;
   /**
    * Gets the held piece's ghost ready ahead of time (its two shaders compiled), so the first hover
    * does not stall a frame. Call when the page is idle; harmless twice.

@@ -20,7 +20,11 @@ import { ironRing } from '../../wonders/iron-city.plan';
 import { FLIGHT, flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull } from './flight';
 
 export const PILOT = {
+  /** The nuke it carries is this many times the Free game's (the world it goes off in is as much bigger). */
+  mega: 1.8,
   breath: 0.5,
+  /** The breath is held till what she fires at stands whole, this long at most. */
+  hold: 6,
   /** Seconds the eye takes to fall in behind it. */
   join: 0.75,
   /** In the held breath it comes down to her: this far behind her, this high, looking this far down (degrees). */
@@ -35,8 +39,8 @@ export const PILOT = {
   slow: 0.42,
   /** The blast is watched this long, from this far off and this high. */
   watch: 3.5,
-  off: 27,
-  up: 9,
+  off: 36,
+  up: 13,
 } as const;
 
 /** The enemy's guns at it: how near they open (columns), seconds between one gun's shots, a shot's speed, how wide they aim, how near is a hit. */
@@ -84,12 +88,16 @@ export interface PilotHost {
   height: ArrayLike<number>;
   world(): World;
   hulls(): readonly Hull[];
+  /** The towns' middles. */
+  towns(): readonly { x: number; z: number }[];
   /** The enemy's guns afloat and ashore. */
   guns(): readonly Gun[];
   /** Its blast goes off here. */
   blast(p: { x: number; y: number; z: number }): void;
   /** The world near this point is about to be flown over. */
   ahead(x: number, z: number, far: number): void;
+  /** All that `ahead` last asked for stands whole. */
+  whole(): boolean;
   /** The flight is over: the view goes home. */
   home(): void;
 }
@@ -121,6 +129,21 @@ export function spared(cell: CellKey, kind: string | undefined): boolean {
     return k.id === 'iron-city' ? ironRing(x - x0, z - z0) === 'inner' && Math.hypot(x - k.x, z - k.z) < 12 : true;
   }
   return false;
+}
+
+/** What a nose laid this way comes to: the nearest wonder or town in its way within a flight, or the sea ahead. */
+export function aimedAt(x: number, z: number, heading: number, towns: readonly { x: number; z: number }[]): { x: number; z: number; far: number } {
+  const [nx, , nz] = noseOf({ heading, pitch: 0 });
+  let best = { x: x + nx * 130, z: z + nz * 130, far: 90 }, near = 420;
+  const look = (p: { x: number; z: number }, half: number): void => {
+    const dx = p.x - x, dz = p.z - z, along = dx * nx + dz * nz, across = Math.abs(dx * nz - dz * nx);
+    if (along < 0 || along > near || across > half + along * 0.35) return;
+    near = along;
+    best = { x: p.x, z: p.z, far: half + 24 };
+  };
+  for (const s of SLOTS) look(s, s.across / 2);
+  for (const t of towns) look(t, 30);
+  return best;
 }
 
 export function createPilot(host: PilotHost): Pilot {
@@ -177,6 +200,13 @@ export function createPilot(host: PilotHost): Pilot {
     }
     return hit;
   };
+  let asked: { x: number; z: number; t: number } | null = null;
+  /** Asks for a place ahead once, and again before it is let go. */
+  const ask = (x: number, z: number, far: number): void => {
+    if (asked && Math.hypot(x - asked.x, z - asked.z) < 24 && clock - asked.t < 6) return;
+    asked = { x, z, t: clock };
+    host.ahead(x, z, far);
+  };
   const chase = (f: Flight, dt: number): EyePose => {
     const k = 1 - Math.exp(-dt / 0.1);
     camYaw = (camYaw + turnTo(camYaw, f.heading) * k + 360) % 360;
@@ -198,7 +228,7 @@ export function createPilot(host: PilotHost): Pilot {
     Object.assign(on, { phase: 'blast', t: 0, at: p, near: 1, shots: [] });
     joinFrom = last;
     const d = mischiefOf(host.stage), town = d.town;
-    const was = d.nukeNow(p, (c) => spared(c, host.world().blocks.get(c)?.kind));
+    const was = d.nukeNow(p, (c) => spared(c, host.world().blocks.get(c)?.kind), PILOT.mega);
     const down = new Set<number>();
     for (const h of was.hit) {
       const id = h.stage >= 2 ? town?.structureAt.get(h.cell) : undefined;
@@ -214,14 +244,14 @@ export function createPilot(host: PilotHost): Pilot {
     const x = from.eye[0] + (p[0] + Math.sin(a) * PILOT.off - from.eye[0]) * k, z = from.eye[2] + (p[2] + Math.cos(a) * PILOT.off - from.eye[2]) * k;
     let y = from.eye[1] + (Math.max(SEA_Y, p[1] * 0.6) + PILOT.up - from.eye[1]) * k;
     while (y < 60 && (air.solid(x, y - 1, z) || y - 1.5 < ground(Math.floor(x), Math.floor(z)) * CELL_H)) y += 0.5;
-    const ty = p[1] + 7.5 * smooth(o.t / 2), dx = p[0] - x, dz = p[2] - z;
+    const ty = p[1] + 11 * smooth(o.t / 2), dx = p[0] - x, dz = p[2] - z;
     const yaw = Math.hypot(dx, dz) < 0.5 ? from.yaw : (Math.atan2(-dx, -dz) / DEG + 360) % 360, pitch = Math.atan2(ty - y, Math.hypot(dx, dz)) / DEG;
     const j = smooth(o.t / 0.5), jolt = Math.max(0, 1 - o.t / 1.1) ** 2 * 1.6;
     return {
       eye: [x, y, z],
       yaw: from.yaw + turnTo(from.yaw, yaw) * j + Math.sin(clock * 41) * jolt,
       pitch: from.pitch + (pitch - from.pitch) * j + Math.sin(clock * 37 + 1) * jolt,
-      fov: from.fov + (58 - from.fov) * smooth(o.t / 1.2),
+      fov: from.fov + (66 - from.fov) * smooth(o.t / 1.2),
       roll: (from.roll ?? 0) * (1 - j),
       stream: [p[0], p[2], 0],
     };
@@ -247,8 +277,9 @@ export function createPilot(host: PilotHost): Pilot {
       pace = 1;
       told = 0;
       freedWas = true;
-      const [nx, , nz] = noseOf({ heading: way, pitch: 0 });
-      host.ahead(from.x + nx * 60, from.z + nz * 60, 110);
+      const a = aimedAt(from.x, from.z, way, host.towns());
+      asked = null;
+      ask(a.x, a.z, a.far);
     },
     setOff() {
       if (!on) return false;
@@ -272,7 +303,7 @@ export function createPilot(host: PilotHost): Pilot {
           pitch: first.pitch + (pitch - first.pitch) * k,
           fov: first.fov + (PILOT.fov - first.fov) * k,
         };
-        if (on.t >= PILOT.breath) {
+        if (on.t >= PILOT.breath && (on.t >= PILOT.hold || host.whole())) {
           Object.assign(on, { phase: 'flight', t: 0 });
           joinFrom = last;
         }
@@ -293,8 +324,8 @@ export function createPilot(host: PilotHost): Pilot {
         freedWas = freed;
         if ((told -= dt) <= 0) {
           told = 0.2;
-          const [nx, , nz] = noseOf({ heading: f.heading, pitch: 0 });
-          host.ahead(f.x + nx * 130, f.z + nz * 130, 110);
+          const a = aimedAt(f.x, f.z, f.heading, host.towns());
+          ask(a.x, a.z, a.far);
         }
         const to = chase(f, dt);
         const k = joinFrom ? smooth(on.t / PILOT.join) : 1;
