@@ -190,7 +190,7 @@ try {
       for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode(...u.subarray(k, k + 8192));
       out.push(window.btoa(s));
     }
-    return { out, gaps, log, sum, probed, bins: [...bins.values()] };
+    return { out, gaps, log, sum, probed: await probed, bins: [...bins.values()] };
   }, { probe: flags.probe ? String(flags.probe) : '', draws: !!flags.draws, staged: !!flags.staged, to: flags.to ? String(flags.to).split(',').map(Number) : null, plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
   // The page in flight, words and all.
   await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'flight' && window.__lc.sea.debug().flown.t > 1.3, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'page.png') })).catch((e) => console.log('no flight', String(e).slice(0, 200)));
@@ -203,7 +203,14 @@ try {
     await new Promise((res) => setTimeout(res, 4000));
     await browser.stopTracing();
   }
-  const r = await shot;
+  // (No use filming on once something in the page has failed.)
+  let over = false;
+  const failed = (async () => {
+    while (!over && !errors.length) await new Promise((res) => setTimeout(res, 300));
+    if (!over) throw new Error(`the page failed: ${errors.map(String).join('\n').slice(0, 1500)}`);
+  })();
+  const r = await Promise.race([shot, failed]);
+  over = true;
   if (cdp) {
     const { profile } = await cdp.send('Profiler.stop');
     longFrames(profile, p0, r.gaps);

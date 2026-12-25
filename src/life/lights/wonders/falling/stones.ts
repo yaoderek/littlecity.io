@@ -4,9 +4,11 @@
 // inside where it is open. Drawn in their places they are the mass again, to the last window.
 
 import { rand } from '@/core/rand';
-import { above, CELL_H, key, type CellKey } from '@/core/grid';
+import { above, CELL_H, type CellKey } from '@/core/grid';
 import { AIRBORNE } from '@/gen/airborne';
 import { allGenerators, allParts } from '@/gen/discover';
+import { keepReady } from '@/gen/damage/damage';
+import { cellBehind } from '@/gen/damage/whose';
 import { PATTERN, type MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure, StructureId } from '@/resolve/plan';
 import { rgb } from '@/style/damage';
@@ -23,7 +25,11 @@ export function drawingOf(shape: ShapePlan, id: StructureId): MeshData | null {
   const s = shape.structures.get(id);
   if (!s) return null;
   let m = made.get(s);
-  if (!m) made.set(s, (m = allGenerators().build(s, shape, allParts()).mesh));
+  if (!m) {
+    const out = allGenerators().build(s, shape, allParts());
+    made.set(s, (m = out.mesh));
+    if (!s.cells.some((c) => shape.world.blocks.get(c)?.ruin)) keepReady(s, shape, out);
+  }
   return m;
 }
 
@@ -52,7 +58,7 @@ export function* lumpsOf(shape: ShapePlan, masses: readonly Mass[], from: readon
       decks.add(above(c));
     }
     for (const id of [...m.ids, ...floors]) {
-      const of = floors.has(id) ? decks : m.cells, all = shape.structures.get(id)?.cells.every((c) => of.has(c)) ?? false;
+      const of = floors.has(id) ? decks : m.cells, cells = new Set(shape.structures.get(id)?.cells), all = [...cells].every((c) => of.has(c)), has = (c: CellKey): boolean => cells.has(c);
       const mesh = drawingOf(shape, id), p = mesh?.position;
       if (!mesh || !p) continue;
       yield;
@@ -60,8 +66,7 @@ export function* lumpsOf(shape: ShapePlan, masses: readonly Mass[], from: readon
         const x = (p[i]! + p[i + 3]! + p[i + 6]!) / 3, y = (p[i + 1]! + p[i + 4]! + p[i + 7]!) / 3, z = (p[i + 2]! + p[i + 5]! + p[i + 8]!) / 3;
         if (!all) {
           // (Only what is of this mass: the rest of the building stands.)
-          const nn = mesh.normal, cx = Math.floor(x - nn[i]! * 0.06), cz = Math.floor(z - nn[i + 2]! * 0.06), cy = Math.max(0, Math.floor((y - nn[i + 1]! * 0.06) / CELL_H));
-          if (!of.has(key(cx, cy, cz)) && !(cy > 0 && of.has(key(cx, cy - 1, cz)) && !shape.structureAt.has(key(cx, cy, cz)))) continue;
+          if (!of.has(cellBehind(mesh, i, has))) continue;
         }
         const row = Math.floor(y / high), gx = Math.floor((x + (row % 2) * wide * 0.5) / wide), gz = Math.floor((z + (row % 2) * wide * 0.5) / wide);
         const k = row * 1048576 + gx * 1024 + gz, l = lumps.get(k), t = { mesh, corner: i / 3 };

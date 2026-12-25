@@ -221,22 +221,36 @@ export function fireChain(given?: Director): FireChain {
   /** Standing cells a ring away from the fire, nearest first, none too hot. */
   const ringAround = (board: Board, hot: readonly CellKey[], near: number, far: number): CellKey[] => {
     const out: { c: CellKey; d: number }[] = [];
-    // (Fighting 38: a great fire has hundreds of blocks: a cell far from all of them, or too near one, is passed over
-    // before the rest are measured. The answer is the same.)
+    // (Fighting 38: a great fire has hundreds of blocks: they are kept by squares of the plan, and a standing cell is
+    // measured only against those near enough to matter. The answer is the same.)
+    const SIDE = 8, squares = new Map<number, CellKey[]>(), at = (qx: number, qz: number): number => (qx + 64) * 4096 + qz + 64;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const b of hot) {
-      const x = keyX(b), z = keyZ(b);
+      const x = keyX(b), z = keyZ(b), q = at(Math.floor(x / SIDE), Math.floor(z / SIDE)), l = squares.get(q);
+      if (l) l.push(b);
+      else squares.set(q, [b]);
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;
       if (z < z0) z0 = z;
       if (z > z1) z1 = z;
     }
+    x0 -= far;
+    x1 += far;
+    z0 -= far;
+    z1 += far;
     const least = Math.max(near, 1.45);
-    board.nav?.each(({ cell: c }) => {
+    board.nav?.eachNear(x0, x1, z0, z1, ({ cell: c }) => {
       const x = keyX(c), z = keyZ(c);
-      if (x < x0 - far || x > x1 + far || z < z0 - far || z > z1 + far) return;
-      const { d } = nearestTo(c, hot, least);
-      if (d >= least && d <= far) out.push({ c, d });
+      if (x < x0 || x > x1 || z < z0 || z > z1) return;
+      let d = Infinity;
+      for (let qx = Math.floor((x - far) / SIDE); qx <= Math.floor((x + far) / SIDE); qx++) {
+        for (let qz = Math.floor((z - far) / SIDE); qz <= Math.floor((z + far) / SIDE); qz++) {
+          const l = squares.get(at(qx, qz));
+          if (l) d = Math.min(d, nearestTo(c, l, least).d);
+          if (d < least) return;
+        }
+      }
+      if (d <= far) out.push({ c, d });
     });
     return out.sort((a, b) => a.d - b.d || a.c - b.c).map((o) => o.c);
   };
@@ -646,10 +660,12 @@ export function fireChain(given?: Director): FireChain {
       } else {
         since = 0;
         const now = burningCells(d);
+        // (Fighting 38: a whole quarter caught at once is answered a building or two a look, never all in one frame.)
+        let answered = 0;
         for (const [sid, hot] of now) {
           const inc = incidents.get(sid);
           if (inc) inc.cells = hot;
-          else incidents.set(sid, start(board, d, sid, hot));
+          else if (now.size <= 8 || answered++ < 2) incidents.set(sid, start(board, d, sid, hot));
         }
         // Brigades: two at once at most, the oldest fires first; a free brigade's crew goes on to the next.
         for (const inc of [...incidents.values()].sort((a, b) => a.started - b.started || a.structure - b.structure)) {

@@ -5,7 +5,7 @@
 // great lighthouses do (../../lighthouses/fall). When its time has come and the rest of the wonder stands again
 // (../mending) it goes back up, lump by lump, and is the wonder's blocks once more.
 
-import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { below, CELL_H, DIR4, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import { slice } from '@/core/slices';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire } from '@/empire/lights-api';
@@ -14,9 +14,11 @@ import { empireOf } from '@/life/lights/empire';
 import { noseOf } from '@/life/lights/sea/missile/flight';
 import { flownOn, spared } from '@/life/lights/sea/missile/pilot';
 import { mischiefOf } from '@/life/mischief/director';
+import { dropReady } from '@/gen/damage/damage';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { SLOTS, slotBox } from '@/world/big/chart';
 import { ruinStage } from '@/world/damage';
+import { insideTerrain } from '@/world/world';
 import { Falling } from '../../lighthouses/fall/falling';
 import { takeBursts, tellDown, type Burst } from '../../lighthouses/fall/falls';
 import { crushOn, landFrom } from '../../lighthouses/fall/land';
@@ -35,6 +37,8 @@ interface Coming {
   loose: Loose[];
   masses: Mass[];
   cells: CellKey[];
+  /** What the blast broke, of the world's own. */
+  broke: CellKey[];
   dir: readonly [number, number];
   foot: { x: number; y: number; z: number; yaw: number };
   tall: number;
@@ -112,7 +116,7 @@ function begin(st: State, b: Burst, own: Monuments): void {
   own.hold(cells, true);
   mischiefOf(st.stage).claim(cells);
   const fall = new Falling(st.stage, lumpsOf(shape, masses, [foot.x, foot.y, foot.z], st.n), { stages, scale: 1 }, foot, landFrom(shape, foot), st.n, (x, z, q) => st.shape && crushOn(st.stage, st.shape, x, z, q));
-  st.coming.push({ id: `wonder:${slot.id}:${st.n++}`, fall, loose, masses, cells, dir: b.dir, foot, tall, top: low, phase: 'cut', t: 0, age: 0, gone: 0 });
+  st.coming.push({ id: `wonder:${slot.id}:${st.n++}`, fall, loose, masses, cells, broke: [...gone].filter((c) => !spared(c) && own.worlds(shape.world.blocks.get(c)?.seq ?? -1)), dir: b.dir, foot, tall, top: low, phase: 'cut', t: 0, age: 0, gone: 0 });
 }
 
 /** The town as it stands now has these blocks (as `up`), and shows it. */
@@ -120,6 +124,16 @@ const shown = (shape: ShapePlan, cells: readonly CellKey[], up: boolean, was: (c
   const b = shape.world.blocks.get(c);
   return !b || (up ? ruinStage(b.ruin) <= ruinStage(was(c)) : ruinStage(b.ruin) === 3);
 });
+
+/** The stubs of broken blocks that would be left in the air: nothing that stays stands under or beside them. */
+function hanging(shape: ShapePlan, c: Coming): CellKey[] {
+  const go = new Set([...c.cells, ...c.broke]);
+  const stays = (q: CellKey): boolean => insideTerrain(shape.terrain, q) || (!go.has(q) && shape.world.blocks.has(q) && ruinStage(shape.world.blocks.get(q)!.ruin) < 3);
+  return c.broke.filter((q) => {
+    const u = below(q);
+    return u !== NO_CELL && !stays(u) && DIR4.every(([dx, dz]) => !inColumnBounds(keyX(q) + dx, keyZ(q) + dz) || !stays(key(keyX(q) + dx, keyY(q), keyZ(q) + dz)));
+  });
+}
 
 function step(st: State, c: Coming, own: Monuments, dt: number): boolean {
   c.t += dt;
@@ -129,7 +143,7 @@ function step(st: State, c: Coming, own: Monuments, dt: number): boolean {
     f.step(dt, false);
     if (f.cutUp) {
       f.show();
-      d.liftOut(c.cells);
+      d.liftOut([...c.cells, ...hanging(st.shape!, c)]);
       [c.phase, c.t] = ['out', 0];
     }
   } else if (c.phase === 'out') {
@@ -184,7 +198,10 @@ export default defineSystem<State>({
     for (const b of takeBursts(st.stage)) begin(st, b, own);
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.falling !== st) lc.falling = st;
+    const falling = st.coming.length;
     st.coming = st.coming.filter((c) => step(st, c, own, dt));
+    // (All up again: the drawings made ready are let go.)
+    if (falling && !st.coming.length) dropReady();
   },
   dispose(st) {
     for (const c of st.coming) {

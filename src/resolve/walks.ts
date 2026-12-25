@@ -118,6 +118,16 @@ export class Walks {
       for (let i = 0; i < nodes.length; i++) fn(nodes[i]!, base | i);
     }
   }
+  /** Every place of the districts reaching into some columns (ends in), in order. */
+  eachNear(x0: number, x1: number, z0: number, z1: number, fn: (n: NavNode, node: number) => void): void {
+    for (let d = 0; d < this.graphs.length; d++) {
+      const nodes = this.graphs[d]!.nodes, base = d << PLACE_BITS;
+      if (!nodes.length) continue;
+      const [bx0, bz0, bx1, bz1] = this.box(d);
+      if (bx1 < x0 || bx0 > x1 || bz1 < z0 || bz0 > z1) continue;
+      for (let i = 0; i < nodes.length; i++) fn(nodes[i]!, base | i);
+    }
+  }
   /** Every place of a connected part, in order. */
   eachOf(part: number, fn: (n: NavNode, node: number) => void): void {
     if (part < 0) return;

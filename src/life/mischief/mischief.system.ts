@@ -344,7 +344,9 @@ function startFlight(st: State, stage: LifeStage, id: StructureId, prev: ShapePl
   const got = st.made.get(id), made = got?.hash === s.hash ? got : null;
   st.made.delete(id);
   const old = st.flights.get(id);
-  if (great(s) && !old && !wasDown(prev, id)) {
+  if (great(s)) {
+    // (Hit again: its rubble lies where it lay, and what flies flies on.)
+    if (old || wasDown(prev, id)) return;
     st.soon.get(id)?.h?.release();
     st.soon.set(id, greatSoon(st, id, s, shape));
     return;

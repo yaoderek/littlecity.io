@@ -29,7 +29,7 @@ import { isLifted, SETTLING } from '@/world/damage';
 import { RUBBLE_REACH, shaftFall } from '@/world/rubble';
 import { fellWhole, floorGone } from '@/world/stands';
 import { flagFrame } from '@/gen/flag/flag.gen';
-import { CELL_H, columnIndex, DIR4, SEA_Y, inColumnBounds, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
+import { CELL_H, columnIndex, DIR4, SEA_Y, inColumnBounds, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { hash, hashCombine, rand } from '@/core/rand';
 import { styleVersion } from '@/core/style';
 import { oneStep, type GenOutput, type GeneratorRegistry } from '@/gen/api';
@@ -47,6 +47,7 @@ import { cutField, levelOf, profileOf, STONE_KINDS, type Column, type Plane, typ
 import { isWall, mergeQuads, SHAFT_WALL, shaftOf, solidWall } from './masonry';
 import { area, backOf, bounds, centroid, clip, clonePoly, FACES_STEP, normalOf, polysOf as polysOfMesh, polysSteps, Soup, tint, transformPoly, vert, type Poly, type Vert } from './poly';
 import { scaffold } from './scaffold';
+import { cellBehind } from './whose';
 
 /** The colour of the open ground under a column (what its scorch mark recovers to). */
 const groundUnder = (prof: Profile, x: number, z: number): [number, number, number] =>
@@ -492,7 +493,7 @@ export function damageOutput(out: GenOutput, s: Structure, plan: ShapePlan): Gen
   // (Fighting 38) What was lifted out whole is drawn by what lifted it.
   const lifted = s.cells.filter((c) => isLifted(plan.world.blocks.get(c)?.ruin) || bareIn(s, plan, c));
   if (lifted.length === s.cells.length) return { mesh: mergeMeshes([]), anchors: out.anchors };
-  if (lifted.length) out = { ...out, mesh: outOf(out.mesh, new Set(lifted)) };
+  if (lifted.length) out = { ...out, mesh: outOf(out.mesh, s, new Set(lifted)) };
   const mesh = fellWhole(s, plan.world, plan.terrain) ? wholeDamage(out.mesh, prof) : s.kind === 'tree' ? treeDamage(out.mesh, prof) : afloat(prof) ? afloatDamage(out.mesh, prof) : buildingDamage(out.mesh, prof);
   return { mesh, anchors: out.anchors };
 }
@@ -501,19 +502,15 @@ export function damageOutput(out: GenOutput, s: Structure, plan: ShapePlan): Gen
 const bareIn = (s: Structure, plan: ShapePlan, c: CellKey): boolean => plan.floorAt.get(c) === s.id && floorGone(plan.world, c);
 
 /** A drawing without its faces in these cells. */
-function outOf(m: MeshData, cells: ReadonlySet<CellKey>): MeshData {
-  const p = m.position, n = m.normal, at: number[] = [];
-  for (let i = 0; i < p.length; i += 9) {
-    const mid = (d: number): number => (p[i + d]! + p[i + 3 + d]! + p[i + 6 + d]!) / 3 - n[i + d]! * 0.06;
-    const x = Math.floor(mid(0)), y = Math.floor(mid(1) / CELL_H), z = Math.floor(mid(2));
-    if (!cells.has(key(x, Math.max(0, y), z))) at.push(i / 3, i / 3 + 1, i / 3 + 2);
-  }
+function outOf(m: MeshData, s: Structure, cells: ReadonlySet<CellKey>): MeshData {
+  const at: number[] = [], all = new Set(s.cells), has = (c: CellKey): boolean => all.has(c);
+  for (let i = 0; i < m.position.length; i += 9) if (!cells.has(cellBehind(m, i, has))) at.push(i / 3, i / 3 + 1, i / 3 + 2);
   const pick = <T extends Float32Array | Uint8Array | Uint16Array>(a: T, k: number): T => {
     const out = new (a.constructor as new (n: number) => T)(at.length * k);
     at.forEach((v, i) => { for (let d = 0; d < k; d++) out[i * k + d] = a[v * k + d]!; });
     return out;
   };
-  return { position: pick(p, 3), normal: pick(n, 3), color: pick(m.color, 3), pattern: pick(m.pattern, 1), inkId: pick(m.inkId, 1), edge: pick(m.edge, 1), sway: pick(m.sway, 1) };
+  return { position: pick(m.position, 3), normal: pick(m.normal, 3), color: pick(m.color, 3), pattern: pick(m.pattern, 1), inkId: pick(m.inkId, 1), edge: pick(m.edge, 1), sway: pick(m.sway, 1) };
 }
 
 /** `rubble` false: no heap and no pieces lying about (a wreck that went over into the water instead). */
@@ -1147,6 +1144,13 @@ function meshFloats(m: MeshData): number {
   return n;
 }
 
+/** Drawings without damage made before the blow (a wonder flown at: src/life/lights/wonders/falling), so none is made in the frame it breaks. */
+const ready = new Map<number, { key: number; out: GenOutput }>();
+export function keepReady(s: Structure, plan: ShapePlan, out: GenOutput): void {
+  ready.set(s.id, { key: hashStructure(s, plan, true), out });
+}
+export const dropReady = (): void => ready.clear();
+
 /** Wraps a generator registry so every structure is drawn with its damage. */
 export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact: GeneratorRegistry; peek: (sid: number) => { hash: number; out: GenOutput; sound: GenOutput } | null } {
   // A damaged structure's sound drawing, kept while only its ruin changes (a char or mend step).
@@ -1156,12 +1160,16 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
     floats -= cache.get(id)?.floats ?? 0;
     cache.delete(id);
   };
+  const sound = (s: Structure, plan: ShapePlan, parts: Parameters<GeneratorRegistry['build']>[2], key: number): GenOutput => {
+    const r = ready.get(s.id);
+    return r?.key === key ? r.out : reg.build(s, plan, parts);
+  };
   const build: GeneratorRegistry['build'] = (s, plan, parts) => {
     if (!s.cells.some((c) => plan.world.blocks.get(c)?.ruin)) {
       const bare = s.cells.filter((c) => bareIn(s, plan, c));
       if (bare.length) {
         const o = reg.build(s, plan, parts);
-        return { ...o, mesh: outOf(o.mesh, new Set(bare)) };
+        return { ...o, mesh: outOf(o.mesh, s, new Set(bare)) };
       }
       drop(s.id);
       return reg.build(s, plan, parts);
@@ -1172,7 +1180,7 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
     if (e && e.key === key && e.style === style && e.parts === parts) {
       if (e.hash === s.hash) return e.out;
     } else {
-      const intact = reg.build(s, plan, parts);
+      const intact = sound(s, plan, parts, key);
       e = { key, style, parts, intact, floats: meshFloats(intact.mesh), hash: 0, out: intact };
     }
     e.out = damageOutput(e.intact, s, plan);
@@ -1193,7 +1201,7 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
       drop(s.id);
       return reg.steps(s, plan, parts);
     },
-    intact: reg,
+    intact: { ...reg, build: (s, plan, parts) => (ready.size ? sound(s, plan, parts, hashStructure(s, plan, true)) : reg.build(s, plan, parts)) },
     // The latest damaged drawing, without building one (null for a sound or never-drawn structure).
     peek: (sid) => {
       const e = cache.get(sid);
