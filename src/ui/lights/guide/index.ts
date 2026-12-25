@@ -47,7 +47,7 @@ import { hullOf } from '@/life/lights/sea/boat.system';
 import { townsOf } from '@/life/lights/towns/show';
 import { missionOver, todoDone, todoRows, type TodoRow } from './todo';
 import { CLAIMS, claimSpot, newGround } from './claim-spot';
-import { FIRE_REACH } from '@/empire/light';
+import { FIRE_REACH, SMALL_REACH } from '@/empire/light';
 import { litColumn } from '../gate';
 import { DOCK_GOLD } from '@/empire/lights/tuning';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
@@ -840,18 +840,25 @@ export function createGuide(o: {
     const at = claimSpot({ level, lit: litAt, may: (x, z) => canBlock(x, z, 'house') && !hidesFire(x, z), seen: hidden ? (x, z) => !hidden(x + 0.5, level(x, z) * CELL_H, z + 0.5) : undefined }, fire);
     return at && { ...at, y: level(at.x, at.z) * CELL_H };
   };
-  /** (Home 36) New ground is hers: a house stands so far out that its light has gone on past the fire's. */
-  let claimKey = -1, claimIs = false;
+  /**
+   * (Home 36) New ground is hers: a house set since the step began (two houses up, a tree felled) has carried the light on
+   * past the fire's and those first houses'. The first two never count, however far out she put them: the step is where
+   * she sees the light move.
+   */
+  let claimKey = -1, claimIs = false, before: readonly CellKey[] | null = null;
   const claimNow = (): boolean => {
     const fire = o.source.fire;
     if (!fire || progress.taught.has('claim')) return true;
+    if (housesNow() < 2 || !(seen.has('felled') || progress.taught.has('fell'))) return false;
     if (claimKey === o.game.world.blocks.size) return claimIs;
     claimKey = o.game.world.blocks.size;
-    // (What the fire alone lights: a house that carries the light on over enough land past it.)
-    const byFire = { level, lit: (x: number, z: number): boolean => Math.hypot(x - fire.x, z - fire.z) <= FIRE_REACH };
-    claimIs = cellsOfKind(o.game.world, 'house').some((k) => Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 40 && newGround(byFire, keyX(k), keyZ(k)) >= CLAIMS);
-    // (Two houses up and no square near would claim any: nothing to ask.)
-    if (!claimIs && housesNow() >= 2 && !findClaim()) claimIs = true;
+    const houses = cellsOfKind(o.game.world, 'house').filter((k) => Math.hypot(keyX(k) - fire.x, keyZ(k) - fire.z) < 40);
+    before ??= houses;
+    const first = before;
+    const then = { level, lit: (x: number, z: number): boolean => Math.hypot(x - fire.x, z - fire.z) <= FIRE_REACH || first.some((k) => Math.hypot(x - keyX(k), z - keyZ(k)) <= SMALL_REACH) };
+    claimIs = houses.some((k) => !first.includes(k) && newGround(then, keyX(k), keyZ(k)) >= CLAIMS);
+    // (No square near would claim any: nothing to ask.)
+    if (!claimIs && !findClaim()) claimIs = true;
     return claimIs;
   };
   /** The top of the player's house nearest the fire with nothing on it, where a Block may be set (Home 05). */
