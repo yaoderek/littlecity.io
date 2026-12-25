@@ -59,6 +59,7 @@ medians of 3 runs each unless said:
 |---|---|---|---|
 | a saved town | 1608 to 1583 (2 runs before) | 1587 to 1547 | 1683 to 1536 |
 | a new game | 1382 to 1324 (one run each) | 1491 to 1288 | 1553 to 1475 |
+| a new game through its film, 55 s | | | 1604 to 1524; the page after it 984 to 886 |
 | 25 s of sailing (`?empire=new&ready=fleet&seed=7`, W held) | 1954 to 1797 | | |
 
 Runs of the same build lie up to 350 apart at 16 GB and 200 at the others. Three runs of the first batch alone and with one part each
