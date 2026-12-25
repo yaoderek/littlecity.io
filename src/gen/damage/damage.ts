@@ -1197,7 +1197,7 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
     build,
     // (Platform 16) A sound piece in its kind's steps; a damaged one (its sound drawing cached) in one.
     steps: (s, plan, parts) => {
-      if (s.cells.some((c) => plan.world.blocks.get(c)?.ruin)) return oneStep(() => build(s, plan, parts));
+      if (s.cells.some((c) => plan.world.blocks.get(c)?.ruin || bareIn(s, plan, c))) return oneStep(() => build(s, plan, parts));
       drop(s.id);
       return reg.steps(s, plan, parts);
     },

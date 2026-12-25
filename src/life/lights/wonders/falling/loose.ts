@@ -30,8 +30,8 @@ export interface Loose {
   neck: { y: number; x: number; z: number; r: number } | null;
 }
 
-/** `gone`: the cells the blast makes rubble of. `mine`: a building left out (hers). */
-export function looseAfter(shape: ShapePlan, box: readonly [number, number, number, number], gone: ReadonlySet<CellKey>, at: { y: number }, dir: readonly [number, number], leave: (id: StructureId) => boolean): Loose[] {
+/** `gone`: the cells the blast makes rubble of. `leave`: a building left out (hers). `hurt`: broken but not gone: these hold only by a block right beside, over or under them. */
+export function looseAfter(shape: ShapePlan, box: readonly [number, number, number, number], gone: ReadonlySet<CellKey>, at: { y: number }, dir: readonly [number, number], leave: (id: StructureId) => boolean, hurt: ReadonlySet<CellKey> = new Set()): Loose[] {
   const { world, terrain, structureAt } = shape, [x0, z0, x1, z1] = box;
   const inBox = (c: CellKey): boolean => keyX(c) >= x0 && keyX(c) < x1 && keyZ(c) >= z0 && keyZ(c) < z1;
   const up = new Set<CellKey>();
@@ -46,7 +46,7 @@ export function looseAfter(shape: ShapePlan, box: readonly [number, number, numb
     return u === NO_CELL || insideTerrain(terrain, u);
   };
   /** The masses of these cells: which mass each is of, and whether it touches the land. */
-  const masses = (of: ReadonlySet<CellKey>, cut = -1): { mass: Map<CellKey, number>; list: { cells: CellKey[]; land: boolean }[] } => {
+  const masses = (of: ReadonlySet<CellKey>, cut = -1, weak = false): { mass: Map<CellKey, number>; list: { cells: CellKey[]; land: boolean }[] } => {
     const mass = new Map<CellKey, number>(), list: { cells: CellKey[]; land: boolean }[] = [];
     for (const c0 of of) {
       if (mass.has(c0)) continue;
@@ -57,6 +57,7 @@ export function looseAfter(shape: ShapePlan, box: readonly [number, number, numb
         m.land ||= onLand(c);
         for (const q of near(c)) {
           if (mass.has(q) || !of.has(q)) continue;
+          if (weak && (hurt.has(c) || hurt.has(q)) && Math.abs(keyX(c) - keyX(q)) + Math.abs(y - keyY(q)) + Math.abs(keyZ(c) - keyZ(q)) > 1) continue;
           if (cut >= 0 && Math.min(y, keyY(q)) === cut && keyY(q) !== y) continue;
           mass.set(q, n);
           m.cells.push(q);
@@ -96,7 +97,7 @@ export function looseAfter(shape: ShapePlan, box: readonly [number, number, numb
       neck = { y: (cut + 1) * CELL_H, x, z, r: Math.max(1, far[Math.floor(far.length * 0.9)]!) };
     }
   }
-  const now = masses(left, cut), out: Loose[] = [];
+  const now = masses(left, cut, true), out: Loose[] = [];
   for (const m of [...now.list].sort((a, b) => b.cells.length - a.cells.length)) {
     if (m.land) continue;
     const from = was.list[was.mass.get(m.cells[0]!)!]!;

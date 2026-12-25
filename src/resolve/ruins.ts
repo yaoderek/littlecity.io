@@ -10,7 +10,7 @@
 // through untouched (the same object).
 
 import { above, neighbor, NO_CELL, opposite, type CellKey } from '@/core/grid';
-import { isLifted, ruinUninhabitable } from '@/world/damage';
+import { ruinUninhabitable } from '@/world/damage';
 import { ruinedCells } from '@/world/standing';
 import { floorGone, footingCounts } from '@/world/stands';
 import type { World } from '@/core/world';
@@ -152,7 +152,7 @@ export function reshapeRuins(prev: ShapePlan, world: World): ShapePlan | null {
     const f = prev.floorAt.get(cell);
     if (f !== undefined) changed.add(f);
     const deck = prev.floorAt.get(above(cell));
-    if (deck !== undefined && isLifted(world.blocks.get(cell)?.ruin) !== isLifted(prev.world.blocks.get(cell)?.ruin)) changed.add(deck);
+    if (deck !== undefined && floorGone(world, above(cell)) !== floorGone(prev.world, above(cell))) changed.add(deck);
     // (Fighting 39) What lies over it in ruins lies lower, or higher, for it.
     if (footingCounts()) for (let up = above(cell); up !== NO_CELL; up = above(up)) {
       const over = prev.structureAt.get(up);

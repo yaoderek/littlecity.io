@@ -105,7 +105,7 @@ function begin(st: State, b: Burst, own: Monuments): void {
     return h;
   };
   const isHers = (id: StructureId): boolean => shape.structures.get(id)!.cells.some((c) => spared(c) || !own.worlds(shape.world.blocks.get(c)!.seq));
-  const loose = looseAfter(shape, slotBox(slot), gone, b, b.dir, hers);
+  const loose = looseAfter(shape, slotBox(slot), gone, b, b.dir, hers, new Set(b.hit.filter((h) => !gone.has(h.cell)).map((h) => h.cell)));
   if (!loose.length) return;
   const cells = loose.flatMap((l) => l.cells), top = Math.max(...cells.map((c) => keyY(c) + 1)) * CELL_H;
   const main = loose[0]!, mid = main.neck ?? { x: b.x, z: b.z }, ground = shape.terrain.height[Math.floor(mid.x) + Math.floor(mid.z) * shape.terrain.height.length ** 0.5] ?? 0;

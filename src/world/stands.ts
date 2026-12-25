@@ -11,14 +11,17 @@ import type { Terrain, World } from '@/core/world';
 import { isLifted, packRuin, ruinStage } from './damage';
 import { insideTerrain, isSolid } from './world';
 
-/** The deck of a floor in this cell was lifted out from under it. (Asked of floors only: a block there comes down by the rule below.) */
-export const floorGone = (w: Pick<World, 'blocks'>, c: CellKey): boolean => isLifted(w.blocks.get(below(c))?.ruin);
-
 /** A block that is down: destroyed, and nothing stands on it (one being mended is down till it is whole). */
 export const isDown = (w: World, c: CellKey): boolean => ruinStage(w.blocks.get(c)?.ruin) === 3;
 
 /** The rule is the Empire's: a Free town's ruins lie as they always have (its drawings are kept to the last bit). */
 export const footingCounts = (): boolean => SIZE_X > MAP_DEFAULT;
+
+/** The deck of a floor in this cell is down, or was lifted out from under it: the floor, its railing and what lay on it go too. (Asked of floors only: a block there comes down by the rule below.) */
+export const floorGone = (w: Pick<World, 'blocks'>, c: CellKey): boolean => {
+  const r = w.blocks.get(below(c))?.ruin;
+  return isLifted(r) || (ruinStage(r) === 3 && footingCounts());
+};
 
 type Down = (c: CellKey) => boolean;
 const downIn = (w: World): Down => (c) => isDown(w, c);

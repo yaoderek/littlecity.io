@@ -82,7 +82,7 @@ try {
     await cdp.send('Profiler.start');
   }
   // --to x,y,z: flown straight at that point of the world instead.
-  // --probe 'js of lc': asked nine seconds after the blast. --draws: what goes to the card, each half second.
+  // --probe 'js of lc': asked five seconds after the blast. --draws: what goes to the card, each half second.
   const shot = page.evaluate(async ({ plan, every, launch, from, small, second, probe, draws, staged, to }) => {
     let probed = null;
         const { blowAt } = second ? await import('/src/life/lights/lighthouses/fall/falls.ts') : {};
@@ -145,7 +145,7 @@ try {
         if (!begun) return now - asked > 9000 ? done() : requestAnimationFrame(step);
         if (now - begun > 34000) return done();
         gaps.push([o?.phase ?? 'home', gap, (now - begun) / 1000, now]);
-        if (probe && hitAt && o?.at && !probed && now - hitAt > 9000) probed = new Function('lc', `return (${probe})`)(lc);
+        if (probe && hitAt && o?.at && !probed && now - hitAt > 5000) probed = new Function('lc', `return (${probe})`)(lc);
         if (draws) {
           const k = Math.floor((now - begun) / 500);
           if (!bins.has(k)) bins.set(k, (bin = { s: k / 2, frames: 0, late: 0, worst: 0, writes: 0, MB: 0, big: 0, intoMB: 0, made: 0, madeMB: 0, tex: 0, draws: 0, tri: 0 }));
