@@ -18,7 +18,7 @@ export default defineScene({
   sees: 'By the town: a sawpit in deep woods built up twice (its wind engine turning), a quarry built up once (its gantry), a brickworks as first built (its furnace smoking). Point at one and click it for its card; they are on the build bar.',
   from: 'town',
   make({ st }) {
-    st.grant({ gold: 9000, blocks: 260 });
+    st.grant({ gold: 20000, blocks: 260 });
     while (st.feedFire());
     st.look();
     const off: CellKey[] = [];

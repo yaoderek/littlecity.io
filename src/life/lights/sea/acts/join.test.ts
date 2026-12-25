@@ -1,4 +1,4 @@
-// Asking a town to join (Neighbours 05): a friendly town's berth wears "Ask Hale to join: 800 gold" instead of her
+// Asking a town to join (Neighbours 05): a friendly town's berth wears "Ask Hale to join: 1,000 gold" instead of her
 // hail; E pays and she joins (the next costs 1,200); short of gold E says "Not enough gold yet" and takes nothing;
 // her "is yours" is said once over her pier after the joining is played.
 
@@ -69,19 +69,19 @@ afterEach(() => {
 });
 
 describe('asking a town to join', () => {
-  it('a friendly town\'s berth wears "Ask Hale to join: 800 gold", not her hail; E pays and she joins', () => {
-    const e = empire(1000);
+  it('a friendly town\'s berth wears "Ask Hale to join: 1,000 gold", not her hail; E pays and she joins', () => {
+    const e = empire(1200);
     atSea(e);
     const w = world(e);
     const o = ringed(inReach(allActs(), w), null)!;
     expect(o.act.name).toBe('join');
     expect(o.target.id).toBe('hale');
-    expect(o.act.word(w, o.target)).toBe('Ask Hale to join: 800 gold');
+    expect(o.act.word(w, o.target)).toBe('Ask Hale to join: 1,000 gold');
     expect(inReach(allActs(), w).some((q) => q.act.name === 'hail')).toBe(false);
     expect(o.act.do(w, o.target)).toBe(true);
     expect(e.gold).toBe(200);
     expect(e.towns().find((q) => q.id === 'hale')!.joined).toBe(true);
-    expect(neighboursOf(e).joinPrice('far')).toBe(1200);
+    expect(neighboursOf(e).joinPrice('far')).toBe(2500);
     // Joined: she is yours; nothing more is asked at her pier (no join, no hail).
     expect(inReach(allActs(), w).some((q) => q.act.name === 'join')).toBe(false);
     expect(inReach(allActs(), w).some((q) => q.act.name === 'hail')).toBe(false);
@@ -93,7 +93,7 @@ describe('asking a town to join', () => {
     const w = world(e);
     const o = ringed(inReach(allActs(), w), null)!;
     expect(o.act.name).toBe('join');
-    expect(o.act.word(w, o.target)).toBe('Ask Hale to join: 800 gold');
+    expect(o.act.word(w, o.target)).toBe('Ask Hale to join: 1,000 gold');
     expect(o.act.do(w, o.target)).toBe(false);
     expect(told).toEqual(['Not enough gold yet']);
     expect(e.gold).toBe(500);
@@ -112,7 +112,7 @@ describe('asking a town to join', () => {
   });
 
   it('her joining is played once: her people asked onto her pier, and "Hale is yours" said once after a moment', () => {
-    const e = empire(1000);
+    const e = empire(1200);
     atSea(e);
     joined('hale');
     expect(takeJoins()).toEqual(['hale']);

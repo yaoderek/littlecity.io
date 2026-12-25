@@ -15,6 +15,7 @@ import { item } from './item';
 import { num, t } from '@/i18n';
 import townStep from '@/life/lights/towns/town-step.lines';
 import type { NextLight } from './next-light';
+import type { NextShip } from './next-ship';
 import type { RealmStep } from './realm-todo';
 import { boatSteps as boatRules, type BoatStep } from '@/empire/lights/sea/steps';
 import { HALF_HOUR } from './half-hour';
@@ -134,6 +135,8 @@ export interface Facts {
   lit?: ReadonlySet<number>;
   /** (Neighbours 09) Her Cannons standing. Absent: not counted. */
   cannons?: number;
+  /** (Home 33) The ship she builds next, and her name (./next-ship.ts). Absent or null: none. */
+  next?: (NextShip & { name: string }) | null;
   seen: ReadonlySet<Seen>;
   taught: ReadonlySet<string>;
 }
@@ -173,6 +176,8 @@ export interface Step {
   /** The player has done it already, by any route: taught without being shown. */
   done?(f: Facts): boolean;
   text(f: Facts): string;
+  /** (Sea 46) A few words over the hand itself, in place of the note, while the thing is on the screen. */
+  hand?(f: Facts): string;
   /** Where to point, the first that is on the screen. */
   point?(f: Facts): readonly Target[];
   /** A thing of the interface the note is about (ringed, when nothing of the interface is pointed at). */

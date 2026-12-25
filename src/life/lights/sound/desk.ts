@@ -91,6 +91,8 @@ export interface Desk {
   loop(id: LoopId, level: number, ease?: number): void;
   /** The music steps back by `db` for `seconds`. */
   dip(db: number, seconds: number): void;
+  /** (Slice 07) Every voice now sounding dies away in `seconds` (the loops are the caller's own to bring down). */
+  still(seconds: number): void;
   /** Once a frame. */
   frame(): void;
   readonly voices: number;
@@ -318,6 +320,15 @@ export function createDesk(): Desk {
       dipper.gain.cancelScheduledValues(t);
       dipper.gain.setTargetAtTime(lin(-db), t, 0.06);
       dipper.gain.setTargetAtTime(1, dipTill, 0.6);
+    },
+    still(seconds) {
+      const t = ac.currentTime;
+      for (const v of voices) {
+        v.out.gain.cancelScheduledValues(t);
+        v.out.gain.setTargetAtTime(0, t, seconds / 3);
+        v.src.stop(t + seconds * 1.5);
+      }
+      voices = [];
     },
     frame() {
       const t = ac.currentTime;

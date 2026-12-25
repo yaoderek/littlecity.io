@@ -27,6 +27,7 @@ import { LIGHT_ID, lightDone } from './next-light';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
 import start from './start.lines';
+import { nextShipText } from './next-ship';
 import type { Earner } from './earner-plan';
 import earnLines from './earn.lines';
 import { broughtBack, docked, earnerUp, felled, homeAgain, ironcladAsked, sailed, twoHouses, waitsForGold, worksAsked, yardTop } from './half-hour';
@@ -374,6 +375,26 @@ export function showStops(): TodoStop[] {
   return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}) }));
 }
 
+/**
+ * (Home 33) The next goal: the ship she builds next and what is missing for her. Always the last line of the fold but the
+ * lighthouse's; done (ticked) once a ship of that kind is hers. Not while the guide asks for the same ship itself.
+ */
+export const NEXT_ID = 'next-ship-';
+export function nextStops(f: Facts): TodoStop[] {
+  const n = f.next;
+  if (!n) return [];
+  return [
+    {
+      id: `${NEXT_ID}${n.kind}`,
+      steps: [],
+      want: (q) => !(n.kind === 'ironclad' && (ironcladAsked(q) || worksAsked(q))),
+      done: () => false,
+      text: () => nextShipText(n.name, n),
+      picture: () => ({ boat: true }),
+    },
+  ];
+}
+
 /** (Home 32) She waits for her first sail: mended, no yard, never out. */
 const firstSail = (f: Facts): boolean => f.boat.repaired && f.yards === 0 && f.chapter <= 3 && !sailed(f);
 
@@ -381,7 +402,7 @@ const firstSail = (f: Facts): boolean => f.boat.repaired && f.yards === 0 && f.c
 export function storyOf(f: Facts, more: readonly TodoStop[] = []): TodoStop[] {
   // (Home 32) Her boat mended and never sailed: a show's errand (a net to buy) waits, so nothing leads away from the helm.
   const shows = showStops();
-  return [...STOPS, ...more, ...realmStops(f), ...lightStops(f), ...townStops(), ...(firstSail(f) ? shows.filter((s) => s.lead) : shows)];
+  return [...STOPS, ...more, ...realmStops(f), ...nextStops(f), ...lightStops(f), ...townStops(), ...(firstSail(f) ? shows.filter((s) => s.lead) : shows)];
 }
 
 const rowOf = (s: TodoStop, f: Facts, text?: string): TodoRow => ({
@@ -430,8 +451,10 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
   const all = [...before, ...after].filter((s) => s.id !== first.id);
   // (Neighbours 09b) The next lighthouse's line is always in the first fold, its last line: the rest are folded above it.
   const light = n > 1 ? all.find((s) => s.id.startsWith(LIGHT_ID)) : undefined;
-  const rows = foldRows(f, story, first, light ? all.filter((s) => s !== light) : all, light ? n - 1 : n);
-  return light ? [...rows, rowOf(light, f)] : rows;
+  // (Home 33) And before it the next ship and what is missing: a line of its own, so nothing is put out for it.
+  const next = n > 1 ? all.find((s) => s.id.startsWith(NEXT_ID)) : undefined;
+  const rows = foldRows(f, story, first, all.filter((s) => s !== light && s !== next), light ? n - 1 : n);
+  return [...rows, ...(next ? [rowOf(next, f)] : []), ...(light ? [rowOf(light, f)] : [])];
 }
 
 /** The first line and the `n - 1` after it (the town in sight's and a show's own kept in the fold; a fight in sight first). */
@@ -459,6 +482,8 @@ export function todoDone(f: Facts, id: string, o: { steps?: readonly Step[]; sto
   // (Neighbours 09b) The next lighthouse's line gone from the list (lit, and the next one comes): its light's word.
   const light = lightDone(id, f.lit);
   if (light !== null) return light;
+  // (Home 33) The next ship's line gone from the list: she is hers, and the one after is asked.
+  if (id.startsWith(NEXT_ID)) return f.next?.kind !== id.slice(NEXT_ID.length);
   if (id.startsWith(REALM_ID)) return f.realmDone?.has(id) === true;
   // (Neighbours 09) A town's stop gone from the list (she was hailed, or joined, and the next is asked): the rules' word.
   const town = townStepDone(id);

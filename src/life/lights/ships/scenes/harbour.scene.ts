@@ -37,7 +37,7 @@ export default defineScene({
     // A skiff built and launched (two minutes on the slip).
     const yard = st.e.yards()[0];
     if (yard) {
-      st.grant({ setGold: 1000 });
+      st.grant({ setGold: 1000, setBlocks: 40 });
       const was = new Set(st.e.ships().map((s) => s.id));
       if (st.e.buildShip(yard.key, 'skiff')) {
         const id = st.e.ships().find((s) => !was.has(s.id))?.id;

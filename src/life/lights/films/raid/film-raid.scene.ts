@@ -7,7 +7,7 @@ import { comes, guarded } from '../../fighting/town-attack/scenes';
 export default defineScene({
   id: 'film-raid',
   name: 'Film: the first attack on her town',
-  sees: 'In her harbour town by day: Red Sails are seen, and at once their film plays: prows come out of the mist, her people turn and look, the alarm bell is rung, and from over their heads what is coming. Any key skips. Then the town as she had it, the bell still ringing: they lie off for twelve seconds more before they come in.',
+  sees: 'In her harbour town by day: Red Sails are seen, and in one move the view flies down to them, low before their bows as they come on, holds them, and flies back to the town exactly as she had it: five seconds in all. Any key skips. They lie off for twelve seconds more before they come in.',
   from: 'shipyard-town',
   make({ st }) {
     tillDay(st);

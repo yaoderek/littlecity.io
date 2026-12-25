@@ -329,7 +329,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
             kind,
             price: ctx.realm.shipPrice(kind, y.at),
             minutes: ctx.realm.shipMinutes(kind, y.at),
-            can: !on && y.level >= SHIPS[kind].slip && s.gold >= ctx.realm.shipPrice(kind, y.at),
+            blocks: shipBlocks(kind),
+            can: !on && y.level >= SHIPS[kind].slip && s.gold >= ctx.realm.shipPrice(kind, y.at) && ctx.blocksLeft() >= shipBlocks(kind),
           })),
         };
       });

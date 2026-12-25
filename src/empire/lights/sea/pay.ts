@@ -1,0 +1,179 @@
+// What everything at sea pays (Home 33, Derek's numbers of 2026-12-24: docs/studio/economy/model.py). One table: every
+// rule that pays her at sea reads it here, and nothing out there pays a number of its own. Pure. Owner: Home (the economy).
+//
+// Five STAGES, by the ships she sails with: her first boat, a cog, a frigate's fleet, a galleon's, ironclads'. An ordinary
+// trip brings TRIP.gold, over TRIP.minutes. Water has a stage too, by how far it lies from her landing's fire (WATER): what
+// lies there, swims there or is hidden there pays by its water; a fighting ship, a tower and a wonder by how hard they are to
+// beat. Never by her own strength: a kraken that rises for a bigger fleet is richer only where the water is.
+//
+// A great wonder pays once, one and a half to two trips of its stage. Blocks from the sea are a help, not a living: her
+// workshops make them (../home/tuning.ts WORKS).
+
+export type Stage = 1 | 2 | 3 | 4 | 5;
+/** One number for each stage's water. */
+export type ByStage = readonly [number, number, number, number, number];
+export interface Pay {
+  readonly gold: number;
+  readonly blocks: number;
+}
+
+/** An ordinary trip of each stage: minutes out and back, and the gold it brings. */
+export const TRIP = {
+  minutes: [4, 6, 8, 10, 12] as ByStage,
+  gold: [350, 1500, 4500, 12000, 30000] as ByStage,
+} as const;
+
+/** Columns from her landing's fire where the water of stages 2 to 5 begins. */
+export const WATER = [150, 260, 430, 600] as const;
+
+/** The stage of water so many columns from her landing. */
+export const waterAt = (columns: number): Stage => (1 + WATER.filter((w) => columns >= w).length) as Stage;
+
+/** The stage of the water at (x, z) for this Empire (home water while its fire has no place yet). */
+export function stageOf(s: { readonly fire: { readonly x: number | null; readonly z: number | null } }, x: number, z: number): Stage {
+  return s.fire.x === null || s.fire.z === null ? 1 : waterAt(Math.hypot(x - s.fire.x, z - s.fire.z));
+}
+
+/** A row's number for a stage. */
+export const at = (row: ByStage, stage: Stage): number => row[stage - 1]!;
+
+const share = (row: ByStage, n: number): ByStage => row.map((v) => Math.max(1, Math.round((v * n) / (v * n < 100 ? 5 : 10)) * (v * n < 100 ? 5 : 10))) as unknown as ByStage;
+
+/** An ordinary place, found once, by its water. */
+const PLACE: ByStage = [100, 220, 450, 1000, 2000];
+/** A creature of the sea beaten (or helped), by its water. */
+const BEAST: ByStage = [50, 130, 350, 900, 2200];
+
+export const PAY = {
+  // ── What lies there, once each ──
+  places: {
+    /** A village's gift. */
+    village: { gold: PLACE, blocks: 0 },
+    /** A ruin's relic. */
+    relic: { gold: share(PLACE, 1.5), blocks: 0 },
+    /** A ring of stones' gift. */
+    stones: { gold: share(PLACE, 0.6), blocks: 0 },
+    /** A fallen watchtower's stones and purse. */
+    tower: { gold: share(PLACE, 0.5), blocks: 12 },
+    /** A hidden chest. */
+    chest: { gold: share(PLACE, 1.2), blocks: 10 },
+    /** A wreck to salvage. */
+    wreck: { gold: PLACE, blocks: 10 },
+    /** Greenhaven's welcome. */
+    welcome: { gold: share(PLACE, 1.5), blocks: 0 },
+  },
+  /** The finds of the near sea (all in the first water). */
+  finds: {
+    wreck: { gold: 100, blocks: 10 },
+    timber: { gold: 0, blocks: 12 },
+    fragment: { gold: 60, blocks: 0 },
+  },
+  /** The wreckers' hoard, on their rock. */
+  wreckers: 400,
+
+  // ── Fish: a catch from a full shoal, by its water ──
+  fish: {
+    cod: [30, 45, 120, 300, 700],
+    mackerel: [25, 40, 100, 250, 600],
+    snapper: [35, 50, 140, 350, 800],
+    tuna: [40, 60, 160, 400, 950],
+  } as Readonly<Record<'cod' | 'mackerel' | 'snapper' | 'tuna', ByStage>>,
+
+  // ── What swims, by its water ──
+  beasts: {
+    crab: share(BEAST, 0.9),
+    manta: share(BEAST, 1.2),
+    turtle: share(BEAST, 1.4),
+    ghost: share(BEAST, 1.6),
+    /** One of a pack, and the wreck they circle. */
+    shark: share(BEAST, 0.3),
+    sharkStore: share(BEAST, 0.7),
+    /** One jelly of a drift; one swordfish of a run. */
+    jelly: share(BEAST, 0.1),
+    sword: share(BEAST, 0.2),
+  },
+  /** A monster's hoard: gold in each piece that floats up, by its water; the first ever beaten has more pieces and more in each. */
+  monsters: {
+    kraken: { pieces: 3, gold: [60, 180, 500, 1300, 3000] as ByStage, blocks: 4 },
+    krakenFirst: { pieces: 4, gold: [80, 240, 700, 1800, 4000] as ByStage, blocks: 6 },
+    serpent: { pieces: 3, gold: [70, 200, 600, 1500, 3500] as ByStage, blocks: 4 },
+    serpentFirst: { pieces: 5, gold: [80, 240, 700, 1800, 4000] as ByStage, blocks: 6 },
+  },
+
+  // ── Fighting ships and towers, by how hard each is to beat ──
+  foes: {
+    /** Pieces of wreckage, and what is in each. */
+    longship: { pieces: 1, gold: 60, blocks: 3 },
+    sloop: { pieces: 1, gold: 260, blocks: 4 },
+    brig: { pieces: 2, gold: 350, blocks: 5 },
+    frigate: { pieces: 3, gold: 500, blocks: 6 },
+    line: { pieces: 5, gold: 750, blocks: 10 },
+    turret: { pieces: 4, gold: 1000, blocks: 10 },
+    ironclad: { pieces: 5, gold: 1300, blocks: 14 },
+    /** Any other. */
+    other: { pieces: 1, gold: 60, blocks: 3 },
+  },
+  /** The chest that floats up when both brigs of a pair are sunk. */
+  pairChest: { gold: 900, blocks: 12 },
+  /** A raider camp's stash. */
+  stash: { gold: 600, blocks: 10 },
+  /** Harpooners: gold for each hit it takes to sink one (they come weak or strong). */
+  harpooner: 9,
+  /** A merchant saved from them, by its water. */
+  saved: [70, 150, 400, 1000, 2200] as ByStage,
+  /** A raider on a trade route; ships that came for her town. */
+  routeRaider: { gold: 250, blocks: 4 },
+  attackers: { sloop: { gold: 120, blocks: 3 }, brig: { gold: 300, blocks: 3 }, great: { gold: 2000, blocks: 20 }, longship: { gold: 60, blocks: 2 } },
+  /** A lookout tower's stores: one gun near home, two guns further out, the Grey Court's. */
+  towers: { near: { gold: 200, blocks: 8 }, far: { gold: 900, blocks: 8 }, court: { gold: 1900, blocks: 8 } },
+  /** Every third tower's pay chest: this many times the stores of the tower that fell, and its Blocks. */
+  towerChest: { times: 1.5, blocks: 24 },
+  /** The wreck of one gun shot down, by its water. */
+  gun: { gold: [40, 70, 180, 450, 1000] as ByStage, blocks: 6 },
+  /** Boarded over her harpoon's rope: this much, and one a hit it takes from her. */
+  harpooned: 25,
+  /** The grapnel's boarding: this much, and this much a hit the ship could take. */
+  boarded: { least: 40, hit: 3 },
+
+  // ── Wonders, once each ──
+  wonders: {
+    /** Won in a fight of their own: pieces, and what is in each. */
+    cathedral: { pieces: 6, gold: 1200, blocks: 6 },
+    'floating-isles': { pieces: 6, gold: 3000, blocks: 6 },
+    colossus: { pieces: 6, gold: 3500, blocks: 6 },
+    /** Each of the Isles' gliders shot down over water. */
+    glider: 100,
+    /** The Iron City's three stores and its treasury. */
+    ironStores: { pieces: 3, gold: 1500, blocks: 16 },
+    ironTreasury: { pieces: 8, gold: 5500, blocks: 60 },
+  },
+  /** Wonders held by guns alone: all their gold, shared among the guns as they fall. */
+  gunWonders: { 'star-fortress': 7000, 'sea-wall': 7000, babel: 18000 } as Readonly<Record<string, number>>,
+
+  // ── Races (once each; a race won again pays only its entry back) ──
+  races: {
+    /** The one long race on the board now (Sea 44): it pays what the two short ones before it did. */
+    stacks: { prize: 2400, medal: { bronze: 600, silver: 1200, gold: 2300 } },
+    needle: { prize: 900, medal: { bronze: 200, silver: 400, gold: 800 } },
+    rockfall: { prize: 1500, medal: { bronze: 400, silver: 800, gold: 1500 } },
+    fire: { prize: 1800, medal: { bronze: 500, silver: 1000, gold: 1800 } },
+    maw: { prize: 2100, medal: { bronze: 600, silver: 1200, gold: 2100 } },
+    again: 40,
+  },
+
+  /** The shipwrecked sailors at the harbour mouth, a minute into her first sail: gold, with the cannon they give her (Sea 46). */
+  sailors: { gold: 100 },
+
+  /** Her own ships' wreckage, to pick up again. */
+  hers: {
+    first: { gold: 5, blocks: 2 }, dinghy: { gold: 5, blocks: 1 }, cog: { gold: 40, blocks: 4 },
+    galleon: { gold: 400, blocks: 20 }, ironclad: { gold: 2000, blocks: 60 }, other: { gold: 60, blocks: 5 },
+  } as Readonly<Record<string, Pay>>,
+} as const;
+
+/** What an ordinary place pays in this water. */
+export const placePay = (kind: keyof typeof PAY.places, stage: Stage): Pay => ({ gold: at(PAY.places[kind].gold, stage), blocks: PAY.places[kind].blocks });
+
+/** A lookout tower's stores: by whose it is and its guns. */
+export const towerPay = (t: { readonly people: string; readonly guns: number } | null | undefined): Pay =>
+  !t || (t.guns < 2 && t.people === 'red-sails') ? PAY.towers.near : t.people === 'red-sails' ? PAY.towers.far : PAY.towers.court;

@@ -3,7 +3,8 @@ import type { BoatDef } from './define';
 
 export const towboat: BoatDef = {
   level: 3,
-  price: 1100,
+  price: 1500,
+  blocks: 45,
   minutes: 0.6,
   top: 2.3,
   turn: 60,

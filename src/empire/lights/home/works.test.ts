@@ -4,10 +4,10 @@ import { key as cellKey, keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import { Stage } from '@/app/lights-ready';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { BLOCK_EASE } from '@/empire/lights/shared/tuning';
-import { MARKET } from './tuning';
+import { MARKET, WORKS } from './tuning';
 import { SPECIAL } from '@/empire/lights/shared/tuning';
 import { applyEdit, setBuildGate } from '@/world/world';
-import { blocksAt, buyPrice, levelPrice, paidAt, readWorks, sellPrice, shareOf } from './works';
+import { blocksAt, buyPrice, makingPrice, newMakes, paidAt, readWorks, sellPrice, shareOf } from './works';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -22,45 +22,34 @@ describe('the sums', () => {
     expect([1, 2, 3].map((l) => blocksAt('sawpit', l as 1, false))).toEqual([1, 2, 4]);
     expect(blocksAt('quarry', 3, true)).toBe(5);
     expect(blocksAt('brickworks', 1, false)).toBe(1.5);
-    expect(levelPrice('sawpit', 3)).toBeNull();
-    expect(levelPrice('brickworks', 1)).toEqual({ gold: 180, blocks: 6 });
   });
-  test('of a kind in a town the first two pay in full, each further one less; a further yard half', () => {
-    expect([0, 1, 2, 3].map((n) => shareOf('stall', n))).toEqual([1, 1, 0.65, 0.65 ** 2]);
-    expect(shareOf('stall', 40)).toBe(0.05);
-    expect([0, 1, 2].map((n) => shareOf('quarry', n))).toEqual([1, 0.5, 0.25]);
-    expect(paidAt(0.38, 0.65)).toBe(0.25);
-    expect(paidAt(0.04, 0.05)).toBe(0.01);
+  test('(Home 33) of a kind that pays gold her first pays in full, each further one about a third; a works always in full', () => {
+    expect([0, 1, 2].map((n) => shareOf('stall', n))).toEqual([1, 0.3, 0.3 ** 2]);
+    expect(shareOf('stall', 40)).toBe(0.02);
+    expect([0, 1, 5].map((n) => shareOf('quarry', n))).toEqual([1, 1, 1]);
+    expect(paidAt(0.2, 0.3)).toBe(0.06);
+    expect(paidAt(0.04, 0.02)).toBe(0.01);
   });
-  test('(Home 19) a Brickworks costs gold and pays for itself in Blocks at the market’s price in about 8 minutes', () => {
-    const minutes = SPECIAL.brickworks.price / (blocksAt('brickworks', 1, false) * MARKET.home);
-    expect(minutes).toBeGreaterThan(7);
-    expect(minutes).toBeLessThan(9);
-  });
-  test('(Home 19b) the Sawpit is the cheapest, then the Quarry, both under a Brickworks, in gold, and each pays for itself in 7 to 9 minutes', () => {
-    expect(SPECIAL.sawpit.price).toBeLessThan(SPECIAL.quarry.price);
-    expect(SPECIAL.quarry.price).toBeLessThan(SPECIAL.brickworks.price);
-    for (const kind of ['sawpit', 'quarry'] as const) {
-      const minutes = SPECIAL[kind].price / (blocksAt(kind, 1, false) * MARKET.home);
-      expect(minutes, kind).toBeGreaterThan(7);
-      expect(minutes, kind).toBeLessThan(9);
-    }
-  });
-  test('(Home 19) a Factory is dear, has two levels, and makes clearly more than a brickworks at its third for the gold and the ground', () => {
-    expect(SPECIAL.factory.price).toBeGreaterThanOrEqual(1200);
-    expect(SPECIAL.factory.price).toBeLessThanOrEqual(1800);
+  test('(Home 33) each further Block a minute is dearer than the one before: 100 gold, then 17% more each, whichever way she takes it', () => {
+    // The first works (two Blocks a minute) cost the first price; the third Block a minute 100, the fourth 117 …
+    expect(makingPrice(0, newMakes('sawpit'))).toBe(100);
+    expect([2, 3, 4, 12].map((n) => makingPrice(n, 1))).toEqual([100, 115, 135, 480]);
+    // Two at once cost what one and one do, to the rounding.
+    for (const n of [2, 5, 9.5, 20]) expect(Math.abs(makingPrice(n, 2) - makingPrice(n, 1) - makingPrice(n + 1, 1))).toBeLessThanOrEqual(10);
+    // The model's eighteen in all.
+    let all = 0;
+    for (let n = 0; n < 18; n++) all += makingPrice(2 + n, 1);
+    expect(all).toBeGreaterThan(9000);
+    expect(all).toBeLessThan(9700);
     expect([1, 2].map((l) => blocksAt('factory', l as 1, false))).toEqual([12, 20]);
-    expect(blocksAt('factory', 1, true)).toBe(12);
-    expect(levelPrice('factory', 1)).toEqual({ gold: 1500, blocks: 40 });
-    expect(levelPrice('factory', 2)).toBeNull();
-    // Beside brickworks: the first at its third level, and what as much gold and ground (six squares) gives in three of them.
-    const kiln = (n: number): number => blocksAt('brickworks', 3, false, shareOf('brickworks', n));
-    expect(blocksAt('factory', 1, false)).toBeGreaterThan(kiln(0) + kiln(1) + kiln(2));
-    // Two pay in full, the third less.
-    expect([0, 1, 2, 3].map((n) => shareOf('factory', n))).toEqual([1, 1, 0.65, 0.65 ** 2]);
+  });
+  test('(Home 33) buying Blocks is never the best way: a works pays for itself against the market in well under the stage it is bought in', () => {
+    // Gold for a Block at the market with none bought lately, against a works' whole price over the Blocks of two hours.
+    for (const made of [2, 6, 10, 14]) expect(makingPrice(made, 1) / 120, `making ${made}`).toBeLessThan(MARKET.home);
+    expect(WORKS.price.growth).toBe(1.17);
   });
   test('(Home 19) no gold machine: a Factory whose every Block is sold for four hours does not earn back its price', () => {
-    for (const [level, price] of [[1, SPECIAL.factory.price], [2, SPECIAL.factory.price + levelPrice('factory', 1)!.gold]] as const) {
+    for (const [level, price] of [[1, makingPrice(2, 12)], [2, makingPrice(2, 20)]] as const) {
       let sold = 0, gold = 0;
       for (let m = 0; m < 240; m++) {
         const n = blocksAt('factory', level, false);
@@ -192,7 +181,7 @@ describe('in a town', () => {
     const { lotFor, layWorks } = await import('@/app/ready/works-lots');
     const st = new Stage(7);
     town(st);
-    st.grant({ gold: 9000, blocks: 100 });
+    st.grant({ gold: 60000, blocks: 100 });
     while (st.feedFire());
     st.look();
     expect(st.e.worksOffered()).not.toContain('factory');
@@ -202,11 +191,13 @@ describe('in a town', () => {
     for (const w of st.e.worksOffered()) expect(st.e.specials().map((x) => x.piece)).toContain(w);
     expect(st.e.worksOffered()).toContain('quarry');
     const offer = () => st.e.specials().find((s) => s.piece === 'factory')!;
-    expect(offer()).toMatchObject({ price: SPECIAL.factory.price, held: 0 });
+    expect(offer()).toMatchObject({ held: 0 });
+    const price = offer().price;
+    expect(price).toBeGreaterThanOrEqual(SPECIAL.factory.price);
     const lot = lotFor(st, 'factory', st.fire.x, st.fire.z, { apart: 4 })!, bare = st.b.world, gold = st.e.gold, blocks = st.e.blocks;
     expect(st.e.allows(lot.edits)).toEqual({ ok: false, why: 'special' });
     const key = layWorks(st, lot);
-    expect([gold - st.e.gold, blocks - st.e.blocks, offer().held]).toEqual([SPECIAL.factory.price, 0, 0]);
+    expect([gold - st.e.gold, blocks - st.e.blocks, offer().held]).toEqual([price, 0, 0]);
     expect(st.e.producers().find((p) => p.key === key)!.work).toMatchObject({ blocks: 12, level: 1 });
     // Taken up: in hand again, no gold back. Laid again: nothing to pay.
     const stands = st.b.world, left = st.e.gold;
@@ -299,7 +290,7 @@ describe('in a town', () => {
     expect(st.e.worksOffered()).toContain('factory');
   }, 60_000);
 
-  test('a further Stall says it will make less, and does; an older save keeps what it earned', async () => {
+  test('a further Stall says it will make less, and does; an older save’s Stalls pay what every Stall says', async () => {
     const { town } = await import('@/app/lights-ready');
     const st = new Stage(7);
     town(st);
@@ -325,12 +316,13 @@ describe('in a town', () => {
     expect(Math.min(...rates)).toBeLessThan(Math.max(...rates));
     const said = st.e.paysNext('stall', { x: st.fire.x, z: st.fire.z });
     expect(said.gold).toBeLessThanOrEqual(Math.min(...rates));
-    // The same town saved before Home 18 (no bag): each Stall in full.
+    // The same town saved before Home 18 (no bag): it loads whole, and pays the same (Home 33).
     const old = JSON.parse(JSON.stringify(st.e.snapshot())) as { content?: Record<string, unknown> };
     delete old.content?.['@works'];
+    const gold = st.e.gold;
     st.e = st.fresh(old);
     st.look();
-    expect(new Set(stalls().map((p) => p.rate)).size).toBe(1);
-    expect(stalls()[0]!.rate).toBe(Math.max(...rates));
+    expect(st.e.gold).toBeGreaterThanOrEqual(gold);
+    expect(stalls().map((p) => p.rate)).toEqual(rates);
   }, 60_000);
 });

@@ -79,6 +79,13 @@ export interface EyePose {
    * near the view went back to its silhouette and was built again, most of it in one frame, at the glide's end.
    */
   stream?: readonly [x: number, z: number, lift: number];
+  /** (Fighting 36) The eye leaned over to its right (degrees): a missile's turn. Left out: level. */
+  roll?: number;
+  /**
+   * (Slice 08) How much of the picture is the drawn map, 0 to 1: laid on the sea as this eye sees it, so a view that leaves
+   * the map for the world (and comes back to it) goes in one move. At 1 nothing else is drawn.
+   */
+  map?: number;
 }
 
 export interface Ray {
@@ -230,6 +237,8 @@ export interface TownView {
   aheadWhole?(): boolean;
   /** The place `expectAt` was told of, for that while; null: none (its shapes are worked out first: src/app/main.ts). */
   expecting?(): { x: number; z: number } | null;
+  /** (Fighting 36) All that `expectAt` asked for has its shapes (nothing asked for: true). */
+  expectWhole?(): boolean;
   /**
    * Gets the held piece's ghost ready ahead of time (its two shaders compiled), so the first hover
    * does not stall a frame. Call when the page is idle; harmless twice.

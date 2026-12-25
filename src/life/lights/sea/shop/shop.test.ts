@@ -9,7 +9,7 @@ import shop from './shop.rules';
 const ship = (id: number, kind: string) => ({ id, kind, state: 'idle', startedAt: 0, yard: 'y', route: null });
 function game(saved: Record<string, unknown> = {}) {
   const base = createEmpire(1, null, 0, [shop]).snapshot() as Record<string, unknown>;
-  const e = createEmpire(1, { ...base, chapter: 6, boatRepaired: true, gold: 10_000, ships: [ship(1, 'cog'), ship(2, 'frigate')], ...saved }, 0, [shop]);
+  const e = createEmpire(1, { ...base, chapter: 6, boatRepaired: true, gold: 50_000, ships: [ship(1, 'cog'), ship(2, 'frigate')], ...saved }, 0, [shop]);
   return { e, s: contentOf(e, shop)! };
 }
 

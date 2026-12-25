@@ -16,7 +16,7 @@
 
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
-import { glidePose } from '@/empire/jobs/glide';
+import { builderOrbit, glidePose } from '@/empire/jobs/glide';
 import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { setLifeFocus } from '@/life/focus';
@@ -24,12 +24,13 @@ import { empireOf } from '@/life/lights/empire';
 import { seaOf } from '@/life/lights/sea/show';
 import type { CameraPose, EyePose } from '@/render/api';
 import { eyeMatchingOrbit } from '@/render/eyecam';
+import { eyeFocus } from '@/render/stream';
 import { setEvening } from '@/render/evening';
 import { appView } from '../view';
 import type { Film, FilmKit, Place, Playing } from './film';
 import lines from './films.lines';
 import rules, { type Films } from './films.rules';
-import { FLIGHT, flight, flightSeconds, paceAt, smooth, stillToGo } from './flight';
+import { FAR_OFF, FLIGHT, flight, flightSeconds, orbitOf, overland, paceAt, smooth, softer, stillToGo } from './flight';
 import { guardHands } from './guard';
 import { craftNow, StandIn, type HerCraft } from './her';
 import { setFilmHolds, setFilmPace, setFilmShown, setFilmWater } from './hold';
@@ -52,6 +53,8 @@ const HUD = 0.5;
 const LINGER = 6;
 /** Seen again: how far round it the water is lit (columns). */
 const LIT = 160;
+/** On the way from the map: where on it the map begins to give way to the world, and is gone. */
+const MAP = { from: 0.18, till: 0.72 } as const;
 /** How far round the film's eye life is awake (columns). */
 const AWAKE = 110;
 
@@ -62,7 +65,8 @@ interface FilmView {
   setEyeCamera?(p: EyePose | null): void;
   getCamera?(): CameraPose;
   setCamera?(p: Partial<CameraPose>): void;
-  nav?: { shown(): CameraPose };
+  nav?: { shown(): CameraPose; drawn(p: CameraPose): CameraPose; map(): { k: number; moving: boolean } };
+  aheadAt?(x: number, z: number, reach?: number): void;
   canvas?: HTMLCanvasElement;
 }
 
@@ -80,8 +84,10 @@ interface Reel {
   in: number;
   out: number;
   from: number;
-  /** It began in the town: the builder's view then. */
+  /** It began in the town: the builder's view then, as drawn; on the map; and whether the film is far from her view (the way there goes high: ./flight.ts `overland`). */
   town: CameraPose | null;
+  map: boolean;
+  far: boolean;
   /** It is about her ship, which still goes a little on as the world slows: her pace then (columns a second). */
   drift: { along: number } | null;
   frame: Frame;
@@ -194,7 +200,7 @@ function begin(st: State, films: Films, film: Film, place: Place, again: HerCraf
   const ui = document.querySelector<HTMLElement>('.lc-ui') ?? document.body, view = appView() as FilmView | undefined;
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, helm = atHelm();
   const reel: Reel = {
-    film, place: { ...place }, again: !!again, way: lessMotion() ? 'fade' : again || !film.flows ? 'cloud' : 'flight', phase: 'in', pt: 0, t: 0, in: 0, out: 0, from: 1, town: null, drift: null,
+    film, place: { ...place }, again: !!again, way: lessMotion() ? 'fade' : again || !film.flows ? 'cloud' : 'flight', phase: 'in', pt: 0, t: 0, in: 0, out: 0, from: 1, town: null, map: false, far: false, drift: null,
     frame: { ...place, side: 1 }, playing: null, shots: [], over: mountOverlay(document.body, getComputedStyle(ui).fontFamily, lines.line(touch ? 'films.skip-tap' : 'films.skip')), part: signals.time.part,
     free: null, skipped: false, title: '', camera: null, eye: false, craft: again, her: null, kit: null, tried: 0,
   };
@@ -202,13 +208,20 @@ function begin(st: State, films: Films, film: Film, place: Place, again: HerCraf
   st.reel = reel;
   if (reel.way === 'flight') {
     // (The builder's view as shown, not where an ease still under way is going: src/empire/jobs/frame.ts.)
-    if (!helm && view?.getCamera) view.setCamera?.((reel.town = view.nav?.shown() ?? view.getCamera()));
+    if (!helm && view?.getCamera) {
+      view.setCamera?.((reel.town = view.nav?.shown() ?? view.getCamera()));
+      reel.map = (view.nav?.map().k ?? 0) > 0.5;
+      // (An eye looks no straighter down than this.)
+      if (reel.map) reel.town = { ...view.nav!.drawn(reel.town!), pitch: 89 };
+    }
     const b = k.voyage.boat;
     if (helm && Math.hypot(b.x - place.x, b.z - place.z) < 0.01) reel.drift = { along: Math.abs(b.speed) > 0.05 ? b.speed : 0 };
     settle(reel, k, 0);
     if (!lay(st, reel, k)) return end(st);
     const play = helm ? view?.getEyeCamera?.() : null;
-    reel.in = play ? flightSeconds(play, shotEye(reel, view)) : FLIGHT.most - 0.2;
+    const first = shotEye(reel, view), here = play?.eye ?? (reel.town ? [reel.town.target[0], 0, reel.town.target[2]] : first.eye);
+    reel.far = reel.map || Math.hypot(here[0]! - first.eye[0], here[2]! - first.eye[2]) > FAR_OFF;
+    reel.in = Math.min(film.way?.in ?? Infinity, play ? flightSeconds(play, first) : FLIGHT.most - 0.2);
     reel.t = -reel.in;
   } else if (reel.way === 'fade' && view?.canvas) reel.over.hold(view.canvas);
   reel.free = guardHands(() => (reel.skipped = true));
@@ -253,20 +266,37 @@ function look(r: Reel, s: number): void {
   if (!r.playing || !view?.setEyeCamera) return;
   const film = shotEye(r, view), play = r.way === 'flight' && atHelm() ? view.getEyeCamera?.() : null, town = r.town;
   let e = film;
-  if (s < 1 && play) e = flight(play, film, s, r.frame);
+  const [w, h] = sizeOf(view);
+  if (r.far && (play || town)) {
+    // (On the first and the last frame it is her own view, to the hair.)
+    const from = town ? builderOrbit((fov) => eyeMatchingOrbit(town, fov, w, h, r.map)) : orbitOf(play!);
+    e = s >= 1 ? film : s <= 0 && play ? play : overland(from, orbitOf(film), s);
+    e = { ...e, ...bothEnds(r, view, s, town ? [town.target[0], town.target[2], 0] : eyeFocus(play!.eye, play!.yaw), film) };
+  } else if (s < 1 && play) e = flight(play, film, s, r.frame);
   else if (s < 1 && town) {
-    const [w, h] = sizeOf(view);
     e = glidePose((fov) => eyeMatchingOrbit(town, fov, w, h), film, s, [town.target[0], town.target[2]]);
   }
   view.setEyeCamera(e);
   r.eye = true;
   // (From the town the eye comes from far over it: life is awake round what it looks at.)
-  const x = town ? town.target[0] + (film.eye[0] - town.target[0]) * s : e.eye[0], z = town ? town.target[2] + (film.eye[2] - town.target[2]) * s : e.eye[2];
+  const at = r.far && s > 0.4 ? film.eye : null;
+  const x = at ? at[0] : town ? town.target[0] + (film.eye[0] - town.target[0]) * s : e.eye[0], z = at ? at[2] : town ? town.target[2] + (film.eye[2] - town.target[2]) * s : e.eye[2];
   setLifeFocus(x, z, AWAKE);
   setFilmShown(s);
   const t = r.way === 'fade' ? r.film.still : r.t, dark = r.playing.shade?.(t);
   if (dark) r.over.shade(dark[0] * s, dark[1]);
   setEvening((r.playing.evening?.(t) ?? 0) * s);
+}
+
+/**
+ * A long way: the world stays built at both its ends the whole time (the stream centres on the nearer, and holds the other
+ * as a place about to be come to), so nothing comes in late at either. From the map, the map itself lies over the sea till
+ * the eye is low enough for the world to be read.
+ */
+function bothEnds(r: Reel, view: FilmView, s: number, hers: readonly [number, number, number], film: EyePose): Pick<EyePose, 'stream' | 'map'> {
+  const there = eyeFocus(film.eye, film.yaw), near = s < 0.5 && !r.map ? hers : there, other = near === there ? hers : there;
+  if (!r.map) view.aheadAt?.(other[0], other[1]);
+  return { stream: [near[0], near[1], 0], ...(r.map ? { map: 1 - smooth((s - MAP.from) / (MAP.till - MAP.from)) } : {}) };
 }
 
 function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals: Signals): void {
@@ -285,7 +315,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
   const home = (s: number): void => {
     r.from = s;
     const play = flies && atHelm() ? view?.getEyeCamera?.() : null;
-    r.out = !flies ? (r.way === 'fade' ? 0 : CLOUD.close * (r.skipped ? 0.7 : 1)) : play ? flightSeconds(play, shotEye(r, view), r.skipped) : r.skipped ? FLIGHT.skipped + 0.15 : FLIGHT.most - 0.4;
+    r.out = !flies ? (r.way === 'fade' ? 0 : CLOUD.close * (r.skipped ? 0.7 : 1)) : Math.min(r.film.way?.out ?? Infinity, play ? flightSeconds(play, shotEye(r, view), r.skipped) : r.skipped ? FLIGHT.skipped + 0.15 : FLIGHT.most - 0.4);
     r.playing?.leave?.(r.skipped);
     if (r.way === 'fade' && view?.canvas) r.over.hold(view.canvas);
     go('out');
@@ -304,7 +334,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
         if (st.held === null) setFilmPace(paceAt(r.pt));
         if (r.pt <= FLIGHT.slows) settle(r, k, r.pt);
         play(0);
-        const s = smooth((r.t + r.in) / r.in);
+        const s = (r.far ? softer : smooth)((r.t + r.in) / r.in);
         look(r, s);
         if (r.skipped) home(s);
         else if (r.t >= 0) go('playing');
@@ -355,7 +385,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
       play(1 - smooth(r.pt / Math.min(0.35, r.out || 1)));
       if (flies) {
         const left = r.out - r.pt, slows = Math.min(FLIGHT.slows, r.out * 0.7);
-        look(r, r.from * (1 - smooth(r.pt / r.out)));
+        look(r, r.from * (1 - (r.far ? softer : smooth)(r.pt / r.out)));
         if (left < HUD) document.documentElement.classList.remove('lc-filming');
         if (left < slows) {
           if (st.held === null) setFilmPace(paceAt(left, slows));
@@ -415,6 +445,8 @@ function end(st: State): void {
 /** The world is on the screen, and nothing else has the view: a film may begin. */
 function open(): boolean {
   if (document.hidden || document.querySelector('.lc-loading:not([data-state="done"])') || document.querySelector('[data-ui="opening-veil"]')) return false;
+  // (Nor while the view turns over into the map or out of it.)
+  if ((appView() as FilmView | undefined)?.nav?.map().moving) return false;
   return (globalThis as { __lc?: { jobs?: { frame?: { gliding?: boolean } } } }).__lc?.jobs?.frame?.gliding !== true;
 }
 

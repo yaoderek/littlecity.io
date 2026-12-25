@@ -5,17 +5,26 @@ import { ofBoats } from '../sea/boats';
 /**
  * Raids (design 11.1, 11.2). The first sets out 10 minutes of play after the first deal (the contract said
  * 90 s; at 90 s chapter 4 was over in under five minutes, before a second call or a friend to warn; at 10
- * minutes three calls come first, the town turns friendly and warns, and the cannon can be afforded), then at most one in 12
- * minutes of play after the last one ended; only in a game touched in the last 120 s of play. Fighting 03a: the
+ * minutes three calls come first, the town turns friendly and warns, and the cannon can be afforded), then about one in 30
+ * minutes of play (Fighting 34; was 12) after the last one ended; only in a game touched in the last 120 s of play. Fighting 03a: the
  * bell rings 60 s before the first keel touches; a friendly town's warning comes 30 s before the bell (90 s out). One raider per 8 people (2–12), a longship per four
  * (1–3); the first is 3 raiders in one ship. Raiders at the treasury take 10% of it, 150 at most; the first 40
  * at most. A raid never reported over is closed, nothing lost, after 3 minutes of play (03a; was 5). Platform 05: at most 50 and
  * the first at most 15 (were 150 and 40), the same share of Home 03's gold: under a minute of chapter 4's 1.30 g/s.
+ *
+ * Fighting 34 (Derek, 2026-12-24: "a real threat. between 20-30% of your gold"): a raid or attack that gets through takes
+ * `theft` of the gold she holds (`theftOf`, ./raids.ts), with no cap; the first raid ever is gentle still. One clock for every
+ * kind of attack, `every` seconds of play (`spread` either way), none in the first `sailing` seconds after she first sails, and
+ * it stands still while she is idle. `stealShare` and `stealMax` are a boarding's at sea now (the duel's `stolenFrom`).
  */
 export const RAID = {
   afterFirstDeal: 600,
-  every: 720,
+  every: 1800,
+  spread: 300,
+  sailing: 1200,
   touchedWithin: 120,
+  /** Shares of her gold: a town of fewer than `town` buildings, a larger one, a siege. */
+  theft: { small: 0.2, share: 0.25, siege: 0.3, town: 16 },
   warnedLead: 90,
   unwarnedLead: 60,
   peoplePerRaider: 8,
@@ -91,7 +100,7 @@ export const MEND = { squaresPerBlock: 3, goldShare: 0.8 } as const;
  * purchase. The Big One 1,000 (was 5,000): 13 minutes, the dearest a first offer may be; chapter 6's town makes it
  * in under four. Each bought makes the next 15% dearer.
  */
-export const POWER = { lightning: 60, bomb: 200, 'big-one': 1000, growth: 1.15 } as const;
+export const POWER = { lightning: 100, bomb: 500, 'big-one': 4000, growth: 1.15 } as const;
 
 /**
  * Stage 5a, chapter 6: warships, bridges, the nations.

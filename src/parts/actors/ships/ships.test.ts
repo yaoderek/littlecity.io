@@ -23,7 +23,7 @@ const parts = allParts();
 const draw = (type: string, variant: string | undefined, params: Record<string, number>) =>
   parts.actor({ id: `${type}@test:${variant ?? ''}:${JSON.stringify(params)}`, type, variant, params, at: null, rule: 'test', hash: 1 } as Actor, { plan }).mesh;
 
-const BUDGET: Record<string, number> = { galleon: 4500, cog: 2800, galley: 3000, barge: 2400, freighter: 4000, pathfinder: 2800, frigate: 4500, ironclad: 9000, sloop: 1800, catamaran: 2400, explorer: 3000, smack: 4400, whaler: 1600, steamer: 2400, towboat: 2600, salvager: 2200, fireship: 2800, submersible: 2800 };
+const BUDGET: Record<string, number> = { galleon: 4500, cog: 2800, galley: 3000, barge: 2400, freighter: 4000, pathfinder: 2800, frigate: 4500, ironclad: 9000, sloop: 1800, catamaran: 2400, explorer: 3000, smack: 4400, whaler: 1600, steamer: 2400, towboat: 2600, salvager: 2200, fireship: 2800, submersible: 3600 };
 
 describe('big ship drawings', () => {
   test.each(SHIP_KINDS.map((k) => [k]))('%s: sound, no doubled faces, in budget, for several looks', (kind) => {

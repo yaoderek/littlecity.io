@@ -56,7 +56,7 @@ describe('the trader', () => {
     }
   });
 
-  test('a load of what they want is worth about three minutes of that producer, carried aboard crate by crate', () => {
+  test('a load of what they want is worth a minute of that producer, never under the least, carried aboard crate by crate', () => {
     const { e, at } = inChapter4(0);
     const t = play(e, BOAT_EVERY * 2, at); // settled; the trader lands meanwhile
     void t;
@@ -65,7 +65,7 @@ describe('the trader', () => {
     expect(load).toMatchObject({ kind: 'buy-load', good: 'apples' });
     if (load.kind !== 'buy-load') return;
     const orchard = e.producers().find((p) => p.key === load.producer)!;
-    expect(load.gold).toBeCloseTo(TRADE.loadSeconds * TRADE.wantedBonus * orchard.rate, -1);
+    expect(load.gold).toBeCloseTo(Math.max(TRADE.loadMin, TRADE.loadSeconds * TRADE.wantedBonus * orchard.rate), -1);
     const traded: EmpireEvents['traded'][] = [];
     e.on('traded', (p) => traded.push(p));
     const r = e.deal('hale', 1);
