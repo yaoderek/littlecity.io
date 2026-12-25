@@ -247,7 +247,7 @@ export function startShips(host: ShipsHost): Ships {
     }
     const [cx, , cz] = view.getCamera().target;
       // (Slice 08: those of an attack on her town before any other.)
-    const near = [...attackLamps(view.stage), ...nearestLamps([...movers, ...theirs].filter((m) => Math.hypot(m.x - cx, m.z - cz) < 140), cx, cz).map((m) => ({ x: m.x, z: m.z, ...(m.heading !== undefined ? { heading: m.heading } : {}), reach: SHIP_SIGHT }))].slice(0, LAMPS);
+    const near: { x: number; z: number; reach: number; heading?: number }[] = [...attackLamps(view.stage), ...nearestLamps([...movers, ...theirs].filter((m) => Math.hypot(m.x - cx, m.z - cz) < 140), cx, cz).map((m) => ({ x: m.x, z: m.z, ...(m.heading !== undefined ? { heading: m.heading } : {}), reach: SHIP_SIGHT }))].slice(0, LAMPS);
     // The ship that has her gold comes first, wherever the view is: never lost in the cloud while it runs, nor as it sinks.
     const loot = empire ? contentOf(empire, attackRules)?.now?.loot : null;
     if (loot?.ship && loot.end !== 'lost') {
