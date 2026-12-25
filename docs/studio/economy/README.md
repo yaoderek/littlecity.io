@@ -33,3 +33,25 @@ The first ship of a stage costs what the model says, about three quarters to unl
 | Ironclad | 60,000 | 20,000 | 1,200 | 80,000 / 1,200 |
 
 The galleon was 16,100 while a second frigate cost its whole 3,900; now that costs 1,000, so the galleon took up the difference. The light boats stand between them, from the fishing smack (300 + 100) to the submersible (30,000 + 10,000).
+
+## Enough gold (Home 38, 2026-12-25)
+Derek: "there's just not enough gold now. The prices are good". Prices, Blocks and raids stay; what the town pays is no longer kept at 1 to 3 a second. Counted on seed 7 from the rules: ordinary places pay 350, 1,050 and 2,440 gold in the first three waters, once in all, and nothing further out; the towers, the Court's ships and the Iron Fleet's pay once too; and of a galleon's ten minutes, seven and a half are the way out and home.
+
+| Stage | A trip was to bring | It brings: again and again + once | Town was, gold/s | Part 1: reach | with new earners | with idle ships |
+|---|---|---|---|---|---|---|
+| First boat | 350 | 115 + 120 | 0.7 | 0.7 | 0.7 | 0.7 |
+| Cog | 1,500 | 406 + 500 | 1.0 | 2.5 | 2.8 | 3.2 |
+| Frigate fleet | 4,500 | 1,816 + 1,400 | 1.5 | 6.5 | 8.1 | 9.3 |
+| Galleon fleet | 12,000 | 3,095 + 2,850 | 2.1 | 13.8 | 19 | 23.5 |
+| Ironclads | 30,000 | 6,663 + 3,500 | 2.8 | 24.8 | 34.6 | 42.6 |
+
+| She sails 60% and builds | Cog | Frigate | Galleon | Ironclad | Last voyage |
+|---|---|---|---|---|---|
+| The approved table | 16 min | 47 min | 2.1 h | 4.9 h | 8.3 h |
+| As it really was | 20 min | 1.1 h | 2.9 h | 13.4 h | never |
+| Part 1 | 20 min | 49 min | 1.8 h | 4.1 h | 7.2 h |
+| All four parts, works bought as gold allows | 19 min | 43 min | 1.4 h | 2.9 h | 4.1 h |
+
+Minutes of income to the next thing worth buying: was 2, 3, 6, 16, 32 by stage; with all four 1.4, 1.3, 1.9, 3.4, 5.1.
+**The rule** (`REACH_PAYS`): every building pays half its first pay more for each town that joined her and each lighthouse lit.
+Guesses in it: she wins half the fights the sea deals; a catch every four minutes; how many towns and lights she has by each stage (0, 3, 7, 11, 16).
