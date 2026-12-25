@@ -66,10 +66,10 @@ export class Morning {
       g.quadraticCurveTo(gx + s * 0.45, gy - s * (up + 0.35), gx + s, gy - s * up);
       g.stroke();
     }
-    this.placed = { title: [w * (w < h ? 0.5 : 0.53), h * 0.2, Math.min(w * 0.82, 620, h * 0.95)], tower: [Math.round(x), Math.round(tall)], horizon: Math.round(flat) };
+    this.placed = { title: [w * (w < h ? 0.46 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 620, h * 0.95)], tower: [Math.round(x), Math.round(tall)], horizon: Math.round(flat) };
     g.globalAlpha = 1;
     const k = clamp((t - TITLE.from) / (TITLE.to - TITLE.from));
-    if (k > 0) writeTitle(g, k, w * (w < h ? 0.5 : 0.53), h * 0.2, Math.min(w * 0.82, 620, h * 0.95), dark, clamp((t - TITLE.go) / (TITLE.gone - TITLE.go)));
+    if (k > 0) writeTitle(g, k, w * (w < h ? 0.46 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 620, h * 0.95), dark, clamp((t - TITLE.go) / (TITLE.gone - TITLE.go)));
     g.globalAlpha = 1;
   }
   release(): void {

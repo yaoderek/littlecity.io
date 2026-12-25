@@ -442,7 +442,7 @@ function frame(st: State, dt: number, signals: Signals): void {
     // (Closer in on a narrow picture.)
     const near = window.innerWidth < window.innerHeight ? 0.8 : 0;
     st.beside = [spot(2.7, 1.75 - near), spot(2.9, 2.5 - near)].slice(0, out.length);
-    const l = spot(3.2, 2.2 - near);
+    const l = spot(3.05, 2.1 - near);
     st.stood = [l.x, l.y - 0.02, l.z];
   }
   st.crew.forEach((c, i) => {

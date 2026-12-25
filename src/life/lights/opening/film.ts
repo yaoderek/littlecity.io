@@ -358,7 +358,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       film = null;
     } else if (film) film.ink.canvas.style.visibility = 'hidden';
     morning?.draw(t < FILM.white ? 0 : t, storm?.eye ?? null, '#46284a', mirrored ? 1 : -1);
-    words?.draw(t, 1 - white, calm);
+    words?.draw(t, t < FILM.white ? 1 - white : 1, calm);
     if (held === null) sound?.at(t, t < FILM.white ? 1 - white : 1);
     lastAt = at;
     if (t > 1) handle.worst = Math.max(handle.worst, performance.now() - at);
