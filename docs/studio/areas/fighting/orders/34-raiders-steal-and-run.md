@@ -1,0 +1,9 @@
+# Fighting 34: raiders steal your gold and run, and you can get it back
+Derek, 2026-12-24, on how much it should hurt: "a real threat. between 20-30% of your gold. this is a good idea."
+1. **The theft.** A raid or attack that gets through takes 25% of the gold she holds (20% from a small town, 30% in a siege). Today it is 10%, 50 at most (`src/empire/lights/fighting/{tuning,raids}.ts`), and attacks from the sea take none (`town-attack`). No cap in gold. The first raid ever stays gentle.
+2. **Seen.** They carry it off in sight: sacks to the boat, a chest on the deck of the ship that has it, a gold mark over her and the sum. One line: "They took 1,240 gold! Sink them to get it back."
+3. **The chase.** That ship runs for the edge of her waters for 90 seconds or more, slower than a cog, marked on the map; sunk, all of it floats and is hers again. Her fleet may do it. Away at sea she is told at once, as now, with "Sail home".
+4. **Defences stop it.** By the model: with none, about 85% of attacks get through; a town defended as its stage can afford, about 25%. Walls, Towers, Cannons, moored ships: each visibly helps, and hovering her treasury (or the gold's card) says how safe the gold is in plain words.
+5. **How often.** About one every 30 minutes of play in all (landings, shelling, night, siege together; now 8 to 12 minutes each). None in the first 20 minutes after she first sails; none while she is idle, reading a card, away or in a boss fight. Owning a first cannon or tower no longer brings them sooner.
+6. Nothing else is taken: buildings break and are mended as now, no town is lost.
+**Check**: runs of small, middle, great by none, fair, strong defences (as Fighting 30's table), with the share that get through, gold taken, gold won back; old saves; nine languages. Scenes `raid-steals`, `raid-chase`. Fighting 32 (fights without a helm, reach) and Home 33 (prices, pay) work beside you: keep to raids, town attacks and defences.

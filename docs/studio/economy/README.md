@@ -1,4 +1,4 @@
-# The economy: the numbers put to Derek (2026-12-24, not yet approved)
+# The economy: the numbers put to Derek (approved by Derek 2026-12-24)
 Derek: the town's gold is fine early, "but it should soon be outpaced by the bounty from exploration and prices should raise"; raids "a real threat. between 20-30% of your gold".
 The loop: sail, gold, workshops, Blocks, a bigger ship, richer water. The town makes Blocks, guards the gold, and earns a little. No new resources, ranks or hidden bonuses.
 `model.py` holds every number (STAGES) and prints this:
@@ -19,4 +19,4 @@ Ironclad                       luck: 1 in 10 by 4.4 h, half by 4.9 h, 9 in 10 by
 the last voyage                luck: 1 in 10 by 7.5 h, half by 8.4 h, 9 in 10 by 9.8 h
 ```
 Not in it: the first minutes ashore, how well a player fights, time away, one-off prizes from wonders. It is a model, not a playtest.
-Home 31 and 32, Fighting 32 and Sea 44 change no prices; this waits for his yes.
+Home 31 and 32, Fighting 32 and Sea 44 change no prices; Home 33 builds it.

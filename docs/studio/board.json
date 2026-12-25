@@ -13,6 +13,36 @@
   ],
   "cards": [
     {
+      "id": "h33",
+      "title": "The economy rebuilt: the first two hours",
+      "area": "Start & economy",
+      "ref": "Home 33",
+      "state": "building",
+      "what": "Exploring pays far more than the town, gold buys workshops, ships cost gold and Blocks. Cog in about 16 minutes, frigate 47, galleon 2 hours. The town slows down while you are away.",
+      "links": [],
+      "updated": "2026-12-25T05:00:00.000Z"
+    },
+    {
+      "id": "f33",
+      "title": "Bosses drop items that transform your ship",
+      "area": "Enemies & fights",
+      "ref": "Fighting 33",
+      "state": "building",
+      "what": "Living Heart, Drowned Bell, Sky Anchor, Bronze Fist, Kraken's Arm, Serpent's Crest. They replace the wonder ships.",
+      "links": [],
+      "updated": "2026-12-25T05:00:00.000Z"
+    },
+    {
+      "id": "f34",
+      "title": "Raiders steal 20-30% of your gold",
+      "area": "Enemies & fights",
+      "ref": "Fighting 34",
+      "state": "building",
+      "what": "They run with it; sink them to get it back. One raid about every 30 minutes, and defences stop most of them.",
+      "links": [],
+      "updated": "2026-12-25T05:00:00.000Z"
+    },
+    {
       "id": "h32",
       "title": "Sailing within five minutes, with a cannon",
       "area": "Start & economy",
