@@ -439,8 +439,10 @@ function frame(st: State, dt: number, signals: Signals): void {
       for (let i = 0; i < 12 && (x - voyage.landing.x) * D.x + (z - voyage.landing.z) * D.z < 1.1; i++) [x, z] = [x + D.x * 0.25, z + D.z * 0.25];
       return { x, y: groundAt(shape, x, z) + 0.02, z };
     };
-    st.beside = [spot(2.7, 1.75), spot(2.9, 2.5)].slice(0, out.length);
-    const l = spot(3.2, 2.2);
+    // (Closer in on a narrow picture.)
+    const near = window.innerWidth < window.innerHeight ? 0.8 : 0;
+    st.beside = [spot(2.7, 1.75 - near), spot(2.9, 2.5 - near)].slice(0, out.length);
+    const l = spot(3.2, 2.2 - near);
     st.stood = [l.x, l.y - 0.02, l.z];
   }
   st.crew.forEach((c, i) => {
