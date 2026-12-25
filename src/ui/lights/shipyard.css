@@ -65,8 +65,8 @@
 .lc-yard-slip .lc-deal-line { margin: 0; }
 
 /* (Home 37) The one shop: every ship small to great, in a grid as wide as the screen allows. */
-.lc-yard-card[data-kind='yard'] { width: min(700px, calc(100vw - 20px)); max-width: none; }
-.lc-yard-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
+.lc-yard-card[data-kind='yard'] { width: min(830px, calc(100vw - 20px)); max-width: none; }
+.lc-yard-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
 .lc-yard-tile {
   display: flex;
   flex-direction: column;
@@ -86,7 +86,9 @@
 .lc-yard-tile-word { font-size: 11px; line-height: 1.2; }
 .lc-yard-tile-buy .lc-dock-cost, .lc-yard-tile-each { display: inline-flex; align-items: center; gap: 2px; margin: 0; font-size: 12px; line-height: 1.2; white-space: nowrap; }
 .lc-yard-tile-blocks { margin-left: 3px; }
-.lc-yard-tile-each { margin-bottom: 3px; font-size: 10.5px; opacity: 0.6; }
+.lc-yard-tile .lc-yard-tile-each { gap: 1px; margin-bottom: 3px; font-size: 10px; opacity: 0.65; }
+.lc-yard-tile-each .lc-dock-ico, .lc-yard-tile-each .lc-dock-ico svg { width: 11px; height: 11px; }
+.lc-yard-tile-one, .lc-yard-tile-one .lc-ship-pic { display: inline-block; width: 14px; height: 11px; line-height: 0; }
 .lc-yard-tile-buy[aria-disabled='true'] { opacity: 0.55; }
 /* Too dear: "62 more gold" said on it, inked in the refusal's colour, not faded. */
 .lc-yard-tile-buy.lc-yard-tile-short { opacity: 1; border-color: var(--lc-refuse); }
@@ -129,10 +131,11 @@
 .lc-unroll-pic .lc-ship-pic { width: 100%; height: 100%; }
 .lc-unroll-lines .lc-ship-pic * { fill: none; stroke: #eaf3ff; stroke-width: 0.5; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 1; animation: lc-unroll-line 0.9s 0.55s ease-in-out forwards; }
 .lc-unroll-hull { opacity: 0; color: #3a2f2a; animation: lc-unroll-hull 0.8s 1.5s ease-out forwards; }
-.lc-unroll-title { font-size: 21px; line-height: 1.15; }
-.lc-unroll-for { font-size: 13.5px; opacity: 0.9; }
+.lc-yard-unroll .lc-unroll-title { font-size: 24px; line-height: 1.15; }
+.lc-yard-unroll .lc-unroll-for { font-size: 15px; opacity: 0.9; }
 .lc-unroll-title, .lc-unroll-for, .lc-yard-unroll .lc-yard-tile-buy { animation: lc-unroll-word 0.4s 1.75s ease-out backwards; }
-.lc-yard-unroll .lc-yard-tile-buy.lc-text-btn { flex: none; align-self: center; width: auto; min-width: 150px; margin-top: 6px; padding: 5px 16px; }
+.lc-yard-unroll .lc-yard-tile-buy.lc-text-btn { flex: none; align-self: center; width: auto; min-width: 150px; margin-top: 6px; padding: 5px 16px; color: var(--lc-ink); }
+.lc-yard-unroll .lc-yard-tile-buy[aria-disabled='true'] { opacity: 0.8; }
 @keyframes lc-unroll-sheet { to { clip-path: inset(0); } }
 @keyframes lc-unroll-rod { 85% { opacity: 1; } to { top: 100%; opacity: 0; } }
 @keyframes lc-unroll-line { to { stroke-dashoffset: 0; } }
@@ -145,7 +148,10 @@
 @media (prefers-reduced-motion: reduce) {
   .lc-yard-unroll *, .lc-yard-unroll { animation-duration: 0.01s !important; animation-delay: 0s !important; }
 }
-@media (max-width: 720px) {
+@media (max-width: 900px) {
+  .lc-yard-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 660px) {
   .lc-yard-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 460px) {

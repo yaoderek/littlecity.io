@@ -43,6 +43,8 @@ test.each([1, 2, 3, 4, 5, 6])('a yard of size %i from an old save: her ships sta
   st.grant({ setGold: 9000, setBlocks: 500 });
   if (!buildTier(st, tier) && !(tier < 3 && buildTier(st, tier, 2))) throw new Error(`no room for a yard of size ${tier}`);
   st.grant({ setGold: 100_000, setBlocks: 2000 });
+  tellSea(st);
+  st.look();
   const had = ['skiff', 'frigate', 'galleon'], key = st.e.yards()[0]!.key;
   older(st, had, key);
   expect(st.e.yards()[0]!.slip).toBe(tier);
@@ -51,6 +53,8 @@ test.each([1, 2, 3, 4, 5, 6])('a yard of size %i from an old save: her ships sta
   expect(locked(st)).toEqual(mine(had));
   // Unlocked once with gold alone; each ship of it for its own gold and Blocks; one on the slip at a time.
   st.grant({ setGold: 100_000, setBlocks: 2000 });
+  tellSea(st);
+  st.look();
   expect(st.e.buildShip(key, 'ironclad')).toBe(false);
   expect(st.e.unlockShip('ironclad')).toBe(true);
   expect([st.e.gold, st.e.blocks]).toEqual([100_000 - SHIPS.ironclad.unlock, 2000]);
@@ -73,6 +77,8 @@ test('an older town’s boathouse is a small shipyard: its build goes on, its bo
   for (let i = 0; i < 4 * 200 && st.e.yards()[at]!.building !== null; i++) st.tick(0.25);
   expect(st.e.ships().find((x) => x.id === 90)?.state).toBe('idle');
   st.grant({ setGold: 5000, setBlocks: 300 });
+  tellSea(st);
+  st.look();
   expect(st.e.unlockShip('frigate')).toBe(true);
   const slip = y.pieces!.find((q) => q.kind === 'slip')!, end = slip.cols[slip.cols.length - 1]!;
   st.b.erase(end.x, 0, end.z);
@@ -85,6 +91,7 @@ test('an older town’s boathouse is a small shipyard: its build goes on, its bo
   const s = JSON.parse(JSON.stringify(st.e.snapshot())) as Save;
   s.ships = [];
   st.e = st.fresh(s as unknown as Record<string, unknown>);
+  tellSea(st);
   st.look();
   expect(locked(st, at)).toEqual(mine([...BOAT_KINDS.slice(0, 8), 'submersible', 'frigate']));
 }, 120_000);

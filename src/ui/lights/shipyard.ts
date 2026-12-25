@@ -418,11 +418,16 @@ export function createShipyardUi(o: {
       el('span', { class: 'lc-yard-tile-pic', html: shipPicture(x.kind) }),
       el('span', { class: 'lc-ship-name lc-yard-tile-name', text: shipName(x.kind) }),
       el('span', { class: 'lc-yard-tile-role', text: shipFor(x.kind) }),
-      ...(x.unlock ? [el('span', { class: 'lc-dock-cost lc-yard-tile-each', attrs: { 'data-ui': `each-${x.kind}` } }, [el('span', { text: shipsLines.line('ships.each') }), ...costOf(x)])] : []),
+      ...(x.unlock ? [el('span', { class: 'lc-dock-cost lc-yard-tile-each', attrs: { 'data-ui': `each-${x.kind}`, title: shipsLines.line('ships.each') } }, [el('span', { class: 'lc-yard-tile-one', html: shipPicture('skiff') }), ...costOf(x)])] : []),
       buttonOf(y, c, x),
     ]);
   /** Too dear: her price shakes and says how much more, for a moment; the gold count shakes too. */
   const tooDear = (yardKey: string, x: YardTile, price: HTMLElement): void => {
+    if (moment?.contains(price)) {
+      price.replaceChildren(el('span', { text: x.short > 0 ? yardLines.line('yard.more-gold', { gold: x.short.toLocaleString() }) : yardLines.line('yard.more-blocks', { n: x.shortBlocks.toLocaleString() }) }));
+      if (x.short > 0) o.short?.();
+      return shake(price);
+    }
     shortSaid = { kind: x.kind, until: now() + 1800 };
     key = '';
     fillYard(yardKey);

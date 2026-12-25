@@ -32,7 +32,7 @@ export default defineLines('ships', {
     'ships.for-submersible': 'Dives under, fires a missile',
     'ships.for-ironclad': 'Iron hull, heaviest guns afloat',
     'ships.for-isleship': 'Flies an island, drops bombs',
-    'ships.each': 'Each',
+    'ships.each': 'Then, for each ship',
     'ships.unlocked': '{ship} unlocked!',
   },
   zh: {
@@ -64,7 +64,7 @@ export default defineLines('ships', {
     'ships.for-submersible': '潜入水下，发射导弹',
     'ships.for-ironclad': '钢铁船身，火力最猛',
     'ships.for-isleship': '放飞小岛，空中投弹',
-    'ships.each': '每艘',
+    'ships.each': '之后每艘的价格',
     'ships.unlocked': '已解锁{ship}！',
   },
   es: {
@@ -96,7 +96,7 @@ export default defineLines('ships', {
     'ships.for-submersible': 'Se sumerge y dispara un misil',
     'ships.for-ironclad': 'Casco de hierro, cañones enormes',
     'ships.for-isleship': 'Una isla que vuela y bombardea',
-    'ships.each': 'Cada uno',
+    'ships.each': 'Después, por cada barco',
     'ships.unlocked': '¡{ship}: desbloqueado!',
   },
   fr: {
@@ -128,7 +128,7 @@ export default defineLines('ships', {
     'ships.for-submersible': 'Plonge et tire un missile',
     'ships.for-ironclad': 'Coque de fer, canons énormes',
     'ships.for-isleship': 'Une île volante lâche ses bombes',
-    'ships.each': 'L’unité',
+    'ships.each': 'Ensuite, pour chaque navire',
     'ships.unlocked': '{ship} : débloqué !',
   },
   pt: {
@@ -160,7 +160,7 @@ export default defineLines('ships', {
     'ships.for-submersible': 'Mergulha e dispara um míssil',
     'ships.for-ironclad': 'Casco de ferro, canhões enormes',
     'ships.for-isleship': 'Uma ilha voa e bombardeia',
-    'ships.each': 'Cada um',
+    'ships.each': 'Depois, por cada navio',
     'ships.unlocked': '{ship}: desbloqueado!',
   },
   ja: {
@@ -192,7 +192,7 @@ export default defineLines('ships', {
     'ships.for-submersible': 'もぐって、ミサイルを撃つ',
     'ships.for-ironclad': '鉄の船体、海で最強の大砲',
     'ships.for-isleship': '島を飛ばして爆弾を落とす',
-    'ships.each': '1隻',
+    'ships.each': 'そのあと一隻ごとに',
     'ships.unlocked': '{ship}を解放！',
   },
   ko: {
@@ -224,7 +224,7 @@ export default defineLines('ships', {
     'ships.for-submersible': '잠수해서 미사일을 쏴요',
     'ships.for-ironclad': '쇠로 된 선체, 가장 센 대포',
     'ships.for-isleship': '섬을 날려 폭탄을 떨어뜨려요',
-    'ships.each': '한 척',
+    'ships.each': '그다음 한 척마다',
     'ships.unlocked': '{ship} 해금!',
   },
   de: {
@@ -256,7 +256,7 @@ export default defineLines('ships', {
     'ships.for-submersible': 'Taucht und feuert eine Rakete',
     'ships.for-ironclad': 'Rumpf aus Eisen, stärkste Kanonen',
     'ships.for-isleship': 'Lässt eine Insel Bomben werfen',
-    'ships.each': 'Je Schiff',
+    'ships.each': 'Danach für jedes Schiff',
     'ships.unlocked': '{ship} freigeschaltet!',
   },
   tr: {
@@ -288,7 +288,7 @@ export default defineLines('ships', {
     'ships.for-submersible': 'Dalar ve füze atar',
     'ships.for-ironclad': 'Demir gövde, en güçlü toplar',
     'ships.for-isleship': 'Adasını uçurur, bomba bırakır',
-    'ships.each': 'Tanesi',
+    'ships.each': 'Sonra her gemi için',
     'ships.unlocked': '{ship} açıldı!',
   },
 });

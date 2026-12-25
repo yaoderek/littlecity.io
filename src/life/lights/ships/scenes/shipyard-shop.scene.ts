@@ -13,6 +13,8 @@ export function shopYard({ st, seed, look }: Parameters<Parameters<typeof define
   const site = buildTier(st, 1) ?? buildTier(st, 1, 2);
   if (!site) throw new Error('shipyard-shop: no place near home for a slip of four Docks');
   writtenShip(st, 'skiff');
+  tellSea(st);
+  st.look();
   writtenShip(st, 'cog');
   st.grant({ setGold: gold, setBlocks: blocks });
   st.look();

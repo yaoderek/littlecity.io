@@ -9,7 +9,7 @@ import gun from '@/life/lights/sea/acts/gun.rules';
 import type { Empire } from '@/empire/lights-api';
 import { town } from '@/empire/lights/testing';
 import type { TerrainBuilder, TownBuilder } from '@/scenario/builder';
-import { levelsOf, readUpgrades, UPGRADE, UPGRADE_PRICE, UPGRADE_TOP, upgradePrice, upgradeWhy } from './upgrades';
+import { levelsOf, readUpgrades, UPGRADE, UPGRADE_PRICE, UPGRADE_TOP, upgradePrice } from './upgrades';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -129,10 +129,7 @@ describe('what it does', () => {
     const guns = () => Object.fromEntries(w.f.ships().map((s) => [String(s.ship), s.guns]));
     const was = guns();
     expect(was['2']).toBe(0);
-    // (A level 2 needs a yard with its timber shed: Sea 24.)
     expect(w.e.upgrade!(2, 'guns')).toBeNull();
-    expect(w.e.upgrade!(2, 'guns')).toBe('yard');
-    withYard(w.e, 2);
     w.e.upgrade!(1, 'guns');
     w.e.upgrade!(2, 'guns');
     w.e.upgrade!('first', 'guns');

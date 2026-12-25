@@ -20,7 +20,7 @@
 import { canvasBox, under } from '@/life/lights/boxes';
 import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
-import type { Empire } from '@/empire/lights-api';
+import { isBoathouse, type Empire } from '@/empire/lights-api';
 import { t } from '@/i18n';
 import type { EmpireJobs } from '@/empire/jobs';
 import { askHelm } from '@/empire/jobs/helm';
@@ -295,7 +295,7 @@ export function startShips(host: ShipsHost): Ships {
     if (!g) {
       // (Sea 43) A Boatyard whose slip is missing a Dock: over its house.
       const y = director.yards.find((x) => x.key === key);
-      return y && 'house' in y ? { x: keyX(y.house) + 0.5, y: 2.2, z: keyZ(y.house) + 0.5 } : null;
+      return y && isBoathouse(y) ? { x: keyX(y.house) + 0.5, y: 2.2, z: keyZ(y.house) + 0.5 } : null;
     }
     const p = onSlip(g, 0, g.n * 0.5);
     return { x: p.x, y: 2.2, z: p.z };

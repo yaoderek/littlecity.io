@@ -63,7 +63,6 @@ const uiOf = (t: Target): string | undefined => ('ui' in t ? t.ui : undefined);
 export function phoneHint(s: Pick<Step, 'id' | 'point' | 'look'>, f: Facts): string | null {
   const key = SHORT[s.id];
   if (!key) return null;
-  if (f.yard?.cramped && s.id.startsWith('yard-')) return lines.line('phone-hint.cramped');
   const points = s.point?.(f) ?? [];
   const look = typeof s.look === 'function' ? s.look(f) : s.look;
   const piece = pieceIn(look?.ui) ?? points.map((t) => pieceIn(uiOf(t))).find((x) => x) ?? null;

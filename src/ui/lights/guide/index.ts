@@ -397,8 +397,6 @@ export function createGuide(o: {
     return n;
   };
   const partNeeds = (part: YardPart, cols: readonly P2[]): number => cols.length * PART_OF[part].storeys;
-  /** (Sea 28) The pieces each part takes whole: what `begun` is read against. */
-  const PART_COLS: Readonly<Record<YardPart, number>> = { slip: 4, shed: 4, long: 8, quay: 8, loft: 4, works: 4 };
   /** (Sea 28) Her yards of pieces last looked at (keys), and when one of them was last taken up (ms). */
   let yardKeys: string[] | null = null, goneAt = -Infinity;
   /** (Home 30) Since when the planned slip's four Docks stand with no yard come of them (ms; 0: they do not). */

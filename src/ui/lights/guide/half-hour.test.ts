@@ -1,7 +1,6 @@
 // (Slice 04) The first half hour as the guide says it: one plain thing at a time, from the roof to the open sea.
 import { describe, expect, test } from 'vitest';
-import { advance, factsAt, firstStep, firstThing, outOfSight, STEPS, type Facts, type Progress } from './steps';
-import { todoRows } from './todo';
+import { advance, factsAt, firstThing, outOfSight, STEPS, type Facts, type Progress } from './steps';
 
 const fresh = (): Progress => ({ taught: new Set(), showing: null, shownFor: 0 });
 /** The step said for these facts, after a few seconds of them. */

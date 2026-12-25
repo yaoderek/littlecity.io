@@ -18,7 +18,6 @@
 import { CELL_H, key } from '@/core/grid';
 import type { World } from '@/core/world';
 import type { EyePose } from '@/render/api';
-import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { mischiefOf } from '@/life/mischief/director';
@@ -31,7 +30,7 @@ import { empireOf } from '../../empire';
 import { eyeToScreen, seenOnScreen } from '../../sea/eye';
 import { sayAtSea, seaOf } from '../../sea/show';
 import { passLine } from '../../tag/passing';
-import { addTodos, type TodoLine } from '../../todo';
+import { addTodos } from '../../todo';
 import { appView } from '../../view';
 import { lookingFrom } from '../sight';
 import lines from './iron-city.lines';

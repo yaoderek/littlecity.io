@@ -55,12 +55,12 @@ import { bumpsOf, clearHeading, hullsRound, hullsOf, hullWhat, mayLie, ram, ROOM
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
-import { boatOf, isBoat } from '@/empire/lights/sea/boats';
+import { boatOf } from '@/empire/lights/sea/boats';
 import { isUnlocked } from '@/empire/lights/sea/unlocks';
 import { spared } from '@/empire/lights/shared/spared';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
 import { ofBoats } from '@/empire/lights/sea/boats';
-import { isGift, ofGifts } from '@/empire/lights/sea/gifts';
+import { ofGifts } from '@/empire/lights/sea/gifts';
 import { itemHull, itemOn, itemPace } from '@/empire/lights/sea/items';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
