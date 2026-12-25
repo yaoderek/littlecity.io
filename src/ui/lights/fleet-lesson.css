@@ -38,10 +38,15 @@
   font-weight: 600;
   white-space: nowrap;
 }
-/* The guide's own note waits while her ship is being added. */
+/* One note at a time: the guide's waits. */
 .lc-lights.lc-fleet-joining .lc-tutor { display: none; }
-/* A thumb's side of the screen is the buttons': the note stands higher, clear of them. */
-.lc-touch .lc-fleet-lesson .lc-tutor-note.lc-card { bottom: auto; top: calc(64px + env(safe-area-inset-top)); max-width: min(360px, calc(100vw - 32px)); }
+/* On a phone: "I know this" beside the words, and at the helm the note stands between the thumbs (upright: over the sea). */
+.lc-touch .lc-fleet-lesson .lc-tutor-note.lc-card { padding: 4px 14px; gap: 12px; white-space: normal; max-width: min(420px, calc(100vw - 32px)); }
+.lc-touch .lc-fleet-lesson .lc-tutor-next:not([hidden]) { display: block; white-space: nowrap; }
+.lc-touch .lc-fleet-lesson-helm .lc-tutor-note.lc-card { bottom: calc(40px + env(safe-area-inset-bottom)); }
+@media (orientation: portrait) {
+  .lc-touch .lc-fleet-lesson-helm .lc-tutor-note.lc-card { bottom: auto; top: calc(64px + env(safe-area-inset-top)); }
+}
 
 /* Its hand on a button of a phone's sheet (./phone/sheets.css, 60). */
 .lc-fleet-lesson-over { z-index: 61; }

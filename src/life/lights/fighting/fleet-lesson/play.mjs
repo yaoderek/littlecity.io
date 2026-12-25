@@ -33,7 +33,7 @@ const see = () => page.evaluate(() => {
   const foe = L.lights.foes().find((f) => f.id === 'longship-fleet-lesson-0');
   return {
     note: text('[data-ui="fleet-lesson-note"]')[0] ?? null, guide: text('.lc-tutor .lc-tutor-text')[0] ?? null, launch: text('[data-ui="ship-launch"]')[0] ?? null, add: text('[data-ui="fleet-lesson-add"]')[0] ?? null, thanks: text('[data-ui="fleet-lesson-thanks"]')[0] ?? null,
-    pass: text('.lc-sea-pass, .lc-passing')[0] ?? null, rows: text('[data-ui="missions"] [data-todo]'),
+    pass: text('.lc-sea-pass, .lc-passing')[0] ?? null, rows: text('[data-ui="missions"] [data-todo], [data-ui="helm-missions"] [data-todo]'),
     hand: hand ? [hand.left + hand.width * 0.475, hand.top + hand.height * 0.95] : null,
     helm: !!v?.helm, craft: v ? `${v.craft.kind}-${v.craft.ship ?? 0}` : null, boat: b ? { x: b.x, z: b.z, heading: b.heading } : null,
     foe: foe ? { x: foe.x, z: foe.z, taken: foe.taken, hits: foe.hits, armed: !!foe.armed } : null, lesson: c['fleet-lesson'], hits: c.duel?.hits, ships: L.lights.ships().map((s) => `${s.kind}-${s.id}`), gold: L.lights.gold, next: q('[data-ui="helm-next"]').length > 0,

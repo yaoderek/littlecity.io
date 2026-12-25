@@ -77,8 +77,10 @@ export function createFleetLessonUi(o: {
     const l = lessonOf(o.stage);
     if (!l) return [];
     const row = { id: 'fleet-lesson', text: lines.line('fleet-lesson.row'), picture: 'town-harbour', isDone: () => lessonOf(o.stage)?.state === 'done' };
-    // (Under way it stays, so it is ticked as she wins.)
-    return (l.phase !== null && l.phase !== 'won') || (l.ready && !lessonWaits(o.stage)) ? [row] : [];
+    // (Under way it stays, the first of them, so it is ticked as she wins.)
+    const boat = seaOf(o.stage)?.voyage.boat;
+    if (l.phase !== null && l.phase !== 'won') return [boat ? { ...row, at: { x: boat.x, z: boat.z } } : row];
+    return l.ready && !lessonWaits(o.stage) ? [row] : [];
   });
 
   /** A line, its key drawn as a cap; null: none. */
@@ -181,7 +183,8 @@ export function createFleetLessonUi(o: {
       if (!l) return;
       const idle = l.phase === null && phase === null;
       const join = joining();
-      o.root()?.classList.toggle('lc-fleet-joining', join && !add.hidden);
+      o.root()?.classList.toggle('lc-fleet-joining', (join && !add.hidden) || (l.phase !== null && l.phase !== 'won'));
+      root.classList.toggle('lc-fleet-lesson-helm', inJob());
       if (idle && !join && wonAt + T.thanks < t) {
         if (!add.hidden) add.hidden = true;
         if (!said.hidden) said.hidden = true;
