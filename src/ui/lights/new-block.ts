@@ -27,6 +27,8 @@ export interface NewBlocks {
   show(kinds: readonly string[], say?: (name: string) => string): void;
   /** The kinds flying now (tests, the console). */
   flying(): string[];
+  /** Something flies, waits its turn, or its words still stand over the bar. */
+  telling(): boolean;
   dispose(): void;
 }
 
@@ -158,6 +160,7 @@ export function createNewBlocks(o: { root: () => HTMLElement | null; tray: () =>
       if (!timer && !busy) next();
     },
     flying: () => [...now],
+    telling: () => now.length > 0 || queue.length > 0 || said !== null,
     dispose() {
       disposed = true;
       if (timer) window.clearTimeout(timer);
