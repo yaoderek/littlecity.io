@@ -5,7 +5,7 @@
 // toward +X. What stands is drawn in the Free game's hand: big plain forms, pale stone, one strong colour, soft ink.
 
 import { compose, rotationX, rotationY, rotationZ, translation, type Vec3 } from '@/core/mat4';
-import { MeshBuilder, PATTERN, type ColorInput, type PatternId } from '@/gen/mesh';
+import { PATTERN, type MeshBuilder, type ColorInput, type PatternId } from '@/gen/mesh';
 import { mound, tube, tuft } from '@/parts/ground/kit';
 import { ball, TAU } from '@/parts/monuments/kit';
 import { PALETTE } from '@/style/palette';

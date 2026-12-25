@@ -1,6 +1,7 @@
 // (Home 35) What a kept Empire must never lose to the ruins: her pieces, her old mended ruin, the place a ruin was given;
 // and that one is paid for once.
 import { beforeAll, describe, expect, test } from 'vitest';
+import '@/life/lights/towns/grow';
 import { key } from '@/core/grid';
 import { createEmpire, type Find } from '@/empire/lights-api';
 import rules, { ruinsOf } from './ruins.rules';

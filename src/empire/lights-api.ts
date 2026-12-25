@@ -231,6 +231,9 @@ export interface Find {
   x: number;
   z: number;
   landmass: number;
+  /** (Home 35) A ruin worth mending: the building it was, and the way its door looks (src/world/big/ruins.ts). */
+  what?: RuinWhat;
+  face?: number;
 }
 
 /**
