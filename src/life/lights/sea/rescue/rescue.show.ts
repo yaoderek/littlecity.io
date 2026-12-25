@@ -14,6 +14,7 @@ import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { debrisMesh } from '@/parts/lights/landfall';
 import { swivelGunMesh } from '@/parts/lights/battle';
+import { lampGlowMesh } from '@/parts/lights/lighthouse';
 import { reefCapMesh, reefFootMesh, reefWreckMesh } from '@/parts/lights/finds';
 import type { ShapePlan } from '@/resolve/plan';
 import { empireOf } from '../../empire';
@@ -26,11 +27,11 @@ import { Walker } from '../../walker';
 import gunRules from '../acts/gun.rules';
 import { Fx, GUNNERS, splashAt, splintersAt } from '../acts/gun.show';
 import { hullOf } from '../boat.system';
-import { lanternMesh, RIG, sailMesh, yardMesh } from '../meshes';
+import { RIG, sailMesh, yardMesh } from '../meshes';
 import { Cast } from '../met/kit/cast';
 import { sayAtSea, seaOf, type SeaShow } from '../show';
 import { GREAT_OFF, layRescue, type Lay, type P } from './lay';
-import { barrelMesh, boulderMesh, glowMesh, greatHazeMesh, haloMesh, poolMesh, roadMesh, starMesh } from './meshes';
+import { barrelMesh, boulderMesh, greatHazeMesh, handLampMesh, staffMesh } from './meshes';
 import lines from './rescue.lines';
 import rescue, { type Barrel, type Rescue } from './rescue.rules';
 import { HAUL, HOP, talkOf, type Talk } from './talk';
@@ -39,8 +40,8 @@ import { HAUL, HOP, talkOf, type Talk } from './talk';
 const NEAR = 90;
 /** How far off the Great Lighthouse is drawn, how tall, and how strongly at the most. */
 const GREAT = { off: GREAT_OFF, tall: 1.6, strong: 0.5 } as const;
-/** The lantern: its size, its swing (radians) and how fast, its glow and halo (each: close by, and from across the bay), and its light on the water round them. */
-const LANTERN = { size: 0.5, swing: [0.5, 0.95], rate: 1.9, glow: [0.75, 2.3], halo: [0.55, 1.5], air: [0.2, 0.24], pool: 3.6, star: 1.5, road: 1.3 } as const;
+/** The lantern: its size, its swing (radians), its halo and how strong (each: close by, and from across the bay), and how fast it swings. */
+const LANTERN = { size: [0.7, 1.25], swing: [0.3, 0.6], halo: [1.1, 2.8], air: [0.5, 0.8], rate: 1.9 } as const;
 /** The boulder's flat top over its column. */
 const BOULDER = 0.62;
 /** Columns round them the mist is lifted as she first floats. */
@@ -203,28 +204,19 @@ export default defineSystem<State>({
         st.cast.put(i === 0 ? 'planks' : i === 1 ? 'oar' : 'barrel', () => debrisMesh(i === 0 ? 'planks' : i === 1 ? 'oar' : 'barrel'), fly(x, SEA_Y - 0.03 + 0.04 * Math.sin(now * 1.3 + i!), z, i! * 2 + 0.1 * Math.sin(now * 0.5 + i!), 0.07 * Math.sin(now * 1.1 + i!), 0.09 * Math.sin(now * 0.9 + i!), 1.3, m));
       });
 
-    // ── the lantern, in the highest one's raised hand, swinging slowly; its road on the water toward her ──
+    // ── the lantern, in the highest one's raised hand, swinging slowly ──
     if (r.state === 'waiting' && near) {
       // (Its glow, its swing and its light grow with how far off it is seen from: a lamp close by, a light across the bay.)
       const eye = (appView()?.getEyeCamera?.() as { eye: readonly number[] } | null | undefined)?.eye, off = eye ? Math.max(0, Math.min(1, (Math.hypot(eye[0]! - l.high.x, eye[2]! - l.high.z) - 8) / 20)) : 0.6;
       const by = (r: readonly [number, number]): number => r[0] + (r[1] - r[0]) * off;
-      const w = st.men![0]!, a = by(LANTERN.swing) * Math.sin(now * LANTERN.rate), s = Math.sin(w.heading), c = Math.cos(w.heading), arm = 0.2 + 0.2 * off;
-      const hx = w.x - c * 0.15 + s * 0.06, hy = w.y + 0.72 + 0.3 * off, hz = w.z + s * 0.15 + c * 0.06;
-      st.cast.put('lantern', () => lanternMesh(true), fly(hx, hy, hz, w.heading, 0, a, LANTERN.size, m));
-      const gx = hx + c * Math.sin(a) * arm, gy = hy - Math.cos(a) * arm * 0.6, gz = hz - s * Math.sin(a) * arm, flick = 1 + 0.05 * Math.sin(now * 9.3) + 0.03 * Math.sin(now * 15.7);
-      const k = by(LANTERN.glow) * flick, h = by(LANTERN.halo) * flick;
-      st.cast.put('glow', glowMesh, place(gx, gy - 0.12 * k, gz, now * 0.4, k, k, k, m), 1);
-      st.cast.put('halo', haloMesh, place(gx, gy, gz, 0, h, h, h, m), by(LANTERN.air));
-      // (From across the bay it flashes at each end of its swing, a star as the sea's own glints are.)
-      const flash = off * (0.45 + 0.55 * Math.abs(Math.sin(now * LANTERN.rate)) ** 3);
-      if (flash > 0.02) st.cast.put('star', starMesh, mulInto(st.m2, facingCamera(gx, gy, gz, LANTERN.star * flash, m), fly(0, 0, 0, 0, 0, a * 0.5, 1, new Array<number>(16))), 1);
-      st.cast.put('pool', poolMesh, place(gx, SEA_Y + 0.07, gz, 0, LANTERN.pool * flick, 1, LANTERN.pool * flick, m), 0.5 * off);
-      // (Its road only as far as there is water to lie on.)
-      const to = yawTo(l.high, b);
-      let far = 1.5;
-      while (far < 7 && !v.solid(gx + Math.sin(to) * far, gz + Math.cos(to) * far)) far += 0.25;
-      const long = Math.min(LANTERN.road, (far - 1.8) / 4);
-      if (t.beat === null && long > 0.35) st.cast.put('road', roadMesh, place(gx + Math.sin(to) * 1.5, SEA_Y + 0.12, gz + Math.cos(to) * 1.5, to + a * 0.12, LANTERN.road, 1, long, m), 0.8 + 0.2 * Math.sin(now * 3.1));
+      const w = st.men![0]!, a = by(LANTERN.swing) * Math.sin(now * LANTERN.rate), s = Math.sin(w.heading), c = Math.cos(w.heading), size = by(LANTERN.size);
+      // (On a staff in his hand, taller the further off it is seen from: he holds it up.)
+      const px = w.x - c * 0.17 + s * 0.06, pz = w.z + s * 0.17 + c * 0.06, tall = 0.62 + 0.55 * size, hx = px - c * 0.24, hy = w.y + tall, hz = pz + s * 0.24;
+      st.cast.put('staff', staffMesh, place(px, w.y, pz, w.heading, 1, tall, 1, m));
+      st.cast.put('lantern', handLampMesh, fly(hx, hy, hz, w.heading, 0, a, size, m), 1);
+      const hang = 0.4 * size, gx = hx + c * Math.sin(a) * hang, gy = hy - Math.cos(a) * hang, gz = hz - s * Math.sin(a) * hang, flick = 1 + 0.03 * Math.sin(now * 5.3) + 0.02 * Math.sin(now * 8.7);
+      // (The lit lighthouses' own round glow, turned to the eye: it thins to nothing.)
+      st.cast.put('halo', lampGlowMesh, facingCamera(gx, gy, gz, by(LANTERN.halo) * flick, m), by(LANTERN.air), 0, -2);
     }
 
     // ── their cannon: on the rock beside them; over on a rope; hers ──

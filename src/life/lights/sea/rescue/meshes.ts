@@ -1,70 +1,48 @@
-// The shipwrecked's own things (Sea 46): their lantern's light, its road on the water, and the Great Lighthouse as it is seen
+// The shipwrecked's own things (Sea 46): their lantern and its light, and the Great Lighthouse as it is seen
 // from there, very far. Owner: Sea.
 
 import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
-import { compose, rotationX, translation } from '@/core/mat4';
+import { compose, rotationX, rotationY, translation } from '@/core/mat4';
 import { LIGHTS_LOOK as E } from '@/parts/lights/look';
 import { cached } from '@/parts/lights/art';
 import { FINDS_LOOK } from '@/parts/lights/finds';
 
-const LIGHT = '#ffc65a', ROAD = '#ffd684', HAZE = '#8f9dbb';
+type V3 = [number, number, number];
+const BRASS = '#d9a24a', IRON = '#5b4a48', HAZE = '#8f9dbb';
 
-/** The lantern's glow, 0.24 tall from y 0. */
-export function glowMesh(): MeshData {
-  return cached('rescue-glow', () => {
-    const b = new MeshBuilder({ ink: 'rescue-glow' });
-    b.setPattern(airborne(PATTERN.glow)).setColor(LIGHT).setInk('glow');
-    b.lathe([[0, 0], [0.085, 0.04], [0.1, 0.12], [0.085, 0.2], [0, 0.24]], { segments: 8 });
-    return b.build();
-  });
-}
-
-/** Its light in the air: soft shells, radius 1. */
-export function haloMesh(): MeshData {
-  return cached('rescue-halo', () => {
-    const b = new MeshBuilder({ ink: 'rescue-halo' });
-    b.setColor(LIGHT).setPattern(MIST).setInk('halo');
-    for (const r of [1, 0.6]) b.lathe(Array.from({ length: 13 }, (_, i): [number, number] => [Math.sin((i / 12) * Math.PI) * r, -Math.cos((i / 12) * Math.PI) * r]), { segments: 24 });
-    return b.build();
-  });
-}
-
-/** Its flash: a four-pointed star in the XY plane, four short ones between, its long points 1 from the middle. */
-export function starMesh(): MeshData {
-  return cached('rescue-star', () => {
-    const b = new MeshBuilder({ ink: 'rescue-star' });
-    b.setPattern(airborne(PATTERN.glow)).setColor(ROAD).setInk('star');
-    const W = 0.09;
-    for (const [x, y] of [[0, 1], [0, -1], [1, 0], [-1, 0], [0.42, 0.42], [-0.42, 0.42], [0.42, -0.42], [-0.42, -0.42]] as const) {
-      const long = Math.hypot(x, y), sx = (-y / long) * W, sy = (x / long) * W;
-      b.quad([-sx, -sy, 0], [sx, sy, 0], [x, y, 0], [x, y, 0]);
-      b.quad([sx, sy, 0], [-sx, -sy, 0], [x, y, 0], [x, y, 0]);
+/** The lantern in his hand, hung by its ring at the origin, 0.62 tall: a brass cap and foot, four bars, a round glass full of light. */
+export function handLampMesh(): MeshData {
+  return cached('rescue-lamp', () => {
+    const b = new MeshBuilder({ ink: 'rescue-lamp' });
+    b.setPattern(PATTERN.none).setColor(IRON).setInk('ring');
+    for (let i = 0; i < 10; i++) {
+      const p = (k: number): [number, number, number] => [Math.cos((k / 10) * Math.PI * 2) * 0.065, -0.065 + Math.sin((k / 10) * Math.PI * 2) * 0.065, 0], [x0, y0] = p(i), [x1, y1] = p(i + 1);
+      for (const z of [0.012, -0.012]) b.quad(...((z > 0 ? [[x0, y0, z], [x0 * 1.3, y0 * 1.12, z], [x1 * 1.3, y1 * 1.12, z], [x1, y1, z]] : [[x1, y1, z], [x1 * 1.3, y1 * 1.12, z], [x0 * 1.3, y0 * 1.12, z], [x0, y0, z]]) as [V3, V3, V3, V3]));
     }
-    return b.build();
-  });
-}
-
-/** Its light lying on the water round them: a flat wash, radius 1, stronger toward the middle. */
-export function poolMesh(): MeshData {
-  return cached('rescue-pool', () => {
-    const b = new MeshBuilder({ ink: 'rescue-pool' });
-    b.setColor(ROAD).setPattern(MIST).setInk('pool');
-    [1, 0.72, 0.45].forEach((r, i) => b.lathe([[r, i * 0.01], [0, i * 0.01 + 0.004]], { segments: 28 }));
-    return b.build();
-  });
-}
-
-/** Its road on the water: broad flakes along +Z, thinner and further apart away from it. */
-export function roadMesh(): MeshData {
-  return cached('rescue-road', () => {
-    const b = new MeshBuilder({ ink: 'rescue-road' });
-    b.setPattern(airborne(PATTERN.glow)).setColor(ROAD).setInk('road');
-    // (Flat leaf-shaped flakes, each its own length, so it reads as light broken by the swell.)
-    for (let i = 0; i < 17; i++) {
-      const z = 0.15 + i * 0.24, x = 0.24 * Math.sin(i * 2.4) * (0.5 + i / 24), w = (0.16 + 0.13 * Math.abs(Math.sin(i * 1.7))) * (1 - i / 26), d = 0.05;
-      b.quad([x - w, 0, z], [x, 0, z + d], [x + w, 0, z], [x, 0, z - d]);
+    b.setColor(BRASS).setInk('cap');
+    b.lathe([[0.2, -0.25], [0.21, -0.235], [0.1, -0.16], [0.07, -0.12], [0, -0.11]], { segments: 14 });
+    b.setInk('foot');
+    b.lathe([[0, -0.62], [0.17, -0.62], [0.18, -0.57], [0.13, -0.55]], { segments: 14 });
+    b.setPattern(airborne(PATTERN.glow)).setInk('glass');
+    // (Whitest at its heart, amber at the rims.)
+    for (const [color, line] of [['#ffc566', [[0.12, -0.55], [0.155, -0.49]]], ['#ffe9ad', [[0.155, -0.49], [0.168, -0.41], [0.158, -0.33]]], ['#ffc566', [[0.158, -0.33], [0.125, -0.25]]]] as const) {
+      b.setColor(color);
+      b.lathe(line.map(([r, y]): [number, number] => [r, y]), { segments: 14 });
     }
+    b.setPattern(PATTERN.none).setColor(IRON).setInk('bars');
+    for (let i = 0; i < 4; i++) b.at(rotationY((i * Math.PI) / 2 + Math.PI / 4), () => b.boxAt([0.178, -0.57, 0], [0.022, 0.33, 0.022]));
+    return b.build();
+  });
+}
+
+/** The staff he holds it up on: 1 tall from the origin, its short arm out to -X 0.24 from its head. */
+export function staffMesh(): MeshData {
+  return cached('rescue-staff', () => {
+    const b = new MeshBuilder({ ink: 'rescue-staff' });
+    b.setPattern(PATTERN.none).setColor(E.crate).setInk('staff');
+    b.boxAt([0, 0, 0], [0.045, 1.04, 0.045]);
+    b.boxAt([-0.13, 0.98, 0], [0.27, 0.035, 0.04]);
     return b.build();
   });
 }
