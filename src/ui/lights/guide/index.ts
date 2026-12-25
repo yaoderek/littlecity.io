@@ -842,9 +842,10 @@ export function createGuide(o: {
     // (Seed 12: the square lay under the Missions, where no click reached it. Their column at the right, with room for its lines.)
     const col = document.querySelector('[data-ui="lights-side"]')?.getBoundingClientRect() ?? null;
     const under = (x: number, z: number): boolean => {
-      if (!col || col.width <= 0) return false;
       const [px, py] = o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5]);
-      return px > col.left - 40 && py < Math.max(col.bottom, col.top + 280) + 30;
+      // (A game loaded at this step: the column is not laid out yet. Where it will stand.)
+      const there = col && col.width > 0, left = Math.min(there ? col.left : Infinity, window.innerWidth - 280), foot = there ? Math.max(col.bottom, col.top + 280) : 380;
+      return px > left - 40 && py < foot + 30;
     };
     const aside = (x: number, z: number): number => {
       const [px, py] = o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5]);
