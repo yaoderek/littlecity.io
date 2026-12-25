@@ -7,9 +7,10 @@ import { RAID, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { drawnHullOf, hullGap, type Afloat } from '@/empire/voyage/sailing';
 import { boxOfFoe } from '../duel/duel.rules';
 import { GUARDS, SIZES, townBySea, type TownRig } from './harness';
+import { CHASE, ROB } from './thieves';
 import townAttack, { ATTACK, hullAgainst, musterOf, type AttackKind } from './town-attack.rules';
 
-const middle = (guard: keyof typeof GUARDS = 'weak', seed = 1, bag: Record<string, unknown> = { n: 4, siege: 2, armed: 0 }): TownRig => townBySea({ ...SIZES.middle, ...GUARDS[guard].middle }, seed, [], { 'town-attack': bag });
+const middle = (guard: keyof typeof GUARDS = 'weak', seed = 1, bag: Record<string, unknown> = { n: 4, siege: 2 }): TownRig => townBySea({ ...SIZES.middle, ...GUARDS[guard].middle }, seed, [], { 'town-attack': bag });
 /** Her raids so far, the next due in `s` seconds. */
 const due = (t: TownRig, count: number, s = 1): void => {
   t.ctx.s.played = 5000;
@@ -17,23 +18,52 @@ const due = (t: TownRig, count: number, s = 1): void => {
 };
 
 describe('when they come', () => {
-  test('never before her first raid, nor soon after her first gun; then they do', () => {
-    const t = middle('weak', 1, { n: 0, armed: null });
+  test('never before her first raid; then they do, and a first gun brings none sooner', () => {
+    const t = middle('weak', 1, { n: 0 });
     due(t, 0);
     t.run(3);
     expect(t.api.now).toBeNull();
-    // Her first raid behind her, her Cannon just seen: not yet.
-    const u = middle('weak', 1, { n: 0, armed: 4900 });
-    due(u, 1);
-    u.e.holdRaids('helm', true);
-    u.run(3);
-    expect(u.api.now).toBeNull();
-    const v = middle('weak', 1, { n: 0, armed: 5000 - ATTACK.armedFor - 1 });
-    due(v, 1);
-    v.e.holdRaids('helm', true);
-    v.run(3);
-    expect(v.api.now?.kind).toBe('shelling');
-    expect(v.e.raiding).toBe(v.api.now!.id);
+    for (const guard of ['none', 'strong'] as const) {
+      const v = middle(guard, 1, { n: 0 });
+      due(v, 1, 40);
+      v.e.holdRaids('helm', true);
+      v.run(38);
+      expect(v.api.now).toBeNull();
+      v.run(5);
+      expect(v.api.now?.kind).toBe('shelling');
+      expect(v.e.raiding).toBe(v.api.now!.id);
+    }
+  });
+
+  test('none in the first 20 minutes after she first sails, nor in a boss fight; the clock stands still while she is idle', () => {
+    const t = middle();
+    due(t, 0, 30);
+    t.ctx.s.sea.sailed = true;
+    t.run(2);
+    expect(t.e.raidDue! - t.ctx.s.played).toBeGreaterThan(RAID.sailing - 5);
+    // (A save raided already sailed long ago.)
+    const u = middle();
+    due(u, 3, 30);
+    u.ctx.s.sea.sailed = true;
+    u.run(2);
+    expect(u.e.raidDue! - u.ctx.s.played).toBeLessThan(31);
+    // A kraken hit and still up, her ship by it.
+    const k = middle();
+    due(k, 3, 1);
+    k.ctx.claimFoes('kraken', () => [{ id: 'kraken-1', x: 100, z: 100, hits: 30, taken: 2, afloat: true }], () => {});
+    const at = (): boolean => (tellHer(k.ctx, { x: 104, z: 100, heading: 0, craft: { kind: 'cog', ship: 1 } }), false);
+    k.run(120, at);
+    expect(k.api.now).toBeNull();
+    k.run(RAID.afterHold + 5);
+    expect(k.api.now).not.toBeNull();
+    // Nobody at the game for an hour: as far off as it was, and no nearer than a moment after she is back.
+    const i = middle();
+    due(i, 3, 600);
+    for (let s = 0; s < 3600; s += 0.5) {
+      i.ctx.s.played += 0.5;
+      i.ctx.raidTick();
+    }
+    expect(i.e.raidDue! - i.ctx.s.played).toBeGreaterThan(600 - RAID.touchedWithin - 5);
   });
 
   test('at sea an attack still comes, seen long before it is in reach; never in a fight, over a card, or left alone', () => {
@@ -73,14 +103,14 @@ describe('when they come', () => {
     expect(t.e.raiding).toBeNull();
     expect(id).not.toBeNull();
     const wait = t.e.raidDue!;
-    expect(wait).toBeGreaterThan(ATTACK.every[0] - 5);
-    expect(wait).toBeLessThan(RAID.every);
-    const g = townBySea({ ...SIZES.great, ...GUARDS.fair.great }, 2, [], { 'town-attack': { n: 5, armed: 0, siege: 0 } });
+    expect(wait).toBeGreaterThan(RAID.every - RAID.spread - 200);
+    expect(wait).toBeLessThan(RAID.every + RAID.spread + 1);
+    const g = townBySea({ ...SIZES.great, ...GUARDS.fair.great }, 2, [], { 'town-attack': { n: 5, siege: 0 } });
     due(g, 8);
     g.e.holdRaids('helm', true);
     g.run(3);
     expect(g.api.now?.kind).toBe('siege');
-    const again = townBySea({ ...SIZES.great, ...GUARDS.fair.great }, 2, [], { 'town-attack': { n: 5, armed: 0, siege: 4 } });
+    const again = townBySea({ ...SIZES.great, ...GUARDS.fair.great }, 2, [], { 'town-attack': { n: 5, siege: 4 } });
     due(again, 8);
     again.e.holdRaids('helm', true);
     again.run(3);
@@ -96,18 +126,16 @@ describe('when they come', () => {
 });
 
 describe('what it does', () => {
-  test('never more than its share of her buildings, nor half of what she earns; nothing taken; the raid is closed with what broke', () => {
+  test('never more than its share of her buildings, nor half of what she earns; the raid is closed with what broke and what was taken', () => {
     for (const kind of ['shelling', 'night', 'siege'] as const) {
-      const t = middle('weak', 3), gold = t.ctx.s.gold;
+      const t = middle('weak', 3);
       const ended: { burnt: number; gold: number }[] = [];
       t.e.on('raidEnded', (p) => ended.push(p));
       expect(t.api.come(kind, 5)).toBe(true);
       t.run(ATTACK.most + 30, () => t.api.now === null);
       const a = t.api.last!;
-      expect(a.broken.length).toBeGreaterThan(0);
       expect(a.broken.length).toBeLessThanOrEqual(ATTACK.broken.most[kind]);
-      expect(ended).toEqual([expect.objectContaining({ burnt: a.broken.length, gold: 0 })]);
-      expect(t.ctx.s.gold).toBeGreaterThanOrEqual(gold);
+      expect(ended).toEqual([expect.objectContaining({ burnt: a.broken.length, gold: a.loot?.gold ?? 0 })]);
     }
   });
 
@@ -180,6 +208,141 @@ describe('what it does', () => {
   });
 });
 
+describe('her gold', () => {
+  const robbed = (seed = 1, kind: AttackKind = 'shelling', gold = 4000): TownRig => {
+    const t = middle('none', seed);
+    t.ctx.s.gold = gold;
+    expect(t.api.come(kind, 1, { rob: ROB.after[kind] })).toBe(true);
+    t.run(ATTACK.most, () => !t.api.now || !!t.api.now.loot);
+    return t;
+  };
+
+  test('a boat goes ashore for it: a share gone as the chest is aboard, the raid closed with the sum, that ship runs and the rest turn away', () => {
+    const t = middle('none');
+    t.ctx.s.gold = 4000;
+    const ended: { gold: number }[] = [];
+    t.e.on('raidEnded', (p) => ended.push(p));
+    t.api.come('shelling', 1, { rob: 5 });
+    const phases = new Set<string>();
+    t.run(ATTACK.most, () => (t.api.now?.boat && phases.add(t.api.now.boat.phase), !!t.api.now?.loot));
+    expect([...phases]).toEqual(['out', 'ashore', 'back', 'gone']);
+    expect(t.api.now!.loot!.gold).toBe(1000);
+    expect(t.ctx.s.gold).toBe(3000);
+    expect(ended).toEqual([expect.objectContaining({ gold: 1000 })]);
+    expect(t.e.raiding).toBeNull();
+    expect(t.api.now!.ships.filter((s) => s.mode === 'runs')).toHaveLength(1);
+    expect(t.api.now!.ships.every((s) => s.mode === 'runs' || s.mode === 'leaves' || s.mode === 'sunk')).toBe(true);
+  });
+
+  test('sunk, all of it is hers again; left alone it gets away after a minute and a half at least, slower than a cog', () => {
+    const t = robbed(), id = t.api.now!.loot!.ship!, was = { ...t.api.now!.ships.find((s) => s.id === id)! };
+    t.run(20);
+    const s = t.api.now!.ships.find((q) => q.id === id)!;
+    expect(hyp(s.x - was.x, s.z - was.z) / 20).toBeLessThan(2.2 * 0.8);
+    expect(hyp(s.x - was.x, s.z - was.z)).toBeGreaterThan(15);
+    for (let i = 0; i < s.hits + 1; i++) {
+      strikeFoe(t.ctx, id);
+      t.run(ATTACK.moored + 0.1);
+    }
+    expect(t.ctx.s.gold).toBeGreaterThanOrEqual(4000);
+    t.run(CHASE.after + 1);
+    expect(t.api.last!.loot!.end).toBe('won');
+    expect(t.api.now).toBeNull();
+    const u = robbed(2), gold = u.ctx.s.gold;
+    const s0 = u.run(400, () => !!u.api.now?.loot?.end);
+    expect(s0).toBeGreaterThanOrEqual(90);
+    expect(s0).toBeLessThanOrEqual(CHASE.most + 1);
+    u.run(CHASE.after + 1);
+    expect(u.api.last!.over).toBe('over');
+    expect(u.ctx.s.gold).toBe(gold);
+  });
+
+  test('its ship sunk with the boat ashore, nothing is taken; her Walls hold them up', () => {
+    const t = middle('none');
+    t.ctx.s.gold = 4000;
+    t.api.come('shelling', 1, { rob: 3 });
+    t.run(ATTACK.most, () => t.api.now?.boat?.phase === 'ashore');
+    const id = t.api.now!.boat!.ship, s = t.api.now!.ships.find((q) => q.id === id)!;
+    tellHer(t.ctx, { x: 285, z: 330, heading: 0, craft: { kind: 'cog', ship: 1 } });
+    t.run(0.1);
+    while (s.mode !== 'sunk') strikeFoe(t.ctx, id);
+    expect(t.api.now!.boat!.phase).toBe('gone');
+    expect(t.ctx.s.gold).toBeGreaterThanOrEqual(4000);
+    const walled = townBySea({ ...SIZES.middle, wall: true }, 1, [], { 'town-attack': { n: 4 } });
+    walled.api.come('shelling', 1, { rob: 3 });
+    walled.run(ATTACK.most, () => !!walled.api.now?.boat);
+    expect(walled.api.now!.boat!.walled).toBeGreaterThanOrEqual(ROB.wall);
+  });
+
+  test('a landing that got off with gold runs the same way; sunk on the beach it is hers at once; a first raid is gentle and has no chase', () => {
+    const t = middle('none');
+    t.ctx.s.gold = 4000;
+    t.ctx.raidBegun(9);
+    expect(t.e.raidOver(9, { repelled: false, burnt: 1, stolen: true })?.stolen).toBe(1000);
+    expect(t.api.now?.kind).toBe('chase');
+    t.run(5);
+    t.api.putOff({ x: 290, z: 300, heading: 270 });
+    expect(t.api.now!.ships[0]).toMatchObject({ kind: 'longship', mode: 'runs' });
+    const u = middle('none');
+    u.ctx.s.gold = 4000;
+    u.ctx.raidBegun(9);
+    u.e.raidOver(9, { repelled: false, burnt: 0, stolen: true });
+    u.api.sunkAshore();
+    expect(u.ctx.s.gold).toBe(4000);
+    // (Never told where it is: it is put on the water by itself.)
+    const v = middle('none');
+    v.ctx.raidBegun(9);
+    v.e.raidOver(9, { repelled: false, burnt: 0, stolen: true });
+    v.run(CHASE.putOff + 1);
+    expect(v.api.now!.ships).toHaveLength(1);
+    const w = middle('none');
+    w.ctx.s.gold = 4000;
+    w.ctx.s.raid.under = { id: 1, startedAt: 0, first: true };
+    w.e.raidOver(1, { repelled: false, burnt: 1, stolen: true });
+    expect(w.ctx.s.gold).toBe(4000 - RAID.firstStealMax);
+    expect(w.api.now).toBeNull();
+  });
+
+  test('a save made in a chase goes on with it, and loses nothing', () => {
+    const t = robbed();
+    t.run(30);
+    const at = t.api.now!.loot!;
+    const snap = JSON.parse(JSON.stringify(t.e.snapshot())) as { content: Record<string, unknown> };
+    const u = townBySea({ ...SIZES.middle }, 1, [], snap.content);
+    u.ctx.s.gold = 3000;
+    u.run(2);
+    const l = u.api.now!.loot!;
+    expect(l.gold).toBe(at.gold);
+    expect(hyp(l.x - at.x, l.z - at.z)).toBeLessThan(8);
+    expect(l.t).toBeGreaterThan(29);
+    // No town, no sea to put it on: her gold is given back.
+    const v = townBySea({ ...SIZES.middle }, 1, [], snap.content);
+    v.ctx.s.gold = 3000;
+    v.ctx.homeTownsAt = [];
+    v.run(65);
+    expect(v.ctx.s.gold).toBe(4000);
+  });
+
+  test('there is a place for her to come home to in a chase: near them, on her town’s side', () => {
+    const t = robbed();
+    t.run(40);
+    const h = t.api.haven!, l = t.api.now!.loot!;
+    expect(hyp(h.x - l.x, h.z - l.z)).toBeLessThan(CHASE.haven + 8);
+    expect(hyp(h.x - l.x, h.z - l.z)).toBeGreaterThan(9);
+  });
+
+  test('how safe it is: by what stands', () => {
+    const is = (g: keyof typeof GUARDS): string => {
+      const t = middle(g);
+      t.ctx.s.raid.count = 2;
+      return t.api.safety()!.is;
+    };
+    expect([is('none'), is('strong')]).toEqual(['none', 'good']);
+    expect(['fair', 'good']).toContain(is('fair'));
+    expect(middle('fair').api.safety()).toBeNull();
+  });
+});
+
 describe('fair', () => {
   test('her first mend after one is free when she can pay for none; the next has its price', () => {
     const t = middle('weak', 3);
@@ -209,7 +372,7 @@ describe('fair', () => {
     expect(u.e.raiding).toBeNull();
     expect(u.api.now).toBeNull();
     expect(u.e.raidDue).toBeGreaterThan(RAID.afterCalledOff - 5);
-    for (const bad of [undefined, null, 3, 'x', { n: 'a', siege: null, armed: 'b', next: 'boo' }]) expect(townAttack.read(bad)).toEqual({ n: 0, siege: -99, armed: null, next: null });
+    for (const bad of [undefined, null, 3, 'x', { n: 'a', siege: null, armed: 'b', next: 'boo', loot: 'gone' }]) expect(townAttack.read(bad)).toEqual({ n: 0, siege: -99, next: null, loot: null });
   });
 });
 
