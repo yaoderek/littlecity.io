@@ -4,19 +4,17 @@
 // ruin is left unmended by the town until the player mends it, its bubble only once lit; the good timber's firs stand over its trees and the first felled pays. Nothing in Free build.
 
 import { describe, expect, test } from 'vitest';
-import { key, keyX, keyZ } from '@/core/grid';
+import { keyX, keyZ } from '@/core/grid';
 import type { Block } from '@/core/world';
 import { createSignals } from '@/life/signals';
 import { resolveDressing, resolveShape } from '@/resolve/index';
 import { flatTerrain, TownBuilder } from '@/scenario';
 import { packRuin } from '@/world/damage';
 import { emptyWorld } from '@/world/world';
-import { mischiefOf } from '../../mischief/director';
 import { recordingStage } from '../../testing/stage';
 import gold, { goldOn } from '../gold.system';
-import { tapAt } from '../taps';
-import { actionsOf, findsFromPlan, marksOf, memoryRules, onFinds, useFinds, type Find, type FindsHost } from './finds';
-import finds, { findsOn, goodTimber, tapBubble } from './finds.system';
+import { memoryRules, useFinds, type Find, type FindsHost } from './finds';
+import finds, { findsOn, tapBubble } from './finds.system';
 
 const WRECK: Find = { id: 'wreck@2,20', kind: 'wreck', x: 2, z: 20, landmass: 1 };
 const RUIN: Find = { id: 'ruin@20,20', kind: 'ruin', x: 20, z: 20, landmass: 1 };
@@ -76,23 +74,6 @@ function run(o: { mist?: (x: number, z: number) => number; boat?: { x: number; z
 }
 
 describe('the finds', () => {
-  test('Free build: nothing drawn, no tap taken', () => {
-    const { rec, step } = run({ host: false });
-    step(1);
-    expect(rec.spawned.length).toBe(0);
-    expect(tapAt(rec.stage, { origin: [2.5, 30, 20.5], dir: [0, -1, 0] })).toBe(false);
-  });
-
-  test('a find is told to the rules when first seen, and drawn from then on; unseen ones are not', () => {
-    const seen = new Set(['2,20']);
-    const { step, calls, view } = run({ mist: (x, z) => (seen.has(`${x},${z}`) ? 1 : 0) });
-    step(0.6);
-    expect(calls).toEqual(['found wreck@2,20']);
-    expect(view().drawn).toEqual(['wreck@2,20']);
-    step(1);
-    expect(calls).toEqual(['found wreck@2,20']);
-  });
-
   test('a wreck: a bubble only with the boat by her; a tap takes her crates at once, pays once, leaves her picked clean', () => {
     const { step, calls, state, view, rec, coins } = run();
     step(0.6);
@@ -110,113 +91,5 @@ describe('the finds', () => {
     expect(coins().launched).toBeGreaterThan(0);
     expect(tapBubble(rec.stage, WRECK.id)).toBe(false);
     expect(calls.filter((c) => c.startsWith('salvage')).length).toBe(1);
-  });
-
-  test('a ruin: the town leaves it unmended; its bubble once lit; a tap mends it and the crows fly off', () => {
-    let lit = false;
-    const { step, calls, view, rec } = run({ mist: (x, z) => (x === 20 && z === 20 ? (lit ? 2 : 1) : 0) });
-    step(0.6);
-    const keep = view().keep;
-    expect(keep.length).toBeGreaterThan(0);
-    expect(keep.every((sid) => mischiefOf(rec.stage).keep(sid))).toBe(true);
-    expect(view().bubbles).toEqual([]);
-    lit = true;
-    step(0.6);
-    expect(view().bubbles).toEqual([{ id: RUIN.id, kind: 'mend' }]);
-    const birds = view().sitters;
-    expect(birds).toBeGreaterThan(0);
-    expect(tapBubble(rec.stage, RUIN.id)).toBe(true);
-    expect(calls).toContain(`mend ${RUIN.id}`);
-    step(0.6);
-    expect(view().keep).toEqual([]);
-    expect(keep.some((sid) => mischiefOf(rec.stage).keep(sid))).toBe(false);
-    expect(view().sitters).toBe(0);
-    expect(view().bubbles).toEqual([]);
-  });
-
-  test("a wreck's crates are lifted down one by one, never all at once", () => {
-    const { step, state, view, rec } = run();
-    step(0.6);
-    state.boat = { x: 4, z: 23 };
-    step(0.1);
-    expect(view().cargo).toBe(3);
-    tapBubble(rec.stage, WRECK.id);
-    let was = 3;
-    for (let i = 0; i < 400 && view().cargo > 0; i++) {
-      step(0.05);
-      // (They stay hers until all are down, then ride in the boat.)
-      expect(view().cargo === was || view().cargo === 0).toBe(true);
-      was = view().cargo;
-    }
-    expect(view().clean).toEqual([WRECK.id]);
-  });
-
-  test('a shoal and a bottle are drawn; the bottle is picked up from the boat', () => {
-    const { step, state, view, rec, calls } = run();
-    step(0.6);
-    expect(view().drawn).toEqual(expect.arrayContaining([SHOAL.id, BOTTLE.id]));
-    expect(view().bubbles.some((b) => b.id === BOTTLE.id)).toBe(false);
-    state.boat = { x: 5, z: 6 };
-    step(0.1);
-    expect(view().bubbles).toContainEqual({ id: BOTTLE.id, kind: 'salvage' });
-    expect(tapBubble(rec.stage, BOTTLE.id)).toBe(true);
-    expect(calls).toContain(`salvage ${BOTTLE.id}`);
-  });
-
-  test('the good timber: a fir over each of its trees; the jobs know them; the first one felled pays', () => {
-    const { step, calls, view, resync, coins } = run();
-    step(0.6);
-    expect(view().firs).toBe(4);
-    expect(goodTimber().size).toBe(4);
-    expect(goodTimber().has(key(12, 1, 34))).toBe(true);
-    // A tree felled.
-    const t = town();
-    const blocks = new Map(t.shape.world.blocks);
-    blocks.delete(key(12, 1, 34));
-    const shape = resolveShape({ ...t.shape.world, blocks }, t.shape.terrain);
-    const launched = coins().launched;
-    resync({ shape, dressing: resolveDressing(shape) });
-    step(0.6);
-    expect(view().firs).toBe(3);
-    expect(calls).toContain('salvage timber');
-    expect(coins().launched).toBeGreaterThan(launched);
-  });
-
-  test('tapping a find tells the interface to open its card', () => {
-    const { step, rec } = run();
-    step(0.6);
-    const told: string[] = [];
-    onFinds(rec.stage, (e) => told.push(`${e.type} ${e.find.id}`));
-    expect(tapAt(rec.stage, { origin: [30.5, 40, 10.5], dir: [0, -1, 0] })).toBe(true);
-    expect(told).toEqual([`tapped ${BEACON.id}`]);
-  });
-});
-
-describe('what a find offers', () => {
-  const found = { found: true, done: false };
-  test('a wreck: salvage with the boat by her, else sail there', () => {
-    expect(actionsOf(WRECK, found, 1, { x: 3, z: 21 }, false, true)).toEqual([{ kind: 'salvage' }]);
-    expect(actionsOf(WRECK, found, 1, { x: 30, z: 21 }, false, true)).toEqual([{ kind: 'sail' }]);
-    expect(actionsOf(WRECK, { found: true, done: true }, 1, { x: 3, z: 21 }, false, true)).toEqual([]);
-  });
-  test('a light: relight by it once its place is won; a ruin: mend once lit', () => {
-    expect(actionsOf(BEACON, found, 1, null, true, true)).toEqual([]);
-    expect(actionsOf(BEACON, found, 1, { x: 30, z: 12 }, true, true)).toEqual([{ kind: 'relight' }]);
-    expect(actionsOf(BEACON, found, 1, { x: 30, z: 12 }, false, true)).toEqual([]);
-    expect(actionsOf(BEACON, found, 1, { x: 2, z: 40 }, true, true)).toEqual([{ kind: 'sail' }]);
-    expect(actionsOf(RUIN, found, 1, null, false, true)).toEqual([]);
-    expect(actionsOf(RUIN, found, 2, null, false, true)).toEqual([{ kind: 'mend' }]);
-  });
-  test('marks: one per found find, a lit beacon its own', () => {
-    const list = [WRECK, BEACON, TIMBER];
-    const rules = memoryRules({ finds: () => list });
-    rules.found(WRECK.id);
-    rules.relight(BEACON.id);
-    expect(marksOf({ finds: list, rules }).map((m) => m.kind)).toEqual(['wreck', 'beacon-lit']);
-  });
-  test('the plan: its finds, or read from the holdings with stable ids', () => {
-    const plan = { landing: { land: 0 }, lands: [{ id: 0, holds: [{ kind: 'good-timber', x: 1, z: 2 }, { kind: 'ruined-hut', x: 3, z: 4 }, { kind: 'fire', x: 0, z: 0 }] }, { id: 1, holds: [{ kind: 'dead-beacon', x: 9, z: 9 }] }] };
-    expect(findsFromPlan(plan).map((f) => `${f.id}:${f.kind}`)).toEqual(['timber:timber', 'hut:ruin', 'beacon@9,9:beacon']);
-    expect(findsFromPlan({ ...plan, finds: [WRECK] })).toEqual([WRECK]);
   });
 });

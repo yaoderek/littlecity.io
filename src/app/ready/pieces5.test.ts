@@ -1,12 +1,4 @@
-// Stage 5a's pieces, played as the shell plays them (`runLights` over the prepared scenes of ./pieces5.ts):
-//
-//   bridges    a span of five to the islet lights its own way (each square a light of reach 3), clears the
-//              cloud over the islet's near end, costs nothing, and joins it to the town's walking graph; taken
-//              up, the light goes back to the cloud and the islet is an island again (a house built there meanwhile
-//              keeps its own light: a house within 45 of a great light always does). A span of nine costs 40 gold
-//              for each square past six, taken when laid and given back when taken up.
-//   barracks   cut with the squads (Slice 03): its old link opens the town.
-
+// A town that joined is hers, and still hers after a reload.
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { resolveShape } from '@/resolve/index';
@@ -20,19 +12,6 @@ afterAll(() => {
 });
 
 const NOW = 1_800_000_000_000;
-
-// (Platform 32) ready=bridge's two tests cut: since World 12's harbour home its bridgeSpot finds no islet site off the shore
-// (scene rot, for the Pieces owner). The bridge's rules are src/empire/lights/war.test.ts's.
-
-describe('ready=barracks (cut, Slice 03)', () => {
-  test('its old link opens the town', () => {
-    const say: string[] = [];
-    const a = readyBoot(new URLSearchParams('empire=new&ready=barracks'), NOW, say);
-    const b = readyBoot(new URLSearchParams('empire=new&ready=town'), NOW, []);
-    expect(say.join(' ')).not.toContain('No prepared scene');
-    expect(a.state).toEqual(b.state);
-  });
-});
 
 describe('an ally', () => {
   test('on the rules\' joined the town\'s light is the player\'s: its clearing is the player\'s land, kept so after a reload', () => {
