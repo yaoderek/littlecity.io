@@ -118,6 +118,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     held = t;
   };
 
+  // The loading drawing, on the page's own paper, stays until there is a first picture to follow it.
+  const drawing = typeof document.querySelector === 'function' ? document.querySelector<HTMLElement>('.lc-loading') : null;
   let stopped = false;
   /** (Slice 04b) The tap that hurries the film: when (performance.now) and where the film's clock was. */
   let hurry: { at: number; from: number } | null = null;
@@ -186,7 +188,6 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   const early = typeof document.querySelector === 'function' ? document.querySelector<HTMLDivElement>('[data-ui="opening-veil"]') : null;
   if (none) {
     early?.remove();
-    document.querySelector?.('.lc-loading')?.remove();
     // No film: the hand-over as soon as the landing is up.
     const wait = (n: number): void => {
       if (landfallFilm(stage)?.beach || n > 600) handOver(false);
@@ -202,8 +203,6 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   setAtHelm(true);
   for (const k of GUARDED) window.addEventListener(k, guard, true);
   window.addEventListener('pagehide', leave, { once: true });
-  // The loading drawing, on the page's own paper, stays until there is a first picture to follow it.
-  const drawing = typeof document.querySelector === 'function' ? document.querySelector<HTMLElement>('.lc-loading') : null;
   /** The game itself is up (its own first picture drawn): only then may it stop drawing under the film. */
   const gameUp = (): boolean => !drawing || drawing.dataset.state === 'done';
   const veil = early ?? document.createElement('div');
