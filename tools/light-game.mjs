@@ -20,7 +20,7 @@ try {
     try {
       await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 60000 });
       await page.waitForTimeout(500);
-      await page.evaluate((up) => window.__lc.jobs.frame.testInput({ dy: -up }), Number(flags.up ?? 120));
+      await page.evaluate((up) => window.__lc.jobs.frame.testInput({ dy: -up }), Number(flags.up ?? 0));
       await page.waitForTimeout(Number(flags.wait ?? 2.5) * 1000);
       const gaps = await page.evaluate(() => new Promise((done) => {
         const out = [];

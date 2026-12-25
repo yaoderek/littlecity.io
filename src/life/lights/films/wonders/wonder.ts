@@ -12,6 +12,7 @@ import type { WeatherSignal } from '@/life/season';
 import { slotBox, slotOf } from '@/world/big/chart';
 import { wonderOf } from '@/world/big/wonders';
 import { lighthouseName } from '../../lighthouses/chain';
+import { seaOf } from '../../sea/show';
 import { sightOf, wonderLightId } from '../../sea/first-sight/first-sight';
 import { momentOf } from '../../sound/hooks';
 import { appView } from '../../view';
@@ -99,6 +100,8 @@ export interface WonderFilm {
   seconds: number;
   named: number;
   still: number;
+  /** Too tall for the helm's view at rest: the first time, the camera comes home to it lifted this far (degrees). */
+  lifts?: number;
   /** `her`: where she lies. */
   shots(s: Sight, her: { readonly x: number; readonly z: number }): readonly Shot[];
   plays(k: FilmKit, s: Sight): WonderPlay;
@@ -207,7 +210,10 @@ export function defineWonder(d: WonderFilm): Film {
           }
           play.step(t, dt, signals);
         },
-        leave: (skipped) => void (going = skipped ? LEAVES.skipped : LEAVES.long),
+        leave(skipped) {
+          going = skipped ? LEAVES.skipped : LEAVES.long;
+          if (d.lifts && !again) seaOf(k.stage)?.lookUp?.(d.lifts);
+        },
         after: () => left > 0,
         close() {
           play.close();
