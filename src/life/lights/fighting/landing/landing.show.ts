@@ -2,7 +2,7 @@
 // a pale one (so it reads on dark water), and a red round in it that fills to the ring as the ball comes down; then both
 // are gone in the splash. The family of a boss's signs (../wonder-fights/signs.ts): the same red, filling the same way.
 //
-// Two instances a ball, from pools; with no ball in the air nothing here is moved. A film shows the sea without them.
+// At the helm it is drawn over her gun smoke, not in it (`OVER`). Two instances a ball, from pools; with no ball in the air nothing here is moved. A film shows the sea without them.
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
@@ -15,7 +15,9 @@ import { empireOf } from '@/life/lights/empire';
 import { filmShown } from '@/life/lights/films/hold';
 import { lying } from '@/life/lights/sea/life/sealife.meshes';
 import { seaOf } from '@/life/lights/sea/show';
+import { appView } from '@/life/lights/view';
 import { place } from '@/life/motion/pose';
+import type { EyePose } from '@/render/api';
 import { cached } from '@/parts/lights/art';
 import { flat } from '@/parts/actors/boats/hull';
 import duel from '../duel/duel.rules';
@@ -30,6 +32,11 @@ const OWN = -2;
 const TAU = Math.PI * 2;
 /** Over the water (world units): the round, then its ring over it; above the wakes and the foam, under a hull's side. */
 const LIFT = { fill: 0.045, ring: 0.06 } as const;
+/**
+ * How high over the water it is drawn at the helm (world units), slid up the line to the eye and drawn as much smaller, so
+ * on the screen it lies just where it lay on the water, but over the powder smoke along her rail and her hull's side.
+ */
+const OVER = 2.4;
 /** Most balls marked at once: a ship of the line's broadside and two frigates'. */
 const CAP = 40;
 
@@ -71,13 +78,18 @@ interface State {
   m: number[];
 }
 
-function draw(st: State, c: Circle, clear: number): void {
+/** The share of the way from the water to the eye that a circle is slid (0: no helm's eye, or one too low). */
+const slide = (eye: readonly number[] | null): number => (eye && eye[1]! > SEA_Y + 2 * OVER ? OVER / (eye[1]! - SEA_Y) : 0);
+
+function draw(st: State, c: Circle, clear: number, eye: readonly number[] | null): void {
   const come = Math.min(1, (c.e * LANDING.shown) / LANDING.up), a = c.strong * come * clear;
   const ring = st.rings.next(), fill = st.fills.next();
-  ring?.setMatrix(place(c.x, SEA_Y + LIFT.ring, c.z, 0, c.r, 1, c.r, st.m));
+  const k = slide(eye), e = eye ?? [0, 0, 0];
+  const x = c.x + (e[0]! - c.x) * k, y = SEA_Y + (e[1]! - SEA_Y) * k, z = c.z + (e[2]! - c.z) * k, r = c.r * (1 - k);
+  ring?.setMatrix(place(x, y + LIFT.ring, z, 0, r, 1, r, st.m));
   ring?.setParams(a, 0, OWN);
-  const f = Math.max(0.02, c.r * 0.86 * c.e);
-  fill?.setMatrix(place(c.x, SEA_Y + LIFT.fill, c.z, 0, f, 1, f, st.m));
+  const f = Math.max(0.02, r * 0.86 * c.e);
+  fill?.setMatrix(place(x, y + LIFT.fill, z, 0, f, 1, f, st.m));
   fill?.setParams(0.7 * a, 0, OWN);
 }
 
@@ -95,19 +107,20 @@ export default defineSystem<State>({
     const clear = 1 - filmShown();
     const voyage = seaOf(st.stage)?.voyage;
     const helm = voyage?.helm ? craftKey(voyage.craft as Parameters<typeof craftKey>[0]) : null;
+    const eye = voyage?.helm ? ((appView()?.getEyeCamera?.() as EyePose | null | undefined)?.eye ?? null) : null;
     const wet = (x: number, z: number): boolean => !voyage || !voyage.solid(x, z);
     for (const b of balls) {
       const age = (st.ages.get(b) ?? -dt) + dt;
       st.ages.set(b, age);
       const c = clear > 0.05 && wet(b.x, b.z) ? circleOf(b, b.lands - b.fired - age, helm) : null;
       if (!c) continue;
-      draw(st, c, clear);
+      draw(st, c, clear, eye);
       st.up = true;
     }
     for (const b of theirs) {
       const gone = b.by === 'them' && b.cell === null && clear > 0.05 ? goneOf(b.flight - b.age) : null;
       if (gone === null || !wet(b.to.x, b.to.z)) continue;
-      draw(st, { x: b.to.x, z: b.to.z, r: LANDING.one, e: gone, strong: LANDING.hers }, clear);
+      draw(st, { x: b.to.x, z: b.to.z, r: LANDING.one, e: gone, strong: LANDING.hers }, clear, eye);
       st.up = true;
     }
     st.rings.end();
