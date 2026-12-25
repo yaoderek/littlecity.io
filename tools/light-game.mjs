@@ -36,6 +36,11 @@ try {
     } catch (e) {
       console.log(name, String(e).split('\n')[0]);
     }
+    if (flags.key) {
+      // One key pressed, and what is there --after seconds later.
+      await page.keyboard.press(flags.key);
+      await page.waitForTimeout(Number(flags.after ?? 8) * 1000);
+    }
     if (flags.film) {
       // A film skipped as soon as it plays: what the helm has when it is handed back.
       await page.waitForFunction(() => document.documentElement.classList.contains('lc-filming'), null, { timeout: 40000 }).catch(() => console.log('  no film'));
@@ -63,7 +68,9 @@ try {
         const l = [...window.__lc.lights.lighthouses()].sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
         const solid = await load('/src/life/lights/fighting/blast/solid.ts');
         const top = solid.solidTop(l.x + 0.01, l.z), y = (top ?? 0) * up;
-        return { light: l.id, top, boat: { x: b.x, z: b.z }, aim: guns?.aim({ x: l.x, z: l.z, y }) ?? null, fired: guns?.fireAt({ x: l.x, z: l.z, y }) ?? null };
+        const n = [window.__lc.nations?.world].flat().find((q) => q?.id === 'red-sails');
+        const met = n && [1, 3, 5].map((h) => solid.inSolid(n.x + 0.6, n.level * 0.8 + h, n.z + 0.5) !== null);
+        return { light: l.id, top, fort: met, boat: { x: b.x, z: b.z }, aim: guns?.aim({ x: l.x, z: l.z, y }) ?? null, fired: guns?.fireAt({ x: l.x, z: l.z, y }) ?? null };
       }, Number(flags.hit));
       console.log('  hit', JSON.stringify(said));
       for (let i = 0; i < 44; i++) await page.screenshot({ path: path.join(OUT, `${flags.label ?? 'a'}-${scene}-hit${String(i).padStart(2, '0')}.jpg`), type: 'jpeg', quality: 85, clip: { x: 420, y: 60, width: 600, height: 500 } });
