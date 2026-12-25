@@ -16,7 +16,7 @@
 // `raidOver(id, { repelled, burnt, stolen })` (./ledger.ts). Nothing is kept: a page closed mid-raid leaves
 // the rules to close it themselves (with nothing lost), and nothing plays twice.
 
-import { keyX, keyZ, withScanBox, type CellKey } from '@/core/grid';
+import { keyX, keyY, keyZ, withScanBox, type CellKey } from '@/core/grid';
 import { KINDS } from '@/core/kinds';
 import type { EmpireEvents, RaidSaid } from '@/empire/lights-api';
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -41,6 +41,7 @@ import { appView } from '../view';
 import { raiderOf } from '../fighting/raiders';
 import { RAID as PLAN } from '@/empire/lights/fighting/tuning';
 import { buildingsNear, dropKept, keepFrame, keepRaid, keptState, outcomeFor, raidPlaceOf, sayWarning, scriptFor, stopRaider, stopShip, type Kept, type KeptState, type KeptTimes } from './kept';
+import { goldBy, handOver, runawayOf, sacks, tellLanding, townAttackOf, type Runaway } from './robbed';
 import { cellsOfKind } from '@/world/standing';
 import { damagedCells } from '@/resolve/ruins';
 
@@ -128,6 +129,8 @@ interface State {
   /** (03b) The view is away from the home town (the raids held). */
   away: boolean;
   lookIn: number;
+  /** (Fighting 34) The longship off with her gold, till the rules sail it. */
+  runaway: Runaway | null;
 }
 
 /** Nations (Stage 5a): what the Nations owner hears of an assault played here. */
@@ -329,6 +332,10 @@ function keepTo(st: State, f: Fleet, raid: Raid, k: number, tail: number): void 
     if (!l) return;
     const beach = { x: l.x, z: l.z };
     const kind = raiderOf(st.empire, f.e.id)?.shape;
+    // (Fighting 34) They rob what earns most within their reach; her Walls hold them up, her people may drive them off.
+    const near = buildingsNear(shape, beach, ruinedNow(st.stage, shape));
+    const gold = f.e.first ? null : goldBy(st.stage, st.empire, { ...beach, y: keyY(l.cell) }, near);
+    const met = gold ? townAttackOf(st.empire)?.hinder(f.e.id, beach, gold) : null;
     f.kept = keepRaid(st.kept, {
       id: f.e.id,
       seed: (raid.seed ^ (f.e.id * 7919)) >>> 0,
@@ -336,8 +343,9 @@ function keepTo(st: State, f: Fleet, raid: Raid, k: number, tail: number): void 
       raiders: f.e.raiders,
       ships: f.ships,
       beach,
-      buildings: buildingsNear(shape, beach, ruinedNow(st.stage, shape)),
-      treasury: f.treasury === null ? null : { x: keyX(f.treasury) + 0.5, z: keyZ(f.treasury) + 0.5 },
+      buildings: near,
+      treasury: gold,
+      ...(met ?? {}),
       warned: f.e.warned,
       ...(kind ? { kind } : {}),
       // (Fighting 26b: under the bell's lead, as a scene asks, the bell was that long ago.)
@@ -374,7 +382,11 @@ function keptOver(st: State, k: Kept): readonly RaidSaid[] | null {
   st.reports.push({ id: k.id, report: r });
   if (st.dev.delete(k.id)) return null;
   const loss = st.empire?.raidOver(k.id, o) ?? null;
-  return loss?.said ?? null;
+  // (Fighting 34) Her gold runs for the sea now, and the line at the top has the sum: not said twice.
+  const chase = townAttackOf(st.empire)?.now?.loot;
+  if (!chase) return loss?.said ?? null;
+  st.runaway = runawayOf(k);
+  return loss?.said?.flatMap((x) => (x.key !== 'raid.lost' ? [x] : x.vars.burnt ? [{ ...x, vars: { ...x.vars, gold: 0 } }] : [])) ?? null;
 }
 
 /** The rules' hold on raids (a test's fake empire may have none). */
@@ -479,7 +491,7 @@ export default defineSystem<State>({
   create(ctx) {
     // (Fighting 26b) While a raid is on, in the town's view, only the raid speaks: no whale is told of over it.
     hushPassing(ctx.stage, () => !atHelm() && raidPlaceOf(ctx.stage) !== null);
-    return { stage: ctx.stage, empire: null, off: () => {}, ledger: new RaidLedger(), waiting: [], ours: new WeakMap(), before: new Map(), dev: new Set(), assaults: new Map(), knocked: new WeakSet(), reports: [], kept: keptState(ctx.stage), planned: new Set(), away: false, lookIn: 0 };
+    return { stage: ctx.stage, empire: null, off: () => {}, ledger: new RaidLedger(), waiting: [], ours: new WeakMap(), before: new Map(), dev: new Set(), assaults: new Map(), knocked: new WeakSet(), reports: [], kept: keptState(ctx.stage), planned: new Set(), away: false, lookIn: 0, runaway: null };
   },
   update(st, dt, _signals, ctx) {
     attach(st, defenceOf(ctx.stage));
@@ -501,6 +513,10 @@ export default defineSystem<State>({
       }
     }
     knockedOut(st);
+    const api = townAttackOf(st.empire);
+    for (const k of st.kept.raids) if (!k.over) sacks(k, st.kept.clock - k.bellAt);
+    tellLanding(st.stage, api, (raid) => st.ours.has(raid) && raid !== st.runaway?.raid, HULL);
+    if (st.runaway && handOver(st.stage, api, st.runaway, dt, HULL)) st.runaway = null;
   },
   dispose(st) {
     st.off();

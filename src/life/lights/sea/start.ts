@@ -1013,7 +1013,7 @@ export function startSea(host: SeaHost): Sea {
     if (!a || !to || !voyage.repaired || voyage.launching || voyage.craft.kind === 'dinghy' || hyp(to.x - b.x, to.z - b.z) < TRAVEL.home) return null;
     if (inFight()) return 'fight';
     if (!go) return 'ok';
-    const foe = a.ships.find((s) => s.mode !== 'sunk') ?? a.ships[0]!;
+    const foe = a.ships.find((s) => s.mode === 'runs') ?? a.ships.find((s) => s.mode !== 'sunk') ?? a.ships[0]!;
     return arrive({ x: to.x, z: to.z, heading: headingOf(foe.x - to.x, foe.z - to.z) }) ? 'ok' : null;
   };
   /** A foe near her, or one laying its guns on her: no going anywhere at once. */
