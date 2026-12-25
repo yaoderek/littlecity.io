@@ -695,7 +695,8 @@ export function createVoyage(host: VoyageHost): Voyage {
       return best;
     };
     const swings = (x: number, z: number): boolean => {
-      for (let h = 0; h < 360; h += 15) if (!hullFits(solid, x, z, h)) return false;
+      // (Clear of the sand as it is drawn, a little past the land's own columns: her stern stood on it as she came round.)
+      for (let a = 0; a < 24; a++) if (solid(x + Math.cos((a * Math.PI) / 12) * 3, z + Math.sin((a * Math.PI) / 12) * 3)) return false;
       return true;
     };
     if (host.wreck?.yaw !== undefined) {
@@ -704,7 +705,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       const at = (d: number): { x: number; z: number } => ({ x: w.x - fx * d, z: w.z - fz * d });
       if (!solid(w.x, w.z) && hullFits(solid, at(0.5).x, at(0.5).z, h)) return { ...at(0.5), heading: h };
       let first = -1;
-      for (let d = 0.5; d <= 9 && (first < 0 || d <= first + 3.5); d += 0.25) {
+      for (let d = 0.5; d <= 12 && (first < 0 || d <= first + 5); d += 0.25) {
         const q = at(d);
         if (first < 0 && hullFits(solid, q.x, q.z, h)) first = d;
         if (first >= 0 && swings(q.x, q.z)) return { ...q, heading: out(q.x, q.z) ?? h };
