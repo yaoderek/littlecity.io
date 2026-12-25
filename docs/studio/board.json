@@ -13,6 +13,16 @@
   ],
   "cards": [
     {
+      "id": "l07",
+      "title": "The new opening film: the lights went out",
+      "area": "Start & economy",
+      "ref": "Slice 07",
+      "state": "building",
+      "what": "38 seconds: a flight across the whole lit world, the lights dying one by one, a fast hand-animated storm, a silent dawn. First: the whole film roughed out and four finished frames.",
+      "links": [],
+      "updated": "2026-12-25T05:20:00.000Z"
+    },
+    {
       "id": "h33",
       "title": "The economy rebuilt: the first two hours",
       "area": "Start & economy",
