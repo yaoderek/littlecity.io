@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { createEmpire, type EmpireEvents } from '../lights-api';
 import { neighboursOf } from './neighbours/rules';
 import { drawDeals, stanceOf } from './neighbours/towns';
-import { inChapter4, play, TOWNS } from './testing';
+import { inChapter4, orchardTown, play, town, TOWNS } from './testing';
 import { BLOCK_PRICE, BOAT_EVERY, RATE, STANDING, TRADE } from './tuning';
 
 describe('standing', () => {
@@ -87,6 +87,25 @@ describe('the trader', () => {
     const paid = e.jobPaid('fishing', 1, 0).gold;
     expect(e.gold).toBe(g + paid + TRADE.fishLoad);
     expect(e.traderHere()!.deals[1]!.done).toBe(true);
+  });
+
+  test('(Home 31) the building a load was to come from is another by now: the load is sold all the same', () => {
+    const { e, at } = inChapter4(0);
+    play(e, BOAT_EVERY * 2, at);
+    const saved = JSON.parse(JSON.stringify(e.snapshot())) as { trader: { here: { deals: { kind: string; producer?: string }[] } } };
+    saved.trader.here.deals[1]!.producer = 'orchard@999999';
+    const again = createEmpire(1, saved, 0);
+    again.setTowns(TOWNS);
+    const t = town(orchardTown);
+    again.see(t.world, t.shape, t.dressing, null);
+    const load = again.traderHere()!.deals[1]!;
+    if (load.kind !== 'buy-load') throw new Error('a load');
+    const r = again.deal('hale', 1);
+    if (!r.ok || !r.gathering) throw new Error('a gathering');
+    const before = again.gold;
+    again.carried(r.gathering.id, r.gathering.stops.length - 1);
+    expect(again.gold).toBe(before + load.gold);
+    expect(again.traderHere()!.deals[1]!.done).toBe(true);
   });
 
   test('buying her blocks: gold for blocks at once; refused without the gold; gone when she has left', () => {

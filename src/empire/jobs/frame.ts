@@ -71,6 +71,11 @@ export interface JobFrame {
    * leaves). True: Escape was used there, the job goes on.
    */
   escapeFirst: (() => boolean) | null;
+  /**
+   * (Home 31) A card or the map is up at the helm (`who`), or put away: while any is, the cursor is the player's (the view
+   * holds, she sails on by the keys, no key or click takes the cursor back); after it, the helm takes it as it was.
+   */
+  hand(who: string, on: boolean): void;
   /** (Sea 29) A key a job's own drawing takes first (the mortar's R at the helm): true, it was taken. */
   keyFirst: ((e: KeyboardEvent) => boolean) | null;
   dispose(): void;
@@ -99,6 +104,9 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   let awayAt = -1e9;
   let forced: Partial<FrameInput> | null = null;
   let testHeld = false;
+  /** (Home 31) What holds the cursor free now (`hand`), and how the mouse was before. */
+  const lent = new Set<string>();
+  let before: JobFrame['mouse'] = 'free';
   /** The glide down to the job's eye or back up to the builder's view, and the job's own eye (where it glides to). */
   let glide: { dir: 'in' | 'out'; t: number; from: CameraPose; eye: EyePose | null; seconds: number } | null = null;
   let jobEye: EyePose | null = null;
@@ -137,7 +145,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   /** (Fighting 10d) The sea's helm holds the cursor (its view follows the mouse); the flagship's keeps it free to aim. */
   const holds = (): boolean => running?.id === 'helm';
   const lock = (): void => {
-    if (touch) return;
+    if (touch || lent.size > 0) return;
     try {
       const p = layer.requestPointerLock() as unknown as Promise<void> | undefined;
       if (p && typeof p.catch === 'function') p.catch(() => undefined);
@@ -473,6 +481,22 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     escapeFirst: null,
     keyFirst: null,
     el: layer,
+    hand(who, on) {
+      if (lent.has(who) === on || (on && (!running || !holds()))) return;
+      if (!on) {
+        lent.delete(who);
+        if (lent.size > 0 || !running || !holds()) return;
+        // (Where the page gave no hold before, the free cursor looks again; else it is taken back, now or at the next click.)
+        mouse = before === 'free' ? 'free' : 'freed';
+        if (before === 'locked') lock();
+        return;
+      }
+      if (lent.size === 0) before = mouse;
+      lent.add(who);
+      unlock();
+      gather.button(false);
+      freed();
+    },
     get mouse() {
       return mouse;
     },
@@ -544,6 +568,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
         hintLine.hidden = true;
         caption.hidden = true;
         letGo();
+        lent.clear();
         unlock();
         mouse = 'free';
         if (!glide) landed();

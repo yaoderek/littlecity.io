@@ -64,6 +64,7 @@ import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import type { TownView } from '@/render/api';
 import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { setLampReach } from '@/render/mist';
+import { isFilming } from '@/render/sea-storm';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { canvasBox, sizeOf } from '@/life/lights/boxes';
@@ -128,6 +129,8 @@ import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
 import { mountHelmChart } from './chart/chart';
 import { chartSource } from './chart/source';
+import { mountHelmButtons } from './chart/helm-buttons';
+import { mountWorldMap } from './chart/world-map';
 import { treasureKey } from './treasure/card';
 import './sea.css';
 import { createLead, HELP, helpFoe, wordsIn } from './touch/aim-help';
@@ -173,6 +176,8 @@ export interface SeaHost {
   tell(line: string): void;
   /** The interface is put away (a glide, a job). */
   hidden(): boolean;
+  /** (Home 31) The ship menu (ship, shop, fleet, trade) over the sea: whether there is one, opened on its last tab or put away. */
+  menu?: { ready(): boolean; toggle(): void; close(): void };
 }
 
 export interface Sea {
@@ -1066,7 +1071,31 @@ export function startSea(host: SeaHost): Sea {
   keysLine.textContent = keysText();
   layer.appendChild(keysLine);
   // (Sea 26) The helm's small chart, bottom left (./chart): the world map round her, turned with the view.
-  const chart = mountHelmChart(layer, chartSource({ view, voyage, empire, seen: (x, z) => host.field.seen(x, z) }), touch);
+  const charted = chartSource({ view, voyage, empire, seen: (x, z) => host.field.seen(x, z) });
+  // (Home 31) M, the button by the chart, or a phone's chart tapped: the world map over the sea; B: the ship menu.
+  let escapeWas: (() => boolean) | null = null;
+  const shutMap = (): boolean => worldMap.close();
+  const worldMap = mountWorldMap(layer, charted, {
+    touch,
+    opened(on) {
+      const f = host.jobs.frame;
+      f.hand('map', on);
+      if (on) [escapeWas, f.escapeFirst] = [f.escapeFirst, shutMap];
+      else if (f.escapeFirst === shutMap) f.escapeFirst = escapeWas;
+    },
+  });
+  const toggleMap = (): void => {
+    host.menu?.close();
+    worldMap.toggle();
+  };
+  const toggleMenu = (): boolean => {
+    if (!host.menu?.ready()) return false;
+    worldMap.close();
+    host.menu.toggle();
+    return true;
+  };
+  const helmButtons = mountHelmButtons(layer, { touch, map: toggleMap, ship: () => void toggleMenu() });
+  const chart = mountHelmChart(layer, charted, touch, toggleMap);
   // (Platform 13) The passing lines (../tag/passing.ts): at a job one line of the keys line's look just above it
   // (and above the frame's own line when it shows), in the town view the toast.
   const passing = mountPassing(layer, () => {
@@ -1581,7 +1610,17 @@ export function startSea(host: SeaHost): Sea {
       e.preventDefault();
       return true;
     }
-    // (Sea 42) M brings the treasure map out; its numbers while it is open.
+    // (Home 31) M the world map, B the ship menu: in town as here.
+    if (host.jobs.frame.active === 'helm' && voyage.helm && !host.jobs.frame.gliding && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (e.code === 'KeyM') toggleMap();
+      else if (e.code !== 'KeyB' || !toggleMenu()) return helmKey(e);
+      e.preventDefault();
+      return true;
+    }
+    return helmKey(e);
+  };
+  const helmKey = (e: KeyboardEvent): boolean => {
+    // (Sea 42) N brings the treasure map out; its numbers while it is open.
     if (host.jobs.frame.active === 'helm' && treasureKey(e)) {
       e.preventDefault();
       return true;
@@ -1724,7 +1763,11 @@ export function startSea(host: SeaHost): Sea {
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
-      chart.step(dt, atHelm && voyage.helm && !host.jobs.frame.gliding);
+      // (A film's view is the film's: the map is put away for it.)
+      const charting = atHelm && voyage.helm && !host.jobs.frame.gliding && !isFilming();
+      worldMap.step(dt, charting);
+      chart.step(dt, charting && !worldMap.open);
+      helmButtons.show(charting, host.menu?.ready() ?? false);
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
@@ -2057,6 +2100,8 @@ export function startSea(host: SeaHost): Sea {
     },
     dispose() {
       offFound();
+      worldMap.dispose();
+      helmButtons.dispose();
       chart.dispose();
       thumbs?.dispose();
       wonderTag.remove();

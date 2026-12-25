@@ -119,6 +119,16 @@ function defences(ctx: Ctx, w: World, inTown: (x: number, z: number) => boolean)
   return { guns, walls };
 }
 
+/** (Home 31) What of the town's defence these cells of hers are (a gun, a tower, a castle, her wall), or null. */
+export function defendsWith(ctx: Ctx, cells: readonly CellKey[]): GunKind | 'wall' | null {
+  const w = ctx.world, home = ctx.homeTownsAt[0];
+  if (!w || !home || !cells.some((c) => DEFEND.has(w.blocks.get(c)?.kind ?? ''))) return null;
+  const { guns, walls } = defences(ctx, w, (x, z) => Math.hypot(x - home.x, z - home.z) <= TOWN_R);
+  const own = new Set(cells);
+  return guns.find((g) => own.has(g.cell))?.kind ?? (cells.some((c) => walls.get(colOf(keyX(c), keyZ(c))) !== undefined && w.blocks.get(c)?.kind === 'wall') ? 'wall' : null);
+}
+const DEFEND: ReadonlySet<string> = new Set(['cannon', 'tower', 'marble', 'wall']);
+
 /** The wall of hers a ball from (x, z) to the target meets in its last `reach` columns, or null. */
 export function wallOnWay(walls: ReadonlyMap<number, CellKey>, from: { x: number; z: number }, to: { x: number; z: number }, reach = 7): CellKey | null {
   if (walls.size === 0) return null;

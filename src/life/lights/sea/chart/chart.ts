@@ -22,7 +22,7 @@
 //               is on the chart: the map's marks are its own (src/render/mapmarks.ts `marksOfMask`), the places ./source.ts
 //
 // (Look 04) On a phone it is half the size, top right, with no names and no N (a place's name is a tap away): a tap opens
-// it over the sea as the map, TOUCH.wide columns to its rim with every name, and the next tap (anywhere) puts it back.
+// the world map (Home 31, ./world-map.ts).
 //
 // With a mouse nothing on it is clicked: it is a picture (pointer-events none). The pure parts (where a point stands on the turned
 // chart; the picture's slide and turn) are tested in Node; the rest needs a document.
@@ -38,8 +38,8 @@ import './chart.css';
 
 /** The chart: its width on the screen (CSS pixels), columns from her to its rim, seconds between paintings, and how much larger than the rim the painting is (it slides under the rim between paintings). */
 export const CHART = { size: 168, reach: 44, every: 0.25, margin: 1.2 } as const;
-/** (Look 04) On a phone: its width, and opened by a tap: at most this wide, the space kept round it, columns to its rim, seconds between paintings, and its marks' and lettering's size. */
-export const TOUCH = { size: 84, open: 460, room: 28, wide: 100, every: 0.6, marks: 1.35 } as const;
+/** (Look 04) On a phone: its width. (Home 31: a tap on it opens the world map, ./world-map.ts.) */
+export const TOUCH = { size: 84 } as const;
 /** Mark sizes on the chart (CSS pixels): a drawing's box, her boat's, a dot's radius, the target's ring, the next lighthouse's disc. */
 const SIZE = { art: 17, boat: 21, dot: 3.2, ring: 6.4, goal: 10.5 } as const;
 /** (World 16) A name on the chart: its lettering's size and box height (CSS pixels), the paper edge round it. */
@@ -113,8 +113,8 @@ export interface ChartSource {
    * lies. Left out, or null: none. Read every frame.
    */
   hunt?(): { route: { readonly pts: readonly { x: number; z: number }[]; readonly at: number } | null; x: { x: number; z: number } | null; lead: { x: number; z: number } | null; /** (Sea 44) The next gate of a race. */ gate?: { x: number; z: number } | null } | null;
-  /** What stands still: her lighthouses and the dead ones she has seen, and the places the map marks (dots). Read a few times a second. */
-  still(): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[]; goal?: { x: number; z: number } | null };
+  /** What stands still: her lighthouses and the dead ones she has seen, and the places the map marks (dots). Read a few times a second. (Home 31: `reach` columns from her, the world map's all.) */
+  still(reach?: number): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[]; goal?: { x: number; z: number } | null };
 }
 
 export interface HelmChart {
@@ -177,11 +177,10 @@ export function layChartNames(names: readonly ChartName[], marks: readonly Box[]
   return out;
 }
 
-export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = false): HelmChart {
+export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = false, tapped?: () => void): HelmChart {
   const dpr = Math.min(2, Math.max(1, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
-  /** (Look 04) Its width now, and the painting's (a phone's opens and closes). `big`: opened. */
-  let big = false;
-  let S: number = touch ? TOUCH.size : CHART.size, P = Math.round(S * CHART.margin);
+  /** (Look 04) Its width, and the painting's. */
+  const S: number = touch ? TOUCH.size : CHART.size, P = Math.round(S * CHART.margin);
   const el = document.createElement('div');
   el.className = `lc-helm-chart${touch ? ' lc-helm-chart-touch' : ''}`;
   el.dataset.ui = 'helm-chart';
@@ -202,7 +201,6 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
   el.append(disc, nTag);
   parent.appendChild(el);
   const sized = (): void => {
-    P = Math.round(S * CHART.margin);
     map.style.width = map.style.height = `${P}px`;
     map.style.left = map.style.top = `${(S - P) / 2}px`;
     marks.width = marks.height = Math.round(S * dpr);
@@ -235,7 +233,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
 
   // (World 16) The names' lettering: the map's own face, small; each name's width measured once.
   const lettering = typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--lc-font').trim() : '';
-  const font = `600 ${touch ? 12 : NAME.px}px ${lettering || 'ui-rounded, system-ui, sans-serif'}`;
+  const font = `600 ${NAME.px}px ${lettering || 'ui-rounded, system-ui, sans-serif'}`;
   const widths = new Map<string, number>();
   // (Platform 33) The names are written on a canvas of their own that is never put on the page, and laid over the marks
   // as a picture: writing on one that is on the page made the browser work out the page's styles first, every frame.
@@ -266,26 +264,6 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
   /** (Fighting 23 §5) Columns to the rim, and CSS pixels a column, as last asked (a spyglass doubles the reach). */
   let reach: number = CHART.reach;
   let k = S / 2 / CHART.reach;
-  /** (Look 04) A phone's chart opened to the map, or put back. */
-  const open = (on: boolean): void => {
-    if (on === big) return;
-    big = on;
-    S = on ? Math.min(TOUCH.open, Math.min(window.innerWidth, window.innerHeight) - TOUCH.room) : TOUCH.size;
-    sized();
-    painted = null;
-    mapTransform = '';
-    [k, paintIn] = [S / 2 / reach, 0];
-    map.classList.remove('lc-helm-chart-on');
-    el.classList.toggle('lc-helm-chart-open', on);
-    // (Opened, the whole screen is its: the next tap anywhere puts it back.)
-    if (on) window.addEventListener('pointerdown', shut, true);
-    else window.removeEventListener('pointerdown', shut, true);
-  };
-  const shut = (e: Event): void => {
-    e.preventDefault();
-    e.stopPropagation();
-    open(false);
-  };
   if (touch) {
     el.setAttribute('role', 'button');
     el.setAttribute('aria-label', lines.line('chart.open'));
@@ -293,7 +271,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      open(true);
+      tapped?.();
     });
   }
 
@@ -301,7 +279,6 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     const her = src.her();
     const span = (reach * 2 * P) / S;
     src.view.chart?.({ x: her.x, z: her.z, span, px: P * dpr, css: k }, (p) => {
-      // (Look 04: or asked for before a phone's chart opened or closed.)
       if (!mg || p.css !== k) return p.bitmap.close();
       if (map.width !== p.px) map.width = map.height = p.px;
       mg.transferFromImageBitmap(p.bitmap);
@@ -343,8 +320,8 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       held.forget();
     }
     if (held.same()) return;
-    // (Look 04) A phone's: the marks a little smaller on the half-size round, a little bigger on the map.
-    const m1 = !touch ? 1 : big ? TOUCH.marks : 0.8;
+    // (Look 04) A phone's: the marks a little smaller on the half-size round.
+    const m1 = touch ? 0.8 : 1;
     const ART = SIZE.art * m1, BOAT = SIZE.boat * m1, DOT = SIZE.dot * m1;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, S, S);
@@ -439,7 +416,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       g.drawImage(atlas, artAt('beacon'), 0, cell, cell, p.x - b.x - b.w / 2 - ax * art, p.y - b.y - b.h / 2 - ay * art, art, art);
     }
     // The names, upright, in the map's lettering (ink over a paper edge), small.
-    if (wg && names.length > 0 && (!touch || big)) {
+    if (wg && names.length > 0 && !touch) {
       if (words.width !== marks.width) words.width = words.height = marks.width;
       wg.setTransform(1, 0, 0, 1, 0, 0);
       wg.clearRect(0, 0, words.width, words.height);
@@ -477,14 +454,13 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
         shownNow = shown;
         el.hidden = !shown;
         if (shown) paintIn = lightsIn = 0;
-        else open(false);
       }
       if (!shown) return;
       if ((lightsIn -= dt) <= 0) {
         lightsIn = 0.3;
         still = src.still();
       }
-      const r = (src.reach?.() ?? CHART.reach) * (big ? TOUCH.wide / CHART.reach : 1);
+      const r = src.reach?.() ?? CHART.reach;
       if (r !== reach) {
         // (A spyglass fitted or taken off: painted again at once at the new reach.)
         [reach, k, paintIn] = [r, S / 2 / r, 0];
@@ -492,13 +468,12 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
         map.classList.remove('lc-helm-chart-on');
       }
       if ((paintIn -= dt) <= 0) {
-        paintIn = big ? TOUCH.every : CHART.every;
+        paintIn = CHART.every;
         ask();
       }
       draw(dt);
     },
     dispose() {
-      open(false);
       el.remove();
     },
   };
