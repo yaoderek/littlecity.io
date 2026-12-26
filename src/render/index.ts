@@ -2834,7 +2834,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const lift = focusLift();
     if (!eyePose) noteMove(x, z);
     stepBig(x, z, lift);
-    const focalPixels = eyePose && !eyePose.stream ? height / (2 * Math.tan(eyePose.fov * Math.PI / 360)) : Infinity;
+    const focalPixels = eyePose && !eyePose.stream ? height / (2 * Math.tan(eyePose.fov * Math.PI / 360)) : opts.near ? opts.near * 6 : Infinity;
     // (Tiles 5) Filled again in place: nothing made a frame.
     if (ahead && performance.now() > ahead.till) ahead = null;
     const plan = streamPlan(chunkList, full, x, z, lift, focalPixels, framePlan, ahead);

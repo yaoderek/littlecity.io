@@ -90,6 +90,7 @@ import { decodeTown, encodeTown, isTall, loadTown } from '@/world/save';
 import type { PostTown } from '@/ui/forum-button';
 import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
 import { phoneSized, setLifeLow } from '@/life/quality';
+import { playing, wasClosed } from './closed';
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
 import { createTownWorker } from './town-worker';
@@ -310,6 +311,10 @@ if (lightsBoot) keepSize(canvas);
 // ?draw=packed or ?draw=plain: how the town's target is laid out (src/render/packed.ts), for the tests.
 const drawParam = params.get('draw');
 const phoneEmpire = !!lightsBoot && phoneSized() && window.matchMedia('(pointer: coarse)').matches;
+/** (Platform 35) A phone that closed the page in the middle of a game opens it again with less round her (?lighter=1: as if). */
+const lighter = phoneEmpire && (wasClosed() || params.get('lighter') === '1');
+const LIGHTER_NEAR = 44;
+if (phoneEmpire) playing(document.visibilityState !== 'hidden');
 /** How sharp the page is drawn is chosen as it goes (a script pins it: its pictures and times are of one level). */
 const qualityParam = params.get('quality');
 const automated = (navigator as { webdriver?: boolean }).webdriver === true;
@@ -320,6 +325,7 @@ const view = createTownView(canvas, {
   // (Platform 33) No opening, no storm in the sea's shaders.
   ...(lightsBoot && !lightsBoot.fresh ? { storm: false } : lightsBoot ? { stormAt: lightsBoot.plan.landing.fire } : {}),
   ...(lightsBoot && !phoneEmpire && (autoQuality || qualityParam !== null) ? { fineLevels: true } : {}),
+  ...(lighter ? { near: LIGHTER_NEAR } : {}),
 });
 startMark('view');
 // (Platform 31) In the Empire, life too small to be seen at this zoom sleeps hidden (src/life/tiny.ts).
@@ -1107,7 +1113,7 @@ if (lightsBoot && mineNow) {
     lazyShapes: true,
     worker: () => helper?.districts ?? null,
     soon: () => view.expecting?.() ?? null,
-    ...(phoneEmpire ? { shapeNear: PHONE_SHAPE_NEAR } : {}),
+    ...(phoneEmpire ? { shapeNear: lighter ? LIGHTER_NEAR : PHONE_SHAPE_NEAR } : {}),
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
     slice: { get ms() { return dressMs; }, now: () => performance.now() },
     at: () => {
@@ -1118,7 +1124,7 @@ if (lightsBoot && mineNow) {
     // dressed stays until the eye is far from it, as ever).
     get dressNear() {
       // (Platform 31) Nor for the builder's view zoomed out to the world's tiles (view.tiled): it dresses as it zooms in.
-      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : (phoneEmpire ? PHONE_DRESS_NEAR : DRESS_NEAR);
+      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : (lighter ? LIGHTER_NEAR : phoneEmpire ? PHONE_DRESS_NEAR : DRESS_NEAR);
     },
     // (Platform 31) Zoomed out to the world's tiles, nothing dressed lets its dressing go (life, the rules and the view
     // would all follow a new dressing as the view pans across the chart); they go once it zooms back in.
@@ -1363,10 +1369,12 @@ if (postParam !== null) {
 window.addEventListener('pagehide', (e) => {
   autosave.flush();
   lightsRun?.flush();
+  if (phoneEmpire) playing(false);
   // (Interface, Stage 3 join: the page left for good, not kept for back: the empire is put away.)
   if (!e.persisted) lightsRun?.dispose();
 });
 document.addEventListener('visibilitychange', () => {
+  if (phoneEmpire) playing(document.visibilityState !== 'hidden');
   if (document.visibilityState !== 'hidden') return;
   leaving();
   lightsRun?.flush();
