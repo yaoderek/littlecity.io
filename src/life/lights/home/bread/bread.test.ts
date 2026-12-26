@@ -47,9 +47,9 @@ test('four Garden squares for one Block: taken up it comes back, kept in the sav
   expect(st.e.blocks).toBe(b0 - 1);
   // Saved: her squares and their charge; a broken bag never throws.
   const snap = JSON.parse(JSON.stringify(st.e.snapshot())) as { content: Record<string, unknown> };
-  expect(snap.content.bread).toEqual({ mine: expect.any(Array), charged: 1 });
-  expect(rules.read({ mine: 'x', charged: -3 })).toEqual({ mine: [], charged: 0 });
-  expect(rules.read(undefined)).toEqual({ mine: [], charged: 0 });
+  expect(snap.content.bread).toEqual({ mine: expect.any(Array), charged: 1, old: 0 });
+  expect(rules.read({ mine: 'x', charged: -3 })).toEqual({ mine: [], charged: 0, old: 0 });
+  expect(rules.read(undefined)).toEqual({ mine: [], charged: 0, old: 0 });
   for (const [cx, cz] of four(x, z)) st.b.eraseFloor(cx, cz);
   st.look();
   st.tick(0.5);

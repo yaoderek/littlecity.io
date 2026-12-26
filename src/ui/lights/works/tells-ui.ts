@@ -11,6 +11,7 @@ import type { World } from '@/core/world';
 import type { Empire, Tells } from '@/empire/lights-api';
 import type { ShapePlan } from '@/resolve/plan';
 import type { Vec3 } from '@/core/mat4';
+import { STEP } from '@/empire/lights/home/tuning';
 import { el } from '../../dom';
 import { pickCell } from '../../pick';
 import { kindName, rateNumber } from '../words';
@@ -51,6 +52,21 @@ export function reachText(x: Tells, sails: boolean): string {
   return lines.line('tells.reach', { k: trim(times), towns: lines.line('tells.towns', { n: towns }), lights: lines.line('tells.lights', { n: lights }) });
 }
 
+/**
+ * (Home 39) What makes it, line by line, under what it pays: its own pay, the houses its roads bring, her reach. Only its own pay and
+ * nothing more: no line (the first already says it).
+ */
+export function whyText(x: Tells, sails: boolean): string[] {
+  const out: string[] = [], roads = x.roads, reach = reachText(x, sails);
+  if (x.own !== undefined && ((roads?.houses ?? 0) > 0 || (x.reach?.times ?? 1) > 1)) out.push(lines.line('tells.own', { n: rateNumber(x.own) }));
+  if (roads) {
+    const n = Math.min(roads.houses, roads.most), p = Math.round(roads.adds * 100);
+    out.push(n === 0 ? lines.line('tells.roads-none', { p: Math.round(STEP * 100) }) : lines.line(n < roads.most ? 'tells.roads' : 'tells.roads-full', { n, p }));
+  }
+  if (reach) out.push(reach);
+  return out;
+}
+
 export function createTellsUi(o: { empire(): Empire; plans(): { world: World; shape: ShapePlan }; worldToScreen(p: Vec3): readonly [number, number]; screenToRay(x: number, y: number): { origin: Vec3; dir: Vec3 } | undefined }): TellsUi {
   const tag = el('div', { class: 'lc-yard-tag lc-tells', attrs: { 'data-ui': 'tells', hidden: '' } });
   let pointer: { x: number; y: number } | null = null;
@@ -79,8 +95,8 @@ export function createTellsUi(o: { empire(): Empire; plans(): { world: World; sh
     let y = 0, sx = 0, sz = 0;
     for (const c of wide) [y, sx, sz] = [Math.max(y, keyY(c)), sx + keyX(c) + 0.5, sz + keyZ(c) + 0.5];
     on = { cells: new Set([cell, ...x.cells, ...(st?.cells ?? [])]), top: [sx / wide.length, (y + 1) * CELL_H + ROOF, sz / wide.length] };
-    const text = tellsText(x), why = reachText(x, o.empire().boat.repaired);
-    if (tag.textContent !== text + why) tag.replaceChildren(el('span', { text }), ...(why ? [el('small', { text: why })] : []));
+    const text = tellsText(x), why = whyText(x, o.empire().boat.repaired);
+    if (tag.textContent !== text + why.join('')) tag.replaceChildren(el('span', { text }), ...why.map((w) => el('small', { text: w })));
     tag.hidden = false;
   };
 

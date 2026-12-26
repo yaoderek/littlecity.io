@@ -4,6 +4,7 @@
 //                         "14 a minute", and less for a further one of a kind ("4.2 a minute · 2 here already"). Where a
 //                         works does not go, why, in one line ("Needs 3 trees close by"). Under a finger, which has no
 //                         hover, it is said for a moment over what was just laid.
+//   a field in hand       (Home 39) what it would pay more with these squares, and their Blocks: "+18/min"; the same while it is drawn
 //   the build bar         the same over its tile, for the tile under the pointer
 //   a standing works      glows under the pointer with nothing in hand; a click opens its card beside it: its level, what it
 //                         makes, what would make it better, and one button that builds it bigger
@@ -32,7 +33,9 @@ import type { Empire, Producer, ProducerKind } from '../api';
 import { blockIcon } from '../block-icon';
 import { cardBandIn } from '../bounds';
 import { COIN } from '../count';
-import { goldText, rateNumber } from '../words';
+import { goldText, rateNumber, rateText } from '../words';
+import { contentOf } from '@/empire/lights/shared/content';
+import breadRules from '@/life/lights/home/bread/bread.rules';
 import { holds } from '@/life/lights/boxes';
 import lines from './blockworks.lines';
 import greatLines from './great.lines';
@@ -86,7 +89,10 @@ export interface WorksUi {
   readonly el: HTMLElement;
   /** The piece in hand over the town: the item, the square it would stand on, and for a works its stamp, how many of it are laid at once; null: none. */
   /** (Home 36) `dark`: no light reaches the square: why, in the refusal's own words. */
-  placing(at: { item: ItemId; cell: CellKey; stamp?: Stamp | null; n?: number; dark?: boolean } | null): void;
+  /** (Home 39) `cells`: every square it would be laid on. */
+  placing(at: { item: ItemId; cell: CellKey; stamp?: Stamp | null; n?: number; dark?: boolean; cells?: readonly CellKey[] } | null): void;
+  /** (Home 39) A field drawn with the pointer held down, now at (x, y): what it has come to pay more, and cost; null: let go. */
+  painting(item: ItemId | null, x?: number, y?: number): void;
   /** Laid by a finger: what it makes is said over it for a moment. */
   laid(item: ItemId, cell: CellKey, good?: boolean): void;
   /** The pointer over the town (canvas pixels), or gone. */
@@ -249,6 +255,17 @@ export function createWorksUi(o: {
     const name = trayItem(item, true).label;
     return j.more > 0 ? `<span>${lines.line('blockworks.becomes-more', { k: j.more, name, n: j.level })}</span>` : `<span>${lines.line('blockworks.becomes', { name, n: j.level })}</span>${makesHtml(j)}`;
   };
+  /** (Home 39) What a field or an orchard is with these squares: "+18/min" and the Blocks they cost. */
+  const growsHtml = (gold: number, blocks: number): string =>
+    (gold > 0 ? `${COIN}<span>${rateText(gold)}</span>` : '') + (blocks > 0 ? `${BLOCK}<span>${blocks}</span>` : '');
+  const fieldHtml = (item: ItemId, cells: readonly CellKey[]): string => {
+    if (item !== 'garden' && item !== 'tree') return '';
+    const e = o.empire(), gold = e.wouldGrow?.(cells, item) ?? 0;
+    return item === 'garden' ? growsHtml(gold, contentOf(e, breadRules)?.costOf(cells.length) ?? 0) : gold > 0 ? growsHtml(gold, 0) : '';
+  };
+  /** All her fields' and orchards' pay now. */
+  const grown = (): number => o.empire().producers().reduce((n, p) => (p.kind === 'wheat-field' || p.kind === 'herb-garden' || p.kind === 'orchard' ? n + p.rate : n), 0);
+  let paint: { item: ItemId; x: number; y: number; gold: number; blocks: number } | null = null;
   let hovered: HTMLElement | null = null;
   const onTray = (ev: PointerEvent): void => {
     if (ev.pointerType === 'touch') return;
@@ -365,12 +382,18 @@ export function createWorksUi(o: {
         if (!why) return hide(tag);
         put(tag, `<span>${why}</span>`, true);
       } else {
-        const html = joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || ((p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false));
+        const html = joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || fieldHtml(p.item, p.cells ?? []) || ((p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false));
         if (!html) return hide(tag);
         put(tag, html, false);
       }
       const to = `translate(${(pointer.x + 16).toFixed(0)}px, ${(pointer.y + 18).toFixed(0)}px)`;
       if (tag.style.transform !== to) tag.style.transform = to;
+    },
+    painting(item, x = 0, y = 0) {
+      if (item !== 'garden' && item !== 'tree') paint = null;
+      else if (paint?.item === item) [paint.x, paint.y] = [x, y];
+      else paint = { item, x, y, gold: grown(), blocks: o.empire().blocks };
+      if (!paint) hide(tag);
     },
     laid(item, cell, good = false) {
       const e = o.empire();
@@ -419,6 +442,13 @@ export function createWorksUi(o: {
         }
       }
       if (map) hide(tag);
+      else if (paint) {
+        const html = growsHtml(Math.max(0, grown() - paint.gold), paint.blocks - o.empire().blocks);
+        if (html) {
+          put(tag, html, false);
+          tag.style.transform = `translate(${(paint.x + 16).toFixed(0)}px, ${(paint.y + 18).toFixed(0)}px)`;
+        } else hide(tag);
+      }
       const key = free && !map && pointer && !open ? under(pointer.x, pointer.y) : open;
       hoverGlow.paint(map ? null : key, key && !map ? screenOf(key) : null, key && !open ? named(byKey(key)!) : '');
       if (!open) return;

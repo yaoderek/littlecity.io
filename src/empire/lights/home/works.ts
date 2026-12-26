@@ -17,7 +17,7 @@
 import type { ProducerKind } from '../../lights-api';
 import { BLOCK_PRICE } from '../shared/tuning';
 import { DIR4, keyX, keyZ, type CellKey } from '@/core/grid';
-import { FACTORY, FURTHER, GROWS, MARKET, RATE, REACH_PAYS, WORKS } from './tuning';
+import { FACTORY, FURTHER, GROWS, MARKET, PIER_MORE, RATE, REACH_PAYS, SIZE, WORKS } from './tuning';
 
 export type WorkKind = 'sawpit' | 'quarry' | 'brickworks' | 'factory';
 export const WORK_KINDS: readonly WorkKind[] = ['sawpit', 'quarry', 'brickworks', 'factory'];
@@ -63,8 +63,25 @@ export function shareOf(kind: ProducerKind, n: number): number {
   return n < FURTHER.full ? 1 : Math.max(FURTHER.least, FURTHER.fall ** (n - FURTHER.full + 1));
 }
 
-/** Gold a second at that share, as it is said and paid: whole hundredths, never nothing. */
-export const paidAt = (full: number, share: number): number => (full <= 0 ? 0 : share === 1 ? full : Math.max(0.01, cents(full * share)));
+/** Gold a second at that share, as it is said and paid: never nothing. (Home 39: a house more is felt in it; never under the whole hundredths it once was.) */
+export const paidAt = (full: number, share: number): number => (full <= 0 ? 0 : share === 1 ? full : Math.max(0.01, cents(full * share), Math.round(full * share * 1e4) / 1e4));
+
+/** (Home 39) A shape's outline: the sides of its squares that look out of it. */
+function outline(cells: readonly CellKey[]): number {
+  const at = new Set(cells.map((c) => `${keyX(c)},${keyZ(c)}`));
+  let n = 0;
+  for (const c of cells) for (const [dx, dz] of DIR4) if (!at.has(`${keyX(c) + dx},${keyZ(c) + dz}`)) n++;
+  return n;
+}
+/**
+ * (Home 39) How many times the smallest of its kind it is, and so pays: a field by its squares, an orchard by its trees, a paddock
+ * by its fence (the ground inside costs nothing), a barn and a theatre by their pieces, a dock by its Docks. 1 for every other.
+ */
+export function sizeTimes(kind: ProducerKind, cells: readonly CellKey[]): number {
+  if (kind === 'pier') return 1 + Math.max(0, cells.length - 1) / PIER_MORE;
+  const least = SIZE[kind];
+  return least ? Math.max(1, (kind === 'paddock' ? outline(cells) : cells.length) / least) : 1;
+}
 
 /** (Home 38) How many times its first pay a building pays, with so many towns joined and lighthouses lit. */
 export const reachTimes = (n: number): number => 1 + REACH_PAYS.each * n;
