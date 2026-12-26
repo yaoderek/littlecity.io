@@ -1,7 +1,7 @@
 // What a building will make, and a block works' card (Home 18). Owner: Home.
 //
 //   the piece in hand     by the pointer, what this one will make where it would stand: "2 Blocks a minute · deep woods",
-//                         "0.24 a second", and less for a further one of a kind ("0.16 a second · 2 here already"). Where a
+//                         "14 a minute", and less for a further one of a kind ("4.2 a minute · 2 here already"). Where a
 //                         works does not go, why, in one line ("Needs 3 trees close by"). Under a finger, which has no
 //                         hover, it is said for a moment over what was just laid.
 //   the build bar         the same over its tile, for the tile under the pointer
@@ -32,7 +32,7 @@ import type { Empire, Producer, ProducerKind } from '../api';
 import { blockIcon } from '../block-icon';
 import { cardBandIn } from '../bounds';
 import { COIN } from '../count';
-import { goldText } from '../words';
+import { goldText, rateNumber } from '../words';
 import { holds } from '@/life/lights/boxes';
 import lines from './blockworks.lines';
 import greatLines from './great.lines';
@@ -44,10 +44,10 @@ const BLOCK = blockIcon('lc-works-block');
 /** Two places at most, no trailing noughts. */
 export const trim = (n: number): number => Math.round(n * 100) / 100;
 
-/** "0.24 a second" or "2 Blocks a minute", with its picture; '' for what makes neither. */
+/** "14 a minute" (gold) or "2 Blocks a minute", with its picture; '' for what makes neither. */
 export function makesText(m: { gold: number; blocks: number }): string {
   if (m.blocks > 0) return lines.line('blockworks.blocks', { n: trim(m.blocks) });
-  return m.gold > 0 ? lines.line('blockworks.gold', { n: trim(m.gold) }) : '';
+  return m.gold > 0 ? lines.line('blockworks.gold', { n: rateNumber(m.gold) }) : '';
 }
 export function makesHtml(m: { gold: number; blocks: number }): string {
   const s = makesText(m);
@@ -199,7 +199,7 @@ export function createWorksUi(o: {
   /** (Home 31) Its name and what it makes: "Sawpit · 2 Blocks a minute". */
   const named = (p: Producer): string => {
     const name = trayItem(p.kind as ItemId, true).label;
-    return p.work?.blocks ? `${name} · ${makesText({ gold: 0, blocks: p.work.blocks })}` : p.rate > 0 ? `${name} · ${tellsLines.line('tells.gold', { n: trim(p.rate) })}` : name;
+    return p.work?.blocks ? `${name} · ${makesText({ gold: 0, blocks: p.work.blocks })}` : p.rate > 0 ? `${name} · ${tellsLines.line('tells.gold', { n: rateNumber(p.rate) })}` : name;
   };
   const screenOf = (key: string): { shapes: Pt[][]; tag: Pt } | null => {
     const list = [...(standing().get(key) ?? []), ...o.empire().producers().flatMap((p) => (p.work?.of === key ? (standing().get(p.key) ?? []) : []))];

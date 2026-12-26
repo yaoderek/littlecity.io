@@ -13,7 +13,7 @@
 //
 //   To try next  three combinations not yet found (`recipePages`), each drawn as the game draws the finished
 //                building, its name, how to make it (its Blocks where they go, the tray's picture of each kind
-//                with how many), what it makes from then on (Home 18: "0.24 a second"), and what finding it pays: Blocks, and gold once the town knows gold.
+//                with how many), what it makes from then on (Home 18: "14 a minute"), and what finding it pays: Blocks, and gold once the town knows gold.
 //   Beyond your harbour  (Home 18) a settlement's charter, trade routes, great works: a picture each, a line or two.
 //   Seen at sea  (Slice 06) the great firsts' films, to see again.
 //   Found        everything found, small and in colour; what is offered and not yet found in pencil.

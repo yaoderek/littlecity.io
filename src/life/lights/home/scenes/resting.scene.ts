@@ -6,7 +6,7 @@ import { IDLE } from '@/empire/lights/shared/tuning';
 export default defineScene({
   id: 'resting',
   name: 'The town at rest',
-  sees: 'The town left alone for three minutes: by the gold, “resting”, and the gold a second at a quarter. Move the mouse: it is gone, and the town pays in full again.',
+  sees: 'The town left alone for three minutes: by the gold, “resting”, and the gold a minute at a quarter. Move the mouse: it is gone, and the town pays in full again.',
   from: 'town',
   make({ st, look }) {
     const s = st.e.snapshot() as { played: number; lastTouch: number | null };

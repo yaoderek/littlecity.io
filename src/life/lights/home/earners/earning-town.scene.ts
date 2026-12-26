@@ -8,7 +8,7 @@ import { setDown } from '@/app/ready/works-lots';
 export default defineScene({
   id: 'earning-town',
   name: 'The buildings that earn',
-  sees: 'A town in the middle of the game: the Fish market by the pier, the Counting house and the Glassworks ashore. Rest the pointer on one: what it brings a second. Buildings has them all: pick the Counting house and what one more would bring is said over it; the first is the best, a second brings less.',
+  sees: 'A town in the middle of the game: the Fish market by the pier, the Counting house and the Glassworks ashore. Rest the pointer on one: what it brings a minute. Buildings has them all: pick the Counting house and what one more would bring is said over it; the first is the best, a second brings less.',
   from: 'shipyard-town',
   make({ st, state }) {
     launchAll(st, state, ['cog', 'frigate']);

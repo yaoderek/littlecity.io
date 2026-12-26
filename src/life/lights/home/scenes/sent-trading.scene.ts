@@ -10,7 +10,7 @@ let galleon: number | null = null;
 export default defineScene({
   id: 'sent-trading',
   name: 'A ship sent trading',
-  sees: 'A cog, a frigate and a galleon lying at the quay, two towns met, and the galleon’s card open. Press “Send her trading”: she sails, and the gold a second at the top goes up by what the button said. Then Fleet: the cog and the frigate have a Trade button of their own, one click each. “Call her home” brings her back.',
+  sees: 'A cog, a frigate and a galleon lying at the quay, two towns met, and the galleon’s card open. Press “Send her trading”: she sails, and the gold a minute at the top goes up by what the button said. Then Fleet: the cog and the frigate have a Trade button of their own, one click each. “Call her home” brings her back.',
   from: 'shipyard-town',
   make({ st, state }) {
     const ids = launchAll(st, state, ['cog', 'frigate', 'galleon']);
