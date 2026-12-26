@@ -561,7 +561,7 @@ export function createLightsUi(o: {
       return charter?.openTown(go.town!) ?? false;
     }
     // (Home 30: like everything she builds, from the bar: its tab opens, the piece in hand.)
-    if (go.act === 'great') {
+    if (go.act === 'great' || go.act === 'earner') {
       tray?.select(go.work!);
       return tray?.state.item === go.work;
     }

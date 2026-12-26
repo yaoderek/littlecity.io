@@ -45,6 +45,12 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   greatmarket: { price: 2500, growth: 1.5, chapter: 0 },
   drydock: { price: 6000, growth: 1.5, chapter: 0 },
   seafort: { price: 12000, growth: 1.5, chapter: 0 },
+  // (Home 38) The five that earn: 12 to 15 minutes of what each brings, with the towns and lights she has by then.
+  fishmarket: { price: 120, growth: 1, chapter: 0 },
+  countinghouse: { price: 200, growth: 1, chapter: 0 },
+  glassworks: { price: 350, growth: 1, chapter: 0 },
+  exchange: { price: 550, growth: 1, chapter: 0 },
+  mint: { price: 1000, growth: 1, chapter: 0 },
   // (Sea 43) An older town's boathouse. (Home 37) No longer sold: the price is what one taken up was worth.
   boatyard: { price: 250, growth: 1.5, chapter: 0 },
 };

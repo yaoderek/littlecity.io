@@ -21,7 +21,7 @@
 
 import type { Realm } from './lights/home/realm';
 import type { CellKey, Dir4 } from '@/core/grid';
-import type { HarbourKind } from '@/core/whole';
+import type { EarnerKind, HarbourKind } from '@/core/whole';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { RuinWhat } from '@/world/big/ruins';
@@ -41,8 +41,8 @@ export type { BoatStep, BoatStepName, BoatStepStop } from './lights/sea/steps';
 export type { CraftKind } from './lights/sea/tuning';
 
 
-export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument' | 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard' | HarbourKind;
-export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard'];
+export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument' | 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard' | HarbourKind | EarnerKind;
+export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint'];
 
 /** What a producer is (design 7.2's table, read from the town's real buildings by src/empire/lights/gold.ts). */
 export type ProducerKind =
@@ -72,7 +72,9 @@ export type ProducerKind =
   | 'quarry'
   /** (Home 18) Blocks too: a small house, two squares of Path and a Tower for its kiln. */
   | 'brickworks'
-  | 'factory';
+  | 'factory'
+  /** (Home 38) The five that earn. */
+  | EarnerKind;
 
 export interface Producer {
   /** Stable while the building stands: `kind@anchor` (the anchor is its smallest cell). */
@@ -570,7 +572,7 @@ export interface Empire {
   /** (Home 18) How many of this kind stand in the town nearest (x, z). */
   standing?(kind: ProducerKind, at: { x: number; z: number }): number;
   /** (Home 18) The block works on her build bar now, in the order they come. */
-  worksOffered(): readonly ('sawpit' | 'quarry' | 'brickworks' | 'factory' | HarbourKind)[];
+  worksOffered(): readonly ('sawpit' | 'quarry' | 'brickworks' | 'factory' | HarbourKind | EarnerKind)[];
   /** (Home 18) Buys a block works' next level (its producer's key): false: at the top, no such yard, or not enough. */
   growWork(key: string): boolean;
   /** (Home 18) Her settlements and their charters, her trade routes, the great works (src/empire/lights/home/realm.ts). */

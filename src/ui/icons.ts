@@ -250,6 +250,43 @@ const DRAWINGS: Record<string, string> = {
     `<path d="M13.2 37.2 L36.8 36.8 Q35 43 30.6 43 L18.4 43.2 Q14.6 42.8 13.2 37.2 Z" fill="${C.roofBlue}"/>` +
     `<path ${thin} d="M3 44.6 Q8 42.6 13 44.6 T24 44.6 T35 44.6 T45 44.4"/>`,
 
+  // (Home 38) The five that earn. The Fish market: an open hall on piles in the water, a golden fish in its gable.
+  fishmarket:
+    `<path d="M9 34 L9 43 M24 34 L24 43 M39 34 L39 43" stroke-width="2.6"/><path d="M8.6 20 L8.8 34 M39.4 20 L39.2 34" stroke-width="2.8"/>` +
+    `<path d="M12 24.6 L36 24.4 L36.2 34 L11.8 34.2 Z" fill="${C.white}"/><g stroke-width="1.2"><path d="M14 27.6 Q17.4 24.6 21 27.4 L23 25.8 L22.8 30 L21 28.4 Q17.4 31 14 27.6 Z" fill="${C.pink}"/><path d="M25.4 27.6 Q28.8 24.6 32.4 27.4 L34.4 25.8 L34.2 30 L32.4 28.4 Q28.8 31 25.4 27.6 Z" fill="${C.shallow}"/></g>` +
+    `<path d="M10 20.4 L24 6.6 L38 20.2 Z" fill="${C.white}"/><path d="M3.4 21.6 L24 3 L44.6 21.4 L41.4 24.4 L24 9 L6.6 24.6 Z" fill="${C.roofBlue}"/>` +
+    `<path d="M17.4 17 Q22 12.6 27 16.6 L30.4 14.2 L30 20 L27 17.8 Q22 21.4 17.4 17 Z" fill="${C.yellow}" stroke-width="1.5"/>` +
+    `<path d="M4.4 34.2 L43.6 34 L43.6 37.4 L4.4 37.6 Z" fill="${C.wood}"/><path ${thin} d="M2 43.8 Q6.6 41.6 11.4 43.8 T21 43.8 T30.6 43.8 T46 43.6"/>`,
+  // The Counting house: tall, of brick, a stepped gable, green shutters, the golden scales over all.
+  countinghouse:
+    `<path d="M10 44 L10.2 19 L14.4 19 L14.4 13.6 L18.8 13.6 L18.8 8.4 L29.2 8.3 L29.2 13.5 L33.6 13.5 L33.6 18.8 L37.8 18.8 L38 43.8 Z" fill="${C.brick}"/>` +
+    `<path d="M8.8 17.6 L15.4 17.6 L15.4 20 L8.8 20 Z M13.2 12.2 L19.8 12.2 L19.8 14.6 L13.2 14.6 Z M17.4 6.6 L30.6 6.5 L30.6 9.1 L17.4 9.2 Z M28.2 12.1 L34.8 12.1 L34.8 14.5 L28.2 14.5 Z M32.6 17.5 L39.2 17.5 L39.2 19.9 L32.6 19.9 Z" fill="${C.white}" stroke-width="1.3"/>` +
+    `<circle cx="24" cy="17.4" r="4.8" fill="${C.glass}" stroke-width="1.5"/><path d="M24 14 L24 20.6 M20.8 15.6 L27.2 15.6 M20.8 15.6 L20.8 18.4 M27.2 15.6 L27.2 18.4" stroke="${C.yellow}" stroke-width="1.7"/>` +
+    `<g stroke-width="1.3"><path d="M13.4 24.4 L18.6 24.4 L18.6 30.4 L13.4 30.4 Z M21.4 24.4 L26.6 24.4 L26.6 30.4 L21.4 30.4 Z M29.4 24.4 L34.6 24.4 L34.6 30.3 L29.4 30.3 Z" fill="${C.leafDark}"/><path d="M14.8 24.4 L17.2 24.4 L17.2 30.4 L14.8 30.4 Z M22.8 24.4 L25.2 24.4 L25.2 30.4 L22.8 30.4 Z M30.8 24.4 L33.2 24.4 L33.2 30.3 L30.8 30.3 Z" fill="${C.shallow}"/></g>` +
+    `<path d="M19.4 44 L19.4 37.6 Q19.8 33.4 24 33.4 Q28.2 33.4 28.6 37.6 L28.6 43.9 Z" fill="${C.leafDark}"/><path ${thin} d="M24 33.6 L24 43.8"/>`,
+  // The Glassworks: a tall brick cone with fire at its foot, the hall beside it roofed in coloured glass.
+  glassworks:
+    `<path d="M12 8 Q9.6 5 13 3.4 Q15.8 1 18.6 3.4 Q22 4 20 7 Q17 9 14.4 7.8 Z" fill="${C.white}" stroke-width="1.5"/>` +
+    `<path d="M12.6 10.6 L19 10.4 Q19.8 20 24.4 28 Q27.6 34 27.6 43 L3.6 43.2 Q3.6 34 7 28 Q12 19.6 12.6 10.6 Z" fill="${C.brick}"/><path ${thin} d="M11.4 19 L20.6 18.8 M8 26.6 L23.6 26.4"/><path d="M11.4 9.4 L20.2 9.2 L20.2 12 L11.4 12.2 Z" fill="${C.redDark}"/>` +
+    `<path d="M10.6 43 L10.6 36.4 Q11 32 15.6 32 Q20.2 32 20.4 36.4 L20.6 43 Z" fill="${C.ink}"/><path d="M12.6 43 Q12 38.6 15 34.8 Q16 37.4 17.4 37 Q19.4 39.8 18.4 43 Z" fill="${C.orange}" stroke-width="1.2"/>` +
+    `<path d="M26.6 29.4 L45 29.2 L45 43 L27.6 43.1 Z" fill="${C.white}"/><g stroke-width="1.3"><path d="M24.4 29.6 L30.6 20 L35.6 20 L33.2 29.5 Z" fill="${C.shallow}"/><path d="M33.2 29.5 L35.6 20 L40.6 19.9 L41 29.4 Z" fill="${C.yellow}"/><path d="M41 29.4 L40.6 19.9 L42.6 19.9 L47 29.2 Z" fill="${C.pink}"/></g>` +
+    `<g stroke-width="1.3"><path d="M31 42.8 L31 36 Q33.2 32.6 35.4 36 L35.4 42.8 Z" fill="${C.leaf}"/><path d="M38.2 42.8 L38.2 36 Q40.4 32.6 42.6 36 L42.6 42.8 Z" fill="${C.magic}"/></g>`,
+  // The Great exchange: white columns under a pediment, a green dome and a flag.
+  exchange:
+    `<path d="M24 1 L24 8" stroke-width="2"/><path d="M24.4 1.2 L31.4 3 L24.4 5.2 Z" fill="${C.red}" stroke-width="1.5"/>` +
+    `<path d="M15 20 L15 16.4 Q16 7.6 24 7.4 Q32 7.6 33 16.4 L33 20 Z" fill="${C.leaf}"/><path ${thin} d="M20 19.8 Q20 11 24 7.6 Q28 11 28 19.8"/>` +
+    `<path d="M4.4 25.4 L24 15.6 L43.6 25.2 Z" fill="${C.white}"/><circle cx="24" cy="21.8" r="2.5" fill="${C.yellow}" stroke-width="1.4"/>` +
+    `<path d="M4.4 25.4 L43.6 25.2 L43.6 28.6 L4.4 28.8 Z" fill="${C.stone}"/><path d="M7 28.8 L41 28.6 L41 39 L7 39.2 Z" fill="${C.ink}"/>` +
+    `<g fill="${C.white}" stroke-width="1.5"><path d="M7 28.8 L11 28.8 L11 39.2 L7 39.2 Z M14.6 28.8 L18.4 28.8 L18.4 39.2 L14.6 39.2 Z M29.6 28.7 L33.4 28.7 L33.4 39.1 L29.6 39.1 Z M37 28.6 L41 28.6 L41 39 L37 39 Z"/></g>` +
+    `<path d="M21 39.2 L21 33 Q24 29.4 27 33 L27 39.1 Z" fill="${C.yellow}" stroke-width="1.4"/><path d="M4.4 39.2 L43.6 39 L43.6 41.6 L46 41.6 L46 44.4 L2 44.6 L2 41.8 L4.4 41.8 Z" fill="${C.stoneShade}"/>`,
+  // The Mint: a stone strongroom, its turrets under golden cones, its great round door.
+  mint:
+    `<path d="M6.4 44 L6.6 20.4 L41.6 20.2 L41.8 43.8 Z" fill="${C.stone}"/><path d="M13.6 20.4 L13.6 16.6 L18 16.6 L18 20.3 M21.8 20.3 L21.8 16.6 L26.2 16.6 L26.2 20.3 M30 20.3 L30 16.5 L34.4 16.5 L34.4 20.2" fill="${C.stone}"/>` +
+    `<path d="M3.4 44 L3.6 17 L13 17 L13.2 44 Z M34.8 43.9 L35 16.9 L44.4 16.9 L44.6 43.8 Z" fill="${C.stoneShade}"/><path d="M1.8 17.4 L8.4 4.4 L15 17.2 Z M33 17.2 L39.6 4.2 L46.2 17 Z" fill="${C.yellow}"/>` +
+    `<g fill="${C.ink}" stroke-width="1.1"><path d="M7 27.4 L7 23.4 Q8.3 21.4 9.6 23.4 L9.6 27.4 Z M38.4 27.3 L38.4 23.3 Q39.7 21.3 41 23.3 L41 27.3 Z"/></g>` +
+    `<circle cx="24" cy="33.4" r="8.8" fill="${C.metal}"/><circle cx="24" cy="33.4" r="5.8" fill="${C.glass}" stroke-width="1.5"/><path d="M24 28.8 L24 38 M19.4 33.4 L28.6 33.4" stroke="${C.yellow}" stroke-width="2.2"/>` +
+    `<g fill="${C.yellow}" stroke-width="1.2"><path d="M14.4 44.4 L15.4 41.2 L20.4 41.2 L21.4 44.4 Z M26.6 44.4 L27.6 41.2 L32.6 41.2 L33.6 44.4 Z"/></g>`,
+
   // Empire's two pieces (pieces owner): a bronze gun on a red carriage, and the flagstaff.
   cannon:
     `<path d="M9 33.6 L26.4 27.4 L30 31.8 L13.2 38.4 Z" fill="${C.redDark}"/>` +

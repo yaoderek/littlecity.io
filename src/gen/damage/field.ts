@@ -55,7 +55,7 @@ export function mendPhases(stage: number, q: number): MendPhases {
 
 /** Kinds that hardly burn: fire only soots them (stone cracks and tumbles instead). */
 export const STONE_KINDS: ReadonlySet<StructureKind> = new Set<StructureKind>([
-  'tower', 'lighthouse', 'arch', 'marble', 'pillar', 'stairs', 'wall', 'fountain', 'brickworks', 'factory', 'quarry', 'greatmarket', 'drydock', 'seafort',
+  'tower', 'lighthouse', 'arch', 'marble', 'pillar', 'stairs', 'wall', 'fountain', 'brickworks', 'factory', 'quarry', 'greatmarket', 'drydock', 'seafort', 'countinghouse', 'glassworks', 'exchange', 'mint',
 ]);
 
 /** Kinds that fall over in one piece when blown down, rather than breaking into a heap. */

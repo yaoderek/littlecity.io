@@ -8,16 +8,22 @@
 import { DIR4, inBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey, type Dir4 } from './grid';
 import { PALETTE_SIZE, type PlacedKind } from './kinds';
 
-export type WholeKind = 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard' | HarbourKind;
+export type WholeKind = 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard' | HarbourKind | EarnerKind;
 /** Of those, the block works: each makes Blocks and takes a role of its name (a Boatyard builds boats: src/empire/lights/sea/boatyard.ts). */
-export type BlockWorks = Exclude<WholeKind, 'boatyard' | HarbourKind>;
+export type BlockWorks = Exclude<WholeKind, 'boatyard' | HarbourKind | EarnerKind>;
 /** (Home 30) What her harbour is given: these make nothing by themselves (src/empire/lights/home/realm.ts says what each does). */
-export type HarbourKind = 'marketpost' | WaterKind;
+export type HarbourKind = 'marketpost' | GreatKind;
 /** Of those, the ones that stand on the water. */
-export type WaterKind = 'greatmarket' | 'drydock' | 'seafort';
+export type GreatKind = 'greatmarket' | 'drydock' | 'seafort';
+/** (Home 38) The five that pay gold, a bigger one with each class of ship: they pay as any building does (src/empire/lights/home/tuning.ts RATE). */
+export type EarnerKind = 'fishmarket' | 'countinghouse' | 'glassworks' | 'exchange' | 'mint';
+export const EARNER_KINDS: readonly EarnerKind[] = ['fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint'];
+/** What stands on her harbour's water: the great works, and the Fish market. */
+export type WaterKind = GreatKind | 'fishmarket';
 export const HARBOUR_KINDS: readonly HarbourKind[] = ['marketpost', 'greatmarket', 'drydock', 'seafort'];
+export const GREAT_KINDS: readonly GreatKind[] = ['greatmarket', 'drydock', 'seafort'];
 /** Along the shore, and out from it (squares; the drawings': src/parts/lights/great-works.ts). */
-export const WATER_SIZE: Readonly<Record<WaterKind, { w: number; l: number }>> = { greatmarket: { w: 7, l: 5 }, drydock: { w: 5, l: 8 }, seafort: { w: 7, l: 7 } };
+export const WATER_SIZE: Readonly<Record<WaterKind, { w: number; l: number }>> = { greatmarket: { w: 7, l: 5 }, drydock: { w: 5, l: 8 }, seafort: { w: 7, l: 7 }, fishmarket: { w: 3, l: 3 } };
 
 /** `l` rows of `w` squares, the first row at the shore. */
 const rows = (w: number, l: number): readonly (readonly [number, number])[] => Array.from({ length: w * l }, (_, i) => [Math.floor(i / w), i % w] as const);
@@ -37,14 +43,21 @@ const SQUARES: Readonly<Record<WholeKind, readonly (readonly [along: number, sid
   greatmarket: rows(7, 5),
   drydock: rows(5, 8),
   seafort: rows(7, 7),
+  // (Home 38) Each runs to its front.
+  fishmarket: rows(3, 3),
+  countinghouse: rows(2, 2),
+  glassworks: rows(3, 2),
+  exchange: rows(4, 3),
+  mint: rows(3, 3),
   // (Sea 43) The boathouse's back pair and the paint shop's, then the front of both, at the water: it runs out to sea.
   boatyard: [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]],
 };
 
 export const isWhole = (kind: PlacedKind | string): kind is WholeKind => kind in SQUARES;
 export const isHarbour = (kind: PlacedKind | string): kind is HarbourKind => (HARBOUR_KINDS as readonly string[]).includes(kind);
-export const isBlockWorks = (kind: PlacedKind | string): kind is BlockWorks => isWhole(kind) && !isHarbour(kind) && kind !== 'boatyard';
-export const onWater = (kind: PlacedKind | string): kind is WaterKind => isHarbour(kind) && kind !== 'marketpost';
+export const isEarner = (kind: PlacedKind | string): kind is EarnerKind => (EARNER_KINDS as readonly string[]).includes(kind);
+export const isBlockWorks = (kind: PlacedKind | string): kind is BlockWorks => isWhole(kind) && !isHarbour(kind) && !isEarner(kind) && kind !== 'boatyard';
+export const onWater = (kind: PlacedKind | string): kind is WaterKind => kind in WATER_SIZE;
 /** (Home 30) How many values a block's `color` may take: the palette's, or one for each square of a whole that has more. */
 export const colorsOf = (kind: PlacedKind | string): number => (isWhole(kind) ? Math.max(PALETTE_SIZE, SQUARES[kind].length) : PALETTE_SIZE);
 /** She turns it as she likes (R); a Quarry runs to its rock, whichever way that is. */

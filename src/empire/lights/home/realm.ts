@@ -15,14 +15,15 @@
 
 import { key, keyX, keyZ, type CellKey } from '@/core/grid';
 import type { ProducerKind, ShipKind } from '../../lights-api';
-import { wholeCells, type HarbourKind } from '@/core/whole';
+import { isEarner, wholeCells, type EarnerKind, type HarbourKind } from '@/core/whole';
 import { cellsOfKind } from '@/world/standing';
 import type { Ctx } from '../shared/context';
 import { isWorlds } from '../shared/own';
 import { stanceOf } from '../neighbours/towns';
 import { SHIP_WAR } from '../fighting/tuning';
 import { SHIPS } from '../sea/tuning';
-import { CHARTER, FLAG_TOWN, GREAT, ISLAND_MOST, ROUTE, ROUTE_RAID, SETTLERS } from './tuning';
+import { isUnlocked } from '../sea/unlocks';
+import { CHARTER, EARNERS, FLAG_TOWN, GREAT, ISLAND_MOST, ROUTE, ROUTE_RAID, SETTLERS } from './tuning';
 
 export type CharterKind = 'timber' | 'trade' | 'harbour';
 export const CHARTERS: readonly CharterKind[] = ['timber', 'trade', 'harbour'];
@@ -137,8 +138,8 @@ export interface Realm {
   /** (Home 30) How many of a kind of hers stand sound, and the middle of each. */
   count(kind: HarbourKind): number;
   standing(kind: HarbourKind): readonly { x: number; z: number }[];
-  /** There is a use for it: a pier or a yard for the market post, the post for the great market, a grown yard, ships to guard. */
-  due(kind: HarbourKind): boolean;
+  /** There is a use for it: a pier or a yard for the market post and the fish market, the next class of ship for each that earns more (EARNERS), the post for the great market, a grown yard, ships to guard. */
+  due(kind: HarbourKind | EarnerKind): boolean;
   setCharter(town: string, kind: CharterKind): null | 'gold' | 'same' | 'none';
   shipPrice(kind: ShipKind, yard: CellKey): number;
   shipMinutes(kind: ShipKind, yard: CellKey | null): number;
@@ -186,10 +187,14 @@ export function installRealm(ctx: Ctx): Realm {
     const t = ctx.homeTownsAt[0];
     return { x: s.fire.x ?? t?.x ?? 0, z: s.fire.z ?? t?.z ?? 0 };
   };
-  const due = (k: HarbourKind): boolean => {
+  const due = (k: HarbourKind | EarnerKind): boolean => {
     // (What she has, or once bought, stays on the bar.)
-    if (count(k) > 0 || (s.bought.specials[k] ?? 0) > 0 || (s.owned[k] ?? 0) > 0) return true;
+    if ((isEarner(k) ? ctx.found.some((p) => p.kind === k) : count(k) > 0) || (s.bought.specials[k] ?? 0) > 0 || (s.owned[k] ?? 0) > 0) return true;
     if (k === 'marketpost') return s.chapter >= 2 && (ctx.yardList.length > 0 || ctx.found.some((p) => p.kind === 'pier' || p.kind === 'quay'));
+    // (Home 38) Each that earns comes with the next class of ship, and stays: a kind once unlocked is hers for good.
+    if (k === 'fishmarket') return ctx.yardList.length > 0 || ctx.found.some((p) => p.kind === 'pier' || p.kind === 'quay');
+    if (k === 'countinghouse') return s.launchedEver;
+    if (isEarner(k)) return isUnlocked(s, EARNERS[k]);
     if (k === 'greatmarket') return count('marketpost') > 0;
     return k === 'drydock' ? ctx.yardList.length + ctx.boatyards.length > 0 && s.ships.length >= GREAT.drydock.ships : s.ships.length >= GREAT.seafort.ships;
   };

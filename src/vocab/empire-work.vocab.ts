@@ -18,6 +18,12 @@ declare module '@/core/vocab' {
     'greatmarket': 'greatmarket';
     'drydock': 'drydock';
     'seafort': 'seafort';
+    // R-K06 (Home 38): the five that earn, laid whole.
+    'fishmarket': 'fishmarket';
+    'countinghouse': 'countinghouse';
+    'glassworks': 'glassworks';
+    'exchange': 'exchange';
+    'mint': 'mint';
     'brick-kiln': 'tower';
     // R-K03: every Monument (the Empire's special piece) is a monument.
     'monument': 'monument';

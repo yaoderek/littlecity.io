@@ -13,7 +13,7 @@
 // sea, y in the world (the sea at SEA_Y, a quay's top at CELL_H). Owner: Home.
 
 import { CELL_H, N, S } from '@/core/grid';
-import type { WaterKind } from '@/core/whole';
+import type { GreatKind } from '@/core/whole';
 import { compose, rotationX, rotationY, scaling, translation, type Vec3 } from '@/core/mat4';
 import { drawCannon } from '@/gen/cannon/draw';
 import { drawStall } from '@/gen/stall/draw';
@@ -29,7 +29,7 @@ import { craneMesh, timberMesh } from './shipyard-pieces';
 
 
 /** Its top over the sea at each stage (tags stand over it, clicks meet it). */
-export const GREAT_TOP: Readonly<Record<WaterKind, readonly number[]>> = { greatmarket: [1, 1.6, 2.6, 4, 5.2], drydock: [1, 1.8, 2, 3.2, 3.6], seafort: [1, 1.6, 2.6, 4.6, 6] };
+export const GREAT_TOP: Readonly<Record<GreatKind, readonly number[]>> = { greatmarket: [1, 1.6, 2.6, 4, 5.2], drydock: [1, 1.8, 2, 3.2, 3.6], seafort: [1, 1.6, 2.6, 4.6, 6] };
 /** The dry floor of the dock, and the tops of its moles. */
 export const DOCK_FLOOR = 0.5;
 export const DOCK_WALL = CELL_H * 2;
@@ -61,7 +61,7 @@ function archway(b: MeshBuilder, w: number, h: number, ink: string): void {
 }
 
 /** A mooring post with a pale cap. */
-function bollard(b: MeshBuilder, x: number, y: number, z: number): void {
+export function bollard(b: MeshBuilder, x: number, y: number, z: number): void {
   b.at(translation(x, y, z), () => {
     b.with({ color: PALETTE.metal, pattern: PATTERN.none, ink: 'bollard' }, () => b.lathe([[0.07, 0], [0.055, 0.14], [0.09, 0.17], [0.09, 0.21], [0, 0.23]], { segments: 8 }));
   });
@@ -87,7 +87,7 @@ function scaffold(b: MeshBuilder, x0: number, x1: number, z: number, y: number, 
 }
 
 /** A pole with a flag flying along +X. */
-function flag(b: MeshBuilder, x: number, y: number, z: number, h: number, color: ColorInput, k = 1): void {
+export function flag(b: MeshBuilder, x: number, y: number, z: number, h: number, color: ColorInput, k = 1): void {
   b.at(translation(x, y, z), () => {
     b.with({ color: PALETTE.white, pattern: PATTERN.none, ink: 'pole' }, () => b.lathe([[0.03 * k, 0], [0.018 * k, h]], { segments: 7 }));
     b.with({ color: PALETTE.yellow, pattern: PATTERN.none, ink: 'pole-ball' }, () => ball(b, 0, h + 0.03, 0, 0.045 * k));
@@ -102,7 +102,7 @@ function flag(b: MeshBuilder, x: number, y: number, z: number, h: number, color:
 }
 
 /** A lantern on an iron post, lit at dusk. */
-function lantern(b: MeshBuilder, x: number, y: number, z: number): void {
+export function lantern(b: MeshBuilder, x: number, y: number, z: number): void {
   b.with({ color: PALETTE.metal, pattern: PATTERN.none, ink: 'lantern-post' }, () => {
     b.boxAt([x, y, z], [0.045, 0.62, 0.045], { skip: ['bottom'] });
     b.boxAt([x, y + 0.8, z], [0.17, 0.035, 0.17]);
@@ -437,13 +437,13 @@ function fort(b: MeshBuilder, stage: number): void {
   });
 }
 
-const DRAW: Readonly<Record<WaterKind, (b: MeshBuilder, stage: number) => void>> = { greatmarket: market, drydock: dock, seafort: fort };
+const DRAW: Readonly<Record<GreatKind, (b: MeshBuilder, stage: number) => void>> = { greatmarket: market, drydock: dock, seafort: fort };
 
 /** Draws it with `stage` of its four stages up (4: finished). */
-export const drawGreat = (b: MeshBuilder, kind: WaterKind, stage: number): void => DRAW[kind](b, stage);
+export const drawGreat = (b: MeshBuilder, kind: GreatKind, stage: number): void => DRAW[kind](b, stage);
 
 /** A great work as it stands with `stage` of its four stages built (1 to 4). */
-export function greatMesh(kind: WaterKind, stage: number): MeshData {
+export function greatMesh(kind: GreatKind, stage: number): MeshData {
   return cached(`great-${kind}-${stage}`, () => {
     const b = new MeshBuilder({ ink: `great-${kind}` });
     DRAW[kind](b, stage);

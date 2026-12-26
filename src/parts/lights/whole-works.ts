@@ -42,7 +42,7 @@ export function wholeFrame(first: CellKey, rot: Dir4): { x: number; y: number; z
 }
 
 /** An arched outline w wide and h tall, its foot's middle at the origin, on the plane z. */
-function arch(w: number, h: number, z: number, n = 8): Vec3[] {
+export function arch(w: number, h: number, z: number, n = 8): Vec3[] {
   const r = w / 2, out: Vec3[] = [[-r, 0, z], [r, 0, z]];
   for (let i = 0; i <= n; i++) out.push([Math.cos((i / n) * Math.PI) * r, h - r + Math.sin((i / n) * Math.PI) * r, z]);
   return out;
@@ -336,7 +336,7 @@ export function drawFactory(b: MeshBuilder): void {
   });
 }
 
-function crate(b: MeshBuilder, x: number, y: number, z: number, s: number): void {
+export function crate(b: MeshBuilder, x: number, y: number, z: number, s: number): void {
   const h = s / 2, id = `crate:${x}:${y}`;
   b.with({ color: RAMPS.wood[5]!, pattern: PATTERN.planks, ink: id }, () => b.box([x - h, y, z - h], [x + h, y + s, z + h], { skip: ['bottom'] }));
   b.with({ color: RAMPS.wood[3]!, pattern: PATTERN.none, ink: `${id}-edge` }, () => {

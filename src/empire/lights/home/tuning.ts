@@ -53,6 +53,13 @@ export const RATE: Record<ProducerKind, number> = {
   quarry: 0, // blocks, not gold (BLOCK_WORKS)
   brickworks: 0, // blocks, not gold (Home 18)
   factory: 0, // blocks, not gold (Home 19)
+  // (Home 38) The five that earn, a bigger one with each class of ship (EARNERS): each about a tenth more on all her town
+  // brings as it comes, and its price (../shared/tuning.ts) back in 12 to 15 minutes (docs/studio/economy/model.py).
+  fishmarket: 0.14,
+  countinghouse: 0.16,
+  glassworks: 0.18,
+  exchange: 0.21,
+  mint: 0.3,
 };
 
 /**
@@ -186,6 +193,9 @@ export const FURTHER = { full: 1, fall: 0.3, least: 0.02 } as const;
  */
 export const REACH_PAYS = { each: 0.2 } as const;
 
+/** (Home 38) The kind of ship each of these comes with, once unlocked; the Fish market comes with her pier, the Counting house with her first launch. */
+export const EARNERS = { glassworks: 'frigate', exchange: 'galleon', mint: 'ironclad' } as const;
+
 /**
  * (Home 18) The market post: a Block's home price and what each one bought adds to it (gentler than BLOCK_PRICE, never
  * dearer: ten cost 194, the next ten 381); what one sells for and what each one sold takes off it. `sell` is under the cheapest Block there is (13.2), so
@@ -230,7 +240,7 @@ export const LATER_FROM = { people: 12 } as const;
 // ── (Home 18, part 2) Settlements and their charters, trade routes, great works (./realm.ts) ──
 
 /** A settlement: one of these of hers on another island than her landing's, more than FLAG_TOWN.apart columns from every town of hers, founds one. */
-export const SETTLERS = ['shop', 'inn', 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port', 'brickworks', 'factory'] as const;
+export const SETTLERS = ['shop', 'inn', 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port', 'brickworks', 'factory', 'countinghouse', 'glassworks', 'exchange', 'mint'] as const;
 /** Columns of land looked over, at the most, to tell whether a building stands on her landing's own island. */
 export const ISLAND_MOST = 9000;
 

@@ -3,6 +3,7 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('realm', {
   en: {
+    'realm.build': 'Build the {name}',
     'realm.great-begin': 'Build on your harbour’s water',
     'realm.almanac': 'Beyond your harbour',
     'realm.charter': 'Settlement charter',
@@ -13,6 +14,7 @@ export default defineLines('realm', {
     'realm.great-what': 'The Dry dock, the Great market and the Sea fort are on the Buildings tab. Set them on the water, as many as you like.',
   },
   zh: {
+    'realm.build': '建造{name}',
     'realm.great-begin': '在港口水面上建造',
     'realm.almanac': '港口之外',
     'realm.charter': '定居点特许状',
@@ -23,6 +25,7 @@ export default defineLines('realm', {
     'realm.great-what': '干船坞、大集市和海上堡垒都在“建筑”栏里。放到水面上，想建几座都行。',
   },
   es: {
+    'realm.build': 'Construye: {name}',
     'realm.great-begin': 'Construye en el agua de tu puerto',
     'realm.almanac': 'Más allá de tu puerto',
     'realm.charter': 'Carta del asentamiento',
@@ -33,6 +36,7 @@ export default defineLines('realm', {
     'realm.great-what': 'El Dique seco, el Gran mercado y el Fuerte del mar están en la pestaña Edificios. Ponlos en el agua, tantos como quieras.',
   },
   fr: {
+    'realm.build': 'Construire : {name}',
     'realm.great-begin': 'Construire sur l’eau de votre port',
     'realm.almanac': 'Au-delà de votre port',
     'realm.charter': 'Charte de la colonie',
@@ -43,6 +47,7 @@ export default defineLines('realm', {
     'realm.great-what': 'La Cale sèche, le Grand marché et le Fort de mer sont dans l’onglet Bâtiments. Posez-les sur l’eau, autant que vous voulez.',
   },
   pt: {
+    'realm.build': 'Construir: {name}',
     'realm.great-begin': 'Construir na água do seu porto',
     'realm.almanac': 'Além do seu porto',
     'realm.charter': 'Carta do povoado',
@@ -53,6 +58,7 @@ export default defineLines('realm', {
     'realm.great-what': 'A Doca seca, o Grande mercado e o Forte do mar estão no separador Edifícios. Ponha-os na água, quantos quiser.',
   },
   ja: {
+    'realm.build': '{name}を建てる',
     'realm.great-begin': '港の水の上に建てる',
     'realm.almanac': '港の向こう',
     'realm.charter': '入植地の特許状',
@@ -63,6 +69,7 @@ export default defineLines('realm', {
     'realm.great-what': '乾ドック、大市場、海の砦は「建物」タブにあります。水の上に、いくつでも置けます。',
   },
   ko: {
+    'realm.build': '{name} 짓기',
     'realm.great-begin': '항구 물 위에 짓기',
     'realm.almanac': '항구 너머',
     'realm.charter': '정착지 특허장',
@@ -73,6 +80,7 @@ export default defineLines('realm', {
     'realm.great-what': '마른 선거, 큰 시장, 바다 요새는 건물 탭에 있어요. 물 위에 원하는 만큼 놓으세요.',
   },
   de: {
+    'realm.build': 'Bauen: {name}',
     'realm.great-begin': 'Auf dem Wasser deines Hafens bauen',
     'realm.almanac': 'Jenseits deines Hafens',
     'realm.charter': 'Freibrief der Siedlung',
@@ -83,6 +91,7 @@ export default defineLines('realm', {
     'realm.great-what': 'Trockendock, Große Markthalle und Seefestung stehen im Reiter Gebäude. Setze sie aufs Wasser, so viele du magst.',
   },
   tr: {
+    'realm.build': 'İnşa et: {name}',
     'realm.great-begin': 'Limanının sularına bina kur',
     'realm.almanac': 'Limanının ötesi',
     'realm.charter': 'Yerleşim beratı',

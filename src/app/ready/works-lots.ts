@@ -3,7 +3,7 @@
 
 import type { Stage } from '@/app/lights-ready';
 import { columnIndex, key, keyX, keyZ, type CellKey } from '@/core/grid';
-import { onWater, WATER_SIZE, type HarbourKind } from '@/core/whole';
+import { onWater, WATER_SIZE, type EarnerKind, type HarbourKind } from '@/core/whole';
 import { goodSites, type Harbourside } from '@/empire/lights/home/great-sites';
 import { builtColumns, cellsOfKind } from '@/world/standing';
 import { mayBuild } from '@/empire/light';
@@ -16,7 +16,7 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { applyEdit, setBuildGate } from '@/world/world';
 
 /** The nearest square to (x, z) where this works fits (on its best ground when `good`), `apart` columns or more from `off`. */
-export function lotFor(st: Stage, kind: WorkKind | 'marketpost', x: number, z: number, o: { good?: boolean; reach?: number; off?: readonly CellKey[]; apart?: number; bar?: (x: number, z: number) => boolean } = {}): Stamp | null {
+export function lotFor(st: Stage, kind: Exclude<WorkKind | 'marketpost' | EarnerKind, 'fishmarket'>, x: number, z: number, o: { good?: boolean; reach?: number; off?: readonly CellKey[]; apart?: number; bar?: (x: number, z: number) => boolean } = {}): Stamp | null {
   const { shape } = st.look();
   const height = islandOf(st.b.world, st.g.terrain).height;
   const r = o.reach ?? 24, apart = o.apart ?? 5;
@@ -81,7 +81,7 @@ export function harbourOf(st: Stage): Harbourside {
 }
 
 /** (Home 30) Sets one of her harbour's buildings down near a place, bought as she buys it. Null: no room. */
-export function setDown(st: Stage, kind: HarbourKind, near: { x: number; z: number }): CellKey | null {
+export function setDown(st: Stage, kind: HarbourKind | EarnerKind, near: { x: number; z: number }): CellKey | null {
   let lot: Stamp | null = null;
   if (onWater(kind)) {
     const h = harbourOf(st), s = goodSites(kind, h, near, 1)[0];

@@ -21,6 +21,8 @@ import { stepText, townStep, townStepDone } from '@/life/lights/towns/town-step'
 import { todosOf } from '@/life/lights/todo';
 import { BOAT_STEP_IDS, boatLog } from './boat';
 import { REALM_ID, realmText, type RealmAct } from './realm-todo';
+import realmLines from '../works/realm.lines';
+import { trayItem } from '../../pieces';
 import { LIGHT_ID, lightDone } from './next-light';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
@@ -317,10 +319,10 @@ export function realmStops(f: Facts): TodoStop[] {
       id: r.id,
       steps: [],
       done: (q) => q.realmDone?.has(r.id) === true,
-      text: () => realmText(r.act),
-      picture: () => ({ realm: r.act }),
+      text: () => (r.act === 'earner' ? realmLines.line('realm.build', { name: trayItem(r.work!, true).label }) : realmText(r.act)),
+      picture: () => (r.act === 'earner' ? { icon: r.work! } : { realm: r.act }),
       ...(r.gold ? { cost: () => ({ gold: r.gold! }) } : {}),
-      ...(r.act === 'route' ? { pays: () => ({ gold: true as const }) } : {}),
+      ...(r.act === 'route' || r.act === 'earner' ? { pays: () => ({ gold: true as const }) } : {}),
     },
   ];
 }
