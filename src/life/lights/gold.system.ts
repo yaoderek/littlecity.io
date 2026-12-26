@@ -282,7 +282,7 @@ function drawCoins(st: State, dt: number): void {
             y += 0.13 * k * 4 * b * (1 - b);
             turn = 0.5 * Math.sin(b * Math.PI);
           } else if (b < 1.55) y += 0.035 * k * 4 * ((b - 1) / 0.55) * (1 - (b - 1) / 0.55);
-        } else y -= 0.25 * k * (a - p.fall) ** 2;
+        } else if (p.how === 'air') y -= 0.25 * k * (a - p.fall) ** 2;
         const s = Math.sin(turn), q = Math.cos(turn), h = c.yaw;
         st.pool.draw(c.kind, MESH[c.kind], lie(x, y, z, lx * q + Math.cos(h) * s, ly * q, lz * q + Math.sin(h) * s, c.yaw, k, M)).setParams(1, 0, 0, 0);
         continue;
