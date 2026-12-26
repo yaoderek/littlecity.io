@@ -137,10 +137,12 @@ export function readFacts(stage: LifeStage): FactReader {
       const claimed = bossesOf(stage);
       const raid = raidsOf(stage).current;
       const ashore = !helm && !!raid && (raid.beat === 'landing' || raid.beat === 'ashore');
+      // (Their sails are in sight and nobody has landed: the wait for it, as when a gun is laid on her.)
+      const coming = !helm && raid?.beat === 'sighted';
       const hull = d?.hull();
       const blows = (helm && ((d?.balls.length ?? 0) > 0 || !!d?.grapnels || struck > 0)) || (!!beast && !beast.ending) || claimed.up || ashore;
       const threat: Threat = {
-        on: blows || (helm && rings.length > 0),
+        on: blows || coming || (helm && rings.length > 0),
         blows,
         foes: helm ? rings.length : 0,
         boss: boss || (!!beast && !beast.ending) || claimed.up,

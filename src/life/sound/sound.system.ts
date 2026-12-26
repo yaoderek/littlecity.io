@@ -223,7 +223,8 @@ export default defineSystem<State>({
         strike(a.ac, a.master, 784, 'bell', 0.045, a.ac.currentTime + 0.42);
       } else strike(a.ac, a.master, 92, 'plank', 0.08);
     }
-    if (bell) strike(a.ac, a.master, 392, 'bell', 0.09);
+    // (The Empire's towns ring their own.)
+    if (bell && !bedQuiet) strike(a.ac, a.master, 392, 'bell', 0.09);
     // L57: a wedding's peal.
     const peal = pealAt(ctx.stage);
     if (peal !== null && peal !== state.peal) {

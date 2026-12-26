@@ -1,6 +1,6 @@
 # The Empire's sound (Look 05)
 
-Music by place, music of a fight, moments, and about sixty sounds. The Free game loads none of it.
+Music by place, music of a fight, moments, and about ninety sounds. The Free game loads none of it.
 Hear all of it on one page: `?empire=new&ready=sound-room`.
 
 | file | what |
@@ -11,6 +11,9 @@ Hear all of it on one page: `?empire=new&ready=sound-room`.
 | `desk.ts` | the mix: volumes, the dip under a big sound, 22 voices at most, near and far, left and right |
 | `moments.ts` | a few notes each, in the key that is playing |
 | `sound.show.ts` | hears what happens and plays it |
+| `around.ts` | the town, the trees and the shore round the listener: their loops, and an animal, a cart, a hammer now and then |
+| `told.ts` | the Empire's events and what the fleets and forts tell of, each with its sound |
+| `doing.ts` | every button and card of the page, every act at her helm |
 | `hooks.ts` | what other content may ask for (below) |
 | `bank.ts`, `beats.ts` | made by `tools/empire-sound.mjs`, `tools/music/sounds.py` and `tools/empire-beats.mjs`: do not edit |
 
@@ -63,6 +66,16 @@ spectrogram; `<group>` makes the file and its rows. `tools/music/reel.py` lays t
 - At a helm she is heard from aboard, not from where the view stands (`aboard`): her own guns are near, a foe's are as far as it is.
 - The Free game's made-up blasts, horn and bell are silent in the Empire (`quietBlasts`, `quietRaid`); in Free they are as they were.
 - What a scene sounds like in the game: `tools/turn.sh gpu node tools/film/hear.mjs <scene> --keys "8:click"` records it and lists what was asked for and not heard.
+
+## Life (Look 06)
+
+- **Round the listener** (`around.ts`): 84 columns about the ear are looked at twice a second (never the map). Houses murmur, trees have birds by day and rustle with the wind,
+  open ground has crickets on warm nights, sand has surf and rock has breakers, the first fire crackles. The wind rises as she looks from higher. A rooster at dawn, three strokes of
+  the bell at dusk, hens and sheep where they are drawn, an owl, a frog, a dog, a cart; hammers and a saw for nine seconds where she has just built.
+- **A new card or button** needs nothing: `doing.ts` hears the page (a tap, paper opening, a shut, a dull "no" where it shakes with `lc-shake` or is `aria-disabled`). A new kind of sheet
+  that is not `.lc-lights-card` or `.lc-pop` goes in `SHEETS`.
+- **A new act at the helm** has a tap, or its own row in `ACTS`. **A new event** has its row in `told.ts`.
+- The groups `work`, `crew`, `hand`, `farm`, `town`, `war` are waited for up to 1.6 s when asked for before their file is here; every other sound is dropped rather than late.
 
 ## Asking for a sound
 

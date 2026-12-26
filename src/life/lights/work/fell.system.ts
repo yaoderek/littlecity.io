@@ -21,6 +21,7 @@ import { empireOf, type TownEmpire } from '../empire';
 import { riseTo } from '../gold.system';
 import type { P2 } from '../paths';
 import { workSwitch } from './hooks';
+import { soonAt, soundAt } from '../sound/hooks';
 import { NOTCH_Y, tipToward, treeAt, treeHeight, type TreeAt } from './trees';
 
 /** What felling reads of the empire (a test's fake may leave it out: then nothing is felled). */
@@ -155,6 +156,7 @@ function drawFalls(st: State, dt: number): void {
       st.falls.set(s.at, f);
     }
   for (const [cell, f] of st.falls) {
+    if (bitesBetween(f.t, f.t + dt)) soundAt(st.stage, 'chop', f.tree);
     f.t += dt;
     const foot: [number, number, number] = [f.tree.x, f.tree.y, f.tree.z];
     if (!f.felled) {
@@ -168,6 +170,7 @@ function drawFalls(st: State, dt: number): void {
       }
       f.felled = true;
       st.felled++;
+      soundAt(st.stage, 'tree', f.tree);
       const h = treeHeight(f.tree);
       fxOf(st.stage).play({ actor: 'puff', variant: 'dust' }, 0.4, (t, m) => place(f.tree.x, f.tree.y + 0.14 + t * 0.12, f.tree.z, 0, 0.25 + t * 0.35, 0.25 + t * 0.35, 0.25 + t * 0.35, m));
       if (paid.blocks > 0) riseTo(st.stage, f.tree.x, f.tree.y + h, f.tree.z, Math.min(4, paid.blocks), { card: 'blocks', up: 1.1 });
@@ -226,6 +229,7 @@ export function chopTree(stage: LifeStage, cell: CellKey, view?: ChopView): bool
   if (e.fellable && !e.fellable().includes(cell)) return false;
   const l = view?.left ?? { x: -1, z: 0 }, n = view?.near ?? { x: 0, z: 1 };
   const way = fallWay(st.shape, tree, { x: tree.x + l.x * 3 + n.x * 2, z: tree.z + l.z * 3 + n.z * 2 });
+  soonAt(stage, 'work');
   st.falls.set(cell, { tree, lift: st.stage.liftStructure(tree.id), t: 0, dx: way.dx, dz: way.dz, felled: false, taken: false, grow: -1 });
   return true;
 }

@@ -18,17 +18,17 @@ import { BANK, LOOP_LEAD, LOOPS, PIANO, type Group, type LoopId, type SoundId } 
 import type { Asked, At } from './hooks';
 import type { Note } from './moments';
 
-/** Voices at once (the loops not counted: there are six). */
+/** Voices at once (the loops not counted: they are ./around.ts's and ./sound.show.ts's to choose). */
 export const VOICES = 22;
 /** The sounds' own level under the player's. */
 const SOUNDS = 0.6;
 /** What the sounds are decoded at (samples a second); those that are nearly all low, at less. */
 const RATE = 32000;
 const LOW_RATE = 24000;
-const LOW: ReadonlySet<string> = new Set(['missile', 'blast', 'guns', 'hits', 'fall', 'war', 'kraken', 'serpent', 'loop-rocket', 'loop-rush', 'loop-rumble']);
+const LOW: ReadonlySet<string> = new Set(['missile', 'blast', 'guns', 'hits', 'fall', 'war', 'kraken', 'serpent', 'sky', 'work', 'crew', 'hand', 'farm', ...Object.keys(LOOPS).map((l) => `loop-${l}`)]);
 /** A group unused this long is let go (seconds); the seldom heard sooner. */
 const KEEP = 180;
-const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'war', 'loop-rocket', 'loop-rush', 'loop-rumble']);
+const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'war', 'work', 'crew', ...Object.keys(LOOPS).filter((l) => l !== 'sea' && l !== 'wind').map((l) => `loop-${l}`)]);
 const KEEP_SELDOM = 45;
 /** Below this a sound is not heard at all. */
 const FAINT = 0.02;
@@ -51,6 +51,7 @@ const REACH: Partial<Record<SoundId, number>> = {
   cannon: 16, 'cannon-far': 60, swivel: 13, mortar: 17, 'splash-big': 12, 'hit-wood': 12, 'hit-stone': 14, blast: 26, 'blast-great': 90, crumble: 22, 'ship-break': 20, sinking: 16,
   'iron-gun': 34, 'war-horn': 110, 'war-horn-away': 110, 'war-drum': 45, landing: 24, arms: 14, loot: 14, alarm: 30, 'missile-ignite': 24, 'fall-gives': 45, 'fall-lands': 45, thunder: 70, 'thunder-far': 160, horn: 60, bell: 14, whale: 26,
   'kraken-up': 30, 'kraken-call': 40, 'kraken-warn': 30, 'kraken-blow': 26, 'serpent-up': 30, 'serpent-call': 45, 'serpent-warn': 30, 'serpent-strike': 28, 'serpent-dive': 26,
+  raise: 14, tree: 16, cheer: 22, chain: 12, rooster: 22, dog: 14, owl: 16, horse: 12,
 };
 const NEAR = 9;
 /** The big ones are heard over everything (times as loud as their files; the guard takes what is over full). */
@@ -98,6 +99,8 @@ export interface Desk {
   ear: Ear;
   /** Fetches a group ahead of its first sound. */
   want(g: Group | 'piano'): void;
+  /** Is this group's file here? */
+  has(g: Group): boolean;
   /** Plays a sound now; false if it is not heard (too far, too many, its file not here yet). */
   play(id: SoundId, at: At | null, o?: Asked): boolean;
   notes(list: readonly Note[]): boolean;
@@ -262,6 +265,7 @@ export function createDesk(): Desk {
     want(g) {
       if (desk.soundsOn) group(g);
     },
+    has: (g) => !!held.get(g)?.buffer,
     play(id, at, o = {}) {
       if (!desk.soundsOn || ac.state !== 'running') return false;
       const h = at ? heardAt(desk.ear, id, at) : { gain: 1, pan: 0, top: 16000 };

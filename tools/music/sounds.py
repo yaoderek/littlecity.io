@@ -5,7 +5,9 @@
     python3 tools/music/sounds.py --check …    makes nothing for the page: measures, and draws each group's spectrogram into .context
 
 Recordings: Joseph Sardin, BigSoundBank (CC0 1.0, https://bigsoundbank.com/licenses.html), by number (0831 fireworks, 1806/1807/1808/1023
-explosions, 3113-3116 and 3179 thunder, 1022 falling stone, 2750/0706 wood, 0306/0302/0305/0539 creaking, 1519/1521/1529-1531 water, 0698 and
+explosions, 3113-3116 and 3179 thunder, 1022 falling stone, 2750/0706 wood and axe, 1590 mallet, 1588/1410/1411 small wooden knocks, 2216/0362 paper, 0378 a
+lock, 1305 spade, 2516 cart, 0359/0619 chain, 0236/0237/0812 cheering, 0704 rooster, 0282 hens, 2343/2345/2347 sheep, 0284/0286 horse, 0916 dog,
+1764 owl, 0819 frog, 2969/1906/1470/0100/1445/2857 the loops, 0306/0302/0305/0539 creaking, 1519/1521/1529-1531 water, 0698 and
 0266 surf), NOAA's humpback (public domain), and VCSL's drums, gong and brake drum (CC0 1.0). Noise and falling tones are made here.
 `node tools/empire-sound.mjs --fetch` and `python3 tools/music/orchestra.py --fetch` bring them. The Empire's other sounds: tools/empire-sound.mjs.
 """
@@ -551,7 +553,82 @@ def serpent_dive(k, s=4.0):
     return close(lay((water(k + 2, 1.6, 3.2), 0, .7), (cut('1519', .1, 1.8, .44, lp=1300, fade=(.1, 2)), .1, 1), (cut('0698', 30 + 20 * k, 3, .6, lp=900, fade=(.4, 2)), .3, .4), (throat(k + 1, 2.4, .4, 996 + k, 26, 500), .3, .4)), s, 2.2)
 
 
+# ── a town and its yards, close by ────────────────────────────────────────────────────────────────
+
+def cuts(name, places, want=None, **k):
+    """Takes of one recording: [(from, seconds, rate)]."""
+    return [cut(name, a, d, r, **k) for a, d, r in places]
+
+
+def ready(x, before=.004):
+    """From where it speaks: a click answers the finger at once."""
+    return x[max(0, int(np.argmax(np.abs(x) > np.abs(x).max() * .12)) - int(before * SR)):]
+
+
+def mallet(k, rate, tau, lp):
+    """A wooden mallet on its block, only the blow of it."""
+    x = ready(cut('1590', (0, .3, .62)[k % 3], .22, rate, hp=70, lp=lp, fade=(.001, .1)))
+    return even(x * die(secs(x) + .01, tau)[:len(x)])
+
+
+def set_down(k, seconds=.5):
+    """A block on a block: a dull wooden knock, a little grit under it."""
+    return lay((mallet(k, (.42, .37, .46, .34)[k], .07, 1700), 0, 1), (sub((150, 135, 160, 124)[k], 82, .16), 0, .45), (ready(cut('1022', (1.68, 6.18, 13.18, 10.1)[k], .22, 1.25, hp=300, lp=4200, fade=(.002, .12))), .012, .38), seconds=seconds)
+
+
+def lifted(k, seconds=.45):
+    return lay((cut('1022', (4.63, 3.08)[k], .2, 1.5, hp=500, lp=5000, fade=(.05, .1)), 0, .5), (mallet(k, .6, .04, 1800), .1, .6), seconds=seconds)
+
+
+def raised(k, seconds=2.4):
+    """It stands: the last three knocks, and it takes its own weight."""
+    return lay(*[(set_down((k + i) % 4), i * .17, (.6, .75, 1)[i]) for i in range(3)], (cut('1022', (16.5, 8.2)[k], .7, .75, lp=2600, fade=(.05, .4)), .5, .35), (cut('0306', (.3, 2.6)[k], 1.2, .6, hp=80, lp=1500, fade=(.15, .6)), .55, .35), seconds=seconds)
+
+
+def felled(k, seconds=4.2):
+    """The last of the wood gives, the crown comes down through the air, the ground."""
+    return lay((cut('0306', (.3, 4.6)[k], 1.3, .5, lp=1500, fade=(.1, .4)), 0, .7), (cut('2750', 16.2, 3.4, (.95, .85)[k], hp=60, lp=5000, fade=(.7, 1.0)), .5, 1.0), seconds=seconds)
+
+
+def cheer(k, seconds=3.4):
+    """Her people, glad: thirty or so out of doors, a third slower than they were, so grown men and women."""
+    x = cut(('0237', '0236', '0237')[k], (0, .05, .4)[k], 3.2, (.86, .84, .8)[k], hp=180, lp=3600, fade=(.12, 1.2))
+    y = cut('0812', (1.0, 3.5, 5.0)[k], 3.0, .92, hp=200, lp=4200, fade=(.4, 1.4))
+    return lay((x, 0, 1), (y, .15, .5), seconds=seconds)
+
+
 GROUPS = {
+    'work': {
+        'set': (-26, lambda: [set_down(k) for k in range(4)]),
+        'lift': (-31, lambda: [lifted(k) for k in range(2)]),
+        'raise': (-23, lambda: [raised(k) for k in range(2)]),
+        'chop': (-22, lambda: cuts('0706', [(2.58, .5, .85), (5.08, .45, .8), (7.78, .45, .88), (10.38, .45, .82)], lp=3800, fade=(.002, .25))),
+        'tree': (-19, lambda: [felled(k) for k in range(2)]),
+        'dig': (-29, lambda: cuts('1305', [(3.4, .5, .85), (16.25, .5, .85), (20.0, .5, .9)], hp=120, lp=4200, fade=(.01, .2))),
+        'cart': (-31, lambda: cuts('2516', [(2.7, 2.2, .8), (16.75, 2.2, .75)], hp=90, lp=1900, fade=(.3, .7))),
+    },
+    # Her crews and her people, at home or at sea.
+    'crew': {
+        'chain': (-25, lambda: [lay((cut('0359', a, d, .45, hp=90, lp=1500, fade=(.02, .6)), 0, 1), (cut('0619', b, 1.2, .4, hp=80, lp=1500, fade=(.05, .5)), .1, .5), (sub(105, 58, .3), at, .35)) for a, d, b, at in ((1.1, 1.6, 1.6, .15), (2.1, 1.4, 7.3, .2))]),
+        'cheer': (-22, lambda: [cheer(k) for k in range(3)]),
+        'lock': (-26, lambda: cuts('0378', [(10.7, 1.3, .85), (16.2, 1.1, .9)], hp=90, lp=4200, fade=(.01, .3))),
+    },
+    # What a hand does to a card, a list, a button.
+    'hand': {
+        'tap': (-33, lambda: [ready(cut('1588', 0, .14, r, lp=2400, fade=(.001, .08))) for r in (.62, .68, .57)]),
+        'page': (-31, lambda: cuts('2216', [(.25, .5, .9), (.25, .5, 1.0)], hp=250, lp=5200, fade=(.03, .2)) + cuts('0362', [(.55, .6, .95)], hp=250, lp=5200, fade=(.03, .2))),
+        'shut': (-29, lambda: cuts('1410', [(.36, .3, .9)], lp=2600, fade=(.004, .15)) + cuts('1411', [(.12, .4, .9)], lp=2600, fade=(.01, .15))),
+        'no': (-29, lambda: [lay((mallet(k, .3, .09, 700), 0, 1), (mallet(k + 1, .27, .1, 600), .14, .8), seconds=.5) for k in range(2)]),
+    },
+    'farm': {
+        'rooster': (-30, lambda: cuts('0704', [(.28, 2.5, .97), (11.62, 2.5, .93)], hp=350, lp=3600, fade=(.02, .3))),
+        'hen': (-34, lambda: cuts('0282', [(3.0, .75, .95), (5.55, 1.0, .95), (16.25, .6, .95)], hp=300, lp=3800, fade=(.03, .2))),
+        'sheep': (-30, lambda: cuts('2343', [(.1, .8, .92)], hp=200, lp=3200, fade=(.03, .2)) + cuts('2345', [(.06, .9, .95)], hp=200, lp=3200, fade=(.03, .2)) + cuts('2347', [(.06, .9, 1)], hp=200, lp=3200, fade=(.03, .2))),
+        'horse': (-31, lambda: cuts('0284', [(.05, 1.5, .95)], hp=250, lp=3200, fade=(.03, .4)) + cuts('0286', [(.15, .5, .85)], hp=150, lp=3000, fade=(.03, .2))),
+        'dog': (-31, lambda: cuts('0916', [(3.8, .75, .95), (12.65, 1.0, .92), (30.3, .75, .97)], hp=200, lp=1900, fade=(.01, .2))),
+        'owl': (-31, lambda: cuts('1764', [(.1, 1.0, .95), (5.25, 1.3, .92)], hp=200, lp=1800, fade=(.05, .4))),
+        'frog': (-35, lambda: cuts('0819', [(6.05, .65, .9), (7.6, .7, .9)], hp=300, lp=3200, fade=(.03, .2))),
+    },
     'missile': {
         'missile-ignite': (-8, lambda: [ignite(k) for k in range(3)]),
         'missile-boom': (-7, lambda: [sonic(k) for k in range(3)]),
@@ -630,7 +707,25 @@ def rumble():
     return even(np.fft.irfft(np.fft.rfft(x) / (1 + (f / 190) ** 3), n))
 
 
-LOOPS = {'rocket': (-15, rocket), 'rush': (-20, rush), 'rumble': (-16, rumble)}
+def around(name, a, seconds, rate=1.0, hp=None, lp=None, over=1.6):
+    """A stretch of a recording that goes round, its loud moments held down so that none is known again."""
+    x = mono(rec(name, a, (seconds + over) * rate + .2, rate, hp=hp, lp=lp, fade=(.001, .001)))
+    e = np.sqrt(np.convolve(x ** 2, np.ones(int(.4 * SR)) / int(.4 * SR), 'same')) + 1e-6
+    m = float(np.median(e))
+    x = x * np.minimum(1, (1.25 * m / e)) ** .85
+    top = 4.5 * float(np.sqrt(np.mean(x ** 2)))
+    x = np.tanh(x / top) * top
+    # Its end laid over its beginning.
+    n, f = int(seconds * SR), int(over * SR)
+    y = x[:n].copy()
+    w = np.sin(np.linspace(0, np.pi / 2, f))
+    y[:f] = y[:f] * w + x[n:n + f] * w[::-1]
+    return y.astype(np.float32)
+
+
+LOOPS = {'murmur': (-34, lambda: around('2969', 23.6, 13, .92, 160, 950)), 'birds': (-35, lambda: around('1906', 40, 14, .95, 900, 4200)), 'crickets': (-38, lambda: around('1470', 8, 11, .92, 1500, 7000)),
+         'leaves': (-35, lambda: around('0100', 4, 12, .9, 200, 2400)), 'surf': (-30, lambda: around('0698', 20, 14, .92, 90, 3600)), 'rocks': (-29, lambda: around('1445', 58, 14, .9, 70, 4200)), 'fire': (-32, lambda: around('2857', 6, 12, .85, 120, 5200)),
+         'rocket': (-15, rocket), 'rush': (-20, rush), 'rumble': (-16, rumble)}
 
 
 # ── measuring, packing ────────────────────────────────────────────────────────────────────────────
@@ -714,7 +809,7 @@ def main():
             whole[i:i + len(x)] += x[:len(whole) - i]
         picture(g, whole)
         if not check:
-            encode(g, whole, 96 if wide else 56)
+            encode(g, whole, 96 if wide else 48)
     for name, (want, make) in LOOPS.items():
         if asked and f'loop-{name}' not in asked and 'loops' not in asked:
             continue
@@ -727,7 +822,7 @@ def main():
         picture(f'loop-{name}', y)
         loops[name] = round(n / SR, 3)
         if not check:
-            encode(f'loop-{name}', y, 56)
+            encode(f'loop-{name}', y, 56 if name in ('rocket', 'rush', 'rumble') else 40)
     if not check:
         keep_bank(rows, loops)
 

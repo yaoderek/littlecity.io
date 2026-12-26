@@ -2,12 +2,13 @@
 //
 //   what plays     ./which.ts (rules), ./score.ts (the music), ./desk.ts (the mix and the sounds), ./moments.ts
 //   what happens   read off the rules each frame (the guns' balls and falls, the duel, the kraken, the storm's bolts),
-//                  and the Empire's own events; what others add comes through ./hooks.ts
+//                  and the Empire's own events (./told.ts); the town and the shore round the listener (./around.ts);
+//                  the page's buttons and cards (./doing.ts); what others add comes through ./hooks.ts
 //
 // Made at the player's first tap or key with sound on, never in Free build. The Free game's own sounds
 // (src/life/sound) go on under it as ever, all but its made-up sea, wind and gull, which these recordings replace.
 
-import { CELL_H, keyX, keyZ, type CellKey } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
@@ -20,6 +21,7 @@ import { quietRaid } from '@/life/raid/sound.system';
 import { onGesture } from '@/life/sound/gesture';
 import { quietBed } from '@/life/sound/sound.system';
 import { SOUND_EVENT, soundOn } from '@/life/sound/volume';
+import type { ShapePlan } from '@/resolve/plan';
 import { empireOf, type TownEmpire } from '../empire';
 import duel, { type Told } from '../fighting/duel/duel.rules';
 import fleet from '../fighting/fleet/fleet.rules';
@@ -31,14 +33,17 @@ import mortar from '../sea/mortar/mortar.rules';
 import roughSea from '../sea/hostile/rough-sea/rough-sea.rules';
 import { seaOf } from '../sea/show';
 import { farness } from '../view';
-import { LOOPS, type LoopId, type SoundId } from './bank';
+import { createAround, type Around } from './around';
+import { BANK, LOOPS, type Group, type LoopId, type SoundId } from './bank';
 import { createDesk, type Desk, type Ear } from './desk';
+import { hearHands } from './doing';
 import { readFacts, type FactReader, type Facts } from './facts';
 import { hearStage, type Asked, type At } from './hooks';
 import { lengthOf, notesOf, type MomentId } from './moments';
 import { createScore, type Score } from './score';
 import { fightFile } from './pieces';
 import { hearRelit } from './relit';
+import { hearEvents, toldNow } from './told';
 import { keepFight, keepPlace, type FightKeeper, type PlaceKeeper } from './which';
 
 /** The rules are read this often for the music and the loops (seconds): well inside the second a fight has to start in. */
@@ -100,6 +105,15 @@ interface State {
   fetched: boolean;
   hidden: boolean;
   room: boolean;
+  /** Asked for while its file was still coming: played when it is here, unless that is too late. */
+  late: { id: SoundId; at: At | null; o: Asked; t: number }[];
+  around: Around;
+  /** She has the helm (the anchor comes up, and goes down). */
+  helm: boolean;
+  /** Blocks set down or taken up a moment ago: a few of a great many are heard. */
+  blocks: { n: number; t: number };
+  /** Set down, and not yet known for what it is. */
+  planted: CellKey[];
 }
 
 const LOOP_IDS = Object.keys(LOOPS) as LoopId[];
@@ -163,15 +177,66 @@ const some = (st: State): number => {
 };
 const between = (st: State, a: number, b: number): number => a + (b - a) * some(st);
 
+/** What a hand does, what is built and who cheers is never lost to a file still coming, if it is here this soon (seconds). */
+const WAITS: ReadonlySet<Group> = new Set(['work', 'crew', 'hand', 'farm', 'town', 'war']);
+const LATE = 1.6;
 function play(st: State, id: SoundId, at: At | null, o: Asked = {}): void {
-  const d = st.desk;
-  if (!d || st.room || !d.play(id, at, o)) return;
+  const d = st.desk, g: Group = BANK[id].group;
+  if (!d || st.room) return;
+  if (WAITS.has(g) && !d.has(g)) {
+    d.want(g);
+    if (st.late.length < 12) st.late.push({ id, at, o, t: d.ac.currentTime });
+    return;
+  }
+  if (!d.play(id, at, o)) return;
   // A big sound close by: the music steps back under it.
   const near = at ? Math.hypot(at.x - d.ear.x, at.z - d.ear.z) : 0, under = UNDER[id];
   if (under) d.dip(...under);
   else if (((id === 'blast' || id === 'ship-break' || id === 'fall-gives' || id === 'fall-lands') && near < 26) || (id === 'mortar' && near < 14) || id === 'her-hit') d.dip(6, 0.9);
   else if ((id === 'cannon' && near < 14) || (id === 'crumble' && near < 24)) d.dip(4, 0.5);
   else if (id === 'kraken-up' || id === 'kraken-call' || id === 'serpent-up' || id === 'serpent-call' || (id === 'thunder' && near < 40)) d.dip(5, 1.6);
+}
+
+/** What waited for its file: heard now it is here. */
+function catchUp(st: State, d: Desk): void {
+  if (!st.late.length) return;
+  const t = d.ac.currentTime, list = st.late;
+  st.late = [];
+  for (const l of list) {
+    const gone = t - l.t;
+    if (gone > LATE + (l.o.wait ?? 0)) continue;
+    if (d.has(BANK[l.id].group)) play(st, l.id, l.at, { ...l.o, wait: Math.max(0, (l.o.wait ?? 0) - gone) });
+    else st.late.push(l);
+  }
+}
+
+/** A block set down (or taken up): the knock of it; of a great many, a few, one after another. */
+function block(st: State, cell: CellKey, set: boolean): void {
+  if (!st.desk || !empireOf(st.stage)) return;
+  const t = st.desk.ac.currentTime;
+  if (t - st.blocks.t > 0.35) st.blocks = { n: 0, t };
+  if (st.blocks.n++ >= 4) return;
+  play(st, set ? 'set' : 'lift', { ...cellAt(cell), y: keyY(cell) * CELL_H }, { wait: 0.08 * (st.blocks.n - 1), gain: st.blocks.n > 1 ? 0.7 : 1 });
+  if (set && st.planted.length < 4) st.planted.push(cell);
+}
+/** What was set down, now the town is worked out: a tree or a garden is dug in; a house brings the hammers. */
+const DUG: ReadonlySet<string> = new Set(['tree', 'garden', 'field']);
+const PLAIN: ReadonlySet<string> = new Set(['path', 'plaza', 'fence', 'goldblock', 'flag']);
+function settle(st: State, shape: ShapePlan): void {
+  if (!st.planted.length) return;
+  const list = st.planted;
+  st.planted = [];
+  let dug = false;
+  for (const c of list) {
+    const id = shape.structureAt.get(c), kind = id === undefined ? undefined : shape.structures.get(id)?.kind;
+    if (!kind) continue;
+    if (!DUG.has(kind)) {
+      if (!PLAIN.has(kind)) st.around.built(c);
+    } else if (!dug) {
+      dug = true;
+      play(st, 'dig', cellAt(c), { wait: 0.15 });
+    }
+  }
 }
 
 /** A gun at a place: near a boom, far off a grumble over the water. */
@@ -351,8 +416,11 @@ function nowAndThen(st: State, dt: number, e: Empire, signals: Signals): void {
   const f = st.now!;
   const v = seaOf(st.stage)?.voyage ?? null;
   const helm = f.scene.helm && v;
-  if (helm) {
+  if (helm !== null && helm !== false) {
     const here = { x: v.boat.x, z: v.boat.z, y: 0.6 };
+    // The anchor comes up as she takes the helm.
+    if (!st.helm) play(st, 'chain', here, { gain: 0.8 });
+    st.helm = true;
     if (v.throttle > 0 && st.throttle <= 0) {
       play(st, 'rope', here);
       play(st, 'sail', here, { wait: 0.35 });
@@ -365,7 +433,11 @@ function nowAndThen(st: State, dt: number, e: Empire, signals: Signals): void {
       st.creakIn = between(st, 6, 15);
       play(st, some(st) < 0.75 ? 'creak' : 'rope', { x: here.x + between(st, -1.5, 1.5), z: here.z + between(st, -1.5, 1.5), y: 0.6 }, { gain: 0.8 + 0.5 * f.weather.rough });
     }
-  } else st.throttle = st.steer = 0;
+  } else {
+    if (st.helm && v) for (const [id, wait] of [['chain', 0], ['rope', 0.5]] as const) play(st, id, { x: v.boat.x, z: v.boat.z }, { wait, gain: 0.9 });
+    st.helm = false;
+    st.throttle = st.steer = 0;
+  }
   // Gulls by day: over the town, and at sea within sight of a pier.
   st.gullIn -= dt;
   if (st.gullIn <= 0) {
@@ -399,7 +471,9 @@ function bed(st: State): void {
   const close = 1 - 0.55 * d.ear.far;
   d.loop('sea', (helm ? 0.62 : 0.3) * (1 - 0.6 * w.rough) * close);
   d.loop('rough', helm ? 0.85 * w.rough : 0.25 * w.rough * close, 2);
-  d.loop('wind', (helm ? 0.16 + 0.5 * w.wind + 0.25 * w.storm : 0.05 + 0.2 * w.wind * w.wind) * close, 1.6);
+  // (The higher she looks from, the more of it there is.)
+  const high = Math.max(d.ear.far, Math.min(1, d.ear.y / 14));
+  d.loop('wind', helm ? (0.16 + 0.5 * w.wind + 0.25 * w.storm) * close : 0.05 + 0.2 * w.wind * w.wind + (0.12 + 0.25 * w.wind) * high * high, 1.6);
   d.loop('bow', helm ? 0.75 * Math.min(1, w.speed) ** 1.4 : 0, 0.8);
   // (Sea 41: the storm's comes and goes with its sheets.)
   d.loop('rain', w.patter > 0.03 ? 0.75 * w.patter * close : 0, 1.6);
@@ -412,6 +486,7 @@ function listen(st: State, e: Empire): void {
   st.relit = hearRelit(e, { notes: () => moment(st, 'light'), horn: (at, wait) => play(st, 'horn', at, { wait, gain: 0.8 }) });
   st.offEmpire = [
     st.relit.off,
+    ...hearEvents(e, (id, at, o) => play(st, id, at, o), { pier: () => seaOf(st.stage)?.pier ?? null, want: (g) => st.desk?.want(g) }),
     e.on('beaten', () => moment(st, 'won')),
     e.on('joined', () => moment(st, 'won')),
     e.on('chapter', () => moment(st, 'won')),
@@ -438,6 +513,8 @@ function make(st: State): void {
   st.score.hold(st.room);
   st.desk.want('piano');
   st.desk.want('town');
+  st.desk.want('hand');
+  st.off.push(hearHands((id, o) => void (empireOf(st.stage) && play(st, id, null, o))));
   // (For tests, pictures and the console, beside the shell's other handles.)
   const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
   if (lc) lc.sound = soundOf(st.stage);
@@ -452,6 +529,7 @@ export default defineSystem<State>({
       stage: ctx.stage, desk: null, score: null, facts: readFacts(ctx.stage), now: null, place: null, fight: keepFight(), off: [], empire: null, offEmpire: [],
       seen: new WeakSet(), readIn: 0, creakIn: 5, gullIn: 8, workIn: 3, n: 1 + (Math.abs(ctx.seed) % 99991), throttle: 0, steer: 0, loading: false, gold: null, setAt: -9,
       momentTill: 0, relit: null, small: false, blasts: [], raid: {}, attacks: 0, helmFor: 0, homeFor: 0, fetched: false, hidden: false, room: false,
+      late: [], around: createAround((id, at, o) => play(st, id, at, o), () => some(st)), helm: false, blocks: { n: 0, t: -9 }, planted: [],
     };
     states.set(ctx.stage, st);
     if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return st;
@@ -486,7 +564,11 @@ export default defineSystem<State>({
       onGesture(gesture),
       () => document.removeEventListener('visibilitychange', visible),
       () => window.removeEventListener(SOUND_EVENT, switched),
-      ctx.signals.on('blockLanded', () => void (st.setAt = ctx.signals.time.seconds)),
+      ctx.signals.on('blockLanded', (c) => {
+        st.setAt = ctx.signals.time.seconds;
+        block(st, c, true);
+      }),
+      ctx.signals.on('blockRemoved', (c) => block(st, c, false)),
       mischiefOf(ctx.stage).on((ev) => void (ev.type === 'blast' && st.desk && empireOf(ctx.stage) && townBlast(st, ev))),
       raidsOf(ctx.stage).on((s) => void (st.desk && empireOf(ctx.stage) && raidSound(st, s))),
       onCannonSound(ctx.stage, (s) => {
@@ -499,6 +581,8 @@ export default defineSystem<State>({
   },
   sync(st, next) {
     st.facts.land(next.shape.terrain);
+    st.around.sync(next);
+    if (next.dressing) settle(st, next.shape);
   },
   update(st, dt, signals) {
     const e = empireOf(st.stage);
@@ -520,6 +604,7 @@ export default defineSystem<State>({
     earNow(desk.ear);
     aboard(st, desk.ear);
     fighting(st, empire);
+    catchUp(st, desk);
     st.relit?.step(dt);
     // Bought: her gold went down, and no block was just set for it.
     const gold = empire.gold;
@@ -535,12 +620,15 @@ export default defineSystem<State>({
         st.place.step(READ - st.readIn, st.now.scene);
         st.fight.step(READ - st.readIn, st.now.threat);
         bed(st);
+        const her = v ? { x: v.boat.x, z: v.boat.z } : null;
+        toldNow(empire, her, (id, w, o) => play(st, id, w, o), (list, fn) => fresh(st, list, fn), (w) => blast(st, w));
+        st.around.step(READ - st.readIn, desk, empire, st.now.weather, signals, { helm: st.now.scene.helm, calm: empire.raiding === null });
         // At a helm a while: the sounds of the sea and the first fight's files are brought near, before a foe is.
         st.helmFor = st.now.scene.helm ? st.helmFor + READ : 0;
         st.homeFor = st.now.scene.helm ? 0 : st.homeFor + READ;
         if (st.homeFor > 4 || st.now.weather.storm > 0) desk.want('sky'); // (gulls)
-        // (At home a raid's are at hand, or its first horn would not be heard; while one is on, the guns' too.)
-        if (st.homeFor > 12) desk.want('war');
+        if (st.homeFor > 3) for (const g of ['work', 'farm'] as const) desk.want(g);
+        // (A raid's are fetched as it sets out, ./told.ts, long before its horn; while one is on, the guns' too.)
         if (empire.raiding !== null) for (const g of ['war', 'guns', 'hits'] as const) desk.want(g);
         if (st.now.scene.helm) {
           desk.want('ship');
