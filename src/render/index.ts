@@ -133,7 +133,7 @@ const STORM_CUT = 80;
 const SEA_INK = new MeshBuilder({ ink: 'terrain' }).inkOf('sea');
 import { SEA_ROUGHS, SEA_SWIRLS, seaWild } from './sea-wild';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
-import { LAMP_REACH, MAX_LAMPS, MAX_TOWERS, NEAR_CLEAR, TOWER_BOXES, WONDER_BOXES, wondersNear } from './mist';
+import { LAMP_REACH, MAX_LAMPS, MAX_TOWERS, NEAR_CLEAR, TOWER_BOXES, treeBone, WONDER_BOXES, wondersNear } from './mist';
 
 /**
  * (Tiles 1) The far world's quadtree (./tiles/quadtree.ts, docs/performance/05-quadtree-tiles.md): the levels with
@@ -4444,7 +4444,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // (Platform 33) What stands is read a little a frame (./map-cover.ts), or at once when the map is showing.
         let covered: Cover | null = null;
         if (wm.shape !== shape && (paintDue || flatFade(mapSw.k) > 0)) {
-          if (wm.covering?.shape !== shape) wm.covering = { shape, steps: (wm.cover ??= createMapCover(mistMask.size)).steps(shape) };
+          if (wm.covering?.shape !== shape) wm.covering = { shape, steps: (wm.cover ??= createMapCover(mistMask.size, treeBone)).steps(shape) };
           const till = flatFade(mapSw.k) > 0 ? Infinity : performance.now() + slice(MAP_PAINT_MS);
           for (let r = wm.covering.steps.next(); ; r = wm.covering.steps.next()) {
             if (r.done) covered = r.value;

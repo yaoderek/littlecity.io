@@ -534,6 +534,10 @@ export const WONDER_BOXES: readonly (readonly [number, number, number, number])[
 /** `close`: under whole cloud a wonder is its silhouette, its own colours and lines coming through from `close` + 30
  * columns in to `close` (composite.ts). */
 export const WONDER_SIGHT = { reach: 300, fade: 25, near: 0.72, far: 0.5, close: 35 } as const;
+const TREE_BOX = slotBox(SLOTS.find((s) => s.id === 'world-tree')!), TREE_BONE = 6;
+/** Whether an arch of this colour on this column is one of the World Tree's bones (src/life/lights/wonders/world-tree/shape.ts BONE): on the map, its crown. */
+export const treeBone = (x: number, z: number, colour: number | undefined): boolean =>
+  colour === TREE_BONE && x >= TREE_BOX[0] && z >= TREE_BOX[1] && x < TREE_BOX[2] && z < TREE_BOX[3];
 /** (Lighthouses 11) The Great Lighthouse is seen from twice as far as any other: its box, and that reach (columns). */
 const GREAT_BOX = slotBox(SLOTS.find((s) => s.id === 'great-lighthouse')!);
 const GREAT_REACH = 620;
