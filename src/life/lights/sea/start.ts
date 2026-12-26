@@ -146,6 +146,7 @@ import { mountTurnback } from './turnback';
 import { mountHelmChart } from './chart/chart';
 import { chartSource } from './chart/source';
 import { mountHelmButtons } from './chart/helm-buttons';
+import { onLookAt } from './chart/goals';
 import { mountWorldMap } from './chart/world-map';
 import { treasureKey } from './treasure/card';
 import { huntNow } from './treasure/hunt';
@@ -370,6 +371,11 @@ export function startSea(host: SeaHost): Sea {
   const voyage = createVoyage({
     // (Sea 43) Under water she passes beneath every hull.
     hulls: () => (contentOf(empire, diveRules)?.down ? [] : hullsNow()),
+    // (Sea 47) One of hers lying moored has another alongside when the pier is full.
+    moored: (what) => {
+      const at = contentOf(empire, fleetRules)?.ships().find((s) => (s.ship === 'first' ? 'first' : `ship:${s.ship}`) === what);
+      return !!at && (at.lies === 'home' || at.lies === 'moored');
+    },
     plan,
     height: host.height,
     material: host.material,
@@ -1205,11 +1211,19 @@ export function startSea(host: SeaHost): Sea {
       if (on) [escapeWas, f.escapeFirst] = [f.escapeFirst, shutMap];
       else if (f.escapeFirst === shutMap) f.escapeFirst = escapeWas;
     },
+    // (Sea 47) As the ship menu's Fleet offers it: any ship of hers but one on her trade route; not in a race, nor as she goes down.
+    mayHelm: (s) => !s.route && voyage.helm && !racing(empire) && !contentOf(empire, duel)?.sinking && !contentOf(empire, duel)?.pass,
+    helm: (s) => voyage.takeHelm(s.ship === 'first' ? true : s.ship),
   });
   const toggleMap = (): void => {
     host.menu?.close();
     worldMap.toggle();
   };
+  // (Sea 47) A mission clicked in the helm's Missions: the map opens there.
+  onLookAt((x, z) => {
+    host.menu?.close();
+    worldMap.lookAt(x, z);
+  });
   const toggleMenu = (): boolean => {
     if (!host.menu?.ready()) return false;
     worldMap.close();
@@ -2331,6 +2345,7 @@ export function startSea(host: SeaHost): Sea {
     dispose() {
       offFound();
       document.documentElement.classList.remove('lc-flying');
+      onLookAt(null);
       worldMap.dispose();
       helmButtons.dispose();
       chart.dispose();

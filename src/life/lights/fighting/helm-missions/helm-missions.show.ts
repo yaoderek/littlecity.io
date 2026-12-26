@@ -7,12 +7,14 @@
 // (`isDone`: the next lighthouse's line, lit) is struck through as it leaves, as a town's is. Its title's small button tucks it away to the title alone (as a hint
 // tucks into the Missions); a tap brings it back. (Look 04) On a phone it is one line beside the way out, the first
 // mission's name alone; a tap opens the card with its hints, the next puts it back; in a fight it is not there. With no such row, nothing shows. Nothing here is saved.
+// (Sea 47) A row that is somewhere is clicked: it is the one chosen (first, and pointed at: ../../sea/chart/goals.ts), and the map opens there.
 
 import { defineSystem, type LifeStage } from '@/life/api';
 import { seaOf } from '@/life/lights/sea/show';
 import { todosOf, type TodoLine } from '@/life/lights/todo';
 import { townStepDone, townTodo } from '@/life/lights/towns/town-step';
 import { mapK } from '@/life/lights/view';
+import { isPicked, lookAt, pick } from '@/life/lights/sea/chart/goals';
 import lines from './helm-missions.lines';
 import './helm-missions.css';
 import { seaLayer } from '@/life/page';
@@ -74,11 +76,24 @@ function paintTuck(st: State): void {
   st.tuck.setAttribute('aria-expanded', String(!st.tucked));
 }
 
-function rowEl(r: TodoLine, rank: number, done = false): HTMLElement {
+function rowEl(st: State, r: TodoLine, rank: number, done = false): HTMLElement {
   const row = document.createElement('div');
   row.className = done ? 'lc-logbook-row lc-logbook-done' : 'lc-logbook-row';
   row.dataset.todo = r.id;
   row.dataset.rank = String(rank);
+  const at = r.at;
+  if (at && !done) {
+    row.classList.add('lc-helm-goes');
+    row.setAttribute('role', 'button');
+    if (isPicked(r.id)) row.dataset.on = '';
+    row.addEventListener('click', (e) => {
+      // (A phone's one line: its first tap opens the card.)
+      if (st.tucked) return;
+      e.stopPropagation();
+      pick(r.id);
+      lookAt(at.x + 0.5, at.z + 0.5);
+    });
+  }
   const words = document.createElement('span');
   words.className = 'lc-logbook-words';
   const b = document.createElement('b');
@@ -108,7 +123,7 @@ export default defineSystem<State>({
     // at the helm, and ashore its line was the only one that said so.
     const town = voyage?.helm ? townTodo() : null;
     // (Neighbours 09b) At her pier her line leads: a shoal nearer than her ring ("Fish here") no longer sorts above it.
-    const rank = (r: TodoLine): number => (r === town && far(r) <= AT_PIER ? -1 : far(r));
+    const rank = (r: TodoLine): number => (isPicked(r.id) ? -2 : r === town && far(r) <= AT_PIER ? -1 : far(r));
     const sorted = voyage?.helm && layer && mapK() <= 0.05 ? [...todosOf(st.stage), ...(town ? [town] : [])].sort((p, q) => rank(p) - rank(q)) : [];
     // (Neighbours 09b) A row that is always kept (the next lighthouse's) holds the last of the three when nearer ones fill them.
     const kept = sorted.find((r) => r.keep);
@@ -129,10 +144,10 @@ export default defineSystem<State>({
     }
     if (!st.el || !st.el.isConnected) make(st, layer);
     st.el!.hidden = false;
-    const key = [...st.ticked.map((k) => `done:${k.row.id}`), ...rows.map((r) => `${r.id}:${r.text}:${r.hint ?? ''}`)].join('|');
+    const key = [...st.ticked.map((k) => `done:${k.row.id}`), ...rows.map((r) => `${r.id}:${r.text}:${r.hint ?? ''}:${isPicked(r.id) ? 1 : 0}`)].join('|');
     if (key === st.drawn) return;
     st.drawn = key;
-    st.list!.replaceChildren(...st.ticked.map((k) => rowEl(k.row, -1, true)), ...rows.map((r, i) => rowEl(r, i)));
+    st.list!.replaceChildren(...st.ticked.map((k) => rowEl(st, k.row, -1, true)), ...rows.map((r, i) => rowEl(st, r, i)));
   },
   dispose(st) {
     st.el?.remove();

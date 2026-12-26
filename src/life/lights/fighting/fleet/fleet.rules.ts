@@ -1649,6 +1649,7 @@ export default defineRules<FleetBag, Fleet>({
         }
         // (Fighting 12) Never drawn into each other: two of her hulls nearer than FLEET.clear as drawn, the one lower in
         // her list (never hers at the helm) eased off along the line between them, onto water no deeper ashore.
+        // (Sea 47) Never one that lies moored: it stays where it was tied, close by its neighbour too, and the other gives way.
         {
           const list = afloat().filter((k) => !gone(k) && (k === hk || bag.out[k]));
           const ranked = [...(first && list.includes(first) ? [first] : []), ...list.filter((k) => k !== first)];
@@ -1657,13 +1658,13 @@ export default defineRules<FleetBag, Fleet>({
             if (!o) continue;
             for (let i = 0; i < j; i++) {
               const m = ranked[i]!, p = m === hk ? her! : bag.out[m];
-              if (!p) continue;
+              if (!p || (o.moored && (m === hk || bag.out[m]!.moored))) continue;
               const gap = hullGap(drawn(k, o), drawn(m, p));
               if (gap >= FLEET.clear) continue;
               const d = hyp(o.x - p.x, o.z - p.z) || 1e-6, ux = (o.x - p.x) / d || 1, uz = (o.z - p.z) / d;
               const step = Math.min(FLEET.clear - gap + 0.01, FLEET.ease * dt);
               let eased = false;
-              for (const [vx, vz] of [[ux, uz], [-uz, ux], [uz, -ux]] as const) {
+              if (!o.moored) for (const [vx, vz] of [[ux, uz], [-uz, ux], [uz, -ux]] as const) {
                 const x = o.x + vx * step, z = o.z + vz * step;
                 if (water(x, z) && hullOk(k, o, x, z, o.heading) && clearOfFoes(k, o, { x, z, heading: o.heading }) && clearOfOurs(k, o, { x, z, heading: o.heading }) && hullGap(drawn(k, { x, z, heading: o.heading }), drawn(m, p)) > gap) {
                   [o.x, o.z] = [x, z];
@@ -1675,7 +1676,7 @@ export default defineRules<FleetBag, Fleet>({
               // (Lighthouses 08c) She can be eased no way (hard by the shore), or both under way into each other: the
               // other is too, if not hers at the helm.
               const q = m === hk ? null : bag.out[m];
-              if (q && (!eased || hullGap(drawn(k, o), drawn(m, q)) < FLEET.clear / 2))
+              if (q && !q.moored && (!eased || hullGap(drawn(k, o), drawn(m, q)) < FLEET.clear / 2))
                 for (const [vx, vz] of [[-ux, -uz], [uz, -ux], [-uz, ux]] as const) {
                   const x = q.x + vx * step, z = q.z + vz * step;
                   if (water(x, z) && hullOk(m, q, x, z, q.heading) && clearOfFoes(m, q, { x, z, heading: q.heading }) && clearOfOurs(m, q, { x, z, heading: q.heading }) && hullGap(drawn(m, { x, z, heading: q.heading }), drawn(k, o)) > gap) {

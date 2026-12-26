@@ -61,7 +61,7 @@ import { smokePuff, smokeSeen } from './funnel-smoke';
 import { wayOff, type WayOff } from './way-off';
 import { IRON_LOOK, ironFunnels } from '@/parts/actors/ships/rig';
 import { berthWayIn, berthWayOut, harbourLies, LIE_GAP, pierOfHead, pierOfYard } from './harbour';
-import { laneClear, type Lie, type Pier } from '@/empire/lights/sea/berths';
+import { alongside, HULL as HULL_AT, laneClear, type Lie, type Pier } from '@/empire/lights/sea/berths';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
 import { roughSwellOf } from '@/life/lights/sea/hostile/rough-sea/swell';
 import { waveSwellOf } from '@/life/lights/fighting/wonder-fights/swell';
@@ -75,6 +75,8 @@ const SETTLE_AFTER = 0.3;
 const GLIDE = 9;
 /** (Sea 40) Seconds the ironclad is held on her way to her mooring before she looks for another. */
 const OFF_AFTER = 1.2;
+/** (Sea 47) The same for any ship: seconds held before she finds a way clear of what lies there. */
+const SHUT_AFTER = 5;
 /** (Sea 06b) Her pace coming in to her berth at the most, and casting off from it (columns a second). */
 const IN_PACE = 1.4;
 const CAST_PACE = 0.9;
@@ -131,6 +133,8 @@ interface Drawn {
   slot: number;
   /** Making her way to her mooring: from where, seconds in. */
   glide: { from: Pose; t: number; held?: number; by?: WayOff } | null;
+  /** (Sea 47) Seconds held casting off or coming in to her berth by its lane (a ship lies moored across it). */
+  shut?: number;
   /**
    * (Sea 06b) Her berth at a pier (the home pier, or her yard's slip; `berths.ts`), when she lies at one; her way
    * in along the lane (the glide's, laid once) and how far along it the lane begins; her way out while casting off.
@@ -509,6 +513,45 @@ function apart(st: State, d: Drawn, p: Pose, sea: Sea): Pose {
   return p;
 }
 
+/** (Sea 47) Her place clear of every hull lying there (hull against hull: no water asked for between). */
+function placeFree(st: State, d: Drawn, p: Pose, sea: Sea): boolean {
+  const [long, beam] = hullOf(d.kind);
+  const me: HullBox = { x: p.x, z: p.z, heading: headingOf(p.yaw), long, beam };
+  for (const h of sea.hulls) if (!h.what.startsWith('ship:') && hullsWithin(me, h, 0)) return false;
+  if (sea.first && hullsWithin(me, sea.first, 0)) return false;
+  for (const o of st.ships.values()) {
+    if (o === d) continue;
+    const [ol, ob] = hullOf(o.kind);
+    for (const q of [o.m[15] === 1 ? { x: o.x, z: o.z, yaw: o.yaw } : null, o.battled || o.ply ? null : o.moor]) if (q && hullsWithin(me, { x: q.x, z: q.z, heading: headingOf(q.yaw), long: ol, beam: ob }, 0)) return false;
+  }
+  return !(sea.solid && depthIn(sea.solid, me) > SOLID_TOL);
+}
+
+/** (Sea 47) As a save opens: she lies where she lay when it was made, her berth there hers again. False: no place kept, or taken. */
+function layAgain(st: State, d: Drawn, yardKey: string, sea: Sea): boolean {
+  const show = st.show!, p = show.places?.[d.id];
+  if (!p || ![p.x, p.z, p.yaw].every(Number.isFinite) || !show.lit(p.x, p.z) || !placeFree(st, d, p, sea)) return false;
+  const at = show.lying[d.id] ?? 'yard';
+  d.moor = { x: p.x, z: p.z, yaw: p.yaw };
+  d.at = at;
+  d.slot = 0;
+  const g = at === 'yard' ? yardGeo(st, yardKey) : null;
+  const pier = p.berth ? (g ? pierOfYard(g) : at === 'quay' ? harbourPier(st) : null) : null;
+  if (pier) {
+    const dx = p.x - pier.x, dz = p.z - pier.z, u = dx * pier.dx + dz * pier.dz, across = -dx * pier.dz + dz * pier.dx;
+    // (The pier still runs there: she lies along its side.)
+    if (Math.abs(Math.abs(across) - alongside(pier, HULL_AT[d.kind].beam)) < 0.1) d.berth = { pier, lie: { id: d.id, kind: d.kind, x: p.x, z: p.z, yaw: p.yaw, at: 'berth', side: across > 0 ? 1 : -1, u, across } };
+  }
+  return true;
+}
+
+/** (Sea 47) She has come to lie: her place kept with the empire. */
+function keepPlace(show: ShipsShow, d: Drawn): void {
+  show.lying[d.id] = d.at;
+  if (show.places && d.moor) show.places[d.id] = { x: d.moor.x, z: d.moor.z, yaw: d.moor.yaw, berth: d.berth?.lie.at === 'berth' };
+  show.keep();
+}
+
 /** Where an idle ship should lie, found (once) from her yard or the quay: (Sea 06b) at a berth there if one is free. */
 function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay', sea: Sea): void {
   const show = st.show!;
@@ -587,6 +630,8 @@ function othersOf(st: State, d: Drawn, sea: Sea, pier: Pier | null): HullBox[] {
     const p = o.moor && !o.ply ? o.moor : { x: o.x, z: o.z, yaw: o.yaw };
     const [long, beam] = hullOf(o.kind);
     others.push({ x: p.x, z: p.z, heading: headingOf(p.yaw), long, beam });
+    // (Sea 47) One moored by hand, or out, lies where she is drawn too, not only at the place kept for her.
+    if (o.battled && p === o.moor) others.push({ x: o.x, z: o.z, heading: headingOf(o.yaw), long, beam });
   }
   const q = st.show?.quay();
   if (q) {
@@ -777,7 +822,11 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     // (Casting off: her route waits for her at the lane's end.)
   } else if (!d.moor && !d.glide) {
     // (Sea 06b) Not in the first moments: every other craft afloat known first, so she never lies on one.
-    if (st.age >= SETTLE_AFTER) settle(st, d, rules.yard, show.lying[d.id] ?? 'yard', sea);
+    if (st.age >= SETTLE_AFTER && !layAgain(st, d, rules.yard, sea)) {
+      settle(st, d, rules.yard, show.lying[d.id] ?? 'yard', sea);
+      // (Sea 47: an older save's, laid as it always was, and kept there from now on.)
+      if (d.moor && !battlePose(st.stage, d.id)) keepPlace(show, d);
+    }
   }
   else if (d.glide && !d.moor) settle(st, d, rules.yard, 'yard', sea);
   else if (d.moor && !d.glide && d.m[15] === 1 && sea.resting.length) {
@@ -815,6 +864,11 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   if (battle) d.battled = true;
   else if (d.battled) {
     d.battled = false;
+    // (Sea 47) Her old place taken while she was away: another is found, and whoever lies there stays.
+    if (d.moor && !placeFree(st, d, d.moor, sea)) {
+      d.moor = null;
+      settle(st, d, rules.yard, d.at, sea);
+    }
     if (d.moor) d.glide = { from: { x: d.x, z: d.z, yaw: d.yaw }, t: 0 };
   }
   d.sink = battle?.sink ?? 0;
@@ -855,6 +909,13 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     o.s = Math.min(o.length, o.s + dt * CAST_PACE * Math.min(1, 0.35 + o.s));
     const k = keptOn(d, o, o.lane, o.length, o.s, dt, sea, Infinity);
     if (k.held) o.s = k.s;
+    // (Sea 47) A ship lies moored across her lane: out to its end another way, clear of her.
+    d.shut = k.held ? (d.shut ?? 0) + dt : 0;
+    if (d.shut > SHUT_AFTER) {
+      d.shut = 0;
+      const end = o.lane(o.length), way = wayOff(k.pose, { x: end.x, z: end.z, yaw: yawOf(end.heading) }, hullOf(d.kind), sea.hulls.filter((h) => h.what !== `ship:${d.id}`), sea.solid);
+      if (way) d.out = { lane: way.lane, length: way.length, s: 0 };
+    }
     want = k.pose;
     kept = true;
     sailing = o.s > 0.3;
@@ -877,17 +938,23 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     const s = easeInOut(k) * way.length;
     const kk = keptOn(d, d.glide, way.lane, way.length, s, dt, sea, Infinity);
     if (kk.held) d.glide.t = Math.min(d.glide.t - dt, T - 1e-6);
+    // (Sea 47) A ship lies moored across the lane: in by the open water, not by it.
+    d.shut = kk.held ? (d.shut ?? 0) + dt : 0;
+    if (d.shut > SHUT_AFTER) {
+      d.shut = 0;
+      d.berth = d.way = null;
+      d.glide = { from: kk.pose, t: 0 };
+    }
     want = kk.pose;
     kept = true;
     sailing = k > 0.05 && k < 0.8;
     d.speed = way.length / T;
     d.inLane = kk.s >= way.laneFrom - 0.5;
-    if (d.glide.t >= T) {
+    if (d.glide && d.berth && d.glide.t >= T) {
       d.glide = null;
       d.way = null;
       d.inLane = false;
-      show.lying[d.id] = d.at;
-      show.keep();
+      keepPlace(show, d);
     }
   } else if (d.glide && d.moor) {
     d.glide.t += dt;
@@ -915,7 +982,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
       kept = true;
       // (Sea 40) The ironclad, too long to swing past a ship lying off the yard: held, she finds a way clear of it, or lies here.
       d.glide.held = kk.held ? (d.glide.held ?? 0) + dt : 0;
-      if (d.kind === 'ironclad' && d.glide.held > OFF_AFTER) {
+      if (d.glide.held > (d.kind === 'ironclad' ? OFF_AFTER : SHUT_AFTER)) {
         const from = { x: want.x, z: want.z, yaw: want.yaw };
         const way = wayOff(from, m, hullOf(d.kind), sea.hulls.filter((h) => h.what !== `ship:${d.id}`), sea.solid);
         if (way) d.glide = { from, t: 0, by: way };
@@ -924,8 +991,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     }
     if (d.glide.t >= GLIDE) {
       d.glide = null;
-      show.lying[d.id] = d.at;
-      show.keep();
+      keepPlace(show, d);
     }
   } else if (d.moor) {
     want = d.moor;
@@ -1240,7 +1306,8 @@ export default defineSystem<State>({
       const was = st.still.get(h.what);
       const t = was && hyp(h.x - was.x, h.z - was.z) < 0.02 ? was.t + dt : 0;
       st.still.set(h.what, { x: h.x, z: h.z, t });
-      if (t >= 1) resting.push(h);
+      // (Sea 47: her first boat moored beside one of hers is no reason for that one to move.)
+      if (t >= 1 && h.what !== 'first') resting.push(h);
     }
     for (const k of [...st.still.keys()]) if (!live.has(k)) st.still.delete(k);
     const sea: Sea = { hulls, solid: v?.solid ?? null, first, resting };

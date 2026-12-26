@@ -27,7 +27,7 @@ import { createFindsUi, type FindsSource, type FindsUi } from './finds';
 import { flyTargets, townGather, townTakes, townTap, type Ray } from './town';
 import type { Vec3 } from '@/core/mat4';
 import type { CameraPose } from '@/render/api';
-import { flatStart } from '@/render/sea/plan';
+import { flatStart, mapEnter } from '@/render/sea/plan';
 import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
@@ -53,6 +53,8 @@ import phoneLines from './phone/phone.lines';
 import { raidPlaceOf } from '@/life/lights/raid/kept';
 import { edgeOf } from '@/life/lights/sea/fight-view';
 import { leaveJob } from '@/life/lights/view';
+import { goalsOf, isPicked, pick } from '@/life/lights/sea/chart/goals';
+import { seaOf } from '@/life/lights/sea/show';
 import { createMendCursor } from './mend';
 import { createGivesBack, createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
@@ -576,10 +578,25 @@ export function createLightsUi(o: {
     glide(keyX(y.at) + 0.5, keyZ(y.at) + 0.5, 2.8);
     return api.openYard?.(y.key) ?? false;
   };
+  /** (Sea 47) A mission that is somewhere, clicked: it is the one chosen, and the map opens there. */
+  const toGoal = (id: string): boolean => {
+    const boat = view && seaOf(view.stage)?.voyage?.boat;
+    if (!view || !boat) return false;
+    pick(id);
+    const g = goalsOf(view.stage, boat).find((q) => isPicked(q.id));
+    if (!g) return false;
+    if (phone.on) phone.close();
+    glide(g.x, g.z, mapEnter(innerWidth / Math.max(1, innerHeight)) * 0.8);
+    return true;
+  };
   // (Slice 04b) The Missions, on the right from the first roof: the guide's To do.
   const logbook: Logbook = createLogbook(empire, {
     todo: () => guide?.todo() ?? [],
-    show: (steps, id) => (id === 'almanac' ? openAlmanac() : realmGo(id) || nextGo(id)) || (guide?.show(steps, id) ?? false),
+    show: (steps, id) => {
+      if (id === 'almanac' ? openAlmanac() : realmGo(id) || nextGo(id)) return true;
+      const said = guide?.show(steps, id) ?? false;
+      return toGoal(id) || said;
+    },
     done: (id) => guide?.isDone(id) ?? false,
     finished: () => view && momentOf(view.stage, 'mission'),
     shown: () => empire().chapter > 1 || empire().homes > 0,

@@ -10,12 +10,12 @@
 //               and a dot to the upper left is a ship ahead to the left). A small paper N on the rim says where north
 //               is. North up read worse: every look round had to be turned in the head before a turn of the wheel
 //   her ship    the map's own boat (src/render/mapmarks.ts), in the middle, pointing her way
-//   her fleet   her gold, a dot a ship, a paper ring round each as the map's places have
+//   her fleet   (Sea 47) every ship of hers near, the same boat smaller; those close together one mark with their number (./her-ships.ts)
 //   foes        the duel's red, a dot each, those on water she has seen; her fleet's target ringed in her gold
 //   the marks   home, her lights and the dead ones, met towns and forts, as the map draws them (its own drawings,
 //               small), and the places the map marks (a guarded one red, then gold once it is hers)
-//   the goal    (Home 30) the next lighthouse to light, ringed in gold: at its place, or while it is further than the
-//               chart reaches held on the rim the way it lies (nothing at the helm said which way the Missions' light was)
+//   missions    (Sea 47) a gold pin at each mission's place, or, the first few while they are further than the chart
+//               reaches, held on the rim, its tip the way it lies (./goals.ts)
 //   the names   (World 16) every found place's name beside its mark in the map's lettering, small and upright as the
 //               chart turns: only those wholly inside the rim, never over another name or a mark (src/render/maplabels.ts:
 //               home and the wonders first, then the towns and the foes' homes, then the rest). Only what she has found
@@ -31,6 +31,8 @@ import { anchorOf, artBox, drawArt, homeNameNow, rankOf, type MapMark, type Mark
 import { Drawn, STEP } from '../../drawn';
 import { besideMark, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
 import type { ChartAsk, ChartPicture } from '@/render/chart-window';
+import { drawPin, PIN_BOX, tipTo, type Goal } from './goals';
+import { countOf, drawCount, gathered, SHIP_MARK, type HerShip } from './her-ships';
 import { inkCross, inkRoute, inkScroll } from '../treasure/ink';
 import { ROUTE } from '../treasure/route';
 import lines from './chart.lines';
@@ -40,8 +42,8 @@ import './chart.css';
 export const CHART = { size: 168, reach: 44, every: 0.25, margin: 1.2 } as const;
 /** (Look 04) On a phone: its width. (Home 31: a tap on it opens the world map, ./world-map.ts.) */
 export const TOUCH = { size: 84 } as const;
-/** Mark sizes on the chart (CSS pixels): a drawing's box, her boat's, a dot's radius, the target's ring, the next lighthouse's disc. */
-const SIZE = { art: 17, boat: 21, dot: 3.2, ring: 6.4, goal: 10.5 } as const;
+/** Mark sizes on the chart (CSS pixels): a drawing's box, her boat's, a dot's radius, the target's ring, a mission's pin. */
+const SIZE = { art: 17, boat: 21, dot: 3.2, ring: 6.4, pin: 0.85 } as const;
 /** (World 16) A name on the chart: its lettering's size and box height (CSS pixels), the paper edge round it. */
 const NAME = { px: 10, h: 11, edge: 2.6 } as const;
 /** The rim: the paper band's width round the disc (./chart.css padding), and how far past the disc's edge the north tag's middle stands. */
@@ -52,6 +54,9 @@ const INK = '#3a2f2a';
 const PAPER = '#fbf7ee';
 /** The map's drawings the chart shows (the rest, finds and smoke, would crowd a small round; Fighting 26b: a raid's sails are shown while it is on). */
 const SHOWN = new Set<MarkArt>(['home', 'light', 'beacon', 'beacon-lit', 'town', 'fort', 'fort-taken', 'goal', 'raiders']);
+
+/** (Sea 47) Missions held on the rim at most (the Missions' own lines at the helm). */
+const RIM_GOALS = 3;
 
 /** (Sea 42) Points of a treasure's route drawn on the chart: past any reach of it. */
 const NEAR_LINE = 200;
@@ -81,7 +86,7 @@ export function pictureTransform(px: number, pz: number, x: number, z: number, y
 /** Her boat's turn on the chart (degrees clockwise from up): her heading against the view's way. */
 export const boatTurn = (heading: number, yaw: number): number => ((((yaw - heading) % 360) + 540) % 360) - 180;
 
-/** A dot on the chart: her ship's, a foe's or a place's. */
+/** A dot on the chart: a foe's or a place's. */
 export interface ChartDot {
   x: number;
   z: number;
@@ -106,7 +111,11 @@ export interface ChartSource {
   yaw(): number;
   /** (Fighting 23 §5) Columns from her to the rim now (a spyglass doubles it). Left out: CHART.reach. */
   reach?(): number;
-  /** Ships of hers out with her and the foes she has seen: dots. Read every frame (they move). */
+  /** (Sea 47) Every ship of hers but the one she steers. Read every frame (they move). */
+  ships(): readonly HerShip[];
+  /** (Sea 47) The missions that are somewhere, the chosen one first. Read a few times a second. */
+  goals(): readonly Goal[];
+  /** The foes she has seen: dots. Read every frame (they move). */
   dots(): readonly ChartDot[];
   /**
    * (Sea 42) The treasure map in hand: its route's line from the point abreast of her, and its X; or where the next map
@@ -114,7 +123,7 @@ export interface ChartSource {
    */
   hunt?(): { route: { readonly pts: readonly { x: number; z: number }[]; readonly at: number } | null; x: { x: number; z: number } | null; lead: { x: number; z: number } | null; /** (Sea 44) The next gate of a race. */ gate?: { x: number; z: number } | null } | null;
   /** What stands still: her lighthouses and the dead ones she has seen, and the places the map marks (dots). Read a few times a second. (Home 31: `reach` columns from her, the world map's all.) */
-  still(reach?: number): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[]; goal?: { x: number; z: number } | null };
+  still(reach?: number): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[] };
 }
 
 export interface HelmChart {
@@ -260,6 +269,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
   let paintIn = 0;
   let lightsIn = 0;
   let still: ReturnType<ChartSource['still']> = { lights: [], places: [] };
+  let goals: readonly Goal[] = [];
   let shownNow = false;
   /** (Fighting 23 §5) Columns to the rim, and CSS pixels a column, as last asked (a spyglass doubles the reach). */
   let reach: number = CHART.reach;
@@ -302,7 +312,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
 
   const draw = (dt: number): void => {
     if (!g) return;
-    const her = src.her(), yaw = src.yaw(), dots = src.dots();
+    const her = src.her(), yaw = src.yaw(), dots = src.dots(), ships = src.ships();
     const R = S / 2;
     // (Columns, and degrees, to a step on the chart.)
     const step = STEP / k, turn = (STEP / R) * (180 / Math.PI);
@@ -310,7 +320,8 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     held.of(painted ? painted.x : -1, 1e-3).of(painted ? painted.z : -1, 1e-3).of(flipped ? 1 : 0);
     held.of(still.lights.length).of(still.places.length);
     for (const l of still.lights) held.of(l.lit ? 1 : 0);
-    held.of(still.goal ? still.goal.x + still.goal.z * 1024 : -1);
+    for (const q of goals) held.of(q.x, step).of(q.z, step);
+    for (const q of ships) held.of(q.x, step).of(q.z, step).of(q.heading, turn);
     for (const d of dots) held.of(d.x, step).of(d.z, step).of(d.tone.charCodeAt(0)).of(d.ringed ? 1 : 0);
     // (Sea 42) The treasure map's line and X.
     const hunt = src.hunt?.() ?? null;
@@ -400,21 +411,24 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       }
       dot(sx, sy, d.tone === 'gold' ? GOLD : d.tone === 'red' ? RED : INK, DOT);
     }
-    // (Home 30) The next lighthouse to light, in a gold ring: where it stands, or on the rim the way it lies.
-    if (still.goal) {
-      const [sx, sy] = at(still.goal.x + 0.5, still.goal.z + 0.5);
-      const r = SIZE.goal * m1, p = heldInRim(sx, sy, R, r + 2), art = ART * 1.35;
-      g.beginPath();
-      g.arc(p.x, p.y, r, 0, Math.PI * 2);
-      g.fillStyle = PAPER;
-      g.fill();
-      g.strokeStyle = GOLD;
-      g.lineWidth = 2.2;
-      g.stroke();
-      // (The drawing's own middle on the ring's.)
-      const b = artBox('beacon', 0, 0, art), [ax, ay] = anchorOf('beacon');
-      g.drawImage(atlas, artAt('beacon'), 0, cell, cell, p.x - b.x - b.w / 2 - ax * art, p.y - b.y - b.h / 2 - ay * art, art, art);
+    // (Sea 47) Her other ships, near; then the missions' pins, over every mark.
+    const fleet = gathered(ships.filter((q) => { const [sx, sy] = at(q.x, q.z); return inside(sx, sy, 7); }), at, [R, R], SHIP_MARK.gap * 0.8);
+    for (const m of fleet) {
+      if (m.hers) continue;
+      const size = BOAT * 0.72;
+      g.save();
+      g.translate(m.x, m.y);
+      g.rotate((boatTurn(m.ships[0]!.heading, yaw) * Math.PI) / 180);
+      g.drawImage(atlas, artAt('boat'), 0, cell, cell, -size / 2, -size / 2, size, size);
+      g.restore();
+      boxes.push({ x: m.x - size / 2, y: m.y - size / 2, w: size, h: size });
     }
+    goals.forEach((q, i) => {
+      const [sx, sy] = at(q.x, q.z), p = heldInRim(sx, sy, R, 3), kp = SIZE.pin * m1;
+      if (!p.on && i >= RIM_GOALS) return;
+      drawPin(g, p.x, p.y, kp, p.on ? 0 : tipTo(sx - R, sy - R));
+      boxes.push(p.on ? { x: p.x - PIN_BOX.half * kp, y: p.y - PIN_BOX.h * kp, w: PIN_BOX.half * 2 * kp, h: PIN_BOX.h * kp } : { x: p.x - 8, y: p.y - 8, w: 16, h: 16 });
+    });
     // The names, upright, in the map's lettering (ink over a paper edge), small.
     if (wg && names.length > 0 && !touch) {
       if (words.width !== marks.width) words.width = words.height = marks.width;
@@ -442,6 +456,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     g.rotate((boatTurn(her.heading, yaw) * Math.PI) / 180);
     g.drawImage(atlas, artAt('boat'), 0, cell, cell, -BOAT / 2, -BOAT / 2, BOAT, BOAT);
     g.restore();
+    for (const m of fleet) if (countOf(m) > 1) drawCount(g, m.x + 7 * m1, m.y - 8 * m1, countOf(m), lettering || 'system-ui, sans-serif');
     // North on the rim (the disc's middle is RIM.pad in from the chart's padding edge).
     const [nx, ny] = onChart(0, -1, yaw, R + RIM.on);
     nTag.style.transform = `translate(${(R + RIM.pad + nx).toFixed(1)}px, ${(R + RIM.pad + ny).toFixed(1)}px) translate(-50%, -50%)`;
@@ -459,6 +474,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       if ((lightsIn -= dt) <= 0) {
         lightsIn = 0.3;
         still = src.still();
+        goals = src.goals();
       }
       const r = src.reach?.() ?? CHART.reach;
       if (r !== reach) {

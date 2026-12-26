@@ -6,12 +6,20 @@
 // moves it; M, Escape, the button or its cross puts it away. She sails on behind it, and so does a fight: only the
 // cursor is hers while it is up (src/empire/jobs/frame.ts `hand`), and the small chart steps aside (one is painted at a time).
 //
+// (Sea 47) Every ship of hers is on it at every zoom, those close together one mark with their number (./her-ships.ts): a click
+// on one says her name and offers her helm, on a number brings the map nearer to them. Every mission that is somewhere has its
+// gold pin with its name (./goals.ts), through the mist too: a click on it chooses it, a click on its line in the Missions
+// opens the map there.
+//
 // The pure part (how far it may be moved and how near) is tested in Node.
 
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import type { ChartPicture } from '@/render/chart-window';
 import { anchorOf, artBox, drawArt, homeNameNow, layMarks, rankOf, type MapMark, type MarkArt } from '@/render/mapmarks';
 import { besideMark, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
+import { t } from '@/i18n';
+import { besidePin, drawPin, goalName, isPicked, pick, PIN_BOX, type Goal } from './goals';
+import { countOf, drawCount, gathered, SHIP_MARK, type HerShip, type ShipMark } from './her-ships';
 import { inkCross, inkRoute, inkScroll } from '../treasure/ink';
 import { ROUTE } from '../treasure/route';
 import { trailButton, trailOn } from '../treasure/trail-toggle';
@@ -21,7 +29,7 @@ import './world-map.css';
 
 /** Its side at most, the room kept round it (CSS pixels); columns across at the nearest and as it is first opened; seconds between paintings. */
 export const WORLD = { most: 700, room: { x: 24, y: 226 }, near: 110, first: 420, every: 0.7, wheel: 0.0016 } as const;
-const PX = { art: 24, boat: 27, dot: 4, ring: 8, goal: 14, name: 12.5, nameH: 14, edge: 3 } as const;
+const PX = { art: 24, boat: 30, dot: 4, ring: 8, click: 13, still: 5, name: 12.5, nameH: 14, edge: 3 } as const;
 const RED = '#c8412f', GOLD = 'rgb(214, 146, 28)', INK = '#3a2f2a', PAPER = '#fbf7ee';
 const SHOWN: readonly MarkArt[] = ['home', 'light', 'goal', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'boat'];
 
@@ -46,12 +54,14 @@ export function zoomedLook(l: MapLook, k: number, u: number, v: number): MapLook
 export interface WorldMap {
   readonly open: boolean;
   toggle(): boolean;
+  /** (Sea 47) Open with this place in the middle. */
+  lookAt(x: number, z: number): void;
   close(): boolean;
   step(dt: number, atHelm: boolean): void;
   dispose(): void;
 }
 
-export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch: boolean; opened(on: boolean): void }): WorldMap {
+export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch: boolean; opened(on: boolean): void; mayHelm(s: HerShip): boolean; helm(s: HerShip): boolean }): WorldMap {
   const dpr = Math.min(2, Math.max(1, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
   const el = document.createElement('div');
   el.className = `lc-card lc-world-map${o.touch ? ' lc-world-map-touch' : ''}`;
@@ -78,6 +88,23 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
   const trail = trailButton(() => draw());
   disc.append(trail);
   trail.addEventListener('pointerup', (e) => e.stopPropagation());
+  // (Sea 47) A ship clicked: her name and, when it is to be had, her helm.
+  const tag = document.createElement('div');
+  tag.className = 'lc-card lc-world-map-ship';
+  tag.dataset.ui = 'world-map-ship';
+  tag.hidden = true;
+  const tagName = document.createElement('b'), tagHelm = document.createElement('button');
+  tagHelm.type = 'button';
+  tagHelm.className = 'lc-text-btn lc-primary';
+  tagHelm.textContent = t('Take the helm');
+  tag.append(tagName, tagHelm);
+  disc.append(tag);
+  let chosen: HerShip['ship'] | null = null;
+  for (const what of ['pointerdown', 'pointerup'] as const) tag.addEventListener(what, (e) => e.stopPropagation());
+  tagHelm.addEventListener('click', () => {
+    const s = src.ships().find((q) => q.ship === chosen);
+    if (s && o.helm(s)) api.close();
+  });
   el.append(disc, shut, how);
   parent.appendChild(el);
   const mg = map.getContext('bitmaprenderer'), g = marks.getContext('2d');
@@ -100,6 +127,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
   let look: MapLook | null = null;
   let painted: MapLook & { flipped: boolean } | null = null;
   let still: ReturnType<ChartSource['still']> = { lights: [], places: [] };
+  let goals: readonly Goal[] = [], fleet: ShipMark[] = [], pins: { goal: Goal; x: number; y: number }[] = [];
   let font = '';
   const widths = new Map<string, number>();
   const width = (name: string): number => {
@@ -189,21 +217,29 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       boxes.push(box);
       if (d.name) names.push({ id: `place@${d.x},${d.z}`, name: d.name, box, rank: d.rank ?? 9 });
     }
-    if (still.goal) {
-      const [x, y] = at(still.goal.x + 0.5, still.goal.z + 0.5);
-      if (inside(x, y, PX.goal)) {
-        g.beginPath();
-        g.arc(x, y - 5, PX.goal, 0, Math.PI * 2);
-        g.lineWidth = 2.4;
-        g.strokeStyle = GOLD;
-        g.stroke();
-      }
-    }
     const x = hunt?.x ?? hunt?.lead;
     if (x) {
       const [sx, sy] = at(x.x, x.z);
       if (hunt?.x) inkCross(g, sx, sy, 9);
       else inkScroll(g, sx, sy, 9);
+    }
+    // (Sea 47) Her ships, and the missions' pins: a pin's tip on its place, or over the mark that stands there.
+    fleet = gathered(src.ships(), at, [hx, hy]);
+    for (const m of fleet) if (!m.hers) boxes.push({ x: m.x - 9, y: m.y - 9, w: 18, h: 18 });
+    pins = [];
+    for (const q of goals) {
+      const [px, py0] = at(q.x, q.z);
+      if (!inside(px, py0, 4)) continue;
+      const under = boxes.filter((b) => px > b.x - 2 && px < b.x + b.w + 2 && py0 > b.y - 2 && py0 < b.y + b.h + 2);
+      const py = Math.max(PIN_BOX.h + 3, Math.min(py0, ...under.map((b) => b.y + 2)));
+      pins.push({ goal: q, x: px, y: py });
+      // (Its place's own name is in the mission's: written once.)
+      for (let i = names.length - 1; i >= 0; i--) if (Math.hypot(names[i]!.box.x + names[i]!.box.w / 2 - px, names[i]!.box.y + names[i]!.box.h / 2 - py0) < 16 && q.text.includes(names[i]!.name)) names.splice(i, 1);
+    }
+    for (const q of pins) {
+      const box: Box = { x: q.x - PIN_BOX.half, y: q.y - PIN_BOX.h, w: PIN_BOX.half * 2, h: PIN_BOX.h };
+      boxes.push(box);
+      names.push({ id: `goal:${q.goal.id}`, name: goalName(q.goal.text), box, rank: isPicked(q.goal.id) ? -2 : -1 });
     }
     // The names, each beside its mark and none over another.
     g.font = font;
@@ -212,7 +248,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     g.lineWidth = PX.edge;
     g.strokeStyle = PAPER;
     g.fillStyle = INK;
-    const asks: LabelAsk[] = names.map((n) => ({ id: n.id, rank: n.rank, at: besideMark(n.box, width(n.name), PX.nameH) }));
+    const asks: LabelAsk[] = names.map((n) => ({ id: n.id, rank: n.rank, at: n.id.startsWith('goal:') ? besidePin(n.box, width(n.name), PX.nameH) : besideMark(n.box, width(n.name), PX.nameH) }));
     const got = placeLabels(asks, boxes, { w: S, h: S });
     names.forEach((n, i) => {
       const w = got.get(n.id);
@@ -221,12 +257,33 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       g.strokeText(n.name, b.x, b.y + b.h / 2);
       g.fillText(n.name, b.x, b.y + b.h / 2);
     });
-    // Her ship, pointing her way, over it all.
-    g.save();
-    g.translate(hx, hy);
-    g.rotate((boatTurn(her.heading, 0) * Math.PI) / 180);
-    g.drawImage(atlas, SHOWN.indexOf('boat') * cell, 0, cell, cell, -PX.boat / 2, -PX.boat / 2, PX.boat, PX.boat);
-    g.restore();
+    // Her ships, each pointing her way; the one she steers larger, in a gold ring.
+    const face = font.replace(/^.*?px /, '');
+    for (const m of [...fleet].reverse()) {
+      const px = m.hers ? PX.boat : SHIP_MARK.size;
+      if (m.hers) {
+        g.beginPath();
+        g.arc(m.x, m.y, SHIP_MARK.ring, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(251, 247, 238, 0.82)';
+        g.fill();
+        g.lineWidth = 2.2;
+        g.strokeStyle = GOLD;
+        g.stroke();
+      }
+      g.save();
+      g.translate(m.x, m.y);
+      g.rotate((boatTurn(m.hers ? her.heading : m.ships[0]!.heading, 0) * Math.PI) / 180);
+      g.drawImage(atlas, SHOWN.indexOf('boat') * cell, 0, cell, cell, -px / 2, -px / 2, px, px);
+      g.restore();
+      if (countOf(m) > 1) drawCount(g, m.x + (m.hers ? 12 : 8), m.y - (m.hers ? 12 : 9), countOf(m), face);
+    }
+    for (const q of [...pins].reverse()) drawPin(g, q.x, q.y, isPicked(q.goal.id) ? 1.15 : 1);
+    const m = chosen === null ? undefined : fleet.find((q) => q.ships.some((w) => w.ship === chosen));
+    if (tag.hidden !== !m) tag.hidden = !m;
+    if (m) {
+      const up = m.y > 90;
+      tag.style.transform = `translate(${Math.max(80, Math.min(S - 80, m.x)).toFixed(1)}px, ${(up ? m.y - 14 : m.y + 14).toFixed(1)}px) translate(-50%, ${up ? '-100%' : '0'})`;
+    }
   };
 
   const moved = (l: MapLook): void => {
@@ -234,16 +291,56 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     slide();
     owed = true;
   };
+  /** (Sea 47) What of hers lies under (x, y) of the sheet: a mission's pin before a ship. */
+  const under = (x: number, y: number): { goal: Goal } | { mark: ShipMark } | null => {
+    const p = pins.find((q) => Math.abs(q.x - x) <= PIN_BOX.half + 2 && y >= q.y - PIN_BOX.h - 3 && y <= q.y + 3);
+    if (p) return { goal: p.goal };
+    const m = fleet.filter((q) => q.ships.length > 0).map((q) => ({ q, d: Math.hypot(q.x - x, q.y - y) })).filter((q) => q.d <= PX.click).sort((a, b) => a.d - b.d)[0];
+    return m ? { mark: m.q } : null;
+  };
+  const clicked = (x: number, y: number): void => {
+    const hit = under(x, y);
+    chosen = null;
+    if (hit && 'goal' in hit) {
+      pick(hit.goal.id);
+      goals = src.goals();
+    } else if (hit && look) {
+      const { ships, hers } = hit.mark;
+      if (ships.length === 1 && !hers) {
+        const s = ships[0]!;
+        chosen = s.ship;
+        tagName.textContent = s.name;
+        tagHelm.hidden = !o.mayHelm(s);
+      } else if (look.span > WORLD.near) return moved(zoomedLook(look, 0.4, hit.mark.x / S - 0.5, hit.mark.y / S - 0.5));
+      else {
+        // (As near as it goes and still together, at one pier: the next of them each click.)
+        const s = ships[0]!;
+        chosen = s.ship;
+        tagName.textContent = ships.map((q) => q.name).join(', ');
+        tagHelm.hidden = ships.length > 1 || !o.mayHelm(s);
+      }
+    }
+    draw();
+  };
+  /** How far the hand has gone since it came down (CSS pixels): a click is one that stayed. */
+  let gone = 0;
   // ── the hand on it: a drag, the wheel, two fingers ──
   const down = new Map<number, { x: number; y: number }>();
   disc.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (!down.size) gone = 0;
     down.set(e.pointerId, { x: e.clientX, y: e.clientY });
     disc.setPointerCapture(e.pointerId);
   });
   disc.addEventListener('pointermove', (e) => {
     const p = down.get(e.pointerId);
+    if (!p && e.pointerType === 'mouse') {
+      const r = disc.getBoundingClientRect(), on = under(e.clientX - r.left, e.clientY - r.top) ? 'pointer' : '';
+      if (disc.style.cursor !== on) disc.style.cursor = on;
+    }
     if (!p || !look) return;
+    gone += Math.hypot(e.clientX - p.x, e.clientY - p.y);
+    if (gone < PX.still && down.size === 1) return;
     const k = look.span / S / Math.max(1, down.size);
     const other = [...down].find(([id]) => id !== e.pointerId)?.[1];
     let l: MapLook = { ...look, x: look.x - (e.clientX - p.x) * k, z: look.z - (e.clientY - p.y) * k };
@@ -254,7 +351,12 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     [p.x, p.y] = [e.clientX, e.clientY];
     moved(l);
   });
-  for (const end of ['pointerup', 'pointercancel'] as const) disc.addEventListener(end, (e) => void down.delete(e.pointerId));
+  disc.addEventListener('pointercancel', (e) => void down.delete(e.pointerId));
+  disc.addEventListener('pointerup', (e) => {
+    if (!down.delete(e.pointerId) || down.size || gone >= PX.still) return;
+    const r = disc.getBoundingClientRect();
+    clicked(e.clientX - r.left, e.clientY - r.top);
+  });
   el.addEventListener(
     'wheel',
     (e) => {
@@ -288,8 +390,16 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       o.opened(true);
       return true;
     },
+    lookAt(x, z) {
+      if (!on) api.toggle();
+      const span = Math.min(look!.span, WORLD.first);
+      look = keptLook({ x, z, span });
+      slide();
+      [paintIn, drawIn] = [0, 0];
+    },
     close() {
       if (!on) return false;
+      chosen = null;
       on = false;
       el.hidden = true;
       down.clear();
@@ -304,6 +414,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       if ((paintIn -= dt) <= 0 || (owed && paintIn < WORLD.every - 0.12)) {
         [paintIn, owed] = [WORLD.every, false];
         still = src.still(EMPIRE_SIZE);
+        goals = src.goals();
         ask();
       }
       if ((drawIn -= dt) <= 0 || owed) {

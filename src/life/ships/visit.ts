@@ -763,6 +763,8 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
     setPhase(ship, 'arriving');
   }
 
+  /** (Sea 47) The ships in port as the town opened: their berths were taken before the player's own ships were known. */
+  const openedIn = new Set<Ship>();
   /** Lies at the berth right away (a town opened with a ship in). */
   const moorNow = (ship: Ship, into: number): void => {
     ship.pose = { x: ship.mooring.x, z: ship.mooring.z, yaw: ship.mooring.yaw };
@@ -773,6 +775,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
     ship.cameFrom = -1;
     setPhase(ship, 'moored');
     ship.t = into;
+    openedIn.add(ship);
   };
 
   /** How long a ship the Hand set down on the land lies there before the town has it refloated (a puff: gone to sea). */
@@ -1442,6 +1445,11 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
     update(dt, signals) {
       news.tick++;
       planning.begin();
+      // (Sea 47) One in port as the town opened, on a berth a ship of hers was saved at: hers has the berth, it is gone.
+      for (const ship of openedIn) {
+        if (ship.phase !== 'moored') openedIn.delete(ship);
+        else if (hersAt(stage, { ...ship.pose, stern: ship.hull.stern, bow: ship.hull.bow, halfBeam: ship.hull.halfBeam }, 0)) finish(ship);
+      }
       small = floatPoints(stage);
       daylight = signals.time.isNight || signals.time.isDusk ? 0 : daylight + dt;
       news.ships.length = 0;

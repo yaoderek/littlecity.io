@@ -6,7 +6,7 @@
 import { CELL_H, SEA_Y } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
-import { hullOf } from '@/empire/voyage/sailing';
+import { directionOf, hullOf, type HullBox } from '@/empire/voyage/sailing';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
@@ -64,6 +64,8 @@ interface State {
   age: number;
   m: number[];
   docks: unknown;
+  /** (Sea 47) Every ship lying moored as last looked at (a sum of where they lie): one come or gone, her neighbours' ropes are looked at again. */
+  lay: number;
 }
 
 /** Stretches the unit rope from a to b. */
@@ -88,14 +90,15 @@ function draw(st: State, t: Tied): void {
     // (The stern's goes a moment after the bow's.)
     const k = easeInOut(Math.max(0, Math.min(1, over * 1.25 - i * 0.25)));
     const tx = e.from.x + (e.to.x - e.from.x) * k, tz = e.from.z + (e.to.z - e.from.z) * k;
-    const ty = y0 + (y1 - y0) * k + Math.sin(Math.PI * k) * HIGH;
+    const up = e.aboard ? y0 : y1;
+    const ty = y0 + (up - y0) * k + Math.sin(Math.PI * k) * HIGH;
     const slack = 0.05 + 0.07 * Math.hypot(e.to.x - e.from.x, e.to.z - e.from.z);
     const p = (u: number): [number, number, number] => [e.from.x + (tx - e.from.x) * u, y0 + (ty - y0) * u - 4 * slack * k * u * (1 - u), e.from.z + (tz - e.from.z) * u];
     for (let j = 0; j < LINKS; j++) t.h[i * LINKS + j]!.setMatrix(k <= 0 ? HIDDEN : span(...p(j / LINKS), ...p((j + 1) / LINKS), st.m));
     const post = st.m;
     post.fill(0);
     [post[0], post[5], post[10], post[15], post[12], post[13], post[14]] = [1, 1, 1, 1, e.to.x, CELL_H, e.to.z];
-    t.h[2 * LINKS + i]!.setMatrix(post);
+    t.h[2 * LINKS + i]!.setMatrix(e.aboard ? HIDDEN : post);
   });
   t.drawn = over >= 1;
 }
@@ -103,6 +106,12 @@ function draw(st: State, t: Tied): void {
 const drop = (t: Tied): void => {
   for (const h of t.h) h.release();
   t.h = [];
+};
+
+/** A point over a hull. */
+const within = (b: HullBox, x: number, z: number): boolean => {
+  const [fx, fz] = directionOf(b.heading), dx = x - b.x, dz = z - b.z;
+  return Math.abs(dx * fx + dz * fz) <= b.long / 2 && Math.abs(dz * fx - dx * fz) <= b.beam / 2;
 };
 
 /** The ropes on this stage (tests, checks). */
@@ -113,7 +122,7 @@ export default defineSystem<State>({
   id: 'lights.sea.ropes',
   order: 48,
   create(ctx) {
-    const st: State = { stage: ctx.stage, tied: new Map(), age: 0, m: new Array<number>(16).fill(0), docks: null };
+    const st: State = { stage: ctx.stage, tied: new Map(), age: 0, m: new Array<number>(16).fill(0), docks: null, lay: 0 };
     states.set(ctx.stage, st);
     return st;
   },
@@ -127,6 +136,8 @@ export default defineSystem<State>({
         st.docks = v.solid;
         for (const t of st.tied.values()) [t.x, t.t] = [NaN, OVER];
       }
+      const lying: { key: string; kind: CraftKind; box: HullBox }[] = [];
+      const moored = (key: string, kind: CraftKind, x: number, z: number, heading: number): void => void lying.push({ key, kind, box: { x, z, heading, long: hullOf(kind)[0], beam: hullOf(kind)[1] } });
       const at = (key: string, kind: CraftKind, x: number, z: number, heading: number): void => {
         const had = st.tied.get(key);
         seen.add(key);
@@ -137,7 +148,7 @@ export default defineSystem<State>({
           }
           return;
         }
-        const ends = ropesOf({ x, z, heading }, hullOf(kind), v.isDock);
+        const ends = ropesOf({ x, z, heading }, hullOf(kind), v.isDock, (px, pz) => lying.some((o) => o.key !== key && within(o.box, px, pz)));
         const t: Tied = had ?? { x, z, heading, kind, ends, t: st.age < 3 ? OVER : 0, h: [], drawn: false };
         Object.assign(t, { x, z, heading, ends, drawn: false });
         if (!ends) drop(t);
@@ -149,13 +160,19 @@ export default defineSystem<State>({
       for (const d of fleetOf(st.stage)) {
         const s = lies.get(d.id);
         const tied = d.id === mine && v.helm ? !held : d.doing === 'lying' || (d.doing === 'plying' && (s?.lies === 'moored' || (s?.lies === 'home' && s.out)));
-        if (tied) at(`ship:${d.id}`, d.kind, d.x, d.z, (d.yaw * 180) / Math.PI - 180);
+        if (tied) moored(`ship:${d.id}`, d.kind, d.x, d.z, (d.yaw * 180) / Math.PI - 180);
       }
       const f = lies.get('first');
       if (f && (mine === 'first' && v.helm ? !held : !v.coming && (!f.out || f.lies === 'moored' || f.lies === 'home'))) {
         const b = f.out && mine !== 'first' ? f : v.first;
-        at('first', 'first', b.x, b.z, b.heading);
+        moored('first', 'first', b.x, b.z, b.heading);
       }
+      const lay = lying.reduce((n, o, i) => n + (i + 1) * (o.box.x * 1.3 + o.box.z * 1.7) + o.key.length * 97, 0);
+      if (Math.abs(lay - st.lay) > 1e-3) {
+        st.lay = lay;
+        for (const t of st.tied.values()) if (!t.ends || t.ends.some((e) => e.aboard)) t.x = NaN;
+      }
+      for (const o of lying) at(o.key, o.kind, o.box.x, o.box.z, o.box.heading);
     }
     for (const [k, t] of st.tied) {
       if (seen.has(k)) continue;

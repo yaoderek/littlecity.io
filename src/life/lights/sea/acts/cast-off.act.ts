@@ -22,11 +22,15 @@ export default defineAct({
     if (!f) return [];
     // (Home 34) One out of the fight goes home first.
     const limping = contentOf(w.empire, lesson)?.limping ?? null;
+    // (Sea 47) Where she may moor, E moors her: no ship lying moored is asked along from there, pointed at or not (the view's
+    // middle lies on the ships at the pier as she comes in: E sent one of them off, and she took her place). From further off
+    // they are, pointed at.
+    const mooring = !!w.dock?.();
     const out: ActTarget[] = [];
     for (const s of f.ships()) {
       if (s.helm || s.lies === 'with' || s.key === limping) continue;
       const at = f.where(s.ship);
-      if (!at) continue;
+      if (!at || (mooring && s.lies !== 'sea')) continue;
       out.push({ id: `cast-off:${s.ship}`, x: at.x, z: at.z, reach: CAST_REACH, point: true, long: hullOf(s.kind as CraftKind)[0], heading: at.heading });
     }
     return out;

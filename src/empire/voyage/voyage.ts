@@ -55,7 +55,7 @@ import { wreckBox } from './wreck';
 import { comingOf, stepAlongside, wayInTo, type Coming } from './alongside';
 import { seekSailIn, stepSailIn, type Lie, type SailIn } from './sail-in';
 import { seaWay, underHulls } from './sea-way';
-import { clearAhead, deepestIn, directionOf, headingOf, HELM, hullFits, HULL, hullOf, overlapOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type SeaWind, type Solid } from './sailing';
+import { clearAhead, deepestIn, directionOf, headingOf, HELM, hullFits, HULL, hullOf, overlapOf, stepBoat, steerToward, turnFrom, type Afloat, type Boat, type HullBox, type SeaWind, type Solid } from './sailing';
 
 /** The world's last columns: a shore nobody passes. */
 export const EDGE = 4;
@@ -100,6 +100,8 @@ export const BERTH_REACH = LAND_REACH + 4;
 export const ROPES = 0.7;
 /** Water between her side and the dock she lies along (columns). */
 const DOCK_GAP = 0.15;
+/** (Sea 47) Columns from a dock within which a moored ship may have another alongside; water between the two; how far off a dock she may anchor. */
+const RAFT = 7, RAFT_GAP = 0.35, ANCHORAGE = 10;
 /** (Platform 33) Seconds "no pier here takes her" stands, and the parts of a look for one gone through in a frame (./sail-in.ts `seekSailIn`). */
 const NO_DOCK = 0.25, DOCK_PARTS = 4;
 /** (Sea 46) Seconds from her mend to the moment she floats off the beach, unless her drawing says sooner (`floatsIn`). */
@@ -168,7 +170,7 @@ export interface Mooring {
   x: number;
   z: number;
   heading: number;
-  how: 'beach' | 'dock' | 'berth';
+  how: 'beach' | 'dock' | 'berth' | 'anchor';
 }
 
 export interface VoyageEvents {
@@ -335,6 +337,8 @@ export interface VoyageHost {
    * a trader's cog, a raft), each its rectangle and `what` it is: `ship:<id>` for a ship of hers. Left out: none.
    */
   hulls?(): readonly Afloat[];
+  /** (Sea 47) That hull (its `what`: `ship:<id>`, `first`) is a ship of hers lying moored: another may lie alongside her. Left out: none is. */
+  moored?(what: string): boolean;
   /** (Fighting 27) Something has hold of her at the helm (a harpoon's rope, hooks over her rail): no mooring is offered, and one under way is broken off, the helm the player's again. Left out: never. */
   gripped?(): boolean;
 }
@@ -743,6 +747,12 @@ export function createVoyage(host: VoyageHost): Voyage {
     Object.assign(berth, { x: to.x, z: to.z, heading: to.heading, how: to.how });
     if (!rules.boat.repaired || launching !== null || sailIn || firstSunk() || (helm && boat === first)) return;
     if (Math.hypot(first.x - was.x, first.z - was.z) > 0.75) return;
+    // (Sea 47) A ship of hers lies moored on it: that one never moves, and the first boat stays where she is.
+    const there = (rules.ships?.() ?? []).flatMap((s) => {
+      const at = host.moored?.(`ship:${s.id}`) ? host.lies?.(s.id) : null, [long, beam] = hullOf(s.kind);
+      return at ? [{ x: at.x, z: at.z, heading: at.heading, long, beam }] : [];
+    });
+    if (deepestIn({ ...berth, long: fl, beam: fb }, there) > 0) return;
     if (age < 2 || boat !== first || coming) {
       [first.x, first.z, first.heading, first.speed] = [berth.x, berth.z, berth.heading, 0];
       return;
@@ -846,6 +856,101 @@ export function createVoyage(host: VoyageHost): Voyage {
     return found.sort((a, b) => a.d - b.d);
   };
 
+  /** (Sea 47) Columns off her place a ship must be able to work out to, for a mooring by her to be allowed. */
+  const GETS_AWAY = 8;
+  /**
+   * (Sea 47) From where she lies she can work out to GETS_AWAY columns off, ahead, astern and turning, clear of the land and
+   * of `hulls`: a run of her own length free is not enough, a pocket by the beach has that and no way out. The way furthest
+   * off is tried first, so in open water it is a few steps, and a pocket is soon seen round.
+   */
+  const getsAway = (h: HullBox, hulls: readonly HullBox[]): boolean => {
+    const STEP = 0.6, TURNS = 16, seen = new Set<string>(), todo: { x: number; z: number; t: number; d: number }[] = [{ x: h.x, z: h.z, t: 0, d: 0 }];
+    const near = hulls.filter((o) => Math.hypot(o.x - h.x, o.z - h.z) < GETS_AWAY + (o.long + h.long) / 2 + 1);
+    for (let n = 0; todo.length && n < 1500; n++) {
+      let k = 0;
+      for (let i = 1; i < todo.length; i++) if (todo[i]!.d > todo[k]!.d) k = i;
+      const p = todo[k]!;
+      todo[k] = todo[todo.length - 1]!;
+      todo.pop();
+      if (p.d >= GETS_AWAY) return true;
+      const [fx, fz] = directionOf(h.heading + (p.t * 360) / TURNS);
+      for (const [run, turn] of [[STEP, 0], [-STEP, 0], [0, 1], [0, -1]] as const) {
+        const x = p.x + fx * run, z = p.z + fz * run, t = (p.t + turn + TURNS) % TURNS;
+        const key = `${Math.round((x - h.x) / STEP)},${Math.round((z - h.z) / STEP)},${t}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const box = { ...h, x, z, heading: h.heading + (t * 360) / TURNS };
+        if (depthIn(solid, box) <= SOLID_TOL && deepestIn(box, near) <= 0) todo.push({ x, z, t, d: Math.hypot(x - h.x, z - h.z) });
+      }
+    }
+    return false;
+  };
+
+  /** (Sea 47) She can get off from where she lies: a run ahead, astern or out to one side is clear, and from there a way out. */
+  const getsOff = (h: HullBox, hulls: readonly HullBox[]): boolean => {
+    const [fx, fz] = directionOf(h.heading);
+    for (const [a, s, run] of [[1, 0, h.long], [-1, 0, h.long], [0, 1, h.beam], [0, -1, h.beam]] as const) {
+      const d = run + 1.5, x = h.x + ((fx * a - fz * s) * d) / 2, z = h.z + ((fz * a + fx * s) * d) / 2;
+      const swept = { x, z, heading: h.heading, long: h.long + (a ? d : 0), beam: h.beam + (s ? d : 0) };
+      if (depthIn(solid, swept) <= SOLID_TOL && deepestIn(swept, hulls) <= 0) return getsAway(h, hulls);
+    }
+    return false;
+  };
+
+  /** (Sea 47) A hull lying there leaves her, and every ship of hers there that could get off, a way off. */
+  const pensNobody = (me: HullBox, others: readonly Afloat[]): boolean => {
+    if (!getsOff(me, others)) return false;
+    for (const o of others) {
+      if ((o.what !== 'first' && !o.what.startsWith('ship:')) || Math.hypot(o.x - me.x, o.z - me.z) > 14) continue;
+      const rest: HullBox[] = others.filter((q) => q !== o);
+      if (!getsOff(o, [...rest, me]) && getsOff(o, rest)) return false;
+    }
+    return true;
+  };
+
+  /**
+   * (Sea 47; Derek, 2026-12-25: "only one ship can dock at one port") The pier's own sides taken, where else she may lie, nearest
+   * first: alongside a ship of hers moored there (`by`), else at anchor in open water close by. Only by a pier a ship lies
+   * at already: a free one is moored at and nothing else.
+   */
+  function* mooringsBeyond(others: readonly Afloat[], by: 'ship' | 'anchor'): Generator<void, (Lie & { how: Mooring['how'] })[], void> {
+    if (!rules.boat.repaired || craft.kind === 'dinghy') return [];
+    const [long, beam] = hullOf(craft.kind), R = LAND_REACH + 4, bx = Math.floor(boat.x), bz = Math.floor(boat.z);
+    const docks: { x: number; z: number }[] = [];
+    for (let z = Math.max(EDGE, bz - R); z <= Math.min(size - EDGE - 1, bz + R); z++) for (let x = Math.max(EDGE, bx - R); x <= Math.min(size - EDGE - 1, bx + R); x++) if (built.has(x + z * size)) docks.push({ x: x + 0.5, z: z + 0.5 });
+    const dockBy = (x: number, z: number): { x: number; z: number; d: number } | null => docks.reduce<{ x: number; z: number; d: number } | null>((m, q) => { const d = Math.hypot(q.x - x, q.z - z); return !m || d < m.d ? { ...q, d } : m; }, null);
+    if (!others.some((o) => !o.what.startsWith('foe:') && (dockBy(o.x, o.z)?.d ?? Infinity) < 3 + o.beam)) return [];
+    const found: (Lie & { d: number })[] = [];
+    const add = (x: number, z: number, heading: number, out: readonly [number, number], more = 0): void => {
+      const d = Math.hypot(x - boat.x, z - boat.z);
+      if (d < LAND_REACH + (by === 'anchor' ? 2 : 0)) found.push({ place: { x, z, heading }, out, d: d + more });
+    };
+    if (by === 'ship') {
+      for (const o of others) {
+        if (!host.moored?.(o.what) || (dockBy(o.x, o.z)?.d ?? Infinity) > RAFT) continue;
+        const [fx, fz] = directionOf(o.heading), off = (o.beam + beam) / 2 + RAFT_GAP;
+        for (const s of [1, -1]) for (const a of [0, 0.75, -0.75, 1.5, -1.5]) add(o.x - fz * s * off + fx * a, o.z + fx * s * off + fz * a, o.heading, [-fz * s, fx * s], Math.abs(a) * 0.2);
+      }
+    } else {
+      const heading = (Math.round(boat.heading / 90) * 90 + 360) % 360;
+      for (let z = bz - R; z <= bz + R; z++) for (let x = bx - R; x <= bx + R; x++) {
+        const q = dockBy(x + 0.5, z + 0.5);
+        if (q && q.d > 1 && q.d <= ANCHORAGE) add(x + 0.5, z + 0.5, heading, [(x + 0.5 - q.x) / q.d, (z + 0.5 - q.z) / q.d], q.d * 0.6);
+      }
+    }
+    const room = by === 'anchor' ? 1.4 : 0, kept: (Lie & { how: Mooring['how'] })[] = [];
+    for (const f of found.sort((p, q) => p.d - q.d)) {
+      if (kept.length >= 5) break;
+      const me = { ...f.place, long, beam };
+      if (depthIn(solid, { ...me, long: long + room, beam: beam + room }) > SOLID_TOL || deepestIn({ ...me, long: long + 0.4 + room, beam: beam + 0.3 + room }, others) > 0) continue;
+      if (kept.some((k) => Math.hypot(k.place.x - f.place.x, k.place.z - f.place.z) <= 1.1)) continue;
+      yield;
+      if (!pensNobody(me, others)) continue;
+      kept.push({ place: f.place, out: f.out, how: by === 'anchor' ? 'anchor' : 'dock' });
+    }
+    return kept;
+  }
+
   /** (Sea 37) Where she may moor from here, the nearest she can sail in to, and her way there (`quick`: that there is one). */
   const wayToMoor = (quick: boolean): { at: Mooring; way: SailIn } | null => {
     const looking = seekMoor(quick);
@@ -858,16 +963,19 @@ export function createVoyage(host: VoyageHost): Voyage {
   function* seekMoor(quick: boolean): Generator<void, { at: Mooring; way: SailIn } | null, void> {
     const others = v.hulls().filter((h) => Math.hypot(h.x - boat.x, h.z - boat.z) < LAND_REACH + 12);
     const c = craftOf(craft.kind);
-    // (The nearest few, a column and more apart: neighbours along one pier fail together.)
-    const lies: (Lie & { how: Mooring['how'] })[] = [];
-    for (const l of mooringsNear(others)) {
-      if (lies.length >= 5) break;
-      if (lies.every((o) => Math.hypot(o.place.x - l.place.x, o.place.z - l.place.z) > 1.1)) lies.push(l);
+    for (const by of ['pier', 'ship', 'anchor'] as const) {
+      // (The nearest few, a column and more apart: neighbours along one pier fail together.)
+      const lies: (Lie & { how: Mooring['how'] })[] = [];
+      for (const l of by === 'pier' ? mooringsNear(others) : yield* mooringsBeyond(others, by)) {
+        if (lies.length >= 5) break;
+        if (by !== 'pier' || (lies.every((o) => Math.hypot(o.place.x - l.place.x, o.place.z - l.place.z) > 1.1) && pensNobody({ ...l.place, long: hullOf(craft.kind)[0], beam: hullOf(craft.kind)[1] }, others))) lies.push(l);
+      }
+      const way = yield* seekSailIn({ x: boat.x, z: boat.z, heading: boat.heading, speed: boat.speed }, lies, { hull: hullOf(craft.kind), top: c.top, turn: c.turn }, solid, others, quick);
+      if (!way) continue;
+      const how = lies.find((l) => l.place.x === way.place.x && l.place.z === way.place.z)!.how;
+      return { at: { ...way.place, how }, way };
     }
-    const way = yield* seekSailIn({ x: boat.x, z: boat.z, heading: boat.heading, speed: boat.speed }, lies, { hull: hullOf(craft.kind), top: c.top, turn: c.turn }, solid, others, quick);
-    if (!way) return null;
-    const how = lies.find((l) => l.place.x === way.place.x && l.place.z === way.place.z)!.how;
-    return { at: { ...way.place, how }, way };
+    return null;
   }
 
   /** (Sea 35) The nearest dock of hers or her berth at home within LAND_REACH (never a beach) she can sail in to. */

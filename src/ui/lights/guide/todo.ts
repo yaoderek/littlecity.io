@@ -18,7 +18,7 @@ import breadLines from '@/life/lights/home/bread/bread.lines';
 import { DOCK_FREE } from '@/empire/lights/sea/tuning';
 import { townsAtSea } from '@/life/lights/towns/hail';
 import { stepText, townStep, townStepDone } from '@/life/lights/towns/town-step';
-import { todosOf } from '@/life/lights/todo';
+import { todosOf, type TodoLine } from '@/life/lights/todo';
 import { BOAT_STEP_IDS, boatLog } from './boat';
 import { REALM_ID, realmText, type RealmAct } from './realm-todo';
 import realmLines from '../works/realm.lines';
@@ -353,7 +353,7 @@ export function lightStops(f: Facts): TodoStop[] {
  */
 export function showStops(): TodoStop[] {
   // (Neighbours 09b) The next lighthouse's line is given to the hook for the helm; ashore it is its own stop (`lightStops`).
-  return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}) }));
+  return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID) && !SAILS.includes(l.id)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}) }));
 }
 
 /**
@@ -385,6 +385,16 @@ export function storyOf(f: Facts, more: readonly TodoStop[] = []): TodoStop[] {
   return [...STOPS, ...more, ...realmStops(f), ...nextStops(f), ...lightStops(f), ...townStops(), ...(firstSail(f) ? shows.filter((s) => s.lead) : shows)];
 }
 
+/** (Sea 47) The story's stops that send her to the nearest wreck or dark lighthouse (`Facts.sailAt`). */
+const SAILS: readonly string[] = ['bring-home', 'sail-out'];
+/** The same as the logbook's hook has them, for the helm's Missions and the maps. */
+export function sailTodos(f: Facts): TodoLine[] {
+  const at = f.sailAt;
+  if (!at) return [];
+  const s = STOPS.find((q) => SAILS.includes(q.id) && (q.want?.(f) ?? true) && !q.done(f));
+  return s ? [{ id: s.id, text: s.text(f), picture: 'lighthouse', at }] : [];
+}
+
 const rowOf = (s: TodoStop, f: Facts, text?: string, on: string | null = null): TodoRow => ({
   ...(on === s.id ? { on: true as const } : {}),
   ...(!s.done(f) && s.ready?.(f) ? { ready: true as const } : {}),
@@ -395,7 +405,7 @@ const rowOf = (s: TodoStop, f: Facts, text?: string, on: string | null = null): 
   pays: s.pays?.(f) ?? null,
   done: s.done(f),
   steps: s.steps,
-  ...(s.at ? { at: s.at } : {}),
+  ...(s.at ? { at: s.at } : SAILS.includes(s.id) && f.sailAt ? { at: f.sailAt } : {}),
 });
 
 /**

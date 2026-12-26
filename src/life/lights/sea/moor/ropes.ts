@@ -8,6 +8,8 @@ export interface RopeEnd {
   from: { x: number; z: number };
   /** On the dock, a little in from its edge. */
   to: { x: number; z: number };
+  /** (Sea 47) Made fast to the rail of a ship lying between her and the dock. */
+  aboard?: boolean;
 }
 
 /** Share of her length from her middle to each rope; how far from her side a dock is looked for; in from its edge. */
@@ -16,7 +18,7 @@ const AT = 0.36, REACH = 0.8, IN = 0.22;
 const LEAD = 2.4;
 
 /** Her bow's rope and her stern's, or null: no dock beside her. */
-export function ropesOf(her: { x: number; z: number; heading: number }, hull: readonly [number, number], dock: (x: number, z: number) => boolean): [RopeEnd, RopeEnd] | null {
+export function ropesOf(her: { x: number; z: number; heading: number }, hull: readonly [number, number], dock: (x: number, z: number) => boolean, ship: (x: number, z: number) => boolean = () => false): [RopeEnd, RopeEnd] | null {
   const [fx, fz] = directionOf(her.heading);
   const [long, beam] = hull;
   const at = (a: number, s: number): { x: number; z: number } => ({ x: her.x + fx * a - fz * s, z: her.z + fz * a + fx * s });
@@ -24,7 +26,7 @@ export function ropesOf(her: { x: number; z: number; heading: number }, hull: re
   const edge = (a: number, s: number): number | null => {
     for (let o = beam / 2; o <= beam / 2 + REACH; o += 0.05) {
       const p = at(a, s * o);
-      if (dock(p.x, p.z)) return o;
+      if (dock(p.x, p.z) || ship(p.x, p.z)) return o;
     }
     return null;
   };
@@ -39,7 +41,8 @@ export function ropesOf(her: { x: number; z: number; heading: number }, hull: re
         for (const dir of k ? [e, -e] : [e]) {
           const o = edge(a + dir * k, s);
           if (o === null) continue;
-          ends.push({ from: at(a, s * beam * 0.42), to: at(a + dir * k, s * (o + IN)) });
+          const by = at(a + dir * k, s * o);
+          ends.push({ from: at(a, s * beam * 0.42), to: at(a + dir * k, s * (o + IN)), ...(dock(by.x, by.z) ? {} : { aboard: true }) });
           far += k + o;
           break;
         }

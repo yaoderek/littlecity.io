@@ -45,7 +45,7 @@ import { raidSayingOf } from '@/life/lights/raid/kept';
 import { seaOf } from '@/life/lights/sea/show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { townsOf } from '@/life/lights/towns/show';
-import { missionOver, todoDone, todoRows, type TodoRow } from './todo';
+import { missionOver, sailTodos, todoDone, todoRows, type TodoRow } from './todo';
 import { CLAIMS, claimSpot, LOOK as CLAIM_LOOK, newGround } from './claim-spot';
 import { SMALL_REACH } from '@/empire/light';
 import { litColumn } from '../gate';
@@ -299,7 +299,8 @@ export function createGuide(o: {
   // it is the story's own stop, ./todo.ts `lightStops`).
   offs.push(addTodos(o.stage, () => {
     const l = lightTodo(empire());
-    return l ? [l] : [];
+    // (Sea 47) Before the first light: the wreck or the dark lighthouse she is sent to, which nothing at the helm or on the map pointed at.
+    return [...(l ? [l] : []), ...(now ? sailTodos(now) : [])];
   }));
 
   const parent = (): HTMLElement | null => root.parentElement;
@@ -586,6 +587,7 @@ export function createGuide(o: {
     return { kind: earnPlan.kind, gain: earnPlan.gain, short: earnPlan.kind === 'shop' || (earnPlan.kind === 'stall' && (f.stall?.held ?? 0) > 0) ? 0 : Math.max(0, 1 - e.blocks) };
   };
   /** (Slice 04) The nearest thing in the mist worth sailing to from home: a wreck not yet sailed through, a dead lighthouse. */
+  let sailAt: { x: number; z: number } | null = null;
   const sailNow = (e: Empire): Facts['sailTo'] => {
     const fire = o.source.fire;
     const list = findsOf(o.stage)?.finds ?? [];
@@ -594,12 +596,13 @@ export function createGuide(o: {
     // (Home 32) Found in an earlier sitting (or an older save): she has brought something home already.
     if (done.salvaged.length || done.relit.length) seen.add('brought');
     let best: Facts['sailTo'] = null, bd = Infinity;
+    sailAt = null;
     for (const f of list) {
       const kind = (f as { kind?: string }).kind;
       if (kind !== 'wreck' && kind !== 'beacon') continue;
       if (done.salvaged.includes(f.id) || done.relit.includes(f.id)) continue;
       const d = Math.hypot(f.x - fire.x, f.z - fire.z);
-      if (d > 20 && d < bd) [bd, best] = [d, kind];
+      if (d > 20 && d < bd) [bd, best, sailAt] = [d, kind, { x: f.x, z: f.z }];
     }
     return best;
   };
@@ -690,6 +693,7 @@ export function createGuide(o: {
       shops: producers.filter((p) => p.kind === 'shop').length,
       bakeries: producers.filter((p) => p.kind === 'bakery').length,
       sailTo: sailNow(e),
+      sailAt,
       atHelm: helm,
       trader: e.traderHere() !== null,
       raid: e.raiding !== null,
