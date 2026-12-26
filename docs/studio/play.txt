@@ -9,6 +9,11 @@ town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look ou
 # Your first sail
 rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
 rescue-talk | NEW: straight to their talk | The last part of the rescue.
+# The map and the pier
+map-fleet | NEW: all your ships on the map | The one you steer has a gold ring. Click any other: "Take the helm".
+map-mission | NEW: the map shows where each mission is | Gold pins, through the cloud too. Click a mission in the list and the map goes there.
+moor-six | NEW: many ships at one pier | Press E. The sixth ship moors and none of the others moves.
+moor-six-home | NEW: the same at home | Press E.
 # The new sounds
 missile-great | NEW: the missile, with its own sound | Sound on. Launch, the boom as it goes through the speed of sound, the last seconds, the hit, the tower coming down.
 sea-wall-guns | NEW: cannon fire at sea | Near and far guns, balls going past, hits on wood, stone and water.
