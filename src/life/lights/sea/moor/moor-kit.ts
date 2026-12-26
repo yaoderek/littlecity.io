@@ -11,8 +11,8 @@ import { deepestIn, headingOf, hullOf, type Afloat } from '@/empire/voyage/saili
 import { depthIn } from '@/empire/voyage/solid';
 import { createVoyage, type Voyage, type VoyageHost } from '@/empire/voyage/voyage';
 import fleet from '@/life/lights/fighting/fleet/fleet.rules';
-import { dockSquares } from '@/life/lights/ships/dock';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
+import { herPier } from '../scenes';
 
 export const SIX: readonly ShipKind[] = ['cog', 'galleon', 'skiff', 'frigate', 'cog', 'pathfinder'];
 const WIND = { dirX: 1, dirZ: 0, strength: 0.8 };
@@ -102,9 +102,8 @@ export function sixAt(kit: SceneKit, x: number, z: number): SceneKit['look'] {
 /** The town the scene is at: Haverstock where the world has one, else the first with a berth. */
 export const haverstock = (st: SceneKit['st']): NonNullable<SceneKit['st']['g']['plan']['towns']>[number] | null => st.g.plan.towns?.find((t) => t.name === 'Haverstock') ?? st.g.plan.towns?.[0] ?? null;
 
-/** The middle of the pier nearest (x, z), her own at home, or null: none standing. */
-export function pierBy(st: SceneKit['st'], x: number, z: number): { x: number; z: number } | null {
-  const all = dockSquares(st.g.world).map((q) => ({ ...q, d: Math.hypot(q.x - x, q.z - z) })).sort((a, b) => a.d - b.d);
-  const near = all.filter((q) => Math.hypot(q.x - all[0]!.x, q.z - all[0]!.z) <= 4);
-  return near.length ? { x: near.reduce((n, q) => n + q.x, 0) / near.length, z: near.reduce((n, q) => n + q.z, 0) / near.length } : null;
+/** Her own pier at home, built where the guide marks it: its middle, or null. (Before `giveShips`: the rules are asked for it.) */
+export function homePierBuilt(st: SceneKit['st'], seed: number): { x: number; z: number } | null {
+  const run = herPier(st, seed), mid = run?.[Math.floor(run.length / 2)];
+  return mid ? { x: mid.x + 0.5, z: mid.z + 0.5 } : null;
 }

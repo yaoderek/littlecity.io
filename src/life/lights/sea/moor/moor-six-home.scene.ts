@@ -2,8 +2,7 @@
 
 import { defineScene } from '@/app/ready/scene';
 import { inTheDay } from '@/life/lights/fighting/day';
-import { homeBerth } from '../scenes';
-import { pierBy, sixAt } from './moor-kit';
+import { homePierBuilt, sixAt } from './moor-kit';
 
 export default defineScene({
   id: 'moor-six-home',
@@ -12,8 +11,7 @@ export default defineScene({
   from: 'fleet',
   make(kit) {
     inTheDay(kit.state);
-    const b = homeBerth(kit.st, kit.seed);
-    const p = pierBy(kit.st, b.x, b.z);
+    const p = homePierBuilt(kit.st, kit.seed);
     return p ? sixAt(kit, p.x, p.z) : kit.look;
   },
   up: (lc) => void lc.sea?.takeHelm(),

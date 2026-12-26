@@ -7,8 +7,10 @@ import { defineScene, type SceneKit } from '@/app/ready/scene';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { deepestIn, HULL, type Afloat } from '@/empire/voyage/sailing';
 import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
+import castOff from '../acts/cast-off.act';
+import type { ActWorld } from '../acts/act';
 import { homeBerth } from '../scenes';
-import { bringIn, giveShips, haverstock, pierBy, SIX, voyageOf } from './moor-kit';
+import { bringIn, giveShips, haverstock, homePierBuilt, SIX, voyageOf } from './moor-kit';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -22,11 +24,16 @@ describe('six ships at one pier (Sea 47)', () => {
       readyScene('fleet', seed, 1_700_000_000_000, [], defineScene({
         id: 'many', name: '', sees: '', from: 'fleet',
         make(kit: SceneKit) {
-          const b = where === 'home' ? homeBerth(kit.st, seed) : null, t = haverstock(kit.st)!;
-          const at = (b && pierBy(kit.st, b.x, b.z)) ?? { x: t.berth.x + 0.5, z: t.berth.z + 0.5 };
+          const b = where === 'home' ? homeBerth(kit.st, seed) : null, pier = b && homePierBuilt(kit.st, seed), t = haverstock(kit.st)!;
+          const at = pier ?? { x: t.berth.x + 0.5, z: t.berth.z + 0.5 };
           const first: Afloat[] = b ? [{ what: 'first', x: b.x, z: b.z, heading: b.heading, long: HULL[0], beam: HULL[1] }] : [];
           const ids = giveShips(kit.st, SIX), { lying, left } = bringIn(kit, ids, at.x, at.z, first);
+          expect(!!pier).toBe(where === 'home');
           expect(left).toEqual([]);
+          // (While she may moor, E is never "Join fleet" on a ship lying there: she sailed off, and her place was taken.)
+          const w = (dock: unknown): ActWorld => ({ empire: kit.st.e, dock: () => dock }) as unknown as ActWorld;
+          expect(castOff.targets(w({ x: at.x, z: at.z }))).toEqual([]);
+          expect(castOff.targets(w(null)).length).toBeGreaterThanOrEqual(5);
           lying.forEach((h, i) => {
             const v = voyageOf(kit, ids[0]!, h, () => []);
             expect(depthIn(v.solid, h), h.what).toBeLessThanOrEqual(SOLID_TOL + 1e-6);
