@@ -60,7 +60,15 @@ try {
     await page.waitForTimeout(1500);
     await page.screenshot({ path: path.join(out, 'before.png') });
   }
-  await page.waitForFunction(() => window.__at, null, { timeout: 60_000, polling: 30 });
+  // (A phone has no key held: she is laid just inside instead.)
+  if (flags.touch) await page.evaluate(() => {
+    const v = window.__lc.sea.voyage, a = window.__contents.get('areas'), b = v.boat, h = (b.heading * Math.PI) / 180, home = a.map.at(b.x, b.z);
+    for (let d = 1; d < 120; d++) {
+      const x = b.x - Math.sin(h) * d, z = b.z - Math.cos(h) * d;
+      if (a.map.at(x, z) !== home) return v.travel({ x: x - Math.sin(h) * 2, z: z - Math.cos(h) * 2, heading: b.heading });
+    }
+  });
+  await page.waitForFunction(() => window.__at, null, { timeout: 45_000, polling: 30 });
   if (flags.times) {
     await page.waitForTimeout(6200);
     const f = await page.evaluate(() => window.__frames.map(([t, d]) => [(t - window.__at) / 1000, d]));

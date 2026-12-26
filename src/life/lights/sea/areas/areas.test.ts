@@ -3,7 +3,7 @@ import '@/life/lights/towns/grow';
 import { AREA } from '@/empire/lights/sea/pay';
 import { LightField } from '@/empire/light';
 import { areasOf } from '@/world/big/areas';
-import { CHART_SIZE, nearAt, NEAR_SIZE } from '@/world/big/chart';
+import { CHART_SIZE } from '@/world/big/chart';
 import { generateEmpireWorld } from '@/world/big/empire-world';
 import rules from './areas.rules';
 
@@ -18,17 +18,15 @@ function played(saved?: unknown): { api: NonNullable<ReturnType<typeof rules.ins
 }
 
 describe('the chart’s areas', () => {
-  test('every column of the near sea lies in one area, and each area opens all of its own', () => {
-    const near = nearAt(9), count = map.list.map(() => 0);
-    let none = 0;
+  test('every island of the near sea lies whole in one area, and each area opens all of its own', () => {
+    const count = map.list.map(() => 0);
     for (let z = 0; z < CHART_SIZE; z++)
       for (let x = 0; x < CHART_SIZE; x++) {
         const i = map.at(x, z);
         if (i >= 0) count[i]!++;
-        else if (x >= near.x && z >= near.z && x < near.x + NEAR_SIZE && z < near.z + NEAR_SIZE) none++;
       }
-    expect(none).toBe(0);
-    map.list.forEach((_a, i) => expect(map.columns(i, near.x, near.z).at.length).toBe(count[i]));
+    map.list.forEach((_a, i) => expect(map.columns(i, 0, 0).at.length).toBe(count[i]));
+    for (const l of plan.lands) expect(map.at(l.x, l.z), `land ${l.id}`).toBeGreaterThanOrEqual(0);
     expect(new Set(map.list.map((a) => a.name ?? a.id)).size).toBe(map.list.length);
   });
 

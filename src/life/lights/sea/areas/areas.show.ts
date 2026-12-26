@@ -27,6 +27,7 @@ import { empireOf } from '../../empire';
 import { inGreatFight } from '../../fighting/wonder-fights/quiet.show';
 import { paneMesh, paneOf, paneZ } from '../../firstwindow.system';
 import { keepCoins, pourGold } from '../../gold.system';
+import { groundY } from '../../paths';
 import { momentOf } from '../../sound/hooks';
 import { passLine } from '../../tag/passing';
 import { capFor, rough } from '../../view';
@@ -219,8 +220,10 @@ export default defineSystem<State>({
     const { voyage } = sea, b = voyage.boat;
     if (st.map !== sea.areas.map) {
       const map = (st.map = sea.areas.map), home = map.list[0]!;
-      const got = api.begin(map, sea.areas.share, key(home.x, 0, home.z));
-      if (got) st.before = { ...got, wait: 2.5 };
+      const fire = key(home.x, 0, home.z);
+      keepCoins(st.stage, fire);
+      const got = api.begin(map, sea.areas.share, fire);
+      if (got) st.before = { ...got, wait: 2 };
       // What is found is open from the start (an older save's; a page closed on the moment itself).
       map.list.forEach((_a, i) => {
         if (i === 0 ? !api.homeOpen : !api.has(i)) return;
@@ -228,7 +231,10 @@ export default defineSystem<State>({
         sea.areas!.open(all, 0, all.length);
       });
     }
-    if (st.before && (st.before.wait -= dt) <= 0) {
+    // (An older save's, told and poured from her fire once the game is seen.)
+    if (st.before && !onPage('lc-loading') && (st.before.wait -= dt) <= 0) {
+      const f = st.map.list[0]!;
+      pourGold(st.stage, f.x + 0.5, (st.shape ? groundY(st.shape, f.x, f.z) : 0) + 0.6, f.z + 0.5, st.before.gold);
       passLine(st.stage, { key: 'areas-before', text: lines.line('areas.before', { n: st.before.n, gold: num(st.before.gold) }), life: 6 });
       st.before = null;
     }

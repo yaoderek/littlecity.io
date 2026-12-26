@@ -1,13 +1,14 @@
 // An area's name (Sea 49): its own, or for home and the Red Sails' fort the ones the interface has for them already.
-import type { Empire } from '@/empire/lights-api';
+import type { Empire, NationId } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Area } from '@/world/big/areas';
 import { nameOf } from '../../lighthouses/chain';
+import { fortName } from '@/life/lights/nations/start';
 import chartLines from '../chart/chart.lines';
 import rules from './areas.rules';
 import lines from './areas.lines';
 
-export const areaName = (a: Area): string => a.name ?? (a.id === 'home' ? chartLines.line('chart.home') : a.id === 'capital' ? nameOf(11) : nameOf(6));
+export const areaName = (a: Area): string => a.name ?? (a.id === 'home' ? chartLines.line('chart.home') : a.id === 'capital' ? nameOf(11) : fortName(a.id.slice(5) as NationId));
 
 export interface AreasOnMap {
   /** The areas discovered, where each one's name is written on a map. */

@@ -5,12 +5,13 @@
 // wandering a little so that none is a ruled line, and an island of the near sea lies whole in one area.
 //
 // The near sea (part 1) is made from what the seed put there: home, each town, the Red Sails' fort, the ruined capital, and the islands
-// left far from all of those under plain old-sounding names of their own. Beyond it there is no area yet (-1).
+// left far from all of those under plain old-sounding names of their own. Beyond it, further from all of them than an area is
+// wide, there is no area yet (-1).
 //
 // Kept on squares of AREA_CELL columns: a byte each, looked up at once. Pure; the same plan gives the same areas.
 
 import { hash } from '@/core/rand';
-import { nearAt, inNear, NEAR_SIZE, CHART_SIZE } from './chart';
+import { CHART_SIZE } from './chart';
 import type { WorldPlan } from './empire-world';
 import { TOWN_NAMES } from './towns';
 
@@ -18,7 +19,7 @@ import { TOWN_NAMES } from './towns';
 export const AREA_CELL = 4;
 const N = CHART_SIZE / AREA_CELL;
 /** Areas of the near sea at most, and how far (columns) an island lies from every other middle to have one of its own. */
-const NEAR = { most: 8, apart: 58, land: 150, past: 84 } as const;
+const NEAR = { most: 8, apart: 58, land: 150, wide: 92 } as const;
 const NONE = 255;
 
 /** Plain names for the areas with no town and no fort (proper names, as the towns' are: not translated). */
@@ -72,7 +73,6 @@ function nearAreas(plan: Plan): Area[] {
 
 export function areasOf(plan: Plan): AreaMap {
   const list = nearAreas(plan), cell = new Uint8Array(N * N).fill(NONE);
-  const fire = plan.landing.fire, from = nearAt(inNear(fire.x, fire.z) ? 7 : 1);
   const nearest = (x: number, z: number): number => {
     let best = 0, d = Infinity;
     for (let i = 0; i < list.length; i++) {
@@ -81,18 +81,17 @@ export function areasOf(plan: Plan): AreaMap {
     }
     return best;
   };
-  const c0 = from.x / AREA_CELL, r0 = from.z / AREA_CELL, side = NEAR_SIZE / AREA_CELL;
   for (let r = 0; r < N; r++)
     for (let c = 0; c < N; c++) {
       const x = (c + 0.5) * AREA_CELL, z = (r + 0.5) * AREA_CELL, bx = x + bendX(x, z), bz = z + bendZ(x, z), i = nearest(bx, bz);
-      // (Past the near sea only as far as an area is wide: no area ends in a ruled line.)
-      if ((c >= c0 && r >= r0 && c < c0 + side && r < r0 + side) || Math.hypot(list[i]!.x - bx, list[i]!.z - bz) < NEAR.past) cell[r * N + c] = i;
+      // (No further out than an area is wide: none ends in a ruled line where the next part of the chart will begin.)
+      if (Math.hypot(list[i]!.x - bx, list[i]!.z - bz) < NEAR.wide) cell[r * N + c] = i;
     }
   // Each island whole, with the water by its shore (the largest last: home's own shore is home's).
   for (const l of [...plan.lands].sort((a, b) => a.area - b.area)) {
     const i = nearest(l.x, l.z), [x0, z0, x1, z1] = l.box, rx = (x1 - x0) / 2 + 3, rz = (z1 - z0) / 2 + 3, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-    for (let r = Math.max(r0, Math.floor((mz - rz) / AREA_CELL)); r < r0 + side && r * AREA_CELL < mz + rz; r++)
-      for (let c = Math.max(c0, Math.floor((mx - rx) / AREA_CELL)); c < c0 + side && c * AREA_CELL < mx + rx; c++) {
+    for (let r = Math.max(0, Math.floor((mz - rz) / AREA_CELL)); r < N && r * AREA_CELL < mz + rz; r++)
+      for (let c = Math.max(0, Math.floor((mx - rx) / AREA_CELL)); c < N && c * AREA_CELL < mx + rx; c++) {
         // (A rounded box, not a square bite out of the water.)
         const dx = ((c + 0.5) * AREA_CELL - mx) / rx, dz = ((r + 0.5) * AREA_CELL - mz) / rz;
         if (dx ** 4 + dz ** 4 <= 1) cell[r * N + c] = i;
