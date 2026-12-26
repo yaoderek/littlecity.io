@@ -2,11 +2,13 @@
 // what an edit may cost, and buying blocks and specials. Owner: Platform.
 
 import type { CellKey } from '@/core/grid';
-import type { Edit } from '@/core/world';
+import { isGrownGun } from '@/core/guns';
+import type { Edit, World } from '@/core/world';
 import { type EarnedWhy, type Empire, type EmpireEvents, SPECIAL_PIECES, type SpecialPiece } from '../../lights-api';
 import { BLOCK_PRICE, COIN_SECONDS, COIN_SUMS, SPECIAL } from '../tuning';
-import { comesWith, type Cost, editCost, squaresToBlocks } from './blocks';
+import { comesWith, type Cost, editCost, spentIn, squaresToBlocks } from './blocks';
 import type { Ctx } from './context';
+import { hersIn, isWorlds } from './own';
 
 /** The round sum a producer's coin is: the smallest of COIN_SUMS at least COIN_SECONDS of its rate. */
 export function coinOf(rate: number): number {
@@ -84,8 +86,36 @@ export function installLedger(ctx: Ctx): void {
     if (ctx.bridgeExtra(edits) > s.gold) return { ok: false, why: 'gold' };
     return { ok: true, edits };
   }
-  Object.assign(ctx, { pay, payGold, addBlocks, blocksLeft, held, givePiece, writeOff, specialPrice, blockPrice, allows });
+  /**
+   * (Home 40) May the town go back (or on) to `to`, another moment of its own? Asked of the whole of it, what it gives back
+   * and the world's own trees with it: priced piece by piece, a building set down over a wood could not be undone with the
+   * last Block, for the trees it had felled were charged as hers. `more`: Blocks it would cost beside its pieces.
+   */
+  function affords(to: World, more = 0): ReturnType<Ctx['affords']> {
+    const then = spentIn(to, s, ctx.natural), left = blocksLeft(), back = ctx.returning(to);
+    for (const p of SPECIAL_PIECES) {
+      const n = (s.owned[p] ?? 0) - (then.specials[p] ?? 0) - (s.lost.specials[p] ?? 0) + (back.specials[p] ?? 0);
+      if (n < 0 && n < held(p)) return { ok: false, why: 'special', piece: p };
+    }
+    const after = s.blocksIn - then.blocks - s.lost.blocks - squaresToBlocks(then.squares + s.lost.squares - back.squares) + back.blocks - more;
+    return after < 0 && after < left ? { ok: false, why: 'blocks' } : { ok: true };
+  }
+  /** What was written off and stands again in `to`: a ruin taken away, and that undone. */
+  function returning(to: World): Cost & { specials: Partial<Record<SpecialPiece, number>> } {
+    const out = { blocks: 0, squares: 0, special: null, specials: {} as Partial<Record<SpecialPiece, number>> };
+    for (const [cell, o] of ctx.writtenOff) {
+      if (to.blocks.get(cell)?.seq !== o.seq) continue;
+      out.blocks += o.cost.blocks;
+      out.squares += o.cost.squares;
+      if (o.cost.special) out.specials[o.cost.special] = (out.specials[o.cost.special] ?? 0) + 1;
+    }
+    return out;
+  }
+  Object.assign(ctx, { affords, returning, writtenOff: new Map(), pay, payGold, addBlocks, blocksLeft, held, givePiece, writeOff, specialPrice, blockPrice, allows });
 }
+
+/** On the bar only while she holds one, never sold. */
+const unsold = (p: SpecialPiece): boolean => p === 'boatyard' || isGrownGun(p);
 
 export function ledgerApi(ctx: Ctx): Partial<Empire> {
   const s = ctx.s;
@@ -102,13 +132,17 @@ export function ledgerApi(ctx: Ctx): Partial<Empire> {
       for (const p of SPECIAL_PIECES) {
         const h = ctx.held(p);
         // (Home 37) The boathouse is no longer sold (there is one yard, the Shipyard): only one she has in hand is laid.
-        if (p === 'boatyard' && h <= 0) continue;
+        // (Fighting 40) Nor is a gun that has grown: an upgrade makes it.
+        if (unsold(p) && h <= 0) continue;
         if (SPECIAL[p].chapter <= s.chapter || h > 0) out.push({ piece: p, price: ctx.specialPrice(p), held: Math.max(0, h) });
       }
       return out;
     },
     blockPrice: ctx.blockPrice,
-    allows: ctx.allows,
+    allows: (edits) => ctx.allows(edits),
+    affords: (to) => ctx.affords(to),
+    hers: (b) => !isWorlds(b.seq, s),
+    pieces: (w) => hersIn(w, s),
     buyBlocks(n) {
       if (!(n >= 1)) return false;
       n = Math.floor(n);
@@ -121,7 +155,7 @@ export function ledgerApi(ctx: Ctx): Partial<Empire> {
       return true;
     },
     buySpecial(p) {
-      if (SPECIAL[p].chapter > s.chapter || p === 'boatyard') return false;
+      if (SPECIAL[p].chapter > s.chapter || unsold(p)) return false;
       const price = ctx.specialPrice(p);
       if (price > s.gold) return false;
       s.gold -= price;

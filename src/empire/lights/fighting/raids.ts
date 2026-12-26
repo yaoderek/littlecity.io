@@ -209,6 +209,8 @@ export interface SeaAttacks {
   under(id: number): boolean;
   /** (Fighting 34) Raiders got off with this much of her gold: they run for the open sea with it. */
   robbed(gold: number): void;
+  /** (Fighting 40) The share of a robbery a landing gets off with under the guns of her town. */
+  leaves?(): number;
 }
 /** (Fighting 34) Seconds of play from the end of raid `id`, of whatever kind, to the next. */
 export const nextIn = (ctx: Pick<Ctx, 's'>, id: number): number => RAID.every + (rand(ctx.s.seed, 'raid-every', id) * 2 - 1) * RAID.spread;

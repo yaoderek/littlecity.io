@@ -53,6 +53,12 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   mint: { price: 2700, growth: 1, chapter: 0 },
   // (Sea 43) An older town's boathouse. (Home 37) No longer sold: the price is what one taken up was worth.
   boatyard: { price: 250, growth: 1.5, chapter: 0 },
+  // (Fighting 40) The Mortar, offered by home/offer.ts with the second raid or the frigate. What a gun grows into is never
+  // sold: these are what one is worth, the gun and its upgrades (src/life/lights/fighting/town-guns/town-guns.rules.ts UPGRADE).
+  mortar: { price: 1200, growth: 1.25, chapter: 0 },
+  longgun: { price: 450, growth: 1, chapter: 0 },
+  greatgun: { price: 2950, growth: 1, chapter: 0 },
+  greatmortar: { price: 5200, growth: 1, chapter: 0 },
 };
 
 /** Round A, mend 5: a bought block's price eases back one step for each minute of play without buying. */

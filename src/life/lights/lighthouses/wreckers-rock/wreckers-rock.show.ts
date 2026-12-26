@@ -9,20 +9,21 @@
 //
 // Their ship beaten, the light is out and hangs still, the huts are empty (windows dark, doors open, no smoke).
 // While it floats the tower bears a tag as she nears it: "Their ship guards it". Relit, their hoard comes down:
-// three chests carried from the huts in an arc to her deck, each raising the gold's coin as it lands (the gold
-// counted at the tower raises none: `coinTaken`); they stand on her deck a while and are stowed.
+// three chests carried from the huts in an arc to her deck, a third of the gold pouring out of each as it lands (the gold
+// counted at the tower is kept till then: `keepCoins`); they stand on her deck a while and are stowed.
 //
 // Caps: one pole, one lantern, its glow, halo, wash and shaft, two wrecks, three huts, one wisp, three chests, one tag.
 
 import { CELL_H, key, SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import type { Empire } from '@/empire/lights-api';
+import { LIGHTS } from '@/empire/lights/lighthouses/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
-import { coinFrom, coinTaken } from '@/life/lights/gold.system';
+import { keepCoins, pourGold } from '@/life/lights/gold.system';
 import { groundY, isLand } from '@/life/lights/paths';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { RIG } from '@/life/lights/sea/meshes';
@@ -427,8 +428,8 @@ function listen(st: State, e: Empire | null): void {
     e.on('relit', (p) => {
       const at = contentOf(e, wreckers)?.place;
       if (!at || p.id !== at.id) return;
-      // The gold counted at the tower raises no coin there: each chest raises its own as it lands, once the lighting is over.
-      coinTaken(st.stage, key(at.x, 0, at.z));
+      // The gold counted at the tower pours nothing there: each chest pours its own as it lands, once the lighting is over.
+      keepCoins(st.stage, key(at.x, 0, at.z));
       st.hoard = LIGHTING.over + HOARD.wait;
     }),
   );
@@ -458,7 +459,7 @@ function moveChests(st: State, dt: number): void {
     if (!c.landed) {
       c.landed = true;
       const tx = hull.x + Math.sin(hull.yaw) * lz, tz = hull.z + Math.cos(hull.yaw) * lz;
-      coinFrom(st.stage, tx, hull.y + ly + 0.4, tz);
+      pourGold(st.stage, tx, hull.y + ly + 0.4, tz, LIGHTS.hoard / HOARD.chests);
     }
     if (c.t < HOARD.fly + HOARD.stay) gone = false;
     c.h.setMatrix(c.t < HOARD.fly + HOARD.stay ? mulInto(M2, hull.m, place(0, ly, lz, 0.3 + i * 1.3, HOARD.size, HOARD.size, HOARD.size, M)) : HIDDEN);

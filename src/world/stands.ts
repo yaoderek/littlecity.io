@@ -153,7 +153,7 @@ export function hanging(w: World, t: Terrain): CellKey[] {
 }
 
 /** Things that come down whole when they lose their place: a flag on its pole, a tree, a gun. */
-export const WHOLE_KINDS: ReadonlySet<string> = new Set(['flag', 'tree', 'cannon']);
+export const WHOLE_KINDS: ReadonlySet<string> = new Set(['flag', 'tree', 'cannon', 'longgun', 'greatgun', 'mortar', 'greatmortar']);
 /** How many columns out one may lie. */
 export const WHOLE_REACH = 3;
 

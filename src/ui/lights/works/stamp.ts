@@ -15,8 +15,8 @@
 //
 // (Home 19b: a Sawpit and a Quarry were a small house and two squares of Path. Those still work where they stand.)
 
-import { above, columnIndex, DIR4, inColumnBounds, key, keyX, keyZ, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
-import { isEarner, onWater, wholeCells, wholeFirst, wholeSize, type EarnerKind, type HarbourKind, type WaterKind } from '@/core/whole';
+import { above, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import { isEarner, onWater, turnsWhole, wholeAt, wholeCells, wholeFirst, wholeSize, type EarnerKind, type HarbourKind, type WaterKind } from '@/core/whole';
 import type { Edit, Terrain, World } from '@/core/world';
 import { fitAt, type Harbourside, type NoSite } from '@/empire/lights/home/great-sites';
 import { isWork, type WorkKind } from '@/empire/lights/home/works';
@@ -67,6 +67,54 @@ function tried(edits: readonly Edit[], world: World, terrain: Terrain): { now: W
   return { now, why: null };
 }
 
+type Land = (x: number, z: number) => number;
+const landOf = (world: World, terrain: Terrain): Land => {
+  const height = islandOf(world, terrain).height;
+  return (x, z) => (inColumnBounds(x, z) ? height[columnIndex(x, z)]! : 0);
+};
+/** A square a building may be laid on: its ground at level `y`, nothing on it or over it but a tree. */
+const bareAt = (world: World, land: Land, y: number, kept: (c: CellKey) => boolean) => (c: CellKey): boolean => {
+  const up = above(c);
+  return land(keyX(c), keyZ(c)) === y && !kept(c) && (!world.blocks.has(c) || isTree(world, c)) && !world.floors.has(c) && !(up !== NO_CELL && world.blocks.has(up));
+};
+
+/**
+ * (Home 40) The building laid whole that stands at `cell`, turned to run `rot`: its edits, or null where it does not fit. It
+ * stays where it is as near as may be: of the places that share its ground, the one whose middle is nearest its own.
+ * `harbour`: her harbour's water without it, for one that stands there. A Quarry keeps to its rock, a Boatyard to its slip.
+ */
+export function turnedWhole(cell: CellKey, rot: Dir4, world: World, terrain: Terrain, facts: ShapePlan['facts'], kept: (c: CellKey) => boolean = () => false, harbour: Harbourside | null = null): Edit[] | null {
+  const kind = world.blocks.get(cell)?.kind;
+  if (!kind || !turnsWhole(kind) || kind === 'boatyard') return null;
+  const was = wholeAt(world.blocks, cell), clear = applyEdit(world, terrain, { type: 'eraseBlock', cell }), y = keyY(cell);
+  const mid = (cells: readonly CellKey[]): [number, number] => [cells.reduce((n, c) => n + keyX(c), 0) / cells.length, cells.reduce((n, c) => n + keyZ(c), 0) / cells.length];
+  const [mx, mz] = mid(was);
+  // The square of it that it turns on, so that four turns bring it home: the one nearest its middle.
+  const pivot = was.reduce((best, c, i) => (Math.hypot(keyX(c) - mx, keyZ(c) - mz) < Math.hypot(keyX(was[best]!) - mx, keyZ(was[best]!) - mz) - 1e-6 ? i : best), 0);
+  const turned = (cells: readonly CellKey[]): Edit[] | null => {
+    const edits: Edit[] = [...cells.filter((c) => isTree(world, c)).map((c): Edit => ({ type: 'eraseBlock', cell: c })), { type: 'turnWhole', cell, kind, first: cells[0]!, rot }];
+    return tried(edits, world, terrain).why === null ? edits : null;
+  };
+  if (onWater(kind)) {
+    const fit = harbour && fitAt(kind, Math.round(mx), Math.round(mz), harbour, rot, 3);
+    return fit && fit.no === null ? turned(fit.cells) : null;
+  }
+  const bare = bareAt(clear, landOf(clear, terrain), y, kept), places = new Map<CellKey, { cells: CellKey[]; far: number }>();
+  for (const at of was)
+    for (let part = 0; part < wholeSize(kind); part++) {
+      const first = wholeFirst(kind, at, part, rot), cells = places.has(first) ? null : wholeCells(kind, first, rot);
+      if (!cells) continue;
+      const [x, z] = mid(cells);
+      places.set(first, { cells, far: cells[pivot] === was[pivot] ? -1 : Math.hypot(x - mx, z - mz) });
+    }
+  for (const { cells } of [...places.values()].sort((a, b) => a.far - b.far || a.cells[0]! - b.cells[0]!)) {
+    if (!cells.every(bare) || (isWork(kind) && !groundAt(kind, factsWithout(facts, clear, cells), cells).fits)) continue;
+    const edits = turned(cells);
+    if (edits) return edits;
+  }
+  return null;
+}
+
 /** What her harbour is given, on its water. */
 function stampOnWater(kind: WaterKind, at: CellKey, world: World, terrain: Terrain, turn: Dir4 | null, harbour: Harbourside | null, none: (no: NoWorks, refusal?: string | null) => Stamp): Stamp {
   const fit = harbour && fitAt(kind, keyX(at), keyZ(at), harbour, turn);
@@ -88,17 +136,13 @@ export function stampWorks(kind: Stamp['kind'], at: CellKey, world: World, terra
   const none = (no: NoWorks, refusal: string | null = null): Stamp => ({ kind, edits: [], world, dir: null, placed: 0, wanted: 1, at, refusal: refusal ?? no, good: false, house: NO_CELL, yard: [], no });
   if (at === NO_CELL) return none('rule');
   if (onWater(kind)) return stampOnWater(kind, at, world, terrain, turn, harbour, none);
-  const height = islandOf(world, terrain).height;
-  const land = (x: number, z: number): number => (inColumnBounds(x, z) ? height[columnIndex(x, z)]! : 0);
+  const land = landOf(world, terrain);
   // The ground of the column pointed at (a tree there is felled for it), never a roof or the water.
   const y = land(keyX(at), keyZ(at));
   if (y <= 0) return none('flat');
   at = key(keyX(at), y, keyZ(at));
   if (world.blocks.has(at) && !isTree(world, at)) return none('flat');
-  const bare = (c: CellKey): boolean => {
-    const up = above(c);
-    return land(keyX(c), keyZ(c)) === y && !kept(c) && (!world.blocks.has(c) || isTree(world, c)) && !world.floors.has(c) && !(up !== NO_CELL && world.blocks.has(up));
-  };
+  const bare = bareAt(world, land, y, kept);
   let room = false, reason: string | null = null, second: Stamp | null = null;
   // (Each way on every square before the next way: the same ground is not laid with its back to her.)
   for (const rot of turn === null ? WAYS[kind] : [turn])

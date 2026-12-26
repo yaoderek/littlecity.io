@@ -9,6 +9,7 @@
 // legal; nothing here or in the UI does) and is one undo step, unless it is
 // made between begin() and end(): a Shift-drag run undoes as one.
 
+import type { CellKey } from '@/core/grid';
 import type { Edit, EditResult, Terrain, World } from '@/core/world';
 import type { District } from '@/resolve/district-work';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
@@ -95,9 +96,16 @@ export interface Game {
    * town mending itself). Returns how many were applied.
    */
   amend(edits: readonly Edit[]): number;
+  /**
+   * (Fighting 40) `amend`, and the same to every town an undo or a redo can go back to where the very same blocks stand (a
+   * gun of hers grown a step, paid for with gold): going back takes nothing she paid for away.
+   */
+  amendThrough(edits: readonly (Edit & { cell: CellKey })[]): number;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   undo(): boolean;
+  /** (Home 40) Applies the edits as an undo does: they are no new step, and a redo brings back what they took. */
+  goBack?(edits: readonly Edit[]): boolean;
   redo(): boolean;
   /** The world an undo or a redo would go to now, or null (none, or a batch is open). Changes nothing. */
   peek?(way: 'undo' | 'redo'): World | null;
@@ -234,11 +242,28 @@ export function createGame(start: GameStart, events: GameEvents): Game {
       show(next, null);
       return n;
     },
+    amendThrough(edits) {
+      const was = world, { world: next, applied: n } = applyEdits(world, terrain, edits);
+      if (n === 0) return 0;
+      const seqOf = (w: World, c: CellKey): number | undefined => w.blocks.get(c)?.seq;
+      const along = (w: World): World => {
+        const mine = edits.filter((e) => seqOf(w, e.cell) !== undefined && seqOf(w, e.cell) === seqOf(was, e.cell));
+        return mine.length ? applyEdits(w, terrain, mine).world : w;
+      };
+      if (batch === null) history = { past: history.past.map(along), present: next, future: history.future.map(along) };
+      show(next, null);
+      return n;
+    },
     get canUndo() {
       return batch === null && canUndo(history);
     },
     get canRedo() {
       return batch === null && canRedo(history);
+    },
+    goBack(edits) {
+      if (batch !== null) return false;
+      const { world: next, applied: n } = applyEdits(world, terrain, edits);
+      return n > 0 && step({ past: history.past, present: next, future: [history.present, ...history.future] });
     },
     undo: () => batch === null && canUndo(history) && step(undo(history)),
     redo: () => batch === null && canRedo(history) && step(redo(history)),

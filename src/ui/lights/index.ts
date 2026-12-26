@@ -32,6 +32,8 @@ import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
+import { createTakeBack, wentBetween, type Standing, type TakeBack } from './take-back';
+import { createKeysTag, noRoom, turnEdits, turnsStanding, turnWord, type KeysTag } from './turn';
 import { AXE_CURSOR, createFelling, isAxeCursor, type Picker } from './fell';
 import { LIGHTHOUSE_REACH, SMALL_REACH, type Light } from '@/empire/light';
 import { setClaimLook } from '@/render/claim';
@@ -57,7 +59,7 @@ import { goalsOf, isPicked, pick } from '@/life/lights/sea/chart/goals';
 import { seaOf } from '@/life/lights/sea/show';
 import { createMendCursor } from './mend';
 import { createGivesBack, createShownBlocks, type Cards } from './blocks-shown';
-import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
+import { blockCardsNow, goldComing, onBlockCards, onCoinsLanded, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
 import { isMischiefTool, type ItemId } from '../pieces';
 import { addTapTargets, hitSphere, tapTargetAt, type TapTarget } from '@/life/lights/taps';
@@ -88,7 +90,11 @@ import { createAttackAlert, type AttackAlert } from './works/attack-alert';
 import { automendRow, createMendingUi, type MendingUi } from './works/mending-ui';
 import { safeRow, safetyNow, safeText } from './works/safe-row';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
+import { createHarbourMission, HARBOUR_ROW, type HarbourMission } from './harbour-mission';
+import { createGunOffers, type GunOffers } from './works/gun-offer';
 import { createTellsUi, type TellsUi } from './works/tells-ui';
+import { createRoadsUi, type RoadsUi } from './works/roads-ui';
+import { STEP } from '@/empire/lights/home/tuning';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
@@ -112,6 +118,7 @@ const TOWN_TAP = 8;
 import type { Ray as ViewRay } from '@/render/api';
 import { CELL_H, columnIndex, inColumnBounds, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import { pickCell } from '../pick';
+import { isGun } from '@/core/guns';
 import { yardsToBuild, onGround, ontoYard } from './onto-yard';
 import { CLICKS_TOWN } from './guide/half-hour';
 import type { Edit } from '@/core/world';
@@ -258,6 +265,16 @@ export interface LightsUi {
   harbour?(): Harbourside | null;
   /** An undo, a redo or an erase is done in `act`: the Blocks it gives back are on the bar's count at once. */
   givingBack<T>(act: () => T): T;
+  /** (Home 40) Her building drawn at canvas pixels (x, y), nearer than `limit` (world units from the eye): every cell that goes when she takes it back. */
+  standing?(x: number, y: number, limit?: number): Standing | null;
+  /** (Home 40) The edits that turn a building of hers that stands (null: no room), whether it is one that turns, and the words for it. */
+  turning?(s: Pick<Standing, 'kind' | 'cell'>): Edit[] | null;
+  turns?(kind: Standing['kind']): boolean;
+  readonly words?: { turn: string; noRoom: string };
+  /** (Home 40) The keys by the pointer (null: none). */
+  keys?: KeysTag['show'];
+  /** (Home 40) This block is one she placed. */
+  hers?(b: { seq: number }): boolean;
   /** (Slice 04d) A piece's size when first picked up, if not 1: Garden lays four squares (two by two), a field's patch. */
   startLength?(item: ItemId): number | null;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
@@ -552,7 +569,7 @@ export function createLightsUi(o: {
   const realmGo = (id: string): boolean => {
     const go = view && id.startsWith(REALM_ID) ? realmStep(empire(), view.stage) : null;
     // (Fighting 37) The lasting answer to a raid: a Cannon in her hand.
-    if (id === 'show-guard-harbour' && tray) return tray.select('cannon'), true;
+    if (id === `show-${HARBOUR_ROW}`) return harbour?.begin() ?? false;
     // (Home 34) The small fight that teaches her fleet begins.
     if (id === 'show-fleet-lesson') return fleetLesson?.begin() ?? false;
     if (!view || go?.id !== id) return false;
@@ -663,6 +680,28 @@ export function createLightsUi(o: {
         },
       })
     : null;
+  // (Fighting 40) "Guard your harbour", after it: a Cannon, its first step up, the raid it meets, a Mortar.
+  const harbour: HarbourMission | null = view
+    ? createHarbourMission({
+        empire,
+        stage: view.stage,
+        town: () => ({ world: o.game.world, height: o.game.shape.terrain.height }),
+        home: () => o.host.guide?.fire ?? null,
+        can: (e) => o.game.can(e).ok,
+        seen: (c) => {
+          const top = (dx: number, dz: number): boolean => {
+            const [x, y] = seenOnScreen(view as never, [keyX(c) + dx, keyY(c) * CELL_H + 0.02, keyZ(c) + dz]), ray = view.screenToRay?.(x, y);
+            return !!ray && pickCell(ray, o.game.world, o.game.shape.terrain)?.target === c;
+          };
+          return top(0.5, 0.5) && top(0.2, 0.2) && top(0.8, 0.8);
+        },
+        teaching: () => raidTools?.teaching ?? false,
+        tray: () => (tray ? { select: (id) => tray!.select(id), inHand: tray.state.idle ? null : tray.state.item } : null),
+        screen: (p) => seenOnScreen(view as never, p),
+        look: (x, z) => glide(x, z, 2.6),
+        pointed: () => gunPointed,
+      })
+    : null;
   // (Home 34) Her first ship in the water, and the small fight that teaches her fleet.
   const fleetLesson: FleetLessonUi | null = view
     ? createFleetLessonUi({
@@ -680,8 +719,8 @@ export function createLightsUi(o: {
   const shipCard = el('div', { class: 'lc-card lc-almanac-card lc-ship-menu-card', attrs: { hidden: '' } }, [shipButton]);
   const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [phone.missions, shipCard, el('div', { class: 'lc-card lc-almanac-card' }, [almanac.button]), logbook.el]);
   // (Home 09) A Discovery is an unlock: Free build's own moment (its words and their motion, a burst of
-  // stars), with what it paid under the name. The coin for its gold rises to the count by itself
-  // (src/life/lights/discovery.system.ts, `coinFrom`); a tap on the words opens the Almanac.
+  // stars), with what it paid under the name. The coins for its gold go to the count by itself
+  // (src/life/lights/discovery.system.ts, `pourGold`); a tap on the words opens the Almanac.
   const unlocks: UnlockNotes | null = view ? createUnlockNotes(view as unknown as TownView, () => (only(almanac), almanac.open())) : null;
   const unlocked = (d: { entry: string; at: CellKey; gold: number; blocks: number }): void => {
     if (!view || !unlocks) return;
@@ -777,6 +816,7 @@ export function createLightsUi(o: {
         shortGold: () => count.bump(false),
         shortBlocks: () => lightsTray.shake(),
         track,
+        over: (cells) => roads?.over(cells),
       })
     : null;
   // (Home 18) The market post: its card (./works/market-ui.ts).
@@ -801,7 +841,13 @@ export function createLightsUi(o: {
     : null;
   // (Home 18) The great works: what stands on her harbour's water, its card (./works/great-ui.ts).
   // (Home 31) The pointer at rest on a building of hers: its name and what it makes.
-  const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
+  // (Home 39) Roads bring customers: what they join glows, and "+5%" lifts off as a house is joined (./works/roads-ui.ts).
+  const roads: RoadsUi | null = view ? createRoadsUi({ empire, stage: view.stage, worldToScreen: (p) => view.worldToScreen(p), step: STEP, grew: (first) => count.grew(first) }) : null;
+  // (Fighting 40) A gun's tag has its upgrade on it, and pointing at one shows its reach.
+  /** The building of hers the pointer is on (its tag is up). */
+  let gunPointed: CellKey | null = null;
+  const guns: GunOffers | null = view ? createGunOffers({ empire, stage: view.stage, game: o.game, short: () => (count.bump(false), pointer && o.say(t('Not enough gold'), pointer.x, pointer.y)), track }) : null;
+  const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ offer: (c) => guns?.offer(c) ?? null, pointed: (c) => ((gunPointed = c), guns?.pointed(c)), empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
   const noOtherTag = (): boolean => document.querySelector('.lc-yard-tag:not([hidden]):not(.lc-tells), .lc-ship-glow-on') === null;
   const great: GreatUi | null = view
     ? createGreatUi({
@@ -854,7 +900,7 @@ export function createLightsUi(o: {
     only(c);
     c.open();
   };
-  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => openLog(), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
+  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => openLog(), playable, ...(view ? { aboard: () => aboardOn(view.stage), coming: () => goldComing(view.stage) } : {}) });
   // (Home 06c) "While you were away": a paper tag under the count, in its column.
   const awayTag = createAwayTag();
   count.el.append(awayTag.el);
@@ -865,16 +911,33 @@ export function createLightsUi(o: {
     count: () => empire().blocks,
     looked: () => o.host.looked?.(),
     owing: () => o.host.owing?.() ?? false,
-    rose: () => (dirty = true),
+    rose: (n) => {
+      dirty = true;
+      takeBack?.blocks(n, cameFrom);
+      cameFrom = [];
+    },
   });
+  // (Home 40) What she takes back flies to the bar (./take-back.ts).
+  const takeBack: TakeBack | null = view ? createTakeBack({ stage: view.stage, hers: (w) => empire().pieces?.(w) ?? [], worldToScreen: (p) => view.worldToScreen(p), root: () => root, tray: () => tray?.el ?? null }) : null;
+  const keysTag = createKeysTag();
+  /** Where the Blocks on their way back stood. */
+  let cameFrom: readonly CellKey[] = [];
   // (Fighting 34) Over the gold itself: how safe it is, in one line.
   count.el.querySelector('[data-ui="gold-open"]')?.addEventListener('pointerenter', (ev) => {
     const now = safetyNow(empire());
     if (now) (ev.currentTarget as HTMLElement).title = safeText(now);
   });
   const cardsNow = (): Cards => (view ? blockCardsNow(view.stage) : { flying: 0, expected: 0 });
+  // (Home 40) The gold bumps as its coins land: at the first, a few times a second while they stream, and at the last.
+  let bumped = 0;
   if (view)
     offs.push(
+      onCoinsLanded(view.stage, (_, last) => {
+        const now = performance.now();
+        if (!last && now - bumped < 160) return;
+        bumped = now;
+        count.bump(true);
+      }),
       onBlockCards(view.stage, (p) => {
         if (shownBlocks.landed(p.landed, empire().blocks, performance.now(), p)) {
           lightsTray.bump();
@@ -911,18 +974,12 @@ export function createLightsUi(o: {
       dirty = true;
       if (b.n > 0 && !view) lightsTray.bump();
     }),
-    // Steady income only ticks the number (Derek 2026-12-09); the coin bumps for one-time pay alone.
-    empire().on('discovered', (d) => {
-      if (d.gold > 0) count.bump(true);
-      unlocked(d);
-    }),
-    empire().on('earned', (p) => p.why !== undefined && p.why !== 'rate' && p.why !== 'auto' && count.bump(true)),
+    empire().on('discovered', unlocked),
     empire().on('traded', () => count.bump(true)),
     empire().on('away', (a) => {
       // (Home 06c) On the shared paper tag, which tills earned, by name; not one bare sum.
       if (a.gold > 0) {
         awayTag.show(a.by, empire().producers());
-        count.bump(true);
       }
     }),
   );
@@ -1007,6 +1064,10 @@ export function createLightsUi(o: {
       charter?.at(x, y);
       raidTools?.hover(x, y);
       tells?.at(x, y);
+      // (Fighting 40) A gun in her hand: its reach from the square under the pointer.
+      const gun = x !== null && y !== undefined && pieceHeld() && !isMap() && isGun(tray?.state.item) ? tray!.state.item : null;
+      const gunRay = gun ? (view?.screenToRay?.(x!, y!) ?? null) : null;
+      guns?.held(gun, gunRay ? (pickCell(gunRay, o.game.world, o.game.shape.terrain)?.target ?? null) : null);
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
       // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
@@ -1022,7 +1083,7 @@ export function createLightsUi(o: {
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
       if (now !== '' && now !== 'pointer' && !isAxeCursor(now)) return;
-      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!charter?.over(x, y)))) ? 'pointer' : '';
+      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!charter?.over(x, y) || !!tells?.offers()))) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
     kept: (c) => keptSquare(o.host.guide?.fire ?? null, keyX(c), keyZ(c)),
@@ -1074,9 +1135,12 @@ export function createLightsUi(o: {
       else count.el.append(side);
       if (unlocks) r.append(unlocks.el);
       r.append(newBlocks.el);
+      if (takeBack) r.append(takeBack.el);
+      r.append(keysTag.el);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (raidTools) r.append(raidTools.el);
+      if (harbour) r.append(harbour.el);
       if (fleetLesson) r.append(fleetLesson.el);
       if (raidMark) r.append(raidMark.el);
       if (fightMark) r.append(fightMark.el);
@@ -1085,6 +1149,7 @@ export function createLightsUi(o: {
       if (works) r.append(works.el);
       if (market) r.append(market.el);
       if (tells) r.prepend(tells.el);
+      if (roads) r.prepend(roads.el);
       if (great) r.append(great.el);
       if (charter) r.append(charter.el);
       if (alert) r.append(alert.el);
@@ -1163,7 +1228,9 @@ export function createLightsUi(o: {
       }
       const r = ray as ViewRay;
       // (Home 31) A finger has no hover: its tap on a building of hers says what it is and makes.
+      // (Fighting 40) With a mouse, a click on a gun whose upgrade is up buys it.
       if (holds('(pointer: coarse)') && !pieceHeld()) tells?.tap(r);
+      else if (!pieceHeld() && tells?.click(r)) return true;
       // Stage 3: a tap on a met survivor town opens its card (their town is never built on).
       if (!towns) return false;
       const dy = r.dir[1];
@@ -1202,7 +1269,27 @@ export function createLightsUi(o: {
       const r = view.screenToRay(x, y);
       return r ? guide.partRun(r.origin, r.dir, tray.state.item) : null;
     },
-    givingBack: givesBack.doing,
+    givingBack(act) {
+      const was = o.game.world, e = empire();
+      return givesBack.doing(() => {
+        const done = act(), now = o.game.world;
+        if (now !== was && takeBack && e.hers) {
+          const went = wentBetween(was, now, (b) => e.hers!(b), () => e.pieces?.(was) ?? []);
+          takeBack.specials(went.specials);
+          cameFrom = went.blocks;
+        }
+        return done;
+      });
+    },
+    standing(x, y, limit) {
+      if (!takeBack || !view?.screenToRay || isMap()) return null;
+      return takeBack.under(o.game.world, view.screenToRay(x, y), limit);
+    },
+    turning: (s) => turnEdits(s, { game: o.game, kept: (c) => api.kept!(c), harbour: (shape) => (view ? harboursideOf(view.stage, shape) : null) }),
+    turns: turnsStanding,
+    words: { turn: turnWord(), noRoom: noRoom() },
+    keys: keysTag.show,
+    hers: (b) => empire().hers?.(b) ?? false,
     chop(x, y, pick) {
       if (!felling || !axeOn() || !felling.chop(x, y, pick)) return false;
       hush = { x, y };
@@ -1270,6 +1357,7 @@ export function createLightsUi(o: {
       great?.frame({ map, free: !pieceHeld() });
       charter?.frame({ map, free: !pieceHeld() });
       tells?.frame({ free: !map && !pieceHeld() && !reading && !almanac.isOpen && !gold.isOpen && !view?.getEyeCamera?.(), clear: noOtherTag });
+      roads?.frame({ map, item: pieceHeld() ? tray!.state.item : null, pointed: tells?.told() ?? null });
       attack?.frame();
       mending?.frame({ map });
       alert?.frame({ hidden: attack?.at() != null });
@@ -1302,7 +1390,7 @@ export function createLightsUi(o: {
       }
       // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.
       // (Home 30) And the Plaza, as the guide offers a shop.
-      const wants = guide?.calling() === 'bread-field' ? 'garden' : guide?.calling() === 'earn-shop' ? 'plaza' : null;
+      const wants = guide?.calling() === 'bread-field' ? 'garden' : guide?.calling() === 'earn-shop' ? 'plaza' : guide?.sells() ? 'path' : null;
       if (wants) {
         const fresh = contentOf(empire(), blockKinds)?.unlock([wants]) ?? [];
         if (fresh.length) {
@@ -1322,6 +1410,7 @@ export function createLightsUi(o: {
       count.el.classList.toggle('lc-lights-carded', gold.isOpen);
       finds?.frame(map);
       raidTools?.frame(map);
+      harbour?.frame(map);
       fleetLesson?.frame(map);
       raidFrame(map);
       fightFrame(map);
@@ -1370,6 +1459,7 @@ export function createLightsUi(o: {
       towns?.dispose();
       raid?.dispose();
       raidTools?.dispose();
+      harbour?.dispose();
       fleetLesson?.dispose();
       mend?.el.remove();
       works?.dispose();
@@ -1377,6 +1467,7 @@ export function createLightsUi(o: {
       great?.dispose();
       charter?.dispose();
       tells?.dispose();
+      roads?.dispose();
       fire?.dispose();
       pencil?.dispose();
       felling?.dispose();
@@ -1390,6 +1481,7 @@ export function createLightsUi(o: {
       almanac.dispose();
       phone.dispose();
       newBlocks.dispose();
+      takeBack?.dispose();
       side.remove();
       unlocks?.el.remove();
     },

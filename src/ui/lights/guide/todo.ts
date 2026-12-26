@@ -30,7 +30,7 @@ import start from './start.lines';
 import { nextShipText } from './next-ship';
 import type { Earner } from './earner-plan';
 import earnLines from './earn.lines';
-import { almanacSeen, broughtBack, claimed, docked, earnerUp, felled, homeAgain, sailed, twoHouses, waitsForGold } from './half-hour';
+import { almanacSeen, broughtBack, claimed, docked, earnerUp, felled, homeAgain, roadAsked, sailed, twoHouses, waitsForGold } from './half-hour';
 import sail from './setsail.lines';
 
 /** The small drawing: the tray's picture of a piece, a building's drawing (a recipe's entry), a good, a Block, the boat. */
@@ -159,6 +159,17 @@ export const STOPS: readonly TodoStop[] = [
     text: () => start.line('start.log-grow'),
     picture: () => ({ entry: 'orchard' }),
     pays: () => ({ good: 'apples' }),
+  },
+  {
+    // (Home 39) Roads bring customers.
+    id: 'road',
+    steps: ['road'],
+    want: (f) => roadAsked(f) || (f.road?.joined ?? 0) > 0,
+    done: (f) => (f.road?.joined ?? 0) > 0,
+    text: (f) => earnLines.line(f.road?.to === 'shop' ? 'earn.log-road-shop' : 'earn.log-road'),
+    picture: () => ({ icon: 'path' }),
+    cost: () => ({ free: true }),
+    pays: () => ({ gold: true }),
   },
   {
     id: 'mend',
@@ -459,7 +470,8 @@ function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: re
   // first charter, route or great work, which is done in a moment, once.
   const room = n - 1;
   // (Home 34) And the small fight that teaches her fleet, which waits for her click and is done once: the surest of all.
-  const others = rest.filter((s) => s.id !== 'show-fleet-lesson'), lesson = rest.filter((s) => s.id === 'show-fleet-lesson');
+  // (Fighting 40) "Guard your harbour" is as sure, just behind it.
+  const taught = ['show-guard-harbour', 'show-fleet-lesson'], others = rest.filter((s) => !taught.includes(s.id)), lesson = taught.flatMap((id) => rest.filter((s) => s.id === id));
   const kept = [...['town-', 'show-', REALM_ID, ...(on ? [on] : [])].map((p) => others.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s), ...lesson];
   let shown = rest.slice(0, room);
   if (room > 0 && kept.some((s) => !shown.includes(s))) {

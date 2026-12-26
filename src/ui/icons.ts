@@ -296,20 +296,39 @@ const DRAWINGS: Record<string, string> = {
     `<circle cx="25.4" cy="33" r="2" fill="${C.ink}"/>` +
     `<g fill="${C.ink}" stroke-width="1.2"><circle cx="37.2" cy="39.2" r="2.6"/><circle cx="42.4" cy="39.2" r="2.6"/><circle cx="39.8" cy="35" r="2.6"/></g>`,
 
+  // (Fighting 40) What it grows into: longer, on a stone stand; heavy and banded, on its iron ring. And the Mortar, in its pit.
+  longgun:
+    `<path d="M9 35 L39 35 L41.6 43.4 L6.4 43.4 Z" fill="${C.stone}"/><path ${thin} d="M8 39 L40.4 39 M17 35 L16 39 M28 39 L28.8 43.4"/>` +
+    `<path d="M10.6 27 L25 25 L28 34.8 L9 34.8 Z" fill="${C.redDark}"/>` +
+    `<path d="M8.6 25.4 Q7 22.8 9 21 L40.6 7.6 Q43 7 44 9.4 Q44.8 11.8 42.6 12.8 L12.4 28 Q9.8 28.6 8.6 25.4 Z" fill="${C.yellow}"/>` +
+    `<path ${thin} d="M16.6 18 L19 24.4 M26.6 13.8 L28.8 19.4 M36 9.8 L37.8 15"/>` +
+    `<circle cx="13.6" cy="32.8" r="3.2" fill="${C.wood}"/><circle cx="24" cy="32.8" r="3.2" fill="${C.wood}"/>`,
+  greatgun:
+    `<ellipse cx="24" cy="38.4" rx="19" ry="6" fill="${C.stone}"/><ellipse cx="24" cy="36" rx="16.6" ry="4.8" fill="${C.metal}"/>` +
+    `<path d="M10 25 L26 21 L31 35.4 L9 35.4 Z" fill="${C.redDark}"/>` +
+    `<path d="M7.4 25 Q4.8 20 9 16.4 L36.6 6.2 Q41.4 5.2 43 10 Q44.2 14.6 40 16.8 L15 29.6 Q10 31 7.4 25 Z" fill="${C.yellow}"/>` +
+    `<path d="M12.6 14.4 L18.4 28.4 L22.6 26.2 L17.4 12.6 Z M27 9 L31.8 21.4 L35 19.8 L30.4 7.8 Z" fill="${C.metal}"/><path d="M39.8 6.4 Q44.4 9.8 41 16.4" stroke-width="2.4"/>`,
+  mortar:
+    `<path d="M15 31.6 L17.4 12.4 L34.4 15.4 L30.4 33 Z" fill="${C.metal}"/><ellipse cx="26" cy="13" rx="9.8" ry="4.8" transform="rotate(10 26 13)" fill="${C.yellow}"/><ellipse cx="26" cy="13" rx="6.2" ry="2.8" transform="rotate(10 26 13)" fill="${C.ink}"/>` +
+    `<g fill="${C.sand}"><ellipse cx="9.4" cy="33" rx="5.6" ry="3.6"/><ellipse cx="38.6" cy="33" rx="5.6" ry="3.6"/><ellipse cx="8.4" cy="39.2" rx="5.8" ry="3.6"/><ellipse cx="18.6" cy="36.4" rx="6" ry="3.8"/><ellipse cx="29.4" cy="36.4" rx="6" ry="3.8"/><ellipse cx="39.6" cy="39.2" rx="5.8" ry="3.6"/><ellipse cx="18.8" cy="42" rx="6" ry="3.6"/><ellipse cx="29.4" cy="42" rx="6" ry="3.6"/></g>`,
+  greatmortar:
+    `<path d="M8 36 L8 7 M8 8.4 L18 5.4 M8 14 L13.4 7" stroke-width="2.6"/><path ${thin} d="M17.4 5.6 L17.4 11"/><circle cx="17.4" cy="13.6" r="2.8" fill="${C.metal}"/>` +
+    `<path d="M17 33 L19.6 12.6 L39.6 16 L35 35 Z" fill="${C.yellow}"/><path d="M17.8 24 L18.4 19.8 L38.2 23 L37.2 27.2 Z" fill="${C.metal}"/><ellipse cx="29.6" cy="13" rx="11.4" ry="5.4" transform="rotate(10 29.6 13)" fill="${C.metal}"/><ellipse cx="29.6" cy="13" rx="7.4" ry="3.2" transform="rotate(10 29.6 13)" fill="${C.ink}"/>` +
+    `<path d="M4 32.6 L11 32.6 L11 35.4 L18 35.4 L18 31.6 L27 31.6 L27 35.4 L35 35.4 L35 32.6 L44 32.6 L42.4 44 L5.6 44 Z" fill="${C.stone}"/><path ${thin} d="M5 38.6 L43 38.6 M14 38.6 L14 44 M25 38.6 L25 44 M35 38.6 L35 44"/>`,
   flag:
     `<path d="M15 41.6 L15.4 38.2 L23.4 38.2 L23.8 41.6 Z" fill="${C.stoneShade}"/>` +
     `<path d="M19.4 38.4 L19.4 6.8" stroke-width="2.6"/><circle cx="19.4" cy="5.4" r="2" fill="${C.yellow}"/>` +
     `<path d="M20.2 8.6 Q29 6.4 36.4 9.4 Q41 11 44 9.6 L39.2 15.4 L44.2 21.6 Q39.6 23 35.6 21.2 Q28.4 18.6 20.2 20.6 Z" fill="${C.red}"/>` +
     `<path d="M20.2 8.6 Q22.6 8 24.8 7.8 L24.8 19.8 Q22.4 20 20.2 20.6 Z" fill="${C.white}"/>`,
 
-  // Stage 4 (pieces owner): the Monument, a column on a stepped plinth with a figure holding up a lamp.
+  // Stage 4 (pieces owner): the Monument, a column on a stepped plinth with a gilt lantern on it.
   monument:
     `<path d="M9.4 43.4 L9.6 39.6 L38.4 39.4 L38.6 43.2 Z" fill="${C.stoneShade}"/><path d="M13 39.6 L13.2 36 L34.8 35.8 L35 39.4 Z" fill="${C.stoneShade}"/>` +
     `<path d="M16.4 36 L16.6 27.4 L31.4 27.2 L31.6 35.8 Z" fill="${C.white}"/><path d="M15.2 27.6 L15.4 25.4 L32.6 25.2 L32.8 27.4 Z" fill="${C.white}"/>` +
     `<path d="M20.6 25.4 L21.6 12.4 L26.4 12.4 L27.4 25.2 Z" fill="${C.white}"/><path ${thin} d="M23.2 14 L23.2 24"/>` +
     `<path d="M19.2 12.6 L19.4 10.6 L28.6 10.4 L28.8 12.4 Z" fill="${C.white}"/>` +
-    `<path d="M21.4 10.6 Q21 7.4 22.6 6.4 Q22 4.4 24 3.8 Q26 4.4 25.4 6.4 Q27 7.4 26.6 10.4 Z" fill="${C.white}"/>` +
-    `<path d="M25.4 6.6 L29.6 3.2" stroke-width="1.6"/><path d="M29 3.6 Q30.4 0.6 31.6 3.4 Q30.6 4.6 29 3.6 Z" fill="${C.yellow}"/>`,
+    `<path d="M21.2 10.6 L21.2 5.4 L26.8 5.2 L26.8 10.4 Z" fill="${C.yellow}"/><path d="M24 9.8 Q22.4 8.4 24 6.2 Q25.6 8.4 24 9.8 Z" fill="${C.red}" stroke-width="1.2"/>` +
+    `<path d="M19.8 5.6 Q21 2.2 24 1.8 Q27 2.2 28.2 5.4 Z" fill="${C.yellow}"/>`,
 
   // The dev site's gold block: a stack of bars.
   goldblock:

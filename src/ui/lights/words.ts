@@ -33,6 +33,8 @@ export function rateNumber(rate: number, lang: string = locale()): string {
 
 /** "+336/min" in the player's language, of gold a second. */
 export const rateText = (rate: number): string => t('+{n}/min', { n: rateNumber(rate) });
+/** (Home 39) The same to a tenth, for the moment it counts up as a house is joined: "+25.4/min". */
+export const rateFine = (rate: number): string => t('+{n}/min', { n: (Math.round(Math.max(0, rate) * 600) / 10).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
 
 /** (Home 31) "+3/min": Blocks a minute, whole where they are whole. */
 export const blocksRateText = (n: number): string => t('+{n}/min', { n: (Math.round(Math.max(0, n) * 10) / 10).toLocaleString(locale(), { maximumFractionDigits: 1 }) });
@@ -86,11 +88,16 @@ export function kindName(kind: string): string {
     glassworks: t('Glassworks'),
     exchange: t('Great exchange'),
     mint: t('Mint'),
+    cannon: t('Cannon'),
+    longgun: t('Long gun'),
+    greatgun: t('Great gun'),
+    mortar: t('Mortar'),
+    greatmortar: t('Great mortar'),
   };
   const named = names[kind];
   if (named) return named;
   const entry = [...ENTRIES, ...EMPIRE_ENTRIES].find((e) => e.id === kind);
-  return entry ? t(entry.name) : kind;
+  return entry ? t(entry.empireName ?? entry.name) : kind;
 }
 
 // ── the goal line ────────────────────────────────────────────────────────
@@ -136,7 +143,7 @@ export function goalWords(e: GoalFacts): string {
 /** An almanac entry's name, how-to line and picture id, or null if the almanac has no such entry. */
 export function entryOf(id: string): { id: string; name: string; how: string } | null {
   const e = [...ENTRIES, ...EMPIRE_ENTRIES].find((x) => x.id === id);
-  return e ? { id: e.id, name: t(e.name), how: t(e.empireHow ?? e.how) } : null;
+  return e ? { id: e.id, name: t(e.empireName ?? e.name), how: t(e.empireHow ?? e.how) } : null;
 }
 
 // ── the tray ─────────────────────────────────────────────────────────────
@@ -144,7 +151,7 @@ export function entryOf(id: string): { id: string; name: string; how: string } |
 /** The pieces that cost Blocks (design 7.1): the Build drawer's, and Fence and Wall at one per three squares. */
 export const STRUCTURAL: ReadonlySet<string> = new Set(['auto', 'house', 'tower', 'arch', 'dock', 'stairs', 'marble', 'pillar', 'fence', 'wall']);
 /** The pieces bought with gold one at a time (design 7.1). */
-export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint']);
+export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'longgun', 'greatgun', 'mortar', 'greatmortar']);
 
 /** Stage 3: the chapter from which the Tools drawer holds the Hand, the Mallet, Mend and the powers. */
 export const TOOLS_FROM = 4;

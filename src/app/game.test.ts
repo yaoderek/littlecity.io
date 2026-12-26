@@ -77,6 +77,21 @@ describe('the game', () => {
     expect([...game.world.blocks.keys()].sort()).toEqual([key(10, 1, 10), key(14, 1, 10)].sort());
   });
 
+  test('a gun that grew stays grown however far an undo goes back, and comes back grown (Fighting 40)', () => {
+    const { game } = setup();
+    const gun = key(10, 1, 10), kind = (): string | undefined => game.world.blocks.get(gun)?.kind;
+    game.edit({ type: 'placeBlock', cell: gun, kind: 'cannon', color: 'auto', from: null });
+    game.edit(place(14, 10));
+    expect(game.amendThrough([{ type: 'setKind', cell: gun, kind: 'longgun' }])).toBe(1);
+    expect(kind()).toBe('longgun');
+    game.undo();
+    expect([kind(), game.world.blocks.size]).toEqual(['longgun', 1]);
+    game.undo();
+    expect(kind()).toBeUndefined();
+    game.redo();
+    expect(kind()).toBe('longgun');
+  });
+
   test('a batch (a Shift-drag run) is one undo step', () => {
     const { game } = setup();
     game.edit(place(8, 8));

@@ -18,8 +18,9 @@
 // half the smoke at the governor's rough levels. Pure of the clock: time comes from `step`.
 
 import { CELL_H, key, keyX, keyY, keyZ, SEA_Y, SIZE_X, SIZE_Z, type CellKey } from '@/core/grid';
-import { compose, multiply, rotationX, rotationY, scaling, translation, type Mat4 } from '@/core/mat4';
-import { drawBarrel, drawCannon, trunnionAt } from '@/gen/cannon/draw';
+import { compose, multiply, rotationX, rotationY, translation, type Mat4 } from '@/core/mat4';
+import { isMortar, type GunPiece } from '@/core/guns';
+import { GUN_PARTS } from '@/gen/cannon/parts';
 import { MeshBuilder } from '@/gen/mesh';
 import { rand } from '@/core/rand';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
@@ -38,7 +39,7 @@ import { TopGunner, CLIMB_SECONDS } from './crew';
 import { canWork } from '../town/hands';
 import { hitSphere, type TapTarget } from '../lights/taps';
 import { aimRingMesh, cannonBallMesh, muzzleFlashMesh } from './art';
-import { aimedAt, aimedLanding, arcAt, clearShot, crewShot, distTo, flightTime, gunsOf, headingTo, inRange, muzzleAt, offHull, type Gun } from './fire';
+import { aimedAt, aimedLanding, arcAt, clearShot, crewShot, distTo, flightTime, gunsOf, headingTo, inRange, muzzleAt, offHull, PAIR, serves, type Gun } from './fire';
 import { hitLongship } from './hit';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -108,6 +109,8 @@ export interface GunState {
   guest?: GunGuest | null;
   /** Seconds since it fired (the recoil runs on this). */
   since: number;
+  /** (Fighting 40) Seconds till the second of a pair goes off by itself (NaN: none waits), and what it is laid on. */
+  second?: number;
 }
 
 export interface Battery {
@@ -180,8 +183,8 @@ export class CannonBattery implements Battery {
   guests: GunGuests | null = null;
   private shape: ShapePlan | null = null;
   private lifted = new Map<CellKey, { h: InstanceHandle; id: StructureId }>();
-  /** The gun the player holds, drawn apart (carriage and barrel). */
-  private holding = new Map<CellKey, { carriage: InstanceHandle; barrel: InstanceHandle }>();
+  /** The guns drawn apart (what stands, what turns, the barrel): the one the player holds, and every one bigger than a Cannon as it moves. */
+  private holding = new Map<CellKey, { id: StructureId; base: InstanceHandle; carriage: InstanceHandle; barrel: InstanceHandle }>();
   private balls: Ball[] = [];
   private idleBalls: InstanceHandle[] = [];
   private spouts: Spout[] = [];
@@ -262,6 +265,7 @@ export class CannonBattery implements Battery {
     if (!this.live) return [];
     const out: TapTarget[] = [];
     for (const g of this.guns.values()) {
+      if (isMortar(g.gun.kind)) continue; // (its shells go where a foe is, not where an eye looks)
       const c = { x: g.gun.x, y: g.gun.y + 0.3, z: g.gun.z };
       out.push({
         hit: (o, d) => hitSphere(o, d, c, 0.6),
@@ -291,8 +295,8 @@ export class CannonBattery implements Battery {
     g.since = 0;
     g.shots++;
     const [mx, my, mz] = muzzleAt(g.gun, g.heading, undefined);
-    this.flash(mx, my + Math.sin(0.2) * 0.1, mz, g.heading);
-    sound(this.stage, { type: 'fire', x: mx, y: my, z: mz });
+    this.flash(mx, my + Math.sin(0.2) * 0.1, mz, g.heading, isMortar(g.gun.kind) ? 1.7 : g.gun.kind === 'greatgun' ? 1.6 : g.gun.kind === 'longgun' ? 1.25 : 1);
+    sound(this.stage, { type: 'fire', x: mx, y: my, z: mz, gun: g.gun.kind });
     this.smoke(g, mx, my, mz, false);
     return [mx, my, mz];
   }
@@ -313,10 +317,11 @@ export class CannonBattery implements Battery {
       let best = Infinity;
       for (const t of targets) {
         const d = distTo(g.gun, t.v.x, t.v.z);
-        if (d < best && inRange(g.gun, t.v.x, t.v.z) && this.shape && clearShot(this.shape, g.gun, t.v.x, t.v.z)) [best, g.target] = [d, t];
+        // (Fighting 40: a Mortar turns to them too; its shells are the attack's rules' to throw.)
+        if (isMortar(g.gun.kind) ? d < best && d < CANNON.range * 3 : d < best && inRange(g.gun, t.v.x, t.v.z) && this.shape && clearShot(this.shape, g.gun, t.v.x, t.v.z)) [best, g.target] = [d, t];
       }
       if (!g.target && guests.length > 0) {
-        let near = CANNON.range * LAID_AT;
+        let near = Math.max(CANNON.range, serves(g.gun.kind).range) * LAID_AT;
         for (const s of guests) {
           const d = distTo(g.gun, s.x, s.z);
           if (d < near) [near, g.guest] = [d, s];
@@ -332,6 +337,7 @@ export class CannonBattery implements Battery {
     for (const g of this.guns.values()) {
       if (g.held) {
         held = g;
+        if (this.pairDue(g, dt)) this.shoot(g, true);
         this.pose(g);
         continue;
       }
@@ -349,13 +355,21 @@ export class CannonBattery implements Battery {
       const want = headingTo(g.gun, aim.x, aim.z);
       const onTarget = this.swing(g, want, dt);
       this.pose(g);
-      if (g.target && g.manned && onTarget && g.reload <= 0) this.shoot(g, false);
+      if (g.target && !isMortar(g.gun.kind) && g.manned && onTarget && (g.reload <= 0 || this.pairDue(g, dt))) this.shoot(g, false);
+      else if (!g.target) g.second = NaN;
     }
     this.stepBalls(dt);
     this.stepSpouts(dt);
     this.stepFlashes(dt);
     this.stepTop(dt);
     this.drawRing(held);
+  }
+
+  /** (Fighting 40) The second of a Great gun's two is due. */
+  private pairDue(g: GunState, dt: number): boolean {
+    if (g.second === undefined || Number.isNaN(g.second)) return false;
+    g.second -= dt;
+    return g.second <= 0;
   }
 
   /** The gunners on top of their buildings: up the stairs, standing to the gun, and down again. */
@@ -689,13 +703,15 @@ export class CannonBattery implements Battery {
   /** Draws the gun turned, and jumping back after a shot and run out again. */
   private pose(g: GunState): void {
     if (g.held) {
-      this.poseHeld(g);
+      this.poseParts(g, g.elevation);
       return;
     }
-    this.unhold(g.gun.cell);
+    if (g.gun.kind === 'cannon') this.unhold(g.gun.cell);
     const turned = Math.abs(Math.atan2(Math.sin(g.heading - g.gun.rest), Math.cos(g.heading - g.gun.rest))) > 1e-3;
     const recoiling = g.since < CANNON.runOut;
     if (!turned && !recoiling && !this.lifted.has(g.gun.cell)) return;
+    // (Fighting 40) A bigger gun turns on its stand: the stand, its powder house, its sandbags stay as they are.
+    if (g.gun.kind !== 'cannon') return this.poseParts(g, Math.abs(g.elevation) > 1e-3 ? g.elevation : GUN_PARTS[g.gun.kind].rise);
     const h = this.lift(g);
     if (!h) return;
     // The recoil: a jump back at once, then run out again smoothly.
@@ -708,36 +724,46 @@ export class CannonBattery implements Battery {
   }
 
   /**
-   * The gun the player holds: the baked gun is hidden and drawn instead as its carriage and its barrel
-   * apart, so the barrel rises and falls with the aim; both turn with it and jump back when it fires.
+   * The gun drawn in its parts (src/gen/cannon/parts.ts), the baked one hidden: what stands stays, what turns goes round
+   * with the aim and jumps back as it fires, and the barrel rises and falls. The gun the player holds, and every gun
+   * bigger than a Cannon while it moves.
    */
-  private poseHeld(g: GunState): void {
+  private poseParts(g: GunState, elevation: number): void {
     const baked = this.lift(g);
-    baked?.setVisible(false);
+    if (!baked) return;
+    baked.setVisible(false);
+    const parts = GUN_PARTS[g.gun.kind];
     let h = this.holding.get(g.gun.cell);
+    if (h && h.id !== g.gun.id) {
+      this.unhold(g.gun.cell);
+      baked.setVisible(false);
+      h = undefined;
+    }
     if (!h) {
-      const bare = new MeshBuilder({ ink: `held-gun-${g.gun.id}` });
-      drawCannon(bare, { seed: 0, color: this.colourOf(g), noBarrel: true });
-      const barrel = new MeshBuilder({ ink: `held-gun-${g.gun.id}` });
-      drawBarrel(barrel);
-      h = { carriage: this.stage.spawnMesh(bare.build(), HIDDEN), barrel: this.stage.spawnMesh(barrel.build(), HIDDEN) };
+      const look = { seed: 0, color: this.colourOf(g) };
+      const part = (draw: (b: MeshBuilder) => void): InstanceHandle => {
+        const b = new MeshBuilder({ ink: `held-gun-${g.gun.id}` });
+        draw(b);
+        return this.stage.spawnMesh(b.build(), HIDDEN);
+      };
+      h = { id: g.gun.id, base: part((b) => parts.base(b, look)), carriage: part((b) => parts.carriage(b, look)), barrel: part((b) => parts.barrel(b)) };
+      h.base.setMatrix(compose(translation(g.gun.x, g.gun.y, g.gun.z), rotationY(Math.PI - g.gun.rest)));
+      for (const p of [h.base, h.carriage, h.barrel]) p.setVisible(true);
       this.holding.set(g.gun.cell, h);
     }
     const k = g.since < 0.08 ? g.since / 0.08 : Math.max(0, 1 - (g.since - 0.08) / (CANNON.runOut - 0.08));
-    const back = CANNON.recoil * (g.since < 0.08 ? k : k * k);
+    const back = CANNON.recoil * parts.kick * (g.since < 0.08 ? k : k * k);
     const c = g.gun;
     const frame = compose(translation(c.x - Math.sin(g.heading) * back, c.y, c.z + Math.cos(g.heading) * back), rotationY(Math.PI - g.heading));
     h.carriage.setMatrix(frame);
-    h.carriage.setVisible(true);
-    const [tx, ty, tz] = trunnionAt();
-    h.barrel.setMatrix(compose(frame, scaling(CANNON.scale), translation(tx, ty, tz), rotationX(-g.elevation)));
-    h.barrel.setVisible(true);
+    h.barrel.setMatrix(compose(frame, translation(...parts.pivot), rotationX(-elevation)));
   }
 
-  /** The player let the gun go: the baked gun is shown again. */
+  /** The parts put away: the baked gun is shown again. */
   private unhold(cell: CellKey): void {
     const h = this.holding.get(cell);
     if (!h) return;
+    h.base.release();
     h.carriage.release();
     h.barrel.release();
     this.holding.delete(cell);
@@ -759,6 +785,7 @@ export class CannonBattery implements Battery {
   }
 
   private bake(cell: CellKey): void {
+    this.unhold(cell);
     const was = this.lifted.get(cell);
     if (!was) return;
     was.h.setMatrix(was.h.base);
@@ -774,13 +801,17 @@ export class CannonBattery implements Battery {
   // ─────────────────────────────────────────────────────────── firing ──
 
   private shoot(g: GunState, byPlayer: boolean): void {
-    g.reload = byPlayer ? 3 : CANNON.reload;
+    const does = serves(g.gun.kind);
+    if (g.second === undefined || Number.isNaN(g.second)) {
+      g.reload = byPlayer ? 3 : does.reload;
+      g.second = does.balls > 1 ? PAIR : NaN;
+    } else g.second = NaN;
     g.since = 0;
     const n = g.shots++;
     const [mx, my, mz] = muzzleAt(g.gun, g.heading, byPlayer ? g.elevation : undefined);
     const lift = byPlayer ? g.elevation : 0.2;
     this.flash(mx, my + Math.sin(lift) * 0.1, mz, g.heading);
-    sound(this.stage, { type: 'fire', x: mx, y: my, z: mz });
+    sound(this.stage, { type: 'fire', x: mx, y: my, z: mz, gun: g.gun.kind });
     this.smoke(g, mx, my, mz, byPlayer);
     let ball: Ball;
     const h = this.idleBalls.pop() ?? this.stage.spawnMesh(cannonBallMesh(), HIDDEN);
@@ -794,7 +825,7 @@ export class CannonBattery implements Battery {
       const d = distTo(g.gun, t.v.x, t.v.z);
       const ux = Math.sin(g.heading), uz = -Math.cos(g.heading);
       const to: [number, number, number] = shot.hit ? [t.v.x, SEA_Y + 0.35, t.v.z] : [t.v.x + ux * shot.short - uz * shot.wide, SEA_Y, t.v.z + uz * shot.short + ux * shot.wide];
-      ball = { h, gun: g, from: [mx, my, mz], to, t: 0, dur: flightTime(d), rise: CANNON.arc * Math.min(1, d / CANNON.range), hit: shot.hit, target: shot.hit ? t : null, aimed: null };
+      ball = { h, gun: g, from: [mx, my, mz], to, t: 0, dur: flightTime(d), rise: CANNON.arc * Math.min(1, d / serves(g.gun.kind).range), hit: shot.hit, target: shot.hit ? t : null, aimed: null };
     }
     this.balls.push(ball);
   }
@@ -847,18 +878,20 @@ export class CannonBattery implements Battery {
       // The player's ball: on whichever ship it comes down on.
       for (const t of this.targets()) {
         if (offHull(t.v, x, z) < 0.15) {
-          hit = hitLongship(t.raid, t.v) || true;
+          for (let i = 0; i < serves(b.gun.gun.kind).hits; i++) hitLongship(t.raid, t.v);
+          hit = true;
           break;
         }
       }
       if (!hit) for (const s of this.guestsNow()) {
         if (offHull(s, x, z) >= 0.3) continue;
-        this.guests!.struck(s.id);
+        for (let i = 0; i < serves(b.gun.gun.kind).hits; i++) this.guests!.struck(s.id);
         hit = true;
         break;
       }
     } else if (b.hit && b.target) {
-      const counted = hitLongship(b.target.raid, b.target.v);
+      let counted = false;
+      for (let i = 0; i < serves(b.gun.gun.kind).hits; i++) counted = hitLongship(b.target.raid, b.target.v) || counted;
       if (counted) this.tally.hits++;
       hit = true;
     }
@@ -880,9 +913,9 @@ export class CannonBattery implements Battery {
     this.onLand?.(hit, x, z, b.aimed !== null);
   }
 
-  private flash(x: number, y: number, z: number, heading: number): void {
+  private flash(x: number, y: number, z: number, heading: number, size = 1): void {
     const h = this.idleFlashes.pop() ?? this.stage.spawnMesh(muzzleFlashMesh(), HIDDEN);
-    h.setMatrix(place(x, y, z, Math.PI - heading, 1, 1, 1, this.m));
+    h.setMatrix(place(x, y, z, Math.PI - heading, size, size, size, this.m));
     h.setVisible(true);
     this.flashes.push({ h, age: 0 });
   }
@@ -957,6 +990,8 @@ export class CannonBattery implements Battery {
 /** What the guns sound like (src/life/lights/sound listens): a shot, a ball into the sea, a ball on a hull or on land. */
 export interface CannonSound {
   type: 'fire' | 'splash' | 'hit' | 'thud';
+  /** (Fighting 40) The gun of the town's that fired: a bigger one is heard bigger. */
+  gun?: GunPiece;
   x: number;
   y: number;
   z: number;

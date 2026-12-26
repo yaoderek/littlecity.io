@@ -12,7 +12,7 @@ import type { StructureKind } from '@/core/kinds';
 import { allStyles, setStyle, type StyleValue } from '@/core/style';
 import type { Terrain, World } from '@/core/world';
 import type { MeshData } from '@/gen/mesh';
-import { standsOn } from '@/gen/terrain/crag';
+import { standsOn, TOWN_REACH } from '@/gen/terrain/crag';
 import { terrainRows, type FlatLand } from '@/gen/terrain/terrain.gen';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 import { steepRock } from '@/terrain/steep';
@@ -97,13 +97,13 @@ export function stripRows(c: Chunk, n: number): [number, number] {
 
 /**
  * (Platform 33) The cells with a block, and those with a floor, that a chunk's land may ask about: in its columns and
- * three round, where the ground steps, from it up to the highest ground beside it (what stands higher, or on the flat,
+ * TOWN_REACH round, where the ground steps, from it up to the highest ground beside it (what stands higher, or on the flat,
  * touches no bank: the terrain layer's hash reads the same).
  */
 export function builtAt(c: Chunk, terrain: Terrain, world: Pick<World, 'blocks' | 'floors' | 'terrainEdits'>): { blocks: Int32Array; floors: Int32Array; dug: Int32Array } {
   const blocks: CellKey[] = [], floors: CellKey[] = [], dug: number[] = [];
   const h = (x: number, z: number): number => (inColumnBounds(x, z) ? terrain.height[x + z * SIZE_X]! : 0);
-  for (let z = c.z0 - 3; z <= c.z1 + 3; z++) for (let x = c.x0 - 3; x <= c.x1 + 3; x++) {
+  for (let z = c.z0 - TOWN_REACH; z <= c.z1 + TOWN_REACH; z++) for (let x = c.x0 - TOWN_REACH; x <= c.x1 + TOWN_REACH; x++) {
     if (!inColumnBounds(x, z)) continue;
     if (world.terrainEdits?.has(x + z * SIZE_X)) dug.push(x + z * SIZE_X);
     const here = h(x, z);

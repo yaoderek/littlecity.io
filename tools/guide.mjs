@@ -8,6 +8,9 @@
 // transparent background. Pictures of entries that no longer exist are
 // deleted. With ids, only those entries are drawn (and nothing is deleted).
 //
+// --empire draws the ones that are another building in an Empire (`empireName`) as they are there, into
+// public/guide/empire/.
+//
 // --sheet also writes .context/shots/guide-sheet.png: every picture on one
 // cream page with its name, to judge the set at thumbnail size.
 //
@@ -29,7 +32,8 @@ const { flags, positional } = parseArgs(process.argv.slice(2));
 // `--clips chapel` reads as the flag's value: it is an id.
 if (typeof flags.clips === 'string') positional.unshift(flags.clips);
 if (typeof flags.sheet === 'string') positional.push(flags.sheet);
-const outDir = path.join(ROOT, 'public', 'guide');
+if (typeof flags.empire === 'string') positional.unshift(flags.empire);
+const outDir = path.join(ROOT, 'public', 'guide', ...(flags.empire ? ['empire'] : []));
 const quality = Number(flags.quality ?? 0.8);
 const WIDTH = 180, HEIGHT = 135, SCALE = 2;
 /** Clip frames a second (tools/guide/main.ts CLIP_FPS). */
@@ -60,14 +64,14 @@ process.exit(failed ? 1 : 0);
 
 /** Every entry's picture (or the ones named). */
 async function stills(page, browser) {
-const all = await page.evaluate(() => window.__guide.ids());
+const all = await page.evaluate((empire) => window.__guide.ids(empire), Boolean(flags.empire));
 const unknown = positional.filter((id) => !all.includes(id));
 if (unknown.length) throw new Error(`no guide entry ${unknown.join(', ')}; entries: ${all.join(', ')}`);
 const ids = positional.length ? positional : all;
 fs.mkdirSync(outDir, { recursive: true });
 let total = 0;
 for (const id of ids) {
-  const url = await page.evaluate(([i, q]) => window.__guide.render(i, { quality: q }), [id, quality]);
+  const url = await page.evaluate(([i, q, e]) => window.__guide.render(i, { quality: q, empire: e }), [id, quality, Boolean(flags.empire)]);
   if (!url.startsWith('data:image/webp')) throw new Error(`the browser did not make a WebP for ${id}`);
   const bytes = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
   fs.writeFileSync(path.join(outDir, `${id}.webp`), bytes);

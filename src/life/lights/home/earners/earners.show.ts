@@ -54,6 +54,7 @@ const FOLK: Readonly<Record<EarnerKind, readonly Stander[]>> = {
 interface Standing {
   kind: EarnerKind;
   first: CellKey;
+  seq: number;
   at: { x: number; y: number; z: number; yaw: number };
   /** When it was set down (this system's clock); long ago for what stood already. */
   put: number;
@@ -85,7 +86,9 @@ function look(st: State): void {
       const b = world.blocks.get(c)!, cells = b.color === 0 ? wholeCells(kind, c, b.rot as Dir4) : null;
       if (!cells?.every((q) => world.blocks.get(q)?.kind === kind && !world.blocks.get(q)!.ruin)) continue;
       const at = earnerFrame(kind, c, b.rot as Dir4), old = st.was?.get(c);
-      now.set(c, old?.kind === kind && old.at.yaw === at.yaw ? old : { kind, first: c, at, put: st.was ? st.clock : -99, done: !st.was, lift: null, folk: [] });
+      // (Home 40) Turned: the very same blocks. It stands, and does not come down again.
+      const stood = !st.was || [...st.was.values()].some((x) => x.seq === b.seq);
+      now.set(c, old?.kind === kind && old.at.yaw === at.yaw ? old : { kind, first: c, seq: b.seq, at, put: stood ? -99 : st.clock, done: stood, lift: null, folk: [] });
     }
   for (const [c, p] of st.was ?? []) if (now.get(c) !== p) gone(p);
   st.was = now;

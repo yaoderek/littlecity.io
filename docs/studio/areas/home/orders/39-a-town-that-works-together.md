@@ -39,3 +39,15 @@ Joined houses must be found cheaply: only where a road, house or building change
 
 Free game unchanged (its digest). Old saves open and lose nothing. Few tests: the joining rule, size pay, an old save. Scenes: `road-town` (a Counting house with a street, one house not yet joined and the road in her hand), `big-field` (a small field and a big one side by side, with Blocks to grow it).
 Send in parts: gold per minute first (small, at once), then size, then roads. Home 40 works at the same time on undo, turning, statues and flying coins: not yours.
+
+## Result (2026-12-25)
+1. **Gold per minute everywhere**, nine languages, whole from ten up.
+2. **Bigger pays more**, no ceiling: wheat field, herb garden, orchard, paddock (by its fence; its ground is free), barn, theatre, dock. Not by size: hives (the game scatters them), greenhouse (two squares at most), bandstand (always four), windmill, watermill, quay, port. A field's squares cost Blocks (1 for 4, then 1 for 2, then 1 each); what was laid is hers free. A field is drawn with Shift and drag, the game's own gesture; its pay and cost stand by the pointer.
+3. **Roads bring customers**: 5% a house, up to what the building serves (stall 4 … Mint 32). With a House or a road in hand the roads glow and each joined house shows a small lamp; every building this piece would join says its line, else the two nearest. As a house is joined "+5%" lifts off, and the count goes up by tenths for a moment, then is whole again: the first stall's 5% is under one gold a minute and rounding hid it. Her first ever is larger and longer.
+4. **The mission** "Join a house to your stall by road" comes once her orchard sells and no house is joined; clicked, it shows the shortest road as pale squares. The Path was locked until the Almanac taught it: it now comes to the bar once something of hers sells.
+
+Scenes: `road-town`, `first-road` (the first stage), `big-field`. Numbers, model and the lever: `docs/studio/economy/README.md`.
+
+**Cost of placing a house:** `perf:edit` before and now, twice each, the same within its noise (about 2 ms); its `look` part is over its budget of 6 ms both before and now. The road walk alone: 0.7 ms for 1,100 squares of road and 460 houses, only when a road, a house or a shop changed.
+**Left as it is:** a field shows blotches under the preview of a piece that would grow it (two surfaces in one place). It is the shared renderer's, in the Free game too.
+**Not looked at:** a phone; languages other than English and German on screen; the glow by night; the mission's pale squares after a click.

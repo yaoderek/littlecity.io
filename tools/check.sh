@@ -20,7 +20,7 @@ for _ in $(seq 100); do
     seen="$now"; git fetch -q --no-tags "$repo" "$now" 2>/dev/null || { seen=""; sleep 10; continue; }
     said="$(git log -1 --format=%B "$now")"
     case "$said" in
-      "success $c"*) printf '%s\n' "$said" | tail -n +3; exit 0 ;;
+      "success $c"*) printf '%s\n' "$said" | tail -n +3; ! printf '%s\n' "$said" | grep -qi 'cancel' || { echo "error: a job was cancelled: not checked"; exit 1; }; exit 0 ;;
       *" $c"*) printf '%s\n' "$said" | tail -n +3; exit 1 ;;
     esac
   fi

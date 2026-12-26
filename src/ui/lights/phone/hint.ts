@@ -28,6 +28,7 @@ export const SHORT: Readonly<Record<string, Key>> = {
   'bread-field': 'phone-hint.squares',
   'bread-mill': 'phone-hint.squares',
   'earn-shop': 'phone-hint.squares',
+  road: 'phone-hint.squares',
   'earn-stall': 'phone-hint.anywhere',
   'earn-bakery': 'phone-hint.squares',
   fell: 'phone-hint.fell',

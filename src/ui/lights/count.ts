@@ -13,13 +13,13 @@
 // In chapter 1 there is nothing yet to count: the card holds one line instead, the chapter's goal, and a tap
 // on it opens The town asks. From chapter 2 the goal line peeks out under the count for a few seconds when
 // the goal moves on (`peek`), and never stays. Its words are never stale (./words.ts goalWords). Gold ticks
-// up softly as it arrives (about half a second, however much).
+// up softly as it arrives (about half a second, however much); what pours in as coins comes on as they land (Home 40).
 
 import { t } from '@/i18n';
 import { el } from '../dom';
 import type { Empire } from './api';
 import { blockIcon } from './block-icon';
-import { blocksRateText, goalWords, goldText, rateText } from './words';
+import { blocksRateText, goalWords, goldText, rateFine, rateText } from './words';
 import rest from './rest.lines';
 import './lights.css';
 
@@ -65,6 +65,8 @@ export interface Count {
   show(): void;
   /** The gold bumps (gold arrived) or shakes (not enough). */
   bump(gain: boolean): void;
+  /** (Home 39) A house joined her roads: the gold a minute glows as it counts up; her `first`, longer. */
+  grew(first: boolean): void;
   /** The goal line peeks out under the count for `ms` (from chapter 2; in chapter 1 it is always there). */
   peek(ms: number): void;
   /** On the flat map: the goal line and the passing line are put away (the count itself stays). */
@@ -75,7 +77,7 @@ export interface Count {
   debug(): { gold: string; rate: string; people: string; goal: string | null };
 }
 
-export function createCount(empire: () => Empire, opts: { openGold(): void; openAsks(): void; playable?(chapter: number): boolean; aboard?(): number }): Count {
+export function createCount(empire: () => Empire, opts: { openGold(): void; openAsks(): void; playable?(chapter: number): boolean; aboard?(): number; /** Gold whose coins have not landed yet (Home 40): the number waits for them. */ coming?(): number }): Count {
   const goldN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'gold' } });
   const peopleN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'people' } });
   const rate = el('span', { class: 'lc-rate', attrs: { 'data-ui': 'rate' } });
@@ -126,6 +128,10 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   let onMap = false;
   /** The rate as last written (what its words round to): the words are made again only when it changes. */
   let rateWas = NaN;
+  /** (Home 39) The rate as shown: a rise counts up over a moment (never moving but for a change). */
+  let rateAt = NaN;
+  /** Till when it is said to a tenth: a house's few hundredths are seen to count, then it is whole again. */
+  let fineTill = 0;
   let blocksWas = NaN;
   const set = (node: HTMLElement, text: string): void => {
     if (node.textContent !== text) node.textContent = text;
@@ -159,18 +165,22 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       // A gain ticks up softly; a spend shows at once.
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (e.gold <= shown) shown = e.gold;
-      else shown = Math.min(e.gold, shown + Math.max(1, (e.gold - shown) * Math.min(1, dt * 8)));
+      // (Home 40: what is still on its way as coins comes on with each that lands.)
+      const coming = opts.coming?.() ?? 0, have = Math.max(0, e.gold - coming);
+      if (have <= shown) shown = have;
+      else shown = Math.min(have, shown + Math.max(1, (have - shown) * Math.min(1, dt * (coming > 0 ? 24 : 8))));
       set(goldN, goldText(shown));
       // (Home 02, seen: the gold only once the town knows gold; Home 06a: and has had some, so the count comes
       // with the first load sold.) (Home 10: the rate beside it, inside the gold's own button: it comes and goes
       // with the gold, and is written only when its words change.) (Home 10c: the shown rate, which
       // counts what barns and taught gatherers bring in; everything else keeps the steady `rate`.)
       const r = e.shownRate;
-      const said = r * 60 < 9.95 ? Math.round(r * 600) / 10 : Math.round(r * 60);
+      rateAt = rateAt < r && !gold.hidden ? Math.min(r, rateAt + Math.max((r - rateAt) * dt * 5, 0.4 * dt / 60 * 5)) : r;
+      const fine = now < fineTill;
+      const said = rateAt * 60 < 9.95 || fine ? Math.round(rateAt * 600) / 10 : Math.round(rateAt * 60);
       if (said !== rateWas) {
         rateWas = said;
-        set(rate, rateText(r));
+        set(rate, fine ? rateFine(rateAt) : rateText(rateAt));
       }
       setHidden(resting, !e.resting);
       const made = e.blocksAMinute ?? 0;
@@ -194,6 +204,12 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
     mapped(on) {
       onMap = on;
       root.classList.toggle('lc-lights-mapped', on);
+    },
+    grew(first) {
+      fineTill = performance.now() + (first ? 2400 : 1500);
+      for (const c of ['lc-rate-grew', 'lc-rate-first']) rate.classList.remove(c);
+      void rate.offsetWidth;
+      rate.classList.add(first ? 'lc-rate-first' : 'lc-rate-grew');
     },
     bump(gain) {
       gold.classList.remove('lc-bump', 'lc-shake');

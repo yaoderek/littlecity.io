@@ -46,7 +46,7 @@ export interface TrayItem {
 export const EMPIRE_TOOL_IDS: readonly MischiefToolId[] = ['hand', 'mallet', 'mend', 'torch', 'bomb', 'nuke'];
 
 /** Empire: the special pieces bought with gold, in the Buildings drawer (Home 20), in the order they arrive (the block works after the Stall). */
-export const EMPIRE_SPECIALS: readonly PieceId[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument'] as PieceId[];
+export const EMPIRE_SPECIALS: readonly PieceId[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'longgun', 'greatgun', 'mortar', 'greatmortar', 'monument'] as PieceId[];
 /** (Slice 03b) Empire's tray has no Flag: it is deleted from the game. The kind stays for towns' scenery. */
 const NOT_ON_EMPIRE_TRAY: ReadonlySet<string> = new Set(['flag']);
 
@@ -77,6 +77,11 @@ const freeInfo = (empire: boolean): Partial<Record<PieceId, { label: string; hin
   // Empire only (pieces owner's kinds): on the Ground drawer, where the Build drawer has no room left for
   // two more (ten at most, so keys 1–9 and 0 reach them all) and like the stall they stand on a walkable top.
   cannon: { label: t('Cannon'), hint: t("Cannon: fires on raiders' ships, on a tower, a wall top or the shore"), drawer: 'ground', order: 5 },
+  // (Fighting 40) What it grows into, held after one is taken up, and the Mortar.
+  longgun: { label: t('Long gun'), hint: t('Long gun: reaches further and hits harder'), drawer: 'ground', order: 5.1 },
+  greatgun: { label: t('Great gun'), hint: t('Great gun: two heavy shots, close together'), drawer: 'ground', order: 5.2 },
+  mortar: { label: t('Mortar'), hint: t('Mortar: fires far and high, and its burst hurts every ship close by'), drawer: 'ground', order: 5.3 },
+  greatmortar: { label: t('Great mortar'), hint: t('Great mortar: further still, and a wider burst'), drawer: 'ground', order: 5.4 },
   flag: { label: t('Flag'), hint: t('Flag: plant it to make an island yours'), drawer: 'ground', order: 6 },
   // Stage 4 (pieces owner): Empire only, like the Flag.
   monument: { label: t('Monument'), hint: t('Monument: a marble column with a lamp held high, for the town to be proud of'), drawer: 'ground', order: 6.5 },

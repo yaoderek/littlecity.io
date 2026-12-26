@@ -479,7 +479,8 @@ async function beginClip(id: string, opts: { hold?: number } = {}): Promise<{ fr
 }
 
 const api = {
-  ids: (): string[] => ENTRIES.map((e) => e.id),
+  /** `empire`: only those that are another building there. */
+  ids: (empire = false): string[] => ENTRIES.filter((e) => !empire || e.empireName).map((e) => e.id),
   /** The entries that have a clip: the buildings (the happenings keep their still). */
   clipIds: (): string[] => COLLECTION.map((e) => e.id),
   /** Gets an entry's clip ready: how many frames, when each tap lands (seconds) and which makes the building. */
@@ -491,11 +492,11 @@ const api = {
   },
 
   /** Renders one entry and returns it as a data URL (image/webp unless `type` says otherwise). */
-  async render(id: string, opts: { quality?: number; type?: string; margin?: number; settle?: number } = {}): Promise<string> {
+  async render(id: string, opts: { quality?: number; type?: string; margin?: number; settle?: number; empire?: boolean } = {}): Promise<string> {
     const entry = ENTRIES.find((e) => e.id === id);
     if (!entry) throw new Error(`no guide entry '${id}'`);
     // (Home 18) Empire's entries are read on an Empire's map (wider than the island), as guide.test.ts proves them.
-    const size = EMPIRE_ENTRIES.includes(entry) ? 64 : MAP_DEFAULT;
+    const size = opts.empire || EMPIRE_ENTRIES.includes(entry) ? 64 : MAP_DEFAULT;
     if (size !== SIZE_X) {
       freshView();
       setMapSize(size);

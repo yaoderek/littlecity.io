@@ -61,7 +61,9 @@ export default defineRules<Record<string, never>, SellShip>({
         dropUpgrades(s.sea.up, String(ship));
         s.ships = s.ships.filter((x) => x.id !== ship);
         if (s.flagship === ship) s.flagship = null;
-        s.gold += p.gold;
+        const quay = ctx.found.find((f) => f.kind === 'pier');
+        if (quay) ctx.payGold(p.gold, quay.at, 'deal');
+        else s.gold += p.gold;
         if (p.blocks) ctx.addBlocks(p.blocks, null, 'bought');
         ctx.restaff();
         ctx.emit('changed', null);

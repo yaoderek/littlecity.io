@@ -68,7 +68,9 @@ export interface Guide {
 }
 
 /** Where an entry's picture is, under the site's base path (the game is published under /littlecity/). */
-export function pictureUrl(id: string): string {
+/** `empire`: as it is in an Empire, where that is another building's picture (Home 40). */
+export function pictureUrl(id: string, empire = false): string {
+  if (empire && ENTRIES.some((e) => e.id === id && e.empireName)) return `${import.meta.env.BASE_URL}guide/empire/${id}.webp`;
   // The festival has a second picture for the Spring Festival (src/style/festival-style.ts), in its own folder
   // so `npm run guide` never takes it for an old entry's.
   if (id === 'festival' && festivalStyle() === 'spring') return `${import.meta.env.BASE_URL}guide/spring/festival.webp`;
@@ -123,16 +125,16 @@ export function createGuide(host: GuideHost): Guide {
       const collect = collectable(entry.id);
       const still = el('img', {
         class: 'lc-guide-picture',
-        attrs: { src: pictureUrl(entry.id), alt: '', loading: 'lazy', decoding: 'async', width: '180', height: '135', draggable: 'false' },
+        attrs: { src: pictureUrl(entry.id, Boolean(host.empire)), alt: '', loading: 'lazy', decoding: 'async', width: '180', height: '135', draggable: 'false' },
       });
       // A building's picture is a clip of it being built (the still until it plays).
       const shot = collect ? el('span', { class: 'lc-guide-shot' }, [still]) : null;
-      if (shot) clips.add(entry.id, shot, still);
+      if (shot && !(host.empire && entry.empireName)) clips.add(entry.id, shot, still);
       const card = el('li', { class: 'lc-guide-entry', attrs: { 'data-entry': entry.id, ...(collect ? { 'data-collect': '' } : {}) } }, [
         shot ?? still,
         el('div', { class: 'lc-guide-words' }, [
           el('h4', {}, [
-            el('span', { text: t(entry.name) }),
+            el('span', { text: t((host.empire && entry.empireName) || entry.name) }),
             collect
               ? el('span', { class: 'lc-guide-stamp', html: stamp, title: t('You have built this'), attrs: { 'aria-label': t('you have built this') } })
               : entry.group === 'auto'

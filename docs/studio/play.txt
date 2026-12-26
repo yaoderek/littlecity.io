@@ -6,6 +6,14 @@ set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
+# New in this version
+fly-clouds | NEW: fly through the clouds | Hold W. The cloud swells, closes round you, then opens on the Great Lighthouse.
+turn-it | NEW: R turns what stands | Point at any building and press R. Guns turn too.
+take-back | NEW: take anything back | Right-click a building, or undo. All of it returns to your bar.
+coin-heap | NEW: the coin heap | Place the 100k gold, then click the ripe field beside it.
+harbour-guns | NEW: upgrade your cannons | Point at a cannon and click Upgrade. A cannon grows twice, a mortar once.
+guard-harbour | NEW: guard your harbour | The mission after your first raid: place a cannon, upgrade it, meet the next ship.
+rock-houses | NEW: mountains you can build on | Square-cut rock with ledges. Hold a house over the rock to see where it stands.
 # Your first sail
 rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
 rescue-talk | NEW: straight to their talk | The last part of the rescue.
@@ -30,6 +38,9 @@ golden-town | NEW: build the Mint | Late game. Click "Build the Mint" in Mission
 earning-town | NEW: the fish market, counting house and glassworks | Middle of the game. Each new ship opens the next building.
 sea-work | NEW: always something to earn at sea | Carry cargo (E at a harbour), sink the named raider, sail through floating wreckage. All of it comes back.
 sent-trading | NEW: idle ships earn gold | Click a ship you are not sailing, then "Send her trading". Or use the Fleet list.
+road-town | NEW: roads bring customers | The Path is in your hand. Join the last house to the street: +5% lifts off the Counting house. Then add houses along it.
+first-road | NEW: the first house on the road | Set the House down beside the Path and watch the stall and your gold per minute.
+big-field | NEW: bigger fields pay more | Nature, then Garden. Hold Shift and drag along the edge of the big field: what it adds and what it costs is by the pointer.
 reach-pays | NEW: your buildings pay more as you explore | Rest the mouse on the orchard. Each town that joins and each lighthouse lit adds to it.
 town-first-shot | NEW: take Haverstock by force | The cannon on the stone tower by the pier leaves you alone until you fire on the town. Destroy it and the town is yours.
 next-ship | NEW: the 100k gold block | It is in Blocks, once per game. Also here, what your next ship costs: sailing now earns far more than the town. The list tells you what the next ship still needs.

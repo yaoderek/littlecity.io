@@ -87,7 +87,7 @@ export function createGivesBack(tile: ShownBlocks, o: {
   /** They have yet to. */
   owing?(): boolean;
   /** The tile rose. */
-  rose?(): void;
+  rose?(n: number): void;
 }): GivesBack {
   /** The count before the first such edit the rules have yet to look at; null: none waits. */
   let from: number | null = null;
@@ -97,7 +97,7 @@ export function createGivesBack(tile: ShownBlocks, o: {
     from = null;
     if (now <= was) return;
     tile.back(now - was, now);
-    o.rose?.();
+    o.rose?.(now - was);
   };
   return {
     doing(act) {

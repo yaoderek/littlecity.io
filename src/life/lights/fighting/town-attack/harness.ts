@@ -21,6 +21,8 @@ export interface TownPlan {
   earners: { kind: string; rate: number }[];
   houses: number;
   cannons?: number;
+  /** (Fighting 40) Any gun of hers, along the shore as the Cannons are (each its own kind). */
+  guns?: readonly Block['kind'][];
   towers?: number;
   keep?: boolean;
   wall?: boolean;
@@ -68,6 +70,7 @@ export function townBySea(p: TownPlan, seed = 1, more: readonly ContentRules[] =
     return { id: 1000 + i, door: put('house', x, 1, z), cap: 4 };
   });
   for (let i = 0; i < (p.cannons ?? 0); i++) put('cannon', SHORE + 1, 1, MID - 8 + Math.round((16 * (i + 0.5)) / p.cannons!));
+  p.guns?.forEach((kind, i) => put(kind, SHORE + 1, 1, MID - 8 + Math.round((16 * (i + 0.5)) / p.guns!.length)));
   for (let i = 0; i < (p.towers ?? 0); i++) for (let y = 1; y <= 4; y++) put('tower', SHORE + 2, y, MID - 6 + i * 12);
   if (p.keep) for (let i = 0; i < 12; i++) put('marble', SHORE + 2 + (i % 2), 1 + Math.floor(i / 4), MID + 14 + (Math.floor(i / 2) % 2));
   if (p.wall) for (let z = MID - 9; z <= MID + 9; z++) put('wall', SHORE, 1, z);

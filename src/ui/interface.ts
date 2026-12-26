@@ -40,6 +40,7 @@ import { findIslandForTown, kindWeights, MAY_FALL_BACK, planKind } from '@/townm
 import { findIsland } from '@/terrain/kinds';
 import { hash } from '@/core/rand';
 import { bareGroundColor } from '@/world/world';
+import type { Standing } from './lights/take-back';
 import type { Stamp, stampWorks } from './lights/works/stamp';
 import type { noWorksLine } from './lights/works/works-ui';
 import { copyText, download, downloadTown, makePostcard, readTownFile, shareLink } from './files';
@@ -971,6 +972,7 @@ export function createInterface(host: InterfaceHost): Interface {
       // (Sea 31) Not in Empire: there Escape never moves the view (H goes home).
       ...(lightsUi ? [] : [keyHint('Esc', t('reset view'))]),
       // Empire: home and the map (./nav.ts).
+      ...(lightsUi?.words ? [keyHint('R', lightsUi.words.turn)] : []),
       ...(lightsUi ? [keyHint('H', t('home')), keyHint('M', t('map'))].map((k) => (k.setAttribute('data-nav-key', ''), k)) : []),
       keyHint(mac ? '\u2318Z' : 'Ctrl Z', t('undo')),
     ]),
@@ -1068,7 +1070,7 @@ export function createInterface(host: InterfaceHost): Interface {
     const ray = view.screenToRay(x, y);
     // Empire (Slice 04f): a square the guide marks pale for the piece in hand takes the click as it is seen drawn.
     const marked = through && passTrees(world) ? (lightsUi?.placeAt?.(x, y) ?? null) : null;
-    const pick = (marked !== null ? markedPick(marked, world) : null) ?? pickCell(ray, world, game.terrain, through ? passTrees(world) : undefined);
+    const pick = (marked !== null ? markedPick(marked, world) : null) ?? pickCell(ray, world, game.terrain, through ? passTrees(world) : undefined, lightsUi ? view.rockAt : undefined);
     return pick ? { pick, ctx: { world: game.world, terrain: game.terrain, kinds: game.shape.kinds, rayDir: ray.dir } } : null;
   };
 
@@ -1087,6 +1089,30 @@ export function createInterface(host: InterfaceHost): Interface {
     feedback.refuse(reason, x + r.left, y + r.top);
     refused(reason, tray.state.idle ? 'hand' : tray.state.item);
     tray.shake();
+  };
+
+  /**
+   * What an erasing at (x, y) takes away. (Home 40) In Empire a building of hers goes whole, wherever on its drawing the
+   * click is. `bare`: nothing is in hand: only what she built, nothing of the world's; null: a click on nothing of hers.
+   */
+  const erasing = (x: number, y: number, bare = false): Plan | null => {
+    const seen = look(x, y, game.world, false);
+    if (!lightsUi) return seen && planErase(seen.pick, seen.ctx);
+    const { origin } = view.screenToRay(x, y), p = seen?.pick.point;
+    const s = lightsUi.standing?.(x, y, p ? Math.hypot(p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]) : undefined);
+    if (s) return { tries: [{ type: 'eraseBlock', cell: s.cell }], steps: s.cells.map((cell) => ({ type: 'eraseBlock', cell })), at: s.cell };
+    if (!seen) return null;
+    if (bare && seen.pick.hit === 'block' && !lightsUi.hers?.(game.world.blocks.get(seen.pick.cell) ?? { seq: 0 })) return null;
+    const plan = planErase(seen.pick, seen.ctx);
+    return bare && plan.tries.length === 0 ? null : plan;
+  };
+  /** Does it: one undo step. */
+  const eraseAt = (x: number, y: number, bare = false): boolean => {
+    const plan = erasing(x, y, bare);
+    if (!plan || !collector.hand(() => givingBack(() => perform(plan, x, y)))) return false;
+    navigator.vibrate?.(12);
+    tally('erased');
+    return true;
   };
 
   /** Tries the plan's edits in order; shows the refusal if none is legal. */
@@ -1258,6 +1284,42 @@ export function createInterface(host: InterfaceHost): Interface {
     ghostPace.want();
     return true;
   };
+  /** (Home 40) Her building under canvas pixels (x, y), if nothing nearer hides it. */
+  const standingAt = (x: number, y: number): Standing | null => {
+    const p = look(x, y, game.world, false)?.pick.point, { origin } = view.screenToRay(x, y);
+    return lightsUi?.standing?.(x, y, p ? Math.hypot(p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]) : undefined) ?? null;
+  };
+  /** Where a building is on the screen (canvas pixels). */
+  const middleOf = (s: Standing | null): [number, number] => (s ? [...view.worldToScreen([keyX(s.cell) + 0.5, (keyY(s.cell) + 1) * CELL_H, keyZ(s.cell) + 0.5])] : [0, 0]);
+  /** On a phone: the building last tapped, which the turn button beside the bar turns while nothing is in hand. */
+  let tapped: Standing | null = null;
+  /** (Home 40) Turns a building of hers that stands, a quarter, as one step to undo; where there is no room it shakes its head. False: it is not one that turns. */
+  const turnStanding = (s: Standing | null, x: number, y: number): boolean => {
+    if (!s || !lightsUi?.turns?.(s.kind) || !game.world.blocks.has(s.cell)) return false;
+    const edits = lightsUi.turning?.(s) ?? null;
+    if (edits && collector.hand(() => handGame.editRun(edits)) > 0) {
+      tally('turned');
+      if (s === tapped) tapped = lightsUi.standing?.(x, y) ?? null;
+      if (hoverAt) ghostPace.want();
+      return true;
+    }
+    const id = game.shape.structureAt.get(s.cell), r = canvas.getBoundingClientRect();
+    if (id !== undefined) wiggle(view.stage, id, s.cell);
+    feedback.refuse(lightsUi.words?.noRoom ?? '', x + r.left, y + r.top);
+    return true;
+  };
+  let keysFor: { at: unknown; world: World | null; n: number; s: Standing | null } = { at: null, world: null, n: 0, s: null };
+  /** Once a frame: which keys do something where the pointer is. */
+  const showKeys = (): void => {
+    if (!lightsUi?.keys) return;
+    if (!hoverAt || coarse() || hudHidden || dismissing || growth.active || copying || nav?.charting || pressing || (canvas.style.cursor && canvas.style.cursor !== 'pointer')) return lightsUi.keys(null);
+    const item = tray.state.item;
+    if (!tray.state.idle && (hasFront(item) || turnsWhole(item))) return lightsUi.keys(hoverAt, { turn: true, back: false, of: null, now: true });
+    // (Looked for again when the pointer or the town moves, and now and then for the view gliding under a still pointer.)
+    if (keysFor.at !== hoverAt || keysFor.world !== game.world || ++keysFor.n > 12) keysFor = { at: hoverAt, world: game.world, n: 0, s: standingAt(hoverAt.x, hoverAt.y) };
+    const s = keysFor.s;
+    lightsUi.keys(s && hoverAt, s ? { turn: lightsUi.turns?.(s.kind) ?? false, back: true, of: s.cell } : undefined);
+  };
   /** The works the last click laid. */
   let laidWorks: Stamp | null = null;
   const stampAt = (item: WorkItemId, seen: { pick: Pick; ctx: ActionContext }): Stamp | null => {
@@ -1367,7 +1429,8 @@ export function createInterface(host: InterfaceHost): Interface {
     tray.state.idle || growthOf(tray.state.item) === null ? null : (lengths.get(lengthKey(tray.state.item)) ?? lightsUi?.startLength?.(tray.state.item) ?? 1);
   const showStepper = (): void => {
     if (tray.state.idle || front?.item !== tray.state.item) front = null;
-    turner?.toggleAttribute('hidden', tray.state.idle || !(turnsWhole(tray.state.item) || hasFront(tray.state.item)));
+    if (!tray.state.idle) tapped = null;
+    turner?.toggleAttribute('hidden', tray.state.idle ? !tapped : !(turnsWhole(tray.state.item) || hasFront(tray.state.item)));
     turner?.classList.toggle('lc-turner-beside', heldLength() !== null);
     stepper.show(heldLength(), maxLengthOf(tray.state.item), isLandTool(tray.state.item) ? 'Brush' : !tray.state.idle && growthOf(tray.state.item) === 'area' ? 'Size' : 'Length');
     // Empire: the wheel only zooms (./nav.ts), so the stepper says what sets the size there.
@@ -1378,7 +1441,7 @@ export function createInterface(host: InterfaceHost): Interface {
   tray.avoid(stepper.el);
   // (Home 19) Beside the bar while a Brickworks or a Factory is in hand, in the stepper's place: turns it, as R does.
   const turner = lightsUi ? el('div', { class: 'lc-card lc-stepper lc-turner', attrs: { 'data-ui': 'turn', hidden: '' } }, [
-    iconButton('turn', t('Turn (R)'), { class: 'lc-step', attrs: { 'data-ui': 'turn-works' }, on: { click: () => void turnWorks() } }),
+    iconButton('turn', t('Turn (R)'), { class: 'lc-step', attrs: { 'data-ui': 'turn-works' }, on: { click: () => void (turnWorks() || turnStanding(tapped, ...middleOf(tapped))) } }),
   ]) : null;
   if (turner) {
     tray.el.append(turner);
@@ -1686,11 +1749,7 @@ export function createInterface(host: InterfaceHost): Interface {
       if (nav?.charting) return;
       // Empire: X held, a click erases (what a right click did in Free build), whatever is in hand.
       if (nav?.erasing) {
-        const seen = look(x, y, game.world, false);
-        if (seen && collector.hand(() => givingBack(() => perform(planErase(seen.pick, seen.ctx), x, y)))) {
-          navigator.vibrate?.(12);
-          tally('erased');
-        }
+        eraseAt(x, y);
         return;
       }
       // Empire (Home 17): nothing in hand (or Auto), a click on a tree she may fell chops it down with the axe.
@@ -1699,7 +1758,13 @@ export function createInterface(host: InterfaceHost): Interface {
       if (lightsUi && (tray.state.idle || !isMischiefTool(tray.state.item))) {
         if (lightsUi.tap(view.stage, view.screenToRay(x, y))) return;
       }
-      if (tray.state.idle) return; // just looking: a click does nothing
+      if (tray.state.idle) {
+        // Just looking: a click does nothing. (Home 40: on a phone it points at a building of hers, for the turn button.)
+        const s = lightsUi && coarse() ? standingAt(x, y) : null;
+        tapped = s && lightsUi?.turns?.(s.kind) ? s : null;
+        showStepper();
+        return;
+      }
       const item = tray.state.item;
       if (isMischiefTool(item)) {
         lastUse = { ...lastUse, x, y };
@@ -1741,8 +1806,11 @@ export function createInterface(host: InterfaceHost): Interface {
           placeRun(x, y, seen, length);
           return true;
         }
-        const use = (): boolean => perform(planUse(tool(), seen.pick, seen.ctx), x, y);
-        return item === 'erase' ? givingBack(use) : use();
+        if (item === 'erase') {
+          const plan = erasing(x, y);
+          return plan !== null && givingBack(() => perform(plan, x, y));
+        }
+        return perform(planUse(tool(), seen.pick, seen.ctx), x, y);
       });
       if (!done) return;
       lightsUi?.works?.laid(item, laidWorks?.house ?? seen.pick.target, laidWorks?.good);
@@ -1765,12 +1833,10 @@ export function createInterface(host: InterfaceHost): Interface {
       // Empire (Sea 29): a right click on a ship of hers opens her card. (Home 17: trees are chopped by a left click.)
       const seen = look(x, y, game.world, false);
       if (lightsUi?.fell?.(seen?.pick.hit === 'block' ? seen.pick.cell : null, x, y)) return;
-      if (tray.state.idle) return; // just looking: no erasing by a stray right click or long press
-      if (seen && collector.hand(() => givingBack(() => perform(planErase(seen.pick, seen.ctx), x, y)))) {
-        navigator.vibrate?.(12);
-        tally('erased');
-        tutorial.undone();
-      }
+      // Free build, nothing in hand: just looking, no erasing by a stray right click or long press. (Home 40) In Empire a
+      // right click takes back what she built, whatever is in hand.
+      if (tray.state.idle && (!lightsUi || coarse())) return;
+      if (eraseAt(x, y, tray.state.idle)) tutorial.undone();
     },
     orbit(dx, dy) {
       if (hudHidden) return;
@@ -1994,6 +2060,8 @@ export function createInterface(host: InterfaceHost): Interface {
     if (e.altKey) return;
     // (Home 19) R turns the Brickworks or the Factory in hand.
     if (key === 'r' && !e.repeat && turnWorks()) return;
+    // (Home 40) With nothing in hand that turns, the building of hers the pointer is on.
+    if (key === 'r' && !e.repeat && lightsUi && hoverAt && !nav?.charting && turnStanding(standingAt(hoverAt.x, hoverAt.y), hoverAt.x, hoverAt.y)) return;
     // (Home 31) B: the ship menu, in town as at the helm.
     if (key === 'b' && !e.repeat && lightsUi?.shipMenu?.ready() && !nav?.charting) return lightsUi.shipMenu.toggle();
     if (/^[0-9]$/.test(e.key)) tray.pickNumber(Number(e.key));
@@ -2301,6 +2369,7 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     beforeRender() {
       ghostPace.frame(updateGhost, makeOn);
+      showKeys();
     },
     frame() {
       stepRecentre();
@@ -2324,7 +2393,7 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     sync() {
       worldVersion++;
-      undoButton.disabled = !game.canUndo && !mischief.active;
+      undoButton.disabled = !handGame.canUndo && !mischief.active;
       redoButton.disabled = !game.canRedo;
       showTime();
       showSeasons();

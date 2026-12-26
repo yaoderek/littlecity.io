@@ -6,6 +6,7 @@
 // first night's spars. A Stall sells once the town makes anything to sell, anywhere (STALL_SELLS), and sells bread too
 // (STALL_BREAD) once a Wheat field, a Windmill and a bakery stand.
 
+import { mortarDue } from '../fighting/mortar-due';
 import { fishAboard } from '../neighbours/owed';
 import { tellsOf } from './tells';
 import { type CellKey, keyX, keyZ } from '@/core/grid';
@@ -81,9 +82,29 @@ export function installHome(ctx: Ctx): void {
   const laidUp = (): number => WORK_KINDS.reduce((n, k) => n + Math.max(0, (s.owned[k] ?? 0) - (s.lost.specials[k] ?? 0) - ctx.found.filter((p) => p.kind === k).length) * newMakes(k), 0);
   const plainSpecial = ctx.specialPrice;
   ctx.specialPrice = (p) => (isWork(p) ? makingPrice(made + laidUp(), newMakes(p)) : plainSpecial(p));
-  /** A yard whose house was built onto has a new smallest cell, so a new key: its level goes with it. */
+  /** The works standing at the last count, and how many of each kind were written off by then. */
+  let stood: ReadonlySet<string> | null = null;
+  const gone: Partial<Record<string, number>> = {};
+  /**
+   * A yard whose house was built onto has a new smallest cell, so a new key: its level goes with it. (Home 40) So does the
+   * level of one taken up, to the next of its kind she sets down: she gets back all she built. One lost as a ruin keeps none.
+   */
   function carryLevels(): void {
-    const keys = new Set(ctx.found.map((p) => p.key));
+    const keys = new Set(ctx.found.map((p) => p.key)), was = stood;
+    stood = keys;
+    const lies = (k: string): boolean => ctx.world?.blocks.get(Number(k.slice(k.indexOf('@') + 1)) as CellKey)?.kind === k.slice(0, k.indexOf('@'));
+    for (const kind of WORK_KINDS) {
+      const lost = s.lost.specials[kind] ?? 0, more = lost - (gone[kind] ?? lost);
+      gone[kind] = lost;
+      if (more > 0) for (const k of Object.keys(works.level).filter((k) => k.startsWith(`${kind}@`) && !keys.has(k) && !lies(k)).slice(-more)) delete works.level[k];
+    }
+    for (const p of was ? ctx.found : []) {
+      if (!isWork(p.kind) || was!.has(p.key) || works.level[p.key]) continue;
+      const k = Object.keys(works.level).filter((k) => k.startsWith(`${p.kind}@`) && !keys.has(k) && !lies(k)).at(-1);
+      if (!k) continue;
+      works.level[p.key] = works.level[k]!;
+      delete works.level[k];
+    }
     for (const [k, level] of Object.entries(works.level)) {
       if (keys.has(k)) continue;
       const kind = k.slice(0, k.indexOf('@')), c = Number(k.slice(k.indexOf('@') + 1)) as CellKey;
@@ -113,7 +134,7 @@ export function installHome(ctx: Ctx): void {
     for (const [p, n] of Object.entries(s.bought.specials)) if ((n ?? 0) > 0) built.add(p);
     return { knows: (i) => ideas.knows(i), people: awake(), built };
   }
-  const offeredNow = (thing: string) => (isHarbour(thing) || isEarner(thing) ? ctx.realm.due(thing) && goldKnown() : offered(thing, offerFacts()));
+  const offeredNow = (thing: string) => (thing === 'mortar' ? mortarDue(s) : isHarbour(thing) || isEarner(thing) ? ctx.realm.due(thing) && goldKnown() : offered(thing, offerFacts()));
   /** (Home 30) The size of the works each joined one is part of, by key. */
   let joined = new Map<string, number>();
   function restaff(): void {
@@ -540,6 +561,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
   const ledger = ledgerApi(ctx);
   const knows = (idea: Idea): boolean => home.ideas.knows(idea);
   prizeTownOf.set(knows, home.prizeTown);
+  let servedNow: { of: object; list: readonly Served[] } | null = null;
   return {
     // (Platform 29) Felling where she clicks: the tree comes down and its Block arrives.
     fell: (cell) => ctx.fell(cell),
@@ -608,7 +630,10 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       if (home.works.sold === 0) home.works.eased = s.played;
       home.works.sold += n - back;
       s.lost.blocks += n;
+      // (Told of as any sum that comes in at once: its coins pour out at the post.)
+      const post = [...(ctx.ownerWorld ?? ctx.world)?.blocks ?? []].find(([, b]) => b.kind === 'marketpost');
       s.gold += gold;
+      if (post) emit('earned', { at: post[0], gold, why: 'deal' });
       emit('changed', null);
       return true;
     },
@@ -637,12 +662,14 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     },
     // (Home 39) Who the roads serve, and what one house, square of road or of field more would do.
     served: () => {
-      const { by, roads } = joinedOf(ctx), out: Served[] = [];
+      const joined = joinedOf(ctx), { by, roads } = joined, out: Served[] = [];
+      if (servedNow?.of === joined) return servedNow.list;
       for (const p of ctx.found) {
         if (!sells(p.kind)) continue;
         const on = by.get(p.key), houses = on?.houses ?? [];
         out.push({ key: p.key, kind: p.kind, cells: p.cells, road: on ? on.roads.flatMap((r) => roads[r]!.cells) : [], houses, most: SERVES[p.kind]!, adds: roadTimes(p.kind, houses.length) - 1 });
       }
+      servedNow = { of: joined, list: out };
       return out;
     },
     wouldServe: (cells, what) => new Map([...wouldJoin(ctx, cells, what)].map(([k, n]) => [k, n * STEP])),

@@ -149,6 +149,8 @@ export type Safety = 'none' | 'poor' | 'fair' | 'good';
 export interface GoldSafety {
   is: Safety;
   cannons: number;
+  /** (Fighting 40) Mortars, of either kind. */
+  mortars: number;
   towers: number;
   walls: number;
   ships: number;
@@ -165,8 +167,8 @@ export function safetyOf(t: Pick<TownSeen, 'guns' | 'walls'>, o: { hulls: number
   const might = (t.guns.reduce((a, g) => a + o.power(g), 0) + o.ships * SAFE.ship) * (walls >= 6 ? SAFE.wall : 1);
   const r = might / Math.max(1, o.hulls);
   const is: Safety = might <= 0 ? 'none' : r < SAFE.fair ? 'poor' : r < SAFE.good ? 'fair' : 'good';
-  const cannons = n('cannon'), towers = n('tower') + n('keep');
-  return { is, cannons, towers, walls, ships: o.ships, next: is === 'good' ? null : cannons === 0 || cannons <= towers * 2 ? 'cannon' : towers === 0 ? 'tower' : walls < 6 ? 'wall' : 'cannon' };
+  const cannons = n('cannon') + n('longgun') + n('greatgun'), mortars = n('mortar') + n('greatmortar'), towers = n('tower') + n('keep');
+  return { is, cannons, mortars, towers, walls, ships: o.ships, next: is === 'good' ? null : cannons === 0 || cannons <= towers * 2 ? 'cannon' : towers === 0 ? 'tower' : walls < 6 ? 'wall' : 'cannon' };
 }
 
 /** Seconds a ship lies off a town of so many guns before its boat goes. */

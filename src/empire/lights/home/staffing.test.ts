@@ -99,7 +99,8 @@ describe('old saves (Home 12, line 5)', () => {
     play(again, 1);
     expect(again.people).toBe(e.people);
     expect(again.gold).toBeGreaterThanOrEqual(e.gold);
-    expect(again.blocks).toBe(e.blocks);
+    // (Home 40: a town that stands with more than its Blocks paid for owes nothing once opened.)
+    expect(again.blocks).toBe(Math.max(0, e.blocks));
     expect(places(again).map((p) => p.key)).toEqual(places(e).map((p) => p.key));
     expect(places(again).every((p) => p.staffed && p.rate > 0), why(again)).toBe(true);
   });

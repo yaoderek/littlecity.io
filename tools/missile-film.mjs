@@ -69,6 +69,8 @@ try {
   })();
   await Promise.race([page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 60000 }), threw]);
   open = true;
+  // --calm: as reduced motion has it.
+  if (flags.calm) await page.emulateMedia({ reducedMotion: 'reduce' });
   console.log('open', ((Date.now() - t0) / 1000).toFixed(1), 's');
   if (flags.scene !== 'missile-flight') {
     await new Promise((r) => setTimeout(r, Number(flags.wait ?? 2.5) * 1000));

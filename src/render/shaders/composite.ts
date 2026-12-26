@@ -256,8 +256,10 @@ float linZ(float d){
 ${NOISE}
 ${MOTTLE}
 ${COLOR}
-#if defined(PERSP) && defined(LIGHT_MIST)
+#ifdef LIGHT_MIST
 ${DAY_SKY_TONES}
+#endif
+#if defined(PERSP) && defined(LIGHT_MIST)
 ${DAY_SKY}
 #endif
 #if defined(PAGE_GROUND) && !defined(INK_ONLY) && !defined(GHOST)
@@ -492,6 +494,9 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
 #endif
 #ifdef PERSP
     mc = daySkyMist(mc, smoothstep(60.0, 420.0, bg > 0.5 ? 1e4 : length(wp - uEye)), night, normalize(rayM), wp.xz, cpp);
+#else
+    // (From over the town: the same heaps of cloud in the sky's light, never the page's peach.)
+    mc = daySkyMist(mc, 0.0, night, vec3(0.0, -1.0, 1.0), wp.xz, cpp);
 #endif
     return Cloud(mc, mistCover(wp.xz, seen, night, water, lampSeen), seen, lampSeen, tall);
 }

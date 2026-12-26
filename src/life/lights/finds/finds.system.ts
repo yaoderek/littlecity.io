@@ -48,7 +48,7 @@ import { fxOf } from '../../fx/fx';
 import { mischiefOf } from '../../mischief/director';
 import { arc, easeInOut, easeOut } from '../../motion/ease';
 import { fly, place } from '../../motion/pose';
-import { coinFrom, riseTo } from '../gold.system';
+import { coinsFrom, riseTo } from '../gold.system';
 import { empireOf } from '../empire';
 import { SeaGull } from '../sea/life/seabirds';
 import { fishMesh as leapingFishMesh } from '../sea/life/sealife.meshes';
@@ -375,7 +375,7 @@ export function tapBubble(stage: LifeStage, id: string): boolean {
     const got = host.rules.status(id).done ? null : host.rules.salvage(id);
     if (!got) return false;
     const at = b ?? { x: f.x + 0.5, y: SEA_Y + 0.6, z: f.z + 0.5 };
-    if (got.gold > 0) coinFrom(stage, at.x, at.y, at.z, keyOf(f.x, 0, f.z));
+    if (got.gold > 0) coinsFrom(stage, keyOf(f.x, 0, f.z), at.x, at.y, at.z);
     if (got.blocks > 0) riseTo(stage, at.x, at.y, at.z, Math.min(4, Math.max(1, Math.round(got.blocks / 3))), { card: 'blocks', big: 1.1, up: 1.2, spread: 0.6 });
     return true;
   }
@@ -431,8 +431,8 @@ function look(st: State): void {
         const got = host.rules.salvage(timber.id);
         const c = gone[0]!;
         if (got) riseTo(st.stage, keyX(c) + 0.5, keyY(c) * CELL_H + 0.6, keyZ(c) + 0.5, Math.min(6, Math.max(1, Math.round(got.blocks / 2))), { card: 'blocks', big: 1.2 });
-        // (Home 10) Any gold of it is one coin from the felled tree, not from the stand's own cell.
-        if (got && got.gold > 0) coinFrom(st.stage, keyX(c) + 0.5, keyY(c) * CELL_H + 0.6, keyZ(c) + 0.5, keyOf(timber.x, 0, timber.z));
+        // Any gold of it pours from the felled tree, not from the stand's own cell.
+        if (got && got.gold > 0) coinsFrom(st.stage, keyOf(timber.x, 0, timber.z), keyX(c) + 0.5, keyY(c) * CELL_H + 0.6, keyZ(c) + 0.5);
       }
     }
     st.timberWas = now;

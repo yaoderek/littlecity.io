@@ -11,12 +11,13 @@
 // Draws (the marble generator, by role): a stepped base and a pedestal, then
 // by seed a tapering obelisk with a gilt pyramidion, or (4 tall or more,
 // p = 0.5, tag 'obelisk:column') a fluted column with a capital and a gilt
-// statue on top. Never the four stacked boxes it used to be.
+// statue on top (Home 40: never in an Empire, which has no statues). Never the four stacked boxes it used to be.
 
 import { above, keyX, keyZ, neighbor, NO_CELL, type Dir4 } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { defineRule } from '@/resolve/engine/api';
 import type { ShapePlan, Structure } from '@/resolve/plan';
+import { inEmpire } from './work-yard.lib';
 
 export function isObelisk(s: Structure, plan: ShapePlan): boolean {
   if (s.kind !== 'marble' || s.cells.length < 3) return false;
@@ -50,7 +51,7 @@ export default defineRule<{ column: boolean }>({
     const out = [];
     for (const s of plan.structures.values()) {
       if (s.kind !== 'marble' || plan.roles.has(s.id) || !isObelisk(s, plan)) continue;
-      out.push({ anchor: s.cells[0]!, structure: s.id, data: { column: s.cells.length >= 4 && rand(s.seed, 'column') < 0.5 } });
+      out.push({ anchor: s.cells[0]!, structure: s.id, data: { column: !inEmpire() && s.cells.length >= 4 && rand(s.seed, 'column') < 0.5 } });
     }
     return out;
   },

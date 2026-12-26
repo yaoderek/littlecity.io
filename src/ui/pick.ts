@@ -34,8 +34,10 @@ export interface Pick {
  * `through` (Empire only, Slice 04f): a block the ray meets on a side face that it passes (a tree: its crown is drawn
  * smaller than its cell, and a tree beside a square caught the click meant for the square, laying the House in front of
  * the tree). Free build never passes it.
+ * `rock` (Empire only, World 19): the level a column's steep rock is drawn at, 0 where it is not rock. The ray meets the
+ * rock as it is seen, and a face of it is its ledge: what is pointed at is the top of that column, at its own level.
  */
-export function pickCell(ray: { origin: Vec3; dir: Vec3 }, world: World, terrain: Terrain, through?: (cell: CellKey) => boolean): Pick | null {
+export function pickCell(ray: { origin: Vec3; dir: Vec3 }, world: World, terrain: Terrain, through?: (cell: CellKey) => boolean, rock?: (x: number, z: number) => number): Pick | null {
   // Work in grid space: y is measured in levels.
   const o: [number, number, number] = [ray.origin[0], ray.origin[1] / CELL_H, ray.origin[2]];
   const d: [number, number, number] = [ray.dir[0], ray.dir[1] / CELL_H, ray.dir[2]];
@@ -98,6 +100,13 @@ export function pickCell(ray: { origin: Vec3; dir: Vec3 }, world: World, terrain
   for (let guard = 0; guard < 256; guard++) {
     const [x, y, z] = cell as [number, number, number];
     const h = terrain.height[columnIndex(x, z)]!;
+    const drawn = rock ? rock(x, z) : 0;
+    if (drawn > 0) {
+      if (y < drawn && h < SIZE_Y && !world.blocks.has(key(x, h, z))) {
+        const p = at(t);
+        return { hit: 'terrain', cell: key(x, h - 1, z), normal: [0, 1, 0], target: key(x, h, z), from: null, point: [p[0], p[1] * CELL_H, p[2]] };
+      }
+    }
     if (y < h) return result('terrain', t);
     if (world.blocks.has(key(x, y, z)) && !(through && lastAxis !== 1 && through(key(x, y, z)))) return result('block', t);
     const exit = Math.min(tMax[0]!, tMax[1]!, tMax[2]!);
