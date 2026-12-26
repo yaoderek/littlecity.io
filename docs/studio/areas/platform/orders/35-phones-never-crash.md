@@ -65,6 +65,28 @@ medians of 3 runs each unless said:
 Runs of the same build lie up to 350 apart at 16 GB and 200 at the others. Three runs of the first batch alone and with one part each
 gave more for the parts (the rows above) than the parts give together.
 
+Third batch, on v167 (Mac on battery in Low Power Mode, load 10 to 99: a page's work takes about twice as long, and peaks are not to be
+compared with the tables above). v167 told 4 GB, medians of 3: a new game with its film 1199, a saved dock town 1143, 25 s of sailing
+1567, a big saved Empire 1402.
+
+| | before | after | |
+|---|---|---|---|
+| A phone's sound bank: a group unused 60 s goes, not 180 (but the piano and the town's); the kraken's and the serpent's come with a boss, not with the helm; a fight's music at 32 kHz | some 460 s of sound at the helm, 50 MB | by count 9 MB less at the helm, a third less of a fight's music; peak 1283, 1325 to 1294, 1272 | kept by the count; the peak shows nothing |
+| An item's own drawing is let go once the pools have it packed (what falls off a wall is made again) | big save: 41 MB of them held | 14 MB held; peak 1322, 1312, 1346 to 1387, 1350, 1295 | kept by the count; the peak shows nothing |
+| Drawings of ruins let go after 30 s | 27 MB suspected | the same 27 MB: other meshes, the Colossus's body for some 12 of it | lost, taken out |
+| Safari no longer made to look 25 s after the start (big save, 90 s) | page 829 at the end | 1162 | lost: the looks stay |
+
+Open: with nobody touching it the page of the big save goes from about 575 to 829 some 50 s after the loader, and a collection does not give it back.
+
+Smoothness, 2560 by 1440, the same Low Power Mode, one run each:
+
+| | before | after |
+|---|---|---|
+| A step of the sharpness: the page's shader was built in that frame, as the game starts two steps from the next one | 177 and 159 ms | 24 and 55 |
+| The World Tree hit by a missile: a wave's town is worked out over more frames before it is written | worst 867, p95 200 | worst 367, p95 117 |
+| The World Tree growing again (30 s after, 45 s before) | worst 250 | 117 |
+| A missile on her own town | worst 117, 56 of 68 frames over 34 | 117, 23 of 91 |
+
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
 the time. Nothing lost at a desktop: same picture there, same Free digest.
