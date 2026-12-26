@@ -604,6 +604,7 @@ in vec3 vP, vN; in vec2 vUV;
 uniform vec4 uWall, uWallB;
 uniform vec3 uWallC[5];     // near black, deep, body, the light through it, foam
 uniform vec4 uWallK;        // where the foam of the lip begins (of its section), how the strokes run up it, the light through its top, how much foam falls down it
+uniform float uFoot;   // how high over the sea it begins: what is lower has run out on the water in foam (near only)
 uniform float uNear;   // 1: she and we are on it: strokes of its own size by us, and no lantern's light on it
 uniform vec4 uEyeAt;        // an eye in it: where (u, v), its half breadth (world), how far it is open (0 to 1)
 uniform vec4 uEyeK;         // where it looks (x, y), how far its light carries, how much of the beast shows
@@ -743,6 +744,13 @@ void main(){
       c = mix(uWallC[4], vec3(0.5, 0.72, 0.9), cut(s - 0.35 + 0.05 * fk, 0.02)); c = mix(c, mix(uWallC[2], uWallC[3], 0.45), cut(s - 0.8, 0.02));
       foam = 1.0; id = 34.0 + fk; break;
     }
+  }
+  if (uNear > 0.5 && uWallB.w < 0.5) {
+    // Its foot: not a rim where it goes under, but white water run out in lobes.
+    float low = vP.y - uFoot - 3.4 * (no3(vec3(vP.xz * 0.021, uTwo * 0.03)).r - 0.5) - 1.3 * (no3(vec3(vP.xz * 0.075, 0.4 + uTwo * 0.04)).g - 0.5);
+    if (low < 0.0) discard;
+    float lace = no3(vec3(vP.xz * 0.05, 0.8)).b;
+    if (low < 0.9 * lace) { c = uWallC[4]; ink = 0.0; } else if (low < 1.9 * lace) { c = mix(uWallC[2], uWallC[3], 0.7); ink = 0.0; }
   }
   if (uNear < 0.5) c = foam > 0.5 ? ember(c, uWallC[4], vP, n) : onWater(c, vP, n);
   float k; c = air(c, vP, k);
@@ -906,7 +914,7 @@ uniform vec3 uGrade[2];      // lift, gain
 uniform float uTwo, uAspect, uPaper, uT;
 uniform float uFlip;         // -1: the picture the other way round
 uniform vec4 uOpen;          // what is under the canvas shows through: 1 on, how far round the landing, over how much of the sky, how much of her is still drawn
-uniform vec4 uOpenAt;        // the landing (x, z), the eye's height, the dawn on the cloud's edge (0 to 1)
+uniform vec3 uOpenAt;        // the landing (x, z), the eye's height
 uniform vec3 uRay[3], uFrom; // the eye: right, up (times the lens), forward; where it stands
 float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uLens.x * uLens.y / (uLens.y + uLens.x - z * (uLens.y - uLens.x)); }
 float h1(float n){ return fract(sin(n * 127.1 + 74.7) * 43758.5453); }
@@ -931,6 +939,19 @@ float opened(vec2 uv, out float lump){
 void main(){
   vec2 sUv = vUv; if (uFlip < 0.0) sUv.x = -sUv.x;
   vec2 uv = sUv * 0.5 + 0.5;
+  // (Where it has opened, and nothing that stands is within a pen's reach, there is nothing to draw.)
+  float lump = 0.0, o = -1.0, px = 0.002;
+  if (uOpen.x > 0.0) {
+    o = opened(sUv, lump); px = max(fwidth(o), 0.002);
+    if (o > 0.34 + px) {
+      vec2 r = uPx * uLens.z * 1.35; float any = 0.0;
+      for (int j = 0; j < 9; j++) {
+        vec2 s = j == 0 ? vec2(0.0) : (j < 5 ? 1.0 : 0.5) * ((j & 3) == 1 ? vec2(r.x, 0.0) : (j & 3) == 2 ? vec2(-r.x, 0.0) : (j & 3) == 3 ? vec2(0.0, r.y) : vec2(0.0, -r.y));
+        vec4 b = textureLod(tId, uv + s, 0.0); any = max(any, b.z * 65280.0 + b.w * 255.0);
+      }
+      if (any < 30.5) { oOut = vec4(0.0); return; }
+    }
+  }
   vec2 wob = (texture(tNoise, vec3(uv * vec2(uAspect, 1.0) * 1.9, floor(uTwo * 8.0) * 0.031 * uInkK.w)).rg - 0.5) * uInkK.z;
   vec3 c = texture(tColor, uv).rgb;
   float flat_ = texture(tColor, uv).a;
@@ -940,11 +961,11 @@ void main(){
     if (k == 1 && miss) { held *= 2.0; break; }
     vec2 at = uv + (wob + (k == 0 ? vec2(0.25, 0.12) : vec2(-0.25, -0.12))) * uPx * 2.0;
     vec4 a0 = textureLod(tId, at, 0.0); float d0 = lin(textureLod(tDepth, at, 0.0).r), i0 = 1.0 / d0;
-    vec2 o = uPx * uLens.z * swell;
+    vec2 pen = uPx * uLens.z * swell;
     float seam = 0.0, turn = 0.0, jump = 0.0, take = textureLod(tColor, at, 0.0).a, nearD = d0, own = uOpen.x > 0.0 ? stands(a0, textureLod(tDepth, at, 0.0).r) : 1.0; held += 0.5 * own;
     vec4 inv;
     for (int j = 0; j < 4; j++) {
-      vec2 s = j == 0 ? vec2(o.x, 0.0) : j == 1 ? vec2(-o.x, 0.0) : j == 2 ? vec2(0.0, o.y) : vec2(0.0, -o.y);
+      vec2 s = j == 0 ? vec2(pen.x, 0.0) : j == 1 ? vec2(-pen.x, 0.0) : j == 2 ? vec2(0.0, pen.y) : vec2(0.0, -pen.y);
       vec4 b = textureLod(tId, at + s * 0.62, 0.0); float z = textureLod(tDepth, at + s, 0.0).r, d = lin(z); if (uOpen.x > 0.0) own = max(own, stands(b, z));
       inv[j] = 1.0 / d; nearD = min(nearD, d);
       seam = max(seam, step(0.002, abs(b.z - a0.z) + abs(b.w - a0.w)));
@@ -959,14 +980,16 @@ void main(){
   }
   float al = 1.0;
   if (uOpen.x > 0.0) {
-    float lump, o = opened(sUv, lump), px = max(fwidth(o), 0.002), open = smoothstep(-px, px, o);
-    // (The torn edge takes the morning: white, then clear blue, before the storm's own dark.)
+    // (It has no rim: the cloud thins out over what it uncovers in washes, each with a lumpy edge of its own, and the morning spills back over
+    // the storm the same way. In the sky it is white cloud; on the water only light, or the land would lie in a ring.)
+    float way = normalize(uRay[2] + uRay[0] * sUv.x + uRay[1] * sUv.y).y, wet = smoothstep(0.02, -0.03, way), a = o + (lump - 0.42) * 0.3, b = o + (0.42 - lump) * 0.35;
+    #define WASH(at, v) smoothstep((at) - px, (at) + px, v)
     if (held < 0.5) {
-      float e = -o - (lump - 0.42) * 0.12;
-      c = mix(c, vec3(0.42, 0.66, 0.9), (1.0 - smoothstep(0.17, 0.175, e)) * 0.45 * uOpenAt.w);
-      c = mix(c, vec3(0.96, 0.985, 1.0), (1.0 - smoothstep(0.045, 0.05, e)) * uOpenAt.w);
+      vec3 far = mix(vec3(0.42, 0.62, 0.86), vec3(0.2, 0.33, 0.55), wet), mid = mix(vec3(0.72, 0.84, 0.96), vec3(0.33, 0.47, 0.68), wet), near = mix(vec3(0.97, 0.97, 0.96), vec3(0.5, 0.6, 0.76), wet);
+      c = mix(c, far, 0.3 * WASH(-0.62, a)); c = mix(c, far, 0.4 * WASH(-0.36, b)); c = mix(c, mid, 0.7 * WASH(-0.17, a)); c = mix(c, near, 0.9 * WASH(-0.05, b));
     }
-    al = max(1.0 - open, max(held, ink));
+    float thin = 0.35 * WASH(0.0, a) + 0.35 * WASH(0.1, b) + 0.3 * WASH(0.2, a);
+    al = max(1.0 - thin, max(held, ink));
   }
   c = mix(c, uInk.rgb, ink * uInk.w);
   // Rain, drawn: long strokes on a slant, new ones every drawing.

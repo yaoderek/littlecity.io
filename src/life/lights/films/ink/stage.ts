@@ -37,7 +37,7 @@ export interface Look {
 }
 
 /** What is under the canvas shows through: round a place on the water, over so much of the sky (0 to 1); `her`: how much of the things (not the white water) is still drawn; `day`: the dawn on the torn edge. */
-export interface Open { at: readonly [number, number]; far: number; sky: number; her: number; day: number }
+export interface Open { at: readonly [number, number]; far: number; sky: number; her: number }
 /** What the page's last pass is told (./glsl.ts PAGE_F); all left out: ink and paper alone. */
 export interface Page {
   ink?: V3;
@@ -404,12 +404,14 @@ export class InkStage {
     m.count = count;
   }
 
+  /** A very large picture is drawn a step smaller while another is drawn beside it. */
+  eased = false;
   private size(): void {
     const gl = this.gl, dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(2, Math.round(this.canvas.clientWidth * dpr)), ch = Math.max(2, Math.round(this.canvas.clientHeight * dpr));
     if (this.canvas.width !== cw || this.canvas.height !== ch) [this.canvas.width, this.canvas.height] = [cw, ch];
     // (A screen of two pixels to a point, or a very large one, is already fine: never drawn larger than itself there.)
-    const s = dpr > 1.4 ? Math.min(1, this.scale) * Math.min(1, 1.6 / dpr) : this.scale * (ch > 1200 ? 0.8 : 1);
+    const s = dpr > 1.4 ? Math.min(1, this.scale) * Math.min(1, 1.6 / dpr) : this.scale * (ch > 1200 ? (this.eased ? 0.64 : 0.8) : 1);
     const w = Math.max(2, Math.round(cw * s)), h = Math.max(2, Math.round(ch * s));
     if (w === this.w && h === this.h) return;
     [this.w, this.h] = [w, h];
@@ -631,7 +633,7 @@ export class InkStage {
       uRain: [r?.k ?? 0, r?.slant ?? 0.35, 1, r?.size ?? 1], uRainC: r?.colour ?? [0.8, 0.86, 1],
       uFade: [...(o.fade?.colour ?? [0, 0, 0]), o.fade?.k ?? 0], uWash: [o.wash?.k ?? 0, o.wash?.size ?? 0.8, 0, 0],
       uGrade: [o.lift ?? [0, 0, 0], o.gain ?? [1, 1, 1]], uPaper: o.paper ?? 0.07, uFlip: o.flip ? -1 : 1,
-      uOpen: f ? [1, f.far, f.sky, f.her] : [0, 0, 0, 1], uOpenAt: f ? [f.at[0], f.at[1], e.eye[1], f.day] : [0, 0, 1, 0], uRay: [by(e.right, e.tanX), by(e.up, e.tanY), e.fwd], uFrom: e.eye,
+      uOpen: f ? [1, f.far, f.sky, f.her] : [0, 0, 0, 1], uOpenAt: f ? [f.at[0], f.at[1], e.eye[1]] : [0, 0, 1], uRay: [by(e.right, e.tanX), by(e.up, e.tanY), e.fwd], uFrom: e.eye,
     });
     gl.bindVertexArray(this.quad);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

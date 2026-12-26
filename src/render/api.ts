@@ -277,6 +277,11 @@ export interface TownView {
   /** Changes to a level (an index into quality().levels). */
   setQuality?(level: number): void;
   /**
+   * (Slice 11) While the opening film is over the page: drawn with at most so many pixels, never finer than its level and never
+   * super-sampled; null: at its level again.
+   */
+  setFilmPixels?(most: number | null): void;
+  /**
    * (Platform 33) What drawing a frame took the graphics card (ms), handed over a few frames later for one frame in a few
    * (./card-clock.ts), from now on. False: this browser does not tell.
    */

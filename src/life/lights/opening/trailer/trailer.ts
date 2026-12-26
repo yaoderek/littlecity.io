@@ -92,6 +92,7 @@ export class Trailer {
     return toGame(this.laid, this.world.landing(t, this.shore, this.laid)?.eye ?? this.world.eye(t, this.flip), this.ink.aspect);
   }
   draw(t: number): void {
+    this.ink.eased = t >= FILM.under;
     const page = this.world.draw(t, this.world.landing(t, this.shore, this.laid), this.flip, ahead(t, this.shore, this.laid));
     page.flip = this.flip;
     this.ink.end(page);

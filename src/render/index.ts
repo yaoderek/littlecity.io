@@ -309,6 +309,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     : qualityLevels(globalThis.devicePixelRatio ?? 1, opts.fineLevels);
   let level = 0;
   let pixelRatio = levels[0]!.pixelRatio;
+  /** (Slice 11) The pixel ratio it is drawn at while the opening film is over it (null: its level's own). */
+  let filmed: number | null = null;
   let superSample = levels[0]!.superSample;
   let halfInk = levels[0]!.halfInk;
   renderer.setPixelRatio(pixelRatio);
@@ -3829,7 +3831,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const to = Math.max(0, Math.min(levels.length - 1, Math.round(next)));
       if (to === level) return;
       level = to;
-      applyQuality(levels[to]!);
+      if (filmed === null) applyQuality(levels[to]!);
+    },
+    setFilmPixels(most) {
+      const q = levels[level]!, ratio = most === null ? null : Math.min(q.pixelRatio, Math.max(0.25, Math.round(Math.sqrt(most / Math.max(1, width * height)) * 20) / 20));
+      if (ratio === filmed) return;
+      filmed = ratio;
+      applyQuality(ratio === null ? q : { pixelRatio: ratio, superSample: 1, halfInk: q.halfInk });
     },
     makeAhead() {
       if (worldMap?.compiled) worldMap.pass.makeAhead();
