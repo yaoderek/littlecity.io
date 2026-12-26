@@ -22,7 +22,7 @@ try {
   await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 170000 });
   await new Promise((r) => setTimeout(r, 500));
   const got = await page.evaluate(async ({ cases, times, cost, off, dist, high }) => {
-    const [{ showBlast }] = await Promise.all([import('/src/life/lights/sea/missile/blast/blast.show.ts')]);
+    const [{ showBlast }, { blastNow, setBlast }] = await Promise.all([import('/src/life/lights/sea/missile/blast/blast.show.ts'), import('/src/render/blasts.ts')]);
     const { SLOTS } = await import('/src/world/big/chart.ts');
     const lc = window.__lc, view = lc.view, s = SLOTS.find((q) => q.id === 'great-lighthouse') ?? { x: 896, z: 896 };
     const P = {
@@ -46,15 +46,23 @@ try {
       for (const t of times) {
         showBlast(view.stage, p, t);
         if (cost) {
-          const gl = view.canvas.getContext('webgl2'), px = new Uint8Array(4), ms = [];
-          for (let i = 0; i < 24; i++) {
-            showBlast(view.stage, p, t + i * 0.001);
-            await next();
-            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-            ms.push(performance.now());
+          const gl = view.canvas.getContext('webgl2'), px = new Uint8Array(4), told = blastNow(), res = { with: [], without: [] };
+          // (By turns, so what else the Mac does falls on both.)
+          for (let round = 0; round < 6; round++) for (const how of ['with', 'without']) {
+            setBlast(how === 'with' ? told : null);
+            let a = 0;
+            for (let i = 0; i < 10; i++) {
+              if (how === 'with') showBlast(view.stage, p, t + i * 0.001);
+              await next();
+              gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+              const b = performance.now();
+              if (i > 1) res[how].push(b - a);
+              a = b;
+            }
           }
-          const d = ms.slice(4).map((v, i, a) => (i ? v - a[i - 1] : 0)).slice(1).sort((a, b) => a - b);
-          said.push(`${c} ${t}: ${d[d.length >> 1].toFixed(1)} ms a frame (worst ${d.at(-1).toFixed(1)}), ${(view.stats().triangles / 1000).toFixed(0)}k triangles`);
+          setBlast(told);
+          const mid = (q) => q.sort((a, b) => a - b)[q.length >> 1];
+          said.push(`${c} ${t}: with ${mid(res.with).toFixed(1)} ms a frame, without ${mid(res.without).toFixed(1)}`);
           continue;
         }
         await next();

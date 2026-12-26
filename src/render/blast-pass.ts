@@ -211,6 +211,7 @@ uniform float uDepthRange;
 #endif
 uniform vec3 uLight;
 uniform vec4 uFire;       // the heart of the fire, and how strongly it lights the smoke
+uniform float uMoon;      // how far it is night
 ${outs}
 // A slow grain in three ways at once: three waves, cheap, and never the same twice across a lobe.
 float grain(vec3 p){
@@ -246,6 +247,8 @@ void main(){
     }
     float tone = sun > 0.84 ? 1.0 : sun > 0.64 ? 0.66 : sun > 0.40 ? 0.32 : 0.0;
     col = mix(a, b, tone);
+    // (By night the page's own dark would leave it black: the moon keeps its lit sides.)
+    col = mix(col, min(col * (1.5 + 1.3 * tone) + 0.05, vec3(1.0)), uMoon);
     // What still burns lights the smoke round it, from its own side.
     vec3 way = uFire.xyz - vAt;
     float far = length(way);
@@ -519,7 +522,7 @@ export interface BlastPass {
   /** Its shaders, for whoever builds them ahead: [what, at an eye]. */
   ahead(eye: boolean): { solid: THREE.Scene; over: THREE.Scene };
   /** Takes what is told now, for this eye. False: nothing of it is to be drawn. */
-  take(p: BlastPicture | null, eye: readonly [number, number, number], persp: boolean): boolean;
+  take(p: BlastPicture | null, eye: readonly [number, number, number], persp: boolean, night: number): boolean;
   /** What is drawn over the page; null: nothing. `lights` is the page-wide part, `air` the shell and the star. */
   over(persp: boolean, w: number, h: number): THREE.Scene | null;
   dispose(): void;
@@ -551,6 +554,7 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
     uStar: { value: new THREE.Vector2() },
     uCanvas: { value: new THREE.Vector2(1, 1) },
     uClock: { value: 0 },
+    uMoon: { value: 0 },
     tCurls: { value: curls() },
   };
   for (const n of ['uEye', 'uRight', 'uUp', 'uForward', 'uNear', 'uDepthRange', 'tDepth', 'tId']) (u as Record<string, THREE.IUniform>)[n] = o.page[n]!;
@@ -651,7 +655,8 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
       b.add(mesh(o.screen, lightMat[i], 0), mesh(ball, shellMat[i], 1), mesh(sharp, starMat[i], 2));
       return { solid: a, over: b };
     },
-    take(p, eye, persp) {
+    take(p, eye, persp, night) {
+      u.uMoon.value = night;
       any = p !== null && (p.bigs + p.smalls + p.thrown > 0 || p.scorch.k > 0 || p.flash.star > 0 || p.flash.dark > 0);
       if (!p || !any) {
         for (const d of [...great, ...little, ...stones]) d.mesh.visible = false;

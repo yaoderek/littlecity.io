@@ -4538,7 +4538,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const { solid, over } = blastPass.ahead(lens !== null);
         (firsts ??= createFirstDraws(renderer)).add([{ name: 'blast', scene: solid, camera: eyeCamera, target: target.draw, reversed }, { name: 'blast light', scene: over, camera: eyeCamera, target: null }]);
       }
-      const blasting = blastPass?.take(blast, lens ? lens.eye : frame.eye, lens !== null) ?? false;
+      const blasting = blastPass?.take(blast, lens ? lens.eye : frame.eye, lens !== null, grade.glow) ?? false;
       renderer.setRenderTarget(target.draw);
       if (reversed) depthBuffer.setReversed(true);
       renderer.clear(true, true, false);
