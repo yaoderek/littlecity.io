@@ -106,6 +106,15 @@ Then, against the "after" above (one run each, load 9 to 40):
 | The World Tree growing again | worst 117 | 163, then 117 |
 | A missile on her own town | worst 117, 23 of 91 frames over 34 | 83, 16 of 130; first broken 217 ms after the strike (650 in a run that took pictures) |
 
+What the page holds, against v171 (6feb881c0): the big save 28 s after the loader, everything collected twice, MB, median and range:
+
+| | before | after | |
+|---|---|---|---|
+| One mist field in the page, not three: beside it only the columns that differ while a light spreads or the picture eases | arrays 146 (139 to 150) | 134 (134 to 139) | kept: both textures read back off the card the same, byte for byte, exploring, a light spreading and after |
+| A shape kept packed for the card lets go of the loose arrays it was packed from; read again, they are unpacked | arrays 134 (134 to 139) | 112 (105 to 134) | kept |
+| Those two together, as sent (6 runs before, 3 after) | arrays 153 (147 to 166), the whole page 726 (695 to 776) | 113 (108 to 128), 664 (664 to 686) | the peak 1558 (1469 to 1697) and 1504 (1472 to 1523): within the noise |
+| A district's lane, a boat's way and the land laid out, in tables their own size, not the map's | arrays 153 (147 to 166), 6 runs | 149 (139 to 153), 6 runs | not kept: 25 MB by the count, but most of such a table is never touched, and so was never held |
+
 ## What the page holds once settled (d3ed93419, the big save, 20 to 28 s after the loader)
 The page process alone: 872 to 895 MB, 789 to 829 after a collection. One run for each figure; runs differ by 50 to 100.
 
