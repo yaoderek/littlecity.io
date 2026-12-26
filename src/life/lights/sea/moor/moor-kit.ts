@@ -7,13 +7,13 @@ import type { SceneKit } from '@/app/ready/scene';
 import { keyX, keyY, keyZ } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { ShipKind } from '@/empire/lights-api';
-import { deepestIn, headingOf, hullOf, type Afloat } from '@/empire/voyage/sailing';
+import { deepestIn, headingOf, HULL, hullOf, type Afloat } from '@/empire/voyage/sailing';
 import { depthIn } from '@/empire/voyage/solid';
-import { createVoyage, type Voyage, type VoyageHost } from '@/empire/voyage/voyage';
+import { berthOf, createVoyage, solidOf, type Mooring, type Voyage, type VoyageHost } from '@/empire/voyage/voyage';
 import fleet from '@/life/lights/fighting/fleet/fleet.rules';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
-import { homeBerth } from '../scenes';
-import { mooringSpots } from './moor-fleet.scene';
+import { layBeach } from '@/life/lights/beach';
+import { herPier } from '../scenes';
 
 export const SIX: readonly ShipKind[] = ['cog', 'galleon', 'skiff', 'frigate', 'cog', 'pathfinder'];
 const WIND = { dirX: 1, dirZ: 0, strength: 0.8 };
@@ -39,7 +39,8 @@ export interface Brought {
 /** The voyage as the page makes it, `hulls` lying there, ship `id` at `at`. */
 export function voyageOf({ st }: Pick<SceneKit, 'st'>, id: number, at: { x: number; z: number; heading: number }, hulls: () => readonly Afloat[]): Voyage {
   const atSea: number[] = [];
-  for (const c of st.g.world.blocks.keys()) if (keyY(c) === 0) atSea.push(keyX(c) + keyZ(c) * EMPIRE_SIZE);
+  // (What is built in the scene too: `st.g.world` is the world it began with.)
+  for (const c of st.b.world.blocks.keys()) if (keyY(c) === 0) atSea.push(keyX(c) + keyZ(c) * EMPIRE_SIZE);
   return createVoyage({
     plan: st.g.plan, height: st.g.terrain.height, material: st.g.terrain.material, atSea, field: st.field, rules: st.e, hulls, moored: () => true,
     saved: { x: at.x, z: at.z, heading: at.heading, craft: id, ships: { [id]: at } },
@@ -86,7 +87,9 @@ export function bringIn(kit: Pick<SceneKit, 'st'>, ids: readonly number[], x: nu
 export function sixAt(kit: SceneKit, x: number, z: number): SceneKit['look'] {
   const { st, state } = kit;
   const ids = giveShips(st, SIX), last = ids[ids.length - 1]!, kind = SIX[SIX.length - 1]!;
-  const { lying } = bringIn(kit, ids.slice(0, -1), x, z);
+  // (Her first boat at her berth, and the others clear of it.)
+  const b = berthNow(st, kit.seed);
+  const { lying } = bringIn(kit, ids.slice(0, -1), x, z, [{ what: 'first', x: b.x, z: b.z, heading: b.heading, long: HULL[0], beam: HULL[1] }]);
   const probe = voyageOf(kit, last, { x, z, heading: 0 }, () => lying);
   const at = offPier(probe, kind, x, z, lying, 6.5).find((p) => {
     const v = voyageOf(kit, last, p, () => lying);
@@ -95,15 +98,24 @@ export function sixAt(kit: SceneKit, x: number, z: number): SceneKit['look'] {
   });
   if (!at) return kit.look;
   contentOf(st.e, fleet)?.lay(last, at.x, at.z, at.heading);
-  // (Her first boat at her berth.)
-  const b = homeBerth(st, kit.seed);
   state.voyage = { x: b.x, z: b.z, heading: b.heading, craft: last, ships: { [last]: at } };
   st.field.look(Math.floor(x), Math.floor(z), 30);
   return { x: (x + at.x) / 2, z: (z + at.z) / 2, zoom: 2.2, on: 'boat' };
 }
 
+/** Where her first boat lies at home, with what is built there by now (../scenes.ts `homeBerth` is of the world the scene began with). */
+export function berthNow(st: SceneKit['st'], seed: number): Mooring {
+  const atSea: number[] = [];
+  for (const c of st.b.world.blocks.keys()) if (keyY(c) === 0) atSea.push(keyX(c) + keyZ(c) * EMPIRE_SIZE);
+  const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, atSea, st.g.plan.finds.filter((f) => f.kind === 'wreck'));
+  return berthOf(st.g.plan, solid, layBeach(st.g.terrain, st.g.plan.landing, seed).wreck);
+}
+
 /** The town the scene is at: Haverstock where the world has one, else the first with a berth. */
 export const haverstock = (st: SceneKit['st']): NonNullable<SceneKit['st']['g']['plan']['towns']>[number] | null => st.g.plan.towns?.find((t) => t.name === 'Haverstock') ?? st.g.plan.towns?.[0] ?? null;
 
-/** Her own pier at home: the dock nearest her berth a ship may lie at, or null: none. */
-export const homePierAt = (st: SceneKit['st'], seed: number): { x: number; z: number } | null => mooringSpots(st, seed)[0]?.dock ?? null;
+/** Her own pier at home, built where the guide marks it: its middle, or null. (Before `giveShips`: the rules are asked for it.) */
+export function homePierBuilt(st: SceneKit['st'], seed: number): { x: number; z: number } | null {
+  const run = herPier(st, seed), mid = run?.[Math.floor(run.length / 2)];
+  return mid ? { x: mid.x + 0.5, z: mid.z + 0.5 } : null;
+}

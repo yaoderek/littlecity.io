@@ -850,13 +850,43 @@ export function createVoyage(host: VoyageHost): Voyage {
     return found.sort((a, b) => a.d - b.d);
   };
 
-  /** (Sea 47) She can get off from where she lies: a run ahead, astern or out to one side is clear. */
+  /** (Sea 47) Columns off her place a ship must be able to work out to, for a mooring by her to be allowed. */
+  const GETS_AWAY = 8;
+  /**
+   * (Sea 47) From where she lies she can work out to GETS_AWAY columns off, ahead, astern and turning, clear of the land and
+   * of `hulls`: a run of her own length free is not enough, a pocket by the beach has that and no way out. The way furthest
+   * off is tried first, so in open water it is a few steps, and a pocket is soon seen round.
+   */
+  const getsAway = (h: HullBox, hulls: readonly HullBox[]): boolean => {
+    const STEP = 0.6, TURNS = 16, seen = new Set<string>(), todo: { x: number; z: number; t: number; d: number }[] = [{ x: h.x, z: h.z, t: 0, d: 0 }];
+    const near = hulls.filter((o) => Math.hypot(o.x - h.x, o.z - h.z) < GETS_AWAY + (o.long + h.long) / 2 + 1);
+    for (let n = 0; todo.length && n < 1500; n++) {
+      let k = 0;
+      for (let i = 1; i < todo.length; i++) if (todo[i]!.d > todo[k]!.d) k = i;
+      const p = todo[k]!;
+      todo[k] = todo[todo.length - 1]!;
+      todo.pop();
+      if (p.d >= GETS_AWAY) return true;
+      const [fx, fz] = directionOf(h.heading + (p.t * 360) / TURNS);
+      for (const [run, turn] of [[STEP, 0], [-STEP, 0], [0, 1], [0, -1]] as const) {
+        const x = p.x + fx * run, z = p.z + fz * run, t = (p.t + turn + TURNS) % TURNS;
+        const key = `${Math.round((x - h.x) / STEP)},${Math.round((z - h.z) / STEP)},${t}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const box = { ...h, x, z, heading: h.heading + (t * 360) / TURNS };
+        if (depthIn(solid, box) <= SOLID_TOL && deepestIn(box, near) <= 0) todo.push({ x, z, t, d: Math.hypot(x - h.x, z - h.z) });
+      }
+    }
+    return false;
+  };
+
+  /** (Sea 47) She can get off from where she lies: a run ahead, astern or out to one side is clear, and from there a way out. */
   const getsOff = (h: HullBox, hulls: readonly HullBox[]): boolean => {
     const [fx, fz] = directionOf(h.heading);
     for (const [a, s, run] of [[1, 0, h.long], [-1, 0, h.long], [0, 1, h.beam], [0, -1, h.beam]] as const) {
       const d = run + 1.5, x = h.x + ((fx * a - fz * s) * d) / 2, z = h.z + ((fz * a + fx * s) * d) / 2;
       const swept = { x, z, heading: h.heading, long: h.long + (a ? d : 0), beam: h.beam + (s ? d : 0) };
-      if (depthIn(solid, swept) <= SOLID_TOL && deepestIn(swept, hulls) <= 0) return true;
+      if (depthIn(solid, swept) <= SOLID_TOL && deepestIn(swept, hulls) <= 0) return getsAway(h, hulls);
     }
     return false;
   };
@@ -867,7 +897,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     for (const o of others) {
       if ((o.what !== 'first' && !o.what.startsWith('ship:')) || Math.hypot(o.x - me.x, o.z - me.z) > 14) continue;
       const rest: HullBox[] = others.filter((q) => q !== o);
-      if (getsOff(o, rest) && !getsOff(o, [...rest, me])) return false;
+      if (!getsOff(o, [...rest, me]) && getsOff(o, rest)) return false;
     }
     return true;
   };
@@ -877,7 +907,7 @@ export function createVoyage(host: VoyageHost): Voyage {
    * first: alongside a ship of hers moored there (`by`), else at anchor in open water close by. Only by a pier a ship lies
    * at already: a free one is moored at and nothing else.
    */
-  const mooringsBeyond = (others: readonly Afloat[], by: 'ship' | 'anchor'): (Lie & { how: Mooring['how'] })[] => {
+  function* mooringsBeyond(others: readonly Afloat[], by: 'ship' | 'anchor'): Generator<void, (Lie & { how: Mooring['how'] })[], void> {
     if (!rules.boat.repaired || craft.kind === 'dinghy') return [];
     const [long, beam] = hullOf(craft.kind), R = LAND_REACH + 4, bx = Math.floor(boat.x), bz = Math.floor(boat.z);
     const docks: { x: number; z: number }[] = [];
@@ -907,11 +937,13 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (kept.length >= 5) break;
       const me = { ...f.place, long, beam };
       if (depthIn(solid, { ...me, long: long + room, beam: beam + room }) > SOLID_TOL || deepestIn({ ...me, long: long + 0.4 + room, beam: beam + 0.3 + room }, others) > 0) continue;
-      if (kept.some((k) => Math.hypot(k.place.x - f.place.x, k.place.z - f.place.z) <= 1.1) || !pensNobody(me, others)) continue;
+      if (kept.some((k) => Math.hypot(k.place.x - f.place.x, k.place.z - f.place.z) <= 1.1)) continue;
+      yield;
+      if (!pensNobody(me, others)) continue;
       kept.push({ place: f.place, out: f.out, how: by === 'anchor' ? 'anchor' : 'dock' });
     }
     return kept;
-  };
+  }
 
   /** (Sea 37) Where she may moor from here, the nearest she can sail in to, and her way there (`quick`: that there is one). */
   const wayToMoor = (quick: boolean): { at: Mooring; way: SailIn } | null => {
@@ -928,7 +960,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     for (const by of ['pier', 'ship', 'anchor'] as const) {
       // (The nearest few, a column and more apart: neighbours along one pier fail together.)
       const lies: (Lie & { how: Mooring['how'] })[] = [];
-      for (const l of by === 'pier' ? mooringsNear(others) : mooringsBeyond(others, by)) {
+      for (const l of by === 'pier' ? mooringsNear(others) : yield* mooringsBeyond(others, by)) {
         if (lies.length >= 5) break;
         if (by !== 'pier' || (lies.every((o) => Math.hypot(o.place.x - l.place.x, o.place.z - l.place.z) > 1.1) && pensNobody({ ...l.place, long: hullOf(craft.kind)[0], beam: hullOf(craft.kind)[1] }, others))) lies.push(l);
       }

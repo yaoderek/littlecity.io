@@ -10,8 +10,7 @@ import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
 import fleet from '@/life/lights/fighting/fleet/fleet.rules';
 import castOff from '../acts/cast-off.act';
 import type { ActWorld } from '../acts/act';
-import { homeBerth } from '../scenes';
-import { bringIn, giveShips, haverstock, homePierAt, SIX, voyageOf } from './moor-kit';
+import { berthNow, bringIn, giveShips, haverstock, homePierBuilt, SIX, voyageOf } from './moor-kit';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -25,11 +24,12 @@ describe('six ships at one pier (Sea 47)', () => {
       readyScene('fleet', seed, 1_700_000_000_000, [], defineScene({
         id: 'many', name: '', sees: '', from: 'fleet',
         make(kit: SceneKit) {
-          const b = where === 'home' ? homeBerth(kit.st, seed) : null, pier = b && homePierAt(kit.st, seed), t = haverstock(kit.st)!;
+          const pier = where === 'home' ? homePierBuilt(kit.st, seed) : null, b = pier && berthNow(kit.st, seed), t = haverstock(kit.st)!;
           const at = pier ?? { x: t.berth.x + 0.5, z: t.berth.z + 0.5 };
           const first: Afloat[] = b ? [{ what: 'first', x: b.x, z: b.z, heading: b.heading, long: HULL[0], beam: HULL[1] }] : [];
           const ids = giveShips(kit.st, SIX), { lying, left } = bringIn(kit, ids, at.x, at.z, first);
           expect(!!pier).toBe(where === 'home');
+          if (b) expect(Math.hypot(at.x - b.x, at.z - b.z), 'the pier at home, not a town\'s').toBeLessThan(25);
           expect(left).toEqual([]);
           // (While she may moor, E is never "Join fleet" on a ship lying there: she sailed off, and her place was taken.)
           const w = (dock: unknown): ActWorld => ({ empire: kit.st.e, dock: () => dock }) as unknown as ActWorld;
@@ -49,12 +49,12 @@ describe('six ships at one pier (Sea 47)', () => {
           for (const id of ids) {
             const me = lying.find((h) => h.what === `ship:${id}`)!, rest = lying.filter((h) => h !== me);
             let far = 0;
-            for (const throttle of [1, -1]) for (const steer of [0, 1, -1]) {
+            for (const turn of [8, 3, 1.5]) for (const throttle of [1, -1]) for (const steer of [0, 1, -1]) {
               if (far > 5) break;
               const v = voyageOf(kit, id, me, () => rest);
               v.takeHelm(id);
               for (let t = 0; t < 20; t += 1 / 30) {
-                [v.throttle, v.steer] = [throttle, t < 8 ? steer : 0];
+                [v.throttle, v.steer] = [throttle, t < turn ? steer : 0];
                 v.step(1 / 30, WIND);
                 far = Math.max(far, Math.hypot(v.boat.x - me.x, v.boat.z - me.z));
               }
