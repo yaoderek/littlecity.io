@@ -1,7 +1,7 @@
 // R-C01 · tier 1 · Cannon (Empire only, design 7; pieces owner).
 //
 //   every cannon     → the role 'cannon', and a tag aim:<0–15>: its muzzle turned toward the
-//                      nearest open sea (src/rules/roles/cannon-aim.ts), wherever it stands: the
+//                      nearest open sea, or (Home 40) the way she turned it (src/rules/roles/cannon-aim.ts), wherever it stands: the
 //                      ground, a tower or keep, a quay, a lighthouse gallery
 //
 // Declares the 'cannon-muzzle' socket; the cannon generator gives its frame. A generator sees only
@@ -21,8 +21,8 @@ export default defineRule<{ aim: number }>({
     const out: Candidate<{ aim: number }>[] = [];
     for (const s of facts.structures.values()) {
       if (s.kind !== 'cannon') continue;
-      const cell = s.cells[0]!;
-      out.push({ anchor: cell, structure: s.id, data: { aim: seaAim(facts.terrain, cell, (x, z) => facts.kinds.has(key(x, 0, z))) } });
+      const cell = s.cells[0]!, front = facts.world.blocks.get(cell)?.front;
+      out.push({ anchor: cell, structure: s.id, data: { aim: front ? (front - 1) * 4 : seaAim(facts.terrain, cell, (x, z) => facts.kinds.has(key(x, 0, z))) } });
     }
     return out;
   },

@@ -36,7 +36,7 @@ import { carryTable } from './carry';
 import { takeCelebrations, type Celebration } from './celebrate';
 import { cellCentre, changedStructures, diffTowns, edgeCentre, footOf, isFloorStructure, type EditDiff } from './diff';
 
-type ActKind = 'land' | 'wobble' | 'morph' | 'vanish' | 'ride' | 'unlock';
+type ActKind = 'land' | 'wobble' | 'morph' | 'vanish' | 'ride' | 'unlock' | 'turn';
 
 interface Act {
   kind: ActKind;
@@ -55,6 +55,8 @@ interface Act {
   dz: number;
   /** Ride (shaping the land): the column rose (1) or sank (-1) under it. */
   dy?: number;
+  /** Turn: how far round it stood before (radians). */
+  yaw?: number;
   /** Land: the dust has been thrown. */
   dusted: boolean;
   /** Its matrix now (published through carry.ts). */
@@ -146,6 +148,9 @@ export function sinkAt(t: number): { drop: number; tall: number } {
   return { drop: 0, tall: 1 - 0.06 * Math.sin(u * Math.PI) * (1 - u) };
 }
 
+/** (Home 40) A turn: its time (s), how high it hops (world units), and when it is down again. */
+const TURN_TIME = 0.42, TURN_HIGH = 0.42, TURN_DOWN = 0.74;
+
 /** Sideways scale that keeps a squashed thing's bulk about the same. */
 const bulge = (tall: number): number => 1 + (1 - tall) * 0.55;
 
@@ -175,6 +180,12 @@ function poseAct(a: Act): void {
     // Up out of its own foot, past its height and back: from nothing, not from a drop.
     const s = t >= 1 ? 1 : Math.max(0.02, pop(t));
     squash(a.px, a.py, a.pz, s, s, s, 0, 0, 0, a.m);
+  } else if (a.kind === 'turn') {
+    // (Home 40) A small hop, coming round in it, and down with a little squash.
+    const up = t < TURN_DOWN ? Math.sin((t / TURN_DOWN) * Math.PI) * TURN_HIGH : 0, left = (a.yaw ?? 0) * (1 - easeInOut(Math.min(1, t / TURN_DOWN)));
+    const h = t < TURN_DOWN ? 1 : 1 - 0.09 * Math.sin(((t - TURN_DOWN) / (1 - TURN_DOWN)) * Math.PI) * Math.max(a.amp, 0.4);
+    const c = Math.cos(left), n = Math.sin(left), w = bulge(h);
+    place(a.px - (a.px * c + a.pz * n) * w, a.py + up - a.py * h, a.pz - (a.pz * c - a.px * n) * w, left, w, h, w, a.m);
   } else if (a.kind === 'morph') {
     const h = 1 + (morphAt(t) - 1) * Math.max(a.amp, 0.4);
     const w = bulge(h);
@@ -390,6 +401,16 @@ function shapeChanged(state: State, ctx: SystemContext, prev: ShapePlan, next: S
     if (!s || busy.has(s.id)) continue;
     busy.add(s.id);
     start(state, ctx, next, 'morph', s, cellFloorCenter(c), FEEDBACK.morphTime);
+  }
+  // (Home 40) Turned where it stands.
+  for (const q of d.turned) {
+    const id = next.structureAt.get(q.cell), s = id === undefined ? undefined : next.structures.get(id);
+    if (!s || busy.has(s.id)) continue;
+    busy.add(s.id);
+    let x = 0, y = Infinity, z = 0;
+    for (const c of s.cells) [x, y, z] = [x + (keyX(c) + 0.5) / s.cells.length, Math.min(y, cellFloorCenter(c)[1]), z + (keyZ(c) + 0.5) / s.cells.length];
+    const act = start(state, ctx, next, 'turn', s, [x, y, z], TURN_TIME);
+    if (act) act.yaw = (q.quarters * Math.PI) / 2;
   }
   // The Change tool and paint: the piece changed where it stands.
   for (const c of d.altered) {
@@ -645,7 +666,7 @@ export default defineSystem<State>({
         }
         poseAct(a);
         for (const h of a.carried) h.setMatrix(mulInto(state.scratch, a.m, h.base));
-        if (a.kind === 'land' && !a.dusted && a.age >= a.time * FEEDBACK.landImpact) {
+        if (!a.dusted && ((a.kind === 'land' && a.age >= a.time * FEEDBACK.landImpact) || (a.kind === 'turn' && a.age >= a.time * TURN_DOWN))) {
           a.dusted = true;
           dust(state, ctx, a.px, a.py, a.pz, 1);
         }

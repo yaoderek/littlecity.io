@@ -10,6 +10,7 @@ import { town } from '@/empire/lights/testing';
 import type { TownBuilder } from '@/scenario/builder';
 import { lightsGame } from './gate';
 import { standingOf, standingUnder } from './take-back';
+import { turnEdits } from './turn';
 
 /** Her town on `ground` (the world's own pieces), played through the gate as the hand does. */
 function hers(o: { owned?: Partial<Record<SpecialPiece, number>>; blocks?: number; ground?: (b: TownBuilder) => void } = {}) {
@@ -57,17 +58,17 @@ describe('what she takes back comes back', () => {
   });
 
   test('a Lighthouse of three storeys comes back whole', () => {
-    const { game, look, held, take } = hers({ owned: { lighthouse: 3 } });
+    const { e, game, look, held, take } = hers({ owned: { lighthouse: 1 }, blocks: 2 });
     for (const y of [1, 2, 3]) expect(game.edit(put('lighthouse', 20, 20, y)).ok).toBe(true);
     look();
     take(key(20, 2, 20));
-    expect(held('lighthouse')).toBe(3);
+    expect([held('lighthouse'), e.blocks]).toEqual([1, 2]);
     expect(game.world.blocks.size).toBe(0);
   });
 
   test('her last Block, laid over a wood of the world’s, is undone, and the wood stands again', () => {
     const { e, game, look } = hers({ blocks: 1, ground: (b) => void b.put('tree', 20, 20) });
-    expect(game.edit(put('house', 20, 20)).ok).toBe(true);
+    expect(game.editAll([{ type: 'eraseBlock', cell: key(20, 1, 20) }, put('house', 20, 20)])).toBe(2);
     look();
     const left = e.blocks;
     expect(game.undo()).toBe(true);
@@ -123,8 +124,43 @@ describe('what she takes back comes back', () => {
   });
 });
 
+describe('R turns what stands', () => {
+  const turning = (h: ReturnType<typeof hers>, cell: CellKey): Edit[] | null => {
+    const s = standingOf(h.game.world, h.e.pieces!(h.game.world)).find((x) => x.cells.includes(cell))!;
+    return turnEdits(s, { game: h.game, kept: () => false, harbour: () => null });
+  };
+  test('a Factory comes round about its middle, the very same blocks, at no price; four turns bring it home, each one step to undo', () => {
+    const h = hers({ owned: { factory: 1 } });
+    h.game.editAll(whole('factory', 20, 20));
+    h.look();
+    const world = h.game.world, seqs = [...world.blocks.values()].map((b) => b.seq).sort();
+    for (let i = 0; i < 4; i++) {
+      const at = [...h.game.world.blocks.keys()][0]!;
+      expect(h.game.editRun(turning(h, at)!)).toBe(1);
+      h.look();
+      expect([...h.game.world.blocks.values()].map((b) => b.seq).sort()).toEqual(seqs);
+      expect(h.held('factory')).toBe(0);
+      if (i === 0) expect([...h.game.world.blocks.keys()].sort()).not.toEqual([...world.blocks.keys()].sort());
+    }
+    expect([...h.game.world.blocks.keys()].sort()).toEqual([...world.blocks.keys()].sort());
+    for (let i = 0; i < 4; i++) expect(h.game.undo()).toBe(true);
+    expect(h.game.world).toBe(world);
+  });
+
+  test('a house goes to another side, and one with no other side to go to stays', () => {
+    const free = hers({ blocks: 1 });
+    free.game.edit(put('house', 20, 20));
+    free.look();
+    expect(turning(free, key(20, 1, 20))).toHaveLength(1);
+    const shut = hers({ blocks: 1, ground: (b) => void [[19, 20], [21, 20], [20, 19]].forEach(([x, z]) => [1, 2].forEach((y) => b.block('marble', x!, y, z!))) });
+    shut.game.edit(put('house', 20, 20));
+    shut.look();
+    expect(turning(shut, key(20, 1, 20))).toBeNull();
+  });
+});
+
 test('a building is met where it is drawn: over its squares too, and not through what stands before it', () => {
-  const { game, look, e } = hers({ owned: { windmill: 2 } });
+  const { game, look, e } = hers({ owned: { windmill: 1 }, blocks: 1 });
   for (const y of [1, 2]) game.edit(put('windmill', 20, 20, y));
   look();
   const all = standingOf(game.world, e.pieces!(game.world));

@@ -33,6 +33,7 @@ import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
 import { createTakeBack, wentBetween, type Standing, type TakeBack } from './take-back';
+import { createKeysTag, noRoom, turnEdits, turnsStanding, turnWord, type KeysTag } from './turn';
 import { AXE_CURSOR, createFelling, isAxeCursor, type Picker } from './fell';
 import { LIGHTHOUSE_REACH, SMALL_REACH, type Light } from '@/empire/light';
 import { setClaimLook } from '@/render/claim';
@@ -261,6 +262,12 @@ export interface LightsUi {
   givingBack<T>(act: () => T): T;
   /** (Home 40) Her building drawn at canvas pixels (x, y), nearer than `limit` (world units from the eye): every cell that goes when she takes it back. */
   standing?(x: number, y: number, limit?: number): Standing | null;
+  /** (Home 40) The edits that turn a building of hers that stands (null: no room), whether it is one that turns, and the words for it. */
+  turning?(s: Pick<Standing, 'kind' | 'cell'>): Edit[] | null;
+  turns?(kind: Standing['kind']): boolean;
+  readonly words?: { turn: string; noRoom: string };
+  /** (Home 40) The keys by the pointer (null: none). */
+  keys?: KeysTag['show'];
   /** (Home 40) This block is one she placed. */
   hers?(b: { seq: number }): boolean;
   /** (Slice 04d) A piece's size when first picked up, if not 1: Garden lays four squares (two by two), a field's patch. */
@@ -878,6 +885,7 @@ export function createLightsUi(o: {
   });
   // (Home 40) What she takes back flies to the bar (./take-back.ts).
   const takeBack: TakeBack | null = view ? createTakeBack({ stage: view.stage, hers: (w) => empire().pieces?.(w) ?? [], worldToScreen: (p) => view.worldToScreen(p), root: () => root, tray: () => tray?.el ?? null }) : null;
+  const keysTag = createKeysTag();
   /** Where the Blocks on their way back stood. */
   let cameFrom: readonly CellKey[] = [];
   // (Fighting 34) Over the gold itself: how safe it is, in one line.
@@ -1088,6 +1096,7 @@ export function createLightsUi(o: {
       if (unlocks) r.append(unlocks.el);
       r.append(newBlocks.el);
       if (takeBack) r.append(takeBack.el);
+      r.append(keysTag.el);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (raidTools) r.append(raidTools.el);
@@ -1232,6 +1241,10 @@ export function createLightsUi(o: {
       if (!takeBack || !view?.screenToRay || isMap()) return null;
       return takeBack.under(o.game.world, view.screenToRay(x, y), limit);
     },
+    turning: (s) => turnEdits(s, { game: o.game, kept: (c) => api.kept!(c), harbour: (shape) => (view ? harboursideOf(view.stage, shape) : null) }),
+    turns: turnsStanding,
+    words: { turn: turnWord(), noRoom: noRoom() },
+    keys: keysTag.show,
     hers: (b) => empire().hers?.(b) ?? false,
     chop(x, y, pick) {
       if (!felling || !axeOn() || !felling.chop(x, y, pick)) return false;

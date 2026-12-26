@@ -61,8 +61,8 @@ export const onWater = (kind: PlacedKind | string): kind is WaterKind => kind in
 /** (Home 30) How many values a block's `color` may take: the palette's, or one for each square of a whole that has more. */
 export const colorsOf = (kind: PlacedKind | string): number => (isWhole(kind) ? Math.max(PALETTE_SIZE, SQUARES[kind].length) : PALETTE_SIZE);
 /** She turns it as she likes (R); a Quarry runs to its rock, whichever way that is. */
-/** (Home 32) The single pieces with a front she may turn: a house's or a windmill's door, a stall's counter. */
-export const FRONTED: readonly string[] = ['house', 'stall', 'windmill'];
+/** (Home 32) The single pieces with a front she may turn: a house's or a windmill's door, a stall's counter; (Home 40) a cannon's muzzle. */
+export const FRONTED: readonly string[] = ['house', 'stall', 'windmill', 'cannon'];
 export const hasFront = (kind: PlacedKind | string): boolean => FRONTED.includes(kind);
 
 export const turnsWhole = (kind: PlacedKind | string): kind is WholeKind => isWhole(kind) && kind !== 'quarry';

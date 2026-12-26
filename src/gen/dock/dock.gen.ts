@@ -84,6 +84,8 @@ function layoutOf(s: Structure, plan: ShapePlan): Map<CellKey, DockCell> {
   }
   const out = new Map<CellKey, DockCell>();
   for (const c of s.cells) {
+    // (Home 40) The way she turned its boards.
+    const turned = plan.world.blocks.get(c)?.front;
     const side = sides.get(c)!;
     // Planks follow the arm a cell is in; where arms meet, the one that runs straight through. A cell in
     // the body of a wide deck (part of a 2 × 2 block of it) follows the dock's run.
@@ -92,7 +94,7 @@ function layoutOf(s: Structure, plan: ShapePlan): Map<CellKey, DockCell> {
     const body = [[-1, -1], [1, -1], [-1, 1], [1, 1]].some(([dx, dz]) => has(dx!, 0) && has(0, dz!) && has(dx!, dz!));
     const ew = side[E] === 'dock' || side[W] === 'dock', ns = side[N] === 'dock' || side[S] === 'dock';
     const throughX = side[E] === 'dock' && side[W] === 'dock', throughZ = side[N] === 'dock' && side[S] === 'dock';
-    const axis: Axis = body ? main : ew && !ns ? 'x' : ns && !ew ? 'z' : throughX && !throughZ ? 'x' : throughZ && !throughX ? 'z' : main;
+    const axis: Axis = turned ? (turned % 2 ? 'z' : 'x') : body ? main : ew && !ns ? 'x' : ns && !ew ? 'z' : throughX && !throughZ ? 'x' : throughZ && !throughX ? 'z' : main;
     // No tuck under a neighbour whose faces stand on the cell line (another dock's deck, an arch, a marble
     // block): there is no gap to hide, and the tuck would lie in the plane of its top.
     const flush = (d: number): boolean => {

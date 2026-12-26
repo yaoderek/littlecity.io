@@ -120,7 +120,7 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
   const travel = (way: 'undo' | 'redo'): boolean => {
     looked();
     // (Home 40) A town opened again keeps no steps: an undo takes up what she laid last.
-    if (way === 'undo' && !game.canUndo) {
+    if (way === 'undo' && game.canUndo === false) {
       const last = laidLast();
       return last !== null && (game.goBack?.(last.cells.map((cell) => ({ type: 'eraseBlock', cell }))) ?? false);
     }

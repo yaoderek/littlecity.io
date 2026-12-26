@@ -2,7 +2,8 @@
 /* global setTimeout */
 // (Home 40) Plays what she takes back with a real mouse: `?empire=new&ready=take-back`. Every special building standing is
 // right-clicked at several places on its drawing, with a piece in hand and with none; then undo. Prints what came back.
-//   tools/turn.sh gpu node tools/take-back.mjs [--only stall,seafort] [--hand none|house] [--shots]
+// `--turn`: points at each instead and presses R, then undoes it.
+//   tools/turn.sh gpu node tools/take-back.mjs [--turn] [--only stall,seafort] [--hand none|house] [--shots]
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchBrowser, openPage } from './lib/browser.mjs';
@@ -27,15 +28,16 @@ try {
     for (const k of Object.keys(held)) if (!held[k]) delete held[k];
     return { blocks: e.blocks, gold: e.gold, held, size: window.__lc.world().blocks.size };
   });
-  const list = await page.evaluate(() => {
-    const lc = window.__lc, base = lc.lights.snapshot().baseSeq, by = new Map();
+  // The last of each kind she laid, all its cells.
+  const list = await page.evaluate(async () => {
+    const lc = window.__lc, base = lc.lights.snapshot().baseSeq, last = new Map(), w = lc.world();
+    const g = await import('/src/core/grid.ts'), { wholeAt } = await import('/src/core/whole.ts');
     const K = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'sawpit', 'quarry', 'brickworks', 'factory', 'marketpost', 'countinghouse', 'glassworks', 'exchange', 'mint', 'fishmarket', 'greatmarket', 'drydock', 'seafort'];
-    for (const [c, b] of lc.world().blocks) if (b.seq >= base && K.includes(b.kind)) (by.get(b.kind) ?? by.set(b.kind, []).get(b.kind)).push(c);
-    return [...by];
+    for (const [c, b] of w.blocks) if (b.seq >= base && K.includes(b.kind) && !(w.blocks.get(last.get(b.kind))?.seq > b.seq)) last.set(b.kind, c);
+    return [...last].map(([k, c]) => [k, k === 'windmill' || k === 'lighthouse' ? [...w.blocks].filter(([q, b]) => b.kind === k && g.keyX(q) === g.keyX(c) && g.keyZ(q) === g.keyZ(c)).map(([q]) => q) : wholeAt(w.blocks, c)]);
   });
   console.log('standing:', list.map(([k, c]) => `${k}(${c.length})`).join(' '));
   const only = flags.only ? String(flags.only).split(',') : null;
-  const bits = await page.evaluate(async () => { const g = await import('/src/core/grid.ts'); return { h: g.CELL_H, k: [g.keyX(1), g.keyY(1), g.keyZ(1)] }; });
   if (flags.hand === 'none') await page.evaluate(() => window.__lc.ui.tray?.setIdle?.(true));
   for (const [kind, cells] of list) {
     if (only && !only.includes(kind)) continue;
@@ -49,6 +51,24 @@ try {
     await wait(150);
     if (flags.shots) await page.screenshot({ path: path.join(OUT, `tb-${kind}.png`) });
     const said = [];
+    if (flags.turn) {
+      const [sx, sy] = await page.evaluate((p) => window.__lc.view.worldToScreen(p), [cx, box.y0 + 0.4, cz]);
+      const look = () => page.evaluate((k) => JSON.stringify([...window.__lc.world().blocks].filter(([, b]) => b.kind === k).map(([c, b]) => [c, b.rot, b.front ?? 0, b.color, b.seq]).sort((a, b) => a[4] - b[4])), kind);
+      await page.mouse.move(sx + 1, sy);
+      await wait(350);
+      const tag = await page.evaluate(() => { const t = document.querySelector('[data-ui="keys-tag"]'); return t.hidden ? 'no keys' : [...t.children].filter((c) => !c.hidden).map((c) => c.textContent).join(' + '); });
+      const was = await look();
+      await page.keyboard.press('r');
+      if (flags.shots) await page.screenshot({ path: path.join(OUT, `turn-${kind}-hop.png`) });
+      const line = await page.evaluate(() => document.querySelector('[data-ui="refusal"]')?.textContent ?? '');
+      await wait(700);
+      const now = await look();
+      if (flags.shots) await page.screenshot({ path: path.join(OUT, `turn-${kind}.png`) });
+      if (now !== was) await page.keyboard.press('Meta+z');
+      await wait(200);
+      console.log(kind.padEnd(14), `[${tag}]`, now === was ? `stays ${line}` : 'turned', (await look()) === was ? '| undo ok' : '| undo WRONG');
+      continue;
+    }
     for (const [name, y] of [['foot', box.y0 + 0.15], ['roof', box.y1 + 0.3]]) {
       const [sx, sy] = await page.evaluate((p) => window.__lc.view.worldToScreen(p), [cx, y, cz]);
       const was = await state();

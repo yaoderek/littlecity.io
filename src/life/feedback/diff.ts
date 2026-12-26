@@ -6,6 +6,7 @@
 // and redo all get their answer too.
 
 import { CELL_H, keyX, keyY, keyZ, unedge, type CellKey, type EdgeKey, SIZE_X } from '@/core/grid';
+import { isWhole } from '@/core/whole';
 import type { World } from '@/core/world';
 import { newParts } from '@/resolve/parts';
 import { FLOOR_ID_BASE, type ShapePlan, type Structure, type StructureId } from '@/resolve/plan';
@@ -18,6 +19,8 @@ export interface EditDiff {
   erased: CellKey[];
   /** Cells whose block changed its kind, colour or turn in place (Change tool, paint). */
   altered: CellKey[];
+  /** (Home 40) Pieces turned where they stand: a cell of each (in `next`), and the quarter turns it has come round (0: only its front moved). None is in the lists above. */
+  turned: { cell: CellKey; quarters: number }[];
   floorsLaid: CellKey[];
   floorsLifted: CellKey[];
   edgesPlaced: EdgeKey[];
@@ -67,15 +70,16 @@ export function edgeCentre(e: EdgeKey): [number, number, number] {
 
 export function diffTowns(prev: ShapePlan, next: ShapePlan): EditDiff {
   const a: World = prev.world, b: World = next.world;
-  const d: EditDiff = { placed: [], erased: [], altered: [], floorsLaid: [], floorsLifted: [], edgesPlaced: [], edgesErased: [], morphed: [], ground: new Map(), carried: [], count: 0, centre: null };
+  const d: EditDiff = { placed: [], erased: [], altered: [], turned: [], floorsLaid: [], floorsLifted: [], edgesPlaced: [], edgesErased: [], morphed: [], ground: new Map(), carried: [], count: 0, centre: null };
   // (Platform 33) What the edits between them touched, when it is known: a big world is not gone through for a house.
   const t = deltaBetween(a, b) ?? undefined;
-  diffMaps(a.blocks, b.blocks, d.placed, d.erased, d.altered, (x, y) => x.kind === y.kind && x.color === y.color && x.rot === y.rot, t?.cells);
+  diffMaps(a.blocks, b.blocks, d.placed, d.erased, d.altered, (x, y) => x.kind === y.kind && x.color === y.color && x.rot === y.rot && x.front === y.front, t?.cells);
+  turnedIn(a, b, d);
   // A floor or an edge piece that changes kind in place is a fresh one.
   diffMaps(a.floors, b.floors, d.floorsLaid, d.floorsLifted, d.floorsLaid, (x, y) => x === y, t?.cells);
   diffMaps(a.edges, b.edges, d.edgesPlaced, d.edgesErased, d.edgesPlaced, (x, y) => x === y, t?.edges);
   if (prev.terrain !== next.terrain) carriedByGround(prev, next, d);
-  d.count = d.placed.length + d.erased.length + d.altered.length + d.floorsLaid.length + d.floorsLifted.length + d.edgesPlaced.length + d.edgesErased.length + d.ground.size + d.carried.length;
+  d.count = d.placed.length + d.erased.length + d.altered.length + d.turned.length + d.floorsLaid.length + d.floorsLifted.length + d.edgesPlaced.length + d.edgesErased.length + d.ground.size + d.carried.length;
   if (d.count === 0) return d;
   if (prev.kinds !== next.kinds) {
     // (A district that is the same plan has the same kinds.)
@@ -92,6 +96,7 @@ export function diffTowns(prev: ShapePlan, next: ShapePlan): EditDiff {
   for (const c of d.placed) add(cellCentre(c));
   for (const c of d.erased) add(cellCentre(c));
   for (const c of d.altered) add(cellCentre(c));
+  for (const q of d.turned) add(cellCentre(q.cell));
   for (const c of d.floorsLaid) add(cellCentre(c));
   for (const c of d.floorsLifted) add(cellCentre(c));
   for (const e of d.edgesPlaced) add(edgeCentre(e));
@@ -99,6 +104,33 @@ export function diffTowns(prev: ShapePlan, next: ShapePlan): EditDiff {
   for (const [i, dy] of d.ground) add([(i % SIZE_X) + 0.5, (next.terrain.height[i]! + (dy > 0 ? 0 : 0.5)) * CELL_H, Math.floor(i / SIZE_X) + 0.5]);
   d.centre = [x / n, y / n, z / n];
   return d;
+}
+
+/** (Home 40) A piece whose front came round, and a building laid whole that stands on other squares with the very same blocks: turned, not altered, taken away or put down. */
+function turnedIn(a: World, b: World, d: EditDiff): void {
+  const quarters = (from: number, to: number): number => ((to - from + 5) & 3) - 1;
+  d.altered = d.altered.filter((c) => {
+    const was = a.blocks.get(c)!, now = b.blocks.get(c)!;
+    if (was.seq !== now.seq || was.kind !== now.kind || was.color !== now.color) return true;
+    if (was.front === now.front) return true;
+    if (was.kind === 'dock') return true;
+    d.turned.push({ cell: c, quarters: was.kind === 'house' ? 0 : was.front && now.front ? quarters(was.front, now.front) : now.front ? 1 : -1 });
+    return false;
+  });
+  const moved = new Map<number, CellKey>();
+  for (const c of [...d.erased, ...d.altered]) if (isWhole(a.blocks.get(c)!.kind)) moved.set(a.blocks.get(c)!.seq, c);
+  if (!moved.size) return;
+  const gone = new Set<CellKey>(), come = new Set<CellKey>();
+  for (const c of [...d.placed, ...d.altered]) {
+    const now = b.blocks.get(c)!, from = moved.get(now.seq);
+    if (from === undefined || a.blocks.get(from)!.rot === now.rot) continue;
+    gone.add(from);
+    come.add(c);
+    if (now.color === 0) d.turned.push({ cell: c, quarters: quarters(a.blocks.get(from)!.rot, now.rot) });
+  }
+  d.placed = d.placed.filter((c) => !come.has(c));
+  d.erased = d.erased.filter((c) => !gone.has(c));
+  d.altered = d.altered.filter((c) => !come.has(c) && !gone.has(c));
 }
 
 /**

@@ -9,7 +9,7 @@
 //   back     what a taking back gives flies from where it stood to its place on the bar as a small picture: a special
 //            building's own, a Block for each Block. It is hers at once; the pictures only tell it.
 
-import { CELL_H, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { below, CELL_H, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { PlacedKind } from '@/core/kinds';
 import type { Vec3 } from '@/core/mat4';
 import { isWhole, wholeAt } from '@/core/whole';
@@ -117,7 +117,8 @@ export function wentBetween(was: World, now: World, hers: (b: { seq: number }) =
   for (const c of deltaBetween(was, now)?.cells ?? all()) {
     const b = was.blocks.get(c);
     if (!b || b.ruin || now.blocks.get(c)?.seq === b.seq || !hers(b)) continue;
-    if (!SPECIAL.has(b.kind)) out.blocks.push(c);
+    // (A storey on its own kind was a Block.)
+    if (!SPECIAL.has(b.kind) || (STACKS.has(b.kind) && was.blocks.get(below(c))?.kind === b.kind)) out.blocks.push(c);
     else if (!isWhole(b.kind) || b.color === 0) out.specials.push({ kind: b.kind, at: c });
   }
   return out;

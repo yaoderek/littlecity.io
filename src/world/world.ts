@@ -9,7 +9,7 @@ import { phrase, type Vars } from '@/core/phrase';
 import { above, below, columnIndex, edgeCells, edgeOf, inBounds, inColumnBounds, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4, type EdgeKey, KEY_LIMIT, SIZE_X } from '@/core/grid';
 import { AUTO_KINDS, EDGE_KINDS, FLOOR_KINDS, KINDS, PALETTE_SIZE, placedInfo, type EdgeKind, type PlacedKind } from '@/core/kinds';
 import { hash } from '@/core/rand';
-import { colorsOf, hasFront, isWhole, wholeAt } from '@/core/whole';
+import { colorsOf, hasFront, isWhole, wholeAt, wholeCells, type WholeKind } from '@/core/whole';
 import type { Block, Edit, EditResult, Rot, Terrain, World } from '@/core/world';
 import { isHouseStyle } from '@/style/houses';
 import { isRuin } from './damage';
@@ -173,6 +173,8 @@ export function lockedAt(x: number, z: number): boolean {
   return id !== 0 && !gate.open.has(id);
 }
 const lockedCell = (c: CellKey): boolean => c !== NO_CELL && lockedAt(keyX(c), keyZ(c));
+/** The squares a building turned comes to stand on. */
+const turnedCells = (e: Edit & { type: 'turnWhole' }): readonly CellKey[] => (isWhole(e.kind) ? (wholeCells(e.kind, e.first, e.rot) ?? []) : []);
 /** The player's edit touches locked land (damage and repairs, the town's own doing, never do). */
 function touchesLocked(e: Edit): boolean {
   switch (e.type) {
@@ -182,8 +184,11 @@ function touchesLocked(e: Edit): boolean {
     case 'eraseFloor':
     case 'setKind':
     case 'setRot':
+    case 'turn':
     case 'paint':
       return lockedCell(e.cell);
+    case 'turnWhole':
+      return lockedCell(e.cell) || turnedCells(e).some(lockedCell);
     case 'placeEdge':
     case 'eraseEdge':
       return edgeCells(e.edge).some(lockedCell);
@@ -212,6 +217,13 @@ function canPlaceBlockKind(w: World, t: Terrain, cell: CellKey, kind: PlacedKind
   }
   return yes;
 }
+
+/** The blocks with these cells empty (what stands beside a building being turned). */
+const without = (blocks: ReadonlyMap<CellKey, Block>, gone: readonly CellKey[]): ReadonlyMap<CellKey, Block> => {
+  const out = OverMap.of(blocks);
+  for (const c of gone) out.delete(c);
+  return out;
+};
 
 /** Would this edit be legal? Never throws; an illegal edit comes back with a plain reason. */
 export function canApply(w: World, t: Terrain, e: Edit): EditResult {
@@ -300,6 +312,27 @@ function verdict(w: World, t: Terrain, e: Edit): EditResult {
       if (!validRot(e.rot)) return no('unknown rotation');
       return yes;
     }
+    case 'turn': {
+      const b = cellInGrid(e.cell) ? w.blocks.get(e.cell) : undefined;
+      if (!b) return no('nothing there');
+      if (!hasFront(b.kind) && b.kind !== 'dock') return no('that does not turn');
+      return Number.isInteger(e.front) && e.front >= 1 && e.front <= 4 ? yes : no('unknown rotation');
+    }
+    case 'turnWhole': {
+      const b = cellInGrid(e.cell) ? w.blocks.get(e.cell) : undefined;
+      if (!b) return no('nothing there');
+      if (!isWhole(b.kind) || b.kind !== e.kind) return no('that does not turn');
+      const was = wholeAt(w.blocks, e.cell), cells = validRot(e.rot) ? wholeCells(b.kind, e.first, e.rot) : null;
+      if (!cells || was.length !== cells.length) return no('unknown rotation');
+      const bare: World = { ...w, blocks: without(w.blocks, was) };
+      for (const c of cells) {
+        if (insideTerrain(t, c)) return no('inside the ground');
+        if (bare.blocks.has(c)) return no('something is already there');
+        const v = canPlaceBlockKind(bare, t, c, b.kind);
+        if (!v.ok) return v;
+      }
+      return yes;
+    }
     case 'paint': {
       if (!cellInGrid(e.cell)) return no('outside the map');
       if (!w.blocks.has(e.cell)) return no('nothing there');
@@ -372,7 +405,8 @@ export function applyEdit(w: World, t: Terrain, e: Edit): World {
     else {
       const cells: CellKey[] = [], edges: EdgeKey[] = [];
       // (A building laid whole goes whole.)
-      for (const c of e.type === 'eraseBlock' ? wholeAt(w.blocks, cell) : [cell]) {
+      const all = e.type === 'eraseBlock' ? wholeAt(w.blocks, cell) : e.type === 'turnWhole' ? [...wholeAt(w.blocks, cell), ...wholeAt(next.blocks, e.first)] : [cell];
+      for (const c of all) {
         for (const q of [c, above(c)]) {
           if (q === NO_CELL) continue;
           cells.push(q);
@@ -444,6 +478,21 @@ function applied(w: World, t: Terrain, e: Edit): World {
       const blocks = owned(w.blocks);
       blocks.set(e.cell, { ...w.blocks.get(e.cell)!, rot: e.rot });
       return { ...w, blocks };
+    }
+    case 'turn': {
+      const blocks = owned(w.blocks);
+      blocks.set(e.cell, { ...w.blocks.get(e.cell)!, front: e.front });
+      return { ...w, blocks };
+    }
+    case 'turnWhole': {
+      const blocks = owned(w.blocks), was = wholeAt(w.blocks, e.cell), { kind } = w.blocks.get(e.cell)!;
+      const parts = new Map(was.map((c) => [w.blocks.get(c)!.color, w.blocks.get(c)!])), cells = wholeCells(kind as WholeKind, e.first, e.rot)!;
+      for (const c of was) blocks.delete(c);
+      cells.forEach((c, part) => blocks.set(c, { ...parts.get(part)!, rot: e.rot }));
+      let next: World = { ...w, blocks };
+      for (const c of was) if (!cells.includes(c)) next = afterErase(next, t, c);
+      for (const c of cells) next = afterBlockChange(next, t, c);
+      return next;
     }
     case 'paint': {
       const blocks = owned(w.blocks);

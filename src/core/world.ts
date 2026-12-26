@@ -29,8 +29,8 @@ export interface Block {
   style?: number;
   /**
    * (Home 32) The side she has turned its front to, a Dir4 + 1 (1–4); absent: the dressing rules choose, as they always
-   * have. Only a house, a stall or a windmill keeps one (FRONTED), and only Empire's hand sets it: Free build and every
-   * share code know none. Read by J06 (the main door) and R-S01 (a stall's counter), where it can stand on that side.
+   * have. Only a house, a stall, a windmill or (Home 40) a cannon keeps one (FRONTED), and a Dock the way of its boards; and
+   * only Empire's hand sets it: Free build and every share code know none. Read by J06 (the main door) and R-S01 (a stall's counter), where it can stand on that side.
    */
   front?: Front;
   /**
@@ -90,6 +90,10 @@ export type Edit =
   | { type: 'eraseEdge'; edge: EdgeKey }
   | { type: 'setKind'; cell: CellKey; kind: PlacedKind }
   | { type: 'setRot'; cell: CellKey; rot: Rot }
+  /** (Home 40) Turns the front of a piece that stands (FRONTED), or the boards of a Dock. Empire's hand only. */
+  | { type: 'turn'; cell: CellKey; front: Front }
+  /** (Home 40) Turns the building laid whole that `cell` is of: it stands from `first`, running `rot`, the very same blocks. Empire's hand only. */
+  | { type: 'turnWhole'; cell: CellKey; kind: PlacedKind; first: CellKey; rot: Rot }
   | { type: 'paint'; cell: CellKey; color: number }
   /** Mischief: sets a block's damage (a packed value from src/world/damage.ts; 0 = sound). */
   | { type: 'setRuin'; cell: CellKey; ruin: number }
