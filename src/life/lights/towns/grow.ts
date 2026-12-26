@@ -9,6 +9,7 @@ import '@/life/lights/wonders/make';
 import '@/life/lights/places/make';
 import { setNearMaker } from '@/world/big/near-places';
 import { setTownGrower } from '@/world/big/towns';
+import { fisher, hall, reef, shepherd, wood } from './haverstock/isles';
 import { haverstock } from './haverstock/town';
 
 setTownGrower((terrain, seed) => {
@@ -20,4 +21,4 @@ setTownGrower((terrain, seed) => {
 });
 
 // (World 21) The first town and the islands round it, composed (from landing 11).
-setNearMaker('haverstock', haverstock);
+for (const [kind, make] of Object.entries({ haverstock, fisher, shepherd, wood, hall, reef })) setNearMaker(kind, make);

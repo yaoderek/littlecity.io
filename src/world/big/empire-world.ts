@@ -34,6 +34,7 @@ import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import { generateTerrain } from '@/terrain/terrain';
 import { MAT_RIVER } from '@/terrain/terrain2';
 import { placeFinds, type Find } from './finds';
+import { ISLES_REACH } from './near-places';
 import { reserveTowns, settleTowns, type WorldTown } from './towns';
 import { settleNations, type WorldNation } from './nations';
 import { placeLighthouses, wonderLights, type WorldLighthouse } from './lighthouses';
@@ -120,6 +121,8 @@ export interface PlanLand {
   /** An islet (small, nobody on it). */
   islet: boolean;
   holds: Holding[];
+  /** (World 21) One of the first town's own islands (./near-places.ts ISLES). */
+  theirs?: true;
 }
 
 export interface WorldPlan {
@@ -797,6 +800,9 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     composed: landingV >= 11,
   });
   const townLands = new Set(reserved.map((r) => r.land.id));
+  for (const l of lands) if (l.theirs) townLands.add(l.id);
+  /** (World 21) The composed town's own waters: no island of the bands is drawn in them. */
+  const its = landingV >= 11 ? reserved[0] : undefined;
 
   // The bands between: positions at a share inside each band, at an angle into the map (a little past
   // square to either side: the margins refuse what would come too near an edge).
@@ -806,6 +812,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
       const s = randRange(b.from + 0.015, Math.min(b.to, 1) - 0.015, seed, tag, 's', i);
       const a = randRange(-0.45, Math.PI / 2 + 0.45, seed, tag, 'a', i);
       const r = R0 + s * (D - R0);
+      if (its && Math.hypot(M.x + Math.cos(a) * r - its.x, M.z + Math.sin(a) * r - its.z) < ISLES_REACH) continue;
       if (tryLand(band, hash(seed, tag, i) | 0, randRange(scale[0], scale[1], seed, tag, 'k', i), M.x + Math.cos(a) * r, M.z + Math.sin(a) * r, islet)) made++;
     }
   };

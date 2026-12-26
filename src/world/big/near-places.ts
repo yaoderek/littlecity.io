@@ -35,6 +35,17 @@ export function nearPlace(kind: string): NearPlace {
   return p;
 }
 
+/** The islands laid round the first town, each where it is seen past the town from the water before it: columns to its left hand and behind it, as she sails in. */
+export const ISLES: readonly { kind: string; left: number; back: number }[] = [
+  { kind: 'reef', left: -20, back: -11 },
+  { kind: 'fisher', left: 23, back: -8 },
+  { kind: 'wood', left: 21, back: 17 },
+  { kind: 'shepherd', left: -26, back: 9 },
+  { kind: 'hall', left: -2, back: 29 },
+];
+/** No island but the town's own lies within this of its middle. */
+export const ISLES_REACH = 44;
+
 /** The quarter turns that bring a place's front (north on its own map) nearest the way (dx, dz). */
 export function turnToward(dx: number, dz: number): number {
   return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0;
