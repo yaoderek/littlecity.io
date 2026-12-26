@@ -22,7 +22,7 @@ import { crownMesh } from '../life/splash';
 import { strokeMesh } from '../meshes';
 import { boomMesh, flameMesh, lidMesh, missileMesh, skimMesh, tracerMesh, tubeMesh, windMesh } from './art';
 import { FLIGHT, noseOf } from './flight';
-import { flownOn, type Flown } from './pilot';
+import { missileOn, type Flown } from './pilot';
 import { missileSound, type MissileSound } from './sound';
 import { LAST } from './timer';
 
@@ -135,7 +135,7 @@ export default defineSystem<State>({
   order: 47,
   create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, second: 0, of: null, body: null, flames: [], hatch: null, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, booms: 0, gone: 0, warm: [], clock: 0, boil: 0, burst: false, wakeAt: 0, sheets: [], skim: 0, close: 0, m: [...HIDDEN] }),
   update(st, dt) {
-    const o = flownOn(st.stage);
+    const o = missileOn(st.stage);
     if (!o && !st.of && !st.trail.length && !st.fx.count) return;
     st.clock += dt;
     st.fx.step(dt);

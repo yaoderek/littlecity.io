@@ -37,7 +37,7 @@ import { slotOf } from '@/world/big/chart';
 import { ruinStage } from '@/world/damage';
 import gun from '../sea/acts/gun.rules';
 import { noseOf } from '../sea/missile/flight';
-import { flownOn } from '../sea/missile/pilot';
+import { missileOn } from '../sea/missile/pilot';
 import { standSolid } from '../fighting/blast/solid';
 import { PLATEAU } from '../wonders/great-lighthouse';
 import { greatOnWonder } from './chain';
@@ -349,7 +349,7 @@ function fallingOf(st: State, w: Tower): Falling | null {
 
 /** (Fighting 38) What was struck breaks; the tower a missile flies at is made ready; what is down is told, and goes up again. */
 function breakTowers(st: State, dt: number): void {
-  const o = flownOn(st.stage), f = o && o.phase !== 'blast' ? o.f : null;
+  const o = missileOn(st.stage), f = o && o.phase !== 'blast' ? o.f : null;
   countBalls(st, dt);
   for (const b of takeBlows(st.stage)) {
     for (const w of st.towers.values()) {

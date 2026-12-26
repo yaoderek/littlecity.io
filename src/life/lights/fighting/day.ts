@@ -6,9 +6,11 @@
 import { partPhases } from '@/life/signals';
 
 /** The scene opens at a good moment of the day (as `&at=day` puts it: three tenths into the day). */
-export function inTheDay(state: Record<string, unknown>): void {
-  const p = partPhases().day;
-  const phase = p.start + (p.end - p.start) * 0.3;
+export const inTheDay = (state: Record<string, unknown>): void => inThe(state, 'day', 0.3);
+/** (Fighting 41) …or in the night, or so far into any part of the day. */
+export function inThe(state: Record<string, unknown>, part: 'day' | 'dusk' | 'night' | 'dawn', share: number): void {
+  const p = partPhases()[part];
+  const phase = p.start + (p.end - p.start) * share;
   Object.defineProperty(state, 'sky', {
     configurable: true,
     enumerable: true,
