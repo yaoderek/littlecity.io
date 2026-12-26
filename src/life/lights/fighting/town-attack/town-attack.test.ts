@@ -116,12 +116,13 @@ describe('when they come', () => {
     expect(t.ctx.s.raid.count).toBe(n);
   });
 
-  test('with no ship that fights: one light ship for her guns, one longship if she has none', () => {
+  test('with no ship that fights one ship comes: from the sea for her guns to meet, a longship if she has none', () => {
     const t = middle();
     due(t, 8);
     t.ctx.s.ships = [];
+    t.e.sky('night', 0.5);
     t.run(3);
-    expect(t.api.now!.ships.map((s) => s.hits)).toEqual([ATTACK.lone]);
+    expect(t.api.now!.ships.map((s) => s.kind)).toEqual(['sloop']);
     const u = middle('none'), came: number[] = [];
     due(u, 8);
     u.ctx.s.ships = [];
