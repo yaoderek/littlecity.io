@@ -58,7 +58,7 @@ interface State {
 }
 
 /** The small nuke where a shell came down (`y`: what stood there, or the sea). (Sea 43) A fire ship goes up in it too. */
-export function smallNuke(st: { fx: Fx; stage: LifeStage }, f: Pick<ShellFall, 'x' | 'y' | 'z' | 'foes'>, e: Partial<Pick<Empire, 'foes'>>): void {
+export function smallNuke(st: { fx: Fx; stage: LifeStage }, f: Pick<ShellFall, 'x' | 'y' | 'z' | 'foes'> & { radius?: number }, e: Partial<Pick<Empire, 'foes'>>): void {
   const fx = st.fx, x = f.x, z = f.z, y = f.y ?? SEA_Y;
   // (Fighting 23) Into the sea it is no fireball: a great burst of water, a ring of spray round it, white mist.
   if (f.y === undefined) return waterBurst(st, f, e);
@@ -112,28 +112,29 @@ export function smallNuke(st: { fx: Fx; stage: LifeStage }, f: Pick<ShellFall, '
 
 /** (Fighting 23) A shell into the sea: a tall column of water, a ring of splashes thrown out round it, the shock ring
  * racing over the water, white spray settling; every hull struck shows the hit. */
-function waterBurst(st: { fx: Fx; stage: LifeStage }, f: Pick<ShellFall, 'x' | 'z' | 'foes'>, e: Partial<Pick<Empire, 'foes'>>): void {
-  const fx = st.fx, x = f.x, z = f.z;
+function waterBurst(st: { fx: Fx; stage: LifeStage }, f: Pick<ShellFall, 'x' | 'z' | 'foes'> & { radius?: number }, e: Partial<Pick<Empire, 'foes'>>): void {
+  // (Fighting 40) A town's Mortar bursts as wide as it hurts too.
+  const fx = st.fx, x = f.x, z = f.z, wide = f.radius ?? MORTAR.radius, big = wide / MORTAR.radius;
   // (First: past the player's cap of pieces nothing more is drawn.)
   // White water thrown up all round, as wide as what it hurts (MORTAR.radius).
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * Math.PI * 2, high = 2.4 + 1.1 * Math.sin(i * 2.4);
     fx.play('m-spray', sprayMesh, 1.3, (t, m) => {
-      const r = MORTAR.radius * (0.55 + 0.4 * easeOut(t)), s = 1.25 * Math.min(1, t * 8) * (1 - t) ** 0.6;
+      const r = wide * (0.55 + 0.4 * easeOut(t)), s = 1.25 * Math.min(1, t * 8) * (1 - t) ** 0.6;
       place(x + Math.cos(a) * r, SEA_Y + 0.1 + high * 4 * t * (1 - t) * 0.6, z + Math.sin(a) * r, a, s, s * 1.2, s, m);
     }, 0.06 + (i % 3) * 0.03);
   }
-  splashAt(fx, st.stage, x, z, 4.4);
+  splashAt(fx, st.stage, x, z, 4.4 * big);
   for (let i = 0; i < ARCS; i++) {
     const a = (i / ARCS) * Math.PI * 2;
     fx.play('m-ring', shockRingMesh, NUKE.ringLife, (t, m) => {
-      const r = 0.6 + NUKE.ring * easeOut(t);
+      const r = 0.6 + NUKE.ring * big * easeOut(t);
       place(x, SEA_Y + 0.06, z, -a, r, 1, r, m);
     });
   }
   for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.4, r = MORTAR.radius * 0.42;
-    splashAt(fx, st.stage, x + Math.cos(a) * r, z + Math.sin(a) * r, 2.1 + (i % 2) * 0.4);
+    const a = (i / 4) * Math.PI * 2 + 0.4, r = wide * 0.42;
+    splashAt(fx, st.stage, x + Math.cos(a) * r, z + Math.sin(a) * r, 2.1 * big + (i % 2) * 0.4);
   }
   const foes = e.foes?.() ?? [];
   f.foes.forEach((id, i) => {

@@ -1,12 +1,13 @@
 // Her town as an attack from the sea sees it (Fighting 30). Pure.
 //
 //   targets   what can be broken: what earns, the houses, the shipyards; each by the cell its damage is told by
-//   guns      what fires back by itself: a Cannon; a Tower's lookouts and a castle's garrison with a light gun on top (one a
+//   guns      what fires back by itself: a Cannon, what it grows into, a Mortar (Fighting 40: src/core/guns.ts); a Tower's lookouts and a castle's garrison with a light gun on top (one a
 //             tower, however wide). (Her armed ships in harbour fire by the fleet's own rules: ../fleet, at any foe in their reach.)
 //   walls     columns of Wall: a ball whose way to a building crosses one comes down on the wall instead
 //   stations  open water off the harbour where a ship can lie and reach her buildings, each with its way in from the sea
 
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import { GUN_KINDS, isGun, type GunPiece } from '@/core/guns';
 import type { Kind } from '@/core/kinds';
 import type { World } from '@/core/world';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
@@ -27,7 +28,7 @@ export interface Target {
   /** Gold a second it earns. */
   rate: number;
 }
-export type GunKind = 'cannon' | 'tower' | 'keep';
+export type GunKind = GunPiece | 'tower' | 'keep';
 export interface TownGun {
   key: string;
   kind: GunKind;
@@ -107,7 +108,7 @@ export function townSeen(ctx: Ctx): TownSeen | null {
 function defences(ctx: Ctx, w: World, inTown: (x: number, z: number) => boolean): Pick<TownSeen, 'guns' | 'walls'> {
   const guns: TownGun[] = [];
   const top = (c: CellKey, kind: GunKind): void => void guns.push({ key: `${kind}@${c}`, kind, cell: c, ...mid(c), y: (keyY(c) + 1) * CELL_H });
-  for (const c of cellsOfKind(w, 'cannon')) if (inTown(keyX(c), keyZ(c)) && sound(w, c) && ctx.owner?.mine([c])) top(c, 'cannon');
+  for (const kind of GUN_KINDS) for (const c of cellsOfKind(w, kind)) if (inTown(keyX(c), keyZ(c)) && sound(w, c) && ctx.owner?.mine([c])) top(c, kind);
   for (const t of clumps(ctx, w, 'tower', inTown)) top(t.top, 'tower');
   for (const k of clumps(ctx, w, 'marble', inTown)) if (k.n >= KEEP) top(k.top, 'keep');
   const walls = new Map<number, CellKey>();
@@ -125,9 +126,11 @@ export function defendsWith(ctx: Ctx, cells: readonly CellKey[]): GunKind | 'wal
   if (!w || !home || !cells.some((c) => DEFEND.has(w.blocks.get(c)?.kind ?? ''))) return null;
   const { guns, walls } = defences(ctx, w, (x, z) => Math.hypot(x - home.x, z - home.z) <= TOWN_R);
   const own = new Set(cells);
-  return guns.find((g) => own.has(g.cell))?.kind ?? (cells.some((c) => walls.get(colOf(keyX(c), keyZ(c))) !== undefined && w.blocks.get(c)?.kind === 'wall') ? 'wall' : null);
+  // (Fighting 40: a gun of hers past the town's edge is a gun still.)
+  const lone = cells.length === 1 ? w.blocks.get(cells[0]!)?.kind : undefined;
+  return guns.find((g) => own.has(g.cell))?.kind ?? (isGun(lone) && sound(w, cells[0]!) ? lone : null) ?? (cells.some((c) => walls.get(colOf(keyX(c), keyZ(c))) !== undefined && w.blocks.get(c)?.kind === 'wall') ? 'wall' : null);
 }
-const DEFEND: ReadonlySet<string> = new Set(['cannon', 'tower', 'marble', 'wall']);
+const DEFEND: ReadonlySet<string> = new Set([...GUN_KINDS, 'tower', 'marble', 'wall']);
 
 /** The wall of hers a ball from (x, z) to the target meets in its last `reach` columns, or null. */
 export function wallOnWay(walls: ReadonlyMap<number, CellKey>, from: { x: number; z: number }, to: { x: number; z: number }, reach = 7): CellKey | null {

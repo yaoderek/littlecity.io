@@ -88,6 +88,8 @@ import { createAttackAlert, type AttackAlert } from './works/attack-alert';
 import { automendRow, createMendingUi, type MendingUi } from './works/mending-ui';
 import { safeRow, safetyNow, safeText } from './works/safe-row';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
+import { createHarbourMission, HARBOUR_ROW, type HarbourMission } from './harbour-mission';
+import { createGunOffers, type GunOffers } from './works/gun-offer';
 import { createTellsUi, type TellsUi } from './works/tells-ui';
 import { createRoadsUi, type RoadsUi } from './works/roads-ui';
 import { STEP } from '@/empire/lights/home/tuning';
@@ -114,6 +116,7 @@ const TOWN_TAP = 8;
 import type { Ray as ViewRay } from '@/render/api';
 import { CELL_H, columnIndex, inColumnBounds, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import { pickCell } from '../pick';
+import { isGun } from '@/core/guns';
 import { yardsToBuild, onGround, ontoYard } from './onto-yard';
 import { CLICKS_TOWN } from './guide/half-hour';
 import type { Edit } from '@/core/world';
@@ -554,7 +557,7 @@ export function createLightsUi(o: {
   const realmGo = (id: string): boolean => {
     const go = view && id.startsWith(REALM_ID) ? realmStep(empire(), view.stage) : null;
     // (Fighting 37) The lasting answer to a raid: a Cannon in her hand.
-    if (id === 'show-guard-harbour' && tray) return tray.select('cannon'), true;
+    if (id === `show-${HARBOUR_ROW}`) return harbour?.begin() ?? false;
     // (Home 34) The small fight that teaches her fleet begins.
     if (id === 'show-fleet-lesson') return fleetLesson?.begin() ?? false;
     if (!view || go?.id !== id) return false;
@@ -663,6 +666,28 @@ export function createLightsUi(o: {
           const cam = guideCamera?.pose();
           if (cam) guideCamera!.turn({ yaw: cam.yaw, pitch: cam.pitch, target: [x, 1, z] });
         },
+      })
+    : null;
+  // (Fighting 40) "Guard your harbour", after it: a Cannon, its first step up, the raid it meets, a Mortar.
+  const harbour: HarbourMission | null = view
+    ? createHarbourMission({
+        empire,
+        stage: view.stage,
+        town: () => ({ world: o.game.world, height: o.game.shape.terrain.height }),
+        home: () => o.host.guide?.fire ?? null,
+        can: (e) => o.game.can(e).ok,
+        seen: (c) => {
+          const top = (dx: number, dz: number): boolean => {
+            const [x, y] = seenOnScreen(view as never, [keyX(c) + dx, keyY(c) * CELL_H + 0.02, keyZ(c) + dz]), ray = view.screenToRay?.(x, y);
+            return !!ray && pickCell(ray, o.game.world, o.game.shape.terrain)?.target === c;
+          };
+          return top(0.5, 0.5) && top(0.2, 0.2) && top(0.8, 0.8);
+        },
+        teaching: () => raidTools?.teaching ?? false,
+        tray: () => (tray ? { select: (id) => tray!.select(id), inHand: tray.state.idle ? null : tray.state.item } : null),
+        screen: (p) => seenOnScreen(view as never, p),
+        look: (x, z) => glide(x, z, 2.6),
+        pointed: () => gunPointed,
       })
     : null;
   // (Home 34) Her first ship in the water, and the small fight that teaches her fleet.
@@ -804,9 +829,13 @@ export function createLightsUi(o: {
     : null;
   // (Home 18) The great works: what stands on her harbour's water, its card (./works/great-ui.ts).
   // (Home 31) The pointer at rest on a building of hers: its name and what it makes.
-  const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
   // (Home 39) Roads bring customers: what they join glows, and "+5%" lifts off as a house is joined (./works/roads-ui.ts).
   const roads: RoadsUi | null = view ? createRoadsUi({ empire, stage: view.stage, worldToScreen: (p) => view.worldToScreen(p), step: STEP, grew: (first) => count.grew(first) }) : null;
+  // (Fighting 40) A gun's tag has its upgrade on it, and pointing at one shows its reach.
+  /** The building of hers the pointer is on (its tag is up). */
+  let gunPointed: CellKey | null = null;
+  const guns: GunOffers | null = view ? createGunOffers({ empire, stage: view.stage, game: o.game, short: () => (count.bump(false), pointer && o.say(t('Not enough gold'), pointer.x, pointer.y)), track }) : null;
+  const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ offer: (c) => guns?.offer(c) ?? null, pointed: (c) => ((gunPointed = c), guns?.pointed(c)), empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
   const noOtherTag = (): boolean => document.querySelector('.lc-yard-tag:not([hidden]):not(.lc-tells), .lc-ship-glow-on') === null;
   const great: GreatUi | null = view
     ? createGreatUi({
@@ -1012,6 +1041,10 @@ export function createLightsUi(o: {
       charter?.at(x, y);
       raidTools?.hover(x, y);
       tells?.at(x, y);
+      // (Fighting 40) A gun in her hand: its reach from the square under the pointer.
+      const gun = x !== null && y !== undefined && pieceHeld() && !isMap() && isGun(tray?.state.item) ? tray!.state.item : null;
+      const gunRay = gun ? (view?.screenToRay?.(x!, y!) ?? null) : null;
+      guns?.held(gun, gunRay ? (pickCell(gunRay, o.game.world, o.game.shape.terrain)?.target ?? null) : null);
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
       // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
@@ -1027,7 +1060,7 @@ export function createLightsUi(o: {
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
       if (now !== '' && now !== 'pointer' && !isAxeCursor(now)) return;
-      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!charter?.over(x, y)))) ? 'pointer' : '';
+      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!charter?.over(x, y) || !!tells?.offers()))) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
     kept: (c) => keptSquare(o.host.guide?.fire ?? null, keyX(c), keyZ(c)),
@@ -1082,6 +1115,7 @@ export function createLightsUi(o: {
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (raidTools) r.append(raidTools.el);
+      if (harbour) r.append(harbour.el);
       if (fleetLesson) r.append(fleetLesson.el);
       if (raidMark) r.append(raidMark.el);
       if (fightMark) r.append(fightMark.el);
@@ -1169,7 +1203,9 @@ export function createLightsUi(o: {
       }
       const r = ray as ViewRay;
       // (Home 31) A finger has no hover: its tap on a building of hers says what it is and makes.
+      // (Fighting 40) With a mouse, a click on a gun whose upgrade is up buys it.
       if (holds('(pointer: coarse)') && !pieceHeld()) tells?.tap(r);
+      else if (!pieceHeld() && tells?.click(r)) return true;
       // Stage 3: a tap on a met survivor town opens its card (their town is never built on).
       if (!towns) return false;
       const dy = r.dir[1];
@@ -1329,6 +1365,7 @@ export function createLightsUi(o: {
       count.el.classList.toggle('lc-lights-carded', gold.isOpen);
       finds?.frame(map);
       raidTools?.frame(map);
+      harbour?.frame(map);
       fleetLesson?.frame(map);
       raidFrame(map);
       fightFrame(map);
@@ -1377,6 +1414,7 @@ export function createLightsUi(o: {
       towns?.dispose();
       raid?.dispose();
       raidTools?.dispose();
+      harbour?.dispose();
       fleetLesson?.dispose();
       mend?.el.remove();
       works?.dispose();

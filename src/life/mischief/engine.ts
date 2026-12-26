@@ -52,6 +52,11 @@ const CATCH: Record<Kind, number> = {
   // Empire's two kinds (never in a Free build town). A cannon's carriage is
   // oak and smoulders; a Flag never burns or breaks (design 7: an island is settled while one stands).
   cannon: 0.3,
+  // (Fighting 40) Stone, iron and bronze; the great gun's powder house is the wood of it.
+  longgun: 0.12,
+  greatgun: 0.2,
+  mortar: 0.1,
+  greatmortar: 0.08,
   flag: 0,
   // EMPIRE-REQUEST(pieces, Stage 4): the Monument is marble: it scorches, it never catches.
   monument: 0,

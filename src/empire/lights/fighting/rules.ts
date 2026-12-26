@@ -1,6 +1,7 @@
 // Fighting's rules: raids, cannon, battles at sea, Mend, powers. Owner: Fighting.
 // installFighting() puts the rules other areas call onto the context; fightingApi() is Fighting's part of the Empire.
 
+import { isGun } from '@/core/guns';
 import { rand } from '@/core/rand';
 import type { Empire, NationId, Power } from '../../lights-api';
 import type { Ctx } from '../shared/context';
@@ -11,6 +12,7 @@ import { ASSAULT, FORT_REBUILD, FORTS, MEND, RAID, SHIP_WAR } from '../tuning';
 import { assaultRaider, bossFight, chooseRaider, FIGHTING_BAG, fightingBag, heldHard, leadOf, nextIn, raiderOfRaid, raidSize, readFightingBag, seaAttacksOf, theftOf } from './raids';
 import { endLine, isOutcome, type RaidOutcome } from './raid-plan';
 import { assaultSize } from './war';
+import { toldSky } from './sky-over';
 import { foesApi, installFoes } from './foes';
 import { isWorlds } from '../shared/own';
 import { dropUpgrades } from '../sea/upgrades';
@@ -50,6 +52,7 @@ export function installFighting(ctx: Ctx): void {
   const homeSky = ctx.sky;
   ctx.sky = (part, progress) => {
     held.part = part;
+    toldSky(ctx, part, progress);
     homeSky(part, progress);
   };
   /** Where the raiders come from: beyond the edge of the player's light, on a bearing from the seed. */
@@ -183,7 +186,8 @@ export function installFighting(ctx: Ctx): void {
     const r = s.raid;
     const under = r.under!;
     const kind = raiderOfRaid(ctx, under.id);
-    const left = rep.stolen ? theftOf(ctx, { first: under.first }) : 0;
+    // (Fighting 40: less of it under her town's guns.)
+    const left = rep.stolen ? Math.floor(theftOf(ctx, { first: under.first }) * (seaAttacksOf(ctx)?.leaves?.() ?? 1)) : 0;
     s.gold -= left;
     const stolen = left + (rep.took ?? 0);
     const burnt = Math.max(0, Math.floor(rep.burnt));
@@ -232,7 +236,7 @@ export function installFighting(ctx: Ctx): void {
       if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) continue;
       // (Fighting 34) It comes in the place of a raid, as one is due: all attacks go by one clock.
       if (s.raid.under || (s.raid.nextAt !== null && s.played < s.raid.nextAt) || bossFight(ctx)) continue;
-      const cannons = ctx.world ? [...ctx.world.blocks.values()].filter((b) => b.kind === 'cannon' && !b.ruin && !isWorlds(b.seq, s)).length : 0;
+      const cannons = ctx.world ? [...ctx.world.blocks.values()].filter((b) => isGun(b.kind) && !b.ruin && !isWorlds(b.seq, s)).length : 0;
       const size = assaultSize(id, cannons);
       const aid = s.raid.nextId++;
       assaultRaider(ctx, aid, id);

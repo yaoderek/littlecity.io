@@ -6,7 +6,7 @@
 //               on the next one"; the Big One is only named. In any order, or not at all: the hand goes as she acts, and
 //               nothing waits. Once in a game
 //   the aim     in every raid: the ship the tool in hand would strike glows; the bomb's fall is marked on the water
-//   after       "Guard your harbour" in the Missions till a Cannon or an armed ship of hers stands guard
+//   after       "Guard your harbour" begins (./harbour-mission.ts, Fighting 40)
 //
 // Owner: Fighting.
 
@@ -21,7 +21,6 @@ import { aimNow, setLearning, toolsOf } from '@/life/lights/fighting/tools/tools
 import type { AimTool } from '@/life/lights/fighting/tools/aim';
 import lines from '@/life/lights/fighting/tools/tools.lines';
 import { outline, type Pt } from '@/life/lights/sea/tag-spots';
-import { addTodos } from '@/life/lights/todo';
 import { inJob } from '@/life/lights/view';
 import '@/life/lights/fighting/fleet/pier-helm.css';
 import { el } from '../dom';
@@ -82,7 +81,6 @@ export function createRaidToolsUi(o: {
   let had = { bolt: 0, bomb: 0 };
   let beat: Beat | null = null, began = 0, saidAt = 0, seenAt: number | null = null, looked: number | null = null, slowed = false, wanted = false, raided = false;
   const now = (): number => performance.now() / 1000;
-  const off = addTodos(o.stage, () => (toolsOf(o.stage)?.guard === 'wanted' ? [{ id: 'guard-harbour', text: lines.line('raid-tools.guard'), picture: 'cannon', hint: lines.line('raid-tools.guard-hint'), isDone: () => toolsOf(o.stage)?.guard === 'done' }] : []));
 
   const say = (text: string | null): void => {
     if (text !== null && words.textContent !== text) words.textContent = text;
@@ -274,7 +272,6 @@ export function createRaidToolsUi(o: {
       return beat !== null || (toolsOf(o.stage)?.given === true && toolsOf(o.stage)?.taught === false);
     },
     dispose() {
-      off();
       setLearning(o.stage, false);
       o.root()?.classList.remove('lc-tools-lesson');
       root.remove();

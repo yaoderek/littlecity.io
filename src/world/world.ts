@@ -7,6 +7,7 @@
 
 import { phrase, type Vars } from '@/core/phrase';
 import { above, below, columnIndex, edgeCells, edgeOf, inBounds, inColumnBounds, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4, type EdgeKey, KEY_LIMIT, SIZE_X } from '@/core/grid';
+import { NEXT_GUN } from '@/core/guns';
 import { AUTO_KINDS, EDGE_KINDS, FLOOR_KINDS, KINDS, PALETTE_SIZE, placedInfo, type EdgeKind, type PlacedKind } from '@/core/kinds';
 import { hash } from '@/core/rand';
 import { colorsOf, hasFront, isWhole, wholeAt } from '@/core/whole';
@@ -288,6 +289,8 @@ function verdict(w: World, t: Terrain, e: Edit): EditResult {
       const b = w.blocks.get(e.cell);
       if (!b) return no('nothing there');
       if (!validPlacedKind(e.kind)) return no('unknown piece');
+      // (Fighting 40) A gun of the town's grows a step (src/core/guns.ts).
+      if (NEXT_GUN[b.kind] !== undefined && NEXT_GUN[b.kind] === e.kind) return yes;
       if (!CHANGEABLE.has(b.kind) || !CHANGEABLE.has(e.kind)) return no('a {kind} cannot change into a {into}', { kind: b.kind, into: e.kind });
       if (b.kind === e.kind) return no('it is already a {kind}', { kind: e.kind });
       return canPlaceBlockKind(w, t, e.cell, e.kind);

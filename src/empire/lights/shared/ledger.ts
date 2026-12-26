@@ -2,6 +2,7 @@
 // what an edit may cost, and buying blocks and specials. Owner: Platform.
 
 import type { CellKey } from '@/core/grid';
+import { isGrownGun } from '@/core/guns';
 import type { Edit } from '@/core/world';
 import { type EarnedWhy, type Empire, type EmpireEvents, SPECIAL_PIECES, type SpecialPiece } from '../../lights-api';
 import { BLOCK_PRICE, COIN_SECONDS, COIN_SUMS, SPECIAL } from '../tuning';
@@ -87,6 +88,9 @@ export function installLedger(ctx: Ctx): void {
   Object.assign(ctx, { pay, payGold, addBlocks, blocksLeft, held, givePiece, writeOff, specialPrice, blockPrice, allows });
 }
 
+/** On the bar only while she holds one, never sold. */
+const unsold = (p: SpecialPiece): boolean => p === 'boatyard' || isGrownGun(p);
+
 export function ledgerApi(ctx: Ctx): Partial<Empire> {
   const s = ctx.s;
   const emit = ctx.emit;
@@ -102,7 +106,8 @@ export function ledgerApi(ctx: Ctx): Partial<Empire> {
       for (const p of SPECIAL_PIECES) {
         const h = ctx.held(p);
         // (Home 37) The boathouse is no longer sold (there is one yard, the Shipyard): only one she has in hand is laid.
-        if (p === 'boatyard' && h <= 0) continue;
+        // (Fighting 40) Nor is a gun that has grown: an upgrade makes it.
+        if (unsold(p) && h <= 0) continue;
         if (SPECIAL[p].chapter <= s.chapter || h > 0) out.push({ piece: p, price: ctx.specialPrice(p), held: Math.max(0, h) });
       }
       return out;
@@ -121,7 +126,7 @@ export function ledgerApi(ctx: Ctx): Partial<Empire> {
       return true;
     },
     buySpecial(p) {
-      if (SPECIAL[p].chapter > s.chapter || p === 'boatyard') return false;
+      if (SPECIAL[p].chapter > s.chapter || unsold(p)) return false;
       const price = ctx.specialPrice(p);
       if (price > s.gold) return false;
       s.gold -= price;

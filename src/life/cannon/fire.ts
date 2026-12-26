@@ -12,16 +12,39 @@
 
 import { CELL_H, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, SIZE_Y, type CellKey } from '@/core/grid';
 import { KINDS } from '@/core/kinds';
+import { GUN_KINDS, isMortar, type GunPiece } from '@/core/guns';
 import { positionOf } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { keptBy, shapeParts, structuresOf } from '@/resolve/parts';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
-import { muzzleFrame } from '@/gen/cannon/draw';
+import { gunMuzzle } from '@/gen/cannon/parts';
 import { readAim } from '@/rules/roles/cannon-aim';
 import { CANNON } from '@/style/cannon';
 
+/** What a gun of each kind does against a raid's longship: as far, as fast, how often it hits, the hits a ball is, balls a shot. */
+export interface Serves {
+  range: number;
+  reload: number;
+  hit: number;
+  hits: number;
+  balls: number;
+}
+/**
+ * (Fighting 40) A Mortar never fires on a landing's longships by this battery: its shells are the attack's rules' own
+ * (src/life/lights/fighting/town-attack), on a landing too.
+ */
+export function serves(kind: GunPiece): Serves {
+  const c = { range: CANNON.range, reload: CANNON.reload, hit: CANNON.hit, hits: 1, balls: 1 };
+  if (kind === 'longgun') return { ...c, range: c.range * 1.25, hit: c.hit * 1.3, hits: 2 };
+  if (kind === 'greatgun') return { ...c, range: c.range * 1.4, reload: c.reload * 1.1, hit: c.hit * 1.4, hits: 2, balls: 2 };
+  return isMortar(kind) ? { ...c, range: 0 } : c;
+}
+/** Seconds between a Great gun's two shots. */
+export const PAIR = 0.45;
+
 export interface Gun {
   id: StructureId;
+  kind: GunPiece;
   cell: CellKey;
   /** The middle of its cell's floor. */
   x: number;
@@ -31,31 +54,31 @@ export interface Gun {
   rest: number;
 }
 
-/** The muzzle's height over the gun's floor, and how far ahead of the cell's middle it is (as drawn: src/gen/cannon/draw.ts). */
-function muzzleLocal(elevation?: number): [rise: number, ahead: number] {
-  const [, y, z] = positionOf(muzzleFrame(elevation));
+/** The muzzle's height over the gun's floor, and how far ahead of the cell's middle it is (as drawn: src/gen/cannon/parts.ts). */
+function muzzleLocal(kind: GunPiece, elevation?: number): [rise: number, ahead: number] {
+  const [, y, z] = positionOf(gunMuzzle(kind, elevation));
   return [y, z];
 }
 
-/** Every cannon of a town. (Platform 33: a district's, read once and kept with it.) */
+/** Every gun of a town (src/core/guns.ts). (Platform 33: a district's, read once and kept with it.) */
 export const gunsOf = (shape: ShapePlan): readonly Gun[] => shapeParts(shape).flatMap(gunsIn);
 const gunsIn = keptBy((shape: ShapePlan): readonly Gun[] => {
   const out: Gun[] = [];
-  for (const s of structuresOf(shape, 'cannon')) {
+  for (const kind of GUN_KINDS) for (const s of structuresOf(shape, kind)) {
     const cell = s.cells[0]!;
     const aim = readAim(shape.tags.get(s.id)) ?? 8;
-    out.push({ id: s.id, cell, x: keyX(cell) + 0.5, y: keyY(cell) * CELL_H, z: keyZ(cell) + 0.5, rest: (aim * Math.PI) / 8 });
+    out.push({ id: s.id, kind, cell, x: keyX(cell) + 0.5, y: keyY(cell) * CELL_H, z: keyZ(cell) + 0.5, rest: (aim * Math.PI) / 8 });
   }
   return out;
 });
 
 export const headingTo = (gun: Gun, x: number, z: number): number => Math.atan2(x - gun.x, -(z - gun.z));
 export const distTo = (gun: Gun, x: number, z: number): number => Math.hypot(x - gun.x, z - gun.z);
-export const inRange = (gun: Gun, x: number, z: number): boolean => distTo(gun, x, z) <= CANNON.range;
+export const inRange = (gun: Gun, x: number, z: number): boolean => distTo(gun, x, z) <= serves(gun.kind).range;
 
 /** The muzzle's place when the gun points along `heading`. */
 export function muzzleAt(gun: Gun, heading: number, elevation?: number): [number, number, number] {
-  const [rise, ahead] = muzzleLocal(elevation);
+  const [rise, ahead] = muzzleLocal(gun.kind, elevation);
   return [gun.x + Math.sin(heading) * ahead, gun.y + rise, gun.z - Math.cos(heading) * ahead];
 }
 
@@ -91,7 +114,7 @@ export interface Shot {
 
 /** The n-th shot of a crewed gun (design 7): seeded, CANNON.hit of them hit; a miss falls short, long or wide. */
 export function crewShot(seed: number, gun: Gun, n: number): Shot {
-  const hit = rand(seed, 'cannon', gun.cell, n, 'hit') < CANNON.hit;
+  const hit = rand(seed, 'cannon', gun.cell, n, 'hit') < serves(gun.kind).hit;
   const a = rand(seed, 'cannon', gun.cell, n, 'a'), b = rand(seed, 'cannon', gun.cell, n, 'b');
   // A miss: 1–2.6 squares off, mostly short or long, sometimes wide.
   const r = 1 + a * 1.6;

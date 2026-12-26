@@ -1,0 +1,30 @@
+/* "Guard your harbour" (Fighting 40, ./harbour-mission.ts): the good places for a Cannon, warm on the shore. */
+.lc-harbour-mission {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+.lc-harbour-mission .lc-guide-hand[hidden] { display: none; }
+.lc-harbour-places {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lc-harbour-places path {
+  fill: color-mix(in srgb, #ffd24a 45%, transparent);
+  stroke: #fffdf4;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px #ffcf3a);
+  animation: lc-harbour-places 1.8s ease-in-out infinite;
+}
+@keyframes lc-harbour-places {
+  50% { opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-harbour-places path { animation: none; }
+}

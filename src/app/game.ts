@@ -9,6 +9,7 @@
 // legal; nothing here or in the UI does) and is one undo step, unless it is
 // made between begin() and end(): a Shift-drag run undoes as one.
 
+import type { CellKey } from '@/core/grid';
 import type { Edit, EditResult, Terrain, World } from '@/core/world';
 import type { District } from '@/resolve/district-work';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
@@ -95,6 +96,11 @@ export interface Game {
    * town mending itself). Returns how many were applied.
    */
   amend(edits: readonly Edit[]): number;
+  /**
+   * (Fighting 40) `amend`, and the same to every town an undo or a redo can go back to where the very same blocks stand (a
+   * gun of hers grown a step, paid for with gold): going back takes nothing she paid for away.
+   */
+  amendThrough(edits: readonly (Edit & { cell: CellKey })[]): number;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   undo(): boolean;
@@ -231,6 +237,18 @@ export function createGame(start: GameStart, events: GameEvents): Game {
       const { world: next, applied: n } = applyEdits(world, terrain, edits);
       if (n === 0) return 0;
       if (batch === null) history = replacePresent(history, next);
+      show(next, null);
+      return n;
+    },
+    amendThrough(edits) {
+      const was = world, { world: next, applied: n } = applyEdits(world, terrain, edits);
+      if (n === 0) return 0;
+      const seqOf = (w: World, c: CellKey): number | undefined => w.blocks.get(c)?.seq;
+      const along = (w: World): World => {
+        const mine = edits.filter((e) => seqOf(w, e.cell) !== undefined && seqOf(w, e.cell) === seqOf(was, e.cell));
+        return mine.length ? applyEdits(w, terrain, mine).world : w;
+      };
+      if (batch === null) history = { past: history.past.map(along), present: next, future: history.future.map(along) };
       show(next, null);
       return n;
     },

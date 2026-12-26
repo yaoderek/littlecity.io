@@ -470,7 +470,8 @@ function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: re
   // first charter, route or great work, which is done in a moment, once.
   const room = n - 1;
   // (Home 34) And the small fight that teaches her fleet, which waits for her click and is done once: the surest of all.
-  const others = rest.filter((s) => s.id !== 'show-fleet-lesson'), lesson = rest.filter((s) => s.id === 'show-fleet-lesson');
+  // (Fighting 40) "Guard your harbour" is as sure, just behind it.
+  const taught = ['show-guard-harbour', 'show-fleet-lesson'], others = rest.filter((s) => !taught.includes(s.id)), lesson = taught.flatMap((id) => rest.filter((s) => s.id === id));
   const kept = [...['town-', 'show-', REALM_ID, ...(on ? [on] : [])].map((p) => others.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s), ...lesson];
   let shown = rest.slice(0, room);
   if (room > 0 && kept.some((s) => !shown.includes(s))) {

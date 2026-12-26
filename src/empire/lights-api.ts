@@ -21,6 +21,7 @@
 
 import type { Realm } from './lights/home/realm';
 import type { CellKey, Dir4 } from '@/core/grid';
+import type { GunPiece } from '@/core/guns';
 import type { EarnerKind, HarbourKind } from '@/core/whole';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -41,8 +42,8 @@ export type { BoatStep, BoatStepName, BoatStepStop } from './lights/sea/steps';
 export type { CraftKind } from './lights/sea/tuning';
 
 
-export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument' | 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard' | HarbourKind | EarnerKind;
-export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint'];
+export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument' | 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard' | HarbourKind | EarnerKind | GunPiece;
+export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'longgun', 'greatgun', 'mortar', 'greatmortar'];
 
 /** What a producer is (design 7.2's table, read from the town's real buildings by src/empire/lights/gold.ts). */
 export type ProducerKind =
@@ -95,7 +96,7 @@ export interface Producer {
 
 /** (Home 31) What a building of hers is and does: one of `gold` (a second), `blocks` (a minute), `people`, `defends`. */
 export interface Tells {
-  kind: ProducerKind | 'house' | 'cannon' | 'tower' | 'keep' | 'wall';
+  kind: ProducerKind | 'house' | GunPiece | 'tower' | 'keep' | 'wall';
   cells: readonly CellKey[];
   gold: number;
   blocks: number;

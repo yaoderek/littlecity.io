@@ -6,6 +6,7 @@
 // first night's spars. A Stall sells once the town makes anything to sell, anywhere (STALL_SELLS), and sells bread too
 // (STALL_BREAD) once a Wheat field, a Windmill and a bakery stand.
 
+import { mortarDue } from '../fighting/mortar-due';
 import { fishAboard } from '../neighbours/owed';
 import { tellsOf } from './tells';
 import { type CellKey, keyX, keyZ } from '@/core/grid';
@@ -113,7 +114,7 @@ export function installHome(ctx: Ctx): void {
     for (const [p, n] of Object.entries(s.bought.specials)) if ((n ?? 0) > 0) built.add(p);
     return { knows: (i) => ideas.knows(i), people: awake(), built };
   }
-  const offeredNow = (thing: string) => (isHarbour(thing) || isEarner(thing) ? ctx.realm.due(thing) && goldKnown() : offered(thing, offerFacts()));
+  const offeredNow = (thing: string) => (thing === 'mortar' ? mortarDue(s) : isHarbour(thing) || isEarner(thing) ? ctx.realm.due(thing) && goldKnown() : offered(thing, offerFacts()));
   /** (Home 30) The size of the works each joined one is part of, by key. */
   let joined = new Map<string, number>();
   function restaff(): void {

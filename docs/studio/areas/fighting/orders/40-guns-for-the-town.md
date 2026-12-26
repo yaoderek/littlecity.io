@@ -14,3 +14,44 @@ missions and it like one part of it will be like upgrade the cannon"
 
 New kinds in the save: old saves open and lose nothing, `src/world/codec*`; the Free game and its digest unchanged. Few tests: the save, the levels, the table. Nine languages. Look at each gun at full size beside the game's best buildings. Scenes: `harbour-guns` (a cannon of each step and a mortar, a raid coming in, gold to spend), `guard-harbour` (the mission from its start).
 Home 40 (undo, R turns, right-click takes back) and Sea 48 (ships' tags) work at the same time: use their tag, do not make another. Send in parts: 1, then 2, then 3 and 4.
+
+## Result
+
+**A Cannon that grows.** Point at one: its tag has "Upgrade: 200 gold" and what it gains, its reach is a white ring on the water, and a click does it. Cannon → Long gun (200) → Great gun (2,500). The old barrel is hoisted off, the new one set down, and it fires a proving shot to sea. Each step is a block kind of its own (`src/core/guns.ts`), so the save, a move and a taking up keep it; an undo gives back the grown gun. Grown guns are never sold on the bar.
+
+**A Mortar for the town** (1,200 gold, a quarter more each time), in a pit of sandbags; one step up, the Great mortar (4,000). I read "two steps of its own" as these two sizes. On the bar once two raids have come or a frigate may be built.
+
+| gun | reach | seconds a shot | hits | too near |
+|---|---|---|---|---|
+| Cannon | 26 | 3.4 | 1 | |
+| Long gun | 32 | 4.8 | 2 | |
+| Great gun | 37 | 4.6 | 2 balls of 2 | |
+| Mortar | 50 | 11 | 3, and 2 to all within 5.5 | 12 |
+| Great mortar | 62 | 10 | 5, and 3 to all within 7 | 12 |
+
+**The mission**, a row at a time in the Missions, each waiting for her click: Place a Cannon by the shore (in her hand, good places glow) → Upgrade your Cannon (the view goes there, the hand over it) → one light brig, a minute later by day or else the next morning: "Your Cannon got one!" → Build a Mortar. (Her moored ships help but leave that brig's last shot to the gun; if the raid ends any other way the mission goes on all the same.) Silent while the tools lesson runs and in any raid. A town past its fifth raid gets no small raid: whatever comes next is met.
+
+**Raids that answer.** Raiders weigh guns by size (Long 1.2, Great 4, Mortar 2, Great mortar 4.5 Cannons), so their hulls grow with them, 1.8 times as fast in a siege. And the first gun is felt (the director, 2026-12-25): under her guns' fire they carry off less, by the hits those land at once: a lone Cannon spares a third of a robbery, a Long gun half. This holds for a landing too. A simulation, 20 raids each, no ship and no hand of hers (gold is the mean over all raids; about one in seven is driven off by her people even with no gun):
+
+| town | guns | by day: broken, gold | by night: gold | siege: broken, gold |
+|---|---|---|---|---|
+| small | none | 2.6, 17 % | 17 % | |
+| small | 1 Cannon | 2.0, 2.7 % | 0.7 % | |
+| small | 1 Long gun | 1.6, 1.0 % | 0.5 % | |
+| middle | none | 4.0, 21.3 % | 21.3 % | 8, 25.5 % |
+| middle | 1 Cannon | 3.8, 14.2 % | 10.8 % | 8, 17.0 % |
+| middle | 1 Long gun | 3.6, 8.1 % | 2.5 % | 8, 11.2 % |
+| middle | 3 Cannons | 2.6, 0 | 0 | 7.8, 0 |
+| middle | 3 Long guns | 1.9, 0 | 0 | 7.5, 0 |
+| middle | 2 Long guns, Mortar | 1.1, 0 | 0 | 6.0, 0 |
+| great | none | 3.9, 21.3 % | 21.3 % | 8, 25.5 % |
+| great | 1 Cannon | 3.8, 14.2 % | 14.2 % | 8, 17.0 % |
+| great | 1 Long gun | 3.6, 9.4 % | 3.8 % | 8, 11.2 % |
+| great | 4 Cannons | 2.0, 0 | 0 | 7.5, 0 |
+| great | 4 Great guns | 0.1, 0 | 0 | 2.5, 0 |
+
+What a siege costs a guarded harbour is buildings to mend, not gold.
+
+Scenes: `harbour-guns`, `guard-harbour`; the five guns in a row: scenario `empire.town-guns`.
+
+Tests: `town-guns.test.ts` (gold once, the save, the mission from any save), one in `game.test.ts` (undo).

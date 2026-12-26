@@ -12,8 +12,8 @@ import { decodeTown, encodeDeflated, encodeRanged, encodeTown, withoutEmpireKind
 import { applyEdit, canApply, emptyWorld } from './world';
 
 const flat = flatTerrain(4);
-/** The three that stand alone on one square. */
-const ALONE = ['cannon', 'flag', 'monument'] as const;
+/** Those that stand alone on one square. */
+const ALONE = ['cannon', 'flag', 'monument', 'longgun', 'greatgun', 'mortar', 'greatmortar'] as const;
 const at = (w: World, kind: PlacedKind, x: number, y: number, z: number): World =>
   applyEdit(w, flat, { type: 'placeBlock', cell: key(x, y, z), kind, color: 0, from: null });
 const can = (w: World, kind: PlacedKind, x: number, y: number, z: number): boolean =>
@@ -22,8 +22,8 @@ const can = (w: World, kind: PlacedKind, x: number, y: number, z: number): boole
 describe('the kind table', () => {
   test('Free build’s kinds are the fourteen they always were, in the same order', () => {
     expect(ALL_KINDS).toEqual(['house', 'tower', 'lighthouse', 'arch', 'dock', 'marble', 'pillar', 'stairs', 'windmill', 'tree', 'fountain', 'stall', 'fence', 'wall']);
-    expect(EMPIRE_KINDS).toEqual(['cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'goldblock', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint']);
-    expect(EVERY_KIND).toEqual([...ALL_KINDS, 'cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'goldblock', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint']);
+    expect(EMPIRE_KINDS).toEqual(['cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'goldblock', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'longgun', 'greatgun', 'mortar', 'greatmortar']);
+    expect(EVERY_KIND).toEqual([...ALL_KINDS, 'cannon', 'flag', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'goldblock', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'longgun', 'greatgun', 'mortar', 'greatmortar']);
     for (const k of ALL_KINDS) expect(KINDS[k].empireOnly, k).toBe(false);
     for (const k of EMPIRE_KINDS) expect(isEmpireKind(k)).toBe(true);
     expect(isEmpireKind('auto')).toBe(false);

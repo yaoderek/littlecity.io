@@ -12,6 +12,7 @@
 // thing by any route. What to say comes from the rules' state (./steps.ts), never a script. What has been
 // taught is kept in the empire's save (`state.guide`); Empire's menu shows it again or hides it.
 
+import { GUN_KINDS } from '@/core/guns';
 import { CELL_H, colKey, columnIndex, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import type { World } from '@/core/world';
@@ -656,7 +657,7 @@ export function createGuide(o: {
       homeHouses = { x, z, cells: keptCells((b, k) => b.kind === 'house' && Math.hypot(keyX(k) - x, keyZ(k) - z) < 30) };
     }
     housesN = homeHouses.cells(o.game.world).length;
-    cannonsN = cellsOfKind(o.game.world, 'cannon').length;
+    cannonsN = GUN_KINDS.reduce((n, k) => n + cellsOfKind(o.game.world, k).length, 0);
     return housesN;
   };
   /** (Neighbours 09) Her Cannons standing (counted with her houses, when the town changes). */
