@@ -7,6 +7,7 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+fly-clouds | NEW: fly through the clouds | Hold W. The cloud swells, closes round you, then opens on the Great Lighthouse.
 turn-it | NEW: R turns what stands | Point at any building and press R. Guns turn too.
 take-back | NEW: take anything back | Right-click a building, or undo. All of it returns to your bar.
 coin-heap | NEW: the coin heap | Place the 100k gold, then click the ripe field beside it.
