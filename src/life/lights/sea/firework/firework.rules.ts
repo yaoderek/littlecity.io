@@ -3,19 +3,22 @@
 //   hers     bought in the Shop beside the other shots, a piece at a time (GEAR.firework), never fitted: any ship of hers
 //            with a cannon lights one from the store (V). The first is given to her, once
 //   burst    what it ran into is struck: a ship FIREWORK.hits and its sails holed (`slowFoe`); a lookout's gun FIREWORK.gun
-//            strikes, a near one's whole armour; blocks break (`breaks`: ./firework.show.ts sets the blast off); a boss
-//            FIREWORK.boss. Every other enemy within FIREWORK.singe columns is singed, and frightened a while (`dazeFoe`)
+//            strikes, a near one's armour; blocks break (`breaks`: ./firework.show.ts sets the blast off); a boss
+//            FIREWORK.boss. A lookout loses its top to one and all of it to the next (`at`: where the blast goes off).
+//            Every other enemy within FIREWORK.singe columns is singed, and frightened a while (`dazeFoe`)
 //   never    her own ships, home and the towns that joined her: a burst over them is only pretty. Run into a survivor town, it
 //            is a shot at it (`shotLanded`); burst in the air over one it is a present
 //
 // Its bag (`state.content.firework`): whether the first was given, and how many she has flown (the colours go by it).
 // Owner: Fighting.
 
-import { SEA_Y } from '@/core/grid';
+import { CELL_H, key, SEA_Y, SIZE_Y } from '@/core/grid';
 import { atHelmOf, blowFoe, dazeFoe, enemy, foesOf, goneOf, slowFoe, type Foe } from '@/empire/lights/fighting/foes';
 import { shotLanded } from '@/empire/lights/neighbours/memory';
 import { GEAR } from '@/empire/lights/sea/gear';
 import { defineRules } from '@/empire/lights/shared/content';
+import { TOWERS } from '@/world/big/towers';
+import { ruinStage } from '@/world/damage';
 import { isBoss } from '../missile/missile.rules';
 import shop from '../shop/shop.rules';
 
@@ -23,9 +26,9 @@ export const FIREWORK = {
   /** A ship it runs into: three cannonballs, and its sails holed: this share of its pace, for so long (seconds). */
   hits: 3,
   torn: { pace: 0.5, seconds: 8 },
-  /** A boss: about a ball and a half. A gun up on a tower: a near lookout's armour and the blow after it. */
+  /** A boss: about a ball and a half. A gun up on a tower: a near lookout's armour, not the blow after it. */
   boss: 1.5,
-  gun: 3,
+  gun: 2,
   /** Round its burst (columns): each enemy singed this much, and frightened from its guns so long (seconds). */
   singe: { r: 9, high: 9, hits: 1, daze: 5 },
   /** How near a hull or a gun is what it ran into (columns past its side). */
@@ -33,6 +36,8 @@ export const FIREWORK = {
   gunOn: 3.4,
   /** Its blast on blocks (a cannonball 1.5, a mortar's shell 3.5): a roof, a tower's top. */
   power: 2.1,
+  /** A lookout's: this near its tall tower (columns) is on it; the blast that takes its top two storeys, and the one at its foot that brings all of it down. */
+  lookout: { on: 4.5, top: 1.7, foot: 2.8 },
 } as const;
 
 export interface FireworkBag {
@@ -52,6 +57,8 @@ export interface FireworkDid {
   near: string[];
   /** The blocks it ran into break. */
   breaks: boolean;
+  /** A lookout's blast goes off here, this strong, not where the rocket met it. */
+  at?: { x: number; y: number; z: number; power: number };
 }
 
 export interface Firework {
@@ -92,6 +99,21 @@ export default defineRules<FireworkBag, Firework>({
       if (!f.long || !f.beam || f.heading === null) return Math.max(0, Math.hypot(dx, dz) - f.r);
       const a = (f.heading * Math.PI) / 180, fx = -Math.sin(a), fz = -Math.cos(a);
       return Math.hypot(Math.max(0, Math.abs(dx * fx + dz * fz) - f.long / 2), Math.max(0, Math.abs(dz * fx - dx * fz) - f.beam / 2));
+    };
+    /** What of a lookout goes: its top while it has one, then all of it from its foot. Null: no lookout here. */
+    const lookoutAt = (x: number, z: number): FireworkDid['at'] | null => {
+      const t = TOWERS.find((o) => Math.hypot(o.x + 0.5 - x, o.z + 0.5 - z) <= FIREWORK.lookout.on), blocks = ctx.world?.blocks;
+      if (!t || !blocks) return null;
+      const cells: { y: number; stands: boolean }[] = [];
+      for (let y = 0; y < SIZE_Y; y++) {
+        const b = blocks.get(key(t.x, y, t.z));
+        if (b?.kind === 'tower') cells.push({ y, stands: ruinStage(b.ruin) < 3 });
+      }
+      const foot = cells.find((c) => c.stands), top = cells.at(-1);
+      if (!foot || !top) return null;
+      return top.stands
+        ? { x: t.x + 0.5, y: top.y * CELL_H, z: t.z + 0.5, power: FIREWORK.lookout.top }
+        : { x: t.x + 0.5, y: (foot.y + 0.5) * CELL_H, z: t.z + 0.5, power: FIREWORK.lookout.foot };
     };
     const api: Firework = {
       get left() {
@@ -144,7 +166,8 @@ export default defineRules<FireworkBag, Firework>({
         const breaks = p.struck === 'block' && !hers;
         if (breaks) shotLanded(ctx, p.x, p.z, { block: true, meant: hit !== null });
         ctx.emit('changed', null);
-        return { foe: hit?.id ?? null, near, breaks };
+        const at = breaks ? lookoutAt(p.x, p.z) : null;
+        return { foe: hit?.id ?? null, near, breaks, ...(at ? { at } : {}) };
       },
     };
     return { api };
