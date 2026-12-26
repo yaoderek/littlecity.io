@@ -1,12 +1,11 @@
 // The Empire's music, piece by piece (Look 05). Owner: Look.
 //
-// The calm pieces are made by tools/empire-music.mjs from tools/music/empire (every score's source is noted there); the
-// three of home are the Free game's own (tools/music.mjs). A calm piece is one file, played as it streams.
-// The fights are the Empire's own (Look 06, tools/music/battle.py): `-a` its loop, `-b` what is laid over the same loop
+// All but home's three of the piano, which are the Free game's (tools/music.mjs), are the Empire's own, on its one tune
+// (Look 06). A calm piece (tools/music/calm.py) is one file, played as it streams. The fights (tools/music/battle.py): `-a` its loop, `-b` what is laid over the same loop
 // in danger, `-won` and `-lost` its two ends; and before any of them, one loop of `tension`.
 
-export type Place = 'home' | 'sail' | 'deep' | 'night';
-export type CalmId = 'little-city-piano' | 'little-city-piano-2' | 'little-city-piano-3' | 'sail-1' | 'sail-2' | 'deep' | 'night';
+export type Place = 'home' | 'sail' | 'deep' | 'night' | 'stars';
+export type CalmId = 'home-1' | 'home-2' | 'little-city-piano' | 'little-city-piano-2' | 'little-city-piano-3' | 'home-night' | 'sail-1' | 'sail-2' | 'stars' | 'deep';
 export type FightId = 'fight-1' | 'fight-2' | 'boss';
 /** What plays as a loop on the beat: a fight, or what is before one. */
 export type LoopedId = FightId | 'tension';
@@ -41,10 +40,13 @@ export const CALM: Readonly<Record<CalmId, CalmPiece>> = {
   'little-city-piano': { file: 'music/little-city-piano.mp3', key: { tonic: 0, minor: false }, title: 'Little City 1' },
   'little-city-piano-2': { file: 'music/little-city-piano-2.mp3', key: { tonic: 0, minor: false }, title: 'Little City 2' },
   'little-city-piano-3': { file: 'music/little-city-piano-3.mp3', key: { tonic: 0, minor: false }, title: 'Little City 3' },
-  'sail-1': { file: 'music/empire/sail-1.mp3', key: { tonic: 6, minor: true }, title: 'Mendelssohn, Gondola Song op. 30 no. 6' },
-  'sail-2': { file: 'music/empire/sail-2.mp3', key: { tonic: 4, minor: false }, title: 'Debussy, Arabesque no. 1' },
-  deep: { file: 'music/empire/deep.mp3', key: { tonic: 2, minor: true }, title: 'Under the Keel' },
-  night: { file: 'music/empire/night.mp3', key: { tonic: 5, minor: false }, title: 'Schumann, Träumerei' },
+  'home-1': { file: 'music/empire/home-1.mp3', key: { tonic: 0, minor: false }, title: 'Lamps Along the Shore' },
+  'home-2': { file: 'music/empire/home-2.mp3', key: { tonic: 5, minor: false }, title: "The Masons' Waltz" },
+  'home-night': { file: 'music/empire/home-night.mp3', key: { tonic: 9, minor: true }, title: 'Banked Fires' },
+  'sail-1': { file: 'music/empire/sail-1.mp3', key: { tonic: 2, minor: false }, title: 'Fair Wind' },
+  'sail-2': { file: 'music/empire/sail-2.mp3', key: { tonic: 7, minor: false }, title: 'Long Water' },
+  stars: { file: 'music/empire/stars.mp3', key: { tonic: 3, minor: false }, title: 'By the Stars' },
+  deep: { file: 'music/empire/deep.mp3', key: { tonic: 0, minor: true }, title: 'Under the Keel' },
 };
 
 export const FIGHTS: Readonly<Record<FightId, FightPiece>> = {
@@ -58,14 +60,19 @@ export const loopedOf = (id: LoopedId): FightPiece => (id === 'tension' ? TENSIO
 
 /** What plays where; the first of a place is the first heard there. */
 export const PLACES: Readonly<Record<Place, readonly CalmId[]>> = {
-  home: ['little-city-piano', 'little-city-piano-2', 'little-city-piano-3'],
+  home: ['home-1', 'home-2', 'little-city-piano', 'little-city-piano-2', 'little-city-piano-3'],
   sail: ['sail-1', 'sail-2'],
   deep: ['deep'],
-  night: ['night'],
+  night: ['home-night'],
+  stars: ['stars'],
 };
 
 /** A loop's length, seconds. */
 export const loopOf = (id: LoopedId): number => (loopedOf(id).bars * BAR * 60) / loopedOf(id).bpm;
 /** A bar's length, seconds. */
 export const barOf = (id: LoopedId): number => (BAR * 60) / loopedOf(id).bpm;
-export const fightFile = (id: LoopedId, part: FightPart): string => (id === 'tension' ? 'music/empire/tension.mp3' : `music/empire/${id}-${part}.mp3`);
+export function fightFile(id: LoopedId, part: FightPart): string {
+  if (id === 'tension') return 'music/empire/tension.mp3';
+  // (Lost to a great foe or a lesser one: one music.)
+  return `music/empire/${id === 'boss' && part === 'lost' ? 'fight-1' : id}-${part}.mp3`;
+}

@@ -316,17 +316,6 @@ def beach(st):
     choir(st, d, ['C4', 'E4', 'G4'], 1.5, 'oo', loud=.22, to=.05, gain=.32, attack=.5, release=1.0, hall=.9)
 
 
-def piano(st, notes, start, end, pedals):
-    """The game's own piano (tools/music/piano.mjs)."""
-    job = dict(start=start, seconds=end - start, notes=[dict(t=t - start + .02, len=.5, m=midi(n), v=int(30 + 75 * v)) for n, t, v in notes],
-               pedal=[dict(t=max(0, p - start + k), on=on) for p in [start] + pedals for k, on in ((0, False), (.09, True))])
-    f = os.path.join(OUT, 'piano.json')
-    json.dump(job, open(f, 'w'))
-    subprocess.run(['node', os.path.join(ROOT, 'tools/music/opening-piano.mjs'), f, f.replace('.json', '.wav')], check=True)
-    x = read(f.replace('.json', '.wav'))
-    st.put(x, start - .02, .62, 0, .3, 'piano')
-
-
 PARTS = dict(night=night, storm=storm, under=under, terror=terror, breath=breath, wave=wave, fall=fall, beach=beach)
 AT.pass_ = getattr(AT, 'pass')
 TITLE.from_ = getattr(TITLE, 'from')

@@ -10,7 +10,7 @@
     fight-1   "Broadsides", C minor: the tune, driven.             a: the battle   b: over it, when it goes badly or is nearly won
     fight-2   "Boarders", D minor, in threes and a two.            a, b as above
     boss      "What Stands in the Water", C minor, slow and huge.  a: the thing's, the tune upside down   b: hers, the right way up, over it
-    …-won     the tune in the major, finished                      …-lost  the blow, and the lone string of the film's night, unfinished
+    …-won     the tune in the major, finished                      …-lost  the blow, and the lone string of the film's night, unfinished (the boss's is fight-1's)
 
 A loop is closed by construction: what rings on past its last bar is laid over its first.
 """
@@ -443,7 +443,7 @@ def lost(bpm, up=0):
 PARTS = {
     'tension': tension, 'fight-1-a': one_a, 'fight-1-b': one_b, 'fight-2-a': two_a, 'fight-2-b': two_b, 'boss-a': boss_a, 'boss-b': boss_b,
     'fight-1-won': lambda: won(132), 'fight-2-won': lambda: won(148, 2), 'boss-won': lambda: won(100, 0, True),
-    'fight-1-lost': lambda: lost(132), 'fight-2-lost': lambda: lost(148, 2), 'boss-lost': lambda: lost(100),
+    'fight-1-lost': lambda: lost(132), 'fight-2-lost': lambda: lost(148, 2),
 }
 PARTS_BARS = {'fight-1': 24, 'fight-2': 24, 'boss': 20}
 LOOPED = ('tension', 'fight-1-a', 'fight-1-b', 'fight-2-a', 'fight-2-b', 'boss-a', 'boss-b')
@@ -559,7 +559,7 @@ def ship():
     total = 0
     for name in PARTS:
         f = os.path.join(ROOT, f'public/music/empire/{name}.mp3')
-        mp3(os.path.join(OUT, f'{name}.wav'), f, 5, RATE)
+        mp3(os.path.join(OUT, f'{name}.wav'), f, 7 if name.endswith('-b') else 6, RATE)
         total += os.path.getsize(f)
         print(name, os.path.getsize(f) // 1000, 'kB')
     print(total // 1000, 'kB in all')

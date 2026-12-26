@@ -26,6 +26,18 @@ its own harmonics (no recording), and a hall made there. `--fetch` gets the reco
 
 **The Empire's tune**: C D G—, F E♭ C—, D B♭—. In the night it stops there, unfinished; on the beach, in the major, it goes on: D B—C.
 
+## The calm scores (Look 06)
+
+`tools/music/calm.py`: the Empire's tune at rest. `check`, `score <piece>`, `ship` (which also writes the beats: then `node tools/empire-beats.mjs`).
+
+| where | what | the quiet after it |
+| --- | --- | --- |
+| home, by day | `home-1`, `home-2`, and the Free game's three for the piano, in turn | 24 s |
+| home, by night | `home-night` | 30 s |
+| at the helm, by day | `sail-1`, `sail-2` | 18 s |
+| at the helm, by night | `stars` | 24 s |
+| the deep, a storm | `deep` | 24 s |
+
 ## Combat's scores (Look 06)
 
 `tools/music/battle.py` holds them, note by note, all from the Empire's tune: `check` reads the notes for half steps that rub, `score` plays them,
@@ -85,6 +97,5 @@ A foe claimed by `ctx.claimFoes('serpent', …)` has the boss's music by its own
 ## Adding a sound or a piece
 
 A sound: a recipe in `tools/empire-sound.mjs` (a big one: `tools/music/sounds.py`) with its source (public domain, CC0, or made here), then run it; it writes
-the file and `bank.ts`; give it a name in `sound-room.lines.ts` (nine languages). A piece: `tools/music/empire/pieces.mjs`
-with its source, `tools/empire-music.mjs <id>`, `tools/empire-beats.mjs`, a line in `pieces.ts`, and
-`tools/empire-music-check.mjs` (seams, rubs, silences).
+the file and `bank.ts`; give it a name in `sound-room.lines.ts` (nine languages). A piece: a function in
+`tools/music/calm.py` or `battle.py`, its `check`, `score` and `ship`, `node tools/empire-beats.mjs` for a calm one, and a line in `pieces.ts`.

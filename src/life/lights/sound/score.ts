@@ -12,7 +12,7 @@ import { BAR, barOf, CALM, fightFile, FIGHTS, LEAD, loopedOf, loopOf, PLACES, ty
 import type { FightNow } from './which';
 
 /** Seconds of quiet between two pieces: at home and in the night long, at sea shorter. */
-export const GAP: Readonly<Record<Place, number>> = { home: 24, night: 30, sail: 14, deep: 20 };
+export const GAP: Readonly<Record<Place, number>> = { home: 24, night: 30, sail: 18, stars: 24, deep: 24 };
 /** A piece left is taken up again where it was within this long (seconds). */
 const BACK = 240;
 /** The longest a fight waits for a beat, and the least warning the speaker needs (seconds). */
@@ -22,8 +22,6 @@ const SOON = 0.06;
 const LET_GO = 40;
 /** What the fights are decoded at (samples a second): an orchestra has little over 16 kHz, and it is held in memory. */
 const RATE = 32000;
-/** The night plays a little softer. */
-const SOFT: Partial<Record<Place, number>> = { night: 0.8 };
 
 /** The next beat of a calm piece after `now` seconds of it (half a beat where the beats are far apart); null: none within `most`. */
 export function beatAfter(beats: readonly number[], now: number, most = BEAT_WAIT): number | null {
@@ -105,12 +103,13 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
     // (Refused: the next gesture tries again.)
     void element.play().catch(() => undefined);
   };
-  /** The next piece of a place: the one longest unheard, a little chance among the first. */
+  /** The next piece of a place: its first, the first time; then the one longest unheard, a little chance among them. */
   const nextOf = (p: Place): CalmId => {
     const ids = [...PLACES[p]];
     const back = ids.find((id) => left.has(id) && ac.currentTime - left.get(id)!.at < BACK);
     if (back) return back;
     ids.sort((a, b) => lately.indexOf(a) - lately.indexOf(b));
+    if (!ids.some((id) => lately.includes(id))) return PLACES[p][0]!;
     const fresh = ids.filter((id) => !lately.includes(id));
     const from = fresh.length ? fresh : ids.slice(0, Math.max(1, ids.length - 1));
     return from[Math.min(from.length - 1, Math.floor(some() * from.length))]!;
@@ -132,7 +131,7 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
     calmOut.gain.cancelScheduledValues(ac.currentTime);
     calmOut.gain.value = 0;
     // (Its beginning is played as written; taken up in the middle it comes up out of nothing.)
-    glide(calmOut, SOFT[place] ?? 1, back > 0 ? 1.1 : 0.15);
+    glide(calmOut, 1, back > 0 ? 1.1 : 0.15);
     sing();
   };
   /** The calm piece put down: it goes over `seconds`, and is kept where it is. */

@@ -54,3 +54,8 @@ All of Empire's sound and music is now 14.8 MB to download, a piece at a time. S
 the Water"), each with a second layer for danger and two ends, won and lost. In place of the piano fights (Bach, Beethoven, Schubert), whose recipes are gone. The rules are in
 `sound/which.ts` (tension, `blows`, `foes`), the beats in `score.ts`. Heard in the game by `tools/film/hear.mjs`, which now also says which music played when: scenes `duel`, `duel-lost`,
 `hard-fight`, `kraken-head`, `harpooner-won` (key `helm`). `battle.py reel` makes three mp3s to listen to. All of Empire's sound and music: 14.7 MB.
+
+**4. Sailing and home** (2026-12-25): `tools/music/calm.py`, seven pieces on the same tune, 85 to 99 s each with 18 to 30 s of quiet between: home by day ("Lamps Along the Shore", "The Masons'
+Waltz", and the Free game's three for the piano in turn with them) and by night ("Banked Fires"), at the helm by day ("Fair Wind", "Long Water") and by night ("By the Stars", a place of its
+own now), the deep and storms ("Under the Keel"). Mendelssohn, Debussy, Schumann and the old piano `deep` are gone, with their maker. All of Empire's sound and music: 15.0 MB.
+

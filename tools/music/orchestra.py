@@ -339,6 +339,17 @@ def choir(st, at, notes, length, vowel='ah', loud=.6, to=None, gain=1.0, each=4,
             st.put(np.stack([y, y], 1), at + lag, gain * .62 / each ** .5, rng.uniform(-.75, .75), hall, part)
 
 
+def piano(st, notes, start, end, pedals):
+    """The game's own piano (tools/music/piano.mjs). `notes`: (which, when, how hard 0..1[, held]); `pedals`: when it is changed."""
+    job = dict(start=start, seconds=end - start, notes=[dict(t=t - start + .02, len=(held or [.5])[0], m=midi(n) if isinstance(n, str) else n, v=int(30 + 75 * v)) for n, t, v, *held in notes],
+               pedal=[dict(t=max(0, p - start + k), on=on) for p in [start] + pedals for k, on in ((0, False), (.09, True))])
+    f = os.path.join(HOME, 'out', 'piano.json')
+    json.dump(job, open(f, 'w'))
+    subprocess.run(['node', os.path.join(ROOT, 'tools/music/opening-piano.mjs'), f, f.replace('.json', '.wav')], check=True)
+    x = read(f.replace('.json', '.wav'))
+    st.put(x, start - .02, .62, 0, .3, 'piano')
+
+
 # ── the hall ──────────────────────────────────────────────────────────────────────────────────────
 def hall_ir(rt=2.6, pre=.024, seed=5):
     """A big wooden hall: a few first echoes, then a tail whose top goes sooner than its bottom."""

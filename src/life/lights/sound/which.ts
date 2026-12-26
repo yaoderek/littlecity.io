@@ -1,6 +1,6 @@
 // Which music plays when (Look 05): plain rules, no sound in them. Owner: Look.
 //
-//   the place    home, sailing, the deep (or a storm), the night. A change is believed only once it has lasted a while,
+//   the place    home, sailing, each by day or by night, the deep (or a storm). A change is believed only once it has lasted a while,
 //                so a look away or a hop across a shelf's edge does not turn the music over.
 //   the fight    is only tension while a gun is laid on her and nobody has fired; the first shot, a blade, a beast, and it
 //                is a battle; its second layer comes in when she is hurt, hard pressed, or the foe is nearly beaten, and
@@ -19,12 +19,12 @@ export interface Scene {
 
 /** Where she is, now. */
 export function placeOf(s: Scene): Place {
-  if (s.helm) return s.deep ? 'deep' : s.night ? 'night' : 'sail';
+  if (s.helm) return s.deep ? 'deep' : s.night ? 'stars' : 'sail';
   return s.night ? 'night' : 'home';
 }
 
 /** How long a new place must last before the music believes it (seconds). */
-export const STAY: Readonly<Record<Place, number>> = { home: 5, sail: 4, deep: 14, night: 12 };
+export const STAY: Readonly<Record<Place, number>> = { home: 5, sail: 4, deep: 14, night: 12, stars: 8 };
 
 export interface PlaceKeeper {
   readonly place: Place;
