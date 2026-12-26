@@ -6,6 +6,13 @@ set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
+# New in this version
+turn-it | NEW: R turns what stands | Point at any building and press R. Guns turn too.
+take-back | NEW: take anything back | Right-click a building, or undo. All of it returns to your bar.
+coin-heap | NEW: the coin heap | Place the 100k gold, then click the ripe field beside it.
+harbour-guns | NEW: upgrade your cannons | Point at a cannon and click Upgrade. A cannon grows twice, a mortar once.
+guard-harbour | NEW: guard your harbour | The mission after your first raid: place a cannon, upgrade it, meet the next ship.
+rock-houses | NEW: mountains you can build on | Square-cut rock with ledges. Hold a house over the rock to see where it stands.
 # Your first sail
 rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
 rescue-talk | NEW: straight to their talk | The last part of the rescue.
