@@ -667,12 +667,13 @@ def tell(name, x):
 
 
 def encode(name, x, kbps):
+    """Kept at 24 kHz, as the desk decodes them: over 12 kHz they have next to nothing."""
     os.makedirs(WORK, exist_ok=True)
     w = os.path.join(WORK, f'{name}.wav')
     write(w, x if x.ndim == 2 else np.stack([x, x], 1))
     out = os.path.join(PAGE, f'{name}.mp3')
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', w, '-ac', '2' if x.ndim == 2 else '1', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-ar', '44100', out], check=True)
-    print(f'{os.path.relpath(out, ROOT)}  {os.path.getsize(out) / 1e3:.0f} kB  {secs(x):.1f} s  {secs(x) * 32000 * 4 * (2 if x.ndim == 2 else 1) / 1e6:.1f} MB decoded')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', w, '-ac', '2' if x.ndim == 2 else '1', '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-ar', '24000', out], check=True)
+    print(f'{os.path.relpath(out, ROOT)}  {os.path.getsize(out) / 1e3:.0f} kB  {secs(x):.1f} s  {secs(x) * 24000 * 4 * (2 if x.ndim == 2 else 1) / 1e6:.1f} MB decoded')
 
 
 def picture(name, x):
@@ -713,7 +714,7 @@ def main():
             whole[i:i + len(x)] += x[:len(whole) - i]
         picture(g, whole)
         if not check:
-            encode(g, whole, 128 if wide else 80)
+            encode(g, whole, 96 if wide else 56)
     for name, (want, make) in LOOPS.items():
         if asked and f'loop-{name}' not in asked and 'loops' not in asked:
             continue
@@ -726,7 +727,7 @@ def main():
         picture(f'loop-{name}', y)
         loops[name] = round(n / SR, 3)
         if not check:
-            encode(f'loop-{name}', y, 80)
+            encode(f'loop-{name}', y, 56)
     if not check:
         keep_bank(rows, loops)
 
