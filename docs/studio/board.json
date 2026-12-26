@@ -31,6 +31,15 @@
       "links": []
     },
     {
+      "id": "platform-36",
+      "title": "Graphics settings that adjust themselves",
+      "area": "Performance",
+      "ref": "Platform 36",
+      "state": "building",
+      "what": "Low, Medium, High, Ultra, or Auto, which finds the best your machine can run smoothly. And a faster start.",
+      "links": []
+    },
+    {
       "id": "world-21",
       "title": "Haverstock rebuilt",
       "area": "World & sea",

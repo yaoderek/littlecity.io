@@ -1,0 +1,30 @@
+# Platform 36: as good as your machine can, and always smooth
+
+Derek, 2026-12-26: "add some graphics settings that also auto adjust allowing for worse graphics if hardware is bad and vice versa […] i think it should be pretty adaptive. the game should always load fast and feel smooth".
+
+What is there: a governor of sharpness alone (`src/render/quality.ts`, `pacer.ts`, `leeway.ts`), a guess at the start from the card's name (`deviceLevel`), and `src/life/quality.ts` (`lifeLow`), which few systems ask. Everything else is drawn in full on every machine, and she can choose nothing. Opening the dev site at v171, once each, browser cache cold: a new game 6.5 s on this Mac, 12.2 s with the processor four times slower; a big prepared town 9.7 and 34 s.
+
+Keep the governor: many of its rules were learnt the hard way (read its head comment). Build on it, no second one beside it. Empire only.
+
+## 1. Levels of the whole picture
+Four: **Low, Medium, High, Ultra**. One table (`src/render/` one file) says what each means for everything that costs, and each system reads its own line from it; none asks about the machine by itself any more (`phoneSized` as a stand-in for "weak" goes where it means that). Find what costs by measuring each alone on the card and on the processor, in town, at sea, in a fight and flying: for instance
+sharpness and ink; the sea's detail; the mist's and the sky clouds' samples, the clouds in the world; shadows and light shafts; how far the full world is drawn before its simple picture; how many people, birds and beasts and how often they think; smoke, splashes, shrapnel, coins; a big town's far houses; memory kept for later.
+- Low must still be the same game and pretty: flat, clean, inked; never blurry before everything unseen has been given up. What tells her something (rings on the water, health, aim, a raid's sails) is the same at every level.
+- Ultra uses what a strong machine has to spare: further full detail, more life, richer sea and clouds, as long as it holds the screen's own pace.
+
+## 2. It finds its own level
+- First guess before anything is drawn: the card's name, memory, cores, screen, phone or not, and what this machine settled at last time (kept in the browser, with the version).
+- Then by what frames really do: down quickly when it is not smooth (within two or three seconds), the thing that costs most for what is seen first; up slowly and seldom. A step must not be seen as a pop or felt as a stall: nothing rebuilt all at once, no shader made in play. No flutter between two.
+- Tell what is late: the card (draw less) or the page (do less: fewer walkers, slower thinking, smaller pieces of work a frame).
+- Near the memory a phone allows: give up caches and detail before the browser ends the page.
+- Aim: 60 a second on anything from about the last six years at some level, a steady 30 at worst.
+
+## 3. She can choose
+In the menu, `Graphics`: `Auto` (what it is now, said beside it: "Auto · High"), `Low`, `Medium`, `High`, `Ultra`. One row, at once, no reload. A chosen level is kept to; if it runs badly for a while one quiet line offers Auto, once. Match the menu's own look; nine languages.
+
+## 4. It opens fast
+Aim, cache cold: something of the world to see in 2 s, playing in under 4 s on this Mac and under 7 at four times slower; a second visit under 2.5. Measure what the seconds are spent on first (fetching, reading code, shaders, making the world, first pictures), then the largest: load only what the first minute needs and the rest while she plays, make near home first and the far world after, keep made things between visits, fewer shader kinds before the first frame. The opening film may cover the work behind it, never wait on it.
+Platform 35 cuts memory at the same time (map tables, shapes kept in the page, late loading of the kraken): speak through me, and leave those to it.
+
+## How
+Parts in this order, each sent by itself: the table with Low to Ultra and the menu row (1 and 3); finding its level (2); opening (4). Pictures of each level side by side in the four places; a table of milliseconds and memory for each level. Timings on a quiet Mac, a minute each, three runs. No flags for a debug build. Few tests. A small line at `?fps` with the level and what it gave up last, for Derek.
