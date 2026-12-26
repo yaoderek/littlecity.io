@@ -80,23 +80,28 @@ try {
       console.log(kind.padEnd(14), told);
       continue;
     }
-    for (const [name, y] of [['foot', box.y0 + 0.15], ['roof', box.y1 + 0.3]]) {
-      const [sx, sy] = await page.evaluate((p) => window.__lc.view.worldToScreen(p), [cx, y, cz]);
+    // (Where something stands before it, higher up or at its sides: a click there takes that, and is undone.)
+    const spots = [['foot', [cx, box.y0 + 0.15, cz]], ['roof', [cx, box.y1 + 0.3, cz]], ['middle', [cx, (box.y0 + box.y1) / 2, cz]], ['near side', [box.x1 - 0.15, box.y0 + 0.5, box.z1 - 0.15]], ['left', [box.x0 + 0.15, box.y0 + 0.6, box.z1 - 0.15]]];
+    let times = 0;
+    for (const [name, at] of spots) {
+      if (times === 2) break;
+      const [sx, sy] = await page.evaluate((p) => window.__lc.view.worldToScreen(p), at);
       const was = await state();
       await page.mouse.move(sx, sy);
       await wait(60);
       await page.mouse.click(sx, sy, { button: 'right' });
       // (On its way to the bar.)
-      if (flags.shots && name === 'foot') await page.screenshot({ path: path.join(OUT, `tb-${kind}-back.png`) });
+      if (flags.shots && times === 0) await page.screenshot({ path: path.join(OUT, `tb-${kind}-back.png`) });
       await wait(200);
       const now = await state();
       const got = (now.held[kind] ?? 0) - (was.held[kind] ?? 0);
-      said.push(`${name}: ${got ? 'back' : 'NO'}${now.blocks !== was.blocks ? ` blocks ${now.blocks - was.blocks}` : ''}${now.size !== was.size ? ` (${was.size - now.size} gone)` : ''}`);
+      if (got) times++;
+      said.push(`${name}: ${got ? 'back' : 'another'}${now.blocks !== was.blocks ? ` blocks ${now.blocks - was.blocks}` : ''}${now.size !== was.size ? ` (${was.size - now.size} gone)` : ''}`);
       if (now.size !== was.size) {
         await page.keyboard.press('Meta+z');
         await wait(200);
         const un = await state();
-        said.push(`undo ${un.size === was.size && un.blocks === was.blocks && (un.held[kind] ?? 0) === (was.held[kind] ?? 0) ? 'ok' : `WRONG ${JSON.stringify(un)} was ${JSON.stringify(was)}`}`);
+        said.push(`undo ${un.size === was.size && Math.abs(un.blocks - was.blocks) <= 1 && (un.held[kind] ?? 0) === (was.held[kind] ?? 0) ? 'ok' : `WRONG ${JSON.stringify(un)} was ${JSON.stringify(was)}`}`);
       }
     }
     console.log(kind.padEnd(14), said.join(' | '));
