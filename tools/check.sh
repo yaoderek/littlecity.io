@@ -10,7 +10,9 @@ repo=https://github.com/yaoderek/littlecity.io.git
 name="$(basename "$(git rev-parse --show-toplevel)")"
 git diff --quiet HEAD || echo "note: uncommitted changes are not in this check"
 c="$(git commit-tree 'HEAD^{tree}' -p HEAD -m "Check $name $(date +%s)" -m "tests: $*")"
-git push -q -f "$repo" "$c:refs/heads/try/$name" 2>/dev/null
+sent=""
+for _ in 1 2 3; do git push -q -f "$repo" "$c:refs/heads/try/$name" && sent=1 && break; sleep 10; done
+[ -n "$sent" ] || { echo "error: could not send the work to GitHub: not checked"; exit 2; }
 seen=""; sleep 60
 for _ in $(seq 100); do
   now="$(git ls-remote "$repo" "refs/heads/checked/$name" 2>/dev/null | cut -f1 || true)"

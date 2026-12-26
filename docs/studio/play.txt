@@ -9,6 +9,11 @@ town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look ou
 # Your first sail
 rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
 rescue-talk | NEW: straight to their talk | The last part of the rescue.
+# The new sounds
+missile-great | NEW: the missile, with its own sound | Sound on. Launch, the boom as it goes through the speed of sound, the last seconds, the hit, the tower coming down.
+sea-wall-guns | NEW: cannon fire at sea | Near and far guns, balls going past, hits on wood, stone and water.
+raid-steals | NEW: raiders, heard | The horn, the drum, the landing, the axes, the gold.
+sound-room | NEW: every sound on one page | Press any of them. Press X on the ones that should go.
 # The new economy
 golden-town | NEW: build the Mint | Late game. Click "Build the Mint" in Missions and watch your gold per second.
 earning-town | NEW: the fish market, counting house and glassworks | Middle of the game. Each new ship opens the next building.
