@@ -122,8 +122,8 @@ The two workers together: 29. Not named: about 200 (text about 40; the rest prob
 The snapshot alone misleads: it finds 156 MB of arrays where 192 are held, as it leaves out those on a shared buffer.
 The 64 MB buffer of src/core/rest.ts is among the live arrays but never touched, so it costs nothing.
 
-Among the tables: finding a boat's way 12, the river field 12 (and 12 in the tile worker), the mist 18 in five copies, the
-lanes' shore 7 (one whole map for each district), districts' own land laid out 8, water masks 6.
+Among the tables: finding a boat's way 12, the river field 12 (and 12 in the tile worker), the mist 13 (its field three times over) and the light masks 5, the
+lanes' shore 7 (one whole map for each district), districts' own land laid out 8, water masks 7.
 
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
