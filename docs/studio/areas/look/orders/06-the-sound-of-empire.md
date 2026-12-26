@@ -43,7 +43,7 @@ He has heard that and asks for more: the bar is a film score and a living world,
 guns', beasts', sky's, ship's and dread's sounds or the piano. It is in `trailer/score.ts`; the `opening/sound.ts` this order names is a check of the landing, not sound.
 Three lines of `opening/film.ts` changed, all of its sound: how it is let go at the end.
 
-**2. The big sounds** (2026-12-25): 47 names, 126 takes, `tools/music/sounds.py`: the missile (sea, sonic boom, slipping past, the last seconds, its roar and the air
+**2. The big sounds** (2026-12-25): 39 names, 117 takes and three loops, `tools/music/sounds.py`: the missile (sea, sonic boom, slipping past, the last seconds, its roar and the air
 over it as loops), its hit (stereo, the loudest thing there is), cannon near and far, swivel, mortar, the Iron City's guns, a ball going past, hits on wood, stone, water and her own ship,
 explosions, ships breaking and sinking, stone falling, towers falling, raiders (horn, call-off, drum, landing, axes, gold, oars, alarm bell), kraken, serpent.
 In place of the made-up noise of the missile, the falling towers, the Free game's blasts and its raid (Free's own are as they were). At a helm she hears from aboard.
