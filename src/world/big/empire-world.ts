@@ -29,6 +29,7 @@
 
 import { key, keyX, keyY, keyZ, MAP_DEFAULT, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
 import { hash, rand, randInt, randRange } from '@/core/rand';
+import type { EdgeKind, FloorKind } from '@/core/kinds';
 import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import { generateTerrain } from '@/terrain/terrain';
 import { MAT_RIVER } from '@/terrain/terrain2';
@@ -411,7 +412,7 @@ function nearWorld(seed: number, opts: { nations?: boolean; landing: NearShape }
  * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
  * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 10;
+export const LANDING = 11;
 /**
  * How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its
  * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders), 5 (World 06: as 4 on the wide
@@ -419,22 +420,23 @@ export const LANDING = 10;
  * wide flat island round a big C-shaped bay, the wreck on the bay's sandy shore), 7 (World 15: as 6, but the near sea
  * laid in the chart's block (1,1), ./chart.ts NEAR_AT, the chart's blocks rearranged round it), 8 (World 17: as 7, but
  * the sea's mountains have sharp ridges: `landOf`), 9 (Sea 46: as 8, but the shipwrecked lie on rocks off the harbour's tip,
- * and nothing else is found in the home waters: ./finds.ts `rescue`), 10 (as 9, but there is water all round those rocks). 7 to 9 are opened as they were made, for good. 4 to 6 are never made
+ * and nothing else is found in the home waters: ./finds.ts `rescue`), 10 (as 9, but there is water all round those rocks),
+ * 11 (World 21: as 10, but the first town and the islands round it are composed: ./near-places.ts). 7 to 10 are opened as they were made, for good. 4 to 6 are never made
  * new, and a save of 4 to 6 is not opened (src/app/lights.ts: it is put aside and a new Empire begun).
  */
-export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 /** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
 export function shapeOf(v: unknown): Shape {
-  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 || v === 9 || v === 10 ? v : 1;
+  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 || v === 9 || v === 10 || v === 11 ? v : 1;
 }
 /** (World 17) The land beyond the near sea that an Empire of this landing was begun on, and keeps (./geography). */
 export function landOf(landing: number): Land {
   return landing >= 8 ? 5 : 4;
 }
-/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 to 8 the harbour home, 9 the shipwrecked off its tip, 10 water all round them. */
-type NearShape = 1 | 2 | 3 | 6 | 9 | 10;
+/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 to 8 the harbour home, 9 the shipwrecked off its tip, 10 water all round them, 11 the first town composed. */
+type NearShape = 1 | 2 | 3 | 6 | 9 | 10 | 11;
 function nearShape(landing: Shape): NearShape {
-  return landing >= 10 ? 10 : landing >= 9 ? 9 : landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
+  return landing >= 11 ? 11 : landing >= 10 ? 10 : landing >= 9 ? 9 : landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
 }
 
 /**
@@ -792,6 +794,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     fire: landingPlan.fire,
     fireReach: SHAPED_FOR.fireReach,
     margins: { near: MARGIN_HOME + 2, far: MARGIN_LAND },
+    composed: landingV >= 11,
   });
   const townLands = new Set(reserved.map((r) => r.land.id));
 
@@ -866,6 +869,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   // Chapter 3's finds (./finds.ts): reefs stamped into the sea, ruins laid as blocks; the wilds' and the
   // landing's placeholders replaced by them.
   const blocks = new Map<CellKey, Block>();
+  const floors = new Map<CellKey, FloorKind>(), edges = new Map<number, EdgeKind>();
   let seq = 1;
   for (const c of landingPlan.trees) blocks.set(key(c % size, height[c]!, Math.floor(c / size)), { kind: 'tree', color: 0, rot: 0, seq: seq++ });
   const timber = landingPlan.finds.find((f) => f.kind === 'good-timber')!, hut = landingPlan.finds.find((f) => f.kind === 'ruined-hut')!;
@@ -878,7 +882,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
 
   // Chapter 4's survivor towns, reserved before the bands (./towns.ts): their levelled ground, berths, names
   // and pieces, now that the finds are placed.
-  const grown = settleTowns({ seed, size, height, material, share: shareOf, fire: landingPlan.fire, seaway: placed.seaway, blocks, nextSeq: seq }, reserved);
+  const grown = settleTowns({ seed, size, height, material, share: shareOf, fire: landingPlan.fire, seaway: placed.seaway, blocks, floors, edges, nextSeq: seq }, reserved);
   seq = grown.nextSeq;
   // The chart fragment in the bottle shows the first survivor town.
   const firstTown = grown.towns[0];
@@ -933,7 +937,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   }
 
   // The home landmass's woods and the old empire's ruins are the only pieces at the start.
-  const world: World = { version: 1, seed, terrainGen: 2, nextSeq: seq, blocks, floors: new Map(), edges: new Map() };
+  const world: World = { version: 1, seed, terrainGen: 2, nextSeq: seq, blocks, floors, edges };
   setMapSize(size);
   const plan: WorldPlan = {
     size,

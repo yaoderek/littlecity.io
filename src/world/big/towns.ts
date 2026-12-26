@@ -22,6 +22,8 @@ import { MAT, type Block, type Edit, type Terrain } from '@/core/world';
 import { initialWorld } from '@/terrain/terrain';
 import { applyEdits, withoutBuildGate } from '@/world/world';
 import { distanceToLand, seaPath, SKIFF_BAND } from './finds';
+import type { EdgeKind, FloorKind } from '@/core/kinds';
+import { layNear, turnToward, type Laid } from './near-places';
 
 /** A good a town makes or wants (the rules' `Good`: src/empire/lights-api.ts; the world may not import it). */
 export type Good = 'grain' | 'flour' | 'loaves' | 'fish' | 'apples' | 'wool' | 'herbs' | 'honey';
@@ -152,6 +154,24 @@ export interface ReserveInput {
   fireReach: number;
   /** Columns from the edges for the first town (the wilds') and the later ones. */
   margins: { near: number; far: number };
+  /** (World 21, landing 11) The first town is composed (./near-places.ts), and the islands round it with it. */
+  composed?: boolean;
+}
+
+/** A laid place's land as a drawn island (`stamp`). */
+export function landOfLaid(l: Laid): DrawnLand {
+  let x0 = l.w, z0 = l.w, x1 = 0, z1 = 0, area = 0;
+  for (let z = 0; z < l.w; z++) {
+    for (let x = 0; x < l.w; x++) {
+      if (!l.height[x + z * l.w]) continue;
+      area++;
+      x0 = Math.min(x0, x);
+      z0 = Math.min(z0, z);
+      x1 = Math.max(x1, x + 1);
+      z1 = Math.max(z1, z + 1);
+    }
+  }
+  return { w: l.w, d: l.w, height: l.height, material: l.material, x0, z0, x1, z1, area };
 }
 
 /** A town's island stamped and its town grown, not yet moored nor laid in the world (`settleTowns`). */
@@ -164,6 +184,9 @@ export interface Reserved {
   pieces: (readonly [CellKey, Block])[];
   /** The ground its planner levelled: [column index, height]. */
   levelled: [number, number][];
+  /** (World 21) A composed town's floors and fences, on the big map's cells. */
+  floors?: Laid['floors'];
+  edges?: Laid['edges'];
   /** Its middle. */
   x: number;
   z: number;
@@ -179,6 +202,8 @@ export interface SettleInput {
   fire: { x: number; z: number };
   seaway: readonly { x: number; z: number }[];
   blocks: Map<CellKey, Block>;
+  floors: Map<CellKey, FloorKind>;
+  edges: Map<number, EdgeKind>;
   nextSeq: number;
 }
 
@@ -229,6 +254,25 @@ function suits(dr: DrawnLand): boolean {
   return true;
 }
 
+/** (World 21) The composed first town with its middle near (cx, cz), its front turned to home; null if it does not fit there. */
+function composed(o: ReserveInput, cx: number, cz: number, margin: number, lo: number, hi: number, seed: number): Reserved | null {
+  const turn = turnToward(o.home.x - cx, o.home.z - cz);
+  const here = layNear('haverstock', turn), dr = landOfLaid(here);
+  const land = o.stamp(dr, cx, cz, margin);
+  if (!land) return null;
+  o.settle(land);
+  const lx = Math.round(cx - (dr.x0 + dr.x1) / 2), lz = Math.round(cz - (dr.z0 + dr.z1) / 2);
+  const x = here.middle.x + lx, z = here.middle.z + lz;
+  const laid = layNear('haverstock', turn, lx, lz);
+  const near = laid.blocks.some(([c, b]) => b.kind === 'dock' && o.share(keyX(c), keyZ(c)) <= FIRST_BERTH_SHARE);
+  if (land.share < lo || land.share > hi || !near) {
+    o.unstamp(land);
+    return null;
+  }
+  land.holds.push({ kind: 'survivor-town', x, z, mood: 'friendly' });
+  return { i: 0, land, seed, character: 'harbour', pieces: [...laid.blocks], levelled: [], x, z, floors: laid.floors, edges: laid.edges };
+}
+
 /**
  * Reserves the towns' islands (see the header): each stamped in its band and a whole town grown on it, kept only
  * if the town suits (its houses, its pier, everything inside its clearing). Done before the bands' landmasses
@@ -259,6 +303,11 @@ export function reserveTowns(o: ReserveInput): Reserved[] {
         if (x >= 0 && z >= 0 && x < size && z < size && height[x + z * size]! > 0) blocked = true;
       }
       if (blocked) continue;
+      if (first && o.composed) {
+        made = composed(o, cx, cz, margin, lo, hi, hash(seed, 'town', i, k) | 0);
+        if (made) out.push(made);
+        continue;
+      }
       const dr = o.draw(hash(seed, 'town-island', i, k) | 0, randRange(18, 22, seed, 'town-across', i, k));
       if (!dr || !suits(dr)) continue;
       const land = o.stamp(dr, cx, cz, margin);
@@ -389,6 +438,8 @@ export function settleTowns(o: SettleInput, reserved: readonly Reserved[]): Town
       if (roof === null || keyY(c) > keyY(roof) || (keyY(c) === keyY(roof) && Math.hypot(keyX(c) - r.x, keyZ(c) - r.z) < Math.hypot(keyX(roof) - r.x, keyZ(roof) - r.z))) roof = c;
     }
     for (const [c, b] of r.pieces) if (!o.blocks.has(c)) o.blocks.set(c, { ...b, seq: seq++ });
+    for (const [c, f] of r.floors ?? []) o.floors.set(c, f);
+    for (const [e, k] of r.edges ?? []) o.edges.set(e, k);
     let name = TOWN_NAMES[Math.floor(rand(seed, 'town-name', i) * TOWN_NAMES.length)]!;
     for (let n = 1; usedNames.has(name); n++) name = TOWN_NAMES[Math.floor(rand(seed, 'town-name', i, n) * TOWN_NAMES.length)]!;
     usedNames.add(name);
