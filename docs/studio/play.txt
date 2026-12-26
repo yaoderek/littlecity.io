@@ -10,6 +10,8 @@ town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look ou
 rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
 rescue-talk | NEW: straight to their talk | The last part of the rescue.
 # The new economy
+golden-town | NEW: build the Mint | Late game. Click "Build the Mint" in Missions and watch your gold per second.
+earning-town | NEW: the fish market, counting house and glassworks | Middle of the game. Each new ship opens the next building.
 sea-work | NEW: always something to earn at sea | Carry cargo (E at a harbour), sink the named raider, sail through floating wreckage. All of it comes back.
 sent-trading | NEW: idle ships earn gold | Click a ship you are not sailing, then "Send her trading". Or use the Fleet list.
 reach-pays | NEW: your buildings pay more as you explore | Rest the mouse on the orchard. Each town that joins and each lighthouse lit adds to it.
