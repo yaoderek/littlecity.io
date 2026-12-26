@@ -2,7 +2,7 @@
 //
 //   a ship pointed at   any ship of hers, near or far, with her fleet or not: a tag over her, "Send home" with its H, beside
 //                       what E does with her ("Join fleet"); on her way "Stop here"
-//   her own             H (nothing pointed at), or the button by M and B: she sails home by herself, the eye staying aboard:
+//   her own             H (nothing pointed at), or on a phone the button by the ship's (a mouse is held at the helm): she sails home by herself, the eye staying aboard:
 //                       the same way as any other's (./homeward.rules.ts `way`), and into a berth as E moors her. Any
 //                       steering key takes her back at once; H again stops her. Her helm left on the way, she sails on.
 
@@ -12,6 +12,7 @@ import { hullOf } from '@/empire/voyage/sailing';
 import type { Voyage } from '@/empire/voyage/voyage';
 import { actTag, setHow, tagWords } from '@/life/lights/tag/tag';
 import { sizeOf } from '@/life/lights/boxes';
+import { hullBar, wholeOf } from '../mends/hull-bar';
 import lines from './homeward.lines';
 import type { FleetShip, FleetShipView } from './fleet.rules';
 import { homeAct, homeState, homeWord } from './home-acts';
@@ -20,6 +21,8 @@ import homewardRules from './homeward.rules';
 const COURSE = 'home';
 /** Seconds she tries for a berth by the pier before she only lies off it. */
 const BERTHING = 25;
+/** Milliseconds a frame spent on working out her way. */
+const LAYING = 5;
 
 export interface HelmHome {
   /** H: the ship pointed at, else her own. False: not now. */
@@ -37,6 +40,7 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
   let who: FleetShip | null = null;
   const tag = actTag({ ui: 'sea-send-home', how: 'h', act: () => void press() });
   tag.classList.add('lc-sea-word');
+  const bar = hullBar();
   layer.appendChild(tag);
   /** Her own way: being laid, sailed, or coming in to a berth; the ship that sails it. */
   let laying: ReturnType<NonNullable<ReturnType<typeof rules>>['way']> | null = null;
@@ -91,7 +95,11 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
         } else if ((left.t -= dt) <= 0) left = null;
       }
       if (laying) {
-        const legs = laying(), b = rules()?.berth('first');
+        // (A few milliseconds of it a frame: she is off within the second on a slow computer too.)
+        const till = performance.now() + LAYING;
+        let legs = laying();
+        while (legs === undefined && performance.now() < till) legs = laying();
+        const b = rules()?.berth('first');
         if (legs === null || (legs && !b)) {
           stop();
           o.say(lines.line('homeward.none'));
@@ -116,7 +124,9 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
         tag.dataset.k = w;
         tagWords(tag, '', w);
         setHow(tag, 'h');
+        tag.prepend(bar.el);
       }
+      bar.set(wholeOf(o.empire, who, pointed!.kind));
       const shown = beside && !beside.hidden ? beside : null, a = shown ? sizeOf(shown).w : 0, b = sizeOf(tag).w, gap = shown ? 6 : 0;
       if (shown) shown.style.transform = `translate(${Math.round(at[0] - (b + gap) / 2)}px, ${Math.round(at[1])}px)`;
       tag.style.transform = `translate(${Math.round(at[0] + (a + gap) / 2)}px, ${Math.round(at[1])}px)`;

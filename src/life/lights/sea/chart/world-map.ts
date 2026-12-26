@@ -99,7 +99,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
   tagHelm.className = 'lc-text-btn lc-primary';
   tagHelm.textContent = t('Take the helm');
   const back = o.home(() => chosen);
-  tag.append(tagName, tagHelm, back.el);
+  tag.append(tagName, back.bar, tagHelm, back.el);
   disc.append(tag);
   let chosen: HerShip['ship'] | null = null;
   for (const what of ['pointerdown', 'pointerup'] as const) tag.addEventListener(what, (e) => e.stopPropagation());
@@ -283,6 +283,8 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     const m = chosen === null ? undefined : fleet.find((q) => q.ships.some((w) => w.ship === chosen));
     if (tag.hidden !== !m) tag.hidden = !m;
     if (m) {
+      // (Sea 48) What may be done with her now, and her bar filling.
+      if (m.ships.length === 1 || look.span > WORLD.near) back.set(chosen);
       const up = m.y > 90;
       tag.style.transform = `translate(${Math.max(80, Math.min(S - 80, m.x)).toFixed(1)}px, ${(up ? m.y - 14 : m.y + 14).toFixed(1)}px) translate(-50%, ${up ? '-100%' : '0'})`;
     }

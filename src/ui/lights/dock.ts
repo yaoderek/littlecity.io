@@ -64,6 +64,7 @@ import lines from './dock.lines';
 import { goldText } from './words';
 import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
 import homewardRules from '@/life/lights/fighting/fleet/homeward.rules';
+import { HAMMER, hullBar, wholeOf } from '@/life/lights/fighting/mends/hull-bar';
 import { homeAct, homeState, homeWord } from '@/life/lights/fighting/fleet/home-acts';
 import { actTag, type How } from '@/life/lights/tag/tag';
 import homeLines from '@/life/lights/fighting/fleet/homeward.lines';
@@ -859,12 +860,17 @@ export function createDockUi(o: {
     });
     return el('div', { class: 'lc-find-acts lc-dock-all' }, [b]);
   };
+  /** (Sea 48) The bar of each ship on the list, hidden while she is whole. */
+  const rowBars = new Map<ShipRef, ReturnType<typeof hullBar>>();
   const fleetRow = (s: DockShip): HTMLElement => {
+    const hurt = hullBar();
+    rowBars.set(s.ship, hurt);
     const l = levels(s.ship);
     const lies = liesOf(s.ship);
     const head = el('p', { class: 'lc-deal-head' }, [
       el('span', { class: 'lc-deal-pic', html: dockPicture(s.kind) }),
       el('span', { class: 'lc-ship-name', text: dockName(s.ship) }),
+      hurt.el,
       el('span', { class: 'lc-dock-where', attrs: { 'data-where': s.where }, text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : whereWords(s.where, lies) }),
     ]);
     const kind = el('p', { class: 'lc-dock-kind lc-dock-row-kind', text: dockKindWord(s.kind) });
@@ -903,11 +909,14 @@ export function createDockUi(o: {
   const fillFleet = (): void => {
     const list = shipsNow();
     const k = `f|${list.map((s) => `${s.ship}:${s.kind}:${s.where}:${liesOf(s.ship) ?? ''}:${homeKey(s.ship)}:${Object.values(levels(s.ship)).join('')}`).join(',')}`;
-    if (k === key) return;
+    const bars = (): void => list.forEach((s) => rowBars.get(s.ship)?.set(wholeOf(o.empire(), s.ship, s.kind)));
+    if (k === key) return bars();
     key = k;
     delete card.dataset.ship;
+    rowBars.clear();
     if (!list.length) return void body.replaceChildren(el('p', { class: 'lc-lights-none', attrs: { 'data-ui': 'no-ships' }, text: lines.line('dock.none') }));
     body.replaceChildren(el('p', { class: 'lc-deal-line lc-dock-rule', text: `${lines.line('dock.follow')} ${homeLines.line('homeward.rule')}` }), ...(list.filter((s) => homeKey(s.ship) === 'm').length > 1 ? [allHome()] : []), ...list.map(fleetRow));
+    bars();
   };
 
   const tabNow = (): DockTab | null => (open === null ? null : open === 'fleet' ? 'fleet' : open === 'shop' ? 'shop' : open === 'trade' ? 'trade' : 'ship');
@@ -1015,7 +1024,8 @@ export function createDockUi(o: {
   let hoverKey = '';
   let hoverOff = 0;
   let overHover = false;
-  let stood: { ship: ShipRef; x: number; y: number } | null = null;
+  let hoverHull: HTMLElement | null = null;
+  let stood: { ship: ShipRef; x: number; y: number; tall: number } | null = null;
   /** The mouse on the page. */
   let at0: { x: number; y: number } | null = null;
   const onMouse = (ev: PointerEvent): void => void (at0 = { x: ev.clientX, y: ev.clientY });
@@ -1026,8 +1036,17 @@ export function createDockUi(o: {
     el('p', { class: 'lc-ship-hover-row' }, [el('span', { class: 'lc-ship-hover-word', text: word }), bar(v, most), ...(num ? [el('span', { class: 'lc-ship-hover-num', text: num })] : [])]);
   const fillHover = (s: DockShip): void => {
     const st = shipStats(o.empire(), s), full = mostFor(o.empire());
-    const k = `${s.ship}|${s.kind}|${st.hull.left}/${st.hull.of}|${st.guns}|${st.speed.toFixed(2)}|${st.lamp}|${st.gear.join(',')}|${s.where}|${homeKey(s.ship)}`;
-    if (k === hoverKey) return;
+    const k = `${s.ship}|${s.kind}|${st.hull.of}|${st.guns}|${st.speed.toFixed(2)}|${st.lamp}|${st.gear.join(',')}|${s.where}|${homeKey(s.ship)}`;
+    // (Sea 48) Her hull fills as she mends, in place: the buttons under it are not made anew.
+    const hullNow = (): void => {
+      if (!hoverHull) return;
+      const w = wholeOf(o.empire(), s.ship, s.kind), wide = `${Math.round(Math.min(1, (w.share * st.hull.of) / full.hull) * 100)}%`, num = `${st.hull.left}/${st.hull.of}`;
+      const fill = hoverHull.querySelector<HTMLElement>('.lc-ship-bar-fill')!, n = hoverHull.querySelector<HTMLElement>('.lc-ship-hover-num')!, mark = hoverHull.querySelector<HTMLElement>('.lc-mend-mark')!;
+      if (fill.style.width !== wide) fill.style.width = wide;
+      if (n.textContent !== num) n.textContent = num;
+      if (mark.hidden !== !w.how) mark.hidden = !w.how;
+    };
+    if (k === hoverKey) return hullNow();
     hoverKey = k;
     const gear = el('p', { class: 'lc-ship-hover-gear' });
     for (let i = 0; i < st.slots; i++) {
@@ -1053,15 +1072,18 @@ export function createDockUi(o: {
       row('hover-card', lines.line('dock.upgrade'), 'click', () => void api.openShip(s.ship)),
     ];
     hoverEl.dataset.ship = String(s.ship);
+    hoverHull = statRow(lines.line('dock.hull'), st.hull.left, full.hull, `${st.hull.left}/${st.hull.of}`);
+    hoverHull.firstElementChild!.append(el('span', { class: 'lc-mend-mark', html: HAMMER, attrs: { hidden: '' } }));
     hoverEl.replaceChildren(
       el('p', { class: 'lc-ship-hover-head' }, [el('span', { class: 'lc-ship-name', text: dockName(s.ship) }), el('span', { class: 'lc-dock-kind', text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : dockKindWord(s.kind) })]),
-      statRow(lines.line('dock.hull'), st.hull.left, full.hull, `${st.hull.left}/${st.hull.of}`),
+      hoverHull,
       statRow(lines.line('dock.speed'), st.speed, full.speed, null),
       statRow(lines.line('dock.guns'), st.guns, full.guns, st.guns > 0 ? String(st.guns) : '0'),
       statRow(lines.line('dock.lamp'), st.lamp, full.lamp, null),
       ...(st.slots > 0 ? [gear] : []),
       el('div', { class: 'lc-act-rows' }, rows),
     );
+    hullNow();
   };
   const hoverFrame = (dt: number, off: boolean): void => {
     const who = off || touchLook() ? null : (o.source.hovered?.() ?? null);
@@ -1090,8 +1112,8 @@ export function createDockUi(o: {
     const [tx, ty] = o.worldToScreen([p.x, p.y, p.z]);
     const [, wy0] = o.worldToScreen([p.x, SEA_Y, p.z]);
     const slack = (v: number): number => Math.sign(v) * Math.max(0, Math.abs(v) - 10);
-    stood = stood?.ship === ship ? { ship, x: stood.x + slack(tx - stood.x), y: stood.y + slack(ty - stood.y) } : { ship, x: tx, y: ty };
-    const mx = stood.x, my = stood.y, wy = wy0 + my - ty;
+    stood = stood?.ship === ship ? { ship, x: stood.x + slack(tx - stood.x), y: stood.y + slack(ty - stood.y), tall: stood.tall + slack(wy0 - ty - stood.tall) } : { ship, x: tx, y: ty, tall: wy0 - ty };
+    const mx = stood.x, my = stood.y, wy = my + stood.tall;
     const W = sizeOf(root).w || window.innerWidth;
     const stands = sizeOf(hoverEl, () => hovering !== null && placeHover(hovering));
     const w = stands.w || 190, h = stands.h || 150;

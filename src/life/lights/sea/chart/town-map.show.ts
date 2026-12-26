@@ -77,7 +77,7 @@ function layerOf(st: State): HTMLElement | null {
   });
   const back = homeButton(() => empireOf(st.stage), () => st.chosen);
   st.back = back;
-  tag.append(name, helm, back.el);
+  tag.append(name, helm, back.bar, back.el);
   for (const what of ['pointerdown', 'pointerup', 'click'] as const) tag.addEventListener(what, (e) => e.stopPropagation());
   layer.append(tag);
   Object.assign(st, { layer, tag, boats: [], pins: [], key: '' });

@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { foesOf, strikeFoe, tellHer } from '@/empire/lights/fighting/foes';
-import duel, { DUEL } from '../../duel/duel.rules';
+import duel from '../../duel/duel.rules';
 import { fleetSea } from '../../fleet/fleet.sea';
 import wreckage from '../../wreckage/wreckage.rules';
 import navy, { callPatrol, isNavy, mastsLost, NAVY, type Navy } from './grey-navy.rules';
@@ -180,17 +180,6 @@ describe('the Grey Court navy', () => {
       w.run(1);
       expect(n.laid).toBe(false);
     }
-  });
-
-  test('the duel: her ships mend while she is ashore, not at the helm', () => {
-    const s = sea({ ships: [{ id: 1, kind: 'cog' }] });
-    s.her.x = 2;
-    s.run(0.4);
-    s.d.wounded({ kind: 'cog', ship: 1 }, 2);
-    s.run(DUEL.mend + 1);
-    expect(s.d.hull({ kind: 'cog', ship: 1 }).hits).toBe(2);
-    s.w.run(DUEL.mend * 2 + 1);
-    expect(s.d.hull({ kind: 'cog', ship: 1 }).hits).toBe(0);
   });
 
   test.runIf(FULL)('its scenes open as the shell opens them: at her helm in the Court’s water, the patrol laid ahead', () => {

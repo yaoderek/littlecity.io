@@ -52,7 +52,8 @@
 .lc-world-map-ship { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 5px 7px 5px 11px; font-size: 13px; white-space: nowrap; cursor: default; }
 .lc-world-map-ship[hidden], .lc-world-map-ship .lc-text-btn[hidden] { display: none; }
 .lc-world-map-ship:not(:has(.lc-text-btn:not([hidden]))) { padding-right: 11px; }
-.lc-world-map-ship .lc-text-btn { min-height: 28px; padding: 3px 10px; font-size: 12.5px; }
+.lc-world-map-ship .lc-hurt { order: 0; }
+.lc-world-map-ship .lc-text-btn { order: 1; min-height: 28px; padding: 3px 10px; font-size: 12.5px; }
 .lc-touch .lc-world-map-ship .lc-text-btn { min-height: 42px; }
 .lc-world-map-how { margin: 3px 0 0; text-align: center; font-size: 12px; font-weight: 600; opacity: 0.72; }
 .lc-world-map.lc-world-map-touch { top: 46%; translate: -50% -50%; }
