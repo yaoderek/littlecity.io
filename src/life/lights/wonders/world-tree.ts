@@ -25,7 +25,7 @@ const dist = (x: number, z: number): number => Math.hypot(x - C, z - C);
 const DIRS: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 /** The highest level anything is built at (the lighthouse's lantern is the top). */
-const SKY = 62;
+const SKY = 63;
 /** The tone of the bridges between its gardens. */
 const BRIDGE = 1;
 
@@ -203,8 +203,8 @@ function build(): Wonder {
 
   // The lighthouse, standing in the crown on its tuft: the World Tree's light.
   const LX = 39, LZ = 39;
-  for (let y = TOP + 2; y <= TOP + 5; y++) b.block('lighthouse', LX, y, LZ);
-  const light = { x: LX, y: TOP + 5, z: LZ };
+  for (let y = TOP + 2; y <= TOP + 7; y++) b.block('lighthouse', LX, y, LZ);
+  const light = { x: LX, y: TOP + 7, z: LZ };
 
   // The village in the boughs: tree houses on every garden, two storeys on the big ones, cottages and stalls
   // round them on the biggest, a stall on the middle ones.

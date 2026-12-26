@@ -8,6 +8,7 @@ import { CELL_H } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { FINE, type Fine } from './leaves';
 import { axis, C, deckOf, LIMBS, rootAt, rootLine, ROOTS, T, trunkR, twist, type Limb, type P3 } from './shape';
 
 type Rgb = readonly [number, number, number];
@@ -61,8 +62,8 @@ interface Sweep {
 }
 
 /** A limb drawn along a line. */
-export function sweep(b: MeshBuilder, { pts, r }: Line, s: Sweep): void {
-  const n = pts.length, across = s.across ?? 3;
+export function sweep(b: MeshBuilder, { pts, r }: Line, o: Sweep, fine: Fine = FINE.near): void {
+  const s = { ...o, plates: Math.max(4, Math.round(o.plates * fine.plates)) }, n = pts.length, across = fine.hung ? (s.across ?? 3) : 1;
   // Its frame, carried along without turning.
   const T3 = pts.map((_, i) => unit(sub(pts[Math.min(n - 1, i + 1)]!, pts[Math.max(0, i - 1)]!)));
   let u = unit(cross(Math.abs(T3[0]![1]) > 0.9 ? [0, 0, 1] : [0, 1, 0], T3[0]!));
@@ -123,9 +124,9 @@ const begun = (ink: string): MeshBuilder => {
 };
 
 /** The trunk, from the rock to where it is lost in the crown. */
-export function trunkMesh(): MeshData {
+export function trunkMesh(fine: Fine = FINE.near): MeshData {
   const b = begun('wood'), pts: P3[] = [], r: number[] = [];
-  for (let y = 6.5; y <= 44; y += 0.75) {
+  for (let y = 6.5; y <= 45.3; y += 0.75 * fine.long) {
     const [x, z] = axis(y);
     pts.push([x, y, z]);
     r.push(trunkR(y));
@@ -145,20 +146,20 @@ export function trunkMesh(): MeshData {
       return v * (0.06 + 0.16 * (1 - ease(8, 14, y))) - 0.04;
     },
     moss: (y) => 0.75 * (1 - ease(10, 16, y)),
-  });
+  }, fine);
   return b.build();
 }
 
 /** Its roots: down off the trunk, along the ridges, and into the sea. */
-export function rootsMesh(): MeshData {
+export function rootsMesh(fine: Fine = FINE.near): MeshData {
   const b = begun('wood');
   ROOTS.forEach((root, k) => {
     const p = rootLine(root, k), [, len, h0] = root;
-    sweep(b, smooth(p, 1.35), { seed: 31 + k, plates: 7, groove: 0.2, turn: 0.05 * (k % 2 ? 1 : -1), across: 2, moss: () => 0.7, hid: inTrunk(0.4) });
+    sweep(b, smooth(p, 1.35 * fine.long), { seed: 31 + k, plates: 7, groove: 0.2, turn: 0.05 * (k % 2 ? 1 : -1), across: 2, moss: () => 0.7, hid: inTrunk(0.4) }, fine);
     // A side root off the greatest.
     if (h0 < 10) return;
     const j = 6, q = p[j]!, w = p[j - 1]!, e = rootAt(root, len * 0.9), side = k % 2 ? 1 : -1, dx = e[0] - q[0], dz = e[2] - q[2], ex = q[0] + dx * 0.8 - dz * 0.5 * side, ez = q[2] + dz * 0.8 + dx * 0.5 * side;
-    sweep(b, smooth([[w[0], w[1], w[2], 0.5], [q[0], q[1] - 0.1, q[2], 0.55], [(q[0] + ex) / 2 - dz * 0.1 * side, 1.9, (q[2] + ez) / 2 + dx * 0.1 * side, 0.42], [ex, 0.3, ez, 0.3], [ex + dx * 0.15, -0.6, ez + dz * 0.15, 0.2]], 1.1), { seed: 61 + k, plates: 6, groove: 0.2, across: 2, moss: () => 0.7 });
+    sweep(b, smooth([[w[0], w[1], w[2], 0.5], [q[0], q[1] - 0.1, q[2], 0.55], [(q[0] + ex) / 2 - dz * 0.1 * side, 1.9, (q[2] + ez) / 2 + dx * 0.1 * side, 0.42], [ex, 0.3, ez, 0.3], [ex + dx * 0.15, -0.6, ez + dz * 0.15, 0.2]], 1.1 * fine.long), { seed: 61 + k, plates: 6, groove: 0.2, across: 2, moss: () => 0.7 }, fine);
   });
   return b.build();
 }
@@ -191,15 +192,15 @@ export function boughLine(l: Limb): [number, number, number, number][] {
 }
 
 /** A bough, and the branches it forks into under its garden. */
-export function boughMesh(l: Limb, k: number): MeshData {
+export function boughMesh(l: Limb, k: number, fine: Fine = FINE.near): MeshData {
   const b = begun('wood'), p = boughLine(l), big = l.r >= 3 || l.crown;
-  sweep(b, smooth(p, big ? 1 : 1.1), { seed: 101 + k, plates: big ? 9 : 5, across: 2, groove: 0.2, turn: 0.08 * (k % 2 ? 1 : -1), moss: () => 0.75, hid: l.bud ? inTrunk(0.45) : undefined });
+  sweep(b, smooth(p, fine.long), { seed: 101 + k, plates: big ? 9 : 5, across: 2, groove: 0.2, turn: 0.08 * (k % 2 ? 1 : -1), moss: () => 0.75, hid: l.bud ? inTrunk(0.45) : undefined }, fine);
   const [cx, dy, cz] = deckOf(l), at = p[p.length - (big ? 3 : 2)]!, top = (dy + 1) * CELL_H, forks = l.r <= 2 ? 2 : l.r;
   const back = Math.atan2(at[2] - (cz - C), at[0] - (cx - C));
   for (let i = 0; i < forks; i++) {
     const a = back + Math.PI + ((i + 0.5) / forks - 0.5) * 4.4 + (rand(k, i, 'fork') - 0.5) * 0.4, far = l.r * (0.72 + 0.2 * rand(k, i, 'far'));
     const ex = cx - C + Math.cos(a) * far, ez = cz - C + Math.sin(a) * far, r = at[3] * 0.62;
-    sweep(b, smooth([[at[0], at[1], at[2], r], [at[0] + (ex - at[0]) * 0.45, at[1] + (top - at[1]) * 0.28, at[2] + (ez - at[2]) * 0.45, r * 0.75], [ex, top - 0.75, ez, r * 0.38]], 1.2), { seed: 401 + k * 9 + i, plates: 6, across: 1, groove: 0.1, moss: () => 0.6 });
+    sweep(b, smooth([[at[0], at[1], at[2], r], [at[0] + (ex - at[0]) * 0.45, at[1] + (top - at[1]) * 0.28, at[2] + (ez - at[2]) * 0.45, r * 0.75], [ex, top - 0.75, ez, r * 0.38]], 1.2 * fine.long), { seed: 401 + k * 9 + i, plates: 6, across: 1, groove: 0.1, moss: () => 0.6 }, fine);
   }
   return b.build();
 }

@@ -69,11 +69,11 @@ const mid = [limb([T0 - 1, 21, 37], 'NwnWnW', 4), limb([42, 22, T0 - 1], 'EnEnE'
 // The upper boughs.
 limb([T0, 31, 39], 'WwW', 3); limb([T1, 32, 40], 'EeE', 3); limb([40, 31, T0], 'NnN', 3); limb([39, 32, T1], 'SsS', 3);
 limb([T0, 34, 38], 'nWn', 3); limb([T1, 34, 41], 'sEs', 3); limb([41, 35, T0], 'eNe', 3); limb([38, 35, T1], 'wSw', 3);
-// The crown's: eight, spreading from the head to gardens round the light.
-limb([38, HEAD, 39], 'wwwww', 4, { crown: true }); limb([41, HEAD, 40], 'eeeee', 4, { crown: true });
-limb([40, HEAD, 38], 'nnnnn', 4, { crown: true }); limb([39, HEAD, 41], 'sssss', 4, { crown: true });
-limb([38, HEAD - 2, 39], 'nwnwnw', 3, { crown: true }); limb([40, HEAD - 2, 38], 'enenen', 3, { crown: true });
-limb([41, HEAD - 2, 40], 'sesese', 3, { crown: true }); limb([39, HEAD - 2, 41], 'wswsws', 3, { crown: true });
+// The crown's: eight, spreading from the head to gardens round the light, and under it: it stands clear of them.
+limb([38, HEAD - 3, 39], 'wwwww', 4, { crown: true }); limb([41, HEAD - 3, 40], 'eeeee', 4, { crown: true });
+limb([40, HEAD - 3, 38], 'nnnnn', 4, { crown: true }); limb([39, HEAD - 3, 41], 'sssss', 4, { crown: true });
+limb([38, HEAD - 5, 39], 'nwnwnw', 3, { crown: true }); limb([40, HEAD - 5, 38], 'enenen', 3, { crown: true });
+limb([41, HEAD - 5, 40], 'sesese', 3, { crown: true }); limb([39, HEAD - 5, 41], 'wswsws', 3, { crown: true });
 
 /** A garden's deck: its middle and its level, over the bough's end (tiers of two squares, out to r). */
 export const deckOf = (l: Limb): At => {
@@ -109,7 +109,7 @@ export function ledgeCells(l: (typeof LEDGES)[number]): At[] {
 /** A place on its map, in units about its foot. */
 export const T = (x: number, level: number, z: number): P3 => [x - C, level * CELL_H, z - C];
 
-const RADII = [[6.5, 6.2], [8.5, 5.0], [10.5, 4.35], [13, 3.95], [16, 3.7], [20, 3.5], [25, 3.25], [30, 2.85], [35, 2.4], [40, 1.8], [44, 1.1]] as const;
+const RADII = [[6.5, 6.2], [8.5, 5.0], [10.5, 4.35], [13, 3.95], [16, 3.7], [20, 3.5], [25, 3.25], [30, 2.85], [35, 2.4], [40, 1.75], [45.4, 1.05]] as const;
 /** The trunk's radius at a height. */
 export function trunkR(y: number): number {
   let i = 0;

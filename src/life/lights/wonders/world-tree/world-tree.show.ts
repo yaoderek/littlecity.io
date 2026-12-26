@@ -1,47 +1,35 @@
 // The World Tree as it is seen (World 20). Owner: World.
 //
-// Its wood (./wood.ts) and its leaves (./leaves.ts) are drawn here over its bones (../world-tree.ts), which are lifted out of the
-// world and not drawn. It is made a part a frame, and only once she is near enough to see it.
+// Its body (./body.ts) is drawn over its bones (../world-tree.ts), which are lifted out of the world and not drawn; near by it has
+// its birds, its leaves on the air and light coming down through it (./life.ts).
 
-import { key, keyX, keyZ, type CellKey } from '@/core/grid';
-import type { MeshData } from '@/gen/mesh';
-import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
+import { keyX, keyZ, type CellKey } from '@/core/grid';
+import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { Hollow } from '@/life/lights/fighting/wonder-fights/colossus/giant';
+import { appView, mapK } from '@/life/lights/view';
+import { lifeLow, phoneSized } from '@/life/quality';
 import type { ShapePlan } from '@/resolve/plan';
 import { slotBox, slotOf } from '@/world/big/chart';
-import { crownLeaves, crownParts, gardenLeaves } from './leaves';
-import { hollowsMesh, ledgeMesh, vinesMesh } from './hung';
-import { BONE, C, ledgeCells, LEDGES, LIMBS } from './shape';
-import { boughMesh, rootsMesh, trunkMesh } from './wood';
+import { Body, tellTree, type Look } from './body';
+import { Lively } from './life';
+import { BONE } from './shape';
 
-interface Part { mesh: MeshData; h: InstanceHandle }
+/** Drawn finely within this many columns of the eye (and, once it is, till this many); it moves within this many. */
+const NEAR = 175, KEEP = 200, MOVES = 230;
+
 interface State {
   stage: LifeStage;
   shape: ShapePlan | null;
-  /** Its bones where it stands (null: it does not, or not as this tree is built). */
-  bones: CellKey[] | null;
+  body: Body | null;
   hollow: Hollow | null;
-  parts: Part[];
-  making: Generator<MeshData, void> | null;
-  made: boolean;
+  life: Lively | null;
+  near: boolean;
+  /** (The town it was last looked for in.) */
+  sought: ShapePlan | null;
 }
 
-function* parts(shape: ShapePlan, x0: number, z0: number): Generator<MeshData, void> {
-  yield trunkMesh();
-  yield rootsMesh();
-  yield hollowsMesh();
-  for (const [k, l] of LEDGES.entries()) if (ledgeCells(l).every(([x, y, z]) => shape.world.blocks.has(key(x0 + x, y, z0 + z)))) yield ledgeMesh(l, k);
-  const stands = LIMBS.map((l) => { const [x, y, z] = l.nodes[l.nodes.length - 1]!; return shape.world.blocks.has(key(x0 + x, y, z0 + z)); });
-  for (const [k, l] of LIMBS.entries()) if (stands[k]) {
-    yield boughMesh(l, k);
-    yield gardenLeaves(l, k);
-    yield vinesMesh(l, k);
-  }
-  for (const [k, list] of crownParts().entries()) yield crownLeaves(list, k);
-}
-
-/** Its bones: arches of their own tone, in its slot. */
+/** Its bones: arches of their own tone, in its slot (null: it does not stand, or not as this tree is built). */
 function bonesIn(shape: ShapePlan): CellKey[] | null {
   const slot = slotOf('world-tree');
   if (!slot) return null;
@@ -49,38 +37,55 @@ function bonesIn(shape: ShapePlan): CellKey[] | null {
   for (const [c, b] of shape.world.blocks) if (b.kind === 'arch' && b.color === BONE && keyX(c) >= x0 && keyX(c) < x1 && keyZ(c) >= z0 && keyZ(c) < z1) out.push(c);
   return out.length > 100 ? out : null;
 }
+/** How far the eye is from it, columns: an eye's own place, or how far off the builder's view is as if it were one. */
+function away(x: number, z: number): number {
+  const view = appView(), eye = (view?.getEyeCamera?.() as { eye?: readonly number[] } | null | undefined)?.eye;
+  if (eye) return Math.hypot(eye[0]! - x, eye[2]! - z);
+  const cam = view?.getCamera?.() as { zoom: number; target?: readonly number[] } | undefined;
+  if (!cam?.target) return 0;
+  // (Zoomed out it is small wherever the view's middle is.)
+  return mapK() > 0.5 ? Infinity : Math.max(0, Math.hypot(cam.target[0]! - x, cam.target[2]! - z) - 60) + 130 / Math.max(0.2, cam.zoom);
+}
 
 export default defineSystem<State>({
   id: 'lights.world-tree',
-  create: (ctx) => ({ stage: ctx.stage, shape: null, bones: null, hollow: null, parts: [], making: null, made: false }),
+  // (Before the falls ../falling: what they ask of it is as this frame has it.)
+  order: 46,
+  create: (ctx) => ({ stage: ctx.stage, shape: null, body: null, hollow: null, life: null, near: false, sought: null }),
   sync(st, next) {
-    if (st.shape === next.shape) return;
     st.shape = next.shape;
-    if (!st.bones && empireOf(st.stage)) st.bones = bonesIn(next.shape);
   },
-  update(st) {
-    if (!st.shape || !empireOf(st.stage)) return;
-    st.bones ??= bonesIn(st.shape);
-    if (!st.bones) return;
-    const [x0, z0] = slotBox(slotOf('world-tree')!);
-    if (!st.made) {
-      st.making ??= parts(st.shape, x0, z0);
-      const till = performance.now() + 5;
-      while (performance.now() < till) {
-        const next = st.making.next();
-        if (next.done) { st.made = true; st.making = null; break; }
-        if (!next.value.position.length) continue;
-        st.parts.push({ mesh: next.value, h: st.stage.spawnMesh(next.value, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x0 + C + 0.5, 0, z0 + C + 0.5, 1]) });
-      }
-      if (st.made) {
-        const n = st.parts.reduce((a, p) => a + p.mesh.position.length / 9, 0);
-        (globalThis as { __tree?: unknown }).__tree = { parts: st.parts.length, triangles: n };
-      }
+  update(st, dt, signals) {
+    const shape = st.shape;
+    if (!shape || !empireOf(st.stage)) return;
+    if (!st.body) {
+      if (st.sought === shape) return;
+      st.sought = shape;
+      const bones = bonesIn(shape);
+      if (!bones) return;
+      const [x0, z0] = slotBox(slotOf('world-tree')!);
+      tellTree(st.stage, (st.body = new Body(st.stage, bones, shape, x0, z0)));
+      st.hollow = new Hollow(st.stage, bones);
     }
-    (st.hollow ??= new Hollow(st.stage, st.bones)).empty(st.shape);
+    const b = st.body, far = away(b.x, b.z);
+    st.near = far < (st.near ? KEEP : NEAR);
+    const look: Look = !st.near ? 'far' : phoneSized() || lifeLow() ? 'phone' : 'near';
+    b.sync(shape);
+    b.step(dt, look, signals, far < MOVES);
+    // (Its bones stand for it till it is made.)
+    if (b.made) st.hollow!.empty(shape);
+    if (st.near && b.made) (st.life ??= new Lively(st.stage, b)).step(dt, signals);
+    else if (st.life) {
+      st.life.release();
+      st.life = null;
+    }
+    const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
+    if (lc && lc.tree !== b) lc.tree = b;
   },
   dispose(st) {
-    for (const p of st.parts) p.h.release();
+    st.life?.release();
+    st.body?.release();
     st.hollow?.release();
+    tellTree(st.stage, null);
   },
 });
