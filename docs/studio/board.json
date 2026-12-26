@@ -13,6 +13,24 @@
   ],
   "cards": [
     {
+      "id": "look-07",
+      "title": "A blast with body; clouds to fly through",
+      "area": "Look & art",
+      "ref": "Look 07",
+      "state": "building",
+      "what": "The missile's explosion bursts to every side from where it strikes, with a second flash and shrapnel. Then drifting clouds in the world.",
+      "links": []
+    },
+    {
+      "id": "world-19",
+      "title": "Mountains of square-cut rock with ledges",
+      "area": "World & sea",
+      "ref": "World 19",
+      "state": "building",
+      "what": "The same skyline, but drawn in the game's own blocks, with green ledges that show where you can build.",
+      "links": []
+    },
+    {
       "id": "home-39",
       "title": "A town that works together",
       "area": "Start & economy",
