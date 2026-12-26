@@ -13,7 +13,7 @@
 //
 // An attack she could not sail out of is never made (../../serpent/dodge.ts, asked before each). One at a time, each drawn on the water
 // and heard first. A blow is never over a quarter of a sound hull. Sailing off ends the fight: it sleeps again, and what
-// she broke stays broken, a chain half through stays half through (the bag).
+// she broke stays broken (the bag). A chain half through is whole again once she has been gone a minute (../fights.ts `Rest`).
 //
 // It wakes for a ship at the helm that carries a gun, within WAKE of its middle. Won: the chains fall, a hoard floats by her,
 // its guard's guns never fired while it stood chained (../fights.ts `quiet`), its light may be lit (../../wonder-guns).
@@ -29,7 +29,7 @@ import { craftSea } from '@/empire/voyage/solid';
 import { hullFrom, sailOn, waysOut, type Sailing } from '../../serpent/dodge';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { shieldWith } from '../../wonder-guns/wonder-guns.rules';
-import { claimFight, clamp01, ease, healthFor, matches, shipsNow, slowness, strike, Told, toward, Way, wrap, type Ship } from '../fights';
+import { claimFight, clamp01, ease, healthFor, matches, Rest, shipsNow, slowness, strike, Told, toward, Way, wrap, type Ship } from '../fights';
 import { claimDangers, type Danger } from '../../mate/danger';
 import { CHAINS, onBody, PLACE, type ChainId } from './place';
 
@@ -187,7 +187,7 @@ export default defineRules<ColossusBag, Colossus>({
       chains: bag.chains, hitAt: { west: -99, east: -99, wrist: -99 }, broke: null,
     };
     const told = new Told<ColossusTold>();
-    const way = new Way();
+    const way = new Way(), rest = new Rest();
     const push = { x: 0, z: 0 }, carry = { x: 0, z: 0, left: 0 };
     let asked: ColossusAttack | null = null;
     let lost = 0, of = 8;
@@ -513,6 +513,8 @@ export default defineRules<ColossusBag, Colossus>({
         return false;
       }
       const d = her ? Math.hypot(her.x - M.x, her.z - M.z) : Infinity;
+      const mends = rest.step(now.phase === 'asleep', dt) && CHAINS.some((c) => !broken(c) && bag.chains[c] > 0);
+      if (mends) for (const c of CHAINS) if (!broken(c)) bag.chains[c] = 0;
       if (now.phase === 'asleep') {
         // (Conquered or lit in a save of before it had a fight: free already.)
         if (ctx.lighthouseLit('wonder-colossus') || (s.content.conquest as { won?: string[] } | undefined)?.won?.includes('colossus')) {
@@ -524,7 +526,7 @@ export default defineRules<ColossusBag, Colossus>({
         now.ball.x = toward(now.ball.x, PLACE.rest.x, 1.5, dt);
         now.ball.y = toward(now.ball.y, PLACE.rest.y, 2, dt);
         now.ball.z = toward(now.ball.z, PLACE.rest.z, 1.5, dt);
-        if (!her || d > COLOSSUS.wake || !there() || !matches(ctx, her.craft)) return false;
+        if (!her || d > COLOSSUS.wake || !there() || !matches(ctx, her.craft)) return mends;
         now.t = 0;
         now.attacks = 0;
         now.last = null;
