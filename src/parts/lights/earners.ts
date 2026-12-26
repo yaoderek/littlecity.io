@@ -122,8 +122,8 @@ function drawFishMarket(b: MeshBuilder): void {
     b.with({ color: WHITE, pattern: PATTERN.none, ink: 'posts' }, () => b.boxAt([x, D + 0.1, z], [0.11, H - D - 0.1, 0.11], { skip: ['bottom'] }));
   }
   b.with({ color: WHITE, pattern: PATTERN.none, ink: 'plates' }, () => {
-    for (const x of [-X, X]) b.box([x - 0.06, H - 0.03, z0 - 0.1], [x + 0.06, H + 0.07, z1 + 0.1]);
-    for (const z of [z0, z1]) b.box([-X, H - 0.03, z - 0.06], [X, H + 0.07, z + 0.06]);
+    for (const x of [-X, X]) b.box([x - 0.06, H - 0.13, z0 - 0.1], [x + 0.06, H - 0.02, z1 + 0.1]);
+    for (const z of [z0, z1]) b.box([-X, H - 0.13, z - 0.06], [X, H - 0.02, z + 0.06]);
   });
   // The gables: boarded, the golden fish on each.
   for (const s of [1, -1]) b.at(compose(translation(0, 0, s > 0 ? z1 + 0.04 : z0 - 0.04), rotationY(s > 0 ? 0 : Math.PI)), () => {
@@ -183,7 +183,7 @@ function drawCountingHouse(b: MeshBuilder): void {
     b.with({ color: CREAM, pattern: PATTERN.none, ink: `gable-cap${s}` }, () => { for (const e of [1, -1]) if (i < 4) b.box([e > 0 ? w - 0.2 : -w - 0.03, y + 0.225, z - 0.1], [e > 0 ? w + 0.03 : -w + 0.2, y + 0.265, z + 0.1]); else if (e > 0) b.box([-w - 0.03, y + 0.225, z - 0.1], [w + 0.03, y + 0.275, z + 0.1]); });
   }
   // The golden ship that turns with the wind, over the front.
-  b.at(translation(0, H + 1.4, z1 - 0.05), () => {
+  b.at(translation(0, H + 1.17, z1 - 0.05), () => {
     b.with({ color: IRON, pattern: PATTERN.none, ink: 'vane-pole' }, () => b.box([-0.014, 0, -0.014], [0.014, 0.4, 0.014]));
     b.with({ color: GOLD, pattern: PATTERN.none, ink: 'vane' }, () => { for (const s of [1, -1]) {
       const z = s * 0.012;
