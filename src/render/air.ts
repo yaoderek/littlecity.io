@@ -12,9 +12,18 @@ export interface AirTold {
   again?: number;
 }
 
+/** (Look 07) The one hung on a missile's line: a new one each launch (`n`), and where it stays. */
+export interface AirHung { n: number; x: number; y: number; z: number }
+let hung: AirHung | null = null;
+export function hangCloud(at: { x: number; y: number; z: number }): void {
+  hung = { n: (hung?.n ?? 0) + 1, x: at.x, y: at.y, z: at.z };
+}
+export const hungCloud = (): AirHung | null => hung;
+
 let told: AirTold | null = null;
 export function setAir(a: AirTold | null): void {
   told = a;
+  if (!a) hung = null;
 }
 export function airNow(): AirTold | null {
   return told;

@@ -4585,7 +4585,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (air) {
         if (!airClouds) {
           airClouds = createAirClouds({ page: compositeUniforms, revz, screen: screenGeometry, screenVertex });
-          (firsts ??= createFirstDraws(renderer)).add([false, true].map((eye) => ({ name: eye ? 'air eye' : 'air', scene: airClouds!.ahead(eye), camera: eyeCamera, target: null })));
+          (firsts ??= createFirstDraws(renderer)).add(airClouds.ahead().map((a) => ({ ...a, camera: eyeCamera })));
         }
         const { uSkyWarm: warm, uSkyDim: dim } = mistUniforms;
         airClouds.ready(renderer, eyeCamera, { eye: lens ? lens.eye : frame.eye, persp: lens !== null, half: Math.max(frame.halfW, frame.halfH), w: Math.round(width * pixelRatio), h: Math.round(height * pixelRatio), seconds, dt }, { warm: warm.value, dim: dim.value, night: Math.min(1, Math.max(0, (dim.value - 0.6) / 0.4)), storm: Math.min(1, Math.max(mistUniforms.uMistStorm.value.w, gloom())) }, air);

@@ -3,6 +3,8 @@ import { expect, it } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
 import gun from '../acts/gun.rules';
+import { cloudFor } from './ahead';
+import { launched } from './flight';
 import missile, { MISSILE } from './missile.rules';
 
 const HER = { x: 100, z: 100, heading: 0, craft: { kind: 'submersible' as const, ship: 2 } };
@@ -64,4 +66,12 @@ it('its blast sinks a ship, bites a boss and never kills it, and leaves what is 
   }
   expect(foes.kraken.taken).toBeLessThan(80);
   expect(foes.far.taken).toBe(0);
+});
+
+it('every launch has a cloud on its line, open again three seconds before a target, and none that hides a near one', () => {
+  const to = (wall: number) => cloudFor(launched(100, 500, 0), { size: 1024, ground: () => 0, solid: (_x, _y, z) => z < 500 - wall, hulls: [] });
+  const along = (wall: number): number => 500 - to(wall)!.z;
+  expect(along(1e4)).toBeGreaterThan(70);
+  expect(along(110)).toBeLessThan(50);
+  expect(to(90)).toBeNull();
 });

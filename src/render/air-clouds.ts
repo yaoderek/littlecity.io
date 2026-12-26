@@ -11,13 +11,15 @@
 // no cards but at the page's very edge, and only when far out: they never lie between a player and what is built.
 
 import * as THREE from 'three';
-import type { AirTold } from './air';
+import { hungCloud, type AirTold } from './air';
 import { SUN } from './sky-clouds';
 
 /** The field (columns a side), how far off a cloud is last seen, the most cards at a time. */
 const FIELD = 512, FAR = 250, ROOM = 320, TILES = 8;
 /** A card this near is the white's to show, and is not drawn. Within `half`, they are drawn at half the page's size and laid over it once: they are soft, and each covers much of the page. */
 const CLOSE = { gone: 3.2, full: 11, half: 52 } as const;
+/** One hung on a missile's line: seconds it takes to come, stays, and takes to go. */
+const HUNG = { comes: 0.6, stays: 40, goes: 6 } as const;
 /** The wind they go on (columns a second), as the far ones do. */
 const DRIFT = [1.15, 0.5] as const;
 
@@ -40,8 +42,8 @@ interface Cloud { x: number; y: number; z: number; body: boolean; r: number; hig
 
 const LONG = Math.hypot(...DRIFT), WIND = [DRIFT[0] / LONG, DRIFT[1] / LONG] as const;
 
-function cloudOf(r: () => number, x: number, y: number, z: number, body: boolean): Cloud {
-  const size = body ? 17 + 10 * r() : 8 + 11 * r(), n = body ? 9 + Math.floor(r() * 4) : 3 + Math.floor(r() * 3), cards: Card[] = [];
+function cloudOf(r: () => number, x: number, y: number, z: number, body: boolean, big?: number): Cloud {
+  const size = body ? (big ?? 17 + 10 * r()) : 8 + 11 * r(), n = body ? 9 + Math.floor(r() * 4) : 3 + Math.floor(r() * 3), cards: Card[] = [];
   for (let i = 0; i < n; i++) {
     // Along the wind, thinner across it; the outer ones smaller and torn.
     const a = (r() * 2 - 1) * (body ? 0.85 : 0.9), b = (r() * 2 - 1) * (body ? 0.55 : 0.4), out = Math.abs(a), shred = !body || i >= n - 3;
@@ -362,8 +364,8 @@ export interface AirView {
 }
 
 export interface AirClouds {
-  /** Its shaders, built ahead. */
-  ahead(eye: boolean): THREE.Scene;
+  /** What it draws, to be drawn once ahead (./first-draws.ts): over the page from over a town and by the eye's lens, and the close ones into their half-size target. */
+  ahead(): { name: string; scene: THREE.Scene; target: THREE.WebGLRenderTarget | null }[];
   /** Before the page is drawn: what there is of them now, and the close ones, at half size. */
   ready(renderer: THREE.WebGLRenderer, camera: THREE.Camera, v: AirView, sky: AirSky, told: AirTold): void;
   /** Over the page as it is. */
@@ -473,6 +475,8 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   const shade = mesh(o.screen, shadeMat[0]!, 0), cards = mesh(farther.g, cardMat[0]!, 1), scene = still(shade, cards);
   const close = mesh(nearer.g, nearMat, 0), white = mesh(o.screen, whiteMat, 1), sceneHalf = still(close, white), laying = still(mesh(o.screen, layMat, 0)), shaping = still(mesh(o.screen, shapeMat, 0));
 
+  /** Those hung on a missile's line: since when, and since when it goes (the next was hung, or its time is over). */
+  const lone: { n: number; c: Cloud; since: number; goes: number }[] = [];
   const last = { eye: [0, 0, 0] as [number, number, number], v: [0, 0, 0] as [number, number, number], has: false };
   let times = 0, inside = 0, body: V3 | null = null;
   const wrap = (v: number): number => ((((v + FIELD / 2) % FIELD) + FIELD) % FIELD) - FIELD / 2;
@@ -509,7 +513,16 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   };
 
   return {
-    ahead: (eye) => still(mesh(o.screen, shadeMat[eye ? 1 : 0]!, 0), mesh(farther.g, cardMat[eye ? 1 : 0]!, 1), ...(eye ? [mesh(o.screen, whiteMat, 2), mesh(o.screen, layMat, 3)] : [])),
+    ahead() {
+      // (One card of no size: with none the card's program would not be made.)
+      const one = hand().g;
+      one.instanceCount = 1;
+      return [
+        { name: 'air', scene: still(mesh(o.screen, shadeMat[0]!, 0), mesh(one, cardMat[0]!, 1)), target: null },
+        { name: 'air eye', scene: still(mesh(o.screen, shadeMat[1]!, 0), mesh(one, cardMat[1]!, 1), mesh(o.screen, layMat, 2)), target: null },
+        { name: 'air close', scene: still(mesh(one, nearMat, 0), mesh(o.screen, whiteMat, 1)), target: half },
+      ];
+    },
     now: () => ({ inside, cards: farther.g.instanceCount + nearer.g.instanceCount, body }),
     ready(renderer, camera, v, sky, told) {
       times = 0;
@@ -539,6 +552,15 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
         const much = 0.72 + 0.28 * Math.sin((v.seconds / c.slow + c.born) * Math.PI * 2);
         add(c, ex + wrap(c.x + dx - ex), ez + wrap(c.z + dz - ez), much, v, far);
       });
+      const one = hungCloud();
+      if (one && one.n !== lone[lone.length - 1]?.n) {
+        for (const l of lone) l.goes = Math.min(l.goes, v.seconds);
+        const r = mulberry(one.n * 977 + 5);
+        lone.push({ n: one.n, c: cloudOf(r, one.x, one.y, one.z, true, 18 + 2 * r()), since: v.seconds, goes: v.seconds + HUNG.stays });
+      }
+      // (The last is kept, gone or not: it says which was hung last.)
+      while (lone.length > 1 && v.seconds > lone[0]!.goes + HUNG.goes) lone.shift();
+      if (v.persp) for (const l of lone) add(l.c, l.c.x, l.c.z, smooth(0, HUNG.comes, v.seconds - l.since) * (1 - smooth(0, HUNG.goes, v.seconds - l.goes)), v, 1);
       if (v.persp) {
         let own = hung.get(told.heads);
         if (!own) {

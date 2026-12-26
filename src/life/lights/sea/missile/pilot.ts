@@ -13,6 +13,7 @@ import type { World } from '@/core/world';
 import type { JobInput } from '@/empire/jobs/types';
 import type { LifeStage } from '@/life/api';
 import { mischiefOf } from '@/life/mischief/director';
+import { airNow, hangCloud } from '@/render/air';
 import type { EyePose } from '@/render/api';
 import { SLOTS, slotBox, slotOf } from '@/world/big/chart';
 import { unpackRuin } from '@/world/damage';
@@ -20,6 +21,7 @@ import { inSolid } from '../../fighting/blast/solid';
 import { giantOn, inGiant } from '../../fighting/wonder-fights/colossus/felled';
 import { blowAt, burstAt, downOn, type Down } from '../../lighthouses/fall/falls';
 import { giantCells } from '../../wonders/colossus';
+import { cloudFor } from './ahead';
 import { FLIGHT, flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull } from './flight';
 
 export const PILOT = {
@@ -349,6 +351,10 @@ export function createPilot(host: PilotHost): Pilot {
       const a = aimedAt(from.x, from.z, way, host.towns());
       asked = null;
       ask(a.x, a.z, a.far);
+      // (Look 07) A cloud on its line, a new one each time: not where less is to move.
+      air.hulls = host.hulls();
+      const cloud = airNow()?.calm === false ? cloudFor(on.f, air) : null;
+      if (cloud) hangCloud(cloud);
     },
     setOff() {
       if (!on) return false;
