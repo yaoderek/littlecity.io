@@ -4570,10 +4570,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         skyClouds.draw(perspCamera, Math.max(4, Math.round(target.draw.width * k)), Math.max(4, Math.round(target.draw.height * k)), seconds);
         mark('clouds');
       }
-      renderer.setRenderTarget(null);
-      renderer.render(postScene, postCamera);
-      mark('composite');
-      // (Look 07) The clouds in the world: over the page, each pixel asked how far off what it shows is.
+      // (Look 07) The clouds in the world: laid over the page once it is drawn, each pixel asked how far off what it shows is;
+      // those close by drawn before it, at half its size.
       const air = mistTex ? airNow() : null;
       if (air) {
         if (!airClouds) {
@@ -4581,7 +4579,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           (firsts ??= createFirstDraws(renderer)).add([false, true].map((eye) => ({ name: eye ? 'air eye' : 'air', scene: airClouds!.ahead(eye), camera: eyeCamera, target: null })));
         }
         const { uSkyWarm: warm, uSkyDim: dim } = mistUniforms;
-        airClouds.draw(renderer, eyeCamera, { eye: lens ? lens.eye : frame.eye, persp: lens !== null, half: Math.max(frame.halfW, frame.halfH), w: Math.round(width * pixelRatio), h: Math.round(height * pixelRatio), seconds, dt }, { warm: warm.value, dim: dim.value, night: Math.min(1, Math.max(0, (dim.value - 0.6) / 0.4)), storm: Math.min(1, Math.max(mistUniforms.uMistStorm.value.w, gloom())) }, air);
+        airClouds.ready(renderer, eyeCamera, { eye: lens ? lens.eye : frame.eye, persp: lens !== null, half: Math.max(frame.halfW, frame.halfH), w: Math.round(width * pixelRatio), h: Math.round(height * pixelRatio), seconds, dt }, { warm: warm.value, dim: dim.value, night: Math.min(1, Math.max(0, (dim.value - 0.6) / 0.4)), storm: Math.min(1, Math.max(mistUniforms.uMistStorm.value.w, gloom())) }, air);
+      }
+      renderer.setRenderTarget(null);
+      renderer.render(postScene, postCamera);
+      mark('composite');
+      if (air) {
+        airClouds!.lay(renderer, eyeCamera);
         mark('air');
       }
       const weather = weatherOf(signals);

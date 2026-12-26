@@ -8,6 +8,8 @@ export interface AirTold {
   calm: boolean;
   /** Fewer of them (a phone, a slow machine). */
   few: boolean;
+  /** (For tools/air-look.mjs --cost) Drawn so many times over, so what they take can be told from the rest. */
+  again?: number;
 }
 
 let told: AirTold | null = null;

@@ -16,6 +16,8 @@ import { SUN } from './sky-clouds';
 
 /** The field (columns a side), how far off a cloud is last seen, the most cards at a time. */
 const FIELD = 512, FAR = 250, ROOM = 320, TILES = 8;
+/** A card this near is the white's to show, and is not drawn. Within `half`, they are drawn at half the page's size and laid over it once: they are soft, and each covers much of the page. */
+const CLOSE = { gone: 3.2, full: 11, half: 52 } as const;
 /** The wind they go on (columns a second), as the far ones do. */
 const DRIFT = [1.15, 0.5] as const;
 
@@ -69,6 +71,11 @@ float n1(vec3 p){
   return mix(mix(mix(h1(i), h1(i + vec3(1, 0, 0)), f.x), mix(h1(i + vec3(0, 1, 0)), h1(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(h1(i + vec3(0, 0, 1)), h1(i + vec3(1, 0, 1)), f.x), mix(h1(i + vec3(0, 1, 1)), h1(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }`;
+
+/** The same kind of noise read from a small picture that repeats (32 of its cells a side): over a whole page, far cheaper. */
+const GRAIN = /* glsl */ `
+uniform sampler2D tGrain;
+float n2(vec2 p){ return texture(tGrain, p / 32.0).x; }`;
 
 /** One shape: r its light, g how thick, a how much of it is there. `uTile` under 3: with body; over: a shred. */
 const SHAPE = /* glsl */ `
@@ -126,6 +133,7 @@ void main(){
 }`;
 
 const LINEAR = /* glsl */ `
+uniform vec2 uCanvas;
 uniform vec3 uEye;
 uniform vec3 uRight;
 uniform vec3 uUp;
@@ -134,6 +142,15 @@ uniform float uNear;
 uniform float uDepthRange;
 uniform sampler2D tDepth;
 uniform sampler2D tId;
+// (Nothing drawn: its depth is the farthest there is.)
+float wallAt(ivec2 at){
+  float d = texelFetch(tDepth, at * textureSize(tDepth, 0) / ivec2(uCanvas), 0).x;
+#ifdef REVZ
+  return uNear * (uNear + uDepthRange) / (d * uDepthRange + uNear);
+#else
+  return uNear + d * uDepthRange;
+#endif
+}
 // How far off, straight ahead, what is drawn at a place on the page is; very far where nothing is.
 float farAt(vec2 uv){
   vec4 id = texture(tId, uv);
@@ -209,23 +226,24 @@ in vec3 vGrain;
 in float vLin;
 in vec2 vPage;
 uniform sampler2D tShapes;
-uniform vec2 uCanvas;
 uniform float uFar;
 uniform float uSoft;
+uniform float uTooth;
 ${TONES}
 ${LINEAR}
-${NOISE}
+${GRAIN}
+float tooth(vec2 p){ p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 out vec4 oColor;
 void main(){
 #ifdef PERSP
   // (Before the eye itself there is the white instead.)
-  if (vLin < 3.0) discard;
+  if (vLin < ${CLOSE.gone.toFixed(1)}) discard;
 #endif
   vec4 c = texture(tShapes, vTile);
   if (c.a < 0.004) discard;
   // (Near by, small round heads and torn edges the shapes are too coarse to hold; far off they are left out.)
   float fine = smoothstep(9.0, 20.0, vLin) * (1.0 - smoothstep(60.0, 150.0, vLin));
-  float curl = fine > 0.0 ? (n1(vGrain) * 0.62 + n1(vGrain * 2.7 + 5.0) * 0.38 - 0.5) * fine : 0.0;
+  float curl = fine > 0.0 ? (n2(vGrain.xy + vGrain.z * 5.3) * 0.62 + n2(vGrain.xy * 2.7 + vGrain.z * 3.1) * 0.38 - 0.5) * fine : 0.0;
   c.a = clamp(c.a + curl * 1.1 * (1.0 - abs(2.0 * c.a - 1.0)) * mix(1.0, 0.6, vShred), 0.0, 1.0);
   // (Growing or thinning, it comes and goes from its edges in.)
   // (A shred is never more than a veil; one with body closes toward its middle.)
@@ -236,10 +254,10 @@ void main(){
   // (Flat at its foot, as they are.)
   a *= mix(smoothstep(-0.2, -0.08, vHigh + curl * 0.12), 1.0, vShred);
   if (a < 0.01) discard;
-  float room = farAt(gl_FragCoord.xy / uCanvas) - vLin;
+  float room = wallAt(ivec2(gl_FragCoord.xy)) - vLin;
   a *= smoothstep(0.0, uSoft, room);
 #ifdef PERSP
-  a *= smoothstep(3.0, 11.0, vLin);
+  a *= smoothstep(${CLOSE.gone.toFixed(1)}, ${CLOSE.full.toFixed(1)}, vLin);
 #endif
   if (a < 0.01) discard;
   // Its light, in soft steps as the far ones' facets are: lit above and toward the sun, blue where the sky alone lights it.
@@ -252,7 +270,7 @@ void main(){
   col = mix(col, uSunCol, 0.4 * (1.0 - smoothstep(0.1, 0.45, c.g)));
   col = mix(col, uHaze, 0.55 * smoothstep(70.0, uFar, vLin));
   // (The page's own tooth.)
-  col *= 1.0 + 0.045 * (h1(vec3(floor(gl_FragCoord.xy * 0.5), 1.0)) - 0.5);
+  col *= 1.0 + 0.045 * (tooth(floor(gl_FragCoord.xy * uTooth)) - 0.5);
   a *= 0.94;
   oColor = vec4(col * a, a);
 }`;
@@ -262,24 +280,25 @@ precision highp float;
 in vec2 vUv;
 uniform vec4 uIn;         // how deep in one; how fast; its clock; -
 uniform vec2 uAhead;      // where on the page it flies to
-uniform vec2 uCanvas;
 ${TONES}
 ${LINEAR}
-${NOISE}
+${GRAIN}
 out vec4 oColor;
 void main(){
   float far = farAt(vUv);
   // (What is near still shows: the missile, a wing.)
   vec2 q = (vUv * 2.0 - 1.0 - uAhead) * vec2(uCanvas.x / uCanvas.y, 1.0);
   float r = length(q), t = uIn.z;
-  float soft = n1(vec3(q * 1.6 - uAhead * t, t * 0.9)) * 0.6 + n1(vec3(q * 3.9, t * 1.7 + 4.0)) * 0.4;
-  float a = atan(q.y, q.x), lr = log(r + 0.05);
-  float streak = uIn.y < 0.01 ? 0.0 : n1(vec3(cos(a) * 13.0, sin(a) * 13.0, lr * 1.3 - t * 5.0)) * n1(vec3(cos(a) * 31.0, sin(a) * 31.0, lr * 2.0 - t * 8.0));
+  float soft = n2(q * 1.6 - uAhead * t + vec2(t * 0.5, t * 0.3)) * 0.6 + n2(q * 3.9 + vec2(4.0 - t * 0.9, t * 0.7)) * 0.4;
+  float a = atan(q.y, q.x) / 6.2831853 * 32.0, lr = log(r + 0.05);
+  float streak = uIn.y < 0.01 ? 0.0 : n2(vec2(a * 3.0, lr * 1.3 - t * 5.0)) * n2(vec2(a * 6.0, lr * 2.0 - t * 8.0 + 9.0));
   streak = smoothstep(0.3, 0.52, streak) * uIn.y * smoothstep(0.08, 0.5, r);
   float k = uIn.x * (1.0 - exp(-far * mix(0.09, 0.2, uIn.x)));
   k *= mix(0.72 + 0.4 * soft, 1.0, uIn.x * uIn.x);
   vec3 col = mix(mix(uShade, uLit, 0.55), uLit, smoothstep(0.3, 0.7, soft + 0.25 * vUv.y));
-  col = mix(col, vec3(1.0) * max(max(uLit.r, uLit.g), uLit.b), streak * 0.75);
+  // (Of the cloud's own light, and softer the less of it there is: by night hardly more than a breath.)
+  streak *= mix(0.3, 1.0, smoothstep(0.4, 1.0, uLit.r));
+  col = mix(col, min(uLit * 1.25, vec3(1.0)), streak * 0.75);
   k = clamp(max(k, streak * 0.55 * uIn.x) , 0.0, 0.96);
   if (k < 0.004) discard;
   oColor = vec4(col * k, k);
@@ -313,6 +332,16 @@ void main(){
   oColor = vec4(mix(vec3(1.0), vec3(0.66, 0.74, 0.90), k), 1.0);
 }`;
 
+const LAY_FRAGMENT = /* glsl */ `
+precision highp float;
+in vec2 vUv;
+uniform sampler2D tHalf;
+out vec4 oColor;
+void main(){
+  oColor = texture(tHalf, vUv);
+  if (oColor.a < 0.003) discard;
+}`;
+
 export interface AirSky {
   /** 0 full day, 1 the middle of dawn or dusk; the light going, 1 gone; 0 day to 1 night. */
   warm: number;
@@ -335,8 +364,10 @@ export interface AirView {
 export interface AirClouds {
   /** Its shaders, built ahead. */
   ahead(eye: boolean): THREE.Scene;
-  /** Draws them over the page as it is. */
-  draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera, v: AirView, sky: AirSky, told: AirTold): void;
+  /** Before the page is drawn: what there is of them now, and the close ones, at half size. */
+  ready(renderer: THREE.WebGLRenderer, camera: THREE.Camera, v: AirView, sky: AirSky, told: AirTold): void;
+  /** Over the page as it is. */
+  lay(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void;
   /** (For tools) How deep in one the eye is, and how many cards were drawn. */
   now(): { inside: number; cards: number; body: V3 | null };
   dispose(): void;
@@ -367,9 +398,24 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   fieldTex.unpackAlignment = 1;
   fieldTex.needsUpdate = true;
 
+  // The noise the page's fragments read: 32 cells a side, eight texels each, smoothed between.
+  const M = 256, grain = new Uint8Array(M * M);
+  {
+    const r = mulberry(411), at = Float32Array.from({ length: 32 * 32 }, () => r()), cell = (x: number, y: number): number => at[(y & 31) * 32 + (x & 31)]!;
+    for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
+      const i = x >> 3, j = y >> 3, a = smooth(0, 8, x & 7), b = smooth(0, 8, y & 7);
+      const n = (cell(i, j) * (1 - a) + cell(i + 1, j) * a) * (1 - b) + (cell(i, j + 1) * (1 - a) + cell(i + 1, j + 1) * a) * b;
+      grain[y * M + x] = 255 * (0.5 + (n - 0.5) * 0.88);
+    }
+  }
+  const grainTex = new THREE.DataTexture(grain, M, M, THREE.RedFormat);
+  grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping;
+  grainTex.minFilter = grainTex.magFilter = THREE.LinearFilter;
+  grainTex.needsUpdate = true;
+
   const v3 = (): { value: THREE.Vector3 } => ({ value: new THREE.Vector3() });
   const u = {
-    tShapes: { value: shapes.texture }, tField: { value: fieldTex }, uTile: { value: 0 }, uCanvas: { value: new THREE.Vector2(1, 1) }, uFar: { value: FAR }, uSoft: { value: 5 },
+    tShapes: { value: shapes.texture }, tField: { value: fieldTex }, tGrain: { value: grainTex }, uTile: { value: 0 }, uCanvas: { value: new THREE.Vector2(1, 1) }, uFar: { value: FAR }, uSoft: { value: 5 }, uTooth: { value: 0.5 }, tHalf: { value: null as THREE.Texture | null },
     uLit: v3(), uShade: v3(), uDeep: v3(), uSunCol: v3(), uHaze: v3(), uSunTo: { value: new THREE.Vector3(Math.sin(SUN.az), 0, Math.cos(SUN.az)) },
     uIn: { value: new THREE.Vector4() }, uAhead: { value: new THREE.Vector2() }, uField: { value: new THREE.Vector4() },
     // (The sun stands higher for them than it is drawn: a shadow lies near its cloud.)
@@ -380,17 +426,39 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   const over: THREE.ShaderMaterialParameters = { transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
   const both = (vertexShader: string, fragmentShader: string, more: THREE.ShaderMaterialParameters): THREE.RawShaderMaterial[] =>
     [{}, eyes].map((defines) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: u as Record<string, THREE.IUniform>, defines, ...more }));
-  const cardMat = both(CARD_VERTEX, CARD_FRAGMENT, over), whiteMat = both(o.screenVertex, WHITE_FRAGMENT, over);
+  const cardMat = both(CARD_VERTEX, CARD_FRAGMENT, over), layMat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: o.screenVertex, fragmentShader: LAY_FRAGMENT, uniforms: u as Record<string, THREE.IUniform>, ...over });
+  // (At half size they keep how much of the page they cover.)
+  const apart: THREE.ShaderMaterialParameters = { ...over, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
+  const nearMat = both(CARD_VERTEX, CARD_FRAGMENT, apart)[1]!, whiteMat = both(o.screenVertex, WHITE_FRAGMENT, apart)[1]!;
+  const half = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false, stencilBuffer: false, colorSpace: THREE.NoColorSpace });
+  u.tHalf.value = half.texture;
   const shadeMat = both(o.screenVertex, SHADE_FRAGMENT, { ...over, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor });
   const shapeMat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: o.screenVertex, fragmentShader: SHAPE, uniforms: u as Record<string, THREE.IUniform>, depthTest: false, depthWrite: false });
 
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
-  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(ROOM * 8), 8);
-  data.setUsage(THREE.DynamicDrawUsage);
-  g.setAttribute('aAt', new THREE.InterleavedBufferAttribute(data, 4, 0));
-  g.setAttribute('aHow', new THREE.InterleavedBufferAttribute(data, 4, 4));
-  g.instanceCount = 0;
+  const hand = (): { g: THREE.InstancedBufferGeometry; fill(from: number, to: number): void } => {
+    const g = new THREE.InstancedBufferGeometry(), data = new THREE.InstancedInterleavedBuffer(new Float32Array(ROOM * 8), 8);
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+    data.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aAt', new THREE.InterleavedBufferAttribute(data, 4, 0));
+    g.setAttribute('aHow', new THREE.InterleavedBufferAttribute(data, 4, 4));
+    g.instanceCount = 0;
+    return {
+      g,
+      fill(from, to) {
+        const n = (g.instanceCount = to - from), into = data.array as Float32Array;
+        for (let i = 0; i < n; i++) {
+          const q = near[from + i]!;
+          into.set([q.x, q.y, q.z, q.c.w, q.c.tall, q.c.tile, q.c.flip * (1 + q.c.up), q.much], i * 8);
+        }
+        if (!n) return;
+        data.clearUpdateRanges();
+        data.addUpdateRange(0, n * 8);
+        data.needsUpdate = true;
+      },
+    };
+  };
+  const near: { d: number; c: Card; x: number; y: number; z: number; much: number }[] = [];
+  const farther = hand(), nearer = hand();
   const still = (...of: THREE.Object3D[]): THREE.Scene => {
     const s = new THREE.Scene();
     s.matrixAutoUpdate = s.matrixWorldAutoUpdate = false;
@@ -402,11 +470,11 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
     q.renderOrder = turn;
     return q;
   };
-  const shade = mesh(o.screen, shadeMat[0]!, 0), cards = mesh(g, cardMat[0]!, 1), white = mesh(o.screen, whiteMat[0]!, 2), scene = still(shade, cards, white), shaping = still(mesh(o.screen, shapeMat, 0));
+  const shade = mesh(o.screen, shadeMat[0]!, 0), cards = mesh(farther.g, cardMat[0]!, 1), scene = still(shade, cards);
+  const close = mesh(nearer.g, nearMat, 0), white = mesh(o.screen, whiteMat, 1), sceneHalf = still(close, white), laying = still(mesh(o.screen, layMat, 0)), shaping = still(mesh(o.screen, shapeMat, 0));
 
-  const near: { d: number; c: Card; x: number; y: number; z: number; much: number }[] = [];
   const last = { eye: [0, 0, 0] as [number, number, number], v: [0, 0, 0] as [number, number, number], has: false };
-  let inside = 0, body: V3 | null = null;
+  let times = 0, inside = 0, body: V3 | null = null;
   const wrap = (v: number): number => ((((v + FIELD / 2) % FIELD) + FIELD) % FIELD) - FIELD / 2;
   const add = (c: Cloud, x: number, z: number, much: number, v: AirView, far: number): void => {
     if (much <= 0.02) return;
@@ -441,9 +509,10 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   };
 
   return {
-    ahead: (eye) => still(mesh(o.screen, shadeMat[eye ? 1 : 0]!, 0), mesh(g, cardMat[eye ? 1 : 0]!, 1), mesh(o.screen, whiteMat[eye ? 1 : 0]!, 2)),
-    now: () => ({ inside, cards: g.instanceCount, body }),
-    draw(renderer, camera, v, sky, told) {
+    ahead: (eye) => still(mesh(o.screen, shadeMat[eye ? 1 : 0]!, 0), mesh(farther.g, cardMat[eye ? 1 : 0]!, 1), ...(eye ? [mesh(o.screen, whiteMat, 2), mesh(o.screen, layMat, 3)] : [])),
+    now: () => ({ inside, cards: farther.g.instanceCount + nearer.g.instanceCount, body }),
+    ready(renderer, camera, v, sky, told) {
+      times = 0;
       if (made < TILES) {
         // (One shape a frame.)
         const was = renderer.getRenderTarget(), auto = renderer.autoClear;
@@ -457,6 +526,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
         made++;
         return;
       }
+      const F = o.page.uForward!.value as THREE.Vector3;
       const slow = told.calm ? 0.3 : 1, dx = v.seconds * DRIFT[0] * slow, dz = v.seconds * DRIFT[1] * slow, [ex, , ez] = v.eye;
       // From over a town they are drawn at the page's edge only, and only from far out.
       const far = v.persp ? 1 : smooth(34, 60, v.half) * (1 - smooth(110, 170, v.half));
@@ -488,18 +558,26 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
           });
         });
       }
+      if (v.persp) {
+        // (None behind the eye.)
+        let kept = 0;
+        for (const q of near) if ((q.x - ex) * F.x + (q.y - v.eye[1]) * F.y + (q.z - ez) * F.z > -q.c.w) near[kept++] = q;
+        near.length = kept;
+      }
       near.sort((a, b) => b.d - a.d);
-      const n = Math.min(ROOM, near.length), from = near.length - n, into = data.array as Float32Array;
-      for (let i = 0; i < n; i++) {
-        const q = near[from + i]!;
-        into.set([q.x, q.y, q.z, q.c.w, q.c.tall, q.c.tile, q.c.flip * (1 + q.c.up), q.much], i * 8);
+      const from = Math.max(0, near.length - ROOM);
+      let split = near.length;
+      if (v.persp) {
+        // (Worth it only where they cover more than the page between them.)
+        let cover = 0;
+        while (split > from && near[split - 1]!.d < CLOSE.half ** 2) {
+          const q = near[--split]!;
+          cover += Math.min(1, (q.c.w ** 2 * q.c.tall) / Math.max(1, q.d));
+        }
+        if (cover < 1 && inside <= 0.01) split = near.length;
       }
-      g.instanceCount = n;
-      if (n) {
-        data.clearUpdateRanges();
-        data.addUpdateRange(0, n * 8);
-        data.needsUpdate = true;
-      }
+      farther.fill(from, split);
+      nearer.fill(split, near.length);
       // How fast the eye goes, and to where on the page.
       const dt = Math.max(1e-3, v.dt), moved = last.has ? [0, 1, 2].map((k) => (v.eye[k]! - last.eye[k]!) / dt) : [0, 0, 0], jump = Math.hypot(...(moved as [number, number, number])) > 300;
       for (let k = 0; k < 3; k++) {
@@ -507,7 +585,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
         last.eye[k] = v.eye[k]!;
       }
       last.has = true;
-      const speed = Math.hypot(...last.v), fast = told.calm ? 0 : smooth(8, 45, speed), page = o.page, f = page.uForward!.value as THREE.Vector3, R = page.uRight!.value as THREE.Vector3, U = page.uUp!.value as THREE.Vector3;
+      const speed = Math.hypot(...last.v), fast = told.calm ? 0 : smooth(8, 45, speed), page = o.page, f = F, R = page.uRight!.value as THREE.Vector3, U = page.uUp!.value as THREE.Vector3;
       const along = last.v[0] * f.x + last.v[1] * f.y + last.v[2] * f.z, to = (a: THREE.Vector3): number => (along > 1 ? Math.max(-1.5, Math.min(1.5, (last.v[0] * a.x + last.v[1] * a.y + last.v[2] * a.z) / along / a.lengthSq())) : 0);
       u.uAhead.value.set(to(R), to(U));
       u.uIn.value.set(inside * (told.calm ? 0.6 : 1), fast, v.seconds % 1000, 0);
@@ -519,18 +597,45 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
       const i = v.persp ? 1 : 0;
       shade.material = shadeMat[i]!;
       cards.material = cardMat[i]!;
-      white.material = whiteMat[i]!;
       shade.visible = k > 0.02;
-      cards.visible = n > 0;
+      cards.visible = farther.g.instanceCount > 0;
+      close.visible = nearer.g.instanceCount > 0;
       white.visible = inside > 0.01;
-      if (shade.visible || cards.visible || white.visible) renderer.render(scene, camera);
+      times = told.again ?? 1;
+      if (!(close.visible || white.visible)) return;
+      const w = Math.ceil(v.w / 2), h = Math.ceil(v.h / 2), was = renderer.getRenderTarget(), auto = renderer.autoClear;
+      if (half.width !== w || half.height !== h) half.setSize(w, h);
+      renderer.autoClear = false;
+      u.uCanvas.value.set(w, h);
+      u.uTooth.value = 1;
+      renderer.setRenderTarget(half);
+      for (let k = 0; k < times; k++) {
+        renderer.clear(true, false, false);
+        renderer.render(sceneHalf, camera);
+      }
+      renderer.setRenderTarget(was);
+      renderer.autoClear = auto;
+      u.uCanvas.value.set(v.w, v.h);
+      u.uTooth.value = 0.5;
+    },
+    lay(renderer, camera) {
+      for (let k = 0; k < times; k++) {
+        if (shade.visible || cards.visible) renderer.render(scene, camera);
+        if (close.visible || white.visible) renderer.render(laying, camera);
+      }
     },
     dispose() {
       shapes.dispose();
       fieldTex.dispose();
-      g.dispose();
+      grainTex.dispose();
+      half.dispose();
+      farther.g.dispose();
+      nearer.g.dispose();
+      layMat.dispose();
+      nearMat.dispose();
+      whiteMat.dispose();
       shapeMat.dispose();
-      for (const m of [...cardMat, ...whiteMat, ...shadeMat]) m.dispose();
+      for (const m of [...cardMat, ...shadeMat]) m.dispose();
     },
   };
 }

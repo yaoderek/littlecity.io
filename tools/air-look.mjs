@@ -2,7 +2,9 @@
 /* global requestAnimationFrame, createImageBitmap, OffscreenCanvas, Buffer, performance */
 // (Look 07) The clouds in the world, from set eyes, from one opened page.
 //   tools/turn.sh gpu node tools/air-look.mjs --label a [--at dusk] [--views fly,helm,in,over,town,far] [--cost]
-//   --cost: what a frame takes at 2560x1440 with them and without, instead of pictures.
+//   --calm: with reduced motion. --scene: another scene to look from (one that takes the helm).
+//   --cost: what they take at 2560x1440: drawn seventeen times over against once (a frame is never shown to take less than the
+//   screen's own 16.7 ms, so with and without tells nothing where there is time to spare), and with against without.
 // Pictures: .context/tmp/air/<label>/<view>.jpg
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,9 +19,9 @@ const width = flags.cost ? 2560 : 1440, height = flags.cost ? 1440 : 900;
 const server = await startServer();
 const browser = await launchBrowser(flags.cost ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []);
 try {
-  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&ready=missile-great${flags.at ? `&at=${flags.at}` : ''}`, { width, height });
+  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&ready=${flags.scene ?? 'missile-great'}${flags.at ? `&at=${flags.at}` : ''}`, { width, height, ...(flags.calm ? { reducedMotion: 'reduce' } : {}) });
   await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 170000 });
-  const got = await page.evaluate(async ({ views, cost, settle }) => {
+  const got = await page.evaluate(async ({ views, cost, settle, move }) => {
     const [{ SLOTS }, air] = await Promise.all([import('/src/world/big/chart.ts'), import('/src/render/air.ts')]);
     const lc = window.__lc, view = lc.view, s = SLOTS.find((q) => q.id === 'great-lighthouse'), boat = lc.sea.boat(), next = () => new Promise((r) => requestAnimationFrame(r));
     const look = (eye, to, fov = 68) => {
@@ -57,10 +59,18 @@ try {
       for (let i = 0; i < settle; i++) await next();
       said.push(`${v}: ${JSON.stringify(view.airNow?.())}`);
       if (cost) {
-        const gl = view.canvas.getContext('webgl2'), px = new Uint8Array(4), told = air.airNow(), res = { with: [], without: [] };
+        const gl = view.canvas.getContext('webgl2'), px = new Uint8Array(4), told = air.airNow(), res = { with: [], without: [], many: [] };
+        // (`--move`: to and fro at a missile's speed, so the streaks are there too.)
+        if (move && pose) {
+          const mid = pose, t0 = performance.now(), ry = (mid.yaw * Math.PI) / 180;
+          view.setEyeCamera = () => {
+            const d = 7 * Math.sin(((performance.now() - t0) / 1000) * 6);
+            return was({ ...mid, eye: [mid.eye[0] - Math.sin(ry) * d, mid.eye[1], mid.eye[2] - Math.cos(ry) * d] });
+          };
+        }
         // (By turns, so what else the Mac does falls on both.)
-        for (let round = 0; round < 8; round++) for (const how of ['with', 'without']) {
-          air.setAir(how === 'with' ? told : null);
+        for (let round = 0; round < 8; round++) for (const how of ['with', 'without', 'many']) {
+          air.setAir(how === 'with' ? told : how === 'many' ? { ...told, heads: told.heads, again: 17 } : null);
           await next(); await next();
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
           let a = performance.now();
@@ -74,11 +84,13 @@ try {
         }
         air.setAir(told);
         const mid = (q) => q.sort((a, b) => a - b)[q.length >> 1];
+        const m = mid(res.many), w = mid(res.with);
+        said.push(`${v}: THEY TAKE ${((m - w) / 16).toFixed(2)} ms at most ${((m - mid(res.without)) / 17).toFixed(2)} (${m.toFixed(1)} for seventeen)`);
         said.push(`${v}: with ${mid(res.with).toFixed(2)} ms, without ${mid(res.without).toFixed(2)} ms, ${JSON.stringify(view.airNow?.())}`);
         continue;
       }
       if (v === 'thru') {
-        // (Through the nearest one with body at the missile's own speed, pictured nine times on the way.)
+        // (Through the nearest one with body at the missile's own speed, pictured many times on the way.)
         pose = look(at(0, 0, 27), [s.x, 27, s.z], 78);
         view.setEyeCamera = () => was(pose);
         for (let k = 0; k < 14; k++) await next();
@@ -105,7 +117,7 @@ try {
       out.push([v, window.btoa(q)]);
     }
     return { out, said };
-  }, { views: String(flags.views ?? 'fly,low,helm,over,head,near,edge,in,wide,thru').split(','), cost: !!flags.cost, settle: Number(flags.settle ?? 60) });
+  }, { views: String(flags.views ?? 'fly,low,helm,over,head,near,edge,in,wide,thru').split(','), cost: !!flags.cost, move: !!flags.move, settle: Number(flags.settle ?? 60) });
   for (const l of got.said) console.log(l);
   for (const [v, b] of got.out) fs.writeFileSync(path.join(OUT, `${v}.jpg`), Buffer.from(b, 'base64'));
   got.out = got.out.filter(([v]) => v !== 'thru');

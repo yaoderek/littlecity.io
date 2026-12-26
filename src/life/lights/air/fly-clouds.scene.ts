@@ -1,7 +1,12 @@
 // `?empire=new&ready=fly-clouds` (Look 07): in the air among the clouds, off the Great Lighthouse, lit.
 import { defineScene } from '@/app/ready/scene';
+import { SIZE_X, SIZE_Z } from '@/core/grid';
 import { writeLit } from '@/life/lights/lighthouses/scenes';
 import { offWonder } from '@/life/lights/wonders/world-tree.scene';
+import { SLOTS } from '@/world/big/chart';
+
+interface Fly { active: boolean; phase: string; enter(): boolean; testPlace(eye: readonly [number, number, number], yaw: number, pitch: number): void }
+const yawTo = (a: { x: number; z: number }, b: { x: number; z: number }): number => (Math.atan2(a.x - b.x, a.z - b.z) * 180) / Math.PI;
 
 export default defineScene({
   id: 'fly-clouds',
@@ -15,10 +20,20 @@ export default defineScene({
     return at ? { x: at.x, z: at.z, zoom: 1.6 } : kit.look;
   },
   up(lc) {
-    const { ui } = lc as unknown as { ui?: { fly?: { active: boolean; enter(): boolean } } };
-    let tries = 80;
+    const l = lc as unknown as { ui?: { fly?: Fly }; view: { airNow?(): { body: readonly [number, number, number] | null } | null } };
+    const tower = SLOTS.find((s) => s.id === 'great-lighthouse')!;
+    // (Off the tower on the world's inner side.) In the air at once, level, and before the nearest cloud with body, the tower past it: W flies into it.
+    let tries = 200, waits = 0;
     const go = (): void => {
-      if (ui?.fly && !ui.fly.active && !ui.fly.enter() && tries-- > 0) window.setTimeout(go, 150);
+      if (tries-- <= 0) return;
+      const fly = l.ui?.fly;
+      if (fly && !fly.active) fly.enter();
+      if (fly?.phase !== 'flying') return void window.setTimeout(go, 100);
+      const mx = SIZE_X / 2 - tower.x, mz = SIZE_Z / 2 - tower.z, off = 100 / (Math.hypot(mx, mz) || 1), at = { x: tower.x + mx * off, z: tower.z + mz * off }, body = l.view.airNow?.()?.body;
+      if (waits++ === 0) fly.testPlace([at.x, 27, at.z], yawTo(at, tower), 0);
+      if (waits < 4 || !body) return void window.setTimeout(go, 100);
+      const [x, y, z] = body, dx = tower.x - x, dz = tower.z - z, far = Math.hypot(dx, dz) || 1, eye = { x: x - (dx / far) * 58, z: z - (dz / far) * 58 };
+      fly.testPlace([eye.x, y, eye.z], yawTo(eye, tower), 0);
     };
     window.setTimeout(go, 600);
   },
