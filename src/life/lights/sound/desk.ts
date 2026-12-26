@@ -56,7 +56,7 @@ const NEAR = 9;
 /** The big ones are heard over everything (times as loud as their files; the guard takes what is over full). */
 const PUSH: Partial<Record<SoundId, number>> = {
   cannon: 1.6, 'iron-gun': 1.8, mortar: 1.6, swivel: 1.5, blast: 1.7, 'blast-great': 1.6, 'her-hit': 1.3, 'ship-break': 1.4, 'hit-wood': 1.3, 'hit-stone': 1.3, 'missile-ignite': 1.6, 'missile-boom': 1.4,
-  'fall-gives': 1.5, 'fall-lands': 1.7, 'kraken-blow': 1.5, 'kraken-up': 1.3, 'kraken-call': 1.4, 'serpent-strike': 1.5, 'serpent-call': 1.3, 'war-horn': 1.4, 'war-drum': 1.4,
+  'fall-gives': 1.5, 'fall-lands': 1.7, 'kraken-blow': 1.5, 'kraken-up': 1.3, 'kraken-call': 1.4, 'serpent-strike': 1.5, 'serpent-call': 1.3, 'war-horn': 2, 'war-horn-away': 1.8, 'war-drum': 2.2, landing: 1.5, arms: 1.4, loot: 1.5,
 };
 
 /** How a sound at `at` reaches the ear: its gain, its side (−1 left … 1 right), and the top of what is left of it (Hz). */

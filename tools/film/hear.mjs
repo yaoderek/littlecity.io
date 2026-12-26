@@ -22,6 +22,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 600 } })).newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)));
   await page.addInitScript(() => {
     const was = AudioNode.prototype.connect, to = new WeakMap();
     AudioNode.prototype.connect = function (d, ...r) {

@@ -19,6 +19,7 @@ import { Figure, rowing } from '@/life/raid/figure';
 import { raidsOf } from '@/life/raid/raids';
 import { Vessel } from '@/life/raid/vessel';
 import { BARBARIANS } from '@/parts/people/barbarian';
+import { soundAt } from '../../sound/hooks';
 import { AWAY, DOWN, HIDDEN, type AttackShips } from './ships.draw';
 import { CHASE, type RobBoat } from './thieves';
 import type { Attack, Attacker } from './town-attack.rules';
