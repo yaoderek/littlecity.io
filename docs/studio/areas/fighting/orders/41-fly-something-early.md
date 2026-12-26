@@ -1,0 +1,24 @@
+# Fighting 41: something to fly early
+
+Derek, 2026-12-26: "one thing that we prior discussed but never really picked up were like early game flight options because like an actually viable flyable weapon would be kind of fun maybe like a weaker version of […] the current nuke is like a late game final boss type weapon it's super fucking strong".
+
+Flying the missile (`src/life/lights/sea/missile/`) is what he loves most in the game. The late one stays exactly as it is. Two smaller ones come before it, in this order, each sent by itself. Empire only.
+
+## 1. The firework rocket
+- **When:** from her first ship with a cannon on, soon after the rescue (within the first 15 to 20 minutes). In the ship's Shop beside the other shots; the first one is given to her, so she tries it. About 60 to 100 gold each: fit it to what she earns then (`docs/studio/economy/README.md`).
+- **How:** the missile's own keys and flight code, one pilot for both, so what she learns here is what she needs there. Lit on deck with a hissing fuse, up with a whistle and a tail of sparks. About 5 to 6 s of flight, slower and more nimble than the missile, wobbling a little: a toy with a temper. The same timer, smaller. Click bursts it early. Its own key, shown on the ship's hint row.
+- **What it does:** a real weapon, never a nuke. A direct hit about three cannonballs to a ship, and its sails are holed (she slows for a while); a lookout tower's top comes off, a house loses its roof; bosses feel about a cannonball and a half. Burst over a group, it frightens and singes all of them a little. Work the numbers so that firing it is a choice beside cannon and mortar, not instead of them.
+- **What it looks like:** a coloured shell burst, big round chrysanthemum in the game's flat inked hand, a second crackle, embers falling on the water, its light on hulls and walls; colours change from one to the next. By night it should be the prettiest thing in the early game. Small, crisp sound: whistle, crack, crackle (`src/life/lights/sound/` has a bank; add what lacks).
+- Fire away in peace too: over her own town people look up and cheer, nothing is hurt.
+
+## 2. The glider
+- **When:** with the frigate, about 45 minutes to an hour in. Bought once (fit the price: about as much as a good ship's item), then hers.
+- **How:** launched off the deck of the ship she steers, wings of canvas and wood, a little figure on it. W A S D as in the missile, but it glides: dive for speed, pull up to climb, warm air over islands, towns and fires lifts it (thin rising streaks show where). It stays up as long as she flies it well, about a minute with no lift. Three bombs, dropped with a click, the ring on the water or ground showing where one would land; each like a mortar shell.
+  Fly back over any ship of hers to land and load again; or come down on the sea and the ship picks it up: never lost, a short wait. Enemy guns can hit it; then it flutters down.
+- The ship and fleet go on by themselves meanwhile, as when she leaves the helm in a fight.
+- Look: the Floating Isles' gliders are there already (`floating-isles.show.ts`): made of the same family, finer. Clouds (`src/render/air*.ts`) go past close by.
+
+## For both
+Smooth: nothing made at launch or burst that could be made before; no frame over 33 ms. Reduced motion as the missile. Phones: the same thumb controls as the missile. Words in nine languages, few. Everything they hit breaks by the game's own rules (`src/life/lights/wonders/falling`, `src/life/lights/fighting`).
+Old saves: the shop simply has them. Few tests: price and first gift, damage, the glider coming back.
+Scenes: `rocket-first` (her first rocket aboard, a brig near), `rocket-night` (over a small fleet by night), `glider` (a frigate off an enemy town), `glider-lift` (over islands). Pictures in strips, day and night.

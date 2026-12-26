@@ -22,6 +22,24 @@
       "links": []
     },
     {
+      "id": "fight-41",
+      "title": "Something to fly early",
+      "area": "Enemies & fights",
+      "ref": "Fighting 41",
+      "state": "building",
+      "what": "A firework rocket in the first 20 minutes, flown like the missile but small. Then a glider with three bombs, with the frigate.",
+      "links": []
+    },
+    {
+      "id": "world-20",
+      "title": "The World Tree, alive",
+      "area": "World & sea",
+      "ref": "World 20",
+      "state": "building",
+      "what": "The same tree with real roots, a twisting trunk, wooden boughs and a leafy crown that moves in the wind.",
+      "links": []
+    },
+    {
       "id": "fight-40",
       "title": "Guns for the town",
       "area": "Enemies & fights",
