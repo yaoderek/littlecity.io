@@ -23,7 +23,7 @@ export function sampled(rate = 120): { at: typeof AT; film: typeof FILM; rows: R
     row.wall = w ? Math.max(...[0.6, 0.7, 0.8, 0.9, 1].map((v) => wallAt(w, profile(w.curl), 0, v)[1])) : null;
     row.tide = g ? Math.max(...[0, 0.3, 0.6].map((v) => wallAt(g, back(g.curl), 0, v, true)[1])) : null;
     row.surge = run?.surge?.high ?? null;
-    if (t < AT.lands + 0.4) for (const a of limbs(t, b, e)) { const n = a.spine.length - 4; row[`tip${a.ink}x`] = a.spine[n]!; row[`tip${a.ink}y`] = a.spine[n + 1]!; row[`tip${a.ink}z`] = a.spine[n + 2]!; }
+    if (t < AT.lands + 0.4) for (const a of limbs(t, b)) { const n = a.spine.length - 4; row[`tip${a.ink}x`] = a.spine[n]!; row[`tip${a.ink}y`] = a.spine[n + 1]!; row[`tip${a.ink}z`] = a.spine[n + 2]!; }
     rows.push(row);
   }
   return { at: AT, film: FILM, rows };

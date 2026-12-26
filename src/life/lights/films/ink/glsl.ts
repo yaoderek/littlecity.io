@@ -122,10 +122,13 @@ vec3 onWater(vec3 c, vec3 p, vec3 n){
   vec3 d = uEmber.xyz - p; float l = length(d), k = 1.0 - l / uEmber.w, lum = dot(c, vec3(0.3, 0.5, 0.2));
   if (k <= 0.0) return c;
   k *= 0.55 + 0.45 * dot(n, d / max(l, 1e-3));
-  c = mix(c, vec3(0.5, 0.27, 0.08) + lum * 0.4, 0.4 * smoothstep(0.1, 0.9, k));
+  // (Seen from over it, a pool in flat rings, and no strokes: those are its light lying toward a low eye.)
+  float steep = smoothstep(0.5, 0.86, normalize(uEye - p).y), rough = (no3(vec3(p.xz * 0.13, uTwo * 0.12)).r - 0.5) * 0.3;
+  c = mix(c, vec3(0.5, 0.27, 0.08) + lum * 0.4, 0.4 * smoothstep(0.1, 0.9, k) * (1.0 - steep));
+  c = mix(c, vec3(0.62, 0.36, 0.14), steep * (0.26 * cut(k + rough - 0.16, 0.01) + 0.3 * cut(k + rough - 0.42, 0.01)));
   for (int i = 0; i < 2; i++) {
     float s = i == 0 ? 1.5 : 2.7, y = p.z * s + 0.9 * sin(p.x * 0.55 + float(i) * 2.0) + 0.5 * sin(p.x * 1.3 + uT * 1.4), r = floor(y);
-    float on = no3(vec3(p.x * 0.09 * s, r * 0.137, uTwo * 0.09 + float(i) * 0.4)).r + 0.75 * k - (i == 0 ? 0.78 : 0.92);
+    float on = no3(vec3(p.x * 0.09 * s, r * 0.137, uTwo * 0.09 + float(i) * 0.4)).r + 0.75 * k - (i == 0 ? 0.78 : 0.92) - 0.8 * steep;
     c = mix(c, i == 0 ? vec3(0.78, 0.44, 0.13) : vec3(1.0, 0.72, 0.32), cut(on, 0.02) * cut(min(0.42, 0.12 + on * 1.3) - abs(fract(y) - 0.5), 0.05));
   }
   return c;

@@ -143,7 +143,7 @@ export class World {
     };
     // (An impact frame has no half light.)
     if (struckNow) [look.lit, look.shade, look.deep, look.rimK] = [[2.4, 2.4, 2.4], [0.12, 0.12, 0.12], [0, 0, 0], [1.4, 0.55, 0]];
-    const lens = ink.begin(eye, look, T), arms = limbs(t, b, eye);
+    const lens = ink.begin(eye, look, T), arms = limbs(t, b);
     const draw = (): void => ink.bent(props.arm, arms, { flesh: m * (1 + smooth(AT.eye, AT.arm - 0.5, t)), tint: STORM.ink, tintK: tint * m + 0.35 * fl });
     if (on > 0 && near > 0.02) ink.shadows([0, 30, -45], 150, () => (draw(), drawBoat(ink, props, b, T)));
     // (Behind the wave, and from right overhead, the tower is not seen.)
@@ -164,7 +164,7 @@ export class World {
       const hit = t - FILM.touch + 0.1;
       if (hit > 0 && hit < 1.1) for (const side of [-1, 1]) this.water.spray(ofBoat(bow, [0.6 * side, 0, 0.5]), [0.8 * side, 0.05, 0.2], hit * 0.62, 44, 0.1, 90 + side, hue('#c4dbf5'), 0);
     }
-    const under = beast(t), wet = smooth(AT.sail - 0.4, AT.sail + 0.6, t) * smooth(8, 16, far) * (1 - smooth(AT.grip + 0.1, AT.grip + 0.6, t)) * 0.8 * (1 - 0.7 * smooth(18, 34, far));
+    const under = beast(t), wet = smooth(AT.sail - 0.4, AT.sail + 0.6, t) * smooth(8, 16, far) * (1 - smooth(AT.grip + 0.1, AT.grip + 0.6, t)) * 0.8;
     const N = [hue('#02040a'), hue('#050a16'), mix3(hue('#0b1626'), hue('#34777c'), near), hue('#cfe0e0')];
     ink.sea({ uSeaC: mixAll(N, STORM.sea.uSeaC, m), uSeaK: [on, lerp(0, track([[AT.speck, 1], [AT.under, 0.55], [AT.lands, 0.55], [AT.top, 1]], t), m) * smooth(AT.wind + 0.4, AT.wind + 0.9, t), lerp(0.5, 0.85, m), lerp(0.2, 0.5, m)], uGlint: PALE, ...seaTold(sea), uHull: [b.at[0], b.at[2], b.yaw, wet], uBeast: under, uBeastC: hue('#02040c') });
     if ((!w || w.tall < 30) && t < AT.arm) ink.puffs(this.mist, { uCloudLit: mix3(mix3(hue('#0b1322'), hue('#b9c3a8'), near), hue('#22305a'), m), uCloudMid: mix3(mix3(hue('#080e1b'), hue('#6f8a8a'), near), hue('#17213f'), m), uCloudShade: mix3(mix3(hue('#060a14'), hue('#36505c'), near), hue('#0e152b'), m), uCloudDeep: hue('#04070f'), uCloudK: [60, 200, 1, 0], uDrift: [t * 2, 0, 0] });

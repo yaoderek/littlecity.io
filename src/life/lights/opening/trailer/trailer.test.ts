@@ -7,7 +7,7 @@ import { beamOff, burns } from './world';
 
 describe('the opening film', () => {
   test('its moments follow one another, and it is over within 48 seconds', () => {
-    const all = [AT.out, AT.wind, AT.sail, AT.bow, AT.speck, AT.bolt, AT.under, AT.eye, AT.arm, AT.blow, AT.coil, AT.grip, AT.hang, AT.draw, AT.thrown, AT.lands, FILM.under, AT.top, AT.over, AT.falls, FILM.touch, FILM.hers, FILM.sand, FILM.down, TITLE.go, TITLE.gone, FILM.length];
+    const all = [AT.out, AT.wind, AT.sail, AT.bow, AT.bolt, AT.speck, AT.under, AT.eye, AT.arm, AT.blow, AT.coil, AT.grip, AT.hang, AT.draw, AT.thrown, AT.lands, FILM.under, AT.top, AT.over, AT.falls, FILM.touch, FILM.hers, FILM.sand, FILM.down, TITLE.go, TITLE.gone, FILM.length];
     all.forEach((t, i) => expect(t).toBeGreaterThan(all[i - 1] ?? 0));
     expect(FILM.length).toBeLessThan(48);
   });

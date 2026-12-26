@@ -5,8 +5,8 @@
 // toward the dead lamp, so the tower and the storm that opens over it keep their place behind her.
 
 import { bent, type Bent, curve, standing } from '../../films/ink/arm';
-import { add, clamp, cross, dot, lerp, mix3, pose, smooth, sub, unit, type Eye, type V3, wander } from '../../films/ink/maths';
-import { lies, seaAt, type Seas } from '../../films/ink/sea';
+import { add, clamp, cross, lerp, mix3, pose, smooth, sub, unit, type V3, wander } from '../../films/ink/maths';
+import { lies, type Seas } from '../../films/ink/sea';
 import { back, onWall, overAt, profile, type Wall, wallAt } from '../../films/ink/water';
 import { boatM, type BoatPose, ofBoat } from './crew';
 import { flow, flows, type Points, type Stop } from './flow';
@@ -84,7 +84,7 @@ export function tide(t: number): Wall | null {
   return {
     at: [ax + 12, -2, az + through(TIDE, t)[0]!], yaw: 0,
     tall: track([[AT.arm + 0.5, 1], [AT.blow, 30], [AT.hang, 84], [AT.lands, 78], [AT.top - 0.4, 56], [AT.over + 0.2, 42], [AT.falls, 11]], t) * (1 - 0.9 * down), long: 340, fall: 1, ragged: { k: track([[AT.hang, 0.5], [AT.lands, 0.6], [AT.top - 0.4, 1], [AT.falls, 1]], t), bend: 95, run: t * 1.5 },
-    curl: track([[AT.blow, 0.2], [AT.hang, 0.5], [AT.lands + 0.4, 0.5], [AT.top - 0.3, 0.14], [AT.over - 0.2, 0.2], [AT.falls - 0.1, 1.1], [AT.falls, 1.12]], t) + 0.3 * fall, seed: 0.9, foam: 0.62, foot: track([[AT.top - 0.5, -5], [AT.top, 0.4], [AT.over, 2.4], [AT.falls - 0.2, 1.8], [AT.falls + 0.2, -3]], t), over: smooth(AT.top - 0.5, AT.top + 0.1, t),
+    curl: track([[AT.blow, 0.2], [AT.hang, 0.5], [AT.lands + 0.4, 0.5], [AT.top - 0.9, 0.16], [AT.over - 0.2, 0.2], [AT.falls - 0.1, 1.1], [AT.falls, 1.12]], t) + 0.3 * fall, seed: 0.9, foam: 0.62, foot: track([[AT.top - 0.5, -5], [AT.top, 0.4], [AT.over, 2.4], [AT.falls - 0.2, 1.8], [AT.falls + 0.2, -3]], t), over: smooth(AT.top - 1.2, AT.top - 0.3, t),
   };
 }
 const TIDE: readonly Stop[] = ([[AT.arm, -205], [AT.hang, -150], [AT.thrown, -122], [AT.lands, -104], [AT.top, -52], [AT.falls, -14], [AT.falls + 0.4, -4.5], [AT.broke, -3], [AT.broke + 1, -6]] as const).map(([t, z]) => ({ t, v: [z] }));
@@ -248,8 +248,8 @@ export const CLOSE: readonly (readonly [number, number, number, number, number, 
 ];
 /** Two of them strike the sea, as the first struck her mast (BLOW, set down elsewhere): when, from her course x and z, 1 or -1 (the other hand). */
 export const SLAPS: readonly (readonly [number, number, number, number])[] = [[AT.grip + 0.75, -13, -12, 1], [AT.hang + 0.4, 15, -13, -1]];
-/** All of its arms at `t`. `her`: where she is. `eye`: where it is seen from. */
-export function limbs(t: number, her: BoatPose, eye: Eye): Bent[] {
+/** All of its arms at `t`. `her`: where she is. */
+export function limbs(t: number, her: BoatPose): Bent[] {
   const out: Bent[] = [], ring = track([[AT.pass[0], 0], [AT.pass[1] - 0.2, 0.42], [AT.pass[1] + 0.3, 0.55], [AT.pass[2] - 0.1, 0.96], [AT.wind + 0.3, 1.02], [AT.sail + 0.5, -0.05]], t);
   if (ring > 0 && t < AT.sail + 0.7) RING.forEach(([x, z, h, look, yaw], i) => out.push(standing(look, [x, -h * (1 - ring) * 0.9 - h * 0.03 * ring, z], yaw, h, ring, 0.07 * Math.sin(t * 1.5 - i * 1.3) + 0.25 * (1 - ring), 100 * i)));
   const far = track([[AT.bow, 0], [AT.bolt - 0.1, 0.9], [AT.bolt + 0.6, 1], [AT.speck + 0.9, 0]], t), [fx, fz] = ANCHOR.bolt;

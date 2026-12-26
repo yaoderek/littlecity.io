@@ -110,3 +110,23 @@ A kink is a change of speed in 1/60 s out of all proportion to the movement roun
   (foam), 67 at 25.04 (dawn).
 - **Not the cause**: the evening of the eye's way over a 1/40 s grid leaves a tremor of 0.1 to 0.5 of a pixel at 1080 lines. It can be measured
   and not seen. The shake is loud (12 to 15 a second, sharp noise) but is under a tenth of what the pans do.
+
+## The rough (one shot, lantern to beach; the town at 34.9 s)
+
+`../pictures/08-rough-sheet.jpg` (two a second), `../pictures/08-graphs-rough.png`; the film: `tools/turn.sh gpu node tools/film/reel.mjs --label rough`.
+Drawn with the real art, because the engine gives it for nothing; what is judged here is the movement and the staging.
+
+- **The idea: the eye goes round her once, always the same way**, 165 degrees from before her to behind her (before: 447 degrees of going
+  back and forth to get 160). `eye.ts` is told where it stands about her and where on the page she is; the turn is reckoned from that, so
+  she cannot leave the picture or leap in it. It follows where she was a tenth of a second ago.
+- `flow.ts` replaces `track()` and `through()`: straight lines with every corner rounded by a bell, exactly; nothing rests at a key.
+- Her way is one line, evened over the seams (sea, arm, throw, wave, sand). The teleport is gone.
+- Moved: the lightning comes as she leaves the swell's top; the eye, flung up, sees the speck and at once the shadow (before: up, down, up, down).
+  The shadow leads to the wave, which now comes. The arm that strikes is the arm that lifts. Dawn has opened before the eye comes round to it.
+- Gone: both sheets of foam, the page-wide lightning, the ink frame at the grip, the arms that crossed the lens, the second arm on her stern.
+
+**Not finished, worst first:** the landing is still the old dissolve (crew and hull swap in it) and the still under the title; the sea behind the crest
+is still a flat dark sheet with a straight edge (23.3 to 24.5); small foam claws cross the lens at 23.5; the eye's turn still sinks under
+3 degrees a second at 8.2, 11.6, 15.4, 16.8, 18.2, 19.3 and 26.6 (its place keeps moving); arms have no follow-through yet; claws, sail and spray still step at 12;
+the drawn wave still turns into the other water in one frame (25.7); small kinks from the water pushing the eye at 8.2, 23.6 and 24.1.
+**Not measured yet:** frame times at 2560x1440, phones, loading, the picture's change at 60. **The music does not fit**: every beat from 1.0 on has moved.
