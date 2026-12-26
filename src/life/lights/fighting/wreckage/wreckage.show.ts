@@ -48,12 +48,12 @@ export default defineSystem<State>({
       if (t.wreck.gold > 0) sayKept(st.back, st.stage, { ui: `wreckage-took-${t.wreck.id}`, text: lines.line('wreckage.took', { n: t.wreck.gold }), x: t.wreck.x, y: SEA_Y + 2, z: t.wreck.z, life: 2.6 });
       if (t.wreck.blocks > 0) riseTo(st.stage, t.wreck.x, SEA_Y + 0.4, t.wreck.z, t.wreck.blocks, { card: 'blocks' });
     }
-    const afloat: readonly Wreck[] = w.afloat.slice(-WRECK.most);
+    const afloat: readonly Wreck[] = w.afloat.slice(-WRECK.most - 3);
     let n = 0;
     for (const r of afloat) {
       const age = Math.max(0, w.now - r.at);
-      const left = WRECK.floats - age;
-      const wide = r.from === 'gun' ? 2 : 1.5;
+      const left = r.from === 'washed' ? WRECK.floats : WRECK.floats - age;
+      const wide = r.from === 'gun' || r.from === 'washed' ? 2 : 1.5;
       TIMBERS.forEach(([ox, oz, turn], i) => {
         const p = (st.planks[n] ??= st.stage.spawnMesh(timberMesh(n), HIDDEN));
         n++;

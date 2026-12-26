@@ -15,7 +15,7 @@ import { fly } from '@/life/motion/pose';
 import { billowSails } from '@/life/lights/ships/billow';
 import { ShipBody } from '@/life/ships/body';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
-import warship from './warship.rules';
+import warship, { buildOf } from './warship.rules';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
 
 /** Its livery: a dark one of the galleon's (oxblood upper works, a white wale: a war livery). */
@@ -48,17 +48,22 @@ export default defineSystem<State>({
     const empire = empireOf(st.stage);
     const ws = empire ? contentOf(empire, warship) : null;
     const t = signals.time.seconds;
-    const { scale } = drawingOf('galleon');
     const live = new Set<string>();
     for (const [id, s] of Object.entries(ws?.ships ?? {})) {
       if (live.size >= CAP) break;
       let d = st.ships.get(id);
+      const { hull } = buildOf(s), { scale } = drawingOf(hull);
+      if (d && d.body.kind !== hull) {
+        d.body.release();
+        st.ships.delete(id);
+        d = undefined;
+      }
       if (s.sunk && (!d || d.sink >= 1)) continue;
       live.add(id);
       const [fx, fz] = directionOf(s.heading);
       const yaw = Math.atan2(fx, fz);
       if (!d) {
-        d = { body: new ShipBody(st.stage, 'galleon', WARSHIP_LOOK, HIDDEN, 0, { style: EMPIRE_STYLE.war }), x: s.x, z: s.z, yaw, swell: { heave: 0, roll: 0, pitch: 0 }, sink: 0, wake: 0, m: new Array<number>(16).fill(0) };
+        d = { body: new ShipBody(st.stage, hull, WARSHIP_LOOK, HIDDEN, 0, { style: EMPIRE_STYLE.war }), x: s.x, z: s.z, yaw, swell: { heave: 0, roll: 0, pitch: 0 }, sink: 0, wake: 0, m: new Array<number>(16).fill(0) };
         d.body.setAll(1);
         st.ships.set(id, d);
       }
@@ -76,7 +81,7 @@ export default defineSystem<State>({
       }
       swellAt(t, 0.31, 3.2, 0.8, d.swell);
       joltOf(st.stage, d.x, d.z, t, d.swell); // (Fighting 19) a hit shakes her
-      const sin = Math.sin(d.yaw), cos = Math.cos(d.yaw), mid = hullMiddleOf('galleon');
+      const sin = Math.sin(d.yaw), cos = Math.cos(d.yaw), mid = hullMiddleOf(hull);
       const k = d.sink;
       fly(d.x - sin * mid, SEA_Y + d.swell.heave * 0.5 - k * k * 3.2, d.z - cos * mid, d.yaw, d.swell.pitch * 0.5 - k * 0.3, d.swell.roll * 0.5 + k * 0.45, scale, d.m);
       // (Look 02) Its canvas trimmed to the wind and filling as hers does (her billow), drawn in the war livery.
