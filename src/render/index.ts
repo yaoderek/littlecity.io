@@ -26,7 +26,7 @@
 import * as THREE from 'three';
 import { damagedCells } from '@/resolve/ruins';
 import { ruinStage } from '@/world/damage';
-import { allChunks, CELL_H, CHUNK, CHUNKS_X, CHUNKS_Z, chunkOf, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
+import { allChunks, CELL_H, CHUNK, CHUNKS_X, CHUNKS_Z, chunkOf, columnIndex, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
 import { identity, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { allStyles, styleVersion } from '@/core/style';
 import { hashCombine } from '@/core/rand';
@@ -100,7 +100,8 @@ import { createLattice } from './lattice';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { atEye, ghostPage, INK_PASS, OVER_PASSES, pageDefines, TOWN_PASSES, withStorm, type Defines } from './shaders/variants';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
-import { standsOn, taken } from '@/gen/terrain/crag';
+import { ledgeFor, rockLevel, standsOn, taken } from '@/gen/terrain/crag';
+import { cragMap } from '@/terrain/steep';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, terrainRowsHash, warmTerrainChunk, type FlatLand } from '@/gen/terrain/terrain.gen';
 import { coarseTile } from './tiles/coarse';
 import { vectorTile } from './tiles/vector';
@@ -1985,7 +1986,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     let land = landHashOf.by.get(k);
     if (land === undefined) landHashOf.by.set(k, (land = farLandHash(chunk, next.terrain)));
-    // (World 17b) Where she built on the rock or dug it, it is ground: the land is drawn from that too.
+    // (World 17b) Where she built on the rock or dug it, its block takes that column's level: the land is drawn from that too.
     for (const col of taken(next.terrain, next.world, chunk)) land = hashCombine(land, col);
     const style = styleVersion();
     silNow[ci(chunk)] = farHash(chunk, byChunk.get(k) ?? [], next.terrain, style, land);
@@ -3274,9 +3275,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     ghostKeys = [];
     ghostSlots = [];
   };
-  const ghostSlot = (kind: number): number => {
+  const ghostSlot = (kind: number, over = false): number => {
     const s = slots.alloc(true);
-    slots.setParams(s, -1, 0, kind, 0); // a negative glow sends it to the overlay pass; c says how to draw it
+    slots.setParams(s, -1, 0, kind, over ? 1 : 0); // a negative glow sends it to the overlay pass; c says how to draw it, d that nothing hides it
     ghostSlots.push(s);
     return s;
   };
@@ -3548,6 +3549,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     setPieces(maker) {
       pieces = maker;
     },
+    rockAt: (x, z) => (shape ? rockLevel(shape.terrain, shape.world, x, z) : 0),
     setGhost(ghost: Ghost | null) {
       clearGhost();
       if (!ghost) return;
@@ -3560,7 +3562,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         ghostKeys.push(k);
       };
       if (ghost.show.length > 0) {
-        const slot = ghostSlot(0);
+        // (World 19) On steep rock, the ledge it would stand on.
+        const ledge = new MeshBuilder({ ink: 'ghost' });
+        if (shape && cragMap()) {
+          const { terrain: t, world } = shape;
+          for (const id of ghost.show) for (const c of ghost.plan.structures.get(id)?.cells ?? []) if (t.height[columnIndex(keyX(c), keyZ(c))] === keyY(c)) ledgeFor(ledge, t, world, keyX(c), keyZ(c));
+        }
+        const slot = ghostSlot(0, ledge.vertexCount > 0);
+        add(ledge.build(), slot);
         for (const id of ghost.show) {
           const s = ghost.plan.structures.get(id);
           if (!s) continue;

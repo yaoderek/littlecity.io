@@ -41,7 +41,7 @@ import { terraceGrass, TERRAIN } from '@/style/terrain';
 import { steepRock } from '@/terrain/steep';
 import { MAT_RIVER } from '@/terrain/terrain2';
 import { defineLayer } from '../api';
-import { Crag, cragHash, standsIn } from './crag';
+import { Crag, cragHash, standsIn, TOWN_REACH } from './crag';
 import { Sheets } from './sheets';
 import { EDGE_FAR, mergeMeshes, MeshBuilder, parseColor, PATTERN, type MeshData } from '../mesh';
 
@@ -1271,17 +1271,16 @@ export function emitSlab(b: MeshBuilder, chunk: Chunk): void {
 function emitColumn(b: MeshBuilder, g: Ground, x: number, z: number, rivers: RiverField | null, sheets: Sheets | null = null, crag: Crag | null = null): void {
   let top = 0;
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) top = Math.max(top, g.h(x + dx, z + dz));
-  // (World 17b) A column drawn as rock has no terraces of its own: only the fillets of the ground beside it.
+  // (World 17b, 19) A column drawn as rock has no terraces of its own: only the fillets of the ground beside it.
   const rock = crag !== null && crag.is(x, z);
   for (let level = rock ? g.h(x, z) + 1 : 1; level <= Math.min(top, MAX_LEVEL); level++) {
     for (let q = 0; q < 4; q++) {
       const sx = q & 1 ? 1 : -1, sz = q & 2 ? 1 : -1;
-      // The rock lies over a corner between three columns of it.
-      if (crag && level > g.h(x, z) && crag.is(x + sx, z) && crag.is(x, z + sz) && crag.is(x + sx, z + sz)) continue;
+      // The rock is square: no fillet between two sides of it.
+      if (crag && level > g.h(x, z) && crag.is(x + sx, z) && crag.is(x, z + sz)) continue;
       emitQuarter(b, g, x, z, sx, sz, level, sheets);
     }
   }
-  if (crag) crag.emit(b, x, z);
   if (!rock) emitScree(b, g, x, z);
   b.setColor(PALETTE.sea).setPattern(PATTERN.water).setInk('sea');
   emitSea(b, g, x, z, rivers, sheets);
@@ -1317,6 +1316,7 @@ export function terrainRows(chunk: Chunk, plan: ShapePlan, z0: number, z1: numbe
   const crag = Crag.of(plan.terrain, chunk.x0, z0, chunk.x1, z1, standsIn(plan.terrain, plan.world));
   for (let z = z0; z <= z1; z++) for (let x = chunk.x0; x <= chunk.x1; x++) emitColumn(b, g, x, z, rivers, sheets, crag);
   sheets?.lay(b);
+  crag?.lay(b, true);
   if (z1 >= chunk.z1) emitSlab(b, chunk);
   return b.build();
 }
@@ -1529,8 +1529,10 @@ function landHash(chunk: Chunk, t: Terrain): LandHash {
   if (crag) hsh = hashCombine(hsh, crag);
   const steps: number[] = [];
   const h = (x: number, z: number): number => (inColumnBounds(x, z) ? t.height[columnIndex(x, z)]! : 0);
-  for (let z = chunk.z0 - 2; z <= chunk.z1 + 2; z++) {
-    for (let x = chunk.x0 - 2; x <= chunk.x1 + 2; x++) {
+  // (World 19) A block of rock is as high as what stands on any column of it: further round, where there is rock.
+  const far = crag ? TOWN_REACH : 2;
+  for (let z = chunk.z0 - far; z <= chunk.z1 + far; z++) {
+    for (let x = chunk.x0 - far; x <= chunk.x1 + far; x++) {
       if (!inColumnBounds(x, z)) continue;
       const here = h(x, z);
       let step = 0;
@@ -1561,7 +1563,7 @@ function steppedOn(hsh: number, steps: Int16Array, w: World, z0 = -Infinity, z1 
 /** (Platform 33) The content hash of `terrainRows` of rows z0 to z1: the chunk's land, and what stands on the steps they ask about. */
 export function terrainRowsHash(chunk: Chunk, plan: ShapePlan, z0: number, z1: number): number {
   const { land, steps } = landHash(chunk, plan.terrain);
-  return steppedOn(land, steps, plan.world, z0 - 4, z1 + 4);
+  return steppedOn(land, steps, plan.world, z0 - TOWN_REACH, z1 + TOWN_REACH);
 }
 
 export const terrainLayer = defineLayer({

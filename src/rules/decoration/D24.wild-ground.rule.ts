@@ -106,7 +106,7 @@ export default defineRule<Wild>({
         const c = key(x, h, z);
         if (!bare(c)) continue;
         const cliffs = DIRS.filter((d) => heightAt(facts, x + DIR4[d]![0], z + DIR4[d]![1]) - h >= 2);
-        // (World 17b) Not on the Empire's slanted rock.
+        // (World 17b) Not on the Empire's square-cut rock.
         if (cliffs.length && !steepRock(t, x, z) && lucky(seed, RULE, c, 'boulder', DRESSING.boulder)) {
           const d = cliffs[choose(seed, RULE, c, 'boulder-side', cliffs.length)]!;
           const pos = edgePos(d);

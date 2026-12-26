@@ -186,6 +186,8 @@ export interface TownView {
    * life.sync to pay for it there; render() draws whatever is left.
    */
   drawSeen?(): void;
+  /** (World 19) Empire: the level the steep rock of a column is drawn at, 0 where it is not rock (src/gen/terrain/crag.ts). */
+  rockAt?(x: number, z: number): number;
   setGhost(ghost: Ghost | null): void;
   /** (Platform 33) Who draws a big world's pieces off the page's thread (./pieces.ts); null: the view does. */
   setPieces?(maker: PieceMaker | null): void;

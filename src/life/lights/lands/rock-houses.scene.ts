@@ -1,6 +1,6 @@
-// Houses built into the rock (World 17b): `?empire=new&ready=rock-houses`. The camera over the sea face of the Hanging
-// Crags, where a dozen houses and a tower stand on the steep rock and a notch is dug into it, by real edits: the ground
-// is level ground again under each and in the notch, the slanted rock (src/gen/terrain/crag.ts) coming up to it all round.
+// Houses built into the rock (World 17b, 19): `?empire=new&ready=rock-houses`. The camera over the sea face of the Hanging
+// Crags, where a Lighthouse (the land is hers by its light), a dozen houses and a tower stand on the steep rock and a notch
+// is dug into it, by real edits: each stands on a ledge of the square rock (src/gen/terrain/crag.ts).
 
 import { defineScene } from '@/app/ready/scene';
 import { columnIndex } from '@/core/grid';
@@ -8,12 +8,12 @@ import { steepRock } from '@/terrain/steep';
 import { helmIn } from './highlands.scene';
 
 /** The middle of the houses, and how many. */
-const AT = { x: 706, z: 84 }, HOUSES = 12;
+const AT = { x: 706, z: 84 }, HOUSES = 13;
 
 export default defineScene({
   id: 'rock-houses',
   name: 'Houses built into the rock',
-  sees: 'The steep face of the Hanging Crags from the builder’s view: a dozen houses and a tower built on the slanted rock, each on its own level footing, and a notch dug into the slope.',
+  sees: 'The steep face of the Hanging Crags from the builder’s view: a Lighthouse, a tower and a dozen houses on the ledges of square-cut rock, and a notch dug into the slope.',
   from: 'voyage',
   make(kit) {
     helmIn(kit, 'rock-houses', 690, 112, 700, 60);
@@ -28,7 +28,7 @@ export default defineScene({
         spots.push([x, z]);
       }
     }
-    spots.forEach(([x, z], n) => (n === 0 ? st.b.tower(x, z) : st.b.house(x, z, { floors: 1 + (n % 2) })));
+    spots.forEach(([x, z], n) => (n === 0 ? st.b.stack('lighthouse', x, z, { floors: 4 }) : n === 1 ? st.b.tower(x, z) : st.b.house(x, z, { floors: 1 + (n % 2) })));
     // The notch: six columns of the slope, two levels down.
     const dig: number[] = [];
     for (let r = 4; r < 26 && dig.length === 0; r++) for (let q = 0; q < 24 && dig.length === 0; q++) {
