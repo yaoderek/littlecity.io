@@ -82,8 +82,9 @@ export interface Flown {
   /** 0 to 1: how near the hit it is; how close it passes something now. */
   near: number;
   close: number;
-  /** Where it went off. */
+  /** Where it went off; and whether it struck something that stands (a wall, a tower), not the air, the sea or the ground. */
   at: [number, number, number] | null;
+  wall: boolean;
   /** The enemy's shots at it, in the air. */
   shots: Shot[];
   /** Buildings its blast brought down. */
@@ -247,6 +248,8 @@ export function createPilot(host: PilotHost): Pilot {
     const { x, y, z } = on.f, p: [number, number, number] = [x, Math.max(SEA_Y, y), z];
     Object.assign(on, { phase: 'blast', t: 0, at: p, near: 1, shots: [] });
     joinFrom = last;
+    const [wx, wy, wz] = noseOf(on.f);
+    on.wall = [0.4, 0.9, 1.5].some((k) => air.solid(p[0] + wx * k, p[1] + wy * k, p[2] + wz * k));
     const d = mischiefOf(host.stage), town = d.town;
     host.goesOff({ x: p[0], z: p[2] });
     // (On a tower its cloud goes up a little short of it: the stem would hide the fall.)
@@ -272,11 +275,12 @@ export function createPilot(host: PilotHost): Pilot {
     while (y < 60 && (air.solid(x, y - 1, z) || y - 1.5 < ground(Math.floor(x), Math.floor(z)) * CELL_H)) y += 0.5;
     const ty = p[1] + 11 * smooth(o.t / 2), dx = p[0] - x, dz = p[2] - z;
     const yaw = Math.hypot(dx, dz) < 0.5 ? from.yaw : (Math.atan2(-dx, -dz) / DEG + 360) % 360, pitch = Math.atan2(ty - y, Math.hypot(dx, dz)) / DEG;
-    const j = smooth(o.t / 0.5), jolt = Math.max(0, 1 - o.t / 1.1) ** 2 * 1.6;
+    // (Look 07) Shaken once, hard, and settling.
+    const j = smooth(o.t / 0.5), jolt = Math.exp(-o.t * 3.6) * Math.min(1, o.t * 30) * 3.4 * (o.t < 1.6 ? 1 : 0);
     return {
       eye: [x, y, z],
-      yaw: from.yaw + turnTo(from.yaw, yaw) * j + Math.sin(clock * 41) * jolt,
-      pitch: from.pitch + (pitch - from.pitch) * j + Math.sin(clock * 37 + 1) * jolt,
+      yaw: from.yaw + turnTo(from.yaw, yaw) * j + Math.sin(o.t * 43) * jolt * 0.7,
+      pitch: from.pitch + (pitch - from.pitch) * j - Math.cos(o.t * 37) * jolt,
       fov: from.fov + (66 - from.fov) * smooth(o.t / 1.2),
       roll: (from.roll ?? 0) * (1 - j),
       stream: [p[0], p[2], 0],
@@ -330,7 +334,7 @@ export function createPilot(host: PilotHost): Pilot {
       return on;
     },
     launch(from, way) {
-      on = { phase: 'breath', t: 0, from: { ...from }, f: launched(from.x, from.z, way), near: 0, close: 0, at: null, shots: [], buildings: 0 };
+      on = { phase: 'breath', t: 0, from: { ...from }, f: launched(from.x, from.z, way), near: 0, close: 0, at: null, wall: false, shots: [], buildings: 0 };
       flowns.set(host.stage, on);
       joinFrom = last = first = null;
       camYaw = way;

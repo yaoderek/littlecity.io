@@ -120,6 +120,8 @@ import { createMapCover, type Cover, type MapCover } from './map-cover';
 import { CHART_WATERS, waterWarmth } from './worldmap';
 import { cloudPlain, SEA_LIGHTS, seaLook, skyAt } from './cloud';
 import { createSkyClouds, SUN, type SkyClouds } from './sky-clouds';
+import { blastNow } from './blasts';
+import { createBlastPass, type BlastPass } from './blast-pass';
 import { isFilming, seaStorm, stormRows } from './sea-storm';
 
 /** (Platform 33) The sea stays cut in quarters in the chunks whose middle is this near the landing's fire, while the opening's storm may lift it: 46 columns round the water's edge she comes in at, and a chunk's reach. */
@@ -416,6 +418,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let inkRT: THREE.WebGLRenderTarget | null = null;
   /** The Empire's clouds by day (./sky-clouds.ts), made when an eye first sees the sky. */
   let skyClouds: SkyClouds | null = null;
+  /** (Look 07) The missile's blast (./blast-pass.ts), made when one is first told. */
+  let blastPass: BlastPass | null = null;
   const halfPage = (): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
   const inkTarget = (): THREE.WebGLRenderTarget => {
     if (inkRT) return inkRT;
@@ -1132,6 +1136,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const drawGround = (): void => {
     const shown = moverPools.map((p) => p.mesh.visible);
     paperMesh.visible = false;
+    if (blastPass) blastPass.solid.visible = false;
     for (const p of moverPools) p.mesh.visible = false;
     for (const c of moverCaps) c.visible = false;
     if (patch) findGrounds(patch);
@@ -1169,6 +1174,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       renderer.render(shadeScene, postCamera);
     }
     paperMesh.visible = true;
+    if (blastPass) blastPass.solid.visible = true;
     moverPools.forEach((p, i) => (p.mesh.visible = shown[i]!));
   };
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -4524,6 +4530,15 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const depthBuffer = renderer.state.buffers.depth;
       const reversed = lens !== null && revz;
       const target = lens ? eyeTarget() : town;
+      // (Look 07) The missile's blast: made, and its shaders built, while the missile's breath is held; drawn with the town.
+      const blast = blastNow();
+      if (blast && !blastPass) {
+        blastPass = createBlastPass({ light: surfaceUniforms.uLight, page: compositeUniforms, revz, town: townPass, screen: screenGeometry, screenVertex }, blast);
+        scene.add(blastPass.solid);
+        const { solid, over } = blastPass.ahead(lens !== null);
+        (firsts ??= createFirstDraws(renderer)).add([{ name: 'blast', scene: solid, camera: eyeCamera, target: target.draw, reversed }, { name: 'blast light', scene: over, camera: eyeCamera, target: null }]);
+      }
+      const blasting = blastPass?.take(blast, lens ? lens.eye : frame.eye, lens !== null) ?? false;
       renderer.setRenderTarget(target.draw);
       if (reversed) depthBuffer.setReversed(true);
       renderer.clear(true, true, false);
@@ -4581,6 +4596,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         renderer.render(overlayScene, eyeCamera);
         if (reversed) depthBuffer.setReversed(false);
         mark('overlay');
+      }
+      if (blasting) {
+        const over = blastPass!.over(lens !== null, Math.round(width * pixelRatio), Math.round(height * pixelRatio));
+        if (over) renderer.render(over, eyeCamera);
+        mark('blast');
       }
       if (culling) for (const p of inUse) p.whole();
       if (ghostKeys.length > 0 && !lens) {
@@ -4723,6 +4743,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       unpackMaterial?.dispose();
       inkRT?.dispose();
       skyClouds?.dispose();
+      blastPass?.dispose();
       slotTex.dispose();
       windTex.dispose();
       noiseTex.dispose();

@@ -165,7 +165,8 @@ export function createMischiefTools(host: {
   const off = director.on((e: MischiefEvent) => {
     if (e.type !== 'blast') return;
     // The nuke says it with light. A bomb has no word over it: its smoke, dust and fire say it.
-    if (e.nuke) whiteout();
+    // (Look 07: the missile's flash is where it goes off, in the world: src/life/lights/sea/missile/blast.)
+    if (e.nuke && (e.size ?? 1) === 1) whiteout();
   });
 
   /** Whether a world point is on screen now, a little in from the edges and not under the tray or an open menu. */
