@@ -84,7 +84,7 @@ Fourth batch, on v168 (battery, Low Power Mode, load 9 to 45), told 4 GB, page +
 
 | | before | after | |
 |---|---|---|---|
-| A phone whose page was closed in the middle of a game (a mark in the tab's storage) draws, dresses and works out the world 44 columns round her, not 72, 80 and 120 | dock town 1552, 1550, 1491; big save 1424, 1503, 1594 | 1435, 1430, 1238; 1536, 1442, 1466 | kept: 120 less in the dock town, the big save within the noise; the same picture over the town |
+| A phone draws, dresses and works out the world 44 columns round her, not 72, 80 and 120 (first only for one closed in the middle of a game; now all, so a page opened again is as light) | dock town 1552, 1550, 1491; big save 1424, 1503, 1594; 25 s of sailing 1806, 1812, 1775 | 1435, 1430, 1238; 1536, 1442, 1466; 1739, 1708, 1775 | kept: medians 120, 37 and 67 less; the same picture at a phone's size over the town, out to the chart, and at the helm at three distances |
 | The tray asks what changed seven times a second, not every frame | 250 of the 2061 MB made and thrown away in 15 s at rest (Chrome) | not measured again | kept by the count; garbage hardly shows in the peak |
 | The Colossus's near parts are unpacked when it is first seen near | 12 MB held by everybody | none till then | kept by the count |
 

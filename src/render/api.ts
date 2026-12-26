@@ -147,7 +147,7 @@ export interface ViewOptions {
   stormAt?: { x: number; z: number };
   /** Added by Platform 33 (Empire): smaller steps between the sharp levels (./quality.ts `qualityLevels`). */
   fineLevels?: boolean;
-  /** (Platform 35) The world is drawn in full only this near (columns), not NEAR (./stream.ts): a phone that ran short. */
+  /** (Platform 35) The world is drawn in full only this near (columns), not NEAR (./stream.ts): a phone. */
   near?: number;
   /**
    * Added by Look (Stage 1). Where the ink lines are computed: 'full' at the
