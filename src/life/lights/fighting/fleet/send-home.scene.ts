@@ -17,7 +17,7 @@ export default defineScene({
   sees: 'Three cogs of hers lie 160 columns from home, one of them hurt. Point at one and click "Send home"; or take a helm and press H. The map (M) and the Fleet list have it too, with "All home". They find their way round the land and moor by themselves.',
   from: 'fleet',
   make({ st, seed, look }) {
-    const at = farFrom(st, seed, FAR), berth = homeBerth(st, seed);
+    const at = farFrom(st, seed, FAR, 150, 215), berth = homeBerth(st, seed);
     if (!at) return look;
     sweep(st.field, { x: berth.x, z: berth.z }, { x: at.x, z: at.z }, sightOf('cog'));
     st.look();

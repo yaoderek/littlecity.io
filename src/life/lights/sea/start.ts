@@ -2248,7 +2248,7 @@ export function startSea(host: SeaHost): Sea {
       ringWas = cur && pts ? cur.target.id : null;
       {
         // (Sea 48) The ship of hers under the aim: her tag, over the word E has for her when that is hers too.
-        const mine = helming && voyage.helm && !flownNow && eye && !touch && !voyage.sailingIn ? shipPointed(eye) : null;
+        const mine = helming && voyage.helm && !flownNow && eye && !touch && !voyage.sailingIn && !show.fighting ? shipPointed(eye) : null;
         const top = mine && findTop(view.stage, `cast-off:${mine.ship}`), over = mine && eyeToScreen(top ?? { x: mine.x, y: SEA_Y + 1.4, z: mine.z }, eye!);
         const word = mine && cur?.target.id === `cast-off:${mine.ship}` ? wordB.el : null;
         helmHome.step(dt, mine, over && [Math.max(120, Math.min(W() - 120, over[0])), Math.max(96, over[1])], word);

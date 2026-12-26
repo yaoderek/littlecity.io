@@ -42,10 +42,9 @@ describe('sent home', () => {
     w.ctx().claimFoes('sentry', () => (foe ? [{ id: 'sentry-1', x: 60, z: 156, hits: 9, taken: 0, afloat: true, armed: { reach: 12, lay: 90, wait: 90, reload: 90 } }] : []), () => {});
     w.f.lay(1, HOME.x + 60, HOME.z + 10, 90);
     expect(h.send(1)).toBe('sent');
-    w.run(3);
-    foe = true;
     let far = 0;
-    w.run(120, () => (far = Math.max(far, lies(w, 1).z)));
+    // (Come once she is on her way past there: known before, she goes round it.)
+    w.run(120, () => (foe = (far = Math.max(far, lies(w, 1).z)) > 145));
     expect(far).toBeGreaterThan(149);
     expect(lies(w, 1).lies).toBe('home');
     expect(h.met).toEqual([1]);

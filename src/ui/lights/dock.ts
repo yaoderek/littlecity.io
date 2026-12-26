@@ -1015,6 +1015,7 @@ export function createDockUi(o: {
   let hoverKey = '';
   let hoverOff = 0;
   let overHover = false;
+  let stood: { ship: ShipRef; x: number; y: number } | null = null;
   /** The mouse on the page. */
   let at0: { x: number; y: number } | null = null;
   const onMouse = (ev: PointerEvent): void => void (at0 = { x: ev.clientX, y: ev.clientY });
@@ -1072,7 +1073,7 @@ export function createDockUi(o: {
     if (who !== null) hoverOff = 0;
     const s = who !== null && open === null ? find(who) : null;
     if (!s) {
-      hovering = null;
+      hovering = stood = null;
       setHidden(hoverEl, true);
       return;
     }
@@ -1084,8 +1085,13 @@ export function createDockUi(o: {
   const placeHover = (ship: ShipRef): void => {
     const p = o.source.shipTop(ship);
     if (!p) return void (setHidden(hoverEl, true));
-    const [mx, my] = o.worldToScreen([p.x, p.y, p.z]);
-    const [, wy] = o.worldToScreen([p.x, SEA_Y, p.z]);
+    // (Sea 48: it stands still while the pointer is on it, and does not bob with her: it comes along only as she sails off.)
+    if (stood?.ship === ship && overHover) return;
+    const [tx, ty] = o.worldToScreen([p.x, p.y, p.z]);
+    const [, wy0] = o.worldToScreen([p.x, SEA_Y, p.z]);
+    const slack = (v: number): number => Math.sign(v) * Math.max(0, Math.abs(v) - 10);
+    stood = stood?.ship === ship ? { ship, x: stood.x + slack(tx - stood.x), y: stood.y + slack(ty - stood.y) } : { ship, x: tx, y: ty };
+    const mx = stood.x, my = stood.y, wy = wy0 + my - ty;
     const W = sizeOf(root).w || window.innerWidth;
     const stands = sizeOf(hoverEl, () => hovering !== null && placeHover(hovering));
     const w = stands.w || 190, h = stands.h || 150;
