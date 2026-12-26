@@ -46,11 +46,11 @@ export interface GoldRow {
   rate: number;
 }
 
-/** Where the rate comes from: one row a kind, biggest first. (Home 12b: every place works, so no row says otherwise.) */
+/** Where the rate comes from: one row a kind, biggest first; not what makes Blocks (Home 39). (Home 12b: every place works, so no row says otherwise.) */
 export function goldRows(producers: readonly Producer[]): GoldRow[] {
   const rows = new Map<string, GoldRow>();
   for (const p of producers) {
-    if (!p.staffed) continue;
+    if (!p.staffed || p.work) continue;
     let r = rows.get(p.kind);
     if (!r) rows.set(p.kind, (r = { kind: p.kind, n: 0, rate: 0 }));
     r.n++;

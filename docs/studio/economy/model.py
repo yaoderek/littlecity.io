@@ -50,14 +50,31 @@ def home(i, part=4):
     if part >= 2: x += EARNERS[i] * 60 * (1 + HALF * REACH[i])
     if part >= 3: x += SHIPS_EARN[i] * 60
     return x
-def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=None, today=False, cap=60*60, town_of=None, richer=None, real=False, also=(0,) * 5):
+# (Home 39) A town that works together. What sells: its first pay, the most houses by road it can serve, the stage it stands from.
+STEP = .05
+SELLS = (('stall', .30, 4, 0), ('bakery', .21, 6, 0), ('shop', .20, 6, 1), ('inn', .20, 8, 2), ('smithy', .08, 4, 2), ('theatre', .22, 12, 3),
+         ('fishmarket', .14, 10, 1), ('countinghouse', .16, 16, 1), ('glassworks', .25, 12, 2), ('exchange', .40, 24, 3), ('mint', .80, 32, 4))
+# Houses joined by road, squares in the biggest field, trees in the biggest orchard, by stage: one who lays a road or two, one who plans.
+TOWNS = {'careless': ((0,) * 5, (4,) * 5, (4,) * 5), 'some roads': ((2, 4, 6, 8, 10), (4, 8, 8, 12, 16), (4, 6, 6, 9, 9)),
+         'planned': ((5, 12, 20, 28, 36), (12, 24, 48, 80, 120), (6, 12, 20, 30, 42))}
+def together(i, who):
+    '''gold a second more than today's town, before the reach'''
+    h, f, t = (x[i] for x in TOWNS[who])
+    return sum(r * STEP * min(h, most) for _, r, most, at in SELLS if at <= i) + .01 * (f - 4) + .015 * (t - 4)
+def field_blocks(n): return max(0, min(n, 16)) / 4 + max(0, min(n, 64) - 16) / 2 + max(0, n - 64)
+def its_blocks(i, who):
+    '''the Blocks a stage's houses, field squares and trees take beyond what every town has'''
+    of = lambda j: 0 if j < 0 else (TOWNS[who][0][j] - TOWNS['careless'][0][j]) * 2 + field_blocks(TOWNS[who][1][j]) - 1 + TOWNS[who][2][j] - 4
+    return of(i) - of(i - 1)
+def home39(i, who): return home(i) + together(i, who) * 60 * (1 + HALF * REACH[i])
+def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=None, today=False, cap=60*60, town_of=None, richer=None, real=False, also=(0,) * 5, blocks=(0,) * 5):
     """sail: share of her time at sea. raids: minutes between raids; gets: share that get through; take: of the gold she holds;
     back: share chased down. lose: chance a trip costs her a ship (15% of the stage's price). Returns minutes at each step."""
     g = b = t = 0.; n = 0; out = []; sea = own = lost = 0.; shares = []
     for i, ((name, trip, haul, town, _, G, B, eg, eb), more) in enumerate(zip(STAGES, plan)):
         if town_of: town = town_of(i)
         if real: haul, find = sailed(i, richer); pool = ONCE[i] * .7
-        want = n + more; s0, o0 = sea, own; clock = 0.; eg += also[i]
+        want = n + more; s0, o0 = sea, own; clock = 0.; eg += also[i]; eb += blocks[i]
         while True:
             t += 1; g += town; own += town; b += BASE + n
             if sail:
@@ -113,3 +130,11 @@ if __name__ == '__main__':
     ITEMS = (5, 12, 15, 14, 12)   # things bought in a stage: ships, unlocks, fittings, gear, cannons, works, buildings
     for name, f, r in (('was', lambda i: WAS_TOWN[i], None), ('now', home, want)):
         print(f'minutes of income to the next thing bought, {name}:', [round((s[5] + s[7]) / ITEMS[i] / (f(i) + .6 * sum(sailed(i, r)) / s[1]), 1) for i, s in enumerate(STAGES)])
+
+    print('\nHome 39. The town, gold a minute (without ships): careless, some roads, planned; planned against careless')
+    for i, st in enumerate(STAGES):
+        c, r, b = (home39(i, w) - SHIPS_EARN[i] * 60 for w in TOWNS); print(f'{st[0]:15} {c:6.0f} {r:6.0f} {b:6.0f}   x{b / c:.2f}   Blocks for it {its_blocks(i, "planned"):.0f}')
+    for who in TOWNS:
+        k = {**now, 'town_of': lambda i: home39(i, who), 'blocks': tuple(its_blocks(i, who) for i in range(5))}
+        for sail in (.6, .35):
+            o = play(q, sail=sail, **k); print(f'{who}, sails {sail:.0%}:'.ljust(28), ' '.join(f'{h(x):>8}' for x in o[0]), '| home', ' '.join(f'{100 - 100 * x:.0f}%' for x in o[2]))
