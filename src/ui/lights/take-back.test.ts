@@ -40,10 +40,12 @@ const whole = (kind: PlacedKind, x: number, z: number): Edit[] =>
 describe('what she takes back comes back', () => {
   test('every special building that stands on land: by a click, by an undo, and set down again', () => {
     for (const kind of SPECIAL_PIECES.filter((p) => !onWater(p) && p !== 'boatyard')) {
-      const { game, look, held, take } = hers({ owned: { [kind]: 1 } });
+      const { e, game, look, held, take } = hers({ owned: { [kind]: 1 } });
       expect(game.editAll(whole(kind, 20, 20)), kind).toBeGreaterThan(0);
       look();
       expect(held(kind), kind).toBe(0);
+      // (What its discovery paid is hers; nothing after that makes a Block.)
+      const blocks = e.blocks;
       expect(game.undo(), kind).toBe(true);
       look();
       expect(held(kind), `${kind}, undone`).toBe(1);
@@ -53,6 +55,7 @@ describe('what she takes back comes back', () => {
       expect(held(kind), `${kind}, taken back`).toBe(1);
       expect(game.editAll(whole(kind, 30, 20)), `${kind}, again`).toBeGreaterThan(0);
       look();
+      expect(e.blocks, `${kind}: Blocks`).toBe(blocks);
       expect(held(kind), kind).toBe(0);
     }
   });
