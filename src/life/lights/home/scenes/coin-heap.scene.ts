@@ -17,6 +17,7 @@ export default defineScene({
     const s = st.e.snapshot() as { swell: Record<string, { play: number; away: number }> };
     for (const r of st.e.ripe()) s.swell[r.key] = { play: 600, away: 0 };
     st.e = st.fresh(s);
+    st.look();
     const r = st.e.ripe().find((q) => q.key.startsWith('wheat-field')) ?? st.e.ripe()[0];
     return r ? { x: keyX(r.at) + 0.5, z: keyZ(r.at) + 0.5, zoom: 2.4 } : look;
   },

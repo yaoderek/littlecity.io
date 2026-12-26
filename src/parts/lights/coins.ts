@@ -1,5 +1,5 @@
 // The coins that pour out where gold is earned (Home 40), meshes only: a gold coin lying flat (its axis up, its middle at
-// the origin), raised at the rim and stamped with a crown on both faces, and a bar of gold for a fortune.
+// the origin), raised at the rim and stamped with a star on both faces, and a bar of gold for a fortune.
 // ../../life/lights/gold.system.ts places them.
 
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
@@ -16,7 +16,11 @@ export const PIECE: Record<CoinKind, { worth: number; thick: number; wide: numbe
 };
 export const BAR_LONG = 0.52;
 
-const CROWN: readonly (readonly [number, number])[] = [[-0.42, -0.3], [0.42, -0.3], [0.48, 0.26], [0.22, 0], [0, 0.4], [-0.22, 0], [-0.48, 0.26]];
+/** A star reads the same whichever way the coin has fallen (a crown read as an arrow). */
+const STAR = Array.from({ length: 10 }, (_, i) => {
+  const a = (i / 10) * Math.PI * 2, r = i % 2 === 0 ? 0.68 : 0.3;
+  return [Math.sin(a) * r, Math.cos(a) * r] as const;
+});
 
 /** `big`: the wider, thicker one, a shade redder. */
 export function coinMesh(big = false): MeshData {
@@ -31,14 +35,12 @@ export function coinMesh(big = false): MeshData {
     b.setInk('face').setColor(big ? '#f0b640' : '#f7cf63');
     b.lathe([[face, sunk], [0, sunk]], { segments: 20 });
     b.lathe([[0, -sunk], [face, -sunk]], { segments: 20 });
-    b.setInk('crown').setColor(E.goldDark);
-    const up = CROWN.map(([x, y]): Vec3 => [x * face * 1.25, sunk + 0.002, -y * face * 1.25]);
-    // (A crown is hollow between its points: laid as a fan from its foot.)
-    const foot: Vec3 = [0, sunk + 0.002, face * 0.3];
-    for (let i = 1; i + 1 <= up.length; i++) {
-      const p = up[i - 1]!, q = up[i % up.length]!;
-      b.polygon([foot, p, q]);
-      b.polygon([[foot[0], -foot[1], foot[2]], [q[0], -q[1], q[2]], [p[0], -p[1], p[2]]]);
+    b.setInk('star').setColor(E.goldDark);
+    // (Hollow between its points: laid as a fan from its middle.)
+    const at = (i: number, y: number): Vec3 => [STAR[i % 10]![0] * face, y, -STAR[i % 10]![1] * face], up = sunk + 0.002;
+    for (let i = 0; i < 10; i++) {
+      b.polygon([[0, up, 0], at(i + 1, up), at(i, up)]);
+      b.polygon([[0, -up, 0], at(i, -up), at(i + 1, -up)]);
     }
     return b.build();
   });

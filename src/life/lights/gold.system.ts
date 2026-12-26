@@ -166,7 +166,7 @@ function pour(st: State, p: Pay): void {
   const live = st.pours.reduce((n, q) => n + q.coins.length - q.landed, 0), most = capFor(COINS.most, 70, 50);
   const n = coinsFor(p.gold, Math.max(COINS.few, most - live)), t = timesOf(p.gold), unseen = mapK() > 0.5;
   // A fortune's coins are bigger; from far off every coin is.
-  const k = zoomScale(1, 2.6) * (phoneSized() ? 1.25 : 1) * (1 + 0.55 * Math.max(0, Math.log10(Math.max(1, p.gold)) - 3) / 2);
+  const k = zoomScale(1, 2.6) * (phoneSized() ? 1.25 : 1) * (1 + 0.4 * Math.max(0, Math.log10(Math.max(1, p.gold)) - 3) / 2);
   const seed = ++st.seed, rnd = ((): (() => number) => { let i = 0; return () => rand(seed, i++); })();
   // Before what stands there: far enough out that the heap is in the open.
   let hx = p.x, hz = p.z;

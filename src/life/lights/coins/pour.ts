@@ -71,7 +71,8 @@ export function heapOf(gold: number, n: number, rnd: () => number, ok: (x: numbe
     }
   if (places.length === 0) return null;
   places.sort((a, b) => a.d - b.d);
-  const high = Math.max(1, Math.min(10, left / 9)), near = bars ? 0.7 : 0;
+  // (Lower round the bars, so they are seen over them.)
+  const high = Math.max(1, Math.min(bars ? 6 : 10, left / 9)), near = bars ? 0.7 : 0;
   // As wide as it must be to hold them all.
   let heights: number[] = [];
   for (let wide = 0.25; wide < 5; wide += 0.12) {
