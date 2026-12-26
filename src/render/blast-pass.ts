@@ -171,9 +171,10 @@ mat3 turned(float a, float b){
 void main(){
   if (aAt.w <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   mat3 m = turned(aTurn.x, aTurn.y);
-  vec3 squash = vec3(1.0, aLook.x, 1.0);
-  vec3 p = m * position * squash * aAt.w + aAt.xyz;
-  vN = m * normal / squash;
+  // (Tall in the world; less than 0: long along its own axis, as a trail's are.)
+  vec3 own = vec3(1.0, aLook.x < 0.0 ? -aLook.x : 1.0, 1.0), squash = vec3(1.0, max(aLook.x, 0.0) + step(aLook.x, 0.0), 1.0);
+  vec3 p = (m * (position * own)) * squash * aAt.w + aAt.xyz;
+  vN = (m * (normal / own)) / squash;
   vP = position * 2.3 + aTurn.w * 7.0;
   vAt = p;
   vSwell = swell;
@@ -215,7 +216,7 @@ void main(){
   vec3 n = normalize(vN);
   vec3 mass = normalize(mix(n, vLean.xyz, 0.3 * step(0.01, dot(vLean.xyz, vLean.xyz))));
   // How hot: the lobe's own heat, more down in the clefts, less out on the heads.
-  float hot = vLook.y + (0.56 - vSwell) * mix(0.72, 0.26, smoothstep(0.55, 0.95, vLook.y)) * smoothstep(0.02, 0.35, vLook.y) + g * 0.05 - curl * mix(0.34, 0.2, smoothstep(0.6, 1.0, vLook.y)) * smoothstep(0.02, 0.35, vLook.y);
+  float hot = vLook.y + (0.56 - vSwell) * mix(0.72, 0.26, smoothstep(0.55, 0.95, vLook.y)) * smoothstep(0.02, 0.35, vLook.y) + g * 0.05 - curl * mix(0.36, 0.28, smoothstep(0.6, 1.0, vLook.y)) * smoothstep(0.02, 0.35, vLook.y);
   float sun = dot(mass, uLight) * 0.5 + 0.5 + (vSwell - 0.55) * 0.42 + g * 0.03 + curl * 0.3;
   vec3 col;
   float glow = 0.0;
@@ -378,7 +379,7 @@ void main(){
   bool own = ours(id);
   if (at.w > 0.5) {
     vec3 n = faceOf(id);
-    if (uScorch.w > 0.0 && !own) {
+    if (uScorch.w > 0.0 && !own && at.y > 0.47) {  // (The sea keeps no mark.)
       float d = length(at.xyz - uScorch.xyz) / uScorch.w;
       if (d < 1.0) {
         float rag = d + (n1(at.xyz * 1.1) - 0.5) * 0.5 + (n1(at.xyz * 3.7) - 0.5) * 0.24;

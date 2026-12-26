@@ -322,7 +322,7 @@ function thrownAt(p: Plan, t: number, g: Ground): void {
       const grow = (0.17 + 0.3 * w.size) * (0.5 + 1.25 * out3(u * 1.4)) * (1 - 0.5 * u ** 3) * rag * near;
       // Laid along its way, as long as the step it fills: one ragged streak, no string of beads.
       const wob = (rand(s.id, n, j, 'x') - 0.5) * grow * 0.7, flip = j % 2 ? 1 : -1, dx = (wx - w.way[i - 3]!) * flip, dy = (wy - w.way[i - 2]!) * flip, dz = (wz - w.way[i - 1]!) * flip, l = Math.hypot(dx, dy, dz) || 1;
-      lobe(true, wx + wob, wy + u * 0.5 + wob * 0.6, wz - wob, grow, { tall: Math.min(6, Math.max(1, ((s.few ? 1.7 : 0.95) * l) / Math.max(0.05, grow))), heat: age < 0.22 ? 0.86 - age * 2.6 : 0, shade: 0.3 + 0.55 * u, torn: clamp((u - 0.4) * 1.5), look: 0, turn: Math.atan2(dx, dz), roll: Math.acos(Math.max(-1, Math.min(1, dy / l))), warm: 0.4 * clamp(1 - t / 1.6) });
+      lobe(true, wx + wob, wy + u * 0.5 + wob * 0.6, wz - wob, grow, { tall: -Math.min(5, Math.max(1, ((s.few ? 1.7 : 0.95) * l) / Math.max(0.05, grow))), heat: age < 0.22 ? 0.86 - age * 2.6 : 0, shade: 0.3 + 0.55 * u, torn: clamp((u - 0.4) * 1.5), look: 0, turn: Math.atan2(dx, dz), roll: Math.acos(Math.max(-1, Math.min(1, dy / l))), warm: 0.4 * clamp(1 - t / 1.6) });
     }
     if (still && w.sunk === Infinity && t < 13) {
       for (let i = 0; i < 3; i++) {
