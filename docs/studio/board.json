@@ -22,6 +22,33 @@
       "links": []
     },
     {
+      "id": "sea-49",
+      "title": "New area discovered",
+      "area": "World & sea",
+      "ref": "Sea 49",
+      "state": "building",
+      "what": "Sail into an area and it lights up: its name, +500 gold, more the further out. Every area makes your town earn more. Gold to pick up on the water.",
+      "links": []
+    },
+    {
+      "id": "world-21",
+      "title": "Haverstock rebuilt",
+      "area": "World & sea",
+      "ref": "World 21",
+      "state": "building",
+      "what": "A real harbour town with a front, a street and a skyline, and little islands that belong to it. Then the other towns.",
+      "links": []
+    },
+    {
+      "id": "fight-42",
+      "title": "Raids only when you are home",
+      "area": "Enemies & fights",
+      "ref": "Fighting 42",
+      "state": "building",
+      "what": "No raid while your fleet is away, and a few minutes' rest when you come back.",
+      "links": []
+    },
+    {
       "id": "fight-41",
       "title": "Something to fly early",
       "area": "Enemies & fights",
