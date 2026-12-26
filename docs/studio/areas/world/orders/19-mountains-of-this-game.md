@@ -56,6 +56,10 @@ A house put down in rock 3.0 to 4.8 ms, on grass 5.5 to 8.0; a dig 5.7 to 9.8 ms
 (`src/render/tiles/quadtree.ts`, TAU). Three frames of a sail into the Crags, 7 to 10 s apart, showed the same shapes.
 
 **Not done.** Goat paths. Frame times beside 17b (corners only). The low green hills of the Banks keep the game's one-level banks: they are
-ground, not rock. The race's arch in the Stacks is a smooth grey curve beside the square buff rock: the race's own model, left as it is.
+ground, not rock.
+
+**The races' arches** (`race.meshes.ts` `archMesh`) are cut square, in the Stacks' buff: its colours are baked in, since what is spawned is drawn
+without the land's stone tint. The opening is nowhere lower than the round one it had. **Looked at after the last fixes:** flying in to the Crags
+from the sea (the same shapes far and near), and an old Empire's land (landing 7).
 
 **Pictures** (`pictures/`): `19-crags-helm`, `19-houses-in-the-rock`, `19-town-view`, `19-river-valley`, `19-stacks`, `19-snowy-range`; the first range's: `19-first-helm`, `19-first-town-view`, `19-first-houses-in-the-rock`, `19-first-pointing`.
