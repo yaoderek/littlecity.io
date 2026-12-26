@@ -80,7 +80,7 @@ export function createPencilPicture(
       }
       if (p.entry !== entry) {
         entry = p.entry;
-        img.src = pictureUrl(entry);
+        img.src = pictureUrl(entry, true);
         name.textContent = discoveryName(entry);
         pic.dataset.entry = entry;
         askPay();

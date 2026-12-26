@@ -2,6 +2,7 @@
 // beside a square) carries something on its 'statue-base': a figure with a
 // raised arm, a sundial, or an urn of flowers, by seed. A figure is the most
 // likely (two in four), and the figure turns to a seeded quarter.
+// (Home 40; Derek, 2026-12-25: "Remove statues from the game, they look pretty ass") In an Empire always the flowers.
 //
 // A plinth among a market's stalls (the marketCrosses fact) is left to D37.
 //
@@ -12,6 +13,7 @@
 import { hash } from '@/core/rand';
 import { defineRule, slot } from '@/resolve/engine/api';
 import { socketsOfType } from '@/resolve/facts/plan-index.fact';
+import { inEmpire } from '../roles/work-yard.lib';
 import { marketCrosses } from './market-cross.fact';
 
 const RULE = 'D19.statue';
@@ -32,7 +34,7 @@ export default defineRule<{ socket: string }>({
   },
   claims: (c) => [slot.socket(c.data.socket)],
   apply(c, out, ctx) {
-    const variant = KINDS[hash(ctx.seed, RULE, c.anchor) % KINDS.length]!;
+    const variant = inEmpire() ? 'urn' : KINDS[hash(ctx.seed, RULE, c.anchor) % KINDS.length]!;
     const statue = out.prop({ type: 'statue', variant, at: { socket: c.data.socket }, params: { look: hash(ctx.seed, RULE, 'look', c.anchor) % 1000 } });
     out.socket({ type: 'perch', owner: statue, cell: c.anchor, structure: c.structure });
   },

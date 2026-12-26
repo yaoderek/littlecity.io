@@ -3,7 +3,7 @@
 // Monumental stairs are flanked. A flight of grand steps (R-M04) three or
 // more wide gets a pair of guardians at its head, on the landing just above
 // the two outer top steps, looking down the stair: stone lions, or urns (a
-// seeded choice per flight). At its foot, a pair of tall lamps on the ground
+// seeded choice per flight; Home 40: always urns in an Empire, which has no statues). At its foot, a pair of tall lamps on the ground
 // just beyond the two outer bottom steps.
 // Must not: a flight narrower than three (the explorer's rule: it would be
 // all lion and no stair); a landing that is not standable or not free (a
@@ -20,6 +20,7 @@ import { hash } from '@/core/rand';
 import { defineRule, slot, type Candidate } from '@/resolve/engine/api';
 import { standable } from '@/resolve/facts/lib';
 import type { CellPos } from '@/resolve/plan';
+import { inEmpire } from '../roles/work-yard.lib';
 import { clearways, cornerPos } from './clearways.fact';
 import { flights } from './flights.fact';
 
@@ -70,7 +71,7 @@ export default defineRule<{ pieces: Piece[]; urn: boolean }>({
         const pos = cornerPos(up, side);
         if (clear.free(foot, pos) && clear.headroom(foot, pos)) pieces.push({ type: 'lamp', cell: foot, pos, face: down, mirror: i as 0 | 1 });
       });
-      if (pieces.length) out.push({ anchor: f.cells[0]!, data: { pieces, urn: hash(seed, RULE, 'urn', f.cells[0]!) % 3 === 0 } });
+      if (pieces.length) out.push({ anchor: f.cells[0]!, data: { pieces, urn: inEmpire() || hash(seed, RULE, 'urn', f.cells[0]!) % 3 === 0 } });
     }
     return out;
   },

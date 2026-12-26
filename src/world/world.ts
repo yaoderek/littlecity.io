@@ -315,13 +315,13 @@ function verdict(w: World, t: Terrain, e: Edit): EditResult {
     case 'turn': {
       const b = cellInGrid(e.cell) ? w.blocks.get(e.cell) : undefined;
       if (!b) return no('nothing there');
-      if (!hasFront(b.kind) && b.kind !== 'dock') return no('that does not turn');
+      if (!hasFront(b.kind) && b.kind !== 'dock') return no('nothing there');
       return Number.isInteger(e.front) && e.front >= 1 && e.front <= 4 ? yes : no('unknown rotation');
     }
     case 'turnWhole': {
       const b = cellInGrid(e.cell) ? w.blocks.get(e.cell) : undefined;
       if (!b) return no('nothing there');
-      if (!isWhole(b.kind) || b.kind !== e.kind) return no('that does not turn');
+      if (!isWhole(b.kind) || b.kind !== e.kind) return no('nothing there');
       const was = wholeAt(w.blocks, e.cell), cells = validRot(e.rot) ? wholeCells(b.kind, e.first, e.rot) : null;
       if (!cells || was.length !== cells.length) return no('unknown rotation');
       const bare: World = { ...w, blocks: without(w.blocks, was) };

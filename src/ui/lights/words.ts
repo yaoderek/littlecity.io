@@ -87,7 +87,7 @@ export function kindName(kind: string): string {
   const named = names[kind];
   if (named) return named;
   const entry = [...ENTRIES, ...EMPIRE_ENTRIES].find((e) => e.id === kind);
-  return entry ? t(entry.name) : kind;
+  return entry ? t(entry.empireName ?? entry.name) : kind;
 }
 
 // ── the goal line ────────────────────────────────────────────────────────
@@ -133,7 +133,7 @@ export function goalWords(e: GoalFacts): string {
 /** An almanac entry's name, how-to line and picture id, or null if the almanac has no such entry. */
 export function entryOf(id: string): { id: string; name: string; how: string } | null {
   const e = [...ENTRIES, ...EMPIRE_ENTRIES].find((x) => x.id === id);
-  return e ? { id: e.id, name: t(e.name), how: t(e.empireHow ?? e.how) } : null;
+  return e ? { id: e.id, name: t(e.empireName ?? e.name), how: t(e.empireHow ?? e.how) } : null;
 }
 
 // ── the tray ─────────────────────────────────────────────────────────────
