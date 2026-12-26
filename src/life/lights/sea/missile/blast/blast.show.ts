@@ -24,6 +24,8 @@ interface State {
   off: () => void;
 }
 
+const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /** On twos; the first second, when everything flies, on ones. */
 const paceOf = (t: number): number => (t < BEAT.flash ? 60 : t < 1.3 ? 24 : 12);
 
@@ -62,7 +64,7 @@ function goesOff(st: State, stage: LifeStage, e: MischiefEvent): void {
   const o = flownOn(stage);
   if (e.type !== 'blast' || !e.nuke || (e.size ?? 1) === 1 || !o?.at) return;
   const [x, y, z] = o.at, a = (o.f.heading * Math.PI) / 180, dir: [number, number] = [-Math.sin(a), -Math.cos(a)];
-  const s: Struck = { id: e.bomb, x, y, z, dir, wall: o.wall, colours: coloursOf(st.shape, e), eye: [x - dir[0] * PILOT.off * 0.8, y * 0.6 + PILOT.up, z - dir[1] * PILOT.off * 0.8], few: phoneSized() };
+  const s: Struck = { id: e.bomb, x, y, z, dir, wall: o.wall, colours: coloursOf(st.shape, e), eye: [x - dir[0] * PILOT.off * 0.8, y * 0.6 + PILOT.up, z - dir[1] * PILOT.off * 0.8], few: phoneSized(), calm: lessMotion() };
   begin(st, s);
 }
 

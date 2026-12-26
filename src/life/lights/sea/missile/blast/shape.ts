@@ -34,6 +34,8 @@ export interface Struck {
   eye: readonly [number, number, number];
   /** A phone: fewer of everything. */
   few: boolean;
+  /** Less moves (the system's reduced motion). */
+  calm?: boolean;
 }
 
 /** Seconds. */
@@ -357,6 +359,8 @@ function lightsAt(p: Plan, t: number, x: number, y: number, z: number): void {
   f.dark = t >= BEAT.star && t < BEAT.dark ? 0.72 : 0;
   into.shell.r = t < BEAT.dark || t > 0.75 ? 0 : 3 + 62 * (1 - (1 - (t - BEAT.dark) / 0.68) ** 1.9);
   into.shell.k = clamp(1 - (t - BEAT.dark) / 0.62);
+  // (Less moves: one soft light, no dark frame, no second flash.)
+  if (s.calm) [f.dark, f.white, f.star] = [0, 0.35 * clamp(1 - t / 0.6), t < 0.2 ? 16 * (1 - t / 0.2) : 0];
   const h = clamp((t - 0.8) / 2.5), k = into.fire;
   k.x = mix(s.x - s.dir[0] * back * 2, x, h);
   k.y = mix(s.y, y, h);
