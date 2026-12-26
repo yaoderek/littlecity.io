@@ -10,7 +10,7 @@ import type { NearPlace } from '@/world/big/near-places';
 import { broken, makePlace } from '../../places/lib';
 import { attempt, each, styledAt } from '../../wonders/kit';
 
-const CREAM = [5, 3], PEACH = [6, 6], THATCH = [6, 2], BOARDS = [5, 1];
+const PEACH = [6, 6], THATCH = [6, 2], BOARDS = [5, 1];
 const STONE = 3;
 
 /** A soft island round (cx, cz): how far inside its shore a column is (1 in the middle, 0 at the shore), its edge uneven. */
