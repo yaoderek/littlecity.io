@@ -89,7 +89,7 @@ export class Trailer {
   /** The game's own view at `t`: the drawn picture's eye, set down in the game's world (null: the beach has its own). */
   view(t: number): EyePose | null {
     if (t < FILM.under || t >= FILM.sand || !this.laid || !this.shore) return null;
-    return toGame(this.laid, this.world.landing(t, this.shore, this.laid)?.eye ?? this.world.eye(t, this.flip), this.ink.aspect);
+    return toGame(this.laid, this.world.landing(t, this.shore, this.laid)?.eye ?? this.world.eye(t), this.ink.aspect);
   }
   draw(t: number): void {
     this.ink.eased = t >= FILM.under;

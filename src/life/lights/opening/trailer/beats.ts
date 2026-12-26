@@ -15,7 +15,7 @@ import { AT } from './way';
 export const FILM = {
   night: AT.wind,
   /** The game's picture is drawn again under the film's, before any of it is seen. */
-  under: AT.top - 0.35,
+  under: AT.top - 1.1,
   /** She touches the sand; her hull is the game's own; the last of what is drawn is gone. */
   touch: AT.falls + 2.7,
   hers: AT.falls + 3.55,
