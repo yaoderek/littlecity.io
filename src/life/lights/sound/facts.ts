@@ -12,6 +12,7 @@ import type { Terrain } from '@/core/world';
 import { raidsOf } from '@/life/raid/raids';
 import { empireOf } from '../empire';
 import conquest from '../fighting/conquest/conquest.rules';
+import townAttack from '../fighting/town-attack/town-attack.rules';
 import duel from '../fighting/duel/duel.rules';
 import kraken from '../fighting/kraken/kraken.rules';
 import gun from '../sea/acts/gun.rules';
@@ -137,10 +138,17 @@ export function readFacts(stage: LifeStage): FactReader {
       const claimed = bossesOf(stage);
       const raid = raidsOf(stage).current;
       const ashore = !helm && !!raid && (raid.beat === 'landing' || raid.beat === 'ashore');
+      // (Their sails are in sight and nobody has landed: the wait for it, as when a gun is laid on her.)
+      const coming = !helm && raid?.beat === 'sighted';
       const hull = d?.hull();
-      const on = (helm && (rings.length > 0 || (d?.balls.length ?? 0) > 0 || !!d?.grapnels || struck > 0)) || (!!beast && !beast.ending) || claimed.up || ashore;
+      const blows = (helm && ((d?.balls.length ?? 0) > 0 || !!d?.grapnels || struck > 0)) || (!!beast && !beast.ending) || claimed.up || ashore;
+      // Ships off her town: the wait while they come in, then their guns (as she is hunted herself, it is her own fight).
+      const siege = helm ? null : (contentOf(e, townAttack)?.now ?? null);
+      const off = siege && !siege.over ? siege.ships.filter((s) => s.mode === 'waits' || s.mode === 'comes' || s.mode === 'fires') : [];
       const threat: Threat = {
-        on,
+        on: blows || coming || off.length > 0 || (helm && rings.length > 0),
+        blows: blows || (off.length > 0 && !!siege?.fired),
+        foes: helm ? rings.length : off.filter((s) => s.mode === 'fires').length,
         boss: boss || (!!beast && !beast.ending) || claimed.up,
         hurt: helm && hull && hull.of > 0 ? Math.min(1, hull.hits / hull.of) : 0,
         nearly: Math.max(nearly, claimed.nearly),
@@ -171,7 +179,7 @@ export function readFacts(stage: LifeStage): FactReader {
       return {
         scene: { helm, night: signals.time.isNight, deep: helm && (rough > 0.35 || storm > 0.2 || pull > 0.5 || (waters?.band(x, z) === 'deep' && (v?.darkAt(x, z) ?? 0) > DARK)) },
         threat,
-        near: beast || claimed.up || hushedOf(stage) ? 'boss' : near,
+        near: beast || claimed.up ? 'boss' : off.length > 0 ? 'fight' : hushedOf(stage) ? 'boss' : near,
         hush: hushedOf(stage),
         weather: {
           speed: helm && v ? Math.min(1.3, Math.abs(v.boat.speed) / 2.6) : 0,

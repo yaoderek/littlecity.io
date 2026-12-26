@@ -1,6 +1,6 @@
 # The Empire's sound (Look 05)
 
-Music by place, music of a fight, moments, and about sixty sounds. The Free game loads none of it.
+Music by place, music of a fight, moments, and about ninety sounds. The Free game loads none of it.
 Hear all of it on one page: `?empire=new&ready=sound-room`.
 
 | file | what |
@@ -11,6 +11,9 @@ Hear all of it on one page: `?empire=new&ready=sound-room`.
 | `desk.ts` | the mix: volumes, the dip under a big sound, 22 voices at most, near and far, left and right |
 | `moments.ts` | a few notes each, in the key that is playing |
 | `sound.show.ts` | hears what happens and plays it |
+| `around.ts` | the town, the trees and the shore round the listener: their loops, and an animal, a cart, a hammer now and then |
+| `told.ts` | the Empire's events and what the fleets and forts tell of, each with its sound |
+| `doing.ts` | every button and card of the page, every act at her helm |
 | `hooks.ts` | what other content may ask for (below) |
 | `bank.ts`, `beats.ts` | made by `tools/empire-sound.mjs`, `tools/music/sounds.py` and `tools/empire-beats.mjs`: do not edit |
 
@@ -26,16 +29,54 @@ its own harmonics (no recording), and a hall made there. `--fetch` gets the reco
 
 **The Empire's tune**: C D G—, F E♭ C—, D B♭—. In the night it stops there, unfinished; on the beach, in the major, it goes on: D B—C.
 
+## The calm scores (Look 06)
+
+`tools/music/calm.py`: the Empire's tune at rest. `check`, `score <piece>`, `ship` (which also writes the beats: then `node tools/empire-beats.mjs`).
+
+| where | what | the quiet after it |
+| --- | --- | --- |
+| home, by day | `home-1`, `home-2`, and the Free game's three for the piano, in turn | 24 s |
+| home, by night | `home-night` | 30 s |
+| at the helm, by day | `sail-1`, `sail-2` | 18 s |
+| at the helm, by night | `stars` | 24 s |
+| the deep, a storm | `deep` | 24 s |
+
+## Combat's scores (Look 06)
+
+`tools/music/battle.py` holds them, note by note, all from the Empire's tune: `check` reads the notes for half steps that rub, `score` plays them,
+`mix` closes each loop on itself (what rings past its last bar is laid over its first) and brings it to its level, `reel` joins three fights as the game does, `ship` writes the files.
+
+| file | when |
+| --- | --- |
+| `tension` | a gun is laid on her and nobody has fired; four seconds after it is off her, it goes |
+| `fight-1`, `fight-2` `-a` | the first shot, a blade, raiders ashore: the two take turns. It comes in on the next beat |
+| `boss-a` | a great foe: the tune upside down |
+| `…-b` | laid over `-a`, on a bar: she is half gone, the foe nearly beaten, or three are after her. It stays. In the boss's it is her own tune, the right way up |
+| `…-won`, `…-lost` | on the next beat: the tune in the major, finished; or a blow, and the lone string of the film's night |
+
+They are decoded at 32 kHz (about 22 MB for a fight's two layers, where the piano fights took about 40) and let go 40 s after.
+
 ## The big sounds (Look 06)
 
 `tools/music/sounds.py` builds them in layers (the crack, the body, the weight under it, the sky's answer, what falls after) from CC0 recordings, two to five
 takes each: the missile, its hit, guns, hits, towers falling, raiders, the kraken, the serpent. `--check <group>` only measures and draws the
 spectrogram; `<group>` makes the file and its rows. `tools/music/reel.py` lays them out as four short scenes to listen to.
 
+- **At most 19.5 MB of them is held at once** (`BUDGET` in `desk.ts`): past it, whatever has gone longest unused is let go. Raiders ashore and what breaks up are files of their own.
 - They are decoded at 24 kHz, and the seldom heard ones let go after 45 s. A group is fetched when it may be wanted: `soonAt(stage, 'missile')`.
 - At a helm she is heard from aboard, not from where the view stands (`aboard`): her own guns are near, a foe's are as far as it is.
 - The Free game's made-up blasts, horn and bell are silent in the Empire (`quietBlasts`, `quietRaid`); in Free they are as they were.
 - What a scene sounds like in the game: `tools/turn.sh gpu node tools/film/hear.mjs <scene> --keys "8:click"` records it and lists what was asked for and not heard.
+
+## Life (Look 06)
+
+- **Round the listener** (`around.ts`): 84 columns about the ear are looked at twice a second (never the map). Houses murmur, trees have birds by day and rustle with the wind,
+  open ground has crickets on warm nights, sand has surf and rock has breakers, the first fire crackles. The wind rises as she looks from higher. A rooster at dawn, three strokes of
+  the bell at dusk, hens and sheep where they are drawn, an owl, a frog, a dog, a cart; hammers and a saw for nine seconds where she has just built.
+- **A new card or button** needs nothing: `doing.ts` hears the page (a tap, paper opening, a shut, a dull "no" where it shakes with `lc-shake` or is `aria-disabled`). A new kind of sheet
+  that is not `.lc-lights-card` or `.lc-pop` goes in `SHEETS`.
+- **A new act at the helm** has a tap, or its own row in `ACTS`. **A new event** has its row in `told.ts`.
+- The groups in `WAITS` (`sound.show.ts`) are waited for up to 1.6 s when asked for before their file is here; every other sound is dropped rather than late.
 
 ## Asking for a sound
 
@@ -70,6 +111,5 @@ A foe claimed by `ctx.claimFoes('serpent', …)` has the boss's music by its own
 ## Adding a sound or a piece
 
 A sound: a recipe in `tools/empire-sound.mjs` (a big one: `tools/music/sounds.py`) with its source (public domain, CC0, or made here), then run it; it writes
-the file and `bank.ts`; give it a name in `sound-room.lines.ts` (nine languages). A piece: `tools/music/empire/pieces.mjs`
-with its source, `tools/empire-music.mjs <id>`, `tools/empire-beats.mjs`, a line in `pieces.ts`, and
-`tools/empire-music-check.mjs` (seams, rubs, silences).
+the file and `bank.ts`; give it a name in `sound-room.lines.ts` (nine languages). A piece: a function in
+`tools/music/calm.py` or `battle.py`, its `check`, `score` and `ship`, `node tools/empire-beats.mjs` for a calm one, and a line in `pieces.ts`.

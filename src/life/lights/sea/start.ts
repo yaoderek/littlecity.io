@@ -47,6 +47,7 @@ import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
 import { FILM_LAMP, filmWater } from '../films/hold';
 import { hasFilm, meetWonder } from '../films/wonders/meet';
 import { seeWonder, sightOf, wonderInSight, wondersSeen } from './first-sight/first-sight';
+import { actSound } from '@/life/lights/sound/doing';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
 import { fleetHulls } from '@/life/lights/nations/show';
 import { raidHulls, seaKeep } from '@/life/lights/raid/keep';
@@ -876,7 +877,8 @@ export function startSea(host: SeaHost): Sea {
     if (!o) return false;
     const can = o.act.can(actWorld, o.target);
     told = false;
-    const done = o.act.do(actWorld, o.target);
+    const at = { x: o.target.x, z: o.target.z }, done = o.act.do(actWorld, o.target);
+    actSound(view.stage, o.act.name, at, done);
     if (!done) {
       no(wordB.el);
       // (Platform 13) What is lacking (the word it wears, its key cap dimmed) said once more, at the bottom.

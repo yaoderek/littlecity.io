@@ -95,6 +95,8 @@ const fileOf = (src) => path.join(SRC, src === 'whale' ? 'whale.ogg' : `${src}.m
 if (args.includes('--fetch')) {
   const used = new Set(['2341', ...Object.values(LOOPS).map((l) => l.src)]);
   for (const g of Object.values(SHOTS)) for (const s of Object.values(g)) for (const v of s.of) for (const l of v) if (l.src) used.add(l.src);
+  // (… and tools/music/sounds.py's.)
+  for (const [, n] of fs.readFileSync(path.join(ROOT, 'tools/music/sounds.py'), 'utf8').matchAll(/'(\d{4})'/g)) used.add(n);
   for (const src of used) {
     if (fs.existsSync(fileOf(src))) continue;
     const url = src === 'whale' ? 'https://upload.wikimedia.org/wikipedia/commons/f/f5/Akhumphi1x.ogg' : `https://bigsoundbank.com/UPLOAD/mp3/${src}.mp3`;
@@ -240,7 +242,7 @@ for (const [group, sounds] of Object.entries(SHOTS)) {
     list.push(variant(v, s.wet, s.db));
     names.push(id);
   }
-  const where = pack(group, list, 72);
+  const where = pack(group, list, 56);
   names.forEach((id, i) => (bank[id] ??= { group, at: [] }).at.push(where[i]));
 }
 if (onlyGroup) {
@@ -275,7 +277,7 @@ for (const [id, l] of Object.entries(LOOPS)) {
   for (const v of y) s += v * v;
   const g = Math.min(10 ** ((l.db - 10 * Math.log10(s / n)) / 20), 0.7 / top(y));
   const lead = Math.round(LEAD * SR), after = Math.round(AFTER * SR);
-  encode(`loop-${id}`, Float32Array.from({ length: lead + n + after }, (_, k) => y[(k - lead + n) % n] * g), 64);
+  encode(`loop-${id}`, Float32Array.from({ length: lead + n + after }, (_, k) => y[(k - lead + n) % n] * g), 48);
   loops[id] = l.len;
 }
 
@@ -287,7 +289,7 @@ const [pl, pr] = renderPiano({ notes: NOTES.map((m, i) => ({ t: 0.1 + i * 4, len
 const piano = pack('piano', NOTES.map((_, i) => {
   const a = Math.round((0.1 + i * 4 - 0.01) * SR);
   return level(fades(pl.slice(a, a + Math.round(EACH * SR)).map((x, k) => (x + pr[a + k]) / 2), 0.004, 1.2), -20);
-}), 64);
+}), 56);
 
 // (The big sounds are tools/music/sounds.py's: their rows, and their loops, stay as they are.)
 const was = fs.existsSync(BANK_TS) ? fs.readFileSync(BANK_TS, 'utf8') : '';

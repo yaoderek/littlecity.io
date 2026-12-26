@@ -49,3 +49,37 @@ explosions, ships breaking and sinking, stone falling, towers falling, raiders (
 In place of the made-up noise of the missile, the falling towers, the Free game's blasts and its raid (Free's own are as they were). At a helm she hears from aboard.
 Listen: `?empire=new&ready=sound-room`, scenes `missile-flight`, `sea-wall-guns`, `mortar-fleet`, `town-siege`, `raid-steals`, `kraken`; `tools/music/reel.py` makes four short mp3s.
 All of Empire's sound and music is now 14.8 MB to download, a piece at a time. Still made without a recording: her people's and the raiders' voices are silent (none free was found).
+
+**3. Combat's score** (2026-12-25): `tools/music/battle.py`. A loop of tension while a gun is laid on her, two battles that take turns ("Broadsides", "Boarders") and a boss's ("What Stands in
+the Water"), each with a second layer for danger and two ends, won and lost. In place of the piano fights (Bach, Beethoven, Schubert), whose recipes are gone. The rules are in
+`sound/which.ts` (tension, `blows`, `foes`), the beats in `score.ts`. Heard in the game by `tools/film/hear.mjs`, which now also says which music played when: scenes `duel`, `duel-lost`,
+`hard-fight`, `kraken-head`, `harpooner-won` (key `helm`). `battle.py reel` makes three mp3s to listen to. All of Empire's sound and music: 14.7 MB.
+
+**4. Sailing and home** (2026-12-25): `tools/music/calm.py`, seven pieces on the same tune, 85 to 99 s each with 18 to 30 s of quiet between: home by day ("Lamps Along the Shore", "The Masons'
+Waltz", and the Free game's three for the piano in turn with them) and by night ("Banked Fires"), at the helm by day ("Fair Wind", "Long Water") and by night ("By the Stars", a place of its
+own now), the deep and storms ("Under the Keel"). Mendelssohn, Debussy, Schumann and the old piano `deep` are gone, with their maker. All of Empire's sound and music: 15.0 MB.
+
+**5. Life** (2026-12-25): 21 new sounds and seven new loops (all CC0 recordings, sources in `tools/music/sounds.py`), in `sound/around.ts`, `told.ts` and `doing.ts`.
+The silent list, and what closed it:
+
+| was silent | now |
+| --- | --- |
+| a town: its people, animals, trees, hearth | voices by how many houses are near, birds, leaves, crickets, fire; hens, sheep, horse, dog, owl, frog, rooster at dawn, bell at dusk, carts |
+| the shore | surf on sand, breakers on rock, louder in rough water |
+| the wind from high up | rises with the view |
+| a block set or taken up, a tree or garden planted | a wooden knock, a lift, digging; then hammers and a saw at the new house |
+| felling | three axe blows on the axe's own bites, the tree coming down |
+| every button, card, list, map (clicks and keys) | tap, paper, shut, and a dull "no" when refused |
+| settlers' boat sighted and landed, a town met, a trader in and out | her bell, ropes, cheering |
+| a find, a discovery, a town joined, a nation beaten, a chapter, a raid thrown back, a place conquered | bell, the last knocks of a building, cheering |
+| blocks bought, salvaged, from a wreck or a ruin; gold made while away | cart, knocks, digging, coins |
+| a launch's slide; the helm taken and left | the chain, then cheering; the anchor up and down |
+| acts at the helm: salvage, driftwood, raise, mend, take, talk, hail, read, sorry | each its own; anything else a tap |
+| a ship raised; the net over the side and hauled | water, timbers, cheering; splash and rope |
+| the fleet sailing and home, an assault setting out | horn and sails, bell, a far war horn |
+| the red pair, the Iron Fleet, the grey navy (seen, called, running, mended), towers, the Iron City's boom, a town's ship struck | lookout's bell, horns, hammers, alarm bell, chest, chain |
+| her belt: kite, sea anchor, smoke, rockets, mines, diving bell, raft, ram | each its own |
+| a raid in sight, or black ships off the town at night (drums only) | the music's tension, then battle at the first shots |
+
+New decoded sound is kept under 19.5 MB by the desk itself (`BUDGET`). All of Empire's sound and music: 15.3 MB to download, each piece when it is needed.
+Quiet on purpose: steady gold and steady blocks (his rule for passive income), a shop's bonus ripening, the traders' boats passing.

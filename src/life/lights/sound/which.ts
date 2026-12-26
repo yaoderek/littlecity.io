@@ -1,9 +1,10 @@
 // Which music plays when (Look 05): plain rules, no sound in them. Owner: Look.
 //
-//   the place    home, sailing, the deep (or a storm), the night. A change is believed only once it has lasted a while,
+//   the place    home, sailing, each by day or by night, the deep (or a storm). A change is believed only once it has lasted a while,
 //                so a look away or a hop across a shelf's edge does not turn the music over.
-//   the fight    begins when something is truly after her; its second layer comes in when she is hurt or the foe is
-//                nearly beaten, and stays; it ends in its close on a win, fades on an escape, and stops when she is sunk.
+//   the fight    is only tension while a gun is laid on her and nobody has fired; the first shot, a blade, a beast, and it
+//                is a battle; its second layer comes in when she is hurt, hard pressed, or the foe is nearly beaten, and
+//                stays; it has an end of its own won and another lost, and fades on an escape.
 //                Sailing in and out of a foe's reach never starts and stops it: it goes on through a quiet, and a foe
 //                that comes back while it fades finds it where it was.
 
@@ -18,12 +19,12 @@ export interface Scene {
 
 /** Where she is, now. */
 export function placeOf(s: Scene): Place {
-  if (s.helm) return s.deep ? 'deep' : s.night ? 'night' : 'sail';
+  if (s.helm) return s.deep ? 'deep' : s.night ? 'stars' : 'sail';
   return s.night ? 'night' : 'home';
 }
 
 /** How long a new place must last before the music believes it (seconds). */
-export const STAY: Readonly<Record<Place, number>> = { home: 5, sail: 4, deep: 14, night: 12 };
+export const STAY: Readonly<Record<Place, number>> = { home: 5, sail: 4, deep: 14, night: 12, stars: 8 };
 
 export interface PlaceKeeper {
   readonly place: Place;
@@ -62,6 +63,10 @@ export function keepPlace(first: Scene): PlaceKeeper {
 export interface Threat {
   /** Something is after her now: a gun laid on her, a ball in the air at her, grapnels, a beast up, raiders ashore. */
   on: boolean;
+  /** … and it has come to blows: a shot in the air, hers or theirs, grapnels, a beast, raiders ashore. */
+  blows: boolean;
+  /** How many have her under their guns now. */
+  foes: number;
   /** … and it is a great one: a kraken, a serpent, the Iron Fleet, whatever claims the boss's music. */
   boss: boolean;
   /** How hurt she is, 0 whole to 1 gone. */
@@ -79,24 +84,29 @@ export const FIGHT = {
   sure: 0.15,
   /** With nothing after her this long, she has got away. */
   quiet: 9,
+  /** … and with never a shot, this long. */
+  calmed: 4,
   /** A win counts for this long; the close comes once nothing else has been after her for `clear`. */
   won: 12,
   clear: 1.2,
   /** An escape's fade. */
   fade: 5,
-  /** The second layer: she is this hurt, or the foe this near beaten. */
+  /** The second layer: she is this hurt, the foe this near beaten, or this many after her at once. */
   hurt: 0.5,
   nearly: 0.6,
+  foes: 3,
 } as const;
 
 export type FightEnd = 'win' | 'away' | 'lost';
 export interface FightNow {
   phase: 'calm' | 'fight' | 'fading';
   piece: FightId | null;
+  /** Nobody has fired yet. */
+  tense: boolean;
   /** The second layer is in. */
   second: boolean;
-  /** This step: a fight began, a greater foe took the music over, it came back out of its fade, or how it ended. */
-  did: 'start' | 'swap' | 'back' | FightEnd | null;
+  /** This step: a gun was laid on her, a fight began, a greater foe took the music over, it came back out of its fade, or how it ended. */
+  did: 'tense' | 'start' | 'swap' | 'back' | FightEnd | null;
 }
 
 export interface FightKeeper {
@@ -110,14 +120,14 @@ export interface FightKeeper {
 export function keepFight(turn = 0): FightKeeper {
   let phase: FightNow['phase'] = 'calm';
   let piece: FightId | null = null;
-  let second = false;
+  let second = false, tense = false;
   let sure = 0, quiet = 0, fade = 0, wins = 0, wonFor = Infinity;
-  let now: FightNow = { phase, piece, second, did: null };
+  let now: FightNow = { phase, piece, tense, second, did: null };
   const lesser = (): FightId => (turn % 2 ? 'fight-2' : 'fight-1');
   const over = (): void => {
     phase = 'calm';
     piece = null;
-    second = false;
+    second = tense = false;
     sure = quiet = fade = 0;
     wonFor = Infinity;
   };
@@ -139,7 +149,8 @@ export function keepFight(turn = 0): FightKeeper {
           if (!t.boss) turn++;
           quiet = 0;
           wonFor = Infinity;
-          did = 'start';
+          tense = !t.blows;
+          did = tense ? 'tense' : 'start';
         }
       } else {
         if (t.wins > wins) wonFor = 0;
@@ -158,7 +169,7 @@ export function keepFight(turn = 0): FightKeeper {
         } else if (wonFor <= FIGHT.won && quiet >= FIGHT.clear) {
           over();
           did = 'win';
-        } else if (quiet >= FIGHT.quiet) {
+        } else if (quiet >= (tense ? FIGHT.calmed : FIGHT.quiet)) {
           phase = 'fading';
           fade = 0;
           did = 'away';
@@ -166,13 +177,17 @@ export function keepFight(turn = 0): FightKeeper {
         if (phase === 'fight' && t.on) {
           if (t.boss && piece !== 'boss') {
             piece = 'boss';
-            did = 'swap';
+            if (!tense) did = 'swap';
+          }
+          if (tense && t.blows) {
+            tense = false;
+            did = 'start';
           }
         }
       }
       // Once in, it stays till the fight is over: a hull patched, a second foe still whole, do not take it out again.
-      if (phase === 'fight' && t.on && (t.hurt >= FIGHT.hurt || t.nearly >= FIGHT.nearly)) second = true;
-      return (now = { phase, piece, second, did });
+      if (phase === 'fight' && !tense && t.on && (t.hurt >= FIGHT.hurt || t.nearly >= FIGHT.nearly || t.foes >= FIGHT.foes)) second = true;
+      return (now = { phase, piece, tense, second, did });
     },
   };
 }

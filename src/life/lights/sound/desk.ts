@@ -18,18 +18,24 @@ import { BANK, LOOP_LEAD, LOOPS, PIANO, type Group, type LoopId, type SoundId } 
 import type { Asked, At } from './hooks';
 import type { Note } from './moments';
 
-/** Voices at once (the loops not counted: there are six). */
+/** Voices at once (the loops not counted: they are ./around.ts's and ./sound.show.ts's to choose). */
 export const VOICES = 22;
 /** The sounds' own level under the player's. */
 const SOUNDS = 0.6;
 /** What the sounds are decoded at (samples a second); those that are nearly all low, at less. */
 const RATE = 32000;
 const LOW_RATE = 24000;
-const LOW: ReadonlySet<string> = new Set(['missile', 'blast', 'guns', 'hits', 'fall', 'war', 'kraken', 'serpent', 'loop-rocket', 'loop-rush', 'loop-rumble']);
+const LOW: ReadonlySet<string> = new Set(['missile', 'blast', 'guns', 'hits', 'wreck', 'fall', 'war', 'raiders', 'kraken', 'serpent', 'sky', 'work', 'crew', 'hand', 'farm', ...Object.keys(LOOPS).map((l) => `loop-${l}`)]);
 /** A group unused this long is let go (seconds); the seldom heard sooner. */
 const KEEP = 180;
-const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'war', 'loop-rocket', 'loop-rush', 'loop-rumble']);
+const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'war', 'raiders', 'wreck', 'kraken', 'serpent', 'work', 'farm', 'crew', ...Object.keys(LOOPS).filter((l) => l !== 'sea' && l !== 'wind').map((l) => `loop-${l}`)]);
 const KEEP_SELDOM = 45;
+/**
+ * Look 06's sounds held at once, at most (bytes, decoded): past it, the one longest unused goes, however short a while that is. What was here before
+ * them is not counted.
+ */
+const BUDGET = 19.5e6;
+const BEFORE: ReadonlySet<string> = new Set(['piano', 'town', 'ship', 'sky', 'beasts', 'dread', 'loop-sea', 'loop-rough', 'loop-wind', 'loop-bow', 'loop-rain', 'loop-harbour']);
 /** Below this a sound is not heard at all. */
 const FAINT = 0.02;
 
@@ -51,6 +57,7 @@ const REACH: Partial<Record<SoundId, number>> = {
   cannon: 16, 'cannon-far': 60, swivel: 13, mortar: 17, 'splash-big': 12, 'hit-wood': 12, 'hit-stone': 14, blast: 26, 'blast-great': 90, crumble: 22, 'ship-break': 20, sinking: 16,
   'iron-gun': 34, 'war-horn': 110, 'war-horn-away': 110, 'war-drum': 45, landing: 24, arms: 14, loot: 14, alarm: 30, 'missile-ignite': 24, 'fall-gives': 45, 'fall-lands': 45, thunder: 70, 'thunder-far': 160, horn: 60, bell: 14, whale: 26,
   'kraken-up': 30, 'kraken-call': 40, 'kraken-warn': 30, 'kraken-blow': 26, 'serpent-up': 30, 'serpent-call': 45, 'serpent-warn': 30, 'serpent-strike': 28, 'serpent-dive': 26,
+  raise: 14, tree: 16, cheer: 22, chain: 12, rooster: 22, dog: 14, owl: 16, horse: 12,
 };
 const NEAR = 9;
 /** The big ones are heard over everything (times as loud as their files; the guard takes what is over full). */
@@ -98,6 +105,8 @@ export interface Desk {
   ear: Ear;
   /** Fetches a group ahead of its first sound. */
   want(g: Group | 'piano'): void;
+  /** Is this group's file here? */
+  has(g: Group): boolean;
   /** Plays a sound now; false if it is not heard (too far, too many, its file not here yet). */
   play(id: SoundId, at: At | null, o?: Asked): boolean;
   notes(list: readonly Note[]): boolean;
@@ -183,12 +192,25 @@ export function createDesk(): Desk {
         mine.buffer = b;
         mine.coming = false;
         mine.used = ac.currentTime;
+        thrift(name);
         // (It would not come: asked for again after a while.)
         if (!b) setTimeout(() => held.get(name) === mine && held.delete(name), 20000);
       });
     }
     h.used = ac.currentTime;
     return h.buffer;
+  };
+  /** Room for what has just come: the longest unused makes way. */
+  const thrift = (keep: string): void => {
+    const mine = [...held].filter(([k, h]) => h.buffer && !BEFORE.has(k)), size = (b: AudioBuffer): number => b.length * b.numberOfChannels * 4;
+    let all = mine.reduce((n, [, h]) => n + size(h.buffer!), 0);
+    for (const [k, h] of mine.sort((a, b) => a[1].used - b[1].used)) {
+      if (all <= BUDGET) return;
+      // (What is in use this moment stays: let go, it would only be fetched again.)
+      if (k === keep || ac.currentTime - h.used < 0.8) continue;
+      held.delete(k);
+      all -= size(h.buffer!);
+    }
   };
   const group = (g: Group | 'piano'): AudioBuffer | null => need(g, `sound/empire/${g}.mp3`);
 
@@ -262,6 +284,7 @@ export function createDesk(): Desk {
     want(g) {
       if (desk.soundsOn) group(g);
     },
+    has: (g) => !!held.get(g)?.buffer,
     play(id, at, o = {}) {
       if (!desk.soundsOn || ac.state !== 'running') return false;
       const h = at ? heardAt(desk.ear, id, at) : { gain: 1, pan: 0, top: 16000 };
@@ -323,7 +346,7 @@ export function createDesk(): Desk {
         l.src.connect(l.top ?? l.out);
         l.src.start(t, LOOP_LEAD + some() * (LOOPS[id] - 1));
       }
-      if (l.src) need(`loop-${id}`, '');
+      if (l.src && w > 0.001) need(`loop-${id}`, '');
       if (l.src && how?.rate !== undefined) l.src.playbackRate.setTargetAtTime(how.rate, t, ease / 2);
       if (l.top && how?.top !== undefined) l.top.frequency.setTargetAtTime(how.top, t, ease / 2);
       if (Math.abs(w - l.want) > 0.004 || (w === 0 && l.want !== 0)) {

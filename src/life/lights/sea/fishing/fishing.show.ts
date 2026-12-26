@@ -26,6 +26,7 @@ import type { Resident } from '@/life/lights/sea/life/residents';
 import { HIDDEN } from '@/life/lights/sea/life/settled';
 import { watersOf, type Waters } from '@/life/lights/sea/life/waters';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
+import { soundAt } from '@/life/lights/sound/hooks';
 import { addTodos, type TodoLine } from '@/life/lights/todo';
 import { appView, capFor, rough } from '@/life/lights/view';
 import { clamp01, easeInOut, easeOut } from '@/life/motion/ease';
@@ -91,6 +92,8 @@ interface State {
   floats2: InstanceHandle | null;
   haul2: Partial<Record<Catch, InstanceHandle>>;
   floatsK: number;
+  /** Her net is over the side. */
+  out: boolean;
   haul: { h: InstanceHandle; fish: Catch; t: number; x: number; z: number } | null;
   hauls: Partial<Record<Catch, InstanceHandle>>;
   pill: { el: HTMLElement; x: number; z: number; t: number } | null;
@@ -256,6 +259,7 @@ export default defineSystem<State>({
       floats2: null,
       haul2: {},
       floatsK: 0,
+      out: false,
       haul: null,
       hauls: {},
       pill: null,
@@ -352,6 +356,8 @@ export default defineSystem<State>({
             const h = (st.hauls[inside.fish] ??= st.stage.spawnMesh(haulMesh(inside.fish), HIDDEN));
             st.haul = { h, fish: inside.fish, t: 0, x: sx, z: sz };
             wakeRing(st.stage, sx, sz, 0.5, 1.8, 1.2);
+            soundAt(st.stage, 'splash-big', { x: sx, z: sz }, { gain: 0.6, rate: 1.2 });
+            soundAt(st.stage, 'rope', { x: sx, z: sz }, { gain: 1.4 });
             showPill(st, lines.line(`fishing.${inside.fish}`, { gold }), boat.x, boat.z);
             if (st.first?.id === inside.r.id) st.first = null;
           }
@@ -360,6 +366,9 @@ export default defineSystem<State>({
     } else if (!inside) st.fill = 0;
     // The floats: out while the net fills, drawn in as she leaves or it comes up.
     const want = inside && net && !st.haul && st.fill > 0 ? 1 : 0;
+    // (The net goes over her side.)
+    if (want && !st.out) soundAt(st.stage, 'splash', { x: sx, z: sz });
+    st.out = want === 1;
     st.floatsK += (want - st.floatsK) * Math.min(1, dt * 3);
     st.floats ??= st.stage.spawnMesh(floatsMesh(), HIDDEN);
     st.floats.setMatrix(st.floatsK > 0.03 ? fly(sx, SEA_Y + Math.sin(t * 2.2) * 0.02, sz, yaw + Math.sin(t * 0.7) * 0.08, 0, Math.sin(t * 1.7) * 0.04, 0.4 + 0.6 * st.floatsK, M) : HIDDEN);
