@@ -28,3 +28,19 @@ There are low-poly heaps far off in the sky already (`src/render/sky-clouds.ts`,
 - Over her town from above: never between her and what she builds; only their shadows, faint, and a shred at the view's edge when far out.
 - Not on the map. Little on reduced motion. Few, cheap, one draw or two; no frame slower than now by more than 1 ms at 2560x1440.
 Scene: `fly-clouds`. Pictures at day, dusk, night, from the missile, F, the helm and the town.
+
+## Result, part 1: the blast
+
+The missile's blast is its own now: `src/life/lights/sea/missile/blast/shape.ts` says what is where at each moment (pure),
+`blast.show.ts` starts it at the hit, `src/render/blast-pass.ts` draws it. Its room and shaders are made while the missile's breath
+is held. `nuke.system.ts` keeps only what runs over the ground for it; the Free game's nuke is as it was (its digest passes).
+
+**Scenes**: `?empire=new&ready=blast-wall` and `blast-air`: one click, and the missile flies itself there. `missile-great` as it was.
+
+**Cost at 2560x1440**, timed by turns with and without it at six moments: 0 to 2.8 ms a frame; the whole frame's median 16 to 24 ms.
+In real flights at 1440x900 the longest frame of the blast was 33 ms (83 before).
+
+**Tools**: `tools/blast-look.mjs` (pictures at set moments, `--cost`), `tools/missile-film.mjs --scene blast-wall --plan none`.
+
+**Not checked**: the sound against the picture by ear; a real phone; Windows; reduced motion (nothing is changed for it);
+the look from over the town.
