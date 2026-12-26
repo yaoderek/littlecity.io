@@ -101,12 +101,12 @@ export function soundOf(stage: LifeStage): { desk: Desk; score: Score; moment(id
   };
 }
 
-/** (The sound room) Open: the game makes no sound of its own on this stage till it is shut. */
-export function soundRoom(stage: LifeStage, on: boolean): void {
+/** (The sound room, a film) Open: the game makes no sound of its own on this stage till it is shut; its music `quiet` seconds after. */
+export function soundRoom(stage: LifeStage, on: boolean, quiet?: number): void {
   const st = states.get(stage);
   if (!st) return;
   st.room = on;
-  st.score?.hold(on);
+  st.score?.hold(on, quiet);
   if (on) for (const l of LOOP_IDS) st.desk?.loop(l, 0, 0.3);
 }
 

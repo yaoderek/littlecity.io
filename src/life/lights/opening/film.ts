@@ -133,6 +133,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     // (Cut short: the film's last picture stays over the game until the game has drawn the town, and goes.)
     const cloth = soft && film ? film : null;
     if (cloth) made.splice(made.indexOf(cloth.ink.canvas), 1);
+    // (Seen to its end, its last chord rings on into the town, and the town's own music waits for that.)
+    const whole = !skip && !paper && handle.t > FILM.length - 1;
     handle.over = true;
     handle.t = FILM.length;
     setCovered(false);
@@ -140,10 +142,10 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     else film?.release();
     morning?.release();
     film = morning = null;
-    sound?.release();
+    sound?.release(!whole);
     sound = null;
     drawing?.remove();
-    soundRoom(stage, false);
+    soundRoom(stage, false, whole ? 7 : 1);
     stormFilm(stage)?.end();
     const beach = landfallFilm(stage);
     beach?.sky(DAWN_AT);
@@ -187,7 +189,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   // The page left mid-film: nothing keeps running.
   const leave = (): void => {
     stopped = true;
-    sound?.release();
+    sound?.release(true);
     sound = null;
     setCovered(false);
   };
