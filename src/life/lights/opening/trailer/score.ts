@@ -14,6 +14,6 @@ export const SCORE: FilmScore = {
     { file: 'sound/empire/opening-storm.mp3', under: 'sounds', rate: 24000, gain: 1.07 },
   ],
   // The water goes on while the dark waits for the great lamp to be built.
-  beds: { sea: [[0.1, 0], [0.8, 1], [AT.out, 0.9], [AT.sail, 0.2], [AT.falls, 0.2], [FILM.touch, 0.5], [FILM.sand, 1], [FILM.length, 0.8]] },
+  beds: { sea: [[0.1, 0], [0.8, 0.5], [AT.out, 0.5], [AT.sail, 0.2], [AT.falls, 0.2], [FILM.touch, 0.5], [FILM.sand, 0.6], [FILM.length, 0.5]] },
   ring: 4,
 };
