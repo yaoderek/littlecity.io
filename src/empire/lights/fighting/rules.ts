@@ -34,11 +34,13 @@ interface RaidHolds {
   /** (Fighting 34) Nobody has touched the game for a while: the clock stands still; and for how long so far. */
   idle: boolean;
   idleFor: number;
+  /** (Fighting 42) Her fleet was away. */
+  out: boolean;
 }
 const holdsOf = new WeakMap<Ctx, RaidHolds>();
 const holds = (ctx: Ctx): RaidHolds => {
   let h = holdsOf.get(ctx);
-  if (!h) holdsOf.set(ctx, (h = { why: new Set(), lastPlayed: null, part: 'day', begun: new Set(), idle: false, idleFor: 0 }));
+  if (!h) holdsOf.set(ctx, (h = { why: new Set(), lastPlayed: null, part: 'day', begun: new Set(), idle: false, idleFor: 0, out: false }));
   return h;
 };
 
@@ -76,45 +78,62 @@ export function installFighting(ctx: Ctx): void {
    * (Fighting 34) The one clock of every attack: it stands still while she is idle, runs no nearer than RAID.afterHold as she
    * is back, and never comes within RAID.sailing seconds of her first sailing. A save raided already sailed long ago.
    */
-  function raidClock(dt: number): void {
+  function raidClock(dt: number, still: boolean): void {
     const r = s.raid;
     const idle = s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin;
     if (r.nextAt !== null && idle) r.nextAt += dt;
     if (r.nextAt !== null && !idle && held.idleFor > RAID.touchedWithin) r.nextAt = Math.max(r.nextAt, s.played + RAID.afterHold);
     held.idle = idle;
     // (Neighbours 10) A town's revenge goes by the same clock: not while she is idle, nor in a fight or with a card open.
-    if (idle || heldHard(held.why)) holdRevenge(ctx, dt);
+    if (idle || still) holdRevenge(ctx, dt);
     held.idleFor = idle ? held.idleFor + dt : 0;
     if (!s.sea.sailed) return;
     const at = readFightingBag(s).sailedAt, sailedAt = typeof at === 'number' && Number.isFinite(at) ? at : (fightingBag(s).sailedAt = r.count > 0 ? 0 : s.played);
     if (r.nextAt !== null && r.nextAt < sailedAt + RAID.sailing) r.nextAt = sailedAt + RAID.sailing;
     holdRevenge(ctx, 0, sailedAt + RAID.sailing);
   }
+  /** The one under way is over with nothing lost, and the same comes again. */
+  function callOff(repelled: boolean): void {
+    const r = s.raid, off = r.under;
+    if (!off) return;
+    r.under = null;
+    r.count = Math.max(0, r.count - 1);
+    r.nextAt = s.played + RAID.afterCalledOff;
+    holdRevenge(ctx, 0, r.nextAt);
+    emit('raidEnded', { id: off.id, repelled, burnt: 0, gold: 0 });
+    emit('changed', null);
+  }
   function raidTick(): boolean {
     const r = s.raid;
     // While a hold is on (away from the town, at a helm, in a fight) the time to the next raid does not run.
     const dt = held.lastPlayed === null ? 0 : Math.max(0, s.played - held.lastPlayed);
     held.lastPlayed = s.played;
-    if (!r.under) raidClock(dt);
-    // (Fighting 30: once attacks from the sea come for her town it runs on while she is only elsewhere: they come then too.)
+    // (Fighting 42) Nothing sets out while her fighting ships are away, and the clock stands; home again, she has a rest first.
+    const sea = seaAttacksOf(ctx), fleet = sea?.fleet() ?? 'home', still = fleet === 'away' || heldHard(held.why), small = fleet === 'none';
+    if (!r.under) raidClock(dt, still);
+    if (fleet === 'away') held.out = true;
+    else if (held.out) {
+      held.out = false;
+      if (r.nextAt !== null) r.nextAt = Math.max(r.nextAt, s.played + RAID.rest);
+      holdRevenge(ctx, 0, s.played + RAID.rest);
+      const left = r.nextAt === null ? Infinity : r.nextAt - s.played;
+      if (left <= RAID.told && !readFightingBag(s).rested) {
+        fightingBag(s).rested = true;
+        sea!.rests(left);
+      }
+    }
     // (Sea 46) Her cannon is still with the shipwrecked, and she has no other ship: nothing comes, however long she waits.
     if ((s.content.gun as { waits?: unknown } | undefined)?.waits === true && s.ships.length === 0 && !r.under) {
       if (r.nextAt !== null) r.nextAt += dt;
       return false;
     }
-    const sea = seaAttacksOf(ctx), soft = held.why.size > 0, dark = held.part === 'dusk' || held.part === 'night';
+    const soft = held.why.size > 0, dark = held.part === 'dusk' || held.part === 'night';
     const seaComes = !!sea && r.count > 0 && sea.ready(r.count);
-    if (!held.idle && (seaComes ? heldHard(held.why) : soft) && !r.under && r.nextAt !== null) r.nextAt += dt;
+    if (!held.idle && (seaComes ? still : soft || still) && !r.under && r.nextAt !== null) r.nextAt += dt;
     // A save made mid-raid: nothing of it is on the screen, so it is called off with nothing lost. It was not seen off
     // (leaving at the bell must not count as answering it): the same raid comes again once she has been back a while.
     if (r.under && !held.begun.has(r.under.id)) {
-      const off = r.under;
-      r.under = null;
-      r.count = Math.max(0, r.count - 1);
-      r.nextAt = s.played + RAID.afterCalledOff;
-      holdRevenge(ctx, 0, r.nextAt);
-      emit('raidEnded', { id: off.id, repelled: true, burnt: 0, gold: 0 });
-      emit('changed', null);
+      callOff(true);
       return true;
     }
     if (r.under) {
@@ -123,10 +142,10 @@ export function installFighting(ctx: Ctx): void {
       return false;
     }
     // (Neighbours 10) A town she fired on comes for her home, in the place of a raid. (Her very first raid is the gentle one: it waits for that.)
-    const by = sea && !held.idle && !heldHard(held.why) && (r.count > 0 || r.nextAt === null) ? revengeDue(ctx) : null;
+    const by = sea && !held.idle && !still && (r.count > 0 || r.nextAt === null) ? revengeDue(ctx) : null;
     if (by !== null) {
       const id = r.nextId;
-      if (!bossFight(ctx) && sea!.begin(id, { soft, dark, by })) {
+      if (!bossFight(ctx) && sea!.begin(id, { soft, dark, by, small })) {
         r.nextId++;
         r.under = { id, startedAt: s.played, first: false };
         held.begun.add(id);
@@ -139,15 +158,15 @@ export function installFighting(ctx: Ctx): void {
     }
     if (r.nextAt === null || s.played < r.nextAt) return false;
     // Only while playing: an idle game is never attacked (design 11.2; Review Focus 1).
-    if (held.idle) return false;
+    if (held.idle || fleet === 'away') return false;
     // (Fighting 34) Nor in a boss fight: it waits till that is over.
     if (bossFight(ctx)) {
       r.nextAt = s.played + RAID.afterHold;
       return false;
     }
-    if (seaComes && !heldHard(held.why) && sea.wants({ count: r.count, soft, dark })) {
+    if (seaComes && !still && sea.wants({ count: r.count, soft, dark, small })) {
       const id = r.nextId;
-      if (sea.begin(id, { soft, dark })) {
+      if (sea.begin(id, { soft, dark, small })) {
         r.nextId++;
         r.under = { id, startedAt: s.played, first: false };
         held.begun.add(id);
@@ -162,9 +181,11 @@ export function installFighting(ctx: Ctx): void {
     const id = r.nextId++;
     // Its kind (raiders/<name>/), drawn among those installed; none installed: as before. The first raid is the
     // gentle one only with a kind that may come first (one a scene asked for may not).
-    const kind = chooseRaider(ctx, id, r.count, r.count === 0);
+    const asked = readFightingBag(s).next !== undefined, kind = chooseRaider(ctx, id, r.count, r.count === 0);
     const first = r.count === 0 && (!kind || kind.odds({ count: 0, first: true }) > 0);
-    const size = kind ? kind.size(ctx.awake(), first) : raidSize(ctx.awake(), first);
+    const few = small && !asked, of = kind ? kind.size(ctx.awake(), first || few) : raidSize(ctx.awake(), first || few);
+    // (Fighting 42) No ship of hers to fight them: one longship.
+    const size = few ? { ...of, ships: 1 } : of;
     const friend = ctx.townList.find((t) => stanceOf(ctx.townOf(t.id).standing) === 'friendly');
     const warned = friend !== undefined;
     r.under = { id, startedAt: s.played, first };
@@ -297,7 +318,7 @@ export function installFighting(ctx: Ctx): void {
     emit('changed', null);
     return true;
   }
-  Object.assign(ctx, { elsewhere, raidBegun, raidFrom, raidTick, closeRaid, mendPrice, powerPrice, warTick, closeAssault, endExpedition, loseShips });
+  Object.assign(ctx, { elsewhere, raidBegun, callOff, raidFrom, raidTick, closeRaid, mendPrice, powerPrice, warTick, closeAssault, endExpedition, loseShips });
 }
 
 export function fightingApi(ctx: Ctx): Partial<Empire> {

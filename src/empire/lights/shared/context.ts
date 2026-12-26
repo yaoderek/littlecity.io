@@ -149,6 +149,8 @@ export interface Ctx {
   elsewhere(): boolean;
   /** (Fighting 30) An attack a content rules began itself is the one under way now (else the save's clock sends them). */
   raidBegun(id: number): boolean;
+  /** (Fighting 42) The raid under way turned back: nothing lost, and the same comes again. */
+  callOff(repelled: boolean): void;
   mendPrice(squares: number): { blocks: number; gold: number };
   powerPrice(p: Power): number;
   warTick(): boolean;
