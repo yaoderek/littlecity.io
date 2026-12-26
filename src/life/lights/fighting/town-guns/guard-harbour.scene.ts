@@ -25,6 +25,7 @@ export default defineScene({
     const snap = st.e.snapshot() as { raid: { count: number; nextAt: number | null } };
     Object.assign(snap.raid, { count: Math.max(1, snap.raid.count), nextAt: st.play + 1200 });
     st.e = st.fresh(snap);
+    st.look();
     st.grant({ setGold: 700, setBlocks: 20 });
     tellSea(st);
     return { x: shore.x + 0.5, z: shore.z + 0.5, zoom: 1.35 };

@@ -13,6 +13,7 @@ import rules, { reachOf } from '@/life/lights/fighting/town-guns/town-guns.rules
 import { growing, gunGrown } from '@/life/lights/fighting/town-guns/town-guns.show';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { goldText } from '../words';
+import { attackOf } from './attack-alert';
 import type { TellsOffer } from './tells-ui';
 
 export interface GunOffers {
@@ -33,11 +34,13 @@ export function createGunOffers(o: {
   track?(event: string, props?: Record<string, unknown>): void;
 }): GunOffers {
   const api = () => contentOf(o.empire(), rules);
+  /** In a raid a click on a gun mans it; while their sails are only in sight there is still time to better one. */
+  const busy = (): boolean => o.empire().raiding !== null && !attackOf(o.empire())?.now?.ships.every((s) => s.mode === 'waits');
   let carried = false;
   const ring = (kind: GunPiece, cell: CellKey): void => showReach(o.stage, { x: keyX(cell) + 0.5, z: keyZ(cell) + 0.5, ...reachOf(kind) });
   const buy = (cell: CellKey): boolean => {
     const g = api()?.at(cell);
-    if (!g?.to || o.empire().raiding !== null || growing(o.stage, cell)) return false;
+    if (!g?.to || busy() || growing(o.stage, cell)) return false;
     if (!g.can) return o.short(), false;
     const edit = { type: 'setKind', cell, kind: g.to } as const;
     if (!o.game.can(edit).ok || !api()!.pay(cell)) return false;
@@ -51,8 +54,7 @@ export function createGunOffers(o: {
   return {
     offer(cell) {
       const g = api()?.at(cell);
-      // (In a raid a click on a gun mans it.)
-      if (!g?.to || o.empire().raiding !== null || growing(o.stage, cell)) return null;
+      if (!g?.to || busy() || growing(o.stage, cell)) return null;
       return { label: lines.line('town-guns.up', { gold: goldText(g.price) }), gain: lines.line(`town-guns.${g.to}`), can: g.can, act: () => buy(cell) };
     },
     pointed(cell) {
