@@ -86,6 +86,8 @@ try {
       await page.mouse.move(sx, sy);
       await wait(60);
       await page.mouse.click(sx, sy, { button: 'right' });
+      // (On its way to the bar.)
+      if (flags.shots && name === 'foot') await page.screenshot({ path: path.join(OUT, `tb-${kind}-back.png`) });
       await wait(200);
       const now = await state();
       const got = (now.held[kind] ?? 0) - (was.held[kind] ?? 0);
