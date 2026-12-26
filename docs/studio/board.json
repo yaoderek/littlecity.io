@@ -13,6 +13,15 @@
   ],
   "cards": [
     {
+      "id": "look-08",
+      "title": "The opening film, with new eyes",
+      "area": "Look & art",
+      "ref": "Look 08",
+      "state": "building",
+      "what": "A new agent reviews the whole film against all your notes, then makes it one smooth shot: no jitter, no sharp cuts.",
+      "links": []
+    },
+    {
       "id": "sea-48",
       "title": "Home and healed",
       "area": "Ships & fleet",
