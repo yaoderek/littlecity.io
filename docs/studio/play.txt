@@ -14,7 +14,12 @@ map-fleet | NEW: all your ships on the map | The one you steer has a gold ring. 
 map-mission | NEW: the map shows where each mission is | Gold pins, through the cloud too. Click a mission in the list and the map goes there.
 moor-six | NEW: many ships at one pier | Press E. The sixth ship moors and none of the others moves.
 moor-six-home | NEW: the same at home | Press E.
-# The new sounds
+# The new music and sounds
+hard-fight | NEW: battle music | Sound on. It starts as they turn on you, grows with the danger, and ends differently if you win or lose.
+kraken-head | NEW: the kraken's music | A boss has its own.
+far-sail | NEW: sailing music | Take the helm and sail past the shore: surf, gulls, wind, sails.
+dusk | NEW: a town you can hear | Place a house and listen: hammers, voices, birds, the evening bell.
+town-night-raid | NEW: a raid at night | The music tightens as they come in, and breaks with the first shots.
 missile-great | NEW: the missile, with its own sound | Sound on. Launch, the boom as it goes through the speed of sound, the last seconds, the hit, the tower coming down.
 sea-wall-guns | NEW: cannon fire at sea | Near and far guns, balls going past, hits on wood, stone and water.
 raid-steals | NEW: raiders, heard | The horn, the drum, the landing, the axes, the gold.
