@@ -4,7 +4,7 @@
 import type { EyePose } from '@/render/api';
 import { clamp, hash, smooth } from '../../films/ink/maths';
 import { FILM, TITLE } from './beats';
-import type { SetOut } from './sets.worker';
+import type { Tower } from './tower';
 import { dropTitle, writeTitle } from './title';
 
 const DEG = Math.PI / 180;
@@ -24,8 +24,8 @@ export class Morning {
     parent.append(this.canvas);
     this.g = this.canvas.getContext('2d');
   }
-  /** The Great Lighthouse as it is (./sets.worker.ts), its foot lost in the morning's mist. */
-  stand(o: SetOut['outline'], dark: string, flip: boolean): void {
+  /** The Great Lighthouse as it is (./tower.ts), its foot lost in the morning's mist. */
+  stand(o: Tower['outline'], dark: string, flip: boolean): void {
     if (this.tower) return;
     const c = document.createElement('canvas'), g = c.getContext('2d');
     [c.width, c.height, this.across] = [o.w, o.h, o.across];

@@ -1,5 +1,6 @@
-// The Great Lighthouse for the opening film, built off the page's thread (Slice 07): by its own recipe, drawn by the town's own
-// generators and packed small. The game's world is never touched: this worker has a map of its own. Owner: Slice.
+// The Great Lighthouse for the opening film, built once by its own recipe and drawn by the town's own generators, and written down small as
+// ./tower.bin (tools/film/bake-tower.mjs, which is all that runs this: the page only reads the file, ./tower.ts). Bake it again when the
+// Great Lighthouse (../../wonders/great-lighthouse.ts, src/parts/lights/great/pharos.ts) or anything here changes. Owner: Slice.
 
 import { allChunks, CELL_H } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
@@ -13,25 +14,14 @@ import type { Wonder } from '@/world/big/wonders';
 import { type Packed, Packing } from '../../films/ink/pack';
 import { makeGreatLighthouse, PLATEAU } from '../../wonders/great-lighthouse';
 import { onOwnMap } from '../../wonders/kit';
+import { type Tower, TOWER, write } from './tower';
 
-export interface SetOut {
-  name: string;
-  parts: { packed: Packed; at: number[] }[];
-  /** Its light, about its middle. */
-  light: [number, number, number];
-  /** The tower's own outline as the film's eye sees it, for the morning: `w` across and `h` high, a byte each (1: tower); `across`: its breadth for its height. */
-  outline: { w: number; h: number; across: number; on: Uint8Array };
-}
-
-/** The tower: where it stands in the film, how large, how it is turned. */
-export const TOWER: { at: [number, number, number]; size: number; turn: number } = { at: [-330, -14, -1500], size: 13.5, turn: 0.42 };
 /** Where the film's eye ever stands while the tower is seen, with room to spare (./way.ts): what turns away from all of it is not kept. */
 const EYES = { lo: [-15, 0, -30], hi: [85, 95, 75] } as const;
 /** How far (the tower's own columns) its lit windows stand off the walls. */
 const OFF = 0.14;
 /** The sea's own sheet and its foam: the film has a sea of its own. */
 const SEA = new Set([11, 24, 40]);
-const post = (self as unknown as { postMessage(m: unknown, t?: Transferable[]): void }).postMessage.bind(self);
 
 function draw(w: Wonder, to: (m: MeshData) => void): void {
   const terrain: Terrain = { seed: 1, height: w.height, material: w.material };
@@ -40,8 +30,13 @@ function draw(w: Wonder, to: (m: MeshData) => void): void {
   for (const s of shape.structures.values()) to(gen.build(s, shape, parts).mesh);
   for (const l of gen.layers()) for (const c of allChunks()) to(l.build(c, shape, parts).mesh);
 }
-/** `high`: how many pixels high the film is drawn. */
-function great(high: number): void {
+/** How many pixels high the film is at its largest. */
+const HIGH = 1440;
+/** Corners are laid on a grid this fine (pixels of the film), and what that folds up is not kept. */
+const GRID = 0.5;
+/** The tower, as the file holds it. */
+export function bake(): { bytes: Uint8Array; corners: number; was: number } {
+  const high = HIGH;
   const w = makeGreatLighthouse(), half = w.across / 2, foot = PLATEAU * CELL_H;
   const tower = transformMesh(pharosMesh('lit'), translation(half, foot, half));
   // (Packed a drawing at a time: all of them at once were a quarter of a gigabyte, at the start of the page.)
@@ -62,12 +57,28 @@ function great(high: number): void {
   // (Its lit windows stand off its walls: at this distance the two lay in one plane and broke through each other.)
   for (let i = 0; i < tower.pattern.length; i++) if ((tower.pattern[i]! & 63) === PATTERN.glow && tower.position[i * 3 + 1]! < foot + PHAROS.lamp - 7) for (let d = 0; d < 3; d++) tower.position[i * 3 + d]! += tower.normal[i * 3 + d]! * OFF;
   packing.add(tower);
-  const packed = packing.end();
-  const at = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -half, 0, -half, 1];
-  send({ name: 'great', parts: [{ packed, at }], light: [0, foot + PHAROS.lamp, 0], outline: outlineOf(pharosMesh('dead')) });
+  const whole = packing.end(), packed = folded(whole, GRID / pixel);
+  return { bytes: write({ packed, at: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -half, 0, -half, 1], outline: outlineOf(pharosMesh('dead')) }), corners: packed.corners, was: whole.corners };
+}
+/** The same drawing with its corners laid on a grid of `cell`: what comes to nothing there, and what then lies twice, is let go. */
+function folded(p: Packed, cell: number): Packed {
+  const from = new Uint8Array(p.bytes), u16 = new Uint16Array(p.bytes), step = p.size.map((s) => Math.max(1, (cell / s) * 65535)), out = new Uint8Array(from.length), seen = new Set<string>();
+  for (let i = 0; i < p.corners; i++) for (let d = 0; d < 3; d++) u16[i * 8 + d] = Math.min(65535, Math.round(Math.round(u16[i * 8 + d]! / step[d]!) * step[d]!));
+  let o = 0;
+  for (let i = 0; i < p.corners; i += 3) {
+    const at = [0, 1, 2].map((c) => [0, 1, 2].map((d) => u16[(i + c) * 8 + d]!)), [a, b, e] = at as [number[], number[], number[]];
+    const u = b.map((v, d) => (v - a[d]!) * p.size[d]!), v = e.map((q, d) => (q - a[d]!) * p.size[d]!);
+    if (Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) < 1e-3) continue;
+    const key = `${at.map(String).sort().join()}|${from[i * 16 + 8]},${from[i * 16 + 9]},${from[i * 16 + 10]}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.set(from.subarray(i * 16, (i + 3) * 16), o);
+    o += 48;
+  }
+  return { ...p, bytes: out.slice(0, o).buffer, corners: o / 16 };
 }
 /** Every triangle of it laid flat against the sky. */
-function outlineOf(m: MeshData): SetOut['outline'] {
+function outlineOf(m: MeshData): Tower['outline'] {
   const h = 420, tall = PHAROS.top, w = Math.ceil((h * 30) / tall), on = new Uint8Array(w * h), k = h / tall, c = Math.cos(TOWER.turn), s = Math.sin(TOWER.turn), at = (i: number): [number, number] => [w / 2 + (m.position[i * 3]! * c + m.position[i * 3 + 2]! * s) * k, h - m.position[i * 3 + 1]! * k];
   const n = m.position.length / 3;
   for (let i = 0; i < n; i += 3) {
@@ -80,6 +91,3 @@ function outlineOf(m: MeshData): SetOut['outline'] {
   }
   return { w, h, across: w / h, on };
 }
-const send = (o: SetOut): void => post(o, o.parts.map((p) => p.packed.bytes));
-
-self.addEventListener('message', (e: MessageEvent<number>) => great(e.data));

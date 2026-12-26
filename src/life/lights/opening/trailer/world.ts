@@ -10,14 +10,13 @@ import { Water } from '../../films/ink/water';
 import { Puffs } from './clouds';
 import { boatM, drawBoat, lampOf, ofBoat, type BoatPose } from './crew';
 import { BOLT, EMBER, LAMP, STORM } from './looks';
-import type { SetOut } from './sets.worker';
+import { TOWER, type Tower } from './tower';
 import { DAWN, type Laid, type Moment, moment, type Shore } from './landing';
 import { FILM } from './beats';
 import type { Props } from './trailer';
 import { AT, beast, boat, eyeAt, limbs, lived, seas, SLAPS, tide, track, wall } from './way';
 
-/** Its lamp, over the sea. The tower: ./sets.worker.ts TOWER, whose numbers these are (its code is not the page's). */
-const TOWER = { at: [-330, -14, -1500] as V3, size: 13.5, turn: 0.42 };
+/** Its lamp, over the sea. */
 export const TOP: V3 = [-330 + 9, 679, -1500 + 3];
 const TO_HER = Math.atan2(-TOP[0], -TOP[2]);
 /** It has four beams, a quarter turn apart; one pass to the next is this long. Half a beam's angle. */
@@ -74,7 +73,7 @@ export class World {
   rock = 0;
   private tower: [Thing, M4][] = [];
   /** Its outline, for the morning (./morning.ts). */
-  outline: SetOut['outline'] | null = null;
+  outline: Tower['outline'] | null = null;
   private readonly mist: Many;
   private readonly strokes = new Strokes();
   private readonly water: Water;
@@ -90,13 +89,11 @@ export class World {
     this.mist = ink.many(b.position, null, 8);
     ink.place(this.mist, new Float32Array(p.out), p.count);
   }
-  take(o: SetOut): void {
+  take(o: Tower): void {
     this.outline = o.outline;
-    this.tower = o.parts.map((p) => [this.ink.thing(p.packed), new Float32Array(pose(...TOWER.at, TOWER.turn, 0, 0, TOWER.size))] as [Thing, M4]).map(([t, m], i) => {
-      const at = o.parts[i]!.at, q = new Float32Array(16);
-      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) q[c * 4 + r] = m[r]! * at[c * 4]! + m[4 + r]! * at[c * 4 + 1]! + m[8 + r]! * at[c * 4 + 2]! + m[12 + r]! * at[c * 4 + 3]!;
-      return [t, q];
-    });
+    const m = pose(...TOWER.at, TOWER.turn, 0, 0, TOWER.size), q = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) q[c * 4 + r] = m[r]! * o.at[c * 4]! + m[4 + r]! * o.at[c * 4 + 1]! + m[8 + r]! * o.at[c * 4 + 2]! + m[12 + r]! * o.at[c * 4 + 3]!;
+    this.tower = [[this.ink.thing(o.packed), q]];
   }
   get has(): boolean {
     return this.outline !== null;
