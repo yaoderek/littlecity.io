@@ -10,6 +10,8 @@ town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look ou
 rescue | NEW: rescue the sailors at the harbour mouth | A lantern in the dark. They pay you gold, give you a cannon and tell you about the Great Lighthouse.
 rescue-talk | NEW: straight to their talk | The last part of the rescue.
 # The new economy
+sent-trading | NEW: idle ships earn gold | Click a ship you are not sailing, then "Send her trading". Or use the Fleet list.
+reach-pays | NEW: your buildings pay more as you explore | Rest the mouse on the orchard. Each town that joins and each lighthouse lit adds to it.
 town-first-shot | NEW: take Haverstock by force | The cannon on the stone tower by the pier leaves you alone until you fire on the town. Destroy it and the town is yours.
 next-ship | NEW: the 100k gold block | It is in Blocks, once per game. Also here, what your next ship costs: sailing now earns far more than the town. The list tells you what the next ship still needs.
 resting | NEW: the town while you're away | It earns slowly when nobody is playing.
