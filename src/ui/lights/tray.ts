@@ -247,7 +247,7 @@ export function createLightsTray(
   };
   const buildings = (): ItemId[] => [...WORK_IDS, ...EMPIRE_SPECIALS].filter((id) => listed(id));
   /** What the specials were when the tray was last drawn: a new chapter's pieces redraw it. */
-  let specialsKey = '';
+  let specialsKey = '', askedAt = -Infinity;
   /** The specials, and whether the Tools drawer holds the powers yet (chapter 4). */
   const keyNow = (): string => `${JSON.stringify(empire().specials().map((s) => s.piece))}|${empire().chapter >= TOOLS_FROM ? 'all' : empire().powers().filter((p) => p.held > 0).map((p) => p.power).join()}|${buildings().join(',')}|${kindsNow(empire()).join(',')}|${goldBlockLeft(empire())}`;
 
@@ -351,6 +351,10 @@ export function createLightsTray(
     },
     buildings,
     specialsChanged() {
+      // (Platform 35: seven times a second. Asked in every frame it was a tenth of all the page made and threw away.)
+      const t = performance.now();
+      if (t - askedAt < 140) return false;
+      askedAt = t;
       const k = keyNow();
       if (k === specialsKey) return false;
       specialsKey = k;
