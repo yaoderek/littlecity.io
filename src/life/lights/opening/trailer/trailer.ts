@@ -11,7 +11,7 @@ import type { Packed } from '../../films/ink/pack';
 import { InkStage, type Thing } from '../../films/ink/stage';
 import { FILM } from './beats';
 import { boatOf, pair, plank, seats, type Boat } from './props';
-import type { SetOut } from './sets.worker';
+import { type Tower, towerFile } from './tower';
 import { AT } from './way';
 import { ahead, type Laid, laid, other, type Shore, toGame } from './landing';
 import { World } from './world';
@@ -34,44 +34,45 @@ export class Trailer {
   readonly ink: InkStage;
   readonly world: World;
   readonly props: Props;
-  private worker: Worker | null;
-  private broken = false;
+  /** The lighthouse, read but not on the card yet; and whether it never will be (the film goes on without). */
+  private tower: Tower | null = null;
+  private missing = false;
 
   constructor(parent: HTMLElement, seed: number) {
     this.ink = new InkStage(parent);
     const th = (p: Packed): Thing => this.ink.thing(p), b = boatOf();
     this.props = { boat: { hull: th(b.hull), mast: th(b.mast), sail: th(b.sail), lamp: th(b.lamp), at: b }, two: pair(seed, 'sit').map(th), up: pair(seed, 'look').map(th), arm: th(arm()), plank: th(plank()), seats: seats() };
     this.world = new World(this.ink, this.props);
-    this.worker = new Worker(new URL('./sets.worker.ts', import.meta.url), { type: 'module' });
-    this.worker.addEventListener('message', (e: MessageEvent<SetOut>) => {
-      this.world.take(e.data);
-      this.worker?.terminate();
-      this.worker = null;
+    towerFile().then((t) => (this.tower = t), (error: unknown) => {
+      this.missing = true;
+      console.warn('the opening film has no lighthouse', error);
     });
-    this.worker.addEventListener('error', () => (this.broken = true));
-    this.worker.postMessage(this.ink.high);
   }
 
   /** It can begin: what draws black water and one lantern is built. The rest is made behind them (`behind`). */
   first(): boolean {
     return this.ink.ready(FIRST);
   }
-  /** All of it can be drawn: the clock does not go past the lamp's lighting before. */
+  /** All of it can be drawn (the clock waits a moment for that before the lamp is lit, and goes on without what is still missing). */
   whole(): boolean {
-    return this.ink.ready() && this.world.has && this.shots === SHOTS.length;
+    return this.ink.ready() && (this.world.has || this.missing) && this.shots === SHOTS.length;
   }
   /**
-   * Asked each frame until it is whole. Each picture is drawn once before it is seen, one in two frames, and drawn over at once by the
+   * Asked each frame in the dark until it is whole. The lighthouse is set up as soon as it has come. Each picture is drawn once before it is seen, one in two frames, and drawn over at once by the
    * dark: the card makes what it draws it with the first time it is asked (a quarter of a second at the great wave).
    */
   behind(): void {
-    if (this.shots < SHOTS.length && this.ink.ready() && this.world.has && this.turn++ % 2 === 0) this.draw(SHOTS[this.shots++]!);
+    if (this.tower) {
+      this.world.take(this.tower);
+      this.tower = null;
+    }
+    if (this.shots < SHOTS.length && this.ink.ready() && this.turn++ % 2 === 0) this.draw(SHOTS[this.shots++]!);
   }
   private shots = 0;
   private turn = 0;
-  /** It cannot go on: the card has let go of it, or the lighthouse will not come. */
+  /** It cannot go on: the card has let go of it. */
   lost(): boolean {
-    return this.broken || this.ink.gl.isContextLost();
+    return this.ink.gl.isContextLost();
   }
 
   /** The beach it comes to, told each frame (null: not there yet). Which way round the picture is is settled while it is still dark. */
@@ -112,7 +113,6 @@ export class Trailer {
   private frames = 0;
 
   release(): void {
-    this.worker?.terminate();
     this.ink.release();
   }
 }

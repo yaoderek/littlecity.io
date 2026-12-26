@@ -33,6 +33,7 @@ import { AT } from './trailer/way';
 
 export { DAWN_AT, OPENING } from './beats';
 export { FILM } from './trailer/beats';
+export { sendForTower } from './trailer/tower';
 
 export interface OpeningHandle {
   /** Seconds into the film. */
@@ -64,12 +65,14 @@ const GUARDED = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseu
 const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
 /** Seconds the title takes to go after a tap. */
 const HUSH = 0.3;
-/** Seconds, at most, the loading drawing waits for the film's first picture; the dark for all that comes after it, and for the game's own start; the wave for the beach. */
-const PATIENCE = { begin: 8, night: 18, game: 3, beach: 6 } as const;
+/** Seconds, at most, the loading drawing waits for the film's first picture (or, held at one moment by a tool, for all of it); the dark for what comes after it: then the film goes on without what is missing; the wave for the beach. */
+const PATIENCE = { begin: 8, held: 40, dark: 2, beach: 3 } as const;
 /** Seconds the loading page takes to go down into the dark, and the dark to come off the film. */
 const DARK = 0.35, OFF = 0.15;
 /** The film's second, just before the great lamp is lit, at which its clock waits for what is not built yet. */
 const DARK_TILL = AT.lit[0] - 0.1;
+/** Nothing of the picture is lit: what is seen later can be made ready under it, unseen. */
+const unlit = (t: number): boolean => t < AT.lit[0] || (t > AT.out + 0.1 && t < AT.wind);
 /** Frames of the game's own beach drawn under the dark, along the way the eye will come to it, before the lamp is lit: what its card makes for them is made there, not under the wave. */
 const REHEARSED = 12;
 /** The page's paper, and the night (or, with no film, the morning's own paper) it goes into. */
@@ -116,8 +119,6 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   let stopped = false;
   /** The tap that skips the film: when (performance.now) and where its clock was; and a second one: the game now. */
   let skip: { at: number; from: number } | null = null, now = false;
-  /** What is not built in time: the dark goes softly over to the beach, and all of the morning follows. When, and where the clock was. */
-  let paper: { at: number; from: number } | null = null;
   const lift = (f: Trailer): void => {
     let n = 0;
     const wait = (): void => {
@@ -134,7 +135,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     const cloth = soft && film ? film : null;
     if (cloth) made.splice(made.indexOf(cloth.ink.canvas), 1);
     // (Seen to its end, its last chord rings on into the town, and the town's own music waits for that.)
-    const whole = !skip && !paper && handle.t > FILM.length - 1;
+    const whole = !skip && handle.t > FILM.length - 1;
     handle.over = true;
     handle.t = FILM.length;
     setCovered(false);
@@ -183,7 +184,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     if (skip) now = true;
     else {
       if (handle.t < FILM.sand) sound?.still(SKIP.over);
-      skip = paper && handle.t < FILM.sand ? paper : { at: performance.now(), from: handle.t };
+      skip = { at: performance.now(), from: handle.t };
     }
   };
   // The page left mid-film: nothing keeps running.
@@ -247,7 +248,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     film = null;
     setCovered(false);
     t0 = at;
-    if (!paper && !skip) from = FILM.sand;
+    if (!skip) from = FILM.sand;
     sound?.still();
     try {
       f?.release();
@@ -285,11 +286,11 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     const beach = landfallFilm(stage), storm = stormFilm(stage), d = at - lastAt;
     const shoreUp = !!beach?.beach && !!storm && storm.ready !== false, all = calm || held !== null;
     film?.land(storm?.shore ?? null, handle.t);
-    if (film && (film.lost() || (!started && at - born > (PATIENCE.begin + (all ? PATIENCE.night : 0)) * 1000))) drop(at);
+    if (film && (film.lost() || (!started && at - born > (held !== null ? PATIENCE.held : PATIENCE.begin) * 1000))) drop(at);
     // It begins as soon as its first shot can be drawn: the rest is built behind that. (With no film: when the beach can be seen.)
     if (!started) {
       if (film && all) film.behind();
-      started = film ? (all ? film.whole() : film.first()) : shoreUp || at - born > (PATIENCE.begin + PATIENCE.beach) * 1000;
+      started = film ? (all ? film.whole() || (held === null && at - born > PATIENCE.dark * 1000 && film.first()) : film.first()) : shoreUp || at - born > (PATIENCE.begin + PATIENCE.beach) * 1000;
       t0 = at;
       if (!started) {
         lastAt = at;
@@ -298,30 +299,21 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       }
       begunAt = at;
     }
-    // In the dark before the great lamp is lit the clock waits for all that follows; the water does not.
-    if (film && (!film.whole() || ((!gameUp() || !film.shore || rehearsed < REHEARSED) && inDark < PATIENCE.game * 1000)) && !paper && !skip && !all && at - t0 > DARK_TILL * 1000 && at - t0 < AT.lit[0] * 1000 + d) {
+    // In the dark before the great lamp is lit the clock waits a moment for what follows; the water does not.
+    if (film && inDark < PATIENCE.dark * 1000 && (!film.whole() || !gameUp() || !film.shore || rehearsed < REHEARSED) && !skip && !all && at - t0 > DARK_TILL * 1000 && at - t0 < AT.lit[0] * 1000 + d) {
       t0 += d;
       film.world.rock += d / 1000;
-      if ((inDark += d) > PATIENCE.night * 1000 && !film.whole()) paper = { at, from: DARK_TILL };
+      inDark += d;
     }
     const clock = (): { t: number; white: number } => {
       const s = (at - t0) / 1000;
       if (held !== null) return { t: held, white: 0 };
-      // (What is not built yet is not drawn: the dark goes over to the beach as it is.)
-      const dark = film && !film.whole() ? DARK_TILL : Infinity;
-      if (skip) {
-        const c = skipped(skip.from, (at - skip.at) / 1000);
-        return c.t < FILM.sand ? { t: Math.min(c.t, dark), white: c.white } : c;
-      }
-      if (paper) {
-        const k = (at - paper.at) / 1000;
-        return k < SKIP.over ? { t: Math.min(paper.from + k, dark), white: k / SKIP.over } : { t: FILM.sand + (k - SKIP.over), white: 1 };
-      }
+      if (skip) return skipped(skip.from, (at - skip.at) / 1000);
       if (from > 0) return { t: from + s, white: 0 };
       return calm ? calmly(s) : { t: s, white: 0 };
     };
     // (Less motion: the beach is there before the night goes over to it.)
-    if (calm && film && held === null && !shoreUp && !paper && !skip && at - t0 > CALM.hold * 1000 && inWait < PATIENCE.beach * 1000) {
+    if (calm && film && held === null && !shoreUp && !skip && at - t0 > CALM.hold * 1000 && inWait < PATIENCE.beach * 1000) {
       inWait += d;
       t0 += d;
     }
@@ -332,17 +324,16 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       if (film && !skip) film.world.rock += d / 1000;
       t0 += d;
       if (skip) skip.at += d;
-      else if (paper) paper.at += d;
       ({ t, white } = clock());
     }
     handle.t = t;
     begin(beach, storm);
     // What of the beach is seen: all of it, once the drawn picture goes softly over to it; or what that has let go of, through its eye.
     const soft = white > 0 && t < FILM.sand, b = soft ? FILM.sand : t;
-    // (Rehearsed under the dark, every other picture with her in it.)
+    // (Rehearsed under the dark, every other picture with her in it: before the lamp is lit, and what was not up by then once it has gone out.)
     // (And once more under the drawing that is held as the wave has her: the game has not drawn for twenty seconds, and its first picture after that is slow.)
-    const may = held === null && !calm && !paper && !skip && !!film?.shore && gameUp();
-    const trial = may && t < AT.lit[0] && rehearsed < REHEARSED ? FILM.under + ((FILM.sand - 0.1 - FILM.under) * rehearsed++) / (REHEARSED - 1) : may && t >= AT.lands && t < AT.lands + 0.08 ? FILM.under + 0.05 : null;
+    const may = held === null && !calm && !skip && !!film?.shore && gameUp();
+    const trial = may && unlit(t) && rehearsed < REHEARSED ? FILM.under + ((FILM.sand - 0.1 - FILM.under) * rehearsed++) / (REHEARSED - 1) : may && t >= AT.lands && t < AT.lands + 0.08 ? FILM.under + 0.05 : null;
     if (beach?.beach) {
       storm?.at(shore(trial ?? b), true);
       storm?.tell({ eye: soft ? null : (film?.view(trial ?? t) ?? null), hers: (trial ?? b) >= FILM.hers, out: [0, 1].map((i) => (white > 0 ? 1 : (b - OUT.from - (1 - i) * OUT.each) / OUT.long)), light: Math.max(0, Math.min(1, (b - FILM.hers) / 0.4)), come: (b - FILM.touch) * 5 });
@@ -369,10 +360,10 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     const drawn = !!film && t < FILM.sand && white < 1;
     mirrored = film?.flip ?? mirrored;
     if (film?.world.outline && (t >= AT.falls || white > 0)) morning?.stand(film.world.outline, '#46284a', mirrored);
-    setCovered(drawn && gameUp() && on > DARK && t < (calm ? CALM.hold : FILM.under) && trial === null && !paper && !skip);
+    setCovered(drawn && gameUp() && on > DARK && t < (calm ? CALM.hold : FILM.under) && trial === null && !skip);
     if (film && drawn) {
       if (held !== null) film.ink.canvas.style.visibility = '';
-      if (!film.whole()) film.behind();
+      if (!film.whole() && (all || unlit(t))) film.behind();
       film.ink.canvas.style.opacity = String(1 - white);
       film.draw(t >= FILM.under && ran(storm, tick) ? drawnAt : t);
       drawnAt = t;

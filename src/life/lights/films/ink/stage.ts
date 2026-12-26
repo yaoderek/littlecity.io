@@ -446,6 +446,7 @@ export class InkStage {
     return this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
   }
 
+  /** What draws with a program that is not built yet draws nothing: the page is never stopped to wait for one. */
   private use(name: ProgName): Prog {
     const gl = this.gl, p = this.progs.get(name)!, L = this.look, e = this.lens;
     gl.useProgram(p.p);
@@ -515,7 +516,7 @@ export class InkStage {
   }
 
   things(list: readonly (readonly [Thing, M4])[], o: ThingOpts = {}): void {
-    if (!list.length) return;
+    if (!list.length || !this.progs.has(this.shading ? 'shade' : 'thing')) return;
     const gl = this.gl, p = this.use(this.shading ? 'shade' : 'thing');
     p.all({ uTint: [...(o.tint ?? [0, 0, 0]), o.tintK ?? 0], uGlowC: [...(o.glow ?? [1, 0.86, 0.5]), o.glowK ?? 1], uInkK: o.ink ?? 1, uInkAdd: o.inkAdd ?? 0, uSway: [o.sway ?? 0, 0], uCut: o.cut ?? -1e6, uFlesh: o.flesh ?? 0 });
     if (o.bend) p.all({ uBend: 1, uSpine: o.bend.spine, uUnder: o.bend.under, uSmear: [...(o.bend.smear ?? [0, 0, 0]), 0] });
@@ -537,7 +538,7 @@ export class InkStage {
   }
 
   private drawMany(name: 'puff' | 'many', m: Many, told: Told): void {
-    if (!m.count || this.shading) return;
+    if (!m.count || this.shading || !this.progs.has(name)) return;
     const gl = this.gl;
     this.use(name).all(told);
     gl.bindVertexArray(m.vao);
@@ -551,6 +552,7 @@ export class InkStage {
   }
 
   sea(told: Told, near = 0.6, far = 4000): void {
+    if (!this.progs.has('sea')) return;
     const gl = this.gl, e = this.lens, p = this.use('sea');
     // (The fan opens the way the eye looks, wide enough for its corners; looking steeply down, all round.)
     const flat = Math.hypot(e.fwd[0], e.fwd[2]), a = Math.atan2(Math.hypot(e.tanX, e.tanY), 1) * 1.15 + (1 - flat) * 2.2;
@@ -562,6 +564,7 @@ export class InkStage {
   }
 
   wall(m: M4, told: Told, near = false): void {
+    if (!this.progs.has(near ? 'tide' : 'wall')) return;
     const gl = this.gl, p = this.use(near ? 'tide' : 'wall');
     p.set('uM', m);
     p.all(told);
@@ -571,6 +574,7 @@ export class InkStage {
 
   /** The broken wave, running (./glsl.ts SURGE_V says what it is told). */
   surge(told: Told): void {
+    if (!this.progs.has('surge')) return;
     const gl = this.gl;
     this.use('surge').all(told);
     gl.bindVertexArray(this.sheet.vao);
@@ -579,6 +583,7 @@ export class InkStage {
 
   /** The painted sky, behind all that is drawn already. */
   sky(told: Told): void {
+    if (!this.progs.has('sky')) return;
     const gl = this.gl, e = this.lens, p = this.use('sky');
     const by = (v: V3, k: number): number[] => [v[0] * k, v[1] * k, v[2] * k];
     p.all({ uRight: by(e.right, e.tanX), uUp: by(e.up, e.tanY), uFwd: e.fwd, uDark: [-1, 1, 0, 0], uSeaLine: -2, uGlow: [0, 0, 0, 0], uMirror: [0, 0, 0, 0] });
@@ -591,7 +596,7 @@ export class InkStage {
 
   /** Strokes of light over what is drawn (./strokes.ts makes them). `kind`: 0 solid, 1 a beam; `halo`: discs of light. */
   light(data: Float32Array, corners: number, o: { kind?: 0 | 1; halo?: boolean; add?: number } = {}): void {
-    if (!corners) return;
+    if (!corners || !this.progs.has('stroke')) return;
     const gl = this.gl, p = this.use('stroke');
     p.all({ uHalo: o.halo ? 1 : 0, uKind: o.kind ?? 0 });
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);

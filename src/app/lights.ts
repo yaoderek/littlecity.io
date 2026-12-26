@@ -226,6 +226,8 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
     generateEmpireWorldSoon(seed, { landing }, landing >= 4 ? geographySoon(landOf(landing)) : Promise.resolve(), keep ?? undefined, seed === newSeedNow && landing === LANDING && early ? early : () => nearSoon(seed, { landing }));
   const fresh = async (seed: number, keeps: boolean, shelf: Shelf | null): Promise<LightsBoot> => {
     // (Home 04: a new empire lands as landings are shaped now; the save keeps the number, and is opened with it below.)
+    // (Slice 11: the opening film and its lighthouse are sent for meanwhile.)
+    if (!ready && params.get('opening') !== '0') void import('@/life/lights/opening/film').then((m) => m.sendForTower()).catch(() => undefined);
     const g = await made(seed, LANDING);
     // (World 06) The outer sea it was laid on, as a number: a kept Empire whose number is not today's is laid anew round her.
     return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: { landing: LANDING, outer: outerHash(LANDING) }, say, keeps, shelf, fresh: true };

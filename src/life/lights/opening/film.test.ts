@@ -17,7 +17,7 @@ const h = vi.hoisted(() => {
     /** When each picture of the film was drawn, and how much of it was seen. */
     drawn: [] as [number, number][],
     noCard: false,
-    /** When its lighthouse is built (ms); its card lost; its drawing broken. */
+    /** When all of it can be drawn (ms); its card lost; its drawing broken. */
     tower: 0,
     /** When its first shot can be drawn (ms). */
     first: 0,
@@ -221,15 +221,20 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
       expect(p.listening()).toBe(0);
       expect(isCovered()).toBe(false);
     };
-    // A lighthouse that is late: the clock waits in the dark for it, and then all of the film is played.
-    h.tower = 5000;
+    // What is late (or never comes) is waited for two seconds in the dark, and all of the film is played without it.
+    h.tower = Infinity;
     const late = page('?empire=new&seed=7');
-    late.run(4.8);
+    late.run(2.8);
     expect(late.handle.t).toBeLessThan(AT.lit[0]);
-    late.run(FILM.length + 4.6 - AT.lit[0]);
+    late.run(3.4);
+    expect(late.handle.t).toBeGreaterThan(AT.lit[0]);
+    late.run(FILM.length + 1.8);
     expect(late.handle.over).toBe(false);
-    late.run(FILM.length + 5.2 - AT.lit[0]);
+    late.run(FILM.length + 2.2);
     ends(late);
+    const still = page('?empire=new&seed=7', true);
+    still.run(CALM.out + CALM.paper + FILM.length - CALM.on + 2.4);
+    ends(still);
     // Its first picture never can be drawn: the loading page waits so long, and no longer.
     h.tower = 0;
     h.first = Infinity;
@@ -237,14 +242,6 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     none.run(8 + FILM.length - FILM.sand + 1);
     ends(none);
     h.first = 0;
-    // One that never comes, with the film and with less motion.
-    h.tower = Infinity;
-    for (const calm of [false, true]) {
-      const p = page('?empire=new&seed=7', calm);
-      p.run(calm ? 32 : 26);
-      ends(p);
-    }
-    h.tower = 0;
     for (const what of ['lost', 'broken'] as const) {
       const p = page('?empire=new&seed=7');
       p.run(20);
