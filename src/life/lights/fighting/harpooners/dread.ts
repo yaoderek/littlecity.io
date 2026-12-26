@@ -112,9 +112,9 @@ export class Dread {
       const wound = Math.max(0, ...nearest.lances.map((l) => l.rope?.wound ?? 0)), hooked = !!nearest.hook;
       const [a, b, c] = DREAD.drum;
       const gap = nearest.phase === 'held' || hooked ? b + (c - b) * (hooked ? 1 : wound) : a + (b - a) * want;
-      soundAt(this.stage, 'drum', null, { gain: 0.55 + 0.6 * want });
+      soundAt(this.stage, 'war-drum', null, { gain: 0.55 + 0.6 * want, rate: 0.78 });
       // (A heart's beat: the second, softer, close on the first.)
-      soundAt(this.stage, 'drum', null, { gain: (0.55 + 0.6 * want) * 0.55, wait: Math.min(0.34, gap * 0.3), rate: 1.08 });
+      soundAt(this.stage, 'drum', null, { gain: (0.55 + 0.6 * want) * 0.55, wait: Math.min(0.34, gap * 0.3), rate: 0.84 });
       this.beatIn = gap;
     } else if (!nearest) this.beatIn = Math.min(this.beatIn, 0.4);
 

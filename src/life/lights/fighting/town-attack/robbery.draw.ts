@@ -19,6 +19,7 @@ import { Figure, rowing } from '@/life/raid/figure';
 import { raidsOf } from '@/life/raid/raids';
 import { Vessel } from '@/life/raid/vessel';
 import { BARBARIANS } from '@/parts/people/barbarian';
+import { soundAt } from '../../sound/hooks';
 import { AWAY, DOWN, HIDDEN, type AttackShips } from './ships.draw';
 import { CHASE, type RobBoat } from './thieves';
 import type { Attack, Attacker } from './town-attack.rules';
@@ -60,6 +61,9 @@ export class RobberyDraw {
   private way: Way | null = null;
   private stroke = 0;
   private step = 0;
+  /** The phase last heard, and seconds to the next armful of gold. */
+  private heard: RobBoat['phase'] | null = null;
+  private lootIn = 0;
   private gone = 0;
   private chest: InstanceHandle | null = null;
   private long: Longship | null = null;
@@ -92,6 +96,7 @@ export class RobberyDraw {
     const dx = b.shore.x - b.from.x, dz = b.shore.z - b.from.z, d = Math.hypot(dx, dz) || 1;
     const k = b.phase === 'out' ? Math.min(1, b.t / b.lasts) : b.phase === 'ashore' ? 1 : b.phase === 'back' ? Math.max(0, 1 - b.t / b.lasts) : -1;
     const moving = b.phase === 'out' || b.phase === 'back';
+    this.hear(b, dt);
     if (k >= 0) {
       // (Its bow stops at the sand, not its middle.)
       const far = d - 0.8;
@@ -105,7 +110,9 @@ export class RobberyDraw {
     if (b.phase === 'back' && !b.empty) this.mark(v.x, 1.4, v.z);
     v.heap = b.phase === 'back' && !b.empty ? 3 : 0;
     v.rowing += ((moving ? 1 : 0) - v.rowing) * Math.min(1, dt * 4);
-    this.stroke = (this.stroke + dt * 0.95) % 1;
+    const pull = this.stroke + dt * 0.95;
+    this.stroke = pull % 1;
+    if (moving && pull >= 1) soundAt(this.stage, 'oars', v);
     v.stroke = this.stroke;
     v.draw(signals.time.seconds, signals.wind(v.x, v.z).strength);
     this.step += dt;
@@ -116,6 +123,22 @@ export class RobberyDraw {
       const pulls = i > 0 && i < 5;
       f.pose(seat.x, seat.y, seat.z, seat.heading, pulls || i === 5 ? 'sit' : 'stand', this.step, { ...(pulls || i === 5 ? { seat: 0.12 } : {}), rigid: true, grow: false, gear: i === 0, ...(pulls && moving ? { tweak: rowing(this.stroke) } : {}) });
     });
+  }
+  /** Their keel in the sand and their axes on their shields as they land; her gold going into the sacks. */
+  private hear(b: Readonly<RobBoat>, dt: number): void {
+    if (b.phase !== 'ashore') {
+      this.heard = b.phase;
+      return;
+    }
+    if (this.heard !== 'ashore') {
+      this.heard = 'ashore';
+      this.lootIn = 2.4;
+      soundAt(this.stage, 'landing', b.shore);
+      soundAt(this.stage, 'arms', b.shore, { wait: 0.9 });
+    }
+    if ((this.lootIn -= dt) > 0) return;
+    this.lootIn = 1.7;
+    soundAt(this.stage, 'loot', b.gold);
   }
   private mark(x: number, y: number, z: number): void {
     [this.carrier.x, this.carrier.y, this.carrier.z, this.carrier.on] = [x, y, z, true];

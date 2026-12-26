@@ -35,6 +35,11 @@ interface State {
 
 /** Voices at once, all raids together: a click storm of raids is a few horns and cries, not a din. */
 const VOICES = 4;
+/** (Look 06) The Empire has recordings of its own for a raid (src/life/lights/sound): these made ones are silent under them. Free never asks. */
+let raidQuiet = false;
+export function quietRaid(on: boolean): void {
+  raidQuiet = on;
+}
 function room(st: State, t: number, len: number): boolean {
   st.voices = st.voices.filter((e) => e > t);
   if (st.voices.length >= VOICES) return false;
@@ -178,7 +183,7 @@ export default defineSystem<State>({
       () => window.removeEventListener(SOUND_VOLUME_EVENT, volume),
       raidsOf(ctx.stage).on((e: RaidSound) => {
         const a = st.audio;
-        if (!a || !st.wanted) return;
+        if (!a || !st.wanted || raidQuiet) return;
         st.n++;
         const t = a.ac.currentTime;
         if (e.type === 'horn') {

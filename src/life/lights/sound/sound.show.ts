@@ -12,6 +12,11 @@ import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { onCannonSound } from '@/life/cannon/guns';
+import { mischiefOf, type MischiefEvent } from '@/life/mischief/director';
+import { quietBlasts } from '@/life/mischief/sound.system';
+import type { RaidSound } from '@/life/raid/raid';
+import { raidsOf } from '@/life/raid/raids';
+import { quietRaid } from '@/life/raid/sound.system';
 import { onGesture } from '@/life/sound/gesture';
 import { quietBed } from '@/life/sound/sound.system';
 import { SOUND_EVENT, soundOn } from '@/life/sound/volume';
@@ -20,6 +25,9 @@ import duel, { type Told } from '../fighting/duel/duel.rules';
 import fleet from '../fighting/fleet/fleet.rules';
 import kraken, { type KrakenTold } from '../fighting/kraken/kraken.rules';
 import gun from '../sea/acts/gun.rules';
+import missile from '../sea/missile/missile.rules';
+import { flownOn } from '../sea/missile/pilot';
+import mortar from '../sea/mortar/mortar.rules';
 import roughSea from '../sea/hostile/rough-sea/rough-sea.rules';
 import { seaOf } from '../sea/show';
 import { farness } from '../view';
@@ -40,6 +48,17 @@ const FAR_GUN = 26;
 /** The far thunder; and how fast its sound comes (columns a second), to follow the flash as thunder does. */
 const FAR_BOLT = 45;
 const SOUND_PACE = 26;
+/** A ball for her that comes down within this (columns) is heard going by, `ball-past`'s loudest moment this long after it begins, just before it lands. */
+const PAST = { near: 7, at: 0.45 } as const;
+/** A foe's ball that strikes within this of her middle struck her. */
+const HER = 3;
+/** A blast on blocks is a ball's up to this power (./../fighting/blast/arc.ts SHOT.power): only what falls is heard of it. */
+const BALL_POWER = 2;
+/** The music steps back under a sound at her own ear: how far (dB), for how long (seconds). */
+const UNDER: Partial<Record<SoundId, readonly [number, number]>> = { 'missile-ignite': [7, 1.6], 'missile-boom': [6, 0.8], 'blast-great': [16, 4] };
+
+/** Seconds before a raid's next horn, bell … is heard. */
+const RAID_APART = { horn: 5, bell: 8, crash: 0.8, cry: 2.5 } as const;
 
 interface State {
   stage: LifeStage;
@@ -70,6 +89,10 @@ interface State {
   relit: ReturnType<typeof hearRelit> | null;
   /** The moment now sounding is a mission's. */
   small: boolean;
+  /** When each of a raid's sounds may be heard again (the audio's seconds). */
+  raid: Partial<Record<RaidSound['type'], number>>;
+  /** The last blasts heard: where, and when (the audio's seconds): the rules and the town both tell of one. */
+  blasts: { x: number; z: number; t: number }[];
   /** The kraken's attacks heard so far. */
   attacks: number;
   helmFor: number;
@@ -123,6 +146,16 @@ export function earNow(ear: Ear): void {
   else if (cam) [ear.x, ear.y, ear.z, ear.far] = [cam.target[0]!, cam.target[1]! * CELL_H, cam.target[2]!, farness()];
 }
 
+/** At her helm the view stands well behind and over her; she is heard from aboard: this share of the way from her to the eye. */
+const ABOARD = 0.22;
+function aboard(st: State, ear: Ear): void {
+  const v = seaOf(st.stage)?.voyage;
+  if (!v?.helm || flownOn(st.stage)) return;
+  ear.x = v.boat.x + (ear.x - v.boat.x) * ABOARD;
+  ear.y *= ABOARD;
+  ear.z = v.boat.z + (ear.z - v.boat.z) * ABOARD;
+}
+
 /** A small chance of its own, 0–1 (what is heard changes nothing in the game). */
 const some = (st: State): number => {
   st.n = (st.n * 16807 + 11) % 2147483647;
@@ -134,8 +167,10 @@ function play(st: State, id: SoundId, at: At | null, o: Asked = {}): void {
   const d = st.desk;
   if (!d || st.room || !d.play(id, at, o)) return;
   // A big sound close by: the music steps back under it.
-  const near = at ? Math.hypot(at.x - d.ear.x, at.z - d.ear.z) : 0;
-  if ((id === 'cannon' && near < 14) || (id === 'crumble' && near < 24)) d.dip(4, 0.5);
+  const near = at ? Math.hypot(at.x - d.ear.x, at.z - d.ear.z) : 0, under = UNDER[id];
+  if (under) d.dip(...under);
+  else if (((id === 'blast' || id === 'ship-break' || id === 'fall-gives' || id === 'fall-lands') && near < 26) || (id === 'mortar' && near < 14) || id === 'her-hit') d.dip(6, 0.9);
+  else if ((id === 'cannon' && near < 14) || (id === 'crumble' && near < 24)) d.dip(4, 0.5);
   else if (id === 'kraken-up' || id === 'kraken-call' || id === 'serpent-up' || id === 'serpent-call' || (id === 'thunder' && near < 40)) d.dip(5, 1.6);
 }
 
@@ -144,6 +179,43 @@ function shot(st: State, at: At, o: Asked = {}): void {
   const d = st.desk;
   if (!d) return;
   play(st, Math.hypot(at.x - d.ear.x, at.z - d.ear.z) > FAR_GUN ? 'cannon-far' : 'cannon', at, o);
+}
+
+/** Something goes up at a place, once whoever tells of it. */
+function blast(st: State, at: At, o: Asked = {}): void {
+  const t = st.desk?.ac.currentTime ?? 0;
+  st.blasts = st.blasts.filter((b) => t - b.t < 0.5);
+  if (st.blasts.some((b) => Math.hypot(b.x - at.x, b.z - at.z) < 3)) return;
+  st.blasts.push({ x: at.x, z: at.z, t });
+  play(st, 'blast', at, o);
+}
+
+/** The town's own blasts: the missile's, a bomb's, a shell's; of a ball's, the stone that comes down after it. */
+function townBlast(st: State, e: Extract<MischiefEvent, { type: 'blast' }>): void {
+  const [x, y, z] = e.blast.point, at = { x, y, z };
+  // (The missile's: she is there. Any other is heard from where it is.)
+  if (e.nuke) play(st, 'blast-great', (e.size ?? 1) > 1 ? null : at);
+  else if (e.blast.power > BALL_POWER) blast(st, at);
+  else if (e.blast.hit.length > 1) play(st, 'crumble', at, { gain: Math.min(0.7, 0.2 + 0.05 * e.blast.hit.length), rate: 1.2, wait: 0.12 });
+}
+
+/** A raid ashore or off the town (the Free game's own words for it): its horn, the bell that answers, the keels on the beach, the axes. */
+function raidSound(st: State, s: RaidSound): void {
+  const t = st.desk?.ac.currentTime ?? 0, at = { x: s.x, z: s.z };
+  if (s.type === 'splash') return play(st, 'splash', at);
+  // (Each kind once at a time: a dozen men cry out at once.)
+  if (t < (st.raid[s.type] ?? 0)) return;
+  st.raid[s.type] = t + RAID_APART[s.type];
+  if (s.type === 'horn') play(st, s.long ? 'war-horn-away' : 'war-horn', at);
+  else if (s.type === 'bell') play(st, 'alarm', at, { wait: 1.8 });
+  else if (s.type === 'crash') play(st, 'landing', at);
+  else play(st, 'arms', at);
+}
+
+/** A ship goes down: her back breaks, then the sea closes over her. */
+function founders(st: State, at: At | null, wait = 0): void {
+  play(st, 'ship-break', at, { wait });
+  play(st, 'sinking', at, { wait: wait + 2 });
 }
 
 function moment(st: State, id: MomentId, always = false): boolean {
@@ -181,21 +253,29 @@ const DUEL: Partial<Record<Told['what'], [SoundId, Asked?]>> = { grapnels: ['rop
 
 /** The fighting: read off the rules, each thing once. */
 function fighting(st: State, e: Empire): void {
-  const d = contentOf(e, duel), g = contentOf(e, gun), f = contentOf(e, fleet), k = contentOf(e, kraken), r = contentOf(e, roughSea);
+  const d = contentOf(e, duel), g = contentOf(e, gun), f = contentOf(e, fleet), k = contentOf(e, kraken), r = contentOf(e, roughSea), m = contentOf(e, mortar);
   const her = seaOf(st.stage)?.voyage.boat ?? null;
   const here = her ? { x: her.x, z: her.z } : null;
   // (`atHer`: a foe's ball. What it strikes is a ship of hers, whoever fired it.)
   const fall = (b: { x: number; z: number; hit: boolean; foe?: string; y?: number; stop?: { y: number }; stone?: object; sank?: boolean }, atHer = false): void => {
-    const y = b.stop?.y ?? b.y, at = { x: b.x, z: b.z, ...(y === undefined ? {} : { y }) };
+    const y = b.stop?.y ?? b.y, at: At = { x: b.x, z: b.z, ...(y === undefined ? {} : { y }) };
     const stone = b.hit ? !atHer && (b.y !== undefined || !!b.foe?.startsWith('wgun-') || !!b.foe?.startsWith('tower')) : (y !== undefined || !!seaOf(st.stage)?.voyage.solid(b.x, b.z));
-    play(st, stone ? 'hit-stone' : b.hit ? 'hit-wood' : 'splash-big', at, stone && !b.hit ? { gain: b.stone || b.stop ? 1 : 0.5 } : {});
-    if (b.sank) play(st, b.foe?.startsWith('wgun-') ? 'crumble' : 'sinking', at, { wait: 0.35 });
+    // (Aboard the ship that is struck it is another sound: under her feet.)
+    if (atHer && b.hit && here && Math.hypot(b.x - here.x, b.z - here.z) < HER) play(st, 'her-hit', here);
+    else play(st, stone ? 'hit-stone' : b.hit ? 'hit-wood' : 'splash-big', at, stone && !b.hit ? { gain: b.stone || b.stop ? 1 : 0.5 } : {});
+    if (b.sank) {
+      if (b.foe?.startsWith('wgun-')) play(st, 'crumble', at, { wait: 0.25 });
+      else founders(st, at, 0.25);
+    }
   };
   if (g) {
     let i = 0;
     fresh(st, g.balls, (b) => {
       // (A broadside: a few of its guns are heard, one after another.)
-      if (i++ < 4) shot(st, { x: b.fromX, z: b.fromZ, y: 0.6 }, { wait: 0.07 * (i - 1), gain: i > 1 ? 0.7 : 1, rate: b.gun === 'swivel' ? 1.35 : b.gun === 'mortar' ? 0.78 : 1 });
+      const from = { x: b.fromX, z: b.fromZ, y: 0.6 }, o = { wait: 0.07 * i, gain: i ? 0.7 : 1 };
+      if (i++ >= 4) return;
+      if (b.gun === 'swivel') play(st, 'swivel', from, o);
+      else shot(st, from, o);
     });
     fresh(st, g.falls, (b) => fall(b));
     // The crew has loaded: a small click under her hand.
@@ -209,12 +289,16 @@ function fighting(st: State, e: Empire): void {
   if (d) {
     let i = 0;
     fresh(st, d.balls, (b) => {
-      if (i++ < 3) shot(st, { x: b.fromX, z: b.fromZ, y: 0.6 }, { wait: 0.08 * (i - 1), gain: i > 1 ? 0.7 : 1 });
+      // (A fortress's guns are heavier than a ship's; the Iron City's are like nothing else.)
+      const iron = b.foe.startsWith('wgun-iron');
+      if (i < 2 && iron) play(st, 'iron-gun', { x: b.fromX, z: b.fromZ, y: 2 }, { wait: 0.08 * i });
+      if (i++ < 3 && !iron) shot(st, { x: b.fromX, z: b.fromZ, y: 0.6 }, { wait: 0.08 * (i - 1), gain: i > 1 ? 0.7 : 1, rate: b.foe.startsWith('wgun-') ? 0.82 : 1 });
+      if (here && i <= 2 && Math.hypot(b.x - here.x, b.z - here.z) < PAST.near) play(st, 'ball-past', here, { wait: Math.max(0, b.lands - b.fired - PAST.at), gain: 0.9 });
     });
     fresh(st, d.falls, (b) => fall(b, true));
     fresh(st, d.told, (o) => {
       if (o.what === 'sunk' || o.what === 'fleet-sunk') {
-        play(st, 'sinking', o.sunk ?? here);
+        founders(st, o.sunk ?? here);
         moment(st, 'lost');
       }
       const s = DUEL[o.what];
@@ -227,6 +311,17 @@ function fighting(st: State, e: Empire): void {
       if (i++ < 3) shot(st, { x: b.fromX, z: b.fromZ, y: 0.6 }, { wait: 0.09 * i, gain: 0.7 });
     });
     fresh(st, f.falls, (b) => fall(b));
+  }
+  if (m) {
+    fresh(st, m.shells, (s) => {
+      play(st, 'mortar', { x: s.fromX, z: s.fromZ, y: 0.8 });
+      // Its shell comes down with a howl.
+      play(st, 'ball-past', { x: s.x, z: s.z, y: 2 }, { wait: Math.max(0, s.lands - s.fired - 0.85), rate: 0.55, gain: 1.5 });
+    });
+    fresh(st, m.falls, (f) => {
+      blast(st, { x: f.x, z: f.z, y: f.y ?? 0.3 }, f.y === undefined ? { rate: 0.85 } : {});
+      if (f.y === undefined) play(st, 'splash-big', f, { rate: 0.6, gain: 1.5, wait: 0.05 });
+    });
   }
   if (k) {
     fresh(st, k.told, (o) => {
@@ -335,13 +430,15 @@ function make(st: State): void {
     return;
   }
   quietBed(true);
+  quietBlasts(true);
+  quietRaid(true);
   st.score.hold(st.room);
   st.desk.want('piano');
   st.desk.want('town');
   // (For tests, pictures and the console, beside the shell's other handles.)
   const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
   if (lc) lc.sound = soundOf(st.stage);
-  hearStage(st.stage, { sound: (id, at, o) => play(st, id, at, o), moment: (id) => moment(st, id) });
+  hearStage(st.stage, { sound: (id, at, o) => play(st, id, at, o), moment: (id) => moment(st, id), loop: (id, level, ease, how) => void (st.room || st.desk?.loop(id, level, ease, how)), soon: (g) => st.desk?.want(g) });
 }
 
 export default defineSystem<State>({
@@ -351,7 +448,7 @@ export default defineSystem<State>({
     const st: State = {
       stage: ctx.stage, desk: null, score: null, facts: readFacts(ctx.stage), now: null, place: null, fight: keepFight(), off: [], empire: null, offEmpire: [],
       seen: new WeakSet(), readIn: 0, creakIn: 5, gullIn: 8, workIn: 3, n: 1 + (Math.abs(ctx.seed) % 99991), throttle: 0, steer: 0, loading: false, gold: null, setAt: -9,
-      momentTill: 0, relit: null, small: false, attacks: 0, helmFor: 0, homeFor: 0, fetched: false, hidden: false, room: false,
+      momentTill: 0, relit: null, small: false, blasts: [], raid: {}, attacks: 0, helmFor: 0, homeFor: 0, fetched: false, hidden: false, room: false,
     };
     states.set(ctx.stage, st);
     if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return st;
@@ -387,6 +484,8 @@ export default defineSystem<State>({
       () => document.removeEventListener('visibilitychange', visible),
       () => window.removeEventListener(SOUND_EVENT, switched),
       ctx.signals.on('blockLanded', () => void (st.setAt = ctx.signals.time.seconds)),
+      mischiefOf(ctx.stage).on((ev) => void (ev.type === 'blast' && st.desk && empireOf(ctx.stage) && townBlast(st, ev))),
+      raidsOf(ctx.stage).on((s) => void (st.desk && empireOf(ctx.stage) && raidSound(st, s))),
       onCannonSound(ctx.stage, (s) => {
         if (!st.desk || !empireOf(ctx.stage)) return;
         if (s.type === 'fire') shot(st, s);
@@ -416,6 +515,7 @@ export default defineSystem<State>({
       return;
     }
     earNow(desk.ear);
+    aboard(st, desk.ear);
     fighting(st, empire);
     st.relit?.step(dt);
     // Bought: her gold went down, and no block was just set for it.
@@ -436,10 +536,15 @@ export default defineSystem<State>({
         st.helmFor = st.now.scene.helm ? st.helmFor + READ : 0;
         st.homeFor = st.now.scene.helm ? 0 : st.homeFor + READ;
         if (st.homeFor > 4 || st.now.weather.storm > 0) desk.want('sky'); // (gulls)
+        // (At home a raid's are at hand, or its first horn would not be heard; while one is on, the guns' too.)
+        if (st.homeFor > 12) desk.want('war');
+        if (empire.raiding !== null) for (const g of ['war', 'guns', 'hits'] as const) desk.want(g);
         if (st.now.scene.helm) {
           desk.want('ship');
           desk.want('guns');
-          if (st.now.near === 'boss' || st.helmFor > 5) desk.want('beasts');
+          desk.want('hits');
+          if (contentOf(empire, missile)?.state()?.aboard) for (const g of ['missile', 'blast'] as const) desk.want(g);
+          if (st.now.near === 'boss' || st.helmFor > 5) for (const g of ['beasts', 'kraken', 'serpent'] as const) desk.want(g);
           if (st.now.hush) desk.want('dread');
           if (st.helmFor > 10 && !st.fetched) {
             st.fetched = true;
@@ -462,7 +567,11 @@ export default defineSystem<State>({
     for (const off of [...st.off, ...st.offEmpire]) off();
     hearStage(st.stage, null);
     states.delete(st.stage);
-    if (st.desk) quietBed(false);
+    if (st.desk) {
+      quietBed(false);
+      quietBlasts(false);
+      quietRaid(false);
+    }
     st.score?.dispose();
     st.desk?.dispose();
     st.desk = st.score = null;

@@ -190,7 +190,7 @@ export class Falling {
         this.fall = f;
         this.phase = 'down';
         this.sound?.end();
-        this.sound = fallSound(0.5 + 0.5 * this.big);
+        this.sound = fallSound(this.stage, this.at, this.big);
       }
       this.fall!.blow(w);
       this.shake = 1;
@@ -202,7 +202,7 @@ export class Falling {
     for (const { m, dir } of this.masses.splice(0)) {
       if (!this.fall) {
         this.fall = towerFall(this.stones, this.cut, this.world, this.seed);
-        this.sound = fallSound(0.5 + 0.5 * this.big);
+        this.sound = fallSound(this.stage, this.at, this.big);
       }
       this.phase = 'down';
       this.fall.topple(m, dir);
@@ -299,12 +299,12 @@ export class Falling {
     const [x, y, z] = this.out([e.x, e.y, e.z]), t = this.fall!.since, size = e.size / this.big;
     if (e.kind === 'joint') {
       for (let i = 0; i < 9; i++) this.puff(x + (rand(i, y, 'x') - 0.5) * 13 * this.big, y + (rand(i, y, 'y') - 0.5) * 3 * this.big, z + (rand(i, y, 'z') - 0.5) * 11, 2.2 + 2.2 * rand(i, y, 'b'), 2.2, i * 0.04, -3);
-      this.sound?.crash(0.6, false);
+      this.sound?.crash(0.6, false, x, z);
       return;
     }
     if (e.kind === 'sea') {
       if (size < 0.9) return;
-      this.sound?.crash(Math.min(1, size / 2.6), true);
+      this.sound?.crash(Math.min(1, size / 2.6), true, x, z);
       if (t - this.splashed < 0.05) return;
       this.splashed = t;
       const wide = Math.min(10, 2 + size * 2.3) * (e.whole ? 1 : 0.5) * this.cloud, tall = wide * (2.3 + 0.8 * rand(x, z, 'tall'));
@@ -324,7 +324,7 @@ export class Falling {
       return;
     }
     if (size < 0.7) return;
-    this.sound?.crash(Math.min(1, size / 2.4), false);
+    this.sound?.crash(Math.min(1, size / 2.4), false, x, z);
     this.shake = Math.max(this.shake, Math.min(0.9, size * 0.28) * this.cloud);
     if (size > 0.9) this.crush(x, z, e.size);
     this.puff(x, y, z, 1.2 + size * 1.5, 2 + size * 0.4, 0, 2.2);
