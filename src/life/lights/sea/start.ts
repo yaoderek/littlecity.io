@@ -30,6 +30,7 @@ import burnRules, { BURN } from './boatyard/fireship/burn.rules';
 import { mountSpecial } from './boatyard/special.tag';
 import beltRules from './shop/belt/belt.rules';
 import { mountBelt } from './shop/belt/belt.tag';
+import { beltIcon } from './shop/belt/icons';
 import { mountRace, racing, type RaceShell } from './race/race';
 import raceRules from './race/race.rules';
 import diveRules from './boatyard/submersible/dive.rules';
@@ -58,7 +59,7 @@ import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
 import { seaWay } from '@/empire/voyage/sea-way';
 import { nearestClear, seaBuilt } from '@/empire/voyage/solid';
-import { deepestIn, directionOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
+import { deepestIn, directionOf, drawnHullOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
 import { CRAFT } from '@/empire/lights/sea/tuning';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -68,6 +69,11 @@ import type { TownView } from '@/render/api';
 import type { JobInput } from '@/empire/jobs/types';
 import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { LAMP_FULL, setLampReach } from '@/render/mist';
+import shopLines from './shop/shop.lines';
+import fireworkLines from './firework/firework.lines';
+import fireworkRules, { PRICE as FIREWORK_PRICE } from './firework/firework.rules';
+import { burstOn } from './firework/told';
+import { RAIL } from './firework/tune';
 import missileLines from './missile/missile.lines';
 import missileRules, { MISSILE } from './missile/missile.rules';
 import monuments from '../wonders/mending/monuments.rules';
@@ -226,7 +232,7 @@ export interface Sea {
     /** (Fighting 10b) The circle as drawn: where, its radius, the weapon, seconds to load, how far drawn round (1: loaded), held at the reach. */
     aim: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean; ticks?: number } | null;
     /** (Fighting 10b, for pictures) The foes afloat: where each lies and its heading. */
-    foes: { id: string; x: number; z: number; heading?: number | null }[];
+    foes: { id: string; x: number; z: number; heading?: number | null; muzzle?: number }[];
     /** (Fighting 10b, for the fight's tally) The falls of the last seconds, hers and the foes', the foes' rings, and her hull. */
     falls: { hers: { at: number; hit: boolean }[]; theirs: { at: number; hit: boolean }[]; rings: { foe: string; x: number; z: number; r: number; in: number; closing: boolean }[]; hull: { hits: number; of: number; sunk: boolean } | null };
     fight: { held: string; easing: boolean; firing: string[]; her: [number, number, number, number] | null; foes: { id: string; box: [number, number, number, number] | null }[] };
@@ -672,6 +678,12 @@ export function startSea(host: SeaHost): Sea {
       counted = false;
       contentOf(empire, missileRules)?.blast(p);
     },
+    // (Fighting 41) The firework bursts: what it does is its rules', what is seen of it ./firework/firework.show.ts.
+    burst: (p) => {
+      counted = true;
+      const f = contentOf(empire, fireworkRules);
+      if (f) burstOn(view.stage, { ...p, ...f.burst(p), n: f.flown });
+    },
     ahead: (x, z, far) => void (asked = { x, z, far }, view.expectAt?.(x, z, far)),
     whole: () => stands() && (view.expectWhole?.() ?? true),
     towns: () => plan.towns ?? [],
@@ -680,6 +692,26 @@ export function startSea(host: SeaHost): Sea {
       contentOf(empire, missileRules)?.home();
     },
   });
+  /** (Fighting 41) At the helm of a ship of hers with a cannon: she may light a firework rocket. */
+  const rocketHere = (): boolean => host.jobs.frame.active === 'helm' && !!voyage.helm && !pilot.on && !host.jobs.frame.gliding && voyage.craft.kind !== 'dinghy' && !racing(empire) && !contentOf(empire, duel)?.sinking && !contentOf(empire, duel)?.pass && (contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
+  /** (Fighting 41) V: one is stood at her rail, lit, and flown by hand where she looks. */
+  const lightRocket = (): boolean => {
+    const f = contentOf(empire, fireworkRules), eye = view.getEyeCamera();
+    if (!f || !eye || !rocketHere()) return false;
+    if (!f.light()) {
+      passing.say({ key: 'firework', text: fireworkLines.line('firework.none', { gold: num(FIREWORK_PRICE) }), life: 3 });
+      return false;
+    }
+    escapeThen = host.jobs.frame.escapeFirst;
+    host.jobs.frame.escapeFirst = setOff;
+    if (f.flown <= 2) passing.say({ key: 'missile-keys', text: fireworkLines.line('firework.keys'), life: 4 });
+    const { dir } = eyeRay(eye, ...aimPoint(), W(), H()), way = touch ? eye.yaw : (Math.atan2(-dir[0], -dir[2]) * 180) / Math.PI;
+    // (Aft of her sails and over the side it flies to, so nothing of hers is in its way.)
+    const b = voyage.boat, [fx, fz] = directionOf(b.heading), [long, beam] = drawnHullOf(voyage.craft.kind), [wx, wz] = directionOf(way);
+    const side = wx * -fz + wz * fx >= 0 ? 1 : -1, out = beam / 2 + RAIL.out;
+    pilot.light({ x: b.x, z: b.z, heading: b.heading }, { x: b.x - fx * long * RAIL.aft - fz * side * out, y: RAIL.y, z: b.z - fz * long * RAIL.aft + fx * side * out }, way);
+    return true;
+  };
   const fireMissile = (): boolean => {
     const m = contentOf(empire, missileRules), s = m?.state(), eye = view.getEyeCamera();
     if (!m || !s || !eye || pilot.on) return false;
@@ -1204,7 +1236,9 @@ export function startSea(host: SeaHost): Sea {
     // (Sea 29) With a mortar fitted to her: how to fire it.
     const c = voyage.craft;
     const mortar = c.kind !== 'dinghy' && (contentOf(empire, shopRules)?.on(c.kind === 'first' || c.ship === null ? 'first' : c.ship).includes('mortar') ?? false);
-    return mortar ? `${base} · ${mortarLines.line('mortar.keys')}` : base;
+    const all = mortar ? `${base} · ${mortarLines.line('mortar.keys')}` : base;
+    // (Fighting 41) V: a firework rocket.
+    return armed && (contentOf(empire, fireworkRules)?.left ?? 0) > 0 ? `${all} · ${fireworkLines.line('firework.helm')}` : all;
   };
   keysLine.textContent = keysText();
   layer.appendChild(keysLine);
@@ -1755,6 +1789,13 @@ export function startSea(host: SeaHost): Sea {
       if (did === 'no' && g?.power()?.item === 'krakens-arm') passing.say({ key: 'belt', text: giftLines.line('gift.no-foe'), life: 2.4 });
       return did === 'ok';
     },
+  }, {
+    // (Fighting 41) Her firework rockets: V.
+    now() {
+      const n = rocketHere() ? (contentOf(empire, fireworkRules)?.left ?? 0) : 0;
+      return n > 0 ? { left: n, name: shopLines.line('shop.firework'), pic: beltIcon('firework') } : null;
+    },
+    use: lightRocket,
   });
   /** (Sea 44) The races of the Stacks (./race). Her other ships lie moored in the pool by the dock while she sails one. */
   let penned: ('first' | number)[] = [];
@@ -1842,6 +1883,12 @@ export function startSea(host: SeaHost): Sea {
     }
     // (Fighting 33) G: what her giant's item does.
     if (e.code === 'KeyG' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm && belt.giant()) {
+      e.preventDefault();
+      return true;
+    }
+    // (Fighting 41) V: a firework rocket, flown by hand.
+    if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && rocketHere()) {
+      if (!belt.rocket()) lightRocket();
       e.preventDefault();
       return true;
     }
@@ -2081,6 +2128,8 @@ export function startSea(host: SeaHost): Sea {
         for (const q of stepsOf) if (q.at && host.field.seen(q.f.x, q.f.z)) steps.push(q.at);
       }
       stepMissile(!flownNow && !host.jobs.frame.gliding);
+      // (Fighting 41) The first is a present, once her new cannon has been tried and nobody is at her.
+      if (rocketHere() && !contentOf(empire, rescueRules)?.trying && !fightFiring.length && contentOf(empire, fireworkRules)?.give()) passing.say({ key: 'firework', text: fireworkLines.line('firework.first'), life: 7 });
       special.step(!flownNow && atHelm && voyage.helm && !host.jobs.frame.gliding ? { kind: voyage.craft.kind, x: b.x, z: b.z } : null, (p) => seenOnScreen(view, p));
       race?.step(dt, atHelm && voyage.helm ? b : null, voyage.craft.kind);
       belt.step(!flownNow && atHelm && voyage.helm && !host.jobs.frame.gliding ? b : null);
@@ -2353,7 +2402,7 @@ export function startSea(host: SeaHost): Sea {
         look: { yaw: helm.debug().look.yaw, tilt: helm.debug().look.tilt, mouse: host.jobs.frame.mouse },
         aim: aimDrawn ? { ...aimDrawn } : null,
         touch: thumbs ? { aiming: thumbs.aiming, foe: helpOn, weapon } : null,
-        foes: (contentOf(empire, gun)?.foes() ?? []).map((f) => ({ id: f.id, x: f.x, z: f.z, heading: f.heading })),
+        foes: (contentOf(empire, gun)?.foes() ?? []).map((f) => ({ id: f.id, x: f.x, z: f.z, heading: f.heading, muzzle: f.muzzle })),
         falls: {
           hers: (contentOf(empire, gun)?.falls ?? []).map((f) => ({ at: f.at, hit: f.hit })),
           theirs: (contentOf(empire, duel)?.falls ?? []).map((f) => ({ at: f.at, hit: f.hit })),

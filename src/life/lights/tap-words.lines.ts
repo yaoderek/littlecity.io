@@ -6,6 +6,9 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('tap', {
   en: {
+    'tap.firework.first': 'The crew saved you a firework rocket: tap it',
+    'tap.firework.keys': 'Left thumb: steer · tap: burst',
+    'tap.shop.firework-what': 'Tap it at the helm and fly it: it bursts in colour, holes a ship’s sails and scares the rest',
     'tap.ruins.sundial-gift': '+{gold} gold. Tap it to turn the day',
     'tap.rescue.fire': "Aim and tap Fire. Those barrels won't mind.",
     'tap.firstboat.sail': 'Push the stick to sail',
@@ -37,6 +40,9 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Bring {gold} gold to {town}’s pier and tap Sorry!',
   },
   zh: {
+    'tap.firework.first': '船员给你留了一支烟花火箭：点它',
+    'tap.firework.keys': '左拇指转向 · 点一下炸开',
+    'tap.shop.firework-what': '掌舵时点一下，亲手驾驶：炸开一片彩花，打破船帆，吓住旁边的敌人',
     'tap.ruins.sundial-gift': '+{gold} 金币。点一下它可以转动昼夜',
     'tap.rescue.fire': '瞄准，点开火。那几个木桶不会介意的。',
     'tap.firstboat.sail': '推动摇杆航行',
@@ -68,6 +74,9 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '带 {gold} 金币到{town}的码头，点“道歉”。',
   },
   es: {
+    'tap.firework.first': 'La tripulación te guardó un cohete de feria: tócalo',
+    'tap.firework.keys': 'Pulgar izquierdo: girar · toque: estalla',
+    'tap.shop.firework-what': 'Tócalo al timón y pilótalo: estalla en colores, rasga las velas y asusta a los demás',
     'tap.ruins.sundial-gift': '+{gold} de oro. Tócalo para girar el día',
     'tap.rescue.fire': 'Apunta y toca Fuego. A esos barriles no les importa.',
     'tap.firstboat.sail': 'Mueve la palanca para navegar',
@@ -99,6 +108,9 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Lleva {gold} de oro al muelle de {town} y toca Perdón.',
   },
   fr: {
+    'tap.firework.first': 'L’équipage vous a gardé une fusée d’artifice : touchez-la',
+    'tap.firework.keys': 'Pouce gauche : diriger · toucher : éclate',
+    'tap.shop.firework-what': 'Touchez-la à la barre et pilotez-la : elle éclate en couleurs, troue les voiles et effraie les autres',
     'tap.ruins.sundial-gift': '+{gold} or. Touchez-le pour faire tourner le jour',
     'tap.rescue.fire': 'Visez, puis touchez Feu. Ces tonneaux ne vous en voudront pas.',
     'tap.firstboat.sail': 'Pousse le stick pour naviguer',
@@ -130,6 +142,9 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Apporte {gold} or à la jetée de {town} et touche Pardon.',
   },
   pt: {
+    'tap.firework.first': 'A tripulação guardou um foguete de festa para você: toque nele',
+    'tap.firework.keys': 'Polegar esquerdo: virar · toque: explode',
+    'tap.shop.firework-what': 'Toque nele no leme e pilote: explode em cores, fura as velas e assusta os outros',
     'tap.ruins.sundial-gift': '+{gold} de ouro. Toque nele para girar o dia',
     'tap.rescue.fire': 'Aponte e toque em Fogo. Aqueles barris não se importam.',
     'tap.firstboat.sail': 'Mova o direcional para navegar',
@@ -161,6 +176,9 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Leve {gold} de ouro ao cais de {town} e toque em Desculpa.',
   },
   ja: {
+    'tap.firework.first': '船員が花火ロケットをとっておいてくれた：タップ',
+    'tap.firework.keys': '左の親指：操縦・タップ：開く',
+    'tap.shop.firework-what': '舵でタップして自分で飛ばす：色とりどりに開き、帆に穴をあけ、まわりをおどかす',
     'tap.ruins.sundial-gift': '+{gold}ゴールド。タップすると時間が進む',
     'tap.rescue.fire': 'ねらって「撃つ」をタップ。あの樽なら怒らないよ。',
     'tap.firstboat.sail': 'スティックを倒して進む',
@@ -192,6 +210,9 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '{gold} ゴールドを持って{town}の桟橋へ行き、「ごめん」をタップ。',
   },
   ko: {
+    'tap.firework.first': '선원들이 불꽃 로켓을 하나 남겨 뒀어요: 눌러 보세요',
+    'tap.firework.keys': '왼손 엄지: 조종 · 탭: 터뜨리기',
+    'tap.shop.firework-what': '키를 잡고 눌러 직접 조종해요: 색색으로 터져 돛을 찢고 주위 적을 놀라게 해요',
     'tap.ruins.sundial-gift': '+금화 {gold}. 탭하면 하루가 돌아가요',
     'tap.rescue.fire': '겨누고 발사를 탭하세요. 저 통들은 괜찮대요.',
     'tap.firstboat.sail': '스틱을 밀어 항해',
@@ -223,6 +244,9 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '{gold} 골드를 가지고 {town} 부두로 가서 사과를 탭하세요.',
   },
   de: {
+    'tap.firework.first': 'Die Crew hat dir eine Feuerwerksrakete aufgehoben: antippen',
+    'tap.firework.keys': 'Linker Daumen: lenken · Tippen: platzen',
+    'tap.shop.firework-what': 'Am Steuer antippen und selbst fliegen: platzt bunt, durchlöchert Segel und erschreckt den Rest',
     'tap.ruins.sundial-gift': '+{gold} Gold. Tipp sie an, um den Tag zu drehen',
     'tap.rescue.fire': 'Zielen, dann auf Feuer tippen. Die Fässer da nehmen es nicht übel.',
     'tap.firstboat.sail': 'Schieb den Stick zum Segeln',
@@ -254,6 +278,9 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Bring {gold} Gold zum Steg von {town} und tippe auf Verzeih.',
   },
   tr: {
+    'tap.firework.first': 'Tayfa sana bir havai fişek sakladı: dokun',
+    'tap.firework.keys': 'Sol başparmak: yön ver · dokun: patlat',
+    'tap.shop.firework-what': 'Dümende dokun, kendin uçur: renk renk patlar, yelkenleri deler, ötekileri korkutur',
     'tap.ruins.sundial-gift': '+{gold} altın. Günü döndürmek için dokun',
     'tap.rescue.fire': 'Nişan al, Ateş’e dokun. O fıçılar alınmaz.',
     'tap.firstboat.sail': 'Yelken için kolu it',

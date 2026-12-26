@@ -22,3 +22,15 @@ Flying the missile (`src/life/lights/sea/missile/`) is what he loves most in the
 Smooth: nothing made at launch or burst that could be made before; no frame over 33 ms. Reduced motion as the missile. Phones: the same thumb controls as the missile. Words in nine languages, few. Everything they hit breaks by the game's own rules (`src/life/lights/wonders/falling`, `src/life/lights/fighting`).
 Old saves: the shop simply has them. Few tests: price and first gift, damage, the glider coming back.
 Scenes: `rocket-first` (her first rocket aboard, a brig near), `rocket-night` (over a small fleet by night), `glider` (a frigate off an enemy town), `glider-lift` (over islands). Pictures in strips, day and night.
+
+## Result
+
+**Part 1, the firework rocket: done.** `src/life/lights/sea/firework/` (numbers `tune.ts`, what it does `firework.rules.ts`, how
+it looks `firework.show.ts` and `art.ts`), flown by the missile's own pilot (`../missile/pilot.ts`, `Flown.kind`; the flight takes
+its numbers from a `Tune`). In the Shop at 80 gold, open from the start, kept in the store and never fitted; the first is given at
+the helm of her first armed ship when nobody is firing at her. V lights it, a button on phones. Five colours in turn.
+- A ship it runs into: 3 hits and half her pace for 8 seconds; others within 9 columns: 1 hit and 5 seconds without firing; a boss
+  1.5; a lookout struck at its foot falls whole, by the game's own falling. Within 40 columns of home or a joined town nothing breaks.
+- Scenes: `rocket-first`, `rocket-night`, `rocket-home` (over her own town).
+- Also: the sky's clouds are made a few ms a frame from the opening on; they cost an 83 ms frame when her eye first rose to the sky.
+- Seen in films, but not everything: see the report to the director. The sounds are made, nobody has listened to them yet.

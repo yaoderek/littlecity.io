@@ -10,7 +10,7 @@
 
 import { defineRules } from '@/empire/lights/shared/content';
 import { shipKey } from '@/empire/lights/sea/upgrades';
-import { buyWhy, DYES, fitGear, fitWhy, GEAR, GEAR_IDS, lookOn, readGear, SLOTS, unfitGear, unlockWhy, type BuyWhy, type FitWhy, type GearBag, type GearId, type GearKind, type Look, type UnlockWhy } from '@/empire/lights/sea/gear';
+import { buyWhy, DYES, fitGear, fitWhy, GEAR, GEAR_IDS, lookOn, openIn, readGear, SLOTS, unfitGear, unlockWhy, type BuyWhy, type FitWhy, type GearBag, type GearId, type GearKind, type Look, type UnlockWhy } from '@/empire/lights/sea/gear';
 
 export type ShipRef = 'first' | number;
 
@@ -69,7 +69,7 @@ export default defineRules<GearBag, Shop>({
       get bag() {
         return bag;
       },
-      open: (id) => bag.open.includes(id),
+      open: (id) => openIn(bag, id),
       stock: (id) => bag.store[id] ?? 0,
       on: (ship) => bag.on[shipKey(ship)] ?? [],
       spears: (ship) => bag.spears[shipKey(ship)] ?? 0,

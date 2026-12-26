@@ -29,7 +29,7 @@ const LOW_RATE = 24000;
 const LOW: ReadonlySet<string> = new Set(['missile', 'blast', 'guns', 'hits', 'wreck', 'fall', 'war', 'raiders', 'kraken', 'serpent', 'sky', 'work', 'crew', 'hand', 'farm', ...Object.keys(LOOPS).map((l) => `loop-${l}`)]);
 /** A group unused this long is let go (seconds); the seldom heard sooner. */
 const KEEP = 180;
-const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'war', 'raiders', 'wreck', 'kraken', 'serpent', 'work', 'farm', 'crew', ...Object.keys(LOOPS).filter((l) => l !== 'sea' && l !== 'wind').map((l) => `loop-${l}`)]);
+const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'firework', 'war', 'raiders', 'wreck', 'kraken', 'serpent', 'work', 'farm', 'crew', ...Object.keys(LOOPS).filter((l) => l !== 'sea' && l !== 'wind').map((l) => `loop-${l}`)]);
 const KEEP_SELDOM = 45;
 /**
  * Look 06's sounds held at once, at most (bytes, decoded): past it, the one longest unused goes, however short a while that is. What was here before
@@ -60,14 +60,14 @@ export interface Ear {
 /** How far off a sound is half as loud (columns). */
 const REACH: Partial<Record<SoundId, number>> = {
   cannon: 16, 'cannon-far': 60, swivel: 13, mortar: 17, 'splash-big': 12, 'hit-wood': 12, 'hit-stone': 14, blast: 26, 'blast-great': 90, crumble: 22, 'ship-break': 20, sinking: 16,
-  'iron-gun': 34, 'war-horn': 110, 'war-horn-away': 110, 'war-drum': 45, landing: 24, arms: 14, loot: 14, alarm: 30, 'missile-ignite': 24, 'fall-gives': 45, 'fall-lands': 45, thunder: 70, 'thunder-far': 160, horn: 60, bell: 14, whale: 26,
+  'iron-gun': 34, 'war-horn': 110, 'war-horn-away': 110, 'war-drum': 45, landing: 24, arms: 14, loot: 14, alarm: 30, 'missile-ignite': 24, 'firework-up': 26, 'firework-burst': 40, 'firework-crackle': 34, 'fall-gives': 45, 'fall-lands': 45, thunder: 70, 'thunder-far': 160, horn: 60, bell: 14, whale: 26,
   'kraken-up': 30, 'kraken-call': 40, 'kraken-warn': 30, 'kraken-blow': 26, 'serpent-up': 30, 'serpent-call': 45, 'serpent-warn': 30, 'serpent-strike': 28, 'serpent-dive': 26,
   raise: 14, tree: 16, cheer: 22, chain: 12, rooster: 22, dog: 14, owl: 16, horse: 12,
 };
 const NEAR = 9;
 /** The big ones are heard over everything (times as loud as their files; the guard takes what is over full). */
 const PUSH: Partial<Record<SoundId, number>> = {
-  cannon: 1.6, 'iron-gun': 1.8, mortar: 1.6, swivel: 1.5, blast: 1.7, 'blast-great': 1.6, 'her-hit': 1.3, 'ship-break': 1.4, 'hit-wood': 1.3, 'hit-stone': 1.3, 'missile-ignite': 1.6, 'missile-boom': 1.4,
+  cannon: 1.6, 'iron-gun': 1.8, mortar: 1.6, swivel: 1.5, blast: 1.7, 'blast-great': 1.6, 'her-hit': 1.3, 'ship-break': 1.4, 'hit-wood': 1.3, 'hit-stone': 1.3, 'missile-ignite': 1.6, 'firework-burst': 1.5, 'firework-crackle': 1.3, 'missile-boom': 1.4,
   'fall-gives': 1.5, 'fall-lands': 1.7, 'kraken-blow': 1.5, 'kraken-up': 1.3, 'kraken-call': 1.4, 'serpent-strike': 1.5, 'serpent-call': 1.3, 'war-horn': 2, 'war-horn-away': 1.8, 'war-drum': 2.2, landing: 1.5, arms: 1.4, loot: 1.5,
 };
 

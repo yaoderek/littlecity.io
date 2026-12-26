@@ -4556,13 +4556,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const target = lens ? eyeTarget() : town;
       // (Look 07) The missile's blast: made, and its shaders built, while the missile's breath is held; drawn with the town.
       const blast = blastNow();
+      // (Fighting 41) A light alone has none of its solid things made; whatever wants them after gets a whole one.
+      if (blast && blastPass && blastPass.room < blast.big.length) {
+        scene.remove(blastPass.solid);
+        blastPass.dispose();
+        blastPass = null;
+      }
       if (blast && !blastPass) {
         blastPass = createBlastPass({ light: surfaceUniforms.uLight, page: compositeUniforms, revz, town: townPass, screen: screenGeometry, screenVertex }, blast);
         scene.add(blastPass.solid);
-        const { solid, over } = blastPass.ahead(lens !== null);
+        const { solid, over } = blastPass.ahead(lens !== null || blastPass.room === 0);
         (firsts ??= createFirstDraws(renderer)).add([{ name: 'blast', scene: solid, camera: eyeCamera, target: target.draw, reversed }, { name: 'blast light', scene: over, camera: eyeCamera, target: null }]);
       }
-      const blasting = blastPass?.take(blast, lens ? lens.eye : frame.eye, lens !== null, grade.glow) ?? false;
+      // (A light alone is told at the opening, to be made behind the loader: seen through her helm's eye only.)
+      const blasting = blastPass?.take(blastPass.room === 0 && !lens ? null : blast, lens ? lens.eye : frame.eye, lens !== null, grade.glow) ?? false;
       renderer.setRenderTarget(target.draw);
       if (reversed) depthBuffer.setReversed(true);
       renderer.clear(true, true, false);
@@ -4582,6 +4589,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (mistTex && mistBlocks) {
         mistBlocks.draw(lens !== null);
         mark('mist');
+      }
+      // (Told of clouds, it is an Empire: the sky's own are made from the opening on, not in the frame her eye first meets them.)
+      if (mistTex && (skyClouds || airNow())) {
+        if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
+        skyClouds.ahead(4);
       }
       // (Only where the picture's top is over the horizon, and not by night.)
       if (mistTex && lens && grade.glow < 0.98 && lens.forward[1] + lens.up[1] * lens.tanY + Math.abs(lens.right[1]) * lens.tanX > 0) {

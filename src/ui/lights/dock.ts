@@ -42,7 +42,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { chartShare, DYES, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hullShare, lampShare, LOOKS, paceShare, reloadShare, SLOTS, SLOTTED, turnShare, USED, type GearId, type GearKind } from '@/empire/lights/sea/gear';
+import { chartShare, DYES, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hullShare, lampShare, LOOKS, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, turnShare, USED, type GearId, type GearKind } from '@/empire/lights/sea/gear';
 import { CRAFT, LAMP } from '@/empire/lights/sea/tuning';
 import { levelsOf, paceWith, shipKey, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -533,7 +533,7 @@ export function createDockUi(o: {
     if (spears > 0)
       out.push(el('div', { class: 'lc-dock-slots', attrs: { 'data-ui': 'dock-spears' } }, [el('div', { class: 'lc-dock-slot', attrs: { 'data-slot': 'spear' } }, [el('span', { class: 'lc-dock-slot-pic', html: gearIcon('spear') }), el('span', { class: 'lc-dock-slot-name', text: `${gearName('spear')} ×${spears}` })])]));
     // Her store: the pieces bought and not fitted that she may take.
-    const store = GEAR_IDS.filter((id) => sh.stock(id) > 0);
+    const store = GEAR_IDS.filter((id) => sh.stock(id) > 0 && !STOCKED.includes(id));
     if (store.length) {
       const list = el('div', { class: 'lc-dock-store', attrs: { 'data-ui': 'dock-store' } }, [el('span', { class: 'lc-dock-store-word', text: lines.line('dock.store') })]);
       for (const id of store) {
