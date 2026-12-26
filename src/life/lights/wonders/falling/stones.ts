@@ -40,6 +40,8 @@ export interface Mass {
   cells: ReadonlySet<CellKey>;
   /** What of it is drawn and not built (the Colossus's body), in the world's own place. */
   drawn?: readonly (() => MeshData)[];
+  /** Its lumps so many times as great (what is drawn is wider than its blocks). */
+  grow?: number;
 }
 
 /** `from`: the world point the stones' places are told from. Fills `masses` with which stones are whose. */
@@ -47,7 +49,7 @@ export function* lumpsOf(shape: ShapePlan, masses: readonly Mass[], from: readon
   const inside = rgb('#b9a68f'), out: Stone[] = [];
   const all = masses.reduce((n, m) => n + m.cells.size, 0);
   // (A great mass in greater lumps: as many as there may be.)
-  const grow = Math.max(1, (all / 22 / MOST) ** (1 / 3)), wide = LUMP.wide * grow, high = LUMP.high * grow;
+  const grow = Math.max(1, (all / 22 / MOST) ** (1 / 3)) * Math.max(1, ...masses.map((m) => m.grow ?? 1)), wide = LUMP.wide * grow, high = LUMP.high * grow;
   for (const [mi, m] of masses.entries()) {
     const lumps = new Map<number, { mesh: MeshData; corner: number }[]>();
     let n = 0;

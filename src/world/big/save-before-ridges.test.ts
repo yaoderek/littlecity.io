@@ -43,7 +43,7 @@ const NOW = 1_900_000_000_000;
 const before = new Map(generateEmpireWorld(rec.seed, { landing: 7 }).plan.finds.map((f) => [f.id, f]));
 const inBox = (id: string) => { const [x0, z0, x1, z1] = slotBox(slotOf(id)!); return (c: number): boolean => keyX(c as CellKey) >= x0 && keyX(c as CellKey) < x1 && keyZ(c as CellKey) >= z0 && keyZ(c as CellKey) < z1; };
 /** The two wonders built otherwise since (the Great Lighthouse: Lighthouses 11), and whether a cell is in neither's water. */
-const CHANGED = ['colossus', 'great-lighthouse'].map((id) => ({ id, has: inBox(id) }));
+const CHANGED = ['colossus', 'great-lighthouse', 'world-tree'].map((id) => ({ id, has: inBox(id) }));
 const outsideHis = (c: number): boolean => !CHANGED.some((w) => w.has(c));
 const inOrder = <T extends readonly unknown[]>(list: Iterable<T>): T[] => [...list].sort((a, b) => (a[0] as number) - (b[0] as number));
 
@@ -115,7 +115,7 @@ describe('an Empire saved before the mountains had ridges', () => {
     expect(b.state).toMatchObject({ landing: LANDING, outer: outerHash(LANDING) });
     expect(LANDING).toBe(10);
     expect(outerHash(LANDING)).not.toBe(outerHash(7));
-    expect(onlyRecipes(rec.state.outer, 7)).toEqual(['colossus', 'great-lighthouse']);
+    expect(onlyRecipes(rec.state.outer, 7)).toEqual(['colossus', 'great-lighthouse', 'world-tree']);
     expect(toRecord('main', b.world, b.plan.size, b.seen, b.state, NOW).v).toBe(2);
     expect(toRecord('main', b.world, b.plan.size, b.seen, { landing: 7 }, NOW).v).toBe(1);
   }, 60_000);

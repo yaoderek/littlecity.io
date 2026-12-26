@@ -150,17 +150,15 @@ export function trunkMesh(fine: Fine = FINE.near): MeshData {
   return b.build();
 }
 
-/** Its roots: down off the trunk, along the ridges, and into the sea. */
-export function rootsMesh(fine: Fine = FINE.near): MeshData {
-  const b = begun('wood');
-  ROOTS.forEach((root, k) => {
-    const p = rootLine(root, k), [, len, h0] = root;
-    sweep(b, smooth(p, 1.35 * fine.long), { seed: 31 + k, plates: 7, groove: 0.2, turn: 0.05 * (k % 2 ? 1 : -1), across: 2, moss: () => 0.7, hid: inTrunk(0.4) }, fine);
-    // A side root off the greatest.
-    if (h0 < 10) return;
-    const j = 6, q = p[j]!, w = p[j - 1]!, e = rootAt(root, len * 0.9), side = k % 2 ? 1 : -1, dx = e[0] - q[0], dz = e[2] - q[2], ex = q[0] + dx * 0.8 - dz * 0.5 * side, ez = q[2] + dz * 0.8 + dx * 0.5 * side;
-    sweep(b, smooth([[w[0], w[1], w[2], 0.5], [q[0], q[1] - 0.1, q[2], 0.55], [(q[0] + ex) / 2 - dz * 0.1 * side, 1.9, (q[2] + ez) / 2 + dx * 0.1 * side, 0.42], [ex, 0.3, ez, 0.3], [ex + dx * 0.15, -0.6, ez + dz * 0.15, 0.2]], 1.1 * fine.long), { seed: 61 + k, plates: 6, groove: 0.2, across: 2, moss: () => 0.7 }, fine);
-  });
+/** A root: down off the trunk, along its ridge, and into the sea. */
+export function rootMesh(k: number, fine: Fine = FINE.near): MeshData {
+  const b = begun('wood'), root = ROOTS[k]!;
+  const p = rootLine(root, k), [, len, h0] = root;
+  sweep(b, smooth(p, 1.35 * fine.long), { seed: 31 + k, plates: 7, groove: 0.2, turn: 0.05 * (k % 2 ? 1 : -1), across: 2, moss: () => 0.7, hid: inTrunk(0.4) }, fine);
+  // A side root off the greatest.
+  if (h0 < 10) return b.build();
+  const j = 6, q = p[j]!, w = p[j - 1]!, e = rootAt(root, len * 0.9), side = k % 2 ? 1 : -1, dx = e[0] - q[0], dz = e[2] - q[2], ex = q[0] + dx * 0.8 - dz * 0.5 * side, ez = q[2] + dz * 0.8 + dx * 0.5 * side;
+  sweep(b, smooth([[w[0], w[1], w[2], 0.5], [q[0], q[1] - 0.1, q[2], 0.55], [(q[0] + ex) / 2 - dz * 0.1 * side, 1.9, (q[2] + ez) / 2 + dx * 0.1 * side, 0.42], [ex, 0.3, ez, 0.3], [ex + dx * 0.15, -0.6, ez + dz * 0.15, 0.2]], 1.1 * fine.long), { seed: 61 + k, plates: 6, groove: 0.2, across: 2, moss: () => 0.7 }, fine);
   return b.build();
 }
 

@@ -101,7 +101,13 @@ export function vinesMesh(masses: readonly Mass3[], x0: number, z0: number, r: n
     for (let j = 0; j < Math.floor(long / 0.42); j++) {
       const t = (j + 0.6) / (long / 0.42), q = pts[Math.min(3, Math.floor(t * 4))]!, s = 0.2 * (1.15 - t * 0.6), w = j * 2.4;
       b.setInk(`vine${i}`).setColor(j % 2 ? [134, 182, 98] : [156, 200, 112]);
-      lump(b, q[0] + Math.cos(w) * 0.13, y - long * t, q[2] + Math.sin(w) * 0.13, s, s * 0.8, s, { seg: 6, rings: 3 });
+      // (A leaf: a little four-sided bead.)
+      const cx = q[0] + Math.cos(w) * 0.13, cy = y - long * t, cz = q[2] + Math.sin(w) * 0.13, p = (e: number): P3 => [cx + Math.cos(e) * s, cy, cz + Math.sin(e) * s];
+      for (let e = 0; e < 4; e++) {
+        const [a0, a1] = [(e * Math.PI) / 2 + w, ((e + 1) * Math.PI) / 2 + w];
+        b.tri([cx, cy + s * 0.8, cz], p(a1), p(a0));
+        b.tri([cx, cy - s * 1.1, cz], p(a0), p(a1));
+      }
     }
   }
   for (const h of lamps) {

@@ -17,9 +17,9 @@ import { Owners, sift } from './bones';
 import { doorsMesh, galleryMesh, homeLights, lightMesh, podMesh, pods, ropeMesh, ropes, stairMesh } from './homes';
 import { crownLamps, gardenLamps, hollowsMesh, lampAt, ledgeMesh, vinesMesh } from './hung';
 import { crownLeaves, crownParts, FINE, gardenLeaves, gardenMasses, type Fine } from './leaves';
-import { C, deckOf, ledgeCells, LEDGES, LIMBS, T, trunkR, type P3 } from './shape';
+import { C, deckOf, ledgeCells, LEDGES, LIMBS, ROOTS, T, trunkR, type P3 } from './shape';
 import { shineMesh, type Shine } from './shine';
-import { boughMesh, rootsMesh, trunkMesh } from './wood';
+import { boughMesh, rootMesh, trunkMesh } from './wood';
 
 export type Look = 'near' | 'phone' | 'far';
 interface Part {
@@ -41,7 +41,8 @@ interface Part {
 /** The parts of the tree whose limbs stand so. */
 function partsOf(stands: readonly boolean[], ledges: readonly boolean[]): Part[] {
   const O: P3 = [0, 0, 0], out: Part[] = [], still = { at: O, sways: 0, swings: 0 };
-  out.push({ ...still, make: trunkMesh, far: true }, { ...still, make: rootsMesh, far: true });
+  out.push({ ...still, make: trunkMesh, far: true });
+  ROOTS.forEach((_, k) => out.push({ ...still, make: (f) => rootMesh(k, f), far: true }));
   out.push({ ...still, make: hollowsMesh, far: false }, { ...still, make: stairMesh, far: false }, { ...still, make: doorsMesh, far: false }, { ...still, make: galleryMesh, far: true }, { ...still, make: lightMesh, far: true });
   LEDGES.forEach((l, k) => { if (ledges[k]) out.push({ ...still, make: () => ledgeMesh(l, k), far: true }); });
   const lit: Shine[] = homeLights(stands).map((q) => ({ ...q, k: 0.8 }));
@@ -114,6 +115,8 @@ export class Body {
   private claimed = new Set<number>();
   /** What is claimed waits to be shown gone till its lumps are cut (`commit`). */
   private waits = false;
+  /** Seconds till it is made ready without them: the blast's own first frames are full. */
+  private rest = 0;
   private work: Work | null = null;
   private of: ShapePlan | null = null;
   private readonly m = new Array<number>(16).fill(0);
@@ -163,6 +166,7 @@ export class Body {
       if (i !== undefined) this.claimed.add(i);
     }
     this.waits = true;
+    this.rest = 1;
     this.wants();
   }
   /** It can be shown without them now. */
@@ -188,7 +192,7 @@ export class Body {
     return this.parts.flatMap((p, i) => {
       if (p.shine || !this.drawn[i] || ![...this.drawn[i]!.bones].some((b) => go.has(b))) return [];
       return [(): MeshData => {
-        const m = sift(p.make(fine), p.at, this.owners, p.tied ? () => go.has(this.tie(p, go)) : (b) => go.has(b), null, false);
+        const all = [...this.drawn[i]!.bones].every((b) => go.has(b)), m = all ? p.make(fine) : sift(p.make(fine), p.at, this.owners, p.tied ? () => go.has(this.tie(p, go)) : (b) => go.has(b), null, false);
         return m ? about(m, [-this.x - p.at[0], -p.at[1], -this.z - p.at[2]]) : none;
       }];
     });
@@ -205,7 +209,8 @@ export class Body {
     const stale = this.work && (!same(this.work.dead, this.want) || (this.work.look !== look && this.work.t === 0));
     if (stale && (this.work!.t === 0 || this.waits)) this.drop();
     if (!this.work && (this.look !== look || !same(this.want, this.dead))) this.begin(look);
-    if (this.work) this.go(this.work, dt);
+    this.rest -= dt;
+    if (this.work && !(this.waits && this.rest > 0)) this.go(this.work, dt);
     this.pose(signals, moves);
   }
 
@@ -220,11 +225,17 @@ export class Body {
   }
 
   private go(w: Work, dt: number): void {
-    const till = performance.now() + slice(WORK), fine = FINE[w.look], torn = this.edge(w.dead);
+    const till = performance.now() + slice(this.waits ? WORK / 2 : WORK), fine = FINE[w.look], torn = this.edge(w.dead);
     while (w.left.length && performance.now() < till) {
       const i = w.left.pop()!, p = this.parts[i]!;
       if (w.look === 'far' && !p.far) {
         w.ready.set(i, { h: null, bones: new Set() });
+        continue;
+      }
+      // (Wholly gone: there is nothing to make of it.)
+      const had = this.look === w.look ? this.drawn[i]!.bones : null;
+      if (had?.size && (p.tied ? [...had].some((b) => w.dead.has(b)) : [...had].every((b) => w.dead.has(b)))) {
+        w.ready.set(i, { h: null, bones: had });
         continue;
       }
       const mesh = p.make(fine), bones = p.tied ? new Set(p.tied.map((q) => this.owners.at(q[0], q[1], q[2]))) : this.bonesOf(mesh, p.at), hit = [...bones].some((b) => w.dead.has(b));

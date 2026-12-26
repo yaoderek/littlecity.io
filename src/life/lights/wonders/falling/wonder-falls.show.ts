@@ -27,6 +27,7 @@ import { crushOn, landFrom } from '../../lighthouses/fall/land';
 import monuments, { type Monuments } from '../mending/monuments.rules';
 import { looseAfter, type Loose } from './loose';
 import { drawingOf, lumpsOf, type Mass } from './stones';
+import { treeOn } from '../world-tree/body';
 
 /** Seconds from the blocks' going to the fall, and the longest it waits for them to go. */
 const WAIT = { crack: 0.12, most: 3 } as const;
@@ -125,7 +126,13 @@ function begin(st: State, b: Burst, own: Monuments): void {
   if (giant) return void fellGiant(st, slot.id, giant, b, loose, bones, broken, own);
   const cells = loose.flatMap((l) => l.cells), top = Math.max(...cells.map((c) => keyY(c) + 1)) * CELL_H;
   const main = loose[0]!, mid = main.neck ?? { x: b.x, z: b.z }, ground = shape.terrain.height[Math.floor(mid.x) + Math.floor(mid.z) * shape.terrain.height.length ** 0.5] ?? 0;
-  const foot = { x: mid.x, y: ground * CELL_H, z: mid.z, yaw: 0 }, masses = loose.map((l): Mass => ({ stones: [], ids: l.ids, cells: new Set(l.cells) }));
+  const foot = { x: mid.x, y: ground * CELL_H, z: mid.z, yaw: 0 }, tree = slot.id === 'world-tree' ? treeOn(st.stage) : null;
+  // (The World Tree falls as it is drawn: its bones are not to be seen.)
+  const masses = loose.map((l): Mass => {
+    const own = new Set(l.cells);
+    return tree ? { stones: [], ids: l.ids.filter((id) => !tree.isBone(shape.structures.get(id)!.cells[0]!)), cells: own, drawn: tree.falls(own), grow: 1.55 } : { stones: [], ids: l.ids, cells: own };
+  });
+  tree?.lose([...cells, ...gone]);
   const r = main.neck?.r ?? 4, low = main.neck?.y ?? 0, tall = top - foot.y;
   // (Its joints: a mass breaks every so many units of its height as it goes over.)
   const step = 12, stages = Array.from({ length: Math.max(1, Math.ceil(tall / step)) }, (_, i) => ({ name: `${i}`, y0: i * step, y1: (i + 1) * step, rings: 0, round: 0, r: Math.max(5, r), wall: 1 }));
@@ -182,11 +189,13 @@ function hanging(shape: ShapePlan, c: Coming): CellKey[] {
 function step(st: State, c: Coming, own: Monuments, dt: number): boolean {
   c.t += dt;
   c.age += dt;
+  const tree = c.id.startsWith('wonder:world-tree') ? treeOn(st.stage) : null;
   const d = mischiefOf(st.stage), f = c.fall, flying = flownOn(st.stage);
   if (c.phase === 'cut') {
     f.step(dt, false);
-    if (f.cutUp) {
+    if (f.cutUp && (!tree || tree.cut)) {
       f.show();
+      tree?.commit();
       if (c.giant) c.giant.body.down = 'gone';
       d.liftOut([...c.cells, ...hanging(st.shape!, c)]);
       [c.phase, c.t] = ['out', 0];
@@ -204,17 +213,19 @@ function step(st: State, c: Coming, own: Monuments, dt: number): boolean {
         const x = l.cells.reduce((a, q) => a + keyX(q) + 0.5, 0) / l.cells.length, z = l.cells.reduce((a, q) => a + keyZ(q) + 0.5, 0) / l.cells.length;
         f.topple({ stones: c.masses[i]!.stones, at, mid: n ? [n.x - c.foot.x, n.z - c.foot.z] : [x - c.foot.x, z - c.foot.z], r: n?.r ?? 0, drop: !n }, c.dir);
       });
+      tree?.give(c.broke);
       [c.phase, c.t] = ['down', 0];
     }
   } else if (c.phase === 'down') {
     // (Up with the rest of its wonder: all that is under it stands.)
     if (f.step(dt, !flying && own.due(c.cells[0]!))) {
       d.mendSoon([]);
+      tree?.give(c.cells);
       [c.phase, c.t] = ['back', 0];
     }
   } else {
     f.step(0, false);
-    if (shown(st.shape!, c.cells, true, (q) => own.was(q) ?? 0)) {
+    if (shown(st.shape!, c.cells, true, (q) => own.was(q) ?? 0) && (!tree || tree.settled)) {
       if (c.t > 0.5) {
         own.hold(c.cells, false);
         f.release();

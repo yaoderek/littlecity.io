@@ -142,6 +142,8 @@ export function doorsMesh(): MeshData {
   return b.build();
 }
 
+/** How far a bridge hangs, by its length. */
+const SAG = 0.32;
 /** A rope bridge from the edge of one garden to another's. */
 export interface Rope { a: P3; b: P3; of: readonly [number, number] }
 /** The bridges between the gardens that stand: short ones first, two to a garden at most, clear of the trunk and of other gardens. */
@@ -150,12 +152,12 @@ export function ropes(stands: readonly boolean[]): Rope[] {
   LIMBS.forEach((l, i) => LIMBS.forEach((m, j) => {
     if (j <= i || !stands[i] || !stands[j] || l.crown !== m.crown || l.r < 3 || m.r < 3) return;
     const p = top(l), q = top(m), d = Math.hypot(q[0] - p[0], q[2] - p[2]), long = d - l.r - m.r + 0.7, [ux, uz] = [(q[0] - p[0]) / d, (q[2] - p[2]) / d];
-    if (long < 2.2 || long > 15 || Math.abs(q[1] - p[1]) > long * 0.5) return;
+    if (long < 2.2 || long > 16 || Math.abs(q[1] - p[1]) > long * 0.5) return;
     const a: P3 = [p[0] + ux * (l.r - 0.5), p[1] + 0.05, p[2] + uz * (l.r - 0.5)], b: P3 = [q[0] - ux * (m.r - 0.5), q[1] + 0.05, q[2] - uz * (m.r - 0.5)];
     for (let t = 0.06; t < 0.95; t += 0.06) {
-      const s: P3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 0.4 * long * t * (1 - t), a[2] + (b[2] - a[2]) * t], [ax, az] = axis(s[1]);
+      const s: P3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - SAG * long * t * (1 - t), a[2] + (b[2] - a[2]) * t], [ax, az] = axis(s[1]);
       if (Math.hypot(s[0] - ax, s[2] - az) < trunkR(s[1]) + 0.9 || toLimb(s) < 0.3) return;
-      if (LIMBS.some((o, k) => k !== i && k !== j && stands[k] && ((g) => Math.hypot(g[0] - s[0], g[2] - s[2]) < o.r + 0.4 && s[1] > g[1] - o.r * 0.7 - 0.6 && s[1] < g[1] + 1.6)(top(o)))) return;
+      if (LIMBS.some((o, k) => k !== i && k !== j && stands[k] && o.r > 2 && ((g) => Math.hypot(g[0] - s[0], g[2] - s[2]) < o.r + 0.4 && s[1] > g[1] - o.r * 0.7 - 0.6 && s[1] < g[1] + 1.6)(top(o)))) return;
     }
     found.push({ a, b, of: [i, j], long });
   }));
@@ -168,7 +170,7 @@ export function ropes(stands: readonly boolean[]): Rope[] {
 }
 const span = (r: Rope, t: number, up = 0, side = 0): P3 => {
   const dx = r.b[0] - r.a[0], dz = r.b[2] - r.a[2], run = Math.hypot(dx, dz);
-  return [r.a[0] + dx * t - (dz / run) * side, r.a[1] + (r.b[1] - r.a[1]) * t - 0.4 * run * t * (1 - t) + up, r.a[2] + dz * t + (dx / run) * side];
+  return [r.a[0] + dx * t - (dz / run) * side, r.a[1] + (r.b[1] - r.a[1]) * t - SAG * run * t * (1 - t) + up, r.a[2] + dz * t + (dx / run) * side];
 };
 export function ropeMesh(r: Rope): MeshData {
   const b = begun(), p = paint(b), run = Math.hypot(r.b[0] - r.a[0], r.b[2] - r.a[2]), n = Math.max(5, Math.round(run / 0.4)), yaw = Math.atan2(r.b[2] - r.a[2], r.b[0] - r.a[0]);

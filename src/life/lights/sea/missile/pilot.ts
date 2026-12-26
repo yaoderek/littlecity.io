@@ -21,6 +21,7 @@ import { inSolid } from '../../fighting/blast/solid';
 import { giantOn, inGiant } from '../../fighting/wonder-fights/colossus/felled';
 import { blowAt, burstAt, downOn, type Down } from '../../lighthouses/fall/falls';
 import { giantCells } from '../../wonders/colossus';
+import { treeOn } from '../../wonders/world-tree/body';
 import { cloudFor } from './ahead';
 import { FLIGHT, flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull } from './flight';
 
@@ -177,6 +178,8 @@ export function createPilot(host: PilotHost): Pilot {
       // (Fighting 38) The Colossus, as it stands: its drawn body, not the arches inside it.
       const giant = giantOn(host.stage);
       if (giant && inGiant(giant, x, y, z)) return true;
+      // (World 20) The World Tree's wood and leaves, as they stand.
+      if (treeOn(host.stage)?.holds(x, y, z)) return true;
       const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
       if (cx < 0 || cz < 0 || cy < 0 || cx >= host.size || cz >= host.size || cy >= SIZE_Y) return false;
       const b = host.world().blocks.get(key(cx, cy, cz));
