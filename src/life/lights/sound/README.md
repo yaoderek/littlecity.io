@@ -26,6 +26,21 @@ its own harmonics (no recording), and a hall made there. `--fetch` gets the reco
 
 **The Empire's tune**: C D G—, F E♭ C—, D B♭—. In the night it stops there, unfinished; on the beach, in the major, it goes on: D B—C.
 
+## Combat's scores (Look 06)
+
+`tools/music/battle.py` holds them, note by note, all from the Empire's tune: `check` reads the notes for half steps that rub, `score` plays them,
+`mix` closes each loop on itself (what rings past its last bar is laid over its first) and brings it to its level, `reel` joins three fights as the game does, `ship` writes the files.
+
+| file | when |
+| --- | --- |
+| `tension` | a gun is laid on her and nobody has fired; four seconds after it is off her, it goes |
+| `fight-1`, `fight-2` `-a` | the first shot, a blade, raiders ashore: the two take turns. It comes in on the next beat |
+| `boss-a` | a great foe: the tune upside down |
+| `…-b` | laid over `-a`, on a bar: she is half gone, the foe nearly beaten, or three are after her. It stays. In the boss's it is her own tune, the right way up |
+| `…-won`, `…-lost` | on the next beat: the tune in the major, finished; or a blow, and the lone string of the film's night |
+
+They are decoded at 32 kHz (about 22 MB for a fight's two layers, where the piano fights took about 40) and let go 40 s after.
+
 ## The big sounds (Look 06)
 
 `tools/music/sounds.py` builds them in layers (the crack, the body, the weight under it, the sky's answer, what falls after) from CC0 recordings, two to five

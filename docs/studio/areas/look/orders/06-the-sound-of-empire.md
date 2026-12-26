@@ -49,3 +49,8 @@ explosions, ships breaking and sinking, stone falling, towers falling, raiders (
 In place of the made-up noise of the missile, the falling towers, the Free game's blasts and its raid (Free's own are as they were). At a helm she hears from aboard.
 Listen: `?empire=new&ready=sound-room`, scenes `missile-flight`, `sea-wall-guns`, `mortar-fleet`, `town-siege`, `raid-steals`, `kraken`; `tools/music/reel.py` makes four short mp3s.
 All of Empire's sound and music is now 14.8 MB to download, a piece at a time. Still made without a recording: her people's and the raiders' voices are silent (none free was found).
+
+**3. Combat's score** (2026-12-25): `tools/music/battle.py`. A loop of tension while a gun is laid on her, two battles that take turns ("Broadsides", "Boarders") and a boss's ("What Stands in
+the Water"), each with a second layer for danger and two ends, won and lost. In place of the piano fights (Bach, Beethoven, Schubert), whose recipes are gone. The rules are in
+`sound/which.ts` (tension, `blows`, `foes`), the beats in `score.ts`. Heard in the game by `tools/film/hear.mjs`, which now also says which music played when: scenes `duel`, `duel-lost`,
+`hard-fight`, `kraken-head`, `harpooner-won` (key `helm`). `battle.py reel` makes three mp3s to listen to. All of Empire's sound and music: 14.7 MB.

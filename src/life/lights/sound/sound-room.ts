@@ -8,7 +8,7 @@ import { FilmSound } from '../films/sound';
 import { SCORE } from '../opening/trailer/score';
 import { momentIds } from './moments';
 import { BANK, LOOPS, type Group, type LoopId, type SoundId } from './bank';
-import { CALM, FIGHTS, PLACES, type CalmId, type FightId, type Place } from './pieces';
+import { CALM, FIGHTS, PLACES, TENSION, type CalmId, type FightId, type LoopedId, type Place } from './pieces';
 import lines from './sound-room.lines';
 import type { soundOf } from './sound.show';
 import './sound-room.css';
@@ -31,7 +31,7 @@ type FilmPart = keyof typeof FILM;
 
 /** Every name the room offers: a piece's, a moment's, a loop's, a sound's id. */
 export function roomIds(): string[] {
-  return [...Object.keys(FILM), ...Object.keys(CALM), ...Object.keys(FIGHTS), ...momentIds.map((m) => `moment-${m}`), ...Object.keys(LOOPS).map((l) => `loop-${l}`), ...Object.keys(BANK)];
+  return [...Object.keys(FILM), ...Object.keys(CALM), 'tension', ...Object.keys(FIGHTS), ...momentIds.map((m) => `moment-${m}`), ...Object.keys(LOOPS).map((l) => `loop-${l}`), ...Object.keys(BANK)];
 }
 
 /**
@@ -56,7 +56,7 @@ export function openSoundRoom(sound: () => Sound | null, open: (on: boolean) => 
   const root = make('div', 'lc-sound-room');
   root.dataset.ui = 'sound-room';
   /** The piece's own button now lit, its second layer's, and the loops on. */
-  let piece: { id: CalmId | FightId; second: boolean } | null = null;
+  let piece: { id: CalmId | LoopedId; second: boolean } | null = null;
   const around = new Set<LoopId>();
   const lit: (() => void)[] = [];
   const relight = (): void => {
@@ -73,7 +73,7 @@ export function openSoundRoom(sound: () => Sound | null, open: (on: boolean) => 
     now((s) => {
       if (!fn(s) && tries > 0) setTimeout(() => until(fn, tries - 1), 80);
     });
-  const only = (id: CalmId | FightId | null, how: { second?: boolean; end?: boolean } = {}): void => {
+  const only = (id: CalmId | LoopedId | null, how: { second?: boolean; end?: 'won' | 'lost' } = {}): void => {
     piece = id === null || how.end ? null : { id, second: !!how.second };
     now((s) => s.score.only(id, how));
     relight();
@@ -163,13 +163,15 @@ export function openSoundRoom(sound: () => Sound | null, open: (on: boolean) => 
       item(music, id, name, CALM[id].title, button('lc-sound-play', name, () => only(piece?.id === id ? null : id), () => piece?.id === id));
     }
   const fights = section('fights', 'widest');
+  item(fights, 'tension', word('at-tension'), TENSION.title, button('lc-sound-play', word('at-tension'), () => only(piece?.id === 'tension' ? null : 'tension'), () => piece?.id === 'tension'));
   for (const id of Object.keys(FIGHTS) as FightId[]) {
     const name = word(id === 'boss' ? 'at-boss' : 'at-fight');
     item(
       fights, id, name, FIGHTS[id].title,
       button('lc-sound-play', name, () => only(piece?.id === id && !piece.second ? null : id), () => piece?.id === id),
       button('', word('second'), () => only(id, { second: !(piece?.id === id && piece.second) }), () => piece?.id === id && piece.second),
-      button('', word('end'), () => only(id, { end: true })),
+      button('', word('end'), () => only(id, { end: 'won' })),
+      button('', word('end-lost'), () => only(id, { end: 'lost' })),
     );
   }
   const moments = section('moments');

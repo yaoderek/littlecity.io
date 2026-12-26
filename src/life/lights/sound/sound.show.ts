@@ -37,7 +37,7 @@ import { readFacts, type FactReader, type Facts } from './facts';
 import { hearStage, type Asked, type At } from './hooks';
 import { lengthOf, notesOf, type MomentId } from './moments';
 import { createScore, type Score } from './score';
-import { FIGHTS, fightFile } from './pieces';
+import { fightFile } from './pieces';
 import { hearRelit } from './relit';
 import { keepFight, keepPlace, type FightKeeper, type PlaceKeeper } from './which';
 
@@ -103,7 +103,7 @@ interface State {
 }
 
 const LOOP_IDS = Object.keys(LOOPS) as LoopId[];
-const CALM_NOW: FightKeeper['now'] = { phase: 'calm', piece: null, second: false, did: null };
+const CALM_NOW: FightKeeper['now'] = { phase: 'calm', piece: null, tense: false, second: false, did: null };
 
 const states = new WeakMap<LifeStage, State>();
 
@@ -223,13 +223,16 @@ function moment(st: State, id: MomentId, always = false): boolean {
   if (!desk || !score) return false;
   // (In a fight the music itself says how it goes: only her loss is said over it, and that ends it.)
   if (!always && (st.room || (id !== 'lost' && st.fight.now.phase === 'fight'))) return false;
+  // (Her loss and her win have the orchestra, when a fight's music was on.)
+  const { fight, closing } = score.now;
+  if (!always && ((id === 'lost' && (fight || closing)) || (id === 'won' && closing))) return false;
   const t = desk.ac.currentTime;
   // (One at a time; but a mission's small notes never keep a greater thing's back.)
   if (t < st.momentTill && !always && (id === 'mission' || !st.small)) return false;
   if (!desk.notes(notesOf(id, score.key))) return false;
   st.momentTill = t + lengthOf(id);
   st.small = id === 'mission';
-  desk.dip(9, lengthOf(id));
+  if (!closing) desk.dip(9, lengthOf(id));
   return true;
 }
 
@@ -548,7 +551,7 @@ export default defineSystem<State>({
           if (st.now.hush) desk.want('dread');
           if (st.helmFor > 10 && !st.fetched) {
             st.fetched = true;
-            for (const id of [st.fight.next, 'boss'] as const) for (const p of ['a', 'b', 'end'] as const) if (FIGHTS[id]) void fetch(`${import.meta.env.BASE_URL}${fightFile(id, p)}`, { priority: 'low' } as RequestInit).then((q) => q.arrayBuffer()).catch(() => undefined);
+            for (const id of [st.fight.next, 'boss'] as const) for (const p of ['a', 'b'] as const) void fetch(`${import.meta.env.BASE_URL}${fightFile(id, p)}`, { priority: 'low' } as RequestInit).then((q) => q.arrayBuffer()).catch(() => undefined);
           }
         }
       }

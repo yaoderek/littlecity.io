@@ -2,13 +2,13 @@
 //
 // What plays when is ./which.ts's; this does it. The calm pieces stream through one audio element (the one the player's
 // first gesture let sound); a piece left for another place, or for a fight, is taken up again where it was if she is
-// back soon. A fight is held in memory whole, so that it starts on a beat of the calm piece, closes its loop with no
-// seam, brings its second layer in on a bar and its close on the next; it is fetched as a foe comes near and let go
+// back soon. A fight is held in memory whole, so that it starts on a beat of what is playing, closes its loop with no
+// seam, brings its second layer in on a bar and its ends on a beat; it is fetched as a foe comes near and let go
 // after. Nothing here runs while the page is hidden: ./sound.show.ts stops the context and calls `hide`.
 
 import { fetchSound, type Desk } from './desk';
 import { BEATS } from './beats';
-import { BAR, barOf, CALM, fightFile, FIGHTS, LEAD, loopOf, PLACES, type CalmId, type FightId, type Key, type Place } from './pieces';
+import { BAR, barOf, CALM, fightFile, FIGHTS, LEAD, loopedOf, loopOf, PLACES, type CalmId, type FightId, type FightPart, type Key, type LoopedId, type Place } from './pieces';
 import type { FightNow } from './which';
 
 /** Seconds of quiet between two pieces: at home and in the night long, at sea shorter. */
@@ -20,6 +20,8 @@ export const BEAT_WAIT = 0.7;
 const SOON = 0.06;
 /** A fight is let go this long after it is over (seconds). */
 const LET_GO = 40;
+/** What the fights are decoded at (samples a second): an orchestra has little over 16 kHz, and it is held in memory. */
+const RATE = 32000;
 /** The night plays a little softer. */
 const SOFT: Partial<Record<Place, number>> = { night: 0.8 };
 
@@ -44,20 +46,18 @@ export function barAfter(began: number, bar: number, now: number, least = SOON):
 }
 
 interface Playing {
-  id: FightId;
+  id: LoopedId;
   began: number;
-  a: AudioBufferSourceNode;
-  b: AudioBufferSourceNode;
+  sources: AudioBufferSourceNode[];
   out: GainNode;
   over: GainNode;
   second: boolean;
 }
-interface Loaded {
-  a: AudioBuffer | null;
-  b: AudioBuffer | null;
-  end: AudioBuffer | null;
+interface Loaded extends Partial<Record<FightPart, AudioBuffer | null>> {
   used: number;
 }
+const LOOP: readonly FightPart[] = ['a', 'b'];
+const ENDS: readonly FightPart[] = ['won', 'lost'];
 
 export interface Score {
   /** Once a frame: the place, the fight as it is now, and whether one may be coming (`near`: which piece). `hush`: no calm music now. */
@@ -68,11 +68,11 @@ export interface Score {
   /** The key that is playing (or was last). */
   readonly key: Key;
   /** What sounds now, for the sound room and the tests. */
-  readonly now: { calm: CalmId | null; at: number; resting: number; fight: FightId | null; /** When its first beat falls (the context's seconds). */ began: number; second: boolean; closing: boolean; loaded: FightId[] };
+  readonly now: { calm: CalmId | null; at: number; resting: number; fight: LoopedId | null; /** When its first beat falls (the context's seconds). */ began: number; second: boolean; closing: boolean; loaded: FightId[] };
   /** (The sound room) Nothing plays but what `only` asks for; let go, the first piece comes after `quiet` seconds. */
   hold(on: boolean, quiet?: number): void;
   /** (The sound room) Plays this one at once, whatever the place is; null: none. */
-  only(id: CalmId | FightId | null, how?: { second?: boolean; end?: boolean }): void;
+  only(id: CalmId | LoopedId | null, how?: { second?: boolean; end?: 'won' | 'lost' }): void;
   dispose(): void;
 }
 
@@ -149,46 +149,53 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
   };
 
   // ── the fights ──
-  const loaded = new Map<FightId, Loaded>();
-  const load = (id: FightId): Loaded => {
+  const loaded = new Map<LoopedId, Loaded>();
+  /** Has these parts of it fetched (each once), and says what is here. */
+  const load = (id: LoopedId, parts: readonly FightPart[] = LOOP): Loaded => {
     let l = loaded.get(id);
-    if (!l) {
-      loaded.set(id, (l = { a: null, b: null, end: null, used: ac.currentTime }));
-      const mine = l;
-      for (const part of ['a', 'b', 'end'] as const)
-        void fetchSound(fightFile(id, part), ac.sampleRate).then((b) => {
-          mine[part] = b;
-          if (!b && loaded.get(id) === mine) setTimeout(() => loaded.get(id) === mine && loaded.delete(id), 8000);
-        });
+    if (!l) loaded.set(id, (l = { used: ac.currentTime }));
+    const mine = l;
+    for (const part of id === 'tension' ? (['a'] as const) : parts) {
+      if (mine[part] !== undefined) continue;
+      mine[part] = null;
+      void fetchSound(fightFile(id, part), RATE).then((b) => {
+        mine[part] = b;
+        // (It would not come: asked for again after a while.)
+        if (!b) setTimeout(() => delete mine[part], 8000);
+      });
     }
-    l.used = ac.currentTime;
-    return l;
+    mine.used = ac.currentTime;
+    return mine;
   };
   let playing: Playing | null = null;
   /** The close now sounding: when it is over (context seconds). */
   let closing = 0;
-  /** A fight wanted whose files are still coming. */
-  let due: FightId | null = null;
+  /** A loop wanted whose files are still coming. */
+  let due: LoopedId | null = null;
   const stopFight = (p: Playing, ease: number, at = ac.currentTime): void => {
     glide(p.out, 0, ease, at);
-    for (const s of [p.a, p.b]) s.stop(at + ease * 7);
+    for (const s of p.sources) s.stop(at + ease * 7);
     if (playing === p) playing = null;
   };
-  const startFight = (id: FightId): boolean => {
+  /** The next beat of the loop that plays. */
+  const beatOf = (p: Playing): number => barAfter(p.began, barOf(p.id) / BAR, ac.currentTime);
+  const startFight = (id: LoopedId): boolean => {
     const l = load(id);
-    if (!l.a || !l.b) return false;
+    if (!l.a || (id !== 'tension' && !l.b)) return false;
     const now = ac.currentTime;
     let at = now + SOON;
-    if (playing) at = barAfter(playing.began, barOf(playing.id), now);
-    else if (calm && going === null && !element.paused) {
+    if (playing) {
+      // (On its bar if that is near, else its beat: a shot is not kept waiting.)
+      at = barAfter(playing.began, barOf(playing.id), now);
+      if (at - now > BEAT_WAIT) at = beatOf(playing);
+    } else if (calm && going === null && !element.paused) {
       const t = element.currentTime;
       const beat = beatAfter(BEATS[calm] ?? [], t + SOON);
       if (beat !== null) at = now + (beat - t);
     }
-    // (A new foe takes a bar over at most: a slow bar is not waited out.)
     if (at - now > BEAT_WAIT) at = now + SOON;
     if (playing) stopFight(playing, 0.06, at);
-    putDown(0.7, at);
+    putDown(id === 'tension' ? 2 : 0.7, at);
     const out = ac.createGain();
     out.connect(desk.music);
     const over = ac.createGain();
@@ -204,12 +211,14 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
       s.start(at, LEAD - 0.01);
       return s;
     };
-    playing = { id, began: at, a: src(l.a, out), b: src(l.b, over), out, over, second: false };
-    key = FIGHTS[id].key;
+    const sources = [src(l.a, out)];
+    if (l.b) sources.push(src(l.b, over));
+    playing = { id, began: at, sources, out, over, second: false };
+    key = loopedOf(id).key;
     return true;
   };
-  const playEnd = (id: FightId, at: number): boolean => {
-    const { end } = load(id);
+  const playEnd = (id: FightId, how: 'won' | 'lost', at: number): boolean => {
+    const end = load(id, ENDS)[how];
     if (!end) return false;
     const s = ac.createBufferSource();
     s.buffer = end;
@@ -217,46 +226,57 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
     s.start(at, LEAD - 0.01);
     ending = s;
     closing = at + end.duration - LEAD;
+    // (Won, it ends in the major: what is said over it is said in that.)
+    key = { ...FIGHTS[id].key, minor: how === 'lost' };
     return true;
   };
-  const closeFight = (p: Playing): void => {
-    const at = barAfter(p.began, barOf(p.id), ac.currentTime);
-    stopFight(p, 0.05, at);
-    playEnd(p.id, at);
+  /** The fight ends, on its next beat. `of`: whose end it has, when all that plays is the tension before one. */
+  const endFight = (p: Playing, how: 'won' | 'lost', of: FightId): void => {
+    const at = beatOf(p);
+    // (Its end not here yet: it goes slowly, not cut off.)
+    stopFight(p, playEnd(p.id === 'tension' ? of : p.id, how, at) ? 0.05 : 0.5, at);
   };
   /** (The sound room) A close asked for by itself, its file still coming. */
-  let endDue: FightId | null = null;
+  let endDue: { id: FightId; how: 'won' | 'lost' } | null = null;
   let ending: AudioBufferSourceNode | null = null;
-  let only: { id: CalmId | FightId; second: boolean } | null = null;
+  let only: { id: CalmId | LoopedId; second: boolean } | null = null;
   let held = false;
-  const isFight = (id: CalmId | FightId): id is FightId => id in FIGHTS;
+  /** The fight whose music this is (its end's, when it is over). */
+  let mine: FightId = 'fight-1';
+  const isLoop = (id: CalmId | LoopedId): id is LoopedId => id === 'tension' || id in FIGHTS;
 
   return {
     frame(dt, where, fight, near, hush = false) {
       const now = ac.currentTime;
       if (held) {
-        if (endDue && playEnd(endDue, now + SOON)) endDue = null;
+        if (endDue && playEnd(endDue.id, endDue.how, now + SOON)) endDue = null;
         if (!only) return;
-        if (isFight(only.id) && !playing && closing < now && due) due = startFight(due) ? null : due;
+        if (isLoop(only.id) && !playing && closing < now && due) due = startFight(due) ? null : due;
         if (playing && only.second !== playing.second) {
           playing.second = only.second;
           glide(playing.over, only.second ? 1 : 0, 0.3, barAfter(playing.began, barOf(playing.id), now));
         }
         return;
       }
-      if (near) load(near);
+      if (near) {
+        load('tension');
+        load(near);
+      }
+      if (fight.piece) mine = fight.piece;
       // The fight.
       switch (fight.did) {
+        case 'tense':
         case 'start':
         case 'swap':
-          due = fight.piece;
+          due = fight.did === 'tense' ? 'tension' : fight.piece;
+          if (fight.piece) load(fight.piece);
           // (One that comes in the close of the last cuts it short.)
           if (closing > now && ending) ending.stop(now + 0.3);
           closing = 0;
           break;
         case 'back':
           if (playing) glide(playing.out, 1, 0.25);
-          else due = fight.piece;
+          else due = fight.tense ? 'tension' : fight.piece;
           break;
         case 'away':
           due = null;
@@ -264,19 +284,20 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
           break;
         case 'win':
           due = null;
-          if (playing) closeFight(playing);
+          if (playing) endFight(playing, 'won', mine);
           break;
         case 'lost':
           due = null;
-          if (playing) stopFight(playing, 0.5);
+          if (playing) endFight(playing, 'lost', mine);
           break;
         default:
       }
       if (due && startFight(due)) due = null;
       if (fight.phase === 'calm' && playing) stopFight(playing, 0.3);
       if (playing) {
-        load(playing.id);
-        if (fight.second && !playing.second) {
+        // (Its ends are brought once it is on.)
+        load(playing.id, playing.id === 'tension' ? LOOP : [...LOOP, ...ENDS]);
+        if (fight.second && !playing.second && playing.id !== 'tension') {
           playing.second = true;
           const at = barAfter(playing.began, barOf(playing.id), now);
           playing.over.gain.setValueAtTime(0, at);
@@ -334,7 +355,7 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
       return key;
     },
     get now() {
-      return { calm: going === null ? calm : null, at: element.currentTime, resting: Math.max(0, rest), fight: playing?.id ?? null, began: playing?.began ?? 0, second: playing?.second ?? false, closing: closing > ac.currentTime, loaded: [...loaded].filter(([, l]) => l.a && l.b).map(([id]) => id) };
+      return { calm: going === null ? calm : null, at: element.currentTime, resting: Math.max(0, rest), fight: playing?.id ?? null, began: playing?.began ?? 0, second: playing?.second ?? false, closing: closing > ac.currentTime, loaded: [...loaded].filter(([, l]) => l.a && l.b).flatMap(([id]) => (id === 'tension' ? [] : [id])) };
     },
     hold(on, quiet = 1) {
       if (on === held) return;
@@ -360,15 +381,15 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
         rest = 1;
         return;
       }
-      if (isFight(id)) {
-        if (how.end) {
+      if (isLoop(id)) {
+        if (how.end && id !== 'tension') {
           only = null;
           due = null;
           if (calm) stopCalm();
-          if (playing?.id === id) closeFight(playing);
+          if (playing?.id === id && load(id, ENDS)[how.end]) endFight(playing, how.end, id);
           else {
             if (playing) stopFight(playing, 0.1);
-            endDue = id;
+            endDue = { id, how: how.end };
           }
           return;
         }
