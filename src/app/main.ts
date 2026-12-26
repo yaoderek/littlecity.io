@@ -1488,8 +1488,17 @@ function calmNow(now: number): boolean {
 }
 /** The page's own work in the frame before (ms), and whether the pacer decided in it. */
 let frameWork = 0, paced = false;
+/** (Platform 36) The line at `?fps` (./fps.ts), and what it says changed last. */
+let tellFps: ((gap: number) => void) | null = null, lastGiven = '';
+const sharpOf = (level: number): number => (qualities[level]?.pixelRatio ?? 1) * (qualities[level]?.superSample ?? 1);
+if (lightsBoot && params.has('fps'))
+  void import('./fps').then(({ fpsLine }) => {
+    tellFps = fpsLine(() => ({ level: graphicsChoice === 'auto' ? `Auto · ${graphicsNow}` : graphicsNow, sharp: sharpOf(view.quality?.().level ?? 0), page: frameWork, card: pacer?.cardTime ?? 0, last: lastGiven }));
+  });
 /** Draws at another level from now on, and remembers it for the next visit (not one that is only being tried). */
 function drawAt(level: number): void {
+  const was = view.quality?.().level ?? 0;
+  if (was !== level) lastGiven = `sharpness ${sharpOf(was)}x to ${sharpOf(level)}x`;
   view.setQuality?.(level);
   if (qualities[level]?.rough) slowDevice();
   setLifeLow(qualities[level]?.rough === true);
@@ -1623,6 +1632,7 @@ function frame(now: number): void {
     framesOf(paced ? pacer.every * pacer.refresh : undefined);
   }
   frameDrawn(now - last, view.quality?.().level ?? 0);
+  tellFps?.(now - last);
   if (settled && !isFilming()) offerAuto(now - last);
   if (governor && !paced && settled) {
     // A change of sharpness waits for the picture to be moving, where it does not show.

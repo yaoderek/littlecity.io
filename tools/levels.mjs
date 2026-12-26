@@ -42,16 +42,21 @@ try {
         window.__work.push(performance.now() - a);
       });
     });
-    await page.goto(`http://127.0.0.1:${port}/?empire=new&seed=7&opening=0&graphics=high&ready=${scene}`, { waitUntil: 'load' });
-    await page.waitForFunction(() => window.__lc?.graphics && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 45000, polling: 200 });
-    if (helm) await page.evaluate(() => window.__lc.sea?.takeHelm());
-    if (flags.cpu) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(flags.cpu) });
-    await page.waitForTimeout(2500);
+    const open = async (s) => {
+      await page.goto(`http://127.0.0.1:${port}/?empire=new&seed=7&opening=0&graphics=${typeof s === 'string' ? s : 'high'}&ready=${scene}`, { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__lc?.graphics && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 45000, polling: 200 });
+      if (helm) await page.evaluate(() => window.__lc.sea?.takeHelm());
+      if (flags.cpu) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(flags.cpu) });
+      await page.waitForTimeout(name === 'fly' ? 300 : 2500);
+    };
     const states = flags.levels ? { low: 'low', medium: 'medium', high: 'high', ultra: 'ultra' } : LINES;
+    await open(Object.values(states)[0]);
     const got = Object.fromEntries(Object.keys(states).map((k) => [k, []]));
     for (let r = 0; r < rounds; r++)
       for (const [k, s] of Object.entries(states)) {
-        got[k].push(await page.evaluate(async ({ s, ms, times }) => {
+        // (A flight is soon over: each state sees the same moment of its own.)
+        if (name === 'fly' && (r || k !== Object.keys(states)[0])) await open(s);
+        got[k].push(await page.evaluate(async ({ s, ms, times, fly }) => {
           const lc = window.__lc, wait = (n) => new Promise((f) => setTimeout(f, n));
           if (typeof s === 'string') lc.graphics.choose(s);
           else {
@@ -59,7 +64,7 @@ try {
             lc.graphics.put(d);
             lc.view.setQuality(q ?? 1);
           }
-          await wait(typeof s === 'string' ? 2200 : 1050);
+          await wait(fly ? 700 : typeof s === 'string' ? 2200 : 1050);
           window.__work.length = 0;
           lc.view.profileGpu(true);
           const gaps = [];
@@ -83,7 +88,7 @@ try {
           }
           const st = lc.view.stats();
           return { cost: Math.min(...cost.slice(1)), gpu: passes, work: window.__work.filter((x) => x > 0.3), gaps: gaps.slice(2), quality: lc.view.quality().level, cardMB: Math.round((st.gpu?.bytes ?? 0) / 1048576), heapMB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576), tris: st.triangles };
-        }, { s, ms, times }));
+        }, { s, ms, times, fly: name === 'fly' }));
         if (flags.shots && r === 0) {
           fs.mkdirSync(String(flags.shots), { recursive: true });
           await page.screenshot({ path: path.join(String(flags.shots), `${name}-${k.replace(' ', '')}.png`) });
