@@ -6,7 +6,7 @@
 import { firstCorner } from '@/render/first-corner';
 import type { Bent } from './arm';
 import type { Packed } from './pack';
-import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, SURGE_F, SURGE_V, THING_F, THING_V, WALL_F, WALL_V } from './glsl';
+import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, SURGE_F, SURGE_V, THING_F, THING_V, TIDE_F, WALL_F, WALL_V } from './glsl';
 import { lensOf, type Eye, type Lens, type M4, mul, type V3 } from './maths';
 
 type Num = number | readonly number[] | Float32Array;
@@ -145,6 +145,7 @@ const SOURCES = {
   puff: [PUFF_V, PUFF_F],
   shade: [THING_V, SHADE_F],
   wall: [WALL_V, WALL_F],
+  tide: [WALL_V, TIDE_F],
   many: [MANY_V, MANY_F],
   surge: [SURGE_V, SURGE_F],
 } as const;
@@ -407,8 +408,8 @@ export class InkStage {
     const gl = this.gl, dpr = Math.min(2, window.devicePixelRatio || 1);
     const cw = Math.max(2, Math.round(this.canvas.clientWidth * dpr)), ch = Math.max(2, Math.round(this.canvas.clientHeight * dpr));
     if (this.canvas.width !== cw || this.canvas.height !== ch) [this.canvas.width, this.canvas.height] = [cw, ch];
-    // (A screen of two pixels to a point is already fine: never drawn larger than itself there.)
-    const s = dpr > 1.4 ? Math.min(1, this.scale) * Math.min(1, 1.6 / dpr) : this.scale;
+    // (A screen of two pixels to a point, or a very large one, is already fine: never drawn larger than itself there.)
+    const s = dpr > 1.4 ? Math.min(1, this.scale) * Math.min(1, 1.6 / dpr) : this.scale * (ch > 1200 ? 0.8 : 1);
     const w = Math.max(2, Math.round(cw * s)), h = Math.max(2, Math.round(ch * s));
     if (w === this.w && h === this.h) return;
     [this.w, this.h] = [w, h];
@@ -560,8 +561,8 @@ export class InkStage {
     gl.drawElements(gl.TRIANGLES, this.grid.n, gl.UNSIGNED_INT, 0);
   }
 
-  wall(m: M4, told: Told): void {
-    const gl = this.gl, p = this.use('wall');
+  wall(m: M4, told: Told, near = false): void {
+    const gl = this.gl, p = this.use(near ? 'tide' : 'wall');
     p.set('uM', m);
     p.all(told);
     gl.bindVertexArray(this.sheet.vao);

@@ -1,30 +1,30 @@
-// A film's sound (Slice 07; any drawn film may use it): what is heard is written down against the film's own clock, and this plays it on
-// a mixing desk of its own (../sound/desk.ts: the Empire's sounds and its piano, under the player's own volumes). Owner: Slice.
+// A film's sound (Look 06): made whole beforehand to the film's own beats (tools/music/opening.py) and played beside its clock, on a
+// mixing desk of its own (../sound/desk.ts), under the player's own volumes. Owner: Look.
 //
-//   hits     one sound of the bank each, once, as the clock passes it
-//   notes    of the game's piano, the same
-//   beds     how loud each loop is, as points the level is drawn between
-//   tone     one low note that is made here, not recorded (a great lamp turning, something breathing): how loud, how high
-//   still    moments when everything stops dead
+//   tracks   the score, and what is heard of the world: two files, each under its own switch
+//   beds     loops of the bank under them, as points the level is drawn between: what may go on while the film's clock waits
 //
-// It never keeps a film waiting: what has not come when its moment does is not heard, and where there is no sound it does nothing.
+// The film's clock leads. Where it waits the tracks go quiet and come in again with it; where it leaps (a tap, a page left and come back
+// to, a file that came late) they are taken up again at the new place. It never keeps a film waiting, and where there is no sound it does nothing.
 
 import { soundOn } from '@/life/sound/volume';
-import { BANK, type LoopId, type SoundId } from '../sound/bank';
-import { createDesk, type Desk } from '../sound/desk';
+import type { LoopId } from '../sound/bank';
+import { createDesk, fetchSound, type Desk } from '../sound/desk';
 
-/** When (seconds of the film), what, how loud (1), how high (1: as recorded). */
-export type Hit = readonly [t: number, id: SoundId, gain?: number, rate?: number];
-/** When, which note (MIDI), how hard (0 to 1), how long it is held (seconds). */
-export type Key = readonly [t: number, midi: number, hard: number, held?: number];
-type Point = readonly [t: number, level: number];
+export type Point = readonly [t: number, level: number];
+export interface Track {
+  /** Under public/. */
+  file: string;
+  under: 'music' | 'sounds';
+  /** What it is decoded at (samples a second): a minute of both is under 20 MB held. */
+  rate: number;
+  gain: number;
+}
 export interface FilmScore {
-  hits: readonly Hit[];
-  notes: readonly Key[];
+  tracks: readonly Track[];
   beds: Partial<Record<LoopId, readonly Point[]>>;
-  still: readonly number[];
-  /** At a moment: how loud (0 to 1) and how high (Hz). */
-  tone?(t: number): { level: number; hz: number };
+  /** What still rings after the film's end (seconds). */
+  ring: number;
 }
 
 /** A line of points read at `t` (flat before its first and after its last). */
@@ -36,88 +36,98 @@ export function levelAt(line: readonly Point[], t: number): number {
   }
   return line.at(-1)![1];
 }
-/** What the clock passed on its way from `was` to `t`: nothing if it leapt (a tap, a page left and come back to). */
-export const passed = <T extends readonly [number, ...unknown[]]>(list: readonly T[], was: number, t: number): T[] => (t <= was || t - was > 0.4 ? [] : list.filter(([at]) => at > was && at <= t));
 
-/** Too soft to hear: it only has a loop's file fetched before it is wanted. */
-const COMING = 0.0015;
+/** This far from the film's clock a track is taken up again at the right place (seconds); the clock standing still this long, it goes quiet. */
+const ADRIFT = 0.09, STILL = 0.12;
+interface Playing {
+  src: AudioBufferSourceNode;
+  out: GainNode;
+  /** The context's second at which the film's second 0 was, or would have been. */
+  zero: number;
+}
 
 export class FilmSound {
   private desk: Desk | null = null;
-  private hum: { a: OscillatorNode; b: OscillatorNode; out: GainNode } | null = null;
+  private readonly tracks: { of: Track; buffer: AudioBuffer | null; now: Playing | null }[];
   private was = -1;
+  private stood = 0;
   private readonly hidden = (): void => {
     const ac = this.desk?.ac;
     if (ac) void (document.hidden ? ac.suspend() : ac.resume()).catch(() => undefined);
   };
 
   constructor(private readonly score: FilmScore) {
+    this.tracks = score.tracks.map((of) => ({ of, buffer: null, now: null }));
     if (typeof AudioContext === 'undefined' || !soundOn()) return;
     try {
       this.desk = createDesk();
     } catch {
       return;
     }
-    for (const g of new Set(score.hits.map(([, id]) => BANK[id].group))) this.desk.want(g);
-    if (score.notes.length) this.desk.want('piano');
+    for (const t of this.tracks) void fetchSound(t.of.file, t.of.rate).then((b) => (t.buffer = this.desk && b));
     document.addEventListener('visibilitychange', this.hidden);
   }
 
-  /** The film stands at `t`; `level`: all of its beds and its tone brought down together (a tap: 0 as the paper comes); `music` false: none of its notes. */
+  /** Its files are here (a film does not wait for them; the sound room does). */
+  get ready(): boolean {
+    return this.tracks.every((k) => k.buffer);
+  }
+  /** The film stands at `t`; `level`: all of it brought down together (a tap: 0 as the paper comes); `music` false: none of its score. */
   at(t: number, level = 1, music = true): void {
-    const d = this.desk, s = this.score;
+    const d = this.desk;
     if (!d) return;
-    for (const id of Object.keys(s.beds) as LoopId[]) d.loop(id, Math.max(t < s.beds[id]!.at(-1)![0] ? COMING : 0, levelAt(s.beds[id]!, t) * level), 0.12);
-    this.toneAt(t, level);
-    if (passed(s.still.map((x) => [x] as const), this.was, t).length) d.still(0.12);
-    for (const [, id, gain = 1, rate = 1] of passed(s.hits, this.was, t)) if (level > 0.5) d.play(id, null, { gain, rate });
-    const notes = passed(s.notes, this.was, t);
-    if (music && notes.length) d.notes(notes.map(([, midi, hard, held = 2.6]) => ({ midi, hard, held, at: 0 })));
+    for (const id of Object.keys(this.score.beds) as LoopId[]) d.loop(id, levelAt(this.score.beds[id]!, t) * level, 0.12);
+    const now = d.ac.currentTime;
+    if (t !== this.was) this.stood = now;
     this.was = t;
+    if (d.ac.state === 'running')
+      for (const k of this.tracks) {
+        const quiet = now - this.stood > STILL || level < 0.02 || (k.of.under === 'music' && !music);
+        if (quiet) this.stop(k, 0.12);
+        else if (k.buffer && t < k.buffer.duration - 0.1) {
+          // (What is played now is heard a little later: so much further on it is begun.)
+          const zero = now + 0.01 - t - (d.ac.outputLatency || 0);
+          if (k.now && Math.abs(k.now.zero - zero) > ADRIFT) this.stop(k, 0.05);
+          k.now ??= this.start(d, k.of, k.buffer, zero);
+          k.now.out.gain.setTargetAtTime(k.of.gain * level, now, 0.03);
+        }
+      }
     d.frame();
   }
   /** Everything sounding dies away: the film was cut short here. */
   still(seconds = 0.3): void {
-    this.desk?.still(seconds);
+    for (const k of this.tracks) this.stop(k, seconds / 3);
   }
-  /** The film is over: what still sounds dies away, and then the desk is let go. */
-  release(): void {
+  /** The film is over: what still rings is let ring (`cut`: it is not), and then the desk is let go. */
+  release(cut = false): void {
     const d = this.desk;
     if (!d) return;
     this.desk = null;
     document.removeEventListener('visibilitychange', this.hidden);
     for (const id of Object.keys(this.score.beds) as LoopId[]) d.loop(id, 0, 1.6);
-    this.hum?.out.gain.setTargetAtTime(0, d.ac.currentTime, 0.2);
+    if (cut) this.still(0.6);
     setTimeout(() => {
-      this.hum?.a.stop();
-      this.hum?.b.stop();
+      this.still(0.02);
+      for (const k of this.tracks) k.buffer = null;
       d.dispose();
-    }, 3200);
+    }, 1000 * (cut ? 2 : Math.max(2, this.score.ring)));
   }
 
-  private toneAt(t: number, level: number): void {
-    const d = this.desk!, want = this.score.tone?.(t);
-    if (!want || d.ac.state !== 'running') return;
-    const ac = d.ac, now = ac.currentTime, loud = d.soundsOn ? want.level * level : 0;
-    if (!this.hum) {
-      if (loud < 0.002) return;
-      // Two soft notes a fifth apart, a hair out of tune, so that it turns; what is sharp in them taken off.
-      const a = ac.createOscillator(), b = ac.createOscillator(), low = ac.createBiquadFilter(), out = ac.createGain(), under = ac.createGain();
-      a.type = 'triangle';
-      b.type = 'sine';
-      low.type = 'lowpass';
-      low.frequency.value = 620;
-      under.gain.value = 0.55;
-      out.gain.value = 0;
-      a.connect(low);
-      b.connect(under).connect(low);
-      low.connect(out).connect(d.music);
-      a.start();
-      b.start();
-      this.hum = { a, b, out };
-    }
-    this.hum.a.frequency.setTargetAtTime(want.hz, now, 0.05);
-    this.hum.b.frequency.setTargetAtTime(want.hz * 1.503, now, 0.05);
-    this.hum.out.gain.setTargetAtTime(loud, now, 0.05);
+  private start(d: Desk, of: Track, buffer: AudioBuffer, zero: number): Playing {
+    const src = d.ac.createBufferSource(), out = d.ac.createGain(), at = d.ac.currentTime + 0.01;
+    src.buffer = buffer;
+    out.gain.value = 0;
+    src.connect(out).connect(of.under === 'music' ? d.music : d.sounds);
+    src.start(at, Math.max(0, at - zero));
+    return { src, out, zero };
+  }
+  private stop(k: { now: Playing | null }, ease: number): void {
+    const p = k.now;
+    if (!p) return;
+    k.now = null;
+    const t = p.src.context.currentTime;
+    p.out.gain.cancelScheduledValues(t);
+    p.out.gain.setTargetAtTime(0, t, ease);
+    p.src.stop(t + ease * 6);
   }
 }

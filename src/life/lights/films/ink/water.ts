@@ -10,6 +10,10 @@ const WHITE: V3 = hue('#f4f7ff');
 /** The great wave's section as it rises, and as it stands over her: how far out, how high; foot, face, lip. */
 const RISE: readonly (readonly [number, number])[] = [[2.2, 0], [1.6, 0.03], [1.15, 0.1], [0.82, 0.22], [0.58, 0.38], [0.42, 0.56], [0.32, 0.74], [0.28, 0.89], [0.27, 0.98], [0.23, 1.0], [0.16, 0.98], [0.08, 0.93], [0, 0.86], [-0.1, 0.77]];
 const CURL: readonly (readonly [number, number])[] = [[2.15, 0.002], [1.5, 0.02], [0.98, 0.075], [0.62, 0.19], [0.41, 0.36], [0.3, 0.55], [0.3, 0.73], [0.4, 0.88], [0.58, 0.975], [0.78, 0.985], [0.95, 0.92], [1.05, 0.82], [1.09, 0.72], [1.1, 0.64]];
+/** Its back, from the lip's end over its top and down to the sea behind: as it rises, and as it breaks. */
+const BACK0: readonly (readonly [number, number])[] = [[-0.1, 0.77], [-0.16, 0.72], [-0.24, 0.66], [-0.33, 0.59], [-0.43, 0.52], [-0.55, 0.44], [-0.68, 0.36], [-0.83, 0.28], [-1, 0.21], [-1.2, 0.145], [-1.42, 0.09], [-1.66, 0.045], [-1.95, 0.01], [-2.3, -0.02]];
+const BACK1: readonly (readonly [number, number])[] = [[1.1, 0.64], [1.17, 0.76], [1.14, 0.9], [1.02, 1.01], [0.82, 1.07], [0.58, 1.08], [0.32, 1.02], [0.05, 0.9], [-0.25, 0.73], [-0.58, 0.53], [-0.95, 0.33], [-1.35, 0.16], [-1.8, 0.04], [-2.3, -0.02]];
+export const back = (k: number): number[][] => BACK0.map((a, i) => [lerp(a[0], BACK1[i]![0], k), lerp(a[1], BACK1[i]![1], k)]);
 export const profile = (k: number): number[][] => RISE.map((a, i) => [lerp(a[0], CURL[i]![0], k), lerp(a[1], CURL[i]![1], k)]);
 function section(prof: readonly number[][], v: number): [number, number] {
   const s = clamp(v) * 13, i = Math.min(12, Math.floor(s)), f = s - i, a = prof[Math.max(0, i - 1)]!, b = prof[i]!, c = prof[i + 1]!, d = prof[Math.min(13, i + 2)]!;
@@ -28,15 +32,36 @@ export interface Wall {
   seed: number;
   /** How much white water hangs down it, and an eye in it: u, v, half its breadth, how open; where it looks. */
   foam?: number;
+  /** A long one that is seen from over it: how ragged its lip is, how far its ends bend back, how far its heaps have run along it. It has a back. */
+  ragged?: { k: number; bend: number; run: number };
+  /** Seen from over its lip (1): the claws on its face are left out, its back has its own. */
+  over?: number;
   /** How much of its white water is there at all (1; 0: a bare back, going under). */
   white?: number;
   eye?: { u: number; v: number; r: number; open: number; look?: readonly [number, number]; glow?: number; beast?: number } | null;
 }
 /** A point of the wall (./../../films/ink/glsl.ts WALL_SUM `wallAt`). */
-export function wallAt(w: Wall, prof: readonly number[][], u: number, v: number): V3 {
+export function wallAt(w: Wall, prof: readonly number[][], u: number, v: number, behind = false): V3 {
   const j = 0.5 * Math.sin(u * 3.1 + w.seed) + 0.3 * Math.sin(u * 7.3 + 2 * w.seed), tall = w.tall * (1 - w.fall * smooth(0.1, 1, Math.abs(u))) * (1 + 0.07 * j), q = section(prof, v);
-  const x = u * w.long, z = q[0] * w.tall * (1 + 0.12 * j * v) - w.tall * 0.35 * u * u, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
-  return [w.at[0] + x * c + z * s, w.at[1] + q[1] * tall, w.at[2] - x * s + z * c];
+  const x = u * w.long, r = w.ragged, up = behind ? 1 - 0.75 * v : smooth(0.35, 0.75, v), ph = r?.run ?? 0;
+  const a = r ? 0.5 * Math.sin(x * 0.047 + ph * 0.6) + 0.3 * Math.sin(x * 0.121 - ph * 0.9 + 1.7) + 0.2 * Math.sin(x * 0.29 + ph * 1.4 + 0.6) : 0, b = r ? (0.6 * Math.sin(x * 0.083 - ph * 0.7 + 2.4) + 0.4 * Math.sin(x * 0.21 + ph * 1.1)) * smooth(4, 46, Math.abs(x - 8)) : 0;
+  const z = q[0] * w.tall * (1 + 0.12 * j * v) + (r ? r.k * w.tall * 0.13 * b * up : 0) - (r ? r.bend : w.tall * 0.35) * u * u, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
+  return [w.at[0] + x * c + z * s, w.at[1] + q[1] * tall * (1 + (r?.k ?? 0) * 0.2 * a * up), w.at[2] - x * s + z * c];
+}
+
+/** How high the wave stands over a place: its back, and its face from half way up. */
+export function overAt(w: Wall, x: number, z: number): number {
+  const u = (x - w.at[0]) / w.long;
+  let y = -1e3;
+  for (const [p, behind] of [[back(w.curl), true], [profile(w.curl), false]] as const) {
+    let a = wallAt(w, p, u, behind ? 0 : 0.45, behind);
+    for (let i = 1; i <= 26; i++) {
+      const b = wallAt(w, p, u, behind ? i / 26 : 0.45 + (0.55 * i) / 26, behind);
+      if ((a[2] - z) * (b[2] - z) <= 0) y = Math.max(y, lerp(a[1], b[1], (a[2] - z) / (a[2] - b[2] || 1)));
+      a = b;
+    }
+  }
+  return y;
 }
 
 /** Where a boat lies on the wall's foot, and how that runs under her. */
@@ -65,19 +90,23 @@ export class Water {
   /** The great wave, its white claws, and the drops that hang about its lip. */
   wall(w: Wall, t: number, dropsAll = 1, bare = false, near = false): void {
     const prof = profile(w.curl), two = Math.floor(t * 12) / 12, e = w.eye, white = w.white ?? 1;
-    this.ink.wall(pose(w.at[0], w.at[1], w.at[2], w.yaw), {
-      uProf: prof, uWall: [w.tall, w.long, w.fall, w.seed],
+    const told0 = {
+      uProf: prof, uWallB: w.ragged ? [w.ragged.k, w.ragged.bend, w.ragged.run, 0] : [0, 0, 0, 0], uWall: [w.tall, w.long, w.fall, w.seed],
       uWallC: [hue('#050916'), hue('#0c1a3c'), hue('#1c4374'), hue('#4f9dbb'), WHITE], uWallK: [bare ? 3 : lerp(1.6, 0.735, white), 1, bare ? 0 : 0.8, (w.foam ?? 0.7) * white],
       uEyeAt: e ? [e.u, e.v, e.r, e.open] : [0, 0, 0, 0], uEyeK: e ? [e.look?.[0] ?? 0, e.look?.[1] ?? 0, e.glow ?? 1, e.beast ?? 1] : [0, 0, 0, 0],
-      uNear: near ? 1 : 0, uEyeC: [hue('#fff6b8'), hue('#ffc21f'), hue('#ff5a1a'), hue('#ff7a2a')],
-    });
+      uEyeC: [hue('#fff6b8'), hue('#ffc21f'), hue('#ff5a1a'), hue('#ff7a2a')],
+    }, m0 = pose(w.at[0], w.at[1], w.at[2], w.yaw);
+    const behind = (): void => this.ink.wall(m0, { ...told0, uProf: back(w.curl), uWallB: [w.ragged?.k ?? 0, w.ragged?.bend ?? 0, w.ragged?.run ?? 0, 1], uWallK: [0.62, 1, 0, 0.95] }, near), above = w.over ?? 0;
+    if (above >= 0.5) behind();
+    this.ink.wall(m0, told0, near);
+    if (above > 0 && above < 0.5) behind();
     if (bare || white <= 0) return;
     // Claws along the lip, in three ranks: the great ones at its edge, smaller behind and above.
     // (Always as many, so that each keeps its place from one drawing to the next.)
     const n = near ? 400 : 230, data = [0, 1, 2].map(() => new Float32Array(n * 12)), count = [0, 0, 0];
     for (let i = 0; i < n; i++) {
-      const rank = i % 3, k = i % 3 === 0 ? 0 : 1 + (i % 2), u = -1 + (2 * (i + hash(i, w.seed))) / n, v = rank === 0 ? 0.985 : rank === 1 ? 0.9 + 0.06 * hash(i, 5) : 0.74 + 0.14 * hash(i, 6);
-      const p = wallAt(w, prof, u, v), near = 1 - 0.55 * Math.abs(u), size = w.tall * (rank === 0 ? 0.15 : rank === 1 ? 0.1 : 0.062) * (0.6 + 0.75 * hash(i, 7)) * near * (0.35 + 0.65 * Math.max(0.45, w.curl)) * white;
+      const rank = i % 3, k = i % 3 === 0 ? 0 : 1 + (i % 2), a0 = -1 + (2 * (i + hash(i, w.seed))) / n, u = w.ragged ? a0 * lerp(0.3, 0.85, a0 * a0) : a0, v = rank === 0 ? 0.985 : rank === 1 ? 0.9 + 0.06 * hash(i, 5) : 0.74 + 0.14 * hash(i, 6);
+      const p = wallAt(w, prof, u, v), near = 1 - 0.55 * Math.abs(u), size = w.tall * (rank === 0 ? 0.15 : rank === 1 ? 0.1 : 0.062) * (0.6 + 0.75 * hash(i, 7)) * near * (0.35 + 0.65 * Math.max(0.45, w.curl)) * white * (rank ? 1 - (w.over ?? 0) : 1);
       const roll = (hash(i, 8) - 0.5) * 0.9 + 0.06 * Math.sin(two * 5 + i), yaw = w.yaw + (hash(i, 9) - 0.5) * 0.8 + (hash(i, 11) > 0.5 ? Math.PI : 0), pitch = -0.35 + 0.5 * hash(i, 12);
       const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
       // (yaw, then pitch, then roll, as a quaternion)
@@ -113,6 +142,33 @@ export class Water {
     if (!m) return;
     this.ink.place(this.drops, d, m, true);
     this.ink.crowd(this.drops, { uManyC: WHITE, uManyShade: hue('#a9c4ec'), uManyInk: 0.5 });
+  }
+  /**
+   * A sheet of water thrown across before the eye: a torn front and what trails after it, `k` from -1 (coming) to 1 (gone), 0 as it is over
+   * the middle of the picture; the way it goes (x, y, in the picture). It hides what is behind it for a moment, and what is there after comes out of it.
+   */
+  sheet(e: Eye, k: number, way: readonly [number, number], aspect: number, seed: number, near = 3, full = 1): void {
+    if (Math.abs(k) >= 1) return;
+    const f = unit(sub(e.at, e.eye)), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), high = Math.tan((e.fov * Math.PI) / 360) * near * (aspect < 1.15 ? Math.min(1.7, Math.sqrt(1.15 / aspect) * 1.06) : 1), wide = high * aspect, reach = Math.abs(way[0]) * wide + Math.abs(way[1]) * high, across = Math.abs(way[0]) * high + Math.abs(way[1]) * wide;
+    const n = Math.round(240 * full), d = [0, 1, 2].map(() => new Float32Array(n * 12)), count = [0, 0, 0], drops = new Float32Array(60 * 12), front = k * (2.6 * reach + 0.6 * high);
+    for (let i = 0; i < n + 60; i++) {
+      const drop = i >= n, back = drop ? -0.7 * hash(i, seed) : hash(i, seed) ** 1.25 * 2.1 * reach * lerp(0.4, 1, full), a = (hash(i, seed + 1) * 2 - 1) * 1.2 * across, torn = 0.35 * high * Math.sin((a / high) * 3.1 + seed) + 0.18 * high * Math.sin((a / high) * 7.7 + seed * 2);
+      const p = front - back + torn + 0.6 * reach, x = way[0] * p - way[1] * a, y = way[1] * p + way[0] * a, z = near * (0.12 * hash(i, seed + 2));
+      if (Math.abs(x) > wide * 1.5 || Math.abs(y) > high * 1.6) continue;
+      const at = add(add(add(e.eye, f, near + z), r, x), u, y), size = high * (drop ? 0.012 + 0.04 * hash(i, seed + 3) ** 3 : (0.34 + 0.4 * hash(i, seed + 3)) * lerp(0.45, 1, full) * (1 - 0.35 * (back / (2.1 * reach)))), turn = Math.atan2(way[1], way[0]) + (hash(i, seed + 4) - 0.5) * 1.5, h = Math.atan2(-f[0], -f[2]) / 2, ch = Math.cos(h), sh = Math.sin(h), cz = Math.cos(turn / 2), sz = Math.sin(turn / 2);
+      const o = [...at, size, sh * sz, sh * cz, ch * sz, ch * cz, 0, 1 + (i % 7), 0, 0];
+      if (drop) drops.set(o, count[2]!++ * 12);
+      else d[i % 2]!.set(o, count[i % 2]!++ * 12);
+    }
+    const told = { uManyC: WHITE, uManyShade: hue('#5f8fd0'), uManyInk: 1 };
+    for (const c of [0, 1]) if (count[c]) {
+      this.ink.place(this.claws[c]!, d[c]!, count[c]!, true);
+      this.ink.crowd(this.claws[c]!, told);
+    }
+    if (count[2]) {
+      this.ink.place(this.drops, drops, count[2]!, true);
+      this.ink.crowd(this.drops, told);
+    }
   }
   /** White water flung up from a point: gobs of it, thrown and falling. */
   spray(at: V3, way: V3, s: number, n: number, size: number, seed: number, shade = hue('#6f8fc4'), ink = 1): void {

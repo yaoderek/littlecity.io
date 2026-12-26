@@ -69,8 +69,8 @@ export interface Score {
   readonly key: Key;
   /** What sounds now, for the sound room and the tests. */
   readonly now: { calm: CalmId | null; at: number; resting: number; fight: FightId | null; /** When its first beat falls (the context's seconds). */ began: number; second: boolean; closing: boolean; loaded: FightId[] };
-  /** (The sound room) Nothing plays but what `only` asks for. */
-  hold(on: boolean): void;
+  /** (The sound room) Nothing plays but what `only` asks for; let go, the first piece comes after `quiet` seconds. */
+  hold(on: boolean, quiet?: number): void;
   /** (The sound room) Plays this one at once, whatever the place is; null: none. */
   only(id: CalmId | FightId | null, how?: { second?: boolean; end?: boolean }): void;
   dispose(): void;
@@ -336,14 +336,14 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
     get now() {
       return { calm: going === null ? calm : null, at: element.currentTime, resting: Math.max(0, rest), fight: playing?.id ?? null, began: playing?.began ?? 0, second: playing?.second ?? false, closing: closing > ac.currentTime, loaded: [...loaded].filter(([, l]) => l.a && l.b).map(([id]) => id) };
     },
-    hold(on) {
+    hold(on, quiet = 1) {
       if (on === held) return;
       held = on;
       if (playing) stopFight(playing, 0.3);
       if (calm) stopCalm();
       only = null;
       due = null;
-      rest = 1;
+      rest = quiet;
     },
     only(id, how = {}) {
       const now = ac.currentTime;
