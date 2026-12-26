@@ -331,8 +331,9 @@ export class Crag {
       if (!f || this.held[j] || (!this.rock[j] && levelAt(this.t, x + dx, z + dz) > 0)) continue;
       const [lo, , , out] = unface(f), tall = hi - lo;
       if (out < 0 || tall < 2.9 * CELL_H || rand(seed, 'pillar', x, z, s) > 0.15) continue;
-      const w = 0.6 + 0.4 * rand(seed, 'pw', x, z, s), at = rand(seed, 'pa', x, z, s) * (1 - w), far = 0.16 + 0.26 * rand(seed, 'po', x, z, s);
-      const y = lo + tall * (0.62 + 0.34 * rand(seed, 'ph', x, z, s));
+      // (On a low face a squat block at its foot: a slab nearly as high as the face looks like a door.)
+      const low = tall < 5.5 * CELL_H, w = (low ? 0.75 : 0.5) + 0.25 * rand(seed, 'pw', x, z, s), at = rand(seed, 'pa', x, z, s) * (1 - w), far = (low ? 0.35 : 0.2) + 0.25 * rand(seed, 'po', x, z, s);
+      const y = lo + tall * (low ? 0.2 + 0.25 * rand(seed, 'ph', x, z, s) : 0.72 + 0.24 * rand(seed, 'ph', x, z, s));
       const u0 = (dx ? z : x) + at, p = (dx ? x : z) + (dx + dz > 0 ? 1 : 0), q = p + (dx + dz) * far;
       this.prism(b, dx ? Math.min(p, q) : u0, dx ? u0 : Math.min(p, q), dx ? Math.max(p, q) : u0 + w, dx ? u0 + w : Math.max(p, q), lo, y, dx ? (dx > 0 ? 'w' : 'e') : dz > 0 ? 'n' : 's');
     }
