@@ -7,6 +7,12 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+rocket-first | NEW: your first firework rocket | Press V, then fly it with WASD. Click to burst it.
+rocket-night | NEW: rockets by night | Over a small fleet. Each one has other colours.
+rocket-home | NEW: a rocket over your own town | People look up and cheer. Nothing breaks.
+send-home | NEW: send her home | On her card, the map or the Fleet list. H at the helm sails you home.
+mending | NEW: ships heal | In seconds in harbour, slowly by themselves at sea.
+raid-waits | NEW: no raids while you are away | Sail home: you get about three minutes of peace first.
 fly-clouds | NEW: fly through the clouds | Hold W. The cloud swells, closes round you, then opens on the Great Lighthouse.
 turn-it | NEW: R turns what stands | Point at any building and press R. Guns turn too.
 take-back | NEW: take anything back | Right-click a building, or undo. All of it returns to your bar.
@@ -28,7 +34,7 @@ kraken-head | NEW: the kraken's music | A boss has its own.
 far-sail | NEW: sailing music | Take the helm and sail past the shore: surf, gulls, wind, sails.
 dusk | NEW: a town you can hear | Place a house and listen: hammers, voices, birds, the evening bell.
 town-night-raid | NEW: a raid at night | The music tightens as they come in, and breaks with the first shots.
-missile-great | NEW: the missile, with its own sound | Sound on. Launch, the boom as it goes through the speed of sound, the last seconds, the hit, the tower coming down.
+missile-great | NEW: the missile, through a cloud | Every flight goes through one now. Sound on. Launch, the boom as it goes through the speed of sound, the last seconds, the hit, the tower coming down.
 sea-wall-guns | NEW: cannon fire at sea | Near and far guns, balls going past, hits on wood, stone and water.
 raid-steals | NEW: raiders, heard | The horn, the drum, the landing, the axes, the gold.
 sound-room | NEW: every sound on one page | Press any of them. Press X on the ones that should go.
