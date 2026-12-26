@@ -1389,8 +1389,9 @@ export function createVoyage(host: VoyageHost): Voyage {
             if (course.legs ? Math.abs(v.steer - kept.steer) > 0.3 || Math.abs(v.throttle - kept.throttle) > 0.3 : Math.abs(v.steer) > 0.3 || v.throttle < -0.3) {
               course = null;
               emit('helm', null);
-            } else if (Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) < FIND_REACH - 2 || (wayAt >= way.length - 1 && (reachedNow()?.id === course.id || (way.length > 0 && Math.hypot(way[way.length - 1]!.x - boat.x, way[way.length - 1]!.z - boat.z) < 1.8)))) {
-              // Arrived: she glides to a stop beside it.
+            } else if (Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) < (!course.legs ? FIND_REACH - 2 : stuck > 3 ? LAND_REACH - 1 : 4) || (wayAt >= way.length - 1 && (reachedNow()?.id === course.id || (way.length > 0 && Math.hypot(way[way.length - 1]!.x - boat.x, way[way.length - 1]!.z - boat.z) < 1.8)))) {
+              // Arrived: she glides to a stop beside it. (Sea 48: by a way of its own, at its end, near enough to moor; a hull
+              // lying in her way there, as near as she gets.)
               const id = course.id;
               course = null;
               boat.throttle = 0;
@@ -1412,7 +1413,7 @@ export function createVoyage(host: VoyageHost): Voyage {
               // way is laid round the land only, and a hull met head on would hold her there for ever.
               steer = steerToward(boat, aim.x, aim.z, roundHulls(solid, boat, v.hulls()));
               // Full ahead, easing off over the last columns so she comes up beside it, not past it.
-              const left = Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) - (FIND_REACH - 2);
+              const left = Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) - (course.legs ? 2 : FIND_REACH - 2);
               boat.throttle = Math.max(0.25, Math.min(1, left / 7));
             }
           }

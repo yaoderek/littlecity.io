@@ -44,13 +44,14 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
   layer.appendChild(tag);
   /** Her own way: being laid, sailed, or coming in to a berth; the ship that sails it. */
   let laying: ReturnType<NonNullable<ReturnType<typeof rules>>['way']> | null = null;
-  /** The way she sails now, and seconds since it was laid. */
+  /** Lying still till a patrol has passed: seconds of it, and whether that was enough. Then the way she sails now, and seconds since it was laid. */
+  let waits: { t: number; bold: boolean } | null = null;
   let on: { legs: readonly { x: number; z: number }[]; t: number } | null = null;
   let sails: FleetShip | null = null, berthing = 0, left: { ship: FleetShip; t: number } | null = null;
   const rules = () => contentOf(o.empire, homewardRules);
   const mine = (): FleetShip | null => (voyage.craft.kind === 'dinghy' ? null : voyage.craft.ship ?? 'first');
   const stop = (): void => {
-    laying = sails = on = null;
+    laying = sails = on = waits = null;
     berthing = 0;
     if (voyage.course?.id === COURSE) voyage.setCourse(null);
   };
@@ -71,6 +72,11 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
     sails = ship;
     o.say(lines.line('homeward.yours'));
     return true;
+  };
+  /** Her way laid anew from where she is. */
+  const again = (): void => {
+    const h = rules(), b = h?.berth('first');
+    if (h && b) laying = h.way(voyage.boat, b, hullOf(voyage.craft.kind)[1]);
   };
   const press = (): boolean => {
     if (who === null) return own();
@@ -108,20 +114,36 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
         } else if (legs && b) {
           laying = null;
           on = { legs, t: 0 };
-          voyage.setCourse({ id: COURSE, x: b.x - 0.5, z: b.z - 0.5, legs });
+          // (A patrol about to cross before her: she lies still, and looks again.)
+          if (!waits?.bold && rules()!.wary(voyage.boat, legs)) {
+            if (!waits) o.say(lines.line('homeward.wait'));
+            waits ??= { t: 0, bold: false };
+            if (voyage.course?.id === COURSE) voyage.setCourse(null);
+          } else {
+            if (!waits?.bold) waits = null;
+            voyage.setCourse({ id: COURSE, x: b.x - 0.5, z: b.z - 0.5, legs });
+          }
         }
       } else if (sails !== null && berthing > 0) {
         berthing -= dt;
         // (By the pier: into the nearest berth free, as E "Moor" does. A key pressed takes her back.)
         if (voyage.sailingIn) berthing = BERTHING;
         else if (Math.abs(voyage.steer) > 0.3 || Math.abs(voyage.throttle) > 0.3 || berthing <= 0) stop();
-        else voyage.moor();
-      } else if (sails !== null && voyage.course?.id !== COURSE) stop();
-      else if (on && (on.t += dt) > HOMEWARD.wary) {
+        else if (Math.floor(berthing * 2) !== Math.floor((berthing + dt) * 2)) voyage.moor();
+      } else if (sails !== null && voyage.course?.id !== COURSE) {
+        if (!waits || Math.abs(voyage.steer) > 0.3 || Math.abs(voyage.throttle) > 0.3) stop();
+        else {
+          const t = waits.t;
+          if ((waits.t += dt) > HOMEWARD.wait) waits.bold = true;
+          if (waits.bold || Math.floor(t / HOMEWARD.wary) !== Math.floor(waits.t / HOMEWARD.wary)) again();
+        }
+      } else if (waits?.bold) {
+        if ((waits.t += dt) > HOMEWARD.wait + HOMEWARD.bold) waits = null;
+      } else if (on && (on.t += dt) > HOMEWARD.wary) {
         // (A patrol has come across her way: laid again round it.)
         on.t = 0;
-        const at = voyage.boat, near = on.legs.map((l) => Math.hypot(l.x - at.x, l.z - at.z)), b = rules()?.berth('first');
-        if (b && rules()!.wary(at, on.legs.slice(near.indexOf(Math.min(...near))))) laying = rules()!.way(at, b, hullOf(voyage.craft.kind)[1]);
+        const at = voyage.boat, near = on.legs.map((l) => Math.hypot(l.x - at.x, l.z - at.z));
+        if (rules()?.wary(at, on.legs.slice(near.indexOf(Math.min(...near))))) again();
       }
       // ── the ship pointed at ──
       const s = pointed ? homeState(o.empire, pointed.ship) : null;

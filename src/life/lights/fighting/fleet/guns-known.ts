@@ -23,7 +23,7 @@ const PATROLS = [
 /** Columns kept outside a patrol ship's sight; it moves while she does. */
 const OFF = 8;
 /** And as far on along their lane (columns): where they will be as she comes there. So she goes by behind them, not before them. */
-const SOON = 140;
+const SOON = 100;
 /** Columns between the rounds a lane is drawn with. */
 const ALONG = 12;
 
@@ -35,13 +35,13 @@ export function patrolsKnown(ctx: Ctx, lanes = false): Danger[] {
     for (const s of Object.values(b?.[p.ships] ?? {}) as { x: number; z: number; sunk?: boolean }[]) {
       if (s.sunk) continue;
       const id = (s as unknown as Record<string, string>)[p.of]!, l = b?.[p.lanes]?.[id] as { route: { x: number; z: number }[]; leg: number } | undefined;
-      out.push({ x: s.x, z: s.z, r: p.sight + OFF });
+      out.push({ x: s.x, z: s.z, r: p.sight + OFF, by: 'patrol' });
       if (sail.has(id) || !l?.route.length) continue;
       sail.add(id);
       let a: { x: number; z: number } = s, left = SOON;
       for (let i = l.leg, n = 0; left > 0 && n < l.route.length; i++, n++) {
         const c = l.route[i % l.route.length]!, d = Math.hypot(c.x - a.x, c.z - a.z);
-        for (let k = ALONG; k <= Math.min(d, left); k += ALONG) out.push({ x: a.x + ((c.x - a.x) * k) / d, z: a.z + ((c.z - a.z) * k) / d, r: p.sight });
+        for (let k = ALONG; k <= Math.min(d, left); k += ALONG) out.push({ x: a.x + ((c.x - a.x) * k) / d, z: a.z + ((c.z - a.z) * k) / d, r: p.sight, by: 'patrol' });
         [a, left] = [c, left - d];
       }
     }
@@ -50,7 +50,7 @@ export function patrolsKnown(ctx: Ctx, lanes = false): Danger[] {
       if (!sail.has(id)) continue;
       l.route.forEach((a, i) => {
         const c = l.route[(i + 1) % l.route.length]!, n = Math.max(1, Math.ceil(Math.hypot(c.x - a.x, c.z - a.z) / ALONG));
-        for (let k = 0; k < n; k++) out.push({ x: a.x + ((c.x - a.x) * k) / n, z: a.z + ((c.z - a.z) * k) / n, r: p.sight, lane: true });
+        for (let k = 0; k < n; k++) out.push({ x: a.x + ((c.x - a.x) * k) / n, z: a.z + ((c.z - a.z) * k) / n, r: p.sight, by: 'lane' });
       });
     }
   }

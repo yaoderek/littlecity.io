@@ -7,7 +7,7 @@
 // fleet", calls her off.
 // (Sea 48) Her way is laid over the whole sea (src/empire/voyage/way-home.ts), round the land and off every gun
 // (./guns-known.ts), and sailed leg by leg; laid again when something is built across it or she has made no way for
-// `again` seconds, or when a patrol has come across it. After `giveUp`, or where no water leads home, she lies where she is.
+// `again` seconds, or when a patrol is about to cross it: she waits till it has passed. After `giveUp`, or where no water leads home, she lies where she is.
 // Its bag: who is on her way; loaded again, they sail on (their ways laid anew).
 
 import { hyp } from '@/core/hyp';
@@ -35,9 +35,14 @@ export const HOMEWARD = {
   giveUp: 60,
   /** Columns from a leg's end at which she turns onto the next. */
   turn: 2.5,
-  /** A patrol seen this many columns ahead on her way: it is laid again round it, no oftener than every `wary` seconds. */
-  ahead: 45,
-  wary: 5,
+  /**
+   * A patrol about to cross her way this many columns ahead: it is laid again, every `wary` seconds; still across it, she
+   * lies waiting till it has passed, `wait` seconds at the most, and then goes on for `bold` seconds whatever comes.
+   */
+  ahead: 40,
+  wary: 4,
+  wait: 120,
+  bold: 60,
 } as const;
 
 /** Where she is to lie. */
@@ -64,7 +69,9 @@ export interface Homeward {
   may(ship: FleetShip): boolean;
   /** The way home from a place for a hull this broad, worked out a piece a call: undefined, not done yet; the ends of its legs; null, no water leads there. */
   way(from: Point, to: Point, beam: number): () => Point[] | null | undefined;
-  /** A patrol has come across what is left of this way: lay it again. */
+  /** She lies waiting on her way for a patrol to pass. */
+  waiting(ship: FleetShip): boolean;
+  /** A patrol is about to cross what is next of this way. */
   wary(from: Point, legs: readonly Point[]): boolean;
   /** Ships on their way that a foe came at, in order: one entry a journey. */
   readonly met: readonly FleetShip[];
@@ -89,6 +96,8 @@ export default defineRules<HomewardBag, Homeward>({
     const easing = new Map<FleetShip, { from: Berth; t: number }>();
     /** Her way (not saved): its legs' ends, the one she makes for, the sea it was laid on. */
     const ways = new Map<FleetShip, { legs: Point[]; i: number; sea: object }>();
+    /** Waiting for a patrol to pass, since when; or bold till when. */
+    const waits = new Map<FleetShip, { since: number; bold: number }>();
     const met: FleetShip[] = [], meeting = new Set<FleetShip>();
     let shores: { sea: object; of: Uint8Array } | null = null;
     const seaNow = () => craftSea(ctx.isWater, ctx.world);
@@ -119,12 +128,14 @@ export default defineRules<HomewardBag, Homeward>({
       }
       return true;
     };
+    const bold = (ship: FleetShip): boolean => (waits.get(ship)?.bold ?? -Infinity) > s.played;
     const view = (ship: FleetShip): FleetShipView | undefined => fleetOf(ctx)?.ships().find((v) => v.ship === ship);
     const drop = (ship: FleetShip): void => {
       bag.ships = bag.ships.filter((x) => x !== ship);
       best.delete(ship);
       easing.delete(ship);
       ways.delete(ship);
+      waits.delete(ship);
       meeting.delete(ship);
     };
     const berth = (ship: FleetShip): Berth | null => {
@@ -186,6 +197,7 @@ export default defineRules<HomewardBag, Homeward>({
         return !!trading(ship) || (!!v && v.out && !v.helm && v.lies !== 'home' && !bag.ships.includes(ship));
       },
       way,
+      waiting: (ship) => waits.has(ship) && !bold(ship),
       wary: (from, legs) => patrolAhead(ctx, from, legs, HOMEWARD.ahead),
       met,
       berth,
@@ -236,7 +248,7 @@ export default defineRules<HomewardBag, Homeward>({
             else w = undefined;
           }
           const p = best.get(ship);
-          if (!w || now?.ship === ship || (p && (s.played - Math.max(p.at, p.laid) > HOMEWARD.again || (s.played - p.laid > HOMEWARD.wary && api.wary(v, w.legs.slice(w.i)))))) {
+          if (!w || now?.ship === ship || (p && (s.played - Math.max(p.at, p.laid) > HOMEWARD.again || (s.played - p.laid > HOMEWARD.wary && !bold(ship) && (waits.has(ship) || api.wary(v, w.legs.slice(w.i))))))) {
             // (She sails on by the way she has, or lies, till the new one is laid.)
             now ??= { ship, more: way(v, b, hullOf(v.kind as CraftKind)[1]), sea };
             const legs = now.ship === ship ? now.more() : undefined;
@@ -269,6 +281,17 @@ export default defineRules<HomewardBag, Homeward>({
             drop(ship);
             continue;
           }
+          // (A patrol still about to cross before her: she lies where she is till it has.)
+          const wait = waits.get(ship);
+          if (!bold(ship) && api.wary(v, w.legs.slice(w.i))) {
+            if (!wait || wait.bold > 0) waits.set(ship, { since: s.played, bold: 0 });
+            else if (s.played - wait.since > HOMEWARD.wait) wait.bold = s.played + HOMEWARD.bold;
+            const b0 = best.get(ship);
+            if (b0) b0.at = s.played;
+            if (v.order && (v.order.kind !== 'sail' || hyp(v.order.x - v.x, v.order.z - v.z) > 1)) f.send(ship, v.x, v.z);
+            continue;
+          }
+          if (wait && !bold(ship)) waits.delete(ship);
           if (v.order?.kind !== 'sail' || v.order.x !== to.x || v.order.z !== to.z) f.send(ship, to.x, to.z);
         }
         return true;
