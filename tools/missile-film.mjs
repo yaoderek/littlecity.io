@@ -95,8 +95,8 @@ try {
     await cdp.send('Profiler.start');
   }
   // --to x,y,z: flown straight at that point of the world instead.
-  // --probe 'js of lc': asked five seconds after the blast. --draws: what goes to the card, each half second.
-  const shot = page.evaluate(async ({ plan, every, launch, from, small, second, probe, draws, staged, to, key, pop }) => {
+  // --probe 'js of lc': asked five seconds after the blast (--probe-at s). --draws: what goes to the card, each half second.
+  const shot = page.evaluate(async ({ plan, every, launch, from, small, second, probe, draws, staged, to, key, pop, probeAt }) => {
     let probed = null;
         const { blowAt } = second ? await import('/src/life/lights/lighthouses/fall/falls.ts') : {};
     let hitAt = 0;
@@ -142,7 +142,7 @@ try {
       };
     }
     const lc = window.__lc, canvas = lc.view.canvas, pics = [], gaps = [], log = [];
-    if (key && matchMedia('(pointer: coarse)').matches) document.querySelector('[data-belt="firework"]').click();
+    if (key && window.matchMedia('(pointer: coarse)').matches) document.querySelector('[data-belt="firework"]').click();
     else if (key) window.dispatchEvent(new window.KeyboardEvent('keydown', { code: key, key: key.slice(3).toLowerCase(), bubbles: true, cancelable: true }));
     else if (launch) {
       const layer = document.querySelector('[data-ui="job-layer"]'), at = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 700, clientY: 400 };
@@ -166,7 +166,7 @@ try {
         if (struck && lc.game.world !== town) writes.push(Math.round(now - struck));
         town = lc.game.world;
         gaps.push([o?.phase ?? 'home', gap, (now - begun) / 1000, now]);
-        if (probe && hitAt && o?.at && !probed && now - hitAt > 5000) probed = new Function('lc', `return (${probe})`)(lc);
+        if (probe && hitAt && !probed && now - hitAt > probeAt) probed = new Function('lc', `return (${probe})`)(lc);
         if (draws) {
           const k = Math.floor((now - begun) / 500);
           if (!bins.has(k)) bins.set(k, (bin = { s: k / 2, frames: 0, late: 0, worst: 0, writes: 0, MB: 0, big: 0, intoMB: 0, made: 0, madeMB: 0, tex: 0, draws: 0, tri: 0 }));
@@ -216,7 +216,7 @@ try {
       out.push(window.btoa(s));
     }
     return { out, gaps, log, sum, writes, probed: await probed, bins: [...bins.values()] };
-  }, { probe: flags.probe ? String(flags.probe) : '', draws: !!flags.draws, staged: !!flags.staged, to: flags.to ? (flags.to === 'foe' ? ['foe'] : String(flags.to).split(',').map(Number)) : null, key: flags.key ? String(flags.key) : '', pop: Number(flags.pop ?? 0), plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
+  }, { probe: flags.probe ? String(flags.probe) : '', draws: !!flags.draws, staged: !!flags.staged, to: flags.to ? (flags.to === 'foe' ? ['foe'] : String(flags.to).split(',').map(Number)) : null, key: flags.key ? String(flags.key) : '', pop: Number(flags.pop ?? 0), probeAt: Number(flags['probe-at'] ?? 5) * 1000, plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
   // The page in flight, words and all.
   await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'flight' && window.__lc.sea.debug().flown.t > (window.__soon ? 0.35 : 1.3), null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'page.png') })).catch((e) => console.log('no flight', String(e).slice(0, 200)));
   // What is on the page over the picture, as it counts what the blast did.
