@@ -14,6 +14,7 @@ const { flags } = parseArgs(process.argv.slice(2));
 const label = String(flags.label ?? 'a'), OUT = path.join(ROOT, '.context/tmp/missile', label);
 // Where it is flown: points in turn, [ahead of the launch, to its right, height, boost], columns; then what is in the way.
 const PLANS = {
+  none: null, // (the scene flies it itself: blast-wall, blast-air)
   city: [[30, 0, 5, 0], [70, 10, 2, 0], [118, 0, 9, 1], [140, -6, 8, 1]],
   skim: [[25, 0, 3, 0], [45, 0, 0.5, 0], [80, 3, 0.4, 1], [130, 0, 0.4, 1]],
   fleet: [[20, -14, 6, 0], [40, -10, 2, 0], [62, 0, 0.9, 0], [90, 0, 0.6, 0]],
@@ -155,7 +156,7 @@ try {
           bin.worst = Math.max(bin.worst, gap);
           bin.tri = Math.max(bin.tri, lc.view.stats().triangles / 1000);
         }
-        if (o?.phase === 'flight') {
+        if ((plan || to) && o?.phase === 'flight') {
           const f = o.f;
           way ??= { x: o.from.x, z: o.from.z, h: (f.heading * Math.PI) / 180 };
           const at = to ? [0, 0, to[1], 0] : plan[Math.min(i, plan.length - 1)], fx = -Math.sin(way.h), fz = -Math.cos(way.h);
