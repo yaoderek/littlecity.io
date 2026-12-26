@@ -17,6 +17,8 @@ import { BONE } from './shape';
 
 /** Drawn finely within this many columns of the eye (and, once it is, till this many); it moves within this many. */
 const NEAR = 175, KEEP = 200, MOVES = 230;
+/** It is first made when the eye comes this near: from home it is under the mist, and a phone keeps nothing of it. */
+const FIRST = 380;
 
 interface State {
   stage: LifeStage;
@@ -70,6 +72,7 @@ export default defineSystem<State>({
     const b = st.body, far = away(b.x, b.z);
     st.near = far < (st.near ? KEEP : NEAR);
     const look: Look = !st.near ? 'far' : phoneSized() || lifeLow() ? 'phone' : 'near';
+    if (!b.made && far > FIRST) return;
     b.sync(shape);
     b.step(dt, look, signals, far < MOVES);
     // (Its bones stand for it till it is made.)

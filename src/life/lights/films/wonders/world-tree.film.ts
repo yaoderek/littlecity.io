@@ -2,6 +2,9 @@
 //
 //   It breathes: a slow wind goes out of its crown, its leaves on it, twice, and its birds go up and wheel round it.
 
+import { CELL_H } from '@/core/grid';
+import { crownParts } from '@/life/lights/wonders/world-tree/leaves';
+import { C } from '@/life/lights/wonders/world-tree/shape';
 import { Birds, Leaves } from './stagecraft';
 import { blow, defineWonder, type At } from './wonder';
 
@@ -16,11 +19,8 @@ export default defineWonder({
     { till: 11, move: 'rest', from: s.round(-34, s.r * 2.5, s.top * 0.42, s.top * 0.5, 40), to: s.round(-24, s.r * 2.75, s.top * 0.52, s.top * 0.5, 40) },
   ],
   plays(k, s) {
-    const crown: At[] = [], c = (s.across - 1) / 2;
-    for (let i = 0; i < 40; i++) {
-      const a = i * 2.39996, r = 15 * Math.sqrt((i + 0.5) / 40), x = c + Math.cos(a) * r, z = c + Math.sin(a) * r;
-      crown.push(s.world(x, Math.max(20, s.roof(x, z)), z));
-    }
+    // (Off the tops of its leaves, as they are drawn.)
+    const crown = crownParts().flat().map((m, i): At => s.world(C + m.x + Math.cos(i * 2.4) * m.w * 0.6, (m.y + m.h * 0.9) / CELL_H, C + m.z + Math.sin(i * 2.4) * m.w * 0.6));
     const leaves = new Leaves(k.stage, 210, { from: crown, at: [1, 4.3, 7.4], wind: [0.8, 0.6], size: 1.7, long: 5 }, ['#8db56a', '#b9cf7c', '#e9c96f']);
     const birds = new Birds(k.stage, 34, { x: s.x, z: s.z, from: crown, at: 4.1, r: 24, high: s.top * 0.8, up: 14, size: 1.1 });
     return {
