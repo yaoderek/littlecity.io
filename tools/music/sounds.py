@@ -590,6 +590,14 @@ def felled(k, seconds=4.2):
     return lay((cut('0306', (.3, 4.6)[k], 1.3, .5, lp=1500, fade=(.1, .4)), 0, .7), (cut('2750', 16.2, 3.4, (.95, .85)[k], hp=60, lp=5000, fade=(.7, 1.0)), .5, 1.0), seconds=seconds)
 
 
+def capstan(k, seconds=3.4):
+    """The anchor's chain: the wooden pawl of the capstan falling notch by notch, its timbers taking the strain, the links only just."""
+    n = (9, 8)[k]
+    notch = [(mallet(i + k, (.5, .46, .54, .48)[i % 4], .05, 2200), .08 + 2.5 * (i / n) ** (1.12, .92)[k], (.8, 1, .7)[i % 3]) for i in range(n)]
+    links = [(cut('0619', b, .9, .3, hp=300, lp=2600, fade=(.1, .5)), t, .1) for b, t in (((1.6, .05), (3.0, 1.5)), ((7.3, .1), (8.6, 1.3)))[k]]
+    return lay(*notch, (cut('0306', (2.6, 4.6)[k], 1.5, .55, hp=70, lp=1500, fade=(.3, .8)), .3, .45), *links, seconds=seconds)
+
+
 def cheer(k, seconds=3.4):
     """Her people, glad: thirty or so out of doors, a third slower than they were, so grown men and women."""
     x = cut(('0237', '0236', '0237')[k], (0, .05, .4)[k], 3.2, (.86, .84, .8)[k], hp=180, lp=3600, fade=(.12, 1.2))
@@ -609,7 +617,7 @@ GROUPS = {
     },
     # Her crews and her people, at home or at sea.
     'crew': {
-        'chain': (-25, lambda: [lay((cut('0359', a, d, .45, hp=90, lp=1500, fade=(.02, .6)), 0, 1), (cut('0619', b, 1.2, .4, hp=80, lp=1500, fade=(.05, .5)), .1, .5), (sub(105, 58, .3), at, .35)) for a, d, b, at in ((1.1, 1.6, 1.6, .15), (2.1, 1.4, 7.3, .2))]),
+        'chain': (-25, lambda: [capstan(k) for k in range(2)]),
         'cheer': (-22, lambda: [cheer(k) for k in range(3)]),
         'lock': (-26, lambda: cuts('0378', [(10.7, 1.3, .85), (16.2, 1.1, .9)], hp=90, lp=4200, fade=(.01, .3))),
     },
@@ -649,8 +657,11 @@ GROUPS = {
         'hit-stone': (-13, lambda: [stone(k) for k in range(4)]),
         'splash': (-20, lambda: [cut(s, a, d, .85, lp=5500, fade=(.004, .5)) for s, a, d in (('1529', .03, 1.2), ('1530', .08, 1.5), ('1531', 0, 1.3))]),
         'splash-big': (-14, lambda: [water(k) for k in range(4)]),
-        'blast': (-8, lambda: [explode(k) for k in range(3)]),
         'her-hit': (-9, lambda: [her_hit(k) for k in range(3)]),
+    },
+    # What breaks up: heard seldom, so kept by itself.
+    'wreck': {
+        'blast': (-8, lambda: [explode(k) for k in range(3)]),
         'ship-break': (-11, lambda: [ship_break(k) for k in range(3)]),
         'sinking': (-17, lambda: [sinking(k) for k in range(2)]),
         'crumble': (-14, lambda: [crumble(k) for k in range(3)]),
@@ -663,11 +674,14 @@ GROUPS = {
         'war-horn': (-14, lambda: [war_horn(k) for k in range(3)]),
         'war-horn-away': (-15, lambda: [war_horn_away(k) for k in range(2)]),
         'war-drum': (-13, lambda: [war_drum(k) for k in range(4)]),
+        'alarm': (-19, lambda: [alarm(k) for k in range(2)]),
+    },
+    # Raiders ashore.
+    'raiders': {
         'landing': (-14, lambda: [landing(k) for k in range(3)]),
         'arms': (-20, lambda: [arms(k) for k in range(3)]),
         'loot': (-22, lambda: [loot(k) for k in range(3)]),
         'oars': (-22, lambda: [oars(k) for k in range(3)]),
-        'alarm': (-19, lambda: [alarm(k) for k in range(2)]),
     },
     'kraken': {
         'kraken-up': (-11, lambda: [kraken_up(k) for k in range(2)]),

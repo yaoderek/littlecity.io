@@ -25,11 +25,17 @@ const SOUNDS = 0.6;
 /** What the sounds are decoded at (samples a second); those that are nearly all low, at less. */
 const RATE = 32000;
 const LOW_RATE = 24000;
-const LOW: ReadonlySet<string> = new Set(['missile', 'blast', 'guns', 'hits', 'fall', 'war', 'kraken', 'serpent', 'sky', 'work', 'crew', 'hand', 'farm', ...Object.keys(LOOPS).map((l) => `loop-${l}`)]);
+const LOW: ReadonlySet<string> = new Set(['missile', 'blast', 'guns', 'hits', 'wreck', 'fall', 'war', 'raiders', 'kraken', 'serpent', 'sky', 'work', 'crew', 'hand', 'farm', ...Object.keys(LOOPS).map((l) => `loop-${l}`)]);
 /** A group unused this long is let go (seconds); the seldom heard sooner. */
 const KEEP = 180;
-const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'war', 'work', 'crew', ...Object.keys(LOOPS).filter((l) => l !== 'sea' && l !== 'wind').map((l) => `loop-${l}`)]);
+const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'war', 'raiders', 'wreck', 'kraken', 'serpent', 'work', 'farm', 'crew', ...Object.keys(LOOPS).filter((l) => l !== 'sea' && l !== 'wind').map((l) => `loop-${l}`)]);
 const KEEP_SELDOM = 45;
+/**
+ * Look 06's sounds held at once, at most (bytes, decoded): past it, the one longest unused goes, however short a while that is. What was here before
+ * them is not counted.
+ */
+const BUDGET = 19.5e6;
+const BEFORE: ReadonlySet<string> = new Set(['piano', 'town', 'ship', 'sky', 'beasts', 'dread', 'loop-sea', 'loop-rough', 'loop-wind', 'loop-bow', 'loop-rain', 'loop-harbour']);
 /** Below this a sound is not heard at all. */
 const FAINT = 0.02;
 
@@ -186,12 +192,25 @@ export function createDesk(): Desk {
         mine.buffer = b;
         mine.coming = false;
         mine.used = ac.currentTime;
+        thrift(name);
         // (It would not come: asked for again after a while.)
         if (!b) setTimeout(() => held.get(name) === mine && held.delete(name), 20000);
       });
     }
     h.used = ac.currentTime;
     return h.buffer;
+  };
+  /** Room for what has just come: the longest unused makes way. */
+  const thrift = (keep: string): void => {
+    const mine = [...held].filter(([k, h]) => h.buffer && !BEFORE.has(k)), size = (b: AudioBuffer): number => b.length * b.numberOfChannels * 4;
+    let all = mine.reduce((n, [, h]) => n + size(h.buffer!), 0);
+    for (const [k, h] of mine.sort((a, b) => a[1].used - b[1].used)) {
+      if (all <= BUDGET) return;
+      // (What is in use this moment stays: let go, it would only be fetched again.)
+      if (k === keep || ac.currentTime - h.used < 0.8) continue;
+      held.delete(k);
+      all -= size(h.buffer!);
+    }
   };
   const group = (g: Group | 'piano'): AudioBuffer | null => need(g, `sound/empire/${g}.mp3`);
 
@@ -327,7 +346,7 @@ export function createDesk(): Desk {
         l.src.connect(l.top ?? l.out);
         l.src.start(t, LOOP_LEAD + some() * (LOOPS[id] - 1));
       }
-      if (l.src) need(`loop-${id}`, '');
+      if (l.src && w > 0.001) need(`loop-${id}`, '');
       if (l.src && how?.rate !== undefined) l.src.playbackRate.setTargetAtTime(how.rate, t, ease / 2);
       if (l.top && how?.top !== undefined) l.top.frequency.setTargetAtTime(how.top, t, ease / 2);
       if (Math.abs(w - l.want) > 0.004 || (w === 0 && l.want !== 0)) {

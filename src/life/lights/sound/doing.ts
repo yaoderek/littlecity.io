@@ -12,7 +12,7 @@ import type { SoundId } from './bank';
 import { soundAt, type Asked, type At } from './hooks';
 
 /** The cards and lists that open and shut (each is `hidden` when it is not there). */
-const SHEETS = ['.lc-lights-card', '.lc-pop', ...['almanac', 'missions', 'guide', 'world-map', 'treasure-map', 'sound-room'].map((u) => `[data-ui="${u}"]`)].map((s) => `${s}:not([hidden])`).join(',');
+const SHEETS = ['.lc-lights-card', '.lc-pop', ...['almanac-ground', 'missions', 'guide', 'world-map', 'treasure-map', 'sound-room'].map((u) => `[data-ui="${u}"]`)].map((s) => `${s}:not([hidden])`).join(',');
 const PRESSED = 'button, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], summary';
 /** A shake begun this lately is this click's (ms). */
 const JUST = 120;

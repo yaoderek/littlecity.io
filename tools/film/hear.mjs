@@ -4,7 +4,7 @@
 //
 //   tools/turn.sh gpu node tools/film/hear.mjs <scene> [--seconds 20] [--keys "0:w 3:Shift 9:click"] [--label name] [--calls]
 //
-// `--keys`: at that second of the recording a key goes down (`-w`: up again; `click`: the mouse, in the middle; `helm`: her helm is taken; `ui=name`: the button with that data-ui is clicked).
+// `--keys`: at that second of the recording a key goes down (`-w`: up again; `click`: the mouse, in the middle; `helm`: her helm is taken; `ui=name`: the button with that data-ui is clicked; `at=x,y`: the mouse there, of 960 by 600).
 // Writes .context/film/<label>/sound.wav, wave.png and report.json (what music played when; which sounds were asked for, when, and which were not heard).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -73,6 +73,7 @@ try {
     await wait(Math.max(0, t * 1000 - (Date.now() - t0)));
     if (k === 'helm') await page.evaluate(() => window.__lc.sea.takeHelm());
     else if (k.startsWith('ui=')) await page.evaluate((u) => document.querySelector(`button[data-ui="${u}"]:not([hidden])`)?.click(), k.slice(3));
+    else if (k.startsWith('at=')) await page.mouse.click(...k.slice(3).split(',').map(Number));
     else if (k === 'click') await page.mouse.click(480, 300);
     else if (k.startsWith('-')) await page.keyboard.up(k.slice(1));
     else await page.keyboard.down(k);

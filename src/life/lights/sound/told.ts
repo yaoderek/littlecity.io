@@ -36,7 +36,7 @@ export function hearEvents(e: Empire, say: Say, o: { pier(): At | null; want(g: 
   return [
     // ── who comes and goes ──
     e.on('boat', () => row([['bell', { gain: 0.6 }], ['bell', { gain: 0.45, wait: 0.9 }]], o.pier())),
-    e.on('settlers', () => row([['hit-wood', { gain: 0.2, rate: 0.7 }], ['cheer', { gain: 0.7, wait: 0.5 }]], o.pier())),
+    e.on('settlers', () => row([['hit-wood', { gain: 0.2, rate: 0.7 }], ...(e.raiding === null ? [['cheer', { gain: 0.7, wait: 0.5 }] as const] : [])], o.pier())),
     e.on('met', () => row([['bell', { gain: 0.7 }], ['cheer', { gain: 0.6, wait: 0.7 }]], null)),
     e.on('trader', () => row([['bell', { gain: 0.8 }], ['rope', { wait: 1, gain: 1.2 }]], o.pier())),
     e.on('traderLeft', () => row([['rope', { gain: 1.2 }], ['sail', { wait: 0.4 }]], o.pier())),

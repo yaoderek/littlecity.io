@@ -6,7 +6,7 @@ export interface Sound {
   group: Group;
   at: readonly (readonly [number, number])[];
 }
-export type Group = 'ship' | 'beasts' | 'sky' | 'town' | 'dread' | 'blast' | 'hand' | 'work' | 'crew' | 'farm' | 'missile' | 'guns' | 'fall' | 'hits' | 'war' | 'kraken' | 'serpent';
+export type Group = 'ship' | 'beasts' | 'sky' | 'town' | 'dread' | 'blast' | 'hand' | 'work' | 'farm' | 'missile' | 'guns' | 'fall' | 'kraken' | 'serpent' | 'crew' | 'hits' | 'wreck' | 'war' | 'raiders';
 
 export const BANK = {
   creak: { group: 'ship', at: [[0.12, 2.727], [2.967, 2.097], [5.184, 2.8], [8.104, 1.833], [10.057, 2.241]] },
@@ -40,9 +40,6 @@ export const BANK = {
   tree: { group: 'work', at: [[11.47, 4.2], [15.79, 4.2]] },
   dig: { group: 'work', at: [[20.11, 0.588], [20.819, 0.588], [21.527, 0.555]] },
   cart: { group: 'work', at: [[22.202, 2.75], [25.072, 2.933]] },
-  chain: { group: 'crew', at: [[0.12, 3.555], [3.795, 3.111]] },
-  cheer: { group: 'crew', at: [[7.026, 3.4], [10.546, 3.4], [14.066, 3.4]] },
-  lock: { group: 'crew', at: [[17.586, 1.529], [19.236, 1.222]] },
   rooster: { group: 'farm', at: [[0.12, 2.577], [2.817, 2.688]] },
   hen: { group: 'farm', at: [[5.625, 0.789], [6.535, 1.053], [7.707, 0.631]] },
   sheep: { group: 'farm', at: [[8.459, 0.869], [9.448, 0.922], [10.49, 0.9]] },
@@ -62,23 +59,6 @@ export const BANK = {
   'ball-past': { group: 'guns', at: [[52.98, 0.85], [53.95, 0.85], [54.92, 0.85], [55.89, 0.85]] },
   'fall-gives': { group: 'fall', at: [[0.12, 4.4], [4.64, 4.4]] },
   'fall-lands': { group: 'fall', at: [[9.16, 3.2], [12.48, 3.2], [15.8, 3.2]] },
-  'hit-wood': { group: 'hits', at: [[0.12, 1.389], [1.629, 1.406], [3.155, 1.379], [4.654, 1.25], [6.024, 1.5]] },
-  'hit-stone': { group: 'hits', at: [[7.644, 2], [9.764, 2], [11.884, 2], [14.004, 2]] },
-  splash: { group: 'hits', at: [[16.124, 1.412], [17.656, 1.765], [19.54, 1.529]] },
-  'splash-big': { group: 'hits', at: [[21.19, 2.8], [24.11, 2.8], [27.03, 2.8], [29.95, 2.8]] },
-  blast: { group: 'hits', at: [[32.87, 4.2], [37.19, 4.2], [41.51, 4.2]] },
-  'her-hit': { group: 'hits', at: [[45.83, 2.4], [48.35, 2.4], [50.87, 2.4]] },
-  'ship-break': { group: 'hits', at: [[53.39, 4.6], [58.109, 4.6], [62.829, 4.6]] },
-  sinking: { group: 'hits', at: [[67.549, 6.4], [74.069, 6.4]] },
-  crumble: { group: 'hits', at: [[80.589, 5], [85.709, 5], [90.829, 5]] },
-  'war-horn': { group: 'war', at: [[0.12, 5.2], [5.44, 5.2], [10.76, 5.2]] },
-  'war-horn-away': { group: 'war', at: [[16.08, 5], [21.2, 5]] },
-  'war-drum': { group: 'war', at: [[26.32, 2.6], [29.04, 2.6], [31.76, 2.6], [34.48, 2.6]] },
-  landing: { group: 'war', at: [[37.2, 3.4], [40.72, 3.4], [44.24, 3.4]] },
-  arms: { group: 'war', at: [[47.76, 2.2], [50.08, 2.2], [52.4, 2.2]] },
-  loot: { group: 'war', at: [[54.72, 1.754], [56.594, 1.852], [58.567, 1.777]] },
-  oars: { group: 'war', at: [[60.464, 1.7], [62.284, 1.7], [64.104, 1.7]] },
-  alarm: { group: 'war', at: [[65.924, 6.2], [72.244, 6.2]] },
   'kraken-up': { group: 'kraken', at: [[0.12, 5.2], [5.44, 5.2]] },
   'kraken-call': { group: 'kraken', at: [[10.76, 6.2], [17.08, 6.2], [23.4, 6.2]] },
   'kraken-warn': { group: 'kraken', at: [[29.72, 2.8], [32.64, 2.8], [35.56, 2.8]] },
@@ -88,6 +68,26 @@ export const BANK = {
   'serpent-warn': { group: 'serpent', at: [[23.92, 1.35], [25.39, 1.35]] },
   'serpent-strike': { group: 'serpent', at: [[26.86, 2.8], [29.78, 2.8], [32.7, 2.8]] },
   'serpent-dive': { group: 'serpent', at: [[35.62, 4], [39.74, 4]] },
+  chain: { group: 'crew', at: [[0.12, 3.4], [3.64, 3.4]] },
+  cheer: { group: 'crew', at: [[7.16, 3.4], [10.68, 3.4], [14.2, 3.4]] },
+  lock: { group: 'crew', at: [[17.72, 1.529], [19.369, 1.222]] },
+  'hit-wood': { group: 'hits', at: [[0.12, 1.389], [1.629, 1.406], [3.155, 1.379], [4.654, 1.25], [6.024, 1.5]] },
+  'hit-stone': { group: 'hits', at: [[7.644, 2], [9.764, 2], [11.884, 2], [14.004, 2]] },
+  splash: { group: 'hits', at: [[16.124, 1.412], [17.656, 1.765], [19.54, 1.529]] },
+  'splash-big': { group: 'hits', at: [[21.19, 2.8], [24.11, 2.8], [27.03, 2.8], [29.95, 2.8]] },
+  'her-hit': { group: 'hits', at: [[32.87, 2.4], [35.39, 2.4], [37.91, 2.4]] },
+  blast: { group: 'wreck', at: [[0.12, 4.2], [4.44, 4.2], [8.76, 4.2]] },
+  'ship-break': { group: 'wreck', at: [[13.08, 4.6], [17.8, 4.6], [22.52, 4.6]] },
+  sinking: { group: 'wreck', at: [[27.24, 6.4], [33.76, 6.4]] },
+  crumble: { group: 'wreck', at: [[40.28, 5], [45.4, 5], [50.52, 5]] },
+  'war-horn': { group: 'war', at: [[0.12, 5.2], [5.44, 5.2], [10.76, 5.2]] },
+  'war-horn-away': { group: 'war', at: [[16.08, 5], [21.2, 5]] },
+  'war-drum': { group: 'war', at: [[26.32, 2.6], [29.04, 2.6], [31.76, 2.6], [34.48, 2.6]] },
+  alarm: { group: 'war', at: [[37.2, 6.2], [43.52, 6.2]] },
+  landing: { group: 'raiders', at: [[0.12, 3.4], [3.64, 3.4], [7.16, 3.4]] },
+  arms: { group: 'raiders', at: [[10.68, 2.2], [13, 2.2], [15.32, 2.2]] },
+  loot: { group: 'raiders', at: [[17.64, 1.754], [19.514, 1.852], [21.487, 1.777]] },
+  oars: { group: 'raiders', at: [[23.384, 1.7], [25.204, 1.7], [27.024, 1.7]] },
 } as const satisfies Record<string, Sound>;
 export type SoundId = keyof typeof BANK;
 

@@ -59,7 +59,7 @@ the Water"), each with a second layer for danger and two ends, won and lost. In 
 Waltz", and the Free game's three for the piano in turn with them) and by night ("Banked Fires"), at the helm by day ("Fair Wind", "Long Water") and by night ("By the Stars", a place of its
 own now), the deep and storms ("Under the Keel"). Mendelssohn, Debussy, Schumann and the old piano `deep` are gone, with their maker. All of Empire's sound and music: 15.0 MB.
 
-**5. Life** (2026-12-25): 22 new sounds and seven new loops (all CC0 recordings, sources in `tools/music/sounds.py`), in `sound/around.ts`, `told.ts` and `doing.ts`.
+**5. Life** (2026-12-25): 21 new sounds and seven new loops (all CC0 recordings, sources in `tools/music/sounds.py`), in `sound/around.ts`, `told.ts` and `doing.ts`.
 The silent list, and what closed it:
 
 | was silent | now |
@@ -79,6 +79,7 @@ The silent list, and what closed it:
 | the fleet sailing and home, an assault setting out | horn and sails, bell, a far war horn |
 | the red pair, the Iron Fleet, the grey navy (seen, called, running, mended), towers, the Iron City's boom, a town's ship struck | lookout's bell, horns, hammers, alarm bell, chest, chain |
 | her belt: kite, sea anchor, smoke, rockets, mines, diving bell, raft, ram | each its own |
-| a raid in sight and not yet landed | the music's tension |
+| a raid in sight, or black ships off the town at night (drums only) | the music's tension, then battle at the first shots |
 
+New decoded sound is kept under 19.5 MB by the desk itself (`BUDGET`). All of Empire's sound and music: 15.3 MB to download, each piece when it is needed.
 Quiet on purpose: steady gold and steady blocks (his rule for passive income), a shop's bonus ripening, the traders' boats passing.

@@ -84,12 +84,14 @@ const up = (share: number, full: number): number => Math.min(1, share / full);
 /** How loud each loop of the place is. `high`: how high over it all she looks from, 0–1. `calm`: no raid is on. */
 export function bedOf(a: About, w: Pick<Weather, 'wind' | 'rain' | 'rough' | 'storm'>, o: { light: number; cold: number; helm: boolean; high: number; calm: boolean; fire: number }): Partial<Record<LoopId, number>> {
   const near = 1 - 0.65 * o.high, dry = Math.max(0, 1 - 1.4 * w.rain), warm = Math.max(0, 1 - 1.6 * o.cold);
+  // (Under a raid the guns have it: only the sea and the fire go on.)
+  const hush = o.calm ? 1 : 0;
   const shore = (1 + 0.7 * w.rough) * near;
   return {
-    murmur: o.calm ? 0.5 * up(a.town, 0.22) * (0.28 + 0.72 * o.light) * (1 - 0.5 * w.rain) * near : 0,
-    birds: 0.4 * up(a.trees + 0.25 * a.green, 0.2) * o.light * dry * (1 - 0.7 * o.cold) * near * (o.helm ? 0.6 : 1),
-    crickets: 0.34 * up(a.green + a.trees, 0.3) * (1 - o.light) ** 2 * dry * warm * near,
-    leaves: 0.6 * up(a.trees, 0.16) * (0.12 + 0.88 * w.wind) * near,
+    murmur: o.calm ? 0.5 * up(a.town, 0.07) * (0.28 + 0.72 * o.light) * (1 - 0.5 * w.rain) * near : 0,
+    birds: hush * 0.4 * up(a.trees + 0.12 * a.green, 0.1) * o.light * dry * (1 - 0.7 * o.cold) * near * (o.helm ? 0.6 : 1),
+    crickets: hush * 0.34 * up(a.green + a.trees, 0.3) * (1 - o.light) ** 2 * dry * warm * near,
+    leaves: hush * 0.6 * up(a.trees, 0.08) * (0.12 + 0.88 * w.wind) * near,
     // (One shore at a time: the nearer kind.)
     surf: a.sand >= a.rock ? 0.55 * up(a.sand, 0.1) * shore : 0,
     rocks: a.rock > a.sand ? 0.5 * up(a.rock, 0.12) * shore : 0,
@@ -138,7 +140,7 @@ export function createAround(play: (id: SoundId, at: At | null, o?: Asked) => vo
     if (light > 0.5) {
       const h = near[Math.floor(some() * near.length)];
       if (h && r < 0.75) play(h.sheep ? 'sheep' : 'hen', h);
-      else if (a.house && a.town > 0.05) play(r < 0.45 ? 'horse' : 'dog', a.house, { gain: 0.8 });
+      else if (a.house && a.town > 0.02) play(r < 0.45 ? 'horse' : 'dog', a.house, { gain: 0.8 });
     } else if (light < 0.2) {
       if (a.tree && r < 0.55) play('owl', a.tree);
       else if (a.shore && a.green > 0.1 && warm && r < 0.8) for (let i = 0; i < 3; i++) play('frog', a.shore, { wait: i * 0.9 + 0.3 * some() });
@@ -170,7 +172,7 @@ export function createAround(play: (id: SoundId, at: At | null, o?: Asked) => vo
         // (Eased: the next look's columns are others, and the voices must not flicker with them.)
         if (about) for (const k of ['town', 'trees', 'sand', 'rock', 'green'] as const) fresh[k] = about[k] + (fresh[k] - about[k]) * 0.4;
         about = fresh;
-        const hearth = e.fire.level > 0 ? e.lights().find((l) => l.id === 'fire') : undefined;
+        const hearth = e.lights().find((l) => l.id === 'fire');
         const fire = hearth && !o.helm ? 1 / (1 + (Math.hypot(hearth.x - d.ear.x, hearth.z - d.ear.z) / 5) ** 2) * (1 - 0.6 * light) : 0;
         const high = Math.max(d.ear.far, Math.min(1, d.ear.y / 14));
         const want = bedOf(about, w, { light, cold, helm: o.helm, high, calm: o.calm, fire });
@@ -185,8 +187,8 @@ export function createAround(play: (id: SoundId, at: At | null, o?: Asked) => vo
       const close = d.ear.far < 0.8;
       if (!o.helm && close && o.calm) {
         // (The morning's first: the rooster; the evening's: the bell.)
-        if (dawn === false && t.isDawn && about.town > 0.03) for (const wait of [1.5, 9]) play('rooster', about.house, { wait, gain: wait > 2 ? 0.6 : 1 });
-        if (dusk === false && t.isDusk && about.town > 0.06) for (const wait of [1, 3.6, 6.2]) play('bell', about.house, { wait, gain: 0.7, rate: 0.8 });
+        if (dawn === false && t.isDawn && about.town > 0.01) for (const wait of [1.5, 9]) play('rooster', about.house, { wait, gain: wait > 2 ? 0.6 : 1 });
+        if (dusk === false && t.isDusk && about.town > 0.02) for (const wait of [1, 3.6, 6.2]) play('bell', about.house, { wait, gain: 0.7, rate: 0.8 });
         farmIn -= dt;
         if (farmIn <= 0) {
           farmIn = between(8, 22);
@@ -195,7 +197,7 @@ export function createAround(play: (id: SoundId, at: At | null, o?: Asked) => vo
         cartIn -= dt;
         if (cartIn <= 0) {
           cartIn = between(22, 50);
-          if (light > 0.4 && about.house && about.town > 0.1) play('cart', about.house);
+          if (light > 0.4 && about.house && about.town > 0.03) play('cart', about.house);
         }
       }
       dawn = t.isDawn;

@@ -3,6 +3,8 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('sound-room', {
   en: {
+    'sound-room.wreck': 'Breaking up',
+    'sound-room.raiders': 'Raiders ashore',
     'sound-room.work': 'Building',
     'sound-room.crew': 'Her people',
     'sound-room.hand': 'Cards and buttons',
@@ -150,6 +152,8 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': 'New ground claimed',
   },
   zh: {
+    'sound-room.wreck': '破碎',
+    'sound-room.raiders': '劫匪登岸',
     'sound-room.work': '建造',
     'sound-room.crew': '她的人们',
     'sound-room.hand': '卡片和按钮',
@@ -297,6 +301,8 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': '占下新土地',
   },
   es: {
+    'sound-room.wreck': 'Destrozos',
+    'sound-room.raiders': 'Saqueadores en tierra',
     'sound-room.work': 'Construcción',
     'sound-room.crew': 'Su gente',
     'sound-room.hand': 'Tarjetas y botones',
@@ -444,6 +450,8 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': 'Tierra nueva ganada',
   },
   fr: {
+    'sound-room.wreck': 'Destructions',
+    'sound-room.raiders': 'Pillards à terre',
     'sound-room.work': 'Construction',
     'sound-room.crew': 'Ses gens',
     'sound-room.hand': 'Cartes et boutons',
@@ -591,6 +599,8 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': 'Nouveau terrain gagné',
   },
   pt: {
+    'sound-room.wreck': 'Destroços',
+    'sound-room.raiders': 'Saqueadores em terra',
     'sound-room.work': 'Construção',
     'sound-room.crew': 'Sua gente',
     'sound-room.hand': 'Cartões e botões',
@@ -738,6 +748,8 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': 'Nova terra conquistada',
   },
   ja: {
+    'sound-room.wreck': '砕ける',
+    'sound-room.raiders': '上陸した略奪者',
     'sound-room.work': '建てる',
     'sound-room.crew': '人々',
     'sound-room.hand': 'カードとボタン',
@@ -885,6 +897,8 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': '新しい土地',
   },
   ko: {
+    'sound-room.wreck': '부서짐',
+    'sound-room.raiders': '상륙한 약탈자',
     'sound-room.work': '짓기',
     'sound-room.crew': '사람들',
     'sound-room.hand': '카드와 버튼',
@@ -1032,6 +1046,8 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': '새 땅을 얻음',
   },
   de: {
+    'sound-room.wreck': 'Zerbrechen',
+    'sound-room.raiders': 'Plünderer an Land',
     'sound-room.work': 'Bauen',
     'sound-room.crew': 'Ihre Leute',
     'sound-room.hand': 'Karten und Knöpfe',
@@ -1179,6 +1195,8 @@ export default defineLines('sound-room', {
     'sound-room.m-ground': 'Neues Land gewonnen',
   },
   tr: {
+    'sound-room.wreck': 'Parçalanma',
+    'sound-room.raiders': 'Karaya çıkan yağmacılar',
     'sound-room.work': 'İnşaat',
     'sound-room.crew': 'Halkı',
     'sound-room.hand': 'Kartlar ve düğmeler',

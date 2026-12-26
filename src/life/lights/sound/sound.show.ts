@@ -103,6 +103,10 @@ interface State {
   helmFor: number;
   homeFor: number;
   fetched: boolean;
+  /** … and the great beasts' sounds. */
+  ready: boolean;
+  /** The rules' own news has been read once. */
+  told: boolean;
   hidden: boolean;
   room: boolean;
   /** Asked for while its file was still coming: played when it is here, unless that is too late. */
@@ -178,7 +182,7 @@ const some = (st: State): number => {
 const between = (st: State, a: number, b: number): number => a + (b - a) * some(st);
 
 /** What a hand does, what is built and who cheers is never lost to a file still coming, if it is here this soon (seconds). */
-const WAITS: ReadonlySet<Group> = new Set(['work', 'crew', 'hand', 'farm', 'town', 'war']);
+const WAITS: ReadonlySet<Group> = new Set(['work', 'crew', 'hand', 'farm', 'town', 'war', 'raiders', 'wreck', 'kraken', 'serpent', 'hits']);
 const LATE = 1.6;
 function play(st: State, id: SoundId, at: At | null, o: Asked = {}): void {
   const d = st.desk, g: Group = BANK[id].group;
@@ -497,6 +501,9 @@ function listen(st: State, e: Empire): void {
   ];
 }
 
+/** Brought near (into the browser's own store), not yet taken up. */
+const ahead = (file: string): void => void fetch(`${import.meta.env.BASE_URL}${file}`, { priority: 'low' } as RequestInit).then((q) => q.arrayBuffer()).catch(() => undefined);
+
 function make(st: State): void {
   if (st.desk || !soundOn()) return;
   try {
@@ -528,7 +535,7 @@ export default defineSystem<State>({
     const st: State = {
       stage: ctx.stage, desk: null, score: null, facts: readFacts(ctx.stage), now: null, place: null, fight: keepFight(), off: [], empire: null, offEmpire: [],
       seen: new WeakSet(), readIn: 0, creakIn: 5, gullIn: 8, workIn: 3, n: 1 + (Math.abs(ctx.seed) % 99991), throttle: 0, steer: 0, loading: false, gold: null, setAt: -9,
-      momentTill: 0, relit: null, small: false, blasts: [], raid: {}, attacks: 0, helmFor: 0, homeFor: 0, fetched: false, hidden: false, room: false,
+      momentTill: 0, relit: null, small: false, blasts: [], raid: {}, attacks: 0, helmFor: 0, homeFor: 0, fetched: false, ready: false, told: false, hidden: false, room: false,
       late: [], around: createAround((id, at, o) => play(st, id, at, o), () => some(st)), helm: false, blocks: { n: 0, t: -9 }, planted: [],
     };
     states.set(ctx.stage, st);
@@ -621,25 +628,33 @@ export default defineSystem<State>({
         st.fight.step(READ - st.readIn, st.now.threat);
         bed(st);
         const her = v ? { x: v.boat.x, z: v.boat.z } : null;
-        toldNow(empire, her, (id, w, o) => play(st, id, w, o), (list, fn) => fresh(st, list, fn), (w) => blast(st, w));
+        // (What was told before she could hear it is old news.)
+        const news = st.told;
+        st.told = true;
+        toldNow(empire, her, (id, w, o) => void (news && play(st, id, w, o)), (list, fn) => fresh(st, list, fn), (w) => void (news && blast(st, w)));
         st.around.step(READ - st.readIn, desk, empire, st.now.weather, signals, { helm: st.now.scene.helm, calm: empire.raiding === null });
         // At a helm a while: the sounds of the sea and the first fight's files are brought near, before a foe is.
         st.helmFor = st.now.scene.helm ? st.helmFor + READ : 0;
         st.homeFor = st.now.scene.helm ? 0 : st.homeFor + READ;
         if (st.homeFor > 4 || st.now.weather.storm > 0) desk.want('sky'); // (gulls)
-        if (st.homeFor > 3) for (const g of ['work', 'farm'] as const) desk.want(g);
+        if (st.homeFor > 3 && empire.raiding === null) for (const g of ['work', 'farm'] as const) desk.want(g);
         // (A raid's are fetched as it sets out, ./told.ts, long before its horn; while one is on, the guns' too.)
         if (empire.raiding !== null) for (const g of ['war', 'guns', 'hits'] as const) desk.want(g);
         if (st.now.scene.helm) {
           desk.want('ship');
           desk.want('guns');
-          desk.want('hits');
+          if (st.now.near !== null || st.now.threat.on) desk.want('hits');
           if (contentOf(empire, missile)?.state()?.aboard) for (const g of ['missile', 'blast'] as const) desk.want(g);
-          if (st.now.near === 'boss' || st.helmFor > 5) for (const g of ['beasts', 'kraken', 'serpent'] as const) desk.want(g);
+          if (st.now.near === 'boss' || st.helmFor > 5) desk.want('beasts');
+          // (The great beasts' are only fetched, and taken up as one is called for: held all voyage they are half of all there is.)
+          if (st.helmFor > 5 && !st.ready) {
+            st.ready = true;
+            for (const g of ['kraken', 'serpent', 'wreck'] as const) ahead(`sound/empire/${g}.mp3`);
+          }
           if (st.now.hush) desk.want('dread');
           if (st.helmFor > 10 && !st.fetched) {
             st.fetched = true;
-            for (const id of [st.fight.next, 'boss'] as const) for (const p of ['a', 'b'] as const) void fetch(`${import.meta.env.BASE_URL}${fightFile(id, p)}`, { priority: 'low' } as RequestInit).then((q) => q.arrayBuffer()).catch(() => undefined);
+            for (const id of [st.fight.next, 'boss'] as const) for (const p of ['a', 'b'] as const) ahead(fightFile(id, p));
           }
         }
       }

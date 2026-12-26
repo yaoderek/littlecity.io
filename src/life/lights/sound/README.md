@@ -62,6 +62,7 @@ They are decoded at 32 kHz (about 22 MB for a fight's two layers, where the pian
 takes each: the missile, its hit, guns, hits, towers falling, raiders, the kraken, the serpent. `--check <group>` only measures and draws the
 spectrogram; `<group>` makes the file and its rows. `tools/music/reel.py` lays them out as four short scenes to listen to.
 
+- **At most 19.5 MB of them is held at once** (`BUDGET` in `desk.ts`): past it, whatever has gone longest unused is let go. Raiders ashore and what breaks up are files of their own.
 - They are decoded at 24 kHz, and the seldom heard ones let go after 45 s. A group is fetched when it may be wanted: `soonAt(stage, 'missile')`.
 - At a helm she is heard from aboard, not from where the view stands (`aboard`): her own guns are near, a foe's are as far as it is.
 - The Free game's made-up blasts, horn and bell are silent in the Empire (`quietBlasts`, `quietRaid`); in Free they are as they were.
@@ -75,7 +76,7 @@ spectrogram; `<group>` makes the file and its rows. `tools/music/reel.py` lays t
 - **A new card or button** needs nothing: `doing.ts` hears the page (a tap, paper opening, a shut, a dull "no" where it shakes with `lc-shake` or is `aria-disabled`). A new kind of sheet
   that is not `.lc-lights-card` or `.lc-pop` goes in `SHEETS`.
 - **A new act at the helm** has a tap, or its own row in `ACTS`. **A new event** has its row in `told.ts`.
-- The groups `work`, `crew`, `hand`, `farm`, `town`, `war` are waited for up to 1.6 s when asked for before their file is here; every other sound is dropped rather than late.
+- The groups in `WAITS` (`sound.show.ts`) are waited for up to 1.6 s when asked for before their file is here; every other sound is dropped rather than late.
 
 ## Asking for a sound
 
