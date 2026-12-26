@@ -53,13 +53,13 @@ export const RATE: Record<ProducerKind, number> = {
   quarry: 0, // blocks, not gold (BLOCK_WORKS)
   brickworks: 0, // blocks, not gold (Home 18)
   factory: 0, // blocks, not gold (Home 19)
-  // (Home 38) The five that earn, a bigger one with each class of ship (EARNERS): each about a tenth more on all her town
+  // (Home 38) The five that earn, a bigger one with each class of ship (EARNERS): each an eighth or more on all her town
   // brings as it comes, and its price (../shared/tuning.ts) back in 12 to 15 minutes (docs/studio/economy/model.py).
   fishmarket: 0.14,
   countinghouse: 0.16,
-  glassworks: 0.18,
-  exchange: 0.21,
-  mint: 0.3,
+  glassworks: 0.25,
+  exchange: 0.4,
+  mint: 0.8,
 };
 
 /**
