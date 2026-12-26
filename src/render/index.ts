@@ -270,9 +270,13 @@ interface DrawnItem {
   slot: number;
   base: Mat4Like;
   handle: InstanceHandle;
-  /** Its part output's key (partOutputs), let go with it. */
+  /** Its part output's key (partOutputs), let go with it; and the length it was drawn at. */
   out: string;
+  span: number;
 }
+
+/** In place of a drawing that has been let go. */
+const SPENT = {} as MeshData;
 
 /** True on phones: small screen and a coarse pointer. They bake the soft grounding shade smaller and get fewer raindrops. */
 function looksLikePhone(): boolean {
@@ -2922,8 +2926,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
   };
 
+  const outputKey = (item: Prop | Actor, category: 'prop' | 'actor', span: number): string => `${category}:${item.id}:${item.hash}:${span.toFixed(3)}`;
   const propOutput = (item: Prop | Actor, category: 'prop' | 'actor', span: number): PartOutput => {
-    const k = `${category}:${item.id}:${item.hash}:${span.toFixed(3)}`;
+    const k = outputKey(item, category, span);
     let out = partOutputs.get(k);
     if (!out) {
       const env = { plan: shape!, span };
@@ -2933,6 +2938,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       partOutputs.set(k, out);
     }
     return out;
+  };
+
+  /** (Platform 35) An item's drawing, made again if it was let go. */
+  const itemMesh = (item: Prop | Actor, category: 'prop' | 'actor', span: number): MeshData => {
+    const out = propOutput(item, category, span);
+    if (out.mesh !== SPENT) return out.mesh;
+    partOutputs.delete(outputKey(item, category, span));
+    return propOutput(item, category, span).mesh;
   };
 
   /**
@@ -2990,11 +3003,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const itemHandle = (id: string, entry: DrawnItem): InstanceHandle => makeHandle(() => (items.get(id) === entry ? entry.slot : 0), () => entry.base, noRelease);
 
   const drawItem = (it: DrawnItem, item: Prop | Actor, span: number): void => {
-    const mesh = propOutput(item, it.mover ? 'actor' : 'prop', span).mesh;
+    const category = it.mover ? 'actor' : 'prop', mesh = itemMesh(item, category, span);
     if (it.mover) putMover(`i:${item.id}`, it.hash, mesh, it.slot);
     else dynamic.pool.put(`i:${item.id}`, it.hash, mesh, it.slot);
     slots.setKind(it.slot, itemKind(item.type, mesh));
     it.drawn = true;
+    it.span = span;
+    // (Platform 35) On a big world the pools have it packed, for a lost context too: of its drawing only the frames it
+    // gave are asked for again (40 MB in a grown Empire). What falls off a wall has its own made once more (`detach`).
+    const k = outputKey(item, category, span), out = alone ? partOutputs.get(k) : undefined;
+    if (out) partOutputs.set(k, { ...out, mesh: SPENT });
   };
   /** Draws what has come to be seen since it was planned (a big map's first dressing: some of it, see firstBuild). */
   const drawSeen = (): void => {
@@ -3032,13 +3050,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (!it) {
         const mover = category === 'actor';
         const slot = slots.alloc(mover);
-        const entry: DrawnItem = { hash: NaN, drawn: false, mover, slot, base, handle: null as unknown as InstanceHandle, out: '' };
+        const entry: DrawnItem = { hash: NaN, drawn: false, mover, slot, base, handle: null as unknown as InstanceHandle, out: '', span };
         entry.handle = itemHandle(item.id, entry);
         items.set(item.id, (it = entry));
       }
       // (Platform 33: a district dressed anew has a thousand things that are as they were: their keys are not written out again.)
       if (!only || it.hash !== hash) {
-        const out = `${category}:${item.id}:${item.hash}:${span.toFixed(3)}`;
+        const out = outputKey(item, category, span);
         live?.add(out);
         if (only && it.out !== out) partOutputs.delete(it.out);
         it.out = out;
@@ -3210,7 +3228,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       detached.add(item);
       const it = items.get(item.id);
       if (!it) return null;
-      const mesh = it.drawn && slots.isVisible(it.slot) ? partOutputs.get(it.out)?.mesh : undefined;
+      const mesh = it.drawn && slots.isVisible(it.slot) ? itemMesh(item, it.mover ? 'actor' : 'prop', it.span) : undefined;
       const at = slots.matrixOf(it.slot);
       removeItem(item.id, it);
       slots.release(it.slot);
