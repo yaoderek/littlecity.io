@@ -17,6 +17,7 @@ import towers from '@/life/lights/fighting/towers/towers.rules';
 import { isArmedTower } from '@/life/lights/places/guarded.rules';
 import harpoonerRules from '../../fighting/harpooners/harpooners.rules';
 import harpoonerLines from '../../fighting/harpooners/harpooners.lines';
+import { areasOnMap } from '../areas/names';
 import { goalsOf } from './goals';
 import { herShips } from './her-ships';
 import { CHART, type ChartDot, type ChartSource } from './chart';
@@ -69,6 +70,7 @@ export function chartSource(h: ChartHost): ChartSource {
     },
     ships: () => herShips(view.stage, empire, voyage),
     goals: () => goalsOf(view.stage, voyage.boat),
+    areas: () => areasOnMap(empire),
     // (Sea 44) In a race: the way yet to sail of this lap, and the next gate.
     hunt() {
       const r = raceNow();

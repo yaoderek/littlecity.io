@@ -32,6 +32,7 @@ import { Drawn, STEP } from '../../drawn';
 import { besideMark, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
 import type { ChartAsk, ChartPicture } from '@/render/chart-window';
 import { drawPin, PIN_BOX, tipTo, type Goal } from './goals';
+import type { AreasOnMap } from '../areas/names';
 import { countOf, drawCount, gathered, SHIP_MARK, type HerShip } from './her-ships';
 import { inkCross, inkRoute, inkScroll } from '../treasure/ink';
 import { ROUTE } from '../treasure/route';
@@ -122,6 +123,8 @@ export interface ChartSource {
    * lies. Left out, or null: none. Read every frame.
    */
   hunt?(): { route: { readonly pts: readonly { x: number; z: number }[]; readonly at: number } | null; x: { x: number; z: number } | null; lead: { x: number; z: number } | null; /** (Sea 44) The next gate of a race. */ gate?: { x: number; z: number } | null } | null;
+  /** (Sea 49) The areas discovered, and their count. Read a few times a second. */
+  areas?(): AreasOnMap | null;
   /** What stands still: her lighthouses and the dead ones she has seen, and the places the map marks (dots). Read a few times a second. (Home 31: `reach` columns from her, the world map's all.) */
   still(reach?: number): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[] };
 }

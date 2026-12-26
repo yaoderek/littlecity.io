@@ -137,7 +137,7 @@ void main(){
   vec3 under = mc;
   // (Explored water all but clear: her track plain on the map; the ships' live clearings are not drawn here.)
   float water = 1.0 - smoothstep(${COAST_AT.toFixed(2)} - 0.08, ${COAST_AT.toFixed(2)} + 0.02, tm.a);
-  float fogged = (1.0 - lit) * max(mistCover(p, seen, night, water, 0.0), water * smoothstep(0.1, 0.9, seen) * hazed * ${SEEN_SEA.map.toFixed(2)});
+  float fogged = (1.0 - lit) * max(mistCover(p, seen, night, water, 0.0), water * smoothstep(0.1, 0.9, seen) * hazed * ${SEEN_SEA.map.toFixed(2)} * (1.0 - gSeaKnown));
   // (Tiles T4) No tile held there yet (the first moment): all mist.
   fogged = max(fogged, 1.0 - gHave);
   float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * smoothstep(-0.3, 0.3, gMistEdge);

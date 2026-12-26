@@ -16,9 +16,10 @@
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import type { ChartPicture } from '@/render/chart-window';
 import { anchorOf, artBox, drawArt, homeNameNow, layMarks, rankOf, type MapMark, type MarkArt } from '@/render/mapmarks';
-import { besideMark, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
+import { besideMark, placeLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
 import { t } from '@/i18n';
 import { besidePin, drawPin, goalName, isPicked, pick, PIN_BOX, type Goal } from './goals';
+import type { AreasOnMap } from '../areas/names';
 import { countOf, drawCount, gathered, SHIP_MARK, type HerShip, type ShipMark } from './her-ships';
 import { inkCross, inkRoute, inkScroll } from '../treasure/ink';
 import { ROUTE } from '../treasure/route';
@@ -26,10 +27,11 @@ import { trailButton, trailOn } from '../treasure/trail-toggle';
 import { boatTurn, chartMarks, type ChartSource } from './chart';
 import lines from './chart.lines';
 import './world-map.css';
+import '../areas/areas.css';
 
 /** Its side at most, the room kept round it (CSS pixels); columns across at the nearest and as it is first opened; seconds between paintings. */
 export const WORLD = { most: 700, room: { x: 24, y: 226 }, near: 110, first: 420, every: 0.7, wheel: 0.0016 } as const;
-const PX = { art: 24, boat: 30, dot: 4, ring: 8, click: 13, still: 5, name: 12.5, nameH: 14, edge: 3 } as const;
+const PX = { art: 24, boat: 30, dot: 4, ring: 8, click: 13, still: 5, name: 12.5, nameH: 14, edge: 3, area: 19, areaH: 21 } as const;
 const RED = '#c8412f', GOLD = 'rgb(214, 146, 28)', INK = '#3a2f2a', PAPER = '#fbf7ee';
 const SHOWN: readonly MarkArt[] = ['home', 'light', 'goal', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'boat'];
 
@@ -75,7 +77,10 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
   map.className = 'lc-world-map-paint';
   const marks = document.createElement('canvas');
   marks.className = 'lc-world-map-marks';
-  disc.append(map, marks);
+  const count = document.createElement('div');
+  count.className = 'lc-area-count';
+  count.dataset.ui = 'area-count';
+  disc.append(map, marks, count);
   const shut = document.createElement('button');
   shut.type = 'button';
   shut.className = 'lc-world-map-shut';
@@ -127,6 +132,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
   let look: MapLook | null = null;
   let painted: MapLook & { flipped: boolean } | null = null;
   let still: ReturnType<ChartSource['still']> = { lights: [], places: [] };
+  let areas: AreasOnMap | null = null;
   let goals: readonly Goal[] = [], fleet: ShipMark[] = [], pins: { goal: Goal; x: number; y: number }[] = [];
   let font = '';
   const widths = new Map<string, number>();
@@ -241,6 +247,11 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       boxes.push(box);
       names.push({ id: `goal:${q.goal.id}`, name: goalName(q.goal.text), box, rank: isPicked(q.goal.id) ? -2 : -1 });
     }
+    // (Sea 49) Each area's name large over its middle; what stands there under the same name says it no more.
+    const big = font.replace(/^.*?px /, `700 ${PX.area}px `);
+    g.font = big;
+    const wide = (areas?.named ?? []).map((a) => ({ ...a, w: Math.ceil(g.measureText(a.name).width), at: at(a.x, a.z) })).filter((a) => inside(a.at[0], a.at[1], 0));
+    for (let i = names.length - 1; i >= 0; i--) if (wide.some((a) => a.name === names[i]!.name)) names.splice(i, 1);
     // The names, each beside its mark and none over another.
     g.font = font;
     g.textBaseline = 'middle';
@@ -249,6 +260,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     g.strokeStyle = PAPER;
     g.fillStyle = INK;
     const asks: LabelAsk[] = names.map((n) => ({ id: n.id, rank: n.rank, at: n.id.startsWith('goal:') ? besidePin(n.box, width(n.name), PX.nameH) : besideMark(n.box, width(n.name), PX.nameH) }));
+    for (const a of wide) asks.push({ id: a.id, rank: RANK.area, at: [0, 1, -1, 2, -2].map((r) => ({ x: a.at[0] - a.w / 2, y: a.at[1] - PX.areaH / 2 + r * PX.areaH, w: a.w, h: PX.areaH })) });
     const got = placeLabels(asks, boxes, { w: S, h: S });
     names.forEach((n, i) => {
       const w = got.get(n.id);
@@ -257,6 +269,15 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       g.strokeText(n.name, b.x, b.y + b.h / 2);
       g.fillText(n.name, b.x, b.y + b.h / 2);
     });
+    g.font = big;
+    for (const a of wide) {
+      const w = got.get(a.id);
+      if (w === undefined) continue;
+      const b = asks.find((q) => q.id === a.id)!.at[w]!;
+      g.strokeText(a.name, b.x, b.y + b.h / 2);
+      g.fillText(a.name, b.x, b.y + b.h / 2);
+    }
+    g.font = font;
     // Her ships, each pointing her way; the one she steers larger, in a gold ring.
     const face = font.replace(/^.*?px /, '');
     for (const m of [...fleet].reverse()) {
@@ -415,6 +436,8 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
         [paintIn, owed] = [WORLD.every, false];
         still = src.still(EMPIRE_SIZE);
         goals = src.goals();
+        areas = src.areas?.() ?? null;
+        if (count.textContent !== (areas?.count ?? '')) count.textContent = areas?.count ?? '';
         ask();
       }
       if ((drawIn -= dt) <= 0 || owed) {

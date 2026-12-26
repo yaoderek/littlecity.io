@@ -977,7 +977,13 @@ function findsSource(boot: LightsBoot, run: LightsRun): FindsSource {
       const f = run.field;
       const b = x >= 0 && z >= 0 && x < f.size && z < f.size ? (f.bytes[x + z * f.size] ?? 0) : 0;
       // Voyage (Stage 2, marked): the boat's lamp shows things in colour but makes nothing workable.
-      return b === 2 && !run.landClear(x, z) ? 1 : b;
+      // (Sea 49) An area discovered (3) is seen land like any other.
+      return b === 3 || (b === 2 && !run.landClear(x, z)) ? 1 : b;
+    },
+    // (Sea 49) An area opened to its far shore: what lies there is found as her boat comes up to it, not all at once.
+    near(x, z) {
+      const f = run.field, b = sea?.boat();
+      return f.bytes[x + z * f.size] !== 3 || (!!b && Math.hypot(b.x - x, b.z - z) <= 26);
     },
     // Voyage (Stage 2, marked): where the boat lies, and "Sail there".
     boat: () => sea?.boat() ?? null,

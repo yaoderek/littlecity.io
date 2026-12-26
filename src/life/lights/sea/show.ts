@@ -6,6 +6,7 @@
 import type { LifeStage } from '@/life/api';
 import type { HelmLight } from '@/empire/jobs/helm';
 import type { Voyage } from '@/empire/voyage/voyage';
+import type { AreaMap } from '@/world/big/areas';
 import type { RescueRocks } from './rescue/lay';
 
 export interface WreckPose {
@@ -69,6 +70,13 @@ export interface SeaShow {
   rocks?: { readonly find: RescueRocks; readonly way: { readonly x: number; readonly z: number } | null } | null;
   /** (Sea 46) Lifts the mist round a place for good. */
   look?(x: number, z: number, r: number): void;
+  /**
+   * (Sea 49) The chart's areas (./areas): `open` takes the haze off these columns of the light field for good, `share` how
+   * much of an area has been seen. Left out: none here.
+   */
+  areas?: { readonly map: AreaMap; open(columns: Uint32Array, a: number, b: number): void; share(i: number): number };
+  /** (Sea 49) A new area's name stands on the view: no film begins. */
+  discovering?: boolean;
   /** (Slice 06) A foe near her is firing now: no film begins (../films/calm.ts). */
   underFire?: boolean;
 }

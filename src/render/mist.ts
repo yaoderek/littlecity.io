@@ -49,6 +49,14 @@ export const VEIL_NIGHT = 0.4;
 export const SEEN_SEA = { near: 0.42, far: 0.52, round: [24, 44], map: 0.14 } as const;
 /** Seconds newly explored ground takes to come out of the mist. */
 export const SEEN_EASE = 0.4;
+/**
+ * (Sea 49) What the field holds of a column seen, of one in an area discovered (1): between the two the haze goes. The
+ * shaders read the first as wholly seen (mistSeen), and the rest of the way as discovered (mistKnown).
+ */
+export const SEEN_SHARE = 0.6;
+/** (Sea 49) How much of the veil and the haze is left over an area discovered. */
+export const KNOWN_VEIL = 0.1;
+const seenShare = (b: number): number => (b === 0 ? 0 : b === 1 ? SEEN_SHARE : 1);
 /** Steps of the edge's distance a column (in r, about 128). */
 export const EDGE_SCALE = 16;
 /**
@@ -228,9 +236,9 @@ export function mistFieldWhole(size: number, bytes: Uint8Array): Uint8Array {
     for (let x = 0; x < size; x++) {
       const i = z * size + x;
       const b = bytes[i] ?? 0;
-      if (b >= 1) seen[i] = 1;
+      seen[i] = seenShare(b);
       // (Within the world's misty edge no light clears: the border is drawn where the player may build.)
-      if (b >= 2 && edgeOpen(size, x + 0.5, z + 0.5) >= 0.5) clearOf[i] = 1;
+      if (b === 2 && edgeOpen(size, x + 0.5, z + 0.5) >= 0.5) clearOf[i] = 1;
     }
   }
   const edge = edgeDistance(size, (i) => clearOf[i] === 1);
@@ -262,7 +270,7 @@ export function seenPatch(size: number, bytes: Uint8Array, field: Uint8Array, ch
   const wx0 = Math.max(0, rect[0]! - m), wz0 = Math.max(0, rect[1]! - m), wx1 = Math.min(size, rect[2]! + m), wz1 = Math.min(size, rect[3]! + m);
   const w = wx1 - wx0, h = wz1 - wz0;
   const f = new Float32Array(w * h);
-  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) f[z * w + x] = (bytes[(z + wz0) * size + x + wx0] ?? 0) >= 1 ? 1 : 0;
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) f[z * w + x] = seenShare(bytes[(z + wz0) * size + x + wx0] ?? 0);
   // The same blur as mistField's (three box passes, the world's edge repeated), on the window only.
   const r = SEEN_SOFT, n = 2 * r + 1;
   for (let pass = 0; pass < 3; pass++) {
@@ -303,9 +311,10 @@ export function exploredInto(size: number, into: Uint8Array, from: Uint8Array, r
   for (let z = z0; z < z1; z++) for (let i = (z * size + x0) * 4 + 1, end = (z * size + x1) * 4; i < end; i += 4) into[i] = from[i]!;
 }
 
-/** The columns where two masks differ (end exclusive), and whether any of them changed being clear; null if none. */
-export function maskChange(size: number, a: Uint8Array, b: Uint8Array): { rect: [number, number, number, number]; clear: boolean } | null {
+/** The columns where two masks differ (end exclusive), whether any of them changed being clear, and where those are (`lit`); null if none. */
+export function maskChange(size: number, a: Uint8Array, b: Uint8Array): { rect: [number, number, number, number]; clear: boolean; lit: [number, number, number, number] } | null {
   let x0 = size, z0 = size, x1 = -1, z1 = -1, clear = false;
+  let lx0 = size, lz0 = size, lx1 = -1, lz1 = -1;
   const columns = (from: number, to: number): void => {
     for (let i = from; i < to; i++) {
       if (a[i] === b[i]) continue;
@@ -314,7 +323,12 @@ export function maskChange(size: number, a: Uint8Array, b: Uint8Array): { rect: 
       if (x > x1) x1 = x;
       if (z < z0) z0 = z;
       if (z > z1) z1 = z;
-      if ((a[i] === 2) !== (b[i] === 2)) clear = true;
+      if ((a[i] === 2) === (b[i] === 2)) continue;
+      clear = true;
+      if (x < lx0) lx0 = x;
+      if (x > lx1) lx1 = x;
+      if (z < lz0) lz0 = z;
+      if (z > lz1) lz1 = z;
     }
   };
   // (Platform 33) Four columns at a time: nearly all of the chart is the same, and it is asked at every stretch of sea explored.
@@ -322,7 +336,7 @@ export function maskChange(size: number, a: Uint8Array, b: Uint8Array): { rect: 
   const a4 = new Uint32Array(a.buffer, fours ? a.byteOffset : 0, fours), b4 = new Uint32Array(b.buffer, fours ? b.byteOffset : 0, fours);
   for (let i = 0; i < fours; i++) if (a4[i] !== b4[i]) columns(i * 4, i * 4 + 4);
   columns(fours * 4, n);
-  return x1 < 0 ? null : { rect: [x0, z0, x1 + 1, z1 + 1], clear };
+  return x1 < 0 ? null : { rect: [x0, z0, x1 + 1, z1 + 1], clear, lit: [lx0, lz0, lx1 + 1, lz1 + 1] };
 }
 
 /**
@@ -426,8 +440,8 @@ export function patchField(size: number, bytes: Uint8Array, changed: MistRect, f
     for (let x = 0; x < w; x++) {
       const gx = x + wx0, gz = z + wz0;
       const b = bytes[gz * size + gx] ?? 0;
-      if (b >= 1) seen[z * w + x] = 1;
-      if (b >= 2 && edgeOpen(size, gx + 0.5, gz + 0.5) >= 0.5) {
+      seen[z * w + x] = seenShare(b);
+      if (b === 2 && edgeOpen(size, gx + 0.5, gz + 0.5) >= 0.5) {
         clearOf[z * w + x] = 1;
         glow[z * w + x] = 1;
       }
@@ -685,6 +699,10 @@ float gSeaEdge;
 float gSeaPool;
 // What has been explored there (the field's g), for the veil's own tone over it.
 float gSeaSeen;
+// (Sea 49) How far it lies in an area discovered (0 to 1), and the field's one number read as both.
+float gSeaKnown;
+float mistSeen(float g){ return min(1.0, g * ${(1 / SEEN_SHARE).toFixed(4)}); }
+float mistKnown(float g){ return smoothstep(${(SEEN_SHARE + 0.06).toFixed(2)}, 0.96, g); }
 float seaEdge(vec2 xz){
   if (uSeaHeavy.y < 0.5) return 0.0;
   float best = 99.0;
@@ -823,11 +841,13 @@ float mistCover(vec2 xz, float seen, float night, float water, float lamps){
   float here = seaNear(xz);
   float lane = ${(SEEN_SEA.near - VEIL_WATER).toFixed(3)} * seaShut() + ${(SEEN_SEA.far - SEEN_SEA.near).toFixed(3)} * dk;
   float deep = 0.78 * seaShut() + 0.14 * dk;
-  veil += water * (1.0 - 0.7 * gSeaPool) * (mix(lane, deep, here) + seaHeavy() * 0.04 * seaSwell(xz) * smoothstep(0.0, 6.0, gSeaEdge));
+  float haze = 1.0 - ${(1 - KNOWN_VEIL).toFixed(2)} * gSeaKnown;
+  veil *= haze;
+  veil += haze * water * (1.0 - 0.7 * gSeaPool) * (mix(lane, deep, here) + seaHeavy() * 0.04 * seaSwell(xz) * smoothstep(0.0, 6.0, gSeaEdge));
   // (Slice 03d) Seen from lit water (gSeaFair) that veil closes a little more, as the bank does: through it a sixth
   // of the blue showed and dimmed the bank's foot into a dusty band round the lit water. (Sea 25: never whole, or
   // her explored lane is gone from the home harbour.)
-  veil = mix(veil, mix(${SEEN_SEA.far.toFixed(2)}, 1.0, here), water * gSeaFair * seaShut() * (1.0 - gSeaPool));
+  veil = mix(veil, mix(${SEEN_SEA.far.toFixed(2)}, 1.0, here), haze * water * gSeaFair * seaShut() * (1.0 - gSeaPool));
   // Inside lit water the cloud stands thin over the sea (it shows through a little); her lamp washes the water warm.
   float thin = (1.0 - smoothstep(-8.0, 0.0, gSeaEdge)) * seaOn() * water;
   // (03e: half as much as it did. A sixth of a deep blue sea through cream cloud greyed it.)
@@ -926,7 +946,7 @@ vec3 mistToneBehind(vec2 xz, float mott){
   gSeaEdge = seaEdge(xz);
   gSeaPool = seaPool(xz);
   gSeaAt = xz;
-  gSeaSeen = max(outside.x, outside.y) > 0.0 ? 0.0 : texture(tMist, mu).g;
+  gSeaSeen = max(outside.x, outside.y) > 0.0 ? 0.0 : mistSeen(texture(tMist, mu).g);
   vec3 c = mistTone(mott);
   gMistEdge = e; gSeaEdge = se; gSeaPool = sp; gSeaSeen = ss; gMistGlint = gl; gSeaAt = sa;
   return c;
@@ -938,7 +958,7 @@ bool mistWhole(vec2 xz){
   vec2 outside = max(-mu, mu - 1.0);
   if (max(outside.x, outside.y) > 0.0) return true;
   vec4 m = texture(tMist, mu);
-  if (m.r < ${((128 + MIST_WHOLE * EDGE_SCALE) / 255).toFixed(4)} || m.g > 0.02) return false;
+  if (m.r < ${((128 + MIST_WHOLE * EDGE_SCALE) / 255).toFixed(4)} || m.g > 0.012) return false;
   if (uMistReveal.w != 0.0 && texture(tMistOld, mu).r < ${((128 + MIST_WHOLE * EDGE_SCALE) / 255).toFixed(4)}) return false;
   return mistLampAway(xz) > 1.4;
 }
@@ -977,6 +997,8 @@ vec4 mistAt(vec2 xz){
   gSeaEdge = seaEdge(xz);
   gSeaPool = seaPool(xz);
   gSeaAt = xz;
+  gSeaKnown = mistKnown(m.g);
+  m.g = mistSeen(m.g);
   gSeaSeen = m.g;
   gSeaCalm = seaCalm();
   m.r = mistLit(gMistEdge);

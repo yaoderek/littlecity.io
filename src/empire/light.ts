@@ -95,13 +95,18 @@ export interface LightMask {
   theirs?(x: number, z: number): boolean;
   /** Changes whenever either answer may have: the view redraws the mist only then. */
   readonly version: number;
-  /** Row-major bytes for the view to upload: 0 unknown, 1 seen, 2 clear; size × size. */
+  /** Row-major bytes for the view to upload: 0 unknown, 1 seen, 2 clear, 3 seen in an area discovered (Sea 49); size × size. */
   readonly bytes: Uint8Array;
 }
 
 const UNKNOWN = 0;
 const SEEN = 1;
 const CLEAR = 2;
+/** (Sea 49) Seen, and in an area she has discovered: no haze lies over it. Kept in the seen array as 2. */
+const KNOWN = 3;
+const KNOWN_SEEN = 2;
+/** What a column no light reaches shows, by what is kept of it. */
+const under = (seen: number): number => (seen === KNOWN_SEEN ? KNOWN : seen ? SEEN : UNKNOWN);
 
 const same = (a: Light, b: Light): boolean => a.x === b.x && a.z === b.z && a.great === b.great && a.reach === b.reach && !!a.asleep === !!b.asleep && a.town === b.town;
 const within = (a: Light, b: Light, d: number): boolean => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= d * d;
@@ -169,7 +174,7 @@ export function seeNear(seen: Uint8Array, mask: LightMask): number {
 export class LightField implements LightMask {
   readonly size: number;
   readonly bytes: Uint8Array;
-  /** The caller's seen array (1 = seen), written in place: it is what is saved. */
+  /** The caller's seen array (1 seen, 2 in an area discovered), written in place: it is what is saved. */
   private readonly seenAt: Uint8Array;
   /** How many lights that are on reach each column. */
   private readonly count: Uint16Array;
@@ -190,7 +195,7 @@ export class LightField implements LightMask {
     this.count = new Uint16Array(size * size);
     this.foreign = new Uint16Array(size * size);
     this.bytes = new Uint8Array(size * size);
-    for (let i = 0; i < seen.length; i++) this.bytes[i] = seen[i] ? SEEN : UNKNOWN;
+    for (let i = 0; i < seen.length; i++) this.bytes[i] = under(seen[i]!);
   }
 
   get version(): number {
@@ -262,7 +267,7 @@ export class LightField implements LightMask {
         }
       } else if (--count[i] === 0) {
         // Clear land was always seen: it goes back to mist, its shape still showing.
-        bytes[i] = SEEN;
+        bytes[i] = this.seenAt[i] === KNOWN_SEEN ? KNOWN : SEEN;
         this.changed = true;
       }
     });
@@ -365,7 +370,7 @@ export class LightField implements LightMask {
     this.embers.clear();
     this.count.fill(0);
     this.foreign.fill(0);
-    for (let i = 0; i < this.bytes.length; i++) this.bytes[i] = this.seenAt[i] ? SEEN : UNKNOWN;
+    for (let i = 0; i < this.bytes.length; i++) this.bytes[i] = under(this.seenAt[i]!);
     for (const l of lights) if (l.great) this.add(l, false);
     for (const l of lights) if (!l.great) this.add(l, false);
     // Seeing round the whole clear land at once: its edge is shorter than every disc's edge together.
@@ -377,6 +382,20 @@ export class LightField implements LightMask {
     );
     for (let i = 0; i < count.length; i++) if (count[i]! > 0) this.markSeen(i);
     this.v++;
+  }
+
+  /** (Sea 49) These columns (from `a` to `b` of the list) lie in an area discovered: seen for good, and clear of haze. True if any was not yet. */
+  open(columns: ArrayLike<number>, a = 0, b = columns.length): boolean {
+    this.changed = false;
+    for (let k = a; k < b; k++) {
+      const i = columns[k]!;
+      if (this.seenAt[i] === KNOWN_SEEN) continue;
+      this.seenAt[i] = KNOWN_SEEN;
+      if (this.bytes[i] !== CLEAR) this.bytes[i] = KNOWN;
+      this.changed = true;
+    }
+    if (this.changed) this.v++;
+    return this.changed;
   }
 
   /** The boat (or anything that only looks) at (x, z): marks seen within `radius`. True if any became seen. */

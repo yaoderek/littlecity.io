@@ -54,6 +54,7 @@ import { raidHulls, seaKeep } from '@/life/lights/raid/keep';
 import { raidsOf } from '@/life/raid/raids';
 import { joltShip } from '@/life/lights/fighting/blast/hit';
 import type { Job } from '@/empire/jobs/types';
+import { areasOf } from '@/world/big/areas';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
 import { seaWay } from '@/empire/voyage/sea-way';
@@ -180,7 +181,7 @@ export interface SeaHost {
   state: Record<string, unknown>;
   empire: Empire;
   /** The light field (the Light owner's LightField). */
-  field: { look(x: number, z: number, radius?: number): boolean; seen(x: number, z: number): boolean; readonly version: number };
+  field: { open?(columns: ArrayLike<number>, a: number, b: number): boolean; look(x: number, z: number, radius?: number): boolean; seen(x: number, z: number): boolean; readonly version: number };
   jobs: EmpireJobs;
   /** Where the wreck lies on the beach (the town's beach.ts), or null. */
   wreck: WreckPose | null;
@@ -414,6 +415,20 @@ export function startSea(host: SeaHost): Sea {
   const craftShip = (): 'first' | number | null => (voyage.craft.kind === 'dinghy' ? null : (voyage.craft.ship ?? 'first'));
   // Her masthead lamp is lit once she is mended (./boat.system.ts).
   const show: SeaShow = { voyage, wreck: lies, brailed: false, lit: empire.boat.repaired, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
+  // (Sea 49) The chart's areas, discovered as she sails into them (./areas).
+  if (host.field.open) {
+    const map = areasOf(plan);
+    show.areas = {
+      map,
+      open: (columns, a, b) => void host.field.open!(columns, a, b),
+      share(i) {
+        const all = map.columns(i, 0, 0).at;
+        let n = 0;
+        for (let k = 0; k < all.length; k += 7) if (host.field.seen(all[k]! % plan.size, Math.floor(all[k]! / plan.size))) n++;
+        return (n * 7) / Math.max(1, all.length);
+      },
+    };
+  }
   // (Sea 46) The shipwrecked off the harbour's tip.
   const rocks = plan.finds.find((f) => f.kind === 'rescue');
   if (rocks) {

@@ -1,0 +1,30 @@
+/* A new area's name (Sea 49): large and calm across the upper view, straight on the picture with the page's own paper glow
+   round the letters, as a film's is. Only opacity and transform change. */
+.lc-area { position: fixed; left: 0; right: 0; top: 15%; z-index: 1; pointer-events: none; text-align: center; color: var(--lc-ink, #3a2f2a); text-shadow: 0 0 3px var(--lc-card, #fdfaf3), 0 0 6px var(--lc-card, #fdfaf3), 0 0 10px var(--lc-card, #fdfaf3), 0 0 18px var(--lc-card, #fdfaf3), 0 0 30px var(--lc-card, #fdfaf3); }
+.lc-area > * { opacity: 0; transform: translateY(7px); transition: opacity 0.55s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.lc-area.lc-on > * { opacity: 1; transform: none; }
+.lc-area.lc-on .lc-area-name { transition-delay: 0.12s; }
+.lc-area.lc-on .lc-area-gold { transition-delay: 0.5s; }
+.lc-area.lc-on .lc-area-more { transition-delay: 0.85s; }
+.lc-area-new { font-size: 17px; font-weight: 600; letter-spacing: 0.02em; }
+.lc-area-name { font-size: 58px; line-height: 1.12; font-weight: 700; }
+.lc-area-gold { font-size: 24px; font-weight: 700; color: #9a5f06; margin-top: 2px; }
+.lc-area-more { font-size: 16px; font-weight: 600; margin-top: 5px; }
+@media (max-width: 620px) {
+  .lc-area { top: 21%; padding: 0 16px; }
+  .lc-area-name { font-size: 40px; }
+  .lc-area-new, .lc-area-more { font-size: 14px; }
+  .lc-area-gold { font-size: 20px; }
+}
+@media (max-height: 520px) {
+  .lc-area { top: 13%; }
+  .lc-area-name { font-size: 36px; }
+  .lc-area-new, .lc-area-more { font-size: 13px; }
+  .lc-area-gold { font-size: 18px; margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-area > * { transform: none; }
+}
+/* The count at a map's corner. */
+.lc-area-count { position: absolute; right: 12px; bottom: 9px; font-size: 13px; font-weight: 600; color: var(--lc-ink, #3a2f2a); pointer-events: none; text-shadow: 0 0 3px var(--lc-card, #fdfaf3), 0 0 6px var(--lc-card, #fdfaf3), 0 0 10px var(--lc-card, #fdfaf3); }
+.lc-area-count[hidden] { display: none; }

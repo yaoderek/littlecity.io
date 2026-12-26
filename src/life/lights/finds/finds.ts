@@ -50,6 +50,8 @@ export interface FindsHost {
   readonly rules: FindsRules;
   /** The mist at a column: 0 unknown, 1 seen (pencil through the mist), 2 clear (a light reaches it). */
   mist(x: number, z: number): number;
+  /** (Sea 49) She has come near enough to say it is found: ground seen only because its area opened is not. Absent: always. */
+  near?(x: number, z: number): boolean;
   /** Where the boat lies now (world columns), or null (still wrecked, or no boat yet). The Voyage owner's. */
   boat(): { x: number; z: number } | null;
   /** The player asked to sail to a find (the Voyage owner's helm). Absent: the card does not offer it. */
