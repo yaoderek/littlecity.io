@@ -325,7 +325,7 @@ export function farTerrain(chunk: Chunk, terrain: Terrain, stands: Stands = () =
   const X0 = chunk.x0, Z0 = chunk.z0, W = chunk.x1 - chunk.x0 + 1, D = chunk.z1 - chunk.z0 + 1;
   // Each column's top as one number: level × 4 + its ground (1 sand, 2 rock, 3 grass), 0 for none.
   const tops = new Int32Array(W * D);
-  // (World 17b) Its rock is the near ground's own sheet.
+  // (World 17b) Its rock is the near ground's own.
   const crag = Crag.of(terrain, X0, Z0, chunk.x1, chunk.z1, stands);
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
@@ -408,7 +408,7 @@ export function farTerrain(chunk: Chunk, terrain: Terrain, stands: Stands = () =
       }
     }
   }
-  if (crag) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) crag.emit(b, X0 + x, Z0 + z);
+  crag?.lay(b);
   // The sea: one sheet, a hair over the chunk's square so it meets a full neighbour's finer sheet with no crack.
   const o = 0.02;
   b.setColor(PALETTE.sea).setPattern(PATTERN.water).setEdge(4).setInk('sea');
