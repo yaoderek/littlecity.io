@@ -12,12 +12,13 @@
 // Near and far are the same faces (./terrain.gen.ts terrainRows, render/stream.ts farTerrain), so nothing changes as
 // she sails in. Each face says in `edge` how far under its lip it is, and what grows on that lip (GREEN_LIP).
 
-import { CELL_H, columnIndex, key, SEA_Y, SIZE_X, SIZE_Z, type Chunk } from '@/core/grid';
+import { CELL_H, columnIndex, inColumnBounds, key, SEA_Y, SIZE_X, type Chunk } from '@/core/grid';
 import { hashCombine, rand } from '@/core/rand';
 import { MAT, type Terrain, type World } from '@/core/world';
 import { PALETTE } from '@/style/palette';
 import { terraceGrass, TERRAIN } from '@/style/terrain';
 import { cragMap, levelAt, steepBox, steepRock } from '@/terrain/steep';
+import { pine } from '../tree/species';
 import { EDGE_FAR, PATTERN, parseColor, type MeshBuilder } from '../mesh';
 
 /** A block's longest side, and the square of columns that is cut into blocks. */
@@ -32,8 +33,8 @@ const CREST = 4;
 const PAD = BLOCK + 1;
 /** What she builds or digs this far off (columns) can change a column's rock. */
 export const TOWN_REACH = PAD;
-/** The rock of a column reads the levels this far from it (columns): its block, whose columns are rock by theirs. */
-export const CRAG_REACH = PAD + 5;
+/** The rock of a column reads the levels this far from it (columns): its block, whose columns are rock by those within three. */
+export const CRAG_REACH = PAD + 3;
 /** Where the rock meets the water it goes on under it to here. */
 const DROWNED = SEA_Y - 0.2;
 /** Added to a face's `edge` (how far under its lip) where grass hangs over the lip. */
@@ -130,22 +131,13 @@ export class Crag {
   private constructor(private readonly t: Terrain, private readonly x0: number, private readonly z0: number, private readonly x1: number, private readonly z1: number, stands: Stands) {
     const ox = (this.ox = x0 - PAD), oz = (this.oz = z0 - PAD), W = (this.wide = x1 - x0 + 1 + 2 * PAD), D = (this.deep = z1 - z0 + 1 + 2 * PAD);
     this.seed = t.seed ^ 0x19c;
-    const rock = (this.rock = new Uint8Array(W * D));
     this.held = new Uint8Array(W * D);
     this.top = new Uint8Array(W * D);
     this.grows = new Uint8Array(W * D);
-    // (Rock a column or two wide is a row of teeth, or a needle against a cliff: a column is rock only in a square of nine of it.)
-    const R = W + 4, raw = steepBox(t, ox - 2, oz - 2, R, D + 4);
-    if (!raw) return;
-    let some = false;
-    for (let z = 0; z < D + 2; z++) for (let x = 0; x < W + 2; x++) {
-      let nine = 0;
-      for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 3; dx++) nine += raw[x + dx + (z + dz) * R]!;
-      if (nine < 9) continue;
-      some = true;
-      for (let cz = Math.max(0, z - 2); cz <= Math.min(D - 1, z); cz++) for (let cx = Math.max(0, x - 2); cx <= Math.min(W - 1, x); cx++) rock[cx + cz * W] = 1;
-    }
-    if (!some) return;
+    const steep = steepBox(t, ox, oz, W, D);
+    this.rock = steep ?? new Uint8Array(W * D);
+    if (!steep) return;
+    const rock = steep;
     for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
       if (rock[x + z * W] && stands(columnIndex(ox + x, oz + z))) this.held[x + z * W] = 1;
     }
@@ -168,6 +160,18 @@ export class Crag {
     return x - this.ox + (z - this.oz) * this.wide;
   }
 
+  /** The top of the block column (x, z) is in, as a slab as thick as its lip. */
+  ledge(b: MeshBuilder, x: number, z: number): void {
+    const [bx, bz, w, d] = new Tiles(this.seed).at(x, z), level = this.levelOf(x, z), y = level * CELL_H;
+    const has = (i: number, j: number): boolean => i >= bx && i < bx + w && j >= bz && j < bz + d && this.is(i, j) && this.levelOf(i, j) === level;
+    this.flat(b, level, GRASS);
+    for (let j = bz; j < bz + d; j++) for (let i = bx; i < bx + w; i++) {
+      if (!has(i, j)) continue;
+      const skip = (['e', 'w', 's', 'n'] as const).filter((_, k) => has(i + SIDES[k]![0], j + SIDES[k]![1]));
+      b.box([i, y - 0.16, j], [i + 1, y, j + 1], { skip: ['bottom', ...skip] });
+    }
+  }
+
   /** True where the column is drawn as rock (within the box and PAD round it). */
   is(x: number, z: number): boolean {
     const i = x - this.ox, j = z - this.oz;
@@ -180,7 +184,7 @@ export class Crag {
   }
 
   /** The ledge an even slope has nearest a level: every RISE levels, counted from one that goes by region. */
-  private ledge(x: number, z: number, h: number): number {
+  private third(x: number, z: number, h: number): number {
     const wx = x + (rand(this.seed, 'wx', x >> 2, z >> 2) - 0.5) * 5, wz = z + (rand(this.seed, 'wz', x >> 2, z >> 2) - 0.5) * 5;
     const from = Math.floor(rand(this.seed, 'from', Math.floor(wx / 13), Math.floor(wz / 13)) * RISE);
     return Math.max(1, Math.round((h - from) / RISE) * RISE + from);
@@ -210,16 +214,23 @@ export class Crag {
     if (pin) level = pin;
     else if (crest) level = crest;
     else if (flush) level = flush;
-    else level = Math.max(1, this.ledge(bx, bz, mid) + (r < 0.13 ? 1 : r > 0.92 ? -1 : 0));
+    else level = Math.max(1, this.third(bx, bz, mid) + (r < 0.13 ? 1 : r > 0.92 ? -1 : 0));
     // (Small blocks are broken stone; the broad ones grow something, less the higher they lie.)
     const g = rand(this.seed, 'grows', bx, bz), small = Math.min(w, d) < 2;
     const look = pin === 0 && (small || g > 0.86 - level * 0.012) ? BARE : g < 0.2 + level * 0.02 ? HEATHER : GRASS;
     for (let z = bz; z < bz + d; z++) for (let x = bx; x < bx + w; x++) {
       if (!this.is(x, z)) continue;
       const i = this.i(x, z), h = levelAt(t, x, z);
-      top[i] = held[i] ? h : Math.abs(h - level) <= SLACK ? level : this.ledge(x, z, h);
+      const at = held[i] ? h : Math.abs(h - level) <= SLACK ? level : this.third(x, z, h);
+      // (Beside ground never under its own level: that ground's bank comes down only so far.)
+      top[i] = at < h && this.byGround(x, z) ? h : at;
       grows[i] = look;
     }
+  }
+
+  private byGround(x: number, z: number): boolean {
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!this.is(x + dx, z + dz) && levelAt(this.t, x + dx, z + dz) > 0) return true;
+    return false;
   }
 
   /** Whether nothing within CREST of a column stands more than `by` above level h. */
@@ -229,8 +240,8 @@ export class Crag {
     return true;
   }
 
-  /** The rock of the box: its ledges, the faces between them, its pillars and teeth. */
-  lay(b: MeshBuilder): void {
+  /** The rock of the box: its ledges, the faces between them, its pillars and teeth, its pines (`near`: as the game's own, else as three plain cones). */
+  lay(b: MeshBuilder, near: boolean): void {
     if (!this.any) return;
     const { x0, z0, x1, z1 } = this, W = x1 - x0 + 1, D = z1 - z0 + 1;
     // The ledges: rectangles of one level and look, each as wide as it goes, then as deep as the whole width goes.
@@ -269,7 +280,7 @@ export class Crag {
         a = e;
       }
     }
-    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (this.rock[this.i(x, z)]) this.juts(b, x, z);
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (this.rock[this.i(x, z)]) this.juts(b, x, z, near);
   }
 
   /** The face on one side of a column of rock as one number: from level `lo` (−1: the sea bed) to `hi`, what hangs over it, and which way it looks. 0: none. */
@@ -301,8 +312,8 @@ export class Crag {
     else b.quad(at(c, y0), at(a, y0), at(a, y1), at(c, y1), opts);
   }
 
-  /** What stands out of a column: a pillar on a tall face, a tooth on the crest. */
-  private juts(b: MeshBuilder, x: number, z: number): void {
+  /** What stands out of a column: a pillar on a tall face, a tooth on the crest, a pine on a ledge. */
+  private juts(b: MeshBuilder, x: number, z: number, near: boolean): void {
     const i = this.i(x, z), { seed } = this;
     if (this.held[i]) return;
     const hi = this.top[i]! * CELL_H;
@@ -312,19 +323,67 @@ export class Crag {
       const j = this.i(x + dx, z + dz);
       if (!f || this.held[j] || (!this.rock[j] && levelAt(this.t, x + dx, z + dz) > 0)) continue;
       const [lo, , , out] = unface(f), tall = hi - lo;
-      if (out < 0 || tall < 2.9 * CELL_H || rand(seed, 'pillar', x, z, s) > 0.34) continue;
-      const w = 0.42 + 0.5 * rand(seed, 'pw', x, z, s), at = rand(seed, 'pa', x, z, s) * (1 - w), far = 0.14 + 0.2 * rand(seed, 'po', x, z, s);
-      const y = lo + tall * (0.42 + 0.5 * rand(seed, 'ph', x, z, s));
+      if (out < 0 || tall < 2.9 * CELL_H || rand(seed, 'pillar', x, z, s) > 0.26) continue;
+      const w = 0.6 + 0.4 * rand(seed, 'pw', x, z, s), at = rand(seed, 'pa', x, z, s) * (1 - w), far = 0.16 + 0.26 * rand(seed, 'po', x, z, s);
+      const y = lo + tall * (0.62 + 0.34 * rand(seed, 'ph', x, z, s));
       const u0 = (dx ? z : x) + at, p = (dx ? x : z) + (dx + dz > 0 ? 1 : 0), q = p + (dx + dz) * far;
       this.prism(b, dx ? Math.min(p, q) : u0, dx ? u0 : Math.min(p, q), dx ? Math.max(p, q) : u0 + w, dx ? u0 + w : Math.max(p, q), lo, y, dx ? (dx > 0 ? 'w' : 'e') : dz > 0 ? 'n' : 's');
     }
-    const h = levelAt(this.t, x, z);
-    if (h < 5 || !this.crest(x, z, h, 1)) return;
-    const peak = this.crest(x, z, h, 0);
-    if (rand(seed, 'tooth', x, z) > (peak ? 0.75 : 0.36)) return;
-    const w = 0.46 + 0.4 * rand(seed, 'tw', x, z), d = 0.46 + 0.4 * rand(seed, 'td', x, z);
-    const tx = x + rand(seed, 'tx', x, z) * (1 - w), tz = z + rand(seed, 'tz', x, z) * (1 - d);
-    this.prism(b, tx, tz, tx + w, tz + d, hi, hi + (0.35 + (peak ? 1.5 : 0.85) * rand(seed, 'th', x, z)), null);
+    this.tooth(b, x, z, hi);
+    this.pine(b, x, z, hi, near);
+  }
+
+  /** Whether a column is its crest's spire: the highest of all within CREST, one of as many as are as high, over a drop of four levels or more. */
+  private spire(x: number, z: number): boolean {
+    const { t, seed } = this, h = levelAt(t, x, z);
+    if (h < 5 || !this.is(x, z) || this.held[this.i(x, z)]) return false;
+    const mine = rand(seed, 'spire', x, z);
+    let low = h;
+    for (let dz = -CREST; dz <= CREST; dz++) for (let dx = -CREST; dx <= CREST; dx++) {
+      const o = levelAt(t, x + dx, z + dz);
+      if (o > h || (o === h && (dx || dz) && rand(seed, 'spire', x + dx, z + dz) > mine)) return false;
+      if (o < low) low = o;
+    }
+    return h - low >= 4;
+  }
+
+  /** A crest's spire of square stone, and the lower stones that lean on it, so the skyline runs up to a point. */
+  private tooth(b: MeshBuilder, x: number, z: number, hi: number): void {
+    const { t, seed } = this;
+    if (levelAt(t, x, z) < 4) return;
+    let of = -1, by = 0;
+    for (let k = 0; k < 9 && of < 0; k++) {
+      const dx = (k % 3) - 1, dz = ((k / 3) | 0) - 1;
+      if (this.spire(x + dx, z + dz)) {
+        of = columnIndex(x + dx, z + dz);
+        by = Math.abs(dx) + Math.abs(dz);
+      }
+    }
+    if (of < 0) return;
+    const X = of % SIZE_X, Z = (of / SIZE_X) | 0, foot = levelAt(t, X, Z) * CELL_H, tall = 1.5 + 1.3 * rand(seed, 'tall', of);
+    const top = foot + tall * (by === 0 ? 1 : (by === 1 ? 0.34 : 0.12) + 0.34 * rand(seed, 'th', x, z));
+    if (top < hi + 0.25) return;
+    // (The spire a little slimmer than its column; the stones beside it reach up to it.)
+    const s = by === 0 ? 0.08 : 0, cut = by === 0 ? 0 : 0.3 * rand(seed, 'tw', x, z);
+    this.prism(b, x + s + (x < X ? cut : 0), z + s + (z < Z ? cut : 0), x + 1 - s - (x > X ? cut : 0), z + 1 - s - (z > Z ? cut : 0), hi, top, null);
+  }
+
+  /** Pines on the ledges, in groves, under the snow. */
+  private pine(b: MeshBuilder, x: number, z: number, hi: number, near: boolean): void {
+    const { seed } = this;
+    if (this.grows[this.i(x, z)] === BARE || hi > 9 * CELL_H) return;
+    const grove = rand(seed, 'grove', x >> 3, z >> 3) > 0.6;
+    if (rand(seed, 'pine', x, z) > (grove ? 0.09 : 0.008)) return;
+    const px = x + 0.3 + 0.4 * rand(seed, 'px', x, z), pz = z + 0.3 + 0.4 * rand(seed, 'pz', x, z), size = 0.95 + 0.45 * rand(seed, 'ps', x, z);
+    b.push();
+    b.translate(px, hi, pz);
+    b.scale(size);
+    if (near) pine(b, (...k) => rand(seed, 'p', x, z, ...k));
+    else {
+      b.setPattern(PATTERN.leaves).setColor(PINE).setEdge(EDGE_FAR).setInk('pine');
+      for (const [y, r, top] of [[0.24, 0.36, 0.78], [0.58, 0.27, 1.02], [0.86, 0.18, 1.28]] as const) b.lathe([[r, y], [0, top]], { segments: 5 });
+    }
+    b.pop();
   }
 
   /** An upright square stone, without the side it leans on. */
@@ -338,7 +397,25 @@ export class Crag {
   }
 }
 
-const HEATHER_TOP = '#c9c4a4';
+/** The level the rock of a column is drawn at (0: not rock), kept by chunk until the land or the town changes. */
+let seen: { t: Terrain; blocks: World['blocks']; floors: World['floors']; by: Map<number, Crag | null> } | null = null;
+export function rockLevel(t: Terrain, w: Pick<World, 'blocks' | 'floors' | 'terrainEdits'>, x: number, z: number): number {
+  if (!cragMap() || !inColumnBounds(x, z) || t.material[columnIndex(x, z)] !== MAT.rock) return 0;
+  if (seen?.t !== t || seen.blocks !== w.blocks || seen.floors !== w.floors) seen = { t, blocks: w.blocks, floors: w.floors, by: new Map() };
+  const cx = x >> 4, cz = z >> 4, id = cx + cz * 4096;
+  let c = seen.by.get(id);
+  if (c === undefined) seen.by.set(id, (c = Crag.of(t, cx * 16, cz * 16, cx * 16 + 15, cz * 16 + 15, standsIn(t, w))));
+  return c?.is(x, z) ? c.levelOf(x, z) : 0;
+}
+
+/** The ledge a piece put down on column (x, z) of rock would stand on: the block's top at that column's own level, a slab. Nothing where there is no rock. */
+export function ledgeFor(b: MeshBuilder, t: Terrain, w: Pick<World, 'blocks' | 'floors' | 'terrainEdits'>, x: number, z: number): void {
+  if (rockLevel(t, w, x, z) === 0) return;
+  const stands = standsIn(t, w), col = columnIndex(x, z), c = Crag.of(t, x - BLOCK, z - BLOCK, x + BLOCK, z + BLOCK, (i) => i === col || stands(i));
+  c?.ledge(b, x, z);
+}
+
+const HEATHER_TOP = '#c9c4a4', PINE = '#6f9c78';
 const ROCK = parseColor(PALETTE.rock), FOOT = ROCK.map((c) => Math.round(c * 0.86)) as [number, number, number];
 
 const face = (lo: number, hi: number, look: number, out: 1 | -1): number => (((lo + 1) * 32 + hi) * 4 + look) * 2 + (out > 0 ? 1 : 0);

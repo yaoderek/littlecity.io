@@ -26,7 +26,7 @@
 import * as THREE from 'three';
 import { damagedCells } from '@/resolve/ruins';
 import { ruinStage } from '@/world/damage';
-import { allChunks, CELL_H, CHUNK, CHUNKS_X, CHUNKS_Z, chunkOf, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
+import { allChunks, CELL_H, CHUNK, CHUNKS_X, CHUNKS_Z, chunkOf, columnIndex, keyX, keyY, keyZ, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, type CellKey, type Chunk, type EdgeKey } from '@/core/grid';
 import { identity, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { allStyles, styleVersion } from '@/core/style';
 import { hashCombine } from '@/core/rand';
@@ -100,7 +100,8 @@ import { createLattice } from './lattice';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
 import { atEye, ghostPage, INK_PASS, OVER_PASSES, pageDefines, TOWN_PASSES, withStorm, type Defines } from './shaders/variants';
 import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
-import { standsOn, taken } from '@/gen/terrain/crag';
+import { ledgeFor, rockLevel, standsOn, taken } from '@/gen/terrain/crag';
+import { cragMap } from '@/terrain/steep';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, terrainRowsHash, warmTerrainChunk, type FlatLand } from '@/gen/terrain/terrain.gen';
 import { coarseTile } from './tiles/coarse';
 import { vectorTile } from './tiles/vector';
@@ -3542,6 +3543,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     setPieces(maker) {
       pieces = maker;
     },
+    rockAt: (x, z) => (shape ? rockLevel(shape.terrain, shape.world, x, z) : 0),
     setGhost(ghost: Ghost | null) {
       clearGhost();
       if (!ghost) return;
@@ -3560,6 +3562,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           if (!s) continue;
           const built = reg.generators.build(s, ghost.plan, reg.parts);
           add(built.mesh, slot);
+          // (World 19) On steep rock, the ledge it would stand on.
+          if (shape && cragMap()) {
+            const ledge = new MeshBuilder({ ink: 'ghost' }), t = shape.terrain;
+            for (const c of s.cells) if (t.height[columnIndex(keyX(c), keyZ(c))] === keyY(c)) ledgeFor(ledge, t, shape.world, keyX(c), keyZ(c));
+            add(ledge.build(), slot);
+          }
           // (Sea 31) Empire: the moving parts at its sockets (a Windmill's cap and sails), as life would hang them.
           if (ghost.dress) for (const [mesh, at] of ghostDress(s, ghost.plan, built.anchors ?? {}, reg)) add(transformMesh(mesh, at), slot);
         }

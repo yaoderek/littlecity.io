@@ -1068,7 +1068,7 @@ export function createInterface(host: InterfaceHost): Interface {
     const ray = view.screenToRay(x, y);
     // Empire (Slice 04f): a square the guide marks pale for the piece in hand takes the click as it is seen drawn.
     const marked = through && passTrees(world) ? (lightsUi?.placeAt?.(x, y) ?? null) : null;
-    const pick = (marked !== null ? markedPick(marked, world) : null) ?? pickCell(ray, world, game.terrain, through ? passTrees(world) : undefined);
+    const pick = (marked !== null ? markedPick(marked, world) : null) ?? pickCell(ray, world, game.terrain, through ? passTrees(world) : undefined, lightsUi ? view.rockAt : undefined);
     return pick ? { pick, ctx: { world: game.world, terrain: game.terrain, kinds: game.shape.kinds, rayDir: ray.dir } } : null;
   };
 

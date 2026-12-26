@@ -1316,7 +1316,7 @@ export function terrainRows(chunk: Chunk, plan: ShapePlan, z0: number, z1: numbe
   const crag = Crag.of(plan.terrain, chunk.x0, z0, chunk.x1, z1, standsIn(plan.terrain, plan.world));
   for (let z = z0; z <= z1; z++) for (let x = chunk.x0; x <= chunk.x1; x++) emitColumn(b, g, x, z, rivers, sheets, crag);
   sheets?.lay(b);
-  crag?.lay(b);
+  crag?.lay(b, true);
   if (z1 >= chunk.z1) emitSlab(b, chunk);
   return b.build();
 }

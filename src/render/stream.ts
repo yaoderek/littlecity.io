@@ -408,7 +408,7 @@ export function farTerrain(chunk: Chunk, terrain: Terrain, stands: Stands = () =
       }
     }
   }
-  crag?.lay(b);
+  crag?.lay(b, false);
   // The sea: one sheet, a hair over the chunk's square so it meets a full neighbour's finer sheet with no crack.
   const o = 0.02;
   b.setColor(PALETTE.sea).setPattern(PATTERN.water).setEdge(4).setInk('sea');
