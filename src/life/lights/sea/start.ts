@@ -230,7 +230,7 @@ export interface Sea {
     /** (Fighting 10b) The circle as drawn: where, its radius, the weapon, seconds to load, how far drawn round (1: loaded), held at the reach. */
     aim: { x: number; z: number; r: number; gun: string; loaded: number; part: number; atReach: boolean; ticks?: number } | null;
     /** (Fighting 10b, for pictures) The foes afloat: where each lies and its heading. */
-    foes: { id: string; x: number; z: number; heading?: number | null }[];
+    foes: { id: string; x: number; z: number; heading?: number | null; muzzle?: number }[];
     /** (Fighting 10b, for the fight's tally) The falls of the last seconds, hers and the foes', the foes' rings, and her hull. */
     falls: { hers: { at: number; hit: boolean }[]; theirs: { at: number; hit: boolean }[]; rings: { foe: string; x: number; z: number; r: number; in: number; closing: boolean }[]; hull: { hits: number; of: number; sunk: boolean } | null };
     fight: { held: string; easing: boolean; firing: string[]; her: [number, number, number, number] | null; foes: { id: string; box: [number, number, number, number] | null }[] };
@@ -2378,7 +2378,7 @@ export function startSea(host: SeaHost): Sea {
         look: { yaw: helm.debug().look.yaw, tilt: helm.debug().look.tilt, mouse: host.jobs.frame.mouse },
         aim: aimDrawn ? { ...aimDrawn } : null,
         touch: thumbs ? { aiming: thumbs.aiming, foe: helpOn, weapon } : null,
-        foes: (contentOf(empire, gun)?.foes() ?? []).map((f) => ({ id: f.id, x: f.x, z: f.z, heading: f.heading })),
+        foes: (contentOf(empire, gun)?.foes() ?? []).map((f) => ({ id: f.id, x: f.x, z: f.z, heading: f.heading, muzzle: f.muzzle })),
         falls: {
           hers: (contentOf(empire, gun)?.falls ?? []).map((f) => ({ at: f.at, hit: f.hit })),
           theirs: (contentOf(empire, duel)?.falls ?? []).map((f) => ({ at: f.at, hit: f.hit })),

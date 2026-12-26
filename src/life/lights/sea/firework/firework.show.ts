@@ -167,7 +167,7 @@ function stepShell(st: State, dt: number): void {
     // (Near its end each winks, not all at once.)
     const wink = dies < 1 && (i * 7 + Math.floor(t * 18)) % 4 === 0 ? 0.35 : 1;
     fly(a[0], a[1], a[2], Math.atan2(dx, dz), Math.atan2(dy, Math.hypot(dx, dz)), 0, 1, st.m);
-    h.setMatrix(drawn(st.m, wide * (1 - 0.4 * hangs) * (0.45 + 0.55 * dies) * wink, Math.max(wide, long)));
+    h.setMatrix(drawn(st.m, wide * (0.72 + 0.28 * Math.min(1, t * 2)) * (1 - 0.4 * hangs) * (0.45 + 0.55 * dies) * wink, Math.max(wide, long)));
     h.setParams(1);
   });
   streaks(petals, SHELL.r, 2.9, 0.3, 0.8, 'petal');

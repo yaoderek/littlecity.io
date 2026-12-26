@@ -4579,6 +4579,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mistBlocks.draw(lens !== null);
         mark('mist');
       }
+      // (Told of clouds, it is an Empire: the sky's own are made from the opening on, not in the frame her eye first meets them.)
+      if (mistTex && (skyClouds || airNow())) {
+        if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
+        skyClouds.ahead(4);
+      }
       // (Only where the picture's top is over the horizon, and not by night.)
       if (mistTex && lens && grade.glow < 0.98 && lens.forward[1] + lens.up[1] * lens.tanY + Math.abs(lens.right[1]) * lens.tanX > 0) {
         if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;

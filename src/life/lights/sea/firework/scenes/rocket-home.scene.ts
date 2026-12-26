@@ -21,7 +21,7 @@ export default defineScene({
     const { st, seed } = kit, { fire } = st, pier = homePier(st, seed), dx = pier.x - fire.x, dz = pier.z - fire.z, d = Math.hypot(dx, dz) || 1;
     const r = helmScene(kit, 'rocket-home', [], { x: pier.x + (dx / d) * 14, z: pier.z + (dz / d) * 14 }, fire, { hull: 0, guns: 0, sails: 0 });
     if (!r) return kit.look;
-    inThe(kit.state, 'dusk', 0.75);
+    inThe(kit.state, 'dusk', 0.2);
     contentOf(st.e, firework)?.give();
     st.grant({ gold: GEAR.firework.price * HAS });
     for (let i = 1; i < HAS; i++) contentOf(st.e, shop)?.buy('firework');

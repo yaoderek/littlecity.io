@@ -3,6 +3,7 @@
 // (Fighting 36) A whole flight of the submersible's missile, flown by a script in a headless browser and pictured as it goes.
 //   tools/turn.sh gpu node tools/missile-film.mjs --scene missile --plan city --label a [--every 0.25] [--width 1440 --height 900]
 //   --key KeyV: what flies is lit by a key (Fighting 41: the firework); --to foe: flown at the nearest foe; --pop s: burst after so long.
+//   --shown n: her n-th firework, so its colours. --touch: a phone, lit by its button; its page at the burst is burst.png.
 //   --bare, with --raise: the mending is timed and not pictured (a picture is itself a long frame).
 // Pictures: .context/tmp/missile/<label>/f<nn>.jpg and strip.jpg; prints the frames' times in flight.
 import { execFileSync } from 'node:child_process';
@@ -62,7 +63,7 @@ const server = flags.url ? { url: String(flags.url), close() {} } : await startS
 const browser = await launchBrowser();
 try {
   const t0 = Date.now();
-  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&ready=${flags.scene ?? 'missile'}`, { width, height });
+  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&ready=${flags.scene ?? 'missile'}`, { width, height, ...(flags.touch ? { hasTouch: true, isMobile: true, scale: 2 } : {}) });
   // (A page that has thrown is told of at once, not waited for.)
   let open = false;
   const threw = (async () => {
@@ -79,6 +80,11 @@ try {
     await page.screenshot({ path: path.join(OUT, 'helm.png') });
   }
   if (flags.key) await page.evaluate(() => void (window.__soon = true)); // (A firework's flight may be under a second.)
+  if (flags.key) await page.evaluate(async (shown) => {
+    const { contentOf } = await import('/src/empire/lights/shared/content.ts'), f = contentOf(window.__lc.lights, (await import('/src/life/lights/sea/firework/firework.rules.ts')).default);
+    f?.give();
+    while (shown > f.flown + 1 && f.light());
+  }, Number(flags.shown ?? 0));
   // --profile: who had the page in its long frames.
   const cdp = flags.profile ? await page.context().newCDPSession(page) : null;
   let p0 = 0;
@@ -136,7 +142,8 @@ try {
       };
     }
     const lc = window.__lc, canvas = lc.view.canvas, pics = [], gaps = [], log = [];
-    if (key) window.dispatchEvent(new window.KeyboardEvent('keydown', { code: key, key: key.slice(3).toLowerCase(), bubbles: true, cancelable: true }));
+    if (key && matchMedia('(pointer: coarse)').matches) document.querySelector('[data-belt="firework"]').click();
+    else if (key) window.dispatchEvent(new window.KeyboardEvent('keydown', { code: key, key: key.slice(3).toLowerCase(), bubbles: true, cancelable: true }));
     else if (launch) {
       const layer = document.querySelector('[data-ui="job-layer"]'), at = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 700, clientY: 400 };
       layer.dispatchEvent(new window.PointerEvent('pointerdown', at));
@@ -172,7 +179,7 @@ try {
           const f = o.f;
           if (to?.[0] === 'foe') {
             const near = lc.sea.debug().foes.map((q) => [Math.hypot(q.x - f.x, q.z - f.z), q]).sort((a, b) => a[0] - b[0])[0]?.[1];
-            aim = near ? [near.x, 1.1 + Math.max(0, Math.hypot(near.x - f.x, near.z - f.z) - 9) * 0.16, near.z] : [f.x, 5, f.z - 9];
+            aim = near ? [near.x, (near.muzzle ?? 1.1) + Math.max(0, Math.hypot(near.x - f.x, near.z - f.z) - 9) * 0.16, near.z] : [f.x, 5, f.z - 9];
           }
           way ??= { x: o.from.x, z: o.from.z, h: (f.heading * Math.PI) / 180 };
           const at = aim ? [0, 0, aim[1], 0] : plan[Math.min(i, plan.length - 1)], fx = -Math.sin(way.h), fz = -Math.cos(way.h);
