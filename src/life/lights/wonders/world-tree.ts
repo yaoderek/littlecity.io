@@ -17,26 +17,21 @@
 import type { TownBuilder } from '@/scenario/builder';
 import type { Wonder } from '@/world/big/wonders';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt, tryAll } from './kit';
+import { ACROSS, BONE, C, ledgeCells, LEDGES, LIMBS, NARROW, rootAt, rootLine, ROOTS, SPLIT, stepOf, T0, T1, TOP, type At } from './world-tree/shape';
 
-/** Its map (the chart's slot, @/world/big/chart). */
-export const ACROSS = 80;
-const C = (ACROSS - 1) / 2;
+export { ACROSS } from './world-tree/shape';
 const dist = (x: number, z: number): number => Math.hypot(x - C, z - C);
 
-const STEP: Record<string, readonly [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 const DIRS: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
-/** The trunk: six square to SPLIT, four to NARROW, two to the HEAD; the crown over it (to level 60). */
-const T0 = 37, T1 = 42;
-const SPLIT = 30, NARROW = 38, HEAD = 46;
 /** The highest level anything is built at (the lighthouse's lantern is the top). */
 const SKY = 62;
-
-type At = readonly [x: number, y: number, z: number];
+/** The tone of the bridges between its gardens. */
+const BRIDGE = 1;
 
 /** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
  * near sea is laid anew round her pieces (src/world/big/relay.ts). */
-export const version = 1;
+export const version = 2;
 
 export function makeWorldTree(): Wonder {
   return onOwnMap(ACROSS, build);
@@ -53,22 +48,16 @@ function build(): Wonder {
   for (let z = T0; z <= T1 + 1; z++) turn.push([T1 + 1, z]);
   const turnAt = new Map(turn.map(([x, z], i) => [k(x, z), i]));
   const turnHeight = (i: number): number => Math.min(12, Math.floor(i / 2) + 1 + (i % 2));
-  // The roots: [bearing in degrees (0 east, 90 south), length, height at the trunk, curl].
-  const roots = [
-    [40, 27, 11, 0.025], [-12, 25, 10, -0.03], [22, 20, 7, 0.04], [75, 22, 6, 0.04], [112, 24, 8, -0.03],
-    [150, 26, 9, 0.03], [190, 25, 10, -0.03], [228, 27, 11, 0.025], [262, 22, 8, 0.035], [300, 26, 10, -0.03], [338, 21, 7, 0.04],
-  ] as const;
+  // The roots' ridges.
   const rootH = new Float32Array(ACROSS * ACROSS);
-  for (const [deg, len, h0, curl] of roots) {
+  for (const root of ROOTS) {
+    const [, len] = root;
     for (let t = 4; t <= len; t += 0.25) {
-      const s = (t - 4) / (len - 4);
-      const a = (deg * Math.PI) / 180 + curl * (t - 4) * 3 * Math.sin(s * 4);
-      const px = C + t * Math.cos(a), pz = C + t * Math.sin(a);
-      const w = 1.4 * (1 - s) + 0.8;
+      const s = (t - 4) / (len - 4), [dx, h, dz] = rootAt(root, t), px = C + dx, pz = C + dz, w = 1.4 * (1 - s) + 0.8;
       each(Math.floor(px - 2), Math.floor(pz - 2), Math.ceil(px + 2), Math.ceil(pz + 2), (x, z) => {
         if (x < 0 || z < 0 || x >= ACROSS || z >= ACROSS) return;
         const off = Math.hypot(x - px, z - pz);
-        if (off < w) rootH[x + z * ACROSS] = Math.max(rootH[x + z * ACROSS]!, 1.6 + (h0 - 1.6) * (1 - s) ** 1.6 + 0.5 - (off / w) * 1.2);
+        if (off < w) rootH[x + z * ACROSS] = Math.max(rootH[x + z * ACROSS]!, h - (off / w) * 1.2);
       });
     }
   }
@@ -91,22 +80,22 @@ function build(): Wonder {
   );
   const b = builder(terrain, 'world-tree');
   const roll = dice(4801);
-  const BARK = 6, TIMBER = 3;
   const free = (x: number, y: number, z: number): boolean => y <= SKY && x >= 1 && z >= 1 && x < ACROSS - 1 && z < ACROSS - 1 && y >= b.ground(x, z) && !b.world.blocks.has(b.cell(x, y, z));
+  /** A bone: a block the tree is drawn over (an arch: it grows no bracket and no post). */
   const wood = (x: number, y: number, z: number): void => {
-    if (!free(x, y, z)) throw new Error(`world-tree: no room for timber at (${x}, ${y}, ${z})`);
-    styledAt(b, x, y, z, TIMBER, BARK);
+    if (!free(x, y, z)) throw new Error(`world-tree: no room for a bone at (${x}, ${y}, ${z})`);
+    b.block('arch', x, y, z, { color: BONE });
   };
   let owner = new Map<number, number>();
   let limb = 0;
-  const arch = (x: number, y: number, z: number): void => {
+  const arch = (x: number, y: number, z: number, color = BONE): void => {
     if (!free(x, y, z)) throw new Error(`world-tree: no room for an arch at (${x}, ${y}, ${z})`);
     for (const [dx, dz] of DIRS) {
       const other = owner.get(b.cell(x + dx, y, z + dz));
       if (other !== undefined && other !== limb) throw new Error(`world-tree: boughs ${other} and ${limb} meet at (${x}, ${y}, ${z})`);
     }
     owner.set(b.cell(x, y, z), limb);
-    b.block('arch', x, y, z);
+    b.block('arch', x, y, z, { color });
   };
 
   // The stair in the rock, and its landing stage and path from the shore.
@@ -117,7 +106,7 @@ function build(): Wonder {
   // The trunk above the rock: timber, six square (hollow) to SPLIT, four to NARROW, two to the head.
   for (let y = 12; y <= SPLIT; y++) each(T0, T0, T1, T1, (x, z) => void ((y === SPLIT || x === T0 || x === T1 || z === T0 || z === T1) && wood(x, y, z)));
   for (let y = SPLIT + 1; y <= NARROW; y++) each(T0 + 1, T0 + 1, T1 - 1, T1 - 1, (x, z) => void ((y === NARROW || x === T0 + 1 || x === T1 - 1 || z === T0 + 1 || z === T1 - 1) && wood(x, y, z)));
-  for (let y = NARROW + 1; y <= HEAD; y++) each(T0 + 2, T0 + 2, T1 - 2, T1 - 2, (x, z) => wood(x, y, z));
+  for (let y = NARROW + 1; y <= TOP + 1; y++) each(T0 + 2, T0 + 2, T1 - 2, T1 - 2, (x, z) => wood(x, y, z));
 
   /** Places a bush may grow on a bough; the decks that carry the gardens; the gardens themselves. */
   let perches: At[] = [];
@@ -153,9 +142,9 @@ function build(): Wonder {
     }
     const nodes: At[] = [[x, y, z]];
     for (const s of steps) {
-      const [dx, dz] = STEP[s.toUpperCase()]!;
+      const [dx, dz, far] = stepOf(s);
       perches.push([x, y + 1, z]);
-      if (s === s.toUpperCase()) {
+      if (!far) {
         x += dx;
         z += dz;
         block(x, y, z);
@@ -192,80 +181,26 @@ function build(): Wonder {
     whole(() => void (nodes = garden(bough(from, steps, bud), r)));
     return nodes;
   };
-  /** Twigs off a bough's node, one to each side of it, each with a small garden. */
-  const twigs = (nodes: readonly At[], i: number, sides: string, r = 2): void => {
-    const at = nodes[i];
-    if (!at) return;
-    for (const s of sides) limbOf(at, s, r, false);
-  };
-
-  // The low boughs, one to each quarter (from the six-square trunk), long, with the biggest gardens.
-  const lo = 14;
-  const west = limbOf([T0 - 1, lo, 39], 'WwwWwwW', 5);
-  const north = limbOf([40, lo + 2, T0 - 1], 'NnNnnN', 5);
-  const east = limbOf([T1 + 1, lo + 1, 40], 'EeEeeE', 5);
-  const south = limbOf([39, lo + 3, T1 + 1], 'SSsSsS', 5);
-  // The middle boughs, between them, from the same trunk higher up.
-  const nw = limbOf([T0 - 1, 21, 37], 'NwnWnW', 4);
-  const ne = limbOf([42, 22, T0 - 1], 'EnEnE', 4);
-  const se = limbOf([T1 + 1, 21, 42], 'SesEsE', 4);
-  const sw = limbOf([37, 22, T1 + 1], 'WsWsW', 4);
-  // Twigs off them all.
-  for (const [nodes, sides] of [[west, ['N', 's']], [north, ['W', 'e']], [east, ['N', 's']], [south, ['E', 'w']]] as const) {
-    twigs(nodes, 3, sides.join(''), 2);
-    twigs(nodes, 5, sides.join(''), 2);
-  }
-  for (const [nodes, sides] of [[nw, ['N', 'W']], [ne, ['N', 'E']], [se, ['S', 'E']], [sw, ['S', 'W']]] as const) twigs(nodes, 3, sides.join(''), 2);
-  // The upper boughs, from the four-square trunk.
-  limbOf([T0, 31, 39], 'WwW', 3);
-  limbOf([T1, 32, 40], 'EeE', 3);
-  limbOf([40, 31, T0], 'NnN', 3);
-  limbOf([39, 32, T1], 'SsS', 3);
-  limbOf([T0, 34, 38], 'nWn', 3);
-  limbOf([T1, 34, 41], 'sEs', 3);
-  limbOf([41, 35, T0], 'eNe', 3);
-  limbOf([38, 35, T1], 'wSw', 3);
-  // The top boughs, from the two-square trunk.
-  limbOf([T0 + 1, 40, 39], 'ww', 2);
-  limbOf([T1 - 1, 40, 40], 'ee', 2);
-  limbOf([40, 41, T0 + 1], 'nn', 2);
-  limbOf([39, 41, T1 - 1], 'ss', 2);
-
-  // The crown: a canopy spreading over everything below, tier on tier, each two squares wider all round than the
-  // one under it, out to CROWN squares from the head of the trunk; the gardens and a village on its top; a tuft
-  // over the middle and the lighthouse in the tuft.
-  limb++;
-  const TIERS = 9, CROWN = 16.5;
-  const reach = (tier: number): number => Math.min(CROWN, 2 * tier + 1.2);
-  for (let tier = 1; tier <= TIERS; tier++) {
-    const y = HEAD + tier, r = reach(tier);
-    // A square is decked if it stands on something, or hangs at most two squares out from a standing one both
-    // along and across (an arch run hanging further would grow a pier to the ground).
-    const stands = (x: number, z: number): boolean => b.world.blocks.has(b.cell(x, y - 1, z));
-    const hangs = (x: number, z: number, dx: number, dz: number): boolean => stands(x + dx, z + dz) || stands(x + 2 * dx, z + 2 * dz) || stands(x - dx, z - dz) || stands(x - 2 * dx, z - 2 * dz);
-    // Outward from the middle, so each square has its neighbour toward the trunk to hang from.
-    const ring: [number, number][] = [];
-    each(1, 1, ACROSS - 2, ACROSS - 2, (x, z) => void (dist(x, z) <= r && ring.push([x, z])));
-    ring.sort((p, q) => dist(p[0], p[1]) - dist(q[0], q[1]));
-    // (An arch spans the way its run is longer: along x where it is further out east or west than north or south.)
-    const holds = (x: number, z: number): boolean => {
-      if (stands(x, z)) return true;
-      const ax = Math.abs(x - C), az = Math.abs(z - C);
-      const alongX = hangs(x, z, 1, 0), alongZ = hangs(x, z, 0, 1);
-      return ax - az >= 2 ? alongX : az - ax >= 2 ? alongZ : alongX && alongZ;
-    };
-    for (const [x, z] of ring) if (free(x, y, z) && holds(x, z)) attempt(() => arch(x, y, z));
-  }
-  const TOP = HEAD + TIERS;
-  each(1, 1, ACROSS - 2, ACROSS - 2, (x, z) => {
-    if (dist(x, z) > 1.6 && b.world.blocks.get(b.cell(x, TOP, z))?.kind === 'arch') decks.push([x, TOP, z]);
+  // Its boughs, each with its garden (a twig only off a bough that stands).
+  const stood = LIMBS.map(() => false);
+  LIMBS.forEach((l, i) => {
+    if (l.of < 0 || stood[l.of]) stood[i] = limbOf(l.from, l.steps, l.r, l.bud).length > 0;
   });
-  each(39, 39, 40, 40, (x, z) => wood(x, TOP + 1, z));
-  // The crown's village: a ring of tree houses on its top.
-  for (let n = 0; n < 8; n++) {
-    const a = (n / 8) * Math.PI * 2 + 0.4;
-    gardens.push({ at: [Math.round(C + 9 * Math.cos(a)), TOP, Math.round(C + 9 * Math.sin(a))], r: n % 2 ? 4 : 3 });
-  }
+  // Cottages along the great boughs, on their backs.
+  LIMBS.forEach((l, n) => {
+    if (!stood[n] || !l.bud || l.crown || l.r < 4) return;
+    for (const i of l.r === 5 ? [2, 4] : [2]) {
+      const [x, y, z] = l.nodes[i]!;
+      attempt(() => styledAt(b, x, y + 1, z, 2 + (n + i) % 2, [2, 0, 5, 4, 1][(n + i) % 5]!));
+    }
+  });
+  // Homes on ledges round the trunk.
+  LEDGES.forEach((l, n) => whole(() => {
+    const cells = ledgeCells(l), [x, y, z] = cells[cells.length - 1]!;
+    for (const [bx, by, bz] of cells) wood(bx, by, bz);
+    for (let f = 1; f <= l.high; f++) styledAt(b, x, y + f, z, 2 + (n % 2), [0, 5, 2, 4][n % 4]!);
+  }));
+
   // The lighthouse, standing in the crown on its tuft: the World Tree's light.
   const LX = 39, LZ = 39;
   for (let y = TOP + 2; y <= TOP + 5; y++) b.block('lighthouse', LX, y, LZ);
@@ -302,7 +237,7 @@ function build(): Wonder {
         if (!span.every(([sx, sz]) => clear(sx, y + 1, sz)) || !span.slice(1, -1).every(([sx, sz]) => free(sx, y, sz))) continue;
         whole(() => {
           limb++;
-          for (const [sx, sz] of span) arch(sx, y + 1, sz);
+          for (const [sx, sz] of span) arch(sx, y + 1, sz, BRIDGE);
         });
         for (const [sx, sz] of [[x - dx, z - dz], [fx + dx, fz + dz]] as const) {
           if (deckAt.has(b.cell(sx, y, sz)) && free(sx, y + 1, sz)) attempt(() => b.block('stairs', sx, y + 1, sz));
@@ -326,7 +261,7 @@ function build(): Wonder {
   for (const [x, y, z] of decks) {
     if (!free(x, y + 1, z)) continue;
     attempt(() => b.edit({ type: 'placeFloor', cell: b.cell(x, y + 1, z), floor: 'garden' }));
-    if (roll() < 0.72) attempt(() => b.block('tree', x, y + 1, z));
+    if (roll() < 0.24) attempt(() => b.block('tree', x, y + 1, z));
   }
   for (const [x, y, z] of perches) if (free(x, y, z) && roll() < 0.6) attempt(() => b.block('tree', x, y, z));
   each(T0, T0, T1, T1, (x, z) => void (free(x, SPLIT + 1, z) && attempt(() => b.block('tree', x, SPLIT + 1, z))));
@@ -346,7 +281,10 @@ function village(b: TownBuilder, free: (x: number, y: number, z: number) => bool
   const px = dockX - 6, pz = T1 + 6;
   each(px, pz, px + 3, pz + 3, (x, z) => b.ground(x, z) === 2 && lay('plaza', x, z));
   for (const [kind, x, z] of [['fountain', px + 1, pz + 1], ['stall', px, pz], ['stall', px + 3, pz + 3], ['stall', px, pz + 3]] as const) attempt(() => b.block(kind, x, b.ground(x, z), z));
+  const roots = ROOTS.flatMap((r, k) => rootLine(r, k));
   each(1, 1, ACROSS - 2, ACROSS - 2, (x, z) => {
+    // (Not where a root lies.)
+    if (roots.some(([rx, , rz, r]) => Math.hypot(x - C - rx, z - C - rz) < r + 0.95)) return;
     if (b.ground(x, z) !== 2 || !free(x, 2, z) || b.world.floors.has(b.cell(x, 2, z)) || x === dockX || x === dockX - 1) return;
     const d = Math.hypot(x - C, z - C);
     if (d > 8 && z > C + 2 && roll() < 0.36) attempt(() => styledAt(b, x, 2, z, 2, [0, 2, 5, 7, 4][Math.floor(roll() * 5)]!));
