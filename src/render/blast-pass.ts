@@ -173,7 +173,15 @@ void main(){
   mat3 m = turned(aTurn.x, aTurn.y);
   // (Tall in the world; less than 0: long along its own axis, as a trail's are.)
   vec3 own = vec3(1.0, aLook.x < 0.0 ? -aLook.x : 1.0, 1.0), squash = vec3(1.0, max(aLook.x, 0.0) + step(aLook.x, 0.0), 1.0);
-  vec3 p = (m * (position * own)) * squash * aAt.w + aAt.xyz;
+  float big = aAt.w;
+#ifdef PERSP
+  // (A trail is not drawn where it passes the eye.)
+  if (aLook.x < 0.0) {
+    big *= smoothstep(11.0, 27.0, distance(aAt.xyz, uEye));
+    if (big < 0.25 * aAt.w) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  }
+#endif
+  vec3 p = (m * (position * own)) * squash * big + aAt.xyz;
   vN = (m * (normal / own)) / squash;
   vP = position * 2.3 + aTurn.w * 7.0;
   vAt = p;
@@ -277,7 +285,12 @@ void main(){
   if (aAt.w <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // (Longer one way: narrower the others, so a beam is a beam and a spark a streak.)
   vec3 k = vec3(1.0, 1.0, aLean.x) / vec3(sqrt(max(aLean.x, 1.0)), sqrt(max(aLean.x, 1.0)), 1.0);
-  vec3 p = turn(aLook, position * k * aAt.w) + aAt.xyz;
+  float big = aAt.w;
+#ifdef PERSP
+  // (One that comes by the eye never fills the page.)
+  if (aTurn.x < 1.5) big *= min(1.0, distance(aAt.xyz, uEye) / (4.0 * aAt.w * max(aLean.x, 1.0)));
+#endif
+  vec3 p = turn(aLook, position * k * big) + aAt.xyz;
   vN = turn(aLook, normal / k);
   vVN = mat3(viewMatrix) * vN;
   vP = position + aTurn.y;

@@ -306,7 +306,7 @@ function thrownAt(p: Plan, t: number, g: Ground): void {
           [qx, qy, qz, qw] = [w.axis[0] * c, w.axis[1] * c, w.axis[2] * c, Math.cos(turn)];
         }
         const heat = spark ? (k / w.steps < 0.35 ? 3 : k / w.steps < 0.7 ? 2 : 1.6) : Math.max(0, w.hot * (1 - t / 6.5));
-        a.set([x, y, z, w.size * (spark ? shrinks * Math.sqrt(long) : shrinks * Math.min(1, Math.hypot(x - s.eye[0], y - s.eye[1], z - s.eye[2]) / (4 * w.size * long))), qx, qy, qz, qw, long, w.colour[0], w.colour[1], w.colour[2], heat, w.look, 0, 0], i);
+        a.set([x, y, z, w.size * (spark ? shrinks * Math.sqrt(long) : shrinks), qx, qy, qz, qw, long, w.colour[0], w.colour[1], w.colour[2], heat, w.look, 0, 0], i);
         into.thrown++;
       }
     }
@@ -317,11 +317,10 @@ function thrownAt(p: Plan, t: number, g: Ground): void {
       const age = q - j * STEP;
       if (age > life) break;
       const u = age / life, i = j * 3, wx = w.way[i]!, wy = w.way[i + 1]!, wz = w.way[i + 2]!;
-      // (Thin at the stone, opening behind it, torn away at its end; none where it passes the eye.)
-      const near = smooth((Math.hypot(wx - s.eye[0], wy - s.eye[1], wz - s.eye[2]) - 11) / 16), rag = 0.72 + 0.56 * rand(s.id, n, j);
-      const grow = (0.17 + 0.3 * w.size) * (0.5 + 1.25 * out3(u * 1.4)) * (1 - 0.5 * u ** 3) * rag * near;
+      // (Thin at the stone, opening behind it, torn away at its end.)
+      const rag = 0.72 + 0.56 * rand(s.id, n, j);
+      const grow = (0.17 + 0.3 * w.size) * (0.5 + 1.25 * out3(u * 1.4)) * (1 - 0.5 * u ** 3) * rag;
       // Laid along its way, as long as the step it fills: one ragged streak, no string of beads.
-      if (near < 0.25) continue;
       const wob = (rand(s.id, n, j, 'x') - 0.5) * grow * 0.7, flip = j % 2 ? 1 : -1, dx = (wx - w.way[i - 3]!) * flip, dy = (wy - w.way[i - 2]!) * flip, dz = (wz - w.way[i - 1]!) * flip, l = Math.hypot(dx, dy, dz) || 1;
       lobe(true, wx + wob, wy + u * 0.5 + wob * 0.6, wz - wob, grow, { tall: -Math.min(5, Math.max(1, ((s.few ? 1.7 : 0.95) * l) / Math.max(0.05, grow))), heat: age < 0.22 ? 0.86 - age * 2.6 : 0, shade: 0.3 + 0.55 * u, torn: clamp((u - 0.4) * 1.5), look: 0, turn: Math.atan2(dx, dz), roll: Math.acos(Math.max(-1, Math.min(1, dy / l))), warm: 0.4 * clamp(1 - t / 1.6) });
     }
