@@ -495,12 +495,12 @@ export function createMenu(actions: MenuActions): Menu {
     );
   };
 
-  /** Language, second screen: each language in its own name, the one in use marked. Choosing another saves the town and reloads. */
   const graphicsName = (g: GraphicsChoice): string => ({ auto: t('Auto'), low: t('Low'), medium: t('Medium'), high: t('High'), ultra: t('Ultra') })[g];
   /** "Graphics: High", or with the machine's own choice what that is now: "Graphics: Auto · High". */
+  const autoLabel = (): string => `${graphicsName('auto')} · ${graphicsName(actions.graphics!.now())}`;
   const graphicsLabel = (): string => {
     const g = actions.graphics!, choice = g.choice();
-    return t('Graphics: {level}', { level: choice === 'auto' ? `${graphicsName('auto')} · ${graphicsName(g.now())}` : graphicsName(choice) });
+    return t('Graphics: {level}', { level: choice === 'auto' ? autoLabel() : graphicsName(choice) });
   };
   const showGraphics = (): void => {
     const g = actions.graphics!, now = g.choice();
@@ -509,7 +509,7 @@ export function createMenu(actions: MenuActions): Menu {
         el('p', { text: t('Graphics') }),
         ...(['auto', ...GRAPHICS] as const).map((level) => {
           // (The menu stays: she sees the town change behind it, and may try another.)
-          const row = item(`graphics-${level}`, level === now ? 'tick' : 'graphics', level === 'auto' ? `${graphicsName('auto')} · ${graphicsName(g.now())}` : graphicsName(level), () => {
+          const row = item(`graphics-${level}`, level === now ? 'tick' : 'graphics', level === 'auto' && now === 'auto' ? autoLabel() : graphicsName(level), () => {
             g.choose(level);
             showGraphics();
           }, true);
@@ -520,7 +520,7 @@ export function createMenu(actions: MenuActions): Menu {
       ]),
     );
   };
-
+  /** Language, second screen: each language in its own name, the one in use marked. Choosing another saves the town and reloads. */
   const showLanguages = (): void => {
     const language = actions.language!;
     const now = language.current();

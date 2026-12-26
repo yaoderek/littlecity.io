@@ -21,6 +21,7 @@ const dist = path.resolve(ROOT, String(flags.dist ?? 'dist')), port = Number(fla
 const width = Number(flags.width ?? 2560), height = Number(flags.height ?? 1440), rounds = Number(flags.rounds ?? 3), ms = Number(flags.ms ?? 300), times = Number(flags.times ?? 12);
 const SCENES = { town: ['harbour-full', false], sea: ['open-sea', true], fight: ['grey-patrol', true], fly: ['missile-flight', false] };
 const LINES = { high: {}, 'sharp 2': { q: 0 }, 'sharp 1': { q: 3 }, marks: { marks: 0 }, 'sharp 1, marks': { q: 3, marks: 0 }, 'cloudShade': { cloudShade: false }, coarse: { coarse: 2.5 } };
+if (flags.only) for (const k of Object.keys(LINES)) if (!String(flags.only).split(';').includes(k)) delete LINES[k];
 const server = spawn(path.join(ROOT, 'node_modules/.bin/vite'), ['preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
 process.on('exit', () => server.kill());
 await new Promise((r) => setTimeout(r, 900));
