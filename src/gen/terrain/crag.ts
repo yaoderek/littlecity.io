@@ -319,7 +319,7 @@ export class Crag {
     else b.quad(at(c, y0), at(a, y0), at(a, y1), at(c, y1), opts);
   }
 
-  /** What stands out of a column: a pillar on a tall face, a tooth on the crest, a pine on a ledge. */
+  /** What stands out of a column: a pillar on a tall face, a tooth on the crest, a pine or a boulder on a ledge. */
   private juts(b: MeshBuilder, x: number, z: number, near: boolean): void {
     const i = this.i(x, z), { seed } = this;
     if (this.held[i]) return;
@@ -330,7 +330,7 @@ export class Crag {
       const j = this.i(x + dx, z + dz);
       if (!f || this.held[j] || (!this.rock[j] && levelAt(this.t, x + dx, z + dz) > 0)) continue;
       const [lo, , , out] = unface(f), tall = hi - lo;
-      if (out < 0 || tall < 2.9 * CELL_H || rand(seed, 'pillar', x, z, s) > 0.17) continue;
+      if (out < 0 || tall < 2.9 * CELL_H || rand(seed, 'pillar', x, z, s) > 0.15) continue;
       const w = 0.6 + 0.4 * rand(seed, 'pw', x, z, s), at = rand(seed, 'pa', x, z, s) * (1 - w), far = 0.16 + 0.26 * rand(seed, 'po', x, z, s);
       const y = lo + tall * (0.62 + 0.34 * rand(seed, 'ph', x, z, s));
       const u0 = (dx ? z : x) + at, p = (dx ? x : z) + (dx + dz > 0 ? 1 : 0), q = p + (dx + dz) * far;
@@ -338,6 +338,15 @@ export class Crag {
     }
     this.tooth(b, x, z, hi);
     this.pine(b, x, z, hi, near);
+    this.boulder(b, x, z, hi);
+  }
+
+  /** A square boulder on a green ledge here and there. */
+  private boulder(b: MeshBuilder, x: number, z: number, hi: number): void {
+    const { seed } = this;
+    if (this.grows[this.i(x, z)] === BARE || rand(seed, 'boulder', x, z) > 0.012) return;
+    const w = 0.34 + 0.3 * rand(seed, 'bw', x, z), d = 0.34 + 0.3 * rand(seed, 'bd', x, z), px = x + (1 - w) * rand(seed, 'bx', x, z), pz = z + (1 - d) * rand(seed, 'bz', x, z);
+    this.prism(b, px, pz, px + w, pz + d, hi, hi + 0.22 + 0.3 * rand(seed, 'bh', x, z), null);
   }
 
   /** Whether a column is its crest's spire: the highest of all within CREST, one of as many as are as high, over a drop of four levels or more. */
@@ -368,7 +377,7 @@ export class Crag {
       }
     }
     if (of < 0) return;
-    const X = of % SIZE_X, Z = (of / SIZE_X) | 0, foot = levelAt(t, X, Z) * CELL_H, tall = 1.7 + 1.5 * rand(seed, 'tall', of);
+    const X = of % SIZE_X, Z = (of / SIZE_X) | 0, foot = levelAt(t, X, Z) * CELL_H, up = rand(seed, 'tall', of), tall = up < 0.35 ? 0.4 + up : 1 + 2.4 * up; // (some crests blunt)
     const top = foot + tall * (by === 0 ? 1 : 0.2 + 0.5 * rand(seed, 'th', x, z));
     if (top < hi + 0.25) return;
     // (The spire a little slimmer than its column; the stones beside it reach up to it.)
