@@ -48,31 +48,48 @@ const noise = (i: number, j: number): number => {
   return v - Math.floor(v);
 };
 
-/** An arch along +x, `wide` from foot to foot, its crown `high` over the sea. */
+/** The Stacks' buff stone as the land's shader makes it there (render/shaders/surface.ts stoneTint; what is spawned is drawn without it), its shades, its top, its foot. */
+const BUFF = ['#d1b48d', '#c3a680', '#d9bf9b', '#bea17b', '#cdb089'] as const, BUFF_TOP = '#e2ceaf', BUFF_FOOT = '#b99c77';
+/** The arch's stones are cut to steps this high. */
+const STEP = 0.4;
+
+/**
+ * An arch along +x, `wide` from foot to foot, its crown `high` over the sea: upright square columns of stone, as the cliffs it
+ * joins (World 19). Its opening is stepped, and nowhere lower than a round eye `high - thick` tall: masts and the helm's eye go under.
+ */
 export const archMesh = (wide: number, high: number, thick: number, seed: number): MeshData =>
   cached(`race-arch:${wide.toFixed(2)}:${high}:${thick}:${seed}`, () => {
-    const b = new MeshBuilder({ ink: `race-arch-${seed}` }), n = 13, open = high - thick;
-    // (Its under side a round eye, its back flatter, as the sea leaves them; each foot runs on into its cliff.)
-    const at = (i: number): { in: [number, number]; out: [number, number]; d: number } => {
-      if (i < 0 || i > n) {
-        const o = at(i < 0 ? 0 : n), x = Math.sign(o.in[0]) * (wide / 2 + 2.4);
-        return { in: [x, -0.4], out: [x, o.out[1]], d: o.d };
+    const b = new MeshBuilder({ ink: `race-arch-${seed}` }), open = high - thick, half = wide / 2 - 0.15, end = wide / 2 + 2.4;
+    const cuts = [-end, -half];
+    for (let i = 0; cuts.at(-1)! < half - 1; i++) cuts.push(cuts.at(-1)! + 0.5 + noise(i, seed + 1) * 0.45);
+    cuts.push(half, end);
+    const cols = cuts.slice(1).map((_, i) => {
+      const x0 = cuts[i]!, x1 = cuts[i + 1]!, foot = i === 0 || i + 2 === cuts.length, g = (i + seed) >> 1;
+      // (The round eye over this column: highest at its side nearest the middle.)
+      const c = Math.min(1, x0 <= 0 && x1 >= 0 ? 0 : Math.min(Math.abs(x0), Math.abs(x1)) / half), eye = Math.sqrt(1 - c * c), e = c ** 3;
+      const y0 = foot ? -0.5 : Math.min(open + 0.2, Math.ceil((eye ** 0.8 * open - 0.4 * (1 - eye)) / STEP) * STEP);
+      const y1 = Math.max(y0 + thick * 0.75, Math.round((high * (0.88 + 0.12 * eye) + (noise(g, seed + 5) - 0.5) * 0.9) / STEP) * STEP);
+      // (Two or so columns stand out together, as a buttress, one a step further. Each has its own ink: two of one ink show dots along their joint.)
+      const step = i % 2 ? 0.14 : 0, z1 = 1 + e * 0.9 + noise(g, seed + 9) * 0.5 + step, z0 = -1 - e * 0.9 - noise(g, seed + 13) * 0.5 - step;
+      return { x0, x1, y0, y1, z0, z1, foot };
+    });
+    cols.forEach(({ x0, x1, y0, y1, z0, z1, foot }, i) => {
+      // (An end face the next column covers is left out.)
+      const hid = (n: number, lo: number, hi: number): boolean => {
+        const o = cols[n];
+        return !!o && o.y0 <= lo && o.y1 >= hi && o.z0 <= z0 && o.z1 >= z1;
+      };
+      const green = !foot && noise(i >> 2, seed + 2) > 0.45;
+      for (let y = y0, k = 0; y < y1 - 0.01; k++) {
+        let to = y + 0.9 + noise(i * 5 + k, seed + 3) * 1.1;
+        if (y1 - to < 0.8) to = y1;
+        b.with({ color: BUFF[Math.floor(noise(i * 3 + k, seed + 7) * 5)]!, pattern: PATTERN.none, ink: `stone${i}-${noise(i * 5 + k, seed + 21) > (foot ? 0 : 0.6) ? k : ''}` }, () => b.box([x0, y, z0], [x1, to, z1], { skip: ['top', ...(k ? (['bottom'] as const) : []), ...(hid(i + 1, y, to) ? (['e'] as const) : []), ...(hid(i - 1, y, to) ? (['w'] as const) : [])] }));
+        y = to;
       }
-      const a = (i / n) * Math.PI, c = -Math.cos(a), s = Math.sin(a), k = noise(i, seed) - 0.5, e = Math.abs(c) ** 3;
-      return { in: [c * (wide / 2 - 0.15 + k * 0.25), s ** 0.8 * open - 0.4 * (1 - s)], out: [c * (wide / 2 + 1.5 + k * 0.2), high * (0.86 + 0.14 * s) + (noise(i, seed + 5) - 0.5) * 0.5 + e * 0.6], d: 0.95 + e * 0.9 + noise(i, seed + 9) * 0.35 };
-    };
-    for (let i = -1; i <= n; i++) {
-      const p = at(i), q = at(i + 1);
-      const V = (o: { in: [number, number]; out: [number, number]; d: number }, up: number, z: number): Vec3 => [o.in[0] + (o.out[0] - o.in[0]) * up, o.in[1] + (o.out[1] - o.in[1]) * up, z * o.d * (up > 0 && up < 1 ? 1.22 : 1)];
-      b.with({ color: ROCK, pattern: PATTERN.rock, ink: 'arch' }, () => {
-        for (const [u0, u1] of [[0, 0.5], [0.5, 1]] as const) {
-          b.quad(V(p, u0, 1), V(q, u0, 1), V(q, u1, 1), V(p, u1, 1));
-          b.quad(V(q, u0, -1), V(p, u0, -1), V(p, u1, -1), V(q, u1, -1));
-        }
-        b.quad(V(p, 0, -1), V(q, 0, -1), V(q, 0, 1), V(p, 0, 1));
-      });
-      b.with({ color: i > 3 && i < 9 && noise(i, seed + 2) > 0.45 ? MOSS : TOP, pattern: PATTERN.none, ink: `back${i > 3 && i < 9 && noise(i, seed + 2) > 0.45 ? 1 : 0}` }, () => b.quad(V(p, 1, 1), V(q, 1, 1), V(q, 1, -1), V(p, 1, -1)));
-    }
+      if (foot) b.with({ color: BUFF_FOOT, pattern: PATTERN.none, ink: `foot${i}` }, () => b.box([x0 - 0.02, y0, z0 - 0.02], [x1 + 0.02, 0.35, z1 + 0.02], { skip: ['top', 'bottom'] }));
+      if (green) b.with({ color: MOSS, pattern: PATTERN.none, ink: 'turf' }, () => b.box([x0 - 0.03, y1 - 0.12 - noise(i, seed + 19) ** 2 * 0.45, z0 - 0.03], [x1 + 0.03, y1 + 0.02, z1 + 0.03], { skip: ['bottom'] }));
+      else b.with({ color: BUFF_TOP, pattern: PATTERN.none, ink: `top${i}` }, () => b.box([x0, y1 - 1, z0], [x1, y1, z1], { only: ['top'] }));
+    });
     return b.build();
   });
 
