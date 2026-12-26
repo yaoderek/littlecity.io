@@ -106,6 +106,25 @@ Then, against the "after" above (one run each, load 9 to 40):
 | The World Tree growing again | worst 117 | 163, then 117 |
 | A missile on her own town | worst 117, 23 of 91 frames over 34 | 83, 16 of 130; first broken 217 ms after the strike (650 in a run that took pictures) |
 
+## What the page holds once settled (d3ed93419, the big save, 20 to 28 s after the loader)
+The page process alone: 872 to 895 MB, 789 to 829 after a collection. One run for each figure; runs differ by 50 to 100.
+
+| holder | MB | how it was measured |
+|---|---|---|
+| Compiled code: 7,784 functions, none by name over 1 MB but the many called `update` (4) and `step` (2) | 224 (163 in a second run, half a minute later) | the footprint before and after Safari was made to drop it |
+| of it, the optimiser's second copies of busy functions | about 125 | the same with the optimiser off: 98 |
+| Objects, maps and small cells (1.5 million; maps 41) | about 117 | the heap snapshot's own sizes |
+| Tables as large as the whole map, 74 of them | 112 | live arrays counted by the code that made them; a page never touched costs nothing, so at most this |
+| Smaller arrays, 15,000: mostly the shapes of things, kept in the page after they went to the card | 80 | the same |
+| Dropped and not yet collected | 45 to 65 | the footprint before and after a collection |
+
+The two workers together: 29. Not named: about 200 (text about 40; the rest probably half-empty blocks and WebKit's own).
+The snapshot alone misleads: it finds 156 MB of arrays where 192 are held, as it leaves out those on a shared buffer.
+The 64 MB buffer of src/core/rest.ts is among the live arrays but never touched, so it costs nothing.
+
+Among the tables: finding a boat's way 12, the river field 12 (and 12 in the tile worker), the mist 18 in five copies, the
+lanes' shore 7 (one whole map for each district), districts' own land laid out 8, water masks 6.
+
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
 the time. Nothing lost at a desktop: same picture there, same Free digest.
