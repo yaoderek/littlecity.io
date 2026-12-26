@@ -2,9 +2,9 @@
 import { defineScene } from '@/app/ready/scene';
 import { writeLit } from '@/life/lights/lighthouses/scenes';
 import { slotOf } from '@/world/big/chart';
+import { fliesItself } from './blast-wall.scene';
 import { offMonument } from './missile-great.scene';
 import { helmLookingOut } from './missile.scene';
-import { fliesItself } from './self-flown';
 
 export default defineScene({
   id: 'blast-air',
