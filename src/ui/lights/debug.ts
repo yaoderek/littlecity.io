@@ -242,7 +242,7 @@ export function mountDebugPanel(parent: HTMLElement, host: DebugPanelHost, link:
   const tick = (ms: number): void => {
     const f = fps.tick(ms);
     const e = host.empire();
-    live.textContent = `${Math.round(f)} fps · ${e ? `${(Math.round(e.rate * 10) / 10).toLocaleString('en')} gold/s · ${Math.floor(e.gold).toLocaleString('en')} gold · ${e.blocks.toLocaleString('en')} Blocks` : 'no Empire'}`;
+    live.textContent = `${Math.round(f)} fps · ${e ? `${(Math.round(e.rate * 60)).toLocaleString('en')} gold/min · ${Math.floor(e.gold).toLocaleString('en')} gold · ${e.blocks.toLocaleString('en')} Blocks` : 'no Empire'}`;
     raf = requestAnimationFrame(tick);
   };
   const toggle = (to = !open): void => {

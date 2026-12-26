@@ -1,6 +1,6 @@
 // Trade routes on the ship's card (Home 18, part 2): its Trade tab, ../dock.ts. Owner: Home.
 //
-//   on now     each route: her ship, its two harbours, what it pays a second; her escort (let go, or one sent with her);
+//   on now     each route: her ship, its two harbours, what it pays a minute; her escort (let go, or one sent with her);
 //              "Call her home". Robbed: said, and what it would pay struck through.
 //   to choose  every other pair of harbours, the best paid first: one press sends the ship the card is on (or the first
 //              free ship that trades).
@@ -16,6 +16,7 @@ import { t } from '@/i18n';
 import { el } from '../../dom';
 import type { Empire } from '../api';
 import { COIN } from '../count';
+import { rateText } from '../words';
 import lines from './route.lines';
 
 const BOTH_WAYS = '<svg viewBox="0 0 16 12" aria-hidden="true"><path d="M4 1 1 4h14M12 11l3-3H1"/></svg>';
@@ -25,9 +26,6 @@ export function harbourName(e: Pick<Empire, 'realm'>, towns: readonly { id: stri
   if (id === HOME) return lines.line('route.home');
   return towns.find((x) => x.id === id)?.name ?? settlementName(e.realm.settlements(), id);
 }
-/** Gold a second, as the count says it. */
-export const paysText = (n: number): string => `+${n.toFixed(n < 1 ? 2 : 1).replace(/0$/, '').replace(/\.$/, '')}/s`;
-
 /** Whether this ship may be put on a route from her card at all. */
 export const trades = (kind: string): boolean => (SHIPS as Record<string, { trades?: boolean }>)[kind]?.trades === true;
 
@@ -45,7 +43,7 @@ export interface RoutesFrom {
 
 const pairOf = (o: RoutesFrom, a: string, b: string): HTMLElement =>
   el('span', { class: 'lc-route-pair' }, [el('span', { text: harbourName(o.empire, o.towns, a) }), el('span', { html: BOTH_WAYS, attrs: { style: 'display:inline-flex' } }), el('span', { text: harbourName(o.empire, o.towns, b) })]);
-const paysEl = (n: number, none = false): HTMLElement => el('span', { class: `lc-route-pays${none ? ' lc-route-none' : ''}`, html: `${COIN}<span>${paysText(n)}</span>` });
+const paysEl = (n: number, none = false): HTMLElement => el('span', { class: `lc-route-pays${none ? ' lc-route-none' : ''}`, html: `${COIN}<span>${rateText(n)}</span>` });
 
 /** The ship a route picked now would send: the card's own if she is free, else the first free one that trades. */
 export function traderFor(e: Pick<Empire, 'ships'>, on: number | null): { id: number; kind: string } | null {

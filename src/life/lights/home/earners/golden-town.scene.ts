@@ -8,7 +8,7 @@ import { setDown } from '@/app/ready/works-lots';
 export default defineScene({
   id: 'golden-town',
   name: 'A rich harbour',
-  sees: 'A town late in the game: Fish market, Counting house, Glassworks and Great exchange stand. The Missions say to build the Mint: click it, set it down on level ground and watch the gold a second at the top go up by what the pointer said.',
+  sees: 'A town late in the game: Fish market, Counting house, Glassworks and Great exchange stand. The Missions say to build the Mint: click it, set it down on level ground and watch the gold a minute at the top go up by what the pointer said.',
   from: 'shipyard-town',
   make({ st, state }) {
     launchAll(st, state, ['cog', 'frigate', 'galleon', 'ironclad']);

@@ -21,15 +21,18 @@ export function goldText(n: number, lang: string = locale()): string {
   return f.format(v);
 }
 
-/** The rate's number: "0.4", "3.2", "18", "1.2K". */
+/**
+ * (Home 39, Derek 2026-12-25: "show all the values in like gold per minute instead of gold per second") The rules count gold a
+ * second; she reads it a minute, everywhere, and only through here: "0.6", "4.2", "14", "336", "1,240". Whole from ten up.
+ */
 export function rateNumber(rate: number, lang: string = locale()): string {
-  const r = Math.max(0, rate);
-  if (r < 10) return (Math.round(r * 10) / 10).toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const r = Math.max(0, rate) * 60;
+  if (r < 9.95) return (Math.round(r * 10) / 10).toLocaleString(lang, { maximumFractionDigits: 1 });
   return goldText(Math.round(r), lang);
 }
 
-/** "+3.2/s" in the player's language. */
-export const rateText = (rate: number): string => t('+{rate}/s', { rate: rateNumber(rate) });
+/** "+336/min" in the player's language, of gold a second. */
+export const rateText = (rate: number): string => t('+{n}/min', { n: rateNumber(rate) });
 
 /** (Home 31) "+3/min": Blocks a minute, whole where they are whole. */
 export const blocksRateText = (n: number): string => t('+{n}/min', { n: (Math.round(Math.max(0, n) * 10) / 10).toLocaleString(locale(), { maximumFractionDigits: 1 }) });
@@ -43,11 +46,11 @@ export interface GoldRow {
   rate: number;
 }
 
-/** Where the rate comes from: one row a kind, biggest first. (Home 12b: every place works, so no row says otherwise.) */
+/** Where the rate comes from: one row a kind, biggest first; not what makes Blocks (Home 39). (Home 12b: every place works, so no row says otherwise.) */
 export function goldRows(producers: readonly Producer[]): GoldRow[] {
   const rows = new Map<string, GoldRow>();
   for (const p of producers) {
-    if (!p.staffed) continue;
+    if (!p.staffed || p.work) continue;
     let r = rows.get(p.kind);
     if (!r) rows.set(p.kind, (r = { kind: p.kind, n: 0, rate: 0 }));
     r.n++;

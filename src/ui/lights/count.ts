@@ -1,12 +1,12 @@
 // The count at the top right, where Free build's population number is (design 13): gold with what the town
-// earns a second beside it, and people. Nothing else: no happiness face and no happiness number (Derek,
+// earns a minute beside it, and people. Nothing else: no happiness face and no happiness number (Derek,
 // 2026-11-30: population only; Platform 08 took them out). The rate is back (Home 10; Derek, 2026-12-13: "It's
 // also nice to see the coins per second. I don't know why you removed that": Home 06a had taken it out): small,
-// in the count's own ink, there from the moment the gold is (a town earning nothing reads "+0.0/s"), written
+// in the count's own ink, there from the moment the gold is (a town earning nothing reads "+0/min"), written
 // only when the rate changes, never moving by itself. Where the gold comes from is still the gold card's.
 // Free build's own strip is src/ui/stats and is not this file. Owner: Interface.
 //
-//   ● 1,240 +1.3/s   👥 23                  the gold opens the gold card; people, The town asks
+//   ● 1,240 +78/min   👥 23                  the gold opens the gold card; people, The town asks
 //   (Home 31: ▣ +3/min between them, once a sawpit or another works makes Blocks)
 //   Away 6 hours: 412 gold came in          (a passing line under it)
 //
@@ -164,12 +164,12 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       set(goldN, goldText(shown));
       // (Home 02, seen: the gold only once the town knows gold; Home 06a: and has had some, so the count comes
       // with the first load sold.) (Home 10: the rate beside it, inside the gold's own button: it comes and goes
-      // with the gold, and is written only when the rate's tenth changes.) (Home 10c: the shown rate, which
+      // with the gold, and is written only when its words change.) (Home 10c: the shown rate, which
       // counts what barns and taught gatherers bring in; everything else keeps the steady `rate`.)
       const r = e.shownRate;
-      const tenth = r < 10 ? Math.round(r * 10) / 10 : Math.round(r);
-      if (tenth !== rateWas) {
-        rateWas = tenth;
+      const said = r * 60 < 9.95 ? Math.round(r * 600) / 10 : Math.round(r * 60);
+      if (said !== rateWas) {
+        rateWas = said;
         set(rate, rateText(r));
       }
       setHidden(resting, !e.resting);

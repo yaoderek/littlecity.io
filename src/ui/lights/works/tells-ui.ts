@@ -1,5 +1,5 @@
 // (Home 31) The pointer resting on a building of hers in the town: a small label over it with its name and what it makes
-// ("Shop · 0.24 gold a second", "Homes: 4 people", "Tower · Defends"). Owner: UI.
+// ("Shop · 14 gold a minute", "Homes: 4 people", "Tower · Defends"). Owner: UI.
 //
 // After a short rest of the pointer, gone at once as it leaves the building; on a phone, a tap. Never while a piece is in
 // hand, a card is open or the map is up, nor over what has its own tag (a block works, the market, the shipyard, her
@@ -13,7 +13,7 @@ import type { ShapePlan } from '@/resolve/plan';
 import type { Vec3 } from '@/core/mat4';
 import { el } from '../../dom';
 import { pickCell } from '../../pick';
-import { kindName } from '../words';
+import { kindName, rateNumber } from '../words';
 import lines from './tells.lines';
 import { makesText, trim } from './works-ui';
 
@@ -36,7 +36,7 @@ export interface TellsUi {
 export function tellsText(x: Tells): string {
   if (x.people > 0) return lines.line('tells.people', { n: x.people });
   const name = x.kind === 'keep' || x.kind === 'cannon' || x.kind === 'tower' || x.kind === 'wall' ? lines.line(`tells.${x.kind}`) : kindName(x.kind);
-  const does = x.defends ? lines.line('tells.defends') : x.blocks > 0 ? makesText({ gold: 0, blocks: x.blocks }) : x.gold > 0 ? lines.line('tells.gold', { n: trim(x.gold) }) : '';
+  const does = x.defends ? lines.line('tells.defends') : x.blocks > 0 ? makesText({ gold: 0, blocks: x.blocks }) : x.gold > 0 ? lines.line('tells.gold', { n: rateNumber(x.gold) }) : '';
   return does ? `${name} · ${does}` : name;
 }
 
