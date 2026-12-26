@@ -52,6 +52,9 @@ export function reachText(x: Tells, sails: boolean): string {
   if (!x.reach) return '';
   const { towns, lights, times } = x.reach;
   if (towns + lights === 0) return sails ? lines.line('tells.reach-none') : '';
+  // (What is nought is left out: "1 lighthouse lit: ×1.2".)
+  if (towns === 0) return lines.line('tells.reach-lights', { n: lights, k: trim(times) });
+  if (lights === 0) return lines.line('tells.reach-towns', { n: towns, k: trim(times) });
   return lines.line('tells.reach', { k: trim(times), towns: lines.line('tells.towns', { n: towns }), lights: lines.line('tells.lights', { n: lights }) });
 }
 
