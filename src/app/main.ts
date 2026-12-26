@@ -759,13 +759,13 @@ let mischiefCost = 0;
  * (Platform 33) The town with mischief's next edits, being worked out a slice a frame (Empire): a blast was the longest
  * frame of a fight, its resolve, its pieces and the rules' look at it all in one. Its flash and its bang do not wait, and
  * the building breaks a few frames later, or at AHEAD_MOST whatever is left to do. (Platform 35) From AHEAD_SOON on a
- * frame gives it twice the time: at 80 ms a wonder's district, which takes 40 to 100, was always done in one frame at last.
+ * frame gives it twice the time, and later three times (what a missile struck, at once): at 80 ms a wonder's district, which takes 40 to 100, was always done in one frame at last.
  */
 let ahead: { key: number; world: World; steps: Generator<void, unknown> } | null = null;
 let aheadSince = -Infinity, aheadLast = -Infinity, aheadMs = 0;
 const AHEAD_SOON = 80, AHEAD_MOST = 400;
 /** (Fighting 36) The missile's great wave, a few buildings at a time under its white flash: these may take longer, never a long frame. */
-const AHEAD_GREAT = 1500;
+const AHEAD_GREAT = 600;
 /** The town as those edits leave it, and what flies off it. */
 function* townAhead(edits: readonly Edit[]): Generator<void, void> {
   const shape = yield* game.aheadSteps!(edits);
@@ -784,8 +784,8 @@ function workedAhead(edits: readonly Edit[]): boolean {
   if (aheadSince < 0 || from - aheadLast > 250) aheadSince = from;
   aheadLast = from;
   if (ahead?.key !== key || ahead.world !== game.world) ahead = { key, world: game.world, steps: townAhead(edits) };
-  const until = from + slice(from - aheadSince > AHEAD_SOON ? 2 * DRESS_SLICE_MS : DRESS_SLICE_MS);
-  let done = from - aheadSince > (mischief.unhurried ? AHEAD_GREAT : AHEAD_MOST);
+  const waited = from - aheadSince, until = from + slice(mischief.striking || waited > 3 * AHEAD_SOON ? 3 * DRESS_SLICE_MS : waited > AHEAD_SOON ? 2 * DRESS_SLICE_MS : DRESS_SLICE_MS);
+  let done = waited > (mischief.unhurried ? AHEAD_GREAT : AHEAD_MOST);
   while (!done && performance.now() < until) done = ahead.steps.next().done === true;
   aheadMs += performance.now() - from;
   if (done) {

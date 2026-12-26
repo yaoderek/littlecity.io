@@ -211,6 +211,8 @@ function featureId(f: {
 
 // Structure hashes kept across resolves (see the end of runShapeStage).
 const hashMemo = registerMemo(new RegionMemo<number>());
+/** How many structures a step looks at. */
+const HASHED_AT_ONCE = 40;
 const SUPPORT_CODES = new Map<string, number>();
 function supportCode(type: string): number {
   let c = SUPPORT_CODES.get(type);
@@ -375,7 +377,10 @@ export function* shapeStageSteps(base: FactsBase, rules: readonly Rule[], opts: 
   const k = regionKey();
   let supportsByCell: Map<CellKey, Support[]> | null = null;
   hashMemo.begin();
+  let looked = 0;
   for (const s of base.structures.values()) {
+    // (Platform 35: a wonder's district has a thousand of them.)
+    if (++looked % HASHED_AT_ONCE === 0) yield;
     // (A blown-down tower's reads the columns its rubble lies on too.)
     keys.around(s.cells, shaftFall(s, base.world) >= 0 ? RUBBLE_REACH + 1 : fellWhole(s, base.world, base.terrain) ? WHOLE_REACH + 1 : 1, k, s.edges);
     k.a = mix(mix(k.a, s.id), lanes.laneA(s.id));

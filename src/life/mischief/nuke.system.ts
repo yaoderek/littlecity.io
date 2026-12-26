@@ -28,7 +28,8 @@ import { hash, rand } from '@/core/rand';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { bandRecovery, groundColour, recovering } from '@/gen/damage/extras';
-import { terraceTops } from '@/gen/terrain/terrain.gen';
+import { footingCounts } from '@/world/stands';
+import { terraceTops, terraceTopsSteps, type TerraceTops } from '@/gen/terrain/terrain.gen';
 import { DAMAGE_COLORS, rgb } from '@/style/damage';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '../api';
 import { scaresOf } from '../birds/scare';
@@ -106,6 +107,10 @@ interface Nuke {
   scorch: InstanceHandle | null;
   /** The ground it was drawn on (redrawn only when that changes). */
   scorchOf: unknown;
+  /** (Platform 35) The ground it lies on, kept while the same columns of the same land are open: only its colours change as it fades. */
+  tops: { land: unknown; cols: string; tops: TerraceTops } | null;
+  /** (Platform 35, Empire) That ground being gone over a little a frame, before the scorch is first laid. */
+  laying: { cols: string; steps: Generator<void, TerraceTops> } | null;
   /** The crater's columns and their heights once it was dug: if they change back (undo) the show is over. */
   dug: Map<number, number> | null;
   /** The show is over; only the scorch is left. */
@@ -295,11 +300,9 @@ function fillCap(n: Nuke, t: number, lobes: Lobe[]): void {
 export const SCORCH = { from: 30, gone: 210, steps: 70 } as const;
 const scorchFade = (t: number): number => Math.min(1, Math.max(0, (t - SCORCH.from) / (SCORCH.gone - SCORCH.from)));
 
-function scorchMesh(n: Nuke, shape: ShapePlan, fade: number): MeshData {
-  const b = new MeshBuilder({ ink: `nuke-scorch${n.id}` });
+/** The columns the scorch lies on. */
+function scorchCols(n: Nuke, shape: ShapePlan): number[] {
   const R = NUKE.crater + 1.4;
-  const char = rgb(DAMAGE_COLORS.charDeep);
-  const scorch = rgb(DAMAGE_COLORS.scorch);
   const cols: number[] = [];
   for (let z = Math.floor(n.z - R); z <= Math.ceil(n.z + R); z++) {
     for (let x = Math.floor(n.x - R); x <= Math.ceil(n.x + R); x++) {
@@ -311,10 +314,19 @@ function scorchMesh(n: Nuke, shape: ShapePlan, fade: number): MeshData {
       cols.push(columnIndex(x, z));
     }
   }
+  return cols;
+}
+function scorchMesh(n: Nuke, shape: ShapePlan, fade: number): MeshData {
+  const b = new MeshBuilder({ ink: `nuke-scorch${n.id}` });
+  const R = NUKE.crater + 1.4;
+  const char = rgb(DAMAGE_COLORS.charDeep);
+  const scorch = rgb(DAMAGE_COLORS.scorch);
+  const cols = scorchCols(n, shape), are = cols.join();
+  if (n.tops?.land !== shape.terrain || n.tops.cols !== are) n.tops = { land: shape.terrain, cols: are, tops: terraceTops(cols, shape) };
   // Laid on the ground's own top (its rounded corners and wandering edges: terraceTops), not as squares
   // on it, which hung over every rounded cliff edge. Each piece takes the colour of the quarter cell it
   // lies in, so the mark's edge is ragged as before.
-  for (const { col, tri } of terraceTops(cols, shape)) {
+  for (const { col, tri } of n.tops.tops) {
     const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cz = (tri[0][2] + tri[1][2] + tri[2][2]) / 3;
     const x = Math.floor(cx), z = Math.floor(cz);
     const q = (cx - x >= 0.5 ? 1 : 0) + (cz - z >= 0.5 ? 2 : 0);
@@ -333,6 +345,8 @@ function scorchMesh(n: Nuke, shape: ShapePlan, fade: number): MeshData {
   }
   return b.build();
 }
+/** Columns of ground gone over in a frame. */
+const LAID_AT_ONCE = 4;
 const GLASS = rgb('#3e3d44');
 
 /** A nuke's show over at once (undone): every handle of it back. */
@@ -380,7 +394,7 @@ function onEvent(st: State, stage: LifeStage, signals: Signals, e: MischiefEvent
       near.push({ id: sid, d: Math.hypot(keyX(c) + 0.5 - x, keyZ(c) + 0.5 - z) });
     }
     near.sort((a, b) => a.d - b.d);
-    st.nukes.push({ id: e.bomb, x, y, z, t: 0, size: e.size ?? 1, water: e.blast.water, slots: [], core: null, band: null, arcs: [], light: null, near, nextShake: 0, ash: [], scorch: null, scorchOf: null, dug: null, done: false, scorchStep: 0, embers: [], frame: -1 });
+    st.nukes.push({ id: e.bomb, x, y, z, t: 0, size: e.size ?? 1, water: e.blast.water, slots: [], core: null, band: null, arcs: [], light: null, near, nextShake: 0, ash: [], scorch: null, scorchOf: null, tops: null, laying: null, dug: null, done: false, scorchStep: 0, embers: [], frame: -1 });
   }
 }
 
@@ -415,7 +429,13 @@ export default defineSystem<State>({
       }
       n.scorchOf = next.shape.terrain;
       n.scorch?.release();
+      n.scorch = null;
       n.scorchStep = Math.floor(scorchFade(n.t) * SCORCH.steps);
+      if (footingCounts()) {
+        const cols = scorchCols(n, next.shape);
+        n.laying = { cols: cols.join(), steps: terraceTopsSteps(cols, next.shape) };
+        continue;
+      }
       n.scorch = st.own.stage.spawnMesh(scorchMesh(n, next.shape, scorchFade(n.t)), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     }
   },
@@ -444,6 +464,16 @@ export default defineSystem<State>({
     for (let ni = st.nukes.length - 1; ni >= 0; ni--) {
       const n = st.nukes[ni]!;
       n.t += dt;
+      // (Platform 35: 50 ms of the frame the town broke in, all under the dust.)
+      if (n.laying && st.shape) {
+        for (let k = 0; k < LAID_AT_ONCE && n.laying; k++) {
+          const r = n.laying.steps.next();
+          if (!r.done) continue;
+          n.tops = { land: n.scorchOf, cols: n.laying.cols, tops: r.value };
+          n.laying = null;
+          n.scorch = st.own.stage.spawnMesh(scorchMesh(n, st.shape, scorchFade(n.t)), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+        }
+      }
       // The scorch fading back to the ground, a step at a time; gone, it takes the rest of the nuke with it.
       if (n.scorch && st.shape) {
         const step = Math.floor(scorchFade(n.t) * SCORCH.steps);

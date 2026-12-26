@@ -359,6 +359,12 @@ function startFlight(st: State, stage: LifeStage, id: StructureId, prev: ShapePl
     st.soon.set(id, { h: st.own.stage.spawnMesh(whole, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), steps: readySteps(blastSteps(sound, s, shape), sound, s, shape), age: 0, launch: (all) => launch(st, id, all, sound, s, shape) });
     return;
   }
+  // (Platform 35) Not ready: nothing stands for them a few frames, rather than all of them cut in this one (Empire).
+  if (!made?.all && footingCounts()) {
+    st.soon.get(id)?.h?.release();
+    st.soon.set(id, { h: null, steps: readySteps(blastSteps(sound, s, shape), sound, s, shape), age: 0, launch: (all) => (fromWhereTheyLie(all, st.flights.get(id), sound, prev, id), launch(st, id, all, sound, s, shape)) });
+    return;
+  }
   const all = made?.all ?? blastChunks(sound, s, shape);
   if (all.length === 0) return;
   fromWhereTheyLie(all, old, sound, prev, id);
