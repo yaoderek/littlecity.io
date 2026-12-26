@@ -88,3 +88,25 @@ Worst first:
 turn from teal to violet to orange to rose; the shadow at 13.5 as a design; the eye, open under the lip at 15.75 and filling
 the page at 21.0; the engraved lines of the wave's face, best at 23 to 24.5, where eye, boat and water at last move together;
 the crest opening on the island at 26.5; the lettering.
+
+## The causes, in numbers
+
+`node tools/film/graph.mjs` reckons the film's own functions 120 times a second (no browser); `../pictures/08-graphs-before.png`.
+A kink is a change of speed in 1/60 s out of all proportion to the movement round it.
+
+- **The eye makes about a dozen separate pans, not one move** (your lead, proven, but the cause is wider than `track()`). Its turn climbs to
+  45 to 130 degrees a second and comes back to about zero at 7.8, 8.8, 10.5, 11.8, 13.4, 15.0, 16.5, 18.7, 20.9, 21.8 and 26.0. `track()` rests at
+  every point by its formula; `through()`, which the eye uses, has slope 0 wherever a number turns back, and the keys are written in pairs (arrive, hold).
+  It is cut-and-hold editing with the cuts interpolated.
+- **It also goes back on itself**: round her it stands at 10, 13, 10, 41, 24, -24, 13, -22, -9, -37, -138 degrees. Her length on the page
+  goes from 0.08 to 0.2, 0.08, 0.5, 0.04, 0.14, 0.06, 0.55, 0.14, 0.5 of its height. Nobody can hold on to a boat that does that.
+- **She teleports at 7.88: up 1.1 columns in 1/120 s**, close to the lens (8 page heights a second for that frame). Not seen before
+  by anyone. The great swell's height goes from 0 to a little, and the sea sum flattens the other waves by 65% the moment it is not 0.
+- **Eleven kinks in her own way** (7.88, 9.44, 10.51, 11.44, 17.13, 18.68, 21.16, 21.64, 22.44, 26.82, 28.63): every one is a seam between two formulas for
+  where she is (sea, leap, held, thrown, ridden, landing). At 26.3 the landing takes the eye standing still from a film that was moving it.
+- **Two clocks**: arms, claws, spray and sail step 12 times a second (24 near the blow) under an eye at 60; there is a clear 12 Hz comb in the picture's
+  change all through 15 to 21 s. The striking arm's tip leaps up to 20 columns at one step.
+- **Cuts**: median change 7 of 255 a frame. Spikes: 176 at 11.86 (lightning), 71 at 17.44, 126 at 19.16, 95 at 22.84 (ink), 49 at 14.39, 82 at 21.59
+  (foam), 67 at 25.04 (dawn).
+- **Not the cause**: the evening of the eye's way over a 1/40 s grid leaves a tremor of 0.1 to 0.5 of a pixel at 1080 lines. It can be measured
+  and not seen. The shake is loud (12 to 15 a second, sharp noise) but is under a tenth of what the pans do.
