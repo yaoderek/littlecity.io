@@ -56,7 +56,6 @@ import { createGovernor, deviceLevel, keenLevel, phoneLevel, softLevel, startLev
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
-import { restLands } from '@/resolve/own-land';
 import { liftOf } from '@/render/stream';
 import { isFilming, isCovered } from '@/render/sea-storm';
 import { asSettled } from '@/life/ships/ferry.system';
@@ -1852,10 +1851,7 @@ function frame(now: number): void {
   if (leftover && loaderGoneAt) {
     makeInTurns(!isFilming());
     if (ready || held || afterHand || editLife || spreadWork > 1 || isFilming()) leftover.worked(now);
-    else {
-      restLands();
-      if (!safariLooks) leftover.rest(now);
-    }
+    else if (!safariLooks) leftover.rest(now);
   }
   safariLooks?.frame(now);
   // L57, L63: a note when a wedding, a beach day or another scene is on (one at a time, now and then).

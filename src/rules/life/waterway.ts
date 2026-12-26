@@ -90,17 +90,8 @@ export function clearRun(m: Uint8Array, a: Pt, b: Pt, clear = 0.2): boolean {
  * (Platform 33) What a search writes on, kept from one to the next: a big world's million columns are neither made
  * nor cleared for each boat. `mark` says which search a column's `dist` is of: 2 × its number, one more once its
  * neighbours have been looked at.
- * (Platform 35) In squares of SQUARE columns, made as a search comes to them: a search looks at a stretch of sea, and
- * tables of the whole of a big chart were 12 MB held for good. Up to KEPT squares are kept for the next one (3 MB).
  */
-const SQUARE = 64, KEPT = 64;
-interface Square {
-  dist: Float64Array;
-  mark: Uint32Array;
-}
-let squares: (Square | undefined)[] = [], made = 0, across = 0, search = 0;
-const squareAt = (x: number, z: number): Square => (squares[(x >> 6) + (z >> 6) * across] ??= (made++, { dist: new Float64Array(SQUARE * SQUARE), mark: new Uint32Array(SQUARE * SQUARE) }));
-const inSquare = (x: number, z: number): number => (x & 63) + (z & 63) * SQUARE;
+let dist = new Float64Array(0), mark = new Uint32Array(0), search = 0;
 /** The columns to look at next, the shortest way through them first (a binary heap: `far` its key, `col` the column). */
 let far = new Float64Array(256), col = new Int32Array(256), waiting = 0;
 
@@ -178,10 +169,11 @@ export function waterRoute(m: Uint8Array, from: Pt, to: Pt, clear = 0.2): Pt[] |
   const tx = Math.floor(to[0]), tz = Math.floor(to[1]);
   if (!wet(m, sx, sz) || !wet(m, tx, tz)) return null;
   if (clearRun(m, from, to, clear)) return [from, to];
-  if (across !== Math.ceil(SIZE_X / SQUARE) || made > KEPT || search > 0x7ffffff0) {
-    across = Math.ceil(SIZE_X / SQUARE);
-    squares = [];
-    made = search = 0;
+  const n = SIZE_X * SIZE_Z;
+  if (dist.length < n || search > 0x7ffffff0) {
+    dist = new Float64Array(n);
+    mark = new Uint32Array(n);
+    search = 0;
   }
   const open = ++search * 2, looked = open + 1;
   const start = columnIndex(sx, sz), goal = columnIndex(tx, tz);
@@ -190,20 +182,18 @@ export function waterRoute(m: Uint8Array, from: Pt, to: Pt, clear = 0.2): Pt[] |
     return dx > dz ? dx + (Math.SQRT2 - 1) * dz : dz + (Math.SQRT2 - 1) * dx;
   };
   waiting = 0;
-  const first = squareAt(sx, sz);
-  first.dist[inSquare(sx, sz)] = 0;
-  first.mark[inSquare(sx, sz)] = open;
+  dist[start] = 0;
+  mark[start] = open;
   push(left(sx, sz), start);
   let most = start === goal ? 0 : Infinity, count = 0;
   while (waiting > 0) {
     const f = far[0]!, i = col[0]!;
     if (f > most) break;
     drop();
-    const x = i % SIZE_X, z = (i - x) / SIZE_X, here = squareAt(x, z), o = inSquare(x, z);
-    if (here.mark[o] === looked) continue;
-    here.mark[o] = looked;
+    if (mark[i] === looked) continue;
+    mark[i] = looked;
     if (++count === ASK && most === Infinity && shutOff(m, goal, start)) return null;
-    const d = here.dist[o]!;
+    const d = dist[i]!, x = i % SIZE_X, z = (i - x) / SIZE_X;
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         if (dx === 0 && dz === 0) continue;
@@ -212,24 +202,22 @@ export function waterRoute(m: Uint8Array, from: Pt, to: Pt, clear = 0.2): Pt[] |
         if (dx !== 0 && dz !== 0 && (!wet(m, ax, z) || !wet(m, x, az))) continue;
         const j = columnIndex(ax, az);
         const nd = d + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1);
-        const sq = squareAt(ax, az), q = inSquare(ax, az);
-        if (sq.mark[q]! >= open && nd >= sq.dist[q]!) continue;
-        sq.dist[q] = nd;
-        sq.mark[q] = open;
+        if (mark[j]! >= open && nd >= dist[j]!) continue;
+        dist[j] = nd;
+        mark[j] = open;
         // (Every way as short as the shortest is looked along, by a hair more than the sums can be off.)
         if (j === goal) most = nd + 1e-6;
         push(nd + left(ax, az), j);
       }
     }
   }
-  if (goal !== start && squareAt(tx, tz).mark[inSquare(tx, tz)]! < open) return null;
+  if (goal !== start && mark[goal]! < open) return null;
   const cols: Pt[] = [];
   for (let j = goal; ; ) {
     const x = j % SIZE_X, z = (j - x) / SIZE_X;
     cols.push([x + 0.5, z + 0.5]);
     if (j === start) break;
-    let was = -1, wasFar = 0;
-    const far = squareAt(x, z).dist[inSquare(x, z)]!;
+    let was = -1;
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         if (dx === 0 && dz === 0) continue;
@@ -237,9 +225,8 @@ export function waterRoute(m: Uint8Array, from: Pt, to: Pt, clear = 0.2): Pt[] |
         if (!wet(m, ax, az)) continue;
         if (dx !== 0 && dz !== 0 && (!wet(m, ax, z) || !wet(m, x, az))) continue;
         const i = columnIndex(ax, az);
-        const sq = squareAt(ax, az), q = inSquare(ax, az), d = sq.dist[q]!;
-        if (sq.mark[q]! < open || d + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1) !== far) continue;
-        if (was < 0 || d < wasFar || (d === wasFar && i < was)) [was, wasFar] = [i, d];
+        if (mark[i]! < open || dist[i]! + (dx !== 0 && dz !== 0 ? Math.SQRT2 : 1) !== dist[j]!) continue;
+        if (was < 0 || dist[i]! < dist[was]! || (dist[i] === dist[was] && i < was)) was = i;
       }
     }
     j = was;

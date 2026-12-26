@@ -9,13 +9,6 @@ import { MAT, type Terrain } from '@/core/world';
 /** Districts whose tables stay laid out: the one being worked on, and a few asked about beside it. */
 const OPEN_MOST = 4;
 const open: OwnLand[] = [];
-/** (Platform 35) Told at every frame in which nothing is worked out: after so many the last few are let go too (2 MB each on the big chart). */
-const QUIET = 180;
-let quiet = 0;
-export function restLands(): void {
-  if (open.length === 0 || ++quiet < QUIET) return;
-  for (const l of open.splice(0)) l.letGo();
-}
 
 export class OwnLand implements Terrain {
   private h: Uint8Array | null = null;
@@ -40,12 +33,7 @@ export class OwnLand implements Terrain {
   get laidOut(): boolean {
     return this.h !== null;
   }
-  letGo(): void {
-    this.h = this.m = null;
-  }
-
   private layOut(): void {
-    quiet = 0;
     const h = new Uint8Array(this.columns), m = new Uint8Array(this.columns);
     // (Platform 18) Water is 0, so a new table is already all water, and filling it would write the whole of it.
     if (MAT.water !== 0) m.fill(MAT.water);
@@ -58,7 +46,8 @@ export class OwnLand implements Terrain {
     this.m = m;
     open.push(this);
     if (open.length > OPEN_MOST) {
-      open.shift()!.letGo();
+      const first = open.shift()!;
+      first.h = first.m = null;
     }
   }
 }
