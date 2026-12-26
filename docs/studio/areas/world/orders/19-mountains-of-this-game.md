@@ -20,3 +20,24 @@ Levels, what can be built, where ships and shots stop, and every save stay as th
 Placing or digging in it costs no more than on grass.
 
 **First, within the first stretch of work: one range only, pictures at full size from the same three places as 17b's (helm, houses in the rock, town view), and the scene `ridges` working. Send that and go on; I show it to Derek before the rest is polished.**
+
+## Result
+
+**The first range** (2026-12-25, `yaoderek/world-19-mountains`). Drawn everywhere on the Empire's chart, looked at in the Hanging Crags only.
+
+**How.** `src/gen/terrain/crag.ts`: the steep columns are gathered into square blocks, one to four columns a side, each with one top; ledges
+lie every third or fourth level, by region; between two blocks stands one face. Pillars jut from tall faces, spires stand on crests, pines on ledges.
+The stone, its lip of grass or snow and its moss are the shader's (`surface.ts` `cragLook`).
+- **A block may be drawn up to two levels off a column's own**, since the land climbs about a level a column. What she builds or digs sets its
+  block's level, and nothing beside it is drawn walling it in.
+- **Pointing** meets the rock as it is drawn (`src/ui/pick.ts`), and a house in hand shows whole, on its ledge.
+
+**Numbers** (corners drawn; one Mac, best of three for far, two for near)
+| | 17b | 19 |
+|---|---|---|
+| far, whole chart, new land | 1169k | 1165k |
+| far, whole chart, old land | 1317k | 1175k |
+| near, the Crags, new land | 2487k | 2097k |
+| near, the Crags, old land | 2825k | 2502k |
+
+**Pictures** (`pictures/`): `19-first-helm`, `19-first-town-view`, `19-first-houses-in-the-rock`. Pointing with a house in hand: not yet seen in a picture.
