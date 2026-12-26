@@ -1,5 +1,5 @@
-// A gun's reach drawn on the water (Fighting 40): white dashes on the sea alone, where the gun can put a ball; a Mortar's inner
-// ring too, where a ship is too near under it. Up while the gun is pointed at, or one is in her hand.
+// A gun's reach drawn on the water (Fighting 40): white dashes on the sea alone, the furthest the gun can put a ball. (No
+// inner ring for what is too near under a Mortar: alone in the view it read as its reach.) Up while the gun is pointed at, or one is in her hand.
 
 import { columnIndex, inColumnBounds, key, SEA_Y } from '@/core/grid';
 import { airborne } from '@/gen/airborne';
@@ -13,7 +13,6 @@ export interface Reach {
   x: number;
   z: number;
   far: number;
-  near: number;
 }
 const wanted = new WeakMap<LifeStage, Reach | null>();
 /** Shows how far a gun at a spot reaches, or no longer. */
@@ -40,7 +39,7 @@ export class ReachRing {
   constructor(private readonly stage: LifeStage) {}
 
   step(dt: number, shape: ShapePlan | null): void {
-    const r = wanted.get(this.stage) ?? null, of = r && shape ? `${r.x},${r.z},${r.far},${r.near}` : '';
+    const r = wanted.get(this.stage) ?? null, of = r && shape ? `${r.x},${r.z},${r.far}` : '';
     if (of !== this.of) {
       this.of = of;
       this.h?.release();
@@ -67,7 +66,6 @@ export class ReachRing {
     const b = new MeshBuilder({ ink: 'gun-reach' });
     b.setColor(PALETTE.foam).setPattern(airborne(PATTERN.none)).setInk('reach');
     dashes(b, r, r.far, WIDE, wet);
-    if (r.near > 0) dashes(b, r, r.near, WIDE * 0.7, wet);
     return b.build();
   }
   dispose(): void {

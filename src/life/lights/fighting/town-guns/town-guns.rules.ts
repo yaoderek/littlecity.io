@@ -51,8 +51,8 @@ export interface TownGuns {
   guns(): readonly { cell: CellKey; kind: GunPiece }[];
 }
 
-/** Columns a gun reaches, and what lies too near under it. */
-export const reachOf = (kind: GunPiece): { far: number; near: number } => ({ far: GUNS[kind].reach, near: GUNS[kind].shell?.least ?? 0 });
+/** Columns a gun reaches. */
+export const reachOf = (kind: GunPiece): { far: number } => ({ far: GUNS[kind].reach });
 
 /** The harbour's mission: `no` (her first raid is not over), then one thing at a time. */
 export type HarbourStep = 'no' | 'place' | 'upgrade' | 'meet' | 'mortar' | 'done';

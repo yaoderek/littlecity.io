@@ -16,6 +16,7 @@ import { cannonBallMesh } from '@/life/cannon/art';
 import { gunsOf, type Gun } from '@/life/cannon/fire';
 import { cannonsOf, sound, type CannonBattery } from '@/life/cannon/guns';
 import { empireOf } from '@/life/lights/empire';
+import { dustPuffMesh } from '@/parts/lights/battle';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { smallNuke } from '@/life/lights/sea/mortar/mortar.show';
 import { easeIn, easeInOut, pop, span } from '@/life/motion/ease';
@@ -24,9 +25,20 @@ import type { ShapePlan } from '@/resolve/plan';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { soundAt } from '../../sound/hooks';
 import { arcAt } from '../blast/arc';
-import { splashAt, thudAt } from '../blast/hit';
+import { splashAt } from '../blast/hit';
 import { GUNS, PAIR, SHELL_FLIGHT } from '../town-attack/town-attack.rules';
 import { ReachRing } from './reach';
+
+/** Something heavy set down: small puffs of dust roll out round its foot, never over the gun. */
+function settle(fx: Fx, x: number, y: number, z: number, n: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = ((i + 0.3 * (i % 2)) / n) * Math.PI * 2, big = 0.24 + 0.08 * (i % 3);
+    fx.play('dust', dustPuffMesh, 0.75, (t, m) => {
+      const out = 0.42 + 0.34 * (1 - (1 - t) ** 2), s = big * (0.7 + t) * (1 - t * t);
+      place(x + Math.cos(a) * out, y + 0.02 + t * 0.1, z + Math.sin(a) * out, a, s, s * 0.8, s, m);
+    });
+  }
+}
 
 /** Seconds: the spars up; the old barrel off, aside and down; the carriage changed; the new barrel down; the spars away; the shot. */
 const T = { spars: 0.45, off: [0.4, 1.25], aside: [1.2, 1.85], swap: 1.55, down: [1.95, 2.8], away: [2.8, 3.15], shot: 3.45, over: 3.7 } as const;
@@ -159,8 +171,8 @@ function pose(st: State, m: Moment): void {
     }
   };
   once(0, T.off[0], () => soundAt(st.stage, 'chain', m.gun, { gain: 0.35, rate: 1.3 }));
-  once(1, T.swap, () => (thudAt(st.fx, x, floor + 0.15, z), soundAt(st.stage, 'set', m.gun, { gain: 1.2, rate: 0.75 })));
-  once(2, T.down[1], () => (thudAt(st.fx, x, floor + ny, z), soundAt(st.stage, 'lock', m.gun, { gain: 1.1, rate: 0.85 })));
+  once(1, T.swap, () => (settle(st.fx, x, floor, z, 7), soundAt(st.stage, 'set', m.gun, { gain: 1.2, rate: 0.75 })));
+  once(2, T.down[1], () => (settle(st.fx, x, floor, z, 4), soundAt(st.stage, 'lock', m.gun, { gain: 1.1, rate: 0.85 })));
 }
 
 /** Open water the way it points, some way out: null, nothing but land there. */
