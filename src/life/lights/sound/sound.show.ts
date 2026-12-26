@@ -14,6 +14,7 @@ import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { onCannonSound } from '@/life/cannon/guns';
 import { mischiefOf, type MischiefEvent } from '@/life/mischief/director';
 import { quietBlasts } from '@/life/mischief/sound.system';
+import { phoneSized } from '@/life/quality';
 import type { RaidSound } from '@/life/raid/raid';
 import { raidsOf } from '@/life/raid/raids';
 import { quietRaid } from '@/life/raid/sound.system';
@@ -544,7 +545,9 @@ export default defineSystem<State>({
           desk.want('guns');
           desk.want('hits');
           if (contentOf(empire, missile)?.state()?.aboard) for (const g of ['missile', 'blast'] as const) desk.want(g);
-          if (st.now.near === 'boss' || st.helmFor > 5) for (const g of ['beasts', 'kraken', 'serpent'] as const) desk.want(g);
+          // (Platform 35: a phone waits with the monsters' own until something great is near.)
+          if (st.helmFor > 5) desk.want('beasts');
+          if (st.now.near === 'boss' || (st.helmFor > 5 && !phoneSized())) for (const g of ['beasts', 'kraken', 'serpent'] as const) desk.want(g);
           if (st.now.hush) desk.want('dread');
           if (st.helmFor > 10 && !st.fetched) {
             st.fetched = true;

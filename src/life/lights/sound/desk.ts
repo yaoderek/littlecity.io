@@ -13,6 +13,7 @@
 // are decoded at RATE, to be small in memory. What is asked for while its file is still coming is dropped, not late.
 
 import { holdAudio, releaseAudio } from '@/life/sound/context';
+import { phoneSized } from '@/life/quality';
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_EVENT, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn } from '@/life/sound/volume';
 import { BANK, LOOP_LEAD, LOOPS, PIANO, type Group, type LoopId, type SoundId } from './bank';
 import type { Asked, At } from './hooks';
@@ -30,6 +31,10 @@ const LOW: ReadonlySet<string> = new Set(['missile', 'blast', 'guns', 'hits', 'f
 const KEEP = 180;
 const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'war', 'loop-rocket', 'loop-rush', 'loop-rumble']);
 const KEEP_SELDOM = 45;
+/** (Platform 35) A phone lets a group go sooner: at the helm the bank came to some 50 MB. */
+const KEEP_PHONE = 60;
+/** (But for these: a tune or a coin asked for once they are gone is not heard.) */
+const HOME: ReadonlySet<string> = new Set(['piano', 'town']);
 /** Below this a sound is not heard at all. */
 const FAINT = 0.02;
 
@@ -192,6 +197,7 @@ export function createDesk(): Desk {
   };
   const group = (g: Group | 'piano'): AudioBuffer | null => need(g, `sound/empire/${g}.mp3`);
 
+  const keep = phoneSized() ? KEEP_PHONE : KEEP;
   let voices: Voice[] = [];
   const last = new Map<SoundId, number>();
   let n = 0;
@@ -359,7 +365,7 @@ export function createDesk(): Desk {
       const t = ac.currentTime;
       if (t < sweep) return;
       sweep = t + 5;
-      for (const [k, h] of held) if (!h.coming && t - h.used > (SELDOM.has(k) ? KEEP_SELDOM : KEEP)) held.delete(k);
+      for (const [k, h] of held) if (!h.coming && t - h.used > (SELDOM.has(k) ? KEEP_SELDOM : HOME.has(k) ? KEEP : keep)) held.delete(k);
     },
     get voices() {
       const t = ac.currentTime;

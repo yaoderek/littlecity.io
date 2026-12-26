@@ -6,6 +6,7 @@
 // seam, brings its second layer in on a bar and its close on the next; it is fetched as a foe comes near and let go
 // after. Nothing here runs while the page is hidden: ./sound.show.ts stops the context and calls `hide`.
 
+import { phoneSized } from '@/life/quality';
 import { fetchSound, type Desk } from './desk';
 import { BEATS } from './beats';
 import { BAR, barOf, CALM, fightFile, FIGHTS, LEAD, loopOf, PLACES, type CalmId, type FightId, type Key, type Place } from './pieces';
@@ -20,6 +21,8 @@ export const BEAT_WAIT = 0.7;
 const SOON = 0.06;
 /** A fight is let go this long after it is over (seconds). */
 const LET_GO = 40;
+/** (Platform 35) What a phone decodes a fight's music at: the three files of one are 42 MB at 48000. */
+const PHONE_RATE = 32000;
 /** The night plays a little softer. */
 const SOFT: Partial<Record<Place, number>> = { night: 0.8 };
 
@@ -156,7 +159,7 @@ export function createScore(desk: Desk, some: () => number = Math.random): Score
       loaded.set(id, (l = { a: null, b: null, end: null, used: ac.currentTime }));
       const mine = l;
       for (const part of ['a', 'b', 'end'] as const)
-        void fetchSound(fightFile(id, part), ac.sampleRate).then((b) => {
+        void fetchSound(fightFile(id, part), phoneSized() ? Math.min(PHONE_RATE, ac.sampleRate) : ac.sampleRate).then((b) => {
           mine[part] = b;
           if (!b && loaded.get(id) === mine) setTimeout(() => loaded.get(id) === mine && loaded.delete(id), 8000);
         });
