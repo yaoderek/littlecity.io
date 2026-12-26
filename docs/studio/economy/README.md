@@ -66,3 +66,28 @@ the aim (ironclad 3.5 h); a player who sails a third of the time meets it (4.4 h
 **Trading ships** (`ROUTE`): a cog 0.28 to 0.56 gold/s by distance; a pathfinder 1.25 times that, a frigate 1.75, a galleon 6, an ironclad 12.
 One end is a harbour of her own, two routes a harbour, one more with each great market.
 Guesses in it: she wins half the fights the sea deals; a catch every four minutes; how many towns and lights she has by each stage (0, 3, 7, 11, 16).
+
+## A town that works together (Home 39, 2026-12-25)
+Derek: "the number of buildings connected by a road to a specific building should boost its gold production"; a larger field or orchard "should scale". Two rules, both in `home/tuning.ts`; no price and no building's own pay moved.
+
+**Roads bring customers** (`STEP`, `SERVES`; found by `home/roads.ts`). Each house joined by road to a building that sells adds 5% of its own pay, up to as many as it serves: stall, smithy 4; bakery, shop, bandstand 6; inn 8; Fish market 10; theatre, Glassworks 12; Counting house 16; Great exchange 24; Mint 32. One house counts for every building on its road. A house that is itself a shop is no customer. No road: as before.
+
+**Bigger pays more** (`SIZE`): its pay times its size over the smallest that counts, no ceiling. Fields and herb gardens by squares (4), orchards by trees (4), paddocks by lengths of fence (10: the ground in one is free), barns (6 blocks), theatres (24), docks by their Docks. The larger of a kind is paid in full, a further one less, so one field split in two never pays more.
+Field squares cost a Block for each 4 up to 16, for each 2 up to 64, then one each: a bigger field is back in about ten minutes. What was laid before is hers and free.
+
+| Town, gold a minute (no ships) | Careless | Some roads | Planned | Planned to careless |
+|---|---|---|---|---|
+| First boat | 49 | 52 | 62 | ×1.27 |
+| Cog | 123 | 149 | 187 | ×1.52 |
+| Frigate fleet | 288 | 359 | 476 | ×1.65 |
+| Galleon fleet | 589 | 762 | 1,047 | ×1.78 |
+| Ironclads | 1,134 | 1,502 | 2,205 | ×1.94 |
+
+| She sails 60% | Cog | Frigate | Galleon | Ironclad | Last voyage | Home's share by stage |
+|---|---|---|---|---|---|---|
+| Careless | 14 min | 39 min | 1.6 h | 3.5 h | 6.2 h | 42, 47, 45, 51, 56% |
+| Some roads | 14 min | 41 min | 1.5 h | 3.3 h | 5.6 h | 44, 53, 56, 58, 63% |
+| Planned | 15 min | 45 min | 1.5 h | 3.0 h | 5.7 h | 50, 61, 60, 64, 71% |
+
+Home is over the 60% aimed at late in a planned town; the director let it stand (2026-12-25): what a town pays grows with her reach, so she still has to sail.
+**The lever, if the late game runs too fast:** what the late earners pay (`RATE.exchange` 0.4 and `RATE.mint` 0.8, then `glassworks` 0.25), since by then most of a town's gold is theirs. A step of 4% or lower ceilings hardly change anything.

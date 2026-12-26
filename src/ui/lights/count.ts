@@ -65,6 +65,8 @@ export interface Count {
   show(): void;
   /** The gold bumps (gold arrived) or shakes (not enough). */
   bump(gain: boolean): void;
+  /** (Home 39) A house joined her roads: the gold a minute glows as it counts up; her `first`, longer. */
+  grew(first: boolean): void;
   /** The goal line peeks out under the count for `ms` (from chapter 2; in chapter 1 it is always there). */
   peek(ms: number): void;
   /** On the flat map: the goal line and the passing line are put away (the count itself stays). */
@@ -126,6 +128,8 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   let onMap = false;
   /** The rate as last written (what its words round to): the words are made again only when it changes. */
   let rateWas = NaN;
+  /** (Home 39) The rate as shown: a rise counts up over a moment (never moving but for a change). */
+  let rateAt = NaN;
   let blocksWas = NaN;
   const set = (node: HTMLElement, text: string): void => {
     if (node.textContent !== text) node.textContent = text;
@@ -167,10 +171,11 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       // with the gold, and is written only when its words change.) (Home 10c: the shown rate, which
       // counts what barns and taught gatherers bring in; everything else keeps the steady `rate`.)
       const r = e.shownRate;
-      const said = r * 60 < 9.95 ? Math.round(r * 600) / 10 : Math.round(r * 60);
+      rateAt = rateAt < r && !gold.hidden ? Math.min(r, rateAt + Math.max((r - rateAt) * dt * 5, 0.4 * dt / 60 * 5)) : r;
+      const said = rateAt * 60 < 9.95 ? Math.round(rateAt * 600) / 10 : Math.round(rateAt * 60);
       if (said !== rateWas) {
         rateWas = said;
-        set(rate, rateText(r));
+        set(rate, rateText(rateAt));
       }
       setHidden(resting, !e.resting);
       const made = e.blocksAMinute ?? 0;
@@ -194,6 +199,11 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
     mapped(on) {
       onMap = on;
       root.classList.toggle('lc-lights-mapped', on);
+    },
+    grew(first) {
+      for (const c of ['lc-rate-grew', 'lc-rate-first']) rate.classList.remove(c);
+      void rate.offsetWidth;
+      rate.classList.add(first ? 'lc-rate-first' : 'lc-rate-grew');
     },
     bump(gain) {
       gold.classList.remove('lc-bump', 'lc-shake');

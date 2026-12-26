@@ -15,6 +15,7 @@ import { STEP } from '@/empire/lights/home/tuning';
 import { el } from '../../dom';
 import { pickCell } from '../../pick';
 import { kindName, rateNumber } from '../words';
+import { roadsText } from './roads-ui';
 import lines from './tells.lines';
 import { makesText, trim } from './works-ui';
 
@@ -30,6 +31,8 @@ export interface TellsUi {
   tap(ray: { origin: Vec3; dir: Vec3 }): void;
   /** `free`: nothing in hand, no card open; `clear` (asked only when a label is up or due): no other tag under the pointer. */
   frame(o: { free: boolean; clear(): boolean }): void;
+  /** (Home 39) The squares of the building whose label is up; null: none. */
+  told(): ReadonlySet<CellKey> | null;
   dispose(): void;
 }
 
@@ -59,10 +62,7 @@ export function reachText(x: Tells, sails: boolean): string {
 export function whyText(x: Tells, sails: boolean): string[] {
   const out: string[] = [], roads = x.roads, reach = reachText(x, sails);
   if (x.own !== undefined && ((roads?.houses ?? 0) > 0 || (x.reach?.times ?? 1) > 1)) out.push(lines.line('tells.own', { n: rateNumber(x.own) }));
-  if (roads) {
-    const n = Math.min(roads.houses, roads.most), p = Math.round(roads.adds * 100);
-    out.push(n === 0 ? lines.line('tells.roads-none', { p: Math.round(STEP * 100) }) : lines.line(n < roads.most ? 'tells.roads' : 'tells.roads-full', { n, p }));
-  }
+  if (roads) out.push(roadsText(roads.houses, roads.most, roads.adds, STEP));
   if (reach) out.push(reach);
   return out;
 }
@@ -142,6 +142,7 @@ export function createTellsUi(o: { empire(): Empire; plans(): { world: World; sh
       const [x, y] = o.worldToScreen(on.top), at = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       if (tag.style.transform !== at) tag.style.transform = at;
     },
+    told: () => on?.cells ?? null,
     dispose: () => tag.remove(),
   };
 }

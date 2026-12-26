@@ -116,7 +116,7 @@ export function joinedBy(w: World, houses: readonly Standing[], sellers: readonl
     besideRoad(w, p.cells, (n) => mine.add(walk(n)));
     on.set(p.key, mine);
   }
-  if (!roads.length) return NONE;
+  if (!roads.length) return { roads: [], by: new Map() };
   for (const h of houses) {
     const met = new Set<number>();
     besideRoad(w, h.cells, (n) => {
