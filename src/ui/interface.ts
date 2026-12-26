@@ -1089,6 +1089,30 @@ export function createInterface(host: InterfaceHost): Interface {
     tray.shake();
   };
 
+  /**
+   * What an erasing at (x, y) takes away. (Home 40) In Empire a building of hers goes whole, wherever on its drawing the
+   * click is. `bare`: nothing is in hand: only what she built, nothing of the world's; null: a click on nothing of hers.
+   */
+  const erasing = (x: number, y: number, bare = false): Plan | null => {
+    const seen = look(x, y, game.world, false);
+    if (!lightsUi) return seen && planErase(seen.pick, seen.ctx);
+    const { origin } = view.screenToRay(x, y), p = seen?.pick.point;
+    const s = lightsUi.standing?.(x, y, p ? Math.hypot(p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]) : undefined);
+    if (s) return { tries: [{ type: 'eraseBlock', cell: s.cell }], steps: s.cells.map((cell) => ({ type: 'eraseBlock', cell })), at: s.cell };
+    if (!seen) return null;
+    if (bare && seen.pick.hit === 'block' && !lightsUi.hers?.(game.world.blocks.get(seen.pick.cell) ?? { seq: 0 })) return null;
+    const plan = planErase(seen.pick, seen.ctx);
+    return bare && plan.tries.length === 0 ? null : plan;
+  };
+  /** Does it: one undo step. */
+  const eraseAt = (x: number, y: number, bare = false): boolean => {
+    const plan = erasing(x, y, bare);
+    if (!plan || !collector.hand(() => givingBack(() => perform(plan, x, y)))) return false;
+    navigator.vibrate?.(12);
+    tally('erased');
+    return true;
+  };
+
   /** Tries the plan's edits in order; shows the refusal if none is legal. */
   const perform = (plan: Plan, x: number, y: number): boolean => {
     if (plan.tries.length === 0) {
@@ -1684,11 +1708,7 @@ export function createInterface(host: InterfaceHost): Interface {
       if (nav?.charting) return;
       // Empire: X held, a click erases (what a right click did in Free build), whatever is in hand.
       if (nav?.erasing) {
-        const seen = look(x, y, game.world, false);
-        if (seen && collector.hand(() => givingBack(() => perform(planErase(seen.pick, seen.ctx), x, y)))) {
-          navigator.vibrate?.(12);
-          tally('erased');
-        }
+        eraseAt(x, y);
         return;
       }
       // Empire (Home 17): nothing in hand (or Auto), a click on a tree she may fell chops it down with the axe.
@@ -1739,8 +1759,11 @@ export function createInterface(host: InterfaceHost): Interface {
           placeRun(x, y, seen, length);
           return true;
         }
-        const use = (): boolean => perform(planUse(tool(), seen.pick, seen.ctx), x, y);
-        return item === 'erase' ? givingBack(use) : use();
+        if (item === 'erase') {
+          const plan = erasing(x, y);
+          return plan !== null && givingBack(() => perform(plan, x, y));
+        }
+        return perform(planUse(tool(), seen.pick, seen.ctx), x, y);
       });
       if (!done) return;
       lightsUi?.works?.laid(item, laidWorks?.house ?? seen.pick.target, laidWorks?.good);
@@ -1763,12 +1786,10 @@ export function createInterface(host: InterfaceHost): Interface {
       // Empire (Sea 29): a right click on a ship of hers opens her card. (Home 17: trees are chopped by a left click.)
       const seen = look(x, y, game.world, false);
       if (lightsUi?.fell?.(seen?.pick.hit === 'block' ? seen.pick.cell : null, x, y)) return;
-      if (tray.state.idle) return; // just looking: no erasing by a stray right click or long press
-      if (seen && collector.hand(() => givingBack(() => perform(planErase(seen.pick, seen.ctx), x, y)))) {
-        navigator.vibrate?.(12);
-        tally('erased');
-        tutorial.undone();
-      }
+      // Free build, nothing in hand: just looking, no erasing by a stray right click or long press. (Home 40) In Empire a
+      // right click takes back what she built, whatever is in hand.
+      if (tray.state.idle && (!lightsUi || coarse())) return;
+      if (eraseAt(x, y, tray.state.idle)) tutorial.undone();
     },
     orbit(dx, dy) {
       if (hudHidden) return;
@@ -2319,7 +2340,7 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     sync() {
       worldVersion++;
-      undoButton.disabled = !game.canUndo && !mischief.active;
+      undoButton.disabled = !handGame.canUndo && !mischief.active;
       redoButton.disabled = !game.canRedo;
       showTime();
       showSeasons();

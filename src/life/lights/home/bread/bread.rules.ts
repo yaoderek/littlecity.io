@@ -61,6 +61,8 @@ export default defineRules<BreadBag, Bread>({
     const mine = new Set<number>(bag.mine);
     /** Squares her hand was allowed to lay, each with the world it was asked against: hers once Garden in a later one. */
     const pending = new Map<CellKey, World | null>();
+    /** Squares that were hers in this sitting and are no longer: an undo that lays one again makes it hers again. */
+    const lifted = new Set<CellKey>();
 
     // Her hand's edits: the new Garden squares in them cost their Blocks, after what the rest costs.
     const allows = ctx.allows;
@@ -92,6 +94,18 @@ export default defineRules<BreadBag, Bread>({
       return answer;
     };
 
+    // (Home 40) An undo or a redo: the squares of hers it lifts are given back in the same breath as those it lays again.
+    const affords = ctx.affords;
+    ctx.affords = (to, more = 0) => {
+      const w = ctx.world, laid = new Set<CellKey>();
+      let stay = 0;
+      for (const c of mine) if (isGarden(to, c)) stay++;
+      for (const c of lifted) if (!mine.has(c) && isGarden(to, c)) laid.add(c);
+      const answer = affords(to, more + fieldBlocks(stay + laid.size) - bag.charged);
+      if (answer.ok) for (const c of laid) pending.set(c, w);
+      return answer;
+    };
+
     /** The world last looked through. */
     let seen: World | null = null;
     const look = (): boolean => {
@@ -104,12 +118,14 @@ export default defineRules<BreadBag, Bread>({
         pending.delete(c);
         if (isGarden(w, c) && !mine.has(c)) {
           mine.add(c);
+          lifted.delete(c);
           changed = true;
         }
       }
       for (const c of mine)
         if (!isGarden(w, c)) {
           mine.delete(c);
+          lifted.add(c);
           changed = true;
         }
       const want = fieldBlocks(mine.size);

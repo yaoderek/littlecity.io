@@ -11,6 +11,7 @@ import { householdOf } from '@/rules/life/people.lib';
 import { landUse } from '@/rules/urban/land-use.fact';
 import { orchards } from '@/rules/urban/orchards.fact';
 import type { LightMask } from '../../light';
+import { SPECIAL_PIECES } from '../../lights-api';
 import { playerContents } from '../home/discover';
 import { findProducers, type Found } from '../home/gold';
 import { homesFor } from '../home/staff';
@@ -167,7 +168,8 @@ export function installLook(ctx: Ctx): void {
     playerContents(shape, dressing, mask, s, owner);
   }
   function see(w: World, shape: ShapePlan, dressing: DressingPlan | null, mask: LightMask | null): void {
-    if (s.baseSeq === null) {
+    const opened = s.baseSeq !== null;
+    if (!opened) {
       s.baseSeq = w.nextSeq;
       s.naturalEdges = edgesOf(w);
       ctx.natural = new Set(s.naturalEdges);
@@ -179,9 +181,25 @@ export function installLook(ctx: Ctx): void {
       for (const [cell, c] of ctx.spent.ruins) {
         if (w.blocks.has(cell)) continue;
         ctx.writeOff(c);
+        const was = ctx.world?.blocks.get(cell);
+        if (was) ctx.writtenOff.set(cell, { cost: c, seq: was.seq });
       }
+    // (Home 40) That undone, the ruin stands again and is paid for as it stands: not a second time.
+    for (const [cell, o] of ctx.writtenOff) {
+      if (w.blocks.get(cell)?.seq !== o.seq) continue;
+      ctx.writtenOff.delete(cell);
+      s.lost.blocks -= o.cost.blocks;
+      s.lost.squares -= o.cost.squares;
+      if (o.cost.special) s.lost.specials[o.cost.special] = Math.max(0, (s.lost.specials[o.cost.special] ?? 0) - 1);
+    }
     ctx.spent = now;
     ctx.world = w;
+    // (Home 40) An older save may have more standing than its count was ever told of (pieces priced since, a building given
+    // whole): what stands was paid for, so a thing taken back is one more in her hand, never a debt made smaller.
+    if (!ctx.seen && opened) {
+      for (const p of SPECIAL_PIECES) if (ctx.held(p) < 0) s.owned[p] = (s.owned[p] ?? 0) - ctx.held(p);
+      if (ctx.blocksLeft() < 0) s.blocksIn -= ctx.blocksLeft();
+    }
     const pieces = piecesOf(w);
     const parts = shapeParts(shape);
     const ruined = ruinedStructures(shape);

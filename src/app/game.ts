@@ -98,6 +98,8 @@ export interface Game {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   undo(): boolean;
+  /** (Home 40) Applies the edits as an undo does: they are no new step, and a redo brings back what they took. */
+  goBack?(edits: readonly Edit[]): boolean;
   redo(): boolean;
   /** The world an undo or a redo would go to now, or null (none, or a batch is open). Changes nothing. */
   peek?(way: 'undo' | 'redo'): World | null;
@@ -239,6 +241,11 @@ export function createGame(start: GameStart, events: GameEvents): Game {
     },
     get canRedo() {
       return batch === null && canRedo(history);
+    },
+    goBack(edits) {
+      if (batch !== null) return false;
+      const { world: next, applied: n } = applyEdits(world, terrain, edits);
+      return n > 0 && step({ past: history.past, present: next, future: [history.present, ...history.future] });
     },
     undo: () => batch === null && canUndo(history) && step(undo(history)),
     redo: () => batch === null && canRedo(history) && step(redo(history)),

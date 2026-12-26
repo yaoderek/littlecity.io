@@ -79,9 +79,29 @@ export function installHome(ctx: Ctx): void {
   const laidUp = (): number => WORK_KINDS.reduce((n, k) => n + Math.max(0, (s.owned[k] ?? 0) - (s.lost.specials[k] ?? 0) - ctx.found.filter((p) => p.kind === k).length) * newMakes(k), 0);
   const plainSpecial = ctx.specialPrice;
   ctx.specialPrice = (p) => (isWork(p) ? makingPrice(made + laidUp(), newMakes(p)) : plainSpecial(p));
-  /** A yard whose house was built onto has a new smallest cell, so a new key: its level goes with it. */
+  /** The works standing at the last count, and how many of each kind were written off by then. */
+  let stood: ReadonlySet<string> | null = null;
+  const gone: Partial<Record<string, number>> = {};
+  /**
+   * A yard whose house was built onto has a new smallest cell, so a new key: its level goes with it. (Home 40) So does the
+   * level of one taken up, to the next of its kind she sets down: she gets back all she built. One lost as a ruin keeps none.
+   */
   function carryLevels(): void {
-    const keys = new Set(ctx.found.map((p) => p.key));
+    const keys = new Set(ctx.found.map((p) => p.key)), was = stood;
+    stood = keys;
+    const lies = (k: string): boolean => ctx.world?.blocks.get(Number(k.slice(k.indexOf('@') + 1)) as CellKey)?.kind === k.slice(0, k.indexOf('@'));
+    for (const kind of WORK_KINDS) {
+      const lost = s.lost.specials[kind] ?? 0, more = lost - (gone[kind] ?? lost);
+      gone[kind] = lost;
+      if (more > 0) for (const k of Object.keys(works.level).filter((k) => k.startsWith(`${kind}@`) && !keys.has(k) && !lies(k)).slice(-more)) delete works.level[k];
+    }
+    for (const p of was ? ctx.found : []) {
+      if (!isWork(p.kind) || was!.has(p.key) || works.level[p.key]) continue;
+      const k = Object.keys(works.level).filter((k) => k.startsWith(`${p.kind}@`) && !keys.has(k) && !lies(k)).at(-1);
+      if (!k) continue;
+      works.level[p.key] = works.level[k]!;
+      delete works.level[k];
+    }
     for (const [k, level] of Object.entries(works.level)) {
       if (keys.has(k)) continue;
       const kind = k.slice(0, k.indexOf('@')), c = Number(k.slice(k.indexOf('@') + 1)) as CellKey;

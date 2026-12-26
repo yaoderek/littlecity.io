@@ -13,6 +13,7 @@ import type { Edit, EditResult, World } from '@/core/world';
 import { MIST_REFUSAL } from '@/empire/light';
 import { deltaBetween } from '@/world/delta';
 import type { Empire, SpecialPiece } from './api';
+import { lastLaid, type Standing } from './take-back';
 import { goldBlockLeft } from './tray';
 import { SPECIAL } from './words';
 
@@ -114,11 +115,24 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
     // A run may be cut to what the Blocks pay for; what is allowed is paid for, and placed.
     return answer.edits.length > 0 ? answer.edits : null;
   };
+  const laidLast = (): Standing | null => (game.batching ? null : lastLaid(game.world, empire().pieces?.(game.world) ?? []));
   /** Undo and redo put back what the Blocks (and the held pieces) still pay for, or nothing at all. */
   const travel = (way: 'undo' | 'redo'): boolean => {
     looked();
+    // (Home 40) A town opened again keeps no steps: an undo takes up what she laid last.
+    if (way === 'undo' && !game.canUndo) {
+      const last = laidLast();
+      return last !== null && (game.goBack?.(last.cells.map((cell) => ({ type: 'eraseBlock', cell }))) ?? false);
+    }
     const to = game.peek?.(way);
-    if (to) {
+    // (Home 40) The rules' own word on the whole of it (without one, a test's empire: piece by piece, as an edit is asked).
+    const said = to ? empire().affords?.(to) : undefined;
+    if (said) {
+      if (!said.ok) {
+        refused(said.why === 'special' ? { why: 'special', piece: said.piece ?? null } : { why: 'blocks' });
+        return false;
+      }
+    } else if (to) {
       const edits = editsToReach(game.world, to);
       if (edits.length > 0) {
         const answer = empire().allows(edits);
@@ -131,6 +145,7 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
     return way === 'undo' ? game.undo() : game.redo();
   };
   return Object.create(game, {
+    canUndo: { get: () => game.canUndo || (!game.batching && (empire().pieces?.(game.world).length ?? 0) > 0) },
     undo: { value: () => travel('undo') },
     redo: { value: () => travel('redo') },
     can: {

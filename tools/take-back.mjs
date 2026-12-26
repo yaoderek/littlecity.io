@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+/* global setTimeout */
+// (Home 40) Plays what she takes back with a real mouse: `?empire=new&ready=take-back`. Every special building standing is
+// right-clicked at several places on its drawing, with a piece in hand and with none; then undo. Prints what came back.
+//   tools/turn.sh gpu node tools/take-back.mjs [--only stall,seafort] [--hand none|house] [--shots]
+import fs from 'node:fs';
+import path from 'node:path';
+import { launchBrowser, openPage } from './lib/browser.mjs';
+import { parseArgs, ROOT, startServer } from './lib/vite.mjs';
+
+const { flags } = parseArgs(process.argv.slice(2));
+const OUT = path.join(ROOT, '.context/home40');
+fs.mkdirSync(OUT, { recursive: true });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const server = await startServer(), browser = await launchBrowser();
+const t0 = Date.now();
+try {
+  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&ready=take-back&seed=7&at=day`, { width: 1440, height: 900 });
+  await page.waitForFunction(() => window.__lc?.lights && window.__lc.ui, null, { timeout: 120000 });
+  await wait(2500);
+  console.log('up after', Math.round((Date.now() - t0) / 1000), 's');
+  await page.screenshot({ path: path.join(OUT, 'take-back.png') });
+  const state = () => page.evaluate(() => {
+    const e = window.__lc.lights, held = {};
+    for (const s of e.snapshot ? Object.entries(e.snapshot().owned) : []) held[s[0]] = 0;
+    for (const s of e.specials()) if (s.held) held[s.piece] = s.held;
+    for (const k of Object.keys(held)) if (!held[k]) delete held[k];
+    return { blocks: e.blocks, gold: e.gold, held, size: window.__lc.world().blocks.size };
+  });
+  const list = await page.evaluate(() => {
+    const lc = window.__lc, base = lc.lights.snapshot().baseSeq, by = new Map();
+    const K = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'sawpit', 'quarry', 'brickworks', 'factory', 'marketpost', 'countinghouse', 'glassworks', 'exchange', 'mint', 'fishmarket', 'greatmarket', 'drydock', 'seafort'];
+    for (const [c, b] of lc.world().blocks) if (b.seq >= base && K.includes(b.kind)) (by.get(b.kind) ?? by.set(b.kind, []).get(b.kind)).push(c);
+    return [...by];
+  });
+  console.log('standing:', list.map(([k, c]) => `${k}(${c.length})`).join(' '));
+  const only = flags.only ? String(flags.only).split(',') : null;
+  const bits = await page.evaluate(async () => { const g = await import('/src/core/grid.ts'); return { h: g.CELL_H, k: [g.keyX(1), g.keyY(1), g.keyZ(1)] }; });
+  if (flags.hand === 'none') await page.evaluate(() => window.__lc.ui.tray?.setIdle?.(true));
+  for (const [kind, cells] of list) {
+    if (only && !only.includes(kind)) continue;
+    const box = await page.evaluate(async (cs) => {
+      const g = await import('/src/core/grid.ts');
+      const xs = cs.map(g.keyX), ys = cs.map(g.keyY), zs = cs.map(g.keyZ);
+      return { x0: Math.min(...xs), x1: Math.max(...xs) + 1, y0: Math.min(...ys) * g.CELL_H, y1: (Math.max(...ys) + 1) * g.CELL_H, z0: Math.min(...zs), z1: Math.max(...zs) + 1 };
+    }, cells);
+    const cx = (box.x0 + box.x1) / 2, cz = (box.z0 + box.z1) / 2;
+    await page.evaluate(([x, z]) => window.__lc.view.setCamera({ target: [x, 1, z], zoom: 3, yaw: 45, pitch: 35 }), [cx, cz]);
+    await wait(150);
+    if (flags.shots) await page.screenshot({ path: path.join(OUT, `tb-${kind}.png`) });
+    const said = [];
+    for (const [name, y] of [['foot', box.y0 + 0.15], ['roof', box.y1 + 0.3]]) {
+      const [sx, sy] = await page.evaluate((p) => window.__lc.view.worldToScreen(p), [cx, y, cz]);
+      const was = await state();
+      await page.mouse.move(sx, sy);
+      await wait(60);
+      await page.mouse.click(sx, sy, { button: 'right' });
+      await wait(200);
+      const now = await state();
+      const got = (now.held[kind] ?? 0) - (was.held[kind] ?? 0);
+      said.push(`${name}: ${got ? 'back' : 'NO'}${now.blocks !== was.blocks ? ` blocks ${now.blocks - was.blocks}` : ''}${now.size !== was.size ? ` (${was.size - now.size} gone)` : ''}`);
+      if (now.size !== was.size) {
+        await page.keyboard.press('Meta+z');
+        await wait(200);
+        const un = await state();
+        said.push(`undo ${un.size === was.size && un.blocks === was.blocks && (un.held[kind] ?? 0) === (was.held[kind] ?? 0) ? 'ok' : `WRONG ${JSON.stringify(un)} was ${JSON.stringify(was)}`}`);
+      }
+    }
+    console.log(kind.padEnd(14), said.join(' | '));
+  }
+  if (errors.length) console.log('errors:', errors.slice(0, 5));
+} finally {
+  await browser.close();
+  await server.close();
+  console.log('done in', Math.round((Date.now() - t0) / 1000), 's');
+}

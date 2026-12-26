@@ -32,6 +32,7 @@ import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
+import { createTakeBack, wentBetween, type Standing, type TakeBack } from './take-back';
 import { AXE_CURSOR, createFelling, isAxeCursor, type Picker } from './fell';
 import { LIGHTHOUSE_REACH, SMALL_REACH, type Light } from '@/empire/light';
 import { setClaimLook } from '@/render/claim';
@@ -258,6 +259,10 @@ export interface LightsUi {
   harbour?(): Harbourside | null;
   /** An undo, a redo or an erase is done in `act`: the Blocks it gives back are on the bar's count at once. */
   givingBack<T>(act: () => T): T;
+  /** (Home 40) Her building drawn at canvas pixels (x, y), nearer than `limit` (world units from the eye): every cell that goes when she takes it back. */
+  standing?(x: number, y: number, limit?: number): Standing | null;
+  /** (Home 40) This block is one she placed. */
+  hers?(b: { seq: number }): boolean;
   /** (Slice 04d) A piece's size when first picked up, if not 1: Garden lays four squares (two by two), a field's patch. */
   startLength?(item: ItemId): number | null;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
@@ -865,8 +870,16 @@ export function createLightsUi(o: {
     count: () => empire().blocks,
     looked: () => o.host.looked?.(),
     owing: () => o.host.owing?.() ?? false,
-    rose: () => (dirty = true),
+    rose: (n) => {
+      dirty = true;
+      takeBack?.blocks(n, cameFrom);
+      cameFrom = [];
+    },
   });
+  // (Home 40) What she takes back flies to the bar (./take-back.ts).
+  const takeBack: TakeBack | null = view ? createTakeBack({ stage: view.stage, hers: (w) => empire().pieces?.(w) ?? [], worldToScreen: (p) => view.worldToScreen(p), root: () => root, tray: () => tray?.el ?? null }) : null;
+  /** Where the Blocks on their way back stood. */
+  let cameFrom: readonly CellKey[] = [];
   // (Fighting 34) Over the gold itself: how safe it is, in one line.
   count.el.querySelector('[data-ui="gold-open"]')?.addEventListener('pointerenter', (ev) => {
     const now = safetyNow(empire());
@@ -1074,6 +1087,7 @@ export function createLightsUi(o: {
       else count.el.append(side);
       if (unlocks) r.append(unlocks.el);
       r.append(newBlocks.el);
+      if (takeBack) r.append(takeBack.el);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (raidTools) r.append(raidTools.el);
@@ -1202,7 +1216,23 @@ export function createLightsUi(o: {
       const r = view.screenToRay(x, y);
       return r ? guide.partRun(r.origin, r.dir, tray.state.item) : null;
     },
-    givingBack: givesBack.doing,
+    givingBack(act) {
+      const was = o.game.world, e = empire();
+      return givesBack.doing(() => {
+        const done = act(), now = o.game.world;
+        if (now !== was && takeBack && e.hers) {
+          const went = wentBetween(was, now, (b) => e.hers!(b), () => e.pieces?.(was) ?? []);
+          takeBack.specials(went.specials);
+          cameFrom = went.blocks;
+        }
+        return done;
+      });
+    },
+    standing(x, y, limit) {
+      if (!takeBack || !view?.screenToRay || isMap()) return null;
+      return takeBack.under(o.game.world, view.screenToRay(x, y), limit);
+    },
+    hers: (b) => empire().hers?.(b) ?? false,
     chop(x, y, pick) {
       if (!felling || !axeOn() || !felling.chop(x, y, pick)) return false;
       hush = { x, y };
@@ -1390,6 +1420,7 @@ export function createLightsUi(o: {
       almanac.dispose();
       phone.dispose();
       newBlocks.dispose();
+      takeBack?.dispose();
       side.remove();
       unlocks?.el.remove();
     },
