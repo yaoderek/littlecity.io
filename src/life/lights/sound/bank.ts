@@ -6,7 +6,7 @@ export interface Sound {
   group: Group;
   at: readonly (readonly [number, number])[];
 }
-export type Group = 'ship' | 'sky' | 'town' | 'dread' | 'missile' | 'hits' | 'fall' | 'blast' | 'guns' | 'kraken' | 'serpent' | 'beasts' | 'war';
+export type Group = 'coins' | 'ship' | 'sky' | 'town' | 'dread' | 'missile' | 'hits' | 'fall' | 'blast' | 'guns' | 'kraken' | 'serpent' | 'beasts' | 'war';
 
 export const BANK = {
   creak: { group: 'ship', at: [[0.12, 2.727], [2.967, 2.097], [5.184, 2.8], [8.104, 1.833], [10.057, 2.241]] },
@@ -67,6 +67,7 @@ export const BANK = {
   loot: { group: 'war', at: [[54.72, 1.754], [56.594, 1.852], [58.567, 1.777]] },
   oars: { group: 'war', at: [[60.464, 1.7], [62.284, 1.7], [64.104, 1.7]] },
   alarm: { group: 'war', at: [[65.924, 6.2], [72.244, 6.2]] },
+  clink: { group: 'coins', at: [[0.12, 0.5]] },
 } as const satisfies Record<string, Sound>;
 export type SoundId = keyof typeof BANK;
 

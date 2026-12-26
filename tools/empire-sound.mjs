@@ -9,7 +9,7 @@
 //   <4 digits>   Joseph Sardin, BigSoundBank (https://bigsoundbank.com/licenses.html: CC0 1.0), by the sound's number
 //   whale        NOAA's humpback recording, a work of the United States government: public domain
 //                (Wikimedia Commons, File:Akhumphi1x.ogg)
-//   thump, breath, whistle, ring   made here
+//   thump, breath, whistle, ring, clink   made here
 //
 // `node tools/empire-sound.mjs --only <group>` makes that one group and leaves every other file, and its lines in the
 // bank, as they are (a group made here from nothing needs no --fetch).
@@ -65,6 +65,8 @@ const SHOTS = {
     buy: { db: -24, of: [[7.33], [12.08]].map(([a], i) => [cut('0193', a, 1.0, { rate: 0.85, lp: 5500, in: 0.003, out: 0.4 }), cut('0466', [9.8, 14.85][i], 0.28, { rate: 0.6, lp: 2000, in: 0.002, out: 0.15, gain: 0.8 })]) },
     horn: { db: -20, wet: 0.3, of: [[cut('1048', 0.03, 0.85, { rate: 0.16, lp: 420, in: 0.4, out: 1.8 })]] },
   },
+  // (Home 40) A coin on coins: one take, at a true pitch (G6), for the drawing plays them up a scale.
+  coins: { clink: { db: -25, of: [[{ clink: [1568, 0.5] }, { breath: [9000, 5000, 0.02], gain: 0.12 }]] } },
   // (Fighting 27b) The Harpooners: a great low skin drum far down in the dark, a tarred rope cracking taut, a pawl on an iron wheel.
   dread: {
     drum: { db: -15, wet: 0.45, of: [[88, 41], [84, 39], [92, 43]].map(([a, b]) => [{ thump: [a, b, 1.5] }, { thump: [a * 1.6, b * 1.7, 0.7], gain: 0.75 }, { breath: [500, 160, 0.09], gain: 0.16 }]) },
@@ -152,6 +154,16 @@ function layer(l) {
       let v = 0;
       [[1, 1], [2.32, 0.7], [3.91, 0.5], [5.43, 0.32], [7.86, 0.16]].forEach(([m, g], i) => (v += g * Math.sin(TAU * f * m * t + i) * Math.exp(-t * (9 + i * 9))));
       return v * Math.min(1, k / 60) * (1 - t / len);
+    });
+  }
+  if (l.clink) {
+    // A small gold coin: a clear note, its partials a thin disc's, the bright ones gone at once.
+    const [f, len] = l.clink;
+    return Float32Array.from({ length: Math.round(len * SR) }, (_, k) => {
+      const t = k / SR;
+      let v = 0;
+      [[1, 1, 9], [2, 0.35, 14], [2.76, 0.55, 20], [4.07, 0.22, 34], [5.4, 0.16, 48]].forEach(([m, g, d], i) => (v += g * Math.sin(TAU * f * m * t + i * 0.7) * Math.exp(-t * d)));
+      return v * Math.min(1, k / 30) * (1 - t / len);
     });
   }
   if (l.whistle) {

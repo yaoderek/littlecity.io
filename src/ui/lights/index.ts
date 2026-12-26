@@ -59,7 +59,7 @@ import { goalsOf, isPicked, pick } from '@/life/lights/sea/chart/goals';
 import { seaOf } from '@/life/lights/sea/show';
 import { createMendCursor } from './mend';
 import { createGivesBack, createShownBlocks, type Cards } from './blocks-shown';
-import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
+import { blockCardsNow, goldComing, onBlockCards, onCoinsLanded, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
 import { isMischiefTool, type ItemId } from '../pieces';
 import { addTapTargets, hitSphere, tapTargetAt, type TapTarget } from '@/life/lights/taps';
@@ -692,8 +692,8 @@ export function createLightsUi(o: {
   const shipCard = el('div', { class: 'lc-card lc-almanac-card lc-ship-menu-card', attrs: { hidden: '' } }, [shipButton]);
   const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [phone.missions, shipCard, el('div', { class: 'lc-card lc-almanac-card' }, [almanac.button]), logbook.el]);
   // (Home 09) A Discovery is an unlock: Free build's own moment (its words and their motion, a burst of
-  // stars), with what it paid under the name. The coin for its gold rises to the count by itself
-  // (src/life/lights/discovery.system.ts, `coinFrom`); a tap on the words opens the Almanac.
+  // stars), with what it paid under the name. The coins for its gold go to the count by itself
+  // (src/life/lights/discovery.system.ts, `pourGold`); a tap on the words opens the Almanac.
   const unlocks: UnlockNotes | null = view ? createUnlockNotes(view as unknown as TownView, () => (only(almanac), almanac.open())) : null;
   const unlocked = (d: { entry: string; at: CellKey; gold: number; blocks: number }): void => {
     if (!view || !unlocks) return;
@@ -866,7 +866,7 @@ export function createLightsUi(o: {
     only(c);
     c.open();
   };
-  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => openLog(), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
+  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => openLog(), playable, ...(view ? { aboard: () => aboardOn(view.stage), coming: () => goldComing(view.stage) } : {}) });
   // (Home 06c) "While you were away": a paper tag under the count, in its column.
   const awayTag = createAwayTag();
   count.el.append(awayTag.el);
@@ -894,8 +894,16 @@ export function createLightsUi(o: {
     if (now) (ev.currentTarget as HTMLElement).title = safeText(now);
   });
   const cardsNow = (): Cards => (view ? blockCardsNow(view.stage) : { flying: 0, expected: 0 });
+  // (Home 40) The gold bumps as its coins land: at the first, a few times a second while they stream, and at the last.
+  let bumped = 0;
   if (view)
     offs.push(
+      onCoinsLanded(view.stage, (_, last) => {
+        const now = performance.now();
+        if (!last && now - bumped < 160) return;
+        bumped = now;
+        count.bump(true);
+      }),
       onBlockCards(view.stage, (p) => {
         if (shownBlocks.landed(p.landed, empire().blocks, performance.now(), p)) {
           lightsTray.bump();
@@ -932,18 +940,12 @@ export function createLightsUi(o: {
       dirty = true;
       if (b.n > 0 && !view) lightsTray.bump();
     }),
-    // Steady income only ticks the number (Derek 2026-12-09); the coin bumps for one-time pay alone.
-    empire().on('discovered', (d) => {
-      if (d.gold > 0) count.bump(true);
-      unlocked(d);
-    }),
-    empire().on('earned', (p) => p.why !== undefined && p.why !== 'rate' && p.why !== 'auto' && count.bump(true)),
+    empire().on('discovered', unlocked),
     empire().on('traded', () => count.bump(true)),
     empire().on('away', (a) => {
       // (Home 06c) On the shared paper tag, which tills earned, by name; not one bare sum.
       if (a.gold > 0) {
         awayTag.show(a.by, empire().producers());
-        count.bump(true);
       }
     }),
   );

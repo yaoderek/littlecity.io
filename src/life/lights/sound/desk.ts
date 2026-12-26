@@ -276,7 +276,7 @@ export function createDesk(): Desk {
       if (k === was && s.at.length > 1) k = (k + 1) % s.at.length;
       last.set(id, k);
       const [from, seconds] = s.at[k]!;
-      const rate = (o.rate ?? 1) * (0.96 + 0.08 * some());
+      const rate = (o.rate ?? 1) * (o.exact ? 1 : 0.96 + 0.08 * some());
       start(id, buffer, from, seconds, ac.currentTime + (o.wait ?? 0) + 0.005, rate, loud * lin(-2 * some()), h.pan, h.top);
       return true;
     },

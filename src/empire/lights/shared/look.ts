@@ -78,6 +78,8 @@ export function installLook(ctx: Ctx): void {
   const producersWhile = whileSame<Found[]>();
   let yardsSeen: { of: readonly unknown[]; kept: KeptYard[]; yards: SeenYard[] } | null = null;
   /** An owner made ahead of the look that will ask for it (`ahead`). */
+  /** (Home 40) The producers of the last look: by kind and age (their oldest Block's placing order, which a turn keeps), the key. */
+  let agesWere = new Map<string, string>();
   let ready: { world: World; mask: LightMask | null; key: string; owner: Owner } | null = null;
   const laidNow = (): string => `${s.baseSeq}|${s.laid.length}|${s.laid[s.laid.length - 1]?.[1] ?? 0}`;
   /** Whose things are whose, for this world and light as the rules stand now: the one made last while none of it changes. */
@@ -213,6 +215,20 @@ export function installLook(ctx: Ctx): void {
     // Every producer of the player's, and those on clear land: one under mist (a lost light) sleeps, keeping what it had made.
     const all = producersNow(shape, dressing, own);
     ctx.found = mask ? all.filter((p) => mask.clear(keyX(p.anchor), keyZ(p.anchor))) : all;
+    // (Home 40) A building turned where it stands is the same one (its Blocks keep their placing order) with another smallest
+    // cell, so another key: what it had made, its field and its cutting go with it.
+    const ages = new Map(all.map((p) => [`${p.kind}:${p.age}`, p.key]));
+    const moved = [...agesWere].flatMap(([id, was]) => (ages.has(id) && ages.get(id) !== was ? [[was, ages.get(id)!] as const] : []));
+    if (moved.length) {
+      for (const store of [s.made, s.grow, s.swell, s.cut] as Record<string, unknown>[]) {
+        const taken = moved.map(([was]) => store[was]);
+        for (const [was] of moved) delete store[was];
+        moved.forEach(([, now], i) => taken[i] !== undefined && (store[now] = taken[i]));
+      }
+      const to = new Map(moved);
+      s.ripe = s.ripe.map((k) => to.get(k as never) ?? k) as typeof s.ripe;
+    }
+    agesWere = ages;
     if (dressing) {
       // What belonged to buildings no longer there is let go (not while the dressing is pending: hives and quays need it).
       const keys = new Set(all.map((p) => p.key));

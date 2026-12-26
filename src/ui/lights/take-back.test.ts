@@ -59,10 +59,13 @@ describe('what she takes back comes back', () => {
 
   test('a Lighthouse of three storeys comes back whole', () => {
     const { e, game, look, held, take } = hers({ owned: { lighthouse: 1 }, blocks: 2 });
+    // (Its discovery pays Blocks of its own, which stay hers.)
+    let won = 0;
+    e.on('blocks', (p) => void (won += p.why === 'discovery' ? p.n : 0));
     for (const y of [1, 2, 3]) expect(game.edit(put('lighthouse', 20, 20, y)).ok).toBe(true);
     look();
     take(key(20, 2, 20));
-    expect([held('lighthouse'), e.blocks]).toEqual([1, 2]);
+    expect([held('lighthouse'), e.blocks]).toEqual([1, 2 + won]);
     expect(game.world.blocks.size).toBe(0);
   });
 

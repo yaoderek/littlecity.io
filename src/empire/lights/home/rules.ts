@@ -599,7 +599,10 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       if (home.works.sold === 0) home.works.eased = s.played;
       home.works.sold += n - back;
       s.lost.blocks += n;
+      // (Told of as any sum that comes in at once: its coins pour out at the post.)
+      const post = [...(ctx.ownerWorld ?? ctx.world)?.blocks ?? []].find(([, b]) => b.kind === 'marketpost');
       s.gold += gold;
+      if (post) emit('earned', { at: post[0], gold, why: 'deal' });
       emit('changed', null);
       return true;
     },

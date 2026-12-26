@@ -52,21 +52,32 @@ try {
     if (flags.shots) await page.screenshot({ path: path.join(OUT, `tb-${kind}.png`) });
     const said = [];
     if (flags.turn) {
-      const [sx, sy] = await page.evaluate((p) => window.__lc.view.worldToScreen(p), [cx, box.y0 + 0.4, cz]);
-      const look = () => page.evaluate((k) => JSON.stringify([...window.__lc.world().blocks].filter(([, b]) => b.kind === k).map(([c, b]) => [c, b.rot, b.front ?? 0, b.color, b.seq]).sort((a, b) => a[4] - b[4])), kind);
-      await page.mouse.move(sx + 1, sy);
-      await wait(350);
-      const tag = await page.evaluate(() => { const t = document.querySelector('[data-ui="keys-tag"]'); return t.hidden ? 'no keys' : [...t.children].filter((c) => !c.hidden).map((c) => c.textContent).join(' + '); });
-      const was = await look();
-      await page.keyboard.press('r');
-      if (flags.shots) await page.screenshot({ path: path.join(OUT, `turn-${kind}-hop.png`) });
-      const line = await page.evaluate(() => document.querySelector('[data-ui="refusal"]')?.textContent ?? '');
-      await wait(700);
-      const now = await look();
-      if (flags.shots) await page.screenshot({ path: path.join(OUT, `turn-${kind}.png`) });
-      if (now !== was) await page.keyboard.press('Meta+z');
-      await wait(200);
-      console.log(kind.padEnd(14), `[${tag}]`, now === was ? `stays ${line}` : 'turned', (await look()) === was ? '| undo ok' : '| undo WRONG');
+      const look = () => page.evaluate(() => JSON.stringify([...window.__lc.world().blocks].map(([c, b]) => [c, b.kind, b.rot, b.front ?? 0, b.color, b.seq]).sort((a, b) => a[5] - b[5])));
+      const kindsIn = (was, now) => [...new Set(JSON.parse(now).filter((r, i) => JSON.stringify(r) !== JSON.stringify(JSON.parse(was)[i])).map((r) => r[1]))];
+      // At its foot, and where something stands before that, higher up or at its sides.
+      const tries = [[cx, box.y0 + 0.4, cz], [cx, box.y1 - 0.2, cz], [cx, box.y1 + 0.4, cz], [box.x0 + 0.2, box.y0 + 0.5, box.z1 - 0.2], [box.x1 - 0.2, box.y0 + 0.5, box.z0 + 0.2]];
+      let told = 'never under the pointer';
+      for (const at of tries) {
+        const [sx, sy] = await page.evaluate((p) => window.__lc.view.worldToScreen(p), at);
+        await page.mouse.move(sx + 1, sy);
+        await wait(250);
+        const tag = await page.evaluate(() => { const t = document.querySelector('[data-ui="keys-tag"]'); return t.hidden ? 'no keys' : [...t.children].filter((c) => !c.hidden).map((c) => c.textContent).join(' + '); });
+        const was = await look();
+        await page.keyboard.press('r');
+        if (flags.shots) await page.screenshot({ path: path.join(OUT, `turn-${kind}-hop.png`) });
+        const line = await page.evaluate(() => document.querySelector('[data-ui="refusal"]')?.textContent ?? '');
+        await wait(500);
+        const now = await look(), what = kindsIn(was, now);
+        if (now !== was) {
+          if (flags.shots && what.includes(kind)) await page.screenshot({ path: path.join(OUT, `turn-${kind}.png`) });
+          await page.keyboard.press('Meta+z');
+          await wait(200);
+        }
+        if (now !== was && !what.includes(kind)) continue;
+        told = `[${tag}] ${now === was ? `stays ${line}` : 'turned'} ${(await look()) === was ? '| undo ok' : '| undo WRONG'}`;
+        if (now !== was || line) break;
+      }
+      console.log(kind.padEnd(14), told);
       continue;
     }
     for (const [name, y] of [['foot', box.y0 + 0.15], ['roof', box.y1 + 0.3]]) {

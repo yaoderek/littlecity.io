@@ -27,6 +27,8 @@ export interface Asked {
   rate?: number;
   /** Seconds from now (0). */
   wait?: number;
+  /** At just this pitch (else each is a shade higher or lower than the last): for what is played as a tune. */
+  exact?: boolean;
 }
 
 /** How a great foe stands. */

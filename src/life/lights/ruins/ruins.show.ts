@@ -19,7 +19,7 @@ import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { RUIN_FOOT } from '@/world/big/ruins';
 import { empireOf } from '../empire';
 import { BY_RUIN, findsOf, near, tellFinds, type Find } from '../finds/finds';
-import { coinFrom } from '../gold.system';
+import { coinsFrom } from '../gold.system';
 import { momentOf, soundAt } from '../sound/hooks';
 import { capFor } from '../view';
 import { stonesOf, type Stone } from './pieces';
@@ -106,7 +106,7 @@ export function mendRuin(stage: LifeStage, f: Find): boolean {
     const at = { x: d.x, z: d.z, y: d.y };
     soundAt(stage, 'crumble', at, { gain: 0.6 });
     for (let i = 0; i < 5; i++) soundAt(stage, i % 2 ? 'hammer' : 'hit-stone', at, { gain: 0.35, rate: 1 + i * 0.09, wait: 0.35 + i * 0.27 });
-    coinFrom(stage, d.x, d.y + 1.2, d.z, keyOf(f.x, 0, f.z));
+    coinsFrom(stage, keyOf(f.x, 0, f.z), d.x, d.y + 1.2, d.z);
   }
   tellFinds(stage, { type: 'mended', find: f, line: giftLine(got.what, got.gold) });
   return true;
