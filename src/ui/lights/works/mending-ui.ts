@@ -177,11 +177,11 @@ export function createMendingUi(o: {
           tag.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
         }
         const bill = billOf(list, (q) => e.mendPrice(q), h), rate = m!.rate, owned = m!.auto.owned;
-        const k = `${waits}|${bill.blocks}|${bill.gold}|${bill.enough}|${rate.toFixed(1)}|${owned}|${e.gold < m!.auto.price}`;
+        const k = `${waits}|${bill.blocks}|${bill.gold}|${bill.enough}|${rateText(rate)}|${owned}|${e.gold < m!.auto.price}`;
         if (k !== key && waits > 0) {
           key = k;
           words.textContent = lines.line('mending.broken', { n: waits });
-          less.textContent = rate >= 0.05 ? rateText(rate).replace('+', '−') : '';
+          less.textContent = rate * 60 >= 0.05 ? rateText(rate).replace('+', '−') : '';
           all.innerHTML = `<span>${lines.line('mending.all')}</span><span class="lc-works-price">${priceHtml(bill, !bill.enough)}</span>`;
           auto.innerHTML = `<span>${lines.line('mending.auto')}</span><span class="lc-works-price">${priceHtml({ blocks: 0, gold: m!.auto.price }, e.gold < m!.auto.price)}</span>`;
           auto.hidden = owned;

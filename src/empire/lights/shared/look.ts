@@ -13,6 +13,7 @@ import { orchards } from '@/rules/urban/orchards.fact';
 import type { LightMask } from '../../light';
 import { playerContents } from '../home/discover';
 import { findProducers, type Found } from '../home/gold';
+import { joinHomes } from '../home/roads';
 import { homesFor } from '../home/staff';
 import { FLAG_TOWN, TIMBER_STAND } from '../tuning';
 import { seeBoatyards, slipCells } from '../sea/boatyard';
@@ -214,6 +215,8 @@ export function installLook(ctx: Ctx): void {
     // The homes on clear land, with their doors.
     const awakeHouses = houses.filter((st) => !ruined.has(st.id) && own.clear(st.cells[0]!));
     ctx.homeList = homesFor(awakeHouses, dressing ? walksOf(dressing) : null);
+    // (Home 39) Which of them the roads bring to which of her shops.
+    joinHomes(ctx, w, awakeHouses);
     // Stage 4: the player's own towns: the landing, and each town that joined more than FLAG_TOWN.apart columns
     // from every town before it (the Flag that once founded one is cut, Slice 03b). A building belongs to the
     // town whose anchor is nearest.

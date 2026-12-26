@@ -193,6 +193,25 @@ export const FURTHER = { full: 1, fall: 0.3, least: 0.02 } as const;
  */
 export const REACH_PAYS = { each: 0.2 } as const;
 
+/**
+ * (Home 39, Derek 2026-12-25: "returns proportional to the size of wheat field or size of orchard") What pays by its size, no
+ * ceiling: how many of its squares (an orchard's trees, a paddock's sides of fence) are the smallest one, which pays RATE. The biggest of
+ * a kind is the one that pays in full (FURTHER), so one field split in five pays less than the one.
+ */
+export const SIZE: Readonly<Partial<Record<ProducerKind, number>>> = { 'wheat-field': 4, 'herb-garden': 4, orchard: 4, paddock: 10, barn: 6, theatre: 24 };
+/** (Home 39) A dock pays its rate again for each so many Docks past the first (its level 2 at 8: GROWS). */
+export const PIER_MORE = 7;
+
+/**
+ * (Home 39, Derek: "number of connected houses with a road would like boost the gold production of like of like a bank") Each house by
+ * road adds STEP of its own pay to a building that sells, up to as many as it can serve: the grander, the more (./roads.ts;
+ * docs/studio/economy/model.py SELLS). Growers are not here: they pay by size.
+ */
+export const STEP = 0.05;
+export const SERVES: Readonly<Partial<Record<ProducerKind, number>>> = {
+  stall: 4, smithy: 4, bakery: 6, shop: 6, bandstand: 6, inn: 8, fishmarket: 10, theatre: 12, glassworks: 12, countinghouse: 16, exchange: 24, mint: 32,
+};
+
 /** (Home 38) The kind of ship each of these comes with, once unlocked; the Fish market comes with her pier, the Counting house with her first launch. */
 export const EARNERS = { glassworks: 'frigate', exchange: 'galleon', mint: 'ironclad' } as const;
 

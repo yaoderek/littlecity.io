@@ -103,6 +103,22 @@ export interface Tells {
   defends: boolean;
   /** (Home 38) What pays gold: the towns that joined her, the lighthouses lit, and how many times its first pay it pays for them. */
   reach?: { towns: number; lights: number; times: number };
+  /** (Home 39) What it pays before her reach and before any house: gold a second. */
+  own?: number;
+  /** (Home 39) What sells: houses joined to it by road, the most it can serve, and what they add (0.6: 60%). */
+  roads?: { houses: number; most: number; adds: number };
+}
+
+/** (Home 39) A building of hers that sells, as the roads serve it. */
+export interface Served {
+  key: string;
+  kind: ProducerKind;
+  cells: readonly CellKey[];
+  /** The squares of road it stands on, and the houses they bring: their structures. */
+  road: readonly CellKey[];
+  houses: readonly number[];
+  most: number;
+  adds: number;
 }
 
 /** (Home 18) The market post: whether it stands, what it costs, where the arrow points (−1 she sold many … 1 she bought many). */
@@ -554,6 +570,12 @@ export interface Empire {
   producers(): readonly Producer[];
   /** (Home 31) What the building of hers at `cell` is and does; `id`, `cells`: the structure it is of. Null: none of hers. */
   tells?(cell: CellKey, id: number | null, cells: readonly CellKey[]): Tells | null;
+  /** (Home 39) Her buildings that sell, with the roads and houses that serve each. */
+  served?(): readonly Served[];
+  /** (Home 39) What a house, or road, laid on these squares would add to each of them by its key (0.05: 5%). */
+  wouldServe?(cells: readonly CellKey[], what: 'house' | 'road'): ReadonlyMap<string, number>;
+  /** (Home 39) What these squares of Garden, or this Tree, would add to a field or an orchard of hers: gold a second. */
+  wouldGrow?(cells: readonly CellKey[], what: 'garden' | 'tree'): number;
   ripe(): readonly Ripe[];
   /** Three almanac buildings that could be made now with what the player holds, not yet made; cheapest first. */
   /** (Slice 04d) `isNew`: a kind not on her bar yet (the tries bring new kinds one at a time). */

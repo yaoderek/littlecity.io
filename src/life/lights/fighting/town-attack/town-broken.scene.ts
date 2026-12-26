@@ -8,7 +8,7 @@ import { breakSome, guarded } from './scenes';
 export default defineScene({
   id: 'town-broken',
   name: 'After an attack: mending',
-  sees: 'By day: five broken places smoking, each with a hammer and its price: a click mends one. At the top: how many are broken, the gold a second it costs, "Mend all" with the whole price, and Automend for 5,000 gold. The Missions row says the same.',
+  sees: 'By day: five broken places smoking, each with a hammer and its price: a click mends one. At the top: how many are broken, the gold a minute it costs, "Mend all" with the whole price, and Automend for 5,000 gold. The Missions row says the same.',
   from: 'shipyard-town',
   make({ st }) {
     tillDay(st);

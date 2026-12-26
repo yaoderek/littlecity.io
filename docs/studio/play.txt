@@ -25,7 +25,8 @@ sea-wall-guns | NEW: cannon fire at sea | Near and far guns, balls going past, h
 raid-steals | NEW: raiders, heard | The horn, the drum, the landing, the axes, the gold.
 sound-room | NEW: every sound on one page | Press any of them. Press X on the ones that should go.
 # The new economy
-golden-town | NEW: build the Mint | Late game. Click "Build the Mint" in Missions and watch your gold per second.
+big-field | NEW: bigger fields pay more | Everything is in gold per minute now. Drag more field next to the big one.
+golden-town | NEW: build the Mint | Late game. Click "Build the Mint" in Missions and watch your gold per minute.
 earning-town | NEW: the fish market, counting house and glassworks | Middle of the game. Each new ship opens the next building.
 sea-work | NEW: always something to earn at sea | Carry cargo (E at a harbour), sink the named raider, sail through floating wreckage. All of it comes back.
 sent-trading | NEW: idle ships earn gold | Click a ship you are not sailing, then "Send her trading". Or use the Fleet list.
@@ -36,6 +37,8 @@ resting | NEW: the town while you're away | It earns slowly when nobody is playi
 # Around home
 send-home | NEW: send your ships home | One button for each ship and one for all. You can also sell a ship for half her price.
 # The missile
+blast-wall | NEW: the explosion against a wall | Click once: the missile flies itself in. Fire to every side, burning stones, then the mushroom.
+blast-air | NEW: the explosion in mid-air | A round ball of fire first.
 missile-great | NEW: knock down the Great Lighthouse | Click fires. Hit it at the foot, the middle or the lantern: it falls the way you were flying. Three minutes later it stands again.
 missile-tree | NEW: knock down the World Tree | Click fires. It grows back about three minutes after the last hit.
 missile-colossus | NEW: knock down the Colossus | Hit it at the shin and all of it falls.
@@ -161,7 +164,7 @@ town-revenge | NEW: a town takes revenge | Its own ships come to your harbour, b
 # Your town and ships
 ruins | NEW: nine ruins to rebuild | Click each one and it flies up stone by stone. Each gives you something for good.
 ruins-mended | NEW: all nine rebuilt | Observatory, water mill, bell tower, glasshouse, bathhouse, library, aviary, sundial, arena.
-ruin-arena | NEW: the Arena in ruins, far from home | The dearest: 50 Blocks, pays 4,000 gold and 2 gold a second.
+ruin-arena | NEW: the Arena in ruins, far from home | The dearest: 50 Blocks, pays 4,000 gold and 120 gold a minute.
 shipyard-shop | NEW: one shipyard sells every ship | Unlock a kind once with gold, then build it cheaply. The separate Boatyard is gone.
 ship-unlock | NEW: unlocking a new ship | Lots of gold once.
 building-names | Point at a building | Its name and what it makes.

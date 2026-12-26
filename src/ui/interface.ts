@@ -1277,6 +1277,8 @@ export function createInterface(host: InterfaceHost): Interface {
   let dressedThisFrame = false;
   /** (Home 18) What the piece in hand would make was said by the pointer this time. */
   let placingSaid = false;
+  /** (Home 39) The squares these edits lay something on. */
+  const cellsOf = (edits: readonly Edit[]): CellKey[] => edits.flatMap((e) => (e.type === 'placeFloor' || e.type === 'placeBlock' ? [e.cell] : []));
   /** (Home 36) The square the piece in hand is held over, and whether it lies in the dark. */
   let claimAt: { cell: CellKey; dark: boolean } | null = null;
   /** (Home 36) The run on show was refused for the dark (its preview asks no rule of its own). */
@@ -1322,7 +1324,7 @@ export function createInterface(host: InterfaceHost): Interface {
         shownRun = run;
         if (lightsUi && run.placed > 0) {
           placingSaid = true;
-          lightsUi.works?.placing({ item: tray.state.item, cell: run.at, n: run.placed });
+          lightsUi.works?.placing({ item: tray.state.item, cell: run.at, n: run.placed, cells: cellsOf(run.edits) });
           claimAt = { cell: run.at, dark: false };
         } else if (lightsUi && kit!.refusedByMist(run.refusal)) {
           placingSaid = true;
@@ -1341,7 +1343,7 @@ export function createInterface(host: InterfaceHost): Interface {
       if (lightsUi && !plan.refusal) {
         placingSaid = true;
         const dark = plan.tries.length > 0 && plan.tries.every((e) => !handGame.can(e).ok) && kit!.refusedByMist();
-        lightsUi.works?.placing({ item: tray.state.item, cell: plan.at, ...(dark ? { dark } : {}) });
+        lightsUi.works?.placing({ item: tray.state.item, cell: plan.at, cells: cellsOf(plan.tries.slice(0, 1)), ...(dark ? { dark } : {}) });
         claimAt = { cell: plan.at, dark };
       }
     };
@@ -1832,6 +1834,7 @@ export function createInterface(host: InterfaceHost): Interface {
       const first = plan.steps?.at(-1) ?? plan.tries[0];
       if (!first) return false;
       game.begin();
+      lightsUi?.works?.painting(tray.state.item, x, y);
       handAt = [seen.pick.point[0], seen.pick.point[1], seen.pick.point[2]];
       const placed = collector.hand(() => perform(plan, x, y));
       if (placed && !isToolId(tray.state.item)) {
@@ -1861,8 +1864,9 @@ export function createInterface(host: InterfaceHost): Interface {
     runMove(x, y) {
       runAt = [x, y];
       if (handRun) return hand.move(x, y);
-      if (stroke) strokeMove(x, y);
-      else collector.hand(() => runStep(x, y));
+      if (stroke) return strokeMove(x, y);
+      lightsUi?.works?.painting(tray.state.item, x, y);
+      collector.hand(() => runStep(x, y));
     },
     runEnd() {
       if (handRun) {
@@ -1874,6 +1878,7 @@ export function createInterface(host: InterfaceHost): Interface {
       if (stroke) return strokeEnd();
       run = null;
       game.end();
+      lightsUi?.works?.painting(null);
       // Empire: a run that ran out of blocks on the way says so once, at its end.
       lightsUi?.showRefusal(runAt[0], runAt[1]);
     },
