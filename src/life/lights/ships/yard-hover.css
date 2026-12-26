@@ -23,6 +23,26 @@
     opacity: 0;
   }
 }
+/* (Fighting 40) With an offer on it, a gun's upgrade: the label takes the pointer, and its button the click. */
+.lc-tells-offers {
+  pointer-events: auto;
+  padding: 5px 9px 6px;
+  text-align: center;
+}
+.lc-tells-offers .lc-tells-up {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  margin: 4px 0 3px;
+  padding: 3px 12px;
+  white-space: nowrap;
+}
+.lc-tells-offers .lc-tells-short {
+  opacity: 0.55;
+}
+.lc-touch .lc-tells-offers .lc-tells-up {
+  min-height: 40px;
+}
 /* (Home 38) Under a building's name, why it pays what it pays: smaller, and it may take two lines. */
 .lc-tells small {
   display: block;

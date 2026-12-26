@@ -18,7 +18,8 @@ import type { Mat4 } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
-import { cannonBallMesh, muzzleFlashMesh } from '@/life/cannon/art';
+import { isGun } from '@/core/guns';
+import { aimRingMesh, cannonBallMesh, muzzleFlashMesh } from '@/life/cannon/art';
 import { laidOn, sound, type GunGuest, type GunGuests } from '@/life/cannon/guns';
 import { empireOf } from '@/life/lights/empire';
 import { filmHolds } from '@/life/lights/films/hold';
@@ -26,7 +27,8 @@ import { Fx, smoke } from '@/life/lights/sea/acts/gun.show';
 import { seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
 import { facingCamera } from '@/life/lights/view';
-import { flameMesh } from '@/life/mischief/meshes';
+import { smallNuke } from '@/life/lights/sea/mortar/mortar.show';
+import { flameMesh, smokeMesh } from '@/life/mischief/meshes';
 import { place } from '@/life/motion/pose';
 import { raidsOf } from '@/life/raid/raids';
 import type { Board } from '@/life/town/board';
@@ -54,10 +56,15 @@ const DRUM = { waits: 3.4, comes: 2.2, fires: 1.5 } as const;
 /** Her people within this many columns of a ship's aim run in; at most this many are asked at a time. */
 const FLEE = { within: 26, every: 0.6, at: 6 } as const;
 const BALL = 0.85;
+/** (Fighting 40) A Mortar's shell, against the same ball. */
+const SHELL = 2.6;
 
 interface Flying {
   h: InstanceHandle;
   flame: InstanceHandle | null;
+  /** (Fighting 40) A shell's ring on the water, and when its last puff was. */
+  ring?: InstanceHandle;
+  puff?: number;
   from: { x: number; y: number; z: number };
   live: boolean;
 }
@@ -74,6 +81,7 @@ interface State {
   flying: Map<number, Flying>;
   idle: InstanceHandle[];
   idleFlames: InstanceHandle[];
+  idleRings: InstanceHandle[];
   fell: number;
   id: number | null;
   drumIn: number;
@@ -149,7 +157,7 @@ function runIn(st: State, a: Readonly<Attack>, board: Board | null, dt: number):
 function fired(st: State, b: AttackBall, signals: Signals): Flying {
   const d = Math.hypot(b.to.x - b.from.x, b.to.z - b.from.z) || 1, dx = (b.to.x - b.from.x) / d, dz = (b.to.z - b.from.z) / d;
   let from = b.from;
-  const gun = b.by === 'cannon' && b.gun !== null ? laidOn(st.stage, st.gunners)?.fired(b.gun, b.to) : null;
+  const gun = b.by !== 'them' && isGun(b.by) && b.gun !== null ? laidOn(st.stage, st.gunners)?.fired(b.gun, b.to) : null;
   if (gun) from = { x: gun[0], y: gun[1], z: gun[2] };
   else {
     // From its broadside, or the tower's top: a flash, smoke, the bang.
@@ -158,6 +166,8 @@ function fired(st: State, b: AttackBall, signals: Signals): Flying {
     smoke(st, from, dx, dz, signals);
     sound(st.stage, { type: 'fire', x: from.x, y: from.y, z: from.z });
   }
+  // (Fighting 40) A shell's whistle, falling with it.
+  if (b.radius !== undefined) soundAt(st.stage, 'ball-past', { x: b.to.x, z: b.to.z }, { gain: 1.2, rate: 0.62, wait: Math.max(0, b.flight - 1) });
   return {
     h: st.idle.pop() ?? st.stage.spawnMesh(cannonBallMesh(), HIDDEN),
     flame: b.fire ? (st.idleFlames.pop() ?? st.stage.spawnMesh(flameMesh(1), HIDDEN)) : null,
@@ -166,20 +176,52 @@ function fired(st: State, b: AttackBall, signals: Signals): Flying {
   };
 }
 
+/**
+ * (Fighting 40) A Mortar's shell: high up and over, smoke behind it, and where it will come down a white ring on the water
+ * closing on the spot as it falls. (White: red on the water is theirs, coming down on her.)
+ */
+function shell(st: State, f: Flying, b: AttackBall, u: number): void {
+  const d = Math.hypot(b.to.x - f.from.x, b.to.z - f.from.z), high = 3 + d * 0.34;
+  const at = (k: number): [number, number, number] => [f.from.x + (b.to.x - f.from.x) * k, f.from.y + (b.to.y - f.from.y) * k + 4 * k * (1 - k) * high, f.from.z + (b.to.z - f.from.z) * k];
+  const [x, y, z] = at(u);
+  f.h.setMatrix(place(x, y, z, u * 6, SHELL, SHELL, SHELL, st.m));
+  if (b.age - (f.puff ?? -1) > 0.08) {
+    f.puff = b.age;
+    st.fx.play('town-shell-trail', () => smokeMesh(false, 1, 2), 0.8, (t, m) => {
+      const s = 0.2 * (1 + t) * (1 - t);
+      place(x, y + t * 0.2, z, 0, s, s, s, m);
+    });
+  }
+  f.ring ??= st.idleRings.pop() ?? st.stage.spawnMesh(aimRingMesh(), HIDDEN);
+  // (The ring's own is 1.5 across.)
+  const r = (b.radius! / 0.75) * (0.35 + 0.65 * (1 - u) ** 0.7) * Math.min(1, b.age * 5);
+  f.ring.setMatrix(place(b.to.x, SEA_Y + 0.07, b.to.z, 0, r, 1, r, st.m));
+}
+
 function balls(st: State, api: TownAttack, signals: Signals): void {
   for (const f of st.flying.values()) f.live = false;
   for (const b of api.balls) {
+    if (b.age < 0) continue;
     let f = st.flying.get(b.id);
     if (!f) st.flying.set(b.id, (f = fired(st, b, signals)));
     f.live = true;
-    const p = arcAt({ from: f.from, to: b.to }, Math.min(1, b.age / b.flight));
-    f.h.setMatrix(place(p.x, p.y, p.z, 0, BALL, BALL, BALL, st.m));
+    const u = Math.min(1, b.age / b.flight);
+    if (b.radius !== undefined) {
+      shell(st, f, b, u);
+      continue;
+    }
+    const p = arcAt({ from: f.from, to: b.to }, u), size = BALL * (b.by === 'greatgun' ? 1.6 : b.by === 'longgun' ? 1.2 : 1);
+    f.h.setMatrix(place(p.x, p.y, p.z, 0, size, size, size, st.m));
     if (f.flame) f.flame.setMatrix(facingCamera(p.x, p.y - 0.12, p.z, 0.6 + 0.12 * Math.sin(b.age * 40), st.m));
   }
   for (const [id, f] of st.flying) {
     if (f.live) continue;
     f.h.setMatrix(HIDDEN);
     st.idle.push(f.h);
+    if (f.ring) {
+      f.ring.setMatrix(HIDDEN);
+      st.idleRings.push(f.ring);
+    }
     if (f.flame) {
       f.flame.setMatrix(HIDDEN);
       st.idleFlames.push(f.flame);
@@ -190,6 +232,12 @@ function balls(st: State, api: TownAttack, signals: Signals): void {
 
 function comeDown(st: State, f: AttackFall, a: Readonly<Attack> | null): void {
   const say = (type: 'hit' | 'splash' | 'thud'): void => sound(st.stage, { type, x: f.x, y: f.y, z: f.z });
+  if (f.radius !== undefined) {
+    const e = empireOf(st.stage);
+    soundAt(st.stage, 'blast', { x: f.x, z: f.z }, { gain: 0.9, rate: 0.9 });
+    if (e) smallNuke(st, { x: f.x, z: f.z, foes: f.foes ?? [], radius: f.radius }, e);
+    return say('splash');
+  }
   if (f.on === 'ship') {
     const kill = a?.ships.some((s) => s.mode === 'sunk' && s.t < 0.3 && Math.hypot(s.x - f.x, s.z - f.z) < 1) ?? false;
     hitAt(st.fx, st.stage, f.x, SEA_Y + 0.6, f.z, { kill });
@@ -276,7 +324,7 @@ export default defineSystem<State>({
     const ships = new AttackShips(ctx.stage);
     const st: State = {
       stage: ctx.stage, api: null, ships, robbers: new RobberyDraw(ctx.stage, ships), fog: new Fogbank(ctx.stage), coming: new Coming(), harm: new Harm(ctx.stage), fx: new Fx(ctx.stage), n: 0,
-      flying: new Map(), idle: [], idleFlames: [], fell: 0, id: null, drumIn: 0, fleeIn: 0, turned: false, after: Infinity, lantern: (s) => st.ships.lantern(s), guests: [],
+      flying: new Map(), idle: [], idleFlames: [], idleRings: [], fell: 0, id: null, drumIn: 0, fleeIn: 0, turned: false, after: Infinity, lantern: (s) => st.ships.lantern(s), guests: [],
       gunners: { ships: () => guestsOf(st), struck: (id) => st.api?.struck(id), hand: (cell) => st.api?.hand(cell) },
       all: [], un: [], m: new Array<number>(16).fill(0),
     };
@@ -331,8 +379,9 @@ export default defineSystem<State>({
     for (const f of st.flying.values()) {
       f.h.release();
       f.flame?.release();
+      f.ring?.release();
     }
-    for (const h of [...st.idle, ...st.idleFlames]) h.release();
+    for (const h of [...st.idle, ...st.idleFlames, ...st.idleRings]) h.release();
     for (const u of st.un) u();
   },
 });

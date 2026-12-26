@@ -1,6 +1,7 @@
 // Fighting's rules: raids, cannon, battles at sea, Mend, powers. Owner: Fighting.
 // installFighting() puts the rules other areas call onto the context; fightingApi() is Fighting's part of the Empire.
 
+import { isGun } from '@/core/guns';
 import { rand } from '@/core/rand';
 import type { Empire, NationId, Power } from '../../lights-api';
 import type { Ctx } from '../shared/context';
@@ -232,7 +233,7 @@ export function installFighting(ctx: Ctx): void {
       if (s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin) continue;
       // (Fighting 34) It comes in the place of a raid, as one is due: all attacks go by one clock.
       if (s.raid.under || (s.raid.nextAt !== null && s.played < s.raid.nextAt) || bossFight(ctx)) continue;
-      const cannons = ctx.world ? [...ctx.world.blocks.values()].filter((b) => b.kind === 'cannon' && !b.ruin && !isWorlds(b.seq, s)).length : 0;
+      const cannons = ctx.world ? [...ctx.world.blocks.values()].filter((b) => isGun(b.kind) && !b.ruin && !isWorlds(b.seq, s)).length : 0;
       const size = assaultSize(id, cannons);
       const aid = s.raid.nextId++;
       assaultRaider(ctx, aid, id);

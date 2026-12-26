@@ -1,0 +1,25 @@
+// Her guns' steps up (Fighting 40): the gold is taken once, the gun is hers as what it became, and the save keeps both.
+import { expect, test } from 'vitest';
+import type { CellKey } from '@/core/grid';
+import { createEmpire } from '@/empire/lights-api';
+import { contentOf } from '@/empire/lights/shared/content';
+import { GUARDS, SIZES, townBySea } from '../town-attack/harness';
+import rules, { UPGRADE } from './town-guns.rules';
+
+test('a step up takes its price once and swaps the piece she owns; the save has it; short of gold nothing changes', () => {
+  const t = townBySea({ ...SIZES.middle, ...GUARDS.weak.middle }, 1, [rules]);
+  const api = contentOf(t.e, rules)!, s = t.ctx.s;
+  const cell = [...t.ctx.world!.blocks].find(([, b]) => b.kind === 'cannon')![0] as CellKey;
+  s.owned.cannon = 1;
+  s.gold = UPGRADE.longgun - 1;
+  expect(api.pay(cell)).toBeNull();
+  expect(s.owned.cannon).toBe(1);
+  s.gold = UPGRADE.longgun + 50;
+  expect(api.pay(cell)).toBe('longgun');
+  expect([s.gold, s.owned.cannon, s.owned.longgun]).toEqual([50, 0, 1]);
+  // Never sold, only grown.
+  s.gold = 1e6;
+  expect(t.e.buySpecial('longgun')).toBe(false);
+  const back = createEmpire(1, t.e.snapshot() as Record<string, unknown>, 0, [rules]).snapshot() as { gold: number; owned: Record<string, number> };
+  expect([back.gold, back.owned.cannon ?? 0, back.owned.longgun]).toEqual([1e6, 0, 1]);
+});

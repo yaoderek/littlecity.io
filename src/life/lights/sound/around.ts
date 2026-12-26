@@ -38,7 +38,7 @@ export interface Standing {
 const LOOK = { n: 84, near: 16, far: 40, half: 7 } as const;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 /** Not people's: nobody is heard there. */
-const QUIET: ReadonlySet<StructureKind> = new Set(['tree', 'path', 'garden', 'field', 'fence', 'wall', 'arch', 'stairs', 'pillar', 'dock', 'cannon', 'flag', 'monument', 'seafort']);
+const QUIET: ReadonlySet<StructureKind> = new Set(['tree', 'path', 'garden', 'field', 'fence', 'wall', 'arch', 'stairs', 'pillar', 'dock', 'cannon', 'longgun', 'greatgun', 'mortar', 'greatmortar', 'flag', 'monument', 'seafort']);
 const STEP = [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]] as const;
 
 /** `turn`: another set of columns each time, so that nothing small is missed for long. */

@@ -12,7 +12,7 @@ export const safetyNow = (e: Empire): GoldSafety | null => contentOf(e, rules)?.
 export const safeText = (s: GoldSafety): string => lines.line(`town-attack.safe-${s.is}`);
 /** What guards it, each with how many: "Guarding it: Cannons 2, Towers 1". Empty: nothing does. */
 export function guardText(s: GoldSafety): string {
-  const bits = ([['cannon', s.cannons], ['tower', s.towers], ['wall', s.walls], ['ship', s.ships]] as const).flatMap(([k, n]) => (n > 0 ? [lines.line(`town-attack.safe-${k}`, { n })] : []));
+  const bits = ([['cannon', s.cannons], ['mortar', s.mortars], ['tower', s.towers], ['wall', s.walls], ['ship', s.ships]] as const).flatMap(([k, n]) => (n > 0 ? [lines.line(`town-attack.safe-${k}`, { n })] : []));
   return bits.length ? lines.line('town-attack.safe-by', { what: bits.join(' · ') }) : '';
 }
 

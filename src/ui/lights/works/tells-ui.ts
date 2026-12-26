@@ -3,7 +3,8 @@
 //
 // After a short rest of the pointer, gone at once as it leaves the building; on a phone, a tap. Never while a piece is in
 // hand, a card is open or the map is up, nor over what has its own tag (a block works, the market, the shipyard, her
-// ships). The label is the shipyard's (`.lc-yard-tag`), and lets every click through. What it says is the rules'
+// ships). The label is the shipyard's (`.lc-yard-tag`), and lets every click through;
+// (Fighting 40) one with an offer on it (a gun's upgrade) has a button, and waits for the pointer to come to it. What it says is the rules'
 // (`Empire.tells`), asked once a rest; each frame it only keeps its place over the building.
 
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
@@ -22,8 +23,24 @@ const REST = 380, STILL = 4, TAPPED = 3200;
 /** The roof above a building's highest cell (world units). */
 const ROOF = 0.75;
 
+/** (Fighting 40) What a click on the building told of buys: a gun's next step. */
+export interface TellsOffer {
+  label: string;
+  /** What it gains, in a few words. */
+  gain: string;
+  can: boolean;
+  /** True: bought. */
+  act(): boolean;
+}
+/** (Fighting 40) An offer's label waits this long (ms) for the pointer on its way from the building up to it. */
+const GRACE = 420;
+
 export interface TellsUi {
   readonly el: HTMLElement;
+  /** (Fighting 40) A click at the pointer on the building whose offer is up: taken, the offer is bought (or she is short of gold). */
+  click(ray: { origin: Vec3; dir: Vec3 }): boolean;
+  /** Its label is up with an offer, and the pointer is on the building. */
+  offers(): boolean;
   at(x: number | null, y?: number): void;
   /** A tap at (x, y) that nothing else took: its label, or none. */
   tap(ray: { origin: Vec3; dir: Vec3 }): void;
@@ -35,7 +52,7 @@ export interface TellsUi {
 /** The label's words. */
 export function tellsText(x: Tells): string {
   if (x.people > 0) return lines.line('tells.people', { n: x.people });
-  const name = x.kind === 'keep' || x.kind === 'cannon' || x.kind === 'tower' || x.kind === 'wall' ? lines.line(`tells.${x.kind}`) : kindName(x.kind);
+  const name = x.kind === 'keep' || x.kind === 'tower' || x.kind === 'wall' ? lines.line(`tells.${x.kind}`) : kindName(x.kind);
   const does = x.defends ? lines.line('tells.defends') : x.blocks > 0 ? makesText({ gold: 0, blocks: x.blocks }) : x.gold > 0 ? lines.line('tells.gold', { n: rateNumber(x.gold) }) : '';
   return does ? `${name} · ${does}` : name;
 }
@@ -51,17 +68,35 @@ export function reachText(x: Tells, sails: boolean): string {
   return lines.line('tells.reach', { k: trim(times), towns: lines.line('tells.towns', { n: towns }), lights: lines.line('tells.lights', { n: lights }) });
 }
 
-export function createTellsUi(o: { empire(): Empire; plans(): { world: World; shape: ShapePlan }; worldToScreen(p: Vec3): readonly [number, number]; screenToRay(x: number, y: number): { origin: Vec3; dir: Vec3 } | undefined }): TellsUi {
+export function createTellsUi(o: { empire(): Empire; plans(): { world: World; shape: ShapePlan }; worldToScreen(p: Vec3): readonly [number, number]; screenToRay(x: number, y: number): { origin: Vec3; dir: Vec3 } | undefined; offer?(cell: CellKey): TellsOffer | null; pointed?(cell: CellKey | null): void }): TellsUi {
   const tag = el('div', { class: 'lc-yard-tag lc-tells', attrs: { 'data-ui': 'tells', hidden: '' } });
   let pointer: { x: number; y: number } | null = null;
-  let since = 0, asked = false, until = Infinity;
+  let since = 0, asked = false, until = Infinity, priced = 0;
   /** What is told of now: its cells, and the point over its roof. */
-  let on: { cells: ReadonlySet<CellKey>; top: Vec3 } | null = null;
+  let on: { cells: ReadonlySet<CellKey>; top: Vec3; cell: CellKey; offer: TellsOffer | null } | null = null;
+  /** The pointer is on the label itself; when the label goes, unless it comes to it. */
+  let over = false, leaving = Infinity;
+  tag.addEventListener('pointerenter', () => ((over = true), (leaving = Infinity)));
+  tag.addEventListener('pointerleave', () => ((over = false), (leaving = performance.now() + GRACE)));
 
   const hide = (): void => {
+    leaving = Infinity;
+    over = false;
     if (!on) return;
     on = null;
     tag.hidden = true;
+    o.pointed?.(null);
+  };
+  /** The pointer has left the building: its label goes at once, or with an offer on it in a moment. */
+  const leave = (): void => {
+    if (!on?.offer) return hide();
+    if (!over && leaving === Infinity) leaving = performance.now() + GRACE;
+  };
+  const buy = (): void => {
+    if (!on?.offer?.act()) return;
+    // (The next step is not offered under the same click.)
+    hide();
+    asked = true;
   };
   const cellAt = (ray: { origin: Vec3; dir: Vec3 } | undefined): CellKey | null => {
     if (!ray) return null;
@@ -78,10 +113,21 @@ export function createTellsUi(o: { empire(): Empire; plans(): { world: World; sh
     const wide = x.cells.length > 24 ? [cell] : x.cells;
     let y = 0, sx = 0, sz = 0;
     for (const c of wide) [y, sx, sz] = [Math.max(y, keyY(c)), sx + keyX(c) + 0.5, sz + keyZ(c) + 0.5];
-    on = { cells: new Set([cell, ...x.cells, ...(st?.cells ?? [])]), top: [sx / wide.length, (y + 1) * CELL_H + ROOF, sz / wide.length] };
-    const text = tellsText(x), why = reachText(x, o.empire().boat.repaired);
-    if (tag.textContent !== text + why) tag.replaceChildren(el('span', { text }), ...(why ? [el('small', { text: why })] : []));
+    on = { cells: new Set([cell, ...x.cells, ...(st?.cells ?? [])]), top: [sx / wide.length, (y + 1) * CELL_H + ROOF, sz / wide.length], cell, offer: x.defends ? (o.offer?.(cell) ?? null) : null };
+    draw(x);
     tag.hidden = false;
+    priced = performance.now();
+    [leaving, over] = [Infinity, false];
+    o.pointed?.(cell);
+  };
+  const draw = (x: Tells): void => {
+    if (!on) return;
+    const text = tellsText(x), why = reachText(x, o.empire().boat.repaired), f = on.offer, said = `${text}|${why}|${f?.label}|${f?.can}`;
+    if (tag.dataset['said'] === said) return;
+    tag.dataset['said'] = said;
+    const up = f && el('button', { class: `lc-text-btn lc-tells-up${f.can ? '' : ' lc-tells-short'}`, text: f.label, attrs: { type: 'button', 'data-ui': 'tells-up' }, on: { click: buy } });
+    tag.classList.toggle('lc-tells-offers', !!f);
+    tag.replaceChildren(el('span', { text }), ...(why ? [el('small', { text: why })] : []), ...(up ? [up, el('small', { text: f.gain })] : []));
   };
 
   return {
@@ -90,7 +136,7 @@ export function createTellsUi(o: { empire(): Empire; plans(): { world: World; sh
       if (x === null) {
         // (A finger lifted ends a hover too: the tap's label stays its time.)
         pointer = null;
-        if (until === Infinity) hide();
+        if (until === Infinity) leave();
         return;
       }
       if (pointer && Math.hypot(pointer.x - x, pointer.y - y) < STILL) return;
@@ -100,13 +146,21 @@ export function createTellsUi(o: { empire(): Empire; plans(): { world: World; sh
       until = Infinity;
       if (!on) return;
       const c = cellAt(o.screenToRay(x, y));
-      if (c === null || !on.cells.has(c)) hide();
-      else asked = true;
+      if (c === null || !on.cells.has(c)) leave();
+      else [asked, leaving] = [true, Infinity];
     },
+    click(ray) {
+      if (!on?.offer) return false;
+      const c = cellAt(ray);
+      if (c === null || !on.cells.has(c)) return false;
+      buy();
+      return true;
+    },
+    offers: () => !!on?.offer && leaving === Infinity,
     tap(ray) {
       show(cellAt(ray));
       asked = true;
-      until = on ? performance.now() + TAPPED : Infinity;
+      until = on ? performance.now() + (on.offer ? TAPPED * 2 : TAPPED) : Infinity;
     },
     frame({ free, clear }) {
       if (!free) {
@@ -116,12 +170,22 @@ export function createTellsUi(o: { empire(): Empire; plans(): { world: World; sh
         return;
       }
       const now = performance.now();
-      if (on && now > until) hide();
+      if (on && (now > until || (now > leaving && !over))) hide();
       if (!asked && pointer && now - since > REST) {
         asked = true;
         show(cellAt(o.screenToRay(pointer.x, pointer.y)));
       }
       if (!on) return;
+      // (Gold comes in while she looks at it: the button lights as it is enough.)
+      if (on.offer && now - priced > 500) {
+        priced = now;
+        const f = o.offer?.(on.cell) ?? null;
+        if (!f) return hide();
+        if (f.can !== on.offer.can) {
+          on.offer = f;
+          tag.querySelector('.lc-tells-up')?.classList.toggle('lc-tells-short', !f.can);
+        }
+      }
       if (!clear()) return hide();
       const [x, y] = o.worldToScreen(on.top), at = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       if (tag.style.transform !== at) tag.style.transform = at;

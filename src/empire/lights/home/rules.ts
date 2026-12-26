@@ -6,6 +6,7 @@
 // first night's spars. A Stall sells once the town makes anything to sell, anywhere (STALL_SELLS), and sells bread too
 // (STALL_BREAD) once a Wheat field, a Windmill and a bakery stand.
 
+import { isUnlocked } from '../sea/unlocks';
 import { fishAboard } from '../neighbours/owed';
 import { tellsOf } from './tells';
 import { type CellKey, keyX, keyZ } from '@/core/grid';
@@ -111,7 +112,9 @@ export function installHome(ctx: Ctx): void {
     for (const [p, n] of Object.entries(s.bought.specials)) if ((n ?? 0) > 0) built.add(p);
     return { knows: (i) => ideas.knows(i), people: awake(), built };
   }
-  const offeredNow = (thing: string) => (isHarbour(thing) || isEarner(thing) ? ctx.realm.due(thing) && goldKnown() : offered(thing, offerFacts()));
+  /** (Fighting 40) A Mortar for the town: once two raids have come or she may build a frigate, whichever is first; one of hers keeps it on the bar. */
+  const mortarDue = (): boolean => s.raid.count >= 2 || isUnlocked(s, 'frigate') || (s.bought.specials.mortar ?? 0) > 0 || (s.owned.mortar ?? 0) > 0;
+  const offeredNow = (thing: string) => (thing === 'mortar' ? mortarDue() : isHarbour(thing) || isEarner(thing) ? ctx.realm.due(thing) && goldKnown() : offered(thing, offerFacts()));
   /** (Home 30) The size of the works each joined one is part of, by key. */
   let joined = new Map<string, number>();
   function restaff(): void {

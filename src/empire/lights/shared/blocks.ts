@@ -46,6 +46,10 @@ const SPECIAL_OF: Partial<Record<Kind, SpecialPiece>> = {
   glassworks: 'glassworks',
   exchange: 'exchange',
   mint: 'mint',
+  longgun: 'longgun',
+  greatgun: 'greatgun',
+  mortar: 'mortar',
+  greatmortar: 'greatmortar',
 };
 /** Specials whose pieces stack into one building (a storey on its own kind costs a block). */
 const STACKED = new Set<PlacedKind>(['lighthouse', 'windmill']);

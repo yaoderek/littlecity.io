@@ -88,6 +88,7 @@ import { createAttackAlert, type AttackAlert } from './works/attack-alert';
 import { automendRow, createMendingUi, type MendingUi } from './works/mending-ui';
 import { safeRow, safetyNow, safeText } from './works/safe-row';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
+import { createGunOffers, type GunOffers } from './works/gun-offer';
 import { createTellsUi, type TellsUi } from './works/tells-ui';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
@@ -801,7 +802,9 @@ export function createLightsUi(o: {
     : null;
   // (Home 18) The great works: what stands on her harbour's water, its card (./works/great-ui.ts).
   // (Home 31) The pointer at rest on a building of hers: its name and what it makes.
-  const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
+  // (Fighting 40) A gun's tag has its upgrade on it, and pointing at one shows its reach.
+  const guns: GunOffers | null = view ? createGunOffers({ empire, stage: view.stage, game: o.game, short: () => (count.bump(false), pointer && o.say(t('Not enough gold'), pointer.x, pointer.y)), track }) : null;
+  const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ offer: (c) => guns?.offer(c) ?? null, pointed: (c) => guns?.pointed(c), empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
   const noOtherTag = (): boolean => document.querySelector('.lc-yard-tag:not([hidden]):not(.lc-tells), .lc-ship-glow-on') === null;
   const great: GreatUi | null = view
     ? createGreatUi({
@@ -1007,6 +1010,7 @@ export function createLightsUi(o: {
       charter?.at(x, y);
       raidTools?.hover(x, y);
       tells?.at(x, y);
+      guns?.held(pieceHeld() && !isMap() ? (tray?.state.item ?? null) : null, x !== null && pick && pick.hit !== 'water' ? pick.target : null);
       // (Kept through the hover's end: a press ends the hover before the tap is taken.)
       if (x !== null && y !== undefined) pointer = { x, y };
       // (Platform 13) The hand over what a click would act on: a thing drawn over the town (a bubble, a hand, the
@@ -1022,7 +1026,7 @@ export function createLightsUi(o: {
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
       if (now !== '' && now !== 'pointer' && !isAxeCursor(now)) return;
-      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!charter?.over(x, y)))) ? 'pointer' : '';
+      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!charter?.over(x, y) || !!tells?.offers()))) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
     kept: (c) => keptSquare(o.host.guide?.fire ?? null, keyX(c), keyZ(c)),
@@ -1163,7 +1167,9 @@ export function createLightsUi(o: {
       }
       const r = ray as ViewRay;
       // (Home 31) A finger has no hover: its tap on a building of hers says what it is and makes.
+      // (Fighting 40) With a mouse, a click on a gun whose upgrade is up buys it.
       if (holds('(pointer: coarse)') && !pieceHeld()) tells?.tap(r);
+      else if (!pieceHeld() && tells?.click(r)) return true;
       // Stage 3: a tap on a met survivor town opens its card (their town is never built on).
       if (!towns) return false;
       const dy = r.dir[1];

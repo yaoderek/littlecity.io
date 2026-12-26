@@ -12,6 +12,7 @@ import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
+import type { GunPiece } from '@/core/guns';
 import { onCannonSound } from '@/life/cannon/guns';
 import { mischiefOf, type MischiefEvent } from '@/life/mischief/director';
 import { quietBlasts } from '@/life/mischief/sound.system';
@@ -242,6 +243,9 @@ function settle(st: State, shape: ShapePlan): void {
     }
   }
 }
+
+/** (Fighting 40) Each gun of her town's own voice: the bigger, the lower and louder. */
+const VOICE: Readonly<Record<GunPiece, Asked>> = { cannon: {}, longgun: { gain: 1.2, rate: 0.86 }, greatgun: { gain: 1.4, rate: 0.7 }, mortar: { gain: 0.9, rate: 0.66 }, greatmortar: { gain: 1.2, rate: 0.56 } };
 
 /** A gun at a place: near a boom, far off a grumble over the water. */
 function shot(st: State, at: At, o: Asked = {}): void {
@@ -580,7 +584,9 @@ export default defineSystem<State>({
       raidsOf(ctx.stage).on((s) => void (st.desk && empireOf(ctx.stage) && raidSound(st, s))),
       onCannonSound(ctx.stage, (s) => {
         if (!st.desk || !empireOf(ctx.stage)) return;
-        if (s.type === 'fire') shot(st, s);
+        if (s.type === 'fire') shot(st, s, s.gun ? VOICE[s.gun] : {});
+        // (Fighting 40: the biggest speak twice: the shot, and the low weight of it.)
+        if (s.type === 'fire' && (s.gun === 'greatgun' || s.gun === 'mortar' || s.gun === 'greatmortar')) play(st, s.gun === 'greatgun' ? 'iron-gun' : 'mortar', s, { gain: s.gun === 'mortar' ? 0.7 : 0.9, rate: s.gun === 'mortar' ? 1 : 0.85 });
         else play(st, s.type === 'hit' ? 'hit-wood' : s.type === 'splash' ? 'splash-big' : 'hit-stone', s, s.type === 'thud' ? { gain: 0.5 } : {});
       }),
     );
