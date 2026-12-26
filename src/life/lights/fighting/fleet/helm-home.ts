@@ -3,7 +3,8 @@
 //   a ship pointed at   any ship of hers, near or far, with her fleet or not: a tag over her, "Send home" with its H, beside
 //                       what E does with her ("Join fleet"); on her way "Stop here"
 //   her own             H (nothing pointed at), or on a phone the button by the ship's (a mouse is held at the helm): she sails home by herself, the eye staying aboard:
-//                       the same way as any other's (./homeward.rules.ts `way`), and into a berth as E moors her. Any
+//                       the same way as any other's (./homeward.rules.ts `way`); off the pier her helm is left, and she goes in to
+//                       her own berth as one sent home does. Any
 //                       steering key takes her back at once; H again stops her. Her helm left on the way, she sails on.
 
 import type { Empire } from '@/empire/lights-api';
@@ -19,8 +20,6 @@ import { homeAct, homeState, homeWord } from './home-acts';
 import homewardRules, { HOMEWARD } from './homeward.rules';
 
 const COURSE = 'home';
-/** Seconds she tries for a berth by the pier before she only lies off it. */
-const BERTHING = 25;
 /** Milliseconds a frame spent on working out her way. */
 const LAYING = 5;
 
@@ -35,29 +34,29 @@ export interface HelmHome {
   dispose(): void;
 }
 
-export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: Voyage; say(text: string): void; free(): boolean }): HelmHome {
+export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: Voyage; say(text: string): void; free(): boolean; /** Her helm left, the view easing out as when she is moored. */ leave(): void }): HelmHome {
   const { voyage } = o;
   let who: FleetShip | null = null;
   const tag = actTag({ ui: 'sea-send-home', how: 'h', act: () => void press() });
   tag.classList.add('lc-sea-word');
   const bar = hullBar();
   layer.appendChild(tag);
-  /** Her own way: being laid, sailed, or coming in to a berth; the ship that sails it. */
+  /** Her own way: being laid, or sailed; the ship that sails it, and whether she is there. */
   let laying: ReturnType<NonNullable<ReturnType<typeof rules>>['way']> | null = null;
   /** Lying still till a patrol has passed: seconds of it, and whether that was enough. Then the way she sails now, and seconds since it was laid. */
   let waits: { t: number; bold: boolean } | null = null;
   let on: { legs: readonly { x: number; z: number }[]; t: number } | null = null;
-  let sails: FleetShip | null = null, berthing = 0, left: { ship: FleetShip; t: number } | null = null;
+  let sails: FleetShip | null = null, home = false, left: { ship: FleetShip; t: number } | null = null;
   const rules = () => contentOf(o.empire, homewardRules);
   const mine = (): FleetShip | null => (voyage.craft.kind === 'dinghy' ? null : voyage.craft.ship ?? 'first');
   const stop = (): void => {
     laying = sails = on = waits = null;
-    berthing = 0;
+    home = false;
     if (voyage.course?.id === COURSE) voyage.setCourse(null);
   };
   const off = [
     voyage.on('arrived', (a) => {
-      if (a.id === COURSE && sails !== null) berthing = BERTHING;
+      if (a.id === COURSE && sails !== null) home = true;
     }),
     voyage.on('moored', stop),
   ];
@@ -90,6 +89,8 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
     state: () => (!voyage.helm || mine() === null ? null : sails !== null ? 'going' : o.free() ? 'may' : null),
     step(dt, pointed, at, beside) {
       // ── her own ──
+      // (Off the pier: the helm is left, and she goes in to her own berth.)
+      if (sails !== null && home) o.leave();
       if (sails !== null && (!voyage.helm || mine() !== sails)) {
         // (Her helm left, or another's taken: she sails on, as one sent.)
         left = { ship: sails, t: 3 };
@@ -124,12 +125,6 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
             voyage.setCourse({ id: COURSE, x: b.x - 0.5, z: b.z - 0.5, legs });
           }
         }
-      } else if (sails !== null && berthing > 0) {
-        berthing -= dt;
-        // (By the pier: into the nearest berth free, as E "Moor" does. A key pressed takes her back.)
-        if (voyage.sailingIn) berthing = BERTHING;
-        else if (Math.abs(voyage.steer) > 0.3 || Math.abs(voyage.throttle) > 0.3 || berthing <= 0) stop();
-        else if (Math.floor(berthing * 2) !== Math.floor((berthing + dt) * 2)) voyage.moor();
       } else if (sails !== null && voyage.course?.id !== COURSE) {
         if (!waits || Math.abs(voyage.steer) > 0.3 || Math.abs(voyage.throttle) > 0.3) stop();
         else {

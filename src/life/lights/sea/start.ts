@@ -1231,6 +1231,7 @@ export function startSea(host: SeaHost): Sea {
     empire, voyage,
     say: (text) => void passLine(view.stage, { key: 'homeward', text }),
     free: () => !voyage.sailingIn && !pilot.on && !racing(empire) && !contentOf(empire, duel)?.sinking && !contentOf(empire, duel)?.pass,
+    leave: () => (host.jobs.frame.active === 'helm' ? host.jobs.frame.leave() : voyage.takeHelm(false)),
   });
   const toggleMap = (): void => {
     host.menu?.close();
