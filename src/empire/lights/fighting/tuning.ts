@@ -59,6 +59,9 @@ export const RAID = {
   afterHold: 30,
   /** A raid under way when she left is called off; it comes again this long after she is back, at the soonest. */
   afterCalledOff: 120,
+  /** (Fighting 42) Her fleet home again, the next is at least this far off; one due within `told` seconds is told of, once. */
+  rest: 180,
+  told: 300,
 } as const;
 
 /**

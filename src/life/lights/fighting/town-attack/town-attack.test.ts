@@ -16,6 +16,8 @@ const middle = (guard: keyof typeof GUARDS = 'weak', seed = 1, bag: Record<strin
 const due = (t: TownRig, count: number, s = 1): void => {
   t.ctx.s.played = 5000;
   Object.assign(t.ctx.s.raid, { count, nextAt: 5000 + s });
+  // (A cog of hers in harbour: with none to fight them only small raids come.)
+  if (!t.ctx.s.ships.length) t.ctx.s.ships.push({ id: 50, kind: 'cog', state: 'idle', startedAt: 0, yard: '', route: null });
 };
 
 describe('when they come', () => {
@@ -55,7 +57,7 @@ describe('when they come', () => {
     const at = (): boolean => (tellHer(k.ctx, { x: 104, z: 100, heading: 0, craft: { kind: 'cog', ship: 1 } }), false);
     k.run(120, at);
     expect(k.api.now).toBeNull();
-    k.run(RAID.afterHold + 5);
+    k.run(RAID.rest + 5);
     expect(k.api.now).not.toBeNull();
     // Nobody at the game for an hour: as far off as it was, and no nearer than a moment after she is back.
     const i = middle();
@@ -67,8 +69,8 @@ describe('when they come', () => {
     expect(i.e.raidDue!).toBeGreaterThan(600 - RAID.touchedWithin - 5);
   });
 
-  test('at sea an attack still comes, seen long before it is in reach; never in a fight, over a card, or left alone', () => {
-    for (const why of ['fight', 'card', 'scene']) {
+  test('at a helm off her harbour one still comes, seen long before it is in reach; never in a fight, over a card, or with the view on another island', () => {
+    for (const why of ['fight', 'card', 'scene', 'away']) {
       const t = middle();
       due(t, 3);
       t.e.holdRaids(why, true);
@@ -91,6 +93,41 @@ describe('when they come', () => {
     u.e.holdRaids('helm', false);
     u.run(ATTACK.lead.shelling.home + ATTACK.watch + 1);
     expect(u.api.now!.ships.every((s) => s.mode !== 'waits')).toBe(true);
+  });
+
+  test('with her fleet away none sets out and the clock stands; home, she has a rest first and is told once; one on its way turns back, and comes again', () => {
+    const t = middle();
+    due(t, 3, 20);
+    const at = (x: number) => (): boolean => (tellHer(t.ctx, { x, z: 300, heading: 0, craft: { kind: 'cog', ship: 50 } }), false);
+    t.run(900, at(150));
+    expect(t.api.now).toBeNull();
+    expect(t.e.raidDue!).toBeGreaterThan(18);
+    t.run(2, at(290));
+    expect(t.e.raidDue!).toBeGreaterThan(RAID.rest - 4);
+    expect(t.api.rest).toBeCloseTo(RAID.rest, 0);
+    t.run(RAID.rest, at(290));
+    expect(t.api.now).not.toBeNull();
+    const n = t.ctx.s.raid.count, gold = t.ctx.s.gold;
+    t.run(60, at(150));
+    expect(t.api.now).toBeNull();
+    expect([t.api.last!.back, t.ctx.s.gold, t.ctx.s.raid.count]).toEqual([true, gold, n - 1]);
+    t.run(2, at(290));
+    t.run(RAID.rest + 5, at(290));
+    expect(t.ctx.s.raid.count).toBe(n);
+  });
+
+  test('with no ship that fights: one light ship for her guns, one longship if she has none', () => {
+    const t = middle();
+    due(t, 8);
+    t.ctx.s.ships = [];
+    t.run(3);
+    expect(t.api.now!.ships.map((s) => s.hits)).toEqual([ATTACK.lone]);
+    const u = middle('none'), came: number[] = [];
+    due(u, 8);
+    u.ctx.s.ships = [];
+    u.e.on('raid', (p) => came.push(p.ships));
+    u.run(3);
+    expect([u.api.now, came]).toEqual([null, [1]]);
   });
 
   test('by night it is the black sloops; a siege only for a great town, never two near each other; one at a time, minutes apart', () => {
