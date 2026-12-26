@@ -40,18 +40,24 @@ Derek: "there's just not enough gold now. The prices are good". Prices, Blocks a
 | Stage | A trip was to bring | It brings: again and again + once | Town was, gold/s | Part 1: reach | with new earners | with idle ships |
 |---|---|---|---|---|---|---|
 | First boat | 350 | 115 + 120 | 0.7 | 0.7 | 0.7 | 0.7 |
-| Cog | 1,500 | 406 + 500 | 1.0 | 2.5 | 2.8 | 3.2 |
-| Frigate fleet | 4,500 | 1,816 + 1,400 | 1.5 | 6.5 | 8.1 | 9.3 |
-| Galleon fleet | 12,000 | 3,095 + 2,850 | 2.1 | 13.8 | 19 | 23.5 |
-| Ironclads | 30,000 | 6,663 + 3,500 | 2.8 | 24.8 | 34.6 | 42.6 |
+| Cog | 1,500 | 406 + 500 | 1.0 | 1.6 | 1.7 | 2.0 |
+| Frigate fleet | 4,500 | 1,816 + 1,400 | 1.5 | 3.5 | 3.7 | 4.2 |
+| Galleon fleet | 12,000 | 3,095 + 2,850 | 2.1 | 6.8 | 7.4 | 8.7 |
+| Ironclads | 30,000 | 6,663 + 3,500 | 2.8 | 11.6 | 13.2 | 15.8 |
 
 | She sails 60% and builds | Cog | Frigate | Galleon | Ironclad | Last voyage |
 |---|---|---|---|---|---|
 | The approved table | 16 min | 47 min | 2.1 h | 4.9 h | 8.3 h |
 | As it really was | 20 min | 1.1 h | 2.9 h | 13.4 h | never |
-| Part 1 | 20 min | 49 min | 1.8 h | 4.1 h | 7.2 h |
-| All four parts, works bought as gold allows | 19 min | 43 min | 1.4 h | 2.9 h | 4.1 h |
+| Part 1 | 20 min | 57 min | 2.2 h | 5.6 h | 11.3 h |
+| Parts 1 to 3 (earners, ships) | 20 min | 51 min | 2.0 h | 4.6 h | 8.6 h |
+| All four parts | 13 min | 44 min | 1.6 h | 3.9 h | 7.0 h |
 
-Minutes of income to the next thing worth buying: was 2, 3, 6, 16, 32 by stage; with all four 1.4, 1.3, 1.9, 3.4, 5.1.
-**The rule** (`REACH_PAYS`): every building pays half its first pay more for each town that joined her and each lighthouse lit.
+The aim (the director, 2026-12-25): the sea stays the larger earner, home (town, new earners, trading ships) 35 to 45% of all gold; the
+ironclad at 4 to 5 h, the last voyage at 7 to 8. Home's share in the model by stage: 54, 38, 40, 45, 50%. Trips that brought the whole
+approved table beside such a home would end it at about 5.5 h, so what comes back again on a trip is 100, 100, 85, 65, 55% of the table
+(`AGAIN_SHARE`), and what pays once is on top. Minutes of income to the next thing worth buying: was 2, 3, 6, 16, 32 by stage; now 1, 2, 3, 7, 11.
+**The rule** (`REACH_PAYS`): every building pays a fifth of its first pay more for each town that joined her and each lighthouse lit.
+**Trading ships** (`ROUTE`): a cog 0.28 to 0.56 gold/s by distance; a pathfinder 1.25 times that, a frigate 1.75, a galleon 6, an ironclad 12.
+One end is a harbour of her own, two routes a harbour, one more with each great market.
 Guesses in it: she wins half the fights the sea deals; a catch every four minutes; how many towns and lights she has by each stage (0, 3, 7, 11, 16).

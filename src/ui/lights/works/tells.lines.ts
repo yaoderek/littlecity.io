@@ -4,7 +4,7 @@ import { defineLines } from '@/i18n/content';
 export default defineLines('tells', {
   en: {
     'tells.reach': '×{k} for {towns} and {lights}',
-    'tells.reach-none': 'Pays half as much again for each town that joins you and each lighthouse you light',
+    'tells.reach-none': 'Pays a fifth more for each town that joins you and each lighthouse you light',
     'tells.towns': { one: '{n} town', other: '{n} towns' },
     'tells.lights': { one: '{n} lighthouse', other: '{n} lighthouses' },
     'tells.gold': '{n} gold a second',
@@ -17,7 +17,7 @@ export default defineLines('tells', {
   },
   zh: {
     'tells.reach': '{towns}、{lights}：×{k}',
-    'tells.reach-none': '每有一座城镇加入、每点亮一座灯塔，收入就再多一半',
+    'tells.reach-none': '每有一座城镇加入、每点亮一座灯塔，收入就再多五分之一',
     'tells.towns': { one: '{n} 座城镇', other: '{n} 座城镇' },
     'tells.lights': { one: '{n} 座灯塔', other: '{n} 座灯塔' },
     'tells.gold': '每秒 {n} 金币',
@@ -30,7 +30,7 @@ export default defineLines('tells', {
   },
   es: {
     'tells.reach': '×{k} por {towns} y {lights}',
-    'tells.reach-none': 'Paga la mitad más por cada ciudad que se te une y cada faro que enciendes',
+    'tells.reach-none': 'Paga una quinta parte más por cada ciudad que se te une y cada faro que enciendes',
     'tells.towns': { one: '{n} ciudad', many: '{n} ciudades', other: '{n} ciudades' },
     'tells.lights': { one: '{n} faro', many: '{n} faros', other: '{n} faros' },
     'tells.gold': '{n} de oro por segundo',
@@ -43,7 +43,7 @@ export default defineLines('tells', {
   },
   fr: {
     'tells.reach': '×{k} pour {towns} et {lights}',
-    'tells.reach-none': 'Rapporte moitié plus pour chaque ville qui vous rejoint et chaque phare allumé',
+    'tells.reach-none': 'Rapporte un cinquième de plus pour chaque ville qui vous rejoint et chaque phare allumé',
     'tells.towns': { one: '{n} ville', many: '{n} villes', other: '{n} villes' },
     'tells.lights': { one: '{n} phare', many: '{n} phares', other: '{n} phares' },
     'tells.gold': '{n} or par seconde',
@@ -56,7 +56,7 @@ export default defineLines('tells', {
   },
   pt: {
     'tells.reach': '×{k} por {towns} e {lights}',
-    'tells.reach-none': 'Rende metade a mais para cada cidade que se junta a você e cada farol que você acende',
+    'tells.reach-none': 'Rende um quinto a mais para cada cidade que se junta a você e cada farol que você acende',
     'tells.towns': { one: '{n} cidade', many: '{n} cidades', other: '{n} cidades' },
     'tells.lights': { one: '{n} farol', many: '{n} faróis', other: '{n} faróis' },
     'tells.gold': '{n} de ouro por segundo',
@@ -69,7 +69,7 @@ export default defineLines('tells', {
   },
   ja: {
     'tells.reach': '{towns}と{lights}で ×{k}',
-    'tells.reach-none': '町が仲間になるたび、灯台をともすたびに、収入が半分ずつ増える',
+    'tells.reach-none': '町が仲間になるたび、灯台をともすたびに、収入が5分の1ずつ増える',
     'tells.towns': { one: '町{n}つ', other: '町{n}つ' },
     'tells.lights': { one: '灯台{n}基', other: '灯台{n}基' },
     'tells.gold': '毎秒 {n} ゴールド',
@@ -82,7 +82,7 @@ export default defineLines('tells', {
   },
   ko: {
     'tells.reach': '{towns}, {lights}: ×{k}',
-    'tells.reach-none': '마을이 합류할 때마다, 등대를 밝힐 때마다 수입이 절반씩 늘어요',
+    'tells.reach-none': '마을이 합류할 때마다, 등대를 밝힐 때마다 수입이 5분의 1씩 늘어요',
     'tells.towns': { one: '마을 {n}곳', other: '마을 {n}곳' },
     'tells.lights': { one: '등대 {n}곳', other: '등대 {n}곳' },
     'tells.gold': '초당 골드 {n}',
@@ -95,7 +95,7 @@ export default defineLines('tells', {
   },
   de: {
     'tells.reach': '×{k} für {towns} und {lights}',
-    'tells.reach-none': 'Bringt für jede Stadt, die sich dir anschließt, und jeden entzündeten Leuchtturm die Hälfte mehr',
+    'tells.reach-none': 'Bringt für jede Stadt, die sich dir anschließt, und jeden entzündeten Leuchtturm ein Fünftel mehr',
     'tells.towns': { one: '{n} Stadt', other: '{n} Städte' },
     'tells.lights': { one: '{n} Leuchtturm', other: '{n} Leuchttürme' },
     'tells.gold': '{n} Gold pro Sekunde',
@@ -108,7 +108,7 @@ export default defineLines('tells', {
   },
   tr: {
     'tells.reach': '{towns} ve {lights} için ×{k}',
-    'tells.reach-none': 'Sana katılan her kasaba ve yaktığın her fener için yarısı kadar fazla kazandırır',
+    'tells.reach-none': 'Sana katılan her kasaba ve yaktığın her fener için beşte bir fazla kazandırır',
     'tells.towns': { one: '{n} kasaba', other: '{n} kasaba' },
     'tells.lights': { one: '{n} fener', other: '{n} fener' },
     'tells.gold': 'saniyede {n} altın',

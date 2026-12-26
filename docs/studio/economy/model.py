@@ -33,26 +33,31 @@ def sailed(i, richer=None):
     return again + AGAIN[i] + (richer[i] if richer else 0), FIND[i]
 # The town's gold a minute and a trip's haul: as the game stood on 2026-12-25, and as Home 38 makes it.
 WAS_TOWN = (43, 59, 87, 127, 165)
-# Every town that joined her and every lighthouse lit: half as much again. How many she has as each stage goes on:
-REACH, HALF = (0, 3, 7, 11, 16), .5
+# Every town that joined her and every lighthouse lit: a fifth of the first pay more. How many she has as each stage goes on:
+REACH, HALF = (0, 3, 7, 11, 16), .2
 grown = lambda i: WAS_TOWN[i] * (1 + HALF * REACH[i])
 # The new earners standing by then, gold a second before the world's share (fish market, counting house, glassworks, great exchange, mint).
-EARNERS = (0, .15, .35, .8, 1.1)
-# Idle ships trading, gold a second in all (a cog 0.4, a galleon 3 ...).
-SHIPS_EARN = (0, .4, 1.2, 4.5, 8)
+EARNERS = (0, .05, .1, .2, .4)
+# Idle ships trading, gold a second in all: her own harbour takes two (a cog 0.4, a frigate 0.7, a galleon 2.4, an ironclad 4.8).
+SHIPS_EARN = (0, .3, .5, 1.3, 2.6)
+# (The director, 2026-12-25: home 35 to 45% of all gold in every stage, the ironclad at 4 to 5 h, the last voyage at 7 to 8.) What
+# comes back again on a trip, as a share of the table's haul; what pays once is on top. And what she now also buys: ships to
+# trade, the new earners, towns that join.
+AGAIN_SHARE = (1, 1, .85, .65, .55)
+ALSO = (0, 600, 3000, 12000, 40000)
 def home(i, part=4):
     x = grown(i)
     if part >= 2: x += EARNERS[i] * 60 * (1 + HALF * REACH[i])
     if part >= 3: x += SHIPS_EARN[i] * 60
     return x
-def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=None, today=False, cap=60*60, town_of=None, richer=None, real=False):
+def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=None, today=False, cap=60*60, town_of=None, richer=None, real=False, also=(0,) * 5):
     """sail: share of her time at sea. raids: minutes between raids; gets: share that get through; take: of the gold she holds;
     back: share chased down. lose: chance a trip costs her a ship (15% of the stage's price). Returns minutes at each step."""
     g = b = t = 0.; n = 0; out = []; sea = own = lost = 0.; shares = []
     for i, ((name, trip, haul, town, _, G, B, eg, eb), more) in enumerate(zip(STAGES, plan)):
         if town_of: town = town_of(i)
         if real: haul, find = sailed(i, richer); pool = ONCE[i] * .7
-        want = n + more; s0, o0 = sea, own; clock = 0.
+        want = n + more; s0, o0 = sea, own; clock = 0.; eg += also[i]
         while True:
             t += 1; g += town; own += town; b += BASE + n
             if sail:
@@ -95,12 +100,12 @@ if __name__ == '__main__':
     row('as the table hoped', o)
     row('as it was, really', play(p, town_of=lambda i: WAS_TOWN[i], real=True))
     for part, name in ((1, '1 the world buys'), (2, '1 and new earners'), (3, '1, 2 and idle ships')): row(name, play(p, town_of=lambda i: home(i, part), real=True))
-    want = [max(0, s[2] - sailed(i)[0]) for i, s in enumerate(STAGES)]
+    want = [max(0, s[2] * AGAIN_SHARE[i] - sailed(i)[0]) for i, s in enumerate(STAGES)]
     print('a trip needs this much more that comes back:', [round(x) for x in want])
     # (More gold buys more works: her plan is chosen afresh.)
-    now = dict(town_of=lambda i: home(i), real=True, richer=want)
+    now = dict(town_of=lambda i: home(i), real=True, richer=want, also=ALSO)
     q, a = best(**now); print('plan', q)
-    row('all four: trips as the table says', a)
+    row('all four', a)
     row('all four, sails 35%', play(q, sail=.35, **now))
     row('all four, no defences, raids every 10 min', play(q, gets=.85, back=.2, raids=10, **now))
     # (Who never sails has no town join and no light lit: her town pays as it did.)
