@@ -31,3 +31,13 @@ several hours. Commit the table and send it to me in ten plain lines, then build
 Old saves open and never lose gold; what stands pays by the new rule at once. Time away pays as slowly as now. Free game unchanged. Words in nine languages. Ready scenes: a middle town with its new earners; a late one; a ship sent trading.
 Send in parts: 1 with the numbers first (it helps every player at once), then 3, 4, and 2's buildings with full-size pictures.
 Sea 47 changes piers and the maps at the same time: not yours.
+
+## Result (2026-12-25)
+1. **Every building pays a fifth of its first pay more** for each town that joined and each lighthouse lit, what stands in an old save at once. A late town brings about 12 gold a second where it brought 3.
+2. **Five buildings that earn**, each opened with the next ship: Fish market (pier or shipyard, 120 gold), Counting house (first ship launched, 200), Glassworks (frigate, 480), Great exchange (galleon, 1,000), Mint (ironclad, 2,700). Each has its price back in 12 to 15 minutes. A second of a kind pays less, never nothing. The Missions name the next one once she has its price. Scenes: `earning-town`, `golden-town`.
+3. **An idle ship trades in one click** on her card.
+4. **The sea always has work**: a merchant's cargo, a raider with a price on it, rafts of wreckage, each again some minutes later. Scene: `sea-work`.
+
+No price that stood was raised. The numbers and the model: `docs/studio/economy/README.md`.
+
+**Where it misses the aim.** The model's planner, who wastes no minute, has the ironclad at 3.5 h and the last voyage at 6.2 h (aim 4 to 5, 7 to 8); one who sails a third of the time, 4.4 and 7.8 h. Home brings 42, 47, 45, 51 and 56% by stage (aim 35 to 45): the later earners were made big enough to be felt as they stand.

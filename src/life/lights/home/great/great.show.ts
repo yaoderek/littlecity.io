@@ -7,7 +7,7 @@
 import { CELL_H, columnIndex, keyX, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { compose, rotationY, scaling, translation, type Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
-import { onWater, WATER_SIZE, wholeCells, type WaterKind } from '@/core/whole';
+import { GREAT_KINDS, onWater, WATER_SIZE, wholeCells, type GreatKind, type WaterKind } from '@/core/whole';
 import type { Empire } from '@/empire/lights-api';
 import { goodSites, siteOf, siteYaw, type Site } from '@/empire/lights/home/great-sites';
 import { hullOf } from '@/empire/voyage/sailing';
@@ -31,13 +31,13 @@ import { harboursideOf, waysOf, yardGeos } from './harbourside';
 
 /** One that stands: its first square, and its place. */
 export interface GreatWork {
-  kind: WaterKind;
+  kind: GreatKind;
   first: CellKey;
   site: Site;
   /** All of its stages are up. */
   done: boolean;
 }
-const KINDS = Object.keys(WATER_SIZE) as WaterKind[];
+const KINDS = GREAT_KINDS;
 const standing = new WeakMap<LifeStage, readonly GreatWork[]>();
 /** The great works that stand now (the interface's cards: src/ui/lights/works/great-ui.ts). */
 export const greatWorks = (stage: LifeStage): readonly GreatWork[] => standing.get(stage) ?? [];
@@ -61,7 +61,7 @@ interface Stander {
   face: number;
 }
 const Q = CELL_H, W = DOCK_WALL;
-const BUILDERS: Readonly<Record<WaterKind, readonly (readonly Stander[])[]>> = {
+const BUILDERS: Readonly<Record<GreatKind, readonly (readonly Stander[])[]>> = {
   greatmarket: [
     [{ x: -1.6, y: Q, z: 1.35, pose: 'hammer', face: Math.PI }, { x: 1.9, y: Q, z: 3.6, pose: 'hammer', face: 0.4 }],
     [{ x: -0.1, y: Q + 0.09, z: 2.6, pose: 'hammer', face: 1.2 }, { x: 2.1, y: Q, z: 4.72, pose: 'look', face: Math.PI }],
@@ -78,7 +78,7 @@ const BUILDERS: Readonly<Record<WaterKind, readonly (readonly Stander[])[]>> = {
     [{ x: 1.6, y: 2.55, z: 3.9, pose: 'hammer', face: -1.2 }, { x: 0.3, y: Q, z: 0.75, pose: 'look', face: 0 }],
   ],
 };
-const FOLK: Readonly<Record<WaterKind, readonly Stander[]>> = {
+const FOLK: Readonly<Record<GreatKind, readonly Stander[]>> = {
   greatmarket: [
     { x: -2, y: Q, z: 4.72, pose: 'chat', face: 1.4 },
     { x: -1.62, y: Q, z: 4.74, pose: 'chat', face: -1.5 },
@@ -193,6 +193,7 @@ function goodPlaces(st: State, kind: WaterKind): readonly Site[] {
     kind === 'greatmarket' && post !== undefined ? { x: keyX(post) + 0.5, z: keyZ(post) + 0.5 }
     : kind === 'drydock' && yard ? { x: yard.ox, z: yard.oz }
     : kind === 'seafort' && home ? { x: home.x + home.dx * (home.n + 9), z: home.z + home.dz * (home.n + 9) }
+    : kind === 'fishmarket' && home ? { x: home.x + home.dx * 2, z: home.z + home.dz * 2 }
     : { x: landing.fire.x + 0.5, z: landing.fire.z + 0.5 };
   return (st.good = goodSites(kind, h, near));
 }

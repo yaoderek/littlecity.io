@@ -84,6 +84,8 @@ describe('the list', () => {
       'barracks',
       // What her harbour is given (Home 30)
       'marketpost', 'greatmarket', 'drydock', 'seafort',
+      // The buildings that earn (Home 38)
+      'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint',
     ] as const satisfies readonly Role[];
     type Unlisted = Exclude<Role, (typeof ALL)[number]>;
     const allListed: Unlisted extends never ? true : Unlisted = true;

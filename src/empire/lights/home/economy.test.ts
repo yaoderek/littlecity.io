@@ -11,6 +11,7 @@
 //                gold and Blocks by the clock
 //   no mint      nothing traded, sold or raced again makes gold out of nothing
 
+import { isEarner } from '@/core/whole';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -158,8 +159,8 @@ describe('the parts', () => {
       say(`| ${m.name} | ${townGold(i).toFixed(2)} | ${haul(i)} | ${b ? `${b.ships.gold}, ${b.ships.blocks}` : '–'} | ${b ? `${Math.round(b.more.gold)}, ${b.more.blocks}` : '–'} |`);
       if (i > 0) expect(townGold(i), m.name).toBeGreaterThan(1.5 * townGold(i - 1));
     });
-    // Three of everything is little before she sails: it is the world that makes it much.
-    const every = (Object.keys(RATE) as ProducerKind[]).filter((k) => k !== 'route').reduce((n, k) => n + [0, 1, 2].reduce((a, i) => a + (RATE[k] > 0 ? paidAt(RATE[k], shareOf(k, i)) : 0), 0), 0);
+    // Three of everything is little before she sails (the earners come with her ships): it is the world that makes it much.
+    const every = (Object.keys(RATE) as ProducerKind[]).filter((k) => k !== 'route' && !isEarner(k)).reduce((n, k) => n + [0, 1, 2].reduce((a, i) => a + (RATE[k] > 0 ? paidAt(RATE[k], shareOf(k, i)) : 0), 0), 0);
     expect(every).toBeLessThan(3.3);
   });
   test('an ordinary trip brings what the model says; a wonder pays one and a half to two trips of its stage', () => {

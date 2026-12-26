@@ -37,14 +37,14 @@ WAS_TOWN = (43, 59, 87, 127, 165)
 REACH, HALF = (0, 3, 7, 11, 16), .2
 grown = lambda i: WAS_TOWN[i] * (1 + HALF * REACH[i])
 # The new earners standing by then, gold a second before the world's share (fish market, counting house, glassworks, great exchange, mint).
-EARNERS = (0, .05, .1, .2, .4)
+EARNERS = (.1, .3, .55, .95, 1.75)
 # Idle ships trading, gold a second in all: her own harbour takes two (a cog 0.4, a frigate 0.7, a galleon 2.4, an ironclad 4.8).
 SHIPS_EARN = (0, .3, .5, 1.3, 2.6)
 # (The director, 2026-12-25: home 35 to 45% of all gold in every stage, the ironclad at 4 to 5 h, the last voyage at 7 to 8.) What
 # comes back again on a trip, as a share of the table's haul; what pays once is on top. And what she now also buys: ships to
 # trade, the new earners, towns that join.
 AGAIN_SHARE = (1, 1, .85, .65, .55)
-ALSO = (0, 600, 3000, 12000, 40000)
+ALSO = (120, 900, 3500, 13500, 45000)
 def home(i, part=4):
     x = grown(i)
     if part >= 2: x += EARNERS[i] * 60 * (1 + HALF * REACH[i])

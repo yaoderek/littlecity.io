@@ -67,9 +67,15 @@ const CATCH: Record<Kind, number> = {
   greatmarket: 0.06,
   drydock: 0.06,
   seafort: 0.02,
+  // (Home 38) The Fish market is timber; the rest brick and stone.
+  fishmarket: 0.6,
+  countinghouse: 0.12,
+  glassworks: 0.08,
+  exchange: 0.03,
+  mint: 0.02,
 };
 /** Kinds that only ever scorch. */
-const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain', 'monument', 'goldblock', 'brickworks', 'factory', 'quarry', 'greatmarket', 'drydock', 'seafort']);
+const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain', 'monument', 'goldblock', 'brickworks', 'factory', 'quarry', 'greatmarket', 'drydock', 'seafort', 'countinghouse', 'glassworks', 'exchange', 'mint']);
 /** House styles (style.houses) built of timber and thatch burn like kindling; stone-faced ones less. */
 const STYLE_CATCH: Record<number, number> = { 1: 0.65, 2: 1, 3: 1, 4: 0.55, 5: 0.95, 6: 0.5 };
 

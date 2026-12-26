@@ -8,13 +8,15 @@
 //                                 side toward the usual view first. The Sawpit wants three trees close by.
 //   Quarry                        runs to the rock: a face two levels high or more right behind its second square
 //   Market post                   as the first three, and no ground is better than another
+//   Counting house, Glassworks,   (Home 38) as the Market post
+//   Great exchange, Mint
 //   Great market, Dry dock,       on her harbour's water: the nearest place to the pointer where it may stand, whichever way
-//   Sea fort                      that is (@/empire/lights/home/great-sites.ts)
+//   Sea fort, Fish market         that is (@/empire/lights/home/great-sites.ts)
 //
 // (Home 19b: a Sawpit and a Quarry were a small house and two squares of Path. Those still work where they stand.)
 
 import { above, columnIndex, DIR4, inColumnBounds, key, keyX, keyZ, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
-import { onWater, wholeCells, wholeFirst, wholeSize, type HarbourKind, type WaterKind } from '@/core/whole';
+import { isEarner, onWater, wholeCells, wholeFirst, wholeSize, type EarnerKind, type HarbourKind, type WaterKind } from '@/core/whole';
 import type { Edit, Terrain, World } from '@/core/world';
 import { fitAt, type Harbourside, type NoSite } from '@/empire/lights/home/great-sites';
 import { isWork, type WorkKind } from '@/empire/lights/home/works';
@@ -31,7 +33,7 @@ export type NoWorks = 'flat' | 'room' | 'woods' | 'rock' | 'beach' | 'rule' | No
 
 export interface Stamp extends Run {
   /** The works, (Sea 43) the Boatyard (../boatyard/stamp.ts), or (Home 30) what her harbour is given. */
-  kind: WorkKind | 'boatyard' | HarbourKind;
+  kind: WorkKind | 'boatyard' | HarbourKind | EarnerKind;
   /** It stands on its best ground (src/empire/lights/home/ground.ts). */
   good: boolean;
   /** Its smallest square (its producer is known by it: src/empire/lights/home/gold.ts) and the rest, when it fits. */
@@ -52,7 +54,7 @@ function factsWithout(facts: ShapePlan['facts'], w: World, gone: readonly CellKe
 }
 
 /** The ways each stands before it is turned: its open side toward the usual view, from the south-east, first. */
-const WAYS: Readonly<Record<WorkKind | 'marketpost', readonly Dir4[]>> = { marketpost: [2, 1, 3, 0], sawpit: [1, 0, 3, 2], quarry: [0, 3, 1, 2], brickworks: [1, 0, 3, 2], factory: [2, 1, 0, 3] };
+const WAYS: Readonly<Record<Exclude<WorkKind | 'marketpost' | EarnerKind, 'fishmarket'>, readonly Dir4[]>> = { marketpost: [2, 1, 3, 0], countinghouse: [2, 1, 3, 0], glassworks: [2, 1, 3, 0], exchange: [2, 1, 3, 0], mint: [2, 1, 3, 0], sawpit: [1, 0, 3, 2], quarry: [0, 3, 1, 2], brickworks: [1, 0, 3, 2], factory: [2, 1, 0, 3] };
 
 /** The world with these edits done, or the game's own reason one of them is not. */
 function tried(edits: readonly Edit[], world: World, terrain: Terrain): { now: World; why: string | null } {
@@ -120,7 +122,7 @@ export function stampWorks(kind: Stamp['kind'], at: CellKey, world: World, terra
       }
       const house = Math.min(...cells) as CellKey;
       const s: Stamp = { kind, edits, world: now, dir: null, placed: 1, wanted: 1, at: house, refusal: null, good: g.good, house, yard: cells.filter((c) => c !== house), no: null, turn: rot };
-      if (s.good || kind === 'brickworks' || kind === 'factory' || kind === 'marketpost') return s;
+      if (s.good || kind === 'brickworks' || kind === 'factory' || kind === 'marketpost' || isEarner(kind)) return s;
       second = s;
     }
   if (second) return second;

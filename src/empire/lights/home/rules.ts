@@ -9,7 +9,7 @@
 import { fishAboard } from '../neighbours/owed';
 import { tellsOf } from './tells';
 import { type CellKey, keyX, keyZ } from '@/core/grid';
-import { HARBOUR_KINDS, isHarbour } from '@/core/whole';
+import { EARNER_KINDS, HARBOUR_KINDS, isEarner, isHarbour } from '@/core/whole';
 import { COLLECTION } from '@/guide/collection';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { LightMask } from '../../light';
@@ -111,7 +111,7 @@ export function installHome(ctx: Ctx): void {
     for (const [p, n] of Object.entries(s.bought.specials)) if ((n ?? 0) > 0) built.add(p);
     return { knows: (i) => ideas.knows(i), people: awake(), built };
   }
-  const offeredNow = (thing: string) => (isHarbour(thing) ? ctx.realm.due(thing) && goldKnown() : offered(thing, offerFacts()));
+  const offeredNow = (thing: string) => (isHarbour(thing) || isEarner(thing) ? ctx.realm.due(thing) && goldKnown() : offered(thing, offerFacts()));
   /** (Home 30) The size of the works each joined one is part of, by key. */
   let joined = new Map<string, number>();
   function restaff(): void {
@@ -552,7 +552,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     worksOffered() {
       const stands = (k: ProducerKind): boolean => ctx.found.some((p) => p.kind === k) || s.discovered.includes(k);
       const first = home.offered('sawpit') !== false;
-      return [...WORK_KINDS.filter((k) => (ctx.s.owned[k as 'factory'] ?? 0) > 0 || stands(k) || (k === 'factory' ? stands('brickworks') : k === 'brickworks' ? stands('sawpit') || stands('quarry') : first)), ...HARBOUR_KINDS.filter((k) => home.offered(k))];
+      return [...WORK_KINDS.filter((k) => (ctx.s.owned[k as 'factory'] ?? 0) > 0 || stands(k) || (k === 'factory' ? stands('brickworks') : k === 'brickworks' ? stands('sawpit') || stands('quarry') : first)), ...[...EARNER_KINDS, ...HARBOUR_KINDS].filter((k) => home.offered(k))];
     },
     growWork(key) {
       const p = ctx.byKey.get(key);
