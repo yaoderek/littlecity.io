@@ -12,7 +12,7 @@ import type { Empire } from '@/empire/lights-api';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { noseOf } from '@/life/lights/sea/missile/flight';
-import { flownOn, insideGiant, spared } from '@/life/lights/sea/missile/pilot';
+import { missileOn, insideGiant, spared } from '@/life/lights/sea/missile/pilot';
 import { giantOn, posedParts, type GiantBody } from '@/life/lights/fighting/wonder-fights/colossus/felled';
 import { PLACE } from '@/life/lights/fighting/wonder-fights/colossus/place';
 import { mischiefOf } from '@/life/mischief/director';
@@ -73,7 +73,7 @@ interface State {
 
 /** While a missile flies at a wonder, its buildings' drawings are made ready, a few ms a frame. */
 function makeReady(st: State): void {
-  const o = flownOn(st.stage), shape = st.shape!;
+  const o = missileOn(st.stage), shape = st.shape!;
   if (!o || (o.phase !== 'breath' && o.phase !== 'flight')) return void (st.aimed = null);
   const [nx, , nz] = noseOf({ heading: o.f.heading, pitch: 0 });
   let best: (typeof SLOTS)[number] | null = null, near = 220;
@@ -182,7 +182,7 @@ function hanging(shape: ShapePlan, c: Coming): CellKey[] {
 function step(st: State, c: Coming, own: Monuments, dt: number): boolean {
   c.t += dt;
   c.age += dt;
-  const d = mischiefOf(st.stage), f = c.fall, flying = flownOn(st.stage);
+  const d = mischiefOf(st.stage), f = c.fall, flying = missileOn(st.stage);
   if (c.phase === 'cut') {
     f.step(dt, false);
     if (f.cutUp) {

@@ -24,6 +24,7 @@ import { eyeToScreen } from '@/life/lights/sea/eye';
 import { seaOf } from '@/life/lights/sea/show';
 import { appView } from '@/life/lights/view';
 import duel from '../duel/duel.rules';
+import { HAMMER, wholeOf } from '../mends/hull-bar';
 import { awayOf } from '../mate/away';
 import fleet from '../fleet/fleet.rules';
 import hulkLines from '../foes/hulk/hulk.lines';
@@ -71,6 +72,8 @@ interface Own {
   bar: Bar;
   act: HTMLButtonElement | null;
   actSig: string;
+  /** (Sea 48) The hammer by her bar while she mends. */
+  mark: HTMLElement;
 }
 
 interface State {
@@ -305,7 +308,7 @@ function drawOwn(st: State, e: Empire, layer: HTMLElement, craft: { kind: string
     const h = d.hull({ kind: s.kind, ship: s.ship === 'first' ? null : s.ship });
     seen.add(s.key);
     if (h.hits > 0) hurt = true;
-    st.mates.set(s.key, { share: Math.max(0, 1 - h.hits / Math.max(1, h.of)), sunk: h.sunk });
+    st.mates.set(s.key, { share: h.sunk ? 0 : wholeOf(e, s.ship, s.kind).share, sunk: h.sunk });
   }
   // (One that has gone from her line in a fight at its last hit is sunk; else it only lies elsewhere.)
   for (const [k, m] of st.mates) if (!seen.has(k)) {
@@ -324,13 +327,16 @@ function drawOwn(st: State, e: Empire, layer: HTMLElement, craft: { kind: string
     const row = make('lc-own-row', el);
     const bar = makeBar(row, 'lc-own');
     bar.name.remove();
-    row.replaceChildren(bar.track, bar.pips);
-    st.own = { el, row, bar, act: null, actSig: '' };
+    const mark = make('lc-mend-mark', row);
+    mark.innerHTML = HAMMER;
+    row.replaceChildren(bar.track, bar.pips, mark);
+    st.own = { el, row, bar, mark, act: null, actSig: '' };
     st.dirty = true;
   }
   const own = st.own;
   show(own.el, true, st);
-  const share = mine.sunk ? 0 : Math.max(0, 1 - mine.hits / Math.max(1, mine.of));
+  const whole = wholeOf(e, craft.ship ?? 'first', craft.kind), share = mine.sunk ? 0 : whole.share;
+  own.mark.hidden = mine.sunk || !whole.how;
   own.row.classList.toggle('lc-own-low', share <= 0.34);
   draw(own.bar, {
     key: `${craft.kind}:${craft.ship ?? ''}`,

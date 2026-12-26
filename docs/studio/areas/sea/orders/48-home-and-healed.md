@@ -17,3 +17,21 @@ Derek, 2026-12-25: "have like a button on hover or like maybe in the ship card t
 
 Free game unchanged. Few tests: the way home from ten far places, mending in port, at sea, after a hit. Nine languages. Scenes: `send-home` (far off, three ships, one hurt), `mending` (two hurt ships, one at the pier, one under way).
 Send 1 and 2 apart, as each is ready.
+
+## Result
+
+**Part 1, send home: done.** The card by a ship pointed at has "Take the helm", "Send home" and "Upgrade", a click each, and stands still. The same on her boat on both maps, on each Fleet row, and "All home" at the top of the list. At the helm **H** takes the ship she sails home (on a phone, the button by the ship's), the eye aboard; any steering key takes her back at once; there, the helm is left, the view eases out to the town and she goes in to her own berth. On her way: "Going home" and "Stop here". Her trading ships too, their escorts with them.
+The way (`src/empire/voyage/way-home.ts`) goes round land and outside every standing gun and wonder's water. It leans away from where patrols are and will soon be (`fleet/guns-known.ts`); when one is about to cross before her she lies still till it has passed, two minutes at the most ("She waits for a patrol to pass"). In 18 voyages run in the rules with the real patrols, 17 got home without a hit and one ship was lost; the longest wait was 48 s. Only the ship sent home waits and looks out: ships that follow her helm trail behind, and in one voyage of the built game one of two was lost on the way.
+**Part 2, ships mend: done**, as ordered (`src/life/lights/fighting/mends/`). Her bar with a small hammer: the card, the helm's tag and own bar, the Fleet row, both maps.
+
+**What else changes**: the old rule (a hit off every ship each 12 seconds while nobody is at a helm) is gone, this one in its place. Pumps mend a hit every 20 seconds besides, in a fight too, and say so in the Shop. The card's Hull bar shows how whole she is, no longer how her hull compares with the best ship's. The fleet lesson's tag waits while the card is open.
+
+**Scenes**: `send-home`, `mending`. **Tests**: `way-home.test.ts` (ten far places; a whole voyage past a patrol), `homeward.test.ts`, `mends.test.ts`. `tools/check.sh src tools tests` passes, Free's digest and the old saves with it.
+
+**Not done**: sending a ship home out of the middle of a fight is still refused (Home 32).
+**Not checked**: a phone; the languages by eye; a trading ship sent home in the built game; damage going with the hits by eye (it is drawn for the first boat only); the sounds by ear; `perf:edit`.
+
+**Traps**: `.lc-ui.lc-lights .lc-sea-bubble` has `z-index: -1` (finds.css): a tag put on a card needs `.lc-act-row`, or it takes no click. At a helm the mouse is held: buttons there are for phones. The foes' list has a patrol only near her: read its bag.
+**For Home 40 and Fighting 40**: the one tag is `actTag` in `src/life/lights/tag/tag.ts`; as a row on a card add `lc-act-row` in an `lc-act-rows` box (`tag.css`).
+
+**Asks**: (Fighting) the Colossus, the Floating Isles and the Cathedral keep what she did when she sails off; the order takes it that a boss left alone mends. With ships that mend for nothing, those three can be won by going back and forth. Shall they mend too?

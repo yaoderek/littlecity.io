@@ -350,14 +350,19 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       return null;
     },
     recall(ship) {
-      const sh = s.ships.find((x) => x.id === ship);
-      if (!sh || sh.state !== 'route') return false;
-      sh.state = 'idle';
-      sh.route = null;
-      ctx.realm.tick(); // (her escort is idle too)
-      ctx.restaff();
-      emit('changed', null);
-      return true;
+      return recallShip(ctx, ship);
     },
   };
+}
+
+/** Ends a ship's trade route: she is idle, and her escort with her. False: she is on none. */
+export function recallShip(ctx: Ctx, ship: number): boolean {
+  const sh = ctx.s.ships.find((x) => x.id === ship);
+  if (!sh || sh.state !== 'route') return false;
+  sh.state = 'idle';
+  sh.route = null;
+  ctx.realm.tick(); // (her escort is idle too)
+  ctx.restaff();
+  ctx.emit('changed', null);
+  return true;
 }

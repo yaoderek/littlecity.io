@@ -101,6 +101,8 @@ export interface FightingBag {
   soon?: number;
   /** (Fighting 30) The last attack broke something: if she can pay for no mend at all, her first is free. */
   grace?: boolean;
+  /** (Fighting 42) She was told once that raids come while her fleet is home. */
+  rested?: boolean;
   /** The kinds of the raids and assaults under way, by id. */
   kinds?: Record<string, string>;
 }
@@ -196,15 +198,19 @@ function remember(ctx: Ctx, id: number, kind: RaiderKind): void {
 // ── The attacks from the sea (Fighting 30) ────────────────────────────────────────────────────────────────────
 // Ships that lie off her town and fire on it (src/life/lights/fighting/town-attack/) are raids to these rules: the same
 // clock sends them, one attack at a time, closed the same way. A landing needs her at home by day to be seen; these do
-// not, so while she is at sea, or by night, they are the ones that come.
+// not, so while she is at a helm off her harbour, or by night, they are the ones that come. (Fighting 42: with her fleet gone nothing comes.)
 
 export interface SeaAttacks {
   /** Her town is one they come for now (after her first raid). */
   ready(count: number): boolean;
   /** One due now: does an attack from the sea come (else a landing)? `soft`: she is at sea or looks elsewhere; `dark`: dusk or night. */
-  wants(o: { count: number; soft: boolean; dark: boolean }): boolean;
+  wants(o: { count: number; soft: boolean; dark: boolean; small: boolean }): boolean;
   /** It sets out (`by`: this town's own ships, come for revenge: Neighbours 10). False: there is no water off her town to lie in. */
-  begin(id: number, o: { soft: boolean; dark: boolean; by?: string }): boolean;
+  begin(id: number, o: { soft: boolean; dark: boolean; by?: string; small: boolean }): boolean;
+  /** (Fighting 42) Whether her fighting ships are home; none: only small raids come (`small`). */
+  fleet(): 'home' | 'away' | 'none';
+  /** (Fighting 42) Her fleet is home for the first time with a raid due in so many seconds. */
+  rests(seconds: number): void;
   /** The attack of this id is one of these: they close it themselves. */
   under(id: number): boolean;
   /** (Fighting 34) Raiders got off with this much of her gold: they run for the open sea with it. */
@@ -228,9 +234,11 @@ const seaAttacks = new WeakMap<Ctx, SeaAttacks>();
 export const claimSeaAttacks = (ctx: Ctx, a: SeaAttacks): void => void seaAttacks.set(ctx, a);
 export const seaAttacksOf = (ctx: Ctx): SeaAttacks | null => seaAttacks.get(ctx) ?? null;
 
-/** Why raids are held while she is only elsewhere (another reason: a fight, a card, a scene stops the clock of every attack). */
-const ELSEWHERE: ReadonlySet<string> = new Set(['away', 'helm']);
+/**
+ * What stops the clock of every attack: a fight, a card, a scene. (Fighting 42) And the view on another island. Not a helm by
+ * itself: how far her ships are says that (`SeaAttacks.fleet`).
+ */
 export const heldHard = (why: ReadonlySet<string>): boolean => {
-  for (const w of why) if (!ELSEWHERE.has(w)) return true;
+  for (const w of why) if (w !== 'helm' && !(w === 'away' && why.has('helm'))) return true;
   return false;
 };

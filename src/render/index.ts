@@ -73,7 +73,7 @@ import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, ste
 import { paperOf, seasonFrame, seasonGrade } from './season';
 import { slice } from '@/core/slices';
 import { FrameShare } from './frame-work';
-import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
+import { PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { ballAt, sidesOf } from './cull';
 import { firstCorner } from './first-corner';
 import { GroundPatch, texelsOf } from './ground-patch';
@@ -86,7 +86,8 @@ import { createFirstDraws, type FirstDraw, type FirstDraws } from './first-draws
 import { stillScene } from './still-scene';
 import { frontAt, SEEN_EASE, type MistRect } from './mist';
 import { stepClaim } from './claim';
-import { MistFields } from './mist-fields';
+import { isHazy } from './card-pool';
+import { Ease, MistFields } from './mist-fields';
 import type { PieceMaker } from './pieces';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, farVertex, paperFragment, screenVertex, skyFragment } from './shaders/composite';
@@ -815,46 +816,55 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let mistOldTex: THREE.DataTexture | null = null;
   /** (Platform 33) What both are drawn from, kept and brought on in place (./mist-fields.ts). */
   let mist: MistFields | null = null;
-  /** Where the picture's explored channel is still easing to the field's (columns, end exclusive). */
-  let mistEase: MistRect | null = null;
-  /** (Platform 33) The mist's textures that must go whole at their next upload: new, or the card lost them (three sends only the rows marked). */
-  const mistWhole = new Set<THREE.Texture>();
-  const mistSent = (tex: THREE.Texture): void => void mistWhole.delete(tex);
+  /** Where the picture's explored channel is still easing to the field's. */
+  let mistEase: Ease | null = null;
+  /** (Platform 33) The mist's textures that must go whole at their next upload: new, or the card lost them; else the columns to be sent. */
+  const mistDue = new Map<THREE.DataTexture, MistRect | 'whole'>();
   const mistSheet = (data: Uint8Array, size: number): THREE.DataTexture => {
     const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
     tex.minFilter = tex.magFilter = THREE.LinearFilter;
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.onUpdate = mistSent;
     sendMist(tex);
     return tex;
   };
-  /** A mist's texture to go up: the rows of `rect`, or whole. (Rows marked before and not yet gone stay marked.) */
+  /** A mist's texture to go up with the next frame: the columns of `rect`, or whole. */
   const sendMist = (tex: THREE.DataTexture, rect?: MistRect): void => {
+    const due = mistDue.get(tex);
     if (!rect) {
-      mistWhole.add(tex);
-      tex.clearUpdateRanges();
-    } else if (!mistWhole.has(tex)) for (let z = rect[1]; z < rect[3]; z++) tex.addUpdateRange((z * tex.image.width + rect[0]) * 4, (rect[2] - rect[0]) * 4);
-    tex.needsUpdate = true;
+      mistDue.set(tex, 'whole');
+      tex.needsUpdate = true;
+    } else if (due !== 'whole') mistDue.set(tex, due ? [Math.min(due[0], rect[0]), Math.min(due[1], rect[1]), Math.max(due[2], rect[2]), Math.max(due[3], rect[3])] : rect);
+  };
+  /**
+   * (Platform 35) Both textures are the one field, and where the picture is not at it yet, or was another before the
+   * light changed, those columns are laid over it on the card (./mist-fields.ts).
+   */
+  const layMist = (): void => {
+    if (!mist || mistDue.size === 0) return;
+    const gl = renderer.getContext() as WebGL2RenderingContext, s = renderer.state;
+    for (const [tex, due] of mistDue) {
+      const whole = due === 'whole', isOld = tex === mistOldTex;
+      if (whole) renderer.initTexture(tex);
+      const rect = whole ? (isOld ? mist.differs : (mistEase?.rect ?? null)) : due;
+      if (!rect) continue;
+      const on = (renderer.properties.get(tex) as { __webglTexture?: WebGLTexture }).__webglTexture;
+      if (!on) continue;
+      s.bindTexture(gl.TEXTURE_2D, on);
+      s.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      s.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      s.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      s.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+      s.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+      s.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1], gl.RGBA, gl.UNSIGNED_BYTE, isOld ? mist.oldOf(rect) : (mistEase?.shownOf(rect) ?? mist.nowOf(rect)));
+    }
+    mistDue.clear();
   };
   /** One frame of newly explored ground coming out of the mist: the shown g steps toward the field's. */
   const stepMistEase = (dt: number): void => {
-    if (!mistEase || !mistTex || !mist) return;
-    const shown = mistTex.image.data as Uint8Array, want = mist.field, n = mist.size;
-    const step = Math.max(1, Math.round((255 * Math.min(0.1, dt)) / SEEN_EASE));
-    const [x0, z0, x1, z1] = mistEase;
-    let left = false;
-    for (let z = z0; z < z1; z++) {
-      let moved = false;
-      for (let x = x0; x < x1; x++) {
-        const o = (z * n + x) * 4 + 1, d = want[o]! - shown[o]!;
-        if (d === 0) continue;
-        shown[o] += Math.max(-step, Math.min(step, d));
-        moved = true;
-        if (shown[o] !== want[o]) left = true;
-      }
-      if (moved) sendMist(mistTex, [x0, z, x1, z + 1]);
-    }
-    if (!left) mistEase = null;
+    if (!mistEase || !mistTex) return;
+    const moved = mistEase.step(Math.max(1, Math.round((255 * Math.min(0.1, dt)) / SEEN_EASE)));
+    if (moved) sendMist(mistTex, moved);
   };
   let mistVersion = -1;
   let mistMask: MistMask | null = null;
@@ -1238,7 +1248,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return caps;
   });
   const putMover = (key: string, hash: number, mesh: MeshData, slot: number): void => {
-    const [to, other] = hazy(mesh) ? [haze, movers] : [movers, haze];
+    const [to, other] = isHazy(mesh) ? [haze, movers] : [movers, haze];
     other.pool.remove(key);
     to.pool.put(key, hash, mesh, slot);
   };
@@ -3019,9 +3029,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   const drawItem = (it: DrawnItem, item: Prop | Actor, span: number): void => {
     const category = it.mover ? 'actor' : 'prop', mesh = itemMesh(item, category, span);
+    // (Before it is packed: it reads the mesh, whose loose arrays go then.)
+    slots.setKind(it.slot, itemKind(item.type, mesh));
     if (it.mover) putMover(`i:${item.id}`, it.hash, mesh, it.slot);
     else dynamic.pool.put(`i:${item.id}`, it.hash, mesh, it.slot);
-    slots.setKind(it.slot, itemKind(item.type, mesh));
     it.drawn = true;
     it.span = span;
     // (Platform 35) On a big world the pools have it packed, for a lost context too: of its drawing only the frames it
@@ -3819,17 +3830,18 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mistTex?.dispose();
         mistOldTex?.dispose();
         mistTex = mistOldTex = mist = mistEase = null;
+        mistDue.clear();
         mistVersion = -1;
         mistUniforms.tMist.value = mistUniforms.tMistOld.value = null;
         mistUniforms.uMistReveal.value.set(0, 0, 0, 0);
       } else if (!mist || !mistTex || !mistOldTex || mist.size !== mask.size) {
         mistTex?.dispose();
         mistOldTex?.dispose();
-        mistEase = null;
+        mistDue.clear();
         mist = new MistFields(mask.size, mask.bytes, mask.lights);
-        // (The picture of the newest is its own copy, easing to it; of the one before, the field itself.)
-        mistTex = mistSheet(mist.field.slice(), mask.size);
-        mistOldTex = mistSheet(mist.old, mask.size);
+        mistEase = new Ease(mist);
+        mistTex = mistSheet(mist.field, mask.size);
+        mistOldTex = mistSheet(mist.field, mask.size);
         mistVersion = mask.version;
         mistUniforms.tMist.value = mistTex;
         mistUniforms.tMistOld.value = mistOldTex;
@@ -3840,14 +3852,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mistVersion = mask.version;
         if (ch) {
           sendMist(mistOldTex, ch.old);
-          const easing: MistRect = mistEase ? [Math.min(mistEase[0], ch.field[0]), Math.min(mistEase[1], ch.field[1]), Math.max(mistEase[2], ch.field[2]), Math.max(mistEase[3], ch.field[3])] : ch.field;
           if (ch.light) {
             // The light spreads behind its front, which the shaders blend the two fields at: the new one shows as it is.
-            const shown = mistTex.image.data as Uint8Array, n = mask.size;
-            for (let z = easing[1]; z < easing[3]; z++) shown.set(mist.field.subarray((z * n + easing[0]) * 4, (z * n + easing[2]) * 4), (z * n + easing[0]) * 4);
-            sendMist(mistTex, easing);
-            mistEase = null;
-          } else mistEase = easing; // Only what is explored (the boat sailing on): the picture eases to it over SEEN_EASE.
+            const easing = mistEase?.end();
+            if (easing) sendMist(mistTex, easing);
+            sendMist(mistTex, ch.field);
+          } else mistEase?.from(ch); // Only what is explored (the boat sailing on): the picture eases to it over SEEN_EASE.
         }
       }
       if (mistTex && blocksMist && !mistBlocks) {
@@ -4032,6 +4042,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       groundMotion.tick(seconds);
       mistUniforms.uMistTime.value = seconds;
       stepMistEase(dt);
+      layMist();
       if (mist) {
         const c = stepClaim(dt);
         mistUniforms.uClaimAt.value.set(c.x, c.z, c.r, c.share);
@@ -4043,7 +4054,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const f = frontAt(spread.r, seconds - spread.from);
         mistUniforms.uMistReveal.value.set(spread.r.x, spread.r.z, f.radius, spread.r.grow ? 1 : -1);
         if (f.done) {
-          mist.spread = null;
+          mist.settled();
           mistUniforms.uMistReveal.value.set(0, 0, 0, 0);
         }
       }
@@ -4552,13 +4563,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const target = lens ? eyeTarget() : town;
       // (Look 07) The missile's blast: made, and its shaders built, while the missile's breath is held; drawn with the town.
       const blast = blastNow();
+      // (Fighting 41) A light alone has none of its solid things made; whatever wants them after gets a whole one.
+      if (blast && blastPass && blastPass.room < blast.big.length) {
+        scene.remove(blastPass.solid);
+        blastPass.dispose();
+        blastPass = null;
+      }
       if (blast && !blastPass) {
         blastPass = createBlastPass({ light: surfaceUniforms.uLight, page: compositeUniforms, revz, town: townPass, screen: screenGeometry, screenVertex }, blast);
         scene.add(blastPass.solid);
-        const { solid, over } = blastPass.ahead(lens !== null);
+        const { solid, over } = blastPass.ahead(lens !== null || blastPass.room === 0);
         (firsts ??= createFirstDraws(renderer)).add([{ name: 'blast', scene: solid, camera: eyeCamera, target: target.draw, reversed }, { name: 'blast light', scene: over, camera: eyeCamera, target: null }]);
       }
-      const blasting = blastPass?.take(blast, lens ? lens.eye : frame.eye, lens !== null, grade.glow) ?? false;
+      // (A light alone is told at the opening, to be made behind the loader: seen through her helm's eye only.)
+      const blasting = blastPass?.take(blastPass.room === 0 && !lens ? null : blast, lens ? lens.eye : frame.eye, lens !== null, grade.glow) ?? false;
       renderer.setRenderTarget(target.draw);
       if (reversed) depthBuffer.setReversed(true);
       renderer.clear(true, true, false);
@@ -4578,6 +4596,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (mistTex && mistBlocks) {
         mistBlocks.draw(lens !== null);
         mark('mist');
+      }
+      // (Told of clouds, it is an Empire: the sky's own are made from the opening on, not in the frame her eye first meets them.)
+      if (mistTex && (skyClouds || airNow())) {
+        if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
+        skyClouds.ahead(4);
       }
       // (Only where the picture's top is over the horizon, and not by night.)
       if (mistTex && lens && grade.glow < 0.98 && lens.forward[1] + lens.up[1] * lens.tanY + Math.abs(lens.right[1]) * lens.tanX > 0) {
@@ -5091,7 +5114,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // column as the field holds it, as the picture shows it, and in the field before the spread.)
   (view as TownView & { mistDebug(x: number, z: number): object }).mistDebug = (x, z) => {
     const i = (Math.floor(z) * (mistTex?.image.width ?? 1) + Math.floor(x)) * 4 + 1;
-    return { spread: !!mist?.spread, version: mistVersion, ease: mistEase, field: mist?.field[i], shown: (mistTex?.image.data as Uint8Array | undefined)?.[i], old: mist?.old[i], mask: mist?.bytes[Math.floor(z) * (mistTex?.image.width ?? 1) + Math.floor(x)] };
+    return { spread: !!mist?.spread, version: mistVersion, ease: mistEase?.rect, field: mist?.field[i], shown: mistEase?.shownOf([Math.floor(x), Math.floor(z), Math.floor(x) + 1, Math.floor(z) + 1])[1], old: mist?.old[i], mask: mist?.bytes[Math.floor(z) * (mistTex?.image.width ?? 1) + Math.floor(x)] };
   };
   (view as TownView & { profileLive(on: boolean): Record<string, number> | null }).profileLive = (on) => {
     const got = profile;

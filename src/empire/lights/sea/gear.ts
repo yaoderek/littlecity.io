@@ -24,8 +24,8 @@
 //   topsails  her pace × GEAR_FX.topsails.pace, her turn × GEAR_FX.topsails.turn (at her helm)
 //   rudder    a big rudder: her turn × GEAR_FX.rudder (at her helm)
 //   plating   iron plating: her hull's hits × GEAR_FX.plating.hull (rounded), her pace × GEAR_FX.plating.pace
-//   pumps     at sea and out of a fight (no hit on her for GEAR_FX.pumps seconds, no foe laying a gun on her) she
-//             mends a hit every GEAR_FX.pumps seconds (the duel's rules)
+//   pumps     she mends a hit every GEAR_FX.pumps seconds besides what every ship mends by herself, in a fight too
+//             (src/life/lights/fighting/mends/mends.rules.ts)
 //   swivel    swivel guns: her guns' reload × GEAR_FX.swivel (her hand's gun and her fleet's)
 //   spyglass  the helm's chart reaches GEAR_FX.spyglass × as far: foes, towns and lights from twice as far
 //   hold      a big hold: the fish she nets and her trade route's gold × GEAR_FX.hold
@@ -34,6 +34,8 @@
 //   figurehead: the hit that would sink her leaves her half whole, once in GEAR_FX.maiden seconds). Fitted, and used
 //   from her belt with a number key (`USED`; what each does: src/life/lights/sea/shop/belt/belt.rules.ts): kitesail, anchor,
 //   bell, mines, grapnel, smoke, decoy, rocket. And two that only make her hers, in no slot (`LOOKS`): dye, lanterns.
+//   firework (Fighting 41) the firework rocket: in no slot and on no ship. It is unlocked from the start, and the store's
+//           count of it is what any ship of hers with a cannon has to fly (src/life/lights/sea/firework)
 //   spear   (Fighting 23) the kraken spear: not fitted in a slot but carried aboard as a count (SPEAR.most a ship),
 //           each thrown once at the helm drives a kraken off at once (the kraken's rules, `takeSpear`)
 //
@@ -44,14 +46,14 @@
 
 import { ofBoats, type BoatKind } from './boats';
 
-export type GearId = NewGear | 'net' | 'copper' | 'rudder' | 'pumps' | 'lamp' | 'spyglass' | 'plating' | 'hold' | 'topsails' | 'long' | 'heavy' | 'chain' | 'swivel' | 'fire' | 'spear' | 'mortar';
+export type GearId = NewGear | 'net' | 'copper' | 'rudder' | 'pumps' | 'lamp' | 'spyglass' | 'plating' | 'hold' | 'topsails' | 'long' | 'heavy' | 'chain' | 'swivel' | 'fire' | 'spear' | 'mortar' | 'firework';
 /** (Sea 43) What came with the Boatyard. */
 export type NewGear = 'oars' | 'kitesail' | 'anchor' | 'keel' | 'bell' | 'ram' | 'mines' | 'grapnel' | 'smoke' | 'decoy' | 'maiden' | 'rocket' | 'dye' | 'lanterns';
 /** (Sea 43) The Shop's shelves, by what a thing is for; on each the cheap and early first. */
 export const GEAR_GROUPS = [
   { id: 'sail', items: ['copper', 'oars', 'rudder', 'anchor', 'topsails', 'keel', 'kitesail'] },
   { id: 'earn', items: ['net', 'lamp', 'spyglass', 'bell', 'hold'] },
-  { id: 'fight', items: ['ram', 'long', 'mines', 'grapnel', 'heavy', 'chain', 'swivel', 'fire', 'spear', 'mortar'] },
+  { id: 'fight', items: ['firework', 'ram', 'long', 'mines', 'grapnel', 'heavy', 'chain', 'swivel', 'fire', 'spear', 'mortar'] },
   { id: 'safe', items: ['pumps', 'smoke', 'plating', 'rocket', 'decoy', 'maiden'] },
   { id: 'hers', items: ['dye', 'lanterns'] },
 ] as const satisfies readonly { id: string; items: readonly GearId[] }[];
@@ -65,8 +67,12 @@ export const LOOKS: readonly GearId[] = ['dye', 'lanterns'];
 export const DYES = 7;
 /** (Fighting 23) The items carried aboard as a count, not fitted in a slot. */
 export const COUNTED: readonly GearId[] = ['spear'];
+/** (Fighting 41) Kept in her store for every ship, never fitted, and unlocked from the start. */
+export const STOCKED: readonly GearId[] = ['firework'];
+/** Unlocked: by her gold, or from the start. */
+export const openIn = (bag: Pick<GearBag, 'open'>, id: GearId): boolean => bag.open.includes(id) || STOCKED.includes(id);
 /** The items fitted in a slot. */
-export const SLOTTED: readonly GearId[] = GEAR_IDS.filter((id) => !COUNTED.includes(id) && !LOOKS.includes(id));
+export const SLOTTED: readonly GearId[] = GEAR_IDS.filter((id) => !COUNTED.includes(id) && !LOOKS.includes(id) && !STOCKED.includes(id));
 /** (Fighting 23) Kraken spears a ship carries at most. */
 export const SPEAR = { most: 3 } as const;
 
@@ -104,6 +110,8 @@ export const GEAR: Readonly<Record<GearId, GearDef>> = {
   swivel: { unlock: 1800, price: 700 },
   fire: { unlock: 2200, price: 900 },
   spear: { unlock: 400, price: 80 },
+  // (Fighting 41) A third of a first boat's trip.
+  firework: { unlock: 0, price: 80 },
   // (Sea 43)
   oars: { unlock: 80, price: 45 },
   anchor: { unlock: 140, price: 70 },
@@ -160,7 +168,7 @@ export interface Look {
 }
 
 const isGear = (x: unknown): x is GearId => typeof x === 'string' && (GEAR_IDS as readonly string[]).includes(x);
-const isSlotted = (x: unknown): x is GearId => isGear(x) && !COUNTED.includes(x) && !LOOKS.includes(x);
+const isSlotted = (x: unknown): x is GearId => isGear(x) && !COUNTED.includes(x) && !LOOKS.includes(x) && !STOCKED.includes(x);
 const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 
 /** The bag read back (never throws: anything broken is nothing). */
@@ -257,7 +265,7 @@ export const chartShare = (bag: unknown, key: string | null): number => (fitted(
 /** Gold she brings in (her nets' fish, her trade route) as a share: GEAR_FX.hold with a big hold. */
 export const holdShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'hold') ? GEAR_FX.hold : 1);
 
-/** Seconds between hits her pumps mend at sea out of a fight (null: no pumps). */
+/** Seconds between hits her pumps mend, in a fight as out of one (null: no pumps). */
 export const pumpsEvery = (bag: unknown, key: string | null): number | null => (fitted(bag, key, 'pumps') ? GEAR_FX.pumps : null);
 
 /** (Sea 43) How she looks (none for a bag that is not one). */
@@ -274,14 +282,14 @@ export const fitsKind = (id: GearId, kind: GearKind): boolean => !GEAR[id].kinds
 /** Why an item cannot be unlocked: unlocked already, or not the gold. */
 export type UnlockWhy = 'open' | 'gold';
 export function unlockWhy(bag: GearBag, id: GearId, gold: number): UnlockWhy | null {
-  if (bag.open.includes(id)) return 'open';
+  if (openIn(bag, id)) return 'open';
   return gold < GEAR[id].unlock ? 'gold' : null;
 }
 
 /** Why a piece cannot be bought: not unlocked, or not the gold. */
 export type BuyWhy = 'locked' | 'gold';
 export function buyWhy(bag: GearBag, id: GearId, gold: number): BuyWhy | null {
-  if (!bag.open.includes(id) || LOOKS.includes(id)) return 'locked';
+  if (!openIn(bag, id) || LOOKS.includes(id)) return 'locked';
   return gold < GEAR[id].price ? 'gold' : null;
 }
 
@@ -291,7 +299,7 @@ export function buyWhy(bag: GearBag, id: GearId, gold: number): BuyWhy | null {
  */
 export type FitWhy = 'none' | 'kind' | 'fitted' | 'full';
 export function fitWhy(bag: GearBag, id: GearId, key: string, kind: GearKind, fromStore = true): FitWhy | null {
-  if (!fitsKind(id, kind) || LOOKS.includes(id)) return 'kind';
+  if (!fitsKind(id, kind) || LOOKS.includes(id) || STOCKED.includes(id)) return 'kind';
   if (COUNTED.includes(id)) {
     if (fromStore && !((bag.store[id] ?? 0) >= 1)) return 'none';
     return (bag.spears[key] ?? 0) >= SPEAR.most ? 'full' : null;

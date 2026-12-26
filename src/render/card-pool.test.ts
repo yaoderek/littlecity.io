@@ -5,8 +5,8 @@ import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { hash } from '@/core/rand';
 import { MeshBuilder, PATTERN } from '@/gen/mesh';
-import type { CardPool } from './card-pool';
-import { packSteps, VertexPool } from './pool';
+import { CardPool } from './card-pool';
+import { packRange, packSteps, VertexPool } from './pool';
 import { PoolMesh } from './poolmesh';
 
 class FakeBuffer {
@@ -32,7 +32,12 @@ function fakeGl() {
     },
     deleteBuffer: (b: FakeBuffer | null): void => void (b && (b.deleted = true)),
     bindBuffer: (t: number, b: FakeBuffer | null): void => void bound.set(t, b),
-    bufferData: (t: number, size: number): void => void (live(t).bytes = new Uint8Array(size)),
+    bufferData(t: number, what: number | (ArrayBufferView & { BYTES_PER_ELEMENT: number }), _use?: number, from = 0, n = 0): void {
+      if (typeof what === 'number') return void (live(t).bytes = new Uint8Array(what));
+      live(t).bytes = new Uint8Array(what.buffer, what.byteOffset + from * what.BYTES_PER_ELEMENT, n * what.BYTES_PER_ELEMENT).slice();
+      gl.sent += live(t).bytes.length;
+      gl.calls++;
+    },
     bufferSubData(t: number, dst: number, src: ArrayBufferView & { BYTES_PER_ELEMENT: number }, srcOffset: number, length: number): void {
       if (!(length > 0)) throw new Error('a length of 0 sends the rest of the array');
       const per = src.BYTES_PER_ELEMENT, from = new Uint8Array(src.buffer, src.byteOffset + srcOffset * per, length * per), b = live(t);
@@ -266,4 +271,17 @@ describe('a pool kept on the card alone', () => {
     p.sync();
     same(p, page);
   });
+});
+
+test('a kept mesh, its loose arrays let go, is packed again the same bytes when somebody has read it', () => {
+  const mesh = new MeshBuilder().setColor([13, 200, 77]).tri([0, 0, 0], [0.3, 0, 1], [1, 0.7, 0]).tri([2, 0, 0], [2, 1, 1], [1, 0.2, 5]).build();
+  const n = mesh.position.length / 3, pack = (m: typeof mesh) => {
+    const p = { normal: new Int8Array(n * 4), color: new Uint8Array(n * 4), ink: new Uint16Array(n * 2) };
+    packRange(p, 0, m, 0, n);
+    return p;
+  };
+  const before = pack(mesh), pool = new CardPool(true);
+  pool.put('a', 0, mesh);
+  expect(Object.getOwnPropertyDescriptor(mesh, 'normal')!.get).toBeDefined();
+  expect(pack({ ...mesh })).toEqual(before);
 });
