@@ -119,8 +119,9 @@ describe('the list', () => {
 describe('the pictures', () => {
   const dir = path.resolve(__dirname, '../../public/guide');
   // clips/: the buildings' clips (below); spring/: the festival's Spring Festival picture (src/ui/guide.ts);
+  // empire/: the pictures of what is another building in an Empire (below);
   // first/: Empire's almanac pictures of the two first shapes, the Long and the Tall house (src/ui/lights/almanac.ts).
-  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.startsWith('.') && f !== 'clips' && f !== 'spring' && f !== 'first') : [];
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.startsWith('.') && f !== 'clips' && f !== 'spring' && f !== 'first' && f !== 'empire') : [];
 
   test('every entry has its picture, small enough to load quickly', () => {
     let total = 0;
@@ -138,6 +139,10 @@ describe('the pictures', () => {
 
   test('the festival has its Spring Festival picture, and nothing else is in spring/', () => {
     expect(fs.readdirSync(path.join(dir, 'spring')).filter((f) => !f.startsWith('.'))).toEqual(['festival.webp']);
+  });
+
+  test('what is another building in an Empire has its picture there', () => {
+    expect(fs.readdirSync(path.join(dir, 'empire')).filter((f) => !f.startsWith('.')).sort()).toEqual(ENTRIES.filter((e) => e.empireName).map((e) => `${e.id}.webp`).sort());
   });
 
   test('no picture is left over from an entry that is gone', () => {
