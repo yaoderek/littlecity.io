@@ -5,7 +5,8 @@ import { defineScene } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
 import fleet from '@/life/lights/fighting/fleet/fleet.rules';
 import { byDay } from '@/life/lights/ships/scenes/yard-kit';
-import { seaSpot } from '@/life/lights/sea/scenes';
+import { homeBerth, seaSpot } from '@/life/lights/sea/scenes';
+import { headingOf } from '@/empire/voyage/sailing';
 import { BACK } from './fleet-home';
 import { guarded } from './scenes';
 
@@ -25,9 +26,10 @@ export default defineScene({
     tellSea(st);
     const at = seaSpot(st, seed, 2.6 * BACK - 18, 'out', 12);
     if (!at) return look;
-    // (WRITTEN: her first boat out there, at its helm, her ships lying by it.)
-    contentOf(st.e, fleet)?.ships().forEach((s, i) => s.ship !== 'first' && contentOf(st.e, fleet)!.lay(s.ship, at.x + 5 * (i + 1), at.z, at.heading));
-    state.voyage = { x: at.x, z: at.z, heading: at.heading };
+    const berth = homeBerth(st, seed), heading = headingOf(berth.x - at.x, berth.z - at.z);
+    // (WRITTEN: her first boat out there, at its helm, her bow toward home, her ships lying by it.)
+    contentOf(st.e, fleet)?.ships().forEach((s, i) => s.ship !== 'first' && contentOf(st.e, fleet)!.lay(s.ship, at.x + 5 * (i + 1), at.z, heading));
+    state.voyage = { x: at.x, z: at.z, heading };
     return { x: at.x, z: at.z, zoom: 2.2, on: 'boat' };
   },
   up: (lc) => {
