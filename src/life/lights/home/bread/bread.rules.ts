@@ -17,24 +17,37 @@
 // the mist), nor a scene's. What they cost is spent outside the world (`s.lost.blocks`, as a Stall's Block is) and
 // given back when a square of hers is taken up: what is charged always matches her squares standing.
 //
-// Its bag (`state.content['bread']`): her Garden squares (cell keys) and the Blocks charged for them.
+// (Home 39) A field pays by its size, without end, so a square costs more the more she has: four for a Block up to the first
+// FIELD.steps, then two, then one. What an older save had laid (`old`) stays as it was charged, and comes back at that.
+//
+// Its bag (`state.content['bread']`): her Garden squares (cell keys), the Blocks charged for them, and `old`.
 
 import type { CellKey } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import { editCost, squaresToBlocks } from '@/empire/lights/shared/blocks';
 import { defineRules } from '@/empire/lights/shared/content';
 
-/** Garden squares one Block lays (Derek: "a batch of four … only costs one block"). */
-export const FIELD = { squares: 4 } as const;
+/** Garden squares one Block lays (Derek: "a batch of four … only costs one block"); (Home 39) how many lie at each price: [up to, squares a Block]. */
+export const FIELD = { squares: 4, steps: [[16, 4], [64, 2], [Infinity, 1]] } as const;
 
-/** The Blocks `n` of her Garden squares cost. */
-export const fieldBlocks = (n: number): number => Math.ceil(Math.max(0, n) / FIELD.squares);
+function price(n: number): number {
+  let sum = 0, from = 0;
+  for (const [to, each] of FIELD.steps) {
+    sum += Math.max(0, Math.min(n, to) - from) / each;
+    from = to;
+  }
+  return sum;
+}
+/** The Blocks `n` of her Garden squares cost, `old` of them laid before a bigger field cost more. */
+export const fieldBlocks = (n: number, old = 0): number => (n <= old ? Math.ceil(Math.max(0, n) / FIELD.squares) : Math.ceil(old / FIELD.squares + price(n) - price(old) - 1e-9));
 
 export interface BreadBag {
   /** Her Garden squares (cell keys). */
   mine: number[];
   /** Blocks charged for them so far (in `s.lost.blocks`). */
   charged: number;
+  /** Squares laid before Home 39, at four for a Block. */
+  old: number;
 }
 
 export interface Bread {
@@ -54,11 +67,13 @@ export default defineRules<BreadBag, Bread>({
     const o = (saved && typeof saved === 'object' ? saved : null) as Record<string, unknown> | null;
     const mine = Array.isArray(o?.mine) ? [...new Set(o.mine.filter((c): c is number => typeof c === 'number' && Number.isInteger(c) && c >= 0))] : [];
     const charged = typeof o?.charged === 'number' && Number.isInteger(o.charged) && o.charged >= 0 ? o.charged : 0;
-    return { mine, charged };
+    const old = typeof o?.old === 'number' && Number.isInteger(o.old) && o.old >= 0 ? o.old : mine.length;
+    return { mine, charged, old };
   },
   install({ ctx, bag }) {
     const s = ctx.s;
     const mine = new Set<number>(bag.mine);
+    const costOf = (n: number): number => fieldBlocks(mine.size + n, bag.old) - fieldBlocks(mine.size, bag.old);
     /** Squares her hand was allowed to lay, each with the world it was asked against: hers once Garden in a later one. */
     const pending = new Map<CellKey, World | null>();
 
@@ -78,7 +93,7 @@ export default defineRules<BreadBag, Bread>({
           blocks += c.blocks;
           squares += c.squares;
         }
-        const extra = fieldBlocks(mine.size + fresh.size) - fieldBlocks(mine.size);
+        const extra = costOf(fresh.size);
         if (extra > 0 && extra + blocks + squaresToBlocks(squares) > ctx.blocksLeft()) {
           cut = i;
           break;
@@ -112,7 +127,7 @@ export default defineRules<BreadBag, Bread>({
           mine.delete(c);
           changed = true;
         }
-      const want = fieldBlocks(mine.size);
+      const want = fieldBlocks(mine.size, bag.old);
       if (want !== bag.charged) {
         s.lost.blocks += want - bag.charged;
         bag.charged = want;
@@ -130,7 +145,7 @@ export default defineRules<BreadBag, Bread>({
       api: {
         perBlock: FIELD.squares,
         squares: () => mine.size,
-        costOf: (n) => fieldBlocks(mine.size + n) - fieldBlocks(mine.size),
+        costOf,
       },
     };
   },

@@ -3,6 +3,10 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('tells', {
   en: {
+    'tells.own': '{n} a minute by itself',
+    'tells.roads': { one: '{n} house by road: +{p}%', other: '{n} houses by road: +{p}%' },
+    'tells.roads-full': { one: '{n} house by road: +{p}%, all it can serve', other: '{n} houses by road: +{p}%, all it can serve' },
+    'tells.roads-none': '+{p}% for each house joined by road',
     'tells.reach': '×{k} for {towns} and {lights}',
     'tells.reach-none': 'Pays a fifth more for each town that joins you and each lighthouse you light',
     'tells.towns': { one: '{n} town', other: '{n} towns' },
@@ -16,6 +20,10 @@ export default defineLines('tells', {
     'tells.wall': 'Wall',
   },
   zh: {
+    'tells.own': '自身每分钟 {n}',
+    'tells.roads': { one: '路连 {n} 座房子：+{p}%', other: '路连 {n} 座房子：+{p}%' },
+    'tells.roads-full': { one: '路连 {n} 座房子：+{p}%，已到上限', other: '路连 {n} 座房子：+{p}%，已到上限' },
+    'tells.roads-none': '每座有路相连的房子：+{p}%',
     'tells.reach': '{towns}、{lights}：×{k}',
     'tells.reach-none': '每有一座城镇加入、每点亮一座灯塔，收入就再多五分之一',
     'tells.towns': { one: '{n} 座城镇', other: '{n} 座城镇' },
@@ -29,6 +37,10 @@ export default defineLines('tells', {
     'tells.wall': '城墙',
   },
   es: {
+    'tells.own': '{n} por minuto por sí solo',
+    'tells.roads': { one: '{n} casa por camino: +{p}%', many: '{n} casas por camino: +{p}%', other: '{n} casas por camino: +{p}%' },
+    'tells.roads-full': { one: '{n} casa por camino: +{p}%, no atiende más', many: '{n} casas por camino: +{p}%, no atiende más', other: '{n} casas por camino: +{p}%, no atiende más' },
+    'tells.roads-none': '+{p}% por cada casa unida por camino',
     'tells.reach': '×{k} por {towns} y {lights}',
     'tells.reach-none': 'Paga una quinta parte más por cada ciudad que se te une y cada faro que enciendes',
     'tells.towns': { one: '{n} ciudad', many: '{n} ciudades', other: '{n} ciudades' },
@@ -42,6 +54,10 @@ export default defineLines('tells', {
     'tells.wall': 'Muralla',
   },
   fr: {
+    'tells.own': '{n} par minute à lui seul',
+    'tells.roads': { one: '{n} maison par la route : +{p} %', many: '{n} maisons par la route : +{p} %', other: '{n} maisons par la route : +{p} %' },
+    'tells.roads-full': { one: '{n} maison par la route : +{p} %, c’est le maximum', many: '{n} maisons par la route : +{p} %, c’est le maximum', other: '{n} maisons par la route : +{p} %, c’est le maximum' },
+    'tells.roads-none': '+{p} % par maison reliée par la route',
     'tells.reach': '×{k} pour {towns} et {lights}',
     'tells.reach-none': 'Rapporte un cinquième de plus pour chaque ville qui vous rejoint et chaque phare allumé',
     'tells.towns': { one: '{n} ville', many: '{n} villes', other: '{n} villes' },
@@ -55,6 +71,10 @@ export default defineLines('tells', {
     'tells.wall': 'Muraille',
   },
   pt: {
+    'tells.own': '{n} por minuto por si só',
+    'tells.roads': { one: '{n} casa por estrada: +{p}%', many: '{n} casas por estrada: +{p}%', other: '{n} casas por estrada: +{p}%' },
+    'tells.roads-full': { one: '{n} casa por estrada: +{p}%, não atende mais', many: '{n} casas por estrada: +{p}%, não atende mais', other: '{n} casas por estrada: +{p}%, não atende mais' },
+    'tells.roads-none': '+{p}% por casa ligada por estrada',
     'tells.reach': '×{k} por {towns} e {lights}',
     'tells.reach-none': 'Rende um quinto a mais para cada cidade que se junta a você e cada farol que você acende',
     'tells.towns': { one: '{n} cidade', many: '{n} cidades', other: '{n} cidades' },
@@ -68,6 +88,10 @@ export default defineLines('tells', {
     'tells.wall': 'Muralha',
   },
   ja: {
+    'tells.own': 'それだけで毎分 {n}',
+    'tells.roads': { one: '道でつながる家{n}軒：+{p}%', other: '道でつながる家{n}軒：+{p}%' },
+    'tells.roads-full': { one: '道でつながる家{n}軒：+{p}%（これで満員）', other: '道でつながる家{n}軒：+{p}%（これで満員）' },
+    'tells.roads-none': '道でつながる家1軒ごとに +{p}%',
     'tells.reach': '{towns}と{lights}で ×{k}',
     'tells.reach-none': '町が仲間になるたび、灯台をともすたびに、収入が5分の1ずつ増える',
     'tells.towns': { one: '町{n}つ', other: '町{n}つ' },
@@ -81,6 +105,10 @@ export default defineLines('tells', {
     'tells.wall': '城壁',
   },
   ko: {
+    'tells.own': '자체로 분당 {n}',
+    'tells.roads': { one: '길로 이어진 집 {n}채: +{p}%', other: '길로 이어진 집 {n}채: +{p}%' },
+    'tells.roads-full': { one: '길로 이어진 집 {n}채: +{p}%, 최대예요', other: '길로 이어진 집 {n}채: +{p}%, 최대예요' },
+    'tells.roads-none': '길로 이어진 집마다 +{p}%',
     'tells.reach': '{towns}, {lights}: ×{k}',
     'tells.reach-none': '마을이 합류할 때마다, 등대를 밝힐 때마다 수입이 5분의 1씩 늘어요',
     'tells.towns': { one: '마을 {n}곳', other: '마을 {n}곳' },
@@ -94,6 +122,10 @@ export default defineLines('tells', {
     'tells.wall': '성벽',
   },
   de: {
+    'tells.own': '{n} pro Minute für sich',
+    'tells.roads': { one: '{n} Haus an der Straße: +{p} %', other: '{n} Häuser an der Straße: +{p} %' },
+    'tells.roads-full': { one: '{n} Haus an der Straße: +{p} %, mehr geht nicht', other: '{n} Häuser an der Straße: +{p} %, mehr geht nicht' },
+    'tells.roads-none': '+{p} % für jedes Haus, das eine Straße verbindet',
     'tells.reach': '×{k} für {towns} und {lights}',
     'tells.reach-none': 'Bringt für jede Stadt, die sich dir anschließt, und jeden entzündeten Leuchtturm ein Fünftel mehr',
     'tells.towns': { one: '{n} Stadt', other: '{n} Städte' },
@@ -107,6 +139,10 @@ export default defineLines('tells', {
     'tells.wall': 'Mauer',
   },
   tr: {
+    'tells.own': 'kendi başına dakikada {n}',
+    'tells.roads': { one: 'Yolla bağlı {n} ev: +%{p}', other: 'Yolla bağlı {n} ev: +%{p}' },
+    'tells.roads-full': { one: 'Yolla bağlı {n} ev: +%{p}, daha fazlasına yetmez', other: 'Yolla bağlı {n} ev: +%{p}, daha fazlasına yetmez' },
+    'tells.roads-none': 'Yolla bağlanan her ev için +%{p}',
     'tells.reach': '{towns} ve {lights} için ×{k}',
     'tells.reach-none': 'Sana katılan her kasaba ve yaktığın her fener için beşte bir fazla kazandırır',
     'tells.towns': { one: '{n} kasaba', other: '{n} kasaba' },
