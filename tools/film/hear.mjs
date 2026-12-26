@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-/* global Buffer, setTimeout, setInterval, performance, AudioNode, AudioContext, MediaRecorder, FileReader, Blob */
+/* global Buffer, setTimeout, setInterval, performance, AudioNode, AudioContext, MediaRecorder, FileReader, Blob, localStorage */
 // What a prepared scene sounds like, recorded as the game plays it (nothing is heard here: the browser is headless and muted).
 //
-//   tools/turn.sh gpu node tools/film/hear.mjs <scene> [--seconds 20] [--keys "0:w 3:Shift 9:click"] [--label name] [--calls]
+//   tools/turn.sh gpu node tools/film/hear.mjs <scene> [--seconds 20] [--keys "0:w 3:Shift 9:click"] [--label name] [--calls] [--nomusic]
 //
 // `--keys`: at that second of the recording a key goes down (`-w`: up again; `click`: the mouse, in the middle; `helm`: her helm is taken; `ui=name`: the button with that data-ui is clicked; `at=x,y`: the mouse there, of 960 by 600).
 // Writes .context/film/<label>/sound.wav, wave.png and report.json (what music played when; which sounds were asked for, when, and which were not heard).
@@ -40,6 +40,7 @@ try {
       return was.call(this, d, ...r);
     };
   });
+  if (flags.nomusic) await page.addInitScript((k) => localStorage.setItem(k, '0'), 'little-city.music-volume');
   await page.goto(`${server.url}/?empire=new&ready=${scene}&seed=${flags.seed ?? 7}`, { waitUntil: 'commit', timeout: 60000 });
   await page.waitForFunction(() => window.__lc?.sea && (!document.querySelector('.lc-loading') || document.querySelector('.lc-loading').dataset.state === 'done'), null, { timeout: 100000, polling: 200 });
   // (A key that does nothing: the first gesture, which lets sound begin.)

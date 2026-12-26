@@ -88,14 +88,14 @@ export function bedOf(a: About, w: Pick<Weather, 'wind' | 'rain' | 'rough' | 'st
   const hush = o.calm ? 1 : 0;
   const shore = (1 + 0.7 * w.rough) * near;
   return {
-    murmur: o.calm ? 0.5 * up(a.town, 0.07) * (0.28 + 0.72 * o.light) * (1 - 0.5 * w.rain) * near : 0,
-    birds: hush * 0.4 * up(a.trees + 0.12 * a.green, 0.1) * o.light * dry * (1 - 0.7 * o.cold) * near * (o.helm ? 0.6 : 1),
-    crickets: hush * 0.34 * up(a.green + a.trees, 0.3) * (1 - o.light) ** 2 * dry * warm * near,
-    leaves: hush * 0.6 * up(a.trees, 0.08) * (0.12 + 0.88 * w.wind) * near,
+    murmur: o.calm ? 0.95 * up(a.town, 0.03) * (0.28 + 0.72 * o.light) * (1 - 0.5 * w.rain) * near : 0,
+    birds: hush * 0.8 * up(a.trees + 0.12 * a.green, 0.1) * o.light * dry * (1 - 0.7 * o.cold) * near * (o.helm ? 0.6 : 1),
+    crickets: hush * 0.7 * up(a.green + a.trees, 0.3) * (1 - o.light) ** 2 * dry * warm * near,
+    leaves: hush * 1.1 * up(a.trees, 0.08) * (0.12 + 0.88 * w.wind) * near,
     // (One shore at a time: the nearer kind.)
-    surf: a.sand >= a.rock ? 0.55 * up(a.sand, 0.1) * shore : 0,
-    rocks: a.rock > a.sand ? 0.5 * up(a.rock, 0.12) * shore : 0,
-    fire: 0.6 * o.fire * near,
+    surf: a.sand >= a.rock ? 0.95 * up(a.sand, 0.08) * shore : 0,
+    rocks: a.rock > a.sand ? 0.9 * up(a.rock, 0.1) * shore : 0,
+    fire: 1.1 * o.fire * near,
   };
 }
 
@@ -172,7 +172,7 @@ export function createAround(play: (id: SoundId, at: At | null, o?: Asked) => vo
         // (Eased: the next look's columns are others, and the voices must not flicker with them.)
         if (about) for (const k of ['town', 'trees', 'sand', 'rock', 'green'] as const) fresh[k] = about[k] + (fresh[k] - about[k]) * 0.4;
         about = fresh;
-        const hearth = e.lights().find((l) => l.id === 'fire');
+        const hearth = e.litWater().find((l) => l.id === 'fire');
         const fire = hearth && !o.helm ? 1 / (1 + (Math.hypot(hearth.x - d.ear.x, hearth.z - d.ear.z) / 5) ** 2) * (1 - 0.6 * light) : 0;
         const high = Math.max(d.ear.far, Math.min(1, d.ear.y / 14));
         const want = bedOf(about, w, { light, cold, helm: o.helm, high, calm: o.calm, fire });
