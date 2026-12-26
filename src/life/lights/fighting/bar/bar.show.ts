@@ -16,6 +16,7 @@ import type { EyePose } from '@/render/api';
 import type { Foe } from '@/empire/lights/fighting/foes';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
+import jobs from '@/life/lights/sea/jobs/jobs.rules';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import gun from '@/life/lights/sea/acts/gun.rules';
@@ -42,6 +43,9 @@ const LINGER = 0.9;
 const NEAR = 32;
 /** CSS pixels round the crosshair a ship's middle is still under her aim, at least. */
 const AIM = 46;
+
+/** (Home 38) The raider with a price on it goes by its own name (../../sea/jobs/jobs.rules.ts). */
+const RAIDER = 'warship-bounty';
 
 const PLAIN: Readonly<Record<string, () => string>> = {
   sloop: () => sloopLines.line('sloop.name'),
@@ -178,7 +182,7 @@ function draw(b: Bar, v: BarView): void {
 }
 
 /** The plain foes near her, a foe an owner. */
-function plainFoes(foes: readonly Foe[], her: { x: number; z: number }): BarFoe[] {
+function plainFoes(foes: readonly Foe[], her: { x: number; z: number }, raider: string | undefined): BarFoe[] {
   const by = new Map<string, Foe[]>();
   for (const f of foes) {
     if (!PLAIN[f.owner] || f.town !== undefined || Math.hypot(f.x - her.x, f.z - her.z) > NEAR) continue;
@@ -188,7 +192,7 @@ function plainFoes(foes: readonly Foe[], her: { x: number; z: number }): BarFoe[
     if (l) l.push(f);
     else by.set(f.owner, [f]);
   }
-  return [...by].map(([owner, l]) => ({ id: owner, ships: l.map((f) => ({ id: f.id, name: PLAIN[owner]!(), x: f.x, z: f.z, left: f.hits - f.taken, of: f.hits, sunk: f.taken >= f.hits })) }));
+  return [...by].map(([owner, l]) => ({ id: owner, ships: l.map((f) => ({ id: f.id, name: (f.id === RAIDER ? raider : undefined) ?? PLAIN[owner]!(), x: f.x, z: f.z, left: f.hits - f.taken, of: f.hits, sunk: f.taken >= f.hits })) }));
 }
 
 /** The ship under her aim: the one whose middle lies nearest the crosshair, within its own half length as seen. */
@@ -394,7 +398,7 @@ export default defineSystem<State>({
       st.hitAt = f.at;
       if (f.hit && f.foe) hit = f.foe;
     }
-    const all = [...foeBarsOf(st.stage), ...plainFoes(g?.foes() ?? [], her)];
+    const all = [...foeBarsOf(st.stage), ...plainFoes(g?.foes() ?? [], her, contentOf(e, jobs)?.bounty?.name)];
     const had = all.find((f) => f.id === st.had) ?? null;
     const of = st.had ? (st.ships.get(st.had) ?? null) : null;
     const shown = !!st.el && !st.el.hidden;

@@ -165,6 +165,17 @@ export const PAY = {
   /** Wonders held by guns alone: all their gold, shared among the guns as they fall. */
   gunWonders: { 'star-fortress': 7000, 'sea-wall': 7000, babel: 18000 } as Readonly<Record<string, number>>,
 
+  /**
+   * (Home 38) The work that is always there again (src/life/lights/sea/jobs), by its water: a cargo carried (each way), the
+   * price on a named raider (none in the first water), a raft of wreckage washed in. With what swims and is fished, about what
+   * comes back on a trip of each stage (docs/studio/economy/model.py AGAIN_SHARE).
+   */
+  jobs: {
+    cargo: [75, 225, 400, 950, 2000] as ByStage,
+    bounty: [0, 450, 850, 2000, 4100] as ByStage,
+    washed: [45, 100, 180, 420, 900] as ByStage,
+  },
+
   // ── Races (once each; a race won again pays only its entry back) ──
   races: {
     /** The one long race on the board now (Sea 44): it pays what the two short ones before it did. */

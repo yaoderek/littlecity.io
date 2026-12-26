@@ -28,6 +28,8 @@ import { watchedFoes } from '../../lighthouses/chart';
 import { chartShare } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import shopRules from '../shop/shop.rules';
+import jobs from '../jobs/jobs.rules';
+import jobLines from '../jobs/jobs.lines';
 import { huntNow } from '../treasure/hunt';
 import { DOCK } from '../race/dock';
 import { raceNow } from '../race/race';
@@ -88,6 +90,10 @@ export function chartSource(h: ChartHost): ChartSource {
       }
       // (Fighting 27) A ship of hers the Harpooners hold, where it lies: hers once its guard is beaten.
       for (const c of contentOf(empire, harpoonerRules)?.captives ?? []) dots.push({ x: c.x, z: c.z, tone: c.free ? 'gold' : 'red', name: harpoonerLines.line('harpooners.captive-mark'), rank: RANK.town });
+      // (Home 38) The merchant with a cargo, and the raider with a price on it.
+      const work = contentOf(empire, jobs), boat = work?.merchant(), raider = work?.raider();
+      if (boat) dots.push({ x: boat.x, z: boat.z, tone: 'gold', name: jobLines.line('jobs.merchant'), rank: RANK.town });
+      if (raider) dots.push({ x: raider.x, z: raider.z, tone: 'red', name: work!.bounty!.name, rank: RANK.town });
       // (Sea 44) The racers' dock, once come upon.
       if (contentOf(empire, raceRules)?.seen) dots.push({ x: DOCK.x, z: DOCK.z, tone: 'gold', name: raceLines.line('race.dock'), rank: RANK.town });
       // (Home 30) The light the Missions ask for next (../../../../ui/lights/guide/next-light.ts: from chapter 4, or once one is lit).
