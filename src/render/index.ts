@@ -3025,9 +3025,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   const drawItem = (it: DrawnItem, item: Prop | Actor, span: number): void => {
     const category = it.mover ? 'actor' : 'prop', mesh = itemMesh(item, category, span);
+    // (Before it is packed: it reads the mesh, whose loose arrays go then.)
+    slots.setKind(it.slot, itemKind(item.type, mesh));
     if (it.mover) putMover(`i:${item.id}`, it.hash, mesh, it.slot);
     else dynamic.pool.put(`i:${item.id}`, it.hash, mesh, it.slot);
-    slots.setKind(it.slot, itemKind(item.type, mesh));
     it.drawn = true;
     it.span = span;
     // (Platform 35) On a big world the pools have it packed, for a lost context too: of its drawing only the frames it
