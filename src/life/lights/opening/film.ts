@@ -65,7 +65,7 @@ const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
 /** Seconds the title takes to go after a tap. */
 const HUSH = 0.3;
 /** Seconds, at most, the loading drawing waits for the film's first picture; the dark for all that comes after it, and for the game's own start; the wave for the beach. */
-const PATIENCE = { begin: 8, night: 7, game: 3, beach: 6 } as const;
+const PATIENCE = { begin: 8, night: 18, game: 3, beach: 6 } as const;
 /** Seconds the loading page takes to go down into the dark, and the dark to come off the film. */
 const DARK = 0.35, OFF = 0.15;
 /** The film's second, just before the great lamp is lit, at which its clock waits for what is not built yet. */
