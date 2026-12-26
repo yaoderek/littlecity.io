@@ -32,7 +32,12 @@ function fakeGl() {
     },
     deleteBuffer: (b: FakeBuffer | null): void => void (b && (b.deleted = true)),
     bindBuffer: (t: number, b: FakeBuffer | null): void => void bound.set(t, b),
-    bufferData: (t: number, size: number): void => void (live(t).bytes = new Uint8Array(size)),
+    bufferData(t: number, what: number | (ArrayBufferView & { BYTES_PER_ELEMENT: number }), _use?: number, from = 0, n = 0): void {
+      if (typeof what === 'number') return void (live(t).bytes = new Uint8Array(what));
+      live(t).bytes = new Uint8Array(what.buffer, what.byteOffset + from * what.BYTES_PER_ELEMENT, n * what.BYTES_PER_ELEMENT).slice();
+      gl.sent += live(t).bytes.length;
+      gl.calls++;
+    },
     bufferSubData(t: number, dst: number, src: ArrayBufferView & { BYTES_PER_ELEMENT: number }, srcOffset: number, length: number): void {
       if (!(length > 0)) throw new Error('a length of 0 sends the rest of the array');
       const per = src.BYTES_PER_ELEMENT, from = new Uint8Array(src.buffer, src.byteOffset + srcOffset * per, length * per), b = live(t);
