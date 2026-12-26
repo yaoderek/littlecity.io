@@ -73,7 +73,7 @@ import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, ste
 import { paperOf, seasonFrame, seasonGrade } from './season';
 import { slice } from '@/core/slices';
 import { FrameShare } from './frame-work';
-import { hazy, PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
+import { PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { ballAt, sidesOf } from './cull';
 import { firstCorner } from './first-corner';
 import { GroundPatch, texelsOf } from './ground-patch';
@@ -86,6 +86,7 @@ import { createFirstDraws, type FirstDraw, type FirstDraws } from './first-draws
 import { stillScene } from './still-scene';
 import { frontAt, SEEN_EASE, type MistRect } from './mist';
 import { stepClaim } from './claim';
+import { isHazy } from './card-pool';
 import { Ease, MistFields } from './mist-fields';
 import type { PieceMaker } from './pieces';
 import { registriesFor, type Registries } from './registries';
@@ -1243,7 +1244,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return caps;
   });
   const putMover = (key: string, hash: number, mesh: MeshData, slot: number): void => {
-    const [to, other] = hazy(mesh) ? [haze, movers] : [movers, haze];
+    const [to, other] = isHazy(mesh) ? [haze, movers] : [movers, haze];
     other.pool.remove(key);
     to.pool.put(key, hash, mesh, slot);
   };

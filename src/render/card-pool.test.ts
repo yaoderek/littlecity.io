@@ -5,8 +5,8 @@ import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { hash } from '@/core/rand';
 import { MeshBuilder, PATTERN } from '@/gen/mesh';
-import type { CardPool } from './card-pool';
-import { packSteps, VertexPool } from './pool';
+import { CardPool } from './card-pool';
+import { packRange, packSteps, VertexPool } from './pool';
 import { PoolMesh } from './poolmesh';
 
 class FakeBuffer {
@@ -266,4 +266,17 @@ describe('a pool kept on the card alone', () => {
     p.sync();
     same(p, page);
   });
+});
+
+test('a kept mesh, its loose arrays let go, is packed again the same bytes when somebody has read it', () => {
+  const mesh = new MeshBuilder().setColor([13, 200, 77]).tri([0, 0, 0], [0.3, 0, 1], [1, 0.7, 0]).tri([2, 0, 0], [2, 1, 1], [1, 0.2, 5]).build();
+  const n = mesh.position.length / 3, pack = (m: typeof mesh) => {
+    const p = { normal: new Int8Array(n * 4), color: new Uint8Array(n * 4), ink: new Uint16Array(n * 2) };
+    packRange(p, 0, m, 0, n);
+    return p;
+  };
+  const before = pack(mesh), pool = new CardPool(true);
+  pool.put('a', 0, mesh);
+  expect(Object.getOwnPropertyDescriptor(mesh, 'normal')!.get).toBeDefined();
+  expect(pack({ ...mesh })).toEqual(before);
 });
