@@ -31,7 +31,7 @@ import './harbour-mission.css';
 export const HARBOUR_ROW = 'guard-harbour';
 /** Seconds "Your Cannon got one!" stands; places that glow; columns between two; columns of open sea a good one looks over. */
 const T = { got: 6 } as const;
-const PLACES = { most: 5, apart: 3, sees: 9, from: 22 } as const;
+const PLACES = { most: 5, kept: 16, again: 0.3, apart: 3, sees: 9, from: 22 } as const;
 const NS = 'http://www.w3.org/2000/svg';
 
 export interface HarbourMission {
@@ -49,6 +49,8 @@ export function createHarbourMission(o: {
   /** Her landing's fire. */
   home(): { x: number; z: number } | null;
   can(e: Edit): boolean;
+  /** The top of the ground at a square is seen and clicked from the view as it is now. */
+  seen(cell: CellKey): boolean;
   /** The first raid's tools are being shown. */
   teaching(): boolean;
   tray(): { select(id: ItemId): void; inHand: ItemId | null } | null;
@@ -105,15 +107,22 @@ export function createHarbourMission(o: {
       }
     near.sort((a, b) => a.s - b.s);
     for (const p of near) {
-      if (cells.length >= PLACES.most) break;
+      if (cells.length >= PLACES.kept) break;
       if (cells.some((c) => Math.hypot(keyX(c) - p.x, keyZ(c) - p.z) < PLACES.apart)) continue;
       const cell = key(p.x, h(p.x, p.z), p.z);
       if (!world.blocks.has(cell) && !world.floors.has(cell) && o.can({ type: 'placeBlock', cell, kind: 'cannon', color: 'auto', from: null })) cells.push(cell);
     }
     return cells;
   };
+  /** Those in sight (behind a house a square would lie on its roof, and a click there on the house), looked at again as the view turns. */
+  let sight: { at: number; of: readonly CellKey[]; cells: CellKey[] } = { at: -Infinity, of: [], cells: [] };
+  const inSight = (): readonly CellKey[] => {
+    const of = places();
+    if (sight.of !== of || now() - sight.at > PLACES.again) sight = { at: now(), of, cells: of.filter((c) => o.seen(c)).slice(0, PLACES.most) };
+    return sight.cells;
+  };
   const drawPlaces = (on: boolean): void => {
-    const cells = on ? places() : [];
+    const cells = on ? inSight() : [];
     glow.style.display = cells.length ? '' : 'none';
     if (!cells.length) return;
     glowPath.setAttribute('d', cells.map((c) => {
@@ -144,7 +153,7 @@ export function createHarbourMission(o: {
         return true;
       }
       o.tray()?.select(asks === 'mortar' ? 'mortar' : 'cannon');
-      const at = places()[0];
+      const at = inSight()[0] ?? places()[0];
       if (at !== undefined) o.look(keyX(at) + 0.5, keyZ(at) + 0.5);
       return true;
     },

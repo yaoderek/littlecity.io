@@ -674,6 +674,13 @@ export function createLightsUi(o: {
         town: () => ({ world: o.game.world, height: o.game.shape.terrain.height }),
         home: () => o.host.guide?.fire ?? null,
         can: (e) => o.game.can(e).ok,
+        seen: (c) => {
+          const top = (dx: number, dz: number): boolean => {
+            const [x, y] = seenOnScreen(view as never, [keyX(c) + dx, keyY(c) * CELL_H + 0.02, keyZ(c) + dz]), ray = view.screenToRay?.(x, y);
+            return !!ray && pickCell(ray, o.game.world, o.game.shape.terrain)?.target === c;
+          };
+          return top(0.5, 0.5) && top(0.2, 0.2) && top(0.8, 0.8);
+        },
         teaching: () => raidTools?.teaching ?? false,
         tray: () => (tray ? { select: (id) => tray!.select(id), inHand: tray.state.idle ? null : tray.state.item } : null),
         screen: (p) => seenOnScreen(view as never, p),

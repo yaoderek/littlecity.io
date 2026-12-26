@@ -18,7 +18,7 @@
 // Kept with the empire (`state.ships`): where each idle ship lies ('yard' or 'quay') and (an old save) the skiff's place.
 
 import { canvasBox, under } from '@/life/lights/boxes';
-import { CELL_H, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
+import { CELL_H, key, keyX, keyY, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import { isBoathouse, type Empire } from '@/empire/lights-api';
 import { t } from '@/i18n';
@@ -36,7 +36,9 @@ import { landDistance } from '@/world/big/finds';
 import { traderWay } from '@/world/big/towns';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
 import { PART_OF } from '@/empire/lights/sea/yard';
-import { YardHover, yardBoxes, yardHit, yardOnScreen } from './yard-hover';
+import type { Yard } from '@/empire/lights-api';
+import { rayBox, YardHover, yardBoxes, yardHit, yardOnScreen, type Pointed } from './yard-hover';
+import { isGun } from '@/core/guns';
 import { landingFor, type Landing } from '../towns/landing';
 import { Director } from './director';
 import { fleetOf } from './fleet.system';
@@ -317,7 +319,7 @@ export function startShips(host: ShipsHost): Ships {
     const out: TapTarget[] = [];
     for (const y of director.yards) {
       if (y.pieces?.length || 'house' in y) {
-        out.push({ hit: (o, d) => yardHit(y, o, d), act: () => host.openYard?.(y.key), card: true, shows: true });
+        out.push({ hit: (o, d) => yardMet(y, o, d), act: () => host.openYard?.(y.key), card: true, shows: true });
         continue;
       }
       const g = yardGeo(y.key);
@@ -328,6 +330,18 @@ export function startShips(host: ShipsHost): Ships {
     }
     return out;
   });
+  // (Fighting 40) A gun of hers on a yard's roof is met before the yard: its own tag and its own click.
+  function yardMet(y: Pointed & Pick<Yard, 'grow'>, o: Parameters<typeof rayBox>[0], d: Parameters<typeof rayBox>[1]): number | null {
+    const k = yardHit(y, o, d);
+    if (k === null) return null;
+    const blocks = host.world().blocks;
+    const gun = yardBoxes(y).some((b) => {
+      // (The square on top of the piece: a box's top is its last storey's, and the roof's room.)
+      const at = Math.floor(b.y1 / CELL_H + 1e-6);
+      return [at - 1, at].some((l) => isGun(blocks.get(key(b.x0, l, b.z0))?.kind) && rayBox(o, d, { ...b, y0: l * CELL_H, y1: (l + 1) * CELL_H }) !== null);
+    });
+    return gun ? null : k;
+  }
   // (Sea 34) The yard under the pointer in the builder's view glows, with its tag (a ship of hers under it glows instead).
   const yardHover = new YardHover(host.parent);
   let pointer: { x: number; y: number } | null = null;
@@ -348,7 +362,7 @@ export function startShips(host: ShipsHost): Ships {
         const d = { x: ray.dir[0] / l, y: ray.dir[1] / l, z: ray.dir[2] / l };
         let best = Infinity;
         for (const y of director.yards) {
-          const k = y.pieces?.length || 'house' in y ? yardHit(y, o, d) : null;
+          const k = y.pieces?.length || 'house' in y ? yardMet(y, o, d) : null;
           if (k !== null && k < best) [best, key] = [k, y.key];
         }
         const y = key ? director.yards.find((x) => x.key === key) : null;
