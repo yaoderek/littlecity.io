@@ -34,6 +34,8 @@ export const JOBS = {
   reach: 7,
   /** The nearest a cargo is carried (columns from home). */
   least: 60,
+  /** Columns a load is kept from a fort whose nation is not beaten. */
+  fort: 75,
   /** Columns round a raider's place it hunts in. */
   waters: 30,
 } as const;
@@ -133,7 +135,7 @@ export default defineRules<JobsBag, Jobs>({
       for (let r = least; r <= most; r += 3)
         for (let i = 0; i < 16; i++) {
           const px = x + Math.sin((i / 16) * TAU) * r, pz = z + Math.cos((i / 16) * TAU) * r;
-          if (wet(ctx, px, pz, 5) && !hulls.some((h) => Math.hypot(h.x - px, h.z - pz) < 6)) return { x: px, z: pz };
+          if (wet(ctx, px, pz, 5) && !s.forts.some((f) => !s.nations[f.id]?.beaten && Math.hypot(f.x - px, f.z - pz) < JOBS.fort) && !hulls.some((h) => Math.hypot(h.x - px, h.z - pz) < 6)) return { x: px, z: pz };
         }
       return null;
     };
@@ -231,8 +233,7 @@ export default defineRules<JobsBag, Jobs>({
         const now = s.played, b = bag.bounty, w = b ? warshipOf(ctx, ID) : null;
         if (b && w?.sunk) {
           bag.bounty = null;
-          bag.nextBounty = now + JOBS.bountyAgain;
-          clearWarship(ctx, ID);
+          bag.nextBounty = now + JOBS.bountyAgain; // (she goes under as she is; the next is laid in her place)
           pay('bounty', b.gold, w.x, w.z, b.name);
         } else if (b && !w) lay();
         // (What follows looks over the water: once a second is enough.)
