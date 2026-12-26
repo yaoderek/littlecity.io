@@ -24,8 +24,8 @@
 //   topsails  her pace × GEAR_FX.topsails.pace, her turn × GEAR_FX.topsails.turn (at her helm)
 //   rudder    a big rudder: her turn × GEAR_FX.rudder (at her helm)
 //   plating   iron plating: her hull's hits × GEAR_FX.plating.hull (rounded), her pace × GEAR_FX.plating.pace
-//   pumps     at sea and out of a fight (no hit on her for GEAR_FX.pumps seconds, no foe laying a gun on her) she
-//             mends a hit every GEAR_FX.pumps seconds (the duel's rules)
+//   pumps     she mends a hit every GEAR_FX.pumps seconds besides what every ship mends by herself, in a fight too
+//             (src/life/lights/fighting/mends/mends.rules.ts)
 //   swivel    swivel guns: her guns' reload × GEAR_FX.swivel (her hand's gun and her fleet's)
 //   spyglass  the helm's chart reaches GEAR_FX.spyglass × as far: foes, towns and lights from twice as far
 //   hold      a big hold: the fish she nets and her trade route's gold × GEAR_FX.hold
@@ -257,7 +257,7 @@ export const chartShare = (bag: unknown, key: string | null): number => (fitted(
 /** Gold she brings in (her nets' fish, her trade route) as a share: GEAR_FX.hold with a big hold. */
 export const holdShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'hold') ? GEAR_FX.hold : 1);
 
-/** Seconds between hits her pumps mend at sea out of a fight (null: no pumps). */
+/** Seconds between hits her pumps mend, in a fight as out of one (null: no pumps). */
 export const pumpsEvery = (bag: unknown, key: string | null): number | null => (fitted(bag, key, 'pumps') ? GEAR_FX.pumps : null);
 
 /** (Sea 43) How she looks (none for a bag that is not one). */

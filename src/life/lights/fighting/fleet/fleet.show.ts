@@ -34,6 +34,9 @@ import { FIGHT_OVER } from '../duel/duel.show';
 import lines from './fleet.lines';
 import { ARC } from '../blast/arc';
 import { PierHelms } from './pier-helm';
+import { nameOf } from './home-acts';
+import homeLines from './homeward.lines';
+import { passLine } from '../../tag/passing';
 import homewardRules, { type Homeward } from './homeward.rules';
 import fleet, { type Fleet, type FleetBall, type FleetFall, type FleetShip, type FleetShipView } from './fleet.rules';
 import { readScale, ZoomedFx } from './readable';
@@ -78,6 +81,8 @@ interface State {
   hooked: Fleet | null;
   berths: Homeward | null;
   warmed: boolean;
+  /** (Sea 48) How many of the ships met by a foe on their way home have been told of. */
+  met: number;
   off: (() => void)[];
   m: number[];
 }
@@ -103,6 +108,15 @@ function asDrawn(stage: LifeStage, ships: FleetShipView[]): FleetShipView[] {
     const d = typeof s.ship === 'number' && !s.out && !s.helm ? drawn.get(s.ship) : undefined;
     // (Heading: the helm's degrees, 0 toward −z, of her drawn yaw, bow +Z.)
     return d ? { ...s, x: d.x, z: d.z, heading: ((((d.yaw * 180) / Math.PI + 180) % 360) + 360) % 360 } : s;
+  });
+}
+
+/** (Sea 48) Her ships out on trade routes, as they are drawn. */
+function tradersOut(stage: LifeStage, e: Pick<Empire, 'ships'>): FleetShipView[] {
+  const drawn = new Map(fleetOf(stage).map((d) => [d.id, d]));
+  return e.ships().flatMap((s) => {
+    const d = s.state === 'route' ? drawn.get(s.id) : undefined;
+    return d ? [{ ship: s.id, key: `${s.kind}-${s.id}`, kind: s.kind, x: d.x, z: d.z, heading: headingOfYaw(d.yaw), out: false, order: null, following: false, lies: 'sea', helm: false, guns: 0 } as FleetShipView] : [];
   });
 }
 
@@ -225,7 +239,7 @@ export default defineSystem<State>({
     const st: State = {
       stage: ctx.stage, shape: null, fx: new ZoomedFx(ctx.stage), n: 0, time: 0, ships: [], poses: new Map(),
       flights: [], spare: [], seenBalls: new WeakSet(), seenFalls: new WeakSet(), seenAims: new WeakSet(), pierHelms: new PierHelms(),
-      holds: { fight: false, quiet: 0 }, raids: null, moored: '', hooked: null, berths: null, warmed: false, off: [], m: new Array<number>(16).fill(0),
+      holds: { fight: false, quiet: 0 }, raids: null, moored: '', hooked: null, berths: null, warmed: false, met: 0, off: [], m: new Array<number>(16).fill(0),
     };
     useFleetPoses(ctx.stage, (id) => st.poses.get(id) ?? null);
     st.off.push(() => useFleetPoses(ctx.stage, null));
@@ -268,10 +282,14 @@ export default defineSystem<State>({
     const homeward = contentOf(empire, homewardRules);
     if (homeward && st.berths !== homeward) {
       st.berths = homeward;
+      st.met = homeward.met.length;
       homeward.berths((ship) => {
         if (ship === 'first') return seaOf(st.stage)?.voyage.berth ?? null;
         const m = fleetOf(st.stage).find((x) => x.id === ship)?.moor;
         return m ? { x: m.x, z: m.z, heading: headingOfYaw(m.yaw) } : null;
+      }, (ship) => {
+        const d = fleetOf(st.stage).find((x) => x.id === ship);
+        return d ? { x: d.x, z: d.z, heading: headingOfYaw(d.yaw) } : null;
       });
     }
     st.ships = f.ships();
@@ -310,7 +328,12 @@ export default defineSystem<State>({
     else if (h.fight && h.quiet >= FIGHT_OVER) st.raids?.holdRaids('fleet', (h.fight = false));
 
     const sea = seaOf(st.stage);
-    st.pierHelms.update(st.stage, sea?.voyage ?? null, asDrawn(st.stage, f.ships()), !sea || !!sea.hidden?.());
+    st.pierHelms.update(st.stage, sea?.voyage ?? null, asDrawn(st.stage, f.ships()), !sea || !!sea.hidden?.(), tradersOut(st.stage, empire as unknown as Pick<Empire, 'ships'>));
+    // (Sea 48) One on her way home that a foe came at: said once a journey.
+    if (homeward && st.met < homeward.met.length) {
+      const ship = homeward.met[(st.met = homeward.met.length) - 1]!;
+      passLine(st.stage, { key: 'homeward-foe', text: homeLines.line('homeward.foe', { name: nameOf(ship) }) });
+    }
   },
   dispose(st) {
     st.pierHelms.release();

@@ -31,7 +31,7 @@ export interface BoatDef {
   shallows?: number;
   /** She sees this many times as wide through the mist as her lamp alone would show her, and her chart reaches as much further. */
   sees?: number;
-  /** At sea and out of a fight she mends a hit every so many seconds. */
+  /** At sea and out of a fight she mends this many times as fast as another (Sea 48). */
   mends?: number;
   /** Great nets of her own: she fishes with nothing bought, at any pace, and hauls this many times as much. */
   nets?: number;

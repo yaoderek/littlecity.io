@@ -111,6 +111,16 @@ export const COURSE_HULL_PAD = 0.6;
 /** Seconds with no point of her way passed before it is laid again from where she is, round the hulls (they lie three columns apart). */
 export const STUCK = 5;
 
+/** Where she steers herself to. `legs` (Sea 48): the ends of her way's legs, worked out by whoever sends her; left out, the shortest way there. */
+export interface Course {
+  id: string;
+  x: number;
+  z: number;
+  legs?: readonly { x: number; z: number }[];
+  /** What the helm's hint says on the way, in place of "She sails there by herself". */
+  says?: string;
+}
+
 /**
  * (Sea 16d) What a course steers round: `solid`, and every hull within reach of her (their rectangles, widened by
  * COURSE_HULL_PAD). Only for her steering on a course; what holds her is still `stepBoat`'s.
@@ -259,8 +269,8 @@ export interface Voyage {
   /** −1 … 1, the helm's. */
   steer: number;
   /** "Sail there" (a find's card): she steers herself toward it while the helm is left alone. */
-  readonly course: { id: string; x: number; z: number } | null;
-  setCourse(c: { id: string; x: number; z: number } | null): void;
+  readonly course: Course | null;
+  setCourse(c: Course | null): void;
   /** −1 … 1, the helm's: forward (W), nothing, back (S). */
   throttle: number;
   /**
@@ -608,7 +618,9 @@ export function createVoyage(host: VoyageHost): Voyage {
   let fieldSeen = -1;
   const told = new Set<string>(rules.finds().seen);
   let wasRepaired = rules.boat.repaired;
-  let course: { id: string; x: number; z: number } | null = null;
+  let course: Course | null = null;
+  /** (Sea 48) What was held on the helm as a course with its own way began: no word to end it till it is let go and pressed anew. */
+  let kept = { steer: 0, throttle: 0 };
   /** "Sail there"'s way over the water (points every few columns), and the next one aimed at. */
   let way: { x: number; z: number }[] = [];
   let wayAt = 0;
@@ -643,6 +655,12 @@ export function createVoyage(host: VoyageHost): Voyage {
     [course, way, wayAt] = [null, [], 0];
     coming = { c: comingOf(lie), others, boat, moor: m };
     return true;
+  };
+  /** (Sea 48) Not getting on along a way that was given: round what holds her to its next point but one, and on by it. */
+  const layAgain = (c: Course): void => {
+    const rest = c.legs ? way.slice(wayAt + 4) : [], old = way;
+    layWay(rest[0] ? { x: rest[0].x - 0.5, z: rest[0].z - 0.5 } : c, v.hulls());
+    if (way !== old) way.push(...rest);
   };
   /** Her way to a place over open water (round the land, not at it, and round `hulls`), to within reach of it. */
   const layWay = (c: { x: number; z: number }, hulls: readonly Afloat[] = []): void => {
@@ -1174,7 +1192,15 @@ export function createVoyage(host: VoyageHost): Voyage {
       way = [];
       wayAt = 0;
       stuck = 0;
-      if (c) layWay(c);
+      kept = { steer: v.steer, throttle: v.throttle };
+      if (c?.legs) {
+        let a: { x: number; z: number } = boat;
+        for (const b of c.legs) {
+          const n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 3));
+          for (let k = 1; k <= n; k++) way.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+          a = b;
+        }
+      } else if (c) layWay(c);
     },
     steer: 0,
     throttle: 0,
@@ -1359,11 +1385,15 @@ export function createVoyage(host: VoyageHost): Voyage {
           boat.throttle = helm ? v.throttle : 0;
           if (course && helm) {
             // The helm taken in hand (a firm push, or S) ends the course; reached, it is done.
-            if (Math.abs(v.steer) > 0.3 || v.throttle < -0.3) {
+            // (Sea 48: with a way of its own, any fresh key does, forward too.)
+            if (Math.abs(v.steer) < 0.3) kept.steer = 0;
+            if (Math.abs(v.throttle) < 0.3) kept.throttle = 0;
+            if (course.legs ? Math.abs(v.steer - kept.steer) > 0.3 || Math.abs(v.throttle - kept.throttle) > 0.3 : Math.abs(v.steer) > 0.3 || v.throttle < -0.3) {
               course = null;
               emit('helm', null);
-            } else if (Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) < FIND_REACH - 2 || (wayAt >= way.length - 1 && (reachedNow()?.id === course.id || (way.length > 0 && Math.hypot(way[way.length - 1]!.x - boat.x, way[way.length - 1]!.z - boat.z) < 1.8)))) {
-              // Arrived: she glides to a stop beside it.
+            } else if (Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) < (!course.legs ? FIND_REACH - 2 : stuck > 3 ? LAND_REACH - 1 : 4) || (wayAt >= way.length - 1 && (reachedNow()?.id === course.id || (way.length > 0 && Math.hypot(way[way.length - 1]!.x - boat.x, way[way.length - 1]!.z - boat.z) < 1.8)))) {
+              // Arrived: she glides to a stop beside it. (Sea 48: by a way of its own, at its end, near enough to moor; a hull
+              // lying in her way there, as near as she gets.)
               const id = course.id;
               course = null;
               boat.throttle = 0;
@@ -1374,7 +1404,7 @@ export function createVoyage(host: VoyageHost): Voyage {
               // way is laid again from here, round the hulls as they lie now.
               if ((stuck += t) > STUCK) {
                 stuck = 0;
-                layWay(course, v.hulls());
+                layAgain(course);
               }
               while (wayAt < way.length - 1 && Math.hypot(way[wayAt]!.x - boat.x, way[wayAt]!.z - boat.z) < 3) {
                 wayAt++;
@@ -1385,7 +1415,7 @@ export function createVoyage(host: VoyageHost): Voyage {
               // way is laid round the land only, and a hull met head on would hold her there for ever.
               steer = steerToward(boat, aim.x, aim.z, roundHulls(solid, boat, v.hulls()));
               // Full ahead, easing off over the last columns so she comes up beside it, not past it.
-              const left = Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) - (FIND_REACH - 2);
+              const left = Math.hypot(course.x + 0.5 - boat.x, course.z + 0.5 - boat.z) - (course.legs ? 2 : FIND_REACH - 2);
               boat.throttle = Math.max(0.25, Math.min(1, left / 7));
             }
           }

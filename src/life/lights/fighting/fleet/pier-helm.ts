@@ -286,7 +286,7 @@ export class PierHelms {
   }
 
   /** Each frame, on the fleet's stage. `all`: every ship of hers as the fleet's rules see them; `hidden`: the sea's pills are put away. */
-  update(stage: LifeStage | null, voyage: Voyage | null, all: readonly FleetShipView[], hidden: boolean): void {
+  update(stage: LifeStage | null, voyage: Voyage | null, all: readonly FleetShipView[], hidden: boolean, traders: readonly FleetShipView[] = []): void {
     const view = appView();
     const w = view?.canvas?.clientWidth ?? 0, h = view?.canvas?.clientHeight ?? 0;
     const off = !voyage || hidden || inJob() || !view?.worldToScreen || !!view.getEyeCamera?.() || !w || !h || voyage.helm;
@@ -344,14 +344,15 @@ export class PierHelms {
       }
     }
     const wheel: 'first' | number = voyage.craft.kind === 'first' || voyage.craft.ship === null ? 'first' : voyage.craft.ship;
-    for (const s of pierHelmShips(all, voyage.helm, wheel)) {
+    // (Sea 48: and those out trading, to be sent home; a click on one opens her card, for her helm is not to be had.)
+    for (const s of [...pierHelmShips(all, voyage.helm, wheel), ...traders]) {
       const d = typeof s.ship === 'number' ? drawnHull(stage, s.ship) : null;
       const m = d?.m ?? frameOf(s);
       if (m) looked.push({ who: s.ship, m, parts: shipPartsOf(s.kind as ShipKind, d?.rig) });
     }
     const on = (p: P3): P2 => view!.worldToScreen!([p[0], p[1], p[2]]) as unknown as P2;
     const take = (who: Looked['who']): (() => void) => {
-      const tap = finger() ? shipTaps.get(stage) : undefined;
+      const tap = finger() || traders.some((s) => s.ship === who) ? shipTaps.get(stage) : undefined;
       if (tap) return () => tap(who === 'wheel' ? wheel : who);
       if (who === 'wheel') return () => (wheelActs.get(stage) ?? takeTheHelm)();
       // (The first boat, when another craft is the voyage's: asked for as the helm job's `true`, src/empire/jobs/helm.ts.)

@@ -635,7 +635,7 @@ export function helmJob(): HelmJob {
       if (look) hint(null);
       else if (tookBack > 0) hint(t('You have the helm'));
       else if (target.inReach?.()) hint(target.touch ? t('Within reach: tap it') : t('Within reach: click it, or press E'));
-      else if (v.course) hint(t('She sails there by herself: steer to take her yourself'));
+      else if (v.course) hint(v.course.says ?? t('She sails there by herself: steer to take her yourself'));
       // (Sea, order 03: nothing stands over the sea. The keys are shown once, on a save's first cast-off, by the
       // sea's own layer, src/life/lights/sea/start.ts; against a shore she slides, so there is no line for it.)
       else hint(null);

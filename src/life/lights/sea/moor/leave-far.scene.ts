@@ -17,12 +17,12 @@ import { homeBerth } from '../scenes';
 export const LEAVE_FAR = { out: 200, ahead: 20, astern: 16 } as const;
 
 /** Open water LEAVE_FAR.out columns from home's berth, her bow straight out from home, clear ahead and astern of her. */
-export function farFrom(st: SceneKit['st'], seed: number, out: number = LEAVE_FAR.out): { x: number; z: number; heading: number } | null {
+export function farFrom(st: SceneKit['st'], seed: number, out: number = LEAVE_FAR.out, from = 0, to = 360): { x: number; z: number; heading: number } | null {
   const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
   const berth = homeBerth(st, seed);
   for (const r of [out, out + 10, out - 10, out + 20, out - 20]) {
     let best: { x: number; z: number; heading: number; open: number } | null = null;
-    for (let a = 0; a < 360; a += 3) {
+    for (let a = from; a < to; a += 3) {
       const t = (a * Math.PI) / 180;
       const x = Math.floor(berth.x + Math.cos(t) * r) + 0.5, z = Math.floor(berth.z + Math.sin(t) * r) + 0.5;
       if (x < EDGE + 30 || z < EDGE + 30 || x > EMPIRE_SIZE - EDGE - 30 || z > EMPIRE_SIZE - EDGE - 30) continue;
