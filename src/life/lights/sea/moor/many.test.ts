@@ -4,13 +4,14 @@ import '@/life/lights/towns/grow';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
 import { defineScene, type SceneKit } from '@/app/ready/scene';
-import { loadContentRules } from '@/empire/lights/shared/content';
+import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { deepestIn, HULL, type Afloat } from '@/empire/voyage/sailing';
 import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
+import fleet from '@/life/lights/fighting/fleet/fleet.rules';
 import castOff from '../acts/cast-off.act';
 import type { ActWorld } from '../acts/act';
 import { homeBerth } from '../scenes';
-import { bringIn, giveShips, haverstock, homePierBuilt, SIX, voyageOf } from './moor-kit';
+import { bringIn, giveShips, haverstock, homePierAt, SIX, voyageOf } from './moor-kit';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -24,7 +25,7 @@ describe('six ships at one pier (Sea 47)', () => {
       readyScene('fleet', seed, 1_700_000_000_000, [], defineScene({
         id: 'many', name: '', sees: '', from: 'fleet',
         make(kit: SceneKit) {
-          const b = where === 'home' ? homeBerth(kit.st, seed) : null, pier = b && homePierBuilt(kit.st, seed), t = haverstock(kit.st)!;
+          const b = where === 'home' ? homeBerth(kit.st, seed) : null, pier = b && homePierAt(kit.st, seed), t = haverstock(kit.st)!;
           const at = pier ?? { x: t.berth.x + 0.5, z: t.berth.z + 0.5 };
           const first: Afloat[] = b ? [{ what: 'first', x: b.x, z: b.z, heading: b.heading, long: HULL[0], beam: HULL[1] }] : [];
           const ids = giveShips(kit.st, SIX), { lying, left } = bringIn(kit, ids, at.x, at.z, first);
@@ -39,6 +40,12 @@ describe('six ships at one pier (Sea 47)', () => {
             expect(depthIn(v.solid, h), h.what).toBeLessThanOrEqual(SOLID_TOL + 1e-6);
             expect(deepestIn(h, lying.filter((_q, k) => k !== i)), h.what).toBeLessThanOrEqual(0);
           });
+          // (The fleet's own keeping apart leaves them where they were tied: a ship alongside another was eased off along the pier.)
+          for (let k = 0; k < 40; k++) kit.st.tick(0.25);
+          for (const id of ids) {
+            const me = lying.find((h) => h.what === `ship:${id}`)!, now = contentOf(kit.st.e, fleet)!.where(id)!;
+            expect(Math.hypot(now.x - me.x, now.z - me.z), `${me.what} stays`).toBeLessThan(1e-6);
+          }
           for (const id of ids) {
             const me = lying.find((h) => h.what === `ship:${id}`)!, rest = lying.filter((h) => h !== me);
             let far = 0;

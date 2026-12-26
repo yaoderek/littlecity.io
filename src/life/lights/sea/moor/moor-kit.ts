@@ -12,7 +12,8 @@ import { depthIn } from '@/empire/voyage/solid';
 import { createVoyage, type Voyage, type VoyageHost } from '@/empire/voyage/voyage';
 import fleet from '@/life/lights/fighting/fleet/fleet.rules';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
-import { herPier } from '../scenes';
+import { homeBerth } from '../scenes';
+import { mooringSpots } from './moor-fleet.scene';
 
 export const SIX: readonly ShipKind[] = ['cog', 'galleon', 'skiff', 'frigate', 'cog', 'pathfinder'];
 const WIND = { dirX: 1, dirZ: 0, strength: 0.8 };
@@ -94,7 +95,9 @@ export function sixAt(kit: SceneKit, x: number, z: number): SceneKit['look'] {
   });
   if (!at) return kit.look;
   contentOf(st.e, fleet)?.lay(last, at.x, at.z, at.heading);
-  state.voyage = { ...at, craft: last, ships: { [last]: at } };
+  // (Her first boat at her berth.)
+  const b = homeBerth(st, kit.seed);
+  state.voyage = { x: b.x, z: b.z, heading: b.heading, craft: last, ships: { [last]: at } };
   st.field.look(Math.floor(x), Math.floor(z), 30);
   return { x: (x + at.x) / 2, z: (z + at.z) / 2, zoom: 2.2, on: 'boat' };
 }
@@ -102,8 +105,5 @@ export function sixAt(kit: SceneKit, x: number, z: number): SceneKit['look'] {
 /** The town the scene is at: Haverstock where the world has one, else the first with a berth. */
 export const haverstock = (st: SceneKit['st']): NonNullable<SceneKit['st']['g']['plan']['towns']>[number] | null => st.g.plan.towns?.find((t) => t.name === 'Haverstock') ?? st.g.plan.towns?.[0] ?? null;
 
-/** Her own pier at home, built where the guide marks it: its middle, or null. (Before `giveShips`: the rules are asked for it.) */
-export function homePierBuilt(st: SceneKit['st'], seed: number): { x: number; z: number } | null {
-  const run = herPier(st, seed), mid = run?.[Math.floor(run.length / 2)];
-  return mid ? { x: mid.x + 0.5, z: mid.z + 0.5 } : null;
-}
+/** Her own pier at home: the dock nearest her berth a ship may lie at, or null: none. */
+export const homePierAt = (st: SceneKit['st'], seed: number): { x: number; z: number } | null => mooringSpots(st, seed)[0]?.dock ?? null;

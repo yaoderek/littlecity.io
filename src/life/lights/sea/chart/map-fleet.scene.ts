@@ -8,6 +8,7 @@ import { inTheDay } from '@/life/lights/fighting/day';
 import fleet from '@/life/lights/fighting/fleet/fleet.rules';
 import { homePier, openOf } from '@/life/lights/fighting/fleet/scenes';
 import { giveShips, SIX } from '../moor/moor-kit';
+import { homeBerth } from '../scenes';
 import { pressAtHelm } from './press-at-helm';
 
 /** Columns from home the four out at sea lie, and the way each (degrees). */
@@ -31,7 +32,8 @@ export default defineScene({
     };
     const her = water(24, 0) ?? home, at = { ...her, heading: headingOf(her.x - home.x, her.z - home.z) };
     f?.lay(ids[0]!, at.x, at.z, at.heading);
-    state.voyage = { ...at, craft: ids[0], ships: { [ids[0]!]: at } };
+    const b = homeBerth(st, kit.seed); // (Her first boat at her berth.)
+    state.voyage = { x: b.x, z: b.z, heading: b.heading, craft: ids[0], ships: { [ids[0]!]: at } };
     OUT.forEach(([far, way], i) => {
       const p = water(far, way);
       if (p) f?.lay(ids[i + 1]!, p.x, p.z, headingOf(p.x - home.x, p.z - home.z));
