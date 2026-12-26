@@ -18,7 +18,7 @@
 import { CELL_H, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { compose, rotationX, rotationY, rotationZ, scaling, translation, type Vec3 } from '@/core/mat4';
 import { siteOf, siteYaw, wholeCells, type EarnerKind } from '@/core/whole';
-import { MeshBuilder, PATTERN, type ColorInput } from '@/gen/mesh';
+import { PATTERN, type ColorInput, type MeshBuilder } from '@/gen/mesh';
 import { flat, stick } from '@/parts/actors/boats/hull';
 import { ball, TAU } from '@/parts/monuments/kit';
 import { clockFace } from '@/parts/monuments/openings';
