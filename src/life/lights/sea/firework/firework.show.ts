@@ -159,19 +159,19 @@ function stepShell(st: State, dt: number): void {
   };
   const streaks = (hs: InstanceHandle[], far: number, until: number, wide: number, lag: number, seed: string): void => hs.forEach((h, i) => {
     if (t > until || t < 0.02) return h.setMatrix(HIDDEN);
-    const w = spread(i, hs.length), own = far * (0.9 + 0.16 * rand(i, seed)), a = at(w, own, t), b = at(w, own, Math.max(0, t - lag * (1 - 0.55 * Math.min(1, t))));
+    const w = spread(i, hs.length), own = far * (0.9 + 0.16 * rand(i, seed)), a = at(w, own, t), b = at(w, own, Math.max(0, t - lag * (1 - 0.3 * Math.min(1, t))));
     if (a[1] < SEA_Y + 0.05) return h.setMatrix(HIDDEN);
     const dies = Math.min(1, (until - t) / 0.8);
     // (Slowing, its tail hangs down from it.)
-    const dx = a[0] - b[0], hangs = Math.min(1, Math.max(0, t - 0.5)), dy = a[1] - b[1] - 1.1 * hangs, dz = a[2] - b[2], long = Math.hypot(dx, dy, dz) * (0.35 + 0.65 * dies);
+    const dx = a[0] - b[0], hangs = Math.min(1, Math.max(0, (t - 0.35) * 1.4)), dy = a[1] - b[1] - 1.9 * hangs, dz = a[2] - b[2], long = Math.hypot(dx, dy, dz) * (0.35 + 0.65 * dies);
     // (Near its end each winks, not all at once.)
     const wink = dies < 1 && (i * 7 + Math.floor(t * 18)) % 4 === 0 ? 0.35 : 1;
     fly(a[0], a[1], a[2], Math.atan2(dx, dz), Math.atan2(dy, Math.hypot(dx, dz)), 0, 1, st.m);
-    h.setMatrix(drawn(st.m, wide * (1 - 0.45 * hangs) * (0.45 + 0.55 * dies) * wink, Math.max(wide, long)));
+    h.setMatrix(drawn(st.m, wide * (1 - 0.4 * hangs) * (0.45 + 0.55 * dies) * wink, Math.max(wide, long)));
     h.setParams(1);
   });
-  streaks(petals, SHELL.r, 2.7, 0.34, 0.5, 'petal');
-  streaks(heart, SHELL.inner, 2.1, 0.3, 0.42, 'heart');
+  streaks(petals, SHELL.r, 2.9, 0.3, 0.8, 'petal');
+  streaks(heart, SHELL.inner, 2.3, 0.26, 0.65, 'heart');
   // The crackle: little stars that snap open all through the round, one after another.
   crackle.forEach((h, i) => {
     const q = (t - 1.1 - 1.3 * rand(i, 'when')) / 0.26;

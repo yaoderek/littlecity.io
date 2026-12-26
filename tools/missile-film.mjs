@@ -78,6 +78,7 @@ try {
     await new Promise((r) => setTimeout(r, Number(flags.wait ?? 2.5) * 1000));
     await page.screenshot({ path: path.join(OUT, 'helm.png') });
   }
+  if (flags.key) await page.evaluate(() => void (window.__soon = true)); // (A firework's flight may be under a second.)
   // --profile: who had the page in its long frames.
   const cdp = flags.profile ? await page.context().newCDPSession(page) : null;
   let p0 = 0;
@@ -210,9 +211,9 @@ try {
     return { out, gaps, log, sum, writes, probed: await probed, bins: [...bins.values()] };
   }, { probe: flags.probe ? String(flags.probe) : '', draws: !!flags.draws, staged: !!flags.staged, to: flags.to ? (flags.to === 'foe' ? ['foe'] : String(flags.to).split(',').map(Number)) : null, key: flags.key ? String(flags.key) : '', pop: Number(flags.pop ?? 0), plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
   // The page in flight, words and all.
-  await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'flight' && window.__lc.sea.debug().flown.t > 1.3, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'page.png') })).catch((e) => console.log('no flight', String(e).slice(0, 200)));
+  await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'flight' && window.__lc.sea.debug().flown.t > (window.__soon ? 0.35 : 1.3), null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'page.png') })).catch((e) => console.log('no flight', String(e).slice(0, 200)));
   // What is on the page over the picture, as it counts what the blast did.
-  await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'blast' && window.__lc.sea.debug().flown.t > 2, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'count.png') })).catch((e) => console.log('no blast', String(e).slice(0, 200)));
+  await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'blast' && window.__lc.sea.debug().flown.t > (window.__soon ? 1 : 2), null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'count.png') })).catch((e) => console.log('no blast', String(e).slice(0, 200)));
   // --trace: four seconds of the browser's own trace (every process), --trace-at seconds after the count's picture.
   if (flags.trace) {
     await new Promise((res) => setTimeout(res, Number(flags['trace-at'] ?? 4) * 1000));
