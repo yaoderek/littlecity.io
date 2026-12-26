@@ -540,6 +540,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
   const ledger = ledgerApi(ctx);
   const knows = (idea: Idea): boolean => home.ideas.knows(idea);
   prizeTownOf.set(knows, home.prizeTown);
+  let servedNow: { of: object; list: readonly Served[] } | null = null;
   return {
     // (Platform 29) Felling where she clicks: the tree comes down and its Block arrives.
     fell: (cell) => ctx.fell(cell),
@@ -637,12 +638,14 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     },
     // (Home 39) Who the roads serve, and what one house, square of road or of field more would do.
     served: () => {
-      const { by, roads } = joinedOf(ctx), out: Served[] = [];
+      const joined = joinedOf(ctx), { by, roads } = joined, out: Served[] = [];
+      if (servedNow?.of === joined) return servedNow.list;
       for (const p of ctx.found) {
         if (!sells(p.kind)) continue;
         const on = by.get(p.key), houses = on?.houses ?? [];
         out.push({ key: p.key, kind: p.kind, cells: p.cells, road: on ? on.roads.flatMap((r) => roads[r]!.cells) : [], houses, most: SERVES[p.kind]!, adds: roadTimes(p.kind, houses.length) - 1 });
       }
+      servedNow = { of: joined, list: out };
       return out;
     },
     wouldServe: (cells, what) => new Map([...wouldJoin(ctx, cells, what)].map(([k, n]) => [k, n * STEP])),

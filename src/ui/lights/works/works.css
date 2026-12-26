@@ -133,3 +133,40 @@ div > .lc-safe-row:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .lc-safe-row .lc-safe-is { font-size: 13.5px; opacity: 1; }
 .lc-safe-row[data-safe='none'] .lc-safe-is, .lc-safe-row[data-safe='poor'] .lc-safe-is { color: var(--lc-refuse); }
 .lc-attack-alert:not([hidden]) ~ .lc-mend-bar { display: none; }
+
+/* (Home 39) Roads bring customers (./roads-ui.ts): the lines beside her buildings, and "+5%" lifting off as a house is joined. */
+.lc-roads { position: absolute; inset: 0; pointer-events: none; }
+.lc-roads-tag { padding: 1px 8px 2px; font-size: 12.5px; box-shadow: none; }
+.lc-roads-tag > b { margin-left: 6px; font-weight: 800; color: #a8640c; }
+.lc-roads-tag > b:empty { display: none; }
+.lc-road-lift {
+  position: absolute;
+  translate: -50% -100%;
+  font-size: 21px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #a8640c;
+  -webkit-text-stroke: 5px var(--lc-card);
+  paint-order: stroke fill;
+  opacity: 0;
+  animation: lc-road-lift 1.2s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.lc-road-lift.lc-road-first { font-size: 29px; animation-duration: 1.9s; }
+@keyframes lc-road-lift {
+  0% { opacity: 0; margin-top: -18px; scale: 0.7; }
+  18% { opacity: 1; margin-top: -36px; scale: 1.08; }
+  32% { scale: 1; }
+  65% { opacity: 1; }
+  100% { opacity: 0; margin-top: -78px; scale: 1; }
+}
+.lc-lights-count .lc-rate { transform-origin: 0 60%; }
+.lc-lights-count .lc-rate-grew { animation: lc-rate-grew 1s ease-out; }
+.lc-lights-count .lc-rate-first { animation: lc-rate-grew 1.9s ease-out; }
+@keyframes lc-rate-grew {
+  0%, 100% { color: inherit; scale: 1; }
+  25%, 55% { color: #a8640c; scale: 1.1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-road-lift { animation-timing-function: linear; margin-top: -20px; }
+  .lc-lights-count .lc-rate-grew, .lc-lights-count .lc-rate-first { animation: none; }
+}

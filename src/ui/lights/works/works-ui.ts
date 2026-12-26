@@ -123,6 +123,8 @@ export function createWorksUi(o: {
   shortGold(): void;
   shortBlocks(): void;
   track(event: string, props: Record<string, string | number>): void;
+  /** (Home 39) The squares the piece in hand is over now (./roads-ui.ts). */
+  over?(cells: readonly CellKey[] | null): void;
 }): WorksUi {
   const root = el('div', { class: 'lc-survivors lc-works', attrs: { 'data-ui': 'works' } });
   const tag = el('div', { class: 'lc-fire-pill lc-mend-pill lc-pays-tag', attrs: { 'data-ui': 'pays-tag', 'aria-hidden': 'true', hidden: '' } });
@@ -373,6 +375,7 @@ export function createWorksUi(o: {
   const api: WorksUi = {
     el: root,
     placing(p) {
+      o.over?.(p?.cells ?? (p && !p.dark ? [p.cell] : null));
       if (!p || !pointer) return hide(tag);
       const at = { x: keyX(p.cell) + 0.5, z: keyZ(p.cell) + 0.5 };
       if (p.dark) put(tag, `<span>${say(MIST_REFUSAL)}</span>`, true);

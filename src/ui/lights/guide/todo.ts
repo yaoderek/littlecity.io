@@ -30,7 +30,7 @@ import start from './start.lines';
 import { nextShipText } from './next-ship';
 import type { Earner } from './earner-plan';
 import earnLines from './earn.lines';
-import { almanacSeen, broughtBack, claimed, docked, earnerUp, felled, homeAgain, sailed, twoHouses, waitsForGold } from './half-hour';
+import { almanacSeen, broughtBack, claimed, docked, earnerUp, felled, homeAgain, roadAsked, sailed, twoHouses, waitsForGold } from './half-hour';
 import sail from './setsail.lines';
 
 /** The small drawing: the tray's picture of a piece, a building's drawing (a recipe's entry), a good, a Block, the boat. */
@@ -159,6 +159,17 @@ export const STOPS: readonly TodoStop[] = [
     text: () => start.line('start.log-grow'),
     picture: () => ({ entry: 'orchard' }),
     pays: () => ({ good: 'apples' }),
+  },
+  {
+    // (Home 39) Roads bring customers.
+    id: 'road',
+    steps: ['road'],
+    want: (f) => roadAsked(f) || (f.road?.joined ?? 0) > 0,
+    done: (f) => (f.road?.joined ?? 0) > 0,
+    text: (f) => earnLines.line(f.road?.to === 'shop' ? 'earn.log-road-shop' : 'earn.log-road'),
+    picture: () => ({ icon: 'path' }),
+    cost: () => ({ free: true }),
+    pays: () => ({ gold: true }),
   },
   {
     id: 'mend',

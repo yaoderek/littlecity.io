@@ -89,6 +89,8 @@ import { automendRow, createMendingUi, type MendingUi } from './works/mending-ui
 import { safeRow, safetyNow, safeText } from './works/safe-row';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
 import { createTellsUi, type TellsUi } from './works/tells-ui';
+import { createRoadsUi, type RoadsUi } from './works/roads-ui';
+import { STEP } from '@/empire/lights/home/tuning';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
@@ -777,6 +779,7 @@ export function createLightsUi(o: {
         shortGold: () => count.bump(false),
         shortBlocks: () => lightsTray.shake(),
         track,
+        over: (cells) => roads?.over(cells),
       })
     : null;
   // (Home 18) The market post: its card (./works/market-ui.ts).
@@ -802,6 +805,8 @@ export function createLightsUi(o: {
   // (Home 18) The great works: what stands on her harbour's water, its card (./works/great-ui.ts).
   // (Home 31) The pointer at rest on a building of hers: its name and what it makes.
   const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
+  // (Home 39) Roads bring customers: what they join glows, and "+5%" lifts off as a house is joined (./works/roads-ui.ts).
+  const roads: RoadsUi | null = view ? createRoadsUi({ empire, stage: view.stage, worldToScreen: (p) => view.worldToScreen(p), step: STEP, grew: (first) => count.grew(first) }) : null;
   const noOtherTag = (): boolean => document.querySelector('.lc-yard-tag:not([hidden]):not(.lc-tells), .lc-ship-glow-on') === null;
   const great: GreatUi | null = view
     ? createGreatUi({
@@ -1085,6 +1090,7 @@ export function createLightsUi(o: {
       if (works) r.append(works.el);
       if (market) r.append(market.el);
       if (tells) r.prepend(tells.el);
+      if (roads) r.prepend(roads.el);
       if (great) r.append(great.el);
       if (charter) r.append(charter.el);
       if (alert) r.append(alert.el);
@@ -1270,6 +1276,7 @@ export function createLightsUi(o: {
       great?.frame({ map, free: !pieceHeld() });
       charter?.frame({ map, free: !pieceHeld() });
       tells?.frame({ free: !map && !pieceHeld() && !reading && !almanac.isOpen && !gold.isOpen && !view?.getEyeCamera?.(), clear: noOtherTag });
+      roads?.frame({ map, item: pieceHeld() ? tray!.state.item : null, pointed: tells?.told() ?? null });
       attack?.frame();
       mending?.frame({ map });
       alert?.frame({ hidden: attack?.at() != null });
@@ -1302,7 +1309,7 @@ export function createLightsUi(o: {
       }
       // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.
       // (Home 30) And the Plaza, as the guide offers a shop.
-      const wants = guide?.calling() === 'bread-field' ? 'garden' : guide?.calling() === 'earn-shop' ? 'plaza' : null;
+      const wants = guide?.calling() === 'bread-field' ? 'garden' : guide?.calling() === 'earn-shop' ? 'plaza' : guide?.sells() ? 'path' : null;
       if (wants) {
         const fresh = contentOf(empire(), blockKinds)?.unlock([wants]) ?? [];
         if (fresh.length) {
@@ -1377,6 +1384,7 @@ export function createLightsUi(o: {
       great?.dispose();
       charter?.dispose();
       tells?.dispose();
+      roads?.dispose();
       fire?.dispose();
       pencil?.dispose();
       felling?.dispose();

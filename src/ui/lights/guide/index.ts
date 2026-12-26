@@ -57,6 +57,8 @@ import { fellableTrees, fellingOn } from '@/life/lights/work/fell.system';
 import { PART_PIECE } from './half-hour';
 import { nextPart, PART_OF, planYard, type YardPart, type YardPlan } from './yard-plan';
 import { BREAD_PARTS, BREAD_PIECE, colsOf, nextBreadPart, planBread, type BreadPart, type BreadPlan } from './bread-plan';
+import { planRoad, type Stands } from './road-plan';
+import { isRoad } from '@/empire/lights/home/roads';
 import { EARNER_PIECE, planBakery, planShop, type Earner, type EarnerGround, type EarnerPlan, type Home } from './earner-plan';
 import { shopTypeOf } from '@/rules/roles/R-H07.shop.rule';
 import { bakesAt } from '@/rules/life/L23.jobs.rule';
@@ -134,6 +136,8 @@ export interface Guide {
   saw(what: 'almanac'): void;
   /** (Slice 04b) The step wanted now, its note up or tucked away (the Almanac's button breathes for its own), or null. */
   calling(): string | null;
+  /** (Home 39) Something of hers sells and the start is over: roads are worth laying, so the Path is on the bar. */
+  sells(): boolean;
   /** (Slice 04b) The Almanac's button is due on the screen: from the step that asks for it on. */
   almanacDue(): boolean;
   /** "Show the guide again": from the chapter being played. */
@@ -586,6 +590,38 @@ export function createGuide(o: {
     if (!earnPlan) return null;
     return { kind: earnPlan.kind, gain: earnPlan.gain, short: earnPlan.kind === 'shop' || (earnPlan.kind === 'stall' && (f.stall?.held ?? 0) > 0) ? 0 : Math.max(0, 1 - e.blocks) };
   };
+  // (Home 39) The mission's road (./road-plan.ts), looked for again only as the town changes, and only till a house is joined.
+  let roadPlan: ReturnType<typeof planRoad> = null, roadOf: unknown = null, roadBlocks: unknown = null, roadFloors: unknown = null, roadFact: Facts['road'] = null;
+  const roadNow = (e: Empire): Facts['road'] => {
+    const served = e.served?.();
+    if (!served) return null;
+    const { world, shape } = o.game;
+    if (served === roadOf && world.blocks === roadBlocks && world.floors === roadFloors) return roadFact;
+    [roadOf, roadBlocks, roadFloors] = [served, world.blocks, world.floors];
+    const joined = served.reduce((n, s) => n + s.houses.length, 0), fire = o.source.fire;
+    roadPlan = null;
+    const to = served.filter((s) => s.kind === 'stall' || s.kind === 'shop');
+    if (joined > 0 || !to.length || !fire) return (roadFact = { joined, to: null });
+    const stands = (cells: readonly CellKey[]): Stands => {
+      const ground = cells.filter((c) => keyY(c) === level(keyX(c), keyZ(c)));
+      return { cols: ground.map((c) => ({ x: keyX(c), z: keyZ(c) })), y: ground.length ? keyY(ground[0]!) : -1 };
+    };
+    const shops = new Set(e.producers().flatMap((p) => [...cellOfKey(p.key)].map((c) => key(c.x, level(c.x, c.z), c.z))));
+    const houses: Stands[] = [];
+    shape.structures.forEach((s) => {
+      if (s.kind === 'house' && s.cells.length && Math.hypot(keyX(s.cells[0]!) - fire.x, keyZ(s.cells[0]!) - fire.z) < 30 && !s.cells.some((c) => shops.has(c))) houses.push(stands(s.cells));
+    });
+    const ground = {
+      level,
+      road: (x: number, z: number) => isRoad(world, key(x, level(x, z), z)),
+      may: (x: number, z: number) => inColumnBounds(x, z) && lies(x, z) === null && o.game.can({ type: 'placeFloor', cell: key(x, level(x, z), z), floor: 'path' }).ok,
+    };
+    for (const kind of ['stall', 'shop'] as const) {
+      roadPlan = planRoad(ground, to.filter((s) => s.kind === kind).map((s) => stands(s.cells)), houses);
+      if (roadPlan) return (roadFact = { joined, to: kind });
+    }
+    return (roadFact = { joined, to: null });
+  };
   /** (Slice 04) The nearest thing in the mist worth sailing to from home: a wreck not yet sailed through, a dead lighthouse. */
   let sailAt: { x: number; z: number } | null = null;
   const sailNow = (e: Empire): Facts['sailTo'] => {
@@ -720,6 +756,7 @@ export function createGuide(o: {
       taught: progress.taught,
     };
     f.earn = earnNow(e, f);
+    f.road = roadNow(e);
     return f;
   };
 
@@ -1066,6 +1103,10 @@ export function createGuide(o: {
         const c = earnPlan?.cols.find((q) => lies(q.x, q.z) === null);
         return c ? [c.x + 0.5, earnPlan!.y * CELL_H + 0.02, c.z + 0.5] : null;
       }
+      case 'road': {
+        const c = roadPlan?.cols.find((q) => lies(q.x, q.z) === null);
+        return c ? [c.x + 0.5, roadPlan!.y * CELL_H + 0.02, c.z + 0.5] : null;
+      }
       case 'pier': {
         if (pierRun === undefined) {
           const run = pierSearched.ask();
@@ -1356,10 +1397,11 @@ export function createGuide(o: {
         break;
       }
       // (Home 30) What earns more in a wait: the same, its squares pale on the ground.
-      if (target.world === 'earn' && earnPlan) {
-        const piece = EARNER_PIECE[earnPlan.kind], ground = earnPlan.y;
+      const wanted = target.world === 'earn' && earnPlan ? { cols: earnPlan.cols, y: earnPlan.y, piece: EARNER_PIECE[earnPlan.kind] } : target.world === 'road' && roadPlan ? { ...roadPlan, piece: 'path' as const } : null;
+      if (wanted) {
+        const { piece, y: ground } = wanted;
         let i = 0;
-        for (const c of earnPlan.cols) {
+        for (const c of wanted.cols) {
           if (i >= partSquares.length || lies(c.x, c.z) !== null) continue;
           attr(partSquares[i]!, 'points', corners({ x: c.x, z: c.z, y: ground * CELL_H }));
           attr(partSquares[i]!, 'data-square', 'part');
@@ -1689,6 +1731,7 @@ export function createGuide(o: {
       frames = 0;
     },
     calling: () => (off || faulted ? null : wanted),
+    sells: () => (now?.orchards ?? 0) > 0 && (now?.road ? (now.road.to !== null || now.road.joined > 0) : false),
     almanacDue() {
       if (progress.taught.has('almanac') || progress.taught.has('house-2')) return true;
       try {

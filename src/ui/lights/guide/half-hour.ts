@@ -17,6 +17,7 @@
 //   boat-mend's line first; the rest below it as they come
 //   bread-field  (Slice 04e; Home 36: "just windmill and wheat field is enough, make that mission later too") Home from her
 //   bread-mill   first voyage: a field (four Garden squares for one Block), a Windmill beside it (./bread-plan.ts)
+//   road         (Home 39) Join a house to your stall by road: the fewest squares of Path, pale (./road-plan.ts)
 //   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   set-sail     (Home 32) The mended boat is her ship: take the helm, sail (Derek, 2026-12-24: "out and about sailing"
 //                within five minutes, one purchase before the sea). No dock, shipyard, tree or Almanac page is asked for first
@@ -29,6 +30,7 @@
 //
 // Read from the facts alone (./steps.ts `Facts`), like every step; no clock. Owner: Slice.
 
+import { STEP } from '@/empire/lights/home/tuning';
 import { SHIPS } from '@/empire/lights/sea/tuning';
 import { rateNumber } from '../words';
 import { EARNER_PIECE, type Earner } from './earner-plan';
@@ -101,6 +103,8 @@ function breadStep(id: string, part: BreadPart, piece: 'garden' | 'windmill', as
   };
 }
 
+/** (Home 39) A stall or a shop stands, houses are apart from it, and the start is over (her orchard sells). */
+export const roadAsked = (f: Facts): boolean => f.orchards > 0 && f.road?.joined === 0 && f.road.to !== null;
 /** (Home 30) She waits for gold: the boat's mend, once the orchard sells; then the first ship's, her yard standing. */
 export const waitsForGold = (f: Facts): boolean =>
   (!f.boat.repaired && f.gold < f.boat.cost && f.orchards > 0) || (f.yards > 0 && f.ships === 0 && f.gold < SHIPS.skiff.price);
@@ -231,6 +235,17 @@ export const HALF_HOUR: readonly Step[] = [
   // everywhere", one plain step at a time: the field, the Windmill (Home 36: no bakery, and only on a click).
   breadStep('bread-field', 'field', 'garden', 'bread.field', 'bread.field-put'),
   breadStep('bread-mill', 'mill', 'windmill', 'bread.mill', 'bread.mill-put'),
+  {
+    // (Home 39) Roads bring customers: once what sells stands and no house is joined to it. Only on a click, like all after the start.
+    id: 'road',
+    chapter: 2,
+    kind: 'do',
+    when: (f) => roadAsked(f) && !f.atHelm,
+    done: (f) => (f.road?.joined ?? 0) > 0,
+    text: (f) => (f.inHand === 'path' ? earnLines.line('earn.road-put') : earnLines.line(f.road?.to === 'shop' ? 'earn.road-shop' : 'earn.road', { p: Math.round(STEP * 100) })),
+    point: () => [{ world: 'road' }],
+    look: (f) => (f.inHand === 'path' ? null : item('path')),
+  },
   // (Home 30) The director, 2026-12-24: the two long waits for gold each have something to build that shortens them.
   earnStep('shop'),
   earnStep('stall'),
