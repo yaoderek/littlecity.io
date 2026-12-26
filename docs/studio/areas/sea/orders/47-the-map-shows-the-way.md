@@ -16,11 +16,12 @@ Derek, 2026-12-25:
    the next light that opens more land. At the helm one chosen mission (the nearest until she picks) also has a quiet arrow at the screen's edge with its distance. No ordering about: it points, it does not nag. Rows without a place stay as they are.
 3. **Many ships at one pier.** E takes a free side of the pier, then the side of a ship moored there, then open water close by at anchor; nobody already lying moves, and a place that would close another ship's way out is not taken.
 Ships that lie at home by themselves keep the exact places they had, saved. `voyage.ts` (`mooringsBeyond`, `pensNobody`, `getsAway`), `fleet.system.ts`.
-Four causes of ships shifting or lying in each other, each put right:
+Five causes of ships shifting or lying in each other, each put right:
 - E beside a moored ship did "Join fleet" on it (no "Moor" with the sides taken; with "Moor" offered, the crosshair still picked it): she sailed off and left her place. Where "Moor" is offered no moored ship is sent for; from farther off, by pointing, she is.
 - The fleet's keeping apart (`fleet.rules.ts`) eased a moored ship off its neighbour: a moored ship is never eased now.
 - A town's trader in port as the page opens was laid at its berth without asking for hers: it gives way to a ship of hers saved there (`src/life/ships/visit.ts`; never in Free).
 - A ship could be closed in by the next: the way out is now searched to 8 columns.
+- Her first boat went to a new pier's berth though a ship of hers was moored on it: she stays where she is then.
 
 **Scenes**: `map-fleet`, `map-mission`, `moor-six` (Haverstock), `moor-six-home`. Pictures looked at in the built game, 1280x800, headless.
 
