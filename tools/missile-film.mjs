@@ -2,6 +2,7 @@
 /* global setTimeout, requestAnimationFrame, performance, createImageBitmap, OffscreenCanvas, Buffer */
 // (Fighting 36) A whole flight of the submersible's missile, flown by a script in a headless browser and pictured as it goes.
 //   tools/turn.sh gpu node tools/missile-film.mjs --scene missile --plan city --label a [--every 0.25] [--width 1440 --height 900]
+//   --key KeyV: what flies is lit by a key (Fighting 41: the firework); --to foe: flown at the nearest foe; --pop s: burst after so long.
 //   --bare, with --raise: the mending is timed and not pictured (a picture is itself a long frame).
 // Pictures: .context/tmp/missile/<label>/f<nn>.jpg and strip.jpg; prints the frames' times in flight.
 import { execFileSync } from 'node:child_process';
@@ -23,6 +24,7 @@ const PLANS = {
   great: [[40, 6, 20, 0], [100, 0, Number(flags.at ?? 50), 0], [140, 0, Number(flags.at ?? 50), 0]],
   beacon: [[24, 0, Number(flags.at ?? 8), 0], [60, 0, Number(flags.at ?? 8), 0]],
   wonder: [[30, Number(flags.side ?? 0) / 2, Number(flags.at ?? 14), 0], [140, Number(flags.side ?? 0), Number(flags.at ?? 14), 0]],
+  rocket: [[20, 4, 5, 0], [50, 0, Number(flags.at ?? 6), 0], [120, 0, Number(flags.at ?? 6), 0]],
   high: [[40, 10, 14, 0], [90, 20, 24, 0], [118, 0, 4, 1]],
 };
 const plan = PLANS[flags.plan ?? 'city'], every = Number(flags.every ?? 0.25);
@@ -87,7 +89,7 @@ try {
   }
   // --to x,y,z: flown straight at that point of the world instead.
   // --probe 'js of lc': asked five seconds after the blast. --draws: what goes to the card, each half second.
-  const shot = page.evaluate(async ({ plan, every, launch, from, small, second, probe, draws, staged, to }) => {
+  const shot = page.evaluate(async ({ plan, every, launch, from, small, second, probe, draws, staged, to, key, pop }) => {
     let probed = null;
         const { blowAt } = second ? await import('/src/life/lights/lighthouses/fall/falls.ts') : {};
     let hitAt = 0;
@@ -133,7 +135,8 @@ try {
       };
     }
     const lc = window.__lc, canvas = lc.view.canvas, pics = [], gaps = [], log = [];
-    if (launch) {
+    if (key) window.dispatchEvent(new window.KeyboardEvent('keydown', { code: key, key: key.slice(3).toLowerCase(), bubbles: true, cancelable: true }));
+    else if (launch) {
       const layer = document.querySelector('[data-ui="job-layer"]'), at = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 700, clientY: 400 };
       layer.dispatchEvent(new window.PointerEvent('pointerdown', at));
       layer.dispatchEvent(new window.PointerEvent('pointerup', at));
@@ -141,6 +144,7 @@ try {
     const asked = performance.now();
     const writes = [];
     let town = lc.game.world, struck = 0;
+    let aim = to && to[0] !== 'foe' ? to : null;
     let last = asked, begun = 0, next = 0, i = 0, way = null, gone = 0, sum = null;
     await new Promise((done) => {
       const step = (now) => {
@@ -165,12 +169,16 @@ try {
         }
         if ((plan || to) && o?.phase === 'flight') {
           const f = o.f;
+          if (to?.[0] === 'foe') {
+            const near = lc.sea.debug().foes.map((q) => [Math.hypot(q.x - f.x, q.z - f.z), q]).sort((a, b) => a[0] - b[0])[0]?.[1];
+            aim = near ? [near.x, 1.1 + Math.max(0, Math.hypot(near.x - f.x, near.z - f.z) - 9) * 0.16, near.z] : [f.x, 5, f.z - 9];
+          }
           way ??= { x: o.from.x, z: o.from.z, h: (f.heading * Math.PI) / 180 };
-          const at = to ? [0, 0, to[1], 0] : plan[Math.min(i, plan.length - 1)], fx = -Math.sin(way.h), fz = -Math.cos(way.h);
-          const tx = to ? to[0] : way.x + fx * at[0] - fz * at[1], tz = to ? to[2] : way.z + fz * at[0] + fx * at[1], dx = tx - f.x, dz = tz - f.z, d = Math.hypot(dx, dz);
+          const at = aim ? [0, 0, aim[1], 0] : plan[Math.min(i, plan.length - 1)], fx = -Math.sin(way.h), fz = -Math.cos(way.h);
+          const tx = aim ? aim[0] : way.x + fx * at[0] - fz * at[1], tz = aim ? aim[2] : way.z + fz * at[0] + fx * at[1], dx = tx - f.x, dz = tz - f.z, d = Math.hypot(dx, dz);
           if (d < 9 && i < plan.length - 1) i++;
           const off = ((((Math.atan2(-dx, -dz) * 180) / Math.PI - f.heading) % 360) + 540) % 360 - 180, up = (Math.atan2(at[2] - f.y, Math.max(4, d)) * 180) / Math.PI - f.pitch;
-          lc.jobs.frame.testInput({ moveX: Math.max(-1, Math.min(1, -off / 14)), moveY: Math.max(-1, Math.min(1, up / 10)), boost: !!at[3] });
+          lc.jobs.frame.testInput({ moveX: Math.max(-1, Math.min(1, -off / 14)), moveY: Math.max(-1, Math.min(1, up / 10)), boost: !!at[3], ...(pop && o.t > pop ? { click: true } : {}) });
         }
         // (--second: another blast on the same tower so long after, from the side.)
         if (o?.at) hitAt ||= now;
@@ -200,7 +208,7 @@ try {
       out.push(window.btoa(s));
     }
     return { out, gaps, log, sum, writes, probed: await probed, bins: [...bins.values()] };
-  }, { probe: flags.probe ? String(flags.probe) : '', draws: !!flags.draws, staged: !!flags.staged, to: flags.to ? String(flags.to).split(',').map(Number) : null, plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
+  }, { probe: flags.probe ? String(flags.probe) : '', draws: !!flags.draws, staged: !!flags.staged, to: flags.to ? (flags.to === 'foe' ? ['foe'] : String(flags.to).split(',').map(Number)) : null, key: flags.key ? String(flags.key) : '', pop: Number(flags.pop ?? 0), plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
   // The page in flight, words and all.
   await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'flight' && window.__lc.sea.debug().flown.t > 1.3, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'page.png') })).catch((e) => console.log('no flight', String(e).slice(0, 200)));
   // What is on the page over the picture, as it counts what the blast did.

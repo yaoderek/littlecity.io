@@ -1,0 +1,156 @@
+// The firework rocket (Fighting 41): what early she may fly by hand herself, long before the submersible's missile. Pure.
+//
+//   hers     bought in the Shop beside the other shots, a piece at a time (GEAR.firework), never fitted: any ship of hers
+//            with a cannon lights one from the store (V). The first is given to her, once
+//   burst    what it ran into is struck: a ship FIREWORK.hits and its sails holed (`slowFoe`); a lookout's gun FIREWORK.gun
+//            strikes, a near one's whole armour; blocks break (`breaks`: ./firework.show.ts sets the blast off); a boss
+//            FIREWORK.boss. Every other enemy within FIREWORK.singe columns is singed, and frightened a while (`dazeFoe`)
+//   never    her own ships, home and the towns that joined her: a burst over them is only pretty. Run into a survivor town, it
+//            is a shot at it (`shotLanded`); burst in the air over one it is a present
+//
+// Its bag (`state.content.firework`): whether the first was given, and how many she has flown (the colours go by it).
+// Owner: Fighting.
+
+import { SEA_Y } from '@/core/grid';
+import { atHelmOf, blowFoe, dazeFoe, enemy, foesOf, goneOf, slowFoe, type Foe } from '@/empire/lights/fighting/foes';
+import { shotLanded } from '@/empire/lights/neighbours/memory';
+import { GEAR } from '@/empire/lights/sea/gear';
+import { defineRules } from '@/empire/lights/shared/content';
+import { isBoss } from '../missile/missile.rules';
+import shop from '../shop/shop.rules';
+
+export const FIREWORK = {
+  /** A ship it runs into: three cannonballs, and its sails holed: this share of its pace, for so long (seconds). */
+  hits: 3,
+  torn: { pace: 0.5, seconds: 8 },
+  /** A boss: about a ball and a half. A gun up on a tower: a near lookout's armour and the blow after it. */
+  boss: 1.5,
+  gun: 3,
+  /** Round its burst (columns): each enemy singed this much, and frightened from its guns so long (seconds). */
+  singe: { r: 9, high: 9, hits: 1, daze: 5 },
+  /** How near a hull or a gun is what it ran into (columns past its side). */
+  on: 1.4,
+  gunOn: 3.4,
+  /** Its blast on blocks (a cannonball 1.5, a mortar's shell 3.5): a roof, a tower's top. */
+  power: 2.1,
+} as const;
+
+export interface FireworkBag {
+  given: boolean;
+  flown: number;
+}
+export interface FireworkBurst {
+  x: number;
+  y: number;
+  z: number;
+  struck: 'sea' | 'land' | 'block' | 'hull' | null;
+}
+export interface FireworkDid {
+  /** The enemy it ran into. */
+  foe: string | null;
+  /** Every enemy it touched. */
+  near: string[];
+  /** The blocks it ran into break. */
+  breaks: boolean;
+}
+
+export interface Firework {
+  /** How many she has. */
+  readonly left: number;
+  readonly flown: number;
+  /** The first, given to her: once in a life. False: she has had it. */
+  give(): boolean;
+  /** One is lit on the ship she steers. False: none left, or no ship of hers to light it on. */
+  light(): boolean;
+  /** It bursts: everything it does to whom it finds. */
+  burst(p: FireworkBurst): FireworkDid;
+}
+
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+export default defineRules<FireworkBag, Firework>({
+  name: 'firework',
+  read(saved) {
+    const o = rec(saved);
+    return { given: o.given === true, flown: typeof o.flown === 'number' && Number.isFinite(o.flown) ? Math.max(0, Math.floor(o.flown)) : 0 };
+  },
+  install({ ctx, bag }) {
+    const s = ctx.s;
+    /** The Shop's own bag, made anew if a save has none that will do. */
+    const store = (): Partial<Record<'firework', number>> => {
+      const all = s.content as Record<string, unknown>;
+      const b = (all[shop.name] ??= shop.read(undefined)) as Record<string, unknown>;
+      return (b.store && typeof b.store === 'object' ? b.store : (b.store = {})) as Partial<Record<'firework', number>>;
+    };
+    const left = (): number => {
+      const n = store().firework;
+      return typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    };
+    /** Columns from the burst to the side of a foe. */
+    const away = (f: Foe, x: number, z: number): number => {
+      const dx = x - f.x, dz = z - f.z;
+      if (!f.long || !f.beam || f.heading === null) return Math.max(0, Math.hypot(dx, dz) - f.r);
+      const a = (f.heading * Math.PI) / 180, fx = -Math.sin(a), fz = -Math.cos(a);
+      return Math.hypot(Math.max(0, Math.abs(dx * fx + dz * fz) - f.long / 2), Math.max(0, Math.abs(dz * fx - dx * fz) - f.beam / 2));
+    };
+    const api: Firework = {
+      get left() {
+        return left();
+      },
+      get flown() {
+        return bag.flown;
+      },
+      give() {
+        if (bag.given) return false;
+        bag.given = true;
+        store().firework = left() + 1;
+        ctx.emit('changed', null);
+        return true;
+      },
+      light() {
+        const h = atHelmOf(ctx), n = left();
+        if (n <= 0 || !h?.craft || h.craft.kind === 'dinghy' || goneOf(ctx, h.craft)) return false;
+        if (n > 1) store().firework = n - 1;
+        else delete store().firework;
+        bag.flown++;
+        ctx.emit('changed', null);
+        return true;
+      },
+      burst(p) {
+        const list = (foesOf(ctx) as Foe[]).filter(enemy).map((f) => ({ f, d: f.afloat ? Math.hypot(away(f, p.x, p.z), Math.max(0, p.y - SEA_Y - 2)) : Math.hypot(f.x - p.x, f.z - p.z, (f.muzzle ?? p.y) - p.y) })).sort((a, b) => a.d - b.d);
+        // (A foe it ran into is what it touched: afloat its hull, ashore the gun on the tower whose wall it met.)
+        const hit = list.find(({ f, d }) => (f.afloat ? p.struck === 'hull' || p.struck === 'block' || p.struck === 'sea' ? d <= FIREWORK.on : false : p.struck === 'block' && d <= FIREWORK.gunOn))?.f ?? null;
+        const near: string[] = [], now = s.played;
+        /** A great foe of many parts is singed once. */
+        const once = new Set<string>();
+        for (const { f } of list) {
+          const boss = isBoss(f) || f.owner.startsWith('fight-');
+          if (f === hit) {
+            blowFoe(ctx, f.id, boss ? FIREWORK.boss : f.afloat ? FIREWORK.hits : FIREWORK.gun);
+            if (f.afloat && !boss) slowFoe(ctx, f.id, FIREWORK.torn.pace, now + FIREWORK.torn.seconds);
+            if (boss) once.add(f.owner);
+          } else {
+            // (What stands on a tower is out of a burst's reach: only ships and beasts are singed by one.)
+            if (!f.afloat || Math.hypot(f.x - p.x, f.z - p.z) > FIREWORK.singe.r + (f.long ?? 0) / 2 || p.y - SEA_Y > FIREWORK.singe.high) continue;
+            if (boss && once.has(f.owner)) continue;
+            if (boss) once.add(f.owner);
+            blowFoe(ctx, f.id, FIREWORK.singe.hits);
+          }
+          if (!boss) dazeFoe(ctx, f.id, now + FIREWORK.singe.daze);
+          near.push(f.id);
+        }
+        // Hers, and what joined her, is never broken by it.
+        const hers = [...ctx.homeTownsAt, ...ctx.townList.filter((t) => ctx.townOf(t.id).joined)].some((t) => Math.hypot(t.x - p.x, t.z - p.z) <= OWN);
+        const breaks = p.struck === 'block' && !hers;
+        if (breaks) shotLanded(ctx, p.x, p.z, { block: true, meant: hit !== null });
+        ctx.emit('changed', null);
+        return { foe: hit?.id ?? null, near, breaks };
+      },
+    };
+    return { api };
+  },
+});
+/** Columns round a town of hers within which nothing breaks. */
+const OWN = 40;
+/** Gold for another. */
+export const PRICE = GEAR.firework.price;
