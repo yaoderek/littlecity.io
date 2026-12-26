@@ -40,4 +40,4 @@ The stone, its lip of grass or snow and its moss are the shader's (`surface.ts` 
 | near, the Crags, new land | 2487k | 2097k |
 | near, the Crags, old land | 2825k | 2502k |
 
-**Pictures** (`pictures/`): `19-first-helm`, `19-first-town-view`, `19-first-houses-in-the-rock`. Pointing with a house in hand: not yet seen in a picture.
+**Pictures** (`pictures/`): `19-first-helm`, `19-first-town-view`, `19-first-houses-in-the-rock`, `19-first-pointing`.
