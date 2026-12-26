@@ -10,9 +10,28 @@ missions and it like one part of it will be like upgrade the cannon"
    ship standing off to bombard: both worth having, neither instead of the other. Two steps of its own by the same tag. It comes with the second raid's strength of foe or the frigate, whichever is first. Use what the ship's mortar has (`src/life/lights/sea/mortar/`): one shell, one burst. The guns lay and fire by themselves, as now.
 3. **Taught by the first defence.** One mission in small steps, each done by doing: as the first raid is over (or before it, if she has gold): "Guard your harbour": *Place a Cannon by the shore* (the hand puts it in hers, the good places glow) → *Upgrade it* (the hand on its tag; the first upgrade is dear enough to matter, never out of reach: she has the raid's prize) →
    the next raid comes on a clear day, small, and her gun meets it: "Your Cannon got one!" → later, when it opens: *Build a Mortar*. It follows Fighting 37's lesson of the tools and must not talk over it. One short line at a time, waiting on her click as all missions do.
-4. **Raids that answer.** Raiders grow with what she has, so a good defence is felt: with the guns this order gives, a well-kept harbour turns back an ordinary raid with small loss, an unguarded one loses 20 to 30 %, as the economy says. Check with the raid's own numbers (`town-attack`), a table in the Result. Old towns are not suddenly overrun.
+4. **Raids that answer.** Raiders weigh guns by size (Long 1.2, Great 4, Mortar 2, Great mortar 4.5 Cannons), so their hulls grow with them, 1.8 times as fast in a siege. And the first gun is felt (the director, 2026-12-25): under her guns' fire they carry off less, by the hits those land at once: a lone Cannon spares a third of a robbery, a Long gun half. This holds for a landing too. A simulation, 20 raids each, no ship and no hand of hers (gold is the mean over all raids; about one in seven is driven off by her people even with no gun):
 
-New kinds in the save: old saves open and lose nothing, `src/world/codec*`; the Free game and its digest unchanged. Few tests: the save, the levels, the table. Nine languages. Look at each gun at full size beside the game's best buildings. Scenes: `harbour-guns` (a cannon of each step and a mortar, a raid coming in, gold to spend), `guard-harbour` (the mission from its start).
+| town | guns | by day: broken, gold | by night: gold | siege: broken, gold |
+|---|---|---|---|---|
+| small | none | 2.6, 17 % | 17 % | |
+| small | 1 Cannon | 2.0, 2.7 % | 0.7 % | |
+| small | 1 Long gun | 1.6, 1.0 % | 0.5 % | |
+| middle | none | 4.0, 21.3 % | 21.3 % | 8, 25.5 % |
+| middle | 1 Cannon | 3.8, 14.2 % | 10.8 % | 8, 17.0 % |
+| middle | 1 Long gun | 3.6, 8.1 % | 2.5 % | 8, 11.2 % |
+| middle | 3 Cannons | 2.6, 0 | 0 | 7.8, 0 |
+| middle | 3 Long guns | 1.9, 0 | 0 | 7.5, 0 |
+| middle | 2 Long guns, Mortar | 1.1, 0 | 0 | 6.0, 0 |
+| great | none | 3.9, 21.3 % | 21.3 % | 8, 25.5 % |
+| great | 1 Cannon | 3.8, 14.2 % | 14.2 % | 8, 17.0 % |
+| great | 1 Long gun | 3.6, 9.4 % | 3.8 % | 8, 11.2 % |
+| great | 4 Cannons | 2.0, 0 | 0 | 7.5, 0 |
+| great | 4 Great guns | 0.1, 0 | 0 | 2.5, 0 |
+
+What a siege costs a guarded harbour is buildings to mend, not gold.
+
+Scenes: `harbour-guns` (a cannon of each step and a mortar, a raid coming in, gold to spend), `guard-harbour` (the mission from its start).
 Home 40 (undo, R turns, right-click takes back) and Sea 48 (ships' tags) work at the same time: use their tag, do not make another. Send in parts: 1, then 2, then 3 and 4.
 
 ## Result
@@ -24,7 +43,7 @@ Home 40 (undo, R turns, right-click takes back) and Sea 48 (ships' tags) work at
 | gun | reach | seconds a shot | hits | too near |
 |---|---|---|---|---|
 | Cannon | 26 | 3.4 | 1 | |
-| Long gun | 32 | 3.6 | 2 | |
+| Long gun | 32 | 4.8 | 2 | |
 | Great gun | 37 | 4.6 | 2 balls of 2 | |
 | Mortar | 50 | 11 | 3, and 2 to all within 5.5 | 12 |
 | Great mortar | 62 | 10 | 5, and 3 to all within 7 | 12 |

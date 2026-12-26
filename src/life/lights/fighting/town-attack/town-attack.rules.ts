@@ -123,7 +123,7 @@ export interface GunSpec {
 export const PAIR = 0.45, SHELL_FLIGHT = { least: 1.5, by: 0.042 } as const;
 export const GUNS: Record<GunKind, GunSpec> = {
   cannon: { reach: 26.25, reload: 3.4, hit: 0.56, hits: 1, balls: 1, weight: 1 },
-  longgun: { reach: 32.5, reload: 3.6, hit: 0.6, hits: 2, balls: 1, weight: 1.8 },
+  longgun: { reach: 32.5, reload: 4.8, hit: 0.54, hits: 2, balls: 1, weight: 1.2 },
   greatgun: { reach: 37, reload: 4.6, hit: 0.64, hits: 2, balls: 2, weight: 4 },
   mortar: { reach: 50, reload: 11, hit: 1, hits: 3, balls: 1, weight: 2, shell: { least: 12, radius: 5.5, edge: 2 } },
   greatmortar: { reach: 62, reload: 10, hit: 1, hits: 5, balls: 1, weight: 4.5, shell: { least: 12, radius: 7, edge: 3 } },
@@ -336,8 +336,8 @@ export function musterOf(kind: AttackKind, o: { n: number; guns: number; fleet: 
 }
 /** Their hulls are heavier against a fleet (a galleon in harbour does not end it with one broadside), and (Fighting 34) against a town of many guns. */
 export const hullAgainst = (kind: AttackerKind, fleet: number, guns = 0, siege = false): number => Math.round(SHIPS[kind].hits * (1 + Math.min(2, fleet / 14) + Math.min(ATTACK.armoured.most, Math.max(0, guns - ATTACK.armoured.from) * ATTACK.armoured.each) * (siege ? ATTACK.sieged : 1)));
-/** (Fighting 40) The share of a robbery they get away with under her town's guns, by weight: a lone Cannon spares her a third of it, a Long gun about half. */
-export const underFire = (guns: number): number => 2 / (2 + Math.max(0, guns));
+/** (Fighting 40) The share of a robbery they get away with under her town's guns, by the hits those can land at once: a lone Cannon spares her a third of it, a Long gun half. */
+export const underFire = (guns: readonly { kind: GunKind }[]): number => 2 / (2 + guns.reduce((n, g) => n + GUNS[g.kind].hits * GUNS[g.kind].balls, 0));
 
 export default defineRules<TownAttackBag, TownAttack>({
   name: OWNER,
@@ -482,7 +482,7 @@ export default defineRules<TownAttackBag, TownAttack>({
     /** The chest is aboard: her gold is gone from her now, and that ship runs. */
     function carried(s: Attacker): boolean {
       if (!a) return false;
-      const gold = Math.floor(theftOf(ctx, { siege: a.kind === 'siege', first: ctx.s.raid.count === 0 }) * underFire(weightOf(town?.guns ?? [])));
+      const gold = Math.floor(theftOf(ctx, { siege: a.kind === 'siege', first: ctx.s.raid.count === 0 }) * underFire(town?.guns ?? []));
       if (gold <= 0) return false;
       ctx.s.gold -= gold;
       s.reach = 0;
@@ -948,7 +948,7 @@ export default defineRules<TownAttackBag, TownAttack>({
         return launch(id, bag.next ?? (siege ? 'siege' : dark ? 'night' : 'shelling'), soft);
       },
       under: (id) => a?.id === id,
-      leaves: () => underFire(weightOf(townSeen(ctx)?.guns ?? [])),
+      leaves: () => underFire(townSeen(ctx)?.guns ?? []),
       robbed(gold) {
         const kind = 'longship', n = hullAgainst(kind, fleetGuns(ctx));
         // (No sea to run on, or another chase on: they drop it, and it is hers.)
@@ -1054,7 +1054,7 @@ export default defineRules<TownAttackBag, TownAttack>({
       sunkAshore() {
         if (a?.loot && !a.loot.ship) won(town?.at ?? { x: 0, z: 0 });
       },
-      stake: () => Math.floor(theftOf(ctx, { siege: a?.kind === 'siege' }) * underFire(weightOf(town?.guns ?? []))),
+      stake: () => Math.floor(theftOf(ctx, { siege: a?.kind === 'siege' }) * underFire(town?.guns ?? [])),
       safety() {
         if (ctx.s.raid.count === 0) return null;
         const fleet = fleetGuns(ctx);
