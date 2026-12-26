@@ -13,6 +13,7 @@ import { labelChoice, publishLabels, type Box, type LabelAsk } from '@/render/ma
 import { shipsOf } from '../../ships/show';
 import { appView } from '../../view';
 import { empireOf } from '../../empire';
+import { homeButton } from '../../fighting/fleet/home-acts';
 import { seenOnScreen } from '../eye';
 import { seaOf } from '../show';
 import { besidePin, goalName, goalsOf, isPicked, PIN_BOX, pinSvg, type Goal } from './goals';
@@ -37,6 +38,7 @@ interface State {
   pins: Pin[];
   ships: HerShip[];
   tag: HTMLElement | null;
+  back?: ReturnType<typeof homeButton>;
   chosen: HerShip['ship'] | null;
   key: string;
   readIn: number;
@@ -73,7 +75,9 @@ function layerOf(st: State): HTMLElement | null {
   helm.addEventListener('click', () => {
     if (st.chosen !== null && shipsOf(st.stage)?.helm?.(st.chosen)) st.chosen = null;
   });
-  tag.append(name, helm);
+  const back = homeButton(() => empireOf(st.stage), () => st.chosen);
+  st.back = back;
+  tag.append(name, helm, back.el);
   for (const what of ['pointerdown', 'pointerup', 'click'] as const) tag.addEventListener(what, (e) => e.stopPropagation());
   layer.append(tag);
   Object.assign(st, { layer, tag, boats: [], pins: [], key: '' });
@@ -161,9 +165,10 @@ export default defineSystem<State>({
       if (st.chosen !== null && m.ships.some((s) => s.ship === st.chosen)) {
         tagAt = [m.x, m.y];
         const s = m.ships.find((q) => q.ship === st.chosen)!;
-        const name = st.tag!.firstElementChild as HTMLElement, helm = st.tag!.lastElementChild as HTMLElement, all = m.ships.map((q) => q.name).join(', ');
+        const name = st.tag!.firstElementChild as HTMLElement, helm = st.tag!.children[1] as HTMLElement, all = m.ships.map((q) => q.name).join(', ');
         if (name.textContent !== all) name.textContent = all;
         helm.hidden = m.ships.length > 1 || s.route || !shipsOf(st.stage)?.helm;
+        st.back?.set(m.ships.length > 1 ? null : s.ship);
       }
     });
     const where = tagAt as readonly [number, number] | null;

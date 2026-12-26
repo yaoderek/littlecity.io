@@ -1,0 +1,3 @@
+/** The helm's "Send home" button (Sea 48): a house over the water, on a 24 box, in ink and wash as the ones beside it. */
+export const HOME_ART =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10.4v7.4h12v-7.4" fill="#fffaf0"/><path d="M3.8 11.2 12 4l8.200 7.200z" fill="#c2523c"/><path d="M10.200 17.800v-4.200h3.600v4.200" fill="#8a5a3c"/><path d="M3 20.600q2.200-1.300 4.500 0t4.500 0 4.500 0 4.500 0" stroke="#3f7d94" stroke-width="1.6"/></svg>'.replace(/(\.\d)00/g, '$1');

@@ -256,6 +256,9 @@ export const gunsFound = (ctx: Ctx, wonder: string): number => (allBy.get(ctx) ?
 /** The guns lost on this context, the last minute's (the wreckage of their towers: ../wreckage). */
 export const gunsLostOf = (ctx: Ctx): readonly GunLost[] => lostBy.get(ctx)?.() ?? [];
 
+/** (Sea 48) Every gun of blocks that stands in the world, awake or not: what a way home keeps off (../fleet/guns-known.ts). */
+export const standingGuns = (ctx: Ctx): readonly WonderGun[] => byCtx.get(ctx)?.() ?? [];
+
 /** How many of a wonder's guns stand now (0: none, or it has none): while any stands, its light cannot be lit. */
 export function gunsStanding(ctx: Ctx, wonder: string): number {
   return (byCtx.get(ctx)?.() ?? []).filter((g) => g.wonder === wonder).length;

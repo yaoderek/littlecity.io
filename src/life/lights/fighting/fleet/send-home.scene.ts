@@ -1,28 +1,33 @@
-// `?empire=new&ready=send-home` (Home 32.5): her three cogs left lying 60 columns out, nobody at a helm, the ship's card
-// open on Fleet. "Send all home", or one row's "Send home": they sail in by themselves and moor at their berths.
+// `?empire=new&ready=send-home` (Home 32.5, Sea 48): three cogs of hers lying far out, one of them hurt, nobody at a helm,
+// the view over them. Point at one: "Send home" on the card by her.
 import { defineScene } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
-import { openDockCard } from '@/life/lights/ships/dock-scenes';
 import { homeBerth } from '@/life/lights/sea/scenes';
 import { farFrom } from '@/life/lights/sea/moor/leave-far.scene';
 import { sightOf, sweep } from '@/empire/voyage/voyage';
 import fleet from './fleet.rules';
 import { astern } from './scenes';
 
+/** Columns from home, and the hits the hurt one has taken. */
+const FAR = 160, HURT = 3;
+
 export default defineScene({
   id: 'send-home',
   name: 'Send home',
-  sees: 'Her three cogs lie 60 columns out. The card is open on Fleet: click "Send all home", or a row\'s "Send home". They sail in and moor by themselves.',
+  sees: 'Three cogs of hers lie 160 columns from home, one of them hurt. Point at one and click "Send home"; or take a helm and press H. The map (M) and the Fleet list have it too, with "All home". They find their way round the land and moor by themselves.',
   from: 'fleet',
   make({ st, seed, look }) {
-    const at = farFrom(st, seed, 60), f = contentOf(st.e, fleet);
-    if (!at || !f) return look;
-    const berth = homeBerth(st, seed);
+    const at = farFrom(st, seed, FAR), berth = homeBerth(st, seed);
+    if (!at) return look;
     sweep(st.field, { x: berth.x, z: berth.z }, { x: at.x, z: at.z }, sightOf('cog'));
     st.look();
-    const spots = [at, ...astern(st, at.x, at.z, at.heading, 2, 4, 6)];
-    f.ships().filter((s) => s.ship !== 'first').forEach((s, i) => spots[i] && f.lay(s.ship, spots[i]!.x, spots[i]!.z, at.heading));
-    return { x: (at.x + berth.x) / 2, z: (at.z + berth.z) / 2, zoom: 0.9 };
+    const cogs = contentOf(st.e, fleet)!.ships().filter((s) => s.ship !== 'first');
+    // WRITTEN: one has been in a fight.
+    const s = st.e.snapshot() as unknown as { content: Record<string, Record<string, unknown>> };
+    s.content.duel = { ...s.content.duel, hits: { [cogs[1]!.key]: HURT } };
+    st.e = st.fresh(s as unknown as Record<string, unknown>);
+    const f = contentOf(st.e, fleet)!, spots = [at, ...astern(st, at.x, at.z, at.heading, 2, 4, 6)];
+    cogs.forEach((c, i) => spots[i] && f.lay(c.ship, spots[i]!.x, spots[i]!.z, at.heading));
+    return { x: at.x, z: at.z, zoom: 2.2 };
   },
-  up: (lc) => openDockCard(lc, (d) => d.openFleet()),
 });
