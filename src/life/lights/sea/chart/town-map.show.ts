@@ -9,13 +9,13 @@ import { defineSystem, type LifeStage } from '@/life/api';
 import { t } from '@/i18n';
 import { onPage } from '@/life/page';
 import { drawArt } from '@/render/mapmarks';
-import { besideMark, labelChoice, publishLabels, type Box, type LabelAsk } from '@/render/maplabels';
+import { labelChoice, publishLabels, type Box, type LabelAsk } from '@/render/maplabels';
 import { shipsOf } from '../../ships/show';
 import { appView } from '../../view';
 import { empireOf } from '../../empire';
 import { seenOnScreen } from '../eye';
 import { seaOf } from '../show';
-import { goalName, goalsOf, isPicked, PIN_BOX, pinSvg, type Goal } from './goals';
+import { besidePin, goalName, goalsOf, isPicked, PIN_BOX, pinSvg, type Goal } from './goals';
 import { countOf, gathered, herShips, SHIP_MARK, type HerShip } from './her-ships';
 import './world-map.css';
 
@@ -178,7 +178,7 @@ export default defineSystem<State>({
       boxes.push(box);
       if (p.w === 0) [p.w, p.h] = [p.label.offsetWidth, p.label.offsetHeight];
       if (p.w === 0) continue;
-      const spots = besideMark(box, p.w, p.h, 2), id = `goal:${p.goal.id}`;
+      const spots = besidePin(box, p.w, p.h), id = `goal:${p.goal.id}`;
       asks.push({ id, rank: isPicked(p.goal.id) ? -2 : -1, at: spots });
       const k = labelChoice(id), b = k === undefined ? null : spots[k];
       const shown = b ? `${(b.x - x).toFixed(0)},${(b.y - y).toFixed(0)}` : '';

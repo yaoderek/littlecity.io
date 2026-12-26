@@ -110,7 +110,7 @@
 .lc-her-marks[hidden], .lc-map-boat[hidden] { display: none; }
 .lc-map-boat, .lc-map-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .lc-map-pin svg { position: absolute; left: -10px; top: -21.5px; }
-.lc-map-boat img { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; pointer-events: auto; cursor: pointer; }
+.lc-map-boat img { position: absolute; left: -12.5px; top: -12.5px; width: 25px; height: 25px; pointer-events: auto; cursor: pointer; }
 .lc-map-boat i { position: absolute; left: 1px; top: -16px; min-width: 14px; height: 14px; border-radius: 7px; text-align: center; background: #3a2f2a; color: #fbf7ee; font: 700 10px/14px var(--lc-font); pointer-events: auto; cursor: pointer; }
 .lc-map-boat i:empty { display: none; }
 /* (The map draws her own boat itself: only the ring round it.) */

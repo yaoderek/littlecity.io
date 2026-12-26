@@ -27,7 +27,7 @@ export interface HerShip {
 }
 
 /** A ship's mark (CSS pixels): a ring round the one steered, the count's badge. */
-export const SHIP_MARK = { size: 20, ring: 15, gap: 17 } as const;
+export const SHIP_MARK = { size: 25, ring: 16, gap: 18 } as const;
 
 /** Every ship of hers but the voyage's own craft (the maps have that one from the voyage), where she is drawn. */
 export function herShips(stage: LifeStage, e: Empire, v: Voyage): HerShip[] {

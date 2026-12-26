@@ -18,7 +18,7 @@ import type { ChartPicture } from '@/render/chart-window';
 import { anchorOf, artBox, drawArt, homeNameNow, layMarks, rankOf, type MapMark, type MarkArt } from '@/render/mapmarks';
 import { besideMark, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
 import { t } from '@/i18n';
-import { drawPin, goalName, isPicked, pick, PIN_BOX, type Goal } from './goals';
+import { besidePin, drawPin, goalName, isPicked, pick, PIN_BOX, type Goal } from './goals';
 import { countOf, drawCount, gathered, SHIP_MARK, type HerShip, type ShipMark } from './her-ships';
 import { inkCross, inkRoute, inkScroll } from '../treasure/ink';
 import { ROUTE } from '../treasure/route';
@@ -29,7 +29,7 @@ import './world-map.css';
 
 /** Its side at most, the room kept round it (CSS pixels); columns across at the nearest and as it is first opened; seconds between paintings. */
 export const WORLD = { most: 700, room: { x: 24, y: 226 }, near: 110, first: 420, every: 0.7, wheel: 0.0016 } as const;
-const PX = { art: 24, boat: 27, dot: 4, ring: 8, click: 13, still: 5, name: 12.5, nameH: 14, edge: 3 } as const;
+const PX = { art: 24, boat: 30, dot: 4, ring: 8, click: 13, still: 5, name: 12.5, nameH: 14, edge: 3 } as const;
 const RED = '#c8412f', GOLD = 'rgb(214, 146, 28)', INK = '#3a2f2a', PAPER = '#fbf7ee';
 const SHOWN: readonly MarkArt[] = ['home', 'light', 'goal', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'boat'];
 
@@ -248,7 +248,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     g.lineWidth = PX.edge;
     g.strokeStyle = PAPER;
     g.fillStyle = INK;
-    const asks: LabelAsk[] = names.map((n) => ({ id: n.id, rank: n.rank, at: besideMark(n.box, width(n.name), PX.nameH) }));
+    const asks: LabelAsk[] = names.map((n) => ({ id: n.id, rank: n.rank, at: n.id.startsWith('goal:') ? besidePin(n.box, width(n.name), PX.nameH) : besideMark(n.box, width(n.name), PX.nameH) }));
     const got = placeLabels(asks, boxes, { w: S, h: S });
     names.forEach((n, i) => {
       const w = got.get(n.id);

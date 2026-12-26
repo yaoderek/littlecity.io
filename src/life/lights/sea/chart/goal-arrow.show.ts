@@ -2,7 +2,7 @@
 // place lies, and how far it is; where the place is in the view, the pin stands over it. Owner: Sea.
 //
 // The chosen one is the nearest, or the one she clicked in the Missions or on the map (./goals.ts). It only points:
-// nothing in a fight, a race, a film or a flight, nothing once she is there, and nothing while the world map is up.
+// nothing while she is fired at, in a race, a film or a flight, nothing once she is there, and nothing while the world map is up.
 
 import { SEA_Y } from '@/core/grid';
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -52,7 +52,7 @@ export default defineSystem<State>({
     const sea = seaOf(st.stage), v = sea?.voyage, view = appView(), eye = (view?.getEyeCamera?.() ?? null) as EyePose | null;
     // (The small chart stands exactly while she steers: not in a glide, a film, a flight, or behind the world map.)
     const chart = theOne('[data-ui="helm-chart"]');
-    const steering = !!v?.helm && !!eye && !!view?.canvas && !!chart && !chart.hidden && !sea?.fighting && !raceNow();
+    const steering = !!v?.helm && !!eye && !!view?.canvas && !!chart && !chart.hidden && !sea?.underFire && !raceNow();
     if ((st.readIn -= dt) <= 0) {
       st.readIn = ARROW.every;
       st.goal = steering ? (goalsOf(st.stage, v.boat)[0] ?? null) : null;

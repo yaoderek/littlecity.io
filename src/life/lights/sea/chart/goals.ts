@@ -6,6 +6,7 @@
 // chosen also at the edge of the helm's view with how far it is (./goal-arrow.show.ts). Shown through the mist: the
 // pin, never the land. The chosen one is the nearest, until she clicks one. Nothing here is saved.
 
+import { besideMark, type Box } from '@/render/maplabels';
 import type { LifeStage } from '@/life/api';
 import { todosOf } from '../../todo';
 import { townTodo } from '../../towns/town-step';
@@ -71,6 +72,16 @@ export function drawPin(g: CanvasRenderingContext2D, x: number, y: number, k = 1
   g.fillStyle = INK;
   g.fill();
   g.restore();
+}
+
+/**
+ * The places a mission's name may take beside its pin's box: as any name's (src/render/maplabels.ts `besideMark`), then further off
+ * above and below, to either side. A mission without its name says nothing, so it is given more room than the rest.
+ */
+export function besidePin(box: Box, w: number, h: number): Box[] {
+  const up = box.y - 2 - h, down = box.y + box.h + 2, left = box.x + box.w - w, right = box.x;
+  const more = [[right, up], [left, up], [right, down], [left, down], [right, up - h], [left, up - h], [right, down + h], [left, down + h], [right, down + h * 2], [left, down + h * 2]] as const;
+  return [...besideMark(box, w, h, 2), ...more.map(([x, y]) => ({ x, y, w, h }))];
 }
 
 /** The turn that points a pin's tip along (dx, dy) on the screen. */
