@@ -49,7 +49,7 @@ describe('the shipyard', () => {
     e.setTowns(TOWNS);
     const t = town((b) => b.house(10, 10, { w: 2, d: 2 }));
     e.see(t.world, t.shape, t.dressing, null);
-    expect(e.sendTrader(1, 'far')).toBe(false); // not friendly
+    expect(e.sendTrader(1, 'far')).toBe(false); // never met
     expect(e.sendTrader(1, 'hale')).toBe(true);
     expect(e.sendTrader(2, 'hale')).toBe(false); // one route per town
     const route = e.producers().find((p) => p.key === 'ship@1')!;

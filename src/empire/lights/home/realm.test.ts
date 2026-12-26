@@ -102,7 +102,7 @@ describe('routes', () => {
     expect(t.realm.whyNot(1, isle, isle)).toBe('same');
     expect(t.realm.send(1, isle, 'ally')).toBe(true);
     expect(t.realm.routes()).toMatchObject([{ ship: 1, from: isle, to: 'ally', escort: null, robbed: 0 }]);
-    expect(t.realm.routes()[0]!.pays).toBe(t.realm.pays(isle, 'ally'));
+    expect(t.realm.routes()[0]!.pays).toBe(t.realm.pays(isle, 'ally', 1));
   });
   test('a harbour takes two, three with the great market; a save’s older routes sail on', () => {
     const t = make();

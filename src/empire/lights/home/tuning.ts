@@ -1,6 +1,6 @@
 // Little Empire tuning: the Home (landfall, settlers, jobs, gold, days and nights) numbers. Re-exported whole by ../tuning.ts.
 
-import type { ProducerKind } from '../../lights-api';
+import type { ProducerKind, ShipKind } from '../../lights-api';
 
 /**
  * Discovery (design 7.5): the first of each almanac building pays blocks by its size, so many for each block
@@ -243,12 +243,15 @@ export const CHARTER = { timber: 1.5, trade: 1.25, harbour: { price: 0.75, minut
 
 /**
  * A trade route: gold a second by the columns between its two harbours, `base + columns × per`, `least` to `most` (Home 33:
- * a fifth of what they were; the sea pays her who sails it). `slots`: routes a harbour takes; the great market makes it one more.
+ * a fifth of what they were; Home 38: a cog's, and a bigger ship carries more, `by` times it, so a cog and a frigate pay
+ * their own price back in about 25 minutes, a galleon in 35, an ironclad in an hour). One end is always a harbour of her own. `slots`: routes a harbour takes; the great market makes it one more.
  */
-export const ROUTE = { base: 0.05, per: 1 / 2500, least: 0.08, most: 0.25, slots: 2 } as const;
+export const ROUTE = { base: 0.24, per: 1 / 1250, least: 0.28, most: 0.56, slots: 2, by: { cog: 1, pathfinder: 1.25, frigate: 1.75, galleon: 6, ironclad: 12 } as Partial<Record<ShipKind, number>> } as const;
 
 /** Raiders on a route: robbed, she earns nothing for `robbed` seconds of play (she limps home and mends). */
 export const ROUTE_RAID = {
+  /** (Home 38) Guns from which a trader needs no escort: she drives it off herself (a frigate and up). */
+  armed: 8,
   robbed: 240,
   /** Seconds of play from her first route to the first raider, and between one raider and the next (least, most). */
   first: 240,

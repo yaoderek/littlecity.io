@@ -6,6 +6,7 @@
 import { SEA_Y } from '@/core/grid';
 import { type Mat4Like } from '@/core/mat4';
 import { ROUTE_RAID } from '@/empire/lights/home/tuning';
+import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire } from '@/empire/lights-api';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
@@ -59,11 +60,12 @@ interface State {
   time: number;
 }
 
-/** Her route ships as they are drawn now, each with its escort. */
-export function tradersOf(stage: LifeStage, e: Pick<Empire, 'realm'>): Trader[] {
+/** Her route ships as they are drawn now, each with its escort (a big one is her own). */
+export function tradersOf(stage: LifeStage, e: Pick<Empire, 'realm' | 'ships'>): Trader[] {
   const fleet = fleetOf(stage);
   return e.realm.routes().flatMap((r) => {
-    const s = fleet.find((f) => f.id === r.ship), g = r.escort === null ? undefined : fleet.find((f) => f.id === r.escort);
+    const s = fleet.find((f) => f.id === r.ship), kind = e.ships().find((x) => x.id === r.ship)?.kind;
+    const g = r.escort !== null ? fleet.find((f) => f.id === r.escort) : kind && SHIP_WAR.guns[kind] >= ROUTE_RAID.armed ? s : undefined;
     return s && s.line ? [{ ship: s.id, x: s.x, z: s.z, yaw: s.yaw, sailing: s.doing === 'plying', guard: g ? { id: g.id, x: g.x, z: g.z } : null }] : [];
   });
 }
@@ -83,7 +85,7 @@ export default defineSystem<State>({
     if (!e?.realm || !rules) return;
     st.time += dt;
     const live = rules.raider !== null || e.ships!().some((s) => s.state === 'route');
-    const traders = live ? tradersOf(st.stage, e as Pick<Empire, 'realm'>) : [];
+    const traders = live ? tradersOf(st.stage, e as Pick<Empire, 'realm' | 'ships'>) : [];
     const did = live ? rules.step(Math.min(dt, 0.1), traders) : {};
     const r = rules.raider;
     if (did.shot && r) {
