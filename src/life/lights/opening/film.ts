@@ -75,6 +75,11 @@ const DARK_TILL = AT.lit[0] - 0.1;
 const unlit = (t: number): boolean => t < AT.lit[0] || (t > AT.out + 0.1 && t < AT.wind);
 /** Frames of the game's own beach drawn under the dark, along the way the eye will come to it, before the lamp is lit: what its card makes for them is made there, not under the wave. */
 const REHEARSED = 12;
+/**
+ * How many pixels the game is drawn with: under the drawn picture, whose eye never rests (and before that, unseen); and from the sand on, when
+ * it is all there is. (On a large screen the two pictures together were twice what a card draws in a sixtieth of a second.)
+ */
+const PIXELS = { under: 1.3e6, sand: 2.4e6 } as const;
 /** The page's paper, and the night (or, with no film, the morning's own paper) it goes into. */
 const PAGE = [242, 237, 227], NIGHT_IS = [1, 2, 8], WHITE_IS = [255, 253, 246];
 /**
@@ -157,6 +162,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     for (const k of GUARDED) window.removeEventListener(k, guard, true);
     window.removeEventListener('pagehide', leave);
     setAtHelm(false);
+    o.view.setFilmPixels?.(null);
     if (!o.hud?.hidden) o.parent.classList.remove('lc-hud-hidden');
     o.parent.style.visibility = '';
     // The build bar rises with the House in hand.
@@ -356,6 +362,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     }
     veil.style.background = `rgb(${PAGE.map((c, i) => Math.round(c + (into[i]! - c) * k)).join()})`;
     veil.style.opacity = String(held !== null ? 0 : Math.max(0, Math.min(1, 1 - (on - DARK) / OFF)));
+    o.view.setFilmPixels?.((t < FILM.sand && film ? PIXELS.under : PIXELS.sand) * (storm?.lod ? 0.5 : 1));
     // The film, while any of it is seen (the game's own picture is drawn under it from just before).
     const drawn = !!film && t < FILM.sand && white < 1;
     mirrored = film?.flip ?? mirrored;

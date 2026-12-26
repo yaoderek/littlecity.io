@@ -14,7 +14,7 @@ import { TOWER, type Tower } from './tower';
 import { DAWN, type Laid, type Moment, moment, type Shore } from './landing';
 import { FILM } from './beats';
 import type { Props } from './trailer';
-import { AT, beast, boat, eyeAt, limbs, lived, seas, SLAPS, tide, track, wall } from './way';
+import { AT, beast, boat, CLOSE, eyeAt, limbs, lived, seas, SLAPS, tide, track, wall } from './way';
 
 /** Its lamp, over the sea. */
 export const TOP: V3 = [-330 + 9, 679, -1500 + 3];
@@ -169,7 +169,8 @@ export class World {
     const d: V3 = [TOP[0] - eye.eye[0], TOP[1] - eye.eye[1], TOP[2] - eye.eye[2]], az = Math.atan2(d[0], -d[2]), rise = d[1] / Math.hypot(...d);
     const flash = Math.max(fl * 0.6, track([[AT.wind, 0], [AT.sail, 0.35], [AT.speck, 0.1], [AT.bolt + 0.8, 0.1], [AT.eye, 0.5], [AT.arm, 0.75], [AT.blow, 0.6], [AT.hang, 0.4], [AT.thrown, 0.7], [AT.lands + 1, 0.4], [AT.top, 0.6], [AT.broke, 0.4]], t));
     const night = [mix3(hue('#0a1220'), hue('#4c9090'), face), mix3(hue('#070d1a'), hue('#256873'), face), mix3(hue('#050914'), hue('#123f52'), face), mix3(hue('#04070f'), hue('#0a2236'), face), hue('#03050b')];
-    ink.sky({
+    // (Not once all of the storm's has opened: nothing of it is seen.)
+    if (!run || run.clear.sky < 1 || run.clear.far < 5000) ink.sky({
       ...STORM.sky, uSky: mixAll(night, STORM.sky.uSky, m), uSkyAt: [0.07, 0.22, 0.5, 1], uStars: [...mix3(hue('#8fa3b8'), hue('#3f8088'), face), 0.16], uStorm: [smooth(AT.out + 0.35, AT.sail + 1, t), az, rise, flash], uFarSea: mix3(hue('#060b16'), STORM.sky.uFarSea, m),
       uGlow: [az, rise, lerp(0.26, 0.8, face), (0.22 + 0.5 * face) * on], uGlowC: mix3(hue('#5b8f8a'), hue('#ffd67a'), 0.2 + 0.8 * face), uGlowO: mix3(hue('#1b4a58'), hue('#2f8088'), face),
     });
@@ -200,7 +201,7 @@ export class World {
       speed: { k: Math.max(0, track([[AT.sail - 0.05, 0], [AT.sail + 0.1, 0.5], [AT.sail + 0.8, 0], [AT.bow - 0.2, 0], [AT.bow, 0.45], [AT.bow + 0.7, 0], [AT.blow - 0.2, 0], [AT.blow, 0.9], [AT.blow + 0.45, 0], [AT.thrown - 0.15, 0], [AT.thrown + 0.05, 0.8], [AT.lands, 0.5], [AT.lands + 0.7, 0.25], [AT.top - 0.4, 0.1], [AT.over, 0], [AT.over + 0.5, 0.35], [AT.falls + 0.4, 0]], t)), x: 0, y: 0.1, near: 0.85 },
       impact: t >= AT.bolt && t < AT.bolt + 0.17 ? { cut: 0.3, a: t < AT.bolt + 0.085 ? STORM.white : STORM.ink, b: t < AT.bolt + 0.085 ? STORM.ink : STORM.white, x: -0.1, y: 0.4 } : struckNow ? blown(t, this.light.x, this.light.y, ink.aspect) : null,
       fade: { k: 1 - smooth(0.1, 0.8, t), colour: hue('#010208') },
-      open: run && t >= FILM.under ? { ...run.clear, her: 1 - smooth(FILM.hers, FILM.hers + 0.3, t), day: smooth(AT.falls + 0.8, AT.falls + 1.4, t) } : land ? { ...land, her: 1, day: 1 } : null,
+      open: run && t >= FILM.under ? { ...run.clear, her: 1 - smooth(FILM.hers, FILM.hers + 0.3, t) } : land ? { ...land, her: 1 } : null,
     };
   }
 
@@ -228,6 +229,7 @@ export class World {
         const k = (t - AT.coil) / 0.8 + i * 0.37, n = Math.floor(k);
         if (n > 0) this.water.spray([cx + x, 0.4, cz + z], [0, 0.55, 0.15], (k - n) * 0.75, 46, 0.42, 130 + (n % 5) * 9 + i, hue('#6f8fc4'), 1);
       }
+      for (const [x, z, h, , , at0] of CLOSE) at(at0 - 0.02, 0.7, () => [cx + x, b.at[1] + 0.1, cz + z], [0.1, 1, 0.1], 40, 0.02 * h, 170 + h);
       for (const [at0, x, z] of SLAPS) if (t > at0 && t < at0 + 1.1) for (const s of [-1, 1]) this.water.spray([cx + x + s, 0.5, cz + z], [0.5 * s, 1.25, 0.35], (t - at0) * 0.8, 110, 0.55, 150 + s, hue('#6f8fc4'), 1);
     }
     // Planks off her side and the rope of her rig, turning as they fly.

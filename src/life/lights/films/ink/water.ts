@@ -34,6 +34,8 @@ export interface Wall {
   foam?: number;
   /** A long one that is seen from over it: how ragged its lip is, how far its ends bend back, how far its heaps have run along it. It has a back. */
   ragged?: { k: number; bend: number; run: number };
+  /** How high over the sea its face begins, white water run out in lobes (its own foot, if not told). */
+  foot?: number;
   /** Seen from over its lip (1): the claws on its face are left out, its back has its own. */
   over?: number;
   /** How much of its white water is there at all (1; 0: a bare back, going under). */
@@ -91,7 +93,7 @@ export class Water {
   wall(w: Wall, t: number, dropsAll = 1, bare = false, near = false): void {
     const prof = profile(w.curl), two = Math.floor(t * 12) / 12, e = w.eye, white = w.white ?? 1;
     const told0 = {
-      uProf: prof, uWallB: w.ragged ? [w.ragged.k, w.ragged.bend, w.ragged.run, 0] : [0, 0, 0, 0], uWall: [w.tall, w.long, w.fall, w.seed],
+      uProf: prof, uFoot: w.foot ?? -1e3, uWallB: w.ragged ? [w.ragged.k, w.ragged.bend, w.ragged.run, 0] : [0, 0, 0, 0], uWall: [w.tall, w.long, w.fall, w.seed],
       uWallC: [hue('#050916'), hue('#0c1a3c'), hue('#1c4374'), hue('#4f9dbb'), WHITE], uWallK: [bare ? 3 : lerp(1.6, 0.735, white), 1, bare ? 0 : 0.8, (w.foam ?? 0.7) * white],
       uEyeAt: e ? [e.u, e.v, e.r, e.open] : [0, 0, 0, 0], uEyeK: e ? [e.look?.[0] ?? 0, e.look?.[1] ?? 0, e.glow ?? 1, e.beast ?? 1] : [0, 0, 0, 0],
       uEyeC: [hue('#fff6b8'), hue('#ffc21f'), hue('#ff5a1a'), hue('#ff7a2a')],

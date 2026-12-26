@@ -101,7 +101,7 @@ export function tide(t: number): Wall | null {
   return {
     at: [ax + 12, -2, az + through(TIDE, t)[0]!], yaw: 0,
     tall: track([[AT.arm + 0.2, 1], [AT.blow, 34], [AT.hang, 88], [AT.lands, 76], [AT.top, 44], [AT.over + 0.2, 38], [AT.falls, 11]], t) * (1 - 0.9 * down), long: 340, fall: 1, ragged: { k: track([[AT.hang, 0.5], [AT.lands, 0.6], [AT.top - 0.4, 1], [AT.falls, 1]], t), bend: 95, run: t * 1.5 },
-    curl: track([[AT.blow, 0.2], [AT.hang, 0.5], [AT.lands + 0.4, 0.5], [AT.top - 0.3, 0.14], [AT.over - 0.2, 0.2], [AT.falls - 0.1, 1.1], [AT.falls, 1.12]], t) + 0.3 * fall, seed: 0.9, foam: 0.62, over: smooth(AT.top - 0.5, AT.top + 0.1, t),
+    curl: track([[AT.blow, 0.2], [AT.hang, 0.5], [AT.lands + 0.4, 0.5], [AT.top - 0.3, 0.14], [AT.over - 0.2, 0.2], [AT.falls - 0.1, 1.1], [AT.falls, 1.12]], t) + 0.3 * fall, seed: 0.9, foam: 0.62, foot: track([[AT.top - 0.5, -5], [AT.top, 0.4], [AT.over, 2.4], [AT.falls - 0.2, 1.8], [AT.falls + 0.2, -3]], t), over: smooth(AT.top - 0.5, AT.top + 0.1, t),
   };
 }
 const TIDE: readonly Stop[] = ([[AT.arm, -205], [AT.hang, -150], [AT.thrown, -122], [AT.lands, -104], [AT.top, -52], [AT.falls, -14], [AT.falls + 0.4, -4.5], [AT.broke, -3], [AT.broke + 1, -6]] as const).map(([t, z]) => ({ t, v: [z] }));
@@ -256,6 +256,10 @@ const CROWD: readonly (readonly [number, number, number, number, number, number,
   [-40, -8, 44, 2, -1.1, AT.arm + 0.2, 1.3], [50, -10, 50, 3, -2.1, AT.arm + 0.4, 1.1], [27, -9, 30, 4, 3.6, AT.coil - 0.4, 2], [-17, -8, 26, 0, -0.5, AT.blow + 0.35, 2.3],
   [-6, -10, 21, 4, 0.4, AT.blow + 0.45, 2.6], [18, -4, 20, 0, 2.9, AT.grip - 0.5, 2.9], [21, -11, 27, 5, 3.5, AT.grip + 0.1, 2.1],
 ];
+/** And close about her as the one that will have her comes over the rail: x, z, how high (two fifths of it under the water), which, how turned, when. They are up in a third of a second, reach in over her, and are gone as the eye goes back. */
+export const CLOSE: readonly (readonly [number, number, number, number, number, number])[] = [
+  [-4, -1.8, 5, 1, -0.3, AT.coil - 0.04], [2.5, 0.5, 4.2, 3, 3.4, AT.coil + 0.12], [5.6, -1.8, 6.4, 5, 3, AT.coil + 0.22], [-2.5, 1.6, 2.6, 0, 0.5, AT.coil + 0.34], [0.8, 2.8, 2.3, 4, 3.9, AT.coil + 0.44],
+];
 /** Two of them strike the sea, as the first struck her mast (BLOW, set down elsewhere): when, from her course x and z, 1 or -1 (the other hand). */
 export const SLAPS: readonly (readonly [number, number, number, number])[] = [[AT.grip + 0.75, -13, -12, 1], [AT.hang + 0.4, 15, -13, -1]];
 /** Where the eye goes from one thing to another, one crosses close before it, and what comes is there as it passes: when it is in the middle, from which side, how near. */
@@ -293,6 +297,12 @@ export function limbs(t: number, her: BoatPose, eye: Eye): Bent[] {
       if (up <= 0) return;
       const foot = w && prof ? Math.max(0, onWall(w, prof, cx + x, cz + z).y) * (1 - gone) : 0;
       out.push(standing(look, [cx + x, foot - h * (1 - up) * 1.05, cz + z], yaw + 0.35 * Math.sin(s * 0.6 + i), h * (1 + 0.06 * Math.sin(s * 0.8 + i * 2)), 0.62 + 0.38 * up + 0.16 * Math.sin(s + i * 1.9), 0.34 * Math.sin(s * 1.1 + i * 2.3), 500 + 100 * i));
+    });
+    const back = smooth(AT.grip - 0.12, AT.grip + 0.3, t);
+    if (back < 1) CLOSE.forEach(([x, z, h, look, yaw, from], i) => {
+      // (On twos; and up past where it stands, and back to it.)
+      const q = Math.floor(t * 12) / 12 + 1 / 24, k = clamp((q - from) / 0.34), up = (k < 1 ? k * (2 - k) : 1) * (1 - back), s = q * 3.1 + i * 1.7;
+      if (up > 0) out.push(standing(look, [cx + x, by - h * (0.4 + 0.7 * (1 - up)), cz + z], yaw + 0.3 * Math.sin(s * 0.7), h * (1 + 0.16 * Math.sin(Math.PI * Math.min(1, (q - from) / 0.7))), 0.5 + 0.5 * up, 0.42 * Math.sin(s), 2100 + 100 * i));
     });
     for (const [i, [at, x, z, hand]] of SLAPS.entries()) {
       const u = t - at + AT.blow;
