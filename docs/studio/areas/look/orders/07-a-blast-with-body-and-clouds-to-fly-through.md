@@ -44,3 +44,28 @@ In real flights at 1440x900 the longest frame of the blast was 33 ms (83 before)
 
 **Not checked**: the sound against the picture by ear; a real phone; Windows; reduced motion (nothing is changed for it);
 the look from over the town.
+
+## Result, part 2: the clouds, and the blast on reduced motion
+
+`src/life/lights/air/air.show.ts` says what stands high enough for wisps to hang about (the tall wonders, the mountain tops);
+`src/render/air-clouds.ts` strews the rest, drifts them all and draws them: torn cards one behind another, soft where they meet
+land or wall. Close to the eye they are drawn at half the page's size, before the page, and laid over it. Inside one the page
+closes in white, with streaks by how fast one flies. Free build never tells it, so nothing of it is made there.
+
+**Scene**: `?empire=new&ready=fly-clouds` (`&at=dusk`, `&at=night`): in the air at once, a cloud ahead, the tower past it: hold W.
+
+**Cost at 2560x1440** (drawn seventeen times over, and divided: a frame here never reads under 16.7 ms, so with against without
+hides it): 0.2 ms at the helm and flying, 0.4 at a cloud's edge, 0.4 to 0.8 inside one.
+
+Real missile flights at 1440x900, two with them and two without: 17 to 33 ms at worst in flight both ways; the blast 33 with, 50 to 83 without
+(the Mac's own noise).
+
+**Reduced motion**: the clouds go slower, without streaks, the white thinner. The blast has one soft star, no dark frame, no
+second flash and no shake.
+
+**Known**: a lighthouse's lamp is drawn over the finished page, so it shines through a cloud before it (left: it reads as light).
+Where a missile flies through one is chance: they drift, one square in three has one with body.
+
+**Tools**: `tools/air-look.mjs` (`--at`, `--views`, `--cost`, `--move`, `--calm`).
+
+**Not checked**: a phone; Windows; the missing shake on film (read in the code only).

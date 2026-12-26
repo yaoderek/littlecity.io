@@ -275,8 +275,9 @@ export function createPilot(host: PilotHost): Pilot {
     while (y < 60 && (air.solid(x, y - 1, z) || y - 1.5 < ground(Math.floor(x), Math.floor(z)) * CELL_H)) y += 0.5;
     const ty = p[1] + 11 * smooth(o.t / 2), dx = p[0] - x, dz = p[2] - z;
     const yaw = Math.hypot(dx, dz) < 0.5 ? from.yaw : (Math.atan2(-dx, -dz) / DEG + 360) % 360, pitch = Math.atan2(ty - y, Math.hypot(dx, dz)) / DEG;
-    // (Look 07) Shaken once, hard, and settling.
-    const j = smooth(o.t / 0.5), jolt = Math.exp(-o.t * 3.6) * Math.min(1, o.t * 30) * 3.4 * (o.t < 1.6 ? 1 : 0);
+    // (Look 07) Shaken once, hard, and settling; not at all where less is to move.
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const j = smooth(o.t / 0.5), jolt = Math.exp(-o.t * 3.6) * Math.min(1, o.t * 30) * (still ? 0 : 3.4) * (o.t < 1.6 ? 1 : 0);
     return {
       eye: [x, y, z],
       yaw: from.yaw + turnTo(from.yaw, yaw) * j + Math.sin(o.t * 43) * jolt * 0.7,

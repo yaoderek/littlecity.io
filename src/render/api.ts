@@ -332,6 +332,8 @@ export interface TownView {
   /** Draws one frame. Reads time of day and wind from `signals`; never reads the clock itself. */
   render(signals: Signals): void;
   stats(): ViewStats;
+  /** (Look 07, tools) How deep the eye is in a cloud of the world (0 to 1) how many cards of them are drawn, and where the nearest with body is. */
+  airNow?(): { inside: number; cards: number; body: readonly [number, number, number] | null } | null;
   /** Added for mischief. ViewStats.pending without making the stats: cheap enough to ask every frame. */
   pending(): number;
   /** Milliseconds the last frame spent on those waiting rebuilds (held to a budget, src/render/rebuild-budget.ts). */
