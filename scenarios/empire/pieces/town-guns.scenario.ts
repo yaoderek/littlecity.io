@@ -5,7 +5,7 @@ import { GUN_KINDS } from '@/core/guns';
 import { scenario } from '@/scenario';
 
 export default scenario({
-  name: 'town-guns',
+  name: 'empire.town-guns',
   seed: 12,
   about: 'Every gun of her town in a row by the shore, a house and a tower behind them, one on the tower.',
   terrain(t) {

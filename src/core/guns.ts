@@ -10,7 +10,7 @@ export type GunPiece = (typeof GUN_KINDS)[number];
 /** What each grows into. */
 export const NEXT_GUN: Readonly<Partial<Record<string, GunPiece>>> = { cannon: 'longgun', longgun: 'greatgun', mortar: 'greatmortar' };
 const GUNS: ReadonlySet<string> = new Set(GUN_KINDS);
-const GROWN: ReadonlySet<string> = new Set(Object.values(NEXT_GUN));
+const GROWN: ReadonlySet<string> = new Set(Object.values(NEXT_GUN) as string[]);
 
 export const isGun = (kind: string | undefined): kind is GunPiece => kind !== undefined && GUNS.has(kind);
 /** A gun only an upgrade makes: on the bar while she holds one, never sold. */

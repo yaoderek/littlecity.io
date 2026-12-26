@@ -7,12 +7,18 @@
 // gun-offer.ts), in every town an undo can go back to as well.
 //
 // Prices (docs/studio/economy/README.md): the Long gun soon after the first Cannon, the Great gun and the Great mortar with a
-// galleon's gold. The Mortar is on the bar from the second raid on, or once a frigate is hers (src/empire/lights/home/rules.ts `mortarDue`).
+// galleon's gold. The Mortar is on the bar from the second raid on, or once a frigate is hers (src/empire/lights/fighting/mortar-due.ts).
+//
+// And "Guard your harbour", the mission after her first raid: a Cannon by the shore, its first step up, the raid it meets, a
+// Mortar. What is pointed at and said is src/ui/lights/harbour-mission.ts; the step is kept here, in the save.
 
 import type { CellKey } from '@/core/grid';
-import { isGun, NEXT_GUN, type GunPiece } from '@/core/guns';
+import { isGrownGun, isGun, isMortar, NEXT_GUN, type GunPiece } from '@/core/guns';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
+import { mortarDue } from '@/empire/lights/fighting/mortar-due';
+import { hersIn } from '@/empire/lights/shared/own';
+import { skyAt } from '@/empire/lights/sky';
 import { GUNS } from '../town-attack/town-attack.rules';
 
 /** Gold for a step up, by what it becomes. */
@@ -33,15 +39,53 @@ export interface TownGuns {
   at(cell: CellKey): GunOffer | null;
   /** Pays for its next step: one of the old kind she owns is now one of the new. False: nothing here, or short of gold. */
   pay(cell: CellKey): GunPiece | null;
+  /** "Guard your harbour": the one thing asked now; null: nothing is (it waits for a raid, or for the Mortar to be offered). */
+  readonly asks: 'place' | 'upgrade' | 'mortar' | null;
+  readonly step: HarbourStep;
+  /** Her first raid is over and its tools were shown: the mission begins. */
+  begin(): void;
+  /** What stands is looked at, and the step it makes done is done. True: she has just made her first grown gun, and `lone` a small raid is due for it. */
+  look(): { lone: boolean } | null;
+  /** A gun of her town has sunk a ship. True: her first since it grew ("Your Cannon got one!"). */
+  gotOne(): boolean;
+  guns(): readonly { cell: CellKey; kind: GunPiece }[];
 }
 
 /** Columns a gun reaches, and what lies too near under it. */
 export const reachOf = (kind: GunPiece): { far: number; near: number } => ({ far: GUNS[kind].reach, near: GUNS[kind].shell?.least ?? 0 });
 
-export default defineRules<Record<string, never>, TownGuns>({
+/** The harbour's mission: `no` (her first raid is not over), then one thing at a time. */
+export type HarbourStep = 'no' | 'place' | 'upgrade' | 'meet' | 'mortar' | 'done';
+const STEPS: readonly HarbourStep[] = ['no', 'place', 'upgrade', 'meet', 'mortar', 'done'];
+/** Seconds from her first grown gun to the raid it meets, at the least; it comes with the day still young. */
+const MEET_IN = 60;
+/** Raids up to which that one is a light brig alone: a town that has seen more is met by whatever comes. */
+const MEET_LONE = 5;
+
+export default defineRules<{ step: HarbourStep }, TownGuns>({
   name: 'town-guns',
-  read: () => ({}),
-  install({ ctx }) {
+  read: (saved) => ({ step: STEPS.find((x) => x === (saved as { step?: unknown } | null)?.step) ?? 'no' }),
+  install({ ctx, bag }) {
+    const to = (step: HarbourStep): void => {
+      if (bag.step === step) return;
+      bag.step = step;
+      ctx.emit('changed', null);
+    };
+    let looked: { world: Ctx['world']; guns: { cell: CellKey; kind: GunPiece }[] } | null = null;
+    /** Her guns that stand whole, looked for again when the town changes. */
+    const guns = (): { cell: CellKey; kind: GunPiece }[] => {
+      const world = ctx.world;
+      if (!world) return [];
+      if (looked?.world !== world)
+        looked = {
+          world,
+          guns: hersIn(world, ctx.s).flatMap((cell) => {
+            const b = world.blocks.get(cell);
+            return b && isGun(b.kind) && !b.ruin ? [{ cell, kind: b.kind }] : [];
+          }),
+        };
+      return looked.guns;
+    };
     const at = (cell: CellKey): GunOffer | null => {
       const b = ctx.world?.blocks.get(cell);
       if (!b || !isGun(b.kind) || b.ruin || !hers(ctx, cell)) return null;
@@ -51,6 +95,41 @@ export default defineRules<Record<string, never>, TownGuns>({
     return {
       api: {
         at,
+        guns,
+        get step() {
+          return bag.step;
+        },
+        get asks() {
+          const s = bag.step;
+          if (ctx.s.raid.under || s === 'no' || s === 'meet' || s === 'done') return null;
+          return s === 'mortar' && !mortarDue(ctx.s) ? null : s;
+        },
+        begin() {
+          if (bag.step === 'no') to('place');
+        },
+        look() {
+          const have = guns(), grown = have.some((g) => isGrownGun(g.kind)), s = bag.step;
+          if (s === 'place' && have.length > 0) to('upgrade');
+          else if (s === 'upgrade' && have.length === 0) to('place');
+          else if (s === 'mortar' && have.some((g) => isMortar(g.kind))) to('done');
+          else if (s === 'upgrade' && grown) {
+            to('meet');
+            const r = ctx.s.raid, lone = r.count <= MEET_LONE;
+            if (lone && r.nextAt !== null) {
+              // (Seen coming: by day, soon, with the light to last it out.)
+              let t = ctx.s.played + MEET_IN;
+              for (let i = 0; i < 600 && !(skyAt(t).part === 'day' && skyAt(t).progress < 0.6); i++) t += 5;
+              r.nextAt = Math.min(r.nextAt, t);
+            }
+            return { lone };
+          }
+          return null;
+        },
+        gotOne() {
+          if (bag.step !== 'meet') return false;
+          to('mortar');
+          return true;
+        },
         pay(cell) {
           const o = at(cell);
           if (!o?.to || !o.can) return null;

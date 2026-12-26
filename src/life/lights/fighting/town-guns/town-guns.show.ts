@@ -5,6 +5,7 @@
 // The new gun is baked already, and hidden till the shot: its parts are the drawing's own (src/gen/cannon/parts.ts). A raid
 // begun in the middle of it, or the town changed about it, ends it at once with the gun as it is.
 
+import type { Empire } from '@/empire/lights-api';
 import { CELL_H, columnIndex, inColumnBounds, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { isMortar, type GunPiece } from '@/core/guns';
 import { compose, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from '@/core/mat4';
@@ -17,7 +18,7 @@ import { cannonsOf, sound, type CannonBattery } from '@/life/cannon/guns';
 import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { smallNuke } from '@/life/lights/sea/mortar/mortar.show';
-import { easeIn, easeInOut, easeOut, pop, span } from '@/life/motion/ease';
+import { easeIn, easeInOut, pop, span } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
 import type { ShapePlan } from '@/resolve/plan';
 import { PALETTE, RAMPS } from '@/style/palette';
@@ -192,7 +193,7 @@ function flies(st: State, dt: number): void {
     p.h.release();
     sound(st.stage, { type: 'splash', x: p.to.x, y: SEA_Y, z: p.to.z });
     const e = empireOf(st.stage);
-    if (shell && e) smallNuke(st, { x: p.to.x, z: p.to.z, foes: [], radius: GUNS[p.kind].shell!.radius }, e);
+    if (shell && e) smallNuke(st, { x: p.to.x, z: p.to.z, foes: [], radius: GUNS[p.kind].shell!.radius }, e as Partial<Pick<Empire, 'foes'>>);
     else splashAt(st.fx, st.stage, p.to.x, p.to.z, p.kind === 'greatgun' ? 1.5 : 1.15);
     return false;
   });

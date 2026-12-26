@@ -23,3 +23,32 @@ test('a step up takes its price once and swaps the piece she owns; the save has 
   const back = createEmpire(1, t.e.snapshot() as Record<string, unknown>, 0, [rules]).snapshot() as { gold: number; owned: Record<string, number> };
   expect([back.gold, back.owned.cannon ?? 0, back.owned.longgun]).toEqual([1e6, 0, 1]);
 });
+
+test('the harbour’s mission goes on from any save, and never waits for what has already been done', () => {
+  for (const v of [undefined, null, 3, {}, { step: 'nonsense' }]) expect(rules.read(v)).toEqual({ step: 'no' });
+  const t = townBySea({ ...SIZES.middle, ...GUARDS.weak.middle }, 1, [rules], { 'town-guns': { step: 'no' } });
+  const api = contentOf(t.e, rules)!, s = t.ctx.s;
+  s.raid.count = 1;
+  s.raid.nextAt = 9000;
+  s.gold = 5000;
+  api.begin();
+  api.look();
+  expect(api.asks).toBe('upgrade');
+  const cell = api.guns()[0]!.cell, blocks = new Map(t.ctx.world!.blocks);
+  api.pay(cell);
+  blocks.set(cell, { ...blocks.get(cell)!, kind: 'longgun' });
+  t.ctx.world = { ...t.ctx.world!, blocks };
+  expect(api.look()).toEqual({ lone: true });
+  expect(s.raid.nextAt).toBeLessThan(9000);
+  expect(api.asks).toBeNull();
+  expect(api.gotOne()).toBe(true);
+  expect(api.gotOne()).toBe(false);
+  // The Mortar is asked for once it is on the bar.
+  expect(api.asks).toBeNull();
+  s.raid.count = 2;
+  expect(api.asks).toBe('mortar');
+  blocks.set((cell + 0) as CellKey, { ...blocks.get(cell)!, kind: 'mortar' });
+  t.ctx.world = { ...t.ctx.world!, blocks: new Map(blocks) };
+  api.look();
+  expect([api.step, api.asks]).toEqual(['done', null]);
+});

@@ -64,6 +64,8 @@ export const SHIPS = {
 export const ATTACK = {
   /** The buildings a town has before the first. */
   least: 6,
+  /** (Fighting 40) The hits the brig that meets her new gun takes at the most. */
+  lone: 5,
   /** Of the attacks due while she is home by day, this share is from the sea (the rest land). */
   share: 0.6,
   /** A siege: a town of this many buildings, after this many attacks from the sea, and this many between two. */
@@ -85,7 +87,7 @@ export const ATTACK = {
   /** Hit by her own hand, or her fleet with her at its head, a ship leaves the town be this long (seconds). */
   turned: 7,
   /** (Fighting 34) Past `from` guns of her town's, each more makes their hulls this much heavier, `most` at most. */
-  armoured: { from: 3, each: 0.05, most: 0.4 },
+  armoured: { from: 3, each: 0.05, most: 0.9 },
   /** Seconds between two hits of her moored ships that tell on one of them, while she is at no helm or gun by her town. */
   moored: 2.4,
   /** They break off once this share of them is sunk; a great ship once it has this share of its hits. */
@@ -119,10 +121,10 @@ export interface GunSpec {
 export const PAIR = 0.45, SHELL_FLIGHT = { least: 1.5, by: 0.042 } as const;
 export const GUNS: Record<GunKind, GunSpec> = {
   cannon: { reach: 26.25, reload: 3.4, hit: 0.56, hits: 1, balls: 1, weight: 1 },
-  longgun: { reach: 32.5, reload: 3.6, hit: 0.6, hits: 2, balls: 1, weight: 1.5 },
-  greatgun: { reach: 37, reload: 4.6, hit: 0.64, hits: 2, balls: 2, weight: 2.2 },
-  mortar: { reach: 50, reload: 11, hit: 1, hits: 3, balls: 1, weight: 1.5, shell: { least: 12, radius: 5.5, edge: 2 } },
-  greatmortar: { reach: 62, reload: 10, hit: 1, hits: 5, balls: 1, weight: 2.4, shell: { least: 12, radius: 7, edge: 3 } },
+  longgun: { reach: 32.5, reload: 3.6, hit: 0.6, hits: 2, balls: 1, weight: 1.8 },
+  greatgun: { reach: 37, reload: 4.6, hit: 0.64, hits: 2, balls: 2, weight: 4 },
+  mortar: { reach: 50, reload: 11, hit: 1, hits: 3, balls: 1, weight: 2, shell: { least: 12, radius: 5.5, edge: 2 } },
+  greatmortar: { reach: 62, reload: 10, hit: 1, hits: 5, balls: 1, weight: 4.5, shell: { least: 12, radius: 7, edge: 3 } },
   tower: { reach: 25, reload: 4.2, hit: 0.44, hits: 1, balls: 1, weight: 1 },
   keep: { reach: 26.25, reload: 4, hit: 0.5, hits: 1, balls: 1, weight: 1 },
 };
@@ -246,6 +248,8 @@ export interface TownAttackBag {
   n: number;
   siege: number;
   next: AttackKind | null;
+  /** (Fighting 40) The next from the sea is one light brig, for her new gun to meet. */
+  lone?: true;
   /** Her gold on its way out to sea. */
   loot: Loot | null;
 }
@@ -256,12 +260,14 @@ export interface TownAttack {
   /** The last one ended, and how many have (the interface says each once). */
   readonly last: Readonly<Attack> | null;
   readonly ended: number;
+  /** (Fighting 40) Ships her town's own guns have sunk since the page opened. */
+  readonly got: number;
   /** The middle of her town, while one is on. */
   readonly town: { x: number; z: number } | null;
   /** Open water off her town, clear of them, where she comes in when she is called home; null: none on. */
   readonly haven: Station | null;
-  /** The next is of this kind (a scene); saved till it comes. */
-  next(kind: AttackKind): void;
+  /** The next is of this kind (a scene; `lone`: one light brig, the harbour's mission); saved till it comes. */
+  next(kind: AttackKind, lone?: boolean): void;
   /** One now (scenes, tests), in `lead` seconds; `had`: as though so many had come before; `near`: this share of the way in from where they are first seen; `rob`: her gold is gone for this many seconds after they lie off, and her people let them. */
   come(kind: AttackKind, lead?: number, o?: { had?: number; near?: number; rob?: number; by?: string }): boolean;
   /** (Fighting 34) A ship off her town runs with `gold` already taken from her (scenes, tests). */
@@ -333,10 +339,10 @@ export default defineRules<TownAttackBag, TownAttack>({
   name: OWNER,
   read(saved) {
     const o = (saved && typeof saved === 'object' ? saved : {}) as Partial<TownAttackBag>;
-    return { n: Math.max(0, Math.floor(num(o.n, 0))), siege: num(o.siege, -99), next: KINDS.includes(o.next as AttackKind) ? (o.next as AttackKind) : null, loot: readLoot(o.loot) };
+    return { n: Math.max(0, Math.floor(num(o.n, 0))), siege: num(o.siege, -99), next: KINDS.includes(o.next as AttackKind) ? (o.next as AttackKind) : null, ...(o.lone === true ? { lone: true } : {}), loot: readLoot(o.loot) };
   },
   install({ ctx, bag, seed }) {
-    let a: Attack | null = null, last: Attack | null = null, ended = 0;
+    let a: Attack | null = null, last: Attack | null = null, ended = 0, got = 0;
     let town: TownSeen | null = null, spots: Station[] = [], world = ctx.world;
     let hurt = new Map<CellKey, number>();
     let loads = new Map<string, number>();
@@ -407,7 +413,10 @@ export default defineRules<TownAttackBag, TownAttack>({
       s.taken++;
       if (!hers) a.town++;
       else if (herAt) s.turned = ATTACK.turned;
-      if (s.taken >= s.hits) sink(s);
+      if (s.taken >= s.hits) {
+        if (!hers || held !== null) got++;
+        sink(s);
+      }
       else if (s.kind === 'great' && s.taken >= s.hits * ATTACK.greatOff && s.mode !== 'leaves' && s.mode !== 'runs') breakOff();
     };
     const breakOff = (): void => {
@@ -585,7 +594,8 @@ export default defineRules<TownAttackBag, TownAttack>({
     function launch(id: number, kind: AttackKind, soft: boolean, lead?: number, by: ByTown | null = null): boolean {
       const t = townSeen(ctx);
       if (!t || !helm.known()) return false;
-      const waves = musterOf(kind, strongOf(t));
+      // (Fighting 40) The one her new gun is to meet: a brig alone, and a light one.
+      const lone = bag.lone === true && kind === 'shelling' && !by, waves: AttackerKind[][] = lone ? [['brig']] : musterOf(kind, strongOf(t));
       const all = Math.max(...waves.map((w) => w.length));
       const at = stationsOff(ctx, t, all + 2, ATTACK.reach);
       if (at.length === 0) return false;
@@ -602,6 +612,10 @@ export default defineRules<TownAttackBag, TownAttack>({
       const rate = t.targets.reduce((n, q) => n + q.rate, 0);
       cap = { n: Math.max(1, Math.min(ATTACK.broken.most[kind], Math.round(t.targets.length * ATTACK.broken.share))), rate: rate * ATTACK.broken.rate };
       muster(waves[0]!);
+      if (lone) {
+        for (const s of a.ships) s.hits = Math.min(s.hits, ATTACK.lone);
+        delete bag.lone;
+      }
       sendAlly();
       bag.n++;
       if (kind === 'siege') bag.siege = bag.n;
@@ -963,8 +977,13 @@ export default defineRules<TownAttackBag, TownAttack>({
         if (haven.at !== Math.floor(a.t) || haven.id !== a.id) haven = { at: Math.floor(a.t), id: a.id, is: havenNow() };
         return haven.is;
       },
-      next(kind) {
+      get got() {
+        return got;
+      },
+      next(kind, lone = false) {
         bag.next = kind;
+        if (lone) bag.lone = true;
+        else delete bag.lone;
       },
       come(kind, lead, { had = 0, near = 0, rob: soon, by } = {}) {
         if (a || ctx.s.raid.under) return false;

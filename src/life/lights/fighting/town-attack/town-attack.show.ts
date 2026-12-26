@@ -13,6 +13,7 @@
 //
 // The word at the top of the screen, "See" and "Sail home" are the interface's (src/ui/lights/works/attack-alert.ts).
 
+import type { Empire } from '@/empire/lights-api';
 import { columnIndex, SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -235,7 +236,7 @@ function comeDown(st: State, f: AttackFall, a: Readonly<Attack> | null): void {
   if (f.radius !== undefined) {
     const e = empireOf(st.stage);
     soundAt(st.stage, 'blast', { x: f.x, z: f.z }, { gain: 0.9, rate: 0.9 });
-    if (e) smallNuke(st, { x: f.x, z: f.z, foes: f.foes ?? [], radius: f.radius }, e);
+    if (e) smallNuke(st, { x: f.x, z: f.z, foes: f.foes ?? [], radius: f.radius }, e as Partial<Pick<Empire, 'foes'>>);
     return say('splash');
   }
   if (f.on === 'ship') {
