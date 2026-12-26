@@ -13,8 +13,8 @@
 //                         - unlocking one: her drawing unrolls over the card, line by line, then the hull lights up, with
 //                           "Frigate unlocked!" and her Build button on it;
 //                         - at its foot, "Upgrade ships", "Your fleet (3)" and "Shop".
-//   a ship's card         a tap on a ship of the player's lying idle: a cog or a galleon offers "Trade with <town>"
-//                         for each friendly town without a route; on her route, whom she trades with and "Call her
+//   a ship's card         a tap on a ship of the player's lying idle: a cog or bigger offers "Trade with <town>"
+//                         for each town she has met without a route; on her route, whom she trades with and "Call her
 //                         home"; every idle ship, "Take the helm" (Sea 22: every kind). On a route built across from shore to shore (Sea 19c), the
 //                         line the ships say for it (src/life/lights/ships/way.lines.ts) under whom she trades with.
 //
@@ -38,6 +38,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
+import routeLines from './works/route.lines';
 import { guardedBy } from '@/empire/lights/home/realm';
 import { blockIcon } from './block-icon';
 import { isBoat } from '@/empire/lights/sea/boats';
@@ -208,16 +209,16 @@ export function yardCardOf(y: Pick<Yard, 'slip' | 'offers' | 'building'>, gold: 
 }
 
 /**
- * What a ship's card offers: the helm (a skiff), her route and "Call her home", or the friendly towns she may trade
+ * What a ship's card offers: the helm (a skiff), her route and "Call her home", or the towns she may trade
  * with. (Sea 22) Every idle ship's card also offers her helm (`createShipyardUi`).
  */
 export type ShipOffer = { kind: 'helm' } | { kind: 'trading'; town: string } | { kind: 'towns'; towns: string[] } | { kind: 'none' };
 export function shipOffer(s: Pick<Ship, 'kind' | 'state' | 'route'>, towns: readonly Pick<TownState, 'id' | 'met' | 'stance'>[], ships: readonly Pick<Ship, 'state' | 'route'>[]): ShipOffer {
-  // (Sea 22) A ship that does not trade (the skiff, the pathfinder, the frigate): her helm.
+  // (Sea 22) A ship that does not trade (the skiff, the light boats): her helm.
   if (!SHIPS[s.kind].trades || (s.route && guardedBy(s.route) !== null)) return { kind: 'helm' };
   if (s.state === 'route' && s.route) return { kind: 'trading', town: s.route };
   const taken = new Set(ships.filter((x) => x.state === 'route' && x.route).map((x) => x.route!));
-  const free = towns.filter((x) => x.stance === 'friendly' && x.met && !taken.has(x.id)).map((x) => x.id);
+  const free = towns.filter((x) => x.stance !== 'wary' && x.met && !taken.has(x.id)).map((x) => x.id);
   return free.length ? { kind: 'towns', towns: free } : { kind: 'none' };
 }
 
@@ -567,7 +568,7 @@ export function createShipyardUi(o: {
       });
       rows.push(el('div', { class: 'lc-find-acts' }, [b]));
     } else if (offer.kind === 'none') {
-      rows.push(el('p', { class: 'lc-lights-none', attrs: { 'data-ui': 'no-town' }, text: t('No friendly town to trade with yet') }));
+      rows.push(el('p', { class: 'lc-lights-none', attrs: { 'data-ui': 'no-town' }, text: routeLines.line('route.no-harbour') }));
     } else {
       const acts = el('div', { class: 'lc-find-acts lc-ship-towns' });
       for (const town of offer.towns) {

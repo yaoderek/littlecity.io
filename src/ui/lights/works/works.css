@@ -91,6 +91,9 @@
 .lc-dock-card .lc-route-list { display: flex; flex-direction: column; gap: 6px; }
 .lc-dock-card .lc-route-list > p { margin: 2px 0 0; }
 .lc-dock-card .lc-route-go { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 8px; width: 100%; text-align: left; padding: 6px 10px; }
+.lc-route-one { display: inline-flex; align-items: center; gap: 8px; }
+.lc-dock-card .lc-route-list > .lc-route-one { width: 100%; justify-content: center; }
+.lc-route-one .lc-route-pays { margin-left: 0; }
 .lc-route-robbed { color: var(--lc-refuse); font-weight: 600; }
 .lc-dock-card .lc-route-on .lc-find-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .lc-route-guard { font-size: 12.5px; }

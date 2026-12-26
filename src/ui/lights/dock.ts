@@ -71,7 +71,8 @@ import moorLines from '@/life/lights/sea/moor/moor.lines';
 import { DYED } from '@/parts/actors/ships/empire/canvas';
 import { gearIcon, LOCK } from './gear-icons';
 import { touchLook } from './phone/look';
-import { routeRow, routeRows, routesKey, trades, type RoutesFrom } from './works/routes-tab';
+import { pairsFor, routeRow, routeRows, routesKey, sendButton, trades, type RoutesFrom } from './works/routes-tab';
+import { guardedBy } from '@/empire/lights/home/realm';
 import routeLines from './works/route.lines';
 import { sizeOf } from '@/life/lights/boxes';
 import { herName, shipName, shipPicture } from './shipyard';
@@ -606,7 +607,9 @@ export function createDockUi(o: {
       const p = upgradePrice(l[w]);
       return p ? `${e.gold >= p.gold ? 1 : 0}${e.blocks >= p.blocks ? 1 : 0}` : '-';
     }).join('')}`;
-    const goes = typeof ship === 'number' && e.realm && trades(s.kind) ? `|w${JSON.stringify(e.realm.routes().filter((x) => x.ship === ship).map((x) => [x.from, x.to, x.pays, x.robbed > 0]))}` : '';
+    const goes = typeof ship === 'number' && e.realm && trades(s.kind) ? `|w${JSON.stringify(e.realm.routes().filter((x) => x.ship === ship).map((x) => [x.from, x.to, x.pays, x.robbed > 0]))}${s.where === 'helm'}${JSON.stringify(pairsFor(e, ship)[0] ?? e.realm.harbours().length)}` : '';
+    // (A ship she sails herself, or a guard beside a trader, is not to be sent.)
+    const may = goes && typeof ship === 'number' && s.where !== 'helm' && !guards(ship);
     const gift = giftRow(e, ship, s.kind, {
       name: (id) => dockName(id),
       changed: () => {
@@ -627,7 +630,7 @@ export function createDockUi(o: {
     if (now === key) return;
     key = now;
     const back = homeButton(ship);
-    const way = goes && typeof ship === 'number' ? routeRow(routesFrom(e, ship), ship, () => showTrade()) : null;
+    const way = may && typeof ship === 'number' ? routeRow(routesFrom(e, ship), ship, () => showTrade()) : null;
     card.dataset.ship = String(ship);
     const head = el('p', { class: 'lc-deal-head lc-dock-ship-head' }, [
       el('span', { class: 'lc-deal-pic', html: dockPicture(s.kind) }),
@@ -763,6 +766,8 @@ export function createDockUi(o: {
     },
     track: (event, props) => o.track?.(event, props),
   });
+  /** She sails beside a trader as her escort. */
+  const guards = (ship: number): boolean => guardedBy(o.empire().ships().find((x) => x.id === ship)?.route ?? null) !== null;
   const fillTrade = (): void => {
     const e = o.empire(), ship = typeof on === 'number' ? on : null;
     if (!e.realm) return void body.replaceChildren();
@@ -864,8 +869,10 @@ export function createDockUi(o: {
     const kind = el('p', { class: 'lc-dock-kind lc-dock-row-kind', text: dockKindWord(s.kind) });
     const ups = el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: lines.line(UP_WORD[w]) }), pips(l[w], w)])));
     const acts = el('div', { class: 'lc-find-acts lc-dock-acts' });
-    // (Home 18) A cog or a galleon lying idle: a route for her.
-    if (typeof s.ship === 'number' && o.empire().realm && trades(s.kind)) {
+    // (Home 38) Lying idle: one click and she trades, on the best paid route there is. On hers: the tab, her route on it.
+    const send = typeof s.ship === 'number' && o.empire().realm && trades(s.kind) && s.where !== 'helm' ? sendButton(routesFrom(o.empire(), s.ship), s.ship, true) : null;
+    if (send) acts.append(send);
+    else if (s.where === 'route' && typeof s.ship === 'number' && !guards(s.ship)) {
       const b = el('button', { class: 'lc-text-btn', text: routeLines.line('route.tab'), attrs: { type: 'button', 'data-act': 'trade' } });
       b.addEventListener('click', () => {
         on = s.ship;
@@ -991,7 +998,8 @@ export function createDockUi(o: {
     }
     let left: number, top: number;
     if (x + off + w <= W - 10 || x - off - w >= 10) {
-      left = x + off + w <= W - 10 ? x + off : x - off - w;
+      // (Home 38: she sails out of the view, sent trading from this card: it stays by the edge she left by.)
+      left = Math.min(Math.max(10, x + off + w <= W - 10 ? x + off : x - off - w), Math.max(10, W - w - 10));
       top = topAt(y);
     } else {
       left = Math.min(Math.max(10, x - w / 2), W - w - 10);

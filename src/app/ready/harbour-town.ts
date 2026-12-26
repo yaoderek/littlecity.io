@@ -135,3 +135,11 @@ export function reachOut(st: Stage, towns: number, lights: number): void {
   st.e = st.fresh(s);
   tellSea(st);
 }
+
+/** WRITTEN: the `n` towns nearest her fire met, neither friends nor wary. */
+export function metTowns(st: Stage, n: number): void {
+  const s = st.e.snapshot() as Record<string, unknown> & { towns: Record<string, object> }, off = (t: { x: number; z: number }): number => Math.hypot(t.x - st.fire.x, t.z - st.fire.z);
+  for (const t of [...(st.g.plan.towns ?? [])].sort((a, b) => off(a) - off(b)).slice(0, n)) s.towns[t.id] = { ...(s.towns[t.id] ?? {}), met: true, standing: 30 };
+  st.e = st.fresh(s);
+  tellSea(st);
+}

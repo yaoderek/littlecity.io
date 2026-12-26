@@ -73,12 +73,12 @@ export const SHIPS = {
   skiff: { ...costs(0, 150), blocks: 5, minutes: 0.25, trades: false },
   cog: { ...costs(0, 600), blocks: 25, minutes: 0.5, trades: true },
   galleon: { ...costs(14250, 4750), blocks: 315, minutes: 1.5, trades: true }, // a warship: twelve guns, three squads (Stage 5a)
-  // (Sea 22, World's cards S-pathfinder and F-frigate) The explorer, 45 s; the fighting ship, 60 s. Neither trades:
-  // one is for the edge of the dark, the other for a fight.
-  pathfinder: { ...costs(1650, 550), blocks: 60, minutes: 0.75, trades: false },
-  frigate: { ...costs(2900, 1000), blocks: 85, minutes: 1, trades: false },
+  // (Sea 22, World's cards S-pathfinder and F-frigate) The explorer, 45 s; the fighting ship, 60 s:
+  // one is for the edge of the dark, the other for a fight. (Home 38: every ship of these trades while she is not sailed.)
+  pathfinder: { ...costs(1650, 550), blocks: 60, minutes: 0.75, trades: true },
+  frigate: { ...costs(2900, 1000), blocks: 85, minutes: 1, trades: true },
   // (Sea 40) The ironclad: the end of the list, two minutes on the slip.
-  ironclad: { ...costs(60000, 20000), blocks: 1200, minutes: 2, trades: false },
+  ironclad: { ...costs(60000, 20000), blocks: 1200, minutes: 2, trades: true },
   ...ofBoats((b) => ({ ...costs(b.unlock, b.build), blocks: b.blocks, minutes: b.minutes, trades: false })),
 } as const;
 

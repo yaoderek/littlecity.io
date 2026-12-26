@@ -2,7 +2,7 @@
 // building on her harbour's water, in that order, one at a time. Owner: Home.
 //
 //   charter  a settlement stands with its standard up and none chosen yet; done once any settlement has one
-//   route    a cog or a galleon lies free and two harbours have a route to give her; done once one ship has traded
+//   route    a ship that trades lies free and two harbours have a route to give her; done once one ship has traded
 //   great    one is on the build bar and she has its price; done once one stands. Once shown it stays while she spends her
 //            gold on something else: it never comes and goes with the count.
 //

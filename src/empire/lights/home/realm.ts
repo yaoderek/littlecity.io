@@ -4,8 +4,8 @@
 //                 own, so the buildings on it pay in full again (./works.ts FURTHER)
 //   a charter     each settlement takes one of three, free the first time, for gold after: Timber (its works make more
 //                 Blocks), Trade (its buildings more gold), Harbour (cheaper, faster ships and better routes)
-//   routes        a trading ship of hers between any two harbours: her landing's, a settlement's with a pier, a friendly
-//                 town's. The farther apart, the more it pays, said before she is sent. A harbour takes two (one more with each
+//   routes        a ship of hers between any two harbours: her landing's, a settlement's with a pier, a town's she has met
+//                 that is not wary; one end always hers (landing or settlement). The bigger the ship, the more it pays (Home 38). The farther apart, the more it pays, said before she is sent. A harbour takes two (one more with each
 //                 great market); routes from before that rule sail on. Another ship of hers with guns may sail as escort
 //   her harbour   the market post, the great market, the dry dock, the sea fort: pieces on the build bar, as many as she likes
 //                 (Home 30); what stands is read from the world, and each one more does as much again (`count`)
@@ -91,9 +91,9 @@ export function readRealm(saved: unknown): Bag {
 }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
-/** What a route between two places pays a second, by how far apart they lie. */
-export const routePay = (a: { x: number; z: number }, b: { x: number; z: number }, harbourEnd = false): number =>
-  cents(Math.max(ROUTE.least, Math.min(ROUTE.most, ROUTE.base + Math.hypot(a.x - b.x, a.z - b.z) * ROUTE.per)) * (harbourEnd ? CHARTER.harbour.route : 1));
+/** What a route between two places pays a second, by how far apart they lie and the ship that sails it. */
+export const routePay = (a: { x: number; z: number }, b: { x: number; z: number }, harbourEnd = false, ship: ShipKind = 'cog'): number =>
+  cents(Math.max(ROUTE.least, Math.min(ROUTE.most, ROUTE.base + Math.hypot(a.x - b.x, a.z - b.z) * ROUTE.per)) * (harbourEnd ? CHARTER.harbour.route : 1) * (ROUTE.by[ship] ?? 1));
 
 /** Whether two columns stand on one island: the land from `a` looked over (4 ways) until `b`, or `most` columns. */
 export function sameIsland(land: (x: number, z: number) => boolean, a: { x: number; z: number }, b: { x: number; z: number }, most = ISLAND_MOST): boolean {
@@ -123,8 +123,10 @@ export interface Realm {
   routes(): TradeRoute[];
   /** Why a ship may not take this route now, or null. */
   whyNot(ship: number, from: string, to: string): null | 'ship' | 'harbour' | 'full' | 'same';
-  /** What this route would pay (0: no such harbours). */
-  pays(from: string, to: string): number;
+  /** What this route would pay this ship (0: no such harbours). */
+  pays(from: string, to: string, ship: number): number;
+  /** Every pair of harbours she may be sent between now, the best paid first, the nearer of two that pay the same. */
+  ways(ship: number): { from: string; to: string; pays: number }[];
   send(ship: number, from: string, to: string): boolean;
   /** `guard` sails with `ship` (null: nobody). */
   escort(ship: number, guard: number | null): boolean;
@@ -194,6 +196,11 @@ export function installRealm(ctx: Ctx): Realm {
   const onRoute = () => s.ships.filter((sh) => sh.state === 'route' && sh.route !== null && guardedBy(sh.route) === null);
   const fromOf = (ship: number): string => bag.from[ship] ?? HOME;
 
+  /** (Home 38) Any town she has met trades with her, but a wary one; a friend or one of hers always. */
+  const tradesWith = (id: string): boolean => {
+    const t = ctx.townOf(id), at = stanceOf(t.standing);
+    return t.joined || at === 'friendly' || (t.met && at !== 'wary');
+  };
   function harbours(): Harbour[] {
     const most = ROUTE.slots + count('greatmarket') * GREAT.greatmarket.slots;
     const out: Harbour[] = [{ id: HOME, kind: 'home', ...landing(), routes: 0, most }];
@@ -201,22 +208,22 @@ export function installRealm(ctx: Ctx): Realm {
       const pier = ctx.found.find((p) => (p.kind === 'pier' || p.kind === 'quay' || p.kind === 'port') && nearest(keyX(p.anchor), keyZ(p.anchor))?.id === t.id);
       if (pier) out.push({ id: t.id, kind: 'settlement', x: keyX(pier.anchor), z: keyZ(pier.anchor), routes: 0, most });
     }
-    for (const t of ctx.townList) if (stanceOf(ctx.townOf(t.id).standing) === 'friendly' || ctx.townOf(t.id).joined) out.push({ id: t.id, kind: 'town', x: t.x, z: t.z, routes: 0, most });
+    for (const t of ctx.townList) if (tradesWith(t.id)) out.push({ id: t.id, kind: 'town', x: t.x, z: t.z, routes: 0, most });
     for (const sh of onRoute()) for (const h of out) if (h.id === sh.route || h.id === fromOf(sh.id)) h.routes++;
     return out;
   }
-  const paysOf = (list: readonly Harbour[], from: string, to: string): number => {
+  const paysOf = (list: readonly Harbour[], from: string, to: string, kind: ShipKind): number => {
     const a = list.find((h) => h.id === from), b = list.find((h) => h.id === to);
-    return a && b && a !== b ? routePay(a, b, charterAt(from) === 'harbour' || charterAt(to) === 'harbour') : 0;
+    return a && b && a !== b ? routePay(a, b, charterAt(from) === 'harbour' || charterAt(to) === 'harbour', kind) : 0;
   };
   const guardOf = (ship: number): number | null => s.ships.find((g) => g.state === 'route' && guardedBy(g.route) === ship)?.id ?? null;
 
-  function whyNot(ship: number, from: string, to: string): ReturnType<Realm['whyNot']> {
+  function whyNot(ship: number, from: string, to: string, list = harbours()): ReturnType<Realm['whyNot']> {
     const sh = s.ships.find((x) => x.id === ship);
     if (!sh || sh.state !== 'idle' || !SHIPS[sh.kind].trades) return 'ship';
     if (from === to) return 'same';
-    const list = harbours(), a = list.find((h) => h.id === from), b = list.find((h) => h.id === to);
-    if (!a || !b) return 'harbour';
+    const a = list.find((h) => h.id === from), b = list.find((h) => h.id === to);
+    if (!a || !b || (a.kind === 'town' && b.kind === 'town')) return 'harbour';
     // (One ship between the same two harbours: another would only follow in her wake.)
     if (a.routes >= a.most || b.routes >= b.most || onRoute().some((x) => (x.route === to && fromOf(x.id) === from) || (x.route === from && fromOf(x.id) === to))) return 'full';
     return null;
@@ -257,13 +264,20 @@ export function installRealm(ctx: Ctx): Realm {
         from: fromOf(sh.id),
         to: sh.route!,
         // (An end she can no longer reach, a pier taken up: what every route paid before, never nothing.)
-        pays: paysOf(list, fromOf(sh.id), sh.route!) || ROUTE.least,
+        pays: paysOf(list, fromOf(sh.id), sh.route!, sh.kind) || ROUTE.least * (ROUTE.by[sh.kind] ?? 1),
         escort: guardOf(sh.id),
         robbed: Math.max(0, (bag.robbed[sh.id] ?? 0) - s.played),
       }));
     },
-    whyNot,
-    pays: (from, to) => paysOf(harbours(), from, to),
+    whyNot: (ship, from, to) => whyNot(ship, from, to),
+    ways(ship) {
+      const list = harbours(), kind = s.ships.find((x) => x.id === ship)?.kind ?? 'cog', out: { from: string; to: string; pays: number; far: number }[] = [];
+      list.forEach((a, i) => {
+        for (const b of list.slice(i + 1)) if (whyNot(ship, a.id, b.id, list) === null) out.push({ from: a.id, to: b.id, pays: paysOf(list, a.id, b.id, kind), far: Math.hypot(a.x - b.x, a.z - b.z) });
+      });
+      return out.sort((a, b) => b.pays - a.pays || a.far - b.far).map(({ from, to, pays }) => ({ from, to, pays }));
+    },
+    pays: (from, to, ship) => paysOf(harbours(), from, to, s.ships.find((x) => x.id === ship)?.kind ?? 'cog'),
     send(ship, from, to) {
       if (whyNot(ship, from, to)) return false;
       // (Her landing's end is kept as every save before had it: the ship's `route` the other end.)
@@ -271,6 +285,7 @@ export function installRealm(ctx: Ctx): Realm {
       const sh = s.ships.find((x) => x.id === ship)!;
       sh.state = 'route';
       sh.route = to;
+      sh.inFleet = false; // (she trades: her fleet sails without her)
       if (from === HOME) delete bag.from[ship];
       else bag.from[ship] = from;
       delete bag.robbed[ship];
