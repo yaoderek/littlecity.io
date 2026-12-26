@@ -682,13 +682,15 @@ export class Director {
   /** The app, once a frame: hands the engine's edits to the game, and closes the act when all is quiet. */
   flush(): void {
     if (this.holdEdits || this.engine.undermining || !(this.mending || this.writeDue())) return;
-    const edits = this.unhurried && this.asked ? [...this.asked] : [...this.engine.takeEdits(), ...this.extra];
+    // (Platform 35: asked for as they were, in every blast. One that spreads had another block to add in most frames, and its
+    // town was begun again each time and at last worked out in one. What was hit since comes with the next.)
+    const edits = this.asked ? [...this.asked] : [...this.engine.takeEdits(), ...this.extra];
     // (The engine's stay its own until the town holds them: asked for again, they are the same, and what was hit since.)
     if (edits.length > 0 && this.host?.ready?.(edits) === false) return void (this.asked = edits);
     this.asked = null;
     if (this.unhurried && !this.waves.some((w) => w.size > 1)) this.unhurried = false;
     this.lifting = false;
-    this.extra = [];
+    this.extra = this.extra.filter((e) => !edits.includes(e));
     if (edits.length > 0) {
       this.lastWrite = this.now();
       if (this.act) this.host?.apply(edits);

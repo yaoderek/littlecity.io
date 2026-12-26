@@ -270,9 +270,13 @@ interface DrawnItem {
   slot: number;
   base: Mat4Like;
   handle: InstanceHandle;
-  /** Its part output's key (partOutputs), let go with it. */
+  /** Its part output's key (partOutputs), let go with it; and the length it was drawn at. */
   out: string;
+  span: number;
 }
+
+/** In place of a drawing that has been let go. */
+const SPENT = {} as MeshData;
 
 /** True on phones: small screen and a coarse pointer. They bake the soft grounding shade smaller and get fewer raindrops. */
 function looksLikePhone(): boolean {
@@ -412,9 +416,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let inkRT: THREE.WebGLRenderTarget | null = null;
   /** The Empire's clouds by day (./sky-clouds.ts), made when an eye first sees the sky. */
   let skyClouds: SkyClouds | null = null;
+  const halfPage = (): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
   const inkTarget = (): THREE.WebGLRenderTarget => {
     if (inkRT) return inkRT;
-    inkRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
+    inkRT = halfPage();
     compositeUniforms.tInk.value = inkRT.texture;
     return inkRT;
   };
@@ -2921,8 +2926,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
   };
 
+  const outputKey = (item: Prop | Actor, category: 'prop' | 'actor', span: number): string => `${category}:${item.id}:${item.hash}:${span.toFixed(3)}`;
   const propOutput = (item: Prop | Actor, category: 'prop' | 'actor', span: number): PartOutput => {
-    const k = `${category}:${item.id}:${item.hash}:${span.toFixed(3)}`;
+    const k = outputKey(item, category, span);
     let out = partOutputs.get(k);
     if (!out) {
       const env = { plan: shape!, span };
@@ -2932,6 +2938,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       partOutputs.set(k, out);
     }
     return out;
+  };
+
+  /** (Platform 35) An item's drawing, made again if it was let go. */
+  const itemMesh = (item: Prop | Actor, category: 'prop' | 'actor', span: number): MeshData => {
+    const out = propOutput(item, category, span);
+    if (out.mesh !== SPENT) return out.mesh;
+    partOutputs.delete(outputKey(item, category, span));
+    return propOutput(item, category, span).mesh;
   };
 
   /**
@@ -2989,11 +3003,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const itemHandle = (id: string, entry: DrawnItem): InstanceHandle => makeHandle(() => (items.get(id) === entry ? entry.slot : 0), () => entry.base, noRelease);
 
   const drawItem = (it: DrawnItem, item: Prop | Actor, span: number): void => {
-    const mesh = propOutput(item, it.mover ? 'actor' : 'prop', span).mesh;
+    const category = it.mover ? 'actor' : 'prop', mesh = itemMesh(item, category, span);
     if (it.mover) putMover(`i:${item.id}`, it.hash, mesh, it.slot);
     else dynamic.pool.put(`i:${item.id}`, it.hash, mesh, it.slot);
     slots.setKind(it.slot, itemKind(item.type, mesh));
     it.drawn = true;
+    it.span = span;
+    // (Platform 35) On a big world the pools have it packed, for a lost context too: of its drawing only the frames it
+    // gave are asked for again (40 MB in a grown Empire). What falls off a wall has its own made once more (`detach`).
+    const k = outputKey(item, category, span), out = alone ? partOutputs.get(k) : undefined;
+    if (out) partOutputs.set(k, { ...out, mesh: SPENT });
   };
   /** Draws what has come to be seen since it was planned (a big map's first dressing: some of it, see firstBuild). */
   const drawSeen = (): void => {
@@ -3031,13 +3050,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (!it) {
         const mover = category === 'actor';
         const slot = slots.alloc(mover);
-        const entry: DrawnItem = { hash: NaN, drawn: false, mover, slot, base, handle: null as unknown as InstanceHandle, out: '' };
+        const entry: DrawnItem = { hash: NaN, drawn: false, mover, slot, base, handle: null as unknown as InstanceHandle, out: '', span };
         entry.handle = itemHandle(item.id, entry);
         items.set(item.id, (it = entry));
       }
       // (Platform 33: a district dressed anew has a thousand things that are as they were: their keys are not written out again.)
       if (!only || it.hash !== hash) {
-        const out = `${category}:${item.id}:${item.hash}:${span.toFixed(3)}`;
+        const out = outputKey(item, category, span);
         live?.add(out);
         if (only && it.out !== out) partOutputs.delete(it.out);
         it.out = out;
@@ -3209,7 +3228,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       detached.add(item);
       const it = items.get(item.id);
       if (!it) return null;
-      const mesh = it.drawn && slots.isVisible(it.slot) ? partOutputs.get(it.out)?.mesh : undefined;
+      const mesh = it.drawn && slots.isVisible(it.slot) ? itemMesh(item, it.mover ? 'actor' : 'prop', it.span) : undefined;
       const at = slots.matrixOf(it.slot);
       removeItem(item.id, it);
       slots.release(it.slot);
@@ -3450,14 +3469,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     page('eye page', eyes.composite);
     add('eye beams', town(eyes.overlay), null, true);
     if (bareOn) add('eye bare', town(eyes.bare), eyed, true);
-    // The page a step of the sharpness up and down from here (three keeps a material's programs by its defines, so
-    // these are the very ones a step finds).
-    for (const at of [level - 1, level + 1]) {
-      const q = levels[at];
-      if (!q || q.rough || (q.halfInk === halfInk && q.superSample > 1 === superSample > 1)) continue;
+    // The page as every other sharpness has it that is another shader, with its half-size ink where it has that (three
+    // keeps a material's programs by its defines, so these are the very ones a step finds): a big screen starts two steps
+    // from the next one, and stood still for a third of a second there. A phone has those a step up and down.
+    const pages = new Set([`${halfInk}:${superSample > 1}`]);
+    for (const q of phone ? [levels[level - 1], levels[level + 1]] : levels) {
+      if (!q || q.rough || pages.has(`${q.halfInk}:${q.superSample > 1}`)) continue;
+      pages.add(`${q.halfInk}:${q.superSample > 1}`);
       const d = pageDefines({ halfInk: q.halfInk, fine: q.superSample > 1, mist: mistTex !== null, big: bigWorld, blocks: blocksMist });
       page('next page', post(d));
       page('next eye page', post(atEye(d, revz)));
+      if (!q.halfInk) continue;
+      const half = halfPage();
+      add('next ink', stillScene().add(screenMesh(inkMaterial)), half);
+      if (eyes.ink) add('next eye ink', stillScene().add(screenMesh(eyes.ink)), half);
     }
     // Rain and snow, from above and at the eye (one shader for both).
     for (const m of precip.materials(atEye({}, revz))) add('rain', stillScene().add(new THREE.Mesh(precip.few, m)), null, m !== precip.materials()[0]);

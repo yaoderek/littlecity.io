@@ -2,6 +2,7 @@
 /* global setTimeout, requestAnimationFrame, performance, createImageBitmap, OffscreenCanvas, Buffer */
 // (Fighting 36) A whole flight of the submersible's missile, flown by a script in a headless browser and pictured as it goes.
 //   tools/turn.sh gpu node tools/missile-film.mjs --scene missile --plan city --label a [--every 0.25] [--width 1440 --height 900]
+//   --bare, with --raise: the mending is timed and not pictured (a picture is itself a long frame).
 // Pictures: .context/tmp/missile/<label>/f<nn>.jpg and strip.jpg; prints the frames' times in flight.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -230,13 +231,14 @@ try {
       };
       const worst = [];
       let last = from;
-      for (let next = 0; performance.now() - from < 45000;) {
+      for (let next = 0; performance.now() - from < 30000;) {
         const now = await new Promise((r) => requestAnimationFrame(r));
         worst.push(['rising', now - last, (now - from) / 1000, now]);
         last = now;
         if (now - from < next) continue;
         next += 1500;
         said.push(await state());
+        if (!small) continue;
         const b = await createImageBitmap(lc.view.canvas, { resizeWidth: small }), c = new OffscreenCanvas(b.width, b.height);
         c.getContext('2d').drawImage(b, 0, 0);
         const u = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.88 })).arrayBuffer());
@@ -245,7 +247,7 @@ try {
         out.push(window.btoa(s));
       }
       return { out, gaps: worst, said };
-    }, small || 720);
+    }, flags.bare ? 0 : small || 720);
     console.log(`rising: ${up.said.join(' | ')}`);
     console.log('rising, worst frames', up.gaps.map((g) => Math.round(g[1])).sort((a, b) => b - a).slice(0, 8).join(' '));
     if (cdp) {
@@ -253,7 +255,7 @@ try {
       longFrames(profile, u0, up.gaps);
     }
     up.out.forEach((b, i) => fs.writeFileSync(path.join(OUT, `up${String(i).padStart(2, '0')}.jpg`), Buffer.from(b, 'base64')));
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(OUT, 'up%02d.jpg'), '-vf', `scale=480:-1,tile=6x${Math.ceil(up.out.length / 6)}`, '-frames:v', '1', path.join(OUT, 'up.jpg')]);
+    if (up.out.length) execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(OUT, 'up%02d.jpg'), '-vf', `scale=480:-1,tile=6x${Math.ceil(up.out.length / 6)}`, '-frames:v', '1', path.join(OUT, 'up.jpg')]);
   }
   r.out.forEach((b, i) => fs.writeFileSync(path.join(OUT, `f${String(i).padStart(3, '0')}.jpg`), Buffer.from(b, 'base64')));
   r.log.forEach((l, i) => console.log(String(i).padStart(2, '0'), l));
