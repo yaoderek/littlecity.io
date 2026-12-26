@@ -52,8 +52,11 @@ try {
     if (flags.shots) await page.screenshot({ path: path.join(OUT, `tb-${kind}.png`) });
     const said = [];
     if (flags.turn) {
-      const look = () => page.evaluate(() => JSON.stringify([...window.__lc.world().blocks].map(([c, b]) => [c, b.kind, b.rot, b.front ?? 0, b.color, b.seq]).sort((a, b) => a[5] - b[5])));
-      const kindsIn = (was, now) => [...new Set(JSON.parse(now).filter((r, i) => JSON.stringify(r) !== JSON.stringify(JSON.parse(was)[i])).map((r) => r[1]))];
+      const look = () => page.evaluate(() => JSON.stringify([...window.__lc.world().blocks].filter(([, b]) => b.seq >= window.__lc.lights.snapshot().baseSeq).map(([c, b]) => [c, b.kind, b.rot, b.front ?? 0, b.color, b.seq]).sort((a, b) => a[5] - b[5])));
+      const kindsIn = (was, now) => {
+        const rows = new Set(JSON.parse(was).map((r) => JSON.stringify(r)));
+        return [...new Set(JSON.parse(now).filter((r) => !rows.has(JSON.stringify(r))).map((r) => r[1]))];
+      };
       // At its foot, and where something stands before that, higher up or at its sides.
       const tries = [[cx, box.y0 + 0.4, cz], [cx, box.y1 - 0.2, cz], [cx, box.y1 + 0.4, cz], [box.x0 + 0.2, box.y0 + 0.5, box.z1 - 0.2], [box.x1 - 0.2, box.y0 + 0.5, box.z0 + 0.2]];
       let told = 'never under the pointer';
