@@ -16,8 +16,8 @@ import { lightRoads, type RoadsShown } from '@/life/lights/home/roads/shown';
 import { el } from '../../dom';
 import lines from './tells.lines';
 
-/** Lines beside buildings at once, "+5%"s at once; a new town is looked at this long before anything lifts off it (ms). */
-const LINES = 7, LIFTS = 12, SETTLES = 1500;
+/** Lines beside buildings at once (every one this piece would join; else the nearest few), "+5%"s at once; a new town is looked at this long before anything lifts off it (ms). */
+const LINES = 7, CALM = 2, LIFTS = 12, SETTLES = 1500;
 /** Between one "+5%" and the next one further off (ms), and how long one takes. */
 const STEP_MS = 70, LIFT_MS = 1250, FIRST_MS = 2000;
 const ROOF = 0.75;
@@ -123,14 +123,16 @@ export function createRoadsUi(o: { empire(): Empire; stage: LifeStage; worldToSc
         light(`all:${version}`, () => list.filter((s) => s.road.length > 0));
         // Its lines: what this one would join first, then the nearest to it; never one over another.
         const by = cells?.length ? roofOf(cells) : null, boxes: [number, number, number, number][] = [];
+        const W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight;
+        const mid = (at: Vec3): readonly [number, number] => o.worldToScreen(at), off = (at: Vec3): number => Math.hypot(mid(at)[0] - W / 2, mid(at)[1] - H / 2);
         const near = list
           .filter((s) => s.road.length > 0 || would.has(s.key))
           .map((s) => ({ s, at: roofOf(s.cells), plus: would.get(s.key) ?? 0 }))
-          .map((q) => ({ ...q, far: by ? Math.hypot(q.at[0] - by[0], q.at[2] - by[2]) : 0 }))
+          .map((q) => ({ ...q, far: by ? Math.hypot(q.at[0] - by[0], q.at[2] - by[2]) : off(q.at) }))
           .sort((a, b) => Number(b.plus > 0) - Number(a.plus > 0) || a.far - b.far);
-        const W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight;
+        const some = near.some((q) => q.plus > 0);
         for (const q of near) {
-          if (used >= LINES) break;
+          if (used >= (some ? LINES : CALM) || (some && q.plus === 0)) break;
           const [x, y] = o.worldToScreen(q.at);
           if (!(x > 40 && x < W - 40 && y > 50 && y < H - 60)) continue;
           const t = tags[used]!, text = roadsText(q.s.houses.length, q.s.most, q.s.adds, o.step), more = q.plus > 0 ? `+${percent(q.plus)}%` : '';

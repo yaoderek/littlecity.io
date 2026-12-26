@@ -136,6 +136,8 @@ export interface Guide {
   saw(what: 'almanac'): void;
   /** (Slice 04b) The step wanted now, its note up or tucked away (the Almanac's button breathes for its own), or null. */
   calling(): string | null;
+  /** (Home 39) Something of hers sells and the start is over: roads are worth laying, so the Path is on the bar. */
+  sells(): boolean;
   /** (Slice 04b) The Almanac's button is due on the screen: from the step that asks for it on. */
   almanacDue(): boolean;
   /** "Show the guide again": from the chapter being played. */
@@ -1729,6 +1731,7 @@ export function createGuide(o: {
       frames = 0;
     },
     calling: () => (off || faulted ? null : wanted),
+    sells: () => (now?.orchards ?? 0) > 0 && (now?.road ? (now.road.to !== null || now.road.joined > 0) : false),
     almanacDue() {
       if (progress.taught.has('almanac') || progress.taught.has('house-2')) return true;
       try {

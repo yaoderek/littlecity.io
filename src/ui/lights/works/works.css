@@ -153,17 +153,18 @@ div > .lc-safe-row:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 }
 .lc-road-lift.lc-road-first { font-size: 29px; animation-duration: 1.9s; }
 @keyframes lc-road-lift {
-  0% { opacity: 0; margin-top: 10px; scale: 0.7; }
-  18% { opacity: 1; margin-top: -8px; scale: 1.08; }
+  0% { opacity: 0; margin-top: -18px; scale: 0.7; }
+  18% { opacity: 1; margin-top: -36px; scale: 1.08; }
   32% { scale: 1; }
   65% { opacity: 1; }
-  100% { opacity: 0; margin-top: -54px; scale: 1; }
+  100% { opacity: 0; margin-top: -78px; scale: 1; }
 }
+.lc-lights-count .lc-rate { transform-origin: 0 60%; }
 .lc-lights-count .lc-rate-grew { animation: lc-rate-grew 1s ease-out; }
 .lc-lights-count .lc-rate-first { animation: lc-rate-grew 1.9s ease-out; }
 @keyframes lc-rate-grew {
   0%, 100% { color: inherit; scale: 1; }
-  25%, 55% { color: #a8640c; scale: 1.14; }
+  25%, 55% { color: #a8640c; scale: 1.1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lc-road-lift { animation-timing-function: linear; margin-top: -20px; }

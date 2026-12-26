@@ -11,9 +11,9 @@ import { capFor, facingCamera, MeshPool, rough, zoomScale } from '../../view';
 import { lightRoads, roadsLit, squaresOf, type RoadsShown } from './shown';
 
 /** Seconds to come up and to go out; the glow's strength on the road and round a house's light. */
-const UP = 0.22, OUT = 0.35, NEW = 0.5, ROAD = 0.95, HALO = 0.9;
+const UP = 0.22, OUT = 0.35, NEW = 0.5, ROAD = 1.9, HALO = 1.3;
 /** How far the light runs out past the road's own squares (columns), and how high it lies over them. */
-const SPILL = 0.42, LIFT = 0.05;
+const SPILL = 0.75, LIFT = 0.05;
 /** The renderer's warm light by day and night (render/shaders/surface.ts: a beam with param c below -1.5). */
 const LAMP = -2;
 
@@ -25,7 +25,7 @@ export function roadLightMesh(cells: readonly CellKey[]): MeshData {
   const b = new MeshBuilder({ ink: 'road-light' }), has = new Set(cells);
   b.setPattern(PATTERN.beam).setInk('road-light').setColor('#ffffff');
   const on = (x: number, y: number, z: number): boolean => has.has(key(x, y, z)) || (y > 0 && has.has(key(x, y - 1, z))) || has.has(key(x, y + 1, z));
-  const IN = 0.42;
+  const IN = 0.32;
   for (const c of cells) {
     const x = keyX(c), z = keyZ(c), level = keyY(c), y = level * CELL_H + LIFT;
     // Three by three pieces, the outer ones reaching past the square where the road ends.
@@ -61,12 +61,15 @@ function haloMesh(): MeshData {
   }
   return (halo = b.build());
 }
-/** The small light itself: a round lamp of the town's own light, with its pen line. Radius 1. */
+/** The small light itself, turned to the eye too: a round of the town's lamp light with its pen line, no more. Radius 1. */
 function bulbMesh(): MeshData {
   if (bulb) return bulb;
-  const b = new MeshBuilder({ ink: 'house-light' });
-  b.setPattern(PATTERN.glow).setInk('bulb').setColor('#ffe08a');
-  b.lathe([[0, -1], [0.62, -0.78], [0.96, -0.28], [0.96, 0.28], [0.62, 0.78], [0, 1]], { segments: 12 });
+  const b = new MeshBuilder({ ink: 'house-light' }), N = 20;
+  b.setPattern(PATTERN.glow).setInk('bulb').setColor('#ffdf86');
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2, c = ((i + 1) / N) * Math.PI * 2;
+    b.tri([0, 0, 0], [Math.cos(a), Math.sin(a), 0], [Math.cos(c), Math.sin(c), 0]);
+  }
   return (bulb = b.build());
 }
 
@@ -149,8 +152,8 @@ export default defineSystem<State>({
         l.k = Math.min(1, l.k + dt / NEW);
         // (One just joined comes up a little past its size and settles.)
         const own = l.k >= 1 ? 1 : l.k * (1 + 0.9 * Math.sin(l.k * Math.PI)), q = k * own, y = l.y + (1 - k) * -0.18;
-        st.pool.draw('bulb', bulbMesh, place(l.x, y, l.z, 0, r * q, r * q, r * q, M)).setParams(1);
-        if (!rough()) st.pool.draw('halo', haloMesh, facingCamera(l.x, y, l.z, r * 4.2 * q, M)).setParams(HALO * k, 0, LAMP, 0);
+        st.pool.draw('bulb', bulbMesh, facingCamera(l.x, y, l.z, r * q, M)).setParams(1);
+        if (!rough()) st.pool.draw('halo', haloMesh, facingCamera(l.x, y, l.z, r * 5.5 * q, M)).setParams(HALO * k, 0, LAMP, 0);
       }
     }
     st.pool.end();

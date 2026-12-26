@@ -1309,7 +1309,7 @@ export function createLightsUi(o: {
       }
       // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.
       // (Home 30) And the Plaza, as the guide offers a shop.
-      const wants = guide?.calling() === 'bread-field' ? 'garden' : guide?.calling() === 'earn-shop' ? 'plaza' : guide?.calling() === 'road' ? 'path' : null;
+      const wants = guide?.calling() === 'bread-field' ? 'garden' : guide?.calling() === 'earn-shop' ? 'plaza' : guide?.sells() ? 'path' : null;
       if (wants) {
         const fresh = contentOf(empire(), blockKinds)?.unlock([wants]) ?? [];
         if (fresh.length) {

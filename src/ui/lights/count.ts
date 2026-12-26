@@ -19,7 +19,7 @@ import { t } from '@/i18n';
 import { el } from '../dom';
 import type { Empire } from './api';
 import { blockIcon } from './block-icon';
-import { blocksRateText, goalWords, goldText, rateText } from './words';
+import { blocksRateText, goalWords, goldText, rateFine, rateText } from './words';
 import rest from './rest.lines';
 import './lights.css';
 
@@ -130,6 +130,8 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   let rateWas = NaN;
   /** (Home 39) The rate as shown: a rise counts up over a moment (never moving but for a change). */
   let rateAt = NaN;
+  /** Till when it is said to a tenth: a house's few hundredths are seen to count, then it is whole again. */
+  let fineTill = 0;
   let blocksWas = NaN;
   const set = (node: HTMLElement, text: string): void => {
     if (node.textContent !== text) node.textContent = text;
@@ -172,10 +174,11 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       // counts what barns and taught gatherers bring in; everything else keeps the steady `rate`.)
       const r = e.shownRate;
       rateAt = rateAt < r && !gold.hidden ? Math.min(r, rateAt + Math.max((r - rateAt) * dt * 5, 0.4 * dt / 60 * 5)) : r;
-      const said = rateAt * 60 < 9.95 ? Math.round(rateAt * 600) / 10 : Math.round(rateAt * 60);
+      const fine = now < fineTill;
+      const said = rateAt * 60 < 9.95 || fine ? Math.round(rateAt * 600) / 10 : Math.round(rateAt * 60);
       if (said !== rateWas) {
         rateWas = said;
-        set(rate, rateText(rateAt));
+        set(rate, fine ? rateFine(rateAt) : rateText(rateAt));
       }
       setHidden(resting, !e.resting);
       const made = e.blocksAMinute ?? 0;
@@ -201,6 +204,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       root.classList.toggle('lc-lights-mapped', on);
     },
     grew(first) {
+      fineTill = performance.now() + (first ? 2400 : 1500);
       for (const c of ['lc-rate-grew', 'lc-rate-first']) rate.classList.remove(c);
       void rate.offsetWidth;
       rate.classList.add(first ? 'lc-rate-first' : 'lc-rate-grew');
