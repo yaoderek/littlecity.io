@@ -26,18 +26,17 @@ export interface Body {
   far: Map<PartName, MeshData>;
 }
 
-/** Unpacks the file, a part a step (so a frame does one). */
-export function* unpack(raw: Uint8Array): Generator<void, Body> {
+/** Unpacks the file into `body`, a part a step (so a frame does one): what is seen from afar (1), or near (0). */
+function* unpack(raw: Uint8Array, body: Body, far: 0 | 1): Generator<void, Body> {
   const size = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true);
   const list = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + size))) as Packed[];
-  const body: Body = { near: new Map(), far: new Map() };
   const starts: number[] = [];
   let end = 4 + size;
   for (const p of list) {
     starts.push(end);
     end += p[4] * 12 + p[5] * 2;
   }
-  for (const far of [0, 1] as const) for (const part of PARTS) {
+  for (const part of PARTS) {
     const mine = list.map((p, i) => ({ p, at: starts[i]! })).filter(({ p }) => p[0] === part && p[3] === far);
     if (!mine.length) continue;
     const n = mine.reduce((a, { p }) => a + p[5], 0);
@@ -82,11 +81,25 @@ function fetched(): Promise<Uint8Array | null> {
 }
 let whole: Body | null = null;
 let steps: Generator<void, Body> | null = null;
+/**
+ * (Platform 35) Its near parts, 12 MB of them, are unpacked when it is first seen near, or asked for (every player held them
+ * from the start, most of them never near it): the file, till then; and the work, while it goes on.
+ */
+let packed: Uint8Array | null = null, nearing: Generator<void, Body> | null = null;
+/** One part more of them; true: they are all there. */
+function nearer(): boolean {
+  if (!packed) return whole !== null;
+  if ((nearing ??= unpack(packed, whole!, 0)).next().done) packed = nearing = null;
+  return packed === null;
+}
 
 /** Its body, once it is unpacked: asked every frame, it does one part of the work a frame. */
 function bodyNow(): Body | null {
   if (whole) return whole;
-  if (!asked) void fetched().then((raw) => (steps = raw ? unpack(raw) : null));
+  if (!asked) void fetched().then((raw) => {
+    packed = raw;
+    steps = raw ? unpack(raw, { near: new Map(), far: new Map() }, 1) : null;
+  });
   const s = steps?.next();
   if (s?.done) {
     whole = s.value;
@@ -96,7 +109,11 @@ function bodyNow(): Body | null {
 }
 
 /** Its parts as shaped, once they are unpacked. */
-export const nearBody = (): ReadonlyMap<PartName, MeshData> | null => whole?.near ?? null;
+export function nearBody(): ReadonlyMap<PartName, MeshData> | null {
+  if (!whole) return null;
+  while (!nearer());
+  return whole.near;
+}
 
 export class Giant {
   private readonly near = new Map<PartName, InstanceHandle>();
@@ -113,9 +130,11 @@ export class Giant {
   }
 
   /** Draws it as its frames stand. `off`: the whole of it shaken aside. */
-  draw(frames: Frames, close: boolean, off = 0): void {
+  draw(frames: Frames, near: boolean, off = 0): void {
     const body = bodyNow();
     if (!body) return;
+    // (Its far shape stands for it till the near one is all there.)
+    const close = near && nearer();
     const want = close ? 'near' : 'far', set = close ? this.near : this.far, from = close ? body.near : body.far;
     for (const [part, mesh] of from) {
       const f = frames[part], m = this.m;
