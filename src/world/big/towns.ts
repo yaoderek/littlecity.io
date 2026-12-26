@@ -189,6 +189,7 @@ export interface Reserved {
   /** (World 21) A composed town's floors and fences, on the big map's cells. */
   floors?: Laid['floors'];
   edges?: Laid['edges'];
+  banner?: Laid['banner'];
   /** (World 21) A composed town's islands. */
   isles?: Laid[];
   /** Its middle. */
@@ -290,7 +291,7 @@ function composed(o: ReserveInput, cx: number, cz: number, margin: number, lo: n
       isles.push(layNear(isle.kind, turn, Math.round(ix - (d.x0 + d.x1) / 2), Math.round(iz - (d.z0 + d.z1) / 2)));
     }
   }
-  return { isles, i: 0, land, seed, character: 'harbour', pieces: [...laid.blocks], levelled: [], x, z, floors: laid.floors, edges: laid.edges };
+  return { isles, banner: laid.banner, i: 0, land, seed, character: 'harbour', pieces: [...laid.blocks], levelled: [], x, z, floors: laid.floors, edges: laid.edges };
 }
 
 /**
@@ -483,7 +484,7 @@ export function settleTowns(o: SettleInput, reserved: readonly Reserved[]): Town
       wants,
       character: r.character,
       berth: berth >= 0 ? { x: berth % size, z: Math.floor(berth / size) } : { x: keyX(root), z: keyZ(root) },
-      banner: roof !== null ? { x: keyX(roof) + 0.5, y: (keyY(roof) + 1) * CELL_H + 0.25, z: keyZ(roof) + 0.5 } : { x: keyX(root) + 0.5, y: CELL_H, z: keyZ(root) + 0.5 },
+      banner: r.banner ? { x: r.banner.x + 0.5, y: r.banner.y * CELL_H, z: r.banner.z + 0.5 } : roof !== null ? { x: keyX(roof) + 0.5, y: (keyY(roof) + 1) * CELL_H + 0.25, z: keyZ(roof) + 0.5 } : { x: keyX(root) + 0.5, y: CELL_H, z: keyZ(root) + 0.5 },
       cells: r.pieces.length,
     });
   }

@@ -132,14 +132,14 @@ export function hall(): NearPlace {
 /** The reef and its little light, 16 across: low rock awash, one stack, the light and a landing for the keeper's boat. */
 export function reef(): NearPlace {
   const rock = (x: number, z: number): number => {
-    if (near(x, z, 8, 8, 1.6)) return 2;
-    if (near(x, z, 8, 8, 2.5)) return 1;
-    for (const [cx, cz, r, h] of [[12, 6, 1, 1], [13, 7, 0.5, 2], [3, 9, 1.1, 1], [5, 12, 0.5, 1], [11, 11, 0.8, 1], [4, 5, 0.5, 1]] as const) if (near(x, z, cx, cz, r)) return h;
+    if (near(x, z, 8, 8, 0.9)) return 2;
+    if (near(x, z, 8.3, 8.4, 2.1)) return 1;
+    for (const [cx, cz, r, h] of [[12, 6, 1, 1], [3.5, 9, 0.8, 1], [5, 12, 0.5, 1], [11, 12, 0.5, 1], [4, 5, 0.5, 1]] as const) if (near(x, z, cx, cz, r)) return h;
     return 0;
   };
   const p = makePlace('the reef light', 16, 0x2eef, rock, (b) => {
-    attempt(() => b.stack('lighthouse', 8, 8, { floors: 2 }));
-    each(8, 4, 8, 5, (x, z) => void attempt(() => b.block('dock', x, 0, z)));
+    attempt(() => b.stack('lighthouse', 8, 8, { floors: 3 }));
+    each(8, 4, 8, 6, (x, z) => void attempt(() => b.block('dock', x, 0, z)));
     return [];
   }, () => true);
   return { ...p, middle: { x: 8, z: 8 } };

@@ -3,7 +3,7 @@
 // Seen from the north, where she comes from: a stone quay with a pier; along it a row of tall narrow houses, gable by
 // gable; one street up between them to the square and its church, whose spire is the highest thing in the town; smaller
 // houses on two terraces behind the row; the mill in its wheat on the east shoulder; the lighthouse on its rock at the
-// west end of the quay with its keeper's cottage; gardens and an orchard down the back to a beach.
+// west end of the quay with its keeper's cottage; at the east end a footbridge to the old chapel on a rock of its own; gardens and an orchard down the back.
 //
 // Its colours, and no others: walls of cream, yellow, peach and pink with a little mint, every roof red but the
 // church's, which is slate blue.
@@ -13,8 +13,8 @@ import type { NearPlace } from '@/world/big/near-places';
 import { attempt, each, styledAt } from '../../wonders/kit';
 import { makePlace } from '../../places/lib';
 
-const A = 28;
-/** The town's middle: everything of it stands within 11.5 of here (src/world/big/towns.ts TOWN_REACH). */
+const A = 36;
+/** The town's middle: everything of it but the chapel's rock stands within 11.5 of here (src/world/big/towns.ts TOWN_REACH). */
 const M = { x: 14, z: 14 };
 
 /** Wall colours, each with the style that puts a red roof on it (src/style/houses.ts). */
@@ -22,12 +22,18 @@ const CREAM = [5, 3], YELLOW = [0, 6], PEACH = [6, 6], PINK = [2, 3], MINT = [3,
 const STONE = 3;
 
 const STREET = 14;
+/** The chapel's rock: its middle, and the footbridge to it from the harbour street. */
+const CHAPEL = { x: 29, z: 9 }, BRIDGE = { x0: 23, x1: 25 };
 
 function height(x: number, z: number): number {
   // The lighthouse's rock, at the quay's west end.
   const rock = Math.hypot(x - 5, z - 7.4);
-  if (rock < 1.5) return 3;
-  if (rock < 2.3) return 1 + ((x + z) % 2);
+  if (rock < 1.3) return 3;
+  if (rock < 2.4) return x < 5 || z < 7 ? 1 : 2;
+  // The chapel's rock: a low green top over a skirt of stone.
+  const c = Math.hypot((x - CHAPEL.x) / 1.15, z - CHAPEL.z) + 0.25 * Math.sin(Math.atan2(z - CHAPEL.z, x - CHAPEL.x) * 4 + 0.7);
+  if (x >= BRIDGE.x0 && x <= BRIDGE.x1 && z >= 6 && z <= 12) return 0;
+  if (c < 3.3 && x > BRIDGE.x1) return z === 9 && x < 28 ? x - 25 > 2 ? 2 : 1 : c < 2.2 ? 2 : 1;
   // The island: straight along the quay, round behind.
   const a = Math.atan2(z - 15, x - 14);
   const d = Math.hypot((x - 14) / 10.6, (z - 14.5) / 10.4) + 0.035 * Math.sin(a * 5 + 1) + 0.025 * Math.sin(a * 9);
@@ -38,7 +44,7 @@ function height(x: number, z: number): number {
   // Two terraces behind the front row, the hill behind them, falling to the shore all round.
   const fall = Math.round((1 - d) * 13);
   const hill = z <= 12 ? 3 : 5;
-  const mill = Math.hypot(x - 20.5, z - 16) < 2.4 ? 6 : 0;
+  const mill = Math.hypot(x - 21, z - 16) < 1.6 ? 5 : 0;
   return Math.max(1, Math.min(Math.max(hill, mill), z <= 12 ? Math.max(fall, 2) : fall));
 }
 
@@ -71,20 +77,35 @@ export function haverstock(): NearPlace {
       ];
       for (const [x, wall, floors] of front) house(x, 10, wall, floors);
 
-      // The harbour street, the lane behind the row, the street up, the square.
+      // The harbour street, the lanes behind the rows, the street up, the square.
       path(6, 9, 22, 9);
-      path(8, 11, 20, 11);
+      path(7, 11, 21, 11);
       path(STREET, 10, STREET, 13);
+      path(7, 14, 12, 14);
+      path(16, 14, 20, 14);
       each(13, 14, 15, 16, (x, z) => void attempt(() => b.plaza(x, z)));
       attempt(() => b.put('fountain', 14, 15));
 
-      // The second row, on the lane; the houses round the square.
-      for (const [x, wall, floors] of [[8, PEACH, 1], [9, PEACH, 1], [11, YELLOW, 2], [12, CREAM, 2], [16, PEACH, 2], [18, CREAM, 2], [19, YELLOW, 1]] as [number, number[], number][]) house(x, 12, wall, floors);
-      for (const [x, z, wall, floors] of [[12, 14, PINK, 2], [11, 15, CREAM, 1], [11, 16, CREAM, 1], [16, 14, YELLOW, 2], [16, 15, MINT, 2], [9, 14, YELLOW, 1], [8, 16, PINK, 1], [17, 18, PEACH, 1], [10, 18, MINT, 1]] as [number, number, number[], number][]) house(x, z, wall, floors);
+      // The second row, on the first lane; the third, on the lane by the square; the last, up behind the church.
+      type Home = [number, number, number[], number];
+      const homes: Home[] = [
+        [6, 12, PINK, 1], [7, 12, YELLOW, 2], [8, 12, CREAM, 2], [9, 12, PEACH, 2], [11, 12, PINK, 2], [12, 12, YELLOW, 3], [13, 12, CREAM, 2],
+        [15, 12, YELLOW, 2], [16, 12, PEACH, 3], [17, 12, CREAM, 2], [19, 12, PINK, 2], [20, 12, YELLOW, 2], [21, 12, CREAM, 1],
+        [12, 15, PEACH, 2], [11, 15, CREAM, 2], [9, 15, YELLOW, 2], [8, 15, PINK, 1], [16, 15, CREAM, 2], [17, 15, PEACH, 2], [18, 15, YELLOW, 1],
+        [11, 18, PINK, 1], [9, 18, PEACH, 1], [17, 18, CREAM, 1], [19, 19, YELLOW, 1], [12, 21, CREAM, 1], [16, 21, PINK, 1],
+      ];
+      for (const [x, z, wall, floors] of homes) house(x, z, wall, floors);
 
-      // The mill in its wheat.
-      attempt(() => b.stack('windmill', 21, 15, { floors: 2 }));
-      each(19, 16, 22, 18, (x, z) => void attempt(() => b.garden(x, z)));
+      // The mill, and its wheat below it.
+      attempt(() => b.stack('windmill', 21, 16, { floors: 2 }));
+      each(21, 18, 23, 19, (x, z) => void attempt(() => b.garden(x, z)));
+
+      // The old chapel on its rock, over the footbridge.
+      for (let x = BRIDGE.x0; x <= BRIDGE.x1; x++) attempt(() => b.block('arch', x, 0, 9, { color: STONE }));
+      path(26, 9, 28, 9);
+      for (const x of [29, 30]) attempt(() => styledAt(b, x, b.ground(x, 9), 9, 1, 5));
+      attempt(() => b.tower(31, 9, { floors: 3, color: 5 }));
+      for (const [x, z] of [[29, 7], [31, 11], [28, 11]] as const) attempt(() => b.put('tree', x, z));
 
       // The light on its rock, its keeper's cottage.
       attempt(() => b.stack('lighthouse', 5, 7, { floors: 4 }));
@@ -96,13 +117,14 @@ export function haverstock(): NearPlace {
       green(b, roll);
       return [];
     },
-    (x, z, h) => (Math.hypot(x - 5, z - 7.4) < 2.3 && h > 0),
+    (x, z, h) => h > 0 && Math.hypot(x - 5, z - 7.4) < 2.4,
   );
-  return { ...p, middle: M };
+  return { ...p, middle: M, banner: { x: 20, y: 1, z: 7 } };
 }
 
-/** Gardens behind the houses, an orchard, trees down the back. */
+/** Trees on the lanes and the flanks; gardens behind the houses, an orchard, trees down the back. */
 function green(b: TownBuilder, roll: () => number): void {
-  each(9, 15, 9, 17, (x, z) => void attempt(() => b.garden(x, z)));
-  for (let z = 19; z < 25; z++) for (let x = 5; x < 24; x++) if (b.ground(x, z) >= 2 && !b.world.blocks.has(b.cell(x, b.ground(x, z), z)) && roll() < 0.3) attempt(() => b.put('tree', x, z));
+  each(8, 16, 10, 17, (x, z) => void attempt(() => b.garden(x, z)));
+  for (const [x, z] of [[10, 12], [18, 12], [22, 13], [23, 13], [23, 15], [5, 13], [4, 15], [5, 16], [7, 16], [19, 16], [22, 11], [6, 11], [4, 12]] as const) attempt(() => b.put('tree', x, z));
+  for (let z = 19; z < 25; z++) for (let x = 5; x < 24; x++) if (b.ground(x, z) >= 2 && !b.world.floors.has(b.cell(x, b.ground(x, z), z)) && !b.world.blocks.has(b.cell(x, b.ground(x, z), z)) && roll() < 0.3) attempt(() => b.put('tree', x, z));
 }

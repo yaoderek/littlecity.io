@@ -16,6 +16,8 @@ import { turnXZ, type Place } from './places';
 export interface NearPlace extends Place {
   /** Its middle on its own map (a town's light stands there). */
   middle: { x: number; z: number };
+  /** (A town) Where its banner's pole stands: a column and the level of its foot. */
+  banner?: { x: number; y: number; z: number };
 }
 
 const makers = new Map<string, () => NearPlace>();
@@ -58,6 +60,7 @@ export interface Laid {
   height: Uint8Array;
   material: Uint8Array;
   middle: { x: number; z: number };
+  banner?: { x: number; y: number; z: number };
   blocks: (readonly [CellKey, Block])[];
   floors: (readonly [CellKey, FloorKind])[];
   edges: (readonly [number, EdgeKind])[];
@@ -86,6 +89,7 @@ export function layNear(kind: string, turn: number, lx = 0, lz = 0): Laid {
     height,
     material,
     middle: { x: mx, z: mz },
+    ...(p.banner ? { banner: { x: at(p.banner.x, p.banner.z)[0] + lx, y: p.banner.y, z: at(p.banner.x, p.banner.z)[1] + lz } } : {}),
     blocks: p.blocks.map(([c, b]) => [move(c), b] as const),
     floors: p.floors.map(([c, f]) => [move(c), f] as const),
     // An edge lies between its cell and the one east (side 0) or south (1) of it (./places.ts `stampPlaces`).
