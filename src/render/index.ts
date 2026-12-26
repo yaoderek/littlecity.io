@@ -3269,9 +3269,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     ghostKeys = [];
     ghostSlots = [];
   };
-  const ghostSlot = (kind: number): number => {
+  const ghostSlot = (kind: number, over = false): number => {
     const s = slots.alloc(true);
-    slots.setParams(s, -1, 0, kind, 0); // a negative glow sends it to the overlay pass; c says how to draw it
+    slots.setParams(s, -1, 0, kind, over ? 1 : 0); // a negative glow sends it to the overlay pass; c says how to draw it, d that nothing hides it
     ghostSlots.push(s);
     return s;
   };
@@ -3556,18 +3556,19 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         ghostKeys.push(k);
       };
       if (ghost.show.length > 0) {
-        const slot = ghostSlot(0);
+        // (World 19) On steep rock, the ledge it would stand on.
+        const ledge = new MeshBuilder({ ink: 'ghost' });
+        if (shape && cragMap()) {
+          const { terrain: t, world } = shape;
+          for (const id of ghost.show) for (const c of ghost.plan.structures.get(id)?.cells ?? []) if (t.height[columnIndex(keyX(c), keyZ(c))] === keyY(c)) ledgeFor(ledge, t, world, keyX(c), keyZ(c));
+        }
+        const slot = ghostSlot(0, ledge.vertexCount > 0);
+        add(ledge.build(), slot);
         for (const id of ghost.show) {
           const s = ghost.plan.structures.get(id);
           if (!s) continue;
           const built = reg.generators.build(s, ghost.plan, reg.parts);
           add(built.mesh, slot);
-          // (World 19) On steep rock, the ledge it would stand on.
-          if (shape && cragMap()) {
-            const ledge = new MeshBuilder({ ink: 'ghost' }), t = shape.terrain;
-            for (const c of s.cells) if (t.height[columnIndex(keyX(c), keyZ(c))] === keyY(c)) ledgeFor(ledge, t, shape.world, keyX(c), keyZ(c));
-            add(ledge.build(), slot);
-          }
           // (Sea 31) Empire: the moving parts at its sockets (a Windmill's cap and sails), as life would hang them.
           if (ghost.dress) for (const [mesh, at] of ghostDress(s, ghost.plan, built.anchors ?? {}, reg)) add(transformMesh(mesh, at), slot);
         }

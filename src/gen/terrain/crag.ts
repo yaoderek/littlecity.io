@@ -26,7 +26,7 @@ const BLOCK = 4, TILE = 6;
 /** How far a block's top may lie from a column's own level; a column further off stands on its own. */
 const SLACK = 2;
 /** How far round a column the crest is looked for. */
-const CREST = 4;
+const CREST = 3;
 /** Columns round a box whose rock its blocks ask about. */
 const PAD = BLOCK + 1;
 /** What she builds or digs this far off (columns) can change a column's rock. */
@@ -213,17 +213,26 @@ export class Crag {
     else if (crest) level = crest;
     else if (flush) level = flush;
     else level = Math.max(1, this.nearest(bx, bz, mid) + (r < 0.09 ? 1 : r > 0.95 ? -1 : 0));
-    // (Small blocks are broken stone; the broad ones grow something, less the higher they lie.)
-    const g = rand(this.seed, 'grows', (bx + bz) >> 3, (bx - bz) >> 3) * 0.75 + rand(this.seed, 'grew', bx, bz) * 0.25, small = Math.min(w, d) < 2;
-    const look = pin === 0 && (small || g > 0.8 - level * 0.012) ? BARE : g < 0.24 + level * 0.015 ? HEATHER : GRASS;
+    // What grows goes by the ledge, not the block: one level of one neighbourhood is all grass, all heather or all stone.
+    const g = rand(this.seed, 'grows', Math.floor((bx + bz) / 20), Math.floor((bx - bz) / 20), level);
+    const look = g > 0.8 - level * 0.012 ? BARE : g < 0.2 + level * 0.012 ? HEATHER : GRASS;
     for (let z = bz; z < bz + d; z++) for (let x = bx; x < bx + w; x++) {
       if (!this.is(x, z)) continue;
       const i = this.i(x, z), h = levelAt(t, x, z);
       const at = held[i] ? h : Math.abs(h - level) <= SLACK ? level : this.nearest(x, z, h);
       // (Beside ground never under its own level: that ground's bank comes down only so far.)
-      top[i] = at < h && this.byGround(x, z) ? h : at;
+      // (And beside what she built never over both its floor and its own level: a house is not walled in.)
+      const floor = this.floorBy(x, z);
+      top[i] = at < h && this.byGround(x, z) ? h : floor > 0 ? Math.min(at, Math.max(h, floor)) : at;
       grows[i] = look;
     }
+  }
+
+  /** The highest level of what she built or dug right beside a column, 0 for none. */
+  private floorBy(x: number, z: number): number {
+    let floor = 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (this.held[this.i(x + dx, z + dz)]) floor = Math.max(floor, levelAt(this.t, x + dx, z + dz));
+    return floor;
   }
 
   private byGround(x: number, z: number): boolean {
@@ -351,6 +360,7 @@ export class Crag {
     if (levelAt(t, x, z) < 4) return;
     let of = -1, by = 0;
     for (let k = 0; k < 9 && of < 0; k++) {
+      if (k % 2 === 0 && k !== 4) continue; // (its four sides, not its corners)
       const dx = (k % 3) - 1, dz = ((k / 3) | 0) - 1;
       if (this.spire(x + dx, z + dz)) {
         of = columnIndex(x + dx, z + dz);
@@ -358,11 +368,11 @@ export class Crag {
       }
     }
     if (of < 0) return;
-    const X = of % SIZE_X, Z = (of / SIZE_X) | 0, foot = levelAt(t, X, Z) * CELL_H, tall = 1.5 + 1.3 * rand(seed, 'tall', of);
-    const top = foot + tall * (by === 0 ? 1 : (by === 1 ? 0.34 : 0.12) + 0.34 * rand(seed, 'th', x, z));
+    const X = of % SIZE_X, Z = (of / SIZE_X) | 0, foot = levelAt(t, X, Z) * CELL_H, tall = 1.7 + 1.5 * rand(seed, 'tall', of);
+    const top = foot + tall * (by === 0 ? 1 : 0.2 + 0.5 * rand(seed, 'th', x, z));
     if (top < hi + 0.25) return;
     // (The spire a little slimmer than its column; the stones beside it reach up to it.)
-    const s = by === 0 ? 0.08 : 0, cut = by === 0 ? 0 : 0.3 * rand(seed, 'tw', x, z);
+    const s = by === 0 ? 0.06 : 0.04, cut = by === 0 ? 0 : 0.15 + 0.35 * rand(seed, 'tw', x, z);
     this.prism(b, x + s + (x < X ? cut : 0), z + s + (z < Z ? cut : 0), x + 1 - s - (x > X ? cut : 0), z + 1 - s - (z > Z ? cut : 0), hi, top, null);
   }
 

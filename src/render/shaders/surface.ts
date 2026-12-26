@@ -717,7 +717,8 @@ ${STORM_UNDER}
 #elif defined(GHOST)
   // The ghost preview, into a buffer of its own (colour with its opacity, and normal + ink id), which
   // the ghost composite then outlines in pencil. Anything hidden behind the finished drawing is left out.
-  if (gl_FragCoord.z > texture(tDepth, gl_FragCoord.xy / uCanvas).x + 0.00003) discard;
+  // (World 19: but not a piece over steep rock, params.w 1: the rock drawn there gives way to its ledge.)
+  if (vParams.w < 0.5 && gl_FragCoord.z > texture(tDepth, gl_FragCoord.xy / uCanvas).x + 0.00003) discard;
   vec2 spx = vec2(dot(vW, uCamRight), dot(vW, uCamUp)) * CSS;
   vec4 fill;
   if (vParams.z > 2.5) {            // Empire: a cell the mist refuses, while pressed: a soft tint

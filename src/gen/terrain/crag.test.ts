@@ -61,7 +61,14 @@ describe('steep rock', () => {
   test('lies within two levels of the land everywhere, and at its own level where she built or dug', () => {
     const w = drawn(built(), 32, 32, 111, 111);
     for (const [k, level] of w) expect(Math.abs(level - t.height[k]!)).toBeLessThanOrEqual(2);
-    for (const [x, z] of [AT, DUG]) expect(w.get(columnIndex(x!, z!))).toBe(t.height[columnIndex(x!, z!)]!);
+    for (const [x, z] of [AT, DUG]) {
+      const floor = t.height[columnIndex(x!, z!)]!;
+      expect(w.get(columnIndex(x!, z!))).toBe(floor);
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const k = columnIndex(x! + dx, z! + dz);
+        expect(w.get(k) ?? 0).toBeLessThanOrEqual(Math.max(floor, t.height[k]!));
+      }
+    }
   });
 
   test('is drawn again when she builds on it, and when a level changes beyond the chunk’s border', () => {
