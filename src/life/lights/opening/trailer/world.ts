@@ -229,7 +229,7 @@ export class World {
         const k = (t - AT.coil) / 0.8 + i * 0.37, n = Math.floor(k);
         if (n > 0) this.water.spray([cx + x, 0.4, cz + z], [0, 0.55, 0.15], (k - n) * 0.75, 46, 0.42, 130 + (n % 5) * 9 + i, hue('#6f8fc4'), 1);
       }
-      for (const [x, z, h, , , at0] of CLOSE) at(at0 - 0.02, 0.7, () => [cx + x, 0.1, cz + z], [0.1, 1, 0.1], 70, 0.022 * h, 170 + h);
+      for (const [x, z, h, , , at0] of CLOSE) at(at0 - 0.02, 0.7, () => [cx + x, b.at[1] + 0.1, cz + z], [0.1, 1, 0.1], 40, 0.02 * h, 170 + h);
       for (const [at0, x, z] of SLAPS) if (t > at0 && t < at0 + 1.1) for (const s of [-1, 1]) this.water.spray([cx + x + s, 0.5, cz + z], [0.5 * s, 1.25, 0.35], (t - at0) * 0.8, 110, 0.55, 150 + s, hue('#6f8fc4'), 1);
     }
     // Planks off her side and the rope of her rig, turning as they fly.

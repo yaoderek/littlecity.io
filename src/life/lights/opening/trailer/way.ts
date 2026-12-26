@@ -256,9 +256,9 @@ const CROWD: readonly (readonly [number, number, number, number, number, number,
   [-40, -8, 44, 2, -1.1, AT.arm + 0.2, 1.3], [50, -10, 50, 3, -2.1, AT.arm + 0.4, 1.1], [27, -9, 30, 4, 3.6, AT.coil - 0.4, 2], [-17, -8, 26, 0, -0.5, AT.blow + 0.35, 2.3],
   [-6, -10, 21, 4, 0.4, AT.blow + 0.45, 2.6], [18, -4, 20, 0, 2.9, AT.grip - 0.5, 2.9], [21, -11, 27, 5, 3.5, AT.grip + 0.1, 2.1],
 ];
-/** And close about her as the one that will have her comes over the rail: x, z, how high, which, how turned, when. They are up in a third of a second, reach in over her, and are gone as the eye goes back. */
+/** And close about her as the one that will have her comes over the rail: x, z, how high (two fifths of it under the water), which, how turned, when. They are up in a third of a second, reach in over her, and are gone as the eye goes back. */
 export const CLOSE: readonly (readonly [number, number, number, number, number, number])[] = [
-  [-6.6, -4.6, 10, 1, -0.2, AT.coil - 0.02], [4.4, -3.4, 8.5, 3, 3.3, AT.coil + 0.2], [-4.7, 0.3, 5.2, 0, 0.35, AT.coil + 0.42], [2.6, 1.5, 3.4, 2, 2.7, AT.coil + 0.58],
+  [-4, -1.8, 5, 1, -0.3, AT.coil - 0.04], [2.5, 0.5, 4.2, 3, 3.4, AT.coil + 0.12], [5.6, -1.8, 6.4, 5, 3, AT.coil + 0.22], [-2.5, 1.6, 2.6, 0, 0.5, AT.coil + 0.34], [0.8, 2.8, 2.3, 4, 3.9, AT.coil + 0.44],
 ];
 /** Two of them strike the sea, as the first struck her mast (BLOW, set down elsewhere): when, from her course x and z, 1 or -1 (the other hand). */
 export const SLAPS: readonly (readonly [number, number, number, number])[] = [[AT.grip + 0.75, -13, -12, 1], [AT.hang + 0.4, 15, -13, -1]];
@@ -302,7 +302,7 @@ export function limbs(t: number, her: BoatPose, eye: Eye): Bent[] {
     if (back < 1) CLOSE.forEach(([x, z, h, look, yaw, from], i) => {
       // (On twos; and up past where it stands, and back to it.)
       const q = Math.floor(t * 12) / 12 + 1 / 24, k = clamp((q - from) / 0.34), up = (k < 1 ? k * (2 - k) : 1) * (1 - back), s = q * 3.1 + i * 1.7;
-      if (up > 0) out.push(standing(look, [cx + x, -h * (1 - up) * 1.1, cz + z], yaw + 0.3 * Math.sin(s * 0.7), h * (1 + 0.16 * Math.sin(Math.PI * Math.min(1, (q - from) / 0.7))), 0.5 + 0.5 * up, 0.42 * Math.sin(s), 2100 + 100 * i));
+      if (up > 0) out.push(standing(look, [cx + x, by - h * (0.4 + 0.7 * (1 - up)), cz + z], yaw + 0.3 * Math.sin(s * 0.7), h * (1 + 0.16 * Math.sin(Math.PI * Math.min(1, (q - from) / 0.7))), 0.5 + 0.5 * up, 0.42 * Math.sin(s), 2100 + 100 * i));
     });
     for (const [i, [at, x, z, hand]] of SLAPS.entries()) {
       const u = t - at + AT.blow;
