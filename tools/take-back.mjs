@@ -37,6 +37,7 @@ try {
     return [...last].map(([k, c]) => [k, k === 'windmill' || k === 'lighthouse' ? [...w.blocks].filter(([q, b]) => b.kind === k && g.keyX(q) === g.keyX(c) && g.keyZ(q) === g.keyZ(c)).map(([q]) => q) : wholeAt(w.blocks, c)]);
   });
   console.log('standing:', list.map(([k, c]) => `${k}(${c.length})`).join(' '));
+  const base = await page.evaluate(() => window.__lc.lights.snapshot().baseSeq);
   const only = flags.only ? String(flags.only).split(',') : null;
   if (flags.hand === 'none') await page.evaluate(() => window.__lc.ui.tray?.setIdle?.(true));
   for (const [kind, cells] of list) {
@@ -52,7 +53,7 @@ try {
     if (flags.shots) await page.screenshot({ path: path.join(OUT, `tb-${kind}.png`) });
     const said = [];
     if (flags.turn) {
-      const look = () => page.evaluate(() => JSON.stringify([...window.__lc.world().blocks].filter(([, b]) => b.seq >= window.__lc.lights.snapshot().baseSeq).map(([c, b]) => [c, b.kind, b.rot, b.front ?? 0, b.color, b.seq]).sort((a, b) => a[5] - b[5])));
+      const look = () => page.evaluate((from) => JSON.stringify([...window.__lc.world().blocks].filter(([, b]) => b.seq >= from).map(([c, b]) => [c, b.kind, b.rot, b.front ?? 0, b.color, b.seq]).sort((a, b) => a[5] - b[5])), base);
       const kindsIn = (was, now) => {
         const rows = new Set(JSON.parse(was).map((r) => JSON.stringify(r)));
         return [...new Set(JSON.parse(now).filter((r) => !rows.has(JSON.stringify(r))).map((r) => r[1]))];
