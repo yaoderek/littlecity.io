@@ -1,6 +1,8 @@
 // What anyone in the Empire may ask of its sound (Look 05; how: ./README.md). Owner: Look.
 //
 //   soundAt(stage, 'serpent-call', { x, z })      a sound of the bank (./bank.ts), from a place on the map
+//   loopAt(stage, 'rocket', 0.8, …)               what goes on: how loud it is now (0: it stops)
+//   soonAt(stage, 'missile')                      this group's sounds will be wanted soon: its file is fetched
 //   momentOf(stage, 'light')                      a few notes of the piano, in the key that is playing
 //   hushAt(stage, 'harpooners', true)          something dreadful is coming: the calm music falls silent
 //   bossAt(stage, 'serpent', { … } | null)        a great foe is up (the boss's music), how it stands, or gone
@@ -9,7 +11,7 @@
 // every call is nothing.
 
 import type { LifeStage } from '@/life/api';
-import type { SoundId } from './bank';
+import type { Group, LoopId, SoundId } from './bank';
 import type { MomentId } from './moments';
 
 /** Where a sound is (world columns; `y` its height, the water if left out). */
@@ -36,6 +38,8 @@ export interface Boss {
 export interface Ears {
   sound(id: SoundId, at: At | null, o: Asked): void;
   moment(id: MomentId): void;
+  loop(id: LoopId, level: number, ease: number, how?: { rate?: number; top?: number }): void;
+  soon(g: Group): void;
 }
 
 const ears = new WeakMap<LifeStage, Ears>();
@@ -52,6 +56,16 @@ export function hearStage(stage: LifeStage, e: Ears | null): void {
 /** A sound of the bank, at a place (`null`: at the listener's own ear, as a coin is). */
 export function soundAt(stage: LifeStage, id: SoundId, at: At | null = null, o: Asked = {}): void {
   ears.get(stage)?.sound(id, at, o);
+}
+
+/** Something that goes on: how loud it is (0–1, 0: it stops), gliding there in `ease` seconds; its pace, and the top of it (Hz). */
+export function loopAt(stage: LifeStage, id: LoopId, level: number, ease = 0.3, how?: { rate?: number; top?: number }): void {
+  ears.get(stage)?.loop(id, level, ease, how);
+}
+
+/** These will be wanted soon: a sound whose file is not here when it is asked for is not heard. */
+export function soonAt(stage: LifeStage, group: Group): void {
+  ears.get(stage)?.soon(group);
 }
 
 /** A few notes for something that happens once: a light lit, a wonder first seen … (./moments.ts). */

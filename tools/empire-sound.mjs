@@ -3,6 +3,7 @@
 //
 //   node tools/empire-sound.mjs --fetch    fetches the recordings into .context/sound-src (not kept in the repository)
 //   node tools/empire-sound.mjs            writes public/sound/empire/*.mp3 and src/life/lights/sound/bank.ts
+// The big ones (guns, hits, the missile, blasts, towers falling) are tools/music/sounds.py's.
 //
 // Sources, all free of any claim:
 //   <4 digits>   Joseph Sardin, BigSoundBank (https://bigsoundbank.com/licenses.html: CC0 1.0), by the sound's number
@@ -45,21 +46,6 @@ const SHOTS = {
     rope: { db: -28, of: [[1.65, 0.7], [5.55, 0.5], [11.95, 0.8], [16.8, 0.9]].map(([a, d]) => [cut('0518', a, d, { rate: 0.75, lp: 2600, hp: 160, in: 0.04, out: 0.15 })]) },
     sail: { db: -22, of: [[32.95, 1.3], [45.2, 1.4], [53.95, 1.3], [57.2, 1.3], [23.5, 1.2]].map(([a, d]) => [cut('1633', a, d, { rate: 0.8, lp: 2200, hp: 60, in: 0.05, out: 0.4 })]) },
     ready: { db: -24, of: [[9.8], [11.85], [14.85]].map(([a]) => [cut('0466', a, 0.28, { rate: 0.55, lp: 2400, in: 0.002, out: 0.15 }), { thump: [150, 90, 0.12], gain: 0.5 }]) },
-  },
-  guns: {
-    cannon: { db: -10, of: [[0.72, 0], [0.66, 0.4], [0.78, 0.8]].map(([rate, a]) => [
-      { thump: [92, 33, 0.85], gain: 1 }, cut('1806', 0, 0.69, { rate, lp: 3200, in: 0.002, out: 0.3, gain: 0.8 }), cut('3113', 1.35 + a, 2.4, { rate: 0.95, lp: 420, in: 0.12, out: 1.6, gain: 0.4, at: 0.05 }),
-    ]) },
-    'cannon-far': { db: -20, of: [[0, 0.9], [0, 0.78], [0, 1.02]].map(([a, rate]) => [cut('1023', a, 2.6, { rate, lp: 520, in: 0.02, out: 1.2 })]) },
-    splash: { db: -20, of: [['1529', 0.03, 1.2], ['1530', 0.08, 1.5], ['1531', 0, 1.3]].map(([s, a, d]) => [cut(s, a, d, { rate: 0.8, lp: 4200, in: 0.004, out: 0.5 })]) },
-    'splash-big': { db: -16, of: [['1519', 0.1, 1.9, 0.72], ['1521', 0.06, 2.2, 0.72], ['1519', 0.1, 1.9, 0.62]].map(([s, a, d, rate]) => [cut(s, a, d, { rate, lp: 3400, in: 0.006, out: 0.9 })]) },
-    'hit-wood': { db: -14, of: [[18.72, 1.0, 0.8], [11.45, 0.9, 0.7], [18.95, 0.8, 0.62]].map(([a, d, rate], i) => [
-      cut('2750', a, d, { rate, lp: 2600, hp: 90, in: 0.003, out: 0.5 }), cut('0706', [14.4, 2.6, 13.0][i], 0.5, { rate: 0.6, lp: 1800, in: 0.002, out: 0.3, gain: 0.7 }), { thump: [130, 52, 0.3], gain: 0.7 },
-    ]) },
-    'hit-stone': { db: -15, of: [[16.55, 1.3], [11.7, 0.95], [13.2, 0.8]].map(([a, d]) => [cut('1022', a, d, { rate: 0.72, lp: 2600, in: 0.003, out: 0.5 }), { thump: [110, 48, 0.3], gain: 0.7 }]) },
-    crumble: { db: -17, of: [[1.7, 3.2], [18.6, 3.4]].map(([a, d]) => [cut('1022', a, d, { rate: 0.6, lp: 1900, in: 0.05, out: 1.6 }), cut('3114', 1.4, 3, { lp: 260, in: 0.1, out: 1.8, gain: 0.5 })]) },
-    // A hull going down: water closing over it, her timbers giving.
-    sinking: { db: -18, of: [[cut('1521', 0.06, 2.4, { rate: 0.45, lp: 1200, in: 0.2, out: 2.4 }), cut('0306', 1.2, 2.2, { rate: 0.36, lp: 900, in: 0.4, out: 1.5, gain: 0.55, at: 0.5 })]] },
   },
   beasts: {
     // The kraken: the sea opening; its call, a whale's slowed to under half; the groan before a blow; the blow.
@@ -272,7 +258,7 @@ if (onlyGroup) {
   const kept = fs.readFileSync(BANK_TS, 'utf8').split('\n').filter((l) => !l.includes(`{ group: '${onlyGroup}'`));
   const end = kept.findIndex((l) => l.startsWith('} as const satisfies'));
   kept.splice(end, 0, ...Object.entries(bank).map(([id, b]) => rowOf(id, b)));
-  fs.writeFileSync(BANK_TS, kept.join('\n').replace(/^export type Group = .*$/m, `export type Group = ${Object.keys(SHOTS).map((g) => `'${g}'`).join(' | ')};`));
+  fs.writeFileSync(BANK_TS, kept.join('\n'));
   fs.rmSync(temp, { force: true });
   process.exit(0);
 }
@@ -314,8 +300,13 @@ const piano = pack('piano', NOTES.map((_, i) => {
   return level(fades(pl.slice(a, a + Math.round(EACH * SR)).map((x, k) => (x + pr[a + k]) / 2), 0.004, 1.2), -20);
 }), 64);
 
-const lines = Object.entries(bank).map(([id, b]) => rowOf(id, b));
-fs.writeFileSync(BANK_TS, `// Made by tools/empire-sound.mjs (the recipes and every source are there): do not edit. Owner: Look.
+// (The big sounds are tools/music/sounds.py's: their rows, and their loops, stay as they are.)
+const was = fs.existsSync(BANK_TS) ? fs.readFileSync(BANK_TS, 'utf8') : '';
+const theirs = was.split('\n').filter((l) => /^ {2}\S+: \{ group: '/.test(l) && !SHOTS[l.match(/group: '([a-z]+)'/)[1]]);
+for (const [, k, v] of (was.match(/^export const LOOPS = \{ (.*) \} as const;$/m)?.[1] ?? '').matchAll(/([a-z]+): ([\d.]+)/g)) loops[k] ??= Number(v);
+const groupsOf = (rows) => [...new Set(rows.map((l) => l.match(/group: '([a-z]+)'/)[1]))].map((g) => `'${g}'`).join(' | ');
+const lines = [...Object.entries(bank).map(([id, b]) => rowOf(id, b)), ...theirs];
+fs.writeFileSync(BANK_TS, `// Made by tools/empire-sound.mjs and tools/music/sounds.py (the recipes and every source are there): do not edit. Owner: Look.
 //
 // Where each sound's variants lie in its group's file (public/sound/empire/<group>.mp3): [begins, lasts], seconds.
 
@@ -323,7 +314,7 @@ export interface Sound {
   group: Group;
   at: readonly (readonly [number, number])[];
 }
-export type Group = ${Object.keys(SHOTS).map((g) => `'${g}'`).join(' | ')};
+export type Group = ${groupsOf(lines)};
 
 export const BANK = {
 ${lines.join('\n')}

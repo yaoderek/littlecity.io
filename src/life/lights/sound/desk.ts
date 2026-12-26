@@ -22,10 +22,14 @@ import type { Note } from './moments';
 export const VOICES = 16;
 /** The sounds' own level under the player's. */
 const SOUNDS = 0.6;
-/** What the sounds are decoded at (samples a second). */
+/** What the sounds are decoded at (samples a second); those that are nearly all low, at less. */
 const RATE = 32000;
-/** A group unused this long is let go (seconds). */
+const LOW_RATE = 24000;
+const LOW: ReadonlySet<string> = new Set(['blast', 'hits', 'fall', 'loop-rocket', 'loop-rumble']);
+/** A group unused this long is let go (seconds); the seldom heard sooner. */
 const KEEP = 180;
+const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'loop-rocket', 'loop-rush', 'loop-rumble']);
+const KEEP_SELDOM = 45;
 /** Below this a sound is not heard at all. */
 const FAINT = 0.02;
 
@@ -44,7 +48,8 @@ export interface Ear {
 
 /** How far off a sound is half as loud (columns). */
 const REACH: Partial<Record<SoundId, number>> = {
-  cannon: 16, 'cannon-far': 60, 'splash-big': 12, crumble: 22, sinking: 16, thunder: 70, 'thunder-far': 160, horn: 60, bell: 14, whale: 26,
+  cannon: 16, 'cannon-far': 60, swivel: 13, mortar: 17, 'splash-big': 12, 'hit-wood': 12, 'hit-stone': 14, blast: 26, 'blast-great': 90, crumble: 22, 'ship-break': 20, sinking: 16,
+  'missile-ignite': 24, 'fall-gives': 45, 'fall-lands': 45, thunder: 70, 'thunder-far': 160, horn: 60, bell: 14, whale: 26,
   'kraken-up': 30, 'kraken-call': 40, 'kraken-warn': 30, 'kraken-blow': 26, 'serpent-up': 30, 'serpent-call': 45, 'serpent-warn': 30, 'serpent-strike': 28, 'serpent-dive': 26,
 };
 const NEAR = 9;
@@ -70,6 +75,8 @@ interface Voice {
 interface Loop {
   src: AudioBufferSourceNode | null;
   out: GainNode;
+  /** What is left of its top (Hz), if that was ever asked for. */
+  top: BiquadFilterNode | null;
   want: number;
   quietAt: number;
 }
@@ -89,8 +96,8 @@ export interface Desk {
   /** Plays a sound now; false if it is not heard (too far, too many, its file not here yet). */
   play(id: SoundId, at: At | null, o?: Asked): boolean;
   notes(list: readonly Note[]): boolean;
-  /** How loud a loop is (0–1); it glides there over `ease` seconds. */
-  loop(id: LoopId, level: number, ease?: number): void;
+  /** How loud a loop is (0–1); it glides there over `ease` seconds, as do its pace (`rate`) and its top (`top`, Hz). */
+  loop(id: LoopId, level: number, ease?: number, how?: { rate?: number; top?: number }): void;
   /** The music steps back by `db` for `seconds`. */
   dip(db: number, seconds: number): void;
   /** (Slice 07) Every voice now sounding dies away in `seconds` (the loops are the caller's own to bring down). */
@@ -167,7 +174,7 @@ export function createDesk(): Desk {
     if (!h) {
       held.set(name, (h = { buffer: null, used: ac.currentTime, coming: true }));
       const mine = h;
-      void fetchSound(file, RATE).then((b) => {
+      void fetchSound(file, LOW.has(name) ? LOW_RATE : RATE).then((b) => {
         mine.buffer = b;
         mine.coming = false;
         mine.used = ac.currentTime;
@@ -281,7 +288,7 @@ export function createDesk(): Desk {
       }
       return true;
     },
-    loop(id, level, ease = 1.2) {
+    loop(id, level, ease = 1.2, how) {
       const t = ac.currentTime;
       let l = loops.get(id);
       if (!l) {
@@ -289,7 +296,7 @@ export function createDesk(): Desk {
         const g = ac.createGain();
         g.gain.value = 0;
         g.connect(sounds);
-        loops.set(id, (l = { src: null, out: g, want: 0, quietAt: t }));
+        loops.set(id, (l = { src: null, out: g, top: null, want: 0, quietAt: t }));
       }
       const w = desk.soundsOn ? Math.max(0, level) : 0;
       if (!l.src && w > 0.001) {
@@ -300,10 +307,20 @@ export function createDesk(): Desk {
         l.src.loop = true;
         l.src.loopStart = LOOP_LEAD;
         l.src.loopEnd = LOOP_LEAD + LOOPS[id];
-        l.src.connect(l.out);
+        if (how?.top !== undefined && !l.top) {
+          l.top = ac.createBiquadFilter();
+          l.top.type = 'lowpass';
+          l.top.Q.value = 0.4;
+          l.top.frequency.value = how.top;
+          l.top.connect(l.out);
+        }
+        l.src.playbackRate.value = how?.rate ?? 1;
+        l.src.connect(l.top ?? l.out);
         l.src.start(t, LOOP_LEAD + some() * (LOOPS[id] - 1));
       }
       if (l.src) need(`loop-${id}`, '');
+      if (l.src && how?.rate !== undefined) l.src.playbackRate.setTargetAtTime(how.rate, t, ease / 2);
+      if (l.top && how?.top !== undefined) l.top.frequency.setTargetAtTime(how.top, t, ease / 2);
       if (Math.abs(w - l.want) > 0.004 || (w === 0 && l.want !== 0)) {
         l.want = w;
         l.out.gain.setTargetAtTime(w, t, ease / 2);
@@ -337,7 +354,7 @@ export function createDesk(): Desk {
       const t = ac.currentTime;
       if (t < sweep) return;
       sweep = t + 5;
-      for (const [k, h] of held) if (!h.coming && t - h.used > KEEP) held.delete(k);
+      for (const [k, h] of held) if (!h.coming && t - h.used > (SELDOM.has(k) ? KEEP_SELDOM : KEEP)) held.delete(k);
     },
     get voices() {
       const t = ac.currentTime;

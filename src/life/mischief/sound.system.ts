@@ -16,6 +16,12 @@ import { ufosOf } from './ufo.system';
 /** The master level with the player's volume for sounds on it (the menu's slider). */
 const level = (): number => 0.5 * readVolume(SOUND_VOLUME_KEY, SOUND_VOLUME_DEFAULT);
 
+/** (Look 06) The Empire has recordings of its blasts and its falling stone (src/life/lights/sound): these made ones are silent under them. Free never asks. */
+let blastsQuiet = false;
+export function quietBlasts(on: boolean): void {
+  blastsQuiet = on;
+}
+
 interface Audio {
   ac: AudioContext;
   master: GainNode;
@@ -327,6 +333,7 @@ export default defineSystem<State>({
         else if (e.type === 'strike') thunder(a);
         else if (e.type === 'lit') st.bellUntil = Math.max(st.bellUntil, a.ac.currentTime + 4);
         else if (e.type === 'blast') {
+          if (blastsQuiet) return;
           if (e.nuke) nukeBang(a);
           else if (e.blast.water) pop(a.ac, a.master, a.noise, 0.25, 0.3);
           else boom(a, 1);

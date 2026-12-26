@@ -11,6 +11,7 @@ import { SEA_Y } from '@/core/grid';
 import { rand } from '@/core/rand';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
+import { soonAt } from '@/life/lights/sound/hooks';
 import { splashAt, warmHits } from '@/life/lights/fighting/blast/hit';
 import { ashMesh, dustMesh, dustWallMesh, emberMesh, fireLobeMesh, firelightMesh, nukeCoreMesh, shockBandMesh, shockRingMesh, smokeMesh, sprayMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
@@ -149,6 +150,9 @@ export default defineSystem<State>({
       st.close = 0;
       warmHits(st.fx);
       st.boil = 0;
+      // (Its sounds, and the blast's, are fetched while the breath is held, if they were not before.)
+      soonAt(st.stage, 'missile');
+      soonAt(st.stage, 'blast');
     }
     // (The water boils over her as long as the breath is held.)
     if (o?.phase === 'breath' && (st.boil -= dt) <= 0) {
@@ -181,7 +185,7 @@ export default defineSystem<State>({
           const [nx, , nz] = noseOf({ heading: f.heading, pitch: 0 });
           launchSpray(st, o.from.x, o.from.z, [nx, nz]);
         }
-        st.sound = missileSound();
+        st.sound = missileSound(st.stage);
       }
       const n = noseOf(f), yaw = (f.heading * Math.PI) / 180 + Math.PI, pitch = (f.pitch * Math.PI) / 180;
       st.body ??= spawn(missileMesh);
@@ -269,7 +273,7 @@ export default defineSystem<State>({
         h.setParams(1);
       });
       if (o.close > 0.3 && st.close <= 0) {
-        st.sound?.whoosh(0);
+        st.sound?.whoosh();
         st.close = 0.35;
       } else st.close -= dt;
       const second = Math.ceil(f.fuel);
