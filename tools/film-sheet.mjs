@@ -26,6 +26,8 @@ const browser = await launchBrowser();
 try {
   const { page, errors } = await openPage(browser, `${server.url}/${flags.url ?? '?empire=new&seed=7'}&openingAt=${times[0]}`, { width, height, ...(flags.reduced ? { reducedMotion: 'reduce' } : {}) });
   await page.waitForFunction(() => window.__lcOpening?.seek && document.querySelector('.lc-loading')?.dataset.state !== 'loading' && (window.__lcOpening.up?.() ?? window.__lcOpening.boat()), null, { timeout: 170000 });
+  // (On a machine too busy to build it in its fifteen seconds the film lets go, and only its beach would be in the pictures.)
+  if (times[0] < 30 && !(await page.evaluate(() => window.__lcOpening.scale))) { console.log('THE FILM GAVE UP (the machine is too busy): no pictures'); await browser.close(); process.exit(1); }
   if (flags.js) await page.evaluate(String(flags.js));
   await new Promise((r) => setTimeout(r, 1500));
   for (const t of times) {

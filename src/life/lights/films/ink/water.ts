@@ -94,11 +94,11 @@ export class Water {
       uProf: prof, uWallB: w.ragged ? [w.ragged.k, w.ragged.bend, w.ragged.run, 0] : [0, 0, 0, 0], uWall: [w.tall, w.long, w.fall, w.seed],
       uWallC: [hue('#050916'), hue('#0c1a3c'), hue('#1c4374'), hue('#4f9dbb'), WHITE], uWallK: [bare ? 3 : lerp(1.6, 0.735, white), 1, bare ? 0 : 0.8, (w.foam ?? 0.7) * white],
       uEyeAt: e ? [e.u, e.v, e.r, e.open] : [0, 0, 0, 0], uEyeK: e ? [e.look?.[0] ?? 0, e.look?.[1] ?? 0, e.glow ?? 1, e.beast ?? 1] : [0, 0, 0, 0],
-      uNear: near ? 1 : 0, uEyeC: [hue('#fff6b8'), hue('#ffc21f'), hue('#ff5a1a'), hue('#ff7a2a')],
+      uEyeC: [hue('#fff6b8'), hue('#ffc21f'), hue('#ff5a1a'), hue('#ff7a2a')],
     }, m0 = pose(w.at[0], w.at[1], w.at[2], w.yaw);
-    const behind = (): void => this.ink.wall(m0, { ...told0, uProf: back(w.curl), uWallB: [w.ragged?.k ?? 0, w.ragged?.bend ?? 0, w.ragged?.run ?? 0, 1], uWallK: [0.62, 1, 0, 0.95] }), above = w.over ?? 0;
+    const behind = (): void => this.ink.wall(m0, { ...told0, uProf: back(w.curl), uWallB: [w.ragged?.k ?? 0, w.ragged?.bend ?? 0, w.ragged?.run ?? 0, 1], uWallK: [0.62, 1, 0, 0.95] }, near), above = w.over ?? 0;
     if (above >= 0.5) behind();
-    this.ink.wall(m0, told0);
+    this.ink.wall(m0, told0, near);
     if (above > 0 && above < 0.5) behind();
     if (bare || white <= 0) return;
     // Claws along the lip, in three ranks: the great ones at its edge, smaller behind and above.

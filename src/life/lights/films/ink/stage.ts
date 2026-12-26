@@ -6,7 +6,7 @@
 import { firstCorner } from '@/render/first-corner';
 import type { Bent } from './arm';
 import type { Packed } from './pack';
-import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, SURGE_F, SURGE_V, THING_F, THING_V, WALL_F, WALL_V } from './glsl';
+import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, SURGE_F, SURGE_V, THING_F, THING_V, TIDE_F, WALL_F, WALL_V } from './glsl';
 import { lensOf, type Eye, type Lens, type M4, mul, type V3 } from './maths';
 
 type Num = number | readonly number[] | Float32Array;
@@ -145,6 +145,7 @@ const SOURCES = {
   puff: [PUFF_V, PUFF_F],
   shade: [THING_V, SHADE_F],
   wall: [WALL_V, WALL_F],
+  tide: [WALL_V, TIDE_F],
   many: [MANY_V, MANY_F],
   surge: [SURGE_V, SURGE_F],
 } as const;
@@ -560,8 +561,8 @@ export class InkStage {
     gl.drawElements(gl.TRIANGLES, this.grid.n, gl.UNSIGNED_INT, 0);
   }
 
-  wall(m: M4, told: Told): void {
-    const gl = this.gl, p = this.use('wall');
+  wall(m: M4, told: Told, near = false): void {
+    const gl = this.gl, p = this.use(near ? 'tide' : 'wall');
     p.set('uM', m);
     p.all(told);
     gl.bindVertexArray(this.sheet.vao);

@@ -158,7 +158,11 @@ function reckoned(): Ridden[] {
     }
     return [o[0] / k, o[1] / k, o[2] / k];
   });
-  const at = even(raw.map((r) => r.at), 0.15).map((p, i): V3 => (i > 1.2 * RATE ? [p[0], Math.max(p[1], overAt(tide(AT.lands + i / RATE)!, p[0], p[2]) + 0.12), p[2]] : p)), kept = even(at, 0.05), fwd = even(raw.map((r) => r.fwd), 0.12), up = even(raw.map((r) => r.up), 0.12);
+  const at = even(raw.map((r) => r.at), 0.15).map((p, i): V3 => {
+    // (On its face she is kept clear of it, on its top over it: between the two, some of each.)
+    const t = AT.lands + i / RATE, out = 0.7 * smooth(AT.top - 1.1, AT.top - 0.7, t) * (1 - smooth(AT.top - 0.3, AT.top, t)), k = smooth(AT.top - 0.4, AT.top + 0.05, t);
+    return [p[0], k > 0 ? lerp(p[1], Math.max(p[1], overAt(tide(t)!, p[0], p[2]) + 0.12), k) : p[1], p[2] + out];
+  }), kept = even(at, 0.05), fwd = even(raw.map((r) => r.fwd), 0.12), up = even(raw.map((r) => r.up), 0.12);
   return raw.map((_, i) => ({ at: kept[i]!, fwd: unit(fwd[i]!), up: unit(up[i]!) }));
 }
 function ridden(t: number): Ridden {
@@ -370,7 +374,7 @@ const KEYS: readonly (readonly [number, V3, V3, number, number])[] = [
   // (Until the great lamp is up she is in the very middle: the picture may still be turned the other way round, ./trailer.ts.)
   [0, [7, 4.2, 40], [-10.5, 21, -60], 50, 0], [AT.pass[0] - 1.1, [6.6, 4.2, 39.4], [-10, 21, -60], 50, 0], [AT.pass[0] + 0.1, [5.6, 3.9, 34], [-24, 21, -60], 50, 0], [AT.pass[1], [3.4, 2.7, 14.5], [-9, 9, -40], 58, 0], [AT.pass[2] - 0.15, [5.4, 4.8, 32], [-3, 20, -30], 63, -2.5], [AT.out, [6, 5.4, 36], [-3, 21, -30], 64, -3], [AT.wind, [5.7, 4.7, 31], [-3, 18, -30], 64, -4],
   // The sail cracks full. The bow leaves the water. A speck on a hillside.
-  [AT.sail, [3.3, 1, 3.5], [-0.2, 1.75, -0.3], 62, -14], [AT.sail + 0.5, [2.9, 0.7, 3.4], [-0.1, 1.7, -0.3], 63, -9], [AT.bow - 0.15, [2.7, -1.5, 3.1], [0.4, 0.8, -0.3], 72, 10], [AT.bow + 0.4, [2.7, -1.2, 3.6], [0.2, 0.9, -0.3], 72, 7], [AT.speck - 0.1, [30, 56, 60], [-2, -11, -6], 54, -10], [AT.speck + 0.4, [26, 50, 60], [-2, -9, -6], 55, -6],
+  [AT.sail, [4.3, 1.1, 4.9], [-0.2, 1.1, -0.3], 62, -12], [AT.sail + 0.5, [3.9, 0.8, 4.7], [-0.1, 1, -0.3], 63, -8], [AT.bow - 0.15, [2.7, -1.5, 3.1], [0.4, 0.8, -0.3], 72, 10], [AT.bow + 0.4, [2.7, -1.2, 3.6], [0.2, 0.9, -0.3], 72, 7], [AT.speck - 0.1, [30, 56, 60], [-2, -11, -6], 54, -10], [AT.speck + 0.4, [26, 50, 60], [-2, -9, -6], 55, -6],
   // Lightning draws the sky. Something under her.
   [AT.bolt + 0.05, [-6, 1.8, 13.5], [-3, 11, -20], 80, 5], [AT.bolt + 0.65, [-5.4, 1.9, 13], [-3, 10.5, -20], 80, 7], [AT.under + 0.05, [3.4, 50, 15], [0, 0, -1], 56, 14], [AT.under + 0.6, [2.4, 52, 14], [1, 0, -3], 56, 9],
   // The eye in the wave. The arm rears, comes down, and has the mast.

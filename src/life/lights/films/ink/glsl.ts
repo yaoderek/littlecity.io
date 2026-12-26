@@ -599,12 +599,12 @@ void main(){
   gl_Position = uVP * vec4(vP, 1.0);
 }
 `;
-export const WALL_F = FRAG + SURFACE + /* glsl */ `
+const WALL_ANY = FRAG + SURFACE + /* glsl */ `
 in vec3 vP, vN; in vec2 vUV;
 uniform vec4 uWall, uWallB;
 uniform vec3 uWallC[5];     // near black, deep, body, the light through it, foam
 uniform vec4 uWallK;        // where the foam of the lip begins (of its section), how the strokes run up it, the light through its top, how much foam falls down it
-uniform float uNear;        // 1: she and we are on it: strokes of its own size by us, and no lantern's light on it
+uniform float uNear;   // 1: she and we are on it: strokes of its own size by us, and no lantern's light on it
 uniform vec4 uEyeAt;        // an eye in it: where (u, v), its half breadth (world), how far it is open (0 to 1)
 uniform vec4 uEyeK;         // where it looks (x, y), how far its light carries, how much of the beast shows
 uniform vec3 uEyeC[4];      // its white-hot, its iris, its rim, the light it throws in the water
@@ -751,6 +751,9 @@ void main(){
   put(c, ink * (1.0 - 0.7 * k), n * 0.25, id);
 }
 `;
+/** Two waves out of the one drawing, each a program of its own with only what it needs (they are built side by side, and sooner): the beast's, with its eye; the great one she is carried up, near by. */
+export const WALL_F = WALL_ANY.replace(/uniform float uNear;/, 'const float uNear = 0.0;');
+export const TIDE_F = WALL_ANY.replace(/uniform float uNear;/, 'const float uNear = 1.0;').replace(/uniform vec4 uEyeAt;/, 'const vec4 uEyeAt = vec4(0.0);').replace(/uniform vec4 uEyeK;/, 'const vec4 uEyeK = vec4(0.0);');
 
 /** The broken wave she runs in on (Slice 09): a long slope of white water behind a front of lobes. (../../opening/trailer/landing.ts `onSurge`: the same sums.) */
 const SURGE_SUM = /* glsl */ `
