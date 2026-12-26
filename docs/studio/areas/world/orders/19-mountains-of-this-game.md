@@ -23,7 +23,9 @@ Placing or digging in it costs no more than on grass.
 
 ## Result
 
-**The first range** (2026-12-25, `yaoderek/world-19-mountains`). Drawn everywhere on the Empire's chart, looked at in the Hanging Crags only.
+**The first range** (2026-12-25, `yaoderek/world-19-mountains`). Drawn everywhere on the Empire's chart.
+**The second part** (the same day): stone by region, a better skyline, boulders; looked at in the Crags, the Highlands, the Grey Court, the
+river valley, the Stacks, by night, and in an old Empire (landing 7).
 
 **How.** `src/gen/terrain/crag.ts`: the steep columns are gathered into square blocks, one to four columns a side, each with one top; ledges
 lie every third or fourth level, by region; between two blocks stands one face. Pillars jut from tall faces, spires stand on crests, pines on ledges.
@@ -32,12 +34,28 @@ The stone, its lip of grass or snow and its moss are the shader's (`surface.ts` 
   block's level, and nothing beside it is drawn walling it in.
 - **Pointing** meets the rock as it is drawn (`src/ui/pick.ts`), and a house in hand shows whole, on its ledge.
 
-**Numbers** (corners drawn; one Mac, best of three for far, two for near)
+- **Stone by region** (`stoneTint`): blue-grey slate in the cold, rosy granite between, buff sandstone in the warm, by the chart's own warmth
+  (`src/core/warmth.ts`); plain rock banks take it too, so no colour changes at an edge.
+- **What looked wrong, and must not come back:** a slab nearly as high as a low face looks like a door (low faces have squat blocks at the
+  foot); small square stones on a ledge or a crest look like crates (boulders are rough; a blunt crest carries nothing).
+
+**A bug found on the way** (`src/terrain/land.ts` `deriveTerrain`): an island with any dug or raised column lost the chart's `shelf`, and with it
+the sea's depths, the snow line and the stone's region. Fixed, with a test; saves were never touched.
+
+**Numbers** (corners drawn; `17b` is the commit this began from)
 | | 17b | 19 |
 |---|---|---|
-| far, whole chart, new land | 1169k | 1165k |
-| far, whole chart, old land | 1317k | 1175k |
+| far, whole chart, new land | 1169k | 1162k |
+| far, whole chart, old land | 1317k | 1184k |
 | near, the Crags, new land | 2487k | 2097k |
-| near, the Crags, old land | 2825k | 2502k |
+| near, the Crags, old land | 2825k | 2505k |
 
-**Pictures** (`pictures/`): `19-first-helm`, `19-first-town-view`, `19-first-houses-in-the-rock`, `19-first-pointing`.
+A house put down in rock 3.0 to 4.8 ms, on grass 5.5 to 8.0; a dig 5.7 to 9.8 ms, on grass 7.8 to 11.7 (the first part's code, on a busy Mac).
+
+**Near and far.** The chunks' own rock is drawn until a column is about a pixel wide, then the coarse tiles' plain levels
+(`src/render/tiles/quadtree.ts`, TAU). Three frames of a sail into the Crags, 7 to 10 s apart, showed the same shapes.
+
+**Not done.** Goat paths. Frame times beside 17b (corners only). The low green hills of the Banks keep the game's one-level banks: they are
+ground, not rock. The race's arch in the Stacks is a smooth grey curve beside the square buff rock: the race's own model, left as it is.
+
+**Pictures** (`pictures/`): `19-crags-helm`, `19-houses-in-the-rock`, `19-town-view`, `19-river-valley`, `19-stacks`, `19-snowy-range`; the first range's: `19-first-helm`, `19-first-town-view`, `19-first-houses-in-the-rock`, `19-first-pointing`.
