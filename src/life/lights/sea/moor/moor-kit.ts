@@ -103,8 +103,10 @@ export function sixAt(kit: SceneKit, x: number, z: number): SceneKit['look'] {
   return { x: (x + at.x) / 2, z: (z + at.z) / 2, zoom: 2.2, on: 'boat' };
 }
 
-/** Where her first boat lies at home, with what is built there by now (../scenes.ts `homeBerth` is of the world the scene began with). */
+/** Where her first boat lies at home: at her pier's own berth if it stands, else off the landing, with what is built there by now (../scenes.ts `homeBerth` is of the world the scene began with). */
 export function berthNow(st: SceneKit['st'], seed: number): Mooring {
+  const pb = st.e.pierBerth?.();
+  if (pb) return { ...pb, how: 'berth' };
   const atSea: number[] = [];
   for (const c of st.b.world.blocks.keys()) if (keyY(c) === 0) atSea.push(keyX(c) + keyZ(c) * EMPIRE_SIZE);
   const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, atSea, st.g.plan.finds.filter((f) => f.kind === 'wreck'));

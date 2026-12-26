@@ -747,6 +747,12 @@ export function createVoyage(host: VoyageHost): Voyage {
     Object.assign(berth, { x: to.x, z: to.z, heading: to.heading, how: to.how });
     if (!rules.boat.repaired || launching !== null || sailIn || firstSunk() || (helm && boat === first)) return;
     if (Math.hypot(first.x - was.x, first.z - was.z) > 0.75) return;
+    // (Sea 47) A ship of hers lies moored on it: that one never moves, and the first boat stays where she is.
+    const there = (rules.ships?.() ?? []).flatMap((s) => {
+      const at = host.moored?.(`ship:${s.id}`) ? host.lies?.(s.id) : null, [long, beam] = hullOf(s.kind);
+      return at ? [{ x: at.x, z: at.z, heading: at.heading, long, beam }] : [];
+    });
+    if (deepestIn({ ...berth, long: fl, beam: fb }, there) > 0) return;
     if (age < 2 || boat !== first || coming) {
       [first.x, first.z, first.heading, first.speed] = [berth.x, berth.z, berth.heading, 0];
       return;
