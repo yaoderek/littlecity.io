@@ -30,7 +30,18 @@ it looks `firework.show.ts` and `art.ts`), flown by the missile's own pilot (`..
 its numbers from a `Tune`). In the Shop at 80 gold, open from the start, kept in the store and never fitted; the first is given at
 the helm of her first armed ship when nobody is firing at her. V lights it, a button on phones. Five colours in turn.
 - A ship it runs into: 3 hits and half her pace for 8 seconds; others within 9 columns: 1 hit and 5 seconds without firing; a boss
-  1.5; a lookout struck at its foot falls whole, by the game's own falling. Within 40 columns of home or a joined town nothing breaks.
+  1.5; a lookout loses its top to one rocket and all of it to the next. Within 40 columns of home or a joined town nothing breaks.
 - Scenes: `rocket-first`, `rocket-night`, `rocket-home` (over her own town).
 - Also: the sky's clouds are made a few ms a frame from the opening on; they cost an 83 ms frame when her eye first rose to the sky.
 - Seen in films, but not everything: see the report to the director. The sounds are made, nobody has listened to them yet.
+
+**Part 2, the glider: done.** `src/life/lights/sea/glider/` (flight `glide.ts`, warm air `lift.ts`, what it does `glider.rules.ts`,
+the hand on it `pilot.ts`, looks `art.ts` and `glider.show.ts`). In the Shop at 2,800 gold, once, for a frigate, galleon or
+ironclad. L launches it from the ship she steers, a button on phones; the ship and fleet go on by themselves.
+- WASD: dive for speed, pull up to climb; 40 to 90 seconds with no lift. Warm air stands over land, towns and fires.
+- Three bombs, each a mortar shell. They are thrown ahead, not straight down, so she sees them burst; the ring shows where.
+- Never lost: ready again 12 seconds after landing on a ship of hers, 25 after the sea, 40 after being shot down.
+- Scenes: `glider` (Red Gate, guns), `glider-lift` (Red Harbour, no guns), `glider-night`.
+- Also: on phones the belt now sits above the next-ship button, which part 1's rocket button had covered.
+- `perf:edit` run in turns with the base commit: the same within the noise, both sometimes just over the 6 ms "look" budget.
+- Not checked: the sounds by ear, a real phone, a hand on the mouse, her ship sinking while she flies, whether the price is right.
