@@ -342,12 +342,17 @@ export class Crag {
     this.boulder(b, x, z, hi);
   }
 
-  /** A square boulder on a green ledge here and there. */
+  /** A boulder on a green ledge here and there: rough and low (a square one looks like a crate). */
   private boulder(b: MeshBuilder, x: number, z: number, hi: number): void {
     const { seed } = this;
-    if (this.grows[this.i(x, z)] === BARE || rand(seed, 'boulder', x, z) > 0.012) return;
-    const w = 0.34 + 0.3 * rand(seed, 'bw', x, z), d = 0.34 + 0.3 * rand(seed, 'bd', x, z), px = x + (1 - w) * rand(seed, 'bx', x, z), pz = z + (1 - d) * rand(seed, 'bz', x, z);
-    this.prism(b, px, pz, px + w, pz + d, hi, hi + 0.22 + 0.3 * rand(seed, 'bh', x, z), null);
+    if (this.grows[this.i(x, z)] === BARE || rand(seed, 'boulder', x, z) > 0.009) return;
+    const r = 0.2 + 0.16 * rand(seed, 'bw', x, z), h = r * (0.8 + 0.5 * rand(seed, 'bh', x, z));
+    b.push();
+    b.translate(x + 0.4 + 0.2 * rand(seed, 'bx', x, z), hi, z + 0.4 + 0.2 * rand(seed, 'bz', x, z));
+    b.setColor(TERRAIN.rockTop).setPattern(PATTERN.rock).setEdge(EDGE_FAR).setInk('boulder');
+    b.lathe([[r, 0], [r * 0.7, h * 0.8], [0, h]], { segments: 5 });
+    b.pop();
+    b.setInk('crag');
   }
 
   /** Whether a column is its crest's spire: the highest of all within CREST, one of as many as are as high, over a drop of four levels or more. */
@@ -378,7 +383,8 @@ export class Crag {
       }
     }
     if (of < 0) return;
-    const X = of % SIZE_X, Z = (of / SIZE_X) | 0, foot = levelAt(t, X, Z) * CELL_H, up = rand(seed, 'tall', of), tall = up < 0.35 ? 0.4 + up : 1 + 2.4 * up; // (some crests blunt)
+    const X = of % SIZE_X, Z = (of / SIZE_X) | 0, foot = levelAt(t, X, Z) * CELL_H, up = rand(seed, 'tall', of), tall = 1 + 2.4 * up;
+    if (up < 0.35) return; // (some crests stay blunt)
     const top = foot + tall * (by === 0 ? 1 : 0.2 + 0.5 * rand(seed, 'th', x, z));
     if (top < hi + 0.25) return;
     // (The spire a little slimmer than its column; the stones beside it reach up to it.)
