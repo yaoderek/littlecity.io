@@ -86,11 +86,15 @@ export function footOf(w: World, t: Terrain, cell: CellKey, down: Down = downIn(
   return 0;
 }
 
+/** Something right under it holds it: the ground, or a solid block that is not down. */
+function footed(w: World, t: Terrain, cell: CellKey, down: Down = downIn(w)): boolean {
+  const u = below(cell);
+  return u === NO_CELL || insideTerrain(t, u) || (isSolid(w, t, u) && !down(u));
+}
+
 /** A destroyed block with nothing under it any more: how far down its rubble lies (a level), or −1 if it lies where it stood. */
 export function fellTo(w: World, t: Terrain, cell: CellKey, down: Down = downIn(w)): number {
-  if (!footingCounts() || !down(cell)) return -1;
-  const u = below(cell);
-  if (u === NO_CELL || insideTerrain(t, u) || (isSolid(w, t, u) && !down(u))) return -1;
+  if (!footingCounts() || !down(cell) || footed(w, t, cell, down)) return -1;
   const y = footOf(w, t, cell, down);
   return y < keyY(cell) ? y : -1;
 }
@@ -155,16 +159,35 @@ export const WHOLE_REACH = 3;
 
 /** A piece fallen whole (its one cell): what lies round it says how it lies, so its drawing's hash covers that. */
 export function fellWhole(s: { kind: string; cells: readonly CellKey[] }, w: World, t: Terrain): boolean {
-  return footingCounts() && WHOLE_KINDS.has(s.kind) && s.cells.length > 0 && isDown(w, s.cells[0]!) && (s.kind === 'flag' || fellTo(w, t, s.cells[0]!) >= 0);
+  return footingCounts() && WHOLE_KINDS.has(s.kind) && s.cells.length > 0 && isDown(w, s.cells[0]!) && (s.kind === 'flag' || !footed(w, t, s.cells[0]!));
+}
+
+/**
+ * (Platform 35) The levels of a column that hold something, from its ground up. A wonder broken asks of the same columns
+ * for each of hundreds of trees and flags fallen round it, 64 levels each time: 90 ms of one frame. Only which levels are
+ * kept, never what is in them, and looked for again when the land or the number of blocks is another.
+ */
+interface Stack { h: number; levels: number[] }
+const stacks = new WeakMap<World['blocks'], { size: number; of: Map<number, Stack> }>();
+function levelsOf(w: World, x: number, z: number, col: number, h: number): readonly number[] {
+  let known = stacks.get(w.blocks);
+  if (!known || known.size !== w.blocks.size) stacks.set(w.blocks, (known = { size: w.blocks.size, of: new Map() }));
+  let s = known.of.get(col);
+  if (!s || s.h !== h) {
+    s = { h, levels: [] };
+    for (let k = h; k < SIZE_Y; k++) if (w.blocks.has(key(x, k, z))) s.levels.push(k);
+    known.of.set(col, s);
+  }
+  return s.levels;
 }
 
 /** How high (world y) a thing fallen from level `from` lies in a column: on what stands there, on its rubble, or on the ground. Null: something there still stands as high. */
 export function liesOn(w: World, t: Terrain, x: number, z: number, from: number): { y: number; sea: boolean } | null {
   if (!inColumnBounds(x, z)) return null;
-  const h = t.height[columnIndex(x, z)]!;
+  const col = columnIndex(x, z), h = t.height[col]!;
   if (h > from) return null;
   let y = h === 0 ? SEA_Y : h * CELL_H, sea = h === 0, pile = 0;
-  for (let k = h; k < SIZE_Y; k++) {
+  for (const k of levelsOf(w, x, z, col, h)) {
     const c = key(x, k, z), b = w.blocks.get(c);
     if (!b) continue;
     if (isDown(w, c)) {

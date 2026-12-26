@@ -1451,7 +1451,16 @@ export function buildTerrainColumns(cols: Iterable<number>, plan: ShapePlan, ink
  * it. For things laid on the ground that must follow its shape (a scorch), not sit on it as squares.
  * Triangles, wound facing up; `col` is the column the piece belongs to (column index, x + z * 48).
  */
-export function terraceTops(cols: Iterable<number>, plan: ShapePlan): { col: number; tri: [Vec3, Vec3, Vec3] }[] {
+export type TerraceTops = { col: number; tri: [Vec3, Vec3, Vec3] }[];
+export function terraceTops(cols: Iterable<number>, plan: ShapePlan): TerraceTops {
+  const steps = terraceTopsSteps(cols, plan);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+/** (Platform 35) terraceTops, a column at a time. */
+export function* terraceTopsSteps(cols: Iterable<number>, plan: ShapePlan): Generator<void, TerraceTops> {
   const g = groundOf(plan);
   const out: { col: number; tri: [Vec3, Vec3, Vec3] }[] = [];
   const done = new Set<string>();
@@ -1485,6 +1494,7 @@ export function terraceTops(cols: Iterable<number>, plan: ShapePlan): { col: num
         if ((dx || dz) && g.h(x + dx, z + dz) < level) take(i, x + dx, z + dz, level);
       }
     }
+    yield;
   }
   return out;
 }

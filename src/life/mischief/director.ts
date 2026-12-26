@@ -345,7 +345,7 @@ export class Director {
     // (A bigger one's cracked glass goes little further than its wreckage: thousands of buildings lose no window.)
     const plan = this.engine.blastPlan(point, NUKE.power * size, { fly: NUKE.fly * size, rim: true, wet: true, ...(size > 1 ? { reach: BLAST.wreck * NUKE.power * size * 1.1 } : {}) });
     const hits = spare ? plan.hits.filter((h) => !spare(h.cell)) : plan.hits;
-    if (size > 1) this.unhurried = true;
+    if (size > 1) this.unhurried = this.striking = true;
     this.waves.push({ t: 0, hits: size > 1 ? this.wholeFirst(hits) : hits, next: 0, size });
     const blast: BlastEvent = { point: [...point] as [number, number, number], power: NUKE.power * size, water: plan.water, hit: hits.map((h) => ({ cell: h.cell, stage: h.stage })), lit: [] };
     this.emit({ type: 'blast', bomb: id, blast, nuke: true, size });
@@ -385,6 +385,11 @@ export class Director {
   }
   /** (Fighting 36) A great wave is on its way, a few buildings at a time: the town may be worked out unhurried. */
   unhurried = false;
+  /**
+   * (Platform 35) A great wave has struck and the town does not show it yet: the few buildings where it struck are written by
+   * themselves and at once, the rest of the wave and all that stood on it after. (They waited for the whole of it: a second.)
+   */
+  striking = false;
   /** What the town was last asked to be made ready for: written as it was asked, though a fire has changed more since. */
   private asked: readonly Edit[] | null = null;
   /** Shockwaves on their way out, and the hits still ahead of each. */
@@ -546,7 +551,7 @@ export class Director {
     for (; w.next < w.hits.length; w.next++) {
       const h = w.hits[w.next]!, of = this.buildingOf(h);
       if (of !== id) {
-        if (h.d > r || n++ >= w.few) return;
+        if (h.d > r || n++ >= (this.striking ? GREAT.least : w.few)) return;
         id = of;
       }
       this.engine.hit(h);
@@ -681,7 +686,7 @@ export class Director {
 
   /** The app, once a frame: hands the engine's edits to the game, and closes the act when all is quiet. */
   flush(): void {
-    if (this.holdEdits || this.engine.undermining || !(this.mending || this.writeDue())) return;
+    if (this.holdEdits || (this.engine.undermining && !this.striking) || !(this.mending || this.writeDue())) return;
     // (Platform 35: asked for as they were, in every blast. One that spreads had another block to add in most frames, and its
     // town was begun again each time and at last worked out in one. What was hit since comes with the next.)
     const edits = this.asked ? [...this.asked] : [...this.engine.takeEdits(), ...this.extra];
@@ -692,6 +697,7 @@ export class Director {
     this.lifting = false;
     this.extra = this.extra.filter((e) => !edits.includes(e));
     if (edits.length > 0) {
+      this.striking = false;
       this.lastWrite = this.now();
       if (this.act) this.host?.apply(edits);
       else if (this.mending) this.host?.amend(edits);
@@ -735,7 +741,7 @@ export class Director {
     this.extra = [];
     this.waves = [];
     this.asked = null;
-    this.unhurried = false;
+    this.unhurried = this.striking = false;
     this.mending = false;
     this.engine.cancel();
     this.mendOwed.clear();

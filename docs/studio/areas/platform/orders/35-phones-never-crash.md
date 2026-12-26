@@ -76,7 +76,17 @@ compared with the tables above). v167 told 4 GB, medians of 3: a new game with i
 | Drawings of ruins let go after 30 s | 27 MB suspected | the same 27 MB: other meshes, the Colossus's body for some 12 of it | lost, taken out |
 | Safari no longer made to look 25 s after the start (big save, 90 s) | page 829 at the end | 1162 | lost: the looks stay |
 
-Open: with nobody touching it the page of the big save goes from about 575 to 829 some 50 s after the loader, and a collection does not give it back.
+The big save's page going from about 575 to 829 some 50 s after the loader: not a leak. In four later runs held 60 to 95 s (v168) it stood at 780 to 840 from the start and
+stayed there; let grow only a tenth between collections (JSC_*HeapGrowthFactor=1.1) it settles at 789 against 827, so
+some 40 is garbage and the rest is held. No worker had a message when it grew. Why some runs held 575 first is not known.
+
+Fourth batch, on v168 (battery, Low Power Mode, load 9 to 45), told 4 GB, page + graphics together at the peak, 3 runs each in turn:
+
+| | before | after | |
+|---|---|---|---|
+| A phone draws, dresses and works out the world 44 columns round her, not 72, 80 and 120 (first only for one closed in the middle of a game; now all, so a page opened again is as light) | dock town 1552, 1550, 1491; big save 1424, 1503, 1594; 25 s of sailing 1806, 1812, 1775 | 1435, 1430, 1238; 1536, 1442, 1466; 1739, 1708, 1775 | kept: medians 120, 37 and 67 less; the same picture at a phone's size over the town, out to the chart, and at the helm at three distances |
+| The tray asks what changed seven times a second, not every frame | 250 of the 2061 MB made and thrown away in 15 s at rest (Chrome) | not measured again | kept by the count; garbage hardly shows in the peak |
+| The Colossus's near parts are unpacked when it is first seen near | 12 MB held by everybody | none till then | kept by the count |
 
 Smoothness, 2560 by 1440, the same Low Power Mode, one run each:
 
@@ -86,6 +96,15 @@ Smoothness, 2560 by 1440, the same Low Power Mode, one run each:
 | The World Tree hit by a missile: a wave's town is worked out over more frames before it is written | worst 867, p95 200 | worst 367, p95 117 |
 | The World Tree growing again (30 s after, 45 s before) | worst 250 | 117 |
 | A missile on her own town | worst 117, 56 of 68 frames over 34 | 117, 23 of 91 |
+
+Then, against the "after" above (one run each, load 9 to 40):
+
+| | before | after |
+|---|---|---|
+| The World Tree hit: what fell looks a column up once, hashes 40 at a time, late pieces and the scorch over frames | worst 367, p95 117 | worst 150, p95 83 |
+| The first building broken there, after the strike | 1133 ms | 700, behind the fireball |
+| The World Tree growing again | worst 117 | 163, then 117 |
+| A missile on her own town | worst 117, 23 of 91 frames over 34 | 83, 16 of 130; first broken 217 ms after the strike (650 in a run that took pictures) |
 
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half

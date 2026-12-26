@@ -310,6 +310,11 @@ if (lightsBoot) keepSize(canvas);
 // ?draw=packed or ?draw=plain: how the town's target is laid out (src/render/packed.ts), for the tests.
 const drawParam = params.get('draw');
 const phoneEmpire = !!lightsBoot && phoneSized() && window.matchMedia('(pointer: coarse)').matches;
+/**
+ * How near a phone draws the world in full, dresses a district and works out its shape (columns). (Platform 35: 72, 80 and 120
+ * before; the same picture at a phone's size over the town, on the chart and at the helm, and 40 to 120 MB less at the peak.)
+ */
+const PHONE_NEAR = 44;
 /** How sharp the page is drawn is chosen as it goes (a script pins it: its pictures and times are of one level). */
 const qualityParam = params.get('quality');
 const automated = (navigator as { webdriver?: boolean }).webdriver === true;
@@ -320,6 +325,7 @@ const view = createTownView(canvas, {
   // (Platform 33) No opening, no storm in the sea's shaders.
   ...(lightsBoot && !lightsBoot.fresh ? { storm: false } : lightsBoot ? { stormAt: lightsBoot.plan.landing.fire } : {}),
   ...(lightsBoot && !phoneEmpire && (autoQuality || qualityParam !== null) ? { fineLevels: true } : {}),
+  ...(phoneEmpire ? { near: PHONE_NEAR } : {}),
 });
 startMark('view');
 // (Platform 31) In the Empire, life too small to be seen at this zoom sleeps hidden (src/life/tiny.ts).
@@ -759,13 +765,13 @@ let mischiefCost = 0;
  * (Platform 33) The town with mischief's next edits, being worked out a slice a frame (Empire): a blast was the longest
  * frame of a fight, its resolve, its pieces and the rules' look at it all in one. Its flash and its bang do not wait, and
  * the building breaks a few frames later, or at AHEAD_MOST whatever is left to do. (Platform 35) From AHEAD_SOON on a
- * frame gives it twice the time: at 80 ms a wonder's district, which takes 40 to 100, was always done in one frame at last.
+ * frame gives it twice the time, and later three times (what a missile struck, at once): at 80 ms a wonder's district, which takes 40 to 100, was always done in one frame at last.
  */
 let ahead: { key: number; world: World; steps: Generator<void, unknown> } | null = null;
 let aheadSince = -Infinity, aheadLast = -Infinity, aheadMs = 0;
 const AHEAD_SOON = 80, AHEAD_MOST = 400;
 /** (Fighting 36) The missile's great wave, a few buildings at a time under its white flash: these may take longer, never a long frame. */
-const AHEAD_GREAT = 1500;
+const AHEAD_GREAT = 600;
 /** The town as those edits leave it, and what flies off it. */
 function* townAhead(edits: readonly Edit[]): Generator<void, void> {
   const shape = yield* game.aheadSteps!(edits);
@@ -784,8 +790,8 @@ function workedAhead(edits: readonly Edit[]): boolean {
   if (aheadSince < 0 || from - aheadLast > 250) aheadSince = from;
   aheadLast = from;
   if (ahead?.key !== key || ahead.world !== game.world) ahead = { key, world: game.world, steps: townAhead(edits) };
-  const until = from + slice(from - aheadSince > AHEAD_SOON ? 2 * DRESS_SLICE_MS : DRESS_SLICE_MS);
-  let done = from - aheadSince > (mischief.unhurried ? AHEAD_GREAT : AHEAD_MOST);
+  const waited = from - aheadSince, until = from + slice(mischief.striking || waited > 3 * AHEAD_SOON ? 3 * DRESS_SLICE_MS : waited > AHEAD_SOON ? 2 * DRESS_SLICE_MS : DRESS_SLICE_MS);
+  let done = waited > (mischief.unhurried ? AHEAD_GREAT : AHEAD_MOST);
   while (!done && performance.now() < until) done = ahead.steps.next().done === true;
   aheadMs += performance.now() - from;
   if (done) {
@@ -1088,8 +1094,6 @@ const dressShare = new FrameShare(DRESS_SLICE_MS);
  */
 const START_DRESS_NEAR = 24;
 /** (Look 04) The Empire on a phone: a small screen and a finger. Drawn at a pixel ratio of 2 at most, and dressed nearer. */
-/** (Look 04) How near a phone dresses a district and works out its shape (columns): 150 MB less of the page at sea. */
-const PHONE_DRESS_NEAR = 80, PHONE_SHAPE_NEAR = 120;
 // (Platform 14.) Empire's world is dressed round her, not all at once: a district far from where the world
 // streams in stays undressed until she comes near it, unless the rules read it wherever she is (the player's
 // pieces, numbered from the empire's baseSeq, or a new empire's world as it opened; her own lit land).
@@ -1107,7 +1111,7 @@ if (lightsBoot && mineNow) {
     lazyShapes: true,
     worker: () => helper?.districts ?? null,
     soon: () => view.expecting?.() ?? null,
-    ...(phoneEmpire ? { shapeNear: PHONE_SHAPE_NEAR } : {}),
+    ...(phoneEmpire ? { shapeNear: PHONE_NEAR } : {}),
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
     slice: { get ms() { return dressMs; }, now: () => performance.now() },
     at: () => {
@@ -1118,7 +1122,7 @@ if (lightsBoot && mineNow) {
     // dressed stays until the eye is far from it, as ever).
     get dressNear() {
       // (Platform 31) Nor for the builder's view zoomed out to the world's tiles (view.tiled): it dresses as it zooms in.
-      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : (phoneEmpire ? PHONE_DRESS_NEAR : DRESS_NEAR);
+      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : (phoneEmpire ? PHONE_NEAR : DRESS_NEAR);
     },
     // (Platform 31) Zoomed out to the world's tiles, nothing dressed lets its dressing go (life, the rules and the view
     // would all follow a new dressing as the view pans across the chart); they go once it zooms back in.

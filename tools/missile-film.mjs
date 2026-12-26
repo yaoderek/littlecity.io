@@ -137,6 +137,8 @@ try {
       layer.dispatchEvent(new window.PointerEvent('pointerup', at));
     }
     const asked = performance.now();
+    const writes = [];
+    let town = lc.game.world, struck = 0;
     let last = asked, begun = 0, next = 0, i = 0, way = null, gone = 0, sum = null;
     await new Promise((done) => {
       const step = (now) => {
@@ -146,6 +148,9 @@ try {
         if (o && !begun) begun = now;
         if (!begun) return now - asked > 9000 ? done() : requestAnimationFrame(step);
         if (now - begun > 34000) return done();
+        if (o?.phase === 'blast') struck ||= now;
+        if (struck && lc.game.world !== town) writes.push(Math.round(now - struck));
+        town = lc.game.world;
         gaps.push([o?.phase ?? 'home', gap, (now - begun) / 1000, now]);
         if (probe && hitAt && o?.at && !probed && now - hitAt > 5000) probed = new Function('lc', `return (${probe})`)(lc);
         if (draws) {
@@ -192,7 +197,7 @@ try {
       for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode(...u.subarray(k, k + 8192));
       out.push(window.btoa(s));
     }
-    return { out, gaps, log, sum, probed: await probed, bins: [...bins.values()] };
+    return { out, gaps, log, sum, writes, probed: await probed, bins: [...bins.values()] };
   }, { probe: flags.probe ? String(flags.probe) : '', draws: !!flags.draws, staged: !!flags.staged, to: flags.to ? String(flags.to).split(',').map(Number) : null, plan, every, from, small, second: Number(flags.second ?? 0), launch: flags.scene !== 'missile-flight' });
   // The page in flight, words and all.
   await page.waitForFunction(() => window.__lc.sea.debug().flown?.phase === 'flight' && window.__lc.sea.debug().flown.t > 1.3, null, { timeout: 25000 }).then(() => page.screenshot({ path: path.join(OUT, 'page.png') })).catch((e) => console.log('no flight', String(e).slice(0, 200)));
@@ -259,6 +264,7 @@ try {
     if (up.out.length) execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(OUT, 'up%02d.jpg'), '-vf', `scale=480:-1,tile=6x${Math.ceil(up.out.length / 6)}`, '-frames:v', '1', path.join(OUT, 'up.jpg')]);
   }
   r.out.forEach((b, i) => fs.writeFileSync(path.join(OUT, `f${String(i).padStart(3, '0')}.jpg`), Buffer.from(b, 'base64')));
+  console.log('the town written, ms after the strike:', r.writes.slice(0, 40).join(' '));
   r.log.forEach((l, i) => console.log(String(i).padStart(2, '0'), l));
   for (const ph of ['breath', 'flight', 'blast', 'home']) {
     const g = r.gaps.filter((q) => q[0] === ph).map((q) => q[1]).sort((a, b) => a - b);
