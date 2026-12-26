@@ -184,7 +184,8 @@ export function installFighting(ctx: Ctx): void {
     const r = s.raid;
     const under = r.under!;
     const kind = raiderOfRaid(ctx, under.id);
-    const left = rep.stolen ? theftOf(ctx, { first: under.first }) : 0;
+    // (Fighting 40: less of it under her town's guns.)
+    const left = rep.stolen ? Math.floor(theftOf(ctx, { first: under.first }) * (seaAttacksOf(ctx)?.leaves?.() ?? 1)) : 0;
     s.gold -= left;
     const stolen = left + (rep.took ?? 0);
     const burnt = Math.max(0, Math.floor(rep.burnt));
