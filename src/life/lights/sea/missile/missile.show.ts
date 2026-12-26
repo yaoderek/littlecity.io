@@ -151,8 +151,7 @@ export default defineSystem<State>({
       warmHits(st.fx);
       st.boil = 0;
       // (Its sounds, and the blast's, are fetched while the breath is held, if they were not before.)
-      soonAt(st.stage, 'missile');
-      soonAt(st.stage, 'blast');
+      for (const g of ['missile', 'blast', 'fall'] as const) soonAt(st.stage, g);
     }
     // (The water boils over her as long as the breath is held.)
     if (o?.phase === 'breath' && (st.boil -= dt) <= 0) {
@@ -272,7 +271,7 @@ export default defineSystem<State>({
         h.setMatrix(fly(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), Math.atan2(s.vy, Math.hypot(s.vx, s.vz)), 0, 1.5, st.m));
         h.setParams(1);
       });
-      if (o.close > 0.3 && st.close <= 0) {
+      if (o.close > 0.3 && st.close <= 0 && f.age > 1) {
         st.sound?.whoosh();
         st.close = 0.35;
       } else st.close -= dt;

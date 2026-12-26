@@ -19,16 +19,16 @@ import type { Asked, At } from './hooks';
 import type { Note } from './moments';
 
 /** Voices at once (the loops not counted: there are six). */
-export const VOICES = 16;
+export const VOICES = 22;
 /** The sounds' own level under the player's. */
 const SOUNDS = 0.6;
 /** What the sounds are decoded at (samples a second); those that are nearly all low, at less. */
 const RATE = 32000;
 const LOW_RATE = 24000;
-const LOW: ReadonlySet<string> = new Set(['blast', 'hits', 'fall', 'loop-rocket', 'loop-rumble']);
+const LOW: ReadonlySet<string> = new Set(['missile', 'blast', 'guns', 'hits', 'fall', 'war', 'kraken', 'serpent', 'loop-rocket', 'loop-rush', 'loop-rumble']);
 /** A group unused this long is let go (seconds); the seldom heard sooner. */
 const KEEP = 180;
-const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'loop-rocket', 'loop-rush', 'loop-rumble']);
+const SELDOM: ReadonlySet<string> = new Set(['blast', 'fall', 'missile', 'war', 'loop-rocket', 'loop-rush', 'loop-rumble']);
 const KEEP_SELDOM = 45;
 /** Below this a sound is not heard at all. */
 const FAINT = 0.02;
@@ -49,10 +49,15 @@ export interface Ear {
 /** How far off a sound is half as loud (columns). */
 const REACH: Partial<Record<SoundId, number>> = {
   cannon: 16, 'cannon-far': 60, swivel: 13, mortar: 17, 'splash-big': 12, 'hit-wood': 12, 'hit-stone': 14, blast: 26, 'blast-great': 90, crumble: 22, 'ship-break': 20, sinking: 16,
-  'missile-ignite': 24, 'fall-gives': 45, 'fall-lands': 45, thunder: 70, 'thunder-far': 160, horn: 60, bell: 14, whale: 26,
+  'iron-gun': 34, 'war-horn': 110, 'war-horn-away': 110, 'war-drum': 45, landing: 24, arms: 14, loot: 14, alarm: 30, 'missile-ignite': 24, 'fall-gives': 45, 'fall-lands': 45, thunder: 70, 'thunder-far': 160, horn: 60, bell: 14, whale: 26,
   'kraken-up': 30, 'kraken-call': 40, 'kraken-warn': 30, 'kraken-blow': 26, 'serpent-up': 30, 'serpent-call': 45, 'serpent-warn': 30, 'serpent-strike': 28, 'serpent-dive': 26,
 };
 const NEAR = 9;
+/** The big ones are heard over everything (times as loud as their files; the guard takes what is over full). */
+const PUSH: Partial<Record<SoundId, number>> = {
+  cannon: 1.6, 'iron-gun': 1.8, mortar: 1.6, swivel: 1.5, blast: 1.7, 'blast-great': 1.6, 'her-hit': 1.3, 'ship-break': 1.4, 'hit-wood': 1.3, 'hit-stone': 1.3, 'missile-ignite': 1.6, 'missile-boom': 1.4,
+  'fall-gives': 1.5, 'fall-lands': 1.7, 'kraken-blow': 1.5, 'kraken-up': 1.3, 'kraken-call': 1.4, 'serpent-strike': 1.5, 'serpent-call': 1.3, 'war-horn': 1.4, 'war-drum': 1.4,
+};
 
 /** How a sound at `at` reaches the ear: its gain, its side (−1 left … 1 right), and the top of what is left of it (Hz). */
 export function heardAt(ear: Ear, id: SoundId, at: At): { gain: number; pan: number; top: number } {
@@ -260,7 +265,7 @@ export function createDesk(): Desk {
     play(id, at, o = {}) {
       if (!desk.soundsOn || ac.state !== 'running') return false;
       const h = at ? heardAt(desk.ear, id, at) : { gain: 1, pan: 0, top: 16000 };
-      const loud = h.gain * (o.gain ?? 1);
+      const loud = h.gain * (o.gain ?? 1) * (PUSH[id] ?? 1);
       if (loud < FAINT) return false;
       const s = BANK[id];
       const buffer = group(s.group);

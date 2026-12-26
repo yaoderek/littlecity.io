@@ -49,6 +49,7 @@ KIT = {
 UNPITCHED = {
     'drum': ('Membranophones__Struck_Membranophones__Bass_Drum_2', r'hit'), 'drum-hard': ('Membranophones__Struck_Membranophones__Bass_Drum_1', r'v[57]'), 'drum-roll': ('Membranophones__Struck_Membranophones__Bass_Drum_2', r'roll_(ff|mp)\.'),
     'taiko': ('VSCO_1_Percussion__drums__other__ethnic__giant__mallet', r'_(f|ff|mf)_'), 'gong': ('Idiophones__Struck_Idiophones__Gong_1', r'gong_(f|fff|mf|p)\.'),
+    'rub': ('Membranophones__Struck_Membranophones__Bass_Drum_2', r'rub'),
     'iron': ('Idiophones__Struck_Idiophones__Brake_Drum', r'Hammer_v[23]'),
     'cymbal-roll': ('VSCO_1_Percussion__varMetal__Cymbals__susp', r'roll(2_cresc|3_ff|4_fff_long)'), 'cymbal': ('VSCO_1_Percussion__varMetal__Cymbals__susp', r'hit_(softmall_ff|metal_2_f+)\.'),
 }

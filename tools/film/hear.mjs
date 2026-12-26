@@ -68,7 +68,7 @@ try {
   fs.writeFileSync(webm, Buffer.from(got.data, 'base64'));
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', webm, '-ar', '44100', '-ac', '2', wav]);
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', wav, '-filter_complex', 'asplit[a][b];[a]aformat=channel_layouts=mono,showwavespic=s=1800x300:colors=white[w];[b]aformat=channel_layouts=mono,showspectrumpic=s=1800x500:legend=0:scale=log:fscale=log[s];[w]pad=1800:300:0:0[w2];[s]scale=1800:500[s2];[w2][s2]vstack', '-frames:v', '1', path.join(OUT, 'wave.png')]);
-  const loud = execFileSync('sh', ['-c', `ffmpeg -hide_banner -nostats -i "$0" -af ebur128=peak=true -f null - 2>&1 | grep -E "I:|Peak:|LRA:"`, wav]).toString().replace(/\s+/g, ' ');
+  const loud = execFileSync('sh', ['-c', `ffmpeg -hide_banner -nostats -i "$0" -af ebur128=peak=true -f null - 2>&1 | tail -14 | grep -E "I:|Peak:"`, wav]).toString().replace(/\s+/g, ' ');
   const held = Object.fromEntries(Object.entries(got.held).map(([k, s]) => [k, Math.round(s)]));
   fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ loud, held, errors, calls: got.calls }, null, 1));
   console.log(scene, loud, '\nseconds held', JSON.stringify(held), '\nerrors', errors.slice(0, 5), '\n' + got.calls.map((c) => `${c.t}${c.ok ? '' : ' UNHEARD'} ${c.id}${c.far ? ` @${c.far}` : ''}${c.wait ? ` +${c.wait.toFixed(2)}` : ''}`).join(' | '));

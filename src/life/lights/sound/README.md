@@ -1,6 +1,6 @@
 # The Empire's sound (Look 05)
 
-Music by place, music of a fight, moments, and about thirty sounds. The Free game loads none of it.
+Music by place, music of a fight, moments, and about sixty sounds. The Free game loads none of it.
 Hear all of it on one page: `?empire=new&ready=sound-room`.
 
 | file | what |
@@ -8,11 +8,11 @@ Hear all of it on one page: `?empire=new&ready=sound-room`.
 | `which.ts` | rules, no sound: which place's music, and when a fight's begins, thickens and ends |
 | `facts.ts` | what the game says of itself (duel, kraken, guns, storm), read off the rules |
 | `score.ts` | plays the music: calm pieces stream, fights loop from memory, on the beat |
-| `desk.ts` | the mix: volumes, the dip under a big sound, 16 voices at most, near and far, left and right |
+| `desk.ts` | the mix: volumes, the dip under a big sound, 22 voices at most, near and far, left and right |
 | `moments.ts` | a few notes each, in the key that is playing |
 | `sound.show.ts` | hears what happens and plays it |
 | `hooks.ts` | what other content may ask for (below) |
-| `bank.ts`, `beats.ts` | made by `tools/empire-sound.mjs` and `tools/empire-beats.mjs`: do not edit |
+| `bank.ts`, `beats.ts` | made by `tools/empire-sound.mjs`, `tools/music/sounds.py` and `tools/empire-beats.mjs`: do not edit |
 
 ## The orchestra, and the opening film's score (Look 06)
 
@@ -26,15 +26,27 @@ its own harmonics (no recording), and a hall made there. `--fetch` gets the reco
 
 **The Empire's tune**: C D G—, F E♭ C—, D B♭—. In the night it stops there, unfinished; on the beach, in the major, it goes on: D B—C.
 
+## The big sounds (Look 06)
+
+`tools/music/sounds.py` builds them in layers (the crack, the body, the weight under it, the sky's answer, what falls after) from CC0 recordings, two to five
+takes each: the missile, its hit, guns, hits, towers falling, raiders, the kraken, the serpent. `--check <group>` only measures and draws the
+spectrogram; `<group>` makes the file and its rows. `tools/music/reel.py` lays them out as four short scenes to listen to.
+
+- They are decoded at 24 kHz, and the seldom heard ones let go after 45 s. A group is fetched when it may be wanted: `soonAt(stage, 'missile')`.
+- At a helm she is heard from aboard, not from where the view stands (`aboard`): her own guns are near, a foe's are as far as it is.
+- The Free game's made-up blasts, horn and bell are silent in the Empire (`quietBlasts`, `quietRaid`); in Free they are as they were.
+- What a scene sounds like in the game: `tools/turn.sh gpu node tools/film/hear.mjs <scene> --keys "8:click"` records it and lists what was asked for and not heard.
+
 ## Asking for a sound
 
 From a `*.show.ts` (a drawing), never from rules. With sound off, in Free build or in a test, every call does nothing.
 
 ```ts
-import { bossAt, momentOf, soundAt } from '@/life/lights/sound/hooks';
+import { bossAt, loopAt, momentOf, soonAt, soundAt } from '@/life/lights/sound/hooks';
 
 soundAt(stage, 'serpent-call', { x, z });                 // from a place on the map (columns)
 soundAt(stage, 'splash-big', { x, z }, { rate: 0.7 });    // lower; also `gain` (times as loud), `wait` (seconds)
+loopAt(stage, 'rocket', 0.8, 0.2, { rate: 1.1 });           // what goes on: how loud now (0: it stops)
 momentOf(stage, 'light');                                 // light, wonder, launch, lost, won, mission
 ```
 
@@ -57,7 +69,7 @@ A foe claimed by `ctx.claimFoes('serpent', …)` has the boss's music by its own
 
 ## Adding a sound or a piece
 
-A sound: a recipe in `tools/empire-sound.mjs` with its source (public domain, CC0, or made here), then run it; it writes
+A sound: a recipe in `tools/empire-sound.mjs` (a big one: `tools/music/sounds.py`) with its source (public domain, CC0, or made here), then run it; it writes
 the file and `bank.ts`; give it a name in `sound-room.lines.ts` (nine languages). A piece: `tools/music/empire/pieces.mjs`
 with its source, `tools/empire-music.mjs <id>`, `tools/empire-beats.mjs`, a line in `pieces.ts`, and
 `tools/empire-music-check.mjs` (seams, rubs, silences).

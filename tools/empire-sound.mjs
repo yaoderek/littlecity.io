@@ -3,7 +3,7 @@
 //
 //   node tools/empire-sound.mjs --fetch    fetches the recordings into .context/sound-src (not kept in the repository)
 //   node tools/empire-sound.mjs            writes public/sound/empire/*.mp3 and src/life/lights/sound/bank.ts
-// The big ones (guns, hits, the missile, blasts, towers falling) are tools/music/sounds.py's.
+// The big ones (guns, hits, the missile, blasts, towers falling, raiders, the kraken and the serpent) are tools/music/sounds.py's.
 //
 // Sources, all free of any claim:
 //   <4 digits>   Joseph Sardin, BigSoundBank (https://bigsoundbank.com/licenses.html: CC0 1.0), by the sound's number
@@ -48,17 +48,6 @@ const SHOTS = {
     ready: { db: -24, of: [[9.8], [11.85], [14.85]].map(([a]) => [cut('0466', a, 0.28, { rate: 0.55, lp: 2400, in: 0.002, out: 0.15 }), { thump: [150, 90, 0.12], gain: 0.5 }]) },
   },
   beasts: {
-    // The kraken: the sea opening; its call, a whale's slowed to under half; the groan before a blow; the blow.
-    'kraken-up': { db: -15, of: [[cut('1521', 0.06, 2.2, { rate: 0.5, lp: 1600, in: 0.15, out: 2 }), cut('3179', 1, 4, { rate: 0.8, lp: 180, in: 0.6, out: 2, gain: 0.6 })]] },
-    'kraken-call': { db: -18, wet: 0.35, of: [[25.75, 1.6], [41.85, 1.9]].map(([a, d]) => [cut('whale', a, d, { rate: 0.4, lp: 620, hp: 45, in: 0.5, out: 1.8 }), cut('whale', a, d, { rate: 0.3, lp: 420, hp: 40, in: 0.6, out: 2, gain: 0.6 })]) },
-    'kraken-warn': { db: -19, wet: 0.25, of: [[1.0, 0.34], [2.8, 0.3]].map(([a, rate]) => [cut('0306', a, 0.55, { rate, lp: 700, hp: 45, in: 0.5, out: 0.5 }), cut('whale', 13.95, 0.5, { rate: 0.33, lp: 420, in: 0.5, out: 0.5, gain: 0.7 })]) },
-    'kraken-blow': { db: -12, of: [[cut('1519', 0.1, 1.9, { rate: 0.55, lp: 2600, in: 0.005, out: 1.6 }), { thump: [80, 32, 0.6], gain: 0.9 }], [cut('1521', 0.06, 2, { rate: 0.6, lp: 2600, in: 0.005, out: 1.4 }), { thump: [86, 34, 0.55], gain: 0.9 }]] },
-    // The serpent: higher and rougher than the kraken, its warning a long breath in.
-    'serpent-up': { db: -15, of: [[cut('1519', 0.1, 1.9, { rate: 0.6, lp: 2400, in: 0.1, out: 1.6 }), cut('1447', 20, 3, { rate: 0.7, lp: 900, in: 0.5, out: 1.8, gain: 0.5 })]] },
-    'serpent-call': { db: -18, wet: 0.35, of: [[10.95, 0.35], [32.85, 0.4], [7.8, 0.5]].map(([a, d]) => [cut('whale', a, d + 0.7, { rate: 0.52, lp: 900, hp: 60, in: 0.25, out: 1.3 }), cut('whale', a, d + 0.7, { rate: 0.39, lp: 620, in: 0.35, out: 1.5, gain: 0.7 })]) },
-    'serpent-warn': { db: -21, of: [[{ breath: [500, 2600, 1.15], gain: 1 }, cut('whale', 28.55, 0.6, { rate: 0.45, lp: 600, in: 0.4, out: 0.5, gain: 0.5 })]] },
-    'serpent-strike': { db: -12, of: [[cut('1521', 0.06, 1.8, { rate: 0.7, lp: 3000, in: 0.004, out: 1.2 }), { thump: [96, 38, 0.45], gain: 0.8 }]] },
-    'serpent-dive': { db: -18, of: [[cut('1519', 0.1, 1.8, { rate: 0.48, lp: 1300, in: 0.15, out: 2 })]] },
     whale: { db: -23, wet: 0.3, of: [[25.75, 1.6], [41.85, 1.9], [28.55, 0.75], [7.8, 0.6]].map(([a, d]) => [cut('whale', a, d, { rate: 0.85, lp: 1500, hp: 90, in: 0.2, out: 0.7 })]) },
     spout: { db: -24, of: [[{ breath: [1500, 700, 1.0], gain: 1 }], [{ breath: [1300, 600, 1.2], gain: 1 }]] },
     dolphin: { db: -30, of: [[{ whistle: [[0, 2600], [0.18, 4300], [0.3, 3800], [0.46, 5000]] }], [{ whistle: [[0, 4200], [0.12, 3000], [0.3, 4700]] }], [{ whistle: [[0, 3000], [0.1, 3900], [0.2, 3100], [0.3, 4100], [0.42, 3300]] }]] },

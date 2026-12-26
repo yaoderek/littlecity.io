@@ -31,7 +31,7 @@ import { place } from '@/life/motion/pose';
 import { raidsOf } from '@/life/raid/raids';
 import type { Board } from '@/life/town/board';
 import { num } from '@/i18n';
-import { hushAt, soundAt } from '../../sound/hooks';
+import { hushAt, soonAt, soundAt } from '../../sound/hooks';
 import { addFoeBar } from '../bar/bar';
 import { arcAt } from '../blast/arc';
 import { hitAt, splashAt, stoneAt, thudAt, warmHits } from '../blast/hit';
@@ -97,7 +97,10 @@ function begins(st: State, a: Readonly<Attack>, town: { x: number; z: number }):
   st.turned = false;
   st.drumIn = 1.2;
   warmHits(st.fx);
-  // (A landing's own bell rang for it.)
+  // (Their horn first, from out where they are; the bell answers it. A landing's own bell rang for it.)
+  soonAt(st.stage, 'war');
+  const first = a.ships[0];
+  if (a.kind !== 'chase' && first) raidsOf(st.stage).emit({ type: 'horn', x: first.x, z: first.z, long: false });
   if (a.kind !== 'chase') raidsOf(st.stage).emit({ type: 'bell', x: town.x, z: town.z });
 }
 
@@ -117,8 +120,8 @@ function hear(st: State, a: Readonly<Attack>, dt: number): void {
   if (st.drumIn > 0) return;
   const gap = DRUM[lead.mode as keyof typeof DRUM] ?? 3, loud = a.kind === 'siege' ? 1.25 : 0.9;
   st.drumIn = gap;
-  soundAt(st.stage, 'drum', { x: lead.x, z: lead.z }, { gain: loud });
-  soundAt(st.stage, 'drum', { x: lead.x, z: lead.z }, { gain: loud * 0.55, wait: Math.min(0.34, gap * 0.3), rate: 1.08 });
+  soundAt(st.stage, 'war-drum', { x: lead.x, z: lead.z }, { gain: loud });
+  soundAt(st.stage, 'war-drum', { x: lead.x, z: lead.z }, { gain: loud * 0.55, wait: Math.min(0.34, gap * 0.3), rate: 1.08 });
 }
 
 /** Everybody in the streets near the harbour runs in; nobody at a gun or a fire does. */

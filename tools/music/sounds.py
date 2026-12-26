@@ -350,7 +350,7 @@ def sonic(k, seconds=2.2):
     return close(outside(x, .42, seconds, 660 + k, 1300, .12), seconds, 1.3)
 
 
-def great(k, seconds=8.0):
+def great(k, seconds=7.0):
     """The hit. The flash's crack; the ground jumps; the ball of fire shoves the air away; its wave comes past the eye a moment later; the
     mountain of it goes up, roaring; stones and burning things come down; it rolls round the sky. In stereo, and it is the loudest thing there is."""
     p = POPS[(k * 3 + 1) % 9] - .003
@@ -393,6 +393,164 @@ def lands(k, seconds=3.2):
     return close(outside(lay((x, 0, 1), (slide(2.2, 780 + k, [(0, 1), (.5, .8), (2.2, 0)]), .06, .6)), .3, 2.2, 770 + k), seconds, 1.7)
 
 
+# Raiders.
+
+def brass(notes, seconds, seed, push=2.2, lp=2600):
+    """Ox horns: horns, trombones and a tuba in one breath, blown too hard. `notes`: [name, at, length, bend]."""
+    st = Stage(seconds + 1, seed=seed)
+    for note, at, length, bend in notes:
+        m = midi(note)
+        for name, up, g, late in (('trombones', 0, 1, 0), ('horns', 0, .9, .02), ('tuba', 0 if m < 48 else -12, .8, .01)):
+            play(st, name, at + late, m + up, length, .95, 1.0, g, .12, .5, bend, 0, 0)
+    x = mono(st.dry)[:int(seconds * SR)]
+    return even(drive(even(shaped(x[:, None].repeat(2, 1), hp=55, lp=lp, fade=(.02, .4)).mean(1)) * 3, push))
+
+
+def war_horn(k, seconds=5.2):
+    """Over the water, before they are seen: one long low call that climbs and strains, and another answering it."""
+    a = (('C2', .05, 1.5, [(0, -3), (.25, 0), (1.5, .2)]), ('G2', 1.6, 2.0, [(0, -5), (.18, 0), (1.5, 0), (2.4, -1.2)]))
+    b = (('C2', .05, 2.9, [(0, -4), (.4, 0), (2.4, 0), (3.2, -2)]), ('D#2', 1.3, 1.9, [(0, -3), (.3, 0), (2.2, -1)]))
+    c = (('A#1', .05, 1.2, [(0, -3), (.25, 0)]), ('F2', 1.25, .7, [(0, -4), (.12, 0)]), ('G2', 1.95, 1.7, [(0, -2), (.12, 0), (2, -1.5)]))
+    x = brass((a, b, c)[k], 4.4, 800 + k)
+    return close(outside(x, .55, seconds, 803 + k, 1100, .28), seconds, 2)
+
+
+def war_horn_away(k, seconds=5.0):
+    """Called off: it falls."""
+    x = brass(((('G2', .05, 1.1, [(0, -2), (.2, 0)]), ('D#2', 1.15, .8, [(0, 2), (.15, 0)]), ('C2', 1.95, 2.0, [(0, 2), (.2, 0), (2.4, -3)])), (('G2', .05, 1.4, [(0, -2), (.2, 0), (1.5, -.5)]), ('C2', 1.5, 2.3, [(0, 5), (.3, 0), (2.6, -3)])))[k], 4.4, 810 + k)
+    return close(outside(x, .5, seconds, 813 + k, 1000, .28), seconds, 2)
+
+
+def war_drum(k, seconds=2.6):
+    """A drum as wide as a man, on a ship's deck."""
+    x = lay((struck('taiko', k, .72, 2.0), 0, 1), (struck('drum-hard', k * 2 + 1, .8, 2.0), .003, 1), (sub(78, 38, .9), 0, .7), (knock(18.72, 1.0, .6, .05, 2600), 0, .35))
+    return close(outside(drive(body(x, 5), 1.6), .4, seconds, 820 + k, 900), seconds, 1.6)
+
+
+def landing(k, seconds=3.4):
+    """A longship run up the beach: the keel in the gravel, her planks jarring, men over the side."""
+    gravel = slide(1.7, 830 + k, [(0, .4), (.25, 1), (.9, .8), (1.7, 0)], (1.3, 2.4), 22, 7500)
+    feet = [(cut(('1529', '1530', '1531')[(i + k) % 3], (.03, .08, 0)[(i + k) % 3], .7, .75 + .09 * ((i * 5 + k) % 5), hp=180, lp=5000, fade=(.004, .5)), .75 + .21 * i + .06 * ((i * 7 + k) % 3), .34) for i in range(8)]
+    return close(outside(lay((wood(k, 1.4, 1.5), .08, .9), (gravel, 0, .75), (sub(70, 34, .8), .06, .7), (cut('0306', (.3, 2.6, 4.6)[k], 1.4, .62, hp=80, lp=1800, fade=(.05, .8)), .1, .4), (water(k, .9, 2.0), .05, .4), *feet), .14, 1.2, 835 + k), seconds, 1.4)
+
+
+def arms(k, seconds=2.2):
+    """Axes on shield rims, out of time with each other."""
+    r = np.random.default_rng(840 + k)
+    out = []
+    for i in range(12):
+        a = .16 * i + .05 * r.random()
+        out += [(knock(*((18.72, 1.0), (11.45, .9), (18.95, .8))[i % 3], r.uniform(.8, 1.15), .045, 3800), a, r.uniform(.4, .9)), (struck('iron', int(r.integers(6)), r.uniform(1.0, 1.5), .25, 6500), a + .004, r.uniform(.05, .2))]
+    return close(outside(lay(*out), .16, .8, 845 + k), seconds, .5)
+
+
+def ting(x):
+    """A coin's first tick bent under, so that what rings is as loud as what clicks."""
+    return even(np.tanh(x * 3))
+
+
+def loot(k, seconds=1.9):
+    """Her gold going: a chest's lid, and all of it sliding into a sack."""
+    r = np.random.default_rng(850 + k)
+    coins = [(ting(cut('0193', a, .5, r.uniform(.72, .95), hp=900, lp=5500, fade=(.003, .35))), .16 + .085 * i + .04 * r.random(), r.uniform(.25, .8) * (1 - i / 16)) for i, a in enumerate(r.choice((12.1, 16.38, 18.6, 22.85, 24.54), 13))]
+    return close(lay((knock(11.45, .9, .8, .07, 3000), 0, .8), (cut('0539', (.5, 3.0, 6.0)[k], .4, 1.1, hp=150, lp=3000, fade=(.05, .2)), 0, .25), *coins, (sub(120, 60, .25), .3, .5)), seconds, .7)
+
+
+def oars(k, seconds=1.7):
+    """One pull at the oars."""
+    return close(cut('1514', (8.0, 21.5, 40.0)[k], 1.7, .85, hp=60, lp=4500, fade=(.12, .7)), seconds, .7)
+
+
+def alarm(k, seconds=6.2):
+    """The town's bell, rung by somebody frightened."""
+    r = np.random.default_rng(860 + k)
+    t, out = 0.0, []
+    for i in range(13):
+        out.append((cut('0830', (9.3, 49.8, 19.96)[i % 3], 2.0, 1.22, hp=250, lp=3800, fade=(.002, 1.5)), t, r.uniform(.7, 1)))
+        t += (.31, .38)[i % 2] + .03 * r.random()
+    return close(outside(lay(*out), .25, 2, 865 + k, 2400), seconds, 1.7)
+
+
+def iron_gun(k, seconds=3.4):
+    """The Iron City's: a gun as long as a house, in an iron casemate that rings with it."""
+    ring = lay((struck('iron', k, .3, 1.8, 2600), 0, 1), (struck('gong', k, .5, 2.6, 700), 0, .8))
+    return close(outside(lay((bang(k + 1, 1.7, seconds, .9, .3, .2), 0, 1), (ring, .008, .26), (sub(60, 24, 1.8, 2.2), .004, .6)), .3, 2, 870 + k), seconds, 2)
+
+
+# The great beasts.
+
+def growl(x, hz, deep, seed):
+    """A throat: the sound beaten at `hz`, unevenly."""
+    n = len(x)
+    r = np.random.default_rng(seed)
+    f = np.interp(np.arange(n) / SR, np.arange(0, n / SR + 1, .12), hz * (1 + .16 * r.normal(0, 1, len(np.arange(0, n / SR + 1, .12)))))
+    p = np.cumsum(f) / SR % 1
+    w = np.hanning(int(.007 * SR))  # (Each beat opens in a few thousandths: a step would click.)
+    return (x * (1 - deep + deep * 1.8 * sg.fftconvolve(np.exp(-p * 3.2), w / w.sum(), 'same'))).astype(np.float32)
+
+
+def throat(k, seconds, rate, seed, hz=27, lp=1500):
+    """A voice too big for anything that lives: a whale's, a drumskin rubbed, a low horn bent, all through one throat."""
+    a, d = ((25.75, 1.6), (41.85, 1.9), (10.95, 1.05), (32.85, 1.1), (28.55, 1.3))[k % 5]
+    rub = even(struck('rub', k, rate * 1.25, seconds, lp))
+    m = 34 + (k * 5) % 7
+    horn = brass((('C2', .1, seconds * .6, [(0, m - 41), (seconds * .3, m - 36), (seconds * .75, m - 44)]),), seconds, seed, 3, 900)
+    x = lay((cut('whale', a, d, rate, hp=45, lp=lp, fade=(.18, d * .5)), 0, 1.0), (cut('whale', a, d, rate * .74, hp=38, lp=lp * .7, fade=(.25, d * .6)), .03, .7), (rub, .05, .7), (horn, .05, .38))
+    return even(drive(body(growl(even(x) * 2.4, hz, .6, seed), 9, 160, 900), 1.7))
+
+
+def surge(k, size, seconds):
+    """The sea thrown open by something coming up through it."""
+    return close(lay((water(k, size, seconds), .1, 1), (cut('1521', .06, 2.2, .42, lp=1800, fade=(.12, 2.4)), 0, .8), (burst(seconds, seconds * .35, 4200, 900, 900 + k, -.1, 1.6, .5), .1, .5), (sub(52, 25, 2.2, 2), .05, .8)), seconds, seconds * .5)
+
+
+def kraken_up(k, s=5.2):
+    return close(outside(lay((surge(k, 2.0, 4.6), 0, 1), (throat(k + 1, 3.6, .34, 910 + k), .7, .75)), .3, 2, 912 + k), s, 2.2)
+
+
+def kraken_call(k, s=6.2):
+    return close(outside(throat(k, 5.0, (.36, .31, .27)[k], 920 + k, 24), .5, 3, 923 + k, 900, .25), s, 2.8)
+
+
+def kraken_warn(k, s=2.8):
+    x = lay((cut('0306', (1.0, 2.8, 4.7)[k], .6, (.32, .28, .3)[k], hp=45, lp=900, fade=(.5, .4)), 0, .8), (throat(k + 2, 2.4, .42, 930 + k, 31, 1000), 0, .9))
+    n = len(x)
+    return close(x * np.linspace(.25, 1, n).astype(np.float32), s, .5)
+
+
+def kraken_blow(k, s=3.6):
+    return close(outside(drive(lay((water(k + 1, 1.7, 3.2), 0, 1), (bang(k, 1.5, 1.6, .5, .1, 0), 0, .6), (sub(70, 25, 1.4, 2), 0, 1.1), (struck('drum', k, .6, 1.6), 0, .6)), 1.6), .25, 1.6, 940 + k), s, 1.8)
+
+
+def serpent_up(k, s=4.4):
+    return close(outside(lay((surge(k + 1, 1.5, 3.8), 0, .9), (hiss(k, 2.4), .5, .35), (throat(k + 2, 2.6, .55, 950 + k, 38, 2400), .6, .7)), .25, 1.6, 952 + k), s, 1.8)
+
+
+def hiss(k, seconds):
+    """Its breath, between its teeth."""
+    t = np.arange(int(seconds * SR)) / SR
+    x = mono(noise(seconds, 900, 6500, 960 + k, .1))[:len(t)]
+    return even(growl(x, 46, .35, 961 + k) * np.sin(np.pi * np.minimum(1, t / seconds)) ** 1.4)
+
+
+def serpent_call(k, s=4.8):
+    return close(outside(lay((throat(k + 2, 3.8, (.6, .54, .66)[k], 970 + k, 36, 2600), 0, 1), (hiss(k + 2, 2.6), .2, .16)), .5, 2.4, 973 + k, 1500, .22), s, 2)
+
+
+def serpent_warn(k, s=1.35):
+    x = lay((hiss(k + 5, 1.6), 0, .8), (throat(k + 3, 1.4, .8, 980 + k, 44, 2200), 0, .5))
+    n = int(s * SR)
+    return close(x[:n] * (np.linspace(.1, 1, n) ** 1.3).astype(np.float32), s, .06)
+
+
+def serpent_strike(k, s=2.8):
+    return close(outside(drive(lay((knock(18.72, 1.0, .5, .05, 5000), 0, .7), (water(k, 1.2, 2.4), 0, 1), (throat(k + 2, 1.2, .9, 990 + k, 48, 3000), 0, .8), (sub(92, 32, .9, 2), 0, .9)), 1.7), .22, 1.2, 993 + k), s, 1.3)
+
+
+def serpent_dive(k, s=4.0):
+    return close(lay((water(k + 2, 1.6, 3.2), 0, .7), (cut('1519', .1, 1.8, .44, lp=1300, fade=(.1, 2)), .1, 1), (cut('0698', 30 + 20 * k, 3, .6, lp=900, fade=(.4, 2)), .3, .4), (throat(k + 1, 2.4, .4, 996 + k, 26, 500), .3, .4)), s, 2.2)
+
+
 GROUPS = {
     'missile': {
         'missile-ignite': (-8, lambda: [ignite(k) for k in range(3)]),
@@ -406,6 +564,7 @@ GROUPS = {
         'cannon-far': (-18, lambda: [far(k) for k in range(4)]),
         'swivel': (-13, lambda: [bang(k + 5, .62, 1.3, 1.1, .2, .05) for k in range(3)]),
         'mortar': (-9, lambda: [mortar(k) for k in range(3)]),
+        'iron-gun': (-8, lambda: [iron_gun(k) for k in range(3)]),
         'ball-past': (-17, lambda: [past(k) for k in range(4)]),
     },
     'hits': {
@@ -422,6 +581,29 @@ GROUPS = {
     'fall': {
         'fall-gives': (-10, lambda: [gives(k) for k in range(2)]),
         'fall-lands': (-8, lambda: [lands(k) for k in range(3)]),
+    },
+    'war': {
+        'war-horn': (-14, lambda: [war_horn(k) for k in range(3)]),
+        'war-horn-away': (-15, lambda: [war_horn_away(k) for k in range(2)]),
+        'war-drum': (-13, lambda: [war_drum(k) for k in range(4)]),
+        'landing': (-14, lambda: [landing(k) for k in range(3)]),
+        'arms': (-20, lambda: [arms(k) for k in range(3)]),
+        'loot': (-22, lambda: [loot(k) for k in range(3)]),
+        'oars': (-22, lambda: [oars(k) for k in range(3)]),
+        'alarm': (-19, lambda: [alarm(k) for k in range(2)]),
+    },
+    'kraken': {
+        'kraken-up': (-11, lambda: [kraken_up(k) for k in range(2)]),
+        'kraken-call': (-13, lambda: [kraken_call(k) for k in range(3)]),
+        'kraken-warn': (-14, lambda: [kraken_warn(k) for k in range(3)]),
+        'kraken-blow': (-9, lambda: [kraken_blow(k) for k in range(3)]),
+    },
+    'serpent': {
+        'serpent-up': (-12, lambda: [serpent_up(k) for k in range(2)]),
+        'serpent-call': (-14, lambda: [serpent_call(k) for k in range(3)]),
+        'serpent-warn': (-15, lambda: [serpent_warn(k) for k in range(2)]),
+        'serpent-strike': (-10, lambda: [serpent_strike(k) for k in range(3)]),
+        'serpent-dive': (-15, lambda: [serpent_dive(k) for k in range(2)]),
     },
 }
 
