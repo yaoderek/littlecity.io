@@ -11,6 +11,7 @@
 // no cards but at the page's very edge, and only when far out: they never lie between a player and what is built.
 
 import * as THREE from 'three';
+import { detail } from './levels';
 import { hungCloud, type AirTold } from './air';
 import { SUN } from './sky-clouds';
 
@@ -547,7 +548,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
       inside = 0;
       body = null;
       if (v.persp || far > 0) clouds.forEach((c, i) => {
-        if (told.few && i % 2) return;
+        if ((detail() ? detail()!.airClouds === 2 : told.few) && i % 2) return;
         // (Slowly growing, slowly thinning, never all gone.)
         const much = 0.72 + 0.28 * Math.sin((v.seconds / c.slow + c.born) * Math.PI * 2);
         add(c, ex + wrap(c.x + dx - ex), ez + wrap(c.z + dz - ez), much, v, far);
@@ -574,7 +575,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
           if (Math.hypot(h.x - ex, h.z - ez) > FAR + h.r * 2) return;
           // Each comes out of nothing on the wind's side, passes the head, before it or behind it, and is gone past it.
           own![i]!.forEach((c, k) => {
-            if (told.few && k % 2) return;
+            if ((detail() ? detail()!.airClouds === 2 : told.few) && k % 2) return;
             const span = h.r * 3.4, t = (((v.seconds * LONG * slow) / span + c.born) % 1), a = (t - 0.5) * span;
             add(c, h.x + WIND[0] * a - WIND[1] * c.x, h.z + WIND[1] * a + WIND[0] * c.x, 0.95 * Math.sin(Math.PI * t) ** 0.7, v, 1);
           });

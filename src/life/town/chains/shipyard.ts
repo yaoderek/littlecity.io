@@ -69,6 +69,7 @@ import { scenesOf, type Scene } from '../scenes';
 import { createPetals, type Petals } from './petals';
 import { yardHooksOf, type YardHooks } from '../../lights/ships/hooks'; // Lights, Stage 4: in Empire the yard builds only what the player paid for (Free build never sets it)
 import { beamMesh, bottleMesh, buntingMesh, chipMesh, stagingMesh } from './shipyard-art';
+import { fewerThanDesk } from '@/life/quality';
 
 export type YardPhase = 'idle' | 'keel' | 'frames' | 'planks' | 'paint' | 'ready' | 'gather' | 'launched';
 export type FloatPhase = 'slide' | 'afloat' | 'tow' | 'swing' | 'sail' | 'moored' | 'gone';
@@ -187,12 +188,6 @@ const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
 const AIR = { dirX: 0.55, dirZ: 0.83, strength: 0.45 };
 const SPOUT_KEEP = 0.95;
 
-/** True on a phone-sized viewport (the crowd's test, src/life/people/people.system.ts). */
-function phone(): boolean {
-  const w = typeof window !== 'undefined' ? window.innerWidth : undefined;
-  const h = typeof window !== 'undefined' ? window.innerHeight : undefined;
-  return typeof w === 'number' && typeof h === 'number' && Math.min(w, h) < 600;
-}
 
 /** The ships launched on each stage, for the small boats to give way to (shipyard-news.system.ts). */
 const fleets = new WeakMap<object, Launched[]>();
@@ -335,7 +330,7 @@ export function shipyardChain(): ShipyardChain {
   const building = (y: Yard): boolean => y.phase === 'keel' || y.phase === 'frames' || y.phase === 'planks' || y.phase === 'paint';
 
   const pickHands = (board: Board, y: Yard): void => {
-    const want = phone() ? Math.round(SHIPYARD.handsPhone) : Math.round(SHIPYARD.hands);
+    const want = fewerThanDesk() ? Math.round(SHIPYARD.handsPhone) : Math.round(SHIPYARD.hands);
     y.hands = y.hands.filter((p) => canWork(p) && board.claimedBy(p) === chain && p.mode !== 'gone');
     if (y.hands.length >= want) return;
     const near = y.geo.left[0]!;
@@ -610,7 +605,7 @@ export function shipyardChain(): ShipyardChain {
   const gather = (board: Board, y: Yard, small = false): void => {
     const spots = watchSpots(board, y);
     const people = board.crowd.people.filter((p) => !p.shutIn && !p.leaving && p.mode !== 'gone' && !p.raider).length;
-    const most = phone() ? SHIPYARD.crowdPhone : SHIPYARD.crowd;
+    const most = fewerThanDesk() ? SHIPYARD.crowdPhone : SHIPYARD.crowd;
     // (Lights: in Empire the yard's own hands and a few from nearby, no more: one small flourish.)
     const want = small ? Math.min(spots.length, y.hands.length + EMPIRE_WATCHERS) : Math.min(spots.length, Math.max(Math.min(15, people), Math.min(Math.round(most), Math.round(people * SHIPYARD.crowdShare))));
     const near = y.geo.slip[0]!;
@@ -692,13 +687,13 @@ export function shipyardChain(): ShipyardChain {
 
   const confetti = (board: Board, y: Yard): void => {
     if (board.now < y.confettiAt || !board.stage) return;
-    y.confettiAt = board.now + (phone() ? 0.55 : 0.32);
+    y.confettiAt = board.now + (fewerThanDesk() ? 0.55 : 0.32);
     const live = y.watchers.filter((p) => watching(board, p));
     if (!live.length) return;
     const p = live[Math.floor(rand(board.seed, 'yard-conf', Math.floor(board.now * 5)) * live.length)]!;
     const c = onHull(y, 0.5, 0);
     const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz) || 1;
-    petalsOf(board).toss(p.x, p.y + PERSON.height + 0.1, p.z, phone() ? 8 : 14, { up: 1.3, spread: 0.45, floor: p.y, dirX: dx / d, dirZ: dz / d, reach: Math.min(d, 1.2), seed: board.now * 991 + p.index });
+    petalsOf(board).toss(p.x, p.y + PERSON.height + 0.1, p.z, fewerThanDesk() ? 8 : 14, { up: 1.3, spread: 0.45, floor: p.y, dirX: dx / d, dirZ: dz / d, reach: Math.min(d, 1.2), seed: board.now * 991 + p.index });
   };
 
   // ── the launch: the ship ────────────────────────────────────────────────
@@ -1231,7 +1226,7 @@ export function shipyardChain(): ShipyardChain {
         y.t += dt;
         const delay = y.built === 0 && y.step < 0 ? SHIPYARD.first : SHIPYARD.pause;
         const busy = yards.filter((o) => o !== y && !o.dead && (building(o) || o.phase === 'ready' || o.phase === 'gather')).length;
-        const cap = phone() ? SHIPYARD.yardsPhone : SHIPYARD.yards;
+        const cap = fewerThanDesk() ? SHIPYARD.yardsPhone : SHIPYARD.yards;
         const lying = fleet.some((l) => l.yard === y.key && (l.phase === 'slide' || l.phase === 'afloat' || l.phase === 'moored' || l.phase === 'tow' || l.phase === 'swing'));
         const go = y.t >= delay && busy < cap && !lying && !night;
         if (go) {
@@ -1372,7 +1367,7 @@ export function shipyardChain(): ShipyardChain {
         y.t += dt;
         const l = fleet.find((f) => f.yard === y.key);
         // Cheering from the splash on, hats in the air; then they wave it off.
-        if (l && l.splashed && y.t < 12 && (y.watchers.length === 0 || !y.watchers.some((p) => p.pose === 'cheer' || p.pose === 'hop'))) react(board, y, 'cheer', phone() ? 3 : 6);
+        if (l && l.splashed && y.t < 12 && (y.watchers.length === 0 || !y.watchers.some((p) => p.pose === 'cheer' || p.pose === 'hop'))) react(board, y, 'cheer', fewerThanDesk() ? 3 : 6);
         if (l && l.splashed && y.t < 14) confetti(board, y);
         if (y.t > 14 && y.t < 14 + dt * 1.5) react(board, y, 'clap');
         if (l && l.phase === 'sail' && !y.watchers.some((p) => p.pose === 'wave')) react(board, y, 'wave');
@@ -1434,7 +1429,7 @@ export function shipyardChain(): ShipyardChain {
   const stepChips = (board: Board, y: Yard): void => {
     if (!board.stage || board.now < y.chipAt) return;
     y.chipAt = board.now + 0.35;
-    const most = phone() ? 4 : 10;
+    const most = fewerThanDesk() ? 4 : 10;
     for (const p of y.hands) {
       if (y.chips.length >= most) break;
       if (p.mode !== 'linger' || p.goal?.errand?.tag !== 'shipyard:work' || p.pose !== 'hammer') continue;

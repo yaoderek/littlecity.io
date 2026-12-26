@@ -95,6 +95,7 @@ import { groundMap, heightFragment, heightVertex, shadeFragment } from './shader
 import { canBlockMist, createMistBlocks, type MistBlocks } from './mist-blocks';
 import { mottleFragment } from './shaders/mist-page';
 import { withBakedNoise } from './shaders/baked-noise';
+import { detail as given } from './levels';
 import { PAGE_GROUND_UNIFORMS, withPageGround } from './shaders/page-ground';
 import { createLattice } from './lattice';
 import { surfaceFragment, surfaceVertex } from './shaders/surface';
@@ -151,6 +152,8 @@ const VEC_TOL = 2, BLOCK_TOL = 4;
 const TILE_ERROR_FLOOR = 0.5;
 /** (Tiles 1) Bytes of far geometry kept (silhouettes and coarse tiles) before the least recently drawn go. */
 const TILE_BUDGET = 48 * 1024 * 1024;
+/** (Platform 36) As the level has it (./levels.ts). */
+const tileBudget = (): number => (given() ? given()!.keep * 1024 * 1024 : TILE_BUDGET);
 /** (Platform 31) On the big world no ink line is drawn thinner than this (CSS pixels): it fades instead. */
 const INK_MIN_PX = 0.8;
 /** (Tiles 2) A frame's uploads of tiles built by the workers: at most this many milliseconds and bytes (at least one tile). */
@@ -573,6 +576,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uGround: { value: 0 },
     uSlope: { value: 1.25 },
     uCast: { value: 0.5 },
+    uFine: { value: 1 },
     // Seasons and weather (shaders/season.ts, ./season.ts)
     uSeasonOn: { value: 0 },
     uBulbCss: { value: 1 },
@@ -2158,7 +2162,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       for (const k of expected.keys) tiles.touch(k, tileFrame);
       if (t0 > expected.till) expected = null;
     }
-    tiles.evict(TILE_BUDGET, tileFrame, evictTile, keepBlock);
+    tiles.evict(tileBudget(), tileFrame, evictTile, keepBlock);
   };
   /** (Tiles 5) The blocks, the root, are never let go (one function, not one made a frame). */
   const keepBlock = (k: number): boolean => tileLevel(k) === BLOCK;
@@ -2412,7 +2416,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       for (const k of expected.keys) tiles.touch(k, tileFrame);
       if (t0 > expected.till) expected = null;
     }
-    tiles.evict(TILE_BUDGET, tileFrame, evictTile, keepBlock);
+    tiles.evict(tileBudget(), tileFrame, evictTile, keepBlock);
   };
   /**
    * (Tiles 2) Whether a full chunk may go back now: its silhouette is built (by a worker, ahead), or there are no
@@ -2845,10 +2849,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const lift = focusLift();
     if (!eyePose) noteMove(x, z);
     stepBig(x, z, lift);
-    const focalPixels = eyePose && !eyePose.stream ? height / (2 * Math.tan(eyePose.fov * Math.PI / 360)) : opts.near ? opts.near * 6 : Infinity;
+    const focalPixels = eyePose && !eyePose.stream ? height / (2 * Math.tan(eyePose.fov * Math.PI / 360)) : opts.near && !given() ? opts.near * 6 : Infinity;
     // (Tiles 5) Filled again in place: nothing made a frame.
     if (ahead && performance.now() > ahead.till) ahead = null;
-    const plan = streamPlan(chunkList, full, x, z, lift, focalPixels, framePlan, ahead);
+    const plan = streamPlan(chunkList, full, x, z, lift, focalPixels, framePlan, ahead, given()?.near);
     aheadBuilt = ahead !== null && wholeRound(ahead.x, ahead.z, ahead.reach);
     // (Platform 31) Zoomed out in the builder's view the world is drawn from its tiles (the silhouettes): no chunk is
     // brought in in full for it, those full already stay until they are far; zooming back in brings them in.
@@ -4363,6 +4367,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       su.uSeaKeep.value.set(keep(0) * grade.sea, keep(1) * grade.sea, keep(2) * grade.sea);
       su.uSlope.value = grade.slope;
       su.uCast.value = grade.cast;
+      // (Platform 36) The fine pencil comes and goes over a second: a level changed is not seen as a pop.
+      const fine = given()?.marks ?? 1, was = su.uFine.value;
+      su.uFine.value = was === fine || !shownYet ? fine : was + Math.sign(fine - was) * Math.min(Math.abs(fine - was), Math.max(0, dt));
       if (seaDepthOn) {
         // (Sea 30) The whirlpools and rough water the sea has told (./sea-wild.ts): w 0 where none is told.
         const wild = seaWild();
@@ -4398,9 +4405,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Platform 31) At an eye (fly mode, the helm) chunks come in nearly every frame as it moves: the picture follows
       // them every GROUND_ITEMS frames there, as it follows moving things, not in every frame one arrives.
       if (rebuilt) groundDue = true;
-      if (groundDue && (!lens || groundAge >= GROUND_ITEMS)) groundStale = true;
+      if (groundDue && (!lens || groundAge >= (given()?.shadeEvery ?? GROUND_ITEMS))) groundStale = true;
       else if (slots.urgent && groundAge >= 2) groundStale = true;
-      else if (slots.moved && groundAge >= GROUND_ITEMS) groundStale = true;
+      else if (slots.moved && groundAge >= (given()?.shadeEvery ?? GROUND_ITEMS)) groundStale = true;
       // Empire: drawn far enough back the sea is a flat map (sea/flat.ts), laid over the page as it fades
       // in; once it covers everything the world is not drawn at all.
       let flatPass: { scene: THREE.Scene; camera: THREE.Camera; fade: number } | null = null;
@@ -4575,7 +4582,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Only where the picture's top is over the horizon, and not by night.)
       if (mistTex && lens && grade.glow < 0.98 && lens.forward[1] + lens.up[1] * lens.tanY + Math.abs(lens.right[1]) * lens.tanX > 0) {
         if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
-        const k = targetPR > 1.5 || phone ? 0.5 : 1;
+        const k = (given()?.skyClouds ?? 1) * (targetPR > 1.5 || phone ? 0.5 : 1);
         skyClouds.draw(perspCamera, Math.max(4, Math.round(target.draw.width * k)), Math.max(4, Math.round(target.draw.height * k)), seconds);
         mark('clouds');
       }
@@ -4915,7 +4922,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // orthographic view's error is the same over the whole chart, so panning it alone needs no new cut.
     const v = tileView;
     const same =
-      cutAt.version === tiles.version && cutAt.states === tileStates && cutAt.veil === (veilOn ? veilHash : -1) && v.perspective === persp &&
+      tree.coarse === (given()?.coarse ?? 1) && cutAt.version === tiles.version && cutAt.states === tileStates && cutAt.veil === (veilOn ? veilHash : -1) && v.perspective === persp &&
       (persp ? Math.hypot(v.x - x, v.y - y, v.z - z) < 2 && Math.abs(v.focal - focal) <= v.focal * 0.01 : Math.abs(v.pxPerCol - px) <= v.pxPerCol * 0.01);
     if (same) return;
     cutAt.version = tiles.version;
@@ -4927,6 +4934,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     v.z = z;
     v.focal = focal;
     v.pxPerCol = px;
+    tree.coarse = given()?.coarse ?? 1;
     tree.select(tileSource, tileView);
     tileCount.cuts++;
     tileFrame++;

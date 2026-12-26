@@ -6,7 +6,7 @@
 // by weight among those that fit (the biggest most often, the others taking
 // turns: a smooth weighted rotation), so a long quay sees galleons, galleys
 // and cogs. A phone serves
-// fewer berths (SHIPS.shipBerthsPhone).
+// fewerThanDesk berths (SHIPS.shipBerthsPhone).
 //
 // A VISIT:
 //   arriving   in through the edge of the map (a wall it passes through:
@@ -70,6 +70,7 @@ import { asleepAt, lifeSleeps } from '../focus';
 import { Turn } from '../turns';
 import { steamerSmoke, Tug } from './tug';
 import { critterPose } from '../mischief/critters';
+import { fewerThanDesk } from '@/life/quality';
 
 export interface CallInfo {
   id: string;
@@ -236,12 +237,6 @@ export function berthOfCall(call: ActorOf<'ship-call'>, berths: readonly Berth[]
   return berths.find((b) => b.key === key) ?? null;
 }
 
-/** True on a phone-sized viewport (the crowd's test, src/life/people/people.system.ts). */
-function phone(): boolean {
-  const w = typeof window !== 'undefined' ? window.innerWidth : undefined;
-  const h = typeof window !== 'undefined' ? window.innerHeight : undefined;
-  return typeof w === 'number' && typeof h === 'number' && Math.min(w, h) < 600;
-}
 
 let LINE: MeshData | null = null;
 /** A unit line of rope along +Z, for mooring lines (stretched to length). */
@@ -1375,7 +1370,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
       opened = true;
       if (first && live.length) {
         // A town opened with a harbour: every other berth already has a ship in, at staggered points of its stay.
-        const n = Math.min(live.length, phone() ? Math.round(SHIPS.shipsPhone) : Math.round(SHIPS.shipsMax));
+        const n = Math.min(live.length, fewerThanDesk() ? Math.round(SHIPS.shipsPhone) : Math.round(SHIPS.shipsMax));
         for (let i = 0; i < n; i += 2) {
           const fits = ships.filter((s) => s.berth.key === live[i] && !s.orphan);
           const lead = fits[(i / 2) % Math.max(1, fits.length)] ?? fits[0];
@@ -1464,7 +1459,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
       }
       // Each berth's turn. When it is due and free, a ship that fits comes for it, unless a ship ready to leave
       // is waiting (leaving ships go first) or the way in crosses a ship under way (then it waits beyond the edge).
-      const served = phone() ? Math.round(SHIPS.shipsPhone) : Math.round(SHIPS.shipsMax);
+      const served = fewerThanDesk() ? Math.round(SHIPS.shipsPhone) : Math.round(SHIPS.shipsMax);
       let started = 0;
       /** The turn's ending: the ship that came pays the others' share back; none came, all are paid back and it waits. */
       const turnDone = (k: string, turn: { due: number; visits: number }, chosen: Ship, fits: readonly Ship[], total: number, came: boolean): void => {
@@ -1515,7 +1510,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
         }
         // L38-F: at most so many cargo ships in town at once (one on a phone).
         const freighters = ships.filter((s) => s.kind === 'freighter' && s.phase !== 'idle').length;
-        const fits = ships.filter((s) => s.berth.key === k && !s.orphan && s.phase === 'idle' && (s.kind !== 'freighter' || freighters < Math.round(phone() ? PORT.freightersPhone : PORT.freightersMax)));
+        const fits = ships.filter((s) => s.berth.key === k && !s.orphan && s.phase === 'idle' && (s.kind !== 'freighter' || freighters < Math.round(fewerThanDesk() ? PORT.freightersPhone : PORT.freightersMax)));
         if (!fits.length) continue;
         // A smooth weighted rotation over the whole harbour: each time, every ship that fits gains its weight,
         // the one with the most comes and pays the total back. The biggest comes most often; the others take

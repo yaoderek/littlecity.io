@@ -1174,10 +1174,10 @@ ${STORM_UNDER}
     float gnd = hatchable > 0.5 ? grounding(n) * uGround : 0.0;
     col *= mix(vec3(1.0), vec3(0.76, 0.77, 0.9), gnd);
     depth = max(depth, gnd * 1.15);
-    float amount = hatchLayer(hp, hd, 0.0) * depth;
-    if (s < 0.75) {
+    float amount = FINE > 0.0 ? hatchLayer(hp, hd, 0.0) * depth * FINE : 0.0;
+    if (FINE > 0.0 && s < 0.75) {
       // the darkest faces get a second, crossing layer
-      amount = max(amount, hatchLayer(hp / 1.3, vec2(-hd.y, hd.x), 9.0) * 0.6);
+      amount = max(amount, hatchLayer(hp / 1.3, vec2(-hd.y, hd.x), 9.0) * 0.6 * FINE);
     }
     col *= 1.0 - uHatch * hatchable * amount * 0.17;
     col = mix(col, uInk, clamp(pen * uPencil, 0.0, 1.0));

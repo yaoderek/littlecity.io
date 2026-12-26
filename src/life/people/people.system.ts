@@ -9,6 +9,8 @@
 // those instances and draws its own, so a town shown without life still has
 // its residents at their doors.
 
+import { detail } from '@/render/levels';
+import { fewer, lifeLow } from '../quality';
 import { shipInFor } from '../ships/news';
 import { CELL_H, columnIndex, DIR4, inColumnBounds, key, keyX, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
@@ -291,6 +293,7 @@ function lowestQuality(): boolean {
 
 /** Riders at once on this device (BIKE.cap, capPhone, capLow); over it, people walk. */
 export function bikeCap(): number {
+  if (detail()) return lifeLow() ? BIKE.capLow : fewer() ? BIKE.capPhone : BIKE.cap;
   if (lowestQuality()) return BIKE.capLow;
   return residentCap() === PEOPLE.capPhone ? BIKE.capPhone : BIKE.cap;
 }
@@ -475,8 +478,10 @@ const local = new Float32Array(96);
 const world = new Float32Array(96);
 const IDENTITY: Mat4Like = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
-/** The resident cap for this device (L21): 60, or 30 on a phone-sized viewport. */
+/** The resident cap for this device (L21): 60, or 30 on a phone-sized viewport. (Platform 36) Empire: the graphics level's. */
 export function residentCap(): number {
+  const d = detail();
+  if (d) return d.people;
   const w = (globalThis as { innerWidth?: number }).innerWidth;
   const h = (globalThis as { innerHeight?: number }).innerHeight;
   if (typeof w === 'number' && typeof h === 'number' && Math.min(w, h) < PEOPLE.phoneSide) return PEOPLE.capPhone;
@@ -755,7 +760,7 @@ export default defineSystem<State>({
       seed: ctx.seed,
       stage: ctx.stage,
       restingMesh,
-      cap: residentCap(),
+      cap: detail() ? residentCap : residentCap(),
       doorAt,
       wind: (x, z) => ctx.signals.wind(x, z),
       obstacles: () => obstaclesOf(ctx.stage),

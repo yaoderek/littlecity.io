@@ -5,10 +5,20 @@
 // serves every one of a kind (one check a kind a frame); at an eye one distance an item. The Empire turns it on
 // (setTinyCull); the Free game's life is drawn as it always was.
 
+import { detail } from '@/render/levels';
 import type { LifeStage } from './api';
 
-/** Under this many screen pixels a thing is too small to be seen. */
+/** Under this many screen pixels a thing is too small to be seen. (Platform 36) Empire: the graphics level's own number. */
 export const TINY_PX = 3;
+const tinyPx = (): number => detail()?.tiny ?? TINY_PX;
+
+/** (Platform 36) The kinds that are only there to be looked at: a graphics level may leave a share of them out. */
+const ORNAMENT: ReadonlySet<string> = new Set(['gull', 'small-bird', 'pigeon', 'swift', 'insect', 'leaf', 'cat', 'chicken', 'sheep', 'grazer']);
+/** Whether this one is left out at the graphics level now: always the same ones, and those of a lower level among those of the next. */
+export function leftOut(type: string, seed: number): boolean {
+  const share = detail()?.life ?? 1;
+  return share < 1 && ORNAMENT.has(type) && ((seed >>> 0) % 997) / 997 >= share;
+}
 
 /** The kinds that sleep when tiny, by behaviour type or system part: their longest side (world units, as drawn). */
 export const TINY_SIZE: Readonly<Record<string, number>> = {
@@ -42,9 +52,9 @@ export function tinyCullOn(): boolean {
 export function tinyAt(stage: LifeStage, size: number, x: number, y: number, z: number): boolean {
   if (!on) return false;
   const scale = stage.pixelScale?.();
-  if (scale !== undefined && scale !== null) return size * scale < TINY_PX;
+  if (scale !== undefined && scale !== null) return size * scale < tinyPx();
   const px = stage.pixelsAt?.(x, y, z);
-  return px !== undefined && size * px < TINY_PX;
+  return px !== undefined && size * px < tinyPx();
 }
 
 /** In the builder's view, whether every thing of `size` is tiny now (one check a kind); null at an eye (ask each). */
@@ -52,5 +62,5 @@ export function tinyKind(stage: LifeStage, size: number): boolean | null {
   if (!on) return false;
   const scale = stage.pixelScale?.();
   if (scale === undefined) return false;
-  return scale === null ? null : size * scale < TINY_PX;
+  return scale === null ? null : size * scale < tinyPx();
 }

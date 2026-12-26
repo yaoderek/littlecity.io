@@ -50,7 +50,8 @@ import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
 import { keepSize } from './canvas-size';
-import { createLeeway } from '@/render/leeway';
+import { createLeeway, type Leeway } from '@/render/leeway';
+import { detail, detailFor, GRAPHICS, levelOfSharpness, setDetail, sharpnessOf, LEVELS, type Detail, type Graphics, type GraphicsChoice } from '@/render/levels';
 import { createPacer, type Pacer } from '@/render/pacer';
 import { createGovernor, deviceLevel, keenLevel, phoneLevel, softLevel, startLevel, type Governor } from '@/render/quality';
 import { createPace } from './pace';
@@ -319,12 +320,25 @@ const PHONE_NEAR = 44;
 const qualityParam = params.get('quality');
 const automated = (navigator as { webdriver?: boolean }).webdriver === true;
 const autoQuality = qualityParam === 'auto' || (qualityParam === null && !automated);
+/**
+ * (Platform 36) Empire: how much of the picture and its life is drawn (src/render/levels.ts): what she chose in the menu, or
+ * the machine's own. A script gets High, as it always had, or the one it names (?graphics=low).
+ */
+const GRAPHICS_KEY = 'lc:graphics.empire';
+const isGraphics = (g: unknown): g is Graphics => (GRAPHICS as readonly unknown[]).includes(g);
+let graphicsChoice: GraphicsChoice = ((): GraphicsChoice => {
+  if (!lightsBoot) return 'auto';
+  const asked = params.get('graphics') ?? (autoQuality ? storage()?.getItem(GRAPHICS_KEY) : null);
+  return isGraphics(asked) ? asked : 'auto';
+})();
+let graphicsNow: Graphics = graphicsChoice === 'auto' ? 'high' : graphicsChoice;
+if (lightsBoot) setDetail(detailFor(graphicsNow, phoneEmpire));
 const view = createTownView(canvas, {
   ink: inkParam === 'full' || inkParam === 'half' ? inkParam : 'auto',
   ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
   // (Platform 33) No opening, no storm in the sea's shaders.
   ...(lightsBoot && !lightsBoot.fresh ? { storm: false } : lightsBoot ? { stormAt: lightsBoot.plan.landing.fire } : {}),
-  ...(lightsBoot && !phoneEmpire && (autoQuality || qualityParam !== null) ? { fineLevels: true } : {}),
+  ...(lightsBoot && !phoneEmpire && (autoQuality || qualityParam !== null || params.has('graphics')) ? { fineLevels: true } : {}),
   ...(phoneEmpire ? { near: PHONE_NEAR } : {}),
 });
 startMark('view');
@@ -1093,6 +1107,8 @@ const dressShare = new FrameShare(DRESS_SLICE_MS);
  * The rest within DRESS_NEAR follow after the first frame, the nearest first, a slice a frame.
  */
 const START_DRESS_NEAR = 24;
+/** (Platform 36) Districts are dressed this far past what is drawn in full (72 columns at High, dressed to 120). */
+const DRESS_PAST = 48;
 /** (Look 04) The Empire on a phone: a small screen and a finger. Drawn at a pixel ratio of 2 at most, and dressed nearer. */
 // (Platform 14.) Empire's world is dressed round her, not all at once: a district far from where the world
 // streams in stays undressed until she comes near it, unless the rules read it wherever she is (the player's
@@ -1122,7 +1138,7 @@ if (lightsBoot && mineNow) {
     // dressed stays until the eye is far from it, as ever).
     get dressNear() {
       // (Platform 31) Nor for the builder's view zoomed out to the world's tiles (view.tiled): it dresses as it zooms in.
-      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : (phoneEmpire ? PHONE_NEAR : DRESS_NEAR);
+      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : Math.min(phoneEmpire ? PHONE_NEAR : DRESS_NEAR, (detail()?.near ?? DRESS_NEAR) + DRESS_PAST);
     },
     // (Platform 31) Zoomed out to the world's tiles, nothing dressed lets its dressing go (life, the rules and the view
     // would all follow a new dressing as the view pans across the chart); they go once it zooms back in.
@@ -1154,6 +1170,7 @@ ui = createInterface({
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   ...(survey && lightsBoot ? { survey: true } : {}),
   visiting: () => visiting,
+  ...(lightsBoot && autoQuality ? { graphics: { choice: () => graphicsChoice, now: () => graphicsNow, choose: chooseGraphics } } : {}),
   language: {
     current: currentLang,
     // The town is saved, the choice remembered, and the page opened again in the new language (the
@@ -1379,6 +1396,8 @@ document.addEventListener('visibilitychange', () => {
 // ── how sharp ────────────────────────────────────────────────────────────
 const levelCount = view.quality?.().levels.length ?? 1;
 if (qualityParam !== null && qualityParam !== 'auto') view.setQuality?.(Number(qualityParam) | 0);
+// (A script that names a graphics level sees that level's sharpness too.)
+else if (!autoQuality && lightsBoot && isGraphics(params.get('graphics'))) view.setQuality?.(sharpnessOf(view.quality?.().levels ?? [], LEVELS[graphicsNow]));
 const governed = levelCount > 1 && autoQuality;
 // Where it starts: a big screen that would be drawn at four times its pixels starts a step down
 // (startLevel), a device that says it is a weak one lower (deviceLevel), and a browser that has been
@@ -1414,30 +1433,37 @@ const GOVERNOR_GRACE_MS = 5000;
 let loaderGoneAt = 0;
 /** (Look 04) The sharpest this visit may draw: on a phone the Empire keeps to a pixel ratio of 2 (Free: as ever). */
 const sharpest = phoneEmpire ? phoneLevel(qualities) : 0;
-const firstLevel = governed
-  ? Math.max(
-      sharpest,
-      startLevel(qualities, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight),
-      deviceLevel(qualities, { gpu, memory: (navigator as { deviceMemory?: number }).deviceMemory }),
-      rememberedLevel(),
-    )
-  : 0;
+/** Where a visit's sharpness begins, when the machine finds it. */
+const firstSharpness = (): number =>
+  Math.max(
+    sharpest,
+    startLevel(qualities, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight),
+    deviceLevel(qualities, { gpu, memory: (navigator as { deviceMemory?: number }).deviceMemory }),
+    rememberedLevel(),
+  );
+const firstLevel = !governed ? 0 : graphicsChoice === 'auto' ? firstSharpness() : sharpnessOf(qualities, LEVELS[graphicsChoice]);
+if (lightsBoot && governed && graphicsChoice === 'auto') drawGraphics(levelOfSharpness(qualities, firstLevel));
 if (firstLevel > 0) view.setQuality?.(firstLevel);
 if (qualities[firstLevel]?.rough) slowDevice();
 setLifeLow(qualities[firstLevel]?.rough === true);
+/** Whether the machine finds its own sharpness: not at a level she chose, which is kept to. */
+const finds = (): boolean => governed && graphicsChoice === 'auto';
 const governorAt = (at: number): Governor =>
   lightsBoot
     ? createGovernor(levelCount, at, (i) => softLevel(qualities[i]), { ...EMPIRE_GOVERNOR, sharpest: leeway?.sharpest ?? sharpest })
     : createGovernor(levelCount, at, (i) => qualities[i]?.rough === true);
 /** (Platform 33) Empire, not on a phone: how sharp the picture may be at most while a few frames come late (src/render/leeway.ts). */
-const leeway = governed && lightsBoot && !phoneEmpire ? createLeeway(levelCount, sharpest, (i) => keenLevel(qualities[i])) : null;
-let governor = governed ? governorAt(firstLevel) : null;
+const leewayAt = (sharpest: number): Leeway | null => finds() && lightsBoot && !phoneEmpire ? createLeeway(levelCount, sharpest, (i) => keenLevel(qualities[i])) : null;
+let leeway = leewayAt(sharpest);
+let governor = finds() ? governorAt(firstLevel) : null;
 /**
  * (Platform 33) On a screen faster than 60 a second the pace and the sharpness go by the card's own time
  * (src/render/pacer.ts): while it is on, the governor is not asked. Empire; and where the browser tells that time.
  */
-const pacer = governed && lightsBoot && !phoneEmpire ? createPacer({ levels: qualities, level: firstLevel, sharpest, width: canvas.clientWidth || window.innerWidth, height: canvas.clientHeight || window.innerHeight }) : null;
-if (pacer) view.onCardTime?.((ms) => pacer.card(ms));
+// (Platform 36) At a level she chose it has that one sharpness, and gives only the pace.
+const pacerAt = (at: number): Pacer | null => governed && lightsBoot && !phoneEmpire ? createPacer({ levels: finds() ? qualities : [qualities[at]!], level: finds() ? at : 0, sharpest: finds() ? sharpest : 0, width: canvas.clientWidth || window.innerWidth, height: canvas.clientHeight || window.innerHeight }) : null;
+let pacer = pacerAt(firstLevel);
+if (pacer) view.onCardTime?.((ms) => pacer?.card(ms));
 sizedPacer = pacer;
 /**
  * (Platform 33) Empire: whether nothing has moved in the picture and nobody has touched the page for a moment. Larger
@@ -1470,11 +1496,53 @@ function drawAt(level: number): void {
   if (!leeway?.trying && !pacer?.trying) rememberLevel(level);
 }
 function rememberLevel(level: number): void {
+  // (A level she chose says nothing of what this machine finds for itself.)
+  if (lightsBoot && !finds()) return;
   try {
     storage()?.setItem(QUALITY_KEY, `${qualityScreen}:${level}`);
   } catch {
     // Storage full or refused: it finds its level again next time.
   }
+}
+/** (Platform 36) Draws at this graphics level: everything reads its line of the table as it next needs it, nothing is made again. */
+function drawGraphics(to: Graphics): void {
+  graphicsNow = to;
+  setDetail(detailFor(to, phoneEmpire));
+}
+/** Her choice in the menu, at once and kept; `auto` finds its own again from the level now. */
+function chooseGraphics(to: GraphicsChoice): void {
+  graphicsChoice = to;
+  slowFor = 0;
+  try {
+    storage()?.setItem(GRAPHICS_KEY, to);
+  } catch {
+    // Not kept: it holds for this visit.
+  }
+  const at = to === 'auto' ? firstSharpness() : sharpnessOf(qualities, LEVELS[to]);
+  drawGraphics(to === 'auto' ? levelOfSharpness(qualities, at) : to);
+  leeway = leewayAt(sharpest);
+  governor = finds() ? governorAt(at) : null;
+  pacer = sizedPacer = pacerAt(at);
+  paced = false;
+  setLifeLow(false);
+  if (beforeFilm !== null) beforeFilm = at;
+  else view.setQuality?.(at);
+}
+/** A level she chose that runs badly for this long (ms of frames, more than half of them slower than 30 a second): Auto is offered, once ever. */
+const OFFER = { after: 20_000, slow: 36, key: 'lc:graphics.offered' } as const;
+let slowFor = 0;
+function offerAuto(gap: number): void {
+  if (!governed || !lightsBoot || graphicsChoice === 'auto' || gap > 1000) return;
+  slowFor = Math.max(0, slowFor + (gap > OFFER.slow ? gap : -gap));
+  if (slowFor < OFFER.after) return;
+  slowFor = -Infinity;
+  if (storage()?.getItem(OFFER.key)) return;
+  try {
+    storage()?.setItem(OFFER.key, '1');
+  } catch {
+    // Said again another day, then.
+  }
+  ui?.feedback.toast(t('Running slowly? Graphics in the menu can be set to Auto.'));
 }
 /**
  * (Slice 06) A film's eye stands closer to a whole city than hers ever does, and is over before the governor has seen enough:
@@ -1550,11 +1618,12 @@ function frame(now: number): void {
     if (next !== null) drawAt(next);
     else if (tried && !pacer.trying) rememberLevel(pacer.level);
     // (A screen that became a slow one, a window moved to another: the governor goes on from the level now.)
-    if (paced && !pacer.on) governor = governorAt(pacer.level);
+    if (paced && !pacer.on && governor) governor = governorAt(pacer.level);
     paced = pacer.on;
     framesOf(paced ? pacer.every * pacer.refresh : undefined);
   }
-  frameDrawn(now - last, (paced ? pacer?.level : governor?.level) ?? 0);
+  frameDrawn(now - last, view.quality?.().level ?? 0);
+  if (settled && !isFilming()) offerAuto(now - last);
   if (governor && !paced && settled) {
     // A change of sharpness waits for the picture to be moving, where it does not show.
     const c = view.getCamera();
@@ -1925,7 +1994,11 @@ window.__lc = {
   /** How sharp the page is drawn: the level in use and the levels (src/render/quality.ts). */
   quality: () => view.quality?.() ?? null,
   /** (Platform 33, tools) The pacer: refreshes to a frame, a refresh in ms, whether it decides. */
-  pacer,
+  get pacer() {
+    return pacer;
+  },
+  /** (Platform 36, tools/levels.mjs) Empire: the graphics level, its lines, and one or more of them put otherwise. */
+  graphics: { now: () => graphicsNow, choice: () => graphicsChoice, choose: chooseGraphics, detail, put: (d: Partial<Detail>) => setDetail({ ...detailFor(graphicsNow, phoneEmpire), ...d }) },
   /** Empire on the one world (src/app/lights.ts): the Empire's rules being played; null elsewhere. */
   /** Dev: the light field (what is clear, what is explored). */
   get field() {

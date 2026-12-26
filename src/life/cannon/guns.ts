@@ -30,7 +30,7 @@ import { fxOf } from '../fx/fx';
 import { spoutMesh } from '../mischief/meshes';
 import { place } from '../motion/pose';
 import type { Person } from '../people/crowd';
-import { lifeLow, phoneSized } from '../quality';
+import { fewer } from '../quality';
 import type { Raid } from '../raid/raid';
 import { raidsOf } from '../raid/raids';
 import type { Vessel } from '../raid/vessel';
@@ -161,7 +161,7 @@ interface Spout {
 
 /** Guns firing at once on this device. */
 export function gunCap(): number {
-  if (phoneSized() || lifeLow()) return CANNON.gunsPhone;
+  if (fewer()) return CANNON.gunsPhone;
   const w = (globalThis as { innerWidth?: number }).innerWidth;
   return typeof w === 'number' && w < 1600 ? CANNON.gunsLaptop : CANNON.gunsDesktop;
 }
@@ -927,7 +927,7 @@ export class CannonBattery implements Battery {
    */
   private smoke(g: GunState, x: number, y: number, z: number, own: boolean): void {
     const fx = fxOf(this.stage);
-    const n = Math.max(1, Math.round(CANNON.puffs * (lifeLow() || phoneSized() ? 0.5 : 1)));
+    const n = Math.max(1, Math.round(CANNON.puffs * (fewer() ? 0.5 : 1)));
     const ux = Math.sin(g.heading), uz = -Math.cos(g.heading);
     const life = CANNON.smokeLife;
     for (let i = 0; i < n; i++) {

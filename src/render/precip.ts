@@ -5,6 +5,7 @@
 // and snow, while one turns into the other); none at all under a dry sky.
 
 import * as THREE from 'three';
+import { detail } from './levels';
 import { stillScene } from './still-scene';
 import { WEATHER } from '@/style/season';
 import { PALETTE } from '@/style/palette';
@@ -218,7 +219,7 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
         if (bold > 0 && need > maxTiles) tile = (TILE * need) / maxTiles;
       }
       const bx = Math.floor(cx / tile - tiles / 2), bz = Math.floor(cz / tile - tiles / 2);
-      const cap = phone ? WEATHER.capPhone : WEATHER.capDesktop;
+      const cap = phone && !detail() ? WEATHER.capPhone : WEATHER.capDesktop;
       const [rw, gw, bw] = input.grade.tint, [lr, lg, lb] = input.grade.lift;
       const graded = (c: readonly number[]): [number, number, number] => [c[0]! * rw + lr, c[1]! * gw + lg, c[2]! * bw + lb];
       const ink = rgb(PALETTE.ink), paper = rgb(PALETTE.white);
@@ -232,7 +233,7 @@ export function createPrecip(shared: PrecipTargets, phone: boolean, pixelRatio: 
         const n = tiles * tiles * PER;
         // From the first few drops to a downpour: how many fall follows the amount from nothing.
         const want = Math.min(cap, n) * Math.min(1, amount * 1.25) * (kind === 'snow' ? 1 - 0.5 * bold : 1);
-        const keep = Math.min(1, want / n);
+        const keep = Math.min(1, want / n) * (detail()?.rain ?? 1);
         shown += Math.round(n * keep);
         // The wind carries what falls (snow much less hurriedly); followed smoothly, so a gust does
         // not throw a whole column of flakes sideways at once.

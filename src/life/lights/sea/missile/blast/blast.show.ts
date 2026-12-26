@@ -4,7 +4,7 @@
 import { CELL_H, columnIndex, inColumnBounds, key, SEA_Y, SIZE_Y } from '@/core/grid';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { inSolid } from '@/life/lights/fighting/blast/solid';
-import { phoneSized } from '@/life/quality';
+import { fewer } from '@/life/quality';
 import { mischiefOf, type MischiefEvent } from '@/life/mischief/director';
 import { blastPicture, setBlast, type BlastPicture } from '@/render/blasts';
 import type { ShapePlan } from '@/resolve/plan';
@@ -64,7 +64,7 @@ function goesOff(st: State, stage: LifeStage, e: MischiefEvent): void {
   const o = flownOn(stage);
   if (e.type !== 'blast' || !e.nuke || (e.size ?? 1) === 1 || !o?.at) return;
   const [x, y, z] = o.at, a = (o.f.heading * Math.PI) / 180, dir: [number, number] = [-Math.sin(a), -Math.cos(a)];
-  const s: Struck = { id: e.bomb, x, y, z, dir, wall: o.wall, colours: coloursOf(st.shape, e), eye: [x - dir[0] * PILOT.off * 0.8, y * 0.6 + PILOT.up, z - dir[1] * PILOT.off * 0.8], few: phoneSized(), calm: lessMotion() };
+  const s: Struck = { id: e.bomb, x, y, z, dir, wall: o.wall, colours: coloursOf(st.shape, e), eye: [x - dir[0] * PILOT.off * 0.8, y * 0.6 + PILOT.up, z - dir[1] * PILOT.off * 0.8], few: fewer(), calm: lessMotion() };
   begin(st, s);
 }
 

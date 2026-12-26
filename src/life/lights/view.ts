@@ -8,7 +8,8 @@ import type { Mat4Like } from '@/core/mat4';
 import type { MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage } from '@/life/api';
 import type { ShapePlan } from '@/resolve/plan';
-import { lifeLow, phoneSized } from '../quality';
+import { detail } from '@/render/levels';
+import { fewer, lifeLow } from '../quality';
 
 export interface AppView {
   getCamera?(): { zoom: number; yaw: number; pitch: number };
@@ -56,9 +57,11 @@ export function zoomScale(near: number, far: number): number {
   return near + (far - near) * farness();
 }
 
-/** Picks a cap: the roughest levels, a phone, else the desktop's. */
+/** So many and more are a crowd of small things (drops, coins, sparks): there may be more of them at the highest level. */
+const CROWD = 12;
+/** Picks a cap by the graphics level (src/render/levels.ts): the least, fewer, else many (and more at the highest). */
 export function capFor(desktop: number, phone: number, low: number): number {
-  return Math.max(0, Math.round(lifeLow() ? low : phoneSized() ? phone : desktop));
+  return Math.max(0, Math.round(lifeLow() ? low : fewer() ? phone : desktop >= CROWD ? desktop * (detail()?.more ?? 1) : desktop));
 }
 
 /** The rough levels (lifeLow) draw the cheaper form. */

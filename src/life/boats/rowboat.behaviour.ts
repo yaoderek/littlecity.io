@@ -34,6 +34,7 @@ import { berthZoneAt, standAside } from '../ships/news';
 import { hullRing, rockBy, swellAt, type Swell } from './afloat';
 import { floatingAt, poseFloating, refloat, type Floating } from './floating';
 import { sawIt, seen, type Seen } from '../seen';
+import { fewerThanDesk } from '@/life/quality';
 
 const LINE: SpawnSpec = { actor: 'mooring-line' };
 /** Where the boat lies at rest: this far out from its mooring. */
@@ -285,10 +286,6 @@ function rowIn(state: RowboatState, ctx: LifeContext<ActorOf<'rowboat'>>, signal
   }
 }
 
-/** True on a phone-sized viewport (the crowd's test). */
-function isPhone(): boolean {
-  return typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600;
-}
 
 /**
  * Whether to wait out of a big ship's way: the length of the row from its mooring to its own waiting place
@@ -360,7 +357,7 @@ export default defineBehaviour<'rowboat', RowboatState>({
       m: new Array<number>(16).fill(0),
       rope: new Array<number>(16).fill(0),
       aside: 0,
-      spare: isPhone() && (item.params?.rank ?? 0) >= Math.round(SHIPS.rowboatsPhone),
+      spare: fewerThanDesk() && (item.params?.rank ?? 0) >= Math.round(SHIPS.rowboatsPhone),
       coming: null,
       first: !townLive(ctx.stage),
     };

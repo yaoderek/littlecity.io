@@ -285,7 +285,7 @@ interface Wanted {
 
 export interface CrowdOptions {
   /** How many residents to run (L21: 60 on a desktop, 30 on a phone). Default PEOPLE.cap. */
-  cap?: number;
+  cap?: number | (() => number);
   /** Where a door's threshold is, if known more exactly than the middle of its face. */
   doorAt?: DoorPlace;
   /** The wind at a column, for kites (L28). Without it nobody flies one. */
@@ -1889,7 +1889,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
    * living there now. Those who can never leave their house (resident/indoors) are kept, at home, and not counted.
    */
   const choose = (shape: ShapePlan, dressing: DressingPlan): { wanted: Map<string, Wanted>; walkers: number; cap: number; living: ReadonlyMap<number, number> | null } => {
-    const cap = opts.cap ?? PEOPLE.cap;
+    const cap = (typeof opts.cap === 'function' ? opts.cap() : opts.cap) ?? PEOPLE.cap;
     const living = opts.households?.() ?? null;
     const wanted = new Map<string, Wanted>();
     let walkers = 0;

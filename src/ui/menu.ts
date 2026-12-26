@@ -18,6 +18,7 @@ import { el, iconButton, isPhone, setIcon } from './dom';
 import { setDot } from './dots';
 import { icon } from './icons';
 import { track } from '@/app/analytics';
+import { GRAPHICS, type Graphics, type GraphicsChoice } from '@/render/levels';
 
 /** The tip jar. On a wide screen a small link in the corner (interface.ts); on a phone, the menu's last row. */
 export const COFFEE_URL = 'https://ko-fi.com/yaoderek';
@@ -69,6 +70,8 @@ export interface MenuActions {
   setRaiders?(on: boolean): void;
   /** The language the game speaks: the one in use, and the player's choice of another. Left out of the menu when absent. */
   language?: { current(): Lang; choose(lang: Lang): void };
+  /** (Platform 36) Empire: how much of the picture is drawn. `now`: the level in use; `choose` takes hold at once. */
+  graphics?: { choice(): GraphicsChoice; now(): Graphics; choose(to: GraphicsChoice): void };
   /** A red dot on this row (src/ui/dots.ts): something in it not tried yet. Asked as the row is drawn. */
   dot?(row: string): boolean;
   /** This row was chosen (its dot, if any, goes for good). */
@@ -368,6 +371,7 @@ export function createMenu(actions: MenuActions): Menu {
         ...(empire.copy ? [item('empire-copy', 'towns', t('Copy this island to Free build'), empire.copy)] : []),
         ...(empire.rename ? [item('empire-rename', 'paint', t('Rename this island'), empire.rename)] : []),
         ...tail,
+        ...(actions.graphics ? [item('graphics', 'graphics', graphicsLabel(), showGraphics, true)] : []),
         ...(actions.language ? [el('div', { class: 'lc-menu-rule' }), item('language', 'language', t('Language'), showLanguages, true)] : []),
         ...coffeeRows(),
       );
@@ -492,6 +496,31 @@ export function createMenu(actions: MenuActions): Menu {
   };
 
   /** Language, second screen: each language in its own name, the one in use marked. Choosing another saves the town and reloads. */
+  const graphicsName = (g: GraphicsChoice): string => ({ auto: t('Auto'), low: t('Low'), medium: t('Medium'), high: t('High'), ultra: t('Ultra') })[g];
+  /** "Graphics: High", or with the machine's own choice what that is now: "Graphics: Auto · High". */
+  const graphicsLabel = (): string => {
+    const g = actions.graphics!, choice = g.choice();
+    return t('Graphics: {level}', { level: choice === 'auto' ? `${graphicsName('auto')} · ${graphicsName(g.now())}` : graphicsName(choice) });
+  };
+  const showGraphics = (): void => {
+    const g = actions.graphics!, now = g.choice();
+    panel.replaceChildren(
+      el('div', { class: 'lc-confirm lc-choice', attrs: { 'data-ui': 'graphics' } }, [
+        el('p', { text: t('Graphics') }),
+        ...(['auto', ...GRAPHICS] as const).map((level) => {
+          // (The menu stays: she sees the town change behind it, and may try another.)
+          const row = item(`graphics-${level}`, level === now ? 'tick' : 'graphics', level === 'auto' ? `${graphicsName('auto')} · ${graphicsName(g.now())}` : graphicsName(level), () => {
+            g.choose(level);
+            showGraphics();
+          }, true);
+          if (level === now) row.setAttribute('aria-current', 'true');
+          return row;
+        }),
+        back('graphics-back', showItems),
+      ]),
+    );
+  };
+
   const showLanguages = (): void => {
     const language = actions.language!;
     const now = language.current();

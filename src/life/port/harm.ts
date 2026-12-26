@@ -11,7 +11,7 @@ import type { InstanceHandle, LifeStage } from '../api';
 import { fxOf } from '../fx/fx';
 import { flameMesh } from '../mischief/meshes';
 import { place } from '../motion/pose';
-import { lifeLow, phoneSized } from '../quality';
+import { fewer } from '../quality';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
 const SMOKE = { actor: 'puff', variant: 'mist' } as const;
@@ -39,7 +39,7 @@ export class Fires {
 
   /** The most burning at once in one port. */
   private get cap(): number {
-    return phoneSized() || lifeLow() ? 5 : 14;
+    return fewer() ? 5 : 14;
   }
 
   /** Something catches: flames on it for `life` seconds, dying down at the end, and smoke. */
