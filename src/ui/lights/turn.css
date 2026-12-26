@@ -1,0 +1,22 @@
+/* (Home 40) The keys by the pointer (./turn.ts): the other key hints' look (src/ui/ui.css .lc-key), on a slip of paper. */
+.lc-keys-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  gap: 10px;
+  padding: 3px 9px 3px 5px;
+  border: 1.4px solid var(--lc-ink);
+  border-radius: 9px 8px 9px 7px;
+  background: var(--lc-card);
+  color: var(--lc-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none !important;
+}
+.lc-keys-tag[hidden], .lc-keys-tag [hidden] { display: none; }
+.lc-keys-tag .lc-key kbd { min-width: 17px; box-sizing: border-box; text-align: center; background: var(--lc-pick); }
+.lc-keys-tag .lc-mouse { width: 10px; height: 13px; vertical-align: -2px; }
+.lc-lights-map .lc-keys-tag { display: none; }

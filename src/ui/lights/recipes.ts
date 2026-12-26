@@ -131,7 +131,7 @@ export function kindsOf(pieces: readonly RecipePiece[]): { kind: string; n: numb
 /** The finished building's picture: the game's own drawing of it (the first shapes' are in their own folder). */
 export function drawingUrl(entry: string): string {
   const shape = shapeOfEntry(entry);
-  return shape ? `${import.meta.env.BASE_URL}guide/first/${shape}.webp` : pictureUrl(entry);
+  return shape ? `${import.meta.env.BASE_URL}guide/first/${shape}.webp` : pictureUrl(entry, true);
 }
 
 /**

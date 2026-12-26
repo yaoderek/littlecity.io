@@ -15,6 +15,7 @@
 
 import { columnIndex, edgeCells, inColumnBounds, keyX, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import { KINDS, isFloorKind } from '@/core/kinds';
+import { isWhole, wholeCells } from '@/core/whole';
 import type { Role } from '@/core/vocab';
 import { phrase } from '@/core/phrase';
 import type { Edit, EditResult, Terrain, World } from '@/core/world';
@@ -509,6 +510,9 @@ const YES: EditResult = { ok: true };
 const MISTY: EditResult = { ok: false, reason: MIST_REFUSAL };
 const THEIRS: EditResult = { ok: false, reason: THEIRS_REFUSAL };
 
+/** (Home 40) Where a building being turned stands, and where it will. */
+const wholeAll = (e: Edit & { type: 'turnWhole' }): CellKey[] => [e.cell, ...(isWhole(e.kind) ? (wholeCells(e.kind, e.first, e.rot) ?? []) : [])];
+
 /**
  * May the player make this edit, as far as light goes? Placing, erasing, every tool and shaping the land
  * need every column the edit touches clear (an edge piece: both its columns). Mending also may be done on
@@ -530,6 +534,9 @@ export function mayBuild(mask: LightMask, edit: Edit): EditResult {
         for (const i of [...edit.up, ...edit.down]) if (mask.theirs(i % n, Math.floor(i / n))) return THEIRS;
         break;
       }
+      case 'turnWhole':
+        if (wholeAll(edit).some(of)) return THEIRS;
+        break;
       default:
         if ('cell' in edit && of(edit.cell)) return THEIRS;
     }
@@ -545,8 +552,11 @@ export function mayBuild(mask: LightMask, edit: Edit): EditResult {
     case 'eraseFloor':
     case 'setKind':
     case 'setRot':
+    case 'turn':
     case 'paint':
       return at(edit.cell) ? YES : MISTY;
+    case 'turnWhole':
+      return wholeAll(edit).every(at) ? YES : MISTY;
     case 'placeEdge':
     case 'eraseEdge':
       return edgeCells(edit.edge).every(at) ? YES : MISTY;

@@ -106,6 +106,8 @@ export interface GuideEntry {
   how: string;
   /** (Fighting 29) How to get it in the Empire, where that differs. */
   empireHow?: string;
+  /** (Home 40) Its name in an Empire, where that is another building's: it has no statues, and a picture of its own (public/guide/empire). */
+  empireName?: string;
   /** For something that happens by itself: when, in a few words ("Summer, fair weather, by day"; "At dusk"). Shown over `how`. */
   when?: string;
   proof: Proof;
@@ -661,6 +663,8 @@ const LISTED: readonly GuideEntry[] = [
     group: 'stone',
     name: 'Plinth and statue',
     how: 'Put one marble block on a plaza and leave its top empty: it carries a statue, a sundial or an urn.',
+    empireName: 'Plinth of flowers',
+    empireHow: 'Put one marble block on a plaza and leave its top empty: it carries an urn of flowers.',
     proof: { role: 'plinth' },
     seed: 7306,
     build(b) {
@@ -700,6 +704,8 @@ const LISTED: readonly GuideEntry[] = [
     group: 'stone',
     name: 'Obelisk or column',
     how: 'Stack marble three or more blocks high on a single square of a plaza, with nothing touching it: an obelisk with a gilt tip, or, four or more high, sometimes a column with a statue.',
+    empireName: 'Obelisk',
+    empireHow: 'Stack marble three or more blocks high on a single square of a plaza, with nothing touching it: an obelisk with a gilt tip.',
     proof: { role: 'obelisk' },
     seed: 7309,
     build(b) {
@@ -1938,7 +1944,7 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
     id: 'monument',
     group: 'empire',
     name: 'Monument',
-    how: 'Put a Monument on a square or a green where the town can see it: a marble column on its steps, and on top a figure holding up a lamp that burns all night.',
+    how: 'Put a Monument on a square or a green where the town can see it: a marble column on its steps, and on top a gilt lantern that burns all night.',
     proof: { role: 'monument' },
     seed: 7305,
     ground: seaSouth,

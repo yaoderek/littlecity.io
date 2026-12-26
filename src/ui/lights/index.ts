@@ -32,6 +32,8 @@ import { createLightsTray, type LightsTray } from './tray';
 import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
+import { createTakeBack, wentBetween, type Standing, type TakeBack } from './take-back';
+import { createKeysTag, noRoom, turnEdits, turnsStanding, turnWord, type KeysTag } from './turn';
 import { AXE_CURSOR, createFelling, isAxeCursor, type Picker } from './fell';
 import { LIGHTHOUSE_REACH, SMALL_REACH, type Light } from '@/empire/light';
 import { setClaimLook } from '@/render/claim';
@@ -57,7 +59,7 @@ import { goalsOf, isPicked, pick } from '@/life/lights/sea/chart/goals';
 import { seaOf } from '@/life/lights/sea/show';
 import { createMendCursor } from './mend';
 import { createGivesBack, createShownBlocks, type Cards } from './blocks-shown';
-import { blockCardsNow, onBlockCards, onStarsLanded } from '@/life/lights/gold.system';
+import { blockCardsNow, goldComing, onBlockCards, onCoinsLanded, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
 import { isMischiefTool, type ItemId } from '../pieces';
 import { addTapTargets, hitSphere, tapTargetAt, type TapTarget } from '@/life/lights/taps';
@@ -263,6 +265,16 @@ export interface LightsUi {
   harbour?(): Harbourside | null;
   /** An undo, a redo or an erase is done in `act`: the Blocks it gives back are on the bar's count at once. */
   givingBack<T>(act: () => T): T;
+  /** (Home 40) Her building drawn at canvas pixels (x, y), nearer than `limit` (world units from the eye): every cell that goes when she takes it back. */
+  standing?(x: number, y: number, limit?: number): Standing | null;
+  /** (Home 40) The edits that turn a building of hers that stands (null: no room), whether it is one that turns, and the words for it. */
+  turning?(s: Pick<Standing, 'kind' | 'cell'>): Edit[] | null;
+  turns?(kind: Standing['kind']): boolean;
+  readonly words?: { turn: string; noRoom: string };
+  /** (Home 40) The keys by the pointer (null: none). */
+  keys?: KeysTag['show'];
+  /** (Home 40) This block is one she placed. */
+  hers?(b: { seq: number }): boolean;
   /** (Slice 04d) A piece's size when first picked up, if not 1: Garden lays four squares (two by two), a field's patch. */
   startLength?(item: ItemId): number | null;
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
@@ -707,8 +719,8 @@ export function createLightsUi(o: {
   const shipCard = el('div', { class: 'lc-card lc-almanac-card lc-ship-menu-card', attrs: { hidden: '' } }, [shipButton]);
   const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [phone.missions, shipCard, el('div', { class: 'lc-card lc-almanac-card' }, [almanac.button]), logbook.el]);
   // (Home 09) A Discovery is an unlock: Free build's own moment (its words and their motion, a burst of
-  // stars), with what it paid under the name. The coin for its gold rises to the count by itself
-  // (src/life/lights/discovery.system.ts, `coinFrom`); a tap on the words opens the Almanac.
+  // stars), with what it paid under the name. The coins for its gold go to the count by itself
+  // (src/life/lights/discovery.system.ts, `pourGold`); a tap on the words opens the Almanac.
   const unlocks: UnlockNotes | null = view ? createUnlockNotes(view as unknown as TownView, () => (only(almanac), almanac.open())) : null;
   const unlocked = (d: { entry: string; at: CellKey; gold: number; blocks: number }): void => {
     if (!view || !unlocks) return;
@@ -888,7 +900,7 @@ export function createLightsUi(o: {
     only(c);
     c.open();
   };
-  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => openLog(), playable, ...(view ? { aboard: () => aboardOn(view.stage) } : {}) });
+  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => openLog(), playable, ...(view ? { aboard: () => aboardOn(view.stage), coming: () => goldComing(view.stage) } : {}) });
   // (Home 06c) "While you were away": a paper tag under the count, in its column.
   const awayTag = createAwayTag();
   count.el.append(awayTag.el);
@@ -899,16 +911,33 @@ export function createLightsUi(o: {
     count: () => empire().blocks,
     looked: () => o.host.looked?.(),
     owing: () => o.host.owing?.() ?? false,
-    rose: () => (dirty = true),
+    rose: (n) => {
+      dirty = true;
+      takeBack?.blocks(n, cameFrom);
+      cameFrom = [];
+    },
   });
+  // (Home 40) What she takes back flies to the bar (./take-back.ts).
+  const takeBack: TakeBack | null = view ? createTakeBack({ stage: view.stage, hers: (w) => empire().pieces?.(w) ?? [], worldToScreen: (p) => view.worldToScreen(p), root: () => root, tray: () => tray?.el ?? null }) : null;
+  const keysTag = createKeysTag();
+  /** Where the Blocks on their way back stood. */
+  let cameFrom: readonly CellKey[] = [];
   // (Fighting 34) Over the gold itself: how safe it is, in one line.
   count.el.querySelector('[data-ui="gold-open"]')?.addEventListener('pointerenter', (ev) => {
     const now = safetyNow(empire());
     if (now) (ev.currentTarget as HTMLElement).title = safeText(now);
   });
   const cardsNow = (): Cards => (view ? blockCardsNow(view.stage) : { flying: 0, expected: 0 });
+  // (Home 40) The gold bumps as its coins land: at the first, a few times a second while they stream, and at the last.
+  let bumped = 0;
   if (view)
     offs.push(
+      onCoinsLanded(view.stage, (_, last) => {
+        const now = performance.now();
+        if (!last && now - bumped < 160) return;
+        bumped = now;
+        count.bump(true);
+      }),
       onBlockCards(view.stage, (p) => {
         if (shownBlocks.landed(p.landed, empire().blocks, performance.now(), p)) {
           lightsTray.bump();
@@ -945,18 +974,12 @@ export function createLightsUi(o: {
       dirty = true;
       if (b.n > 0 && !view) lightsTray.bump();
     }),
-    // Steady income only ticks the number (Derek 2026-12-09); the coin bumps for one-time pay alone.
-    empire().on('discovered', (d) => {
-      if (d.gold > 0) count.bump(true);
-      unlocked(d);
-    }),
-    empire().on('earned', (p) => p.why !== undefined && p.why !== 'rate' && p.why !== 'auto' && count.bump(true)),
+    empire().on('discovered', unlocked),
     empire().on('traded', () => count.bump(true)),
     empire().on('away', (a) => {
       // (Home 06c) On the shared paper tag, which tills earned, by name; not one bare sum.
       if (a.gold > 0) {
         awayTag.show(a.by, empire().producers());
-        count.bump(true);
       }
     }),
   );
@@ -1112,6 +1135,8 @@ export function createLightsUi(o: {
       else count.el.append(side);
       if (unlocks) r.append(unlocks.el);
       r.append(newBlocks.el);
+      if (takeBack) r.append(takeBack.el);
+      r.append(keysTag.el);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
       if (raidTools) r.append(raidTools.el);
@@ -1244,7 +1269,27 @@ export function createLightsUi(o: {
       const r = view.screenToRay(x, y);
       return r ? guide.partRun(r.origin, r.dir, tray.state.item) : null;
     },
-    givingBack: givesBack.doing,
+    givingBack(act) {
+      const was = o.game.world, e = empire();
+      return givesBack.doing(() => {
+        const done = act(), now = o.game.world;
+        if (now !== was && takeBack && e.hers) {
+          const went = wentBetween(was, now, (b) => e.hers!(b), () => e.pieces?.(was) ?? []);
+          takeBack.specials(went.specials);
+          cameFrom = went.blocks;
+        }
+        return done;
+      });
+    },
+    standing(x, y, limit) {
+      if (!takeBack || !view?.screenToRay || isMap()) return null;
+      return takeBack.under(o.game.world, view.screenToRay(x, y), limit);
+    },
+    turning: (s) => turnEdits(s, { game: o.game, kept: (c) => api.kept!(c), harbour: (shape) => (view ? harboursideOf(view.stage, shape) : null) }),
+    turns: turnsStanding,
+    words: { turn: turnWord(), noRoom: noRoom() },
+    keys: keysTag.show,
+    hers: (b) => empire().hers?.(b) ?? false,
     chop(x, y, pick) {
       if (!felling || !axeOn() || !felling.chop(x, y, pick)) return false;
       hush = { x, y };
@@ -1436,6 +1481,7 @@ export function createLightsUi(o: {
       almanac.dispose();
       phone.dispose();
       newBlocks.dispose();
+      takeBack?.dispose();
       side.remove();
       unlocks?.el.remove();
     },

@@ -13,7 +13,7 @@
 // In chapter 1 there is nothing yet to count: the card holds one line instead, the chapter's goal, and a tap
 // on it opens The town asks. From chapter 2 the goal line peeks out under the count for a few seconds when
 // the goal moves on (`peek`), and never stays. Its words are never stale (./words.ts goalWords). Gold ticks
-// up softly as it arrives (about half a second, however much).
+// up softly as it arrives (about half a second, however much); what pours in as coins comes on as they land (Home 40).
 
 import { t } from '@/i18n';
 import { el } from '../dom';
@@ -77,7 +77,7 @@ export interface Count {
   debug(): { gold: string; rate: string; people: string; goal: string | null };
 }
 
-export function createCount(empire: () => Empire, opts: { openGold(): void; openAsks(): void; playable?(chapter: number): boolean; aboard?(): number }): Count {
+export function createCount(empire: () => Empire, opts: { openGold(): void; openAsks(): void; playable?(chapter: number): boolean; aboard?(): number; /** Gold whose coins have not landed yet (Home 40): the number waits for them. */ coming?(): number }): Count {
   const goldN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'gold' } });
   const peopleN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'people' } });
   const rate = el('span', { class: 'lc-rate', attrs: { 'data-ui': 'rate' } });
@@ -165,8 +165,10 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       // A gain ticks up softly; a spend shows at once.
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (e.gold <= shown) shown = e.gold;
-      else shown = Math.min(e.gold, shown + Math.max(1, (e.gold - shown) * Math.min(1, dt * 8)));
+      // (Home 40: what is still on its way as coins comes on with each that lands.)
+      const coming = opts.coming?.() ?? 0, have = Math.max(0, e.gold - coming);
+      if (have <= shown) shown = have;
+      else shown = Math.min(have, shown + Math.max(1, (have - shown) * Math.min(1, dt * (coming > 0 ? 24 : 8))));
       set(goldN, goldText(shown));
       // (Home 02, seen: the gold only once the town knows gold; Home 06a: and has had some, so the count comes
       // with the first load sold.) (Home 10: the rate beside it, inside the gold's own button: it comes and goes

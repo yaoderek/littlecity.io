@@ -499,8 +499,6 @@ function listen(st: State, e: Empire): void {
     e.on('joined', () => moment(st, 'won')),
     e.on('chapter', () => moment(st, 'won')),
     e.on('raidEnded', ({ repelled }) => raid(repelled)),
-    // (Steady income makes no sound: only what is paid once.)
-    e.on('earned', ({ at, why }) => void (why !== 'rate' && why !== 'auto' && play(st, 'coin', cellAt(at)))),
     e.on('traded', () => play(st, 'coin', null, { wait: 0.1 })),
   ];
 }
@@ -526,6 +524,7 @@ function make(st: State): void {
   st.desk.want('town');
   st.desk.want('hand');
   st.off.push(hearHands((id, o) => void (empireOf(st.stage) && play(st, id, null, o))));
+  st.desk.want('coins');
   // (For tests, pictures and the console, beside the shell's other handles.)
   const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
   if (lc) lc.sound = soundOf(st.stage);

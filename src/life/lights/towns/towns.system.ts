@@ -47,7 +47,7 @@ import { Keeper, laneOf } from '@/empire/voyage/keepoff';
 import { SeaRoute } from './trader';
 import { hullOf } from '@/empire/voyage/sailing';
 import { seaOf } from '../sea/show';
-import { coinUpAt } from '../gold.system';
+import { coinsFromCell } from '../gold.system';
 import { groundY, Paths } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker } from '../walker';
@@ -496,8 +496,7 @@ function startLoad(st: State, show: TownsShow, l: LoadToCarry): void {
         tr.deck++;
         if (i === 0 && !play.done) {
           play.reached(1);
-          // (Home 10) One coin, the same as every paying click's; the rules' pay at the journey's end raises no second.
-          if (l.g.gold > 0) coinUpAt(st.stage, shore, l.g.stops[l.g.stops.length - 1]);
+          if (l.g.gold > 0) coinsFromCell(st.stage, l.g.stops[l.g.stops.length - 1]!, shore);
         }
       } }));
     const home = board.homeStep(p, { tag: 'lights:load-home', linger: 0.3, load: null });
@@ -519,7 +518,7 @@ function stepLoads(st: State, show: TownsShow, dt: number): void {
     c.play.step(dt, alone);
     if (alone && c.play.done && !was && show.trader) {
       show.trader.deck++;
-      if (c.play.g.gold > 0) coinUpAt(st.stage, shoreCell(st, show), c.play.g.stops[c.play.g.stops.length - 1]);
+      if (c.play.g.gold > 0) coinsFromCell(st.stage, c.play.g.stops[c.play.g.stops.length - 1]!, shoreCell(st, show));
     }
     // The hands are home (or were called away): anything not told is told now.
     if (!alone && !going && !c.play.done) c.play.finish();

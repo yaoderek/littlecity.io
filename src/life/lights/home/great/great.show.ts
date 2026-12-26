@@ -109,6 +109,7 @@ function dust(stage: LifeStage, seed: number, s: Site, kind: WaterKind): void {
 }
 
 interface Work extends GreatWork {
+  seq: number;
   /** When it was set down (this system's clock); long ago for what stood already. */
   at: number;
   dusted: number;
@@ -158,8 +159,10 @@ function look(st: State): void {
       const cells = wholeCells(kind, c, b.rot as Dir4);
       if (!cells?.every((q) => shape.world.blocks.get(q)?.kind === kind && !shape.world.blocks.get(q)!.ruin)) continue;
       const old = was?.get(c), site = siteOf(kind, c, b.rot as Dir4);
+      // (Home 40) Turned: the very same blocks. It stands, and does not go up again.
+      const stood = was === null || [...was.values()].some((x) => x.seq === b.seq);
       const same = old?.kind === kind && old.site.dx === site.dx && old.site.dz === site.dz;
-      now.set(c, same ? old : { kind, first: c, site, done: was === null, at: was === null ? -99 : st.clock, dusted: was === null ? 4 : 0, folk: [], lift: null });
+      now.set(c, same ? old : { kind, first: c, seq: b.seq, site, done: stood, at: stood ? -99 : st.clock, dusted: stood ? 4 : 0, folk: [], lift: null });
       // The town's small boats go round it.
       shutWater(shape.facts, cells.map((q) => columnIndex(keyX(q), keyZ(q))));
     }

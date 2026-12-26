@@ -615,6 +615,11 @@ export interface Empire {
    * asked here (the Light owner's `mayBuild`). Nothing is spent until the edits are seen in `see()`.
    */
   allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' | 'gold' };
+  /** (Home 40) May the town go to `to` by an undo or a redo: what it takes back counted for what it lays again. */
+  affords?(to: World): { ok: true } | { ok: false; why: 'blocks' | 'special'; piece?: SpecialPiece };
+  /** (Home 40) This block is one she placed (not the world's own); and all of those a world holds, in its order. */
+  hers?(b: { seq: number }): boolean;
+  pieces?(w: World): readonly CellKey[];
   buyBlocks(n: number): boolean;
   buySpecial(piece: SpecialPiece): boolean;
   /** Gather a ripe bonus: a tap (paid now, at the crop), or a barn (by itself: paid now, why 'auto'). */

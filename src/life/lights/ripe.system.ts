@@ -11,7 +11,7 @@
 //              do it where it grows (mow, pick, haul the net) and take it home (`gathering.stops`: since
 //              Platform 29 only the crop itself; nothing is carried to a stall). It was paid at the
 //              tap and its coin has risen already: one, from the bubble, every time (Home 10, 10b;
-//              gold.system.ts coinFrom); carrying it in pays nothing more
+//              gold.system.ts coinsFrom); carrying it in pays nothing more
 //   nobody     a town with nobody free to go (or a test without a board): the goods are taken along the
 //              stops at a walk's pace all the same (a job's pay, or an old save's load, rises at the end)
 //
@@ -39,7 +39,7 @@ import { raidsOf } from '../raid/raids';
 import type { Board, Chain, PlanStep } from '../town/board';
 import { reaches } from '../town/hands';
 import { empireOf, type Gathering, type ProducerKind, type Ripe, type TownEmpire } from './empire';
-import { coinFrom, TOKEN } from './gold.system';
+import { coinsFrom, TOKEN } from './gold.system';
 import { addTapTargets, hitSphere, type TapTarget } from './taps';
 import { capFor, facingCamera, MeshPool, rough, standAt, zoomScale } from './view';
 
@@ -325,10 +325,9 @@ export function tapRipe(stage: LifeStage, key: string): boolean {
   st.pops.push({ x: b.x, y: b.y, z: b.z, age: 0 });
   const g = e.gather(key, 'tap');
   if (!g) return false;
-  // (Home 10) A click that pays raises its coin at the click, from the bubble, every time. (Home 10b) The
-  // rules paid it just now, at the crop's cell (`stops[0]`): that pay raises no second coin.
+  // Its coins pour from the bubble she clicked: the rules paid just now, at the crop's cell (`stops[0]`).
   if (g.gold > 0) {
-    coinFrom(stage, b.x, b.y, b.z, g.stops[0]);
+    coinsFrom(stage, g.stops[0]!, b.x, b.y, b.z);
     st.firsts++;
   }
   st.list = st.list.filter((q) => q.key !== key);

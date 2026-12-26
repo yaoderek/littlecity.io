@@ -85,6 +85,11 @@ export interface Ctx {
   /** A piece given (a one-time gift: a lighthouse's): `n` more of it held, in her tray whatever the chapter. */
   givePiece(p: SpecialPiece, n?: number): void;
   writeOff(c: Cost): void;
+  /** (Home 40) Ruins written off in this sitting, by cell: standing again (their erasing undone), their cost is put right. */
+  readonly writtenOff: Map<CellKey, { cost: Cost; seq: number }>;
+  returning(to: World): Cost & { specials: Partial<Record<SpecialPiece, number>> };
+  /** (Home 40) An undo or a redo to `to` leaves her nothing she could not pay for. */
+  affords(to: World, more?: number): { ok: true } | { ok: false; why: 'blocks' | 'special'; piece?: SpecialPiece };
   specialPrice(p: SpecialPiece): number;
   blockPrice(n: number): number;
   allows(edits: readonly Edit[]): { ok: true; edits: readonly Edit[] } | { ok: false; why: 'blocks' | 'special' | 'gold' };
