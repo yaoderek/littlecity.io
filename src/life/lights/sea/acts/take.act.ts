@@ -6,6 +6,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import duel, { DUEL } from '../../fighting/duel/duel.rules';
 import lines from '../../fighting/duel/duel.lines';
 import { defineAct, type ActWorld } from './act';
+import { aloft } from '../glider/aloft';
 import gun, { type GunHer } from './gun.rules';
 
 const craftOf = (w: ActWorld): GunHer['craft'] => (w.voyage as { craft?: GunHer['craft'] }).craft ?? { kind: 'first', ship: null };
@@ -17,7 +18,7 @@ export default defineAct({
     if (!d) return [];
     // (Where she is, as the gun's act tells it: the duel reads her from there.)
     const b = w.voyage.boat;
-    if (w.voyage.helm !== false) contentOf(w.empire, gun)?.her({ x: b.x, z: b.z, heading: b.heading, craft: craftOf(w) });
+    if (w.voyage.helm !== false && !aloft(w.empire)) contentOf(w.empire, gun)?.her({ x: b.x, z: b.z, heading: b.heading, craft: craftOf(w) });
     return d.prizes().map((p) => ({ id: p.id, x: p.x, z: p.z, reach: DUEL.board, r: 1.6 }));
   },
   word: () => lines.line('duel.take'),

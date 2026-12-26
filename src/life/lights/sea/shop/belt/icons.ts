@@ -7,7 +7,12 @@ const INK = 'stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" st
 const IRON = '#45434a', WOOD = '#b8783e', RED = '#c8463a', CREAM = '#f7ecd2', SEA = '#5a8fc0', GOLD = '#e8b440';
 const WAVE = (y: number): string => `<path d="M2 ${y}c2 0 2-1.3 4-1.3s2 1.3 4 1.3 2-1.3 4-1.3 2 1.3 4 1.3 2-1.3 4-1.3" fill="none" stroke="${SEA}" stroke-width="1.4" stroke-linecap="round"/>`;
 
-export const BELT_ART: Readonly<Record<NewGear | 'firework', string>> = {
+export const BELT_ART: Readonly<Record<NewGear | 'firework' | 'glider', string>> = {
+  // (Fighting 41) A glider banking: a striped canvas wing on its ribs, the flyer under it.
+  glider:
+    `<path d="M2 13.2C6 6.800 13 4.200 22 4.600c-1.600 4-4.600 7.200-8.600 9.200-1.400-1.800-3-2.200-4.400-.8-2.200-1.400-4.600-1.200-7 .2z" fill="${CREAM}" ${INK}/>` +
+    `<path d="M9.400 7.200c2.400-1.300 5-2.100 7.900-2.400-1 3.700-2.500 6.600-4.600 8.200-1.100-1-2.400-1-3.700 0-.4-1.900-.3-3.800.4-5.800z" fill="${RED}" ${INK}/>` +
+    `<path d="M9 13l-1.200 5.200M13.400 13.800l-2.600 5" fill="none" stroke="currentColor" stroke-width="1"/><path d="M4.600 20.600l6-2.600" fill="none" stroke="${SEA}" stroke-width="3.400" stroke-linecap="round"/><circle cx="12.600" cy="17" r="1.700" fill="#e8b48f" ${INK}/>`,
   // (Fighting 41) A firework rocket on its stick: a striped paper body, a red cap, sparks at its tail, a burst behind it.
   firework:
     `<path d="M17.6 12.4v3M22 17l-2.6-1.4M13.2 17l2.6-1.4M17.6 22.400v-3M21.400 13.600l-1.700 1.700M13.800 21.200l1.700-1.700M21.400 21.200l-1.700-1.700" fill="none" stroke="#e06a9a" stroke-width="1.6" stroke-linecap="round"/><circle cx="17.600" cy="17.400" r="1.100" fill="#ffc845"/>` +
@@ -71,4 +76,4 @@ export const BELT_ART: Readonly<Record<NewGear | 'firework', string>> = {
     `<path d="M2 4.600c5 3.600 15 3.600 20 0" fill="none" ${INK}/><path d="M6 6.600v1.800M12 7.300v2.300M18 6.600v1.800" fill="none" ${INK}/>` +
     `<ellipse cx="6" cy="11.400" rx="2.800" ry="3.200" fill="#f0846a" ${INK}/><ellipse cx="12" cy="13" rx="2.900" ry="3.400" fill="#ffd96e" ${INK}/><ellipse cx="18" cy="11.400" rx="2.800" ry="3.200" fill="#6cc4b4" ${INK}/><path d="M6 14.600v2M12 16.400v2M18 14.600v2" fill="none" stroke="currentColor" stroke-width="1"/>`,
 };
-export const beltIcon = (id: NewGear | 'firework'): string => `<svg class="lc-gear-ico" viewBox="0 0 24 24" aria-hidden="true">${BELT_ART[id]}</svg>`;
+export const beltIcon = (id: NewGear | 'firework' | 'glider'): string => `<svg class="lc-gear-ico" viewBox="0 0 24 24" aria-hidden="true">${BELT_ART[id]}</svg>`;

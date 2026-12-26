@@ -314,6 +314,7 @@ const GEAR_AT: Record<Exclude<Fitting, Worn | 'dye'>, { t: number; side: number;
   fire: { t: 0.28, side: 0, size: 1, deck: true },
   // (Fighting 41: never fitted, so never drawn.)
   firework: { t: 0.2, side: 1, size: 1 },
+  glider: { t: 0.2, side: 1, size: 1 },
   spear: { t: 0.8, side: 0, size: 1, deck: true },
   mortar: { t: 0.58, side: 0, size: 1.15, deck: true },
   figurehead: { t: 1, side: 0, size: 0.9 },
