@@ -22,9 +22,10 @@ export default defineScene({
     sweep(st.field, { x: berth.x, z: berth.z }, { x: at.x, z: at.z }, sightOf('cog'));
     st.look();
     const cogs = contentOf(st.e, fleet)!.ships().filter((s) => s.ship !== 'first');
-    // WRITTEN: one has been in a fight.
+    // WRITTEN: one has been in a fight; the Sky Village near by was met before (its film took the first key pressed).
     const s = st.e.snapshot() as unknown as { content: Record<string, Record<string, unknown>> };
     s.content.duel = { ...s.content.duel, hits: { [cogs[1]!.key]: HURT } };
+    s.content.films = { seen: { 'wonder-sky-village': { x: at.x, z: at.z, heading: at.heading } } };
     st.e = st.fresh(s as unknown as Record<string, unknown>);
     const f = contentOf(st.e, fleet)!, spots = [at, ...astern(st, at.x, at.z, at.heading, 2, 4, 6)];
     cogs.forEach((c, i) => spots[i] && f.lay(c.ship, spots[i]!.x, spots[i]!.z, at.heading));

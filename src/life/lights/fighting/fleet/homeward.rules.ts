@@ -7,7 +7,7 @@
 // fleet", calls her off.
 // (Sea 48) Her way is laid over the whole sea (src/empire/voyage/way-home.ts), round the land and off every gun
 // (./guns-known.ts), and sailed leg by leg; laid again when something is built across it or she has made no way for
-// `again` seconds. After `giveUp`, or where no water leads home, she lies where she is.
+// `again` seconds, or when a patrol has come across it. After `giveUp`, or where no water leads home, she lies where she is.
 // Its bag: who is on her way; loaded again, they sail on (their ways laid anew).
 
 import { hyp } from '@/core/hyp';
@@ -21,7 +21,7 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { recallShip } from '@/empire/lights/sea/rules';
 import { battleOf } from '../mate/danger';
 import { FLEET_FIGHT, fleetOf, type FleetShip, type FleetShipView } from './fleet.rules';
-import { gunsKnown } from './guns-known';
+import { gunsKnown, patrolAhead } from './guns-known';
 
 export const HOMEWARD = {
   /** Columns from her berth at which she is let go to come in. */
@@ -35,6 +35,9 @@ export const HOMEWARD = {
   giveUp: 60,
   /** Columns from a leg's end at which she turns onto the next. */
   turn: 2.5,
+  /** A patrol seen this many columns ahead on her way: it is laid again round it, no oftener than every `wary` seconds. */
+  ahead: 45,
+  wary: 5,
 } as const;
 
 /** Where she is to lie. */
@@ -61,6 +64,8 @@ export interface Homeward {
   may(ship: FleetShip): boolean;
   /** The way home from a place for a hull this broad, worked out a piece a call: undefined, not done yet; the ends of its legs; null, no water leads there. */
   way(from: Point, to: Point, beam: number): () => Point[] | null | undefined;
+  /** A patrol has come across what is left of this way: lay it again. */
+  wary(from: Point, legs: readonly Point[]): boolean;
   /** Ships on their way that a foe came at, in order: one entry a journey. */
   readonly met: readonly FleetShip[];
   /** The shell tells where each ship's berth is, and where a trading ship is drawn. */
@@ -181,6 +186,7 @@ export default defineRules<HomewardBag, Homeward>({
         return !!trading(ship) || (!!v && v.out && !v.helm && v.lies !== 'home' && !bag.ships.includes(ship));
       },
       way,
+      wary: (from, legs) => patrolAhead(ctx, from, legs, HOMEWARD.ahead),
       met,
       berth,
       berths: (fn, drawn) => void ([berthOf, drawnOf] = [fn, drawn ?? null]),
@@ -230,7 +236,7 @@ export default defineRules<HomewardBag, Homeward>({
             else w = undefined;
           }
           const p = best.get(ship);
-          if (!w || (p && s.played - Math.max(p.at, p.laid) > HOMEWARD.again)) {
+          if (!w || now?.ship === ship || (p && (s.played - Math.max(p.at, p.laid) > HOMEWARD.again || (s.played - p.laid > HOMEWARD.wary && api.wary(v, w.legs.slice(w.i)))))) {
             // (She sails on by the way she has, or lies, till the new one is laid.)
             now ??= { ship, more: way(v, b, hullOf(v.kind as CraftKind)[1]), sea };
             const legs = now.ship === ship ? now.more() : undefined;

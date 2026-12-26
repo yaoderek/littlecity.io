@@ -1040,7 +1040,7 @@ export function createDockUi(o: {
     // (Sea 48) Her hull fills as she mends, in place: the buttons under it are not made anew.
     const hullNow = (): void => {
       if (!hoverHull) return;
-      const w = wholeOf(o.empire(), s.ship, s.kind), wide = `${Math.round(Math.min(1, (w.share * st.hull.of) / full.hull) * 100)}%`, num = `${st.hull.left}/${st.hull.of}`;
+      const w = wholeOf(o.empire(), s.ship, s.kind), wide = `${Math.round(w.share * 100)}%`, num = `${st.hull.left}/${st.hull.of}`;
       const fill = hoverHull.querySelector<HTMLElement>('.lc-ship-bar-fill')!, n = hoverHull.querySelector<HTMLElement>('.lc-ship-hover-num')!, mark = hoverHull.querySelector<HTMLElement>('.lc-mend-mark')!;
       if (fill.style.width !== wide) fill.style.width = wide;
       if (n.textContent !== num) n.textContent = num;
@@ -1072,7 +1072,8 @@ export function createDockUi(o: {
       row('hover-card', lines.line('dock.upgrade'), 'click', () => void api.openShip(s.ship)),
     ];
     hoverEl.dataset.ship = String(s.ship);
-    hoverHull = statRow(lines.line('dock.hull'), st.hull.left, full.hull, `${st.hull.left}/${st.hull.of}`);
+    // (How whole she is, not how her hull is beside the best there is: this is where a hurt ship is seen.)
+    hoverHull = statRow(lines.line('dock.hull'), st.hull.left, st.hull.of, `${st.hull.left}/${st.hull.of}`);
     hoverHull.firstElementChild!.append(el('span', { class: 'lc-mend-mark', html: HAMMER, attrs: { hidden: '' } }));
     hoverEl.replaceChildren(
       el('p', { class: 'lc-ship-hover-head' }, [el('span', { class: 'lc-ship-name', text: dockName(s.ship) }), el('span', { class: 'lc-dock-kind', text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : dockKindWord(s.kind) })]),

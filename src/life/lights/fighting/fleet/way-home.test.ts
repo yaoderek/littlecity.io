@@ -1,4 +1,4 @@
-// (Sea 48) The way home from ten far places of the real world: over water all the way, and outside every gun's reach.
+// (Sea 48) A whole voyage home past the Red Sails' patrol; and the way home from ten far places of the real world: over water all the way, and outside every gun's reach.
 import '@/life/lights/towns/grow';
 import { expect, test } from 'vitest';
 import { readyScene } from '@/app/lights-ready';
@@ -7,6 +7,8 @@ import { defineScene, type SceneKit } from '@/app/ready/scene';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import { homeBerth } from '@/life/lights/sea/scenes';
 import wonderGuns, { WGUN } from '../wonder-guns/wonder-guns.rules';
+import duel from '../duel/duel.rules';
+import fleet from './fleet.rules';
 import homeward from './homeward.rules';
 
 const FAR: readonly [number, number][] = [[589, 345], [745, 454], [573, 721], [500, 928], [230, 751], [39, 865], [12, 237], [12, 45], [639, 12], [919, 190]];
@@ -44,4 +46,31 @@ test('home from ten far places', { timeout: 120_000 }, async () => {
     },
   }));
   expect(looked).toBe(FAR.length);
+});
+
+test('home across a patrol\u2019s lane, unseen: she goes by behind it', { timeout: 60_000 }, async () => {
+  await loadContentRules();
+  let hits = -1, home = false;
+  readyScene('fleet', 7, 1_700_000_000_000, [], defineScene({
+    id: 'past', name: '', sees: '', from: 'fleet',
+    make({ st, look }: SceneKit) {
+      tellSea(st);
+      const f = contentOf(st.e, fleet)!, h = contentOf(st.e, homeward)!, b = homeBerth(st, 7);
+      h.berths(() => b);
+      f.moor(b.x, b.z);
+      let t = 0;
+      const step = (): void => void st.e.tick((t += 0.1) * 1000, t);
+      for (let i = 0; i < 5; i++) step();
+      f.lay(1, 184.5, 386.5, 90);
+      step();
+      expect(h.send(1)).toBe('sent');
+      while (h.going(1) && t < 300) {
+        step();
+        hits = Math.max(hits, contentOf(st.e, duel)!.hull({ kind: 'cog', ship: 1 }).hits);
+      }
+      home = f.ships().find((s) => s.ship === 1)?.lies === 'home';
+      return look;
+    },
+  }));
+  expect([home, hits]).toEqual([true, 0]);
 });

@@ -16,7 +16,7 @@ import { hullBar, wholeOf } from '../mends/hull-bar';
 import lines from './homeward.lines';
 import type { FleetShip, FleetShipView } from './fleet.rules';
 import { homeAct, homeState, homeWord } from './home-acts';
-import homewardRules from './homeward.rules';
+import homewardRules, { HOMEWARD } from './homeward.rules';
 
 const COURSE = 'home';
 /** Seconds she tries for a berth by the pier before she only lies off it. */
@@ -44,11 +44,13 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
   layer.appendChild(tag);
   /** Her own way: being laid, sailed, or coming in to a berth; the ship that sails it. */
   let laying: ReturnType<NonNullable<ReturnType<typeof rules>>['way']> | null = null;
+  /** The way she sails now, and seconds since it was laid. */
+  let on: { legs: readonly { x: number; z: number }[]; t: number } | null = null;
   let sails: FleetShip | null = null, berthing = 0, left: { ship: FleetShip; t: number } | null = null;
   const rules = () => contentOf(o.empire, homewardRules);
   const mine = (): FleetShip | null => (voyage.craft.kind === 'dinghy' ? null : voyage.craft.ship ?? 'first');
   const stop = (): void => {
-    laying = sails = null;
+    laying = sails = on = null;
     berthing = 0;
     if (voyage.course?.id === COURSE) voyage.setCourse(null);
   };
@@ -105,6 +107,7 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
           o.say(lines.line('homeward.none'));
         } else if (legs && b) {
           laying = null;
+          on = { legs, t: 0 };
           voyage.setCourse({ id: COURSE, x: b.x - 0.5, z: b.z - 0.5, legs });
         }
       } else if (sails !== null && berthing > 0) {
@@ -114,6 +117,12 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
         else if (Math.abs(voyage.steer) > 0.3 || Math.abs(voyage.throttle) > 0.3 || berthing <= 0) stop();
         else voyage.moor();
       } else if (sails !== null && voyage.course?.id !== COURSE) stop();
+      else if (on && (on.t += dt) > HOMEWARD.wary) {
+        // (A patrol has come across her way: laid again round it.)
+        on.t = 0;
+        const at = voyage.boat, near = on.legs.map((l) => Math.hypot(l.x - at.x, l.z - at.z)), b = rules()?.berth('first');
+        if (b && rules()!.wary(at, on.legs.slice(near.indexOf(Math.min(...near))))) laying = rules()!.way(at, b, hullOf(voyage.craft.kind)[1]);
+      }
       // ── the ship pointed at ──
       const s = pointed ? homeState(o.empire, pointed.ship) : null;
       who = s && at ? pointed!.ship : null;
