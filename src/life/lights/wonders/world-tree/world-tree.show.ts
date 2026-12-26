@@ -13,7 +13,7 @@ import type { ShapePlan } from '@/resolve/plan';
 import { slotBox, slotOf } from '@/world/big/chart';
 import { Body, tellTree, type Look } from './body';
 import { Lively } from './life';
-import { BONE } from './shape';
+import { BONE, C } from './shape';
 
 /** Drawn finely within this many columns of the eye (and, once it is, till this many); it moves within this many. */
 const NEAR = 175, KEEP = 200, MOVES = 230;
@@ -60,19 +60,20 @@ export default defineSystem<State>({
   update(st, dt, signals) {
     const shape = st.shape;
     if (!shape || !empireOf(st.stage)) return;
+    const slot = slotOf('world-tree');
+    if (!slot) return;
+    const [x0, z0] = slotBox(slot), far = away(x0 + C + 0.5, z0 + C + 0.5);
     if (!st.body) {
-      if (st.sought === shape) return;
+      if (st.sought === shape || far > FIRST) return;
       st.sought = shape;
       const bones = bonesIn(shape);
       if (!bones) return;
-      const [x0, z0] = slotBox(slotOf('world-tree')!);
       tellTree(st.stage, (st.body = new Body(st.stage, bones, shape, x0, z0)));
       st.hollow = new Hollow(st.stage, bones);
     }
-    const b = st.body, far = away(b.x, b.z);
+    const b = st.body;
     st.near = far < (st.near ? KEEP : NEAR);
     const look: Look = !st.near ? 'far' : phoneSized() || lifeLow() ? 'phone' : 'near';
-    if (!b.made && far > FIRST) return;
     b.sync(shape);
     b.step(dt, look, signals, far < MOVES);
     // (Its bones stand for it till it is made.)
