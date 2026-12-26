@@ -18,7 +18,8 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { mortarDue } from '@/empire/lights/fighting/mortar-due';
 import { hersIn } from '@/empire/lights/shared/own';
-import { skyAt } from '@/empire/lights/sky';
+import { clearDayIn } from '@/empire/lights/sky';
+import { skyOver } from '@/empire/lights/fighting/sky-over';
 import { GUNS } from '../town-attack/town-attack.rules';
 
 /** Gold for a step up, by what it becomes. */
@@ -59,6 +60,8 @@ export type HarbourStep = 'no' | 'place' | 'upgrade' | 'meet' | 'mortar' | 'done
 const STEPS: readonly HarbourStep[] = ['no', 'place', 'upgrade', 'meet', 'mortar', 'done'];
 /** Seconds from her first grown gun to the raid it meets, at the least; it comes with the day still young. */
 const MEET_IN = 60;
+/** The most of the day gone as it comes. */
+const MEET_DAY = 0.75;
 /** Raids up to which that one is a light brig alone: a town that has seen more is met by whatever comes. */
 const MEET_LONE = 5;
 
@@ -115,12 +118,8 @@ export default defineRules<{ step: HarbourStep }, TownGuns>({
           else if (s === 'upgrade' && grown) {
             to('meet');
             const r = ctx.s.raid, lone = r.count <= MEET_LONE;
-            if (lone && r.nextAt !== null) {
-              // (Seen coming: by day, soon, with the light to last it out.)
-              let t = ctx.s.played + MEET_IN;
-              for (let i = 0; i < 600 && !(skyAt(t).part === 'day' && skyAt(t).progress < 0.6); i++) t += 5;
-              r.nextAt = Math.min(r.nextAt, t);
-            }
+            // (Seen coming: by day, soon, with the light to last it out.)
+            if (lone && r.nextAt !== null) r.nextAt = Math.min(r.nextAt, ctx.s.played + clearDayIn(skyOver(ctx), MEET_IN, MEET_DAY));
             return { lone };
           }
           return null;

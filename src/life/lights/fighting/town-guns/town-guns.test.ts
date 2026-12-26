@@ -2,6 +2,7 @@
 import { expect, test } from 'vitest';
 import type { CellKey } from '@/core/grid';
 import { createEmpire } from '@/empire/lights-api';
+import { clearDayIn } from '@/empire/lights/sky';
 import { contentOf } from '@/empire/lights/shared/content';
 import { GUARDS, SIZES, townBySea } from '../town-attack/harness';
 import rules, { UPGRADE } from './town-guns.rules';
@@ -38,8 +39,11 @@ test('the harbour’s mission goes on from any save, and never waits for what ha
   api.pay(cell);
   blocks.set(cell, { ...blocks.get(cell)!, kind: 'longgun' });
   t.ctx.world = { ...t.ctx.world!, blocks };
+  // By the sky she sees, whatever the seconds played say: at midday it comes in a minute, in the evening it waits for morning.
+  t.e.sky('day', 0.4);
   expect(api.look()).toEqual({ lone: true });
-  expect(s.raid.nextAt).toBeLessThan(9000);
+  expect(s.raid.nextAt! - s.played).toBe(60);
+  expect([clearDayIn({ part: 'dusk', progress: 0 }, 60, 0.75), clearDayIn({ part: 'day', progress: 0.9 }, 60, 0.75)]).toEqual([210, 237]);
   expect(api.asks).toBeNull();
   expect(api.gotOne()).toBe(true);
   expect(api.gotOne()).toBe(false);

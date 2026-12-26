@@ -12,6 +12,7 @@ import { ASSAULT, FORT_REBUILD, FORTS, MEND, RAID, SHIP_WAR } from '../tuning';
 import { assaultRaider, bossFight, chooseRaider, FIGHTING_BAG, fightingBag, heldHard, leadOf, nextIn, raiderOfRaid, raidSize, readFightingBag, seaAttacksOf, theftOf } from './raids';
 import { endLine, isOutcome, type RaidOutcome } from './raid-plan';
 import { assaultSize } from './war';
+import { toldSky } from './sky-over';
 import { foesApi, installFoes } from './foes';
 import { isWorlds } from '../shared/own';
 import { dropUpgrades } from '../sea/upgrades';
@@ -51,6 +52,7 @@ export function installFighting(ctx: Ctx): void {
   const homeSky = ctx.sky;
   ctx.sky = (part, progress) => {
     held.part = part;
+    toldSky(ctx, part, progress);
     homeSky(part, progress);
   };
   /** Where the raiders come from: beyond the edge of the player's light, on a bearing from the seed. */
