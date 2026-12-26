@@ -353,7 +353,7 @@ BALANCE = dict(night=-1, storm=-1, under=-1, terror=-1.5, breath=0, wave=1.5, fa
 def held_back(x, tail):
     """Where the film stops, what rings stops too (a hall would run on through the silence)."""
     t = np.arange(len(x)) / SR
-    g = np.interp(t, [0, AT.out, AT.out + .35, AT.wind - .3, AT.wind, AT.blow - .13, AT.blow - .05, AT.blow - .004, AT.hang - .02, AT.hang + .2, AT.draw, AT.thrown, AT.lands - .09, AT.lands - .05, AT.lands - .004, AT.falls - .16, AT.falls - .09, AT.falls - .004], [1, 1, .3, .3, 1, 1, tail, 1, 1, tail, .7, 1, 1, .4, 1, 1, tail, 1])
+    g = np.interp(t, [0, AT.out, AT.out + .35, AT.wind - .3, AT.wind, AT.blow - .13, AT.blow - .05, AT.blow - .004, AT.hang - .02, AT.hang + .2, AT.draw, AT.thrown, AT.lands - .09, AT.lands - .05, AT.lands - .012, AT.lands, AT.falls - .16, AT.falls - .09, AT.falls - .012, AT.falls], [1, 1, .3, .3, 1, 1, tail, 1, 1, tail, .7, 1, 1, .4, .4, 1, 1, tail, tail, 1])
     return x * g[:, None].astype(np.float32)
 
 

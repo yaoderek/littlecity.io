@@ -23,7 +23,7 @@ const from = Math.round(Number(flags.from ?? 0) * fps), to = Math.round(Number(f
 const server = flags.base ? { url: String(flags.base), close: async () => {} } : await startServer(), browser = await launchBrowser(['--mute-audio']);
 try {
   const { page } = await openPage(browser, `${server.url}/?empire=new&seed=7&openingAt=${from / fps}`, { width: Number(flags.width ?? 1280), height: Number(flags.height ?? 720) });
-  await page.waitForFunction(() => window.__lcOpening?.up() && !document.querySelector('.lc-loading'), null, { timeout: 90000, polling: 200 });
+  await page.waitForFunction(() => window.__lcOpening?.up() && !document.querySelector('.lc-loading'), null, { timeout: 240000, polling: 500 });
   const t0 = Date.now();
   for (let k = from; k < to; k++) {
     await page.evaluate((s) => new Promise((ok) => { window.__lcOpening.seek(s); let n = 0; const f = () => (++n > 2 ? ok() : requestAnimationFrame(f)); f(); }), k / fps);
