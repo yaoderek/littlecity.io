@@ -13,6 +13,24 @@
   ],
   "cards": [
     {
+      "id": "home-39",
+      "title": "A town that works together",
+      "area": "Start & economy",
+      "ref": "Home 39",
+      "state": "building",
+      "what": "Houses joined by road make shops and banks pay more. Bigger fields and orchards pay more. Gold per minute everywhere.",
+      "links": []
+    },
+    {
+      "id": "home-40",
+      "title": "Good hands",
+      "area": "Start & economy",
+      "ref": "Home 40",
+      "state": "building",
+      "what": "Undo and right-click give everything back. R turns what stands, and says so. No statues. Coins pour out by how much you earned.",
+      "links": []
+    },
+    {
       "id": "town-by-force",
       "title": "Take a town by force",
       "area": "Fighting",
