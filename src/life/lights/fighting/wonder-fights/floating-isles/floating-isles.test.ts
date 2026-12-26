@@ -1,13 +1,23 @@
 // The Floating Isles' fight (Fighting 25): what a save holds of it is read, an old conquest and a broken bag alike.
 import { describe, expect, test } from 'vitest';
+import { WONDER_MENDS } from '../fights';
 import { fightSea, type FightSea, type FightSeaOptions } from '../fight.sea';
 import isles, { type Isles } from './floating-isles.rules';
-import { MIDDLE } from './place';
+import { MIDDLE, RING } from './place';
 
 type Sea = FightSea<Isles>;
 const sea = (o: Partial<FightSeaOptions> = {}): Sea => fightSea<Isles>(isles, { slot: 'floating-isles', at: { x: MIDDLE.x - 12, z: MIDDLE.z - 38, heading: 180 }, ...o });
 
 describe('the Floating Isles', () => {
+  test('she sails off: a chain half through is whole again after a minute; an isle down stays down', () => {
+    const s = sea(), [a, b] = RING.map((h) => h.i) as [number, number];
+    s.api.lay({ [a]: 1, [b]: 0.5 });
+    s.run(5);
+    s.boat.z = MIDDLE.z - 100;
+    s.run(WONDER_MENDS + 8);
+    expect([s.api.now.chains[a], s.api.now.chains[b], s.api.now.down]).toEqual([1, 0, [a]]);
+  });
+
   test('an old save that had conquered them has them free; a broken bag never throws', () => {
     const old = sea({ content: { conquest: { won: ['floating-isles'] } } });
     old.run(1);

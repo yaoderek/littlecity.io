@@ -2,6 +2,7 @@
 
 A wonder's fight is a folder here (`colossus/`). One idea a wonder, seen on the water, answered by sailing as much as by shooting.
 Three to eight minutes for a cog and two consorts; she may sail off at any time, and what she broke stays broken.
+What is only half done is whole again once she has been out of the fight a minute (`Rest` in `fights.ts`).
 
 ## Add one
 

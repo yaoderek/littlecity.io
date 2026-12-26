@@ -9,7 +9,8 @@
 //                After it they come round her low and slow: one ball brings one down, and the next raid is longer in coming.
 //
 // Three isles down, the rest give in, and those that fell rise up again on new chains: the wonder stands as it stood.
-// A raid she could not sail out of is never flown (../../serpent/dodge.ts). Sailing off ends it; what is down stays down.
+// A raid she could not sail out of is never flown (../../serpent/dodge.ts). Sailing off ends it; what is down stays down,
+// and a chain half through is whole again once she has been gone a minute (../fights.ts `Rest`).
 // The highest isle, with the light, hangs in the middle of them and is never shot down.
 
 import { PAY } from '@/empire/lights/sea/pay';
@@ -22,7 +23,7 @@ import { craftSea } from '@/empire/voyage/solid';
 import { hullFrom, sailOn, waysOut, type Sailing } from '../../serpent/dodge';
 import { shieldWith } from '../../wonder-guns/wonder-guns.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
-import { claimFight, clamp01, ease, healthFor, matches, shipsNow, slowness, strike, Told, Way, type Ship } from '../fights';
+import { claimFight, clamp01, ease, healthFor, matches, Rest, shipsNow, slowness, strike, Told, Way, type Ship } from '../fights';
 import { claimDangers, type Danger } from '../../mate/danger';
 import { between, pose, round, type Pose } from './flight';
 import { HUNG, LIT, MIDDLE, onFoot, RING } from './place';
@@ -161,7 +162,7 @@ export default defineRules<IslesBag, Isles>({
       phase: bag.won ? 'won' : 'asleep', pt: 0, t: 0, raid: null, signs: 0, drops: [], ends: 0, lanes: [], gap: null,
       gliders: [], chains: bag.chains, hitAt: RING.map(() => -99), down: [], falling: null, waves: [], raids: 0,
     };
-    const told = new Told<IslesTold>(), way = new Way();
+    const told = new Told<IslesTold>(), way = new Way(), rest = new Rest();
     const push = { x: 0, z: 0 }, carry = { x: 0, z: 0, left: 0 };
     let asked: Raid | null = null, lost = 0, of = 8, calm = 0;
     let low = { x: 0, z: 0, a: 0 };
@@ -471,12 +472,14 @@ export default defineRules<IslesBag, Isles>({
         return false;
       }
       const d = her ? Math.hypot(her.x - MIDDLE.x, her.z - MIDDLE.z) : Infinity;
+      const mends = rest.step(now.phase === 'asleep', dt) && RING.some((h) => !broken(h.i) && bag.chains[h.i]! > 0);
+      if (mends) for (const h of RING) if (!broken(h.i)) bag.chains[h.i] = 0;
       if (now.phase === 'asleep') {
         if (ctx.lighthouseLit(LIGHT) || (s.content.conquest as { won?: string[] } | undefined)?.won?.includes('floating-isles') || now.down.length >= F.need) {
           free();
           return true;
         }
-        if (!her || d > F.wake || !there() || !matches(ctx, her.craft)) return false;
+        if (!her || d > F.wake || !there() || !matches(ctx, her.craft)) return mends;
         now.t = 0;
         now.raids = 0;
         now.hitAt = RING.map(() => -99);

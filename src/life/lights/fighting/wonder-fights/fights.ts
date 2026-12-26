@@ -156,6 +156,19 @@ export class Way {
   }
 }
 
+/** Seconds she is out of a fight before the wonder mends (Fighting 43: her ships mend by themselves, so going back and forth would beat it). */
+export const WONDER_MENDS = 60;
+/** How long she has been out of a fight. */
+export class Rest {
+  private t = 0;
+  /** True once, as she has been `out` for WONDER_MENDS seconds: what is half done is whole again; what she broke stays broken. */
+  step(out: boolean, dt: number): boolean {
+    const was = this.t;
+    this.t = out ? was + dt : 0;
+    return was < WONDER_MENDS && this.t >= WONDER_MENDS;
+  }
+}
+
 /** Signs stand longer for a ship that turns slower than a cog. */
 export const slowness = (kind: string): number => Math.max(1, Math.min(1.35, CRAFT.cog.turn / (CRAFT[kind as CraftKind]?.turn ?? CRAFT.cog.turn)));
 
