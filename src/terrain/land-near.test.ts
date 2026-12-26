@@ -238,3 +238,10 @@ test('(Platform 33) the map’s parts found a few columns at a time are those fo
     expect(n).toBeGreaterThan(300);
   }
 });
+
+test('an Empire\'s island keeps the chart\'s sea (its depths, warmth, snow line) once she shapes the land', () => {
+  const g = generateTerrain(5, 2), base: Terrain = { ...g, shelf: new Uint8Array(g.height.length) }, i = base.height.findIndex((h) => h > 1);
+  const t = deriveTerrain(base, new Map([[i, base.height[i]! - 1]]));
+  expect(t).not.toBe(base);
+  expect(t.shelf).toBe(base.shelf);
+});

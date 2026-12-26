@@ -121,7 +121,7 @@ export function deriveTerrain(base: Terrain, edits: TerrainEdits, whole = false)
     made = deriveMaterials(base, h, changed);
   }
   const { material, sea } = made;
-  const terrain = { seed: base.seed, height: h, material };
+  const terrain: Terrain = { seed: base.seed, height: h, material, ...(base.shelf ? { shelf: base.shelf } : {}) };
   if (!whole) lastDerived = { base, terrain, sea };
   return terrain;
 }

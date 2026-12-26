@@ -357,8 +357,8 @@ vec3 rockLook(vec3 c, bool top, out float pen){
 // (World 19) The stone of a place: blue-grey slate in the cold, rosy granite between, buff sandstone in the warm, wandering a little.
 vec3 stoneTint(){
   float warm = uSeaDepth.y > 0.5 ? texture(tSeaDepth, vW.xz * uSeaDepth.x).g : 0.5;
-  float k = clamp(smoothstep(0.0, 0.5, warm) + (n2(vW.xz * 0.013 + 31.0) - 0.5) * 0.7, 0.0, 1.0);
-  return k < 0.5 ? mix(vec3(0.85, 0.945, 1.065), vec3(1.045, 0.965, 0.95), k * 2.0) : mix(vec3(1.045, 0.965, 0.95), vec3(1.1, 0.985, 0.81), k * 2.0 - 1.0);
+  float k = clamp(smoothstep(0.0, 0.5, warm) + (n2(vW.xz * 0.013 + 31.0) - 0.5) * 0.36, 0.0, 1.0);
+  return k < 0.5 ? mix(vec3(0.80, 0.93, 1.13), vec3(1.045, 0.965, 0.95), k * 2.0) : mix(vec3(1.045, 0.965, 0.95), vec3(1.1, 0.985, 0.81), k * 2.0 - 1.0);
 }
 // (World 19) The upright faces of steep rock (src/gen/terrain/crag.ts): square columns of stone, no two as wide, each broken
 // across at its own heights, so no line runs along a level. \`under\`: how far under the lip; \`green\`: grass hangs over it.
