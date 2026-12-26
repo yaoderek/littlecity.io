@@ -69,7 +69,6 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
     if (!voyage.helm || ship === null || !b || !o.free()) return false;
     laying = h!.way(voyage.boat, b, hullOf(voyage.craft.kind)[1]);
     sails = ship;
-    o.say(lines.line('homeward.yours'));
     return true;
   };
   /** Her way laid anew from where she is. */
@@ -122,7 +121,7 @@ export function mountHelmHome(layer: HTMLElement, o: { empire: Empire; voyage: V
             if (voyage.course?.id === COURSE) voyage.setCourse(null);
           } else {
             if (!waits?.bold) waits = null;
-            voyage.setCourse({ id: COURSE, x: b.x - 0.5, z: b.z - 0.5, legs });
+            voyage.setCourse({ id: COURSE, x: b.x - 0.5, z: b.z - 0.5, legs, says: lines.line('homeward.yours') });
           }
         }
       } else if (sails !== null && voyage.course?.id !== COURSE) {

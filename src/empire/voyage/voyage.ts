@@ -117,6 +117,8 @@ export interface Course {
   x: number;
   z: number;
   legs?: readonly { x: number; z: number }[];
+  /** What the helm's hint says on the way, in place of "She sails there by herself". */
+  says?: string;
 }
 
 /**
