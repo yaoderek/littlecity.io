@@ -4,7 +4,7 @@
 //
 // The land climbs about a level a column, which drawn as it is says "steps". So the rock's columns are gathered into
 // square blocks, one to four columns a side (`Tiles`), and each block has one top: its middle level, drawn to the
-// nearest of every third level (which third goes by region, so ledges break off and start again higher), flush with
+// nearest of every third or fourth level (which ones goes by region, so ledges break off and start again higher), flush with
 // the meadow it meets, and a summit at its own height. Between two blocks stands one face, however tall. Pillars jut
 // from the tall faces, teeth stand on the crests. Where she has built or dug, the block takes that column's own level,
 // so a house stands on a ledge.
@@ -23,8 +23,6 @@ import { EDGE_FAR, PATTERN, parseColor, type MeshBuilder } from '../mesh';
 
 /** A block's longest side, and the square of columns that is cut into blocks. */
 const BLOCK = 4, TILE = 6;
-/** One ledge every so many levels, on an even slope. */
-const RISE = 3;
 /** How far a block's top may lie from a column's own level; a column further off stands on its own. */
 const SLACK = 2;
 /** How far round a column the crest is looked for. */
@@ -183,11 +181,11 @@ export class Crag {
     return this.top[this.i(x, z)]!;
   }
 
-  /** The ledge an even slope has nearest a level: every RISE levels, counted from one that goes by region. */
-  private third(x: number, z: number, h: number): number {
+  /** The ledge an even slope has nearest a level: every third level or every fourth, counted from one, by region. */
+  private nearest(x: number, z: number, h: number): number {
     const wx = x + (rand(this.seed, 'wx', x >> 2, z >> 2) - 0.5) * 5, wz = z + (rand(this.seed, 'wz', x >> 2, z >> 2) - 0.5) * 5;
-    const from = Math.floor(rand(this.seed, 'from', Math.floor(wx / 13), Math.floor(wz / 13)) * RISE);
-    return Math.max(1, Math.round((h - from) / RISE) * RISE + from);
+    const rx = Math.floor(wx / 13), rz = Math.floor(wz / 13), rise = rand(this.seed, 'rise', rx, rz) < 0.5 ? 3 : 4, from = Math.floor(rand(this.seed, 'from', rx, rz) * rise);
+    return Math.max(1, Math.round((h - from) / rise) * rise + from);
   }
 
   /** Gives every column of a block its level. */
@@ -214,14 +212,14 @@ export class Crag {
     if (pin) level = pin;
     else if (crest) level = crest;
     else if (flush) level = flush;
-    else level = Math.max(1, this.third(bx, bz, mid) + (r < 0.13 ? 1 : r > 0.92 ? -1 : 0));
+    else level = Math.max(1, this.nearest(bx, bz, mid) + (r < 0.09 ? 1 : r > 0.95 ? -1 : 0));
     // (Small blocks are broken stone; the broad ones grow something, less the higher they lie.)
-    const g = rand(this.seed, 'grows', bx, bz), small = Math.min(w, d) < 2;
-    const look = pin === 0 && (small || g > 0.86 - level * 0.012) ? BARE : g < 0.2 + level * 0.02 ? HEATHER : GRASS;
+    const g = rand(this.seed, 'grows', (bx + bz) >> 3, (bx - bz) >> 3) * 0.75 + rand(this.seed, 'grew', bx, bz) * 0.25, small = Math.min(w, d) < 2;
+    const look = pin === 0 && (small || g > 0.8 - level * 0.012) ? BARE : g < 0.24 + level * 0.015 ? HEATHER : GRASS;
     for (let z = bz; z < bz + d; z++) for (let x = bx; x < bx + w; x++) {
       if (!this.is(x, z)) continue;
       const i = this.i(x, z), h = levelAt(t, x, z);
-      const at = held[i] ? h : Math.abs(h - level) <= SLACK ? level : this.third(x, z, h);
+      const at = held[i] ? h : Math.abs(h - level) <= SLACK ? level : this.nearest(x, z, h);
       // (Beside ground never under its own level: that ground's bank comes down only so far.)
       top[i] = at < h && this.byGround(x, z) ? h : at;
       grows[i] = look;
@@ -240,7 +238,7 @@ export class Crag {
     return true;
   }
 
-  /** The rock of the box: its ledges, the faces between them, its pillars and teeth, its pines (`near`: as the game's own, else as three plain cones). */
+  /** The rock of the box: its ledges, the faces between them, its pillars and teeth, its pines (`near`: as the game's own, else as two plain cones). */
   lay(b: MeshBuilder, near: boolean): void {
     if (!this.any) return;
     const { x0, z0, x1, z1 } = this, W = x1 - x0 + 1, D = z1 - z0 + 1;
@@ -323,7 +321,7 @@ export class Crag {
       const j = this.i(x + dx, z + dz);
       if (!f || this.held[j] || (!this.rock[j] && levelAt(this.t, x + dx, z + dz) > 0)) continue;
       const [lo, , , out] = unface(f), tall = hi - lo;
-      if (out < 0 || tall < 2.9 * CELL_H || rand(seed, 'pillar', x, z, s) > 0.26) continue;
+      if (out < 0 || tall < 2.9 * CELL_H || rand(seed, 'pillar', x, z, s) > 0.17) continue;
       const w = 0.6 + 0.4 * rand(seed, 'pw', x, z, s), at = rand(seed, 'pa', x, z, s) * (1 - w), far = 0.16 + 0.26 * rand(seed, 'po', x, z, s);
       const y = lo + tall * (0.62 + 0.34 * rand(seed, 'ph', x, z, s));
       const u0 = (dx ? z : x) + at, p = (dx ? x : z) + (dx + dz > 0 ? 1 : 0), q = p + (dx + dz) * far;
@@ -381,7 +379,7 @@ export class Crag {
     if (near) pine(b, (...k) => rand(seed, 'p', x, z, ...k));
     else {
       b.setPattern(PATTERN.leaves).setColor(PINE).setEdge(EDGE_FAR).setInk('pine');
-      for (const [y, r, top] of [[0.24, 0.36, 0.78], [0.58, 0.27, 1.02], [0.86, 0.18, 1.28]] as const) b.lathe([[r, y], [0, top]], { segments: 5 });
+      for (const [y, r, top] of [[0.24, 0.36, 0.92], [0.66, 0.25, 1.28]] as const) b.lathe([[r, y], [0, top]], { segments: 4 });
     }
     b.pop();
   }

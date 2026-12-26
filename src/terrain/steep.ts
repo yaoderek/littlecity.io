@@ -1,4 +1,4 @@
-// (World 17b) Which land is steep bare rock: drawn as slanted rock (src/gen/terrain/crag.ts), with nothing strewn on it.
+// (World 17b, 19) Which land is steep bare rock: drawn as square-cut rock (src/gen/terrain/crag.ts), with nothing strewn on it.
 // The Empire's big charts only; a Free island has none.
 
 import { columnIndex, inColumnBounds, SIZE_X } from '@/core/grid';

@@ -1980,7 +1980,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     let land = landHashOf.by.get(k);
     if (land === undefined) landHashOf.by.set(k, (land = farLandHash(chunk, next.terrain)));
-    // (World 17b) Where she built on the rock or dug it, it is ground: the land is drawn from that too.
+    // (World 17b) Where she built on the rock or dug it, its block takes that column's level: the land is drawn from that too.
     for (const col of taken(next.terrain, next.world, chunk)) land = hashCombine(land, col);
     const style = styleVersion();
     silNow[ci(chunk)] = farHash(chunk, byChunk.get(k) ?? [], next.terrain, style, land);
