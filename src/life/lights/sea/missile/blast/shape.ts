@@ -193,7 +193,7 @@ export function layBlast(p: Plan, t: number, g: Ground, wind: { dirX: number; di
     if (s.wall) far *= along > 0.25 ? 0.62 : 1 + 0.42 * Math.max(0, -along) + 0.24 * (1 - Math.abs(along));
     const q = Math.max(0, t - late), grown = R * (1 - Math.exp(-q * 6)) * (1 + 0.1 * Math.min(1, q)) * far;
     let x = cx + ux * grown, y = cy + uy * grown * (high < 3 ? 0.9 : 1), z = cz + uz * grown;
-    let size = R * (0.23 + 0.17 * r('size', i)) * (1 - Math.exp(-q * 8)) * (inner ? 1.35 : 1);
+    let size = R * (0.19 + 0.25 * r('size', i) ** 1.6) * (1 - Math.exp(-q * 8)) * (inner ? 1.35 : 1);
     if (q <= 0) continue;
     const gy = g.at(x, z).y;
     if (y < gy + size * 0.35) y = gy + size * 0.35;
@@ -235,10 +235,10 @@ export function layBlast(p: Plan, t: number, g: Ground, wind: { dirX: number; di
     for (let i = 0; i < M; i++) {
       // Three rounds of it: a thick heap at the stem's foot, then ever wider and lower ones.
       const round = i % 6 === 0 ? 0 : i % 6 < 3 ? 1 : 2, a = i * 2.399963 + 0.4 * r('sa', i), q = Math.max(0, q0 - 0.25 * r('sl', i));
-      const reach = [1.6, 7, 13.5][round]! * (0.75 + 0.4 * r('sr', i)) * (high > 20 ? 0.85 : 1), w = reach * (0.12 + 0.88 * (1 - Math.exp(-q * 1.3))) + (round ? Math.min(3, q * 0.14) : 0);
+      const reach = [1.6, 6.6, 12.6][round]! * (0.75 + 0.4 * r('sr', i)) * (high > 20 ? 0.85 : 1), w = reach * (0.12 + 0.88 * (1 - Math.exp(-q * 1.3))) + (round ? Math.min(3, q * 0.14) : 0);
       const x = fx + Math.cos(a) * w + leanX * 0.25, z = fz + Math.sin(a) * w + leanZ * 0.25, f = g.at(x, z);
       const gone = clamp((t - 10 - 4 * r('sg', i) + round * 1.2) / 9);
-      const size = [3.3, 3.5, 3][round]! * (0.75 + 0.5 * r('ss', i)) * smooth(q * 2.2) * (1 - 0.35 * gone);
+      const size = [3.6, 4.2, 3.7][round]! * (0.75 + 0.5 * r('ss', i)) * smooth(q * 2.2) * (1 - 0.35 * gone);
       const low = [0.8, 0.62, 0.5][round]!;
       lobe(false, x, f.y + size * low * (0.12 + 0.3 * Math.sin(Math.min(1, q) * Math.PI)), z, size, { tall: low, kind: f.water ? SPRAY : DUST, shade, lean: [Math.cos(a) * 0.5, 0.86, Math.sin(a) * 0.5], warm: warm * 0.5, turn: a - q * 0.2, roll: 0.5 * Math.sin(q * 0.7), torn: gone, look: i });
     }
@@ -306,7 +306,7 @@ function thrownAt(p: Plan, t: number, g: Ground): void {
           [qx, qy, qz, qw] = [w.axis[0] * c, w.axis[1] * c, w.axis[2] * c, Math.cos(turn)];
         }
         const heat = spark ? (k / w.steps < 0.35 ? 3 : k / w.steps < 0.7 ? 2 : 1.6) : Math.max(0, w.hot * (1 - t / 6.5));
-        a.set([x, y, z, w.size * (spark ? shrinks * Math.sqrt(long) : shrinks), qx, qy, qz, qw, long, w.colour[0], w.colour[1], w.colour[2], heat, w.look, 0, 0], i);
+        a.set([x, y, z, w.size * (spark ? shrinks * Math.sqrt(long) : shrinks * Math.min(1, Math.hypot(x - s.eye[0], y - s.eye[1], z - s.eye[2]) / (4 * w.size * long))), qx, qy, qz, qw, long, w.colour[0], w.colour[1], w.colour[2], heat, w.look, 0, 0], i);
         into.thrown++;
       }
     }
@@ -320,8 +320,9 @@ function thrownAt(p: Plan, t: number, g: Ground): void {
       // (Thin at the stone, opening behind it, torn away at its end; small where it passes the eye.)
       const near = smooth(Math.hypot(wx - s.eye[0], wy - s.eye[1], wz - s.eye[2]) / 20), rag = 0.72 + 0.56 * rand(s.id, n, j);
       const grow = (0.17 + 0.3 * w.size) * (0.5 + 1.25 * out3(u * 1.4)) * (1 - 0.5 * u ** 3) * rag * near;
-      const wob = (rand(s.id, n, j, 'x') - 0.5) * grow * 0.9;
-      lobe(true, wx + wob, wy + u * 0.5 + wob * 0.6, wz - wob, grow, { heat: age < 0.22 ? 0.86 - age * 2.6 : 0, shade: 0.3 + 0.55 * u, torn: clamp((u - 0.4) * 1.5), look: 0, turn: j, roll: n, warm: 0.4 * clamp(1 - t / 1.6) });
+      // Laid along its way, as long as the step it fills: one ragged streak, no string of beads.
+      const wob = (rand(s.id, n, j, 'x') - 0.5) * grow * 0.7, flip = j % 2 ? 1 : -1, dx = (wx - w.way[i - 3]!) * flip, dy = (wy - w.way[i - 2]!) * flip, dz = (wz - w.way[i - 1]!) * flip, l = Math.hypot(dx, dy, dz) || 1;
+      lobe(true, wx + wob, wy + u * 0.5 + wob * 0.6, wz - wob, grow, { tall: Math.min(6, Math.max(1, ((s.few ? 1.7 : 0.95) * l) / Math.max(0.05, grow))), heat: age < 0.22 ? 0.86 - age * 2.6 : 0, shade: 0.3 + 0.55 * u, torn: clamp((u - 0.4) * 1.5), look: 0, turn: Math.atan2(dx, dz), roll: Math.acos(Math.max(-1, Math.min(1, dy / l))), warm: 0.4 * clamp(1 - t / 1.6) });
     }
     if (still && w.sunk === Infinity && t < 13) {
       for (let i = 0; i < 3; i++) {

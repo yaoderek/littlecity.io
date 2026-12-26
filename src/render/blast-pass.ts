@@ -58,7 +58,7 @@ function billow(seed: number, cut: number): { position: Float32Array; normal: Fl
       const v = [Math.cos(a) * e + (r() - 0.5) * wide * 0.5, y + (r() - 0.5) * wide * 0.5, Math.sin(a) * e + (r() - 0.5) * wide * 0.5], l = Math.hypot(...v);
       return [v[0]! / l, v[1]! / l, v[2]! / l, wide * (0.75 + 0.5 * r()), high * (0.7 + 0.6 * r())];
     });
-  const great = heads(19, 0.66, 0.42), little = heads(96, 0.3, 0.13);
+  const great = heads(19, 0.66, 0.42), little = heads(110, 0.29, 0.19);
   const out = (v: readonly number[], hs: number[][]): number => {
     let best = 0;
     for (const h of hs) {
@@ -71,7 +71,7 @@ function billow(seed: number, cut: number): { position: Float32Array; normal: Fl
   at.forEach((v, i) => {
     const g = out(v, great), l = out(v, little), d = 0.6 + g + l;
     for (let k = 0; k < 3; k++) position[i * 3 + k] = v[k]! * d;
-    swell[i] = Math.min(1, g / 0.42) * 0.66 + Math.min(1, l / 0.13) * 0.34;
+    swell[i] = Math.min(1, g / 0.42) * 0.66 + Math.min(1, l / 0.19) * 0.34;
   });
   const p = (i: number, k: number): number => position[i * 3 + k]!;
   for (let i = 0; i < tri.length; i += 3) {
@@ -85,6 +85,27 @@ function billow(seed: number, cut: number): { position: Float32Array; normal: Fl
     for (let k = 0; k < 3; k++) normal[i * 3 + k]! /= l;
   }
   return { position, normal, swell, index: new Uint16Array(tri) };
+}
+
+/** The small heads on the heads, for the tones: a box of round cells that tiles, how far each point is up the nearest of them (0 between, 1 on top). */
+function curls(n = 32, cells = 4): THREE.Data3DTexture {
+  const r = mulberry(4021), at = Array.from({ length: cells ** 3 }, () => [r(), r(), r()]), data = new Uint8Array(n ** 3);
+  for (let z = 0, o = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, o++) {
+    const p = [x, y, z].map((v) => ((v + 0.5) / n) * cells), c = p.map(Math.floor);
+    let best = 9;
+    for (let k = 0; k < 27; k++) {
+      const q = [c[0]! + (k % 3) - 1, c[1]! + (Math.floor(k / 3) % 3) - 1, c[2]! + Math.floor(k / 9) - 1], w = q.map((v) => (v + cells) % cells), h = at[(w[2]! * cells + w[1]!) * cells + w[0]!]!;
+      best = Math.min(best, (q[0]! + h[0]! - p[0]!) ** 2 + (q[1]! + h[1]! - p[1]!) ** 2 + (q[2]! + h[2]! - p[2]!) ** 2);
+    }
+    data[o] = 255 * Math.max(0, 1 - best * 1.15);
+  }
+  const t = new THREE.Data3DTexture(data, n, n, n);
+  t.format = THREE.RedFormat;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return t;
 }
 
 /** A broken stone, about 1 across: a lump with flat faces, longer one way than another. */
@@ -165,6 +186,8 @@ void main(){
 
 const lobeFragment = (outs: string): string => /* glsl */ `
 precision highp float;
+precision highp sampler3D;
+uniform sampler3D tCurls;
 in vec3 vN;
 in vec3 vP;
 in float vSwell;
@@ -186,12 +209,14 @@ float grain(vec3 p){
 }
 void main(){
   float g = grain(vP);
+  // (Small heads upon the heads, finer still on them: the edges of the tones curl.)
+  float curl = texture(tCurls, vP * 0.21).x * 0.68 + texture(tCurls, vP * 0.47 + 0.3).x * 0.32 - 0.56;
   if (vTorn > 0.0 && vSwell * 0.7 + 0.3 * (0.5 + 0.5 * grain(vP * 1.9)) < vTorn) discard;
   vec3 n = normalize(vN);
   vec3 mass = normalize(mix(n, vLean.xyz, 0.3 * step(0.01, dot(vLean.xyz, vLean.xyz))));
   // How hot: the lobe's own heat, more down in the clefts, less out on the heads.
-  float hot = vLook.y + (0.56 - vSwell) * mix(0.72, 0.26, smoothstep(0.55, 0.95, vLook.y)) * smoothstep(0.02, 0.35, vLook.y) + g * 0.05;
-  float sun = dot(mass, uLight) * 0.5 + 0.5 + (vSwell - 0.55) * 0.42 + g * 0.03;
+  float hot = vLook.y + (0.56 - vSwell) * mix(0.72, 0.26, smoothstep(0.55, 0.95, vLook.y)) * smoothstep(0.02, 0.35, vLook.y) + g * 0.05 - curl * mix(0.34, 0.2, smoothstep(0.6, 1.0, vLook.y)) * smoothstep(0.02, 0.35, vLook.y);
+  float sun = dot(mass, uLight) * 0.5 + 0.5 + (vSwell - 0.55) * 0.42 + g * 0.03 + curl * 0.3;
   vec3 col;
   float glow = 0.0;
   if (hot > 0.36) {
@@ -512,6 +537,7 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
     uStar: { value: new THREE.Vector2() },
     uCanvas: { value: new THREE.Vector2(1, 1) },
     uClock: { value: 0 },
+    tCurls: { value: curls() },
   };
   for (const n of ['uEye', 'uRight', 'uUp', 'uForward', 'uNear', 'uDepthRange', 'tDepth', 'tId']) (u as Record<string, THREE.IUniform>)[n] = o.page[n]!;
   const eyes: Record<string, number> = { PERSP: 1, ...(o.revz ? { REVZ: 1 } : {}) };
@@ -656,6 +682,7 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
       for (const m of [...lobeMat, ...pieceMat, ...lightMat, ...shellMat, ...starMat]) m.dispose();
       for (const d of [...great, ...little, ...stones]) d.g.dispose();
       ball.dispose();
+      u.tCurls.value.dispose();
       sharp.dispose();
     },
   };

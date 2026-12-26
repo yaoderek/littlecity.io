@@ -28,7 +28,7 @@ try {
     const P = {
       wall: { x: s.x - 4.6, y: 30, z: s.z, dir: [1, 0], wall: true },
       air: { x: s.x - 42, y: 30, z: s.z + 8, dir: [1, 0], wall: false },
-      sea: { x: s.x - 62, y: 0.45, z: s.z + 10, dir: [1, 0], wall: false },
+      sea: { x: s.x - 100, y: 0.45, z: s.z + 60, dir: [1, 0], wall: false },
       ground: { x: s.x - 17, y: 9, z: s.z + 3, dir: [1, 0], wall: false },
     };
     const out = [], next = () => new Promise((r) => requestAnimationFrame(r)), said = [];
