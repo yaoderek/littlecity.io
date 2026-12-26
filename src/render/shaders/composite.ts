@@ -567,7 +567,12 @@ void main(){
   vec4 pen = vec4(0.5);
   float e = 0.0;
   if (!whole) {
+#ifdef PAGE_LOOK
+  // (Platform 36) At the lowest graphics level the pen is steady and the paper smooth (../levels.ts: marks).
+  if (FINE > 0.0) pen = mix(pen, penAt(vUv, t), FINE);
+#else
   pen = penAt(vUv, t);
+#endif
   float thick = uThick;
 #ifdef PERSP
   // Line weight by distance, as the orbit camera's is by zoom (index.ts): the scale of the page is
@@ -993,8 +998,18 @@ void main(){
   g = mix(g, uInk, clamp(e * 1.15, 0.0, 1.0) * dens);
 
   // Paper grain, after everything: per-pixel tooth, short fibres, soft mottling, the odd fleck.
+#ifdef PAGE_LOOK
+  float speck = 0.0, fibre = 0.0, fleck = 0.0;
+  if (FINE > 0.0) {
+    speck = (h1(floor(fc)) - 0.5) * FINE;
+    fibre = (n2(vec2(fc.x * 0.08 + fc.y * 0.03, fc.y * 0.9 - fc.x * 0.25)) - 0.5) * FINE;
+    fleck = step(0.9965, h1(floor(fc * 0.5) + 3.1)) * FINE;
+  }
+#else
   float speck = h1(floor(fc)) - 0.5;
   float fibre = n2(vec2(fc.x * 0.08 + fc.y * 0.03, fc.y * 0.9 - fc.x * 0.25)) - 0.5;
+  float fleck = step(0.9965, h1(floor(fc * 0.5) + 3.1));
+#endif
   // (In the mist the paper's mottling is the world's: it slides with the ground as the view pans.)
 #ifdef MIST_LOW
   vec2 mottles = (texture(tMottle, vUv).rg - 0.5) * 1.6;
@@ -1005,7 +1020,6 @@ void main(){
   mott = mix(mott, mottleAt(fw), mistGrain);
 #endif
 #endif
-  float fleck = step(0.9965, h1(floor(fc * 0.5) + 3.1));
   float grain = speck * 0.05 + fibre * 0.04 + mott * 0.05 - fleck * 0.06;
   float page = 0.4 + 0.6 * dot(uTint, vec3(0.3333));     // darker paper shows less tooth
 #ifdef LIGHT_MIST
