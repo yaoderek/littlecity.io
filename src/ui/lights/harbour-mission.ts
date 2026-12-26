@@ -164,10 +164,10 @@ export function createHarbourMission(o: {
         if (toolsOf(o.stage)?.taught && !o.teaching() && o.empire().raiding === null) g.begin();
         return;
       }
-      if (g.look()?.lone) attack?.next('shelling', true);
       const sunk = attack?.got ?? 0;
       if (got !== null && sunk > got && g.gotOne()) till = now() + T.got;
       got = sunk;
+      if (g.look()?.lone) attack?.next('shelling', true);
       const quiet = map || inJob() || o.teaching();
       say(!quiet && now() < till ? lines.line('town-guns.got') : null);
       const asks = quiet ? null : g.asks;

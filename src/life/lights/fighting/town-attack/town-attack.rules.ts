@@ -230,6 +230,8 @@ export interface Attack {
   by?: ByTown;
   /** (Neighbours 10) A town's ship come to help her. */
   ally?: ByTown & { ship: Attacker };
+  /** (Fighting 40) The harbour mission's: her moored ships leave the last shot to her town's guns. */
+  lone?: true;
   /** The raids' rules have been told of it: what is left is the chase. */
   closed: boolean;
   /** A scene's: the seconds a ship lies off before its boat (ROB.after), her people not in the way. */
@@ -411,7 +413,7 @@ export default defineRules<TownAttackBag, TownAttack>({
       if (!a || !s || !afloat(s)) return;
       // (Her ships lying in harbour help the town's guns; they do not end it in one broadside. With her at a helm there they do their all.)
       if (hers && !herAt && !sure) {
-        if (s.spared > 0) return;
+        if (s.spared > 0 || (a.lone && s.taken >= s.hits - 1)) return;
         s.spared = ATTACK.moored;
       }
       s.taken++;
@@ -605,7 +607,7 @@ export default defineRules<TownAttackBag, TownAttack>({
       if (at.length === 0) return false;
       const l = ATTACK.lead[kind];
       const watch = t.guns.some((g) => g.kind === 'tower') ? ATTACK.watch : 0;
-      a = { id, kind, t: 0, lead: lead ?? (soft ? l.away : l.home) + watch, ships: [], waves: waves.length, wave: 0, broken: [], sunk: 0, spared: 0, town: 0, fired: false, over: null, boat: null, loot: null, closed: false, ...(by ? { by } : {}) };
+      a = { id, kind, t: 0, lead: lead ?? (soft ? l.away : l.home) + watch, ships: [], waves: waves.length, wave: 0, broken: [], sunk: 0, spared: 0, town: 0, fired: false, over: null, boat: null, loot: null, closed: false, ...(by ? { by } : {}), ...(lone ? { lone } : {}) };
       [town, spots, world, softly] = [t, at, ctx.world, soft];
       tried = new Set();
       hurt = new Map();

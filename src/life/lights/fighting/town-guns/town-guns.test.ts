@@ -56,3 +56,17 @@ test('the harbour’s mission goes on from any save, and never waits for what ha
   api.look();
   expect([api.step, api.asks]).toEqual(['done', null]);
 });
+
+test('the raid her new gun meets: her moored ships help, and her gun has the last shot; ended without it, the mission goes on', () => {
+  const t = townBySea({ ...SIZES.small, guns: ['longgun'], ships: ['cog', 'cog'] }, 1, [rules], { 'town-guns': { step: 'meet', since: 1 } });
+  t.ctx.s.raid.count = 1;
+  t.ctx.s.raid.nextAt = t.ctx.s.played + 1;
+  t.api.next('shelling', true);
+  t.run(400, () => t.api.last !== null);
+  expect([t.api.last!.sunk, t.api.got]).toEqual([1, 1]);
+  const api = contentOf(t.e, rules)!;
+  expect(api.step).toBe('meet');
+  t.ctx.s.raid.under = null;
+  api.look();
+  expect(api.step).toBe('mortar');
+});

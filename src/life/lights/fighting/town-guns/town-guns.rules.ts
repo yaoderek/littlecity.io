@@ -65,9 +65,13 @@ const MEET_DAY = 0.75;
 /** Raids up to which that one is a light brig alone: a town that has seen more is met by whatever comes. */
 const MEET_LONE = 5;
 
-export default defineRules<{ step: HarbourStep }, TownGuns>({
+export default defineRules<{ step: HarbourStep; since?: number }, TownGuns>({
   name: 'town-guns',
-  read: (saved) => ({ step: STEPS.find((x) => x === (saved as { step?: unknown } | null)?.step) ?? 'no' }),
+  // (`since`: the raids there had been as her gun grew.)
+  read(saved) {
+    const was = saved as { step?: unknown; since?: unknown } | null | undefined;
+    return { step: STEPS.find((x) => x === was?.step) ?? 'no', ...(typeof was?.since === 'number' && Number.isFinite(was.since) ? { since: was.since } : {}) };
+  },
   install({ ctx, bag }) {
     const to = (step: HarbourStep): void => {
       if (bag.step === step) return;
@@ -114,8 +118,11 @@ export default defineRules<{ step: HarbourStep }, TownGuns>({
           const have = guns(), grown = have.some((g) => isGrownGun(g.kind)), s = bag.step;
           if (s === 'place' && have.length > 0) to('upgrade');
           else if (s === 'upgrade' && have.length === 0) to('place');
+          // (That raid is over, and it was not her gun that ended it: nothing more waits for it.)
+          else if (s === 'meet' && !ctx.s.raid.under && ctx.s.raid.count > (bag.since ?? 0)) to('mortar');
           else if (s === 'mortar' && have.some((g) => isMortar(g.kind))) to('done');
           else if (s === 'upgrade' && grown) {
+            bag.since = ctx.s.raid.count;
             to('meet');
             const r = ctx.s.raid, lone = r.count <= MEET_LONE;
             // (Seen coming: by day, soon, with the light to last it out.)
