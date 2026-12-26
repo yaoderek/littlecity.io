@@ -37,3 +37,54 @@ You may throw away any of the way it is staged and how it moves; keep the art. W
 ## Rules
 Empire only, the Free digest unchanged. Loading may not grow, nor memory on phones; reduced motion and skipping go on working; no frame over 25 ms at 2560x1440 after the first. No tests of looks.
 **First** send me: your page of review, the graphs before, and a rough of the whole film as one shot (plain shapes will do, right movement, 12 frames a second as a film file and a sheet), before finishing any of it. When it is finished, the same graphs after, beside the ones before: no stop, no kink, no spike left that you did not mean.
+
+# The review (written from watching alone, before any code or report was read)
+
+Played at `?empire=new&ready=opening-film`, 1280x720, headless, dev server; every painted frame kept (3352 in 58 s).
+Times are the film's own clock. Stills: `../pictures/08-review-stills.jpg`; the joins, frame by frame:
+`../pictures/08-review-joins.jpg`.
+
+**In one line:** the pictures are beautiful and the film between them is missing. It is twelve posters, each with a
+different camera, a different size of boat and a different sea, and something white thrown over the page while they change.
+
+Worst first:
+
+1. **The boat is not one boat (whole film).** 17.3 → 17.6, 19.0 → 19.3 and 22.65 → 22.93 each hide a leap behind a full-page
+   flash: across the second she halves in size, across the third she doubles, turns over to show us her deck and is
+   elsewhere. A stranger cannot say where she is or which way she is going, so nothing that happens to her has weight.
+2. **From 10.0 to 14.6 there is no boat at all**, only an orange scribble seen from straight above. The two shots that
+   should make you afraid for her (the first big wave, the shadow under her) have nobody in them. The scribble does not
+   read as a lantern's light on water either; it reads as a glitch.
+3. **The wave is a backdrop.** 14.7 to 17.3: the greatest wave in the film stands behind her for two and a half seconds and
+   neither comes nor grows; she bobs at the same spot. Then she is in front of its eye, then on its face, and I never see
+   her go up. The climb, the reason for the wave, is the bit left out.
+4. **The storm is wiped off like a sticker (25.0 to 25.5).** Dawn arrives as a hard-edged patch spreading from the right over a
+   night that is still raining. Behind the crest at 24.75 lies a flat dark sheet to a ruler-straight horizon, tilted. This is
+   Derek's "you can see behind the map".
+5. **The landing is a dissolve (30.2 to 30.7).** Two frames after a white hill of water taller than the boat, the crew are gone,
+   the sail is a different sail, the hull is translucent; then the hill fades to a flat sea. Water that size must run up the
+   sand, drop her, and drag back. We see none of it: his "doesn't show how it gets washed ashore" is still true.
+6. **The page goes white four times.** 14.3 to 14.6 and 21.4 to 21.9 (foam on the lens), 17.4, 19.1 and 22.75 (ink stars, each
+   three to five frames long), 11.86 (the lightning, the whole page). The foam is drawn on the glass, not in the sea: it has no source and no
+   direction and lands on top of the best picture in the film, the eye. The second ink frame shows a ring that is not in the shots
+   on either side of it.
+7. **The arms are props.** 18.0 to 19.6: they stand as posts, and at 19.3 to 19.7 the left ones end in a flat sawn-off foot in the
+   air above the water. The arm that strikes (17.6) passes over her and is gone; another is round her at 18.75 with no
+   frame of it closing; a third holds her at 19.4. Three arms for one action. The rest neither gather nor follow through.
+8. **The dark before the storm (6.25 to 7.0).** After the best reveal of the opening the page is nearly black for three quarters of a
+   second and then the storm fades up in place. The lamp going out should be the event; it plays as a loading gap.
+9. **27.00 → 27.05: the drawn wave becomes another water** (ink strokes, then smooth marble) in one frame, under a boat that hangs
+   in the air clear of it. From 27 to 30 nothing happens: she slides, square to us, toward a beach that does not get nearer.
+10. **30.7 to 33.6 is a still.** Beach, boat, clouds all hold for three seconds, then the eye springs up and over in one. At
+    35.9 the last frame steps into the game's view (a small jump, and the mist's ring lands with a hard rim).
+11. **The camera starts and stops.** It pushes in, rests, pushes in again: 2.0 to 3.0, 8.0, 11.5, 13.5, 16.0 to 17.0, 20.75, 28 are all rests.
+    Each new picture is arrived at. Nobody is holding this camera and it is never late, surprised or pulled along.
+12. **Three speeds of drawing at once.** Water lines and arms step, the eye glides, the rain is a flat overlay on the glass that never
+    turns with the view even when the sea is on its side (24.0). Together they shimmer: I think this is most of what he calls jitter.
+13. **Small:** 2.5 the beam's flash comes from everywhere at once, not from the beam passing; 8.75 an empty blue slope fills the page
+    for half a second and hides her; the arm at 22.0 flies off as a loose cut-out.
+
+**What is right and stays:** the first beam and the arms round the lit tower (5.0 to 5.9, the one true reveal); the palette's
+turn from teal to violet to orange to rose; the shadow at 13.5 as a design; the eye, open under the lip at 15.75 and filling
+the page at 21.0; the engraved lines of the wave's face, best at 23 to 24.5, where eye, boat and water at last move together;
+the crest opening on the island at 26.5; the lettering.
