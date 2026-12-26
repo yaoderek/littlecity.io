@@ -76,8 +76,8 @@ compared with the tables above). v167 told 4 GB, medians of 3: a new game with i
 | Drawings of ruins let go after 30 s | 27 MB suspected | the same 27 MB: other meshes, the Colossus's body for some 12 of it | lost, taken out |
 | Safari no longer made to look 25 s after the start (big save, 90 s) | page 829 at the end | 1162 | lost: the looks stay |
 
-The big save's page going from about 575 to 829 some 50 s after the loader: not a leak. In five later runs (v168) it stood at 780 to 840 all along and
-stayed there for up to 95 s; let grow only a tenth between collections (JSC_*HeapGrowthFactor=1.1) it settles at 789 against 827, so
+The big save's page going from about 575 to 829 some 50 s after the loader: not a leak. In four later runs held 60 to 95 s (v168) it stood at 780 to 840 from the start and
+stayed there; let grow only a tenth between collections (JSC_*HeapGrowthFactor=1.1) it settles at 789 against 827, so
 some 40 is garbage and the rest is held. No worker had a message when it grew. Why some runs held 575 first is not known.
 
 Fourth batch, on v168 (battery, Low Power Mode, load 9 to 45), told 4 GB, page + graphics together at the peak, 3 runs each in turn:
