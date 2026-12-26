@@ -13,6 +13,24 @@
   ],
   "cards": [
     {
+      "id": "sea-48",
+      "title": "Home and healed",
+      "area": "Ships & fleet",
+      "ref": "Sea 48",
+      "state": "building",
+      "what": "Send home on every ship as you point at it. Ships mend in port in seconds, and by themselves at sea.",
+      "links": []
+    },
+    {
+      "id": "fight-40",
+      "title": "Guns for the town",
+      "area": "Enemies & fights",
+      "ref": "Fighting 40",
+      "state": "building",
+      "what": "Cannons upgrade twice with a click. A mortar for the town. A mission that teaches both at the first defence.",
+      "links": []
+    },
+    {
       "id": "look-07",
       "title": "A blast with body; clouds to fly through",
       "area": "Look & art",
