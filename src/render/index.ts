@@ -412,9 +412,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let inkRT: THREE.WebGLRenderTarget | null = null;
   /** The Empire's clouds by day (./sky-clouds.ts), made when an eye first sees the sky. */
   let skyClouds: SkyClouds | null = null;
+  const halfPage = (): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
   const inkTarget = (): THREE.WebGLRenderTarget => {
     if (inkRT) return inkRT;
-    inkRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
+    inkRT = halfPage();
     compositeUniforms.tInk.value = inkRT.texture;
     return inkRT;
   };
@@ -3450,14 +3451,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     page('eye page', eyes.composite);
     add('eye beams', town(eyes.overlay), null, true);
     if (bareOn) add('eye bare', town(eyes.bare), eyed, true);
-    // The page a step of the sharpness up and down from here (three keeps a material's programs by its defines, so
-    // these are the very ones a step finds).
-    for (const at of [level - 1, level + 1]) {
-      const q = levels[at];
-      if (!q || q.rough || (q.halfInk === halfInk && q.superSample > 1 === superSample > 1)) continue;
+    // The page as every other sharpness has it that is another shader, with its half-size ink where it has that (three
+    // keeps a material's programs by its defines, so these are the very ones a step finds): a big screen starts two steps
+    // from the next one, and stood still for a third of a second there. A phone has those a step up and down.
+    const pages = new Set([`${halfInk}:${superSample > 1}`]);
+    for (const q of phone ? [levels[level - 1], levels[level + 1]] : levels) {
+      if (!q || q.rough || pages.has(`${q.halfInk}:${q.superSample > 1}`)) continue;
+      pages.add(`${q.halfInk}:${q.superSample > 1}`);
       const d = pageDefines({ halfInk: q.halfInk, fine: q.superSample > 1, mist: mistTex !== null, big: bigWorld, blocks: blocksMist });
       page('next page', post(d));
       page('next eye page', post(atEye(d, revz)));
+      if (!q.halfInk) continue;
+      const half = halfPage();
+      add('next ink', stillScene().add(screenMesh(inkMaterial)), half);
+      if (eyes.ink) add('next eye ink', stillScene().add(screenMesh(eyes.ink)), half);
     }
     // Rain and snow, from above and at the eye (one shader for both).
     for (const m of precip.materials(atEye({}, revz))) add('rain', stillScene().add(new THREE.Mesh(precip.few, m)), null, m !== precip.materials()[0]);
