@@ -22,6 +22,8 @@ import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { setLifeFocus } from '@/life/focus';
 import { empireOf } from '@/life/lights/empire';
+import { aloft } from '@/life/lights/sea/glider/aloft';
+import { flownOn } from '@/life/lights/sea/missile/pilot';
 import { seaOf } from '@/life/lights/sea/show';
 import type { CameraPose, EyePose } from '@/render/api';
 import { eyeMatchingOrbit } from '@/render/eyecam';
@@ -519,6 +521,10 @@ export default defineSystem<State>({
       return;
     }
     if (!films.may) return;
+    // (Platform 37) Nor while she flies something herself, a missile, a rocket or the glider: a film took the view from her
+    // in mid-flight. It comes after, if it is still to come then.
+    const flown = flownOn(st.stage);
+    if ((flown && flown.phase !== 'blast') || aloft(k.empire)) return;
     for (const film of FILM_LIST) {
       if (!film.due || films.seen(film.id)) continue;
       const at = film.due(k);
