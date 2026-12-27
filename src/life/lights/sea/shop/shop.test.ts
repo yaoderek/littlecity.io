@@ -73,8 +73,8 @@ describe('the shop', () => {
   });
 
   test('a broken bag reads as nothing; the effects read the bag', () => {
-    expect(readGear({ open: ['net', 'nope', 3], store: { net: 2.7, x: 1, lamp: -1 }, on: { first: ['lamp', 'lamp', 'zz'], bad: ['net'] } })).toEqual({ open: ['net'], store: { net: 2 }, on: { first: ['lamp'] }, spears: {}, looks: {} });
-    expect(readGear('junk')).toEqual({ open: [], store: {}, on: {}, spears: {}, looks: {} });
+    expect(readGear({ open: ['net', 'nope', 3], store: { net: 2.7, x: 1, lamp: -1 }, on: { first: ['lamp', 'lamp', 'zz'], bad: ['net'] } })).toEqual({ open: ['net'], store: { net: 2 }, on: { first: ['lamp'] }, spears: {}, looks: {}, rare: [] });
+    expect(readGear('junk')).toEqual({ open: [], store: {}, on: {}, spears: {}, looks: {}, rare: [] });
     // (Sea 43) How she looks: a colour there is, her lanterns; anything else her own canvas.
     expect(readGear({ looks: { first: { dye: 2, lanterns: true }, 3: { dye: 99 }, 4: { dye: 1.5, lanterns: 1 }, bad: { dye: 1 } } }).looks).toEqual({ first: { dye: 2, lanterns: true } });
     const bag = { on: { '3': ['net', 'lamp', 'long', 'heavy', 'chain'] } };

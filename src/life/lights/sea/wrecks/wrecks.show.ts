@@ -26,6 +26,7 @@ import { appView, capFor, facingCamera, mapK, rough } from '@/life/lights/view';
 import { arc, clamp01, easeInOut, easeOut, lerp, pop } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { seaLayer } from '@/life/page';
+import gunRules from '../acts/gun.rules';
 import { Fx } from '../acts/gun.show';
 import areaRules from '../areas/areas.rules';
 import { areaName } from '../areas/names';
@@ -227,7 +228,7 @@ function stepUp(st: State, u: Up, her: { x: number; z: number; heading: number }
   if (!u.landed) u.h.setMatrix(fly(x, y - mid * k, z, s * 0.9, 0, 0, Math.max(0.001, k), M));
   const view = appView(), el = u.el;
   if (el && view) {
-    const at = seenOnScreen(view, [x, (u.go >= 0 ? u.from.y : y) + HANG.size * 0.62, z]), w = window.innerWidth, half = Math.min(200, w * 0.39);
+    const at = seenOnScreen(view as Parameters<typeof seenOnScreen>[0], [x, (u.go >= 0 ? u.from.y : y) + HANG.size * 0.62, z]), w = window.innerWidth, half = Math.min(200, w * 0.39);
     const on = t > 0.55 && u.go < FLIGHT + WORDS && at[0] > -9000;
     el.classList.toggle('lc-on', on);
     // (Over it; kept on the page, and under the top's bar.)
@@ -312,7 +313,7 @@ export default defineSystem<State>({
       }
       if ((st.callIn -= dt) <= 0 && !sea.fighting) {
         st.callIn = 0.5;
-        if (hasRare(bag, 'cat')) catLooks(st, api, empire.foes(), her);
+        if (hasRare(bag, 'cat')) catLooks(st, api, contentOf(empire, gunRules)?.foes() ?? [], her);
       }
       if ((st.bellIn -= dt) <= 0) {
         st.bellIn = 1;

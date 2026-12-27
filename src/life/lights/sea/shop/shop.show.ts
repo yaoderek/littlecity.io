@@ -21,6 +21,7 @@ import shop from './shop.rules';
 import fishing from '../fishing/fishing.rules';
 import { answerHasNet } from '../fishing/net';
 import rescue from '../rescue/rescue.rules';
+import wreckLines from '../wrecks/wrecks.lines';
 import wrecks from '../wrecks/wrecks.rules';
 
 /** (Life 01) A fishing spot seen: its drawing may say so here, and the net's Mission is offered from then. */
@@ -39,7 +40,7 @@ export function shopTodos(stage: LifeStage, e: Partial<Empire> & object): TodoLi
   const shoal = spotSeen.has(stage) || (contentOf(e, fishing)?.seen ?? false);
   // (Sea 46) Not on her first sail: the shipwrecked are first, and her cannon.
   const first = contentOf(e, rescue)?.state;
-  if (shoal && first !== 'waiting' && first !== 'aboard' && mine.length && !mine.some((s) => hasNet(sh.bag, shipKey(s))) && !contentOf(e, wrecks)?.netWaits && !ships.some((s) => s.state !== 'building' && boatOf(s.kind)?.nets)) out.push({ id: 'shop-net', text: lines.line('shop.todo-net'), picture: 'dock', hint: lines.line('shop.todo-net-hint') });
+  if (shoal && first !== 'waiting' && first !== 'aboard' && mine.length && !mine.some((s) => hasNet(sh.bag, shipKey(s))) && !contentOf(e, wrecks)?.netWaits && !contentOf(e, wrecks)?.raised.some((r) => r.how === 'ask') && !ships.some((s) => s.state !== 'building' && boatOf(s.kind)?.nets)) out.push({ id: 'shop-net', text: sh.stock('net') > 0 ? wreckLines.line('wrecks.fit-net') : lines.line('shop.todo-net'), picture: 'dock', hint: lines.line('shop.todo-net-hint') });
   const big = ships.some((s) => s.state !== 'building' && (s.kind === 'frigate' || s.kind === 'galleon' || s.kind === 'ironclad'));
   if (big && !sh.open('mortar') && (e.gold ?? 0) >= GEAR.mortar.unlock) out.push({ id: 'shop-mortar', text: lines.line('shop.todo-mortar'), picture: 'nuke', hint: lines.line('shop.todo-mortar-hint') });
   return out;
