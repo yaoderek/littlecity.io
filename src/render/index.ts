@@ -2040,11 +2040,29 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * old picture are marked stale; the blocks are built if they are not. (Platform 33) `at`: the only chunks that may have
    * changed since they were hashed last; those, and the tiles over them, are looked at alone.
    */
+  /** (Platform 36) Chunks whose silhouette the start left to the workers; where there are none after all, a few milliseconds a frame here. */
+  let farLater: number[] = [];
+  /** Columns round the view whose silhouettes the start makes at once: past the edge of the widest view a game opens on. */
+  const START_FAR = 200;
+  const stepFarLater = (next: ShapePlan): void => {
+    if (farLater.length === 0 || !buildersTried || builders) return;
+    const until = performance.now() + 3;
+    while (farLater.length > 0 && performance.now() < until) {
+      const i = farLater.pop()!;
+      if (!wholeAt[i] && Number.isNaN(silDrawn[i]!)) syncFar(chunkList[i]!, next);
+    }
+    fitFar();
+  };
   const staleTiles = (next: ShapePlan, now: boolean, at: ReadonlySet<string> | null): void => {
-    const over = new Set<number>();
+    const over = new Set<number>(), [sx, sz] = streamCentre();
+    if (!at) farLater = [];
     for (const chunk of at ? [...at].map((k) => chunkByKey.get(k)!) : chunkList) {
       const i = ci(chunk), before = silNow[i];
-      if (now && (!wholeAt[i] || arriving?.chunk === chunk)) syncFar(chunk, next);
+      // (Platform 36) At the start of a big world only what lies round the view: the workers make the rest as the cut asks for them.
+      if (now && canWork && !at && !shownYet && chunkDistance(chunk, sx, sz, 0) > START_FAR) {
+        hashChunk(chunk, next);
+        farLater.push(i);
+      } else if (now && (!wholeAt[i] || arriving?.chunk === chunk)) syncFar(chunk, next);
       else {
         hashChunk(chunk, next);
         if (!Number.isNaN(silDrawn[i]!) && (silDrawn[i] !== silNow[i] || landDrawn[i] !== landNow[i])) tiles.stale(tileKey(0, chunk.cx, chunk.cz));
@@ -2156,6 +2174,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** (Tiles 1) Builds what the last cut asked for, most wanted first, within the frame's share. */
   const stepTiles = (): void => {
     if (!shape) return;
+    stepFarLater(shape);
     if (canWork) {
       stepBuilders(shape);
       return;
@@ -4603,7 +4622,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Told of clouds, it is an Empire: the sky's own are made from the opening on, not in the frame her eye first meets them.)
       if (mistTex && (skyClouds || airNow())) {
         if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
-        skyClouds.ahead(4);
+        // (Platform 36: not while the first pictures are still being made.)
+        if (shownYet) skyClouds.ahead(4);
       }
       // (Only where the picture's top is over the horizon, and not by night.)
       if (mistTex && lens && grade.glow < 0.98 && lens.forward[1] + lens.up[1] * lens.tanY + Math.abs(lens.right[1]) * lens.tanX > 0) {

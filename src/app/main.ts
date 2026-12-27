@@ -300,6 +300,9 @@ if (empireSoon && !params.has('ready') && params.get('empire') !== 'scenes') {
   viewSoon = makeView(params.get('ink'), stormAsked);
 }
 const lightsBoot = empireSoon ? await empireSoon : null;
+// (Platform 36) Her world is whole from here on, so what is read of it is kept from the first asking: what stands of a kind was
+// looked for through all 77,000 blocks again at every row of the bar, half a second of the start.
+if (lightsBoot) layerEdits(true);
 startMark('world');
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
