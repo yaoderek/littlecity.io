@@ -36,13 +36,15 @@ interface RaidHolds {
   idleFor: number;
   /** (Fighting 42) Her fleet was away. */
   out: boolean;
-  /** (Platform 37) Times her coming home has put off the one that is due. */
-  rests: number;
+  /** (Platform 37) Her coming home has put off the one that is due: seconds of its peace she has had at home (null: it has not). */
+  rested: number | null;
+  /** (Platform 37) One began since she last came home. */
+  came: boolean;
 }
 const holdsOf = new WeakMap<Ctx, RaidHolds>();
 const holds = (ctx: Ctx): RaidHolds => {
   let h = holdsOf.get(ctx);
-  if (!h) holdsOf.set(ctx, (h = { why: new Set(), lastPlayed: null, part: 'day', begun: new Set(), idle: false, idleFor: 0, out: false, rests: 0 }));
+  if (!h) holdsOf.set(ctx, (h = { why: new Set(), lastPlayed: null, part: 'day', begun: new Set(), idle: false, idleFor: 0, out: false, rested: null, came: false }));
   return h;
 };
 
@@ -80,14 +82,14 @@ export function installFighting(ctx: Ctx): void {
    * (Fighting 34) The one clock of every attack: it stands still while she is idle, runs no nearer than RAID.afterHold as she
    * is back, and never comes within RAID.sailing seconds of her first sailing. A save raided already sailed long ago.
    */
-  function raidClock(dt: number, still: boolean): void {
+  function raidClock(dt: number, stands: number): void {
     const r = s.raid;
     const idle = s.lastTouch === null || s.played - s.lastTouch > RAID.touchedWithin;
     if (r.nextAt !== null && idle) r.nextAt += dt;
     if (r.nextAt !== null && !idle && held.idleFor > RAID.touchedWithin) r.nextAt = Math.max(r.nextAt, s.played + RAID.afterHold);
     held.idle = idle;
     // (Neighbours 10) A town's revenge goes by the same clock: not while she is idle, nor in a fight or with a card open.
-    if (idle || still) holdRevenge(ctx, dt);
+    if (idle || stands > 0) holdRevenge(ctx, idle ? dt : stands);
     held.idleFor = idle ? held.idleFor + dt : 0;
     if (!s.sea.sailed) return;
     const at = readFightingBag(s).sailedAt, sailedAt = typeof at === 'number' && Number.isFinite(at) ? at : (fightingBag(s).sailedAt = r.count > 0 ? 0 : s.played);
@@ -110,17 +112,23 @@ export function installFighting(ctx: Ctx): void {
     // While a hold is on (away from the town, at a helm, in a fight) the time to the next raid does not run.
     const dt = held.lastPlayed === null ? 0 : Math.max(0, s.played - held.lastPlayed);
     held.lastPlayed = s.played;
-    // (Fighting 42) Nothing sets out while her fighting ships are away, and the clock stands; home again, she has a rest first.
+    // (Fighting 42) Nothing sets out while her fighting ships are away; home again, she has a rest first. (Platform 37) The clock
+    // goes on meanwhile at `awayPace`: standing, one who sails a lot met her first raid after two hours. One may come due out there, and waits.
     const sea = seaAttacksOf(ctx), fleet = sea?.fleet() ?? 'home', still = fleet === 'away' || heldHard(held.why), small = fleet === 'none';
-    if (!r.under) raidClock(dt, still);
-    else held.rests = 0;
+    const stands = heldHard(held.why) ? dt : fleet === 'away' ? dt * (1 - RAID.awayPace) : 0;
+    if (!r.under) raidClock(dt, stands);
+    else [held.rested, held.came] = [null, true];
+    if (held.rested !== null && !held.idle && fleet !== 'away') held.rested += dt;
     if (fleet === 'away') held.out = true;
     else if (held.out) {
       held.out = false;
-      // (Platform 37) Each time it puts off the same one the rest is half as long: one never home for three minutes on end was never raided at all.
-      const until = s.played + Math.max(RAID.afterHold, RAID.rest / 2 ** held.rests), off = r.nextAt !== null && r.nextAt < until;
+      // (Platform 37) The rest is so long in all for the same one, however often she comes and goes: a fresh one each time, and one
+      // never home for three minutes on end was never raided at all.
+      // Never at two homecomings one after the other (one that turned back as she left comes again): the next is long quiet.
+      const again = held.came, until = s.played + (again ? RAID.again : Math.max(RAID.afterHold, RAID.rest - (held.rested ?? 0))), off = r.nextAt !== null && r.nextAt < until;
+      held.came = false;
       if (off) r.nextAt = until;
-      if (holdRevenge(ctx, 0, until) || off) held.rests++;
+      if ((holdRevenge(ctx, 0, until) || off) && !again) held.rested ??= 0;
       const left = r.nextAt === null ? Infinity : r.nextAt - s.played;
       if (left <= RAID.told && !readFightingBag(s).rested) {
         fightingBag(s).rested = true;
@@ -134,7 +142,7 @@ export function installFighting(ctx: Ctx): void {
     }
     const soft = held.why.size > 0, dark = held.part === 'dusk' || held.part === 'night';
     const seaComes = !!sea && r.count > 0 && sea.ready(r.count);
-    if (!held.idle && (seaComes ? still : soft || still) && !r.under && r.nextAt !== null) r.nextAt += dt;
+    if (!held.idle && !r.under && r.nextAt !== null) r.nextAt += fleet === 'away' ? stands : (seaComes ? still : soft || still) ? dt : 0;
     // A save made mid-raid: nothing of it is on the screen, so it is called off with nothing lost. It was not seen off
     // (leaving at the bell must not count as answering it): the same raid comes again once she has been back a while.
     if (r.under && !held.begun.has(r.under.id)) {

@@ -95,13 +95,15 @@ describe('when they come', () => {
     expect(u.api.now!.ships.every((s) => s.mode !== 'waits')).toBe(true);
   });
 
-  test('with her fleet away none sets out and the clock stands; home, she has a rest first and is told once; one on its way turns back, and comes again', () => {
+  test('with her fleet away none sets out and the clock goes slower; home, she has a rest first and is told once; one on its way turns back, and comes again', () => {
     const t = middle();
-    due(t, 3, 20);
+    due(t, 3, 600);
     const at = (x: number) => (): boolean => (tellHer(t.ctx, { x, z: 300, heading: 0, craft: { kind: 'cog', ship: 50 } }), false);
-    t.run(900, at(150));
-    expect(t.api.now).toBeNull();
-    expect(t.e.raidDue!).toBeGreaterThan(18);
+    t.run(300, at(150));
+    expect(t.e.raidDue!).toBeCloseTo(600 - 300 * RAID.awayPace, -1);
+    // Come due out there, it waits.
+    t.run(1800, at(150));
+    expect([t.api.now, t.e.raidDue]).toEqual([null, 0]);
     t.run(2, at(290));
     expect(t.e.raidDue!).toBeGreaterThan(RAID.rest - 4);
     expect(t.api.rest).toBeCloseTo(RAID.rest, 0);
@@ -111,8 +113,9 @@ describe('when they come', () => {
     t.run(60, at(150));
     expect(t.api.now).toBeNull();
     expect([t.api.last!.back, t.ctx.s.gold, t.ctx.s.raid.count]).toEqual([true, gold, n - 1]);
-    t.run(2, at(290));
-    t.run(RAID.rest + 5, at(290));
+    t.run(RAID.again - 5, at(290));
+    expect(t.api.now).toBeNull();
+    t.run(10, at(290));
     expect(t.ctx.s.raid.count).toBe(n);
   });
 
