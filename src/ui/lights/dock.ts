@@ -119,7 +119,7 @@ export interface DockUi {
   /** The card on her Ship tab (`at`: where it was opened, it stands beside it; else beside her). */
   openShip(ship: ShipRef, at?: { x: number; y: number; z: number } | null): boolean;
   /** (Sea 29) The card on the Shop, for her (or the ship it was on, or none). */
-  openShop(ship?: ShipRef | null): boolean;
+  openShop(ship?: ShipRef | null, item?: string): boolean;
   /** The card on Fleet (`at`: as above; else where the card was, or under the count). */
   /** (Home 18) The card on Trade, for this ship (the Missions' trade route). */
   openTrade(ship: ShipRef): boolean;
@@ -1173,7 +1173,7 @@ export function createDockUi(o: {
       o.track?.('empire_dock_card', { tab: 'ship', kind: find(ship)?.kind ?? '' });
       return true;
     },
-    openShop(ship = null) {
+    openShop(ship = null, item) {
       if (ship !== null && find(ship)) on = ship;
       if (on !== null && !find(on)) on = null;
       at = null;
@@ -1182,6 +1182,10 @@ export function createDockUi(o: {
       setHidden(card, false);
       setHidden(hoverEl, true);
       showShop();
+      // (Home 41) Opened for one thing (a mission's): its row in sight, glowing a moment.
+      const row = item ? body.querySelector(`[data-gear="${item}"]`) : null;
+      row?.scrollIntoView({ block: 'center' });
+      row?.classList.add('lc-dock-new');
       o.track?.('empire_dock_card', { tab: 'shop', kind: on !== null ? (find(on)?.kind ?? '') : '' });
       return true;
     },

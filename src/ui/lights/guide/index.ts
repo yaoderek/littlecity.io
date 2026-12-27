@@ -130,6 +130,8 @@ export interface Guide {
    * go (a click on its line again, or the note's cross). False: it has nothing to say.
    */
   show(steps: readonly string[], id?: string): boolean;
+  /** (Home 41) Another mission began that is not said here: the one she had clicked before is let go of. */
+  letGo(): void;
   /**
    * (Sea 28) The shipyard card's "Show me": the note on her yard's next part and the hand on its piece (as a tap on
    * Missions' "Grow your shipyard"), and the view brought round smoothly to its pale squares (her click: the one move
@@ -1251,14 +1253,15 @@ export function createGuide(o: {
   let aside: HTMLElement | null = null, asideKey = '';
   const tabsAside = (n: HTMLElement | null, x = 0, size = 0): void => {
     const row = n && !touchLook() ? n.closest('.lc-row')?.closest('.lc-tray')?.querySelector<HTMLElement>('.lc-tabs') : null;
-    const key = row ? `${Math.round(x)}|${row.clientWidth}` : '';
+    // (Where the hand is over the row: the bar itself comes to its place in a moment, and the row with it.)
+    const left = row?.getBoundingClientRect().left ?? 0, key = row ? `${Math.round(x - left)}|${row.clientWidth}` : '';
     if (key === asideKey) return;
     asideKey = key;
     if (aside) aside.style.marginLeft = '';
     aside = null;
     if (!row) return;
     // (Laid out as without a push: offsets, which no running transition moves.)
-    const left = row.getBoundingClientRect().left, from = x - left - size / 2, to = x - left + size / 2;
+    const from = x - left - size / 2, to = x - left + size / 2;
     const tabs = [...row.querySelectorAll<HTMLElement>('.lc-tab')], last = tabs[tabs.length - 1];
     const hit = tabs.find((b) => b.offsetLeft + b.offsetWidth - TAB_PAD > from && b.offsetLeft + TAB_PAD < to);
     if (!hit || !last) return;
@@ -1312,6 +1315,7 @@ export function createGuide(o: {
       hide(ring);
       hide(finger);
       hide(handSays);
+      tabsAside(null);
       ghost.style.display = 'none';
       away.show(null, 0, 0);
       if (host?.classList.contains('lc-guide-marks')) host.classList.remove('lc-guide-marks');
@@ -1745,6 +1749,11 @@ export function createGuide(o: {
         console.error('lights: a to-do could not be shown', error);
         return false;
       }
+    },
+    letGo() {
+      if (!mission) return;
+      mission = null;
+      frames = 0;
     },
     saw(what) {
       seen.add(what);
