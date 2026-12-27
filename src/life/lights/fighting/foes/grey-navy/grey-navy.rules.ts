@@ -52,7 +52,7 @@ import { hullLeft, liesStill } from '../../duel/duel.rules';
 import { aroundHer, helmsman, nearestTo } from '../helmsman';
 import { MUSTER, moreFor, strengthOf } from '../muster';
 import { answerTowerCalls } from '../../towers/towers.rules';
-import { outOf, provoked, staysOut } from '../../siege/siege.rules';
+import { breaksOff, outOf, provoked, staysOut } from '../../siege/siege.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 
 export type NavyKind = 'frigate' | 'line';
@@ -550,6 +550,7 @@ export default defineRules<NavyBag, Navy>({
           const inLine = mine.filter(([, sh]) => sh.mode === 'line');
           const near = (r: number): SeenShip[] => seen.filter((o) => inWater(p, o.x, o.z) && inLine.some(([, sh]) => Math.hypot(o.x - sh.x, o.z - sh.z) <= r));
           // A fight begins when she is seen, and is over when she is gone from it.
+          if (p.fight && breaksOff(ctx, inLine.map(([, sh]) => sh), NAVY.kinds.line.arms.reach)) p.fight = false;
           const lead0 = (inLine[0] ?? mine[0]!)[1], out = !p.fight && staysOut(ctx, lead0.x, lead0.z);
           if (!p.fight && !out && inLine.length && near(NAVY.sight).length) {
             p.fight = true;

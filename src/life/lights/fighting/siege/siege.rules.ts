@@ -8,9 +8,11 @@
 //   squadrons      of others (the Grey Court's, the Red Sails', the Iron Fleet's own that are not the walls') that are not
 //                  fighting her already see nothing, hold their fire, and go home till it is over (`staysOut`, asked by
 //                  their own rules). One she strikes STRAY times fights back.
+//                  One that has seen her but is not within its guns' reach of her as it begins turns away (`breaksOff`).
 //   lone ships     (`LONE`: the wreckers' sloops, longships, harpooners …) are held at the foes' list: no gun, no chase,
 //                  unless they were at her as it began, or she strikes them so.
-//   others' guns   a small place's battery in its water holds its fire, unless she comes close to it or breaks a gun of it.
+//   others' guns   a small place's battery in its water holds its fire once a gun of the great place is down, unless she comes close to it or breaks a
+//                  gun of it.
 //   storms         none gathers, and one over her when it begins blows itself out (../../sea/hostile/rough-sea).
 //
 // `told`: what is left standing as she leaves, for ./siege.show.ts.
@@ -20,7 +22,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { SLOTS } from '@/world/big/chart';
 import { fightOf } from '../wonder-fights/fights';
-import { gunsFound, isWonderGun, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
+import { gunsFound, gunsStanding, isWonderGun, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
 
 export const SIEGE_WATER = { on: 34, off: 62, gone: 6, clear: 75 } as const;
 
@@ -28,7 +30,7 @@ export const SIEGE_WATER = { on: 34, off: 62, gone: 6, clear: 75 } as const;
  * Hits of hers in one siege on a ship that keeps out of it before it (and its mates) answers: a ball that goes astray in a
  * broadside at the walls rouses nobody. And within this of a ship of hers the guns of another place close by do fire.
  */
-const STRAY = 5, BY = 16;
+const STRAY = 5, BY = 9;
 
 /** The place a wonder's gun belongs to, by its id. */
 const placeOf = (id: string): string => id.slice('wgun-'.length).replace(/-\d+$/, '');
@@ -71,6 +73,13 @@ export function staysOut(ctx: Ctx, x: number, z: number): boolean {
   return !!w && Math.hypot(x - w.x, z - w.z) <= w.r + SIEGE_WATER.clear * 1.6;
 }
 
+/** The siege has just begun, and these ships of a squadron that has seen her are not at her yet: they let her be. */
+export function breaksOff(ctx: Ctx, ships: readonly { x: number; z: number }[], reach: number): boolean {
+  const w = siegeOf(ctx);
+  if (!w || ctx.s.played - w.since > 2 || !ships.some((q) => staysOut(ctx, q.x, q.z))) return false;
+  return !shipsSeen(ctx).some((o) => ships.some((q) => Math.hypot(o.x - q.x, o.z - q.z) <= reach + 2));
+}
+
 /** Of the places a squadron may wait, the first outside the siege's water, else the farthest from it. */
 export function outOf<P extends { x: number; z: number }>(ctx: Ctx, places: readonly P[]): P {
   const w = siegeOf(ctx), far = (p: P): number => (w ? Math.hypot(p.x - w.x, p.z - w.z) - w.r : Infinity);
@@ -105,6 +114,8 @@ export default defineRules<Record<string, never>, Sieges>({
       const up = new Map<string, WonderGun[]>();
       for (const g of standingGuns(ctx)) if (now && !g.wonder.startsWith(now.place) && Math.hypot(g.x - now.x, g.z - now.z) <= now.r + SIEGE_WATER.clear) up.set(g.wonder, [...(up.get(g.wonder) ?? []), g]);
       quiet = new Set();
+      // (Till a gun of the place itself is down she may be there for the small one.)
+      if (now && !fightOf(ctx, now.place) && gunsStanding(ctx, now.place) >= gunsFound(ctx, now.place)) return;
       for (const [id, list] of up) {
         if (!guns.has(id)) guns.set(id, list.length);
         if (list.length >= guns.get(id)! && !list.some((g) => ships.some((o) => Math.hypot(o.x - g.x, o.z - g.z) <= BY))) quiet.add(id);

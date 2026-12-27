@@ -46,7 +46,7 @@ import { craftUpKey, levelsOf, UPGRADE_TOP } from '@/empire/lights/sea/upgrades'
 import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
 import { RED_LOOK, rigOf } from '@/parts/actors/ships/rig';
 import { answerTowerCalls } from '../../towers/towers.rules';
-import { outOf, provoked, staysOut } from '../../siege/siege.rules';
+import { breaksOff, outOf, provoked, staysOut } from '../../siege/siege.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { helmsman } from '../helmsman';
 
@@ -559,6 +559,7 @@ export default defineRules<PairBag, RedPairs>({
           if (!mine.length) continue;
           const hunting = mine.filter(([, b]) => b.mode === 'hunt' || b.mode === 'run');
           const near = (r: number): SeenShip[] => seen.filter((o) => inWater(p, o.x, o.z) && hunting.some(([, b]) => Math.hypot(o.x - b.x, o.z - b.z) <= r));
+          if (p.fight && breaksOff(ctx, hunting.map(([, b]) => b), BRIG.arms.reach)) p.fight = false;
           const lead0 = (hunting[0] ?? mine[0]!)[1], out = !p.fight && staysOut(ctx, lead0.x, lead0.z);
           if (!p.fight && !out && hunting.length && near(PAIRS.sight).length) {
             p.fight = true;
