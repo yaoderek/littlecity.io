@@ -21,7 +21,7 @@ const round = (a: number): Vec3 => {
 /** A shaft along +Z from radius r0 at the lamp to r1 at `length`, a little flattened, fading along its length. */
 function shaft(b: MeshBuilder, length: number, r0: number, r1: number, from: number, to: number): void {
   // (Look 09) In an Empire it is seen from a helm, near: round, so that its light thins to nothing at its sides (surface.ts,
-  // SEA_DEPTH); of ten flat sides the outermost had a ruled edge. Free build's is as it was.
+  // LIGHT_MIST); of ten flat sides the outermost had a ruled edge. Free build's is as it was.
   const soft = cragMap(), sides = soft ? 20 : 10;
   for (let i = 0; i < sides; i++) {
     const a = (i / sides) * Math.PI * 2, c = ((i + 1) / sides) * Math.PI * 2;

@@ -101,3 +101,7 @@ Causes: the Empire's night had no `leaf` share (grade.ts), so green things fell 
 lit spares the sea and greys all that stands above it: what gives its own light is let through (composite.ts), and by night it is thinner over land.
 A sky cloud (sky-clouds.ts) thins away as she comes under it. The beam of a small lighthouse was cut off by the sea in a line: it fades before it.
 `PATTERN.glow` in the Empire reads param b: what a thing keeps of its own light at any hour (the coins on the water).
+
+The title on a phone held upright (`penmarsh`, `new-area-far`): it lay across her ship; now a slim block in the sky, under the
+called-out line and beside the round map, clear of ship and town. Sideways it stands 5 px lower, clear of her stern.
+The pass that draws the beams never has SEA_DEPTH, only LIGHT_MIST (surface.ts): what is meant for a beam goes under that.

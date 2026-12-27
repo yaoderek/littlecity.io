@@ -12,16 +12,17 @@
 .lc-area-gold { display: inline-block; font-size: 17px; font-weight: 700; color: #9a5f06; }
 /* (It comes while the mist is still pale behind it: dark and heavy, up quickly, on a soft pool of paper of its own.) */
 .lc-area-more { display: inline-block; font-size: 17px; font-weight: 700; padding: 3px 14px; color: #2b211c; background: radial-gradient(closest-side, rgb(253 250 243 / 0.86), rgb(253 250 243 / 0.6) 60%, rgb(253 250 243 / 0)); }
-/* (A phone held upright: the thumbs' stick and buttons have the lowest of the view, so over them, on her own ship.) */
+/* (A phone held upright: her ship and the thumbs have the lower view, the place the upper. So a slim block in the sky: under
+   the line of what is called out, beside the round map, over its two buttons.) */
 @media (max-width: 620px) {
-  .lc-area { bottom: calc(279px + env(safe-area-inset-bottom)); padding: 0 16px; }
-  .lc-area-name { font-size: 32px; }
-  .lc-area-new { font-size: 13px; }
-  .lc-area-gold { display: block; font-size: 15px; }
-  .lc-area-more { font-size: 15px; }
+  .lc-area { top: calc(60px + env(safe-area-inset-top)); bottom: auto; left: 8px; right: 110px; line-height: 1.2; text-wrap: balance; }
+  .lc-area-new { font-size: 11px; }
+  .lc-area-name { display: inline-block; font-size: 23px; }
+  .lc-area-gold { margin-left: 7px; font-size: 13px; }
+  .lc-area-more { font-size: 12px; padding: 1px 0; }
 }
 @media (max-height: 520px) {
-  .lc-area { bottom: calc(50px + env(safe-area-inset-bottom)); }
+  .lc-area { bottom: calc(45px + env(safe-area-inset-bottom)); }
   .lc-area-name { font-size: 28px; }
   .lc-area-new { font-size: 12px; }
   .lc-area-gold, .lc-area-more { font-size: 14px; }
