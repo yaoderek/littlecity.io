@@ -40,6 +40,8 @@ world-tree, ruins, raid-steals, harbour-guns. (More scenes are still to be gone 
 18. A fish shoal is a cut-out with corners, ringed by oblongs; by night the brightest blue on the water (harbour, first-raid-tools).
 19. The kraken's arms under the water are ruled ribbons, one inside the other (kraken); the serpent's dark the same.
 20. A ruled line across the night's sky just above the horizon (blast-wall).
+21. The coins on the water are nearly black by night (town-first-shot).
+22. The rings behind ships grow into a tangle of thick, cornered white hooks (town-first-shot by day, hard-fight).
 
 ## Result, part 1
 
