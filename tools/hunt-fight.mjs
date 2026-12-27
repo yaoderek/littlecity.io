@@ -32,7 +32,7 @@ try {
     // One look: where the foes are, what the ship should do, where the mouse goes.
     window.__look = () => {
       const me = foes.atHelmOf(ctx), t = performance.now() / 1000, film = hold.filmHolds(), stand = wg.standingGuns(ctx).filter((g) => g.wonder.startsWith(place)).length;
-      const out = { film, stand, gold: Math.round(ctx.s.gold), play: ctx.s.played, helm: me ? foes.craftKey(me.craft) : null };
+      const out = { film, stand, ring: wg.standingGuns(ctx).filter((g) => g.wonder === place).length, gold: Math.round(ctx.s.gold), play: ctx.s.played, helm: me ? foes.craftKey(me.craft) : null };
       out.hulls = foes.shipsSeen(ctx).map((s) => { const q = du?.hull(s.craft); return `${s.key}${s.helm ? '*' : ''} ${q ? `${q.of - q.hits}/${q.of}` : ''}`; });
       if (!me) return out;
       const list = foes.foesOf(ctx).filter((f) => foes.enemy(f) && f.armed && !f.passes).map((f) => ({ f, d: Math.hypot(f.x - me.x, f.z - me.z) })).filter((q) => q.d < 75).sort((a, b) => a.d - b.d);
@@ -93,7 +93,7 @@ try {
   await page.evaluate((r) => { window.__outR = r; }, Number(flags.out ?? 130));
   let turns = flags.mend ? Number(flags.mend === true ? 1 : flags.mend) : 0, visit = 1, shotsT = 0, outAt = 0; const sum = (hs) => hs.reduce((a, l) => { const m = l.match(/ (-?\d+)\/(\d+)/); return m ? [a[0] + Number(m[1]), a[1] + Number(m[2])] : a; }, [0, 0]);
   const first = await page.evaluate(() => window.__look()); console.log('start', JSON.stringify(first));
-  let shot = 0, told = '', target = '', n = 0, still = 0, p = null, back = 0, done = 0, lost = 0, clicked = 0, lit = '', swing = 0, way = 1; const errs = [], t0 = Date.now();
+  let shot = 0, told = '', target = '', n = 0, still = 0, p = null, back = 0, done = 0, lost = 0, clicked = 0, lit = '', swing = 0, way = 1, ring = 0; const errs = [], t0 = Date.now();
   while (Date.now() - t0 < Number(flags.secs ?? 150) * 1000) {
     const q = await page.evaluate(() => window.__look()), at = (q.play - first.play).toFixed(0).padStart(4);
     const line = `${q.wrecks ?? ''} ${q.helm} guns ${q.stand} foes ${q.foes ?? '-'} | ${q.hulls.join(', ')} `;
@@ -107,13 +107,14 @@ try {
     const astern = Date.now() < back; if (!astern && Date.now() < swing) q.off = 90 * way;
     await hold('s', astern); await hold('w', !astern && !(q.lit && q.d < 3)); if (q.lit && q.d < 5) { await page.keyboard.press('e'); } await hold('a', !astern && q.off < -5); await hold('d', !astern && q.off > 5);
     if (q.aim) { const [err, cy] = await page.evaluate(() => [window.__err, window.__cy]); if (!flags.quiet && err < 40 && q.at !== target) { target = q.at; await page.keyboard.press('t'); } if (err < 14 && q.d < 21 && !flags.quiet && Date.now() - clicked > 250) { clicked = Date.now(); await page.mouse.click(640, cy); n++; } errs.push(Math.round(err)); }
-    if (turns > 0 && !shotsT) { const [l, of] = sum(q.hulls), mine = sum(q.hulls.filter((x) => x.includes('*')).slice(0, 1)), whole = sum(first.hulls)[1]; if (q.stand && of && (l < whole * 0.5 || mine[0] < mine[1] * 0.33)) { turns--; shotsT = 1; outAt = Date.now(); await page.evaluate(() => { window.__away = true; window.__out = null; window.__T = undefined; }); console.log(`${at} VISIT ${visit} ends: guns ${q.stand}, ${q.hulls.join(', ')} | walls' ships ${q.iron}`); } }
+    if (first.ring && !q.ring && !ring) { ring = 1; console.log(`${at} RING DOWN in visit ${visit}: ${q.hulls.join(', ')} | walls' ships ${q.iron}`); }
+    if (turns > 0 && !shotsT) { const [l, of] = sum(q.hulls), mine = sum(q.hulls.filter((x) => x.includes('*')).slice(0, 1)), whole = sum(first.hulls)[1]; if (q.stand && of && (l < whole * 0.5 || mine[0] < mine[1] * 0.33)) { turns--; shotsT = 1; outAt = Date.now(); await page.evaluate(() => { window.__away = true; window.__out = null; window.__T = undefined; }); console.log(`${at} VISIT ${visit} ends: guns ${q.stand}, ring ${q.ring}, ${q.hulls.join(', ')} | walls' ships ${q.iron}`); } }
     if (shotsT === 1 && (q.away && q.d < 10 || Date.now() - outAt > 80000)) { shotsT = 0; visit++; const n = await page.evaluate(() => { window.__away = false; window.__path = null; return window.__heal(); }); console.log(`${at} VISIT ${visit}: ${n} ships made whole, d ${q.d?.toFixed(0)}`); }
     if (!q.stand && !q.foes) { if (!done) { done = Date.now(); console.log(`${at} ALL DOWN`); } if (q.light) { const l = JSON.stringify(q.light); if (l !== lit) console.log(`${at} light ${l} d ${q.d?.toFixed(1)}`); lit = l; } if (Date.now() - done > Number(flags.after ?? 70) * 1000) break; }
     await wait(70);
   }
   for (const k of ['w', 'a', 'd', 's']) await hold(k, false);
-  if (p) console.log(`END visit ${visit}, ${(p.play - first.play).toFixed(0)} s: guns ${p.stand} of ${first.stand}, ${p.hulls.join(', ')} | walls' ships ${p.iron} | under the guns of (seconds in) ${JSON.stringify(await page.evaluate((t) => Object.fromEntries(Object.entries(window.__who).map(([k, v]) => [k, Math.round(v - t)])), first.play))}`);
+  if (p) console.log(`END visit ${visit}, ${(p.play - first.play).toFixed(0)} s: guns ${p.stand} of ${first.stand}, ring ${p.ring}, ${p.hulls.join(', ')} | walls' ships ${p.iron} | under the guns of (seconds in) ${JSON.stringify(await page.evaluate((t) => Object.fromEntries(Object.entries(window.__who).map(([k, v]) => [k, Math.round(v - t)])), first.play))}`);
   if (flags.quiet) console.log('cracked after', await cracked(), flags.bare ? '(as it was)' : '(mended)'); errs.sort((a, b) => a - b); console.log('aim off, median and 90th', errs[errs.length >> 1], errs[(errs.length * 0.9) | 0], await page.evaluate(() => window.__e ?? '')); console.log('lines', JSON.stringify(await page.evaluate(() => [...new Set(window.__all)]))); console.log('clicks', n, 'wall', Math.round((Date.now() - t0) / 1000));
   await page.screenshot({ path: `${dir}/99-end.jpg`, type: 'jpeg', quality: 70 });
 } catch (e) { console.log('FAILED', String(e?.stack ?? e).slice(0, 700)); }
