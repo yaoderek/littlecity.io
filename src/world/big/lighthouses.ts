@@ -144,9 +144,9 @@ export function placeLighthouses(seed: number, plan: WorldPlan, height: Uint8Arr
   // 5: the mole of the farther of the towns after the first, the stand nearest its berth that is not crowding
   // number 1 or the fort (seed 30's farther town lies 21 from the beacon); else the nearer town's.
   const tooNear = (p: P): boolean => placed.some((q) => dist(p, q) < APART[APART.length - 1]);
-  for (const t of towns.slice(1).sort((a, b) => dist(b, fire) - dist(a, fire))) {
+  for (const t of towns.slice(1).sort((a, b) => Number(!!b.mole) - Number(!!a.mole) || dist(b, fire) - dist(a, fire))) {
     const ti = towns.indexOf(t);
-    // (World 21: a composed town keeps the head of its quay for it.)
+    // (World 21: a composed town keeps the head of its quay for it, so it goes there first.)
     let m: Stand | null = t.mole && !tooNear(t.mole) ? { ...t.mole, land: t.landmass, score: 1, byTown: ti } : null;
     if (!m) for (const s of stands) if (s.land === t.landmass && (s.byTown < 0 || s.byTown === ti) && !tooNear(s) && (!m || dist(s, t.berth) < dist(m, t.berth))) m = s;
     if (m) {
