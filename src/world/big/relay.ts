@@ -45,13 +45,15 @@ export type Ground = [number, number, number];
  * named here built otherwise. No land moved, so only the changed wonder's own water is laid anew.
  */
 const BEFORE: readonly Readonly<Record<string, number>>[] = [
+  // (World 20: the World Tree alive; its land is as it was. Every save from before it has the old one, whatever else it has.)
+  { 'world-tree': 1 },
   // (Lighthouses 11: the Great Lighthouse's tower drawn, its city moved off its foot; its land is as it was.)
-  { 'great-lighthouse': 1 },
-  { cathedral: 1, colossus: 1, 'great-lighthouse': 1 },
-  { colossus: 1, 'great-lighthouse': 1 },
-  { cathedral: 1, colossus: 1 },
+  { 'great-lighthouse': 1, 'world-tree': 1 },
+  { cathedral: 1, colossus: 1, 'great-lighthouse': 1, 'world-tree': 1 },
+  { colossus: 1, 'great-lighthouse': 1, 'world-tree': 1 },
+  { cathedral: 1, colossus: 1, 'world-tree': 1 },
   // (World 18: the Colossus sculpted; its land is as it was.)
-  { colossus: 1 },
+  { colossus: 1, 'world-tree': 1 },
 ];
 
 /** The wonders built otherwise in a save of this outer sea, all else being as today; null: more has changed than that. */

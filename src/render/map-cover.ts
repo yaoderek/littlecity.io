@@ -29,7 +29,8 @@ export interface MapCover {
   steps(shape: ShapePlan): Generator<void, Cover>;
 }
 
-export function createMapCover(size: number): MapCover {
+/** `crown`: whether a block on this column is a bone of a living thing drawn over it (the World Tree): leaves on the map, not a roof. */
+export function createMapCover(size: number, crown?: (x: number, z: number, colour: number | undefined) => boolean): MapCover {
   const known = new WeakMap<ShapePlan, Covered>();
   let last: { parts: ReadonlySet<ShapePlan>; made: Cover } | null = null;
   // (One district is written here, then lifted out; `touched`: what to wipe, also after one left half done.)
@@ -53,7 +54,7 @@ export function createMapCover(size: number): MapCover {
     }
     for (const cell of part.kinds.keys()) {
       const kind = part.kinds.get(cell)!;
-      if (kind === 'tree') put(cell, COVER.tree);
+      if (kind === 'tree' || (crown && kind === 'arch' && crown(keyX(cell), keyZ(cell), part.world.blocks.get(cell)?.color))) put(cell, COVER.tree);
       else if (ROOFED.has(kind)) {
         const i = put(cell, COVER.roof);
         if (i >= 0) tone[i] = roofTone(cell, part.structureAt.get(cell));
