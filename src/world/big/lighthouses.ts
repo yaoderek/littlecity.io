@@ -66,7 +66,7 @@ export function placeLighthouses(seed: number, plan: WorldPlan, height: Uint8Arr
   const townLands = new Set<number>(towns.map((t) => t.landmass));
   for (const l of plan.lands) if (l.holds.some((h) => h.kind === 'survivor-town')) townLands.add(l.id);
   /** Never wished for: home's landmass, the capital's, a settled nation's fort's. */
-  const barred = new Set<number>([plan.landing.land, plan.capital.land, ...nations.map((n) => n.landmass)]);
+  const barred = new Set<number>([plan.landing.land, plan.capital.land, ...nations.map((n) => n.landmass), ...plan.lands.filter((l) => l.theirs).map((l) => l.id)]);
 
   // ── the stands, with their water within 4.2 (a headland's score) ──
   interface Stand extends P {
@@ -101,7 +101,7 @@ export function placeLighthouses(seed: number, plan: WorldPlan, height: Uint8Arr
       stands.push({ x, z, land, score: wet / ring.length + rand(seed, 'lighthouse', c) * 0.04, byTown: near.length ? towns.indexOf(near[0]!) : -1 });
     }
   }
-  const free = stands.filter((s) => s.byTown < 0);
+  const free = stands.filter((s) => s.byTown < 0 && !plan.lands[s.land]?.theirs);
 
   // ── each landmass's headlands: the best stand in each of eight directions from its middle ──
   const headlands = new Map<number, Stand[]>();

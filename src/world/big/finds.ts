@@ -76,7 +76,7 @@ export interface FindsInput {
   material: Uint8Array;
   /** Which landmass each column of land belongs to (−1: none). */
   owner: Int32Array;
-  lands: readonly { id: number; band: string; islet: boolean; x: number; z: number; area: number; holds: readonly { kind: string; x: number; z: number }[] }[];
+  lands: readonly { id: number; band: string; islet: boolean; theirs?: true; x: number; z: number; area: number; holds: readonly { kind: string; x: number; z: number }[] }[];
   home: number;
   /** The wild landmass nearest home (the beacon's), or null to pick the nearest by water. */
   next: number | null;
@@ -357,7 +357,7 @@ export function placeFinds(o: FindsInput): FindsOut {
   // (Towns, Stage 3: a survivor town's island is theirs: no beacon, ruin or wreck of the player's on or by it.)
   const townsAt = o.lands.flatMap((l) => l.holds.filter((h) => h.kind === 'survivor-town'));
   const byTown = (p: { x: number; z: number }): boolean => townsAt.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 15);
-  const wild = o.lands.filter((l) => l.band === 'wilds' && !l.islet && !l.holds.some((h) => h.kind === 'survivor-town'));
+  const wild = o.lands.filter((l) => l.band === 'wilds' && !l.islet && !l.theirs && !l.holds.some((h) => h.kind === 'survivor-town'));
   // The wild landmasses by the water between them and home, nearest first (the generator's `next` among
   // the nearest when it ties).
   const gapTo = new Map<number, number>();
