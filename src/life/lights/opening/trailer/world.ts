@@ -22,7 +22,7 @@ export const TOP: V3 = [-330 + 9, 679, -1500 + 3];
 const TO_HER = Math.atan2(-TOP[0], -TOP[2]);
 /** It has four beams, a quarter turn apart; one pass to the next is this long. Half a beam's angle. */
 const APART = 1.1, HALF = 0.125;
-const PALE = hue('#ffe9b0');
+const PALE = hue('#ffe9b0'), MIST = hue('#d6b3a4');
 
 /** Where the nearest beam points, off her (radians), at `t`; it slows and stops on what it finds. */
 export function beamOff(t: number): number {
@@ -133,11 +133,12 @@ export class World {
     const m = smooth(AT.out - 0.25, AT.sail - 0.2, t), fl = struck(t), front = smooth(AT.eye - 0.9, AT.eye + 0.1, t);
     const caught = smooth(AT.lantern, AT.lantern + 0.5, t) * (t < AT.lantern + 0.25 && hash(Math.floor(t * 12), 9) > 0.6 ? 0.4 : 1);
     const dark = hue('#0a1626'), lit = hue('#2c6f78'), S = STORM.look, tint = 0.3;
-    const reach = lerp(3.8, 7.5, smooth(4, 12, far)) + 8 * smooth(40, 85, far) - 0.6 * smooth(AT.lands, AT.lands + 0.3, t) * smooth(AT.broke + 0.4, AT.falls, t);
+    const haze = smooth(AT.top - 0.55, AT.top + 0.05, t), reach = lerp(3.8, 7.5, smooth(4, 12, far)) + 8 * smooth(40, 85, far) - 0.6 * smooth(AT.lands, AT.lands + 0.3, t) * smooth(AT.broke + 0.4, AT.falls, t);
     const look: Look = {
       sun: unit(mix3(mix3(SUN, BEHIND, m), BEFORE, front)), lit: mix3(mix3(mix3([0.2, 0.26, 0.4], S.lit, m), [1.5, 1.5, 1.7], fl), [1.04, 1.02, 0.97], day), shade: mix3(mix3(mix3([0.09, 0.12, 0.21], [0.1, 0.1, 0.17], face), S.shade, m), [0.5, 0.63, 0.86], day), deep: mix3([0.03, 0.04, 0.09], S.deep, m), rim: mix3(hue('#22304a'), S.rim, m), rimK: [lerp(0.5, 0.9, m), lerp(0.74, 0.7, m), 0],
-      airA: mix3(mix3(dark, mix3(lit, PALE, 0.22), face), hue('#141d38'), m), airB: mix3(mix3(hue('#0b1a2c'), hue('#123a4c'), face), hue('#0a1122'), m), airC: mix3(mix3(dark, hue('#3b7f84'), face), hue('#141e3a'), m),
-      airFrom: lerp(lerp(46, 60, m), 190, front), airOver: lerp(lerp(300, 190, face), 420, m), airLow: lerp(0.55, 0.3, m),
+      // (From the wave's top the storm's sea goes down behind her into the morning's own mist.)
+      airA: mix3(mix3(mix3(dark, mix3(lit, PALE, 0.22), face), hue('#141d38'), m), MIST, haze), airB: mix3(mix3(mix3(hue('#0b1a2c'), hue('#123a4c'), face), hue('#0a1122'), m), MIST, haze), airC: mix3(mix3(mix3(dark, hue('#3b7f84'), face), hue('#141e3a'), m), MIST, haze),
+      airFrom: lerp(lerp(lerp(46, 60, m), 190, front), 34, haze), airOver: lerp(lerp(lerp(300, 190, face), 420, m), 95, haze), airLow: lerp(0.55, 0.3, m),
       ember: { at: lamp, reach: reach * caught * (1 - 0.45 * day) * (1 - 0.7 * handed) + 0.01, colour: [1.3, 0.77, 0.36] },
       beam: on > 0 ? { at: TOP, yaw: TO_HER + off, half: HALF, colour: [1.35, 1.2, 0.86], k: on } : null,
     };

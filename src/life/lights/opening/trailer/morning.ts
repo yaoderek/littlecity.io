@@ -52,7 +52,7 @@ export class Morning {
     }
     if (t < MORNING || t >= TITLE.gone || !eye) return;
     // (The tower keeps the place the still view gives it once the eye comes down: not the first eye seen, which may not have come to the beach yet.)
-    if (this.yaw === null) this.yaw = eye.yaw + side * -8;
+    if (this.yaw === null) this.yaw = eye.yaw + side * -1;
     const f = h / 2 / Math.tan((eye.fov * DEG) / 2), flat = h / 2 + Math.tan(eye.pitch * DEG) * f, left = 1 - smooth(TITLE.go, TITLE.gone, t);
     // The tower, ten degrees high, its foot lost in the morning's mist.
     const off = ((this.yaw + side * (w < h ? -8 : -24) - eye.yaw) * DEG), x = w / 2 - Math.tan(off) * f, tall = Math.tan(11 * DEG) * f;

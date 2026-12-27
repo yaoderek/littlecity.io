@@ -36,8 +36,8 @@ export function shore(t: number): number {
 }
 
 /** The two climb out of her from here, each so long after the other; and leave her side for the fire. */
-export const OUT = { from: FILM.hers + 0.3, each: 0.5, long: 0.7 } as const;
-export const LEAVE = FILM.hers + 1.9;
+export const OUT = { from: FILM.hers + 0.15, each: 0.45, long: 0.6 } as const;
+export const LEAVE = FILM.hers + 1.2;
 /** The title is written from… to…; all of it is gone by. */
 export const TITLE = { from: AT.falls + 4.9, to: AT.falls + 6.2, go: FILM.down + 0.1, gone: FILM.down + 0.9 } as const;
 

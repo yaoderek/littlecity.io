@@ -27,8 +27,8 @@ const KEYS: readonly Stop[] = ([
   // Up with her; the hush, in which it still comes nearer; back; and away.
   [AT.grip + 0.8, -46, 8.4, -2.4, -0.1, -0.12, 63, -4], [AT.hang, -51, 9.6, -2.8, -0.09, -0.12, 58, 3], [AT.draw, -55.5, 8.2, -2.4, -0.08, -0.1, 55, 6], [AT.thrown, -58.5, 8, -1.8, -0.05, -0.04, 63, -7], [AT.thrown + 0.4, -60.5, 8, -1.2, -0.02, 0, 68, -13],
   // Up the wave at her rail; over its top, and round behind her; down with it, and in.
-  [AT.lands, -61.5, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.8, -66.5, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.9, -74.5, 7.2, 2.6, 0, -0.22, 74, -14], [AT.top - 0.25, -83, 8.2, 5.6, 0, -0.28, 77, -9], [AT.top + 0.2, -102, 8.6, 7.4, 0, -0.34, 78, -4], [AT.over + 0.2, -127, 8.8, 6, 0, -0.34, 77, 0], [AT.falls, -138, 8, 4.2, 0, -0.32, 72, 2],
-  [AT.falls + 1.2, -134.5, 8.4, 4.3, 0, -0.36, 65, 0], [FILM.touch, -131, 8.8, 3.6, 0, -0.24, 58, 0], [FILM.sand, -172, 9, 3.6, 0, -0.24, 54, 0],
+  [AT.lands, -61.5, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.8, -66.5, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.9, -72, 7.2, 3, 0, -0.22, 74, -14], [AT.top - 0.25, -76, 8.2, 6.6, 0, -0.28, 77, -9], [AT.top + 0.2, -93, 8.6, 8, 0, -0.34, 78, -4], [AT.over + 0.2, -124, 8.8, 7, 0, -0.34, 77, 0], [AT.falls, -136, 8, 4.2, 0, -0.32, 72, 2],
+  [AT.falls + 1.2, -130, 8.4, 4.3, 0, -0.33, 65, 0], [FILM.touch, -127, 8.8, 3.6, 0, -0.24, 58, 0], [FILM.sand, -172, 9, 3.6, 0, -0.24, 54, 0],
 ] as const).map(([t, round, far, ...v]) => ({ t, v: [round, Math.log(far), ...v] }));
 
 /** Over how long her way is evened (seconds): the seams between what the sea, the arm and the wave do with her. */
@@ -117,7 +117,7 @@ export class Way {
     const face = smooth(AT.lands - 0.35, AT.lands, t) * (1 - smooth(AT.falls - 0.5, AT.falls, t));
     if (face > 0) {
       const o = faceUp(t), off = dot(sub(e, p), o);
-      e = add(e, o, face * over(0, flow([[AT.lands, 1.6], [AT.top - 0.9, 3.4]], t, 0.2) - off, 0.8));
+      e = add(e, o, face * over(0, flow([[AT.lands, 1.6], [AT.top - 1.1, 3.4], [AT.top - 0.4, 9], [AT.top + 0.1, 3.4]], t, 0.24) - off, 0.8));
     }
     // Never under the water: the sea's, the foot of the wave, the top of the great one, what is left of it.
     let y = e[1];

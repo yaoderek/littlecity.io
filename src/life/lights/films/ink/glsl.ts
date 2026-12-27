@@ -119,8 +119,9 @@ vec3 lantern(vec3 c, vec3 a, vec3 p, vec3 n){
 /** ... and on water: broken strokes of amber lying along it, thick by her and few further off. */
 vec3 onWater(vec3 c, vec3 p, vec3 n){
   if (uEmber.w <= 0.0) return c;
-  vec3 d = uEmber.xyz - p; float l = length(d), k = 1.0 - l / uEmber.w, lum = dot(c, vec3(0.3, 0.5, 0.2));
-  if (k <= 0.0) return c;
+  vec3 d = uEmber.xyz - p, was = c; float l = length(d), k = 1.0 - l / uEmber.w, lum = dot(c, vec3(0.3, 0.5, 0.2)), in_ = smoothstep(0.0, 0.05, k);
+  // (Left a little outside where it ends: at the very edge the card would draw the leaving as a ring.)
+  if (k <= -0.08) return c;
   k *= 0.55 + 0.45 * dot(n, d / max(l, 1e-3));
   // (Seen from over it, a pool in flat rings, and no strokes: those are its light lying toward a low eye.)
   float steep = smoothstep(0.5, 0.86, normalize(uEye - p).y), rough = (no3(vec3(p.xz * 0.13, uTwo * 0.12)).r - 0.5) * 0.3;
@@ -131,7 +132,7 @@ vec3 onWater(vec3 c, vec3 p, vec3 n){
     float on = no3(vec3(p.x * 0.09 * s, r * 0.137, uTwo * 0.09 + float(i) * 0.4)).r + 0.75 * k - (i == 0 ? 0.78 : 0.92) - 0.8 * steep;
     c = mix(c, i == 0 ? vec3(0.78, 0.44, 0.13) : vec3(1.0, 0.72, 0.32), cut(on, 0.02) * cut(min(0.42, 0.12 + on * 1.3) - abs(fract(y) - 0.5), 0.05));
   }
-  return c;
+  return mix(was, c, in_);
 }
 vec3 air(vec3 c, vec3 p, out float k){
   vec3 d = p - uEye; float l = length(d); d /= l;
@@ -758,7 +759,7 @@ void main(){
   if (uNear < 0.5) c = foam > 0.5 ? ember(c, uWallC[4], vP, n) : onWater(c, vP, n);
   float k; c = air(c, vP, k);
   // (Its ends go into spray and the dark.)
-  if (uWallB.y > 0.0) { float e = smoothstep(0.45, 0.92, abs(vUV.x) + 0.12 * (flow - 0.5)); c = mix(c, uAirB.rgb * 1.15, e); ink *= 1.0 - e; }
+  if (uWallB.y > 0.0) { float e = smoothstep(0.45, 0.92, abs(vUV.x) + 0.12 * (flow - 0.5)); c = mix(c, uAirB.rgb * 1.15, e); ink *= 1.0 - e; if (uNear > 0.5 && max(e, k) > 0.86) id = 30.0; }
   put(c, ink * (1.0 - 0.7 * k), n * 0.25, id);
 }
 `;
@@ -922,7 +923,7 @@ uniform vec3 uRay[3], uFrom; // the eye: right, up (times the lens), forward; wh
 float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uLens.x * uLens.y / (uLens.y + uLens.x - z * (uLens.y - uLens.x)); }
 float h1(float n){ return fract(sin(n * 127.1 + 74.7) * 43758.5453); }
 /** What of the drawn picture stands whatever has opened: 1 water of the wave, her as long as she is drawn; 0 the sea and the sky. */
-float stands(vec4 id, float d){ float n = floor(id.z * 255.0 + 0.5) * 256.0 + floor(id.w * 255.0 + 0.5); return d >= 0.99999 || n < 30.5 ? 0.0 : n < 36.5 ? 1.0 : uOpen.w; }
+float stands(vec4 id, float d){ float n = floor(id.z * 255.0 + 0.5) * 256.0 + floor(id.w * 255.0 + 0.5); return d >= 0.99999 || n < 30.5 ? 0.0 : n < 56.5 ? 1.0 : uOpen.w; }
 /**
  * Has it opened here (more than 0: how far inside its edge)? The cloud tears from over the landing outward; on the water the storm's dark
  * runs back from the landing toward us, and to both sides.

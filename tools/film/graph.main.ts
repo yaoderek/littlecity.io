@@ -1,6 +1,6 @@
 // The opening film's movement in numbers, a hundred and twenty times a second (graph.mjs).
 import { lensOf, type Eye, type V3 } from '../../src/life/lights/films/ink/maths';
-import { back, profile, wallAt } from '../../src/life/lights/films/ink/water';
+import { back, overAt, profile, wallAt } from '../../src/life/lights/films/ink/water';
 import { boatM, ofBoat, type BoatPose } from '../../src/life/lights/opening/trailer/crew';
 import { FILM } from '../../src/life/lights/opening/trailer/beats';
 import { Way } from '../../src/life/lights/opening/trailer/eye';
@@ -22,6 +22,12 @@ export function sampled(rate = 120): { at: typeof AT; film: typeof FILM; rows: R
     const w = wall(t), g = tide(t);
     row.wall = w ? Math.max(...[0.6, 0.7, 0.8, 0.9, 1].map((v) => wallAt(w, profile(w.curl), 0, v)[1])) : null;
     row.tide = g ? Math.max(...[0, 0.3, 0.6].map((v) => wallAt(g, back(g.curl), 0, v, true)[1])) : null;
+    // (How much of the line from the eye to her goes through the great wave: she is hidden where any does.)
+    if (g && t > AT.top - 1.2 && t < AT.falls) row.hid = Array.from({ length: 24 }, (_, j) => { const k = (j + 0.5) / 26; return [0, 1, 2].map((q) => e.eye[q]! + (b.at[q]! + (q === 1 ? 1 : 0) - e.eye[q]!) * k); }).filter((p) => {
+      if (overAt(g, p[0]!, p[2]!) < p[1]!) return false;
+      for (let v = 0, was = wallAt(g, profile(g.curl), (p[0]! - g.at[0]) / g.long, 0); v < 1; v += 0.03) { const q = wallAt(g, profile(g.curl), (p[0]! - g.at[0]) / g.long, v); if (was[1] <= p[1]! && q[1] >= p[1]!) return p[2]! < q[2]; was = q; }
+      return true;
+    }).length;
     row.surge = run?.surge?.high ?? null;
     if (t < AT.lands + 0.4) for (const a of limbs(t, b)) { const n = a.spine.length - 4; row[`tip${a.ink}x`] = a.spine[n]!; row[`tip${a.ink}y`] = a.spine[n + 1]!; row[`tip${a.ink}z`] = a.spine[n + 2]!; }
     rows.push(row);
