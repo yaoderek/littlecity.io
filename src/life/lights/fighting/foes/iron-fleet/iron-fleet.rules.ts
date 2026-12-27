@@ -78,7 +78,7 @@ export const FLEET = {
    * (Fighting 46) The walls' ships' hits, of their kind's. And how far from the city's middle they follow her: past it they
    * let her go and hold their fire, unless she struck one in the last `stung` seconds.
    */
-  lighter: 0.65,
+  lighter: 0.5,
   follow: 84,
   stung: 8,
   /** Shares of its hits taken at which a mast is shot away, and the pace each costs (less than a sailing ship's: it steams). */
