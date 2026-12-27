@@ -18,6 +18,7 @@ import { ShipBody } from '@/life/ships/body';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import warship, { buildOf } from './warship.rules';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
+import { canWait } from '@/life/lights/late';
 
 /** Its livery: a dark one of the galleon's (oxblood upper works, a white wale: a war livery). */
 export const WARSHIP_LOOK = 3;
@@ -60,6 +61,7 @@ export default defineSystem<State>({
         d = undefined;
       }
       if (s.sunk && (!d || d.sink >= 1)) continue;
+      if (!d && canWait(s.x, s.z)) continue;
       live.add(id);
       const [fx, fz] = directionOf(s.heading);
       const yaw = Math.atan2(fx, fz);

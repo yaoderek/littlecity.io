@@ -47,6 +47,7 @@ import { blowAt, takeBlows, tellDown } from './fall/falls';
 import { drawingOf, tell, type LighthouseSeen } from './slot';
 import fallen, { N as FALLEN } from './fallen-tower/fallen-tower.rules';
 import { beamAt, lampAt, LIGHTING, towerLook, wonderLamps } from './towers';
+import { canWait } from '../late';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const M = new Array<number>(16).fill(0);
@@ -403,7 +404,7 @@ function drawTower(st: State, w: Tower, dt: number, signals: Signals): void {
   }
   if (w.look) {
     const want = w.t >= 0 && (w.t === Infinity || lampAt(w.t).lit) ? 'lit' : drawingOf(w.l.n)?.dark && w.t < 0 ? null : 'dead';
-    if (want !== w.drawn) {
+    if (want !== w.drawn && (w.mesh || !want || !canWait(w.foot.x, w.foot.z))) {
       w.drawn = want;
       w.mesh?.release();
       const { x, y, z, yaw } = w.foot;
