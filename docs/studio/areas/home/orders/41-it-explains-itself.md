@@ -34,3 +34,14 @@ A mend that changes how something is played, not only how clear it is: do not bu
 14. The second house empties her hand without a word: the next click on the ground does nothing.
 15. After Esc at the helm, out at sea: nothing says how to take the helm again until the pointer finds the ship.
 16. "R turn" by the pointer lies over what the piece in hand would earn, and over why it does not go there.
+17. A saved game always opens at the fire, wherever she had been looking.
+
+## Result (first part)
+
+Mended: 1 to 10, 12, 16, 17. How much more gold and how long is said by one maker, `src/ui/lights/short.ts`, wherever gold refuses.
+Left alone: 11 is on purpose (the goal is the light nearest to her ship when she is at a helm, `lighthouseNext`), see the proposal.
+Still open: 13, 14, 15.
+
+Proposals, not built (they change how it is played):
+- The next lighthouse stays the one she set out for, instead of changing to the nearest as she sails. She would never see her goal swap on the way.
+- Buying Blocks: the first costs 14, ten together 590 in `earning-town`. The first ten could cost alike, so "Buy 10" is not such a shock.
