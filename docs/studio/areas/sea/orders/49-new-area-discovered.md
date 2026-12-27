@@ -25,3 +25,15 @@ Extend `docs/studio/economy/model.py` and print the tables: aim for about 500 go
 Old saves: every area she has already been in is discovered at the first opening, and pays her then in one sum (it will be a nice surprise), said once. Nine languages. Smooth: the mist's roll and the lamps no frame over 25 ms; phones too. Few tests: every column of the chart in one area, an area pays once, an old save.
 Scenes: `new-area` (her first ship half a minute off Haverstock's area), `new-area-far` (a galleon by a rich one), `gold-on-the-water`.
 Send part 1 with the near sea first, with a strip of pictures of the moment, before the rest of the chart. World 21 rebuilds the look of Haverstock's own land at the same time, Fighting 42 changes when raids come: not yours.
+
+## Result
+### Part 1, the near sea (2026-12-26, branch `yaoderek/sea-49-areas`)
+- **Areas:** eight in the near sea (`src/world/big/areas.ts`): Home, each survivor town, the Red Sails' fort, the Great Lighthouse's ruin, and two islands with names of their own. Each island lies whole in one. Beyond the near sea there is no area yet.
+- **The moment** (`src/life/lights/sea/areas/`): as ordered. "In a fight" is: somebody has fired at her in the last eight seconds, or a great fight is up. A foe only near does not hold it back (the first build waited for that, and she had sailed right past Haverstock).
+- **Home's own area** opens as she first takes a helm: no name, no gold, and it is not counted in what makes the town earn more.
+- **Pay:** `AREA` in `pay.ts`. The seven of the near sea come to 4,900 in the scenes' world (five at 500, two at 1,200).
+- **Growth:** `REACH_PAYS.area` 0.1 an area, joined to 0.2 a town or a lighthouse. The tag says "2 areas, 1 town: ×1.4".
+- **Map:** the name large over the area; a town, fort or house of the same name says it no more. "2 of 8 areas" at the corner of both maps.
+- **Older saves:** an area of which 12% was seen counts as been in; all paid in one sum, said once, poured from her fire.
+- A wreck or ruin in an opened area is drawn at once, but "Found!" comes only as she sails up to it.
+- Scene `new-area`; pictures and frame times by `src/life/lights/sea/testing/new-area.mjs`.

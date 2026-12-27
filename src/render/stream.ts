@@ -142,12 +142,12 @@ export interface StreamPlan {
  * `out` (Tiles 5): filled again in place, its arrays reused (a flight high over the chart had thousands of chunks to
  * bring in, an object each and a sort, every frame); without it a new plan is made.
  * `ahead` (Platform 33): where the view is about to be set down: the chunks within SNAP of it come in too, after its own,
- * and stay. (Slice 06) `reach`: that much round it instead (a wonder about to be filmed).
+ * and stay. (Platform 36) `whole`: NEAR, as the graphics level has it. (Slice 06) `reach`: that much round it instead (a wonder about to be filmed).
  */
-export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number, lift = 0, focalPixels = Infinity, out?: StreamPlan, ahead: { x: number; z: number; reach?: number } | null = null): StreamPlan {
+export function streamPlan(chunks: readonly Chunk[], full: ReadonlySet<string>, x: number, z: number, lift = 0, focalPixels = Infinity, out?: StreamPlan, ahead: { x: number; z: number; reach?: number } | null = null, whole = NEAR): StreamPlan {
   // Perspective: a one-column feature projects to roughly focalPixels / distance.
   // Keep the landing radius even on small displays. Preserve a wider exit band.
-  const near = Math.max(SNAP, Math.min(NEAR, focalPixels / 6));
+  const near = Math.max(SNAP, Math.min(whole, focalPixels / 6));
   const far = near * (FAR / NEAR);
   const plan: StreamPlan = out ?? { enter: [], leave: [] };
   const n = chunks.length;

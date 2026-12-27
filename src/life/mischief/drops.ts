@@ -31,7 +31,7 @@ import { ruinStage } from '@/world/damage';
 import { liesOn } from '@/world/stands';
 import type { InstanceHandle, LifeStage, SpawnSpec } from '../api';
 import { fxOf } from '../fx/fx';
-import { phoneSized } from '../quality';
+import { fewerThanDesk } from '../quality';
 
 /** Pieces lying or falling at once, at most; milliseconds a frame spent working falls out; seconds one waits its turn. */
 const MOST = 320, FRAME_MS = 3, WAIT = 0.7;
@@ -494,7 +494,7 @@ export class Drops {
       this.move(k, 0);
       return;
     }
-    const room = (s.spec.small ? SMALL : MOST) * (phoneSized() ? 0.35 : 1) - this.pieces;
+    const room = (s.spec.small ? SMALL : MOST) * (fewerThanDesk() ? 0.35 : 1) - this.pieces;
     if (room <= 0) {
       if (!rest) this.puff(s.at[12]!, s.at[13]!, s.at[14]!, 0.8);
       return;

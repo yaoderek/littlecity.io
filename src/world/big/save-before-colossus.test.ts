@@ -22,7 +22,7 @@ afterAll(() => {
 const saved = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/before-cathedral-2.json.gz', import.meta.url))).toString());
 
 test('a save from before the new Colossus is known as one with only that wonder changed', () => {
-  expect(onlyRecipes(outerHash(7, { colossus: 1, 'great-lighthouse': 1 }), 7)).toEqual(['colossus', 'great-lighthouse']);
+  expect(onlyRecipes(outerHash(7, { colossus: 1, 'great-lighthouse': 1, 'world-tree': 1 }), 7)).toEqual(['colossus', 'great-lighthouse', 'world-tree']);
 });
 
 // (Lighthouses 11) The Great Lighthouse's water is laid anew for its drawn tower: what a player built on that island stays.
@@ -40,7 +40,7 @@ test('pieces of hers on the Great Lighthouse\'s island stay where she put them',
   save.blocks = save.blocks.filter((b: number[]) => !(keyX(b[0] as CellKey) === at.x && keyZ(b[0] as CellKey) === at.z));
   const hers = spots.map(([x, z]) => [key(x, terrain.height[column(x, z)]!, z), 'auto', 2, 0, save.nextSeq++, 0, 0]);
   save.blocks.push(...hers);
-  save.state.outer = outerHash(7, { 'great-lighthouse': 1 });
+  save.state.outer = outerHash(7, { 'great-lighthouse': 1, 'world-tree': 1 });
   const seen = new Uint8Array(save.size * save.size);
   for (const [from, n] of save.seen.runs) seen.fill(1, from, from + n);
   const rows = new Map<string, unknown>([['main', { ...save, seen }]]);
@@ -54,7 +54,7 @@ test('pieces of hers on the Great Lighthouse\'s island stay where she put them',
   }
 }, 60_000);
 
-test.each([['before both', null], ['between the two', { colossus: 1, 'great-lighthouse': 1 }]] as const)('a save of %s opens with the new giant, all she had seen kept', async (_, was) => {
+test.each([['before both', null], ['between the two', { colossus: 1, 'great-lighthouse': 1, 'world-tree': 1 }]] as const)('a save of %s opens with the new giant, all she had seen kept', async (_, was) => {
   const save = structuredClone(saved);
   if (was) save.state.outer = outerHash(7, was);
   const seen = new Uint8Array(save.size * save.size);

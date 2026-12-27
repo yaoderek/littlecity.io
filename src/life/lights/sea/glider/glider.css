@@ -1,0 +1,14 @@
+/* (Fighting 41) The glider's three bombs, at the top while it flies; one let go drops away. */
+.lc-bombs {
+  position: absolute;
+  top: max(4vh, env(safe-area-inset-top));
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.lc-bombs[hidden] { display: none; }
+.lc-bombs svg { width: 24px; height: 34px; transition: transform 0.35s ease-in, opacity 0.35s ease-in; }
+.lc-bombs .lc-bomb-gone { transform: translateY(26px); opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .lc-bombs svg { transition: none; } }

@@ -11,7 +11,8 @@
 //               draws less. All hushed, the verse is over.
 //
 // Three verses sung, it is at peace. A pull she could not sail out of is made weaker till she can. Out of the nave for a few
-// seconds, the verse waits for her at its beginning; its bells rung stay rung, its singers hushed stay hushed.
+// seconds, the verse waits for her at its beginning; its bells rung stay rung, its singers hushed stay hushed; out of it a minute,
+// that verse begins anew (../fights.ts `Rest`). A verse finished stays finished.
 
 import { PAY } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
@@ -22,7 +23,7 @@ import { drawnHullOf, directionOf } from '@/empire/voyage/sailing';
 import { DODGE, hullFrom, waysOut } from '../../serpent/dodge';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { claimDangers, type Danger } from '../../mate/danger';
-import { claimFight, clamp01, ease, healthFor, matches, shipsNow, slowness, strike, Told, Way, type Ship } from '../fights';
+import { claimFight, clamp01, ease, healthFor, matches, Rest, shipsNow, slowness, strike, Told, Way, type Ship } from '../fights';
 import { BELLS, inNave, MIDDLE, NAVE, SINGERS, WINDOWS, X0 } from './place';
 
 export const CHOIR_FIGHT = {
@@ -151,7 +152,7 @@ export default defineRules<ChoirBag, Choir>({
       phase: bag.won ? 'won' : 'asleep', pt: 0, t: 0, verse: bag.verse, order: [], rung: 0, shows: 0, lit: null,
       tolled: BELLS.map(() => -99), clanked: BELLS.map(() => -99), singers: bag.singers, hitAt: SINGERS.map(() => -99), draw: 0, boats: [],
     };
-    const told = new Told<ChoirTold>(), way = new Way();
+    const told = new Told<ChoirTold>(), way = new Way(), rest = new Rest();
     const push = { x: 0, z: 0 }, carry = { x: 0, z: 0, left: 0 };
     let lost = 0, of = 2, away = 0, waited = 0, shown = -1, boatAt = 0, boatN = 0, strength = 0, tries = 0;
     /** The bell whose place she is in now, or −1. */
@@ -390,13 +391,20 @@ export default defineRules<ChoirBag, Choir>({
         return false;
       }
       const d = her ? Math.hypot(her.x - MIDDLE.x, her.z - MIDDLE.z) : Infinity;
+      const mends = rest.step(now.phase === 'asleep' || (now.phase === 'call' && away > F.out), dt) && (bag.rung || now.rung > 0 || bag.singers.some((q) => q > 0));
+      if (mends) {
+        bag.rung = false;
+        bag.singers.fill(0);
+        now.order = [];
+        now.rung = 0;
+      }
       if (now.phase === 'asleep') {
         if (ctx.lighthouseLit(LIGHT) || (s.content.conquest as { won?: string[] } | undefined)?.won?.includes('cathedral')) {
           bag.won = true;
           go('won');
           return true;
         }
-        if (!her || d > F.wake || !there() || !matches(ctx, her.craft)) return false;
+        if (!her || d > F.wake || !there() || !matches(ctx, her.craft)) return mends;
         now.t = 0;
         now.tolled.fill(-99);
         now.clanked.fill(-99);
@@ -443,8 +451,8 @@ export default defineRules<ChoirBag, Choir>({
         go('call');
         claims();
       }
-      let changed = false;
-      if (her) changed = ring(her, dt);
+      let changed = mends;
+      if (her && ring(her, dt)) changed = true;
       switch (now.phase) {
         case 'wake':
           if (p >= F.wakes) {

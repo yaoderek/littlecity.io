@@ -11,6 +11,7 @@
 // no cards but at the page's very edge, and only when far out: they never lie between a player and what is built.
 
 import * as THREE from 'three';
+import { detail } from './levels';
 import { hungCloud, type AirTold } from './air';
 import { SUN } from './sky-clouds';
 
@@ -479,6 +480,8 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   const lone: { n: number; c: Cloud; since: number; goes: number }[] = [];
   const last = { eye: [0, 0, 0] as [number, number, number], v: [0, 0, 0] as [number, number, number], has: false };
   let times = 0, inside = 0, body: V3 | null = null;
+  /** How much of the shadows the graphics level gives now (0 to 1). */
+  let shading = 1;
   const wrap = (v: number): number => ((((v + FIELD / 2) % FIELD) + FIELD) % FIELD) - FIELD / 2;
   const add = (c: Cloud, x: number, z: number, much: number, v: AirView, far: number): void => {
     if (much <= 0.02) return;
@@ -547,7 +550,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
       inside = 0;
       body = null;
       if (v.persp || far > 0) clouds.forEach((c, i) => {
-        if (told.few && i % 2) return;
+        if ((detail() ? detail()!.airClouds === 2 : told.few) && i % 2) return;
         // (Slowly growing, slowly thinning, never all gone.)
         const much = 0.72 + 0.28 * Math.sin((v.seconds / c.slow + c.born) * Math.PI * 2);
         add(c, ex + wrap(c.x + dx - ex), ez + wrap(c.z + dz - ez), much, v, far);
@@ -574,7 +577,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
           if (Math.hypot(h.x - ex, h.z - ez) > FAR + h.r * 2) return;
           // Each comes out of nothing on the wind's side, passes the head, before it or behind it, and is gone past it.
           own![i]!.forEach((c, k) => {
-            if (told.few && k % 2) return;
+            if ((detail() ? detail()!.airClouds === 2 : told.few) && k % 2) return;
             const span = h.r * 3.4, t = (((v.seconds * LONG * slow) / span + c.born) % 1), a = (t - 0.5) * span;
             add(c, h.x + WIND[0] * a - WIND[1] * c.x, h.z + WIND[1] * a + WIND[0] * c.x, 0.95 * Math.sin(Math.PI * t) ** 0.7, v, 1);
           });
@@ -615,11 +618,14 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
       tones(sky);
       // (Faint, fainter by night, none under a shut sky, none on the map.)
       const k = (v.persp ? 0.62 * (1 - smooth(0.35, 0.7, inside)) : 0.62 * (1 - smooth(120, 230, v.half))) * (1 - 0.65 * sky.night) * (1 - 0.35 * sky.dim) * (1 - sky.storm);
-      u.uField.value.set(dx, dz, k, 0);
+      // (Platform 36) Or where the graphics level has none; they go and come over a second or so.
+      shading += Math.sign((detail()?.cloudShade === false ? 0 : 1) - shading) * Math.min(1, dt);
+      shading = Math.min(1, Math.max(0, shading));
+      u.uField.value.set(dx, dz, k * shading, 0);
       const i = v.persp ? 1 : 0;
       shade.material = shadeMat[i]!;
       cards.material = cardMat[i]!;
-      shade.visible = k > 0.02;
+      shade.visible = k * shading > 0.02;
       cards.visible = farther.g.instanceCount > 0;
       close.visible = nearer.g.instanceCount > 0;
       white.visible = inside > 0.01;

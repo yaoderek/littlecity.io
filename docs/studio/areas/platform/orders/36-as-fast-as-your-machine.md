@@ -28,3 +28,12 @@ Platform 35 cuts memory at the same time (map tables, shapes kept in the page, l
 
 ## How
 Parts in this order, each sent by itself: the table with Low to Ultra and the menu row (1 and 3); finding its level (2); opening (4). Pictures of each level side by side in the four places; a table of milliseconds and memory for each level. Timings on a quiet Mac, a minute each, three runs. No flags for a debug build. Few tests. A small line at `?fps` with the level and what it gave up last, for Derek.
+
+## Part 1, the result (2026-12-26)
+The table is `src/render/levels.ts`; every costly system reads its line. High is the game as it was. Menu row Graphics; `?fps` shows the pace, the level and what changed last; `?graphics=low` for scripts; `tools/levels.mjs` measures (`--levels`, `--cpu 4`, `--shots dir`).
+
+Card, ms a frame, 2560x1440, the least of three rounds beside seven other agents (Low / Medium / High / Ultra): town 4.4 / 6.4 / 7.3 / 9.2; sea 4.5 / 6.2 / 6.9 / 8.8; fight 6.0 / 7.2 / 8.1 / 9.4; flying 5.9 / 7.2 / 7.8 / 8.5.
+
+- On the card sharpness counts most, then the pencil marks (grass strokes, the pen's wobble, the paper). Clouds, cloud shadows, tile detail and the amount of life save nothing measurable there.
+- On a processor four times slower the levels hardly help: the page takes 26 to 32 ms a frame in a fight at every level. Part 2 needs something to give up there.
+- At one sample a pixel the ground's thin step beside a beach shows as faint dots; it did before, under the grass strokes.

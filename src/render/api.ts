@@ -20,7 +20,7 @@ import type { PieceMaker } from './pieces';
 /** The Lights: what the view is given of the mist (setMist). */
 export interface MistMask {
   size: number;
-  /** A byte a column, row-major: 0 unknown, 1 seen, 2 clear. */
+  /** A byte a column, row-major: 0 unknown, 1 seen, 2 clear, 3 seen in an area discovered. */
   bytes: Uint8Array;
   version: number;
   lights?: readonly { x: number; z: number; great?: boolean; id?: string }[];
