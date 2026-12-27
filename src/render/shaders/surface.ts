@@ -689,6 +689,10 @@ ${STORM_UNDER}
       side *= mix(smoothstep(0.2, 4.5, onPage), 1.0, smoothstep(0.62, 0.95, across));
     }
     float a = pow(clamp(1.0 - vEdge, 0.0, 1.0), 1.4) * (0.10 + 0.42 * uGlow) * max(vParams.x, 0.0) * side;
+#ifdef SEA_DEPTH
+    // (Look 09: soft at its sides too: from a helm, near and above, it lay on the water as a pane with a ruled edge.)
+    a *= smoothstep(0.12, 0.9, abs(vn.z));
+#endif
     oColor = vec4(uStar * a, 0.0);
   }
 #ifdef LIGHT_MIST

@@ -961,6 +961,8 @@ void main(){
     // (Look 09: nor is what gives its own light under the thin veil of water once sailed: that greyed a coin's upper half, down to
     // a level line at the sea's own height. In whole cloud it lies as before.)
     fogged *= 1.0 - seen * smoothstep(0.05, 0.3, glow);
+    // (Nor so thick by night on land once seen: its brown over moonlit grass split an island in two along the light's edge.)
+    fogged *= 1.0 - 0.6 * night * seen * (1.0 - water);
     // (2026-12-15, Derek: the far wonder fading into its silhouette "reminds me of dune", the near one's lines and
     // colours "break immersion".) A wonder's piece standing in whole cloud (nothing has seen it, no light or lamp on
     // it) is drawn as its silhouette: one warm shade of the bank, deeper the nearer it stands, with only a breath of
@@ -975,6 +977,8 @@ void main(){
       float form = clamp(dot(g, LUM) / max(dot(mc, LUM), 1e-3), 0.5, 1.3);
       if (uSkyOn > 0.5) silC = mix(mix(skyMid(), puffShade(), 0.5) * mix(0.72, 0.95, smoothstep(40.0, 420.0, dW)) * mix(1.0, form, 0.12), mc, night);
       else silC = mc * mix(0.74, 0.9, smoothstep(40.0, 260.0, dW)) * mix(1.0, form, 0.06);
+      // (Look 09) Its foot goes into the haze on the water: a far city on pillars too thin to be drawn hung there with a ruled underside.
+      silC = mix(silC, uSkyOn > 0.5 ? mix(skyLow(), mc, night) : mc, 0.85 * smoothstep(90.0, 190.0, dW) * (1.0 - smoothstep(6.0, 30.0, wp.y - uFogY)));
     }
 #endif
     // (By night open water is moonlit: lighter and bluer than the night's cloud.)
