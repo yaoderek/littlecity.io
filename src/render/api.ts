@@ -244,6 +244,11 @@ export interface TownView {
   /** (Fighting 36) All that `expectAt` asked for has its shapes (nothing asked for: true). */
   expectWhole?(): boolean;
   /**
+   * (Platform 38) What `drawAhead` left for later is drawn once now, a few a call, and the card given time to have done with it: for a
+   * moment when nothing on the page is seen to move. Whether all of it is done.
+   */
+  drawRest?(): boolean;
+  /**
    * Gets the held piece's ghost ready ahead of time (its two shaders compiled), so the first hover
    * does not stall a frame. Call when the page is idle; harmless twice.
    */

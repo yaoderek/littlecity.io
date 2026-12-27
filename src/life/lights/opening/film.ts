@@ -246,7 +246,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   // (Where its clock begins: at the morning, on a device that cannot draw the film. Not asked of `film` itself, which is let go when nothing of it is left.)
   let from = film ? 0 : FILM.sand;
   const born = t0;
-  let begun = false, isHeld = false, ashore = false, started = false;
+  let begun = false, isHeld = false, rested = false, ashore = false, started = false;
   let lastAt = t0, inDark = 0, inWait = 0, drawnAt = 0, rehearsed = 0;
   /** The film cannot go on (its card, its programs, its lighthouse): the morning comes, from here. */
   const drop = (at: number): void => {
@@ -306,8 +306,11 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       }
       begunAt = at;
     }
+    // (Platform 38: the shaders the game keeps for later are drawn once here, unseen. Each holds up the picture on a first visit, and the
+    // first came as she stepped ashore: under the film the game draws nothing.)
+    if (!rested && film && held === null && !skip && gameUp() && at - begunAt > DARK * 1000 && unlit(handle.t)) rested = o.view.drawRest?.() ?? true;
     // In the dark before the great lamp is lit the clock waits a moment for what follows; the water does not.
-    if (film && inDark < PATIENCE.dark * 1000 && (!film.whole() || !gameUp() || !film.shore || rehearsed < REHEARSED) && !skip && !all && at - t0 > DARK_TILL * 1000 && at - t0 < AT.lit[0] * 1000 + d) {
+    if (film && inDark < PATIENCE.dark * 1000 && (!film.whole() || !gameUp() || !film.shore || rehearsed < REHEARSED || !rested) && !skip && !all && at - t0 > DARK_TILL * 1000 && at - t0 < AT.lit[0] * 1000 + d) {
       t0 += d;
       film.world.rock += d / 1000;
       inDark += d;

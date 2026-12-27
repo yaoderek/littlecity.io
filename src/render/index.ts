@@ -194,6 +194,8 @@ const FIT_SHARE = 0.03;
 const FIRST_WAIT_MS = 2000;
 /** (Platform 33) The loader waits no longer than this for what is drawn once ahead of its time (./first-draws.ts): the rest follows, a frame each. */
 const FIRST_DRAWS_MS = 5000;
+/** (Platform 38) The longest anything waits for the card to have done with what it was given (ms), and what a call of `drawRest` may take. */
+const CARD_MS = 1500, REST_MS = 6;
 
 export type { CameraPose, Ghost, Ray, TownView, ViewOptions, ViewStats, EyePose, MistMask } from './api';
 export { overrideRegistries, registriesFor } from './registries';
@@ -1148,8 +1150,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let heightsBare = false;
   const toHeights = (): void => {
     renderer.setRenderTarget(heightRT);
-    // (Platform 36: not in the first pictures. Asking the card whether it will do waits for all it was given before: every shader.)
-    if (heightsBare || !wideMap || !shownYet) return;
+    // (Platform 36: not in the first pictures. Asking the card whether it will do waits for all it was given before: every shader.
+    // Platform 38: nor while any is still to be drawn once: that wait was 270 ms of the first picture's frame.)
+    if (heightsBare || !wideMap || !shownYet || (firsts && !firsts.done())) return;
     heightsBare = true;
     const gl = renderer.getContext();
     const colour = (renderer.properties.get(heightRT.texture) as { __webglTexture?: WebGLTexture }).__webglTexture;
@@ -3496,11 +3499,32 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   /** (Platform 33) What is drawn once behind the loader (./first-draws.ts), and until when the loader waits for it. */
   let firsts: FirstDraws | null = null;
-  let firstsTill = 0, firstsAt = 0;
+  let firstsTill = 0, firstsAt = 0, restDone = false;
   const blastShare = new FrameShare(2, 1.5);
   let blastReady = false;
   /** Asked for, and not begun: the page's shaders are not what they will be until the mist is laid. */
   let firstsAsked: { hover: boolean } | null = null;
+  /**
+   * (Platform 38) The card has done all it was given up to the first time this was asked. A shader it has never seen holds up every picture
+   * after it (100 to 400 ms on a first visit), so what waits for the first pictures waits for that too. (Asked without waiting: the
+   * answer is the browser's own, some frames old at worst.)
+   */
+  const cardDone = (() => {
+    let fence: WebGLSync | null = null, at = 0;
+    return (): boolean => {
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      if (!fence) {
+        fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        at = performance.now();
+        return !fence;
+      }
+      if (performance.now() - at < CARD_MS && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+      gl.deleteSync(fence);
+      fence = null;
+      return true;
+    };
+  })();
   /** A triangle of nothing laid out as the pools' geometry is, to be drawn with any of the town's materials. */
   let speck: PoolMesh | null = null;
   const firstList = (hover: boolean): FirstDraw[] => {
@@ -3555,7 +3579,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     // (Platform 36) The loader waits for what the first moments may show and no more: the town's own, and the eye's where the
     // opening's film is to come. It waited for all twenty, one to three seconds of a town that was there to be played.
-    const now = new Set(['caps', 'beams', 'piece', 'piece page', ...(stormCode ? ['eye sky', 'eye town', 'eye movers', 'eye caps', 'eye mist', 'eye page', 'eye beams'] : [])]);
+    // (Platform 38: and the two largest of the eye's in any case. Known to the driver they are two frames of the loader; new to it they held
+    // up the pictures of the town's first second and a half for 250 and 180 ms.)
+    const now = new Set(['caps', 'beams', 'piece', 'piece page', 'eye town', 'eye movers', ...(stormCode ? ['eye sky', 'eye caps', 'eye mist', 'eye page', 'eye beams'] : [])]);
     for (const d of out) if (!now.has(d.name)) d.later = true;
     return out.sort((a, b) => Number(a.later ?? false) - Number(b.later ?? false));
   };
@@ -3982,6 +4008,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (A chunk drawn in full has no far tile; a coarser tile only has to be there for the cut to come down through it.)
     expectWhole: () => !expected || expected.keys.every((k) => (tileLevel(k) === 0 ? wholeAt[tileY(k) * CHUNKS_X + tileX(k)] === 1 || (tiles.ready(k) && !tiles.isStale(k)) : tiles.ready(k))),
 
+    drawRest() {
+      if (firstsAsked || !shownYet) return !firstsAsked && !firsts;
+      if (!firsts || restDone) return true;
+      for (const till = performance.now() + REST_MS; !firsts.done() && performance.now() < till; ) {
+        const left = firsts.left;
+        firsts.step();
+        // (The next is not linked yet.)
+        if (firsts.left === left) return false;
+      }
+      return (restDone = firsts.done() && cardDone());
+    },
     buildsAhead() {
       return buildsAhead;
     },
@@ -3995,7 +4032,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (firstBuild === 'building' && now - firstAsked >= 2 * FIRST_WAIT_MS) firstBuild = 'done';
       // (Platform 33) ... and for what is drawn once before it is needed: each of these stood the game still later on.
       if ((firsts || firstsAsked) && !firstsTill) firstsTill = now + FIRST_DRAWS_MS;
-      const yes = starting === null && firstBuild !== 'building' && ((!firstsAsked && (!firsts || firsts.done(true))) || now > firstsTill);
+      const drawn = starting === null && firstBuild !== 'building' && ((!firstsAsked && (!firsts || firsts.done(true))) || now > firstsTill);
+      const yes = drawn && (shownYet || !firsts || cardDone());
       // (Once the shell has been told so, the loader is gone: a first dressing after that builds whole, as it is seen.)
       if (yes) shownYet = true;
       return yes;
