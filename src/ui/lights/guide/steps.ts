@@ -255,7 +255,7 @@ export const STEPS: readonly Step[] = [
     goal: true,
     when: (f) => f.chapter >= 4 && f.trader,
     done: (f) => f.seen.has('traded'),
-    text: () => t('A trader is here! Tap the bubble to see what’s for sale.'),
+    text: () => t('A trader is here! See what’s for sale.'),
     point: () => [{ world: 'trader' }],
   },
   {

@@ -1,7 +1,7 @@
 // The deck of things met at sea (Sea, order 07a): it deals the entries that say they are dealt. Pure.
 //
-// An entry (`met/<name>/<name>.rules.ts`) says it is dealt by calling `joinDeck(ctx, entry)` in its install;
-// driftwood does not, and stays as it is. Nobody lists the entries: they join by themselves, in any order.
+// An entry (`met/<name>/<name>.rules.ts`) says it is dealt by calling `joinDeck(ctx, entry)` in its install.
+// Nobody lists the entries: they join by themselves, in any order.
 //
 // Once a frame the sea (src/life/lights/sea/start.ts) tells the deck where she is (`step(dt, her)`). While a
 // boat is at the helm it deals at most one thing at a time:

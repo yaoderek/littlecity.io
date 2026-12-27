@@ -134,6 +134,32 @@ The 64 MB buffer of src/core/rest.ts is among the live arrays but never touched,
 Among the tables: finding a boat's way 12, the river field 12 (and 12 in the tile worker), the mist 13 (its field three times over) and the light masks 5, the
 lanes' shore 7 (one whole map for each district), districts' own land laid out 8, water masks 7.
 
+## What the graphics process holds once settled (v172, 962f12d5f, the big save)
+Two runs, 468 and 538 MB. The game asks for 181; the rest was named by taking one thing away at a time.
+
+| holder | MB | whose |
+|---|---|---|
+| The game's own buffers and textures, 181 asked for and what the driver rounds them up to | about 208 | ours |
+| The interface's layers, which Safari draws at 3x: with the interface hidden the whole falls to about 420 | 40 to 100 | partly ours |
+| Held only while frames are drawn, gone when they stop | about 80 | the driver's |
+| The canvas and its spare copies | about 55 | the browser's |
+| The graphics process itself, on an empty page too | 16 to 45 | the browser's |
+
+Nothing here was made smaller: only the interface's layers are left to win, and they are the interface.
+
+## Loading late: what it could win at most (v172, the big save, MB, medians of 3)
+Measured before building a loader: builds with the systems left out altogether, the most that loading them late could ever save.
+
+| build | its script | the page settled | the peak, page + graphics |
+|---|---|---|---|
+| as it is (one run done again: another browser had been counted in it) | 11.74 MB | 759 (758 to 763) | 1463 (1423 to 1491) |
+| without the kraken's drawing | 11.73 | 766 (758 to 769) | 1487 (1474 to 1554) |
+| without the drawing of all the fighting, the films, the races, the meetings at sea and the lighthouses | 11.31 | 724 (710 to 731) | 1571 (1474 to 1594) |
+
+Not built. The kraken alone is 13 KB of script, as her shapes and flesh are shared with the race, the serpent, the ships and the gifts: nothing to
+win. All of them together win some 35 MB settled and nothing at the peak, against a hitch to hide at each first meeting: Safari makes a function's
+code only once it is called, so a system nobody has met costs little but its text.
+
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
 the time. Nothing lost at a desktop: same picture there, same Free digest.

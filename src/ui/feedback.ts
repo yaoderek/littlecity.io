@@ -71,6 +71,8 @@ export function createFeedback(layer: HTMLElement): Feedback {
       input.select();
     },
     refuse(reason, x, y) {
+      // (Home 41) Empire: one at a time, or a second click's lies over the first's.
+      if (layer.classList.contains('lc-lights')) for (const was of layer.querySelectorAll('.lc-puff')) was.remove();
       const node = el('div', { class: 'lc-puff', text: sentence(say(reason)), attrs: { 'data-ui': 'refusal' } });
       layer.append(node);
       // Keep it on the screen: centred over the point, clamped to the edges.

@@ -9,7 +9,7 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 export default defineScene({
   id: 'sea-work',
   name: 'Work at sea',
-  sees: 'At the helm of a frigate off home. The Missions name a merchant’s cargo and a raider with a price on it, and the small chart shows both. Sail to the merchant’s boat and press E: the load is aboard; carry it to the place named, E again, and it pays; a load for home waits there. Sink the raider: its price is paid at once. Rafts of wreckage lie on the way: sail through them. Each comes again some minutes later.',
+  sees: 'At the helm of a frigate off home. The Missions name a merchant’s cargo and a raider with a price on it, and the small chart shows both. Sail to the merchant’s boat and press E: the load is aboard; carry it to the place named, E again, and it pays; a load for home waits there. Sink the raider: its price is paid at once. Barrels and crates lie on the way: sail through them. Each comes again some minutes later.',
   from: 'shipyard-town',
   make({ st, state, look }) {
     const ids = launchAll(st, state, ['cog', 'frigate']);

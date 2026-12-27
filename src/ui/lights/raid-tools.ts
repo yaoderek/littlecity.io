@@ -14,15 +14,13 @@ import { SEA_Y } from '@/core/grid';
 import type { LifeStage } from '@/life/api';
 import { filmHolds, filmShown } from '@/life/lights/films/hold';
 import { filmsSeen } from '@/life/lights/films/films.show';
-import { directionOf } from '@/empire/voyage/sailing';
 import type { Foe } from '@/empire/lights/fighting/foes';
 import { TOOLS } from '@/life/lights/fighting/tools/tools.rules';
 import { aimNow, setLearning, toolsOf } from '@/life/lights/fighting/tools/tools.show';
 import type { AimTool } from '@/life/lights/fighting/tools/aim';
 import lines from '@/life/lights/fighting/tools/tools.lines';
-import { outline, type Pt } from '@/life/lights/sea/tag-spots';
 import { inJob } from '@/life/lights/view';
-import '@/life/lights/fighting/fleet/pier-helm.css';
+import { glowFor } from '@/life/lights/fighting/fleet/pier-helm';
 import { el } from '../dom';
 import { icon } from '../icons';
 import type { ItemId } from '../pieces';
@@ -69,11 +67,11 @@ export function createRaidToolsUi(o: {
   const note = el('div', { class: 'lc-card lc-tutor-note', attrs: { 'data-ui': 'raid-tools-note', role: 'status', hidden: '' } }, [words]);
   const glow = document.createElementNS(NS, 'svg'), mark = document.createElementNS(NS, 'svg');
   glow.setAttribute('class', 'lc-ship-glow');
-  glow.innerHTML = '<g><path class="lc-ship-glow-hull"/></g>';
+  glow.innerHTML = '<g></g>';
   mark.setAttribute('class', 'lc-raid-tools-mark');
   mark.innerHTML = '<path/>';
   mark.style.display = 'none';
-  const glowPath = glow.querySelector('path')!, markPath = mark.querySelector('path')!;
+  const glowIn = glow.querySelector('g')!, markPath = mark.querySelector('path')!;
   const root = el('div', { class: 'lc-raid-tools', attrs: { 'data-ui': 'raid-tools', 'data-ui-keep': '' } });
   root.append(glow, mark, finger, note);
 
@@ -207,9 +205,7 @@ export function createRaidToolsUi(o: {
     const on = at?.foe ?? (tool && beat && !pointer ? [...foes].sort((a, b) => a.taken / a.hits - b.taken / b.hits)[0] : undefined);
     glow.classList.toggle('lc-ship-glow-on', !!on);
     if (on) {
-      const [ux, uz] = directionOf(on.heading ?? 0), half = (on.long ?? 3) / 2, wide = (on.beam ?? 1) / 2, pts: Pt[] = [];
-      for (const [k, w, y] of [[1, 0, 0.1], [1, 0, 0.8], [0.5, 1, 0], [0.5, -1, 0], [-1, 1, 0], [-1, -1, 0], [-1, 1, 0.9], [-1, -1, 0.9], [0.15, 0, 2.6], [-0.4, 0, 2.3]] as const) pts.push([...o.screen([on.x + ux * half * k - uz * wide * w, SEA_Y + y, on.z + uz * half * k + ux * wide * w])] as unknown as Pt);
-      glowPath.setAttribute('d', `M${outline(pts).map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}Z`);
+      glowIn.innerHTML = glowFor({ x: on.x, z: on.z, heading: on.heading ?? 0, long: on.long, beam: on.beam }, o.screen);
     }
     let fall: { x: number; z: number } | null = null;
     if (tool === 'bomb' && foes.length) {

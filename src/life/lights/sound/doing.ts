@@ -64,7 +64,6 @@ export function hearHands(play: (id: SoundId, o?: Asked) => void): () => void {
 /** What each act at her helm sounds like as it is done (by its name, ../sea/acts); one not here speaks for itself, or taps. */
 const ACTS: Readonly<Record<string, readonly (readonly [SoundId, Asked?])[]>> = {
   salvage: [['rope', { gain: 1.3 }], ['splash', { wait: 0.5 }], ['set', { wait: 1.1, gain: 1.2 }]],
-  driftwood: [['splash'], ['set', { wait: 0.45, gain: 1.2 }]],
   raise: [['chain', { gain: 1.2 }], ['creak', { wait: 1.2, gain: 1.4 }]],
   mend: [['hammer'], ['hammer', { wait: 0.4 }], ['hammer', { wait: 0.8 }], ['raise', { wait: 1.2 }]],
   take: [['rope', { gain: 1.3 }], ['cheer', { wait: 0.4, gain: 0.6 }]],

@@ -55,7 +55,7 @@ import { raidHulls, seaKeep } from '@/life/lights/raid/keep';
 import { raidsOf } from '@/life/raid/raids';
 import { joltShip } from '@/life/lights/fighting/blast/hit';
 import type { Job } from '@/empire/jobs/types';
-import { areasOf } from '@/world/big/areas';
+import { AREA_CELL, areasOf } from '@/world/big/areas';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
 import { seaWay } from '@/empire/voyage/sea-way';
@@ -90,7 +90,7 @@ import './missile/missile.css';
 import { isFilming } from '@/render/sea-storm';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
-import { canvasBox, sizeOf } from '@/life/lights/boxes';
+import { canvasBox, sizeOf, standing as elementOf, stillBox } from '@/life/lights/boxes';
 import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, repairing, seaMarks } from './boat.system';
 import { findsOf } from '../finds/finds';
@@ -107,6 +107,7 @@ import { eyeRay, eyeToScreen as projectEye, seenOnScreen } from './eye';
 import gun, { flightOf, type Gun } from './acts/gun.rules';
 import gunLines from './acts/gun.lines';
 import { cornersOf, createFightView, FIGHT, hides, secondOf, touchMargins, type Held, type Second } from './fight-view';
+import { darkOn } from '../shore/firepool.system';
 import { createHorizon, type Horizon, type Standing } from './horizon';
 import { setWheelAct } from '@/life/lights/fighting/fleet/pier-helm';
 import fleetRules, { type Fleet, type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
@@ -432,14 +433,24 @@ export function startSea(host: SeaHost): Sea {
   // (Sea 49) The chart's areas, discovered as she sails into them (./areas).
   if (host.field.open) {
     const map = areasOf(plan);
+    let shares: number[] | null = null;
     show.areas = {
       map,
       open: (columns, a, b) => void host.field.open!(columns, a, b),
+      // (One look over the whole chart, however many areas are asked about: a column in each of the squares they are kept on.)
       share(i) {
-        const all = map.columns(i, 0, 0).at;
-        let n = 0;
-        for (let k = 0; k < all.length; k += 7) if (host.field.seen(all[k]! % plan.size, Math.floor(all[k]! / plan.size))) n++;
-        return (n * 7) / Math.max(1, all.length);
+        shares ??= (() => {
+          const n = map.list.map(() => 0), all = map.list.map(() => 0);
+          for (let z = 2; z < plan.size; z += AREA_CELL)
+            for (let x = 2; x < plan.size; x += AREA_CELL) {
+              const a = map.at(x, z);
+              if (a < 0) continue;
+              all[a]!++;
+              if (host.field.seen(x, z)) n[a]!++;
+            }
+          return n.map((q, k) => q / Math.max(1, all[k]!));
+        })();
+        return shares[i] ?? 0;
       },
     };
   }
@@ -1372,7 +1383,7 @@ export function startSea(host: SeaHost): Sea {
   const tooLong = (l: { key: string; text: string }): boolean => touch && l.key !== 'sea-told' && l.key !== 'sea-lacking' && wordsIn(l.text) > TOUCH_WORDS;
   setPassing(view.stage, (l) => (steerNow || host.jobs.frame.active !== null ? (tooLong(l) ? undefined : passing.say(l)) : void host.tell(l.text)));
   /** The lowest passing line's bottom, CSS pixels (the bottom line's own, ../../../empire/jobs/jobs.css). */
-  const passBottom = (): number => (touch && H() > W() ? 188 : 16);
+  const passBottom = (): number => (touch && H() > W() ? 180 : 16);
   let frameHint: HTMLElement | null = null;
   // (Sea 20, Sea 33) One note at the top: the chart's edge, or a rough patch (./turnback.ts). Nothing turns her back.
   const turnback = mountTurnback(layer, touch);
@@ -2035,7 +2046,12 @@ export function startSea(host: SeaHost): Sea {
     const [sx, sy] = view.worldToScreen([at.x, at.top + 2, at.z]);
     const W0 = view.canvas.clientWidth, H0 = view.canvas.clientHeight;
     hide(wonderTag, false);
-    wonderTag.style.transform = `translate(${Math.round(Math.max(60, Math.min(W0 - 60, sx)))}px, ${Math.round(Math.max(96, Math.min(H0 - 140, sy)))}px)`;
+    // (Look 09: whole on the page, whatever its length, and never half under the Missions' card in the corner.)
+    const half = Math.max(60, sizeOf(wonderTag).w / 2 + 14), x = Math.max(half, Math.min(W0 - half, sx));
+    let y = Math.max(96, Math.min(H0 - 140, sy));
+    const card = elementOf('.lc-helm-missions'), box = card && !card.hidden ? stillBox(card) : null;
+    if (box && x + half > box.left && x - half < box.right && y - 34 < box.bottom) y = box.bottom + 44;
+    wonderTag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
   // At the helm the frame's caption holds up each find's name as it comes out of the mist.
   const offFound = empire.on('found', (f) => {
@@ -2281,7 +2297,8 @@ export function startSea(host: SeaHost): Sea {
       setBringingIn(false);
       if (layer.dataset.boat !== (asked ?? '')) layer.dataset.boat = asked ?? '';
       // (Slice 04b) From chapter 2: the mend is her first mission.
-      const wrecked = !away && !voyage.repaired && empire.chapter >= 2 && !tow;
+      // (Home 41: and once the town knows gold: before, "50 short" stood over her with no gold anywhere on the screen.)
+      const wrecked = !away && !voyage.repaired && empire.chapter >= 2 && (empire.knows('gold') || empire.gold > 0) && !tow;
       const mend = boatNow.find((q) => q.step === 'mend');
       fill(repairB, mend?.stop === 'gold' ? firstBoat.line('firstboat.mend-short-tag', { gold: mend.gold, short: Math.ceil(mend.short) }) : firstBoat.line('firstboat.mend-tag', { gold: empire.boat.cost }));
       // (Slice 04) The hammer stands over her where she lies, on the sand: the mend comes before any pier.
@@ -2488,7 +2505,7 @@ export function startSea(host: SeaHost): Sea {
       const far = empire.farSight();
       const closed = met?.effect.sight ?? Infinity;
       sight += (Math.min(closed, far) - sight) * Math.min(1, dt * 2.5);
-      if (eye && host.jobs.frame.active === 'helm') horizon.draw({ w: sw, h: sh, dt, project: (p) => projectEye(eye, p, sw, sh), from: b, sight, things: standing() });
+      if (eye && host.jobs.frame.active === 'helm') horizon.draw({ w: sw, h: sh, dt, project: (p) => projectEye(eye, p, sw, sh), from: b, dark: darkOn(view.stage), sight, things: standing() });
       else horizon.clear();
     },
     boat: () => (voyage.repaired ? { x: voyage.boat.x, z: voyage.boat.z } : null),

@@ -703,6 +703,9 @@ void main(){
       // touch brighter than by day close in, as things by a fire are.)
       vec3 warm = mix(vec3(1.08, 0.56, 0.58), uWarmCol[i].rgb, smoothstep(0.05, 0.6, fall));
       vec3 lit = mix(col, vec3(dot(col, LUM)), 0.6) * warm * (1.0 + 0.1 * fall);
+      // (Look 09: a flame never darkens. In the dusk's gold the rose at its reach was duller than the grass it fell on, and
+      // drew a grey-green ring round every fire.)
+      lit *= max(1.0, dot(g, LUM) / max(dot(lit, LUM), 1e-3));
       // (Never a level patch by the flame: the share only nears one.)
       g = mix(g, lit, 1.0 - exp(-1.5 * k));
     }
