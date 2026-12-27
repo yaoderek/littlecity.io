@@ -692,6 +692,8 @@ ${STORM_UNDER}
 #ifdef SEA_DEPTH
     // (Look 09: soft at its sides too: from a helm, near and above, it lay on the water as a pane with a ruled edge.)
     a *= smoothstep(0.12, 0.9, abs(vn.z));
+    // (And gone before it goes under the sea, which cut it off in a line. Its pool lies level on the water, and stays.)
+    a *= mix(smoothstep(uSeaY + 0.05, uSeaY + 1.7, vW.y), 1.0, step(fwidth(vW.y), 1e-5));
 #endif
     oColor = vec4(uStar * a, 0.0);
   }
