@@ -147,7 +147,7 @@ Worst first; what is mended moves to "Result, part 8".
 1. By night the ship at the helm is one black shape under a lamp that burns (open-sea, rescue, every night at sea).
 2. "New: Bomb" over the bar is bare ink straight on the ground, lost by night (town-night-raid, town-siege, town-ally).
 3. Khaki tops on low steps between green and green: heather, drawn like a board laid on the step (haverstock, town-first-shot).
-4. A gun's smoke over a fort's wall has corners.
+4. The dust of a hit on a wall is a row of brown marbles (sea-wall-guns).
 5. The ring's gap under her own ship is the first boat's, whichever ship she steers.
 6. The glow of a frigate or a galleon has a loose bar in the air behind her stern.
 
@@ -156,6 +156,6 @@ Worst first; what is mended moves to "Result, part 8".
 1. The ship at the helm is lit by her own masthead lamp from dusk on (sea/boat.system.ts `deckLight`), in the lantern's slot; raiders' torches take it before her.
 2. "New: ..." over the bar on the paper pill of the other notes (ui/lights/new-block.css).
 3. Heather up to two levels over a green meadow is that meadow's grass (gen/terrain/crag.ts); levels and shapes as before.
-4. Rounder powder smoke (parts/lights/battle.ts).
+4. The dust of a hit is one pale roll, not two brown balls (parts/lights/battle.ts `dustPuffMesh`). Rounder powder smoke tried and taken back: no difference to be seen.
 5. The ring's gap is the size of the ship steered (sea/start.ts `herSize`).
 6. No glow along a lateen's yard, which swings (fleet/pier-helm.ts).
