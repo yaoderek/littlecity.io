@@ -67,7 +67,7 @@ const THINGS: readonly NearThing[] = [
 ];
 /** Their light on the water, and the front row's lit windows', softer and broad. */
 const GLEAMS = [
-  ...LAMPS.map(([x, z]) => ({ x, z: Math.min(z, 7) - 0.35, long: 3.2, wide: 0.34 })),
+  ...LAMPS.map(([x, z]) => ({ x, z: Math.min(z, 7) - 0.35, long: 4.4, wide: 0.36 })),
   { x: 10, z: 6.5, long: 1.8, wide: 1.1 },
   { x: 15.6, z: 6.5, long: 1.8, wide: 1.1 },
   { x: 5, z: 4.6, long: 2.6, wide: 0.4 },
