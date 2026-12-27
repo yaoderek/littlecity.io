@@ -31,7 +31,7 @@ import { compose, rotationX, rotationY, rotationZ, scaling, translation, type Ve
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { drawHull, hullShape, spar, stick } from '@/parts/actors/boats/hull';
 import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
-import { ball, flatRing } from '@/parts/actors/kit';
+import { ball } from '@/parts/actors/kit';
 import { mound, tube } from '@/parts/ground/kit';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { surf } from './surf';
