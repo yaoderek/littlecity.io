@@ -41,7 +41,8 @@ try {
       if (rough?.storm) window.__who.STORM ??= Math.round(ctx.s.played);
       out.iron = ironM.ironFleetOf(ctx)?.ships().filter((s) => s.squadron === 'walls').map((s) => `${s.kind[0]}${s.of - s.taken}/${s.of}${s.sunk ? 'x' : s.mode === 'line' ? '' : `(${s.mode})`}`).join(' ');
       // Ships close by first; then the gun begun on, till it falls or is left behind.
-      const kept = list.find((q) => q.f.id === window.__T && q.d < 21), ship = list.find((q) => q.d < 15 && !wg.isWonderGun(q.f.id)), own = (place === 'iron-city' ? list.find((q) => q.f.id.startsWith('wgun-iron-city-gate')) ?? list.find((q) => q.d < 30 && q.f.id.startsWith('iron-fleet')) ?? list.find((q) => /^wgun-iron-city-\d/.test(q.f.id)) : null) ?? list.find((q) => q.f.id.startsWith(`wgun-${place}`)), T = kept ?? ship ?? own ?? list.find((q) => q.d < (window.__far ?? 30)); window.__T = T?.f.id; out.foes = list.length; out.x = me.x; out.z = me.z;
+      const city = place === 'iron-city' && chartM.SLOTS.find((v) => v.id === place), within = (q) => Math.hypot(q.x - city.x, q.z - city.z) < 46, shut = (q) => city && !wg.isWonderGun(q.f.id) && within(q.f) !== within(me); // (Nobody fires at a ship over the city's wall.)
+      const kept = list.find((q) => q.f.id === window.__T && q.d < 21 && !shut(q)), ship = list.find((q) => q.d < 15 && !wg.isWonderGun(q.f.id) && !shut(q)), own = (place === 'iron-city' ? list.find((q) => q.f.id.startsWith('wgun-iron-city-gate')) ?? list.find((q) => q.d < 30 && q.f.id.startsWith('iron-fleet') && !shut(q)) ?? list.find((q) => /^wgun-iron-city-\d/.test(q.f.id)) : null) ?? list.find((q) => q.f.id.startsWith(`wgun-${place}`)), T = kept ?? ship ?? own ?? list.find((q) => q.d < (window.__far ?? 30) && !shut(q)); window.__T = T?.f.id; out.foes = list.length; out.x = me.x; out.z = me.z;
       const sl = chartM.SLOTS.find((v) => v.id === place), w = (sl && !(T && !T.f.id.startsWith('wgun'))) ? { x: sl.x, z: sl.z } : { x: T?.f.x ?? me.x, z: T?.f.z ?? me.z };
       if (!T && !stand) { // All down: to the light, as its mission says, and E.
         const l = lc.lights.lighthouses().find((q) => q.id.includes(place) || q.id === lightId), p = lc.lightsPlan?.lighthouses?.find((q) => q.id === l?.id); out.light = l && { id: l.id, state: l.state };
@@ -92,7 +93,7 @@ try {
   await page.evaluate((r) => { window.__outR = r; }, Number(flags.out ?? 130));
   let turns = flags.mend ? Number(flags.mend === true ? 1 : flags.mend) : 0, visit = 1, shotsT = 0, outAt = 0; const sum = (hs) => hs.reduce((a, l) => { const m = l.match(/ (-?\d+)\/(\d+)/); return m ? [a[0] + Number(m[1]), a[1] + Number(m[2])] : a; }, [0, 0]);
   const first = await page.evaluate(() => window.__look()); console.log('start', JSON.stringify(first));
-  let shot = 0, told = '', target = '', n = 0, still = 0, p = null, back = 0, done = 0, lost = 0, clicked = 0, lit = ''; const errs = [], t0 = Date.now();
+  let shot = 0, told = '', target = '', n = 0, still = 0, p = null, back = 0, done = 0, lost = 0, clicked = 0, lit = '', swing = 0, way = 1; const errs = [], t0 = Date.now();
   while (Date.now() - t0 < Number(flags.secs ?? 150) * 1000) {
     const q = await page.evaluate(() => window.__look()), at = (q.play - first.play).toFixed(0).padStart(4);
     const line = `${q.wrecks ?? ''} ${q.helm} guns ${q.stand} foes ${q.foes ?? '-'} | ${q.hulls.join(', ')} `;
@@ -102,8 +103,8 @@ try {
     if (!q.helm) { lost ||= Date.now(); if (Date.now() - lost > 12000) break; }
     if (!q.helm || q.film) { for (const k of ['w', 'a', 'd', 's']) await hold(k, false); await wait(200); continue; }
     still = p && Math.hypot(q.x - p.x, q.z - p.z) < 0.04 ? still + 1 : 0; p = q;
-    if (still > 10) { back = Date.now() + 1800; still = 0; }
-    const astern = Date.now() < back;
+    if (still > 10) { back = Date.now() + 2200; swing = Date.now() + 4200; way = -way; still = 0; await page.evaluate(() => { window.__in = null; if (window.__away) window.__out = null; }); }
+    const astern = Date.now() < back; if (!astern && Date.now() < swing) q.off = 90 * way;
     await hold('s', astern); await hold('w', !astern && !(q.lit && q.d < 3)); if (q.lit && q.d < 5) { await page.keyboard.press('e'); } await hold('a', !astern && q.off < -5); await hold('d', !astern && q.off > 5);
     if (q.aim) { const [err, cy] = await page.evaluate(() => [window.__err, window.__cy]); if (!flags.quiet && err < 40 && q.at !== target) { target = q.at; await page.keyboard.press('t'); } if (err < 14 && q.d < 21 && !flags.quiet && Date.now() - clicked > 250) { clicked = Date.now(); await page.mouse.click(640, cy); n++; } errs.push(Math.round(err)); }
     if (turns > 0 && !shotsT) { const [l, of] = sum(q.hulls), mine = sum(q.hulls.filter((x) => x.includes('*')).slice(0, 1)), whole = sum(first.hulls)[1]; if (q.stand && of && (l < whole * 0.5 || mine[0] < mine[1] * 0.33)) { turns--; shotsT = 1; outAt = Date.now(); await page.evaluate(() => { window.__away = true; window.__out = null; window.__T = undefined; }); console.log(`${at} VISIT ${visit} ends: guns ${q.stand}, ${q.hulls.join(', ')} | walls' ships ${q.iron}`); } }

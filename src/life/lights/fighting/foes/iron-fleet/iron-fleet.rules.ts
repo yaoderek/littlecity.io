@@ -530,7 +530,7 @@ export default defineRules<IronBag, IronFleet>({
             const to = p.roused && !p.fight && out.length ? nearestTo(seen, out[0]![1]) : null;
             if (to) p.called = { x: to.x, z: to.z, at: t };
             if (!out.length) changed = putOut() || changed;
-            else if (!p.fight && !p.both && out.length > FLEET.pair) {
+            else if (!p.both && (!p.fight || !siegeOf(ctx)) && out.length > FLEET.pair) {
               for (const [, sh] of out.slice(FLEET.pair)) sh.mode = 'home';
               changed = true;
             }
