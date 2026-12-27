@@ -14,7 +14,7 @@ import { easeOut } from '@/life/motion/ease';
 import type { ShapePlan } from '@/resolve/plan';
 import { ruinStage } from '@/world/damage';
 import { Owners, sift } from './bones';
-import { doorsMesh, galleryMesh, homeLights, lightMesh, podMesh, pods, ropeMesh, ropes, stairMesh } from './homes';
+import { doorsMesh, galleryMesh, homeLights, homesAhead, lightMesh, podMesh, pods, ropeMesh, ropes, stairMesh } from './homes';
 import { crownLamps, gardenLamps, hollowsMesh, lampAt, ledgeMesh, vinesMesh } from './hung';
 import { crownLeaves, crownParts, FINE, gardenLeaves, gardenMasses, type Fine } from './leaves';
 import { C, deckOf, ledgeCells, LEDGES, LIMBS, ROOTS, T, trunkR, type P3 } from './shape';
@@ -39,7 +39,8 @@ interface Part {
 }
 
 /** The parts of the tree whose limbs stand so. */
-function partsOf(stands: readonly boolean[], ledges: readonly boolean[]): Part[] {
+function* partsOf(stands: readonly boolean[], ledges: readonly boolean[]): Generator<void, Part[]> {
+  yield* homesAhead(stands);
   const O: P3 = [0, 0, 0], out: Part[] = [], still = { at: O, sways: 0, swings: 0 };
   out.push({ ...still, make: trunkMesh, far: true });
   ROOTS.forEach((_, k) => out.push({ ...still, make: (f) => rootMesh(k, f), far: true }));
@@ -55,6 +56,7 @@ function partsOf(stands: readonly boolean[], ledges: readonly boolean[]): Part[]
     out.push({ at, sways: 0.1, swings: 0, make: () => about(vinesMesh(gardenMasses(l, k), at[0], at[2], l.r, [0, 0, 1, 3, 5, 7][l.r]!, lamps, k), at), far: false });
     lit.push(...lamps.map((h) => ({ at: lampAt(h), r: 2 })));
   });
+  yield;
   crownParts().forEach((list, k) => {
     const m = list[0]!, at: P3 = [m.x, m.y - m.h, m.z], lamps = crownLamps(list, k);
     out.push({ at, sways: 0.34, swings: 0, make: (f) => about(crownLeaves(list, k, f), at), leaves: true, far: true });
@@ -63,6 +65,7 @@ function partsOf(stands: readonly boolean[], ledges: readonly boolean[]): Part[]
     // (The warmth that gathers under the leaves.)
     lit.push({ at: [m.x * 0.94, m.y - m.h * 1.05, m.z * 0.94], r: m.w * 1.25, k: 0.34 });
   });
+  yield;
   for (const r of ropes(stands)) out.push({ ...still, make: () => ropeMesh(r), far: false, tied: [r.a, r.b] });
   for (const o of pods(stands)) {
     const c = Math.cos(o.turn), s = Math.sin(o.turn);
@@ -105,7 +108,9 @@ const WORK = 4, GROWS = 0.9;
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
 export class Body {
-  private readonly parts: Part[];
+  private parts: Part[] = [];
+  /** Its parts and whose each place is, still being found. */
+  private finding: Generator<void, void> | null;
   private readonly owners: Owners;
   private readonly number = new Map<CellKey, number>();
   private drawn: Drawn[] = [];
@@ -126,8 +131,12 @@ export class Body {
     this.x = x0 + C + 0.5;
     this.z = z0 + C + 0.5;
     const has = (p: readonly [number, number, number]): boolean => shape.world.blocks.has(key(x0 + p[0], p[1], z0 + p[2]));
-    this.parts = partsOf(LIMBS.map((l) => has(l.nodes[l.nodes.length - 1]!) && has(deckOf(l))), LEDGES.map((l) => ledgeCells(l).every(has)));
-    this.owners = new Owners(cells, x0, z0);
+    const stands = [LIMBS.map((l) => has(l.nodes[l.nodes.length - 1]!) && has(deckOf(l))), LEDGES.map((l) => ledgeCells(l).every(has))] as const, owners = (this.owners = new Owners(cells, x0, z0));
+    const find = function* (this: Body): Generator<void, void> {
+      this.parts = yield* partsOf(...stands);
+      yield* owners.find();
+    };
+    this.finding = find.call(this);
     cells.forEach((c, i) => this.number.set(c, i));
   }
   readonly x: number;
@@ -184,8 +193,17 @@ export class Body {
     this.wants();
   }
 
+  /** Finds its parts for so many milliseconds; whether all are found. */
+  private found(ms: number): boolean {
+    for (const till = performance.now() + ms; this.finding; ) {
+      if (this.finding.next().done) this.finding = null;
+      else if (performance.now() >= till) return false;
+    }
+    return true;
+  }
   /** What falls with these bones, each part of it in the world's own place. */
   falls(cells: ReadonlySet<CellKey>): (() => MeshData)[] {
+    this.found(Infinity);
     const go = new Set([...cells].flatMap((c) => this.number.get(c) ?? []));
     if (!go.size) return [];
     const fine = FINE[this.look ?? 'far'], none = empty();
@@ -205,7 +223,7 @@ export class Body {
 
   /** A frame: `look` as it is to be seen from here; `moves`: near enough to see it move. */
   step(dt: number, look: Look, signals: Signals, moves: boolean): void {
-    if (!this.of) return;
+    if (!this.of || !this.found(slice(WORK))) return;
     const stale = this.work && (!same(this.work.dead, this.want) || (this.work.look !== look && this.work.t === 0));
     if (stale && (this.work!.t === 0 || this.waits)) this.drop();
     if (!this.work && (this.look !== look || !same(this.want, this.dead))) this.begin(look);
