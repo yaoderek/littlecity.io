@@ -581,3 +581,5 @@
 @media (prefers-reduced-motion: reduce) {
   .lc-lights .lc-item.lc-put-back > .lc-btn-icon { animation: none; }
 }
+/* (Home 41) The open menu lies over the town's own tags, hands and glows. */
+.lc-lights .lc-menu { z-index: 12; }

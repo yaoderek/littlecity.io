@@ -9,6 +9,7 @@
 import type { Mat4Like } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { slice } from '@/core/slices';
+import { frameLeft } from '@/render/frame-work';
 import { NO_TURN, type Rot } from '@/gen/damage/turn';
 import type { MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage } from '@/life/api';
@@ -27,7 +28,7 @@ const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Seconds after the last blow it goes up again; the lamp comes back over so many after it stands. */
 export const UP = { after: 180, lamp: 4 } as const;
 /** Milliseconds of cutting in a frame; stones first drawn in one. */
-const WORK = { ms: 3.5, stones: 5, lumps: 9 } as const;
+const WORK = { ms: 3.5, least: 2.2, stones: 5, lumps: 9 } as const;
 const M = new Array<number>(16).fill(0);
 
 export interface TowerAt {
@@ -137,20 +138,28 @@ export class Falling {
     this.waiting.push({ x, y: p.y - this.at.y, z, dir: this.turn(p.dir[0], p.dir[1], -1), reach: p.reach });
   }
 
+  /**
+   * (Platform 38) What the frame has left, but never less than WORK.least, and no turns taken with the rest of a blast's work: all wait for
+   * it to come down (in turn, the World Tree stood two and a half seconds longer after the hit).
+   */
+  private till(): number {
+    const now = performance.now();
+    return now + Math.max(slice(WORK.least), Math.min(slice(WORK.ms), frameLeft(now)));
+  }
   private work(): boolean {
     if (this.cutting) {
-      const end = performance.now() + slice(WORK.ms);
-      do {
+      for (const end = this.till(); performance.now() < end; ) {
         const r = this.cutting.next();
         if (r.done) {
           this.stones = r.value;
           this.cutting = null;
           break;
         }
-      } while (performance.now() < end);
+      }
       return false;
     }
-    for (let n = 0; n < (this.lumps ? WORK.lumps : WORK.stones) && this.drawn.length < this.stones.length; n++) this.drawn.push(this.stage.spawnMesh(this.stones[this.drawn.length]!.mesh, HIDDEN));
+    const till = this.till();
+    for (let n = 0; n < (this.lumps ? WORK.lumps : WORK.stones) && this.drawn.length < this.stones.length && performance.now() < till; n++) this.drawn.push(this.stage.spawnMesh(this.stones[this.drawn.length]!.mesh, HIDDEN));
     if (this.drawn.length < this.stones.length) return false;
     if (!this.fx.length) {
       this.fx = [new Fx(this.stage), new Fx(this.stage), new Fx(this.stage)];

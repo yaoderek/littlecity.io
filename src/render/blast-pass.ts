@@ -49,8 +49,9 @@ function sphere(cut: number): { at: number[][]; tri: number[] } {
   return { at, tri };
 }
 
+interface Billow { position: Float32Array; normal: Float32Array; swell: Float32Array; index: Uint16Array }
 /** A billow about 1 in radius: round heads of two sizes all over it, deep clefts between. `swell`: how far out each point is (0 the deepest cleft, 1 the top of a head). */
-function billow(seed: number, cut: number): { position: Float32Array; normal: Float32Array; swell: Float32Array; index: Uint16Array } {
+function* billow(seed: number, cut: number): Generator<void, Billow> {
   const r = mulberry(seed * 977 + 5), { at, tri } = sphere(cut);
   const heads = (n: number, wide: number, high: number): number[][] =>
     Array.from({ length: n }, (_, i) => {
@@ -62,17 +63,19 @@ function billow(seed: number, cut: number): { position: Float32Array; normal: Fl
   const out = (v: readonly number[], hs: number[][]): number => {
     let best = 0;
     for (const h of hs) {
-      const d = Math.hypot(v[0]! - h[0]!, v[1]! - h[1]!, v[2]! - h[2]!) / h[3]!;
+      const x = v[0]! - h[0]!, y = v[1]! - h[1]!, z = v[2]! - h[2]!, d = Math.sqrt(x * x + y * y + z * z) / h[3]!;
       if (d < 1) best = Math.max(best, h[4]! * Math.sqrt(1 - d * d));
     }
     return best;
   };
   const n = at.length, position = new Float32Array(n * 3), normal = new Float32Array(n * 3), swell = new Float32Array(n);
-  at.forEach((v, i) => {
+  for (const [i, v] of at.entries()) {
+    if (i % 256 === 255) yield;
     const g = out(v, great), l = out(v, little), d = 0.6 + g + l;
     for (let k = 0; k < 3; k++) position[i * 3 + k] = v[k]! * d;
     swell[i] = Math.min(1, g / 0.42) * 0.66 + Math.min(1, l / 0.19) * 0.34;
-  });
+  }
+  yield;
   const p = (i: number, k: number): number => position[i * 3 + k]!;
   for (let i = 0; i < tri.length; i += 3) {
     const [a, b, c] = [tri[i]!, tri[i + 1]!, tri[i + 2]!];
@@ -88,17 +91,51 @@ function billow(seed: number, cut: number): { position: Float32Array; normal: Fl
 }
 
 /** The small heads on the heads, for the tones: a box of round cells that tiles, how far each point is up the nearest of them (0 between, 1 on top). */
-function curls(n = 32, cells = 4): THREE.Data3DTexture {
-  const r = mulberry(4021), at = Array.from({ length: cells ** 3 }, () => [r(), r(), r()]), data = new Uint8Array(n ** 3);
-  for (let z = 0, o = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, o++) {
-    const p = [x, y, z].map((v) => ((v + 0.5) / n) * cells), c = p.map(Math.floor);
-    let best = 9;
-    for (let k = 0; k < 27; k++) {
-      const q = [c[0]! + (k % 3) - 1, c[1]! + (Math.floor(k / 3) % 3) - 1, c[2]! + Math.floor(k / 9) - 1], w = q.map((v) => (v + cells) % cells), h = at[(w[2]! * cells + w[1]!) * cells + w[0]!]!;
-      best = Math.min(best, (q[0]! + h[0]! - p[0]!) ** 2 + (q[1]! + h[1]! - p[1]!) ** 2 + (q[2]! + h[2]! - p[2]!) ** 2);
+const CURLS = 32;
+function* curls(cells = 4): Generator<void, Uint8Array<ArrayBuffer>> {
+  const n = CURLS, r = mulberry(4021), at = Array.from({ length: cells ** 3 * 3 }, r), data = new Uint8Array(n ** 3), wrap = (v: number): number => (v + cells) % cells;
+  for (let z = 0, o = 0; z < n; z++) {
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, o++) {
+      const px = ((x + 0.5) / n) * cells, py = ((y + 0.5) / n) * cells, pz = ((z + 0.5) / n) * cells, cx = Math.floor(px), cy = Math.floor(py), cz = Math.floor(pz);
+      let best = 9;
+      for (let k = cz - 1; k <= cz + 1; k++) for (let j = cy - 1; j <= cy + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
+        const h = ((wrap(k) * cells + wrap(j)) * cells + wrap(i)) * 3, a = i + at[h]! - px, b = j + at[h + 1]! - py, c = k + at[h + 2]! - pz;
+        best = Math.min(best, a * a + b * b + c * c);
+      }
+      data[o] = 255 * Math.max(0, 1 - best * 1.15);
     }
-    data[o] = 255 * Math.max(0, 1 - best * 1.15);
+    yield;
   }
+  return data;
+}
+
+/**
+ * (Platform 38) What every blast is made of, the same each time: worked out a slice a frame while nothing flies (`blastAhead`), else
+ * when a blast is asked for. It was 75 ms of the frame the first missile left in.
+ */
+const LOOKS = 3, GREAT_CUT = 4, SMALL_CUT = 3;
+const steps = <V>(make: () => Generator<void, V>): (() => V) & { on(till: number): boolean } => {
+  let going: Generator<void, V> | null = null, made: V | null = null;
+  const on = (till: number): boolean => {
+    while (made === null) {
+      const s = (going ??= make()).next();
+      if (s.done) [made, going] = [s.value, null];
+      else if (performance.now() >= till) return false;
+    }
+    return true;
+  };
+  return Object.assign((): V => (on(Infinity), made!), { on });
+};
+const curlsMade = steps(() => curls()), littleMade = steps(() => billow(5, 2));
+const greatMade = new Map([SMALL_CUT, GREAT_CUT].map((cut) => [cut, Array.from({ length: LOOKS }, (_, i) => steps(() => billow(i + 1, cut)))] as const));
+const all = [curlsMade, littleMade, ...[...greatMade.values()].flat()];
+/** Goes on with all of it for `ms`; whether it is all there. */
+export function blastAhead(ms: number): boolean {
+  const till = performance.now() + ms;
+  return all.every((m) => m.on(till) && performance.now() < till);
+}
+function curlsPicture(data: Uint8Array<ArrayBuffer>): THREE.Data3DTexture {
+  const n = CURLS;
   const t = new THREE.Data3DTexture(data, n, n, n);
   t.format = THREE.RedFormat;
   t.minFilter = t.magFilter = THREE.LinearFilter;
@@ -551,7 +588,7 @@ export interface BlastFrom {
 
 export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
   // (Fighting 41) A picture with no room for solid things: the light, the star and the shell alone, and no shape made.
-  const whole = room.big.length > 0, marks = room.marks ? MARKS : 1, cut = room.marks ? 3 : 4;
+  const whole = room.big.length > 0, marks = room.marks ? MARKS : 1, cut = room.marks ? SMALL_CUT : GREAT_CUT;
   const u = {
     uLight: o.light,
     uFire: { value: new THREE.Vector4() },
@@ -567,7 +604,7 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
     uCanvas: { value: new THREE.Vector2(1, 1) },
     uClock: { value: 0 },
     uMoon: { value: 0 },
-    tCurls: { value: whole ? curls() : new THREE.DataTexture(new Uint8Array(4), 1, 1) },
+    tCurls: { value: whole ? curlsPicture(curlsMade()) : new THREE.DataTexture(new Uint8Array(4), 1, 1) },
   };
   for (const n of ['uEye', 'uRight', 'uUp', 'uForward', 'uNear', 'uDepthRange', 'tDepth', 'tId']) (u as Record<string, THREE.IUniform>)[n] = o.page[n]!;
   const eyes: Record<string, number> = { PERSP: 1, ...(o.revz ? { REVZ: 1 } : {}) };
@@ -597,9 +634,9 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
     solid.add(mesh);
     return { mesh, g, data, look, looks };
   };
-  const LOOKS = 3, bigs = room.big.length / LOBE, smalls = room.small.length / LOBE, many = room.pieces.length / PIECE;
-  const great = !whole ? [] : Array.from({ length: LOOKS }, (_, i) => drawn(billow(i + 1, cut), LOBE, bigs, lobeMat[0], i, LOOKS));
-  const little = !whole ? [] : [drawn(billow(5, 2), LOBE, smalls, lobeMat[0], 0, 1)];
+  const bigs = room.big.length / LOBE, smalls = room.small.length / LOBE, many = room.pieces.length / PIECE;
+  const great = !whole ? [] : Array.from({ length: LOOKS }, (_, i) => drawn(greatMade.get(cut)![i]!(), LOBE, bigs, lobeMat[0], i, LOOKS));
+  const little = !whole ? [] : [drawn(littleMade(), LOBE, smalls, lobeMat[0], 0, 1)];
   const stones = !whole ? [] : [drawn(stone(3), PIECE, many, pieceMat[0], 0, 1)];
 
   // The nearest first: what they hide behind them is then not worked out.

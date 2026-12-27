@@ -112,7 +112,7 @@ export function pointOfSail(off: number): number {
 
 function follow(state: SailboatState, ctx: LifeContext<ActorOf<'sailboat'>>, signals: Signals, dt: number): void {
   // The town changed: the lane may have moved. Pick it up from where the boat is.
-  if (!sawIt(state.shape, ctx.shape) && turnToRead(state.shape) && (state.shape === null || laneReady(ctx.shape.facts))) {
+  if (!sawIt(state.shape, ctx.shape) && turnToRead(state.shape) && laneReady(ctx.shape.facts, state.shape === null)) {
     const lane = laneOf(ctx.shape.facts, state.shape === null);
     state.shape = seen(ctx.shape);
     if (lane.kind === 'none') state.lane = null;

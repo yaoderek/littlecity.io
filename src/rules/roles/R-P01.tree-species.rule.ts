@@ -1,4 +1,5 @@
 // R-P01 · tier 1 · Tree species (first match wins):
+//   planted as a species (Empire)    → that species
 //   on sand within 1 of water        → palm
 //   within 1 of water                → willow
 //   terrain level ≥ 4                → pine
@@ -20,6 +21,7 @@ import { defineRule, type Candidate } from '@/resolve/engine/api';
 import type { Facts } from '@/resolve/facts/api';
 import { openWater } from '@/resolve/facts/lib';
 import { TREE } from '@/style/ground';
+import { saidTree } from '@/world/tree-kinds';
 import { orchards } from '../urban/orchards.fact';
 
 type TreeRole = RolesOf<'tree'>;
@@ -66,6 +68,8 @@ export function groveSizes(f: Facts): Map<CellKey, number> {
 }
 
 export function treeSpecies(f: Facts, cell: CellKey, groves: ReadonlyMap<CellKey, number>): TreeRole {
+  const said = saidTree(f.world.blocks.get(cell)?.style);
+  if (said) return said;
   const x = keyX(cell), y = keyY(cell), z = keyZ(cell);
   const col = columnIndex(x, z);
   const ground = f.terrain.height[col]!;

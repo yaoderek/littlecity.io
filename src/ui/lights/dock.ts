@@ -766,6 +766,8 @@ export function createDockUi(o: {
           el('div', { class: 'lc-deal-words' }, [
             el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic lc-dock-gear-pic', html: rareIcon(id) }), el('span', { class: 'lc-ship-name lc-dock-gear-name', text: wreckLines.line(`wrecks.${id}`) })]),
             el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: wreckLines.line(`wrecks.${id}-what`) }),
+            // (Home 41) Nothing to buy or to fit: hers, at work already.
+            el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-here' }, [el('span', { class: 'lc-dock-here-on', text: shopLines.line('shop.yours') })]),
             // (The dyes' own row shows them too, once there are dyes.)
             ...(id === 'patched' && forShip && !shop()!.open('dye') ? [lookRow('dye', forShip.ship)] : []),
           ]),

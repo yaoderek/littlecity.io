@@ -211,8 +211,8 @@ ${CLAIM_GLSL}
 uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
 uniform vec3 uLampCol;     // the lamplight at the edge of the light (sRGB)
 uniform float uMistSnow;   // settled snow, 0 to 1: the mist a step cooler and darker, so white land stands off it
-uniform vec4 uWarmAt[2];   // Home 05b, a flame's light (warmlight.ts): where it burns (world) and its reach, columns
-uniform vec4 uWarmCol[2];  // ... its colour by the flame, and its strength (0: none)
+uniform vec4 uWarmAt[3];   // Home 05b, a flame's light (warmlight.ts): where it burns (world) and its reach, columns
+uniform vec4 uWarmCol[3];  // ... its colour by the flame, and its strength (0: none)
 uniform vec3 uLeaf;        // Home 05d, the Empire's dusk and dawn: green things' own share of the light (1: none)
 uniform vec3 uStormSea;    // Home 14, the opening's storm (sea-storm.ts): the sea's ink id as the id buffer holds it, and 1 while the storm lifts the sea
 #endif    // Seasons: festival lights up; halos take each light's own colour
@@ -410,6 +410,16 @@ vec3 pagePoint(vec2 uv, float bg, out vec3 ray, out float up){
   return bg > 0.5 ? o + uForward * ((uFogY - o.y) / min(uForward.y, -1e-4)) : o + uForward * (uNear + d * uDepthRange);
 #endif
 }
+#ifdef LIGHT_MIST
+// What is wholly its own light is drawn over the cloud. (Look 09) From above only a coin or a card on its way to the count
+// (glow 1): a lamp or a lit window (0.99, ./surface.ts) lies under it as its house does, and stood there as loose yellow
+// specks by night. At an eye a far lamp still shows.
+#ifdef PERSP
+#define OWN_LIGHT 0.985
+#else
+#define OWN_LIGHT 0.996
+#endif
+#endif
 #if defined(PERSP) && defined(LIGHT_MIST)
 // How far off a thing looks, for the sky's haze: a narrow lens stands far back to see the same town as large, and laid the haze of
 // a thousand columns over all that no light reaches, gone at once in the builder's view it ends on.
@@ -476,12 +486,18 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
 #else
     float cpp = 1.0 / max(uCss, 1e-3);
 #endif
-    float fine = (n2(wp.xz * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, cpp * 0.19));
+    vec2 at = wp.xz;
+#ifndef PERSP
+    // (Look 09) From above the cloud is read where the look through it meets the sea, not at what stands under it: read at each
+    // roof's and treetop's own place, its light and shade broke along their outlines, and they stood in it as torn scraps.
+    at += rayM.xz * ((uFogY - wp.y) / min(rayM.y, -1e-4));
+#endif
+    float fine = (n2(at * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, cpp * 0.19));
     // (Toward an eye's horizon the world's points race away: there the mottle settles to its mean.)
 #ifdef PERSP
     vec3 mc = mistTone(mistMottEye(wp.xz, cpp, fine));
 #else
-    float mott = n2(wp.xz * 0.045) * 0.55 + n2(wp.xz * 0.013 + 7.0) * 0.45;
+    float mott = n2(at * 0.045) * 0.55 + n2(at * 0.013 + 7.0) * 0.45;
     float far_ = 1.0 - smoothstep(0.15, 0.45, cpp * 0.045);
     vec3 mc = mistTone(0.5 + (mott - 0.5 + 0.35 * fine) * far_);
 #endif
@@ -507,7 +523,7 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
     mc = daySkyMist(mc, smoothstep(60.0, 420.0, bg > 0.5 ? 1e4 : skyAway(wp)), night, normalize(rayM), wp.xz, cpp);
 #else
     // (From over the town: the same heaps of cloud in the sky's light, never the page's peach.)
-    mc = daySkyMist(mc, 0.0, night, vec3(0.0, -1.0, 1.0), wp.xz, cpp);
+    mc = daySkyMist(mc, 0.0, night, vec3(0.0, -1.0, 1.0), at, cpp);
 #endif
     return Cloud(mc, mistCover(wp.xz, seen, night, water, lampSeen), seen, lampSeen, tall);
 }
@@ -572,7 +588,7 @@ void main(){
 #endif
 #endif
   vec4 town = pageGround(vUv, whole);
-  whole = whole && town.a < 0.996;   // (what is wholly its own light is drawn over the cloud, its lines with it)
+  whole = whole && town.a < OWN_LIGHT;   // (what is wholly its own light is drawn over the cloud, its lines with it)
 #endif
 
   vec4 pen = vec4(0.5);
@@ -688,7 +704,7 @@ void main(){
   // both together). At the world point under the pixel, by how near the flame is and how the surface faces
   // it, the thing's own colours come back out of the night, warmed: amber by the flame, rose where the
   // light gives out into the plum. The falloff ends level, so there is no edge, and it breathes a little.
-  if (uWarmCol[0].a + uWarmCol[1].a > 0.0) {
+  if (uWarmCol[0].a + uWarmCol[1].a + uWarmCol[2].a > 0.0) {
     vec2 ndcW = vUv * 2.0 - 1.0;
     float dW = texture(tDepth, vUv).x;
 #ifdef PERSP
@@ -702,7 +718,7 @@ void main(){
 #endif
     vec3 nV = decN(sid);
     vec3 nW = bg > 0.5 ? vec3(0.0, 1.0, 0.0) : normalize(normalize(uRight) * nV.x + normalize(uUp) * nV.y - normalize(uForward) * nV.z);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
       float a = uWarmCol[i].a;
       if (a <= 0.0) continue;
       float breath = 1.0 + 0.03 * sin(uTime * 7.3 + float(i) * 2.1) + 0.022 * sin(uTime * 12.9 + 1.7 + float(i)) + 0.014 * sin(uTime * 23.1 + float(i) * 0.7);
@@ -729,7 +745,7 @@ void main(){
   // told (uSeaHeavy.y: never in Free build, nor an Empire before its sea is up), only by night (uGlow), only
   // what is white (a fire and a lit window keep their own colour) and lies at the water.
   float seaMark = 0.0;
-  if (uGlow > 0.01 && glow > 0.996 && uSeaHeavy.y > 0.5 && min(col.r, min(col.g, col.b)) > 0.85) {
+  if (uGlow > 0.01 && glow > OWN_LIGHT && uSeaHeavy.y > 0.5 && min(col.r, min(col.g, col.b)) > 0.85) {
     vec2 ndcS = vUv * 2.0 - 1.0;
     float dS = texture(tDepth, vUv).x;
 #ifdef PERSP
@@ -931,12 +947,16 @@ void main(){
     // (Sea 03e: ... but for such a hill from the water, which is the bank and nothing else: its hint was the
     // same stepped outline, a shade off the cloud.)
     rel = mix(rel, 1.0, tall);
+#ifndef PERSP
+    // (Look 09) From above, no more than a breath of it under cloud nothing has opened: roofs and trees stood in it as pale torn scraps.
+    rel = mix(rel, 0.6, 0.85 * (1.0 - seen) * (1.0 - lampSeen));
+#endif
     vec3 under = mc * mix(0.95, 1.035, rel);
     float low = 1.0 - smoothstep(0.02, 0.3, upM);
     // (Lights, art-1 fix 3: a token flying to the interface, written fully self-lit by the surface shader, is
     // drawn over the mist, never in it.)
     // Open water (the point is at the sea's level): explored, it is all but clear (her track a road of open sea).
-    fogged = (1.0 - lit) * c.cover * low * (1.0 - step(0.996, glow));
+    fogged = (1.0 - lit) * c.cover * low * (1.0 - step(OWN_LIGHT, glow));
     fogged *= 1.0 - wonder;
     // (2026-12-15, Derek: the far wonder fading into its silhouette "reminds me of dune", the near one's lines and
     // colours "break immersion".) A wonder's piece standing in whole cloud (nothing has seen it, no light or lamp on
@@ -980,15 +1000,15 @@ void main(){
     {
       float day = (1.0 - night) * (1.0 - dusk);
       vec3 skyDay = mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.92, 1.1), uMistStorm.w) * uTint + uLift;
-      g = mix(g, mix(mc, skyDay, 0.6), bg * smoothstep(0.0, 0.03, upM) * smoothstep(-0.02, 0.3, upM) * day * (1.0 - step(0.996, glow)));
+      g = mix(g, mix(mc, skyDay, 0.6), bg * smoothstep(0.0, 0.03, upM) * smoothstep(-0.02, 0.3, upM) * day * (1.0 - step(OWN_LIGHT, glow)));
     }
 #endif
 #ifdef PERSP
     if (uSkyOn > 0.5) {
       float day = (1.0 - night) * (1.0 - uMistStorm.w);
-      if (bg > 0.5 && upM > -0.02) g = mix(g, daySky(normalize(rayM), 1.0 / max(uFocal * uPR, 1.0), vUv, 1.0 / uOut), day * smoothstep(-0.02, 0.0, upM) * (1.0 - step(0.996, glow)));
+      if (bg > 0.5 && upM > -0.02) g = mix(g, daySky(normalize(rayM), 1.0 / max(uFocal * uPR, 1.0), vUv, 1.0 / uOut), day * smoothstep(-0.02, 0.0, upM) * (1.0 - step(OWN_LIGHT, glow)));
       // The far land and sea go into the sky's own foot.
-      else if (bg < 0.5) g = mix(g, skyLow(), day * 0.55 * smoothstep(90.0, 520.0, skyAway(wp)) * (1.0 - step(0.996, glow)));
+      else if (bg < 0.5) g = mix(g, skyLow(), day * 0.55 * smoothstep(90.0, 520.0, skyAway(wp)) * (1.0 - step(OWN_LIGHT, glow)));
     }
 #endif
     // Outlines: faint pencil over seen ground, none in the unknown (fading a little ahead of the colour,
@@ -1001,10 +1021,10 @@ void main(){
     }
 #ifndef PERSP
     // (Home 36) Her land and the dark beyond it (../claim.ts). (A coin flying to the count is over it all.)
-    if (bg < 0.5 && glow < 0.996) g = claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night);
+    if (bg < 0.5 && glow < OWN_LIGHT) g = claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night);
 #else
     // (... and from an eye whose lens narrows into that view, by as much: it comes to it without a step.)
-    if (uFlat > 0.0 && bg < 0.5 && glow < 0.996) g = mix(g, claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night), uFlat);
+    if (uFlat > 0.0 && bg < 0.5 && glow < OWN_LIGHT) g = mix(g, claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night), uFlat);
 #endif
   }
 #endif

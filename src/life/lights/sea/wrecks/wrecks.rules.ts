@@ -71,11 +71,13 @@ export type Thing =
   | { kind: 'gear'; id: GearId; n: number }
   | { kind: 'rare'; id: RareId }
   | { kind: 'map' }
-  | { kind: 'chart'; area: number };
+  | { kind: 'chart'; area: number }
+  /** (Sea 51) Gold, paid already: a chest's on an island's shore. */
+  | { kind: 'gold'; n: number };
 
 export interface Raised {
+  /** Which one: each later one's is larger. */
   readonly n: number;
-  readonly ship: WreckShip;
   readonly thing: Thing;
   /** Where the wreck lies, and when it came up (seconds of play). */
   readonly x: number;
@@ -94,7 +96,22 @@ export interface Standing {
   readonly ship: WreckShip;
   readonly x: number;
   readonly z: number;
+  /** (Sea 51) One cast up on an island: how near she must come, and how high over the water its deck lies. */
+  readonly reach?: number;
+  readonly y?: number;
 }
+/** (Sea 51) Wrecks that others keep (../ashore: cast up on the islands): those with something in them, and one emptied. */
+export interface MoreWrecks {
+  standing(): readonly Standing[];
+  finish(id: string): boolean;
+}
+/** (Sea 51) What the other rules ask of the wrecks: a thing brought to her as a wreck's is, going aboard by itself; wrecks of theirs. */
+export interface WrecksIn {
+  bring(thing: Thing, x: number, z: number): void;
+  also(more: MoreWrecks): void;
+}
+const byCtx = new WeakMap<object, WrecksIn>();
+export const wrecksIn = (ctx: object): WrecksIn | null => byCtx.get(ctx) ?? null;
 
 export interface Wrecks {
   /** The wrecks standing in the world with something in them. */
@@ -127,7 +144,7 @@ export default defineRules<{ n: number }, Wrecks>({
   },
   install({ ctx, bag }) {
     const s = ctx.s;
-    let raised: Raised[] = [], standing: Standing[] = [], look = 0;
+    let raised: Raised[] = [], standing: Standing[] = [], look = 0, last = -1, more: MoreWrecks | null = null;
     const seen = new WeakSet<object>();
     const shop = (): GearBag | null => (s.content.shop as GearBag | undefined) ?? null;
     const keyOf = (q: FoeCraft): string => shipKey(q.kind === 'first' || typeof q.ship !== 'number' ? 'first' : q.ship);
@@ -141,6 +158,7 @@ export default defineRules<{ n: number }, Wrecks>({
         const at = spotOf(p);
         out.push({ id: p.id, ship: shipOf(p.id), x: at.x + 0.5, z: at.z + 0.5 });
       }
+      out.push(...(more?.standing() ?? []));
       return out;
     };
 
@@ -164,9 +182,9 @@ export default defineRules<{ n: number }, Wrecks>({
       return { kind: 'gear', id: 'firework', n: WRECKS.rockets };
     };
 
-    const raise = (ship: WreckShip, x: number, z: number, her: { x: number; z: number; heading: number }, craft: FoeCraft): void => {
+    const raise = (thing: Thing, x: number, z: number, her: { x: number; z: number; heading: number }, craft: FoeCraft): void => {
       const [fx, fz] = directionOf(her.heading), side = (x - her.x) * -fz + (z - her.z) * fx >= 0 ? 1 : -1;
-      const thing = choose(ship, craft, x, z), b = shop(), key = keyOf(craft), kind = craft.kind as GearKind;
+      const b = shop(), key = keyOf(craft), kind = craft.kind as GearKind;
       let how: Raised['how'] = 'aboard';
       if (thing.kind === 'rare') {
         b?.rare.push(thing.id);
@@ -176,9 +194,22 @@ export default defineRules<{ n: number }, Wrecks>({
         if (thing.id === 'spear') for (let i = 0; i < thing.n; i++) fitGear(b, 'spear', key, kind);
         else if (thing.id !== 'firework') how = fitWhy(b, thing.id, key, kind) === null ? 'ask' : 'full';
       }
-      raised = [...raised, { n: bag.n++, ship, thing, x, z, at: s.played, how, since: s.played, side }];
+      raised = [...raised, { n: (last = Math.max(s.played, last + 0.001)), thing, x, z, at: s.played, how, since: s.played, side }];
       ctx.emit('changed', null);
     };
+    /** A wreck's: what is in it is chosen as it comes up. */
+    const empty = (ship: WreckShip, x: number, z: number, her: { x: number; z: number; heading: number }, craft: FoeCraft): void => {
+      const thing = choose(ship, craft, x, z);
+      bag.n++;
+      raise(thing, x, z, her, craft);
+    };
+    byCtx.set(ctx, {
+      bring(thing, x, z) {
+        const h = atHelmOf(ctx);
+        if (h?.craft) raise(thing, x, z, h, h.craft);
+      },
+      also: (m) => void (more = m),
+    });
 
     // ── the pirate's flag ──
     let ran = -1, flagIn: number = FLAG.first, from = { id: '', taken: 0 }, until = -1;
@@ -251,19 +282,19 @@ export default defineRules<{ n: number }, Wrecks>({
         if (h?.craft && h.craft.kind !== 'dinghy') {
           for (const w of standing) {
             const own = ctx.findsById.has(w.id);
-            if (Math.hypot(w.x - h.x, w.z - h.z) > (own ? WRECKS.reach : WRECKS.place)) continue;
+            if (Math.hypot(w.x - h.x, w.z - h.z) > (w.reach ?? (own ? WRECKS.reach : WRECKS.place))) continue;
             standing = standing.filter((q) => q !== w);
             if (own) {
               if (!s.seen.includes(w.id)) s.seen.push(w.id);
               s.salvaged.push(w.id);
-            } else placesOf(ctx)?.finish(w.id);
-            raise(w.ship, w.x, w.z, h, h.craft);
+            } else if (!more?.finish(w.id)) placesOf(ctx)?.finish(w.id);
+            empty(w.ship, w.x, w.z, h, h.craft);
             changed = true;
           }
           for (const t of wrecksTaken(ctx)) {
             if (!t.wreck.ship || seen.has(t)) continue;
             seen.add(t);
-            raise(t.wreck.ship, t.wreck.x, t.wreck.z, h, h.craft);
+            empty(t.wreck.ship, t.wreck.x, t.wreck.z, h, h.craft);
             changed = true;
           }
         }

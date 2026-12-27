@@ -12,6 +12,7 @@ import { defineSystem, type LifeStage } from '@/life/api';
 import { wakeRing } from '@/life/boats/afloat';
 import { groundOf } from '@/life/lights/sea/missile/blast/blast.show';
 import { BEAT, layBlast, planBlast, type Ground } from '@/life/lights/sea/missile/blast/shape';
+import { wentOff } from '../last-hit';
 import { phoneSized } from '@/life/quality';
 import { blastPicture, LOBE, MARKS, PIECE, setSmallBlasts, SPRAY, type BlastPicture } from '@/render/blasts';
 import type { ShapePlan } from '@/resolve/plan';
@@ -71,6 +72,7 @@ export function readySmall(stage: LifeStage): void {
 }
 
 export function smallBlast(stage: LifeStage, b: SmallBlast): void {
+  wentOff(stage);
   const st = states.get(stage);
   if (!st) return;
   readySmall(stage);

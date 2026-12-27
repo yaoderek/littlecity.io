@@ -394,7 +394,7 @@ export function createShipyardUi(o: {
     return el('div', { class: 'lc-yard-slip', attrs: { 'data-ui': 'yard-slip', 'data-slip': 'launched' } }, [head, ...(acts.length ? [el('div', { class: 'lc-find-acts lc-yard-slip-acts' }, acts)] : [])]);
   };
   const coins = (gold: number): HTMLElement[] => [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: gold.toLocaleString() })];
-  const costOf = (x: Pick<YardTile, 'price' | 'blocks'>): HTMLElement[] => [...coins(x.price), ...(x.blocks > 0 ? [el('span', { class: 'lc-dock-ico lc-yard-tile-blocks', html: blockIcon('lc-dock-block') }), el('span', { text: x.blocks.toLocaleString() })] : [])];
+  const costOf = (x: Pick<YardTile, 'price' | 'blocks'>): HTMLElement[] => [...coins(x.price), ...(x.blocks > 0 ? [el('span', { class: 'lc-dock-ico lc-yard-tile-blocks', html: blockIcon('lc-dock-block') }), el('span', { class: 'lc-yard-tile-n', text: x.blocks.toLocaleString() })] : [])];
   /** A ship's button: "Unlock" and its gold, or "Build" and her gold and Blocks; too dear, how much more for a moment. */
   const buttonOf = (y: Yard, c: YardCard, x: YardTile): HTMLElement => {
     const dear = x.short > 0 || x.shortBlocks > 0;
@@ -403,7 +403,7 @@ export function createShipyardUi(o: {
     const cost = el('span', { class: 'lc-dock-cost lc-ship-price', attrs: { 'data-ui': `price-${x.kind}` } }, said ? [el('span', { text: x.short > 0 ? yardLines.line('yard.more-gold', { gold: x.short.toLocaleString() }) : yardLines.line('yard.more-blocks', { n: x.shortBlocks.toLocaleString() }) })] : x.unlock ? coins(x.unlock) : costOf(x));
     const spoken = x.unlock ? t('{gold} gold', { gold: x.unlock.toLocaleString() }) : dockLines.line('dock.price', { gold: x.price, blocks: x.blocks });
     const wait = !x.unlock && c.slip.state !== 'free' && c.slip.state !== 'launched';
-    const b = el('button', { class: `lc-text-btn lc-ship-build lc-yard-tile-buy${x.unlock ? ' lc-yard-tile-unlock' : ''}${said ? ' lc-yard-tile-short' : ''}`, attrs: { type: 'button', 'data-ui': `${x.unlock ? 'unlock' : 'build'}-${x.kind}`, 'aria-label': `${word}: ${shipName(x.kind)} · ${spoken}`, ...(dear || wait ? { 'aria-disabled': 'true' } : {}) } }, [el('span', { class: 'lc-yard-tile-word', text: word }), cost]);
+    const b = el('button', { class: `lc-text-btn lc-ship-build lc-yard-tile-buy${x.unlock ? ' lc-yard-tile-unlock' : ''}${said ? ' lc-yard-tile-short' : ''}${dear && !said ? ' lc-yard-few' : ''}${x.short > 0 ? ' lc-yard-few-gold' : ''}${x.shortBlocks > 0 ? ' lc-yard-few-blocks' : ''}`, attrs: { type: 'button', 'data-ui': `${x.unlock ? 'unlock' : 'build'}-${x.kind}`, 'aria-label': `${word}: ${shipName(x.kind)} · ${spoken}`, ...(dear || wait ? { 'aria-disabled': 'true' } : {}) } }, [el('span', { class: 'lc-yard-tile-word', text: word }), cost]);
     b.addEventListener('click', (ev) => (x.unlock ? unlock : build)(y.key, x, cost, ev));
     return b;
   };
@@ -602,6 +602,8 @@ export function createShipyardUi(o: {
     const [kind, id] = [open.slice(0, open.indexOf(':')), open.slice(open.indexOf(':') + 1)];
     return kind === 'yard' ? o.source.yardTop(id) : o.source.shipTop(Number(id));
   };
+  /** Clear of the compass and home buttons (CSS pixels). */
+  const NAV = { right: 104, bottom: 122 } as const;
   const place = (): void => {
     const at = anchor();
     if (!at) {
@@ -637,6 +639,8 @@ export function createShipyardUi(o: {
         left = rect.x1 + gap + w <= W - 10 || W - rect.x1 > rect.x0 ? Math.min(rect.x1 + gap, W - w - 10) : Math.max(10, rect.x0 - gap - w);
         top = clampTop(midY - h / 2);
       }
+      // (Look 09) Under the compass and the way home at the top left, not over half of them, where the screen is tall enough.
+      if (left < NAV.right && top < NAV.bottom) top = Math.max(ceiling, Math.min(NAV.bottom, floor - h));
       card.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
       return;
     }

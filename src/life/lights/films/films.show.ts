@@ -23,6 +23,7 @@ import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { setLifeFocus } from '@/life/focus';
 import { empireOf } from '@/life/lights/empire';
 import { aloft } from '@/life/lights/sea/glider/aloft';
+import { lookingOn } from '@/life/lights/fighting/blast/last-hit';
 import { flownOn } from '@/life/lights/sea/missile/pilot';
 import { seaOf } from '@/life/lights/sea/show';
 import type { CameraPose, EyePose } from '@/render/api';
@@ -44,8 +45,8 @@ import { eyeAt, type Frame, type Shot } from './shots';
 
 /** The cross-fade's seconds. */
 const FADE = 0.6;
-/** Seconds a place seen again is waited for at the most till it is built (she plays on meanwhile), and a still; at the least. */
-const WAIT = { again: 6, least: 0.12 } as const;
+/** (`kept`: seconds one due is kept while she looks at a blast.) Seconds a place seen again is waited for at the most till it is built (she plays on meanwhile), and a still; at the least. */
+const WAIT = { again: 6, least: 0.12, kept: 40 } as const;
 /** Seconds of the still shown to someone who wants less motion. */
 const STILL = 2.8;
 /** Seconds of the way home the hud takes to come back. */
@@ -119,6 +120,8 @@ interface State {
   held: number | null;
   /** (`__lcFilm.first`) One to start now, as though it had just happened. */
   now: { film: Film; at: Place } | null;
+  /** One due while she looked at a blast (`passes`), and for how long it has waited (seconds). */
+  kept: { film: Film; at: Place; t: number } | null;
 }
 
 const states = new WeakMap<LifeStage, State>();
@@ -459,7 +462,7 @@ export default defineSystem<State>({
   id: 'lights.films',
   order: -50,
   create(ctx) {
-    const st: State = { stage: ctx.stage, reel: null, asked: null, at: 0, held: null, now: null };
+    const st: State = { stage: ctx.stage, reel: null, asked: null, at: 0, held: null, now: null, kept: null };
     states.set(ctx.stage, st);
     if (typeof window !== 'undefined') {
       const at = new URLSearchParams(window.location?.search ?? '').get('filmAt');
@@ -488,6 +491,7 @@ export default defineSystem<State>({
     st.at = now;
     const r = st.reel;
     if (st.held !== null && r && r.phase !== 'after' && (r.phase === 'playing' || r.way === 'flight')) dt = r.t < st.held - 1e-6 ? Math.min(1 / 30, st.held - r.t) : 0;
+    const looks = lookingOn(st.stage, dt);
     const k = kitOf(st), films = k ? contentOf(k.empire, rules) : null;
     if (!k || !films) {
       end(st);
@@ -521,11 +525,24 @@ export default defineSystem<State>({
       if (film && at) begin(st, films, film, at, { kind: at.kind ?? k.voyage.craft.kind, look: at.look ?? 0 }, k);
       return;
     }
+    if (st.kept && (st.kept.t += dt) > WAIT.kept) st.kept = null;
     if (!films.may) return;
     // (Platform 37) Nor while she flies something herself, a missile, a rocket or the glider: a film took the view from her
-    // in mid-flight. It comes after, if it is still to come then.
-    const flown = flownOn(st.stage);
-    if ((flown && flown.phase !== 'blast') || aloft(k.empire)) return;
+    // in mid-flight. Nor over an explosion, till it has been looked at. It comes after, if it is still to come then.
+    if (flownOn(st.stage) || aloft(k.empire) || looks) {
+      for (const film of FILM_LIST) {
+        if (!film.passes || !film.due || films.seen(film.id) || st.kept) continue;
+        const at = film.due(k);
+        if (at) st.kept = { film, at, t: 0 };
+      }
+      return;
+    }
+    if (st.kept && k.voyage.helm) {
+      if (!open()) return;
+      const { film, at } = st.kept, b = k.voyage.boat;
+      st.kept = null;
+      return begin(st, films, film, { ...at, x: b.x, z: b.z, heading: b.heading }, null, k);
+    }
     for (const film of FILM_LIST) {
       if (!film.due || films.seen(film.id)) continue;
       const at = film.due(k);

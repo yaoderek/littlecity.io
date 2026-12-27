@@ -46,8 +46,14 @@ Send part 1 with the near sea first, with a strip of pictures of the moment, bef
 - **Numbers:** the tables are in `docs/studio/economy/README.md`. The last voyage comes earlier than the aim (4.2 h in the model, not over 5); only prices or Blocks would move it.
 - Scene `new-area-far`: a galleon off Skerrywatch, among the Stacks.
 - **Gold on the water** (`src/life/lights/sea/afloat/`): barrels, crates, a rowboat adrift, a row of coins that leads round a shore to a crate. Sailed through, a thing is hers: its coins fly to the count, no key, no words. By the seed, more by coasts; something is in sight at any time but once in three hundred stretches of 24 seconds. Taken, it is back after eight minutes of play and only once she is 80 columns away. It took the place of the rafts that washed in and the driftwood log (whose one Block in five minutes is gone with it). Wreckage of a fight, castaways and the glint of a sunken find stay as they were; the sparkling shoal is the fishing's. Scene `gold-on-the-water`.
-- **Still to come:** one thing worth stopping for on each island.
+- **One thing on each ordinary island:** done as Sea 51 (`src/life/lights/sea/ashore`): below.
 
 ### Two mends (2026-12-27)
 - **Paid only for water she sailed:** an older save's areas go by her own track, and nothing is counted before her first sail (`ruins` said "1 area you had already sailed" with her boat still broken).
 - **Names on the maps** are laid together, by rank: none over another or over a mark.
+
+## Result, the islands' one thing each (Sea 51, 2026-12-27, on World 23's islands)
+- **Which:** `SUITS` in `ashore.rules.ts`, by what the island is and by the seed; the same thing is kept from standing twice within 90 columns where it can be. Seed 7, 112 islands: 17 chests, 18 wrecks, 5 hermits, 4 villages of two huts, and 68 that are only a sight (camp, flag, seals, whale's bones, old stones, an arch, a boat drawn up). The 19 without room have their wreck or chest just off the shore.
+- **One press:** near it, E at the foot of the screen: a chest gives gold (`PAY.ashore`), a hermit a chart of an area not found yet (none left: a treasure map, then rockets or spears), a village two rockets or two spears. It comes to her as a wreck's thing does. A wreck cast up is one of the wrecks (Sea 50). Once each; it all stays to be seen.
+- **Drawn over the islands, not built into them:** no save and no land changes. An Empire from before landing 13 has none. Where a player has built on the place, nothing is drawn or asked.
+- Scenes `ashore-chest`, `ashore-hermit`, `ashore-village`, `ashore-bones` (`&stop=` any other, `&nth=`, `&afloat=0`).

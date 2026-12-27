@@ -18,6 +18,7 @@ import { cached } from '@/parts/lights/art';
 import { FINDS_LOOK, FOOT_LOOK } from '@/parts/lights/finds';
 import type { ShapePlan } from '@/resolve/plan';
 import { drawLighthouse, type LighthouseSeen } from '../slot';
+import { placeOfLight } from '../places/laid';
 import { Walker } from '@/life/lights/walker';
 import { N } from './firstlight.rules';
 
@@ -195,7 +196,8 @@ function draw(st: State): void {
   if (!seen || !shape) return;
   const { foot, front } = seen;
   const lit = seen.state === 'lit';
-  const hut = spotBeside(shape, foot, front, null);
+  // (World 22) On an island of its own the keeper has a cottage there (../places/places.show.ts): no hut.
+  const hut = placeOfLight(st.stage, N) ? null : spotBeside(shape, foot, front, null);
   if (hut) {
     const face = hut.yaw;
     const h = st.stage.spawnMesh(hutMesh(lit), place(hut.x, hut.y, hut.z, face, 1, 1, 1, M));

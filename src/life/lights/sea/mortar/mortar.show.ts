@@ -16,6 +16,7 @@ import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import { blastsFrom } from '@/life/lights/fighting/blast/blast.show';
 import { hitAt, warmHits } from '@/life/lights/fighting/blast/hit';
+import { wentOff } from '@/life/lights/fighting/blast/last-hit';
 import { readySmall, smallBlast } from '@/life/lights/fighting/blast/small/small.show';
 import { place } from '@/life/motion/pose';
 import { smokeMesh } from '@/life/mischief/meshes';
@@ -111,6 +112,7 @@ export default defineSystem<State>({
         });
       }
     }
+    if (flying.size) wentOff(st.stage);
     for (const [n, h] of st.balls) {
       if (flying.has(n)) continue;
       h.setMatrix(HIDDEN);

@@ -1220,6 +1220,9 @@ ${STORM_UNDER}
   // Lights (art-1 fix 3): a token flying to the interface (its instance's params.w = 2: a coin, a card, a
   // star) is self-lit, full: it keeps its own colours by night, and the mist never covers it (composite).
   if (vParams.w > 1.5) glow = 1.0;
+#ifdef SEA_DEPTH
+  else glow = min(glow, 0.99);   // (Look 09: a lamp is no token; from above the cloud lies over it.)
+#endif
 #ifdef PAGE_GROUND
   if (glow < 3.5 / 255.0) glow = 0.0;   // (The least glows are the page's marks.)
 #endif

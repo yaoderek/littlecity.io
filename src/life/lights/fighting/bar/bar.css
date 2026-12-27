@@ -213,3 +213,5 @@
   .lc-bar-shard { display: none; }
   .lc-bar-seg > .lc-bar-chip { transition: none; }
 }
+/* A passing line at the top (a ship's name as she comes in sight) stands under the bars, never over the name on them. */
+.lc-foe-bar-up .lc-ui.lc-lights:not(.lc-touch) .lc-toasts { top: calc(86px + env(safe-area-inset-top)); }

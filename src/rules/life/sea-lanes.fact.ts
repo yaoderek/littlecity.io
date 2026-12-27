@@ -216,7 +216,7 @@ interface Shore {
   over: readonly number[];
 }
 const shores = new WeakMap<Terrain, Shore>();
-function shoreOf(terrain: Terrain, keep: boolean): Shore {
+function* shoreOf(terrain: Terrain, keep: boolean): Generator<void, Shore> {
   const box = `${SIZE_X},${SIZE_Z}|${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}`;
   const had = keep ? shores.get(terrain) : undefined;
   if (had?.box === box) return had;
@@ -233,6 +233,7 @@ function shoreOf(terrain: Terrain, keep: boolean): Shore {
       obstacle[columnIndex(x, z)] = 1;
       blocks[row + Math.floor((x - SCAN_X0) / BLOCK)] = 1;
     }
+    if (z % 128 === 127) yield;
   }
   const [wx0, wz0, wx1, wz1] = windowBox(), ww = Math.max(0, wx1 - wx0);
   const window = new Uint8Array(ww * Math.max(0, wz1 - wz0));
@@ -377,7 +378,7 @@ export function computeLane(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>,
 
 /** (Platform 33) `computeLane` a millisecond or so at a time: on the big chart it is 12 ms and more, in the frame after a house by the water. */
 export function* laneSteps(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>, keep = true): Generator<void, SeaLane> {
-  const shore = shoreOf(terrain, keep);
+  const shore = yield* shoreOf(terrain, keep);
   let { cx, cz } = shore;
   if (shore.land === 0) {
     cx = (SCAN_X0 + SCAN_X1) / 2;
@@ -442,6 +443,7 @@ function* laneOf(obstacle: Uint8Array, cx: number, cz: number, reverse: boolean,
   // ── each bearing: the clear stretch [lo, hi] of its ray, measured from the middle ──
   const cos: number[] = [], sin: number[] = [], lo: number[] = [], hi: number[] = [];
   for (let k = 0; k < BEARINGS; k++) {
+    if (k % 8 === 7) yield;
     const a = (k / BEARINGS) * Math.PI * 2;
     const ux = Math.cos(a), uz = Math.sin(a);
     cos.push(ux);
@@ -459,7 +461,6 @@ function* laneOf(obstacle: Uint8Array, cx: number, cz: number, reverse: boolean,
     while (r - 0.2 > 0 && clearAt(cx + ux * (r - 0.2), cz + uz * (r - 0.2))) r -= 0.2;
     lo.push(r);
     hi.push(out);
-    if (k % 8 === 7) yield;
   }
   const open = (k: number): boolean => lo[k]! <= hi[k]!;
 

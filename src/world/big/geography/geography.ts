@@ -46,6 +46,8 @@
 
 import { ARRANGE, arranged, BLOCK, CHART_SIZE, designed, EDGE, NEAR_AT, NEAR_SIZE, SLOTS, slotBox } from '../chart';
 import { TOWERS } from '../towers';
+import { remadeIsles } from '../isles/far';
+import type { LaidIsle } from '../isles/lay';
 import { DESIGN, type Design, type Ground, type Karst, type Range } from './chains';
 import { raiseRidges, RIDGE_TOP } from './ridges';
 
@@ -53,9 +55,9 @@ import { raiseRidges, RIDGE_TOP } from './ridges';
  * Which land is made: 4, the land of every Empire begun on landing 7 (its mountains broad domes of steps); 5 (World 17),
  * a new Empire's: the same coasts, rivers and water to the column, the mountains raised anew with sharp ridges
  * (./ridges.ts). An Empire keeps the land it was begun on for good (../empire-world.ts `landOf` its landing), so 4 is
- * never changed again: to change the land, add a version and a landing with it. ../relay.ts `outerHash` folds it in.
+ * never changed again (nor 5; 6, World 23: the coasts of 5 to the column, the ordinary islands remade, ../isles/far.ts): to change the land, add a version and a landing with it. ../relay.ts `outerHash` folds it in.
  */
-export type Land = 4 | 5;
+export type Land = 4 | 5 | 6;
 
 /** No land within this of a block line. */
 export const LANE = 10;
@@ -90,6 +92,8 @@ export interface Geography {
   shelf: Uint8Array;
   /** The columns a tree stands on, ascending. */
   trees: Int32Array;
+  /** (World 23, land 6) What stands on the ordinary islands. */
+  isles?: LaidIsle[];
 }
 
 // --- noise -----------------------------------------------------------------------------------------------------------
@@ -627,7 +631,9 @@ export function make(design: Design = DESIGN, land: Land = 5): Geography {
       if (m === GRASS && hgt >= (ground === 'green' ? 2 : 1) && (slope < 1.1 || ground === 'karst') && d > 1.2 && h2(x, z, 97) < want) trees.push(k);
     }
   }
-  return arrange({ size, height, material, shelf, trees: Int32Array.from(trees) });
+  if (land < 6) return arrange({ size, height, material, shelf, trees: Int32Array.from(trees) });
+  const isles = remadeIsles({ size, height, material, keep: [...design.anchors, ...towers.map((t) => ({ x: t.x, z: t.z, r: 3 }))], karst: karst.at, trees });
+  return arrange({ size, height, material, shelf, trees: Int32Array.from(trees.filter((k) => !isles.own[k])), isles: isles.list });
 }
 
 /** (World 15) The designed block (bx, bz)'s place on the chart, or null off the chart. */
@@ -699,7 +705,12 @@ function arrange(g: Geography): Geography {
     const x = k % size, [cx, cz] = arranged(x, (k - x) / size);
     return cx + cz * size;
   }).sort();
-  return { size, height, material, shelf, trees };
+  if (!g.isles) return { size, height, material, shelf, trees };
+  const isles = g.isles.map((i) => {
+    const m = i.w >> 1, [cx, cz] = arranged(i.x + m, i.z + m);
+    return { ...i, x: cx - m, z: cz - m, ...(i.stop ? { stop: { x: i.stop.x + cx - m - i.x, z: i.stop.z + cz - m - i.z } } : {}) };
+  });
+  return { size, height, material, shelf, trees, isles };
 }
 
 /**

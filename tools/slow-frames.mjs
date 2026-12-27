@@ -1,0 +1,249 @@
+#!/usr/bin/env node
+/* global performance, setTimeout, requestAnimationFrame, KeyboardEvent, PointerEvent */
+// (Platform 38) Single slow frames: plays a moment by script on the BUILT page and names what held up each frame over 33 ms.
+//   npx vite build --sourcemap --outDir <dir>
+//   tools/turn.sh alone node tools/slow-frames.mjs open,tree,shop --dist <dir> [--runs 1] [--cpu 1] [--top 6] [--min 3]
+//        [--deep 16] [--bare] [--shots dir] [--quality high] [--out file.json]
+// (`alone`: a timing means something only while no other browser runs, and any other one seen is told of. `gpu` does to find a cause.)
+// --bare: no profiler (it costs a little itself): only the frames' times. A frame of 33 ms is one missed refresh, 50 two.
+// A cause of `(program)` or `(idle)`: the page itself had nothing to do, the card or the browser had.
+import { execSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
+import { launchBrowser } from './lib/browser.mjs';
+import { parseArgs, ROOT } from './lib/vite.mjs';
+
+const { flags, positional } = parseArgs(process.argv.slice(2));
+const dist = path.resolve(ROOT, String(flags.dist ?? 'dist')), port = Number(flags.port ?? 5471), MIN = Number(flags.min ?? 3), DEEP = Number(flags.deep ?? 16);
+const wait = (ms) => new Promise((go) => setTimeout(go, ms));
+
+/** On the page: the helm's launch, then the missile, rocket or bomb flown at the greatest thing ahead (`up` columns over the sea). */
+const fly = (page, { key, up = 12, out = 160, side = 0, pop = 0 }) =>
+  page.evaluate(({ key, up, out, side, pop }) => {
+    const lc = window.__lc;
+    if (key) window.dispatchEvent(new KeyboardEvent('keydown', { code: key, key: key.slice(3).toLowerCase(), bubbles: true, cancelable: true }));
+    else {
+      const layer = document.querySelector('[data-ui="job-layer"]'), at = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 700, clientY: 400 };
+      layer?.dispatchEvent(new PointerEvent('pointerdown', at));
+      layer?.dispatchEvent(new PointerEvent('pointerup', at));
+    }
+    let way = null, was = '';
+    const from = performance.now();
+    const step = () => {
+      const o = lc.sea.debug().flown;
+      if (o?.phase !== was) window.__say(`flight: ${(was = o?.phase) ?? 'over'}`);
+      if (o?.phase === 'flight') {
+        way ??= { x: o.from.x, z: o.from.z, h: (o.f.heading * Math.PI) / 180 };
+        const fx = -Math.sin(way.h), fz = -Math.cos(way.h), dx = way.x + fx * out - fz * side - o.f.x, dz = way.z + fz * out + fx * side - o.f.z;
+        const off = ((((Math.atan2(-dx, -dz) * 180) / Math.PI - o.f.heading) % 360) + 540) % 360 - 180, rise = (Math.atan2(up - o.f.y, Math.max(4, Math.hypot(dx, dz))) * 180) / Math.PI - o.f.pitch;
+        lc.jobs.frame.testInput({ moveX: Math.max(-1, Math.min(1, -off / 14)), moveY: Math.max(-1, Math.min(1, rise / 10)), ...(pop && o.t > pop ? { click: true } : {}) });
+      }
+      if (performance.now() - from < 40000) requestAnimationFrame(step);
+    };
+    step();
+  }, { key, up, out, side, pop });
+const say = (page, s) => page.evaluate((s) => window.__say(s), s);
+const press = async (page, sel, what) => {
+  const ok = await page.evaluate((sel) => { const b = document.querySelector(sel); b?.click(); return !!b; }, sel);
+  await say(page, ok ? what : `NOT THERE: ${what}`);
+};
+/** Each moment: `q` the address, `settle` seconds up before it is watched, `run` what is done. */
+const MOMENTS = {
+  open: { q: 'empire=new&seed=7', settle: 0, async run(p) { await wait(3000); await p.keyboard.press('Escape'); await say(p, 'film skipped'); await wait(27000); } },
+  town: { q: 'ready=harbour-full', settle: 0, run: () => wait(25000) },
+  sea: { q: 'ready=open-sea', settle: 0, async run(p) { await p.evaluate(() => window.__lc.sea?.takeHelm()); await p.keyboard.down('w'); await wait(25000); await p.keyboard.up('w'); } },
+  auto: { q: 'ready=grey-patrol&quality=auto', helm: 1, settle: 6, async run(p, cdp) { for (const [r, s] of [[4, 12], [1, 24]]) { await cdp.send('Emulation.setCPUThrottlingRate', { rate: r }); await say(p, `processor /${r}`); await wait(s * 1000); } } },
+  levels: { q: 'ready=grey-patrol', helm: 1, settle: 6, async run(p) { for (const l of ['medium', 'low', 'medium', 'high']) { await say(p, `level ${l}`); await p.evaluate((l) => window.__lc.graphics.choose(l), l); await wait(4000); } } },
+  area: { q: 'ready=new-area', settle: 4, async run(p) { await p.keyboard.down('w'); await wait(38000); await p.keyboard.up('w'); } },
+  missile: { q: 'ready=missile-fleet', settle: 5, async run(p) { await fly(p, { up: 1 }); await wait(20000); } },
+  rocket: { q: 'ready=rocket-first', settle: 5, async run(p) { await fly(p, { key: 'KeyV', up: 6, pop: 1.6 }); await wait(12000); } },
+  bomb: { q: 'ready=glider', settle: 5, async run(p) { await p.keyboard.press('l'); await wait(2500); for (let i = 0; i < 3; i++) { await say(p, `bomb, glider ${await p.evaluate(() => window.__lc.sea.debug().glider ? 'up' : 'NOT UP')}`); await p.mouse.click(1280, 760); await wait(1500); } await wait(14000); } },
+  tree: { q: 'ready=missile-tree', settle: 5, async run(p) { await fly(p, { up: 26 }); await wait(24000); } },
+  colossus: { q: 'ready=missile-colossus', settle: 5, async run(p) { await fly(p, { up: 30 }); await wait(24000); } },
+  ship: { q: 'ready=shipyard-shop', settle: 4, async run(p) { await press(p, '[data-ui="unlock-frigate"]', 'frigate unlocked'); await wait(5000); await p.keyboard.press('Escape'); await wait(1200); await press(p, '[data-ui="build-skiff"]', 'skiff bought'); await wait(28000); } },
+  menus: { q: 'ready=helm-chart', helm: 1, settle: 5, async run(p) { for (const k of ['m', 'm', 'b', 'b', 'm', 'm', 'b', 'b']) { await say(p, `key ${k}`); await p.keyboard.press(k); await wait(2500); } } },
+  raid: { q: 'ready=raid-steals', settle: 1, run: () => wait(45000) },
+};
+
+const server = spawn(path.join(ROOT, 'node_modules/.bin/vite'), ['preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
+process.on('exit', () => server.kill());
+await wait(1000);
+/** Other headless browsers at work now (their gpu processes, ours not counted). */
+const others = (mine) => execSync('ps -Ao pcpu,command').toString().split('\n').filter((l) => l.includes('--type=gpu-process') && /headless/.test(l)).length - mine;
+const browser = await launchBrowser(), maps = new Map(), kept = [];
+const mapOf = (url) => {
+  const f = url.split('/').pop();
+  if (!maps.has(f)) {
+    let m = null;
+    try { m = new TraceMap(fs.readFileSync(path.join(dist, 'assets', `${f}.map`), 'utf8')); } catch { /* none */ }
+    maps.set(f, m);
+  }
+  return maps.get(f);
+};
+const named = new Map();
+const nameOf = ({ url, functionName, lineNumber, columnNumber }) => {
+  const id = `${url}:${lineNumber}:${columnNumber}:${functionName}`;
+  if (named.has(id)) return named.get(id);
+  const m = url && mapOf(url), o = m ? originalPositionFor(m, { line: lineNumber + 1, column: columnNumber }) : null;
+  const s = `${o?.name ?? (functionName || '(anon)')}${o?.source ? ` ${o.source.replace(/^.*?src\//, '').replace(/^.*node_modules\//, '~')}:${o.line}` : ''}`;
+  named.set(id, s);
+  return s;
+};
+/** What had the page between two moments (µs of the profile's clock): the tree of it, what is under MIN ms left out. */
+function treeOf(profile, a, b) {
+  const node = new Map(profile.nodes.map((n) => [n.id, n])), up = new Map();
+  for (const n of profile.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+  const root = { t: 0, own: 0, kids: new Map() };
+  let clock = profile.startTime;
+  profile.samples.forEach((id, i) => {
+    // (A sample holds from its own time to the next one's.)
+    clock += profile.timeDeltas[i];
+    const end = clock + (profile.timeDeltas[i + 1] ?? 0), dt = (Math.min(end, b) - Math.max(clock, a)) / 1000;
+    if (dt <= 0) return;
+    const way = [];
+    for (let k = id; k !== undefined; k = up.get(k)) way.push(node.get(k).callFrame);
+    let at = root;
+    for (const f of way.reverse()) {
+      if (f.functionName === '(root)') continue;
+      const n = nameOf(f);
+      if (!at.kids.has(n)) at.kids.set(n, { t: 0, own: 0, kids: new Map() });
+      at = at.kids.get(n);
+      at.t += dt;
+    }
+    at.own += dt;
+  });
+  const out = [];
+  const tell = (x, d) => {
+    for (let [n, k] of [...x.kids].sort((p, q) => q[1].t - p[1].t)) {
+      if (k.t < MIN || d > DEEP) continue;
+      // (One that only hands on to another is not told, but for the last two of such a row.)
+      for (const row = [n]; ; ) {
+        const [m, j] = [...k.kids].sort((p, q) => q[1].t - p[1].t)[0] ?? [];
+        if (!j || j.t < k.t * 0.9 || j.t < MIN) break;
+        row.push(m);
+        k = j;
+        n = row.slice(-3).join(' > ');
+      }
+      out.push(`${'  '.repeat(d)}${k.t.toFixed(0)} ${n}${k.own > MIN && k.kids.size ? ` (own ${k.own.toFixed(0)})` : ''}`);
+      tell(k, d + 1);
+    }
+  };
+  tell(root, 0);
+  return out;
+}
+
+/** The same time by the last function in each stack that is one of a frame's parts: a system's update, a show, a pass. */
+function partsOf(profile, a, b) {
+  const node = new Map(profile.nodes.map((n) => [n.id, n])), up = new Map(), out = new Map(), part = new Map();
+  for (const n of profile.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+  const partOf = (id) => {
+    if (part.has(id)) return part.get(id);
+    const n = nameOf(node.get(id).callFrame), own = /^\((idle|program|garbage)/.test(n) || /\.(system|show|rules|behaviour|gen)\.ts|render\/index\.ts|director\.ts|resolve\/districts/.test(n) ? n.replace(/^.* /, '').replace(/:\d+$/, '') : null;
+    const r = own ?? (up.has(id) ? partOf(up.get(id)) : 'else');
+    part.set(id, r);
+    return r;
+  };
+  let clock = profile.startTime;
+  profile.samples.forEach((id, i) => {
+    clock += profile.timeDeltas[i];
+    const dt = (Math.min(clock + (profile.timeDeltas[i + 1] ?? 0), b) - Math.max(clock, a)) / 1000;
+    if (dt > 0) out.set(partOf(id), (out.get(partOf(id)) ?? 0) + dt);
+  });
+  return out;
+}
+
+/** The profile's clock less the page's (ms), by the marked call at the end. */
+const shiftOf = (profile, mark) => {
+  const ids = new Set(profile.nodes.filter((n) => n.callFrame.functionName === 'slowFramesMark').map((n) => n.id));
+  let clock = profile.startTime;
+  for (const [i, id] of profile.samples.entries()) {
+    clock += profile.timeDeltas[i];
+    if (ids.has(id)) return clock / 1000 - mark;
+  }
+  throw new Error('the profile has no mark');
+};
+
+try {
+  for (const name of (positional[0] ?? Object.keys(MOMENTS).join(',')).split(','))
+    for (let run = 0; run < Number(flags.runs ?? 1); run++) {
+      const m = MOMENTS[name];
+      if (!m) throw new Error(`no moment ${name} (${Object.keys(MOMENTS).join(', ')})`);
+      const ctx = await browser.newContext({ viewport: { width: Number(flags.width ?? 2560), height: Number(flags.height ?? 1440) } }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page), errors = [];
+      page.on('pageerror', (e) => errors.push(String(e?.stack ?? e).slice(0, 400)));
+      await page.addInitScript(() => {
+        const raf = window.requestAnimationFrame.bind(window), fr = (window.__fr = []);
+        let last = 0;
+        window.__said = [];
+        window.__say = (what) => window.__said.push([performance.now(), what]);
+        window.requestAnimationFrame = (f) => raf((t) => {
+          const a = performance.now();
+          if (t !== last) { fr.push({ at: a, gap: fr.length ? t - last : 0, page: 0 }); last = t; }
+          f(t);
+          // (When a struck wonder's fall goes on: smoother frames are no gain if it comes down later.)
+          const c = window.__lc?.falling?.coming?.at(-1), now = c ? `fall ${c.phase}${c.fall.cutting ? '' : ' (cut'}${c.fall.cutting ? '' : c.fall.drawn.length >= c.fall.stones.length ? ', drawn)' : ')'}` : '';
+          if (now !== window.__fall) { window.__fall = now; if (now) window.__say(now); }
+          // (And when the town on show was another: what a blast did to it.)
+          const town = window.__lc?.falling?.shape;
+          if (town && town !== window.__town) { window.__town = town; (window.__towns ??= []).push(performance.now()); }
+          fr[fr.length - 1].page += performance.now() - a;
+        });
+      });
+      const q = m.q.includes('empire=') ? m.q : `empire=new&seed=7&${m.q}`;
+      if (flags.cpu) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(flags.cpu) });
+      if (!flags.bare && !m.settle) {
+        await cdp.send('Profiler.enable');
+        await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+        await cdp.send('Profiler.start');
+      }
+      const opened = performance.now();
+      await page.goto(`http://127.0.0.1:${port}/?${q}${q.includes('quality') ? '' : `&graphics=${flags.quality ?? 'high'}`}`, { waitUntil: 'commit' });
+      await page.waitForFunction(() => performance.getEntriesByName('lc:loader').length > 0 && window.__lc?.lights, null, { timeout: 90000, polling: 50 });
+      if (m.helm) await page.evaluate(() => window.__lc.sea?.takeHelm());
+      if (m.settle) await wait(m.settle * 1000);
+      if (!flags.bare && m.settle) {
+        await cdp.send('Profiler.enable');
+        await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+        await cdp.send('Profiler.start');
+        // (Its own start holds the page up: not the game's. The opening has it running from the address on.)
+        if (m.settle) await wait(1500);
+      }
+      if (!m.settle) console.log(`\n(${name}: the loader gone ${((performance.now() - opened) / 1000).toFixed(1)} s after the address)`);
+      const from = await page.evaluate(() => performance.now()), crowd = others(1);
+      // (--at 3.5,5: pictures by the way, so many seconds in. Not beside a timing: each holds the page up.)
+      const views = String(flags.at ?? '').split(',').filter(Boolean).map((t) => wait(Number(t) * 1000).then(() => page.screenshot({ path: path.join(String(flags.shots ?? '.context'), `${name}-${flags.label ?? 'end'}-${t}.png`) })));
+      await m.run(page, cdp);
+      await Promise.all(views);
+      // (The profile's clock is the machine's, the page's is laid on it by a call seen on both.)
+      const mark = await page.evaluate(function slowFramesMark() { const a = performance.now(); while (performance.now() - a < 12); return a; });
+      const { fr, said, towns } = await page.evaluate(() => ({ fr: window.__fr, said: window.__said, towns: window.__towns ?? [] }));
+      const profile = flags.bare ? null : (await cdp.send('Profiler.stop')).profile;
+      if (flags.shots) { fs.mkdirSync(String(flags.shots), { recursive: true }); await page.screenshot({ path: path.join(String(flags.shots), `${name}-${flags.label ?? 'end'}.png`) }); }
+      const also = Math.max(crowd, others(1)), seen = fr.filter((f) => f.at >= from), slow = seen.filter((f) => f.gap > 30);
+      const count = (ms) => slow.filter((f) => f.gap > ms).length;
+      console.log(`\n### ${name} run ${run + 1}: ${seen.length} frames, over 33 ms: ${slow.length}, over 50: ${count(45)}, over 66: ${count(62)}; worst ${slow.map((f) => f.gap).sort((a, b) => b - a).slice(0, 8).map((x) => x.toFixed(0)).join(' ') || 'none'}${also > 0 ? `  !! ${also} other browser(s) ran` : ''}`);
+      for (const e of new Set(errors)) console.log(`  THREW ${e}`);
+      console.log(`  ${said.map(([t, s]) => `${((t - from) / 1000).toFixed(1)} ${s}`).join(' | ')}`);
+      console.log(`  the town another at: ${towns.filter((t) => t >= from).map((t) => ((t - from) / 1000).toFixed(1)).join(' ')}`);
+      kept.push({ name, run, also, slow: slow.map((f) => [((f.at - from) / 1000).toFixed(2), Math.round(f.gap)]) });
+      console.log(`  all: ${slow.map((f) => `${((f.at - from) / 1000).toFixed(1)}s ${f.gap.toFixed(0)}`).join(', ')}`);
+      if (profile) {
+        const shift = shiftOf(profile, mark);
+        // Over all the slow ones together: which parts of the frame had the page, a slow frame.
+        const parts = new Map();
+        for (const f of slow) for (const [n, t] of partsOf(profile, (f.at - f.gap - 2 + shift) * 1000, (f.at + shift) * 1000)) parts.set(n, (parts.get(n) ?? 0) + t / slow.length);
+        console.log(`  ms a slow frame, by part: ${[...parts].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([n, t]) => `${t.toFixed(1)} ${n}`).join(', ')}`);
+        for (const f of [...slow].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.top ?? 6))) {
+          const i = seen.indexOf(f), before = seen[i - 1];
+          console.log(`  -- ${f.gap.toFixed(0)} ms at ${((f.at - from) / 1000).toFixed(2)} s (the frame before it worked ${before?.page.toFixed(0) ?? '?'} ms)`);
+          console.log(treeOf(profile, (f.at - f.gap - 2 + shift) * 1000, (f.at + shift) * 1000).map((l) => `     ${l}`).join('\n'));
+        }
+      }
+      await ctx.close();
+    }
+  if (flags.out) fs.writeFileSync(String(flags.out), JSON.stringify(kept));
+} finally {
+  await browser.close();
+  server.kill();
+}
+process.exit(0);

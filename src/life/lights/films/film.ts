@@ -78,6 +78,8 @@ export interface FilmDef {
   /** Its name as this Empire has it, if not `name`'s. */
   titled?(k: FilmKit): string | null;
   due?(k: FilmKit): Place | null;
+  /** What it is about is soon over: due while she still looks at a blast, it is told when that is done (at her helm, where she is then). */
+  passes?: true;
   /** Seen again: where the ship she had then lies (left out: in the middle of it, her bow ahead). */
   her?(at: Place, k: FilmKit): Place;
   shots(k: FilmKit, at: Place): readonly Shot[];

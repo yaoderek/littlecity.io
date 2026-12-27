@@ -17,7 +17,7 @@ List all found in this file, mended or not, worst first. Borders: speed and memo
 
 ## Result
 
-Worst first. Round 1 went out as v174; round 2 is what came since. The tools: `tools/hunt.mjs` (the rules alone, at random), `tools/hunt-page.mjs` (scenes in the built game, at random) and `tools/hunt-joins.mjs` (two things made to happen at once on the page); each says in its head how to run it.
+Worst first. Round 1 went out as v174, round 2 as v177. The tools: `tools/hunt.mjs` (the rules alone, at random), `tools/hunt-page.mjs` (scenes in the built game, at random), `tools/hunt-joins.mjs` (two things made to happen at once on the page) and `tools/hunt-saves.mjs` (left in the middle of something and opened again); each says in its head how to run it.
 
 ### Mended, round 1
 1. **A town could be written over by a new one.** When the browser failed to read the save, the game took that for "no save", began a new Empire and saved it over hers. Now it leaves the save alone, says so (nine languages), and keeps nothing of that visit.
@@ -30,18 +30,38 @@ Worst first. Round 1 went out as v174; round 2 is what came since. The tools: `t
 ### Mended, round 2
 1. **One error in one frame froze the game for good.** The next frame was never asked for. Now it is, and each different error is told once. Shown on the page with a made error: the old build draws no more, the new one goes on.
 2. **A film that broke left the world standing still and her buttons away for good.** Now it is over. Shown on the page with a film made to break: gold stands still on the old code, moves on the new.
-3. **A film could begin while she flew a missile** and take the view from her in mid-flight (seen on the page). None begins by itself now while a missile, rocket or glider is up. The mend is by reading: not run again on the page.
+3. **A film could begin while she flew a missile** and take the view from her in mid-flight (seen on the page). None begins by itself now while a missile, rocket or glider is up; it waits and plays after. Shown on the page with a film made due in mid-flight: without the check it begins at once in all three, with it after the flight (a missile's as its blast begins).
 4. **A sunk trading ship went on earning** until something else had the crews counted again. (Test in `stage4.test.ts`; it fails on the old code.)
 5. One content's rules failing held up all the others, the boats and the chapters that tick. Found by reading, never seen; no test.
 6. The near clouds were not drawn again after a lost graphics context. Found by reading; not yet looked at on the page.
 
-### Not mended
-- **After a lost graphics context the picture can stay black for some seconds** but for shadows on the water, with no error. Seen in `kraken`, `world-map-helm` and `glider-night`, in large windows, after random keys, clicks and resizes, not every time (`tools/hunt-page.mjs open-sea earning-town kraken glider-night films-seen world-map-helm --seed 15 --with resize,hide,lose`). The one time it was watched for longer it had come back 10 s on, and a resize turned it black again. A loss alone does not do it. The town is drawn rightly into its own picture; it is the last pass, which lays it on the screen, that gives black. Why is not found.
+### Mended, round 3
+1. **After a lost graphics context the picture was black whenever a near cloud was close by**, till it had gone by. three.js forgets the clear colour when the context comes back, so the near clouds' picture was solid black where it should be clear, and was laid over the page. One line sets it again, in the big world only. The same six scenes at the same seed: at least two black in each of four runs before, none after.
+
+### Mended, round 4
+1. **Ctrl+Z took back what the world had done.** Her shell on an enemy's tower, a fire in her own house: each was written down as a building step of hers, so an undo in the town made the tower whole again, and healed burnt houses for nothing (on the page: 44 ruins, 61 after the shell, 44 after Ctrl+Z; now 61). In Empire what the world does is no step of hers now, and any town an undo or a redo goes to is given what has happened since (`lasting` in `src/app/game.ts`; test in `game.test.ts`). Undo works while something burns, too, and no longer puts the fire out. Round 1's word that this was right already came from reading, and was wrong.
+2. **A film covered the explosion.** One that falls due waits till 4 s after the last hit or the last piece down, and while a shell, a bomb or a lit fire ship is on its way (`fighting/blast/last-hit.ts`). On the page, seconds from the hit to the film: missile 4.3, rocket 4.3 (0.0 before), mortar 4.0. The kraken's and the serpent's, whose moment is soon over, are kept up to 40 s and told at her helm.
+3. **Tags lay over an open card.** The fleet's mark over its ship ("Take the helm" and the hulls) stood above the cards by its own number, and the shipwrecked's "Ahoy!" above everything. All that hangs in the world now has one rule (`src/ui/lights/finds.css`). Twenty kinds of mark laid on the middle of the ship card and the Missions list: none over them.
 
 ### Looked at and not a bug
+- **Fights do not leak** (`tools/hunt-fights.mjs`, one fight begun and won again and again). Twenty at sea: buffers 1427, textures 38, listeners 404 from the third to the last; the heap 179.7 to 181.5 MB, most of it the browser's own compiled code. Raids on the town, 20 and 9 tries (many refused, the last not yet over): buffers and textures stand still, and in the shorter run the heap does from the fifth on. What grows is a "mend" tag for each house broken, till she mends it.
+- A wonder mending in the very tick its fight begins again, and three ticks either side, for the Colossus, the Isles and the Cathedral: half-done damage is whole or kept, never between; what was broken stays broken.
+- A burning stall turned, and a burning house taken back, then undone: the same gold and Blocks as with no fire, and it burns on.
 - An old save's expedition with a sunk ship on it: it is cleared when the save is opened.
 - 1,200 saves with one value broken at random: none made the rules throw.
 - Rocket up while her ship sinks, a raid is called, the map opens, she changes ship or leaves the helm; glider and missile with most of the same; two films at once: no error, nothing stuck.
 
+- Left in the middle of a missile's, a rocket's or the glider's flight, of four films, a raid's start, a race, a talk and a kraken's fight, and opened again twice: nothing lost, doubled or thrown; only clocks and ships under way differ. A flight or a race is over then; a raid is called off and comes again later (as `tuning.ts` has it: `afterCalledOff`).
+- Sending ships home: one that is fighting is refused, the others sail; in a race, a talk or a missile's flight H does nothing; a boat sent from beside the shipwrecked goes home and they wait on.
+- All 174 prepared scenes: no errors, still drawing at the end, nothing seen floating or stuck in a picture of each.
+
+- A raid begun on the page while a rocket, a missile or the glider is up, her ship sinks, or a film plays and she presses undo: no error, all of it ends, nothing paid that should not be (a sunk ship of hers leaves wreckage worth gold and Blocks: `wreckage.rules.ts`).
+- A wonder felled by a missile and saved while it lies: opened again it stands.
+- The sea laid anew after an update (`tools/hunt-saves.mjs --relay`): the only blocks gone are the four cannons of a wonder already taken, as `relay.ts` has it.
+- Four minutes' standing in two scenes: after the first minute the heap grows by about 0.4 MB a minute in a town; in a fight by 4 MB in the second minute, then by under 1 MB a minute.
+
 ### Not hunted yet
-A raid truly under way in mid-flight (calling one did not visibly begin it); taking back, turning or undoing what burns or is worked on, on the page; a wonder mending while its fight begins again; sending home a ship in a fight, race or rescue; a save and load in the middle of a flight or film; an hour's running; the rest of the 174 prepared scenes (96 opened so far: no errors; the first 24 looked at in pictures).
+A whole hour's running; the serpent's film after a blast, and a real kraken beaten by a missile (the waiting was shown with the kraken's film made due).
+
+### The Free game, looked at only
+The black picture shows there too, the same on `main`: after a lost graphics context, whenever a piece in hand has its preview over the ground, all but the preview is black. With the pointer off the ground it is not. The mend is ours without its condition (`webglcontextrestored` in `src/render/index.ts`). Nothing changed there.

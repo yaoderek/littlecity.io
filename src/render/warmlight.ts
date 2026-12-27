@@ -9,7 +9,7 @@
 // The arithmetic here is the shader's: change both together.
 
 /** Lights the composite reads at most. */
-export const WARM_LIGHTS = 2;
+export const WARM_LIGHTS = 3;
 
 export interface WarmLight {
   /** The flame, world units. */
@@ -24,7 +24,7 @@ export interface WarmLight {
 
 const slots: (WarmLight | null)[] = Array.from({ length: WARM_LIGHTS }, () => null);
 
-/** A flame's light is on the page (or, null, gone). Slot 0 is the landing's fire, 1 the promised boat's lantern. */
+/** A flame's light is on the page (or, null, gone). Slot 0 is the landing's fire, 1 the promised boat's lantern, 2 (World 21) the lamps of the town she is by. */
 export function useWarmLight(slot: number, light: WarmLight | null): void {
   if (slot >= 0 && slot < WARM_LIGHTS) slots[slot] = light && light.strength > 0.004 && light.reach > 0.01 ? light : null;
 }

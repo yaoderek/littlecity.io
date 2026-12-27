@@ -81,3 +81,14 @@ In the town: a launched ship's line "Take her helm?" shows the same key.
 6. The next lighthouse's name twice on the town's map ("Light The Fallen Tower", "The Fallen Tower"). Mended: once.
 
 Left alone: "Build a ship" clicked says nothing while a passing line is up (one message at a time, on purpose). Clear as they are: the boat mended and launched ("Take the helm" under the hand), the shipyard's card, the trade menu, the Fish market and the Mint from the Missions.
+
+## The new things of 177, and more of the middle game (2026-12-27; `golden-town`, `wreck-net`, `wreck-rare`, `new-area`, `map-fleet`, `fleet-command`, `race-1`), worst first
+
+1. The menu open: the town's hand, tags and glow were drawn over it. Mended: the menu lies over them.
+2. The shipyard's card stood over the lower half of the gold count while a ship was on the slip. Mended: it ends under the count.
+3. A ship too dear was only grey: not which of the two she lacks, gold or Blocks. Mended: the half that is short is red.
+4. A foe's name as it comes in sight ("Longship") lay over the name on the health bar. Mended: a passing line stands under the bars.
+5. "Found in wrecks" on the Shop looked like something to buy. Mended: each says "Yours".
+6. The Ironclad's price ran to the edges of its button. Mended.
+
+Clear as they are: the Firecracker from Unlock to Build, the slip's time, "Wren is launched · Take the helm", "E Take her helm?", her first rocket; a wreck's find ("E Put it on") and the mission after it; the Graphics menu (Auto and what it chose, the tick, the town changing behind it); a new area (its name, the gold, what the town earns more, "2 of 45 areas"); a mission's place on the helm's map; a race's start and "Race called off".

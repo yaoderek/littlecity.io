@@ -13,7 +13,10 @@ const FOOT = ROCK * CELL_H + 0.4;
 export class Owners {
   private readonly of = new Int16Array(N * N * HIGH).fill(-1);
 
-  constructor(cells: readonly CellKey[], x0: number, z0: number) {
+  constructor(private readonly cells: readonly CellKey[], private readonly x0: number, private readonly z0: number) {}
+  /** Finds them, a few rounds at a time. */
+  *find(): Generator<void, void> {
+    const { cells, x0, z0 } = this;
     let ring: number[] = [];
     cells.forEach((c, i) => {
       const at = keyX(c) - x0 + (keyZ(c) - z0) * N + keyY(c) * N * N;
@@ -23,7 +26,8 @@ export class Owners {
     // (Outward from all of them at once, a square a round.)
     while (ring.length) {
       const next: number[] = [];
-      for (const at of ring) {
+      for (const [i, at] of ring.entries()) {
+        if (i % 6000 === 5999) yield;
         const x = at % N, z = Math.floor(at / N) % N, y = Math.floor(at / (N * N)), me = this.of[at]!;
         for (const [ok, q] of [[x > 0, at - 1], [x < N - 1, at + 1], [z > 0, at - N], [z < N - 1, at + N], [y > 0, at - N * N], [y < HIGH - 1, at + N * N]] as const) if (ok && this.of[q] === -1) {
           this.of[q] = me;
@@ -31,6 +35,7 @@ export class Owners {
         }
       }
       ring = next;
+      yield;
     }
   }
   /** The bone a place goes with, or -1: the rock's. */

@@ -303,7 +303,7 @@ export function carvedStoneMesh(): MeshData {
     const b = new MeshBuilder({ ink: 'finds-carved' });
     b.setColor(F.oldShade).setPattern(PATTERN.stone).setInk('slab');
     // Standing slab: the outline is extruded through Z after a turn that stands XZ up into XY.
-    b.at(compose(rotationZ(0.05), rotationX(-Math.PI / 2)), () => {
+    b.at(compose(rotationZ(0.05), rotationX(Math.PI / 2)), () => {
       b.extrude([[-0.3, 0], [0.3, 0], [0.28, 0.82], [0.12, 0.95], [-0.16, 0.93], [-0.29, 0.8]].map(([x, y]) => [x, -y] as const), -0.08, 0.08);
     });
     // The sun: a disc and rays, cut a hair proud of the face.
