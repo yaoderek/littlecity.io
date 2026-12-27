@@ -37,7 +37,7 @@ import { placeFinds, type Find } from './finds';
 import { composeLights, type LightPlace } from './near-lights';
 import { ISLES_REACH } from './near-places';
 import { greenLands } from './greens';
-import { landOfLaid, reserveTowns, settleTowns, type WorldTown } from './towns';
+import { landOfLaid, reserveTowns, settleTowns, type ReserveInput, type WorldTown } from './towns';
 import { settleNations, type WorldNation } from './nations';
 import { placeLighthouses, wonderLights, type WorldLighthouse } from './lighthouses';
 import { CHART_SIZE, NEAR_SIZE, nearAt } from './chart';
@@ -393,6 +393,9 @@ export function nearWorldOf(seed: number, opts: { nations?: boolean; landing?: S
   return nearWorld(seed, { nations: opts.nations, landing: nearShape(opts.landing ?? 1) });
 }
 
+/** What the tries at one seed's world share: the plain islands drawn and the towns grown (null: none would grow), by their own seeds, and the harbour homes shaped, by their turn. */
+interface Kept { islands: Map<number, Island>; towns: NonNullable<ReserveInput['grown']>; homes: Map<number, { hb: Harbour; shaped: Landing | null; height: Uint8Array; material: Uint8Array; owner: Int32Array }> }
+
 /** The seeded world on the near sea (NEAR_SIZE a side), as every Empire's world was made before the chart. */
 function nearWorld(seed: number, opts: { nations?: boolean; landing: NearShape }): EmpireWorld {
   // (Towns, Stage 3: the towns' islands are reserved before the bands; on the rare seed where they leave the
@@ -403,12 +406,16 @@ function nearWorld(seed: number, opts: { nations?: boolean; landing: NearShape }
   // (Platform 06: and where none of those can be made, the beacon and the wrecks take the best places there
   // are (finds.ts, `lenient`), from the first try again. Only a world that threw before is made so: every
   // world made before is made exactly as it was.)
+  // (World 23: from landing 11 the composed town's waters and the home bay's between them left the wrecks no room on two
+  // starts in three, and a world was made up to twenty times over, 7 to 20 s. Now they find it at the first try, in the
+  // outer part of the town's waters (finds.ts, `crowded`), and what no try changes is made once: `kept`.)
   let first: unknown = null;
+  const kept: Kept = { islands: new Map(), towns: new Map(), homes: new Map() };
   for (const lenient of [false, true]) {
     for (let skip = 0; skip <= (landing < 2 ? 0 : 3); skip++) {
       for (let variant = 0; variant <= 5; variant++) {
         try {
-          return generate(seed, variant, opts.nations !== false, landing, false, skip, lenient);
+          return generate(seed, variant, opts.nations !== false, landing, false, skip, lenient, kept, landing >= 11);
         } catch (e) {
           first ??= e;
         }
@@ -428,7 +435,7 @@ function nearWorld(seed: number, opts: { nations?: boolean; landing: NearShape }
  * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
  * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 13;
+export const LANDING = 14;
 /**
  * How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its
  * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders), 5 (World 06: as 4 on the wide
@@ -439,22 +446,22 @@ export const LANDING = 13;
  * and nothing else is found in the home waters: ./finds.ts `rescue`), 10 (as 9, but there is water all round those rocks),
  * 11 (World 21: as 10, but the first town and the islands round it are composed: ./near-places.ts), 12 (World 22: as 11, but
  * each small lighthouse stands on an island of its own, and the bare ones in its view are composed: ./near-lights.ts), 13 (World 23: as 12,
- * but the ordinary islands, near and far, are each one thing: ./isles). 7 to 12 are opened as they were made, for good. 4 to 6 are never made
+ * but the ordinary islands, near and far, are each one thing: ./isles), 14 (World 21: as 13, but the second town and its islands are composed too). 7 to 13 are opened as they were made, for good. 4 to 6 are never made
  * new, and a save of 4 to 6 is not opened (src/app/lights.ts: it is put aside and a new Empire begun).
  */
-export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
 /** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
 export function shapeOf(v: unknown): Shape {
-  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 || v === 9 || v === 10 || v === 11 || v === 12 || v === 13 ? v : 1;
+  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 || v === 9 || v === 10 || v === 11 || v === 12 || v === 13 || v === 14 ? v : 1;
 }
 /** (World 17) The land beyond the near sea that an Empire of this landing was begun on, and keeps (./geography). */
 export function landOf(landing: number): Land {
   return landing >= 13 ? 6 : landing >= 8 ? 5 : 4;
 }
-/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 to 8 the harbour home, 9 the shipwrecked off its tip, 10 water all round them, 11 the first town composed, 12 the lights' islands, 13 the ordinary islands. */
-type NearShape = 1 | 2 | 3 | 6 | 9 | 10 | 11 | 12 | 13;
+/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 to 8 the harbour home, 9 the shipwrecked off its tip, 10 water all round them, 11 the first town composed, 12 the lights' islands, 13 the ordinary islands, 14 the second town composed. */
+type NearShape = 1 | 2 | 3 | 6 | 9 | 10 | 11 | 12 | 13 | 14;
 function nearShape(landing: Shape): NearShape {
-  return landing >= 13 ? 13 : landing >= 12 ? 12 : landing >= 11 ? 11 : landing >= 10 ? 10 : landing >= 9 ? 9 : landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
+  return landing >= 14 ? 14 : landing >= 13 ? 13 : landing >= 12 ? 12 : landing >= 11 ? 11 : landing >= 10 ? 10 : landing >= 9 ? 9 : landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
 }
 
 /**
@@ -592,7 +599,7 @@ export function generateLanding(seed: number, opts: { landing?: Shape } = {}): P
   return { terrain: g.terrain, landing: g.plan.landing, blocks: g.world.blocks };
 }
 
-function generate(seed: number, variant: number, withNations: boolean, landingV: NearShape, landingOnly: boolean, skip: number, lenient = false): EmpireWorld {
+function generate(seed: number, variant: number, withNations: boolean, landingV: NearShape, landingOnly: boolean, skip: number, lenient = false, kept?: Kept, crowded = false): EmpireWorld {
   const size = NEAR_SIZE;
   const height = new Uint8Array(size * size);
   const material = new Uint8Array(size * size);
@@ -603,7 +610,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   /** Each landmass's land columns, and its rivers' columns, by id. */
   const cols: number[][] = [];
   const riverCols: number[][] = [];
-  const islands = new Map<number, Island>();
+  const islands = kept?.islands ?? new Map<number, Island>();
   const island = (s: number): Island => {
     let i = islands.get(s);
     if (!i) islands.set(s, (i = islandFor(s)));
@@ -699,11 +706,20 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   // (World 12) Landing 6: the harbour home (./harbour.ts), drawn for the seed (and drawn again only where it cannot
   // be shaped, or is passed over).
   for (let k = 0; landingV >= 6 && !shaped && k < 12; k++) {
-    const hb = harbourIsland(k === 0 ? seed : hash(seed, 'harbour-again', k) | 0);
+    // (Nothing but the home is on the map yet: the same for every try.)
+    const had = kept?.homes.get(k), hb = had?.hb ?? harbourIsland(k === 0 ? seed : hash(seed, 'harbour-again', k) | 0);
     const m = MARGIN_HOME + 2;
     home = stamp(hb, m + (hb.x1 - hb.x0) / 2 + randInt(0, 3, seed, 'lx', k), m + (hb.z1 - hb.z0) / 2 + randInt(0, 3, seed, 'lz', k), m, false);
     if (!home) continue;
-    shaped = shapeHarbour(hash(seed, 'shape', k), home, hb, home.box[0] - hb.x0, home.box[1] - hb.z0, height, material, owner, size);
+    if (had) {
+      height.set(had.height);
+      material.set(had.material);
+      owner.set(had.owner);
+      shaped = structuredClone(had.shaped);
+    } else {
+      shaped = shapeHarbour(hash(seed, 'shape', k), home, hb, home.box[0] - hb.x0, home.box[1] - hb.z0, height, material, owner, size);
+      kept?.homes.set(k, { hb, shaped: structuredClone(shaped), height: height.slice(), material: material.slice(), owner: owner.slice() });
+    }
     if (shaped && skip > 0) {
       skip--;
       shaped = null;
@@ -840,6 +856,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     fire: landingPlan.fire,
     fireReach: SHAPED_FOR.fireReach,
     margins: { near: MARGIN_HOME + 2, far: MARGIN_LAND },
+    grown: kept?.towns,
     composed: landingV >= 14 ? 2 : landingV >= 11 ? 1 : 0,
   });
   const townLands = new Set(reserved.map((r) => r.land.id));
@@ -925,7 +942,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   const timber = landingPlan.finds.find((f) => f.kind === 'good-timber')!, hut = landingPlan.finds.find((f) => f.kind === 'ruined-hut')!;
   const placed = placeFinds({
     seed, size, height, material, owner, lands, home: lp.id, next: next?.id ?? null, fire: landingPlan.fire, cove: landingPlan.cove,
-    share: shareOf, timber, hut, margin: MARGIN_HOME, fireReach: SHAPED_FOR.fireReach, blocks, nextSeq: seq, lenient,
+    share: shareOf, timber, hut, margin: MARGIN_HOME, fireReach: SHAPED_FOR.fireReach, blocks, nextSeq: seq, lenient, crowded,
     ...(landingV >= 9 && landingPlan.bay ? { bay: landingPlan.bay, great: { x: cp.x, z: cp.z }, rocksClear: landingV >= 10 } : {}),
     ...(its.length ? { waters: its.map((t) => ({ x: t.x, z: t.z, reach: ISLES_REACH })) } : {}),
   });
@@ -1646,7 +1663,6 @@ function layStrand3(f: { x: number; z: number }, cove: { x: number; z: number },
           const yaw = (k / 16) * Math.PI * 2;
           const dx = Math.sin(yaw), dz = Math.cos(yaw), rx = dz, rz = -dx;
           for (const a of [-STRAND.half, STRAND.half]) if (Math.hypot(cx + dx * a - fx, cz + dz * a - fz) > STRAND.lit) continue yaws;
-          const cols = new Set<number>();
           let water = 0, stern = 0, bow = 0;
           for (let a = -STRAND.half - APRON; a <= STRAND.half + APRON + 1e-6; a += 0.2) {
             for (let c = -STRAND.beam - APRON; c <= STRAND.beam + APRON + 1e-6; c += 0.2) {
@@ -1666,7 +1682,6 @@ function layStrand3(f: { x: number; z: number }, cove: { x: number; z: number },
               // The bed and its apron, laid to the lowest level: never a bank higher than a level, never
               // another landmass's, never the fire's own ground.
               if (h > 2 || !own(Math.floor(px), Math.floor(pz)) || fireGround(px, pz)) continue yaws;
-              cols.add(i);
             }
           }
           if (water < 8 || stern < 3) continue;
@@ -1677,6 +1692,12 @@ function layStrand3(f: { x: number; z: number }, cove: { x: number; z: number },
             if (h === 0) continue yaws;
             if (h !== was) steps++;
             was = h;
+          }
+          // (Its columns are gathered only now: most beds are refused above.)
+          const cols = new Set<number>();
+          for (let a = -STRAND.half - APRON; a <= STRAND.half + APRON + 1e-6; a += 0.2) for (let c = -STRAND.beam - APRON; c <= STRAND.beam + APRON + 1e-6; c += 0.2) {
+            const i = at(cx + dx * a + rx * c, cz + dz * a + rz * c);
+            if (height[i]! > 0) cols.add(i);
           }
           let change = 0;
           for (const i of cols) if (height[i] !== 1 || material[i] !== MAT.sand) change++;

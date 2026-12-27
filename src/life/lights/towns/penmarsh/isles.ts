@@ -3,6 +3,7 @@
 //
 // Each is drawn with its front to the north, as the town is (src/world/big/near-places.ts).
 
+import { MAT } from '@/core/world';
 import type { TownBuilder } from '@/scenario/builder';
 import type { NearPlace } from '@/world/big/near-places';
 import { makePlace } from '../../places/lib';
@@ -21,18 +22,23 @@ const house = (b: TownBuilder, x: number, z: number, [color, style]: readonly nu
 };
 const tree = (b: TownBuilder, x: number, z: number): void => {
   const c = b.cell(x, b.ground(x, z), z);
-  if (b.ground(x, z) > 0 && !b.world.blocks.has(c) && !b.world.floors.has(c)) attempt(() => b.put('tree', x, z));
+  // (Not on the sand: a palm grows there, and this is a cold green shore.)
+  if (b.ground(x, z) > 0 && b.terrain.material[x + z * Math.round(Math.sqrt(b.terrain.material.length))] !== MAT.sand && !b.world.blocks.has(c) && !b.world.floors.has(c)) attempt(() => b.put('tree', x, z));
 };
 
-/** The marsh, 22 across: flat green banks cut by winding water, a boardwalk over them, three huts, nets out to dry. */
+/** The marsh, 22 across: flat green banks cut by winding water with reeds along it, a boardwalk over them, three huts, nets out to dry. */
 export function marsh(): NearPlace {
   const isle = soft(11, 11, 9.4, 7.4, 1.7);
   const creek = (x: number, z: number): boolean => Math.abs(z - (10.6 + 1.7 * Math.sin(x * 0.55))) < 0.75 || (z < 11 && Math.abs(x - (7 + 0.9 * Math.sin(z * 0.8))) < 0.6) || (z > 11 && Math.abs(x - (15 + Math.sin(z * 0.7))) < 0.6);
-  const p = makePlace('the marsh', 22, 0x3a25, (x, z) => (isle(x, z) <= 0 || creek(x, z) ? 0 : 1), (b) => {
+  const p = makePlace('the marsh', 22, 0x3a25, (x, z) => (isle(x, z) <= 0 || creek(x, z) ? 0 : 1), (b, roll) => {
     // The boardwalk, from the landing on its near side over every creek to the far bank.
     each(11, 2, 11, 16, (x, z) => void (b.ground(x, z) === 0 ? attempt(() => b.block('dock', x, 0, z)) : attempt(() => b.path(x, z))));
     attempt(() => b.block('dock', 10, 0, 2));
     for (const [x, z] of [[12, 7], [10, 13], [12, 14]] as const) if (b.ground(x, z) > 0) house(b, x, z, STRAW);
+    // Reeds down both banks of every creek (a garden by water grows them), broken here and there where a boat is hauled over.
+    each(2, 3, 19, 18, (x, z) => {
+      if (b.ground(x, z) > 0 && isle(x, z) > 0.14 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => b.ground(x + dx!, z + dz!) === 0) && !b.world.blocks.has(b.cell(x, 1, z)) && !b.world.floors.has(b.cell(x, 1, z)) && roll() < 0.8) attempt(() => b.garden(x, z));
+    });
     for (const [x, z] of [[5, 13], [17, 9], [16, 14], [6, 14], [18, 12], [4, 11], [9, 16]] as const) tree(b, x, z);
     return [];
   });
@@ -74,7 +80,7 @@ export function millIslet(): NearPlace {
     house(b, 10, 7, BLUE);
     each(6, 1, 6, 2, (x, z) => void attempt(() => b.block('dock', x, 0, z)));
     attempt(() => b.path([6, 3], [6, 6]));
-    each(5, 9, 9, 10, (x, z) => void (b.ground(x, z) >= 2 && attempt(() => b.floor('field', x, z))));
+    each(5, 9, 9, 10, (x, z) => void (b.ground(x, z) >= 2 && attempt(() => b.garden(x, z))));
     for (const [x, z] of [[4, 8], [10, 10], [4, 6]] as const) tree(b, x, z);
     return [];
   });

@@ -34,8 +34,8 @@ function sea(town: Town, x: number, z: number): boolean {
 }
 /** A block at sea level beside (x, z): docks touching would merge into one. */
 function seaBlockBeside(g: Grower, x: number, z: number): boolean {
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (g.inMap(x + dx, z + dz) && g.world.blocks.has(key(x + dx, 0, z + dz))) return true;
-  return false;
+  const at = (a: number, b: number): boolean => g.inMap(a, b) && g.world.blocks.has(key(a, 0, b));
+  return at(x + 1, z) || at(x - 1, z) || at(x, z + 1) || at(x, z - 1);
 }
 /** Shore at deck level that nothing uses yet. */
 function shore(g: Grower, x: number, z: number): boolean {
@@ -94,6 +94,8 @@ export function buildPort(town: Town, name: string, opts: PortOptions): boolean 
   for (const len of opts.lens) {
     for (const depth of opts.depths) {
       const found = search(g, `${name}-${len}-${depth}`, (f) => {
+        // (Three columns of the sea it needs, looked at first: most places have no port in them.)
+        for (const [u, v] of [[len >> 1, 1], [0, depth + 2], [len - 1, depth + 2]] as const) if (!sea(town, f.x(u, v), f.z(u, v))) return null;
         // The first row against the coast: shore jutting in (left as it is), or sea with the street's land
         // behind it, or (a little bay) sea with sea behind it and land behind that: that cell is filled in
         // with dock too. R-D00 wants the shore along half the port and dock along a third of its inner row.
