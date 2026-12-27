@@ -1337,7 +1337,10 @@ export function createLightsUi(o: {
     turning: (s) => turnEdits(s, { game: o.game, kept: (c) => api.kept!(c), harbour: (shape) => (view ? harboursideOf(view.stage, shape) : null) }),
     turns: turnsStanding,
     words: { turn: turnWord(), noRoom: noRoom() },
-    keys: keysTag.show,
+    keys(at, does) {
+      // (Home 41) Not over what stands behind an open card: "R turn, take back" lay under the shipyard's, about her yard.
+      keysTag.show(does?.back && keysTag.el.parentElement?.querySelector('.lc-lights-card:not([hidden])') ? null : at, does);
+    },
     hers: (b) => empire().hers?.(b) ?? false,
     chop(x, y, pick, beside) {
       if (!felling || !axeOn() || !felling.chop(x, y, pick, beside ? THUMB : 0)) return false;
