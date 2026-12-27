@@ -60,7 +60,13 @@ export function installClock(ctx: Ctx): void {
     }
     if (ctx.traderTick()) changed = true;
     if (ctx.raidTick()) changed = true;
-    if (ctx.contentTick(dt)) changed = true;
+    // (Platform 37) What a content throws is thrown on when the tick is over: the boats and the chapters come all the same.
+    let fault: unknown = null;
+    try {
+      if (ctx.contentTick(dt)) changed = true;
+    } catch (e) {
+      [fault, changed] = [e, true];
+    }
     const due = ctx.boatDue();
     const room = () => Math.min(BOAT_MAX, ctx.homes - ctx.awake());
     if (s.sail) {
@@ -93,6 +99,7 @@ export function installClock(ctx: Ctx): void {
     ctx.checkChapter();
     if (s.chapter !== before) changed = true;
     if (changed) emit('changed', null);
+    if (fault !== null) throw fault;
   }
   function payAway(): void {
     const hours = awayHours(ctx.halls, ctx.warehouses);
