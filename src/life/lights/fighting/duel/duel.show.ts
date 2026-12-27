@@ -28,6 +28,7 @@ import gun from '@/life/lights/sea/acts/gun.rules';
 import { smoke, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
 import { hitAt, splashAt as bigSplashAt, stopAt, thudAt, warmHits } from '../blast/hit';
 import { hullOf } from '@/life/lights/sea/boat.system';
+import { aloft } from '@/life/lights/sea/glider/aloft';
 import { RIG } from '@/life/lights/sea/meshes';
 import { tellRig } from '@/life/lights/sea/rig';
 import { sayAtSea, seaOf, type SeaLine } from '@/life/lights/sea/show';
@@ -380,7 +381,8 @@ export default defineSystem<State>({
       wreckAt(st, x.x, x.z, x.kind === 'ironclad' ? 2.2 : x.kind === 'galleon' ? 1.6 : 1.2);
     }
     // The view darkens as she goes under, stays dark until she is at her pier, and clears there.
-    const dark = d.came && !d.came.laid ? 1 : (d.sunkShare()?.dark ?? 0);
+    // (Not over her eyes while she flies the glider.)
+    const dark = empire && aloft(empire) ? 0 : d.came && !d.came.laid ? 1 : (d.sunkShare()?.dark ?? 0);
     st.fade = dark > st.fade ? dark : Math.max(dark, st.fade - dt / 0.9);
     fadeTo(st, st.fade);
 

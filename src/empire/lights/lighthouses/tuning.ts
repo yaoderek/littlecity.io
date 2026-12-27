@@ -16,8 +16,6 @@ export const LIGHTS = {
   map: 1024,
   /** Wreckers' Rock's gift: their hoard, gold home once when it is lit. */
   hoard: PAY.wreckers,
-  /** The goal stays the light it was until another lies this share nearer her (so it never flickers between two). */
-  keep: 0.8,
   /** A near light's reach (columns): the mist rolls back over the sea round it, as far as the lit water lies. */
   near: 30,
   /** A wonder's light's reach, in the wonder's own width: from its foot it clears to the far side. */

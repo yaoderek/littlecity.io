@@ -486,3 +486,9 @@ within the limits in section 7.
   words and the date. When he says something about an area, it goes in that area's brief under Direction,
   quoted and dated.
 - If this handbook turns out wrong somewhere, fix the handbook.
+
+## Checks, combined (Derek, 2026-12-27: "combine some tests")
+- An agent checks once for a finished piece, not for each commit: one `tools/check.sh` with only the folders it touched, all together, just before it reports.
+- The full suite runs once for a whole bundle, by the director, before it is published. Nobody else runs it.
+- Nothing on the Mac: no typecheck, lint or test folders there (16 GB, many agents: a typecheck took 9 minutes). At most one small test file, through `tools/turn.sh heavy`.
+- New tests only where a save, gold or a crash is at stake; into a test file there is, not a new one.

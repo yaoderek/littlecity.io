@@ -235,6 +235,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
         // She goes down with her place in the fleet.
         s.ships = s.ships.filter((x) => x !== sh);
         if (s.flagship === sh.id) s.flagship = null;
+        // (Platform 37) And her route pays no more: it went on until the town was next looked at.
+        ctx.restaff();
       }
       s.sea.sunk.push({ id, kind: c.kind, ship: sh ? { id: sh.id, yard: sh.yard } : null, x: c.x, z: c.z, hold: {} });
       emit('changed', null);

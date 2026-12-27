@@ -20,6 +20,7 @@
 //
 // Nothing here decides anything: counts, prices and buying are the Empire's.
 
+import shortLines from './short.lines';
 import { t } from '@/i18n';
 import { el } from '../dom';
 import { DRAWER_IDS, drawerItems, EMPIRE_SPECIALS, isWorkItem, trayItem, WORK_IDS, type DrawerId, type ItemId } from '../pieces';
@@ -150,6 +151,8 @@ export function createLightsTray(
               me.classList.remove('lc-shake');
               void me.offsetWidth;
               me.classList.add('lc-shake');
+              const r = me.getBoundingClientRect();
+              opts.short?.(ev.clientX || r.right, ev.clientY || r.top, cost);
               return;
             }
             opts.bought?.(n, cost);
@@ -160,7 +163,7 @@ export function createLightsTray(
         html: `<span>${t('Buy {n}', { n })}</span><span class="lc-buy-cost">${COIN}${goldText(cost)}</span>`,
       });
     };
-    tag.replaceChildren(el('div', { class: 'lc-tag-name', text: t('Blocks') }), row(1), row(10));
+    tag.replaceChildren(el('div', { class: 'lc-tag-name', text: t('Blocks') }), row(1), row(10), el('div', { class: 'lc-buy-dearer', text: shortLines.line('short.dearer') }));
   };
 
   const BLOCK = blockIcon('lc-price-block');

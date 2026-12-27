@@ -18,6 +18,7 @@ import { cannonsOf, sound, type CannonBattery } from '@/life/cannon/guns';
 import { empireOf } from '@/life/lights/empire';
 import { dustPuffMesh } from '@/parts/lights/battle';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
+import { readySmall } from '@/life/lights/fighting/blast/small/small.show';
 import { smallNuke } from '@/life/lights/sea/mortar/mortar.show';
 import { easeIn, easeInOut, pop, span } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
@@ -197,6 +198,7 @@ function flies(st: State, dt: number): void {
   st.proofs = st.proofs.filter((p) => {
     p.t += dt;
     const u = p.t / p.flight, shell = isMortar(p.kind), d = Math.hypot(p.to.x - p.from.x, p.to.z - p.from.z);
+    if (shell) readySmall(st.stage);
     if (u < 1) {
       const q = arcAt({ from: p.from, to: p.to, lob: shell ? 2 + d * 0.14 : 0 }, u), k = shell ? 2.6 : p.kind === 'greatgun' ? 1.5 : 1.1;
       p.h.setMatrix(place(q.x, q.y, q.z, 0, k, k, k));
