@@ -1357,6 +1357,9 @@ export function createGuide(o: {
       if ('over' in target) {
         const n = shown(target.over);
         if (!n) continue;
+        // (Home 41) Its tag rides on a thing past the screen's edge: not the hand, but the arrow to that thing (the next target).
+        const q = n.getBoundingClientRect(), mx = (q.left + q.right) / 2 - r0.left, my = (q.top + q.bottom) / 2 - r0.top;
+        if (mx < 12 || my < 12 || mx > r0.width - 12 || my > r0.height - 12) continue;
         handAt(n, r0);
         handOn = true;
         break;

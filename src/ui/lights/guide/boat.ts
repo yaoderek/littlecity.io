@@ -72,7 +72,7 @@ export function boatGuide(quiet: (f: Facts) => boolean, dock: Target): Step[] {
   return [
     // (Asked again if her pier is taken up before the mend: never taught for good, so it has no `done`.)
     { ...step('pier', { again: true, point: () => [{ world: 'pier' }, dock], look: dock as { ui: string } }), when: (f) => asked(f, 'pier') !== null && f.chapter === 3 && !quiet(f) && !f.atHelm, done: undefined },
-    { ...step('mend', { point: (f) => (asked(f, 'mend')?.stop === 'gold' ? [GOLD] : [{ over: '[data-ui="sea-repair"]' }]) }), when: (f) => asked(f, 'mend') !== null && f.chapter === 3 && !quiet(f) && !f.atHelm },
+    { ...step('mend', { point: (f) => (asked(f, 'mend')?.stop === 'gold' ? [GOLD] : [{ over: '[data-ui="sea-repair"]' }, { world: 'wreck' }]) }), when: (f) => asked(f, 'mend') !== null && f.chapter === 3 && !quiet(f) && !f.atHelm },
     {
       // (Sea 27) At her: she glows under the pointer and a click takes her helm (no wheel over her any more).
       ...step('cast-off', { point: () => [{ world: 'boat' }] }),
