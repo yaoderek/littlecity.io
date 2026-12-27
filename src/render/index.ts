@@ -106,7 +106,7 @@ import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { ledgeFor, rockLevel, standsOn, taken } from '@/gen/terrain/crag';
 import { cragMap } from '@/terrain/steep';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, terrainRowsHash, warmTerrainChunk, type FlatLand } from '@/gen/terrain/terrain.gen';
-import { coarseTile } from './tiles/coarse';
+import { coarseTile, type Whole } from './tiles/coarse';
 import { vectorTile } from './tiles/vector';
 import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileView } from './tiles/quadtree';
 import { TILE, TileCache } from './tiles/tile-cache';
@@ -155,7 +155,9 @@ const TILE_ERROR_FLOOR = 0.5;
 /** (Tiles 1) Bytes of far geometry kept (silhouettes and coarse tiles) before the least recently drawn go. */
 const TILE_BUDGET = 48 * 1024 * 1024;
 /** (Platform 36) As the level has it (./levels.ts). */
-const tileBudget = (): number => (given() ? given()!.keep * 1024 * 1024 : TILE_BUDGET);
+/** (Platform 38) What the wonders' own shapes add to the blocks, which are always kept: over the budget, or they push the nearer land's tiles out. */
+const WHOLE_BYTES = 5.5 * 1024 * 1024;
+const tileBudget = (): number => (given() ? given()!.keep * 1024 * 1024 : TILE_BUDGET) + (SIZE_X > MAP_DEFAULT ? WHOLE_BYTES : 0);
 /** (Platform 31) On the big world no ink line is drawn thinner than this (CSS pixels): it fades instead. */
 const INK_MIN_PX = 0.8;
 /** (Tiles 2) A frame's uploads of tiles built by the workers: at most this many milliseconds and bytes (at least one tile). */
@@ -2107,6 +2109,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
     return out;
   };
+  /** (Platform 38) The wonders in a coarse tile, which keep their own shape in it (tiles/coarse.ts `Whole`): the Empire's chart only. */
+  const wholeIn = (key: number): Whole => {
+    if (SIZE_X <= MAP_DEFAULT) return [];
+    const side = CHUNK << tileLevel(key), x0 = tileX(key) * side, z0 = tileY(key) * side;
+    return WONDER_BOXES.filter((b) => b[0] < x0 + side && b[2] > x0 && b[1] < z0 + side && b[3] > z0);
+  };
   /** (Fighting 38) What of these stands: from far off a block in rubble is not there (it stood whole again as soon as she was away from it). */
   const stillUp = (list: readonly Structure[]): readonly Structure[] => {
     const w = shape?.world;
@@ -2134,12 +2142,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const hash = tileHash(key);
     let error: number;
     if (L === PAGE) {
-      const t = coarseTile(x * side, y * side, side, PAGE_STEP, next.terrain, structuresIn(key));
+      const t = coarseTile(x * side, y * side, side, PAGE_STEP, next.terrain, structuresIn(key), wholeIn(key));
       p.pool.put('t', hash, t.mesh, 0);
       error = t.error;
     } else {
       // (Tiles 3) A vector tile: its land and its pieces, two entries of the tile's one pool (one draw).
-      const t = vectorTile(x * side, y * side, side, L === BLOCK ? BLOCK_TOL : VEC_TOL, L === BLOCK ? BLOCK_STEP : VEC_STEP, next.terrain, structuresIn(key));
+      const t = vectorTile(x * side, y * side, side, L === BLOCK ? BLOCK_TOL : VEC_TOL, L === BLOCK ? BLOCK_STEP : VEC_STEP, next.terrain, structuresIn(key), wholeIn(key));
       p.pool.put('t', hash, t.land.mesh, 0);
       if (t.pieces) p.pool.put('p', hash, t.pieces, 0);
       else p.pool.remove('p');
@@ -2262,12 +2270,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       jobs.set(id, { key, idx, sil: sil ? silNow[i]! : NaN, land: land ? landNow[i]! : NaN, hash: 0, park: false });
     } else if (L === PAGE) {
       const side = CHUNK << L;
-      if (!b.post({ kind: 'coarse', id, x0: x * side, z0: y * side, side, step: PAGE_STEP, structures: packStructures(structuresIn(key, postScratch)) })) return false;
+      if (!b.post({ kind: 'coarse', id, x0: x * side, z0: y * side, side, step: PAGE_STEP, structures: packStructures(structuresIn(key, postScratch)), whole: wholeIn(key) })) return false;
       jobs.set(id, { key, idx, sil: NaN, land: NaN, hash: tileHash(key), park: false });
     } else {
       // (Tiles 3) A vector tile, to the worker that traced it last (it keeps the tracing while the land is the same).
       const side = CHUNK << L, block = L === BLOCK, land = tileLandHash(key);
-      const job = { kind: 'vector', id, key, land, x0: x * side, z0: y * side, side, tol: block ? BLOCK_TOL : VEC_TOL, step: block ? BLOCK_STEP : VEC_STEP, structures: packStructures(structuresIn(key, postScratch)) } as const;
+      const job = { kind: 'vector', id, key, land, x0: x * side, z0: y * side, side, tol: block ? BLOCK_TOL : VEC_TOL, step: block ? BLOCK_STEP : VEC_STEP, structures: packStructures(structuresIn(key, postScratch)), whole: wholeIn(key) } as const;
       // (Its land the same as it traced last: only that worker, which keeps the tracing; it waits a frame if that one is full.)
       if (!b.post(job, vecLand[idx] === land ? vecFrom[idx]! : -1)) return false;
       jobs.set(id, { key, idx, sil: NaN, land, hash: tileHash(key), park: false });

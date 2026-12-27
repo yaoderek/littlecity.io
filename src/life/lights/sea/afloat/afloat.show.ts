@@ -31,10 +31,21 @@ type Look = 'barrel' | 'crate' | 'boat' | 'coin' | 'glint';
 const goldMesh = (): MeshData =>
   cached('afloat-coin', () => {
     const m = coinMesh(true);
-    return { ...m, pattern: new Uint8Array(m.pattern.length).fill(PATTERN.glow) };
+    // (Its +Z is the sky's side as it stands: half its light comes from there whichever way it turns, or by day and dusk a
+    // coin on edge is all shade, and gold in the shade is brown.)
+    const normal = m.normal.slice();
+    for (let i = 0; i < normal.length; i += 3) {
+      const x = normal[i]! * 0.55, y = normal[i + 1]! * 0.55, z = normal[i + 2]! * 0.55 + 0.85, l = Math.hypot(x, y, z);
+      normal[i] = x / l;
+      normal[i + 1] = y / l;
+      normal[i + 2] = z / l;
+    }
+    return { ...m, normal, pattern: new Uint8Array(m.pattern.length).fill(PATTERN.glow) };
   });
 /** How much of its own light it keeps (0 to 1). */
-const GOLD_LIT = 0.5;
+const GOLD_LIT = 0.8;
+/** ... and by day and dusk, before the lamps are lit. */
+const GOLD_KEPT = 0.3;
 const MESH: Readonly<Record<Look, () => MeshData>> = { barrel: barrelMesh, crate: crateMesh, boat: dinghyMesh, coin: goldMesh, glint: starMesh };
 /** What each thing is made of: which, where from its middle (columns), its turn, how high it rides, its size. */
 const MADE: Readonly<Record<AfloatKind, readonly (readonly [Look, number, number, number, number, number])[]>> = {
@@ -67,7 +78,7 @@ export default defineSystem<State>({
       n.set(look, k + 1);
       if (!own[k]) {
         own[k] = st.stage.spawnMesh(MESH[look](), HIDDEN);
-        if (look === 'coin') own[k].setParams(GOLD_LIT);
+        if (look === 'coin') own[k].setParams(GOLD_LIT, GOLD_KEPT);
       }
       own[k].setMatrix(m);
     };

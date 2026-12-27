@@ -2481,7 +2481,8 @@ export function startSea(host: SeaHost): Sea {
         }
         if (!touch) setWord(cur.act.word(actWorld, cur.target), can);
         const top = findTop(view.stage, cur.target.id) ?? { x: cur.target.x, y: Math.max(groundAt(cur.target.x, cur.target.z), SEA_Y) + 1.4, z: cur.target.z };
-        const sp = eyeToScreen(top, eye);
+        // (Home 41: a lamp high behind the view: the word is over her, never gone.)
+        const sp = eyeToScreen(top, eye) ?? eyeToScreen({ x: b.x, y: SEA_Y + 2.4, z: b.z }, eye);
         // (Kept on the screen: under the top's bar, inside the sides. Look 04: a phone's word is its button's.)
         if (sp && !touch) {
           if (wordB.el.hidden) {
@@ -2491,7 +2492,11 @@ export function startSea(host: SeaHost): Sea {
             wordB.el.classList.add('lc-act-in');
           }
           const half = sizeOf(wordB.el).w / 2 + 8;
-          wordB.el.style.transform = `translate(${Math.round(Math.max(half, Math.min(W() - half, sp[0])))}px, ${Math.round(Math.max(96, sp[1]))}px)`;
+          const wx = Math.max(half, Math.min(W() - half, sp[0]));
+          // (Home 41: and never under the Missions: "Light it" at a lighthouse's lamp lay behind them.)
+          const card = elementOf('.lc-helm-missions'), box = card && !card.hidden ? stillBox(card) : null;
+          const under = box && box.width > 0 && wx + half > box.left && wx - half < box.right ? box.bottom + sizeOf(wordB.el).h + 14 : 0;
+          wordB.el.style.transform = `translate(${Math.round(wx)}px, ${Math.round(Math.max(96, under, sp[1]))}px)`;
         } else hide(wordB.el, true);
       } else {
         ringSvg.style.display = 'none';

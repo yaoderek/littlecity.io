@@ -96,3 +96,26 @@ after the film could begin). Alone, 2560 x 1440, from the moment the drawing beg
 
 **A fleet ship's way** is laid in bits, 30 a tick for all her ships together (`layingWay`): the same way to the last point. On a coast of bays, ways that took
 4 to 32 ms in one take at most 2.7 ms of a tick, over 4 to 49 ticks. Till it is laid she sails on by her old one, or lies still where she has none: under a second.
+
+## Far wonders as solid blocks
+A coarse far tile drew every cell of four columns as one box from the ground to its highest piece, so a wonder on stilts was a solid slab. It stood
+till the fine tiles were in; on Medium and Low, and with a long save's memory full, for as long as she was that far. Now a coarse tile draws a wonder's
+pieces in their own shape (`Whole`, `silhouetteInto`), so it is whole in the first tile there is, with nothing to wait for or to fade in. Only on the Empire's chart.
+
+Platform 35's long save, phone size, Auto, no other browser running, one run each:
+
+| | Old | New |
+|---|---|---|
+| Solid slabs (the helm, a reef, two small lighthouses) | from 1.5 s, still there at 4 s and after | none |
+| Worst frame of the helm and seven legs, ms | 58, 57, 21, 22, 23, 55, 22, 54 | 53, 55, 21, 23, 23, 51, 25, 50 |
+| The coarsest tiles, always kept | 6.3 MB | 11.6 MB |
+
+The 5.4 MB more are over the far tiles' budget (`WHOLE_BYTES`): inside it they pushed the nearer land's finer tiles out.
+
+First tried, and dropped: asking for the fine tiles of every wonder in sight and holding the wonder back till they were in. They never all fitted in the budget.
+
+Seen on the way and left: on this save the far tiles are over their budget all the time, in v178 too. Tiles are built, let go before they are drawn, and asked for
+again: about 14,000 in a tour of two minutes, on the workers. It costs no slow frame, but it does cost battery.
+
+On desktop (1280 x 900, Medium, the same save) the helm looks down at the sea and no far wonder was in any picture, old or new; frames alike. The tiles there are the
+same ones, so a tall window or a view raised to the horizon should gain the same: not seen.

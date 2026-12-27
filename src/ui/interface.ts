@@ -1503,6 +1503,8 @@ export function createInterface(host: InterfaceHost): Interface {
     const growth = tray.state.idle ? null : growthOf(tray.state.item);
     if (growth === null || lengthHintsLeft <= 0) return hideLengthHint();
     if (lengthHintFor === tray.state.item) return;
+    // (Home 41: not while the guide has her lay it: hidden behind its note, it came up as the note went. The next time she picks one.)
+    if (lightsUi?.calls?.()) return;
     window.clearTimeout(lengthHintTimer);
     lengthHintFor = tray.state.item;
     lengthHintsLeft--;

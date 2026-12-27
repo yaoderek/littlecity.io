@@ -298,6 +298,8 @@ export function createWorksUi(o: {
     const to = `translate(${x.toFixed(0)}px, ${(top - b.top - tip.offsetHeight - 6).toFixed(0)}px)`;
     if (tip.style.transform !== to) tip.style.transform = to;
   };
+  /** (Home 41) Where the pointer was as a piece was laid, till it goes on. */
+  let laidAt: { x: number; y: number } | null = null, last: { x: number; y: number } | null = null;
   let saidAt: { p: Vec3; until: number } | null = null;
 
   // ── the card ──
@@ -395,6 +397,9 @@ export function createWorksUi(o: {
         put(tag, `<span>${why}</span>`, true);
       } else {
         const html = joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || fieldHtml(p.item, p.cells ?? []) || ((p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false));
+        // (Home 41: one just laid: nothing of the next till the pointer goes on. "4 more: Dock level 2" lay over her first Dock.)
+        if (laidAt && Math.hypot(pointer.x - laidAt.x, pointer.y - laidAt.y) < 14) return hide(tag);
+        laidAt = null;
         if (!html) return hide(tag);
         put(tag, html, false);
       }
@@ -409,6 +414,7 @@ export function createWorksUi(o: {
       if (!paint) hide(tag);
     },
     laid(item, cell, good = false) {
+      laidAt = last;
       const e = o.empire();
       if (!earns(item) || !finger()) return;
       o.looked?.();
@@ -421,6 +427,8 @@ export function createWorksUi(o: {
     },
     at(x, y) {
       pointer = x === null ? null : { x, y: y ?? 0 };
+      // (Kept: a press ends the hover before the click is taken.)
+      last = pointer ?? last;
       if (!pointer) hide(tag);
     },
     over: (x, y) => under(x, y) !== null,

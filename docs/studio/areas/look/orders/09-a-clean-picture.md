@@ -93,3 +93,15 @@ New: `surf` (parts/lights/surf.ts), white water round a small rock in the sea's 
 pen line round it.
 For others: in `star-fortress` and `sea-wall` her boat is sunk within about eight seconds of the scene opening if nobody steers (Fighting).
 In German "Reparieren" is wider than its round button on a phone (Platform 35).
+
+## Result, part 5
+
+Mended: 7 to 11 of the second list. Home 41's half of the title is merged with mine.
+Causes: the Empire's night had no `leaf` share (grade.ts), so green things fell to black under the indigo. The thin veil over water sailed but not
+lit spares the sea and greys all that stands above it: what gives its own light is let through (composite.ts), and by night it is thinner over land.
+A sky cloud (sky-clouds.ts) thins away as she comes under it. The beam of a small lighthouse was cut off by the sea in a line: it fades before it.
+`PATTERN.glow` in the Empire reads param b: what a thing keeps of its own light at any hour (the coins on the water).
+
+The title on a phone held upright (`penmarsh`, `new-area-far`): it lay across her ship; now a slim block in the sky, under the
+called-out line and beside the round map, clear of ship and town. Sideways it stands 5 px lower, clear of her stern.
+The pass that draws the beams never has SEA_DEPTH, only LIGHT_MIST (surface.ts): what is meant for a beam goes under that.

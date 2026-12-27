@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { CELL_H, columnIndex, key, SEA_Y, setMapSize, SIZE_X, SIZE_Z } from '@/core/grid';
 import { MAT, type Terrain } from '@/core/world';
-import { vertexCount } from '@/gen/mesh';
+import { vertexCount, type MeshData } from '@/gen/mesh';
 import type { Structure } from '@/resolve/plan';
 import { coarseTile } from './coarse';
 
@@ -44,6 +44,15 @@ describe('a coarse tile', () => {
     const t = coarseTile(64, 64, 64, 2, sea(), [s]);
     expect(maxY(t.mesh)).toBeCloseTo(4 * CELL_H);
     expect(t.error).toBeCloseTo(Math.SQRT2);
+  });
+
+  test("a wonder's pieces keep their own shape: an arch is not filled down to the ground", () => {
+    setMapSize(256);
+    const cells = [key(70, 5, 70), key(71, 5, 70)];
+    const s = { id: 'h', kind: 'house', color: 2, seed: 1, cells, edges: [], hash: 1 } as unknown as Structure;
+    const lowest = (m: MeshData): number => Math.min(...Array.from(m.position).filter((_, i) => i % 3 === 1 && m.position[i]! > SEA_Y + 0.01));
+    expect(lowest(coarseTile(64, 64, 64, 2, sea(), [s], [[64, 64, 80, 80]]).mesh)).toBeCloseTo(5 * CELL_H);
+    expect(lowest(coarseTile(64, 64, 64, 2, sea(), [s], [[90, 90, 99, 99]]).mesh)).toBeCloseTo(6 * CELL_H);
   });
 
   test('fewer vertices than the land column by column on rough ground', () => {
