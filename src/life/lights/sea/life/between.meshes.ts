@@ -4,7 +4,6 @@
 // Drawn as ./sealife.meshes.ts is: smooth turned bodies in one ink group, few colours, all from the game's palette.
 // Sizes in columns; whatever has a front faces +Z.
 
-import type { Vec3 } from '@/core/mat4';
 import { MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { ball } from '@/parts/actors/kit';
