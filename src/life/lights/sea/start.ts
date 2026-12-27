@@ -165,6 +165,7 @@ import { createLead, HELP, helpFoe, wordsIn } from './touch/aim-help';
 import { mountHelmTouch, type HelmTouch, type TouchAct } from './touch/controls';
 import { touchPicture } from './touch/pictures';
 import { onPage } from '@/life/page';
+import { myTurn } from '@/life/standing';
 import { builtColumns } from '@/world/standing';
 import { piecesOf } from '@/empire/lights/shared/pieces';
 
@@ -1283,6 +1284,8 @@ export function startSea(host: SeaHost): Sea {
     return true;
   };
   const helmButtons = mountHelmButtons(layer, { touch, map: toggleMap, ship: () => void toggleMenu(), home: () => void helmHome.own() });
+  /** Frames drawn; the seconds the chart has waited and whether it was up; and what was in reach when last asked. */
+  let frames = 0, chartOwed = 0, chartUp = false, lastGot: ReturnType<typeof offered> | null = null;
   const chart = mountHelmChart(layer, charted, touch, toggleMap);
   // (Platform 13) The passing lines (../tag/passing.ts): at a job one line of the keys line's look just above it
   // (and above the frame's own line when it shows), in the town view the toast.
@@ -2051,7 +2054,13 @@ export function startSea(host: SeaHost): Sea {
       }
       const charting = !flownNow && atHelm && voyage.helm && !host.jobs.frame.gliding && !isFilming();
       worldMap.step(dt, charting);
-      chart.step(dt, charting && !worldMap.open);
+      // (Platform 36: the small chart and what is in reach take turns where the page has little time.)
+      frames++;
+      chartOwed += dt;
+      if (myTurn(frames) || chartUp !== (charting && !worldMap.open)) {
+        chart.step(chartOwed, (chartUp = charting && !worldMap.open));
+        chartOwed = 0;
+      }
       helmButtons.show(charting, host.menu?.ready() ?? false, helmHome.state());
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
@@ -2210,7 +2219,8 @@ export function startSea(host: SeaHost): Sea {
       const helming = host.jobs.frame.active === 'helm' && !!helmEye;
       // (Sea 37) Asked while her helm is held (the acts tell the rules where she is: once let go, never again, or she
       // was untied as she was moored); sailing in to moor, nothing else is offered.
-      const got = helming && voyage.helm ? offered(acts, actWorld) : null;
+      const got = !(helming && voyage.helm) ? null : lastGot && !myTurn(frames + 1, 2) ? lastGot : offered(acts, actWorld);
+      lastGot = got;
       offers = voyage.sailingIn || flownNow ? [] : (got?.offers ?? []).filter((o) => o.act.name !== 'gun');
       // (Sea 39) One of hers pointed at from afar is offered as if it were beside her, first of all.
       pointed = got && helmEye && !flownNow && !voyage.sailingIn && !touch ? pointedAt([...got.far, ...offers.filter((o) => o.target.point)], helmEye, offers.length > 0) : null;

@@ -84,18 +84,20 @@ const apis = new WeakMap<object, Map<string, unknown>>();
  */
 export function installContent(ctx: Ctx, content: readonly ContentRules[]): Map<string, unknown> {
   const s = ctx.s;
-  const ticks: ((dt: number) => boolean)[] = [];
+  const ticks: { name: string; tick: (dt: number) => boolean }[] = [];
   const out = new Map<string, unknown>();
   for (const r of [...content].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     const bag = r.read(s.content[r.name]);
     s.content[r.name] = bag;
     const got = r.install({ ctx, bag, seed: s.seed });
-    if (got.tick) ticks.push(got.tick);
+    if (got.tick) ticks.push({ name: r.name, tick: got.tick });
     out.set(r.name, got.api);
   }
   ctx.contentTick = (dt: number): boolean => {
     let changed = false;
-    for (const t of ticks) if (t(dt)) changed = true;
+    // (Platform 36) A tool that asks what each content's part of the rules takes times it itself (window.__lcCensus).
+    const timed = (globalThis as { __lcCensus?: { rule?(name: string, run: () => boolean): boolean } }).__lcCensus;
+    for (const t of ticks) if (timed?.rule ? timed.rule(t.name, () => t.tick(dt)) : t.tick(dt)) changed = true;
     return changed;
   };
   return out;

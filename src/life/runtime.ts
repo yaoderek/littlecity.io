@@ -47,6 +47,8 @@ import type {
 import { allBehaviours, allSystems } from './discover';
 import { asleepAt, lifeReach } from './focus';
 import { newReading } from './seen';
+import { standing, TURN_MOST } from './standing';
+import { detail } from '@/render/levels';
 
 export interface LifeOptions {
   /** Defaults to every discovered behaviour and system (tests pass their own). */
@@ -265,6 +267,9 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
     active = [...running.values()];
   };
 
+  /** (Platform 36) Frames gone by, and the seconds each system that takes turns has waited (./standing.ts). */
+  let round = 0;
+  const waited = new Map<System, number>();
   /**
    * (Platform 33) Those of `active` that may be awake: what roams, and what stood within the view's reach and STIR columns
    * more when they were last listed. The view (or its reach) must have changed by STIR before another could wake: only then
@@ -358,14 +363,28 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       while (!steps.next().done);
     },
     syncSteps,
-    update(dt) {
+    update(frame) {
+      const dt = frame;
       newReading();
       // (Platform 31) The frame census (tools/frame-census.mjs): only when the page set `__lcCensus`, each system's
       // update is timed. Nothing is done otherwise.
       const census = (globalThis as { __lcCensus?: { sys(id: string, ms: number): void } }).__lcCensus;
       if (systemCtx) {
+        const turns = detail()?.turns ?? 1;
+        round++;
         for (let i = 0; i < systems.length; i++) {
           const s = systems[i]!;
+          // (Platform 36) What stands still takes turns at the lower levels, with all the time since its last.
+          let owed = 0;
+          if (standing(s.id)) {
+            owed = waited.get(s) ?? 0;
+            if (turns > 1 && (round + i) % turns !== 0 && owed + frame < TURN_MOST && !synced.has(s)) {
+              waited.set(s, owed + frame);
+              continue;
+            }
+            if (owed > 0) waited.set(s, 0);
+          }
+          const dt = frame + owed;
           try {
             if (census || synced.delete(s)) {
               const t0 = performance.now();
