@@ -1263,10 +1263,12 @@ export function createGuide(o: {
     // (Laid out as without a push: offsets, which no running transition moves.)
     const from = x - left - size / 2, to = x - left + size / 2;
     const tabs = [...row.querySelectorAll<HTMLElement>('.lc-tab')], last = tabs[tabs.length - 1];
-    const hit = tabs.find((b) => b.offsetLeft + b.offsetWidth - TAB_PAD > from && b.offsetLeft + TAB_PAD < to);
+    // (A tab's offset is from the bar, not from its row, where the row is not placed.)
+    const base = last && last.offsetParent === row ? 0 : row.offsetLeft, at = (b: HTMLElement): number => b.offsetLeft - base;
+    const hit = tabs.find((b) => at(b) + b.offsetWidth - TAB_PAD > from && at(b) + TAB_PAD < to);
     if (!hit || !last) return;
-    const push = Math.ceil(to - hit.offsetLeft);
-    if (push <= 0 || last.offsetLeft + last.offsetWidth + push > row.clientWidth) return;
+    const push = Math.ceil(to - at(hit));
+    if (push <= 0 || at(last) + last.offsetWidth + push > row.clientWidth) return;
     hit.style.marginLeft = `${push}px`;
     aside = hit;
   };
