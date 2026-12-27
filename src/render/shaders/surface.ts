@@ -843,6 +843,11 @@ ${STORM_UNDER}
       // its own place on the water. Long and close in the channel; seen from far off, fewer and bolder.
       float fwf = fwidth(dot(vW.xz, vec2(-flow.y, flow.x))) * 1.2;
       float wet = smoothstep(0.12, 0.3, sd) * riv;
+#ifdef SEA_DEPTH
+      // (Look 09) In the Empire only where the river runs straight: the marks are laid along the flow by the world's own
+      // numbers, hundreds of columns, so where it turns a little from spot to spot, off a mouth, they swelled into pale discs.
+      wet *= inRiver * (1.0 - smoothstep(0.002, 0.012, length(fwidth(flow)) * PX));
+#endif
       float fm = waveMarks(vW.xz - flow * uTime * 0.22, flow, 0.42, 0.09, 53.0, 0.12, 0.12, 0.06, 14.0, 0.012, 1.1, 0.8, 0.4, 0.011, fwf) * fade(0.2)
                + waveMarks(vW.xz - flow * uTime * 0.3, flow, 1.1, 0.14, 71.0, 0.32, 0.3, 0.14, 4.0, 0.03, 0.8, 0.5, 0.45, max(0.026, 0.8 / PX), fwf) * (1.0 - fade(0.2));
       c = mix(c, uFoam, clamp(fm, 0.0, 1.0) * 0.8 * wet);
