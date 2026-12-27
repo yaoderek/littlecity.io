@@ -4,10 +4,12 @@
 import { defineScene, type SceneKit } from '@/app/ready/scene';
 import { helmIn } from '../lands/highlands.scene';
 
-/** Her boat off the island whose middle is (x, z), on the side toward home, the cloud cleared and the water lit. */
+/** Her boat off the ordinary island nearest (x, z), on the side toward home, the cloud cleared and the water lit. */
 export function offIsle(kit: SceneKit, id: string, x: number, z: number, off = 24): SceneKit['look'] {
+  // (The island nearest that place: where each lies goes by the start.)
+  const near = kit.st.g.plan.isles?.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
   const said = new URLSearchParams(globalThis.location?.search ?? '').get('isle')?.split(',').map(Number);
-  const [ix, iz, far = off, way] = said && said.length >= 2 && said.every(Number.isFinite) ? (said as [number, number, number?, number?]) : [x, z];
+  const [ix, iz, far = off, way] = said && said.length >= 2 && said.every(Number.isFinite) ? (said as [number, number, number?, number?]) : [near?.x ?? x, near?.z ?? z];
   const fire = kit.st.g.plan.landing.fire, d = Math.hypot(fire.x - ix, fire.z - iz) || 1;
   if (way !== undefined) return helmIn(kit, id, ix + Math.cos((way * Math.PI) / 180) * far, iz + Math.sin((way * Math.PI) / 180) * far, ix, iz) ?? kit.look;
   return helmIn(kit, id, ix + ((fire.x - ix) / d) * far, iz + ((fire.z - iz) / d) * far, ix, iz) ?? kit.look;
