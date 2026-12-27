@@ -16,13 +16,14 @@ import { arc, easeIn, easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { RUIN_ART, type RuinArt } from '@/parts/lights/ruins';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
+import { workTill } from '@/render/frame-work';
 import { RUIN_FOOT } from '@/world/big/ruins';
 import { empireOf } from '../empire';
 import { BY_RUIN, findsOf, near, tellFinds, type Find } from '../finds/finds';
 import { coinsFrom } from '../gold.system';
 import { momentOf, soundAt } from '../sound/hooks';
 import { capFor } from '../view';
-import { stonesOf, type Stone } from './pieces';
+import { cutting, type Stone } from './pieces';
 import { giftLine } from './names';
 import { ruinsOf } from './ruins.rules';
 
@@ -57,6 +58,8 @@ interface Drawn {
   whole: InstanceHandle | null;
   mover: InstanceHandle | null;
   stones: { s: Stone; h: InstanceHandle }[];
+  /** Its stones being cut, a little each frame. */
+  cut: Generator<unknown, void> | null;
   /** Seconds since it was mended (before the eye); null: it is not going up. */
   t: number | null;
   landed: boolean;
@@ -170,27 +173,44 @@ const set = (h: InstanceHandle | null, m: Mat4Like): void => void h?.setMatrix(m
 
 function draw(st: State, f: Find, done: boolean): Drawn {
   const art = RUIN_ART[f.what!], y = footOf(st.shape!, f);
-  const d: Drawn = { find: f, art, x: f.x + 0.5, y, z: f.z + 0.5, yaw: f.face ?? 0, old: null, whole: null, mover: null, stones: [], t: null, landed: done, trees: [], turn: 0 };
+  const d: Drawn = { find: f, art, x: f.x + 0.5, y, z: f.z + 0.5, yaw: f.face ?? 0, old: null, whole: null, mover: null, stones: [], cut: null, t: null, landed: done, trees: [], turn: 0 };
   if (done) stand(st, d);
   else d.old = st.stage.spawnMesh(art.ruin(), place(d.x, d.y, d.z, d.yaw, 1, 1, 1, M));
   return d;
 }
 
 /** Its stones cut and laid by, unseen, before they are wanted: a click never waits for them. */
-function ready(st: State, d: Drawn): void {
-  if (d.stones.length || d.whole) return;
+function* layBy(st: State, d: Drawn): Generator<unknown, void> {
   const spawn = (mesh: Stone['mesh']): InstanceHandle => {
     const h = st.stage.spawnMesh(mesh, HIDDEN);
     h.setParams(1);
     return h;
   };
-  for (const s of stonesOf(d.art.whole(), d.art.top, 9, capFor(7, 5, 4))) d.stones.push({ s, h: spawn(s.mesh) });
-  d.whole = spawn(d.art.whole());
+  const whole = d.art.whole();
+  yield;
+  for (const s of cutting(whole, d.art.top, 9, capFor(7, 5, 4))) {
+    if (s) d.stones.push({ s, h: spawn(s.mesh) });
+    yield;
+  }
+  d.whole = spawn(whole);
   if (d.art.mover) d.mover = spawn(d.art.mover.mesh());
+}
+const begin = (st: State, d: Drawn): void => {
+  if (!d.cut && !d.whole) d.cut = layBy(st, d);
+};
+/** On with it till then (Infinity: all of it, now). */
+function cutTill(d: Drawn, till: number): void {
+  while (d.cut && performance.now() < till) if (d.cut.next().done) d.cut = null;
+}
+/** Wanted now: what is not yet cut of it is, at once. */
+function ready(st: State, d: Drawn): void {
+  begin(st, d);
+  cutTill(d, Infinity);
 }
 
 /** Whole, as it stands from now on. */
 function stand(st: State, d: Drawn): void {
+  d.cut = null;
   if (!d.whole) {
     d.whole = st.stage.spawnMesh(d.art.whole(), HIDDEN);
     d.whole.setParams(1);
@@ -351,7 +371,7 @@ function look(st: State): void {
     const s = host.rules.status(f.id), d = st.drawn.get(f.id);
     if (!d) {
       if (s.found || host.mist(f.x, f.z) >= 1) st.drawn.set(f.id, draw(st, f, s.done));
-    } else if (!s.done && rules?.lack(f.id, besideRuin(st.stage, f)) === null) ready(st, d);
+    } else if (!s.done && rules?.lack(f.id, besideRuin(st.stage, f)) === null) begin(st, d);
     // (Mended by another hand than a click here, a scene's: it stands.)
     else if (s.done && d.t === null && d.old) stand(st, d);
   }
@@ -388,6 +408,11 @@ export default defineSystem<State>({
       st.again = 0.4;
       look(st);
     }
+    for (const d of st.drawn.values())
+      if (d.cut) {
+        cutTill(d, workTill('ruin', 3, 1.5));
+        break;
+      }
     st.dark = 1 - signals.time.light;
     alive(st, dt, signals);
     for (const d of st.drawn.values()) {

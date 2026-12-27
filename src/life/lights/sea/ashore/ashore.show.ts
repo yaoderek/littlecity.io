@@ -69,7 +69,7 @@ interface State {
   /** The stops built over (looked at again as the world changes). */
   built: Set<string>;
   drawn: Drawn[];
-  /** Come into view and not drawn yet, the nearest first: one a frame (an archipelago's, all in one, were a frame of 83 ms). */
+  /** Come into view and not drawn yet, the nearest first: one a frame, not up to nine in one. */
   due: Stop[];
   asked: string | null;
   look: number;

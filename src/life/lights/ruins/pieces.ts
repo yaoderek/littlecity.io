@@ -25,12 +25,19 @@ function cut(poly: readonly V[], y: number, up: boolean): V[] {
   return out;
 }
 
-/** `courses` over its height (from the ground up; all below it in the first), `sides` round it. Lowest first. */
-export function stonesOf(m: MeshData, top: number, courses: number, sides: number): Stone[] {
+/** Triangles cut between two looks at the clock. */
+const AT_ONCE = 64;
+
+/**
+ * `courses` over its height (from the ground up; all below it in the first), `sides` round it. Lowest first. Stone by stone, and nothing
+ * now and then between, for one who has other things to do in the frame (Platform 38: a building's stones took 29 ms in one).
+ */
+export function* cutting(m: MeshData, top: number, courses: number, sides: number): Generator<Stone | undefined, void> {
   const p = m.position, tris = p.length / 9, tall = top / courses;
   const bins = new Map<number, { v: V; from: number }[]>();
   const at = (i: number): V => [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!, m.normal[i * 3]!, m.normal[i * 3 + 1]!, m.normal[i * 3 + 2]!, m.edge[i]!, m.sway[i]!];
   for (let t = 0; t < tris; t++) {
+    if (t % AT_ONCE === AT_ONCE - 1) yield;
     const tri = [at(t * 3), at(t * 3 + 1), at(t * 3 + 2)], ys = tri.map((v) => v[1]!);
     // The two halves of a square go together: the middle of its longest edge is the square's own.
     let x = 0, z = 0, long = -1;
@@ -52,7 +59,7 @@ export function stonesOf(m: MeshData, top: number, courses: number, sides: numbe
       for (let i = 1; i + 1 < poly.length; i++) for (const v of [poly[0]!, poly[i]!, poly[i + 1]!]) list.push({ v, from: t * 3 });
     }
   }
-  return [...bins].sort((a, b) => a[0] - b[0]).map(([, list]) => {
+  for (const [, list] of [...bins].sort((a, b) => a[0] - b[0])) {
     const n = list.length, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (const { v } of list) for (let k = 0; k < 3; k++) [lo[k], hi[k]] = [Math.min(lo[k]!, v[k]!), Math.max(hi[k]!, v[k]!)];
     const [x, y, z] = lo.map((v, k) => (v + hi[k]!) / 2) as [number, number, number];
@@ -66,6 +73,9 @@ export function stonesOf(m: MeshData, top: number, courses: number, sides: numbe
       mesh.edge[i] = v[6]!;
       mesh.sway[i] = v[7]!;
     });
-    return { mesh, x, y, z };
-  });
+    yield { mesh, x, y, z };
+  }
 }
+
+/** All of them at once. */
+export const stonesOf = (m: MeshData, top: number, courses: number, sides: number): Stone[] => [...cutting(m, top, courses, sides)].filter((s) => s !== undefined);
