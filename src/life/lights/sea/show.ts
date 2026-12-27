@@ -83,6 +83,8 @@ export interface SeaShow {
   isles?: { readonly list: NonNullable<WorldPlan['isles']>; readonly home: { x: number; z: number } };
   /** (Sea 49) A new area's name stands on the view: no film begins. */
   discovering?: boolean;
+  /** (Platform 35) A find's words stand on the view for their few seconds (./wrecks): a new area's name waits for their end. */
+  finding?: boolean;
   /** (Slice 06) A foe near her is firing now: no film begins (../films/calm.ts). */
   underFire?: boolean;
 }
