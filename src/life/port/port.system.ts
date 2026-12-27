@@ -23,7 +23,7 @@ import { defineSystem, type LifeStage, type SpawnSpec } from '../api';
 import { fxOf } from '../fx/fx';
 import { easeIn, easeOut } from '../motion/ease';
 import { place } from '../motion/pose';
-import { lifeLow, phoneSized } from '../quality';
+import { fewer, fewerThanDesk, lifeLow } from '../quality';
 import { harbourOf, type Ship } from '../ships/visit';
 import { Crane } from './crane';
 import { newVisit, nextJob, type Visit } from './work';
@@ -75,7 +75,7 @@ export function portLifeOf(stage: LifeStage): { ports: ReadonlyMap<StructureId, 
 
 /** Cranes working at once in one port, on this device. */
 export function craneCap(): number {
-  return Math.round(lifeLow() ? PORT.cranesLow : phoneSized() ? PORT.cranesPhone : PORT.cranesMoving);
+  return Math.round(lifeLow() ? PORT.cranesLow : fewer() ? PORT.cranesPhone : PORT.cranesMoving);
 }
 
 /** A cargo ship coming in to (or lying at) a port's berth. */
@@ -98,7 +98,7 @@ export function deckPuffs(stage: LifeStage, seed: number, cells: readonly CellKe
   if (!cells.length) return;
   const fx = fxOf(stage);
   const sorted = [...cells].sort((a, b) => keyX(a) + keyZ(a) - (keyX(b) + keyZ(b)) || a - b);
-  const every = phoneSized() || lifeLow() ? 2 : 1;
+  const every = fewer() ? 2 : 1;
   const gap = Math.min(0.03, 0.8 / sorted.length);
   sorted.forEach((c, i) => {
     if (i % every) return;
@@ -245,7 +245,7 @@ export default defineSystem<State>({
         if (state.shown) deckPuffs(ctx.stage, ctx.seed, [...cells].filter((c) => !port.cells.has(c)));
         port.cells = cells;
         // Its dock workers, once it has an office and an unpacking bay (the link into the town: workers.ts).
-        if (!port.workers && pp.yard.office && pp.yard.pile) port.workers = new DockWorkers(ctx.stage, ctx.seed, `port:${id}`, pp, Math.round(phoneSized() ? PORT.workersPhone : PORT.workers));
+        if (!port.workers && pp.yard.office && pp.yard.pile) port.workers = new DockWorkers(ctx.stage, ctx.seed, `port:${id}`, pp, Math.round(fewerThanDesk() ? PORT.workersPhone : PORT.workers));
         else port.workers?.layout(pp);
       }
       for (const [id, port] of state.ports) {

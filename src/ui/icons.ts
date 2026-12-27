@@ -801,6 +801,10 @@ const DRAWINGS: Record<string, string> = {
     `<path d="M10.6 19.6 L17.6 19.4 L26.6 11.6 L26.8 36.4 L17.6 28.6 L10.8 28.6 Z" fill="${C.white}"/>` +
     `<path stroke-width="2.4" d="M32 18.4 Q36.4 24 32 29.8"/>`,
   // The menu's Language row: a globe, its meridians and parallels.
+  graphics:
+    `<rect x="8.4" y="10.6" width="31.2" height="26.8" rx="2.6" stroke-width="2.6" fill="${C.shallow}"/>` +
+    `<circle cx="31.4" cy="18.4" r="3.4" stroke-width="1.9" fill="${C.yellow}"/>` +
+    `<path stroke-width="2.2" d="M9.6 35.8 L19.2 22.4 L25.8 30.6 L29.4 27 L38.4 35.8 Z" fill="${C.leaf}"/>`,
   language:
     `<path stroke-width="2.6" d="M24 8.4 Q39.8 8.6 39.6 24.2 Q39.4 39.8 23.8 39.6 Q8.2 39.4 8.4 23.8 Q8.6 8.2 24 8.4 Z" fill="${C.shallow}"/>` +
     `<g stroke-width="1.9"><path d="M24 8.6 Q15.6 16 15.8 24 Q16 32 24 39.4 M24 8.6 Q32.4 16 32.2 24 Q32 32 24 39.4 M24.1 8.6 L23.9 39.4"/>` +
