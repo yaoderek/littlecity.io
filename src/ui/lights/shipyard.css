@@ -22,6 +22,8 @@
 .lc-ship-bar-fill { display: block; height: 100%; border-radius: 2px; background: #c08a48; }
 /* The body only takes the close button's margin below the title. */
 .lc-yard-card[data-kind='yard'] .lc-lights-card-body { margin-right: -20px; max-height: min(650px, calc(100dvh - 190px)); }
+/* Never up over the gold she pays with (the count stands down to 98 px, ./bounds.ts), also while a ship is on the slip. */
+@media (min-width: 900px) and (min-height: 600px) { .lc-yard-card[data-kind='yard'] .lc-lights-card-body { max-height: min(650px, calc(100dvh - 264px)); } }
 .lc-yard-card .lc-ship-build { display: inline-flex; align-items: baseline; gap: 4px; margin-left: auto; padding-left: 7px; padding-right: 7px; }
 .lc-yard-card .lc-ship-build .lc-ship-price { margin-left: 0; }
 /* On the slip: what the wrights are at and the seconds left, in words. */
@@ -95,6 +97,10 @@
 /* Too dear: "62 more gold" said on it, inked in the refusal's colour, not faded. */
 .lc-yard-tile-buy.lc-yard-tile-short { opacity: 1; border-color: var(--lc-refuse); }
 .lc-yard-tile-short .lc-ship-price { color: var(--lc-refuse); }
+/* What she has too little of is the red half of the price, the gold, the Blocks or both; the rest of the button stays faded. */
+.lc-yard-tile-buy.lc-yard-few { opacity: 1; border-color: color-mix(in srgb, var(--lc-ink) 50%, transparent); }
+.lc-yard-few .lc-yard-tile-word, .lc-yard-few .lc-ship-price > * { opacity: 0.55; }
+.lc-yard-few-gold .lc-dock-ico:first-child + span, .lc-yard-few-blocks .lc-yard-tile-n { opacity: 1 !important; color: #c4412d; }
 /* Not unlocked: a dark shape of her on a tile of old paper. */
 .lc-yard-tile-locked { border-style: dashed; background: rgba(58, 47, 42, 0.05); }
 .lc-yard-tile-locked .lc-ship-portrait { filter: brightness(0); opacity: 0.62; }
