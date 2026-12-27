@@ -2070,7 +2070,7 @@ export function startSea(host: SeaHost): Sea {
       return true;
     }
     // (2026-12-25) R: the helm of the next ship of hers sailing with her.
-    if (e.code === 'KeyR' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm && helmOfNext()) {
+    if (e.code === 'KeyR' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && host.jobs.frame.active === 'helm' && voyage.helm && !pilot.on && helmOfNext()) {
       e.preventDefault();
       return true;
     }
