@@ -7,6 +7,10 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+gold-on-the-water | NEW: gold on the water | Sail through barrels, crates and rows of coins.
+new-area-far | NEW: discover a far area | Hold W. Further out pays more, up to 6,000.
+earning-town | NEW: it tells you more | Point at buildings and at the bar. What you can't afford says how long it will take.
+ruins | NEW: the land round your town | Sleepy green instead of dead grey.
 new-area | NEW: discover an area | Hold W for about half a minute. The mist opens, you get gold, your town earns more.
 glider | NEW: the glider | L throws it off the deck. WASD to fly, click to bomb.
 glider-lift | NEW: the glider on warm air | No guns here. The pale curls lift you.
@@ -47,7 +51,6 @@ sound-room | NEW: every sound on one page | Press any of them. Press X on the on
 # The new economy
 big-field | NEW: bigger fields pay more | Everything is in gold per minute now. Drag more field next to the big one.
 golden-town | NEW: build the Mint | Late game. Click "Build the Mint" in Missions and watch your gold per minute.
-earning-town | NEW: the fish market, counting house and glassworks | Middle of the game. Each new ship opens the next building.
 sea-work | NEW: always something to earn at sea | Carry cargo (E at a harbour), sink the named raider, sail through floating wreckage. All of it comes back.
 sent-trading | NEW: idle ships earn gold | Click a ship you are not sailing, then "Send her trading". Or use the Fleet list.
 road-town | NEW: roads bring customers | The Path is in your hand. Join the last house to the street: +5% lifts off the Counting house. Then add houses along it.
@@ -185,7 +188,6 @@ town-thanks | NEW: a town you helped thanks you | They're pleased, and they say 
 town-ally | NEW: a friendly town helps you | It sends a ship when raiders come.
 town-revenge | NEW: a town takes revenge | Its own ships come to your harbour, by name.
 # Your town and ships
-ruins | NEW: nine ruins to rebuild | Click each one and it flies up stone by stone. Each gives you something for good.
 ruins-mended | NEW: all nine rebuilt | Observatory, water mill, bell tower, glasshouse, bathhouse, library, aviary, sundial, arena.
 ruin-arena | NEW: the Arena in ruins, far from home | The dearest: 50 Blocks, pays 4,000 gold and 120 gold a minute.
 shipyard-shop | NEW: one shipyard sells every ship | Unlock a kind once with gold, then build it cheaply. The separate Boatyard is gone.
