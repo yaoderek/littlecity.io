@@ -332,7 +332,10 @@ let graphicsChoice: GraphicsChoice = ((): GraphicsChoice => {
   return isGraphics(asked) ? asked : 'auto';
 })();
 let graphicsNow: Graphics = graphicsChoice === 'auto' ? 'high' : graphicsChoice;
-if (lightsBoot) setDetail(detailFor(graphicsNow, phoneEmpire));
+if (lightsBoot) {
+  setDetail(detailFor(graphicsNow, phoneEmpire));
+  L!.thinkFarOff(detail()?.turns ?? 1);
+}
 const view = createTownView(canvas, {
   ink: inkParam === 'full' || inkParam === 'half' ? inkParam : 'auto',
   ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
@@ -1517,6 +1520,7 @@ function rememberLevel(level: number): void {
 function drawGraphics(to: Graphics): void {
   graphicsNow = to;
   setDetail(detailFor(to, phoneEmpire));
+  L!.thinkFarOff(detail()?.turns ?? 1);
 }
 /** Her choice in the menu, at once and kept; `auto` finds its own again from the level now. */
 function chooseGraphics(to: GraphicsChoice): void {

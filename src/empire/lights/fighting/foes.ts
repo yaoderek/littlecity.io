@@ -416,6 +416,12 @@ export function foesOf(ctx: Ctx): Foe[] {
   return out;
 }
 
+/** (Platform 36) Whether all of an owner's foes are farther than this from every ship of hers (one with none, or whose list throws, is not). */
+export function foesFarOff(ctx: Ctx, owner: string, r: number): boolean {
+  const claim = registryOf(ctx).claims.get(owner), list = claim ? listOf(claim) : [], hers = shipsSeen(ctx);
+  return list.length > 0 && hers.length > 0 && list.every((f) => hers.every((o) => Math.hypot(f.x - o.x, f.z - o.z) > r));
+}
+
 /** (Platform 33) The first of one owner's foes of this id (null: its first, whatever its id), as `foesOf` lists them; only that foe is made. */
 export function foeBy(ctx: Ctx, owner: string, id: string | null): Foe | undefined {
   const reg = registryOf(ctx), claim = reg.claims.get(owner);

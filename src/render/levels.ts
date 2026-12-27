@@ -46,15 +46,20 @@ export interface Detail {
    * flies, falls or follows the view is moved in every one.
    */
   turns: number;
+  /**
+   * Sparing with memory: nothing is made long before it is asked for or kept long after (the map's painting, the sounds),
+   * and the ground's shade and the rain are laid in smaller pictures. A phone always is.
+   */
+  spare: boolean;
   /** Megabytes of the far world's pieces kept for later. */
   keep: number;
 }
 
 export const LEVELS: Readonly<Record<Graphics, Detail>> = {
-  low: { sharp: 1, marks: 0, near: 44, coarse: 2.5, skyClouds: 0.35, airClouds: 2, cloudShade: false, shadeEvery: 12, rain: 0.35, people: 16, life: 0.25, tiny: 7, amount: 'least', more: 1, turns: 3, keep: 16 },
-  medium: { sharp: 1.25, marks: 1, near: 56, coarse: 1.5, skyClouds: 0.5, airClouds: 2, cloudShade: true, shadeEvery: 6, rain: 0.6, people: 34, life: 0.6, tiny: 4, amount: 'fewer', more: 1, turns: 2, keep: 32 },
-  high: { sharp: 1.5, marks: 1, near: 72, coarse: 1, skyClouds: 1, airClouds: 1, cloudShade: true, shadeEvery: 4, rain: 1, people: 60, life: 1, tiny: 3, amount: 'many', more: 1, turns: 1, keep: 48 },
-  ultra: { sharp: 2, marks: 1, near: 104, coarse: 0.6, skyClouds: 1, airClouds: 1, cloudShade: true, shadeEvery: 2, rain: 1, people: 100, life: 1, tiny: 2, amount: 'many', more: 1.5, turns: 1, keep: 96 },
+  low: { sharp: 1, marks: 0, near: 44, coarse: 2.5, skyClouds: 0.35, airClouds: 2, cloudShade: false, shadeEvery: 12, rain: 0.35, people: 16, life: 0.25, tiny: 7, amount: 'least', more: 1, turns: 3, spare: true, keep: 16 },
+  medium: { sharp: 1.25, marks: 1, near: 56, coarse: 1.5, skyClouds: 0.5, airClouds: 2, cloudShade: true, shadeEvery: 6, rain: 0.6, people: 34, life: 0.6, tiny: 4, amount: 'fewer', more: 1, turns: 2, spare: false, keep: 32 },
+  high: { sharp: 1.5, marks: 1, near: 72, coarse: 1, skyClouds: 1, airClouds: 1, cloudShade: true, shadeEvery: 4, rain: 1, people: 60, life: 1, tiny: 3, amount: 'many', more: 1, turns: 1, spare: false, keep: 48 },
+  ultra: { sharp: 2, marks: 1, near: 104, coarse: 0.6, skyClouds: 1, airClouds: 1, cloudShade: true, shadeEvery: 2, rain: 1, people: 100, life: 1, tiny: 2, amount: 'many', more: 1.5, turns: 1, spare: false, keep: 96 },
 };
 
 /** On a phone no more is held than this, whatever the level: its browser ends a page that takes too much (Platform 35). */
@@ -62,7 +67,7 @@ const PHONE = { near: 44, keep: 48, people: 30 } as const;
 /** What a level gives on this device. */
 export function detailFor(level: Graphics, phone: boolean): Detail {
   const d = LEVELS[level];
-  return phone ? { ...d, near: Math.min(d.near, PHONE.near), keep: Math.min(d.keep, PHONE.keep), people: Math.min(d.people, PHONE.people) } : d;
+  return phone ? { ...d, spare: true, near: Math.min(d.near, PHONE.near), keep: Math.min(d.keep, PHONE.keep), people: Math.min(d.people, PHONE.people) } : d;
 }
 
 let now: Detail | null = null;

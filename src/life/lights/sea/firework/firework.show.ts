@@ -23,7 +23,7 @@ import { loopAt, soonAt, soundAt } from '@/life/lights/sound/hooks';
 import { mischiefOf } from '@/life/mischief/director';
 import { smokeMesh } from '@/life/mischief/meshes';
 import { fly, place } from '@/life/motion/pose';
-import { phoneSized } from '@/life/quality';
+import { fewer } from '@/life/quality';
 import { blastPicture, setBlast, type BlastPicture } from '@/render/blasts';
 import { rgb } from '@/style/damage';
 import { Fx } from '../acts/gun.show';
@@ -69,7 +69,7 @@ interface State {
 }
 
 const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const few = (n: number): number => (phoneSized() ? Math.ceil(n * 0.6) : n);
+const few = (n: number): number => (fewer() ? Math.ceil(n * 0.6) : n);
 const spread = (i: number, n: number): [number, number, number] => {
   const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963;
   return [Math.cos(a) * r, y, Math.sin(a) * r];

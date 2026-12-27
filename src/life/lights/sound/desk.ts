@@ -14,6 +14,7 @@
 
 import { holdAudio, releaseAudio } from '@/life/sound/context';
 import { phoneSized } from '@/life/quality';
+import { detail } from '@/render/levels';
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_EVENT, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn } from '@/life/sound/volume';
 import { BANK, LOOP_LEAD, LOOPS, PIANO, type Group, type LoopId, type SoundId } from './bank';
 import type { Asked, At } from './hooks';
@@ -219,7 +220,7 @@ export function createDesk(): Desk {
   };
   const group = (g: Group | 'piano'): AudioBuffer | null => need(g, `sound/empire/${g}.mp3`);
 
-  const keep = phoneSized() ? KEEP_PHONE : KEEP;
+  const keep = (): number => ((detail()?.spare ?? phoneSized()) ? KEEP_PHONE : KEEP);
   let voices: Voice[] = [];
   const last = new Map<SoundId, number>();
   let n = 0;
@@ -388,7 +389,7 @@ export function createDesk(): Desk {
       const t = ac.currentTime;
       if (t < sweep) return;
       sweep = t + 5;
-      for (const [k, h] of held) if (!h.coming && t - h.used > (SELDOM.has(k) ? KEEP_SELDOM : HOME.has(k) ? KEEP : keep)) held.delete(k);
+      for (const [k, h] of held) if (!h.coming && t - h.used > (SELDOM.has(k) ? KEEP_SELDOM : HOME.has(k) ? KEEP : keep())) held.delete(k);
     },
     get voices() {
       const t = ac.currentTime;

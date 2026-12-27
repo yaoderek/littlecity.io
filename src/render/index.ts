@@ -310,6 +310,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // frames really come (phones used to be held at a pixel ratio of 2 with half-resolution ink, a guess
   // that looked pixelated on a 3x screen).
   const phone = looksLikePhone();
+  /** (Platform 36) Sparing with memory: the graphics level's word in the Empire (./levels.ts), a phone's in the Free game. */
+  const sparing = (): boolean => given()?.spare ?? phone;
+  const sparingNow = sparing();
   const fixedQuality = opts.pixelRatio !== undefined || opts.ink === 'full' || opts.ink === 'half';
   const levels: Quality[] = fixedQuality
     ? (() => {
@@ -440,7 +443,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // Grounding: the town's heights from straight above, and the shade baked from them (shaders/ground.ts).
   // A soft shade: phones bake it smaller whatever their level.
   // As many texels a column on any map as the 48 island has, up to a 4096 picture (2048 on a phone).
-  const groundSize = Math.min(phone || halfInk ? 2048 : 4096, Math.ceil(((phone || halfInk ? 512 : 1024) * groundMap().size) / 52 / 64) * 64);
+  const groundSize = Math.min(sparingNow || halfInk ? 2048 : 4096, Math.ceil(((sparingNow || halfInk ? 512 : 1024) * groundMap().size) / 52 / 64) * 64);
   // (Platform 22) The heights are its depth (tHeight); its colour is written as nothing and read by nobody, so it is one
   // byte a texel, not four: 48 MB less on the card on the big chart (the 4096 picture), 3 MB on the Free island.
   const heightRT = new THREE.WebGLRenderTarget(groundSize, groundSize, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false, generateMipmaps: false });
@@ -922,9 +925,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   // Seasons: falling rain and snow, drawn over the finished page (./precip.ts).
   const falling = { tHeight: surfaceUniforms.tHeight, tDepth: surfaceUniforms.tDepth, uMap: surfaceUniforms.uMap, uMapRange: surfaceUniforms.uMapRange, uZOrigin: surfaceUniforms.uZOrigin, uZAxis: surfaceUniforms.uZAxis, uCanvas: surfaceUniforms.uCanvas, uFocal: surfaceUniforms.uFocal, uClip: surfaceUniforms.uClip };
-  const precip = createPrecip(falling, phone, pixelRatio);
+  const precip = createPrecip(falling, sparingNow, pixelRatio);
   // (Sea 41) A storm's rain in sheets (./sheet-rain.ts): the Empire's chart only.
-  const sheetRain = seaDepthOn ? createSheetRain(falling, phone, pixelRatio) : null;
+  const sheetRain = seaDepthOn ? createSheetRain(falling, sparingNow, pixelRatio) : null;
 
   let ghostRT: THREE.WebGLRenderTarget | null = null;
   const ghostUniforms = { ...compositeUniforms, tColor: { value: null as THREE.Texture | null }, tId: { value: null as THREE.Texture | null }, tDepth: { value: null as THREE.Texture | null } };
@@ -3499,7 +3502,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // keeps a material's programs by its defines, so these are the very ones a step finds): a big screen starts two steps
     // from the next one, and stood still for a third of a second there. A phone has those a step up and down.
     const pages = new Set([`${halfInk}:${superSample > 1}`]);
-    for (const q of phone ? [levels[level - 1], levels[level + 1]] : levels) {
+    for (const q of sparing() ? [levels[level - 1], levels[level + 1]] : levels) {
       if (!q || q.rough || pages.has(`${q.halfInk}:${q.superSample > 1}`)) continue;
       pages.add(`${q.halfInk}:${q.superSample > 1}`);
       const d = pageDefines({ halfInk: q.halfInk, fine: q.superSample > 1, mist: mistTex !== null, big: bigWorld, blocks: blocksMist });
@@ -4457,7 +4460,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // done and painting was a fifth of the frames' time while she sailed. The next is painted where it changed.
         // (Platform 35) On a phone only once the map is near (it, the helm's chart, or a zoom on its way there): the painter
         // and the whole chart's tiles waiting to be shown were 50 MB and more, as the town was still coming in.
-        const mapNear = !phone || wm.pass.asked() || mapSw.on || mapSw.k > 0 || goal.zoom < flatStart(aspect()) * MAP_NEAR;
+        const mapNear = !sparing() || wm.pass.asked() || mapSw.on || mapSw.k > 0 || goal.zoom < flatStart(aspect()) * MAP_NEAR;
         const paintDue = wm.shape === null ? shownYet && mapNear : performance.now() - (wm.dueAt ?? 0) > 700 && !wm.pass.busy();
         // (Platform 33) What stands is read a little a frame (./map-cover.ts), or at once when the map is showing.
         let covered: Cover | null = null;
@@ -4605,7 +4608,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Only where the picture's top is over the horizon, and not by night.)
       if (mistTex && lens && grade.glow < 0.98 && lens.forward[1] + lens.up[1] * lens.tanY + Math.abs(lens.right[1]) * lens.tanX > 0) {
         if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
-        const k = (given()?.skyClouds ?? 1) * (targetPR > 1.5 || phone ? 0.5 : 1);
+        const k = (given()?.skyClouds ?? 1) * (targetPR > 1.5 || (phone && !given()) ? 0.5 : 1);
         skyClouds.draw(perspCamera, Math.max(4, Math.round(target.draw.width * k)), Math.max(4, Math.round(target.draw.height * k)), seconds);
         mark('clouds');
       }
