@@ -173,7 +173,7 @@ export function needle(): KeptIsle {
     return [];
   }, (x, z, h) => h > 2 || off(x, z, L.x, L.z) < 4.6);
   return { ...p, middle: L, home: { cottage: [[2, 8], [2, 9]], walk: [[3.5, 9.5], [3.5, 11.5], [5.5, 11.5]], washing: { x: 6.6, z: 11.4, yaw: 0.2 } },
-    things: [{ kind: 'lamp', x: 10.2, z: 1.5 }] };
+    things: [{ kind: 'lamp', x: 10.2, z: 1.5 }, { kind: 'lamp', x: 3.6, z: 8.4 }] };
 }
 
 /** Two on one reef: the tall light on the seaward rock, the short one behind, a footbridge from one to the other. */
@@ -303,20 +303,25 @@ export function stones(): KeptIsle {
   return { ...p, middle: { x: 8, z: 9 } };
 }
 
-/** A chapel gone to ruin on its knoll: the west wall up to its gable with the window in it, the door's arch, a low wall round. */
+/** A chapel gone to ruin on its knoll: the great east arch still up, the nave's pillars falling away from it, the door's arch. */
 export function chapel(): KeptIsle {
   const isle = soft(8.5, 9, 7.4, 6.6, 3.9);
-  const p = makePlace('the old chapel', 18, 0xc4a9, (x, z) => (x >= 6 && x <= 11 && z >= 7 && z <= 11 && isle(x, z) > 0 ? 3 : steps(isle(x, z), 2, 0.18)), (b) => {
-    const { path, trees, stone, wall } = kit(b);
-    // The gable at the back, a window left in it; the long wall beside it falling away.
-    [1, 3, 4, 3].forEach((h, i) => { for (let y = 3; y < 3 + h; y++) if (!(i === 2 && y === 4)) stone(7 + i, y, 11); });
-    for (const [z, h] of [[10, 2], [9, 1]] as const) for (let y = 3; y < 3 + h; y++) stone(10, y, z);
-    // The door still up.
-    for (const x of [7, 9]) for (let y = 3; y < 5; y++) stone(x, y, 8);
-    attempt(() => b.block('arch', 8, 4, 8, { color: STONE }));
-    path([8, 4], [8, 5], [8, 6], [8, 7], [8, 8], [8, 9], [8, 10]);
+  const p = makePlace('the old chapel', 18, 0xc4a9, (x, z) => (x >= 6 && x <= 10 && z >= 6 && z <= 12 && isle(x, z) > 0 ? 3 : steps(isle(x, z), 2, 0.18)), (b) => {
+    const { path, trees, wall, pillar } = kit(b);
+    const arch = (z: number, h: number): void => {
+      for (const x of [7, 9]) pillar(x, z, h);
+      attempt(() => b.block('arch', 8, 3 + h, z, { color: STONE }));
+    };
+    arch(12, 4);
+    arch(6, 2);
+    pillar(7, 10, 3);
+    pillar(9, 10, 3, 1);
+    pillar(7, 8, 1, 3);
+    pillar(9, 8, 2, 2);
+    path([8, 4], [8, 5], [8, 6], [8, 7], [8, 8], [8, 9], [8, 10], [8, 11]);
     for (const x of [4, 5, 11, 12]) wall(x, 6, 'N');
-    trees([12, 8], [4, 9], [13, 10], [5, 12], [10, 14]);
+    for (const z of [9, 10, 11]) wall(6, z, 'W');
+    trees([12, 8], [4, 9], [13, 10], [5, 13], [11, 14]);
     return [];
   });
   return { ...p, middle: { x: 8, z: 9 } };
