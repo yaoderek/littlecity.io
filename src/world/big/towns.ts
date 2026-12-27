@@ -23,7 +23,7 @@ import { initialWorld } from '@/terrain/terrain';
 import { applyEdits, withoutBuildGate } from '@/world/world';
 import { distanceToLand, seaPath, SKIFF_BAND } from './finds';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
-import { ISLES, layNear, turnToward, type Laid } from './near-places';
+import { ISLES, layNear, turnToward, type Laid, type LaidAt } from './near-places';
 
 /** A good a town makes or wants (the rules' `Good`: src/empire/lights-api.ts; the world may not import it). */
 export type Good = 'grain' | 'flour' | 'loaves' | 'fish' | 'apples' | 'wool' | 'herbs' | 'honey';
@@ -81,6 +81,8 @@ export interface WorldTown {
   banner: { x: number; y: number; z: number };
   /** Its pieces' cells in the world (the town's own: never the player's). */
   cells: number;
+  /** (World 21) A composed town's recipe and its islands', where each was laid. */
+  laid?: LaidAt[];
 }
 
 /** Plain, old-sounding names for the towns (proper names: not translated). */
@@ -190,6 +192,7 @@ export interface Reserved {
   floors?: Laid['floors'];
   edges?: Laid['edges'];
   banner?: Laid['banner'];
+  laid?: LaidAt[];
   /** (World 21) A composed town's islands. */
   isles?: Laid[];
   /** Its middle. */
@@ -291,7 +294,7 @@ function composed(o: ReserveInput, cx: number, cz: number, margin: number, lo: n
       isles.push(layNear(isle.kind, turn, Math.round(ix - (d.x0 + d.x1) / 2), Math.round(iz - (d.z0 + d.z1) / 2)));
     }
   }
-  return { isles, banner: laid.banner, i: 0, land, seed, character: 'harbour', pieces: [...laid.blocks], levelled: [], x, z, floors: laid.floors, edges: laid.edges };
+  return { isles, laid: [laid.at, ...isles.map((l) => l.at)], banner: laid.banner, i: 0, land, seed, character: 'harbour', pieces: [...laid.blocks], levelled: [], x, z, floors: laid.floors, edges: laid.edges };
 }
 
 /**
@@ -486,6 +489,7 @@ export function settleTowns(o: SettleInput, reserved: readonly Reserved[]): Town
       berth: berth >= 0 ? { x: berth % size, z: Math.floor(berth / size) } : { x: keyX(root), z: keyZ(root) },
       banner: r.banner ? { x: r.banner.x + 0.5, y: r.banner.y * CELL_H, z: r.banner.z + 0.5 } : roof !== null ? { x: keyX(roof) + 0.5, y: (keyY(roof) + 1) * CELL_H + 0.25, z: keyZ(roof) + 0.5 } : { x: keyX(root) + 0.5, y: CELL_H, z: keyZ(root) + 0.5 },
       cells: r.pieces.length,
+      ...(r.laid ? { laid: r.laid } : {}),
     });
   }
   return { towns, nextSeq: seq };

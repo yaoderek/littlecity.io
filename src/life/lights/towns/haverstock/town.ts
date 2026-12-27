@@ -9,7 +9,7 @@
 // church's, which is slate blue.
 
 import type { TownBuilder } from '@/scenario/builder';
-import type { NearPlace } from '@/world/big/near-places';
+import type { NearPlace, NearThing } from '@/world/big/near-places';
 import { attempt, each, styledAt } from '../../wonders/kit';
 import { makePlace } from '../../places/lib';
 
@@ -28,8 +28,8 @@ const CHAPEL = { x: 29, z: 9 }, BRIDGE = { x0: 23, x1: 25 };
 function height(x: number, z: number): number {
   // The lighthouse's rock, at the quay's west end.
   const rock = Math.hypot(x - 5, z - 7.4);
-  if (rock < 1.3) return 3;
-  if (rock < 2.4) return x < 5 || z < 7 ? 1 : 2;
+  if (rock < 1.3) return 2;
+  if (rock < 2.4) return 1;
   // The chapel's rock: a low green top over a skirt of stone.
   const c = Math.hypot((x - CHAPEL.x) / 1.15, z - CHAPEL.z) + 0.25 * Math.sin(Math.atan2(z - CHAPEL.z, x - CHAPEL.x) * 4 + 0.7);
   if (x >= BRIDGE.x0 && x <= BRIDGE.x1 && z >= 6 && z <= 12) return 0;
@@ -47,6 +47,32 @@ function height(x: number, z: number): number {
   const mill = Math.hypot(x - 21, z - 16) < 1.6 ? 5 : 0;
   return Math.max(1, Math.min(Math.max(hill, mill), z <= 12 ? Math.max(fall, 2) : fall));
 }
+
+/** The quay's lamps, by its edge and at the pier's end. */
+const LAMPS: readonly (readonly [number, number])[] = [[8.3, 7.25], [11.3, 7.2], [14.3, 7.2], [17.2, 7.2], [18.25, 4.2], [20.7, 7.9]];
+/** On the quay: its crane at the west end, the catch drying, nets hung to mend; hay by the mill; boats on the strand. */
+const THINGS: readonly NearThing[] = [
+  { kind: 'crane', x: 9.6, z: 7.75, yaw: Math.PI },
+  { kind: 'rack', x: 14.6, z: 8.45, n: 2 },
+  { kind: 'nets', x: 12.6, z: 7.75, n: 1, look: 1 },
+  { kind: 'goods', x: 11.5, z: 7.7, look: 0 },
+  { kind: 'goods', x: 16.5, z: 8.4, look: 1 },
+  { kind: 'goods', x: 19.4, z: 8.3, look: 2 },
+  { kind: 'hay', x: 22.5, z: 18.5 },
+  { kind: 'hay', x: 21.5, z: 19.5 },
+  { kind: 'afloat', x: 22.6, z: 7.4, yaw: 1.9, look: 3 },
+  { kind: 'afloat', x: 24.5, z: 12.4, yaw: 0.5, look: 5 },
+  { kind: 'stack', x: 1.8, z: 6.6, look: 1 },
+  ...LAMPS.map(([x, z]) => ({ kind: 'lamp' as const, x, z })),
+];
+/** Their light on the water, and the front row's lit windows', softer and broad. */
+const GLEAMS = [
+  ...LAMPS.map(([x, z]) => ({ x, z: Math.min(z, 7) - 0.35, long: 3.2, wide: 0.34 })),
+  { x: 10, z: 6.5, long: 1.8, wide: 1.1 },
+  { x: 15.6, z: 6.5, long: 1.8, wide: 1.1 },
+  { x: 5, z: 4.6, long: 2.6, wide: 0.4 },
+  { x: 29, z: 5.2, long: 2, wide: 0.4 },
+];
 
 export function haverstock(): NearPlace {
   const p = makePlace(
@@ -98,7 +124,6 @@ export function haverstock(): NearPlace {
 
       // The mill, and its wheat below it.
       attempt(() => b.stack('windmill', 21, 16, { floors: 2 }));
-      each(21, 18, 23, 19, (x, z) => void attempt(() => b.garden(x, z)));
 
       // The old chapel on its rock, over the footbridge.
       for (let x = BRIDGE.x0; x <= BRIDGE.x1; x++) attempt(() => b.block('arch', x, 0, 9, { color: STONE }));
@@ -119,7 +144,7 @@ export function haverstock(): NearPlace {
     },
     (x, z, h) => h > 0 && Math.hypot(x - 5, z - 7.4) < 2.4,
   );
-  return { ...p, middle: M, banner: { x: 20, y: 1, z: 7 } };
+  return { ...p, middle: M, banner: { x: 20, y: 1, z: 7 }, things: THINGS, gleams: GLEAMS, glow: { x: 14, y: 3.4, z: 6.5, reach: 15 } };
 }
 
 /** Trees on the lanes and the flanks; gardens behind the houses, an orchard, trees down the back. */

@@ -35,6 +35,7 @@ import { generateTerrain } from '@/terrain/terrain';
 import { MAT_RIVER } from '@/terrain/terrain2';
 import { placeFinds, type Find } from './finds';
 import { ISLES_REACH } from './near-places';
+import { greenLands } from './greens';
 import { reserveTowns, settleTowns, type WorldTown } from './towns';
 import { settleNations, type WorldNation } from './nations';
 import { placeLighthouses, wonderLights, type WorldLighthouse } from './lighthouses';
@@ -884,6 +885,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     seed, size, height, material, owner, lands, home: lp.id, next: next?.id ?? null, fire: landingPlan.fire, cove: landingPlan.cove,
     share: shareOf, timber, hut, margin: MARGIN_HOME, fireReach: SHAPED_FOR.fireReach, blocks, nextSeq: seq, lenient,
     ...(landingV >= 9 && landingPlan.bay ? { bay: landingPlan.bay, great: { x: cp.x, z: cp.z }, rocksClear: landingV >= 10 } : {}),
+    ...(its ? { waters: { x: its.x, z: its.z, reach: ISLES_REACH } } : {}),
   });
   seq = placed.nextSeq;
 
@@ -931,6 +933,8 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
       })
     : { nations: [], nextSeq: seq };
   seq = settled.nextSeq;
+  // (World 21, landing 11) Woods on the plain islands just past the first town's own.
+  if (its) seq = greenLands({ seed, size, height, material, owner, lands, town: { x: its.x, z: its.z, landmass: its.land.id }, blocks, nextSeq: seq });
 
   // Pairs near enough to bridge: the narrowest water between their land (searched within BRIDGE).
   const near: [number, number, number][] = [];
