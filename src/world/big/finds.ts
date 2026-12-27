@@ -64,8 +64,12 @@ export const SEAWAY_CLEAR = 3;
 export const SKIFF_BAND = 0.3;
 /** The beacon lies a little inside it, so she is not turning back as she reaches it. */
 const BEACON_BAND = 0.26;
+/** Of a composed town's waters, the part kept clear even where the wrecks are short of room: its islands reach 32 columns out of 44. */
+const OUTER_WATERS = 0.75;
 /** (Sea 46) Columns round the harbour's bay with nothing to be found in them but the shipwrecked. */
 export const CALM = 46;
+/** ...and where the wrecks are short of room. */
+const OUTER_CALM = 38;
 /** (Platform 06.) Open sea enough for a way to start in: a pool smaller than this is shut in. */
 const OPEN_SEA = 2000;
 
@@ -102,6 +106,8 @@ export interface FindsInput {
   lenient?: boolean;
   /** (World 21, landing 11) The composed towns' waters: no wreck, shoal or bottle lies in them, so nothing spoils the way in. */
   waters?: readonly { x: number; z: number; reach: number }[];
+  /** (World 23) From landing 11: a wreck may lie in the outer part of those waters and of the bay's, clear of the town and its islands, where nowhere else has room (looked for last). */
+  crowded?: boolean;
   /** (Sea 46) Landing 9: the harbour's bay, and where the Great Lighthouse lies: the shipwrecked are on the horn on that side. */
   bay?: { x: number; z: number; across: number; deep: number; out: { x: number; z: number } };
   great?: { x: number; z: number };
@@ -307,7 +313,7 @@ export function placeFinds(o: FindsInput): FindsOut {
   const rescue = o.bay ? placeRescue(o, o.bay) : null;
   if (o.bay && !rescue) throw new Error('finds: no rocks off the harbour for the shipwrecked');
   /** (Sea 46) In the home waters, where nothing else is found. */
-  const calm = (p: { x: number; z: number }): boolean => !!o.bay && Math.hypot(p.x - o.bay.x, p.z - o.bay.z) < CALM;
+  const calm = (p: { x: number; z: number }, within = CALM): boolean => !!o.bay && Math.hypot(p.x - o.bay.x, p.z - o.bay.z) < within;
   let dl = distanceToLand(height, size);
   const inBand = (c: number, band: number): boolean => {
     const p = xz(c);
@@ -359,7 +365,7 @@ export function placeFinds(o: FindsInput): FindsOut {
   // (Towns, Stage 3: a survivor town's island is theirs: no beacon, ruin or wreck of the player's on or by it.)
   const townsAt = o.lands.flatMap((l) => l.holds.filter((h) => h.kind === 'survivor-town'));
   const kept = o.lenient ? [] : (o.waters ?? []);
-  const inWaters = (p: { x: number; z: number }): boolean => kept.some((w) => Math.hypot(w.x - p.x, w.z - p.z) < w.reach);
+  const inWaters = (p: { x: number; z: number }, by = 1): boolean => kept.some((w) => Math.hypot(w.x - p.x, w.z - p.z) < w.reach * by);
   const byTown = (p: { x: number; z: number }): boolean => townsAt.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 15) || inWaters(p);
   const wild = o.lands.filter((l) => l.band === 'wilds' && !l.islet && !l.theirs && !l.holds.some((h) => h.kind === 'survivor-town'));
   // The wild landmasses by the water between them and home, nearest first (the generator's `next` among
@@ -526,8 +532,8 @@ export function placeFinds(o: FindsInput): FindsOut {
   for (const target of o.bay ? [0.6, 0.85] : [0.4, 0.75]) {
     let made = false;
     // (Towns: kept off a survivor town's island if there is room, else anywhere on the way.)
-    for (let t = 0; t < 80 && !made; t++) {
-      const spare = t >= 40;
+    for (let t = 0; t < (o.crowded ? 120 : 80) && !made; t++) {
+      const spare = t >= 40, last = t >= 80;
       const f = target + (t % 2 ? 1 : -1) * Math.ceil((t % 40) / 2) * 0.015;
       if (f < 0.12 || f > 0.92) continue;
       const { p, dir } = along(f);
@@ -538,7 +544,7 @@ export function placeFinds(o: FindsInput): FindsOut {
           const rc = { x: Math.round(p.x + nx * off), z: Math.round(p.z + nz * off) };
           const rcC = rc.x + rc.z * size;
           // Open water, well off land and the map's edge, not seen at the start, apart from other finds.
-          if (height[rcC] !== 0 || dl[rcC]! < 5 || edge(rc.x, rc.z) < o.margin || !unseenAtStart(rc.x, rc.z) || calm(rc) || !farFromTaken(rc, 14) || (!spare && byTown(rc)) || inWaters(rc)) continue;
+          if (height[rcC] !== 0 || dl[rcC]! < 5 || edge(rc.x, rc.z) < o.margin || !unseenAtStart(rc.x, rc.z) || calm(rc, last ? OUTER_CALM : CALM) || !farFromTaken(rc, last ? 11 : 14) || (!spare && byTown(rc)) || inWaters(rc, last ? OUTER_WATERS : 1)) continue;
           // The reef: its middle and one to three rock columns beside it.
           const reef = [rc];
           const n = randInt(1, 3, seed, 'reef-n', target, t);

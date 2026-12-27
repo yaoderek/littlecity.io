@@ -166,6 +166,8 @@ export interface ReserveInput {
   margins: { near: number; far: number };
   /** (World 21) How many of the towns, the first first, are composed (./near-places.ts), each with the islands round it: none before landing 11. */
   composed?: number;
+  /** The towns grown by earlier tries at this world, by town seed: the same seed is the same island and the same town. */
+  grown?: Map<number, ReturnType<typeof growOn>>;
 }
 
 /** A laid place's land as a drawn island (`stamp`). */
@@ -346,7 +348,12 @@ export function reserveTowns(o: ReserveInput): Reserved[] {
       if (!land) continue;
       o.settle(land);
       const townSeed = hash(seed, 'town', i, k) | 0;
-      const grown = land.share >= lo && land.share <= hi ? growOn(dr, townSeed) : null;
+      let grown: ReturnType<typeof growOn> = null;
+      if (land.share >= lo && land.share <= hi) {
+        const had = o.grown?.get(townSeed);
+        grown = had !== undefined ? had : growOn(dr, townSeed);
+        o.grown?.set(townSeed, grown);
+      }
       if (!grown) {
         o.unstamp(land);
         continue;
