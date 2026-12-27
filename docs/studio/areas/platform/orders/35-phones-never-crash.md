@@ -160,6 +160,52 @@ Not built. The kraken alone is 13 KB of script, as her shapes and flesh are shar
 win. All of them together win some 35 MB settled and nothing at the peak, against a hitch to hide at each first meeting: Safari makes a function's
 code only once it is called, so a system nobody has met costs little but its text.
 
+## A lighter phone: each cut left out altogether (v177, 2026-12-27, the big save at home, MB)
+The most each could win. Medians; runs in brackets. "Collected" is the page alone after a forced collection; "at the end" is page + graphics
+28 s after the loader as it stands, garbage and all; the peak is page + graphics. High, not Auto. One run says little: the same build differs by 100 at the peak.
+
+| left out | collected | at the end | peak |
+|---|---|---|---|
+| nothing (6) | 764 (735 to 769) | 1492 (1352 to 1531) | 1524 (1494 to 1590) |
+| every moving system, 164 of them (3) | 590 (579 to 637) | 1067 (1062 to 1172) | 1245 (1210 to 1484) |
+| that, and all the cuts of the world below at once (2) | 592 | 1062 | 1218 (1159, 1276) |
+| pieces of the world over 90 columns from home (1) | 765 | 1481 | 1522 |
+| the far world but for its coarsest tiles (1) | 757 | 1499 | 1589 |
+| wonders built ahead at 44 columns, not 160 (1) | 774 | 1542 | 1549 |
+| full detail within 20 columns, not 44 (3); the same picture at home | 747 | 1483 | 1625 (1578 to 1665) |
+| people, small life, extra smoke (1) | 752 | 1384 | 1489 |
+| the level Low (1) | 760 | 1404 | 1493 |
+| the interface, hidden (1) | 748 | 1247 | 1544 |
+
+The moving systems by group (2 runs each, their mean), and the points of moving things held for the card, 1.94 million with all:
+
+| left out | collected | at the end | peak | points held |
+|---|---|---|---|---|
+| wonders, lighthouses, places, ruins, towns, nations, finds | 722 | 1295 | 1589 | 1.04 M |
+| fighting | 727 | 1386 | 1527 | 1.64 M |
+| ships and the port | 734 | 1406 | 1453 | 1.84 M |
+| the sea | 758 | 1444 | 1607 | 1.83 M |
+| the shared life (people, birds, weather) | 757 | 1431 | 1629 | 1.90 M |
+| home, work, raids, sound, looks | 820 | 1529 | 1690 | 1.89 M |
+
+So: holding less of the world wins nothing (it is streamed already). What moves is some 425 at the end and 280 at the peak, spread over every group;
+the largest is what belongs to far places, nearly half of all the points, held while she is at home. Even with all of it gone the peak is 1.2 GB.
+
+## Far places, on phones only (v178, 2026-12-27, the big save at home, MB)
+v178 as it is, 3 runs: collected 777 (776 to 791), the page late 886 (781 to 910), graphics late 517 (498 to 518), peak 1606 (1490 to 1707).
+With the far systems left out altogether: 729, 778, 484, peak 1470 (1409 to 1522). So the "up to 200" of the table above was mostly noise: on v178
+the most to win is about 50 collected, 108 of the late page and 33 of graphics. "Late" is the median of the last 12 samples.
+
+| what (one build, by turns, 3 runs each) | before | after |
+|---|---|---|
+| Moving things nobody sees are off the card, and back before the frame that shows them (src/render/parked.ts): 1.45 of 1.9 million points | graphics late 505 (496 to 506) | 454 to 468; page and peak the same |
+| That, and far towers, ruins, reefs, foes' ships and the World Tree not made until she comes near (src/life/lights/late.ts) | page late 927 (908 to 959), graphics late 498 (496 to 510), collected 749 (739 to 785) | 786 (730 to 832), 460 (448 to 462), 729 (646 to 755) |
+| The peak, both together | 1613 (1494 to 1620) | 1482 (1395 to 1634): the runs overlap, not claimed |
+
+The price, in Chrome at a phone's size on the Mac (not on a phone): the worst frame as she takes the helm is 40 to 57 ms, against 29 to 35, as the
+longship, a warship and the World Tree are made then, one a frame. Sailing to six lighthouses is no worse than before, and the film from the World
+Tree to the Great Lighthouse has the same pictures. The solid blue blocks far off for some seconds are the far world's coarse tiles: v178 has them too.
+
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
 the time. Nothing lost at a desktop: same picture there, same Free digest.

@@ -112,15 +112,41 @@ export interface LaidWay {
  * first, then over the whole sea (`size` columns a side). A stretch with no way round anywhere is kept as it was and
  * the way is `walled` (Sea 19d: given `nearest`, the way ends instead at the water nearest her mark her hull comes to).
  */
-export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false, lane = true): LaidWay | null {
+export const layRound = (way: DrawnWay, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false, lane = true): LaidWay | null =>
+  whole(layingRound(way, solid, long, beam, size, nearest, lane));
+
+/** (Platform 38) A way being laid, a bit at a time: each bit is about WORTH looks at what is solid, the same bits whatever the machine. */
+export type Laying<T> = Generator<void, T>;
+/** Looks at what is solid in one bit (a cell known already counts as a fifth of one). */
+const WORTH = 60;
+/** All of it at once. */
+export function whole<T>(g: Laying<T>): T {
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value;
+  }
+}
+/** The looks since the last bit was handed on (one is laid at a time: each hands on with it at naught). */
+let looked = 0;
+const depthOf = (solid: Solid, p: Parameters<typeof depthIn>[1]): number => {
+  looked++;
+  return depthIn(solid, p);
+};
+/** The bit is done: is it time to hand on? */
+const due = (): boolean => looked >= WORTH && ((looked = 0), true);
+
+function* layingRound(way: DrawnWay, solid: Solid, long: number, beam: number, size: number, nearest: boolean, lane: boolean): Laying<LaidWay | null> {
   const n = Math.max(1, Math.ceil(way.length / LAY_STEP));
   const pts: { x: number; z: number; heading: number; bad: boolean }[] = [];
   const lookAt = (i: number): { x: number; z: number; heading: number; bad: boolean } => {
     const p = way.at((way.length * i) / n);
     const heading = (((p.yaw * 180) / Math.PI) % 360 + 360) % 360;
-    return { x: p.x, z: p.z, heading, bad: depthIn(solid, { x: p.x, z: p.z, heading, long, beam }) > SOLID_TOL };
+    return { x: p.x, z: p.z, heading, bad: depthOf(solid, { x: p.x, z: p.z, heading, long, beam }) > SOLID_TOL };
   };
-  for (let i = 0; i <= n; i++) pts.push(lookAt(i));
+  for (let i = 0; i <= n; i++) {
+    pts.push(lookAt(i));
+    if (due()) yield;
+  }
   // (The look after the graze is taken as not clear, so the stretch is taken round; never an end: her berths stand.)
   if (lane)
     for (let i = 0; i < n; i++) {
@@ -136,7 +162,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     const d = hyp(b.x - a.x, b.z - a.z);
     const heading = ((Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI + 360) % 360;
     const k = Math.max(1, Math.ceil(d / 0.4));
-    for (let i = 0; i <= k; i++) if (depthIn(solid, { x: a.x + ((b.x - a.x) * i) / k, z: a.z + ((b.z - a.z) * i) / k, heading, long: L, beam: B }) > SOLID_TOL) return false;
+    for (let i = 0; i <= k; i++) if (depthOf(solid, { x: a.x + ((b.x - a.x) * i) / k, z: a.z + ((b.z - a.z) * i) / k, heading, long: L, beam: B }) > SOLID_TOL) return false;
     return true;
   };
   /** (Sea 19e) Her hull (no room) fits along each piece of a way from `a` through `by`. */
@@ -161,7 +187,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     }
     return true;
   };
-  const open = (x: number, z: number): boolean => depthIn(solid, { x, z, heading: 0, long: B, beam: B }) <= SOLID_TOL && depthIn(solid, { x, z, heading: 45, long: B, beam: B }) <= SOLID_TOL;
+  const open = (x: number, z: number): boolean => depthOf(solid, { x, z, heading: 0, long: B, beam: B }) <= SOLID_TOL && depthOf(solid, { x, z, heading: 45, long: B, beam: B }) <= SOLID_TOL;
   const cellOf = (x: number, z: number): number => {
     const cx = Math.floor(x / G), cz = Math.floor(z / G);
     return cx < 0 || cz < 0 || cx >= W || cz >= W ? -1 : cx + cz * W;
@@ -183,7 +209,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
    */
   // (Sea 19d, second builder) Given `nearest`, a search that finds no goal goes instead to the water it reached nearest
   // that point (k -1): as near as her hull comes, where the rest is walled off.
-  const round = (a: { x: number; z: number }, goals: readonly { x: number; z: number }[], pad: number, nearest?: { x: number; z: number }): { by: { x: number; z: number }[]; k: number } | null => {
+  function* round(a: { x: number; z: number }, goals: readonly { x: number; z: number }[], pad: number, nearest?: { x: number; z: number }): Laying<{ by: { x: number; z: number }[]; k: number } | null> {
     const b = goals[0]!;
     if (fits(a, b)) return { by: [b], k: 0 };
     const start = cellOf(a.x, a.z);
@@ -207,6 +233,8 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     let looks = 0;
     while (heap.size > 0 && looks < ROUND_LOOKS) {
       looks++;
+      looked += 0.2;
+      if (due()) yield;
       const i = heap.pop();
       if (goalAt.has(i)) {
         hit = i;
@@ -227,7 +255,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
         if (!goalAt.has(j) && !wet(j)) {
           const m = mid(j);
           if (hyp(m.x - a.x, m.z - a.z) > 1.5 && hyp(m.x - b.x, m.z - b.z) > 1.5) continue;
-          if (depthIn(solid, { x: m.x, z: m.z, heading: (Math.atan2(dx, dz) * 180) / Math.PI, long, beam }) > SOLID_TOL) continue;
+          if (depthOf(solid, { x: m.x, z: m.z, heading: (Math.atan2(dx, dz) * 180) / Math.PI, long, beam }) > SOLID_TOL) continue;
         }
         cost.set(j, c);
         from.set(j, i);
@@ -255,15 +283,16 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
       for (let t = i + 2, miss = 0; t < all.length && miss < 12; t++) {
         if (fits(all[i]!, all[t]!)) [j, miss] = [t, 0];
         else miss++;
+        if (due()) yield;
       }
       out.push(all[j]!);
       i = j;
     }
     return { by: out, k };
-  };
+  }
   /** (Sea 19f) Her hull comes all the way round in place there, clear. */
   const spins = (a: { x: number; z: number }): boolean => {
-    for (let h = 0; h < 180; h += 10) if (depthIn(solid, { x: a.x, z: a.z, heading: h, long, beam }) > SOLID_TOL) return false;
+    for (let h = 0; h < 180; h += 10) if (depthOf(solid, { x: a.x, z: a.z, heading: h, long, beam }) > SOLID_TOL) return false;
     return true;
   };
   /** (Sea 19f) A point off a moved berth along its own heading toward `near`, as near as two columns, where she comes round clear; or none. */
@@ -348,12 +377,12 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
     // (Sea 19c) Any clear point of the way from there on is a goal, the nearest first.
     let at: number[] = [];
     if (j <= n) for (let k = j; k <= n; k++) if (!pts[k]!.bad) at.push(k);
-    const search = (from: { x: number; z: number }) => {
+    const search = function* (from: { x: number; z: number }) {
       const near = end ? approach(end, from) : null;
       const goals = j <= n ? at.map((k) => pts[k]!) : [near ?? end!];
-      return { near, by: round(from, goals, LAY_PAD) ?? round(from, goals, Infinity, nearest ? pts[n]! : undefined) };
+      return { near, by: (yield* round(from, goals, LAY_PAD)) ?? (yield* round(from, goals, Infinity, nearest ? pts[n]! : undefined)) };
     };
-    let { near, by } = search(out[out.length - 1]!);
+    let { near, by } = yield* search(out[out.length - 1]!);
     // (Sea 19e) Where her hull does not fit along every piece of the way round (its first piece turned off the kept way
     // hard by a shore swings her hull into it, as from a sample of the lane that happened to fall there), it is taken
     // round again from further back along the kept way, LAY_BACK at a time, and the first that fits all along is laid.
@@ -364,7 +393,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
       let found = false;
       for (let again = 0; again < LAY_AGAIN && canPop() && !found; again++) {
         for (let k = 0; k < LAY_BACK / LAY_STEP && canPop(); k++) out.pop();
-        const t = search(out[out.length - 1]!);
+        const t = yield* search(out[out.length - 1]!);
         if (t.by && t.by.k >= 0 && piecesFit(out[out.length - 1]!, t.by.by)) [near, by, found] = [t.near, t.by, true];
       }
       if (!found) out.splice(0, out.length, ...kept);
@@ -372,7 +401,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
         const all = at, from = by.k;
         for (let on = 1; on <= LAY_ON && from + on < all.length && !found; on++) {
           at = all.slice(from + on);
-          const t = search(out[out.length - 1]!);
+          const t = yield* search(out[out.length - 1]!);
           if (t.by && t.by.k >= 0 && piecesFit(out[out.length - 1]!, t.by.by)) [near, by, found] = [t.near, t.by, true];
         }
         if (!found) at = all;
@@ -421,6 +450,7 @@ export function layRound(way: DrawnWay, solid: Solid, long: number, beam: number
       way1.splice(cut[0], cut[1]);
       k = Math.max(lo, cut[0] - 1);
     } else k++;
+    if (due()) yield;
   }
   return { points: way1, walled };
 }
@@ -525,7 +555,7 @@ export interface RoundWay {
 function turnClear(solid: Solid, x: number, z: number, from: number, to: number, long: number, beam: number): boolean {
   const swing = turnFrom(from, to);
   const n = Math.ceil(Math.abs(swing) / 5);
-  for (let i = 1; i <= n; i++) if (depthIn(solid, { x, z, heading: from + (swing * i) / n, long, beam }) > SOLID_TOL) return false;
+  for (let i = 1; i <= n; i++) if (depthOf(solid, { x, z, heading: from + (swing * i) / n, long, beam }) > SOLID_TOL) return false;
   return true;
 }
 
@@ -540,7 +570,10 @@ function turnClear(solid: Solid, x: number, z: number, from: number, to: number,
  * round in place and straight ahead or astern, the fewest such moves that leave her on a straight line to her way. The
  * craft makes them, then lays her way again.
  */
-export function wayRound(from: { x: number; z: number; heading: number }, to: { x: number; z: number }, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false, held = false): RoundWay {
+export const wayRound = (from: { x: number; z: number; heading: number }, to: { x: number; z: number }, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false, held = false): RoundWay =>
+  whole(layingWay(from, to, solid, long, beam, size, nearest, held));
+/** (Platform 38) The same, a bit at a time: for one who may not hold up the frame for it. */
+export function* layingWay(from: { x: number; z: number; heading: number }, to: { x: number; z: number }, solid: Solid, long: number, beam: number, size = EMPIRE_SIZE, nearest = false, held = false): Laying<RoundWay> {
   const d = hyp(to.x - from.x, to.z - from.z);
   if (d < 1e-6) return { points: [{ x: from.x, z: from.z }, { x: to.x, z: to.z }], walled: false };
   const yaw = Math.atan2(to.x - from.x, to.z - from.z);
@@ -552,7 +585,7 @@ export function wayRound(from: { x: number; z: number; heading: number }, to: { 
       return { x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t, yaw: s <= 1e-9 ? herYaw : yaw };
     },
   };
-  const by = layRound(line, solid, long, beam, size, nearest, false);
+  const by = yield* layingRound(line, solid, long, beam, size, nearest, false);
   if (!by) return { points: [{ x: from.x, z: from.z }, { x: to.x, z: to.z }], walled: false };
   const pts = by.points;
   // (Where she lies in something already, the way still starts where she is: she only comes out of it.)
@@ -560,14 +593,14 @@ export function wayRound(from: { x: number; z: number; heading: number }, to: { 
   const out: RoundWay = { points: pts, walled: by.walled };
   // Hard against something: the cheapest few moves of her own (ahead or astern a quarter column, her bow brought round
   // ten degrees in place) to a pose that lies on a straight line her hull fits along to a point of her way.
-  const clear = (x: number, z: number, heading: number): boolean => depthIn(solid, { x, z, heading, long, beam }) <= SOLID_TOL;
+  const clear = (x: number, z: number, heading: number): boolean => depthOf(solid, { x, z, heading, long, beam }) <= SOLID_TOL;
   if (pts.length < 2 || !clear(from.x, from.z, from.heading)) return out;
   // (Sea 19e) Or, `held` (her way laid again because she was held on it), lying clear with her bow far off her way's
   // first piece where she cannot bring it round in place (a narrow inlet she lay in bow inward): she comes clear the
   // same way, astern first.
   const first = headingOf(pts[1]!.x - from.x, pts[1]!.z - from.z);
   if (lineFits(from, pts[1]!, solid, long, beam, 0) && (!held || Math.abs(turnFrom(from.heading, first)) <= BOW_FAR || turnClear(solid, from.x, from.z, from.heading, first, long, beam))) return out;
-  const moves = comeClear(from, pts, solid, long, beam, clear);
+  const moves = yield* comeClear(from, pts, solid, long, beam, clear);
   return moves ? { ...out, clear: moves } : out;
 }
 
@@ -583,7 +616,7 @@ const BOW_FAR = 90;
  * points, the line her hull fits along. As pieces: turn in place to `heading`, then go `by` columns along it (below
  * 0: astern). Null: none within CLEAR_REACH.
  */
-function comeClear(from: { x: number; z: number; heading: number }, pts: readonly { x: number; z: number }[], solid: Solid, long: number, beam: number, clear: (x: number, z: number, h: number) => boolean): { heading: number; by: number }[] | null {
+function* comeClear(from: { x: number; z: number; heading: number }, pts: readonly { x: number; z: number }[], solid: Solid, long: number, beam: number, clear: (x: number, z: number, h: number) => boolean): Laying<{ heading: number; by: number }[] | null> {
   type Node = { x: number; z: number; h: number; cost: number; prev: number; move: 0 | 1 | -1 | 2 | -2 };
   const nodes: Node[] = [{ x: from.x, z: from.z, h: from.heading, cost: 0, prev: -1, move: 0 }];
   const best = new Map<string, number>();
@@ -601,6 +634,7 @@ function comeClear(from: { x: number; z: number; heading: number }, pts: readonl
   const heap = new Heap();
   heap.push(0, 0);
   for (let looks = 0; heap.size > 0 && looks < CLEAR_LOOKS; looks++) {
+    if (due()) yield;
     const i = heap.pop();
     const n = nodes[i]!;
     if (n.cost > (best.get(keyOf(n.x, n.z, n.h)) ?? Infinity) + 1e-9) continue;
@@ -687,7 +721,7 @@ function lineFits(a: { x: number; z: number }, b: { x: number; z: number }, soli
   const heading = ((Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI + 360) % 360;
   const n = Math.max(1, Math.ceil(d / 0.4));
   for (let k = 0; k <= n; k++)
-    if (depthIn(solid, { x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n, heading, long: long + room * 2, beam: beam + room * 2 }) > SOLID_TOL) return false;
+    if (depthOf(solid, { x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n, heading, long: long + room * 2, beam: beam + room * 2 }) > SOLID_TOL) return false;
   return true;
 }
 

@@ -63,7 +63,7 @@ import { CRAFT, SHIP_KINDS } from '@/empire/lights/sea/tuning';
 import { hasTubes } from '@/empire/lights/sea/boats';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { itemGuns } from '@/empire/lights/sea/items';
-import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
+import { Keeper, laneOf, layingWay, PointWay, withHulls, type Lane, type Laying, type RoundWay } from '@/empire/voyage/keepoff';
 import { directionOf, headingOf, drawnHullOf as craftHull, HULL_GAP, hullGap, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
 import { upHigh } from '../blast/aim-gun';
@@ -74,6 +74,9 @@ import { fireworkOf, type FireworkDid } from '../../sea/firework/firework.rules'
 import { heldOf } from '../kraken/held';
 import { battleOf, dangersOf } from '../mate/danger';
 import { Mate, MATE } from '../mate/mate';
+
+/** (Platform 38) Bits of a way laid in one tick (keepoff.ts `layingWay`), and how far she may sail on from where one being laid begins (columns: her way is shifted by as much). */
+const BITS = 30, ADRIFT = 0.9;
 
 export const FLEET = {
   /**
@@ -697,6 +700,22 @@ export default defineRules<FleetBag, Fleet>({
     /** (Lighthouses 08c) Each ship's nearest yet to the point she sails for, and since when (seconds of play). */
     const gaining = new Map<string, { tx: number; tz: number; best: number; since: number }>();
     const ways = new Map<string, { tx: number; tz: number; solid: Solid; way: PointWay; lane: Lane; keeper: Keeper; walled: boolean; astern: number; held: number; clear: { moves: { heading: number; by: number }[]; wait: number } | null; quit: boolean; shift: { x: number; z: number }; laid: number }>();
+    /**
+     * (Platform 38) A way being laid, BITS of it a tick for all her ships together: round a coast and a fight it took 42 ms in one frame.
+     * Most are laid within the tick they are wanted in. Till then she sails on by the way she has, ADRIFT at most from where the new one
+     * begins, or lies still. Not saved: begun again.
+     */
+    const laying = new Map<string, { tx: number; tz: number; solid: Solid; from: { x: number; z: number; heading: number }; held: number; by: Laying<RoundWay> }>();
+    let bits = { t: NaN, left: 0 };
+    const layOn = (by: Laying<RoundWay>): RoundWay | null => {
+      if (bits.t !== s.played) bits = { t: s.played, left: BITS };
+      while (bits.left > 0) {
+        bits.left--;
+        const r = by.next();
+        if (r.done) return r.value;
+      }
+      return null;
+    };
 
     // ── her ships, for the foes to see ──
     // (Platform 33) The waters armed foes hold, listed once a tick and only for a ship lying moored: every foe was, for
@@ -1065,34 +1084,50 @@ export default defineRules<FleetBag, Fleet>({
         if (hyp(nx, nz) < 1) [w.shift.x, w.shift.z, w.keeper.x, w.keeper.z, w.keeper.heading] = [nx, nz, o.x, o.z, o.heading];
       }
       if (!w || w.solid !== solid || moved > Math.max(1, 0.1 * hyp(tx - o.x, tz - o.z)) || w.astern < 0 || hyp(w.keeper.x - o.x, w.keeper.z - o.z) > 1e-6) {
-        const held = w && w.solid === solid && moved <= 1 ? w.held : 0;
-        // Held, her ships lying still near her are laid round too (never herself, never one under way: they move).
-        // (Order 11) And every foe afloat near, its room round it: a hulk or a longship lying across her way.
-        const lying: HullBox[] = held > 0 ? foeHulls(o.x, o.z, 40) : [];
-        // (Lighthouses 08c) Hers at the helm lying to (as at a landing): her hull as drawn, its room round it, laid
-        // round from the first (else a way past her bow is laid again each tick as she is eased off her, for ever).
-        const hk = leadKey(), her = leadShip();
-        if (hk && hk !== key && her && herPace < LYING && hyp(her.x - o.x, her.z - o.z) <= 40) lying.push(roomy(drawn(hk, her)));
-        if (held % 2 === 1)
-          for (const k2 of afloat()) {
-            if (k2 === key || under.has(k2)) continue;
-            const p = whereOf(k2);
-            if (p && hyp(p.x - o.x, p.z - o.z) <= 40) lying.push(boxOf(k2, p.x, p.z, p.heading));
-          }
-        const r = wayRound(o, { x: tx, z: tz }, withHulls(solid, lying), box.long, box.beam, undefined, false, held > 0);
-        const way = new PointWay(r.points), straight = laneOf(way), shift = { x: 0, z: 0 };
-        const lane: Lane = (at) => {
-          const q = straight(at);
-          return { ...q, x: q.x + shift.x, z: q.z + shift.z };
-        };
-        const keeper = new Keeper(box.long, box.beam, lane, 0, o.heading);
-        [keeper.x, keeper.z] = [o.x, o.z];
-        // (She lies hard against something: she comes clear first, unless a ship of hers kept her from it just now.)
-        const clear = r.clear && !w?.quit ? { moves: r.clear.map((m) => ({ ...m })), wait: 0 } : null;
-        w = { tx, tz, solid, way, lane, keeper, walled: r.walled, astern: 0, held, clear, quit: false, shift, laid: s.played };
-        ways.set(key, w);
-        if (clear) return false;
+        const d = hyp(tx - o.x, tz - o.z);
+        let job = laying.get(key);
+        // (Shoved off where it begins, built upon, or for another place altogether: begun again from here.)
+        if (job && (job.solid !== solid || hyp(job.from.x - o.x, job.from.z - o.z) > ADRIFT || hyp(job.tx - tx, job.tz - tz) > Math.max(4, 0.3 * d))) job = undefined;
+        if (!job) {
+          const held = w && w.solid === solid && moved <= 1 ? w.held : 0;
+          // Held, her ships lying still near her are laid round too (never herself, never one under way: they move).
+          // (Order 11) And every foe afloat near, its room round it: a hulk or a longship lying across her way.
+          const lying: HullBox[] = held > 0 ? foeHulls(o.x, o.z, 40) : [];
+          // (Lighthouses 08c) Hers at the helm lying to (as at a landing): her hull as drawn, its room round it, laid
+          // round from the first (else a way past her bow is laid again each tick as she is eased off her, for ever).
+          const hk = leadKey(), her = leadShip();
+          if (hk && hk !== key && her && herPace < LYING && hyp(her.x - o.x, her.z - o.z) <= 40) lying.push(roomy(drawn(hk, her)));
+          if (held % 2 === 1)
+            for (const k2 of afloat()) {
+              if (k2 === key || under.has(k2)) continue;
+              const p = whereOf(k2);
+              if (p && hyp(p.x - o.x, p.z - o.z) <= 40) lying.push(boxOf(k2, p.x, p.z, p.heading));
+            }
+          const from = { x: o.x, z: o.z, heading: o.heading };
+          laying.set(key, (job = { tx, tz, solid, from, held, by: layingWay(from, { x: tx, z: tz }, withHulls(solid, lying), box.long, box.beam, undefined, false, held > 0) }));
+        }
+        const r = layOn(job.by);
+        if (!r) {
+          // Not laid yet: on by the way she has, while that is good and she is hardly off where the new one begins.
+          const on = w && w.solid === solid && w.astern >= 0 && !w.clear && hyp(w.keeper.x - o.x, w.keeper.z - o.z) <= 1e-6;
+          if (!on || hyp(job.from.x - o.x, job.from.z - o.z) > ADRIFT - speedOf(key) * dt) return false;
+        } else {
+          laying.delete(key);
+          const way = new PointWay(r.points), straight = laneOf(way), shift = { x: o.x - job.from.x, z: o.z - job.from.z };
+          const lane: Lane = (at) => {
+            const q = straight(at);
+            return { ...q, x: q.x + shift.x, z: q.z + shift.z };
+          };
+          const keeper = new Keeper(box.long, box.beam, lane, 0, o.heading);
+          [keeper.x, keeper.z] = [o.x, o.z];
+          // (She lies hard against something: she comes clear first, unless a ship of hers kept her from it just now.)
+          const clear = r.clear && !w?.quit ? { moves: r.clear.map((m) => ({ ...m })), wait: 0 } : null;
+          w = { tx: job.tx, tz: job.tz, solid, way, lane, keeper, walled: r.walled, astern: 0, held: job.held, clear, quit: false, shift, laid: s.played };
+          ways.set(key, w);
+          if (clear) return false;
+        }
       }
+      if (!w) return false;
       const k = w.keeper, length = w.way.length;
       // Her bow brought round at her kind's rate (degrees a second), her way eased while it is far off the way's.
       const swing = Math.abs(turnFrom(k.heading, w.lane(k.s).heading));

@@ -3,6 +3,10 @@
 //
 // The chosen one is the nearest, or the one she clicked in the Missions or on the map (./goals.ts). It only points:
 // nothing while she is fired at, in a race, a film or a flight, nothing once she is there, and nothing while the world map is up.
+//
+// (Sea 52) It points along the water, not over the land: to the next turning of the way there (./goal-way.ts), at the
+// edge of the view on the line she would sail there, until the place is in sight over open water. The distance is
+// to the place, as the crow. Where it points now is read a few times a second, and the pin glides to it.
 
 import { SEA_Y } from '@/core/grid';
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -13,24 +17,48 @@ import { eyeToScreen } from '../eye';
 import { raceNow } from '../race/race';
 import { seaOf } from '../show';
 import lines from './chart.lines';
+import { GoalWay, MOVED } from './goal-way';
 import { goalsOf, pinSvg, tipTo, type Goal } from './goals';
 
 /** Columns from the place within which nothing points any more; metres a column is said to be; seconds between reads; the room kept at the edges (CSS pixels). */
 const ARROW = { there: 12, metres: 4, every: 0.3, side: 40, top: 96, bottom: 150 } as const;
+/** The room under a pin that points along the water, and the low corners it keeps out of (CSS pixels): the chart's, the keys'. */
+const FOOT = { up: 90, wide: 190, high: 150 } as const;
+/** Seconds the pin takes to glide most of the way to where it points now. */
+const GLIDE = 0.22;
+
+/** Where the pin stands on a w × h view over the place itself, or null: the place is out of the view. */
+export function pinOver(eye: EyePose, x: number, z: number, w: number, h: number): { x: number; y: number } | null {
+  const p = eyeToScreen(eye, [x, SEA_Y + 1.5, z], w, h);
+  if (!p || p[0] < ARROW.side || p[0] > w - ARROW.side || p[1] > h - Math.min(ARROW.bottom, h * 0.35)) return null;
+  return { x: p[0], y: Math.max(Math.min(ARROW.top, h * 0.3), p[1]) };
+}
 
 /**
- * Where the pin stands on a w × h view: at the place itself (`on`), or at the edge the way it lies, with the way its tip
- * points there (dx, dy).
+ * Where the pin stands on a w × h view when it points over the water from her to (x, z), and the way its tip points: on
+ * the line she would sail as it is seen, at the edge of the view's room (its low corners cut off: the chart and the keys).
  */
-export function arrowAt(eye: EyePose, x: number, z: number, w: number, h: number): { x: number; y: number; on: boolean; dx: number; dy: number } {
-  const p = eyeToScreen(eye, [x, SEA_Y + 1.5, z], w, h);
-  const l = ARROW.side, r = w - ARROW.side, t = Math.min(ARROW.top, h * 0.3), b = h - Math.min(ARROW.bottom, h * 0.35);
-  if (p && p[0] >= l && p[0] <= r && p[1] <= b) return { x: p[0], y: Math.max(t, p[1]), on: true, dx: 0, dy: 1 };
-  const a = (eye.yaw * Math.PI) / 180, dx = x - eye.eye[0], dz = z - eye.eye[2], d = Math.hypot(dx, dz) || 1;
-  const across = (dx * Math.cos(a) - dz * Math.sin(a)) / d, ahead = (-dx * Math.sin(a) - dz * Math.cos(a)) / d;
-  // (Beside her at the height of the sea's far edge, lower the further it lies behind.)
-  const side = across >= 0 ? 1 : -1, y = Math.max(t + 40, h * 0.42) + (b - h * 0.42) * Math.max(0, -ahead) * 0.8;
-  return { x: side > 0 ? r : l, y: Math.min(b, y), on: false, dx: side, dy: Math.max(0, -ahead) };
+export function pinToward(eye: EyePose, her: { x: number; z: number }, x: number, z: number, w: number, h: number): { x: number; y: number; dx: number; dy: number } {
+  const d = Math.hypot(x - her.x, z - her.z) || 1, l = ARROW.side, r = w - l, t = Math.min(ARROW.top, h * 0.3), b = h - Math.min(FOOT.up, h * 0.25);
+  const at = eyeToScreen(eye, [her.x, SEA_Y, her.z], w, h) ?? [w / 2, h * 0.7];
+  const on = eyeToScreen(eye, [her.x + ((x - her.x) / d) * 0.5, SEA_Y, her.z + ((z - her.z) / d) * 0.5], w, h) ?? [at[0], at[1] - 1];
+  const n = Math.hypot(on[0] - at[0], on[1] - at[1]) || 1, dx = (on[0] - at[0]) / n, dy = (on[1] - at[1]) / n;
+  const sx = Math.min(r - 1, Math.max(l + 1, at[0])), sy = Math.min(b - 1, Math.max(t + 1, at[1]));
+  // (Each edge as "out · p ≤ far"; the cut corners from (l, b − high) to (l + wide, b), and the same on the right.)
+  const wide = Math.min(FOOT.wide, w * 0.3), high = Math.min(FOOT.high, h * 0.3);
+  let go = Infinity;
+  for (const [ox, oy, far] of [[-1, 0, -l], [1, 0, r], [0, -1, -t], [0, 1, b], [-high, wide, wide * (b - high) - high * l], [high, wide, wide * (b - high) + high * r]] as const) {
+    const out = dx * ox + dy * oy;
+    if (out > 1e-6) go = Math.min(go, Math.max(0, (far - sx * ox - sy * oy) / out));
+  }
+  return { x: sx + dx * go, y: sy + dy * go, dx, dy };
+}
+
+interface At {
+  x: number;
+  y: number;
+  turn: number;
+  on: boolean;
 }
 
 interface State {
@@ -40,25 +68,69 @@ interface State {
   far: HTMLElement | null;
   goal: Goal | null;
   readIn: number;
+  /** The way to it over the water, and one being laid to take its place (the place moved, a pier was built). */
+  way: GoalWay | null;
+  next: GoalWay | null;
+  to: { x: number; z: number } | null;
+  /** How far the pin still stands from where it points (it glides there). */
+  off: { x: number; y: number; turn: number };
+  /** Where it pointed last. */
+  at: At | null;
   drawn: string;
+}
+
+/** Adds to `off` what keeps the pin where it stood as where it points changes from `was` to `now`. */
+function glide(off: State['off'], was: At, now: At): void {
+  off.x += was.x - now.x;
+  off.y += was.y - now.y;
+  off.turn += was.turn - now.turn;
+  off.turn = Math.atan2(Math.sin(off.turn), Math.cos(off.turn));
 }
 
 export default defineSystem<State>({
   id: 'lights.sea.goal-arrow',
   order: 48,
-  create: (ctx) => ({ stage: ctx.stage, el: null, pin: null, far: null, goal: null, readIn: 0, drawn: '' }),
+  create: (ctx) => ({ stage: ctx.stage, el: null, pin: null, far: null, goal: null, readIn: 0, way: null, next: null, to: null, off: { x: 0, y: 0, turn: 0 }, at: null, drawn: '' }),
   update(st, dt) {
     if (typeof document === 'undefined') return;
     const sea = seaOf(st.stage), v = sea?.voyage, view = appView(), eye = (view?.getEyeCamera?.() ?? null) as EyePose | null;
     // (The small chart stands exactly while she steers: not in a glide, a film, a flight, or behind the world map.)
     const chart = theOne('[data-ui="helm-chart"]');
     const steering = !!v?.helm && !!eye && !!view?.canvas && !!chart && !chart.hidden && !sea?.underFire && !raceNow();
+    const w = view?.canvas?.clientWidth ?? 0, h = view?.canvas?.clientHeight ?? 0;
+    /** Where it stands for what is known now. */
+    const stand = (): At | null => {
+      if (!st.goal || !st.way) return null;
+      const over = st.to ? null : pinOver(eye!, st.goal.x, st.goal.z, w, h), to = st.to ?? st.goal;
+      if (over) return { ...over, on: true, turn: 0 };
+      const p = pinToward(eye!, v!.boat, to.x, to.z, w, h);
+      return { x: p.x, y: p.y, on: false, turn: tipTo(p.dx, p.dy) };
+    };
     if ((st.readIn -= dt) <= 0) {
       st.readIn = ARROW.every;
+      const was = steering ? stand() : null, id = st.goal?.id;
       st.goal = steering ? (goalsOf(st.stage, v.boat)[0] ?? null) : null;
+      if (st.goal) {
+        const g = st.goal, solid = v!.solid;
+        const fits = (way: GoalWay | null): boolean => !!way && way.solid === solid && Math.hypot(way.goal.x - g.x, way.goal.z - g.z) <= MOVED;
+        if (id !== g.id && !fits(st.way)) st.way = null;
+        if (!fits(st.way) && !fits(st.next)) st.next = new GoalWay({ x: g.x, z: g.z }, solid);
+        st.to = st.way?.from(v!.boat, g) ?? null;
+        const now = stand();
+        if (was && now && id === g.id && st.el && !st.el.hidden) glide(st.off, was, now);
+        else st.off = { x: 0, y: 0, turn: 0 };
+        st.at = now;
+      } else if (!v?.helm) st.way = st.next = null;
     }
-    const g = steering ? st.goal : null, d = g ? Math.hypot(g.x - v!.boat.x, g.z - v!.boat.z) : 0;
-    if (!g || d < ARROW.there) {
+    // (Laid on a slice at a time; done, it is only read.)
+    if (steering && st.goal) {
+      if (st.next) {
+        if (st.next.lay(v!.boat)) [st.way, st.next, st.readIn] = [st.next, null, 0];
+      } else st.way?.lay(v!.boat);
+    }
+    const g = steering ? st.goal : null, d = g ? Math.hypot(g.x - v!.boat.x, g.z - v!.boat.z) : 0, at = g ? stand() : null;
+    if (!g || !at || d < ARROW.there) {
+      st.at = null;
       if (st.el && !st.el.hidden) st.el.hidden = true;
       return;
     }
@@ -73,16 +145,20 @@ export default defineSystem<State>({
       Object.assign(st, { el, pin: el.querySelector('svg'), far: el.querySelector('span'), drawn: '' });
     }
     st.el!.hidden = false;
-    const at = arrowAt(eye!, g.x, g.z, view!.canvas!.clientWidth, view!.canvas!.clientHeight);
+    // (The view turned the place in or out of it.)
+    if (st.at && st.at.on !== at.on) glide(st.off, st.at, at);
+    st.at = at;
+    const slow = Math.exp(-dt / GLIDE);
+    for (const k of ['x', 'y', 'turn'] as const) st.off[k] = Math.abs(st.off[k] * slow) < 0.01 ? 0 : st.off[k] * slow;
+    const x = at.x + st.off.x, y = at.y + st.off.y, turn = at.turn + st.off.turn;
     const words = lines.line('chart.far', { n: Math.round((d * ARROW.metres) / 10) * 10 });
-    const turn = at.on ? 0 : tipTo(at.dx, at.dy);
-    const key = `${at.x.toFixed(1)},${at.y.toFixed(1)},${turn.toFixed(2)},${words}`;
+    const key = `${x.toFixed(1)},${y.toFixed(1)},${turn.toFixed(2)},${words}`;
     if (key === st.drawn) return;
     st.drawn = key;
-    st.el!.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+    st.el!.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     st.pin!.style.transform = `rotate(${turn.toFixed(2)}rad)`;
-    // (Under a pin at the edge, over one on its place.)
-    st.far!.style.transform = at.on ? 'translate(0, -32px)' : `translate(${(-at.dx * 8).toFixed(0)}px, 22px)`;
+    // (Under a pin at the edge, or its round end where its tip is up; over one on its place, and one that points down the view.)
+    st.far!.style.transform = at.on || Math.cos(turn) > 0.5 ? 'translate(0, -32px)' : `translate(${(Math.sin(turn) * 8).toFixed(0)}px, ${(22 - 12 * Math.min(0, Math.cos(turn))).toFixed(0)}px)`;
     if (st.far!.textContent !== words) st.far!.textContent = words;
   },
   dispose(st) {

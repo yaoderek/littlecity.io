@@ -19,6 +19,8 @@ import { seaOf } from '../../sea/show';
 import { passLine } from '../../tag/passing';
 import { reefLook } from './reef.look';
 import lines from './reef.lines';
+import { phoneSized } from '@/life/quality';
+import { canWait } from '../../late';
 
 /** Seconds between two looks at her boat. */
 const LOOK = 0.25;
@@ -66,13 +68,15 @@ export default defineSystem<State>({
       for (const r of st.reefs) {
         const far = v ? off(r, v.boat.x, v.boat.z) : 0;
         let d = st.drawn.get(r.id);
-        if (far < SHOW && !d?.shown) {
+        if (far < SHOW && !d?.shown && !canWait(Math.min(r.box[2], Math.max(r.box[0], v?.boat.x ?? 0)), Math.min(r.box[3], Math.max(r.box[1], v?.boat.z ?? 0)))) {
           if (!d) st.drawn.set(r.id, (d = { mesh: null, shown: null }));
           d.mesh ??= reefLook((x, z) => (inColumnBounds(x, z) ? t.height[columnIndex(x, z)]! : 0), r.box, hash(0x5eef, r.id));
           d.shown = st.stage.spawnMesh(d.mesh, STILL);
         } else if (far > HIDE && d?.shown) {
           d.shown.release();
           d.shown = null;
+          // (A phone makes it again: a reef is five megabytes.)
+          if (phoneSized()) d.mesh = null;
         }
       }
     }

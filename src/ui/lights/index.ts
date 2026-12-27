@@ -801,6 +801,16 @@ export function createLightsUi(o: {
       reach: p && !p.dark && kind?.building ? { x: keyX(p.cell) + 0.5, z: keyZ(p.cell) + 0.5, r: (p.item === 'lighthouse' ? LIGHTHOUSE_REACH : SMALL_REACH) + 0.4 } : null,
     });
   };
+  /** (Home 41) How many yards of hers stood last frame (-1: not looked yet). */
+  let yardsWere = -1;
+  /** The piece in hand goes back on the bar, seen to go (Home 41). */
+  const putBack = (): void => {
+    if (!tray || !pieceHeld()) return;
+    const back = tray.el.querySelector<HTMLElement>(`.lc-item[data-item="${tray.state.item}"]`);
+    tray.setIdle(true);
+    back?.classList.add('lc-put-back');
+    back?.addEventListener('animationend', () => back.classList.remove('lc-put-back'), { once: true });
+  };
   /** (Slice 04f) A piece (or a tool) is in hand: a click places it, it never opens a building's card. Auto is "nothing". */
   const pieceHeld = (): boolean => !!tray && !tray.state.idle && tray.state.item !== 'auto';
   /** (Home 17) The axe is on: nothing in hand (or Auto), the town in view (not the map), no town's card open. */
@@ -1416,14 +1426,12 @@ export function createLightsUi(o: {
       const calls = guide?.calling() ?? null;
       if (calls !== calledFor) {
         calledFor = calls;
-        if (tray && calls !== null && CLICKS_TOWN.has(calls) && pieceHeld()) {
-          // (Home 41: seen to go: it drops back on its place on the bar.)
-          const back = tray.el.querySelector<HTMLElement>(`.lc-item[data-item="${tray.state.item}"]`);
-          tray.setIdle(true);
-          back?.classList.add('lc-put-back');
-          back?.addEventListener('animationend', () => back.classList.remove('lc-put-back'), { once: true });
-        }
+        if (calls !== null && CLICKS_TOWN.has(calls)) putBack();
       }
+      // (Home 41) Her first yard stands: what comes next is a click on it. With the Dock still in hand that click laid one more.
+      const yards = empire().yards().length;
+      if (yards > 0 && yardsWere === 0 && tray?.state.item === 'dock') putBack();
+      yardsWere = yards;
       // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.
       // (Home 30) And the Plaza, as the guide offers a shop.
       const wants = guide?.calling() === 'bread-field' ? 'garden' : guide?.calling() === 'earn-shop' ? 'plaza' : guide?.sells() ? 'path' : null;

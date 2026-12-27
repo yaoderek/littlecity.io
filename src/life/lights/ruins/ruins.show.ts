@@ -26,6 +26,7 @@ import { capFor } from '../view';
 import { cutting, type Stone } from './pieces';
 import { giftLine } from './names';
 import { ruinsOf } from './ruins.rules';
+import { canWait } from '../late';
 
 /** The mending, seconds: the old walls down; the first stone up and the last (the lowest first); one stone's flight; the crown's fall, and the whole (src/app/lights.ts RUIN_UP_MS). */
 export const MEND = { down: 0.5, from: 0.1, to: 1.45, flight: 0.4, crown: 0.42, whole: 2.1 } as const;
@@ -370,7 +371,7 @@ function look(st: State): void {
     if (!f.what) continue;
     const s = host.rules.status(f.id), d = st.drawn.get(f.id);
     if (!d) {
-      if (s.found || host.mist(f.x, f.z) >= 1) st.drawn.set(f.id, draw(st, f, s.done));
+      if ((s.found || host.mist(f.x, f.z) >= 1) && !canWait(f.x, f.z)) st.drawn.set(f.id, draw(st, f, s.done));
     } else if (!s.done && rules?.lack(f.id, besideRuin(st.stage, f)) === null) begin(st, d);
     // (Mended by another hand than a click here, a scene's: it stands.)
     else if (s.done && d.t === null && d.old) stand(st, d);

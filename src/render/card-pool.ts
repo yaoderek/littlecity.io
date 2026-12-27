@@ -65,8 +65,18 @@ export class CardPool extends VertexPool {
   }
 
   override put(key: string, hash: number, mesh: MeshData, slot?: number): PoolEntry {
+    return this.putPacked(key, hash, this.pack(mesh), slot);
+  }
+
+  /** What an entry is made of (a pool that keeps it). */
+  madeOf(e: PoolEntry): Packed | undefined {
+    return this.kept?.get(e);
+  }
+
+  /** A mesh packed as the pool takes it: once for all that are made from it, where the pool keeps them. */
+  pack(mesh: MeshData): Packed {
     const had = this.kept ? packedOf.get(mesh) : undefined;
-    if (had) return this.putPacked(key, hash, had, slot);
+    if (had) return had;
     const n = mesh.position.length / 3, { min, max } = boundsOf(mesh.position);
     const packed: Packed = { count: n, position: mesh.position, normal: new Int8Array(n * 4), color: new Uint8Array(n * 4), ink: new Uint16Array(n * 2), mist: 0, min: [...min], max: [...max] };
     packed.mist = packRange(packed, 0, mesh, 0, n);
@@ -74,7 +84,7 @@ export class CardPool extends VertexPool {
       packedOf.set(mesh, packed);
       spend(mesh, packed);
     }
-    return this.putPacked(key, hash, packed, slot);
+    return packed;
   }
 
   /** (The arrays are the pool's until the next sync: not to be written, nor given to a worker.) */

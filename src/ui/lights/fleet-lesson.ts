@@ -145,13 +145,15 @@ export function createFleetLessonUi(o: {
     hideHand();
     light(null);
   };
+  /** (Home 41) A card is open: "Add her to your fleet" waits. The shipyard's said "Take the helm" beside it. */
+  const cardUp = (): boolean => !!root.parentElement?.querySelector('.lc-lights-card:not([hidden])');
   const joining = (): boolean => (lessonOf(o.stage)?.joining ?? null) !== null;
 
   /** Step 1: her new ship at her berth. */
   const joinFrame = (map: boolean, dt: number): void => {
     const l = lessonOf(o.stage)!, id = l.joining!;
     // (Down the ways and to her berth first: a tag is not chased.)
-    const at = map || inJob() || lessonWaits(o.stage) || launchesOf(o.stage).some((x) => x.ship === id) || !shipsDrawn(o.stage).some((x) => x.id === id && x.doing !== 'plying') ? null : whereIs(id);
+    const at = map || cardUp() || inJob() || lessonWaits(o.stage) || launchesOf(o.stage).some((x) => x.ship === id) || !shipsDrawn(o.stage).some((x) => x.id === id && x.doing !== 'plying') ? null : whereIs(id);
     const p = at ? o.screen([at.x, SEA_Y + 3.4, at.z]) : null, on = !!p && onView(p);
     add.hidden = !on;
     light(on ? at : null);
