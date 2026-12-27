@@ -13,6 +13,42 @@
   ],
   "cards": [
     {
+      "id": "world-23",
+      "title": "A sea full of places",
+      "area": "World & sea",
+      "ref": "World 23",
+      "state": "building",
+      "what": "Bare islands become real ones, and there is life in the water between them.",
+      "links": []
+    },
+    {
+      "id": "look-09",
+      "title": "A clean picture",
+      "area": "Look & art",
+      "ref": "Look 09",
+      "state": "building",
+      "what": "Seams, cheap smoke, dead grey land, clashing colours and untidy cards, worst first.",
+      "links": []
+    },
+    {
+      "id": "platform-37",
+      "title": "Bug hunt",
+      "area": "Performance",
+      "ref": "Platform 37",
+      "state": "building",
+      "what": "Random play and odd moments, looking for what breaks. Saves above all.",
+      "links": []
+    },
+    {
+      "id": "home-41",
+      "title": "It explains itself",
+      "area": "Performance",
+      "ref": "Home 41",
+      "state": "building",
+      "what": "A new player's first hour, step by step: whatever is unclear or awkward gets fixed.",
+      "links": []
+    },
+    {
       "id": "world-22",
       "title": "The small lighthouses",
       "area": "World & sea",
