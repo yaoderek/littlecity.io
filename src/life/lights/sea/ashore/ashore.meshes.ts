@@ -135,7 +135,6 @@ function bones(b: MeshBuilder): void {
 }
 
 function stones(b: MeshBuilder): void {
-  b.with({ color: STONE2, pattern: PATTERN.stone, ink: 'slab' }, () => b.at(rotationZ(0.05), () => b.box([-0.52, -0.1, -0.66], [0.52, 1.62, -0.365])));
   b.add(carvedStoneMesh(), place(0, 0, -0.5, 0, 1.75));
   b.with({ color: STONE, pattern: PATTERN.stone, ink: 'ring' }, () => {
     for (const [x, z, h, lean] of [[-1.05, -0.35, 0.95, 0.06], [1.05, -0.3, 1.1, -0.08], [-1.15, 0.6, 0.7, 0.2], [1.1, 0.65, 0.55, -0.05]] as const)
