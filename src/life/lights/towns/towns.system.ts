@@ -66,7 +66,7 @@ const PUFF_LIFE = 13;
 const PUFF_RISE = 14;
 const PUFF_SIZE: readonly [number, number] = [1.3, 3.6];
 /** A shell's opacity at its fullest (a puff is three): low, so the puffs overlap into one soft column. */
-const SMOKE_THICK = 0.12;
+const SMOKE_THICK = 0.07;
 
 // ── banner ──
 /** The banner and its pole are drawn this much bigger than the home Flag's (it reads from the sea). */

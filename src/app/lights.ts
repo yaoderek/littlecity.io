@@ -45,7 +45,8 @@ import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, keptNear, LANDIN
 import { nearSoon } from './near-soon';
 import { geographySoon } from '@/world/big/geography/soon';
 import { settled } from '@/world/stands';
-import { readRecord, toRecord, type EmpireRecord } from '@/world/big/save';
+import { readRecord, toRecord } from '@/world/big/save';
+import { openShelf, UNREAD, type Shelf } from './shelf';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
 import monuments from '@/life/lights/wonders/mending/monuments.rules';
 import { pharosGround } from '@/life/lights/wonders/great-lighthouse';
@@ -57,57 +58,13 @@ import { beachKeepOff, postSpot } from '@/life/lights/home/market/spot';
 import { warmAudioAside } from '@/life/sound/context';
 import { soundOn } from '@/life/sound/volume';
 
-const DB = 'little-city-lights';
-const STORE = 'empires';
 const ID = 'main';
+export { openShelf, type Shelf };
 const TAB_CHANNEL = 'little-city-lights-tabs';
 /** A change is written this long after the last one (ms). */
 const SAVE_DELAY = 1000;
 /** Gold rises by itself: the empire is written at least this often while it changes (ms). */
 const SAVE_EVERY = 15_000;
-
-/** Where records are kept. Every call resolves; nothing here throws. */
-export interface Shelf {
-  get(id: string): Promise<unknown>;
-  put(rec: EmpireRecord | (Record<string, unknown> & { id: string })): Promise<boolean>;
-}
-
-const request = <T>(r: IDBRequest<T>): Promise<T> =>
-  new Promise((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  });
-
-/** The empire's own database, or null where the browser will not keep one (storage blocked). */
-export async function openShelf(idb: IDBFactory | null | undefined = globalThis.indexedDB): Promise<Shelf | null> {
-  try {
-    if (!idb) return null;
-    const open = idb.open(DB, 1);
-    open.onupgradeneeded = () => {
-      if (!open.result.objectStoreNames.contains(STORE)) open.result.createObjectStore(STORE, { keyPath: 'id' });
-    };
-    const db = await request(open);
-    return {
-      async get(id) {
-        try {
-          return (await request(db.transaction(STORE, 'readonly').objectStore(STORE).get(id))) ?? null;
-        } catch {
-          return null;
-        }
-      },
-      async put(rec) {
-        try {
-          await request(db.transaction(STORE, 'readwrite').objectStore(STORE).put(rec));
-          return true;
-        } catch {
-          return false;
-        }
-      },
-    };
-  } catch {
-    return null;
-  }
-}
 
 export interface LightsBoot {
   world: World;
@@ -267,20 +224,36 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
     say.push(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
     return await fresh(newSeed(), false, null);
   }
-  const rec = await shelf.get(save);
+  let rec = await shelf.get(save);
+  // (Platform 37) Never begun over one the browser could not read just now: played beside it, and never written.
+  if (rec === UNREAD) {
+    say.push(t('Your empire could not be read just now. It is safe: reload the page to try again. What you do here is not kept.'));
+    return await fresh(newSeed(), false, null);
+  }
   if (rec === null) return { ...(await fresh(newSeed(), true, shelf)), save };
   setMapSize(EMPIRE_SIZE);
-  const read = readRecord(rec);
+  /** Put aside untouched, and a new empire begun; not to be put aside (a full disk): left where it is, and nothing written over it. */
+  const putAside = async (): Promise<LightsBoot> => {
+    if (!(await shelf.put({ ...(rec as Record<string, unknown>), id: `${save}.kept.${now}` }))) {
+      say.push(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
+      return await fresh(newSeed(), false, null);
+    }
+    say.push(t('Your empire could not be opened. It is kept safe, and a new one has begun.'));
+    return { ...(await fresh(newSeed(), true, shelf)), save };
+  };
+  let read = readRecord(rec);
+  if (!read.ok && read.why === 'damaged') {
+    // (Platform 37) The one written just before it opens instead, if it can, the damaged one put aside first.
+    const before = await shelf.get(`${save}.prev`), was = readRecord(before);
+    if (was.ok && (await shelf.put({ ...(rec as Record<string, unknown>), id: `${save}.kept.${now}` }))) [rec, read] = [before, was];
+  }
   if (!read.ok) {
     if (read.why === 'newer') {
       // Never written over: opened as a throwaway beside it.
       say.push(t('This empire was saved by a newer Little City, so it will not be saved here.'));
       return await fresh(newSeed(), false, null);
     }
-    // Put aside untouched, and a new empire begun.
-    await shelf.put({ ...(rec as Record<string, unknown>), id: `${save}.kept.${now}` });
-    say.push(t('Your empire could not be opened. It is kept safe, and a new one has begun.'));
-    return { ...(await fresh(newSeed(), true, shelf)), save };
+    return await putAside();
   }
   // (Home 04: a save made before it has no `state.landing`, and its landing is shaped as it always was;
   // Platform 06: as they were saved, anything else as 1.)
@@ -289,9 +262,7 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   // in the middle: its town would stand in another region's water. It is put aside untouched, as one that cannot be
   // read is, and a new Empire begun (Derek's order: old Empire saves need not be kept).
   if (shape >= 4 && shape <= 6) {
-    await shelf.put({ ...(rec as Record<string, unknown>), id: `${save}.kept.${now}` });
-    say.push(t('Your empire could not be opened. It is kept safe, and a new one has begun.'));
-    return { ...(await fresh(newSeed(), true, shelf)), save };
+    return await putAside();
   }
   const g = await made(read.world.seed, shape);
   // (World 06) A save made on the chart before its outer sea last changed is laid anew round her
@@ -554,7 +525,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     };
     channel.postMessage({ id, tab });
   }
-  const write = (): void => {
+  /** She was told that it is not kept (once, till it is again). */
+  let refused = false;
+  /** `leaving`: the page may close now, so it goes in one piece, the one before it not kept again. */
+  const write = (leaving = false): void => {
     timer = null;
     const shelf = boot.shelf;
     if (!boot.keeps || takenOver || !shelf) return;
@@ -563,11 +537,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     changedSince = false;
     lastWrite = now();
     const rec = toRecord(id, contentOf(empire, monuments)?.stood(current) ?? current, boot.plan.size, boot.seen, boot.state, now(), groundOf(current, boot.state.empire as Record<string, unknown>, boot.terrain, boot.plan.size));
-    void (async () => {
-      const before = await shelf.get(id);
-      if (before) await shelf.put({ ...(before as Record<string, unknown>), id: `${id}.prev` });
-      if (!(await shelf.put(rec))) tell(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
-    })();
+    void shelf.put(rec, leaving ? undefined : `${id}.prev`).then((ok) => {
+      if (!ok && !refused) tell(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
+      refused = !ok;
+    });
   };
   // ── Defence owner (Stage 3): raids set out only in a game being played (the rules' touched) ──
   // Any input (a key, a press, the wheel; Home 33: the pointer moved) reports the seconds played so far: an idle game is never
@@ -631,7 +604,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       if (timer) clearTimeout(timer);
       // (What is written is of the town as it is.)
       lookNow();
-      write();
+      write(true);
     },
     get takenOver() {
       return takenOver;
@@ -671,6 +644,21 @@ export function skyStart(boot: Pick<LightsBoot, 'fresh' | 'state'>): { phase: nu
   const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1;
   if (sky && ok(sky.phase) && ok(sky.year)) return { phase: sky.phase, year: sky.year };
   return { phase: p.day.start + (p.day.end - p.day.start) * 0.35, year: SEASON.start };
+}
+
+/** As far from home (columns) as a view is opened on again: further out the land is not there yet as the page opens. */
+const LOOK_BACK = 60;
+/**
+ * (Home 41) Where she was looking when she left (`state.look`, kept by the shell as the sky is): a saved town opens there. Null: the
+ * opening view (a new empire, an old save, her view far out at sea or up on the map).
+ */
+export function lookedAt(boot: Pick<LightsBoot, 'fresh' | 'state' | 'plan'>): { yaw: number; pitch: number; zoom: number; target: [number, number, number] } | null {
+  const l = boot.state.look as { yaw?: unknown; pitch?: unknown; zoom?: unknown; x?: unknown; z?: unknown } | undefined;
+  const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  if (boot.fresh || !l || !ok(l.yaw) || !ok(l.pitch) || !ok(l.zoom) || !ok(l.x) || !ok(l.z)) return null;
+  const { fire } = boot.plan.landing;
+  if (l.zoom < 1 || l.zoom > 8 || Math.hypot(l.x - fire.x, l.z - fire.z) > LOOK_BACK) return null;
+  return { yaw: l.yaw, pitch: l.pitch, zoom: l.zoom, target: [l.x, 1, l.z] };
 }
 
 /** The part of the day at a phase of the loop, and how far through it (0–1): what the Empire is told each frame. */

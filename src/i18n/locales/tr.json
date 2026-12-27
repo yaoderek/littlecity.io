@@ -1,7 +1,8 @@
 {
   "This browser will not let the empire be saved, so it lasts only until you close the page.": "Bu tarayıcı imparatorluğun kaydedilmesine izin vermiyor, yani sayfayı kapatana kadar sürer.",
-  "This empire was saved by a newer Little City, so it will not be saved here.": "Bu imparatorluk daha yeni bir Little City ile kaydedilmiş, bu yüzden burada kaydedilmeyecek.",
+  "Your empire could not be read just now. It is safe: reload the page to try again. What you do here is not kept.": "İmparatorluğun şu anda okunamadı. Güvende: yeniden denemek için sayfayı yenile. Burada yaptıkların saklanmaz.",
   "Your empire could not be opened. It is kept safe, and a new one has begun.": "İmparatorluğun açılamadı. Güvenle saklanıyor ve yenisi başladı.",
+  "This empire was saved by a newer Little City, so it will not be saved here.": "Bu imparatorluk daha yeni bir Little City ile kaydedilmiş, bu yüzden burada kaydedilmeyecek.",
   "This empire is open in another tab. What you do here is not kept.": "Bu imparatorluk başka bir sekmede açık. Burada yaptıkların kaydedilmez.",
   "Little City: A hand-drawn city builder in your browser": "Little City: Tarayıcında elle çizilmiş bir şehir kurma oyunu",
   "My towns could not be written just now. The town you are on is still saved.": "Kasabalarım şu an kaydedilemedi. Açık olan kasaban yine de kayıtlı.",
@@ -321,13 +322,12 @@
   "Sail there": "Oraya yelken aç",
   "Build up the fire for {gold} gold: its light reaches further": "{gold} altına ateşi büyüt: ışığı daha uzağa ulaşır",
   "Next": "Sonraki",
-  "A trader is here! Tap the bubble to see what’s for sale.": "Bir tüccar geldi! Ne sattığını görmek için balona dokun.",
+  "A trader is here! See what’s for sale.": "Bir tüccar geldi! Ne sattığına bak.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Sisin içinden yağmacılar çıkacak. Kıyıya bir Top yerleştir.",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "{n} kişiye daha ev gerek. Tekneler boş evlere gelir."
   },
   "Bakery": "Fırın",
-  "No blocks left: fell a tree, discover a building, or buy some": "Blok kalmadı: bir ağaç kes, bir yapı keşfet ya da biraz satın al",
   "{n} blocks": {
     "one": "{n} blok",
     "other": "{n} blok"

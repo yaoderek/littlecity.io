@@ -6,6 +6,7 @@ import { resolveShape } from '@/resolve/index';
 import { RECORD_VERSION } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
 import type { ShapePlan } from '@/resolve/plan';
+import { UNREAD } from './shelf';
 import { bootLights, runLights, skyNow, skyStart, type LightsBoot, type Shelf } from './lights';
 
 afterAll(() => {
@@ -68,6 +69,33 @@ describe('the Empire shell', () => {
     runLights(n, n.world, seen(n), () => {}, () => 9);
     await settle();
     expect(newer.rows.get('main')).toEqual({ id: 'main', v: RECORD_VERSION + 1 });
+  });
+});
+
+describe('a save is never written over by a stumble of the browser (Platform 37)', () => {
+  const kept = { id: 'main', v: 1, seed: 'not a seed' };
+  test('one that could not be read just now is left alone, and the player told', async () => {
+    const shelf = memoryShelf();
+    shelf.rows.set('main', kept);
+    const b = (await bootLights(params('empire=1&seed=7'), 1, async () => ({ ...shelf, get: async () => UNREAD })))!;
+    expect(b.keeps).toBe(false);
+    expect(b.say.length).toBe(1);
+    runLights(b, b.world, seen(b), () => {}, () => 9).flush();
+    await settle();
+    expect([...shelf.rows]).toEqual([['main', kept]]);
+  });
+  test('a damaged one that cannot be put aside is not written over; with a sound one before it, that one opens', async () => {
+    const shelf = memoryShelf();
+    shelf.rows.set('main', kept);
+    expect((await bootLights(params('empire=1&seed=7'), 1, async () => ({ ...shelf, put: async () => false })))!.keeps).toBe(false);
+    const other = memoryShelf();
+    const b = (await bootLights(params('empire=1&seed=7'), 1, async () => other))!;
+    runLights(b, b.world, seen(b), () => {}, () => 9);
+    await settle();
+    shelf.rows.set('main.prev', { ...(other.rows.get('main') as object), id: 'main.prev' });
+    const back = (await bootLights(params('empire=1&seed=8'), 3, async () => shelf))!;
+    expect([back.fresh, back.keeps, back.world.seed]).toEqual([false, true, 7]);
+    expect(shelf.rows.get('main.kept.3')).toEqual({ ...kept, id: 'main.kept.3' });
   });
 });
 

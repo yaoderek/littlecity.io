@@ -15,17 +15,14 @@ import { SEA_Y } from '@/core/grid';
 import type { LifeStage } from '@/life/api';
 import lines from '@/life/lights/fighting/fleet-lesson/fleet-lesson.lines';
 import { LESSON_SHOW, lessonOf, lessonWaits } from '@/life/lights/fighting/fleet-lesson/fleet-lesson.show';
-import { hullBoxOf } from '@/life/lights/fighting/duel/duel.rules';
 import fleet, { type FleetShip, type FleetShipView } from '@/life/lights/fighting/fleet/fleet.rules';
-import '@/life/lights/fighting/fleet/pier-helm.css';
+import { glowFor } from '@/life/lights/fighting/fleet/pier-helm';
 import { fleetOf as shipsDrawn } from '@/life/lights/ships/fleet.system';
 import { launchesOf } from '@/life/lights/ships/yard.system';
-import { outline, type Pt } from '@/life/lights/sea/tag-spots';
 import { seaOf } from '@/life/lights/sea/show';
 import { actTag } from '@/life/lights/tag/tag';
 import { addTodos } from '@/life/lights/todo';
 import { inJob } from '@/life/lights/view';
-import { directionOf } from '@/empire/voyage/sailing';
 import { contentOf } from '@/empire/lights/shared/content';
 import { el } from '../dom';
 import { icon } from '../icons';
@@ -65,9 +62,11 @@ export function createFleetLessonUi(o: {
   add.classList.add('lc-fleet-lesson-add');
   const said = el('div', { class: 'lc-fleet-lesson-said', attrs: { 'data-ui': 'fleet-lesson-thanks', hidden: '' } }, [lines.line('fleet-lesson.thanks')]);
   const glow = document.createElementNS(NS, 'svg');
-  glow.setAttribute('class', 'lc-ship-glow');
-  glow.innerHTML = '<g><path class="lc-ship-glow-hull"/></g>';
-  const glowPath = glow.querySelector('path')!;
+  // (`lc-asks`: it glows by itself, no pointer on it: ./index.ts `noOtherTag`.)
+  glow.setAttribute('class', 'lc-ship-glow lc-asks');
+  glow.innerHTML = '<g></g>';
+  const glowIn = glow.querySelector('g')!;
+  let glowWas = '';
   const root = el('div', { class: 'lc-fleet-lesson', attrs: { 'data-ui': 'fleet-lesson', 'data-ui-keep': '' } });
   root.append(glow, said, add, finger, note);
 
@@ -125,10 +124,8 @@ export function createFleetLessonUi(o: {
   const light = (s: { x: number; z: number; heading: number; kind: string } | null): void => {
     glow.classList.toggle('lc-ship-glow-on', !!s);
     if (!s) return;
-    const [ux, uz] = directionOf(s.heading), [long, beam] = hullBoxOf(s), half = long / 2, wide = beam / 2, pts: Pt[] = [];
-    for (const [k, w, y] of [[1, 0, 0.1], [1, 0, 0.8], [0.5, 1, 0], [0.5, -1, 0], [-1, 1, 0], [-1, -1, 0], [-1, 1, 0.9], [-1, -1, 0.9], [0.15, 0, 3], [-0.4, 0, 2.5]] as const)
-      pts.push([...o.screen([s.x + ux * half * k - uz * wide * w, SEA_Y + y, s.z + uz * half * k + ux * wide * w])] as unknown as Pt);
-    glowPath.setAttribute('d', `M${outline(pts).map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}Z`);
+    const html = glowFor(s, o.screen);
+    if (html !== glowWas) glowIn.innerHTML = glowWas = html;
   };
   /** A ship of hers where she is drawn. */
   const whereIs = (ship: FleetShip): { x: number; z: number; heading: number; kind: string } | null => {

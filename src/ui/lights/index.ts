@@ -29,6 +29,7 @@ import type { Vec3 } from '@/core/mat4';
 import type { CameraPose } from '@/render/api';
 import { flatStart, mapEnter } from '@/render/sea/plan';
 import { createLightsTray, type LightsTray } from './tray';
+import { noBlocksText, outOfBlocks, shortText } from './short';
 import { createFirePill, type FirePill } from './fire';
 import { createFirelight, type Firelight } from './firelight';
 import { createPencilPicture } from './pencil';
@@ -249,7 +250,7 @@ export interface LightsUi {
   /** (Home 33) The shipyard's card (the shell's), on the yard of this key. */
   openYard?: (key: string) => boolean;
   /** (Home 31) The ship menu (ship, shop, fleet, trade), the shell's: whether she has a ship, and opened on its last tab or put away. */
-  shipMenu?: { ready(): boolean; toggle(): void };
+  shipMenu?: { ready(): boolean; toggle(): void; close(): void };
   /** (Sea 28) A click at (x, y) on a pale square of the shipyard's part, the piece in hand: every cell of the part to lay (../guide). */
   partRun?(x: number, y: number): CellKey[] | null;
   /**
@@ -354,9 +355,9 @@ export function createLightsUi(o: {
         empire: () => empire() as unknown as FireEmpire,
         worldToScreen: (p) => view.worldToScreen(p),
         fed: (light) => o.host.fireFed?.(light),
-        short: (x, y) => {
+        short: (x, y, price) => {
           count.bump(false);
-          o.say(t('Not enough gold'), x, y);
+          o.say(shortText(empire(), price), x, y);
           track('empire_refused', { why: 'fire' });
         },
         track,
@@ -504,7 +505,6 @@ export function createLightsUi(o: {
   };
   /** Each power's held count last frame: one spent to none puts the tool down (the hand is empty). */
   const heldWas = new Map<string, number>();
-  const quietHand = false;
 
   // (Fighting 30: Automend is bought and switched there.)
   const gold = createGoldCard(empire, () => {
@@ -786,7 +786,8 @@ export function createLightsUi(o: {
   /** (Slice 04f) A piece (or a tool) is in hand: a click places it, it never opens a building's card. Auto is "nothing". */
   const pieceHeld = (): boolean => !!tray && !tray.state.idle && tray.state.item !== 'auto';
   /** (Home 17) The axe is on: nothing in hand (or Auto), the town in view (not the map), no town's card open. */
-  const axeOn = (): boolean => !!felling && !pieceHeld() && !isMap() && (towns?.open ?? null) === null;
+  /** (Home 41: with no Block left for the piece in hand a tree is still hers to chop: the note asks for it.) */
+  const axeOn = (): boolean => !!felling && (!pieceHeld() || outOfBlocks(empire(), tray!.state.item)) && !isMap() && (towns?.open ?? null) === null;
   /** (Platform 13) Would a click at this point of the canvas act on something of the town's (nothing done now)? */
   const pointerTakes = (x: number, y: number): boolean => {
     // (Held as a click is: anything but a mischief tool lets the town's taps take the click first, ../interface.ts
@@ -848,9 +849,9 @@ export function createLightsUi(o: {
   // (Fighting 40) A gun's tag has its upgrade on it, and pointing at one shows its reach.
   /** The building of hers the pointer is on (its tag is up). */
   let gunPointed: CellKey | null = null;
-  const guns: GunOffers | null = view ? createGunOffers({ empire, stage: view.stage, game: o.game, short: () => (count.bump(false), pointer && o.say(t('Not enough gold'), pointer.x, pointer.y)), track }) : null;
+  const guns: GunOffers | null = view ? createGunOffers({ empire, stage: view.stage, game: o.game, short: (price) => (count.bump(false), pointer && o.say(shortText(empire(), price), pointer.x, pointer.y)), track }) : null;
   const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ offer: (c) => guns?.offer(c) ?? null, pointed: (c) => ((gunPointed = c), guns?.pointed(c)), empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
-  const noOtherTag = (): boolean => document.querySelector('.lc-yard-tag:not([hidden]):not(.lc-tells), .lc-ship-glow-on') === null;
+  const noOtherTag = (): boolean => document.querySelector('.lc-yard-tag:not([hidden]):not(.lc-tells), .lc-ship-glow-on:not(.lc-asks)') === null;
   const great: GreatUi | null = view
     ? createGreatUi({
         empire,
@@ -1109,7 +1110,7 @@ export function createLightsUi(o: {
         refusal = { why: 'special', piece };
         return false;
       }
-      refusal = { why: 'blocks' };
+      refusal = !r.ok && r.why === 'gold' ? { why: 'gold', price: empire().bridgePrice?.(edits) ?? 0 } : { why: 'blocks' };
       return false;
     },
     startLength: (item) => START_LENGTH[item] ?? null,
@@ -1213,16 +1214,19 @@ export function createLightsUi(o: {
       if (r.why === 'blocks') {
         // The ghost already said no; the count shakes, and its tag opens to buy more.
         lightsTray.shake();
-        o.say(t('No blocks left: fell a tree, discover a building, or buy some'), x, y);
+        o.say(noBlocksText(lightsTray.count.classList.contains('lc-priced')), x, y);
       } else {
-        lightsTray.shakePrice(r.piece);
+        const piece = r.why === 'gold' ? 'dock' : r.piece;
+        lightsTray.shakePrice(piece);
         count.bump(false);
-        o.say(t('Not enough gold'), x, y);
+        o.say(shortText(empire(), r.why === 'gold' ? r.price : (empire().specials().find((s) => s.piece === piece)?.price ?? 0)), x, y);
       }
       track('empire_refused', { why: r.why });
       return true;
     },
     tap(stage, ray) {
+      // (Home 41) A click on the town puts the ship menu away, as it does every card (one on a ship opens hers after).
+      api.shipMenu?.close();
       // (Slice 04f) With a piece in hand a building's card is not opened: the click places the piece.
       if (townTap(stage, ray, pieceHeld())) {
         hush = pointer;
@@ -1388,7 +1392,13 @@ export function createLightsUi(o: {
       const calls = guide?.calling() ?? null;
       if (calls !== calledFor) {
         calledFor = calls;
-        if (calls !== null && CLICKS_TOWN.has(calls) && pieceHeld()) tray?.setIdle(true);
+        if (tray && calls !== null && CLICKS_TOWN.has(calls) && pieceHeld()) {
+          // (Home 41: seen to go: it drops back on its place on the bar.)
+          const back = tray.el.querySelector<HTMLElement>(`.lc-item[data-item="${tray.state.item}"]`);
+          tray.setIdle(true);
+          back?.classList.add('lc-put-back');
+          back?.addEventListener('animationend', () => back.classList.remove('lc-put-back'), { once: true });
+        }
       }
       // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.
       // (Home 30) And the Plaza, as the guide offers a shop.
@@ -1447,9 +1457,8 @@ export function createLightsUi(o: {
       }
     },
     get quietHand() {
-      // (Slice 04f) Nor while the guide's note is up: opening a drawer to the piece it points at put the hand down, and
-      // "Nothing in hand" hid the note and the hand just as they moved on to that piece (the Tree in Nature).
-      return quietHand || !!guide?.asking() || !!raidTools?.teaching;
+      // (Home 41) Never said here: it came up as she only looked into another tab, and the bar shows what is in hand.
+      return true;
     },
     debug: () => ({ ...count.debug(), ...lightsTray.debug(), card: gold.isOpen ? 'gold' : almanac.isOpen ? 'almanac' : null, fire: o.host.guide?.fire ?? null }),
     dispose() {
