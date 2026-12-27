@@ -14,6 +14,9 @@ import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { seaOf } from '@/life/lights/sea/show';
 import { appView } from '@/life/lights/view';
+import { ask, asking, unask } from '../ask/ask';
+import askLines from '../ask/ask.lines';
+import { atHelm } from '../at-helm/at-helm';
 import chainLines from './chain.lines';
 import { nameOf } from './chain';
 import './lighting.css';
@@ -71,6 +74,7 @@ function dropCard(st: State, now = false): void {
   const el = st.card;
   if (!el) return;
   st.card = null;
+  unask('light-won');
   if (st.fade) clearTimeout(st.fade);
   st.fade = null;
   if (now) return el.remove();
@@ -96,6 +100,7 @@ function showCard(st: State, f: Film): void {
   el.querySelector('.lc-light-won-words')!.textContent = f.wakes ? chainLines.line('chain.wakes') : powerLines.line(`power.${power.power}`);
   at.appendChild(el);
   st.card = el;
+  if (atHelm()) ask('light-won', { words: askLines.line('ask.continue'), act: () => (st.film ? end(st) : dropCard(st)) });
   st.fade = setTimeout(() => dropCard(st), FILM.card * 1000);
 }
 
@@ -159,6 +164,8 @@ function listen(st: State, e: Empire | null): void {
   if (typeof window === 'undefined') return;
   // (Not the key that lit it, still held.)
   const skip = (ev: Event): void => {
+    // (E while it is asked for is the answer's own: ../ask/ask.ts.)
+    if (asking() && (ev instanceof KeyboardEvent ? /^(KeyE|Enter)$/.test(ev.code) : ev.target instanceof Element && !!ev.target.closest('.lc-ask'))) return;
     if (st.film && st.film.t > 0.4 && !(ev as KeyboardEvent).repeat) end(st);
   };
   window.addEventListener('keydown', skip, true);

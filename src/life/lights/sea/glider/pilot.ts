@@ -93,8 +93,8 @@ export interface GliderHost extends Pick<PilotHost, 'stage' | 'size' | 'height' 
   /** A bomb comes down here. */
   bomb(p: { x: number; y: number; z: number; dir: [number, number]; struck: Touched }): void;
   back(how: Back): void;
-  /** The flight is over: the view goes home. */
-  home(): void;
+  /** The flight is over: the view goes home. `on`: the ship of hers it came down on. */
+  home(on: string | null): void;
 }
 export interface GliderPilot {
   readonly on: Aloft | null;
@@ -132,7 +132,7 @@ export function createGliderPilot(host: GliderHost): GliderPilot {
     const o = mine.on;
     mine.on = first = last = joinFrom = null;
     host.back(o.how ?? (o.shot ? 'shot' : 'sea'));
-    host.home();
+    host.home(o.on);
   };
   const to = (o: Aloft, phase: Aloft['phase']): void => void Object.assign(o, { phase, t: 0, mark: null });
   /** The guns that see it lay ahead of it, and miss by a little if it turns; one through its canvas brings it down. */

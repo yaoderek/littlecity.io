@@ -32,6 +32,7 @@ import type { Film, FilmKit, Place, Playing } from './film';
 import lines from './films.lines';
 import rules, { type Films } from './films.rules';
 import { FAR_OFF, FLIGHT, flight, flightSeconds, orbitOf, overland, paceAt, smooth, softer, stillToGo } from './flight';
+import { t } from '@/i18n';
 import { guardHands } from './guard';
 import { craftNow, StandIn, type HerCraft } from './her';
 import { setFilmHolds, setFilmPace, setFilmShown, setFilmWater } from './hold';
@@ -199,7 +200,7 @@ function begin(st: State, films: Films, film: Film, place: Place, again: HerCraf
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, helm = atHelm();
   const reel: Reel = {
     film, place: { ...place }, again: !!again, way: lessMotion() ? 'fade' : 'flight', phase: 'in', pt: 0, t: 0, in: 0, out: 0, from: 1, town: null, map: false, far: false, drift: null,
-    frame: { ...place, side: 1 }, playing: null, shots: [], over: mountOverlay(document.body, getComputedStyle(ui).fontFamily, lines.line(touch ? 'films.skip-tap' : 'films.skip')),
+    frame: { ...place, side: 1 }, playing: null, shots: [], over: mountOverlay(document.body, getComputedStyle(ui).fontFamily, touch ? lines.line('films.skip-tap') : t('Skip')),
     free: null, skipped: false, title: '', camera: null, eye: false, craft: again, her: null, kit: null,
   };
   if (!again) films.begin(film.id, { ...place, ...craftNow(k.voyage) });

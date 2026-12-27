@@ -1620,10 +1620,29 @@ function census(name: string): void {
   if (name) c.part(name, t - censusAt);
   censusAt = t;
 }
+/**
+ * (Platform 37) Empire: a frame that throws is told of and the next is drawn all the same. The next was asked for at the
+ * end of each, so one throw anywhere in it stopped the whole game for good.
+ */
+const thrown = new Set<string>();
+const nextFrame = lightsBoot ? (now: number): void => {
+  try {
+    frame(now);
+  } catch (error) {
+    const what = String((error as Error | null)?.stack ?? error);
+    if (thrown.size < 20 && !thrown.has(what)) {
+      thrown.add(what);
+      reportError(error);
+    }
+    inFrame = false;
+    frameEnds();
+    requestAnimationFrame(nextFrame);
+  }
+} : frame;
 function frame(now: number): void {
   // (Platform 33) Not every refresh of a fast screen has a frame drawn at it (the pacer's even beat).
   if (pacer && !pacer.beat(now)) {
-    requestAnimationFrame(frame);
+    requestAnimationFrame(nextFrame);
     return;
   }
   const frameFrom = performance.now();
@@ -1963,7 +1982,7 @@ function frame(now: number): void {
   inFrame = false;
   frameEnds();
   frameWork = performance.now() - frameFrom;
-  requestAnimationFrame(frame);
+  requestAnimationFrame(nextFrame);
 }
 // (Platform 33) The world is made: from here on an edit is laid over it, not written into a copy of it.
 layerEdits(true);
@@ -1973,7 +1992,7 @@ if (lightsBoot) {
 }
 // (Platform 33) Empire: the helm, the piece in hand, the map, the rain are drawn once behind the loader.
 if (lightsBoot) view.drawAhead?.({ hover: matchMedia('(hover: hover)').matches });
-requestAnimationFrame(frame);
+requestAnimationFrame(nextFrame);
 // The Lights, until the Light owner's mask exists: ?size=256&mist=1 lays the mist over the one world with a
 // stand-in light (clear within 30 columns of the view's first middle), for looking at it.
 if (oneWorldSize && params.has('mist')) {

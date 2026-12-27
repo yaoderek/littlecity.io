@@ -66,6 +66,7 @@ import fleetRules, { type FleetShipView } from '@/life/lights/fighting/fleet/fle
 import homewardRules from '@/life/lights/fighting/fleet/homeward.rules';
 import { HAMMER, hullBar, wholeOf } from '@/life/lights/fighting/mends/hull-bar';
 import { homeAct, homeState, homeWord } from '@/life/lights/fighting/fleet/home-acts';
+import { askClose, unask } from '@/life/lights/ask/ask';
 import { actTag, type How } from '@/life/lights/tag/tag';
 import homeLines from '@/life/lights/fighting/fleet/homeward.lines';
 import sellRules from '@/life/lights/ships/sell.rules';
@@ -1224,6 +1225,7 @@ export function createDockUi(o: {
       lastTab = tabNow() ?? lastTab;
       open = null;
       asked = false;
+      unask('ship-menu');
       card.classList.remove('lc-dock-asked');
       setHidden(card, true);
       return true;
@@ -1246,6 +1248,9 @@ export function createDockUi(o: {
       fillPurse(helm);
       fill();
       if (open) place();
+      // (Home 41) At a helm it waits for her: E puts it away, and says so.
+      if (helm && open) askClose('ship-menu', () => void api.close());
+      else unask('ship-menu');
     },
     debug() {
       return { open, tab: tabNow(), rows: [...body.querySelectorAll('.lc-deal, p')].map((d) => d.textContent ?? ''), hover: hoverEl.hidden ? null : (hoverEl.dataset.ship ?? null) };

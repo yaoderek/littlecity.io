@@ -28,6 +28,7 @@ import { Fx, smoke } from '@/life/lights/sea/acts/gun.show';
 import { seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
 import { facingCamera } from '@/life/lights/view';
+import { readySmall } from '@/life/lights/fighting/blast/small/small.show';
 import { smallNuke } from '@/life/lights/sea/mortar/mortar.show';
 import { flameMesh, smokeMesh } from '@/life/mischief/meshes';
 import { place } from '@/life/motion/pose';
@@ -182,6 +183,7 @@ function fired(st: State, b: AttackBall, signals: Signals): Flying {
  * closing on the spot as it falls. (White: red on the water is theirs, coming down on her.)
  */
 function shell(st: State, f: Flying, b: AttackBall, u: number): void {
+  readySmall(st.stage);
   const d = Math.hypot(b.to.x - f.from.x, b.to.z - f.from.z), high = 3 + d * 0.34;
   const at = (k: number): [number, number, number] => [f.from.x + (b.to.x - f.from.x) * k, f.from.y + (b.to.y - f.from.y) * k + 4 * k * (1 - k) * high, f.from.z + (b.to.z - f.from.z) * k];
   const [x, y, z] = at(u);
