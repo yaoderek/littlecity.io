@@ -183,7 +183,7 @@ if __name__ == '__main__':
     with49('some roads, now'); with49('some roads, sails 35%, now', sail=.35)
     # (Sea 51) A chest on an ordinary island's shore, once each: how many lie in each water (seed 7), and what one pays (pay.ts `ashore`).
     print('\nSea 51. Chests on the ordinary islands')
-    CHESTS, ASHORE = (4, 3, 4, 1, 6), (60, 130, 270, 600, 1200)
+    CHESTS, ASHORE = (3, 3, 4, 1, 6), (60, 130, 270, 600, 1200)
     print('in all', sum(n * g for n, g in zip(CHESTS, ASHORE)), 'gold')
     ONCE = tuple(a + n * g for a, n, g in zip(ONCE, CHESTS, ASHORE)); FIND = tuple(f + g // 2 for f, g in zip(FIND, ASHORE))
     with49('some roads, now'); with49('some roads, sails 35%, now', sail=.35)

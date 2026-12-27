@@ -53,7 +53,7 @@ Send part 1 with the near sea first, with a strip of pictures of the moment, bef
 - **Names on the maps** are laid together, by rank: none over another or over a mark.
 
 ## Result, the islands' one thing each (Sea 51, 2026-12-27, on World 23's islands)
-- **Which:** `SUITS` in `ashore.rules.ts`, by what the island is and by the seed; the same thing is kept from standing twice within 90 columns where it can be. Seed 7, 112 islands: 18 chests, 18 wrecks, 4 hermits, 4 villages of two huts, and 68 that are only a sight (camp, flag, seals, whale's bones, old stones, an arch, a boat drawn up). The 20 without room have their wreck or chest just off the shore.
+- **Which:** `SUITS` in `ashore.rules.ts`, by what the island is and by the seed; the same thing is kept from standing twice within 90 columns where it can be. Seed 7, 112 islands: 17 chests, 18 wrecks, 5 hermits, 4 villages of two huts, and 68 that are only a sight (camp, flag, seals, whale's bones, old stones, an arch, a boat drawn up). The 19 without room have their wreck or chest just off the shore.
 - **One press:** near it, E at the foot of the screen: a chest gives gold (`PAY.ashore`), a hermit a chart of an area not found yet (none left: a treasure map, then rockets or spears), a village two rockets or two spears. It comes to her as a wreck's thing does. A wreck cast up is one of the wrecks (Sea 50). Once each; it all stays to be seen.
 - **Drawn over the islands, not built into them:** no save and no land changes. An Empire from before landing 13 has none. Where a player has built on the place, nothing is drawn or asked.
 - Scenes `ashore-chest`, `ashore-hermit`, `ashore-village`, `ashore-bones` (`&stop=` any other, `&nth=`, `&afloat=0`).

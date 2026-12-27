@@ -24,9 +24,9 @@ import { treasureOf } from '../treasure/treasure.rules';
 import { shipOf, wrecksIn, WRECKS } from '../wrecks/wrecks.rules';
 
 export const ASHORE = {
-  /** Columns from it at which E is hers, on the land and off the shore; and at which a wreck on the land gives. */
+  /** Columns from it at which E is hers, on the land and off the shore (a wreck there too); and at which a wreck on the land gives. */
   reach: 11,
-  afloat: 6,
+  afloat: 8,
   wreck: 9,
   /** Columns within which the same thing never stands twice. */
   apart: 90,
@@ -132,7 +132,7 @@ export default defineRules<{ done: string[] }, Ashore>({
         if (!isles || begun === isles) return;
         begun = isles;
         stops = layStops(seed, isles, home, (x, z, r) => (r > 0 ? wet(ctx, x, z, r) : !ctx.isWater || ctx.isWater(Math.floor(x), Math.floor(z))));
-        const wrecks = stops.filter((q) => q.what === 'wreck').map((q) => ({ id: q.id, ship: shipOf(q.id), x: q.x, z: q.z, reach: q.afloat ? WRECKS.reach : ASHORE.wreck, y: top(q.x, q.z) + 0.55 }));
+        const wrecks = stops.filter((q) => q.what === 'wreck').map((q) => ({ id: q.id, ship: shipOf(q.id), x: q.x, z: q.z, reach: q.afloat ? ASHORE.afloat : ASHORE.wreck, y: top(q.x, q.z) + 0.55 }));
         wrecksIn(ctx)?.also({
           standing: () => wrecks.filter((w) => !done(w.id)),
           finish(id) {
