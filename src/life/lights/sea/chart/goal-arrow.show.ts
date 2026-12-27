@@ -74,6 +74,8 @@ interface State {
   to: { x: number; z: number } | null;
   /** How far the pin still stands from where it points (it glides there). */
   off: { x: number; y: number; turn: number };
+  /** Where it pointed last. */
+  at: At | null;
   drawn: string;
 }
 
@@ -88,7 +90,7 @@ function glide(off: State['off'], was: At, now: At): void {
 export default defineSystem<State>({
   id: 'lights.sea.goal-arrow',
   order: 48,
-  create: (ctx) => ({ stage: ctx.stage, el: null, pin: null, far: null, goal: null, readIn: 0, way: null, next: null, to: null, off: { x: 0, y: 0, turn: 0 }, drawn: '' }),
+  create: (ctx) => ({ stage: ctx.stage, el: null, pin: null, far: null, goal: null, readIn: 0, way: null, next: null, to: null, off: { x: 0, y: 0, turn: 0 }, at: null, drawn: '' }),
   update(st, dt) {
     if (typeof document === 'undefined') return;
     const sea = seaOf(st.stage), v = sea?.voyage, view = appView(), eye = (view?.getEyeCamera?.() ?? null) as EyePose | null;
@@ -117,6 +119,7 @@ export default defineSystem<State>({
         const now = stand();
         if (was && now && id === g.id && st.el && !st.el.hidden) glide(st.off, was, now);
         else st.off = { x: 0, y: 0, turn: 0 };
+        st.at = now;
       } else if (!v?.helm) st.way = st.next = null;
     }
     // (Laid on a slice at a time; done, it is only read.)
@@ -127,6 +130,7 @@ export default defineSystem<State>({
     }
     const g = steering ? st.goal : null, d = g ? Math.hypot(g.x - v!.boat.x, g.z - v!.boat.z) : 0, at = g ? stand() : null;
     if (!g || !at || d < ARROW.there) {
+      st.at = null;
       if (st.el && !st.el.hidden) st.el.hidden = true;
       return;
     }
@@ -141,6 +145,9 @@ export default defineSystem<State>({
       Object.assign(st, { el, pin: el.querySelector('svg'), far: el.querySelector('span'), drawn: '' });
     }
     st.el!.hidden = false;
+    // (The view turned the place in or out of it.)
+    if (st.at && st.at.on !== at.on) glide(st.off, st.at, at);
+    st.at = at;
     const slow = Math.exp(-dt / GLIDE);
     for (const k of ['x', 'y', 'turn'] as const) st.off[k] = Math.abs(st.off[k] * slow) < 0.01 ? 0 : st.off[k] * slow;
     const x = at.x + st.off.x, y = at.y + st.off.y, turn = at.turn + st.off.turn;
