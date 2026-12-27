@@ -27,10 +27,6 @@ export interface ActTarget {
   reach: number;
   /** (Sea 39) Offered from any distance too, while the player points at it (`offered`'s `far`). */
   point?: boolean;
-  /** (Sea 50) What is offered hangs in the air by her: its word at this height, and no ring on the water. */
-  y?: number;
-  /** (Sea 50) It goes in a few seconds: offered before anything else in reach, however near. */
-  first?: boolean;
   /** The ring's radius on the water (columns). Left out: 1.5. */
   r?: number;
   /** A foe (a bandit sloop, a serpent): what the gun is offered on. */
@@ -145,7 +141,7 @@ export function offered(acts: readonly Act[], w: ActWorld): { offers: Offer[]; f
       seen.add(target.id);
       offers.push({ act, target, d });
     }
-  offers.sort((a, b) => Number(!!b.target.first) - Number(!!a.target.first) || a.d - b.d || (a.target.id < b.target.id ? -1 : 1));
+  offers.sort((a, b) => a.d - b.d || (a.target.id < b.target.id ? -1 : 1));
   return { offers, far, foes };
 }
 

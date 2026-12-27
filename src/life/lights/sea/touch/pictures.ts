@@ -92,10 +92,6 @@ const ART: Record<string, string> = {
   salvage:
     `<path d="M9.4 21.6 Q9.8 11.6 18.6 11.4 L30.8 11.2 Q38.8 11.8 39 21.4 Z" fill="${DARKWOOD}"/><path d="M9.2 21.6 L39.2 21.4 L38.4 35.4 L10.2 35.6 Z" fill="${WOOD}"/>` +
     `<path d="M20.8 18.8 L27.6 18.6 L27.8 26.4 L20.6 26.6 Z" fill="${GOLD}"/><path ${thin} d="M24.2 21.4 L24.2 24"/>` + wave(41),
-  // (Sea 50) What came up out of a wreck, put on her.
-  'wreck-find':
-    `<path d="M9.4 21.6 Q9.8 11.6 18.6 11.4 L30.8 11.2 Q38.8 11.8 39 21.4 Z" fill="${DARKWOOD}"/><path d="M9.2 21.6 L39.2 21.4 L38.4 35.4 L10.2 35.6 Z" fill="${WOOD}"/>` +
-    `<path d="M20.8 18.8 L27.6 18.6 L27.8 26.4 L20.6 26.6 Z" fill="${GOLD}"/><path ${thin} d="M24.2 21.4 L24.2 24"/>` + wave(41),
   // A flag struck: a crossed grapnel on a hull.
   take:
     `<path d="M6.6 28.6 L41.8 28 L36.4 38.4 L12 38.8 Z" fill="${WOOD}"/><path stroke-width="2.6" d="M23.8 28 L23.6 7"/>` +

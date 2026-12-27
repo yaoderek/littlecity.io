@@ -3,7 +3,7 @@
 //   a full one   what the ship was lies on her (a net, crates, a gun, harpoons, a chest), a glint stands over her now and then and a
 //                gull wheels: seen from far off. Once, as she comes near, a passing line says what she was. Emptied, all of it is gone
 //   it comes up  she sails close by: the water breaks, the thing rises out of it, large and turning, and hangs off her side as she
-//                sails on, its name and what it does over it. E puts it on her (../acts/wreck-find.act.ts); it flies to her and is on her
+//                sails on, its name and what it does over it. E puts it on her (../../ask); it flies to her and is on her
 //                as it lands (../../ships/dress.ts). What needs no place goes to her by itself
 //   the finds    the ghost lantern's green light over every full wreck, the ship's cat, the old bell, the raiders that turn from the flag
 //
@@ -17,6 +17,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { wakeRing } from '@/life/boats/afloat';
+import { ask, unask } from '@/life/lights/ask/ask';
 import { empireOf } from '@/life/lights/empire';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
 import { passLine } from '@/life/lights/tag/passing';
@@ -85,9 +86,13 @@ interface State {
   bellIn: number;
   rung: Set<number>;
   ran: number;
+  /** E waits for it now. */
+  asks: boolean;
   untodo: (() => void) | null;
 }
 
+/** The answer's name (../../ask). */
+const ASK = 'wreck';
 const M: Mat4 = new Array<number>(16).fill(0);
 
 /** What it is and what it does, in a few words. */
@@ -179,6 +184,8 @@ function begin(st: State, r: Raised, area: (i: number) => string): void {
 }
 
 function end(st: State): void {
+  if (st.asks) unask(ASK);
+  st.asks = false;
   st.up?.h.release();
   st.up?.el?.remove();
   st.up = null;
@@ -269,7 +276,7 @@ export default defineSystem<State>({
   id: 'lights.sea.wrecks',
   // (Before the ships are dressed: what flies to her is not on her that frame.)
   order: -4,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), loads: [], ghosts: [], up: null, shown: -1, said: new Set(), called: new Set(), callIn: 4, bellIn: 3, rung: new Set(), ran: -1, untodo: null }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), loads: [], ghosts: [], up: null, shown: -1, said: new Set(), called: new Set(), callIn: 4, bellIn: 3, rung: new Set(), ran: -1, asks: false, untodo: null }),
   update(st, dt, signals) {
     const empire = empireOf(st.stage), sea = seaOf(st.stage), api = empire ? contentOf(empire, rules) : null;
     if (!empire || !sea || !api || !sea.voyage.repaired) return;
@@ -287,7 +294,16 @@ export default defineSystem<State>({
     }
     if (st.up) {
       if (!v.helm) end(st);
-      else stepUp(st, st.up, her, v.craft.kind, dt, signals.time.seconds);
+      else {
+        // What E does, at the foot of the screen, while it hangs by her.
+        const r = st.up.r, waits = api.asking === r;
+        if (waits !== st.asks) {
+          st.asks = waits;
+          if (waits) ask(ASK, { words: lines.line(r.thing.kind === 'rare' && r.thing.id !== 'patched' ? 'wrecks.take' : 'wrecks.put'), act: () => void api.put() });
+          else unask(ASK);
+        }
+        stepUp(st, st.up, her, v.craft.kind, dt, signals.time.seconds);
+      }
     }
     if (v.helm && !v.launching && !st.up && !sea.discovering) {
       if (api.ran > st.ran) {
