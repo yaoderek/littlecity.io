@@ -222,7 +222,7 @@ export default defineSystem<State>({
       const map = (st.map = sea.areas.map), home = map.list[0]!;
       const fire = key(home.x, 0, home.z);
       keepCoins(st.stage, fire);
-      const got = api.begin(map, sea.areas.share, fire);
+      const got = api.begin(map, sea.areas.been, fire);
       if (got) st.before = { ...got, wait: 2 };
       // What is found is open from the start (an older save's; a page closed on the moment itself).
       map.list.forEach((_a, i) => {

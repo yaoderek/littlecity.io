@@ -32,10 +32,14 @@ export interface LabelAsk {
 /** Ranks: home and the wonders over the towns over the rest (Derek's order for a crowded map). */
 export const RANK = { area: -0.5, home: 0, wonder: 1, town: 2, foe: 2, place: 4, find: 5 } as const;
 
-/** Pixels kept clear round a name. */
-export const LABEL_PAD = 2;
+/**
+ * Pixels kept clear beside a name and over it (Sea 49: names that only just missed each other read as one crowd): between any
+ * two, round an area's, and round a small one (a place's, a find's), which gives way: its dot stays, its name comes nearer in.
+ */
+const GAP = { any: [8, 4], area: [12, 6], small: [24, 10] } as const;
+const gapOf = (rank: number): readonly [number, number] => (rank >= RANK.place ? GAP.small : rank === RANK.area ? GAP.area : GAP.any);
 
-const hits = (a: Box, b: Box, pad: number): boolean => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
+const hits = (a: Box, b: Box, px: number, py: number): boolean => a.x < b.x + b.w + px && b.x < a.x + a.w + px && a.y < b.y + b.h + py && b.y < a.y + a.h + py;
 
 /**
  * Lays the names: id → the index of the place taken in its `at`; a name left out is hidden. By rank (ties in the
@@ -43,15 +47,16 @@ const hits = (a: Box, b: Box, pad: number): boolean => a.x < b.x + b.w + pad && 
  */
 export function placeLabels(asks: readonly LabelAsk[], marks: readonly Box[], screen?: { w: number; h: number }): Map<string, number> {
   const out = new Map<string, number>();
-  const laid: Box[] = [];
+  const laid: { b: Box; gap: readonly [number, number] }[] = [];
   const order = asks.map((a, i) => [a, i] as const).sort((p, q) => p[0].rank - q[0].rank || p[1] - q[1]);
   for (const [a] of order) {
+    const own = gapOf(a.rank);
     for (let k = 0; k < a.at.length; k++) {
       const b = a.at[k]!;
       if (screen && (b.x < 0 || b.y < 0 || b.x + b.w > screen.w || b.y + b.h > screen.h)) continue;
-      if (marks.some((m) => hits(b, m, 0)) || laid.some((l) => hits(b, l, LABEL_PAD))) continue;
+      if (marks.some((m) => hits(b, m, 0, 0)) || laid.some((l) => hits(b, l.b, Math.max(own[0], l.gap[0]), Math.max(own[1], l.gap[1])))) continue;
       out.set(a.id, k);
-      laid.push(b);
+      laid.push({ b, gap: own });
       break;
     }
   }
