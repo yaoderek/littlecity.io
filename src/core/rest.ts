@@ -91,3 +91,57 @@ export class Looks {
     } else if (now - this.since >= this.every) for (let i = 0; i < A_FRAME; i++) this.take();
   }
 }
+
+/** A thing begun and never heard of again (ms): its turn is over. What one leaves is drawn over some frames first (ms). */
+const LOST_MS = 4000, AFTER_MS = 400;
+
+/**
+ * (Platform 35) A start's work on a phone, one thing after another: what a district worked out leaves behind is as large
+ * as what it is, and seventeen of them on top of one another were the page's highest. `take` gives the turn to a few, `done`
+ * says it is there; the next has it once Safari has looked through everything since (asked for, as Looks), or `most` ms later.
+ */
+export class Turns {
+  /** An object as old as what was made: a small collection, which keeps what is old, does not take it. */
+  private held: object | null = {};
+  private seen: WeakRef<object> | null = null;
+  private state: 'free' | 'taken' | 'drawn' | 'looking' = 'free';
+  private since = -Infinity;
+  private left = 0;
+  /** `asks`: how a browser is brought to look; null: it is only given the time. */
+  constructor(private readonly most: number, private readonly asks: (() => unknown) | null = muchHeld, private readonly each = 1) {}
+
+  /** The turn, if it is free; `each` may share one, but a large thing has it alone. */
+  take(now: number, large = false): boolean {
+    if (this.state === 'free') this.left = this.each;
+    else if (this.state !== 'taken' || this.left === 0 || large) return false;
+    this.left = large ? 0 : this.left - 1;
+    this.to('taken', now);
+    return true;
+  }
+  done(now: number): void {
+    this.to('drawn', now);
+  }
+  private to(state: Turns['state'], now: number): void {
+    this.state = state;
+    this.since = now;
+  }
+
+  frame(now: number): void {
+    const t = now - this.since;
+    if (this.state === 'taken' && t > LOST_MS) this.to('drawn', now);
+    else if (this.state === 'drawn' && t > AFTER_MS) {
+      if (!this.asks || typeof WeakRef !== 'function') return this.to('free', now);
+      // (None: another was done while the browser was asked for the last.)
+      this.seen = new WeakRef(this.held ?? {});
+      this.held = null;
+      this.to('looking', now);
+    } else if (this.state === 'looking') {
+      if (this.seen!.deref() !== undefined && t < this.most) for (let i = 0; i < A_FRAME; i++) this.asks!();
+      else {
+        this.seen = null;
+        this.held = {};
+        this.to('free', now);
+      }
+    }
+  }
+}

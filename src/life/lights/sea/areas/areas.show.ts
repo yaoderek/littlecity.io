@@ -248,7 +248,7 @@ export default defineSystem<State>({
       }
       const i = st.map.at(b.x, b.z);
       if (i >= 0 && !api.has(i) && !st.due.includes(i)) st.due.push(i);
-      if (!st.now && st.due.length > 0 && !sea.underFire && !inGreatFight(st.stage) && !onPage('lc-filming') && !counting()) discover(st, sea, api, st.due.shift()!);
+      if (!st.now && st.due.length > 0 && !sea.finding && !sea.underFire && !inGreatFight(st.stage) && !onPage('lc-filming') && !counting()) discover(st, sea, api, st.due.shift()!);
     }
     stepRolls(st, sea, dt);
     stepPanes(st, dt, b);

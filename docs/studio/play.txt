@@ -4,6 +4,8 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+warned | NEW: forts warn you first | Hold W to the Star Fortress in your first boat, then turn away when the shots start.
+warned-frigate | NEW: a frigate at the Sea Wall | Turn away, or stay and fight.
 harbour | NEW: home by night | Trees you can tell apart, and soft lighthouse beams. Wait for dark.
 upside-down | NEW: clearer sky by the wonders | No more grey slabs of cloud overhead.
 set-sail | NEW: a pin that knows the way | Take the helm and follow the pin: it leads round the land, not over it.

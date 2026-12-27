@@ -34,7 +34,7 @@ import { NOTED_IN_EMPIRE, sceneNote, type SceneNote } from './scene-note';
 import { createStatsStrip } from '@/ui/stats/strip';
 import { createStatsWatch } from '@/ui/stats/watch';
 import { hash, hashCombine } from '@/core/rand';
-import { Looks, Rest } from '@/core/rest';
+import { Looks, Rest, Turns } from '@/core/rest';
 import { framesOf, slice } from '@/core/slices';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
@@ -249,6 +249,10 @@ if (empireSoon) keepSize(canvas);
 // ?draw=packed or ?draw=plain: how the town's target is laid out (src/render/packed.ts), for the tests.
 const drawParam = params.get('draw');
 const phoneEmpire = !!empireSoon && phoneSized() && window.matchMedia('(pointer: coarse)').matches;
+/** (Platform 35) How far off (columns) a far district's shape is made while she is at home on a phone: the wonders that stand in the haze as she takes the helm. */
+const HOME_SEES = 300;
+/** (Platform 35) The far districts' shapes on a phone, one after another (src/core/rest.ts). */
+const turns = phoneEmpire ? new Turns(1500, navigator.vendor.startsWith('Apple') ? undefined : null, 3) : null;
 /**
  * How near a phone draws the world in full, dresses a district and works out its shape (columns). (Platform 35: 72, 80 and 120
  * before; the same picture at a phone's size over the town, on the chart and at the helm, and 40 to 120 MB less at the peak.)
@@ -1183,6 +1187,12 @@ if (lightsBoot && mineNow) {
     lazyShapes: true,
     worker: () => helper?.districts ?? null,
     soon: () => view.expecting?.() ?? null,
+    // (From her town nothing past HOME_SEES is to be seen: it is made once she is out at sea or has the chart before her,
+    // and at sea still one after another past that, the nearest first.)
+    ...(turns ? {
+      farthest: () => (view.getEyeCamera() || view.tiled?.() || view.expecting?.() ? Infinity : HOME_SEES),
+      turn: (large: boolean, far: number) => !!view.tiled?.() || !!view.expecting?.() || (far <= HOME_SEES && far > 0 && !!view.getEyeCamera()) || (loaderGoneAt > 0 && turns.take(performance.now(), large)),
+    } : {}),
     ...(phoneEmpire ? { shapeNear: PHONE_NEAR } : {}),
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
     slice: { get ms() { return dressMs; }, now: () => performance.now() },
@@ -1837,6 +1847,7 @@ function frame(now: number): void {
     }
   }
   if (ready) {
+    turns?.done(now);
     lastDressed = now;
     busyFrames = BUSY_FRAMES;
     leaveFollowing();
@@ -2065,6 +2076,7 @@ function frame(now: number): void {
     if (!loaderGoneAt) {
       startMark('loader');
       leftover?.worked(now);
+      turns?.done(now);
     }
     loaderGoneAt ||= performance.now();
   }
@@ -2077,6 +2089,7 @@ function frame(now: number): void {
     else if (!safariLooks) leftover.rest(now);
   }
   safariLooks?.frame(now);
+  turns?.frame(now);
   // L57, L63: a note when a wedding, a beach day or another scene is on (one at a time, now and then).
   // (Interface, Stage 3, marked: in Empire the raid is the interface's one line at the top, not a note.)
   if (ui) (note ??= sceneNote(ui, undefined, lightsBoot ? NOTED_IN_EMPIRE : undefined)).update(view.stage);

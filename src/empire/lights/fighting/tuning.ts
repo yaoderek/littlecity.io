@@ -61,6 +61,10 @@ export const RAID = {
   afterCalledOff: 120,
   /** (Fighting 42) Her fleet home again, the next is at least this far off; one due within `told` seconds is told of, once. */
   rest: 180,
+  /** (Platform 37) How fast the clock goes while she is away. */
+  awayPace: 1 / 3,
+  /** (Platform 37) Home again after a stay that had one: the next is at least this far off. */
+  again: 600,
   told: 300,
 } as const;
 

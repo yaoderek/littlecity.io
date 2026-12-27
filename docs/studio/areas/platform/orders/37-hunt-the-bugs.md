@@ -53,6 +53,10 @@ Worst first. Round 1 went out as v174, round 2 as v177, landing 15 as v179. The 
 7. The key hints lay over the count of Blocks when the build bar is wide and the window narrow. They stand over the bar then.
 8. **The Sky Village's light could not be lit from the boat** (start 4; any light beside a dock of hers). "Moor" is always the nearest act, for its place goes along with her, so E moored her and never lit. What is done once and for good (a light, timber, a treasure, a bottle, castaways) now comes before the mooring while it can be done (test in `acts.test.ts`).
 
+### Mended, round 6 (raids while she sails)
+1. **One never home for three minutes on end was never raided, and one who sails a lot not before two hours.** The clock stood while she was away, and each homecoming gave a fresh three minutes of peace before the same raid. Now the clock goes at a third of its speed while she is away (`RAID.awayPace`); a raid may come due out there and waits, one only. The three minutes of peace are counted over her homecomings for that raid (30 seconds at the least each time), and a raid never comes at two homecomings one after the other (`RAID.again`). First raid by the rules (`tools/hunt-away.mjs`), minutes out / home: 10/10 at 33 minutes, 20/5 at 48, 12/3 at 58. Tests in `town-attack.test.ts`.
+2. **Her first boat, left lying at sea with its gun and nobody at the helm, held raids off for ever.** It no longer counts then. At its helm, far from home, it holds them off as any ship does (that was so already).
+
 ### Looked at in round 5 and not a bug
 - **Old saves:** 68 from landings 2, 3, 5, 7, 8, 9 and 10 give the same in v177 and now, 5 of them on the page too. The ships lost in the hard-fight saves are lost in v177 as well.
 - **Raids** (`tools/hunt-raids.mjs`): shelling, night and siege on eleven starts, and a landing from twelve bearings: all arrive, fire and go. The siege's great ship brushes a shore corner by 0.4 of a column on four of them.
@@ -78,8 +82,15 @@ Worst first. Round 1 went out as v174, round 2 as v177, landing 15 as v179. The 
 - The sea laid anew after an update (`tools/hunt-saves.mjs --relay`): the only blocks gone are the four cannons of a wonder already taken, as `relay.ts` has it.
 - Four minutes' standing in two scenes: after the first minute the heap grows by about 0.4 MB a minute in a town; in a fight by 4 MB in the second minute, then by under 1 MB a minute.
 
-### Not hunted yet
-A whole hour's running; the serpent's film after a blast, and a real kraken beaten by a missile (the waiting was shown with the kraken's film made due).
+### An hour in one page (`tools/hunt-hour.mjs`)
+An earning town in the built game: the town, the helm, the map and home, over and over for 60 minutes. 57 to 61 frames a second at every reading; the heap 194 MB after five minutes and 202 after sixty (192 to 216 between); textures 38, programs 46, listeners 427 to 433 throughout; nothing said by the console. The count of buffers was wrong in that run (some are deleted twice) and is mended in the tool, not read again.
 
+### A kraken and a serpent under her missile
+The missile takes a quarter of its health and always leaves one hit (`missile.rules.ts`), so it never finishes one. Finished by another hit during the blast, both on the page: won once, the film comes about a second after the blast has been looked at, plays, and ends at her helm; no error.
+**Mended:** the picture was not: the kraken's film was all white, in the middle of the blast's cloud, and the serpent's half hidden behind the missile's own smoke. As a film comes in the smoke goes, and a blast within 60 columns of her boat.
+**Mended:** at the helm in a window under some 1300 wide the long key line ran in under the M, B and H buttons and lost its first words. It keeps clear of them (measured at eight widths, 900 to 1920).
+
+### Not hunted yet
+A real phone; the far guards' fights played by hand; Derek's own save. 
 ### The Free game, looked at only
 The black picture shows there too, the same on `main`: after a lost graphics context, whenever a piece in hand has its preview over the ground, all but the preview is black. With the pointer off the ground it is not. The mend is ours without its condition (`webglcontextrestored` in `src/render/index.ts`). Nothing changed there.

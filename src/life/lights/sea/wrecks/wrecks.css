@@ -4,6 +4,10 @@
 .lc-find-name { font-size: 30px; line-height: 1.1; font-weight: 700; }
 .lc-find-what { font-size: 17px; line-height: 1.25; font-weight: 600; margin-top: 2px; }
 .lc-find-note { font-size: 15px; font-weight: 600; margin-top: 2px; color: #9a5f06; }
+/* (Left of the map's two buttons: ./wrecks.show.ts.) */
+@media (max-width: 620px) {
+  .lc-find { width: 60vw; }
+}
 @media (max-width: 620px), (max-height: 520px) {
   .lc-find-name { font-size: 22px; }
   .lc-find-what { font-size: 14px; }
