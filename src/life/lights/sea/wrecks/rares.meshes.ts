@@ -6,6 +6,7 @@ import { compose, rotationX, rotationY, translation, type Vec3 } from '@/core/ma
 import type { RareId } from '@/empire/lights/sea/gear';
 import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
+import { soft } from '@/gen/soft';
 import { stick } from '@/parts/actors/boats/hull';
 import { ball } from '@/parts/actors/kit';
 import { PATCHED_CLOTH } from '@/parts/actors/ships/empire/canvas';
@@ -16,25 +17,41 @@ import { RAMPS } from '@/style/palette';
 const WOOD = RAMPS.wood[5]!, IRON = '#45434a', GOLD = '#f0b93c', DEEP = '#c98a20', BRONZE = '#5f9a84', GINGER = '#e08a3c', PALE = '#fbf1dc', DARK = '#33303a';
 
 function cat(b: MeshBuilder): void {
-  // Sitting, its tail round to one side, its face to her helm and a little out.
-  b.at(rotationY(Math.PI * 0.82), () => {
-    b.with({ color: GINGER, pattern: PATTERN.none, ink: 'cat' }, () => {
-      ball(b, 0, 0.27, -0.05, 0.22, 0.29, 0.25, 12, 8);
-      ball(b, 0, 0.42, 0.06, 0.16, 0.22, 0.16, 12, 8);
-      ball(b, 0, 0.7, 0.12, 0.2, 0.175, 0.17, 12, 8);
-      for (const s of [1, -1]) {
-        b.at(translation(s * 0.115, 0.8, 0.1), () => b.lathe([[0.075, 0], [0.04, 0.09], [0, 0.17]], { segments: 6 }));
-        ball(b, s * 0.09, 0.07, 0.2, 0.065, 0.07, 0.1, 8, 6);
+  // The town's own cat (src/parts/actors/small/cat.part.ts) grown up: one soft body, two points of ears, a striped coat, and its tail in the air; its face to her helm.
+  b.at(rotationY(Math.PI * 0.9), () => {
+    b.with({ color: GINGER, pattern: PATTERN.none }, () =>
+      soft(b, { ink: 'cat' }, (s) => {
+        s.b.setColor(GINGER).setPattern(PATTERN.none);
+        s.ball(0, 0.25, -0.07, 0.2, 0.25, 0.24, 14, 9);
+        s.ball(0, 0.42, 0.02, 0.14, 0.22, 0.14, 12, 8);
+        s.ball(0, 0.71, 0.07, 0.185, 0.155, 0.16, 14, 9);
+        for (const e of [1, -1]) {
+          s.ball(e * 0.075, 0.2, 0.13, 0.05, 0.2, 0.055, 8, 7);
+          s.at(compose(translation(e * 0.115, 0.79, 0.06), rotationX(-0.08)), () => s.b.lathe([[0.075, 0], [0, 0.2]], { segments: 4 }));
+        }
+      }));
+    b.with({ color: GINGER, pattern: PATTERN.none, ink: 'cat-tail' }, () => tube(b, [[0.04, 0.07, -0.24], [0.24, 0.07, -0.27], [0.36, 0.2, -0.26], [0.36, 0.42, -0.24], [0.29, 0.6, -0.23], [0.33, 0.76, -0.22]], [0.05, 0.05, 0.05, 0.048, 0.046, 0.042], { seg: 8 }));
+    b.with({ color: PALE, pattern: PATTERN.none, ink: 'cat-pale' }, () => {
+      ball(b, 0.345, 0.79, -0.215, 0.045, 0.075, 0.045, 8, 6);
+      ball(b, 0, 0.45, 0.1, 0.085, 0.14, 0.075, 10, 7);
+      for (const e of [1, -1]) {
+        ball(b, e * 0.04, 0.665, 0.205, 0.05, 0.038, 0.04, 8, 6);
+        ball(b, e * 0.078, 0.035, 0.18, 0.055, 0.04, 0.07, 8, 6);
       }
-      tube(b, [[0.1, 0.08, -0.25], [0.3, 0.07, -0.2], [0.38, 0.09, 0.02], [0.33, 0.14, 0.2]], [0.06, 0.06, 0.055, 0.04], { seg: 7, capEnd: true });
     });
-    b.with({ color: PALE, pattern: PATTERN.none, ink: 'cat-chest' }, () => {
-      ball(b, 0, 0.4, 0.15, 0.1, 0.17, 0.1, 10, 7);
-      ball(b, 0, 0.655, 0.255, 0.085, 0.06, 0.055, 8, 6);
+    // Its stripes: over the back, and between the ears.
+    b.with({ color: '#b4602a', pattern: PATTERN.none, ink: 'cat-stripe' }, () => {
+      for (const [y, r, d, c] of [[0.16, 0.19, 0.225, -0.07], [0.29, 0.2, 0.24, -0.07], [0.42, 0.165, 0.19, -0.035]] as const)
+        tube(b, Array.from({ length: 9 }, (_, i): Vec3 => [Math.sin(-1.15 + (i / 8) * 2.3) * r, y, c - Math.cos(-1.15 + (i / 8) * 2.3) * d]), 0.018, { seg: 5 });
+      for (const x of [-0.05, 0, 0.05]) tube(b, [[x, 0.815, 0.16], [x * 1.1, 0.862, 0.09], [x * 1.1, 0.855, 0.02]], 0.013, { seg: 5 });
     });
-    b.with({ color: DARK, pattern: PATTERN.none, ink: 'cat-eyes' }, () => {
-      for (const s of [1, -1]) ball(b, s * 0.085, 0.74, 0.265, 0.028, 0.038, 0.02, 6, 5);
+    b.with({ color: '#8fc06a', pattern: PATTERN.none, ink: 'cat-eyes' }, () => {
+      for (const e of [1, -1]) ball(b, e * 0.075, 0.74, 0.205, 0.034, 0.036, 0.02, 8, 6);
     });
+    b.with({ color: DARK, pattern: PATTERN.none, ink: 'cat-pupils' }, () => {
+      for (const e of [1, -1]) ball(b, e * 0.075, 0.74, 0.219, 0.013, 0.03, 0.012, 6, 5);
+    });
+    b.with({ color: '#e58c8c', pattern: PATTERN.none, ink: 'cat-nose' }, () => ball(b, 0, 0.695, 0.24, 0.02, 0.014, 0.014, 6, 5));
   });
 }
 

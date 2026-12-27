@@ -28,6 +28,7 @@ export function shortOf({ st, state }: SceneKit, at: { x: number; z: number }, b
         for (const s of [1, -1]) {
           const x = at.x - fx * off - fz * b * s, z = at.z - fz * off + fx * b * s, heading = headingOf(fx, fz);
           if (!hullFits(solid, x, z, heading) || clearAhead(solid, x, z, heading, off + 16) < off + 16) continue;
+          areas?.discover(map.at(x, z), cell);
           state.voyage = { x, z, heading };
           return { x, z, zoom: 2.4, on: 'boat' };
         }

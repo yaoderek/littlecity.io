@@ -228,7 +228,7 @@ function stepUp(st: State, u: Up, her: { x: number; z: number; heading: number }
   if (!u.landed) u.h.setMatrix(fly(x, y - mid * k, z, s * 0.9, 0, 0, Math.max(0.001, k), M));
   const view = appView(), el = u.el;
   if (el && view) {
-    const at = seenOnScreen(view as Parameters<typeof seenOnScreen>[0], [x, (u.go >= 0 ? u.from.y : y) + HANG.size * 0.62, z]), w = window.innerWidth, half = Math.min(200, w * 0.39);
+    const at = seenOnScreen(view as Parameters<typeof seenOnScreen>[0], [x, (u.go >= 0 ? u.from.y : y) + HANG.size * 0.76, z]), w = window.innerWidth, half = Math.min(200, w * 0.39);
     const on = t > 0.55 && u.go < FLIGHT + WORDS && at[0] > -9000;
     el.classList.toggle('lc-on', on);
     // (Over it; kept on the page, and under the top's bar.)
