@@ -63,7 +63,7 @@
 .lc-guide-hand { z-index: 2; }
 .lc-guide-hand.lc-guide-hand-up .lc-icon { scale: 1 -1; animation-name: lc-tutor-bounce-up; }
 /* (Sea 46) The words stand over the hand itself: no note to read as well. */
-.lc-tutor-note.lc-tutor-by-hand { visibility: hidden; }
+.lc-tutor-note.lc-tutor-by-hand, .lc-tutor-note.lc-tutor-aside { visibility: hidden; }
 /* The soft ring on a thing of the interface. */
 .lc-tutor-ring {
   position: absolute;

@@ -105,3 +105,19 @@ Clear as they are: the Firecracker from Unlock to Build, the slip's time, "Wren 
 Clear as they are: the mortar's ring and "Mortar · click", the blast, "Tower taken"; a race to its end (place, times, the next medal, E Close, R Again); the chest, the hermit's chart and the village's rockets; the new game up to the boat's mend (house, house, tree, new land, stall, 50 gold).
 
 Proposal, not built (the pin is Sea's): the pin of a mission points straight at the place. The very first one, the dark lighthouse, lies over her own island's hill, to the left, while the harbour opens ahead: who follows it turns into the shore. It could point along the water to the first turning, with the distance as now.
+
+## From the mend to the first ship, and the warship's wreck (2026-12-27)
+
+Played by script in the rebuilt world: `boat-mend`, `first-launch`, `dock-guide`, `yard-guide`, `wreck-warship`; the low title in `firecracker` and `penmarsh`, wide and at phone size.
+
+Mended, worst first:
+1. The first dock. The beach lies over the lower half of the first pale square, and a click there said "A dock goes on open water". A click anywhere on a pale square now lays its Dock.
+2. The shipyard laid, the Dock stayed in hand, and the click on the yard for "Build a ship" laid one more. The Dock goes back on the bar as her first yard stands.
+3. The hand for "Click the shipyard" stood at the deck's edge, where a click a little under it missed. It points at the middle of the slip.
+4. The first launch asked for two things at once: "Add her to your fleet" by the hand, "Take the helm" on the open card. The hand waits till the card is closed.
+5. The small card of a ship pointed at stuck out from behind the shipyard's card. It does not come while another card is open.
+6. "Click the shipyard and build a ship" and its hand lay behind the card she had just opened. They stand aside.
+
+Seen and clear: the mend, her slide to the water and "Take the helm"; the skiff's build and launch; "Your ship is sunk"; the warship's wreck (the ram comes up, E puts it on). The low title and what waits for it do not meet on a wide screen.
+
+For Look 09: at phone size the title lies across her ship for its whole time (`penmarsh`, `firecracker`, 390 by 844).
