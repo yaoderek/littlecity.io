@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global performance, setTimeout, getComputedStyle */
+/* global performance, setTimeout, setInterval, getComputedStyle */
 // The joins (Platform 37): two things made to happen at once on the page, headless, and what is left standing after them.
 //   tools/turn.sh gpu node tools/hunt-joins.mjs rocket+sink glider+film …  [--scene glider] [--after 16] [--shots .context/joins]
 // First: rocket, glider, missile (scene missile-fleet), mortar (its scene), film, sink, raid. Then, half a second on (`+`) and all that follow: sink, raid,
