@@ -55,3 +55,12 @@ A new game's first two or three frames, as the loader goes, are as they were: 83
 **The look.** The World Tree begins to fall 3.1 to 3.3 s after the hit, as before (3.2 to 3.3), and the Colossus at the same 0.6 s. An earlier
 step of this order had the Tree wait 5.7 s: the tool now tells when each part of a fall begins. The houses round the Tree break over the same 3 s,
 some of them a few tenths of a second later than they did.
+
+## Second part: first visits, and the new world
+A first visit is its own case: the page's shaders are new to the card, and the first use of each holds up every picture. macOS keeps them
+for every later browser, so a run hides it unless the tool is told `--cold`.
+
+| Moment | Worst frames before (ms) | Cause | After |
+|---|---|---|---|
+| A town, first visit | 283, 183, 67 | Two of the helm view's shaders used first in the town's first second and a half; now behind the loader, which is no longer for it (5.7 s, was 6.1; known to the card 4.1 and 4.2, was 4.0 and 4.3) | 50, 33, 33 (one run each) |
+| Auto changing level | 50 | 25 ms of memory being cleared with the processor slowed to a quarter by the test itself | left |
