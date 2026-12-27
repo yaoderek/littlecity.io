@@ -1,0 +1,22 @@
+// `?empire=new&ready=islands-near` (World 23): her first boat at the helm in the near sea, an ordinary island before her.
+// `&isle=x,z` (columns) looks at another.
+
+import { defineScene, type SceneKit } from '@/app/ready/scene';
+import { helmIn } from '../lands/highlands.scene';
+
+/** Her boat off the island whose middle is (x, z), on the side toward home, the cloud cleared and the water lit. */
+export function offIsle(kit: SceneKit, id: string, x: number, z: number, off = 24): SceneKit['look'] {
+  const said = new URLSearchParams(globalThis.location?.search ?? '').get('isle')?.split(',').map(Number);
+  const [ix, iz] = said?.length === 2 && said.every(Number.isFinite) ? (said as [number, number]) : [x, z];
+  const fire = kit.st.g.plan.landing.fire, d = Math.hypot(fire.x - ix, fire.z - iz) || 1;
+  return helmIn(kit, id, ix + ((fire.x - ix) / d) * off, iz + ((fire.z - iz) / d) * off, ix, iz) ?? kit.look;
+}
+
+export default defineScene({
+  id: 'islands-near',
+  name: 'The islands of the near sea',
+  sees: 'Her boat at the helm by day, an ordinary island of the near sea before her and others beyond it.',
+  from: 'voyage',
+  make: (kit) => offIsle(kit, 'islands-near', 440, 393),
+  up: (lc) => void lc.sea?.takeHelm(),
+});

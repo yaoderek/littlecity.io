@@ -161,7 +161,7 @@ export interface ReserveInput {
 }
 
 /** A laid place's land as a drawn island (`stamp`). */
-export function landOfLaid(l: Laid): DrawnLand {
+export function landOfLaid(l: Pick<Laid, 'w' | 'height' | 'material'>): DrawnLand {
   let x0 = l.w, z0 = l.w, x1 = 0, z1 = 0, area = 0;
   for (let z = 0; z < l.w; z++) {
     for (let x = 0; x < l.w; x++) {
