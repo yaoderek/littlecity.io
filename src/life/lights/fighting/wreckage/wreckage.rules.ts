@@ -43,8 +43,7 @@ export const WRECK = {
  * warships their own, more: ../foes/grey-navy). */
 const NOT = new Set(['town-guns', 'hulk', 'wonder-guns', 'kraken', 'serpent', 'harpooners', 'grey-navy', 'red-pair', 'iron-fleet', 'fight-colossus', 'fight-floating-isles', 'fight-cathedral']);
 
-/** (Home 38: `washed`, a raft that washed in: it does not go under, ../../sea/jobs.) */
-export type WreckFrom = 'foe' | 'ship' | 'gun' | 'washed';
+export type WreckFrom = 'foe' | 'ship' | 'gun';
 
 /** Wreckage afloat: its id, where (columns), since when (seconds of play), what went down, and what it is worth. */
 export interface Wreck {
@@ -94,7 +93,7 @@ const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.
 function readWreck(v: unknown): Wreck | null {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   if (typeof o.x !== 'number' || typeof o.z !== 'number' || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return null;
-  const from: WreckFrom = o.from === 'ship' || o.from === 'gun' || o.from === 'washed' ? o.from : 'foe';
+  const from: WreckFrom = o.from === 'ship' || o.from === 'gun' ? o.from : 'foe';
   return { id: num(o.id, 0), x: o.x, z: o.z, at: num(o.at, 0), from, gold: Math.max(0, Math.floor(num(o.gold, 0))), blocks: Math.max(0, Math.floor(num(o.blocks, 0))) };
 }
 
@@ -139,8 +138,7 @@ export default defineRules<WreckageBag, Wreckage>({
       if (from === 'foe') raiderSunk(ctx, x, z); // (Neighbours 10: a town it lay off is grateful)
       const w: Wreck = { id: bag.n++, x, z, at: s.played, from, ...(worth ?? worthOf(from, kind, stageOf(s, x, z))) };
       bag.afloat.push(w);
-      const sinks = bag.afloat.filter((q) => q.from !== 'washed');
-      if (sinks.length > WRECK.most) bag.afloat.splice(bag.afloat.indexOf(sinks[0]!), 1);
+      if (bag.afloat.length > WRECK.most) bag.afloat.shift();
       return w;
     };
 
@@ -213,7 +211,7 @@ export default defineRules<WreckageBag, Wreckage>({
               if (got.blocks > 0) ctx.addBlocks(got.blocks, cell, 'salvage');
               taken.push({ wreck: got, by: by.key, at: s.played });
               changed = true;
-            } else if (w.from !== 'washed' && s.played - w.at >= WRECK.floats) changed = true;
+            } else if (s.played - w.at >= WRECK.floats) changed = true;
             else left.push(w);
           }
           bag.afloat = left;

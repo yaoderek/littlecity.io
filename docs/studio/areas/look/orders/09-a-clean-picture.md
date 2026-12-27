@@ -14,3 +14,33 @@ Go through the prepared scenes in docs/studio/play.txt by day, dusk and night, a
 ## Rules
 Mend with the pieces, colours and shaders there are; no new look, no new monuments, no redesign of a screen he knows. Not slower, not heavier; measure. Pictures old beside new for each.
 Borders: Haverstock and the towns are World 21's, the small lighthouses World 22's, bare islands and open sea World 23's, the opening film Look 08's, phone layout Platform 35's, what is unclear Home 41's.
+
+## The list, worst first
+
+Seen in the built game at 1440x900 by day, dusk and night: earning-town, harbour, open-sea, dusk, hard-fight, town-first-shot,
+world-tree, ruins, raid-steals, harbour-guns. (More scenes are still to be gone through.)
+
+1. Land no light reaches is flat grey by day beside the bright town (ruins, harbour-guns): a plum shade over green is grey.
+2. A blaze over Haverstock at any hour, noon too, bleaching its roofs (town-first-shot): home's and the towns' guide light.
+3. Her new ship, or a raider under a tool, wears a yellow tent over hull and mast; by night a grey one (earning-town).
+4. A grey-green dirty ring round the fire at dusk (dusk, raid-steals).
+5. Yellow burnt spots at the doors at dusk; roofs between a door and the fire burnt orange by night (raid-steals, harbour-guns).
+6. Pale flat discs heaped on the water off a river's mouth (open-sea).
+7. The wonder's name tag half off the page, under the Missions (world-tree).
+8. The Missions' small text runs to the card's very edge at the helm (hard-fight).
+9. The scene `harbour` opens over nothing but cloud.
+10. Chimney smoke and the fire's smoke are see-through discs one over another; by night blue ones in front of the fire.
+11. Things under the cloud show as pale scraps by day and lone lamp specks by night (harbour).
+12. The ships' and land's colours go washed and grey by day in water not lit (hard-fight).
+13. Cannon smoke and the burst on a hull are grey lumps by night (hard-fight).
+14. The keys' row in the corner is pale text over bright ground (every town scene).
+15. Far towns' smoke stands as a column of cut discs (moor-six).
+16. Torn white blocks along the horizon where the cloud meets the far water (great-lighthouse).
+
+## Result, part 1
+
+Mended: 1, 2, 3, 5, 6, 7, 8, 9, 14, 15, and 10 in part (smoke blends now; by night it is still blue).
+4 was mostly no fault: the dark patch by the fire is a drifting cloud's shadow. The fire's light can no longer darken what it falls on.
+Pictures, old left, new right: `.context/look-09/` in the workspace. Again: `tools/scene-look.mjs`.
+Traps: the Empire's water is drawn by `surface.ts` under SEA_DEPTH, not by `shaders/sea.ts`. A picture taken right after a scene opens
+always has the same cloud's shadow by the fire.

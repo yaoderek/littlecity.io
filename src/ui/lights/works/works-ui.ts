@@ -29,11 +29,12 @@ import type { ShapePlan } from '@/resolve/plan';
 import { el, iconButton } from '../../dom';
 import { icon } from '../../icons';
 import { trayItem, type ItemId } from '../../pieces';
-import type { Empire, Producer, ProducerKind } from '../api';
+import type { Empire, Producer, ProducerKind, SpecialPiece } from '../api';
 import { blockIcon } from '../block-icon';
 import { cardBandIn } from '../bounds';
 import { COIN } from '../count';
-import { goldText, rateNumber, rateText } from '../words';
+import { noBlocksText, outOfBlocks, shortText } from '../short';
+import { goldText, kindName, rateNumber, rateText, SPECIAL } from '../words';
 import { contentOf } from '@/empire/lights/shared/content';
 import breadRules from '@/life/lights/home/bread/bread.rules';
 import { holds } from '@/life/lights/boxes';
@@ -277,10 +278,16 @@ export function createWorksUi(o: {
     if (!trayEl) return;
     // (Under a finger, the piece picked up.)
     const n = hovered?.isConnected ? hovered : trayEl.closest('.lc-touch') ? trayEl.querySelector<HTMLElement>('.lc-item[aria-pressed="true"]') : null;
-    const html = n ? paysHtml(n.dataset.item as ItemId, null, false) : '';
+    // (Home 41: too dear for now: how much more gold, and about how long the town takes to earn it.)
+    const price = n?.classList.contains('lc-price-short') ? o.empire().specials().find((s) => s.piece === n.dataset.item && s.held === 0)?.price : undefined;
+    const dear = price !== undefined && o.empire().priceInBlocks?.(n!.dataset.item as SpecialPiece) == null && o.empire().gold < price ? `<em>${shortText(o.empire(), price)}</em>` : '';
+    // (A building with a price has it where its name would be: its name, and what it is for, are said here.)
+    const pays = n ? paysHtml(n.dataset.item as ItemId, null, false) : '', priced = !!n?.querySelector(':scope > .lc-price') && SPECIAL.has(n.dataset.item!);
+    const named = n && !pays && priced ? `<span>${trayItem(n.dataset.item as ItemId, true).hint}</span>` : '';
+    const html = pays + named + dear;
     if (!n || !html) return hide(tip);
     // (Home 30: its name first. On a phone it stands over the tile already.)
-    put(tip, (trayEl.closest('.lc-touch') ? '' : `<b>${trayItem(n.dataset.item as ItemId, true).label}</b>`) + html, false);
+    put(tip, (named || trayEl.closest('.lc-touch') ? '' : `<b>${n.dataset.item === 'stall' || n.dataset.item === 'windmill' ? kindName(n.dataset.item) : trayItem(n.dataset.item as ItemId, true).label}</b>`) + html, false);
     const a = n.getBoundingClientRect(), b = trayEl.getBoundingClientRect();
     if (a.right < b.left + 8 || a.left > b.right - 8) return hide(tip);
     const w = tip.offsetWidth;
@@ -379,6 +386,8 @@ export function createWorksUi(o: {
       if (!p || !pointer) return hide(tag);
       const at = { x: keyX(p.cell) + 0.5, z: keyZ(p.cell) + 0.5 };
       if (p.dark) put(tag, `<span>${say(MIST_REFUSAL)}</span>`, true);
+      // (Home 41: none left: why the square says no, before the click.)
+      else if (outOfBlocks(o.empire(), p.item)) put(tag, `<span>${noBlocksText(!!trayEl?.querySelector('.lc-blocks.lc-priced'))}</span>`, true);
       else if (p.stamp?.no) {
         const why = noWorksLine(p.stamp.no);
         // (The game's own reasons, the mist's among them, show as they do for any piece.)
@@ -389,7 +398,8 @@ export function createWorksUi(o: {
         if (!html) return hide(tag);
         put(tag, html, false);
       }
-      const to = `translate(${(pointer.x + 16).toFixed(0)}px, ${(pointer.y + 18).toFixed(0)}px)`;
+      const room = (root.parentElement?.clientWidth ?? Infinity) - tag.offsetWidth - 8;
+      const to = `translate(${Math.max(8, Math.min(pointer.x + 16, room)).toFixed(0)}px, ${(pointer.y + 18).toFixed(0)}px)`;
       if (tag.style.transform !== to) tag.style.transform = to;
     },
     painting(item, x = 0, y = 0) {
