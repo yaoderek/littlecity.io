@@ -6,7 +6,7 @@
 //            each after them nearer. A strong ship (WARN.strong hits or more) that strikes the place has answered:
 //            from there its guns are laid in earnest.
 //   let go   turning away inside that time, she is safe till she is out of their reach: shots fall short in her wake. It is
-//            over once her bow comes round to the place again, she strikes it, or she dawdles (WARN.dawdle seconds no farther off).
+//            over once she comes on at the place again, she strikes it, or she dawdles (WARN.dawdle seconds no farther off).
 //   after    in earnest. At a small ship that has not struck the place they are laid wide far off (`tightAt`), tighter the
 //            nearer she comes; at a strong one, and at any that fights it, as ever.
 //
@@ -25,13 +25,13 @@ export const WARN = {
   short: [5, 4, 3, 2.2] as readonly number[],
   /** Seconds a ball is in the air at her while she is warned, and at a small ship: its red circle is up nearly as long (../landing). */
   flight: 1.7,
-  /** Her bow this many degrees off the place, or swung so many from where it pointed nearest to it, is turned away; within `back` of it, for `backFor` seconds, turned to it again. */
+  /** Her bow this many degrees off the place, or swung so many from where it pointed nearest to it, is turned away; within `back` of it, and `comes` columns nearer again, she is coming on after all. */
   away: 100,
   swung: 25,
+  back: 60,
+  comes: 3,
   /** Or so many columns farther off than she has been: backing away. */
   astern: 0.6,
-  back: 60,
-  backFor: 1.5,
   dawdle: 15,
   anew: 60,
   /** The ring at a small ship: as tight as ever within `near` of the reach (a share), `wide` columns at its edge. */
@@ -49,8 +49,8 @@ interface Come {
   bow: number;
   shots: number;
   answered: boolean;
-  /** Turned away in time: how far off she had got when she last made way (she may come nearer yet as she turns), and when; her bow back on the place, and closing, since. */
-  leaving: { from: number; at: number; was: number; back: number | null } | null;
+  /** Turned away in time: how far off she had got when she last made way (she may come nearer yet as she turns), and when; the farthest she has been. */
+  leaving: { from: number; at: number; best: number } | null;
 }
 
 type Ship = { key: string; x: number; z: number; heading: number };
@@ -76,14 +76,13 @@ export class Arrivals {
       const off = Math.abs(turnFrom(ship.heading, headingOf(gun.x - ship.x, gun.z - ship.z))), since = t - c.at, l = c.leaving;
       c.bow = Math.min(c.bow, off);
       if (!l) {
-        if (since <= WARN.window && (off > WARN.away || off > c.bow + WARN.swung || d > c.near + WARN.astern || (turning && since > WARN.window - WARN.answers))) c.leaving = { from: d, at: t, was: d, back: null };
+        if (since <= WARN.window && (off > WARN.away || off > c.bow + WARN.swung || d > c.near + WARN.astern || (turning && since > WARN.window - WARN.answers))) c.leaving = { from: d, at: t, best: d };
         continue;
       }
       if (d > l.from + 1) [l.from, l.at] = [d, t];
       else l.from = Math.min(l.from, d);
-      l.back = off < WARN.back && !turning && d < l.was - 1e-6 ? (l.back ?? t) : null;
-      l.was = d;
-      if (t - l.at > WARN.dawdle || (l.back !== null && t - l.back > WARN.backFor)) c.leaving = null;
+      l.best = Math.max(l.best, d);
+      if (t - l.at > WARN.dawdle || (off < WARN.back && !turning && d < l.best - WARN.comes)) c.leaving = null;
     }
     this.near.clear();
   }
