@@ -8,8 +8,9 @@
 //            off it (`shieldWith`: no blast, a puff high over it). When the gate's last gun falls the boom goes
 //            (`boom` is 'down': the drawing blows each of its timbers apart, ./iron-city.show.ts) and the gate's stores
 //            float out (STORES).
-//   fleet    the walls' squadron of the Iron Fleet: sink it (n of m). It steams round the walls; the first gun of the
-//            city she brings down in a sortie (within CALL columns of its middle), the city calls it to her.
+//   fleet    the walls' squadron of the Iron Fleet: sink it (n of m). (Fighting 46) It comes out in pairs: one steams round
+//            the walls, and the first gun of the city she brings down in a sortie (within CALL columns of its middle),
+//            the city calls it to her; the second puts out when the first is beaten, or when the gate falls.
 //   inner    the inner ring's eight guns, out of her reach from the sea outside the wall: from the lagoon, past the
 //            boom. When they are silenced the city is conquered (../conquest: the inner ring is the wonder's own guns)
 //            and its light, the Iron Light, is hers to light (the guns' rules' guard on `wonder-iron-city`).
@@ -60,7 +61,7 @@ export interface SiegeBag {
 }
 
 export interface SiegeTold {
-  what: 'seen' | 'boom' | 'won' | 'called';
+  what: 'seen' | 'boom' | 'won' | 'called' | 'second';
   at: number;
   /** The plate: ships of hers it reached. */
   n?: number;
@@ -100,7 +101,7 @@ export default defineRules<SiegeBag, Siege>({
     const mouth = city ? { x: city.x0 + GATE_X[0] - 4, z: city.z0 + MZ } : null;
     let told: SiegeTold[] = [];
     /** She is near the city this sortie, and its guns standing when she came (0: the walls' squadron called): not saved. */
-    let near = false, standing = 0;
+    let near = false, standing = 0, putOut = -Infinity;
     const tell = (what: SiegeTold['what'], n?: number): void => void told.push({ what, at: s.played, ...(n === undefined ? {} : { n }) });
 
     const holds = (): boolean => !bag.boom;
@@ -193,10 +194,18 @@ export default defineRules<SiegeBag, Siege>({
             if (her && ironFleetOf(ctx)?.call(her.x, her.z, 'walls')) tell('called');
           }
         } else if (d > SIEGE.call + 40) near = false;
+        // (Fighting 46) Its next pair of ironclads puts out: said while she is there.
+        const out = ironFleetOf(ctx)?.told.findLast((x) => x.what === 'puts-out');
+        if (out && out.at > putOut) {
+          putOut = out.at;
+          if (near) tell('second');
+        }
         // The gate's last gun down: the boom goes, the gate's stores float out.
         if (!bag.boom && gateFallen()) {
           bag.boom = true;
           tell('boom');
+          // (Fighting 46) The gate has fallen: the second pair puts out.
+          ironFleetOf(ctx)?.letOut();
           if (!bag.stores && mouth) {
             bag.stores = true;
             float(mouth, SIEGE.stores, 2.2);

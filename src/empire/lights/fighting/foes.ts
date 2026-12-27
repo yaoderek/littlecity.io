@@ -225,6 +225,8 @@ interface Registry {
   gone: ((craft: FoeCraft) => boolean) | null;
   ships: Map<string, () => readonly ShipClaim[]>;
   veils: Map<string, () => readonly Veil[]>;
+  /** (Fighting 46) Who says which foes hold their fire now (`holdFoes`). */
+  holds?: (owner: string, f: FoeClaim) => boolean;
   /** (Sea 43) Who says which ships of hers no foe sees (`hideShips`). */
   hidden?: Map<string, (key: string) => boolean>;
   /** (Platform 25) Each owner's list as it last gave it: the same list given again is one whose foes may be kept. (Platform 33) And what was made of each claim, by its place. */
@@ -416,7 +418,7 @@ export function foesOf(ctx: Ctx): Foe[] {
   for (const owner of ownersOf(reg)) {
     const list = listOf(reg.claims.get(owner)!);
     const made = sameList(reg, owner, list);
-    for (let i = 0; i < list.length; i++) if (soundClaim(list[i]!)) out.push(foeKept(owner, list[i]!, veiled, seen, made, i));
+    for (let i = 0; i < list.length; i++) if (soundClaim(list[i]!)) out.push(foeKept(owner, heldOr(reg, owner, list[i]!), veiled, seen, made, i));
   }
   return out;
 }
@@ -433,7 +435,7 @@ export function foeBy(ctx: Ctx, owner: string, id: string | null): Foe | undefin
   if (!claim) return undefined;
   const list = listOf(claim), made = sameList(reg, owner, list);
   const i = list.findIndex((f) => soundClaim(f) && (id === null || f.id === id));
-  return i < 0 ? undefined : foeKept(owner, list[i]!, reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, i);
+  return i < 0 ? undefined : foeKept(owner, heldOr(reg, owner, list[i]!), reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, i);
 }
 
 /**
@@ -457,7 +459,7 @@ export function foeById(ctx: Ctx, id: string, afloat = false): Foe | undefined {
     }
   }
   if (!ff || fo === null) return undefined;
-  return foeKept(fo, ff, reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, at);
+  return foeKept(fo, heldOr(reg, fo, ff), reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, at);
 }
 
 /** (Platform 14d) The claims as their owners list them now, by owner in order: the tests' old foesOf reads them. */
@@ -732,6 +734,12 @@ export function shipsSeen(ctx: Ctx, all = false): SeenShip[] {
 export function hideShips(ctx: Ctx, name: string, hid: (key: string) => boolean): void {
   (registryOf(ctx).hidden ??= new Map()).set(name, hid);
 }
+
+/** (Fighting 46) A rules (the sieges) says which foes hold their fire and lie where they are now: listed as if they had no gun. */
+export function holdFoes(ctx: Ctx, held: (owner: string, f: FoeClaim) => boolean): void {
+  registryOf(ctx).holds = held;
+}
+const heldOr = (reg: Registry, owner: string, f: FoeClaim): FoeClaim => (reg.holds && f.armed && reg.holds(owner, f) ? { ...f, armed: undefined, moves: undefined, boards: undefined } : f);
 
 /** A rules (the fog power) claims its veils, asked whenever wanted; a second claim of one name replaces the first. */
 export function claimVeils(ctx: Ctx, name: string, list: () => readonly Veil[]): void {

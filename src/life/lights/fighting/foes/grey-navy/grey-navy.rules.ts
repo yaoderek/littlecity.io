@@ -52,6 +52,7 @@ import { hullLeft, liesStill } from '../../duel/duel.rules';
 import { aroundHer, helmsman, nearestTo } from '../helmsman';
 import { MUSTER, moreFor, strengthOf } from '../muster';
 import { answerTowerCalls } from '../../towers/towers.rules';
+import { outOf, staysOut } from '../../siege/siege.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 
 export type NavyKind = 'frigate' | 'line';
@@ -411,6 +412,8 @@ export default defineRules<NavyBag, Navy>({
       const id = fid.slice(NAVY_PREFIX.length), sh = bag.ships[id];
       if (!sh || sh.sunk) return;
       sh.taken++;
+      // (Fighting 46) Struck while it keeps out of a siege, its patrol answers.
+      if (staysOut(ctx, sh.x, sh.z) && bag.patrols[sh.patrol]) bag.patrols[sh.patrol]!.fight = true;
       // (Her first blow on the Court is her mission too, if no patrol has seen her yet: a limping ship caught alone.)
       if (bag.mission === null) bag.mission = sh.patrol;
       if (sh.taken >= ofHits(sh)) {
@@ -444,7 +447,7 @@ export default defineRules<NavyBag, Navy>({
         hits: ofHits(sh),
         taken: sh.taken,
         afloat: true,
-        armed: k.arms,
+        ...(p && !p.fight && staysOut(ctx, sh.x, sh.z) ? {} : { armed: k.arms }),
         moves: 'drift',
         home: p?.water ?? null,
         muzzle: SEA_Y + 0.55 * k.scale,
@@ -501,7 +504,7 @@ export default defineRules<NavyBag, Navy>({
         for (const [pid, p] of Object.entries(bag.patrols)) {
           if (p.fight) continue;
           const lead = afloat().filter(([, sh]) => sh.patrol === pid && sh.mode === 'line').sort((a, b) => a[1].slot - b[1].slot)[0]?.[1];
-          if (!lead) continue;
+          if (!lead || staysOut(ctx, x, z)) continue;
           const dd = Math.hypot(lead.x - x, lead.z - z);
           if (dd < d) [best, bestId, d] = [p, pid, dd];
         }
@@ -547,7 +550,8 @@ export default defineRules<NavyBag, Navy>({
           const inLine = mine.filter(([, sh]) => sh.mode === 'line');
           const near = (r: number): SeenShip[] => seen.filter((o) => inWater(p, o.x, o.z) && inLine.some(([, sh]) => Math.hypot(o.x - sh.x, o.z - sh.z) <= r));
           // A fight begins when she is seen, and is over when she is gone from it.
-          if (!p.fight && inLine.length && near(NAVY.sight).length) {
+          const lead0 = (inLine[0] ?? mine[0]!)[1], out = !p.fight && staysOut(ctx, lead0.x, lead0.z);
+          if (!p.fight && !out && inLine.length && near(NAVY.sight).length) {
             p.fight = true;
             p.called = null;
             const lead = inLine[0]![1];
@@ -642,9 +646,10 @@ export default defineRules<NavyBag, Navy>({
             }
             // The leader: its route, or where a lookout called it.
             if (p.called && (t - p.called.at > NAVY.called || Math.hypot(p.called.x - sh.x, p.called.z - sh.z) <= NAVY.arrive)) p.called = null;
-            const goal = p.called ?? p.route[p.leg]!;
-            const d = sailTo(id, sh, goal, p.called ? paceOf(sh) : cruise, dt);
-            if (!p.called && d <= 6) p.leg = (p.leg + 1) % p.route.length;
+            // (Fighting 46) A siege of a great place has begun there: it keeps out of it.
+            const goal = out ? outOf(ctx, [p.harbour, ...p.route]) : (p.called ?? p.route[p.leg]!);
+            const d = sailTo(id, sh, goal, out || p.called ? paceOf(sh) : cruise, dt);
+            if (!out && !p.called && d <= 6) p.leg = (p.leg + 1) % p.route.length;
           }
         }
         rebuild();

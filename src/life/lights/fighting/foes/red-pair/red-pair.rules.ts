@@ -46,6 +46,7 @@ import { craftUpKey, levelsOf, UPGRADE_TOP } from '@/empire/lights/sea/upgrades'
 import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
 import { RED_LOOK, rigOf } from '@/parts/actors/ships/rig';
 import { answerTowerCalls } from '../../towers/towers.rules';
+import { outOf, staysOut } from '../../siege/siege.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { helmsman } from '../helmsman';
 
@@ -408,6 +409,8 @@ export default defineRules<PairBag, RedPairs>({
       const id = fid.slice(PAIR_PREFIX.length), b = bag.brigs[id];
       if (!b || b.sunk) return;
       b.taken++;
+      // (Fighting 46) Struck while it keeps out of a siege, the pair answers.
+      if (staysOut(ctx, b.x, b.z) && bag.pairs[b.pair]) bag.pairs[b.pair]!.fight = true;
       if (bag.mission === null) bag.mission = b.pair;
       if (b.taken >= BRIG.hits) {
         b.sunk = true;
@@ -447,7 +450,7 @@ export default defineRules<PairBag, RedPairs>({
       hits: BRIG.hits,
       taken: b.taken,
       afloat: true,
-      armed: BRIG.arms,
+      ...(bag.pairs[b.pair]?.fight === false && staysOut(ctx, b.x, b.z) ? {} : { armed: BRIG.arms }),
       moves: 'drift',
       home: bag.pairs[b.pair]?.water ?? null,
       muzzle: SEA_Y + 0.45,
@@ -500,7 +503,7 @@ export default defineRules<PairBag, RedPairs>({
         for (const [pid, p] of Object.entries(bag.pairs)) {
           if (p.fight || p.beaten !== null) continue;
           const lead = afloat().filter(([, b]) => b.pair === pid && b.mode === 'hunt').sort((a, b) => a[1].slot - b[1].slot)[0]?.[1];
-          if (!lead) continue;
+          if (!lead || staysOut(ctx, x, z)) continue;
           const dd = Math.hypot(lead.x - x, lead.z - z);
           if (dd < d) [best, bestId, d] = [p, pid, dd];
         }
@@ -556,7 +559,8 @@ export default defineRules<PairBag, RedPairs>({
           if (!mine.length) continue;
           const hunting = mine.filter(([, b]) => b.mode === 'hunt' || b.mode === 'run');
           const near = (r: number): SeenShip[] => seen.filter((o) => inWater(p, o.x, o.z) && hunting.some(([, b]) => Math.hypot(o.x - b.x, o.z - b.z) <= r));
-          if (!p.fight && hunting.length && near(PAIRS.sight).length) {
+          const lead0 = (hunting[0] ?? mine[0]!)[1], out = !p.fight && staysOut(ctx, lead0.x, lead0.z);
+          if (!p.fight && !out && hunting.length && near(PAIRS.sight).length) {
             p.fight = true;
             p.called = null;
             const lead = hunting[0]![1];
@@ -662,9 +666,10 @@ export default defineRules<PairBag, RedPairs>({
             }
             // The leader: its route, or where a lookout called it.
             if (p.called && (t - p.called.at > PAIRS.called || Math.hypot(p.called.x - b.x, p.called.z - b.z) <= PAIRS.arrive)) p.called = null;
-            const goal = p.called ?? p.route[p.leg]!;
-            const d = sailTo(id, b, goal, p.called ? paceOf(b) : paceOf(b) * PAIRS.cruise, dt);
-            if (!p.called && d <= 6) p.leg = (p.leg + 1) % p.route.length;
+            // (Fighting 46) A siege of a great place has begun there: it keeps out of it.
+            const goal = out ? outOf(ctx, [p.cove, ...p.route]) : (p.called ?? p.route[p.leg]!);
+            const d = sailTo(id, b, goal, out || p.called ? paceOf(b) : paceOf(b) * PAIRS.cruise, dt);
+            if (!out && !p.called && d <= 6) p.leg = (p.leg + 1) % p.route.length;
           }
         }
         rebuild();
