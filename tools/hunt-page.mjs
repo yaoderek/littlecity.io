@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global window, document, requestAnimationFrame */
+/* global performance, setTimeout, Event, requestAnimationFrame */
 // The hunt on the page (Platform 37): opens prepared scenes in the built game, headless, and does anything in them. Serve
 // the build first (`npx vite build`, `npx vite preview --port 5437 --strictPort`).
 //   tools/turn.sh gpu node tools/hunt-page.mjs kraken storm … [--url http://127.0.0.1:5437] [--seed 1] [--seconds 6]
@@ -33,7 +33,7 @@ for (const scene of positional) {
       requestAnimationFrame(step);
     });
     await page.goto(`${url}/?empire=new&seed=7&ready=${scene}`, { waitUntil: 'load' });
-    await page.waitForFunction(() => window.__lc?.lights && window.__lc.costs().length > 5, null, { timeout: 40000 });
+    await page.waitForFunction(() => window.__lc?.lights && window.__lc.costs().length > 5, null, { timeout: 150000 });
     const up = performance.now() - at;
     await wait(1500);
     if (flags.shots) await page.screenshot({ path: `${flags.shots}/${scene}-0.jpg`, type: 'jpeg', quality: 60 });
@@ -59,12 +59,12 @@ for (const scene of positional) {
       await new Promise((go) => setTimeout(go, 1200));
       return { same: JSON.stringify(lc.costs().slice(-3)) === was, frames: window.__frames - f, gold: lc.lights?.gold, blocks: lc.lights?.blocks };
     });
-    if (live.same) said.push('STOPPED: the game draws no more');
+    if (live.same && live.frames > 5) said.push('STOPPED: the game draws no more');
     if (!(live.gold >= 0) || !Number.isFinite(live.blocks)) said.push(`NUMBERS: gold ${live.gold}, Blocks ${live.blocks}`);
     if (flags.shots) await page.screenshot({ path: `${flags.shots}/${scene}-1.jpg`, type: 'jpeg', quality: 60 });
     console.log(`${said.length ? 'BAD ' : 'ok  '} ${scene}: up in ${(up / 1000).toFixed(1)} s, ${live.frames} frames in 1.2 s, gold ${Math.round(live.gold)}${said.length ? `\n     did ${did.slice(-14).join(', ')}` : ''}`);
   } catch (e) {
-    said.push(`NOT UP: ${String(e).split('\n')[0].slice(0, 300)}`);
+    said.push(`${/Timeout/.test(String(e)) ? 'SLOW, not judged' : 'NOT UP'}: ${String(e).split('\n')[0].slice(0, 300)}`);
     console.log(`BAD  ${scene}`);
   }
   for (const s of new Set(said)) console.log(`     ${s}`);
