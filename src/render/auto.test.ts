@@ -22,11 +22,10 @@ describe('Auto (Platform 36)', () => {
   it('is not moved by a few long frames, nor between two levels for ever', () => {
     expect(play(createAuto('high', 'high', 'ultra'), 60, (_, i) => (i % 10 === 0 ? 40 : 7))).toEqual([]);
     // High is far dearer than it was seen to be: up again seldom, and seldomer each time.
-    const auto = createAuto('high', 'high', 'high'), hard = 60;
-    expect(play(auto, hard, () => 14).at(-1)).toBe('low');
-    let fight = false;
-    const moves = play(auto, 1800, (page, i) => ((fight = i % 3600 < 600) ? { low: 7, medium: 13, high: 16, ultra: 20 }[page] : 3));
-    expect(fight).toBe(false);
+    const auto = createAuto('high', 'high', 'high');
+    expect(play(auto, 60, () => 14).at(-1)).toBe('low');
+    // (A fight of ten seconds every minute, for half an hour.)
+    const moves = play(auto, 1800, (page, i) => (i % 3600 < 600 ? { low: 7, medium: 13, high: 16, ultra: 20 }[page] : 3));
     expect(moves.length).toBeLessThan(24);
   });
 
