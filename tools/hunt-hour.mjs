@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global performance, setTimeout, window, document, WebGL2RenderingContext, requestAnimationFrame */
+/* global performance, setTimeout, WebGL2RenderingContext, requestAnimationFrame */
 // An hour in one page (Platform 37): the town, the helm, the map and home again, over and over; what the page holds after
 // each five minutes, how fast it draws, and what it says. Build first; the build is served here, so work in the tree goes on.
 //   npx vite build --outDir .context/hour/dist
