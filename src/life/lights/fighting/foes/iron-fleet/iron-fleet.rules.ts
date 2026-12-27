@@ -61,8 +61,8 @@ const round = (r: number, bearings: readonly number[]): [number, number][] => be
 
 export const FLEET = {
   kinds: {
-    ironclad: { hits: 295, arms: { reach: 26.25, volley: 3, lay: 2, wait: 9, reload: 8, power: 2, drilled: true }, speed: 2.0, turn: 22, look: IRON_LOOK.ironclad, scale: 1, stand: 3, wreck: PAY.foes.ironclad },
-    turret: { hits: 215, arms: { reach: 28.75, volley: 2, lay: 2.2, wait: 8, reload: 7, power: 3, drilled: true }, speed: 2.4, turn: 30, look: IRON_LOOK.turret, scale: 1, stand: 3.75, wreck: PAY.foes.turret },
+    ironclad: { hits: 295, arms: { reach: 26.25, volley: 3, lay: 2, wait: 9, reload: 8, power: 2, drilled: true, turns: 'iron' }, speed: 2.0, turn: 22, look: IRON_LOOK.ironclad, scale: 1, stand: 3, wreck: PAY.foes.ironclad },
+    turret: { hits: 215, arms: { reach: 28.75, volley: 2, lay: 2.2, wait: 8, reload: 7, power: 3, drilled: true, turns: 'iron' }, speed: 2.4, turn: 30, look: IRON_LOOK.turret, scale: 1, stand: 3.75, wreck: PAY.foes.turret },
   } as Record<IronKind, KindDef>,
   sight: 40,
   lose: 56,

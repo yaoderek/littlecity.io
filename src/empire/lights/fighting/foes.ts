@@ -101,6 +101,8 @@ export interface FoeArms {
    * .still). Left out: a raider's crew.
    */
   drilled?: boolean;
+  /** (Fighting 46) Whose crews take turns with it at one ship of hers besides its owner's own: all of one name (the Iron City's guns and ships). */
+  turns?: string;
   /** (Sea 44) A gun on a swivel: it bears all round, over bow and stern too. Left out: it bears to her sides. */
   round?: boolean;
 }
@@ -269,7 +271,7 @@ function armsOf(f: FoeClaim): Pick<Foe, 'armed' | 'boards' | 'moves' | 'home' | 
   const h = f.home;
   const home = h && typeof h === 'object' && Number.isFinite(h.x) && Number.isFinite(h.z) && finite(h.r, 0) > 0 ? { x: h.x, z: h.z, r: h.r } : null;
   return {
-    armed: { reach, lay, wait, reload, ...(volley > 1 ? { volley: Math.min(12, volley) } : {}), ...(power > 1 ? { power } : {}), ...(a.drilled === true ? { drilled: true } : {}), ...(a.round === true ? { round: true } : {}) },
+    armed: { reach, lay, wait, reload, ...(volley > 1 ? { volley: Math.min(12, volley) } : {}), ...(power > 1 ? { power } : {}), ...(a.drilled === true ? { drilled: true } : {}), ...(typeof a.turns === 'string' ? { turns: a.turns } : {}), ...(a.round === true ? { round: true } : {}) },
     boards: f.boards === true,
     moves: MOVES.includes(f.moves as FoeMoves) ? f.moves! : 'drift',
     home,
@@ -348,7 +350,7 @@ interface Made {
   owner: string;
   id: unknown; x: unknown; z: unknown; r: unknown; hits: unknown; taken: unknown; afloat: unknown; heading: unknown;
   long: unknown; beam: unknown; passes: unknown; place: unknown; muzzle: unknown; prefer: unknown; boards: unknown; moves: unknown; speed: unknown;
-  armed: unknown; reach: unknown; lay: unknown; wait: unknown; reload: unknown; volley: unknown; power: unknown; drilled: unknown;
+  armed: unknown; reach: unknown; lay: unknown; wait: unknown; reload: unknown; volley: unknown; power: unknown; drilled: unknown; turns: unknown;
   home: unknown; hx: unknown; hz: unknown; hr: unknown;
 }
 
@@ -359,7 +361,7 @@ function said(f: FoeClaim, foe: Foe, owner: string): Made {
     foe, owner,
     id: f.id, x: f.x, z: f.z, r: f.r, hits: f.hits, taken: f.taken, afloat: f.afloat, heading: f.heading,
     long: f.long, beam: f.beam, passes: f.passes, place: f.place, muzzle: f.muzzle, prefer: f.prefer, boards: f.boards, moves: f.moves, speed: f.speed,
-    armed: f.armed, reach: a?.reach, lay: a?.lay, wait: a?.wait, reload: a?.reload, volley: a?.volley, power: a?.power, drilled: a?.drilled,
+    armed: f.armed, reach: a?.reach, lay: a?.lay, wait: a?.wait, reload: a?.reload, volley: a?.volley, power: a?.power, drilled: a?.drilled, turns: a?.turns,
     home: f.home, hx: h?.x, hz: h?.z, hr: h?.r,
   };
 }
@@ -370,7 +372,7 @@ function same(m: Made, f: FoeClaim, owner: string): boolean {
   if (m.afloat !== f.afloat || m.heading !== f.heading || m.long !== f.long || m.beam !== f.beam || m.passes !== f.passes || m.place !== f.place || m.muzzle !== f.muzzle) return false;
   if (m.prefer !== f.prefer || m.boards !== f.boards || m.moves !== f.moves || m.speed !== f.speed || m.armed !== f.armed || m.home !== f.home) return false;
   const a = f.armed && typeof f.armed === 'object' ? f.armed : null;
-  if (a && (m.reach !== a.reach || m.lay !== a.lay || m.wait !== a.wait || m.reload !== a.reload || m.volley !== a.volley || m.power !== a.power || m.drilled !== a.drilled)) return false;
+  if (a && (m.reach !== a.reach || m.lay !== a.lay || m.wait !== a.wait || m.reload !== a.reload || m.volley !== a.volley || m.power !== a.power || m.drilled !== a.drilled || m.turns !== a.turns)) return false;
   const h = f.home && typeof f.home === 'object' ? f.home : null;
   return !h || (m.hx === h.x && m.hz === h.z && m.hr === h.r);
 }

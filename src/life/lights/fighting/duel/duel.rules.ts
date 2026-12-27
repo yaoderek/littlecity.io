@@ -677,7 +677,7 @@ export default defineRules<DuelBag, Duel>({
       for (let n = 0; n < 12; n++) {
         let clash = -1;
         for (const g of afloatFoes) {
-          if (g.id === f.id || g.owner !== f.owner || !g.armed) continue;
+          if (g.id === f.id || !g.armed || (g.owner !== f.owner && (f.armed.turns === undefined || g.armed.turns !== f.armed.turns))) continue;
           const b = aims.get(g.id);
           if (b && b.on === on && b.due !== null && Math.abs(b.due - due) < DUEL.after - 1e-6) clash = Math.max(clash, b.due);
         }
