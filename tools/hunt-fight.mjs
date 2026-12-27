@@ -1,4 +1,4 @@
-/* global setTimeout, setInterval, requestAnimationFrame */
+/* global setTimeout, setInterval, requestAnimationFrame, performance, PointerEvent */
 // A far fight played on the page (Platform 37), headless, by the real keys and mouse: circles at a gun's length, weaves, finishes one gun
 // before the next, picks up the gold, lights the light. Told as it goes: her hulls, the guns left, gold, what the page says; pictures.
 //   tools/turn.sh gpu node tools/hunt-fight.mjs <name> "ready=iron-city" --place iron-city [--secs 150] [--every 4] [--dist 15] [--far 30] [--after 70]
@@ -68,7 +68,7 @@ try {
   }, { place: String(flags.place), dist: Number(flags.dist ?? 15), lightId: String(flags.light ?? '') });
   await wait(1500); await page.evaluate((f) => { window.__far = f; window.__lc.sea?.takeHelm(); }, Number(flags.far ?? 30)); await wait(2500);
   const keys = new Set(), hold = async (k, on) => { if (on !== keys.has(k)) { await page.keyboard[on ? 'down' : 'up'](k); if (on) keys.add(k); else keys.delete(k); } };
-  const cracked = () => page.evaluate((id) => { const b = window.__ctx.world.blocks, w = { box: window.__box }; let n = 0, all = 0; for (const [k, v] of b) { const p = window.__key(k); if (p[0] >= w.box[0] && p[0] < w.box[2] && p[1] >= w.box[1] && p[1] < w.box[3]) { all++; if (v.ruin) n++; } } return `${n} of ${all}`; }, String(flags.place));
+  const cracked = () => page.evaluate(() => { const b = window.__ctx.world.blocks, w = { box: window.__box }; let n = 0, all = 0; for (const [k, v] of b) { const p = window.__key(k); if (p[0] >= w.box[0] && p[0] < w.box[2] && p[1] >= w.box[1] && p[1] < w.box[3]) { all++; if (v.ruin) n++; } } return `${n} of ${all}`; });
   if (flags.quiet) { await page.evaluate((p) => { window.__place = p; }, String(flags.place)); await page.evaluate(async (bare) => { const g = await import('/src/core/grid.ts'); const c = await import('/src/world/big/chart.ts'); window.__box = c.slotBox(c.SLOTS.find((q) => q.id === window.__place)); window.__key = (k) => [g.keyX(k), g.keyZ(k)]; if (bare) window.__lc.wonderGuns.ownNear = () => false; }, !!flags.bare); console.log('cracked before', await cracked()); }
   const first = await page.evaluate(() => window.__look()); console.log('start', JSON.stringify(first));
   let shot = 0, told = '', target = '', n = 0, still = 0, p = null, back = 0, done = 0, lost = 0, clicked = 0, lit = ''; const errs = [], t0 = Date.now();

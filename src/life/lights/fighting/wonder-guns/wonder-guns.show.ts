@@ -13,6 +13,7 @@
 import { hyp } from '@/core/hyp';
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { compose, multiply, rotationY, translation, type Mat4 } from '@/core/mat4';
+import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { gunsOf as cannonsOf, headingTo, type Gun } from '@/life/cannon/fire';
@@ -58,7 +59,7 @@ const HELD = ['sea-wall', 'star-fortress', 'babel'], ROW = 50;
 
 /** The Missions' row by such a wonder: its guns, counted; once they are down, its light (unless that is the chain's next, whose row stands already). */
 function row(stage: LifeStage): TodoLine[] {
-  const e = empireOf(stage), g = gunsOf(stage), b = lookingFrom(stage);
+  const e = empireOf(stage) as (ReturnType<typeof empireOf> & Pick<Empire, 'lighthouses' | 'nextLighthouse'>) | null, g = gunsOf(stage), b = lookingFrom(stage);
   if (!e || !g || !b) return [];
   const slot = SLOTS.find((s) => HELD.includes(s.id) && hyp(s.x - b.x, s.z - b.z) <= s.across / 2 + ROW);
   const of = slot ? g.all.filter((q) => q.wonder === slot.id).length : 0;
