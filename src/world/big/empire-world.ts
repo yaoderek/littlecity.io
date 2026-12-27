@@ -798,7 +798,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     fire: landingPlan.fire,
     fireReach: SHAPED_FOR.fireReach,
     margins: { near: MARGIN_HOME + 2, far: MARGIN_LAND },
-    composed: landingV >= 13 ? 2 : landingV >= 11 ? 1 : 0,
+    composed: landingV >= 14 ? 2 : landingV >= 11 ? 1 : 0,
   });
   const townLands = new Set(reserved.map((r) => r.land.id));
   for (const l of lands) if (l.theirs) townLands.add(l.id);
