@@ -64,6 +64,7 @@ import { ruinStage } from '@/world/damage';
 import { cellsOfKind } from '@/world/standing';
 import type { FoeArms } from '@/empire/lights/fighting/foes';
 import { ironBoxes, IRON_GUNS } from '../iron-city/iron-guns';
+import { arrivalsOf } from '../duel/arrivals';
 import { fightOf } from '../wonder-fights/fights';
 
 export const WGUN = {
@@ -143,6 +144,9 @@ export interface WonderGun {
   /** (World 13) Its gun, where it is not WGUN's (the Iron City's). */
   arms?: FoeArms;
 }
+
+/** (Fighting 45) The place whose guns count as one battery with it: the Iron City's three boxes are one. */
+const batteryOf = (g: WonderGun): string => (g.wonder.startsWith('iron-city') ? 'iron-city' : g.wonder);
 
 /** (World 08) A thing with guns of blocks: a guarded wonder's slot, or a guarded place; its box and middle (columns). */
 export interface GuardedBox {
@@ -381,6 +385,7 @@ export default defineRules<WonderGunsBag, WonderGuns>({
               armed: g.arms ?? { reach: WGUN.reach, lay: WGUN.lay, wait: WGUN.wait, reload: WGUN.reload },
               moves: 'drift',
               muzzle: g.muzzle,
+              place: batteryOf(g),
             }),
           ),
         };
@@ -391,6 +396,7 @@ export default defineRules<WonderGunsBag, WonderGuns>({
         // armour left, a chip on its face instead.
         const g = all.find((x) => x.id === id);
         if (!g) return;
+        arrivalsOf(ctx).struck(batteryOf(g));
         const armour = g.armour ?? 0;
         if (armour > 0 && (bag.struck[g.id] ?? 0) < armour) {
           bag.struck[g.id] = (bag.struck[g.id] ?? 0) + 1;
