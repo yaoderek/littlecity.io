@@ -621,13 +621,13 @@ export function createLightsUi(o: {
     const g = goalsOf(view.stage, boat).find((q) => isPicked(q.id));
     if (!g) return false;
     if (phone.on) phone.close();
-    // (Home 41) In her own town the view goes to the place itself, never to the map (under attack she looked at a chart of
-    // it); there what to do is said too, as at the helm.
+    // (Home 41) What to do there is said too, as at the helm (the chart, the Missions put away, said nothing).
+    const how = todosOf(view.stage).find((r) => r.id === g.id)?.hint;
+    if (how) passLine(view.stage, { key: 'mission-how', text: how, life: 6 });
+    // (Home 41) In her own town the view goes to the place itself, never to the map (under attack she looked at a chart of it).
     const fire = landingOf(view.stage)?.fire;
     if (fire && Math.hypot(g.x - fire.x, g.z - fire.z) < AT_HOME) {
       if (!(g.id === 'town-attack' && attack?.see())) glide(g.x, g.z, 2.4);
-      const how = todosOf(view.stage).find((r) => r.id === g.id)?.hint;
-      if (how) passLine(view.stage, { key: 'mission-how', text: how });
       return true;
     }
     // (Home 41) Far enough back that her boat is on it too: a mark alone in the mist does not say where it is. (The map is
