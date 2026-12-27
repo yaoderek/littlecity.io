@@ -89,6 +89,9 @@ import { NEXT_ID } from './guide/todo';
 import { createCharterUi, type CharterUi } from './works/charter-ui';
 import { createGreatUi, type GreatUi } from './works/great-ui';
 import { createAttackAlert, type AttackAlert } from './works/attack-alert';
+import { landingOf } from '@/life/lights/empire';
+import { passLine } from '@/life/lights/tag/passing';
+import { todosOf } from '@/life/lights/todo';
 import { automendRow, createMendingUi, type MendingUi } from './works/mending-ui';
 import { safeRow, safetyNow, safeText } from './works/safe-row';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
@@ -608,6 +611,8 @@ export function createLightsUi(o: {
     glide(keyX(y.at) + 0.5, keyZ(y.at) + 0.5, 2.8);
     return api.openYard?.(y.key) ?? false;
   };
+  /** (Home 41) Columns from her fire within which a mission's place is in her town. */
+  const AT_HOME = 34;
   /** (Sea 47) A mission that is somewhere, clicked: it is the one chosen, and the map opens there. */
   const toGoal = (id: string): boolean => {
     const boat = view && seaOf(view.stage)?.voyage?.boat;
@@ -616,6 +621,15 @@ export function createLightsUi(o: {
     const g = goalsOf(view.stage, boat).find((q) => isPicked(q.id));
     if (!g) return false;
     if (phone.on) phone.close();
+    // (Home 41) In her own town the view goes to the place itself, never to the map (under attack she looked at a chart of
+    // it); there what to do is said too, as at the helm.
+    const fire = landingOf(view.stage)?.fire;
+    if (fire && Math.hypot(g.x - fire.x, g.z - fire.z) < AT_HOME) {
+      if (!(id === 'town-attack' && attack?.see())) glide(g.x, g.z, 2.4);
+      const how = todosOf(view.stage).find((r) => r.id === id)?.hint;
+      if (how) passLine(view.stage, { key: 'mission-how', text: how });
+      return true;
+    }
     // (Home 41) Far enough back that her boat is on it too: a mark alone in the mist does not say where it is. (The map is
     // seen straight down: 48 columns from top to bottom at zoom 1.)
     const wide = innerWidth / Math.max(1, innerHeight), room = 1.5;

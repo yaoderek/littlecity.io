@@ -36,6 +36,8 @@ export interface AttackAlert {
   thief(): { x: number; z: number } | null;
   /** Where they are (the red mark at the screen's edge points there), or null: no attack. */
   at(): { x: number; z: number } | null;
+  /** The view goes to them, her town in sight too (its button, and the mission's click). False: no attack. */
+  see(): boolean;
   frame(): void;
 }
 
@@ -95,22 +97,25 @@ export function createAttackAlert(o: { empire(): Empire; stage: LifeStage; look(
     if (a?.loot) return a.loot.end ? null : thief() ?? api!.town;
     return a?.ships.find((s) => s.mode !== 'sunk' && s.mode !== 'leaves') ?? null;
   };
+  const see = (): boolean => {
+    const p = at(), town = attackOf(o.empire())?.town;
+    // (Between them and her town, so both are in sight.)
+    if (p && thief()) o.look(p.x, p.z);
+    else if (p) o.look(town ? (p.x + town.x) / 2 : p.x, town ? (p.z + town.z) / 2 : p.z);
+    return !!p;
+  };
   root.addEventListener('pointerdown', (ev) => ev.stopPropagation());
   act.addEventListener('click', (ev) => {
     ev.stopPropagation();
     if (does === 'home') seaOf(o.stage)?.home?.(true);
-    else if (does === 'see') {
-      const p = at(), town = attackOf(o.empire())?.town;
-      // (Between them and her town, so both are in sight.)
-      if (p && thief()) o.look(p.x, p.z);
-      else if (p) o.look(town ? (p.x + town.x) / 2 : p.x, town ? (p.z + town.z) / 2 : p.z);
-    }
+    else if (does === 'see') see();
   });
   return {
     el: root,
     tag,
     thief,
     at,
+    see,
     frame() {
       const api = attackOf(o.empire());
       if (!api) return;
