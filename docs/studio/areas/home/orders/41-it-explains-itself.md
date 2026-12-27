@@ -38,9 +38,10 @@ A mend that changes how something is played, not only how clear it is: do not bu
 
 ## Result (first part)
 
-Mended: 1 to 10, 12, 16, 17. How much more gold and how long is said by one maker, `src/ui/lights/short.ts`, wherever gold refuses.
+Mended: 1 to 10, 12, 14 to 17. How much more gold and how long is said by one maker, `src/ui/lights/short.ts`, wherever gold refuses.
 Left alone: 11 is on purpose (the goal is the light nearest to her ship when she is at a helm, `lighthouseNext`), see the proposal.
-Still open: 13, 14, 15.
+Still open: 13 (the hand has to stand over the tabs to point at the bar; the name shows again as she takes the piece).
+For Platform 37: closing the page loses up to the last 15 seconds. The empire's save on leaving is a read and two writes one after the other (`src/app/lights.ts` `write`), and the browser ends the page before the last one.
 
 Proposals, not built (they change how it is played):
 - The next lighthouse stays the one she set out for, instead of changing to the nearest as she sails. She would never see her goal swap on the way.
