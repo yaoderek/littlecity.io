@@ -152,12 +152,12 @@ Measured before building a loader: builds with the systems left out altogether, 
 
 | build | its script | the page settled | the peak, page + graphics |
 |---|---|---|---|
-| as it is (peak of 2 runs: another browser was counted in the third) | 11.74 MB | 763 (758 to 765) | 1443 (1423 to 1463) |
+| as it is (one run done again: another browser had been counted in it) | 11.74 MB | 759 (758 to 763) | 1463 (1423 to 1491) |
 | without the kraken's drawing | 11.73 | 766 (758 to 769) | 1487 (1474 to 1554) |
 | without the drawing of all the fighting, the films, the races, the meetings at sea and the lighthouses | 11.31 | 724 (710 to 731) | 1571 (1474 to 1594) |
 
 Not built. The kraken alone is 13 KB of script, as her shapes and flesh are shared with the race, the serpent, the ships and the gifts: nothing to
-win. All of them together win some 40 MB settled and nothing at the peak, against a hitch to hide at each first meeting: Safari makes a function's
+win. All of them together win some 35 MB settled and nothing at the peak, against a hitch to hide at each first meeting: Safari makes a function's
 code only once it is called, so a system nobody has met costs little but its text.
 
 ## Goal
