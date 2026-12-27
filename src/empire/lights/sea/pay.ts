@@ -53,6 +53,9 @@ const BEAST: ByStage = [50, 130, 350, 900, 2200];
 /** (Sea 49) An area of the chart discovered, once each, by how far it lies from home: whatever ship she comes in, in full. */
 export const AREA: ByStage = [500, 1200, 2000, 3500, 6000];
 
+/** (Sea 49) A thing afloat she sails through (barrels, crates, a rowboat, a trail of coins), by its water; it comes back. */
+export const AFLOAT: ByStage = [20, 30, 40, 80, 150];
+
 export const PAY = {
   // ── What lies there, once each ──
   places: {
@@ -170,13 +173,12 @@ export const PAY = {
 
   /**
    * (Home 38) The work that is always there again (src/life/lights/sea/jobs), by its water: a cargo carried (each way), the
-   * price on a named raider (none in the first water), a raft of wreckage washed in. With what swims and is fished, about what
+   * price on a named raider (none in the first water). With what lies on the water (AFLOAT), swims and is fished, about what
    * comes back on a trip of each stage (docs/studio/economy/model.py AGAIN_SHARE).
    */
   jobs: {
     cargo: [75, 225, 400, 950, 2000] as ByStage,
     bounty: [0, 450, 850, 2000, 4100] as ByStage,
-    washed: [45, 100, 180, 420, 900] as ByStage,
   },
 
   // ── Races (once each; a race won again pays only its entry back) ──

@@ -44,5 +44,6 @@ Send part 1 with the near sea first, with a strip of pictures of the moment, bef
 - **Older saves:** one that has part 1's areas already is looked through again for the outer ones: what she had been in is paid in one sum, said once.
 - **Map:** a region's name is its area's now, written only once she has discovered it (it came up at the first glimpse before); in gold once the region is won. "Your town earns more" is darker, larger, on a soft pool of paper, and up in a quarter of a second.
 - **Numbers:** the tables are in `docs/studio/economy/README.md`. The last voyage comes earlier than the aim (4.2 h in the model, not over 5); only prices or Blocks would move it.
-- Scene `new-area-far`: a galleon off the Grey Court's waters.
-- **Still to come:** the gold on the water, and one thing worth stopping for on each island.
+- Scene `new-area-far`: a galleon off Skerrywatch, among the Stacks.
+- **Gold on the water** (`src/life/lights/sea/afloat/`): barrels, crates, a rowboat adrift, a row of coins that leads round a shore to a crate. Sailed through, a thing is hers: its coins fly to the count, no key, no words. By the seed, more by coasts; something is in sight at any time but once in three hundred stretches of 24 seconds. Taken, it is back after eight minutes of play and only once she is 80 columns away. It took the place of the rafts that washed in and the driftwood log (whose one Block in five minutes is gone with it). Wreckage of a fight, castaways and the glint of a sunken find stay as they were; the sparkling shoal is the fishing's. Scene `gold-on-the-water`.
+- **Still to come:** one thing worth stopping for on each island.

@@ -70,8 +70,9 @@ def home39(i, who): return home(i) + together(i, who) * 60 * (1 + HALF * REACH[i
 # (Sea 49) Areas: what one pays by its water (src/empire/lights/sea/pay.ts AREA), how many lie in each water (seed 7, home not
 # counted), what each adds to the town's pay (REACH_PAYS.area), and how many she finds on an ordinary trip.
 AREA, AREAS, EACH, A_TRIP = (500, 1200, 2000, 3500, 6000), (7, 4, 14, 11, 8), .1, 1.5
-# Gold on the water between them: gold a minute of sailing, by water (pieces a minute times what one holds: pay.ts FLOATING).
-PIECES, FLOATING = 3.5, (15, 20, 40, 80, 150)
+# Gold on the water between them: gold a minute of sailing, by water (pieces a minute times what one holds: pay.ts AFLOAT).
+# They take the place of the rafts that washed in (Home 38), about one a trip.
+PIECES, FLOATING, RAFT = 2.9, (20, 30, 40, 80, 150), (45, 100, 180, 420, 900)
 # A dash: her first boat, the nearest thing to the best way round (every hop 15% longer than it is straight): minutes, areas by water.
 DASH = {10: (0, 0, 1, 3, 7), 15: (0, 0, 4, 8, 7), 30: (5, 3, 11, 11, 8)}
 def town49(i, found, who='some roads', rate=(1, 1, 1)):
@@ -100,7 +101,7 @@ def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=No
                 if clock >= trip:
                     clock -= trip; h = haul * (rng.uniform(.6, 1.4) if rng else 1)
                     if real: f = min(pool, find); pool -= f; h += f
-                    if floats: h += trip * PIECES * (.6 * FLOATING[i] + .4 * FLOATING[max(0, i - 1)])
+                    if floats: h += -RAFT[i] + trip * PIECES * (.6 * FLOATING[i] + .4 * FLOATING[max(0, i - 1)])
                     todo = A_TRIP
                     for w in range(i, -1, -1):
                         k = min(todo, left[w]) if left else 0
@@ -173,4 +174,4 @@ if __name__ == '__main__':
     for w in ('some roads', 'planned'): with49(f'{w}, before', w, True); with49(f'{w}, now', w)
     with49('some roads, sails 35%, before', before=True, sail=.35); with49('some roads, sails 35%, now', sail=.35)
     for m in DASH: with49(f'some roads, a dash of {m} min first', dash=m)
-    print('a first trip of five minutes:', round(sum(sailed(0)) * 5 / 4 + 5 * PIECES * FLOATING[0]), 'gold (as it was:', round(sum(sailed(0)) * 5 / 4), '), and each area', AREA[0])
+    print('a first trip of five minutes:', round((sum(sailed(0)) - RAFT[0]) * 5 / 4 + 5 * PIECES * FLOATING[0]), 'gold (as it was:', round(sum(sailed(0)) * 5 / 4), '), and each area', AREA[0])
