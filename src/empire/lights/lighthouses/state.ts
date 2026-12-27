@@ -6,6 +6,8 @@
 export interface ChainState {
   /** Ids of the lighthouses whose taking has begun (contested while still dark). */
   begun: string[];
+  /** (Home 41) The light the Missions name, till it is lit (absent: none named yet). */
+  goal?: string;
 }
 
 export function newChain(): ChainState {
@@ -19,5 +21,7 @@ export function readChain(saved: unknown): ChainState {
   const c = newChain();
   const begun = rec(saved)?.begun;
   if (Array.isArray(begun)) for (const id of begun) if (typeof id === 'string' && !c.begun.includes(id)) c.begun.push(id);
+  const goal = rec(saved)?.goal;
+  if (typeof goal === 'string') c.goal = goal;
   return c;
 }

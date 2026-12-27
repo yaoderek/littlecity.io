@@ -149,7 +149,16 @@ describe('a new game to the Great Lighthouse', () => {
 });
 
 describe('the goal', () => {
-  test('the nearest to her, and it does not flicker between two', () => {
+  test('the one named stays named till it is lit, over a save too', () => {
+    const far = wonders[wonders.length - 1]!.id;
+    const e = opened(saved(['beacon', 'beacon-3', 'beacon-4'], { chain: { begun: [], goal: far } }));
+    expect(e.nextLighthouse()!.id).toBe(far);
+    expect(opened(JSON.parse(JSON.stringify(e.snapshot()))).nextLighthouse()!.id).toBe(far);
+    const lit = opened(saved(['beacon', 'beacon-3', 'beacon-4', far], { chain: { begun: [], goal: far } }));
+    expect(lit.nextLighthouse()!.id).not.toBe(far);
+  });
+
+  test('the nearest to her', () => {
     const e = opened(saved(['beacon', 'beacon-3', 'beacon-4']));
     const f = plan.landing.fire;
     const near = [...wonders].sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0]!;

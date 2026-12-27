@@ -9,7 +9,7 @@
 // one once it is awake (`lightsLit`: LIGHTS.wake wonders lit, any of them). Lit, its power is hers (./powers.ts).
 //
 // The goal (`lighthouseNext`): Firstlight, then the nearest of the near sea's still dark, then the nearest wonder's
-// dark, then, once it is awake, the Great one. Awake, it is the goal at once, whatever wonders are dark.
+// dark, each kept till it is lit (`s.chain.goal`), then, once it is awake, the Great one. Awake, it is the goal at once, whatever wonders are dark.
 //
 // With no lights handed over (a test's finds), every find of kind beacon is one: 'beacon' is 1, 'beacon-<n>' is n,
 // 'great' the Great one, and any other takes the next free number in the order given.
@@ -46,8 +46,6 @@ export function wonderReach(id: string): number | null {
 export function installLighthouses(ctx: Ctx): void {
   const s = ctx.s;
   let placed: LighthousePlace[] | null = null;
-  /** The goal shown last, kept until another is clearly nearer. */
-  let goal: string | null = null;
 
   /** The lights, by number: those handed over, else the beacon finds. */
   function lighthouseList(): readonly LighthousePlace[] {
@@ -98,10 +96,9 @@ export function installLighthouses(ctx: Ctx): void {
     const from = atHelmOf(ctx) ?? (s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x, z: s.fire.z } : null);
     if (!from || !of.length) return of[0] ?? null;
     const far = (l: LighthousePlace): number => Math.hypot(l.x - from.x, l.z - from.z);
-    const best = of.reduce((a, b) => (far(b) < far(a) ? b : a));
-    const kept = of.find((l) => l.id === goal);
-    const now = kept && far(best) > far(kept) * LIGHTS.keep ? kept : best;
-    goal = now.id;
+    // (Home 41, Derek: "the mission keeps the lighthouse she set out for") The one named stays named till it is lit.
+    const now = of.find((l) => l.id === s.chain.goal) ?? of.reduce((a, b) => (far(b) < far(a) ? b : a));
+    if (placed) s.chain.goal = now.id;
     return now;
   }
   const claimed = claims(ctx);
