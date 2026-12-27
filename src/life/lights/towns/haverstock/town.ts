@@ -49,7 +49,7 @@ function height(x: number, z: number): number {
 }
 
 /** The quay's lamps, by its edge and at the pier's end. */
-const LAMPS: readonly (readonly [number, number])[] = [[8.3, 7.25], [11.3, 7.2], [14.3, 7.2], [17.2, 7.2], [18.25, 4.2], [20.7, 7.9]];
+const LAMPS: readonly (readonly [number, number])[] = [[8.3, 7.25], [11.3, 7.2], [14.3, 7.2], [17.2, 7.2], [15.25, 4.2], [20.7, 7.9]];
 /** On the quay: its crane at the west end, the catch drying, nets hung to mend; hay by the mill; boats on the strand. */
 const THINGS: readonly NearThing[] = [
   { kind: 'crane', x: 9.6, z: 7.75, yaw: Math.PI },
@@ -91,10 +91,10 @@ export function haverstock(): NearPlace {
       });
       attempt(() => b.tower(15, 17, { floors: 6, color: 5 }));
 
-      // The quay, of stone, and the pier off it.
+      // The quay, of stone, and the pier off it before the street (open water of eight columns and more on either hand: ships lie on both sides and get away).
       each(8, 7, 20, 8, (x, z) => void attempt(() => b.block('marble', x, 0, z, { color: STONE })));
-      each(18, 4, 19, 6, (x, z) => void attempt(() => b.block('dock', x, 0, z)));
-      attempt(() => b.block('dock', 18, 0, 3));
+      each(15, 4, 16, 6, (x, z) => void attempt(() => b.block('dock', x, 0, z)));
+      attempt(() => b.block('dock', 15, 0, 3));
 
       // The front: tall and narrow, side by side, no two alike beside each other.
       const front: [number, number[], number][] = [
