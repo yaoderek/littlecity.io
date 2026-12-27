@@ -861,7 +861,16 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   // ── where she is drawn ──
   // Battle (Stage 5a, marked): at sea with the fleet she is where the battle has her; let go, she glides to her mooring.
   const battle = battlePose(st.stage, d.id);
-  if (battle) d.battled = true;
+  if (battle) {
+    d.battled = true;
+    // (Sea 48) Called off her route where she was and sent home by herself: the route's way is hers no more, and a berth
+    // is found for her to come to.
+    if (d.ply && rules.state !== 'route') {
+      d.ply = d.route = d.join = d.town = d.guards = d.moor = d.out = d.glide = null;
+      d.from = HOME;
+      settle(st, d, rules.yard, 'quay', sea);
+    }
+  }
   else if (d.battled) {
     d.battled = false;
     // (Sea 47) Her old place taken while she was away: another is found, and whoever lies there stays.

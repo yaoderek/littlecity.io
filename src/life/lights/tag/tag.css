@@ -79,3 +79,16 @@
 .lc-act-picture:not(.lc-act-told) > .lc-act-words,
 .lc-act-picture.lc-act-told > .lc-act-sum { display: none; }
 .lc-act-words { padding-right: 5px; white-space: nowrap; }
+
+/* (Sea 48) The same tag as a line of a card (the card by a ship: what may be done with her, one under the other). */
+.lc-sea-bubble.lc-act-tag.lc-act-row {
+  position: relative;
+  translate: none;
+  margin: 0;
+  width: 100%;
+  justify-content: space-between;
+  padding: 3px 6px 3px 9px;
+}
+.lc-sea-bubble.lc-act-row::before { display: none; }
+.lc-sea-bubble.lc-act-row::after { inset: -2px; }
+.lc-act-rows { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; }

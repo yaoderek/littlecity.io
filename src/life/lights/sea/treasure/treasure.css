@@ -106,7 +106,7 @@
 /* The map folded away, beside the helm's small chart: its key on it. A tap on a phone. */
 .lc-treasure-tag {
   position: absolute;
-  left: calc(274px + env(safe-area-inset-left));
+  left: calc(320px + env(safe-area-inset-left));
   bottom: calc(18px + env(safe-area-inset-bottom));
   width: 36px;
   height: 36px;

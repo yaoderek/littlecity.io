@@ -44,7 +44,13 @@ export const FLIGHT = {
   high: 60,
   /** Half its thickness (columns): what it touches. */
   thick: 0.16,
+  /** (Fighting 41) How far it throws its own nose about (degrees a second): the missile flies true. */
+  wobble: 0,
 } as const;
+
+type Loose<T> = { readonly [K in keyof T]: T[K] extends number ? number : Loose<T[K]> };
+/** How a thing flies: the missile's numbers above, or a smaller thing's own (Fighting 41: ../firework/tune.ts). */
+export type Tune = Loose<typeof FLIGHT>;
 
 export interface Hull {
   x: number;
@@ -78,6 +84,7 @@ export interface Hands {
 }
 
 export interface Flight {
+  how: Tune;
   x: number;
   y: number;
   z: number;
@@ -102,8 +109,8 @@ export interface Flight {
   edge: number;
 }
 
-export function launched(x: number, z: number, heading: number): Flight {
-  return { x, y: SEA_Y - 0.4, z, heading, pitch: FLIGHT.rise, bank: 0, turning: 0, lifting: 0, speed: 9, fuel: FLIGHT.fuel, age: 0, boosting: false, way: 0, booms: 0, boomAt: -9, under: true, skims: false, edge: 0 };
+export function launched(x: number, z: number, heading: number, how: Tune = FLIGHT, y = SEA_Y - 0.4): Flight {
+  return { how, x, y, z, heading, pitch: how.rise, bank: 0, turning: 0, lifting: 0, speed: 9, fuel: how.fuel, age: 0, boosting: false, way: 0, booms: 0, boomAt: -9, under: true, skims: false, edge: 0 };
 }
 
 /** The way it points. */
@@ -139,7 +146,7 @@ export function until(f: Flight, air: Air, reach: number): number {
   const [nx, ny, nz] = noseOf(f), far = f.speed * reach;
   for (let d = 0.4; d <= far; d += 0.4) {
     const what = touches(air, f.x + nx * d, f.y + ny * d, f.z + nz * d);
-    if (what && !(what === 'sea' && f.fuel > 0 && f.pitch > -FLIGHT.shallow)) return d / Math.max(1, f.speed);
+    if (what && !(what === 'sea' && f.fuel > 0 && f.pitch > -f.how.shallow)) return d / Math.max(1, f.speed);
   }
   return Infinity;
 }
@@ -147,50 +154,55 @@ export function until(f: Flight, air: Air, reach: number): number {
 /** Flies it on by `dt` seconds, in place. What it touched, and it stands there; null: it flies on. */
 export function flyOn(f: Flight, hands: Hands, air: Air, dt: number): Touched | null {
   if (!(dt > 0)) return null;
+  const how = f.how;
   f.age += dt;
-  const climbing = f.age < FLIGHT.climb;
+  const climbing = f.age < how.climb;
   f.boosting = hands.boost && f.fuel > 0 && !climbing;
-  f.fuel = Math.max(0, f.fuel - dt * (f.boosting ? FLIGHT.thirst : 1));
+  f.fuel = Math.max(0, f.fuel - dt * (f.boosting ? how.thirst : 1));
   const dry = f.fuel <= 0;
-  const kicked = !climbing && !dry && f.age < FLIGHT.kick.until;
-  const want = kicked ? FLIGHT.kick.speed : f.boosting ? FLIGHT.boost : FLIGHT.speed;
-  f.speed += (want - f.speed) * Math.min(1, dt / (kicked ? FLIGHT.kick.gather : f.boosting ? FLIGHT.surge : FLIGHT.gather));
-  if (f.under && f.speed > FLIGHT.boom.at) {
+  const kicked = !climbing && !dry && f.age < how.kick.until;
+  const want = kicked ? how.kick.speed : f.boosting ? how.boost : how.speed;
+  f.speed += (want - f.speed) * Math.min(1, dt / (kicked ? how.kick.gather : f.boosting ? how.surge : how.gather));
+  if (f.under && f.speed > how.boom.at) {
     f.under = false;
     f.booms++;
     f.boomAt = f.age;
-  } else if (f.speed < FLIGHT.boom.again) f.under = true;
+  } else if (f.speed < how.boom.again) f.under = true;
   // The nose: it answers the hand within a tenth of a second, and no quicker, so it has a little weight.
-  const k = 1 - Math.exp(-dt / FLIGHT.answer);
-  const byMouse = 1 / dt * FLIGHT.mouse;
-  let turning = -hands.x * FLIGHT.turn - held(hands.dx * byMouse, FLIGHT.mouseMost);
-  let lifting = hands.y * FLIGHT.lift - held(hands.dy * byMouse, FLIGHT.mouseMost);
+  const k = 1 - Math.exp(-dt / how.answer);
+  const byMouse = 1 / dt * how.mouse;
+  let turning = -hands.x * how.turn - held(hands.dx * byMouse, how.mouseMost);
+  let lifting = hands.y * how.lift - held(hands.dy * byMouse, how.mouseMost);
+  if (how.wobble && !climbing) {
+    turning += how.wobble * (Math.sin(f.age * 9.1) + 0.6 * Math.sin(f.age * 15.7 + 1));
+    lifting += how.wobble * 0.7 * Math.sin(f.age * 11.3 + 2);
+  }
   if (climbing) {
     // Out of the water it noses over by itself; the hands come in as it does.
-    const own = f.age / FLIGHT.climb;
+    const own = f.age / how.climb;
     turning *= own;
-    lifting = lifting * own - (FLIGHT.rise - 2) / FLIGHT.climb;
+    lifting = lifting * own - (how.rise - 2) / how.climb;
   }
-  if (dry) lifting = Math.min(lifting, 0) * 0.4 - FLIGHT.drop;
+  if (dry) lifting = Math.min(lifting, 0) * 0.4 - how.drop;
   // The edge of the world: a gentle turn back to the middle, stronger the nearer.
   const in_ = Math.min(f.x, f.z, air.size - f.x, air.size - f.z);
-  f.edge = Math.max(0, Math.min(1, 1 - in_ / FLIGHT.edge));
+  f.edge = Math.max(0, Math.min(1, 1 - in_ / how.edge));
   if (f.edge > 0) {
     const home = (Math.atan2(-(air.size / 2 - f.x), -(air.size / 2 - f.z)) * 180) / Math.PI;
     const off = turnTo(f.heading, home);
-    if (Math.abs(off) > 50) turning = turning * (1 - f.edge) + Math.sign(off) * FLIGHT.turn * 1.5 * Math.min(1, f.edge * 2);
+    if (Math.abs(off) > 50) turning = turning * (1 - f.edge) + Math.sign(off) * how.turn * 1.5 * Math.min(1, f.edge * 2);
   }
-  if (f.y > FLIGHT.high * 0.8 && f.pitch > 0) lifting -= (f.pitch * 3 * (f.y - FLIGHT.high * 0.8)) / (FLIGHT.high * 0.2);
+  if (f.y > how.high * 0.8 && f.pitch > 0) lifting -= (f.pitch * 3 * (f.y - how.high * 0.8)) / (how.high * 0.2);
   f.turning += (turning - f.turning) * k;
   f.lifting += (lifting - f.lifting) * k;
   f.heading = (((f.heading + f.turning * dt) % 360) + 360) % 360;
-  f.pitch = held(f.pitch + f.lifting * dt, FLIGHT.steepest);
-  const lean = held(-f.turning / FLIGHT.turn, 1.25) * FLIGHT.bank;
+  f.pitch = held(f.pitch + f.lifting * dt, how.steepest);
+  const lean = held(-f.turning / how.turn, 1.25) * how.bank;
   f.bank += (lean - f.bank) * (1 - Math.exp(-dt / 0.12));
   // A shallow dive to the sea levels out over it: she skims.
   f.skims = false;
-  if (!dry && !climbing && f.pitch > -FLIGHT.shallow && air.ground(Math.floor(f.x), Math.floor(f.z)) === 0) {
-    const over = f.y - SEA_Y - FLIGHT.skim;
+  if (!dry && !climbing && f.pitch > -how.shallow && air.ground(Math.floor(f.x), Math.floor(f.z)) === 0) {
+    const over = f.y - SEA_Y - how.skim;
     if (f.pitch < 0) {
       const least = -Math.max(0, over) * 9;
       if (f.pitch < least) {

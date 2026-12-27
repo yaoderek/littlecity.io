@@ -1,8 +1,8 @@
 // The tug's tow (Sea 43): she takes a hurt ship of hers on a rope and brings it home. Pure. Owner: Sea.
 //
 //   take     F at her helm: of her own ships within TOW.reach, the worst hurt is made fast
-//   on tow   it is drawn along behind her, its bow TOW.rope columns from her stern, whatever it was doing; no enemy sees it; her crew mend it, a hit
-//            every TOW.mends seconds, in a fight as out of one
+//   on tow   it is drawn along behind her, its bow TOW.rope columns from her stern, whatever it was doing; no enemy sees it; her crew mend it
+//            as in a harbour (MENDS.port seconds from nearly sunk to whole), in a fight as out of one
 //   let go   F again; or she leaves the helm, sinks, or the rope parts (TOW.parts columns)
 // Drawn by ./tow.show.ts. Nothing is saved: a town opened again has the ship lying where it was let go.
 
@@ -11,8 +11,9 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
 import { boxOfShip, hullLeft, mendShip } from '../../../fighting/duel/duel.rules';
 import { gripShip } from '../../../fighting/kraken/held';
+import { MENDS } from '../../../fighting/mends/mends.rules';
 
-export const TOW = { reach: 11, rope: 1.5, parts: 18, mends: 2.5, spin: 60 } as const;
+export const TOW = { reach: 11, rope: 1.5, parts: 18, spin: 60 } as const;
 
 export interface Tow {
   /** She is at a tug's helm. */
@@ -76,7 +77,8 @@ export default defineRules<Record<string, never>, Tow>({
         const dx = ax - o.x, dz = az - o.z, d = Math.hypot(dx, dz) || 1e-6, pull = Math.max(0, d - long);
         const off = turnFrom(o.heading, headingOf(dx, dz));
         gripShip(ctx, on, { x: o.x + (dx / d) * pull, z: o.z + (dz / d) * pull, spin: Math.max(-TOW.spin, Math.min(TOW.spin, off * 2)) * Math.min(1, d / long) });
-        if ((quiet += dt) >= TOW.mends) {
+        // (Sea 48: as in a harbour.)
+        if ((quiet += dt) >= MENDS.port / (hullLeft(ctx, o.craft)?.of ?? 4)) {
           quiet = 0;
           if (mendShip(ctx, o.craft, 1)) {
             mended++;

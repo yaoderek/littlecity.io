@@ -6,7 +6,7 @@
 // wide field at their true places, so they stand one behind another, pass as she sails, and go into the distance as the wonders do.
 //
 // Drawn by themselves into a picture of their own (r light, g openness, b how far off, a there); the page colours them in the sky's
-// own light (./shaders/day-sky.ts). Made when first asked for, one heap a frame.
+// own light (./shaders/day-sky.ts). Made from the opening on, a few milliseconds a frame (`ahead`).
 
 import * as THREE from 'three';
 
@@ -22,8 +22,10 @@ const mulberry = (a: number) => (): number => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-/** One heap: 1 wide each way from its middle, its foot at 0. `position`, and `lit` (light, openness), one value a facet. */
-export function heap(seed: number): { position: Float32Array; lit: Float32Array } {
+interface Heap { position: Float32Array; lit: Float32Array }
+/** One heap: 1 wide each way from its middle, its foot at 0. `position`, and `lit` (light, openness), one value a facet. Forty
+ *  milliseconds' work, so it stops at each row: whoever makes it goes on as time allows. */
+function* heap(seed: number): Generator<void, Heap> {
   const r = mulberry(seed * 7919 + 17);
   const blobs: [number, number, number, number][] = [];
   const peaks = 2 + Math.floor(r() * 2);
@@ -55,7 +57,10 @@ export function heap(seed: number): { position: Float32Array; lit: Float32Array 
   const S = 0.066, nx = 38, ny = 20, nz = 25, o = [-nx * S * 0.5, -0.17, -nz * S * 0.5] as const;
   const ix = (i: number, j: number, k: number): number => i + nx * (j + ny * k);
   const f = new Float32Array(nx * ny * nz);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) f[ix(i, j, k)] = at(o[0] + i * S, o[1] + j * S, o[2] + k * S);
+  for (let k = 0; k < nz; k++) {
+    yield;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) f[ix(i, j, k)] = at(o[0] + i * S, o[1] + j * S, o[2] + k * S);
+  }
   const pts = new Map<number, [number, number, number]>();
   const ends = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]] as const;
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -100,6 +105,7 @@ export function heap(seed: number): { position: Float32Array; lit: Float32Array 
     for (let q = 0; q < 6; q++) lit.push(Math.min(1, light), open);
   };
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    if (i === 1) yield;
     const u = f[ix(i, j, k)]! > 0;
     const quad = (v: boolean, a: number, b: number, c: number, d: number): void => {
       if (u === v) return;
@@ -143,6 +149,8 @@ void main(){ outColor = vec4(vLit, vFar, 1.0); }`;
 export interface SkyClouds {
   /** The picture of them this frame, for the page. */
   readonly texture: THREE.Texture;
+  /** Goes on making them, for about so many milliseconds. Nothing to do once all are made. */
+  ahead(ms: number): void;
   /** Draws them as `eye` sees them, into a picture `w` by `h`. */
   draw(eye: THREE.PerspectiveCamera, w: number, h: number, seconds: number): void;
   dispose(): void;
@@ -165,12 +173,13 @@ export function createSkyClouds(renderer: THREE.WebGLRenderer): SkyClouds {
     if (r() < 0.16) continue;
     places[Math.floor(r() * SHAPES)]!.push(((i % side) + 0.15 + 0.7 * r()) * (FIELD / side), (Math.floor(i / side) + 0.15 + 0.7 * r()) * (FIELD / side), 70 + 150 * grow * grow + 40 * r(), 0.75 + 0.55 * r());
   }
-  let made = 0;
-  return {
-    texture: target.texture,
-    draw(eye, w, h, seconds) {
-      if (made < SHAPES) {
-        const { position, lit } = heap(made + 1), g = new THREE.InstancedBufferGeometry(), at = places[made]!;
+  let made = 0, making: Generator<void, Heap> | null = null;
+  const ahead = (ms: number): void => {
+    const until = performance.now() + ms;
+    while (made < SHAPES && performance.now() < until) {
+      const next = (making ??= heap(made + 1)).next();
+      if (next.done) {
+        const { position, lit } = next.value, g = new THREE.InstancedBufferGeometry(), at = places[made]!;
         g.setAttribute('position', new THREE.BufferAttribute(position, 3));
         g.setAttribute('lit', new THREE.BufferAttribute(lit, 2));
         g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(at), 4));
@@ -179,7 +188,14 @@ export function createSkyClouds(renderer: THREE.WebGLRenderer): SkyClouds {
         mesh.frustumCulled = false;
         scene.add(mesh);
         made++;
+        making = null;
       }
+    }
+  };
+  return {
+    texture: target.texture,
+    ahead,
+    draw(eye, w, h, seconds) {
       if (target.width !== w || target.height !== h) target.setSize(w, h);
       camera.fov = eye.fov;
       camera.aspect = eye.aspect;

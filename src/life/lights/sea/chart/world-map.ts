@@ -23,6 +23,7 @@ import { countOf, drawCount, gathered, SHIP_MARK, type HerShip, type ShipMark } 
 import { inkCross, inkRoute, inkScroll } from '../treasure/ink';
 import { ROUTE } from '../treasure/route';
 import { trailButton, trailOn } from '../treasure/trail-toggle';
+import type { homeButton } from '../../fighting/fleet/home-acts';
 import { boatTurn, chartMarks, type ChartSource } from './chart';
 import lines from './chart.lines';
 import './world-map.css';
@@ -61,7 +62,7 @@ export interface WorldMap {
   dispose(): void;
 }
 
-export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch: boolean; opened(on: boolean): void; mayHelm(s: HerShip): boolean; helm(s: HerShip): boolean }): WorldMap {
+export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch: boolean; opened(on: boolean): void; mayHelm(s: HerShip): boolean; helm(s: HerShip): boolean; home(chosen: () => HerShip['ship'] | null): ReturnType<typeof homeButton> }): WorldMap {
   const dpr = Math.min(2, Math.max(1, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
   const el = document.createElement('div');
   el.className = `lc-card lc-world-map${o.touch ? ' lc-world-map-touch' : ''}`;
@@ -97,7 +98,8 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
   tagHelm.type = 'button';
   tagHelm.className = 'lc-text-btn lc-primary';
   tagHelm.textContent = t('Take the helm');
-  tag.append(tagName, tagHelm);
+  const back = o.home(() => chosen);
+  tag.append(tagName, back.bar, tagHelm, back.el);
   disc.append(tag);
   let chosen: HerShip['ship'] | null = null;
   for (const what of ['pointerdown', 'pointerup'] as const) tag.addEventListener(what, (e) => e.stopPropagation());
@@ -281,6 +283,8 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     const m = chosen === null ? undefined : fleet.find((q) => q.ships.some((w) => w.ship === chosen));
     if (tag.hidden !== !m) tag.hidden = !m;
     if (m) {
+      // (Sea 48) What may be done with her now, and her bar filling.
+      if (m.ships.length === 1 || look.span > WORLD.near) back.set(chosen);
       const up = m.y > 90;
       tag.style.transform = `translate(${Math.max(80, Math.min(S - 80, m.x)).toFixed(1)}px, ${(up ? m.y - 14 : m.y + 14).toFixed(1)}px) translate(-50%, ${up ? '-100%' : '0'})`;
     }
@@ -311,6 +315,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
         chosen = s.ship;
         tagName.textContent = s.name;
         tagHelm.hidden = !o.mayHelm(s);
+        back.set(s.ship);
       } else if (look.span > WORLD.near) return moved(zoomedLook(look, 0.4, hit.mark.x / S - 0.5, hit.mark.y / S - 0.5));
       else {
         // (As near as it goes and still together, at one pier: the next of them each click.)
@@ -318,6 +323,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
         chosen = s.ship;
         tagName.textContent = ships.map((q) => q.name).join(', ');
         tagHelm.hidden = ships.length > 1 || !o.mayHelm(s);
+        back.set(ships.length > 1 ? null : s.ship);
       }
     }
     draw();

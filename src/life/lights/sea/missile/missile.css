@@ -41,4 +41,7 @@
 .lc-fuse-last { color: #ff4b3a; animation: lc-fuse-beat 0.5s ease-out infinite; }
 @keyframes lc-fuse-beat { from { scale: 1.14; } to { scale: 1; } }
 @media (prefers-reduced-motion: reduce) { .lc-fuse-last { animation: none; } }
-@media (max-width: 700px) { .lc-fuse { font-size: 44px; } }
+/* The firework rocket's: the same clock, smaller. */
+.lc-fuse-small { width: 120px; margin-left: -60px; font-size: 38px; }
+.lc-fuse-small s { height: 4px; margin-top: 6px; }
+@media (max-width: 700px) { .lc-fuse { font-size: 44px; } .lc-fuse-small { font-size: 32px; } }

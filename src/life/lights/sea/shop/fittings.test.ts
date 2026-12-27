@@ -1,6 +1,6 @@
 // (Fighting 23 §5) The fittings at work, one number each, read where it already is: copper, topsails and plating in
 // her pace (the duel's `craftPace`), the rudder and topsails in her turn (the helm's step), plating in her hull's hits,
-// the pumps mending her at sea out of a fight, swivel guns in her reload, the spyglass in the chart's reach, the big
+// the pumps' rate (their work: ../../fighting/mends/mends.test.ts), swivel guns in her reload, the spyglass in the chart's reach, the big
 // hold in her nets' fish and her trade route's gold; and the Shop sells them on its ladder, cheap ones first.
 import { ROUTE } from '@/empire/lights/home/tuning';
 import { PAY } from '@/empire/lights/sea/pay';
@@ -96,20 +96,6 @@ describe('the fittings (Fighting 23 §5)', () => {
     expect(plain).toBeGreaterThan(5);
     expect(turned(GEAR_FX.rudder)).toBeGreaterThan(plain * 1.25);
     expect(turned(GEAR_FX.topsails.turn)).toBeLessThan(plain * 0.95);
-  });
-
-  it('pumps: at sea, out of a fight, a hit mended every 20 s; never while a hit comes', () => {
-    const s = sea(['pumps'], 2);
-    s.run(GEAR_FX.pumps - 1);
-    expect(s.d.hull(FIRST).hits).toBe(2);
-    s.run(1.5);
-    expect(s.d.hull(FIRST).hits).toBe(1);
-    s.run(GEAR_FX.pumps);
-    expect(s.d.hull(FIRST).hits).toBe(0);
-    // Without pumps nothing mends at sea.
-    const n = sea([], 2);
-    n.run(GEAR_FX.pumps * 2 + 1);
-    expect(n.d.hull(FIRST).hits).toBe(2);
   });
 
   it('swivel guns: her reload 30% shorter', () => {

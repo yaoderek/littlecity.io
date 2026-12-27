@@ -1,5 +1,6 @@
 // What F does at the helm of the Boatyard's working boats (Sea 43): the tug's tow, the barge's crane, the fire ship, the dive; and
 // what a smack's nets and an engine change.
+import { MENDS } from '../../fighting/mends/mends.rules';
 import { PAY } from '@/empire/lights/sea/pay';
 import { describe, expect, test } from 'vitest';
 import { claimShips, shipsSeen } from '@/empire/lights/fighting/foes';
@@ -46,7 +47,7 @@ describe('the tug', () => {
     expect(specialOf(s.e, 'towboat', s.her)?.name).toBe('tow');
     expect(t.toggle()).toBe(true);
     expect(shipsSeen(s.ctx).map((o) => o.key)).toEqual(['towboat-1']);
-    s.run(TOW.mends * 2 + 0.5);
+    s.run((MENDS.port / hullLeft(s.ctx, COG)!.of) * 2 + 0.5);
     expect(hullLeft(s.ctx, COG)!.hits).toBe(before - 2);
     expect(specialOf(s.e, 'towboat', s.her)?.name).toBe('loose');
     expect(t.toggle()).toBe(true);

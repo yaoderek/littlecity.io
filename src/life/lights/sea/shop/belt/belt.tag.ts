@@ -18,12 +18,21 @@ export interface GiantSlot {
   use(): boolean;
 }
 
+/** (Fighting 41) Her firework rockets: a button with how many she has, V its key. */
+export interface RocketSlot {
+  /** Each frame at the helm: null, none to light here. */
+  now(): { left: number; name: string; pic: string } | null;
+  use(): boolean;
+}
+
 /** Round the ring. */
 const ROUND = 2 * Math.PI * 21;
 
 export interface BeltTag {
   /** (Fighting 33) G at the helm. False: she has no such item. */
   giant(): boolean;
+  /** (Fighting 41) V at the helm. False: no rocket's button is up. */
+  rocket(): boolean;
   /** A number key at the helm (1 to 5). False: nothing is on it. */
   press(n: number): boolean;
   /** Each frame: `at` nobody at a helm, null. */
@@ -48,13 +57,13 @@ interface Slot {
   ready: number;
 }
 
-export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, say: (words: string) => void, giant?: GiantSlot): BeltTag {
+export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, say: (words: string) => void, giant?: GiantSlot, rockets?: RocketSlot): BeltTag {
   const box = document.createElement('div');
   box.className = `lc-belt${touch ? ' lc-belt-touch' : ''}`;
   box.dataset.ui = 'sea-belt';
   box.hidden = true;
   layer.appendChild(box);
-  let slots: Slot[] = [], big: Slot | null = null, shown = '', where: { x: number; z: number } | null = null;
+  let slots: Slot[] = [], big: Slot | null = null, fly: Slot | null = null, shown = '', where: { x: number; z: number } | null = null;
   const again = (el: HTMLElement, cls: string): void => {
     el.classList.remove('lc-belt-no', 'lc-belt-go', 'lc-belt-full');
     void el.offsetWidth;
@@ -99,6 +108,11 @@ export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, sa
       use(big);
       return true;
     },
+    rocket() {
+      if (!fly || box.hidden) return false;
+      use(fly);
+      return true;
+    },
     press(n) {
       const s = slots[n - 1];
       if (!s || box.hidden) return false;
@@ -108,19 +122,24 @@ export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, sa
     step(at) {
       where = at;
       const items = at ? (contentOf(empire, beltRules)?.items() ?? []) : [];
-      const her = at ? (giant?.now() ?? null) : null, none = !items.length && !her;
+      const her = at ? (giant?.now() ?? null) : null, up = at ? (rockets?.now() ?? null) : null, none = !items.length && !her && !up;
       if (box.hidden !== none) box.hidden = none;
       if (none) return;
       let key = her ? `${her.id}!` : '';
+      if (up) key += 'firework|';
       for (const i of items) key += `${i.id}|`;
       if (key !== shown) {
         shown = key;
         slots = items.map((i) => make(i.id, lines.line(`shop.${i.id}`), beltIcon(i.id as NewGear), String(i.n), () => !!where && useBelt(empire, i.id, where, say) === 'ok'));
         big = her && giant ? make(her.id, her.name, her.pic, 'G', giant.use) : null;
         big?.el.classList.add('lc-belt-giant');
-        box.replaceChildren(...(big ? [big, ...slots] : slots).map((s) => s.el));
+        fly = up && rockets ? make('firework', up.name, up.pic, 'V', rockets.use) : null;
+        if (fly) fly.el.append(Object.assign(document.createElement('b'), { className: 'lc-belt-n' }));
+        box.replaceChildren(...[big, fly, ...slots].flatMap((s) => (s ? [s.el] : [])));
       }
       items.forEach((it, i) => loaded(slots[i]!, it.ready, it.on, !it.can && !it.on));
+      const n = fly?.el.lastElementChild;
+      if (n && up && n.textContent !== `×${up.left}`) n.textContent = `×${up.left}`;
       if (big && her) loaded(big, her.ready, her.on, false);
     },
   };

@@ -36,6 +36,20 @@ describe('sent home', () => {
     expect(h.send(1)).toBe('home');
   });
 
+  test('round the land in her way; and a foe that comes on the way does not stop her: told once', () => {
+    const { w, h } = sea({ land: (x, z) => x >= 70 && x < 76 && z > 30 && z < 150 });
+    let foe = false;
+    w.ctx().claimFoes('sentry', () => (foe ? [{ id: 'sentry-1', x: 60, z: 156, hits: 9, taken: 0, afloat: true, armed: { reach: 12, lay: 90, wait: 90, reload: 90 } }] : []), () => {});
+    w.f.lay(1, HOME.x + 60, HOME.z + 10, 90);
+    expect(h.send(1)).toBe('sent');
+    let far = 0;
+    // (Come once she is on her way past there: known before, she goes round it.)
+    w.run(120, () => (foe = (far = Math.max(far, lies(w, 1).z)) > 145));
+    expect(far).toBeGreaterThan(149);
+    expect(lies(w, 1).lies).toBe('home');
+    expect(h.met).toEqual([1]);
+  });
+
   test('sent from beside the ship at the helm she leaves her line; a reload does not stop her', () => {
     const { w, h } = sea();
     const her = { x: HOME.x + 70, z: HOME.z + 40 };

@@ -380,6 +380,47 @@ def tick(k, seconds=.35):
     return close(lay((struck('iron', k, 1.3, .35), 0, 1), (sub(190, 120, .1), 0, .4)), seconds, .25)
 
 
+# The firework rocket (Fighting 41): small and crisp, a toy beside the missile.
+
+def fuse(k, seconds=1.5):
+    """It spits: a bright hiss that is never even, and a few specks flying off."""
+    n = int(seconds * SR)
+    r = np.random.default_rng(800 + k)
+    x = mono(noise(seconds, 1800, 9500, 801 + k, .1))[:n]
+    uneven = np.interp(np.arange(n), np.linspace(0, n, 70), r.uniform(.25, 1, 70) ** 1.6)
+    grow = np.minimum(1, np.arange(n) / (.12 * SR)) * np.linspace(.7, 1, n)
+    return close(lay((even(x * uneven * grow), 0, 1), (crackle(16, seconds, .7, 805 + k, .1, (1.4, 2.2), 9000), 0, .7)), seconds, .25)
+
+
+def whistle(k, seconds=1.7):
+    """Up: the puff that lifts it, then its whistle climbing and thinning, a wobble in it."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    hz = (1500 + 260 * k) * (1 + 1.05 * (1 - np.exp(-t / .55))) * (1 + .018 * np.sin(2 * np.pi * (11 + k) * t))
+    p = 2 * np.pi * np.cumsum(hz) / SR
+    tone = (np.sin(p) + .22 * np.sin(2 * p + .4) + .07 * np.sin(3 * p)) * np.minimum(1, t / .09) * np.exp(-np.maximum(0, t - .5) / .5)
+    air = mono(noise(seconds, 900, 7000, 820 + k))[:n] * np.exp(-t / .55)
+    return close(outside(lay((burst(.5, .12, 5200, 700, 823 + k, -.2, .1, .008), 0, 1.0), (even(air), 0, .55), (even(tone), .05, .5)), .16, 1.2, 826 + k, 3200, .1), seconds, .8)
+
+
+def shell(k, seconds=2.4):
+    """It opens: one clean crack, a round thump small enough for a toy, and the sky giving it back."""
+    p = POPS[(k * 2 + 1) % 9] - .003
+    x = drive(body(lay((burst(.2, .02, 14000, 3000, 840 + k, .2, .02, .0004), 0, 1.0), (cut('0831', p, .8, 1.0, hp=160, fade=(.0005, .5)), 0, 1.1), (sub(150, 62, .5), .002, .75)), 4), 1.6)
+    return close(outside(x, .34, seconds, 845 + k, 2200, .15), seconds, 1.5)
+
+
+def fizz(k, seconds=1.7):
+    """The crackle after: a hundred little snaps, thick in the middle."""
+    r = np.random.default_rng(860 + k)
+    out = []
+    for i in range(95):
+        a = float(np.clip(r.normal(.55, .32), 0, seconds - .12))
+        q = burst(.05, float(r.uniform(.004, .011)), 11000, 4200, 870 + 100 * k + i, .4, .01, .0003)
+        out.append((q, a, float(r.uniform(.15, 1)) ** 1.5))
+    return close(outside(lay(*out, (crackle(26, seconds, .5, 865 + k, .1, (1.2, 2.0), 10000), 0, .8)), .2, 1.2, 866 + k, 3600, .12), seconds, .5)
+
+
 # What is tall coming down.
 
 def gives(k, seconds=4.4):
@@ -642,6 +683,12 @@ GROUPS = {
         'missile-boom': (-7, lambda: [sonic(k) for k in range(3)]),
         'missile-pass': (-13, lambda: [past(k, 1.0, 1500, .36, .4) for k in range(3)]),
         'missile-tick': (-20, lambda: [tick(0), tick(1)]),
+    },
+    'firework': {
+        'firework-fuse': (-27, lambda: [fuse(k) for k in range(2)]),
+        'firework-up': (-20, lambda: [whistle(k) for k in range(3)]),
+        'firework-burst': (-12, lambda: [shell(k) for k in range(3)]),
+        'firework-crackle': (-20, lambda: [fizz(k) for k in range(2)]),
     },
     'blast': {'blast-great': (-5, lambda: [great(k) for k in range(3)])},
     'guns': {

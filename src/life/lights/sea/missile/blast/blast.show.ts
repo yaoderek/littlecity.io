@@ -11,7 +11,7 @@ import type { ShapePlan } from '@/resolve/plan';
 import { rgb } from '@/style/damage';
 import { rampColor } from '@/style/palette';
 import { unpackRuin } from '@/world/damage';
-import { flownOn, PILOT } from '../pilot';
+import { missileOn, PILOT } from '../pilot';
 import { BEAT, layBlast, planBlast, ROOM, type Ground, type Struck } from './shape';
 
 type Plan = ReturnType<typeof planBlast>;
@@ -61,7 +61,7 @@ function goesOff(st: State, stage: LifeStage, e: MischiefEvent): void {
     setBlast(null);
     return;
   }
-  const o = flownOn(stage);
+  const o = missileOn(stage);
   if (e.type !== 'blast' || !e.nuke || (e.size ?? 1) === 1 || !o?.at) return;
   const [x, y, z] = o.at, a = (o.f.heading * Math.PI) / 180, dir: [number, number] = [-Math.sin(a), -Math.cos(a)];
   const s: Struck = { id: e.bomb, x, y, z, dir, wall: o.wall, colours: coloursOf(st.shape, e), eye: [x - dir[0] * PILOT.off * 0.8, y * 0.6 + PILOT.up, z - dir[1] * PILOT.off * 0.8], few: phoneSized(), calm: lessMotion() };
@@ -102,7 +102,7 @@ export default defineSystem<State>({
   update(st, dt, signals, ctx) {
     if (!st.plan) {
       // (As her missile's breath is held: the room for it, its shapes and its shaders.)
-      if (!st.picture && flownOn(ctx.stage)) setBlast((st.picture = blastPicture(ROOM.big, ROOM.small, ROOM.pieces)));
+      if (!st.picture && missileOn(ctx.stage)) setBlast((st.picture = blastPicture(ROOM.big, ROOM.small, ROOM.pieces)));
       return;
     }
     if (st.frame === Infinity) return;

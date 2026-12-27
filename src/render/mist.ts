@@ -255,7 +255,7 @@ export function mistFieldWhole(size: number, bytes: Uint8Array): Uint8Array {
  * end exclusive) as far as the change reaches, from the mask, in place: the same as mistField gives there, for a change of what is seen only (the
  * clear columns the same). Returns the rectangle written.
  */
-export function seenPatch(size: number, bytes: Uint8Array, field: Uint8Array, changed: readonly [number, number, number, number]): [number, number, number, number] {
+export function seenPatch(size: number, bytes: Uint8Array, field: Uint8Array, changed: readonly [number, number, number, number], of: MistRect = [0, 0, size, size]): [number, number, number, number] {
   // (What a change reaches: the blur's three passes. Worked in a window that far again round it.)
   const reach = 3 * SEEN_SOFT, m = 3 * SEEN_SOFT + 1;
   const rect = [changed[0] - reach, changed[1] - reach, changed[2] + reach, changed[3] + reach];
@@ -283,10 +283,11 @@ export function seenPatch(size: number, bytes: Uint8Array, field: Uint8Array, ch
       }
     }
   }
-  const x0 = Math.max(0, rect[0]!), z0 = Math.max(0, rect[1]!), x1 = Math.min(size, rect[2]!), z1 = Math.min(size, rect[3]!);
+  // (Platform 35: `of`: the field is of these columns alone, and only they are written.)
+  const x0 = Math.max(of[0], rect[0]!), z0 = Math.max(of[1], rect[1]!), x1 = Math.min(of[2], rect[2]!), z1 = Math.min(of[3], rect[3]!), wide = of[2] - of[0];
   for (let z = z0; z < z1; z++) {
     for (let x = x0; x < x1; x++) {
-      const i = z * size + x;
+      const i = (z - of[1]) * wide + x - of[0];
       const clear = field[i * 4 + 3]! > 127 ? 1 : 0;
       field[i * 4 + 1] = Math.round(Math.max(clear, f[(z - wz0) * w + x - wx0]! * edgeOpen(size, x + 0.5, z + 0.5)) * 255);
     }
@@ -296,6 +297,11 @@ export function seenPatch(size: number, bytes: Uint8Array, field: Uint8Array, ch
 
 /** Columns of the map: x0, z0, x1, z1, the end exclusive. */
 export type MistRect = readonly [number, number, number, number];
+
+/** The columns seenPatch and patchField write for a change of the mask within a rectangle. */
+const grown = (size: number, [x0, z0, x1, z1]: MistRect, by: number): MistRect => [Math.max(0, x0 - by), Math.max(0, z0 - by), Math.min(size, x1 + by), Math.min(size, z1 + by)];
+export const seenRect = (size: number, changed: MistRect): MistRect => grown(size, changed, 3 * SEEN_SOFT);
+export const patchRect = (size: number, changed: MistRect): MistRect => grown(size, changed, REACH);
 
 /** The explored channel (g) of `from` copied into `into` within `rect` (fields of one size): what is explored never waits for a light's front. */
 export function exploredInto(size: number, into: Uint8Array, from: Uint8Array, rect: MistRect): void {
@@ -380,7 +386,10 @@ export function mistField(size: number, bytes: Uint8Array): Uint8Array {
   // (Four bytes at a time, in the page's own byte order.)
   new Uint32Array(empty.buffer).fill(new Uint32Array(emptyTexel(size).slice().buffer)[0]!);
   if (!any) return empty;
-  return mistFieldPatch(size, bytes, new Uint8Array(size * size), empty);
+  // (Platform 35: in place. A copy of a big world's was 4 MB more at every opening.)
+  const ch = maskChange(size, new Uint8Array(size * size), bytes);
+  if (ch) patchField(size, bytes, ch.rect, empty);
+  return empty;
 }
 
 /** The field's texel where nothing is seen or clear for a long way (worked out once a size, on a small map). */
@@ -436,7 +445,7 @@ export function patchField(size: number, bytes: Uint8Array, changed: MistRect, f
   blurRect(glow, w, h, GLOW_SOFT);
   blurRect(seen, w, h, SEEN_SOFT);
   const lim = 127 / EDGE_SCALE;
-  const rect: MistRect = [Math.max(0, x0 - REACH), Math.max(0, z0 - REACH), Math.min(size, x1 + REACH), Math.min(size, z1 + REACH)];
+  const rect = patchRect(size, changed);
   const R = Math.ceil(lim + 1), cap = (lim + 1) ** 2;
   // (Platform 33) How far up or down its own line of the map the nearest clear column is, and the nearest that is not
   // (more than R: none in reach); the nearest of all is then looked for along the row alone, not over the whole square.

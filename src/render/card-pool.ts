@@ -9,12 +9,38 @@
 // `kept`: packed, once for every ship, person or tree made from the same mesh, and sent from there again.
 
 import type { MeshData } from '@/gen/mesh';
-import { boundsOf, MIN_CAPACITY, packRange, VertexPool, type Packed, type PoolEntry, type Span } from './pool';
+import { boundsOf, hazy, MIN_CAPACITY, packRange, unpackInto, VertexPool, type Packed, type PoolEntry, type Span } from './pool';
 
 /** Vertices from which a pool is a big one (13 MB on the card). */
 const BIG = 500_000;
 /** The packed vertices of a mesh that is kept, for as long as it is: many entries are made from one. */
 const packedOf = new WeakMap<MeshData, Packed>();
+const LOOSE = ['normal', 'color', 'pattern', 'inkId', 'edge', 'sway'] as const;
+/**
+ * (Platform 35) A mesh that is kept packed lets go of the arrays it was packed from: whoever made it (a ship, a person,
+ * a lamp) holds it for the next one of its kind, and the pool asks for no more than the packed ones. It was held twice,
+ * 38 bytes a vertex loose and 24 packed. Somebody who reads one all the same (a mesh joined into another) finds
+ * them unpacked again, and packed once more they are the same bytes.
+ */
+function spend(mesh: MeshData, packed: Packed): void {
+  if (!Object.isExtensible(mesh)) return;
+  const back = (): void => {
+    const loose = unpackInto(packed);
+    for (const k of LOOSE) Object.defineProperty(mesh, k, { value: loose[k], writable: true, enumerable: true, configurable: true });
+  };
+  for (const k of LOOSE)
+    Object.defineProperty(mesh, k, {
+      enumerable: true,
+      configurable: true,
+      get: () => (back(), mesh[k]),
+      set: (v: never) => (back(), void (mesh[k] = v)),
+    });
+}
+/** `hazy` (./pool.ts), without unpacking a mesh for it. */
+export function isHazy(mesh: MeshData): boolean {
+  const packed = packedOf.get(mesh);
+  return packed ? packed.mist > 0 : hazy(mesh);
+}
 
 export class CardPool extends VertexPool {
   /** What each entry is made of (`keeps`), to be sent again after a lost context. */
@@ -44,7 +70,10 @@ export class CardPool extends VertexPool {
     const n = mesh.position.length / 3, { min, max } = boundsOf(mesh.position);
     const packed: Packed = { count: n, position: mesh.position, normal: new Int8Array(n * 4), color: new Uint8Array(n * 4), ink: new Uint16Array(n * 2), mist: 0, min: [...min], max: [...max] };
     packed.mist = packRange(packed, 0, mesh, 0, n);
-    if (this.kept) packedOf.set(mesh, packed);
+    if (this.kept) {
+      packedOf.set(mesh, packed);
+      spend(mesh, packed);
+    }
     return this.putPacked(key, hash, packed, slot);
   }
 

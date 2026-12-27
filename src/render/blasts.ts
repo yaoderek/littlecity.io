@@ -21,8 +21,8 @@ export interface BlastPicture {
   thrown: number;
   /** Written anew since it was last drawn. */
   fresh: boolean;
-  /** The heart of the fire: where it is, how strongly it lights what is round it (0: out), how far that reaches (columns). */
-  fire: { x: number; y: number; z: number; k: number; reach: number };
+  /** The heart of the fire: where it is, how strongly it lights what is round it (0: out), how far that reaches (columns), its colour. */
+  fire: { x: number; y: number; z: number; k: number; reach: number; tint: [number, number, number] };
   /** The flash: where, how wide its star is (columns; 0: none), turned, how white it makes what faces it, how dark the page is instead. */
   flash: { x: number; y: number; z: number; star: number; turn: number; white: number; dark: number };
   /** The shell of shocked air: its radius (0: none) and how much of it there is. */
@@ -41,7 +41,7 @@ export const blastPicture = (bigs: number, smalls: number, pieces: number): Blas
   pieces: new Float32Array(pieces * PIECE),
   thrown: 0,
   fresh: false,
-  fire: { x: 0, y: 0, z: 0, k: 0, reach: 1 },
+  fire: { x: 0, y: 0, z: 0, k: 0, reach: 1, tint: [1, 0.56, 0.24] },
   flash: { x: 0, y: 0, z: 0, star: 0, turn: 0, white: 0, dark: 0 },
   shell: { r: 0, k: 0 },
   scorch: { x: 0, y: 0, z: 0, r: 0, k: 0, glow: 0 },
