@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global performance, setTimeout, getComputedStyle */
+/* global setTimeout, getComputedStyle */
 // Saving in the middle (Platform 37): a prepared scene that keeps its Empire as a real one does, left in the middle of something,
 // opened again as she would (`?empire=1`), and once more. What she had before and after, side by side.
 //   tools/turn.sh gpu node tools/hunt-saves.mjs missile-fleet:click glider:l glider:v film-kraken: [--mid 2500] [--shots .context/saves]

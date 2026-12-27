@@ -36,7 +36,7 @@ Worst first. Round 1 went out as v174, round 2 as v177. The tools: `tools/hunt.m
 6. The near clouds were not drawn again after a lost graphics context. Found by reading; not yet looked at on the page.
 
 ### Mended, round 3
-1. **After a lost graphics context the picture was black whenever a near cloud was close by**, till it had gone by. three.js forgets the clear colour when the context comes back, so the near clouds' picture was solid black where it should be clear, and was laid over the page. One line sets it again, in the big world only. The same six scenes at the same seed: two black in each of three runs before, none after.
+1. **After a lost graphics context the picture was black whenever a near cloud was close by**, till it had gone by. three.js forgets the clear colour when the context comes back, so the near clouds' picture was solid black where it should be clear, and was laid over the page. One line sets it again, in the big world only. The same six scenes at the same seed: at least two black in each of four runs before, none after.
 
 ### Looked at and not a bug
 - An old save's expedition with a sunk ship on it: it is cleared when the save is opened.
