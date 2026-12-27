@@ -103,7 +103,7 @@ export function outline(kind: IsleKind, across: number, front: number, seed: num
     for (let x = 1; x < n - 1; x++) {
       const px = (x + 0.5 - c) / R + 0.13 * noise(seed, 'warp-x', x / 5, z / 5), pz = (z + 0.5 - c) / R + 0.13 * noise(seed, 'warp-z', x / 5, z / 5);
       const a = -px * fz + pz * fx, b = px * fx + pz * fz;
-      let on = false;
+      let on: boolean;
       if (shape === 'stacks') on = rocks.some(([p, q, s]) => Math.hypot(a - p, b - q) < s + 0.8 / R);
       else {
         let f = 0;
@@ -201,14 +201,14 @@ export function island(kind: IsleKind, w: number, d: number, land: Uint8Array, f
   const side = (x: number, z: number): number => (-(x - cx) * fz + (z - cz) * fx) / R;
   // The hill is a few bluffs run together, each flat on top and sheer at its edge, never rings one inside another: the
   // highest at the back, one lower beside it, one lower still coming down to the front on the other side.
-  const top = rise.top * (rise.top > 2 ? Math.min(1.5, Math.max(0.6, R / 10)) : 1), hand = roll(seed, 'hand') < 0.5 ? -1 : 1;
+  const top = rise.top * (rise.top > 2 ? Math.min(1.1, Math.max(0.6, R / 10)) : 1), hand = roll(seed, 'hand') < 0.5 ? -1 : 1;
   const bluffs: { a: number; b: number; r: number; h: number }[] = !rise.top ? [] : [
     { a: 0.12 * hand, b: -rise.back, r: rise.wide * 0.62, h: 1 + Math.round(top) },
     { a: -0.42 * hand, b: -rise.back * 0.6 + 0.05, r: rise.wide * 0.58, h: 1 + Math.max(1, Math.round(top * 0.55)) },
     { a: 0.34 * hand, b: -rise.back * 0.3 + 0.22, r: rise.wide * 0.46, h: 1 + Math.max(1, Math.round(top * 0.28)) },
   ];
   const hillAt = (x: number, z: number, s: number): number => {
-    const a = side(x, z), b = fore(x, z), rough = 0.2 * noise(seed, 'hill-edge', x / 3.5, z / 3.5);
+    const a = side(x, z), b = fore(x, z), rough = 0.15 * noise(seed, 'hill-edge', x / 5, z / 5);
     let h = 1;
     // (Its foot stands off the shore in front and at the sides; behind it goes straight down into the sea.)
     for (const o of bluffs) if (s > (b > -0.25 ? 2.2 : 0.8) && 1 - Math.hypot((a - o.a) * 0.85, b - o.b) / o.r + rough > 0) h = Math.max(h, o.h);
@@ -217,7 +217,7 @@ export function island(kind: IsleKind, w: number, d: number, land: Uint8Array, f
   /** (Stacks) Each rock its own height: the big ones tall, the rest awash. */
   const rock = ground ?? (kind === 'stacks' ? rocksOf(land, w, seed) : null);
   for (const k of cells) {
-    const x = k % w, z = Math.floor(k / w), s = shore[k]!, f = fore(x, z);
+    const x = k % w, z = Math.floor(k / w), s = shore[k]!;
     let h = 1;
     if (rock) h = rock[k]!;
     else {
@@ -260,11 +260,15 @@ function rocksOf(land: Uint8Array, w: number, seed: number): Uint8Array {
       seen[e] = 1;
       c.push(e);
     }
-    const tall = c.length >= 9 ? 5 + Math.floor(roll(seed, 'tall', k0) * 4) : c.length >= 5 ? 2 + Math.floor(roll(seed, 'tall', k0) * 2) : 1;
+    // A tall one stands up like a tooth: highest a little off its middle, broken down in ledges to one side, a skirt of
+    // low rock awash at its foot. The small ones are only just out of the water.
+    const tall = c.length >= 16 ? 6 + Math.floor(roll(seed, 'tall', k0) * 3) : c.length >= 9 ? 4 + Math.floor(roll(seed, 'tall', k0) * 2) : c.length >= 5 ? 2 : 1;
+    const mx = c.reduce((n, k) => n + (k % w), 0) / c.length, mz = c.reduce((n, k) => n + Math.floor(k / w), 0) / c.length, r = Math.sqrt(c.length / Math.PI), lean = roll(seed, 'lean', k0) * Math.PI * 2;
     for (const k of c) {
+      const x = (k % w) - mx, z = Math.floor(k / w) - mz, down = (x * Math.cos(lean) + z * Math.sin(lean)) / r, off = Math.hypot(x - 0.3 * r * -Math.cos(lean), z - 0.3 * r * -Math.sin(lean)) / r;
       const open = [k - 1, k + 1, k - w, k + w].filter((e) => !land[e]).length;
-      // Sheer, a ledge at the foot here and there.
-      out[k] = open >= 2 && roll(seed, 'ledge', k) < 0.7 ? 1 : open ? Math.max(1, tall - Math.floor(roll(seed, 'rim', k) * 2)) : tall;
+      const h = tall * (1.12 - 0.42 * off - 0.3 * Math.max(0, down)) + 1.6 * (roll(seed, 'tooth', k) - 0.5);
+      out[k] = open >= 2 || (open === 1 && down > 0.35) ? 1 + Math.floor(roll(seed, 'ledge', k) * Math.min(2, tall / 2)) : Math.max(1, Math.min(tall, Math.round(h)));
     }
   }
   return out;

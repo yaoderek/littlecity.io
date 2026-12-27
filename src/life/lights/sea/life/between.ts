@@ -60,7 +60,7 @@ export const BETWEEN = {
   fishers: kind(44, 0.45, 16, 60, [1, 1, 1], (w, x, z) => sea(w, x, z) && w.warmth(x, z) > -0.7 && w.depth(x, z) >= 0.35 && w.depth(x, z) < 0.8 && w.open(x, z, 6)),
   flock: kind(34, 0.35, 12, 44, [1, 1, 0], (w, x, z) => sea(w, x, z) && w.depth(x, z) >= 0.75 && w.open(x, z, 4)),
   seals: kind(16, 0.55, 40, 34, [2, 1, 1], (w, x, z) => w.warmth(x, z) < 0.1 && w.level(x, z) === 1 && (w.material(x, z) === MAT.rock || w.material(x, z) === MAT.sand) && seaSides(w, x, z) === 2),
-  nests: kind(9, 0.8, 40, 38, [4, 2, 1], (w, x, z) => w.level(x, z) >= 5 && w.material(x, z) !== MAT.sand && seaSides(w, x, z) >= 1),
+  nests: kind(9, 0.8, 40, 38, [4, 2, 1], (w, x, z) => w.level(x, z) >= 4 && w.material(x, z) !== MAT.sand && SIDES.every(([a, b]) => w.level(x + a, z + b) <= w.level(x, z)) && SIDES.some(([a, b]) => sea(w, x + 2 * a, z + 2 * b))),
   heron: kind(14, 0.7, 40, 34, [1, 1, 1], (w, x, z) => still(w, x, z)),
   reeds: kind(3, 0.6, 5, 28, [14, 8, 4], (w, x, z) => still(w, x, z) && SIDES.some(([a, b]) => w.level(x + a, z + b) > 0)),
   fall: kind(26, 0.7, 60, 48, [2, 1, 1], (w, x, z) => overEdge(w, x, z) !== null),

@@ -50,11 +50,11 @@ export function coralMesh(shape: number): MeshData {
   return cached(`between-coral-${k}`, () => {
     const b = new MeshBuilder({ ink: 'between-under' });
     b.setPattern(MIST).setInk('under');
-    for (let i = 0; i < 9; i++) {
-      // Heads close together, the biggest in the middle.
-      const a = i * 2.4 + k, d = 0.42 * Math.sqrt(i) * (1 + 0.12 * Math.sin(i * 3.1 + k)), r = 0.44 - 0.03 * i;
-      b.setColor(BETWEEN_LOOK.coral[(i * 3 + k) % 4]!);
-      lying(b, blob(Math.cos(a) * d, Math.sin(a) * d, r, r * 0.85, i + k, 10), i * 0.0015);
+    for (let i = 0; i < 26; i++) {
+      // Small heads close together, the biggest in the middle, colours in drifts.
+      const a = i * 2.4 + k, d = 0.3 * Math.sqrt(i) * (1 + 0.2 * Math.sin(i * 3.1 + k)), r = (0.23 - 0.004 * i) * (1 + 0.3 * Math.sin(i * 4.3 + k));
+      b.setColor(BETWEEN_LOOK.coral[Math.floor(((a + k) / (Math.PI * 2)) * 4 + (i % 5 === 0 ? 1 : 0)) % 4]!);
+      lying(b, blob(Math.cos(a) * d, Math.sin(a) * d, r, r * 0.85, i + k, 8), i * 0.0006);
     }
     return b.build();
   });
@@ -102,7 +102,10 @@ export function driftwoodMesh(): MeshData {
     // Roots, and the limb.
     const limb = (p: Vec3, q: Vec3, r: number): void => {
       b.setColor(BETWEEN_LOOK.drift);
-      for (let i = 0; i <= 3; i++) ball(b, p[0] + ((q[0] - p[0]) * i) / 3, p[1] + ((q[1] - p[1]) * i) / 3, p[2] + ((q[2] - p[2]) * i) / 3, r * (1 - i * 0.18), r * (1 - i * 0.18), Math.abs(q[2] - p[2]) / 5 + r, 6, 4);
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12, n = r * (1 - 0.55 * t);
+        ball(b, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, n, n, n, 6, 4);
+      }
     };
     limb([0.05, 0.1, -0.66], [0.24, 0.32, -0.8], 0.05);
     limb([-0.06, 0.1, -0.66], [-0.22, 0.24, -0.84], 0.045);
