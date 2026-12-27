@@ -82,8 +82,11 @@ Worst first. Round 1 went out as v174, round 2 as v177, landing 15 as v179. The 
 - The sea laid anew after an update (`tools/hunt-saves.mjs --relay`): the only blocks gone are the four cannons of a wonder already taken, as `relay.ts` has it.
 - Four minutes' standing in two scenes: after the first minute the heap grows by about 0.4 MB a minute in a town; in a fight by 4 MB in the second minute, then by under 1 MB a minute.
 
+### An hour in one page (`tools/hunt-hour.mjs`)
+An earning town in the built game: the town, the helm, the map and home, over and over for 60 minutes. 57 to 61 frames a second at every reading; the heap 194 MB after five minutes and 202 after sixty (192 to 216 between); textures 38, programs 46, listeners 427 to 433 throughout; nothing said by the console. The count of buffers was wrong in that run (some are deleted twice) and is mended in the tool, not read again.
+
 ### Not hunted yet
-A whole hour's running; the serpent's film after a blast, and a real kraken beaten by a missile (the waiting was shown with the kraken's film made due).
+A real phone; the far guards' fights played by hand; Derek's own save. A missile never finishes a kraken or a serpent (it leaves one hit, by its rules); a ship of hers finishing one during the blast is being tried.
 
 ### The Free game, looked at only
 The black picture shows there too, the same on `main`: after a lost graphics context, whenever a piece in hand has its preview over the ground, all but the preview is black. With the pointer off the ground it is not. The mend is ours without its condition (`webglcontextrestored` in `src/render/index.ts`). Nothing changed there.
