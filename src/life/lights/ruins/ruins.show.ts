@@ -371,13 +371,8 @@ function look(st: State): void {
     if (!f.what) continue;
     const s = host.rules.status(f.id), d = st.drawn.get(f.id);
     if (!d) {
-<<<<<<< HEAD
-      if (s.found || host.mist(f.x, f.z) >= 1) st.drawn.set(f.id, draw(st, f, s.done));
-    } else if (!s.done && rules?.lack(f.id, besideRuin(st.stage, f)) === null) begin(st, d);
-=======
       if ((s.found || host.mist(f.x, f.z) >= 1) && !canWait(f.x, f.z)) st.drawn.set(f.id, draw(st, f, s.done));
-    } else if (!s.done && rules?.lack(f.id, besideRuin(st.stage, f)) === null) ready(st, d);
->>>>>>> b252e1cd1
+    } else if (!s.done && rules?.lack(f.id, besideRuin(st.stage, f)) === null) begin(st, d);
     // (Mended by another hand than a click here, a scene's: it stands.)
     else if (s.done && d.t === null && d.old) stand(st, d);
   }
