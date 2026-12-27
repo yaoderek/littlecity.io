@@ -211,8 +211,8 @@ ${CLAIM_GLSL}
 uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
 uniform vec3 uLampCol;     // the lamplight at the edge of the light (sRGB)
 uniform float uMistSnow;   // settled snow, 0 to 1: the mist a step cooler and darker, so white land stands off it
-uniform vec4 uWarmAt[2];   // Home 05b, a flame's light (warmlight.ts): where it burns (world) and its reach, columns
-uniform vec4 uWarmCol[2];  // ... its colour by the flame, and its strength (0: none)
+uniform vec4 uWarmAt[3];   // Home 05b, a flame's light (warmlight.ts): where it burns (world) and its reach, columns
+uniform vec4 uWarmCol[3];  // ... its colour by the flame, and its strength (0: none)
 uniform vec3 uLeaf;        // Home 05d, the Empire's dusk and dawn: green things' own share of the light (1: none)
 uniform vec3 uStormSea;    // Home 14, the opening's storm (sea-storm.ts): the sea's ink id as the id buffer holds it, and 1 while the storm lifts the sea
 #endif    // Seasons: festival lights up; halos take each light's own colour
@@ -688,7 +688,7 @@ void main(){
   // both together). At the world point under the pixel, by how near the flame is and how the surface faces
   // it, the thing's own colours come back out of the night, warmed: amber by the flame, rose where the
   // light gives out into the plum. The falloff ends level, so there is no edge, and it breathes a little.
-  if (uWarmCol[0].a + uWarmCol[1].a > 0.0) {
+  if (uWarmCol[0].a + uWarmCol[1].a + uWarmCol[2].a > 0.0) {
     vec2 ndcW = vUv * 2.0 - 1.0;
     float dW = texture(tDepth, vUv).x;
 #ifdef PERSP
@@ -702,7 +702,7 @@ void main(){
 #endif
     vec3 nV = decN(sid);
     vec3 nW = bg > 0.5 ? vec3(0.0, 1.0, 0.0) : normalize(normalize(uRight) * nV.x + normalize(uUp) * nV.y - normalize(uForward) * nV.z);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
       float a = uWarmCol[i].a;
       if (a <= 0.0) continue;
       float breath = 1.0 + 0.03 * sin(uTime * 7.3 + float(i) * 2.1) + 0.022 * sin(uTime * 12.9 + 1.7 + float(i)) + 0.014 * sin(uTime * 23.1 + float(i) * 0.7);

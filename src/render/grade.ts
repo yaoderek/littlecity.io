@@ -89,12 +89,15 @@ const ROSE: Key = { tint: rgb('#c96c96'), shade: rgb('#804392'), chroma: 0.92, c
 const LEAF: Rgb = [0.91, 1.24, 1.07];
 const APRICOT: Key = { tint: rgb('#ffb486'), shade: rgb('#c97c98'), chroma: 1.2, contrast: 1.5, sea: 1.06, lift: rgb('#10060a'), ink: rgb('#3a2030'), sat: 1.06, slope: 0.5, cast: 0.62, leaf: LEAF };
 const GOLD: Key = { tint: rgb('#ffe2a6'), shade: rgb('#e6b7a4'), chroma: 1.25, contrast: 1.2, sea: 1, lift: rgb('#070302'), ink: rgb('#402c2c'), sat: 1.04, slope: 0.55, cast: 0.7 };
-const PLUM: Key = { tint: rgb('#8f549c'), shade: rgb('#5c3486'), chroma: 1.05, contrast: 2.3, sea: 0.86, lift: rgb('#190a22'), ink: rgb('#1a0c2c'), sat: 1.02, slope: 0.9, cast: 0.4 };
+// (World 21, the director, 2026-12-26: "warm and cosy, not plum") The last of the light, when the lamps are lit: a warm
+// rose-gold on what faces the sky and a clear dusk blue on what turns away, so an island keeps its top and its sides
+// apart, green things stay green, and amber windows still stand out of it.
+const LAMPLIT: Key = { tint: rgb('#d79c86'), shade: rgb('#6d68a6'), chroma: 1.15, contrast: 1.6, sea: 0.96, lift: rgb('#0e080c'), ink: rgb('#2a1c30'), sat: 1.06, slope: 0.8, cast: 0.42, leaf: [0.93, 1.16, 1.05] };
 type Stop = readonly [number, Key];
 /** The Empire's dawn, night to day: rose at a quarter, apricot at a half, gold at three quarters. */
 const dawnStops = (k: Record<'day' | 'night', Key>): Stop[] => [[0, k.night], [0.25, ROSE], [0.5, APRICOT], [0.75, GOLD], [1, k.day]];
-/** The Empire's dusk, day to night: gold, rose, plum (the day's last stretch already leans a quarter to `lean`). */
-const duskStops = (k: Record<'day' | 'night', Key>, lean: Key): Stop[] => [[0, lean], [0.28, GOLD], [0.52, { ...APRICOT, tint: rgb('#fcae84'), shade: rgb('#b06a9c'), contrast: 1.5, sea: 1.02, sat: 1.12 }], [0.76, PLUM], [1, k.night]];
+/** The Empire's dusk, day to night: gold, apricot, lamplit (the day's last stretch already leans a quarter to `lean`). */
+const duskStops = (k: Record<'day' | 'night', Key>, lean: Key): Stop[] => [[0, lean], [0.28, GOLD], [0.52, { ...APRICOT, tint: rgb('#fcae84'), shade: rgb('#a97ba4'), contrast: 1.4, sea: 1.02, sat: 1.1 }], [0.78, LAMPLIT], [1, k.night]];
 function along(stops: Stop[], w: number): Key {
   for (let i = 1; i < stops.length; i++) {
     const [w0, a] = stops[i - 1]!, [w1, b] = stops[i]!;

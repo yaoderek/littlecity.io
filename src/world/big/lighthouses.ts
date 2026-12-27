@@ -66,7 +66,7 @@ export function placeLighthouses(seed: number, plan: WorldPlan, height: Uint8Arr
   const townLands = new Set<number>(towns.map((t) => t.landmass));
   for (const l of plan.lands) if (l.holds.some((h) => h.kind === 'survivor-town')) townLands.add(l.id);
   /** Never wished for: home's landmass, the capital's, a settled nation's fort's. */
-  const barred = new Set<number>([plan.landing.land, plan.capital.land, ...nations.map((n) => n.landmass)]);
+  const barred = new Set<number>([plan.landing.land, plan.capital.land, ...nations.map((n) => n.landmass), ...plan.lands.filter((l) => l.theirs).map((l) => l.id)]);
 
   // ── the stands, with their water within 4.2 (a headland's score) ──
   interface Stand extends P {
@@ -101,7 +101,7 @@ export function placeLighthouses(seed: number, plan: WorldPlan, height: Uint8Arr
       stands.push({ x, z, land, score: wet / ring.length + rand(seed, 'lighthouse', c) * 0.04, byTown: near.length ? towns.indexOf(near[0]!) : -1 });
     }
   }
-  const free = stands.filter((s) => s.byTown < 0);
+  const free = stands.filter((s) => s.byTown < 0 && !plan.lands[s.land]?.theirs);
 
   // ── each landmass's headlands: the best stand in each of eight directions from its middle ──
   const headlands = new Map<number, Stand[]>();
@@ -144,10 +144,11 @@ export function placeLighthouses(seed: number, plan: WorldPlan, height: Uint8Arr
   // 5: the mole of the farther of the towns after the first, the stand nearest its berth that is not crowding
   // number 1 or the fort (seed 30's farther town lies 21 from the beacon); else the nearer town's.
   const tooNear = (p: P): boolean => placed.some((q) => dist(p, q) < APART[APART.length - 1]);
-  for (const t of towns.slice(1).sort((a, b) => dist(b, fire) - dist(a, fire))) {
+  for (const t of towns.slice(1).sort((a, b) => Number(!!b.mole) - Number(!!a.mole) || dist(b, fire) - dist(a, fire))) {
     const ti = towns.indexOf(t);
-    let m: Stand | null = null;
-    for (const s of stands) if (s.land === t.landmass && (s.byTown < 0 || s.byTown === ti) && !tooNear(s) && (!m || dist(s, t.berth) < dist(m, t.berth))) m = s;
+    // (World 21: a composed town keeps the head of its quay for it, so it goes there first.)
+    let m: Stand | null = t.mole && !tooNear(t.mole) ? { ...t.mole, land: t.landmass, score: 1, byTown: ti } : null;
+    if (!m) for (const s of stands) if (s.land === t.landmass && (s.byTown < 0 || s.byTown === ti) && !tooNear(s) && (!m || dist(s, t.berth) < dist(m, t.berth))) m = s;
     if (m) {
       put(5, idOf(5), m, m.land, 'mole', null);
       break;

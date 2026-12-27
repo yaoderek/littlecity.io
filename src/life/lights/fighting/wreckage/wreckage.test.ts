@@ -1,13 +1,14 @@
 // Wreckage (Slice 02, item 3): what goes down floats a minute; her ship sailing through it takes its gold and
 // blocks into her store at once.
 
-import { PAY } from '@/empire/lights/sea/pay';
+import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { describe, expect, test } from 'vitest';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
 import { gunSea, HER } from '../guns/sea';
 import wreckage, { WRECK } from './wreckage.rules';
 import shop from '../../sea/shop/shop.rules';
 import wrecks from '../../sea/wrecks/wrecks.rules';
+import ashore, { type Stop } from '../../sea/ashore/ashore.rules';
 
 const store = (e: { snapshot(): unknown }): { gold: number; blocks: number } => {
   const s = e.snapshot() as { gold: number; blocksIn: number };
@@ -107,5 +108,41 @@ describe('what a wreck gives (Sea 50)', () => {
     expect(contentOf(again.e, wrecks)!.standing).toEqual([]);
     expect(contentOf(again.e, wrecks)!.raised).toEqual([]);
     expect(contentOf(again.e, shop)!.stock('copper')).toBe(1);
+  });
+});
+
+describe('what stands on the ordinary islands (Sea 51)', () => {
+  const ISLES = (['cay', 'pasture', 'burnt', 'heath', 'ruin', 'wood'] as const).map((kind, i) => ({ kind, x: HER.x + 120 * (i + 1), z: HER.z, stop: { x: HER.x + 120 * (i + 1), z: HER.z + 6 } }));
+  const more = [wreckage, shop, wrecks, ashore];
+  const open = (saved?: Record<string, unknown>) => {
+    const sea = gunSea({ more, ...(saved ? { saved } : {}) });
+    contentOf(sea.e, ashore)!.begin(ISLES, HER, () => 0);
+    return sea;
+  };
+  const to = (sea: ReturnType<typeof open>, q: Stop): void => {
+    [sea.her.x, sea.her.z] = [q.x, q.z + 8];
+    sea.run(1);
+  };
+
+  test('each gives once, the chest its gold at one press; a save keeps what was given; the same islands always hold the same', () => {
+    const sea = open(), a = contentOf(sea.e, ashore)!;
+    expect(a.stops.length).toBe(ISLES.length);
+    let gold = 0;
+    for (const q of a.stops) {
+      to(sea, q);
+      const before = store(sea.e).gold, asks = a.at?.id === q.id;
+      expect(a.visit()).toBe(asks);
+      expect(a.visit()).toBe(false);
+      const got = store(sea.e).gold - before;
+      expect(got > 0).toBe(q.what === 'chest');
+      gold += got;
+    }
+    expect(gold).toBe(a.stops.filter((q) => q.what === 'chest').reduce((n, q) => n + at(PAY.ashore, stageOf(sea.e.snapshot() as unknown as Parameters<typeof stageOf>[0], q.x, q.z)), 0));
+    const again = open(JSON.parse(JSON.stringify(sea.e.snapshot())) as Record<string, unknown>), b = contentOf(again.e, ashore)!;
+    expect(b.stops).toEqual(a.stops);
+    for (const q of b.stops) {
+      to(again, q);
+      expect(b.at).toBeNull();
+    }
   });
 });
