@@ -363,7 +363,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     }
     veil.style.background = `rgb(${PAGE.map((c, i) => Math.round(c + (into[i]! - c) * k)).join()})`;
     veil.style.opacity = String(held !== null ? 0 : Math.max(0, Math.min(1, 1 - (on - DARK) / OFF)));
-    o.view.setFilmPixels?.((t < FILM.sand && film ? PIXELS.under : PIXELS.sand) * (storm?.lod ? 0.5 : 1));
+    // (Finer once the picture is mostly its own: under the spray, not as the last of the drawing goes.)
+    o.view.setFilmPixels?.((t < FILM.hers && film ? PIXELS.under : PIXELS.sand) * (storm?.lod ? 0.5 : 1));
     // The film, while any of it is seen (the game's own picture is drawn under it from just before).
     const drawn = !!film && t < FILM.sand && white < 1;
     mirrored = film?.flip ?? mirrored;

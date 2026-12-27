@@ -22,7 +22,7 @@ export const TOP: V3 = [-330 + 9, 679, -1500 + 3];
 const TO_HER = Math.atan2(-TOP[0], -TOP[2]);
 /** It has four beams, a quarter turn apart; one pass to the next is this long. Half a beam's angle. */
 const APART = 1.1, HALF = 0.125;
-const PALE = hue('#ffe9b0'), MIST = hue('#d6b3a4');
+const PALE = hue('#ffe9b0'), MIST = hue('#d6b3a4'), TARRED = hue('#7a4636');
 
 /** Where the nearest beam points, off her (radians), at `t`; it slows and stops on what it finds. */
 export function beamOff(t: number): number {
@@ -151,7 +151,8 @@ export class World {
     if ((!w || w.tall < 30) && t < AT.arm) ink.things(this.tower, { glow: PALE, glowK: 0.9 * on, ink: 0 });
     draw();
     // (Once she is the game's own hull she is still drawn, and not shown: what is drawn behind her stays behind her.)
-    drawBoat(ink, props, b, T, { glowK: caught });
+    // (By then she has the morning's own colours: what is under the one is what was in the other.)
+    drawBoat(ink, props, b, T, handed > 0 ? { glowK: caught, tint: TARRED, tintK: 0.6 * handed } : { glowK: caught });
     if (w) this.water.wall(w, T, smooth(AT.eye - 0.4, AT.eye + 0.2, t));
     if (g) this.water.wall(g, T, 1, false, true);
     if (run?.surge) {
@@ -165,7 +166,10 @@ export class World {
       }
       const hit = t - FILM.touch + 0.1;
       const slap = t - FILM.hers + 0.3;
-      if (slap > 0 && slap < 1) for (let i = 0; i < 4; i++) this.water.spray(ofBoat(bow, [(i % 2 ? 0.7 : -0.7), 0.1, -1.3 + 0.85 * i]), [i % 2 ? 0.3 : -0.3, 0.75, 0.1], slap * 0.7, 40, 0.13, 120 + i, hue('#c4dbf5'), 0.6);
+      if (slap > 0 && slap < 0.7) for (let i = 0; i < 4; i++) this.water.spray(ofBoat(bow, [(i % 2 ? 0.7 : -0.7), 0.1, -1.3 + 0.85 * i]), [i % 2 ? 0.25 : -0.25, -0.05, 0.1], slap * 0.62, 40, 0.13 * (1 - smooth(0.34, 0.7, slap)), 120 + i, hue('#c4dbf5'), 0.6);
+      // (She comes down off the falling lip into what it has become.)
+      const down = u - 0.55;
+      if (down > 0 && down < 0.8) for (const side of [-1, 1]) this.water.spray(ofBoat(bow, [0.6 * side, -0.1, 0.4]), [0.7 * side, 0.15, 0.1], down * 0.6, 40, 0.15 * (1 - smooth(0.4, 0.8, down)), 104 + side, mix3(hue('#9fb4dc'), hue('#c4dbf5'), day), 0.5);
       if (hit > 0 && hit < 1.1) for (const side of [-1, 1]) this.water.spray(ofBoat(bow, [0.6 * side, 0, 0.5]), [0.8 * side, 0.05, 0.2], hit * 0.62, 44, 0.1, 90 + side, hue('#c4dbf5'), 0);
     }
     const under = beast(t), wet = smooth(AT.sail - 0.4, AT.sail + 0.6, t) * smooth(8, 16, far) * (1 - smooth(AT.grip + 0.1, AT.grip + 0.6, t)) * 0.8;

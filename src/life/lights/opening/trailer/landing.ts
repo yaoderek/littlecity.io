@@ -67,7 +67,7 @@ const wide = (aspect: number): number => (aspect < 1.15 ? Math.min(1.7, Math.sqr
 
 /** The game's own view of her on the sand, still going round her the way it came, and nearer, until it lifts to the town (as the game's eye). */
 export function resting(s: Shore, flip: boolean, t: number): EyePose {
-  const b = beachAt(t), g = s.eye(Math.max(b, beachAt(FILM.sand))), h = s.her(b), go = flow([[FILM.touch, 0], [FILM.down, 1], [FILM.length - 0.9, 0]], t, 0.4) * smooth(FILM.length, FILM.length - 0.6, t), a = go * 0.17 * (flip ? 1 : -1), near = 1 - 0.1 * go;
+  const b = beachAt(t), g = s.eye(Math.max(b, beachAt(FILM.sand))), h = s.her(b), go = flow([[FILM.touch, 0], [FILM.down, 1], [FILM.length - 0.9, 0]], t, 0.4) * smooth(FILM.length, FILM.length - 0.6, t), a = go * 0.21 * (flip ? 1 : -1), near = 1 - 0.14 * go;
   if (go < 1e-4) return g;
   const x = (g.eye[0]! - h.x) * near, z = (g.eye[2]! - h.z) * near, c = Math.cos(a), n = Math.sin(a);
   return { ...g, eye: [h.x + x * c + z * n, g.eye[1]! + 0.25 * go, h.z - x * n + z * c], yaw: g.yaw + a / DEG };
@@ -83,13 +83,15 @@ export function onSurge(s: Surge, x: number, z: number): number {
 
 /** The land seen from the top of the wave, before it falls: a tear in the storm over the landing, so wide on the water, so far over the sky. */
 const LAND = { far: 32, sky: 0.62 } as const;
+/** ...and once they are over the top, all of the water there is: the storm's own sea is gone down behind the wave. */
+const OPEN = 6000;
 /** The dawn there is already as the wave falls. */
 export const DAWN = 0.35;
 export function ahead(t: number, s: Shore | null, l: Laid | null): Moment['clear'] | null {
   // (It has torn before the eye comes round to it: nothing of the storm is wiped away before one's eyes.)
   if (!s || !l || t < FILM.under) return null;
   const h = put(l, s.her(beachAt(FILM.touch))), k = smooth(FILM.under, AT.top - 0.35, t);
-  return { at: [h[0], h[2] + 6], far: LAND.far * k + 300 * smooth(AT.top - 0.1, AT.over + 0.3, t) ** 2, sky: LAND.sky * k + 0.26 * smooth(AT.top - 0.1, AT.over + 0.3, t) };
+  return { at: [h[0], h[2] + 6], far: LAND.far * k + OPEN * smooth(AT.top - 0.35, AT.over + 0.1, t) ** 3, sky: LAND.sky * k + 0.26 * smooth(AT.top - 0.1, AT.over + 0.3, t) };
 }
 
 /** One moment of it. */
@@ -128,5 +130,5 @@ export function run(t: number, shore: Shore | null, l: Laid | null, rock = 0): O
     roll: lerp(roll, lies.roll * m, k) + (u > 0 ? m * (0.34 * Math.exp(-2.6 * u) * Math.sin(5.4 * u)) * (1 - smooth(0.9, 1.25, u)) : 0),
     up: false, fill: lerp(b0.fill ?? 0.6, 0.4, smooth(0, 1, s)),
   };
-  return { her, surge, clear: { at: [end[0], end[2] + 6], far: LAND.far + 300 + 60 * smooth(0.6, 2, s) ** 1.3 + 1e4 * smooth(1.8, 2.3, s) ** 3, sky: lerp(LAND.sky + 0.26, 1, smooth(0.5, 2.25, s)) }, day: lerp(DAWN, 1, smooth(0.2, 2.3, s)) };
+  return { her, surge, clear: { at: [end[0], end[2] + 6], far: LAND.far + OPEN + 1e4 * smooth(1.8, 2.3, s) ** 3, sky: lerp(LAND.sky + 0.26, 1, smooth(0.5, 2.25, s)) }, day: lerp(DAWN, 1, smooth(0.2, 2.3, s)) };
 }

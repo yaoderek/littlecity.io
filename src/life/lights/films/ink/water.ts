@@ -47,7 +47,7 @@ export function wallAt(w: Wall, prof: readonly number[][], u: number, v: number,
   const j = 0.5 * Math.sin(u * 3.1 + w.seed) + 0.3 * Math.sin(u * 7.3 + 2 * w.seed), tall = w.tall * (1 - w.fall * smooth(0.1, 1, Math.abs(u))) * (1 + 0.07 * j), q = section(prof, v);
   const x = u * w.long, r = w.ragged, up = behind ? 1 - 0.75 * v : smooth(0.35, 0.75, v), ph = r?.run ?? 0;
   const a = r ? 0.5 * Math.sin(x * 0.047 + ph * 0.6) + 0.3 * Math.sin(x * 0.121 - ph * 0.9 + 1.7) + 0.2 * Math.sin(x * 0.29 + ph * 1.4 + 0.6) : 0, b = r ? (0.6 * Math.sin(x * 0.083 - ph * 0.7 + 2.4) + 0.4 * Math.sin(x * 0.21 + ph * 1.1)) * smooth(4, 46, Math.abs(x - 8)) : 0;
-  const z = q[0] * w.tall * (1 + 0.12 * j * v) + (r ? r.k * w.tall * 0.13 * b * up : 0) - (r ? r.bend : w.tall * 0.35) * u * u, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
+  const z = q[0] * w.tall * (1 + 0.12 * j * (behind ? 1 - v : v)) + (r ? r.k * w.tall * 0.13 * b * up : 0) - (r ? r.bend : w.tall * 0.35) * u * u, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
   return [w.at[0] + x * c + z * s, w.at[1] + q[1] * tall * (1 + (r?.k ?? 0) * 0.2 * a * up), w.at[2] - x * s + z * c];
 }
 

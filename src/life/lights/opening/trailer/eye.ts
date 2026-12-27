@@ -58,7 +58,7 @@ const heave = (t: number, k: number): number => 0.6 * Math.sin(t * 2.3 + k * 2) 
 function crest(t: number, e: V3): number {
   let y = 0, k = 0;
   for (let i = -4; i <= 4; i++) {
-    const g = tide(t + i * 0.05), h = g ? overAt(g, e[0], e[2]) : -1e3, m = Math.exp(-0.5 * (i / 2) ** 2);
+    const g = tide(t + i * 0.09), h = g ? overAt(g, e[0], e[2]) : -1e3, m = Math.exp(-0.5 * (i / 2) ** 2);
     if (h < -100) continue;
     y += m * h;
     k += m;
@@ -117,7 +117,7 @@ export class Way {
     const face = smooth(AT.lands - 0.35, AT.lands, t) * (1 - smooth(AT.falls - 0.5, AT.falls, t));
     if (face > 0) {
       const o = faceUp(t), off = dot(sub(e, p), o);
-      e = add(e, o, face * over(0, flow([[AT.lands, 1.6], [AT.top - 1.1, 3.4], [AT.top - 0.4, 9], [AT.top + 0.1, 3.4]], t, 0.24) - off, 0.8));
+      e = add(e, o, face * over(0, flow([[AT.lands, 1.6], [AT.top - 1.5, 2.8], [AT.top - 0.45, 9], [AT.top + 0.2, 3.4]], t, 0.28) - off, 0.8));
     }
     // Never under the water: the sea's, the foot of the wave, the top of the great one, what is left of it.
     let y = e[1];

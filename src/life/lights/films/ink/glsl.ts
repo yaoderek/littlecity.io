@@ -588,7 +588,7 @@ vec3 wallAt(float u, float v){
   // (By her it is thrown no further than its section says: the eye is close to it there.)
   b *= smoothstep(4.0, 46.0, abs(x - 8.0));
   tall *= 1.0 + uWallB.x * 0.2 * a * up;
-  return vec3(x, q.y * tall, q.x * uWall.x * (1.0 + 0.12 * w * v) + uWallB.x * uWall.x * 0.13 * b * up - (uWallB.y > 0.0 ? uWallB.y : uWall.x * 0.35) * u * u);
+  return vec3(x, q.y * tall, q.x * uWall.x * (1.0 + 0.12 * w * (uWallB.w > 0.5 ? 1.0 - v : v)) + uWallB.x * uWall.x * 0.13 * b * up - (uWallB.y > 0.0 ? uWallB.y : uWall.x * 0.35) * u * u);
 }
 `;
 export const WALL_V = COMMON + WALL_SUM + /* glsl */ `
@@ -759,7 +759,7 @@ void main(){
   if (uNear < 0.5) c = foam > 0.5 ? ember(c, uWallC[4], vP, n) : onWater(c, vP, n);
   float k; c = air(c, vP, k);
   // (Its ends go into spray and the dark.)
-  if (uWallB.y > 0.0) { float e = smoothstep(0.45, 0.92, abs(vUV.x) + 0.12 * (flow - 0.5)); c = mix(c, uAirB.rgb * 1.15, e); ink *= 1.0 - e; if (uNear > 0.5 && max(e, k) > 0.86) id = 30.0; }
+  if (uWallB.y > 0.0) { float e = smoothstep(0.45, 0.92, abs(vUV.x) + 0.12 * (flow - 0.5)); c = mix(c, uAirB.rgb * 1.15, e); ink *= 1.0 - e; if (uNear > 0.5) { ink *= 1.0 - smoothstep(0.35, 0.8, k); if (max(e, k) > 0.95) id = 30.0; } }
   put(c, ink * (1.0 - 0.7 * k), n * 0.25, id);
 }
 `;
@@ -926,7 +926,7 @@ float h1(float n){ return fract(sin(n * 127.1 + 74.7) * 43758.5453); }
 float stands(vec4 id, float d){ float n = floor(id.z * 255.0 + 0.5) * 256.0 + floor(id.w * 255.0 + 0.5); return d >= 0.99999 || n < 30.5 ? 0.0 : n < 56.5 ? 1.0 : uOpen.w; }
 /**
  * Has it opened here (more than 0: how far inside its edge)? The cloud tears from over the landing outward; on the water the storm's dark
- * runs back from the landing toward us, and to both sides.
+ * runs back from the landing toward us, and to both sides as the cloud's own edge does (a border of its own out there would lie as a ruled line).
  */
 float opened(vec2 uv, out float lump){
   vec3 d = normalize(uRay[2] + uRay[0] * uv.x + uRay[1] * uv.y); vec2 to = uOpenAt.xy - uFrom.xz;
@@ -936,8 +936,7 @@ float opened(vec2 uv, out float lump){
   float k = uOpen.z, side = 0.12 + 3.4 * k * k + 60.0 * pow(k, 9.0), over = 0.02 + 2.2 * k * k;
   float sky = 1.0 - length(vec2(az / side, max(el, 0.0) / over)) + (lump - 0.42) * 0.5;
   if (d.y >= -0.0008) return sky;
-  vec2 p = uFrom.xz + d.xz * (uOpenAt.z / -d.y); vec2 r = p - uOpenAt.xy, way = normalize(to); float on = dot(r, way); r -= way * max(0.0, on); float far = length(r) / (1.0 + max(0.0, on) * 0.6);
-  float n = texture(tNoise, vec3(p * 0.045, 0.3)).r - 0.5, sea = 1.0 - far / max(uOpen.y, 0.01) + n * 0.2;
+  vec2 p = uFrom.xz + d.xz * (uOpenAt.z / -d.y);   float n = texture(tNoise, vec3(p * 0.045, 0.3)).r - 0.5, near = length(to) - length(p - uFrom.xz), sea = 1.0 - near / max(uOpen.y, 0.01) + n * 0.2;
   return min(sea, 1.0 - abs(az) / side + (lump - 0.42) * 0.5);
 }
 void main(){
