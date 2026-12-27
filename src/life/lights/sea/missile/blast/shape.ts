@@ -30,8 +30,10 @@ export interface Struck {
   wall: boolean;
   /** The colours of what it struck (0 to 1 each). */
   colours: readonly (readonly [number, number, number])[];
-  /** Where it will be watched from. */
-  eye: readonly [number, number, number];
+  /** Where it will be watched from: a few stones come by there. Null: none do. */
+  eye: readonly [number, number, number] | null;
+  /** (Fighting 41) It struck timber: as many splinters as lumps. */
+  timber?: boolean;
   /** A phone: fewer of everything. */
   few: boolean;
   /** Less moves (the system's reduced motion). */
@@ -121,11 +123,11 @@ export function planBlast(s: Struck, g: Ground): Plan {
     d = d.map((q) => (q / l) * fast);
     const heavy = spark ? 16 : 13;
     // A few come at the eye, and by it.
-    if (!spark && i < (s.few ? 2 : 5)) {
+    if (!spark && s.eye && i < (s.few ? 2 : 5)) {
       const t = 0.85 + 0.3 * i, aside = (i % 2 ? 1 : -1) * (1.6 + 1.5 * r('by', i)), y = s.eye[1] - s.y - 1.2 + 2.2 * r('over', i);
       d = [(s.eye[0] - s.x - s.dir[1] * aside) / t, y / t + heavy * t * 0.5, (s.eye[2] - s.z + s.dir[0] * aside) / t];
     }
-    const beam = !spark && i % 4 === 3, c = s.colours[Math.floor(r('c', i) * s.colours.length)] ?? [0.86, 0.82, 0.76];
+    const beam = !spark && (s.timber ? i % 3 > 0 : i % 4 === 3), c = s.colours[Math.floor(r('c', i) * s.colours.length)] ?? [0.86, 0.82, 0.76];
     const ax = [r('x', i) - 0.5, r('y', i) - 0.5, r('z', i) - 0.5], al = Math.hypot(ax[0]!, ax[1]!, ax[2]!) || 1;
     thrown.push({
       ...throwOne(s, g, d as [number, number, number], heavy, spark ? 0.35 + 0.75 * r('l', i) : 7),

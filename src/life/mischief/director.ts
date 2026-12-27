@@ -104,7 +104,7 @@ export type MischiefEvent =
   | { type: 'cloud'; strike: Strike }
   /** The bolt comes down (the building catches now, if it can). */
   | { type: 'strike'; strike: Strike }
-  | { type: 'blast'; bomb: number; blast: BlastEvent; nuke?: boolean; /** (Fighting 36) How many times the nuke's size. */ size?: number }
+  | { type: 'blast'; bomb: number; blast: BlastEvent; nuke?: boolean; /** (Fighting 36) How many times the nuke's size. */ size?: number; /** (Fighting 41) Its dust and smoke are drawn by whoever set it off. */ drawn?: boolean }
   | { type: 'knock'; structure: StructureId; cell: CellKey }
   | { type: 'mend'; structure: StructureId; cell: CellKey }
   /** (Fighting 39) What they stood on went: these come down with it. */
@@ -321,10 +321,10 @@ export class Director {
    * A bomb's blast now, with no bomb falling first (Empire's cannonballs, which come down on blocks: Slice 02).
    * The same blast as a bomb's (`power` its size: a bomb is 1), drawn and heard the same. Free never calls it.
    */
-  blastNow(point: readonly [number, number, number], power = 1): BlastEvent {
+  blastNow(point: readonly [number, number, number], power = 1, drawn = false): BlastEvent {
     this.open();
     const blast = this.engine.blast(point, power);
-    this.emit({ type: 'blast', bomb: this.nextBomb++, blast });
+    this.emit({ type: 'blast', bomb: this.nextBomb++, blast, ...(drawn ? { drawn } : {}) });
     this.tellFallen();
     for (const cell of blast.lit) this.emit({ type: 'lit', cell });
     return blast;
