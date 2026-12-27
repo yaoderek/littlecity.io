@@ -18,7 +18,7 @@ import type { ShapePlan, Structure } from '@/resolve/plan';
 import { steepRock } from '@/terrain/steep';
 import { packRange } from '../pool';
 import { farTerrain, ROW_STRIPS, silhouetteOf } from '../stream';
-import { coarseTile } from './coarse';
+import { coarseTile, type Whole } from './coarse';
 import { vectorLand, vectorPieces, type VectorLand } from './vector';
 
 /** The structures of a tile, packed: per structure `META` numbers in `meta`, its cells then its edges in `keys`. */
@@ -76,13 +76,13 @@ export function unpackStructures(p: PackedStructures): Structure[] {
  */
 export type TileJob =
   | { kind: 'chunk'; id: number; cx: number; cz: number; sil: boolean; land: boolean; /** (World 17b) Rock columns built on or dug (src/gen/terrain/crag.ts `taken`). */ taken?: Int32Array; structures: PackedStructures }
-  | { kind: 'coarse'; id: number; x0: number; z0: number; side: number; step: number; structures: PackedStructures }
+  | { kind: 'coarse'; id: number; x0: number; z0: number; side: number; step: number; structures: PackedStructures; /** (Platform 38) Where pieces keep their own shape (./coarse.ts). */ whole?: Whole }
   /**
    * (Tiles 3) A vector tile (./vector.ts): its land's outlines simplified to `tol`, its pieces on a grid of `step`.
    * `key` and `land` (the hash of its land as the view has it) let a worker keep the land it traced: a tile whose
    * land is the same (only its pieces changed) is not traced again.
    */
-  | { kind: 'vector'; id: number; key: number; land: number; x0: number; z0: number; side: number; tol: number; step: number; structures: PackedStructures }
+  | { kind: 'vector'; id: number; key: number; land: number; x0: number; z0: number; side: number; tol: number; step: number; structures: PackedStructures; whole?: Whole }
   /**
    * (Platform 33) A full chunk's land as it comes in, in its strips (terrainRows). `blocks`, `floors`: the cells built on
    * at the steps in its ground (builtAt), all it reads of the town. `flat`: what of it is laid in large pieces.
@@ -190,10 +190,10 @@ export function buildJob(job: TileJob, terrain: Terrain, keep?: LandKeep, style 
         if (keep.size > LAND_KEEP) keep.delete(keep.keys().next().value!);
       }
     }
-    const p = vectorPieces(job.x0, job.z0, job.side, job.step, terrain, unpackStructures(job.structures));
+    const p = vectorPieces(job.x0, job.z0, job.side, job.step, terrain, unpackStructures(job.structures), job.whole);
     return { meshes: [land.mesh, p.mesh], error: Math.max(land.error, p.error), traced, retried: traced ? land.retried : 0 };
   }
-  const t = coarseTile(job.x0, job.z0, job.side, job.step, terrain, unpackStructures(job.structures));
+  const t = coarseTile(job.x0, job.z0, job.side, job.step, terrain, unpackStructures(job.structures), job.whole);
   return { meshes: [t.mesh], error: t.error };
 }
 
