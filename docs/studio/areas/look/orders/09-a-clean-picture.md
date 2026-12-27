@@ -42,6 +42,10 @@ world-tree, ruins, raid-steals, harbour-guns. (More scenes are still to be gone 
 20. A ruled line across the night's sky just above the horizon (blast-wall).
 21. The coins on the water are nearly black by night (town-first-shot).
 22. The rings behind ships grow into a tangle of thick, cornered white hooks (town-first-shot by day, hard-fight).
+23. Cards: rows cut through their words at the foot, a line tight on its rule, the lamp's bar out of line; the shipyard's card over half the
+    compass and home buttons (ship-shop, ship-menu-helm, shipyard-shop).
+24. The map: its cloud crumpled paper by day and square blotches by night; the count dark on dark; a line said peeps out under it.
+25. Storm, rough sea and rescue: stars through storm cloud, soot on the swells, the lantern a white blob; a far island torn to a flock of specks.
 
 ## Result, part 1
 
@@ -57,3 +61,12 @@ Mended: 17, 18, 19, 20, 21, 22, the rest of 10, and 13 (powder smoke is one clou
 16 and 12 are no longer to be seen: the water of great-lighthouse and hard-fight is discovered now. 11 is still open.
 Tools: `lyingSoft` (parts/lights/art.ts) lays a flat wash with a soft rim; `wakeRing` for the Empire is in life/lights/sea/wake.show.ts.
 Traps: `tools/check.sh` with no folder named fails every test part. `tools/turn.sh` gives up after 30 minutes.
+
+## Result, part 3
+
+Mended: 11 (the last of the first list), 23, 24, and 25 but for the flock. Also a square dark patch in the cloud north of home: a drifting
+cloud's shadow lay on the cloud bank and ended where the sea's sheet does.
+Causes: a lamp wrote the same glow (1) as a coin flying to the count, which is drawn over the cloud: lamps are 0.99 now, and from above only 1
+is over it (OWN_LIGHT, composite.ts). The cloud's tone from above was read at each roof's own place; it is read where the look meets the sea.
+Open: the flock (storm, film-storm). For about a second after the film cuts, the Upside-Down City is drawn from its coarse tile, which is made
+to be seen from above and has no underside. It wants the film to say where it is about to look (`expectAt`), or that tile kept fine: Platform's.

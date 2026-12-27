@@ -486,12 +486,18 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
 #else
     float cpp = 1.0 / max(uCss, 1e-3);
 #endif
-    float fine = (n2(wp.xz * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, cpp * 0.19));
+    vec2 at = wp.xz;
+#ifndef PERSP
+    // (Look 09) From above the cloud is read where the look through it meets the sea, not at what stands under it: read at each
+    // roof's and treetop's own place, its light and shade broke along their outlines, and they stood in it as torn scraps.
+    at += rayM.xz * ((uFogY - wp.y) / min(rayM.y, -1e-4));
+#endif
+    float fine = (n2(at * 0.19 + 3.0) - 0.5) * (1.0 - smoothstep(0.04, 0.12, cpp * 0.19));
     // (Toward an eye's horizon the world's points race away: there the mottle settles to its mean.)
 #ifdef PERSP
     vec3 mc = mistTone(mistMottEye(wp.xz, cpp, fine));
 #else
-    float mott = n2(wp.xz * 0.045) * 0.55 + n2(wp.xz * 0.013 + 7.0) * 0.45;
+    float mott = n2(at * 0.045) * 0.55 + n2(at * 0.013 + 7.0) * 0.45;
     float far_ = 1.0 - smoothstep(0.15, 0.45, cpp * 0.045);
     vec3 mc = mistTone(0.5 + (mott - 0.5 + 0.35 * fine) * far_);
 #endif
@@ -517,7 +523,7 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
     mc = daySkyMist(mc, smoothstep(60.0, 420.0, bg > 0.5 ? 1e4 : skyAway(wp)), night, normalize(rayM), wp.xz, cpp);
 #else
     // (From over the town: the same heaps of cloud in the sky's light, never the page's peach.)
-    mc = daySkyMist(mc, 0.0, night, vec3(0.0, -1.0, 1.0), wp.xz, cpp);
+    mc = daySkyMist(mc, 0.0, night, vec3(0.0, -1.0, 1.0), at, cpp);
 #endif
     return Cloud(mc, mistCover(wp.xz, seen, night, water, lampSeen), seen, lampSeen, tall);
 }
@@ -962,10 +968,7 @@ void main(){
 #ifdef PERSP
     {
       float dW = length(wp.xz - uEye.xz);
-      // (Look 09) So is what stands high over the cloud farther off than a wonder is seen through it: no cloud is laid that high,
-      // and its body, taken for whole cloud and never shaded, fell out of the sky and left a flock of specks.
-      float over = (1.0 - bg) * (1.0 - low) * smoothstep(200.0, 275.0, dW) * (1.0 - step(OWN_LIGHT, glow));
-      silK = max(clamp(wonder * 2.0, 0.0, 1.0), over) * (1.0 - lit) * (1.0 - seen) * (1.0 - lampSeen) * smoothstep(SIL_CLOSE, SIL_CLOSE + 30.0, dW);
+      silK = clamp(wonder * 2.0, 0.0, 1.0) * (1.0 - lit) * (1.0 - seen) * (1.0 - lampSeen) * smoothstep(SIL_CLOSE, SIL_CLOSE + 30.0, dW);
       float form = clamp(dot(g, LUM) / max(dot(mc, LUM), 1e-3), 0.5, 1.3);
       if (uSkyOn > 0.5) silC = mix(mix(skyMid(), puffShade(), 0.5) * mix(0.72, 0.95, smoothstep(40.0, 420.0, dW)) * mix(1.0, form, 0.12), mc, night);
       else silC = mc * mix(0.74, 0.9, smoothstep(40.0, 260.0, dW)) * mix(1.0, form, 0.06);
