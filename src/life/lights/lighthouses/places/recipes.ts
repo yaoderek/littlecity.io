@@ -11,8 +11,8 @@
 // and the islands in their view: a cove with its boathouse, a ring of standing stones, a chapel gone to ruin.
 //
 // Each is drawn with its front to the north, the side she lies off, and laid by src/world/big/near-lights.ts. A goal's own
-// tower is no piece of it: ../towers.show.ts draws it on `middle`. What no block draws (the washing, the boat drawn up,
-// the keeper) is in `home`, for ./places.show.ts.
+// tower is no piece of it: ../towers.show.ts draws it on `middle`. What no block draws is in `things`
+// (../../towns/dress/things.ts) and `home` (the washing, the keeper), for ./places.show.ts.
 
 import type { TownBuilder } from '@/scenario/builder';
 import type { LightIsle } from '@/world/big/near-lights';
@@ -26,9 +26,6 @@ export interface KeeperHome {
   /** Where the keeper stands by the door, and the way he goes to look at the sea (its first point is by the door). */
   walk: readonly (readonly [number, number])[];
   washing?: { x: number; z: number; yaw: number };
-  boat?: { x: number; z: number; yaw: number };
-  /** Lamps on posts: at the landing and up the way to the light. */
-  lamps?: readonly (readonly [number, number])[];
 }
 export interface KeptIsle extends LightIsle {
   home?: KeeperHome;
@@ -79,7 +76,7 @@ export function headland(): KeptIsle {
     const r = off(x, z, L.x, L.z);
     // The way up from the cottage: a step a column along the ridge.
     if (z === 10 && x >= 14 && x <= 16) return x - 12;
-    const rock = r < 2.6 ? 5 : r < 3.4 ? (z > 7 ? 4 : 2) : r < 4.1 && z < 9 ? 1 : 0;
+    const rock = r < 2.6 ? 5 : r < 3.4 && z > 5 ? (z > 7 ? 4 : 2) : 0;
     const ridge = x >= 16 && x <= 21 && z >= 9 && z <= 13 ? 4 - Math.max(0, z - 11) : 0;
     // The cove: sand, open to the north-west.
     if (off(x, z, 9, 7.5) < 3.2) return 0;
@@ -104,13 +101,14 @@ export function headland(): KeptIsle {
   }, (x, z, h) => h > 1 && off(x, z, L.x, L.z) < 3.4);
   return {
     ...p, middle: L, site: { x: 17, z: 17 },
-    home: { cottage: [[12, 12], [13, 12]], walk: [[12.5, 11.5], [14.5, 11.5], [14.5, 10.5], [16.5, 10.5]], washing: { x: 8.4, z: 13.4, yaw: 0.35 }, boat: { x: 6.6, z: 10.6, yaw: 2.6 }, lamps: [[12.5, 8.4], [17.5, 11.3]] },
+    home: { cottage: [[12, 12], [13, 12]], walk: [[12.5, 11.5], [14.5, 11.5], [14.5, 10.5], [16.5, 10.5]], washing: { x: 8.4, z: 13.4, yaw: 0.35 } },
+    things: [{ kind: 'boat', x: 6.6, z: 10.6, yaw: 2.6 }, { kind: 'lamp', x: 12.5, z: 8.4 }, { kind: 'lamp', x: 17.5, z: 11.3 }],
   };
 }
 
 /** The Fallen Tower's: a low meadow, its stump on a broad step in the middle of the front, room all round for what fell. */
 export function fallen(): KeptIsle {
-  const isle = soft(12, 12, 11, 9.4, 2.6), L = { x: 12, z: 8 };
+  const isle = soft(12, 11.5, 11, 9, 2.6), L = { x: 12, z: 6 };
   const height: Height = (x, z) => {
     const d = isle(x, z);
     if (d <= 0) return 0;
@@ -143,7 +141,8 @@ export function fallen(): KeptIsle {
   });
   return {
     ...p, middle: L, site: { x: 18, z: 16 },
-    home: { cottage: [[12, 14], [13, 14]], walk: [[12.5, 13.5], [12.5, 11.6]], washing: { x: 15.2, z: 13.2, yaw: -0.2 }, boat: { x: 3.4, z: 15, yaw: 1.2 }, lamps: [[7.4, 12.6], [11.4, 12.4]] },
+    home: { cottage: [[12, 14], [13, 14]], walk: [[12.5, 13.5], [12.5, 11.6]], washing: { x: 15.2, z: 13.2, yaw: -0.2 } },
+    things: [{ kind: 'boat', x: 3.4, z: 15, yaw: 1.2 }, { kind: 'lamp', x: 7.4, z: 12.6 }, { kind: 'lamp', x: 11.4, z: 12.4 }],
   };
 }
 
@@ -154,26 +153,27 @@ export function needle(): KeptIsle {
     const r = off(x, z, L.x, L.z);
     if (r < 2.5) return 7;
     // The stair: a step a column, from the landing round to the back of the top.
-    if (x === 10 && z >= 2 && z <= 8) return z - 1;
-    if (r < 3.05) return z > 7 ? 6 : 5;
+    if (x === 10 && z >= 3 && z <= 8) return z - 2;
+    if (r < 3.05) return z > 7 ? 6 : z < 5 ? 3 : 5;
     if (x === 11 && z >= 3 && z <= 8) return Math.max(1, z - 4);
-    if (r < 3.7) return z > 6 ? 4 : 2;
+    if (r < 3.7 && z > 4) return z > 6 ? 4 : 2;
     const shelf = Math.hypot((x - 7) / 5.6, (z - 11) / 3.4) + 0.06 * Math.sin(x * 2.1 + z);
     if (shelf < 1) return shelf < 0.72 ? 2 : 1;
-    return r < 4.5 && (x * 3 + z * 5) % 4 !== 0 ? 1 : 0;
+    return r < 4.5 && z > 5 && (x * 3 + z * 5) % 4 !== 0 ? 1 : 0;
   };
   const p = makePlace('Wreckers’ Rock', 16, 0x0eed, height, (b) => {
     const { house, path, trees, dock } = kit(b);
-    path([10, 2], [10, 3], [10, 4], [10, 5], [10, 6], [10, 7], [10, 8]);
-    dock(10, 0, 10, 1);
-    dock(11, 0, 11, 0);
+    path([10, 3], [10, 4], [10, 5], [10, 6], [10, 7], [10, 8]);
+    dock(10, 1, 10, 2);
+    dock(11, 1, 11, 1);
     house(4, 11, BOARDS);
     house(5, 11, BOARDS);
     path([4, 12], [5, 12], [6, 12], [7, 12]);
     trees([3, 12]);
     return [];
   }, (x, z, h) => h > 2 || off(x, z, L.x, L.z) < 4.6);
-  return { ...p, middle: L, home: { cottage: [[4, 11], [5, 11]], walk: [[5.5, 12.5], [7.5, 12.5]], lamps: [[9.4, 1.6]] } };
+  return { ...p, middle: L, home: { cottage: [[4, 11], [5, 11]], walk: [[5.5, 12.5], [7.5, 12.5]] },
+    things: [{ kind: 'lamp', x: 10.2, z: 1.5 }] };
 }
 
 /** Two on one reef: the tall light on the seaward rock, the short one behind, a footbridge from one to the other. */
@@ -200,7 +200,8 @@ export function pair(): KeptIsle {
     trees([13, 11]);
     return [];
   }, (x, z, h) => h > 1 || x < 9);
-  return { ...p, middle: { x: 5, z: 6 }, home: { cottage: [], walk: [[11.5, 9.5], [10.5, 9.5]], boat: { x: 14.4, z: 8.2, yaw: 2.4 }, lamps: [[12.5, 6.4]] } };
+  return { ...p, middle: { x: 5, z: 6 }, home: { cottage: [], walk: [[11.5, 9.5], [10.5, 9.5]] },
+    things: [{ kind: 'boat', x: 14.4, z: 8.2, yaw: 2.4 }, { kind: 'lamp', x: 12.5, z: 6.4 }] };
 }
 
 /** Squat on a sandbank: a long bent spit of sand, the light in the crook of it, a boarded hut, the boat drawn up. */
@@ -223,7 +224,8 @@ export function sandbank(): KeptIsle {
     for (const x of [6, 7, 8]) attempt(() => b.fenceEdge(x, 8, 'S'));
     return [];
   });
-  return { ...p, middle: { x: 10, z: 7 }, home: { cottage: [], walk: [[12.5, 8.5], [10.8, 8.6]], boat: { x: 4.4, z: 8.6, yaw: 1.9 }, washing: { x: 15.4, z: 8.8, yaw: 0.8 }, lamps: [[8.5, 5.4]] } };
+  return { ...p, middle: { x: 10, z: 7 }, home: { cottage: [], walk: [[12.5, 8.5], [10.8, 8.6]], washing: { x: 15.4, z: 8.8, yaw: 0.8 } },
+    things: [{ kind: 'boat', x: 4.4, z: 8.6, yaw: 1.9 }, { kind: 'lamp', x: 8.5, z: 5.4 }] };
 }
 
 /** At the top of a garden: three terraces walled in stone, a path straight up them, the light over all. */
@@ -251,7 +253,8 @@ export function garden(): KeptIsle {
     each(4, 11, 14, 16, (x, z) => { if (isle(x, z) > 0.15 && roll() < 0.25) trees([x, z]); });
     return [];
   });
-  return { ...p, middle: { x: 10, z: 10 }, home: { cottage: [], walk: [[8.5, 9.5], [10.5, 9.5]], boat: { x: 12.6, z: 4.6, yaw: 2.4 }, lamps: [[9.5, 4.4]] } };
+  return { ...p, middle: { x: 10, z: 10 }, home: { cottage: [], walk: [[8.5, 9.5], [10.5, 9.5]] },
+    things: [{ kind: 'boat', x: 12.6, z: 4.6, yaw: 2.4 }, { kind: 'lamp', x: 9.5, z: 4.4 }] };
 }
 
 /** A cove: a horseshoe of sand round still water, a boathouse on it, a path up to the trees on the head. */
@@ -272,7 +275,18 @@ export function cove(): KeptIsle {
     each(2, 12, 19, 19, (x, z) => { if (isle(x, z) > 0.16 && roll() < 0.3) trees([x, z]); });
     return [];
   });
-  return { ...p, middle: { x: 10, z: 11 }, home: { cottage: [], walk: [], boat: { x: 13.6, z: 9.8, yaw: 2.7 } } };
+  return { ...p, middle: { x: 10, z: 11 }, home: { cottage: [], walk: [] },
+    things: [{ kind: 'boat', x: 13.6, z: 9.8, yaw: 2.7 }] };
+}
+
+/** Three pines on a rock, a scrap of beach with an old boat on it, a sea stack beside. */
+export function pines(): KeptIsle {
+  const p = makePlace('the three pines', 16, 0x3b1e, (x, z) => (off(x, z, 6, 7) < 1.9 ? 3 : off(x, z, 6.4, 7.4) < 2.9 ? 2 : off(x, z, 7.2, 7.8) < 4.1 + 0.3 * Math.sin(x * 2 + z) ? 1 : off(x, z, 13, 5) < 1.1 ? 3 : 0), (b) => {
+    kit(b).trees([6, 7], [5, 6], [7, 6], [8, 8], [13, 5]);
+    return [];
+  }, (x, _z, h) => h > 1 && x > 11);
+  return { ...p, middle: { x: 7, z: 7 }, home: { cottage: [], walk: [] },
+    things: [{ kind: 'boat', x: 10, z: 9.2, yaw: 1.1 }] };
 }
 
 /** Standing stones: a grassy down, a path up from the beach into a ring of them, one fallen. */

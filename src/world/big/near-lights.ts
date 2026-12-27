@@ -16,14 +16,10 @@ import { MAT, type Block } from '@/core/world';
 import type { PlanLand, WorldPlan } from './empire-world';
 import { distanceToLand } from './finds';
 import { OPEN_SEA, STAND } from './lighthouses';
-import { layNear, nearPlace, turnToward, type Laid, type NearPlace } from './near-places';
+import { laidPoint, layNear, nearPlace, turnToward, type Laid, type LaidAt, type NearPlace } from './near-places';
 
-/** A composed island where it was laid: its recipe, its quarter turns, where its own column 0, 0 lies; `n`: the light it is for (none: a neighbour of one). */
-export interface LightPlace {
-  kind: string;
-  turn: number;
-  x: number;
-  z: number;
+/** A composed island where it was laid; `n`: the light it is for (none: a neighbour of one). */
+export interface LightPlace extends LaidAt {
   n?: number;
 }
 
@@ -32,13 +28,6 @@ export interface LightIsle extends NearPlace {
   site?: { x: number; z: number };
 }
 
-/** A point of a recipe's own map (columns, not whole) on the big map. */
-export function laidPoint(at: LightPlace, x: number, z: number): { x: number; z: number } {
-  const A = nearPlace(at.kind).across;
-  let a = x, b = z;
-  for (let q = 0; q < at.turn; q++) [a, b] = [A - b, a];
-  return { x: a + at.x, z: b + at.z };
-}
 /** A way on its own map (radians, 0 south) as it looks on the big one. */
 export const laidYaw = (at: LightPlace, yaw: number): number => yaw - (at.turn * Math.PI) / 2;
 
@@ -52,12 +41,13 @@ const NEIGHBOURS: readonly { kind: string; least: number }[] = [
   { kind: 'wood', least: 150 },
   { kind: 'isle-stones', least: 60 },
   { kind: 'isle-chapel', least: 60 },
+  { kind: 'isle-pines', least: 0 },
   { kind: 'fisher', least: 0 },
 ];
 /** Columns from a goal within which a bare island is in its view; water kept round an island: to other land, to a find or the seaway. */
-const VIEW = 38, GAP = 4, CLEAR = 3;
+const VIEW = 38, GAP = 3, CLEAR = 3;
 /** How far an island may be shifted to fit (columns). */
-const SHIFT = 12;
+const SHIFT = 16;
 /** The seaway's last columns before Firstlight that may be cut short. */
 const ENDS = 14;
 
@@ -100,7 +90,7 @@ export function composeLights(o: ComposeInput): number {
     const other = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size && owner[x + z * size]! >= 0 && owner[x + z * size] !== land.id && height[x + z * size]! > 0;
     const first = turnToward(fx, fz);
     for (let r = 0; r <= SHIFT; r += 2) {
-      for (const turn of [first, (first + 1) % 4, (first + 3) % 4]) {
+      for (const turn of [first, (first + 1) % 4, (first + 3) % 4, (first + 2) % 4]) {
         const flat = layNear(kind, turn);
         // The columns of land with water beside them: enough to ask what lies near it.
         const shore: [number, number][] = [];
@@ -214,12 +204,13 @@ export function composeLights(o: ComposeInput): number {
   if (cut > 1) plan.seaway.length = cut;
   // ── where she lies off each light, now the land has changed ──
   const dl = distanceToLand(height, size, OPEN_SEA + 1);
+  const far = STAND.off + 4;
   for (const l of lights) {
     if (!places.some((p) => p.n === l.n)) continue;
     let best = Infinity;
-    for (let dz = -STAND.off; dz <= STAND.off; dz++) for (let dx = -STAND.off; dx <= STAND.off; dx++) {
+    for (let dz = -far; dz <= far; dz++) for (let dx = -far; dx <= far; dx++) {
       const d = Math.hypot(dx, dz), c = l.x + dx + (l.z + dz) * size;
-      if (d > STAND.off || d >= best || height[c] || dl[c]! < OPEN_SEA) continue;
+      if (d > far || d >= best || height[c] || dl[c]! < OPEN_SEA) continue;
       best = d;
       l.off = { x: l.x + dx, z: l.z + dz };
     }

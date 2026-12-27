@@ -7,6 +7,7 @@ import type { LifeStage } from '@/life/api';
 import type { HelmLight } from '@/empire/jobs/helm';
 import type { Voyage } from '@/empire/voyage/voyage';
 import type { AreaMap } from '@/world/big/areas';
+import type { LightPlace } from '@/world/big/near-lights';
 import type { RescueRocks } from './rescue/lay';
 
 export interface WreckPose {
@@ -68,6 +69,8 @@ export interface SeaShow {
   fighting?: boolean;
   /** (Sea 46) The rocks off the harbour's tip with the shipwrecked on them (./rescue), and the way the Great Lighthouse is seen from them (a unit vector). Null: none in this world. */
   rocks?: { readonly find: RescueRocks; readonly way: { readonly x: number; readonly z: number } | null } | null;
+  /** (World 22) The small lights' own islands and those in their view, where each was laid. Left out: none in this world. */
+  lightPlaces?: readonly LightPlace[];
   /** (Sea 46) Lifts the mist round a place for good. */
   look?(x: number, z: number, r: number): void;
   /**

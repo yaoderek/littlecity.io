@@ -12,11 +12,13 @@
 // street of chimneys redraws on different frames.
 
 import { positionOf, type Mat4 } from '@/core/mat4';
+import type { Actor } from '@/resolve/plan';
 import { WINDY } from '@/style/animation';
 import { defineBehaviour, type InstanceHandle, type SpawnSpec } from '../api';
 import { clamp01, easeIn, easeOut } from '../motion/ease';
 import { place } from '../motion/pose';
 import { Twos } from '../motion/twos';
+import { isAsleep } from '../dusk/occupancy';
 import { seasonOf } from '../season';
 
 const LOOKS: SpawnSpec[] = [0, 1, 2, 3].map((look) => ({ actor: 'puff', variant: 'mist', params: { look } }));
@@ -95,7 +97,7 @@ export default defineBehaviour({
         p.age %= 1;
         p.ox = p.oz = 0;
         // A puff joins or leaves the plume only as it leaves the pot, never in mid-air.
-        p.on = i < Math.round(WINDY.smokePuffsBusy) && (busy || dayPuff(i, max, day));
+        p.on = i < Math.round(WINDY.smokePuffsBusy) && (busy || dayPuff(i, max, day)) && !isAsleep(ctx.stage, (ctx.item as Actor).home);
       }
       if (p.on !== p.shown) {
         p.shown = p.on;
