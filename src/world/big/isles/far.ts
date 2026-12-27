@@ -47,11 +47,13 @@ export function remadeIsles(o: { size: number; height: Uint8Array; material: Uin
     if (!of.length) continue;
     const islet = cells.length < SIZE.islet, b = bx + bz * 4 + (islet ? 16 : 0), nth = had.get(b) ?? 0;
     had.set(b, nth + 1);
-    const kind = islet && nth % 3 !== 2 ? farIslet(waterWarmth(ax, az)) : unlike(of, nth, gx + n / 2, gz + n / 2, made);
-    made.push({ kind, x: gx + n / 2, z: gz + n / 2 });
     const near = o.keep.filter((a) => a.x + a.r > gx && a.x - a.r < gx + n && a.z + a.r > gz && a.z - a.r < gz + n && cells.some((k) => Math.hypot((k % size) - a.x, Math.floor(k / size) - a.z) < a.r + 6));
     const seed = Math.floor(rand(2323, gx, gz) * 1e9), front = rand(seed, 'front') * Math.PI * 2;
     const ground = near.length || big ? Uint8Array.from(land, (l, i) => (l ? height[gx + (i % n) + (gz + Math.floor(i / n)) * size]! : 0)) : undefined;
+    let kind = islet && nth % 3 !== 2 ? farIslet(waterWarmth(ax, az)) : unlike(of, nth, gx + n / 2, gz + n / 2, made);
+    // (Ground that is kept has no pools: a wood there.)
+    if (ground && kind === 'marsh') kind = 'wood';
+    made.push({ kind, x: gx + n / 2, z: gz + n / 2 });
     const isle = island(kind, n, n, land, front, seed, (x, z) => near.some((a) => Math.hypot(gx + x - a.x, gz + z - a.z) < a.r + 3), ground);
     for (const k of cells) {
       const i = (k % size) - gx + (Math.floor(k / size) - gz) * n;

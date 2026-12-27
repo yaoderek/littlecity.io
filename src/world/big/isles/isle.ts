@@ -229,10 +229,21 @@ export function island(kind: IsleKind, w: number, d: number, land: Uint8Array, f
     }
     height[k] = Math.max(1, h);
   }
-  // One-column pits and spikes make a hill look like steps: gone.
-  if (!rock) for (const k of cells) {
-    const near = [k - 1, k + 1, k - w, k + w].map((e) => height[e]!);
-    height[k] = Math.max(Math.min(height[k]!, Math.max(...near)), Math.min(...near));
+  // No chimneys and no pits: every top is three columns a side at least (a rock's two), every hollow has a way out.
+  if (!ground) {
+    const wide = rock ? 2 : 3, was = height.slice(), low = new Uint8Array(N);
+    for (let z = 0; z + wide <= d; z++) for (let x = 0; x + wide <= w; x++) {
+      let m = 255;
+      for (let b = 0; b < wide; b++) for (let a = 0; a < wide; a++) m = Math.min(m, was[x + a + (z + b) * w]!);
+      low[x + z * w] = m;
+    }
+    for (const k of cells) {
+      let m = 1;
+      const x = k % w, z = Math.floor(k / w);
+      for (let b = 0; b < wide; b++) for (let a = 0; a < wide; a++) if (x >= a && z >= b) m = Math.max(m, low[x - a + (z - b) * w]!);
+      height[k] = m;
+    }
+    if (!rock) for (const k of cells) height[k] = Math.max(height[k]!, Math.min(height[k - 1]!, height[k + 1]!, height[k - w]!, height[k + w]!));
   }
   for (const k of cells) {
     const x = k % w, z = Math.floor(k / w), h = height[k]!, s = shore[k]!, f = fore(x, z);
@@ -399,7 +410,7 @@ function dress(o: Isle, l: Lie): void {
   switch (kind) {
     case 'cay': {
       // Palms leaning together in two or three clumps, the rest bare sand.
-      const clumps = 2 + Math.floor(roll(seed, 'clumps') * 2 + l.R / 9);
+      const clumps = 2 + Math.floor(roll(seed, 'clumps') * 2 + (l.R * l.R) / 90);
       for (let i = 0; i < clumps; i++) {
         const c = best((x, z) => free(x, z) && shore[x + z * w]! >= 1.4, (x, z) => roll(seed, 'clump', x + i * 512, z) + 0.12 * shore[x + z * w]!);
         if (c) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (Math.hypot(a, b) < 2.4 && (shore[c.x + a + (c.z + b) * w] ?? 0) >= 1 && roll(seed, 'palm', a + i * 16, b) < 0.5) tree(c.x + a, c.z + b, TREE_KIND.palm);

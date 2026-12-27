@@ -40,12 +40,12 @@ const sea = (w: Waters, x: number, z: number): boolean => w.water(x, z) && w.mat
 const seaSides = (w: Waters, x: number, z: number): number => SIDES.reduce((n, [a, b]) => n + (sea(w, x + a, z + b) ? 1 : 0), 0);
 const still = (w: Waters, x: number, z: number): boolean => w.material(x, z) === MAT_RIVER && w.level(x, z) === 0;
 
-/** Where a brook goes over: a column FALL levels up or more, the sea straight below on one side, ground as high behind. */
+/** Where a brook goes over: a column FALL levels up or more, the sea straight below on one side, a real top of a hill beside and behind it. */
 const FALL = 4;
 function overEdge(w: Waters, x: number, z: number): readonly [number, number] | null {
   const h = w.level(x, z);
   if (h < FALL) return null;
-  return SIDES.find(([a, b]) => sea(w, x + a, z + b) && sea(w, x + 2 * a, z + 2 * b) && w.level(x - a, z - b) === h) ?? null;
+  return SIDES.find(([a, b]) => sea(w, x + a, z + b) && sea(w, x + 2 * a, z + 2 * b) && [[-a, -b], [-2 * a, -2 * b], [b, a], [-b, -a], [b - a, a - b], [-b - a, -a - b]].every(([p, q]) => Math.abs(w.level(x + p!, z + q!) - h) <= 1) && w.level(x - a, z - b) === h) ?? null;
 }
 
 type Suits = (w: Waters, x: number, z: number) => boolean;
