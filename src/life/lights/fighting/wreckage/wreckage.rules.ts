@@ -20,6 +20,7 @@ import { key } from '@/core/grid';
 import { foesOf, prizesOf, shipsSeen } from '@/empire/lights/fighting/foes';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { raiderSunk } from '@/empire/lights/neighbours/memory';
+import { SLOTS } from '@/world/big/chart';
 import { defineRules } from '@/empire/lights/shared/content';
 import { duelTold } from '../duel/duel.rules';
 import { gunsFound, gunsLostOf } from '../wonder-guns/wonder-guns.rules';
@@ -35,6 +36,12 @@ export const WRECK = {
   told: 5,
   /** Columns looked round for water when something goes down on land (a gun tower). */
   shore: 10,
+  /**
+   * (Platform 37) A gun's gold floats on the nearest open water a big ship has room in (`room` columns clear all round it, within `off`
+   * columns): four of the Sea Wall's seven lay where no frigate could come, four of Babel's six on dry land.
+   */
+  room: 4,
+  off: 40,
   /** At most this many afloat at once (the oldest goes under first). */
   most: 12,
 } as const;
@@ -59,6 +66,8 @@ export interface Wreck {
   blocks: number;
   /** (Sea 50) A captain's or a big ship's: a thing is in it besides its gold. */
   ship?: WreckShip;
+  /** (Platform 37) A wonder's own gold: it floats until she takes it, not WRECK.floats seconds under the guns that still stand. */
+  stays?: true;
 }
 
 /** Wreckage taken: which, by which of her ships (its key), when (seconds of play). */
@@ -81,7 +90,7 @@ export interface Wreckage {
   /** Seconds of play now (the drawing's clock for its float). */
   readonly now: number;
   /** Leaves wreckage at (x, z) now (`from` says what went down; its worth is the table's for that, or `worth`). */
-  leave(x: number, z: number, from: WreckFrom, kind?: string, worth?: { gold: number; blocks: number }): Wreck;
+  leave(x: number, z: number, from: WreckFrom, kind?: string, worth?: { gold: number; blocks: number }, mid?: { x: number; z: number } | null): Wreck;
 }
 
 /** (World 08) Each empire's wreckage, by its context: other rules leave some through `leaveWreck`. */
@@ -106,7 +115,7 @@ function readWreck(v: unknown): Wreck | null {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   if (typeof o.x !== 'number' || typeof o.z !== 'number' || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return null;
   const from: WreckFrom = o.from === 'ship' || o.from === 'gun' ? o.from : 'foe';
-  return { id: num(o.id, 0), x: o.x, z: o.z, at: num(o.at, 0), from, gold: Math.max(0, Math.floor(num(o.gold, 0))), blocks: Math.max(0, Math.floor(num(o.blocks, 0))), ...(WRECK_SHIPS.includes(o.ship as WreckShip) ? { ship: o.ship as WreckShip } : {}) };
+  return { id: num(o.id, 0), x: o.x, z: o.z, at: num(o.at, 0), from, gold: Math.max(0, Math.floor(num(o.gold, 0))), blocks: Math.max(0, Math.floor(num(o.blocks, 0))), ...(WRECK_SHIPS.includes(o.ship as WreckShip) ? { ship: o.ship as WreckShip } : {}), ...(o.stays === true ? { stays: true as const } : {}) };
 }
 
 /** What wreckage of `from` is worth: a foe or a ship of hers by its `kind`, a gun by its water (the one table: @/empire/lights/sea/pay). */
@@ -145,12 +154,32 @@ export default defineRules<WreckageBag, Wreckage>({
         }
       return { x, z };
     };
-    const leave = (x0: number, z0: number, from: WreckFrom, kind?: string, worth?: { gold: number; blocks: number }): Wreck => {
-      const { x, z } = afloatNear(x0, z0);
+    /** (Platform 37) The open water nearest a fallen gun, on the side away from its wonder's middle (never a pond inside its walls). */
+    const openNear = (x0: number, z0: number, mid: { x: number; z: number } | null): { x: number; z: number } => {
+      const wet = ctx.isWater, w = ctx.world;
+      if (!wet) return { x: x0, z: z0 };
+      const clear = (x: number, z: number): boolean => wet(x, z) && !w?.blocks.has(key(x, 0, z)) && !w?.blocks.has(key(x, 1, z));
+      const roomy = (x: number, z: number): boolean => {
+        for (let dz = -WRECK.room; dz <= WRECK.room; dz++) for (let dx = -WRECK.room; dx <= WRECK.room; dx++) if (x + dx < 0 || z + dz < 0 || !clear(x + dx, z + dz)) return false;
+        return true;
+      };
+      if (roomy(Math.floor(x0), Math.floor(z0))) return { x: x0, z: z0 };
+      const least = mid ? Math.hypot(x0 - mid.x, z0 - mid.z) : 0;
+      for (let r = 1; r <= WRECK.off; r++)
+        for (let a = 0; a < 32; a++) {
+          const x = Math.floor(x0 + Math.cos((a * Math.PI) / 16) * r), z = Math.floor(z0 + Math.sin((a * Math.PI) / 16) * r);
+          if (x < 0 || z < 0 || !clear(x, z) || (mid && Math.hypot(x + 0.5 - mid.x, z + 0.5 - mid.z) < least) || !roomy(x, z)) continue;
+          return { x: x + 0.5, z: z + 0.5 };
+        }
+      return afloatNear(x0, z0);
+    };
+    const leave = (x0: number, z0: number, from: WreckFrom, kind?: string, worth?: { gold: number; blocks: number }, mid: { x: number; z: number } | null = null): Wreck => {
+      const { x, z } = from === 'gun' ? openNear(x0, z0, mid) : afloatNear(x0, z0);
       if (from === 'foe') raiderSunk(ctx, x, z); // (Neighbours 10: a town it lay off is grateful)
-      const w: Wreck = { id: bag.n++, x, z, at: s.played, from, ...(worth ?? worthOf(from, kind, stageOf(s, x, z))) };
+      const w: Wreck = { id: bag.n++, x, z, at: s.played, from, ...(worth ?? worthOf(from, kind, stageOf(s, x, z))), ...(mid ? { stays: true as const } : {}) };
       bag.afloat.push(w);
-      if (bag.afloat.length > WRECK.most) bag.afloat.shift();
+      const brief = bag.afloat.filter((q) => !q.stays);
+      if (brief.length > WRECK.most) bag.afloat.splice(bag.afloat.indexOf(brief[0]!), 1);
       return w;
     };
 
@@ -206,7 +235,7 @@ export default defineRules<WreckageBag, Wreckage>({
           done.add(l);
           // (Home 33) A wonder held by guns alone pays as they fall, each its share of the wonder's gold.
           const all = PAY.gunWonders[l.wonder], n = gunsFound(ctx, l.wonder);
-          leave(l.x, l.z, 'gun', undefined, all && n ? { gold: Math.round(all / n), blocks: PAY.gun.blocks } : undefined);
+          leave(l.x, l.z, 'gun', undefined, all && n ? { gold: Math.round(all / n), blocks: PAY.gun.blocks } : undefined, SLOTS.find((q) => q.id === l.wonder) ?? null);
           changed = true;
         }
         // Her ships sail through it: taken at once.
@@ -223,7 +252,7 @@ export default defineRules<WreckageBag, Wreckage>({
               if (got.blocks > 0) ctx.addBlocks(got.blocks, cell, 'salvage');
               taken.push({ wreck: got, by: by.key, at: s.played });
               changed = true;
-            } else if (s.played - w.at >= WRECK.floats) changed = true;
+            } else if (!w.stays && s.played - w.at >= WRECK.floats) changed = true;
             else left.push(w);
           }
           bag.afloat = left;

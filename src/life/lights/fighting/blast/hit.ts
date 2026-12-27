@@ -31,6 +31,7 @@ import { dustPuffMesh, powderSmokeMesh, timberMesh } from '@/parts/lights/battle
 import type { Fx } from '@/life/lights/sea/acts/gun.show';
 import type { Stopped } from './arc';
 import type { Face } from './solid';
+import { LAID, laidOn, type Laid } from './stone';
 import { bangMesh, burstMesh, chipMesh, clodMesh, columnMesh, dropMesh, foamMesh, scorchMesh } from './hit.art';
 
 /** The hit's sizes (world units) and lives (seconds). */
@@ -205,8 +206,8 @@ export function thudAt(fx: Fx, x: number, y: number, z: number): void {
 /** A ball on stone: the flash's radius, the chips thrown, the scorch's breadth and the seconds it stays. */
 export const STONE = { burst: 1.35, chips: 11, scorch: 2.1, stays: 16 } as const;
 
-/** A ball burst on stone at (x, y, z), on a face looking (nx, nz). */
-export function stoneAt(fx: Fx, x: number, y: number, z: number, { nx, nz, r = 9 }: Face): void {
+/** A ball burst on stone at (x, y, z), on a face looking (nx, nz); `on`: the block of a wall its soot lies on (null: none; left out: a drawn tower's face). */
+export function stoneAt(fx: Fx, x: number, y: number, z: number, { nx, nz, r = 9 }: Face, on?: Laid | null): void {
   const ox = x + nx * 0.35, oz = z + nz * 0.35, turn = spread(x, z, 1) * Math.PI;
   burst(fx, ox + nx * 0.5, y + 0.1, oz + nz * 0.5, STONE.burst, HIT.burstLife * 1.15, turn);
   const n = rough() ? 5 : STONE.chips;
@@ -228,16 +229,19 @@ export function stoneAt(fx: Fx, x: number, y: number, z: number, { nx, nz, r = 9
   }
   // The scorch: flat on the face, turned as it looks; it shrinks to nothing at the last.
   // (No wider than the wall it is on has room for: its edges would stand off a slim tower.)
-  const yaw = Math.atan2(nx, nz), wide = Math.min(STONE.scorch, r * 1.15), off = r < 2 ? 0.07 : 0.16;
-  fx.play('stone-scorch', scorchMesh, STONE.stays, (t, m) => {
-    const s = wide * Math.min(1, t * STONE.stays * 9) * (t > 0.7 ? 1 - ((t - 0.7) / 0.3) ** 2 : 1);
-    place(x + nx * off, y, z + nz * off, yaw, Math.max(0.01, s), Math.max(0.01, s), 1, m);
+  // (Platform 37) On a wall of blocks: on its block, while that stands.
+  if (on === null) return;
+  const yaw = Math.atan2(nx, nz), wide = on?.wide ?? Math.min(STONE.scorch, r * 1.15), off = on ? 0.03 : r < 2 ? 0.07 : 0.16;
+  const at = on ?? { x, y, z };
+  fx.play(on ? LAID : 'stone-scorch', scorchMesh, STONE.stays, (t, m) => {
+    const s = on && !on.stands() ? 0 : wide * Math.min(1, t * STONE.stays * 9) * (t > 0.7 ? 1 - ((t - 0.7) / 0.3) ** 2 : 1);
+    place(at.x + nx * off, at.y, at.z + nz * off, yaw, Math.max(0.01, s), Math.max(0.01, s), 1, m);
   });
 }
 
 /** A foe's or her fleet's ball stopped by what stood in its way (./arc.ts `stopBall`). */
-export function stopAt(fx: Fx, x: number, z: number, stop: Stopped): void {
-  if (stop.stone) stoneAt(fx, x, stop.y, z, stop.stone);
+export function stopAt(fx: Fx, stage: LifeStage, x: number, z: number, stop: Stopped): void {
+  if (stop.stone) stoneAt(fx, x, stop.y, z, stop.stone, stop.stone.r === undefined ? laidOn(stage, x, stop.y, z, stop.stone) : undefined);
   else thudAt(fx, x, stop.y, z);
 }
 
@@ -250,6 +254,7 @@ export function warmHits(fx: Fx): void {
   fx.warm('hit-foam', foamMesh);
   fx.warm('stone-chip', chipMesh);
   fx.warm('stone-scorch', scorchMesh);
+  fx.warm(LAID, scorchMesh);
 }
 
 // ── the struck ship's shake ──

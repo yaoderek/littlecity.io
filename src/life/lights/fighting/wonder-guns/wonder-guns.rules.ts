@@ -120,6 +120,9 @@ export function armourOf(t: { x: number; z: number; guns: number }): number {
   return Math.max(ARMOUR.far.from, Math.min(ARMOUR.far.most, ARMOUR.far.from + ARMOUR.far.step * Math.floor((d - ARMOUR.far.at) / ARMOUR.far.per)));
 }
 
+/** (Platform 37) How far a gun's ball cracks stone (columns): the blast's farthest reach, 2.7 of its power (SHOT.power, ../blast/arc.ts). */
+const OWN = 2.7 * 1.5;
+
 /** The owner's name of its foes, and the start of each gun's id. */
 export const OWNER = 'wonder-guns';
 export const isWonderGun = (id: string): boolean => id.startsWith('wgun-');
@@ -219,6 +222,8 @@ export interface WonderGuns {
    * its power); null: a blast where it fell, as ever.
    */
   shield(x: number, z: number): { x: number; y: number; z: number; power: number } | null;
+  /** (Platform 37) Whether a ball of one of these guns fell so near standing stone of its own place that a blast there would crack it (asked of a fall once: the answer stays). */
+  ownNear(fall: { foe: string; x: number; z: number }): boolean;
 }
 
 /** The cannons inside a box of columns (x0 ≤ x < x1, z0 ≤ z < z1) in the world: each gun's cell, sorted. */
@@ -328,6 +333,20 @@ export default defineRules<WonderGunsBag, WonderGuns>({
         upIn = null;
       }
     };
+    /** (Platform 37) Whether stone of the box `b` stands within OWN columns of (x, z), low enough for a blast on the water to reach. */
+    const stoneBy = (b: GuardedBox['box'], x: number, z: number): boolean => {
+      const w = ctx.world, n = Math.ceil(OWN);
+      for (let cx = Math.max(b[0], Math.floor(x) - n); w && cx < Math.min(b[2], Math.floor(x) + n + 1); cx++)
+        for (let cz = Math.max(b[1], Math.floor(z) - n); cz < Math.min(b[3], Math.floor(z) + n + 1); cz++) {
+          if (hyp(cx + 0.5 - x, cz + 0.5 - z) > OWN) continue;
+          for (let y = 0; y * CELL_H < OWN; y++) {
+            const bl = w.blocks.get(key(cx, y, cz));
+            if (bl && ruinStage(bl.ruin) < 3) return true;
+          }
+        }
+      return false;
+    };
+    const nearOwn = new WeakMap<object, boolean>();
     const standingNow = (): WonderGun[] => {
       const w = ctx.world;
       if (!w) return [];
@@ -465,6 +484,14 @@ export default defineRules<WonderGunsBag, WonderGuns>({
           return lost;
         },
         struck: (id) => ({ taken: bag.struck[id] ?? 0, armour: all.find((g) => g.id === id)?.armour ?? 0 }),
+        ownNear(f) {
+          let near = nearOwn.get(f);
+          if (near === undefined) {
+            const g = all.find((x) => x.id === f.foe), box = boxes?.find((b) => b.id === g?.wonder)?.box;
+            nearOwn.set(f, (near = !!box && stoneBy(box, f.x, f.z)));
+          }
+          return near;
+        },
         shield(x, z) {
           for (const fn of shieldsBy.get(ctx) ?? []) {
             const c = fn(x, z);

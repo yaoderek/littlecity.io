@@ -344,7 +344,7 @@ export default defineSystem<State>({
       const kill = f.hit && d.told.some((x) => (x.what === 'sunk' || x.what === 'fleet-sunk') && x.at === f.at);
       st.fx.grown(f.x, y, f.z, () => {
         if (f.hit) hitAt(st.fx, st.stage, f.x, y, f.z, { kill });
-        else if (f.stop) stopAt(st.fx, f.x, f.z, f.stop);
+        else if (f.stop) stopAt(st.fx, st.stage, f.x, f.z, f.stop);
         else if (voyage.solid(f.x, f.z)) thudAt(st.fx, f.x, SEA_Y + 0.3, f.z);
         else bigSplashAt(st.fx, st.stage, f.x, f.z);
       });
