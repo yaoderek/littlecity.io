@@ -14,6 +14,7 @@ import { slotBox, slotOf } from '@/world/big/chart';
 import { Body, tellTree, type Look } from './body';
 import { Lively } from './life';
 import { BONE, C } from './shape';
+import { canWait } from '@/life/lights/late';
 
 /** Drawn finely within this many columns of the eye (and, once it is, till this many); it moves within this many. */
 const NEAR = 175, KEEP = 200, MOVES = 230;
@@ -68,6 +69,7 @@ export default defineSystem<State>({
     if (!st.body) {
       // (Platform 36) Not in the start's own frames, unless she opens beside it.
       if (st.sought === shape || far > FIRST || ((st.age += dt) < 6 && far > KEEP)) return;
+      if (canWait(x0 + C, z0 + C)) return;
       st.sought = shape;
       const bones = bonesIn(shape);
       if (!bones) return;

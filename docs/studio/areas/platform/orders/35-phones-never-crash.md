@@ -191,6 +191,21 @@ The moving systems by group (2 runs each, their mean), and the points of moving 
 So: holding less of the world wins nothing (it is streamed already). What moves is some 425 at the end and 280 at the peak, spread over every group;
 the largest is what belongs to far places, nearly half of all the points, held while she is at home. Even with all of it gone the peak is 1.2 GB.
 
+## Far places, on phones only (v178, 2026-12-27, the big save at home, MB)
+v178 as it is, 3 runs: collected 777 (776 to 791), the page late 886 (781 to 910), graphics late 517 (498 to 518), peak 1606 (1490 to 1707).
+With the far systems left out altogether: 729, 778, 484, peak 1470 (1409 to 1522). So the "up to 200" of the table above was mostly noise: on v178
+the most to win is about 50 collected, 108 of the late page and 33 of graphics. "Late" is the median of the last 12 samples.
+
+| what (one build, by turns, 3 runs each) | before | after |
+|---|---|---|
+| Moving things nobody sees are off the card, and back before the frame that shows them (src/render/parked.ts): 1.45 of 1.9 million points | graphics late 505 (496 to 506) | 454 to 468; page and peak the same |
+| That, and far towers, ruins, reefs, foes' ships and the World Tree not made until she comes near (src/life/lights/late.ts) | page late 927 (908 to 959), graphics late 498 (496 to 510), collected 749 (739 to 785) | 786 (730 to 832), 460 (448 to 462), 729 (646 to 755) |
+| The peak, both together | 1613 (1494 to 1620) | 1482 (1395 to 1634): the runs overlap, not claimed |
+
+The price, in Chrome at a phone's size on the Mac (not on a phone): the worst frame as she takes the helm is 40 to 57 ms, against 29 to 35, as the
+longship, a warship and the World Tree are made then, one a frame. Sailing to six lighthouses is no worse than before, and the film from the World
+Tree to the Great Lighthouse has the same pictures. The solid blue blocks far off for some seconds are the far world's coarse tiles: v178 has them too.
+
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
 the time. Nothing lost at a desktop: same picture there, same Free digest.

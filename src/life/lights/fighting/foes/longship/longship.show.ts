@@ -28,6 +28,7 @@ import { BARBARIANS } from '@/parts/people/barbarian';
 import fleet, { FLEET_GUN } from '../../fleet/fleet.rules';
 import lines from './longship.lines';
 import longship, { LESSON_BAND, LONGSHIP, longshipId } from './longship.rules';
+import { canWait } from '@/life/lights/late';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /**
@@ -109,6 +110,7 @@ export default defineSystem<State>({
             d.was = null;
             return;
           }
+          if (!d && canWait(s.x, s.z)) return;
           if (!d) st.ships.set(id, (d = drawnOf(st, id, st.ships.size + i)));
           const v = d.v;
           const moved = d.was && dt > 0 ? Math.hypot(s.x - d.was.x, s.z - d.was.z) / dt : 0;
