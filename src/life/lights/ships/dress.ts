@@ -346,7 +346,7 @@ const GEAR_AT: Record<Exclude<Fitting, Worn | 'dye'>, { t: number; side: number;
   goldnet: { t: 0.34, side: 0, size: 1 },
   ghostlamp: { t: 0.2, side: 1, size: 0.95 },
   pirateflag: { t: 0.05, side: 0, size: 0.95, dx: -0.5 },
-  cat: { t: 0.1, side: 0, size: 0.95, deck: true, dx: 0.5 },
+  cat: { t: 0.12, side: 0, size: 0.95, deck: true, dx: -0.45 },
   oldbell: { t: 0.8, side: 0, size: 0.75, deck: true, dx: -0.2 },
   luckycoin: { t: 0.5, side: 0, size: 0.9 },
   wheel: { t: 0.2, side: 0, size: 0.95, deck: true, dx: 0.05 },
