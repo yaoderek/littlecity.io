@@ -1,0 +1,103 @@
+// The first town and its islands, composed (World 21; Derek, 2026-12-26: "make it like feel cohesive"). Owner: World.
+//
+// From landing 11 the first survivor town is not grown by the town maker but BUILT, by a recipe, as the chart's ordinary
+// places are (./places.ts): a front to the water, a street up to a square, its church the highest thing. The islands
+// round it are recipes of the same hand. The world may not import them (a later layer): src/life/lights/towns/haverstock
+// hands them over with `setNearMaker`. An Empire begun before landing 11 keeps the town it was begun with.
+//
+// A recipe is drawn on a small map of its own, its front to the north (−z), and laid turned by quarters so that its
+// front looks the way it is told. It holds no stairs (their turn is not followed here).
+
+import { key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
+import type { EdgeKind, FloorKind } from '@/core/kinds';
+import type { Block } from '@/core/world';
+import { turnXZ, type Place } from './places';
+
+export interface NearPlace extends Place {
+  /** Its middle on its own map (a town's light stands there). */
+  middle: { x: number; z: number };
+  /** (A town) Where its banner's pole stands: a column and the level of its foot. */
+  banner?: { x: number; y: number; z: number };
+}
+
+const makers = new Map<string, () => NearPlace>();
+const made = new Map<string, NearPlace>();
+export function setNearMaker(kind: string, make: () => NearPlace): void {
+  makers.set(kind, make);
+  made.delete(kind);
+}
+/** A recipe's place, built once a page. */
+export function nearPlace(kind: string): NearPlace {
+  let p = made.get(kind);
+  if (!p) {
+    const make = makers.get(kind);
+    if (!make) throw new Error(`the near sea's ${kind} has no recipe: import @/life/lights/towns/grow first`);
+    made.set(kind, (p = make()));
+  }
+  return p;
+}
+
+/** The islands laid round the first town, each where it is seen past the town from the water before it: columns to its left hand and behind it, as she sails in. */
+export const ISLES: readonly { kind: string; left: number; back: number }[] = [
+  { kind: 'reef', left: -20, back: -11 },
+  { kind: 'fisher', left: 23, back: -8 },
+  { kind: 'wood', left: 21, back: 17 },
+  { kind: 'shepherd', left: -26, back: 9 },
+  { kind: 'hall', left: -2, back: 29 },
+];
+/** No island but the town's own lies within this of its middle. */
+export const ISLES_REACH = 44;
+
+/** The quarter turns that bring a place's front (north on its own map) nearest the way (dx, dz). */
+export function turnToward(dx: number, dz: number): number {
+  return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0;
+}
+
+/** A place turned: its land on its own map as it will lie, and how its cells and edges move onto the big map. */
+export interface Laid {
+  kind: string;
+  w: number;
+  height: Uint8Array;
+  material: Uint8Array;
+  middle: { x: number; z: number };
+  banner?: { x: number; y: number; z: number };
+  blocks: (readonly [CellKey, Block])[];
+  floors: (readonly [CellKey, FloorKind])[];
+  edges: (readonly [number, EdgeKind])[];
+}
+
+/** The place turned, its pieces' cells moved by (lx, lz) onto the big map (`lx`, `lz`: where its own column 0, 0 lies). */
+export function layNear(kind: string, turn: number, lx = 0, lz = 0): Laid {
+  const p = nearPlace(kind), A = p.across;
+  const at = (x: number, z: number): [number, number] => turnXZ(x, z, A, turn, false);
+  const height = new Uint8Array(A * A), material = new Uint8Array(A * A);
+  for (let z = 0; z < A; z++) {
+    for (let x = 0; x < A; x++) {
+      const [a, b] = at(x, z);
+      height[a + b * A] = p.height[x + z * A]!;
+      material[a + b * A] = p.material[x + z * A]!;
+    }
+  }
+  const [mx, mz] = at(p.middle.x, p.middle.z);
+  const move = (c: CellKey): CellKey => {
+    const [x, z] = at(keyX(c), keyZ(c));
+    return key(x + lx, keyY(c), z + lz);
+  };
+  return {
+    kind,
+    w: A,
+    height,
+    material,
+    middle: { x: mx, z: mz },
+    ...(p.banner ? { banner: { x: at(p.banner.x, p.banner.z)[0] + lx, y: p.banner.y, z: at(p.banner.x, p.banner.z)[1] + lz } } : {}),
+    blocks: p.blocks.map(([c, b]) => [move(c), b] as const),
+    floors: p.floors.map(([c, f]) => [move(c), f] as const),
+    // An edge lies between its cell and the one east (side 0) or south (1) of it (./places.ts `stampPlaces`).
+    edges: p.edges.map(([e, k]) => {
+      const c = e >> 1, y = keyY(c);
+      const [ax, az] = at(keyX(c), keyZ(c));
+      const [bx, bz] = e & 1 ? at(keyX(c), keyZ(c) + 1) : at(keyX(c) + 1, keyZ(c));
+      return [ax !== bx ? key(Math.min(ax, bx) + lx, y, az + lz) * 2 : key(ax + lx, y, Math.min(az, bz) + lz) * 2 + 1, k] as const;
+    }),
+  };
+}
