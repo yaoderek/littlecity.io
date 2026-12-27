@@ -798,12 +798,12 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     fire: landingPlan.fire,
     fireReach: SHAPED_FOR.fireReach,
     margins: { near: MARGIN_HOME + 2, far: MARGIN_LAND },
-    composed: landingV >= 11,
+    composed: landingV >= 13 ? 2 : landingV >= 11 ? 1 : 0,
   });
   const townLands = new Set(reserved.map((r) => r.land.id));
   for (const l of lands) if (l.theirs) townLands.add(l.id);
-  /** (World 21) The composed town's own waters: no island of the bands is drawn in them. */
-  const its = landingV >= 11 ? reserved[0] : undefined;
+  /** (World 21) The composed towns: no island of the bands is drawn in their own waters. */
+  const its = reserved.filter((r) => r.laid);
 
   // The bands between: positions at a share inside each band, at an angle into the map (a little past
   // square to either side: the margins refuse what would come too near an edge).
@@ -813,7 +813,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
       const s = randRange(b.from + 0.015, Math.min(b.to, 1) - 0.015, seed, tag, 's', i);
       const a = randRange(-0.45, Math.PI / 2 + 0.45, seed, tag, 'a', i);
       const r = R0 + s * (D - R0);
-      if (its && Math.hypot(M.x + Math.cos(a) * r - its.x, M.z + Math.sin(a) * r - its.z) < ISLES_REACH) continue;
+      if (its.some((t) => Math.hypot(M.x + Math.cos(a) * r - t.x, M.z + Math.sin(a) * r - t.z) < ISLES_REACH)) continue;
       if (tryLand(band, hash(seed, tag, i) | 0, randRange(scale[0], scale[1], seed, tag, 'k', i), M.x + Math.cos(a) * r, M.z + Math.sin(a) * r, islet)) made++;
     }
   };
@@ -885,7 +885,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     seed, size, height, material, owner, lands, home: lp.id, next: next?.id ?? null, fire: landingPlan.fire, cove: landingPlan.cove,
     share: shareOf, timber, hut, margin: MARGIN_HOME, fireReach: SHAPED_FOR.fireReach, blocks, nextSeq: seq, lenient,
     ...(landingV >= 9 && landingPlan.bay ? { bay: landingPlan.bay, great: { x: cp.x, z: cp.z }, rocksClear: landingV >= 10 } : {}),
-    ...(its ? { waters: { x: its.x, z: its.z, reach: ISLES_REACH } } : {}),
+    ...(its.length ? { waters: its.map((t) => ({ x: t.x, z: t.z, reach: ISLES_REACH })) } : {}),
   });
   seq = placed.nextSeq;
 
@@ -933,8 +933,8 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
       })
     : { nations: [], nextSeq: seq };
   seq = settled.nextSeq;
-  // (World 21, landing 11) Woods on the plain islands just past the first town's own.
-  if (its) seq = greenLands({ seed, size, height, material, owner, lands, town: { x: its.x, z: its.z, landmass: its.land.id }, blocks, nextSeq: seq });
+  // (World 21, landing 11) Woods on the plain islands just past the composed towns' own.
+  for (const t of its) seq = greenLands({ seed, size, height, material, owner, lands, town: { x: t.x, z: t.z, landmass: t.land.id }, blocks, nextSeq: seq });
 
   // Pairs near enough to bridge: the narrowest water between their land (searched within BRIDGE).
   const near: [number, number, number][] = [];

@@ -100,8 +100,8 @@ export interface FindsInput {
    * no beacon or wreck that stands today moves.
    */
   lenient?: boolean;
-  /** (World 21, landing 11) The composed first town's waters: no wreck, shoal or bottle lies in them, so nothing spoils the way in. */
-  waters?: { x: number; z: number; reach: number };
+  /** (World 21, landing 11) The composed towns' waters: no wreck, shoal or bottle lies in them, so nothing spoils the way in. */
+  waters?: readonly { x: number; z: number; reach: number }[];
   /** (Sea 46) Landing 9: the harbour's bay, and where the Great Lighthouse lies: the shipwrecked are on the horn on that side. */
   bay?: { x: number; z: number; across: number; deep: number; out: { x: number; z: number } };
   great?: { x: number; z: number };
@@ -358,8 +358,8 @@ export function placeFinds(o: FindsInput): FindsOut {
   // ── the beacon: a headland of the nearest wild landmass ──
   // (Towns, Stage 3: a survivor town's island is theirs: no beacon, ruin or wreck of the player's on or by it.)
   const townsAt = o.lands.flatMap((l) => l.holds.filter((h) => h.kind === 'survivor-town'));
-  const w0 = o.lenient ? undefined : o.waters;
-  const inWaters = (p: { x: number; z: number }): boolean => !!w0 && Math.hypot(w0.x - p.x, w0.z - p.z) < w0.reach;
+  const kept = o.lenient ? [] : (o.waters ?? []);
+  const inWaters = (p: { x: number; z: number }): boolean => kept.some((w) => Math.hypot(w.x - p.x, w.z - p.z) < w.reach);
   const byTown = (p: { x: number; z: number }): boolean => townsAt.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 15) || inWaters(p);
   const wild = o.lands.filter((l) => l.band === 'wilds' && !l.islet && !l.theirs && !l.holds.some((h) => h.kind === 'survivor-town'));
   // The wild landmasses by the water between them and home, nearest first (the generator's `next` among

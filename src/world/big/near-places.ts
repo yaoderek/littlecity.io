@@ -62,15 +62,31 @@ export function nearPlace(kind: string): NearPlace {
   return p;
 }
 
-/** The islands laid round the first town, each where it is seen past the town from the water before it: columns to its left hand and behind it, as she sails in. */
-export const ISLES: readonly { kind: string; left: number; back: number }[] = [
-  { kind: 'reef', left: -20, back: -11 },
-  { kind: 'fisher', left: 23, back: -8 },
-  { kind: 'wood', left: 21, back: 17 },
-  { kind: 'shepherd', left: -26, back: 9 },
-  { kind: 'hall', left: -2, back: 29 },
+/**
+ * The composed towns, the first town first: its recipe, what it is (its goods go by that), and the islands laid round it,
+ * each where it is seen past the town from the water before it: columns to its left hand and behind it, as she sails in.
+ */
+export const COMPOSED: readonly { kind: string; character: 'harbour' | 'farming'; isles: readonly { kind: string; left: number; back: number }[] }[] = [
+  {
+    kind: 'haverstock', character: 'harbour',
+    isles: [
+      { kind: 'reef', left: -20, back: -11 },
+      { kind: 'fisher', left: 23, back: -8 },
+      { kind: 'wood', left: 21, back: 17 },
+      { kind: 'shepherd', left: -26, back: 9 },
+      { kind: 'hall', left: -2, back: 29 },
+    ],
+  },
+  {
+    kind: 'penmarsh', character: 'farming',
+    isles: [
+      { kind: 'old-mill', left: 21, back: -9 },
+      { kind: 'marsh', left: -25, back: 1 },
+      { kind: 'orchard', left: 20, back: 17 },
+    ],
+  },
 ];
-/** No island but the town's own lies within this of its middle. */
+/** No island but its own lies within this of a composed town's middle. */
 export const ISLES_REACH = 44;
 
 /** The quarter turns that bring a place's front (north on its own map) nearest the way (dx, dz). */
