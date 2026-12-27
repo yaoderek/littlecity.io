@@ -85,8 +85,10 @@ Worst first. Round 1 went out as v174, round 2 as v177, landing 15 as v179. The 
 ### An hour in one page (`tools/hunt-hour.mjs`)
 An earning town in the built game: the town, the helm, the map and home, over and over for 60 minutes. 57 to 61 frames a second at every reading; the heap 194 MB after five minutes and 202 after sixty (192 to 216 between); textures 38, programs 46, listeners 427 to 433 throughout; nothing said by the console. The count of buffers was wrong in that run (some are deleted twice) and is mended in the tool, not read again.
 
-### Not hunted yet
-A real phone; the far guards' fights played by hand; Derek's own save. A missile never finishes a kraken or a serpent (it leaves one hit, by its rules); a ship of hers finishing one during the blast is being tried.
+### A kraken and a serpent under her missile
+The missile takes a quarter of its health and always leaves one hit (`missile.rules.ts`), so it never finishes one. Finished by another hit during the blast, both on the page: won once, the film comes about a second after the blast has been looked at, plays, and ends at her helm; no error.
 
+### Not hunted yet
+A real phone; the far guards' fights played by hand; Derek's own save. 
 ### The Free game, looked at only
 The black picture shows there too, the same on `main`: after a lost graphics context, whenever a piece in hand has its preview over the ground, all but the preview is black. With the pointer off the ground it is not. The mend is ours without its condition (`webglcontextrestored` in `src/render/index.ts`). Nothing changed there.
