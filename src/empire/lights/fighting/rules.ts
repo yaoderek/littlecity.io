@@ -36,11 +36,13 @@ interface RaidHolds {
   idleFor: number;
   /** (Fighting 42) Her fleet was away. */
   out: boolean;
+  /** (Platform 37) Times her coming home has put off the one that is due. */
+  rests: number;
 }
 const holdsOf = new WeakMap<Ctx, RaidHolds>();
 const holds = (ctx: Ctx): RaidHolds => {
   let h = holdsOf.get(ctx);
-  if (!h) holdsOf.set(ctx, (h = { why: new Set(), lastPlayed: null, part: 'day', begun: new Set(), idle: false, idleFor: 0, out: false }));
+  if (!h) holdsOf.set(ctx, (h = { why: new Set(), lastPlayed: null, part: 'day', begun: new Set(), idle: false, idleFor: 0, out: false, rests: 0 }));
   return h;
 };
 
@@ -111,11 +113,14 @@ export function installFighting(ctx: Ctx): void {
     // (Fighting 42) Nothing sets out while her fighting ships are away, and the clock stands; home again, she has a rest first.
     const sea = seaAttacksOf(ctx), fleet = sea?.fleet() ?? 'home', still = fleet === 'away' || heldHard(held.why), small = fleet === 'none';
     if (!r.under) raidClock(dt, still);
+    else held.rests = 0;
     if (fleet === 'away') held.out = true;
     else if (held.out) {
       held.out = false;
-      if (r.nextAt !== null) r.nextAt = Math.max(r.nextAt, s.played + RAID.rest);
-      holdRevenge(ctx, 0, s.played + RAID.rest);
+      // (Platform 37) Each time it puts off the same one the rest is half as long: one never home for three minutes on end was never raided at all.
+      const until = s.played + Math.max(RAID.afterHold, RAID.rest / 2 ** held.rests), off = r.nextAt !== null && r.nextAt < until;
+      if (off) r.nextAt = until;
+      if (holdRevenge(ctx, 0, until) || off) held.rests++;
       const left = r.nextAt === null ? Infinity : r.nextAt - s.played;
       if (left <= RAID.told && !readFightingBag(s).rested) {
         fightingBag(s).rested = true;

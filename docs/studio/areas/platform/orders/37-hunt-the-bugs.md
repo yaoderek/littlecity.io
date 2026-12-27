@@ -53,6 +53,10 @@ Worst first. Round 1 went out as v174, round 2 as v177, landing 15 as v179. The 
 7. The key hints lay over the count of Blocks when the build bar is wide and the window narrow. They stand over the bar then.
 8. **The Sky Village's light could not be lit from the boat** (start 4; any light beside a dock of hers). "Moor" is always the nearest act, for its place goes along with her, so E moored her and never lit. What is done once and for good (a light, timber, a treasure, a bottle, castaways) now comes before the mooring while it can be done (test in `acts.test.ts`).
 
+### Mended, round 6 (raids while she sails)
+1. **One never home for three minutes on end was never raided.** The clock stands while she is away, and each homecoming gave a fresh three minutes of peace, before the same raid again and again. The peace is full the first time and half as long each further time it puts off the same raid (30 seconds at the least). Shown by `tools/hunt-away.mjs`, four hours by the rules: none before, now the first at about two hours. Test in `town-attack.test.ts`.
+2. **Her first boat, left lying at sea with its gun and nobody at the helm, held raids off for ever.** It no longer counts then. At its helm, far from home, it holds them off as any ship does (that was so already).
+
 ### Looked at in round 5 and not a bug
 - **Old saves:** 68 from landings 2, 3, 5, 7, 8, 9 and 10 give the same in v177 and now, 5 of them on the page too. The ships lost in the hard-fight saves are lost in v177 as well.
 - **Raids** (`tools/hunt-raids.mjs`): shelling, night and siege on eleven starts, and a landing from twelve bearings: all arrive, fire and go. The siege's great ship brushes a shore corner by 0.4 of a column on four of them.

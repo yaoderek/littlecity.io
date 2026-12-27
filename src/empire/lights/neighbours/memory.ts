@@ -161,9 +161,15 @@ export function revengeDue(ctx: Ctx): string | null {
   }
   return best;
 }
-/** Seconds that do not count toward it (nobody at the game, a fight or a card on), and none before `soonest`. */
-export function holdRevenge(ctx: Ctx, by: number, soonest = 0): void {
-  for (const b of Object.values(neighboursBag(ctx.s).towns)) if (b.mem && b.mem.due !== null) b.mem.due = Math.max(b.mem.due + by, soonest);
+/** Seconds that do not count toward it (nobody at the game, a fight or a card on), and none before `soonest`. True: one was put off. */
+export function holdRevenge(ctx: Ctx, by: number, soonest = 0): boolean {
+  let off = false;
+  for (const b of Object.values(neighboursBag(ctx.s).towns))
+    if (b.mem && b.mem.due !== null) {
+      off ||= b.mem.due + by < soonest;
+      b.mem.due = Math.max(b.mem.due + by, soonest);
+    }
+  return off;
 }
 /** How its ships fared. Beaten: over, and wary. Not: once more, then over. */
 export function revengeOver(ctx: Ctx, id: string, beaten: boolean): void {

@@ -116,6 +116,26 @@ describe('when they come', () => {
     expect(t.ctx.s.raid.count).toBe(n);
   });
 
+  test('one never home for long is raided all the same, later; her first boat left lying at sea holds none off', () => {
+    const t = middle();
+    due(t, 3, 20);
+    const at = (x: number) => (): boolean => (tellHer(t.ctx, { x, z: 300, heading: 0, craft: { kind: 'first', ship: null } }), t.api.now !== null);
+    let trips = 0;
+    for (; trips < 9 && !t.api.now; trips++) {
+      t.run(600, at(150));
+      expect(t.api.now).toBeNull();
+      t.run(100, at(290));
+    }
+    expect(trips).toBeGreaterThan(1);
+    expect(trips).toBeLessThan(5);
+    const u = townBySea({ ...SIZES.middle, ...GUARDS.weak.middle }, 1, [], { 'town-attack': { n: 4, siege: 2 }, gun: { fitted: true } });
+    due(u, 3, 20);
+    u.ctx.s.ships = [];
+    u.run(30, () => (tellHer(u.ctx, { x: 150, z: 300, heading: 0, craft: { kind: 'first', ship: null } }), false));
+    u.run(RAID.rest + 60, () => u.api.now !== null);
+    expect(u.api.now).not.toBeNull();
+  });
+
   test('with no ship that fights one ship comes: from the sea for her guns to meet, a longship if she has none', () => {
     const t = middle();
     due(t, 8);
