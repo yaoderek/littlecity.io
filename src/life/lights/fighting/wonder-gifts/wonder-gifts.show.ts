@@ -16,7 +16,7 @@ import { Bells } from './cathedral/bell.draw';
 import { ChangingDraw } from './changing.draw';
 import { Fist } from './colossus/fist.draw';
 import type { Kit } from './draw';
-import { DropCard, useDropKeys } from './drop-card';
+import { DropCard } from './drop-card';
 import { Isles } from './floating-isles/isle.draw';
 import lines from './gifts.lines';
 import { GivingDraw } from './giving.draw';
@@ -68,7 +68,6 @@ export default defineSystem<State>({
     const stage = st.k.stage, empire = empireOf(stage) as Pick<Empire, 'ships' | 'foes'> | null, api = empire ? contentOf(empire as Empire, gifts) : null;
     st.k.fx.step(dt);
     if (!empire || !api) return;
-    useDropKeys((e) => st.card.key(e));
     const { all } = st, bell = api.on('drowned-bell'), heart = api.on('living-heart'), sky = api.on('sky-anchor'), arm = api.on('krakens-arm'), crest = api.on('serpents-crest');
     all.length = 0;
     let any = api.giving !== null || api.adrift !== null || api.fist().on !== null || st.adrift.busy || arm !== null || crest !== null || api.seized !== null || st.card.open || (api.last !== null && st.shown !== api.last);
@@ -121,7 +120,6 @@ export default defineSystem<State>({
   },
   dispose(st) {
     st.card.close();
-    useDropKeys(null);
     st.giving.release();
     st.bells.release();
     st.k.cast.release();

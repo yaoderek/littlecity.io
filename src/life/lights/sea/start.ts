@@ -167,7 +167,6 @@ import { onLookAt } from './chart/goals';
 import { mountWorldMap } from './chart/world-map';
 import { treasureKey } from './treasure/card';
 import { huntNow } from './treasure/hunt';
-import { dropKey } from '../fighting/wonder-gifts/drop-card';
 import './sea.css';
 import { createLead, HELP, helpFoe, wordsIn } from './touch/aim-help';
 import { mountHelmTouch, type HelmTouch, type TouchAct } from './touch/controls';
@@ -1955,11 +1954,6 @@ export function startSea(host: SeaHost): Sea {
     return helmKey(e);
   };
   const helmKey = (e: KeyboardEvent): boolean => {
-    // (Fighting 33) E fits a beaten giant's item just taken out of the water, while its card is open.
-    if (host.jobs.frame.active === 'helm' && voyage.helm && dropKey(e)) {
-      e.preventDefault();
-      return true;
-    }
     // (Fighting 36) E: another missile, her tube empty and nothing in reach that E is for.
     if (e.code === 'KeyE' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && tubeEmpty() && ringedNow() === null) {
       buyMissile();
