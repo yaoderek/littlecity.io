@@ -151,21 +151,6 @@
 .lc-race-result li i { width: 12px; height: 12px; border: 1.3px solid var(--lc-ink); border-radius: 3px 9px 3px 3px; }
 .lc-race-result li b { margin-left: auto; font-weight: 600; }
 .lc-race-result footer { display: flex; align-items: center; justify-content: space-between; }
-.lc-race-go {
-  appearance: none;
-  -webkit-appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border: 1.6px solid var(--lc-ink);
-  border-radius: 10px;
-  background: var(--lc-pick);
-  font: 700 13px var(--lc-font);
-  color: inherit;
-  cursor: pointer;
-}
 @media (max-height: 460px) {
   .lc-race-card { top: 50%; padding: 10px 12px; }
   .lc-race-card h2 { margin-bottom: 6px; }

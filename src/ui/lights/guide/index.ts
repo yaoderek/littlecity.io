@@ -79,6 +79,9 @@ import { attr } from '@/life/page';
 import './guide.css';
 import { builtColumns, cellsOfKind, keptCells } from '@/world/standing';
 
+/** (Home 41) The space (px) beside a drawer's name inside its tab. */
+const TAB_PAD = 10;
+
 /** What the shell gives the guide (src/app/main.ts, marked). */
 export interface GuideSource {
   /** The empire's saved state (the record's `state`): the guide keeps `guide` in it. */
@@ -1241,6 +1244,29 @@ export function createGuide(o: {
   /** The hand's fingertip at the element: on its top from above when it is low on the screen, else on its bottom from below. */
   /** How far the note steps up out of the hand's way (px). */
   let lift = 0;
+  /**
+   * (Home 41) The hand at a piece on the bar stands over the drawers' tabs: the first whose name it would cover moves aside
+   * (and those after it), where the row has the room; back as the hand goes. `x`: the hand's middle on the page; null: no hand.
+   */
+  let aside: HTMLElement | null = null, asideKey = '';
+  const tabsAside = (n: HTMLElement | null, x = 0, size = 0): void => {
+    const row = n && !touchLook() ? n.closest('.lc-row')?.closest('.lc-tray')?.querySelector<HTMLElement>('.lc-tabs') : null;
+    const key = row ? `${Math.round(x)}|${row.clientWidth}` : '';
+    if (key === asideKey) return;
+    asideKey = key;
+    if (aside) aside.style.marginLeft = '';
+    aside = null;
+    if (!row) return;
+    // (Laid out as without a push: offsets, which no running transition moves.)
+    const left = row.getBoundingClientRect().left, from = x - left - size / 2, to = x - left + size / 2;
+    const tabs = [...row.querySelectorAll<HTMLElement>('.lc-tab')], last = tabs[tabs.length - 1];
+    const hit = tabs.find((b) => b.offsetLeft + b.offsetWidth - TAB_PAD > from && b.offsetLeft + TAB_PAD < to);
+    if (!hit || !last) return;
+    const push = Math.ceil(to - hit.offsetLeft);
+    if (push <= 0 || last.offsetLeft + last.offsetWidth + push > row.clientWidth) return;
+    hit.style.marginLeft = `${push}px`;
+    aside = hit;
+  };
   const handAt = (n: HTMLElement, r0: DOMRect): void => {
     const r = stillBox(n);
     const size = fingerSize();
@@ -1253,9 +1279,11 @@ export function createGuide(o: {
     lift = !up && r.top >= nr.top - 4 && x + r0.left > nr.left - size && x + r0.left < nr.right + size ? size + 4 : 0;
     // (The fingertip is at (0.475, 0.95) of the drawing; drawn upside down when pointing up: ../../tutorial.ts.)
     place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
+    tabsAside(up ? null : n, x + r0.left, size * 0.8);
   };
   /** (Sea 46) The hand's fingertip on a thing in the town, from above (from below where the top of the screen is too near). */
   const handOver = (x: number, y: number, h: number): void => {
+    tabsAside(null);
     const size = fingerSize(), up = y < size + 70 && y < h / 2;
     finger.classList.toggle('lc-guide-hand-up', up);
     place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
@@ -1468,6 +1496,7 @@ export function createGuide(o: {
       hide(finger);
       lift = 0;
     }
+    if (!handOn) tabsAside(null);
     const liftCss = lift > 0 && note.classList.contains('lc-tutor-in') ? `-50% -${lift}px` : '';
     if (note.style.translate !== liftCss) note.style.translate = liftCss;
     ghost.style.display = ghostOn ? '' : 'none';

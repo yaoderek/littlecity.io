@@ -4,7 +4,7 @@
 //   the wings    her flyer under them, a scarf streaming, the bombs left hung beneath
 //   warm air     thin pale threads climbing where it rises (./lift.ts)
 //   the ring     on the water or the ground, where a bomb would come down
-//   a bomb       the mortar's small nuke, or its burst of water (../mortar/mortar.show.ts); blocks break as from its shell
+//   a bomb       the mortar's own burst (../mortar/mortar.show.ts); blocks break as from its shell
 //
 // All of it is made a few a frame while she steers a ship that can launch it, so nothing is made as it leaves or as a bomb bursts.
 
@@ -19,8 +19,9 @@ import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import { blastsFrom } from '@/life/lights/fighting/blast/blast.show';
 import { hitAt, splashAt, thudAt, warmHits } from '@/life/lights/fighting/blast/hit';
+import { readySmall } from '@/life/lights/fighting/blast/small/small.show';
 import { loopAt, soonAt, soundAt } from '@/life/lights/sound/hooks';
-import { fireLobeMesh, fireballMesh, shockRingMesh, smokeMesh, sprayMesh } from '@/life/mischief/meshes';
+import { smokeMesh } from '@/life/mischief/meshes';
 import { fly, place } from '@/life/motion/pose';
 import { phoneSized } from '@/life/quality';
 import { blowAt } from '../../lighthouses/fall/falls';
@@ -52,7 +53,7 @@ interface State {
   hung: number;
   /** The scarf's links' ends, following one another. */
   tail: [number, number, number][];
-  blasts: { x: number; y: number; z: number; power: number; till: number }[];
+  blasts: { x: number; y: number; z: number; power: number; drawn: boolean; till: number }[];
   clock: number;
   m: number[];
 }
@@ -70,18 +71,6 @@ function make(st: State, most: number): void {
     st.made[part].push(st.stage.spawnMesh(mesh(), HIDDEN));
   }
 }
-/** A bomb's burst, ready: one drawing a frame would be seen at the first. */
-function warmBurst(fx: Fx): void {
-  fx.warm('m-ball', fireballMesh);
-  fx.warm('m-ring', shockRingMesh);
-  fx.warm('m-spray', sprayMesh);
-  for (const i of [0, 1, 2]) {
-    fx.warm(`m-fire${i}${i + 1}`, () => fireLobeMesh(i, i + 1));
-    fx.warm(`m-stem${i}`, () => fireLobeMesh(i, 0));
-    fx.warm(`m-smoke${i}${i}`, () => smokeMesh(false, i, i));
-  }
-  warmHits(fx);
-}
 const hideAll = (l: readonly InstanceHandle[], from = 0): void => {
   for (let i = from; i < l.length; i++) l[i]!.setMatrix(HIDDEN);
 };
@@ -89,10 +78,10 @@ const hideAll = (l: readonly InstanceHandle[], from = 0): void => {
 function bursts(st: State, b: Bombed): void {
   const f = b.fall, dry = b.struck !== 'sea' || f.y !== undefined, at = { x: f.x, y: b.y, z: f.z };
   // (On a hull it is fire, though it is the sea that lies there.)
-  smallNuke(st, { ...f, ...(dry ? { y: b.y } : {}) }, (empireOf(st.stage) ?? {}) as Partial<Pick<Empire, 'foes'>>);
+  smallNuke(st, { ...f, dir: b.dir, ...(dry ? { y: b.y } : {}) }, (empireOf(st.stage) ?? {}) as Partial<Pick<Empire, 'foes'>>);
   soundAt(st.stage, dry ? 'blast' : 'splash-big', at, { gain: 1.2, rate: dry ? 1.08 : 0.9 });
   if (f.stone) blowAt(st.stage, { ...at, dir: b.dir, near: 2, reach: 4, above: true });
-  else if (b.struck === 'block' || b.struck === 'land') st.blasts.push({ ...at, power: MORTAR.power, till: st.clock + MORTAR.kept });
+  else if (b.struck === 'block' || b.struck === 'land') st.blasts.push({ ...at, power: MORTAR.power, drawn: true, till: st.clock + MORTAR.kept });
 }
 
 /** The threads of warm air: each column of it has its own, climbing one after another, bending with what is round them. */
@@ -184,7 +173,8 @@ export default defineSystem<State>({
     if (!st.todo && e && (o || contentOf(e, gliderRules)?.here)) {
       st.todo = parts();
       for (const g of ['ship', 'hits', 'wreck', 'dread'] as const) soonAt(st.stage, g);
-      warmBurst(st.fx);
+      readySmall(st.stage);
+      warmHits(st.fx);
     }
     make(st, o ? 40 : 4);
     st.clock += dt;

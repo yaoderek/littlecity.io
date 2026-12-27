@@ -9,15 +9,12 @@
 //
 // Its bag (`state.content.areas`): `found`, the ids discovered; `home`, whether the mist is off home's own water yet (as she
 // first takes a helm); `swept`, how many areas the chart had when what she had seen before was last looked through: an older
-// save, or a chart that has more of them since, finds every one she had been in, paid in one sum.
+// save, or a chart that has more of them since, finds every one she had really sailed in (./sailed.ts), paid in one sum.
 
 import type { CellKey } from '@/core/grid';
 import { AREA, at, stageOf } from '@/empire/lights/sea/pay';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { AreaMap } from '@/world/big/areas';
-
-/** The share of an area's columns seen before that says she had been in it. */
-export const BEEN = 0.12;
 
 export interface Discovered {
   gold: number;
@@ -28,7 +25,7 @@ export interface Discovered {
 
 export interface Areas {
   /** The chart's areas. What she had been in before is found now, in one sum: how many and the gold (null: nothing new). */
-  begin(map: AreaMap, seen: (i: number) => number, cell: CellKey): { n: number; gold: number } | null;
+  begin(map: AreaMap, been: (i: number) => boolean, cell: CellKey): { n: number; gold: number } | null;
   readonly map: AreaMap | null;
   has(i: number): boolean;
   /** Areas found, home's among them. */
@@ -79,13 +76,13 @@ export default defineRules<{ found: string[]; home: boolean; swept: number }, Ar
         openHome() {
           bag.home = true;
         },
-        begin(m, seen, cell) {
+        begin(m, been, cell) {
           map = m;
           if (bag.swept === m.list.length) return null;
           bag.swept = m.list.length;
           let n = 0, gold = 0;
           m.list.forEach((_a, i) => {
-            if (has(i) || seen(i) < BEEN) return;
+            if (!ctx.s.sea.sailed || has(i) || !been(i)) return;
             n++;
             gold += take(i);
           });

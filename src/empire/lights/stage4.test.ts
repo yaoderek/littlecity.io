@@ -59,6 +59,10 @@ describe('the shipyard', () => {
     expect(e.ships()[0]).toMatchObject({ state: 'route', route: 'hale' });
     expect(e.recall(1)).toBe(true);
     expect(e.producers().some((p) => p.key === 'ship@1')).toBe(false);
+    // (Platform 37) Sunk on her way, she earns nothing from that moment.
+    expect(e.sendTrader(1, 'hale')).toBe(true);
+    e.sink({ kind: 'cog', ship: 1, x: 70, z: 80 });
+    expect(e.producers().some((p) => p.key === 'ship@1')).toBe(false);
   });
 });
 

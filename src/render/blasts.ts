@@ -29,6 +29,8 @@ export interface BlastPicture {
   shell: { r: number; k: number };
   /** The mark it leaves on whatever stands or lies there: its radius (0: none), how black (0 to 1), how much of it still glows. */
   scorch: { x: number; y: number; z: number; r: number; k: number; glow: number };
+  /** (Fighting 41) The marks of several, instead of `scorch`: `MARKS` at most. */
+  marks?: BlastPicture['scorch'][];
   /** Seconds of its own, for what flickers. */
   clock: number;
 }
@@ -48,7 +50,13 @@ export const blastPicture = (bigs: number, smalls: number, pieces: number): Blas
   clock: 0,
 });
 
-let told: BlastPicture | null = null;
+/** Marks a picture of several blasts may leave at once. */
+export const MARKS = 8;
+
+let told: BlastPicture | null = null, small: BlastPicture | null = null;
 /** The blast to be drawn from now on (its shaders and shapes are made ready at once); null: none. */
 export const setBlast = (p: BlastPicture | null): void => void (told = p);
 export const blastNow = (): BlastPicture | null => told;
+/** (Fighting 41) The small ones (the mortar's, the glider's), all in one picture, drawn beside the missile's own. */
+export const setSmallBlasts = (p: BlastPicture | null): void => void (small = p);
+export const smallBlastsNow = (): BlastPicture | null => small;
