@@ -46,13 +46,15 @@ export function onBridge(f: Facts, cells: readonly CellKey[]): CellKey[] | null 
     bridges.add(arch.run.structure);
   }
   let street = false, room = false;
-  for (const b of bridges) {
+  look: for (const b of bridges) {
+    // (World 20) Both found, the rest of it says no more: every house in the World Tree read all two thousand arches of it.
     // The whole bridge (every run of the arch structure: a deck two or more wide is several runs).
     for (const run of runs.byStructure.get(b) ?? []) {
       for (const a of run.cells) {
         const top = above(a);
         if (f.world.floors.has(top)) street = true;
         if (!mine.has(top) && !f.kinds.has(top)) room = true;
+        if (street && room) break look;
       }
       const lo = run.cells[0]!, hi = run.cells[run.cells.length - 1]!;
       for (const [end, d] of [[lo, run.axis === 'x' ? 3 : 0], [hi, run.axis === 'x' ? 1 : 2]] as [CellKey, Dir4][]) {

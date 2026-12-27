@@ -101,7 +101,11 @@ export class MistFields {
     // the whole of the area (a hundred and fifty columns a side, many times a second).
     if (ch.clear && (ch.rect[0] < ch.lit[0] || ch.rect[1] < ch.lit[1] || ch.rect[2] > ch.lit[2] || ch.rect[3] > ch.lit[3])) {
       const at = seenPatch(size, bytes, this.field, ch.rect), kept = this.before;
-      if (kept) seenPatch(size, bytes, kept.data, ch.rect, kept.rect);
+      // (What is explored is the newest in both, as in `lit`.)
+      if (kept) {
+        const [kx0, kz0, kx1, kz1] = kept.rect, x0 = Math.max(kx0, at[0]), x1 = Math.min(kx1, at[2]);
+        for (let z = Math.max(kz0, at[1]); z < Math.min(kz1, at[3]); z++) for (let x = x0; x < x1; x++) kept.data[((z - kz0) * (kx1 - kx0) + x - kx0) * 4 + 1] = this.field[(z * size + x) * 4 + 1]!;
+      }
       out = { light: true, field: union(out.field, at), old: union(out.old, at) };
     }
     const [x0, z0, x1, z1] = ch.rect;
