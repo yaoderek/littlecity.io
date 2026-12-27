@@ -120,7 +120,8 @@ function bursts(st: State, b: Burst): void {
   soundAt(st.stage, 'firework-crackle', { x: b.x, y: b.y, z: b.z }, { wait: 0.95 });
   if (b.struck === 'sea') splashAt(st.fx, st.stage, b.x, b.z, 0.8);
   else if (b.struck === 'hull' || b.foe) hitAt(st.fx, st.stage, b.x, Math.max(b.y, SEA_Y + 0.6), b.z);
-  if (b.breaks && !inSolid(b.x + b.dir[0] * 0.4, b.y, b.z + b.dir[1] * 0.4) && !inSolid(b.x, b.y, b.z)) mischiefOf(st.stage).blastNow([b.x + b.dir[0] * 0.3, b.y, b.z + b.dir[1] * 0.3], FIREWORK.power);
+  if (b.at) mischiefOf(st.stage).blastNow([b.at.x, b.at.y, b.at.z], b.at.power);
+  else if (b.breaks && !inSolid(b.x + b.dir[0] * 0.4, b.y, b.z + b.dir[1] * 0.4) && !inSolid(b.x, b.y, b.z)) mischiefOf(st.stage).blastNow([b.x + b.dir[0] * 0.3, b.y, b.z + b.dir[1] * 0.3], FIREWORK.power);
   for (let i = 0; i < 4; i++) {
     const a = i * 2.4, late = 0.5 + i * 0.05;
     st.fx.play(`firework-mist${i % 3}`, () => smokeMesh(true, i % 3), 3, (t, m) => {

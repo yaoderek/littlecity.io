@@ -21,6 +21,7 @@ import { shotLanded } from '@/empire/lights/neighbours/memory';
 import { fitted } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import { defineRules } from '@/empire/lights/shared/content';
+import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { solidTop } from '../../fighting/blast/solid';
 import { hurtShip } from '../../fighting/duel/duel.rules';
@@ -112,6 +113,61 @@ const bossy = (f: Foe): boolean => f.owner === 'kraken' || f.owner === 'serpent'
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 
+/** (Fighting 41) What a shell does where it comes down: the mortar's, and the glider's bombs (../glider). */
+export function shellBursts(ctx: Ctx, sh: Pick<Shell, 'n' | 'x' | 'z' | 'lands'>): ShellFall {
+  /** Columns from a point to a hull: to its rectangle where it has one, else to its radius. */
+  const away = (f: { x: number; z: number; r: number; heading?: number | null; long?: number; beam?: number }, c: { x: number; z: number }): number => {
+    const dx = c.x - f.x, dz = c.z - f.z;
+    if (f.long && f.beam && f.heading !== null && f.heading !== undefined) {
+      const [fx, fz] = directionOf(f.heading);
+      const along = Math.max(0, Math.abs(dx * fx + dz * fz) - f.long / 2), across = Math.max(0, Math.abs(dz * fx - dx * fz) - f.beam / 2);
+      return Math.hypot(along, across);
+    }
+    return Math.max(0, Math.hypot(dx, dz) - f.r);
+  };
+  /** What stands at a column: the top of its highest block or the land (world units), or undefined: the sea. */
+  const standsAt = (x: number, z: number): number | undefined => {
+    const drawn = solidTop(x, z);
+    if (drawn !== null) return drawn;
+    const cx = Math.floor(x), cz = Math.floor(z);
+    const land = ctx.ground?.(cx, cz) ?? 0;
+    const w = ctx.world;
+    if (w) for (let cy = 40; cy >= Math.max(0, land); cy--) if (w.blocks.has(key(cx, cy, cz))) return (cy + 1) * CELL_H;
+    return land > 0 ? land * CELL_H : undefined;
+  };
+  const c = { x: sh.x, z: sh.z, r: MORTAR.radius };
+  const hurt: string[] = [];
+  const y = standsAt(sh.x, sh.z);
+  /** Monsters it has hurt: one is many foes (a head, its loops), and takes one blow a shell. */
+  const once = new Set<string>();
+  const near = [...(foesOf(ctx) as Foe[])].map((f) => ({ f, d: away(f, c) })).sort((a, b) => a.d - b.d);
+  for (const { f, d } of near) {
+    // (A foe ashore, a gun on a tower, is hurt only by a shell come down on the land or the blocks it stands on, not
+    // by one into the sea at the cliff's foot.)
+    if (!f.afloat && (y === undefined || Math.hypot(f.x - c.x, f.z - c.z) > c.r)) continue;
+    if (d > c.r) continue;
+    const boss = bossy(f), share = boss ? MORTAR.boss : MORTAR.hurt, by = share.middle + (share.edge - share.middle) * (d / c.r);
+    if (f.owner === 'serpent') {
+      if (once.has(f.owner)) continue;
+      once.add(f.owner);
+    }
+    const n = f.owner === 'wonder-guns' ? MORTAR.gun : Math.max(boss ? 1 : MORTAR.least, Math.ceil(f.hits * by));
+    blowFoe(ctx, f.id, n);
+    hurt.push(f.id);
+  }
+  const own: string[] = [];
+  for (const o of shipsSeen(ctx)) {
+    if (goneOf(ctx, o.craft as FoeCraft)) continue;
+    const [long, beam] = drawnHullOf(o.craft.kind as Parameters<typeof drawnHullOf>[0]);
+    if (away({ x: o.x, z: o.z, r: beam / 2, heading: o.heading, long, beam }, c) > MORTAR.near) continue;
+    hurtShip(ctx, o.craft as FoeCraft, MORTAR.own);
+    own.push(o.key);
+  }
+  const stone = solidTop(sh.x, sh.z) !== null;
+  shotLanded(ctx, sh.x, sh.z, { block: y !== undefined && !stone });
+  return { n: sh.n, x: sh.x, z: sh.z, at: sh.lands, ...(y === undefined ? {} : { y: Math.max(SEA_Y, y) }), foes: hurt, own, ...(stone ? { stone } : {}) };
+}
+
 export default defineRules<MortarBag, Mortar>({
   name: 'mortar',
   read(saved) {
@@ -144,59 +200,7 @@ export default defineRules<MortarBag, Mortar>({
       const wait = Math.max(0, (bag.next[h.key] ?? 0) - s.played);
       return { x: h.x + dx, z: h.z + dz, held, near: d < MORTAR.min, wait, loaded: 1 - Math.min(1, wait / MORTAR.reload), key: h.key, from: { x: h.x, z: h.z }, d };
     };
-    /** Columns from a point to a hull: to its rectangle where it has one, else to its radius. */
-    const away = (f: { x: number; z: number; r: number; heading?: number | null; long?: number; beam?: number }, c: { x: number; z: number }): number => {
-      const dx = c.x - f.x, dz = c.z - f.z;
-      if (f.long && f.beam && f.heading !== null && f.heading !== undefined) {
-        const [fx, fz] = directionOf(f.heading);
-        const along = Math.max(0, Math.abs(dx * fx + dz * fz) - f.long / 2), across = Math.max(0, Math.abs(dz * fx - dx * fz) - f.beam / 2);
-        return Math.hypot(along, across);
-      }
-      return Math.max(0, Math.hypot(dx, dz) - f.r);
-    };
-    /** What stands at a column: the top of its highest block or the land (world units), or undefined: the sea. */
-    const standsAt = (x: number, z: number): number | undefined => {
-      const drawn = solidTop(x, z);
-      if (drawn !== null) return drawn;
-      const cx = Math.floor(x), cz = Math.floor(z);
-      const land = ctx.ground?.(cx, cz) ?? 0;
-      const w = ctx.world;
-      if (w) for (let cy = 40; cy >= Math.max(0, land); cy--) if (w.blocks.has(key(cx, cy, cz))) return (cy + 1) * CELL_H;
-      return land > 0 ? land * CELL_H : undefined;
-    };
-    const land = (sh: Shell): ShellFall => {
-      const c = { x: sh.x, z: sh.z, r: MORTAR.radius };
-      const hurt: string[] = [];
-      const y = standsAt(sh.x, sh.z);
-      /** Monsters it has hurt: one is many foes (a head, its loops), and takes one blow a shell. */
-      const once = new Set<string>();
-      const near = [...(foesOf(ctx) as Foe[])].map((f) => ({ f, d: away(f, c) })).sort((a, b) => a.d - b.d);
-      for (const { f, d } of near) {
-        // (A foe ashore, a gun on a tower, is hurt only by a shell come down on the land or the blocks it stands on, not
-        // by one into the sea at the cliff's foot.)
-        if (!f.afloat && (y === undefined || Math.hypot(f.x - c.x, f.z - c.z) > c.r)) continue;
-        if (d > c.r) continue;
-        const boss = bossy(f), share = boss ? MORTAR.boss : MORTAR.hurt, by = share.middle + (share.edge - share.middle) * (d / c.r);
-        if (f.owner === 'serpent') {
-          if (once.has(f.owner)) continue;
-          once.add(f.owner);
-        }
-        const n = f.owner === 'wonder-guns' ? MORTAR.gun : Math.max(boss ? 1 : MORTAR.least, Math.ceil(f.hits * by));
-        blowFoe(ctx, f.id, n);
-        hurt.push(f.id);
-      }
-      const own: string[] = [];
-      for (const o of shipsSeen(ctx)) {
-        if (goneOf(ctx, o.craft as FoeCraft)) continue;
-        const [long, beam] = drawnHullOf(o.craft.kind as Parameters<typeof drawnHullOf>[0]);
-        if (away({ x: o.x, z: o.z, r: beam / 2, heading: o.heading, long, beam }, c) > MORTAR.near) continue;
-        hurtShip(ctx, o.craft as FoeCraft, MORTAR.own);
-        own.push(o.key);
-      }
-      const stone = solidTop(sh.x, sh.z) !== null;
-      shotLanded(ctx, sh.x, sh.z, { block: y !== undefined && !stone });
-      return { n: sh.n, x: sh.x, z: sh.z, at: sh.lands, ...(y === undefined ? {} : { y: Math.max(SEA_Y, y) }), foes: hurt, own, ...(stone ? { stone } : {}) };
-    };
+    const land = (sh: Shell): ShellFall => shellBursts(ctx, sh);
     const api: Mortar = {
       armed: () => armedHer() !== null,
       aim(p) {

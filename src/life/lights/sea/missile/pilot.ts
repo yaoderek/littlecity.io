@@ -178,13 +178,10 @@ export function aimedAt(x: number, z: number, heading: number, towns: readonly {
   return best;
 }
 
-export function createPilot(host: PilotHost): Pilot {
-  let on: Flown | null = null;
-  let joinFrom: EyePose | null = null;
-  let camYaw = 0, camPitch = 0, fov: number = PILOT.fov, roll = 0, clock = 0, pace = 1, behind = 0;
-  let last: EyePose | null = null, first: EyePose | null = null, freedWas = false, told = 0;
+/** (Fighting 41) What is flown through over this world: the land, and all that stands (its hulls are set each frame). */
+export function airOver(host: Pick<PilotHost, 'stage' | 'size' | 'height' | 'world'>): Air {
   const ground = (x: number, z: number): number => (x >= 0 && z >= 0 && x < host.size && z < host.size ? (host.height[x + z * host.size] ?? 0) : 0);
-  const air: Air = {
+  return {
     size: host.size,
     ground,
     hulls: [],
@@ -206,6 +203,14 @@ export function createPilot(host: PilotHost): Pilot {
       return true;
     },
   };
+}
+
+export function createPilot(host: PilotHost): Pilot {
+  let on: Flown | null = null;
+  let joinFrom: EyePose | null = null;
+  let camYaw = 0, camPitch = 0, fov: number = PILOT.fov, roll = 0, clock = 0, pace = 1, behind = 0;
+  let last: EyePose | null = null, first: EyePose | null = null, freedWas = false, told = 0;
+  const air: Air = airOver(host), ground = air.ground;
   /** When each gun fires next (seconds of `clock`). */
   const nextShot = new Map<string, number>();
   /** The guns that see it lay ahead of it and miss by a little; one that passes through it sets it off. */
