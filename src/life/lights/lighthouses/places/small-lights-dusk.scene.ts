@@ -7,6 +7,6 @@ export default defineScene({
   name: 'The small lights: Wreckers’ Rock at dusk',
   sees: 'At dusk, at the helm off Wreckers’ Rock, lit: the tower high on its needle, its beam turning over the water, the stair cut up the rock, the lamp at the landing, the cottage’s windows warm and the keeper out.',
   from: 'voyage',
-  make: (kit) => before(kit, 4, 'dusk', 0.5, [1, 3, 4], { off: 20, round: -0.5 }),
+  make: (kit) => before(kit, 4, 'dusk', 0.7, [1, 3, 4], { off: 20, round: -0.5 }),
   up: (lc) => void lc.sea?.takeHelm(),
 });
