@@ -21,6 +21,7 @@ import type { Feature, ShapePlan, Structure } from '@/resolve/plan';
 import { structureStyle } from '@/resolve/structures';
 import { HOUSE, mixColor, personalityOf, type Personality } from '@/style/houses';
 import { PALETTE, rampColor } from '@/style/palette';
+import { cragMap } from '@/terrain/steep';
 import { defineGenerator, placeFeatures, type PartRegistry } from '../api';
 import { faceFrame, facingFrame } from '../frames';
 import { MeshBuilder, PATTERN, type ColorInput } from '../mesh';
@@ -186,10 +187,13 @@ function ladder(h: House, f: Feature): void {
   const length = (f.params as { length?: number } | undefined)?.length ?? 1;
   const y1 = 0.26, y0 = -length * CELL_H + SEA_Y - 0.06;
   const { b } = h;
+  // (Look 09) One let down a whole crag's height in an Empire (the Upside-Down City's huts) is seen from far off, where rails
+  // a finger thick break into dots: stout poles, and rungs a stride apart.
+  const long = length > 8 && cragMap(), half = long ? 0.15 : 0.1, rail = long ? 0.04 : 0.014, step = long ? 0.36 : 0.115, rung = long ? 0.026 : 0.011;
   b.at(at, () => {
     b.with({ color: PALETTE.wood, ink: `ladder${f.cell! * 4 + (f.dir ?? 0)}` }, () => {
-      for (const x of [-0.1, 0.1]) b.box([x - 0.014, y0, 0.03], [x + 0.014, y1, 0.058]);
-      for (let y = y1 - 0.07; y > y0 + 0.03; y -= 0.115) b.box([-0.1, y - 0.011, 0.034], [0.1, y + 0.011, 0.054], { skip: ['e', 'w'] });
+      for (const x of [-half, half]) b.box([x - rail, y0, 0.03], [x + rail, y1, long ? 0.11 : 0.058]);
+      for (let y = y1 - 0.07; y > y0 + 0.03; y -= step) b.box([-half, y - rung, 0.034], [half, y + rung, 0.054], { skip: ['e', 'w'] });
     });
   });
 }

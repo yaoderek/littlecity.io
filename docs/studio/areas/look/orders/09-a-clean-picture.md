@@ -105,3 +105,16 @@ A sky cloud (sky-clouds.ts) thins away as she comes under it. The beam of a smal
 The title on a phone held upright (`penmarsh`, `new-area-far`): it lay across her ship; now a slim block in the sky, under the
 called-out line and beside the round map, clear of ship and town. Sideways it stands 5 px lower, clear of her stern.
 The pass that draws the beams never has SEA_DEPTH, only LIGHT_MIST (surface.ts): what is meant for a beam goes under that.
+
+## The third round: the first half hour, home, then the towns (v181), worst first
+
+1. The Star Fortress's wall is a grey chessboard from above: its merlons are whole blocks, each as big as the gap beside it (warned).
+2. The Upside-Down City's "anchor rope" is a dotted, jagged line: a fisher's ladder 38 storeys long, its rails under a pixel.
+3. The crosshair is printed across the word over what she points at (moor-in, hail, town-sorry).
+4. A ripe field is a wooden deck: straight pale and dark boards, a smooth cut edge (big-field, and every home).
+5. The road's houses' lights burn white by night, and the road with them (road-town, first-road).
+6. The glow round a ship pointed out is a muddy, square blob by night (golden-town, earning-town).
+7. Ice floes are bright violet cut-outs by night (cold-north).
+8. Pale brown wedges in the grass, with no pen line, at the steps of a cliff close under the eye (haverstock, town-first-shot).
+9. Soft orange blobs over open water by night, one above the other (red-sails-waters, greenwood).
+

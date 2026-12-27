@@ -988,6 +988,10 @@ ${STORM_UNDER}
       float fd = smoothstep(0.25, 0.7, n2(p * 0.6 + 3.0));
       col = mix(col, col * vec3(0.9, 0.9, 0.96), lineAA(v, 0.05) * fd * 0.5);
       col = mix(col, col * vec3(0.7, 0.72, 0.84), lineAA(v, 0.007) * fd * 0.8);
+#if defined(SEA_DEPTH) || defined(SEA_FLOAT)
+      // (Look 09) Ice, the one thing whiter than any stone: by night it burned violet on the dark sea.
+      col *= 1.0 - 0.42 * uGlow * smoothstep(0.94, 0.96, base.g);
+#endif
       if (abs(n.y) < 0.5) {
         col = mix(col, base * 1.02, lineAA(abs(vEdge - 0.032), 0.032));
         pen = lineAA(abs(vEdge - 0.07), 0.006) * 0.5;
@@ -1104,6 +1108,27 @@ ${STORM_UNDER}
       pen = lineAA(abs(abs(fract(a) - 0.5) - 0.25), 0.012) * 0.22 * fade(0.125);
     } else if (pat == 20) {
       // ── crops: furrows with a row of plants in each
+#ifdef SEA_DEPTH
+      // (Look 09) Standing corn: straight pale and dark boards made a deck of it. One gold with no long line in it: ears lying
+      // every way but the wind's, each with its shade, and wide patches where the wind has been; stalks down its cut sides.
+      bool corn = base.g > 0.2;
+      if (corn && top) {
+        float near = fade(0.16);
+        vec2 q = vW.xz * 5.6 + 0.8 * vec2(n2(vW.xz * 1.3), n2(vW.xz * 1.3 + 31.0)), at = floor(q);
+        float r = h1(at), r2 = h1(at + 5.0);
+        vec2 f = fract(q) - 0.5 - 0.42 * (vec2(r, r2) - 0.5);
+        f = mat2(0.77, 0.64, -0.64, 0.77) * f;
+        vec2 e = vec2(0.17, 0.33);
+        float ear = 1.0 - smoothstep(0.75, 1.1, length(f / e)), under = 1.0 - smoothstep(0.75, 1.1, length((f - vec2(0.1, 0.05)) / e));
+        col = shade(base, 1.0) * (0.8 + 0.26 * smoothstep(0.25, 0.75, n2(vW.xz * 0.5 + 3.0)));
+        col = mix(col, col * vec3(0.72, 0.64, 0.5), under * near);
+        col = mix(col, shade(base, 1.0) * vec3(1.1, 1.08, 0.95), ear * step(0.18, r2) * near);
+      } else if (corn) {
+        float a = dot(vW.xz, tang) * 9.0, c = floor(a);
+        col *= 0.88 + 0.16 * h1(vec2(c, 4.0));
+        pen = lineAA(abs(fract(a) - 0.5) - 0.44, 0.05) * step(0.4, h1(vec2(c, 9.0))) * 0.35 * fade(0.11);
+      } else
+#endif
       if (top) {
         float z = vW.z * 5.0; float row = floor(z);
         col *= 0.95 + 0.05 * mod(row, 2.0);
