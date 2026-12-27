@@ -155,7 +155,9 @@ const TILE_ERROR_FLOOR = 0.5;
 /** (Tiles 1) Bytes of far geometry kept (silhouettes and coarse tiles) before the least recently drawn go. */
 const TILE_BUDGET = 48 * 1024 * 1024;
 /** (Platform 36) As the level has it (./levels.ts). */
-const tileBudget = (): number => (given() ? given()!.keep * 1024 * 1024 : TILE_BUDGET);
+/** (Platform 38) What the wonders' own shapes add to the blocks, which are always kept: over the budget, or they push the nearer land's tiles out. */
+const WHOLE_BYTES = 5.5 * 1024 * 1024;
+const tileBudget = (): number => (given() ? given()!.keep * 1024 * 1024 : TILE_BUDGET) + (SIZE_X > MAP_DEFAULT ? WHOLE_BYTES : 0);
 /** (Platform 31) On the big world no ink line is drawn thinner than this (CSS pixels): it fades instead. */
 const INK_MIN_PX = 0.8;
 /** (Tiles 2) A frame's uploads of tiles built by the workers: at most this many milliseconds and bytes (at least one tile). */

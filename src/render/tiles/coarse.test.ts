@@ -50,7 +50,7 @@ describe('a coarse tile', () => {
     setMapSize(256);
     const cells = [key(70, 5, 70), key(71, 5, 70)];
     const s = { id: 'h', kind: 'house', color: 2, seed: 1, cells, edges: [], hash: 1 } as unknown as Structure;
-    const lowest = (m: MeshData): number => Math.min(...Array.from(m.position).filter((_, i) => i % 3 === 1 && m.position[i]! > 0.01));
+    const lowest = (m: MeshData): number => Math.min(...Array.from(m.position).filter((_, i) => i % 3 === 1 && m.position[i]! > SEA_Y + 0.01));
     expect(lowest(coarseTile(64, 64, 64, 2, sea(), [s], [[64, 64, 80, 80]]).mesh)).toBeCloseTo(5 * CELL_H);
     expect(lowest(coarseTile(64, 64, 64, 2, sea(), [s], [[90, 90, 99, 99]]).mesh)).toBeCloseTo(6 * CELL_H);
   });
