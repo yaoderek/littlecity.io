@@ -130,3 +130,19 @@ is still a flat dark sheet with a straight edge (23.3 to 24.5); small foam claws
 3 degrees a second at 8.2, 11.6, 15.4, 16.8, 18.2, 19.3 and 26.6 (its place keeps moving); arms have no follow-through yet; claws, sail and spray still step at 12;
 the drawn wave still turns into the other water in one frame (25.7); small kinks from the water pushing the eye at 8.2, 23.6 and 24.1.
 **Not measured yet:** frame times at 2560x1440, phones, loading, the picture's change at 60. **The music does not fit**: every beat from 1.0 on has moved.
+
+## The finished film
+
+36.3 s, one shot from the lantern to the town, no cut and no dissolve. `../pictures/08-final-sheet.jpg` (two a second),
+`../pictures/08-graphs-after.png`. As it plays, with sound: `tools/turn.sh gpu node tools/film/take.mjs --label final --dist <build> --sound <mix>`.
+
+- **The landing:** the game's beach stands under the drawing from the crest on. The drawn wave carries her in over it and drains off her;
+  her drawn hull is changed for the game's own under the spray as she strikes (29.1). Under the title the two carry crates up to the fire,
+  the sea laps, birds pass, the eye drifts. The fire is lit as the title goes (34.0), so its smoke is seen after the title, not under it.
+- **The crest:** the storm's sea goes into the morning's mist from the top down; no dark sheet, no ruled edge. She is never hidden.
+- **The eye:** every kink left is a blow that is meant (6.9, 9.4, 16.1, 17.2, 20.3, 21.2, 26.5, 27.8). Slowest in its turn: 2.4 degrees a second.
+- **Found and mended in the game's own picture, for the helm and flying too:** a seam down the day's mist due one way; the sky's haze and the clouds' shadows
+  went by how far back a narrow lens stands, so the land no light reaches went white and jumped as the eye came down to the town.
+- **Speed** (built game, this Mac): 2560x1440 median 16.7 ms, one start of 117 ms at 0.2 s as in the game before, none late after 0.3 s; the
+  150 ms at 31.5 s is gone. Processor four times slower, and a phone's page: as the game before. Start 3.6 s against 3.5 (three each,
+  within the noise). Skipping from anywhere and reduced motion: no frame over 19 ms.
