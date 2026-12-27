@@ -116,6 +116,8 @@ export interface NationsInput {
   seawayStart: { x: number; z: number };
   blocks: Map<CellKey, Block>;
   nextSeq: number;
+  /** From landing 15: where the first look finds no place, a second, wider one. */
+  longer?: boolean;
 }
 
 /** Fort, landing and harbour on one landmass, before anything is laid. */
@@ -145,7 +147,7 @@ export function settleNations(o: NationsInput): { nations: WorldNation[]; nextSe
   const farFromFinds = (x: number, z: number): boolean => o.finds.every((f) => Math.hypot(f.x - x, f.z - z) >= FORT_RADIUS + 12);
 
   const dw = distanceToWater(height, size, 20);
-  const sites = (lands: readonly TownLand[]): Site[] => {
+  const sites = (lands: readonly TownLand[], steep = 2): Site[] => {
     const out: Site[] = [];
     for (const land of lands) {
       const [x0, z0, x1, z1] = land.box;
@@ -170,7 +172,8 @@ export function settleNations(o: NationsInput): { nations: WorldNation[]; nextSe
         }
         if (!ok || wetIn > n * 0.34) continue;
         hs.sort((a, b) => a - b);
-        if (hs[hs.length - 1]! - hs[0]! > 2) continue;
+        const rise = hs[hs.length - 1]! - hs[0]!;
+        if (rise > steep) continue;
         // A headland: water on many sides of it a little way out.
         let wet = 0, all = 0;
         for (let dz = -12; dz <= 12; dz++) for (let dx = -12; dx <= 12; dx++) {
@@ -182,7 +185,7 @@ export function settleNations(o: NationsInput): { nations: WorldNation[]; nextSe
         const head = wet / all;
         if (head < 0.3) continue;
         const level = Math.max(1, Math.min(3, hs[Math.floor(hs.length / 2)]!));
-        out.push({ land, fx, fz, level, score: head * 2 - Math.abs(s - 0.57) * 4 - (level - 1) * 0.15 + rand(o.seed, 'fort-site', fx, fz) * 0.05 });
+        out.push({ land, fx, fz, level, score: head * 2 - Math.abs(s - 0.57) * 4 - (level - 1) * 0.15 - Math.max(0, rise - 2) * 0.5 + rand(o.seed, 'fort-site', fx, fz) * 0.05 });
       }
     }
     return out.sort((a, b) => b.score - a.score);
@@ -190,6 +193,41 @@ export function settleNations(o: NationsInput): { nations: WorldNation[]; nextSe
 
   const band = o.lands.filter((l) => l.band === 'red-sails' && !l.islet && !byTown.has(l.id));
   let made: WorldNation | null = null;
+  /**
+   * (Landing 15) None yet, on about one start in four: the composed towns take the sea their own island was guessed for,
+   * and the band's lands are hills. Looked for again: a yard cut into a slope, the gentlest first; then their own island
+   * where the band's water is widest.
+   */
+  const lookAgain = (): WorldNation | null => {
+    const on = (l: readonly TownLand[], steep: number): WorldNation | null => {
+      for (const s of sites(l, steep).slice(0, 60)) {
+        const f = tryFort(o, s);
+        if (f) return f;
+      }
+      return null;
+    };
+    const cut = on(band, 3);
+    if (cut) return cut;
+    const open = distanceToLand(height, size, 40), spots: { x: number; z: number; d: number }[] = [];
+    for (let z = 20; z < size - 20; z += 2) for (let x = 20; x < size - 20; x += 2) {
+      const s = o.share(x, z), d = open[at(x, z)]!;
+      if (d >= 14 && s >= FORT_SHARE[0] && s <= FORT_SHARE[1] && farFromTowns(x, z)) spots.push({ x, z, d });
+    }
+    spots.sort((a, b) => b.d - a.d || a.z - b.z || a.x - b.x);
+    // (An island that proves to have no room for the harbour stays as an island; two more at the most are tried.)
+    for (let k = 0, laid = 0; k < 12 && laid < 3; k++) {
+      const dr = o.draw(hash(o.seed, 'rs-again', k) | 0, 30 - (k % 4) * 3);
+      if (!dr) continue;
+      let land: TownLand | null = null;
+      for (let i = 0; !land && i < Math.min(60, spots.length); i++) land = o.stamp(dr, spots[i]!.x, spots[i]!.z, false);
+      if (!land) continue;
+      laid++;
+      dw.set(distanceToWater(height, size, 20));
+      const f = on([land], 4);
+      if (f) return f;
+    }
+    return on(band, 4);
+  };
   for (const s of sites(band).slice(0, 40)) {
     made = tryFort(o, s);
     if (made) break;
@@ -214,6 +252,7 @@ export function settleNations(o: NationsInput): { nations: WorldNation[]; nextSe
       if (made) break;
     }
   }
+  if (!made && o.longer) made = lookAgain();
   if (!made) return { nations: [], nextSeq: o.nextSeq };
   const nation = made;
   const land = o.lands[nation.landmass]!;

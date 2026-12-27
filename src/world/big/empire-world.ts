@@ -992,6 +992,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
         seawayStart: placed.seaway[0]!,
         blocks,
         nextSeq: seq,
+        longer: landingV >= 15,
       })
     : { nations: [], nextSeq: seq };
   seq = settled.nextSeq;

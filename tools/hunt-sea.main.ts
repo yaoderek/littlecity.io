@@ -85,6 +85,10 @@ export async function sea(seed: number, seconds: number, log: (l: string) => voi
   log(`     islands ${plan.isles?.length ?? 0}, with a stop ${((api('ashore')?.stops ?? []) as Any[]).length}`);
   reach('towns', (plan.towns ?? []).map((t) => ({ id: t.name, x: t.berth.x + 0.5, z: t.berth.z + 0.5, r: 2 })));
   reach('lighthouses', (plan.lighthouses ?? []).map((l) => ({ id: l.id, x: l.off.x + 0.5, z: l.off.z + 0.5, r: 3 })));
+  const forts = plan.nations ?? [];
+  if (!forts.length) bad('the Red Sails', ['none']);
+  reach('the fort', forts.flatMap((n) => [{ id: 'its landing', x: n.landing.x + 0.5, z: n.landing.z + 0.5, r: 3 }, { id: "its harbour's mouth", x: n.mouth.x + 0.5, z: n.mouth.z + 0.5, r: 2 }, ...n.outposts.map((o) => ({ id: 'an outpost', x: o.x + 0.5, z: o.z + 0.5, r: 12 }))]));
+  bad("the fort's ships lie clear", forts.flatMap((n) => n.berths.map((b, i) => ({ i, b, d: depthIn(solid, { x: b.x, z: b.z, heading: ((b.yaw * 180) / Math.PI + 180 + 360) % 360, long: 4.4, beam: 1.3 }) }))).filter((q) => q.d > 0.35).map((q) => `berth ${q.i} ${q.d.toFixed(1)} in at ${near(q.b.x, q.b.z)}`));
   reach('places', (plan.places ?? []).map((p) => ({ id: `${p.kind} ${p.id}`, x: pierOf(p).x + 0.5, z: pierOf(p).z + 0.5, r: 7 })));
 
   // ── the ways of merchants and the races ──
@@ -112,6 +116,8 @@ export async function sea(seed: number, seconds: number, log: (l: string) => voi
     if (off(small, c.gates[0]!.x, c.gates[0]!.z, 6) > 3) race.push(`${c.id}: its start is out of reach`);
   }
   bad(`races (${COURSES.length + BOARD.length})`, race);
+
+  if (!seconds) return;
 
   // ── the foes, as they are laid and as they sail with her near ──
   const seen = new Set<string>(), land = new Map<string, string>(), moved = new Map<string, [number, number]>();
