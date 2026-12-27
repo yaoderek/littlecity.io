@@ -510,7 +510,7 @@ export function createLightsUi(o: {
     if (keys.style.maxWidth !== want) keys.style.maxWidth = want;
     if (keys.style.bottom !== up) keys.style.bottom = up;
     // (There a new block's name rises through them: they are away while it does.)
-    const away = over && root.querySelector('.lc-unlock') ? 'hidden' : '';
+    const away = over && root.querySelector('.lc-new-block-said') ? 'hidden' : '';
     if (keys.style.visibility !== away) keys.style.visibility = away;
   };
   /** Each power's held count last frame: one spent to none puts the tool down (the hand is empty). */
