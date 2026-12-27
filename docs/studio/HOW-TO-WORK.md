@@ -42,7 +42,7 @@ header comments in the code you touch are the place to learn how that code works
 ## Adding one piece of content
 
 One thing (a find, a sea event, a small rule) is one new folder of files, found by their names; nobody edits
-a list. Copy `src/life/lights/sea/met/driftwood/` and rename. Each file `export default`s one thing:
+a list. Copy `src/life/lights/sea/afloat/` and rename. Each file `export default`s one thing:
 
 - `<name>.rules.ts` `defineRules` (`src/empire/lights/shared/content.ts`): pure (lint: no clock, no chance
   but `rand(seed, …)`, no DOM); imports core to empire, never life, render, ui, app, three. It gets the ctx,

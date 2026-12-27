@@ -249,12 +249,11 @@ export function readState(was: unknown, seed: number, now: number): LightsState 
     for (const x of o.ships as Record<string, unknown>[]) {
       if (!x || !SHIP_KINDS.includes(x.kind as ShipKind)) continue;
       const state = x.state === 'building' || x.state === 'route' ? x.state : 'idle';
-      s.ships.push({ id: num(x.id, 0), kind: x.kind as ShipKind, state, startedAt: num(x.startedAt, 0), yard: typeof x.yard === 'string' ? x.yard : '', route: typeof x.route === 'string' ? x.route : null });
+      s.ships.push({ id: num(x.id, 0), kind: x.kind as ShipKind, state, startedAt: num(x.startedAt, 0), yard: typeof x.yard === 'string' ? x.yard : '', route: typeof x.route === 'string' ? x.route : null, ...(x.inFleet === true ? { inFleet: true } : {}) });
     }
   s.nextShip = Math.max(1, num(o.nextShip, 1), ...s.ships.map((x) => x.id + 1));
   s.launchedEver = o.launchedEver === true;
   // Stage 5a (absent in older saves: the defaults stand).
-  for (const [i, x] of (Array.isArray(o.ships) ? (o.ships as Record<string, unknown>[]) : []).entries()) if (s.ships[i] && x?.inFleet === true) s.ships[i]!.inFleet = true;
   s.flagship = typeof o.flagship === 'number' ? o.flagship : null;
   s.bridgeCharged = Math.max(0, num(o.bridgeCharged, 0));
   s.bridgeBuilt = o.bridgeBuilt === true;

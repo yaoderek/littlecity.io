@@ -20,6 +20,10 @@
 .lc-touch .lc-corner-right { right: auto; left: calc(10px + 44px + 9.2px + 7px + env(safe-area-inset-left)); }
 .lc-touch .lc-corner-right > :disabled { display: none; }
 .lc-touch .lc-corner-right:not(:has(> :is([data-ui='undo'], [data-ui='redo']):not(:disabled))) { display: none; }
+/* (Platform 35) Upright they stand under the menu's button, not beside it: the gold's pill grew over them. */
+@media (max-width: 560px) {
+  .lc-touch .lc-corner-right { left: calc(10px + env(safe-area-inset-left)); top: calc(10px + 44px + 9.2px + 7px + env(safe-area-inset-top)); flex-direction: column; }
+}
 .lc-touch.lc-hud-hidden .lc-phone-fold { display: none; }
 .lc-touch.lc-lights-map .lc-corner-right { display: none; }
 .lc-touch .lc-menu { top: calc(10px + env(safe-area-inset-top)); z-index: 7; max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
@@ -38,6 +42,8 @@
 @keyframes lc-phone-dot { 0% { scale: 0; } 60% { scale: 1.4; } 100% { scale: 1; } }
 .lc-touch .lc-lights-line { max-width: calc(100vw - 24px); font-size: 13.5px; }
 .lc-ui.lc-lights.lc-touch .lc-toasts { top: calc(66px + env(safe-area-inset-top)); }
+/* (Platform 35) Upright, between the buttons at both edges, on two lines if it must. */
+@media (max-width: 560px) { .lc-ui.lc-lights.lc-touch .lc-toasts { max-width: calc(100vw - 140px); } }
 .lc-touch :is(.lc-keys, .lc-step-hint) { display: none; }
 
 /* ── the tray: small picture tabs, one row, no names ── */
@@ -100,9 +106,11 @@
 /* On its side the tray is one line: the tabs stand at the row's end, the stepper over it. */
 @media (max-height: 500px) {
   .lc-touch .lc-tray { flex-direction: row; align-items: flex-end; justify-content: center; gap: 6px; max-width: min(720px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
-  .lc-touch .lc-tabs { padding: 0; margin: 0 0 5px; }
-  .lc-touch .lc-tab, .lc-touch .lc-tab[aria-selected='true'], .lc-touch .lc-tab:not([aria-selected='true']) { flex: 0 0 46px; height: 46px; border-bottom-color: var(--lc-ink); border-radius: 12px 10px 13px 11px / 11px 13px 10px 12px; }
+  .lc-touch .lc-tabs { flex: none; padding: 0; margin: 0 0 5px; }
+  .lc-touch .lc-tab, .lc-touch .lc-tab[aria-selected='true'], .lc-touch .lc-tab:not([aria-selected='true']) { flex: none; width: 46px; height: 46px; border-bottom-color: var(--lc-ink); border-radius: 12px 10px 13px 11px / 11px 13px 10px 12px; }
   .lc-touch .lc-tray-card { min-width: 0; }
+  /* (Platform 35) What came in while away stands beside the round buttons: under them it lay over the tray. */
+  .lc-touch .lc-away-tag { position: absolute; top: 47px; right: 60px; }
   .lc-touch .lc-row { width: auto; }
   .lc-touch .lc-stepper { right: 0; bottom: calc(100% + 5px); }
   .lc-touch .lc-turner-beside { right: 200px; }

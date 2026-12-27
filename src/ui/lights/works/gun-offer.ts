@@ -29,8 +29,8 @@ export function createGunOffers(o: {
   empire(): Empire;
   stage: LifeStage;
   game: { can(e: Edit): { ok: boolean }; amendThrough(edits: readonly (Edit & { cell: CellKey })[]): number };
-  /** Not enough gold: the count says so. */
-  short(): void;
+  /** Not enough gold for `price`: how much more is said. */
+  short(price: number): void;
   track?(event: string, props?: Record<string, unknown>): void;
 }): GunOffers {
   const api = () => contentOf(o.empire(), rules);
@@ -41,7 +41,7 @@ export function createGunOffers(o: {
   const buy = (cell: CellKey): boolean => {
     const g = api()?.at(cell);
     if (!g?.to || busy() || growing(o.stage, cell)) return false;
-    if (!g.can) return o.short(), false;
+    if (!g.can) return o.short(g.price), false;
     const edit = { type: 'setKind', cell, kind: g.to } as const;
     if (!o.game.can(edit).ok || !api()!.pay(cell)) return false;
     // (Told first: the town drawn anew has the new gun in it, and the moment hides it till it is set down.)

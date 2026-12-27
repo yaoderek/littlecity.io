@@ -20,7 +20,8 @@ import type { LifeStage } from '@/life/api';
 import { doorPoolsOn } from '@/life/lights/doorlight.system';
 import { appView } from '@/life/lights/view';
 import { ruinPoolsOn } from '@/life/lights/ruins/ruins.show';
-import { paleOn } from '@/life/lights/shore/firepool.system';
+import { darkOn, paleOn } from '@/life/lights/shore/firepool.system';
+import { warmAt, warmLights } from '@/render/warmlight';
 
 export interface Firelight {
   frame(map: boolean): void;
@@ -141,9 +142,14 @@ export function createFirelight(stage: LifeStage, canvas: HTMLCanvasElement, wor
         const doors = doorPoolsOn(stage);
         // (The doors' light pales with the fire's as the dawn comes: gone before the ground is in colour.)
         const pale = paleOn(stage);
+        // (Look 09) They come up with the dark, for in the dusk's gold a dodge burns out; and one inside a fire's own light
+        // gives way to it: the two laid over each other bleached the roofs between them.
+        const k = pale * darkOn(stage), fires = warmLights();
         for (let i = 0; i < doors.length && n < DOORS + 1; i++) {
           const d = doors[i]!;
-          if (d.strength * pale > 0.01) put(n++, d.x, d.y, d.z, d.reach, 0.5, d.strength * pale);
+          let own = d.strength * k;
+          for (const f of fires) if (f) own *= 1 - warmAt(f, Math.hypot(f.x - d.x, f.y - d.y, f.z - d.z), 1);
+          if (own > 0.01) put(n++, d.x, d.y, d.z, d.reach, 0.5, own);
         }
         // (Home 35) A mended ruin's own light, round its foot: those on the screen, on top of the doors' count.
         for (const d of ruinPoolsOn(stage)) {

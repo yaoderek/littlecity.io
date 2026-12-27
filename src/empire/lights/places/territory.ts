@@ -2,7 +2,7 @@
 // territory"): its wonder's light is lit and every outpost in it is taken. A region with no wonder needs only its
 // outposts; one with no outposts needs only its wonder's light; one with neither is never hers (nothing to win).
 // The conquest rules (src/life/lights/fighting/conquest) keep it as 'region:<id>', say it at the top and wash its
-// whole block on the map; the map's region name turns her colour (src/life/lights/places/marks.show.ts).
+// whole block on the map; the name of the region's area turns her colour on the map (src/life/lights/places/marks.show.ts).
 // Owner: World. Pure.
 
 import type { WorldPlace } from '@/world/big/places';

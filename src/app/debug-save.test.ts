@@ -18,7 +18,11 @@ function memoryShelf(): Shelf & { rows: Map<string, unknown> } {
   return {
     rows,
     get: async (id) => structuredClone(rows.get(id) ?? null),
-    put: async (rec) => (rows.set(rec.id, structuredClone(rec)), true),
+    put: async (rec, before) => {
+      if (before && rows.has(rec.id)) rows.set(before, { ...(rows.get(rec.id) as object), id: before });
+      rows.set(rec.id, structuredClone(rec));
+      return true;
+    },
   };
 }
 const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
@@ -28,6 +32,11 @@ const boot = (q: string, now: number, shelf: Shelf): Promise<LightsBoot | null> 
   return bootLights(p, now, async () => shelf, saveKeyOf(debugAsked(p)));
 };
 const run = (b: LightsBoot, now: number) => runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => now);
+/** Written as she plays (the one before it kept), not as the page closes. */
+const again = async (r: ReturnType<typeof runLights>, b: LightsBoot): Promise<void> => {
+  r.update(b.world, resolveShape(b.world, b.terrain));
+  await new Promise((done) => setTimeout(done, 1100));
+};
 /** Every record but the debug session's own, as bytes. */
 const others = (rows: Map<string, unknown>): string =>
   JSON.stringify([...rows].filter(([k]) => k !== DEBUG_SAVE && !k.startsWith(`${DEBUG_SAVE}.`)).sort(([a], [b]) => a.localeCompare(b)));
@@ -40,8 +49,7 @@ describe('his real town is safe', () => {
     expect(real.save).toBe('main');
     const r = run(real, 10);
     await settle();
-    r.flush();
-    await settle();
+    await again(r, real);
     expect(shelf.rows.has('main')).toBe(true);
     expect(shelf.rows.has('main.prev')).toBe(true);
     const goldBefore = r.empire.gold;
@@ -56,8 +64,7 @@ describe('his real town is safe', () => {
     dr.empire.debug!.openAll();
     dr.flush();
     await settle();
-    dr.flush();
-    await settle();
+    await again(dr, d);
     expect(shelf.rows.has(DEBUG_SAVE)).toBe(true);
     expect(shelf.rows.has(`${DEBUG_SAVE}.prev`)).toBe(true);
     expect(others(shelf.rows)).toBe(bytes);
