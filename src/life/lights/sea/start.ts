@@ -131,7 +131,7 @@ import dolphins from './met/dolphins/dolphins.rules';
 import { carryHer, roughPace, type SeaAtHer } from './hostile/carry';
 import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
-import { hushed, hushPassing, mountPassing, passLine, setPassing } from '../tag/passing';
+import { hushed, hushPassing, mountPassing, passLine, setPassing, type PassLine } from '../tag/passing';
 import { mischiefOf } from '@/life/mischief/director';
 import { ruinName } from '../ruins/names';
 import { viewShake } from '../fighting/blast/shake';
@@ -715,6 +715,20 @@ export function startSea(host: SeaHost): Sea {
   });
   /** (Fighting 41) The glider (./glider), flown off her deck: meanwhile nobody is at her helm, and her crew sails and fights her on. */
   const recall = (): boolean => glider.recall();
+  /** What is said while she flies the glider waits till she is down: the last news, and the last few lines. */
+  const waits: { news: string | null; lines: PassLine[] } = { news: null, lines: [] };
+  const announceNow = helm.announce.bind(helm);
+  helm.announce = (title) => void (glider.on ? (waits.news = title) : announceNow(title));
+  const sayWaited = (): void => {
+    const { news, lines } = waits;
+    waits.news = null;
+    waits.lines = [];
+    if (news !== null) {
+      if (host.jobs.frame.active === 'helm') announceNow(news);
+      else passLine(view.stage, { key: 'waited', text: news });
+    }
+    for (const l of lines) passLine(view.stage, l);
+  };
   const glider = createGliderPilot({
     stage: view.stage,
     size: plan.size,
@@ -731,11 +745,11 @@ export function startSea(host: SeaHost): Sea {
       if (fall) bombedOn(view.stage, { fall, y: p.struck === 'land' ? Math.max(p.y, fall.y ?? p.y) : p.y, dir: p.dir, struck: p.struck });
     },
     back: (how) => contentOf(empire, gliderRules)?.back(how),
-    home: () => {
+    home: (landedOn) => {
       if (host.jobs.frame.escapeFirst === recall) host.jobs.frame.escapeFirst = escapeThen;
       setAloft(empire, false);
-      // (Her ship went down while she flew: the town has her.)
-      if (contentOf(empire, gliderRules)?.gone(voyage.craft) && host.jobs.frame.active === 'helm') host.jobs.frame.leave();
+      // (Her ship went down while she flew: she takes the ship she came down on, or the nearest with her; none, and the town has her.)
+      if (contentOf(empire, gliderRules)?.gone(voyage.craft) && host.jobs.frame.active === 'helm' && !helmOfNext(landedOn)) host.jobs.frame.leave();
     },
   });
   /** Where warm air rises over roofs: home, the survivor towns, and the chart's own places as large as a town. */
@@ -763,6 +777,7 @@ export function startSea(host: SeaHost): Sea {
     const b = voyage.boat, [fx, fz] = directionOf(b.heading), [long, beam] = drawnHullOf(voyage.craft.kind), [wx, wz] = directionOf(way);
     const along = (wx * fx + wz * fz) / (long / 2), across = (wx * -fz + wz * fx) / (beam / 2), rim = 1 / Math.hypot(along, across);
     glider.launch({ x: b.x, z: b.z, heading: b.heading }, { x: b.x + wx * rim, z: b.z + wz * rim }, way);
+    for (const l of passing.take((k) => !k.startsWith('missile'))) waitFor(l);
     setAloft(empire, true);
     return true;
   };
@@ -1370,7 +1385,12 @@ export function startSea(host: SeaHost): Sea {
   // (At the helm or at a job: at the bottom, above the keys line when it is up. Else the toast.)
   // (Look 04) On a phone at the helm only what a tap asked for, or a line of a few words, is said: the rest is a picture's.
   const tooLong = (l: { key: string; text: string }): boolean => touch && l.key !== 'sea-told' && l.key !== 'sea-lacking' && wordsIn(l.text) > TOUCH_WORDS;
-  setPassing(view.stage, (l) => (steerNow || host.jobs.frame.active !== null ? (tooLong(l) ? undefined : passing.say(l)) : void host.tell(l.text)));
+  /** Kept for when she is down: the last few, a key once. Returned: takes it back. */
+  const waitFor = (l: PassLine): (() => void) => {
+    waits.lines = [...waits.lines.filter((q) => q.key !== l.key), l].slice(-2);
+    return () => void (waits.lines = waits.lines.filter((q) => q !== l));
+  };
+  setPassing(view.stage, (l) => (glider.on && !l.key.startsWith('missile') ? waitFor(l) : steerNow || host.jobs.frame.active !== null ? (tooLong(l) ? undefined : passing.say(l)) : void host.tell(l.text)));
   /** The lowest passing line's bottom, CSS pixels (the bottom line's own, ../../../empire/jobs/jobs.css). */
   const passBottom = (): number => (touch && H() > W() ? 188 : 16);
   let frameHint: HTMLElement | null = null;
@@ -1919,8 +1939,10 @@ export function startSea(host: SeaHost): Sea {
     return nextShip(f.ships(), now, voyage.boat, (s) => s.key !== l?.limping && !d?.sinkings.some((k) => k.key === s.key));
   };
   /** (2026-12-25) The next ship of hers with her takes the helm where it is (../fighting/command/next). False: none near. */
-  const helmOfNext = (): boolean => {
-    const to = nextNow();
+  const helmOfNext = (key: string | null = null): boolean => {
+    // (`key`: this one, if it is still afloat.)
+    const own = key ? contentOf(empire, fleetRules)?.ships().find((s) => s.key === key && !contentOf(empire, duel)?.sinkings.some((k) => k.key === key)) : null;
+    const to = own ?? nextNow();
     if (!to || !voyage.takeHelm(to.ship === 'first' ? true : to.ship, { x: to.x, z: to.z, heading: to.heading })) return false;
     passing.say({ key: 'next', text: to.ship === 'first' ? nextLines.line('next.first') : nextLines.line('next.took', { ship: nameOf(to.kind as ShipKind, to.ship) }), life: 2.4 });
     return true;
@@ -2138,7 +2160,8 @@ export function startSea(host: SeaHost): Sea {
         // (In flight nothing is on the picture but the flight: ./missile/missile.css. Only the missile's own lines pass.)
         clearSky = flies;
         document.documentElement.classList.toggle('lc-flying', clearSky);
-        hushPassing(view.stage, clearSky ? (k) => !k.startsWith('missile') : null, 'missile');
+        hushPassing(view.stage, clearSky ? (k) => !glider.on && !k.startsWith('missile') : null, 'missile');
+        if (!flies) sayWaited();
       }
       const charting = !flies && atHelm && voyage.helm && !host.jobs.frame.gliding && !isFilming();
       worldMap.step(dt, charting);
@@ -2232,7 +2255,8 @@ export function startSea(host: SeaHost): Sea {
       const dl = contentOf(empire, duel);
       // (Platform 33) From the moment she goes down it is known where the view will be when the light comes back.
       if (dl?.sinking || (dl?.came && !dl.came.laid)) view.aheadAt?.(voyage.berth.x, voyage.berth.z);
-      if (dl?.came && !dl.came.laid) {
+      // (Fighting 41: at the glider she flies on; it is done once she is down.)
+      if (dl?.came && !dl.came.laid && !glider.on) {
         // (Laid at her berth first, so that leaving the helm there she lies at it, as she does coming home.)
         const berth = voyage.berth;
         if (voyage.craft.kind === 'first') Object.assign(voyage.boat as Boat, { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, throttle: 0 });

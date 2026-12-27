@@ -227,6 +227,10 @@ void main(){
   // How hot: the lobe's own heat, more down in the clefts, less out on the heads.
   float hot = vLook.y + (0.56 - vSwell) * mix(0.72, 0.26, smoothstep(0.55, 0.95, vLook.y)) * smoothstep(0.02, 0.35, vLook.y) + g * 0.05 - curl * mix(0.36, 0.28, smoothstep(0.6, 1.0, vLook.y)) * smoothstep(0.02, 0.35, vLook.y);
   float sun = dot(mass, uLight) * 0.5 + 0.5 + (vSwell - 0.55) * 0.42 + g * 0.03 + curl * 0.3;
+#ifdef SMALL
+  // (Fighting 41) So small, it is seen from above and whole: its tops are light and its undersides dark whatever the sun's side.
+  sun = sun * 0.72 + 0.12 + 0.3 * n.y;
+#endif
   vec3 col;
   float glow = 0.0;
   if (hot > 0.36) {
@@ -568,7 +572,7 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
   for (const n of ['uEye', 'uRight', 'uUp', 'uForward', 'uNear', 'uDepthRange', 'tDepth', 'tId']) (u as Record<string, THREE.IUniform>)[n] = o.page[n]!;
   const eyes: Record<string, number> = { PERSP: 1, ...(o.revz ? { REVZ: 1 } : {}) };
   const both = (vertexShader: string, fragmentShader: string, more: THREE.ShaderMaterialParameters = {}): [THREE.RawShaderMaterial, THREE.RawShaderMaterial] =>
-    [{}, eyes].map((defines) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: u as Record<string, THREE.IUniform>, defines: { ...defines, ...(fragmentShader === lightFragment ? { MARKS: marks } : {}) }, ...more })) as [THREE.RawShaderMaterial, THREE.RawShaderMaterial];
+    [{}, eyes].map((defines) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: u as Record<string, THREE.IUniform>, defines: { ...defines, ...(fragmentShader === lightFragment ? { MARKS: marks } : {}), ...(room.marks ? { SMALL: 1 } : {}) }, ...more })) as [THREE.RawShaderMaterial, THREE.RawShaderMaterial];
   const washed: THREE.ShaderMaterialParameters = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
   const lobeMat = both(lobeVertex, o.town(lobeFragment(TWO_OUT))), pieceMat = both(pieceVertex, o.town(pieceFragment(TWO_OUT)));
   const lightMat = both(o.screenVertex, lightFragment, washed), shellMat = both(shellVertex, shellFragment, { ...washed, side: THREE.DoubleSide }), starMat = both(starVertex, starFragment, { ...washed, side: THREE.DoubleSide });
