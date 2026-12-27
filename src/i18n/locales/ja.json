@@ -322,7 +322,6 @@
     "other": "あと{n}人の家がいります。空き家があると船が来ます。"
   },
   "Bakery": "パン屋",
-  "No blocks left: fell a tree, discover a building, or buy some": "ブロックがありません。木を切るか、建物を見つけるか、買ってください",
   "{n} blocks": {
     "other": "{n}ブロック"
   },

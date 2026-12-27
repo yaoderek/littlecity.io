@@ -329,7 +329,6 @@
     "other": "Faltan {n} personas por alojar. Los botes vienen a las casas vacías."
   },
   "Bakery": "Panadería",
-  "No blocks left: fell a tree, discover a building, or buy some": "No quedan bloques: tala un árbol, descubre un edificio o compra algunos",
   "{n} blocks": {
     "one": "{n} bloque",
     "other": "{n} bloques"

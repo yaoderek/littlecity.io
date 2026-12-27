@@ -10,7 +10,7 @@ town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look ou
 gold-on-the-water | NEW: gold on the water | Sail through barrels, crates and rows of coins.
 new-area-far | NEW: discover a far area | Hold W. Further out pays more, up to 6,000.
 earning-town | NEW: it tells you more | Point at buildings and at the bar. What you can't afford says how long it will take.
-ruins | NEW: the land round your town | Sleepy green instead of dead grey.
+ruins | NEW: the land round your town | Sleepy green instead of dead grey. Click a ruin and it flies up stone by stone.
 new-area | NEW: discover an area | Hold W for about half a minute. The mist opens, you get gold, your town earns more.
 glider | NEW: the glider | L throws it off the deck. WASD to fly, click to bomb.
 glider-lift | NEW: the glider on warm air | No guns here. The pale curls lift you.

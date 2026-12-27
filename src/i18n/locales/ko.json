@@ -322,7 +322,6 @@
     "other": "{n}명이 살 집이 더 필요해요. 빈집이 있으면 배가 와요."
   },
   "Bakery": "빵집",
-  "No blocks left: fell a tree, discover a building, or buy some": "블록이 없어요: 나무를 베거나, 건물을 발견하거나, 사세요",
   "{n} blocks": {
     "other": "블록 {n}개"
   },
