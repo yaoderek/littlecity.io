@@ -10,7 +10,8 @@
 //   the gold    leaps up by her ship and streams to the count (../../gold.system.ts); a few rising notes (../../sound)
 //
 // Nothing takes the view or a key from her. While she is fired at, in a great fight, or under a film, it waits for the end
-// (a foe only near is no fight: they lie by half the islands). One at a time.
+// (a foe only near is no fight: they lie by half the islands), or a race's count. One at a time. It stands alone: a foe's
+// bar and a pointing hand wait for it (`discovering`); the first shot at her, or a race's count, sends it off.
 // Caps: PANES windows (half on a phone), GULLS gulls; nothing at all drawn between two of them but the lit windows.
 
 import { key, keyX, keyZ, SEA_Y } from '@/core/grid';
@@ -42,6 +43,8 @@ import './areas.css';
 export const ROLL = { over: 3, every: 0.05 } as const;
 /** Seconds: its name stands, its coins leap up, its gulls are about. */
 const NAMED = 4.2, POUR = 0.9, GULLS_FOR = 9;
+/** A race's "3, 2, 1", and the card of how it ended, stand where the name would. */
+const counting = (): boolean => onPage('lc-race-card') || (onPage('lc-racing') && !!document.querySelector('.lc-race-count:not([hidden])'));
 /** Seconds a window takes to light; columns from her at which they are put out. */
 const LIGHTS = { up: 0.7, off: 130 } as const;
 
@@ -245,7 +248,7 @@ export default defineSystem<State>({
       }
       const i = st.map.at(b.x, b.z);
       if (i >= 0 && !api.has(i) && !st.due.includes(i)) st.due.push(i);
-      if (!st.now && st.due.length > 0 && !sea.underFire && !inGreatFight(st.stage) && !onPage('lc-filming')) discover(st, sea, api, st.due.shift()!);
+      if (!st.now && st.due.length > 0 && !sea.underFire && !inGreatFight(st.stage) && !onPage('lc-filming') && !counting()) discover(st, sea, api, st.due.shift()!);
     }
     stepRolls(st, sea, dt);
     stepPanes(st, dt, b);
@@ -258,6 +261,7 @@ export default defineSystem<State>({
       m.poured = true;
       pourGold(st.stage, b.x, SEA_Y + 1.2, b.z, m.gold);
     }
+    if (m.poured && m.t < NAMED && (sea.underFire || counting())) m.t = NAMED;
     if (m.t >= NAMED) m.el?.classList.remove('lc-on');
     if (m.t >= NAMED + 0.8) {
       m.el?.remove();

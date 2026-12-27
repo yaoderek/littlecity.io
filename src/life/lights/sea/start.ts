@@ -137,6 +137,7 @@ import dolphins from './met/dolphins/dolphins.rules';
 import { carryHer, roughPace, type SeaAtHer } from './hostile/carry';
 import firstBoat from './firstboat.lines';
 import { actTag, setHow, tagWords } from '../tag/tag';
+import { asking } from '../ask/ask';
 import { hushed, hushPassing, mountPassing, passLine, setPassing, type PassLine } from '../tag/passing';
 import { mischiefOf } from '@/life/mischief/director';
 import { ruinName } from '../ruins/names';
@@ -1443,7 +1444,11 @@ export function startSea(host: SeaHost): Sea {
     waits.lines = [...waits.lines.filter((q) => q.key !== l.key), l].slice(-2);
     return () => void (waits.lines = waits.lines.filter((q) => q !== l));
   };
-  setPassing(view.stage, (l) => (glider.on && !l.key.startsWith('missile') ? waitFor(l) : steerNow || host.jobs.frame.active !== null ? (tooLong(l) ? undefined : passing.say(l)) : void host.tell(l.text)));
+  /** (Home 41) While an answer waits at the foot ("E Open the chest"), or her very first "W to sail", a line waits too: one thing there at a time. What a click of hers is told is told now. */
+  const footTaken = (): boolean => steerNow && (asking() || firstHelm);
+  const holds = (key: string): boolean => footTaken() && key !== 'sea-told';
+  let held = false;
+  setPassing(view.stage, (l) => ((glider.on && !l.key.startsWith('missile')) || (!glider.on && !pilot.on && holds(l.key)) ? waitFor(l) : steerNow || host.jobs.frame.active !== null ? (tooLong(l) ? undefined : passing.say(l)) : void host.tell(l.text)));
   /** The lowest passing line's bottom, CSS pixels (the bottom line's own, ../../../empire/jobs/jobs.css). */
   const passBottom = (): number => (touch && H() > W() ? 180 : 16);
   let frameHint: HTMLElement | null = null;
@@ -2193,7 +2198,7 @@ export function startSea(host: SeaHost): Sea {
       if (!keysSaid.done) {
         if (atHelm) {
           keysSaid.seen = true;
-          if (steering && Math.abs(b.speed) > KEYS.way) keysSaid.under += dt;
+          if (keysUp && steering && Math.abs(b.speed) > KEYS.way) keysSaid.under += dt;
           if (keysSaid.under >= KEYS.seconds) keysSaid.done = true;
         } else if (keysSaid.seen) keysSaid.done = true;
       }
@@ -2204,7 +2209,9 @@ export function startSea(host: SeaHost): Sea {
         keysSaid.seen = keysSaid.done = true;
       }
       // (Her new cannon's line stands alone till she has fired: rescue/call.show.ts.)
-      const keys = !touch && steering && !pilot.on && !glider.on && !keysSaid.done && !contentOf(empire, rescueRules)?.trying && (firstHelm || !host.jobs.frame.gliding);
+      // (One line at the foot: while something is said the keys stand aside, and their time does not run.)
+      const told = !firstHelm && passing.shown().length > 0;
+      const keys = !told && !touch && steering && !pilot.on && !glider.on && !keysSaid.done && !contentOf(empire, rescueRules)?.trying && (firstHelm || !host.jobs.frame.gliding);
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
@@ -2222,6 +2229,11 @@ export function startSea(host: SeaHost): Sea {
         hushPassing(view.stage, clearSky ? (k) => !glider.on && !k.startsWith('missile') : null, 'missile');
         if (!flies) sayWaited();
       }
+      if (!flies && held !== footTaken()) {
+        held = !held;
+        if (held) for (const l of passing.take(holds)) waitFor(l);
+        else sayWaited();
+      }
       const charting = !flies && atHelm && voyage.helm && !host.jobs.frame.gliding && !isFilming();
       worldMap.step(dt, charting);
       // (Platform 36: the small chart and what is in reach take turns where the page has little time.)
@@ -2235,11 +2247,17 @@ export function startSea(host: SeaHost): Sea {
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
-        if (!keys) keysFade = KEYS.fade;
+        const next = told || waits.lines.length > 0;
+        keysLine.classList.toggle('lc-sea-keys-cut', next);
+        if (!keys) keysFade = next ? 0 : KEYS.fade;
       } else if (keys && !firstHelm && missileHere()) {
         // (Her tube filled or emptied while the line is up.)
         const now = keysText();
         if (keysLine.textContent !== now) keysLine.textContent = now;
+      }
+      if (!keys && keysFade > 0 && passing.shown().length > 0) {
+        keysLine.classList.toggle('lc-sea-keys-cut', true);
+        keysFade = 0;
       }
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
       // her is handed to the voyage here and only here: its rough patches, its sideways set, her sight.
@@ -2310,7 +2328,7 @@ export function startSea(host: SeaHost): Sea {
       }
       stepMissile(!flies && !host.jobs.frame.gliding);
       // (Fighting 41) The first is a present, once her new cannon has been tried and nobody is at her.
-      if (rocketHere() && !contentOf(empire, rescueRules)?.trying && !fightFiring.length && contentOf(empire, fireworkRules)?.give()) passing.say({ key: 'firework', text: fireworkLines.line('firework.first'), life: 7 });
+      if (rocketHere() && !footTaken() && !contentOf(empire, rescueRules)?.trying && !fightFiring.length && contentOf(empire, fireworkRules)?.give()) passing.say({ key: 'firework', text: fireworkLines.line('firework.first'), life: 7 });
       special.step(!flies && atHelm && voyage.helm && !host.jobs.frame.gliding ? { kind: voyage.craft.kind, x: b.x, z: b.z } : null, (p) => seenOnScreen(view, p));
       race?.step(dt, atHelm && voyage.helm ? b : null, voyage.craft.kind);
       belt.step(!flies && atHelm && voyage.helm && !host.jobs.frame.gliding ? b : null);

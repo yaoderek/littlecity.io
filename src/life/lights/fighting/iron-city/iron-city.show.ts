@@ -35,7 +35,7 @@ import { appView } from '../../view';
 import { lookingFrom } from '../sight';
 import lines from './iron-city.lines';
 import siege, { SIEGE, type Siege, type SiegeTold } from './iron-city.rules';
-import { seaLayer } from '@/life/page';
+import { onPage, seaLayer } from '@/life/page';
 
 /** Seconds between the boom's timbers going up; the blast's power (her cannonball's). */
 const BOOM_GAP = 0.28, BOOM_POWER = 1.5;
@@ -171,6 +171,8 @@ function drawHand(st: State, api: Siege, dt: number): void {
   }
   const h = st.hand;
   if (!h) return;
+  // (Not over a new area's name, and its time not spent under it.)
+  if (seaOf(st.stage)?.discovering) return void (h.el.hidden = true);
   h.t += dt;
   if (h.t > HAND || !api.boomHolds() || !voyage?.helm || !layer) {
     h.el.remove();
@@ -184,7 +186,7 @@ function drawHand(st: State, api: Siege, dt: number): void {
   const over = eye ? eyeToScreen(eye, [top.x, top.y, top.z], w, ht) : null;
   const up = !!over && over[1] < 70;
   const at = up && eye ? eyeToScreen(eye, [top.x, top.y - 6, top.z], w, ht) : over;
-  const on = !!at && at[0] > 0 && at[0] < w && at[1] > 0 && at[1] < ht;
+  const on = !!at && at[0] > 0 && at[0] < w && at[1] > (onPage('lc-foe-bar-up') ? 90 : 0) && at[1] < ht;
   h.el.hidden = !on;
   h.el.classList.toggle('lc-guide-hand-up', up);
   if (at && on) h.el.style.transform = `translate(${Math.round(at[0] - 28)}px, ${Math.round(up ? at[1] + 6 : at[1] - 56)}px)`;

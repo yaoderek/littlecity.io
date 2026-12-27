@@ -402,7 +402,9 @@ const SAILS: readonly string[] = ['bring-home', 'sail-out'];
 export function sailTodos(f: Facts): TodoLine[] {
   const at = f.sailAt;
   if (!at) return [];
-  const s = STOPS.find((q) => SAILS.includes(q.id) && (q.want?.(f) ?? true) && !q.done(f));
+  // (Home 41) The first errand stands till it is done itself: coins fished up at the harbour's mouth had ended it, and nothing led on.
+  const open = (q: TodoStop): boolean => !q.done(f) || (q.id === 'bring-home' && !!f.errand && f.yards === 0);
+  const s = STOPS.find((q) => SAILS.includes(q.id) && (q.want?.(f) ?? true) && open(q));
   return s ? [{ id: s.id, text: s.text(f), picture: 'lighthouse', at }] : [];
 }
 

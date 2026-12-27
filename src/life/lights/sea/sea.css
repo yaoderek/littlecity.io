@@ -226,6 +226,9 @@
     visibility 0s linear 0s;
 }
 
+/* Something is said in its place: gone at once. */
+.lc-job-hint.lc-sea-keys.lc-sea-keys-cut { transition: none; }
+
 /* A kit crate's tag (order 04): its name and price over the crate on the pier, on a short stalk (`--lift`,
    at most 40 px with its lean: Sea 16i, tag-spots.ts), so no tag lies over another, a ship or a bubble. */
 .lc-sea-bubble.lc-sea-tag {

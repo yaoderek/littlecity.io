@@ -629,14 +629,15 @@ export function createGuide(o: {
     return (roadFact = { joined, to: null });
   };
   /** (Slice 04) The nearest thing in the mist worth sailing to from home: a wreck not yet sailed through, a dead lighthouse. */
-  let sailAt: { x: number; z: number } | null = null;
+  let sailAt: { x: number; z: number } | null = null, errand = false;
   const sailNow = (e: Empire): Facts['sailTo'] => {
     const fire = o.source.fire;
     const list = findsOf(o.stage)?.finds ?? [];
     if (!fire || !list.length) return undefined;
     const done = e.finds();
     // (Home 32) Found in an earlier sitting (or an older save): she has brought something home already.
-    if (done.salvaged.length || done.relit.length) seen.add('brought');
+    errand = !done.salvaged.length && !done.relit.length;
+    if (!errand) seen.add('brought');
     let best: Facts['sailTo'] = null, bd = Infinity;
     sailAt = null;
     for (const f of list) {
@@ -736,6 +737,7 @@ export function createGuide(o: {
       bakeries: producers.filter((p) => p.kind === 'bakery').length,
       sailTo: sailNow(e),
       sailAt,
+      errand,
       atHelm: helm,
       trader: e.traderHere() !== null,
       raid: e.raiding !== null,

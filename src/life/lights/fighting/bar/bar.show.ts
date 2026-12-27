@@ -418,7 +418,9 @@ export default defineSystem<State>({
       st.close = false;
     }
     const holding = st.now < st.hold;
-    const foes = all.filter((f) => f.parts || f.ships?.some((s) => !s.sunk));
+    // (A new area's name stands alone a moment: the bar comes after it, at once if she is fired at.)
+    const sea = seaOf(st.stage), named = !!sea?.discovering && !sea.underFire;
+    const foes = named ? [] : all.filter((f) => f.parts || f.ships?.some((s) => !s.sunk));
     const up = chooseFoes(foes, her, target, st.had);
     const first = up[0] ?? null;
     document.documentElement.classList.toggle('lc-foe-bar-up', !!first || holding);

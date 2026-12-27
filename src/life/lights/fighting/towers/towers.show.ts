@@ -50,7 +50,7 @@ import { lookingFrom } from '../sight';
 import { appView, rough } from '../../view';
 import lines from './towers.lines';
 import towers, { TOWER, type Towers } from './towers.rules';
-import { seaLayer } from '@/life/page';
+import { onPage, seaLayer } from '@/life/page';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Columns from the middle of the view within which a tower's beacon and banner are drawn. */
@@ -333,6 +333,8 @@ function drawHand(st: State, api: Towers, dt: number): void {
   }
   const h = st.hand;
   if (!h) return;
+  // (Not over a new area's name, and its time not spent under it.)
+  if (seaOf(st.stage)?.discovering) return void (h.el.hidden = true);
   h.t += dt;
   const d = st.drawn.get(h.id);
   if (h.t > HAND || api.taken(h.id) || !voyage?.helm || !layer) {
@@ -348,7 +350,7 @@ function drawHand(st: State, api: Towers, dt: number): void {
   // near the screen's top, from below at its foot, the glove turned up (the guide's own way: guide.css).
   const up = !!over && over[1] < 70;
   const at = up && top && eye ? eyeToScreen(eye, [top.x, top.y - 3.2, top.z], w, ht) : over;
-  const on = !!at && at[0] > 0 && at[0] < w && at[1] > 0 && at[1] < ht;
+  const on = !!at && at[0] > 0 && at[0] < w && at[1] > (onPage('lc-foe-bar-up') ? 90 : 0) && at[1] < ht;
   h.el.hidden = !on;
   h.el.classList.toggle('lc-guide-hand-up', up);
   if (at && on) h.el.style.transform = `translate(${Math.round(at[0] - 28)}px, ${Math.round(up ? at[1] + 6 : at[1] - 56)}px)`;

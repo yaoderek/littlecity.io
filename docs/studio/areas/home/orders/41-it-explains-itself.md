@@ -92,3 +92,16 @@ Left alone: "Build a ship" clicked says nothing while a passing line is up (one 
 6. The Ironclad's price ran to the edges of its button. Mended.
 
 Clear as they are: the Firecracker from Unlock to Build, the slip's time, "Wren is launched · Take the helm", "E Take her helm?", her first rocket; a wreck's find ("E Put it on") and the mission after it; the Graphics menu (Auto and what it chose, the tick, the town changing behind it); a new area (its name, the gold, what the town earns more, "2 of 45 areas"); a mission's place on the helm's map; a race's start and "Race called off".
+
+## The mortar, the end of a race, and a new game in the rebuilt world (2026-12-27; `mortar`, `race-1`, `firecracker`, `ashore-chest`, `ashore-hermit`, `ashore-village`, `new`, `set-sail`), worst first
+
+1. The first voyage lost its goal after eight seconds: the coins afloat at the harbour's mouth counted as "brought home", and "There's a dark lighthouse out in the mist" and its pin went, with nothing after them. Mended: at the helm the errand stands till a wreck is emptied or a beacon lit.
+2. "You need a fishing net: right-click your ship, then Shop", said at the helm, where a right-click does nothing. Mended: "B, then Shop", there and under the helm's Missions.
+3. Two or three things at the foot of the helm's view: the keys, a passing line, "E Open the chest". Mended: one at a time. A passing line takes the keys' place; it waits while an answer or the first "W to sail" is there; "E ..." stands over her hull's bar.
+4. A new area's name over a foe's bar and the pointing hand, under a race's count and under its result. Mended: bar and hand wait for the name (the first shot brings the bar at once), the name waits for the count and the card. The hand never lies on the bar.
+5. The mortar and the glider: "Frigate or galleon only", but an ironclad takes them too. Mended.
+6. In the Shop and on the Ship tab a price too dear was only grey. Mended: what is short is red, as at the shipyard.
+
+Clear as they are: the mortar's ring and "Mortar · click", the blast, "Tower taken"; a race to its end (place, times, the next medal, E Close, R Again); the chest, the hermit's chart and the village's rockets; the new game up to the boat's mend (house, house, tree, new land, stall, 50 gold).
+
+Proposal, not built (the pin is Sea's): the pin of a mission points straight at the place. The very first one, the dark lighthouse, lies over her own island's hill, to the left, while the harbour opens ahead: who follows it turns into the shore. It could point along the water to the first turning, with the distance as now.

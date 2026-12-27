@@ -49,7 +49,10 @@
 .lc-dock-ico { display: inline-flex; line-height: 0; }
 .lc-dock-ico svg { width: 14px; height: 14px; }
 .lc-dock-cost.lc-shake { animation: lc-shake 0.34s ease-in-out; color: var(--lc-refuse); }
-.lc-dock-buy[aria-disabled='true'] { opacity: 0.55; }
+/* Too dear: faded, and the half she is short of is red (as at the shipyard, ./shipyard.css). */
+.lc-dock-card .lc-dock-buy[aria-disabled='true'] { opacity: 1; border-color: color-mix(in srgb, var(--lc-ink) 50%, transparent); }
+.lc-dock-buy[aria-disabled='true'] .lc-dock-buy-word, .lc-dock-buy[aria-disabled='true'] .lc-dock-cost:not(.lc-dock-few), .lc-dock-buy[aria-disabled='true'] .lc-dock-ico { opacity: 0.55; }
+.lc-dock-buy .lc-dock-few { color: #c4412d; }
 
 /* Fleet: the one rule over the list; a row a ship: her hull, her name, where she is; her kind; her three upgrades as
    pips under their words; Take the helm and Upgrade. */
