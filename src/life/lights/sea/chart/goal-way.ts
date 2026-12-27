@@ -50,7 +50,8 @@ export class GoalWay {
   private turning: number | null = null;
   private straight = false;
 
-  constructor(readonly goal: P2, readonly solid: Solid) {
+  /** `reach`: how near the place she must come (columns), as near as the water lets her. Left out: to its shore. */
+  constructor(readonly goal: P2, readonly solid: Solid, readonly reach = Infinity) {
     const gx = Math.floor(goal.x), gz = Math.floor(goal.z), n = this.n;
     for (let z = Math.max(0, gz - INLAND); z <= Math.min(n - 1, gz + INLAND); z++)
       for (let x = Math.max(0, gx - INLAND); x <= Math.min(n - 1, gx + INLAND); x++) {
@@ -82,7 +83,8 @@ export class GoalWay {
     let k = 0;
     while (k < this.shores.length && this.cost[this.shores[k]!.c]) k++;
     if (k >= this.shores.length) return false;
-    this.shore = this.shores[k]!.d + SHORE;
+    const near = this.shores[k]!.d;
+    this.shore = Math.min(near + SHORE, Math.max(near + 0.5, this.reach));
     const all: number[] = [];
     for (; k < this.shores.length && this.shores[k]!.d <= this.shore; k++) if (!this.cost[this.shores[k]!.c]) all.push(this.shores[k]!.c);
     // (All one ring: a few columns nearer or further on the same shore are nothing.)

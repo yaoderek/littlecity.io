@@ -2,7 +2,7 @@
 // place lies, and how far it is; where the place is in the view, the pin stands over it. Owner: Sea.
 //
 // The chosen one is the nearest, or the one she clicked in the Missions or on the map (./goals.ts). It only points:
-// nothing while she is fired at, in a race, a film or a flight, nothing once she is there, and nothing while the world map is up.
+// nothing while she is fired at, in a race, a film or a flight, nothing once she is there (a find: once it is offered), and nothing while the world map is up.
 //
 // (Sea 52) It points along the water, not over the land: to the next turning of the way there (./goal-way.ts), at the
 // edge of the view on the line she would sail there, until the place is in sight over open water. The distance is
@@ -11,8 +11,10 @@
 import { SEA_Y } from '@/core/grid';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { appView } from '@/life/lights/view';
+import { findsOf } from '@/life/lights/finds/finds';
 import { seaLayer, theOne } from '@/life/page';
 import type { EyePose } from '@/render/api';
+import { FIND_REACH } from '@/world/big/finds';
 import { eyeToScreen } from '../eye';
 import { raceNow } from '../race/race';
 import { seaOf } from '../show';
@@ -20,8 +22,8 @@ import lines from './chart.lines';
 import { GoalWay, MOVED } from './goal-way';
 import { goalsOf, pinSvg, tipTo, type Goal } from './goals';
 
-/** Columns from the place within which nothing points any more; metres a column is said to be; seconds between reads; the room kept at the edges (CSS pixels). */
-const ARROW = { there: 12, metres: 4, every: 0.3, side: 40, top: 96, bottom: 150 } as const;
+/** Columns from the place within which nothing points any more; how near a find the way to it leads (as her own course does, src/empire/voyage/voyage.ts); metres a column is said to be; seconds between reads; the room kept at the edges (CSS pixels). */
+const ARROW = { there: 12, find: FIND_REACH - 1.5, metres: 4, every: 0.3, side: 40, top: 96, bottom: 150 } as const;
 /** The room under a pin that points along the water, and the low corners it keeps out of (CSS pixels): the chart's, the keys'. */
 const FOOT = { up: 90, wide: 190, high: 150 } as const;
 /** Seconds the pin takes to glide most of the way to where it points now. */
@@ -98,6 +100,8 @@ interface State {
   pin: SVGElement | null;
   far: HTMLElement | null;
   goal: Goal | null;
+  /** The goal is a find (a dark lighthouse, a wreck): it is pointed at till she has come within its reach and is offered it. */
+  find: boolean;
   readIn: number;
   /** The way to it over the water, and one being laid to take its place (the place moved, a pier was built). */
   way: GoalWay | null;
@@ -111,6 +115,9 @@ interface State {
   drawn: string;
 }
 
+/** A find she has reached is the place. */
+const isAt = (f: { x: number; z: number } | null, g: Goal): boolean => !!f && f.x + 0.5 === g.x && f.z + 0.5 === g.z;
+
 /** Adds to `off` what keeps the pin where it stood as where it points changes from `was` to `now`. */
 function glide(off: State['off'], was: At, now: At): void {
   off.x += was.x - now.x;
@@ -122,7 +129,7 @@ function glide(off: State['off'], was: At, now: At): void {
 export default defineSystem<State>({
   id: 'lights.sea.goal-arrow',
   order: 48,
-  create: (ctx) => ({ stage: ctx.stage, el: null, pin: null, far: null, goal: null, readIn: 0, way: null, next: null, to: null, off: { x: 0, y: 0, turn: 0 }, cards: [], at: null, drawn: '' }),
+  create: (ctx) => ({ stage: ctx.stage, el: null, pin: null, far: null, goal: null, find: false, readIn: 0, way: null, next: null, to: null, off: { x: 0, y: 0, turn: 0 }, cards: [], at: null, drawn: '' }),
   update(st, dt) {
     if (typeof document === 'undefined') return;
     const sea = seaOf(st.stage), v = sea?.voyage, view = appView(), eye = (view?.getEyeCamera?.() ?? null) as EyePose | null;
@@ -145,9 +152,11 @@ export default defineSystem<State>({
       st.goal = steering ? (goalsOf(st.stage, v.boat)[0] ?? null) : null;
       if (st.goal) {
         const g = st.goal, solid = v!.solid;
-        const fits = (way: GoalWay | null): boolean => !!way && way.solid === solid && Math.hypot(way.goal.x - g.x, way.goal.z - g.z) <= MOVED;
+        st.find = !!findsOf(st.stage)?.finds.some((f) => f.x + 0.5 === g.x && f.z + 0.5 === g.z);
+        const reach = st.find ? ARROW.find : Infinity;
+        const fits = (way: GoalWay | null): boolean => !!way && way.solid === solid && way.reach === reach && Math.hypot(way.goal.x - g.x, way.goal.z - g.z) <= MOVED;
         if (id !== g.id && !fits(st.way)) st.way = null;
-        if (!fits(st.way) && !fits(st.next)) st.next = new GoalWay({ x: g.x, z: g.z }, solid);
+        if (!fits(st.way) && !fits(st.next)) st.next = new GoalWay({ x: g.x, z: g.z }, solid, reach);
         st.cards = cardsOn(view!.canvas!);
         st.to = st.way?.from(v!.boat, g) ?? null;
         const now = stand();
@@ -163,7 +172,8 @@ export default defineSystem<State>({
       } else st.way?.lay(v!.boat);
     }
     const g = steering ? st.goal : null, d = g ? Math.hypot(g.x - v!.boat.x, g.z - v!.boat.z) : 0, at = g ? stand() : null;
-    if (!g || !at || d < ARROW.there) {
+    const there = !!g && (st.find ? d < FIND_REACH || isAt(v!.reached, g) : d < ARROW.there);
+    if (!g || !at || there) {
       st.at = null;
       if (st.el && !st.el.hidden) st.el.hidden = true;
       return;
