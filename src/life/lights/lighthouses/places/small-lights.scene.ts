@@ -8,6 +8,6 @@ export default defineScene({
   name: 'The small lights: Firstlight on its headland',
   sees: 'By day, at the helm off Firstlight: the dead tower on its rock at the end of a green island, the keeper’s cottage shut up over a cove, a boat drawn up. Sail in and light it: the windows go on, the washing is out, and the keeper comes out to look at the sea.',
   from: 'voyage',
-  make: (kit) => before(kit, 1, 'day', 0.3),
+  make: (kit) => before(kit, 1, 'day', 0.3, [], { off: 19, round: 0.55 }),
   up: (lc) => void lc.sea?.takeHelm(),
 });

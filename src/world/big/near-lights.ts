@@ -46,6 +46,8 @@ const NEIGHBOURS: readonly { kind: string; least: number }[] = [
 ];
 /** Columns from a goal within which a bare island is in its view; water kept round an island: to other land, to a find or the seaway. */
 const VIEW = 38, GAP = 3, CLEAR = 3;
+/** A light's island that finds no room so is tried once more: this near to other land and further off. */
+const TIGHT = { gap: 2, shift: 24 };
 /** How far an island may be shifted to fit (columns). */
 const SHIFT = 16;
 /** No nearer a light is worth lying (columns): well within reach of it (FIND_REACH, 6). */
@@ -77,7 +79,7 @@ export function composeLights(o: ComposeInput): number {
   const done = new Set<number>([plan.landing.land, plan.capital.land, ...(plan.towns ?? []).map((t) => t.landmass), ...(plan.nations ?? []).map((n) => n.landmass), ...plan.lands.filter((l) => l.theirs).map((l) => l.id)]);
 
   /** Lays `kind` in place of landmass `land`, its middle as near (tx, tz) as it fits, its front to (fx, fz). */
-  const relay = (land: PlanLand, kind: string, tx: number, tz: number, fx: number, fz: number, n?: number): (LightPlace & { middle: { x: number; z: number } }) | null => {
+  const relay = (land: PlanLand, kind: string, tx: number, tz: number, fx: number, fz: number, n?: number, gap = GAP, shift = SHIFT): (LightPlace & { middle: { x: number; z: number } }) | null => {
     const p: LightIsle = nearPlace(kind);
     const finds = plan.finds.filter((f) => f.landmass === land.id || Math.hypot(f.x - tx, f.z - tz) < 40);
     const ruins = finds.filter((f) => f.landmass === land.id && f.kind === 'ruin' && f.cells?.length);
@@ -91,7 +93,7 @@ export function composeLights(o: ComposeInput): number {
     for (const l of lights) if (l.n !== n) keep.push({ x: l.off.x, z: l.off.z, r: CLEAR + 1 });
     const other = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size && owner[x + z * size]! >= 0 && owner[x + z * size] !== land.id && height[x + z * size]! > 0;
     const first = turnToward(fx, fz);
-    for (let r = 0; r <= SHIFT; r += 2) {
+    for (let r = 0; r <= shift; r += 2) {
       for (const turn of [first, (first + 1) % 4, (first + 3) % 4, (first + 2) % 4]) {
         const flat = layNear(kind, turn);
         // The columns of land with water beside them: enough to ask what lies near it.
@@ -112,7 +114,7 @@ export function composeLights(o: ComposeInput): number {
 
     function fits(x: number, z: number): boolean {
       if (x < o.margin || z < o.margin || x >= size - o.margin || z >= size - o.margin) return false;
-      for (let dz = -GAP; dz <= GAP; dz++) for (let dx = -GAP; dx <= GAP; dx++) if (other(x + dx, z + dz)) return false;
+      for (let dz = -gap; dz <= gap; dz++) for (let dx = -gap; dx <= gap; dx++) if (other(x + dx, z + dz)) return false;
       return keep.every((q) => Math.hypot(q.x - x, q.z - z) >= q.r);
     }
   };
@@ -175,7 +177,8 @@ export function composeLights(o: ComposeInput): number {
     const kind = LIGHT_ISLES[l.n], land = plan.lands[l.landmass];
     if (!kind || !land || done.has(land.id)) continue;
     const was = { x: l.x, z: l.z };
-    const laid = relay(land, kind, l.x, l.z, l.off.x - l.x, l.off.z - l.z, l.n);
+    const [fx, fz] = [l.off.x - l.x, l.off.z - l.z];
+    const laid = relay(land, kind, l.x, l.z, fx, fz, l.n) ?? relay(land, kind, l.x, l.z, fx, fz, l.n, TIGHT.gap, TIGHT.shift);
     if (!laid) continue;
     const { middle, ...at } = laid;
     [l.x, l.z] = [middle.x, middle.z];
