@@ -3,7 +3,8 @@
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { resolveShape } from '@/resolve/index';
-import { RECORD_VERSION } from '@/world/big/save';
+import { LANDING } from '@/world/big/empire-world';
+import { RECORD_VERSION, toRecord } from '@/world/big/save';
 import { setBuildGate } from '@/world/world';
 import type { ShapePlan } from '@/resolve/plan';
 import { UNREAD } from './shelf';
@@ -69,6 +70,14 @@ describe('the Empire shell', () => {
     runLights(n, n.world, seen(n), () => {}, () => 9);
     await settle();
     expect(newer.rows.get('main')).toEqual({ id: 'main', v: RECORD_VERSION + 1 });
+  });
+  test('(Platform 37) an Empire of a landing this build does not know is a newer one: never laid on another world and saved so', async () => {
+    const shelf = memoryShelf(), b = (await bootLights(params('empire=1&seed=7'), 1, async () => memoryShelf()))!;
+    const rec = toRecord('main', b.world, b.plan.size, b.seen, { ...b.state, landing: LANDING + 1 }, 1);
+    shelf.rows.set('main', { ...rec, v: 2 });
+    const n = (await bootLights(params('empire=1'), 2, async () => shelf))!;
+    expect([n.keeps, n.shelf]).toEqual([false, null]);
+    expect(shelf.rows.get('main')).toEqual({ ...rec, v: 2 });
   });
 });
 

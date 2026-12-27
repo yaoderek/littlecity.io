@@ -269,6 +269,8 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
     const before = await shelf.get(`${save}.prev`), was = readRecord(before);
     if (was.ok && (await shelf.put({ ...(rec as Record<string, unknown>), id: `${save}.kept.${now}` }))) [rec, read] = [before, was];
   }
+  // (Platform 37) A landing this build does not know would be read as 1, and her town laid on another world's ground.
+  if (read.ok && typeof read.state.landing === 'number' && read.state.landing > LANDING) read = { ok: false, why: 'newer' };
   if (!read.ok) {
     if (read.why === 'newer') {
       // Never written over: opened as a throwaway beside it.

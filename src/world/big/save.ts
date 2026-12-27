@@ -25,13 +25,15 @@ import { CHART_SIZE_4, NEAR_SIZE } from './chart';
 import { RIDGE_TOP } from './geography/ridges';
 
 /** This code reads records of every version up to this one. */
-export const RECORD_VERSION = 2;
+export const RECORD_VERSION = 3;
 /**
  * (World 17) The version a record is written as: 2 for an Empire of landing 8 on, whose number a build before it reads as
  * landing 1 (it would lay her town on another world's ground and save it so); at 2 that build leaves it untouched. An
- * older Empire is written as it always was.
+ * older Empire is written as it always was. (Platform 37) 3 from landing 15 on, for the same reason: the build of landing
+ * 14 reads up to 2. A build from this one on also refuses a landing it does not know (src/app/lights.ts), so the next
+ * number needs no new version.
  */
-const versionOf = (state: Record<string, unknown>): number => (typeof state.landing === 'number' && state.landing >= 8 ? 2 : 1);
+const versionOf = (state: Record<string, unknown>): number => (typeof state.landing !== 'number' || state.landing < 8 ? 1 : state.landing < 15 ? 2 : 3);
 
 export interface EmpireRecord {
   v: number;

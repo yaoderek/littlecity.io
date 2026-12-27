@@ -8,6 +8,11 @@ import { generateEmpireWorld } from './empire-world';
 afterAll(() => setMapSize(48));
 
 describe('the empire world', () => {
+  // (Platform 37) v178 went out with landing 14: a game begun there keeps its land, a town short or not.
+  test('start 8 is a town short at landing 14 for good, and never from 15 on', () => {
+    expect(generateEmpireWorld(8, { landing: 14 }).plan.towns).toHaveLength(2);
+    expect(generateEmpireWorld(8, { landing: 15 }).plan.towns).toHaveLength(3);
+  }, 60_000);
   test('the same seed makes the same world', () => {
     const a = generateEmpireWorld(9), b = generateEmpireWorld(9);
     expect(Buffer.from(a.terrain.height).equals(Buffer.from(b.terrain.height))).toBe(true);

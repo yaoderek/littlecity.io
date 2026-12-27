@@ -166,6 +166,8 @@ export interface ReserveInput {
   margins: { near: number; far: number };
   /** (World 21) How many of the towns, the first first, are composed (./near-places.ts), each with the islands round it: none before landing 11. */
   composed?: number;
+  /** (Platform 37, landing 15) The last town is looked for in more places before it is given up. */
+  longer?: boolean;
   /** The towns grown by earlier tries at this world, by town seed: the same seed is the same island and the same town. */
   grown?: Map<number, ReturnType<typeof growOn>>;
 }
@@ -320,7 +322,7 @@ export function reserveTowns(o: ReserveInput): Reserved[] {
     const [lo, hi] = first ? FIRST_TOWN_SHARE : LATER_TOWN_SHARE;
     const margin = first ? o.margins.near : o.margins.far;
     let made: Reserved | null = null;
-    for (let k = 0; !made && k < 400; k++) {
+    for (let k = 0, most = o.longer && i === 2 ? 4000 : 400; !made && k < most; k++) {
       const s = randRange(lo + 0.004, hi - 0.004, seed, 'town-s', i, k);
       const a = randRange(-0.45, Math.PI / 2 + 0.45, seed, 'town-a', i, k);
       const r = o.home.r + s * (o.home.far - o.home.r);
