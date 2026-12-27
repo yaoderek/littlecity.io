@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global setTimeout, performance, requestAnimationFrame */
+/* global setTimeout, performance */
 // A new game played far (Platform 37), on the page, headless: from her helm by the town, sailed with the keys along the way a merchant
 // would take, through area after area to a wonder; its guards sunk by the rules, its light lit with E, home again and a raid.
 //   tools/turn.sh gpu node tools/hunt-far.mjs 7 [11 …] [--to world-tree] [--scene raid-waits] [--shots .context/far]
