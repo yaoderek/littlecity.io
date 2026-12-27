@@ -32,7 +32,7 @@ for (const f of fs.readdirSync(folder).filter((q) => q.endsWith('.save') && (!fl
     await page.evaluate(async ([r, b64]) => {
       const seenOf = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       await new Promise((go, no) => { const o = indexedDB.open('little-city-lights', 1); o.onupgradeneeded = () => o.result.createObjectStore('empires', { keyPath: 'id' }); o.onerror = no; o.onsuccess = () => { const t = o.result.transaction('empires', 'readwrite'); t.objectStore('empires').put({ ...r, seen: seenOf }); t.oncomplete = () => { o.result.close(); go(); }; t.onerror = no; }; });
-    }, [rest, Buffer.from(seen).toString('base64')]);
+    }, [rest, globalThis.Buffer.from(seen).toString('base64')]);
     const was = rec.blocks.filter((b) => b[4] >= base && !laid.some(([a, z]) => b[4] >= a && b[4] < z)).map((b) => `${b[0]} ${b[1]} ${b[2]} ${b[3]} ${b[6] ?? 0}`).sort();
     await up();
     const a = await is();
