@@ -2,6 +2,7 @@
 // lettering; the dark of a storm. And, for someone who asks for less motion, the last picture fading into the next.
 // Only transforms and opacity change as it plays. Owner: Slice.
 
+import { keyCap } from '../ask/ask';
 import './films.css';
 
 export interface Overlay {
@@ -26,7 +27,7 @@ export function mountOverlay(parent: HTMLElement, font: string, skipWord: string
   name.setAttribute('role', 'status');
   const skip = document.createElement('div');
   skip.className = 'lc-film-skip';
-  skip.textContent = skipWord;
+  skip.append(keyCap('E'), skipWord);
   root.append(name, skip);
   parent.appendChild(root);
   const under = (cls: string, el: HTMLElement = document.createElement('div')): HTMLElement => {

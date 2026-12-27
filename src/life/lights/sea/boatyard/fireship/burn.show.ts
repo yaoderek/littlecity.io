@@ -12,6 +12,7 @@ import { fireLobeMesh, smokeMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
 import { Fx } from '../../acts/gun.show';
+import { readySmall } from '@/life/lights/fighting/blast/small/small.show';
 import { smallNuke } from '../../mortar/mortar.show';
 import { seaOf } from '../../show';
 import burn, { BURN, type Blaze } from './burn.rules';
@@ -45,6 +46,7 @@ export default defineSystem<State>({
         }, 0.08);
       }
     }
+    if (b.lit !== null) readySmall(st.stage);
     if (b.lit === null || (st.next -= dt) > 0) return;
     const id = seaOf(st.stage)?.voyage?.craft.ship, d = typeof id === 'number' ? drawnHull(st.stage, id) : null;
     if (!d) return;

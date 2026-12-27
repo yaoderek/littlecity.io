@@ -72,6 +72,8 @@ export interface Passing {
   shown(): readonly { key: string; text: string }[];
   /** All of them gone, or (`which`) those of some keys. */
   clear(which?: (key: string) => boolean): void;
+  /** (Fighting 41) Those of some keys, showing or waiting, taken off to be said later. */
+  take(which: (key: string) => boolean): PassLine[];
 }
 
 export function mountPassing(parent: HTMLElement, make: () => HTMLElement, gap = 6): Passing {
@@ -135,6 +137,11 @@ export function mountPassing(parent: HTMLElement, make: () => HTMLElement, gap =
       if (waiting.length && (lines.length < PASS_MOST || lines[0]!.age >= PASS_SEEN)) api.say(waiting.shift()!);
     },
     shown: () => lines.map((q) => ({ key: q.key, text: q.text })),
+    take(which) {
+      const all = [...lines, ...waiting].filter((l) => which(l.key)).map(({ key, text, life }) => ({ key, text, ...(life === undefined ? {} : { life }) }));
+      api.clear(which);
+      return all;
+    },
     clear(which = () => true) {
       for (let i = waiting.length - 1; i >= 0; i--) if (which(waiting[i]!.key)) waiting.splice(i, 1);
       for (const q of lines.filter((l) => which(l.key))) drop(q);

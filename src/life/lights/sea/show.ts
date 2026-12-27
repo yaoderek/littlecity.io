@@ -74,10 +74,10 @@ export interface SeaShow {
   /** (Sea 46) Lifts the mist round a place for good. */
   look?(x: number, z: number, r: number): void;
   /**
-   * (Sea 49) The chart's areas (./areas): `open` takes the haze off these columns of the light field for good, `share` how
-   * much of an area has been seen. Left out: none here.
+   * (Sea 49) The chart's areas (./areas): `open` takes the haze off these columns of the light field for good, `been`
+   * whether she had sailed in one before (./areas/sailed.ts). Left out: none here.
    */
-  areas?: { readonly map: AreaMap; open(columns: Uint32Array, a: number, b: number): void; share(i: number): number };
+  areas?: { readonly map: AreaMap; open(columns: Uint32Array, a: number, b: number): void; been(i: number): boolean };
   /** (Sea 49) A new area's name stands on the view: no film begins. */
   discovering?: boolean;
   /** (Slice 06) A foe near her is firing now: no film begins (../films/calm.ts). */
