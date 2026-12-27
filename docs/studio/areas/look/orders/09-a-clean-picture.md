@@ -70,3 +70,26 @@ Causes: a lamp wrote the same glow (1) as a coin flying to the count, which is d
 is over it (OWN_LIGHT, composite.ts). The cloud's tone from above was read at each roof's own place; it is read where the look meets the sea.
 Open: the flock (storm, film-storm). For about a second after the film cuts, the Upside-Down City is drawn from its coarse tile, which is made
 to be seen from above and has no underside. It wants the film to say where it is about to look (`expectAt`), or that tile kept fine: Platform's.
+
+## The second round: the wonders, the towns, the small lighthouses, the near islands (v178), worst first
+
+1. Otter Reef stands in a hard-edged, muddy brown patch, white cut-out rims round its stones (ashore-chest, place-reef).
+2. "New area discovered" lies over the very place it names (penmarsh, islands-near, small-lights).
+3. The falls of the Floating Isles are plain blue posts, a few pale sticks on them (floating-isles).
+4. The lamps of the wonders' films are flat yellow discs nearly a column wide (babel, sky-village by night).
+5. White pads with a pen line round wrecks, small rocks and sea stacks: bright violet cut-outs by night (small-lights, haverstock).
+6. Bare tan squares cut into the green along a cliff's edge (haverstock, left; salmon at dusk).
+7. Near clouds: huge see-through discs with a drawn edge, flat facets (upside-down, floating-isles, sky-village by day).
+8. Woods and orchards are one black mass by night away from a lamp (ashore-village, light-duel).
+9. Coins on the water go brown at dusk (haverstock, ashore-bones).
+10. The lighthouse beam's foot is a hard pale wedge on the water by night (haverstock, islands-near).
+11. A far wonder's outline ends in square steps in the sky just over the horizon (islands-near on a phone held sideways).
+
+## Result, part 4
+
+Mended: 1 to 6. The land's shape, its heights and what stands on it are untouched: only colours, meshes that lie on it, and what its rock's tops
+are drawn as. The title: agreed with Home 41, its place and look here, when it comes and what waits for it theirs.
+New: `surf` (parts/lights/surf.ts), white water round a small rock in the sea's own ink. Trap: anything lying on the water in another ink gets a
+pen line round it.
+For others: in `star-fortress` and `sea-wall` her boat is sunk within about eight seconds of the scene opening if nobody steers (Fighting).
+In German "Reparieren" is wider than its round button on a phone (Platform 35).

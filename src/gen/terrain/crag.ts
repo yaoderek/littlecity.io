@@ -215,7 +215,9 @@ export class Crag {
     else level = Math.max(1, this.nearest(bx, bz, mid) + (r < 0.09 ? 1 : r > 0.95 ? -1 : 0));
     // What grows goes by the ledge, not the block: one level of one neighbourhood is all grass, all heather or all stone.
     const g = rand(this.seed, 'grows', Math.floor((bx + bz) / 20), Math.floor((bx - bz) / 20), level);
-    const look = g > 0.8 - level * 0.012 ? BARE : g < 0.2 + level * 0.012 ? HEATHER : GRASS;
+    let look = g > 0.8 - level * 0.012 ? BARE : g < 0.2 + level * 0.012 ? HEATHER : GRASS;
+    // (Look 09) Level with a green meadow it is that meadow's own edge: a bare or a purple square there looked cut into the grass.
+    if (look !== GRASS && this.byMeadow(bx, bz, w, d, level)) look = GRASS;
     for (let z = bz; z < bz + d; z++) for (let x = bx; x < bx + w; x++) {
       if (!this.is(x, z)) continue;
       const i = this.i(x, z), h = levelAt(t, x, z);
@@ -226,6 +228,15 @@ export class Crag {
       top[i] = at < h && this.byGround(x, z) ? h : floor > 0 ? Math.min(at, Math.max(h, floor)) : at;
       grows[i] = look;
     }
+  }
+
+  /** Whether green ground at `level` lies within two columns of a block (one alone may be a bare spot of that meadow's own). */
+  private byMeadow(bx: number, bz: number, w: number, d: number, level: number): boolean {
+    const { t } = this;
+    for (let z = bz - 2; z < bz + d + 2; z++) for (let x = bx - 2; x < bx + w + 2; x++) {
+      if (inColumnBounds(x, z) && t.height[columnIndex(x, z)] === level && t.material[columnIndex(x, z)] === MAT.grass) return true;
+    }
+    return false;
   }
 
   /** The highest level of what she built or dug right beside a column, 0 for none. */

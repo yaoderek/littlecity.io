@@ -31,9 +31,10 @@ import { compose, rotationX, rotationY, rotationZ, scaling, translation, type Ve
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { drawHull, hullShape, spar, stick } from '@/parts/actors/boats/hull';
 import { fishingBoatSpec } from '@/parts/actors/boats/fishing-boat.part';
-import { ball, flatRing } from '@/parts/actors/kit';
+import { ball } from '@/parts/actors/kit';
 import { mound, tube } from '@/parts/ground/kit';
 import { PALETTE, RAMPS } from '@/style/palette';
+import { surf } from './surf';
 import { MIST } from '@/gen/airborne';
 import { cached, lyingSoft } from './art';
 import { LIGHTS_LOOK as E } from './look';
@@ -123,10 +124,9 @@ export function reefMesh(): MeshData {
     stone(b, 0.55, 0.14, 0.35, 0.16, 0.1, 9);
     stone(b, -0.3, 0.12, -0.9, 0.18, 0.09, 11);
     rocks.slice(0, 5).forEach(([x, z, r], i) => weed(b, x, z, r * 0.9, i + 40));
-    // Foam where the swell breaks round the rocks: flat pale rings on the water.
-    b.setColor(F.foam).setPattern(PATTERN.foam).setInk('foam');
+    // Foam where the swell breaks round the rocks.
     for (const [x, z, r] of [[0, -0.2, 0.62], [0.55, 0.35, 0.48], [-0.3, -0.9, 0.5], [0.75, -0.6, 0.36]] as const) {
-      b.at(translation(x, 0.012, z), () => flatRing(b, 0, r * 0.95, r * 1.18, 14));
+      surf(b, x, 0, z, r * 1.02, x * 7 + z * 3);
     }
     return b.build();
   });
@@ -546,8 +546,7 @@ export function reefFootMesh(look: number): MeshData {
     b.setColor(F.reef).setPattern(PATTERN.rock).setInk('rocks');
     reefFootRocks(k).forEach(([x, z, r], i) => stone(b, x, -0.05, z, r, 0.1, k * 5 + i + 50));
     weed(b, 0, 0, 0.55, k + 60);
-    b.setColor(F.foam).setPattern(PATTERN.foam).setInk('foam');
-    flatRing(b, 0.012, 0.6, 0.82, 16);
+    surf(b, 0, 0, 0, 0.72, k * 2.3);
     return b.build();
   });
 }

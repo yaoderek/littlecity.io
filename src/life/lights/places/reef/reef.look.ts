@@ -4,8 +4,8 @@
 // hull. Its look is drawn here over it, one still mesh in the world's own frame, from the world's heights in the
 // reef's box (so it follows the place however it was turned):
 //
-//   the water    one sheet over the reef and round it. On the rock it is the awash top: pale turquoise just over the
-//                land, the wet rock's own back breaking through it in slow patches. At its rim it pours off to the
+//   the water    one sheet over the reef and round it. On the rock it is the awash top: clear pale turquoise just
+//                over the land, the dark rock under it seen through it in slow soft patches (Look 09). At its rim it pours off to the
 //                sea, whitening at its foot. Round the rock, on the sea, a band of clear turquoise shallows fading
 //                out to the sea's blue; inside the reef, where the water is widest (the ways through), it deepens to
 //                a darker blue to steer by. Where the band ends the sheet dips under the sea, and it shares the sea's
@@ -31,8 +31,9 @@ const SEA = 0.4, LAND = 0.8;
 const AWASH = LAND + 0.03;
 /** The shallows' sheet on the sea, and where it dips under it. */
 const SHEET = SEA + 0.015, UNDER = SEA - 0.06;
-/** The awash top runs this far past the rock (it covers the land's rounded corners), then pours off to the sea. */
-const TOP_OUT = 0.26, LIP_OUT = 0.95;
+/** The awash top runs this far past the rock (it covers the land's rounded corners), then pours off to the sea, evenly
+ * and so gently that from the helm its far side is seen too: hidden, it would be inked as a brink. */
+const TOP_OUT = 0.26, LIP_OUT = 1.2;
 /** How far round the rock the band of shallows reaches on the open sea (columns), give or take its wobble. */
 const BAND = 1.7;
 /** Columns of water round the reef's box drawn too. */
@@ -40,6 +41,8 @@ const PAD = 3;
 /** The sheet's fine grid near the rock (a column is cut into this many each way). */
 const FINE = 4;
 const UP: Vec3 = [0, 1, 0];
+/** The sea's own ink: no line is drawn between it and what wears it. */
+const SEA_INK = new MeshBuilder({ ink: 'terrain' }).inkOf('sea');
 
 const hex = (s: string): Rgb => {
   const n = Number.parseInt(s.slice(1), 16);
@@ -63,6 +66,9 @@ const C = {
   mid: hex('#94cbe6'),
   deep: hex('#7eaedd'),
   sea: hex(PALETTE.sea),
+  /** The rock's back seen through the clear water over it: near its top, and lower down. */
+  under: hex('#5fb0b0'),
+  underDeep: hex('#3f8c98'),
   wet: hex('#5b4033'),
   umber: hex('#7d5843'),
   rust: hex('#985a3d'),
@@ -87,7 +93,7 @@ function noise(seed: number, key: string, x: number, z: number, s: number): numb
  * ring's corners pushed in or out and its top tilted, dark and wet at the foot. Six to seven sides, as the game's
  * stones are drawn (src/parts/props/wild.ts `rock`), but standing up in broken facets rather than rounded.
  */
-function crag(b: MeshBuilder, x: number, z: number, r: number, base: number, top: number, seed: number, key: string): void {
+function crag(b: MeshBuilder, x: number, z: number, r: number, base: number, top: number, seed: number, key: string, water: (x: number, z: number) => Rgb): void {
   const roll = (...k: (string | number)[]): number => rand(seed, key, ...k);
   const sides = 6 + (roll('n') < 0.5 ? 1 : 0), twist = roll('t') * Math.PI * 2;
   const tall = top - base;
@@ -111,14 +117,20 @@ function crag(b: MeshBuilder, x: number, z: number, r: number, base: number, top
       return [x + dx + lean[0]! * up, ring.y + dy, z + dz + lean[1]! * up] as Vec3;
     }),
   );
-  // The surf round its foot: a ring of white on the water, a little wider than the rock.
-  b.with({ color: C.foam, pattern: PATTERN.foam }, () => {
-    const foot = pts[0]!, y = base + 0.008, w = 1.22 + roll('fw') * 0.15;
-    for (let j = 0; j < sides; j++) {
-      const p0 = foot[j]!, p1 = foot[(j + 1) % sides]!;
-      b.tri([x, y, z], [x + (p1[0] - x) * w, y, z + (p1[2] - z) * w], [x + (p0[0] - x) * w, y, z + (p0[2] - z) * w], { normals: [UP, UP, UP] });
-    }
+  // The surf round its foot: white against the rock, going out softly into the water's own colour. It slopes down to the
+  // water, so that where two stones stand close their surf runs together and no edge of the one lies on the other.
+  const foot = pts[1]!, wide = 0.13 + roll('fw') * 0.09;
+  const out = foot.map((p): Vec3 => {
+    const dx = p[0] - x, dz = p[2] - z, k = 1 + wide / Math.max(0.05, Math.hypot(dx, dz));
+    return [x + dx * k, base + 0.002, z + dz * k];
   });
+  const tint = out.map((p) => water(p[0], p[2])), white = mix(C.awash, C.foam, 0.8);
+  b.setPattern(PATTERN.none).setInkId(SEA_INK);
+  for (let j = 0; j < sides; j++) {
+    const i = (j + 1) % sides, p0 = foot[j]!, p1 = foot[i]!;
+    b.quad([p0[0], base + 0.025, p0[2]], [p1[0], base + 0.025, p1[2]], out[i]!, out[j]!, { colors: [white, white, tint[i]!, tint[j]!], normals: [UP, UP, UP, UP] });
+  }
+  b.setInk(0);
   const tone = mix(C.umber, roll('c') < 0.5 ? C.rust : C.ochre, roll('c2') * 0.9);
   const face = (i: number): Rgb => (i === 0 ? C.wet : i === 1 ? mix(C.wet, tone, 0.45) : mix(tone, C.sandstone, (i - 1) * 0.18));
   b.setPattern(PATTERN.rock);
@@ -204,16 +216,16 @@ export function reefLook(land: (x: number, z: number) => number, box: readonly [
     const d0 = dist(px, pz);
     const d = d0 + (noise(seed, 'edge', wx(px), wz(pz), 0.9) - 0.5) * 0.7 * smooth(0.25, 0.6, d0);
     if (d <= TOP_OUT) {
-      // The awash top: turquoise over the rock, with the wet rock's own back breaking through in slow patches.
+      // The awash top: clear turquoise over the rock, whose dark back is seen through it in slow soft patches.
       const p = noise(seed, 'p', wx(px), wz(pz), 2.3);
       const bare = noise(seed, 'bare', wx(px), wz(pz), 1.1) * 0.6 + noise(seed, 'bare2', wx(px), wz(pz), 3.1) * 0.4;
       const water = mix(mix(C.awash, C.awashDeep, smooth(0.5, 0.8, p)), C.awashSand, smooth(0.62, 0.9, n) * 0.4);
-      return { y: AWASH, c: mix(water, mix(C.wet, C.umber, p), smooth(0.52, 0.68, bare) * 0.7), foam: false };
+      return { y: AWASH, c: mix(water, mix(C.under, C.underDeep, p), smooth(0.44, 0.74, bare) * 0.8), foam: false };
     }
     if (d < LIP_OUT) {
       // Pouring off the rock: the turquoise easing down to the sea, whitening a little at its foot.
       const k = smooth(TOP_OUT, LIP_OUT, d);
-      return { y: AWASH + (SHEET - AWASH) * k, c: mix(mix(C.awash, C.shallow, k), C.foam, smooth(0.75, 1, k) * 0.6), foam: false };
+      return { y: AWASH + (SHEET - AWASH) * ((d - TOP_OUT) / (LIP_OUT - TOP_OUT)), c: mix(mix(C.awash, C.shallow, k), C.foam, smooth(0.75, 1, k) * 0.6), foam: false };
     }
     const inn = inside(px, pz);
     const band = BAND + (n - 0.5) * 0.9;
@@ -229,14 +241,15 @@ export function reefLook(land: (x: number, z: number) => number, box: readonly [
 
   const b = new MeshBuilder({ ink: 'reef' });
   // The water is the sea's own surface for the pen: no line where the shallows meet it.
-  b.setInkId(new MeshBuilder({ ink: 'terrain' }).inkOf('sea'));
+  b.setInkId(SEA_INK);
   // The sheet: a column at a time; a column whose every point is alike (on the rock, or the open water inside
-  // the reef) is one square, the rest cut fine.
+  // the reef) is one square, the rest cut fine (the rock's own in quarters, for its soft patches).
   b.setPattern(PATTERN.none);
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
       const corners = [sheet(x, z), sheet(x, z + 1), sheet(x + 1, z + 1), sheet(x + 1, z)];
-      const plain = isSolid(x, z) || corners.every((k) => k.y === UNDER) || (corners.every((k) => k.y === SHEET && !k.foam) && dist(x + 0.5, z + 0.5) > 1.6 && inside(x + 0.5, z + 0.5) > 0.99);
+      const rock = isSolid(x, z), fine = rock ? 2 : FINE;
+      const plain = corners.every((k) => k.y === UNDER) || (corners.every((k) => k.y === SHEET && !k.foam) && dist(x + 0.5, z + 0.5) > 1.6 && inside(x + 0.5, z + 0.5) > 0.99);
       if (plain) {
         if (corners.every((k) => k.y === UNDER)) continue;
         const y = corners[0]!.y;
@@ -244,12 +257,12 @@ export function reefLook(land: (x: number, z: number) => number, box: readonly [
         continue;
       }
       const g: { y: number; c: Rgb; foam: boolean }[] = [];
-      for (let j = 0; j <= FINE; j++) for (let i = 0; i <= FINE; i++) g.push(sheet(x + i / FINE, z + j / FINE));
-      for (let j = 0; j < FINE; j++) {
-        for (let i = 0; i < FINE; i++) {
-          const k = [g[i + j * (FINE + 1)]!, g[i + (j + 1) * (FINE + 1)]!, g[i + 1 + (j + 1) * (FINE + 1)]!, g[i + 1 + j * (FINE + 1)]!];
+      for (let j = 0; j <= fine; j++) for (let i = 0; i <= fine; i++) g.push(sheet(x + i / fine, z + j / fine));
+      for (let j = 0; j < fine; j++) {
+        for (let i = 0; i < fine; i++) {
+          const k = [g[i + j * (fine + 1)]!, g[i + (j + 1) * (fine + 1)]!, g[i + 1 + (j + 1) * (fine + 1)]!, g[i + 1 + j * (fine + 1)]!];
           if (k.every((v) => v.y === UNDER)) continue;
-          const at = (di: number, dj: number, v: { y: number }): Vec3 => [wx(x + (i + di) / FINE), v.y, wz(z + (j + dj) / FINE)];
+          const at = (di: number, dj: number, v: { y: number }): Vec3 => [wx(x + (i + di) / fine), v.y, wz(z + (j + dj) / fine)];
           b.setPattern(k.some((v) => v.foam) ? PATTERN.foam : PATTERN.none);
           b.quad(at(0, 0, k[0]!), at(0, 1, k[1]!), at(1, 1, k[2]!), at(1, 0, k[3]!), { colors: k.map((v) => v.c), normals: [UP, UP, UP, UP] });
         }
@@ -258,6 +271,7 @@ export function reefLook(land: (x: number, z: number) => number, box: readonly [
     }
   }
 
+  const water = (px: number, pz: number): Rgb => sheet(px - X0, pz - Z0).c;
   // The rock: low broken heads in ridges along a slow field, with water between.
   b.setInk(0);
   const rimOf = (x: number, z: number): number => {
@@ -280,12 +294,12 @@ export function reefLook(land: (x: number, z: number) => number, box: readonly [
         for (let i = 0; i < count; i++) {
           const r = (rim ? 0.26 : 0.3) + rand(seed, 'rr', k, i) * (rim ? 0.12 : 0.26);
           const px = wx(x) + 0.5 + (rand(seed, 'px', k, i) - 0.5) * jog, pz = wz(z) + 0.5 + (rand(seed, 'pz', k, i) - 0.5) * jog;
-          crag(b, px, pz, r, AWASH, AWASH + 0.1 + rand(seed, 'h', k, i) * 0.3 * (0.5 + ridge), seed, `r${k}.${i}`);
+          crag(b, px, pz, r, AWASH, AWASH + 0.1 + rand(seed, 'h', k, i) * 0.3 * (0.5 + ridge), seed, `r${k}.${i}`, water);
         }
       } else if (rimOf(x, z) || rand(seed, 'stone', k) < 0.3) {
         // An awash stone: a flat wet back just breaking the water.
         const px = wx(x) + 0.5 + (rand(seed, 'sx', k) - 0.5) * 0.6, pz = wz(z) + 0.5 + (rand(seed, 'sz', k) - 0.5) * 0.6;
-        crag(b, px, pz, 0.22 + rand(seed, 'sr', k) * 0.16, AWASH, AWASH + 0.05, seed, `s${k}`);
+        crag(b, px, pz, 0.22 + rand(seed, 'sr', k) * 0.16, AWASH, AWASH + 0.05, seed, `s${k}`, water);
       }
       // Room for a tall head: rock all round, two columns deep.
       let room = 0;
@@ -304,13 +318,13 @@ export function reefLook(land: (x: number, z: number) => number, box: readonly [
     const k = `${h.x},${h.z}`;
     const px = wx(h.x) + 0.5, pz = wz(h.z) + 0.5;
     const top = AWASH + 1.0 + rand(seed, 'tall', k) * 1.4;
-    crag(b, px, pz, 0.62 + rand(seed, 'tr', k) * 0.2, AWASH, top, seed, `t${k}`);
+    crag(b, px, pz, 0.62 + rand(seed, 'tr', k) * 0.2, AWASH, top, seed, `t${k}`, water);
     // Its shoulders: a lower crag leaning on it, and broken pieces at its foot.
     const a = rand(seed, 'sa', k) * Math.PI * 2;
-    crag(b, px + Math.cos(a) * 0.5, pz + Math.sin(a) * 0.5, 0.45, AWASH, AWASH + (top - AWASH) * (0.45 + rand(seed, 'sh', k) * 0.2), seed, `u${k}`);
+    crag(b, px + Math.cos(a) * 0.5, pz + Math.sin(a) * 0.5, 0.45, AWASH, AWASH + (top - AWASH) * (0.45 + rand(seed, 'sh', k) * 0.2), seed, `u${k}`, water);
     for (let i = 0; i < 3; i++) {
       const aa = a + 1.6 + i * 1.5 + rand(seed, 'fa', k, i);
-      crag(b, px + Math.cos(aa) * 0.85, pz + Math.sin(aa) * 0.85, 0.2 + rand(seed, 'fr', k, i) * 0.12, AWASH, AWASH + 0.12 + rand(seed, 'fh', k, i) * 0.15, seed, `f${k}.${i}`);
+      crag(b, px + Math.cos(aa) * 0.85, pz + Math.sin(aa) * 0.85, 0.2 + rand(seed, 'fr', k, i) * 0.12, AWASH, AWASH + 0.12 + rand(seed, 'fh', k, i) * 0.15, seed, `f${k}.${i}`, water);
     }
     tall.push({ x: h.x, z: h.z, top });
   }

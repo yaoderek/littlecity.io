@@ -6,6 +6,7 @@ import type { Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { place } from '@/life/motion/pose';
 import { cached } from '@/parts/lights/art';
+import { surf } from '@/parts/lights/surf';
 import { boatPaint } from '@/parts/actors/boats/paint';
 import { drawHull, stick, thwart } from '@/parts/actors/boats/hull';
 import { rowboatSpec } from '@/parts/actors/boats/rowboat.part';
@@ -208,8 +209,7 @@ function lamp(b: MeshBuilder): void {
 /** A sea stack: grey rock in three leaning steps, grass on its head, white at its foot. */
 function stack(b: MeshBuilder, look: number): void {
   const k = 0.9 + 0.18 * (look % 3);
-  b.setPattern(PATTERN.foam).setInk('foam').setColor(PALETTE.foam);
-  b.lathe([[1.05 * k, 0.01], [0, 0.012]], { segments: 13 });
+  surf(b, 0, 0, 0, 0.86 * k, look * 1.3);
   b.setPattern(PATTERN.rock).setInk('rock').setColor('#b9a893');
   b.push().scale(k).rotateY(look * 1.3);
   b.lathe([[0.82, -0.3], [0.74, 0.35], [0.56, 0.5], [0.6, 1.25], [0.42, 1.4], [0.46, 2.2], [0, 2.22]], { segments: 7, smooth: false });

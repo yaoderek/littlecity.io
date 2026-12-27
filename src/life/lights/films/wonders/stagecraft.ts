@@ -27,6 +27,21 @@ export const glow = (hue: string): MeshData =>
     smoothBall(b, 0, 0, 0, 1, 1, 1, 10, 7);
     return b.build();
   });
+/**
+ * (Look 09) A paper lantern: round and lit from within, deeper towards its ends, a dark lid and foot. A lone ball of one
+ * yellow read as a disc pasted on the picture by night.
+ */
+const lantern = (hue: string): MeshData =>
+  cached(`film-lantern-${hue}`, () => {
+    const b = new MeshBuilder({ ink: 'film-lamp' });
+    const way: [number, number][] = [[0.42, -0.86], [0.8, -0.52], [0.97, 0], [0.8, 0.52], [0.42, 0.86]];
+    b.setInk('glow').setPattern(airborne(PATTERN.glow));
+    for (let i = 0; i + 1 < way.length; i++) b.setColor(i === 0 ? '#e9983f' : i === 3 ? '#f4ad4e' : hue).lathe([way[i]!, way[i + 1]!], { segments: 10 });
+    b.setInk('lid').setPattern(airborne(PATTERN.none)).setColor('#5a4336');
+    b.lathe([[0, -1.02], [0.46, -1.02], [0.46, -0.84], [0, -0.84]], { segments: 8 });
+    b.lathe([[0.5, 0.84], [0.5, 0.98], [0.16, 1.16], [0, 1.16]], { segments: 8 });
+    return b.build();
+  });
 /** A bird far off: a body no thicker than a pencil's stroke, two wings, a dark tip to each. */
 const birdMesh = (hue: string): MeshData =>
   cached(`film-bird-${hue}`, () => {
@@ -123,17 +138,17 @@ export class Many {
   }
 }
 
-/** Lamps, each coming on at its own moment with a small leap, and then a slow flicker. */
+/** Lanterns, each coming on at its own moment with a small leap, and then a slow flicker. */
 export class Lamps {
   private readonly all: Many;
   constructor(stage: LifeStage, private readonly at: readonly (At & { on: number; size?: number })[], hue = '#ffd37a') {
-    this.all = new Many(stage, glow(hue), at.length);
+    this.all = new Many(stage, lantern(hue), at.length);
   }
   step(t: number): void {
     this.at.forEach((p, i) => {
       const u = share(t, p.on, p.on + 0.35);
       if (u <= 0) return this.all.hide(i);
-      const s = (p.size ?? 0.42) * (easeOut(u) + 0.7 * Math.sin(u * Math.PI)) * (1 + 0.06 * Math.sin(t * 5 + i * 2.4));
+      const s = 0.72 * (p.size ?? 0.42) * (easeOut(u) + 0.7 * Math.sin(u * Math.PI)) * (1 + 0.06 * Math.sin(t * 5 + i * 2.4));
       this.all.put(i, p.x, p.y, p.z, 0, s, s, s);
     });
   }
