@@ -602,6 +602,8 @@ export function createShipyardUi(o: {
     const [kind, id] = [open.slice(0, open.indexOf(':')), open.slice(open.indexOf(':') + 1)];
     return kind === 'yard' ? o.source.yardTop(id) : o.source.shipTop(Number(id));
   };
+  /** Clear of the compass and home buttons (CSS pixels). */
+  const NAV = { right: 104, bottom: 122 } as const;
   const place = (): void => {
     const at = anchor();
     if (!at) {
@@ -637,6 +639,8 @@ export function createShipyardUi(o: {
         left = rect.x1 + gap + w <= W - 10 || W - rect.x1 > rect.x0 ? Math.min(rect.x1 + gap, W - w - 10) : Math.max(10, rect.x0 - gap - w);
         top = clampTop(midY - h / 2);
       }
+      // (Look 09) Under the compass and the way home at the top left, not over half of them, where the screen is tall enough.
+      if (left < NAV.right && top < NAV.bottom) top = Math.max(ceiling, Math.min(NAV.bottom, floor - h));
       card.style.transform = `translate(${left.toFixed(0)}px, ${top.toFixed(0)}px)`;
       return;
     }

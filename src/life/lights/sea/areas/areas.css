@@ -29,5 +29,5 @@
   .lc-area > * { transform: none; }
 }
 /* The count at a map's corner. */
-.lc-area-count { position: absolute; right: 12px; bottom: 9px; font-size: 13px; font-weight: 600; color: var(--lc-ink, #3a2f2a); pointer-events: none; text-shadow: 0 0 3px var(--lc-card, #fdfaf3), 0 0 6px var(--lc-card, #fdfaf3), 0 0 10px var(--lc-card, #fdfaf3); }
+.lc-area-count { position: absolute; right: 12px; bottom: 9px; font-size: 13px; font-weight: 600; color: var(--lc-ink, #3a2f2a); pointer-events: none; -webkit-text-stroke: 3.2px var(--lc-card, #fdfaf3); paint-order: stroke fill; }
 .lc-area-count[hidden] { display: none; }

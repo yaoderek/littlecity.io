@@ -81,7 +81,7 @@
   text-align: center;
 }
 .lc-ship-portrait { display: block; width: 100%; height: 100%; object-fit: contain; }
-.lc-yard-tile-pic { width: 88px; height: 66px; line-height: 0; }
+.lc-yard-tile-pic { width: 88px; height: 61px; line-height: 0; }
 .lc-yard-tile-name { max-width: 100%; font-size: 13px; line-height: 1.15; text-wrap: balance; }
 .lc-yard-tile-role { margin-bottom: auto; padding: 1px 0 4px; font-size: 11px; line-height: 1.2; opacity: 0.75; text-wrap: balance; }
 .lc-yard-tile-buy.lc-text-btn { display: flex; flex-direction: column; align-items: center; align-self: stretch; gap: 0; width: 100%; min-height: 36px; margin: 0; padding: 2px 4px; }

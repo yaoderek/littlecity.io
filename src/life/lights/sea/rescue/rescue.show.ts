@@ -41,7 +41,7 @@ const NEAR = 90;
 /** How far off the Great Lighthouse is drawn, how tall, and how strongly at the most. */
 const GREAT = { off: GREAT_OFF, tall: 1.6, strong: 0.5 } as const;
 /** The lantern: its size, its swing (radians), its halo and how strong (each: close by, and from across the bay), and how fast it swings. */
-const LANTERN = { size: [0.7, 1.25], swing: [0.3, 0.6], halo: [1.1, 2.8], air: [0.5, 0.8], rate: 1.9 } as const;
+const LANTERN = { size: [0.7, 1.25], swing: [0.3, 0.6], halo: [1.1, 2.8], air: [0.4, 0.42], rate: 1.9 } as const;
 /** The boulder's flat top over its column. */
 const BOULDER = 0.62;
 /** Columns round them the mist is lifted as she first floats. */

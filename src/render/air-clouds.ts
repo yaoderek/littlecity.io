@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { detail } from './levels';
 import { hungCloud, type AirTold } from './air';
+import { EDGE_SCALE } from './mist';
 import { SUN } from './sky-clouds';
 
 /** The field (columns a side), how far off a cloud is last seen, the most cards at a time. */
@@ -313,6 +314,8 @@ in vec2 vUv;
 uniform sampler2D tField;
 uniform vec4 uField;      // how far the wind has carried it, how strong, where the sun throws them for each unit down (x)
 uniform vec2 uThrow;
+uniform sampler2D tMist;   // the mist's field: r how far the light's edge is, g what is explored (./mist.ts)
+uniform vec2 uMistSize;
 ${LINEAR}
 out vec4 oColor;
 void main(){
@@ -331,6 +334,9 @@ void main(){
   // (As far off as it looks: a narrow lens stands far back, see skyAway in ./shaders/composite.ts.)
   k *= 1.0 - smoothstep(160.0, 420.0, z * min(1.0, length(uUp) / 0.36));
 #endif
+  // (Look 09) On open land and water only: over whole cloud it lay as a dark patch, cut square where the sea's sheet ends.
+  vec4 m = texture(tMist, clamp(p.xz * uMistSize.y, 0.0, 1.0));
+  k *= max(1.0 - smoothstep(0.0, 2.5, (m.r * 255.0 - 128.0) / ${EDGE_SCALE.toFixed(1)}), smoothstep(0.1, 0.8, m.g));
   if (k < 0.004) discard;
   // (Laid on as a wash: what it falls on, times a blue.)
   oColor = vec4(mix(vec3(1.0), vec3(0.66, 0.74, 0.90), k), 1.0);
@@ -429,7 +435,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
     // (The sun stands higher for them than it is drawn: a shadow lies near its cloud.)
     uThrow: { value: new THREE.Vector2(-Math.sin(SUN.az), -Math.cos(SUN.az)).multiplyScalar(0.8) },
   };
-  for (const n of ['uEye', 'uRight', 'uUp', 'uForward', 'uNear', 'uDepthRange', 'tDepth', 'tId']) (u as Record<string, THREE.IUniform>)[n] = o.page[n]!;
+  for (const n of ['uEye', 'uRight', 'uUp', 'uForward', 'uNear', 'uDepthRange', 'tDepth', 'tId', 'tMist', 'uMistSize']) (u as Record<string, THREE.IUniform>)[n] = o.page[n]!;
   const eyes: Record<string, number> = { PERSP: 1, ...(o.revz ? { REVZ: 1 } : {}) };
   const over: THREE.ShaderMaterialParameters = { transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
   const both = (vertexShader: string, fragmentShader: string, more: THREE.ShaderMaterialParameters): THREE.RawShaderMaterial[] =>
