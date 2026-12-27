@@ -364,7 +364,7 @@ export function lightStops(f: Facts): TodoStop[] {
  */
 export function showStops(): TodoStop[] {
   // (Neighbours 09b) The next lighthouse's line is given to the hook for the helm; ashore it is its own stop (`lightStops`).
-  return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID) && !SAILS.includes(l.id)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}) }));
+  return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID) && !SAILS.includes(l.id)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.gold ? { pays: () => ({ gold: l.gold! }) } : {}), ...(l.lead ? { lead: true } : {}) }));
 }
 
 /**
@@ -471,10 +471,11 @@ function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: re
   // sight's stop (Neighbours 03b), a show's own mission (World 11: a lookout tower that has seen her), and (Home 18) her
   // first charter, route or great work, which is done in a moment, once.
   const room = n - 1;
+  // (Home 41: of the shows', a trip that pays comes first (sea/jobs), the nearest: so there is always one while she saves.)
   // (Home 34) And the small fight that teaches her fleet, which waits for her click and is done once: the surest of all.
   // (Fighting 40) "Guard your harbour" is as sure, just behind it.
   const taught = ['show-guard-harbour', 'show-fleet-lesson'], others = rest.filter((s) => !taught.includes(s.id)), lesson = taught.flatMap((id) => rest.filter((s) => s.id === id));
-  const kept = [...['town-', 'show-', REALM_ID, ...(on ? [on] : [])].map((p) => others.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s), ...lesson];
+  const kept = [...['town-', 'show-', REALM_ID, ...(on ? [on] : [])].map((p) => (p === 'show-' ? others.find((s) => s.id.startsWith('show-jobs-')) : undefined) ?? others.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s), ...lesson];
   let shown = rest.slice(0, room);
   if (room > 0 && kept.some((s) => !shown.includes(s))) {
     const keep = kept.slice(-room);

@@ -6,6 +6,7 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('red-pair', {
   en: {
+    'red-pair.coming': 'Red Sails raiders {where}! Turn your guns to them, or sail away',
     'red-pair.first': 'Red Sails raiders!',
     'red-pair.seen': 'A Red Sails pair',
     'red-pair.hint': 'They go for your stern, where you have no guns. Turn your side to them, and finish the hurt one before it gets away',
@@ -20,6 +21,7 @@ export default defineLines('red-pair', {
     'red-pair.brig': 'Red Sails brig',
   },
   zh: {
+    'red-pair.coming': '{where}有红帆海盗！把炮对准他们，或者赶快离开',
     'red-pair.first': '红帆海盗！',
     'red-pair.seen': '一对红帆海盗船',
     'red-pair.hint': '他们专打你没有炮的船尾。把船侧转向他们，趁受伤的那艘还没逃走，先解决它',
@@ -34,6 +36,7 @@ export default defineLines('red-pair', {
     'red-pair.brig': '红帆双桅船',
   },
   es: {
+    'red-pair.coming': '¡Saqueadores de las Velas Rojas {where}! Apúntales con tus cañones o aléjate',
     'red-pair.first': '¡Saqueadores de las Velas Rojas!',
     'red-pair.seen': 'Una pareja de las Velas Rojas',
     'red-pair.hint': 'Van a por tu popa, donde no tienes cañones. Ponles el costado y remata al que esté herido antes de que escape',
@@ -48,6 +51,7 @@ export default defineLines('red-pair', {
     'red-pair.brig': 'Bergantín de las Velas Rojas',
   },
   fr: {
+    'red-pair.coming': 'Des pillards aux Voiles Rouges {where} ! Tourne tes canons vers eux, ou éloigne-toi',
     'red-pair.first': 'Des pillards des Voiles Rouges !',
     'red-pair.seen': 'Une paire des Voiles Rouges',
     'red-pair.hint': 'Ils visent ta poupe, où tu n’as pas de canons. Montre-leur ton flanc, et achève le blessé avant qu’il file',
@@ -62,6 +66,7 @@ export default defineLines('red-pair', {
     'red-pair.brig': 'Brick des Voiles Rouges',
   },
   pt: {
+    'red-pair.coming': 'Saqueadores das Velas Vermelhas {where}! Vire seus canhões para eles ou vá embora',
     'red-pair.first': 'Saqueadores das Velas Vermelhas!',
     'red-pair.seen': 'Um par das Velas Vermelhas',
     'red-pair.hint': 'Eles atacam a tua popa, onde não tens canhões. Vira-lhes o lado e acaba com o ferido antes que fuja',
@@ -76,6 +81,7 @@ export default defineLines('red-pair', {
     'red-pair.brig': 'Bergantim das Velas Vermelhas',
   },
   ja: {
+    'red-pair.coming': '{where}に赤い帆の海賊！大砲を向けるか、離れよう',
     'red-pair.first': '赤帆の襲撃者だ！',
     'red-pair.seen': '赤帆の二隻組',
     'red-pair.hint': '敵は大砲のない船尾を狙ってくる。横腹を向けて、傷ついたほうを逃げる前に沈めよう',
@@ -90,6 +96,7 @@ export default defineLines('red-pair', {
     'red-pair.brig': '赤帆のブリッグ',
   },
   ko: {
+    'red-pair.coming': '{where}에 붉은 돛 해적이 있어요! 대포를 겨누거나 멀리 피하세요',
     'red-pair.first': '붉은 돛 약탈자다!',
     'red-pair.seen': '붉은 돛 두 척',
     'red-pair.hint': '적은 대포가 없는 배 뒤쪽을 노려요. 옆면을 돌려 대고, 다친 배가 달아나기 전에 끝내세요',
@@ -104,6 +111,7 @@ export default defineLines('red-pair', {
     'red-pair.brig': '붉은 돛 브리그',
   },
   de: {
+    'red-pair.coming': 'Räuber der Roten Segel {where}! Richte deine Kanonen auf sie oder segle weg',
     'red-pair.first': 'Plünderer der Roten Segel!',
     'red-pair.seen': 'Ein Paar der Roten Segel',
     'red-pair.hint': 'Sie zielen auf dein Heck, wo du keine Kanonen hast. Dreh ihnen die Seite zu und erledige das angeschlagene Schiff, bevor es entkommt',
@@ -118,6 +126,7 @@ export default defineLines('red-pair', {
     'red-pair.brig': 'Brigg der Roten Segel',
   },
   tr: {
+    'red-pair.coming': '{where} Kızıl Yelken yağmacıları var! Toplarını onlara çevir ya da uzaklaş',
     'red-pair.first': 'Kızıl Yelken yağmacıları!',
     'red-pair.seen': 'Bir çift Kızıl Yelken gemisi',
     'red-pair.hint': 'Topun olmayan kıçına saldırıyorlar. Yanını onlara dön, yaralı olanı kaçmadan bitir',

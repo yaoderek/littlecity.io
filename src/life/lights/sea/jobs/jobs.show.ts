@@ -17,6 +17,10 @@ import { addTodos, type TodoLine } from '@/life/lights/todo';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
+import { AREA, at as payAt, stageWith, waterAt } from '@/empire/lights/sea/pay';
+import { whereFrom } from '../../fighting/where';
+import areas from '../areas/areas.rules';
+import { seaOf } from '../show';
 import { nameOf } from '../../lighthouses/chain';
 import { sayKept } from '../acts/gun.show';
 import { townsAtSea } from '../../towns/hail';
@@ -25,6 +29,22 @@ import jobs, { type JobPaid, type Port } from './jobs.rules';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const LOOK = 71;
+/** Columns within which her raider's line stands in a fight: it is the one she fights. */
+const RAIDER_NEAR = 60;
+
+/** (Home 41) The nearest area not found yet in water her best ship is made for, once a lighthouse is lit; no fort's. */
+function newWaters(e: Empire, her: { x: number; z: number }): { x: number; z: number; gold: number } | null {
+  const a = contentOf(e, areas), map = a?.map, home = map?.list[0];
+  if (!a || !map || !home || !e.lighthouses().some((l) => l.state === 'lit')) return null;
+  const most = stageWith(e.ships());
+  let best: { x: number; z: number; gold: number } | null = null, d = Infinity;
+  for (const [i, q] of map.list.entries()) {
+    const w = waterAt(Math.hypot(q.x - home.x, q.z - home.z)), far = Math.hypot(q.x - her.x, q.z - her.z);
+    if (far >= d || w > most || q.id.startsWith('fort:') || a.has(i)) continue;
+    [best, d] = [{ ...map.middle(i), gold: payAt(AREA, w) }, far];
+  }
+  return best;
+}
 
 /** What a place is called: a town, a lighthouse, home. */
 export function portName(e: Pick<Empire, 'lighthouses'>, p: Pick<Port, 'id' | 'kind'>): string {
@@ -56,10 +76,14 @@ export default defineSystem<State>({
     st.untodo ??= addTodos(st.stage, () => {
       const q = now(), out: TodoLine[] = [];
       if (!q) return out;
-      const c = q.j.cargo, at = q.j.merchant(), b = q.j.bounty, r = q.j.raider();
-      if (c && at) out.push({ id: 'jobs-cargo', text: lines.line(c.aboard ? 'jobs.todo-carry' : 'jobs.todo-load', { to: portName(q.e, c.to) }), picture: 'dock', at, hint: lines.line('jobs.pays', { n: c.gold }) });
-      if (b && r) out.push({ id: 'jobs-bounty', text: lines.line('jobs.todo-raider', { name: b.name }), picture: 'cannon', at: { x: r.x, z: r.z }, hint: lines.line('jobs.pays', { n: b.gold }) });
-      return out;
+      // (Home 41) While she saves for a bigger ship there is always a trip here that pays, the nearest first.
+      const c = q.j.cargo, at = q.j.merchant(), b = q.j.bounty, r = q.j.raider(), sea = seaOf(st.stage), her = sea?.voyage?.boat, fights = sea?.voyage?.helm === true && sea.fighting === true;
+      const far = (p: { x: number; z: number } | undefined): number => (p && her ? Math.hypot(p.x - her.x, p.z - her.z) : 0);
+      const isle = fights || !her ? null : newWaters(q.e, her);
+      if (isle) out.push({ id: 'jobs-area', text: lines.line('jobs.todo-area', { where: whereFrom(her!, isle) }), picture: 'guide', at: { x: isle.x, z: isle.z }, hint: lines.line('jobs.pays', { n: isle.gold }), gold: isle.gold });
+      if (c && at && !fights) out.push({ id: 'jobs-cargo', text: lines.line(c.aboard ? 'jobs.todo-carry' : 'jobs.todo-load', { to: portName(q.e, c.to) }), picture: 'dock', at, hint: lines.line('jobs.pays', { n: c.gold }), gold: c.gold });
+      if (b && r && (!fights || far(r) < RAIDER_NEAR)) out.push({ id: 'jobs-bounty', text: lines.line('jobs.todo-raider', { name: b.name }), picture: 'cannon', at: { x: r.x, z: r.z }, hint: lines.line('jobs.pays', { n: b.gold }), gold: b.gold });
+      return out.sort((p, o) => far(p.at) - far(o.at));
     });
     for (const p of on.j.paid) {
       if (st.said.has(p)) continue;
