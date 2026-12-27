@@ -47,6 +47,7 @@ import { geographySoon } from '@/world/big/geography/soon';
 import { settled } from '@/world/stands';
 import { readRecord, toRecord } from '@/world/big/save';
 import { openShelf, UNREAD, type Shelf } from './shelf';
+import { debugAsked, surveyAsked } from './debug';
 import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
 import monuments from '@/life/lights/wonders/mending/monuments.rules';
 import { pharosGround } from '@/life/lights/wonders/great-lighthouse';
@@ -104,7 +105,7 @@ export function goodLanding(seed: number): string[] {
 }
 
 /** (Platform 31) What `startLights` began for a page's boot: the keeper, and a new Empire's near sea from a worker. */
-let begun: { params: string; now: number; keep: NearKeep | null; seed: number | null; near: Promise<unknown> | null } | null = null;
+let begun: { params: string; now: number; keep: NearKeep | null; seed: number | null; near: Promise<unknown> | null; /** (Platform 36) Whether a kept Empire was looked for, and with none the new one's seed found. */ looked: Promise<void> } | null = null;
 
 /** A new Empire's seed as the boot reads it (null: not a new Empire, or a prepared scene). */
 function newSeedOf(params: URLSearchParams, now: number): number | null {
@@ -118,11 +119,11 @@ function newSeedOf(params: URLSearchParams, now: number): number | null {
  * soon as its record says which land it was begun on (only a head start: the boot reads the record itself, and waits for
  * the land that Empire needs).
  */
-async function geographyEarly(fresh: boolean, open: () => Promise<Shelf | null>, save: string): Promise<void> {
+async function geographyEarly(fresh: boolean, open: () => Promise<Shelf | null>, save: string, keep: NearKeep | null = null): Promise<void> {
   const rec = fresh ? null : await open().then((s) => s?.get(save)).catch(() => null);
   const landing = rec ? shapeOf((rec as { state?: { landing?: unknown } }).state?.landing) : LANDING;
   // (4 to 6 are put aside for a new Empire: see `bootOf`.)
-  if (landing >= 4) await geographySoon(landOf(landing >= 7 ? landing : LANDING));
+  if (landing >= 4) await geographySoon(landOf(landing >= 7 ? landing : LANDING), keep);
 }
 
 /**
@@ -134,13 +135,27 @@ export function startLights(params: URLSearchParams, now: number): void {
   const asked = params.get('empire');
   if (asked === null || begun) return;
   const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
-  void geographyEarly(asked === 'new' || ready, () => openShelf(), ID);
+  const keep = ready ? null : nearKeep();
+  void geographyEarly(asked === 'new' || ready, () => openShelf(), ID, keep);
   // (Platform 33) The page's sound too: made later it froze one frame of play (src/life/sound/context.ts).
   if (soundOn()) void warmAudioAside();
-  const keep = ready ? null : nearKeep();
   const seed = newSeedOf(params, now);
-  begun = { params: params.toString(), now, keep, seed, near: seed !== null ? nearUnlessKept(keep, seed, LANDING) : null };
+  const b = (begun = { params: params.toString(), now, keep, seed, near: seed !== null ? nearUnlessKept(keep, seed, LANDING) : null, looked: Promise.resolve() });
+  // (Platform 36) At the game's own address a new Empire is begun where none is kept: its sea too is made from now on, not once
+  // everything else is here.
+  if (seed === null && !ready && !debugAsked(params) && !surveyAsked(params))
+    b.looked = openShelf()
+      .then((s) => s?.has?.(ID) ?? false)
+      .then((kept) => {
+        if (kept) return;
+        b.seed = seedAt(params, now);
+        b.near = nearUnlessKept(keep, b.seed, LANDING);
+      })
+      .catch(() => undefined);
 }
+
+/** The seed of a new Empire begun at the game's own address: the address's, or the clock's first whose landing plays. */
+const seedAt = (params: URLSearchParams, now: number): number => (params.has('seed') ? Number(params.get('seed')) | 0 : landingSeed(now, goodLanding));
 
 /** (Platform 31) The near sea from a worker, unless a copy is kept (then null: the kept one is read as before). */
 async function nearUnlessKept(keep: NearKeep | null, seed: number, landing: Shape): Promise<unknown> {
@@ -162,6 +177,12 @@ export const relitIn = (empire: unknown): string[] => {
   return Array.isArray(r) ? r.flatMap((l) => (typeof (l as { id?: unknown } | null)?.id === 'string' ? [(l as { id: string }).id] : [])) : [];
 };
 
+/** (Platform 36) Whether a new Empire is about to open (its film, its storm), known before anything of it is made or read. */
+export async function freshSoon(params: URLSearchParams, save: string = ID): Promise<boolean> {
+  if (params.get('empire') === 'new') return !(Number(params.get('chapter')) >= 2);
+  return (await (await openShelf())?.has?.(save)) !== true;
+}
+
 async function bootOf(params: URLSearchParams, now: number, open: () => Promise<Shelf | null>, save: string): Promise<LightsBoot | null> {
   const asked = params.get('empire');
   if (asked === null) return null;
@@ -180,7 +201,7 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()]);
   const say: string[] = [];
   const made = (seed: number, landing: Shape): ReturnType<typeof generateEmpireWorldSoon> =>
-    generateEmpireWorldSoon(seed, { landing }, landing >= 4 ? geographySoon(landOf(landing)) : Promise.resolve(), keep ?? undefined, seed === newSeedNow && landing === LANDING && early ? early : () => nearSoon(seed, { landing }));
+    generateEmpireWorldSoon(seed, { landing }, landing >= 4 ? geographySoon(landOf(landing)) : Promise.resolve(), keep ?? undefined, landing === LANDING && seed === newSeedNow && early ? early : landing === LANDING && was?.near && seed === was.seed ? was.near : () => nearSoon(seed, { landing }));
   const fresh = async (seed: number, keeps: boolean, shelf: Shelf | null): Promise<LightsBoot> => {
     // (Home 04: a new empire lands as landings are shaped now; the save keeps the number, and is opened with it below.)
     // (Slice 11: the opening film and its lighthouse are sent for meanwhile.)
@@ -219,7 +240,8 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   // (Home 06a6, dev) `?empire=1&seed=N`: a new Empire, when one is begun here, is made on seed N; one already kept ignores it.
   // Without one, the clock's seed, or (Home 06a6) the clock's next whose landing plays (src/life/lights/beach.ts
   // `landingSeed`); found only when a new one is begun (a kept Empire never pays for it, and is never moved).
-  const newSeed = (): number => (params.has('seed') ? Number(params.get('seed')) | 0 : landingSeed(now, goodLanding));
+  await was?.looked;
+  const newSeed = (): number => was?.seed ?? seedAt(params, now);
   if (!shelf) {
     say.push(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
     return await fresh(newSeed(), false, null);

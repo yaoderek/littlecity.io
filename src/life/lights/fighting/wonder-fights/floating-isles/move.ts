@@ -148,13 +148,17 @@ export class Isles {
   ready(): boolean {
     const shape = this.town?.shape;
     if (!shape) return false;
+    // (Platform 36: once built it is, for this shape. Asked again every frame it was a millisecond on a slow machine.)
+    if (this.readyFor === shape) return true;
     if (!this.rock.length) this.cut();
     if (this.hung?.of !== shape) this.hung = { of: shape, by: supportsOf(shape) };
     for (const h of HUNG) if (this.bracketsAt(shape, h.i)) return false;
     for (const c of this.rock) if (c.build(shape, STEP)) return false;
     for (const c of this.chain) if (c.build(shape, STEP)) return false;
+    this.readyFor = shape;
     return true;
   }
+  private readyFor: ShapePlan | null = null;
   /** One isle's brackets built, if they are not as they were. */
   private bracketsAt(shape: ShapePlan, i: number): boolean {
     const under = this.hung!.by[i]!, of = JSON.stringify(under);
@@ -164,6 +168,7 @@ export class Isles {
   }
 
   private cut(): void {
+    this.readyFor = null;
     const { rock, chain } = cellsOf();
     this.rock = rock.map((c) => new Cut(this.stage, c));
     this.chain = chain.map((c) => new Cut(this.stage, c));

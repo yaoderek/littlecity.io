@@ -96,7 +96,11 @@ function hersOf(n: News | undefined): readonly BigShipNews[] {
 
 /** One of those ships lies where a hull would (`room` clear round it). */
 export function hersAt(stage: LifeStage, h: { x: number; z: number; yaw: number; stern: number; bow: number; halfBeam: number }, room = 0.4): boolean {
+  const own = Math.max(Math.abs(h.stern), Math.abs(h.bow)) + h.halfBeam + room;
   for (const s of hersOf(all.get(stage))) {
+    // (Platform 36: one far from it, as nearly all are, is not measured along her length.)
+    const far = Math.max(Math.abs(s.stern), Math.abs(s.bow)) + s.halfBeam + own;
+    if (Math.abs(s.x - h.x) > far || Math.abs(s.z - h.z) > far) continue;
     const sx = Math.sin(s.yaw), cz = Math.cos(s.yaw);
     for (let a = s.stern; a <= s.bow + 1e-9; a += (s.bow - s.stern) / 8)
       if (fromHull({ ...h, speed: 0 }, s.x + sx * a, s.z + cz * a).gap < s.halfBeam + room) return true;

@@ -113,6 +113,7 @@ import { discoveryName } from './names';
 import chartLines from '@/life/lights/sea/chart/chart.lines';
 import { SHIP_ART } from '@/life/lights/sea/chart/ship-art';
 import { canvasBox, holds, shows } from '@/life/lights/boxes';
+import { myTurn } from '@/life/standing';
 
 /** A met survivor town answers a click within this many columns of its middle (its clearing is 12). */
 const TOWN_TAP = 8;
@@ -474,6 +475,7 @@ export function createLightsUi(o: {
     const cell = o.cellAt!(x, y);
     return cell === null ? null : mendQuote(view.stage, cell);
   }) : null;
+  let framed = 0;
   // (Slice 01b) One thing on screen (ONE_THING): the first group that wants the screen shows, the rest wait.
   const oneThing = (): void => {
     if (!root) return;
@@ -1435,7 +1437,7 @@ export function createLightsUi(o: {
         dirty = false;
         lightsTray.paint();
       }
-      oneThing();
+      if (myTurn(++framed)) oneThing();
       fitKeys();
       // The open card follows the Empire a few times a second.
       if (++refreshIn >= 15) {

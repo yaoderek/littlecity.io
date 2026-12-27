@@ -177,8 +177,8 @@ const GROUND_ITEMS = 4;
 const SHADE_REACH = 2.75;
 /** (Platform 33) Columns the opening's storm lifts the sea and what floats on it, at the most (./shaders/storm.ts). */
 const STORM_REACH = 8;
-/** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
-const FIRST_BUILD_MS = 8;
+/** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). (Platform 36: 8, of which most frames behind the loader were spent waiting for the next.) */
+const FIRST_BUILD_MS = 28;
 /**
  * (Platform 14b) Milliseconds a frame that a big map builds the items come into view after that (a district dressed
  * as she came near: its houses' and trees' meshes): the rest the frames after, not all in one long frame.
@@ -310,6 +310,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // frames really come (phones used to be held at a pixel ratio of 2 with half-resolution ink, a guess
   // that looked pixelated on a 3x screen).
   const phone = looksLikePhone();
+  /** (Platform 36) Sparing with memory: the graphics level's word in the Empire (./levels.ts), a phone's in the Free game. */
+  const sparing = (): boolean => given()?.spare ?? phone;
+  const sparingNow = sparing();
   const fixedQuality = opts.pixelRatio !== undefined || opts.ink === 'full' || opts.ink === 'half';
   const levels: Quality[] = fixedQuality
     ? (() => {
@@ -443,7 +446,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // Grounding: the town's heights from straight above, and the shade baked from them (shaders/ground.ts).
   // A soft shade: phones bake it smaller whatever their level.
   // As many texels a column on any map as the 48 island has, up to a 4096 picture (2048 on a phone).
-  const groundSize = Math.min(phone || halfInk ? 2048 : 4096, Math.ceil(((phone || halfInk ? 512 : 1024) * groundMap().size) / 52 / 64) * 64);
+  const groundSize = Math.min(sparingNow || halfInk ? 2048 : 4096, Math.ceil(((sparingNow || halfInk ? 512 : 1024) * groundMap().size) / 52 / 64) * 64);
   // (Platform 22) The heights are its depth (tHeight); its colour is written as nothing and read by nobody, so it is one
   // byte a texel, not four: 48 MB less on the card on the big chart (the 4096 picture), 3 MB on the Free island.
   const heightRT = new THREE.WebGLRenderTarget(groundSize, groundSize, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false, generateMipmaps: false });
@@ -925,9 +928,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   // Seasons: falling rain and snow, drawn over the finished page (./precip.ts).
   const falling = { tHeight: surfaceUniforms.tHeight, tDepth: surfaceUniforms.tDepth, uMap: surfaceUniforms.uMap, uMapRange: surfaceUniforms.uMapRange, uZOrigin: surfaceUniforms.uZOrigin, uZAxis: surfaceUniforms.uZAxis, uCanvas: surfaceUniforms.uCanvas, uFocal: surfaceUniforms.uFocal, uClip: surfaceUniforms.uClip };
-  const precip = createPrecip(falling, phone, pixelRatio);
+  const precip = createPrecip(falling, sparingNow, pixelRatio);
   // (Sea 41) A storm's rain in sheets (./sheet-rain.ts): the Empire's chart only.
-  const sheetRain = seaDepthOn ? createSheetRain(falling, phone, pixelRatio) : null;
+  const sheetRain = seaDepthOn ? createSheetRain(falling, sparingNow, pixelRatio) : null;
 
   let ghostRT: THREE.WebGLRenderTarget | null = null;
   const ghostUniforms = { ...compositeUniforms, tColor: { value: null as THREE.Texture | null }, tId: { value: null as THREE.Texture | null }, tDepth: { value: null as THREE.Texture | null } };
@@ -1145,7 +1148,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let heightsBare = false;
   const toHeights = (): void => {
     renderer.setRenderTarget(heightRT);
-    if (heightsBare || !wideMap) return;
+    // (Platform 36: not in the first pictures. Asking the card whether it will do waits for all it was given before: every shader.)
+    if (heightsBare || !wideMap || !shownYet) return;
     heightsBare = true;
     const gl = renderer.getContext();
     const colour = (renderer.properties.get(heightRT.texture) as { __webglTexture?: WebGLTexture }).__webglTexture;
@@ -2043,11 +2047,29 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * old picture are marked stale; the blocks are built if they are not. (Platform 33) `at`: the only chunks that may have
    * changed since they were hashed last; those, and the tiles over them, are looked at alone.
    */
+  /** (Platform 36) Chunks whose silhouette the start left to the workers; where there are none after all, a few milliseconds a frame here. */
+  let farLater: number[] = [];
+  /** Columns round the view whose silhouettes the start makes at once: past the edge of the widest view a game opens on. */
+  const START_FAR = 200;
+  const stepFarLater = (next: ShapePlan): void => {
+    if (farLater.length === 0 || !buildersTried || builders) return;
+    const until = performance.now() + 3;
+    while (farLater.length > 0 && performance.now() < until) {
+      const i = farLater.pop()!;
+      if (!wholeAt[i] && Number.isNaN(silDrawn[i]!)) syncFar(chunkList[i]!, next);
+    }
+    fitFar();
+  };
   const staleTiles = (next: ShapePlan, now: boolean, at: ReadonlySet<string> | null): void => {
-    const over = new Set<number>();
+    const over = new Set<number>(), [sx, sz] = streamCentre();
+    if (!at) farLater = [];
     for (const chunk of at ? [...at].map((k) => chunkByKey.get(k)!) : chunkList) {
       const i = ci(chunk), before = silNow[i];
-      if (now && (!wholeAt[i] || arriving?.chunk === chunk)) syncFar(chunk, next);
+      // (Platform 36) At the start of a big world only what lies round the view: the workers make the rest as the cut asks for them.
+      if (now && canWork && !at && !shownYet && chunkDistance(chunk, sx, sz, 0) > START_FAR) {
+        hashChunk(chunk, next);
+        farLater.push(i);
+      } else if (now && (!wholeAt[i] || arriving?.chunk === chunk)) syncFar(chunk, next);
       else {
         hashChunk(chunk, next);
         if (!Number.isNaN(silDrawn[i]!) && (silDrawn[i] !== silNow[i] || landDrawn[i] !== landNow[i])) tiles.stale(tileKey(0, chunk.cx, chunk.cz));
@@ -2159,6 +2181,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** (Tiles 1) Builds what the last cut asked for, most wanted first, within the frame's share. */
   const stepTiles = (): void => {
     if (!shape) return;
+    stepFarLater(shape);
     if (canWork) {
       stepBuilders(shape);
       return;
@@ -3471,7 +3494,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   /** (Platform 33) What is drawn once behind the loader (./first-draws.ts), and until when the loader waits for it. */
   let firsts: FirstDraws | null = null;
-  let firstsTill = 0;
+  let firstsTill = 0, firstsAt = 0;
   /** Asked for, and not begun: the page's shaders are not what they will be until the mist is laid. */
   let firstsAsked: { hover: boolean } | null = null;
   /** A triangle of nothing laid out as the pools' geometry is, to be drawn with any of the town's materials. */
@@ -3505,7 +3528,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // keeps a material's programs by its defines, so these are the very ones a step finds): a big screen starts two steps
     // from the next one, and stood still for a third of a second there. A phone has those a step up and down.
     const pages = new Set([`${halfInk}:${superSample > 1}`]);
-    for (const q of phone ? [levels[level - 1], levels[level + 1]] : levels) {
+    for (const q of sparing() ? [levels[level - 1], levels[level + 1]] : levels) {
       if (!q || q.rough || pages.has(`${q.halfInk}:${q.superSample > 1}`)) continue;
       pages.add(`${q.halfInk}:${q.superSample > 1}`);
       const d = pageDefines({ halfInk: q.halfInk, fine: q.superSample > 1, mist: mistTex !== null, big: bigWorld, blocks: blocksMist });
@@ -3526,7 +3549,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       add('piece', town(ghostMaterial), g);
       page('piece page', ghostComposite);
     }
-    return out;
+    // (Platform 36) The loader waits for what the first moments may show and no more: the town's own, and the eye's where the
+    // opening's film is to come. It waited for all twenty, one to three seconds of a town that was there to be played.
+    const now = new Set(['caps', 'beams', 'piece', 'piece page', ...(stormCode ? ['eye sky', 'eye town', 'eye movers', 'eye caps', 'eye mist', 'eye page', 'eye beams'] : [])]);
+    for (const d of out) if (!now.has(d.name)) d.later = true;
+    return out.sort((a, b) => Number(a.later ?? false) - Number(b.later ?? false));
   };
 
   let drawCalls = 0;
@@ -3964,7 +3991,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (firstBuild === 'building' && now - firstAsked >= 2 * FIRST_WAIT_MS) firstBuild = 'done';
       // (Platform 33) ... and for what is drawn once before it is needed: each of these stood the game still later on.
       if ((firsts || firstsAsked) && !firstsTill) firstsTill = now + FIRST_DRAWS_MS;
-      const yes = starting === null && firstBuild !== 'building' && ((!firstsAsked && (!firsts || firsts.done())) || now > firstsTill);
+      const yes = starting === null && firstBuild !== 'building' && ((!firstsAsked && (!firsts || firsts.done(true))) || now > firstsTill);
       // (Once the shell has been told so, the loader is gone: a first dressing after that builds whole, as it is seen.)
       if (yes) shownYet = true;
       return yes;
@@ -4463,7 +4490,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // done and painting was a fifth of the frames' time while she sailed. The next is painted where it changed.
         // (Platform 35) On a phone only once the map is near (it, the helm's chart, or a zoom on its way there): the painter
         // and the whole chart's tiles waiting to be shown were 50 MB and more, as the town was still coming in.
-        const mapNear = !phone || wm.pass.asked() || mapSw.on || mapSw.k > 0 || goal.zoom < flatStart(aspect()) * MAP_NEAR;
+        const mapNear = !sparing() || wm.pass.asked() || mapSw.on || mapSw.k > 0 || goal.zoom < flatStart(aspect()) * MAP_NEAR;
         const paintDue = wm.shape === null ? shownYet && mapNear : performance.now() - (wm.dueAt ?? 0) > 700 && !wm.pass.busy();
         // (Platform 33) What stands is read a little a frame (./map-cover.ts), or at once when the map is showing.
         let covered: Cover | null = null;
@@ -4554,7 +4581,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mark('ground');
       }
       // (Platform 33) The next of what is drawn once ahead of its time: under this frame's own picture.
-      if (firsts && !firsts.done()) firsts.step();
+      // (Platform 36: what can wait, one now and then once she is looking.)
+      // (Behind the loader as many a frame as fit: at one a frame they were its last second, with the town long there.)
+      if (firsts && !shownYet) for (const until = performance.now() + FIRST_BUILD_MS; !firsts.done(true) && firsts.ready() && performance.now() < until; ) firsts.step();
+      else if (firsts && !firsts.done() && ++firstsAt % 12 === 0) firsts.step();
       surfaceUniforms.uSlab.value = TERRAIN.slabRadius;
       const eyeCamera = lens ? perspCamera : camera;
       // (Platform 33) From here the pools draw only what this eye sees (./cull.ts); the grounding picture above is of everything.
@@ -4617,12 +4647,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Told of clouds, it is an Empire: the sky's own are made from the opening on, not in the frame her eye first meets them.)
       if (mistTex && (skyClouds || airNow())) {
         if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
-        skyClouds.ahead(4);
+        // (Platform 36: not while the first pictures are still being made.)
+        if (shownYet) skyClouds.ahead(4);
       }
       // (Only where the picture's top is over the horizon, and not by night.)
       if (mistTex && lens && grade.glow < 0.98 && lens.forward[1] + lens.up[1] * lens.tanY + Math.abs(lens.right[1]) * lens.tanX > 0) {
         if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
-        const k = (given()?.skyClouds ?? 1) * (targetPR > 1.5 || phone ? 0.5 : 1);
+        const k = (given()?.skyClouds ?? 1) * (targetPR > 1.5 || (phone && !given()) ? 0.5 : 1);
         skyClouds.draw(perspCamera, Math.max(4, Math.round(target.draw.width * k)), Math.max(4, Math.round(target.draw.height * k)), seconds);
         mark('clouds');
       }
