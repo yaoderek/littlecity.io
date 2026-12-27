@@ -35,10 +35,11 @@ A mend that changes how something is played, not only how clear it is: do not bu
 15. After Esc at the helm, out at sea: nothing says how to take the helm again until the pointer finds the ship.
 16. "R turn" by the pointer lies over what the piece in hand would earn, and over why it does not go there.
 17. A saved game always opens at the fire, wherever she had been looking.
+18. The boat's tag says "Mend 50 · 22 short": short of what, and in other words than everywhere else.
 
 ## Result (first part)
 
-Mended: 1 to 10, 12, 14 to 17. How much more gold and how long is said by one maker, `src/ui/lights/short.ts`, wherever gold refuses.
+Mended: 1 to 10, 12, 14 to 18. How much more gold and how long is said by one maker, `src/ui/lights/short.ts`, wherever gold refuses.
 Left alone: 11 is on purpose (the goal is the light nearest to her ship when she is at a helm, `lighthouseNext`), see the proposal.
 Still open: 13 (the hand has to stand over the tabs to point at the bar; the name shows again as she takes the piece).
 For Platform 37: closing the page loses up to the last 15 seconds. The empire's save on leaving is a read and two writes one after the other (`src/app/lights.ts` `write`), and the browser ends the page before the last one.
