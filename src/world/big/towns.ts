@@ -23,7 +23,7 @@ import { initialWorld } from '@/terrain/terrain';
 import { applyEdits, withoutBuildGate } from '@/world/world';
 import { distanceToLand, seaPath, SKIFF_BAND } from './finds';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
-import { ISLES, laidPoint, layNear, nearPlace, turnToward, type Laid, type LaidAt } from './near-places';
+import { COMPOSED, ISLES_REACH, laidPoint, layNear, nearPlace, turnToward, type Laid, type LaidAt } from './near-places';
 
 /** A good a town makes or wants (the rules' `Good`: src/empire/lights-api.ts; the world may not import it). */
 export type Good = 'grain' | 'flour' | 'loaves' | 'fish' | 'apples' | 'wool' | 'herbs' | 'honey';
@@ -162,8 +162,8 @@ export interface ReserveInput {
   fireReach: number;
   /** Columns from the edges for the first town (the wilds') and the later ones. */
   margins: { near: number; far: number };
-  /** (World 21, landing 11) The first town is composed (./near-places.ts), and the islands round it with it. */
-  composed?: boolean;
+  /** (World 21) How many of the towns, the first first, are composed (./near-places.ts), each with the islands round it: none before landing 11. */
+  composed?: number;
 }
 
 /** A laid place's land as a drawn island (`stamp`). */
@@ -266,17 +266,17 @@ function suits(dr: DrawnLand): boolean {
   return true;
 }
 
-/** (World 21) The composed first town with its middle near (cx, cz), its front turned to home; null if it does not fit there. */
-function composed(o: ReserveInput, cx: number, cz: number, margin: number, lo: number, hi: number, seed: number): Reserved | null {
-  const turn = turnToward(o.home.x - cx, o.home.z - cz);
-  const here = layNear('haverstock', turn), dr = landOfLaid(here);
+/** (World 21) Composed town `i` with its middle near (cx, cz), its front turned to home; null if it does not fit there. */
+function composed(o: ReserveInput, i: number, cx: number, cz: number, margin: number, lo: number, hi: number, seed: number): Reserved | null {
+  const { kind, character, isles: its } = COMPOSED[i]!, turn = turnToward(o.home.x - cx, o.home.z - cz);
+  const here = layNear(kind, turn), dr = landOfLaid(here);
   const land = o.stamp(dr, cx, cz, margin);
   if (!land) return null;
   o.settle(land);
   const lx = Math.round(cx - (dr.x0 + dr.x1) / 2), lz = Math.round(cz - (dr.z0 + dr.z1) / 2);
   const x = here.middle.x + lx, z = here.middle.z + lz;
-  const laid = layNear('haverstock', turn, lx, lz);
-  const near = laid.blocks.some(([c, b]) => b.kind === 'dock' && o.share(keyX(c), keyZ(c)) <= FIRST_BERTH_SHARE);
+  const laid = layNear(kind, turn, lx, lz);
+  const near = i > 0 || laid.blocks.some(([c, b]) => b.kind === 'dock' && o.share(keyX(c), keyZ(c)) <= FIRST_BERTH_SHARE);
   if (land.share < lo || land.share > hi || !near) {
     o.unstamp(land);
     return null;
@@ -284,9 +284,9 @@ function composed(o: ReserveInput, cx: number, cz: number, margin: number, lo: n
   land.holds.push({ kind: 'survivor-town', x, z, mood: 'friendly' });
   // Its islands, each as near its own place as the sea leaves room (none: that one is left out).
   const isles: Laid[] = [];
-  for (const isle of ISLES) {
+  for (const isle of its) {
     let done = false;
-    for (let r = 0; r <= 8 && !done; r += 2) for (let k = 0; k < (r ? 8 : 1) && !done; k++) {
+    for (let r = 0; r <= 14 && !done; r += 2) for (let k = 0; k < (r ? 8 : 1) && !done; k++) {
       const left = isle.left + Math.round(r * Math.cos((k * Math.PI) / 4)), back = isle.back + Math.round(r * Math.sin((k * Math.PI) / 4));
       const [dx, dz] = [[left, back], [-back, left], [-left, -back], [back, -left]][turn]!;
       const drawn = layNear(isle.kind, turn), d = landOfLaid(drawn), ix = x + dx!, iz = z + dz!;
@@ -298,7 +298,7 @@ function composed(o: ReserveInput, cx: number, cz: number, margin: number, lo: n
       isles.push(layNear(isle.kind, turn, Math.round(ix - (d.x0 + d.x1) / 2), Math.round(iz - (d.z0 + d.z1) / 2)));
     }
   }
-  return { isles, laid: [laid.at, ...isles.map((l) => l.at)], banner: laid.banner, i: 0, land, seed, character: 'harbour', pieces: [...laid.blocks], levelled: [], x, z, floors: laid.floors, edges: laid.edges };
+  return { isles, laid: [laid.at, ...isles.map((l) => l.at)], banner: laid.banner, i, land, seed, character, pieces: [...laid.blocks], levelled: [], x, z, floors: laid.floors, edges: laid.edges };
 }
 
 /**
@@ -331,8 +331,10 @@ export function reserveTowns(o: ReserveInput): Reserved[] {
         if (x >= 0 && z >= 0 && x < size && z < size && height[x + z * size]! > 0) blocked = true;
       }
       if (blocked) continue;
-      if (first && o.composed) {
-        made = composed(o, cx, cz, margin, lo, hi, hash(seed, 'town', i, k) | 0);
+      if (i < (o.composed ?? 0)) {
+        // (Room for its islands beside the other's, while there are places left to try.)
+        if (k < 250 && out.some((t) => Math.hypot(t.x - cx, t.z - cz) < ISLES_REACH * 1.5)) continue;
+        made = composed(o, i, cx, cz, margin, lo, hi, hash(seed, 'town', i, k) | 0);
         if (made) out.push(made);
         continue;
       }

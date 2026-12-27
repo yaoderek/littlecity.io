@@ -26,7 +26,7 @@ const SHOW = 120, HIDE = 150, GLOW = 80;
 /** Seconds between two looks at where she is. */
 const LOOK = 0.4;
 /** The lamps: how dark it is when the first is lit and when all are, how bright their light lies on the water, how strong it is on the walls, how wide a lantern's glow is and how strong. */
-const LAMPS = { from: 0.28, full: 0.62, water: 0.62, walls: 0.62, halo: 0.95, round: 0.6 } as const;
+const LAMPS = { from: 0.28, full: 0.62, water: 1, walls: 0.7, halo: 1.25, round: 0.6 } as const;
 /** A sheep: how far it strays (columns), the seconds between its walks and how long one takes. */
 const SHEEP = { stray: 0.8, every: 11, walk: 2.6 } as const;
 
