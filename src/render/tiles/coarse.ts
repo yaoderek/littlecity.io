@@ -17,6 +17,7 @@ import { emitSlab } from '@/gen/terrain/terrain.gen';
 import type { Structure } from '@/resolve/plan';
 import { PALETTE, rampColor } from '@/style/palette';
 import { terraceGrass } from '@/style/terrain';
+import { silhouetteInto } from '../stream';
 
 /** How far below the sea the land's blocks reach (as ../stream.ts). */
 const FOOT = SEA_Y - 0.3;
@@ -24,6 +25,18 @@ const FOOT = SEA_Y - 0.3;
 const FAR_INK = new MeshBuilder({ ink: 'far' });
 /** (Tiles 5) The coarse tiles' builder, reset for each (MeshBuilder.reset: its arrays grow once). */
 const COARSE_BUILDER = new MeshBuilder({ ink: 'terrain' });
+
+/**
+ * (Platform 38) Squares of columns [x0, x1) × [z0, z1) whose pieces a coarse tile draws in their own shape: the wonders', which are
+ * seen from far off. (A box a cell from the ground up made each a solid block till its fine tiles were in.)
+ */
+export type Whole = readonly (readonly [number, number, number, number])[];
+const isWhole = (s: Structure, whole: Whole): boolean => {
+  const c = s.cells[0];
+  if (c === undefined) return false;
+  const x = keyX(c), z = keyZ(c);
+  return whole.some((b) => x >= b[0] && z >= b[1] && x < b[2] && z < b[3]);
+};
 
 export interface CoarseTile {
   mesh: MeshData;
@@ -35,7 +48,7 @@ export interface CoarseTile {
  * The coarse mesh of the square [x0, x0 + side) × [z0, z0 + side) (clipped to the chart) on a grid of `step`
  * columns. `structures`: those standing in the square (others are ignored).
  */
-export function coarseTile(x0: number, z0: number, side: number, step: number, terrain: Terrain, structures: readonly Structure[]): CoarseTile {
+export function coarseTile(x0: number, z0: number, side: number, step: number, terrain: Terrain, structures: readonly Structure[], whole: Whole = []): CoarseTile {
   // Inks as the far drawing's: the land and the sea in the terrain's, the pieces in the silhouettes' (ids are hashes).
   const b = COARSE_BUILDER.reset();
   const xEnd = Math.min(SIZE_X, x0 + side), zEnd = Math.min(SIZE_Z, z0 + side);
@@ -154,7 +167,7 @@ export function coarseTile(x0: number, z0: number, side: number, step: number, t
     }
   }
   // The pieces: each cell's highest piece as one box from the land up, joined along x while the same.
-  if (pieceBoxes(b, x0, z0, xEnd, zEnd, step, structures, (i) => Math.max(0, tops[i]! >> 2) * CELL_H)) rough = true;
+  if (pieceBoxes(b, x0, z0, xEnd, zEnd, step, terrain, structures, whole, (i) => Math.max(0, tops[i]! >> 2) * CELL_H)) rough = true;
   // The sea: one sheet, a hair over the square (as the far land's), and the world's edge where it is.
   const o = 0.02;
   b.setColor(PALETTE.sea).setPattern(PATTERN.water).setEdge(4).setInk('sea');
@@ -167,16 +180,17 @@ export function coarseTile(x0: number, z0: number, side: number, step: number, t
 /**
  * (Tiles 3) The pieces standing in the square [x0, xEnd) × [z0, zEnd) on a grid of `step` columns: each cell's highest
  * piece as one box from `base(cell)` (the land under it) up to its top, in that piece's colour and ink, joined along x
- * while the same. Floors are left out. Returns whether any piece was given (the grid then counts as rough).
+ * while the same. Floors are left out. Those in `whole` are drawn as their silhouettes (../stream.ts). Returns whether any piece was given (the grid then counts as rough).
  */
-export function pieceBoxes(b: MeshBuilder, x0: number, z0: number, xEnd: number, zEnd: number, step: number, structures: readonly Structure[], base: (cell: number) => number): boolean {
+export function pieceBoxes(b: MeshBuilder, x0: number, z0: number, xEnd: number, zEnd: number, step: number, terrain: Terrain, structures: readonly Structure[], whole: Whole, base: (cell: number) => number): boolean {
+  const own = whole.length > 0 ? structures.filter((s) => isWhole(s, whole)) : [];
   const W = Math.ceil((xEnd - x0) / step), D = Math.ceil((zEnd - z0) / step);
   const X = (x: number): number => Math.min(xEnd, x0 + x * step);
   const Z = (z: number): number => Math.min(zEnd, z0 + z * step);
   const sTop = new Float32Array(W * D);
   const sOf = new Int32Array(W * D).fill(-1);
   structures.forEach((s, n) => {
-    if (isFloorKind(s.kind)) return;
+    if (isFloorKind(s.kind) || (own.length > 0 && isWhole(s, whole))) return;
     for (const c of s.cells) {
       const x = keyX(c), z = keyZ(c);
       if (x < x0 || z < z0 || x >= xEnd || z >= zEnd) continue;
@@ -214,5 +228,6 @@ export function pieceBoxes(b: MeshBuilder, x0: number, z0: number, xEnd: number,
       x = x1 + 1;
     }
   }
+  if (own.length > 0) silhouetteInto(b, own, terrain, true);
   return structures.length > 0;
 }

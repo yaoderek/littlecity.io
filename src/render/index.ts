@@ -106,7 +106,7 @@ import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { ledgeFor, rockLevel, standsOn, taken } from '@/gen/terrain/crag';
 import { cragMap } from '@/terrain/steep';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, terrainRowsHash, warmTerrainChunk, type FlatLand } from '@/gen/terrain/terrain.gen';
-import { coarseTile } from './tiles/coarse';
+import { coarseTile, type Whole } from './tiles/coarse';
 import { vectorTile } from './tiles/vector';
 import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileView } from './tiles/quadtree';
 import { TILE, TileCache } from './tiles/tile-cache';
@@ -136,7 +136,7 @@ const STORM_CUT = 80;
 const SEA_INK = new MeshBuilder({ ink: 'terrain' }).inkOf('sea');
 import { SEA_ROUGHS, SEA_SWIRLS, seaWild } from './sea-wild';
 import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
-import { LAMP_REACH, MAX_LAMPS, MAX_TOWERS, NEAR_CLEAR, TOWER_BOXES, treeBone, WONDER_BOXES, wondersNear, wondersWanted } from './mist';
+import { LAMP_REACH, MAX_LAMPS, MAX_TOWERS, NEAR_CLEAR, TOWER_BOXES, treeBone, WONDER_BOXES, wondersNear } from './mist';
 
 /**
  * (Tiles 1) The far world's quadtree (./tiles/quadtree.ts, docs/performance/05-quadtree-tiles.md): the levels with
@@ -509,7 +509,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Slice 01c) The wonders' boxes: their pieces stand over the mist (mist.ts WONDER_SIGHT).
     uMistWonders: { value: Array.from({ length: WONDER_BOXES.length + MAX_TOWERS }, () => new THREE.Vector4()) },
     uMistWonderN: { value: 0 },
-    uMistWonderIn: { value: new Array<number>(WONDER_BOXES.length + MAX_TOWERS).fill(0) },
     // The weather on the cloud: how far the wind has carried its banks (x, z), the fog, the rain.
     uMistSky: { value: new THREE.Vector4() },
     // The cloud's colours through the day (render/cloud.ts), set each frame while a mist is drawn.
@@ -2108,6 +2107,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
     return out;
   };
+  /** (Platform 38) The wonders in a coarse tile, which keep their own shape in it (tiles/coarse.ts `Whole`): the Empire's chart only. */
+  const wholeIn = (key: number): Whole => {
+    if (SIZE_X <= MAP_DEFAULT) return [];
+    const side = CHUNK << tileLevel(key), x0 = tileX(key) * side, z0 = tileY(key) * side;
+    return WONDER_BOXES.filter((b) => b[0] < x0 + side && b[2] > x0 && b[1] < z0 + side && b[3] > z0);
+  };
   /** (Fighting 38) What of these stands: from far off a block in rubble is not there (it stood whole again as soon as she was away from it). */
   const stillUp = (list: readonly Structure[]): readonly Structure[] => {
     const w = shape?.world;
@@ -2135,12 +2140,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const hash = tileHash(key);
     let error: number;
     if (L === PAGE) {
-      const t = coarseTile(x * side, y * side, side, PAGE_STEP, next.terrain, structuresIn(key));
+      const t = coarseTile(x * side, y * side, side, PAGE_STEP, next.terrain, structuresIn(key), wholeIn(key));
       p.pool.put('t', hash, t.mesh, 0);
       error = t.error;
     } else {
       // (Tiles 3) A vector tile: its land and its pieces, two entries of the tile's one pool (one draw).
-      const t = vectorTile(x * side, y * side, side, L === BLOCK ? BLOCK_TOL : VEC_TOL, L === BLOCK ? BLOCK_STEP : VEC_STEP, next.terrain, structuresIn(key));
+      const t = vectorTile(x * side, y * side, side, L === BLOCK ? BLOCK_TOL : VEC_TOL, L === BLOCK ? BLOCK_STEP : VEC_STEP, next.terrain, structuresIn(key), wholeIn(key));
       p.pool.put('t', hash, t.land.mesh, 0);
       if (t.pieces) p.pool.put('p', hash, t.pieces, 0);
       else p.pool.remove('p');
@@ -2263,12 +2268,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       jobs.set(id, { key, idx, sil: sil ? silNow[i]! : NaN, land: land ? landNow[i]! : NaN, hash: 0, park: false });
     } else if (L === PAGE) {
       const side = CHUNK << L;
-      if (!b.post({ kind: 'coarse', id, x0: x * side, z0: y * side, side, step: PAGE_STEP, structures: packStructures(structuresIn(key, postScratch)) })) return false;
+      if (!b.post({ kind: 'coarse', id, x0: x * side, z0: y * side, side, step: PAGE_STEP, structures: packStructures(structuresIn(key, postScratch)), whole: wholeIn(key) })) return false;
       jobs.set(id, { key, idx, sil: NaN, land: NaN, hash: tileHash(key), park: false });
     } else {
       // (Tiles 3) A vector tile, to the worker that traced it last (it keeps the tracing while the land is the same).
       const side = CHUNK << L, block = L === BLOCK, land = tileLandHash(key);
-      const job = { kind: 'vector', id, key, land, x0: x * side, z0: y * side, side, tol: block ? BLOCK_TOL : VEC_TOL, step: block ? BLOCK_STEP : VEC_STEP, structures: packStructures(structuresIn(key, postScratch)) } as const;
+      const job = { kind: 'vector', id, key, land, x0: x * side, z0: y * side, side, tol: block ? BLOCK_TOL : VEC_TOL, step: block ? BLOCK_STEP : VEC_STEP, structures: packStructures(structuresIn(key, postScratch)), whole: wholeIn(key) } as const;
       // (Its land the same as it traced last: only that worker, which keeps the tracing; it waits a frame if that one is full.)
       if (!b.post(job, vecLand[idx] === land ? vecFrom[idx]! : -1)) return false;
       jobs.set(id, { key, idx, sil: NaN, land, hash: tileHash(key), park: false });
@@ -4338,8 +4343,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mistUniforms.uCloudRim.value.set(...cloudTo(c.rim, slateIn([c.rim[0], c.rim[1], c.rim[2]], SLATE_CLOUD.rim)), c.rim[3]).multiplyScalar(shut);
         mistUniforms.uMistStorm.value.set(...slateIn(c.lit, SLATE_SEA), blue).multiplyScalar(1 - 0.55 * gloom()).setW(blue);
         // (Only an eye sees through the cloud to them.)
-        mistUniforms.uMistWonderN.value = lens ? wondersNear(lens.eye[0], lens.eye[2], mistUniforms.uMistWonders.value, wonderShare) : 0;
-        wonderShare.now = performance.now();
+        mistUniforms.uMistWonderN.value = lens ? wondersNear(lens.eye[0], lens.eye[2], mistUniforms.uMistWonders.value) : 0;
         const sea = seaLook();
         mistUniforms.uSeaLights.value.forEach((v, i) => {
           const l = sea?.lights[i];
@@ -5019,41 +5023,6 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** (Tiles 1) What the veil shows, as one number (a change runs the cut again). */
   let veilHash = 0;
 
-  /**
-   * (Platform 38) A wonder far off stood as solid blocks (its coarse tile fills each cell from the ground to its highest piece) till its own
-   * shape was built, and on Low for as long as she was that far. So an eye wants a wonder's own shape whatever its error, and it comes out of
-   * the haze, over HAZE_MS, once that is what is drawn.
-   */
-  let wanted = 0;
-  const wantedIn = (x0: number, z0: number, side: number): boolean => {
-    for (let i = 0; i < WONDER_BOXES.length; i++) {
-      const b = WONDER_BOXES[i]!;
-      if (wanted & (1 << i) && b[0] < x0 + side && b[2] > x0 && b[1] < z0 + side && b[3] > z0) return true;
-    }
-    return false;
-  };
-  /** Every chunk under the box is drawn as itself, not in a coarser tile. */
-  const ownShape = ([x0, z0, x1, z1]: readonly [number, number, number, number]): boolean => {
-    if (!streaming) return true;
-    for (let cz = Math.floor(z0 / CHUNK); cz * CHUNK < z1; cz++)
-      for (let cx = Math.floor(x0 / CHUNK); cx * CHUNK < x1; cx++) {
-        if (cx < 0 || cz < 0 || cx >= CHUNKS_X || cz >= CHUNKS_Z || (veilOn && !veilShown[cz * CHUNKS_X + cx])) continue;
-        if (!pageFine[pageOf(cx, cz)] || !(wholeAt[cz * CHUNKS_X + cx] || tiles.ready(tileKey(0, cx, cz)))) return false;
-      }
-    return true;
-  };
-  const HAZE_MS = 800;
-  const outOf = new Map<number, number>();
-  const wonderShare = {
-    out: mistUniforms.uMistWonderIn.value,
-    now: 0,
-    of(box: readonly [number, number, number, number]): number {
-      const k = box[0] * 4096 + box[1], s = ownShape(box) ? Math.min(1, (outOf.get(k) ?? 0) + Math.min(100, performance.now() - this.now) / HAZE_MS) : 0;
-      outOf.set(k, s);
-      return s;
-    },
-  };
-
   /** (Tiles 1) What the cut reads of each tile (./tiles/quadtree.ts). */
   const tileSource: TileSource = {
     visible: (k) => {
@@ -5071,14 +5040,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const e = tiles.error[idx]!;
       const L = tileLevel(k);
       if (L === 0) return 0;
-      if (wanted && wantedIn(tileX(k) * (CHUNK << L), tileY(k) * (CHUNK << L), CHUNK << L)) return Infinity;
       // (Before it is built: the page's grid error, the vector tiles' tolerance.)
       return Math.max(TILE_ERROR_FLOOR, Number.isNaN(e) ? (L === PAGE ? (PAGE_STEP - 1) * Math.SQRT2 : L === VEC ? VEC_TOL : BLOCK_TOL) : e);
     },
   };
   const tileView: TileView = { perspective: false, x: 0, y: 0, z: 0, focal: 0, pxPerCol: 1 };
   /** What the last cut was made from (selectTiles). */
-  const cutAt = { version: -1, states: -1, veil: -2, wanted: 0 };
+  const cutAt = { version: -1, states: -1, veil: -2 };
   /**
    * (Tiles 1) This frame's cut through the far tiles: which pages show their chunks, which their coarse mesh, which
    * blocks are drawn. Not while the map covers the world (nothing of it is drawn, and its far zoom would coarsen all).
@@ -5094,15 +5062,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // columns along, a zoom by a hundredth, changes no tile's error by more than the hysteresis would hide). The
     // orthographic view's error is the same over the whole chart, so panning it alone needs no new cut.
     const v = tileView;
-    wanted = lens ? wondersWanted(lens.eye[0], lens.eye[2]) : 0;
     const same =
-      cutAt.wanted === wanted &&
       tree.coarse === (given()?.coarse ?? 1) && cutAt.version === tiles.version && cutAt.states === tileStates && cutAt.veil === (veilOn ? veilHash : -1) && v.perspective === persp &&
       (persp ? Math.hypot(v.x - x, v.y - y, v.z - z) < 2 && Math.abs(v.focal - focal) <= v.focal * 0.01 : Math.abs(v.pxPerCol - px) <= v.pxPerCol * 0.01);
     if (same) return;
     cutAt.version = tiles.version;
     cutAt.states = tileStates;
-    cutAt.wanted = wanted;
     cutAt.veil = veilOn ? veilHash : -1;
     v.perspective = persp;
     v.x = x;

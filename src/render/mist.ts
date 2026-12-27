@@ -577,32 +577,16 @@ export function setTowerBoxes(boxes: readonly (readonly [number, number, number,
 }
 /**
  * (Platform 33) The boxes any of whose points an eye at (x, z) sees through the cloud (WONDER_SIGHT.reach), written into
- * `out` from its first; how many. (The shader looked every pixel up in all of them, near or far.) `share`: how much of
- * each wonder is come out of the haze (0 to 1), written beside it; a tower is always all there.
+ * `out` from its first; how many. (The shader looked every pixel up in all of them, near or far.)
  */
-export function wondersNear(x: number, z: number, out: readonly { set(x: number, y: number, z: number, w: number): unknown }[], share?: { of(box: readonly [number, number, number, number]): number; out: number[] }): number {
+export function wondersNear(x: number, z: number, out: readonly { set(x: number, y: number, z: number, w: number): unknown }[]): number {
   // (Slice 07) Not over the opening film's morning: one dark lighthouse stands in that sky, which the film paints itself, on every map.
   if (isFilming()) return 0;
   let n = 0;
   for (const boxes of [WONDER_BOXES, TOWER_BOXES])
     for (const [x0, z0, x1, z1] of boxes)
-      if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < (x0 === GREAT_BOX[0] && z0 === GREAT_BOX[1] ? GREAT_REACH : WONDER_SIGHT.reach)) {
-        if (share) share.out[n] = boxes === WONDER_BOXES ? share.of([x0, z0, x1, z1]) : 1;
-        out[n++]!.set(x0, z0, x1, z1);
-      }
+      if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < (x0 === GREAT_BOX[0] && z0 === GREAT_BOX[1] ? GREAT_REACH : WONDER_SIGHT.reach)) out[n++]!.set(x0, z0, x1, z1);
   return n;
-}
-/** (Platform 38) Columns before a wonder comes into an eye's sight that its own shape is asked for. */
-const ASKED_AHEAD = 50;
-/** (Platform 38) The wonders whose own shape an eye at (x, z) wants, by their place in WONDER_BOXES, as bits. */
-export function wondersWanted(x: number, z: number): number {
-  let bits = 0;
-  if (isFilming()) return bits;
-  WONDER_BOXES.forEach(([x0, z0, x1, z1], i) => {
-    const reach = (x0 === GREAT_BOX[0] && z0 === GREAT_BOX[1] ? GREAT_REACH : WONDER_SIGHT.reach) + ASKED_AHEAD;
-    if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < reach) bits |= 1 << i;
-  });
-  return bits;
 }
 
 /**
@@ -699,7 +683,6 @@ uniform float uMistTime;     // seconds: the edge's outline drifts, slowly
 uniform vec4 uMistLamps[${MAX_LAMPS}]; // ships parting the cloud: x, z (columns), reach, 1 if there
 uniform vec4 uMistWonders[${WONDER_BOXES.length + MAX_TOWERS}]; // (Slice 01c) the boxes of the wonders in reach of the eye (wondersNear): x0, z0, x1, z1 (columns)
 uniform int uMistWonderN;    // ... and how many
-uniform float uMistWonderIn[${WONDER_BOXES.length + MAX_TOWERS}]; // ... and how much of each is come out of the haze (Platform 38: 0 till its own shape is drawn)
 uniform vec4 uMistSky;       // the weather on it: the wind's carry of the banks (x, z, columns), fog, rain
 uniform vec3 uCloudLit;      // the cloud's sunlit tops, its shaded undersides, its rim (render/cloud.ts)
 uniform vec3 uCloudShade;
@@ -825,7 +808,7 @@ float mistWonder(vec3 wp, vec2 eye, float fogY){
   float inside = 0.0;
   for (int i = 0; i < uMistWonderN; i++) {
     vec4 b = uMistWonders[i];
-    if (wp.x >= b.x && wp.z >= b.y && wp.x < b.z && wp.z < b.w) inside = max(inside, uMistWonderIn[i]);
+    if (wp.x >= b.x && wp.z >= b.y && wp.x < b.z && wp.z < b.w) inside = 1.0;
   }
   float d = length(wp.xz - eye);
   bool great = wp.x >= ${GREAT_BOX[0].toFixed(1)} && wp.z >= ${GREAT_BOX[1].toFixed(1)} && wp.x < ${GREAT_BOX[2].toFixed(1)} && wp.z < ${GREAT_BOX[3].toFixed(1)};

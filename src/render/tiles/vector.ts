@@ -22,7 +22,7 @@ import { emitSlab } from '@/gen/terrain/terrain.gen';
 import type { Structure } from '@/resolve/plan';
 import { PALETTE } from '@/style/palette';
 import { terraceGrass } from '@/style/terrain';
-import { pieceBoxes } from './coarse';
+import { pieceBoxes, type Whole } from './coarse';
 import { groundOf, ringArea2, traceSquare } from './contours';
 import { simplifyLevel } from './rdp';
 
@@ -162,7 +162,7 @@ function borderCliffs(b: MeshBuilder, x0: number, z0: number, xEnd: number, zEnd
 }
 
 /** The pieces of the square on a grid of `step` columns, standing on the highest land of each cell; null when none. */
-export function vectorPieces(x0: number, z0: number, side: number, step: number, terrain: Terrain, structures: readonly Structure[]): { mesh: MeshData | null; error: number } {
+export function vectorPieces(x0: number, z0: number, side: number, step: number, terrain: Terrain, structures: readonly Structure[], whole: Whole = []): { mesh: MeshData | null; error: number } {
   if (structures.length === 0) return { mesh: null, error: 0 };
   const xEnd = Math.min(SIZE_X, x0 + side), zEnd = Math.min(SIZE_Z, z0 + side);
   const W = Math.ceil((xEnd - x0) / step), D = Math.ceil((zEnd - z0) / step);
@@ -174,14 +174,14 @@ export function vectorPieces(x0: number, z0: number, side: number, step: number,
       if (y > top[i]!) top[i] = y;
     }
   const b = PIECES_BUILDER.reset();
-  const any = pieceBoxes(b, x0, z0, xEnd, zEnd, step, structures, (i) => top[i]!);
+  const any = pieceBoxes(b, x0, z0, xEnd, zEnd, step, terrain, structures, whole, (i) => top[i]!);
   const mesh = b.build();
   return { mesh: mesh.position.length > 0 ? mesh : null, error: any ? (step - 1) * Math.SQRT2 : 0 };
 }
 
 /** A whole vector tile: its land (simplified to `tol`) and its pieces (on a grid of `step`), and the error of the two. */
-export function vectorTile(x0: number, z0: number, side: number, tol: number, step: number, terrain: Terrain, structures: readonly Structure[]): { land: VectorLand; pieces: MeshData | null; error: number } {
+export function vectorTile(x0: number, z0: number, side: number, tol: number, step: number, terrain: Terrain, structures: readonly Structure[], whole: Whole = []): { land: VectorLand; pieces: MeshData | null; error: number } {
   const land = vectorLand(x0, z0, side, tol, terrain);
-  const p = vectorPieces(x0, z0, side, step, terrain, structures);
+  const p = vectorPieces(x0, z0, side, step, terrain, structures, whole);
   return { land, pieces: p.mesh, error: Math.max(land.error, p.error) };
 }

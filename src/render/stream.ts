@@ -242,7 +242,39 @@ const SIL_BUILDER = new MeshBuilder({ ink: 'far' }), LAND_BUILDER = new MeshBuil
  */
 export function silhouetteOf(structures: readonly Structure[], terrain: Terrain): MeshData {
   const b = SIL_BUILDER.reset();
+  silhouetteInto(b, structures, terrain);
+  return b.build();
+}
+type Face = 'top' | 'bottom' | 'n' | 's' | 'e' | 'w';
+/** A box of a silhouette (columns x0 ≤ x < x1, z0 ≤ z < z1, levels y0 to y1), and the faces hidden. */
+interface Block { x0: number; z0: number; x1: number; z1: number; y0: number; y1: number; skip: Face[] }
+/** Boxes side by side at the same levels made one: along x, then along z. A face stays unless hidden all along. */
+function joinBlocks(list: Block[]): Block[] {
+  const both = (p: Block, q: Block, any: readonly Face[]): Face[] => (['top', 'bottom', 'n', 's', 'e', 'w'] as const).filter((f) => (any.includes(f) ? (f === 'e' || f === 's' ? q : p).skip.includes(f) : p.skip.includes(f) && q.skip.includes(f)));
+  const pass = (from: Block[], order: (p: Block, q: Block) => number, meets: (p: Block, q: Block) => boolean, ends: readonly Face[]): Block[] => {
+    const out: Block[] = [];
+    for (const q of from.sort(order)) {
+      const p = out[out.length - 1];
+      if (p && p.y0 === q.y0 && p.y1 === q.y1 && meets(p, q)) {
+        p.skip = both(p, q, ends);
+        p.x1 = q.x1;
+        p.z1 = q.z1;
+      } else out.push(q);
+    }
+    return out;
+  };
+  const rows = pass(list, (p, q) => p.y0 - q.y0 || p.y1 - q.y1 || p.z0 - q.z0 || p.x0 - q.x0, (p, q) => p.z0 === q.z0 && p.x1 === q.x0, ['e', 'w']);
+  return pass(rows, (p, q) => p.y0 - q.y0 || p.y1 - q.y1 || p.x0 - q.x0 || p.x1 - q.x1 || p.z0 - q.z0, (p, q) => p.x0 === q.x0 && p.x1 === q.x1 && p.z1 === q.z0, ['n', 's']);
+}
+
+/**
+ * The same into a builder given (its inks the silhouettes' whatever the builder's own). `joined`: the boxes side by
+ * side of pieces of one kind and colour made one, floors left out, for a far tile kept all the time (Platform 38: the
+ * same shape in far fewer corners).
+ */
+export function silhouetteInto(b: MeshBuilder, structures: readonly Structure[], terrain: Terrain, joined = false): void {
   const full = new Set<number>();
+  const alike = new Map<string, { of: Structure; blocks: Block[] }>();
   for (const s of structures) {
     if (isFloorKind(s.kind) || insetOf(s.kind) > FULL) continue;
     for (const c of s.cells) full.add(cellOf(keyX(c), keyY(c), keyZ(c)));
@@ -255,8 +287,9 @@ export function silhouetteOf(structures: readonly Structure[], terrain: Terrain)
   for (const s of structures) {
     // (Platform 31) The small pieces (trees, fences, pillars: their boxes inset) share one ink: a wood far off is one
     // shape with one outline, not a box drawn round every tree (a thicket of lines that blurs at a distance).
-    b.setColor(rampColor(s.kind, s.color)).setPattern(PATTERN.none).setInk(insetOf(s.kind) > FULL ? 'small' : s.id);
+    b.setColor(rampColor(s.kind, s.color)).setPattern(PATTERN.none).setEdge(EDGE_FAR).setInkId(SIL_BUILDER.inkOf(insetOf(s.kind) > FULL ? 'small' : s.id));
     if (isFloorKind(s.kind)) {
+      if (joined) continue;
       for (const c of s.cells) {
         const x = keyX(c), y = keyY(c) * CELL_H, z = keyZ(c);
         b.box([x, y, z], [x + 1, y + 0.04, z + 1], { only: ['top'] });
@@ -265,6 +298,13 @@ export function silhouetteOf(structures: readonly Structure[], terrain: Terrain)
     }
     const inset = insetOf(s.kind);
     const solid = inset <= FULL;
+    let blocks: Block[] | null = null;
+    if (joined && solid) {
+      const k = `${s.kind}:${s.color}`;
+      let like = alike.get(k);
+      if (!like) alike.set(k, (like = { of: s, blocks: [] }));
+      blocks = like.blocks;
+    }
     // Each column's cells, as runs from the bottom up.
     const columns = new Map<number, number[]>();
     for (const c of s.cells) {
@@ -281,7 +321,7 @@ export function silhouetteOf(structures: readonly Structure[], terrain: Terrain)
         while (j + 1 < ys.length && ys[j + 1] === ys[j]! + 1) j++;
         const y0 = ys[i]!, y1 = ys[j]!;
         i = j + 1;
-        const skip: ('top' | 'bottom' | 'n' | 's' | 'e' | 'w')[] = [];
+        const skip: Face[] = [];
         if (full.has(cellOf(x, y1 + 1, z))) skip.push('top');
         if (y0 <= ground(x, z) || full.has(cellOf(x, y0 - 1, z))) skip.push('bottom');
         if (solid) {
@@ -290,7 +330,8 @@ export function silhouetteOf(structures: readonly Structure[], terrain: Terrain)
           if (fullRun(x + 1, z, y0, y1)) skip.push('e');
           if (fullRun(x - 1, z, y0, y1)) skip.push('w');
         }
-        if (skip.length < 6) b.box([x + inset, y0 * CELL_H, z + inset], [x + 1 - inset, (y1 + 1) * CELL_H, z + 1 - inset], { skip });
+        if (blocks) blocks.push({ x0: x, z0: z, x1: x + 1, z1: z + 1, y0, y1, skip });
+        else if (skip.length < 6) b.box([x + inset, y0 * CELL_H, z + inset], [x + 1 - inset, (y1 + 1) * CELL_H, z + 1 - inset], { skip });
       }
     }
     for (const e of s.edges) {
@@ -301,7 +342,11 @@ export function silhouetteOf(structures: readonly Structure[], terrain: Terrain)
       else b.box([x, y, z + 0.95], [x + 1, y + h, z + 1.05], { skip: ['bottom'] });
     }
   }
-  return b.build();
+  for (const { of, blocks } of alike.values()) {
+    const inset = insetOf(of.kind);
+    b.setColor(rampColor(of.kind, of.color)).setPattern(PATTERN.none).setEdge(EDGE_FAR).setInkId(SIL_BUILDER.inkOf(of.id));
+    for (const p of joinBlocks(blocks)) if (p.skip.length < 6) b.box([p.x0 + inset, p.y0 * CELL_H, p.z0 + inset], [p.x1 - inset, (p.y1 + 1) * CELL_H, p.z1 - inset], { skip: p.skip });
+  }
 }
 
 /** How far below the sea the far land's blocks reach (they stand on the sea floor, out of sight). */
