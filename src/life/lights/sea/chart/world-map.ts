@@ -441,8 +441,9 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     },
     lookAt(x, z) {
       if (!on) api.toggle();
-      const span = Math.min(look!.span, WORLD.first);
-      look = keptLook({ x, z, span });
+      // (Home 41) She is on it too, so it says where the place is from her.
+      const her = src.her(), span = Math.max(Math.min(look!.span, WORLD.first), Math.max(Math.abs(x - her.x), Math.abs(z - her.z)) * 1.4 + 40);
+      look = keptLook({ x: (x + her.x) / 2, z: (z + her.z) / 2, span });
       slide();
       [paintIn, drawIn] = [0, 0];
     },

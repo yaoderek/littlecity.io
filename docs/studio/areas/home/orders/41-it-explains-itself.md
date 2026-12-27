@@ -70,3 +70,14 @@ What waits for her at the helm, and what it did before:
 
 Do not wait for her, so they have no answer at the foot: the films (they play on; their quiet corner says "E Skip" with the same drawn key), the passing lines (a town's words, an unlock, a fight won or lost, her ship sunk and brought home), a new area's name, the Missions, the fleet lesson's note (X skips it, as it said), the raid's alert. What she sails up to (moor, talk, take, raise, tow, cargo) had its E on its own tag already.
 In the town: a launched ship's line "Take her helm?" shows the same key.
+
+## The first boat, buying, and the middle game (2026-12-27; `first-launch`, `next-ship`, `first-road`, `golden-town`, `guard-harbour`, `sent-trading`), worst first
+
+1. "Buy a fishing net" clicked: nothing seen. Mended: the ship menu opens on its Shop, at the net, its row glowing a moment ("Buy a mortar" the same).
+2. "Light The World Tree" clicked: a map of white mist with a mark alone in it. Mended: far enough back that her boat is on it too, ashore and on the helm's map.
+3. A Cannon in hand from the Missions, while the guide still said "Click the shipyard and build a ship" with its hand there. Mended: another mission begun lets go of the one before.
+4. Ten Blocks too dear said "None left. More for 5,898 gold, or beat a raid" with 267 Blocks held, over the prices. Mended: how much gold is missing and about how long that takes, above the card.
+5. The guide's hand on Path still covered the N of "Nature", and its gap stayed after the hint had gone. Mended.
+6. The next lighthouse's name twice on the town's map ("Light The Fallen Tower", "The Fallen Tower"). Mended: once.
+
+Left alone: "Build a ship" clicked says nothing while a passing line is up (one message at a time, on purpose). Clear as they are: the boat mended and launched ("Take the helm" under the hand), the shipyard's card, the trade menu, the Fish market and the Mint from the Missions.

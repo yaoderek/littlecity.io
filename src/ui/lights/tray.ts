@@ -94,6 +94,8 @@ export function createLightsTray(
     boughtPower?(power: Power, gold: number): void;
     /** Stage 3: a power could not be bought: not enough gold (at the pointer). */
     short?(x: number, y: number, price?: number): void;
+    /** Blocks asked for that she has not the gold for. */
+    shortBlocks?(x: number, y: number, price: number): void;
     /** The number the Blocks tile shows (it rises as the cards land: ./blocks-shown.ts); default the rules' count. */
     shownBlocks?(): number;
   } = {},
@@ -151,8 +153,9 @@ export function createLightsTray(
               me.classList.remove('lc-shake');
               void me.offsetWidth;
               me.classList.add('lc-shake');
-              const r = me.getBoundingClientRect();
-              opts.short?.(ev.clientX || r.right, ev.clientY || r.top, cost);
+              // (Over the card, so the prices stay in sight.)
+              const r = tag.getBoundingClientRect();
+              opts.shortBlocks?.(r.left + r.width / 2, r.top, cost);
               return;
             }
             opts.bought?.(n, cost);

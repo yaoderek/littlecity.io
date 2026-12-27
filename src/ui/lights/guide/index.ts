@@ -130,6 +130,8 @@ export interface Guide {
    * go (a click on its line again, or the note's cross). False: it has nothing to say.
    */
   show(steps: readonly string[], id?: string): boolean;
+  /** (Home 41) Another mission began that is not said here: the one she had clicked before is let go of. */
+  letGo(): void;
   /**
    * (Sea 28) The shipyard card's "Show me": the note on her yard's next part and the hand on its piece (as a tap on
    * Missions' "Grow your shipyard"), and the view brought round smoothly to its pale squares (her click: the one move
@@ -1248,24 +1250,28 @@ export function createGuide(o: {
    * (Home 41) The hand at a piece on the bar stands over the drawers' tabs: the first whose name it would cover moves aside
    * (and those after it), where the row has the room; back as the hand goes. `x`: the hand's middle on the page; null: no hand.
    */
-  let aside: HTMLElement | null = null, asideKey = '';
+  /** Moved by `translate`: their places in the bar (and its width) stay, so what is measured here never moves with them. */
+  let aside: HTMLElement[] = [], pushed = 0;
+  /** What the hand is on in the bar this frame (several are tried in one frame, the last one stands). */
+  const inBar: { hand: { n: HTMLElement; x: number; size: number } | null } = { hand: null };
+  const barHand = (): typeof inBar.hand => inBar.hand;
   const tabsAside = (n: HTMLElement | null, x = 0, size = 0): void => {
     const row = n && !touchLook() ? n.closest('.lc-row')?.closest('.lc-tray')?.querySelector<HTMLElement>('.lc-tabs') : null;
-    const key = row ? `${Math.round(x)}|${row.clientWidth}` : '';
-    if (key === asideKey) return;
-    asideKey = key;
-    if (aside) aside.style.marginLeft = '';
-    aside = null;
-    if (!row) return;
-    // (Laid out as without a push: offsets, which no running transition moves.)
-    const left = row.getBoundingClientRect().left, from = x - left - size / 2, to = x - left + size / 2;
-    const tabs = [...row.querySelectorAll<HTMLElement>('.lc-tab')], last = tabs[tabs.length - 1];
-    const hit = tabs.find((b) => b.offsetLeft + b.offsetWidth - TAB_PAD > from && b.offsetLeft + TAB_PAD < to);
-    if (!hit || !last) return;
-    const push = Math.ceil(to - hit.offsetLeft);
-    if (push <= 0 || last.offsetLeft + last.offsetWidth + push > row.clientWidth) return;
-    hit.style.marginLeft = `${push}px`;
-    aside = hit;
+    const tabs = row ? [...row.querySelectorAll<HTMLElement>('.lc-tab')].filter((b) => b.offsetWidth > 0) : [];
+    let from = tabs.length, push = 0;
+    if (row && tabs.length) {
+      const last = tabs[tabs.length - 1]!, base = last.offsetParent === row ? 0 : row.offsetLeft, at = (b: HTMLElement): number => b.offsetLeft - base;
+      const mid = x - row.getBoundingClientRect().left;
+      const hit = tabs.findIndex((b) => at(b) + b.offsetWidth - TAB_PAD > mid - size / 2 && at(b) + TAB_PAD < mid + size / 2);
+      const by = hit < 0 ? 0 : Math.ceil(mid + size / 2 - at(tabs[hit]!));
+      if (by > 0 && at(last) + last.offsetWidth + by <= row.clientWidth) [from, push] = [hit, by];
+    }
+    // (The same but for a pixel or two: the bar and the hand breathe.)
+    if (aside.length === tabs.length - from && aside[0] === tabs[from] && Math.abs(push - pushed) < 3) return;
+    const now = tabs.slice(from);
+    for (const b of aside) if (!now.includes(b)) b.style.translate = '';
+    for (const b of now) b.style.translate = `${push}px`;
+    [aside, pushed] = [now, push];
   };
   const handAt = (n: HTMLElement, r0: DOMRect): void => {
     const r = stillBox(n);
@@ -1279,11 +1285,11 @@ export function createGuide(o: {
     lift = !up && r.top >= nr.top - 4 && x + r0.left > nr.left - size && x + r0.left < nr.right + size ? size + 4 : 0;
     // (The fingertip is at (0.475, 0.95) of the drawing; drawn upside down when pointing up: ../../tutorial.ts.)
     place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
-    tabsAside(up ? null : n, x + r0.left, size * 0.8);
+    inBar.hand = up ? null : { n, x: x + r0.left, size: size * 0.8 };
   };
   /** (Sea 46) The hand's fingertip on a thing in the town, from above (from below where the top of the screen is too near). */
   const handOver = (x: number, y: number, h: number): void => {
-    tabsAside(null);
+    inBar.hand = null;
     const size = fingerSize(), up = y < size + 70 && y < h / 2;
     finger.classList.toggle('lc-guide-hand-up', up);
     place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
@@ -1312,6 +1318,7 @@ export function createGuide(o: {
       hide(ring);
       hide(finger);
       hide(handSays);
+      tabsAside(null);
       ghost.style.display = 'none';
       away.show(null, 0, 0);
       if (host?.classList.contains('lc-guide-marks')) host.classList.remove('lc-guide-marks');
@@ -1320,6 +1327,7 @@ export function createGuide(o: {
     const r0 = canvasBox(host);
     lift = 0;
     marks = [];
+    inBar.hand = null;
     let ringOn = false, handOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0, plotOn = false;
     awayTo = null;
     /** The thing of the town pointed at, on the screen: the hand's, unless a piece is to be picked first. */
@@ -1496,7 +1504,9 @@ export function createGuide(o: {
       hide(finger);
       lift = 0;
     }
-    if (!handOn) tabsAside(null);
+    const hand = handOn ? barHand() : null;
+    if (hand) tabsAside(hand.n, hand.x, hand.size);
+    else tabsAside(null);
     const liftCss = lift > 0 && note.classList.contains('lc-tutor-in') ? `-50% -${lift}px` : '';
     if (note.style.translate !== liftCss) note.style.translate = liftCss;
     ghost.style.display = ghostOn ? '' : 'none';
@@ -1745,6 +1755,11 @@ export function createGuide(o: {
         console.error('lights: a to-do could not be shown', error);
         return false;
       }
+    },
+    letGo() {
+      if (!mission) return;
+      mission = null;
+      frames = 0;
     },
     saw(what) {
       seen.add(what);

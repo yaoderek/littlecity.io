@@ -247,6 +247,8 @@ export interface LightsUi {
   showYard?(): boolean;
   /** (Home 18) The ship's card on its Trade tab (the shell's: the card is made there). */
   openTrade?: (ship: number) => boolean;
+  /** (Home 41) The ship menu on its Shop, at this item. */
+  openShop?: (item: string) => boolean;
   /** (Home 33) The shipyard's card (the shell's), on the yard of this key. */
   openYard?: (key: string) => boolean;
   /** (Home 31) The ship menu (ship, shop, fleet, trade), the shell's: whether she has a ship, and opened on its last tab or put away. */
@@ -605,15 +607,31 @@ export function createLightsUi(o: {
     const g = goalsOf(view.stage, boat).find((q) => isPicked(q.id));
     if (!g) return false;
     if (phone.on) phone.close();
-    glide(g.x, g.z, mapEnter(innerWidth / Math.max(1, innerHeight)) * 0.8);
+    // (Home 41) Far enough back that her boat is on it too: a mark alone in the mist does not say where it is. (The map is
+    // seen straight down: 48 columns from top to bottom at zoom 1.)
+    const wide = innerWidth / Math.max(1, innerHeight), room = 1.5;
+    const zoom = Math.min(mapEnter(wide) * 0.8, 48 / (Math.abs(g.z - boat.z) * room + 40), (48 * wide) / (Math.abs(g.x - boat.x) * room + 40));
+    glide((g.x + boat.x) / 2, (g.z + boat.z) / 2, zoom);
+    return true;
+  };
+  /** (Home 41) "Buy a fishing net", "Buy a mortar": her click opens the Shop. */
+  const shopGo = (id: string): boolean => {
+    const [, item] = /^show-shop-(.+)$/.exec(id) ?? [];
+    if (!item || !api.openShop?.(item)) return false;
+    if (phone.on) phone.close();
     return true;
   };
   // (Slice 04b) The Missions, on the right from the first roof: the guide's To do.
   const logbook: Logbook = createLogbook(empire, {
     todo: () => guide?.todo() ?? [],
     show: (steps, id) => {
-      if (id === 'almanac' ? openAlmanac() : realmGo(id) || nextGo(id)) return true;
+      // (Home 41) One mission at a time: another's note and hand go as this one begins.
+      if (id === 'almanac' ? openAlmanac() : realmGo(id) || nextGo(id) || shopGo(id)) {
+        guide?.letGo();
+        return true;
+      }
       const said = guide?.show(steps, id) ?? false;
+      if (!said) guide?.letGo();
       return toGoal(id) || said;
     },
     done: (id) => guide?.isDone(id) ?? false,
@@ -960,6 +978,12 @@ export function createLightsUi(o: {
       const c = view?.canvas?.getBoundingClientRect();
       o.say(price !== undefined ? toolLines.line('raid-tools.none', { gold: goldText(price) }) : t('Not enough gold'), x - (c?.left ?? 0), y - (c?.top ?? 0));
       track('empire_refused', { why: 'power' });
+    },
+    shortBlocks: (x, y, price) => {
+      count.bump(false);
+      const c = view?.canvas?.getBoundingClientRect();
+      o.say(shortText(empire(), price), x - (c?.left ?? 0), y - (c?.top ?? 0));
+      track('empire_refused', { why: 'blocks' });
     },
     opened: () => {
       gold.close();

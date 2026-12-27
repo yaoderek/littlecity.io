@@ -36,11 +36,13 @@ import { actionsOf, BY_BOAT, isHut, marksOf, near, onFinds, rulesOfEmpire, useFi
 import { lackLine, ruinName } from '@/life/lights/ruins/names';
 import { ruinsOf } from '@/life/lights/ruins/ruins.rules';
 import { besideRuin } from '@/life/lights/ruins/ruins.show';
+import { goalsOf } from '@/life/lights/sea/chart/goals';
 import { seaOf } from '@/life/lights/sea/show';
 import { besideMark, labelChoice, publishLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { el, iconButton } from '../dom';
 import { MAP_MARK_EVENT } from '../nav';
+import { LIGHT_ID } from './guide/next-light';
 import { sizeOf } from '@/life/lights/boxes';
 import type { Empire } from './api';
 import '@/life/lights/sea/sea.css';
@@ -447,7 +449,9 @@ export function createFindsUi(o: {
     const marked = new Set(marksOf(host).map((m) => m.id));
     lights = lightMarks(e, (id) => marked.has(id));
     const n = e.lightsLit();
-    const key = `${lights.map((m) => `${m.id}:${m.lit ? 1 : 0}${m.goal ? 'g' : ''}`).join('|')}|${n.lit}`;
+    // (Home 41) The next lighthouse's mission stands at it with its pin, and says its name.
+    const boat = seaOf(o.stage)?.voyage.boat, pinned = !!boat && goalsOf(o.stage, boat).some((g) => g.id.startsWith(LIGHT_ID));
+    const key = `${pinned ? 'p' : ''}${lights.map((m) => `${m.id}:${m.lit ? 1 : 0}${m.goal ? 'g' : ''}`).join('|')}|${n.lit}`;
     if (key === lightsKey) return;
     lightsKey = key;
     for (const node of lightNodes.values()) node.remove();
@@ -458,9 +462,10 @@ export function createFindsUi(o: {
       const k = m.great ? CHART.great : 1;
       node.innerHTML = `${m.goal ? boxOf(ringSvg(), CHART.ring.up, CHART.ring.r + 5) : ''}${boxOf(lampSvg(m, n), CHART.foot * (k - 1) + CHART.glow.up * k, CHART.glow.r * k)}`;
       const lab = el('span', { class: 'lc-chain-label' }, [
-        el('span', { text: m.name }),
+        ...(m.goal && pinned ? [] : [el('span', { text: m.name })]),
         ...(m.great && !m.lit ? [el('span', { class: 'lc-chain-count', attrs: { 'data-ui': 'chain-count' }, text: chainLines.line('chain.count', { lit: Math.min(n.lit, n.need), need: n.need }) })] : []),
       ]);
+      lab.hidden = lab.childElementCount === 0;
       node.append(lab);
       lightNames.set(m.id, { el: lab, w: 0, h: 0, shown: '' });
       chain.append(node);
@@ -478,6 +483,7 @@ export function createFindsUi(o: {
       const box: Box = m.goal && !m.great ? { x: x - r, y: y - up - r, w: r * 2, h: r * 2 } : { x: x - wide, y: y + CHART.foot - tall, w: wide * 2, h: tall };
       boxes.push(box);
       const lab = lightNames.get(m.id)!;
+      if (lab.el.hidden) continue;
       if (lab.w === 0) {
         lab.w = lab.el.offsetWidth;
         lab.h = lab.el.offsetHeight;
