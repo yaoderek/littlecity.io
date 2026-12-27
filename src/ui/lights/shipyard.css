@@ -86,6 +86,8 @@
 .lc-yard-tile-word { font-size: 11px; line-height: 1.2; }
 .lc-yard-tile-buy .lc-dock-cost, .lc-yard-tile-each { display: inline-flex; align-items: center; gap: 2px; margin: 0; font-size: 12px; line-height: 1.2; white-space: nowrap; }
 .lc-yard-tile-blocks { margin-left: 3px; }
+/* (Home 41) The dearest ("20,000 1,200") keeps inside its button. */
+.lc-yard-tile-buy .lc-dock-cost { gap: 1px; font-size: 11.5px; letter-spacing: -0.2px; }
 .lc-yard-tile .lc-yard-tile-each { gap: 1px; margin-bottom: 3px; font-size: 10px; opacity: 0.65; }
 .lc-yard-tile-each .lc-dock-ico, .lc-yard-tile-each .lc-dock-ico svg { width: 11px; height: 11px; }
 .lc-yard-tile-one, .lc-yard-tile-one .lc-ship-pic { display: inline-block; width: 14px; height: 11px; line-height: 0; }
