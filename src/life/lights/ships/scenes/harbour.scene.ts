@@ -50,6 +50,8 @@ export default defineScene({
     let head: { x: number; z: number; dx: number; dz: number; n: number } | null = null;
     for (const [c] of st.b.world.blocks) {
       if (keyY(c) !== 0 || !dock(keyX(c), keyZ(c))) continue;
+      // (Her own: the towns over the water have piers too, and longer ones.)
+      if (Math.hypot(keyX(c) - st.g.plan.landing.fire.x, keyZ(c) - st.g.plan.landing.fire.z) > 30) continue;
       if (pier && Math.hypot(keyX(c) - keyX(pier.at), keyZ(c) - keyZ(pier.at)) > 8) continue;
       const p = pierOfHead({ x: keyX(c) + 0.5, z: keyZ(c) + 0.5 }, dock, (x, z) => H(x, z) > 0);
       if (p && p.w === 1 && (!head || p.n > head.n)) head = { x: keyX(c), z: keyZ(c), dx: p.dx, dz: p.dz, n: p.n };

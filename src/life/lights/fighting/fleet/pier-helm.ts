@@ -218,12 +218,49 @@ interface Looked {
 }
 
 /** A ship's frame where none is drawn this frame: from where the rules have her (her drawing laid so its hull's middle is there). */
-function frameOf(s: FleetShipView): number[] | null {
+function frameOf(s: Pick<FleetShipView, 'kind' | 'x' | 'z' | 'heading'>): number[] | null {
   if (s.kind === 'first' || s.kind === 'dinghy') return null;
   const kind = s.kind as ShipKind;
-  const d = drawingOf(kind), mid = hullMiddleOf(kind);
-  const yaw = ((s.heading - 180) * Math.PI) / 180, sn = Math.sin(yaw), cs = Math.cos(yaw), k = d.scale;
+  return frameAt(s, drawingOf(kind).scale, hullMiddleOf(kind));
+}
+function frameAt(s: { x: number; z: number; heading: number }, k: number, mid: number): number[] {
+  const yaw = ((s.heading - 180) * Math.PI) / 180, sn = Math.sin(yaw), cs = Math.cos(yaw);
   return [cs * k, 0, -sn * k, 0, 0, k, 0, 0, sn * k, 0, cs * k, 0, s.x - sn * mid, SEA_Y, s.z - cs * mid, 1];
+}
+
+/** A ship's pieces on the screen, laid by her frame. */
+function onScreen(parts: ShipParts, m: ArrayLike<number>, on: (p: P3) => P2): OnScreen {
+  const hullW = parts.hull.map((p) => apply(m, p)), n = hullW.length;
+  const mid: P3 = [hullW.reduce((a, p) => a + p[0], 0) / n, hullW.reduce((a, p) => a + p[1], 0) / n, hullW.reduce((a, p) => a + p[2], 0) / n];
+  // A mast's width on the screen: its world width (a fifth of a column) where it stands, never under 3 pixels.
+  const a = on(mid), b = on([mid[0], mid[1] + 1, mid[2]]), w = Math.max(3, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.2);
+  return {
+    hull: outline(hullW.map(on)),
+    lines: parts.lines.map(([p, q]) => ({ a: on(apply(m, p)), b: on(apply(m, q)), w })),
+    room: parts.room.map((r) => r.map((p) => on(apply(m, p)))),
+    mid,
+  };
+}
+
+/** The glow's drawing: her hull, and her masts and yards. */
+function glowDrawn(s: OnScreen): string {
+  let html = `<path class="lc-ship-glow-hull" d="${s.hull.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('')}Z"/>`;
+  for (const l of s.lines) html += `<path class="lc-ship-glow-rig" style="stroke-width:${(l.w + 3).toFixed(1)}px" d="M${l.a[0].toFixed(1)} ${l.a[1].toFixed(1)}L${l.b[0].toFixed(1)} ${l.b[1].toFixed(1)}"/>`;
+  return html;
+}
+
+/**
+ * (Look 09) The same glow for a ship somebody else points out (the fleet's lesson, a raider under a tool): never a tent over
+ * hull and mast. A ship of another's kind is given by her `long` and `beam` alone.
+ */
+export function glowFor(s: { x: number; z: number; heading: number; kind?: string; long?: number; beam?: number }, screen: (p: [number, number, number]) => readonly [number, number]): string {
+  const on = (p: P3): P2 => screen([p[0], p[1], p[2]]);
+  if (s.kind === 'first') return glowDrawn(onScreen(boatParts(), frameAt(s, 1, 0), on));
+  const m = s.kind ? frameOf({ kind: s.kind as ShipKind, x: s.x, z: s.z, heading: s.heading }) : null;
+  if (m) return glowDrawn(onScreen(shipPartsOf(s.kind as ShipKind), m, on));
+  const half = (s.long ?? 3) / 2;
+  const parts: ShipParts = { hull: box((s.beam ?? 1) / 2, -0.1, 0.75, -half, half), lines: [[[0, 0.6, half * 0.15], [0, 2.6, half * 0.15]]], room: [] };
+  return glowDrawn(onScreen(parts, frameAt(s, 1, 0), on));
 }
 
 /**
@@ -276,9 +313,7 @@ export class PierHelms {
       this.glowing = '';
       return;
     }
-    const pts = (ps: readonly P2[]): string => ps.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('') + 'Z';
-    let html = `<path class="lc-ship-glow-hull" d="${pts(s.hull)}"/>`;
-    for (const l of s.lines) html += `<path class="lc-ship-glow-rig" style="stroke-width:${(l.w + 6).toFixed(1)}px" d="M${l.a[0].toFixed(1)} ${l.a[1].toFixed(1)}L${l.b[0].toFixed(1)} ${l.b[1].toFixed(1)}"/>`;
+    const html = glowDrawn(s);
     // (Drawn again only when she moved on the screen: a ship lying still under a still view writes nothing.)
     if (html !== this.painted) gl.g.innerHTML = this.painted = html;
     gl.svg.dataset.ship = who;
@@ -358,21 +393,7 @@ export class PierHelms {
       // (The first boat, when another craft is the voyage's: asked for as the helm job's `true`, src/empire/jobs/helm.ts.)
       return () => void (askHelm(voyage, who === 'first' ? (true as unknown as number) : who) && takeTheHelm());
     };
-    this.drawn = looked.map((l) => {
-      const hullW = l.parts.hull.map((p) => apply(l.m, p));
-      const mid: P3 = [hullW.reduce((a, p) => a + p[0], 0) / hullW.length, hullW.reduce((a, p) => a + p[1], 0) / hullW.length, hullW.reduce((a, p) => a + p[2], 0) / hullW.length];
-      // A mast's width on the screen: its world width (a fifth of a column) where it stands, never under 3 pixels.
-      const a = on(mid), b = on([mid[0], mid[1] + 1, mid[2]]);
-      const unit = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const lw = Math.max(3, unit * 0.2);
-      const s: OnScreen = {
-        hull: outline(hullW.map(on)),
-        lines: l.parts.lines.map(([p, q]) => ({ a: on(apply(l.m, p)), b: on(apply(l.m, q)), w: lw })),
-        room: l.parts.room.map((r) => r.map((p) => on(apply(l.m, p)))),
-        mid,
-      };
-      return { s, who: l.who, take: take(l.who) };
-    });
+    this.drawn = looked.map((l) => ({ s: onScreen(l.parts, l.m, on), who: l.who, take: take(l.who) }));
     // The ship under the pointer (over the page's own buttons, or off the canvas: none).
     const rect = this.pointer && (view!.canvas as { getBoundingClientRect?(): DOMRect } | undefined)?.getBoundingClientRect ? canvasBox(view!.canvas as Element) : null;
     const p = this.pointer && rect ? ([this.pointer.x - rect.left, this.pointer.y - rect.top] as P2) : null;

@@ -52,6 +52,7 @@
 /* To do: one line each, the drawing, the order in ink, under it what it costs and what it pays. */
 .lc-logbook-list { display: grid; gap: 2px; }
 .lc-logbook-row {
+  box-sizing: border-box;
   appearance: none;
   -webkit-appearance: none;
   display: grid;
