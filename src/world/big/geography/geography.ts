@@ -632,7 +632,7 @@ export function make(design: Design = DESIGN, land: Land = 5): Geography {
     }
   }
   if (land < 6) return arrange({ size, height, material, shelf, trees: Int32Array.from(trees) });
-  const isles = remadeIsles({ size, height, material, keep: [...design.anchors, ...towers.map((t) => ({ x: t.x, z: t.z, r: 3 }))], karst: karst.at });
+  const isles = remadeIsles({ size, height, material, keep: [...design.anchors, ...towers.map((t) => ({ x: t.x, z: t.z, r: 3 }))], karst: karst.at, trees });
   return arrange({ size, height, material, shelf, trees: Int32Array.from(trees.filter((k) => !isles.own[k])), isles: isles.list });
 }
 

@@ -437,6 +437,7 @@ function dress(o: Isle, l: Lie): void {
     case 'marsh':
       // Willows by the water, in twos and threes.
       wood((x, z) => (DIRS.some(([a, b]) => material[x + a + (z + b) * w] === MAT_RIVER) ? 0.5 * drift(x, z, 'willows', 3.5) + 0.05 : 0), () => TREE_KIND.willow, 0.6);
+      wood((x, z) => (shore[x + z * w]! > 1.5 ? 0.9 * drift(x, z, 'carr', 5) - 0.12 - 0.35 * l.fore(x, z) : 0), (x, z) => (drift(x, z, 'sort', 3) > 0.2 ? TREE_KIND.round : TREE_KIND.willow), 0.55);
       wood((x, z) => drift(x, z, 'alders', 4) - 0.6, () => TREE_KIND.bush, 0.6);
       break;
     case 'burnt':

@@ -12,12 +12,14 @@ import { island, type IsleKind } from './isle';
 import { laidAt, type LaidIsle } from './lay';
 import { FAR_ISLES, farIslet, unlike } from './waters';
 
-/** Columns of land an ordinary island has, and an islet at most. */
-const SIZE = { least: 12, islet: 90, most: 1400 } as const;
+/** Columns of land an ordinary island has, and an islet at most. One up to `great` keeps its ground and is only dressed, and that only if it is bare: fewer trees of its own than `bare` of its columns. */
+const SIZE = { least: 12, islet: 90, most: 1400, great: 7000, bare: 0.03 } as const;
 
-export function remadeIsles(o: { size: number; height: Uint8Array; material: Uint8Array; keep: readonly { x: number; z: number; r: number }[]; karst: Uint8Array }): { list: LaidIsle[]; own: Uint8Array } {
+export function remadeIsles(o: { size: number; height: Uint8Array; material: Uint8Array; keep: readonly { x: number; z: number; r: number }[]; karst: Uint8Array; trees: Iterable<number> }): { list: LaidIsle[]; own: Uint8Array } {
   const { size, height, material } = o, N = size * size;
   const seen = new Uint8Array(N), own = new Uint8Array(N), list: LaidIsle[] = [];
+  const wooded = new Uint8Array(N);
+  for (const k of o.trees) wooded[k] = 1;
   /** How many islands and islets each block has had. */
   const had = new Map<number, number>(), made: { kind: IsleKind; x: number; z: number }[] = [];
   for (let k0 = 0; k0 < N; k0++) {
@@ -34,7 +36,9 @@ export function remadeIsles(o: { size: number; height: Uint8Array; material: Uin
         cells.push(e);
       }
     }
-    if (karst || cells.length < SIZE.least || cells.length > SIZE.most) continue;
+    if (karst || cells.length < SIZE.least || cells.length > SIZE.great) continue;
+    const big = cells.length > SIZE.most;
+    if (big && cells.reduce((s, k) => s + wooded[k]!, 0) > SIZE.bare * cells.length) continue;
     // Its grid: square, with room for a jetty.
     const n = Math.max(x1 - x0, z1 - z0) + 1 + 10, gx = x0 - 5, gz = z0 - 5, land = new Uint8Array(n * n);
     if (gx < 0 || gz < 0 || gx + n > size || gz + n > size) continue;
@@ -47,12 +51,14 @@ export function remadeIsles(o: { size: number; height: Uint8Array; material: Uin
     made.push({ kind, x: gx + n / 2, z: gz + n / 2 });
     const near = o.keep.filter((a) => a.x + a.r > gx && a.x - a.r < gx + n && a.z + a.r > gz && a.z - a.r < gz + n && cells.some((k) => Math.hypot((k % size) - a.x, Math.floor(k / size) - a.z) < a.r + 6));
     const seed = Math.floor(rand(2323, gx, gz) * 1e9), front = rand(seed, 'front') * Math.PI * 2;
-    const ground = near.length ? Uint8Array.from(land, (l, i) => (l ? height[gx + (i % n) + (gz + Math.floor(i / n)) * size]! : 0)) : undefined;
+    const ground = near.length || big ? Uint8Array.from(land, (l, i) => (l ? height[gx + (i % n) + (gz + Math.floor(i / n)) * size]! : 0)) : undefined;
     const isle = island(kind, n, n, land, front, seed, (x, z) => near.some((a) => Math.hypot(gx + x - a.x, gz + z - a.z) < a.r + 3), ground);
     for (const k of cells) {
       const i = (k % size) - gx + (Math.floor(k / size) - gz) * n;
-      height[k] = isle.height[i]!;
-      material[k] = isle.material[i]!;
+      if (!big) {
+        height[k] = isle.height[i]!;
+        material[k] = isle.material[i]!;
+      }
       own[k] = 1;
     }
     list.push(laidAt(isle, gx, gz));
