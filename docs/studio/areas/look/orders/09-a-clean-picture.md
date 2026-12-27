@@ -36,6 +36,10 @@ world-tree, ruins, raid-steals, harbour-guns. (More scenes are still to be gone 
 14. The keys' row in the corner is pale text over bright ground (every town scene).
 15. Far towns' smoke stands as a column of cut discs (moor-six).
 16. Torn white blocks along the horizon where the cloud meets the far water (great-lighthouse).
+17. Where a ship lies on the bottom: a flat blue slab, its stern cut off square, warm grey at dusk (hard-fight).
+18. A fish shoal is a cut-out with corners, ringed by oblongs; by night the brightest blue on the water (harbour, first-raid-tools).
+19. The kraken's arms under the water are ruled ribbons, one inside the other (kraken); the serpent's dark the same.
+20. A ruled line across the night's sky just above the horizon (blast-wall).
 
 ## Result, part 1
 
