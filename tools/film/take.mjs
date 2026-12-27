@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global requestAnimationFrame, performance */
+/* global performance */
 // The opening film in one take out of the game as it plays, not held: the page's own clock is stepped a frame at a time, so it is as
 // even as on a machine that never drops one, and everything on the beach lives as it does in play (the two, the water, the smoke), into
 // the first seconds of the game. Through tools/turn.sh gpu only; a real second is about ten of these.
@@ -15,7 +15,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const built = flags.dist ? await preview({ root: ROOT, logLevel: 'error', build: { outDir: path.resolve(ROOT, String(flags.dist)) }, preview: { port: 0, host: '127.0.0.1' } }) : null;
 const server = built ? { url: `http://127.0.0.1:${built.httpServer.address().port}`, close: () => new Promise((ok) => built.httpServer.close(ok)) } : await startServer(), browser = await launchBrowser(['--mute-audio']);
-let count = 0, first = 0;
+let count = 0, first;
 try {
   const { page, errors } = await openPage(browser, 'about:blank', { width: n('width', 1280), height: n('height', 720) });
   await page.addInitScript(() => {
