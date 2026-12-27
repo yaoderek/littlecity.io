@@ -12,7 +12,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { directionOf } from '@/empire/voyage/sailing';
 import { easeIn, easeInOut } from '@/life/motion/ease';
 import type { PoseName } from '@/parts/people/pose';

@@ -2,7 +2,7 @@
 // leaves and petals along both her sides as it runs aft; for the Crest, spray thrown
 // up either side of her as it runs aft; for the Bell, the Arm and the Anchor, spray and light, or cloud, at the line it has climbed to.
 import { SEA_Y } from '@/core/grid';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { changingOf } from '@/life/lights/ships/fleet.system';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { place } from '@/life/motion/pose';

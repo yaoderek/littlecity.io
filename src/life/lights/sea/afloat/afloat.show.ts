@@ -9,7 +9,7 @@ import { SEA_Y } from '@/core/grid';
 import { rand } from '@/core/rand';
 import type { Mat4, Mat4Like } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
-import type { MeshData } from '@/gen/mesh';
+import { PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
@@ -20,13 +20,22 @@ import { glintMesh as starMesh } from '@/life/lights/sea/treasure/haul';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { capFor, facingCamera } from '@/life/lights/view';
 import { fly } from '@/life/motion/pose';
+import { cached } from '@/parts/lights/art';
 import { coinMesh } from '@/parts/lights/coins';
 import { crateMesh } from '@/parts/lights/towns';
 import afloat, { type AfloatKind, type AfloatTaken } from './afloat.rules';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 type Look = 'barrel' | 'crate' | 'boat' | 'coin' | 'glint';
-const MESH: Readonly<Record<Look, () => MeshData>> = { barrel: barrelMesh, crate: crateMesh, boat: dinghyMesh, coin: () => coinMesh(true), glint: starMesh };
+/** (Look 09) A coin that keeps its gold by night, as a lamp's glass does: they stood on the dark water as brown slabs. */
+const goldMesh = (): MeshData =>
+  cached('afloat-coin', () => {
+    const m = coinMesh(true);
+    return { ...m, pattern: new Uint8Array(m.pattern.length).fill(PATTERN.glow) };
+  });
+/** How much of its own light it keeps (0 to 1). */
+const GOLD_LIT = 0.5;
+const MESH: Readonly<Record<Look, () => MeshData>> = { barrel: barrelMesh, crate: crateMesh, boat: dinghyMesh, coin: goldMesh, glint: starMesh };
 /** What each thing is made of: which, where from its middle (columns), its turn, how high it rides, its size. */
 const MADE: Readonly<Record<AfloatKind, readonly (readonly [Look, number, number, number, number, number])[]>> = {
   barrels: [['barrel', 0, 0, 0.3, 0.12, 3], ['barrel', 0.75, 0.55, 1.5, 0.08, 2.7], ['barrel', -0.7, 0.6, 2.6, 0.1, 2.8]],
@@ -56,7 +65,11 @@ export default defineSystem<State>({
       if (!own) st.pool.set(look, (own = []));
       const k = n.get(look) ?? 0;
       n.set(look, k + 1);
-      (own[k] ??= st.stage.spawnMesh(MESH[look](), HIDDEN)).setMatrix(m);
+      if (!own[k]) {
+        own[k] = st.stage.spawnMesh(MESH[look](), HIDDEN);
+        if (look === 'coin') own[k].setParams(GOLD_LIT);
+      }
+      own[k].setMatrix(m);
     };
     for (const { piece: p } of api.near.slice(0, capFor(24, 18, 14))) {
       const own = rand(Math.floor(p.x), Math.floor(p.z), 'afloat'), turn = own * 6.28, c = Math.cos(turn), s = Math.sin(turn);

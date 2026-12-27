@@ -24,7 +24,8 @@
 import { SEA_Y } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { swellAt, wakeRing } from '@/life/boats/afloat';
+import { swellAt } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { mulInto, fly, place } from '@/life/motion/pose';
 /** A frame for where a vessel stands without her bob, heel or sway (bubbles and cards over her stand still: Derek, 2026-12-09). */
 const STEADY: number[] = new Array<number>(16).fill(0);

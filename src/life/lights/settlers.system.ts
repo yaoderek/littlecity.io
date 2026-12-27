@@ -29,7 +29,7 @@ import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { SKIFF_SEATS, skiffMesh } from '@/parts/lights/landfall';
 import { hullOf, type Afloat, type HullBox } from '@/empire/voyage/sailing';
 import { Keeper, laneOf } from '@/empire/voyage/keepoff';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { SeaRoute } from './towns/trader';
 import { seaOf } from './sea/show';
 import { rough } from './view';

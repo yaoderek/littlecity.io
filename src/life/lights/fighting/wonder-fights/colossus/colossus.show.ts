@@ -16,7 +16,7 @@
 import { key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';

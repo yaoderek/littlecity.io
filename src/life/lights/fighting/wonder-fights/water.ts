@@ -2,7 +2,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { InstanceHandle, LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { place } from '@/life/motion/pose';
 import { splashAt, type Fx } from '../../sea/acts/gun.show';
 import { dropMesh } from '../serpent/serpent.meshes';

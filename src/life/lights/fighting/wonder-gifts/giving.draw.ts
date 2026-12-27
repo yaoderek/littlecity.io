@@ -1,7 +1,7 @@
 // The moment the Colossus gives its fist (Fighting 31), looking for no click of hers: tossed high, turning over and over, down on to her
 // bow, with a clang that rocks the water. (An item comes out of its wonder and floats till she sails through it: ./adrift.draw.ts.)
 import { SEA_Y } from '@/core/grid';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { splashAt } from '@/life/lights/fighting/blast/hit';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { clamp01 } from '@/life/motion/ease';

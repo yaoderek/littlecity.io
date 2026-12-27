@@ -11,7 +11,7 @@ import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { smoothBall, smoothLathe } from '@/gen/soft';
 import type { LifeStage, SpawnSpec } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { fxOf } from '@/life/fx/fx';
 import type { Fx } from '@/life/lights/sea/acts/gun.show';
 import { easeOut, pop } from '@/life/motion/ease';

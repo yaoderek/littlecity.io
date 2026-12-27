@@ -11,7 +11,7 @@ import { directionOf, hullOf } from '@/empire/voyage/sailing';
 import type { Empire } from '@/empire/lights-api';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { hitAt, joltShip, splashAt, starAt } from '@/life/lights/fighting/blast/hit';
 import { Ropes } from '@/life/lights/fighting/harpooners/ropes.draw';

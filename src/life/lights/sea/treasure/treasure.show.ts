@@ -18,7 +18,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { t as say } from '@/i18n';
 import type { ShapePlan } from '@/resolve/plan';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { phoneSized } from '@/life/quality';
 import { empireOf } from '@/life/lights/empire';
 import { dropOpen } from '@/life/lights/fighting/wonder-gifts/drop-card';

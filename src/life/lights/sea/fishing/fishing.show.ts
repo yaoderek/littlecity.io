@@ -19,7 +19,7 @@ import { rand } from '@/core/rand';
 import { contentOf } from '@/empire/lights/shared/content';
 import { drawnHullOf } from '@/empire/voyage/sailing';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { seenOnScreen } from '@/life/lights/sea/eye';
 import type { Resident } from '@/life/lights/sea/life/residents';

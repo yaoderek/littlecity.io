@@ -13,7 +13,7 @@ import { splashAt } from '@/life/lights/fighting/blast/hit';
 import fleet from '@/life/lights/fighting/fleet/fleet.rules';
 import { Ropes } from '@/life/lights/fighting/harpooners/ropes.draw';
 import { drawnHull } from '@/life/lights/ships/fleet.system';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { place } from '@/life/motion/pose';
 import { stick } from '@/parts/actors/boats/hull';
 import { CRANE } from '@/parts/actors/ships/boats/salvager/salvager';

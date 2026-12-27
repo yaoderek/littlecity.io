@@ -23,7 +23,8 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { LifeStage } from '@/life/api';
-import { wakeRing, type Swell } from '@/life/boats/afloat';
+import type { Swell } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { fly, place } from '@/life/motion/pose';
 import { facingCamera, rough } from '@/life/lights/view';
 import { dustPuffMesh, powderSmokeMesh, timberMesh } from '@/parts/lights/battle';
