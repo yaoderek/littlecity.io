@@ -89,3 +89,9 @@ export function outOfTheMist(site: RaidSite, field: SeaField, from: { x: number;
   const leave = pathOf([...way.points].reverse());
   return { site: { ...site, voyage: { arrive: way, turn, leave } }, hold, tail };
 }
+
+/** (Platform 37) `outOfTheMist` clear of the wrecks too, where such a way is (`wrecks`: their columns); else as the land alone lets it. */
+export function clearOfWrecks(site: RaidSite, field: (more: readonly number[]) => SeaField, wrecks: readonly number[], from: { x: number; z: number }, landsIn: number, seen?: number): ReturnType<typeof outOfTheMist> {
+  const way = wrecks.length ? outOfTheMist(site, field(wrecks), from, landsIn, seen) : null;
+  return way && way.site !== site ? way : outOfTheMist(site, field([]), from, landsIn, seen);
+}

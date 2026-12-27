@@ -176,6 +176,8 @@ export const ONE_THING_CLASSES: readonly string[] = ['lc-toast', 'lc-toasts', 'l
 const START_LENGTH: Partial<Record<ItemId, number>> = { garden: 2, plaza: 2 };
 /** (Slice 01b) Frames between looks at the keys' line beside the build bar. */
 const KEYS_EVERY = 20;
+/** The least room left of the build bar the key hints wrap in (px): two of them side by side. */
+const KEYS_LEAST = 100;
 /** Below this zoom (or once the flat map starts to take over) the view is a map: the tray and the extras step back. */
 const MAP_ZOOM = 0.5;
 /**
@@ -502,8 +504,11 @@ export function createLightsUi(o: {
     const b = bar?.getBoundingClientRect();
     const k = keys.getBoundingClientRect();
     const room = b && b.width > 0 ? Math.floor(b.left - k.left - 14) : 0;
-    const want = room > 0 ? `${room}px` : '';
+    // (Platform 37) A wide bar in a narrow window leaves no such room, and the keys lay over the count of Blocks: then they stand over the bar's tabs.
+    const over = !!b && b.width > 0 && room < KEYS_LEAST;
+    const want = room > 0 && !over ? `${room}px` : '', up = over ? `${Math.ceil(window.innerHeight - (bar!.closest('.lc-tray') ?? bar!).getBoundingClientRect().top + 8)}px` : '';
     if (keys.style.maxWidth !== want) keys.style.maxWidth = want;
+    if (keys.style.bottom !== up) keys.style.bottom = up;
   };
   /** Each power's held count last frame: one spent to none puts the tool down (the hand is empty). */
   const heldWas = new Map<string, number>();

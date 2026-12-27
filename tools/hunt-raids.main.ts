@@ -7,7 +7,8 @@ import { builtOnWater, depthIn } from '@/empire/voyage/solid';
 import { solidOf } from '@/empire/voyage/voyage';
 import townAttack, { SHIPS, type AttackKind } from '@/life/lights/fighting/town-attack/town-attack.rules';
 import { inPlanBox, ownShore, treasuryOf } from '@/life/lights/raid/raid.system';
-import { outOfTheMist } from '@/life/lights/raid/voyage';
+import { wreckColumns } from '@/life/lights/raid/moored';
+import { clearOfWrecks } from '@/life/lights/raid/voyage';
 import { planRaid, raidField } from '@/life/raid/site';
 import { keyX, keyZ } from '@/core/grid';
 import { resolveDressing, resolveShape } from '@/resolve/index';
@@ -56,12 +57,12 @@ export async function raids(seed: number, scene: string, log: (l: string) => voi
     if (!site?.beached) return log('BAD  landing: no beach a longship can reach');
     const none: string[] = [], land: string[] = [];
     for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * Math.PI * 2, from = { x: c.x + Math.sin(a) * 60, z: c.z + Math.cos(a) * 60 }, way = outOfTheMist(site, raidField(shape, []), from, 60);
+      const a = (k / 12) * Math.PI * 2, from = { x: c.x + Math.sin(a) * 60, z: c.z + Math.cos(a) * 60 }, way = clearOfWrecks(site, (more) => raidField(shape, more), wreckColumns(shape, boot.plan.finds, c.x, c.z), from, 60);
       if (way.site === site) { none.push(`${k * 30}`); continue; }
       const w = way.site.voyage.arrive;
-      let worst = 0;
-      w.points.forEach(([x, z], i) => { const q = w.points[i + 1]; if (!q) return; for (let j = 0; j < 4; j++) { const px = x + ((q[0] - x) * j) / 4, pz = z + ((q[1] - z) * j) / 4; if (solid(px, pz)) worst++; } });
-      if (worst) land.push(`${k * 30}: ${worst} points`);
+      let worst = 0; const what = new Set<string>();
+      w.points.forEach(([x, z], i) => { const q = w.points[i + 1]; if (!q) return; for (let j = 0; j < 4; j++) { const px = x + ((q[0] - x) * j) / 4, pz = z + ((q[1] - z) * j) / 4; if (solid(px, pz)) { worst++; what.add(`${Math.floor(px)},${Math.floor(pz)} high ${height[Math.floor(px) + Math.floor(pz) * size]}${boot.plan.finds.some((f) => f.kind === "wreck" && Math.hypot(f.x - px, f.z - pz) < 5) ? " by a wreck" : ""}`); } } });
+      if (worst) land.push(`${k * 30}: ${[...what].join(" ")}`);
     }
     log(`${none.length || land.length ? 'BAD ' : 'ok  '}landing at ${site.beached.x.toFixed(0)},${site.beached.z.toFixed(0)}, ${at ? Math.hypot(site.beached.x - at.x, site.beached.z - at.z).toFixed(0) : '?'} from the gold${none.length ? `; no way in from ${none.join()}` : ''}${land.length ? `; over land from ${land.join(' ; ')}` : ''}`);
   });

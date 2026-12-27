@@ -32,8 +32,8 @@ import { ruinUninhabitable } from '@/world/damage';
 import { defenceOf, type DefenceEmpire } from './empire';
 import { RaidLedger, reportOf, type Outcome, type RaidReport } from './ledger';
 export type { RaidReport } from './ledger';
-import { mooredColumns } from './moored';
-import { outOfTheMist } from './voyage';
+import { mooredColumns, wrecksBy } from './moored';
+import { clearOfWrecks } from './voyage';
 import { clearLandOf } from '../shore/clear';
 import { atHelm } from '../at-helm/at-helm';
 import { hushPassing } from '../tag/passing';
@@ -272,7 +272,7 @@ function sendNext(st: State, f: Fleet): boolean {
     keepOff: f.lying,
     route: (site, extra) => {
       // (Fighting 26b: her way in keeps clear of what the site was planned clear of: the ships lying there, the longships before her.)
-      const way = outOfTheMist(site, raidField(shape, extra), from, e.landsIn, f.keep ? seenWay(e.landsIn) : undefined);
+      const way = clearOfWrecks(site, (more) => raidField(shape, [...extra, ...more]), wrecksBy(st.stage, shape, f.centre.x, f.centre.z), from, e.landsIn, f.keep ? seenWay(e.landsIn) : undefined);
       hold = way.hold;
       tail = way.tail;
       return way.site;
