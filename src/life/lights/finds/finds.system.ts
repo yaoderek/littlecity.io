@@ -57,6 +57,7 @@ import { addTapTargets, hitSphere, type TapTarget } from '../taps';
 import { capFor, rough } from '../view';
 import { bubbleOf, findsOf, isHut, tellFinds, type Find, type FindsHost } from './finds';
 import { RUIN_ART } from '@/parts/lights/ruins';
+import { isLongBurnt } from '@/world/damage';
 import { footOf, mendRuin } from '../ruins/ruins.show';
 import { beaconLay, ruinLay, timberTrees, wreckLay, type RuinLay, type WreckLay } from './layout';
 import { reefPlaces, rocksOf, type Rock } from './rocks';
@@ -391,6 +392,12 @@ export function tapBubble(stage: LifeStage, id: string): boolean {
   return false;
 }
 
+/** (World 23) A tree of a hill burnt long ago: it does not grow back. */
+function burntHill(st: State, sid: StructureId): boolean {
+  const s = st.shape?.structures.get(sid);
+  return s?.kind === 'tree' && s.cells.some((c) => isLongBurnt(st.shape!.world.blocks.get(c)?.ruin));
+}
+
 function look(st: State): void {
   const host = st.host!;
   const shape = st.shape!;
@@ -572,7 +579,7 @@ export default defineSystem<State>({
     // The ruins of the old empire wait for the player: the town's own mending leaves them be.
     // (Until the finds are given, in an empire every ruin waits: the old empire's must never start mending
     // before they are known.)
-    mischiefOf(ctx.stage).keep = (sid) => (st.host ? st.keep.has(sid) : empireOf(ctx.stage) !== null);
+    mischiefOf(ctx.stage).keep = (sid) => (st.host ? st.keep.has(sid) || burntHill(st, sid) : empireOf(ctx.stage) !== null);
     states.set(ctx.stage, st);
     return st;
   },

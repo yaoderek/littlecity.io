@@ -31,7 +31,7 @@ import { defineBehaviour, type InstanceHandle } from '../api';
 import { approach } from '../motion/ease';
 import { dawnProgress, eveningSeconds, nightProgress } from './evening';
 import { canGlow, glowOf } from './glow';
-import { isOccupied, litHeld, setHouseGlow } from './occupancy';
+import { isAsleep, isOccupied, litHeld, setHouseGlow } from './occupancy';
 import type { TimeSignal } from '../api';
 import { empireOf } from '../lights/empire'; // Lights: art-1 fix 5
 
@@ -170,7 +170,7 @@ export default defineBehaviour({
     // are the small lights that hold the mist back (inns and shops keep their own hours).
     // (Home 04: the first roof's window is lit as its people go in, whatever the hour: occupancy.ts holdLit.)
     // (Home 08e: dark while its people are out at the fire, lit as they come home: occupancy.ts setOccupied.)
-    const want = litHeld(ctx.stage, home, time.seconds) ? ON : empireOf(ctx.stage) && !state.house.inn && !state.house.shop ? (isOccupied(ctx.stage, home) ? empireLight(time) : OFF) : windowLight(state.house, time, isOccupied(ctx.stage, home));
+    const want = isAsleep(ctx.stage, home) ? OFF : litHeld(ctx.stage, home, time.seconds) ? ON : empireOf(ctx.stage) && !state.house.inn && !state.house.shop ? (isOccupied(ctx.stage, home) ? empireLight(time) : OFF) : windowLight(state.house, time, isOccupied(ctx.stage, home));
     // The first drawing of an evening (or of a town opened at night) starts where it should be.
     state.level = state.level < 0 ? want.on : approach(state.level, want.on, DUSKY.houseFade > 0 ? dt / DUSKY.houseFade : 1);
     // A light switched off on one floor: at once, like a switch.
