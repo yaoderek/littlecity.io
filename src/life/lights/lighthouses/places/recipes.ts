@@ -157,7 +157,7 @@ export function needle(): KeptIsle {
     if (r < 3.05) return z > 7 ? 6 : z < 5 ? 3 : 5;
     if (x === 11 && z >= 3 && z <= 8) return Math.max(1, z - 4);
     if (r < 3.7 && z > 4) return z > 6 ? 4 : 2;
-    const shelf = Math.hypot((x - 7) / 5.6, (z - 11) / 3.4) + 0.06 * Math.sin(x * 2.1 + z);
+    const shelf = Math.min(Math.hypot((x - 7) / 5.6, (z - 11) / 3.4), Math.hypot((x - 2.6) / 2.9, (z - 8.4) / 3.6)) + 0.06 * Math.sin(x * 2.1 + z);
     if (shelf < 1) return shelf < 0.72 ? 2 : 1;
     return r < 4.5 && z > 5 && (x * 3 + z * 5) % 4 !== 0 ? 1 : 0;
   };
@@ -166,13 +166,13 @@ export function needle(): KeptIsle {
     path([10, 3], [10, 4], [10, 5], [10, 6], [10, 7], [10, 8]);
     dock(10, 1, 10, 2);
     dock(11, 1, 11, 1);
-    house(4, 11, BOARDS);
-    house(5, 11, BOARDS);
-    path([4, 12], [5, 12], [6, 12], [7, 12]);
-    trees([3, 12]);
+    house(2, 8, BOARDS);
+    house(2, 9, BOARDS);
+    path([3, 9], [3, 10], [4, 11], [3, 11], [5, 11], [6, 12], [5, 12], [7, 12]);
+    trees([3, 12], [9, 12]);
     return [];
   }, (x, z, h) => h > 2 || off(x, z, L.x, L.z) < 4.6);
-  return { ...p, middle: L, home: { cottage: [[4, 11], [5, 11]], walk: [[5.5, 12.5], [7.5, 12.5]] },
+  return { ...p, middle: L, home: { cottage: [[2, 8], [2, 9]], walk: [[3.5, 9.5], [3.5, 11.5], [5.5, 11.5]], washing: { x: 6.6, z: 11.4, yaw: 0.2 } },
     things: [{ kind: 'lamp', x: 10.2, z: 1.5 }] };
 }
 

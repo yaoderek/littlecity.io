@@ -48,6 +48,8 @@ const NEIGHBOURS: readonly { kind: string; least: number }[] = [
 const VIEW = 38, GAP = 3, CLEAR = 3;
 /** How far an island may be shifted to fit (columns). */
 const SHIFT = 16;
+/** No nearer a light is worth lying (columns): well within reach of it (FIND_REACH, 6). */
+const NEAR_ENOUGH = 5.5;
 /** The seaway's last columns before Firstlight that may be cut short. */
 const ENDS = 14;
 
@@ -206,12 +208,17 @@ export function composeLights(o: ComposeInput): number {
   const dl = distanceToLand(height, size, OPEN_SEA + 1);
   const far = STAND.off + 4;
   for (const l of lights) {
-    if (!places.some((p) => p.n === l.n)) continue;
+    const at = places.find((p) => p.n === l.n);
+    if (!at) continue;
+    // The nearest such water, but off its front if there is any there: the side its landing and its cottage are on.
+    const [a, b] = [laidPoint(at, 0, 1), laidPoint(at, 0, 0)], front = { x: b.x - a.x, z: b.z - a.z };
     let best = Infinity;
     for (let dz = -far; dz <= far; dz++) for (let dx = -far; dx <= far; dx++) {
       const d = Math.hypot(dx, dz), c = l.x + dx + (l.z + dz) * size;
-      if (d > far || d >= best || height[c] || dl[c]! < OPEN_SEA) continue;
-      best = d;
+      if (d > far || height[c] || dl[c]! < OPEN_SEA) continue;
+      const cost = Math.max(d, NEAR_ENOUGH) - (1.5 * (dx * front.x + dz * front.z)) / d;
+      if (cost >= best) continue;
+      best = cost;
       l.off = { x: l.x + dx, z: l.z + dz };
     }
   }
