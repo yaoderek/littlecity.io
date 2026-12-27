@@ -4,8 +4,8 @@
 // The chosen one is the nearest, or the one she clicked in the Missions or on the map (./goals.ts). It only points:
 // nothing while she is fired at, in a race, a film or a flight, nothing once she is there, and nothing while the world map is up.
 //
-// (Sea 52) It points along the water, not over the land: to the next turning of the way there (./goal-way.ts), her bow's
-// own way at the top of the view and round to the sides, until the place is in sight over open water. The distance is
+// (Sea 52) It points along the water, not over the land: to the next turning of the way there (./goal-way.ts), at the
+// edge of the view on the line she would sail there, until the place is in sight over open water. The distance is
 // to the place, as the crow. Where it points now is read a few times a second, and the pin glides to it.
 
 import { SEA_Y } from '@/core/grid';
@@ -22,6 +22,8 @@ import { goalsOf, pinSvg, tipTo, type Goal } from './goals';
 
 /** Columns from the place within which nothing points any more; metres a column is said to be; seconds between reads; the room kept at the edges (CSS pixels). */
 const ARROW = { there: 12, metres: 4, every: 0.3, side: 40, top: 96, bottom: 150 } as const;
+/** The room under a pin that points along the water, and the low corners it keeps out of (CSS pixels): the chart's, the keys'. */
+const FOOT = { up: 90, wide: 190, high: 150 } as const;
 /** Seconds the pin takes to glide most of the way to where it points now. */
 const GLIDE = 0.22;
 
@@ -40,16 +42,24 @@ export function arrowAt(eye: EyePose, x: number, z: number, w: number, h: number
   return { x: side > 0 ? r : l, y: Math.min(b, y), on: false, dx: side, dy: Math.max(0, -ahead) };
 }
 
-/** Where the pin stands on a w × h view when it points along the water from her to (x, z), and the way its tip points. */
+/**
+ * Where the pin stands on a w × h view when it points along the water from her to (x, z), and the way its tip points: on
+ * the line she would sail as it is seen, at the edge of the view's room (its low corners cut off: the chart and the keys).
+ */
 export function pinToward(eye: EyePose, her: { x: number; z: number }, x: number, z: number, w: number, h: number): { x: number; y: number; dx: number; dy: number } {
-  const l = ARROW.side, t = Math.min(ARROW.top, h * 0.3), b = h - Math.min(ARROW.bottom, h * 0.35), mid = Math.max(t + 40, h * 0.42);
-  const a = (eye.yaw * Math.PI) / 180, dx = x - her.x, dz = z - her.z, d = Math.hypot(dx, dz) || 1;
-  const across = (dx * Math.cos(a) - dz * Math.sin(a)) / d, ahead = (-dx * Math.sin(a) - dz * Math.cos(a)) / d;
-  const side = across >= 0 ? 1 : -1, half = w / 2 - l;
-  // (As far to the side as a place far off that way is seen; past the view's edge, down its side.)
-  const out = ahead > 0.05 ? (across / ahead / (Math.tan((eye.fov * Math.PI) / 360) * (w / Math.max(1, h)))) * (w / 2 / half) : side * 2;
-  if (Math.abs(out) < 1) return { x: w / 2 + out * half, y: t + (mid - t) * out ** 4, dx: out, dy: Math.abs(out) - 1 };
-  return { x: w / 2 + side * half, y: mid + (b - h * 0.42) * Math.max(0, -ahead) * 0.8, dx: side, dy: Math.max(0, -ahead) };
+  const d = Math.hypot(x - her.x, z - her.z) || 1, l = ARROW.side, r = w - l, t = Math.min(ARROW.top, h * 0.3), b = h - Math.min(FOOT.up, h * 0.25);
+  const at = eyeToScreen(eye, [her.x, SEA_Y, her.z], w, h) ?? [w / 2, h * 0.7];
+  const on = eyeToScreen(eye, [her.x + ((x - her.x) / d) * 0.5, SEA_Y, her.z + ((z - her.z) / d) * 0.5], w, h) ?? [at[0], at[1] - 1];
+  const n = Math.hypot(on[0] - at[0], on[1] - at[1]) || 1, dx = (on[0] - at[0]) / n, dy = (on[1] - at[1]) / n;
+  const sx = Math.min(r - 1, Math.max(l + 1, at[0])), sy = Math.min(b - 1, Math.max(t + 1, at[1]));
+  // (Each edge as "out · p ≤ far"; the cut corners from (l, b − high) to (l + wide, b), and the same on the right.)
+  const wide = Math.min(FOOT.wide, w * 0.3), high = Math.min(FOOT.high, h * 0.3);
+  let go = Infinity;
+  for (const [ox, oy, far] of [[-1, 0, -l], [1, 0, r], [0, -1, -t], [0, 1, b], [-high, wide, wide * (b - high) - high * l], [high, wide, wide * (b - high) + high * r]] as const) {
+    const out = dx * ox + dy * oy;
+    if (out > 1e-6) go = Math.min(go, Math.max(0, (far - sx * ox - sy * oy) / out));
+  }
+  return { x: sx + dx * go, y: sy + dy * go, dx, dy };
 }
 
 interface At {
@@ -146,8 +156,8 @@ export default defineSystem<State>({
     st.drawn = key;
     st.el!.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     st.pin!.style.transform = `rotate(${turn.toFixed(2)}rad)`;
-    // (Under a pin at the edge, and under its round end where its tip is up; over one on its place.)
-    st.far!.style.transform = at.on ? 'translate(0, -32px)' : `translate(${(Math.sin(turn) * 8).toFixed(0)}px, ${(22 - 12 * Math.min(0, Math.cos(turn))).toFixed(0)}px)`;
+    // (Under a pin at the edge, or its round end where its tip is up; over one on its place, and one that points down the view.)
+    st.far!.style.transform = at.on || (st.to && Math.cos(turn) > 0.5) ? 'translate(0, -32px)' : `translate(${(Math.sin(turn) * 8).toFixed(0)}px, ${(22 - 12 * Math.min(0, Math.cos(turn))).toFixed(0)}px)`;
     if (st.far!.textContent !== words) st.far!.textContent = words;
   },
   dispose(st) {
