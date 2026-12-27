@@ -29,7 +29,7 @@ const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia
 /** On twos; the first second, when everything flies, on ones. */
 const paceOf = (t: number): number => (t < BEAT.flash ? 60 : t < 1.3 ? 24 : 12);
 
-const groundOf = (st: State): Ground => ({
+export const groundOf = (st: { shape: ShapePlan | null }): Ground => ({
   at(x, z) {
     const fx = Math.floor(x), fz = Math.floor(z), h = st.shape && inColumnBounds(fx, fz) ? st.shape.terrain.height[columnIndex(fx, fz)]! : 0;
     return h === 0 ? { y: SEA_Y, water: true } : { y: h * CELL_H, water: false };

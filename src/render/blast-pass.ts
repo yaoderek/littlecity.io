@@ -12,7 +12,7 @@
 // The first two are drawn with the town (its ink, its mist and its evening are theirs too), the rest over the page.
 
 import * as THREE from 'three';
-import { LOBE, PIECE, type BlastPicture } from './blasts';
+import { LOBE, MARKS, PIECE, type BlastPicture } from './blasts';
 
 const mulberry = (a: number) => (): number => {
   a = (a + 0x6d2b79f5) | 0;
@@ -377,8 +377,8 @@ uniform vec3 uTint;
 uniform float uReach;
 uniform vec4 uFlash;      // where, and how white
 uniform float uDark;
-uniform vec4 uScorch;     // where, and its radius
-uniform vec2 uBurnt;      // how black, how much glows
+uniform vec4 uScorch[MARKS]; // where, and its radius
+uniform vec2 uBurnt[MARKS];  // how black, how much glows
 uniform float uClock;
 out vec4 oColor;
 ${PLACE}
@@ -396,15 +396,17 @@ void main(){
   bool own = ours(id);
   if (at.w > 0.5) {
     vec3 n = faceOf(id);
-    if (uScorch.w > 0.0 && !own && at.y > 0.47) {  // (The sea keeps no mark.)
-      float d = length(at.xyz - uScorch.xyz) / uScorch.w;
+    for (int i = 0; i < MARKS; i++) {
+      if (uScorch[i].w <= 0.0 || own || at.y <= 0.47) continue;  // (The sea keeps no mark.)
+      float d = length(at.xyz - uScorch[i].xyz) / uScorch[i].w;
       if (d < 1.0) {
         float rag = d + (n1(at.xyz * 1.1) - 0.5) * 0.5 + (n1(at.xyz * 3.7) - 0.5) * 0.24;
         float k = rag < 0.5 ? 0.88 : rag < 0.68 ? 0.64 : rag < 0.84 ? 0.3 : 0.0;
-        o = vec4(vec3(0.16, 0.125, 0.12), 1.0) * k * uBurnt.x;
+        k *= uBurnt[i].x;
+        o = vec4(vec3(0.16, 0.125, 0.12), 1.0) * k + o * (1.0 - k);
         // Embers in it: specks that breathe and go out one by one.
         float e = n1(at.xyz * 5.3 + 11.0), lives = n1(at.xyz * 2.1 + 5.0);
-        if (uBurnt.y > 0.0 && rag < 0.7 && e > 0.78 - 0.1 * uBurnt.y && lives < uBurnt.y) {
+        if (uBurnt[i].y > 0.0 && rag < 0.7 && e > 0.78 - 0.1 * uBurnt[i].y && lives < uBurnt[i].y) {
           float b = 0.75 + 0.25 * sin(uClock * 2.3 + lives * 40.0);
           o = vec4(mix(vec3(0.86, 0.27, 0.12), vec3(1.0, 0.66, 0.26), step(0.84, e)) * b, 1.0);
         }
@@ -545,7 +547,7 @@ export interface BlastFrom {
 
 export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
   // (Fighting 41) A picture with no room for solid things: the light, the star and the shell alone, and no shape made.
-  const whole = room.big.length > 0;
+  const whole = room.big.length > 0, marks = room.marks ? MARKS : 1, cut = room.marks ? 3 : 4;
   const u = {
     uLight: o.light,
     uFire: { value: new THREE.Vector4() },
@@ -554,8 +556,8 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
     uFlash: { value: new THREE.Vector4() },
     uFlashAt: { value: new THREE.Vector3() },
     uDark: { value: 0 },
-    uScorch: { value: new THREE.Vector4() },
-    uBurnt: { value: new THREE.Vector2() },
+    uScorch: { value: Array.from({ length: marks }, () => new THREE.Vector4()) },
+    uBurnt: { value: Array.from({ length: marks }, () => new THREE.Vector2()) },
     uShell: { value: new THREE.Vector4() },
     uStar: { value: new THREE.Vector2() },
     uCanvas: { value: new THREE.Vector2(1, 1) },
@@ -566,7 +568,7 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
   for (const n of ['uEye', 'uRight', 'uUp', 'uForward', 'uNear', 'uDepthRange', 'tDepth', 'tId']) (u as Record<string, THREE.IUniform>)[n] = o.page[n]!;
   const eyes: Record<string, number> = { PERSP: 1, ...(o.revz ? { REVZ: 1 } : {}) };
   const both = (vertexShader: string, fragmentShader: string, more: THREE.ShaderMaterialParameters = {}): [THREE.RawShaderMaterial, THREE.RawShaderMaterial] =>
-    [{}, eyes].map((defines) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: u as Record<string, THREE.IUniform>, defines, ...more })) as [THREE.RawShaderMaterial, THREE.RawShaderMaterial];
+    [{}, eyes].map((defines) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: u as Record<string, THREE.IUniform>, defines: { ...defines, ...(fragmentShader === lightFragment ? { MARKS: marks } : {}) }, ...more })) as [THREE.RawShaderMaterial, THREE.RawShaderMaterial];
   const washed: THREE.ShaderMaterialParameters = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
   const lobeMat = both(lobeVertex, o.town(lobeFragment(TWO_OUT))), pieceMat = both(pieceVertex, o.town(pieceFragment(TWO_OUT)));
   const lightMat = both(o.screenVertex, lightFragment, washed), shellMat = both(shellVertex, shellFragment, { ...washed, side: THREE.DoubleSide }), starMat = both(starVertex, starFragment, { ...washed, side: THREE.DoubleSide });
@@ -592,7 +594,7 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
     return { mesh, g, data, look, looks };
   };
   const LOOKS = 3, bigs = room.big.length / LOBE, smalls = room.small.length / LOBE, many = room.pieces.length / PIECE;
-  const great = !whole ? [] : Array.from({ length: LOOKS }, (_, i) => drawn(billow(i + 1, 4), LOBE, bigs, lobeMat[0], i, LOOKS));
+  const great = !whole ? [] : Array.from({ length: LOOKS }, (_, i) => drawn(billow(i + 1, cut), LOBE, bigs, lobeMat[0], i, LOOKS));
   const little = !whole ? [] : [drawn(billow(5, 2), LOBE, smalls, lobeMat[0], 0, 1)];
   const stones = !whole ? [] : [drawn(stone(3), PIECE, many, pieceMat[0], 0, 1)];
 
@@ -664,7 +666,8 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
     },
     take(p, eye, persp, night) {
       u.uMoon.value = night;
-      any = p !== null && (p.fire.k > 0 || p.bigs + p.smalls + p.thrown > 0 || p.scorch.k > 0 || p.flash.star > 0 || p.flash.dark > 0);
+      const burnt = p ? (p.marks ?? [p.scorch]) : [], marked = burnt.some((q) => q.k > 0 && q.r > 0);
+      any = p !== null && (marked || p.fire.k > 0 || p.bigs + p.smalls + p.thrown > 0 || p.scorch.k > 0 || p.flash.star > 0 || p.flash.dark > 0);
       if (!p || !any) {
         for (const d of [...great, ...little, ...stones]) d.mesh.visible = false;
         return false;
@@ -686,12 +689,15 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
       u.uFlash.value.set(p.flash.x, p.flash.y, p.flash.z, p.flash.white);
       u.uFlashAt.value.set(p.flash.x, p.flash.y, p.flash.z);
       u.uDark.value = p.flash.dark;
-      u.uScorch.value.set(p.scorch.x, p.scorch.y, p.scorch.z, p.scorch.k > 0 ? p.scorch.r : 0);
-      u.uBurnt.value.set(p.scorch.k, p.scorch.glow);
+      for (let k = 0; k < marks; k++) {
+        const q = burnt[k];
+        u.uScorch.value[k]!.set(q?.x ?? 0, q?.y ?? 0, q?.z ?? 0, q && q.k > 0 ? q.r : 0);
+        u.uBurnt.value[k]!.set(q?.k ?? 0, q?.glow ?? 0);
+      }
       u.uShell.value.set(p.shell.r, p.shell.k, 0, 0);
       u.uStar.value.set(p.flash.star, p.flash.turn);
       u.uClock.value = p.clock;
-      lights.visible = p.fire.k > 0 || p.scorch.k > 0 || p.flash.white > 0 || p.flash.dark > 0;
+      lights.visible = p.fire.k > 0 || marked || p.flash.white > 0 || p.flash.dark > 0;
       shell.visible = p.shell.r > 0 && p.shell.k > 0;
       flash.visible = p.flash.star > 0;
       return true;

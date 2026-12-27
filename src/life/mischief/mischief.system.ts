@@ -623,7 +623,7 @@ function onEvent(st: State, stage: LifeStage, signals: Signals, e: MischiefEvent
       return;
     }
     // The nuke's flash, shockwave, cloud and shudders are drawn by nuke.system.ts.
-    if (!e.nuke) {
+    if (!e.nuke && !e.drawn) {
       // No drawn burst at the blast (removed at Derek's request, 2026-11-20): the dust, smoke and fire say it.
       // By the water (a pier, a house on stilts) the dust is thin, so what goes over into the water is seen.
       const wet = st.shape ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => {
