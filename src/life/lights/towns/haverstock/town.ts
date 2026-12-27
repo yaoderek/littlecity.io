@@ -22,8 +22,8 @@ const CREAM = [5, 3], YELLOW = [0, 6], PEACH = [6, 6], PINK = [2, 3], MINT = [3,
 const STONE = 3;
 
 const STREET = 14;
-/** The chapel's rock: its middle, and the footbridge to it from the harbour street. */
-const CHAPEL = { x: 29, z: 9 }, BRIDGE = { x0: 23, x1: 25 };
+/** The chapel's rock: its middle, and the footbridge to it from the harbour street. (Set back from the quay's line: a ship tied along the quay with others outside her goes out past it.) */
+const CHAPEL = { x: 29, z: 11 }, BRIDGE = { x0: 23, x1: 25, z: 10 };
 
 function height(x: number, z: number): number {
   // The lighthouse's rock, at the quay's west end.
@@ -33,7 +33,7 @@ function height(x: number, z: number): number {
   // The chapel's rock: a low green top over a skirt of stone.
   const c = Math.hypot((x - CHAPEL.x) / 1.15, z - CHAPEL.z) + 0.25 * Math.sin(Math.atan2(z - CHAPEL.z, x - CHAPEL.x) * 4 + 0.7);
   if (x >= BRIDGE.x0 && x <= BRIDGE.x1 && z >= 6 && z <= 12) return 0;
-  if (c < 3.3 && x > BRIDGE.x1) return z === 9 && x < 28 ? x - 25 > 2 ? 2 : 1 : c < 2.2 ? 2 : 1;
+  if (c < 3.3 && x > BRIDGE.x1) return z === BRIDGE.z && x < 28 ? x - 25 > 2 ? 2 : 1 : c < 2.2 ? 2 : 1;
   // The island: straight along the quay, round behind.
   const a = Math.atan2(z - 15, x - 14);
   const d = Math.hypot((x - 14) / 10.6, (z - 14.5) / 10.4) + 0.035 * Math.sin(a * 5 + 1) + 0.025 * Math.sin(a * 9);
@@ -71,7 +71,7 @@ const GLEAMS = [
   { x: 10, z: 6.5, long: 1.8, wide: 1.1 },
   { x: 15.6, z: 6.5, long: 1.8, wide: 1.1 },
   { x: 5, z: 4.6, long: 2.6, wide: 0.4 },
-  { x: 29, z: 5.2, long: 2, wide: 0.4 },
+  { x: 29, z: 7.2, long: 2, wide: 0.4 },
 ];
 
 export function haverstock(): NearPlace {
@@ -126,11 +126,12 @@ export function haverstock(): NearPlace {
       attempt(() => b.stack('windmill', 21, 16, { floors: 2 }));
 
       // The old chapel on its rock, over the footbridge.
-      for (let x = BRIDGE.x0; x <= BRIDGE.x1; x++) attempt(() => b.block('arch', x, 0, 9, { color: STONE }));
-      path(26, 9, 28, 9);
-      for (const x of [29, 30]) attempt(() => styledAt(b, x, b.ground(x, 9), 9, 1, 5));
-      attempt(() => b.tower(31, 9, { floors: 3, color: 5 }));
-      for (const [x, z] of [[29, 7], [31, 11], [28, 11]] as const) attempt(() => b.put('tree', x, z));
+      for (let x = BRIDGE.x0; x <= BRIDGE.x1; x++) attempt(() => b.block('arch', x, 0, BRIDGE.z, { color: STONE }));
+      path(22, BRIDGE.z);
+      path(26, BRIDGE.z, 28, BRIDGE.z);
+      for (const x of [29, 30]) attempt(() => styledAt(b, x, b.ground(x, BRIDGE.z), BRIDGE.z, 1, 5));
+      attempt(() => b.tower(31, BRIDGE.z, { floors: 3, color: 5 }));
+      for (const [x, z] of [[29, 9], [31, 12], [28, 12]] as const) attempt(() => b.put('tree', x, z));
 
       // The light on its rock, its keeper's cottage.
       attempt(() => b.stack('lighthouse', 5, 7, { floors: 4 }));
@@ -144,7 +145,7 @@ export function haverstock(): NearPlace {
     },
     (x, z, h) => h > 0 && Math.hypot(x - 5, z - 7.4) < 2.4,
   );
-  return { ...p, middle: M, banner: { x: 20, y: 1, z: 7 }, lamp: { x: 5.5, y: 4.5, z: 7.5 }, lit: [{ x: 28.5, z: 9.5, r: 7 }], things: THINGS, gleams: GLEAMS, glow: { x: 14, y: 3.4, z: 6.5, reach: 15 } };
+  return { ...p, middle: M, banner: { x: 20, y: 1, z: 7 }, lamp: { x: 5.5, y: 4.5, z: 7.5 }, lit: [{ x: 28.5, z: 11, r: 7 }], things: THINGS, gleams: GLEAMS, glow: { x: 14, y: 3.4, z: 6.5, reach: 15 } };
 }
 
 /** Trees on the lanes and the flanks; gardens behind the houses, an orchard, trees down the back. */
