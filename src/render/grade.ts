@@ -38,7 +38,7 @@ export interface Grade {
   /** 0 by day to 1 in full night: stars. */
   stars: number;
   /**
-   * The Empire's dusk and dawn only (Home 05d): what green things are multiplied by on top of the tint, so
+   * The Empire's dusk, night and dawn only (Home 05d): what green things are multiplied by on top of the tint, so
    * grass stays green under an apricot light. Absent: nothing (Free build always).
    */
   leaf?: Rgb;
@@ -75,7 +75,9 @@ interface Key {
 // those turned away, so that amber firelight and lit windows are the brightest things on the page; and its
 // dawn comes up warm (below). Only an Empire's town turns these on (src/life/lights/shore/
 // firepool.system.ts), and turns them off as it goes.
-const EMPIRE_NIGHT: Key = { tint: rgb('#4f4aa8'), shade: rgb('#3d2c78'), chroma: 1, contrast: 2.6, sea: 0.62, lift: rgb('#150b26'), ink: rgb('#120a28'), sat: 0.98, slope: GRADE.nightSlope, cast: GRADE.nightCast };
+// (Look 09) Green things keep a share of the moon: under the indigo alone a wood fell to one black mass, no crown to be told from another.
+const NIGHT_LEAF: Rgb = [1, 1.5, 1.28];
+const EMPIRE_NIGHT: Key = { tint: rgb('#4f4aa8'), shade: rgb('#3d2c78'), chroma: 1, contrast: 2.6, sea: 0.62, lift: rgb('#150b26'), ink: rgb('#120a28'), sat: 0.98, slope: GRADE.nightSlope, cast: GRADE.nightCast, leaf: NIGHT_LEAF };
 // Home 05b: the Empire's dawn and dusk are three steps each, never one blend. A straight blend of indigo and a
 // pale peach passes through grey-violet (the dullest frame of the first morning); these go by way of colours
 // that are each warm and full: at dawn rose first (the sea takes it before the land: `sea` above 1), then

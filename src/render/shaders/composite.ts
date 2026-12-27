@@ -958,6 +958,9 @@ void main(){
     // Open water (the point is at the sea's level): explored, it is all but clear (her track a road of open sea).
     fogged = (1.0 - lit) * c.cover * low * (1.0 - step(OWN_LIGHT, glow));
     fogged *= 1.0 - wonder;
+    // (Look 09: nor is what gives its own light under the thin veil of water once sailed: that greyed a coin's upper half, down to
+    // a level line at the sea's own height. In whole cloud it lies as before.)
+    fogged *= 1.0 - seen * smoothstep(0.05, 0.3, glow);
     // (2026-12-15, Derek: the far wonder fading into its silhouette "reminds me of dune", the near one's lines and
     // colours "break immersion".) A wonder's piece standing in whole cloud (nothing has seen it, no light or lamp on
     // it) is drawn as its silhouette: one warm shade of the bank, deeper the nearer it stands, with only a breath of
