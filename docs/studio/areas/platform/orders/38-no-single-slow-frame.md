@@ -77,3 +77,22 @@ Old is v178. No other browser running, no profiler unless said; the frames of ea
 Sea 49's 83 and 150 ms as a stop comes into view were not seen, old or new. Stops are now drawn one a frame in any case, not up to nine in one.
 
 **What it costs.** On a first visit the opening film's loader goes 0.4 s later (5.4, 5.6, 5.6 s; was 5.4, 5.2, 4.9). A town's: 5.7 and 5.5 s, was 6.1 and 5.0. With the shaders known to the card a town's is the same (4.1, 4.2; was 4.0, 4.3).
+
+## Last two
+**The opening film's first half second.** It was not dark: her lantern is lit from 0.1 s and bright by 0.4, her boat rocking in it, and on a first visit the
+picture stuck there, in v178 already (the film began before the game under it was up). What is heard did not stick: the sea is a loop of its own, and the score
+stands at -51 to -35 dB till the great lamp is lit. The loading drawing now stands till the game is up and has drawn its shaders once (at most 3 s
+after the film could begin). Alone, 2560 x 1440, from the moment the drawing begins to fade to the film's third second; milliseconds after the address:
+
+| | Frames over 33 ms | The film is seen | The great lamp is lit |
+|---|---|---|---|
+| First visit, v178 | 12, 13, up to 100 | 5058, 5336 | 6024, 6353 |
+| First visit, v179 | 12, 12, up to 183 | 5859, 5770 | 7176, 7054 |
+| First visit, now | 1 (50), 2 (33), 0: all under the cover | 6924, 7004, 6854 | 7374, 7437, 7288 |
+| Shaders known, v179 | 4, 2, up to 100 | 2661, 2637 | 3111, 3087 |
+| Shaders known, now | 0, 0, 0 | 2741, 2754, 2770 | 3174, 3187, 3204 |
+
+(The jump of about a second as the drawing began to fade on a first visit, before, is not counted.)
+
+**A fleet ship's way** is laid in bits, 30 a tick for all her ships together (`layingWay`): the same way to the last point. On a coast of bays, ways that took
+4 to 32 ms in one take at most 2.7 ms of a tick, over 4 to 49 ticks. Till it is laid she sails on by her old one, or lies still where she has none: under a second.
