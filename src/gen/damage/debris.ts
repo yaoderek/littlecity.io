@@ -494,10 +494,15 @@ export function* debrisSteps(removed: readonly Poly[], prof: Profile, look: Look
     }
     yield;
   }
-  const made = pieces.map(({ k, polys, thin }) => {
+  const made: { ch: Chunk; thin: readonly number[]; col: Column | null }[] = [];
+  let faces = 0;
+  for (const { k, polys, thin } of pieces) {
     const from = middleOf(polys);
-    return { ch: { ...NO_CHUNK, polys, from, to: from, key: hash(seed, 'chunk', k), size: sizeOf(polys) } as Chunk, thin, col: prof.columnNear(from[0], from[2]) };
-  });
+    made.push({ ch: { ...NO_CHUNK, polys, from, to: from, key: hash(seed, 'chunk', k), size: sizeOf(polys) } as Chunk, thin, col: prof.columnNear(from[0], from[2]) });
+    if ((faces += polys.length) <= FACES_PART / 2) continue;
+    faces = 0;
+    yield;
+  }
   // From the bottom up, as they come down.
   made.sort((a, b) => a.ch.from[1] - b.ch.from[1] || a.ch.key - b.ch.key);
   yield;

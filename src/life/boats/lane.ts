@@ -92,14 +92,17 @@ let coming: { terrain: object; water: readonly number[]; steps: Generator<void, 
 /**
  * (Platform 33) `laneOf` would answer at once. On a big world a lane that must be made again is made here, a little a
  * frame (./seen.ts, the turn it is asked in), and false said until it is there: the boats sail the one they know, and
- * read the town once it is. With none to sail by yet it is made in one piece, as it was.
+ * read the town once it is. (Platform 38) So is the first: 27 ms in the frame the first boats came, some seconds into a
+ * game. `fresh`: asked by a boat that knows none, who takes the others' as it is and waits only when there is none.
  */
-export function laneReady(f: Facts): boolean {
-  if (SIZE_X < BIG || !last || last.terrain !== f.terrain) return true;
+export function laneReady(f: Facts, fresh = false): boolean {
+  if (SIZE_X < BIG) return true;
+  const had = last?.terrain === f.terrain ? last : null;
+  if (fresh && had) return true;
   if (coming?.terrain !== f.terrain) {
     coming = null;
     const now = performance.now();
-    if (now - last.at < BIG_LANE_STALE_MS) return true;
+    if (had && now - had.at < BIG_LANE_STALE_MS) return true;
     // The districts that came in since, a few a frame (one at the least: however slow the machine, it gets there).
     const parts = partsOfMap(f.kinds), fresh = parts.length > 1 ? parts.filter((part) => !known(part, f)) : [];
     for (let k = 0; k < fresh.length; k++) {
@@ -107,8 +110,8 @@ export function laneReady(f: Facts): boolean {
       overWaterOf(fresh[k]!, f);
     }
     const water = waterBlocks(f);
-    if (same(last.water, water) || standsClear(last.lane, last.water, water)) {
-      last = { ...last, water, at: now };
+    if (had && (same(had.water, water) || standsClear(had.lane, had.water, water))) {
+      last = { ...had, water, at: now };
       return true;
     }
     coming = { terrain: f.terrain, water, steps: laneSteps(f.terrain, f.kinds) };

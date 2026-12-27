@@ -24,8 +24,26 @@ export const limbLines = (): Line[] => (grown ??= [...LIMBS.filter((l) => l.bud)
 /** How far a place is from the nearest bough's or root's bark (under 0: in it). */
 export function toLimb(p: P3): number {
   let d = Infinity;
-  for (const { pts, r } of limbLines()) for (let i = 0; i < pts.length; i++) d = Math.min(d, far(p, pts[i]!) - r[i]!);
+  for (const { pts, r } of limbLines()) for (let i = 0; i < pts.length; i++) {
+    const q = pts[i]!, x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2];
+    d = Math.min(d, Math.sqrt(x * x + y * y + z * z) - r[i]!);
+  }
   return d;
+}
+/** What is worked out in steps, all at once. */
+const whole = <V>(steps: Generator<void, V>): V => {
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
+};
+/** (Platform 38) Where all of it goes, worked out a piece at a time: asked for in one, it was a frame of 50 ms. */
+export function* homesAhead(stands: readonly boolean[]): Generator<void, void> {
+  limbLines();
+  yield;
+  climb ??= yield* stairSteps();
+  doorsAt ??= yield* doorSteps();
+  if (hung?.key !== stands.join()) hung = { key: stands.join(), ropes: yield* ropeSteps(stands) };
 }
 /** The homes on the ledges: their middles. */
 export const ledgeHomes = (): P3[] => LEDGES.map((l) => { const c = ledgeCells(l), e = c[c.length - 1]!, [x, , z] = T(e[0], 0, e[2]); return [x, (l.y + 0.8) * CELL_H, z]; });
@@ -34,8 +52,8 @@ export const ledgeHomes = (): P3[] => LEDGES.map((l) => { const c = ledgeCells(l
 export interface Step { a: number; y: number; /** How far out it runs there: past the roots that lie on the bark. */ r: number; /** A bough goes out through it. */ shut: boolean }
 /** The stair: from the rock up into the boughs, where it goes about the trunk with the fewest boughs and homes in its way. */
 let climb: Step[] | null = null;
-export function stair(): Step[] {
-  if (climb) return climb;
+export const stair = (): Step[] => (climb ??= whole(stairSteps()));
+function* stairSteps(): Generator<void, Step[]> {
   const homes = ledgeHomes();
   // (Where it begins and how often it goes round were looked for once, over all of them: this meets the fewest.)
   const Y0 = 10.2, Y1 = 27.4, turns = 1.8, n = 140, list: Step[] = [];
@@ -45,10 +63,11 @@ export function stair(): Step[] {
     const lies = (o: number): boolean => toLimb([ax + Math.cos(a) * (R + o), y + 0.35, az + Math.sin(a) * (R + o)]) < 0;
     for (let o = 0.1; o <= 1.7; o += 0.2) if (lies(o)) r = o + 0.1;
     list.push({ a, y, r: Math.min(r, 1.5), shut: r > 1.5 || homes.some((h) => Math.hypot(ax + Math.cos(a) * (R + 0.6) - h[0], (y - h[1]) * 0.9, az + Math.sin(a) * (R + 0.6) - h[2]) < 1.6) });
+    if (i % 8 === 7) yield;
   }
   // (It goes out round a root and in again smoothly.)
   for (let k = 0; k < 6; k++) list.forEach((s, i) => (s.r = Math.max(s.r, ((list[i - 1] ?? s).r + (list[i + 1] ?? s).r) / 2 - 0.02)));
-  return (climb = list);
+  return list;
 }
 const BEGINS = 5 / 36;
 /** A place `out` from the trunk's bark at a step. */
@@ -98,16 +117,17 @@ export function lantern(b: MeshBuilder, x: number, y: number, z: number, size = 
 
 /** Where a door is let into the trunk: on the stair, clear of the wood that grows out by it. */
 let doorsAt: Step[] | null = null;
-export function doors(): Step[] {
-  if (doorsAt) return doorsAt;
+export const doors = (): Step[] => (doorsAt ??= whole(doorSteps()));
+function* doorSteps(): Generator<void, Step[]> {
   const out: Step[] = [], homes = ledgeHomes();
-  for (const s of stair()) {
+  for (const [i, s] of stair().entries()) {
+    if (i % 24 === 23) yield;
     if (out.some((o) => far(beside(o, 0), beside(s, 0)) < 3.4)) continue;
     if (s.shut || [-0.55, 0, 0.55].some((e) => [0.3, 1.4].some((u) => toLimb(beside({ ...s, r: 0, a: s.a + e / trunkR(s.y) }, 0.45, u)) < 0.05))) continue;
     if (homes.some((h) => far(h, beside(s, 0.6, 0.8)) < 2.4)) continue;
     out.push(s);
   }
-  return (doorsAt = out);
+  return out;
 }
 const HUES = [[196, 84, 70], [78, 132, 140], [214, 158, 72], [120, 140, 82]] as const;
 /** The doors: a round-headed door standing open on a lit room, its lip of bark, a hood, a lantern at its side. */
@@ -147,9 +167,15 @@ const SAG = 0.32;
 /** A rope bridge from the edge of one garden to another's. */
 export interface Rope { a: P3; b: P3; of: readonly [number, number] }
 /** The bridges between the gardens that stand: short ones first, two to a garden at most, clear of the trunk and of other gardens. */
-export function ropes(stands: readonly boolean[]): Rope[] {
+export function ropes(stands: readonly boolean[]): readonly Rope[] {
+  const key = stands.join();
+  if (hung?.key !== key) hung = { key, ropes: whole(ropeSteps(stands)) };
+  return hung.ropes;
+}
+let hung: { key: string; ropes: readonly Rope[] } | null = null;
+function* ropeSteps(stands: readonly boolean[]): Generator<void, Rope[]> {
   const found: (Rope & { long: number })[] = [], top = (l: Limb): P3 => { const [x, y, z] = deckOf(l); return T(x, y + 1, z); };
-  LIMBS.forEach((l, i) => LIMBS.forEach((m, j) => {
+  const between = (l: Limb, i: number, m: Limb, j: number): void => {
     if (j <= i || !stands[i] || !stands[j] || l.crown !== m.crown || l.r < 3 || m.r < 3) return;
     const p = top(l), q = top(m), d = Math.hypot(q[0] - p[0], q[2] - p[2]), long = d - l.r - m.r + 0.7, [ux, uz] = [(q[0] - p[0]) / d, (q[2] - p[2]) / d];
     if (long < 2.2 || long > 16 || Math.abs(q[1] - p[1]) > long * 0.5) return;
@@ -160,7 +186,11 @@ export function ropes(stands: readonly boolean[]): Rope[] {
       if (LIMBS.some((o, k) => k !== i && k !== j && stands[k] && o.r > 2 && ((g) => Math.hypot(g[0] - s[0], g[2] - s[2]) < o.r + 0.4 && s[1] > g[1] - o.r * 0.7 - 0.6 && s[1] < g[1] + 1.6)(top(o)))) return;
     }
     found.push({ a, b, of: [i, j], long });
-  }));
+  };
+  for (const [i, l] of LIMBS.entries()) {
+    LIMBS.forEach((m, j) => between(l, i, m, j));
+    yield;
+  }
   const used = new Map<number, number>();
   return found.sort((x, y) => x.long - y.long).filter(({ of }) => {
     if (of.some((k) => (used.get(k) ?? 0) >= 2)) return false;

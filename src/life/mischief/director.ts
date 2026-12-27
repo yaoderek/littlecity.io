@@ -346,7 +346,8 @@ export class Director {
     const plan = this.engine.blastPlan(point, NUKE.power * size, { fly: NUKE.fly * size, rim: true, wet: true, ...(size > 1 ? { reach: BLAST.wreck * NUKE.power * size * 1.1 } : {}) });
     const hits = spare ? plan.hits.filter((h) => !spare(h.cell)) : plan.hits;
     if (size > 1) this.unhurried = this.striking = true;
-    this.waves.push({ t: 0, hits: size > 1 ? this.wholeFirst(hits) : hits, next: 0, size });
+    // (Platform 38: a great one's first buildings go two frames after its flash. All of it in one was the longest of the whole blast.)
+    this.waves.push({ t: 0, hits: size > 1 ? this.wholeFirst(hits) : hits, next: 0, size, ...(size > 1 ? { wait: 2 } : {}) });
     const blast: BlastEvent = { point: [...point] as [number, number, number], power: NUKE.power * size, water: plan.water, hit: hits.map((h) => ({ cell: h.cell, stage: h.stage })), lit: [] };
     this.emit({ type: 'blast', bomb: id, blast, nuke: true, size });
     return blast;
@@ -393,7 +394,7 @@ export class Director {
   /** What the town was last asked to be made ready for: written as it was asked, though a fire has changed more since. */
   private asked: readonly Edit[] | null = null;
   /** Shockwaves on their way out, and the hits still ahead of each. */
-  private waves: { t: number; hits: Hit[]; next: number; size: number }[] = [];
+  private waves: { t: number; hits: Hit[]; next: number; size: number; wait?: number }[] = [];
   /** Edits the director makes itself (the crater), handed to the game with the engine's on the next flush. */
   private extra: Edit[] = [];
 
@@ -519,6 +520,7 @@ export class Director {
       const w = this.waves[i]!;
       const was = w.t;
       w.t += dt;
+      if (w.wait && w.wait--) continue;
       if (w.size > 1) {
         this.greatWave(w);
         if (w.next >= w.hits.length) this.waves.splice(i, 1);

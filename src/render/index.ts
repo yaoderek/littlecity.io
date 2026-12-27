@@ -72,7 +72,7 @@ import { qualityLevels, type Quality } from './quality';
 import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, stepWithin } from './rebuild-budget';
 import { paperOf, seasonFrame, seasonGrade } from './season';
 import { slice } from '@/core/slices';
-import { FrameShare } from './frame-work';
+import { FrameShare, workTill } from './frame-work';
 import { PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { ballAt, sidesOf } from './cull';
 import { firstCorner } from './first-corner';
@@ -126,7 +126,7 @@ import { createSkyClouds, SUN, type SkyClouds } from './sky-clouds';
 import { airNow } from './air';
 import { createAirClouds, type AirClouds } from './air-clouds';
 import { blastNow, smallBlastsNow } from './blasts';
-import { createBlastPass, type BlastPass } from './blast-pass';
+import { blastAhead, createBlastPass, type BlastPass } from './blast-pass';
 import { isFilming, seaStorm, stormRows } from './sea-storm';
 
 /** (Platform 33) The sea stays cut in quarters in the chunks whose middle is this near the landing's fire, while the opening's storm may lift it: 46 columns round the water's edge she comes in at, and a chunk's reach. */
@@ -3497,6 +3497,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** (Platform 33) What is drawn once behind the loader (./first-draws.ts), and until when the loader waits for it. */
   let firsts: FirstDraws | null = null;
   let firstsTill = 0, firstsAt = 0;
+  const blastShare = new FrameShare(2, 1.5);
+  let blastReady = false;
   /** Asked for, and not begun: the page's shaders are not what they will be until the mist is laid. */
   let firstsAsked: { hover: boolean } | null = null;
   /** A triangle of nothing laid out as the pools' geometry is, to be drawn with any of the town's materials. */
@@ -4587,6 +4589,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Behind the loader as many a frame as fit: at one a frame they were its last second, with the town long there.)
       if (firsts && !shownYet) for (const until = performance.now() + FIRST_BUILD_MS; !firsts.done(true) && firsts.ready() && performance.now() < until; ) firsts.step();
       else if (firsts && !firsts.done() && ++firstsAt % 12 === 0) firsts.step();
+      // (Platform 38) Then what a blast is made of, before the first is let go.
+      else if (firsts && shownYet && !blastReady) {
+        const ms = blastShare.budget();
+        blastReady = ms > 0 && blastAhead(ms);
+      }
       surfaceUniforms.uSlab.value = TERRAIN.slabRadius;
       const eyeCamera = lens ? perspCamera : camera;
       // (Platform 33) From here the pools draw only what this eye sees (./cull.ts); the grounding picture above is of everything.
@@ -4650,7 +4657,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (mistTex && (skyClouds || airNow())) {
         if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
         // (Platform 36: not while the first pictures are still being made.)
-        if (shownYet) skyClouds.ahead(4);
+        if (shownYet) skyClouds.ahead(workTill('sky', 4, 2));
       }
       // (Only where the picture's top is over the horizon, and not by night.)
       if (mistTex && lens && grade.glow < 0.98 && lens.forward[1] + lens.up[1] * lens.tanY + Math.abs(lens.right[1]) * lens.tanX > 0) {

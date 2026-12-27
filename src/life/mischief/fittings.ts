@@ -52,6 +52,8 @@ function slab(kind: FloorKind | EdgeKind): MeshData {
 
 /** Milliseconds a frame spent taking them off their walls. */
 const TAKE_MS = 1.5;
+/** Blocks looked at in one go for what lay on them. */
+const LOOKED = 40;
 
 interface Line { stood: Stood; spec: StandSpec; holds: StructureId }
 
@@ -84,7 +86,9 @@ export class Fittings {
       const fresh = new Set<StructureId>();
       for (const s of now) if (!was.has(s)) fresh.add(s);
       const fell = [...down].filter((c) => !before.has(c));
-      this.floors(shape, fell);
+      // (Platform 38: looked for a few blocks at a time too, with what they find: a wonder's few hundred were 8 ms of the frame it broke in.)
+      const done = new Set<number>();
+      for (let i = 0; i < fell.length; i += LOOKED) this.waiting.push(() => this.floors(shape, fell.slice(i, i + LOOKED), done));
       if (fresh.size > 0 || fell.some((c) => lostFloor(w, above(c)))) this.take(shape, this.dressing, this.dressed, fresh);
     }
     if (next.dressing) {
@@ -94,8 +98,8 @@ export class Fittings {
   }
 
   /** The paving, the turf and the railings that lay on these blocks: a slab or a length of each comes down. */
-  private floors(shape: ShapePlan, fell: readonly CellKey[]): void {
-    const w = shape.world, drops = dropsOf(this.ctx.stage), done = new Set<number>();
+  private floors(shape: ShapePlan, fell: readonly CellKey[], done: Set<number>): void {
+    const w = shape.world, drops = dropsOf(this.ctx.stage);
     for (const c of fell) {
       const up = above(c);
       if (up === NO_CELL) continue;

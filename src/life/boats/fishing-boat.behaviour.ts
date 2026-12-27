@@ -113,7 +113,10 @@ export default defineBehaviour({
       poseFloating(state.moored, signals, ctx.instance, ctx.stage, ctx.dressing, 0, { id: ctx.item.id, type: 'fishing-boat' });
       return;
     }
-    if (!sawIt(state.shape, ctx.shape) && turnToRead(state.shape) && (state.shape === null || laneReady(ctx.shape.facts))) {
+    const ready = !sawIt(state.shape, ctx.shape) && turnToRead(state.shape) && laneReady(ctx.shape.facts, state.shape === null);
+    // (Platform 38: the first lane of all is still being made. She is put out once it is there.)
+    if (!ready && state.shape === null) return;
+    if (ready) {
       const lane = laneOf(ctx.shape.facts, state.shape === null);
       state.shape = seen(ctx.shape);
       state.water = waterMask(ctx.shape.facts);

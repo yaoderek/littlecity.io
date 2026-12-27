@@ -101,7 +101,7 @@ import { browserLibrary } from './library';
 import { followsAnother, makeRoom } from './room';
 import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
-import { FrameShare, frameBegins, frameEnds, frameLeft, frameStage } from '@/render/frame-work';
+import { FrameShare, frameBegins, frameEnds, frameLeft, frameStage, workTill } from '@/render/frame-work';
 import { currentLang, LANG_KEY, loadLanguage, pickLang, t, type Lang } from '@/i18n';
 import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 // The jobs over the empire being played (see syncJobs below).
@@ -849,8 +849,10 @@ function workedAhead(edits: readonly Edit[]): boolean {
   if (aheadSince < 0 || from - aheadLast > 250) aheadSince = from;
   aheadLast = from;
   if (ahead?.key !== key || ahead.world !== game.world) ahead = { key, world: game.world, steps: townAhead(edits) };
-  const waited = from - aheadSince, until = from + slice(mischief.striking || waited > 3 * AHEAD_SOON ? 3 * DRESS_SLICE_MS : waited > AHEAD_SOON ? 2 * DRESS_SLICE_MS : DRESS_SLICE_MS);
-  let done = waited > (mischief.unhurried ? AHEAD_GREAT : AHEAD_MOST);
+  const waited = from - aheadSince, hurry = mischief.striking || waited > 3 * AHEAD_SOON ? 3 : waited > AHEAD_SOON ? 2 : 1, late = mischief.unhurried && waited > AHEAD_GREAT;
+  // (Platform 38: no longer than the frame has left, or its turn; a great wave's never all in one, however long it has waited.)
+  const until = late ? from + slice(3 * DRESS_SLICE_MS) : workTill('ahead', hurry * DRESS_SLICE_MS, 2 + hurry, from);
+  let done = !mischief.unhurried && waited > AHEAD_MOST;
   while (!done && performance.now() < until) done = ahead.steps.next().done === true;
   aheadMs += performance.now() - from;
   if (done) {
