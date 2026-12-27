@@ -334,7 +334,7 @@
 /* Empire's screen is as quiet as the plain block game's: no tip jar or GitHub mark in the corner (they are in Empire's menu instead, src/ui/menu.ts). */
 .lc-lights .lc-tip { display: none; }
 /* The key hints keep their words at night: a faint paper strip behind them. */
-.lc-lights .lc-keys { opacity: 0.72; padding: 2px 7px; margin: -2px -7px; border-radius: 8px; background: color-mix(in srgb, var(--lc-card) 62%, transparent); }
+.lc-lights .lc-keys { opacity: 0.92; padding: 2px 7px; margin: -2px -7px; border-radius: 8px; background: color-mix(in srgb, var(--lc-card) 84%, transparent); }
 /* "Discovered!" readable at night (art-1 fix 14): ink on a small paper tag. */
 .lc-lights .lc-unlocks .lc-unlock {
   padding: 3px 10px 4px;

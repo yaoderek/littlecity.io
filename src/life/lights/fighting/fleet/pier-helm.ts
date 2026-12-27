@@ -245,7 +245,7 @@ function onScreen(parts: ShipParts, m: ArrayLike<number>, on: (p: P3) => P2): On
 /** The glow's drawing: her hull, and her masts and yards. */
 function glowDrawn(s: OnScreen): string {
   let html = `<path class="lc-ship-glow-hull" d="${s.hull.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('')}Z"/>`;
-  for (const l of s.lines) html += `<path class="lc-ship-glow-rig" style="stroke-width:${(l.w + 6).toFixed(1)}px" d="M${l.a[0].toFixed(1)} ${l.a[1].toFixed(1)}L${l.b[0].toFixed(1)} ${l.b[1].toFixed(1)}"/>`;
+  for (const l of s.lines) html += `<path class="lc-ship-glow-rig" style="stroke-width:${(l.w + 3).toFixed(1)}px" d="M${l.a[0].toFixed(1)} ${l.a[1].toFixed(1)}L${l.b[0].toFixed(1)} ${l.b[1].toFixed(1)}"/>`;
   return html;
 }
 
