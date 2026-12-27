@@ -13,7 +13,10 @@
 //   sheep        green islands: the Free game's own sheep, grazing (the body nods as it crops, on twos) and ambling
 //                to fresh grass as they do on a meadow
 //
-// Seals, puffins, crabs and goats are gone (Look 03): the Free game has no drawing of them, at the helm's distance
+// And the water between the islands (World 23, ./between.ts): corals, kelp, bars of sand, driftwood, buoys, fishers, seals,
+// nests, herons, reeds, brooks falling into the sea.
+//
+// Life 01's seals, puffins, crabs and goats are gone (Look 03): the Free game has no drawing of them, at the helm's distance
 // each was a speck, and none could be made to move with the care of the Free game's animals. Only near her (each kind within its reach, at most its cap); only in water already explored.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
@@ -27,6 +30,7 @@ import { capFor, rough } from '@/life/lights/view';
 import { angleDelta, clamp01, easeIn, easeInOut, glide, lerp } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { onTwos } from '@/life/motion/twos';
+import { BETWEEN, betweenVariant, makeBetween, type BetweenName } from './between';
 import { floeMesh, reefFishMesh, turtleFlipperMesh, turtleMesh, turtleUnderMesh } from './sealife.meshes';
 import { Residents, type Resident, type ResidentKind } from './residents';
 import { SeaGull } from './seabirds';
@@ -56,10 +60,11 @@ export const KINDS = {
   gulls: { cell: 22, chance: 0.3, tries: 20, reach: 40, cap: [1, 1, 1], suits: (w: Waters, x: number, z: number) => w.water(x, z) && landNear(w, x, z, 3) },
   tern: { cell: 16, chance: 0.25, tries: 6, reach: 34, cap: [2, 1, 0], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > -0.3 && w.depth(x, z) >= 0.3 && w.open(x, z, 2) },
   sheep: { cell: 12, chance: 0.2, tries: 20, reach: 40, cap: [3, 2, 1], suits: (w: Waters, x: number, z: number) => w.warmth(x, z) > -0.3 && w.material(x, z) === MAT.grass && w.level(x, z) >= 1 && w.level(x, z) <= 5 && !w.coast(x, z) },
+  ...BETWEEN,
 } as const;
 export type KindName = keyof typeof KINDS;
 /** (Sea 31) Life 01's and Look 03's share of cells and desktop cap, before they were halved (the numbers' record and its test). */
-export const BEFORE: Readonly<Record<KindName, { chance: number; cap: number }>> = {
+export const BEFORE: Readonly<Record<Exclude<KindName, BetweenName>, { chance: number; cap: number }>> = {
   turtle: { chance: 0.4, cap: 4 },
   reef: { chance: 0.5, cap: 5 },
   floe: { chance: 0.45, cap: 10 },
@@ -75,7 +80,7 @@ export interface Boat {
 }
 
 /** What a drawing is handed each frame. */
-interface Frame {
+export interface Frame {
   stage: LifeStage;
   fx: Fx;
   w: Waters;
@@ -87,7 +92,7 @@ interface Frame {
 }
 
 /** One resident as drawn: made for a resident, handed to the next of its kind (and its variant) when that one is left behind. */
-interface Drawing {
+export interface Drawing {
   draw(r: Resident, f: Frame): void;
   hide(): void;
   release(): void;
@@ -336,7 +341,7 @@ function sheep(stage: LifeStage, seed: number, look: number): Drawing {
 
 /** A kind's drawings that differ (a floe's shape, a school's colour, a sheep's coat): a freed one goes only to its like. */
 function variantOf(name: KindName, r: Resident): number {
-  return name === 'floe' || name === 'reef' ? Math.floor(r.r * 3) : name === 'sheep' ? Math.floor(r.r * 4) : 0;
+  return name === 'floe' || name === 'reef' ? Math.floor(r.r * 3) : name === 'sheep' ? Math.floor(r.r * 4) : name in BETWEEN ? betweenVariant(name as BetweenName, r) : 0;
 }
 
 function make(stage: LifeStage, name: KindName, r: Resident, seed: number): Drawing {
@@ -354,6 +359,10 @@ function make(stage: LifeStage, name: KindName, r: Resident, seed: number): Draw
       return tern(stage, own);
     case 'sheep':
       return sheep(stage, own, variantOf(name, r));
+    case 'flock':
+      return gulls(stage, own);
+    default:
+      return makeBetween(stage, name, variantOf(name, r));
   }
 }
 

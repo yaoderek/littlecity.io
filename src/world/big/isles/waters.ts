@@ -13,17 +13,26 @@ export const NEAR_ISLES: Readonly<Record<string, readonly IsleKind[]>> = {
   wilds: ['pines', 'pasture', 'wood', 'marsh', 'ruin'],
   survivors: ['pasture', 'orchard', 'cay', 'wood', 'marsh'],
   // The Red Sails': dry, bare rock and dark cypresses.
-  'red-sails': ['scrub', 'burnt', 'ruin'],
+  'red-sails': ['scrub', 'burnt', 'ruin', 'cay'],
   // The Iron Fleet's: pines and cliffs.
-  'iron-fleet': ['pines', 'heath', 'burnt'],
+  'iron-fleet': ['pines', 'heath', 'burnt', 'marsh'],
   // The Grey Court's: heath and old stones.
-  'grey-court': ['heath', 'ruin', 'marsh'],
+  'grey-court': ['heath', 'ruin', 'marsh', 'pines'],
 };
 /** The near sea's islets, by the same. */
 export const NEAR_ISLETS: Readonly<Record<string, readonly IsleKind[]>> = {
   wilds: ['stacks', 'cay', 'wood'],
   survivors: ['cay', 'stacks', 'wood'],
 };
+
+/** The `nth` kind of a water's list, or the next one on that no island already near is: two side by side are never the same thing. */
+export function unlike(of: readonly IsleKind[], nth: number, x: number, z: number, made: readonly { kind: IsleKind; x: number; z: number }[]): IsleKind {
+  for (let i = 0; i < of.length; i++) {
+    const k = of[(nth + i) % of.length]!;
+    if (!made.some((m) => m.kind === k && Math.hypot(m.x - x, m.z - z) < 60)) return k;
+  }
+  return of[nth % of.length]!;
+}
 
 /** Beyond it, by the chart's block as it lies: [row][column] (../chart.ts; the near sea's own is empty). */
 export const FAR_ISLES: readonly (readonly (readonly IsleKind[])[])[] = [

@@ -16,7 +16,7 @@ import type { EdgeKind, FloorKind } from '@/core/kinds';
 import { hash } from '@/core/rand';
 import { MAT } from '@/core/world';
 import { MAT_RIVER } from '@/terrain/terrain2';
-import { packRuin } from '@/world/damage';
+import { longBurnt, packRuin } from '@/world/damage';
 import { TREE_KIND } from '@/world/tree-kinds';
 
 export type IsleKind = 'cay' | 'pines' | 'wood' | 'pasture' | 'stacks' | 'marsh' | 'burnt' | 'ruin' | 'orchard' | 'heath' | 'scrub';
@@ -199,9 +199,20 @@ export function island(kind: IsleKind, w: number, d: number, land: Uint8Array, f
   /** Toward the front (positive) or the back, in half-widths. */
   const fore = (x: number, z: number): number => ((x - cx) * fx + (z - cz) * fz) / R;
   const side = (x: number, z: number): number => (-(x - cx) * fz + (z - cz) * fx) / R;
-  const hillAt = (x: number, z: number): number => {
-    const a = side(x, z) - 0.25 * (roll(seed, 'hill') * 2 - 1), b = fore(x, z) + rise.back;
-    return 1 - Math.hypot(a * 0.8, b) / rise.wide + 0.16 * noise(seed, 'hill-edge', x / 4, z / 4);
+  // The hill is a few bluffs run together, each flat on top and sheer at its edge, never rings one inside another: the
+  // highest at the back, one lower beside it, one lower still coming down to the front on the other side.
+  const top = rise.top * (rise.top > 2 ? Math.min(1.5, Math.max(0.6, R / 10)) : 1), hand = roll(seed, 'hand') < 0.5 ? -1 : 1;
+  const bluffs: { a: number; b: number; r: number; h: number }[] = !rise.top ? [] : [
+    { a: 0.12 * hand, b: -rise.back, r: rise.wide * 0.62, h: 1 + Math.round(top) },
+    { a: -0.42 * hand, b: -rise.back * 0.6 + 0.05, r: rise.wide * 0.58, h: 1 + Math.max(1, Math.round(top * 0.55)) },
+    { a: 0.34 * hand, b: -rise.back * 0.3 + 0.22, r: rise.wide * 0.46, h: 1 + Math.max(1, Math.round(top * 0.28)) },
+  ];
+  const hillAt = (x: number, z: number, s: number): number => {
+    const a = side(x, z), b = fore(x, z), rough = 0.2 * noise(seed, 'hill-edge', x / 3.5, z / 3.5);
+    let h = 1;
+    // (Its foot stands off the shore in front and at the sides; behind it goes straight down into the sea.)
+    for (const o of bluffs) if (s > (b > -0.25 ? 2.2 : 0.8) && 1 - Math.hypot((a - o.a) * 0.85, b - o.b) / o.r + rough > 0) h = Math.max(h, o.h);
+    return h > 4 && noise(seed, 'crag', x / 4, z / 4) > 0.3 ? h + 1 : h;
   };
   /** (Stacks) Each rock its own height: the big ones tall, the rest awash. */
   const rock = ground ?? (kind === 'stacks' ? rocksOf(land, w, seed) : null);
@@ -212,11 +223,7 @@ export function island(kind: IsleKind, w: number, d: number, land: Uint8Array, f
     else {
       // The plain, then the hill: gentle to the front, sheer to the sea behind.
       if (s > 2.4 + noise(seed, 'plain', x / 6, z / 6) && rise.plain > 1) h = rise.plain;
-      if (rise.top) {
-        const t = hillAt(x, z);
-        if (t > 0) h = Math.max(h, 1 + Math.ceil(rise.top * Math.min(1.5, Math.max(0.6, R / 10)) * smooth(t * 1.5)));
-        h = Math.min(h, f > 0.1 ? 1 + Math.floor((s - 0.6) * 0.8) : 1 + Math.floor(s * 2.4));
-      }
+      if (rise.top) h = Math.max(h, hillAt(x, z, s));
     }
     height[k] = Math.max(1, h);
   }
@@ -290,7 +297,7 @@ const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 /** The stone's tone (the palette's grey), a thatched and a boarded house. */
 const STONE = 3, THATCH = { color: 6, style: 2 }, BOARDS = { color: 5, style: 1 };
 const HURT = packRuin({ stage: 2, cause: 'blast' }), FELL = packRuin({ stage: 3, cause: 'blast' });
-const CHARRED = packRuin({ stage: 2, cause: 'fire' }), ASH = packRuin({ stage: 3, cause: 'fire' });
+const CHARRED = longBurnt(2), ASH = longBurnt(3);
 
 function dress(o: Isle, l: Lie): void {
   const { w, height, material, groups, kind } = o, { seed, shore } = l;
@@ -429,7 +436,7 @@ function dress(o: Isle, l: Lie): void {
       break;
     case 'ruin':
       ruin();
-      wood((x, z) => 0.1 - 0.5 * l.fore(x, z) + 0.6 * drift(x, z, 'edge', 3.5) - 0.25, () => TREE_KIND.grove, 0.6);
+      wood((x, z) => 0.12 - 0.4 * l.fore(x, z) + 0.6 * drift(x, z, 'edge', 3.5), (x, z) => (drift(x, z, 'sort', 5) > 0.3 ? TREE_KIND.cypress : TREE_KIND.grove), 0.62);
       break;
     case 'orchard': {
       const at = l.R > 7 ? jetty(3) : null;
@@ -442,11 +449,11 @@ function dress(o: Isle, l: Lie): void {
       break;
     }
     case 'heath': {
-      // Standing stones on the open ground, birches in the lee, low scrub over the rest.
+      // A ring of old pillars on the open ground, birches in the lee, low scrub over the rest.
       const c = best((x, z) => level(x, z, 2) && shore[x + z * w]! >= 3, (x, z) => -Math.hypot(l.fore(x, z) - 0.1, l.side(x, z)));
       if (c) {
         const ringOf = [[-2, 0], [-1, -2], [1, -2], [2, 0], [1, 2], [-1, 2]] as const;
-        put(ringOf.flatMap(([a, b], i): Piece[] => Array.from({ length: i % 3 === 1 ? 2 : 1 }, (_, up): Piece => ({ at: 'block', x: c.x + a, z: c.z + b, up, kind: 'marble', color: STONE }))));
+        put(ringOf.flatMap(([a, b], i): Piece[] => Array.from({ length: i % 3 === 1 ? 1 : 2 }, (_, up): Piece => ({ at: 'block', x: c.x + a, z: c.z + b, up, kind: 'pillar', color: STONE, ...(i === 4 ? { ruin: HURT } : {}) }))));
         for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) taken.add(c.x + a + (c.z + b) * w);
       }
       wood((x, z) => drift(x, z, 'birch', 4) - 0.35, () => TREE_KIND.round, 0.6);

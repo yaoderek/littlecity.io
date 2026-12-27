@@ -8,9 +8,9 @@
 import { waterWarmth } from '@/core/warmth';
 import { rand } from '@/core/rand';
 import { arranged, BLOCK } from '../chart';
-import { island } from './isle';
+import { island, type IsleKind } from './isle';
 import { laidAt, type LaidIsle } from './lay';
-import { FAR_ISLES, farIslet } from './waters';
+import { FAR_ISLES, farIslet, unlike } from './waters';
 
 /** Columns of land an ordinary island has, and an islet at most. */
 const SIZE = { least: 12, islet: 90, most: 1400 } as const;
@@ -19,7 +19,7 @@ export function remadeIsles(o: { size: number; height: Uint8Array; material: Uin
   const { size, height, material } = o, N = size * size;
   const seen = new Uint8Array(N), own = new Uint8Array(N), list: LaidIsle[] = [];
   /** How many islands and islets each block has had. */
-  const had = new Map<number, number>();
+  const had = new Map<number, number>(), made: { kind: IsleKind; x: number; z: number }[] = [];
   for (let k0 = 0; k0 < N; k0++) {
     if (seen[k0] || !height[k0]) continue;
     const cells = [k0];
@@ -43,18 +43,19 @@ export function remadeIsles(o: { size: number; height: Uint8Array; material: Uin
     if (!of.length) continue;
     const islet = cells.length < SIZE.islet, b = bx + bz * 4 + (islet ? 16 : 0), nth = had.get(b) ?? 0;
     had.set(b, nth + 1);
-    const kind = islet && nth % 3 !== 2 ? farIslet(waterWarmth(ax, az)) : of[nth % of.length]!;
+    const kind = islet && nth % 3 !== 2 ? farIslet(waterWarmth(ax, az)) : unlike(of, nth, gx + n / 2, gz + n / 2, made);
+    made.push({ kind, x: gx + n / 2, z: gz + n / 2 });
     const near = o.keep.filter((a) => a.x + a.r > gx && a.x - a.r < gx + n && a.z + a.r > gz && a.z - a.r < gz + n && cells.some((k) => Math.hypot((k % size) - a.x, Math.floor(k / size) - a.z) < a.r + 6));
     const seed = Math.floor(rand(2323, gx, gz) * 1e9), front = rand(seed, 'front') * Math.PI * 2;
     const ground = near.length ? Uint8Array.from(land, (l, i) => (l ? height[gx + (i % n) + (gz + Math.floor(i / n)) * size]! : 0)) : undefined;
-    const made = island(kind, n, n, land, front, seed, (x, z) => near.some((a) => Math.hypot(gx + x - a.x, gz + z - a.z) < a.r + 3), ground);
+    const isle = island(kind, n, n, land, front, seed, (x, z) => near.some((a) => Math.hypot(gx + x - a.x, gz + z - a.z) < a.r + 3), ground);
     for (const k of cells) {
       const i = (k % size) - gx + (Math.floor(k / size) - gz) * n;
-      height[k] = made.height[i]!;
-      material[k] = made.material[i]!;
+      height[k] = isle.height[i]!;
+      material[k] = isle.material[i]!;
       own[k] = 1;
     }
-    list.push(laidAt(made, gx, gz));
+    list.push(laidAt(isle, gx, gz));
   }
   return { list, own };
 }

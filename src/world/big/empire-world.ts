@@ -48,7 +48,7 @@ import { geography, type Land } from './geography/geography';
 import { harbourIsland, type Harbour } from './harbour';
 import { island as natural, outline, type Isle, type IsleKind } from './isles/isle';
 import { laidAt, layIsle } from './isles/lay';
-import { farTree, NEAR_ISLES, NEAR_ISLETS } from './isles/waters';
+import { farTree, NEAR_ISLES, NEAR_ISLETS, unlike } from './isles/waters';
 
 export type { Find, FindKind } from './finds';
 export type { WorldTown } from './towns';
@@ -754,9 +754,10 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   /** (World 23) The ordinary islands made, by their landmass: the drawing, and where its own first column lies. */
   const isles = new Map<number, { isle: Isle; x: number; z: number }>();
   /** The next of the band's own islands (./isles/waters.ts), drawn. */
-  const naturalIsle = (band: Band, s: number, scale: number, front: number, islet: boolean): { isle: Isle; land: Drawn } => {
+  const naturalIsle = (band: Band, s: number, scale: number, x: number, z: number, islet: boolean): { isle: Isle; land: Drawn } => {
     const list = (islet ? NEAR_ISLETS : NEAR_ISLES)[band] ?? NEAR_ISLES.wilds!;
-    const kind = list[lands.filter((l) => l.isle && l.band === band && l.islet === islet).length % list.length]!;
+    const of = lands.filter((l) => l.isle), kind = unlike(list, of.filter((l) => l.band === band && l.islet === islet).length, x, z, of.map((l) => ({ kind: l.isle!, x: l.x, z: l.z })));
+    const front = Math.atan2(M.z - z, M.x - x);
     const o = outline(kind, 36 * scale, front, s), isle = natural(kind, o.w, o.d, o.land, front, s);
     return { isle, land: landOfLaid({ w: o.w, height: isle.height, material: isle.material }) };
   };
@@ -772,7 +773,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
       if (crowd[Math.round(x + dx * 0.8) + Math.round(z + dz * 0.8) * size]! > 0) return null;
     }
     // (World 23) From landing 12 an ordinary island is made for what it is, its front toward home; as wide as it would have been.
-    const drawn = landingV >= 12 ? naturalIsle(band, islandSeed, scale, Math.atan2(M.z - z, M.x - x), islet) : null;
+    const drawn = landingV >= 12 ? naturalIsle(band, islandSeed, scale, x, z, islet) : null;
     const land = stamp(drawn?.land ?? drawIsland(island(islandSeed), scale), x, z, m, islet);
     if (!land) return null;
     settle(land);
