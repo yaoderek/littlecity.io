@@ -28,6 +28,7 @@ import { cached } from '@/parts/lights/art';
 import lines from './sloop.lines';
 import sloop, { SLOOP, SLOOP_DRAWN, SLOOP_MIDDLE } from './sloop.rules';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
+import { canWait } from '@/life/lights/late';
 
 /** (Fighting 19) Her shake, read afresh each frame into one object. */
 const JOLT_SWELL = { heave: 0, roll: 0, pitch: 0 };
@@ -282,6 +283,7 @@ export default defineSystem<State>({
         if (s.won || live.size >= 4) continue;
         live.add(id);
         let d = st.ships.get(id);
+        if (!d && canWait(s.x, s.z)) continue;
         if (!d) {
           // (Every drawing made as she is first seen: a drawing's first use costs a long frame, not spent at a hit.)
           const hulls = Array.from({ length: UNSTRUCK }, (_, k) => st.stage.spawnMesh(sloopMesh(k, false, 'hull'), HIDDEN));

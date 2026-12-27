@@ -87,6 +87,7 @@ import { stillScene } from './still-scene';
 import { frontAt, SEEN_EASE, type MistRect } from './mist';
 import { stepClaim } from './claim';
 import { isHazy } from './card-pool';
+import { Parked } from './parked';
 import { Ease, MistFields } from './mist-fields';
 import type { PieceMaker } from './pieces';
 import { registriesFor, type Registries } from './registries';
@@ -1259,12 +1260,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     scene.add(caps);
     return caps;
   });
+  /** (Platform 35) A phone's movers that nobody sees are off the card (./parked.ts). */
+  const offCard = phone && alone && movers.pool instanceof CardPool ? new Parked(movers.pool) : null;
   const putMover = (key: string, hash: number, mesh: MeshData, slot: number): void => {
     const [to, other] = isHazy(mesh) ? [haze, movers] : [movers, haze];
     other.pool.remove(key);
-    to.pool.put(key, hash, mesh, slot);
+    if (offCard && to === haze) offCard.remove(key);
+    if (offCard && to === movers) offCard.put(key, hash, (movers.pool as CardPool).pack(mesh), slot);
+    else to.pool.put(key, hash, mesh, slot);
   };
   const removeMover = (key: string): void => {
+    offCard?.remove(key);
     for (const p of moverPools) p.pool.remove(key);
   };
   const removeItem = (id: string, it: DrawnItem): void => {
@@ -4639,6 +4645,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (culling) {
         sidesOf(viewProjection.multiplyMatrices(eyeCamera.projectionMatrix, eyeCamera.matrixWorldInverse).elements, sides);
         const lifted = seaStorm() ? STORM_REACH : 0;
+        if (offCard) {
+          offCard.frame(sides, slots.data);
+          if (movers.pool.hasDirty()) movers.sync();
+        }
         for (const p of inUse) p.see(sides, slots.data, lifted);
       }
       moverCaps.forEach((c, i) => (c.visible = moverPools[i]!.mesh.visible && capSlots.size > 0 && (!culling || moverPools[i]!.cutSeen > 0)));

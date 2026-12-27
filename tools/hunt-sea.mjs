@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Is the sea of a new game sound? (Platform 37; no browser.)  node tools/hunt-sea.mjs --seeds 1,2,3 [--seconds 120 | --boats first,ironclad [--every 6]]
+// Is the sea of a new game sound? (Platform 37; no browser.)  node tools/hunt-sea.mjs --seeds 1,2,3 [--seconds 120 (0: only what lies still) | --boats first,ironclad [--every 6]]
 /* global performance */
 import { loadModule, parseArgs } from './lib/vite.mjs';
 

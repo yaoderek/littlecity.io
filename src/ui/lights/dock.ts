@@ -1252,7 +1252,8 @@ export function createDockUi(o: {
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
       placeSaid();
-      hoverFrame(dt, map || helm);
+      // (Home 41: nor under a card that is open: half of it stuck out from behind the shipyard's.)
+      hoverFrame(dt, map || helm || ((hovering !== null || (o.source.hovered?.() ?? null) !== null) && !!root.parentElement?.querySelector('.lc-lights-card:not([hidden]):not(.lc-dock-card)')));
       if (!open) return;
       // One card at a time: another of the interface's cards opened, or the map: this one closes.
       if (map || root.parentElement?.querySelector('.lc-lights-card:not([hidden]):not(.lc-dock-card)')) return void api.close();

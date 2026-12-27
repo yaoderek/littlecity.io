@@ -66,8 +66,8 @@ const GUARDED = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseu
 const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
 /** Seconds the title takes to go after a tap. */
 const HUSH = 0.3;
-/** Seconds, at most, the loading drawing waits for the film's first picture (or, held at one moment by a tool, for all of it); the dark for what comes after it: then the film goes on without what is missing; the wave for the beach. */
-const PATIENCE = { begin: 8, held: 40, dark: 2, beach: 3 } as const;
+/** Seconds, at most, the loading drawing waits for the film's first picture (or, held at one moment by a tool, for all of it); the dark for what comes after it: then the film goes on without what is missing; the wave for the beach; the loading drawing, once the film could begin, for the game under it. */
+const PATIENCE = { begin: 8, held: 40, dark: 2, beach: 3, game: 3 } as const;
 /** Seconds the loading page takes to go down into the dark, and the dark to come off the film. */
 const DARK = 0.35, OFF = 0.15;
 /** The film's second, just before the great lamp is lit, at which its clock waits for what is not built yet. */
@@ -247,7 +247,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   let from = film ? 0 : FILM.sand;
   const born = t0;
   let begun = false, isHeld = false, rested = false, ashore = false, started = false;
-  let lastAt = t0, inDark = 0, inWait = 0, drawnAt = 0, rehearsed = 0;
+  let firstAt = 0, lastAt = t0, inDark = 0, inWait = 0, drawnAt = 0, rehearsed = 0;
   /** The film cannot go on (its card, its programs, its lighthouse): the morning comes, from here. */
   const drop = (at: number): void => {
     console.warn('the opening film goes straight to its morning');
@@ -293,11 +293,15 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     const beach = landfallFilm(stage), storm = stormFilm(stage), d = at - lastAt;
     const shoreUp = !!beach?.beach && !!storm && storm.ready !== false, all = calm || held !== null;
     film?.land(storm?.shore ?? null, handle.t);
-    if (film && (film.lost() || (!started && at - born > (held !== null ? PATIENCE.held : PATIENCE.begin) * 1000))) drop(at);
+    if (film && (film.lost() || (!started && !firstAt && at - born > (held !== null ? PATIENCE.held : PATIENCE.begin) * 1000))) drop(at);
     // It begins as soon as its first shot can be drawn: the rest is built behind that. (With no film: when the beach can be seen.)
     if (!started) {
-      if (film && all) film.behind();
-      started = film ? (all ? film.whole() || (held === null && at - born > PATIENCE.dark * 1000 && film.first()) : film.first()) : shoreUp || at - born > (PATIENCE.begin + PATIENCE.beach) * 1000;
+      if (film && (all || firstAt)) film.behind();
+      // (Platform 38: her lantern is lit before the great lamp is, and on a first visit all that the game was still making under it held
+      // the picture up there. The loading drawing stands till the game is up and has drawn its shaders once.)
+      if (film?.first()) firstAt ||= at;
+      const under = held !== null || !!skip || (!!firstAt && at - firstAt > PATIENCE.game * 1000) || (gameUp() && (rested ||= o.view.drawRest?.() ?? true));
+      started = film ? under && (all ? film.whole() || (held === null && at - born > PATIENCE.dark * 1000 && film.first()) : film.first()) : shoreUp || at - born > (PATIENCE.begin + PATIENCE.beach) * 1000;
       t0 = at;
       if (!started) {
         lastAt = at;
@@ -306,8 +310,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       }
       begunAt = at;
     }
-    // (Platform 38: the shaders the game keeps for later are drawn once here, unseen. Each holds up the picture on a first visit, and the
-    // first came as she stepped ashore: under the film the game draws nothing.)
+    // (Platform 38: if the loading drawing did not wait so long, the shaders the game keeps for later are drawn once here, in the dark: each
+    // holds up the picture on a first visit, and the first came as she stepped ashore: under the film the game draws nothing.)
     if (!rested && film && held === null && !skip && gameUp() && at - begunAt > DARK * 1000 && unlit(handle.t)) rested = o.view.drawRest?.() ?? true;
     // In the dark before the great lamp is lit the clock waits a moment for what follows; the water does not.
     if (film && inDark < PATIENCE.dark * 1000 && (!film.whole() || !gameUp() || !film.shore || rehearsed < REHEARSED || !rested) && !skip && !all && at - t0 > DARK_TILL * 1000 && at - t0 < AT.lit[0] * 1000 + d) {

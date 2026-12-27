@@ -1076,7 +1076,11 @@ export function createGuide(o: {
       }
       case 'yard': {
         const ys = e.yards(), y = ys.find((x) => x.slip > 0) ?? ys[0];
-        return y ? cellPoint(y.at, 0.6) : null;
+        if (!y) return null;
+        // (Home 41: the middle of its slip. Its first Dock's place is the deck's edge, and a click a little under the finger missed.)
+        const cols = y.pieces?.find((p) => p.kind === 'slip')?.cols;
+        if (!cols?.length) return cellPoint(y.at, 0.6);
+        return [cols.reduce((n, c) => n + c.x, 0) / cols.length + 0.5, SEA_Y + 0.2, cols.reduce((n, c) => n + c.z, 0) / cols.length + 0.5];
       }
       case 'tree': {
         // (Slice 04c) The nearest tree she may fell, at its top (where its timber mark comes under the pointer).
@@ -1316,7 +1320,10 @@ export function createGuide(o: {
     // (Platform 33: written only when it changes. A browser takes the same class written again for a change of the page.)
     const says = !!written && !note.hidden && note.classList.contains('lc-tutor-in');
     if (host && host.classList.contains('lc-guide-says') !== says) host.classList.toggle('lc-guide-says', says);
-    if (!host || !written || note.hidden || !note.classList.contains('lc-tutor-in')) {
+    // (Home 41) "Click the shipyard": clicked, its card is open. The note and its hand stand aside while it is.
+    const aside = targets.some((t) => 'world' in t && t.world === 'yard') && !!host?.querySelector('.lc-yard-card:not([hidden])');
+    if (note.classList.contains('lc-tutor-aside') !== aside) note.classList.toggle('lc-tutor-aside', aside);
+    if (!host || !written || aside || note.hidden || !note.classList.contains('lc-tutor-in')) {
       hide(ring);
       hide(finger);
       hide(handSays);
@@ -1375,6 +1382,8 @@ export function createGuide(o: {
       // (Home 36, seed 12) The square to claim from takes the click as it is drawn: a rise of dark ground before it caught the ray,
       // and the House was refused as too dark.
       if (target.world === 'claim' && claimAt) marks.push({ x: claimAt.x, z: claimAt.z, top: claimAt.y, cell: key(claimAt.x, Math.round(claimAt.y / CELL_H), claimAt.z), piece: 'house' });
+      // (Home 41: the pier's too. The beach lies over the lower half of the first one, and a click there said "open water".)
+      if (target.world === 'pier' && sq) for (const q of pierLeft()) marks.push({ x: q.x, z: q.z, top: q.y, cell: key(q.x, 0, q.z), piece: 'dock' });
       // (Both squares for the second Block: beside the house, and its top.)
       if (target.world === 'second' && beside && onTop) {
         attr(square2, 'data-square', 'top');

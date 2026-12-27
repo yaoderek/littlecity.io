@@ -224,7 +224,7 @@ try {
         window.__say = (what) => window.__said.push([performance.now(), what]);
         window.requestAnimationFrame = (f) => raf((t) => {
           const a = performance.now();
-          if (t !== last) { fr.push({ at: a, gap: fr.length ? t - last : 0, page: 0 }); last = t; }
+          if (t !== last) { fr.push({ at: a, gap: fr.length ? t - last : 0, page: 0, film: window.__lcOpening?.over === false ? window.__lcOpening.t : null }); last = t; }
           f(t);
           // (When a struck wonder's fall goes on: smoother frames are no gain if it comes down later.)
           const c = window.__lc?.falling?.coming?.at(-1), now = c ? `fall ${c.phase}${c.fall.cutting ? '' : ' (cut'}${c.fall.cutting ? '' : c.fall.drawn.length >= c.fall.stones.length ? ', drawn)' : ')'}` : '';
@@ -272,7 +272,7 @@ try {
       console.log(`  ${said.filter(([t]) => t >= from - 1500).map(([t, s]) => `${((t - from) / 1000).toFixed(1)} ${s}`).join(' | ')}`);
       console.log(`  the town another at: ${towns.filter((t) => t >= from).map((t) => ((t - from) / 1000).toFixed(1)).join(' ')}`);
       kept.push({ name, run, also, slow: slow.map((f) => [((f.at - from) / 1000).toFixed(2), Math.round(f.gap)]) });
-      console.log(`  all: ${slow.map((f) => `${((f.at - from) / 1000).toFixed(1)}s ${f.gap.toFixed(0)}`).join(', ')}`);
+      console.log(`  all: ${slow.map((f) => `${((f.at - from) / 1000).toFixed(1)}s ${f.gap.toFixed(0)}${f.film ? ` (film ${f.film.toFixed(2)})` : ''}`).join(', ')}`);
       if (profile) {
         const shift = shiftOf(profile, mark);
         // Over all the slow ones together: which parts of the frame had the page, a slow frame.

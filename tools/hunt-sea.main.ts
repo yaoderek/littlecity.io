@@ -5,7 +5,7 @@ import { bootLights } from '@/app/lights';
 import { createGame } from '@/app/game';
 import { maskOf } from '@/empire/light';
 import { createEmpire } from '@/empire/lights-api';
-import { foesOf, tellHer } from '@/empire/lights/fighting/foes';
+import { blowFoe, foesOf, tellHer } from '@/empire/lights/fighting/foes';
 import { contentOf, defineRules, foundRules, loadContentRules, type ContentRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { skyAt } from '@/empire/lights/sky';
@@ -85,6 +85,10 @@ export async function sea(seed: number, seconds: number, log: (l: string) => voi
   log(`     islands ${plan.isles?.length ?? 0}, with a stop ${((api('ashore')?.stops ?? []) as Any[]).length}`);
   reach('towns', (plan.towns ?? []).map((t) => ({ id: t.name, x: t.berth.x + 0.5, z: t.berth.z + 0.5, r: 2 })));
   reach('lighthouses', (plan.lighthouses ?? []).map((l) => ({ id: l.id, x: l.off.x + 0.5, z: l.off.z + 0.5, r: 3 })));
+  const forts = plan.nations ?? [];
+  if (!forts.length) bad('the Red Sails', ['none']);
+  reach('the fort', forts.flatMap((n) => [{ id: 'its landing', x: n.landing.x + 0.5, z: n.landing.z + 0.5, r: 3 }, { id: "its harbour's mouth", x: n.mouth.x + 0.5, z: n.mouth.z + 0.5, r: 2 }, ...n.outposts.map((o) => ({ id: 'an outpost', x: o.x + 0.5, z: o.z + 0.5, r: 12 }))]));
+  bad("the fort's ships lie clear", forts.flatMap((n) => n.berths.map((b, i) => ({ i, b, d: depthIn(solid, { x: b.x, z: b.z, heading: ((b.yaw * 180) / Math.PI + 180 + 360) % 360, long: 4.4, beam: 1.3 }) }))).filter((q) => q.d > 0.35).map((q) => `berth ${q.i} ${q.d.toFixed(1)} in at ${near(q.b.x, q.b.z)}`));
   reach('places', (plan.places ?? []).map((p) => ({ id: `${p.kind} ${p.id}`, x: pierOf(p).x + 0.5, z: pierOf(p).z + 0.5, r: 7 })));
 
   // ── the ways of merchants and the races ──
@@ -112,6 +116,25 @@ export async function sea(seed: number, seconds: number, log: (l: string) => voi
     if (off(small, c.gates[0]!.x, c.gates[0]!.z, 6) > 3) race.push(`${c.id}: its start is out of reach`);
   }
   bad(`races (${COURSES.length + BOARD.length})`, race);
+
+  // The fort's fight by the rules: its longships laid clear, coming out to her, and once they are down the Red Sails beaten.
+  if (forts[0]) {
+    api('red-fort')?.settle(forts[0]);
+    const theirs = (): ReturnType<typeof foesOf> => foesOf(ctx).filter((f) => f.id.includes('red-fort') && f.afloat), wrong: string[] = [], m = forts[0].mouth, her = { x: m.x + 0.5, z: m.z + 0.5 };
+    let t = 0;
+    const go = (sec: number): void => { for (let i = 0; i < sec * 10; i++) { t += 0.1; tellHer(ctx, { ...her, heading: 0, craft: { kind: 'frigate', ship: null } as Any }); e.tick(NOW + t * 1000, t); if (i % 5 === 0) for (const f of theirs()) { const d = depthIn(solid, { x: f.x, z: f.z, heading: f.heading ?? 0, long: f.long ?? 4.4, beam: f.beam ?? 1.3 }); if (d > 0.35 && !wrong.some((w) => w.startsWith(f.id))) wrong.push(`${f.id} ${d.toFixed(1)} in after ${t.toFixed(0)} s at ${near(f.x, f.z)}`); } } };
+    go(0.2);
+    const laid = theirs().map((f) => ({ id: f.id, x: f.x, z: f.z }));
+    go(20);
+    const out = laid.filter((l) => theirs().some((f) => f.id === l.id && Math.hypot(f.x - l.x, f.z - l.z) > 2)).length;
+    for (const f of theirs()) blowFoe(ctx, f.id, 99);
+    go(1);
+    if (laid.length !== 5) wrong.push(`${laid.length} ships laid`);
+    if (!out) wrong.push('none came out');
+    if (!api('red-fort')?.beaten()) wrong.push('not beaten with all sunk');
+    bad(`the fort's fight (${laid.length} ships, ${out} came out)`, wrong);
+  }
+  if (!seconds) return;
 
   // ── the foes, as they are laid and as they sail with her near ──
   const seen = new Set<string>(), land = new Map<string, string>(), moved = new Map<string, [number, number]>();

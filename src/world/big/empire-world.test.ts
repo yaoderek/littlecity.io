@@ -13,6 +13,10 @@ describe('the empire world', () => {
     expect(generateEmpireWorld(8, { landing: 14 }).plan.towns).toHaveLength(2);
     expect(generateEmpireWorld(8, { landing: 15 }).plan.towns).toHaveLength(3);
   }, 60_000);
+  test('start 4 has no Red Sails at landing 14 for good, and always from 15 on', () => {
+    expect(generateEmpireWorld(4, { landing: 14 }).plan.nations).toHaveLength(0);
+    expect(generateEmpireWorld(4, { landing: 15 }).plan.nations).toHaveLength(1);
+  }, 60_000);
   test('the same seed makes the same world', () => {
     const a = generateEmpireWorld(9), b = generateEmpireWorld(9);
     expect(Buffer.from(a.terrain.height).equals(Buffer.from(b.terrain.height))).toBe(true);
