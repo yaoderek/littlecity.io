@@ -19,15 +19,15 @@
   visibility: visible;
   transition: opacity 0.18s ease;
 }
-.lc-ship-glow g { filter: blur(6px); }
+.lc-ship-glow g { filter: blur(5px); }
 .lc-ship-glow path {
   stroke: #ffcf7a;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 .lc-ship-glow-hull {
-  fill: rgba(255, 214, 140, 0.45);
-  stroke-width: 10px;
+  fill: rgba(255, 206, 122, 0.3);
+  stroke-width: 7px;
   stroke-opacity: 0.8;
 }
 .lc-ship-glow-rig {
