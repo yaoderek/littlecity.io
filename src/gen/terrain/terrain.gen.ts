@@ -425,7 +425,7 @@ function norm(v: Vec3): Vec3 {
  * east or south one. Local coordinates (u, v) run 0–0.5 from the corner's
  * grid vertex into the cell.
  */
-function emitQuarter(b: MeshBuilder, g: Ground, x: number, z: number, sx: number, sz: number, level: number, sheets: Sheets | null = null): void {
+function emitQuarter(b: MeshBuilder, g: Ground, x: number, z: number, sx: number, sz: number, level: number, sheets: Sheets | null = null, crag: Crag | null = null): void {
   const hA = g.h(x, z), hB = g.h(x + sx, z), hC = g.h(x, z + sz), hD = g.h(x + sx, z + sz);
   const inA = hA >= level, inB = hB >= level, inC = hC >= level, inD = hD >= level;
   const fillet = !inA && inB && inC && inD;
@@ -455,8 +455,9 @@ function emitQuarter(b: MeshBuilder, g: Ground, x: number, z: number, sx: number
     return f00 * (1 - s) * (1 - t) + f10 * s * (1 - t) + f01 * (1 - s) * t + f11 * s * t;
   };
   // Rock on this terrace top: 1 on a rock column, 0 on grass or sand, null where the column's top is elsewhere.
-  const rk = (hh: number, m: number): number | null => (hh === level ? (m === MAT.rock ? 1 : 0) : null);
-  const rA = rk(hA, g.mat(x, z)), rB = rk(hB, g.mat(x + sx, z)), rC = rk(hC, g.mat(x, z + sz)), rD = rk(hD, g.mat(x + sx, z + sz));
+  // (Look 09: rock drawn square, ./crag.ts, has its own edge: the grass beside it stays grass, or half a border was drawn and cut off along it.)
+  const rk = (hh: number, cx: number, cz: number): number | null => (hh === level ? (g.mat(cx, cz) === MAT.rock && !crag?.is(cx, cz) ? 1 : 0) : null);
+  const rA = rk(hA, x, z), rB = rk(hB, x + sx, z), rC = rk(hC, x, z + sz), rD = rk(hD, x + sx, z + sz);
   const rocky = rA === 1 || rB === 1 || rC === 1 || rD === 1;
   const r00 = avg(rA, rB, rC, rD);
   const r11 = rA ?? r00, r10 = rA === null ? r00 : avg(rA, rC), r01 = rA === null ? r00 : avg(rA, rB);
@@ -1278,7 +1279,7 @@ function emitColumn(b: MeshBuilder, g: Ground, x: number, z: number, rivers: Riv
       const sx = q & 1 ? 1 : -1, sz = q & 2 ? 1 : -1;
       // The rock is square: no fillet between two sides of it.
       if (crag && level > g.h(x, z) && crag.is(x + sx, z) && crag.is(x, z + sz)) continue;
-      emitQuarter(b, g, x, z, sx, sz, level, sheets);
+      emitQuarter(b, g, x, z, sx, sz, level, sheets, crag);
     }
   }
   if (!rock) emitScree(b, g, x, z);

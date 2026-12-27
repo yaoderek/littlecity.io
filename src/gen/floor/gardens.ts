@@ -14,6 +14,7 @@ import { EDGE_FAR, PATTERN, type MeshBuilder, type SwayInput } from '@/gen/mesh'
 import { dab, groundNoise, lump, mixColor, mound, roundedRect, rngOf, SHADE_SIDE, TONE, tube, vary, type Rgb, type Rng } from '@/parts/ground/kit';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 import { FLOOR } from '@/style/ground';
+import { cragMap } from '@/terrain/steep';
 import { PALETTE } from '@/style/palette';
 import { cellSlab, DIRS, fan, SIDE, type LinkVariant } from './sheet';
 
@@ -222,7 +223,7 @@ export function wheatField(c: GardenCtx, cell: CellKey): void {
       for (let j = 0; j < NZ; j++) if (isCut(j)) for (let i = 0; i < NX; i++) b.quad(stub(i, j + 1), stub(i + 1, j + 1), stub(i + 1, j), stub(i, j));
     });
   }
-  b.with({ color: gold, pattern: PATTERN.thatch, ink: 'wheat', sway }, () => {
+  b.with({ color: gold, pattern: cragMap() ? PATTERN.crops : PATTERN.thatch, ink: 'wheat', sway }, () => {
     const wall = (p: Vec3, q: Vec3): void => {
       const mid: Pt = [x + 0.5, z + 0.5];
       const dx = q[0] - p[0], dz = q[2] - p[2];
@@ -255,6 +256,28 @@ export function wheatField(c: GardenCtx, cell: CellKey): void {
       if (!open[1] || (c.wheat && c.wheat(neighbor(cell, 1)).cut >= NZ)) wall(top(NX, j), top(NX, j + 1));
     }
   });
+  // (Look 09) In an Empire a big field is looked down on from afar, and its cut edge made a deck of it: ears stand out along it.
+  if (cragMap() && growth > 0.3) {
+    const e = cellRng(s, cell);
+    b.with({ color: mixColor(gold, PALETTE.yellow, 0.35), pattern: PATTERN.none, ink: 'wheat', sway }, () => {
+      const ear = (p: Vec3, q: Vec3, ox: number, oz: number, n: number, k: number): void => {
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.25 + 0.5 * e('ear', k + i)) / n, w = 0.12, up = 0.05 + 0.05 * e('ear-up', k + i), out = 0.02 + 0.05 * e('ear-out', k + i);
+          const mx = p[0] + (q[0] - p[0]) * t, my = p[1] + (q[1] - p[1]) * t, mz = p[2] + (q[2] - p[2]) * t;
+          const l: Vec3 = [mx - Math.abs(oz) * w, my - 0.03, mz - Math.abs(ox) * w], r: Vec3 = [mx + Math.abs(oz) * w, my - 0.03, mz + Math.abs(ox) * w];
+          const tip: Vec3 = [mx + ox * out, my + up * growth, mz + oz * out];
+          b.tri(l, r, tip);
+          b.tri(r, l, tip);
+        }
+      };
+      if (!open[0] && !isCut(0)) ear(top(0, 0), top(NX, 0), 0, -1, 4, 0);
+      if (!open[2] && !isCut(NZ - 1)) ear(top(0, NZ), top(NX, NZ), 0, 1, 4, 10);
+      if (cut === 0) {
+        if (!open[3]) ear(top(0, 0), top(0, NZ), -1, 0, 4, 20);
+        if (!open[1]) ear(top(NX, 0), top(NX, NZ), 1, 0, 4, 30);
+      }
+    });
+  }
   // Poppies in the ripe corn.
   if (growth < 0.85) return;
   const r = cellRng(s, cell);

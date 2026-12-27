@@ -268,8 +268,8 @@ const keysSaid = { seen: false, under: 0, done: false };
 export function resetKeysLine(): void {
   Object.assign(keysSaid, { seen: false, under: 0, done: false });
 }
-/** The ring round a hull (order 10): water clear of its ends, how much of the act's own size is added, its points, and how high a hull hides the water behind it. */
-const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75 } as const;
+/** The ring round a hull (order 10): water clear of its ends, how much of the act's own size is added, its points, how high a hull hides the water behind it (her own with her sail), and the least share of it worth drawing, on the water and on land (in bits on a hillside it is a stray line). */
+const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75, sail: 1.7, least: 0.3, ashore: 0.8 } as const;
 
 // (Sea 16) A small pier, drawn as the hammer is: its deck out over two piles, the water under it.
 
@@ -1699,27 +1699,43 @@ export function startSea(host: SeaHost): Sea {
    * `hidden`: the points that lie behind the foe's own hull or her ship as the eye looks (the ring is on the
    * water, so it is not drawn there).
    */
+  // (Look 09) And round anything else: not over her own ship, nor where the ground is not level with it (it lay across a
+  // cliff, a wall and the trees of whatever stood on land). With less than RING.least of it to be seen, only its word stands.
+  let level: { id: string; on: boolean[] } | null = null;
+  const levelRound = (o: Offer, rad: number, y: number, n: number): boolean[] => {
+    const id = `${o.target.id}|${Math.round(o.target.x)}|${Math.round(o.target.z)}`;
+    if (level?.id === id) return level.on;
+    const on = Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2;
+      return Math.abs(lobbed.heightAt(o.target.x + Math.cos(a) * rad, o.target.z + Math.sin(a) * rad) + 0.05 - y) < 0.12;
+    });
+    level = { id, on };
+    return on;
+  };
   const ringPoints = (o: Offer, eye: EyePose, hidden?: boolean[]): [number, number][] | null => {
     const rad = ringRadius(o.target);
     const y = Math.max(groundAt(o.target.x, o.target.z), SEA_Y) + 0.05;
     const pts: [number, number][] = [];
-    const n = o.target.long !== undefined ? RING.points : 32;
+    const n = RING.points;
     // (The hulls as they hide the water behind them: to their gunwales, not to a masthead or a rib's tip.)
     const hulls = hidden && o.target.long !== undefined ? [{ ...heldOf(o.target), tall: RING.hull }, ...(fightHer ? [{ ...fightHer, long: 3.2, wide: 1.3, tall: RING.hull }] : [])] : [];
+    const her = hidden && o.target.long === undefined ? { id: 'her', x: voyage.boat.x, z: voyage.boat.z, heading: voyage.boat.heading, ...FIGHT.her, tall: RING.sail } : null;
+    const on = her ? levelRound(o, rad, y, n) : null;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const at: [number, number, number] = [o.target.x + Math.cos(a) * rad, y, o.target.z + Math.sin(a) * rad];
       const p = projectEye(eye, at, W(), H());
       if (!p) return null;
       pts.push(p);
-      hidden?.push(hulls.some((q) => hides(eye.eye, at, q)));
+      hidden?.push((on !== null && !on[i]) || (her !== null && hides(eye.eye, at, her)) || hulls.some((q) => hides(eye.eye, at, q)));
     }
     return pts;
   };
   /** The ring's line: the runs of it that are seen. */
-  const ringPath = (pts: readonly [number, number][], hidden: readonly boolean[]): string => {
+  const ringPath = (pts: readonly [number, number][], hidden: readonly boolean[], ashore: boolean): string => {
     const at = (i: number): string => `${pts[i]![0].toFixed(1)} ${pts[i]![1].toFixed(1)}`;
     const first = hidden.indexOf(true);
+    if (hidden.filter((h) => !h).length < pts.length * (ashore ? RING.ashore : RING.least)) return '';
     if (first < 0) return `M${pts.map((_, i) => at(i)).join('L')}Z`;
     let d = '', pen = false;
     for (let k = 1; k <= pts.length; k++) {
@@ -1788,7 +1804,8 @@ export function startSea(host: SeaHost): Sea {
   const CLOUD_TOP = 1.1;
   /** What glows over the mist: home's fire (the rules' own light once it burns, else where it is laid) and the lit lands' lights. A lighthouse is drawn as itself. */
   const standing = (): Standing[] => {
-    const lit = empire.litWater().filter((l) => !l.id.startsWith('beacon:'));
+    // (Look 09: only over land. Water lit for its own sake has nothing on it to shine, and a lamp hung over the bare sea.)
+    const lit = empire.litWater().filter((l) => !l.id.startsWith('beacon:') && (/^(fire$|hail:|town:)/.test(l.id) || groundAt(l.x, l.z) > SEA_Y));
     const home = lit.some((l) => l.id === 'fire') ? [] : [{ id: 'fire', x: plan.landing.fire.x + 0.5, z: plan.landing.fire.z + 0.5 }];
     // (Sea 46) The shipwrecked aboard, or sailed past, and no town met yet: the nearest one's light stands over the sea, however far. No marker.
     const r = contentOf(empire, rescueRules);
@@ -2469,7 +2486,7 @@ export function startSea(host: SeaHost): Sea {
       const pts = cur && eye ? ringPoints(cur, eye, hidden) : null;
       if (cur && eye && pts) {
         const can = cur.act.can(actWorld, cur.target);
-        const d = ringPath(pts, hidden);
+        const d = ringPath(pts, hidden, groundAt(cur.target.x, cur.target.z) > SEA_Y);
         ringUnder.setAttribute('d', d);
         ringLine.setAttribute('d', d);
         ringSvg.classList.toggle('lc-sea-ring-lacking', !can);

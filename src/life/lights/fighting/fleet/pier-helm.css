@@ -26,11 +26,11 @@
   stroke-linecap: round;
 }
 .lc-ship-glow-hull {
-  fill: rgba(255, 170, 70, 0.26);
-  stroke-width: 7px;
-  stroke-opacity: 0.8;
+  fill: rgba(255, 196, 110, 0.16);
+  stroke-width: 5px;
+  stroke-opacity: 0.6;
 }
 .lc-ship-glow-rig {
   fill: none;
-  stroke-opacity: 0.45;
+  stroke-opacity: 0.32;
 }

@@ -287,6 +287,8 @@
    crew loads, the ticks still to load are faint and the newest one loaded is warm and bold a moment; four ticks point
    in at a small centre ring. Loaded, the centre fills with the lamp's yellow and one warm ring swells out once. Past
    the reach it greys. */
+/* (Look 09) Under the words over a thing (../tag: -1), whose letters it lay across: "Moor", "Talk to Haverstock". */
+.lc-sea-aim, .lc-sea-cross { z-index: -2; }
 .lc-sea-aim .lc-sea-ring-under {
   stroke-width: 8;
   stroke: rgba(255, 246, 220, 0.8);
