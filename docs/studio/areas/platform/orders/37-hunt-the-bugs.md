@@ -47,5 +47,11 @@ Worst first. Round 1 went out as v174, round 2 as v177. The tools: `tools/hunt.m
 - Sending ships home: one that is fighting is refused, the others sail; in a race, a talk or a missile's flight H does nothing; a boat sent from beside the shipwrecked goes home and they wait on.
 - All 174 prepared scenes: no errors, still drawing at the end, nothing seen floating or stuck in a picture of each.
 
+- A raid begun on the page while a rocket, a missile or the glider is up, her ship sinks, or a film plays and she presses undo: no error, all of it ends, nothing paid that should not be (a sunk ship of hers leaves wreckage worth gold and Blocks: `wreckage.rules.ts`).
+- A wonder felled by a missile and saved while it lies: opened again it stands.
+- The sea laid anew after an update (`tools/hunt-saves.mjs --relay`): the only blocks gone are the four cannons of a wonder already taken, as `relay.ts` has it.
+- Undo, burning and mending, by reading and by the random player on the rules: damage is written into every town an undo can go back to.
+- Five minutes' standing in two scenes: after the first minute the heap grows by about 0.4 MB a minute in a town, and by under 1.5 in a fight.
+
 ### Not hunted yet
-A raid truly under way in mid-flight (calling one did not visibly begin it); taking back, turning or undoing what burns or is worked on, on the page; a wonder mending while its fight begins again; an hour's running.
+Turning, taking back or undoing a piece while it burns, by hand on the page; a wonder mending while its fight begins again; a whole hour's running.

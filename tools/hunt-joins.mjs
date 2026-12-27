@@ -32,12 +32,12 @@ for (const join of positional) {
     await page.waitForFunction(() => window.__ctx && window.__lc?.lights && window.__lc.costs().length > 60, null, { timeout: 200000 });
     await page.evaluate(async () => {
       const get = (p) => import(/* @vite-ignore */ p);
-      const [foes, duel, content, films, filmRules, hold, home] = await Promise.all(['/src/empire/lights/fighting/foes.ts', '/src/life/lights/fighting/duel/duel.rules.ts', '/src/empire/lights/shared/content.ts', '/src/life/lights/films/films.show.ts', '/src/life/lights/films/films.rules.ts', '/src/life/lights/films/hold.ts', '/src/life/lights/fighting/fleet/homeward.rules.ts'].map((p) => get(p).catch(() => null)));
+      const [foes, duel, content, films, filmRules, hold, home, attack] = await Promise.all(['/src/empire/lights/fighting/foes.ts', '/src/life/lights/fighting/duel/duel.rules.ts', '/src/empire/lights/shared/content.ts', '/src/life/lights/films/films.show.ts', '/src/life/lights/films/films.rules.ts', '/src/life/lights/films/hold.ts', '/src/life/lights/fighting/fleet/homeward.rules.ts', '/src/life/lights/fighting/town-attack/town-attack.rules.ts'].map((p) => get(p).catch(() => null)));
       const ctx = window.__ctx, lc = window.__lc;
       const film = (id) => { const h = foes.atHelmOf(ctx) ?? { x: 500, z: 500, heading: 0 }; content.contentOf(lc.lights, filmRules.default).begin(id, { x: h.x, z: h.z, heading: h.heading ?? 0 }); return films.playAgain(lc.view.stage, id); };
       window.__do = {
         sink: () => { const h = foes.atHelmOf(ctx); return h?.craft ? duel.hurtShip(ctx, h.craft, 999) : 'no helm'; },
-        raid: () => { ctx.s.raid.nextAt = ctx.s.played; return lc.lights.raiding; },
+        raid: () => content.contentOf(lc.lights, attack.default).come('shelling', 1, { near: 0.9 }),
         film: () => film('kraken'),
         // (A film that breaks three seconds in.)
         breakfilm: async () => { const { FILM_LIST } = await get('/src/life/lights/films/index.ts'), i = FILM_LIST.findIndex((x) => x.id === 'kraken'), open = FILM_LIST[i].open; FILM_LIST[i] = { ...FILM_LIST[i], open: (...a) => { const p = open(...a), step = p.step; p.step = (t, ...b) => { if (t > 3) throw new Error('hunt: a film breaks'); step.call(p, t, ...b); }; return p; } }; return film('kraken'); },
@@ -46,7 +46,7 @@ for (const join of positional) {
         film2: () => film('serpent'),
         home: () => (home ? content.contentOf(lc.lights, home.default)?.sendAll?.() : 'none'),
       };
-      window.__is = () => { const d = lc.sea.debug?.() ?? {}, h = foes.atHelmOf(ctx); return { job: lc.jobs?.frame?.active ?? null, helm: h?.craft ?? null, flown: d.flown ? `${d.flown.kind} ${d.flown.phase}` : null, glider: !!d.glider, film: hold.filmHolds(), reel: window.__lcFilm?.now?.() ?? null, playing: films.filmPlaying(lc.view.stage), raiding: lc.lights.raiding, gold: Math.round(ctx.s.gold), ships: ctx.s.ships.length, hud: getComputedStyle(document.querySelector('.lc-ui, #ui') ?? document.body).opacity, under: ctx.s.raid.under }; };
+      window.__is = () => { const d = lc.sea.debug?.() ?? {}, h = foes.atHelmOf(ctx); return { job: lc.jobs?.frame?.active ?? null, helm: h?.craft ?? null, flown: d.flown ? `${d.flown.kind} ${d.flown.phase}` : null, glider: !!d.glider, film: hold.filmHolds(), reel: window.__lcFilm?.now?.() ?? null, playing: films.filmPlaying(lc.view.stage), raiding: lc.lights.raiding, gold: Math.round(ctx.s.gold), ships: ctx.s.ships.length, blocks: lc.lights.blocks, ruins: [...ctx.world.blocks.values()].filter((b) => b.ruin).length, hud: getComputedStyle(document.querySelector('.lc-ui, #ui') ?? document.body).opacity, under: ctx.s.raid.under }; };
     });
     const keys = { rocket: 'v', glider: 'l', map: 'm', leave: 'Escape', next: 'r', undo: 'Control+z' };
     const act = async (a) => {
