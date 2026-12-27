@@ -45,3 +45,5 @@
 .lc-job-hint.lc-ship-launch:hover {
   opacity: 1;
 }
+/* (Home 41) The key that takes it. */
+.lc-ship-launch .lc-key-cap { margin-right: 8px; }

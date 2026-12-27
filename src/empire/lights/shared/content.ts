@@ -108,7 +108,7 @@ export function installContent(ctx: Ctx, content: readonly ContentRules[]): Map<
   }
   let round = 0;
   ctx.contentTick = (dt: number): boolean => {
-    let changed = false;
+    let changed = false, fault: unknown = null;
     // (Platform 36) A tool that asks what each content's part of the rules takes times it itself (window.__lcCensus).
     const timed = (globalThis as { __lcCensus?: { rule?(name: string, run: () => boolean): boolean } }).__lcCensus;
     round++;
@@ -120,8 +120,14 @@ export function installContent(ctx: Ctx, content: readonly ContentRules[]): Map<
         t.owed = t.far && (round + i) % farEvery !== 0 && due < FAR.most ? due : 0;
         if (t.owed > 0) continue;
       } else if (t.owed > 0) [due, t.owed] = [dt + t.owed, 0];
-      if (timed?.rule ? timed.rule(t.name, () => t.tick(due)) : t.tick(due)) changed = true;
+      // (Platform 37) One that throws holds up none of the others: they have their tick, and it is thrown on after.
+      try {
+        if (timed?.rule ? timed.rule(t.name, () => t.tick(due)) : t.tick(due)) changed = true;
+      } catch (e) {
+        fault ??= e ?? new Error('a content threw');
+      }
     }
+    if (fault !== null) throw fault;
     return changed;
   };
   return out;

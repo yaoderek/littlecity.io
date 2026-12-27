@@ -14,6 +14,8 @@ import { defineSystem, type LifeStage } from '@/life/api';
 import type { EyePose } from '@/render/api';
 import { headingOf } from '@/empire/voyage/sailing';
 import { empireOf } from '../../empire';
+import { ask, unask } from '../../ask/ask';
+import askLines from '../../ask/ask.lines';
 import { flight, flightSeconds, smooth } from '../../films/flight';
 import { appView } from '../../view';
 import { seaOf, type SeaShow } from '../show';
@@ -60,7 +62,8 @@ interface Going {
   look: number;
   el: HTMLElement;
   line: HTMLElement;
-  row: HTMLElement;
+  /** What her answer does (E, X or a click: ../../ask/ask.ts). */
+  answer: (a: 'yes' | 'no' | 'next') => void;
   free: () => void;
   said: string;
 }
@@ -109,13 +112,13 @@ function over(st: State): void {
 }
 
 /** Her hands during the talk: a click, a tap or E for the next, her two answers, and nothing of it reaches the game under it. */
-function hands(st: State, r: () => Rescue | null, el: HTMLElement): () => void {
+function hands(st: State, r: () => Rescue | null): () => void {
   const frame = frameOf(), was = frame ? { esc: frame.escapeFirst, key: frame.keyFirst } : null;
   const act = (a: 'yes' | 'no' | 'next'): void => {
     const now = r();
     if (now) nextOf(st, now, a);
   };
-  const mine = (e: Event): boolean => e.target instanceof Element && !!e.target.closest('.lc-talk button');
+  const mine = (e: Event): boolean => e.target instanceof Element && !!e.target.closest('.lc-ask button');
   const swallow = (e: Event): void => {
     if (mine(e)) return;
     e.stopImmediatePropagation();
@@ -124,10 +127,6 @@ function hands(st: State, r: () => Rescue | null, el: HTMLElement): () => void {
   };
   const KINDS = ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu', 'wheel', 'touchstart'] as const;
   for (const k of KINDS) window.addEventListener(k, swallow, { capture: true, passive: false });
-  el.addEventListener('click', (e) => {
-    const b = e.target instanceof Element ? e.target.closest<HTMLElement>('button[data-answer]') : null;
-    if (b) act(b.dataset.answer as 'yes' | 'no');
-  });
   const key = (e: KeyboardEvent): boolean => {
     if (e.metaKey || e.ctrlKey) return false;
     if (!e.repeat && (e.code === 'KeyE' || e.key === 'Enter' || e.key === ' ')) {
@@ -143,12 +142,14 @@ function hands(st: State, r: () => Rescue | null, el: HTMLElement): () => void {
     act(b === 'room' ? 'no' : 'next');
     return true;
   };
+  st.going!.answer = act;
   frame?.hand('talk', true);
   if (frame) [frame.escapeFirst, frame.keyFirst] = [esc, key];
   let done = false;
   return () => {
     if (done) return;
     done = true;
+    unask('talk');
     // (The click that ended it is its own to the end.)
     setTimeout(() => {
       for (const k of KINDS) window.removeEventListener(k, swallow, true);
@@ -167,7 +168,7 @@ function begin(st: State, show: SeaShow): void {
   el.className = 'lc-talk';
   el.dataset.ui = 'talk';
   el.style.fontFamily = getComputedStyle(document.querySelector('.lc-ui') ?? document.body).fontFamily;
-  el.innerHTML = '<div class="lc-talk-foot"><p class="lc-talk-line" role="status"></p><div class="lc-talk-row"></div></div>';
+  el.innerHTML = '<div class="lc-talk-foot"><p class="lc-talk-line" role="status"></p></div>';
   document.body.appendChild(el);
   const to = alongside(lay, v.solid, b), at = to ?? b;
   // The eye on the side with no land in it, and the open sea behind them rather than the town if both are clear.
@@ -180,9 +181,9 @@ function begin(st: State, show: SeaShow): void {
   Object.assign(t, { beat: 'ahoy', t: 0, yes: null, gun: true });
   st.going = {
     lay, k: 0, secs: 1.5, home: false, from: { ...b } as Mut, to, glide: 0, side: eyeAt(1) <= eyeAt(-1) ? 1 : -1, look: 0,
-    el, line: el.querySelector('.lc-talk-line')!, row: el.querySelector('.lc-talk-row')!, free: () => {}, said: '',
+    el, line: el.querySelector('.lc-talk-line')!, answer: () => {}, free: () => {}, said: '',
   };
-  st.going.free = hands(st, () => contentOf(empireOf(st.stage)!, rescue), el);
+  st.going.free = hands(st, () => contentOf(empireOf(st.stage)!, rescue));
   document.documentElement.classList.add('lc-filming');
 }
 
@@ -194,23 +195,9 @@ function words(g: Going, t: Talk): void {
   if (!t.beat || t.beat === 'haul' || g.said === t.beat) return;
   g.said = t.beat;
   g.line.textContent = t.beat === 'new' && !t.gun ? '' : lines.line(`rescue.${t.beat}`);
-  g.row.replaceChildren();
   if (t.beat === 'new') g.line.insertAdjacentHTML('beforeend', `${COIN}+${RESCUE.gold}`);
-  if (t.beat === 'room') {
-    for (const [answer, cls] of [['yes', 'lc-text-btn lc-primary'], ['no', 'lc-card lc-text-btn']] as const) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = cls;
-      b.dataset.answer = answer;
-      b.textContent = lines.line(`rescue.${answer}`);
-      g.row.append(b);
-    }
-  } else {
-    const n = document.createElement('span');
-    n.className = 'lc-talk-next';
-    n.textContent = lines.line('rescue.next');
-    g.row.append(n);
-  }
+  if (t.beat === 'room') ask('talk', { words: lines.line('rescue.yes'), act: () => g.answer('yes') }, { key: 'X', words: lines.line('rescue.no'), act: () => g.answer('no') });
+  else ask('talk', { words: askLines.line('ask.continue'), act: () => g.answer('next') });
 }
 
 const pose = (eye: readonly [number, number, number], at: readonly [number, number, number], fov: number): EyePose => {

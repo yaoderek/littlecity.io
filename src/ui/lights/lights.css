@@ -286,6 +286,8 @@
   white-space: nowrap;
 }
 .lc-blocks-tag .lc-buy[aria-disabled='true'] { opacity: 0.5; }
+/* (Home 41) Why ten cost far more than ten times one. */
+.lc-buy-dearer { max-width: 150px; padding: 1px 3px 0; font-size: 11px; font-weight: 600; line-height: 1.25; opacity: 0.75; }
 .lc-buy-cost { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .lc-buy-cost .lc-coin { width: 10px; height: 10px; }
 @media (pointer: coarse) {

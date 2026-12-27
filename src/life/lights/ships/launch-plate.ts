@@ -11,6 +11,7 @@
 // The camera is never moved: she is seen where the player is looking, or not at all.
 
 import { herName } from './names';
+import { keyCap } from '../ask/ask';
 import { SEA_Y } from '@/core/grid';
 import type { TownView } from '@/render/api';
 import type { LifeStage } from '@/life/api';
@@ -104,7 +105,7 @@ export function startLaunches(host: LaunchHost): Launches {
         line.className = 'lc-card lc-job-hint lc-ship-launch';
         line.dataset.ui = 'ship-launch';
         line.dataset.ship = String(l.ship);
-        line.textContent = lines.line('launch.take', { name });
+        line.append(keyCap('E'), lines.line('launch.take', { name }));
         line.addEventListener('click', take);
         host.parent.appendChild(line);
         said = { ship: l.ship, el: line, age: 0 };
