@@ -146,8 +146,9 @@ export function placeLighthouses(seed: number, plan: WorldPlan, height: Uint8Arr
   const tooNear = (p: P): boolean => placed.some((q) => dist(p, q) < APART[APART.length - 1]);
   for (const t of towns.slice(1).sort((a, b) => dist(b, fire) - dist(a, fire))) {
     const ti = towns.indexOf(t);
-    let m: Stand | null = null;
-    for (const s of stands) if (s.land === t.landmass && (s.byTown < 0 || s.byTown === ti) && !tooNear(s) && (!m || dist(s, t.berth) < dist(m, t.berth))) m = s;
+    // (World 21: a composed town keeps the head of its quay for it.)
+    let m: Stand | null = t.mole && !tooNear(t.mole) ? { ...t.mole, land: t.landmass, score: 1, byTown: ti } : null;
+    if (!m) for (const s of stands) if (s.land === t.landmass && (s.byTown < 0 || s.byTown === ti) && !tooNear(s) && (!m || dist(s, t.berth) < dist(m, t.berth))) m = s;
     if (m) {
       put(5, idOf(5), m, m.land, 'mole', null);
       break;

@@ -87,6 +87,8 @@ export interface WorldTown {
   isles?: { x: number; z: number; r: number }[];
   /** ...and its lighthouse's lamp (world units), where its light is seen from far off. */
   lamp?: { x: number; y: number; z: number };
+  /** ...and the head of its quay kept for the chain's harbour light. */
+  mole?: { x: number; z: number };
 }
 
 /** Plain, old-sounding names for the towns (proper names: not translated). */
@@ -495,7 +497,7 @@ export function settleTowns(o: SettleInput, reserved: readonly Reserved[]): Town
       berth: berth >= 0 ? { x: berth % size, z: Math.floor(berth / size) } : { x: keyX(root), z: keyZ(root) },
       banner: r.banner ? { x: r.banner.x + 0.5, y: r.banner.y * CELL_H, z: r.banner.z + 0.5 } : roof !== null ? { x: keyX(roof) + 0.5, y: (keyY(roof) + 1) * CELL_H + 0.25, z: keyZ(roof) + 0.5 } : { x: keyX(root) + 0.5, y: CELL_H, z: keyZ(root) + 0.5 },
       cells: r.pieces.length,
-      ...(r.laid ? { laid: r.laid, isles: r.laid.flatMap((at) => (nearPlace(at.kind).lit ?? []).map((l) => ({ ...laidPoint(at, l.x, l.z), r: l.r }))), ...lampOf(r.laid[0]!) } : {}),
+      ...(r.laid ? { laid: r.laid, isles: r.laid.flatMap((at) => (nearPlace(at.kind).lit ?? []).map((l) => ({ ...laidPoint(at, l.x, l.z), r: l.r }))), ...lampOf(r.laid[0]!), ...moleOf(r.laid[0]!) } : {}),
     });
   }
   return { towns, nextSeq: seq };
@@ -535,6 +537,12 @@ const POOL = 600;
 function lampOf(at: LaidAt): { lamp?: { x: number; y: number; z: number } } {
   const l = nearPlace(at.kind).lamp;
   return l ? { lamp: { ...laidPoint(at, l.x, l.z), y: l.y } } : {};
+}
+
+/** (World 21) The column its recipe keeps for the harbour light. */
+function moleOf(at: LaidAt): { mole?: { x: number; z: number } } {
+  const m = nearPlace(at.kind).mole, p = m && laidPoint(at, m.x + 0.5, m.z + 0.5);
+  return p ? { mole: { x: Math.floor(p.x), z: Math.floor(p.z) } } : {};
 }
 
 /** The town whose clearing holds a column, or null (a column of a survivor town is theirs, never the player's). */
