@@ -35,7 +35,7 @@ for (const one of positional) {
     if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 0.01) ? [] : [`${at}: ${JSON.stringify(a)?.slice(0, 90)} -> ${JSON.stringify(b)?.slice(0, 90)}`];
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => differ(a[k], b[k], at ? `${at}.${k}` : k));
   };
-  const brief = ({ s, all, down, ...o }) => JSON.stringify({ ...o, gold: Math.round(s.gold), ships: s.ships?.length, played: Math.round(s.played ?? 0) });
+  const brief = ({ s, ...o }) => JSON.stringify({ ...o, all: undefined, down: undefined, gold: Math.round(s.gold), ships: s.ships?.length, played: Math.round(s.played ?? 0) });
   try {
     await up(`empire=new&seed=7&ready=${scene}`);
     const first = new Set((await is()).down);
