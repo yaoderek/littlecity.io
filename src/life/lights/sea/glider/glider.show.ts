@@ -19,6 +19,7 @@ import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import { blastsFrom } from '@/life/lights/fighting/blast/blast.show';
 import { hitAt, splashAt, thudAt, warmHits } from '@/life/lights/fighting/blast/hit';
+import { wentOff } from '@/life/lights/fighting/blast/last-hit';
 import { readySmall } from '@/life/lights/fighting/blast/small/small.show';
 import { loopAt, soonAt, soundAt } from '@/life/lights/sound/hooks';
 import { smokeMesh } from '@/life/mischief/meshes';
@@ -176,6 +177,7 @@ export default defineSystem<State>({
       readySmall(st.stage);
       warmHits(st.fx);
     }
+    if (drops.length) wentOff(st.stage);
     make(st, o ? 40 : 4);
     st.clock += dt;
     st.fx.step(dt);

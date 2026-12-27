@@ -61,6 +61,8 @@ export const takeBlows = (stage: LifeStage): Blow[] => of(stage).blows.splice(0)
 export const tellDown = (stage: LifeStage, id: string, d: Down | null): void => void (d ? of(stage).down.set(id, d) : of(stage).down.delete(id));
 export const burstAt = (stage: LifeStage, b: Burst): void => void of(stage).bursts.push(b);
 export const takeBursts = (stage: LifeStage): Burst[] => of(stage).bursts.splice(0);
+/** Some of a tower or a wonder is still on its way to the ground. */
+export const comingDown = (stage: LifeStage): boolean => [...(falls.get(stage)?.down.values() ?? [])].some((d) => d.middle !== null);
 /** This tower is broken: down, or going up again. */
 export const brokenOn = (stage: LifeStage, id: string): boolean => falls.get(stage)?.down.has(id) ?? false;
 /** The tower nearest a point that was hit in the last seconds and is down or coming down. */

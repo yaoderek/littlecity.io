@@ -69,6 +69,8 @@ export function createFightMark(o: { there: string; helm: string; go(): void; ta
       const near = !off && !map;
       if (round.hidden !== near) round.hidden = near;
       if (helm.hidden === near) helm.hidden = !near;
+      // (On its ship it lies under the cards, ./finds.css; at the edge it keeps off them by itself.)
+      if (box.classList.contains('lc-fight-mark-here') === off) box.classList.toggle('lc-fight-mark-here', !off);
       if (look-- <= 0) {
         look = CARDS_EVERY;
         cards = o.cards();

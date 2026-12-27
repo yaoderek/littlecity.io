@@ -120,6 +120,7 @@ export default defineFilm({
   seconds: CUT.end,
   named: 6.7,
   still: 4.75,
+  passes: true,
   due(k) {
     const now = contentOf(k.empire, kraken)?.now;
     if (!now || now.ending !== 'won' || now.t - now.endAt < 0.55 || !k.voyage.helm) return null;

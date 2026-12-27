@@ -9,4 +9,5 @@
   .lc-talk-foot { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 }
 /* "Ahoy!" over the rocks (./call.show.ts): said, not a button, in the same lettering. */
-.lc-rescue-call { font-family: var(--lc-font); position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; opacity: 0; white-space: nowrap; color: var(--lc-ink, #3a2f2a); font-size: 22px; font-weight: 700; text-shadow: 0 0 3px var(--lc-card, #fdfaf3), 0 0 5px var(--lc-card, #fdfaf3), 0 0 8px var(--lc-card, #fdfaf3), 0 0 12px var(--lc-card, #fdfaf3); }
+/* (On the page itself, so under the whole interface, whose own number is 10: a card that is open lies over it.) */
+.lc-rescue-call { font-family: var(--lc-font); position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; opacity: 0; white-space: nowrap; color: var(--lc-ink, #3a2f2a); font-size: 22px; font-weight: 700; text-shadow: 0 0 3px var(--lc-card, #fdfaf3), 0 0 5px var(--lc-card, #fdfaf3), 0 0 8px var(--lc-card, #fdfaf3), 0 0 12px var(--lc-card, #fdfaf3); }
