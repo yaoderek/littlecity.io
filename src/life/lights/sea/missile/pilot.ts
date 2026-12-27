@@ -5,6 +5,9 @@
 //   blast    anything touched, or a click: the Free game's nuke where it is (mischief `nukeNow`). The eye is thrown back
 //            and up and watches it whole, then the helm takes the view and it glides home (../../../../empire/jobs/helm.ts)
 //
+// (Fighting 41) The firework rocket is flown by the same hands and the same eye, with numbers of its own (../firework/tune.ts):
+// `Flown.kind` says which of the two is up, and `missileOn` answers for the missile alone.
+//
 // What it does to ships is the rules' (./missile.rules.ts); what is seen and heard of it is ./missile.show.ts, which reads
 // `flownOn(stage)`.
 
@@ -21,8 +24,9 @@ import { inSolid } from '../../fighting/blast/solid';
 import { giantOn, inGiant } from '../../fighting/wonder-fights/colossus/felled';
 import { blowAt, burstAt, downOn, type Down } from '../../lighthouses/fall/falls';
 import { giantCells } from '../../wonders/colossus';
+import { RIDE, ROCKET } from '../firework/tune';
 import { cloudFor } from './ahead';
-import { FLIGHT, flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull } from './flight';
+import { flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull, type Touched } from './flight';
 
 export const PILOT = {
   /** The nuke it carries is this many times the Free game's (the world it goes off in is as much bigger). */
@@ -75,6 +79,7 @@ export interface Gun {
 }
 
 export interface Flown {
+  kind: 'missile' | 'firework';
   phase: 'breath' | 'flight' | 'blast';
   /** Seconds into the phase. */
   t: number;
@@ -91,10 +96,18 @@ export interface Flown {
   shots: Shot[];
   /** Buildings its blast brought down. */
   buildings: number;
+  /** (The firework) What it ran into; null: it burst in the open air. */
+  struck: Touched | null;
 }
 
 const flowns = new WeakMap<LifeStage, Flown>();
+/** What is flown now, the missile or the firework. */
 export const flownOn = (stage: LifeStage): Flown | null => flowns.get(stage) ?? null;
+/** The missile, while it is what is flown. */
+export const missileOn = (stage: LifeStage): Flown | null => {
+  const o = flowns.get(stage);
+  return o?.kind === 'missile' ? o : null;
+};
 
 export interface PilotHost {
   stage: LifeStage;
@@ -110,6 +123,8 @@ export interface PilotHost {
   goesOff(p: { x: number; z: number }): void;
   /** Its blast goes off here. */
   blast(p: { x: number; y: number; z: number }): void;
+  /** (Fighting 41) The firework bursts here, flying this way (columns); `struck`: what it ran into. */
+  burst(p: { x: number; y: number; z: number; dir: [number, number]; struck: Touched | null }): void;
   /** The world near this point is about to be flown over. */
   ahead(x: number, z: number, far: number): void;
   /** All that `ahead` last asked for stands whole. */
@@ -121,6 +136,8 @@ export interface PilotHost {
 export interface Pilot {
   readonly on: Flown | null;
   launch(from: { x: number; z: number; heading: number }, way: number): void;
+  /** (Fighting 41) The firework, stood at `rail` on the ship `from`, its fuse lit. */
+  light(from: { x: number; z: number; heading: number }, rail: { x: number; y: number; z: number }, way: number): void;
   /** Sets it off where it is (Escape). False: it is not in the air. */
   setOff(): boolean;
   /** The eye now, or null: nothing flies. */
@@ -220,6 +237,8 @@ export function createPilot(host: PilotHost): Pilot {
     }
     return hit;
   };
+  /** This one's own numbers. */
+  const my = (): typeof PILOT | typeof RIDE => (on?.kind === 'firework' ? RIDE : PILOT);
   let asked: { x: number; z: number; t: number } | null = null;
   /** Asks for a place ahead once, and again before it is let go. */
   const ask = (x: number, z: number, far: number): void => {
@@ -228,28 +247,32 @@ export function createPilot(host: PilotHost): Pilot {
     host.ahead(x, z, far);
   };
   const chase = (f: Flight, dt: number): EyePose => {
-    const k = 1 - Math.exp(-dt / 0.1);
+    const k = 1 - Math.exp(-dt / 0.1), ride = my();
     camYaw = (camYaw + turnTo(camYaw, f.heading) * k + 360) % 360;
     camPitch += (f.pitch - camPitch) * k;
-    const fast = Math.max(0, (f.speed - FLIGHT.speed) / (FLIGHT.boost - FLIGHT.speed));
-    fov += (PILOT.fov + (PILOT.wide - PILOT.fov) * Math.min(1.35, fast) - fov) * (1 - Math.exp(-dt / 0.18));
+    const fast = Math.max(0, (f.speed - f.how.speed) / (f.how.boost - f.how.speed));
+    fov += (ride.fov + (ride.wide - ride.fov) * Math.min(1.35, fast) - fov) * (1 - Math.exp(-dt / 0.18));
     roll += ((f.bank / DEG) * 0.34 - roll) * (1 - Math.exp(-dt / 0.14));
     const n = noseOf({ heading: camYaw, pitch: camPitch });
     // (Gathering speed, it leaves the eye behind for a moment; a boom shakes it.)
     behind += (f.speed - behind) * (1 - Math.exp(-dt / 0.28));
     const boom = Math.max(0, 1 - (f.age - f.boomAt) / 0.45) ** 2;
-    const back = PILOT.back - 0.5 * fast + PILOT.left * Math.max(0, Math.min(1, (f.speed - behind) / 34)), sh = 0.012 + 0.03 * fast + 0.07 * boom;
+    const back = ride.back - 0.5 * fast + ride.left * Math.max(0, Math.min(1, (f.speed - behind) / 34)), sh = 0.012 + 0.03 * fast + 0.07 * boom;
     const x = f.x - n[0] * back + Math.sin(clock * 53) * sh, z = f.z - n[2] * back + Math.sin(clock * 47 + 1) * sh;
     const floor = Math.max(SEA_Y + 0.3, ground(Math.floor(x), Math.floor(z)) * CELL_H + 0.35);
-    const y = Math.max(floor, f.y - n[1] * back + PILOT.over * Math.cos(camPitch * DEG) + Math.sin(clock * 61 + 2) * sh);
+    const y = Math.max(floor, f.y - n[1] * back + ride.over * Math.cos(camPitch * DEG) + Math.sin(clock * 61 + 2) * sh);
     const [fx, , fz] = noseOf({ heading: f.heading, pitch: 0 });
     return { eye: [x, y, z], yaw: (camYaw + f.turning * 0.03 + 360) % 360, pitch: camPitch - 2.5 + Math.sin(clock * 43) * sh * 4, fov, roll, stream: [f.x + fx * 42, f.z + fz * 42, 0] };
   };
-  const goOff = (): void => {
+  const goOff = (struck: Touched | null = null): void => {
     if (!on) return;
     const { x, y, z } = on.f, p: [number, number, number] = [x, Math.max(SEA_Y, y), z];
-    Object.assign(on, { phase: 'blast', t: 0, at: p, near: 1, shots: [] });
+    Object.assign(on, { phase: 'blast', t: 0, at: p, near: 1, shots: [], struck });
     joinFrom = last;
+    if (on.kind === 'firework') {
+      const [fx, , fz] = noseOf({ heading: on.f.heading, pitch: 0 });
+      return host.burst({ x: p[0], y: p[1], z: p[2], dir: [fx, fz], struck });
+    }
     const [wx, wy, wz] = noseOf(on.f);
     on.wall = [0.4, 0.9, 1.5].some((k) => air.solid(p[0] + wx * k, p[1] + wy * k, p[2] + wz * k));
     const d = mischiefOf(host.stage), town = d.town;
@@ -269,17 +292,17 @@ export function createPilot(host: PilotHost): Pilot {
     blowAt(host.stage, { x: p[0], y: p[1], z: p[2], dir: [nx, nz], near: PILOT.wall, reach: PILOT.stones });
   };
   const watched = (o: Flown): EyePose => {
-    const p = o.at!, from = joinFrom!;
+    const p = o.at!, from = joinFrom!, ride = my(), small = o.kind === 'firework';
     // Thrown back the way it came, and up; it drifts round a little as it watches.
     const k = 1 - (1 - Math.min(1, o.t / 1.25)) ** 3, a = (o.f.heading + o.t * 3) * DEG;
-    const x = from.eye[0] + (p[0] + Math.sin(a) * PILOT.off - from.eye[0]) * k, z = from.eye[2] + (p[2] + Math.cos(a) * PILOT.off - from.eye[2]) * k;
-    let y = from.eye[1] + (Math.max(SEA_Y, p[1] * 0.6) + PILOT.up - from.eye[1]) * k;
+    const x = from.eye[0] + (p[0] + Math.sin(a) * ride.off - from.eye[0]) * k, z = from.eye[2] + (p[2] + Math.cos(a) * ride.off - from.eye[2]) * k;
+    let y = from.eye[1] + ((small ? Math.max(SEA_Y, p[1] * 0.5) : Math.max(SEA_Y, p[1] * 0.6)) + ride.up - from.eye[1]) * k;
     while (y < 60 && (air.solid(x, y - 1, z) || y - 1.5 < ground(Math.floor(x), Math.floor(z)) * CELL_H)) y += 0.5;
-    const ty = p[1] + 11 * smooth(o.t / 2), dx = p[0] - x, dz = p[2] - z;
+    const ty = p[1] + (small ? 0.4 : 11) * smooth(o.t / 2), dx = p[0] - x, dz = p[2] - z;
     const yaw = Math.hypot(dx, dz) < 0.5 ? from.yaw : (Math.atan2(-dx, -dz) / DEG + 360) % 360, pitch = Math.atan2(ty - y, Math.hypot(dx, dz)) / DEG;
     // (Look 07) Shaken once, hard, and settling; not at all where less is to move.
     const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const j = smooth(o.t / 0.5), jolt = Math.exp(-o.t * 3.6) * Math.min(1, o.t * 30) * (still ? 0 : 3.4) * (o.t < 1.6 ? 1 : 0);
+    const j = smooth(o.t / 0.5), jolt = Math.exp(-o.t * 3.6) * Math.min(1, o.t * 30) * (still ? 0 : small ? 0.8 : 3.4) * (o.t < 1.6 ? 1 : 0);
     return {
       eye: [x, y, z],
       yaw: from.yaw + turnTo(from.yaw, yaw) * j + Math.sin(o.t * 43) * jolt * 0.7,
@@ -332,29 +355,35 @@ export function createPilot(host: PilotHost): Pilot {
     flowns.delete(host.stage);
     host.home();
   };
+  const begin = (o: Flown, way: number): void => {
+    on = o;
+    flowns.set(host.stage, on);
+    joinFrom = last = first = null;
+    camYaw = way;
+    camPitch = o.f.how.rise;
+    fov = my().fov;
+    roll = 0;
+    pace = 1;
+    behind = o.f.speed;
+    told = 0;
+    freedWas = true;
+    asked = null;
+    air.hulls = host.hulls();
+  };
   return {
     get on() {
       return on;
     },
     launch(from, way) {
-      on = { phase: 'breath', t: 0, from: { ...from }, f: launched(from.x, from.z, way), near: 0, close: 0, at: null, wall: false, shots: [], buildings: 0 };
-      flowns.set(host.stage, on);
-      joinFrom = last = first = null;
-      camYaw = way;
-      camPitch = FLIGHT.rise;
-      fov = PILOT.fov;
-      roll = 0;
-      pace = 1;
-      behind = on.f.speed;
-      told = 0;
-      freedWas = true;
+      begin({ kind: 'missile', phase: 'breath', t: 0, from: { ...from }, f: launched(from.x, from.z, way), near: 0, close: 0, at: null, wall: false, shots: [], buildings: 0, struck: null }, way);
       const a = aimedAt(from.x, from.z, way, host.towns());
-      asked = null;
       ask(a.x, a.z, a.far);
       // (Look 07) A cloud on its line, a new one each time: not where less is to move.
-      air.hulls = host.hulls();
-      const cloud = airNow()?.calm === false ? cloudFor(on.f, air) : null;
+      const cloud = airNow()?.calm === false ? cloudFor(on!.f, air) : null;
       if (cloud) hangCloud(cloud);
+    },
+    light(from, rail, way) {
+      begin({ kind: 'firework', phase: 'breath', t: 0, from: { ...from }, f: launched(rail.x, rail.z, way, ROCKET, rail.y), near: 0, close: 0, at: null, wall: false, shots: [], buildings: 0, struck: null }, way);
     },
     setOff() {
       if (!on) return false;
@@ -364,21 +393,22 @@ export function createPilot(host: PilotHost): Pilot {
     stop,
     step(dt, input, was, freed) {
       if (!on) return null;
+      const ride = my(), small = on.kind === 'firework';
       clock += dt;
       on.t += dt;
       if (on.phase === 'breath') {
         first ??= was;
         if (!first) return chase(on.f, dt);
-        const { back, up, pitch } = PILOT.dip, [nx, , nz] = noseOf({ heading: on.f.heading, pitch: 0 }), k = smooth(on.t / PILOT.breath);
-        const to: [number, number, number] = [on.from.x - nx * back, SEA_Y + up, on.from.z - nz * back];
+        const { back, up, pitch } = ride.dip, [nx, , nz] = noseOf({ heading: on.f.heading, pitch: 0 }), k = smooth(on.t / ride.breath);
+        const by = small ? on.f : on.from, to: [number, number, number] = [by.x - nx * back, SEA_Y + up, by.z - nz * back];
         last = {
           ...first,
           eye: [first.eye[0] + (to[0] - first.eye[0]) * k, first.eye[1] + (to[1] - first.eye[1]) * k, first.eye[2] + (to[2] - first.eye[2]) * k],
           yaw: first.yaw + turnTo(first.yaw, on.f.heading) * k,
           pitch: first.pitch + (pitch - first.pitch) * k,
-          fov: first.fov + (PILOT.fov - first.fov) * k,
+          fov: first.fov + (ride.fov - first.fov) * k,
         };
-        if (on.t >= PILOT.breath && (on.t >= PILOT.hold || host.whole())) {
+        if (on.t >= ride.breath && (on.t >= ride.hold || host.whole())) {
           Object.assign(on, { phase: 'flight', t: 0 });
           joinFrom = last;
         }
@@ -389,7 +419,7 @@ export function createPilot(host: PilotHost): Pilot {
         air.hulls = host.hulls();
         const wait = f.age > 0.9 ? until(f, air, 0.8) : Infinity;
         on.near = wait === Infinity ? 0 : 1 - wait / 0.8;
-        pace += ((wait < PILOT.near ? PILOT.slow : 1) - pace) * Math.min(1, dt * 18);
+        pace += ((wait < PILOT.near ? ride.slow : 1) - pace) * Math.min(1, dt * 18);
         const hands = { x: input.moveX, y: input.moveY, dx: input.dx, dy: input.dy, boost: !!input.boost };
         const hit = flyOn(f, on.t < 0.25 ? NO_HANDS : hands, air, dt * pace);
         const shot = flak(on, dt * pace);
@@ -397,13 +427,13 @@ export function createPilot(host: PilotHost): Pilot {
         // (A press sets it off at once; one that only took the freed mouse back does not. A finger's tap does.)
         const click = (!!input.button && !freed && !freedWas) || !!input.click;
         freedWas = freed;
-        if ((told -= dt) <= 0) {
+        if (!small && (told -= dt) <= 0) {
           told = 0.2;
           const a = aimedAt(f.x, f.z, f.heading, host.towns());
           ask(a.x, a.z, a.far);
         }
         const to = chase(f, dt);
-        const k = joinFrom ? smooth(on.t / PILOT.join) : 1;
+        const k = joinFrom ? smooth(on.t / ride.join) : 1;
         last = k >= 1 || !joinFrom ? to : {
           ...to,
           eye: [joinFrom.eye[0] + (to.eye[0] - joinFrom.eye[0]) * k, joinFrom.eye[1] + (to.eye[1] - joinFrom.eye[1]) * k, joinFrom.eye[2] + (to.eye[2] - joinFrom.eye[2]) * k],
@@ -413,13 +443,13 @@ export function createPilot(host: PilotHost): Pilot {
           roll: roll * k,
         };
         // (Its clock run out sets it off where it is: ./timer.ts.)
-        if (hit || shot || f.fuel <= 0 || (click && on.t > 0.3)) goOff();
+        if (hit || shot || f.fuel <= 0 || (click && on.t > 0.3)) goOff(hit);
         return last;
       }
-      const d = on.at && downOn(host.stage, on.at[0], on.at[2]), falls = d && d.since < on.t + 0.5 && on.t < PILOT.stand.most ? d : null;
+      const d = !small && on.at && downOn(host.stage, on.at[0], on.at[2]), falls = d && d.since < on.t + 0.5 && on.t < PILOT.stand.most ? d : null;
       const press = (!!input.button && !freed && !freedWas) || !!input.click;
       freedWas = freed || (!!input.button && on.t < 0.8);
-      const over = falls ? stand?.down === Infinity || (press && on.t > 0.8) : on.t >= PILOT.watch;
+      const over = falls ? stand?.down === Infinity || (press && on.t > 0.8) : on.t >= ride.watch;
       if (over) {
         stop();
         return null;

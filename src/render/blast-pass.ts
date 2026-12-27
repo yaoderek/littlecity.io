@@ -373,6 +373,7 @@ const lightFragment = /* glsl */ `
 precision highp float;
 in vec2 vUv;
 uniform vec4 uFire;
+uniform vec3 uTint;
 uniform float uReach;
 uniform vec4 uFlash;      // where, and how white
 uniform float uDark;
@@ -415,7 +416,7 @@ void main(){
       float d = length(way), f = 1.0 - d / uReach;
       float k = f <= 0.0 ? 0.0 : uFire.w * f * (0.25 + 0.75 * max(0.0, dot(n, way / max(d, 1e-3))));
       k = 0.13 * smoothstep(0.04, 0.2, k) + 0.15 * smoothstep(0.2, 0.42, k) + 0.18 * smoothstep(0.42, 0.75, k);
-      o.rgb = o.rgb * (1.0 - k * 0.7) + vec3(1.0, 0.56, 0.24) * k;
+      o.rgb = o.rgb * (1.0 - k * 0.7) + uTint * k;
       o.a = 1.0 - (1.0 - o.a) * (1.0 - k * 0.7);
     }
     if (uFlash.w > 0.0) {
@@ -517,6 +518,8 @@ function star(): Float32Array {
 }
 
 export interface BlastPass {
+  /** The great lobes it has room for (numbers): 0, a light alone (Fighting 41). */
+  readonly room: number;
   /** Its solid things, in the town's own picture. */
   readonly solid: THREE.Object3D;
   /** Its shaders, for whoever builds them ahead: [what, at an eye]. */
@@ -541,9 +544,12 @@ export interface BlastFrom {
 }
 
 export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
+  // (Fighting 41) A picture with no room for solid things: the light, the star and the shell alone, and no shape made.
+  const whole = room.big.length > 0;
   const u = {
     uLight: o.light,
     uFire: { value: new THREE.Vector4() },
+    uTint: { value: new THREE.Vector3(1, 0.56, 0.24) },
     uReach: { value: 1 },
     uFlash: { value: new THREE.Vector4() },
     uFlashAt: { value: new THREE.Vector3() },
@@ -555,7 +561,7 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
     uCanvas: { value: new THREE.Vector2(1, 1) },
     uClock: { value: 0 },
     uMoon: { value: 0 },
-    tCurls: { value: curls() },
+    tCurls: { value: whole ? curls() : new THREE.DataTexture(new Uint8Array(4), 1, 1) },
   };
   for (const n of ['uEye', 'uRight', 'uUp', 'uForward', 'uNear', 'uDepthRange', 'tDepth', 'tId']) (u as Record<string, THREE.IUniform>)[n] = o.page[n]!;
   const eyes: Record<string, number> = { PERSP: 1, ...(o.revz ? { REVZ: 1 } : {}) };
@@ -586,9 +592,9 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
     return { mesh, g, data, look, looks };
   };
   const LOOKS = 3, bigs = room.big.length / LOBE, smalls = room.small.length / LOBE, many = room.pieces.length / PIECE;
-  const great = Array.from({ length: LOOKS }, (_, i) => drawn(billow(i + 1, 4), LOBE, bigs, lobeMat[0], i, LOOKS));
-  const little = [drawn(billow(5, 2), LOBE, smalls, lobeMat[0], 0, 1)];
-  const stones = [drawn(stone(3), PIECE, many, pieceMat[0], 0, 1)];
+  const great = !whole ? [] : Array.from({ length: LOOKS }, (_, i) => drawn(billow(i + 1, 4), LOBE, bigs, lobeMat[0], i, LOOKS));
+  const little = !whole ? [] : [drawn(billow(5, 2), LOBE, smalls, lobeMat[0], 0, 1)];
+  const stones = !whole ? [] : [drawn(stone(3), PIECE, many, pieceMat[0], 0, 1)];
 
   // The nearest first: what they hide behind them is then not worked out.
   const order: number[] = [], far = new Float32Array(Math.max(bigs, smalls, many));
@@ -642,6 +648,7 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
   const lastEye: [number, number, number] = [0, 0, 0];
   let any = false;
   return {
+    room: room.big.length,
     solid,
     ahead(eye) {
       const i = eye ? 1 : 0, a = still(), b = still();
@@ -651,13 +658,13 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
         c.instanceCount = 1;
         return mesh(c, m, 0);
       };
-      a.add(none(little[0]!.g, lobeMat[i]), none(stones[0]!.g, pieceMat[i]));
+      if (whole) a.add(none(little[0]!.g, lobeMat[i]), none(stones[0]!.g, pieceMat[i]));
       b.add(mesh(o.screen, lightMat[i], 0), mesh(ball, shellMat[i], 1), mesh(sharp, starMat[i], 2));
       return { solid: a, over: b };
     },
     take(p, eye, persp, night) {
       u.uMoon.value = night;
-      any = p !== null && (p.bigs + p.smalls + p.thrown > 0 || p.scorch.k > 0 || p.flash.star > 0 || p.flash.dark > 0);
+      any = p !== null && (p.fire.k > 0 || p.bigs + p.smalls + p.thrown > 0 || p.scorch.k > 0 || p.flash.star > 0 || p.flash.dark > 0);
       if (!p || !any) {
         for (const d of [...great, ...little, ...stones]) d.mesh.visible = false;
         return false;
@@ -672,8 +679,9 @@ export function createBlastPass(o: BlastFrom, room: BlastPicture): BlastPass {
       }
       const i = persp ? 1 : 0;
       for (const d of [...great, ...little]) d.mesh.material = lobeMat[i];
-      stones[0]!.mesh.material = pieceMat[i];
+      for (const d of stones) d.mesh.material = pieceMat[i];
       u.uFire.value.set(p.fire.x, p.fire.y, p.fire.z, p.fire.k);
+      u.uTint.value.set(...p.fire.tint);
       u.uReach.value = p.fire.reach;
       u.uFlash.value.set(p.flash.x, p.flash.y, p.flash.z, p.flash.white);
       u.uFlashAt.value.set(p.flash.x, p.flash.y, p.flash.z);

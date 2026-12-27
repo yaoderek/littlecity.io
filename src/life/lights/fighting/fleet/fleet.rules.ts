@@ -760,7 +760,8 @@ export default defineRules<FleetBag, Fleet>({
       if (looking) return lead?.key ?? null;
       looking = true;
       try {
-        const out = afloat().filter((k) => bag.out[k] && !gone(k)), free = out.filter(unmoored);
+        // (Sea 48) One on her way home is in no fight: she runs on.
+        const out = afloat().filter((k) => bag.out[k] && !gone(k) && bag.out[k]!.order?.kind !== 'sail'), free = out.filter(unmoored);
         const battle = battleOf(ctx), foes = free.length ? threats(free) : [];
         if (!battle && !foes.length) {
           markAt = null;

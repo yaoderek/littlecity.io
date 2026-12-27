@@ -90,3 +90,21 @@
 @media (prefers-reduced-motion: reduce) {
   .lc-belt-go, .lc-belt-full, .lc-belt-no { animation: none; }
 }
+
+/* (Fighting 41) How many firework rockets she has. */
+.lc-belt-n {
+  position: absolute;
+  right: -5px;
+  bottom: -6px;
+  min-width: 19px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 9px;
+  background: var(--lc-card);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}

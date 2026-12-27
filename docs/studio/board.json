@@ -13,6 +13,15 @@
   ],
   "cards": [
     {
+      "id": "look-08",
+      "title": "The opening film, with new eyes",
+      "area": "Look & art",
+      "ref": "Look 08",
+      "state": "building",
+      "what": "A new agent reviews the whole film against all your notes, then makes it one smooth shot: no jitter, no sharp cuts.",
+      "links": []
+    },
+    {
       "id": "sea-48",
       "title": "Home and healed",
       "area": "Ships & fleet",
@@ -28,6 +37,15 @@
       "ref": "Sea 49",
       "state": "building",
       "what": "Sail into an area and it lights up: its name, +500 gold, more the further out. Every area makes your town earn more. Gold to pick up on the water.",
+      "links": []
+    },
+    {
+      "id": "platform-36",
+      "title": "Graphics settings that adjust themselves",
+      "area": "Performance",
+      "ref": "Platform 36",
+      "state": "building",
+      "what": "Low, Medium, High, Ultra, or Auto, which finds the best your machine can run smoothly. And a faster start.",
       "links": []
     },
     {

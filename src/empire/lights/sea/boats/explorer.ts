@@ -1,5 +1,5 @@
 // The explorer: a stout little ship with a crow's nest. She sees twice as wide through the mist, marks what lies out there
-// from far off, and mends herself at sea, so she need not come home. Slow, and no fighter.
+// from far off, and mends at sea twice as fast as any other. Slow, and no fighter.
 import type { BoatDef } from './define';
 
 export const explorer: BoatDef = {
@@ -18,5 +18,5 @@ export const explorer: BoatDef = {
   hull: { length: 5, beam: 1.6 },
   weight: 2,
   sees: 2,
-  mends: 15,
+  mends: 2,
 };

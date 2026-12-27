@@ -54,8 +54,9 @@ export function sayNow(a: Pick<Attack, 'kind' | 'ships' | 'fired'> & Partial<Pic
 }
 /** Her gold: gone, back, or lost. */
 export const sayLoot = (l: Pick<Loot, 'gold' | 'end'>): string => lines.line(l.end === 'won' ? 'town-attack.loot-won' : l.end === 'lost' ? 'town-attack.loot-lost' : 'town-attack.on-loot', { gold: num(l.gold) });
-export const sayEnd = (a: Pick<Attack, 'over' | 'broken'> & Partial<Pick<Attack, 'loot'>>): string => {
+export const sayEnd = (a: Pick<Attack, 'over' | 'broken'> & Partial<Pick<Attack, 'loot' | 'back'>>): string => {
   if (a.loot) return sayLoot(a.loot);
+  if (a.back) return lines.line('town-attack.back');
   const n = a.broken.length;
   return a.over !== 'beaten' ? lines.line('town-attack.over', { n }) : n ? lines.line('town-attack.beaten-broken', { n }) : lines.line('town-attack.beaten');
 };
@@ -66,7 +67,7 @@ export function createAttackAlert(o: { empire(): Empire; stage: LifeStage; look(
   const root = el('div', { class: 'lc-card lc-route-alert lc-attack-alert', attrs: { 'data-ui': 'attack-alert', 'data-ui-keep': '', role: 'status', hidden: '' } }, [el('span', { html: SAIL, attrs: { style: 'display:inline-flex' } }), words, act]);
   const sum = el('b', {});
   const tag = el('div', { class: 'lc-loot-tag', attrs: { 'data-ui': 'loot-tag', 'data-ui-keep': '', hidden: '' } }, [el('span', { html: COIN, attrs: { style: 'display:inline-flex' } }), sum]);
-  let told = -1, until = 0, said = '';
+  let told = -1, until = 0, said = '', rested = false;
   /** Since when she has been near the ship that has her gold, at a helm (0: she is not). */
   let near = 0;
   /** (Neighbours 10) The attack a town's ship came to help in, and since when. */
@@ -119,6 +120,12 @@ export function createAttackAlert(o: { empire(): Empire; stage: LifeStage; look(
       if (api.ended !== told) {
         told = api.ended;
         said = api.last ? sayEnd(api.last) : '';
+        until = now + STANDS;
+      }
+      // (Fighting 42) Her fleet home with a raid due soon: said once in a game.
+      if (!rested && api.rest !== null) {
+        rested = true;
+        said = lines.line('town-attack.rest', { n: Math.max(1, Math.round(api.rest / 60)) });
         until = now + STANDS;
       }
       const a = api.now, town = api.town, helm = atHelm(), boat = helm ? seaOf(o.stage)?.voyage.boat : null;

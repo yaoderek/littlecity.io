@@ -693,6 +693,22 @@ export interface Packed {
   max: [number, number, number];
 }
 
+/** (Platform 35) A mesh's arrays from its packed ones (all but the positions): as fine as the card has them, and packed again the same. */
+export function unpackInto({ count: n, normal: pn, color: pc, ink }: Packed): Omit<MeshData, 'position'> {
+  const m = { normal: new Float32Array(n * 3), color: new Uint8Array(n * 3), pattern: new Uint8Array(n), inkId: new Uint16Array(n), edge: new Float32Array(n), sway: new Float32Array(n) };
+  for (let v = 0; v < n; v++) {
+    for (let d = 0; d < 3; d++) {
+      m.normal[v * 3 + d] = pn[v * 4 + d]! / 127;
+      m.color[v * 3 + d] = pc[v * 4 + d]!;
+    }
+    m.sway[v] = pn[v * 4 + 3]! / 127;
+    m.pattern[v] = pc[v * 4 + 3]!;
+    m.inkId[v] = ink[v * 2]!;
+    m.edge[v] = ink[v * 2 + 1]! / EDGE_SCALE;
+  }
+  return m;
+}
+
 /** (Platform 23) Vertices packed a step: a few milliseconds' worth. */
 export const PACK_PART = 32768;
 

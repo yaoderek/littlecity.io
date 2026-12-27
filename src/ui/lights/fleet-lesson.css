@@ -24,6 +24,8 @@
 .lc-fleet-lesson .lc-tutor-next { pointer-events: auto; cursor: pointer; }
 .lc-fleet-lesson .lc-tutor-next kbd { min-width: 16px; padding: 0 3px; font-size: 11px; margin-right: 4px; box-shadow: none; background: none; border-width: 1.2px; border-radius: 4px; }
 .lc-fleet-lesson-add { pointer-events: auto; }
+/* (Sea 48) The card by a ship pointed at is not lain over: the lesson's tag and hand wait till it is gone. */
+body:has(.lc-ship-hover:not([hidden])) :is(.lc-fleet-lesson-add, [data-ui='fleet-lesson-hand']) { visibility: hidden; }
 /* What the fishers call across the water: a soft paper bubble over their boat. */
 .lc-fleet-lesson-said {
   position: absolute;
