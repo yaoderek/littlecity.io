@@ -147,15 +147,15 @@ describe('the trader', () => {
     expect(e.towns()[0]!.route).toBe(true);
     // (Platform 37) And it pays while she builds: what a route has half made is not lost each time her town is looked at anew.
     const t2 = town(orchardTown);
+    const due = e.producers().filter((p) => p.at === route.at).reduce((n, p) => n + p.rate, 0) * 120;
     let paid = 0;
     e.on('earned', (p) => void (p.at === route.at && (paid += p.gold)));
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 120; i++) {
       e.touched(t.play);
       t = play(e, 1, t);
       e.see(t2.world, t2.shape, t2.dressing, null);
     }
-    expect(paid).toBeGreaterThanOrEqual(Math.floor(route.rate * 60 * 0.9));
-    expect(paid).toBeGreaterThan(0);
+    expect(paid).toBeGreaterThan(due - 3);
   });
 });
 

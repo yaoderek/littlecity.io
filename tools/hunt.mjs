@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The hunt (Platform 37): plays the Empire's rules at random, headless, and says what broke. No browser.
 //   tools/turn.sh heavy node tools/hunt.mjs town hard-fight --seed 1 --runs 3 --seconds 300 [--wild]
+import { performance } from 'node:perf_hooks';
 import { loadModule, parseArgs } from './lib/vite.mjs';
 
 const { flags, positional } = parseArgs(process.argv.slice(2));
