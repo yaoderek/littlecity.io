@@ -464,8 +464,8 @@ export function createDockUi(o: {
     const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: upWord(s.kind, what) }), pips(level, what)]);
     if (!price) head.append(el('span', { class: 'lc-dock-full', attrs: { 'data-ui': `full-${what}` }, text: lines.line('dock.full') }));
     else {
-      const g = el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: price.gold.toLocaleString() })]);
-      const b = el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'blocks' } }, [el('span', { class: 'lc-dock-ico', html: blockIcon('lc-dock-block') }), el('span', { text: price.blocks.toLocaleString() })]);
+      const g = el('span', { class: `lc-dock-cost${gold < price.gold ? ' lc-dock-few' : ''}`, attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: price.gold.toLocaleString() })]);
+      const b = el('span', { class: `lc-dock-cost${blocks < price.blocks ? ' lc-dock-few' : ''}`, attrs: { 'data-cost': 'blocks' } }, [el('span', { class: 'lc-dock-ico', html: blockIcon('lc-dock-block') }), el('span', { text: price.blocks.toLocaleString() })]);
       const short = gold < price.gold || blocks < price.blocks;
       const btn = el('button', {
         class: 'lc-text-btn lc-ship-build lc-dock-buy',
@@ -658,7 +658,7 @@ export function createDockUi(o: {
     const def = GEAR[id];
     const isOpen = sh.open(id);
     const price = isOpen ? def.price : def.unlock;
-    const cost = el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: price.toLocaleString() })]);
+    const cost = el('span', { class: `lc-dock-cost${gold < price ? ' lc-dock-few' : ''}`, attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: price.toLocaleString() })]);
     const btn = el('button', {
       class: `lc-text-btn lc-ship-build lc-dock-buy${isOpen ? '' : ' lc-dock-unlock'}`,
       attrs: { type: 'button', 'data-ui': `${isOpen ? 'buy' : 'unlock'}-${id}`, ...(gold < price ? { 'aria-disabled': 'true' } : {}) },

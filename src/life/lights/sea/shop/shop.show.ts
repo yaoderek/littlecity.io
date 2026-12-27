@@ -21,6 +21,7 @@ import shop from './shop.rules';
 import fishing from '../fishing/fishing.rules';
 import { answerHasNet } from '../fishing/net';
 import rescue from '../rescue/rescue.rules';
+import { seaOf } from '../show';
 import wreckLines from '../wrecks/wrecks.lines';
 import wrecks from '../wrecks/wrecks.rules';
 
@@ -35,14 +36,16 @@ export function shopTodos(stage: LifeStage, e: Partial<Empire> & object): TodoLi
   const sh = contentOf(e, shop);
   if (!sh) return [];
   const out: TodoLine[] = [];
+  // (A right-click on her opens her card in the town; at her helm it is B.)
+  const helm = !!seaOf(stage)?.voyage.helm, hint = (k: 'shop.todo-net-hint' | 'shop.todo-mortar-hint'): string => lines.line(helm ? 'shop.helm-hint' : k);
   const ships = e.ships?.() ?? [];
   const mine: ('first' | number)[] = [...(e.boat?.repaired ? (['first'] as const) : []), ...ships.filter((s) => s.state !== 'building').map((s) => s.id)];
   const shoal = spotSeen.has(stage) || (contentOf(e, fishing)?.seen ?? false);
   // (Sea 46) Not on her first sail: the shipwrecked are first, and her cannon.
   const first = contentOf(e, rescue)?.state;
-  if (shoal && first !== 'waiting' && first !== 'aboard' && mine.length && !mine.some((s) => hasNet(sh.bag, shipKey(s))) && !contentOf(e, wrecks)?.netWaits && !contentOf(e, wrecks)?.raised.some((r) => r.how === 'ask') && !ships.some((s) => s.state !== 'building' && boatOf(s.kind)?.nets)) out.push({ id: 'shop-net', text: sh.stock('net') > 0 ? wreckLines.line('wrecks.fit-net') : lines.line('shop.todo-net'), picture: 'dock', hint: lines.line('shop.todo-net-hint') });
+  if (shoal && first !== 'waiting' && first !== 'aboard' && mine.length && !mine.some((s) => hasNet(sh.bag, shipKey(s))) && !contentOf(e, wrecks)?.netWaits && !contentOf(e, wrecks)?.raised.some((r) => r.how === 'ask') && !ships.some((s) => s.state !== 'building' && boatOf(s.kind)?.nets)) out.push({ id: 'shop-net', text: sh.stock('net') > 0 ? wreckLines.line('wrecks.fit-net') : lines.line('shop.todo-net'), picture: 'dock', hint: hint('shop.todo-net-hint') });
   const big = ships.some((s) => s.state !== 'building' && (s.kind === 'frigate' || s.kind === 'galleon' || s.kind === 'ironclad'));
-  if (big && !sh.open('mortar') && (e.gold ?? 0) >= GEAR.mortar.unlock) out.push({ id: 'shop-mortar', text: lines.line('shop.todo-mortar'), picture: 'nuke', hint: lines.line('shop.todo-mortar-hint') });
+  if (big && !sh.open('mortar') && (e.gold ?? 0) >= GEAR.mortar.unlock) out.push({ id: 'shop-mortar', text: lines.line('shop.todo-mortar'), picture: 'nuke', hint: hint('shop.todo-mortar-hint') });
   return out;
 }
 

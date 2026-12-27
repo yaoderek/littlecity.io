@@ -100,6 +100,8 @@ export interface Facts {
   sailTo?: 'wreck' | 'beacon' | 'find' | null;
   /** (Sea 47) Where that is (columns). */
   sailAt?: { x: number; z: number } | null;
+  /** (Home 41) No wreck emptied nor beacon lit yet, in any sitting: the first sail's errand is still open. */
+  errand?: boolean;
   /** (Slice 04b) Her House Blocks standing by the landing. */
   houses?: number;
   /** (Slice 04b) Buildings found so far: the first shapes and the rules' Discoveries. */
