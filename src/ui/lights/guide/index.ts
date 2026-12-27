@@ -72,7 +72,7 @@ import { realmDone, realmStep } from './realm-todo';
 import { litLights, lightTodo, nextLight } from './next-light';
 import { advance, cardLine, firstThing, keptOf, missionStep, outOfSight, progressFrom, speaksOf, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import { phoneHint } from '../phone/hint';
-import { touchLook } from '../phone/look';
+import { THUMB, touchLook } from '../phone/look';
 import { createAway } from '../phone/away';
 import { shownInRow } from '../phone/tray-row';
 import { attr } from '@/life/page';
@@ -1357,6 +1357,9 @@ export function createGuide(o: {
       if ('over' in target) {
         const n = shown(target.over);
         if (!n) continue;
+        // (Home 41) Its tag rides on a thing past the screen's edge: not the hand, but the arrow to that thing (the next target).
+        const q = n.getBoundingClientRect(), mx = (q.left + q.right) / 2 - r0.left, my = (q.top + q.bottom) / 2 - r0.top;
+        if (mx < 12 || my < 12 || mx > r0.width - 12 || my > r0.height - 12) continue;
         handAt(n, r0);
         handOn = true;
         break;
@@ -1586,6 +1589,17 @@ export function createGuide(o: {
         const t = (m.top - origin[1]) / dir[1];
         const x = origin[0] + dir[0] * t, z = origin[2] + dir[2] * t;
         if (t > 0 && t < bestT && x >= m.x && x < m.x + 1 && z >= m.z && z < m.z + 1) [bestT, best] = [t, m.cell];
+      }
+      // (Home 41) A thumb beside a square means that square: on a phone one is a dozen pixels high.
+      if (best === null && touchLook() && dir[1] < -1e-3) {
+        let near: number = THUMB;
+        for (const m of marks) {
+          if (m.piece !== item) continue;
+          const t = (m.top - origin[1]) / dir[1];
+          const [ax, ay] = o.worldToScreen([origin[0] + dir[0] * t, m.top, origin[2] + dir[2] * t]), [bx, by] = o.worldToScreen([m.x + 0.5, m.top, m.z + 0.5]);
+          const d = Math.hypot(ax - bx, ay - by);
+          if (t > 0 && d <= near) [near, best] = [d, m.cell];
+        }
       }
       return best;
     },

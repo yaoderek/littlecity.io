@@ -114,3 +114,6 @@ All of them together: 122,800. **Gold on the water** (`AFLOAT`: 20, 30, 40, 80, 
 
 ## Wrecks that give things (Sea 50, 2026-12-27)
 A wreck pays no gold or Blocks: it gives a piece from the Shop, two rockets, a map, or a find the Shop never sells. Taken as half of what she would have bought: Cog 11 min, frigate 32 min, galleon 1.1 h, ironclad 2.6 h, the last voyage 4.1 h (4.2 h before). At 35% sailing 4.8 h (4.9 h).
+
+## The first mend (Home 41, 2026-12-27)
+The beached boat costs 25 gold, not 50 (`BOAT_REPAIR`): at 17 gold a minute from the first stall that is a minute and a half, not three, with nothing else to do before she has once been at sea. It is spent once, before the first stage of the model, so no time in the tables moves by more than that minute and a half. A game half way there finds it cheaper.
