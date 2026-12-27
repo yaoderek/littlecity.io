@@ -44,4 +44,4 @@ Worst first. Round 1 went out as v174; round 2 is what came since. The tools: `t
 - Rocket up while her ship sinks, a raid is called, the map opens, she changes ship or leaves the helm; glider and missile with most of the same; two films at once: no error, nothing stuck.
 
 ### Not hunted yet
-A raid truly under way in mid-flight (calling one did not visibly begin it); taking back, turning or undoing what burns or is worked on, on the page; a wonder mending while its fight begins again; sending home a ship in a fight, race or rescue; a save and load in the middle of a flight or film; an hour's running; the prepared scenes after the first 36 of 174 (those 36: no errors).
+A raid truly under way in mid-flight (calling one did not visibly begin it); taking back, turning or undoing what burns or is worked on, on the page; a wonder mending while its fight begins again; sending home a ship in a fight, race or rescue; a save and load in the middle of a flight or film; an hour's running; the rest of the 174 prepared scenes (96 opened so far: no errors; the first 24 looked at in pictures).
