@@ -31,7 +31,7 @@
 // and switched off (that item stops moving); the frame loop carries on.
 
 import { hash, rand } from '@/core/rand';
-import { TINY_SIZE, tinyAt, tinyCullOn, tinyKind } from './tiny';
+import { leftOut, TINY_SIZE, tinyAt, tinyCullOn, tinyKind } from './tiny';
 import type { Actor, Prop } from '@/resolve/plan';
 import type {
   Behaviour,
@@ -294,8 +294,15 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
   const kinds = new Map<string, boolean | null>();
   /** (Platform 31) Whether it is too small to be seen now, and then hidden. `asked`: what each kind was found to be this frame. */
   const tooSmall = (r: Running, asked: Map<string, boolean | null>): boolean => {
+    if (leftOut(r.behaviour.type, r.ctx.seed)) {
+      if (r.ctx.instance instanceof Posed) r.ctx.instance.cull(true);
+      return true;
+    }
     const size = TINY_SIZE[r.behaviour.type];
-    if (size === undefined) return false;
+    if (size === undefined) {
+      if (r.ctx.instance instanceof Posed) r.ctx.instance.cull(false);
+      return false;
+    }
     let tiny = asked.get(r.behaviour.type);
     if (tiny === undefined) asked.set(r.behaviour.type, (tiny = tinyKind(stage, size)));
     if (tiny === null) {

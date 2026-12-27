@@ -30,7 +30,7 @@ export interface LabelAsk {
 }
 
 /** Ranks: home and the wonders over the towns over the rest (Derek's order for a crowded map). */
-export const RANK = { home: 0, wonder: 1, town: 2, foe: 2, region: 3, place: 4, find: 5 } as const;
+export const RANK = { area: -0.5, home: 0, wonder: 1, town: 2, foe: 2, region: 3, place: 4, find: 5 } as const;
 
 /** Pixels kept clear round a name. */
 export const LABEL_PAD = 2;

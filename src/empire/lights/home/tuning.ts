@@ -189,9 +189,10 @@ export const FURTHER = { full: 1, fall: 0.3, least: 0.02 } as const;
  * (Home 38, Derek 2026-12-25: "orchards and fields are like extremely ineffective at late game prices") What her town sells is
  * worth more the more of the world she reaches: `each` of a building's first pay more for every town that joined her (kindly or
  * by force) and every lighthouse lit, on every building that pays gold (a fifth: at a half, home out-earned the sea). So the first orchard is still worth keeping at the end.
+ * (Sea 49) And `area` more for every area of the chart she has discovered: said as one rule, "×2.2 for 12 areas".
  * RATE is what each pays before any of it (docs/studio/economy/model.py).
  */
-export const REACH_PAYS = { each: 0.2 } as const;
+export const REACH_PAYS = { each: 0.2, area: 0.1 } as const;
 
 /**
  * (Home 39, Derek 2026-12-25: "returns proportional to the size of wheat field or size of orchard") What pays by its size, no

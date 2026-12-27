@@ -57,6 +57,8 @@ export interface FindsSource {
   readonly list: readonly Find[];
   /** The mist at a column: 0 unknown, 1 seen, 2 clear (the light field's bytes). */
   mist(x: number, z: number): number;
+  /** (Sea 49) She has come near enough for it to be found (src/life/lights/finds/finds.ts). */
+  near?(x: number, z: number): boolean;
   /** Where the boat lies (the Voyage owner's), or null. */
   boat?(): { x: number; z: number } | null;
   /** Take the helm and sail to a find (the Voyage owner's). Absent: the card does not offer it. */
@@ -173,6 +175,7 @@ export function createFindsUi(o: {
     finds: list,
     rules,
     mist: (x, z) => o.source.mist(x, z),
+    ...(o.source.near ? { near: (x: number, z: number) => o.source.near!(x, z) } : {}),
     boat: () => o.source.boat?.() ?? null,
     ...(o.source.sail ? { sail: (f: Find) => o.source.sail!(f) } : {}),
   };

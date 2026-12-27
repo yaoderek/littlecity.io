@@ -3,7 +3,7 @@
 
 import { CELL_H, columnIndex, SIZE_X, SIZE_Z } from '@/core/grid';
 import { defineSystem } from '@/life/api';
-import { lifeLow, phoneSized } from '@/life/quality';
+import { fewer } from '@/life/quality';
 import { setAir, type AirTold } from '@/render/air';
 import type { ShapePlan } from '@/resolve/plan';
 import { SLOTS } from '@/world/big/chart';
@@ -38,7 +38,7 @@ export default defineSystem<{ land: ArrayLike<number> | null }>({
     // (The land is the same all through a play: looked over once.)
     if (st.land === next.shape.terrain.height) return;
     st.land = next.shape.terrain.height;
-    setAir({ heads: headsOf(next.shape), calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, few: phoneSized() || lifeLow() });
+    setAir({ heads: headsOf(next.shape), calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, few: fewer() });
   },
   update() {},
   dispose: () => setAir(null),

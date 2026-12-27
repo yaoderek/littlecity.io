@@ -398,7 +398,7 @@ function look(st: State): void {
   for (const f of host.finds) {
     const mist = host.mist(f.x, f.z);
     const s = host.rules.status(f.id);
-    if (mist >= 1 && !s.found) host.rules.found(f.id);
+    if (mist >= 1 && !s.found && (host.near?.(f.x, f.z) ?? true)) host.rules.found(f.id);
     if (!st.drawn.has(f.id) && (mist >= 1 || s.found)) {
       const d = makeDrawn(st, f);
       if (d) st.drawn.set(f.id, d);

@@ -262,6 +262,13 @@ vec3 shade(vec3 c, float s){
 /** Grass at vW, lying flat (`col` its colour in the light). DOT_AA(v, k, w): a round mark of radius w, v off its middle,
  * both in cells, k cells a column; STROKE_AA: the same, v off a stroke's nearest point; meadowAt: the meadow's depth and how much of it a pixel spans: the caller's. */
 export const GRASS_LOOK = /* glsl */ `
+// (Platform 36) How much of the fine pencil is drawn (../levels.ts: marks); the Free game draws it all.
+#ifdef PAGE_GROUND
+uniform float uFine;
+#define FINE uFine
+#else
+#define FINE 1.0
+#endif
 vec3 grassLook(vec3 col, float sandy){
   vec3 grass = col * (0.965 + 0.07 * n2(vW.xz * 0.45 + 3.0));
   // Meadow: wide patches of longer, deeper grass with a wandering edge, so open ground is not one flat green.
@@ -270,6 +277,7 @@ vec3 grassLook(vec3 col, float sandy){
   float deep = smoothstep(0.56 - mfw, 0.56 + mfw, meadow);
   grass *= mix(vec3(1.0), vec3(0.93, 0.965, 0.9), deep);
   grass = mix(grass, grass * vec3(0.78, 0.88, 0.74), (1.0 - smoothstep(0.6, 1.6, abs(meadow - 0.56) / mfw)) * 0.5);
+  if (FINE > 0.0) {
   vec2 p = vW.xz * 3.6; vec2 c = floor(p); vec2 f = fract(p) - 0.5;
   float r = h1(c);
   f -= (vec2(h1(c + 3.1), h1(c + 7.7)) - 0.5) * 0.5;
@@ -282,27 +290,29 @@ vec3 grassLook(vec3 col, float sandy){
   f2 -= (vec2(h1(c2 + 2.3), h1(c2 + 8.9)) - 0.5) * 0.6;
   vec2 d1 = normalize(vec2(0.55, -1.0)), d2 = normalize(vec2(1.0, -0.4));
   float tuft = max(STROKE_AA(f2 - d1 * clamp(dot(f2, d1), 0.0, 0.1), vec2(1.7), 0.016), STROKE_AA(f2 - d2 * clamp(dot(f2, d2), 0.0, 0.085), vec2(1.7), 0.016)) * step(0.5, r2);
-  grass = mix(grass, grass * vec3(0.54, 0.73, 0.5), max(m * fade(0.28), tuft * fade(0.5)));
+  grass = mix(grass, grass * vec3(0.54, 0.73, 0.5), max(m * fade(0.28), tuft * fade(0.5)) * FINE);
+  }
   if (uSeasonOn > 0.5) grass = seasonGrass(grass);   // Seasons
+  if (FINE <= 0.0) return grass;
   // flowers: rare specks of palette colour
   vec2 p3 = vW.xz * 2.3 + 1.7; vec2 c3 = floor(p3); vec2 f3 = fract(p3) - 0.5;
   float r3 = h1(c3 + 4.0);
   f3 -= (vec2(h1(c3 + 6.1), h1(c3 + 9.7)) - 0.5) * 0.7;
   float dotm = DOT_AA(f3, vec2(2.3), 0.085) * step(0.93, r3) * fade(0.2);
   vec3 fl = r3 > 0.977 ? uFlowerA : (r3 > 0.953 ? uFlowerB : uFlowerC);
-  grass = mix(grass, fl, dotm);
+  grass = mix(grass, fl, dotm * FINE);
   // From far off single flowers vanish, so they gather into drifts: looser, bigger specks where a slow noise says so.
   float drift = smoothstep(0.55, 0.75, n2(vW.xz * 0.33 + 41.0));
   vec2 p4 = vW.xz * 1.15 + 7.3; vec2 c4 = floor(p4); vec2 f4 = fract(p4) - 0.5;
   float r4 = h1(c4 + 17.0);
   f4 -= (vec2(h1(c4 + 3.3), h1(c4 + 8.1)) - 0.5) * 0.7;
   float speck = DOT_AA(f4, vec2(1.15), max(0.07, 1.25 / PX)) * step(1.0 - 0.55 * drift, r4) * (1.0 - fade(0.2)) * (1.0 - sandy);
-  grass = mix(grass, r4 > 0.85 ? uFlowerA : (r4 > 0.7 ? uFlowerB : uFlowerC), speck * 0.8);
+  grass = mix(grass, r4 > 0.85 ? uFlowerA : (r4 > 0.7 ? uFlowerB : uFlowerC), speck * 0.8 * FINE);
   // ... and the deeper meadow carries a few darker tussocks.
   vec2 p5 = vW.xz * 0.9 + 3.1; vec2 c5 = floor(p5); vec2 f5 = fract(p5) - 0.5;
   f5 -= (vec2(h1(c5 + 5.3), h1(c5 + 1.1)) - 0.5) * 0.7;
   float tussock = DOT_AA(f5 * vec2(1.0, 1.7), vec2(0.9, 1.53), max(0.09, 1.4 / PX)) * step(0.62, h1(c5 + 23.0)) * deep * (1.0 - fade(0.3));
-  grass = mix(grass, grass * vec3(0.8, 0.9, 0.76), tussock * 0.8);
+  grass = mix(grass, grass * vec3(0.8, 0.9, 0.76), tussock * 0.8 * FINE);
   return grass;
 }`;
 
@@ -430,7 +440,7 @@ vec3 openGrass(vec3 tone, vec2 id, bool land){
   float gnd = grounding(vec3(0.0, 1.0, 0.0)) * uGround;
   col *= mix(vec3(1.0), vec3(0.76, 0.77, 0.9), gnd);
   depth = max(depth, gnd * 1.15);
-  col *= 1.0 - uHatch * hatchLayer(vW.xz, vec2(cos(ang), sin(ang)), 0.0) * depth * 0.17;
+  if (FINE > 0.0) col *= 1.0 - uHatch * hatchLayer(vW.xz, vec2(cos(ang), sin(ang)), 0.0) * depth * 0.17 * FINE;
   return mix(col, uInkFlat, clamp(pen * uPencil, 0.0, 1.0));
 }
 
@@ -530,7 +540,7 @@ export const PAGE_GROUND_UNIFORMS = [
   'uLight', 'uPx', 'uHatch', 'uHatchSpacing', 'uPencil', 'uSand', 'uCamRight', 'uSea', 'uSeaDeep', 'uFoam', 'uSeaKeep', 'uSeaY', 'uFlowerA', 'uFlowerB', 'uFlowerC',
   'tSeaDepth', 'uSeaDepth', 'uSeaRamp', 'uSeaBands', 'uSeaBand6', 'uSeaSwirl', 'uSeaRough', 'uSheet', 'uSheetWay',
   'tHeight', 'tShade', 'uMap', 'uMapRange', 'uGround', 'uSlope', 'uCast',
-  'uSeasonOn', 'uSeason', 'uWet', 'uGrassRef', 'uSpringGreen', 'uSpringMix', 'uAutumnGrass', 'uAutumnGrassMix', 'uFrost', 'uSnowCol', 'uWetTint',
+  'uFine', 'uSeasonOn', 'uSeason', 'uWet', 'uGrassRef', 'uSpringGreen', 'uSpringMix', 'uAutumnGrass', 'uAutumnGrassMix', 'uFrost', 'uSnowCol', 'uWetTint',
 ] as const;
 
 /** The shader with the ground left to the page (the town pass), or shading it (the page). */

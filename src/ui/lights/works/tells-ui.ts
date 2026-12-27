@@ -62,17 +62,16 @@ export function tellsText(x: Tells): string {
 }
 
 /**
- * (Home 38) Why it pays what it pays, under its name: "×2.5 for 1 town and 2 lighthouses"; before the first of either, what
+ * (Home 38) Why it pays what it pays, under its name: "12 areas, 1 town, 2 lighthouses: ×2.8"; before the first of any, what
  * would make it more. '' for what pays no gold, and while she has not sailed yet.
  */
 export function reachText(x: Tells, sails: boolean): string {
   if (!x.reach) return '';
-  const { towns, lights, times } = x.reach;
-  if (towns + lights === 0) return sails ? lines.line('tells.reach-none') : '';
-  // (What is nought is left out: "1 lighthouse lit: ×1.2".)
-  if (towns === 0) return lines.line('tells.reach-lights', { n: lights, k: trim(times) });
-  if (lights === 0) return lines.line('tells.reach-towns', { n: towns, k: trim(times) });
-  return lines.line('tells.reach', { k: trim(times), towns: lines.line('tells.towns', { n: towns }), lights: lines.line('tells.lights', { n: lights }) });
+  const { towns, lights, areas, times } = x.reach;
+  if (towns + lights + areas === 0) return sails ? lines.line('tells.reach-none') : '';
+  // (Sea 49: one rule, said one way; what is nought is left out.)
+  const what = [areas && lines.line('tells.areas', { n: areas }), towns && lines.line('tells.towns', { n: towns }), lights && lines.line('tells.lights', { n: lights })].filter((s): s is string => !!s);
+  return lines.line('tells.reach', { k: trim(times), what: what.join(lines.line('tells.and')) });
 }
 
 /**

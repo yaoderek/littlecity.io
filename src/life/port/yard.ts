@@ -21,7 +21,7 @@ import type { Place } from './crane';
 import { fxOf } from '../fx/fx';
 import { easeInOut, easeOut, pop } from '../motion/ease';
 import { wakeRing } from '../boats/afloat';
-import { lifeLow, phoneSized } from '../quality';
+import { fewer } from '../quality';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
 const DUST = { actor: 'puff', variant: 'dust', params: { look: 1 } } as const;
@@ -154,7 +154,7 @@ export class Yard {
 
   /** The most containers loose at once in one port (a phone: fewer); past it, the rest go in a puff. */
   private get looseCap(): number {
-    return phoneSized() || lifeLow() ? 16 : 40;
+    return fewer() ? 16 : 40;
   }
 
   /**
