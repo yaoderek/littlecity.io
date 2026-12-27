@@ -10,7 +10,7 @@ import type { NearPlace } from '@/world/big/near-places';
 import { broken, makePlace } from '../../places/lib';
 import { attempt, each, styledAt } from '../../wonders/kit';
 
-const PEACH = [6, 6], THATCH = [6, 2], BOARDS = [5, 1];
+const PEACH = [6, 6];
 const STONE = 3;
 
 /** A soft island round (cx, cz): how far inside its shore a column is (1 in the middle, 0 at the shore), its edge uneven. */
@@ -36,47 +36,72 @@ function kit(b: TownBuilder) {
   };
 }
 
-/** The fisher's islet, 14 across: a boarded hut over its own jetty, nets on their poles, a boat's length of beach. */
+/** The fisher's islet, 13 across: a strand of boats drawn up under nets on their poles, the hut over its jetty, the smokehouse at work, a green knoll with its trees behind. */
 export function fisher(): NearPlace {
-  const isle = soft(7, 8, 5.6, 4.4, 0.8);
-  const p = makePlace('the fisher’s islet', 16, 0x11f1, (x, z) => (near(x, z, 9.5, 9, 1.6) ? 2 : steps(isle(x, z), 1)), (b) => {
-    const { house, path, tree, docks } = kit(b);
-    house(8, 7, BOARDS, 1);
-    house(9, 7, BOARDS, 1);
-    path([7, 6], [7, 8], [5, 8]);
-    docks(7, 1, 7, 4);
-    docks(6, 1, 6, 1);
-    for (const x of [3, 4, 5]) attempt(() => b.fenceEdge(x, 7, 'S'));
-    for (const x of [4, 5]) attempt(() => b.fenceEdge(x, 9, 'S'));
-    for (const [x, z] of [[10, 9], [9, 10], [3, 9]] as const) tree(x, z);
+  const isle = soft(8, 8, 5.4, 4.3, 0.8);
+  const ground = (x: number, z: number): number => (isle(x, z) <= 0 ? 0 : z >= 9 && isle(x, z) > 0.3 ? 3 : z >= 8 && isle(x, z) > 0.18 ? 2 : 1);
+  const p = makePlace('the fisher’s islet', 16, 0x11f1, ground, (b) => {
+    const { house, tree, docks } = kit(b);
+    house(9, 8, [2, 3], 1);
+    house(10, 8, [5, 3], 2);
+    docks(10, 1, 10, 4);
+    docks(9, 1, 9, 1);
+    attempt(() => b.garden(11, 9, 12, 9));
+    for (const [x, z] of [[8, 10], [6, 9], [9, 11], [7, 11], [4, 9], [11, 10], [5, 10]] as const) tree(x, z);
     return [];
   });
-  return { ...p, middle: { x: 7, z: 8 } };
+  return {
+    ...p,
+    middle: { x: 8, z: 8 }, lit: [{ x: 8, z: 8, r: 8 }],
+    things: [
+      { kind: 'nets', x: 5.3, z: 7.5, n: 3 },
+      { kind: 'nets', x: 4.9, z: 6.3, n: 2, look: 1, yaw: 0.12 },
+      { kind: 'smokehouse', x: 7.6, z: 7.5, yaw: Math.PI },
+      { kind: 'rack', x: 7.4, z: 6.3, n: 2, yaw: 0.1 },
+      { kind: 'boat', x: 5.6, z: 5.1, yaw: 2.9, look: 1 },
+      { kind: 'boat', x: 7.2, z: 4.9, yaw: 3.3, look: 5 },
+      { kind: 'boat', x: 11.6, z: 5.9, yaw: 2.6, look: 2 },
+      { kind: 'afloat', x: 11.6, z: 2.6, yaw: 0.2, look: 0 },
+      { kind: 'goods', x: 9.4, z: 6.4, look: 1 },
+      { kind: 'logs', x: 11.5, z: 7.5, yaw: Math.PI },
+      { kind: 'lamp', x: 10.3, z: 1.3 },
+      { kind: 'stack', x: 1.6, z: 9.5, look: 2 },
+    ],
+    gleams: [{ x: 10.3, z: 0.9, long: 2.6, wide: 0.32 }, { x: 8, z: 3, long: 1.6, wide: 0.9 }],
+  };
 }
 
-/** The shepherd's island, 24 across: a thatched cottage, dry stone walls over the down, grass for the flock. */
+/** The shepherd's island, 22 across: the white cottage on the brow under its red roof, the fold beside it, one wall over the down, and the flock on the near slope with the shepherd among them. */
 export function shepherd(): NearPlace {
-  const isle = soft(12, 12, 10.4, 8.6, 2.1);
-  const p = makePlace('the shepherd’s island', 24, 0x5eed, (x, z) => steps(isle(x, z), 3, 0.2), (b) => {
+  const isle = soft(12, 12, 9.6, 8, 2.1);
+  const p = makePlace('the shepherd’s island', 24, 0x5eed, (x, z) => (isle(x, z) <= 0 ? 0 : z < 8 ? 1 : z < 11 ? Math.min(2, steps(isle(x, z), 2, 0.12)) : steps(isle(x, z), 4, 0.13)), (b) => {
     const { house, path, tree, docks } = kit(b);
-    house(6, 8, THATCH, 1);
-    house(7, 8, THATCH, 1);
-    attempt(() => b.garden(5, 9, 7, 9));
-    path([6, 7], [6, 5]);
-    let z = 6;
-    while (z > 0 && b.ground(6, z) > 0) z--;
-    docks(6, z - 1, 6, z);
-    // The fold by the cottage, and a wall over the down.
-    each(9, 8, 11, 10, (x, zz) => {
-      if (zz === 8) attempt(() => b.wallEdge(x, zz, 'N'));
-      if (zz === 10 && x !== 10) attempt(() => b.wallEdge(x, zz, 'S'));
-      if (x === 11) attempt(() => b.wallEdge(x, zz, 'E'));
+    house(8, 11, [5, 3], 2);
+    house(9, 11, [5, 3], 1);
+    attempt(() => b.garden(6, 11, 7, 11));
+    path([8, 10], [8, 6]);
+    let z = 7;
+    while (z > 0 && b.ground(8, z) > 0) z--;
+    docks(8, z - 1, 8, z);
+    // The fold by the cottage, open to the north.
+    each(12, 11, 15, 13, (x, zz) => {
+      if (zz === 13) attempt(() => b.wallEdge(x, zz, 'S'));
+      if (zz === 11 && x !== 13) attempt(() => b.wallEdge(x, zz, 'N'));
+      if (x === 12) attempt(() => b.wallEdge(x, zz, 'W'));
+      if (x === 15) attempt(() => b.wallEdge(x, zz, 'E'));
     });
-    for (let x = 4; x <= 20; x++) if (x !== 11 && x !== 12) attempt(() => b.wallEdge(x, 14, 'N'));
-    for (const [x, zz] of [[4, 11], [5, 12], [19, 8], [20, 9], [19, 16], [8, 18]] as const) tree(x, zz);
+    for (let x = 14; x <= 20; x++) attempt(() => b.wallEdge(x, 8, 'N'));
+    for (const [x, zz] of [[5, 12], [6, 13], [7, 14], [10, 15], [18, 14], [17, 15], [16, 16], [8, 16], [11, 17], [13, 16]] as const) tree(x, zz);
     return [];
   });
-  return { ...p, middle: { x: 12, z: 12 } };
+  return {
+    ...p,
+    middle: { x: 12, z: 12 }, lit: [{ x: 12, z: 12, r: 12 }],
+    things: [{ kind: 'hay', x: 10.6, z: 11.5 }, { kind: 'hay', x: 11.4, z: 12.5 }, { kind: 'boat', x: 6.5, z: 6.7, yaw: 2.8, look: 2 }, { kind: 'stack', x: 21.8, z: 7.2, look: 0 }],
+    flock: [[11.5, 8.5], [12.8, 9.3], [14, 8.6], [15.3, 9.5], [16.5, 8.7], [13.5, 10.2], [12.4, 6.8], [14.6, 6.5], [16.2, 7], [11, 9.8], [13.5, 12.4], [14.4, 11.7], [17.5, 9.6]],
+    shepherd: { x: 10.4, z: 8.6 },
+    gleams: [{ x: 8.5, z: 3.2, long: 2, wide: 0.5 }],
+  };
 }
 
 /** The wood, 22 across: trees from the beach to the top, a landing cut in them, the woodcutter's cabin and his path. */
@@ -99,7 +124,7 @@ export function wood(): NearPlace {
     });
     return [];
   });
-  return { ...p, middle: { x: 11, z: 12 } };
+  return { ...p, middle: { x: 11, z: 12 }, lit: [{ x: 11, z: 12, r: 12 }], things: [{ kind: 'logs', x: 11.5, z: 6.4, yaw: Math.PI }, { kind: 'boat', x: 7.4, z: 5.4, yaw: 2.7, look: 4 }], gleams: [{ x: 11.5, z: 1.6, long: 2.2, wide: 0.45 }] };
 }
 
 /** The old hall, 20 across: an arch still up over its steps, one wall with its windows, the feet of the columns. */
@@ -126,7 +151,7 @@ export function hall(): NearPlace {
     for (const [x, z] of [[4, 9], [5, 12], [15, 12], [16, 10], [9, 15], [12, 16], [5, 7]] as const) tree(x, z);
     return [];
   });
-  return { ...p, middle: { x: 10, z: 10 } };
+  return { ...p, middle: { x: 10, z: 10 }, lit: [{ x: 10, z: 10, r: 11 }], things: [{ kind: 'boat', x: 7.6, z: 4.6, yaw: 2.7, look: 7 }] };
 }
 
 /** The reef and its little light, 16 across: low rock awash, one stack, the light and a landing for the keeper's boat. */
@@ -142,5 +167,10 @@ export function reef(): NearPlace {
     each(8, 4, 8, 6, (x, z) => void attempt(() => b.block('dock', x, 0, z)));
     return [];
   }, () => true);
-  return { ...p, middle: { x: 8, z: 8 } };
+  return {
+    ...p,
+    middle: { x: 8, z: 8 }, lit: [{ x: 8, z: 8, r: 9 }],
+    things: [{ kind: 'stack', x: 12.6, z: 9.6, look: 2 }, { kind: 'stack', x: 2.6, z: 6.4, look: 1 }, { kind: 'afloat', x: 9.8, z: 4.8, yaw: 0.1, look: 6 }],
+    gleams: [{ x: 8.5, z: 3.4, long: 3, wide: 0.45 }],
+  };
 }

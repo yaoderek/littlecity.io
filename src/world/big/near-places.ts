@@ -13,7 +13,32 @@ import type { EdgeKind, FloorKind } from '@/core/kinds';
 import type { Block } from '@/core/world';
 import { turnXZ, type Place } from './places';
 
+/** A small thing of a town's or an island's that no block draws: a net on its poles, a rack of fish, the crane. Drawn by src/life/lights/towns/dress. */
+export interface NearThing {
+  kind: 'nets' | 'rack' | 'crane' | 'boat' | 'afloat' | 'smokehouse' | 'goods' | 'hay' | 'logs' | 'lamp' | 'stack';
+  /** Where it stands on the recipe's own map (columns, halves for a column's middle), and the way it faces (0: south, +z). */
+  x: number;
+  z: number;
+  yaw?: number;
+  /** How long (bays), and which of its looks. */
+  n?: number;
+  look?: number;
+}
+
 export interface NearPlace extends Place {
+  /** Its lighthouse's lamp (columns on its own map, y in world units): the light seen of it from far over the sea. */
+  lamp?: { x: number; y: number; z: number };
+  /** Rounds of its own light: what of it lies past a town's own clearing (a rock over a footbridge), or a whole island. */
+  lit?: readonly { x: number; z: number; r: number }[];
+  things?: readonly NearThing[];
+  /** Lamplight on the water by night: a road of light from (x, z) out to the north, so long and so wide. */
+  gleams?: readonly { x: number; z: number; long: number; wide: number }[];
+  /** Sheep, each about a column. */
+  flock?: readonly (readonly [number, number])[];
+  /** Where the shepherd stands among them. */
+  shepherd?: { x: number; z: number };
+  /** The warm light it lies in at dusk: over a column, so high (world units), so far. */
+  glow?: { x: number; y: number; z: number; reach: number };
   /** Its middle on its own map (a town's light stands there). */
   middle: { x: number; z: number };
   /** (A town) Where its banner's pole stands: a column and the level of its foot. */
@@ -53,9 +78,26 @@ export function turnToward(dx: number, dz: number): number {
   return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0;
 }
 
+/** Where a recipe was laid: what the town's life needs to find its things again (./towns.ts `WorldTown.laid`). */
+export interface LaidAt {
+  kind: string;
+  turn: number;
+  /** Where its own column 0, 0 lies. */
+  x: number;
+  z: number;
+}
+/** A point of a recipe's own map (columns, not whole) on the big map. */
+export function laidPoint(at: LaidAt, x: number, z: number): { x: number; z: number } {
+  const A = nearPlace(at.kind).across;
+  let a = x, b = z;
+  for (let q = 0; q < at.turn; q++) [a, b] = [A - b, a];
+  return { x: a + at.x, z: b + at.z };
+}
+
 /** A place turned: its land on its own map as it will lie, and how its cells and edges move onto the big map. */
 export interface Laid {
   kind: string;
+  at: LaidAt;
   w: number;
   height: Uint8Array;
   material: Uint8Array;
@@ -85,6 +127,7 @@ export function layNear(kind: string, turn: number, lx = 0, lz = 0): Laid {
   };
   return {
     kind,
+    at: { kind, turn, x: lx, z: lz },
     w: A,
     height,
     material,

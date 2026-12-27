@@ -15,7 +15,7 @@ function sailingIn(kit: SceneKit): SceneKit['look'] {
   const { st, state } = kit, t = st.g.plan.towns[0];
   if (!t) return kit.look;
   st.field.look(Math.round(t.x), Math.round(t.z), SEEN);
-  st.e.addSeaLight({ id: 'haverstock', x: t.x, z: t.z, reach: SEEN });
+  st.e.addSeaLight({ id: `hail:${t.id}`, x: t.x, z: t.z, reach: SEEN });
   st.look();
   const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
   const toward = Math.atan2(t.berth.z - t.z, t.berth.x - t.x);

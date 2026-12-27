@@ -30,7 +30,7 @@ import { mendQuote } from '@/life/lights/raid/defence.system';
 import type { TownView } from '@/render/api';
 import { columnIndex, inColumnBounds, keyX, keyZ, setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
-import { allyLight, FIRE_REACH, lightsOf, maskOf, mayBuild, townLight, type Light, type LightField, type LightMask } from '@/empire/light';
+import { allyLight, FIRE_REACH, lightsOf, maskOf, mayBuild, townLights, type Light, type LightField, type LightMask } from '@/empire/light';
 import { t } from '@/i18n';
 import { loadContentLines } from '@/i18n/content';
 import { standingLights } from '@/empire/lights/lighthouses/goals';
@@ -447,9 +447,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   guarded('lighthouses', () => empire.setLighthouses(boot.plan.lighthouses ?? []));
   let shapeNow = shape;
   let current = world;
-  const addGreat = (l: Light): void => {
-    if (great.some((g) => g.id === l.id)) return;
-    great.push(l);
+  const addGreat = (...ls: Light[]): void => {
+    const more = ls.filter((l) => !great.some((g) => g.id === l.id));
+    if (!more.length) return;
+    great.push(...more);
     lights = lightsNow(current, shapeNow);
     field.setLights(lights);
   };
@@ -487,7 +488,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     for (const t of towns) {
       if (townsLit.has(t.id) || !field.seen(Math.round(t.x), Math.round(t.z))) continue;
       townsLit.add(t.id);
-      addGreat(allyLight(townLight(t), joined.has(t.id)));
+      addGreat(...townLights(t).map((l) => allyLight(l, joined.has(t.id))));
     }
   };
   lightTowns();
@@ -497,9 +498,11 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     joined.add(p.town);
     const t = towns.find((x) => x.id === p.town);
     if (!t) return;
-    const i = great.findIndex((g) => g.id === `town:${t.id}`);
-    if (i >= 0) great[i] = allyLight(great[i]!, true);
-    else great.push(allyLight(townLight(t), true));
+    for (const l of townLights(t)) {
+      const i = great.findIndex((g) => g.id === l.id);
+      if (i >= 0) great[i] = allyLight(great[i]!, true);
+      else great.push(allyLight(l, true));
+    }
     townsLit.add(t.id);
     lights = lightsNow(current, shapeNow);
     field.setLights(lights);
