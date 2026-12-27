@@ -180,6 +180,12 @@ try {
           const a = performance.now();
           if (t !== last) { fr.push({ at: a, gap: fr.length ? t - last : 0, page: 0 }); last = t; }
           f(t);
+          // (When a struck wonder's fall goes on: smoother frames are no gain if it comes down later.)
+          const c = window.__lc?.falling?.coming?.at(-1), now = c ? `fall ${c.phase}${c.fall.cutting ? '' : ' (cut'}${c.fall.cutting ? '' : c.fall.drawn.length >= c.fall.stones.length ? ', drawn)' : ')'}` : '';
+          if (now !== window.__fall) { window.__fall = now; if (now) window.__say(now); }
+          // (And when the town on show was another: what a blast did to it.)
+          const town = window.__lc?.falling?.shape;
+          if (town && town !== window.__town) { window.__town = town; (window.__towns ??= []).push(performance.now()); }
           fr[fr.length - 1].page += performance.now() - a;
         });
       });
@@ -204,10 +210,13 @@ try {
       }
       if (!m.settle) console.log(`\n(${name}: the loader gone ${((performance.now() - opened) / 1000).toFixed(1)} s after the address)`);
       const from = await page.evaluate(() => performance.now()), crowd = others(1);
+      // (--at 3.5,5: pictures by the way, so many seconds in. Not beside a timing: each holds the page up.)
+      const views = String(flags.at ?? '').split(',').filter(Boolean).map((t) => wait(Number(t) * 1000).then(() => page.screenshot({ path: path.join(String(flags.shots ?? '.context'), `${name}-${flags.label ?? 'end'}-${t}.png`) })));
       await m.run(page, cdp);
+      await Promise.all(views);
       // (The profile's clock is the machine's, the page's is laid on it by a call seen on both.)
       const mark = await page.evaluate(function slowFramesMark() { const a = performance.now(); while (performance.now() - a < 12); return a; });
-      const { fr, said } = await page.evaluate(() => ({ fr: window.__fr, said: window.__said }));
+      const { fr, said, towns } = await page.evaluate(() => ({ fr: window.__fr, said: window.__said, towns: window.__towns ?? [] }));
       const profile = flags.bare ? null : (await cdp.send('Profiler.stop')).profile;
       if (flags.shots) { fs.mkdirSync(String(flags.shots), { recursive: true }); await page.screenshot({ path: path.join(String(flags.shots), `${name}-${flags.label ?? 'end'}.png`) }); }
       const also = Math.max(crowd, others(1)), seen = fr.filter((f) => f.at >= from), slow = seen.filter((f) => f.gap > 30);
@@ -215,6 +224,7 @@ try {
       console.log(`\n### ${name} run ${run + 1}: ${seen.length} frames, over 33 ms: ${slow.length}, over 50: ${count(45)}, over 66: ${count(62)}; worst ${slow.map((f) => f.gap).sort((a, b) => b - a).slice(0, 8).map((x) => x.toFixed(0)).join(' ') || 'none'}${also > 0 ? `  !! ${also} other browser(s) ran` : ''}`);
       for (const e of new Set(errors)) console.log(`  THREW ${e}`);
       console.log(`  ${said.map(([t, s]) => `${((t - from) / 1000).toFixed(1)} ${s}`).join(' | ')}`);
+      console.log(`  the town another at: ${towns.filter((t) => t >= from).map((t) => ((t - from) / 1000).toFixed(1)).join(' ')}`);
       kept.push({ name, run, also, slow: slow.map((f) => [((f.at - from) / 1000).toFixed(2), Math.round(f.gap)]) });
       console.log(`  all: ${slow.map((f) => `${((f.at - from) / 1000).toFixed(1)}s ${f.gap.toFixed(0)}`).join(', ')}`);
       if (profile) {
