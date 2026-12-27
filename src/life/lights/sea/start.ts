@@ -55,7 +55,7 @@ import { raidHulls, seaKeep } from '@/life/lights/raid/keep';
 import { raidsOf } from '@/life/raid/raids';
 import { joltShip } from '@/life/lights/fighting/blast/hit';
 import type { Job } from '@/empire/jobs/types';
-import { areasOf } from '@/world/big/areas';
+import { AREA_CELL, areasOf } from '@/world/big/areas';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
 import { seaWay } from '@/empire/voyage/sea-way';
@@ -432,14 +432,24 @@ export function startSea(host: SeaHost): Sea {
   // (Sea 49) The chart's areas, discovered as she sails into them (./areas).
   if (host.field.open) {
     const map = areasOf(plan);
+    let shares: number[] | null = null;
     show.areas = {
       map,
       open: (columns, a, b) => void host.field.open!(columns, a, b),
+      // (One look over the whole chart, however many areas are asked about: a column in each of the squares they are kept on.)
       share(i) {
-        const all = map.columns(i, 0, 0).at;
-        let n = 0;
-        for (let k = 0; k < all.length; k += 7) if (host.field.seen(all[k]! % plan.size, Math.floor(all[k]! / plan.size))) n++;
-        return (n * 7) / Math.max(1, all.length);
+        shares ??= (() => {
+          const n = map.list.map(() => 0), all = map.list.map(() => 0);
+          for (let z = 2; z < plan.size; z += AREA_CELL)
+            for (let x = 2; x < plan.size; x += AREA_CELL) {
+              const a = map.at(x, z);
+              if (a < 0) continue;
+              all[a]!++;
+              if (host.field.seen(x, z)) n[a]!++;
+            }
+          return n.map((q, k) => q / Math.max(1, all[k]!));
+        })();
+        return shares[i] ?? 0;
       },
     };
   }

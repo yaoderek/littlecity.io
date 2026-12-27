@@ -6,9 +6,7 @@
 // its hover tag alone. Read a few times a second, placed every frame while the map is open. Nothing here is saved.
 //
 // (World 08) A guarded place (an outpost, an armed watchtower, a raider camp) is always marked: a red dot and what it
-// is under its name till it is taken or done, then a gold dot. Each region with a table has its name written large
-// over its block, in ink, or in her gold once the region is hers (the conquest rules' `region:<id>`, ../fighting/
-// conquest): the wash there says the same.
+// is under its name till it is taken or done, then a gold dot.
 //
 // (World 11) A lookout tower is marked once it has seen her (../fighting/towers): a red dot and its people's name
 // ("Red Sails lookout"), a gold dot once it is taken.
@@ -16,14 +14,15 @@
 // (World 16; Derek, 2026-12-20: "The red sails indicators show even when you haven't even discovered them yet.") Only
 // what she has found: a place once she has explored the ground round it (the light field's own record, through the
 // sea's `seen`; src/render/maplabels.ts `placeFound`), its chart bought or it named, or done or taken; a guarded
-// place or a lookout the same (never before). A region's name once any of its block was explored or a place in it
-// marked. Every name is laid with the map's others (src/render/maplabels.ts): none over another or a mark, the least
+// place or a lookout the same (never before). Every name is laid with the map's others (src/render/maplabels.ts): none over another or a mark, the least
 // hiding first. Home's name is handed to the map's renderer here (`nameHome`).
+//
+// (Sea 49) The large names are the areas', each once she has discovered it: a region's name is its area's, in her gold
+// once the region is hers (the conquest rules' `region:<id>`, ../fighting/conquest).
 
 import { contentOf } from '@/empire/lights/shared/content';
 import places from '@/empire/lights/places/places.rules';
 import { t } from '@/i18n';
-import { BLOCK } from '@/world/big/chart';
 import { REGIONS } from '@/world/big/regions';
 import type { WorldPlace } from '@/world/big/places';
 import conquest, { regionConquest } from '../fighting/conquest/conquest.rules';
@@ -66,8 +65,8 @@ interface Mark {
   label: HTMLElement | null;
   w: number;
   h: number;
-  /** A region's name (centred over its block) or a place's (beside its dot). */
-  region: boolean;
+  /** An area's name (over its middle), not a place's (beside its dot). */
+  area: boolean;
   /** Ranked as (src/render/maplabels.ts RANK). */
   rank: number;
   shown: string;
@@ -79,18 +78,6 @@ interface State {
   marks: Mark[];
   key: string;
   readIn: number;
-  /** Regions she has found (never lost). */
-  regions: Set<string>;
-}
-
-/** Columns between the samples of a region's block when looking for any of it explored. */
-const REGION_STEP = 8;
-
-/** A region found: any of its block explored (sampled every REGION_STEP columns). */
-export function regionFound(block: readonly [number, number], seen: (x: number, z: number) => boolean): boolean {
-  const x0 = block[0] * BLOCK, z0 = block[1] * BLOCK;
-  for (let z = z0 + REGION_STEP / 2; z < z0 + BLOCK; z += REGION_STEP) for (let x = x0 + REGION_STEP / 2; x < x0 + BLOCK; x += REGION_STEP) if (seen(x, z)) return true;
-  return false;
 }
 
 function layerOf(st: State): HTMLElement | null {
@@ -118,36 +105,17 @@ function read(st: State, layer: HTMLElement): void {
   const over = (p: WorldPlace): boolean => !!api && (api.done(p.id) || api.taken(p.id) || (lookout(p) && !!watch?.taken(p.id)));
   // (World 16) Only what she has found: explored round it, or marked (a chart bought, a hermit's word), or hers.
   const list = api ? api.all().filter((p) => api.marked(p.id) || over(p) || placeFound(p, seen)) : [];
-  const hers = REGIONS.map((r) => !!won?.isWon(regionConquest(r.id)));
-  REGIONS.forEach((r, i) => {
-    if (st.regions.has(r.id)) return;
-    if (hers[i] || list.some((p) => p.region === r.id) || regionFound(r.block, seen)) st.regions.add(r.id);
-  });
-  const shownRegions = REGIONS.filter((r) => st.regions.has(r.id));
+  const hers = new Set(REGIONS.filter((q) => won?.isWon(regionConquest(q.id))).map((q) => `area:${q.id}`));
   // (Sea 44) The racers' dock, once she has come upon it.
   const dock = !!empire && !!contentOf(empire, races)?.seen;
   // (Sea 49) The areas discovered, each name large over its middle; the town, the fort or the house of that name says it no more.
   const areas = areasOnMap(empire);
   writtenLarge(areas?.named.map((a) => a.name) ?? []);
-  const key = `${areas?.count ?? ''}${dock ? 'races|' : ''}` + list.map((p) => `${p.id}:${over(p) ? 1 : 0}`).join('|') + `/${hers.join(',')}/${shownRegions.map((r) => r.id).join(',')}`;
+  const key = `${areas?.count ?? ''}${dock ? 'races|' : ''}` + list.map((p) => `${p.id}:${over(p) ? 1 : 0}`).join('|') + `/${[...hers].join(',')}`;
   if (key === st.key) return;
   st.key = key;
   for (const m of st.marks) m.el.remove();
-  st.marks = shownRegions.map((r) => {
-    const i = REGIONS.indexOf(r);
-    const el = document.createElement('div');
-    el.dataset.ui = 'region-mark';
-    el.dataset.region = r.id;
-    el.dataset.hers = hers[i] ? '1' : '0';
-    el.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0';
-    el.innerHTML =
-      `<span class="lc-chain-label" style="left:0;top:0;transform:none;font-size:17px;letter-spacing:0.06em;` +
-      `font-style:italic;color:${hers[i] ? GOLD : '#3a2f2a'};opacity:${hers[i] ? 1 : 0.62}"></span>`;
-    const label = el.querySelector<HTMLElement>('.lc-chain-label')!;
-    label.textContent = cap(t(`${r.id}.name`));
-    layer.append(el);
-    return { id: `region:${r.id}`, x: r.title?.x ?? r.block[0] * BLOCK + BLOCK / 2, z: r.title?.z ?? r.block[1] * BLOCK + BLOCK / 2, el, label, w: 0, h: 0, region: true, rank: RANK.region, shown: '' };
-  });
+  st.marks = [];
   for (const a of areas?.named ?? []) {
     const el = document.createElement('div');
     el.dataset.ui = 'area-mark';
@@ -155,8 +123,9 @@ function read(st: State, layer: HTMLElement): void {
     el.innerHTML = '<span class="lc-chain-label" style="left:0;top:0;transform:none;font-size:19px;font-weight:700;letter-spacing:0.03em"></span>';
     const label = el.querySelector<HTMLElement>('.lc-chain-label')!;
     label.textContent = a.name;
+    if (hers.has(a.id)) label.style.color = GOLD;
     layer.append(el);
-    st.marks.push({ id: a.id, x: a.x, z: a.z, el, label, w: 0, h: 0, region: true, rank: RANK.area, shown: '' });
+    st.marks.push({ id: a.id, x: a.x, z: a.z, el, label, w: 0, h: 0, area: true, rank: RANK.area, shown: '' });
   }
   layer.querySelector('.lc-area-count')?.remove();
   if (areas) {
@@ -176,7 +145,7 @@ function read(st: State, layer: HTMLElement): void {
     const label = el.querySelector<HTMLElement>('.lc-chain-label')!;
     label.textContent = raceLines.line('race.dock');
     layer.append(el);
-    st.marks.push({ id: 'race-dock', x: DOCK.x, z: DOCK.z, el, label, w: 0, h: 0, region: false, rank: RANK.town, shown: '' });
+    st.marks.push({ id: 'race-dock', x: DOCK.x, z: DOCK.z, el, label, w: 0, h: 0, area: false, rank: RANK.town, shown: '' });
   }
   for (const p of list) {
     const el = document.createElement('div');
@@ -196,19 +165,19 @@ function read(st: State, layer: HTMLElement): void {
     const tg = el.querySelector('.lc-place-tag');
     if (tg && tag) tg.textContent = t(tag);
     layer.append(el);
-    st.marks.push({ id: p.id, x: p.x, z: p.z, el, label: el.querySelector<HTMLElement>('.lc-chain-label'), w: 0, h: 0, region: false, rank: p.signature ? RANK.town : RANK.place, shown: '' });
+    st.marks.push({ id: p.id, x: p.x, z: p.z, el, label: el.querySelector<HTMLElement>('.lc-chain-label'), w: 0, h: 0, area: false, rank: p.signature ? RANK.town : RANK.place, shown: '' });
   }
 }
 
-/** A mark's name's places (CSS pixels, about the screen): a place's beside its dot, a region's over its middle, a row up or down. */
+/** A mark's name's places (CSS pixels, about the screen): a place's beside its dot, an area's over its middle, a row or two up or down. */
 function placesOf(m: Mark, x: number, y: number): Box[] {
-  if (m.region) return (m.rank === RANK.area ? [0, 1, -1, 2, -2] : [0, -1, 1]).map((k) => ({ x: x - m.w / 2, y: y - m.h / 2 + k * (m.h + 4), w: m.w, h: m.h }));
+  if (m.area) return [0, 1, -1, 2, -2].map((k) => ({ x: x - m.w / 2, y: y - m.h / 2 + k * (m.h + 4), w: m.w, h: m.h }));
   return besideMark({ x: x - DOT / 2 - 2, y: y - DOT / 2 - 2, w: DOT + 4, h: DOT + 4 }, m.w, m.h, 1);
 }
 
 export default defineSystem<State>({
   id: 'lights.place-marks',
-  create: (ctx) => ({ stage: ctx.stage, layer: null, marks: [], key: '', readIn: 0, regions: new Set() }),
+  create: (ctx) => ({ stage: ctx.stage, layer: null, marks: [], key: '', readIn: 0 }),
   update(st, dt) {
     if (typeof document === 'undefined') return;
     const map = onPage('lc-lights-map');
@@ -242,7 +211,7 @@ export default defineSystem<State>({
       }
       if (x < -200 || y < -60 || x > W + 200 || y > H + 60) continue;
       const at = placesOf(m, x, y);
-      if (!m.region) boxes.push({ x: x - DOT / 2 - 2, y: y - DOT / 2 - 2, w: DOT + 4, h: DOT + 4 });
+      if (!m.area) boxes.push({ x: x - DOT / 2 - 2, y: y - DOT / 2 - 2, w: DOT + 4, h: DOT + 4 });
       asks.push({ id: m.id, rank: m.rank, at });
       const k = labelChoice(m.id);
       const b = k === undefined ? null : at[k];

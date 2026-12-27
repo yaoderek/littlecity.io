@@ -28,12 +28,21 @@ Send part 1 with the near sea first, with a strip of pictures of the moment, bef
 
 ## Result
 ### Part 1, the near sea (2026-12-26, branch `yaoderek/sea-49-areas`)
-- **Areas:** eight in the near sea (`src/world/big/areas.ts`): Home, each survivor town, the Red Sails' fort, the Great Lighthouse's ruin, and two islands with names of their own. Each island lies whole in one. Beyond the near sea there is no area yet.
+- **Areas:** eight in the near sea (`src/world/big/areas.ts`): Home, each survivor town, the Red Sails' fort, the Great Lighthouse's ruin, and two islands with names of their own. Each island lies whole in one. (Part 2 lays the rest.)
 - **The moment** (`src/life/lights/sea/areas/`): as ordered. "In a fight" is: somebody has fired at her in the last eight seconds, or a great fight is up. A foe only near does not hold it back (the first build waited for that, and she had sailed right past Haverstock).
 - **Home's own area** opens as she first takes a helm: no name, no gold, and it is not counted in what makes the town earn more.
-- **Pay:** `AREA` in `pay.ts`. The seven of the near sea come to 4,900 in the scenes' world (five at 500, two at 1,200).
+- **Pay:** `AREA` in `pay.ts`. The near sea's seven are of the first two waters.
 - **Growth:** `REACH_PAYS.area` 0.1 an area, joined to 0.2 a town or a lighthouse. The tag says "2 areas, 1 town: ×1.4".
 - **Map:** the name large over the area; a town, fort or house of the same name says it no more. "2 of 8 areas" at the corner of both maps.
 - **Older saves:** an area of which 12% was seen counts as been in; all paid in one sum, said once, poured from her fire.
 - A wreck or ruin in an opened area is drawn at once, but "Found!" comes only as she sails up to it.
 - Scene `new-area`; pictures and frame times by `src/life/lights/sea/testing/new-area.mjs`.
+
+### Parts 1 to 3, the whole chart and the numbers (2026-12-26)
+- **Areas:** 45 in all, no column of the chart in none. Past the near sea they are laid by hand (`FAR` in `src/world/big/areas.ts`): a wonder's and a region's have the names they had, the rest plain old-sounding ones (Greycrown, Blackreach, Saltmere, Skerrywatch ...). An Empire on the oldest layout (landing 1 to 3) has its near sea alone.
+- **Pay:** the director's rule: whatever boat gets there is paid in full at once: 500, 1,200, 2,000, 3,500, 6,000 by its water. 122,800 in all.
+- **Older saves:** one that has part 1's areas already is looked through again for the outer ones: what she had been in is paid in one sum, said once.
+- **Map:** a region's name is its area's now, written only once she has discovered it (it came up at the first glimpse before); in gold once the region is won. "Your town earns more" is darker, larger, on a soft pool of paper, and up in a quarter of a second.
+- **Numbers:** the tables are in `docs/studio/economy/README.md`. The last voyage comes earlier than the aim (4.2 h in the model, not over 5); only prices or Blocks would move it.
+- Scene `new-area-far`: a galleon off the Grey Court's waters.
+- **Still to come:** the gold on the water, and one thing worth stopping for on each island.

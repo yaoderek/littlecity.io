@@ -91,3 +91,23 @@ Field squares cost a Block for each 4 up to 16, for each 2 up to 64, then one ea
 
 Home is over the 60% aimed at late in a planned town; the director let it stand (2026-12-25): what a town pays grows with her reach, so she still has to sail.
 **The lever, if the late game runs too fast:** what the late earners pay (`RATE.exchange` 0.4 and `RATE.mint` 0.8, then `glassworks` 0.25), since by then most of a town's gold is theirs. A step of 4% or lower ceilings hardly change anything.
+
+## New area discovered (Sea 49, 2026-12-26)
+Derek: gold is annoying to get. The chart lies in 45 named areas (`src/world/big/areas.ts`); sailing into one pays once, by its water, whatever ship she comes in (the director: one rule, no cap by ship; what guards far water is the danger there), and makes every building that sells pay a tenth more (`AREA` in `sea/pay.ts`, `REACH_PAYS.area`). Prices, Blocks and raids stay. `python3 docs/studio/economy/model.py` prints this at its end.
+
+| Water | Home's | 2nd | 3rd | 4th | 5th |
+|---|---|---|---|---|---|
+| An area pays | 500 | 1,200 | 2,000 | 3,500 | 6,000 |
+
+All of them together: 122,800. The first five minutes at sea bring 556 beside the first area's 500 (294 before), of which the small gold on the water (`FLOATING` in the model, built next) is about half.
+
+| She sails 60%, "some roads" | Cog | Frigate | Galleon | Ironclad | Last voyage | Home's share |
+|---|---|---|---|---|---|---|
+| Before | 14 min | 36 min | 1.4 h | 3.1 h | 5.5 h | 44, 48, 55, 57, 63% |
+| With areas and gold on the water | 11 min | 32 min | 1.2 h | 2.7 h | 4.2 h | 30, 32, 50, 53, 59% |
+| The same, planned town | 11 min | 32 min | 1.1 h | 2.5 h | 4.0 h | up to 68% |
+| The same, she sails 35% | 12 min | 32 min | 1.3 h | 2.8 h | 4.8 h (6.6 h before) | up to 72% |
+
+**One early dash** through far water in the first boat (the best route, nothing stopping her: 54,500 gold in ten minutes, 78,000 in fifteen): frigate to galleon still takes 30 to 33 minutes (38 without it), the galleon stands at 58 min to 1.2 h. Blocks hold that stretch, not gold, so a lower ladder hardly moves it and the ladder stands. Such a dash does bring the ironclad to 2.1 to 2.2 h.
+
+**Outside the aim:** the last voyage comes at 4 to 5 h, not over 5. At half the ladder it is 4.2 to 4.4 h, and lower late earners (`RATE.exchange` 0.5, `RATE.mint` 0.4) move it by minutes: more gold buys workshops sooner, and Blocks were what the late game waited for. Only prices or Blocks would bring it back. The model's planner wastes no minute; a player is slower.

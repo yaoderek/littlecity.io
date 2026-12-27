@@ -2,13 +2,13 @@
 // have a label, and when you've discovered it and zoom out, you should be able to see the label of that area").
 //
 // Three things write names over the map: the view's own marks (./mapmarks.ts: home, finds, towns, forts), the chain's
-// rings (src/ui/lights/finds.ts) and the chart's places and regions (src/life/lights/places/marks.show.ts). Each hands
+// rings (src/ui/lights/finds.ts) and the chart's places and areas (src/life/lights/places/marks.show.ts). Each hands
 // its names and the boxes of its marks here every frame the map shows (`publishLabels`); the view's marks, drawn
 // last in the frame, lay them all at once (`resolveLabels`), and each reads back where its names go (`labelChoice`).
 //
 // A name asks for a few places beside its mark (`at`, in order: right of it, then left, …); the first that covers no
-// mark and no name laid before it is taken. Names are laid by rank: home, then the wonders and lighthouses, then the
-// towns and the foes' homes, then the regions, then the rest: when the map is crowded, the least of them hides first.
+// mark and no name laid before it is taken. Names are laid by rank: the areas, home, then the wonders and lighthouses, then the
+// towns and the foes' homes, then the rest: when the map is crowded, the least of them hides first.
 // Nothing is moved about by the frame: the same view lays the same names.
 //
 // `seenNear` is the one rule for what she has found (the light field's explored ground: the mist's own record).
@@ -30,7 +30,7 @@ export interface LabelAsk {
 }
 
 /** Ranks: home and the wonders over the towns over the rest (Derek's order for a crowded map). */
-export const RANK = { area: -0.5, home: 0, wonder: 1, town: 2, foe: 2, region: 3, place: 4, find: 5 } as const;
+export const RANK = { area: -0.5, home: 0, wonder: 1, town: 2, foe: 2, place: 4, find: 5 } as const;
 
 /** Pixels kept clear round a name. */
 export const LABEL_PAD = 2;

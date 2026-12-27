@@ -50,7 +50,7 @@ const PLACE: ByStage = [100, 220, 450, 1000, 2000];
 /** A creature of the sea beaten (or helped), by its water. */
 const BEAST: ByStage = [50, 130, 350, 900, 2200];
 
-/** (Sea 49) An area of the chart discovered, once each, by how far it lies from home. */
+/** (Sea 49) An area of the chart discovered, once each, by how far it lies from home: whatever ship she comes in, in full. */
 export const AREA: ByStage = [500, 1200, 2000, 3500, 6000];
 
 export const PAY = {
