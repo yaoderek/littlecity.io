@@ -3487,7 +3487,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
   /** (Platform 33) What is drawn once behind the loader (./first-draws.ts), and until when the loader waits for it. */
   let firsts: FirstDraws | null = null;
-  let firstsTill = 0;
+  let firstsTill = 0, firstsAt = 0;
   /** Asked for, and not begun: the page's shaders are not what they will be until the mist is laid. */
   let firstsAsked: { hover: boolean } | null = null;
   /** A triangle of nothing laid out as the pools' geometry is, to be drawn with any of the town's materials. */
@@ -3542,7 +3542,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       add('piece', town(ghostMaterial), g);
       page('piece page', ghostComposite);
     }
-    return out;
+    // (Platform 36) The loader waits for what the first moments may show and no more: the town's own, and the eye's where the
+    // opening's film is to come. It waited for all twenty, one to three seconds of a town that was there to be played.
+    const now = new Set(['caps', 'beams', 'piece', 'piece page', ...(stormCode ? ['eye sky', 'eye town', 'eye movers', 'eye caps', 'eye mist', 'eye page', 'eye beams'] : [])]);
+    for (const d of out) if (!now.has(d.name)) d.later = true;
+    return out.sort((a, b) => Number(a.later ?? false) - Number(b.later ?? false));
   };
 
   let drawCalls = 0;
@@ -3980,7 +3984,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (firstBuild === 'building' && now - firstAsked >= 2 * FIRST_WAIT_MS) firstBuild = 'done';
       // (Platform 33) ... and for what is drawn once before it is needed: each of these stood the game still later on.
       if ((firsts || firstsAsked) && !firstsTill) firstsTill = now + FIRST_DRAWS_MS;
-      const yes = starting === null && firstBuild !== 'building' && ((!firstsAsked && (!firsts || firsts.done())) || now > firstsTill);
+      const yes = starting === null && firstBuild !== 'building' && ((!firstsAsked && (!firsts || firsts.done(true))) || now > firstsTill);
       // (Once the shell has been told so, the loader is gone: a first dressing after that builds whole, as it is seen.)
       if (yes) shownYet = true;
       return yes;
@@ -4570,7 +4574,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         mark('ground');
       }
       // (Platform 33) The next of what is drawn once ahead of its time: under this frame's own picture.
-      if (firsts && !firsts.done()) firsts.step();
+      // (Platform 36: what can wait, one now and then once she is looking.)
+      if (firsts && !firsts.done() && (!shownYet || ++firstsAt % 12 === 0)) firsts.step();
       surfaceUniforms.uSlab.value = TERRAIN.slabRadius;
       const eyeCamera = lens ? perspCamera : camera;
       // (Platform 33) From here the pools draw only what this eye sees (./cull.ts); the grounding picture above is of everything.
