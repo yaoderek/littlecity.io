@@ -7,6 +7,7 @@ import type { LifeStage } from '@/life/api';
 import type { HelmLight } from '@/empire/jobs/helm';
 import type { Voyage } from '@/empire/voyage/voyage';
 import type { AreaMap } from '@/world/big/areas';
+import type { WorldPlan } from '@/world/big/empire-world';
 import type { LightPlace } from '@/world/big/near-lights';
 import type { RescueRocks } from './rescue/lay';
 
@@ -78,6 +79,8 @@ export interface SeaShow {
    * whether she had sailed in one before (./areas/sailed.ts). Left out: none here.
    */
   areas?: { readonly map: AreaMap; open(columns: Uint32Array, a: number, b: number): void; been(i: number): boolean };
+  /** (Sea 51) The ordinary islands, each with one thing on it (./ashore), and home's fire. Left out: none in this world. */
+  isles?: { readonly list: NonNullable<WorldPlan['isles']>; readonly home: { x: number; z: number } };
   /** (Sea 49) A new area's name stands on the view: no film begins. */
   discovering?: boolean;
   /** (Slice 06) A foe near her is firing now: no film begins (../films/calm.ts). */

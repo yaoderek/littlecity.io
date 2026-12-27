@@ -28,6 +28,7 @@ import { fly, place } from '@/life/motion/pose';
 import { seaLayer } from '@/life/page';
 import gunRules from '../acts/gun.rules';
 import { Fx } from '../acts/gun.show';
+import areaLines from '../areas/areas.lines';
 import areaRules from '../areas/areas.rules';
 import { areaName } from '../areas/names';
 import { seenOnScreen } from '../eye';
@@ -98,6 +99,7 @@ const M: Mat4 = new Array<number>(16).fill(0);
 
 /** What it is and what it does, in a few words. */
 export function wordsOf(t: Thing, area: (i: number) => string): { name: string; what: string } {
+  if (t.kind === 'gold') return { name: areaLines.line('areas.gold', { n: t.n.toLocaleString() }), what: '' };
   if (t.kind === 'map' || t.kind === 'chart') return { name: lines.line(`wrecks.${t.kind}`), what: lines.line(`wrecks.${t.kind}-what`, { name: t.kind === 'chart' ? area(t.area) : '' }) };
   if (t.kind === 'rare') return { name: lines.line(`wrecks.${t.id}`), what: lines.line(`wrecks.${t.id}-what`) };
   if (t.id === 'firework' || t.id === 'spear') {
@@ -115,7 +117,7 @@ function write(r: Raised, area: (i: number) => string): HTMLElement | null {
   el.setAttribute('role', 'status');
   const ui = document.querySelector<HTMLElement>('.lc-ui');
   if (ui) el.style.fontFamily = getComputedStyle(ui).fontFamily;
-  for (const [cls, text] of [['name', w.name], ['what', w.what], ...(r.how === 'full' ? [['note', lines.line('wrecks.full')]] : [])] as const) {
+  for (const [cls, text] of [['name', w.name], ...(w.what ? [['what', w.what] as const] : []), ...(r.how === 'full' ? [['note', lines.line('wrecks.full')]] : [])] as const) {
     const d = document.createElement('div');
     d.className = `lc-find-${cls}`;
     d.textContent = text;
@@ -132,7 +134,7 @@ function glint(st: State, x: number, y: number, z: number, size: number, life = 
 // ── the full ones ──
 
 /** How high her deck lies over the water: the near sea's are hulls on a reef, the chart's are built. */
-const deck = (id: string): number => (/^wreck-\d/.test(id) ? SEA_Y + 0.55 : 0.8);
+const deck = (w: Standing): number => w.y ?? (/^wreck-\d/.test(w.id) ? SEA_Y + 0.55 : 0.8);
 
 function stepLoads(st: State, api: Wrecks, sea: SeaShow, her: { x: number; z: number; heading: number }, dt: number, s: number, ghost: boolean): void {
   const seen = (w: Standing): boolean => sea.seen?.(Math.floor(w.x), Math.floor(w.z)) ?? true;
@@ -147,14 +149,14 @@ function stepLoads(st: State, api: Wrecks, sea: SeaShow, her: { x: number; z: nu
   for (const w of near) {
     if (st.loads.some((l) => l.w.id === w.id)) continue;
     const seed = hash(0x50a, w.id);
-    st.loads.push({ w, h: st.stage.spawnMesh(loadMesh(w.ship), place(w.x, deck(w.id), w.z, (seed % 628) / 100, 1.05)), gull: capFor(1, 1, 0) ? new SeaGull(st.stage, seed) : null, glint: (seed % 20) / 10 });
+    st.loads.push({ w, h: st.stage.spawnMesh(loadMesh(w.ship), place(w.x, deck(w), w.z, (seed % 628) / 100, 1.05)), gull: capFor(1, 1, 0) ? new SeaGull(st.stage, seed) : null, glint: (seed % 20) / 10 });
   }
   for (const l of st.loads) {
     l.gull?.wheel(l.w.x, l.w.z, dt, { sits: false, wide: 1.1, lift: 2.2 }, rough());
     if ((l.glint -= dt) > 0) continue;
     l.glint = GLINT;
     // (Larger the further off she is: a spark on the water, wherever it is seen from.)
-    glint(st, l.w.x, deck(l.w.id) + 1.5, l.w.z, 0.9 + Math.min(4, far(l.w) * 0.034), 1.1);
+    glint(st, l.w.x, deck(l.w) + 1.5, l.w.z, 0.9 + Math.min(4, far(l.w) * 0.034), 1.1);
   }
   const lit = ghost && mapK() < 0.5 ? api.standing.filter((w) => far(w) < 420).sort((a, b) => far(a) - far(b)).slice(0, 6) : [];
   while (st.ghosts.length > lit.length) st.ghosts.pop()!.release();

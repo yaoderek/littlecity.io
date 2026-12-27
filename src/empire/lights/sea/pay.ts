@@ -76,6 +76,8 @@ export const PAY = {
     /** Greenhaven's welcome. */
     welcome: { gold: share(PLACE, 1.5), blocks: 0 },
   },
+  /** (Sea 51) The chest on an ordinary island's shore (src/life/lights/sea/ashore), once each, by its water. */
+  ashore: share(PLACE, 0.6),
   /** (Home 35) A ruin mended, by its water: what mending costs, and what lay under it (a third of an ordinary trip). */
   ruins: { cost: [5, 12, 25, 50, 80] as ByStage, gold: share(TRIP.gold, 1 / 3) },
   /** What a mended ruin gives for good: Blocks a minute (the Water Mill), gold a second (the Glasshouse, the Arena). A help beside the sea's pay, not a living. */

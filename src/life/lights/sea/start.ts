@@ -436,6 +436,7 @@ export function startSea(host: SeaHost): Sea {
   // Her masthead lamp is lit once she is mended (./boat.system.ts).
   const show: SeaShow = { voyage, wreck: lies, brailed: false, lit: empire.boat.repaired, seen: (x, z) => host.field.seen(Math.floor(x), Math.floor(z)) };
   if (plan.lightPlaces) show.lightPlaces = plan.lightPlaces;
+  if (plan.isles) show.isles = { list: plan.isles, home: plan.landing.fire };
   // (Sea 49) The chart's areas, discovered as she sails into them (./areas).
   if (host.field.open) {
     const map = areasOf(plan);

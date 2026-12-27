@@ -76,6 +76,15 @@ function chart(b: MeshBuilder): void {
   for (let i = 0; i < 5; i++) sheet(-0.24 + i * 0.09, -0.19 + i * 0.09, 0.42 + i * 0.045, 0.46 + i * 0.045, 0.034);
 }
 
+/** (Sea 51) A sack of gold, its neck open and coins heaped in it. */
+function purse(b: MeshBuilder): void {
+  b.with({ color: '#c79a62', pattern: PATTERN.none, ink: 'sack' }, () => b.lathe([[0, 0], [0.4, 0.03], [0.58, 0.26], [0.56, 0.52], [0.38, 0.78], [0.3, 0.86], [0.42, 1.02], [0.3, 0.98]], { segments: 16 }));
+  b.with({ color: '#8f5f34', pattern: PATTERN.none, ink: 'cord' }, () => b.lathe([[0.3, 0.8], [0.35, 0.83], [0.35, 0.88], [0.3, 0.91]], { segments: 14 }));
+  b.setPattern(airborne(PATTERN.glow)).setInk('coins');
+  for (const [x, y, z, a, c] of [[0, 1.02, 0, 0.3, '#f6c945'], [0.16, 1.05, 0.1, 1.1, '#ffd96a'], [-0.17, 1.04, 0.06, 2, '#eeb52f'], [0.03, 1.08, -0.16, 0.8, '#ffd96a'], [-0.05, 1.17, 0.02, 1.7, '#f6c945']] as const)
+    b.at(compose(translation(x, y, z), rotationY(a), rotationX(0.9)), () => b.setColor(c).lathe([[0, -0.03], [0.17, -0.03], [0.17, 0.03], [0, 0.03]], { segments: 14 }));
+}
+
 const own = (key: string, draw: (b: MeshBuilder) => void): MeshData =>
   cached(`wreck-thing:${key}`, () => {
     const b = new MeshBuilder({ ink: `wreck-thing-${key}` });
@@ -87,6 +96,7 @@ const net = (): MeshData => own('net', (b) => bundle(b, '#d9cba6', '#8a7a5e', '#
 /** Its key (a drawing each), and the drawing. */
 export function thingMesh(t: Thing): { key: string; mesh: MeshData } {
   if (t.kind === 'map') return { key: 'map', mesh: scrollMesh() };
+  if (t.kind === 'gold') return { key: 'gold', mesh: own('gold', purse) };
   if (t.kind === 'chart') return { key: 'chart', mesh: own('chart', chart) };
   if (t.kind === 'rare') return { key: t.id, mesh: t.id === 'goldnet' ? own('goldnet', (b) => bundle(b, '#f4c84e', '#b57a16', '#fff0b0')) : rareMesh(t.id) };
   const id = t.id;
