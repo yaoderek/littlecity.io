@@ -69,6 +69,8 @@ interface State {
   /** The stops built over (looked at again as the world changes). */
   built: Set<string>;
   drawn: Drawn[];
+  /** Come into view and not drawn yet, the nearest first: one a frame (an archipelago's, all in one, were a frame of 83 ms). */
+  due: Stop[];
   asked: string | null;
   look: number;
   n: number;
@@ -181,7 +183,7 @@ function step(st: State, d: Drawn, done: boolean, her: { x: number; z: number } 
 export default defineSystem<State>({
   id: 'lights.sea.ashore',
   order: -5,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), shape: null, built: new Set(), drawn: [], asked: null, look: 0, n: 0 }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), shape: null, built: new Set(), drawn: [], due: [], asked: null, look: 0, n: 0 }),
   sync(st, next) {
     st.shape = next.shape;
     st.look = 0;
@@ -199,8 +201,10 @@ export default defineSystem<State>({
       st.built = new Set(near.filter((q) => overBuilt(shape, q)).map((q) => q.id));
       const list = near.filter((q) => !st.built.has(q.id)).sort((a, b) => far(a) - far(b)).slice(0, capFor(9, 7, 5));
       st.drawn = st.drawn.filter((d) => list.includes(d.q) || void away(d));
-      for (const q of list) if (!st.drawn.some((d) => d.q === q)) st.drawn.push(draw(st, q, api.done(q.id)));
+      st.due = list.filter((q) => !st.drawn.some((d) => d.q === q));
     }
+    const next = st.due.shift();
+    if (next) st.drawn.push(draw(st, next, api.done(next.id)));
     const wind = st.drawn.length ? signals.wind(FOCUS.x, FOCUS.z) : null;
     for (const d of st.drawn) step(st, d, api.done(d.q.id), her, far(d.q), dt, signals.time.seconds, wind!);
     // What E does here, while she is by it.
