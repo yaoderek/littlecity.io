@@ -137,7 +137,7 @@ export const firecracker: BoatDrawing = {
       for (let i = 0; i < 4; i++) {
         const k = (i + 1) % 4, quad: Vec3[] = [corners[i]!, corners[k]!, low[k]!, low[i]!];
         b.polygon(quad);
-        b.polygon([...quad].reverse());
+        b.polygon([...quad].reverse().map(([x, y, zz]): Vec3 => [x, y - 0.02, zz]));
       }
     });
     // Her mast, its battens' lines, and the lanterns.
