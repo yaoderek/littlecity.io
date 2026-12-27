@@ -11,9 +11,10 @@
 # has died is taken over. Slots are shared by every worktree: /tmp/lc-turn/<pool>/<n>.
 set -u
 pool="${1:?pool: gpu or heavy}"; shift
-if [ "$pool" = alone ]; then exec "$0" gpu env LC_TURN_POLL=0.2 "$0" gpu "$@"; fi
+# (Those who want to be alone stand in a line of their own first: two of them with one gpu slot each would wait for each other.)
+if [ "$pool" = alone ]; then exec "$0" line "$0" gpu env LC_TURN_POLL=0.2 "$0" gpu "$@"; fi
 poll="${LC_TURN_POLL:-3}"; unset LC_TURN_POLL
-case "$pool" in gpu) slots=2 ;; heavy) slots=2; export VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-3}" ;; *) echo "turn.sh: unknown pool '$pool'" >&2; exit 2 ;; esac
+case "$pool" in gpu) slots=2 ;; line) slots=1 ;; heavy) slots=2; export VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-3}" ;; *) echo "turn.sh: unknown pool '$pool'" >&2; exit 2 ;; esac
 dir="/tmp/lc-turn/$pool"; mkdir -p "$dir"
 mine=""
 release() { [ -n "$mine" ] && rm -rf "$mine"; }
