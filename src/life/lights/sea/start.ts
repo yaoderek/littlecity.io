@@ -55,7 +55,8 @@ import { raidHulls, seaKeep } from '@/life/lights/raid/keep';
 import { raidsOf } from '@/life/raid/raids';
 import { joltShip } from '@/life/lights/fighting/blast/hit';
 import type { Job } from '@/empire/jobs/types';
-import { AREA_CELL, areasOf } from '@/world/big/areas';
+import { areasOf } from '@/world/big/areas';
+import { sailedIn } from './areas/sailed';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
 import { seaWay } from '@/empire/voyage/sea-way';
@@ -196,7 +197,7 @@ export interface SeaHost {
   state: Record<string, unknown>;
   empire: Empire;
   /** The light field (the Light owner's LightField). */
-  field: { open?(columns: ArrayLike<number>, a: number, b: number): boolean; look(x: number, z: number, radius?: number): boolean; seen(x: number, z: number): boolean; readonly version: number };
+  field: { open?(columns: ArrayLike<number>, a: number, b: number): boolean; look(x: number, z: number, radius?: number): boolean; seen(x: number, z: number): boolean; clear?(x: number, z: number): boolean; readonly version: number };
   jobs: EmpireJobs;
   /** Where the wreck lies on the beach (the town's beach.ts), or null. */
   wreck: WreckPose | null;
@@ -433,24 +434,13 @@ export function startSea(host: SeaHost): Sea {
   // (Sea 49) The chart's areas, discovered as she sails into them (./areas).
   if (host.field.open) {
     const map = areasOf(plan);
-    let shares: number[] | null = null;
+    let sailed: boolean[] | null = null;
     show.areas = {
       map,
       open: (columns, a, b) => void host.field.open!(columns, a, b),
-      // (One look over the whole chart, however many areas are asked about: a column in each of the squares they are kept on.)
-      share(i) {
-        shares ??= (() => {
-          const n = map.list.map(() => 0), all = map.list.map(() => 0);
-          for (let z = 2; z < plan.size; z += AREA_CELL)
-            for (let x = 2; x < plan.size; x += AREA_CELL) {
-              const a = map.at(x, z);
-              if (a < 0) continue;
-              all[a]!++;
-              if (host.field.seen(x, z)) n[a]!++;
-            }
-          return n.map((q, k) => q / Math.max(1, all[k]!));
-        })();
-        return shares[i] ?? 0;
+      been(i) {
+        sailed ??= sailedIn(map, plan.size, (x, z) => host.field.seen(x, z), (x, z) => host.field.clear?.(x, z) ?? false);
+        return sailed[i] ?? false;
       },
     };
   }

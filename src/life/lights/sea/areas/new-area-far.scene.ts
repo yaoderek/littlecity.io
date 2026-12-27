@@ -24,7 +24,7 @@ export default defineScene({
     if (!at) return kit.look;
     // (The near sea and the waters she lies in are hers already: the next is the one found.)
     const map = areasOf(kit.st.g.plan), cell = key(Math.floor(at.x), 0, Math.floor(at.z)), here = map.at(at.x, at.z);
-    contentOf(kit.st.e, areas)?.begin(map, (i) => (i < NEAR_AREAS || i === here ? 1 : 0), cell);
+    contentOf(kit.st.e, areas)?.begin(map, (i) => (i < NEAR_AREAS || i === here), cell);
     const [dx, dz] = directionOf(at.heading);
     return helmScene(kit, 'new-area-far', ['galleon'], at, { x: at.x + dx * 60, z: at.z + dz * 60 }, { hull: 2, guns: 2, sails: 1 }, 30)?.look ?? kit.look;
   },
