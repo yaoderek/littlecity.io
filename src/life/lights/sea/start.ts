@@ -730,6 +730,14 @@ export function startSea(host: SeaHost): Sea {
   const waits: { news: string | null; lines: PassLine[] } = { news: null, lines: [] };
   const announceNow = helm.announce.bind(helm);
   helm.announce = (title) => void (glider.on ? (waits.news = title) : announceNow(title));
+  /** She has come down (on that ship of hers): seen to outside the helm's own step, which it may end. */
+  let cameDown: { on: string | null } | null = null;
+  const afterFlight = (): void => {
+    const c = cameDown;
+    cameDown = null;
+    // (Her ship went down while she flew: she takes the one she came down on, or the nearest with her; none, and the town has her.)
+    if (c && host.jobs.frame.active === 'helm' && contentOf(empire, gliderRules)?.gone(voyage.craft) && !helmOfNext(c.on)) host.jobs.frame.leave();
+  };
   const sayWaited = (): void => {
     const { news, lines } = waits;
     waits.news = null;
@@ -759,8 +767,7 @@ export function startSea(host: SeaHost): Sea {
     home: (landedOn) => {
       if (host.jobs.frame.escapeFirst === recall) host.jobs.frame.escapeFirst = escapeThen;
       setAloft(empire, false);
-      // (Her ship went down while she flew: she takes the ship she came down on, or the nearest with her; none, and the town has her.)
-      if (contentOf(empire, gliderRules)?.gone(voyage.craft) && host.jobs.frame.active === 'helm' && !helmOfNext(landedOn)) host.jobs.frame.leave();
+      cameDown = { on: landedOn };
     },
   });
   /** Where warm air rises over roofs: home, the survivor towns, and the chart's own places as large as a town. */
@@ -2172,6 +2179,7 @@ export function startSea(host: SeaHost): Sea {
       fuse.step(flownNow);
       glider.tick(dt);
       pips.step(glider.on);
+      if (cameDown && !glider.on) afterFlight();
       if (flies !== clearSky) {
         // (In flight nothing is on the picture but the flight: ./missile/missile.css. Only the missile's own lines pass.)
         clearSky = flies;
