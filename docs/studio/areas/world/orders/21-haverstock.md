@@ -64,3 +64,10 @@ fifth lighthouse stands on; that light goes first to the town that has one (`lig
 
 **The ruins** (`finds.ts`). With two composed towns some starts had room for one or two of the three ruins near home. What is wanting now goes on the
 same islands a second time, then on the Red Sails' bare lands, then on the far side of the home island.
+
+**Cost, landing 13 beside 14** (as above). Frame 16.7 ms both; page memory 162 to 164 MB of heap; making the world the same (eight starts, 18.9 and 19.0 s
+in all); opening 5.7 to 7.4 s and 6.0 to 7.4 s, too uneven to tell apart. Start 23 takes 7 to 9.5 s to make from landing 13 on (1.8 at 12): World 23's to look at.
+
+**Checked.** 16 starts: Penmarsh and its three islands laid, six ships tied at either town's pier and each away again, the harbour light at Penmarsh. 80
+starts: all nine ruins. Seen: day, dusk, the missile's blast (it breaks, smokes and burns; worst frame 33 ms), the map from afar and near.
+Firstlight may stand within its own light of a town, as it always could; the town's ground is still refused ("This is their town.").
