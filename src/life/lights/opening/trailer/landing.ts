@@ -65,9 +65,11 @@ export function toGame(l: Laid, e: Eye, aspect: number): EyePose {
 }
 const wide = (aspect: number): number => (aspect < 1.15 ? Math.min(1.7, Math.sqrt(1.15 / aspect) * 1.06) : 1);
 
+/** When the builder's own view takes over (the beach's clock then: OPENING.length - TURNED): nothing of the eye's own drift may be left by it. */
+const TURNS = FILM.length - 0.32;
 /** The game's own view of her on the sand, still going round her the way it came, and nearer, until it lifts to the town (as the game's eye). */
 export function resting(s: Shore, flip: boolean, t: number): EyePose {
-  const b = beachAt(t), g = s.eye(Math.max(b, beachAt(FILM.sand))), h = s.her(b), go = flow([[FILM.touch, 0], [FILM.down, 1], [FILM.length - 0.9, 0]], t, 0.4) * smooth(FILM.length, FILM.length - 0.6, t), a = go * 0.21 * (flip ? 1 : -1), near = 1 - 0.14 * go;
+  const b = beachAt(t), g = s.eye(Math.max(b, beachAt(FILM.sand))), h = s.her(b), go = flow([[FILM.touch, 0], [FILM.down, 1], [FILM.length - 0.9, 0]], t, 0.4) * smooth(TURNS - 0.1, TURNS - 1.7, t), a = go * 0.21 * (flip ? 1 : -1), near = 1 - 0.14 * go;
   if (go < 1e-4) return g;
   const x = (g.eye[0]! - h.x) * near, z = (g.eye[2]! - h.z) * near, c = Math.cos(a), n = Math.sin(a);
   return { ...g, eye: [h.x + x * c + z * n, g.eye[1]! + 0.25 * go, h.z - x * n + z * c], yaw: g.yaw + a / DEG };
