@@ -428,7 +428,7 @@ function nearWorld(seed: number, opts: { nations?: boolean; landing: NearShape }
  * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
  * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 13;
+export const LANDING = 12;
 /**
  * How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its
  * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders), 5 (World 06: as 4 on the wide
