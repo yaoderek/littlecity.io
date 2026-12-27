@@ -22,7 +22,7 @@ export const LANDS_CLEARED = 110;
  * Her ship in open water as near (x, z) as a hull fits (with no land within OPEN, where there is such water), her bow toward (tx, tz); the mist cleared and the water lit
  * round her. Null: no water within reach.
  */
-export function helmIn(kit: SceneKit, id: string, x: number, z: number, tx: number, tz: number): { x: number; z: number; zoom: number; on: 'boat' } | null {
+export function helmIn(kit: SceneKit, id: string, x: number, z: number, tx: number, tz: number, cleared = LANDS_CLEARED): { x: number; z: number; zoom: number; on: 'boat' } | null {
   const { st, state } = kit;
   const { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
   const h = st.g.terrain.height;
@@ -41,8 +41,8 @@ export function helmIn(kit: SceneKit, id: string, x: number, z: number, tx: numb
           pz = z + r * Math.sin(a);
         const heading = headingOf(tx - px, tz - pz);
         if (!hullFits(solid, px, pz, heading) || (pass === 0 && !open(px, pz))) continue;
-        st.field.look(Math.floor(px), Math.floor(pz), LANDS_CLEARED);
-        st.e.addSeaLight({ id: `lands:${id}`, x: Math.floor(px), z: Math.floor(pz), reach: LANDS_CLEARED });
+        st.field.look(Math.floor(px), Math.floor(pz), cleared);
+        st.e.addSeaLight({ id: `lands:${id}`, x: Math.floor(px), z: Math.floor(pz), reach: cleared });
         st.look();
         state.voyage = { x: px, z: pz, heading };
         // (Her bow stays on the land: no wonder near takes the helm's eye for its first look round.)
