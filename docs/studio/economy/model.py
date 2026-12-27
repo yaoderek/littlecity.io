@@ -11,6 +11,8 @@ STAGES = [ # name           trip haul   town  buys(name)                 gold   
     ('Galleon fleet',       10,  12000, 130, 'Ironclad',                  80000,  1200,  30000, 700),
     ('Ironclad fleet',      12,  30000, 180, 'the last voyage',           200000, 2500,  60000, 1200),
 ]
+# (Home 41) Before the first stage: the first stall alone earns this a minute, and the mend of the beached boat costs this.
+FIRST_STALL, MEND = 17, 25
 BASE = 2.0                    # Blocks a minute with the first works
 def work_cost(n): return 100 * 1.17 ** n   # gold for one more Block a minute, the n-th
 # (Home 38) What a trip really brings, from what lies in the world (seed 7, counted from the rules, 2026-12-25), by water 1 to 5.
@@ -189,3 +191,4 @@ if __name__ == '__main__':
     with49('some roads, now'); with49('some roads, sails 35%, now', sail=.35)
     STAGES[:], ONCE, FIND = old
     print('a first trip of five minutes:', round((sum(sailed(0)) - RAFT[0]) * 5 / 4 + 5 * PIECES * FLOATING[0]), 'gold (as it was:', round(sum(sailed(0)) * 5 / 4), '), and each area', AREA[0])
+    print(f'\nHome 41. The mend of the first boat: {MEND} gold, {MEND / FIRST_STALL:.1f} min of the first stall (at 50 gold: {50 / FIRST_STALL:.1f} min)')

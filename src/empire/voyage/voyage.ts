@@ -289,6 +289,8 @@ export interface Voyage {
   relight(): 'far' | 'held' | 'done' | null;
   /** May this beacon be relit from here now (the bubble shows)? */
   offersRelight(): boolean;
+  /** (Home 41) A lighthouse still dark lies within so many columns of her: what she came for, before anything else is said. */
+  darkNear(within: number): boolean;
   /** (Lighthouses 10) She is at a place at once (the nearest open water her hull fits), lying still, whatever she was about. False: no water there, or she cannot now. */
   travel(at: { x: number; z: number; heading: number }): boolean;
   /** A beacon already burning. */
@@ -1288,6 +1290,10 @@ export function createVoyage(host: VoyageHost): Voyage {
     },
     isLit(id) {
       return rules.finds().relit.includes(id);
+    },
+    darkNear(within) {
+      const lit = rules.finds().relit;
+      return finds.some((f) => f.kind === 'beacon' && !lit.includes(f.id) && Math.hypot(f.x + 0.5 - boat.x, f.z + 0.5 - boat.z) <= within);
     },
     offersRelight() {
       const f = reachedFirst();
