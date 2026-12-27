@@ -18,15 +18,16 @@ interface P2 {
 
 /** Milliseconds a slice may take, columns between looks at the clock. */
 const SLICE = { ms: 1, each: 128 } as const;
-/** A straight and a slant step. A step's cost is times 3 beside something solid, times 2 a column off it. */
-const STRAIGHT = 5, SLANT = 7, BESIDE = 3, NEAR = 2;
+/** A straight and a slant step. Beside something solid a step costs many times as much (a gap no hull has room in is gone round), a column off it twice. */
+const STRAIGHT = 5, SLANT = 7, BESIDE = 12, NEAR = 2;
+const SHUT = 99;
 /** More than any step costs: the open columns wait in this many heaps, by cost. */
 const RINGS = SLANT * BESIDE + 1;
 /** Columns past the nearest water to a place that are its shore too, how far from it water is looked for. */
 const SHORE = 5, INLAND = 48;
-/** Half her breadth with room (columns) on a line to a turning; how much longer (columns) the way by the one kept may be. */
-const ROOM = 1.4, KEEP = 8;
-/** A turning nearer than this (columns) is looked past without the room: she lies hard by a shore. */
+/** Room to either side (columns) on a line to a turning, and the least of it; how much longer (columns) the way by the one kept may be. */
+const ROOM = 2.2, HULL = 0.8, KEEP = 8;
+/** A turning nearer than this (columns) is looked past with room for her hull alone: she lies hard by a shore. */
 const LEAST = 6;
 /** How far a place may move (columns) before the way to it is laid again. */
 export const MOVED = 10;
@@ -37,7 +38,7 @@ export class GoalWay {
   private readonly n = SIZE_X;
   /** Each column's way to the place, plus one (0: not come to). New arrays take no memory where they are not written. */
   private readonly cost = new Int32Array(SIZE_X * SIZE_X);
-  /** What a step into a column costs (times), 9: solid, 0: not looked at yet. */
+  /** What a step into a column costs (times), SHUT: solid, 0: not looked at yet. */
   private readonly ground = new Uint8Array(SIZE_X * SIZE_X);
   private readonly rings: number[][] = Array.from({ length: RINGS }, () => []);
   private now = 0;
@@ -59,13 +60,13 @@ export class GoalWay {
     this.shores.sort((a, b) => a.d - b.d);
   }
 
-  /** What a step into a column costs, times: 1 to 3; 9: no way. */
+  /** What a step into a column costs, times; SHUT: no way. */
   private times(c: number): number {
     const had = this.ground[c]!;
     if (had) return had;
     const x = (c % this.n) + 0.5, z = Math.floor(c / this.n) + 0.5;
     let t = 1;
-    if (this.solid(x, z)) t = 9;
+    if (this.solid(x, z)) t = SHUT;
     else for (let r = 1; r <= 2 && t === 1; r++) for (let k = 0; k < 8 && t === 1; k++) if (this.solid(x + DX[k]! * r, z + DZ[k]! * r)) t = r === 1 ? BESIDE : NEAR;
     return (this.ground[c] = t);
   }
@@ -106,7 +107,7 @@ export class GoalWay {
           const xx = x + DX[k]!, zz = z + DZ[k]!;
           if (xx < 0 || zz < 0 || xx >= n || zz >= n) continue;
           const m = xx + zz * n, t = this.times(m);
-          if (t === 9) continue;
+          if (t === SHUT) continue;
           const to = this.now + (k < 4 ? STRAIGHT : SLANT) * t, had = this.cost[m]!;
           if (!had || to + 1 < had) this.put(m, to);
         }
@@ -175,7 +176,7 @@ export class GoalWay {
     }
     c = this.along(her, c, ROOM);
     const m = this.middle(c);
-    if (Math.hypot(m.x - her.x, m.z - her.z) < LEAST) c = this.along(her, c, 0);
+    if (Math.hypot(m.x - her.x, m.z - her.z) < LEAST) c = this.along(her, c, HULL);
     this.turning = c;
     return this.middle(c);
   }
