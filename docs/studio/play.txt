@@ -4,6 +4,8 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+harbour | NEW: home by night | Trees you can tell apart, and soft lighthouse beams. Wait for dark.
+upside-down | NEW: clearer sky by the wonders | No more grey slabs of cloud overhead.
 set-sail | NEW: a pin that knows the way | Take the helm and follow the pin: it leads round the land, not over it.
 dock-guide | NEW: your first dock | Click anywhere on a pale square.
 first-launch | NEW: your first ship | Her card first, then the hand.
@@ -188,7 +190,6 @@ colossus | The Colossus | The wonder up close.
 world-tree | The World Tree | The wonder up close.
 cathedral | The Drowned Cathedral | The wonder up close.
 floating-isles | The Floating Isles | The wonder up close.
-upside-down | The Upside-Down City | The wonder up close.
 sky-village | The Sky Village | The wonder up close.
 babel | The Babel Spire | The wonder up close.
 great-lighthouse | NEW: the Great Lighthouse, by day | You look up at the whole tower from the water. Shots now burst on towers and leave a mark.
@@ -215,7 +216,6 @@ block-works | The block works | Where Blocks come from.
 factory | The Factory | The biggest workshop.
 great-work | The great works | Big one-time buildings.
 over-the-water | Homes over the water | Building past the shore.
-harbour | A full harbour | Every kind of ship at its berth.
 boats | All ten special boats | Side by side.
 lineup | Every ship you can own | Side by side.
 items-fleet | NEW: five ships changed by boss items | Side by side.
