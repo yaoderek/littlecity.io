@@ -36,7 +36,7 @@ Worst first. Round 1 went out as v174; round 2 is what came since. The tools: `t
 6. The near clouds were not drawn again after a lost graphics context. Found by reading; not yet looked at on the page.
 
 ### Not mended
-- **After a lost graphics context the picture can stay black** but for shadows on the water, with no error (watched for about 4 s). Seen in `kraken` and `world-map-helm` after some twenty random keys, clicks and resizes (`tools/hunt-page.mjs open-sea earning-town kraken glider-night films-seen world-map-helm --seed 5 --with resize,hide,lose`). A loss alone brings the picture back, and so does the same list of acts at an even pace. Cause not found.
+- **After a lost graphics context the picture can stay black for some seconds** but for shadows on the water, with no error. Seen in `kraken`, `world-map-helm` and `glider-night`, in large windows, after random keys, clicks and resizes, not every time (`tools/hunt-page.mjs open-sea earning-town kraken glider-night films-seen world-map-helm --seed 15 --with resize,hide,lose`). The one time it was watched for longer it had come back 10 s on, and a resize turned it black again. A loss alone does not do it. The town is drawn rightly into its own picture; it is the last pass, which lays it on the screen, that gives black. Why is not found.
 
 ### Looked at and not a bug
 - An old save's expedition with a sunk ship on it: it is cleared when the save is opened.
