@@ -430,8 +430,8 @@ export function createInterface(host: InterfaceHost): Interface {
   const givingBack = <T>(act: () => T): T => (lightsUi ? lightsUi.givingBack(act) : act());
   const undoNow = (): void => {
     tally('undo');
-    // In Empire what is done is done: undo reaches the player's own building only (design 6.6).
-    if (mischief.undo()) return;
+    // In Empire what is done is done: undo reaches the player's own building only (design 6.6), while something burns as well.
+    if (!(lightsUi && mischief.active) && mischief.undo()) return;
     if (givingBack(() => handGame.undo())) tutorial.undone();
     else refusedTravel();
   };
@@ -2399,7 +2399,7 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     sync() {
       worldVersion++;
-      undoButton.disabled = !handGame.canUndo && !mischief.active;
+      undoButton.disabled = !handGame.canUndo && (lightsUi !== null || !mischief.active);
       redoButton.disabled = !game.canRedo;
       showTime();
       showSeasons();

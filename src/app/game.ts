@@ -130,7 +130,12 @@ export interface Game {
   forget(): void;
 }
 
-export function createGame(start: GameStart, events: GameEvents): Game {
+/** (Platform 37) `lasting`, Empire: what `amend` did stays done, whatever town an undo or a redo goes to. */
+export interface GameOptions {
+  lasting?: boolean;
+}
+
+export function createGame(start: GameStart, events: GameEvents, { lasting = false }: GameOptions = {}): Game {
   let terrain = start.terrain;
   let resolver: StagedResolver = resolverFor(terrain, start.resolve ?? {});
   let history: History = createHistory(start.world);
@@ -140,10 +145,49 @@ export function createGame(start: GameStart, events: GameEvents): Game {
   let batch: World | null = null;
   /** forget() was called while a batch was open: when it ends, nothing before it can be gone back to. */
   let sealed = false;
+  /**
+   * (Platform 37) `lasting`: every amended edit with the number of the block it was done to, oldest first (`before` of them let
+   * go), and how many there had been when a world was made. A town gone back to is given those since: her shell on a tower, a
+   * fire, a mend she paid for are no steps of hers, and an undo took them back.
+   */
+  let done: { e: Edit; seq: number | undefined }[] = [];
+  let before = 0;
+  const made = new WeakMap<World, number>();
+  const seqIn = (w: World, e: Edit): number | undefined => ('cell' in e ? w.blocks.get(e.cell)?.seq : undefined);
+  const note = (edits: readonly Edit[]): void => {
+    for (const e of edits) done.push({ e, seq: seqIn(world, e) });
+    if (done.length < 4096) return;
+    const oldest = Math.min(...[...history.past, history.present, ...history.future, batch ?? world].map((w) => made.get(w) ?? before));
+    done.splice(0, oldest - before);
+    before = oldest;
+  };
+  let known: { of: World; at: number; is: World } | null = null;
+  const since = (to: World): World => {
+    const at = before + done.length, from = made.get(to) ?? at;
+    if (from >= at) return to;
+    if (known?.of === to && known.at === at) return known.is;
+    let is = to, run: Edit[] = [];
+    const lay = (): void => {
+      if (run.length) is = applyEdits(is, terrain, run).world;
+      run = [];
+    };
+    for (const { e, seq } of done.slice(from - before)) {
+      // (Damage and mending change no block's number, so they go in one.)
+      const alone = e.type !== 'setRuin' && e.type !== 'repair';
+      if (alone) lay();
+      if (seqIn(is, e) !== seq) continue;
+      run.push(e);
+      if (alone) lay();
+    }
+    lay();
+    known = { of: to, at, is };
+    return is;
+  };
 
   const show = (next: World, landed: Edit | null, more?: readonly Edit[]): void => {
     const t = events.took ? performance.now() : 0;
     world = next;
+    if (lasting) made.set(next, before + done.length);
     shape = resolver.update(world);
     if (more) events.show(shape, landed, more);
     else events.show(shape, landed);
@@ -166,11 +210,12 @@ export function createGame(start: GameStart, events: GameEvents): Game {
 
   const step = (next: History): boolean => {
     if (next === history) return false;
-    history = next;
+    history = lasting ? { ...next, present: since(next.present) } : next;
     show(history.present, null);
     return true;
   };
 
+  if (lasting) made.set(world, 0);
   shape = resolver.update(world);
   events.show(shape, null);
   events.changed?.();
@@ -238,11 +283,13 @@ export function createGame(start: GameStart, events: GameEvents): Game {
     amend(edits) {
       const { world: next, applied: n } = applyEdits(world, terrain, edits);
       if (n === 0) return 0;
-      if (batch === null) history = replacePresent(history, next);
+      if (lasting) note(edits);
+      if (batch === null) history = lasting ? { ...history, present: next } : replacePresent(history, next);
       show(next, null);
       return n;
     },
     amendThrough(edits) {
+      if (lasting) return this.amend(edits);
       const was = world, { world: next, applied: n } = applyEdits(world, terrain, edits);
       if (n === 0) return 0;
       const seqOf = (w: World, c: CellKey): number | undefined => w.blocks.get(c)?.seq;
@@ -267,7 +314,10 @@ export function createGame(start: GameStart, events: GameEvents): Game {
     },
     undo: () => batch === null && canUndo(history) && step(undo(history)),
     redo: () => batch === null && canRedo(history) && step(redo(history)),
-    peek: (way) => (batch !== null ? null : way === 'undo' ? (history.past[history.past.length - 1] ?? null) : (history.future[0] ?? null)),
+    peek(way) {
+      const to = batch !== null ? undefined : way === 'undo' ? history.past[history.past.length - 1] : history.future[0];
+      return to ? (lasting ? since(to) : to) : null;
+    },
     preview: (w) => resolver.preview(w),
     ...(resolver.previewSteps ? { previewSteps: (w: World) => resolver.previewSteps!(w), aheadSteps: (edits: readonly Edit[]) => resolver.previewSteps!(applyEdits(world, terrain, edits).world, true) } : {}),
     districtOf: (id) => resolver.districtOf?.(id) ?? null,
@@ -282,6 +332,9 @@ export function createGame(start: GameStart, events: GameEvents): Game {
     restart(next) {
       batch = null;
       sealed = false;
+      done = [];
+      before = 0;
+      known = null;
       terrain = next.terrain;
       resolver = resolverFor(terrain, next.resolve ?? {}, next.plans);
       history = createHistory(next.world);

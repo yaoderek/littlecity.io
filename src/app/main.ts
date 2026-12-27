@@ -554,7 +554,7 @@ const game = createGame(tiered(start), {
     keepVisitedTown();
     autosave.schedule();
   },
-});
+}, { lasting: lightsBoot !== null });
 
 gameNow = game;
 
@@ -872,6 +872,7 @@ const spreading = (run: () => void): void => {
     mischief.editGap = mischiefGap(mischiefCost);
   }
 };
+const lasts = (edits: readonly Edit[]): void => spreading(() => game.amend(edits));
 mischief.connect({
   begin: () => game.begin(),
   apply: (edits) => spreading(() => game.editAll(edits)),
@@ -879,7 +880,8 @@ mischief.connect({
   abort: () => void game.abort(),
   edit: (edits) => spreading(() => game.editAll(edits)),
   amend: (edits) => spreading(() => game.amend(edits)),
-  ...(lightsBoot ? { ready: workedAhead } : {}),
+  // (Platform 37) In Empire what is done is done (design 6.6): no step of hers, and no undo takes it back.
+  ...(lightsBoot ? { ready: workedAhead, begin: () => undefined, end: () => undefined, abort: () => undefined, apply: lasts, edit: lasts } : {}),
 });
 
 /** A different town: life and the signals start over with its seed; the held time of day carries across. */

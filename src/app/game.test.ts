@@ -92,6 +92,29 @@ describe('the game', () => {
     expect(kind()).toBe('longgun');
   });
 
+  test('Empire: what the world did is no step of hers, and stays done whatever town an undo or a redo goes to (Platform 37)', () => {
+    const game = createGame({ world: emptyWorld(3), terrain }, { show: () => undefined }, { lasting: true });
+    const [a, b, tower] = [key(10, 1, 10), key(14, 1, 10), key(20, 1, 10)], ruin = (c: number): number | undefined => game.world.blocks.get(c)?.ruin;
+    game.edit(place(20, 10));
+    game.edit(place(10, 10));
+    game.edit(place(14, 10));
+    game.amend([{ type: 'setRuin', cell: tower, ruin: 3 }, { type: 'setRuin', cell: a, ruin: 2 }]);
+    game.amend([{ type: 'repair', cell: a }, { type: 'setRuin', cell: b, ruin: 1 }]);
+    expect(game.peek!('undo')!.blocks.get(tower)?.ruin).toBe(3);
+    game.undo();
+    expect([ruin(tower), game.world.blocks.has(a), ruin(a), game.world.blocks.has(b)]).toEqual([3, true, undefined, false]);
+    game.redo();
+    expect([ruin(tower), ruin(b)]).toEqual([3, 1]);
+    // (One laid anew where the broken one stood is another block.)
+    game.undo();
+    game.edit(place(14, 10));
+    expect(ruin(b)).toBeUndefined();
+    game.amend([{ type: 'eraseBlock', cell: tower }]);
+    game.undo();
+    game.undo();
+    expect([game.world.blocks.has(tower), game.world.blocks.has(a)]).toEqual([false, false]);
+  });
+
   test('a batch (a Shift-drag run) is one undo step', () => {
     const { game } = setup();
     game.edit(place(8, 8));
