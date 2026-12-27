@@ -546,7 +546,8 @@ function drawFire(st: State, dt: number): void {
       for (let i = 0; i < SMOKE_PUFFS; i++) st.puffs.push({ h: st.stage.spawnMesh(smokePuffMesh(i), HIDDEN), age: i / SMOKE_PUFFS, ox: 0, oz: 0, turn: rand(st.seed, 'smoke', i) * 6.28 });
     }
     if (step === 0) return;
-    const thick = st.lit ? (night ? 0.5 : 0.62) * Math.min(1, st.glowNow * 2) : 0;
+    // (Look 09: thin by night: lit by the sky and not by the flame, they were blue balls before the fire.)
+    const thick = st.lit ? (night ? 0.2 : 0.5) * Math.min(1, st.glowNow * 2) : 0;
     for (const p of st.puffs) {
       p.age += step / SMOKE_LIFE;
       if (p.age >= 1) {

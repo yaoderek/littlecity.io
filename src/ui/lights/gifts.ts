@@ -55,7 +55,7 @@ interface CardSays {
   name(id: number | 'first'): string;
   changed(): void;
   /** The gold is short; or something else will not do, said by the pointer. */
-  short(ev: MouseEvent, at: HTMLElement): void;
+  short(ev: MouseEvent, at: HTMLElement, price: number): void;
   no(ev: MouseEvent, at: HTMLElement, words: string): void;
 }
 
@@ -93,7 +93,7 @@ export function giftRow(e: Empire, ship: number | 'first', kind: string, o: Card
     key += `f${f.on}${f.lost}${dear}`;
     const word = f.lost ? el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: goldText(FIST.price) })]) : act(here);
     pick('fist', FIST_ICON, giftName('fist'), f.lost ? giftLines.line('gift.fist-cast') : says(f.on, here, giftWhat('fist')), word, here, dear, (ev, b) => {
-      if (dear) return o.short(ev, b);
+      if (dear) return o.short(ev, b, FIST.price);
       if (f.lost ? g.castFist(ship) : g.putFist(here ? null : ship)) o.changed();
     });
   }

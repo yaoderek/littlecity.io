@@ -13,7 +13,7 @@ import type { LifeStage } from '@/life/api';
 import type { Empire } from '@/empire/lights-api';
 
 /** The part of the Empire the fire reads (Round A: all of it given by the rules; optional for older fakes). */
-export type FireEmpire = Pick<Empire, 'chapter' | 'night' | 'gold' | 'blocks'> & Partial<Pick<Empire, 'fire' | 'feedFire'>>;
+export type FireEmpire = Pick<Empire, 'chapter' | 'night' | 'gold' | 'blocks'> & Partial<Pick<Empire, 'fire' | 'feedFire' | 'knows'>>;
 
 /** What a tap on the fire offers: building it up for gold, or nothing. */
 export type FireOffer = { kind: 'feed'; price: number; short: boolean } | null;
@@ -27,6 +27,8 @@ export const firstNight = (e: Pick<Empire, 'chapter' | 'night'>): boolean => e.c
  */
 export function fireOffer(e: FireEmpire): FireOffer {
   if (firstNight(e)) return null;
+  // (Home 41) Nothing has a price in gold before the town knows gold.
+  if (e.knows && !e.knows('gold') && !(e.gold > 0)) return null;
   const price = e.fire?.price ?? null;
   if (price === null) return null;
   return { kind: 'feed', price, short: e.gold < price };

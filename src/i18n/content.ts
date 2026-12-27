@@ -2,10 +2,10 @@
 //
 // A file `<name>.lines.ts` beside a piece of content `export default`s `defineLines('<name>', { en, zh, … })`:
 // one object by language (all nine: the type and src/i18n/content.test.ts say so), its keys the content's
-// own, `<name>.<what>` ('driftwood.found'). The Empire's boot (src/app/lights.ts) loads them all
+// own, `<name>.<what>` ('crab.met'). The Empire's boot (src/app/lights.ts) loads them all
 // (`loadContentLines`) and adds them to what `t()` reads; Free build never loads one.
 //
-// The content says its line with `lines.line('driftwood.found', { n })` (the key is checked by the type).
+// The content says its line with `lines.line('crab.met', { n })` (the key is checked by the type).
 // A counted line is `{ one, other }` in English and the language's own forms elsewhere, as in the shared
 // files. `npm run translate` and src/i18n/locales/*.json know nothing of these: a content's lines travel
 // with it, and a key here never stands for a line of the shared files (the shared files are read first).

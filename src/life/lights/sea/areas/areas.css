@@ -5,21 +5,24 @@
 .lc-area.lc-on > * { opacity: 1; transform: none; }
 .lc-area.lc-on .lc-area-name { transition-delay: 0.12s; }
 .lc-area.lc-on .lc-area-gold { transition-delay: 0.5s; }
-.lc-area.lc-on .lc-area-more { transition-delay: 0.85s; }
+.lc-area.lc-on .lc-area-more { transition-delay: 0.6s; transition-duration: 0.25s, 0.7s; }
 .lc-area-new { font-size: 17px; font-weight: 600; letter-spacing: 0.02em; }
 .lc-area-name { font-size: 58px; line-height: 1.12; font-weight: 700; }
 .lc-area-gold { font-size: 24px; font-weight: 700; color: #9a5f06; margin-top: 2px; }
-.lc-area-more { font-size: 16px; font-weight: 600; margin-top: 5px; }
+/* (It comes while the mist is still pale behind it: dark and heavy, up quickly, on a soft pool of paper of its own.) */
+.lc-area-more { font-size: 19px; font-weight: 700; margin: 5px auto 0; width: fit-content; padding: 3px 34px; color: #2b211c; background: radial-gradient(closest-side, rgb(253 250 243 / 0.86), rgb(253 250 243 / 0.6) 60%, rgb(253 250 243 / 0)); }
 @media (max-width: 620px) {
   .lc-area { top: 21%; padding: 0 16px; }
   .lc-area-name { font-size: 40px; }
-  .lc-area-new, .lc-area-more { font-size: 14px; }
+  .lc-area-new { font-size: 14px; }
+  .lc-area-more { font-size: 16px; }
   .lc-area-gold { font-size: 20px; }
 }
 @media (max-height: 520px) {
   .lc-area { top: 13%; }
   .lc-area-name { font-size: 36px; }
-  .lc-area-new, .lc-area-more { font-size: 13px; }
+  .lc-area-new { font-size: 13px; }
+  .lc-area-more { font-size: 15px; }
   .lc-area-gold { font-size: 18px; margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {

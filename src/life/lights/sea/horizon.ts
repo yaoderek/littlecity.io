@@ -15,7 +15,10 @@ import { Drawn, STEP } from '../drawn';
 /** A glow is never under this many pixels tall. */
 export const MIN_TALL = 14;
 /** Columns over which a glow thins away at the end of far sight, and as she comes up to the thing itself. */
-export const THIN = { far: 12, nearFrom: 13, nearTo: 22 } as const;
+// (Look 09: from 22 columns off it still blazed over a town that stood there to be seen, and bleached its roofs.)
+export const THIN = { far: 12, nearFrom: 30, nearTo: 62 } as const;
+/** How much of a glow is left in broad day. */
+const BY_DAY = 0.45;
 
 export interface Standing {
   id: string;
@@ -37,6 +40,8 @@ export interface HorizonView {
   /** Where a world point falls on the picture (CSS pixels), or null behind the eye. */
   project(p: readonly [number, number, number]): [number, number] | null;
   from: { x: number; z: number };
+  /** How dark the hour is, 0 (day) to 1. */
+  dark: number;
   /** Far sight now, columns. */
   sight: number;
   things: readonly Standing[];
@@ -119,7 +124,7 @@ export function createHorizon(layer: HTMLElement): Horizon {
       // Far ones first, so a near glow stands over a far one's halo.
       const order = [...v.things].map((s) => ({ s, d: Math.hypot(s.x - v.from.x, s.z - v.from.z) })).sort((a, b) => b.d - a.d);
       for (const { s, d } of order) {
-        const want = shows(d, Math.max(v.sight, s.sight ?? 0));
+        const want = shows(d, Math.max(v.sight, s.sight ?? 0)) * (BY_DAY + (1 - BY_DAY) * v.dark);
         const was = presence.get(s.id) ?? (time < 0.5 ? want : 0);
         const a = was + (want - was) * Math.min(1, v.dt * 2.2);
         if (a < 0.004 && want <= 0) {
@@ -144,9 +149,9 @@ export function createHorizon(layer: HTMLElement): Horizon {
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       held.wipe(g);
       for (const { x, y, tall: hpx, alpha: a } of last) {
-        const r = Math.max(22, Math.min(90, hpx * 2.2));
+        const r = Math.max(22, Math.min(60, hpx * 2.2));
         halo(x, y + hpx, r * 3.4, r * 0.6, 0.5 * a);
-        glow(x, y + hpx * 0.5, r, 0.95 * a);
+        glow(x, y + hpx * 0.5, r, 0.75 * a);
       }
     },
     clear() {

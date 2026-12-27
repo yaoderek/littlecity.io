@@ -85,6 +85,10 @@
 .lc-belt-touch .lc-belt-pic, .lc-belt-touch .lc-belt-pic svg { width: 27px; height: 27px; }
 .lc-belt-touch .lc-belt-giant { width: 54px; height: 54px; margin-top: -8px; }
 .lc-belt-touch .lc-belt-giant .lc-belt-pic, .lc-belt-touch .lc-belt-giant .lc-belt-pic svg { width: 35px; height: 35px; }
+/* (Platform 35) On its side there is no room over it: they stand before it, clear of the way home. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .lc-belt-touch { right: calc(168px + env(safe-area-inset-right)); bottom: calc(123px + env(safe-area-inset-bottom)); }
+}
 @media (orientation: portrait) {
   .lc-belt-touch { bottom: calc(228px + env(safe-area-inset-bottom)); }
 }

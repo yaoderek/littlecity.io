@@ -86,7 +86,7 @@ export function patrolScene(kit: SceneKit, kinds: readonly string[]): { her: { x
  * her (`id` the cleared light's), `kinds` her ships WRITTEN with `up`, the first at her helm and the rest astern; none:
  * her first boat, its long gun fitted. Null: no water there.
  */
-export function helmScene(kit: SceneKit, id: string, kinds: readonly string[], at0: { x: number; z: number }, toward: { x: number; z: number }, up: Ups): { her: { x: number; z: number; heading: number }; look: SceneKit['look'] } | null {
+export function helmScene(kit: SceneKit, id: string, kinds: readonly string[], at0: { x: number; z: number }, toward: { x: number; z: number }, up: Ups, cleared?: number): { her: { x: number; z: number; heading: number }; look: SceneKit['look'] } | null {
   const { st, state, seed } = kit;
   inTheDay(state);
   const ids = kinds.length ? herShips(kit, kinds, up) : [];
@@ -95,7 +95,7 @@ export function helmScene(kit: SceneKit, id: string, kinds: readonly string[], a
     const pier = homePier(st, seed);
     contentOf(st.e, gun)?.fit({ ...pier, helm: false, berth: pier });
   } else homePier(st, seed);
-  const at = helmIn(kit, id, at0.x, at0.z, toward.x, toward.z);
+  const at = helmIn(kit, id, at0.x, at0.z, toward.x, toward.z, cleared);
   if (!at) return null;
   const v = state.voyage as { x: number; z: number; heading: number };
   const her = { x: v.x, z: v.z, heading: v.heading ?? headingOf(toward.x - at.x, toward.z - at.z) };

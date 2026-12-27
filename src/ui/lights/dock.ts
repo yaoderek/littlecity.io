@@ -70,6 +70,7 @@ import { actTag, type How } from '@/life/lights/tag/tag';
 import homeLines from '@/life/lights/fighting/fleet/homeward.lines';
 import sellRules from '@/life/lights/ships/sell.rules';
 import sellLines from './sell.lines';
+import { shortText } from './short';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
 import { DYED } from '@/parts/actors/ships/empire/canvas';
 import { gearIcon, LOCK } from './gear-icons';
@@ -396,7 +397,7 @@ export function createDockUi(o: {
     if (why === 'gold') {
       shake(gold);
       o.shortGold?.();
-      return o.say(t('Not enough gold'), ev.clientX, ev.clientY);
+      return o.say(shortText(e, upgradePrice(before)?.gold ?? 0), ev.clientX, ev.clientY);
     }
     if (why === 'blocks') {
       shake(blocks);
@@ -578,7 +579,7 @@ export function createDockUi(o: {
         if (r.why === 'gold') {
           shake(b);
           o.shortGold?.();
-          return o.say(t('Not enough gold'), ev.clientX, ev.clientY);
+          return o.say(shortText(e, GEAR[id].price), ev.clientX, ev.clientY);
         }
         if (r.why) {
           shake(b);
@@ -623,10 +624,10 @@ export function createDockUi(o: {
         shake(at);
         o.say(words, ev.clientX, ev.clientY);
       },
-      short: (ev, at) => {
+      short: (ev, at, price) => {
         shake(at);
         o.shortGold?.();
-        o.say(t('Not enough gold'), ev.clientX, ev.clientY);
+        o.say(shortText(o.empire(), price), ev.clientX, ev.clientY);
       },
     });
     const now = `${k}${goes}|g${gift.key}|h${homeKey(ship)}|s${selling === ship ? 1 : 0}`;
@@ -663,7 +664,7 @@ export function createDockUi(o: {
         if (why === 'gold') {
           shake(cost);
           o.shortGold?.();
-          return o.say(t('Not enough gold'), ev.clientX, ev.clientY);
+          return o.say(shortText(o.empire(), price), ev.clientX, ev.clientY);
         }
         if (why) return;
         o.track?.('empire_gear_unlocked', { what: id });
@@ -681,7 +682,7 @@ export function createDockUi(o: {
       if (got.why === 'gold') {
         shake(cost);
         o.shortGold?.();
-        return o.say(t('Not enough gold'), ev.clientX, ev.clientY);
+        return o.say(shortText(o.empire(), price), ev.clientX, ev.clientY);
       }
       if (got.why) return;
       o.track?.('empire_gear_bought', { what: id, fitted: got.fitted ? 1 : 0 });

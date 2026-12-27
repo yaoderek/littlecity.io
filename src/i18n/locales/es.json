@@ -1,7 +1,8 @@
 {
   "This browser will not let the empire be saved, so it lasts only until you close the page.": "Este navegador no deja guardar el imperio, así que solo dura hasta que cierres la página.",
-  "This empire was saved by a newer Little City, so it will not be saved here.": "Este imperio se guardó con un Little City más nuevo, así que aquí no se guardará.",
+  "Your empire could not be read just now. It is safe: reload the page to try again. What you do here is not kept.": "No se pudo leer tu imperio ahora mismo. Está a salvo: recarga la página para volver a intentarlo. Lo que hagas aquí no se guarda.",
   "Your empire could not be opened. It is kept safe, and a new one has begun.": "No se pudo abrir tu imperio. Está guardado a salvo y ha empezado uno nuevo.",
+  "This empire was saved by a newer Little City, so it will not be saved here.": "Este imperio se guardó con un Little City más nuevo, así que aquí no se guardará.",
   "This empire is open in another tab. What you do here is not kept.": "Este imperio está abierto en otra pestaña. Lo que hagas aquí no se guarda.",
   "Little City: A hand-drawn city builder in your browser": "Little City: juego de construir ciudades, dibujado a mano",
   "My towns could not be written just now. The town you are on is still saved.": "No se pudo guardar Mis pueblos ahora mismo. El pueblo en el que estás sigue guardado.",
@@ -321,14 +322,13 @@
   "Sail there": "Navegar hasta allí",
   "Build up the fire for {gold} gold: its light reaches further": "Agranda el fuego por {gold} de oro: su luz llega más lejos",
   "Next": "Siguiente",
-  "A trader is here! Tap the bubble to see what’s for sale.": "¡Ha llegado una comerciante! Toca la burbuja para ver qué vende.",
+  "A trader is here! See what’s for sale.": "¡Ha llegado una comerciante! Mira qué vende.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Saldrán saqueadores de la niebla. Coloca un Cañón junto a la orilla.",
   "{n} more people to house. Boats come to empty homes.": {
     "one": "Falta alojar a {n} persona. Los botes vienen a las casas vacías.",
     "other": "Faltan {n} personas por alojar. Los botes vienen a las casas vacías."
   },
   "Bakery": "Panadería",
-  "No blocks left: fell a tree, discover a building, or buy some": "No quedan bloques: tala un árbol, descubre un edificio o compra algunos",
   "{n} blocks": {
     "one": "{n} bloque",
     "other": "{n} bloques"

@@ -546,16 +546,21 @@ ${STORM_UNDER}
   // (a fan of twenty) round a hair nearer: a dark star of streaks over the sea that flickers as they drift.
   // Written as the far plane it passes the overlay's depth test wherever nothing nearer has been drawn,
   // as before, and never stops another from drawing. Puffs and beams keep their depth.
+#ifdef LIGHT_MIST
+  // (Look 09) Nor does an Empire's smoke: each puff cut off the one behind it at its own rim, a pile of see-through discs.
+  gl_FragDepth = pat == 28 && (vParams.w > 0.0 || vParams.z <= 0.5) ? 1.0 : gl_FragCoord.z;
+#else
   gl_FragDepth = pat == 28 && vParams.w > 0.0 ? 1.0 : gl_FragCoord.z;
+#endif
 #endif
 #if defined(LIGHT_MIST) && defined(PERSP)
   // (Lighthouses 10) A lit lighthouse's beam and its lamp's glow leave no depth either: the glow's round would cut the
   // beam off behind it, and the shaft's near wall hide its far one in patches. (Fighting 27b: nor do the black fog
   // the Harpooners bring and their lanterns' red in it, a mist wash with param c -4 and -5: each roll lies over the last.)
 #if defined(REVZ)
-  gl_FragDepth = (pat != 28 && vParams.z < -0.5) || vParams.z < -3.5 ? 0.0 : gl_FragCoord.z;
+  gl_FragDepth = (pat != 28 && vParams.z < -0.5) || (pat == 28 && vParams.z <= 0.5) ? 0.0 : gl_FragCoord.z;
 #else
-  gl_FragDepth = (pat != 28 && vParams.z < -0.5) || vParams.z < -3.5 ? 1.0 : gl_FragCoord.z;
+  gl_FragDepth = (pat != 28 && vParams.z < -0.5) || (pat == 28 && vParams.z <= 0.5) ? 1.0 : gl_FragCoord.z;
 #endif
 #endif
   vec3 vn = normalize(vVN);
@@ -569,7 +574,11 @@ ${STORM_UNDER}
 #else
     vec2 spx = vec2(dot(vW, uCamRight), dot(vW, uCamUp)) * CSS;
 #endif
+#ifdef LIGHT_MIST
+    float face = smoothstep(0.0, vParams.z > 0.5 ? 0.5 : 0.85, abs(vn.z));   // (Look 09: a puff has no level middle)
+#else
     float face = smoothstep(0.0, 0.5, abs(vn.z));
+#endif
     // Param d > 0: a soft round patch lying flat (a cloud's shadow), d its radius in world units.
     // It has no flat middle: it fades from its centre all the way out, so it reads as a passing shade.
     if (vParams.w > 0.0) face = 1.0 - smoothstep(0.0, 1.0, length(vW.xz - vOrigin.xz) / vParams.w);
@@ -834,6 +843,11 @@ ${STORM_UNDER}
       // its own place on the water. Long and close in the channel; seen from far off, fewer and bolder.
       float fwf = fwidth(dot(vW.xz, vec2(-flow.y, flow.x))) * 1.2;
       float wet = smoothstep(0.12, 0.3, sd) * riv;
+#ifdef SEA_DEPTH
+      // (Look 09) In the Empire only where the river runs straight: the marks are laid along the flow by the world's own
+      // numbers, hundreds of columns, so where it turns a little from spot to spot, off a mouth, they swelled into pale discs.
+      wet *= inRiver * (1.0 - smoothstep(0.002, 0.012, length(fwidth(flow)) * PX));
+#endif
       float fm = waveMarks(vW.xz - flow * uTime * 0.22, flow, 0.42, 0.09, 53.0, 0.12, 0.12, 0.06, 14.0, 0.012, 1.1, 0.8, 0.4, 0.011, fwf) * fade(0.2)
                + waveMarks(vW.xz - flow * uTime * 0.3, flow, 1.1, 0.14, 71.0, 0.32, 0.3, 0.14, 4.0, 0.03, 0.8, 0.5, 0.45, max(0.026, 0.8 / PX), fwf) * (1.0 - fade(0.2));
       c = mix(c, uFoam, clamp(fm, 0.0, 1.0) * 0.8 * wet);
