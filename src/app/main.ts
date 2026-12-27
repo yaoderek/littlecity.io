@@ -536,6 +536,11 @@ function followSky(run: LightsRun): void {
   const sky = L!.skyNow(signals.time.phase);
   run.empire.sky(sky.part, on && on.night !== null && sky.part === 'night' ? Math.min(sky.progress, on.night) : sky.progress);
   if (lightsBoot) lightsBoot.state.sky = { phase: signals.time.phase, year: signals.season.year };
+  // (Home 41) And where she looks, for her next visit (at a helm: where the town's view was before it).
+  if (lightsBoot && !view.getEyeCamera()) {
+    const c = view.getCamera();
+    lightsBoot.state.look = { yaw: c.yaw, pitch: c.pitch, zoom: c.zoom, x: c.target[0], z: c.target[2] };
+  }
 }
 
 // ── Jobs owner (Stage 1, marked) ──
@@ -1096,7 +1101,7 @@ function homeCamera(): CameraPose {
   // (Sea 34) Not the landfall: what it looks at is the strand, and a tall top behind it drew the view out and down.
   return isTall(game.world) && !landfall ? fitTops(home, columnTops(cells), canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight) : home;
 }
-view.setCamera(scenarioCamera ?? homeCamera());
+view.setCamera(scenarioCamera ?? (lightsBoot && L!.lookedAt(lightsBoot)) ?? homeCamera());
 
 function render(): void {
   if (!isCovered()) view.render(signals);
