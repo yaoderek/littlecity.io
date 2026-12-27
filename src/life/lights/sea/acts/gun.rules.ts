@@ -44,7 +44,7 @@ import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
 import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, tornOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
-import type { BoatKind } from '@/empire/lights/sea/boats';
+import { hasTubes, type BoatKind } from '@/empire/lights/sea/boats';
 import { itemOf } from '@/empire/lights/sea/items';
 import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
@@ -316,6 +316,8 @@ export default defineRules<GunBag, Gun>({
       // (Slice 05) Her guns' upgrades: one more a side a level (the dock card's), on any craft, the skiff's too.
       const more = levelsOf(s.sea?.up, craftUpKey(craft));
       if (craft.kind === 'first') return gunsWith(bag.fitted ? 1 : 0, more);
+      // (Fighting 44) The Firecracker has tubes, and her upgrade is one more of them.
+      if (hasTubes(craft.kind)) return 0;
       const all = SHIP_WAR.guns[craft.kind] ?? 0;
       return itemGuns(s.content, craft.ship, gunsWith(all >= 2 ? Math.floor(all / 2) : all, more));
     };

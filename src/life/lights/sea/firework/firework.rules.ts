@@ -17,6 +17,7 @@ import { atHelmOf, blowFoe, dazeFoe, enemy, foesOf, goneOf, slowFoe, type Foe } 
 import { shotLanded } from '@/empire/lights/neighbours/memory';
 import { GEAR } from '@/empire/lights/sea/gear';
 import { defineRules } from '@/empire/lights/shared/content';
+import type { Ctx } from '@/empire/lights/shared/context';
 import { TOWERS } from '@/world/big/towers';
 import { ruinStage } from '@/world/damage';
 import { isBoss } from '../missile/missile.rules';
@@ -34,6 +35,11 @@ export const FIREWORK = {
   /** How near a hull or a gun is what it ran into (columns past its side). */
   on: 1.4,
   gunOn: 3.4,
+  /**
+   * (Fighting 44) From the Firecracker's tubes a stronger one: these hits, or this share of what a great ship stands, never
+   * over `most`; and one she sends by herself, not flown by hand, does this share of it and frightens nobody.
+   */
+  tubes: { hits: 6, share: 0.15, most: 16, gun: 3, boss: 2.5, power: 2.5, alone: 0.6 },
   /** Its blast on blocks (a cannonball 1.5, a mortar's shell 3.5): a roof, a tower's top. */
   power: 2.1,
   /** A lookout's: this near its tall tower (columns) is on it; the blast that takes its top two storeys, and the one at its foot that brings all of it down. */
@@ -59,7 +65,11 @@ export interface FireworkDid {
   breaks: boolean;
   /** A lookout's blast goes off here, this strong, not where the rocket met it. */
   at?: { x: number; y: number; z: number; power: number };
+  /** (Fighting 44) How strong its blast on blocks is (left out: FIREWORK.power). */
+  power?: number;
 }
+/** (Fighting 44) Whose rocket: one from the Shop, one of the Firecracker's flown by hand, or one she sent by herself. */
+export type FireworkFrom = 'shop' | 'tube' | 'alone';
 
 export interface Firework {
   /** How many she has. */
@@ -69,9 +79,15 @@ export interface Firework {
   give(): boolean;
   /** One is lit on the ship she steers. False: none left, or no ship of hers to light it on. */
   light(): boolean;
+  /** (Fighting 44) One from a tube of hers goes up: counted, for its colours. */
+  tube(): number;
   /** It bursts: everything it does to whom it finds. */
-  burst(p: FireworkBurst): FireworkDid;
+  burst(p: FireworkBurst, from?: FireworkFrom): FireworkDid;
 }
+
+const known = new WeakMap<Ctx, Firework>();
+/** (Fighting 44) On a context, for the fleet's rules. */
+export const fireworkOf = (ctx: Ctx): Firework | null => known.get(ctx) ?? null;
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
@@ -138,7 +154,12 @@ export default defineRules<FireworkBag, Firework>({
         ctx.emit('changed', null);
         return true;
       },
-      burst(p) {
+      tube() {
+        ctx.emit('changed', null);
+        return ++bag.flown;
+      },
+      burst(p, from = 'shop') {
+        const T = FIREWORK.tubes, tube = from !== 'shop', part = from === 'alone' ? T.alone : 1;
         const list = (foesOf(ctx) as Foe[]).filter(enemy).map((f) => ({ f, d: f.afloat ? Math.hypot(away(f, p.x, p.z), Math.max(0, p.y - SEA_Y - 2)) : Math.hypot(f.x - p.x, f.z - p.z, (f.muzzle ?? p.y) - p.y) })).sort((a, b) => a.d - b.d);
         // (A foe it ran into is what it touched: afloat its hull, ashore the gun on the tower whose wall it met.)
         const hit = list.find(({ f, d }) => (f.afloat ? p.struck === 'hull' || p.struck === 'block' || p.struck === 'sea' ? d <= FIREWORK.on : false : p.struck === 'block' && d <= FIREWORK.gunOn))?.f ?? null;
@@ -148,7 +169,7 @@ export default defineRules<FireworkBag, Firework>({
         for (const { f } of list) {
           const boss = isBoss(f) || f.owner.startsWith('fight-');
           if (f === hit) {
-            blowFoe(ctx, f.id, boss ? FIREWORK.boss : f.afloat ? FIREWORK.hits : FIREWORK.gun);
+            blowFoe(ctx, f.id, !tube ? (boss ? FIREWORK.boss : f.afloat ? FIREWORK.hits : FIREWORK.gun) : boss ? T.boss * part : Math.round(part * (f.afloat ? Math.min(T.most, Math.max(T.hits, f.hits * T.share)) : T.gun)));
             if (f.afloat && !boss) slowFoe(ctx, f.id, FIREWORK.torn.pace, now + FIREWORK.torn.seconds);
             if (boss) once.add(f.owner);
           } else {
@@ -158,7 +179,7 @@ export default defineRules<FireworkBag, Firework>({
             if (boss) once.add(f.owner);
             blowFoe(ctx, f.id, FIREWORK.singe.hits);
           }
-          if (!boss) dazeFoe(ctx, f.id, now + FIREWORK.singe.daze);
+          if (!boss && from !== 'alone') dazeFoe(ctx, f.id, now + FIREWORK.singe.daze);
           near.push(f.id);
         }
         // Hers, and what joined her, is never broken by it.
@@ -167,9 +188,10 @@ export default defineRules<FireworkBag, Firework>({
         if (breaks) shotLanded(ctx, p.x, p.z, { block: true, meant: hit !== null });
         ctx.emit('changed', null);
         const at = breaks ? lookoutAt(p.x, p.z) : null;
-        return { foe: hit?.id ?? null, near, breaks, ...(at ? { at } : {}) };
+        return { foe: hit?.id ?? null, near, breaks, ...(at ? { at } : {}), ...(tube ? { power: T.power } : {}) };
       },
     };
+    known.set(ctx, api);
     return { api };
   },
 });

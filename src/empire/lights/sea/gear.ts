@@ -45,7 +45,7 @@
 // ./upgrades.ts `shipKey`), and (Fighting 23) `spears` the kraken spears aboard each ship, by her key. Anything broken
 // reads as nothing; a save from before the spear has none aboard.
 
-import { ofBoats, type BoatKind } from './boats';
+import { hasTubes, ofBoats, type BoatKind } from './boats';
 
 export type GearId = NewGear | 'net' | 'copper' | 'rudder' | 'pumps' | 'lamp' | 'spyglass' | 'plating' | 'hold' | 'topsails' | 'long' | 'heavy' | 'chain' | 'swivel' | 'fire' | 'spear' | 'mortar' | 'firework' | 'glider';
 /** (Sea 43) What came with the Boatyard. */
@@ -282,7 +282,9 @@ export function lookOn(bag: unknown, key: string | null): Look {
 export const keelShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'keel') ? GEAR_FX.keel : 1);
 
 /** She may be fitted with this item (her kind). */
-export const fitsKind = (id: GearId, kind: GearKind): boolean => !GEAR[id].kinds || GEAR[id].kinds!.includes(kind);
+/** (Fighting 44) What is loaded into a gun or stands beside one: nothing to a ship of rocket tubes. */
+const GUNS_OWN: readonly GearId[] = ['long', 'heavy', 'chain', 'swivel', 'fire'];
+export const fitsKind = (id: GearId, kind: GearKind): boolean => !(hasTubes(kind) && GUNS_OWN.includes(id)) && (!GEAR[id].kinds || GEAR[id].kinds!.includes(kind));
 
 /** Why an item cannot be unlocked: unlocked already, or not the gold. */
 export type UnlockWhy = 'open' | 'gold';

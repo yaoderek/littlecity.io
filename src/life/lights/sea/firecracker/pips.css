@@ -1,0 +1,14 @@
+/* (Fighting 44) The Firecracker's rack: a small rocket a tube, under the crosshair, or under the clock while one is flown. */
+.lc-rack {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+}
+.lc-rack[hidden] { display: none; }
+.lc-rack-top { top: calc(max(6vh, env(safe-area-inset-top)) + 62px); left: 50%; transform: translateX(-50%); }
+.lc-rack svg { width: 13px; height: 24px; overflow: visible; }
+.lc-rack-shade { fill: #3a2a33; opacity: 0.35; }
+.lc-rack-full { clip-path: inset(calc(100% - var(--lc-full, 1) * 100%) -2px 0 -2px); }

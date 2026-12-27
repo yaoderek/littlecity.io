@@ -25,7 +25,7 @@
 
 import { hyp } from '@/core/hyp';
 import { bigShipsOf, floatsOf, tellHers } from '@/life/ships/news';
-import { boatOf } from '@/empire/lights/sea/boats';
+import { boatOf, hasTubes } from '@/empire/lights/sea/boats';
 import burnRules, { BURN } from './boatyard/fireship/burn.rules';
 import { mountSpecial } from './boatyard/special.tag';
 import beltRules from './shop/belt/belt.rules';
@@ -75,7 +75,11 @@ import fireworkLines from './firework/firework.lines';
 import fireworkRules, { PRICE as FIREWORK_PRICE } from './firework/firework.rules';
 import { burstOn } from './firework/told';
 import { RAIL } from './firework/tune';
-import { setAloft } from './glider/aloft';
+import { mouthOf, tubeOf } from './firecracker/fan';
+import crackerLines from './firecracker/firecracker.lines';
+import { rackPips } from './firecracker/pips';
+import rackRules from './firecracker/rack.rules';
+import { setAloft, setEyeAway } from './glider/aloft';
 import gliderLines from './glider/glider.lines';
 import gliderRules from './glider/glider.rules';
 import { createGliderPilot } from './glider/pilot';
@@ -711,11 +715,12 @@ export function startSea(host: SeaHost): Sea {
       contentOf(empire, missileRules)?.blast(p);
     },
     // (Fighting 41) The firework bursts: what it does is its rules', what is seen of it ./firework/firework.show.ts.
-    burst: (p) => {
+    burst: (p, o) => {
       counted = true;
       const f = contentOf(empire, fireworkRules);
-      if (f) burstOn(view.stage, { ...p, ...f.burst(p), n: f.flown });
+      if (f) burstOn(view.stage, { ...p, ...f.burst(p, o.tube ? 'tube' : 'shop'), n: o.n });
     },
+    again: (at) => sendUp(at),
     ahead: (x, z, far) => void (asked = { x, z, far }, view.expectAt?.(x, z, far)),
     whole: () => stands() && (view.expectWhole?.() ?? true),
     towns: () => plan.towns ?? [],
@@ -816,7 +821,37 @@ export function startSea(host: SeaHost): Sea {
     // (Aft of her sails and over the side it flies to, so nothing of hers is in its way.)
     const b = voyage.boat, [fx, fz] = directionOf(b.heading), [long, beam] = drawnHullOf(voyage.craft.kind), [wx, wz] = directionOf(way);
     const side = wx * -fz + wz * fx >= 0 ? 1 : -1, out = beam / 2 + RAIL.out;
-    pilot.light({ x: b.x, z: b.z, heading: b.heading }, { x: b.x - fx * long * RAIL.aft - fz * side * out, y: RAIL.y, z: b.z - fz * long * RAIL.aft + fx * side * out }, way);
+    pilot.light({ x: b.x, z: b.z, heading: b.heading }, { x: b.x - fx * long * RAIL.aft - fz * side * out, y: RAIL.y, z: b.z - fz * long * RAIL.aft + fx * side * out }, way, f.flown);
+    return true;
+  };
+  /** (Fighting 44) At the helm of the Firecracker, free to send one up: her rack as it stands now. */
+  const rackHere = (): { ship: number; most: number; left: number; filling: number } | null => {
+    const ship = voyage.craft.ship, r = contentOf(empire, rackRules);
+    if (!r || typeof ship !== 'number' || !hasTubes(voyage.craft.kind) || host.jobs.frame.active !== 'helm' || !voyage.helm || host.jobs.frame.gliding) return null;
+    return { ship, most: r.most(ship), left: r.left(ship), filling: r.filling(ship) };
+  };
+  let sentUp = 0;
+  /** (Fighting 44) A click at her helm: a rocket out of her tubes, flown by hand where she looks; `at`: the next, as the last has burst there. */
+  const sendUp = (at: readonly [number, number, number] | null = null): boolean => {
+    const r = rackHere(), f = contentOf(empire, fireworkRules), eye = view.getEyeCamera(), b = voyage.boat;
+    if (!r || !f || !eye || glider.on || (pilot.on && !at) || racing(empire) || contentOf(empire, duel)?.sinking || contentOf(empire, duel)?.pass) return false;
+    if (!contentOf(empire, rackRules)?.take(r.ship)) {
+      if (!at) passing.say({ key: 'firecracker', text: crackerLines.line('firecracker.empty'), life: 2 });
+      return false;
+    }
+    if (host.jobs.frame.escapeFirst !== setOff) {
+      escapeThen = host.jobs.frame.escapeFirst;
+      host.jobs.frame.escapeFirst = setOff;
+    }
+    if (++sentUp <= 2) passing.say({ key: 'missile-keys', text: crackerLines.line('firecracker.keys'), life: 5 });
+    let way = eye.yaw;
+    if (at) way = hyp(at[0] - b.x, at[2] - b.z) > 6 ? (Math.atan2(b.x - at[0], b.z - at[2]) * 180) / Math.PI : (pilot.on?.f.heading ?? way);
+    else if (!touch) {
+      const { dir } = eyeRay(eye, ...aimPoint(), W(), H());
+      way = (Math.atan2(-dir[0], -dir[2]) * 180) / Math.PI;
+    }
+    const tube = tubeOf(r.left - 1, r.most);
+    pilot.shoot({ x: b.x, z: b.z, heading: b.heading }, () => mouthOf(view.stage, r.ship, tube) ?? { x: voyage.boat.x, y: SEA_Y + 1.3, z: voyage.boat.z }, way, f.tube());
     return true;
   };
   const fireMissile = (): boolean => {
@@ -884,6 +919,8 @@ export function startSea(host: SeaHost): Sea {
     roof: (ex: number, ez: number, x: number, z: number) => race?.roof(ex, ez, x, z) ?? null,
     shake: (dt: number) => viewShake(view.stage, dt),
     pilot: (dt: number, input: JobInput, shown: EyePose | null) => (pilot.on ? pilot : glider).step(dt, input, shown, host.jobs.frame.mouse === 'freed'),
+    // (Fighting 44) One from her tubes: her ship keeps her way while it is flown.
+    keepsWay: () => !!pilot.on?.tube,
     // (No line at the bottom for what is in reach: the ring's word carries the key.)
     inReach: () => null,
     // (Lighthouses 08b) Her first boat lost: the ship the duel names next (an idle ship of hers); else the helm job's own
@@ -1153,6 +1190,7 @@ export function startSea(host: SeaHost): Sea {
    */
   const onHelmClick = (point: { x: number; z: number; y?: number } | null): void => {
     if (missileHere()) return void fireMissile();
+    if (rackHere()) return void sendUp();
     // (Fighting 23) With the mortar chosen (C), a click fires it at its big circle.
     if (weapon === 'mortar' && mortarHere()) {
       mortarAim.fire();
@@ -1231,6 +1269,7 @@ export function startSea(host: SeaHost): Sea {
     }
     const ray: Ray = mouse ? eyeRay(eye, ...aimPoint(), W(), H()) : eyeRay(eye, x, y, W(), H());
     if (missileHere() && contentOf(empire, missileRules)?.state()?.aboard) return void fireMissile();
+    if (rackHere()?.left) return void sendUp();
     // (Fighting 19, Derek: "You should be able to shoot anything") Her gun loaded and laid there, the click fires,
     // whatever stands under it (a town's trader, a town's own house): the town's taps wait for an unloaded gun.
     const point = aimTarget(ray);
@@ -1337,6 +1376,8 @@ export function startSea(host: SeaHost): Sea {
   const keysText = (): string => {
     // (Fighting 36) The submersible's missile aboard: the click sends it.
     if (voyage.craft.kind === 'submersible' && contentOf(empire, missileRules)?.state()?.aboard) return missileLines.line('missile.helm-keys');
+    // (Fighting 44) The Firecracker: the click sends one up.
+    if (hasTubes(voyage.craft.kind)) return crackerLines.line('firecracker.helm-keys');
     const armed = (contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
     // (Fighting 17) With ships of hers out with her, T picks their target: the line says so.
     const base = armed && (contentOf(empire, fleetRules)?.all() ?? 0) > 0 ? `${targetLines.line('target.keys')} · ${nextLines.line('next.keys')}` : gunLines.line(armed ? 'gun.keys' : 'gun.keys-unarmed');
@@ -1821,6 +1862,7 @@ export function startSea(host: SeaHost): Sea {
         const eye = view.getEyeCamera();
         if (!eye) return false;
         if (missileHere()) return fireMissile();
+        if (rackHere()) return sendUp();
         const mortar = weapon === 'mortar' && mortarHere();
         const at = touchAim(eye, mortar);
         if (!at) return false;
@@ -1859,7 +1901,7 @@ export function startSea(host: SeaHost): Sea {
   const missileTag = actTag({ ui: 'sea-missile', how: 'e', act: buyMissile });
   layer.appendChild(missileTag);
   let clearSky = false;
-  const fuse = missileTimer(layer), pips = bombPips(layer);
+  const fuse = missileTimer(layer), pips = bombPips(layer), rackRow = rackPips(layer);
   let missileSaid = false;
   const stepMissile = (free: boolean): void => {
     // (What she would fire at is made ready while she lies at the helm: it stands before the missile leaves.)
@@ -2179,6 +2221,7 @@ export function startSea(host: SeaHost): Sea {
       fuse.step(flownNow);
       glider.tick(dt);
       pips.step(glider.on);
+      setEyeAway(empire, flies);
       if (cameDown && !glider.on) afterFlight();
       if (flies !== clearSky) {
         // (In flight nothing is on the picture but the flight: ./missile/missile.css. Only the missile's own lines pass.)
@@ -2279,8 +2322,8 @@ export function startSea(host: SeaHost): Sea {
       const dl = contentOf(empire, duel);
       // (Platform 33) From the moment she goes down it is known where the view will be when the light comes back.
       if (dl?.sinking || (dl?.came && !dl.came.laid)) view.aheadAt?.(voyage.berth.x, voyage.berth.z);
-      // (Fighting 41: at the glider she flies on; it is done once she is down.)
-      if (dl?.came && !dl.came.laid && !glider.on) {
+      // (Fighting 41: at the glider she flies on; it is done once she is down. Fighting 44: and so with a rocket.)
+      if (dl?.came && !dl.came.laid && !flies) {
         // (Laid at her berth first, so that leaving the helm there she lies at it, as she does coming home.)
         const berth = voyage.berth;
         if (voyage.craft.kind === 'first') Object.assign(voyage.boat as Boat, { x: berth.x, z: berth.z, heading: berth.heading, speed: 0, throttle: 0 });
@@ -2457,17 +2500,21 @@ export function startSea(host: SeaHost): Sea {
         const g = p && weapon === 'guns' ? contentOf(empire, gun) : null, a = g && p ? g.aim(p) : null;
         const kind = a?.gun ? g?.kinds.find((q) => q.name === a.gun) : undefined;
         const tube = on && missileHere() ? contentOf(empire, missileRules)?.state() ?? null : null;
+        const tubes = on ? rackHere() : null;
         const armed = weapon === 'mortar' ? both : (g?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
         const loaded = weapon === 'mortar' ? (p ? (contentOf(empire, mortarRules)?.aim(p)?.loaded ?? 1) : 1) : a && kind ? 1 - a.loaded / Math.max(0.1, kind.handReload ?? kind.reload) : 1;
-        thumbs.step({ on, weapon: tube ? (tube.aboard ? 'missile' : null) : armed ? weapon : both ? 'mortar' : null, loaded: tube ? 1 : loaded, both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1, next: on && nextNow() !== null });
+        thumbs.step({ on, weapon: tube ? (tube.aboard ? 'missile' : null) : tubes ? 'firework' : armed ? weapon : both ? 'mortar' : null, loaded: tube || tubes?.left ? 1 : (tubes?.filling ?? loaded), both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1, next: on && nextNow() !== null });
       }
       // (Fighting 17) The crosshair, at the helm with a mouse.
       const cc = helming && !flies && voyage.helm && !touch ? helm.cursor() : null;
       // (Sea 39) One mark for the aim: the gun's circle while it shows, the crosshair only without it.
       // (Sea 46) Nor before she has a gun to aim.
       // (Fighting 36) The submersible has none, and aims her missile with it.
-      hide(cross, !cc || aimDrawn !== null || (!missileHere() && contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length === 0));
-      if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)${missileHere() ? ' scale(2.4)' : ''}`;
+      hide(cross, !cc || aimDrawn !== null || (!missileHere() && !rackHere() && contentOf(empire, gun)?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length === 0));
+      if (cc) cross.style.transform = `translate(${Math.round(cc.x)}px, ${Math.round(cc.y)}px)${missileHere() || rackHere() ? ' scale(2.4)' : ''}`;
+      // (Fighting 44) Her rack: under the crosshair, and under the clock while one is flown.
+      const rackNow = cc || flownNow?.tube ? rackHere() : null;
+      rackRow.step(rackNow, cc && !flownNow ? { x: cc.x, y: cc.y + 40 } : null);
       // (Platform 13) The passing lines: just above the keys line while it shows, else where it stands.
       frameHint ??= host.parent.querySelector<HTMLElement>('[data-ui="job-hint"]');
       if (passing.shown().length) passing.clear((key) => hushed(view.stage, key));

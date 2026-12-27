@@ -118,7 +118,8 @@ export const SHIP_WAR = {
    */
   quick: { frigate: 0.6 } as Partial<Record<'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad', number>>,
   /** (Sea 40) Columns her guns reach further than any other ship's: the ironclad's long rifles. */
-  further: { ironclad: 6 } as Partial<Record<string, number>>,
+  // (Fighting 44) The Firecracker's rockets go further than any ball.
+  further: { ironclad: 6, firecracker: 8 } as Partial<Record<string, number>>,
 } as const;
 
 /** (Sea 22) A ship with two guns or more carries them half a side, each side loaded on its own (a broadside). */
