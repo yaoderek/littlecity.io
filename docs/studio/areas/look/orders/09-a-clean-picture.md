@@ -118,3 +118,16 @@ The pass that draws the beams never has SEA_DEPTH, only LIGHT_MIST (surface.ts):
 8. Pale brown wedges in the grass, with no pen line, at the steps of a cliff close under the eye (haverstock, town-first-shot).
 9. Soft orange blobs over open water by night, one above the other (red-sails-waters, greenwood).
 
+## Result, part 6 (the third round, 1 to 7 and 9)
+
+1. A fort's merlon (a block alone on a wall) is drawn smaller and lower, with a cap; the block of the rules is as it was (src/gen/marble/marble.gen.ts).
+2. A ladder longer than eight storeys has wider rails and rungs further apart, so it holds as one line far off (house.gen.ts).
+3. The crosshair lies under the words of what she points at (sea.css).
+4. A ripe field: scattered ears, patches where the wind lies, stalks at its sides, tufts along its open edges (surface.ts, gardens.ts).
+5. The road's light and its lamps' halos follow the hour, 0.4 of the day's strength by night (roads.show.ts).
+6. The glow round a ship pointed out is softer and thinner (pier-helm.css).
+7. Ice floes darken by night with the sea (surface.ts).
+9. The orange blobs were the far lights of lit lands (sea/horizon.ts), hung over bare water that the prepared scenes light to open the view. Such a light now stands only over land. In play hardly any stood over water: it is the scenes' pictures that change.
+
+Still open: 8, the brown wedges. They are the cliff's own wall (its cracks run on in them) melting into the grass; what melts them is not found.
+

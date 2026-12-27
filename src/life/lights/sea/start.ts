@@ -1788,7 +1788,8 @@ export function startSea(host: SeaHost): Sea {
   const CLOUD_TOP = 1.1;
   /** What glows over the mist: home's fire (the rules' own light once it burns, else where it is laid) and the lit lands' lights. A lighthouse is drawn as itself. */
   const standing = (): Standing[] => {
-    const lit = empire.litWater().filter((l) => !l.id.startsWith('beacon:'));
+    // (Look 09: only over land. Water lit for its own sake has nothing on it to shine, and a lamp hung over the bare sea.)
+    const lit = empire.litWater().filter((l) => !l.id.startsWith('beacon:') && (/^(fire$|hail:|town:)/.test(l.id) || groundAt(l.x, l.z) > SEA_Y));
     const home = lit.some((l) => l.id === 'fire') ? [] : [{ id: 'fire', x: plan.landing.fire.x + 0.5, z: plan.landing.fire.z + 0.5 }];
     // (Sea 46) The shipwrecked aboard, or sailed past, and no town met yet: the nearest one's light stands over the sea, however far. No marker.
     const r = contentOf(empire, rescueRules);
