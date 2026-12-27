@@ -46,7 +46,6 @@ import type { Facts, Step, Target } from './steps';
 import type { YardPart } from './yard-plan';
 import { item } from './item';
 
-const GOLD: Target = { ui: '[data-ui="gold-open"]' };
 const BLOCKS: readonly Target[] = [{ ui: '[data-ui="buy-blocks-1"]' }, { ui: '[data-ui="blocks-open"]' }];
 
 /** The piece each yard part is built of. */
