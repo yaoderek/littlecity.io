@@ -65,6 +65,8 @@ export interface ActWorld {
 export interface ActDef {
   /** The file's name: `salvage` for `salvage.act.ts`. */
   name: string;
+  /** (Platform 37) Done once and for good: while it can be, it wears the ring before what is nearer. (A mooring's place goes along with her: "Moor" hid "Light it" by any dock.) */
+  first?: boolean;
   /** Everything this act may be done to now, wherever she is. */
   targets(w: ActWorld): ActTarget[];
   /** The one word above it: the act's name, its price, or what is lacking. */
@@ -118,7 +120,7 @@ export function fromHer(boat: { x: number; z: number; heading: number }, x: numb
 }
 
 /**
- * Everything in reach of her now, the nearest first (a target two acts name is offered by the first of them), and
+ * Everything in reach of her now, a `first` act that can be done, then the nearest (a target two acts name is offered by the first of them), and
  * every foe the acts name, in reach of her or not (order 10: the helm's view keeps one that fires at her in sight).
  * `far`: what is out of reach but may be pointed at from anywhere (Sea 39).
  */
@@ -141,7 +143,8 @@ export function offered(acts: readonly Act[], w: ActWorld): { offers: Offer[]; f
       seen.add(target.id);
       offers.push({ act, target, d });
     }
-  offers.sort((a, b) => a.d - b.d || (a.target.id < b.target.id ? -1 : 1));
+  const first = (o: Offer): number => (o.act.first && o.act.can(w, o.target) ? 0 : 1);
+  offers.sort((a, b) => first(a) - first(b) || a.d - b.d || (a.target.id < b.target.id ? -1 : 1));
   return { offers, far, foes };
 }
 

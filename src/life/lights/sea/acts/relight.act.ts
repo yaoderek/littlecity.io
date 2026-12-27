@@ -13,6 +13,7 @@ const fortsOf = new WeakMap<object, Set<string>>();
 
 export default defineAct({
   name: 'relight',
+  first: true,
   targets(w) {
     let forts = fortsOf.get(w.empire);
     if (!forts) fortsOf.set(w.empire, (forts = new Set(w.empire.lighthouses().filter((l) => l.kind === 'fort').map((l) => l.id))));

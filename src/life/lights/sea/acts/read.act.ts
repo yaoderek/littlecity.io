@@ -7,6 +7,7 @@ import { defineAct } from './act';
 
 export default defineAct({
   name: 'read',
+  first: true,
   targets: (w) =>
     w.finds
       .filter((f) => f.kind === 'fragment' && w.status(f.id).found && !w.status(f.id).done)

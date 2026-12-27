@@ -4,7 +4,10 @@
 
 import { columnIndex, SIZE_X, SIZE_Z } from '@/core/grid';
 import { hullOf, type HullBox } from '@/empire/voyage/sailing';
+import { wreckBox } from '@/empire/voyage/wreck';
 import type { LifeStage } from '@/life/api';
+import type { ShapePlan } from '@/resolve/plan';
+import { findsOf } from '../finds/finds';
 import { seaOf } from '../sea/show';
 import { townsOf } from '../towns/show';
 
@@ -25,6 +28,14 @@ export function hullColumns(hulls: readonly HullBox[], room = MOORED_ROOM): numb
   }
   return [...out];
 }
+
+/** (Platform 37) The columns the shipwrecks near (x, z) lie on: a longship rowed straight through one by the town. */
+export function wreckColumns(shape: ShapePlan, finds: readonly { id: string; kind?: string; x: number; z: number }[], x: number, z: number): number[] {
+  const { terrain, world } = shape;
+  return hullColumns(finds.filter((f) => f.kind === 'wreck' && Math.hypot(f.x - x, f.z - z) < 90).map((f) => wreckBox(terrain.height, SIZE_X, f, world.seed)));
+}
+/** The same, of the finds on this stage. */
+export const wrecksBy = (stage: LifeStage, shape: ShapePlan, x: number, z: number): number[] => wreckColumns(shape, findsOf(stage)?.finds ?? [], x, z);
 
 /** The columns under every ship lying (or sailing) by the town now. */
 export function mooredColumns(stage: LifeStage): number[] {
