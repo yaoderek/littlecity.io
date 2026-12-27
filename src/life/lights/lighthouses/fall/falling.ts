@@ -80,8 +80,10 @@ export class Falling {
     return this.waiting.length > 0;
   }
   get since(): number {
-    return this.fall?.since ?? 0;
+    return this.fall ? this.fall.since + this.lain : 0;
   }
+  /** Seconds it has lain still (its fall's own clock stops then). */
+  private lain = 0;
   get broke(): number {
     return this.fall?.broke ?? Infinity;
   }
@@ -193,6 +195,7 @@ export class Falling {
         this.sound = fallSound(this.stage, this.at, this.big);
       }
       this.fall!.blow(w);
+      this.lain = 0;
       this.shake = 1;
       this.set.clear();
       const p = this.out([w.x, w.y, w.z]);
@@ -206,6 +209,7 @@ export class Falling {
       }
       this.phase = 'down';
       this.fall.topple(m, dir);
+      this.lain = 0;
       this.shake = 1;
     }
     if (this.phase === 'down') {
@@ -218,7 +222,8 @@ export class Falling {
       } else {
         this.sound?.end();
         this.sound = null;
-        if (f.since > UP.after && calm) this.raise();
+        this.lain += dt;
+        if (this.since > UP.after && calm) this.raise();
       }
       this.smoulder(dt);
       return false;
@@ -336,7 +341,7 @@ export class Falling {
 
   /** The stump smokes: thick at first, a thread at the end. */
   private smoulder(dt: number): void {
-    const f = this.fall!, old = f.since;
+    const f = this.fall!, old = this.since;
     if ((this.smoke -= dt) > 0 || old > UP.after - 25) return;
     const k = Math.max(0.25, 1 - old / 60);
     this.smoke = 0.55 / k;

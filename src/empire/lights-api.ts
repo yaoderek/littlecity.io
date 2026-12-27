@@ -102,8 +102,8 @@ export interface Tells {
   blocks: number;
   people: number;
   defends: boolean;
-  /** (Home 38) What pays gold: the towns that joined her, the lighthouses lit, and how many times its first pay it pays for them. */
-  reach?: { towns: number; lights: number; times: number };
+  /** (Home 38) What pays gold: the towns that joined her, the lighthouses lit, (Sea 49) the areas discovered, and how many times its first pay it pays for them. */
+  reach?: { towns: number; lights: number; areas: number; times: number };
   /** (Home 39) What it pays before her reach and before any house: gold a second. */
   own?: number;
   /** (Home 39) What sells: houses joined to it by road, the most it can serve, and what they add (0.6: 60%). */

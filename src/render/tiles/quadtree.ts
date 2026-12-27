@@ -265,6 +265,8 @@ export class Quadtree {
     return true;
   }
 
+  /** (Platform 36) How many times TAU an error may be, as the graphics level has it (../levels.ts). */
+  coarse = 1;
   /** The rho worked out by the last wants(). */
   private wantRho = 0;
   /** Whether the tile would refine now (with the hysteresis); its rho is left in wantRho. */
@@ -275,7 +277,8 @@ export class Quadtree {
       return true;
     }
     const rho = (this.wantRho = this.rho(k, src, this.view!, idx));
-    return rho > (this.refined[idx] ? TAU / HYSTERESIS : TAU);
+    const most = TAU * this.coarse;
+    return rho > (this.refined[idx] ? most / HYSTERESIS : most);
   }
 
   private visit(i: number, x: number, y: number): void {
@@ -363,7 +366,7 @@ export class Quadtree {
       const p = this.keys[pIdx]!;
       if (!src.ready(p, pIdx) && src.visible(p, pIdx) && !src.mustRefine(p, pIdx)) {
         const rho = this.rho(p, src, this.view!, pIdx);
-        if (rho <= PREFETCH * TAU) this.ask(i - 1, p, pIdx, rho, true);
+        if (rho <= PREFETCH * TAU * this.coarse) this.ask(i - 1, p, pIdx, rho, true);
       }
     }
   }

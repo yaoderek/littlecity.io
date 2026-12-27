@@ -77,7 +77,8 @@
 /* On a phone: a row over the thumb's buttons, beside her other weapon (../../touch/touch.css). */
 .lc-belt-touch {
   right: calc(98px + env(safe-area-inset-right));
-  bottom: calc(122px + env(safe-area-inset-bottom));
+  /* (Fighting 41: over her next ship's button, not on it.) */
+  bottom: calc(182px + env(safe-area-inset-bottom));
   gap: 7px;
 }
 .lc-belt-touch .lc-belt-item { width: 46px; height: 46px; }
@@ -85,7 +86,7 @@
 .lc-belt-touch .lc-belt-giant { width: 54px; height: 54px; margin-top: -8px; }
 .lc-belt-touch .lc-belt-giant .lc-belt-pic, .lc-belt-touch .lc-belt-giant .lc-belt-pic svg { width: 35px; height: 35px; }
 @media (orientation: portrait) {
-  .lc-belt-touch { bottom: calc(168px + env(safe-area-inset-bottom)); }
+  .lc-belt-touch { bottom: calc(228px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .lc-belt-go, .lc-belt-full, .lc-belt-no { animation: none; }

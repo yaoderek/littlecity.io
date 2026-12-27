@@ -25,6 +25,7 @@ import { giantOn, inGiant } from '../../fighting/wonder-fights/colossus/felled';
 import { blowAt, burstAt, downOn, type Down } from '../../lighthouses/fall/falls';
 import { giantCells } from '../../wonders/colossus';
 import { RIDE, ROCKET } from '../firework/tune';
+import { treeOn } from '../../wonders/world-tree/body';
 import { cloudFor } from './ahead';
 import { flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull, type Touched } from './flight';
 
@@ -178,13 +179,10 @@ export function aimedAt(x: number, z: number, heading: number, towns: readonly {
   return best;
 }
 
-export function createPilot(host: PilotHost): Pilot {
-  let on: Flown | null = null;
-  let joinFrom: EyePose | null = null;
-  let camYaw = 0, camPitch = 0, fov: number = PILOT.fov, roll = 0, clock = 0, pace = 1, behind = 0;
-  let last: EyePose | null = null, first: EyePose | null = null, freedWas = false, told = 0;
+/** (Fighting 41) What is flown through over this world: the land, and all that stands (its hulls are set each frame). */
+export function airOver(host: Pick<PilotHost, 'stage' | 'size' | 'height' | 'world'>): Air {
   const ground = (x: number, z: number): number => (x >= 0 && z >= 0 && x < host.size && z < host.size ? (host.height[x + z * host.size] ?? 0) : 0);
-  const air: Air = {
+  return {
     size: host.size,
     ground,
     hulls: [],
@@ -194,6 +192,8 @@ export function createPilot(host: PilotHost): Pilot {
       // (Fighting 38) The Colossus, as it stands: its drawn body, not the arches inside it.
       const giant = giantOn(host.stage);
       if (giant && inGiant(giant, x, y, z)) return true;
+      // (World 20) The World Tree's wood and leaves, as they stand.
+      if (treeOn(host.stage)?.holds(x, y, z)) return true;
       const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
       if (cx < 0 || cz < 0 || cy < 0 || cx >= host.size || cz >= host.size || cy >= SIZE_Y) return false;
       const b = host.world().blocks.get(key(cx, cy, cz));
@@ -206,6 +206,14 @@ export function createPilot(host: PilotHost): Pilot {
       return true;
     },
   };
+}
+
+export function createPilot(host: PilotHost): Pilot {
+  let on: Flown | null = null;
+  let joinFrom: EyePose | null = null;
+  let camYaw = 0, camPitch = 0, fov: number = PILOT.fov, roll = 0, clock = 0, pace = 1, behind = 0;
+  let last: EyePose | null = null, first: EyePose | null = null, freedWas = false, told = 0;
+  const air: Air = airOver(host), ground = air.ground;
   /** When each gun fires next (seconds of `clock`). */
   const nextShot = new Map<string, number>();
   /** The guns that see it lay ahead of it and miss by a little; one that passes through it sets it off. */

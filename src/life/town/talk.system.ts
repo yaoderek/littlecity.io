@@ -15,7 +15,6 @@ import type { MeshData } from '@/gen/mesh';
 import { restingMesh } from '@/parts/people/loads';
 import { DESIGN_HEIGHT, lookOf } from '@/parts/people/person';
 import { coinMesh, talkBubbleMesh, type Picture } from '@/parts/people/talk-art';
-import { PEOPLE } from '@/style/people';
 import { LOADS, TALK } from '@/style/town-life';
 import { MAP_DEFAULT, SIZE_X } from '@/core/grid';
 import { cameraAngles, facing } from '../people/people.system';
@@ -23,6 +22,7 @@ import type { Person } from '../people/crowd';
 import type { Load } from '../people/errand';
 import { place } from '../motion/pose';
 import { beatNow, talksOnStage, type Talk } from './talk';
+import { fewerThanDesk } from '@/life/quality';
 
 /** A bubble that would show: whose talk, its picture and where its owner's head is. */
 export interface Bubble {
@@ -61,16 +61,12 @@ interface View {
 }
 const viewOf = (): View | undefined => (globalThis as { __lc?: { view?: View } }).__lc?.view;
 
-/** How many bubbles may show now: none at the governor's lowest level, fewer on a phone. */
+/** How many bubbles may show now: none at the governor's lowest level, fewerThanDesk on a phone. */
 export function bubbleCap(quality: { level: number; levels: readonly unknown[] } | null, phone: boolean): number {
   if (quality && quality.levels.length > 1 && quality.level >= quality.levels.length - 1) return 0;
   return Math.max(0, Math.round(phone ? TALK.capPhone : TALK.cap));
 }
 
-function isPhone(): boolean {
-  const w = (globalThis as { innerWidth?: number }).innerWidth, h = (globalThis as { innerHeight?: number }).innerHeight;
-  return typeof w === 'number' && typeof h === 'number' && Math.min(w, h) < PEOPLE.phoneSide;
-}
 
 /** 0 close in (zoom 6 and more, fly mode) to 1 from the whole-island view. */
 function farness(view: View | undefined): number {
@@ -119,7 +115,7 @@ export default defineSystem<State>({
     state.used.clear();
     const talks = talksOnStage(ctx.stage);
     const view = viewOf();
-    const cap = talks && talks.list.length > 0 ? bubbleCap(view?.quality?.() ?? null, isPhone()) : 0;
+    const cap = talks && talks.list.length > 0 ? bubbleCap(view?.quality?.() ?? null, fewerThanDesk()) : 0;
     if (cap > 0 && talks) {
       const cam = cameraAngles();
       const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);

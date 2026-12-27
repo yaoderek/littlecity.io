@@ -452,6 +452,12 @@ let homeName = '';
 export function nameHome(name: string): void {
   homeName = name;
 }
+let large: ReadonlySet<string> = new Set();
+/** (Sea 49) Names written large over their area on the map: a mark of the same name carries none beside it. */
+export function writtenLarge(names: readonly string[]): void {
+  large = new Set(names);
+}
+export const isLarge = (name: string): boolean => large.has(name);
 /** Home's name as last handed. */
 export const homeNameNow = (): string => homeName;
 
@@ -590,6 +596,7 @@ export function createMapMarks(): MapMarksDraw {
     update(marks, toScreen, width, height, alpha) {
       laidNow = layMarks(marks, toScreen, width, height);
       for (const m of laidNow) if (m.art === 'home' && !m.name && homeName) m.name = homeName;
+      for (const m of laidNow) if (m.name && large.has(m.name)) m.name = undefined;
       shownAlpha = alpha;
       n = 0;
       (material.uniforms.uView!.value as THREE.Vector2).set(width, height);

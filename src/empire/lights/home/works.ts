@@ -83,8 +83,8 @@ export function sizeTimes(kind: ProducerKind, cells: readonly CellKey[]): number
   return least ? Math.max(1, (kind === 'paddock' ? outline(cells) : cells.length) / least) : 1;
 }
 
-/** (Home 38) How many times its first pay a building pays, with so many towns joined and lighthouses lit. */
-export const reachTimes = (n: number): number => 1 + REACH_PAYS.each * n;
+/** (Home 38) How many times its first pay a building pays, with so many towns joined and lighthouses lit, and (Sea 49) areas discovered. */
+export const reachTimes = (n: number, areas = 0): number => 1 + REACH_PAYS.each * n + REACH_PAYS.area * areas;
 
 /** Blocks a minute a yard makes. */
 export function blocksAt(kind: WorkKind, level: 1 | 2 | 3, good: boolean, share = 1): number {

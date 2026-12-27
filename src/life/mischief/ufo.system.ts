@@ -40,6 +40,7 @@ import type { DeckHand } from '../ships/crew';
 import { rigOf } from '@/parts/actors/ships/rig';
 import { mapEdge } from '@/rules/life/ship-routes';
 import { alienMesh, coneMesh, domeMesh, helpMesh, lightsMesh, poolMesh, SAUCER, saucerMesh, ufoShadowMesh } from './ufo-art';
+import { fewerThanDesk } from '../quality';
 
 export const UFO = {
   /** How far apart (centre to centre) two saucers' hover points must be not to be stacked one over the other, and the step between them. */
@@ -893,7 +894,7 @@ function draw(st: State, s: Saucer): void {
 /** A flat card at (x, y, z) turned square to the camera (the app's view), at scale `sc`. */
 /**
  * Whether this is a weak device for drawing: a phone-sized screen, or one where the quality governor
- * (src/render/quality.ts) has had to give up the full ink (half-resolution ink, or fewer pixels than the
+ * (src/render/quality.ts) has had to give up the full ink (half-resolution ink, or fewerThanDesk pixels than the
  * screen). Read off the app's view and the window; false with neither (tests).
  */
 function weakDevice(): boolean {
@@ -901,9 +902,8 @@ function weakDevice(): boolean {
   const q = view?.quality?.();
   const l = q?.levels[q.level];
   if (l && (l.halfInk || l.rough === true)) return true;
-  // A phone (a small screen): its graphics are the weakest the game meets, at three device pixels to one.
-  const g = globalThis as { innerWidth?: number; innerHeight?: number };
-  return typeof g.innerWidth === 'number' && typeof g.innerHeight === 'number' && Math.min(g.innerWidth, g.innerHeight) < 600;
+  // A phone (a small screen): its graphics are the weakest the game meets, at three device pixels to one. (Empire: the level.)
+  return fewerThanDesk();
 }
 
 /** The app's camera, turned and tilted (radians); a default with no app (tests). */

@@ -9,7 +9,7 @@
 // tumbling, and landing where its rubble heap is baked (so they become it).
 // A spout in the water. Nothing here is saved; the damage is, by the engine.
 
-import { lifeLow, phoneSized } from '../quality';
+import { fewer, fewerThanDesk } from '../quality';
 import { CELL_H, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { compose, multiply, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
@@ -58,15 +58,9 @@ class Pool {
   }
 }
 
-/** A phone-sized viewport (as the crowd decides): fewer puffs and sparks, one flame at a window instead of two. */
-function phone(): boolean {
-  const w = (globalThis as { innerWidth?: number }).innerWidth;
-  const h = (globalThis as { innerHeight?: number }).innerHeight;
-  return typeof w === 'number' && typeof h === 'number' && Math.min(w, h) < 600;
-}
-const LIGHT = phone();
-const PUFF_CAP = LIGHT ? 60 : 160;
-const SPARK_CAP = LIGHT ? 50 : 140;
+/** Where less is to be drawn (../quality.ts): fewer puffs and sparks, one flame at a window instead of two. */
+const puffCap = (): number => (fewerThanDesk() ? 60 : 160);
+const sparkCap = (): number => (fewerThanDesk() ? 50 : 140);
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -50, 0, 1];
 const FPS = 12;
@@ -234,7 +228,7 @@ function spotsOf(shape: ShapePlan, cell: CellKey, sample: ((x: number, z: number
       (f) => f.cell === cell && f.dir !== undefined && (f.type === 'window' || f.type === 'door'),
     );
     feats.sort((a, b) => hash(seed, a.id) - hash(seed, b.id));
-    for (const f of feats.slice(0, LIGHT ? 1 : 2)) {
+    for (const f of feats.slice(0, fewerThanDesk() ? 1 : 2)) {
       const [dx, dz] = DIR4[f.dir!]!;
       const door = f.type === 'door';
       out.push({ x: x + 0.5 + dx * 0.5, y: floor + (door ? 0.04 : 0.26), z: z + 0.5 + dz * 0.5, size: door ? 0.6 : 0.5, top: false, window: true, nx: dx, nz: dz });
@@ -252,7 +246,7 @@ function spotsOf(shape: ShapePlan, cell: CellKey, sample: ((x: number, z: number
   cands.sort((a, b) => b.y - a.y || a.x - b.x || a.z - b.z);
   const picked: typeof cands = [];
   for (const c of cands) {
-    if (picked.length >= (LIGHT ? 2 : 3)) break;
+    if (picked.length >= (fewerThanDesk() ? 2 : 3)) break;
     if (picked.some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 0.2)) continue;
     picked.push(c);
   }
@@ -487,7 +481,7 @@ function wasDown(prev: ShapePlan | null, id: StructureId): boolean {
 
 /** Of a building's pieces the ones that fly one by one: the biggest. What is over the most a flight has (fewer on phones) goes down as one. */
 function flying(all: readonly Chunk[]): Chunk[] {
-  const most = phoneSized() || lifeLow() ? FLY_PHONE : FLY_MAX;
+  const most = fewer() ? FLY_PHONE : FLY_MAX;
   return all.some((c) => c.path) ? [...all].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, most) : capChunks(all, most);
 }
 
@@ -553,7 +547,7 @@ function clearStrewn(st: State, prev: ShapePlan, next: ShapePlan): void {
     // (Never drawn: too far off to be seen going.)
     const sound = reg.peek?.(s.id)?.sound.mesh;
     if (!sound) continue;
-    const strewn = blastChunks(sound, was, prev).filter((c) => c.thrown && !c.gone).sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, phoneSized() || lifeLow() ? FLY_PHONE : FLY_MAX);
+    const strewn = blastChunks(sound, was, prev).filter((c) => c.thrown && !c.gone).sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, fewer() ? FLY_PHONE : FLY_MAX);
     for (const c of strewn) {
       const lie = restMatrix(c);
       st.clears.push({ h: st.own.stage.spawnMesh(chunkMesh([c]), lie), lie, at: c.to, wait: rand(c.key, 'clear') * CLEAR_S, age: 0 });
@@ -630,7 +624,7 @@ function onEvent(st: State, stage: LifeStage, signals: Signals, e: MischiefEvent
         const cx = Math.floor(x) + dx!, cz = Math.floor(z) + dz!;
         return inColumnBounds(cx, cz) && st.shape!.terrain.height[columnIndex(cx, cz)] === 0;
       }) : false;
-      addDust(st, stage, x, y, z, wet ? (LIGHT ? 4 : 6) : LIGHT ? 12 : 20, wet ? 1.1 : 1.6, e.bomb);
+      addDust(st, stage, x, y, z, wet ? (fewerThanDesk() ? 4 : 6) : fewerThanDesk() ? 12 : 20, wet ? 1.1 : 1.6, e.bomb);
     }
     const hitStructures = new Map<StructureId, number>();
     for (const h of e.blast.hit) {
@@ -991,10 +985,10 @@ export default defineSystem<State>({
     const smokeInk = [0, 1, 2].map((l) => [0, 1, 2].map((sh) => pool(st, stage, `smoke${l}-${sh}`, () => smokeMesh(false, l, sh))));
     const smokeMist = [0, 1, 2].map((l) => pool(st, stage, `mist${l}`, () => smokeMesh(true, l)));
     for (const [sid, src] of fierce) {
-      const acc = (st.smokeAcc.get(sid) ?? rand(sid, 'smoke')) + dt * (1.2 + 2.2 * Math.min(2.5, src.i)) * (LIGHT ? 0.5 : 1);
+      const acc = (st.smokeAcc.get(sid) ?? rand(sid, 'smoke')) + dt * (1.2 + 2.2 * Math.min(2.5, src.i)) * (fewerThanDesk() ? 0.5 : 1);
       let n = Math.floor(acc);
       st.smokeAcc.set(sid, acc - n);
-      while (n-- > 0 && st.puffs.length < PUFF_CAP) {
+      while (n-- > 0 && st.puffs.length < puffCap()) {
         const look = Math.floor(rand(sid, 'look', st.time * 100) * 3);
         const p: Puff = {
           ink: smokeInk[look]![0]!.take(),
@@ -1107,7 +1101,7 @@ export default defineSystem<State>({
       for (const sp of f.spots) {
         if (!sp.top) continue;
         if (rand(f.cell, 'spark', Math.floor(st.time * 30)) > dt * 6 * f.intensity) continue;
-        if (st.sparks.length >= SPARK_CAP) break;
+        if (st.sparks.length >= sparkCap()) break;
         const h = sparkPool.take();
         h.setParams(1);
         const a = rand(f.cell, 'sa', st.time) * Math.PI * 2;
@@ -1170,7 +1164,7 @@ export default defineSystem<State>({
         const wob = Math.sin(t * 30) * 0.04 * Math.min(1, t / 1.5);
         m = compose(translation(x, y + bounce, z), rotationY(3), [1, 0, 0, 0, wob, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], scaling(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash)));
         draw.sparkIn -= dt;
-        if (draw.sparkIn <= 0 && st.sparks.length < SPARK_CAP + 20) {
+        if (draw.sparkIn <= 0 && st.sparks.length < sparkCap() + 20) {
           draw.sparkIn = 0.04;
           const tip = multiply(m, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, FUSE_TIP[0], FUSE_TIP[1] * (1 - 0.6 * Math.min(1, t / 1.8)), FUSE_TIP[2], 1]);
           const h = sparkPool.take();
@@ -1233,7 +1227,7 @@ export default defineSystem<State>({
         // It strikes along its whole length: dust all down it.
         f.struck = true;
         const top = f.chunks.reduce((a, c) => Math.max(a, c.from[1]), 0), low = f.chunks.reduce((a, c) => Math.min(a, c.to[1]), Infinity);
-        const n = Math.min(LIGHT ? 4 : 9, 2 + Math.ceil(top - body.hinge[1]));
+        const n = Math.min(fewerThanDesk() ? 4 : 9, 2 + Math.ceil(top - body.hinge[1]));
         for (let k = 0; k < n; k++) {
           const h = body.slid[body.slid.length - 1]! + ((top - body.hinge[1] - body.slid[body.slid.length - 1]!) * (k + 0.5)) / n;
           const { at } = sectionAt(body, body.strike, [body.hinge[0], body.hinge[1] + h, body.hinge[2]]);
@@ -1263,7 +1257,7 @@ export default defineSystem<State>({
             const [x, y, z] = ch.path.p1;
             if (ch.gone === 'sunk') {
               if ((ch.size ?? 0) > 0.6 && st.spouts.length < 8) st.spouts.push({ h: st.own.stage.spawnMesh(spoutMesh(), HIDDEN), age: 0, x, z });
-            } else if ((ch.size ?? 0) > 0.3 && i % (LIGHT || body ? 5 : 2) === 0) addDust(st, stage, x, y - 0.1, z, 1, 0.15, ch.key);
+            } else if ((ch.size ?? 0) > 0.3 && i % (fewerThanDesk() || body ? 5 : 2) === 0) addDust(st, stage, x, y - 0.1, z, 1, 0.15, ch.key);
           }
           if (ch.gone && f.age >= (ch.gone === 'dust' ? land + 0.06 : restsAt(ch.path))) h.setVisible(false);
           else if (f.age - dt < restsAt(ch.path) || ch.path.held) {
