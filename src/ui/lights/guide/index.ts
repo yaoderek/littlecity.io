@@ -1251,6 +1251,8 @@ export function createGuide(o: {
    * (and those after it), where the row has the room; back as the hand goes. `x`: the hand's middle on the page; null: no hand.
    */
   let aside: HTMLElement | null = null, asideKey = '';
+  /** What the hand is on in the bar this frame (several are tried in one frame, the last one stands). */
+  let handIn: { n: HTMLElement; x: number; size: number } | null = null;
   const tabsAside = (n: HTMLElement | null, x = 0, size = 0): void => {
     const row = n && !touchLook() ? n.closest('.lc-row')?.closest('.lc-tray')?.querySelector<HTMLElement>('.lc-tabs') : null;
     // (Where the hand is over the row: the bar itself comes to its place in a moment, and the row with it.)
@@ -1268,7 +1270,7 @@ export function createGuide(o: {
       was.style.transition = '';
     }
     const from = x - left - size / 2, to = x - left + size / 2;
-    const tabs = [...row.querySelectorAll<HTMLElement>('.lc-tab')], last = tabs[tabs.length - 1];
+    const tabs = [...row.querySelectorAll<HTMLElement>('.lc-tab')].filter((b) => b.offsetWidth > 0), last = tabs[tabs.length - 1];
     const base = last?.offsetParent === row ? 0 : row.offsetLeft, at = (b: HTMLElement): number => b.offsetLeft - base;
     const hit = tabs.find((b) => at(b) + b.offsetWidth - TAB_PAD > from && at(b) + TAB_PAD < to);
     if (!hit || !last) return;
@@ -1289,11 +1291,11 @@ export function createGuide(o: {
     lift = !up && r.top >= nr.top - 4 && x + r0.left > nr.left - size && x + r0.left < nr.right + size ? size + 4 : 0;
     // (The fingertip is at (0.475, 0.95) of the drawing; drawn upside down when pointing up: ../../tutorial.ts.)
     place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
-    tabsAside(up ? null : n, x + r0.left, size * 0.8);
+    handIn = up ? null : { n, x: x + r0.left, size: size * 0.8 };
   };
   /** (Sea 46) The hand's fingertip on a thing in the town, from above (from below where the top of the screen is too near). */
   const handOver = (x: number, y: number, h: number): void => {
-    tabsAside(null);
+    handIn = null;
     const size = fingerSize(), up = y < size + 70 && y < h / 2;
     finger.classList.toggle('lc-guide-hand-up', up);
     place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
@@ -1331,6 +1333,7 @@ export function createGuide(o: {
     const r0 = canvasBox(host);
     lift = 0;
     marks = [];
+    handIn = null;
     let ringOn = false, handOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0, plotOn = false;
     awayTo = null;
     /** The thing of the town pointed at, on the screen: the hand's, unless a piece is to be picked first. */
@@ -1507,7 +1510,8 @@ export function createGuide(o: {
       hide(finger);
       lift = 0;
     }
-    if (!handOn) tabsAside(null);
+    if (handOn && handIn) tabsAside(handIn.n, handIn.x, handIn.size);
+    else tabsAside(null);
     const liftCss = lift > 0 && note.classList.contains('lc-tutor-in') ? `-50% -${lift}px` : '';
     if (note.style.translate !== liftCss) note.style.translate = liftCss;
     ghost.style.display = ghostOn ? '' : 'none';
