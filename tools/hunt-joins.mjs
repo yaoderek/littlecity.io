@@ -3,7 +3,7 @@
 // The joins (Platform 37): two things made to happen at once on the page, headless, and what is left standing after them.
 //   tools/turn.sh gpu node tools/hunt-joins.mjs rocket+sink glider+film …  [--scene glider] [--after 16] [--shots .context/joins]
 // First: rocket, glider, missile (scene missile-fleet), film, sink, raid. Then, half a second on (`+`) and all that follow: sink, raid,
-// film, film2, map, leave, next, home, undo. Uses the dev server: the rules are reached through the modules themselves.
+// film, own (one that begins by itself when it may), film2, map, leave, next, home, undo. Uses the dev server: the rules are reached through the modules themselves.
 import { mkdirSync } from 'node:fs';
 import { launchBrowser } from './lib/browser.mjs';
 import { parseArgs, startServer } from './lib/vite.mjs';
@@ -21,10 +21,10 @@ for (const join of positional) {
     const got = await r.fetch(), body = await got.text();
     await r.fulfill({ response: got, body: body.replace(/(function installContent\([^)]*\)\s*\{)/, '$1 globalThis.__ctx = ctx;') });
   });
-  // (`--old`: the films as they were, one that breaks switched off with its picture still up.)
+  // (`--old`: the films as they were, one that breaks switched off with its picture still up, one due beginning in mid-flight.)
   if (flags.old) await page.route('**/films/films.show.ts*', async (r) => {
     const got = await r.fetch(), body = await got.text();
-    await r.fulfill({ response: got, body: body.replace(/console\.error\(`films: '\$\{r\.film\.id\}' broke/, 'throw error; $&') });
+    await r.fulfill({ response: got, body: body.replace(/console\.error\(`films: '\$\{r\.film\.id\}' broke/, 'throw error; $&').replace(/if \(\(?flown && flown\.phase !== .blast.\)? \|\| aloft\(k\.empire\)\) return;/, '') });
   });
   const scene = String(flags.scene ?? (join.startsWith('missile') ? 'missile-fleet' : 'glider'));
   try {
@@ -41,6 +41,8 @@ for (const join of positional) {
         film: () => film('kraken'),
         // (A film that breaks three seconds in.)
         breakfilm: async () => { const { FILM_LIST } = await get('/src/life/lights/films/index.ts'), i = FILM_LIST.findIndex((x) => x.id === 'kraken'), open = FILM_LIST[i].open; FILM_LIST[i] = { ...FILM_LIST[i], open: (...a) => { const p = open(...a), step = p.step; p.step = (t, ...b) => { if (t > 3) throw new Error('hunt: a film breaks'); step.call(p, t, ...b); }; return p; } }; return film('kraken'); },
+        // (One that begins by itself when it may, as in play.)
+        own: async () => { const { FILM_LIST } = await get('/src/life/lights/films/index.ts'), i = FILM_LIST.findIndex((x) => x.id === 'kraken'), h = foes.atHelmOf(ctx) ?? { x: 500, z: 500, heading: 0 }; delete ctx.s.content.films.seen.kraken; FILM_LIST[i] = { ...FILM_LIST[i], due: () => ({ x: h.x, z: h.z, heading: h.heading ?? 0 }) }; },
         film2: () => film('serpent'),
         home: () => (home ? content.contentOf(lc.lights, home.default)?.sendAll?.() : 'none'),
       };
