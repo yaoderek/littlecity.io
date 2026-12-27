@@ -67,21 +67,44 @@ def its_blocks(i, who):
     of = lambda j: 0 if j < 0 else (TOWNS[who][0][j] - TOWNS['careless'][0][j]) * 2 + field_blocks(TOWNS[who][1][j]) - 1 + TOWNS[who][2][j] - 4
     return of(i) - of(i - 1)
 def home39(i, who): return home(i) + together(i, who) * 60 * (1 + HALF * REACH[i])
-def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=None, today=False, cap=60*60, town_of=None, richer=None, real=False, also=(0,) * 5, blocks=(0,) * 5):
+# (Sea 49) Areas: what one pays by its water (src/empire/lights/sea/pay.ts AREA), how many lie in each water (seed 7, home not
+# counted), what each adds to the town's pay (REACH_PAYS.area), and how many she finds on an ordinary trip.
+AREA, AREAS, EACH, A_TRIP = (500, 1200, 2000, 3500, 6000), (7, 4, 14, 11, 8), .1, 1.5
+# Gold on the water between them: gold a minute of sailing, by water (pieces a minute times what one holds: pay.ts FLOATING).
+PIECES, FLOATING = 3.5, (15, 20, 40, 80, 150)
+# A dash: her first boat, the nearest thing to the best way round (every hop 15% longer than it is straight): minutes, areas by water.
+DASH = {10: (0, 0, 1, 3, 7), 15: (0, 0, 4, 8, 7), 30: (5, 3, 11, 11, 8)}
+def town49(i, found, who='some roads', rate=(1, 1, 1)):
+    '''the town's gold a minute with so many areas found; `rate`: glassworks, exchange, mint against what they pay today'''
+    first = WAS_TOWN[i] / 60 + EARNERS[i] + together(i, who) - sum((1 - k) * r * (1 + STEP * min(TOWNS[who][0][i], most)) for k, (n, r, most, at) in zip(rate, SELLS[-3:]) if at <= i)
+    return first * 60 * (1 + HALF * REACH[i] + EACH * found) + SHIPS_EARN[i] * 60
+def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=None, today=False, cap=60*60, town_of=None, richer=None, real=False, also=(0,) * 5, blocks=(0,) * 5, areas=None, dash=0, floats=False, rate=(1, 1, 1), who='some roads'):
     """sail: share of her time at sea. raids: minutes between raids; gets: share that get through; take: of the gold she holds;
     back: share chased down. lose: chance a trip costs her a ship (15% of the stage's price). Returns minutes at each step."""
+    left = list(areas or ()); found = 0; dashed = False
     g = b = t = 0.; n = 0; out = []; sea = own = lost = 0.; shares = []
     for i, ((name, trip, haul, town, _, G, B, eg, eb), more) in enumerate(zip(STAGES, plan)):
         if town_of: town = town_of(i)
         if real: haul, find = sailed(i, richer); pool = ONCE[i] * .7
         want = n + more; s0, o0 = sea, own; clock = 0.; eg += also[i]; eb += blocks[i]
         while True:
+            if areas: town = town49(i, found, who, rate)
             t += 1; g += town; own += town; b += BASE + n
+            if dash and not dashed and t >= 3:
+                # (All she does for so long: straight round, paid as she comes to each; the town goes on by itself.)
+                dashed = True; got = DASH[dash]; h = sum(k * a for k, a in zip(got, AREA)) + dash * PIECES * FLOATING[2]
+                left = [a - k for a, k in zip(left, got)]; found += sum(got); g += h; sea += h
+                g += town * dash; own += town * dash; b += (BASE + n) * dash; t += dash
             if sail:
                 clock += sail
                 if clock >= trip:
                     clock -= trip; h = haul * (rng.uniform(.6, 1.4) if rng else 1)
                     if real: f = min(pool, find); pool -= f; h += f
+                    if floats: h += trip * PIECES * (.6 * FLOATING[i] + .4 * FLOATING[max(0, i - 1)])
+                    todo = A_TRIP
+                    for w in range(i, -1, -1):
+                        k = min(todo, left[w]) if left else 0
+                        if k: left[w] -= k; todo -= k; found += k; h += k * AREA[w]
                     g += h; sea += h
                     l = lose * .15 * G if rng is None else (.15 * G if rng.random() < lose else 0)
                     l = min(l, g); g -= l
@@ -138,3 +161,16 @@ if __name__ == '__main__':
         k = {**now, 'town_of': lambda i: home39(i, who), 'blocks': tuple(its_blocks(i, who) for i in range(5))}
         for sail in (.6, .35):
             o = play(q, sail=sail, **k); print(f'{who}, sails {sail:.0%}:'.ljust(28), ' '.join(f'{h(x):>8}' for x in o[0]), '| home', ' '.join(f'{100 - 100 * x:.0f}%' for x in o[2]))
+
+    print('\nSea 49. Named areas, each paid once and making the town pay more, and gold on the water between them')
+    print('an area pays', AREA, 'in all', sum(a * n for a, n in zip(AREA, AREAS)), '| a piece on the water', FLOATING)
+    new = {**now, 'town_of': None, 'areas': AREAS, 'floats': True}
+    def with49(name, who='some roads', before=False, **k):
+        '''her plan chosen afresh: more gold buys more works'''
+        bl = tuple(its_blocks(i, who) for i in range(5))
+        _, o = best(**{**(now if before else new), 'blocks': bl, **({'town_of': lambda i: home39(i, who)} if before else {'who': who}), **k})
+        print(f'{name:36}', ' '.join(f'{h(x):>8}' for x in o[0]), f'| frigate to galleon {o[0][2] - o[0][1]:.0f} min | home', ' '.join(f'{100 - 100 * x:.0f}%' for x in o[2]))
+    for w in ('some roads', 'planned'): with49(f'{w}, before', w, True); with49(f'{w}, now', w)
+    with49('some roads, sails 35%, before', before=True, sail=.35); with49('some roads, sails 35%, now', sail=.35)
+    for m in DASH: with49(f'some roads, a dash of {m} min first', dash=m)
+    print('a first trip of five minutes:', round(sum(sailed(0)) * 5 / 4 + 5 * PIECES * FLOATING[0]), 'gold (as it was:', round(sum(sailed(0)) * 5 / 4), '), and each area', AREA[0])
