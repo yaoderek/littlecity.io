@@ -15,7 +15,8 @@ import { ruinStage } from '@/world/damage';
 import { laidPoint, nearPlace, type LaidAt, type NearPlace, type NearThing } from '@/world/big/near-places';
 import { empireOf } from '../../empire';
 import { seaOf } from '../../sea/show';
-import { rough } from '../../view';
+import { lampGlowMesh } from '@/parts/lights/lighthouse';
+import { facingCamera, MeshPool, rough } from '../../view';
 import { Walker } from '../../walker';
 import { townsOf } from '../show';
 import { gleamMesh, sheepMesh, thingsMesh } from './things';
@@ -24,8 +25,8 @@ import { gleamMesh, sheepMesh, thingsMesh } from './things';
 const SHOW = 120, HIDE = 150, GLOW = 80;
 /** Seconds between two looks at where she is. */
 const LOOK = 0.4;
-/** The lamps: how dark it is when the first is lit and when all are, how bright their light lies on the water, how strong it is on the walls. */
-const LAMPS = { from: 0.28, full: 0.62, water: 0.62, walls: 0.62 } as const;
+/** The lamps: how dark it is when the first is lit and when all are, how bright their light lies on the water, how strong it is on the walls, how wide a lantern's glow is and how strong. */
+const LAMPS = { from: 0.28, full: 0.62, water: 0.62, walls: 0.62, halo: 0.95, round: 0.6 } as const;
 /** A sheep: how far it strays (columns), the seconds between its walks and how long one takes. */
 const SHEEP = { stray: 0.8, every: 11, walk: 2.6 } as const;
 
@@ -46,6 +47,8 @@ interface Dressed {
   gleam: InstanceHandle | null;
   sheep: Sheep[];
   shepherd: Walker | null;
+  /** Its quay lamps' lanterns (world units), for the glow round each. */
+  lamps: { x: number; y: number; z: number }[];
   wisps: { w: Wisp; x: number; y: number; z: number }[];
 }
 interface State {
@@ -58,6 +61,7 @@ interface State {
   lit: number;
   /** The town whose lamps light the page. */
   by: string | null;
+  halos: MeshPool;
   m: Mat4;
 }
 
@@ -103,13 +107,14 @@ function redraw(st: State, d: Dressed): void {
   d.still?.release();
   const now = up.filter((t) => t !== null);
   d.still = now.length ? st.stage.spawnMesh(thingsMesh(now), STILL) : null;
+  d.lamps = now.filter((t) => t.kind === 'lamp').map((t) => ({ x: t.x, y: t.y + 1.16, z: t.z }));
   for (const q of d.wisps) for (const p of q.w) p.h.release();
   d.wisps = now.filter((t) => t.kind === 'smokehouse').map((t) => ({ w: spawnWisp(st.stage), x: t.x, y: t.y + 1.85, z: t.z }));
 }
 
 function dress(st: State, at: LaidAt): Dressed {
   const of = nearPlace(at.kind);
-  const d: Dressed = { at, of, stand: '-', still: null, gleam: null, sheep: [], shepherd: null, wisps: [] };
+  const d: Dressed = { at, of, stand: '-', still: null, gleam: null, sheep: [], shepherd: null, lamps: [], wisps: [] };
   (of.flock ?? []).forEach(([fx, fz], i) => {
     const p = laidPoint(at, fx, fz), y = toldLevel(of, { x: fx, z: fz }) * CELL_H;
     d.sheep.push({ h: st.stage.spawnMesh(sheepMesh(), place(p.x, y, p.z, i * 2.4)), ...p, y, seed: hash(at.x, at.z, i), step: -1 });
@@ -156,7 +161,7 @@ function graze(st: State, d: Dressed, seconds: number): void {
 export default defineSystem<State>({
   id: 'lights.towns.dress',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, shape: null, stale: false, out: new Map(), in: 0, lit: -1, by: null, m: new Array<number>(16).fill(0) }),
+  create: (ctx) => ({ stage: ctx.stage, shape: null, stale: false, out: new Map(), in: 0, lit: -1, by: null, halos: new MeshPool(ctx.stage), m: new Array<number>(16).fill(0) }),
   sync(st, next) {
     if (st.shape?.world !== next.shape.world) st.stale = true;
     st.shape = next.shape;
@@ -197,6 +202,12 @@ export default defineSystem<State>({
         d.gleam.setParams(LAMPS.water * lit, 0, -2);
       }
     }
+    // The glow round each lantern, turned to the eye (those of the town she is by).
+    if (st.halos.live || lit > 0) {
+      st.halos.begin();
+      if (lit > 0 && st.by && !rough()) for (const d of st.out.get(st.by) ?? []) for (const l of d.lamps) st.halos.draw('halo', lampGlowMesh, facingCamera(l.x, l.y, l.z, LAMPS.halo, st.m as number[])).setParams(LAMPS.round * lit, 0, -2);
+      st.halos.end();
+    }
     if (lit === st.lit) return;
     st.lit = lit;
     const main = st.by ? st.out.get(st.by)?.[0] : undefined, g = main?.of.glow;
@@ -206,6 +217,7 @@ export default defineSystem<State>({
   dispose(st) {
     for (const all of st.out.values()) all.forEach(undress);
     st.out.clear();
+    st.halos.release();
     if (st.by) useWarmLight(2, null);
   },
 });

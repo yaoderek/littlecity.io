@@ -52,7 +52,7 @@ export function fisher(): NearPlace {
   });
   return {
     ...p,
-    middle: { x: 8, z: 8 },
+    middle: { x: 8, z: 8 }, lit: [{ x: 8, z: 8, r: 8 }],
     things: [
       { kind: 'nets', x: 5.3, z: 7.5, n: 3 },
       { kind: 'nets', x: 4.9, z: 6.3, n: 2, look: 1, yaw: 0.12 },
@@ -96,7 +96,7 @@ export function shepherd(): NearPlace {
   });
   return {
     ...p,
-    middle: { x: 12, z: 12 },
+    middle: { x: 12, z: 12 }, lit: [{ x: 12, z: 12, r: 12 }],
     things: [{ kind: 'hay', x: 10.6, z: 11.5 }, { kind: 'hay', x: 11.4, z: 12.5 }, { kind: 'boat', x: 6.5, z: 6.7, yaw: 2.8, look: 2 }, { kind: 'stack', x: 21.8, z: 7.2, look: 0 }],
     flock: [[11.5, 8.5], [12.8, 9.3], [14, 8.6], [15.3, 9.5], [16.5, 8.7], [13.5, 10.2], [12.4, 6.8], [14.6, 6.5], [16.2, 7], [11, 9.8], [13.5, 12.4], [14.4, 11.7], [17.5, 9.6]],
     shepherd: { x: 10.4, z: 8.6 },
@@ -124,7 +124,7 @@ export function wood(): NearPlace {
     });
     return [];
   });
-  return { ...p, middle: { x: 11, z: 12 }, things: [{ kind: 'logs', x: 11.5, z: 6.4, yaw: Math.PI }, { kind: 'boat', x: 7.4, z: 5.4, yaw: 2.7, look: 4 }], gleams: [{ x: 11.5, z: 1.6, long: 2.2, wide: 0.45 }] };
+  return { ...p, middle: { x: 11, z: 12 }, lit: [{ x: 11, z: 12, r: 12 }], things: [{ kind: 'logs', x: 11.5, z: 6.4, yaw: Math.PI }, { kind: 'boat', x: 7.4, z: 5.4, yaw: 2.7, look: 4 }], gleams: [{ x: 11.5, z: 1.6, long: 2.2, wide: 0.45 }] };
 }
 
 /** The old hall, 20 across: an arch still up over its steps, one wall with its windows, the feet of the columns. */
@@ -151,7 +151,7 @@ export function hall(): NearPlace {
     for (const [x, z] of [[4, 9], [5, 12], [15, 12], [16, 10], [9, 15], [12, 16], [5, 7]] as const) tree(x, z);
     return [];
   });
-  return { ...p, middle: { x: 10, z: 10 } };
+  return { ...p, middle: { x: 10, z: 10 }, lit: [{ x: 10, z: 10, r: 11 }], things: [{ kind: 'boat', x: 7.6, z: 4.6, yaw: 2.7, look: 7 }] };
 }
 
 /** The reef and its little light, 16 across: low rock awash, one stack, the light and a landing for the keeper's boat. */
@@ -169,7 +169,7 @@ export function reef(): NearPlace {
   }, () => true);
   return {
     ...p,
-    middle: { x: 8, z: 8 },
+    middle: { x: 8, z: 8 }, lit: [{ x: 8, z: 8, r: 9 }],
     things: [{ kind: 'stack', x: 12.6, z: 9.6, look: 2 }, { kind: 'stack', x: 2.6, z: 6.4, look: 1 }, { kind: 'afloat', x: 9.8, z: 4.8, yaw: 0.1, look: 6 }],
     gleams: [{ x: 8.5, z: 3.4, long: 3, wide: 0.45 }],
   };

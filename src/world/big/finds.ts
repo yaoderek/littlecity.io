@@ -697,9 +697,12 @@ export function placeFinds(o: FindsInput): FindsOut {
   }
   finds.push({ id: 'timber', kind: 'timber', x: o.timber.x, z: o.timber.z, landmass: o.home });
   const dw = distanceToWater(height, size);
-  const ruinLands = [o.lands[nextId]!, ...wild.filter((l) => l.id !== nextId).sort((a, b) => dist(a, B) - dist(b, B))].filter((l) => o.share(l.x, l.z) < SKIFF_BAND).slice(0, 3);
+  const ruinFrom = [o.lands[nextId]!, ...wild.filter((l) => l.id !== nextId).sort((a, b) => dist(a, B) - dist(b, B))], inBand = ruinFrom.filter((l) => o.share(l.x, l.z) < SKIFF_BAND);
+  // (World 21, landing 11: with a town's isles among them the first three may have no room for one, and the next land takes it.)
+  const ruinLands = o.waters ? [...inBand, ...ruinFrom.filter((l) => !inBand.includes(l))] : inBand.slice(0, 3);
   let ruins = 0;
   for (const land of ruinLands) {
+    if (ruins === 3) break;
     // Near its shore (seen from the sea within 14) on the side facing home, apart from the beacon.
     const cands: { x: number; z: number; s: number }[] = [];
     for (let c = 0; c < size * size; c++) {

@@ -144,7 +144,7 @@ export function haverstock(): NearPlace {
     },
     (x, z, h) => h > 0 && Math.hypot(x - 5, z - 7.4) < 2.4,
   );
-  return { ...p, middle: M, banner: { x: 20, y: 1, z: 7 }, things: THINGS, gleams: GLEAMS, glow: { x: 14, y: 3.4, z: 6.5, reach: 15 } };
+  return { ...p, middle: M, banner: { x: 20, y: 1, z: 7 }, lamp: { x: 5.5, y: 4.5, z: 7.5 }, lit: [{ x: 28.5, z: 9.5, r: 7 }], things: THINGS, gleams: GLEAMS, glow: { x: 14, y: 3.4, z: 6.5, reach: 15 } };
 }
 
 /** Trees on the lanes and the flanks; gardens behind the houses, an orchard, trees down the back. */

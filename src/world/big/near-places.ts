@@ -26,6 +26,10 @@ export interface NearThing {
 }
 
 export interface NearPlace extends Place {
+  /** Its lighthouse's lamp (columns on its own map, y in world units): the light seen of it from far over the sea. */
+  lamp?: { x: number; y: number; z: number };
+  /** Rounds of its own light: what of it lies past a town's own clearing (a rock over a footbridge), or a whole island. */
+  lit?: readonly { x: number; z: number; r: number }[];
   things?: readonly NearThing[];
   /** Lamplight on the water by night: a road of light from (x, z) out to the north, so long and so wide. */
   gleams?: readonly { x: number; z: number; long: number; wide: number }[];
