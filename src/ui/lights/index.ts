@@ -431,7 +431,7 @@ export function createLightsUi(o: {
     if (!a) return fightMark.frame(null, [], w, h, map);
     const [x, y] = view.worldToScreen([a.x, 1, a.z]);
     // (`top`: over her mastheads.)
-    fightMark.frame({ x, y, top: view.worldToScreen([a.x, 6.5, a.z])[1] }, a.ships, w, h, map);
+    fightMark.frame({ x, y, top: view.worldToScreen([a.x, 6.5, a.z])[1] }, a.ships, w, h, map, a.words);
   };
   const raidFrame = (map: boolean): void => {
     if (!raidMark || !view) return;

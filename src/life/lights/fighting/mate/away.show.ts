@@ -23,9 +23,11 @@ interface State {
 
 const sea = (): { takeHelm?(): boolean } | null | undefined => (globalThis as { __lc?: { sea?: { takeHelm?(): boolean } | null } }).__lc?.sea;
 
+const wordsOf = (what: 'on' | 'hurt' | 'lost', s: { kind: string; ship: FleetShip }): string =>
+  s.ship === 'first' ? lines.line(`fight-away.${what}-first`) : lines.line(`fight-away.${what}`, { ship: nameOf(s.kind as ShipKind, s.ship) });
+
 function say(st: State, what: 'hurt' | 'lost', s: { kind: string; ship: FleetShip }): void {
-  const text = s.ship === 'first' ? lines.line(`fight-away.${what}-first`) : lines.line(`fight-away.${what}`, { ship: nameOf(s.kind as ShipKind, s.ship) });
-  sayAtSea({ ui: `sea-away-${what}`, text, x: 0, y: 0, z: 0, life: 4 }, st.stage);
+  sayAtSea({ ui: `sea-away-${what}`, text: wordsOf(what, s), x: 0, y: 0, z: 0, life: 4 }, st.stage);
 }
 
 export default defineSystem<State>({
@@ -73,7 +75,7 @@ export default defineSystem<State>({
     }
     const ships: AwayShip[] = [...st.ships].map(([key, s]) => ({ key, share: s.share, sunk: s.sunk })).sort((a, b) => Number(b.key === first.key) - Number(a.key === first.key));
     setAway(st.stage, {
-      lead, x: first.x, z: first.z, ships,
+      lead, words: wordsOf('on', first), x: first.x, z: first.z, ships,
       // (Her craft's helm as a click on her takes it: ../fleet/pier-helm.ts.)
       take: () => {
         const own = voyage.craft.kind === 'first' || voyage.craft.ship === null ? 'first' : voyage.craft.ship;
