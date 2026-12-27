@@ -55,3 +55,12 @@ Seen in a fight at 2560x1440 with the processor slowed four times: High to Mediu
 Hardly any of it was fetching. In order of size: the page standing still for its shaders (asked for only once the world was made, then waited for at the first use of each); the town's own making; the bar looking through all 77,000 blocks again for each of its rows; far silhouettes nobody saw yet; twenty shaders drawn once each, one a frame, with the loader up; the chart's geography made anew on every visit.
 
 What changed: the view is made while the world still is (`makeView`, main.ts), so the shaders link meanwhile; her world counts as whole as soon as it is read (`layerEdits`), so what stands of a kind is looked up once; far silhouettes come from the tile workers, the World Tree and the sky's clouds after the first pictures; the loader waits only for shaders the first moments show (`later`, first-draws.ts) and draws as many a frame as fit; the geography is kept beside the near sea (near-keep.ts); a new Empire at `?empire=1` has its sea begun with the page, not after everything else is here. Two questions to the card that waited for all its shaders are put off.
+
+Seconds from the address to the loader gone, built page from this Mac, 1440x900, old (v175) and new in turn (two runs at full speed, one at a quarter):
+
+| | first visit | second visit | first, a quarter | second, a quarter |
+|---|---|---|---|---|
+| new game | 3.9-4.0 to 2.5-4.3 | 3.5-3.7 to 1.5-1.6 | 11.0 to 6.7 | 9.6 to 4.8 |
+| saved town, 77,000 blocks | 4.4-4.9 to 3.1-3.2 | 3.4-3.5 to 1.7 | 13.9 to 8.8 | 11.1 to 6.3 |
+
+Not reached: something of the world within 2 s on a first visit (2.2 to 3.5), and a saved town's first visit at a quarter of the speed (8.8, not 7). What is left there: the near sea's making in its worker (about a second) and the shaders.
