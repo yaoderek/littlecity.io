@@ -696,6 +696,17 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
     }
     if (!slid) boat.speed = 0;
   }
+  // (Platform 37) S held and no way made: a corner of rock touching her side alone reads as a shore close astern, and she
+  // lay there dead still. She is eased off astern, or astern to a side, wherever her whole hull has room.
+  if (boat.throttle < 0 && !outward && Math.abs(boat.x - x0) + Math.abs(boat.z - z0) < 1e-6) {
+    for (const off of [0, 25, -25, 50, -50]) {
+      const [bx, bz] = directionOf(boat.heading + 180 + off);
+      const bxp = boat.x + bx * HELM.sternway * dt, bzp = boat.z + bz * HELM.sternway * dt;
+      if ((opts.limit?.(bxp, bzp) ?? 0) >= 1 || !room.fits(bxp, bzp, boat.heading) || !room.clear(bxp, bzp, boat.heading)) continue;
+      [boat.x, boat.z] = [bxp, bzp];
+      break;
+    }
+  }
   tell();
   return told();
 }

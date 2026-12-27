@@ -50,7 +50,7 @@ export interface Stop {
   /** Open water between her drawn hull and the nearest thing drawn (columns). */
   gap: number;
   nothing: boolean;
-  /** (Platform 37) No helm brought her off it (`free` asked): W and the helm hard over either way, S. */
+  /** (Platform 37) No helm brought her off it (`free` asked): W and the helm hard over either way, S, or S and then those. */
   stuck?: boolean;
 }
 
@@ -164,11 +164,12 @@ export function sailStops(place: Place, opts: { kinds?: readonly CraftKind[]; re
               out.stops.push({ run, kind, x: boat.x, z: boat.z, heading: boat.heading, held: by.held, at: by.at, gap, nothing });
               if (opts.free && !lamp) {
                 const held = { x: boat.x, z: boat.z, heading: boat.heading }, off = (): number => Math.hypot(boat.x - held.x, boat.z - held.z);
-                const tries = [[1, 1], [1, -1], [-1, 0], [-1, 1], [-1, -1]].some(([throttle, helm]) => {
+                const tries = [[1, 1], [1, -1], [-1, 0], [-1, 1], [-1, -1], [1, 1, 3], [1, -1, 3], [1, 1, 5], [1, -1, 5]].some(([throttle, helm, astern = 0]) => {
                   Object.assign(boat, { ...held, speed: 0, throttle: 0, run: 0 });
-                  v.throttle = throttle!;
-                  v.steer = helm!;
                   for (let q = 0; q < 14; q += 0.1) {
+                    // (`astern`: so many seconds of S first, as anyone does.)
+                    v.throttle = q < astern ? -1 : throttle!;
+                    v.steer = q < astern ? 0 : helm!;
                     v.step(0.1, CALM);
                     if (off() > 4) return true;
                   }
