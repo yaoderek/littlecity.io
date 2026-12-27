@@ -17,9 +17,9 @@ List all found in this file, mended or not, worst first. Borders: speed and memo
 
 ## Result
 
-Worst first. The random player is `tools/hunt.mjs` (`tools/turn.sh heavy node tools/hunt.mjs town hard-fight --seed 1 --runs 3 --seconds 240 [--wild]`).
+Worst first. Round 1 went out as v174; round 2 is what came since. The tools: `tools/hunt.mjs` (the rules alone, at random), `tools/hunt-page.mjs` (scenes in the built game, at random) and `tools/hunt-joins.mjs` (two things made to happen at once on the page); each says in its head how to run it.
 
-### Mended
+### Mended, round 1
 1. **A town could be written over by a new one.** When the browser failed to read the save, the game took that for "no save", began a new Empire and saved it over hers. Now it leaves the save alone, says so (nine languages), and keeps nothing of that visit.
 2. **The last seconds before the page closed were lost.** Headless Chromium: kept 0 of 15 times before, 15 of 15 now.
 3. **Once the browser dropped the connection to its storage, every later save failed** until a reload. It is opened again.
@@ -27,9 +27,21 @@ Worst first. The random player is `tools/hunt.mjs` (`tools/turn.sh heavy node to
 5. **Trade routes, friends' routes and taken places paid nothing while she kept building**: each edit dropped the coin they had half made. (Test in `towns.test.ts`; it fails on the old code.)
 6. A ship's place in the fleet was read by its number in the list, so one ship the game does not know would have shifted it to others. Found by reading, never seen; no test.
 
-### Not mended: found by reading, not yet made to happen
-- A ship sunk while an old save's expedition stands is not taken off the expedition's list; the fleet may then refuse changes.
-- One content's rules throwing would end the whole tick for all the others. The hunt has not made any throw.
+### Mended, round 2
+1. **One error in one frame froze the game for good.** The next frame was never asked for. Now it is, and each different error is told once. Shown on the page with a made error: the old build draws no more, the new one goes on.
+2. **A film that broke left the world standing still and her buttons away for good.** Now it is over. Shown on the page with a film made to break: gold stands still on the old code, moves on the new.
+3. **A film could begin while she flew a missile** and take the view from her in mid-flight (seen on the page). None begins by itself now while a missile, rocket or glider is up. The mend is by reading: not run again on the page.
+4. **A sunk trading ship went on earning** until something else had the crews counted again. (Test in `stage4.test.ts`; it fails on the old code.)
+5. One content's rules failing held up all the others, the boats and the chapters that tick. Found by reading, never seen; no test.
+6. The near clouds were not drawn again after a lost graphics context. Found by reading; not yet looked at on the page.
+
+### Not mended
+- **After a lost graphics context the picture can stay black** but for shadows on the water, with no error (watched for about 4 s). Seen in `kraken` and `world-map-helm` after some twenty random keys, clicks and resizes (`tools/hunt-page.mjs open-sea earning-town kraken glider-night films-seen world-map-helm --seed 5 --with resize,hide,lose`). A loss alone brings the picture back, and so does the same list of acts at an even pace. Cause not found.
+
+### Looked at and not a bug
+- An old save's expedition with a sunk ship on it: it is cleared when the save is opened.
+- 1,200 saves with one value broken at random: none made the rules throw.
+- Rocket up while her ship sinks, a raid is called, the map opens, she changes ship or leaves the helm; glider and missile with most of the same; two films at once: no error, nothing stuck.
 
 ### Not hunted yet
-Films, the map, changing ship on the page itself, the tab left and come back to, resizing, a lost graphics context, an hour's running, and every scene of `play.txt` in a browser.
+A raid truly under way in mid-flight (calling one did not visibly begin it); taking back, turning or undoing what burns or is worked on, on the page; a wonder mending while its fight begins again; sending home a ship in a fight, race or rescue; a save and load in the middle of a flight or film; an hour's running; the prepared scenes after the first 36 of 174 (those 36: no errors).

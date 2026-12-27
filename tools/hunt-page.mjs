@@ -45,6 +45,8 @@ for (const scene of positional) {
       if (also.includes('resize') && r() < 0.1) { const width = 300 + Math.floor(r() * 1400), height = 300 + Math.floor(r() * 800); did.push(`resize ${width}x${height}`); await page.setViewportSize({ width, height }); }
       if (also.includes('hide') && r() < 0.1) { did.push('hide'); await page.evaluate(() => { for (const v of ['hidden', 'visible']) { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); Object.defineProperty(document, 'hidden', { value: v === 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); } }); }
       await wait(40 + r() * 160);
+      // (`--steps`: a small picture of every step, to find where a picture went wrong.)
+      if (flags.steps && flags.shots) await page.screenshot({ path: `${flags.shots}/${scene}-s${String(did.length).padStart(3, '0')}.jpg`, type: 'jpeg', quality: 25 });
     }
     if (also.includes('lose')) {
       if (flags.shots) await page.screenshot({ path: `${flags.shots}/${scene}-before-lose.jpg`, type: 'jpeg', quality: 60 });
