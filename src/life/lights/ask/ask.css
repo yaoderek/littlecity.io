@@ -42,7 +42,7 @@
   .lc-ask button { min-height: 46px; padding: 8px 20px; }
 }
 /* Nothing else says E or lies at the foot while it is up. */
-.lc-asking .lc-sea-keys, .lc-asking .lc-job > .lc-job-hint { visibility: hidden; }
+.lc-asking .lc-job-hint.lc-sea-keys.lc-sea-keys-on, .lc-asking .lc-job > .lc-job-hint { visibility: hidden; transition: none; }
 .lc-asking .lc-act-tag[data-how='e'] { opacity: 0 !important; pointer-events: none; }
 .lc-asking .lc-pass { translate: -50% -52px; }
 @keyframes lc-ask-in { from { opacity: 0; translate: -50% 10px; } }
