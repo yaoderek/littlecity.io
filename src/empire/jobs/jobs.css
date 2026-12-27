@@ -159,10 +159,10 @@
   color: inherit;
 }
 .lc-job-leave-touch svg { width: 26px; height: 26px; display: block; }
-/* A line over the thumbs' buttons: sideways between them, upright above them. */
+/* A line over the thumbs' buttons: sideways between them, upright between them and the belt (belt.css, 228; start.ts passBottom). */
 @media (pointer: coarse) and (orientation: portrait) {
   .lc-job-hint {
-    bottom: calc(188px + env(safe-area-inset-bottom));
+    bottom: calc(180px + env(safe-area-inset-bottom));
   }
   /* The caption stands between the way out (left) and the chart (right), on two lines if it must. */
   .lc-job-touch .lc-job-show {
