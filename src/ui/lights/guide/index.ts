@@ -1253,7 +1253,8 @@ export function createGuide(o: {
   /** Moved by `translate`: their places in the bar (and its width) stay, so what is measured here never moves with them. */
   let aside: HTMLElement[] = [], pushed = 0;
   /** What the hand is on in the bar this frame (several are tried in one frame, the last one stands). */
-  let handIn: { n: HTMLElement; x: number; size: number } | null = null;
+  const inBar: { hand: { n: HTMLElement; x: number; size: number } | null } = { hand: null };
+  const barHand = (): typeof inBar.hand => inBar.hand;
   const tabsAside = (n: HTMLElement | null, x = 0, size = 0): void => {
     const row = n && !touchLook() ? n.closest('.lc-row')?.closest('.lc-tray')?.querySelector<HTMLElement>('.lc-tabs') : null;
     const tabs = row ? [...row.querySelectorAll<HTMLElement>('.lc-tab')].filter((b) => b.offsetWidth > 0) : [];
@@ -1284,11 +1285,11 @@ export function createGuide(o: {
     lift = !up && r.top >= nr.top - 4 && x + r0.left > nr.left - size && x + r0.left < nr.right + size ? size + 4 : 0;
     // (The fingertip is at (0.475, 0.95) of the drawing; drawn upside down when pointing up: ../../tutorial.ts.)
     place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
-    handIn = up ? null : { n, x: x + r0.left, size: size * 0.8 };
+    inBar.hand = up ? null : { n, x: x + r0.left, size: size * 0.8 };
   };
   /** (Sea 46) The hand's fingertip on a thing in the town, from above (from below where the top of the screen is too near). */
   const handOver = (x: number, y: number, h: number): void => {
-    handIn = null;
+    inBar.hand = null;
     const size = fingerSize(), up = y < size + 70 && y < h / 2;
     finger.classList.toggle('lc-guide-hand-up', up);
     place(finger, x - size * 0.475, up ? y + size * 0.02 : y - size * 0.95);
@@ -1326,7 +1327,7 @@ export function createGuide(o: {
     const r0 = canvasBox(host);
     lift = 0;
     marks = [];
-    handIn = null;
+    inBar.hand = null;
     let ringOn = false, handOn = false, ghostOn = false, topOn = false, thirdOn = false, partOn = 0, plotOn = false;
     awayTo = null;
     /** The thing of the town pointed at, on the screen: the hand's, unless a piece is to be picked first. */
@@ -1503,7 +1504,8 @@ export function createGuide(o: {
       hide(finger);
       lift = 0;
     }
-    if (handOn && handIn) tabsAside(handIn.n, handIn.x, handIn.size);
+    const hand = handOn ? barHand() : null;
+    if (hand) tabsAside(hand.n, hand.x, hand.size);
     else tabsAside(null);
     const liftCss = lift > 0 && note.classList.contains('lc-tutor-in') ? `-50% -${lift}px` : '';
     if (note.style.translate !== liftCss) note.style.translate = liftCss;
