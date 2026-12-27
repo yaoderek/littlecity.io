@@ -82,6 +82,8 @@ export const FLEET = {
   lighter: 0.5,
   follow: 84,
   stung: 8,
+  /** (Fighting 46) The walls' ships' pace on their way to her once the city has called them, of their own. */
+  steam: 1.6,
   /** Shares of its hits taken at which a mast is shot away, and the pace each costs (less than a sailing ship's: it steams). */
   masts: [0.45, 0.75],
   mastPace: 0.1,
@@ -373,7 +375,7 @@ export default defineRules<IronBag, IronFleet>({
       const k = FLEET.kinds[sh.kind];
       // (Fighting 46) The wall or the island between: through the gate, along the lagoon. In the lagoon it lies side on, near her.
       if (sh.squadron === PAIRED && byGate(sh, target)) {
-        sailTo(id, sh, target, paceOf(sh), dt);
+        sailTo(id, sh, target, paceOf(sh) * FLEET.steam, dt);
         return;
       }
       if (sh.squadron === PAIRED && withinWall(sh.x, sh.z)) {
@@ -663,13 +665,14 @@ export default defineRules<IronBag, IronFleet>({
               escort++;
               const at = stationOf(lead[1], lead[1].heading, escort);
               const d = Math.hypot(at.x - sh.x, at.z - sh.z);
-              if (d > FLEET.station) sailTo(id, sh, at, Math.min(paceOf(sh), cruise + d * 0.25), dt);
-              else steer(id, sh, lead[1].heading, Math.min(paceOf(sh), cruise + d * 0.25), dt);
+              const pace = Math.min(paceOf(sh), cruise + d * 0.25) * (p.roused && p.called ? FLEET.steam : 1);
+              if (d > FLEET.station) sailTo(id, sh, at, pace, dt);
+              else steer(id, sh, lead[1].heading, pace, dt);
               continue;
             }
             if (p.called && (t - p.called.at > FLEET.called || Math.hypot(p.called.x - sh.x, p.called.z - sh.z) <= FLEET.arrive)) p.called = null;
             const goal = off ? outOf(ctx, [p.berth, ...p.route]) : (p.called ?? p.route[p.leg]!);
-            const d = sailTo(id, sh, goal, off || p.called ? paceOf(sh) : cruise, dt);
+            const d = sailTo(id, sh, goal, p.roused && p.called ? paceOf(sh) * FLEET.steam : off || p.called ? paceOf(sh) : cruise, dt);
             if (!off && !p.called && d <= 6) p.leg = (p.leg + 1) % p.route.length;
           }
         }
