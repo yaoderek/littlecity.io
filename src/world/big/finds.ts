@@ -702,20 +702,24 @@ export function placeFinds(o: FindsInput): FindsOut {
   const past = o.lands.filter((l) => l.band === 'survivors' && !l.islet && !l.theirs && !l.holds.some((h) => h.kind === 'survivor-town')).sort((a, b) => dist(a, B) - dist(b, B));
   const ruinLands = o.waters ? [...ashore, ...ruinFrom.filter((l) => !ashore.includes(l)), ...past] : ashore.slice(0, 3);
   let ruins = 0;
-  for (const land of ruinLands) {
+  // (World 21: with two towns' isles there are fewer such lands. What is still wanting is looked for once more, all over each, so one may hold two well apart;
+  // then on the Red Sails' bare lands, and last at home, as far off as it goes.)
+  const last = [...o.lands.filter((l) => l.band === 'red-sails' && !l.islet && !l.theirs && !l.holds.length).sort((a, b) => dist(a, B) - dist(b, B)), o.lands[o.home]!, o.lands[o.home]!];
+  for (const [land, again] of [...ruinLands.map((l) => [l, false] as const), ...(o.waters ? [...ruinLands, ...last] : []).map((l) => [l, true] as const)]) {
     if (ruins === 3) break;
+    const laid = again ? finds.filter((f) => f.kind === 'ruin') : [];
     // Near its shore (seen from the sea within 14) on the side facing home, apart from the beacon.
     const cands: { x: number; z: number; s: number }[] = [];
     for (let c = 0; c < size * size; c++) {
       if (owner[c] !== land.id || material[c] !== MAT.grass) continue;
       const p = xz(c);
       const fromSea = dw[c]!;
-      if (fromSea < 2 || fromSea > 7 || dist(p, B) < 9 || edge(p.x, p.z) < o.margin + 4 || !unseenAtStart(p.x, p.z)) continue;
-      cands.push({ ...p, s: dist(p, o.lands[o.home]!) + rand(seed, 'ruin-at', c) * 20 });
+      if (fromSea < 2 || fromSea > 7 || dist(p, B) < 9 || edge(p.x, p.z) < o.margin + 4 || !unseenAtStart(p.x, p.z) || laid.some((f) => dist(p, f) < 14)) continue;
+      cands.push({ ...p, s: dist(p, o.lands[o.home]!) * (land.id === o.home ? -1 : 1) + rand(seed, 'ruin-at', c) * 20 });
     }
     cands.sort((a, b) => a.s - b.s);
-    for (const p of cands.slice(0, 60)) {
-      const cells = site(p.x, p.z, land.id, `ruin-${land.id}`, false);
+    for (const p of again ? cands : cands.slice(0, 60)) {
+      const cells = site(p.x, p.z, land.id, `ruin-${land.id}${again ? '-again' : ''}`, false);
       if (!cells) continue;
       ruins++;
       finds.push({ id: `ruin-${ruins}`, kind: 'ruin', x: p.x, z: p.z, landmass: land.id, cells });

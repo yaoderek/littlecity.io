@@ -27,7 +27,9 @@ describe('an ally', () => {
     boot.seen[Math.round(town.x) + Math.round(town.z) * boot.plan.size] = 1;
     const shape = resolveShape(boot.world, boot.terrain);
     const run = runLights(boot, boot.world, shape, () => {}, () => NOW + 300);
-    const [tx, tz] = [Math.round(town.x), Math.round(town.z)];
+    // (A column of it that no light of hers reaches: Firstlight's may take in the town's middle.)
+    let [tx, tz] = [Math.round(town.x), Math.round(town.z)];
+    for (let k = 0; k < 24 && run.landClear(tx, tz); k++) [tx, tz] = [Math.round(town.x + 10 * Math.cos((k * Math.PI) / 12)), Math.round(town.z + 10 * Math.sin((k * Math.PI) / 12))];
     expect(run.landMask.theirs!(tx, tz), 'theirs before').toBe(true);
     expect(run.landClear(tx, tz)).toBe(false);
     expect(run.empire.askToJoin(town.id)).toBe(true);

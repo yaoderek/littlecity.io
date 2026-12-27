@@ -428,7 +428,7 @@ function nearWorld(seed: number, opts: { nations?: boolean; landing: NearShape }
  * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
  * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 13;
+export const LANDING = 14;
 /**
  * How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its
  * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders), 5 (World 06: as 4 on the wide
@@ -439,22 +439,22 @@ export const LANDING = 13;
  * and nothing else is found in the home waters: ./finds.ts `rescue`), 10 (as 9, but there is water all round those rocks),
  * 11 (World 21: as 10, but the first town and the islands round it are composed: ./near-places.ts), 12 (World 22: as 11, but
  * each small lighthouse stands on an island of its own, and the bare ones in its view are composed: ./near-lights.ts), 13 (World 23: as 12,
- * but the ordinary islands, near and far, are each one thing: ./isles). 7 to 12 are opened as they were made, for good. 4 to 6 are never made
+ * but the ordinary islands, near and far, are each one thing: ./isles), 14 (World 21: as 13, but the second town and its islands are composed too). 7 to 13 are opened as they were made, for good. 4 to 6 are never made
  * new, and a save of 4 to 6 is not opened (src/app/lights.ts: it is put aside and a new Empire begun).
  */
-export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
 /** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
 export function shapeOf(v: unknown): Shape {
-  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 || v === 9 || v === 10 || v === 11 || v === 12 || v === 13 ? v : 1;
+  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 || v === 9 || v === 10 || v === 11 || v === 12 || v === 13 || v === 14 ? v : 1;
 }
 /** (World 17) The land beyond the near sea that an Empire of this landing was begun on, and keeps (./geography). */
 export function landOf(landing: number): Land {
   return landing >= 13 ? 6 : landing >= 8 ? 5 : 4;
 }
-/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 to 8 the harbour home, 9 the shipwrecked off its tip, 10 water all round them, 11 the first town composed, 12 the lights' islands, 13 the ordinary islands. */
-type NearShape = 1 | 2 | 3 | 6 | 9 | 10 | 11 | 12 | 13;
+/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 to 8 the harbour home, 9 the shipwrecked off its tip, 10 water all round them, 11 the first town composed, 12 the lights' islands, 13 the ordinary islands, 14 the second town composed. */
+type NearShape = 1 | 2 | 3 | 6 | 9 | 10 | 11 | 12 | 13 | 14;
 function nearShape(landing: Shape): NearShape {
-  return landing >= 13 ? 13 : landing >= 12 ? 12 : landing >= 11 ? 11 : landing >= 10 ? 10 : landing >= 9 ? 9 : landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
+  return landing >= 14 ? 14 : landing >= 13 ? 13 : landing >= 12 ? 12 : landing >= 11 ? 11 : landing >= 10 ? 10 : landing >= 9 ? 9 : landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
 }
 
 /**
