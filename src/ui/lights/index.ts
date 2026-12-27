@@ -625,8 +625,8 @@ export function createLightsUi(o: {
     // it); there what to do is said too, as at the helm.
     const fire = landingOf(view.stage)?.fire;
     if (fire && Math.hypot(g.x - fire.x, g.z - fire.z) < AT_HOME) {
-      if (!(id === 'town-attack' && attack?.see())) glide(g.x, g.z, 2.4);
-      const how = todosOf(view.stage).find((r) => r.id === id)?.hint;
+      if (!(g.id === 'town-attack' && attack?.see())) glide(g.x, g.z, 2.4);
+      const how = todosOf(view.stage).find((r) => r.id === g.id)?.hint;
       if (how) passLine(view.stage, { key: 'mission-how', text: how });
       return true;
     }
