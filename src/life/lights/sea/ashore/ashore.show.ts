@@ -17,12 +17,12 @@ import { lifeReach } from '@/life/focus';
 import { ask, asking, unask } from '@/life/lights/ask/ask';
 import { empireOf } from '@/life/lights/empire';
 import { groundY, isLand } from '@/life/lights/paths';
-import { smokePuff } from '@/life/lights/ships/funnel-smoke';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { capFor, facingCamera } from '@/life/lights/view';
 import { Walker } from '@/life/lights/walker';
 import { clamp01, pop } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
+import { smokePuffMesh } from '@/parts/lights/landfall';
 import type { PoseName } from '@/parts/people/pose';
 import type { ShapePlan } from '@/resolve/plan';
 import { Fx } from '../acts/gun.show';
@@ -150,7 +150,12 @@ function step(st: State, d: Drawn, done: boolean, her: { x: number; z: number } 
     d.puff = PUFF;
     for (const [x, y, z] of smokes) {
       const at = world(d, x, z);
-      smokePuff(st.stage, at.x, d.y + y, at.z, wind, st.n++, 0.95, 2.6, 4.2);
+      const n = st.n++ % 3, carry = 1.4 + wind.strength;
+      // (A soft cloud without an outline, leaning downwind, swelling and thinning away.)
+      st.fx.play(`ashore-smoke-${n}`, () => smokePuffMesh(n), 4.4, (t, out) => {
+        const k = Math.max(0.001, 0.95 * (0.3 + 0.9 * t) * Math.min(1, (1 - t) / 0.45));
+        place(at.x + wind.dirX * carry * t * t, d.y + y + 2.5 * (1 - (1 - t) ** 2), at.z + wind.dirZ * carry * t * t, n * 2.3 + t, k, k * 0.9, k, out);
+      });
     }
   }
   const folk = off < CLOSE ? FOLK[q.what] : undefined;

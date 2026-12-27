@@ -10,7 +10,7 @@ import { shortOf } from '../wrecks/kit';
 import { fitted } from '../scenes';
 import rules, { type StopWhat } from './ashore.rules';
 
-/** `&stop=what` (any of ./ashore.rules.ts's) and `&nth=2` look at another. */
+/** `&stop=what` (any of ./ashore.rules.ts's), `&nth=2` and `&afloat=0` (none off a shore) look at another. */
 export function offStop(kit: SceneKit, what: StopWhat): SceneKit['look'] {
   fitted(kit.st);
   const { st } = kit, said = new URLSearchParams(globalThis.location?.search ?? ''), want = said.get('stop') ?? what, nth = Math.max(0, Number(said.get('nth')) || 0);
@@ -18,7 +18,7 @@ export function offStop(kit: SceneKit, what: StopWhat): SceneKit['look'] {
   api?.begin(st.g.plan.isles, fire, (x, z) => { const h = st.g.terrain.height[Math.floor(x) + Math.floor(z) * EMPIRE_SIZE] ?? 0; return h > 0 ? h * CELL_H : SEA_Y; });
   const far = (q: { x: number; z: number }): number => Math.hypot(q.x - fire.x, q.z - fire.z);
   // (The nearest she can lie off with open water ahead.)
-  for (const q of [...(api?.stops ?? [])].filter((s) => s.what === want && far(s) > 60).sort((a, b) => far(a) - far(b)).slice(nth)) {
+  for (const q of [...(api?.stops ?? [])].filter((s) => s.what === want && far(s) > 60 && !(s.afloat && said.get('afloat') === '0')).sort((a, b) => far(a) - far(b)).slice(nth)) {
     const look = shortOf(kit, q, q.afloat ? [4, 5] : [6, 7, 8, 9, 10], [26, 22, 18]);
     if (look) return look;
   }

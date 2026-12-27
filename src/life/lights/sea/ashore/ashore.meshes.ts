@@ -135,7 +135,8 @@ function bones(b: MeshBuilder): void {
 }
 
 function stones(b: MeshBuilder): void {
-  b.add(carvedStoneMesh(), place(0, 0, -0.5, 0.05, 1.75));
+  b.with({ color: STONE2, pattern: PATTERN.stone, ink: 'slab' }, () => b.at(rotationZ(0.05), () => b.box([-0.52, -0.1, -0.66], [0.52, 1.62, -0.365])));
+  b.add(carvedStoneMesh(), place(0, 0, -0.5, 0, 1.75));
   b.with({ color: STONE, pattern: PATTERN.stone, ink: 'ring' }, () => {
     for (const [x, z, h, lean] of [[-1.05, -0.35, 0.95, 0.06], [1.05, -0.3, 1.1, -0.08], [-1.15, 0.6, 0.7, 0.2], [1.1, 0.65, 0.55, -0.05]] as const)
       b.at(compose(translation(x, -0.05, z), rotationZ(lean), rotationY(Math.atan2(-x, -z))), () => b.box([-0.21, 0, -0.12], [0.21, h, 0.12]));
@@ -186,7 +187,7 @@ export function stopMesh(what: StopWhat, afloat: boolean, look: number): MeshDat
   if (what === 'hermit')
     return own('hermit', (b) => {
       b.at(translation(-0.25, 0, -0.55), () => cabin(b, WOOD, 'cabin'));
-      b.add(barrelMesh(), place(0.72, 0, 0.12, 0, 1.9));
+      b.add(barrelMesh(), place(0.72, 0.2, 0.05, 0, 1.9));
       // His bench by the door, and driftwood stacked.
       b.with({ color: DARK, pattern: PATTERN.planks, ink: 'bench' }, () => {
         b.box([0.55, 0.2, 0.55], [1.2, 0.26, 0.8]);
@@ -202,7 +203,7 @@ export function stopMesh(what: StopWhat, afloat: boolean, look: number): MeshDat
       b.at(compose(translation(-0.78 * s, 0, -0.62), rotationY(0.22 * s)), () => cabin(b, '#e9b9a0', 'one'));
       b.at(compose(translation(0.9 * s, 0, -0.3), rotationY(-0.35 * s)), () => b.add(own('cabin-small', (c) => cabin(c, '#a9c6cf', 'two')), place(0, 0, 0, 0, 0.84)));
       b.at(compose(translation(-0.75 * s, 0, 0.85), rotationY(0.12 * s)), () => nets(b, 1.25));
-      b.add(barrelMesh(), place(0.35 * s, 0, 0.7, 0.4, 1.7));
+      b.add(barrelMesh(), place(0.35 * s, 0.18, 0.7, 0.4, 1.7));
     });
   if (what === 'camp')
     return own('camp', (b) => {
@@ -213,7 +214,7 @@ export function stopMesh(what: StopWhat, afloat: boolean, look: number): MeshDat
   if (what === 'flag')
     return own(`flag${look % 3}`, (b) => {
       cairn(b);
-      b.add(flagBannerMesh(look % 3, 0.4), place(0.05, 1.82, 0, 0.35, 1));
+      b.add(flagBannerMesh(1 + (look % 3), 0.4), place(0.05, 1.82, 0, 0.35, 1));
     });
   if (what === 'seals')
     return own('seals', (b) => {
@@ -226,7 +227,7 @@ export function stopMesh(what: StopWhat, afloat: boolean, look: number): MeshDat
     b.at(compose(translation(-0.2, 0.06, 0), rotationY(0.55), rotationZ(0.2)), () => b.add(dinghyMesh(), place(0, 0, 0, 0, 2.3)));
     b.add(debrisMesh('oar'), place(1, 0.02, 0.5, 0.9, 1.9));
     b.add(debrisMesh('rope'), place(0.85, 0, -0.6, 0, 1.9));
-    b.add(barrelMesh(), place(-1.15, 0, -0.75, 0.6, 1.9));
+    b.add(barrelMesh(), place(-1.15, 0.2, -0.75, 0.6, 1.9));
   });
 }
 
