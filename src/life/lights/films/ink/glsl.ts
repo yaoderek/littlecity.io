@@ -985,7 +985,7 @@ void main(){
   if (uOpen.x > 0.0) {
     // (It has no rim: the cloud thins out over what it uncovers in washes, each with a lumpy edge of its own, and the morning spills back over
     // the storm the same way. In the sky it is white cloud; on the water only light, or the land would lie in a ring.)
-    float way = normalize(uRay[2] + uRay[0] * sUv.x + uRay[1] * sUv.y).y, wet = smoothstep(0.02, -0.03, way), a = o + (lump - 0.42) * 0.3, b = o + (0.42 - lump) * 0.35;
+    float way = normalize(uRay[2] + uRay[0] * sUv.x + uRay[1] * sUv.y).y, wet = smoothstep(0.13, -0.17, way + (lump - 0.42) * 0.5), a = o + (lump - 0.42) * 0.3, b = o + (0.42 - lump) * 0.35;
     #define WASH(at, v) smoothstep((at) - px, (at) + px, v)
     if (held < 0.5) {
       vec3 far = mix(vec3(0.42, 0.62, 0.86), vec3(0.2, 0.33, 0.55), wet), mid = mix(vec3(0.72, 0.84, 0.96), vec3(0.33, 0.47, 0.68), wet), near = mix(vec3(0.97, 0.97, 0.96), vec3(0.5, 0.6, 0.76), wet);
