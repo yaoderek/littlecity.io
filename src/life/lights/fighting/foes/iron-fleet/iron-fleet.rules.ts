@@ -14,8 +14,9 @@
 //
 // In pairs (Fighting 46). The walls' squadron comes out two at a time (PAIRED, FLEET.pair): the first pair steams round
 // the walls, the others lie at the berth. When none of the pair is left in the line, sunk or steaming home, the next puts
-// out; the siege lets the second out earlier when the gate falls (`letOut`). She gone, it is one pair again. A ship of theirs
-// that was beaten home is mended by half and no more: she finds it as she left it, or nearly.
+// out; the siege lets the second out earlier, a while after the gate falls (`letOut`). She gone, it is one pair again. A ship of theirs
+// that was beaten home is mended by half and no more: she finds it as she left it, or nearly. They keep to the city's
+// water: past FLEET.follow of its middle they let her go, so she can turn back to mend.
 //
 // Damage stays. Each ship's hits are saved; with FLEET.masts of them taken it loses a mast (its funnels keep it going,
 // a little slower); at FLEET.withdraw of its hull left it steams home to its berth under the city's east wall, where it
@@ -73,6 +74,13 @@ export const FLEET = {
   /** (Fighting 46) Ships of the walls' squadron out at once, and the share of its hull one beaten home is mended to. */
   pair: 2,
   patched: 0.5,
+  /**
+   * (Fighting 46) The walls' ships' hits, of their kind's. And how far from the city's middle they follow her: past it they
+   * let her go and hold their fire, unless she struck one in the last `stung` seconds.
+   */
+  lighter: 0.65,
+  follow: 84,
+  stung: 8,
   /** Shares of its hits taken at which a mast is shot away, and the pace each costs (less than a sailing ship's: it steams). */
   masts: [0.45, 0.75],
   mastPace: 0.1,
@@ -127,6 +135,8 @@ export interface Squadron {
   both?: boolean;
   /** (Fighting 46) The city has called it: while the siege lasts, whatever pair is out comes to her. Not saved. */
   roused?: boolean;
+  /** (Fighting 46) When she last struck a ship of it (seconds of play). Not saved. */
+  stung?: number;
 }
 
 export interface IronBag {
@@ -192,6 +202,9 @@ export function hullOfIron(kind: IronKind): { long: number; beam: number; mid: n
   return { long: bow - stern, beam: (2 * rig.halfBeam + 0.06) * k.scale, mid: (bow + stern) / 2 };
 }
 
+/** (Fighting 46) A ship's hits: the walls' are lighter built, for they come two and two. */
+const hitsOf = (kind: IronKind, squadron: string): number => Math.round(FLEET.kinds[kind].hits * (squadron === PAIRED ? FLEET.lighter : 1));
+
 export const ironMastsLost = (taken: number, of: number): number => FLEET.masts.filter((m) => taken >= of * m).length;
 
 const fleets = new WeakMap<Ctx, IronFleet>();
@@ -202,7 +215,7 @@ function readShip(v: unknown): IronShip | null {
   const o = rec(v);
   const kind = o.kind === 'ironclad' || o.kind === 'turret' ? o.kind : null;
   if (!kind || typeof o.squadron !== 'string' || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return null;
-  const sunk = o.sunk === true, of = FLEET.kinds[kind].hits;
+  const sunk = o.sunk === true, of = hitsOf(kind, o.squadron);
   return {
     kind,
     squadron: o.squadron,
@@ -265,7 +278,7 @@ export default defineRules<IronBag, IronFleet>({
     const dims = { ironclad: hullOfIron('ironclad'), turret: hullOfIron('turret') };
     /** (Fighting 46) Not the city's own squadron in its own siege: that of another place, it keeps out of. */
     const outside = (squadron: string): boolean => !(squadron === PAIRED && siegeOf(ctx)?.place === 'iron-city');
-    const ofHits = (sh: IronShip): number => FLEET.kinds[sh.kind].hits;
+    const ofHits = (sh: IronShip): number => hitsOf(sh.kind, sh.squadron);
     const all = (squadron: string): IronShip[] => Object.values(bag.ships).filter((sh) => sh.squadron === squadron);
     const afloat = (): [string, IronShip][] => Object.entries(bag.ships).filter(([, sh]) => !sh.sunk);
 
@@ -287,7 +300,7 @@ export default defineRules<IronBag, IronFleet>({
       for (const k of Object.keys(bag.ships)) if (bag.ships[k]!.squadron === id) delete bag.ships[k];
       bag.squadrons[id] = { route, berth, water: water ?? watersOf(route, berth), leg: route.length > 1 ? 1 : 0, called: null, fight: false };
       ships.forEach((sh, slot) => {
-        const of = FLEET.kinds[sh.kind].hits;
+        const of = hitsOf(sh.kind, id);
         bag.ships[`${id}-${slot}`] = { kind: sh.kind, squadron: id, slot, x: sh.x, z: sh.z, heading: sh.heading, taken: Math.max(0, Math.min(of - 1, Math.floor(sh.taken ?? 0))), sunk: false, mode: sh.mode ?? 'line' };
       });
       ctx.emit('changed', null);
@@ -339,7 +352,10 @@ export default defineRules<IronBag, IronFleet>({
       }
       return best;
     };
-    const inWater = (p: Squadron, x: number, z: number): boolean => Math.hypot(x - p.water.x, z - p.water.z) <= p.water.r;
+    const inWater = (p: Squadron, x: number, z: number): boolean => {
+      const r = p === bag.squadrons[PAIRED] && s.played - (p.stung ?? -Infinity) > FLEET.stung ? Math.min(p.water.r, FLEET.follow) : p.water.r;
+      return Math.hypot(x - p.water.x, z - p.water.z) <= r;
+    };
 
     const fightStation = (id: string, sh: IronShip, target: SeenShip, from: { x: number; z: number }, n: number, dt: number): void => {
       const k = FLEET.kinds[sh.kind];
@@ -368,6 +384,7 @@ export default defineRules<IronBag, IronFleet>({
       const id = fid.slice(IRON_PREFIX.length), sh = bag.ships[id];
       if (!sh || sh.sunk) return;
       sh.taken++;
+      if (sh.squadron === PAIRED && bag.squadrons[PAIRED]) bag.squadrons[PAIRED]!.stung = s.played;
       if (outside(sh.squadron) && staysOut(ctx, sh.x, sh.z) && bag.squadrons[sh.squadron]) bag.squadrons[sh.squadron]!.fight = true;
       if (sh.taken >= ofHits(sh)) {
         sh.sunk = true;
@@ -399,7 +416,7 @@ export default defineRules<IronBag, IronFleet>({
         hits: ofHits(sh),
         taken: sh.taken,
         afloat: true,
-        ...(p && !p.fight && outside(sh.squadron) && staysOut(ctx, sh.x, sh.z) ? {} : { armed: k.arms }),
+        ...(p && !p.fight && (sh.squadron === PAIRED || (outside(sh.squadron) && staysOut(ctx, sh.x, sh.z))) ? {} : { armed: k.arms }),
         moves: 'drift',
         home: p?.water ?? null,
         muzzle: SEA_Y + 0.6 * k.scale,

@@ -10,7 +10,8 @@
 //            float out (STORES).
 //   fleet    the walls' squadron of the Iron Fleet: sink it (n of m). (Fighting 46) It comes out in pairs: one steams round
 //            the walls, and the first gun of the city she brings down in a sortie (within CALL columns of its middle),
-//            the city calls it to her; the second puts out when the first is beaten, or when the gate falls.
+//            the city calls it to her; the second puts out when the first is beaten, or
+//            SIEGE.steam seconds after the gate falls, if she is still there.
 //   inner    the inner ring's eight guns, out of her reach from the sea outside the wall: from the lagoon, past the
 //            boom. When they are silenced the city is conquered (../conquest: the inner ring is the wonder's own guns)
 //            and its light, the Iron Light, is hers to light (the guns' rules' guard on `wonder-iron-city`).
@@ -33,6 +34,7 @@ import { slotBox, slotOf } from '@/world/big/chart';
 import { boomCells, GATE_X, MX, MZ } from '../../wonders/iron-city.plan';
 import { ironFleetOf } from '../foes/iron-fleet/iron-fleet.rules';
 import { gunsFound, gunsStanding, shieldWith } from '../wonder-guns/wonder-guns.rules';
+import { siegeOf } from '../siege/siege.rules';
 import { leaveWreck } from '../wreckage/wreckage.rules';
 import { IRON_IDS } from './iron-guns';
 
@@ -41,6 +43,8 @@ export const SIEGE = {
   sight: 96,
   /** Within this of its middle a sortie is hers: the first gun of the city she brings down calls its walls' squadron. */
   call: 84,
+  /** (Fighting 46) Seconds after the gate falls that the second pair takes to raise steam and put out. */
+  steam: 70,
   /** Her ball within this of a timber of the standing boom rings off it. */
   boom: 1.6,
   /** The gate's stores when the boom goes: pieces, each worth. */
@@ -101,7 +105,7 @@ export default defineRules<SiegeBag, Siege>({
     const mouth = city ? { x: city.x0 + GATE_X[0] - 4, z: city.z0 + MZ } : null;
     let told: SiegeTold[] = [];
     /** She is near the city this sortie, and its guns standing when she came (0: the walls' squadron called): not saved. */
-    let near = false, standing = 0, putOut = -Infinity;
+    let near = false, standing = 0, putOut = -Infinity, steam = Infinity;
     const tell = (what: SiegeTold['what'], n?: number): void => void told.push({ what, at: s.played, ...(n === undefined ? {} : { n }) });
 
     const holds = (): boolean => !bag.boom;
@@ -204,13 +208,17 @@ export default defineRules<SiegeBag, Siege>({
         if (!bag.boom && gateFallen()) {
           bag.boom = true;
           tell('boom');
-          // (Fighting 46) The gate has fallen: the second pair puts out.
-          ironFleetOf(ctx)?.letOut();
+          steam = s.played + SIEGE.steam;
           if (!bag.stores && mouth) {
             bag.stores = true;
             float(mouth, SIEGE.stores, 2.2);
           }
           changed = true;
+        }
+        // (Fighting 46) The gate has fallen: the second pair raises steam and puts out, unless she is gone by then.
+        if (s.played >= steam) {
+          steam = Infinity;
+          if (siegeOf(ctx)?.place === 'iron-city') ironFleetOf(ctx)?.letOut();
         }
         // The Iron Light lit: the treasury floats out round its foot, her ships take the city's plate.
         if (!bag.treasury && lit()) {
