@@ -702,8 +702,10 @@ export function placeFinds(o: FindsInput): FindsOut {
   const past = o.lands.filter((l) => l.band === 'survivors' && !l.islet && !l.theirs && !l.holds.some((h) => h.kind === 'survivor-town')).sort((a, b) => dist(a, B) - dist(b, B));
   const ruinLands = o.waters ? [...ashore, ...ruinFrom.filter((l) => !ashore.includes(l)), ...past] : ashore.slice(0, 3);
   let ruins = 0;
-  // (World 21: with two towns' isles there are fewer such lands. What is still wanting is looked for once more, all over each, so one may hold two well apart.)
-  for (const [land, again] of [...ruinLands.map((l) => [l, false] as const), ...(o.waters ? ruinLands : []).map((l) => [l, true] as const)]) {
+  // (World 21: with two towns' isles there are fewer such lands. What is still wanting is looked for once more, all over each, so one may hold two well apart;
+  // then on the Red Sails' bare lands, and last at home, as far off as it goes.)
+  const last = [...o.lands.filter((l) => l.band === 'red-sails' && !l.islet && !l.theirs && !l.holds.length).sort((a, b) => dist(a, B) - dist(b, B)), o.lands[o.home]!, o.lands[o.home]!];
+  for (const [land, again] of [...ruinLands.map((l) => [l, false] as const), ...(o.waters ? [...ruinLands, ...last] : []).map((l) => [l, true] as const)]) {
     if (ruins === 3) break;
     const laid = again ? finds.filter((f) => f.kind === 'ruin') : [];
     // Near its shore (seen from the sea within 14) on the side facing home, apart from the beacon.
@@ -713,7 +715,7 @@ export function placeFinds(o: FindsInput): FindsOut {
       const p = xz(c);
       const fromSea = dw[c]!;
       if (fromSea < 2 || fromSea > 7 || dist(p, B) < 9 || edge(p.x, p.z) < o.margin + 4 || !unseenAtStart(p.x, p.z) || laid.some((f) => dist(p, f) < 14)) continue;
-      cands.push({ ...p, s: dist(p, o.lands[o.home]!) + rand(seed, 'ruin-at', c) * 20 });
+      cands.push({ ...p, s: dist(p, o.lands[o.home]!) * (land.id === o.home ? -1 : 1) + rand(seed, 'ruin-at', c) * 20 });
     }
     cands.sort((a, b) => a.s - b.s);
     for (const p of again ? cands : cands.slice(0, 60)) {
