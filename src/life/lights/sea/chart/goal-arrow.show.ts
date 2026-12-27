@@ -27,23 +27,15 @@ const FOOT = { up: 90, wide: 190, high: 150 } as const;
 /** Seconds the pin takes to glide most of the way to where it points now. */
 const GLIDE = 0.22;
 
-/**
- * Where the pin stands on a w × h view: at the place itself (`on`), or at the edge the way it lies, with the way its tip
- * points there (dx, dy).
- */
-export function arrowAt(eye: EyePose, x: number, z: number, w: number, h: number): { x: number; y: number; on: boolean; dx: number; dy: number } {
+/** Where the pin stands on a w × h view over the place itself, or null: the place is out of the view. */
+export function pinOver(eye: EyePose, x: number, z: number, w: number, h: number): { x: number; y: number } | null {
   const p = eyeToScreen(eye, [x, SEA_Y + 1.5, z], w, h);
-  const l = ARROW.side, r = w - ARROW.side, t = Math.min(ARROW.top, h * 0.3), b = h - Math.min(ARROW.bottom, h * 0.35);
-  if (p && p[0] >= l && p[0] <= r && p[1] <= b) return { x: p[0], y: Math.max(t, p[1]), on: true, dx: 0, dy: 1 };
-  const a = (eye.yaw * Math.PI) / 180, dx = x - eye.eye[0], dz = z - eye.eye[2], d = Math.hypot(dx, dz) || 1;
-  const across = (dx * Math.cos(a) - dz * Math.sin(a)) / d, ahead = (-dx * Math.sin(a) - dz * Math.cos(a)) / d;
-  // (Beside her at the height of the sea's far edge, lower the further it lies behind.)
-  const side = across >= 0 ? 1 : -1, y = Math.max(t + 40, h * 0.42) + (b - h * 0.42) * Math.max(0, -ahead) * 0.8;
-  return { x: side > 0 ? r : l, y: Math.min(b, y), on: false, dx: side, dy: Math.max(0, -ahead) };
+  if (!p || p[0] < ARROW.side || p[0] > w - ARROW.side || p[1] > h - Math.min(ARROW.bottom, h * 0.35)) return null;
+  return { x: p[0], y: Math.max(Math.min(ARROW.top, h * 0.3), p[1]) };
 }
 
 /**
- * Where the pin stands on a w × h view when it points along the water from her to (x, z), and the way its tip points: on
+ * Where the pin stands on a w × h view when it points over the water from her to (x, z), and the way its tip points: on
  * the line she would sail as it is seen, at the edge of the view's room (its low corners cut off: the chart and the keys).
  */
 export function pinToward(eye: EyePose, her: { x: number; z: number }, x: number, z: number, w: number, h: number): { x: number; y: number; dx: number; dy: number } {
@@ -107,8 +99,10 @@ export default defineSystem<State>({
     /** Where it stands for what is known now. */
     const stand = (): At | null => {
       if (!st.goal || !st.way) return null;
-      const p = st.to ? { ...pinToward(eye!, v!.boat, st.to.x, st.to.z, w, h), on: false } : arrowAt(eye!, st.goal.x, st.goal.z, w, h);
-      return { x: p.x, y: p.y, on: p.on, turn: p.on ? 0 : tipTo(p.dx, p.dy) };
+      const over = st.to ? null : pinOver(eye!, st.goal.x, st.goal.z, w, h), to = st.to ?? st.goal;
+      if (over) return { ...over, on: true, turn: 0 };
+      const p = pinToward(eye!, v!.boat, to.x, to.z, w, h);
+      return { x: p.x, y: p.y, on: false, turn: tipTo(p.dx, p.dy) };
     };
     if ((st.readIn -= dt) <= 0) {
       st.readIn = ARROW.every;
@@ -157,7 +151,7 @@ export default defineSystem<State>({
     st.el!.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     st.pin!.style.transform = `rotate(${turn.toFixed(2)}rad)`;
     // (Under a pin at the edge, or its round end where its tip is up; over one on its place, and one that points down the view.)
-    st.far!.style.transform = at.on || (st.to && Math.cos(turn) > 0.5) ? 'translate(0, -32px)' : `translate(${(Math.sin(turn) * 8).toFixed(0)}px, ${(22 - 12 * Math.min(0, Math.cos(turn))).toFixed(0)}px)`;
+    st.far!.style.transform = at.on || Math.cos(turn) > 0.5 ? 'translate(0, -32px)' : `translate(${(Math.sin(turn) * 8).toFixed(0)}px, ${(22 - 12 * Math.min(0, Math.cos(turn))).toFixed(0)}px)`;
     if (st.far!.textContent !== words) st.far!.textContent = words;
   },
   dispose(st) {
