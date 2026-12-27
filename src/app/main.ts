@@ -47,7 +47,7 @@ import { raidsOf } from '@/life/raid/raids';
 import { crowdOf } from '@/life/doors/table';
 import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
-import { createTownView, type CameraPose } from '@/render/index';
+import { createTownView, type CameraPose, type ViewOptions } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
 import { keepSize } from './canvas-size';
 import { createLeeway, type Leeway } from '@/render/leeway';
@@ -240,7 +240,66 @@ if (L) startMark('empire-code');
 await roomMade;
 if (debug && !params.has('opening')) history.replaceState(history.state, '', `${location.pathname}${L!.stormSearch(location.search, true)}${location.hash}`);
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
-const lightsBoot = scenarioName || shared?.ok ? null : L ? await L.bootLights(params, bootNow, undefined, saveKeyOf(debug)) : null;
+const empireSoon = scenarioName || shared?.ok || !L ? null : L.bootLights(params, bootNow, undefined, saveKeyOf(debug));
+// (Waited for below; a failure is told there.)
+empireSoon?.catch(() => undefined);
+const canvas = document.getElementById('town') as HTMLCanvasElement;
+// (Platform 33) Empire: what stands on the screen asks for its size all day; the page is not laid out each time.
+if (empireSoon) keepSize(canvas);
+// ?draw=packed or ?draw=plain: how the town's target is laid out (src/render/packed.ts), for the tests.
+const drawParam = params.get('draw');
+const phoneEmpire = !!empireSoon && phoneSized() && window.matchMedia('(pointer: coarse)').matches;
+/**
+ * How near a phone draws the world in full, dresses a district and works out its shape (columns). (Platform 35: 72, 80 and 120
+ * before; the same picture at a phone's size over the town, on the chart and at the helm, and 40 to 120 MB less at the peak.)
+ */
+const PHONE_NEAR = 44;
+/** How sharp the page is drawn is chosen as it goes (a script pins it: its pictures and times are of one level). */
+const qualityParam = params.get('quality');
+const automated = (navigator as { webdriver?: boolean }).webdriver === true;
+const autoQuality = qualityParam === 'auto' || (qualityParam === null && !automated);
+/**
+ * (Platform 36) Empire: how much of the picture and its life is drawn (src/render/levels.ts): what she chose in the menu, or
+ * the machine's own. A script gets High, as it always had, or the one it names (?graphics=low).
+ */
+const GRAPHICS_KEY = 'lc:graphics.empire';
+const isGraphics = (g: unknown): g is Graphics => (GRAPHICS as readonly unknown[]).includes(g);
+let graphicsChoice: GraphicsChoice = ((): GraphicsChoice => {
+  if (!empireSoon) return 'auto';
+  const asked = params.get('graphics') ?? (autoQuality ? storage()?.getItem(GRAPHICS_KEY) : null);
+  return isGraphics(asked) ? asked : 'auto';
+})();
+let graphicsNow: Graphics = graphicsChoice === 'auto' ? 'high' : graphicsChoice;
+if (empireSoon) {
+  setDetail(detailFor(graphicsNow, phoneEmpire));
+  L!.thinkFarOff(detail()?.turns ?? 1);
+}
+/**
+ * (Platform 36) The view asks for nothing of the world: only its size, and whether the opening's storm is to come (and where:
+ * told once the world is there). So the Empire's is made while its world still is, and the card has its shaders by then: they
+ * were asked for after it, and the first frame stood waiting for them.
+ */
+const makeView = (inkAsked: string | null, storm: ViewOptions): ReturnType<typeof createTownView> => {
+  // (The very object: `stormAt` is written into it later, and read as the land is laid.)
+  const made = createTownView(canvas, Object.assign(storm, {
+    ink: inkAsked === 'full' || inkAsked === 'half' ? inkAsked : 'auto',
+    ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
+    ...(empireSoon && !phoneEmpire && (autoQuality || qualityParam !== null || params.has('graphics')) ? { fineLevels: true } : {}),
+    ...(phoneEmpire ? { near: PHONE_NEAR } : {}),
+  } satisfies ViewOptions));
+  startMark('view');
+  return made;
+};
+/** (Platform 33) No opening, no storm in the sea's shaders. */
+const stormAsked: ViewOptions = {};
+let viewSoon: ReturnType<typeof createTownView> | null = null;
+// (Not for a prepared scene: it makes its world in one go, on this thread, and may be no Empire at all.)
+if (empireSoon && !params.has('ready') && params.get('empire') !== 'scenes') {
+  if (!(await L!.freshSoon(params, saveKeyOf(debug)))) stormAsked.storm = false;
+  setMapSize(L!.EMPIRE_SIZE);
+  viewSoon = makeView(params.get('ink'), stormAsked);
+}
+const lightsBoot = empireSoon ? await empireSoon : null;
 startMark('world');
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
@@ -306,46 +365,12 @@ const density = densityParam === 1 || densityParam === 2 || densityParam === 3 ?
 const tiered = (s: GameStart): GameStart => (density === undefined ? s : { ...s, resolve: { ...s.resolve, maxTier: density } });
 
 // ── the parts ────────────────────────────────────────────────────────────
-const canvas = document.getElementById('town') as HTMLCanvasElement;
-// (Platform 33) Empire: what stands on the screen asks for its size all day; the page is not laid out each time.
-if (lightsBoot) keepSize(canvas);
-// ?draw=packed or ?draw=plain: how the town's target is laid out (src/render/packed.ts), for the tests.
-const drawParam = params.get('draw');
-const phoneEmpire = !!lightsBoot && phoneSized() && window.matchMedia('(pointer: coarse)').matches;
-/**
- * How near a phone draws the world in full, dresses a district and works out its shape (columns). (Platform 35: 72, 80 and 120
- * before; the same picture at a phone's size over the town, on the chart and at the helm, and 40 to 120 MB less at the peak.)
- */
-const PHONE_NEAR = 44;
-/** How sharp the page is drawn is chosen as it goes (a script pins it: its pictures and times are of one level). */
-const qualityParam = params.get('quality');
-const automated = (navigator as { webdriver?: boolean }).webdriver === true;
-const autoQuality = qualityParam === 'auto' || (qualityParam === null && !automated);
-/**
- * (Platform 36) Empire: how much of the picture and its life is drawn (src/render/levels.ts): what she chose in the menu, or
- * the machine's own. A script gets High, as it always had, or the one it names (?graphics=low).
- */
-const GRAPHICS_KEY = 'lc:graphics.empire';
-const isGraphics = (g: unknown): g is Graphics => (GRAPHICS as readonly unknown[]).includes(g);
-let graphicsChoice: GraphicsChoice = ((): GraphicsChoice => {
-  if (!lightsBoot) return 'auto';
-  const asked = params.get('graphics') ?? (autoQuality ? storage()?.getItem(GRAPHICS_KEY) : null);
-  return isGraphics(asked) ? asked : 'auto';
-})();
-let graphicsNow: Graphics = graphicsChoice === 'auto' ? 'high' : graphicsChoice;
-if (lightsBoot) {
-  setDetail(detailFor(graphicsNow, phoneEmpire));
-  L!.thinkFarOff(detail()?.turns ?? 1);
-}
-const view = createTownView(canvas, {
-  ink: inkParam === 'full' || inkParam === 'half' ? inkParam : 'auto',
-  ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
-  // (Platform 33) No opening, no storm in the sea's shaders.
-  ...(lightsBoot && !lightsBoot.fresh ? { storm: false } : lightsBoot ? { stormAt: lightsBoot.plan.landing.fire } : {}),
-  ...(lightsBoot && !phoneEmpire && (autoQuality || qualityParam !== null || params.has('graphics')) ? { fineLevels: true } : {}),
-  ...(phoneEmpire ? { near: PHONE_NEAR } : {}),
-});
-startMark('view');
+if (lightsBoot?.fresh) {
+  // (A save that could not be opened begins a new Empire after all: its storm's shaders are built as it comes.)
+  delete stormAsked.storm;
+  stormAsked.stormAt = lightsBoot.plan.landing.fire;
+} else if (lightsBoot) stormAsked.storm = false;
+const view = viewSoon ?? makeView(inkParam, stormAsked);
 // (Platform 31) In the Empire, life too small to be seen at this zoom sleeps hidden (src/life/tiny.ts).
 if (lightsBoot) setTinyCull(true);
 let signals: TownSignals = createSignals(start.world.seed);

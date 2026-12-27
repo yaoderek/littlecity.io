@@ -4,7 +4,7 @@
 // (tools/free-graph.mjs, held at none by src/app/free-entry.test.ts). Add a name here, never an import in main.ts.
 
 export { stormSearch } from '@/ui/lights/debug-address';
-export { bootLights, startLights, runLights, lookedAt, skyNow, skyStart, startLightsDefence, startLightsJobs } from './lights';
+export { bootLights, freshSoon, startLights, runLights, lookedAt, skyNow, skyStart, startLightsDefence, startLightsJobs } from './lights';
 export { seeableDistricts } from './seeable';
 export { townPlays } from '@/ui/lights/town';
 export { findsFromPlan } from '@/life/lights/finds/finds';
@@ -34,5 +34,6 @@ export { worldsSeq } from '@/world/big/save';
 export { createLightsUi } from '@/ui/lights';
 export { LIGHTS_REFUSED, refusedByMist } from '@/ui/lights/gate';
 export { thinkFarOff } from '@/empire/lights/shared/content';
+export { EMPIRE_SIZE } from '@/world/big/empire-world';
 export { stampWorks } from '@/ui/lights/works/stamp';
 export { noWorksLine } from '@/ui/lights/works/works-ui';

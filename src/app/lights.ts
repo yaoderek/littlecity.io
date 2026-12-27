@@ -162,6 +162,12 @@ export const relitIn = (empire: unknown): string[] => {
   return Array.isArray(r) ? r.flatMap((l) => (typeof (l as { id?: unknown } | null)?.id === 'string' ? [(l as { id: string }).id] : [])) : [];
 };
 
+/** (Platform 36) Whether a new Empire is about to open (its film, its storm), known before anything of it is made or read. */
+export async function freshSoon(params: URLSearchParams, save: string = ID): Promise<boolean> {
+  if (params.get('empire') === 'new') return !(Number(params.get('chapter')) >= 2);
+  return (await (await openShelf())?.has?.(save)) !== true;
+}
+
 async function bootOf(params: URLSearchParams, now: number, open: () => Promise<Shelf | null>, save: string): Promise<LightsBoot | null> {
   const asked = params.get('empire');
   if (asked === null) return null;
