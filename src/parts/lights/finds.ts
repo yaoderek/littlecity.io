@@ -35,7 +35,7 @@ import { ball, flatRing } from '@/parts/actors/kit';
 import { mound, tube } from '@/parts/ground/kit';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { MIST } from '@/gen/airborne';
-import { cached } from './art';
+import { cached, lyingSoft } from './art';
 import { LIGHTS_LOOK as E } from './look';
 
 /** The finds' own colours (read when a mesh is first built). */
@@ -586,25 +586,28 @@ export function beaconBeamMesh(): MeshData {
 export function shoalMesh(): MeshData {
   return cached('finds-shoal', () => {
     const b = new MeshBuilder({ ink: 'finds-shoal' });
-    const up: Vec3 = [0, 1, 0];
-    const n = 24;
-    const rim = (i: number, k: number): number => k * (0.85 + 0.12 * Math.sin(i * 2.3) + 0.06 * Math.cos(i * 5.1));
-    const disc = (k: number, y: number, ox: number, oz: number): void => {
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2, c = ((i + 1) / n) * Math.PI * 2;
-        // Counter-clockwise seen from above.
-        b.tri([ox, y, oz], [ox + Math.cos(a) * rim(i, k), y, oz - Math.sin(a) * rim(i, k)], [ox + Math.cos(c) * rim(i + 1, k), y, oz - Math.sin(c) * rim(i + 1, k)], { normals: [up, up, up] });
-      }
-    };
+    // (Look 09) Rounds with a slow waver, gone at their rims, and curls that taper: it was a cut-out with corners, ringed by oblongs.
+    const n = 32, round = (k: number, ox: number, oz: number): [number, number][] =>
+      Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2, r = k * (0.94 + 0.09 * Math.sin(a * 3 + k) + 0.05 * Math.cos(a * 5 + 1.3));
+        return [ox + Math.cos(a) * r, oz - Math.sin(a) * r];
+      });
     b.setColor(F.shoalDeep).setPattern(MIST).setInk('shoal');
-    disc(1.5, 0.03, 0, 0);
-    disc(0.8, 0.035, 0.2, 0.1);
-    // Foam on the bar: short broken dashes along one side.
+    lyingSoft(b, [0, 0], round(1.72, 0, 0), 0.3, 0.03);
+    lyingSoft(b, [0.2, 0.1], round(0.95, 0.2, 0.1), 0.2, 0.035);
+    // Foam on the bar: short broken curls along one side.
     b.setColor(F.foam).setInk('bar');
     for (let i = 0; i < 6; i++) {
-      const a0 = 0.35 + i * 0.32, a1 = a0 + 0.18 + 0.06 * rnd(i, 70);
-      const r = 1.15 + 0.1 * rnd(i, 71);
-      b.at(translation(0, 0.04, 0), () => flatRing(b, 0, r, r + 0.09, 3, a0, a1));
+      const a0 = 0.35 + i * 0.32, long = 0.18 + 0.06 * rnd(i, 70), r = 1.15 + 0.1 * rnd(i, 71), steps = 6;
+      const at = (k: number, side: number): [number, number] => {
+        const a = a0 + (long * k) / steps, w = r + side * 0.045 * Math.sin((k / steps) * Math.PI);
+        return [Math.cos(a) * w, -Math.sin(a) * w];
+      };
+      for (let k = 0; k < steps; k++) {
+        const [p, q, s, t] = [at(k, 1), at(k + 1, 1), at(k + 1, -1), at(k, -1)].map(([x, z]): Vec3 => [x, 0.04, z]) as [Vec3, Vec3, Vec3, Vec3], up: Vec3 = [0, 1, 0];
+        b.tri(p, q, s, { normals: [up, up, up] });
+        b.tri(p, s, t, { normals: [up, up, up] });
+      }
     }
     return b.build();
   });

@@ -32,7 +32,7 @@ const N = LIMB.joints, P = LIMB.pieces, TAU = Math.PI * 2;
 export const HEAD = 1.5;
 /** Its roots round its head (its arms' own, and the rest of eight going down by themselves). */
 const ROOTS = 8;
-/** Lengths of the dark of an arm under the water, drawn twice: its soft wide edge, its heart. */
+/** Lengths of the dark of an arm under the water, each side of its middle. */
 const STRIPS = 9;
 /** No root goes straight at its front (radians either side): its beak is seen between them. */
 const FACE = 0.66;
@@ -738,7 +738,7 @@ export class Body {
   private link(v: Limb, on: boolean, much: number, z: number, t: number): void {
     // (It wavers slowly: each is laid again every other frame.)
     if (v.dark && on && (this.frame + v.i) % 2 === 1) return;
-    while (v.strips.length < STRIPS * 4) v.strips.push(this.stage.spawnMesh(underMesh(), HIDDEN));
+    while (v.strips.length < STRIPS * 4) v.strips.push(this.stage.spawnMesh(underMesh(v.strips.length % 2 === 0), HIDDEN));
     const s = (HIP.r * HEAD + ROOT.len * 0.42) * z, x0 = this.x + Math.sin(v.way) * s, z0 = this.z + Math.cos(v.way) * s;
     const dx = v.x - x0, dz = v.z - z0, d = Math.hypot(dx, dz);
     if (!on || d < 0.6 * z) {
@@ -756,17 +756,21 @@ export class Body {
       q[i * 2 + 1] = a * z0 + b * cz + c * v.z - (dx / d) * sway;
     }
     let n = 0;
-    for (let layer = 0; layer < 2; layer++) {
-      let ax = 0, az = 0, bx = 0, bz = 0;
+    // (Look 09) Whole along its middle and gone at its rim: it was two plain ribbons, one in the other, with ruled sides.
+    for (const side of [1, -1]) {
+      let ax = 0, az = 0, mx = 0, mz = 0;
       for (let i = 0; i <= STRIPS; i++) {
         const j = Math.max(0, i - 1) * 2, l = Math.min(STRIPS, i + 1) * 2, ex = q[l]! - q[j]!, ez = q[l + 1]! - q[j + 1]!, e = Math.hypot(ex, ez) || 1e-4;
-        const w = v.r * z * (1.35 - 0.05 * v.trails - (0.35 + 0.87 * v.trails) * (i / STRIPS)) * (layer ? 0.78 : 1.22) * (i === 0 ? 0.8 : 1), nx = (ez / e) * w, nz = (-ex / e) * w;
-        const cx1 = q[i * 2]! - nx, cz1 = q[i * 2 + 1]! - nz, dx1 = q[i * 2]! + nx, dz1 = q[i * 2 + 1]! + nz;
+        const w = side * v.r * z * (1.35 - 0.05 * v.trails - (0.35 + 0.87 * v.trails) * (i / STRIPS)) * 1.5 * (i === 0 ? 0.8 : 1);
+        const cx1 = q[i * 2]!, cz1 = q[i * 2 + 1]!, dx1 = cx1 - (ez / e) * w, dz1 = cz1 + (ex / e) * w;
         if (i > 0) {
-          this.corner(v.strips[n++]!, ax, az, bx, bz, cx1, cz1, (layer ? 0.36 : 0.26) * much, layer * 0.008 + v.i * 0.0008);
-          this.corner(v.strips[n++]!, dx1, dz1, cx1, cz1, bx, bz, (layer ? 0.36 : 0.26) * much, layer * 0.008 + v.i * 0.0008);
+          // (Its two corners that are alike change places on the far side, or it would lie face down.)
+          if (side > 0) this.corner(v.strips[n++]!, ax, az, mx, mz, dx1, dz1, 0.55 * much, v.i * 0.0008);
+          else this.corner(v.strips[n++]!, dx1, dz1, mx, mz, ax, az, 0.55 * much, v.i * 0.0008);
+          if (side > 0) this.corner(v.strips[n++]!, cx1, cz1, dx1, dz1, mx, mz, 0.55 * much, v.i * 0.0008);
+          else this.corner(v.strips[n++]!, mx, mz, dx1, dz1, cx1, cz1, 0.55 * much, v.i * 0.0008);
         }
-        [ax, az, bx, bz] = [cx1, cz1, dx1, dz1];
+        [ax, az, mx, mz] = [dx1, dz1, cx1, cz1];
       }
     }
   }

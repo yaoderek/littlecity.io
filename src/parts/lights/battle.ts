@@ -19,9 +19,8 @@ import { DAMAGE_COLORS } from '@/style/damage';
 import { PALETTE } from '@/style/palette';
 import { cached } from './art';
 
-/** Powder smoke's cream, and its shadowed side. */
+/** Powder smoke's cream. */
 export const SMOKE_CREAM = '#efe7d8';
-const SMOKE_SHADE = '#d9cfbf';
 
 /** A roll of powder smoke, about 1 across, its foot at the origin: lumps of cloud in one of four looks. */
 export function powderSmokeMesh(look: number): MeshData {
@@ -39,10 +38,18 @@ export function powderSmokeMesh(look: number): MeshData {
     const n = 3 + (look % 3);
     lumps.slice(0, n).forEach(([x, y, z, r], i) => {
       const k = ((look * 7 + i * 3) % 5) / 10;
-      b.setInk(`lump${i}`).setColor(i >= 3 ? SMOKE_SHADE : SMOKE_CREAM);
+      b.setInk('smoke').setColor(SMOKE_CREAM);
       smoothBall(b, x * (1 + k * 0.2), y, z, r * (1 + k * 0.15), r * (0.85 + k * 0.1), r, 10, 6);
     });
-    return b.build();
+    // (Look 09) One cloud, not a heap of balls each with its own line: all of it one ink, and its lumps lit mostly as the whole
+    // roll is, so its light and shade lie in one sweep and only a breath of each lump is left in it.
+    const m = b.build(), normal = m.normal.slice();
+    for (let i = 0; i < normal.length; i += 3) {
+      const q = [m.position[i]!, (m.position[i + 1]! - 0.3) * 1.2, m.position[i + 2]!], far = Math.hypot(...q) || 1;
+      const n = q.map((v, k) => (v / far) * 0.8 + normal[i + k]! * 0.2), long = Math.hypot(...n) || 1;
+      n.forEach((v, k) => (normal[i + k] = v / long));
+    }
+    return { ...m, normal };
   });
 }
 

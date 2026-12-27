@@ -17,10 +17,10 @@ import { wakeRing } from '@/life/boats/afloat';
 import { place } from '@/life/motion/pose';
 import { stick } from '@/parts/actors/boats/hull';
 import { CRANE } from '@/parts/actors/ships/boats/salvager/salvager';
-import { cached } from '@/parts/lights/art';
+import { cached, lyingSoft } from '@/parts/lights/art';
 import { RAMPS } from '@/style/palette';
 import { Fx } from '../../acts/gun.show';
-import { LIFE_LOOK, lying } from '../../life/sealife.meshes';
+import { LIFE_LOOK } from '../../life/sealife.meshes';
 import { crownMesh } from '../../life/splash';
 import { seaOf } from '../../show';
 import raise from './raise.rules';
@@ -33,8 +33,9 @@ function shapeMesh(): MeshData {
   return cached('raise-shape', () => {
     const b = new MeshBuilder({ ink: 'raise-shape' });
     b.setColor(LIFE_LOOK.under).setPattern(MIST).setInk('under');
-    const side: [number, number][] = [[0.2, 0.42], [0.38, 0.28], [0.48, 0.08], [0.5, -0.12], [0.45, -0.34], [0.34, -0.5]];
-    lying(b, [[0, 0], [0, 0.5], ...side, ...side.map(([x, z]): [number, number] => [-x, z]).reverse()]);
+    // (Look 09) Whole to her stern, rounded there, and gone into the water at its rim: it was cut off square, a slab of blue.
+    const side: [number, number][] = [[0.1, 0.52], [0.24, 0.42], [0.4, 0.27], [0.5, 0.08], [0.53, -0.12], [0.49, -0.32], [0.38, -0.46], [0.2, -0.54]];
+    lyingSoft(b, [0, -0.04], [[0, 0.56], ...side, ...side.map(([x, z]): [number, number] => [-x, z]).reverse()], 0.3);
     return b.build();
   });
 }
