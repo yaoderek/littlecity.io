@@ -194,7 +194,7 @@ function end(st: State): void {
   st.up = null;
 }
 
-function stepUp(st: State, u: Up, her: { x: number; z: number; heading: number }, kind: string, dt: number, s: number): void {
+function stepUp(st: State, u: Up, her: { x: number; z: number; heading: number }, kind: string, dt: number, s: number, hush: boolean): void {
   u.t += dt;
   const r = u.r, t = u.t, hang = hangAt(her, kind, r.side), mid = (u.size.lo + u.size.hi) / 2;
   // Out of the water by the wreck, then over to her side while she sails on.
@@ -230,11 +230,13 @@ function stepUp(st: State, u: Up, her: { x: number; z: number; heading: number }
   if (!u.landed) u.h.setMatrix(fly(x, y - mid * k, z, s * 0.9, 0, 0, Math.max(0.001, k), M));
   const view = appView(), el = u.el;
   if (el && view) {
-    const at = seenOnScreen(view as Parameters<typeof seenOnScreen>[0], [x, (u.go >= 0 ? u.from.y : y) + HANG.size * 0.76, z]), w = window.innerWidth, half = Math.min(200, w * 0.39);
-    const on = t > 0.55 && u.go < FLIGHT + WORDS && at[0] > -9000;
+    const at = seenOnScreen(view as Parameters<typeof seenOnScreen>[0], [x, (u.go >= 0 ? u.from.y : y) + HANG.size * 0.76, z]), w = window.innerWidth;
+    // (On a phone held upright the map's two buttons have the right of the view there: left of them.)
+    const narrow = w <= 620, half = narrow ? w * 0.3 : Math.min(200, w * 0.39), right = narrow ? 116 : 8;
+    const on = !hush && t > 0.55 && u.go < FLIGHT + WORDS && at[0] > -9000;
     el.classList.toggle('lc-on', on);
     // (Over it; kept on the page, and under the top's bar.)
-    if (on) el.style.transform = `translate(${Math.round(Math.max(half + 8, Math.min(w - half - 8, at[0])))}px, ${Math.round(Math.max(150, at[1]))}px) translate(-50%, -100%)`;
+    if (on) el.style.transform = `translate(${Math.round(Math.max(half + 8, Math.min(w - half - right, at[0])))}px, ${Math.round(Math.max(150, at[1]))}px) translate(-50%, -100%)`;
   }
   if (u.go > FLIGHT + WORDS + 0.4) end(st);
 }
@@ -291,7 +293,8 @@ export default defineSystem<State>({
     });
     stepLoads(st, api, sea, her, dt, signals.time.seconds, v.helm && hasRare(bag, 'ghostlamp'));
     const next = api.raised.find((r) => r.n > st.shown);
-    if (next && !st.up) {
+    // (Not over a new area's name: after it.)
+    if (next && !st.up && !sea.discovering) {
       st.shown = next.n;
       begin(st, next, area);
     }
@@ -311,9 +314,11 @@ export default defineSystem<State>({
           if (waits) ask(ASK, { words: lines.line(r.thing.kind === 'rare' && r.thing.id !== 'patched' ? 'wrecks.take' : 'wrecks.put'), act: () => void api.put() });
           else unask(ASK);
         }
-        stepUp(st, st.up, her, v.craft.kind, dt, signals.time.seconds);
+        stepUp(st, st.up, her, v.craft.kind, dt, signals.time.seconds, !!sea.discovering);
       }
     }
+    // (One that waits for her answer may hang there long: that one's words give way instead.)
+    sea.finding = !!st.up && st.up.r.how !== 'ask';
     if (v.helm && !v.launching && !st.up && !sea.discovering) {
       if (api.ran > st.ran) {
         st.ran = api.ran;

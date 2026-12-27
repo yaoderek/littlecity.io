@@ -118,12 +118,23 @@ export interface DressFocus {
   worker?(): DistrictWorker | null;
   /** (Lighthouses 10) With lazyShapes: a place about to be shown, far off as it is: its shapes come as if she were there. */
   soon?(): { x: number; z: number } | null;
+  /**
+   * (Platform 35) On a phone: whether one more far shape may be begun now (the turn is then its own: src/core/rest.ts
+   * Turns), or the island warmed. What `keep` says the rules read, and what is near, never waits for it.
+   */
+  turn?(large: boolean, far: number): boolean;
+  /** (Platform 35) With `turn`: how far off (columns) a shape is made at all now; what lies further waits till this says more. */
+  farthest?(): number;
 }
 let dressFocus: DressFocus | null = null;
 /** Hands the resolver a focus to dress by (null: every district, as before). */
 export function setDressFocus(f: DressFocus | null): void {
   dressFocus = f;
 }
+/** (Platform 35) With DressFocus.turn: this near (columns) a shape waits for no turn: she may look there in a moment. */
+const TURN_NEAR = 90;
+/** (Platform 35) A district the size of a wonder: it has a turn to itself. */
+const large = ([x0, z0, x1, z1]: DistrictSpec['box']): boolean => (x1 - x0) * (z1 - z0) > 64 * 64;
 /**
  * (Platform 14d) A district this close to the focus (columns, from its box) has its shape worked out at once; one
  * further waits for poll(). Past the stream's silhouettes and DRESS_DROP: what she can see is there.
@@ -809,22 +820,35 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       const here = focus ? boxDistance(box, focus.x, focus.z) : 0;
       return soon ? Math.min(here, boxDistance(box, soon.x, soon.z)) : here;
     };
+    const kv = df?.keepVersion?.() ?? 0;
+    /** The rules read it: it stands on lit land. */
+    const lit = (x: Waiting): boolean => {
+      if (x.kept || !df?.keep) return x.kept ?? false;
+      if (x.keptAt !== kv) {
+        x.keptAt = kv;
+        x.kept = df.keep(x.world, x.spec.box);
+      }
+      return x.kept ?? false;
+    };
     // (Platform 33) With a worker: those it has done are taken, and it is given the nearest it has not been given.
     if (helper) {
       let next: Waiting | null = null;
       let nextD = Infinity;
       let left = 0;
+      const most = df?.farthest?.() ?? Infinity;
       for (const x of waiting.values()) {
         const d = nearness(x.spec.box);
         if (x.done && grown.length < SHAPE_BATCH) {
           waiting.delete(x.key);
           grown.push(x.done);
-        } else if (seeable(x, d)) {
+        } else if (seeable(x, d) && (d <= most || lit(x))) {
           left++;
-          if (!x.done && d < nextD && !isSent(x)) [next, nextD] = [x, d];
+          // (Platform 35: with turns, what the rules read before all the rest.)
+          const by = df?.turn && (lit(x) || d <= TURN_NEAR) ? d - 1e6 : d;
+          if (!x.done && by < nextD && !isSent(x)) [next, nextD] = [x, by];
         }
       }
-      if (next && helper.free() > 0) send(helper, next);
+      if (next && helper.free() > 0 && (nextD < 0 || !df?.turn || df.turn(large(next.spec.box), nextD))) send(helper, next);
       seenAll = left === 0;
       shapesSettled = seenAll && grown.length === 0;
       // (One held back for HAND_ON_EVERY is as near as when it was done.)
@@ -863,7 +887,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       if (wd <= SHAPE_NEAR) near = true;
       if (grown.length >= SHAPE_BATCH || !slice || slice.now() >= until) break;
     }
-    if (grown.length === 0 || ((!near || tooSoon(helper)) && !seenAll && waiting.size > 0 && grown.length < SHAPE_BATCH)) return null;
+    if (grown.length === 0 || ((!near || tooSoon(helper)) && !seenAll && waiting.size > 0 && grown.length < SHAPE_BATCH && !(df?.turn && sent.size === 0))) return null;
     handedOn(helper);
     const world = shape.world;
     const next = [...order, ...grown].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
@@ -1024,6 +1048,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           spent.full = undefined;
         }
         if (!warmed && focus && !near && !working && (waiting.size === 0 || shapesSettled) && grown.length === 0) {
+          if (!warming && df?.turn && !df.turn(true, 0)) return null;
           warming ??= warmIslandSteps(shape.world, base);
           if (warming.next().done) {
             warmed = true;

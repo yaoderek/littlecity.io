@@ -206,6 +206,24 @@ The price, in Chrome at a phone's size on the Mac (not on a phone): the worst fr
 longship, a warship and the World Tree are made then, one a frame. Sailing to six lighthouses is no worse than before, and the film from the World
 Tree to the Great Lighthouse has the same pictures. The solid blue blocks far off for some seconds are the far world's coarse tiles: v178 has them too.
 
+## The first seconds (v179, 2026-12-27, the big save at home, MB)
+She opens at some 830 + 455. Then, two to four seconds on, the page climbed 100 to 200 and fell back: seventeen handings-on of some ninety far
+districts' shapes, worked out one on top of another behind the loader. Left out altogether: peak 1251 (1198 to 1253) against 1502 (1308 to 1614),
+but her gold fell from 380 to 298 a minute: the rules count what stands on lit land out there. So, on a phone (src/core/rest.ts `Turns`): lit land and what is near
+first and at once; the rest three at a time, a wonder's alone, each turn once Safari has let the last one's scraps go; past 300 columns not till
+she is at the helm or has the chart before her; the land tools' island last.
+
+| 3 runs each by turns, watched till the last is done | before | after |
+|---|---|---|
+| peak, page + graphics | 1400 (1392 to 1616) | 1346 (1337 to 1363) |
+| the page 5 to 9 s from the start, highest | 927 (897 to 965) | 799 (788 to 799) |
+| settled | the same | the same |
+
+Not kept, or not so: a wait after every handing-on seemed to win 200 (1181 to 1231), as the work had only moved past the end of the measuring; every
+fourth or eighth, or once after the loader: 1184 to 1584, nothing. Graphics stand at 600, not 460, for some seconds in about half the runs, old and
+new: the game holds 100 to 118 on the card all the while, the rest is the browser's own.
+Now the highest is the moment the loader goes: some 865 + 460.
+
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
 the time. Nothing lost at a desktop: same picture there, same Free digest.
