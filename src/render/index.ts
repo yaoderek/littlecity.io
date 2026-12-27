@@ -1272,6 +1272,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const ghostPostScene = stillScene().add(screenMesh(ghostComposite));
   const allPools = [...chunkPools.values(), dynamic, ...moverPools];
   canvas.addEventListener('webglcontextrestored', () => {
+    // (Platform 37) three.js forgets it: a picture cleared to nothing (the near clouds') was solid black, and laid over the page.
+    if (SIZE_X > MAP_DEFAULT) renderer.setClearColor(0x000000, 0);
     if (bakedNoise) firstCorner(renderer.getContext() as WebGL2RenderingContext);
     for (const p of allPools) p.restored();
     if (patch) patch.all = true;
