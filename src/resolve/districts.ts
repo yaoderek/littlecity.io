@@ -123,8 +123,8 @@ export interface DressFocus {
    * Turns), or the island warmed. What `keep` says the rules read, and what is near, never waits for it.
    */
   turn?(large: boolean, far: number): boolean;
-  /** (Platform 35) With `turn`: how far off (columns) a shape, `large` (a wonder's) or not, is made at all now; what lies further waits till this says more. */
-  farthest?(large: boolean): number;
+  /** (Platform 35) With `turn`: how far off (columns) a shape is made at all now; what lies further waits till this says more. */
+  farthest?(): number;
   /** (Platform 35) Whether the island may be warmed now (its tables are 20 MB, for the land tools only). */
   warm?(): boolean;
 }
@@ -837,13 +837,13 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       let next: Waiting | null = null;
       let nextD = Infinity;
       let left = 0;
-      const most = df?.farthest?.(false) ?? Infinity, mostLarge = df?.farthest?.(true) ?? Infinity;
+      const most = df?.farthest?.() ?? Infinity;
       for (const x of waiting.values()) {
         const d = nearness(x.spec.box);
         if (x.done && grown.length < SHAPE_BATCH) {
           waiting.delete(x.key);
           grown.push(x.done);
-        } else if (seeable(x, d) && (d <= (large(x.spec.box) ? mostLarge : most) || lit(x))) {
+        } else if (seeable(x, d) && (d <= most || lit(x))) {
           left++;
           // (Platform 35: with turns, what the rules read before all the rest.)
           const by = df?.turn && (lit(x) || d <= TURN_NEAR) ? d - 1e6 : d;

@@ -1187,10 +1187,10 @@ if (lightsBoot && mineNow) {
     lazyShapes: true,
     worker: () => helper?.districts ?? null,
     soon: () => view.expecting?.() ?? null,
-    // (From her town nothing past HOME_SEES is to be seen: it is made once she has the chart before her, a wonder once she
-    // is out at sea, and the rest there as she comes that near or flies high; one after another, the nearest first.)
+    // (What lies past HOME_SEES is a pale shape at most, which its coarse tile draws without this: it is made once she has
+    // the chart before her, flies high or comes that near; one after another, the nearest first.)
     ...(turns ? {
-      farthest: (large: boolean) => ((view.getEyeCamera() && (large || eyeLift() > 0)) || view.tiled?.() || view.expecting?.() ? Infinity : HOME_SEES),
+      farthest: () => (eyeLift() > 0 || view.tiled?.() || view.expecting?.() ? Infinity : HOME_SEES),
       warm: () => !view.getEyeCamera(),
       turn: (large: boolean, far: number) => !!view.tiled?.() || !!view.expecting?.() || (far <= HOME_SEES && far > 0 && !!view.getEyeCamera()) || (loaderGoneAt > 0 && turns.take(performance.now(), large)),
     } : {}),
