@@ -183,10 +183,10 @@ export function setWheelAct(stage: LifeStage, act: (() => void) | null): void {
 
 /**
  * (Look 04) Under a finger there is no pointer to rest on her and no right click: a tap on a ship of hers opens her card,
- * with "Take the helm" at its foot (../../ships/start.ts gives the card). Null: a tap takes her helm, as a click does.
+ * with "Take the helm" at its foot (../../ships/start.ts gives the card). Null, or it answers false: a tap takes her helm, as a click does.
  */
-const shipTaps = new WeakMap<LifeStage, (ship: 'first' | number) => void>();
-export function setShipTap(stage: LifeStage, tap: ((ship: 'first' | number) => void) | null): void {
+const shipTaps = new WeakMap<LifeStage, (ship: 'first' | number, trading: boolean) => boolean | void>();
+export function setShipTap(stage: LifeStage, tap: ((ship: 'first' | number, trading: boolean) => boolean | void) | null): void {
   if (tap) shipTaps.set(stage, tap);
   else shipTaps.delete(stage);
 }
@@ -401,11 +401,11 @@ export class PierHelms {
     }
     const on = (p: P3): P2 => view!.worldToScreen!([p[0], p[1], p[2]]) as unknown as P2;
     const take = (who: Looked['who']): (() => void) => {
-      const tap = finger() || traders.some((s) => s.ship === who) ? shipTaps.get(stage) : undefined;
-      if (tap) return () => tap(who === 'wheel' ? wheel : who);
-      if (who === 'wheel') return () => (wheelActs.get(stage) ?? takeTheHelm)();
+      const trading = traders.some((s) => s.ship === who), tap = finger() || trading ? shipTaps.get(stage) : undefined;
       // (The first boat, when another craft is the voyage's: asked for as the helm job's `true`, src/empire/jobs/helm.ts.)
-      return () => void (askHelm(voyage, who === 'first' ? (true as unknown as number) : who) && takeTheHelm());
+      const helm = who === 'wheel' ? () => (wheelActs.get(stage) ?? takeTheHelm)() : () => void (askHelm(voyage, who === 'first' ? (true as unknown as number) : who) && takeTheHelm());
+      // (Home 41: while the guide's hand says "Take the helm" over her, a finger's tap does that.)
+      return tap ? () => void (tap(who === 'wheel' ? wheel : who, trading) === false && helm()) : helm;
     };
     this.drawn = looked.map((l) => ({ s: onScreen(l.parts, l.m, on), who: l.who, take: take(l.who) }));
     // The ship under the pointer (over the page's own buttons, or off the canvas: none).

@@ -82,6 +82,8 @@ export interface ShipsHost {
   openShip?(id: number): void;
   /** (Slice 05) A click on a dock where a ship of hers lies: the dock card on her, beside the dock square. */
   openDock?(ship: 'first' | number, at: { x: number; y: number; z: number } | null): void;
+  /** (Home 41) The guide asks her to take the helm now: a finger's tap on a ship does that, not her card. */
+  helmAsked?(): boolean;
   /** The interface is put away, or a job has the view. */
   busy(): boolean;
   /** (Home 30) A piece is in hand: the yard does not glow for its card. */
@@ -346,7 +348,7 @@ export function startShips(host: ShipsHost): Ships {
   let pointer: { x: number; y: number } | null = null;
   const onMove = (e: PointerEvent): void => void (e.pointerType !== 'touch' && (pointer = { x: e.clientX, y: e.clientY }));
   // (Look 04) A finger's tap on a ship of hers: her card.
-  if (host.openDock) setShipTap(view.stage, (ship) => host.openDock!(ship, null));
+  if (host.openDock) setShipTap(view.stage, (ship, trading) => (!trading && host.helmAsked?.() ? false : host.openDock!(ship, null)));
   window.addEventListener('pointermove', onMove, { passive: true });
   const hoverFrame = (): void => {
     const canvas = view.canvas as HTMLCanvasElement;

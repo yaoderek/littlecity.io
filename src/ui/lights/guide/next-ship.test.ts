@@ -41,4 +41,6 @@ test('in Missions it is one line of its own, ticked once she is hers', () => {
   expect(nextStops(f).map((s) => [s.id, typeof s.text === 'function' ? s.text(f) : s.text])).toEqual([[`${NEXT_ID}cog`, 'Cog: 240 more gold, 6 more Blocks']]);
   expect(todoDone(f, `${NEXT_ID}cog`)).toBe(false);
   expect(todoDone(factsAt({ next: { ...nextShip(at({ ships: ['cog'] }))!, name: 'Frigate' } }), `${NEXT_ID}cog`)).toBe(true);
+  // (Home 41) Her cog sunk, the cog is next again: the frigate's line leaves unticked.
+  expect(todoDone(f, `${NEXT_ID}frigate`)).toBe(false);
 });
