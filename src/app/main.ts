@@ -539,7 +539,10 @@ function followSky(run: LightsRun): void {
   // (Home 41) And where she looks, for her next visit (at a helm: where the town's view was before it).
   if (lightsBoot && !view.getEyeCamera()) {
     const c = view.getCamera();
+    const was = lightsBoot.state.look as { yaw: number; zoom: number; x: number; z: number } | undefined;
     lightsBoot.state.look = { yaw: c.yaw, pitch: c.pitch, zoom: c.zoom, x: c.target[0], z: c.target[2] };
+    // (A view moved is a change to keep, as gold is: what is written as the page closes does not always arrive.)
+    if (!was || was.yaw !== c.yaw || was.zoom !== c.zoom || was.x !== c.target[0] || was.z !== c.target[2]) run.keep();
   }
 }
 
