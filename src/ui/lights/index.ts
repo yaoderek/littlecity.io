@@ -509,6 +509,9 @@ export function createLightsUi(o: {
     const want = room > 0 && !over ? `${room}px` : '', up = over ? `${Math.ceil(window.innerHeight - (bar!.closest('.lc-tray') ?? bar!).getBoundingClientRect().top + 8)}px` : '';
     if (keys.style.maxWidth !== want) keys.style.maxWidth = want;
     if (keys.style.bottom !== up) keys.style.bottom = up;
+    // (There a new block's name rises through them: they are away while it does.)
+    const away = over && root.querySelector('.lc-unlock') ? 'hidden' : '';
+    if (keys.style.visibility !== away) keys.style.visibility = away;
   };
   /** Each power's held count last frame: one spent to none puts the tool down (the hand is empty). */
   const heldWas = new Map<string, number>();
