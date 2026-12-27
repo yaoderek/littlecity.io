@@ -177,8 +177,8 @@ const GROUND_ITEMS = 4;
 const SHADE_REACH = 2.75;
 /** (Platform 33) Columns the opening's storm lifts the sea and what floats on it, at the most (./shaders/storm.ts). */
 const STORM_REACH = 8;
-/** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). */
-const FIRST_BUILD_MS = 8;
+/** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). (Platform 36: 8, of which most frames behind the loader were spent waiting for the next.) */
+const FIRST_BUILD_MS = 28;
 /**
  * (Platform 14b) Milliseconds a frame that a big map builds the items come into view after that (a district dressed
  * as she came near: its houses' and trees' meshes): the rest the frames after, not all in one long frame.
@@ -4576,7 +4576,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       // (Platform 33) The next of what is drawn once ahead of its time: under this frame's own picture.
       // (Platform 36: what can wait, one now and then once she is looking.)
-      if (firsts && !firsts.done() && (!shownYet || ++firstsAt % 12 === 0)) firsts.step();
+      // (Behind the loader as many a frame as fit: at one a frame they were its last second, with the town long there.)
+      if (firsts && !shownYet) for (const until = performance.now() + FIRST_BUILD_MS; !firsts.done(true) && firsts.ready() && performance.now() < until; ) firsts.step();
+      else if (firsts && !firsts.done() && ++firstsAt % 12 === 0) firsts.step();
       surfaceUniforms.uSlab.value = TERRAIN.slabRadius;
       const eyeCamera = lens ? perspCamera : camera;
       // (Platform 33) From here the pools draw only what this eye sees (./cull.ts); the grounding picture above is of everything.
