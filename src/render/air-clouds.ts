@@ -371,6 +371,8 @@ export interface AirClouds {
   ready(renderer: THREE.WebGLRenderer, camera: THREE.Camera, v: AirView, sky: AirSky, told: AirTold): void;
   /** Over the page as it is. */
   lay(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void;
+  /** (Platform 37) The page's context came back: their shapes are drawn again. */
+  restored(): void;
   /** (For tools) How deep in one the eye is, and how many cards were drawn. */
   now(): { inside: number; cards: number; body: V3 | null };
   dispose(): void;
@@ -526,6 +528,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
         { name: 'air close', scene: still(mesh(one, nearMat, 0), mesh(o.screen, whiteMat, 1)), target: half },
       ];
     },
+    restored: () => void (made = 0),
     now: () => ({ inside, cards: farther.g.instanceCount + nearer.g.instanceCount, body }),
     ready(renderer, camera, v, sky, told) {
       times = 0;

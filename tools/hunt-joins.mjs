@@ -21,6 +21,11 @@ for (const join of positional) {
     const got = await r.fetch(), body = await got.text();
     await r.fulfill({ response: got, body: body.replace(/(function installContent\([^)]*\)\s*\{)/, '$1 globalThis.__ctx = ctx;') });
   });
+  // (`--old`: the films as they were, one that breaks switched off with its picture still up.)
+  if (flags.old) await page.route('**/films/films.show.ts*', async (r) => {
+    const got = await r.fetch(), body = await got.text();
+    await r.fulfill({ response: got, body: body.replace(/console\.error\(`films: '\$\{r\.film\.id\}' broke/, 'throw error; $&') });
+  });
   const scene = String(flags.scene ?? (join.startsWith('missile') ? 'missile-fleet' : 'glider'));
   try {
     await page.goto(`${server.url}/?empire=new&seed=7&ready=${scene}`, { waitUntil: 'load', timeout: 200000 });
@@ -35,11 +40,11 @@ for (const join of positional) {
         raid: () => { ctx.s.raid.nextAt = ctx.s.played; return lc.lights.raiding; },
         film: () => film('kraken'),
         // (A film that breaks three seconds in.)
-        breakfilm: async () => { const { FILM_LIST } = await get('/src/life/lights/films/index.ts'), f = FILM_LIST.find((x) => x.id === 'kraken'), open = f.open; f.open = (...a) => { const p = open(...a), step = p.step; p.step = (t, ...b) => { if (t > 3) throw new Error('hunt: a film breaks'); step.call(p, t, ...b); }; return p; }; return film('kraken'); },
+        breakfilm: async () => { const { FILM_LIST } = await get('/src/life/lights/films/index.ts'), i = FILM_LIST.findIndex((x) => x.id === 'kraken'), open = FILM_LIST[i].open; FILM_LIST[i] = { ...FILM_LIST[i], open: (...a) => { const p = open(...a), step = p.step; p.step = (t, ...b) => { if (t > 3) throw new Error('hunt: a film breaks'); step.call(p, t, ...b); }; return p; } }; return film('kraken'); },
         film2: () => film('serpent'),
         home: () => (home ? content.contentOf(lc.lights, home.default)?.sendAll?.() : 'none'),
       };
-      window.__is = () => { const d = lc.sea.debug?.() ?? {}, h = foes.atHelmOf(ctx); return { job: lc.jobs?.frame?.active ?? null, helm: h?.craft ?? null, flown: d.flown ? `${d.flown.kind} ${d.flown.phase}` : null, glider: !!d.glider, film: hold.filmHolds(), playing: films.filmPlaying(lc.view.stage), raiding: lc.lights.raiding, gold: Math.round(ctx.s.gold), ships: ctx.s.ships.length, hud: getComputedStyle(document.querySelector('.lc-ui, #ui') ?? document.body).opacity, under: ctx.s.raid.under }; };
+      window.__is = () => { const d = lc.sea.debug?.() ?? {}, h = foes.atHelmOf(ctx); return { job: lc.jobs?.frame?.active ?? null, helm: h?.craft ?? null, flown: d.flown ? `${d.flown.kind} ${d.flown.phase}` : null, glider: !!d.glider, film: hold.filmHolds(), reel: window.__lcFilm?.now?.() ?? null, playing: films.filmPlaying(lc.view.stage), raiding: lc.lights.raiding, gold: Math.round(ctx.s.gold), ships: ctx.s.ships.length, hud: getComputedStyle(document.querySelector('.lc-ui, #ui') ?? document.body).opacity, under: ctx.s.raid.under }; };
     });
     const keys = { rocket: 'v', glider: 'l', map: 'm', leave: 'Escape', next: 'r', undo: 'Control+z' };
     const act = async (a) => {

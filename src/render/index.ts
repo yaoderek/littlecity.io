@@ -1273,6 +1273,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (mistTex) sendMist(mistTex);
     if (mistOldTex) sendMist(mistOldTex);
     worldMap?.pass.restored();
+    airClouds?.restored();
     if (alone) fillAgain();
   });
   // A big world (World 02, ./stream.ts): only the chunks near her are built in full blocks; the others are
