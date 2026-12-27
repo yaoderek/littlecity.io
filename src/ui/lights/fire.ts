@@ -7,9 +7,9 @@
 // refused plainly: the pill shakes, the count shakes, and how much more it takes is said. It closes on a tap
 // anywhere else, after a few seconds left alone, or when it has been used.
 //
-//          ┌──────────┐
-//          │ ● 60     │        the pill, its tail on the top of the flames
-//          └────╲╱────┘
+//          ┌──────────────────┐
+//          │ Bigger fire ● 60 │   the pill, its tail on the top of the flames
+//          └────────╲╱────────┘
 
 import type { Vec3 } from '@/core/mat4';
 import type { Light } from '@/empire/light';
@@ -18,6 +18,7 @@ import type { LifeStage } from '@/life/api';
 import { fireOffer, firePoint, onFireTap, type FireEmpire, type FireOffer } from '@/life/lights/shore/fire';
 import { el } from '../dom';
 import { COIN } from './count';
+import lines from './short.lines';
 import { goldText } from './words';
 
 /** A pill left alone goes after this long, ms. */
@@ -66,7 +67,8 @@ export function createFirePill(o: {
     if (key === shownKey) return;
     shownKey = key;
     if (offer === null) return;
-    pill.innerHTML = `${COIN}<span>${goldText(offer.price)}</span>`;
+    // (Home 41: what it buys, not a bare number.)
+    pill.innerHTML = `<span>${lines.line('short.fire')}</span>${COIN}<span>${goldText(offer.price)}</span>`;
     pill.setAttribute('aria-label', t('Build up the fire for {gold} gold: its light reaches further', { gold: goldText(offer.price) }));
     pill.classList.toggle('lc-price-short', offer.short);
   };
