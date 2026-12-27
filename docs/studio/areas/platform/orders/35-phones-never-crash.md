@@ -274,6 +274,31 @@ Kept: both, but a wonder is still made at any distance, and all is when she flie
 Pictures in Chrome at a phone's size, eight ways round from the harbour and four from each of two places out at sea: the same.
 Measured with a trial switch; the version kept was built for the sea pictures, not measured again, and the rule for flying high came after it.
 
+Then a wonder too waits past 300 columns, as the coarse shape Platform 38 gave it, and what is far and not made yet (towers, ruins, ships, a reef,
+the World Tree) is made 0.1 s apart in view and 0.5 s out of it, not 12 and 50 ms. On top of the two above, 3 runs each by turns:
+
+| | the page's highest | page + graphics, highest |
+|---|---|---|
+| before | 1085 (1038 to 1152) | 1588 (1548 to 1661) |
+| the wonders wait | 1026 (994 to 1062) | 1535 (1487 to 1555) |
+| made further apart | 1067 (1035 to 1085) | 1572 (1546 to 1589) |
+| both | 989 (964 to 1010) | 1493 (1464 to 1511) |
+| the same save with all the sea discovered: before | 1095 (1088 to 1138) | 1598 (1598 to 1653) |
+| both | 967 (940 to 985) | 1478 (1441 to 1483) |
+
+**All of it together, as committed (d37b23c8e), against v182 without it**, 3 runs each by turns:
+
+| | v182 | with it |
+|---|---|---|
+| page + graphics, highest | 1747 (1701 to 1809) | 1488 (1461 to 1533) |
+| the page, highest | 1234 (1186 to 1292) | 988 (959 to 1029) |
+| the page 12 s after she takes the helm | 1148 (1103 to 1148) | 877 (870 to 923) |
+| the opening, highest | 1287 (1256 to 1341) | 1332 (1328 to 1367): not touched here |
+
+In Chrome at a phone's size: the worst frame as she takes the helm 58 and 61 ms, was 58 and 69; sailing to six lighthouses no worse. The same pictures
+of the World Tree, the Upside-Down, the Star Fortress and the Great Lighthouse from 240 to 560 columns, sea discovered and not, and the first
+14 s at the helm. An eye raised high still has the whole world made: 7,181 pieces at the helm, 12,240 from there. The helm is still the highest, some 160 over the opening.
+
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
 the time. Nothing lost at a desktop: same picture there, same Free digest.
