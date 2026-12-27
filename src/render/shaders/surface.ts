@@ -679,7 +679,12 @@ ${STORM_UNDER}
   } else {
     // A shaft of light. Seen end on (pointing at you) its walls are edge-on: it fades away there,
     // instead of laying a flat sheet of light over the lighthouse it comes out of.
-    float side = smoothstep(0.15, 0.55, abs(vn.z));
+    float faces = abs(vn.z);
+#if defined(PERSP) && defined(LIGHT_MIST)
+    // (Look 09, the Empire's: in perspective its sides turn away from the eye itself, not from the way the view looks.)
+    faces = abs(dot(normalize(vN), normalize(vW - uZOrigin)));
+#endif
+    float side = smoothstep(0.15, 0.55, faces);
     {
       // Turned toward you, the shaft runs down over the tower it stands on: there it fades in only
       // well clear of the lantern on the page. Seen across, it starts at the lamp.
@@ -689,6 +694,12 @@ ${STORM_UNDER}
       side *= mix(smoothstep(0.2, 4.5, onPage), 1.0, smoothstep(0.62, 0.95, across));
     }
     float a = pow(clamp(1.0 - vEdge, 0.0, 1.0), 1.4) * (0.10 + 0.42 * uGlow) * max(vParams.x, 0.0) * side;
+#ifdef LIGHT_MIST
+    // (Look 09: soft at its sides too: from a helm, near and above, it lay on the water as a pane with a ruled edge.)
+    a *= smoothstep(0.12, 0.9, faces);
+    // (And gone before it goes under the sea, which cut it off in a line. Its pool lies level on the water, and stays.)
+    a *= mix(smoothstep(uSeaY + 0.05, uSeaY + 1.7, vW.y), 1.0, step(fwidth(vW.y), 1e-5));
+#endif
     oColor = vec4(uStar * a, 0.0);
   }
 #ifdef LIGHT_MIST
@@ -1077,6 +1088,10 @@ ${STORM_UNDER}
       float arc = lineAA(abs(length(f) - 0.2), 0.035) * step(f.y, 0.03) * step(0.5, r);
       col = shade(base, mix(s, 1.0, 0.3)) * (0.95 + 0.1 * n2(p * 0.33 + 2.0));
       col = mix(col, col * vec3(0.62, 0.78, 0.6), arc * fade(0.18));
+#ifdef SEA_DEPTH
+      // (Look 09) The moon on the crowns: by night each keeps a lit head and a dark foot, so a wood is trees, not one mass.
+      col *= 1.0 + uGlow * (0.12 + 0.38 * smoothstep(0.1, 0.9, n.y));
+#endif
     } else if (pat == 18) {
       // ── bark: broken upright strokes
       float x = along * 18.0 + sin(vW.y * 9.0) * 0.6;
@@ -1131,6 +1146,9 @@ ${STORM_UNDER}
       float on = uGlow * vParams.x;
       col = mix(col, base * 1.04, on);
       glow = on;
+#ifdef SEA_DEPTH
+      glow = max(glow, min(vParams.y, 0.99));   // (Look 09: param b: what it keeps at any hour, a coin on the water.)
+#endif
     } else if (pat == 11) {
       // water on a side face (a fall, a basin wall): falling streaks
       hatchable = 0.0;

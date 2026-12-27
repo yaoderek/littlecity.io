@@ -138,7 +138,10 @@ out float vFar;
 void main(){
   vec2 rel = mod(place.xy + uDrift - uEye.xz + ${(FIELD / 2).toFixed(1)}, ${FIELD.toFixed(1)}) - ${(FIELD / 2).toFixed(1)};
   float d = length(rel);
-  vec3 at = vec3(rel.x, ${FOOT.toFixed(1)} + max(uEye.y - 40.0, 0.0) + place.z * 0.12 * (place.w - 1.0), rel.y) + position * vec3(place.z, place.z * place.w, place.z);
+  // (Look 09) A heap is made to be seen from off: right overhead one facet of it filled a quarter of the sky, a blue pane with
+  // a ruled edge. As she comes under one it thins away to nothing, and grows again behind her.
+  float wide = place.z * smoothstep(0.8, 2.3, d / place.z);
+  vec3 at = vec3(rel.x, ${FOOT.toFixed(1)} + max(uEye.y - 40.0, 0.0) + place.z * 0.12 * (place.w - 1.0), rel.y) + position * vec3(wide, wide * place.w, wide);
   vLit = lit;
   vFar = max(1.0 - exp(-pow(d / 1500.0, 1.4)), smoothstep(2000.0, 2700.0, d));
   gl_Position = projectionMatrix * viewMatrix * vec4(at + uEye * vec3(1.0, 0.0, 1.0), 1.0);
