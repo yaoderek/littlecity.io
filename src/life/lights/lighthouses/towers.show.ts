@@ -417,7 +417,8 @@ function drawTower(st: State, w: Tower, dt: number, signals: Signals): void {
     const { x, y, z, yaw } = w.foot, gone = !!w.fall && !w.fall.whole;
     if (gone !== w.gone) w.mesh?.setMatrix(gone ? HIDDEN : place(x, y, z, yaw, 1, 1, 1, M));
     w.gone = gone;
-    if (want === 'lit') w.mesh!.setParams(1);
+    // (World 22) A dark one's windows and lamp stay dark by night too: it is asleep till she lights it.
+    w.mesh?.setParams(want === 'lit' ? 1 : 0);
   }
   drawLamp(st, w, signals);
   if (w.l.step === 'great') drawCrown(st, w, signals);

@@ -94,8 +94,16 @@ export function installContent(ctx: Ctx, content: readonly ContentRules[]): Map<
     out.set(r.name, got.api);
   }
   ctx.contentTick = (dt: number): boolean => {
-    let changed = false;
-    for (const t of ticks) if (t(dt)) changed = true;
+    let changed = false, fault: unknown = null;
+    // (Platform 37) One that throws holds up none of the others: they have their tick, and it is thrown on after.
+    for (const t of ticks) {
+      try {
+        if (t(dt)) changed = true;
+      } catch (e) {
+        fault ??= e ?? new Error('a content threw');
+      }
+    }
+    if (fault !== null) throw fault;
     return changed;
   };
   return out;

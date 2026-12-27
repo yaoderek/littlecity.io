@@ -25,6 +25,7 @@ import { inkCross, inkRoute, inkScroll } from '../treasure/ink';
 import { ROUTE } from '../treasure/route';
 import { trailButton, trailOn } from '../treasure/trail-toggle';
 import type { homeButton } from '../../fighting/fleet/home-acts';
+import { ask, askClose, unask } from '../../ask/ask';
 import { boatTurn, chartMarks, type ChartSource } from './chart';
 import lines from './chart.lines';
 import './world-map.css';
@@ -108,10 +109,17 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
   disc.append(tag);
   let chosen: HerShip['ship'] | null = null;
   for (const what of ['pointerdown', 'pointerup'] as const) tag.addEventListener(what, (e) => e.stopPropagation());
-  tagHelm.addEventListener('click', () => {
+  const takeHelm = (): void => {
     const s = src.ships().find((q) => q.ship === chosen);
     if (s && o.helm(s)) api.close();
-  });
+  };
+  tagHelm.addEventListener('click', takeHelm);
+  /** (Home 41) What E does here: puts the map away, or takes the helm of the ship chosen on it (X puts it away then). */
+  const asks = (): void => {
+    const shutIt = (): void => void api.close();
+    if (chosen !== null && !tagHelm.hidden) ask('world-map', { words: t('Take the helm'), act: takeHelm }, { key: 'X', words: t('Close'), act: shutIt });
+    else askClose('world-map', shutIt);
+  };
   el.append(disc, shut, how);
   parent.appendChild(el);
   const mg = map.getContext('bitmaprenderer'), g = marks.getContext('2d');
@@ -155,7 +163,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     [painted, paintIn] = [null, 0];
   };
 
-  const ask = (): void => {
+  const paint = (): void => {
     const l = look!;
     src.view.chart?.({ x: l.x, z: l.z, span: l.span, px: S * dpr, css: S / l.span }, (p: ChartPicture) => {
       if (!mg || !on) return p.bitmap.close();
@@ -347,6 +355,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
         back.set(ships.length > 1 ? null : s.ship);
       }
     }
+    asks();
     draw();
   };
   /** How far the hand has gone since it came down (CSS pixels): a click is one that stayed. */
@@ -414,6 +423,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       look = keptLook({ x: her.x, z: her.z, span: Math.max(look?.span ?? WORLD.first, wide) });
       slide();
       [paintIn, drawIn] = [0, 0];
+      asks();
       o.opened(true);
       return true;
     },
@@ -429,6 +439,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       chosen = null;
       on = false;
       el.hidden = true;
+      unask('world-map');
       down.clear();
       o.opened(false);
       return true;
@@ -444,7 +455,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
         goals = src.goals();
         areas = src.areas?.() ?? null;
         if (count.textContent !== (areas?.count ?? '')) count.textContent = areas?.count ?? '';
-        ask();
+        paint();
       }
       if ((drawIn -= dt) <= 0 || owed) {
         drawIn = 0.1;

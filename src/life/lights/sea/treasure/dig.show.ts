@@ -14,7 +14,6 @@ import { defineSystem, type LifeStage } from '@/life/api';
 import { headingOf } from '@/empire/voyage/sailing';
 import type { EyePose } from '@/render/api';
 import { flight, flightSeconds, smooth } from '../../films/flight';
-import { dropKey } from '../../fighting/wonder-gifts/drop-card';
 import { Ropes, type Point } from '../../fighting/harpooners/ropes.draw';
 import { drawnHull } from '../../ships/fleet.system';
 import { appView } from '../../view';
@@ -58,13 +57,13 @@ interface State {
 function hands(): () => void {
   const frame = frameOf(), was = frame ? { esc: frame.escapeFirst, key: frame.keyFirst } : null;
   const swallow = (e: Event): void => {
-    if (e.target instanceof Element && e.target.closest('.lc-drop')) return;
+    if (e.target instanceof Element && e.target.closest('.lc-drop, .lc-ask')) return;
     e.stopImmediatePropagation();
     if (e.cancelable && e.type !== 'pointerdown') e.preventDefault();
   };
   const KINDS = ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu', 'wheel', 'touchstart'] as const;
   for (const k of KINDS) window.addEventListener(k, swallow, { capture: true, passive: false });
-  const key = (e: KeyboardEvent): boolean => !e.metaKey && !e.ctrlKey && (dropKey(e) || !/^(Key[WASD]|Arrow|Escape|Enter|Tab|Space)/.test(e.code)), esc = (): boolean => true;
+  const key = (e: KeyboardEvent): boolean => !e.metaKey && !e.ctrlKey && !/^(Key[WASD]|Arrow|Escape|Enter|Tab|Space)/.test(e.code), esc = (): boolean => true;
   frame?.hand('dig', true);
   if (frame) [frame.escapeFirst, frame.keyFirst] = [esc, key];
   let done = false;

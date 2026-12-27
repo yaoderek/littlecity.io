@@ -72,6 +72,10 @@ export function isRuin(v: unknown): v is number {
   return (v & STAGE) !== 0 || (v & MENDING) !== 0;
 }
 
+/** (World 23) A tree the world began with burnt: marked with a fall, which no fire in play says, so it is left as it is and never grows back. */
+export const longBurnt = (stage: DamageStage): number => packRuin({ stage, cause: 'fire', fall: 1 });
+export const isLongBurnt = (v: number | undefined): boolean => !!v && (v & (STAGE | BLAST | MENDING)) === (v & STAGE) && (v & STAGE) !== 0 && (v & PROGRESS) !== 0;
+
 export function unpackRuin(v: number | undefined): Damage {
   if (!v) return SOUND;
   return {

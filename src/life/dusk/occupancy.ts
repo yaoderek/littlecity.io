@@ -29,6 +29,7 @@ export function isOccupied(stage: LifeStage, house: StructureId | undefined): bo
 /** Forget everything (a new town). */
 export function clearOccupancy(stage: LifeStage): void {
   byStage.delete(stage);
+  asleep.delete(stage);
 }
 
 const glows = new WeakMap<LifeStage, Map<StructureId, { level: number; dark: number }>>();
@@ -73,3 +74,14 @@ export function litHeld(stage: LifeStage, house: StructureId | undefined, now: n
   const until = heldLit.get(stage)?.get(house);
   return until !== undefined && now < until;
 }
+
+const asleep = new WeakMap<LifeStage, Set<StructureId>>();
+
+/** (World 22) A keeper's cottage whose light is dark: no window of it is lit and its chimney is cold, whatever the hour, till it wakes. */
+export function setAsleep(stage: LifeStage, house: StructureId, on: boolean): void {
+  let t = asleep.get(stage);
+  if (!t) asleep.set(stage, (t = new Set()));
+  if (on) t.add(house);
+  else t.delete(house);
+}
+export const isAsleep = (stage: LifeStage, house: StructureId | undefined): boolean => house !== undefined && (asleep.get(stage)?.has(house) ?? false);

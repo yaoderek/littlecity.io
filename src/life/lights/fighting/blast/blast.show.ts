@@ -25,6 +25,8 @@ export interface BlockFall {
   z: number;
   /** (Fighting 16) Its power (left out: SHOT.power). */
   power?: number;
+  /** (Fighting 41) Its fire and smoke are drawn already (./small). */
+  drawn?: boolean;
 }
 
 /** Other rules' falls to blast, asked for each frame, each with the height of a fall that names none. */
@@ -73,7 +75,7 @@ export default defineSystem<State>({
         st.seen.add(f);
         if (st.recent.some((r) => Math.hypot(r.x - f.x, r.z - f.z) < ONE.near)) continue;
         st.recent.push({ x: f.x, z: f.z, age: 0 });
-        mischiefOf(st.stage).blastNow([f.x, at, f.z], f.power ?? SHOT.power);
+        mischiefOf(st.stage).blastNow([f.x, at, f.z], f.power ?? SHOT.power, f.drawn);
       }
     }
   },
