@@ -27,11 +27,42 @@ const FOOT = { up: 90, wide: 190, high: 150 } as const;
 /** Seconds the pin takes to glide most of the way to where it points now. */
 const GLIDE = 0.22;
 
-/** Where the pin stands on a w × h view over the place itself, or null: the place is out of the view. */
-export function pinOver(eye: EyePose, x: number, z: number, w: number, h: number): { x: number; y: number } | null {
+/** What stands on the view that the pin keeps clear of: the small chart, its buttons and the Missions. */
+const CARDS = '[data-ui="helm-chart"], .lc-helm-btn, [data-ui="helm-missions"]';
+/** The pin with its distance, to any side of its tip (CSS pixels), and over how many more it makes way for a card. */
+const PIN = { wide: 34, high: 46, ramp: 80 } as const;
+
+type Card = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
+
+/** The cards on a view now, from its own corner. */
+function cardsOn(canvas: HTMLElement): Card[] {
+  const o = canvas.getBoundingClientRect(), out: Card[] = [];
+  for (const el of document.querySelectorAll(CARDS)) {
+    const c = el.getBoundingClientRect();
+    if (c.width > 0 && c.height > 0) out.push({ left: c.left - o.left, right: c.right - o.left, top: c.top - o.top, bottom: c.bottom - o.top });
+  }
+  return out;
+}
+
+/** Moves a pin at the view's edge clear of the cards there: above those in the lower half, below those in the upper, more and more as it comes to them. */
+export function clearOf(cards: readonly Card[], p: { x: number; y: number }, h: number): void {
+  let up = 0, down = 0;
+  for (const c of cards) {
+    const k = 1 - (Math.max(c.left - p.x, p.x - c.right, 0) - PIN.wide) / PIN.ramp;
+    if (k <= 0) continue;
+    if (c.top + c.bottom > h) up = Math.max(up, (p.y - (c.top - PIN.high)) * Math.min(1, k));
+    else down = Math.max(down, (c.bottom + PIN.high - p.y) * Math.min(1, k));
+  }
+  p.y += down - up;
+}
+
+/** Where the pin stands on a w × h view over the place itself, or null: the place is out of the view, or under a card. */
+export function pinOver(eye: EyePose, x: number, z: number, w: number, h: number, cards: readonly Card[] = []): { x: number; y: number } | null {
   const p = eyeToScreen(eye, [x, SEA_Y + 1.5, z], w, h);
   if (!p || p[0] < ARROW.side || p[0] > w - ARROW.side || p[1] > h - Math.min(ARROW.bottom, h * 0.35)) return null;
-  return { x: p[0], y: Math.max(Math.min(ARROW.top, h * 0.3), p[1]) };
+  const y = Math.max(Math.min(ARROW.top, h * 0.3), p[1]);
+  if (cards.some((c) => p[0] > c.left - PIN.wide && p[0] < c.right + PIN.wide && y > c.top && y < c.bottom + PIN.high)) return null;
+  return { x: p[0], y };
 }
 
 /**
@@ -74,6 +105,7 @@ interface State {
   to: { x: number; z: number } | null;
   /** How far the pin still stands from where it points (it glides there). */
   off: { x: number; y: number; turn: number };
+  cards: Card[];
   /** Where it pointed last. */
   at: At | null;
   drawn: string;
@@ -90,7 +122,7 @@ function glide(off: State['off'], was: At, now: At): void {
 export default defineSystem<State>({
   id: 'lights.sea.goal-arrow',
   order: 48,
-  create: (ctx) => ({ stage: ctx.stage, el: null, pin: null, far: null, goal: null, readIn: 0, way: null, next: null, to: null, off: { x: 0, y: 0, turn: 0 }, at: null, drawn: '' }),
+  create: (ctx) => ({ stage: ctx.stage, el: null, pin: null, far: null, goal: null, readIn: 0, way: null, next: null, to: null, off: { x: 0, y: 0, turn: 0 }, cards: [], at: null, drawn: '' }),
   update(st, dt) {
     if (typeof document === 'undefined') return;
     const sea = seaOf(st.stage), v = sea?.voyage, view = appView(), eye = (view?.getEyeCamera?.() ?? null) as EyePose | null;
@@ -101,9 +133,10 @@ export default defineSystem<State>({
     /** Where it stands for what is known now. */
     const stand = (): At | null => {
       if (!st.goal || !st.way) return null;
-      const over = st.to ? null : pinOver(eye!, st.goal.x, st.goal.z, w, h), to = st.to ?? st.goal;
+      const over = st.to ? null : pinOver(eye!, st.goal.x, st.goal.z, w, h, st.cards), to = st.to ?? st.goal;
       if (over) return { ...over, on: true, turn: 0 };
       const p = pinToward(eye!, v!.boat, to.x, to.z, w, h);
+      clearOf(st.cards, p, h);
       return { x: p.x, y: p.y, on: false, turn: tipTo(p.dx, p.dy) };
     };
     if ((st.readIn -= dt) <= 0) {
@@ -115,6 +148,7 @@ export default defineSystem<State>({
         const fits = (way: GoalWay | null): boolean => !!way && way.solid === solid && Math.hypot(way.goal.x - g.x, way.goal.z - g.z) <= MOVED;
         if (id !== g.id && !fits(st.way)) st.way = null;
         if (!fits(st.way) && !fits(st.next)) st.next = new GoalWay({ x: g.x, z: g.z }, solid);
+        st.cards = cardsOn(view!.canvas!);
         st.to = st.way?.from(v!.boat, g) ?? null;
         const now = stand();
         if (was && now && id === g.id && st.el && !st.el.hidden) glide(st.off, was, now);

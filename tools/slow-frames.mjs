@@ -64,6 +64,26 @@ const sail = (page, names) => page.evaluate((names) => {
   };
   step();
 }, names);
+/** Steers her by the mission's pin alone, as a player does who follows it: on whatever way its tip lies from her bow on the screen. */
+const follow = (page) => page.evaluate(() => {
+  const lc = window.__lc;
+  let was = '';
+  const step = () => {
+    const el = document.querySelector('[data-ui="goal-arrow"]'), m = el && !el.hidden && /translate\((-?[\d.]+)px, (-?[\d.]+)/.exec(el.style.transform), eye = lc.view.getEyeCamera(), b = lc.sea.voyage.boat;
+    let off = 0;
+    if (m && eye) {
+      const y = (eye.yaw * Math.PI) / 180, q = (eye.pitch * Math.PI) / 180, h = (b.heading * Math.PI) / 180, tan = Math.tan((eye.fov * Math.PI) / 360);
+      const f = [-Math.sin(y) * Math.cos(q), Math.sin(q), -Math.cos(y) * Math.cos(q)], r = [Math.cos(y), 0, -Math.sin(y)], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+      const on = (x, z) => { const d = [x - eye.eye[0], 0.3 - eye.eye[1], z - eye.eye[2]], dot = (a) => a[0] * d[0] + a[1] * d[1] + a[2] * d[2], far = dot(f) * tan; return [((dot(r) / ((far * innerWidth) / innerHeight) + 1) / 2) * innerWidth, ((1 - dot(u) / far) / 2) * innerHeight]; };
+      const at = on(b.x, b.z), bow = on(b.x - Math.sin(h), b.z - Math.cos(h)), turn = Math.atan2(m[2] - at[1], m[1] - at[0]) - Math.atan2(bow[1] - at[1], bow[0] - at[0]);
+      off = (Math.atan2(Math.sin(turn), Math.cos(turn)) * 180) / Math.PI;
+    }
+    if (el && !el.hidden && el.innerText !== was) window.__say(`pin ${(was = el.innerText)}`);
+    lc.jobs.frame.testInput({ moveX: Math.max(-1, Math.min(1, off / 12)), moveY: 1 });
+    requestAnimationFrame(step);
+  };
+  step();
+});
 /** Each moment: `q` the address, `settle` seconds up before it is watched, `run` what is done. */
 const MOMENTS = {
   open: { q: 'empire=new&seed=7', settle: 0, async run(p) { await wait(3000); await p.keyboard.press('Escape'); await say(p, 'film skipped'); await wait(27000); } },
@@ -82,6 +102,8 @@ const MOMENTS = {
   ship: { q: 'ready=shipyard-shop', settle: 4, async run(p) { await press(p, '[data-ui="unlock-frigate"]', 'frigate unlocked'); await wait(5000); await p.keyboard.press('Escape'); await wait(1200); await press(p, '[data-ui="build-skiff"]', 'skiff bought'); await wait(28000); } },
   // (The new world, by "Sail there": from home past Haverstock and Penmarsh to the first small lighthouse, about a minute and a half.)
   voyage: { q: 'ready=set-sail', helm: 1, settle: 5, async run(p) { await sail(p, ['Haverstock', 'Penmarsh', 'beacon']); await wait(Number(flags.secs ?? 100) * 1000); } },
+  // (A new game's first voyage, by the mission's pin: out of the harbour and round to the first lighthouse.)
+  pin: { q: 'ready=set-sail', helm: 1, settle: Number(flags.settle ?? 5), async run(p) { await follow(p); await wait(Number(flags.secs ?? 40) * 1000); } },
   // (An island with a stop comes into view; E there opens it.)
   ashore: { q: 'ready=ashore-chest', settle: 0, async run(p) { await p.keyboard.down('w'); await wait(14000); await p.keyboard.up('w'); await p.keyboard.press('e'); await say(p, 'E'); await wait(6000); } },
   storm: { q: 'ready=film-storm', settle: 0, run: () => wait(16000) },
