@@ -41,7 +41,7 @@ pieces and her ships. It is therefore landing 11: new Empires only. In a new Emp
 
 **Traps**
 - Once this is live, the ground in these recipes may not change: a landing 11 save makes them again each time it opens. A new shape needs a new number.
-- Landing 12 is World 23's, 13 is Penmarsh's (`empire-world.ts`).
+- Landing 12 is World 22's, 13 is World 23's, 14 is Penmarsh's (`empire-world.ts`).
 - The town's name goes by the start number; the character goes with the town's place in `COMPOSED`.
 
 **Cost, old beside new** (Derek's Mac, headless, dev server, scene `voyage`, 3 openings each, run twice in either order)
@@ -50,3 +50,4 @@ pieces and her ships. It is therefore landing 11: new Empires only. In a new Emp
 
 **Checked on GitHub.** Typecheck, lint, the Free digest, and the tests of world/big (old saves among them), towns, sea, ruins and the opening's sound.
 Start numbers 7, 3, 12 and 23: all nine mendable ruins; every island but the reef light in 12, which has no room for it.
+On v175, seen: day, dusk, the map from afar and near, and the quay hit by the missile's blast (it breaks, smokes and burns; worst frame 67 ms).
