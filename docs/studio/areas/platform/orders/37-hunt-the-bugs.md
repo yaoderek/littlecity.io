@@ -38,7 +38,15 @@ Worst first. Round 1 went out as v174, round 2 as v177. The tools: `tools/hunt.m
 ### Mended, round 3
 1. **After a lost graphics context the picture was black whenever a near cloud was close by**, till it had gone by. three.js forgets the clear colour when the context comes back, so the near clouds' picture was solid black where it should be clear, and was laid over the page. One line sets it again, in the big world only. The same six scenes at the same seed: at least two black in each of four runs before, none after.
 
+### Mended, round 4
+1. **Ctrl+Z took back what the world had done.** Her shell on an enemy's tower, a fire in her own house: each was written down as a building step of hers, so an undo in the town made the tower whole again, and healed burnt houses for nothing (on the page: 44 ruins, 61 after the shell, 44 after Ctrl+Z; now 61). In Empire what the world does is no step of hers now, and any town an undo or a redo goes to is given what has happened since (`lasting` in `src/app/game.ts`; test in `game.test.ts`). Undo works while something burns, too, and no longer puts the fire out. Round 1's word that this was right already came from reading, and was wrong.
+2. **A film covered the explosion.** One that falls due waits till 4 s after the last hit or the last piece down, and while a shell, a bomb or a lit fire ship is on its way (`fighting/blast/last-hit.ts`). On the page, seconds from the hit to the film: missile 4.3, rocket 4.3 (0.0 before), mortar 4.0. The kraken's and the serpent's, whose moment is soon over, are kept up to 40 s and told at her helm.
+3. **Tags lay over an open card.** The fleet's mark over its ship ("Take the helm" and the hulls) stood above the cards by its own number, and the shipwrecked's "Ahoy!" above everything. All that hangs in the world now has one rule (`src/ui/lights/finds.css`). Twenty kinds of mark laid on the middle of the ship card and the Missions list: none over them.
+
 ### Looked at and not a bug
+- **Fights do not leak** (`tools/hunt-fights.mjs`, one fight begun and won again and again). Twenty at sea: buffers 1427, textures 38, listeners 404 from the third to the last; the heap 179.7 to 181.5 MB, most of it the browser's own compiled code. Raids on the town, 20 and 9 tries (many refused, the last not yet over): buffers and textures stand still, and in the shorter run the heap does from the fifth on. What grows is a "mend" tag for each house broken, till she mends it.
+- A wonder mending in the very tick its fight begins again, and three ticks either side, for the Colossus, the Isles and the Cathedral: half-done damage is whole or kept, never between; what was broken stays broken.
+- A burning stall turned, and a burning house taken back, then undone: the same gold and Blocks as with no fire, and it burns on.
 - An old save's expedition with a sunk ship on it: it is cleared when the save is opened.
 - 1,200 saves with one value broken at random: none made the rules throw.
 - Rocket up while her ship sinks, a raid is called, the map opens, she changes ship or leaves the helm; glider and missile with most of the same; two films at once: no error, nothing stuck.
@@ -50,8 +58,10 @@ Worst first. Round 1 went out as v174, round 2 as v177. The tools: `tools/hunt.m
 - A raid begun on the page while a rocket, a missile or the glider is up, her ship sinks, or a film plays and she presses undo: no error, all of it ends, nothing paid that should not be (a sunk ship of hers leaves wreckage worth gold and Blocks: `wreckage.rules.ts`).
 - A wonder felled by a missile and saved while it lies: opened again it stands.
 - The sea laid anew after an update (`tools/hunt-saves.mjs --relay`): the only blocks gone are the four cannons of a wonder already taken, as `relay.ts` has it.
-- Undo, burning and mending, by reading and by the random player on the rules: damage is written into every town an undo can go back to.
 - Four minutes' standing in two scenes: after the first minute the heap grows by about 0.4 MB a minute in a town; in a fight by 4 MB in the second minute, then by under 1 MB a minute.
 
 ### Not hunted yet
-Turning, taking back or undoing a piece while it burns, by hand on the page; a wonder mending while its fight begins again; a whole hour's running.
+A whole hour's running; the serpent's film after a blast, and a real kraken beaten by a missile (the waiting was shown with the kraken's film made due).
+
+### The Free game, looked at only
+The black picture shows there too, the same on `main`: after a lost graphics context, whenever a piece in hand has its preview over the ground, all but the preview is black. With the pointer off the ground it is not. The mend is ours without its condition (`webglcontextrestored` in `src/render/index.ts`). Nothing changed there.
