@@ -35,7 +35,6 @@ import { t } from '@/i18n';
 import { loadContentLines } from '@/i18n/content';
 import { standingLights } from '@/empire/lights/lighthouses/goals';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
-export { thinkFarOff } from '@/empire/lights/shared/content';
 import { loadContentShows } from '@/life/discover';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';

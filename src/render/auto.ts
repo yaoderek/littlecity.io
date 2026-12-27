@@ -24,6 +24,8 @@ export const AUTO = {
   /** A level up where that work would be at most this share, by what the step down was seen to save (`guess`: not seen), so many windows in a row. */
   room: 0.5,
   guess: 1.35,
+  /** (A fight that ended as the step was taken is not what the step saved.) */
+  dearest: 1.8,
   fastWindows: 12,
   /** After a level up that had to be taken back: no other for this long, doubling each time to the last. */
   hold: 60_000,
@@ -37,7 +39,7 @@ export const AUTO = {
 } as const;
 
 /** The page's half of the table; the rest is the card's. */
-const PAGE_LINES = ['near', 'coarse', 'shadeEvery', 'people', 'life', 'tiny', 'amount', 'more', 'turns'] as const satisfies readonly (keyof Detail)[];
+const PAGE_LINES = ['near', 'coarse', 'shadeEvery', 'people', 'life', 'tiny', 'amount', 'more', 'turns', 'spare', 'keep'] as const satisfies readonly (keyof Detail)[];
 
 /** What is given when the card has come to one level and the page to another. */
 export function detailOf(card: Graphics, page: Graphics, phone: boolean): Detail {
@@ -54,34 +56,62 @@ export interface Machine {
   /** Processor cores and gigabytes, where told (navigator.hardwareConcurrency, deviceMemory: 8 at most). */
   cores?: number;
   memory?: number;
+  /** The card is a slow one by its name (./quality.ts deviceLevel): the rest of the machine is of its age. */
+  weak?: boolean;
 }
 
 /** The page's level to begin at: only a start, the frames say the rest. (No machine begins at Ultra: it is found to have the room.) */
-export function firstPage({ phone, cores = 8, memory = 8 }: Machine): Graphics {
+export function firstPage({ phone, cores = 8, memory = 8, weak = false }: Machine): Graphics {
   if (cores <= 2 || memory <= 2) return 'low';
-  return phone || cores <= 4 || memory <= 4 ? 'medium' : 'high';
+  return phone || weak || cores <= 4 || memory <= 4 ? 'medium' : 'high';
+}
+
+/** The most the page's half ever comes to by itself: Ultra only with memory for it (a browser that does not tell: not known). */
+export const mostPage = ({ phone, memory = 0 }: Machine): Graphics => (!phone && memory >= 8 ? 'ultra' : 'high');
+
+/** What it found, as kept for the next visit; and read, null where there is none or the table has changed since (`TABLE`). */
+const TABLE = 1;
+export interface Found {
+  page: Graphics;
+  most: Graphics;
+}
+export const keepFound = (f: Found): string => `${TABLE}:${f.page}:${f.most}`;
+export function readFound(kept: string | null | undefined): Found | null {
+  const [table, page, most] = (kept ?? '').split(':'), known = (g?: string): g is Graphics => (GRAPHICS as readonly (string | undefined)[]).includes(g);
+  return table === String(TABLE) && known(page) && known(most) ? { page: lower(page, most), most } : null;
+}
+
+/** What shows at once when it changes goes over in this long (ms, from none to all): nobody sees a level change. */
+const EASE = { marks: 4000, life: 6000, rain: 3000, near: 60 } as const;
+/** The lines a frame of `gap` ms later, on the way from `now` to `to`: `to` itself once there. */
+export function towards(now: Detail, to: Detail, gap: number): Detail {
+  const go = (a: number, b: number, step: number): number => (Math.abs(b - a) <= step ? b : a + Math.sign(b - a) * step);
+  const d = { ...to, marks: go(now.marks, to.marks, gap / EASE.marks), life: go(now.life, to.life, gap / EASE.life), rain: go(now.rain, to.rain, gap / EASE.rain), near: go(now.near, to.near, gap / EASE.near) };
+  return d.marks === to.marks && d.life === to.life && d.rain === to.rain && d.near === to.near ? to : d;
 }
 
 export interface Auto {
   readonly card: Graphics;
   readonly page: Graphics;
+  /** The most the page's half may come to. */
+  readonly most: Graphics;
   /** The lower of the two: what the menu says it is now. */
   readonly now: Graphics;
   /** What changed last, in plain words, for the line at `?fps`; '' if nothing has. */
   readonly last: string;
   /**
-   * One frame: `gap` ms after the last, the page's own work in it (`work`), what a frame is due in (`due`, 0: not known) and
-   * the card's level its sharpness now stands for. `judge`: false while the start's load is coming in, an edit is being worked
-   * out or a film plays. Returns whether either half changed.
+   * One frame: `gap` ms after the last, the page's own work in it (`work`), the screen's refresh (`due`, ms; 0: not known) and
+   * the card's level its sharpness now stands for. `judge`: false for a frame of the start's load, of an edit being worked
+   * out or of a film. Returns whether either half changed.
    */
   frame(gap: number, work: number, due: number, sharp: Graphics, judge: boolean): boolean;
   /** Memory is short (a phone): the page's half a level down, and it does not go up again. */
   short(): boolean;
 }
 
-export function createAuto(card: Graphics, page: Graphics): Auto {
+export function createAuto(card: Graphics, page: Graphics, most: Graphics): Auto {
   let last = '', works: number[] = [], time = 0, quiet = 0, slow = 0, fast = 0;
-  let most: Graphics = 'ultra', wait = 0, hold: number = AUTO.hold, rose = false;
+  let wait = 0, hold: number = AUTO.hold, rose = false;
   /** By the level gone down from: how many times the work after it the work before was. */
   const saved = new Map<Graphics, number>();
   let measuring: { from: Graphics; work: number } | null = null;
@@ -100,6 +130,9 @@ export function createAuto(card: Graphics, page: Graphics): Auto {
     },
     get page() {
       return page;
+    },
+    get most() {
+      return most;
     },
     get now() {
       return lower(card, page);
@@ -124,11 +157,7 @@ export function createAuto(card: Graphics, page: Graphics): Auto {
         card = wants;
         changed = true;
       }
-      if (!judge) {
-        works = [];
-        time = 0;
-        return changed;
-      }
+      if (!judge) return changed;
       if (quiet > 0) {
         quiet -= gap;
         return changed;
@@ -140,7 +169,7 @@ export function createAuto(card: Graphics, page: Graphics): Auto {
       works = [];
       time = 0;
       if (measuring) {
-        saved.set(measuring.from, Math.max(1.05, measuring.work / Math.max(0.1, usual)));
+        saved.set(measuring.from, Math.min(AUTO.dearest, Math.max(1.05, measuring.work / Math.max(0.1, usual))));
         measuring = null;
       }
       if (much > AUTO.slow * all) {

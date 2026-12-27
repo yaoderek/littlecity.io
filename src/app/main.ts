@@ -51,6 +51,7 @@ import { createTownView, type CameraPose } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
 import { keepSize } from './canvas-size';
 import { createLeeway, type Leeway } from '@/render/leeway';
+import { createAuto, detailOf, firstPage, keepFound, mostPage, readFound, towards, type Auto, type Machine } from '@/render/auto';
 import { detail, detailFor, GRAPHICS, levelOfSharpness, setDetail, sharpnessOf, LEVELS, type Detail, type Graphics, type GraphicsChoice } from '@/render/levels';
 import { createPacer, type Pacer } from '@/render/pacer';
 import { createGovernor, deviceLevel, keenLevel, phoneLevel, softLevel, startLevel, type Governor } from '@/render/quality';
@@ -1451,7 +1452,6 @@ const firstSharpness = (): number =>
     rememberedLevel(),
   );
 const firstLevel = !governed ? 0 : graphicsChoice === 'auto' ? firstSharpness() : sharpnessOf(qualities, LEVELS[graphicsChoice]);
-if (lightsBoot && governed && graphicsChoice === 'auto') drawGraphics(levelOfSharpness(qualities, firstLevel));
 if (firstLevel > 0) view.setQuality?.(firstLevel);
 if (qualities[firstLevel]?.rough) slowDevice();
 setLifeLow(qualities[firstLevel]?.rough === true);
@@ -1504,6 +1504,24 @@ if (lightsBoot && params.has('fps'))
   void import('./fps').then(({ fpsLine }) => {
     tellFps = fpsLine(() => ({ level: graphicsChoice === 'auto' ? `Auto · ${graphicsNow}` : graphicsNow, sharp: sharpOf(view.quality?.().level ?? 0), page: frameWork, card: pacer?.cardTime ?? 0, last: lastGiven }));
   });
+/** (Platform 36) What Auto found last time (src/render/auto.ts), and the mark of a visit that is still open (a phone). */
+const FOUND_KEY = 'lc:graphics.found', OPEN_KEY = 'lc:graphics.open';
+/** Lines being eased over to, or null; ms until memory is looked at again. */
+let giving: Detail | null = null, memoryIn = 5000;
+let auto: Auto | null = autoAt(firstLevel);
+if (phoneEmpire && auto) {
+  const mark = (): void => {
+    try {
+      if (document.visibilityState === 'hidden') storage()?.removeItem(OPEN_KEY);
+      else storage()?.setItem(OPEN_KEY, '1');
+    } catch {
+      // Not marked: nothing is learnt from this visit's end.
+    }
+  };
+  mark();
+  document.addEventListener('visibilitychange', mark);
+  window.addEventListener('pagehide', () => storage()?.removeItem(OPEN_KEY));
+}
 /** Draws at another level from now on, and remembers it for the next visit (not one that is only being tried). */
 function drawAt(level: number): void {
   const was = view.quality?.().level ?? 0;
@@ -1525,8 +1543,57 @@ function rememberLevel(level: number): void {
 /** (Platform 36) Draws at this graphics level: everything reads its line of the table as it next needs it, nothing is made again. */
 function drawGraphics(to: Graphics): void {
   graphicsNow = to;
-  setDetail(detailFor(to, phoneEmpire));
-  L!.thinkFarOff(detail()?.turns ?? 1);
+  give(detailFor(to, phoneEmpire));
+}
+/** The lines everything is given from now on; what of them is eased over (src/render/auto.ts `towards`) follows in the frames. */
+function give(lines: Detail): void {
+  giving = null;
+  setDetail(lines);
+  L!.thinkFarOff(lines.turns);
+}
+/** (Platform 36) Auto: the machine finds its own level in play (src/render/auto.ts), null at a level she chose. */
+function autoAt(sharpness: number): Auto | null {
+  if (!finds() || !lightsBoot) return null;
+  const nav = navigator as { deviceMemory?: number; hardwareConcurrency?: number };
+  const machine: Machine = { phone: phoneEmpire, cores: nav.hardwareConcurrency, memory: nav.deviceMemory, weak: deviceLevel(qualities, { gpu, memory: nav.deviceMemory }) > 0 };
+  const found = readFound(storage()?.getItem(FOUND_KEY)) ?? { page: firstPage(machine), most: mostPage(machine) };
+  // (A phone's browser ends a page that takes too much memory, without a word: the mark of a visit that never ended is still there.)
+  const died = phoneEmpire && storage()?.getItem(OPEN_KEY) === '1';
+  const at = createAuto(levelOfSharpness(qualities, sharpness), found.page, found.most);
+  if (died) at.short();
+  graphicsNow = at.now;
+  give(detailOf(at.card, at.page, phoneEmpire));
+  if (died) keepAuto(at);
+  return at;
+}
+function keepAuto(at: Auto): void {
+  try {
+    storage()?.setItem(FOUND_KEY, keepFound(at));
+  } catch {
+    // Storage full or refused: it finds its level again next time.
+  }
+}
+/** One frame of it: `judge` false where the page's work is not the usual. */
+function autoFrame(gap: number, judge: boolean): void {
+  if (giving) {
+    const lines = towards(detail() ?? giving, giving, gap);
+    if (lines === giving) giving = null;
+    setDetail(lines);
+  }
+  if (!auto) return;
+  let changed = auto.frame(gap, frameWork - spreadWork, pacer?.refresh ?? 0, levelOfSharpness(qualities, view.quality?.().level ?? 0), judge);
+  // (Chrome tells how much memory the page has taken of what it may: on a phone the detail goes before the page does.)
+  if (phoneEmpire && (memoryIn -= gap) < 0) {
+    memoryIn = 5000;
+    const m = (performance as { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
+    if (m && m.usedJSHeapSize > 0.75 * m.jsHeapSizeLimit) changed = auto.short() || changed;
+  }
+  if (!changed) return;
+  graphicsNow = auto.now;
+  lastGiven = auto.last;
+  giving = detailOf(auto.card, auto.page, phoneEmpire);
+  L!.thinkFarOff(giving.turns);
+  keepAuto(auto);
 }
 /** Her choice in the menu, at once and kept; `auto` finds its own again from the level now. */
 function chooseGraphics(to: GraphicsChoice): void {
@@ -1538,7 +1605,8 @@ function chooseGraphics(to: GraphicsChoice): void {
     // Not kept: it holds for this visit.
   }
   const at = to === 'auto' ? firstSharpness() : sharpnessOf(qualities, LEVELS[to]);
-  drawGraphics(to === 'auto' ? levelOfSharpness(qualities, at) : to);
+  auto = autoAt(at);
+  if (to !== 'auto') drawGraphics(to);
   leeway = leewayAt(sharpest);
   governor = finds() ? governorAt(at) : null;
   pacer = sizedPacer = pacerAt(at);
@@ -1644,6 +1712,7 @@ function frame(now: number): void {
   frameDrawn(now - last, view.quality?.().level ?? 0);
   tellFps?.(now - last);
   if (settled && !isFilming()) offerAuto(now - last);
+  autoFrame(now - last, settled && !isFilming() && busyFrames === 0);
   if (governor && !paced && settled) {
     // A change of sharpness waits for the picture to be moving, where it does not show.
     const c = view.getCamera();
