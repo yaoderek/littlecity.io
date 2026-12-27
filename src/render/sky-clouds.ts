@@ -6,7 +6,7 @@
 // wide field at their true places, so they stand one behind another, pass as she sails, and go into the distance as the wonders do.
 //
 // Drawn by themselves into a picture of their own (r light, g openness, b how far off, a there); the page colours them in the sky's
-// own light (./shaders/day-sky.ts). Made from the opening on, a few milliseconds a frame (`ahead`).
+// own light (./shaders/day-sky.ts). Made from the opening on, in what each frame has left (`ahead`).
 
 import * as THREE from 'three';
 
@@ -153,8 +153,8 @@ void main(){ outColor = vec4(vLit, vFar, 1.0); }`;
 export interface SkyClouds {
   /** The picture of them this frame, for the page. */
   readonly texture: THREE.Texture;
-  /** Goes on making them, for about so many milliseconds. Nothing to do once all are made. */
-  ahead(ms: number): void;
+  /** Goes on making them until then (by the page's clock). Nothing to do once all are made. */
+  ahead(until: number): void;
   /** Draws them as `eye` sees them, into a picture `w` by `h`. */
   draw(eye: THREE.PerspectiveCamera, w: number, h: number, seconds: number): void;
   dispose(): void;
