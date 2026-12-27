@@ -90,7 +90,7 @@ import './missile/missile.css';
 import { isFilming } from '@/render/sea-storm';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
-import { canvasBox, sizeOf, standing as onPage, stillBox } from '@/life/lights/boxes';
+import { canvasBox, sizeOf, standing as elementOf, stillBox } from '@/life/lights/boxes';
 import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, repairing, seaMarks } from './boat.system';
 import { findsOf } from '../finds/finds';
@@ -2036,7 +2036,7 @@ export function startSea(host: SeaHost): Sea {
     // (Look 09: whole on the page, whatever its length, and never half under the Missions' card in the corner.)
     const half = Math.max(60, sizeOf(wonderTag).w / 2 + 14), x = Math.max(half, Math.min(W0 - half, sx));
     let y = Math.max(96, Math.min(H0 - 140, sy));
-    const card = onPage('.lc-helm-missions'), box = card && !card.hidden ? stillBox(card) : null;
+    const card = elementOf('.lc-helm-missions'), box = card && !card.hidden ? stillBox(card) : null;
     if (box && x + half > box.left && x - half < box.right && y - 34 < box.bottom) y = box.bottom + 44;
     wonderTag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
