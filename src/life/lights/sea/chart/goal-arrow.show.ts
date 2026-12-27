@@ -35,8 +35,8 @@ const PIN = { wide: 34, high: 46, ramp: 80 } as const;
 type Card = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
 /** The cards on a view now, from its own corner. */
-function cardsOn(canvas: HTMLElement): Card[] {
-  const o = canvas.getBoundingClientRect(), out: Card[] = [];
+function cardsOn(canvas: object): Card[] {
+  const o = (canvas as HTMLElement).getBoundingClientRect(), out: Card[] = [];
   for (const el of document.querySelectorAll(CARDS)) {
     const c = el.getBoundingClientRect();
     if (c.width > 0 && c.height > 0) out.push({ left: c.left - o.left, right: c.right - o.left, top: c.top - o.top, bottom: c.bottom - o.top });

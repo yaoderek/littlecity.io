@@ -74,7 +74,7 @@ const follow = (page) => page.evaluate(() => {
     if (m && eye) {
       const y = (eye.yaw * Math.PI) / 180, q = (eye.pitch * Math.PI) / 180, h = (b.heading * Math.PI) / 180, tan = Math.tan((eye.fov * Math.PI) / 360);
       const f = [-Math.sin(y) * Math.cos(q), Math.sin(q), -Math.cos(y) * Math.cos(q)], r = [Math.cos(y), 0, -Math.sin(y)], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-      const on = (x, z) => { const d = [x - eye.eye[0], 0.3 - eye.eye[1], z - eye.eye[2]], dot = (a) => a[0] * d[0] + a[1] * d[1] + a[2] * d[2], far = dot(f) * tan; return [((dot(r) / ((far * innerWidth) / innerHeight) + 1) / 2) * innerWidth, ((1 - dot(u) / far) / 2) * innerHeight]; };
+      const on = (x, z) => { const d = [x - eye.eye[0], 0.3 - eye.eye[1], z - eye.eye[2]], dot = (a) => a[0] * d[0] + a[1] * d[1] + a[2] * d[2], far = dot(f) * tan; return [((dot(r) / ((far * window.innerWidth) / window.innerHeight) + 1) / 2) * window.innerWidth, ((1 - dot(u) / far) / 2) * window.innerHeight]; };
       const at = on(b.x, b.z), bow = on(b.x - Math.sin(h), b.z - Math.cos(h)), turn = Math.atan2(m[2] - at[1], m[1] - at[0]) - Math.atan2(bow[1] - at[1], bow[0] - at[0]);
       off = (Math.atan2(Math.sin(turn), Math.cos(turn)) * 180) / Math.PI;
     }
