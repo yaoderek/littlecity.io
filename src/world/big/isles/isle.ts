@@ -245,6 +245,12 @@ export function island(kind: IsleKind, w: number, d: number, land: Uint8Array, f
     }
     if (!rock) for (const k of cells) height[k] = Math.max(height[k]!, Math.min(height[k - 1]!, height[k + 1]!, height[k - w]!, height[k + w]!));
   }
+  // (A bare crest high over what is round it is drawn with a spire of stone on it, src/gen/terrain/crag.ts: a mountain's,
+  // not a small hill's. So a hill's crest is always grass.)
+  const crest = (x: number, z: number, h: number): boolean => {
+    for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (x + a >= 0 && x + a < w && z + b >= 0 && z + b < d && height[x + a + (z + b) * w]! > h) return false;
+    return h >= 5;
+  };
   for (const k of cells) {
     const x = k % w, z = Math.floor(k / w), h = height[k]!, s = shore[k]!, f = fore(x, z);
     const drop = h - Math.min(...[k - 1, k + 1, k - w, k + w].map((e) => height[e]!));
@@ -252,6 +258,7 @@ export function island(kind: IsleKind, w: number, d: number, land: Uint8Array, f
     if (kind === 'stacks') m = h >= 4 && drop === 0 ? MAT.grass : MAT.rock;
     else if (kind === 'cay') m = s > rise.sand + 0.9 * noise(seed, 'green', x / 3.5, z / 3.5) ? MAT.grass : MAT.sand;
     else if (h === 1 && s < rise.sand + 0.8 * noise(seed, 'beach', x / 5, z / 5) + (f > 0 ? 0.6 : -0.7)) m = MAT.sand;
+    else if (crest(x, z, h)) m = MAT.grass;
     else if (drop >= 2 && (kind !== 'wood' || drop > 2)) m = MAT.rock;
     else if ((kind === 'burnt' || kind === 'heath' || kind === 'scrub') && h > 1 && noise(seed, 'bare', x / 3, z / 3) > (kind === 'heath' ? 0.35 : 0.12)) m = MAT.rock;
     material[k] = m;
