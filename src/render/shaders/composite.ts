@@ -410,6 +410,16 @@ vec3 pagePoint(vec2 uv, float bg, out vec3 ray, out float up){
   return bg > 0.5 ? o + uForward * ((uFogY - o.y) / min(uForward.y, -1e-4)) : o + uForward * (uNear + d * uDepthRange);
 #endif
 }
+#ifdef LIGHT_MIST
+// What is wholly its own light is drawn over the cloud. (Look 09) From above only a coin or a card on its way to the count
+// (glow 1): a lamp or a lit window (0.99, ./surface.ts) lies under it as its house does, and stood there as loose yellow
+// specks by night. At an eye a far lamp still shows.
+#ifdef PERSP
+#define OWN_LIGHT 0.985
+#else
+#define OWN_LIGHT 0.996
+#endif
+#endif
 #if defined(PERSP) && defined(LIGHT_MIST)
 // How far off a thing looks, for the sky's haze: a narrow lens stands far back to see the same town as large, and laid the haze of
 // a thousand columns over all that no light reaches, gone at once in the builder's view it ends on.
@@ -572,7 +582,7 @@ void main(){
 #endif
 #endif
   vec4 town = pageGround(vUv, whole);
-  whole = whole && town.a < 0.996;   // (what is wholly its own light is drawn over the cloud, its lines with it)
+  whole = whole && town.a < OWN_LIGHT;   // (what is wholly its own light is drawn over the cloud, its lines with it)
 #endif
 
   vec4 pen = vec4(0.5);
@@ -729,7 +739,7 @@ void main(){
   // told (uSeaHeavy.y: never in Free build, nor an Empire before its sea is up), only by night (uGlow), only
   // what is white (a fire and a lit window keep their own colour) and lies at the water.
   float seaMark = 0.0;
-  if (uGlow > 0.01 && glow > 0.996 && uSeaHeavy.y > 0.5 && min(col.r, min(col.g, col.b)) > 0.85) {
+  if (uGlow > 0.01 && glow > OWN_LIGHT && uSeaHeavy.y > 0.5 && min(col.r, min(col.g, col.b)) > 0.85) {
     vec2 ndcS = vUv * 2.0 - 1.0;
     float dS = texture(tDepth, vUv).x;
 #ifdef PERSP
@@ -931,12 +941,16 @@ void main(){
     // (Sea 03e: ... but for such a hill from the water, which is the bank and nothing else: its hint was the
     // same stepped outline, a shade off the cloud.)
     rel = mix(rel, 1.0, tall);
+#ifndef PERSP
+    // (Look 09) From above, no more than a breath of it under cloud nothing has opened: roofs and trees stood in it as pale torn scraps.
+    rel = mix(rel, 0.6, 0.85 * (1.0 - seen) * (1.0 - lampSeen));
+#endif
     vec3 under = mc * mix(0.95, 1.035, rel);
     float low = 1.0 - smoothstep(0.02, 0.3, upM);
     // (Lights, art-1 fix 3: a token flying to the interface, written fully self-lit by the surface shader, is
     // drawn over the mist, never in it.)
     // Open water (the point is at the sea's level): explored, it is all but clear (her track a road of open sea).
-    fogged = (1.0 - lit) * c.cover * low * (1.0 - step(0.996, glow));
+    fogged = (1.0 - lit) * c.cover * low * (1.0 - step(OWN_LIGHT, glow));
     fogged *= 1.0 - wonder;
     // (2026-12-15, Derek: the far wonder fading into its silhouette "reminds me of dune", the near one's lines and
     // colours "break immersion".) A wonder's piece standing in whole cloud (nothing has seen it, no light or lamp on
@@ -948,7 +962,10 @@ void main(){
 #ifdef PERSP
     {
       float dW = length(wp.xz - uEye.xz);
-      silK = clamp(wonder * 2.0, 0.0, 1.0) * (1.0 - lit) * (1.0 - seen) * (1.0 - lampSeen) * smoothstep(SIL_CLOSE, SIL_CLOSE + 30.0, dW);
+      // (Look 09) So is what stands high over the cloud farther off than a wonder is seen through it: no cloud is laid that high,
+      // and its body, taken for whole cloud and never shaded, fell out of the sky and left a flock of specks.
+      float over = (1.0 - bg) * (1.0 - low) * smoothstep(200.0, 275.0, dW) * (1.0 - step(OWN_LIGHT, glow));
+      silK = max(clamp(wonder * 2.0, 0.0, 1.0), over) * (1.0 - lit) * (1.0 - seen) * (1.0 - lampSeen) * smoothstep(SIL_CLOSE, SIL_CLOSE + 30.0, dW);
       float form = clamp(dot(g, LUM) / max(dot(mc, LUM), 1e-3), 0.5, 1.3);
       if (uSkyOn > 0.5) silC = mix(mix(skyMid(), puffShade(), 0.5) * mix(0.72, 0.95, smoothstep(40.0, 420.0, dW)) * mix(1.0, form, 0.12), mc, night);
       else silC = mc * mix(0.74, 0.9, smoothstep(40.0, 260.0, dW)) * mix(1.0, form, 0.06);
@@ -980,15 +997,15 @@ void main(){
     {
       float day = (1.0 - night) * (1.0 - dusk);
       vec3 skyDay = mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.92, 1.1), uMistStorm.w) * uTint + uLift;
-      g = mix(g, mix(mc, skyDay, 0.6), bg * smoothstep(0.0, 0.03, upM) * smoothstep(-0.02, 0.3, upM) * day * (1.0 - step(0.996, glow)));
+      g = mix(g, mix(mc, skyDay, 0.6), bg * smoothstep(0.0, 0.03, upM) * smoothstep(-0.02, 0.3, upM) * day * (1.0 - step(OWN_LIGHT, glow)));
     }
 #endif
 #ifdef PERSP
     if (uSkyOn > 0.5) {
       float day = (1.0 - night) * (1.0 - uMistStorm.w);
-      if (bg > 0.5 && upM > -0.02) g = mix(g, daySky(normalize(rayM), 1.0 / max(uFocal * uPR, 1.0), vUv, 1.0 / uOut), day * smoothstep(-0.02, 0.0, upM) * (1.0 - step(0.996, glow)));
+      if (bg > 0.5 && upM > -0.02) g = mix(g, daySky(normalize(rayM), 1.0 / max(uFocal * uPR, 1.0), vUv, 1.0 / uOut), day * smoothstep(-0.02, 0.0, upM) * (1.0 - step(OWN_LIGHT, glow)));
       // The far land and sea go into the sky's own foot.
-      else if (bg < 0.5) g = mix(g, skyLow(), day * 0.55 * smoothstep(90.0, 520.0, skyAway(wp)) * (1.0 - step(0.996, glow)));
+      else if (bg < 0.5) g = mix(g, skyLow(), day * 0.55 * smoothstep(90.0, 520.0, skyAway(wp)) * (1.0 - step(OWN_LIGHT, glow)));
     }
 #endif
     // Outlines: faint pencil over seen ground, none in the unknown (fading a little ahead of the colour,
@@ -1001,10 +1018,10 @@ void main(){
     }
 #ifndef PERSP
     // (Home 36) Her land and the dark beyond it (../claim.ts). (A coin flying to the count is over it all.)
-    if (bg < 0.5 && glow < 0.996) g = claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night);
+    if (bg < 0.5 && glow < OWN_LIGHT) g = claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night);
 #else
     // (... and from an eye whose lens narrows into that view, by as much: it comes to it without a step.)
-    if (uFlat > 0.0 && bg < 0.5 && glow < 0.996) g = mix(g, claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night), uFlat);
+    if (uFlat > 0.0 && bg < 0.5 && glow < OWN_LIGHT) g = mix(g, claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night), uFlat);
 #endif
   }
 #endif

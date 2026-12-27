@@ -3,6 +3,14 @@
 
 /* The body takes the close button's margin below the title, as the yard's does. */
 .lc-dock-card .lc-lights-card-body { margin-right: -20px; max-height: min(440px, calc(100dvh - 200px)); }
+/* (Look 09) A list longer than the card goes into the paper at its foot: a row was cut through its words there. */
+.lc-dock-card .lc-lights-card-body, .lc-yard-card[data-kind='yard'] .lc-lights-card-body {
+  box-sizing: border-box;
+  padding-bottom: 14px;
+  margin-bottom: -10px;
+  -webkit-mask-image: linear-gradient(to top, transparent 2px, #000 26px);
+  mask-image: linear-gradient(to top, transparent 2px, #000 26px);
+}
 
 /* Two tabs in the title: plain words, the one showing inked under, the other pale. */
 .lc-welcome.lc-dock-card strong.lc-dock-tabs { display: flex; align-items: baseline; gap: 14px; }
@@ -46,6 +54,8 @@
 /* Fleet: the one rule over the list; a row a ship: her hull, her name, where she is; her kind; her three upgrades as
    pips under their words; Take the helm and Upgrade. */
 .lc-dock-card p.lc-dock-rule { font-size: 12px; margin: 0; }
+/* (Look 09) A line of words keeps off the pencilled rule under it as it does off the one over it. */
+.lc-dock-card .lc-lights-card-body > p.lc-dock-rule { padding-bottom: 6px; }
 .lc-dock-ship .lc-deal-head { flex-wrap: nowrap; }
 .lc-dock-ship .lc-ship-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lc-dock-where { margin-left: auto; font-size: 11.5px; font-style: italic; opacity: 0.8; white-space: nowrap; }
@@ -95,7 +105,7 @@
 .lc-dock-num { font-weight: 700; white-space: nowrap; }
 .lc-dock-then { opacity: 0.6; white-space: nowrap; }
 .lc-dock-lamp .lc-deal-head { gap: 8px; }
-.lc-dock-lamp .lc-dock-bar { flex-basis: 74px; margin-left: 33px; }
+.lc-dock-lamp .lc-dock-bar { flex-basis: 74px; }
 .lc-dock-lamp .lc-dock-num { font-size: 11.5px; }
 .lc-dock-card p.lc-dock-gear-row { margin: 8px 0 4px; }
 .lc-dock-slots { display: flex; flex-direction: column; gap: 4px; }

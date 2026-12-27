@@ -71,15 +71,18 @@ vec4 chartAt(vec2 p){
 /** Cloud from straight above, 0 in shade to 1 in the sun: round heaps, each over the ones behind it. px: a pixel, in heaps. */
 float puffs(vec2 q, float px){
   vec2 cell = floor(q);
-  float top = -9.0, lit = 0.6;
+  float all = 0.0, lit = 0.0;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
     vec2 c = cell + vec2(i, j);
     float a = h1(c + 3.7), r = 0.45 + 0.65 * h1(c + 19.1);
     vec2 d = (q - c - 0.5 - 0.7 * (vec2(a, h1(c + 41.3)) - 0.5)) / r;
     float up = r * (1.0 - dot(d, d)) + 0.1 * a;
-    if (up > top) { top = up; lit = 0.78 + 0.4 * dot(d, vec2(sin(uSunAz), cos(uSunAz))) - 0.3 * dot(d, d); }
+    // (Look 09: heaps run into one another. The highest alone, each met the next in a crease, and the cloud read as crumpled paper.)
+    float w = exp(7.0 * up);
+    all += w;
+    lit += w * (0.78 + 0.4 * dot(d, vec2(sin(uSunAz), cos(uSunAz))) - 0.3 * min(dot(d, d), 1.5));
   }
-  return mix(lit, 0.62, smoothstep(0.08, 0.35, px));
+  return mix(lit / all, 0.62, smoothstep(0.08, 0.35, px));
 }
 vec3 grade(vec3 c){
   vec3 g = mix(vec3(dot(c, LUM)), c, uChroma);
@@ -126,11 +129,12 @@ void main(){
   // The same warm cloud and the same banks as the 3D view's (mist.ts mistTone, mistCover).
   vec3 mc = mistTone(mott + 0.35 * fine);
   // By day an Empire's cloud is in its clear sky's light, white over soft blue, as it is from an eye (./shaders/day-sky.ts).
-  if (seaOn() > 0.5 && night < 1.0) {
+  // (Look 09) By night the same heaps in the night's tones, where a coarse noise stood as square blotches.
+  if (seaOn() > 0.5) {
     vec2 bent = p + 9.0 * (vec2(n2(p * 0.05 + 11.0), n2(p * 0.05 + 23.0)) - 0.5);
     float k = 0.62 * puffs(bent / 52.0, px / 52.0) + 0.38 * puffs(bent / 19.0 + 7.3, px / 19.0);
     vec3 day = mix(mix(puffShade(), skyLow(), 0.35), mix(puffLit(), skyLow(), 0.15), clamp(k + 0.3 * (mott - 0.5), 0.0, 1.0));
-    mc = mix(mc, day, 1.0 - night);
+    mc = mix(mistTone(0.5 + 1.1 * (k - 0.62)), day, 1.0 - night);
   }
   // Explored: the land and sea in their own colours, muted, under the same thin veil as the 3D view's, so the
   // map fills in as she sails; the unexplored under the whole mist. (The boat's lamp is not on the map.)

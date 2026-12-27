@@ -161,7 +161,7 @@ vec3 seaWild(vec3 c, vec2 xz){
     float sw = sin(ph);
     float crest = pow(0.5 + 0.5 * sw, 3.0), trough = pow(0.5 - 0.5 * sw, 2.0);
     c = mix(c, c * (uSeaDeep / uSea), rough * 0.6);
-    c *= 1.0 - rough * 0.32 * trough;
+    c *= 1.0 - rough * 0.36 * trough * vec3(1.0, 0.72, 0.36);   // (Look 09: deeper blue. Darkened evenly it was soot on the water.)
     c = mix(c, c * 1.32, rough * 0.55 * crest);
     // Spindrift: the wind tears the crests into fine broken streaks that run off them its own way, each coming and going
     // at its own time. (Sea 41c: they were long solid strokes along each crest, pointed at both ends; from the helm's
