@@ -51,7 +51,7 @@ Worst first. Round 1 went out as v174, round 2 as v177. The tools: `tools/hunt.m
 - A wonder felled by a missile and saved while it lies: opened again it stands.
 - The sea laid anew after an update (`tools/hunt-saves.mjs --relay`): the only blocks gone are the four cannons of a wonder already taken, as `relay.ts` has it.
 - Undo, burning and mending, by reading and by the random player on the rules: damage is written into every town an undo can go back to.
-- Five minutes' standing in two scenes: after the first minute the heap grows by about 0.4 MB a minute in a town, and by under 1.5 in a fight.
+- Four minutes' standing in two scenes: after the first minute the heap grows by about 0.4 MB a minute in a town; in a fight by 4 MB in the second minute, then by under 1 MB a minute.
 
 ### Not hunted yet
 Turning, taking back or undoing a piece while it burns, by hand on the page; a wonder mending while its fight begins again; a whole hour's running.
