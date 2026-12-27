@@ -11,6 +11,8 @@ export interface Burst extends FireworkDid {
   struck: 'sea' | 'land' | 'block' | 'hull' | null;
   /** Which of hers it is, from 1: its colours go by it. */
   n: number;
+  /** (Fighting 44) How large its shell opens, beside one flown by hand (left out: 1). */
+  size?: number;
 }
 const told = new WeakMap<LifeStage, Burst[]>();
 export function burstOn(stage: LifeStage, b: Burst): void {
@@ -21,5 +23,17 @@ export function burstOn(stage: LifeStage, b: Burst): void {
 /** Those told since it was last asked. */
 export function takeBursts(stage: LifeStage): Burst[] {
   const l = told.get(stage);
+  return l?.length ? l.splice(0) : [];
+}
+
+const wanted = new WeakMap<LifeStage, number[]>();
+/** (Fighting 44) A rocket nobody flies has gone up: its shell is made ready while it climbs. */
+export function shellSoon(stage: LifeStage, n: number): void {
+  const l = wanted.get(stage);
+  if (l) l.push(n);
+  else wanted.set(stage, [n]);
+}
+export function takeWanted(stage: LifeStage): number[] {
+  const l = wanted.get(stage);
   return l?.length ? l.splice(0) : [];
 }

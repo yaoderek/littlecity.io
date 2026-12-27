@@ -55,6 +55,7 @@ export const MOVES: Readonly<Record<BoatKind, Move>> = {
   salvager: { heel: 0, lean: 0.0005, rise: 0, bow: 0, swell: 0.45, lines: { off: 0.85, wide: 0.12, life: 1.2 }, spray: { per: 0, far: 0, both: true }, push: 1.3 },
   fireship: { heel: 0.12, lean: 0.002, rise: 0, bow: 0.02, swell: 1, lines: { off: 0, wide: 0.16, life: 1.8 }, spray: { per: 0, far: 0, both: true }, push: 0.5 },
   submersible: { heel: 0, lean: 0.004, rise: -0.05, bow: -0.03, swell: 0.6, lines: { off: 0, wide: 0.28, life: 1.6 }, spray: { per: 0, far: 0, both: true }, push: 0.4 },
+  firecracker: { heel: 0.03, lean: 0.0012, rise: 0, bow: 0.02, swell: 0.6, lines: { off: 0.85, wide: 0.16, life: 2 }, spray: { per: 0.3, far: 0.4, both: true }, push: 1 },
 };
 
 /** Columns run between one stretch of a wake's line and the next. */

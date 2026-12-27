@@ -1,12 +1,17 @@
 // The ships' pictures for the shipyard's shop (Home 37), drawn from the very meshes that sail the sea: no browser and no
 // graphics card. A three-quarter view on paper, inked where the game inks. Run: node tools/ships/pictures.mjs
-import type { Mat4Like } from '@/core/mat4';
+import { multiply, translation, type Mat4Like } from '@/core/mat4';
 import { drawingOf } from '@/empire/voyage/sailing';
 import { SHIP_LIST } from '@/empire/lights/sea/tuning';
-import type { MeshData } from '@/gen/mesh';
+import { boatOf } from '@/empire/lights/sea/boats';
+import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage, SpawnSpec } from '@/life/api';
 import { billowSails } from '@/life/lights/ships/billow';
+import { rocketMesh } from '@/life/lights/sea/firework/art';
+import { TUBED } from '@/life/lights/sea/firework/tune';
+import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
+import { drawFan, FAN, tubeAt } from '@/parts/actors/ships/boats/firecracker/firecracker';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { allParts } from '@/gen/discover';
 import type { Actor, ShapePlan } from '@/resolve/plan';
@@ -41,6 +46,17 @@ export function draw(kind: string): { w: number; h: number; colour: Uint8Array; 
   body.brace = 0.8;
   body.pose(hull, 0.25);
   billowSails(body, hull, 1, 0.9, 0.6, 1, 0.1, 3, 1);
+  // (Fighting 44) Her fan stands on its own turntable, which the game draws: here with every tube loaded.
+  const n = boatOf(kind)?.tubes?.rack;
+  if (n) {
+    const b = new MeshBuilder({ ink: 'firecracker-fan' }), at = translation(0, FAN.y, FAN.z);
+    drawFan(b, n);
+    pieces.push({ mesh: b.build(), m: at, on: true });
+    for (let i = 0; i < n; i++) {
+      const t = tubeAt(i, n);
+      pieces.push({ mesh: rocketMesh(), m: multiply(at, fly(t.mouth[0] - t.dir[0] * 0.15, t.mouth[1] - t.dir[1] * 0.15, t.mouth[2] - t.dir[2] * 0.15, t.yaw, t.up, 0, TUBED, [])), on: true });
+    }
+  }
   const a = (TURN * Math.PI) / 180, e = (RISE * Math.PI) / 180;
   // Her bow (+z) to the right of the picture and a little toward the eye.
   const right = [-Math.sin(a), 0, Math.cos(a)], out = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)];

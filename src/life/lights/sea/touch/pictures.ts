@@ -49,6 +49,11 @@ const ART: Record<string, string> = {
     `<path d="M17 24.4 L9.4 26.8 L13 32.4 Z M23.8 31.2 L21.4 38.8 L15.8 35.2 Z" fill="${RED}"/>` +
     `<path d="M13 32.4 L28.6 12.6 L35.4 19.4 L15.8 35.2 Z" fill="${WHITE}"/>` +
     `<path d="M28.6 12.6 Q34.6 6.8 42 6 Q41.2 13.4 35.4 19.4 Z" fill="${RED}"/><path ${thin} d="M18.4 25.6 L22.6 29.8"/>`,
+  // (Fighting 44) The Firecracker's rocket: a paper one on its stick, a blue cap, sparks behind.
+  firework:
+    `<path stroke="${DARKWOOD}" d="M7 41.4 L24.6 23.8"/>` +
+    `<path d="M14.4 27.4 L26.6 15.2 L33 21.6 L20.8 33.8 Z" fill="${WHITE}"/><path d="M18.4 23.4 L22.6 19.2 L29 25.6 L24.8 29.8 Z" fill="${RED}"/>` +
+    `<path d="M24.4 13 L41.6 6.4 L35.2 23.8 Z" fill="#4f8fd0"/><path ${thin} stroke="${GOLD}" d="M14 35 L10.600 32.400 M16.600 37.600 L18.600 41.400 M12.600 38.200 L7.400 36.800"/>`,
   // A long spear, its iron head up, its line trailing.
   spear:
     `<path stroke-width="3.4" stroke="${DARKWOOD}" d="M10.4 38 L31.6 16.4"/><path ${thin} d="M9 36.8 L30.4 15.2 M11.6 39.4 L32.8 17.6"/>` +

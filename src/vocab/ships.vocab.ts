@@ -79,6 +79,9 @@ declare module '@/core/vocab' {
     'fireship.look': number;
     'submersible': true;
     'submersible.look': number;
+    // (Fighting 44)
+    'firecracker': true;
+    'firecracker.look': number;
     // A sail, or the yard it is furled on. Frame: the middle of its yard, on the mast's fore side.
     'ship-sail': true;
     'ship-sail/cloth': true; //  the cloth, hanging from the yard (scaled down to furl it)

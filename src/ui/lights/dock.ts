@@ -49,6 +49,8 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { t } from '@/i18n';
 import type { DockKind, DockShip, DockWhere } from '@/life/lights/ships/dock';
 import duelRules, { hullOf } from '@/life/lights/fighting/duel/duel.rules';
+import crackerLines from '@/life/lights/sea/firecracker/firecracker.lines';
+import { boatOf, hasTubes } from '@/empire/lights/sea/boats';
 import gunRules from '@/life/lights/sea/acts/gun.rules';
 import shopRules from '@/life/lights/sea/shop/shop.rules';
 import shopLines from '@/life/lights/sea/shop/shop.lines';
@@ -176,6 +178,9 @@ export const gearWhat = (id: GearId): string => shopLines.line(`shop.${id}-what`
 const UP_WORD: Record<Upgrade, 'dock.hull' | 'dock.guns' | 'dock.sails'> = { hull: 'dock.hull', guns: 'dock.guns', sails: 'dock.sails' };
 const UP_WHAT: Record<Upgrade, 'dock.hull-what' | 'dock.guns-what' | 'dock.sails-what'> = { hull: 'dock.hull-what', guns: 'dock.guns-what', sails: 'dock.sails-what' };
 
+/** (Fighting 44) What an upgrade is called on this ship: the Firecracker's guns are her rockets. */
+const upWord = (kind: string, what: Upgrade): string => (what === 'guns' && hasTubes(kind) ? crackerLines.line('firecracker.rockets') : lines.line(UP_WORD[what]));
+
 const KINDS = ['first', 'skiff', 'cog', 'pathfinder', 'frigate', 'galleon'] as const;
 /**
  * (Sea 29) The bars' full lengths: the best of any kind, fully upgraded and fitted. (Sea 40: the ironclad counts only once
@@ -217,7 +222,8 @@ export function shipStats(e: Empire, s: Pick<DockShip, 'ship' | 'kind'>, l?: Lev
   const of = h?.of ?? hullShare(sh0, shipKey(s.ship), hullOf(s.kind) + UPGRADE.hull * lv.hull);
   const sh = contentOf(e, shopRules);
   const gear = sh?.on(s.ship) ?? [];
-  const guns = contentOf(e, gunRules)?.guns(c as never) ?? 0;
+  // (Fighting 44) The Firecracker's are tubes.
+  const guns = hasTubes(s.kind) ? (boatOf(s.kind)?.tubes?.rack ?? 0) + lv.guns : (contentOf(e, gunRules)?.guns(c as never) ?? 0);
   const slowed = itemPace(contentOf(e, giftRules)?.worn(s.ship) ?? null);
   return {
     hull: { left: Math.max(0, of - (h?.hits ?? 0)), of, next: d?.hullNext(c as never) ?? of + UPGRADE.hull },
@@ -436,7 +442,7 @@ export function createDockUi(o: {
     } else if (what === 'guns') {
       [v, most] = [st.guns, full.guns];
       nv = next ? st.guns + UPGRADE.guns : undefined;
-      words = st.guns > 0 ? lines.line('dock.a-side', { n: st.guns }) : lines.line('dock.no-guns');
+      words = hasTubes(s.kind) ? crackerLines.line('firecracker.tubes', { n: st.guns }) : st.guns > 0 ? lines.line('dock.a-side', { n: st.guns }) : lines.line('dock.no-guns');
     } else {
       [v, most] = [st.speed, full.speed];
       nv = next ? (st.speed * paceWith(next)) / paceWith(l) : undefined;
@@ -444,7 +450,7 @@ export function createDockUi(o: {
     }
     const fit = gearNotes(st.gear, what);
     const then = nv !== undefined ? (what === 'sails' ? `${Math.round(paceWith(next!) * st.slowed * 100)}%` : String(nv)) : null;
-    return el('p', { class: 'lc-deal-line lc-dock-what lc-dock-stat', attrs: { title: lines.line(UP_WHAT[what]) } }, [
+    return el('p', { class: 'lc-deal-line lc-dock-what lc-dock-stat', attrs: { title: hasTubes(s.kind) && what === 'guns' ? crackerLines.line('firecracker.tube-more') : lines.line(UP_WHAT[what]) } }, [
       bar(v, most, nv),
       el('span', { class: 'lc-dock-num', text: words }),
       ...(fit ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on lc-dock-fit', attrs: { title: fit.title, 'data-ui': `fit-${what}` }, text: fit.text })] : []),
@@ -454,7 +460,7 @@ export function createDockUi(o: {
   const upRow = (s: DockShip, what: Upgrade, l: Levels, st: ShipStats, gold: number, blocks: number): HTMLElement => {
     const ship = s.ship, level = l[what];
     const price = upgradePrice(level);
-    const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line(UP_WORD[what]) }), pips(level, what)]);
+    const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: upWord(s.kind, what) }), pips(level, what)]);
     if (!price) head.append(el('span', { class: 'lc-dock-full', attrs: { 'data-ui': `full-${what}` }, text: lines.line('dock.full') }));
     else {
       const g = el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: price.gold.toLocaleString() })]);
@@ -462,7 +468,7 @@ export function createDockUi(o: {
       const short = gold < price.gold || blocks < price.blocks;
       const btn = el('button', {
         class: 'lc-text-btn lc-ship-build lc-dock-buy',
-        attrs: { type: 'button', 'data-ui': `up-${what}`, 'aria-label': `${lines.line('dock.upgrade')}: ${lines.line(UP_WORD[what])} · ${lines.line('dock.price', { gold: price.gold, blocks: price.blocks })}`, ...(short ? { 'aria-disabled': 'true' } : {}) },
+        attrs: { type: 'button', 'data-ui': `up-${what}`, 'aria-label': `${lines.line('dock.upgrade')}: ${upWord(s.kind, what)} · ${lines.line('dock.price', { gold: price.gold, blocks: price.blocks })}`, ...(short ? { 'aria-disabled': 'true' } : {}) },
       }, [g, b]);
       btn.addEventListener('click', (ev) => buy(ship, what, g, b, ev));
       head.append(btn);
@@ -879,7 +885,7 @@ export function createDockUi(o: {
       el('span', { class: 'lc-dock-where', attrs: { 'data-where': s.where }, text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : whereWords(s.where, lies) }),
     ]);
     const kind = el('p', { class: 'lc-dock-kind lc-dock-row-kind', text: dockKindWord(s.kind) });
-    const ups = el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: lines.line(UP_WORD[w]) }), pips(l[w], w)])));
+    const ups = el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: upWord(s.kind, w) }), pips(l[w], w)])));
     const acts = el('div', { class: 'lc-find-acts lc-dock-acts' });
     // (Home 38) Lying idle: one click and she trades, on the best paid route there is. On hers: the tab, her route on it.
     const send = typeof s.ship === 'number' && o.empire().realm && trades(s.kind) && s.where !== 'helm' ? sendButton(routesFrom(o.empire(), s.ship), s.ship, true) : null;
@@ -1084,7 +1090,7 @@ export function createDockUi(o: {
       el('p', { class: 'lc-ship-hover-head' }, [el('span', { class: 'lc-ship-name', text: dockName(s.ship) }), el('span', { class: 'lc-dock-kind', text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : dockKindWord(s.kind) })]),
       hoverHull,
       statRow(lines.line('dock.speed'), st.speed, full.speed, null),
-      statRow(lines.line('dock.guns'), st.guns, full.guns, st.guns > 0 ? String(st.guns) : '0'),
+      statRow(upWord(s.kind, 'guns'), st.guns, full.guns, st.guns > 0 ? String(st.guns) : '0'),
       statRow(lines.line('dock.lamp'), st.lamp, full.lamp, null),
       ...(st.slots > 0 ? [gear] : []),
       el('div', { class: 'lc-act-rows' }, rows),

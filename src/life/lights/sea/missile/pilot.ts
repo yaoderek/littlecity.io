@@ -24,7 +24,7 @@ import { inSolid } from '../../fighting/blast/solid';
 import { giantOn, inGiant } from '../../fighting/wonder-fights/colossus/felled';
 import { blowAt, burstAt, downOn, type Down } from '../../lighthouses/fall/falls';
 import { giantCells } from '../../wonders/colossus';
-import { RIDE, ROCKET } from '../firework/tune';
+import { RIDE, ROCKET, TUBE, TUBE_OUT, TUBE_ROCKET } from '../firework/tune';
 import { treeOn } from '../../wonders/world-tree/body';
 import { cloudFor } from './ahead';
 import { flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull, type Touched } from './flight';
@@ -99,6 +99,9 @@ export interface Flown {
   buildings: number;
   /** (The firework) What it ran into; null: it burst in the open air. */
   struck: Touched | null;
+  /** (Fighting 44) From a tube of the Firecracker's: no fuse, and the next may go the moment it has burst. Which of hers it is, by its colours. */
+  tube: boolean;
+  n: number;
 }
 
 const flowns = new WeakMap<LifeStage, Flown>();
@@ -125,7 +128,9 @@ export interface PilotHost {
   /** Its blast goes off here. */
   blast(p: { x: number; y: number; z: number }): void;
   /** (Fighting 41) The firework bursts here, flying this way (columns); `struck`: what it ran into. */
-  burst(p: { x: number; y: number; z: number; dir: [number, number]; struck: Touched | null }): void;
+  burst(p: { x: number; y: number; z: number; dir: [number, number]; struck: Touched | null }, o: Flown): void;
+  /** (Fighting 44) A press while a tube's burst is watched: the next one, toward it. False: none is ready. */
+  again?(at: readonly [number, number, number]): boolean;
   /** The world near this point is about to be flown over. */
   ahead(x: number, z: number, far: number): void;
   /** All that `ahead` last asked for stands whole. */
@@ -138,7 +143,9 @@ export interface Pilot {
   readonly on: Flown | null;
   launch(from: { x: number; z: number; heading: number }, way: number): void;
   /** (Fighting 41) The firework, stood at `rail` on the ship `from`, its fuse lit. */
-  light(from: { x: number; z: number; heading: number }, rail: { x: number; y: number; z: number }, way: number): void;
+  light(from: { x: number; z: number; heading: number }, rail: { x: number; y: number; z: number }, way: number, n: number): void;
+  /** (Fighting 44) The same from the mouth of a tube (where it is now: she sails on), away at once. */
+  shoot(from: { x: number; z: number; heading: number }, mouth: () => { x: number; y: number; z: number }, way: number, n: number): void;
   /** Sets it off where it is (Escape). False: it is not in the air. */
   setOff(): boolean;
   /** The eye now, or null: nothing flies. */
@@ -246,7 +253,7 @@ export function createPilot(host: PilotHost): Pilot {
     return hit;
   };
   /** This one's own numbers. */
-  const my = (): typeof PILOT | typeof RIDE => (on?.kind === 'firework' ? RIDE : PILOT);
+  const my = (): typeof PILOT | typeof RIDE | typeof TUBE => (on?.tube ? TUBE : on?.kind === 'firework' ? RIDE : PILOT);
   let asked: { x: number; z: number; t: number } | null = null;
   /** Asks for a place ahead once, and again before it is let go. */
   const ask = (x: number, z: number, far: number): void => {
@@ -279,7 +286,7 @@ export function createPilot(host: PilotHost): Pilot {
     joinFrom = last;
     if (on.kind === 'firework') {
       const [fx, , fz] = noseOf({ heading: on.f.heading, pitch: 0 });
-      return host.burst({ x: p[0], y: p[1], z: p[2], dir: [fx, fz], struck });
+      return host.burst({ x: p[0], y: p[1], z: p[2], dir: [fx, fz], struck }, on);
     }
     const [wx, wy, wz] = noseOf(on.f);
     on.wall = [0.4, 0.9, 1.5].some((k) => air.solid(p[0] + wx * k, p[1] + wy * k, p[2] + wz * k));
@@ -363,6 +370,8 @@ export function createPilot(host: PilotHost): Pilot {
     flowns.delete(host.stage);
     host.home();
   };
+  /** Where the tube it still stands in is now. */
+  let stands: (() => { x: number; y: number; z: number }) | null = null;
   const begin = (o: Flown, way: number): void => {
     on = o;
     flowns.set(host.stage, on);
@@ -383,15 +392,21 @@ export function createPilot(host: PilotHost): Pilot {
       return on;
     },
     launch(from, way) {
-      begin({ kind: 'missile', phase: 'breath', t: 0, from: { ...from }, f: launched(from.x, from.z, way), near: 0, close: 0, at: null, wall: false, shots: [], buildings: 0, struck: null }, way);
+      begin({ kind: 'missile', phase: 'breath', t: 0, from: { ...from }, f: launched(from.x, from.z, way), near: 0, close: 0, at: null, wall: false, shots: [], buildings: 0, struck: null, tube: false, n: 0 }, way);
       const a = aimedAt(from.x, from.z, way, host.towns());
       ask(a.x, a.z, a.far);
       // (Look 07) A cloud on its line, a new one each time: not where less is to move.
       const cloud = airNow()?.calm === false ? cloudFor(on!.f, air) : null;
       if (cloud) hangCloud(cloud);
     },
-    light(from, rail, way) {
-      begin({ kind: 'firework', phase: 'breath', t: 0, from: { ...from }, f: launched(rail.x, rail.z, way, ROCKET, rail.y), near: 0, close: 0, at: null, wall: false, shots: [], buildings: 0, struck: null }, way);
+    light(from, rail, way, n) {
+      begin({ kind: 'firework', phase: 'breath', t: 0, from: { ...from }, f: launched(rail.x, rail.z, way, ROCKET, rail.y), near: 0, close: 0, at: null, wall: false, shots: [], buildings: 0, struck: null, tube: false, n }, way);
+    },
+    shoot(from, mouth, way, n) {
+      const at = mouth(), f = launched(at.x, at.z, way, TUBE_ROCKET, at.y);
+      f.speed = TUBE_OUT;
+      stands = mouth;
+      begin({ kind: 'firework', phase: 'breath', t: 0, from: { ...from }, f, near: 0, close: 0, at: null, wall: false, shots: [], buildings: 0, struck: null, tube: true, n }, way);
     },
     setOff() {
       if (!on) return false;
@@ -405,9 +420,10 @@ export function createPilot(host: PilotHost): Pilot {
       clock += dt;
       on.t += dt;
       if (on.phase === 'breath') {
+        if (on.tube && stands) Object.assign(on.f, stands());
         first ??= was;
         if (!first) return chase(on.f, dt);
-        const { back, up, pitch } = ride.dip, [nx, , nz] = noseOf({ heading: on.f.heading, pitch: 0 }), k = smooth(on.t / ride.breath);
+        const { back, up, pitch } = ride.dip, [nx, , nz] = noseOf({ heading: on.f.heading, pitch: 0 }), breath = ride.breath + (on.tube ? Math.min(TUBE.most, Math.hypot(first.eye[0] - on.f.x, first.eye[2] - on.f.z) * TUBE.far) : 0), k = smooth(on.t / breath);
         const by = small ? on.f : on.from, to: [number, number, number] = [by.x - nx * back, SEA_Y + up, by.z - nz * back];
         last = {
           ...first,
@@ -416,7 +432,7 @@ export function createPilot(host: PilotHost): Pilot {
           pitch: first.pitch + (pitch - first.pitch) * k,
           fov: first.fov + (ride.fov - first.fov) * k,
         };
-        if (on.t >= ride.breath && (on.t >= ride.hold || host.whole())) {
+        if (on.t >= breath && (on.tube || on.t >= ride.hold || host.whole())) {
           Object.assign(on, { phase: 'flight', t: 0 });
           joinFrom = last;
         }
@@ -456,13 +472,15 @@ export function createPilot(host: PilotHost): Pilot {
       }
       const d = !small && on.at && downOn(host.stage, on.at[0], on.at[2]), falls = d && d.since < on.t + 0.5 && on.t < PILOT.stand.most ? d : null;
       const press = (!!input.button && !freed && !freedWas) || !!input.click;
-      freedWas = freed || (!!input.button && on.t < 0.8);
+      freedWas = freed || (!on.tube && !!input.button && on.t < 0.8);
       const over = falls ? stand?.down === Infinity || (press && on.t > 0.8) : on.t >= ride.watch;
       if (over) {
         stop();
         return null;
       }
       const base = watched(on);
+      // (Fighting 44) The next from her tubes, the moment this one has burst: the eye goes back to her from where it is.
+      if (on.tube && press && on.t > TUBE.again && host.again?.(on.at!)) return base;
       return falls ? beside(on, base, falls, dt) : base;
     },
   };

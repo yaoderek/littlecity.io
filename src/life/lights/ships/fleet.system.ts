@@ -43,7 +43,7 @@ import type { Landing } from '../towns/landing';
 import { seaOf } from '../sea/show';
 import { SeaRoute } from '../towns/trader';
 import { capFor, rough } from '../view';
-import { BOAT_KINDS, isBoat } from '@/empire/lights/sea/boats';
+import { BOAT_KINDS, hasTubes, isBoat } from '@/empire/lights/sea/boats';
 import { BoatMotion, DIVE_DEPTH, diveOf, MOVES } from './boats/motion';
 import { Walker, type Pt } from '../walker';
 import { drawingOf, lookOf } from './director';
@@ -1049,7 +1049,8 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   // her: her hull kicked, the part growing in (./dress.ts).
   const up = levelsOn(st.stage, d.id);
   d.dress ??= new Dress(st.stage, rigHull(d.body.rig));
-  d.dress.set(up, dt);
+  // (Fighting 44) Her upgrade of guns is a tube more in her fan: no cannon on her rail.
+  d.dress.set(hasTubes(d.kind) && up.guns ? { ...up, guns: 0 } : up, dt);
   const kick = d.dress.kick();
   d.change ??= new ItemChange();
   const turned = d.change.step(st.stage, d.body, d.id, d.m, dt);

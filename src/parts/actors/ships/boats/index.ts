@@ -7,6 +7,7 @@ import { rigOf } from '../rig';
 import { catamaran, CATAMARAN_STRIPES } from './catamaran/catamaran';
 import type { BoatDrawing } from './define';
 import { explorer } from './explorer/explorer';
+import { firecracker, FIRECRACKER_STRIPES } from './firecracker/firecracker';
 import { fireship } from './fireship/fireship';
 import { salvager } from './salvager/salvager';
 import { sloop } from './sloop/sloop';
@@ -16,13 +17,13 @@ import { submersible } from './submersible/submersible';
 import { towboat } from './towboat/towboat';
 import { whaler } from './whaler/whaler';
 
-export const BOAT_HULLS = ['sloop', 'smack', 'catamaran', 'whaler', 'explorer', 'steamer', 'towboat', 'salvager', 'fireship', 'submersible'] as const;
+export const BOAT_HULLS = ['sloop', 'smack', 'catamaran', 'whaler', 'explorer', 'steamer', 'towboat', 'salvager', 'fireship', 'submersible', 'firecracker'] as const;
 export type BoatHull = (typeof BOAT_HULLS)[number];
-export const BOATS_DRAWN: Readonly<Record<BoatHull, BoatDrawing>> = { sloop, smack, catamaran, whaler, explorer, steamer, towboat, salvager, fireship, submersible };
+export const BOATS_DRAWN: Readonly<Record<BoatHull, BoatDrawing>> = { sloop, smack, catamaran, whaler, explorer, steamer, towboat, salvager, fireship, submersible, firecracker };
 export const isBoatHull = (kind: string): kind is BoatHull => (BOAT_HULLS as readonly string[]).includes(kind);
 
 /** Her mainsail's cloths from the foot up, where she has stripes of her own. */
-export const BOAT_STRIPES: Partial<Record<BoatHull, readonly ColorInput[]>> = { catamaran: CATAMARAN_STRIPES };
+export const BOAT_STRIPES: Partial<Record<BoatHull, readonly ColorInput[]>> = { catamaran: CATAMARAN_STRIPES, firecracker: FIRECRACKER_STRIPES };
 
 /** Her paint: her own over the Empire's. */
 export const boatLivery = (kind: BoatHull): Livery => BOATS_DRAWN[kind].livery(livery(EMPIRE_STYLE.hers));

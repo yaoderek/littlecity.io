@@ -50,6 +50,14 @@ export const RIDE = {
   up: 3.2,
 } as const;
 
+/** (Fighting 44) From a tube on the Firecracker's deck: out along the tube at once, and over level sooner. */
+export const TUBE_ROCKET: Tune = { ...ROCKET, rise: 48, climb: 0.38, kick: { speed: 31, until: 0.8, gather: 0.1 } };
+/** How it stands in its tube beside one in the air (it swells as it leaves), and the speed it leaves with. */
+export const TUBED = 0.6;
+export const TUBE_OUT = 15;
+/** Its pilot's part: no fuse, a glance at the fan and it is gone; the shell is watched only till the next is wanted. The eye takes `far` seconds more a column it has to come back over, `most` at the most. */
+export const TUBE = { ...RIDE, breath: 0.32, hold: 0.32, far: 0.007, most: 0.45, join: 0.4, dip: { back: 4.6, up: 3.2, pitch: -6 }, watch: 2.3, again: 0.12 } as const;
+
 /** The colours of its shell, one after another: the great round, its heart, the crackle after. */
 export const SHELLS = [
   ['#ffb347', '#fff1b8', '#ff6a5a'],

@@ -43,4 +43,9 @@ export const BOAT_ART: Record<BoatKind, string> = {
   // A copper fish with a lit eye, under the water.
   submersible:
     `<path d="M2 5.400c5 1.2 23 1.2 28 0" fill="none" ${INK} opacity=".45"/><path d="M16.4 10V3h3" fill="none" ${INK}/><path d="M5.4 14.600L1.8 11v7.400z" fill="${GREEN}" ${INK}/><ellipse cx="16.6" cy="14.8" rx="11.8" ry="5.4" fill="#d98a58" ${INK}/><path d="M13.4 9.800h5.800V8h-5.800z" fill="${SUN}" ${INK}/><circle cx="24" cy="14.4" r="2.9" fill="${LAMPLIT}" ${INK}/><circle cx="11.4" cy="14.6" r="1.3" fill="${LAMPLIT}" ${INK}/><circle cx="16.4" cy="14.6" r="1.3" fill="${LAMPLIT}" ${INK}/>`,
+  // Low, broad and red, a gold band, a fan of rocket tubes amidships, one just gone up, lanterns to her short mast aft.
+  firecracker:
+    water + `<path d="M2.4 15.4h27l-2.8 5H5z" fill="${CORAL}" ${INK}/><path d="M3.4 17h24.8" fill="none" stroke="${SUN}" stroke-width="1.8"/><path d="M8.4 15.4V5M8.8 5.4c-3 2-4.600 5-4.800 8.600h4.800z" fill="${SUN}" ${INK}/>` +
+    `<path d="M15 15.400L12.800 8.400M17.600 15.400V7.600M20.200 15.400l2.200-7" fill="none" stroke="currentColor" stroke-width="4.600" stroke-linecap="butt"/><path d="M15 15.200L12.900 8.700M17.600 15.200V8M20.200 15.200l2.100-6.500" fill="none" stroke="${WHITE}" stroke-width="2.200"/>` +
+    `<path d="M12.500 7.800l-1-3 3 1.900zM22.700 7.800l1-3-3 1.900z" fill="${BLUE}" ${INK}/><path d="M17.600 5.400V3.600M15.900 3.200l-1.300-1M19.300 3.200l1.300-1M17.600 1.800V.8" fill="none" stroke="${SUN}" stroke-width="1.500" stroke-linecap="round"/><path d="M9 5.600c5 5 14 3.400 19.400 8.600" fill="none" stroke="currentColor" stroke-width=".7" opacity=".6"/><circle cx="25.600" cy="11.800" r="1.500" fill="${LAMPLIT}" ${INK}/>`,
 };
