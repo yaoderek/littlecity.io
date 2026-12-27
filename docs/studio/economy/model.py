@@ -181,5 +181,11 @@ if __name__ == '__main__':
     STAGES[:] = [(*s[:7], max(0, s[7] - f), s[8]) for s, f in zip(STAGES, (0, 325, 1550, 3700, 3700))]
     ONCE = tuple(a - k for a, k in zip(ONCE, (200, 0, 1000, 0, 0))); FIND = tuple(a - k for a, k in zip(FIND, (40, 0, 80, 0, 0)))
     with49('some roads, now'); with49('some roads, sails 35%, now', sail=.35)
+    # (Sea 51) A chest on an ordinary island's shore, once each: how many lie in each water (seed 7), and what one pays (pay.ts `ashore`).
+    print('\nSea 51. Chests on the ordinary islands')
+    CHESTS, ASHORE = (4, 3, 4, 1, 6), (60, 130, 270, 600, 1200)
+    print('in all', sum(n * g for n, g in zip(CHESTS, ASHORE)), 'gold')
+    ONCE = tuple(a + n * g for a, n, g in zip(ONCE, CHESTS, ASHORE)); FIND = tuple(f + g // 2 for f, g in zip(FIND, ASHORE))
+    with49('some roads, now'); with49('some roads, sails 35%, now', sail=.35)
     STAGES[:], ONCE, FIND = old
     print('a first trip of five minutes:', round((sum(sailed(0)) - RAFT[0]) * 5 / 4 + 5 * PIECES * FLOATING[0]), 'gold (as it was:', round(sum(sailed(0)) * 5 / 4), '), and each area', AREA[0])

@@ -23,6 +23,7 @@ import { Walker } from '@/life/lights/walker';
 import { clamp01, pop } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { smokePuffMesh } from '@/parts/lights/landfall';
+import { onPage } from '@/life/page';
 import type { PoseName } from '@/parts/people/pose';
 import type { ShapePlan } from '@/resolve/plan';
 import { Fx } from '../acts/gun.show';
@@ -203,7 +204,7 @@ export default defineSystem<State>({
     const wind = st.drawn.length ? signals.wind(FOCUS.x, FOCUS.z) : null;
     for (const d of st.drawn) step(st, d, api.done(d.q.id), her, far(d.q), dt, signals.time.seconds, wind!);
     // What E does here, while she is by it.
-    const q = api.at, on = q && her && !v.launching && !sea.fighting && !sea.discovering && !st.built.has(q.id) && givesOf(q.what) && q.what !== 'wreck' && (st.asked === q.id || !asking()) ? q : null;
+    const q = api.at, on = q && her && !v.launching && !sea.fighting && !sea.discovering && !onPage('lc-filming') && !st.built.has(q.id) && givesOf(q.what) && q.what !== 'wreck' && (st.asked === q.id || !asking()) ? q : null;
     if ((on?.id ?? null) !== st.asked) {
       if (st.asked) unask(ASK);
       st.asked = on?.id ?? null;

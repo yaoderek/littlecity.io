@@ -25,7 +25,7 @@ import { addTodos, type TodoLine } from '@/life/lights/todo';
 import { appView, capFor, facingCamera, mapK, rough } from '@/life/lights/view';
 import { arc, clamp01, easeInOut, easeOut, lerp, pop } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
-import { seaLayer } from '@/life/page';
+import { onPage, seaLayer } from '@/life/page';
 import gunRules from '../acts/gun.rules';
 import { Fx } from '../acts/gun.show';
 import areaLines from '../areas/areas.lines';
@@ -297,7 +297,13 @@ export default defineSystem<State>({
     }
     if (st.up) {
       if (!v.helm) end(st);
-      else {
+      else if (onPage('lc-filming')) {
+        // (A wonder's film begins: it waits out of the picture, and goes on after.)
+        st.up.h.setMatrix(HIDDEN);
+        st.up.el?.classList.remove('lc-on');
+        if (st.asks) unask(ASK);
+        st.asks = false;
+      } else {
         // What E does, at the foot of the screen, while it hangs by her.
         const r = st.up.r, waits = api.asking === r;
         if (waits !== st.asks) {
