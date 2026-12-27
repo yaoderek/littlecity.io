@@ -51,3 +51,16 @@ pieces and her ships. It is therefore landing 11: new Empires only. In a new Emp
 **Checked on GitHub.** Typecheck, lint, the Free digest, and the tests of world/big (old saves among them), towns, sea, ruins and the opening's sound.
 Start numbers 7, 3, 12 and 23: all nine mendable ruins; every island but the reef light in 12, which has no room for it.
 On v175, seen: day, dusk, the map from afar and near, and the quay hit by the missile's blast (it breaks, smokes and burns; worst frame 67 ms).
+
+## Result, part 2: Penmarsh and its islands (2026-12-27)
+**What she sees.** A white town with blue roofs round its own harbour: the harbour light on one head of the way in, the gun on the other; the market
+hall with its clock at the back of the basin; thatched cottages, then wheat up the hill to three windmills on the ridge. Round it the marsh (creeks,
+reeds, a boardwalk, eel nets), the orchard in rows, and the old mill on its islet. At dusk the basin holds the light of the quay lamps.
+
+**How it is made.** As Haverstock: `src/life/lights/towns/penmarsh/`, the second of `COMPOSED`. A recipe may keep a `mole`, the column the chain's
+fifth lighthouse stands on; that light goes first to the town that has one (`lighthouses.ts`), so it is no longer always the farther town's.
+
+**It is landing 14, on top of World 22 (12) and World 23 (13)**: this branch has both merged, so it goes in after them. Old saves keep their old town.
+
+**The ruins** (`finds.ts`). With two composed towns some starts had room for one or two of the three ruins near home. What is wanting now goes on the
+same islands a second time, then on the Red Sails' bare lands, then on the far side of the home island.
