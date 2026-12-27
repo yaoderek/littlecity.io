@@ -111,3 +111,6 @@ All of them together: 122,800. **Gold on the water** (`AFLOAT`: 20, 30, 40, 80, 
 **One early dash** through far water in the first boat (the best route, nothing stopping her: 54,500 gold in ten minutes, 78,000 in fifteen): frigate to galleon still takes about 30 minutes (41 without it), the galleon stands at 58 min to 1.2 h. Blocks hold that stretch, not gold, so a lower ladder hardly moves it and the ladder stands. Such a dash does bring the ironclad to 2.0 to 2.2 h.
 
 **Outside the aim:** the last voyage comes at 4 to 5 h, not over 5. At half the ladder it is 4.2 to 4.4 h, and lower late earners (`RATE.exchange` 0.5, `RATE.mint` 0.4) move it by minutes: more gold buys workshops sooner, and Blocks were what the late game waited for. Only prices or Blocks would bring it back. The model's planner wastes no minute; a player is slower.
+
+## Wrecks that give things (Sea 50, 2026-12-27)
+A wreck pays no gold or Blocks: it gives a piece from the Shop, two rockets, a map, or a find the Shop never sells. Taken as half of what she would have bought: Cog 11 min, frigate 32 min, galleon 1.1 h, ironclad 2.6 h, the last voyage 4.1 h (4.2 h before). At 35% sailing 4.8 h (4.9 h).

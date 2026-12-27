@@ -21,3 +21,12 @@ Which wrecks: the ones that stand in the world (`src/life/lights/places/wreck`, 
 ## Rules
 `src/empire/lights/sea/gear.ts` is the list and its saving: use it, add the few there. Run the economy model once: the Shop must still be worth its gold. Old saves lose nothing, and wrecks already emptied stay so. Nine languages, Free digest the same, few tests. The `E` is drawn as Home 41 draws it everywhere (bullard).
 Scenes: `wreck-net` (the first), `wreck-warship`, `wreck-rare`.
+
+## Result (2026-12-27, branch `yaoderek/sea-49-areas`)
+- **Rules** (`src/life/lights/sea/wrecks/wrecks.rules.ts`): `GIVES` is what each kind of ship gives, in that order; she gets the first of it she has neither on the ship she steers nor in her store. None left: two rockets (a whaler's: two spears first). Every third wreck gives a find the Shop never sells, while there are any. Nothing by lot.
+- **Nothing is lost:** a thing is in her store, and open in the Shop, as it comes up. `E` within nine seconds puts it on her. With her slots full it says that it is kept in the store. Maps, charts, rockets and spears go aboard by themselves.
+- **The eight:** golden net, ghost lantern, pirate flag, ship's cat, patched sails, old bell, lucky coin, old captain's wheel. They take no slot, work for every ship and stand on the one she steers; the Shop has a shelf "Found in wrecks". A parrot is a treasure already, so it is a cat.
+- **Which wrecks:** the near sea's, the chart's three, and of ships sunk the Grey Court's ship of the line, the ironclad, the Red pair's last brig and a town's great attacker (they pay their gold as ever, and give a thing).
+- **"Buy a fishing net"** is not asked while a wreck she has seen will give her first net; with it, "Fish here" is what is left.
+- **The model:** wrecks pay no gold now, and half of what they give is taken off what she buys. The last voyage 4.1 h (was 4.2), frigate to galleon 35 min (was 41).
+- Scenes `wreck-net`, `wreck-warship`, `wreck-rare`.
