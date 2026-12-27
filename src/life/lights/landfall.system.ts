@@ -675,7 +675,7 @@ export function landfallFilm(stage: LifeStage): LandfallFilm | null {
         // so the fire is reached and catching as the film ends, however far up the strand it lies.
         const to = dawnSpot(b, !!s.keeper), at = from[i]!;
         s.w.at(at, Math.atan2(to.x - at.x, to.z - at.z));
-        s.w.pace = Math.max(PACE, Math.min(PACE * 2.4, Math.hypot(to.x - at.x, to.z - at.z) / ASHORE_SECONDS));
+        s.w.pace = Math.max(PACE, Math.min(PACE * 3.2, Math.hypot(to.x - at.x, to.z - at.z) / ASHORE_SECONDS));
         const walks = (): void => void (s.w.pace = PACE);
         if (s.keeper) s.plan.push({ go: to, face: b.fire, pose: 'tend', wait: 0.05, act: walks }, { act: () => (st.lit = true), wait: 1 });
         else s.plan.push({ load: 'crate', wait: 0.05 }, { go: to, face: b.fire, pose: 'tend', wait: 0.5, act: walks }, { load: null, pose: 'look', face: b.fire, wait: 1 });

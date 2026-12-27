@@ -20,8 +20,9 @@ try {
   const { page, errors } = await openPage(browser, 'about:blank', { width: n('width', 1280), height: n('height', 720) });
   await page.addInitScript(() => {
     const raf = window.requestAnimationFrame.bind(window), real = performance.now.bind(performance);
-    let held = false, now = 0, last = 0, waiting = [];
-    performance.now = () => (held ? now : real());
+    let held = false, now = 0, at = 0, step = 16, last = 0, waiting = [];
+    // (Within a frame time goes on, from the frame's own beat: the game gives its land so many milliseconds a frame, and with none passing it builds none.)
+    performance.now = () => (held ? now + Math.min(step * 0.9, real() - at) : real());
     window.requestAnimationFrame = (f) => {
       const one = { id: ++last, f };
       if (held) waiting.push(one);
@@ -35,11 +36,16 @@ try {
     };
     /** One frame of `ms`; held from the first of them on. */
     window.__frame = (ms) => new Promise((ok) => {
-      if (!held) [now, held] = [real(), true];
+      if (!held) [now, at, held] = [real(), real(), true];
+      [step, at] = [ms, real()];
       now += ms;
       const mine = waiting;
       waiting = [];
-      for (const o of mine) if ((all.delete(o.id), !o.off)) o.f(now);
+      for (const o of mine) {
+        all.delete(o.id);
+        at = real();
+        if (!o.off) o.f(now);
+      }
       raf(() => raf(() => ok(window.__lcOpening?.t ?? null)));
     });
   });
