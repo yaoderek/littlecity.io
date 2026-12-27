@@ -646,6 +646,21 @@ export function skyStart(boot: Pick<LightsBoot, 'fresh' | 'state'>): { phase: nu
   return { phase: p.day.start + (p.day.end - p.day.start) * 0.35, year: SEASON.start };
 }
 
+/** As far from home (columns) as a view is opened on again: further out the land is not there yet as the page opens. */
+const LOOK_BACK = 60;
+/**
+ * (Home 41) Where she was looking when she left (`state.look`, kept by the shell as the sky is): a saved town opens there. Null: the
+ * opening view (a new empire, an old save, her view far out at sea or up on the map).
+ */
+export function lookedAt(boot: Pick<LightsBoot, 'fresh' | 'state' | 'plan'>): { yaw: number; pitch: number; zoom: number; target: [number, number, number] } | null {
+  const l = boot.state.look as { yaw?: unknown; pitch?: unknown; zoom?: unknown; x?: unknown; z?: unknown } | undefined;
+  const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  if (boot.fresh || !l || !ok(l.yaw) || !ok(l.pitch) || !ok(l.zoom) || !ok(l.x) || !ok(l.z)) return null;
+  const { fire } = boot.plan.landing;
+  if (l.zoom < 1 || l.zoom > 8 || Math.hypot(l.x - fire.x, l.z - fire.z) > LOOK_BACK) return null;
+  return { yaw: l.yaw, pitch: l.pitch, zoom: l.zoom, target: [l.x, 1, l.z] };
+}
+
 /** The part of the day at a phase of the loop, and how far through it (0–1): what the Empire is told each frame. */
 export function skyNow(phase: number): { part: 'day' | 'dusk' | 'night' | 'dawn'; progress: number } {
   const p = partPhases();

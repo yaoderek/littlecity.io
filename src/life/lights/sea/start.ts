@@ -2284,7 +2284,8 @@ export function startSea(host: SeaHost): Sea {
       setBringingIn(false);
       if (layer.dataset.boat !== (asked ?? '')) layer.dataset.boat = asked ?? '';
       // (Slice 04b) From chapter 2: the mend is her first mission.
-      const wrecked = !away && !voyage.repaired && empire.chapter >= 2 && !tow;
+      // (Home 41: and once the town knows gold: before, "50 short" stood over her with no gold anywhere on the screen.)
+      const wrecked = !away && !voyage.repaired && empire.chapter >= 2 && (empire.knows('gold') || empire.gold > 0) && !tow;
       const mend = boatNow.find((q) => q.step === 'mend');
       fill(repairB, mend?.stop === 'gold' ? firstBoat.line('firstboat.mend-short-tag', { gold: mend.gold, short: Math.ceil(mend.short) }) : firstBoat.line('firstboat.mend-tag', { gold: empire.boat.cost }));
       // (Slice 04) The hammer stands over her where she lies, on the sand: the mend comes before any pier.

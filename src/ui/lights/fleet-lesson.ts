@@ -62,7 +62,8 @@ export function createFleetLessonUi(o: {
   add.classList.add('lc-fleet-lesson-add');
   const said = el('div', { class: 'lc-fleet-lesson-said', attrs: { 'data-ui': 'fleet-lesson-thanks', hidden: '' } }, [lines.line('fleet-lesson.thanks')]);
   const glow = document.createElementNS(NS, 'svg');
-  glow.setAttribute('class', 'lc-ship-glow');
+  // (`lc-asks`: it glows by itself, no pointer on it: ./index.ts `noOtherTag`.)
+  glow.setAttribute('class', 'lc-ship-glow lc-asks');
   glow.innerHTML = '<g></g>';
   const glowIn = glow.querySelector('g')!;
   let glowWas = '';

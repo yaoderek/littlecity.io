@@ -568,3 +568,14 @@
 
 /* (Home 31) A refusal's line: over every card and menu, at the cards' own type, and up long enough to be read. */
 .lc-lights .lc-puff { z-index: 70; padding: 5px 11px 6px; font-size: 13.5px; font-weight: 600; box-shadow: 1.5px 2.5px 0 var(--lc-shadow); max-width: min(340px, calc(100vw - 28px)); white-space: normal; width: max-content; animation-duration: 3s; }
+
+/* (Home 41) The piece in hand put back on the bar for her (the note asks for a click on something of the town's): it drops into its place. */
+.lc-lights .lc-item.lc-put-back > .lc-btn-icon { animation: lc-put-back 0.55s cubic-bezier(0.3, 0, 0.3, 1); }
+@keyframes lc-put-back {
+  0% { translate: 0 -16px; scale: 1.35; }
+  55% { translate: 0 2px; scale: 0.94; }
+  100% { translate: 0 0; scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-lights .lc-item.lc-put-back > .lc-btn-icon { animation: none; }
+}
