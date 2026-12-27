@@ -207,9 +207,7 @@ uniform float uFogY;       // the waterline
 // The Lights (one world): the mist over what no light reaches (render/mist.ts): r clear, g seen, soft.
 ${MIST_GLSL}
 ${MIST_PAGE}
-#ifndef PERSP
 ${CLAIM_GLSL}
-#endif
 uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
 uniform vec3 uLampCol;     // the lamplight at the edge of the light (sRGB)
 uniform float uMistSnow;   // settled snow, 0 to 1: the mist a step cooler and darker, so white land stands off it
@@ -996,6 +994,9 @@ void main(){
 #ifndef PERSP
     // (Home 36) Her land and the dark beyond it (../claim.ts). (A coin flying to the count is over it all.)
     if (bg < 0.5 && glow < 0.996) g = claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night);
+#else
+    // (... and from an eye whose lens narrows into that view, by as much: it comes to it without a step.)
+    if (uFlat > 0.0 && bg < 0.5 && glow < 0.996) g = mix(g, claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night), uFlat);
 #endif
   }
 #endif
