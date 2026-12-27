@@ -9,6 +9,7 @@
 //                  fighting her already see nothing, hold their fire, and go home till it is over (`staysOut`, asked by
 //                  their own rules). One she strikes STRAY times fights back.
 //                  One that has seen her but is not within its guns' reach of her as it begins turns away (`breaksOff`).
+//                  Her fleet's gunners leave alone whatever keeps out (`keptOut`, ../fleet).
 //   lone ships     (`LONE`: the wreckers' sloops, longships, harpooners …) are held at the foes' list: no gun, no chase,
 //                  unless they were at her as it began, or she strikes them so.
 //   others' guns   a small place's battery in its water holds its fire once a gun of the great place is down, unless she comes close to it or breaks a
@@ -72,6 +73,11 @@ export function staysOut(ctx: Ctx, x: number, z: number): boolean {
   const w = siegeOf(ctx);
   return !!w && Math.hypot(x - w.x, z - w.z) <= w.r + SIEGE_WATER.clear * 1.6;
 }
+
+const SQUADRONS: ReadonlySet<string> = new Set(['red-pair', 'grey-navy', 'iron-fleet']);
+/** A ship that takes no part in the siege going on now: her fleet's gunners leave it alone too, unless she picks it. */
+export const keptOut = (ctx: Ctx, f: { owner: string; armed?: unknown; x: number; z: number }): boolean =>
+  !f.armed && (LONE.has(f.owner) || SQUADRONS.has(f.owner)) && staysOut(ctx, f.x, f.z);
 
 /** The siege has just begun, and these ships of a squadron that has seen her are not at her yet: they let her be. */
 export function breaksOff(ctx: Ctx, ships: readonly { x: number; z: number }[], reach: number): boolean {

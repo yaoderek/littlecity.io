@@ -7,7 +7,7 @@ From the director, 2026-12-27, after Platform 37 played the far fights by script
 - **A siege** (`fighting/siege/siege.rules.ts`) begins when a ship of hers comes within 34 columns of the edge of a guarded wonder whose light is dark, and is over when the light is lit or she has been 62 columns off for 6 seconds. While it lasts:
   - the Grey Court's patrols, the Red Sails' pairs and the Iron Fleet's other squadron that are not fighting her already see nothing, hold their fire and sail home; lookouts cannot call them;
   - sloops, longships and harpooners that were not at her as it began lie still and hold their fire (`holdFoes` in `foes.ts`);
-  - one she strikes five times fights back, its mates with it (a stray ball of a broadside rouses nobody);
+  - one she strikes five times fights back, its mates with it (a stray ball of a broadside rouses nobody), and her fleet's own gunners leave alone what keeps out (`keptOut`), an ironclad behind the wall too, unless she picks it;
   - another place's guns that stand in the siege's water (Cinder Point's, by the Star Fortress) hold their fire once a gun of the great place is down, unless she comes within 9 columns of them or breaks one;
   - a squadron that has seen her but does not have her within its guns' reach as the siege begins turns away (`breaksOff`);
   - no storm gathers, one gathering goes, one over her blows itself out in 6 seconds.
