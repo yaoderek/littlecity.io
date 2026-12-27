@@ -13,3 +13,10 @@ Reefs seen through the shallows, kelp, sandbanks, drifting wood and ice, buoys, 
 Empire only, digest the same. Old saves: land never moves under her pieces and ships. If an island's shape must stay in an old save, only its dress (plants, shore, stone) changes there; say what an old save gets. Creation time, frames, memory and what is loaded far off: no worse than now, measured at the helm in three places. Sailing room stays: the ways between islands, the moorings, the race courses, every fight's water.
 Borders: Haverstock with its own islands and the towns are World 21's (la-paz), the small lighthouses World 22's (hamburg), named areas and finds with gold Sea 49's (marseille). All four touch the near sea: say to them, briefly, before you change a file they are in, and merge often.
 First: one island of each of three waters, old beside new from the helm. Judge at full size, mend, go on without waiting. Scenes: `islands-near`, `islands-far`.
+
+## Result (work in progress, stopped 2026-12-26 for the Mac's battery)
+- In: the ordinary islands (landing 12, land 6) and a first pass of the water between (`src/life/lights/sea/life/between.ts`). World 21 merged up to f68e4de2c.
+- GitHub check of this work: typecheck, lint, digest and tests pass but one: `src/life/lights/sea/moor/many.test.ts`, Haverstock seed 7, ship:4 gets 4.76 columns away and needs 5. Fails the same on this Mac at landing 12; whether it passes at landing 11 on this branch was cut off.
+- Measured so far, built, old then new (one or two rounds, not enough to judge): opening 4.7 / 5.4, 5.0 / 6.0, 5.3 / 5.3 s; script a frame 5.0 / 6.1, 4.6 / 4.4, 3.5 / 3.7 ms; memory 159 / 164, 154 / 154, 146 / 150 MB; every frame at 60 a second.
+- To do: that pier; the measuring over (three rounds); opening time if it is really longer; look at the waterfalls from behind and at the heron; pictures old beside new; the report.
+- An old save so far: its islands stay as they are; the water between comes to it too (not yet tried on one).
