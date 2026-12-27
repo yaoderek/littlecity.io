@@ -7,6 +7,12 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+new-area | NEW: discover an area | Hold W for about half a minute. The mist opens, you get gold, your town earns more.
+glider | NEW: the glider | L throws it off the deck. WASD to fly, click to bomb.
+glider-lift | NEW: the glider on warm air | No guns here. The pale curls lift you.
+glider-night | NEW: the glider by night | A red ring shows where each bomb lands.
+world-tree | NEW: the World Tree, rebuilt | Homes, rope bridges, lanterns at dusk.
+missile-tree | NEW: bring the World Tree down | Fly the missile into it. It falls, then grows back.
 rocket-first | NEW: your first firework rocket | Press V, then fly it with WASD. Click to burst it.
 rocket-night | NEW: rockets by night | Over a small fleet. Each one has other colours.
 rocket-home | NEW: a rocket over your own town | People look up and cheer. Nothing breaks.
