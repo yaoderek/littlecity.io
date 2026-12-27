@@ -27,7 +27,7 @@ export function away(o: { out: number; home: number; hours: number; seed: number
   while (s.played - t0 < o.hours * 3600) {
     if (o.out > 0) t.run(o.out * 60, () => (tellHer(t.ctx, { x: 100, z: 300, heading: 0, craft }), begun(), false), 0.25);
     letHerGo(t.ctx);
-    if (!o.left && o.out > 0) contentOf(t.e, fleet)!.moor(297.5, 300), contentOf(t.e, fleet)!.sendTo(o.ship ? 50 : 'first', 'home');
+    if (!o.left && o.out > 0) contentOf(t.e, fleet)!.sendTo(o.ship ? 50 : 'first', 'home');
     if (!o.left) tellHer(t.ctx, { x: 296, z: 300, heading: 0, craft });
     back = s.played;
     t.run((o.left ? o.hours * 60 : o.home) * 60, () => (o.left || tellHer(t.ctx, { x: 296, z: 300, heading: 0, craft }), is.add(fleetIs(t.ctx)), begun(), false), 0.25);
