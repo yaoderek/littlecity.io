@@ -16,3 +16,23 @@ List every frame over 33 ms with its cause, then mend from the worst, each measu
 
 ## How it is measured
 `tools/slow-frames.mjs` plays each moment on the built page at 2560 × 1440, High, and names what the page was doing in each frame over 33 ms (its head says how to run it). Causes are looked for with one browser turn; the numbers before and after are taken with `tools/turn.sh alone` (both turns, so no other browser runs), old and new in turn, three times.
+
+## Every frame over 33 ms found, and its cause
+On the build before this order (2560 × 1440, High). Causes from the profiler, with now and then another browser on the Mac; the table below this one is the clean count.
+
+| Moment | Worst frames (ms) | Cause | Now |
+|---|---|---|---|
+| Any game, about 6 s after opening (it fell in the town, ship, raid, area and bomb runs) | 83 to 100 | The World Tree's houses, stairs and ropes and what each branch carries, worked out in one | mended |
+| The first missile leaving | 83 to 100 | The noise and the shapes of a blast's cloud, made in one | mended |
+| The World Tree hit | 100, 83, 83, then 100 frames of 33 to 50 | One 69 ms arch of the fall drawn whole in flight; the fall, the wave, the plan and the town all in the frame of the hit; afterwards each worker taking its own share of a frame already full | mended, not to nothing |
+| The Colossus hit | 83, 50 | The blast's shapes; a 25 ms arch | mended |
+| Any game, 6 s after opening | 33 | The first boats' sea lane, 27 ms in one | mended |
+| Opening | 117 to 133, 50 | The first drawing of the sea and sky (a shader's first use, 63 ms) and the film's noise picture (43 ms): the loader's last frames, before anything moves | left |
+| A ship unlocked, 2 s after | 483 once, 167 once, none in four runs | The page does nothing in it. The hull's glow on the blueprint begins about then: probably the browser building that effect the first time | open |
+| Auto changing level | 50 | 25 ms of memory being cleared | open |
+| Levels changed by hand | 33 | A shader's first use at High | open |
+| The map, the Shop | 83 once, 33 | Not settled; the 83 may be the profiler's own start | open |
+| A missile at the fleet | 33 × 3 | A garrison's patrol and memory being cleared | open |
+| The rocket | none | | |
+| The bomb | 33, 33 | Not settled | open |
+| A new area, a raid landing | only the World Tree's | | mended |
