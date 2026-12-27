@@ -39,7 +39,7 @@ export function powderSmokeMesh(look: number): MeshData {
     lumps.slice(0, n).forEach(([x, y, z, r], i) => {
       const k = ((look * 7 + i * 3) % 5) / 10;
       b.setInk('smoke').setColor(SMOKE_CREAM);
-      smoothBall(b, x * (1 + k * 0.2), y, z, r * (1 + k * 0.15), r * (0.85 + k * 0.1), r, 10, 6);
+      smoothBall(b, x * (1 + k * 0.2), y, z, r * (1 + k * 0.15), r * (0.85 + k * 0.1), r, 18, 10);   // (Look 09: rounder: over a fort's wall it is a house across, and had corners)
     });
     // (Look 09) One cloud, not a heap of balls each with its own line: all of it one ink, and its lumps lit mostly as the whole
     // roll is, so its light and shade lie in one sweep and only a breath of each lump is left in it.
