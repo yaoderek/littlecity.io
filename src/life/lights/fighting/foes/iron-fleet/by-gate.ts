@@ -4,7 +4,7 @@
 // middle, round the island.
 
 import { slotBox, slotOf } from '@/world/big/chart';
-import { MX, MZ, R } from '../../wonders/iron-city.plan';
+import { MX, MZ, R } from '../../../wonders/iron-city.plan';
 
 const slot = slotOf('iron-city'), box = slot ? slotBox(slot) : null;
 /** The city's middle on the chart. */
