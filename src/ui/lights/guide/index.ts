@@ -1250,34 +1250,27 @@ export function createGuide(o: {
    * (Home 41) The hand at a piece on the bar stands over the drawers' tabs: the first whose name it would cover moves aside
    * (and those after it), where the row has the room; back as the hand goes. `x`: the hand's middle on the page; null: no hand.
    */
-  let aside: HTMLElement | null = null, asideKey = '';
+  /** Moved by `translate`: their places in the bar (and its width) stay, so what is measured here never moves with them. */
+  let aside: HTMLElement[] = [], pushed = 0;
   /** What the hand is on in the bar this frame (several are tried in one frame, the last one stands). */
   let handIn: { n: HTMLElement; x: number; size: number } | null = null;
   const tabsAside = (n: HTMLElement | null, x = 0, size = 0): void => {
     const row = n && !touchLook() ? n.closest('.lc-row')?.closest('.lc-tray')?.querySelector<HTMLElement>('.lc-tabs') : null;
-    // (Where the hand is over the row: the bar itself comes to its place in a moment, and the row with it.)
-    const left = row?.getBoundingClientRect().left ?? 0, key = row ? `${Math.round(x - left)}|${row.clientWidth}` : '';
-    if (key === asideKey) return;
-    asideKey = key;
-    const was = aside;
-    aside = null;
-    if (was) was.style.marginLeft = '';
-    if (!row) return;
-    // (Laid out as without a push: the last one gone at once, not still sliding away as the tabs are measured.)
-    if (was) {
-      was.style.transition = 'none';
-      void was.offsetLeft;
-      was.style.transition = '';
+    const tabs = row ? [...row.querySelectorAll<HTMLElement>('.lc-tab')].filter((b) => b.offsetWidth > 0) : [];
+    let from = tabs.length, push = 0;
+    if (row && tabs.length) {
+      const last = tabs[tabs.length - 1]!, base = last.offsetParent === row ? 0 : row.offsetLeft, at = (b: HTMLElement): number => b.offsetLeft - base;
+      const mid = x - row.getBoundingClientRect().left;
+      const hit = tabs.findIndex((b) => at(b) + b.offsetWidth - TAB_PAD > mid - size / 2 && at(b) + TAB_PAD < mid + size / 2);
+      const by = hit < 0 ? 0 : Math.ceil(mid + size / 2 - at(tabs[hit]!));
+      if (by > 0 && at(last) + last.offsetWidth + by <= row.clientWidth) [from, push] = [hit, by];
     }
-    const from = x - left - size / 2, to = x - left + size / 2;
-    const tabs = [...row.querySelectorAll<HTMLElement>('.lc-tab')].filter((b) => b.offsetWidth > 0), last = tabs[tabs.length - 1];
-    const base = last?.offsetParent === row ? 0 : row.offsetLeft, at = (b: HTMLElement): number => b.offsetLeft - base;
-    const hit = tabs.find((b) => at(b) + b.offsetWidth - TAB_PAD > from && at(b) + TAB_PAD < to);
-    if (!hit || !last) return;
-    const push = Math.ceil(to - at(hit));
-    if (push <= 0 || at(last) + last.offsetWidth + push > row.clientWidth) return;
-    hit.style.marginLeft = `${push}px`;
-    aside = hit;
+    // (The same but for a pixel or two: the bar and the hand breathe.)
+    if (aside.length === tabs.length - from && aside[0] === tabs[from] && Math.abs(push - pushed) < 3) return;
+    const now = tabs.slice(from);
+    for (const b of aside) if (!now.includes(b)) b.style.translate = '';
+    for (const b of now) b.style.translate = `${push}px`;
+    [aside, pushed] = [now, push];
   };
   const handAt = (n: HTMLElement, r0: DOMRect): void => {
     const r = stillBox(n);
