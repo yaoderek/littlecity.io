@@ -13,6 +13,24 @@
   ],
   "cards": [
     {
+      "id": "sea-50",
+      "title": "Wrecks give you things",
+      "area": "World & sea",
+      "ref": "Sea 50",
+      "state": "building",
+      "what": "Nets, sails, guns, treasure maps, and rare finds the Shop never sells, instead of just gold and Blocks.",
+      "links": []
+    },
+    {
+      "id": "fight-44",
+      "title": "The Firecracker: a rocket ship",
+      "area": "Ships & fleet",
+      "ref": "Fighting 44",
+      "state": "building",
+      "what": "A red and gold ship with a rack of rockets. Click to launch one and fly it, like the submarine's missile.",
+      "links": []
+    },
+    {
       "id": "world-23",
       "title": "A sea full of places",
       "area": "World & sea",
