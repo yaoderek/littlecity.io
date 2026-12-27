@@ -80,8 +80,8 @@ export const FLEET = {
    * let her go and hold their fire, unless she struck one in the last `stung` seconds.
    */
   lighter: 0.5,
-  /** (Fighting 46) How much longer the walls' ships take to lay and load than their kind: the city's guns fire at her too. */
-  slower: 1.5,
+  /** (Fighting 46) How much longer the walls' ships take to lay and load than their kind (and each ball of theirs does a hit less): the city's guns fire at her too. */
+  slower: 1.25,
   follow: 84,
   stung: 8,
   /** (Fighting 46) The walls' ships' pace on their way to her once the city has called them, of their own. */
@@ -209,7 +209,7 @@ export function hullOfIron(kind: IronKind): { long: number; beam: number; mid: n
   return { long: bow - stern, beam: (2 * rig.halfBeam + 0.06) * k.scale, mid: (bow + stern) / 2 };
 }
 
-const slowed = (a: Required<FoeArms>): Required<FoeArms> => ({ ...a, wait: a.wait * FLEET.slower, reload: a.reload * FLEET.slower });
+const slowed = (a: Required<FoeArms>): Required<FoeArms> => ({ ...a, wait: a.wait * FLEET.slower, reload: a.reload * FLEET.slower, power: a.power - 1 });
 const WALL_ARMS: Record<IronKind, Required<FoeArms>> = { ironclad: slowed(FLEET.kinds.ironclad.arms), turret: slowed(FLEET.kinds.turret.arms) };
 /** (Fighting 46) A ship's hits: the walls' are lighter built, for they come two and two. */
 const hitsOf = (kind: IronKind, squadron: string): number => Math.round(FLEET.kinds[kind].hits * (squadron === PAIRED ? FLEET.lighter : 1));
