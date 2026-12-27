@@ -24,7 +24,8 @@ await page.addInitScript(() => {
     n[k] = 0;
     const make = p[`create${k}`], gone = p[`delete${k}`];
     p[`create${k}`] = function (...a) { n[k]++; return make.apply(this, a); };
-    p[`delete${k}`] = function (o) { if (o) n[k]--; return gone.call(this, o); };
+    // (Some are deleted twice, which does nothing: only what is still one is counted.)
+    p[`delete${k}`] = function (o) { if (o && this[`is${k}`](o)) n[k]--; return gone.call(this, o); };
   }
 });
 await page.goto(`${url}?empire=new&seed=7&ready=${flags.scene ?? 'earning-town'}`, { waitUntil: 'load', timeout: 200000 });
