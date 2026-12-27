@@ -400,7 +400,7 @@ export default defineRules<TownAttackBag, TownAttack>({
       s.t = 0;
       a.sunk++;
       claims.delete(s.id);
-      leaveWreck(ctx, s.x, s.z, ATTACK.prize[s.kind]);
+      leaveWreck(ctx, s.x, s.z, ATTACK.prize[s.kind], 'foe', s.kind === 'great' ? 'warship' : undefined);
       if (a.boat?.ship === s.id && a.boat.phase !== 'gone') a.boat = { ...a.boat, phase: 'gone', t: 0, empty: true };
       if (a.loot?.ship === s.id && !a.loot.end) won(s);
       ctx.emit('changed', null);

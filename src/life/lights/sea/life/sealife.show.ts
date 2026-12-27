@@ -25,7 +25,7 @@ import { rand } from '@/core/rand';
 import { contentOf } from '@/empire/lights/shared/content';
 import { drawnHullOf } from '@/empire/voyage/sailing';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import deck from '@/life/lights/sea/met/deck/deck.rules';

@@ -174,4 +174,12 @@ if __name__ == '__main__':
     for w in ('some roads', 'planned'): with49(f'{w}, before', w, True); with49(f'{w}, now', w)
     with49('some roads, sails 35%, before', before=True, sail=.35); with49('some roads, sails 35%, now', sail=.35)
     for m in DASH: with49(f'some roads, a dash of {m} min first', dash=m)
+    # (Sea 50) A wreck gives a thing: its gold is gone from what pays once, and what she finds she need not buy (by water: what
+    # the wrecks of it paid; the unlock and one piece of what they give, the half of it she would have bought in that stage).
+    print('\nSea 50. Wrecks that give things')
+    old = STAGES[:], ONCE, FIND
+    STAGES[:] = [(*s[:7], max(0, s[7] - f), s[8]) for s, f in zip(STAGES, (0, 325, 1550, 3700, 3700))]
+    ONCE = tuple(a - k for a, k in zip(ONCE, (200, 0, 1000, 0, 0))); FIND = tuple(a - k for a, k in zip(FIND, (40, 0, 80, 0, 0)))
+    with49('some roads, now'); with49('some roads, sails 35%, now', sail=.35)
+    STAGES[:], ONCE, FIND = old
     print('a first trip of five minutes:', round((sum(sailed(0)) - RAFT[0]) * 5 / 4 + 5 * PIECES * FLOATING[0]), 'gold (as it was:', round(sum(sailed(0)) * 5 / 4), '), and each area', AREA[0])

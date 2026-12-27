@@ -20,6 +20,8 @@ export interface FirstDraw {
   target: THREE.WebGLRenderTarget | null;
   /** Drawn with the depth reversed (the eye's passes). */
   reversed?: boolean;
+  /** (Platform 36) It can wait: the loader goes without it, and it is drawn in one of the frames after. */
+  later?: boolean;
 }
 
 export interface FirstDraws {
@@ -27,8 +29,10 @@ export interface FirstDraws {
   add(draws: readonly FirstDraw[]): void;
   /** Draws the next one that is linked. Call once a frame, before what the frame draws on the page. Whether all are drawn. */
   step(): boolean;
-  /** Whether all are drawn. */
-  done(): boolean;
+  /** Whether one that cannot wait is linked, to be drawn now. */
+  ready(): boolean;
+  /** Whether all are drawn; `needed`: all that cannot wait. */
+  done(needed?: boolean): boolean;
 }
 
 type Drawer = Pick<THREE.WebGLRenderer, 'compileAsync' | 'getRenderTarget' | 'setRenderTarget' | 'render'> & { state: { buffers: { depth: { setReversed(on: boolean): void } } } };
@@ -49,7 +53,7 @@ export function createFirstDraws(renderer: Drawer): FirstDraws {
       renderer.setRenderTarget(was);
     },
     step() {
-      const i = waiting.findIndex((w) => w.linked);
+      const needed = waiting.findIndex((w) => w.linked && !w.draw.later), i = needed >= 0 ? needed : waiting.findIndex((w) => w.linked);
       if (i < 0) return waiting.length === 0;
       const { draw } = waiting.splice(i, 1)[0]!;
       const was = renderer.getRenderTarget(), depth = renderer.state.buffers.depth;
@@ -60,6 +64,7 @@ export function createFirstDraws(renderer: Drawer): FirstDraws {
       renderer.setRenderTarget(was);
       return waiting.length === 0;
     },
-    done: () => waiting.length === 0,
+    ready: () => waiting.some((w) => w.linked && !w.draw.later),
+    done: (needed = false) => (needed ? waiting.every((w) => w.draw.later) : waiting.length === 0),
   };
 }

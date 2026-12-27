@@ -328,7 +328,8 @@ void main(){
   float k = texture(tField, (at - uField.xy) / ${FIELD.toFixed(1)}).x;
   k = (0.6 * smoothstep(0.1, 0.36, k) + 0.4 * smoothstep(0.36, 0.66, k)) * uField.z;
 #ifdef PERSP
-  k *= 1.0 - smoothstep(160.0, 420.0, z);
+  // (As far off as it looks: a narrow lens stands far back, see skyAway in ./shaders/composite.ts.)
+  k *= 1.0 - smoothstep(160.0, 420.0, z * min(1.0, length(uUp) / 0.36));
 #endif
   if (k < 0.004) discard;
   // (Laid on as a wash: what it falls on, times a blue.)
@@ -371,6 +372,8 @@ export interface AirClouds {
   ready(renderer: THREE.WebGLRenderer, camera: THREE.Camera, v: AirView, sky: AirSky, told: AirTold): void;
   /** Over the page as it is. */
   lay(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void;
+  /** (Platform 37) The page's context came back: their shapes are drawn again. */
+  restored(): void;
   /** (For tools) How deep in one the eye is, and how many cards were drawn. */
   now(): { inside: number; cards: number; body: V3 | null };
   dispose(): void;
@@ -380,6 +383,8 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   const clouds = strewn(), hung = new Map<AirTold['heads'], Cloud[][]>();
   const shapes = new THREE.WebGLRenderTarget(1024, 512, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false, stencilBuffer: false, colorSpace: THREE.NoColorSpace });
   let made = 0;
+  /** Whether the shapes' shader is linked; null: not yet asked for. */
+  let linked: boolean | null = null;
 
   // The field from above, for the shadows: each card a ragged oval along the wind.
   const N = 256, field = new Uint8Array(N * N);
@@ -526,11 +531,21 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
         { name: 'air close', scene: still(mesh(one, nearMat, 0), mesh(o.screen, whiteMat, 1)), target: half },
       ];
     },
+    restored: () => void (made = 0),
     now: () => ({ inside, cards: farther.g.instanceCount + nearer.g.instanceCount, body }),
     ready(renderer, camera, v, sky, told) {
       times = 0;
       if (made < TILES) {
-        // (One shape a frame.)
+        // (One shape a frame, (Platform 36) once its shader is linked: the start stood half a second waiting for it here.)
+        if (linked === null) {
+          linked = false;
+          const done = (): void => void (linked = true);
+          const bound = renderer.getRenderTarget();
+          renderer.setRenderTarget(shapes);
+          renderer.compileAsync(shaping, camera).then(done, done);
+          renderer.setRenderTarget(bound);
+        }
+        if (!linked) return;
         const was = renderer.getRenderTarget(), auto = renderer.autoClear;
         renderer.autoClear = false;
         u.uTile.value = made;

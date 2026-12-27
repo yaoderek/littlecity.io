@@ -7,36 +7,35 @@
 //                water; its colour on hulls and walls (src/render/blasts.ts `fire`). The colours are the next each time
 //   people       near it on land they look up, wave and cheer
 //
-// One shell's things are a fixed number of each, made once and kept while she steers.
+// One shell's things are a fixed number of each, made once by colour and kept while any is wanted. (Fighting 44) The Firecracker's
+// come one on another: SHELL.up of them are open at once at most, each in colours of its own.
 
 import { SEA_Y } from '@/core/grid';
 import { rand } from '@/core/rand';
-import { contentOf } from '@/empire/lights/shared/content';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { crowdOf } from '@/life/doors/table';
-import { empireOf } from '@/life/lights/empire';
 import { hitAt, splashAt, warmHits } from '@/life/lights/fighting/blast/hit';
 import { inSolid } from '@/life/lights/fighting/blast/solid';
 import { loopAt, soonAt, soundAt } from '@/life/lights/sound/hooks';
 import { mischiefOf } from '@/life/mischief/director';
 import { smokeMesh } from '@/life/mischief/meshes';
 import { fly, place } from '@/life/motion/pose';
-import { phoneSized } from '@/life/quality';
+import { fewer } from '@/life/quality';
 import { blastPicture, setBlast, type BlastPicture } from '@/render/blasts';
 import { rgb } from '@/style/damage';
 import { Fx } from '../acts/gun.show';
 import { noseOf } from '../missile/flight';
 import { flownOn, type Flown } from '../missile/pilot';
 import { petalMesh, rocketMesh, starletMesh } from './art';
-import fireworkRules, { FIREWORK } from './firework.rules';
-import { takeBursts, type Burst } from './told';
-import { RIDE, SHELLS } from './tune';
+import { FIREWORK } from './firework.rules';
+import { takeBursts, takeWanted, type Burst } from './told';
+import { RIDE, SHELLS, TUBE, TUBED } from './tune';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The shell: how many petals, of its heart, of the crackle; how far each goes (columns); how long it all takes (seconds). */
-const SHELL = { petals: 104, heart: 40, crackle: 84, r: 9.2, inner: 4.4, life: 5.4, embers: 2.6 } as const;
+const SHELL = { petals: 104, heart: 40, crackle: 84, r: 9.2, inner: 4.4, life: 5.4, embers: 2.6, up: 4, kept: 4 } as const;
 /** Its tail: sparks alive at most, how many a second, how long each lives; puffs of smoke. */
 const TAIL = { most: 150, rate: 210, life: 0.7, puffs: 40, every: 1.1, stay: 2.2 } as const;
 /** How far its light reaches, at the burst and in flight (columns). */
@@ -47,7 +46,7 @@ const SIZE = 0.95;
 
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; born: number; size: number }
 interface Puff { h: InstanceHandle; x: number; y: number; z: number; born: number; turn: number }
-interface Shell { b: Burst; look: number; t: number; y: number; rings: number; cracked: boolean }
+interface Shell { b: Burst; look: number; t: number; y: number; rings: number; size: number }
 interface State {
   stage: LifeStage;
   fx: Fx;
@@ -60,8 +59,11 @@ interface State {
   puffed: number;
   /** By shell look: its petals, its heart, its crackle and its embers. */
   made: Map<number, InstanceHandle[][]>;
-  making: { look: number; todo: [number, () => MeshData][] } | null;
-  shell: Shell | null;
+  making: { look: number; todo: [number, () => MeshData][] }[];
+  /** Open now, the newest last. */
+  shells: Shell[];
+  /** (Fighting 44) Seconds what is made is kept for one that is on its way up. */
+  waits: number;
   picture: BlastPicture;
   up: boolean;
   clock: number;
@@ -69,7 +71,7 @@ interface State {
 }
 
 const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const few = (n: number): number => (phoneSized() ? Math.ceil(n * 0.6) : n);
+const few = (n: number): number => (fewer() ? Math.ceil(n * 0.6) : n);
 const spread = (i: number, n: number): [number, number, number] => {
   const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963;
   return [Math.cos(a) * r, y, Math.sin(a) * r];
@@ -78,21 +80,40 @@ const lookOf = (n: number): number => (((n - 1) % SHELLS.length) + SHELLS.length
 
 /** What a shell of this look wants, to be made a few a frame. */
 function wants(st: State, look: number): void {
-  if (st.made.has(look) || st.making?.look === look) return;
+  if (st.made.has(look)) return;
   const row = (n: number, k: number, mesh: () => MeshData): [number, () => MeshData][] => Array.from({ length: few(n) }, () => [k, mesh]);
   st.made.set(look, [[], [], [], []]);
   let turn = 0; // (One petal in four is of the third colour.)
-  st.making = { look, todo: [...row(SHELL.petals, 0, () => petalMesh(look, turn++ % 4 === 3 ? 2 : 0)), ...row(SHELL.heart, 1, () => petalMesh(look, 1)), ...row(SHELL.crackle, 2, () => starletMesh(look, 2)), ...row(SHELL.petals, 3, () => petalMesh(look, 0))] };
+  st.making.push({ look, todo: [...row(SHELL.petals, 0, () => petalMesh(look, turn++ % 4 === 3 ? 2 : 0)), ...row(SHELL.heart, 1, () => petalMesh(look, 1)), ...row(SHELL.crackle, 2, () => starletMesh(look, 2)), ...row(SHELL.petals, 3, () => petalMesh(look, 0))] });
 }
-function make(st: State, most: number): void {
-  const w = st.making;
-  if (!w) return;
-  const rows = st.made.get(w.look)!;
-  for (let i = 0; i < most && w.todo.length; i++) {
-    const [k, mesh] = w.todo.pop()!;
-    rows[k]!.push(st.stage.spawnMesh(mesh(), HIDDEN));
+function make(st: State, most: number, look?: number): void {
+  for (let i = 0; i < most; ) {
+    const w = look === undefined ? st.making[0] : st.making.find((q) => q.look === look);
+    if (!w) return;
+    const rows = st.made.get(w.look)!;
+    for (; i < most && w.todo.length; i++) {
+      const [k, mesh] = w.todo.pop()!;
+      rows[k]!.push(st.stage.spawnMesh(mesh(), HIDDEN));
+    }
+    if (!w.todo.length) st.making.splice(st.making.indexOf(w), 1);
   }
-  if (!w.todo.length) st.making = null;
+}
+const shut = (st: State, s: Shell): void => {
+  for (const row of st.made.get(s.look) ?? []) for (const h of row) h.setMatrix(HIDDEN);
+  st.shells.splice(st.shells.indexOf(s), 1);
+};
+/** The colours the n-th opens in: its own, if no shell is open in them; else others there are, or the oldest gives its up. */
+function freeLook(st: State, n: number): number {
+  const own = lookOf(n), open = (l: number): boolean => st.shells.some((s) => s.look === l);
+  if (!open(own) && (st.made.has(own) || st.made.size < SHELL.kept)) return own;
+  for (const l of st.made.keys()) if (!open(l)) return l;
+  if (st.shells.length >= SHELL.up) {
+    const look = st.shells[0]!.look;
+    shut(st, st.shells[0]!);
+    return look;
+  }
+  for (let k = 1; k < SHELLS.length; k++) if (!open(lookOf(n + k))) return lookOf(n + k);
+  return own;
 }
 
 /** Everyone near looks up at it: some wave, some clap, some cheer. */
@@ -111,22 +132,23 @@ function admired(st: State, b: Burst): void {
 }
 
 function bursts(st: State, b: Burst): void {
-  const look = lookOf(b.n);
+  const look = freeLook(st, b.n), size = b.size ?? 1;
   wants(st, look);
-  make(st, 999);
+  make(st, 999, look);
   // (Low over the water or on a wall it opens a little clear of it: a flower, not half of one.)
-  st.shell = { b, look, t: 0, y: Math.max(b.y, SEA_Y + 1.2), rings: 0, cracked: false };
-  soundAt(st.stage, 'firework-burst', { x: b.x, y: b.y, z: b.z });
-  soundAt(st.stage, 'firework-crackle', { x: b.x, y: b.y, z: b.z }, { wait: 0.95 });
+  const shell: Shell = { b, look, t: 0, y: Math.max(b.y, SEA_Y + 1.2), rings: 0, size };
+  st.shells.push(shell);
+  soundAt(st.stage, 'firework-burst', { x: b.x, y: b.y, z: b.z }, { gain: 0.5 + 0.5 * size });
+  soundAt(st.stage, 'firework-crackle', { x: b.x, y: b.y, z: b.z }, { wait: 0.95, gain: 0.5 + 0.5 * size });
   if (b.struck === 'sea') splashAt(st.fx, st.stage, b.x, b.z, 0.8);
   else if (b.struck === 'hull' || b.foe) hitAt(st.fx, st.stage, b.x, Math.max(b.y, SEA_Y + 0.6), b.z);
   if (b.at) mischiefOf(st.stage).blastNow([b.at.x, b.at.y, b.at.z], b.at.power);
-  else if (b.breaks && !inSolid(b.x + b.dir[0] * 0.4, b.y, b.z + b.dir[1] * 0.4) && !inSolid(b.x, b.y, b.z)) mischiefOf(st.stage).blastNow([b.x + b.dir[0] * 0.3, b.y, b.z + b.dir[1] * 0.3], FIREWORK.power);
+  else if (b.breaks && !inSolid(b.x + b.dir[0] * 0.4, b.y, b.z + b.dir[1] * 0.4) && !inSolid(b.x, b.y, b.z)) mischiefOf(st.stage).blastNow([b.x + b.dir[0] * 0.3, b.y, b.z + b.dir[1] * 0.3], b.power ?? FIREWORK.power);
   for (let i = 0; i < 4; i++) {
     const a = i * 2.4, late = 0.5 + i * 0.05;
     st.fx.play(`firework-mist${i % 3}`, () => smokeMesh(true, i % 3), 3, (t, m) => {
       const s = (0.9 + 1.7 * Math.sqrt(t)) * Math.min(1, t * 8) * Math.min(1, (1 - t) * 1.8);
-      place(b.x + Math.cos(a) * 1.3 * Math.sqrt(t), st.shell ? b.y + 0.5 + t * 0.9 + (i % 3) * 0.4 : b.y, b.z + Math.sin(a) * 1.3 * Math.sqrt(t), a, s, s * 0.8, s, m);
+      place(b.x + Math.cos(a) * 1.3 * Math.sqrt(t), b.y + 0.5 + t * 0.9 + (i % 3) * 0.4, b.z + Math.sin(a) * 1.3 * Math.sqrt(t), a, s, s * 0.8, s, m);
     }, late);
   }
   admired(st, b);
@@ -142,33 +164,29 @@ const drawn = (m: number[], wide: number, long: number): number[] => {
   return m;
 };
 
-function stepShell(st: State, dt: number): void {
-  const s = st.shell;
-  if (!s) return;
+function stepShell(st: State, s: Shell, dt: number): void {
   s.t += Math.min(dt, 0.05);
   const [petals, heart, crackle, embers] = st.made.get(s.look)! as [InstanceHandle[], InstanceHandle[], InstanceHandle[], InstanceHandle[]];
   const { x, z } = s.b, y = s.y, t = s.t;
-  if (t > SHELL.life) {
-    for (const h of [...petals, ...heart, ...crackle, ...embers]) h.setMatrix(HIDDEN);
-    st.shell = null;
-    return;
-  }
+  if (t > SHELL.life) return shut(st, s);
+  // (A smaller one has fewer petals, and thinner.)
+  const size = s.size, thin = 0.55 + 0.45 * size, bare = (i: number): boolean => size < 0.8 && i % 5 > 2;
   /** Where a petal is `at` seconds after the burst: thrown out hard, held by the air, then sinking. */
   const at = (w: readonly [number, number, number], far: number, q: number): [number, number, number] => {
     const out = far * (1 - Math.exp(-q * 2.7)), fall = 0.55 * q * q;
     return [x + w[0] * out, y + w[1] * out - fall, z + w[2] * out];
   };
   const streaks = (hs: InstanceHandle[], far: number, until: number, wide: number, lag: number, seed: string): void => hs.forEach((h, i) => {
-    if (t > until || t < 0.02) return h.setMatrix(HIDDEN);
-    const w = spread(i, hs.length), own = far * (0.9 + 0.16 * rand(i, seed)), a = at(w, own, t), b = at(w, own, Math.max(0, t - lag * (1 - 0.3 * Math.min(1, t))));
+    if (t > until || t < 0.02 || bare(i)) return h.setMatrix(HIDDEN);
+    const w = spread(i, hs.length), own = size * far * (0.9 + 0.16 * rand(i, seed)), a = at(w, own, t), b = at(w, own, Math.max(0, t - lag * (1 - 0.3 * Math.min(1, t))));
     if (a[1] < SEA_Y + 0.05) return h.setMatrix(HIDDEN);
     const dies = Math.min(1, (until - t) / 0.8);
     // (Slowing, its tail hangs down from it.)
-    const dx = a[0] - b[0], hangs = Math.min(1, Math.max(0, (t - 0.35) * 1.4)), dy = a[1] - b[1] - 1.9 * hangs, dz = a[2] - b[2], long = Math.hypot(dx, dy, dz) * (0.35 + 0.65 * dies);
+    const dx = a[0] - b[0], droop = 1.9 * size, hangs = Math.min(1, Math.max(0, (t - 0.35) * 1.4)), dy = a[1] - b[1] - droop * hangs, dz = a[2] - b[2], long = Math.hypot(dx, dy, dz) * (0.35 + 0.65 * dies);
     // (Near its end each winks, not all at once.)
     const wink = dies < 1 && (i * 7 + Math.floor(t * 18)) % 4 === 0 ? 0.35 : 1;
     fly(a[0], a[1], a[2], Math.atan2(dx, dz), Math.atan2(dy, Math.hypot(dx, dz)), 0, 1, st.m);
-    h.setMatrix(drawn(st.m, wide * (0.72 + 0.28 * Math.min(1, t * 2)) * (1 - 0.4 * hangs) * (0.45 + 0.55 * dies) * wink, Math.max(wide, long)));
+    h.setMatrix(drawn(st.m, wide * thin * (0.72 + 0.28 * Math.min(1, t * 2)) * (1 - 0.4 * hangs) * (0.45 + 0.55 * dies) * wink, Math.max(wide, long)));
     h.setParams(1);
   });
   streaks(petals, SHELL.r, 2.9, 0.3, 0.8, 'petal');
@@ -177,7 +195,7 @@ function stepShell(st: State, dt: number): void {
   crackle.forEach((h, i) => {
     const q = (t - 1.1 - 1.3 * rand(i, 'when')) / 0.26;
     if (q < 0 || q > 1) return h.setMatrix(HIDDEN);
-    const w = spread(i, crackle.length), p = at(w, SHELL.r * (0.55 + 0.6 * rand(i, 'far')), 1.6), k = 1.5 * Math.sin(Math.PI * Math.sqrt(q));
+    const w = spread(i, crackle.length), p = at(w, size * SHELL.r * (0.55 + 0.6 * rand(i, 'far')), 1.6), k = 1.5 * thin * Math.sin(Math.PI * Math.sqrt(q));
     if (p[1] < SEA_Y + 0.2) return h.setMatrix(HIDDEN);
     h.setMatrix(fly(p[0], p[1], p[2], i, i * 0.7, 0, k, st.m));
     h.setParams(1);
@@ -185,8 +203,8 @@ function stepShell(st: State, dt: number): void {
   // The embers: each petal's end, sinking slowly, swaying, going out over the water or on it.
   embers.forEach((h, i) => {
     const q = t - 2.4, ends = SHELL.embers * (0.65 + 0.5 * rand(i, 'ember'));
-    if (q < 0 || q > ends || i % 3 === 2) return h.setMatrix(HIDDEN);
-    const p = at(spread(i, embers.length), SHELL.r * (0.9 + 0.16 * rand(i, 'petal')), 2.4), down = p[1] - 1.15 * q - 0.35 * q * q;
+    if (q < 0 || q > ends || i % 3 === 2 || bare(i)) return h.setMatrix(HIDDEN);
+    const p = at(spread(i, embers.length), size * SHELL.r * (0.9 + 0.16 * rand(i, 'petal')), 2.4), down = p[1] - 1.15 * q - 0.35 * q * q;
     if (down < SEA_Y + 0.03) {
       h.setMatrix(HIDDEN);
       if (s.rings < 7 && down > SEA_Y - 0.12 && i % 4 === 0) {
@@ -204,7 +222,7 @@ function stepShell(st: State, dt: number): void {
 
 /** Its light: on her deck while the fuse spits, on what it flies past, and the burst's colour on hulls and walls. */
 function shine(st: State, o: Flown | null, dark: number): void {
-  const s = st.shell, p = st.picture;
+  const s = st.shells.at(-1), p = st.picture;
   const f = o && o.phase !== 'blast' ? o.f : null;
   if (!s && !f) {
     if (st.up) setBlast(null);
@@ -216,10 +234,10 @@ function shine(st: State, o: Flown | null, dark: number): void {
     const t = s.t, [r, g, b] = rgb(SHELLS[s.look]![t > 1.15 && t < 2.4 ? 2 : 0]!);
     // (It swells, burns, sinks; the crackle flutters.)
     const k = t < 0.1 ? t / 0.1 : t < 1.05 ? 1 - 0.45 * ((t - 0.1) / 0.95) : t < 2.3 ? 0.5 + (lessMotion() ? 0 : 0.16 * Math.sin(t * 41) * Math.sin(t * 17)) : Math.max(0, 0.45 * (1 - (t - 2.3) / 1.6));
-    Object.assign(p.fire, { x: s.b.x, y: s.y, z: s.b.z, k: k * day * 1.5, reach: LIT.burst });
+    Object.assign(p.fire, { x: s.b.x, y: s.y, z: s.b.z, k: k * day * 1.5 * s.size, reach: LIT.burst * (0.4 + 0.6 * s.size) });
     p.fire.tint = [0.25 + (0.75 * r) / 255, 0.25 + (0.75 * g) / 255, 0.25 + (0.75 * b) / 255];
     // (A star of light as it opens; where less is to move, none.)
-    const q = t / 0.26, star = lessMotion() || q >= 1 ? 0 : 5.2 * Math.sin(Math.PI * Math.sqrt(q));
+    const q = t / 0.26, star = lessMotion() || q >= 1 ? 0 : 5.2 * s.size * Math.sin(Math.PI * Math.sqrt(q));
     Object.assign(p.flash, { x: s.b.x, y: s.y, z: s.b.z, star, turn: s.b.n * 0.7 });
   } else if (f) {
     Object.assign(p.fire, { x: f.x, y: f.y, z: f.z, k: day * (0.62 + 0.1 * Math.sin(st.clock * 37) + 0.07 * Math.sin(st.clock * 71)), reach: LIT.flight });
@@ -238,13 +256,18 @@ export default defineSystem<State>({
     // (Its light's shaders are built behind the loader: its first burst costs no long frame.)
     const picture = blastPicture(0, 0, 0);
     setBlast(picture);
-    return { stage: ctx.stage, fx: new Fx(ctx.stage), of: null, body: null, sparks: [], nextSpark: 0, owed: 0, puffs: [], puffed: 0, made: new Map(), making: null, shell: null, picture, up: false, clock: 0, m: [...HIDDEN] };
+    return { stage: ctx.stage, fx: new Fx(ctx.stage), of: null, body: null, sparks: [], nextSpark: 0, owed: 0, puffs: [], puffed: 0, made: new Map(), making: [], shells: [], waits: 0, picture, up: false, clock: 0, m: [...HIDDEN] };
   },
   update(st, dt, signals) {
     const flown = flownOn(st.stage), o = flown?.kind === 'firework' ? flown : null;
     for (const b of takeBursts(st.stage)) bursts(st, b);
-    if (!o && !st.of && !st.shell && !st.puffs.length && !st.fx.count && !st.up) return;
+    for (const n of takeWanted(st.stage)) {
+      st.waits = 4;
+      if (st.made.size < SHELL.kept) wants(st, lookOf(n));
+    }
+    if (!o && !st.of && !st.shells.length && st.waits <= 0 && !st.puffs.length && !st.fx.count && !st.up) return;
     st.clock += dt;
+    st.waits -= dt;
     st.fx.step(dt);
     const f = o && o.phase !== 'blast' ? o.f : null;
     if (o && o !== st.of) {
@@ -252,18 +275,17 @@ export default defineSystem<State>({
       st.puffed = 0;
       st.owed = 0;
       warmHits(st.fx);
-      const e = empireOf(st.stage);
-      wants(st, lookOf((e && contentOf(e, fireworkRules)?.flown) || 1));
+      wants(st, lookOf(o.n));
       for (const g of ['firework', 'crew'] as const) soonAt(st.stage, g);
-      soundAt(st.stage, 'firework-fuse', { x: o.f.x, y: o.f.y, z: o.f.z });
+      if (!o.tube) soundAt(st.stage, 'firework-fuse', { x: o.f.x, y: o.f.y, z: o.f.z });
     }
-    if (o) make(st, 14);
+    if (o || st.making.length) make(st, 14);
     if (o?.phase === 'flight' && o.t - dt <= 0) soundAt(st.stage, 'firework-up');
     // The rocket: stood on its stick at the rail, nose up, shaking as it spits; then flown.
     if (f && o) {
-      const n = noseOf(f), waits = o.phase === 'breath', yaw = (f.heading * Math.PI) / 180 + Math.PI, shake = waits && !lessMotion() ? 0.03 * Math.min(1, o.t / RIDE.breath) : 0;
+      const n = noseOf(f), waits = o.phase === 'breath', yaw = (f.heading * Math.PI) / 180 + Math.PI, shake = waits && !o.tube && !lessMotion() ? 0.03 * Math.min(1, o.t / RIDE.breath) : 0;
       st.body ??= st.stage.spawnMesh(rocketMesh(), HIDDEN);
-      st.body.setMatrix(fly(f.x + shake * Math.sin(st.clock * 67), f.y, f.z + shake * Math.sin(st.clock * 59), yaw, (f.pitch * Math.PI) / 180, waits ? 0 : f.bank + 0.5 * Math.sin(f.age * 9), SIZE, st.m));
+      st.body.setMatrix(fly(f.x + shake * Math.sin(st.clock * 67), f.y, f.z + shake * Math.sin(st.clock * 59), yaw, (f.pitch * Math.PI) / 180, waits ? 0 : f.bank + 0.5 * Math.sin(f.age * 9), waits && o.tube ? TUBED + (SIZE - TUBED) * Math.min(1, o.t / TUBE.breath) : SIZE, st.m));
       // Its sparks: spat out behind, falling, a few flying wide.
       st.owed += dt * few(TAIL.rate) * (waits ? 0.35 : f.boosting ? 1.4 : 1);
       while (st.owed >= 1) {
@@ -323,10 +345,10 @@ export default defineSystem<State>({
       p.h.setMatrix(place(p.x, p.y + age * 0.35, p.z, p.turn * 1.7, s, s, s, st.m));
     }
     st.puffs.length = kept;
-    stepShell(st, dt);
+    for (const s of [...st.shells]) stepShell(st, s, dt);
     shine(st, o, 1 - signals.time.light);
     // The view home and the last ember out: all of it is let go but her own next.
-    if (!o && !st.shell && !alive && !kept) {
+    if (!o && !st.shells.length && st.waits <= 0 && !alive && !kept) {
       st.of = null;
       release(st);
     }
@@ -343,7 +365,7 @@ export default defineSystem<State>({
 function release(st: State): void {
   for (const rows of st.made.values()) for (const row of rows) for (const h of row) h.release();
   st.made.clear();
-  st.making = null;
+  st.making = [];
   for (const q of st.sparks) q?.h.release();
   st.sparks = [];
   st.body?.release();

@@ -11,6 +11,7 @@
 //
 // Its bag (`state.content.afloat`): the squares taken from, each with which of its pieces (a bit each) and when.
 
+import { GEAR_FX, hasRare } from '@/empire/lights/sea/gear';
 import { AFLOAT, at, stageOf } from '@/empire/lights/sea/pay';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
@@ -192,7 +193,7 @@ export default defineRules<AfloatBag, Afloat>({
         near = near.filter((q) => !got.includes(q));
         for (const { id, n, piece } of got) {
           bag.took[id] = [(bag.took[id]?.[0] ?? 0) | (1 << n), Math.floor(s.played)];
-          const gold = coin(ctx, piece.x, piece.z, Math.max(1, at(AFLOAT, stageOf(s, piece.x, piece.z)) * SHARE[piece.what]));
+          const gold = coin(ctx, piece.x, piece.z, Math.max(1, at(AFLOAT, stageOf(s, piece.x, piece.z)) * SHARE[piece.what] * (hasRare(s.content.shop, 'luckycoin') ? GEAR_FX.luckycoin : 1)));
           taken = [...taken.slice(-7), { piece, gold }];
         }
         ctx.emit('changed', null);

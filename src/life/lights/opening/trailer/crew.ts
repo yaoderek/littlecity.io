@@ -47,7 +47,7 @@ const lampM = (b: BoatPose, props: Props, mm: M4, fore: number): M4 => {
   return pose(h[0], h[1], h[2], b.yaw, 0, 0.12 * Math.sin(b.at[0] * 3));
 };
 export function drawBoat(ink: InkStage, props: Props, b: BoatPose, t: number, o: ThingOpts = {}): M4 {
-  const m = boatM(b), B = props.boat, mm = mastM(b, props, m), fill = (b.fill ?? 1) * (1 + 0.07 * Math.sin(Math.floor(t * 12) * 1.9)), up = B.at.sailAt[1] - B.at.mastAt[1], fore = B.at.sailAt[2] - B.at.mastAt[2], fall = b.fall ?? 0;
+  const m = boatM(b), B = props.boat, mm = mastM(b, props, m), fill = (b.fill ?? 1) * (1 + 0.07 * Math.sin(t * 13)), up = B.at.sailAt[1] - B.at.mastAt[1], fore = B.at.sailAt[2] - B.at.mastAt[2], fall = b.fall ?? 0;
   ink.things([[B.hull, m], [B.mast, mm], [B.sail, mul(mm, pose(0, up, fore, -fall * 1.25, 0, 0, [1, 1 - 0.45 * fall, Math.max(0.05, fill)]))], [B.lamp, lampM(b, props, mm, fore)]], { glow: [1, 0.86, 0.45], ...o });
   if (!b.none) (b.up ? props.up : props.two).forEach((p, i) => ink.things([[p, mul(m, pose(props.seats[i]![0], b.up ? 0.08 : props.seats[i]![1], props.seats[i]![2] + (b.up ? 0.25 : 0), b.up ? 0.2 * i : 0))]], { ...o, inkAdd: 700 + i * 90 }));
   return m;

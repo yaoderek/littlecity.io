@@ -22,6 +22,8 @@ import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { setLifeFocus } from '@/life/focus';
 import { empireOf } from '@/life/lights/empire';
+import { aloft } from '@/life/lights/sea/glider/aloft';
+import { flownOn } from '@/life/lights/sea/missile/pilot';
 import { seaOf } from '@/life/lights/sea/show';
 import type { CameraPose, EyePose } from '@/render/api';
 import { eyeMatchingOrbit } from '@/render/eyecam';
@@ -434,6 +436,17 @@ function end(st: State): void {
   r.over.remove();
 }
 
+/** Ended where it broke: what it may no longer be able to put away itself is left, the rest given back. */
+function broken(st: State, r: Reel): void {
+  try {
+    r.playing?.close();
+  } catch {
+    // (told of already)
+  }
+  r.playing = null;
+  end(st);
+}
+
 /** The world is on the screen, and nothing else has the view: a film may begin. */
 function open(): boolean {
   if (document.hidden || document.querySelector('.lc-loading:not([data-state="done"])') || document.querySelector('[data-ui="opening-veil"]')) return false;
@@ -480,7 +493,17 @@ export default defineSystem<State>({
       end(st);
       return;
     }
-    if (r) return step(st, r, k, films, dt, signals);
+    if (r) {
+      try {
+        return step(st, r, k, films, dt, signals);
+      } catch (error) {
+        // (Platform 37) A film that breaks is over, and play is hers again: switched off with its film still up, this
+        // left the world standing still and her buttons away for good.
+        console.error(`films: '${r.film.id}' broke and is over`, error);
+        films.ended();
+        return broken(st, r);
+      }
+    }
     if (st.now) {
       const { film, at } = st.now;
       st.now = null;
@@ -499,6 +522,10 @@ export default defineSystem<State>({
       return;
     }
     if (!films.may) return;
+    // (Platform 37) Nor while she flies something herself, a missile, a rocket or the glider: a film took the view from her
+    // in mid-flight. It comes after, if it is still to come then.
+    const flown = flownOn(st.stage);
+    if ((flown && flown.phase !== 'blast') || aloft(k.empire)) return;
     for (const film of FILM_LIST) {
       if (!film.due || films.seen(film.id)) continue;
       const at = film.due(k);

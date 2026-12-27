@@ -139,32 +139,36 @@ def storm(st):
     swell(st, AT.sail, .8, .8, 0)
     blow(st, AT.sail, .85)
     ostinato(st, AT.sail, AT.bow, .2, .62)
-    ostinato(st, AT.bow, AT.speck, .2, .68)
-    ostinato(st, AT.speck, AT.bolt, .195, .76, tune=(0, 2, 7, 5, 4, 0), root=32, up=True)
-    # The horns have the tune: its long notes are the bow in the air, the speck, the lightning.
-    a, b, c, d = AT.sail, AT.bow, AT.speck, AT.bolt
+    ostinato(st, AT.bow, AT.bolt, .2, .7)
+    ostinato(st, AT.bolt, AT.speck + .6, .2, .72, tune=(0, 2, 7, 5, 4, 0), root=32, up=True)
+    # The horns have the tune: its long notes are the bow in the air, the lightning, and the whole sea with a speck on it.
+    a, b, c, d = AT.sail, AT.bow, AT.bolt, AT.speck
     s = (b - a) / 3
-    tune = [('C4', b - 2 * s, s), ('D4', b - s, s), ('G4', b, (c - b) * .5), ('F4', between(b, c, .5), (c - b) * .25), ('Eb4', between(b, c, .75), (c - b) * .25), ('C4', c, (d - c) * .5), ('D4', between(c, d, .5), (d - c) * .5), ('Bb4', d, .95)]
+    tune = [('C4', b - 2 * s, s), ('D4', b - s, s), ('G4', b, (c - b) * .5), ('F4', between(b, c, .5), (c - b) * .25), ('Eb4', between(b, c, .75), (c - b) * .25), ('C4', c, (d - c) * .5), ('D4', between(c, d, .5), (d - c) * .5), ('Bb4', d, 1.15)]
     for n, t, l in tune:
-        play(st, 'horns', t, n, l * .96, loud=.72, to=.82, gain=1.3, attack=.02, release=.15, part='tune')
+        play(st, 'horns', t, n, l * .96, loud=.72, to=.5 if t == d else .82, gain=1.3, attack=.02, release=.15, part='tune')
         play(st, 'violins', t, midi(n) + 12, l, loud=.6, to=.75, gain=.65, release=.12, part='tune high')
         play(st, 'violas', t, n, l, loud=.6, to=.75, gain=.5, release=.12, part='tune high')
     chord(st, 'trombones', b, ('C3', 'G3'), c - b - .1, loud=.42, to=.6, gain=.55)
     chord(st, 'trombones', c, ('Ab2', 'Eb3'), d - c - .05, loud=.5, to=.8, gain=.6)
     play(st, 'tuba', c, 'Ab1', d - c - .05, loud=.5, to=.8, gain=.7)
-    for t, z in ((b, .62), (c, .66)):
+    for t, z in ((b, .62), (d, .6)):
         hit(st, 'drum-hard', t, loud=z, rate=.85, gain=1.1)
-        play(st, 'timpani', t, 'C3' if t == b else 'Ab2', 2, loud=z, gain=1.2)
+        play(st, 'timpani', t, 'C3' if t == b else 'Eb3', 2, loud=z, gain=1.2)
     # Lightning.
-    swell(st, d, .7, .8, 2)
-    blow(st, d, .95, ('Eb2', 'Bb2', 'Eb3'), ('G3', 'Bb3', 'Eb4'), .85)
-    choir(st, d, ['Eb3', 'Bb3', 'G4', 'Bb4'], .8, 'ah', loud=.8, to=.5, gain=.7, attack=.05, release=.6)
-    chord(st, 'trumpets', d, ('Bb4', 'Eb5'), .7, loud=.7, to=.4, gain=.5)
+    swell(st, c, .7, .8, 2)
+    blow(st, c, .95, ('Ab1', 'Eb2', 'Ab2'), ('C4', 'Eb4', 'Ab4'), .6)
+    choir(st, c, ['Eb3', 'Ab3', 'C4', 'Eb4'], d - c - .05, 'ah', loud=.7, to=.75, gain=.6, attack=.05, release=.2)
+    chord(st, 'trumpets', c, ('Ab4', 'Eb5'), .6, loud=.7, to=.4, gain=.5)
+    # How small she is: all of them, wide open, and no drum under it.
+    choir(st, d, ['Eb3', 'Bb3', 'G4', 'Bb4'], 1.1, 'ah', loud=.8, to=.35, gain=.75, attack=.06, release=.7)
+    chord(st, 'trombones', d, ('Eb2', 'Bb2', 'Eb3'), 1.0, loud=.7, to=.25, gain=.7, release=.5)
+    chord(st, 'violins', d, ('G5', 'Bb5'), 1.1, loud=.6, to=.2, gain=.5, release=.6)
 
 
 def under(st):
     """The drums are gone. Something goes by beneath: the tune upside down, as low as they can play."""
-    a, u, e = AT.bolt + 1.0, AT.under, AT.eye
+    a, u, e = AT.speck + .9, AT.under, AT.eye
     play(st, 'basses', a, 'C2', e - a - .1, loud=.3, to=.6, gain=.7, attack=.4, release=.08)
     play(st, 'cellos-trem', u, 'Db2', e - u - .1, loud=.06, to=.65, gain=.6, attack=.5, release=.06)
     s = (e - u) / 8

@@ -13,7 +13,7 @@
 import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import type { InstanceHandle, LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import type { Fx } from '@/life/lights/sea/acts/gun.show';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
 import { angleDelta, clamp01, easeInOut, easeOut, glide, lerp } from '@/life/motion/ease';

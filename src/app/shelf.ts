@@ -20,6 +20,8 @@ export const UNREAD = Symbol('unread');
 export interface Shelf {
   /** The record, null when there is none, UNREAD when the browser could not say. */
   get(id: string): Promise<unknown>;
+  /** Whether there is one, without reading it (true when the browser could not say). */
+  has?(id: string): Promise<boolean>;
   /** `before`: the id what stood there is kept under. Without it the write is handed over at once (the page may be closing). */
   put(rec: EmpireRecord | (Record<string, unknown> & { id: string }), before?: string): Promise<boolean>;
 }
@@ -72,6 +74,13 @@ export async function openShelf(idb: IDBFactory | null | undefined = globalThis.
         return await twice(async (d) => (await request(d.transaction(STORE, 'readonly').objectStore(STORE).get(id))) ?? null);
       } catch {
         return UNREAD;
+      }
+    },
+    async has(id) {
+      try {
+        return (await twice(async (d) => request(d.transaction(STORE, 'readonly').objectStore(STORE).count(id)))) > 0;
+      } catch {
+        return true;
       }
     },
     async put(rec, before) {

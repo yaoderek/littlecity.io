@@ -44,4 +44,10 @@ ironclad. L launches it from the ship she steers, a button on phones; the ship a
 - Scenes: `glider` (Red Gate, guns), `glider-lift` (Red Harbour, no guns), `glider-night`.
 - Also: on phones the belt now sits above the next-ship button, which part 1's rocket button had covered.
 - `perf:edit` run in turns with the base commit: the same within the noise, both sometimes just over the 6 ms "look" budget.
-- Not checked: the sounds by ear, a real phone, a hand on the mouse, her ship sinking while she flies, whether the price is right.
+- Its blast (2026-12-27): the missile's own drawing, small (`fighting/blast/small/small.show.ts`): a flash, fire inside, smoke in
+  billows that rolls up and thins, earth and splinters, a scorch. The mortar's shells, town guns' and raiders' bombs and the
+  fire ship have it too. Shared files changed: `render/blasts.ts`, `render/blast-pass.ts`, mischief `blastNow(point, power, drawn)`.
+- What is said waits till she is down (`tag/passing.ts` `take`): the last alert and the last two lines.
+- Her ship sinks while she flies: she flies on, then takes the ship she came down on or the nearest with her; none left, she is
+  back in town.
+- Not checked: the sounds by ear, a real phone, a hand on the mouse, whether the price is right.

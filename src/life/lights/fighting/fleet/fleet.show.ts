@@ -148,6 +148,8 @@ function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
     if (st.seenBalls.has(b)) continue;
     st.seenBalls.add(b);
     shot = true;
+    // (Fighting 44) A rocket is ../../sea/firecracker/firecracker.show.ts's to draw.
+    if (b.rocket !== undefined) continue;
     warm(st);
     // From her rail on the side toward the foe.
     const dx = b.x - b.fromX, dz = b.z - b.fromZ, far = Math.hypot(dx, dz) || 1;
@@ -172,7 +174,7 @@ function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
     fl.h.setMatrix(place(fl.from.x + dx * u, fl.from.y + dy * u + arc(u) * high, fl.from.z + dz * u, 0, ball, ball, ball, st.m));
   }
   for (const fall of f.falls) {
-    if (st.seenFalls.has(fall)) continue;
+    if (st.seenFalls.has(fall) || fall.rocket) continue;
     st.seenFalls.add(fall);
     warm(st);
     st.fx.grown(fall.x, SEA_Y + (fall.hit ? 0.6 : 0), fall.z, () => {

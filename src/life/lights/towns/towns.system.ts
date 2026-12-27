@@ -23,7 +23,8 @@
 import { CELL_H, key as keyOf, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
-import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
+import { swellAt, type Swell } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { lifeFocus } from '@/life/focus';
 import { easeIn, easeInOut, easeOut, clamp01 } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';

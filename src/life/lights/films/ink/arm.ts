@@ -83,14 +83,14 @@ export function bent(line: readonly V3[], long: number, thick: number | ((o: num
 
 /**
  * An arm standing out of the sea, its tip curled: `look` 0 to 5, each bent its own way; `up` 0 to 1 how far it has come (it unrolls as it
- * comes); `sway`: a bend that runs up it, from root to tip.
+ * comes), `tip` how far its tip has, which is later; `sway`: how it bends, at a point of it (0 root to 1 tip).
  */
-export function standing(look: number, at: V3, yaw: number, tall: number, up: number, sway: number, ink: number): Bent {
+export function standing(look: number, at: V3, yaw: number, tall: number, up: number, sway: number | ((u: number) => number), ink: number, tip = up): Bent {
   const lean = [-0.35, 0.28, -0.12, 0.45, -0.5, 0.1][look % 6]!, roll = [4.6, 5.6, 3.6, 4.2, 5.2, 6.2][look % 6]!, wave = 0.5 + 0.4 * hash(look, 1), n = 44, l = (1.62 / n) * tall, c = Math.cos(yaw), s = Math.sin(yaw), line: V3[] = [];
   let x = 0, y = -0.12 * tall;
   const way: number[] = [];
   for (let j = 0; j <= n; j++) {
-    const u = j / n, a = lean * Math.sin(u * 3) * wave * 1.4 + (roll + 3.4 * (1 - up)) * Math.max(0, u - 0.5 * clamp(0.3 + up)) ** 2 * 3.2 * (1 + u) + sway * Math.sin(u * 3.4) * u;
+    const u = j / n, a = lean * Math.sin(u * 3) * wave * 1.4 + (roll + 3.4 * (1 - tip)) * Math.max(0, u - 0.5 * clamp(0.3 + tip)) ** 2 * 3.2 * (1 + u) + (typeof sway === 'number' ? sway : sway(u)) * Math.sin(u * 3.4) * u;
     way.push(a);
     line.push([at[0] + x * c, at[1] + y, at[2] - x * s]);
     x += Math.sin(a) * l;

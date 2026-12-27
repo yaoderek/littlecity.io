@@ -27,7 +27,8 @@ vec3 daySkyMist(vec3 c, float far, float night, vec3 dir, vec2 at, float cpp){
   float k = smoothstep(0.62, 0.95, dot(c, vec3(0.299, 0.587, 0.114)));
   vec3 lit = mix(puffLit(), skyLow(), 0.25), shade = mix(puffShade(), skyLow(), 0.45);
   // (Its far banks lie one behind another: long low billows, each lit along its top and in shade under it.)
-  float az = atan(dir.x, dir.z), dn = max(-dir.y, 0.0);
+  // (Folded: the angle jumps a whole turn at due one way, and stood there as a seam down the mist.)
+  float az = abs(atan(dir.x, dir.z)), dn = max(-dir.y, 0.0);
   float row = log2(dn + 0.012) * 3.4 + 0.9 * n2(vec2(az * 9.0, dn * 14.0)) + 0.35 * n2(vec2(az * 34.0, dn * 40.0 + 3.0));
   float bank = fract(row), some = 0.45 + 0.55 * n2(vec2(az * 5.0, floor(row) * 3.7));
   float fold = smoothstep(0.0, 0.12, bank) * (1.0 - smoothstep(0.12, 0.85, bank)) * some;
@@ -71,7 +72,7 @@ vec3 daySky(vec3 dir, float px, vec2 uv, vec2 step_){
   vec3 col = mix(skyLow(), skyMid(), smoothstep(0.0, 0.24, y));
   col = mix(col, skyTop(), smoothstep(0.14, 0.85, y));
   // (Washes laid by a wide brush.)
-  col *= 1.0 + 0.035 * (n2(vec2(az * 5.0, y * 16.0)) - 0.5) + 0.02 * (n2(vec2(az * 17.0, y * 60.0)) - 0.5);
+  col *= 1.0 + 0.035 * (n2(vec2(abs(az) * 5.0, y * 16.0)) - 0.5) + 0.02 * (n2(vec2(abs(az) * 17.0, y * 60.0)) - 0.5);
   // The sun, low: its disc, its glow.
   float sunEl = mix(0.42, 0.13, uSkyWarm) - 0.22 * uSkyDim;
   vec2 s = vec2(uSunAz, sunEl), ds = vec2(mod(az - s.x + 3.14159, 6.28318) - 3.14159, el - s.y);

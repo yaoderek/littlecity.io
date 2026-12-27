@@ -426,7 +426,7 @@ export default defineRules<PairBag, RedPairs>({
           p.beaten = s.played;
           p.fight = false;
           bag.beaten++;
-          leaveWreck(ctx, b.x, b.z, { ...PAIRS.chest });
+          leaveWreck(ctx, b.x, b.z, { ...PAIRS.chest }, 'foe', 'warship');
           tell('beaten', id, b.pair, b.x, b.z);
           if (!bag.canvas) teach(b.x, b.z, shipsSeen(ctx).filter((o) => !goneOf(ctx, o.craft)));
           if (bag.mission === b.pair) bag.mission = null;

@@ -22,7 +22,7 @@ import type { Mat4Like } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { Fx, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
 import { seenOnScreen } from '@/life/lights/sea/eye';

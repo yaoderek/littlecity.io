@@ -50,6 +50,7 @@
 // unmoored (the squads set ashore of such a save are read and dropped). Balls in the air, reloads and her target are
 // not saved.
 
+import { SEA_Y } from '@/core/grid';
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
 import { atHelmOf, letHerGo, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, keepLead, leadCarried, slowFoe, strikeFoe, type Foe, type FoeHer, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
@@ -59,6 +60,7 @@ import { broadside as twoSided, furtherOf, reloadOf, SHIP_WAR } from '@/empire/l
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { CRAFT, SHIP_KINDS } from '@/empire/lights/sea/tuning';
+import { hasTubes } from '@/empire/lights/sea/boats';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { itemGuns } from '@/empire/lights/sea/items';
 import { Keeper, laneOf, PointWay, wayRound, withHulls, type Lane } from '@/empire/voyage/keepoff';
@@ -67,6 +69,8 @@ import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voya
 import { upHigh } from '../blast/aim-gun';
 import { raise, stopBall, type Stopped } from '../blast/arc';
 import { boxOfFoe, hullLeft } from '../duel/duel.rules';
+import { rackOf } from '../../sea/firecracker/rack.rules';
+import { fireworkOf, type FireworkDid } from '../../sea/firework/firework.rules';
 import { heldOf } from '../kraken/held';
 import { battleOf, dangersOf } from '../mate/danger';
 import { Mate, MATE } from '../mate/mate';
@@ -145,6 +149,12 @@ export const FOCUS = { reach: 50 } as const;
 
 export const FLEET_GUN = { reach: 19, arc: 35, flight: 1, reload: 3.6, own: FOE_HULL * Math.SQRT2 } as const;
 
+/**
+ * (Fighting 44) The Firecracker sends rockets from her own rack: one every so often while it lasts, a high slow arc led onto
+ * where the foe will be, wide by as much as `off`; it bursts this high over the water.
+ */
+export const FLEET_ROCKET = { every: 2.4, flight: 1.7, by: 0.035, off: 3.4, up: 1.3 } as const;
+
 /** (Lighthouses 08c) Her pace at the helm (columns a second) under which she lies to: her ships lay their ways round her. */
 const LYING = 0.5;
 
@@ -207,6 +217,8 @@ export interface FleetBall {
   lob?: number;
   /** (Lighthouses 11) What stood in its way: it bursts there. */
   stop?: Stopped;
+  /** (Fighting 44) A firework rocket, not a ball: which of hers it is, by its colours. */
+  rocket?: number;
 }
 
 export interface FleetFall {
@@ -217,6 +229,8 @@ export interface FleetFall {
   at: number;
   hit: boolean;
   stop?: Stopped;
+  /** (Fighting 44) A rocket's burst: its colours, and what it did. */
+  rocket?: { n: number; did: FireworkDid };
 }
 
 /** What happened, for the drawing: a ship going home, an order done. */
@@ -570,8 +584,11 @@ export default defineRules<FleetBag, Fleet>({
       if (hk && !out.includes(hk)) out.push(hk);
       return out;
     };
+    /** (Fighting 44) She fights with rockets from her deck, not guns. */
+    const tubed = (key: string): boolean => hasTubes(craftOfKey(key).kind);
+    const armed = (key: string): boolean => gunsOf(key) > 0 || (tubed(key) && !gone(key));
     const gunsOf = (key: string): number => {
-      if (gone(key)) return 0;
+      if (gone(key) || tubed(key)) return 0;
       // (Slice 05) Her guns' upgrades: one more a side a level (the dock card's).
       const more = levelsOf(s.sea?.up, craftUpKey(craftOfKey(key)));
       if (key === 'first') return gunsWith(rec(s.content.gun).fitted === true ? 1 : 0, more);
@@ -752,7 +769,7 @@ export default defineRules<FleetBag, Fleet>({
     };
     const strength = (k: string): number => {
       const h = hullLeft(ctx, craftOfKey(k));
-      return gunsOf(k) * 10 + (h ? h.of - h.hits : 0);
+      return (tubed(k) ? 4 : gunsOf(k)) * 10 + (h ? h.of - h.hits : 0);
     };
     /** Who leads now: kept while a fight is on near it, else chosen anew. Null: a hand on a helm, or no fight. */
     function leadNow(): string | null {
@@ -906,7 +923,7 @@ export default defineRules<FleetBag, Fleet>({
     }
     /** The foe this ship fights now (her target first), or null: no fight near her. */
     function fightFor(key: string, her: { x: number; z: number }, foes: Foe[]): Foe | null {
-      if (gunsOf(key) <= 0) return null;
+      if (!armed(key)) return null;
       const near = (f: Foe, r: number): boolean => f.taken < f.hits && hyp(f.x - her.x, f.z - her.z) <= r;
       const was = bag.out[key]?.order;
       // (Fighting 17) Her picked target first, while it lies within FOCUS.reach of her.
@@ -1208,7 +1225,23 @@ export default defineRules<FleetBag, Fleet>({
     const gearKey = (key: string): string => (key === 'first' ? 'first' : key.slice(key.lastIndexOf('-') + 1));
     /** (Sea 29) Each foe's part of a hit not yet struck by her fleet's heavy shot. */
     const parts = new Map<string, number>();
+    /** (Fighting 44) The next of her rockets at what she fights, or the nearest foe in reach: whichever way she lies. */
+    function sendRocket(key: string, at: { x: number; z: number; heading: number }, foes: Foe[], order: FleetOrder | null, t: number): void {
+      const slot = `${key}:tubes`, rack = rackOf(ctx), works = fireworkOf(ctx);
+      if (!rack || !works || (loaded.get(slot) ?? 0) > t + 1e-6) return;
+      const reach = FLEET_GUN.reach + furtherOf(craftOfKey(key).kind) + (powerOf(s, 'range') ?? 0);
+      const far = (f: Foe): number => hyp(f.x - at.x, f.z - at.z);
+      let foe = order?.kind === 'fire' ? foes.find((f) => f.id === order.foe && far(f) <= reach) : undefined;
+      if (!foe) for (const f of foes) if (f.taken < f.hits && far(f) <= (foe ? far(foe) : reach)) foe = f;
+      if (!foe || !rack.take(shipOf(key) as number)) return;
+      loaded.set(slot, t + FLEET_ROCKET.every);
+      const w = foeWas.get(foe.id), flight = FLEET_ROCKET.flight + far(foe) * FLEET_ROCKET.by;
+      const a = rand(seed, 'fleet', bag.shots, 'a') * Math.PI * 2, d = Math.sqrt(rand(seed, 'fleet', bag.shots, 'r')) * FLEET_ROCKET.off;
+      balls.push({ ship: key, foe: foe.id, fromX: at.x, fromZ: at.z, x: foe.x + (w?.vx ?? 0) * flight + Math.cos(a) * d, z: foe.z + (w?.vz ?? 0) * flight + Math.sin(a) * d, fired: t, lands: t + flight, rocket: works.tube() });
+      bag.shots++;
+    }
     function shoot(key: string, at: { x: number; z: number; heading: number }, foes: Foe[], order: FleetOrder | null, t: number): void {
+      if (tubed(key)) return sendRocket(key, at, foes, order, t);
       const guns = gunsOf(key);
       if (guns <= 0) return;
       // (Sea 29) Her long guns reach further.
@@ -1264,7 +1297,7 @@ export default defineRules<FleetBag, Fleet>({
       },
       inReach() {
         const mine = afloat()
-          .filter((k) => !gone(k) && gunsOf(k) > 0 && (k === helmKey() || bag.out[k]))
+          .filter((k) => !gone(k) && armed(k) && (k === helmKey() || bag.out[k]))
           .map((k) => ({ at: whereOf(k), more: furtherOf(craftOfKey(k).kind) }))
           .filter((p): p is { at: NonNullable<ReturnType<typeof whereOf>>; more: number } => !!p.at);
         return foesOf(ctx)
@@ -1290,7 +1323,7 @@ export default defineRules<FleetBag, Fleet>({
             following,
             lies: key === hk ? 'helm' : !o ? 'home' : o.moored ? (o.pier && bag.home && hyp(o.pier.x - bag.home.x, o.pier.z - bag.home.z) < FLEET.moor ? 'home' : 'moored') : following ? 'with' : 'sea',
             helm: key === hk,
-            guns: gunsOf(key),
+            guns: tubed(key) && !gone(key) ? (rackOf(ctx)?.most(shipOf(key) as number) ?? 0) : gunsOf(key),
           };
         });
       },
@@ -1633,7 +1666,7 @@ export default defineRules<FleetBag, Fleet>({
             } else {
               // No gun, an armed foe near: out of its reach. Else her station in the line (her not leading: she lies).
               let near: Foe | null = null, nd = Infinity;
-              if (gunsOf(key) === 0)
+              if (!armed(key))
                 for (const f of foes) {
                   const d = hyp(f.x - o.x, f.z - o.z);
                   if (f.armed && d < f.armed.reach + FLEET.keepOut && d < nd) [near, nd] = [f, d];
@@ -1694,6 +1727,14 @@ export default defineRules<FleetBag, Fleet>({
         for (const b of balls) {
           if (b.lands > t + 1e-9) {
             flying.push(b);
+            continue;
+          }
+          changed = true;
+          const did = b.rocket === undefined ? null : fireworkOf(ctx)?.burst({ x: b.x, y: SEA_Y + FLEET_ROCKET.up, z: b.z, struck: 'hull' }, 'alone');
+          if (did) {
+            falls.push({ ship: b.ship, foe: b.foe, x: b.x, z: b.z, at: b.lands, hit: did.foe !== null, rocket: { n: b.rocket!, did } });
+            // (Not her own hand's: her fleet's target stays what it was.)
+            for (const id of did.near) takenWas.set(id, foeById(ctx, id)?.taken ?? 0);
             continue;
           }
           const f = foeById(ctx, b.foe);

@@ -47,3 +47,7 @@ Send part 1 with the near sea first, with a strip of pictures of the moment, bef
 - Scene `new-area-far`: a galleon off Skerrywatch, among the Stacks.
 - **Gold on the water** (`src/life/lights/sea/afloat/`): barrels, crates, a rowboat adrift, a row of coins that leads round a shore to a crate. Sailed through, a thing is hers: its coins fly to the count, no key, no words. By the seed, more by coasts; something is in sight at any time but once in three hundred stretches of 24 seconds. Taken, it is back after eight minutes of play and only once she is 80 columns away. It took the place of the rafts that washed in and the driftwood log (whose one Block in five minutes is gone with it). Wreckage of a fight, castaways and the glint of a sunken find stay as they were; the sparkling shoal is the fishing's. Scene `gold-on-the-water`.
 - **Still to come:** one thing worth stopping for on each island.
+
+### Two mends (2026-12-27)
+- **Paid only for water she sailed:** an older save's areas go by her own track, and nothing is counted before her first sail (`ruins` said "1 area you had already sailed" with her boat still broken).
+- **Names on the maps** are laid together, by rank: none over another or over a mark.

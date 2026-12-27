@@ -29,6 +29,8 @@ interface State {
   near: boolean;
   /** (The town it was last looked for in.) */
   sought: ShapePlan | null;
+  /** Seconds it has been asked about. */
+  age: number;
 }
 
 /** Its bones: arches of their own tone, in its slot (null: it does not stand, or not as this tree is built). */
@@ -53,7 +55,7 @@ export default defineSystem<State>({
   id: 'lights.world-tree',
   // (Before the falls ../falling: what they ask of it is as this frame has it.)
   order: 46,
-  create: (ctx) => ({ stage: ctx.stage, shape: null, body: null, hollow: null, life: null, near: false, sought: null }),
+  create: (ctx) => ({ stage: ctx.stage, shape: null, body: null, hollow: null, life: null, near: false, sought: null, age: 0 }),
   sync(st, next) {
     st.shape = next.shape;
   },
@@ -64,7 +66,8 @@ export default defineSystem<State>({
     if (!slot) return;
     const [x0, z0] = slotBox(slot), far = away(x0 + C + 0.5, z0 + C + 0.5);
     if (!st.body) {
-      if (st.sought === shape || far > FIRST) return;
+      // (Platform 36) Not in the start's own frames, unless she opens beside it.
+      if (st.sought === shape || far > FIRST || ((st.age += dt) < 6 && far > KEEP)) return;
       st.sought = shape;
       const bones = bonesIn(shape);
       if (!bones) return;

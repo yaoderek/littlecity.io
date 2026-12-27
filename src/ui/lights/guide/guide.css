@@ -171,5 +171,5 @@
 .lc-tutor-tuck .lc-btn-icon { display: grid; place-items: center; width: 16px; height: 16px; }
 
 /* (Home 41) A tab steps aside for the hand (./index.ts tabsAside). */
-.lc-lights .lc-tab { transition: margin-left 0.25s ease; }
+.lc-lights .lc-tab { transition: translate 0.25s ease; }
 @media (prefers-reduced-motion: reduce) { .lc-lights .lc-tab { transition: none; } }

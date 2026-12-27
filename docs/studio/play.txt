@@ -1,12 +1,19 @@
 # The whole game
 ! start | A brand-new game from the start | NEW opening film. For sound, click while it is still loading (a click later skips the film).
-opening-film | NEW: just the opening film | The kraken takes the ship, the wave carries you home. 36 seconds. For sound, click while it is still loading (a click later skips it).
 first-launch | NEW: take the boat the second it's mended | The pointing hand is on it. Click any time, even mid-repair.
 set-sail | First time setting sail | The moment the first boat leaves home.
 open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+opening-film | NEW: the opening film, one single shot | From the lantern to your beach. For sound, click while it is still loading (a click later skips it).
+firecracker | NEW: the Firecracker, a rocket ship | Click to launch a rocket, WASD to fly it, click to burst it. Then the next.
+firecracker-night | NEW: the Firecracker by night | The same, with lanterns.
+firecracker-fleet | NEW: she fights by herself | She sends up rockets beside your fleet.
+wreck-net | NEW: your first wreck | Sail to it. The net comes up; E puts it on.
+wreck-warship | NEW: a warship's wreck | Guns, shot, mines or rockets.
+wreck-rare | NEW: a rare find | Something the Shop never sells.
+golden-town | NEW: missions that lead you there | Click the net, then the World Tree, then buy ten Blocks till the gold runs out.
 rescue-talk | NEW: E on every pop-up | A talk at sea: E continues, X is the other answer.
 treasure-x | NEW: E on a chest | Dig it up, then E fits what you found.
 glider | NEW: the glider's new explosion | L throws it off the deck, WASD to fly, click to bomb.
@@ -51,7 +58,6 @@ raid-steals | NEW: raiders, heard | The horn, the drum, the landing, the axes, t
 sound-room | NEW: every sound on one page | Press any of them. Press X on the ones that should go.
 # The new economy
 big-field | NEW: bigger fields pay more | Everything is in gold per minute now. Drag more field next to the big one.
-golden-town | NEW: build the Mint | Late game. Click "Build the Mint" in Missions and watch your gold per minute.
 sea-work | NEW: always something to earn at sea | Carry cargo (E at a harbour), sink the named raider, sail through floating wreckage. All of it comes back.
 sent-trading | NEW: idle ships earn gold | Click a ship you are not sailing, then "Send her trading". Or use the Fleet list.
 road-town | NEW: roads bring customers | The Path is in your hand. Join the last house to the street: +5% lifts off the Counting house. Then add houses along it.

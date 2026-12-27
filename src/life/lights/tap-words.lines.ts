@@ -6,6 +6,7 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('tap', {
   en: {
+    'tap.firecracker.keys': 'Left thumb: steer · tap: burst · tap again: the next one',
     'tap.firework.first': 'The crew saved you a firework rocket: tap it',
     'tap.firework.keys': 'Left thumb: steer · tap: burst',
     'tap.shop.firework-what': 'Tap it at the helm and fly it: it bursts in colour, holes a ship’s sails and scares the rest',
@@ -42,6 +43,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Bring {gold} gold to {town}’s pier and tap Sorry!',
   },
   zh: {
+    'tap.firecracker.keys': '左拇指转向 · 点一下炸开 · 再点放下一支',
     'tap.firework.first': '船员给你留了一支烟花火箭：点它',
     'tap.firework.keys': '左拇指转向 · 点一下炸开',
     'tap.shop.firework-what': '掌舵时点一下，亲手驾驶：炸开一片彩花，打破船帆，吓住旁边的敌人',
@@ -78,6 +80,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '带 {gold} 金币到{town}的码头，点“道歉”。',
   },
   es: {
+    'tap.firecracker.keys': 'Pulgar izquierdo: girar · toque: estalla · otro toque: el siguiente',
     'tap.firework.first': 'La tripulación te guardó un cohete de feria: tócalo',
     'tap.firework.keys': 'Pulgar izquierdo: girar · toque: estalla',
     'tap.shop.firework-what': 'Tócalo al timón y pilótalo: estalla en colores, rasga las velas y asusta a los demás',
@@ -114,6 +117,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Lleva {gold} de oro al muelle de {town} y toca Perdón.',
   },
   fr: {
+    'tap.firecracker.keys': 'Pouce gauche : diriger · touche : éclate · touche encore : la suivante',
     'tap.firework.first': 'L’équipage vous a gardé une fusée d’artifice : touchez-la',
     'tap.firework.keys': 'Pouce gauche : diriger · toucher : éclate',
     'tap.shop.firework-what': 'Touchez-la à la barre et pilotez-la : elle éclate en couleurs, troue les voiles et effraie les autres',
@@ -150,6 +154,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Apporte {gold} or à la jetée de {town} et touche Pardon.',
   },
   pt: {
+    'tap.firecracker.keys': 'Polegar esquerdo: virar · toque: explode · outro toque: o próximo',
     'tap.firework.first': 'A tripulação guardou um foguete de festa para você: toque nele',
     'tap.firework.keys': 'Polegar esquerdo: virar · toque: explode',
     'tap.shop.firework-what': 'Toque nele no leme e pilote: explode em cores, fura as velas e assusta os outros',
@@ -186,6 +191,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Leve {gold} de ouro ao cais de {town} e toque em Desculpa.',
   },
   ja: {
+    'tap.firecracker.keys': '左の親指：操縦・タップ：開く・もう一度：次の一発',
     'tap.firework.first': '船員が花火ロケットをとっておいてくれた：タップ',
     'tap.firework.keys': '左の親指：操縦・タップ：開く',
     'tap.shop.firework-what': '舵でタップして自分で飛ばす：色とりどりに開き、帆に穴をあけ、まわりをおどかす',
@@ -222,6 +228,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '{gold} ゴールドを持って{town}の桟橋へ行き、「ごめん」をタップ。',
   },
   ko: {
+    'tap.firecracker.keys': '왼쪽 엄지: 조종 · 탭: 터뜨리기 · 한 번 더: 다음 로켓',
     'tap.firework.first': '선원들이 불꽃 로켓을 하나 남겨 뒀어요: 눌러 보세요',
     'tap.firework.keys': '왼손 엄지: 조종 · 탭: 터뜨리기',
     'tap.shop.firework-what': '키를 잡고 눌러 직접 조종해요: 색색으로 터져 돛을 찢고 주위 적을 놀라게 해요',
@@ -258,6 +265,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '{gold} 골드를 가지고 {town} 부두로 가서 사과를 탭하세요.',
   },
   de: {
+    'tap.firecracker.keys': 'Linker Daumen: lenken · tippen: platzen · noch mal tippen: die nächste',
     'tap.firework.first': 'Die Crew hat dir eine Feuerwerksrakete aufgehoben: antippen',
     'tap.firework.keys': 'Linker Daumen: lenken · Tippen: platzen',
     'tap.shop.firework-what': 'Am Steuer antippen und selbst fliegen: platzt bunt, durchlöchert Segel und erschreckt den Rest',
@@ -294,6 +302,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Bring {gold} Gold zum Steg von {town} und tippe auf Verzeih.',
   },
   tr: {
+    'tap.firecracker.keys': 'Sol başparmak: yön ver · dokun: patlat · bir daha dokun: sıradaki',
     'tap.firework.first': 'Tayfa sana bir havai fişek sakladı: dokun',
     'tap.firework.keys': 'Sol başparmak: yön ver · dokun: patlat',
     'tap.shop.firework-what': 'Dümende dokun, kendin uçur: renk renk patlar, yelkenleri deler, ötekileri korkutur',

@@ -1,4 +1,4 @@
-// The finds (finds.ts, finds.system.ts) on a recording stage: a wreck's salvage pays once and leaves her picked clean.
+// The finds (finds.ts, finds.system.ts) on a recording stage: an emptied wreck lies picked clean.
 
 import { describe, expect, test } from 'vitest';
 import { keyX, keyZ } from '@/core/grid';
@@ -9,9 +9,9 @@ import { flatTerrain, TownBuilder } from '@/scenario';
 import { packRuin } from '@/world/damage';
 import { emptyWorld } from '@/world/world';
 import { recordingStage } from '../../testing/stage';
-import gold, { goldOn } from '../gold.system';
+import gold from '../gold.system';
 import { memoryRules, useFinds, type Find, type FindsHost } from './finds';
-import finds, { findsOn, tapBubble } from './finds.system';
+import finds, { findsOn } from './finds.system';
 
 const WRECK: Find = { id: 'wreck@2,20', kind: 'wreck', x: 2, z: 20, landmass: 1 };
 const RUIN: Find = { id: 'ruin@20,20', kind: 'ruin', x: 20, z: 20, landmass: 1 };
@@ -67,26 +67,18 @@ function run(o: { mist?: (x: number, z: number) => number; boat?: { x: number; z
     finds.sync!(st, next, shape, ctx);
     shape = next;
   };
-  return { rec, step, calls, state, rules, resync, t, signals, view: () => findsOn(rec.stage)!, coins: () => goldOn(rec.stage)! };
+  return { rec, step, calls, state, rules, resync, t, signals, view: () => findsOn(rec.stage)! };
 }
 
 describe('the finds', () => {
-  test('a wreck: a bubble only with the boat by her; a tap takes her crates at once, pays once, leaves her picked clean', () => {
-    const { step, calls, state, view, rec, coins } = run();
+  test('a wreck: nothing to tap, even with the boat by her (Sea 50: she sails close by); emptied, she lies picked clean', () => {
+    const { step, state, view, rules } = run();
+    state.boat = { x: 4, z: 23 };
     step(0.6);
     expect(view().bubbles).toEqual([{ id: RUIN.id, kind: 'mend' }]);
-    state.boat = { x: 4, z: 23 };
-    step(0.1);
-    expect(view().bubbles).toContainEqual({ id: WRECK.id, kind: 'salvage' });
     expect(view().cargo).toBeGreaterThan(0);
-    expect(tapBubble(rec.stage, WRECK.id)).toBe(true);
-    expect(calls.filter((c) => c.startsWith('salvage'))).toEqual([`salvage ${WRECK.id}`]);
-    step(0.1);
-    expect(view().bubbles.some((b) => b.id === WRECK.id)).toBe(false);
+    rules.salvage(WRECK.id);
+    step(0.6);
     expect(view().clean).toEqual([WRECK.id]);
-    step(2);
-    expect(coins().launched).toBeGreaterThan(0);
-    expect(tapBubble(rec.stage, WRECK.id)).toBe(false);
-    expect(calls.filter((c) => c.startsWith('salvage')).length).toBe(1);
   });
 });

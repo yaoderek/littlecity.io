@@ -83,6 +83,8 @@ export interface Treasure {
   guard(id: string): void;
   /** She is at (x, z): the map lying in reach is taken up (which), or null. */
   sail(x: number, z: number): string | null;
+  /** (Sea 50) The next map lay in an explorer's wreck: hers now (which), or null: one is in hand, or none is left. */
+  give(): string | null;
   /** A captain is beaten: his chest holds the next map if it is a captain's (which), or null. */
   captain(): string | null;
   /** The points of the route behind her, never fewer than before. */
@@ -131,6 +133,10 @@ export function readTreasure(saved: unknown): TreasureBag {
   const purse = pa && num(pu.gold) && pu.gold > 0 ? { gold: Math.floor(pu.gold), ...pa } : null;
   return { found, dug, up, leg: num(o.leg) ? Math.max(0, Math.floor(o.leg)) : 0, spots, lead, purse };
 }
+
+/** (Sea 50) Each empire's maps, by its context: a wreck may hold the next. */
+const byCtx = new WeakMap<object, Treasure>();
+export const treasureOf = (ctx: object): Treasure | null => byCtx.get(ctx) ?? null;
 
 export default defineRules<TreasureBag, Treasure>({
   name: 'treasure',
@@ -228,6 +234,10 @@ export default defineRules<TreasureBag, Treasure>({
         const l = api.lead;
         return l && Math.hypot(l.x - x, l.z - z) <= TREASURE.take ? take(l.id) : null;
       },
+      give() {
+        const n = next();
+        return n ? take(n.id) : null;
+      },
       captain() {
         const n = next();
         return n?.lies?.how === 'captain' ? take(n.id) : null;
@@ -270,6 +280,7 @@ export default defineRules<TreasureBag, Treasure>({
         return p.gold;
       },
     };
+    byCtx.set(ctx, api);
     return { api };
   },
 });

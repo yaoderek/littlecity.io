@@ -14,7 +14,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire } from '@/empire/lights-api';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import { blastsFrom } from '@/life/lights/fighting/blast/blast.show';

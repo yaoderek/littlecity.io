@@ -101,6 +101,8 @@ export interface HelmTarget {
    * eye as shown, and gives back its own eye; null: nothing flies, the helm is hers. As it ends the view glides home to her.
    */
   pilot?(dt: number, input: JobInput, shown: EyePose | null): EyePose | null;
+  /** (Fighting 44) While it flies her ship keeps the way she has on. */
+  keepsWay?(): boolean;
   /** What is in reach to do now (for the hint), or null. */
   inReach?(): string | null;
   /**
@@ -437,7 +439,8 @@ export function helmJob(): HelmJob {
       time += dt;
       const flown = target.pilot?.(dt, input, shown) ?? null;
       if (flown) {
-        v.steer = v.throttle = 0;
+        v.steer = 0;
+        if (!target.keepsWay?.()) v.throttle = 0;
         shown = flown;
         away = true;
         ctx.eye(flown);

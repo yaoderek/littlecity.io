@@ -489,12 +489,16 @@ export function woundMesh(kind: number): MeshData {
 
 // ── what lies on the water ──
 
-/** The dark of a limb under the water, a corner of a ribbon: the triangle (0, 0), (1, 0), (0, 1) lying flat (MIST; param a its strength). */
-export function underMesh(): MeshData {
-  return cached('kraken28-under', () => {
-    const b = new MeshBuilder({ ink: 'kraken-under' }), up: Vec3 = [0, 1, 0];
+/**
+ * The dark of a limb under the water, a corner of a ribbon: the triangle (0, 0), (1, 0), (0, 1) lying flat (MIST; param a its
+ * strength). (Look 09) Full along the limb's middle, nothing at its rim: `heart` says whether it is (1, 0) that lies on the
+ * middle and the others at the rim, or the other way about.
+ */
+export function underMesh(heart: boolean): MeshData {
+  return cached(`kraken28-under-${heart}`, () => {
+    const b = new MeshBuilder({ ink: 'kraken-under' }), up: Vec3 = [0, 1, 0], one = heart ? 1 : 0;
     b.setColor(HUE.shade).setPattern(MIST).setInk('under');
-    b.tri([0, 0, 0], [0, 0, 1], [1, 0, 0], { normals: [up, up, up] });
+    b.tri([0, 0, 0], [0, 0, 1], [1, 0, 0], { normals: [up, up, up], edge: [1 - one, 1 - one, one] });
     return b.build();
   });
 }

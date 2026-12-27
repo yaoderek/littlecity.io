@@ -42,11 +42,14 @@ for (const scene of positional) {
       const what = r();
       if (what < 0.6) { const k = pick(KEYS); did.push(k); if (k.length === 1) { await page.keyboard.down(k); await wait(60 + r() * 400); await page.keyboard.up(k); } else await page.keyboard.press(k); }
       else { const x = 60 + r() * 1160, y = 60 + r() * 680; await page.mouse.move(x, y); if (r() < 0.6) { did.push(`click ${x | 0},${y | 0}`); await page.mouse.click(x, y, { button: r() < 0.15 ? 'right' : 'left' }); } }
-      if (also.includes('resize') && r() < 0.1) { did.push('resize'); await page.setViewportSize({ width: 300 + Math.floor(r() * 1400), height: 300 + Math.floor(r() * 800) }); }
+      if (also.includes('resize') && r() < 0.1) { const width = 300 + Math.floor(r() * 1400), height = 300 + Math.floor(r() * 800); did.push(`resize ${width}x${height}`); await page.setViewportSize({ width, height }); }
       if (also.includes('hide') && r() < 0.1) { did.push('hide'); await page.evaluate(() => { for (const v of ['hidden', 'visible']) { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); Object.defineProperty(document, 'hidden', { value: v === 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); } }); }
       await wait(40 + r() * 160);
+      // (`--steps`: a small picture of every step, to find where a picture went wrong.)
+      if (flags.steps && flags.shots) await page.screenshot({ path: `${flags.shots}/${scene}-s${String(did.length).padStart(3, '0')}.jpg`, type: 'jpeg', quality: 25 });
     }
     if (also.includes('lose')) {
+      if (flags.shots) await page.screenshot({ path: `${flags.shots}/${scene}-before-lose.jpg`, type: 'jpeg', quality: 60 });
       did.push('lose');
       await page.evaluate(() => { const c = window.__lc.view.canvas, x = (c.getContext('webgl2')).getExtension('WEBGL_lose_context'); window.__x = x; x.loseContext(); });
       await wait(800);
@@ -62,7 +65,7 @@ for (const scene of positional) {
     if (live.same && live.frames > 5) said.push('STOPPED: the game draws no more');
     if (!(live.gold >= 0) || !Number.isFinite(live.blocks)) said.push(`NUMBERS: gold ${live.gold}, Blocks ${live.blocks}`);
     if (flags.shots) await page.screenshot({ path: `${flags.shots}/${scene}-1.jpg`, type: 'jpeg', quality: 60 });
-    console.log(`${said.length ? 'BAD ' : 'ok  '} ${scene}: up in ${(up / 1000).toFixed(1)} s, ${live.frames} frames in 1.2 s, gold ${Math.round(live.gold)}${said.length ? `\n     did ${did.slice(-14).join(', ')}` : ''}`);
+    console.log(`${said.length ? 'BAD ' : 'ok  '} ${scene}: up in ${(up / 1000).toFixed(1)} s, ${live.frames} frames in 1.2 s, gold ${Math.round(live.gold)}${said.length || flags.tell ? `\n     did ${did.slice(flags.tell ? 0 : -14).join(', ')}` : ''}`);
   } catch (e) {
     said.push(`${/Timeout/.test(String(e)) ? 'SLOW, not judged' : 'NOT UP'}: ${String(e).split('\n')[0].slice(0, 300)}`);
     console.log(`BAD  ${scene}`);

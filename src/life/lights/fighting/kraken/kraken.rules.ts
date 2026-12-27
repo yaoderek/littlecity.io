@@ -237,7 +237,7 @@ export const KRAKEN = {
   /** (Fighting 23) The spear: seconds in the air (and a little more for each column), the kraken's end sooner by this share. */
   spear: { fly: 0.6, per: 0.045, end: 0.45 },
   /** (Its size against the ship she sails: a galleon's kraken is bigger all over, its ring, its arms, its head, its reach.) */
-  size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45, ironclad: 1.55, explorer: 1.1, steamer: 1.2, salvager: 1.1 } as Record<string, number>,
+  size: { first: 1, dinghy: 1, skiff: 1, cog: 1.15, pathfinder: 1.2, frigate: 1.3, galleon: 1.45, ironclad: 1.55, explorer: 1.1, steamer: 1.2, salvager: 1.1, firecracker: 1.25 } as Record<string, number>,
 } as const;
 
 /** (Slice 06) Seconds a prepared kraken at its last hit has left. */

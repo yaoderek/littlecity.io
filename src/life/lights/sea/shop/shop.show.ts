@@ -1,6 +1,6 @@
 // The Shop's Missions (Sea 29): two rows in the logbook, each with its tuckable hint, while they hold. Owner: Sea.
 //
-//   "Buy a fishing net"   once she has seen a fishing spot (Life 01's) and no ship of hers has a net fitted; the hint
+//   "Buy a fishing net"   once she has seen a fishing spot (Life 01's) and no ship of hers has a net fitted, unless one waits in a wreck she knows of (Sea 50); the hint
 //                         says where ("Right-click your ship, then Shop")
 //   "Unlock the mortar"   once she has a frigate or a galleon and the gold for the mortar's unlock, until it is unlocked
 //
@@ -9,7 +9,8 @@
 // (src/life/lights/ships/dress.ts).
 
 import { boatOf } from '@/empire/lights/sea/boats';
-import { GEAR } from '@/empire/lights/sea/gear';
+import { GEAR, hasNet } from '@/empire/lights/sea/gear';
+import { shipKey } from '@/empire/lights/sea/upgrades';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -20,6 +21,8 @@ import shop from './shop.rules';
 import fishing from '../fishing/fishing.rules';
 import { answerHasNet } from '../fishing/net';
 import rescue from '../rescue/rescue.rules';
+import wreckLines from '../wrecks/wrecks.lines';
+import wrecks from '../wrecks/wrecks.rules';
 
 /** (Life 01) A fishing spot seen: its drawing may say so here, and the net's Mission is offered from then. */
 const spotSeen = new WeakSet<LifeStage>();
@@ -37,7 +40,7 @@ export function shopTodos(stage: LifeStage, e: Partial<Empire> & object): TodoLi
   const shoal = spotSeen.has(stage) || (contentOf(e, fishing)?.seen ?? false);
   // (Sea 46) Not on her first sail: the shipwrecked are first, and her cannon.
   const first = contentOf(e, rescue)?.state;
-  if (shoal && first !== 'waiting' && first !== 'aboard' && mine.length && !mine.some((s) => sh.on(s).includes('net')) && !ships.some((s) => s.state !== 'building' && boatOf(s.kind)?.nets)) out.push({ id: 'shop-net', text: lines.line('shop.todo-net'), picture: 'dock', hint: lines.line('shop.todo-net-hint') });
+  if (shoal && first !== 'waiting' && first !== 'aboard' && mine.length && !mine.some((s) => hasNet(sh.bag, shipKey(s))) && !contentOf(e, wrecks)?.netWaits && !contentOf(e, wrecks)?.raised.some((r) => r.how === 'ask') && !ships.some((s) => s.state !== 'building' && boatOf(s.kind)?.nets)) out.push({ id: 'shop-net', text: sh.stock('net') > 0 ? wreckLines.line('wrecks.fit-net') : lines.line('shop.todo-net'), picture: 'dock', hint: lines.line('shop.todo-net-hint') });
   const big = ships.some((s) => s.state !== 'building' && (s.kind === 'frigate' || s.kind === 'galleon' || s.kind === 'ironclad'));
   if (big && !sh.open('mortar') && (e.gold ?? 0) >= GEAR.mortar.unlock) out.push({ id: 'shop-mortar', text: lines.line('shop.todo-mortar'), picture: 'nuke', hint: lines.line('shop.todo-mortar-hint') });
   return out;
@@ -56,7 +59,7 @@ export default defineSystem<State>({
     // (Life 01) Has she a net: the ship at the helm (null: the first boat) has one fitted.
     answerHasNet((ship) => {
       const e = empireOf(st.stage);
-      return !!e && (contentOf(e, shop)?.on(ship ?? 'first').includes('net') ?? false);
+      return !!e && hasNet(contentOf(e, shop)?.bag, shipKey(ship ?? 'first'));
     });
     st.off = addTodos(st.stage, () => {
       const e = empireOf(st.stage) as (Partial<Empire> & object) | null;

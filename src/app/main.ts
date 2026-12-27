@@ -47,10 +47,11 @@ import { raidsOf } from '@/life/raid/raids';
 import { crowdOf } from '@/life/doors/table';
 import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
-import { createTownView, type CameraPose } from '@/render/index';
+import { createTownView, type CameraPose, type ViewOptions } from '@/render/index';
 import { columnTops, fitTops } from '@/render/camera';
 import { keepSize } from './canvas-size';
 import { createLeeway, type Leeway } from '@/render/leeway';
+import { createAuto, detailOf, firstPage, keepFound, mostPage, readFound, towards, type Auto, type Machine } from '@/render/auto';
 import { detail, detailFor, GRAPHICS, levelOfSharpness, setDetail, sharpnessOf, LEVELS, type Detail, type Graphics, type GraphicsChoice } from '@/render/levels';
 import { createPacer, type Pacer } from '@/render/pacer';
 import { createGovernor, deviceLevel, keenLevel, phoneLevel, softLevel, startLevel, type Governor } from '@/render/quality';
@@ -239,7 +240,69 @@ if (L) startMark('empire-code');
 await roomMade;
 if (debug && !params.has('opening')) history.replaceState(history.state, '', `${location.pathname}${L!.stormSearch(location.search, true)}${location.hash}`);
 // Empire, "The lights went out" (src/app/lights.ts): ?empire=1 or ?empire=new&seed=N, on the one world.
-const lightsBoot = scenarioName || shared?.ok ? null : L ? await L.bootLights(params, bootNow, undefined, saveKeyOf(debug)) : null;
+const empireSoon = scenarioName || shared?.ok || !L ? null : L.bootLights(params, bootNow, undefined, saveKeyOf(debug));
+// (Waited for below; a failure is told there.)
+empireSoon?.catch(() => undefined);
+const canvas = document.getElementById('town') as HTMLCanvasElement;
+// (Platform 33) Empire: what stands on the screen asks for its size all day; the page is not laid out each time.
+if (empireSoon) keepSize(canvas);
+// ?draw=packed or ?draw=plain: how the town's target is laid out (src/render/packed.ts), for the tests.
+const drawParam = params.get('draw');
+const phoneEmpire = !!empireSoon && phoneSized() && window.matchMedia('(pointer: coarse)').matches;
+/**
+ * How near a phone draws the world in full, dresses a district and works out its shape (columns). (Platform 35: 72, 80 and 120
+ * before; the same picture at a phone's size over the town, on the chart and at the helm, and 40 to 120 MB less at the peak.)
+ */
+const PHONE_NEAR = 44;
+/** How sharp the page is drawn is chosen as it goes (a script pins it: its pictures and times are of one level). */
+const qualityParam = params.get('quality');
+const automated = (navigator as { webdriver?: boolean }).webdriver === true;
+const autoQuality = qualityParam === 'auto' || (qualityParam === null && !automated);
+/**
+ * (Platform 36) Empire: how much of the picture and its life is drawn (src/render/levels.ts): what she chose in the menu, or
+ * the machine's own. A script gets High, as it always had, or the one it names (?graphics=low).
+ */
+const GRAPHICS_KEY = 'lc:graphics.empire';
+const isGraphics = (g: unknown): g is Graphics => (GRAPHICS as readonly unknown[]).includes(g);
+let graphicsChoice: GraphicsChoice = ((): GraphicsChoice => {
+  if (!empireSoon) return 'auto';
+  const asked = params.get('graphics') ?? (autoQuality ? storage()?.getItem(GRAPHICS_KEY) : null);
+  return isGraphics(asked) ? asked : 'auto';
+})();
+let graphicsNow: Graphics = graphicsChoice === 'auto' ? 'high' : graphicsChoice;
+if (empireSoon) {
+  setDetail(detailFor(graphicsNow, phoneEmpire));
+  L!.thinkFarOff(detail()?.turns ?? 1);
+}
+/**
+ * (Platform 36) The view asks for nothing of the world: only its size, and whether the opening's storm is to come (and where:
+ * told once the world is there). So the Empire's is made while its world still is, and the card has its shaders by then: they
+ * were asked for after it, and the first frame stood waiting for them.
+ */
+const makeView = (inkAsked: string | null, storm: ViewOptions): ReturnType<typeof createTownView> => {
+  // (The very object: `stormAt` is written into it later, and read as the land is laid.)
+  const made = createTownView(canvas, Object.assign(storm, {
+    ink: inkAsked === 'full' || inkAsked === 'half' ? inkAsked : 'auto',
+    ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
+    ...(empireSoon && !phoneEmpire && (autoQuality || qualityParam !== null || params.has('graphics')) ? { fineLevels: true } : {}),
+    ...(phoneEmpire ? { near: PHONE_NEAR } : {}),
+  } satisfies ViewOptions));
+  startMark('view');
+  return made;
+};
+/** (Platform 33) No opening, no storm in the sea's shaders. */
+const stormAsked: ViewOptions = {};
+let viewSoon: ReturnType<typeof createTownView> | null = null;
+// (Not for a prepared scene: it makes its world in one go, on this thread, and may be no Empire at all.)
+if (empireSoon && !params.has('ready') && params.get('empire') !== 'scenes') {
+  if (!(await L!.freshSoon(params, saveKeyOf(debug)))) stormAsked.storm = false;
+  setMapSize(L!.EMPIRE_SIZE);
+  viewSoon = makeView(params.get('ink'), stormAsked);
+}
+const lightsBoot = empireSoon ? await empireSoon : null;
+// (Platform 36) Her world is whole from here on, so what is read of it is kept from the first asking: what stands of a kind was
+// looked for through all 77,000 blocks again at every row of the bar, half a second of the start.
+if (lightsBoot) layerEdits(true);
 startMark('world');
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
@@ -305,43 +368,12 @@ const density = densityParam === 1 || densityParam === 2 || densityParam === 3 ?
 const tiered = (s: GameStart): GameStart => (density === undefined ? s : { ...s, resolve: { ...s.resolve, maxTier: density } });
 
 // ── the parts ────────────────────────────────────────────────────────────
-const canvas = document.getElementById('town') as HTMLCanvasElement;
-// (Platform 33) Empire: what stands on the screen asks for its size all day; the page is not laid out each time.
-if (lightsBoot) keepSize(canvas);
-// ?draw=packed or ?draw=plain: how the town's target is laid out (src/render/packed.ts), for the tests.
-const drawParam = params.get('draw');
-const phoneEmpire = !!lightsBoot && phoneSized() && window.matchMedia('(pointer: coarse)').matches;
-/**
- * How near a phone draws the world in full, dresses a district and works out its shape (columns). (Platform 35: 72, 80 and 120
- * before; the same picture at a phone's size over the town, on the chart and at the helm, and 40 to 120 MB less at the peak.)
- */
-const PHONE_NEAR = 44;
-/** How sharp the page is drawn is chosen as it goes (a script pins it: its pictures and times are of one level). */
-const qualityParam = params.get('quality');
-const automated = (navigator as { webdriver?: boolean }).webdriver === true;
-const autoQuality = qualityParam === 'auto' || (qualityParam === null && !automated);
-/**
- * (Platform 36) Empire: how much of the picture and its life is drawn (src/render/levels.ts): what she chose in the menu, or
- * the machine's own. A script gets High, as it always had, or the one it names (?graphics=low).
- */
-const GRAPHICS_KEY = 'lc:graphics.empire';
-const isGraphics = (g: unknown): g is Graphics => (GRAPHICS as readonly unknown[]).includes(g);
-let graphicsChoice: GraphicsChoice = ((): GraphicsChoice => {
-  if (!lightsBoot) return 'auto';
-  const asked = params.get('graphics') ?? (autoQuality ? storage()?.getItem(GRAPHICS_KEY) : null);
-  return isGraphics(asked) ? asked : 'auto';
-})();
-let graphicsNow: Graphics = graphicsChoice === 'auto' ? 'high' : graphicsChoice;
-if (lightsBoot) setDetail(detailFor(graphicsNow, phoneEmpire));
-const view = createTownView(canvas, {
-  ink: inkParam === 'full' || inkParam === 'half' ? inkParam : 'auto',
-  ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
-  // (Platform 33) No opening, no storm in the sea's shaders.
-  ...(lightsBoot && !lightsBoot.fresh ? { storm: false } : lightsBoot ? { stormAt: lightsBoot.plan.landing.fire } : {}),
-  ...(lightsBoot && !phoneEmpire && (autoQuality || qualityParam !== null || params.has('graphics')) ? { fineLevels: true } : {}),
-  ...(phoneEmpire ? { near: PHONE_NEAR } : {}),
-});
-startMark('view');
+if (lightsBoot?.fresh) {
+  // (A save that could not be opened begins a new Empire after all: its storm's shaders are built as it comes.)
+  delete stormAsked.storm;
+  stormAsked.stormAt = lightsBoot.plan.landing.fire;
+} else if (lightsBoot) stormAsked.storm = false;
+const view = viewSoon ?? makeView(inkParam, stormAsked);
 // (Platform 31) In the Empire, life too small to be seen at this zoom sleeps hidden (src/life/tiny.ts).
 if (lightsBoot) setTinyCull(true);
 let signals: TownSignals = createSignals(start.world.seed);
@@ -695,6 +727,7 @@ function syncJobs(): void {
   if (dockUi) ui.el.append(dockUi.el);
   if (lightsUi) lightsUi.shipMenu = shipMenu;
   if (lightsUi) lightsUi.openTrade = (ship) => dockUi?.openTrade(ship) ?? false;
+  if (lightsUi) lightsUi.openShop = (item) => dockUi?.openShop(null, item) ?? false;
   if (lightsUi) lightsUi.openYard = (key) => shipyardUi?.openYard(key) ?? false;
   // (Interface: at the helm the first Escape closes an open card, the next leaves the helm.)
   jobs.frame.escapeFirst = closeCards;
@@ -1460,7 +1493,6 @@ const firstSharpness = (): number =>
     rememberedLevel(),
   );
 const firstLevel = !governed ? 0 : graphicsChoice === 'auto' ? firstSharpness() : sharpnessOf(qualities, LEVELS[graphicsChoice]);
-if (lightsBoot && governed && graphicsChoice === 'auto') drawGraphics(levelOfSharpness(qualities, firstLevel));
 if (firstLevel > 0) view.setQuality?.(firstLevel);
 if (qualities[firstLevel]?.rough) slowDevice();
 setLifeLow(qualities[firstLevel]?.rough === true);
@@ -1513,6 +1545,24 @@ if (lightsBoot && params.has('fps'))
   void import('./fps').then(({ fpsLine }) => {
     tellFps = fpsLine(() => ({ level: graphicsChoice === 'auto' ? `Auto · ${graphicsNow}` : graphicsNow, sharp: sharpOf(view.quality?.().level ?? 0), page: frameWork, card: pacer?.cardTime ?? 0, last: lastGiven }));
   });
+/** (Platform 36) What Auto found last time (src/render/auto.ts), and the mark of a visit that is still open (a phone). */
+const FOUND_KEY = 'lc:graphics.found', OPEN_KEY = 'lc:graphics.open';
+/** Lines being eased over to, or null; ms until memory is looked at again. */
+let giving: Detail | null = null, memoryIn = 5000;
+let auto: Auto | null = autoAt(firstLevel);
+if (phoneEmpire && auto) {
+  const mark = (): void => {
+    try {
+      if (document.visibilityState === 'hidden') storage()?.removeItem(OPEN_KEY);
+      else storage()?.setItem(OPEN_KEY, '1');
+    } catch {
+      // Not marked: nothing is learnt from this visit's end.
+    }
+  };
+  mark();
+  document.addEventListener('visibilitychange', mark);
+  window.addEventListener('pagehide', () => storage()?.removeItem(OPEN_KEY));
+}
 /** Draws at another level from now on, and remembers it for the next visit (not one that is only being tried). */
 function drawAt(level: number): void {
   const was = view.quality?.().level ?? 0;
@@ -1534,7 +1584,57 @@ function rememberLevel(level: number): void {
 /** (Platform 36) Draws at this graphics level: everything reads its line of the table as it next needs it, nothing is made again. */
 function drawGraphics(to: Graphics): void {
   graphicsNow = to;
-  setDetail(detailFor(to, phoneEmpire));
+  give(detailFor(to, phoneEmpire));
+}
+/** The lines everything is given from now on; what of them is eased over (src/render/auto.ts `towards`) follows in the frames. */
+function give(lines: Detail): void {
+  giving = null;
+  setDetail(lines);
+  L!.thinkFarOff(lines.turns);
+}
+/** (Platform 36) Auto: the machine finds its own level in play (src/render/auto.ts), null at a level she chose. */
+function autoAt(sharpness: number): Auto | null {
+  if (!finds() || !lightsBoot) return null;
+  const nav = navigator as { deviceMemory?: number; hardwareConcurrency?: number };
+  const machine: Machine = { phone: phoneEmpire, cores: nav.hardwareConcurrency, memory: nav.deviceMemory, weak: deviceLevel(qualities, { gpu, memory: nav.deviceMemory }) > 0 };
+  const found = readFound(storage()?.getItem(FOUND_KEY)) ?? { page: firstPage(machine), most: mostPage(machine) };
+  // (A phone's browser ends a page that takes too much memory, without a word: the mark of a visit that never ended is still there.)
+  const died = phoneEmpire && storage()?.getItem(OPEN_KEY) === '1';
+  const at = createAuto(levelOfSharpness(qualities, sharpness), found.page, found.most);
+  if (died) at.short();
+  graphicsNow = at.now;
+  give(detailOf(at.card, at.page, phoneEmpire));
+  if (died) keepAuto(at);
+  return at;
+}
+function keepAuto(at: Auto): void {
+  try {
+    storage()?.setItem(FOUND_KEY, keepFound(at));
+  } catch {
+    // Storage full or refused: it finds its level again next time.
+  }
+}
+/** One frame of it: `judge` false where the page's work is not the usual. */
+function autoFrame(gap: number, judge: boolean): void {
+  if (giving) {
+    const lines = towards(detail() ?? giving, giving, gap);
+    if (lines === giving) giving = null;
+    setDetail(lines);
+  }
+  if (!auto) return;
+  let changed = auto.frame(gap, frameWork - spreadWork, pacer?.refresh ?? 0, levelOfSharpness(qualities, view.quality?.().level ?? 0), judge);
+  // (Chrome tells how much memory the page has taken of what it may: on a phone the detail goes before the page does.)
+  if (phoneEmpire && (memoryIn -= gap) < 0) {
+    memoryIn = 5000;
+    const m = (performance as { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
+    if (m && m.usedJSHeapSize > 0.75 * m.jsHeapSizeLimit) changed = auto.short() || changed;
+  }
+  if (!changed) return;
+  graphicsNow = auto.now;
+  lastGiven = auto.last;
+  giving = detailOf(auto.card, auto.page, phoneEmpire);
+  L!.thinkFarOff(giving.turns);
+  keepAuto(auto);
 }
 /** Her choice in the menu, at once and kept; `auto` finds its own again from the level now. */
 function chooseGraphics(to: GraphicsChoice): void {
@@ -1546,7 +1646,8 @@ function chooseGraphics(to: GraphicsChoice): void {
     // Not kept: it holds for this visit.
   }
   const at = to === 'auto' ? firstSharpness() : sharpnessOf(qualities, LEVELS[to]);
-  drawGraphics(to === 'auto' ? levelOfSharpness(qualities, at) : to);
+  auto = autoAt(at);
+  if (to !== 'auto') drawGraphics(to);
   leeway = leewayAt(sharpest);
   governor = finds() ? governorAt(at) : null;
   pacer = sizedPacer = pacerAt(at);
@@ -1671,6 +1772,7 @@ function frame(now: number): void {
   frameDrawn(now - last, view.quality?.().level ?? 0);
   tellFps?.(now - last);
   if (settled && !isFilming()) offerAuto(now - last);
+  autoFrame(now - last, settled && !isFilming() && busyFrames === 0);
   if (governor && !paced && settled) {
     // A change of sharpness waits for the picture to be moving, where it does not show.
     const c = view.getCamera();

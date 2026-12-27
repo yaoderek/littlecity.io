@@ -15,6 +15,7 @@
 
 import type { Empire } from '../../lights-api';
 import type { Ctx } from './context';
+import { foesFarOff } from '../fighting/foes';
 
 export interface ContentKit<B> {
   /** The rules' shared context (context.ts). */
@@ -76,6 +77,18 @@ export function loadContentRules(): Promise<readonly ContentRules[]> {
 /** The content found so far (none before loadContentRules() is done). */
 export const foundRules = (): readonly ContentRules[] => found;
 
+/**
+ * (Platform 36) Where the page has little time, a fleet out of sight thinks and sails on every so many ticks, with all the
+ * time since its last (a tick is as long as a frame in any case: on a slow machine they were always this far apart).
+ */
+let farEvery = 1;
+export function thinkFarOff(every: number): void {
+  farEvery = Math.max(1, Math.floor(every));
+}
+const FLEETS: ReadonlySet<string> = new Set(['grey-navy', 'hulk', 'iron-fleet', 'longship', 'red-pair', 'sloop', 'warship']);
+/** Columns from every ship of hers past which a fleet is out of sight, how many ticks that holds, and the longest it waits (s). */
+const FAR = { off: 110, ask: 20, most: 0.2 } as const;
+
 const apis = new WeakMap<object, Map<string, unknown>>();
 
 /**
@@ -84,21 +97,32 @@ const apis = new WeakMap<object, Map<string, unknown>>();
  */
 export function installContent(ctx: Ctx, content: readonly ContentRules[]): Map<string, unknown> {
   const s = ctx.s;
-  const ticks: ((dt: number) => boolean)[] = [];
+  const ticks: { name: string; tick: (dt: number) => boolean; far: boolean; owed: number }[] = [];
   const out = new Map<string, unknown>();
   for (const r of [...content].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     const bag = r.read(s.content[r.name]);
     s.content[r.name] = bag;
     const got = r.install({ ctx, bag, seed: s.seed });
-    if (got.tick) ticks.push(got.tick);
+    if (got.tick) ticks.push({ name: r.name, tick: got.tick, far: false, owed: 0 });
     out.set(r.name, got.api);
   }
+  let round = 0;
   ctx.contentTick = (dt: number): boolean => {
     let changed = false, fault: unknown = null;
-    // (Platform 37) One that throws holds up none of the others: they have their tick, and it is thrown on after.
-    for (const t of ticks) {
+    // (Platform 36) A tool that asks what each content's part of the rules takes times it itself (window.__lcCensus).
+    const timed = (globalThis as { __lcCensus?: { rule?(name: string, run: () => boolean): boolean } }).__lcCensus;
+    round++;
+    for (const [i, t] of ticks.entries()) {
+      let due = dt;
+      if (farEvery > 1 && FLEETS.has(t.name)) {
+        if ((round + i) % FAR.ask === 0) t.far = foesFarOff(ctx, t.name, FAR.off);
+        due += t.owed;
+        t.owed = t.far && (round + i) % farEvery !== 0 && due < FAR.most ? due : 0;
+        if (t.owed > 0) continue;
+      } else if (t.owed > 0) [due, t.owed] = [dt + t.owed, 0];
+      // (Platform 37) One that throws holds up none of the others: they have their tick, and it is thrown on after.
       try {
-        if (t(dt)) changed = true;
+        if (timed?.rule ? timed.rule(t.name, () => t.tick(due)) : t.tick(due)) changed = true;
       } catch (e) {
         fault ??= e ?? new Error('a content threw');
       }

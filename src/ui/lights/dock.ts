@@ -42,13 +42,15 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { chartShare, DYES, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hullShare, lampShare, LOOKS, OWNED, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, turnShare, USED, type GearId, type GearKind } from '@/empire/lights/sea/gear';
+import { chartShare, DYES, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hasRare, hullShare, lampShare, LOOKS, OWNED, PATCHED, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, turnShare, USED, type GearId, type GearKind } from '@/empire/lights/sea/gear';
 import { CRAFT, LAMP } from '@/empire/lights/sea/tuning';
 import { levelsOf, paceWith, shipKey, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { contentOf } from '@/empire/lights/shared/content';
 import { t } from '@/i18n';
 import type { DockKind, DockShip, DockWhere } from '@/life/lights/ships/dock';
 import duelRules, { hullOf } from '@/life/lights/fighting/duel/duel.rules';
+import crackerLines from '@/life/lights/sea/firecracker/firecracker.lines';
+import { boatOf, hasTubes } from '@/empire/lights/sea/boats';
 import gunRules from '@/life/lights/sea/acts/gun.rules';
 import shopRules from '@/life/lights/sea/shop/shop.rules';
 import shopLines from '@/life/lights/sea/shop/shop.lines';
@@ -73,8 +75,9 @@ import sellRules from '@/life/lights/ships/sell.rules';
 import sellLines from './sell.lines';
 import { shortText } from './short';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
-import { DYED } from '@/parts/actors/ships/empire/canvas';
-import { gearIcon, LOCK } from './gear-icons';
+import { DYED, PATCHED_CLOTH } from '@/parts/actors/ships/empire/canvas';
+import { gearIcon, LOCK, rareIcon } from './gear-icons';
+import wreckLines from '@/life/lights/sea/wrecks/wrecks.lines';
 import { touchLook } from './phone/look';
 import { pairsFor, routeRow, routeRows, routesKey, sendButton, trades, type RoutesFrom } from './works/routes-tab';
 import { guardedBy } from '@/empire/lights/home/realm';
@@ -119,7 +122,7 @@ export interface DockUi {
   /** The card on her Ship tab (`at`: where it was opened, it stands beside it; else beside her). */
   openShip(ship: ShipRef, at?: { x: number; y: number; z: number } | null): boolean;
   /** (Sea 29) The card on the Shop, for her (or the ship it was on, or none). */
-  openShop(ship?: ShipRef | null): boolean;
+  openShop(ship?: ShipRef | null, item?: string): boolean;
   /** The card on Fleet (`at`: as above; else where the card was, or under the count). */
   /** (Home 18) The card on Trade, for this ship (the Missions' trade route). */
   openTrade(ship: ShipRef): boolean;
@@ -176,6 +179,9 @@ export const gearWhat = (id: GearId): string => shopLines.line(`shop.${id}-what`
 const UP_WORD: Record<Upgrade, 'dock.hull' | 'dock.guns' | 'dock.sails'> = { hull: 'dock.hull', guns: 'dock.guns', sails: 'dock.sails' };
 const UP_WHAT: Record<Upgrade, 'dock.hull-what' | 'dock.guns-what' | 'dock.sails-what'> = { hull: 'dock.hull-what', guns: 'dock.guns-what', sails: 'dock.sails-what' };
 
+/** (Fighting 44) What an upgrade is called on this ship: the Firecracker's guns are her rockets. */
+const upWord = (kind: string, what: Upgrade): string => (what === 'guns' && hasTubes(kind) ? crackerLines.line('firecracker.rockets') : lines.line(UP_WORD[what]));
+
 const KINDS = ['first', 'skiff', 'cog', 'pathfinder', 'frigate', 'galleon'] as const;
 /**
  * (Sea 29) The bars' full lengths: the best of any kind, fully upgraded and fitted. (Sea 40: the ironclad counts only once
@@ -217,7 +223,8 @@ export function shipStats(e: Empire, s: Pick<DockShip, 'ship' | 'kind'>, l?: Lev
   const of = h?.of ?? hullShare(sh0, shipKey(s.ship), hullOf(s.kind) + UPGRADE.hull * lv.hull);
   const sh = contentOf(e, shopRules);
   const gear = sh?.on(s.ship) ?? [];
-  const guns = contentOf(e, gunRules)?.guns(c as never) ?? 0;
+  // (Fighting 44) The Firecracker's are tubes.
+  const guns = hasTubes(s.kind) ? (boatOf(s.kind)?.tubes?.rack ?? 0) + lv.guns : (contentOf(e, gunRules)?.guns(c as never) ?? 0);
   const slowed = itemPace(contentOf(e, giftRules)?.worn(s.ship) ?? null);
   return {
     hull: { left: Math.max(0, of - (h?.hits ?? 0)), of, next: d?.hullNext(c as never) ?? of + UPGRADE.hull },
@@ -436,7 +443,7 @@ export function createDockUi(o: {
     } else if (what === 'guns') {
       [v, most] = [st.guns, full.guns];
       nv = next ? st.guns + UPGRADE.guns : undefined;
-      words = st.guns > 0 ? lines.line('dock.a-side', { n: st.guns }) : lines.line('dock.no-guns');
+      words = hasTubes(s.kind) ? crackerLines.line('firecracker.tubes', { n: st.guns }) : st.guns > 0 ? lines.line('dock.a-side', { n: st.guns }) : lines.line('dock.no-guns');
     } else {
       [v, most] = [st.speed, full.speed];
       nv = next ? (st.speed * paceWith(next)) / paceWith(l) : undefined;
@@ -444,7 +451,7 @@ export function createDockUi(o: {
     }
     const fit = gearNotes(st.gear, what);
     const then = nv !== undefined ? (what === 'sails' ? `${Math.round(paceWith(next!) * st.slowed * 100)}%` : String(nv)) : null;
-    return el('p', { class: 'lc-deal-line lc-dock-what lc-dock-stat', attrs: { title: lines.line(UP_WHAT[what]) } }, [
+    return el('p', { class: 'lc-deal-line lc-dock-what lc-dock-stat', attrs: { title: hasTubes(s.kind) && what === 'guns' ? crackerLines.line('firecracker.tube-more') : lines.line(UP_WHAT[what]) } }, [
       bar(v, most, nv),
       el('span', { class: 'lc-dock-num', text: words }),
       ...(fit ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on lc-dock-fit', attrs: { title: fit.title, 'data-ui': `fit-${what}` }, text: fit.text })] : []),
@@ -454,7 +461,7 @@ export function createDockUi(o: {
   const upRow = (s: DockShip, what: Upgrade, l: Levels, st: ShipStats, gold: number, blocks: number): HTMLElement => {
     const ship = s.ship, level = l[what];
     const price = upgradePrice(level);
-    const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line(UP_WORD[what]) }), pips(level, what)]);
+    const head = el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: upWord(s.kind, what) }), pips(level, what)]);
     if (!price) head.append(el('span', { class: 'lc-dock-full', attrs: { 'data-ui': `full-${what}` }, text: lines.line('dock.full') }));
     else {
       const g = el('span', { class: 'lc-dock-cost', attrs: { 'data-cost': 'gold' } }, [el('span', { class: 'lc-dock-ico', html: COIN }), el('span', { text: price.gold.toLocaleString() })]);
@@ -462,7 +469,7 @@ export function createDockUi(o: {
       const short = gold < price.gold || blocks < price.blocks;
       const btn = el('button', {
         class: 'lc-text-btn lc-ship-build lc-dock-buy',
-        attrs: { type: 'button', 'data-ui': `up-${what}`, 'aria-label': `${lines.line('dock.upgrade')}: ${lines.line(UP_WORD[what])} · ${lines.line('dock.price', { gold: price.gold, blocks: price.blocks })}`, ...(short ? { 'aria-disabled': 'true' } : {}) },
+        attrs: { type: 'button', 'data-ui': `up-${what}`, 'aria-label': `${lines.line('dock.upgrade')}: ${upWord(s.kind, what)} · ${lines.line('dock.price', { gold: price.gold, blocks: price.blocks })}`, ...(short ? { 'aria-disabled': 'true' } : {}) },
       }, [g, b]);
       btn.addEventListener('click', (ev) => buy(ship, what, g, b, ev));
       head.append(btn);
@@ -740,25 +747,43 @@ export function createDockUi(o: {
       b.addEventListener('click', () => wear({ lanterns: !now.lanterns }));
       return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-here' }, [b]);
     }
-    return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-dyes' }, Array.from({ length: DYES }, (_, d) => {
+    return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-dyes' }, Array.from({ length: DYES + (hasRare(sh.bag, 'patched') ? 1 : 0) }, (_, d) => d).filter((d) => d === 0 || d === PATCHED || sh.open('dye')).map((d) => {
       const on = (now.dye ?? 0) === d;
       const b = el('button', { class: `lc-dock-dye${on ? ' lc-dock-dye-on' : ''}`, attrs: { type: 'button', 'data-dye': String(d), 'aria-pressed': String(on), ...(d ? {} : { title: shopLines.line('shop.own-canvas'), 'aria-label': shopLines.line('shop.own-canvas') }) } });
-      b.style.setProperty('--dye', d ? DYED[d - 1]!.cloth : '#f7ecd2');
+      b.style.setProperty('--dye', d === PATCHED ? `linear-gradient(90deg, ${PATCHED_CLOTH.cloth} 50%, ${PATCHED_CLOTH.emblem} 50%)` : d ? DYED[d - 1]!.cloth : '#f7ecd2');
       b.addEventListener('click', () => wear({ dye: d }));
       return b;
     }));
+  };
+  /** (Sea 50) What the wrecks gave that is never sold: on a shelf of its own once there is any, nothing to buy. */
+  const foundShelf = (forShip: DockShip | null): HTMLElement[] => {
+    const rare = shop()?.bag.rare ?? [];
+    if (!rare.length) return [];
+    return [
+      el('p', { class: 'lc-dock-shelf', text: wreckLines.line('wrecks.shelf'), attrs: { 'data-shelf': 'found' } }),
+      ...rare.map((id) =>
+        el('div', { class: 'lc-deal lc-dock-up lc-dock-gear', attrs: { 'data-gear': id } }, [
+          el('div', { class: 'lc-deal-words' }, [
+            el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic lc-dock-gear-pic', html: rareIcon(id) }), el('span', { class: 'lc-ship-name lc-dock-gear-name', text: wreckLines.line(`wrecks.${id}`) })]),
+            el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: wreckLines.line(`wrecks.${id}-what`) }),
+            // (The dyes' own row shows them too, once there are dyes.)
+            ...(id === 'patched' && forShip && !shop()!.open('dye') ? [lookRow('dye', forShip.ship)] : []),
+          ]),
+        ]),
+      ),
+    ];
   };
   const fillShop = (): void => {
     const sh = shop();
     const e = o.empire();
     const forShip = on !== null ? find(on) : null;
-    const k = `s|${forShip?.ship ?? '-'}|${forShip && sh ? sh.spears(forShip.ship) : 0}|${sh ? GEAR_IDS.map((id) => `${sh.open(id) ? 1 : 0}${sh.stock(id)}${e.gold >= (sh.open(id) ? GEAR[id].price : GEAR[id].unlock) ? 1 : 0}`).join('') : ''}|${forShip && sh ? `${sh.on(forShip.ship).join(',')}|${sh.look(forShip.ship).dye ?? 0}${sh.look(forShip.ship).lanterns ? 1 : 0}` : ''}`;
+    const k = `s|${sh?.bag.rare.length ?? 0}|${forShip?.ship ?? '-'}|${forShip && sh ? sh.spears(forShip.ship) : 0}|${sh ? GEAR_IDS.map((id) => `${sh.open(id) ? 1 : 0}${sh.stock(id)}${e.gold >= (sh.open(id) ? GEAR[id].price : GEAR[id].unlock) ? 1 : 0}`).join('') : ''}|${forShip && sh ? `${sh.on(forShip.ship).join(',')}|${sh.look(forShip.ship).dye ?? 0}${sh.look(forShip.ship).lanterns ? 1 : 0}` : ''}`;
     if (k === key) return;
     key = k;
     if (!sh) return void body.replaceChildren();
     const head: HTMLElement[] = [el('p', { class: 'lc-deal-line lc-dock-rule', text: shopLines.line('shop.lead') })];
     if (forShip) head.push(el('p', { class: 'lc-deal-line lc-dock-rule lc-dock-for', text: shopLines.line('shop.for', { name: dockName(forShip.ship) }) }));
-    body.replaceChildren(...head, ...GEAR_GROUPS.flatMap((g) => [el('p', { class: 'lc-dock-shelf', text: shopLines.line(`shop.g-${g.id}`), attrs: { 'data-shelf': g.id } }), ...g.items.map((id) => shopRow(id, e.gold, forShip))]));
+    body.replaceChildren(...head, ...foundShelf(forShip), ...GEAR_GROUPS.flatMap((g) => [el('p', { class: 'lc-dock-shelf', text: shopLines.line(`shop.g-${g.id}`), attrs: { 'data-shelf': g.id } }), ...g.items.map((id) => shopRow(id, e.gold, forShip))]));
   };
 
   // ── Trade (Home 18): her routes, and every pair of harbours a ship may be sent between (./works/routes-tab.ts) ──
@@ -879,7 +904,7 @@ export function createDockUi(o: {
       el('span', { class: 'lc-dock-where', attrs: { 'data-where': s.where }, text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : whereWords(s.where, lies) }),
     ]);
     const kind = el('p', { class: 'lc-dock-kind lc-dock-row-kind', text: dockKindWord(s.kind) });
-    const ups = el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: lines.line(UP_WORD[w]) }), pips(l[w], w)])));
+    const ups = el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: upWord(s.kind, w) }), pips(l[w], w)])));
     const acts = el('div', { class: 'lc-find-acts lc-dock-acts' });
     // (Home 38) Lying idle: one click and she trades, on the best paid route there is. On hers: the tab, her route on it.
     const send = typeof s.ship === 'number' && o.empire().realm && trades(s.kind) && s.where !== 'helm' ? sendButton(routesFrom(o.empire(), s.ship), s.ship, true) : null;
@@ -1084,7 +1109,7 @@ export function createDockUi(o: {
       el('p', { class: 'lc-ship-hover-head' }, [el('span', { class: 'lc-ship-name', text: dockName(s.ship) }), el('span', { class: 'lc-dock-kind', text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : dockKindWord(s.kind) })]),
       hoverHull,
       statRow(lines.line('dock.speed'), st.speed, full.speed, null),
-      statRow(lines.line('dock.guns'), st.guns, full.guns, st.guns > 0 ? String(st.guns) : '0'),
+      statRow(upWord(s.kind, 'guns'), st.guns, full.guns, st.guns > 0 ? String(st.guns) : '0'),
       statRow(lines.line('dock.lamp'), st.lamp, full.lamp, null),
       ...(st.slots > 0 ? [gear] : []),
       el('div', { class: 'lc-act-rows' }, rows),
@@ -1173,7 +1198,7 @@ export function createDockUi(o: {
       o.track?.('empire_dock_card', { tab: 'ship', kind: find(ship)?.kind ?? '' });
       return true;
     },
-    openShop(ship = null) {
+    openShop(ship = null, item) {
       if (ship !== null && find(ship)) on = ship;
       if (on !== null && !find(on)) on = null;
       at = null;
@@ -1182,6 +1207,10 @@ export function createDockUi(o: {
       setHidden(card, false);
       setHidden(hoverEl, true);
       showShop();
+      // (Home 41) Opened for one thing (a mission's): its row in sight, glowing a moment.
+      const row = item ? body.querySelector(`[data-gear="${item}"]`) : null;
+      row?.scrollIntoView({ block: 'center' });
+      row?.classList.add('lc-dock-new');
       o.track?.('empire_dock_card', { tab: 'shop', kind: on !== null ? (find(on)?.kind ?? '') : '' });
       return true;
     },

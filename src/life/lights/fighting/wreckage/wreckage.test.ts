@@ -6,6 +6,8 @@ import { describe, expect, test } from 'vitest';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
 import { gunSea, HER } from '../guns/sea';
 import wreckage, { WRECK } from './wreckage.rules';
+import shop from '../../sea/shop/shop.rules';
+import wrecks from '../../sea/wrecks/wrecks.rules';
 
 const store = (e: { snapshot(): unknown }): { gold: number; blocks: number } => {
   const s = e.snapshot() as { gold: number; blocksIn: number };
@@ -64,5 +66,46 @@ describe('wreckage', () => {
     sea.run(0.2);
     const w = contentOf(sea.e, wreckage)!;
     expect(w.afloat.map((x) => [x.from, x.x, x.z])).toEqual([['foe', HER.x + 12, HER.z]]);
+  });
+});
+
+describe('what a wreck gives (Sea 50)', () => {
+  const FINDS = [
+    { id: 'wreck-1', kind: 'wreck' as const, x: HER.x + 20, z: HER.z, landmass: 0 },
+    { id: 'wreck-2', kind: 'wreck' as const, x: HER.x + 60, z: HER.z, landmass: 0 },
+  ];
+  const more = [wreckage, shop, wrecks];
+  type Sea = ReturnType<typeof gunSea>;
+  const by = (sea: Sea, x: number): void => {
+    sea.her.x = x;
+    sea.run(2.5);
+  };
+
+  test('the first gives the net, put on her with E; the next never what she has; emptied stays emptied, and nothing found is lost by a save', () => {
+    const sea = gunSea({ more });
+    sea.e.setFinds(FINDS);
+    sea.run(1);
+    const w = contentOf(sea.e, wrecks)!, sh = contentOf(sea.e, shop)!, gold = store(sea.e).gold;
+    expect(w.standing.length).toBe(2);
+    by(sea, HER.x + 17);
+    expect(w.asking?.thing).toEqual({ kind: 'gear', id: 'net', n: 1 });
+    // (Hers as it comes up: a page closed now loses nothing.)
+    expect(sh.stock('net')).toBe(1);
+    expect(w.put()).toBe(true);
+    expect(sh.on('first')).toEqual(['net']);
+    by(sea, HER.x + 57);
+    const second = w.raised[w.raised.length - 1]!;
+    expect(second.thing).toEqual({ kind: 'gear', id: 'copper', n: 1 });
+    // (Her one slot has the net: it is kept in the store, and is open in the Shop.)
+    expect(second.how).toBe('full');
+    expect([sh.stock('copper'), sh.open('copper')]).toEqual([1, true]);
+    expect(store(sea.e).gold).toBe(gold);
+
+    const again = gunSea({ more, saved: JSON.parse(JSON.stringify(sea.e.snapshot())) as Record<string, unknown> });
+    again.e.setFinds(FINDS);
+    by(again, HER.x + 17);
+    expect(contentOf(again.e, wrecks)!.standing).toEqual([]);
+    expect(contentOf(again.e, wrecks)!.raised).toEqual([]);
+    expect(contentOf(again.e, shop)!.stock('copper')).toBe(1);
   });
 });

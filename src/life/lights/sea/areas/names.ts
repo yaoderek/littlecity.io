@@ -24,6 +24,8 @@ export function areaName(a: Area): string {
 export interface AreasOnMap {
   /** The areas discovered, where each one's name is written on a map. */
   readonly named: readonly { id: string; name: string; x: number; z: number }[];
+  /** (Sea 50) Shown by an old chart, not found yet. */
+  readonly charted: readonly { id: string; name: string; x: number; z: number }[];
   /** "7 of 41 areas". */
   readonly count: string;
 }
@@ -32,5 +34,6 @@ export function areasOnMap(empire: object | null): AreasOnMap | null {
   const api = empire ? contentOf(empire as Empire, rules) : null, map = api?.map;
   if (!api || !map) return null;
   const named = map.list.flatMap((a, i) => (api.has(i) ? [{ id: `area:${a.id}`, name: areaName(a), ...map.middle(i) }] : []));
-  return { named, count: lines.line('areas.count', { n: named.length, of: map.list.length }) };
+  const charted = api.charted.map((i) => ({ id: `area:${map.list[i]!.id}`, name: areaName(map.list[i]!), ...map.middle(i) }));
+  return { named, charted, count: lines.line('areas.count', { n: named.length, of: map.list.length }) };
 }

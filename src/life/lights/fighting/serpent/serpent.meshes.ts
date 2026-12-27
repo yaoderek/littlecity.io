@@ -326,7 +326,10 @@ export function underMesh(): MeshData {
   return cached('serpent-under', () => {
     const b = new MeshBuilder({ ink: 'serpent-under' });
     b.setColor(HUE.shade).setPattern(MIST).setInk('under');
-    lying(b, [[-1, 0], [1, 0], [1, 1], [-1, 1]]);
+    // (Look 09) Whole along its middle, gone at its sides.
+    const up: Vec3 = [0, 1, 0], normals = [up, up, up, up];
+    b.quad([-1.25, 0, 0], [-1.25, 0, 1], [0, 0, 1], [0, 0, 0], { normals, edge: [0, 0, 1, 1] });
+    b.quad([0, 0, 0], [0, 0, 1], [1.25, 0, 1], [1.25, 0, 0], { normals, edge: [1, 1, 0, 0] });
     return b.build();
   });
 }
@@ -343,7 +346,10 @@ export function shadowMesh(): MeshData {
       const w = 0.2 * Math.sin(Math.min(1, u * 1.15 + 0.12) * Math.PI) ** 0.7 + 0.01;
       return [Math.cos(a) * (r + side * w), 0, Math.sin(a) * (r + side * w)];
     };
-    for (let i = 0; i < n; i++) b.quad(at(i, -1), at(i + 1, -1), at(i + 1, 1), at(i, 1), { normals: [UP, UP, UP, UP] });
+    for (let i = 0; i < n; i++) {
+      b.quad(at(i, -1.3), at(i + 1, -1.3), at(i + 1, 0), at(i, 0), { normals: [UP, UP, UP, UP], edge: [0, 0, 1, 1] });
+      b.quad(at(i, 0), at(i + 1, 0), at(i + 1, 1.3), at(i, 1.3), { normals: [UP, UP, UP, UP], edge: [1, 1, 0, 0] });
+    }
     // Its head at the spiral's heart.
     lying(b, [[0.16, 0], [0.3, -0.1], [0.24, -0.3], [0.08, -0.42], [-0.08, -0.34], [-0.06, -0.12]].map(([x, z]) => [x!, z!] as const));
     return b.build();

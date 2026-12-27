@@ -653,6 +653,7 @@ export class InkStage {
       (): void => gl.getExtension('WEBGL_lose_context')?.loseContext(),
       // (Last: while its context lives, a canvas made small waits for the card, 65 ms.)
       (): void => void ([canvas.width, canvas.height] = [1, 1]),
-    ].forEach((f, i) => setTimeout(() => (f(), gl.flush()), 150 * (i + 1)));
+      // (Its context goes only once the eye has come to rest over the town: that holds one picture up, and nothing moves there.)
+    ].forEach((f, i) => setTimeout(() => (f(), gl.flush()), 150 * (i + 1) + (i > 2 ? 6500 : 0)));
   }
 }

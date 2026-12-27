@@ -262,6 +262,18 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     g.font = big;
     const wide = (areas?.named ?? []).map((a) => ({ ...a, w: Math.ceil(g.measureText(a.name).width), at: at(a.x, a.z) })).filter((a) => inside(a.at[0], a.at[1], 0));
     for (let i = names.length - 1; i >= 0; i--) if (wide.some((a) => a.name === names[i]!.name)) names.splice(i, 1);
+    // (Sea 50) One an old chart shows, not found yet: a dotted ring where it lies, its name under it unless its mission's pin says it.
+    const old = (areas?.charted ?? []).map((a) => ({ ...a, at: at(a.x, a.z) })).filter((a) => inside(a.at[0], a.at[1], 0));
+    g.save();
+    [g.strokeStyle, g.lineWidth, g.lineCap] = [RED, 2.4, 'round'];
+    g.setLineDash([0.1, 5.6]);
+    for (const a of old) {
+      g.beginPath();
+      g.arc(a.at[0], a.at[1], 24, 0, Math.PI * 2);
+      g.stroke();
+      if (!pins.some((q) => q.goal.text.includes(a.name))) names.push({ id: a.id, name: a.name, box: { x: a.at[0] - 24, y: a.at[1] - 24, w: 48, h: 48 }, rank: RANK.area });
+    }
+    g.restore();
     // The names, each beside its mark and none over another.
     g.font = font;
     g.textBaseline = 'middle';
@@ -429,8 +441,9 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     },
     lookAt(x, z) {
       if (!on) api.toggle();
-      const span = Math.min(look!.span, WORLD.first);
-      look = keptLook({ x, z, span });
+      // (Home 41) She is on it too, so it says where the place is from her.
+      const her = src.her(), span = Math.max(Math.min(look!.span, WORLD.first), Math.max(Math.abs(x - her.x), Math.abs(z - her.z)) * 1.4 + 40);
+      look = keptLook({ x: (x + her.x) / 2, z: (z + her.z) / 2, span });
       slide();
       [paintIn, drawIn] = [0, 0];
     },

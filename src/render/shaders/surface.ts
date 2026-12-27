@@ -582,6 +582,11 @@ ${STORM_UNDER}
     // Param d > 0: a soft round patch lying flat (a cloud's shadow), d its radius in world units.
     // It has no flat middle: it fades from its centre all the way out, so it reads as a passing shade.
     if (vParams.w > 0.0) face = 1.0 - smoothstep(0.0, 1.0, length(vW.xz - vOrigin.xz) / vParams.w);
+#ifdef LIGHT_MIST
+    // (Look 09) A wash lying flat has no face to turn away at its rim: it is as strong there as in its middle, and ends in a
+    // cut edge. One whose outline is marked (its edge 0 there, 1 inside: parts/lights/art.ts lyingSoft) thins to nothing at it.
+    face *= smoothstep(0.0, 1.0, vEdge);
+#endif
 #ifdef PERSP
     // In perspective a cloud's shadow is what it is, a sheet hanging in the air (from below a dark
     // shape in the sky, from above a smudge floating over the town): it is not drawn.
@@ -590,6 +595,13 @@ ${STORM_UNDER}
     float grain = 0.8 + 0.2 * n2(spx * 0.09 + vParams.y * 17.0) + 0.1 * (n2(spx * 0.33) - 0.5);
     float a = clamp(max(vParams.x, 0.0) * face * grain, 0.0, 1.0);
     vec3 c = toSrgb(base) * uTint + uLift;
+#ifdef LIGHT_MIST
+    // (Look 09) By night a white wash (a chimney's smoke, a shoal) took the night's blue whole and lay brighter than what it
+    // was over, a blue lump in the firelight. It is thinner then, and greyer. (A lamp's or a coin's warm light is not.)
+    float pale = vParams.w > 0.0 ? 0.0 : uGlow * (1.0 - smoothstep(0.03, 0.15, toSrgb(base).r - toSrgb(base).b));
+    c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))) * vec3(1.12, 1.0, 1.08), 0.6 * pale);
+    a *= 1.0 - 0.4 * pale;
+#endif
     // A cloud's shadow darkens what it falls on and cools it a little, keeping each surface's own
     // colour (warm stone stays warm stone): nearly black, so the wash scales the page down rather
     // than mixing grey into it.

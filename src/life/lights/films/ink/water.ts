@@ -47,7 +47,7 @@ export function wallAt(w: Wall, prof: readonly number[][], u: number, v: number,
   const j = 0.5 * Math.sin(u * 3.1 + w.seed) + 0.3 * Math.sin(u * 7.3 + 2 * w.seed), tall = w.tall * (1 - w.fall * smooth(0.1, 1, Math.abs(u))) * (1 + 0.07 * j), q = section(prof, v);
   const x = u * w.long, r = w.ragged, up = behind ? 1 - 0.75 * v : smooth(0.35, 0.75, v), ph = r?.run ?? 0;
   const a = r ? 0.5 * Math.sin(x * 0.047 + ph * 0.6) + 0.3 * Math.sin(x * 0.121 - ph * 0.9 + 1.7) + 0.2 * Math.sin(x * 0.29 + ph * 1.4 + 0.6) : 0, b = r ? (0.6 * Math.sin(x * 0.083 - ph * 0.7 + 2.4) + 0.4 * Math.sin(x * 0.21 + ph * 1.1)) * smooth(4, 46, Math.abs(x - 8)) : 0;
-  const z = q[0] * w.tall * (1 + 0.12 * j * v) + (r ? r.k * w.tall * 0.13 * b * up : 0) - (r ? r.bend : w.tall * 0.35) * u * u, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
+  const z = q[0] * w.tall * (1 + 0.12 * j * (behind ? 1 - v : v)) + (r ? r.k * w.tall * 0.13 * b * up : 0) - (r ? r.bend : w.tall * 0.35) * u * u, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
   return [w.at[0] + x * c + z * s, w.at[1] + q[1] * tall * (1 + (r?.k ?? 0) * 0.2 * a * up), w.at[2] - x * s + z * c];
 }
 
@@ -91,7 +91,7 @@ export class Water {
 
   /** The great wave, its white claws, and the drops that hang about its lip. */
   wall(w: Wall, t: number, dropsAll = 1, bare = false, near = false): void {
-    const prof = profile(w.curl), two = Math.floor(t * 12) / 12, e = w.eye, white = w.white ?? 1;
+    const prof = profile(w.curl), two = t, e = w.eye, white = w.white ?? 1;
     const told0 = {
       uProf: prof, uFoot: w.foot ?? -1e3, uWallB: w.ragged ? [w.ragged.k, w.ragged.bend, w.ragged.run, 0] : [0, 0, 0, 0], uWall: [w.tall, w.long, w.fall, w.seed],
       uWallC: [hue('#050916'), hue('#0c1a3c'), hue('#1c4374'), hue('#4f9dbb'), WHITE], uWallK: [bare ? 3 : lerp(1.6, 0.735, white), 1, bare ? 0 : 0.8, (w.foam ?? 0.7) * white],
@@ -108,7 +108,7 @@ export class Water {
     const n = near ? 400 : 230, data = [0, 1, 2].map(() => new Float32Array(n * 12)), count = [0, 0, 0];
     for (let i = 0; i < n; i++) {
       const rank = i % 3, k = i % 3 === 0 ? 0 : 1 + (i % 2), a0 = -1 + (2 * (i + hash(i, w.seed))) / n, u = w.ragged ? a0 * lerp(0.3, 0.85, a0 * a0) : a0, v = rank === 0 ? 0.985 : rank === 1 ? 0.9 + 0.06 * hash(i, 5) : 0.74 + 0.14 * hash(i, 6);
-      const p = wallAt(w, prof, u, v), near = 1 - 0.55 * Math.abs(u), size = w.tall * (rank === 0 ? 0.15 : rank === 1 ? 0.1 : 0.062) * (0.6 + 0.75 * hash(i, 7)) * near * (0.35 + 0.65 * Math.max(0.45, w.curl)) * white * (rank ? 1 - (w.over ?? 0) : 1);
+      const p = wallAt(w, prof, u, v), near = 1 - 0.55 * Math.abs(u), size = w.tall * (rank === 0 ? 0.15 : rank === 1 ? 0.1 : 0.062) * (0.6 + 0.75 * hash(i, 7)) * near * (0.35 + 0.65 * Math.max(0.45, w.curl)) * white * (1 - (rank ? 1 : 0.65) * (w.over ?? 0));
       const roll = (hash(i, 8) - 0.5) * 0.9 + 0.06 * Math.sin(two * 5 + i), yaw = w.yaw + (hash(i, 9) - 0.5) * 0.8 + (hash(i, 11) > 0.5 ? Math.PI : 0), pitch = -0.35 + 0.5 * hash(i, 12);
       const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
       // (yaw, then pitch, then roll, as a quaternion)
@@ -174,7 +174,7 @@ export class Water {
   }
   /** White water flung up from a point: gobs of it, thrown and falling. */
   spray(at: V3, way: V3, s: number, n: number, size: number, seed: number, shade = hue('#6f8fc4'), ink = 1): void {
-    const d = new Float32Array(n * 12), k = Math.floor(s * 12) / 12 + 0.04;
+    const d = new Float32Array(n * 12), k = s + 0.02;
     for (let i = 0; i < n; i++) {
       const sp = 0.4 + 1.1 * hash(i, seed), x = (hash(i, seed + 1) - 0.5) * 1.4, y = 0.5 + 0.9 * hash(i, seed + 2), z = (hash(i, seed + 3) - 0.5) * 1.4;
       const v: V3 = [(way[0] + x) * sp, (way[1] + y) * sp, (way[2] + z) * sp], l = Math.hypot(...way) || 1;

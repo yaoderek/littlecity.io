@@ -24,7 +24,7 @@ import type { Mat4, Mat4Like } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { MAT } from '@/core/world';
 import type { InstanceHandle, LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import type { Fx } from '@/life/lights/sea/acts/gun.show';
 import { capFor, rough } from '@/life/lights/view';
 import { angleDelta, clamp01, easeIn, easeInOut, glide, lerp } from '@/life/motion/ease';

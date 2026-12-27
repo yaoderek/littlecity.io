@@ -11,7 +11,8 @@
 import type { Mat4 } from '@/core/mat4';
 import { SEA_Y } from '@/core/grid';
 import type { InstanceHandle, LifeStage, Signals } from '@/life/api';
-import { swellAt, wakeRing, type Swell } from '@/life/boats/afloat';
+import { swellAt, type Swell } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { clamp01, easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { BANNER_TOP, POLE_FOOT, townBannerMesh, townPoleMesh, type BannerBand } from '@/parts/lights/towns';

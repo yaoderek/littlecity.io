@@ -207,9 +207,7 @@ uniform float uFogY;       // the waterline
 // The Lights (one world): the mist over what no light reaches (render/mist.ts): r clear, g seen, soft.
 ${MIST_GLSL}
 ${MIST_PAGE}
-#ifndef PERSP
 ${CLAIM_GLSL}
-#endif
 uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
 uniform vec3 uLampCol;     // the lamplight at the edge of the light (sRGB)
 uniform float uMistSnow;   // settled snow, 0 to 1: the mist a step cooler and darker, so white land stands off it
@@ -412,6 +410,11 @@ vec3 pagePoint(vec2 uv, float bg, out vec3 ray, out float up){
   return bg > 0.5 ? o + uForward * ((uFogY - o.y) / min(uForward.y, -1e-4)) : o + uForward * (uNear + d * uDepthRange);
 #endif
 }
+#if defined(PERSP) && defined(LIGHT_MIST)
+// How far off a thing looks, for the sky's haze: a narrow lens stands far back to see the same town as large, and laid the haze of
+// a thousand columns over all that no light reaches, gone at once in the builder's view it ends on.
+float skyAway(vec3 wp){ return length(wp - uEye) * min(1.0, length(uUp) / 0.36); }
+#endif
 // Where along its ray a point lies, told so that it is level over any flat face of the page, however it slants: from
 // above, its height; at an eye, one over its distance.
 float placeOf(vec3 wp, vec3 ray){
@@ -449,6 +452,14 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
     // (Slice 03d) From an eye in lit water the explored dark water past it is light warm cloud. By where the eye is,
     // not where it looks: from out in the dark the veil round her must not open and close as the view turns.
     gSeaFair = seaOn() * (1.0 - smoothstep(-1.0, 3.0, seaEdge(uEye.xz)));
+    // (Look 09) The sky's foot, and water farther off than a thousand columns, take the cloud's tone from the farthest water under
+    // them. The sky has no place on the sea and read as the deep dark, while a great light's water reached to the horizon under
+    // it: a ruled line across the page, by night.
+    if (bg > 0.5 && (wp.x < -1e4 || dot(wp.xz - uEye.xz, wp.xz - uEye.xz) > 1e6)) {
+      gSeaEdge = seaEdge(uEye.xz + rayM.xz * (1000.0 / max(length(rayM.xz), 1e-4)));
+      gSeaPool = 0.0;
+      water = 0.0;
+    }
 #endif
     float lit = m.r, seen = m.g;
     vec2 inner = min(wp.xz, uMistSize.x - wp.xz);
@@ -493,7 +504,7 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
     }
 #endif
 #ifdef PERSP
-    mc = daySkyMist(mc, smoothstep(60.0, 420.0, bg > 0.5 ? 1e4 : length(wp - uEye)), night, normalize(rayM), wp.xz, cpp);
+    mc = daySkyMist(mc, smoothstep(60.0, 420.0, bg > 0.5 ? 1e4 : skyAway(wp)), night, normalize(rayM), wp.xz, cpp);
 #else
     // (From over the town: the same heaps of cloud in the sky's light, never the page's peach.)
     mc = daySkyMist(mc, 0.0, night, vec3(0.0, -1.0, 1.0), wp.xz, cpp);
@@ -977,7 +988,7 @@ void main(){
       float day = (1.0 - night) * (1.0 - uMistStorm.w);
       if (bg > 0.5 && upM > -0.02) g = mix(g, daySky(normalize(rayM), 1.0 / max(uFocal * uPR, 1.0), vUv, 1.0 / uOut), day * smoothstep(-0.02, 0.0, upM) * (1.0 - step(0.996, glow)));
       // The far land and sea go into the sky's own foot.
-      else if (bg < 0.5) g = mix(g, skyLow(), day * 0.55 * smoothstep(90.0, 520.0, length(wp - uEye)) * (1.0 - step(0.996, glow)));
+      else if (bg < 0.5) g = mix(g, skyLow(), day * 0.55 * smoothstep(90.0, 520.0, skyAway(wp)) * (1.0 - step(0.996, glow)));
     }
 #endif
     // Outlines: faint pencil over seen ground, none in the unknown (fading a little ahead of the colour,
@@ -991,6 +1002,9 @@ void main(){
 #ifndef PERSP
     // (Home 36) Her land and the dark beyond it (../claim.ts). (A coin flying to the count is over it all.)
     if (bg < 0.5 && glow < 0.996) g = claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night);
+#else
+    // (... and from an eye whose lens narrows into that view, by as much: it comes to it without a step.)
+    if (uFlat > 0.0 && bg < 0.5 && glow < 0.996) g = mix(g, claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night), uFlat);
 #endif
   }
 #endif

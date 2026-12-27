@@ -37,3 +37,30 @@ Card, ms a frame, 2560x1440, the least of three rounds beside seven other agents
 - On the card sharpness counts most, then the pencil marks (grass strokes, the pen's wobble, the paper). Clouds, cloud shadows, tile detail and the amount of life save nothing measurable there.
 - On a processor four times slower the levels hardly help: the page takes 26 to 32 ms a frame in a fight at every level. Part 2 needs something to give up there.
 - At one sample a pixel the ground's thin step beside a beach shows as faint dots; it did before, under the grass strokes.
+
+## Part 2, the result (2026-12-27)
+**Auto finds its level in play** (`src/render/auto.ts`, pure and tested; wired in `src/app/main.ts` beside the governor and the pacer, which still find the sharpness). Two halves: the card's (sharpness, pencil marks, clouds) follows the sharpness once it has stayed two seconds; the page's (people, small life, how far the full detail reaches, turns, memory kept) goes by the page's own work in a frame. So a slow processor keeps a sharp picture and a slow card keeps its people. The menu says the lower of the two.
+- First guess before anything is drawn: the card's name, cores, memory, phone or not, or what it found last time (`lc:graphics.found`, dropped when `TABLE` in auto.ts goes up).
+- Down after about two slow seconds, a level at a time; up after twelve quiet ones and only where the level above has room; a level up that had to be taken back waits a minute, then two, up to sixteen.
+- Marks, small life, rain and the near distance go over in seconds, not at once.
+- A phone: never Ultra by itself; a level down when Chrome says the heap is three quarters full, or when the last visit never ended (its browser closed the page). Safari does not tell its memory.
+
+Seen in a fight at 2560x1440 with the processor slowed four times: High to Medium to Low in five seconds, longest gap 33 ms meanwhile, the sharpness kept for eleven; back at full speed up again after eleven seconds.
+
+**The fight on Low at a quarter of the speed: 18 to 26 ms of page work a frame, not 16** (accepted). What stands still or is only read takes turns, far fleets think less often. What is left is a flat list (rules 1.1 ms, life 1.6, drawing 1.0 at full speed, nothing in it over .3); the one large saving is running the fight's rules every other frame, and ships beside her would stutter against the view.
+
+**The dots on the grass at Low:** where ground marked for the page met ground that shaded itself, single pixels were shaded wrong. They take their neighbour's colour now (`seamStep`, page-ground.ts).
+
+## Part 3, the start: what the seconds were (2026-12-27)
+Hardly any of it was fetching. In order of size: the page standing still for its shaders (asked for only once the world was made, then waited for at the first use of each); the town's own making; the bar looking through all 77,000 blocks again for each of its rows; far silhouettes nobody saw yet; twenty shaders drawn once each, one a frame, with the loader up; the chart's geography made anew on every visit.
+
+What changed: the view is made while the world still is (`makeView`, main.ts), so the shaders link meanwhile; her world counts as whole as soon as it is read (`layerEdits`), so what stands of a kind is looked up once; far silhouettes come from the tile workers, the World Tree and the sky's clouds after the first pictures; the loader waits only for shaders the first moments show (`later`, first-draws.ts) and draws as many a frame as fit; the geography is kept beside the near sea (near-keep.ts); a new Empire at `?empire=1` has its sea begun with the page, not after everything else is here. Two questions to the card that waited for all its shaders are put off.
+
+Seconds from the address to the loader gone, built page from this Mac, 1440x900, old (v175) and new in turn (two runs at full speed, one at a quarter):
+
+| | first visit | second visit | first, a quarter | second, a quarter |
+|---|---|---|---|---|
+| new game | 3.9-4.0 to 2.5-4.3 | 3.5-3.7 to 1.5-1.6 | 11.0 to 6.7 | 9.6 to 4.8 |
+| saved town, 77,000 blocks | 4.4-4.9 to 3.1-3.2 | 3.4-3.5 to 1.7 | 13.9 to 8.8 | 11.1 to 6.3 |
+
+Not reached: something of the world within 2 s on a first visit (2.2 to 3.5), and a saved town's first visit at a quarter of the speed (8.8, not 7). What is left there: the near sea's making in its worker (about a second) and the shaders.
