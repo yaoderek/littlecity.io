@@ -76,7 +76,7 @@ import { battleOf, dangersOf } from '../mate/danger';
 import { Mate, MATE } from '../mate/mate';
 
 /** (Platform 38) Bits of a way laid in one tick (keepoff.ts `layingWay`), and how far she may sail on from where one being laid begins (columns: her way is shifted by as much). */
-const BITS = 12, ADRIFT = 0.9;
+const BITS = 30, ADRIFT = 0.9;
 
 export const FLEET = {
   /**
