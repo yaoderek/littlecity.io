@@ -31,6 +31,8 @@ export const JOBS = {
   reach: 7,
   /** The nearest a cargo is carried (columns from home). */
   least: 60,
+  /** (Home 41) With no place so far off: the furthest she has, no nearer than this. */
+  near: 35,
   /** Columns a load is kept from a fort whose nation is not beaten. */
   fort: 75,
   /** Columns round a raider's place it hunts in. */
@@ -147,7 +149,8 @@ export default defineRules<JobsBag, Jobs>({
     };
     const mine = (): Stage => stageWith(s.ships);
     const offer = (h: Readonly<Her>): boolean => {
-      const all = places(h.home).filter((p) => p.d >= JOBS.least);
+      const known = places(h.home), far = known.filter((p) => p.d >= JOBS.least);
+      const all = far.length ? far : known.filter((p) => p.d >= JOBS.near).sort((a, b) => b.d - a.d).slice(0, 1);
       const best = Math.max(0, ...all.map((p) => waterAt(p.d)).filter((w) => w <= mine()));
       const can = all.filter((p) => waterAt(p.d) === best);
       if (!can.length) return false;
