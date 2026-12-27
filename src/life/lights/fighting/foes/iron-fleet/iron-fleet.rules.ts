@@ -341,7 +341,7 @@ export default defineRules<IronBag, IronFleet>({
           const a = rand(seed, 'iron-fleet', id, i) * Math.PI * 2 + (i * Math.PI * 2) / w.pieces;
           let x = sh.x + Math.cos(a) * (i === 0 ? 0.4 : 1.7), z = sh.z + Math.sin(a) * (i === 0 ? 0.4 : 1.7);
           if (!wet(x, z)) [x, z] = [sh.x, sh.z];
-          leaveWreck(ctx, x, z, { gold: w.gold, blocks: w.blocks });
+          leaveWreck(ctx, x, z, { gold: w.gold, blocks: w.blocks }, 'foe', i === 0 && sh.kind === 'ironclad' ? 'warship' : undefined);
         }
         tell('sunk', id, sh.squadron, sh.x, sh.z);
       }

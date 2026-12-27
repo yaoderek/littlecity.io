@@ -421,7 +421,7 @@ export default defineRules<NavyBag, Navy>({
           const a = rand(seed, 'grey-navy', id, i) * Math.PI * 2 + (i * Math.PI * 2) / w.pieces;
           let x = sh.x + Math.cos(a) * (i === 0 ? 0.4 : 1.6), z = sh.z + Math.sin(a) * (i === 0 ? 0.4 : 1.6);
           if (!wet(x, z)) [x, z] = [sh.x, sh.z];
-          leaveWreck(ctx, x, z, { gold: w.gold, blocks: w.blocks });
+          leaveWreck(ctx, x, z, { gold: w.gold, blocks: w.blocks }, 'foe', i === 0 && sh.kind === 'line' ? 'warship' : undefined);
         }
         tell('sunk', id, sh.patrol, sh.x, sh.z);
         if (sh.kind === 'frigate' && !bag.gunnery) teach(sh.x, sh.z, shipsSeen(ctx).filter((o) => !goneOf(ctx, o.craft)));

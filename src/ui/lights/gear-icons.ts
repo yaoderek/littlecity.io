@@ -1,7 +1,7 @@
 // (Sea 29) The Shop's items drawn small for the ship's card (./dock.ts), in the game's ink: brown outlines, flat warm
 // colours, 24 × 24. Owner: Sea.
 
-import type { GearId } from '@/empire/lights/sea/gear';
+import type { GearId, RareId } from '@/empire/lights/sea/gear';
 import { BELT_ART } from '@/life/lights/sea/shop/belt/icons';
 
 const INK = 'stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"';
@@ -113,3 +113,30 @@ export function gearIcon(id: GearId, cls = 'lc-gear-ico'): string {
 
 /** A small padlock over a locked item's picture. */
 export const LOCK = `<svg class="lc-gear-lock" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3.6 5.4V4a2.4 2.4 0 0 1 4.8 0v1.4" fill="none" ${INK}/><rect x="2.4" y="5.4" width="7.2" height="5.4" rx="1" fill="#e8c56a" ${INK}/></svg>`;
+
+/** (Sea 50) The finds the Shop never sells. */
+const GOLD = '#f0b93c', DARK = '#33303a', PALE = '#fbf1dc';
+const RARE: Record<RareId, string> = {
+  goldnet: ART.net.replace('#efe7d6', '#f6d56e').replaceAll('#e0842f', GOLD),
+  ghostlamp:
+    `<path d="M5 21V6c0-2.200 1.500-3.500 4-3.500s4 1.200 4.500 3" fill="none" ${INK}/><path d="M9.800 9l1.300-2.500h5L17.500 9z" fill="${IRON}" ${INK}/>` +
+    `<rect x="10" y="9" width="7.400" height="8" rx="1.500" fill="#8dffc0" ${INK}/><path d="M9.300 17h8.800l-.8 2.300h-7.200z" fill="${IRON}" ${INK}/>`,
+  pirateflag:
+    `<path d="M4.500 21.500V2.500" fill="none" ${INK}/><path d="M4.500 3.500c5-2 9 2 15.500 0v10c-6.500 2-10.500-2-15.500 0z" fill="${DARK}" ${INK}/>` +
+    `<circle cx="12.200" cy="7.300" r="2.500" fill="${PALE}"/><path d="M8.800 10l6.800 2.200M15.600 10l-6.800 2.200" stroke="${PALE}" stroke-width="1.300" stroke-linecap="round"/><circle cx="11.300" cy="7.300" r=".6" fill="${DARK}"/><circle cx="13.100" cy="7.300" r=".6" fill="${DARK}"/>`,
+  cat:
+    `<path d="M16.500 19.500c4 .5 5-3 3.300-5.500" fill="none" stroke="#e08a3c" stroke-width="2.600" stroke-linecap="round"/><path d="M7 21c-1-5 1-8.500 5-8.500s6 3.500 5 8.500z" fill="#e08a3c" ${INK}/>` +
+    `<path d="M6.800 3.500l2.700 2c1.600-.5 3.400-.5 5 0l2.700-2 .2 5.500c0 2.700-2.300 4.500-5.400 4.500S6.600 11.700 6.600 9z" fill="#e08a3c" ${INK}/><circle cx="10" cy="8.800" r=".8" fill="${DARK}"/><circle cx="14" cy="8.800" r=".8" fill="${DARK}"/><path d="M11.300 10.800l.7.6.7-.6" fill="none" ${INK}/>`,
+  patched:
+    `<path d="M3 4.500h18" fill="none" ${INK}/><path d="M4.500 4.500h15c1 5 1 9.500-.5 14.500-4.500-1.500-9.500-1.500-14 0-1.500-5-1.500-9.500-.5-14.500z" fill="#d98a5e" ${INK}/>` +
+    `<path d="M9.500 4.500h5v13.300c-1.700-.2-3.300-.2-5 0z" fill="#6f93ad"/><rect x="6" y="7" width="4.500" height="4" fill="${PALE}" ${INK}/><rect x="13" y="11.500" width="4.500" height="4" fill="${GOLD}" ${INK}/>`,
+  oldbell:
+    `<path d="M4 4h16" fill="none" ${INK}/><path d="M12 4v2" fill="none" ${INK}/><path d="M12 6c3.500 0 4.500 3 4.800 6.500.2 2.500 1 4 2.200 5.200H5c1.200-1.200 2-2.700 2.200-5.200C7.500 9 8.500 6 12 6z" fill="#5f9a84" ${INK}/><circle cx="12" cy="19.500" r="1.700" fill="${IRON}" ${INK}/>`,
+  luckycoin:
+    `<circle cx="12" cy="12" r="8.800" fill="${GOLD}" ${INK}/><path d="M12 6.300l1.700 3.600 3.900.5-2.900 2.700.7 3.900-3.400-1.900L8.600 17l.7-3.900-2.900-2.700 3.900-.5z" fill="#c98a20" ${INK}/>`,
+  wheel:
+    `<circle cx="12" cy="12" r="6.200" fill="none" stroke="#9a5a34" stroke-width="2.600"/><path d="M12 1.800v20.400M1.800 12h20.400M4.800 4.800l14.400 14.400M19.200 4.800L4.800 19.200" fill="none" ${INK}/><circle cx="12" cy="12" r="2.200" fill="${GOLD}" ${INK}/>`,
+};
+export function rareIcon(id: RareId, cls = 'lc-gear-ico'): string {
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${RARE[id]}</svg>`;
+}

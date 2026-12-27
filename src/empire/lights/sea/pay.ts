@@ -71,8 +71,8 @@ export const PAY = {
     chest: { gold: share(PLACE, 1.2), blocks: 10 },
     /** (Sea 45) What lies in a treasure map's chest beside its item: half a trip, by the ships she sails with. */
     treasure: { gold: share(TRIP.gold, 0.5), blocks: 0 },
-    /** A wreck to salvage. */
-    wreck: { gold: PLACE, blocks: 10 },
+    /** (Sea 50) A wreck gives a thing (src/life/lights/sea/wrecks), no gold. */
+    wreck: { gold: [0, 0, 0, 0, 0] as ByStage, blocks: 0 },
     /** Greenhaven's welcome. */
     welcome: { gold: share(PLACE, 1.5), blocks: 0 },
   },
@@ -82,7 +82,7 @@ export const PAY = {
   given: { mill: 2, glasshouse: 0.4, arena: 2 },
   /** The finds of the near sea (all in the first water). */
   finds: {
-    wreck: { gold: 100, blocks: 10 },
+    wreck: { gold: 0, blocks: 0 },
     timber: { gold: 0, blocks: 12 },
     fragment: { gold: 60, blocks: 0 },
   },

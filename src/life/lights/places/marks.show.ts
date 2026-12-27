@@ -111,12 +111,15 @@ function read(st: State, layer: HTMLElement): void {
   // (Sea 49) The areas discovered, each name large over its middle; the town, the fort or the house of that name says it no more.
   const areas = areasOnMap(empire);
   writtenLarge(areas?.named.map((a) => a.name) ?? []);
-  const key = `${areas?.count ?? ''}${dock ? 'races|' : ''}` + list.map((p) => `${p.id}:${over(p) ? 1 : 0}`).join('|') + `/${[...hers].join(',')}`;
+  const key = `${areas?.count ?? ''}+${areas?.charted.length ?? 0}${dock ? 'races|' : ''}` + list.map((p) => `${p.id}:${over(p) ? 1 : 0}`).join('|') + `/${[...hers].join(',')}`;
   if (key === st.key) return;
   st.key = key;
   for (const m of st.marks) m.el.remove();
   st.marks = [];
-  for (const a of areas?.named ?? []) {
+  // (Sea 50) An old chart's: written lighter, a dotted ring where it lies, till she has sailed there.
+  const charted = areas?.charted ?? [];
+  for (const a of [...(areas?.named ?? []), ...charted]) {
+    const old = charted.some((q) => q.id === a.id);
     const el = document.createElement('div');
     el.dataset.ui = 'area-mark';
     el.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0';
@@ -124,6 +127,12 @@ function read(st: State, layer: HTMLElement): void {
     const label = el.querySelector<HTMLElement>('.lc-chain-label')!;
     label.textContent = a.name;
     if (hers.has(a.id)) label.style.color = GOLD;
+    if (old) {
+      label.style.cssText += ';font-size:15px;font-style:italic;opacity:0.8';
+      const ring = document.createElement('span');
+      ring.style.cssText = `position:absolute;left:-27px;top:-27px;width:50px;height:50px;border-radius:50%;border:2px dotted ${RED};opacity:0.75`;
+      el.prepend(ring);
+    }
     layer.append(el);
     st.marks.push({ id: a.id, x: a.x, z: a.z, el, label, w: 0, h: 0, area: true, rank: RANK.area, shown: '' });
   }

@@ -2367,7 +2367,7 @@ export function startSea(host: SeaHost): Sea {
       const pts = cur && eye ? ringPoints(cur, eye, hidden) : null;
       if (cur && eye && pts) {
         const can = cur.act.can(actWorld, cur.target);
-        const d = ringPath(pts, hidden);
+        const d = cur.target.y === undefined ? ringPath(pts, hidden) : '';
         ringUnder.setAttribute('d', d);
         ringLine.setAttribute('d', d);
         ringSvg.classList.toggle('lc-sea-ring-lacking', !can);
@@ -2378,7 +2378,7 @@ export function startSea(host: SeaHost): Sea {
           ringSvg.classList.add('lc-sea-ring-on');
         }
         if (!touch) setWord(cur.act.word(actWorld, cur.target), can);
-        const top = findTop(view.stage, cur.target.id) ?? { x: cur.target.x, y: Math.max(groundAt(cur.target.x, cur.target.z), SEA_Y) + 1.4, z: cur.target.z };
+        const top = findTop(view.stage, cur.target.id) ?? { x: cur.target.x, y: cur.target.y ?? Math.max(groundAt(cur.target.x, cur.target.z), SEA_Y) + 1.4, z: cur.target.z };
         const sp = eyeToScreen(top, eye);
         // (Kept on the screen: under the top's bar, inside the sides. Look 04: a phone's word is its button's.)
         if (sp && !touch) {

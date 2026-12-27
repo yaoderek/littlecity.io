@@ -39,11 +39,13 @@
 //   glider  (Fighting 41) bought once, then hers: in no slot, flown from any of its `kinds` she steers (src/life/lights/sea/glider)
 //   spear   (Fighting 23) the kraken spear: not fitted in a slot but carried aboard as a count (SPEAR.most a ship),
 //           each thrown once at the helm drives a kraken off at once (the kraken's rules, `takeSpear`)
+//   (Sea 50) And a few the Shop never sells (`RARES`), found in a wreck now and then: hers for good, in no slot, and at work for
+//   every ship of hers; they stand on the ship she steers (what each does: src/life/lights/sea/wrecks)
 //
 // Saved in the shop's bag (`state.content.shop`, src/life/lights/sea/shop/shop.rules.ts): `open` the unlocked items,
 // `store` the pieces bought and not fitted, `on` what each ship has fitted, by her key (`'first'` or her id, as
 // ./upgrades.ts `shipKey`), and (Fighting 23) `spears` the kraken spears aboard each ship, by her key. Anything broken
-// reads as nothing; a save from before the spear has none aboard.
+// reads as nothing; a save from before the spear has none aboard. (Sea 50) `rare`: the finds.
 
 import { ofBoats, type BoatKind } from './boats';
 
@@ -68,6 +70,11 @@ export const LOOKS: readonly GearId[] = ['dye', 'lanterns'];
 export const DYES = 7;
 /** (Fighting 23) The items carried aboard as a count, not fitted in a slot. */
 export const COUNTED: readonly GearId[] = ['spear'];
+/** (Sea 50) Found in wrecks, never sold: each once in a game. */
+export const RARES = ['goldnet', 'ghostlamp', 'pirateflag', 'cat', 'patched', 'oldbell', 'luckycoin', 'wheel'] as const;
+export type RareId = (typeof RARES)[number];
+/** (Sea 50) The patched sails, chosen among her dyes once found: the number after the last dye. */
+export const PATCHED = DYES;
 /** (Fighting 41) Kept in her store for every ship, never fitted, and unlocked from the start. */
 export const STOCKED: readonly GearId[] = ['firework'];
 /** (Fighting 41) Bought once and hers for good: its `unlock` is its price, and it is on no ship. */
@@ -152,6 +159,10 @@ export const GEAR_FX = {
   hold: 1.5,
   /** (Sea 43) The share of a rough sea and a whirlpool a storm keel lets through; seconds before the figurehead saves her again. */
   keel: 0.15,
+  /** (Sea 50) The golden net's fish at a haul; what floats on the water is worth so much more with the lucky coin; the old captain's wheel. */
+  goldnet: 2,
+  luckycoin: 1.5,
+  wheel: 1.2,
   maiden: 300,
 } as const;
 
@@ -166,6 +177,8 @@ export interface GearBag {
   spears: Record<string, number>;
   /** (Sea 43) How she looks, by her key: her sails' colour (1 to DYES − 1), her string of lanterns. */
   looks: Record<string, Look>;
+  /** (Sea 50) What she has found that the Shop never sells. */
+  rare: RareId[];
 }
 export interface Look {
   dye?: number;
@@ -193,10 +206,11 @@ export function readGear(saved: unknown): GearBag {
   const looks: Record<string, Look> = {};
   for (const [k, v] of Object.entries(rec(o.looks))) {
     if (!/^(first|\d+)$/.test(k)) continue;
-    const l = rec(v), dye = typeof l.dye === 'number' && Number.isInteger(l.dye) && l.dye >= 1 && l.dye < DYES ? l.dye : 0;
+    const l = rec(v), dye = typeof l.dye === 'number' && Number.isInteger(l.dye) && l.dye >= 1 && l.dye <= PATCHED ? l.dye : 0;
     if (dye || l.lanterns === true) looks[k] = { ...(dye ? { dye } : {}), ...(l.lanterns === true ? { lanterns: true as const } : {}) };
   }
-  return { open, store, on, spears, looks };
+  const rare = RARES.filter((id) => Array.isArray(o.rare) && o.rare.includes(id));
+  return { open, store, on, spears, looks, rare };
 }
 
 /** (Fighting 23) Kraken spears aboard her (0 for a bag that is not one, or none). */
@@ -226,8 +240,20 @@ export function gearOn(bag: unknown, key: string | null): readonly GearId[] {
 /** She has this item fitted. */
 export const fitted = (bag: unknown, key: string | null, id: GearId): boolean => gearOn(bag, key).includes(id);
 
-/** (Life 01) She may fish: a net is fitted. `bag`: `state.content.shop`. */
-export const hasNet = (bag: unknown, key: string | null): boolean => fitted(bag, key, 'net');
+/** (Sea 50) She has found this one. `bag`: `state.content.shop`, any shape. */
+export const hasRare = (bag: unknown, id: RareId): boolean => {
+  const list = rec(bag).rare;
+  return Array.isArray(list) && list.includes(id);
+};
+
+/** (Sea 50) `n` pieces of an item found: in her store, and opened in the Shop. */
+export function giveGear(bag: GearBag, id: GearId, n = 1): void {
+  if (!openIn(bag, id)) bag.open.push(id);
+  bag.store[id] = Math.min(99, (bag.store[id] ?? 0) + n);
+}
+
+/** (Life 01) She may fish: a net is fitted, or she has the golden one. `bag`: `state.content.shop`. */
+export const hasNet = (bag: unknown, key: string | null): boolean => fitted(bag, key, 'net') || hasRare(bag, 'goldnet');
 
 /** Her lamp's reach (and her sight through the mist) as a share of her kind's: GEAR_FX.lamp with the bright lamp. */
 export const lampShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'lamp') ? GEAR_FX.lamp : 1);
@@ -255,7 +281,7 @@ export function paceShare(bag: unknown, key: string | null): number {
 /** Her turn as a share of her kind's: a big rudder, topsails (1 with none). */
 export function turnShare(bag: unknown, key: string | null): number {
   const g = gearOn(bag, key);
-  return (g.includes('rudder') ? GEAR_FX.rudder : 1) * (g.includes('topsails') ? GEAR_FX.topsails.turn : 1);
+  return (hasRare(bag, 'wheel') ? GEAR_FX.wheel : 1) * (g.includes('rudder') ? GEAR_FX.rudder : 1) * (g.includes('topsails') ? GEAR_FX.topsails.turn : 1);
 }
 
 /** Her hull's hits with iron plating: `of` × GEAR_FX.plating.hull, rounded (else `of`). */

@@ -85,13 +85,13 @@ function townGold(i: number, reach = true): number {
 const EARLY: readonly (readonly ProducerKind[])[] = [['stall', 'orchard'], ['stall', 'orchard', 'wheat-field', 'windmill']];
 const early = (trips: number): number => (EARLY[trips] ? EARLY[trips].reduce((n, k) => n + RATE[k], 0) : townGold(0));
 
-/** An ordinary trip of each stage: what she meets and beats in the minutes the model gives it. */
+/** An ordinary trip of each stage (Sea 50: a wreck gives a thing, no gold; her net is the first one's): what she meets and beats in the minutes the model gives it. */
 const wreck = (f: { pieces: number; gold: number }, n = 1): number => f.pieces * f.gold * n;
 const tower = (t: { gold: number }): number => t.gold * (1 + PAY.towerChest.times / 3);
 const TRIPS: readonly (readonly [string, number])[][] = [
-  [['a wreck', at(PAY.places.wreck.gold, 1)], ['a chest', at(PAY.places.chest.gold, 1)], ['a crab', at(PAY.beasts.crab, 1)], ['three shoals', 3 * at(PAY.fish.cod, 1)]],
+  [['a chest', at(PAY.places.chest.gold, 1)], ['a crab', at(PAY.beasts.crab, 1)], ['three shoals', 3 * at(PAY.fish.cod, 1)]],
   [['a near tower', tower(PAY.towers.near)], ['a sloop', wreck(PAY.foes.sloop)], ['a village', at(PAY.places.village.gold, 2)], ['a relic', at(PAY.places.relic.gold, 2)], ['a manta', at(PAY.beasts.manta, 2)], ['two longships', wreck(PAY.foes.longship, 2)], ['two shoals', 2 * at(PAY.fish.tuna, 2)]],
-  [['a two-gun tower', tower(PAY.towers.far)], ['the Red Sails’ pair', wreck(PAY.foes.brig, 2) + PAY.pairChest.gold], ['a wreck', at(PAY.places.wreck.gold, 3)], ['a manta', at(PAY.beasts.manta, 3)]],
+  [['a two-gun tower', tower(PAY.towers.far)], ['the Red Sails’ pair', wreck(PAY.foes.brig, 2) + PAY.pairChest.gold], ['a manta', at(PAY.beasts.manta, 3)]],
   [['a Grey Court patrol', wreck(PAY.foes.line) + wreck(PAY.foes.frigate, 2)], ['a Court tower', tower(PAY.towers.court)], ['a place', at(PAY.places.village.gold, 4)], ['a crab', at(PAY.beasts.crab, 4)]],
   [['an Iron squadron', wreck(PAY.foes.ironclad) + wreck(PAY.foes.turret, 2)], ['a kraken', wreck({ pieces: PAY.monsters.kraken.pieces, gold: at(PAY.monsters.kraken.gold, 5) })], ['a Court tower', tower(PAY.towers.court)], ['a chest', at(PAY.places.chest.gold, 5)], ['a ghost ship', at(PAY.beasts.ghost, 5)]],
 ];
@@ -106,7 +106,7 @@ const ship = (kind: keyof typeof SHIPS): { gold: number; blocks: number } => ({ 
 const again = (kind: keyof typeof SHIPS): { gold: number; blocks: number } => ({ gold: SHIPS[kind].build, blocks: shipBlocks(kind) });
 const sum = (...l: { gold: number; blocks: number }[]): { gold: number; blocks: number } => ({ gold: l.reduce((n, x) => n + x.gold, 0), blocks: l.reduce((n, x) => n + x.blocks, 0) });
 const BUYS = [
-  { ships: sum(ship('cog')), more: sum(gear('net'), up(1, 1), { gold: 0, blocks: 9 }) },
+  { ships: sum(ship('cog')), more: sum(up(1, 1), { gold: 0, blocks: 9 }) },
   { ships: sum(ship('frigate'), ship('cog')), more: sum(gear('spyglass', 'ram'), up(1, 3), cannons(0, 1), { gold: 0, blocks: 50 }) },
   { ships: sum(ship('galleon'), again('frigate')), more: sum(gear('heavy', 'chain'), up(2, 6), cannons(1, 2), { gold: 0, blocks: 120 }) },
   { ships: sum(ship('ironclad')), more: sum(gear('maiden', 'mortar'), up(3, 4), { gold: 0, blocks: 400 }) },

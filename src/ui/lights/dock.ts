@@ -42,7 +42,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { chartShare, DYES, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hullShare, lampShare, LOOKS, OWNED, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, turnShare, USED, type GearId, type GearKind } from '@/empire/lights/sea/gear';
+import { chartShare, DYES, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hasRare, hullShare, lampShare, LOOKS, OWNED, PATCHED, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, turnShare, USED, type GearId, type GearKind } from '@/empire/lights/sea/gear';
 import { CRAFT, LAMP } from '@/empire/lights/sea/tuning';
 import { levelsOf, paceWith, shipKey, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -72,8 +72,9 @@ import sellRules from '@/life/lights/ships/sell.rules';
 import sellLines from './sell.lines';
 import { shortText } from './short';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
-import { DYED } from '@/parts/actors/ships/empire/canvas';
-import { gearIcon, LOCK } from './gear-icons';
+import { DYED, PATCHED_CLOTH } from '@/parts/actors/ships/empire/canvas';
+import { gearIcon, LOCK, rareIcon } from './gear-icons';
+import wreckLines from '@/life/lights/sea/wrecks/wrecks.lines';
 import { touchLook } from './phone/look';
 import { pairsFor, routeRow, routeRows, routesKey, sendButton, trades, type RoutesFrom } from './works/routes-tab';
 import { guardedBy } from '@/empire/lights/home/realm';
@@ -739,25 +740,43 @@ export function createDockUi(o: {
       b.addEventListener('click', () => wear({ lanterns: !now.lanterns }));
       return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-here' }, [b]);
     }
-    return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-dyes' }, Array.from({ length: DYES }, (_, d) => {
+    return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-dyes' }, Array.from({ length: DYES + (hasRare(sh.bag, 'patched') ? 1 : 0) }, (_, d) => d).filter((d) => d === 0 || d === PATCHED || sh.open('dye')).map((d) => {
       const on = (now.dye ?? 0) === d;
       const b = el('button', { class: `lc-dock-dye${on ? ' lc-dock-dye-on' : ''}`, attrs: { type: 'button', 'data-dye': String(d), 'aria-pressed': String(on), ...(d ? {} : { title: shopLines.line('shop.own-canvas'), 'aria-label': shopLines.line('shop.own-canvas') }) } });
-      b.style.setProperty('--dye', d ? DYED[d - 1]!.cloth : '#f7ecd2');
+      b.style.setProperty('--dye', d === PATCHED ? `linear-gradient(90deg, ${PATCHED_CLOTH.cloth} 50%, ${PATCHED_CLOTH.emblem} 50%)` : d ? DYED[d - 1]!.cloth : '#f7ecd2');
       b.addEventListener('click', () => wear({ dye: d }));
       return b;
     }));
+  };
+  /** (Sea 50) What the wrecks gave that is never sold: on a shelf of its own once there is any, nothing to buy. */
+  const foundShelf = (forShip: DockShip | null): HTMLElement[] => {
+    const rare = shop()?.bag.rare ?? [];
+    if (!rare.length) return [];
+    return [
+      el('p', { class: 'lc-dock-shelf', text: wreckLines.line('wrecks.shelf'), attrs: { 'data-shelf': 'found' } }),
+      ...rare.map((id) =>
+        el('div', { class: 'lc-deal lc-dock-up lc-dock-gear', attrs: { 'data-gear': id } }, [
+          el('div', { class: 'lc-deal-words' }, [
+            el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic lc-dock-gear-pic', html: rareIcon(id) }), el('span', { class: 'lc-ship-name lc-dock-gear-name', text: wreckLines.line(`wrecks.${id}`) })]),
+            el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: wreckLines.line(`wrecks.${id}-what`) }),
+            // (The dyes' own row shows them too, once there are dyes.)
+            ...(id === 'patched' && forShip && !shop()!.open('dye') ? [lookRow('dye', forShip.ship)] : []),
+          ]),
+        ]),
+      ),
+    ];
   };
   const fillShop = (): void => {
     const sh = shop();
     const e = o.empire();
     const forShip = on !== null ? find(on) : null;
-    const k = `s|${forShip?.ship ?? '-'}|${forShip && sh ? sh.spears(forShip.ship) : 0}|${sh ? GEAR_IDS.map((id) => `${sh.open(id) ? 1 : 0}${sh.stock(id)}${e.gold >= (sh.open(id) ? GEAR[id].price : GEAR[id].unlock) ? 1 : 0}`).join('') : ''}|${forShip && sh ? `${sh.on(forShip.ship).join(',')}|${sh.look(forShip.ship).dye ?? 0}${sh.look(forShip.ship).lanterns ? 1 : 0}` : ''}`;
+    const k = `s|${sh?.bag.rare.length ?? 0}|${forShip?.ship ?? '-'}|${forShip && sh ? sh.spears(forShip.ship) : 0}|${sh ? GEAR_IDS.map((id) => `${sh.open(id) ? 1 : 0}${sh.stock(id)}${e.gold >= (sh.open(id) ? GEAR[id].price : GEAR[id].unlock) ? 1 : 0}`).join('') : ''}|${forShip && sh ? `${sh.on(forShip.ship).join(',')}|${sh.look(forShip.ship).dye ?? 0}${sh.look(forShip.ship).lanterns ? 1 : 0}` : ''}`;
     if (k === key) return;
     key = k;
     if (!sh) return void body.replaceChildren();
     const head: HTMLElement[] = [el('p', { class: 'lc-deal-line lc-dock-rule', text: shopLines.line('shop.lead') })];
     if (forShip) head.push(el('p', { class: 'lc-deal-line lc-dock-rule lc-dock-for', text: shopLines.line('shop.for', { name: dockName(forShip.ship) }) }));
-    body.replaceChildren(...head, ...GEAR_GROUPS.flatMap((g) => [el('p', { class: 'lc-dock-shelf', text: shopLines.line(`shop.g-${g.id}`), attrs: { 'data-shelf': g.id } }), ...g.items.map((id) => shopRow(id, e.gold, forShip))]));
+    body.replaceChildren(...head, ...foundShelf(forShip), ...GEAR_GROUPS.flatMap((g) => [el('p', { class: 'lc-dock-shelf', text: shopLines.line(`shop.g-${g.id}`), attrs: { 'data-shelf': g.id } }), ...g.items.map((id) => shopRow(id, e.gold, forShip))]));
   };
 
   // ── Trade (Home 18): her routes, and every pair of harbours a ship may be sent between (./works/routes-tab.ts) ──
