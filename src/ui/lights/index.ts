@@ -1390,7 +1390,13 @@ export function createLightsUi(o: {
       const calls = guide?.calling() ?? null;
       if (calls !== calledFor) {
         calledFor = calls;
-        if (calls !== null && CLICKS_TOWN.has(calls) && pieceHeld()) tray?.setIdle(true);
+        if (tray && calls !== null && CLICKS_TOWN.has(calls) && pieceHeld()) {
+          // (Home 41: seen to go: it drops back on its place on the bar.)
+          const back = tray.el.querySelector<HTMLElement>(`.lc-item[data-item="${tray.state.item}"]`);
+          tray.setIdle(true);
+          back?.classList.add('lc-put-back');
+          back?.addEventListener('animationend', () => back.classList.remove('lc-put-back'), { once: true });
+        }
       }
       // (Slice 04e) The bread chain asks for a field: the Garden comes to the bar as any new block kind does, told as it comes.
       // (Home 30) And the Plaza, as the guide offers a shop.

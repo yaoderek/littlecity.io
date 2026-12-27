@@ -226,6 +226,9 @@ function frameOf(s: FleetShipView): number[] | null {
   return [cs * k, 0, -sn * k, 0, 0, k, 0, 0, sn * k, 0, cs * k, 0, s.x - sn * mid, SEA_Y, s.z - cs * mid, 1];
 }
 
+/** (Home 41) How far (px) the pointer goes before it is on to something else than the ship she just left. */
+const MOVED_ON = 60;
+
 /**
  * The glow over the ship under the pointer, made in the sea's layer; and the hand and the click through the town's
  * taps. One a stage (src/life/lights/fighting/fleet/fleet.show.ts calls `update` each frame).
@@ -237,6 +240,12 @@ export class PierHelms {
   private onKey: ((e: KeyboardEvent) => void) | null = null;
   /** What E (and a click) does now: take the helm of the ship that glows; null none. */
   private hovered: (() => void) | null = null;
+  /**
+   * (Home 41) The helm just let go: she stays pointed at (her glow, her card, E takes her helm again) till the pointer moves
+   * on from where it was (`from`; null: not known yet) or she is out of the view. `helm`: at the helm as last seen.
+   */
+  private left: { from: { x: number; y: number } | null } | null = null;
+  private helm = false;
   /** The ships as drawn on the screen this frame, who each is, and what taking her does. */
   private drawn: { s: OnScreen; who: Looked['who']; take: () => void }[] = [];
   private glow: { svg: SVGSVGElement; g: SVGGElement } | null = null;
@@ -324,6 +333,11 @@ export class PierHelms {
         })),
       );
     }
+    if (voyage?.helm) this.helm = true;
+    else if (this.helm && !off) {
+      this.helm = false;
+      this.left = { from: this.pointer };
+    }
     const layer = seaLayer();
     if (stage) hoveredBy.delete(stage);
     if (off || !voyage || !layer || !stage) {
@@ -380,11 +394,23 @@ export class PierHelms {
     const free = !overPage || overPage === view!.canvas || !!overPage.closest?.('[data-ui="sea"]');
     const ray = p && free ? view!.screenToRay?.(p[0], p[1]) : null;
     const hit = ray ? this.at({ x: ray.origin[0], y: ray.origin[1], z: ray.origin[2] }, { x: ray.dir[0], y: ray.dir[1], z: ray.dir[2] }) : null;
-    const pointed = hit ? this.drawn[hit.i]! : null;
+    const pointed = (hit ? this.drawn[hit.i] : this.justLeft(on, w, h)) ?? null;
     this.hovered = pointed?.take ?? null;
     // (Sea 29) Who she is, for her hover card and a right click: the voyage's own craft is the first boat or her ship.
     if (pointed) hoveredBy.set(stage, pointed.who === 'wheel' ? (voyage.craft.kind === 'first' || voyage.craft.ship === null ? 'first' : voyage.craft.ship) : pointed.who);
     this.paint(layer, pointed?.s ?? null, pointed ? String(pointed.who) : '');
+  }
+
+  /** (Home 41) The ship whose helm she just let go, while the pointer rests and she is in the view. */
+  private justLeft(on: (p: P3) => P2, w: number, h: number): PierHelms['drawn'][number] | null {
+    if (!this.left) return null;
+    const she = this.drawn.find((x) => x.who === 'wheel'), q = she && on(she.s.mid);
+    this.left.from ??= this.pointer;
+    const { from } = this.left;
+    const moved = !!from && !!this.pointer && Math.hypot(this.pointer.x - from.x, this.pointer.y - from.y) > MOVED_ON;
+    if (she && q && !moved && !finger() && q[0] > 0 && q[1] > 0 && q[0] < w && q[1] < h) return she;
+    this.left = null;
+    return null;
   }
 
   /** (For tests and pictures) Who glows now: 'wheel' (the voyage's craft), a ship's id, or '' none. */
