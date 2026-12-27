@@ -160,7 +160,8 @@ const RISE: Record<IsleKind, Rise> = {
   scrub: { top: 5, wide: 0.62, back: 0.42, sand: 1.8, plain: 1 },
 };
 
-const D8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]] as const;
+/** A column's neighbours before it and after it, row by row, and how far each is: once down and once up finds every distance. */
+const D8_BEFORE = [[-1, 0, 1], [0, -1, 1], [-1, -1, 1.414], [1, -1, 1.414]] as const, D8_AFTER = [[1, 0, 1], [0, 1, 1], [1, 1, 1.414], [-1, 1, 1.414]] as const;
 
 /** An island of `kind` on this land (1 where it is land), its front toward `front`: its ground and what stands on it. `clear` keeps a column free of things; `ground`: heights it already has, and keeps. */
 export function island(kind: IsleKind, w: number, d: number, land: Uint8Array, front: number, seed: number, clear: (x: number, z: number) => boolean = () => false, ground?: Uint8Array): Isle {
@@ -176,27 +177,17 @@ export function island(kind: IsleKind, w: number, d: number, land: Uint8Array, f
   cx /= cells.length;
   cz /= cells.length;
   // How far each column lies from the water.
-  const shore = new Float32Array(N).fill(99);
-  let ring: number[] = [];
-  for (let k = 0; k < N; k++) if (!land[k]) shore[k] = 0;
-  for (const k of cells) ring.push(k);
-  for (let n = 0; n < 40 && ring.length; n++) {
-    const next: number[] = [];
-    for (const k of ring) {
-      const x = k % w, z = Math.floor(k / w);
-      let best = shore[k]!;
-      for (const [dx, dz, l] of D8) {
-        const a = x + dx, b = z + dz, s = a < 0 || b < 0 || a >= w || b >= d ? 0 : shore[a + b * w]!;
-        if (s + l < best) best = s + l;
-      }
-      if (best < shore[k]!) {
-        shore[k] = best;
-        next.push(k);
-      }
+  const shore = new Float32Array(N);
+  for (const k of cells) shore[k] = 99;
+  const nearer = (k: number, half: typeof D8_BEFORE | typeof D8_AFTER): void => {
+    const x = k % w, z = (k / w) | 0;
+    for (const [dx, dz, l] of half) {
+      const a = x + dx, b = z + dz, s = a < 0 || b < 0 || a >= w || b >= d ? 0 : shore[a + b * w]!;
+      if (s + l < shore[k]!) shore[k] = s + l;
     }
-    if (!next.length) break;
-    ring = cells;
-  }
+  };
+  for (let i = 0; i < cells.length; i++) nearer(cells[i]!, D8_BEFORE);
+  for (let i = cells.length; i-- > 0; ) nearer(cells[i]!, D8_AFTER);
   const R = Math.sqrt(cells.length / Math.PI), fx = Math.cos(front), fz = Math.sin(front), rise = RISE[kind];
   /** Toward the front (positive) or the back, in half-widths. */
   const fore = (x: number, z: number): number => ((x - cx) * fx + (z - cz) * fz) / R;
@@ -246,10 +237,10 @@ export function island(kind: IsleKind, w: number, d: number, land: Uint8Array, f
     if (!rock) for (const k of cells) height[k] = Math.max(height[k]!, Math.min(height[k - 1]!, height[k + 1]!, height[k - w]!, height[k + w]!));
   }
   // (A bare crest high over what is round it is drawn with a spire of stone on it, src/gen/terrain/crag.ts: a mountain's,
-  // not a small hill's. So a hill's crest is always grass.)
+  // not a small hill's, and a lower one with lumps. So a hill's crest is always grass.)
   const crest = (x: number, z: number, h: number): boolean => {
     for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (x + a >= 0 && x + a < w && z + b >= 0 && z + b < d && height[x + a + (z + b) * w]! > h) return false;
-    return h >= 5;
+    return h >= 3;
   };
   for (const k of cells) {
     const x = k % w, z = Math.floor(k / w), h = height[k]!, s = shore[k]!, f = fore(x, z);
