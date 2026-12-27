@@ -13,7 +13,7 @@
 // The serpent shown is the film's (../../fighting/serpent/acting.ts), its joints laid here along a line, from where hers had them.
 
 import { contentOf } from '@/empire/lights/shared/content';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { clamp01, easeInOut, easeOut } from '@/life/motion/ease';
 import type { PoseName } from '@/parts/people/pose';
 import { stageSerpent, type Face, type Staged } from '../../fighting/serpent/acting';

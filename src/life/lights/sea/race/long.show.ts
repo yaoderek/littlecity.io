@@ -6,7 +6,8 @@
 import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import type { InstanceHandle, LifeStage } from '@/life/api';
-import { wakeRing, type Swell } from '@/life/boats/afloat';
+import type { Swell } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { splashAt } from '@/life/lights/fighting/blast/hit';
 import { shakeView } from '@/life/lights/fighting/blast/shake';
 import { tossedBy } from '@/life/lights/fighting/wonder-fights/swell';

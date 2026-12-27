@@ -17,7 +17,7 @@ import type { MeshData } from '@/gen/mesh';
 import { MeshBuilder, PATTERN } from '@/gen/mesh';
 import { airborne } from '@/gen/airborne';
 import type { InstanceHandle, LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import type { Fx } from '@/life/lights/sea/acts/gun.show';
 import { facingCamera } from '@/life/lights/view';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';

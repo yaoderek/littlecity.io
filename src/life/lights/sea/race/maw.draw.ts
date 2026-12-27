@@ -2,7 +2,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { joltShip, splashAt } from '@/life/lights/fighting/blast/hit';
 import { Body } from '@/life/lights/fighting/kraken/kraken.body';
 import { bubbleMesh, dropMesh } from '@/life/lights/fighting/kraken/kraken.meshes';

@@ -7,7 +7,7 @@
 //   the Sky Anchor     down out of the clouds, hung from the little isle that will ride over her
 import { SEA_Y } from '@/core/grid';
 import { isItem, type ItemId } from '@/empire/lights/sea/items';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { splashAt } from '@/life/lights/fighting/blast/hit';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { clamp01, easeInOut, easeOut } from '@/life/motion/ease';

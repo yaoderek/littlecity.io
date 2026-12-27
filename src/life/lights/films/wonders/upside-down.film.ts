@@ -3,7 +3,7 @@
 //   Here things fall up. The sea under it lets go of its water: drops rise off it all round the crag, faster and faster, past
 //   the city and into the sky, and its birds fall upward after them.
 
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { Birds, hash, Risers } from './stagecraft';
 import { defineWonder, type At } from './wonder';
 

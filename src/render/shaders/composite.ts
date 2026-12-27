@@ -449,6 +449,14 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
     // (Slice 03d) From an eye in lit water the explored dark water past it is light warm cloud. By where the eye is,
     // not where it looks: from out in the dark the veil round her must not open and close as the view turns.
     gSeaFair = seaOn() * (1.0 - smoothstep(-1.0, 3.0, seaEdge(uEye.xz)));
+    // (Look 09) The sky's foot, and water farther off than a thousand columns, take the cloud's tone from the farthest water under
+    // them. The sky has no place on the sea and read as the deep dark, while a great light's water reached to the horizon under
+    // it: a ruled line across the page, by night.
+    if (bg > 0.5 && (wp.x < -1e4 || dot(wp.xz - uEye.xz, wp.xz - uEye.xz) > 1e6)) {
+      gSeaEdge = seaEdge(uEye.xz + rayM.xz * (1000.0 / max(length(rayM.xz), 1e-4)));
+      gSeaPool = 0.0;
+      water = 0.0;
+    }
 #endif
     float lit = m.r, seen = m.g;
     vec2 inner = min(wp.xz, uMistSize.x - wp.xz);

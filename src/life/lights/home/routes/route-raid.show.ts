@@ -10,7 +10,7 @@ import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire } from '@/empire/lights-api';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { cannonBallMesh } from '@/life/cannon/art';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { crateMesh, plankMesh } from '@/parts/lights/towns';

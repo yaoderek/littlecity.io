@@ -348,3 +348,23 @@ export function starMesh(): MeshData {
   });
 }
 
+/**
+ * (Look 09) An outline lying flat at height `y` with a soft rim: full from `core` of the way out (0 to 1) inward, nothing left at the outline. For a
+ * wash (MIST) alone: `edge` tells the shader how far in from the outline a point lies. `mid` sees the whole outline.
+ */
+export function lyingSoft(b: MeshBuilder, mid: readonly [number, number], outline: readonly (readonly [number, number])[], core = 0.45, y = 0): void {
+  const at = (p: readonly [number, number], k: number): Vec3 => [mid[0] + (p[0] - mid[0]) * k, y, mid[1] + (p[1] - mid[1]) * k];
+  const up3: Vec3 = [0, 1, 0];
+  const face = (pts: readonly Vec3[], edge: readonly number[]): void => {
+    const [a, c, d] = pts as [Vec3, Vec3, Vec3];
+    const up = (c[2] - a[2]) * (d[0] - a[0]) - (c[0] - a[0]) * (d[2] - a[2]) >= 0;
+    b.tri(a, up ? c : d, up ? d : c, { normals: [up3, up3, up3], edge: up ? edge : [edge[0]!, edge[2]!, edge[1]!] });
+  };
+  outline.forEach((p, i) => {
+    const q = outline[(i + 1) % outline.length]!, p0 = at(p, core), q0 = at(q, core), p1 = at(p, 1), q1 = at(q, 1);
+    face([at(mid, 0), p0, q0], [1, 1, 1]);
+    face([p0, p1, q1], [1, 0, 0]);
+    face([p0, q1, q0], [1, 0, 1]);
+  });
+}
+

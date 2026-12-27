@@ -19,7 +19,7 @@ import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { smoothBall } from '@/gen/soft';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
-import { wakeRing } from '@/life/boats/afloat';
+import { wakeRing } from '@/life/lights/sea/wake.show';
 import { cannonBallMesh } from '@/life/cannon/art';
 import { empireOf } from '@/life/lights/empire';
 import { hullOf } from '@/life/lights/sea/boat.system';
