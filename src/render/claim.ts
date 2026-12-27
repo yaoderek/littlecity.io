@@ -3,7 +3,7 @@
 // Derek, 2026-12-24: "emphasize to the player that the areas outside of your territory … make it clear that you can't build
 // in these areas because you don't have a house". Three things over the ground (./shaders/composite.ts, CLAIM_GLSL):
 //
-//   dusk     land no light reaches lies in a warm plum shade, always, from the builder's view (never from the helm)
+//   dusk     land no light reaches lies asleep in a blue shade, always, from the builder's view (never from the helm)
 //   edge     its border glows gold: while a piece is held in the dark or by the edge, or the guide asks for a house there
 //   reach    a house in hand: the ground its light would reach, lifted out of the dusk, with its own rim
 //
@@ -55,8 +55,11 @@ vec3 claimLook(vec3 g, vec2 xz, float ground, float seen, float lit, float night
   float dark = (1.0 - lit) * smoothstep(0.25, 0.8, seen) * ground;
   float d = length(xz - uClaimAt.xy) - uClaimAt.z;
   float inReach = uClaimAt.w * (1.0 - smoothstep(-0.45, 0.1, d)) * ground;
-  // Dusk: a warm plum shade, lighter at night (the night is dark already).
-  g *= mix(vec3(1.0), vec3(0.63, 0.575, 0.70), dark * mix(0.92, 0.45, night) * (1.0 - 0.8 * inReach));
+  // Asleep: a blue evening shade that leaves grass green and rock its own colour (Look 09: it was plum, which on green is
+  // plain grey), with a thin mist lying about in the hollows of it; lighter at night (the night is dark already).
+  float sleep = dark * mix(0.92, 0.45, night) * (1.0 - 0.8 * inReach);
+  g *= mix(vec3(1.0), vec3(0.54, 0.65, 0.78), sleep);
+  if (sleep > 0.01) g = mix(g, mix(vec3(0.66, 0.78, 0.86), vec3(0.2, 0.2, 0.42), night), sleep * 0.26 * smoothstep(0.42, 0.8, mistN(xz * vec2(0.13, 0.17) + 7.0)));
   vec3 gold = vec3(1.0, 0.80, 0.40);
   // What the house in hand would light: warm, with a rim where its light would end (only past the light there is).
   g = mix(g, gold, inReach * (1.0 - lit) * 0.16);

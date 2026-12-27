@@ -233,7 +233,6 @@ export function installLook(ctx: Ctx): void {
     if (dressing) {
       // What belonged to buildings no longer there is let go (not while the dressing is pending: hives and quays need it).
       const keys = new Set(all.map((p) => p.key));
-      for (const k of Object.keys(s.made)) if (!keys.has(k)) delete s.made[k];
       for (const k of Object.keys(s.grow)) if (!keys.has(k)) delete s.grow[k];
       s.ripe = s.ripe.filter((k) => keys.has(k));
     }
@@ -364,6 +363,12 @@ export function installLook(ctx: Ctx): void {
     if (s.people > ctx.homesAll) s.people = ctx.homesAll;
     if (ctx.homes > 0 && s.houseAt === null) s.houseAt = s.played;
     ctx.restaff();
+    // (Platform 37) And what it had made, of buildings and of what earns without one (a ship's route, a friend's, a place taken:
+    // known only now). Let go at every look, those paid nothing while she built.
+    if (dressing) {
+      const stands = new Set(all.map((p) => p.key));
+      for (const k of Object.keys(s.made)) if (!stands.has(k) && !ctx.byKey.has(k)) delete s.made[k];
+    }
     ctx.checkChapter();
     emit('changed', null);
   }

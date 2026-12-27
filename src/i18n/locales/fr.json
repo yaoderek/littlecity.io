@@ -1,7 +1,8 @@
 {
   "This browser will not let the empire be saved, so it lasts only until you close the page.": "Ce navigateur ne permet pas d’enregistrer l’empire : il ne durera que jusqu’à ce que tu fermes la page.",
-  "This empire was saved by a newer Little City, so it will not be saved here.": "Cet empire a été enregistré par une version plus récente de Little City, il ne sera donc pas enregistré ici.",
+  "Your empire could not be read just now. It is safe: reload the page to try again. What you do here is not kept.": "Ton empire n’a pas pu être lu pour le moment. Il est en sécurité : recharge la page pour réessayer. Ce que tu fais ici n’est pas gardé.",
   "Your empire could not be opened. It is kept safe, and a new one has begun.": "Ton empire n’a pas pu être ouvert. Il est gardé en sûreté, et un nouveau a commencé.",
+  "This empire was saved by a newer Little City, so it will not be saved here.": "Cet empire a été enregistré par une version plus récente de Little City, il ne sera donc pas enregistré ici.",
   "This empire is open in another tab. What you do here is not kept.": "Cet empire est ouvert dans un autre onglet. Ce que tu fais ici n’est pas gardé.",
   "Little City: A hand-drawn city builder in your browser": "Little City : un city builder dessiné à la main, sur navigateur",
   "My towns could not be written just now. The town you are on is still saved.": "Impossible d’enregistrer Mes villes pour l’instant. La ville où tu es reste sauvegardée.",
@@ -321,14 +322,13 @@
   "Sail there": "Y naviguer",
   "Build up the fire for {gold} gold: its light reaches further": "Agrandis le feu pour {gold} d’or : sa lumière porte plus loin",
   "Next": "Suivant",
-  "A trader is here! Tap the bubble to see what’s for sale.": "Une marchande est là ! Touche la bulle pour voir ce qu’elle vend.",
+  "A trader is here! See what’s for sale.": "Une marchande est là ! Va voir ce qu’elle vend.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "Des pillards sortiront de la brume. Pose un Canon près du rivage.",
   "{n} more people to house. Boats come to empty homes.": {
     "one": "Encore {n} personne à loger. Les bateaux viennent aux maisons vides.",
     "other": "Encore {n} personnes à loger. Les bateaux viennent aux maisons vides."
   },
   "Bakery": "Boulangerie",
-  "No blocks left: fell a tree, discover a building, or buy some": "Plus de blocs : abattez un arbre, découvrez un bâtiment ou achetez-en",
   "{n} blocks": {
     "one": "{n} bloc",
     "other": "{n} blocs"

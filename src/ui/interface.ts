@@ -1755,8 +1755,9 @@ export function createInterface(host: InterfaceHost): Interface {
         eraseAt(x, y);
         return;
       }
-      // Empire (Home 17): nothing in hand (or Auto), a click on a tree she may fell chops it down with the axe.
-      if (lightsUi?.chop && (tray.state.idle || tray.state.item === 'auto') && lightsUi.chop(x, y, treePick)) return;
+      // Empire (Home 17): nothing in hand (or Auto, or Home 41: a piece she has no Block left for), a click on a tree she may
+      // fell chops it down with the axe (./lights/index.ts `axeOn`).
+      if (lightsUi?.chop && (tray.state.idle || !isToolId(tray.state.item)) && lightsUi.chop(x, y, treePick)) return;
       // Empire on the one world: a ripe bubble under the click is gathered, not built on (the town's taps).
       if (lightsUi && (tray.state.idle || !isMischiefTool(tray.state.item))) {
         if (lightsUi.tap(view.stage, view.screenToRay(x, y))) return;
@@ -2025,8 +2026,10 @@ export function createInterface(host: InterfaceHost): Interface {
     // start.") Empire: Escape never moves the view at all. It glided to the opening view over the landing (the wreck in
     // chapter 1), so an Escape after leaving the helm (or one too many) threw the view across the world. H goes home.
     // (Home 30) With nothing open it puts the piece in hand back on the bar, so the next click opens what it lands on.
+    // (Home 41) On the map it goes back to where the view was, as M does, and as it does on the map at a helm.
     if (nav) {
-      tray.setIdle(true);
+      if (nav.charting) nav.map();
+      else tray.setIdle(true);
       return;
     }
     startRecentre();

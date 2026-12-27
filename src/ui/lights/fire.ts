@@ -4,12 +4,12 @@
 // (a coin and the price, in ink; in the refusal colour when the gold is short). A tap on the pill pays: the
 // rules' `feedFire()` answers the fire's new great light, which the shell gives to the light field (the clear
 // land eases outward, the mist drawing back) and the town builds the fire up a size. Short of gold, it is
-// refused plainly: the pill shakes, the count shakes, "Not enough gold". It closes on a tap
+// refused plainly: the pill shakes, the count shakes, and how much more it takes is said. It closes on a tap
 // anywhere else, after a few seconds left alone, or when it has been used.
 //
-//          ┌──────────┐
-//          │ ● 60     │        the pill, its tail on the top of the flames
-//          └────╲╱────┘
+//          ┌──────────────────┐
+//          │ Bigger fire ● 60 │   the pill, its tail on the top of the flames
+//          └────────╲╱────────┘
 
 import type { Vec3 } from '@/core/mat4';
 import type { Light } from '@/empire/light';
@@ -18,6 +18,7 @@ import type { LifeStage } from '@/life/api';
 import { fireOffer, firePoint, onFireTap, type FireEmpire, type FireOffer } from '@/life/lights/shore/fire';
 import { el } from '../dom';
 import { COIN } from './count';
+import lines from './short.lines';
 import { goldText } from './words';
 
 /** A pill left alone goes after this long, ms. */
@@ -44,7 +45,7 @@ export function createFirePill(o: {
   /** The fire was built up: its new great light, for the shell to give to the light field. */
   fed(light: Light): void;
   /** Refused for want of gold: the count shakes and the words are said by the pointer. */
-  short(x: number, y: number): void;
+  short(x: number, y: number, price: number): void;
   track?(event: string, props: Record<string, string | number>): void;
   /**
    * (Home 06b5) The guide's note asks for the fire ("Tap the fire to build it up"): a tap on it builds it up at
@@ -66,7 +67,8 @@ export function createFirePill(o: {
     if (key === shownKey) return;
     shownKey = key;
     if (offer === null) return;
-    pill.innerHTML = `${COIN}<span>${goldText(offer.price)}</span>`;
+    // (Home 41: what it buys, not a bare number.)
+    pill.innerHTML = `<span>${lines.line('short.fire')}</span>${COIN}<span>${goldText(offer.price)}</span>`;
     pill.setAttribute('aria-label', t('Build up the fire for {gold} gold: its light reaches further', { gold: goldText(offer.price) }));
     pill.classList.toggle('lc-price-short', offer.short);
   };
@@ -115,7 +117,7 @@ export function createFirePill(o: {
         paint();
         shake();
         const r = pill.getBoundingClientRect();
-        o.short(r.left + r.width / 2, r.top);
+        o.short(r.left + r.width / 2, r.top, now.price);
         until = performance.now() + LINGER_MS;
         return;
       }

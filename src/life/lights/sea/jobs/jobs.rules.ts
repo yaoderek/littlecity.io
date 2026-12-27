@@ -1,24 +1,24 @@
 // The sea's steady work (Home 38, Derek 2026-12-25: "there needs to be … exploring rewards and mechanics to get you the gold").
-// Three things that are always there again once done, each paying by its water (PAY.jobs), so no trip is for nothing:
+// Two things that are always there again once done, each paying by its water (PAY.jobs), so no trip is for nothing:
 //
 //   a cargo    a merchant's cog lies off her home pier with a load for a town she has met or a lighthouse she lit. E takes it
 //              aboard; off the other end the merchant's boat waits, E unloads it and pays, and a load for home is there
 //   a bounty   a named raider in the waters her best ship is made for (../../fighting/foes/warship, by its tier): sunk, it pays
 //              its price at once, and some minutes later another is about
-//   washed in  a few rafts of wreckage on the way (../../fighting/wreckage), taken by sailing through; others wash in later
+//
+// (Sea 49) What lies on the water on the way, to sail through, is ../afloat's.
 //
 // Pays once for each: a job is taken from the bag in the same step as it pays. Its bag (`state.content.jobs`): the cargo and
-// when the next is offered, the bounty and when the next is about, when the next wreckage washes in, a counter for the chance.
+// when the next is offered, the bounty and when the next is about, a counter for the chance.
 // A broken bag reads empty: she loses an errand, never gold. Pure. Owner: Home (the economy).
 
-import { at, PAY, stageOf, stageWith, waterAt, WATER, type Stage } from '@/empire/lights/sea/pay';
+import { at, PAY, stageWith, waterAt, WATER, type Stage } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { hullsOf } from '@/empire/lights/fighting/hulls';
 import { stanceOf } from '@/empire/lights/neighbours/towns';
 import { defineRules } from '@/empire/lights/shared/content';
 import { drawnHullOf } from '@/empire/voyage/sailing';
 import { clearWarship, layWarship, warshipOf } from '../../fighting/foes/warship/warship.rules';
-import { leaveWreck, wrecksAfloat } from '../../fighting/wreckage/wreckage.rules';
 import { joinDeck, type Her } from '../met/deck/deck.rules';
 import { bagOf, coin, num, TAU, wet, whole } from '../met/kit/beast';
 
@@ -27,9 +27,6 @@ export const JOBS = {
   cargoAgain: 60,
   /** From a bounty paid to the next raider about. */
   bountyAgain: 240,
-  /** From one raft washed in to the next; so many at once; gone after so long if nobody is near. */
-  washAgain: 120,
-  washed: 3,
   /** Columns from her at which the merchant's boat is hailed. */
   reach: 7,
   /** The nearest a cargo is carried (columns from home). */
@@ -70,7 +67,6 @@ interface JobsBag {
   nextCargo: number;
   bounty: Bounty | null;
   nextBounty: number;
-  nextWash: number;
   n: number;
 }
 /** Paid just now, for the drawing. */
@@ -119,7 +115,6 @@ export default defineRules<JobsBag, Jobs>({
       nextCargo: num(o.nextCargo, 0),
       bounty: Number.isFinite(b.x) && Number.isFinite(b.z) && typeof b.name === 'string' ? { n: whole(b.n), name: b.name, tier: stage(b.tier), x: b.x as number, z: b.z as number, gold: whole(b.gold) } : null,
       nextBounty: num(o.nextBounty, 0),
-      nextWash: num(o.nextWash, 0),
       n: whole(o.n),
     };
   },
@@ -189,18 +184,6 @@ export default defineRules<JobsBag, Jobs>({
       const b = bag.bounty!;
       layWarship(ctx, ID, b.x, b.z, rand(seed, 'jobs-heading', b.n) * 360, { x: b.x, z: b.z, r: JOBS.waters }, b.tier);
     };
-    /** A raft of wreckage on the way to where the cargo goes, or anywhere in the waters her ships are for. */
-    const wash = (h: Readonly<Her>): boolean => {
-      const k = bag.n++, to = bag.cargo ? (bag.cargo.to.id === 'home' ? bag.cargo.from : bag.cargo.to) : null, most = (WATER[mine() - 1] ?? WATER[3] + 150) - 10;
-      for (let i = 0; i < 24; i++) {
-        const u = rand(seed, 'jobs-wash', k, i), v = rand(seed, 'jobs-wash-v', k, i);
-        const x = to ? h.home.x + (to.x - h.home.x) * (0.25 + 0.7 * u) + (v - 0.5) * 36 : h.home.x + Math.sin(v * TAU) * (50 + u * (most - 50));
-        const z = to ? h.home.z + (to.z - h.home.z) * (0.25 + 0.7 * u) + (rand(seed, 'jobs-wash-w', k, i) - 0.5) * 36 : h.home.z + Math.cos(v * TAU) * (50 + u * (most - 50));
-        if (Math.hypot(x - h.x, z - h.z) < 40 || Math.hypot(x - h.home.x, z - h.home.z) < 45 || !wet(ctx, x, z, 2)) continue;
-        return !!leaveWreck(ctx, x, z, { gold: at(PAY.jobs.washed, stageOf(s, x, z)), blocks: 0 }, 'washed');
-      }
-      return false;
-    };
     const merchant = (): { x: number; z: number; heading: number } | null => {
       const c = bag.cargo;
       if (!c) return null;
@@ -250,7 +233,6 @@ export default defineRules<JobsBag, Jobs>({
           [bag.bounty, bag.nextBounty] = [null, now];
         }
         if (!bag.bounty && now >= bag.nextBounty && !about(h)) bag.nextBounty = now + 20;
-        if (now >= bag.nextWash && places(h.home).length && wrecksAfloat(ctx).filter((q) => q.from === 'washed').length < JOBS.washed) bag.nextWash = now + (wash(h) ? (bag.nextWash > 0 ? JOBS.washAgain : 5) : 15);
       },
     });
 
@@ -282,7 +264,7 @@ export default defineRules<JobsBag, Jobs>({
           return paid;
         },
         hurry() {
-          bag.nextCargo = bag.nextBounty = bag.nextWash = look = 0;
+          bag.nextCargo = bag.nextBounty = look = 0;
         },
       },
     };

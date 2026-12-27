@@ -107,7 +107,9 @@ export function createKeysTag(): KeysTag {
       turn.hidden = !does.turn;
       back.hidden = !does.back;
       const room = tag.parentElement?.clientWidth ?? Infinity, w = tag.offsetWidth;
-      tag.style.transform = `translate(${Math.round(Math.max(8, Math.min(at.x + 20, room - w - 8)))}px, ${Math.round(at.y + 22)}px)`;
+      // (Home 41: under what the piece would make, or why it does not go there: it lay over the words.)
+      const said = tag.parentElement?.querySelector('[data-ui="pays-tag"]:not([hidden])');
+      tag.style.transform = `translate(${Math.round(Math.max(8, Math.min(at.x + 20, room - w - 8)))}px, ${Math.round(at.y + (said ? 52 : 22))}px)`;
     },
   };
 }
