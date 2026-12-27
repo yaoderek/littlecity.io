@@ -27,7 +27,7 @@ const RINGS = SLANT * BESIDE + 1;
 const SHORE = 5, INLAND = 48;
 /** Room to either side (columns) on a line to a turning, and the least of it; how much longer (columns) the way by the one kept may be. */
 const ROOM = 2.2, HULL = 0.8, KEEP = 8;
-/** A turning nearer than this (columns) is looked past with room for her hull alone: she lies hard by a shore. */
+/** Where no turning this far (columns) is in sight with room, she lies hard by a shore: the way's next few columns first, which lead off it. */
 const LEAST = 6;
 /** How far a place may move (columns) before the way to it is laid again. */
 export const MOVED = 10;
@@ -176,13 +176,13 @@ export class GoalWay {
     }
     c = this.along(her, c, ROOM);
     const m = this.middle(c);
-    if (Math.hypot(m.x - her.x, m.z - her.z) < LEAST) c = this.along(her, c, HULL);
+    if (Math.hypot(m.x - her.x, m.z - her.z) < LEAST) c = this.along(her, c, HULL, LEAST);
     this.turning = c;
     return this.middle(c);
   }
 
-  /** On along the way from `c` while it is in sight of her, by longer steps the further off. */
-  private along(her: P2, c: number, room: number): number {
+  /** On along the way from `c` while it is in sight of her, by longer steps the further off, to `most` columns off. */
+  private along(her: P2, c: number, room: number, most = Infinity): number {
     for (;;) {
       const p = this.middle(c), step = Math.max(2, Math.round(Math.hypot(p.x - her.x, p.z - her.z) * 0.05));
       let on = c;
@@ -191,7 +191,7 @@ export class GoalWay {
         if (m < 0) break;
         on = m;
       }
-      if (on === c || !this.open(her, this.middle(on), 0, room)) return c;
+      if (on === c || Math.hypot(p.x - her.x, p.z - her.z) >= most || !this.open(her, this.middle(on), 0, room)) return c;
       c = on;
     }
   }
