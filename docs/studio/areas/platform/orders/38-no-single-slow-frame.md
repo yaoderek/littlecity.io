@@ -28,7 +28,7 @@ On the build before this order (2560 × 1440, High). Causes from the profiler, w
 | The Colossus hit | 83, 50 | The blast's shapes; a 25 ms arch | mended |
 | Any game, 6 s after opening | 33 | The first boats' sea lane, 27 ms in one | mended |
 | Opening | 117 to 133, 50 | The first drawing of the sea and sky (a shader's first use, 63 ms) and the film's noise picture (43 ms): the loader's last frames, before anything moves | left |
-| A ship unlocked, 2 s after | 483 once, 167 once, none in four runs | The page does nothing in it. The hull's glow on the blueprint begins about then: probably the browser building that effect the first time | open |
+| A ship unlocked, 2 s after | 483 once, 167 once, none in four runs | The page does nothing in it. The hull's glow on the blueprint begins about then: probably the browser building that effect the first time. Never seen with no other browser running (twelve runs) | watch |
 | Auto changing level | 50 | 25 ms of memory being cleared | open |
 | Levels changed by hand | 33 | A shader's first use at High | open |
 | The map, the Shop | 83 once, 33 | Not settled; the 83 may be the profiler's own start | open |
@@ -36,3 +36,22 @@ On the build before this order (2560 × 1440, High). Causes from the profiler, w
 | The rocket | none | | |
 | The bomb | 33, 33 | Not settled | open |
 | A new area, a raid landing | only the World Tree's | | mended |
+
+## Before and after: the first five
+Frames over 33 ms and the worst of them, three runs each, old and new in turn, no other browser running, no profiler. (33 ms is one missed refresh.)
+
+| Moment | Old: count | Old: worst (ms) | New: count | New: worst (ms) |
+|---|---|---|---|---|
+| World Tree hit, 24 s | 41, 45, 44 | 67, 83, 83 | 7, 7, 8 | 33, 33, 33 |
+| Colossus hit, 24 s | 2, 1, 1 | 67, 83, 83 | 0, 0, 0 | none |
+| Missile at the fleet, 20 s | 2, 2, 1 | 83, 67, 67 | 1, 1, 0 | 33, 33, none |
+| Ship unlocked and bought, 34 s | 1, 1, 1 | 83, 67, 83 | 0, 0, 0 | none |
+| Town, first 25 s | 2, 3, 3 | 67, 67, 67 | 1, 1, 0 | 33, 33, none |
+| New game, first 30 s, after its first 0.2 s | 2, 1, 1 | 67, 100, 67 | 0, 0, 0 | none |
+
+(The town and the new game were timed one commit earlier; that commit changes only a struck wonder's fall.)
+A new game's first two or three frames, as the loader goes, are as they were: 83 to 133 ms old, 83 to 117 new.
+
+**The look.** The World Tree begins to fall 3.1 to 3.3 s after the hit, as before (3.2 to 3.3), and the Colossus at the same 0.6 s. An earlier
+step of this order had the Tree wait 5.7 s: the tool now tells when each part of a fall begins. The houses round the Tree break over the same 3 s,
+some of them a few tenths of a second later than they did.
