@@ -17,7 +17,7 @@ List all found in this file, mended or not, worst first. Borders: speed and memo
 
 ## Result
 
-Worst first. Round 1 went out as v174, round 2 as v177. The tools: `tools/hunt.mjs` (the rules alone, at random), `tools/hunt-page.mjs` (scenes in the built game, at random), `tools/hunt-joins.mjs` (two things made to happen at once on the page) and `tools/hunt-saves.mjs` (left in the middle of something and opened again); each says in its head how to run it.
+Worst first. Round 1 went out as v174, round 2 as v177, landing 15 as v179. The tools: `tools/hunt.mjs` (the rules alone, at random), `tools/hunt-page.mjs` (scenes in the built game, at random), `tools/hunt-joins.mjs` (two things made to happen at once on the page) and `tools/hunt-saves.mjs` (left in the middle of something and opened again); from round 5 `hunt-old-saves`, `hunt-old-page`, `hunt-sea`, `hunt-raids` and `hunt-far`; each says in its head how to run it.
 
 ### Mended, round 1
 1. **A town could be written over by a new one.** When the browser failed to read the save, the game took that for "no save", began a new Empire and saved it over hers. Now it leaves the save alone, says so (nine languages), and keeps nothing of that visit.
@@ -42,6 +42,22 @@ Worst first. Round 1 went out as v174, round 2 as v177. The tools: `tools/hunt.m
 1. **Ctrl+Z took back what the world had done.** Her shell on an enemy's tower, a fire in her own house: each was written down as a building step of hers, so an undo in the town made the tower whole again, and healed burnt houses for nothing (on the page: 44 ruins, 61 after the shell, 44 after Ctrl+Z; now 61). In Empire what the world does is no step of hers now, and any town an undo or a redo goes to is given what has happened since (`lasting` in `src/app/game.ts`; test in `game.test.ts`). Undo works while something burns, too, and no longer puts the fire out. Round 1's word that this was right already came from reading, and was wrong.
 2. **A film covered the explosion.** One that falls due waits till 4 s after the last hit or the last piece down, and while a shell, a bomb or a lit fire ship is on its way (`fighting/blast/last-hit.ts`). On the page, seconds from the hit to the film: missile 4.3, rocket 4.3 (0.0 before), mortar 4.0. The kraken's and the serpent's, whose moment is soon over, are kept up to 40 s and told at her helm.
 3. **Tags lay over an open card.** The fleet's mark over its ship ("Take the helm" and the hulls) stood above the cards by its own number, and the shipwrecked's "Ahoy!" above everything. All that hangs in the world now has one rule (`src/ui/lights/finds.css`). Twenty kinds of mark laid on the middle of the ship card and the Missions list: none over them.
+
+### Mended, round 5 (the rebuilt world)
+1. **An older build opened a newer game's save on the wrong land.** v177 took a landing 15 save for landing 1 (gold 1186 fell to 136). Landing 15 saves carry a newer record number, so older builds refuse them and leave them alone. What cannot be mended from here: a v177 page still open in a tab may lay a landing 11 to 14 save wrongly; a reload cures it.
+2. **One new game in four had no Red Sails** (54 of starts 1 to 200): the rebuilt towns took the sea, and the coast left was too steep. From landing 15 a second search cuts the fort into a slope or gives it an island of its own. All 200 have them; landings 1 to 4 and 7 to 14 make the same worlds as before (tests in `empire-world.test.ts`).
+3. **Five starts of 200 had two towns, not three.** From landing 15 all have three.
+4. **A boat with a rock at her side could stay held with S pressed.** S always brings her off now: about 100,000 trial runs, none stuck.
+5. The outposts' sloops lay across their own piers.
+6. A longship rowed straight through a shipwreck on its way in to a raid. It goes round, where there is a way.
+7. The key hints lay over the count of Blocks when the build bar is wide and the window narrow. They stand over the bar then.
+
+### Looked at in round 5 and not a bug
+- **Old saves:** 68 from landings 2, 3, 5, 7, 8, 9 and 10 give the same in v177 and now, 5 of them on the page too. The ships lost in the hard-fight saves are lost in v177 as well.
+- **Raids** (`tools/hunt-raids.mjs`): shelling, night and siege on eleven starts, and a landing from twelve bearings: all arrive, fire and go. The siege's great ship brushes a shore corner by 0.4 of a column on four of them.
+- **Missile and rocket on the new towns** (starts 7, 8, 23): what they hit breaks. A rocket that lands on bare ground breaks nothing, by its rules.
+- **The Red Sails' fort** on the 54 new places and start 11: both boats reach it, five longships lie clear, come out and can be beaten (by the rules; the fight itself not played).
+- **Phones, what is made late** (`canWait`): on a small screen, at the helm and flying a missile at five things, all is made in the first second and nothing near the eye was ever late. In the town's view what still waits is past the edge.
 
 ### Looked at and not a bug
 - **Fights do not leak** (`tools/hunt-fights.mjs`, one fight begun and won again and again). Twenty at sea: buffers 1427, textures 38, listeners 404 from the third to the last; the heap 179.7 to 181.5 MB, most of it the browser's own compiled code. Raids on the town, 20 and 9 tries (many refused, the last not yet over): buffers and textures stand still, and in the shorter run the heap does from the fifth on. What grows is a "mend" tag for each house broken, till she mends it.
