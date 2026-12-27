@@ -144,5 +144,5 @@ the drawn wave still turns into the other water in one frame (25.7); small kinks
 - **Found and mended in the game's own picture, for the helm and flying too:** a seam down the day's mist due one way; the sky's haze and the clouds' shadows
   went by how far back a narrow lens stands, so the land no light reaches went white and jumped as the eye came down to the town.
 - **Speed** (built game, this Mac): 2560x1440 median 16.7 ms, one start of 117 ms at 0.2 s as in the game before, none late after 0.3 s; the
-  150 ms at 31.5 s is gone. Processor four times slower, and a phone's page: as the game before. Start 3.6 s against 3.5 (three each,
-  within the noise). Skipping from anywhere and reduced motion: no frame over 19 ms.
+  150 ms at 31.5 s is gone. Processor four times slower, and a phone's page: as the game before. The film begins 3.5 s in
+  against 3.4 (twelve starts each; no difference in the last ten). Skipping from anywhere and reduced motion: no frame over 19 ms.
