@@ -6,7 +6,7 @@
 //               (src/empire/light.ts `open`), a ring every ROLL.every seconds; the light field's own ease softens the edge
 //   windows     of the houses there light one after another as the mist leaves them, and stay lit while she is about
 //   gulls       go up ahead of her
-//   its name    large across the upper view, its gold, and once under it what her town earns now (./areas.css)
+//   its name    low, in her wake, the place itself in sight ahead; its gold, and once under it what her town earns now (./areas.css)
 //   the gold    leaps up by her ship and streams to the count (../../gold.system.ts); a few rising notes (../../sound)
 //
 // Nothing takes the view or a key from her. While she is fired at, in a great fight, or under a film, it waits for the end
