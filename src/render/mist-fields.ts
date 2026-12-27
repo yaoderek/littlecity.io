@@ -96,7 +96,14 @@ export class MistFields {
     this.lights = lights.map((l) => ({ ...l }));
     if (!ch) return null;
     if (!this.spread) this.before = null;
-    const out = ch.clear ? this.lit(bytes, lamps, now, ch.rect) : this.explored(bytes, ch.rect);
+    let out = ch.clear ? this.lit(bytes, lamps, now, ch.lit) : this.explored(bytes, ch.rect);
+    // (Sea 49) An area opening while her lamp moves in it: the light's edge is worked out only where it changed, not over
+    // the whole of the area (a hundred and fifty columns a side, many times a second).
+    if (ch.clear && (ch.rect[0] < ch.lit[0] || ch.rect[1] < ch.lit[1] || ch.rect[2] > ch.lit[2] || ch.rect[3] > ch.lit[3])) {
+      const at = seenPatch(size, bytes, this.field, ch.rect), kept = this.before;
+      if (kept) seenPatch(size, bytes, kept.data, ch.rect, kept.rect);
+      out = { light: true, field: union(out.field, at), old: union(out.old, at) };
+    }
     const [x0, z0, x1, z1] = ch.rect;
     for (let z = z0; z < z1; z++) this.bytes.set(bytes.subarray(z * size + x0, z * size + x1), z * size + x0);
     this.stale = union(union(this.stale, out.field), out.old);

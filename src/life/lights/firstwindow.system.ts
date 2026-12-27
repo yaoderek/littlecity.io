@@ -62,7 +62,8 @@ export function paneShown(home: boolean, glow: number, level: number): boolean {
 }
 
 const meshes = new Map<string, MeshData>();
-function paneMesh(variant: string, pts: P2[]): MeshData {
+/** A pane's drawing, self-lit (Sea 49: a new area's windows too). */
+export function paneMesh(variant: string, pts: P2[]): MeshData {
   let m = meshes.get(variant);
   if (m) return m;
   const b = new MeshBuilder({ ink: 'first-window' });
