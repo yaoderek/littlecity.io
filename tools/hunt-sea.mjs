@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Is the sea of a new game sound? (Platform 37; no browser.)  node tools/hunt-sea.mjs --seeds 1,2,3 [--seconds 120]
+// Is the sea of a new game sound? (Platform 37; no browser.)  node tools/hunt-sea.mjs --seeds 1,2,3 [--seconds 120 | --boats first,ironclad [--every 6]]
 import { loadModule, parseArgs } from './lib/vite.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2));
@@ -8,7 +8,7 @@ if (flags.at) { const [x, z] = String(flags.at).split(',').map(Number); await mo
 for (const s of String(flags.seeds ?? 7).split(',')) {
   const t = performance.now();
   console.log(`── start ${s}`);
-  try { await mod.sea(Number(s), Number(flags.seconds ?? 120), (l) => console.log(l)); } catch (e) { console.log(`THREW ${String(e.stack).split('\n').slice(0, 6).join(' | ')}`); }
+  try { if (flags.boats) await mod.boats(Number(s), String(flags.boats), Number(flags.every ?? 6), (l) => console.log(l)); else await mod.sea(Number(s), Number(flags.seconds ?? 120), (l) => console.log(l)); } catch (e) { console.log(`THREW ${String(e.stack).split('\n').slice(0, 6).join(' | ')}`); }
   console.log(`   (${((performance.now() - t) / 1000).toFixed(0)} s)`);
 }
 await close();

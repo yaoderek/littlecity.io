@@ -50,6 +50,8 @@ export interface Stop {
   /** Open water between her drawn hull and the nearest thing drawn (columns). */
   gap: number;
   nothing: boolean;
+  /** (Platform 37) No helm brought her off it (`free` asked): W and the helm hard over either way, S. */
+  stuck?: boolean;
 }
 
 export interface Sailed {
@@ -65,7 +67,7 @@ const CALM = { dirX: 1, dirZ: 0, strength: 0.5 };
  * Sails her from every `every`-th column of open water within `reach` of her berth, toward `headings` bearings, for
  * `seconds` each, straight on (W held) and, if `turning`, with the helm a half over too.
  */
-export function sailStops(place: Place, opts: { kinds?: readonly CraftKind[]; reach?: number; every?: number; headings?: number; seconds?: number; turning?: boolean } = {}): Sailed {
+export function sailStops(place: Place, opts: { kinds?: readonly CraftKind[]; reach?: number; every?: number; headings?: number; seconds?: number; turning?: boolean; at?: { x: number; z: number }; free?: boolean } = {}): Sailed {
   const { plan, height, material } = place;
   const size = plan.size;
   const kinds = opts.kinds ?? ['first', 'cog'];
@@ -88,7 +90,7 @@ export function sailStops(place: Place, opts: { kinds?: readonly CraftKind[]; re
   const atSea = builtOnWater(place.blocks.keys(), height, size, place.blocks);
   const built = new Set(atSea);
   const v = createVoyage({ plan, height, material, atSea, field, rules, saved: null });
-  const home = { x: v.berth.x, z: v.berth.z };
+  const home = opts.at ?? { x: v.berth.x, z: v.berth.z };
   const solid = v.solid;
   // What is drawn: land and what is built (whole columns), and each wreck's hull as the finds draw it.
   const wrecks = plan.finds.filter((f) => f.kind === 'wreck').map((f) => wreckBox(height, size, f, place.seed));
@@ -160,6 +162,20 @@ export function sailStops(place: Place, opts: { kinds?: readonly CraftKind[]; re
               const gap = drawnGap(drawn);
               const nothing = !lamp && gap > NOTHING;
               out.stops.push({ run, kind, x: boat.x, z: boat.z, heading: boat.heading, held: by.held, at: by.at, gap, nothing });
+              if (opts.free && !lamp) {
+                const held = { x: boat.x, z: boat.z, heading: boat.heading }, off = (): number => Math.hypot(boat.x - held.x, boat.z - held.z);
+                const tries = [[1, 1], [1, -1], [-1, 0], [-1, 1], [-1, -1]].some(([throttle, helm]) => {
+                  Object.assign(boat, { ...held, speed: 0, throttle: 0, run: 0 });
+                  v.throttle = throttle!;
+                  v.steer = helm!;
+                  for (let q = 0; q < 14; q += 0.1) {
+                    v.step(0.1, CALM);
+                    if (off() > 4) return true;
+                  }
+                  return false;
+                });
+                if (!tries) out.stops[out.stops.length - 1]!.stuck = true;
+              }
               if (nothing) out.nothing[by.held] = (out.nothing[by.held] ?? 0) + 1;
               break;
             }

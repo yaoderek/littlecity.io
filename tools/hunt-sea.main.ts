@@ -14,6 +14,7 @@ import { layRound } from '@/empire/voyage/keepoff';
 import { builtOnWater, depthIn } from '@/empire/voyage/solid';
 import { berthOf, solidOf } from '@/empire/voyage/voyage';
 import { SeaRoute } from '@/life/lights/towns/trader';
+import { sailStops } from '@/life/lights/sea/stops';
 import { BOARD, COURSES, grid } from '@/life/lights/sea/race/courses';
 import { traderWay } from '@/world/big/towns';
 import { pierOf } from '@/life/lights/places/guarded.rules';
@@ -158,4 +159,14 @@ export async function map(seed: number, x: number, z: number, r: number, log: (l
   const { plan, terrain, world } = (await bootLights(new URLSearchParams(`empire=new&seed=${seed}`), NOW))!, size = plan.size;
   const built = new Set(builtOnWater(world.blocks.keys(), terrain.height, size, world.blocks));
   for (let cz = z - r; cz <= z + r; cz++) log(`${String(cz).padStart(5)} ${Array.from({ length: 2 * r + 1 }, (_, i) => { const c = x - r + i + cz * size, h = terrain.height[c]!; return x - r + i === x && cz === z ? 'X' : h ? String(Math.min(9, h)) : built.has(c) ? 'o' : '.'; }).join('')}`);
+}
+
+/** Her boats set down all over the near sea, W held: where one stops and no helm brings it off, or it stops against nothing. */
+export async function boats(seed: number, kinds: string, every: number, log: (l: string) => void): Promise<void> {
+  const { plan, terrain, world } = (await bootLights(new URLSearchParams(`empire=new&seed=${seed}`), NOW))!;
+  const place = { name: 'new', seed, plan, height: terrain.height, material: terrain.material, blocks: world.blocks };
+  const fire = plan.landing.fire, out = sailStops(place, { kinds: kinds.split(',') as CraftKind[], at: { x: fire.x + 40, z: fire.z + 40 }, reach: 95, every, headings: 3, seconds: 9, turning: false, free: true });
+  const stuck = out.stops.filter((q) => q.stuck), none = out.stops.filter((q) => q.nothing);
+  log(`${stuck.length || none.length ? 'BAD ' : 'ok  '}boats: ${out.runs} runs, ${out.stops.length} stops, never off ${stuck.length}, against nothing ${none.length}`);
+  for (const q of [...stuck.slice(0, 12), ...none.slice(0, 6)]) log(`     ${q.stuck ? 'STUCK' : 'nothing'} ${q.kind} at ${q.x.toFixed(1)},${q.z.toFixed(1)} heading ${Math.round(q.heading)}, by ${q.held} ${q.at}, gap ${q.gap.toFixed(2)}; ${q.run}`);
 }

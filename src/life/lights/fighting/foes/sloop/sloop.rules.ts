@@ -16,7 +16,7 @@
 // struck (beaten, flag down) and won (taken by her); and each one asked for before the water was known.
 
 import { HELM } from '@/empire/voyage/sailing';
-import { craftSea } from '@/empire/voyage/solid';
+import { craftSea, nearestClear, solidOfSea } from '@/empire/voyage/solid';
 import { shipsSeen, type FoeArms } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
@@ -164,7 +164,9 @@ export default defineRules<SloopBag, Sloops>({
       if (!ctx.isWater) return false;
       const at = nearest(c.x, c.z);
       if (!at) return false;
-      bag.ships[id] = { ...at, heading: 0, home: { x: c.x, z: c.z, r: Math.max(1, c.r) }, taken: 0, struck: false, won: false, ...(c.holds !== undefined ? { holds: c.holds, woke: false } : {}) };
+      // (Platform 37) Its whole hull clear, turned if need be: one clear column round its middle left its bow half a column in its own pier.
+      const lie = nearestClear(solidOfSea(craftSea(ctx.isWater, ctx.world)!), { ...at, heading: 0, long: SLOOP_LONG, beam: SLOOP_BEAM }, 3) ?? { ...at, heading: 0 };
+      bag.ships[id] = { x: lie.x, z: lie.z, heading: lie.heading, home: { x: c.x, z: c.z, r: Math.max(1, c.r) }, taken: 0, struck: false, won: false, ...(c.holds !== undefined ? { holds: c.holds, woke: false } : {}) };
       delete bag.waiting[id];
       return true;
     }
