@@ -130,3 +130,12 @@ The pass that draws the beams never has SEA_DEPTH, only LIGHT_MIST (surface.ts):
 9. The orange blobs were the far lights of lit lands (sea/horizon.ts), hung over bare water that the prepared scenes light to open the view. Such a light now stands only over land. In play hardly any stood over water: it is the scenes' pictures that change.
 
 8. The brown wedges: a meadow beside rock faded toward rock, but rock drawn square (src/gen/terrain/crag.ts) has its own straight edge, which cut the fade off half-way. Beside such rock the grass now stays grass (terrain.gen.ts, only the picture; the levels are as they were).
+
+## Result, part 7
+
+1. The brown wedges at a cliff's step (8 above).
+2. The glow of a ship pointed out follows her hull: her rail rises to bow and stern, she is cut away under both (pier-helm.ts `box`).
+3. The ring round the thing in reach passes under her own ship, and is not drawn over a cliff or a wall: on land only where nearly all of it lies level, else its word stands alone (sea/start.ts).
+
+Looked at and left: the grey patch on the sand by the home fire is a cloud's shadow passing (it drifts away in 40 s).
+
