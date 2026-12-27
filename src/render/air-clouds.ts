@@ -328,7 +328,8 @@ void main(){
   float k = texture(tField, (at - uField.xy) / ${FIELD.toFixed(1)}).x;
   k = (0.6 * smoothstep(0.1, 0.36, k) + 0.4 * smoothstep(0.36, 0.66, k)) * uField.z;
 #ifdef PERSP
-  k *= 1.0 - smoothstep(160.0, 420.0, z);
+  // (As far off as it looks: a narrow lens stands far back, see skyAway in ./shaders/composite.ts.)
+  k *= 1.0 - smoothstep(160.0, 420.0, z * min(1.0, length(uUp) / 0.36));
 #endif
   if (k < 0.004) discard;
   // (Laid on as a wash: what it falls on, times a blue.)

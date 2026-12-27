@@ -412,6 +412,11 @@ vec3 pagePoint(vec2 uv, float bg, out vec3 ray, out float up){
   return bg > 0.5 ? o + uForward * ((uFogY - o.y) / min(uForward.y, -1e-4)) : o + uForward * (uNear + d * uDepthRange);
 #endif
 }
+#if defined(PERSP) && defined(LIGHT_MIST)
+// How far off a thing looks, for the sky's haze: a narrow lens stands far back to see the same town as large, and laid the haze of
+// a thousand columns over all that no light reaches, gone at once in the builder's view it ends on.
+float skyAway(vec3 wp){ return length(wp - uEye) * min(1.0, length(uUp) / 0.36); }
+#endif
 // Where along its ray a point lies, told so that it is level over any flat face of the page, however it slants: from
 // above, its height; at an eye, one over its distance.
 float placeOf(vec3 wp, vec3 ray){
@@ -493,7 +498,7 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
     }
 #endif
 #ifdef PERSP
-    mc = daySkyMist(mc, smoothstep(60.0, 420.0, bg > 0.5 ? 1e4 : length(wp - uEye)), night, normalize(rayM), wp.xz, cpp);
+    mc = daySkyMist(mc, smoothstep(60.0, 420.0, bg > 0.5 ? 1e4 : skyAway(wp)), night, normalize(rayM), wp.xz, cpp);
 #else
     // (From over the town: the same heaps of cloud in the sky's light, never the page's peach.)
     mc = daySkyMist(mc, 0.0, night, vec3(0.0, -1.0, 1.0), wp.xz, cpp);
@@ -977,7 +982,7 @@ void main(){
       float day = (1.0 - night) * (1.0 - uMistStorm.w);
       if (bg > 0.5 && upM > -0.02) g = mix(g, daySky(normalize(rayM), 1.0 / max(uFocal * uPR, 1.0), vUv, 1.0 / uOut), day * smoothstep(-0.02, 0.0, upM) * (1.0 - step(0.996, glow)));
       // The far land and sea go into the sky's own foot.
-      else if (bg < 0.5) g = mix(g, skyLow(), day * 0.55 * smoothstep(90.0, 520.0, length(wp - uEye)) * (1.0 - step(0.996, glow)));
+      else if (bg < 0.5) g = mix(g, skyLow(), day * 0.55 * smoothstep(90.0, 520.0, skyAway(wp)) * (1.0 - step(0.996, glow)));
     }
 #endif
     // Outlines: faint pencil over seen ground, none in the unknown (fading a little ahead of the colour,
