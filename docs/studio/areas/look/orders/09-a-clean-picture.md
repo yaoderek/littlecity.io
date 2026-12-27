@@ -34,3 +34,13 @@ world-tree, ruins, raid-steals, harbour-guns. (More scenes are still to be gone 
 12. The ships' and land's colours go washed and grey by day in water not lit (hard-fight).
 13. Cannon smoke and the burst on a hull are grey lumps by night (hard-fight).
 14. The keys' row in the corner is pale text over bright ground (every town scene).
+15. Far towns' smoke stands as a column of cut discs (moor-six).
+16. Torn white blocks along the horizon where the cloud meets the far water (great-lighthouse).
+
+## Result, part 1
+
+Mended: 1, 2, 3, 5, 6, 7, 8, 9, 14, 15, and 10 in part (smoke blends now; by night it is still blue).
+4 was mostly no fault: the dark patch by the fire is a drifting cloud's shadow. The fire's light can no longer darken what it falls on.
+Pictures, old left, new right: `.context/look-09/` in the workspace. Again: `tools/scene-look.mjs`.
+Traps: the Empire's water is drawn by `surface.ts` under SEA_DEPTH, not by `shaders/sea.ts`. A picture taken right after a scene opens
+always has the same cloud's shadow by the fire.
