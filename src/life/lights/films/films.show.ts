@@ -433,6 +433,17 @@ function end(st: State): void {
   r.over.remove();
 }
 
+/** Ended where it broke: what it may no longer be able to put away itself is left, the rest given back. */
+function broken(st: State, r: Reel): void {
+  try {
+    r.playing?.close();
+  } catch {
+    // (told of already)
+  }
+  r.playing = null;
+  end(st);
+}
+
 /** The world is on the screen, and nothing else has the view: a film may begin. */
 function open(): boolean {
   if (document.hidden || document.querySelector('.lc-loading:not([data-state="done"])') || document.querySelector('[data-ui="opening-veil"]')) return false;
@@ -479,7 +490,17 @@ export default defineSystem<State>({
       end(st);
       return;
     }
-    if (r) return step(st, r, k, films, dt, signals);
+    if (r) {
+      try {
+        return step(st, r, k, films, dt, signals);
+      } catch (error) {
+        // (Platform 37) A film that breaks is over, and play is hers again: switched off with its film still up, this
+        // left the world standing still and her buttons away for good.
+        console.error(`films: '${r.film.id}' broke and is over`, error);
+        films.ended();
+        return broken(st, r);
+      }
+    }
     if (st.now) {
       const { film, at } = st.now;
       st.now = null;

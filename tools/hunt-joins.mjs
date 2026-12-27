@@ -34,6 +34,8 @@ for (const join of positional) {
         sink: () => { const h = foes.atHelmOf(ctx); return h?.craft ? duel.hurtShip(ctx, h.craft, 999) : 'no helm'; },
         raid: () => { ctx.s.raid.nextAt = ctx.s.played; return lc.lights.raiding; },
         film: () => film('kraken'),
+        // (A film that breaks three seconds in.)
+        breakfilm: async () => { const { FILM_LIST } = await get('/src/life/lights/films/index.ts'), f = FILM_LIST.find((x) => x.id === 'kraken'), open = f.open; f.open = (...a) => { const p = open(...a), step = p.step; p.step = (t, ...b) => { if (t > 3) throw new Error('hunt: a film breaks'); step.call(p, t, ...b); }; return p; }; return film('kraken'); },
         film2: () => film('serpent'),
         home: () => (home ? content.contentOf(lc.lights, home.default)?.sendAll?.() : 'none'),
       };
@@ -43,7 +45,7 @@ for (const join of positional) {
     const act = async (a) => {
       if (a === 'missile') return void (await page.mouse.click(640, 330));
       if (keys[a]) return void (await page.keyboard.press(keys[a]));
-      const got = await page.evaluate((k) => { try { return String(window.__do[k]()); } catch (e) { return `threw ${e.stack}`; } }, a);
+      const got = await page.evaluate(async (k) => { try { return String(await window.__do[k]()); } catch (e) { return `threw ${e.stack}`; } }, a);
       if (/threw/.test(got)) said.push(`${a}: ${got.slice(0, 300)}`);
     };
     await wait(1500);
