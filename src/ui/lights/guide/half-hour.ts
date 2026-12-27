@@ -257,7 +257,7 @@ export const HALF_HOUR: readonly Step[] = [
     when: (f) => (f.chapter >= 3 || f.orchards > 0) && !f.boat.repaired && !f.atHelm,
     done: (f) => f.boat.repaired,
     text: (f) => (f.gold >= f.boat.cost ? halfLines.line('half.mend', { gold: f.boat.cost }) : halfLines.line('half.mend-short', { gold: f.boat.cost, short: Math.ceil(f.boat.cost - f.gold) })),
-    point: (f) => (f.gold >= f.boat.cost ? [{ over: '[data-ui="sea-repair"]' }, { world: 'wreck' }] : [{ over: '[data-ui="sea-repair"]' }, GOLD]),
+    point: () => [{ over: '[data-ui="sea-repair"]' }, { world: 'wreck' }],
   },
   {
     // (Slice 04d) Derek, 2026-12-16: "Set sail and get exploring!" (Home 32, Derek, 2026-12-24: "repairing the boat should
