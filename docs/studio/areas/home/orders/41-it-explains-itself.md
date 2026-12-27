@@ -121,3 +121,19 @@ Mended, worst first:
 Seen and clear: the mend, her slide to the water and "Take the helm"; the skiff's build and launch; "Your ship is sunk"; the warship's wreck (the ram comes up, E puts it on). The low title and what waits for it do not meet on a wide screen.
 
 For Look 09: at phone size the title lies across her ship for its whole time (`penmarsh`, `firecracker`, 390 by 844).
+
+## The first dock's notes, dock and shipyard on a phone, and one unbroken game to the first light (2026-12-27)
+
+Played by script: `dock-guide`; `dock-guide` and `yard-guide` at 390 by 844 with taps; `new` from the beach to Firstlight lit, unbroken, by the pin that leads by water: 4 min 37 s, of it 40 s on the water.
+
+Mended, worst first:
+1. Firstlight could not be lit from the side the way leads in from. A fishing shoal off its foot lay nearer, and only the nearest find counted: "Light it" was grey, E did nothing, and no word why. The dark light in reach now comes first (one test).
+2. "Light it" lay under the Missions card, or was gone with the lamp behind the view. It keeps off the card, and stands over her boat when the lamp cannot be seen.
+3. "Sail over and light it" ended when a wreck beside the lighthouse was emptied, the lamp still dark. It stands till a light is lit.
+4. Four notes after the first Dock. Now what was unlocked and "R turn, take back"; "4 more: Dock level 2" waits till the pointer goes on, and the length tip till she next picks a piece without the guide.
+5. On a phone "Add her to your fleet" was cut off at the screen's edge.
+
+Clear as they are on a phone: the arrow to the pale squares, the squares, "Tap the shipyard", the skiff's build.
+
+Proposal, not built: the boat's 50 gold is a wait of three minutes at 17 a minute, with 10 Blocks in hand and nothing asked; a second stall adds only 4 a minute. Either 25 gold for the first mend, or a mission in between that pays.
+For Sea: the pin's distance can lie half under the small map ("90 m" by its right edge, after Firstlight is lit).

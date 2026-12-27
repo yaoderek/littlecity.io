@@ -159,7 +159,9 @@ export function createFleetLessonUi(o: {
     light(on ? at : null);
     if (!on) return hideHand();
     seenFor += dt;
-    add.style.transform = `translate(${Math.round(p![0])}px, ${Math.round(p![1])}px)`;
+    // (Home 41: whole on the screen: on a phone she lies by its edge, and half the words were off it.)
+    const half = add.offsetWidth / 2 + 8, ax = Math.max(half, Math.min(size.w - half, p![0]));
+    add.style.transform = `translate(${Math.round(ax)}px, ${Math.round(p![1])}px)`;
     const r = add.getBoundingClientRect(), b = root.getBoundingClientRect();
     handTo(r.left - b.left + r.width / 2, r.top - b.top + 2);
     // (Left alone, it goes: the mission casts her off when that is clicked.)

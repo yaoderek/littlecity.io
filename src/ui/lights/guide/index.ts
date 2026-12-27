@@ -636,8 +636,7 @@ export function createGuide(o: {
     if (!fire || !list.length) return undefined;
     const done = e.finds();
     // (Home 32) Found in an earlier sitting (or an older save): she has brought something home already.
-    errand = !done.salvaged.length && !done.relit.length;
-    if (!errand) seen.add('brought');
+    if (done.salvaged.length || done.relit.length) seen.add('brought');
     let best: Facts['sailTo'] = null, bd = Infinity;
     sailAt = null;
     for (const f of list) {
@@ -647,6 +646,8 @@ export function createGuide(o: {
       const d = Math.hypot(f.x - fire.x, f.z - fire.z);
       if (d > 20 && d < bd) [bd, best, sailAt] = [d, kind, { x: f.x, z: f.z }];
     }
+    // (Told to light it, it is done by lighting it: a wreck emptied on the way beside it had ended the errand, the lamp still dark.)
+    errand = !done.relit.length && (!done.salvaged.length || best === 'beacon');
     return best;
   };
   /** (Slice 04b) Her House Blocks by the landing (within 30 columns of the fire), counted when the town changes. */

@@ -101,14 +101,14 @@ export function createKeysTag(): KeysTag {
         return;
       }
       if (does.of !== of) [of, since] = [does.of, now];
-      const wait = !does.now && now - since < REST;
+      // (Home 41: under what the piece would make, or why it does not go there: it lay over the words. Over one that stands, not beside them.)
+      const said = tag.parentElement?.querySelector('[data-ui="pays-tag"]:not([hidden])');
+      const wait = !does.now && (!!said || now - since < REST);
       tag.hidden = wait;
       if (wait) return;
       turn.hidden = !does.turn;
       back.hidden = !does.back;
       const room = tag.parentElement?.clientWidth ?? Infinity, w = tag.offsetWidth;
-      // (Home 41: under what the piece would make, or why it does not go there: it lay over the words.)
-      const said = tag.parentElement?.querySelector('[data-ui="pays-tag"]:not([hidden])');
       tag.style.transform = `translate(${Math.round(Math.max(8, Math.min(at.x + 20, room - w - 8)))}px, ${Math.round(at.y + (said ? 52 : 22))}px)`;
     },
   };
