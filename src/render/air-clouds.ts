@@ -380,6 +380,8 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   const clouds = strewn(), hung = new Map<AirTold['heads'], Cloud[][]>();
   const shapes = new THREE.WebGLRenderTarget(1024, 512, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false, stencilBuffer: false, colorSpace: THREE.NoColorSpace });
   let made = 0;
+  /** Whether the shapes' shader is linked; null: not yet asked for. */
+  let linked: boolean | null = null;
 
   // The field from above, for the shadows: each card a ragged oval along the wind.
   const N = 256, field = new Uint8Array(N * N);
@@ -530,7 +532,16 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
     ready(renderer, camera, v, sky, told) {
       times = 0;
       if (made < TILES) {
-        // (One shape a frame.)
+        // (One shape a frame, (Platform 36) once its shader is linked: the start stood half a second waiting for it here.)
+        if (linked === null) {
+          linked = false;
+          const done = (): void => void (linked = true);
+          const bound = renderer.getRenderTarget();
+          renderer.setRenderTarget(shapes);
+          renderer.compileAsync(shaping, camera).then(done, done);
+          renderer.setRenderTarget(bound);
+        }
+        if (!linked) return;
         const was = renderer.getRenderTarget(), auto = renderer.autoClear;
         renderer.autoClear = false;
         u.uTile.value = made;

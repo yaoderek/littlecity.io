@@ -119,11 +119,11 @@ function newSeedOf(params: URLSearchParams, now: number): number | null {
  * soon as its record says which land it was begun on (only a head start: the boot reads the record itself, and waits for
  * the land that Empire needs).
  */
-async function geographyEarly(fresh: boolean, open: () => Promise<Shelf | null>, save: string): Promise<void> {
+async function geographyEarly(fresh: boolean, open: () => Promise<Shelf | null>, save: string, keep: NearKeep | null = null): Promise<void> {
   const rec = fresh ? null : await open().then((s) => s?.get(save)).catch(() => null);
   const landing = rec ? shapeOf((rec as { state?: { landing?: unknown } }).state?.landing) : LANDING;
   // (4 to 6 are put aside for a new Empire: see `bootOf`.)
-  if (landing >= 4) await geographySoon(landOf(landing >= 7 ? landing : LANDING));
+  if (landing >= 4) await geographySoon(landOf(landing >= 7 ? landing : LANDING), keep);
 }
 
 /**
@@ -135,10 +135,10 @@ export function startLights(params: URLSearchParams, now: number): void {
   const asked = params.get('empire');
   if (asked === null || begun) return;
   const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
-  void geographyEarly(asked === 'new' || ready, () => openShelf(), ID);
+  const keep = ready ? null : nearKeep();
+  void geographyEarly(asked === 'new' || ready, () => openShelf(), ID, keep);
   // (Platform 33) The page's sound too: made later it froze one frame of play (src/life/sound/context.ts).
   if (soundOn()) void warmAudioAside();
-  const keep = ready ? null : nearKeep();
   const seed = newSeedOf(params, now);
   const b = (begun = { params: params.toString(), now, keep, seed, near: seed !== null ? nearUnlessKept(keep, seed, LANDING) : null, looked: Promise.resolve() });
   // (Platform 36) At the game's own address a new Empire is begun where none is kept: its sea too is made from now on, not once

@@ -351,7 +351,7 @@ export async function generateEmpireWorldSoon(seed: number, opts: { nations?: bo
  */
 export interface NearKeep {
   get(key: string): Promise<unknown>;
-  put(key: string, near: EmpireWorld): void;
+  put(key: string, made: unknown): void;
 }
 
 /** A kept near sea if it is whole (anything else: null, and it is made again). */

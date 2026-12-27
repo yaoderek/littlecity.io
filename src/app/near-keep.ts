@@ -2,7 +2,8 @@
 // the survivor towns grown by the town maker) took 0.75 to 1 s of every Empire's start, a saved one's too, and it is the
 // same for a seed every time. A copy (about 170 KB) is kept in its own database, under the build's own name: the page's
 // entry script is named by a hash of everything it loads (a change anywhere in the generator, the town maker or what
-// they import renames it), so a copy made by another build is never read. One copy is kept; a dev server keeps none.
+// they import renames it), so a copy made by another build is never read. One copy is kept, and (Platform 36) one of the
+// chart's geography, 3 MB, the same for every Empire (`land:`); a dev server keeps none.
 //
 // Every call resolves; nothing here throws. Storage blocked, full or wiped: the sea is made, as before.
 
@@ -10,6 +11,8 @@ import type { NearKeep } from '@/world/big/empire-world';
 
 const DB = 'little-city-lights-made';
 const STORE = 'near';
+
+const isLand = (key: string): boolean => key.startsWith('land:');
 
 const request = <T>(r: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -49,11 +52,11 @@ export function nearKeep(build: string | null = buildName(), idb: IDBFactory | n
         return null;
       }
     },
-    put(key, near) {
+    put(key, made) {
       let copy: unknown;
       try {
         // Copied now: the world it was made into is played on (and changed) from the next moment.
-        copy = structuredClone(near);
+        copy = structuredClone(made);
       } catch {
         return;
       }
@@ -63,7 +66,8 @@ export function nearKeep(build: string | null = buildName(), idb: IDBFactory | n
           if (!d) return;
           const tx = d.transaction(STORE, 'readwrite');
           const store = tx.objectStore(STORE);
-          store.clear();
+          // (All but the other kind's, of this very build.)
+          for (const k of await request(store.getAllKeys())) if (!String(k).startsWith(`${build}|`) || isLand(String(k).slice(build.length + 1)) === isLand(key)) store.delete(k);
           store.put(copy, name(key));
           await new Promise<void>((resolve, reject) => {
             tx.oncomplete = () => resolve();
