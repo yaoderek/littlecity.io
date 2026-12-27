@@ -307,10 +307,11 @@ export function stones(): KeptIsle {
 export function chapel(): KeptIsle {
   const isle = soft(8.5, 9, 7.4, 6.6, 3.9);
   const p = makePlace('the old chapel', 18, 0xc4a9, (x, z) => (x >= 6 && x <= 10 && z >= 6 && z <= 12 && isle(x, z) > 0 ? 3 : steps(isle(x, z), 2, 0.18)), (b) => {
-    const { path, trees, wall, pillar } = kit(b);
+    const { path, trees, wall, pillar, stone } = kit(b);
+    // (An arch needs stone on both hands; between pillars it comes down to the ground.)
     const arch = (z: number, h: number): void => {
-      for (const x of [7, 9]) pillar(x, z, h);
-      attempt(() => b.block('arch', 8, 3 + h, z, { color: STONE }));
+      for (const x of [7, 9]) for (let y = 3; y < 3 + h; y++) stone(x, y, z);
+      attempt(() => b.block('arch', 8, 2 + h, z, { color: STONE }));
     };
     arch(12, 4);
     arch(6, 2);
