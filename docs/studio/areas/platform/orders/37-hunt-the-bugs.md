@@ -87,6 +87,7 @@ An earning town in the built game: the town, the helm, the map and home, over an
 
 ### A kraken and a serpent under her missile
 The missile takes a quarter of its health and always leaves one hit (`missile.rules.ts`), so it never finishes one. Finished by another hit during the blast, both on the page: won once, the film comes about a second after the blast has been looked at, plays, and ends at her helm; no error.
+**Mended:** the picture was not: the kraken's film was all white, in the middle of the blast's cloud, and the serpent's half hidden behind the missile's own smoke. As a film comes in the smoke goes, and a blast within 60 columns of her boat.
 
 ### Not hunted yet
 A real phone; the far guards' fights played by hand; Derek's own save. 
