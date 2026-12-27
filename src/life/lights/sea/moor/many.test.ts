@@ -18,9 +18,9 @@ beforeAll(async () => {
 
 const WIND = { dirX: 1, dirZ: 0, strength: 0.8 };
 
-// (Haverstock's front looks west in the world of 7 and north in 4's: the two ways it is laid, and the ships lie otherwise in each.)
+// (Haverstock's front looks north in the world of 4 and west in 9's: the two ways it is laid, and the ships lie otherwise in each.)
 describe('six ships at one pier (Sea 47)', () => {
-  for (const [where, seed] of [['Haverstock', 7], ['Haverstock', 4], ['home', 7], ['home', 12]] as const)
+  for (const [where, seed, turn] of [['Haverstock', 4, 0], ['Haverstock', 9, 3], ['home', 7], ['home', 12]] as const)
     test(`${where}, seed ${seed}`, () => {
       readyScene('fleet', seed, 1_700_000_000_000, [], defineScene({
         id: 'many', name: '', sees: '', from: 'fleet',
@@ -30,6 +30,7 @@ describe('six ships at one pier (Sea 47)', () => {
           const first: Afloat[] = b ? [{ what: 'first', x: b.x, z: b.z, heading: b.heading, long: HULL[0], beam: HULL[1] }] : [];
           const ids = giveShips(kit.st, SIX), { lying, left } = bringIn(kit, ids, at.x, at.z, first);
           expect(!!pier).toBe(where === 'home');
+          if (!pier) expect(t.laid?.[0]?.turn, 'the way the town is laid: take another seed that has it').toBe(turn);
           if (b) expect(Math.hypot(at.x - b.x, at.z - b.z), 'the pier at home, not a town\'s').toBeLessThan(25);
           expect(left).toEqual([]);
           // (While she may moor, E is never "Join fleet" on a ship lying there: she sailed off, and her place was taken.)
