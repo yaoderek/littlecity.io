@@ -1,7 +1,8 @@
 {
   "This browser will not let the empire be saved, so it lasts only until you close the page.": "このブラウザでは帝国を保存できません。ページを閉じるまでしか残りません。",
-  "This empire was saved by a newer Little City, so it will not be saved here.": "この帝国は新しいLittle Cityで保存されたので、ここでは保存されません。",
+  "Your empire could not be read just now. It is safe: reload the page to try again. What you do here is not kept.": "いまは帝国を読み込めませんでした。帝国は無事です。ページを再読み込みしてもう一度お試しください。ここでしたことは保存されません。",
   "Your empire could not be opened. It is kept safe, and a new one has begun.": "あなたの帝国を開けませんでした。安全に保管してあり、新しい帝国が始まりました。",
+  "This empire was saved by a newer Little City, so it will not be saved here.": "この帝国は新しいLittle Cityで保存されたので、ここでは保存されません。",
   "This empire is open in another tab. What you do here is not kept.": "この帝国は別のタブで開かれています。ここでの操作は保存されません。",
   "Little City: A hand-drawn city builder in your browser": "Little City：ブラウザで遊べる手描きの街づくりゲーム",
   "My towns could not be written just now. The town you are on is still saved.": "いま「わたしの町」に書きこめませんでした。今の町はちゃんと保存されています。",
