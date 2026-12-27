@@ -36,11 +36,6 @@ export function looseAfter(shape: ShapePlan, box: readonly [number, number, numb
   const inBox = (c: CellKey): boolean => keyX(c) >= x0 && keyX(c) < x1 && keyZ(c) >= z0 && keyZ(c) < z1;
   const up = new Set<CellKey>();
   for (const [c, b] of world.blocks) if (inBox(c) && ruinStage(b.ruin) < 3) up.add(c);
-  const near = (c: CellKey): CellKey[] => {
-    const x = keyX(c), y = keyY(c), z = keyZ(c), out: CellKey[] = [];
-    for (const [dx, dy, dz] of TOUCH) if (y + dy >= 0 && y + dy < SIZE_Y && inColumnBounds(x + dx, z + dz)) out.push(key(x + dx, y + dy, z + dz));
-    return out;
-  };
   const onLand = (c: CellKey): boolean => {
     const u = below(c);
     return u === NO_CELL || insideTerrain(terrain, u);
@@ -53,9 +48,11 @@ export function looseAfter(shape: ShapePlan, box: readonly [number, number, numb
       const n = list.length, m = { cells: [c0], land: false };
       mass.set(c0, n);
       for (let i = 0; i < m.cells.length; i++) {
-        const c = m.cells[i]!, y = keyY(c);
+        const c = m.cells[i]!, x = keyX(c), y = keyY(c), z = keyZ(c);
         m.land ||= onLand(c);
-        for (const q of near(c)) {
+        for (const [dx, dy, dz] of TOUCH) {
+          if (y + dy < 0 || y + dy >= SIZE_Y || !inColumnBounds(x + dx, z + dz)) continue;
+          const q = key(x + dx, y + dy, z + dz);
           if (mass.has(q) || !of.has(q)) continue;
           if (weak && (hurt.has(c) || hurt.has(q)) && Math.abs(keyX(c) - keyX(q)) + Math.abs(y - keyY(q)) + Math.abs(keyZ(c) - keyZ(q)) > 1) continue;
           if (cut >= 0 && Math.min(y, keyY(q)) === cut && keyY(q) !== y) continue;

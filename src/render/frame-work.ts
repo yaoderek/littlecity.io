@@ -81,6 +81,12 @@ export function frameLeft(now: number = performance.now()): number {
   return beat * beats - KEPT_MS - (now - began) - rest;
 }
 
+/**
+ * (Platform 38) Till when a piece of waiting work may go on in this frame: `ms` of it, or what the frame has left, but `least` whatever it
+ * has (so it gets there). Several at once, each with its own few milliseconds, were a second of late frames after every great blast.
+ */
+export const workTill = (ms: number, least: number, now = performance.now()): number => now + Math.min(slice(ms), Math.max(least, frameLeft(now)));
+
 /** One worker's share of each frame's spare time. */
 export class FrameShare {
   private waited = 0;

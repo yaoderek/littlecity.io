@@ -8,7 +8,7 @@
 
 import type { Mat4Like } from '@/core/mat4';
 import { rand } from '@/core/rand';
-import { slice } from '@/core/slices';
+import { workTill } from '@/render/frame-work';
 import { NO_TURN, type Rot } from '@/gen/damage/turn';
 import type { MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage } from '@/life/api';
@@ -139,7 +139,7 @@ export class Falling {
 
   private work(): boolean {
     if (this.cutting) {
-      const end = performance.now() + slice(WORK.ms);
+      const end = workTill(WORK.ms, 1.5);
       do {
         const r = this.cutting.next();
         if (r.done) {
@@ -150,7 +150,8 @@ export class Falling {
       } while (performance.now() < end);
       return false;
     }
-    for (let n = 0; n < (this.lumps ? WORK.lumps : WORK.stones) && this.drawn.length < this.stones.length; n++) this.drawn.push(this.stage.spawnMesh(this.stones[this.drawn.length]!.mesh, HIDDEN));
+    const till = workTill(WORK.ms, 1.5);
+    for (let n = 0; n < (this.lumps ? WORK.lumps : WORK.stones) && this.drawn.length < this.stones.length && (n === 0 || performance.now() < till); n++) this.drawn.push(this.stage.spawnMesh(this.stones[this.drawn.length]!.mesh, HIDDEN));
     if (this.drawn.length < this.stones.length) return false;
     if (!this.fx.length) {
       this.fx = [new Fx(this.stage), new Fx(this.stage), new Fx(this.stage)];

@@ -21,12 +21,16 @@ const PART = 9000;
 
 const made = new WeakMap<Structure, MeshData>();
 /** A building's drawing, kept while its town is (made ready while the missile flies: `./wonder-falls.show.ts`). */
-export function drawingOf(shape: ShapePlan, id: StructureId): MeshData | null {
+export function* drawingOf(shape: ShapePlan, id: StructureId): Generator<void, MeshData | null> {
   const s = shape.structures.get(id);
   if (!s) return null;
   let m = made.get(s);
   if (!m) {
-    const out = allGenerators().build(s, shape, allParts());
+    // (Platform 38) In its kind's own steps: an arch of a few hundred cells was a frame of 70 ms.
+    const steps = allGenerators().steps(s, shape, allParts());
+    let r = steps.next();
+    for (; !r.done; r = steps.next()) yield;
+    const out = r.value;
     made.set(s, (m = out.mesh));
     if (!s.cells.some((c) => shape.world.blocks.get(c)?.ruin)) keepReady(s, shape, out);
   }
@@ -83,7 +87,7 @@ export function* lumpsOf(shape: ShapePlan, masses: readonly Mass[], from: readon
     }
     for (const id of [...m.ids, ...floors]) {
       const of = floors.has(id) ? decks : m.cells, cells = new Set(shape.structures.get(id)?.cells), all = [...cells].every((c) => of.has(c)), has = (c: CellKey): boolean => cells.has(c);
-      const mesh = drawingOf(shape, id);
+      const mesh = yield* drawingOf(shape, id);
       if (!mesh) continue;
       yield;
       yield* sort(mesh, all ? null : (i) => of.has(cellBehind(mesh, i, has)));

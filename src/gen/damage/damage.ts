@@ -369,9 +369,11 @@ export function blastChunks(intact: MeshData, s: Structure, plan: ShapePlan): Ch
   if (s.kind === 'tree') return treeChunks(intact, prof);
   const polys = facesOf(intact, prof);
   const { removed } = breakPolys(polys, field, true);
-  return chunksOf(intact, removed, prof, () => lookOf(polys, prof, field));
+  return chunksOf(intact, removed, prof, () => lookSteps(polys, prof, field));
 }
 
+/** Faces broken in a step (a few ms of it). */
+const BROKEN_STEP = 800;
 /** The same, a little at a time (the flight's start is spread over the frames of the crack: src/life/mischief). */
 export function* blastSteps(intact: MeshData, s: Structure, plan: ShapePlan): Generator<void, Chunk[]> {
   const prof = profileOf(s, plan);
@@ -380,11 +382,11 @@ export function* blastSteps(intact: MeshData, s: Structure, plan: ShapePlan): Ge
   const polys = shaftOf(prof) ? facesOf(intact, prof) : yield* polysSteps(intact);
   yield;
   const removed: Poly[] = [];
-  for (let i = 0; i < polys.length; i += FACES_STEP) {
-    for (const p of breakPolys(polys.length > FACES_STEP ? polys.slice(i, i + FACES_STEP) : polys, field, true).removed) removed.push(p);
+  for (let i = 0; i < polys.length; i += BROKEN_STEP) {
+    for (const p of breakPolys(polys.length > BROKEN_STEP ? polys.slice(i, i + BROKEN_STEP) : polys, field, true).removed) removed.push(p);
     yield;
   }
-  return yield* chunkSteps(intact, removed, prof, () => lookOf(polys, prof, field));
+  return yield* chunkSteps(intact, removed, prof, () => lookSteps(polys, prof, field));
 }
 
 /** What a blast took off a building, still in one piece: what is seen till its pieces are worked out. */
@@ -409,9 +411,9 @@ const apiece = (prof: Profile): boolean => prof.s.kind !== 'dock' && prof.s.kind
  */
 const lately = new Map<number, { sig: number; chunks: readonly Chunk[] }>();
 const LATELY = 24;
-function* chunkSteps(intact: MeshData, removed: readonly Poly[], prof: Profile, look: () => Look): Generator<void, Chunk[]> {
+function* chunkSteps(intact: MeshData, removed: readonly Poly[], prof: Profile, look: () => Generator<void, Look>): Generator<void, Chunk[]> {
   const { s, plan } = prof;
-  if ([...prof.columns.values()].some((c) => c.mending)) return debrisOf(debrisPart(removed, prof), prof, look());
+  if ([...prof.columns.values()].some((c) => c.mending)) return debrisOf(debrisPart(removed, prof), prof, yield* look());
   let sig = hashCombine(s.seed, intact.position.length, styleVersion());
   for (const c of s.cells) sig = hashCombine(sig, c, (plan.world.blocks.get(c)?.ruin ?? 0) & ~SETTLING);
   const r = shaftFall(s, plan.world) >= 0 ? RUBBLE_REACH : 1;
@@ -420,7 +422,12 @@ function* chunkSteps(intact: MeshData, removed: readonly Poly[], prof: Profile, 
     for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) sig = hashCombine(sig, Math.round((prof.openGround(col.x + dx, col.z + dz, Math.max(levelOf(col), SEA_Y)) ?? -1) * 100));
   let e = lately.get(s.id);
   if (!e || e.sig !== sig) {
-    e = { sig, chunks: yield* debrisSteps(debrisPart(removed, prof), prof, look()) };
+    const part: Poly[] = [];
+    for (let i = 0; i < removed.length; i += FACES_STEP) {
+      part.push(...debrisPart(removed.slice(i, i + FACES_STEP), prof));
+      yield;
+    }
+    e = { sig, chunks: yield* debrisSteps(part, prof, yield* look()) };
     lately.delete(s.id);
     lately.set(s.id, e);
     if (lately.size > LATELY) lately.delete(lately.keys().next().value!);
@@ -428,7 +435,7 @@ function* chunkSteps(intact: MeshData, removed: readonly Poly[], prof: Profile, 
   // (Copies: a flight may send a piece another way.)
   return e.chunks.map((c) => ({ ...c }));
 }
-function chunksOf(intact: MeshData, removed: readonly Poly[], prof: Profile, look: () => Look): Chunk[] {
+function chunksOf(intact: MeshData, removed: readonly Poly[], prof: Profile, look: () => Generator<void, Look>): Chunk[] {
   const g = chunkSteps(intact, removed, prof, look);
   for (;;) {
     const n = g.next();
@@ -453,8 +460,9 @@ const facesOf = (intact: MeshData, prof: Profile): Poly[] => {
   return polys;
 };
 
-function lookOf(polys: readonly Poly[], prof: Profile, field: Field): Look {
+function* lookSteps(polys: readonly Poly[], prof: Profile, field: Field): Generator<void, Look> {
   const walls = wallInks(polys);
+  yield;
   return { walls, wall: averageColor(polys, walls), field, shaft: shaftOf(prof) };
 }
 

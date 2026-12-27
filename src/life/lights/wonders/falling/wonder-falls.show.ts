@@ -6,7 +6,6 @@
 // (../mending) it goes back up, lump by lump, and is the wonder's blocks once more.
 
 import { below, CELL_H, DIR4, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
-import { slice } from '@/core/slices';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire } from '@/empire/lights-api';
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -17,6 +16,7 @@ import { giantOn, posedParts, type GiantBody } from '@/life/lights/fighting/wond
 import { PLACE } from '@/life/lights/fighting/wonder-fights/colossus/place';
 import { mischiefOf } from '@/life/mischief/director';
 import { dropReady } from '@/gen/damage/damage';
+import { workTill } from '@/render/frame-work';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { SLOTS, slotBox } from '@/world/big/chart';
 import { ruinStage } from '@/world/damage';
@@ -69,7 +69,9 @@ interface State {
   coming: Coming[];
   n: number;
   /** The wonder being flown at: its buildings still to be drawn for the fall. */
-  aimed: { id: string; left: StructureId[] } | null;
+  aimed: { id: string; left: StructureId[]; now: ReturnType<typeof drawingOf> | null } | null;
+  /** (Platform 38) Blasts of the frame before, and the town they struck: the blast's own frame has enough to do. */
+  struck: { b: Burst; shape: ShapePlan }[];
 }
 
 /** While a missile flies at a wonder, its buildings' drawings are made ready, a few ms a frame. */
@@ -90,15 +92,15 @@ function makeReady(st: State): void {
       if (id !== undefined) ids.add(id);
     }
     // (From the top down: what is high falls.)
-    st.aimed = { id: best.id, left: [...ids].sort((a, b) => keyY(shape.structures.get(a)!.cells[0]!) - keyY(shape.structures.get(b)!.cells[0]!)) };
+    st.aimed = { id: best.id, left: [...ids].sort((a, b) => keyY(shape.structures.get(a)!.cells[0]!) - keyY(shape.structures.get(b)!.cells[0]!)), now: null };
     return;
   }
-  const till = performance.now() + slice(3);
-  while (st.aimed.left.length && performance.now() < till) drawingOf(shape, st.aimed.left.pop()!);
+  const a = st.aimed;
+  for (const till = workTill(3, 1); (a.now || a.left.length) && performance.now() < till; ) if ((a.now ??= drawingOf(shape, a.left.pop()!)).next().done) a.now = null;
 }
 
-function begin(st: State, b: Burst, own: Monuments): void {
-  const shape = st.shape!, slot = SLOTS.find((s) => {
+function begin(st: State, b: Burst, shape: ShapePlan, own: Monuments): void {
+  const slot = SLOTS.find((s) => {
     const [x0, z0, x1, z1] = slotBox(s);
     return b.x >= x0 - 8 && b.x < x1 + 8 && b.z >= z0 - 8 && b.z < z1 + 8;
   });
@@ -248,7 +250,7 @@ function step(st: State, c: Coming, own: Monuments, dt: number): boolean {
 export default defineSystem<State>({
   id: 'lights.wonders.falling',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, shape: null, coming: [], n: 1, aimed: null }),
+  create: (ctx) => ({ stage: ctx.stage, shape: null, coming: [], n: 1, aimed: null, struck: [] }),
   sync(st, next) {
     st.shape = next.shape;
   },
@@ -256,7 +258,8 @@ export default defineSystem<State>({
     const e = empireOf(st.stage) as unknown as Empire | null, own = e && contentOf(e, monuments);
     if (!own || !st.shape) return;
     makeReady(st);
-    for (const b of takeBursts(st.stage)) begin(st, b, own);
+    for (const { b, shape } of st.struck.splice(0)) begin(st, b, shape, own);
+    for (const b of takeBursts(st.stage)) st.struck.push({ b, shape: st.shape });
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.falling !== st) lc.falling = st;
     const falling = st.coming.length;
