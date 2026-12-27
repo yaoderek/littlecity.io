@@ -1372,7 +1372,7 @@ export function startSea(host: SeaHost): Sea {
   const tooLong = (l: { key: string; text: string }): boolean => touch && l.key !== 'sea-told' && l.key !== 'sea-lacking' && wordsIn(l.text) > TOUCH_WORDS;
   setPassing(view.stage, (l) => (steerNow || host.jobs.frame.active !== null ? (tooLong(l) ? undefined : passing.say(l)) : void host.tell(l.text)));
   /** The lowest passing line's bottom, CSS pixels (the bottom line's own, ../../../empire/jobs/jobs.css). */
-  const passBottom = (): number => (touch && H() > W() ? 188 : 16);
+  const passBottom = (): number => (touch && H() > W() ? 180 : 16);
   let frameHint: HTMLElement | null = null;
   // (Sea 20, Sea 33) One note at the top: the chart's edge, or a rough patch (./turnback.ts). Nothing turns her back.
   const turnback = mountTurnback(layer, touch);
