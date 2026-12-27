@@ -37,7 +37,11 @@ export class DropCard {
     const name = document.createElement('strong'), what = document.createElement('p');
     name.textContent = itemName(item);
     what.textContent = itemWhat(item);
-    if (!fits) what.textContent += ` ${lines.line('gift.too-small')}`;
+    if (!fits) {
+      // (What an item does has no stop of its own: it gets the one this line ends with.)
+      const small = lines.line('gift.too-small');
+      what.textContent += small.endsWith('。') ? `。${small}` : `. ${small}`;
+    }
     el.append(name, what);
     if (fits) ask('item-drop', { words: lines.line('gift.fit'), act: () => this.act() }, { key: 'X', words: lines.line('gift.later'), act: () => this.close() });
     else ask('item-drop', { words: lines.line('gift.to-store'), act: () => this.close() });
