@@ -41,7 +41,8 @@ import chartLines from '@/life/lights/sea/chart/chart.lines';
 import races from '@/life/lights/sea/race/race.rules';
 import raceLines from '@/life/lights/sea/race/race.lines';
 import { DOCK } from '@/life/lights/sea/race/dock';
-import { nameHome } from '@/render/mapmarks';
+import { areasOnMap } from '@/life/lights/sea/areas/names';
+import { nameHome, writtenLarge } from '@/render/mapmarks';
 import { besideMark, labelChoice, placeFound, publishLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
 import { onPage } from '@/life/page';
 
@@ -125,7 +126,10 @@ function read(st: State, layer: HTMLElement): void {
   const shownRegions = REGIONS.filter((r) => st.regions.has(r.id));
   // (Sea 44) The racers' dock, once she has come upon it.
   const dock = !!empire && !!contentOf(empire, races)?.seen;
-  const key = `${dock ? 'races|' : ''}` + list.map((p) => `${p.id}:${over(p) ? 1 : 0}`).join('|') + `/${hers.join(',')}/${shownRegions.map((r) => r.id).join(',')}`;
+  // (Sea 49) The areas discovered, each name large over its middle; the town, the fort or the house of that name says it no more.
+  const areas = areasOnMap(empire);
+  writtenLarge(areas?.named.map((a) => a.name) ?? []);
+  const key = `${areas?.count ?? ''}${dock ? 'races|' : ''}` + list.map((p) => `${p.id}:${over(p) ? 1 : 0}`).join('|') + `/${hers.join(',')}/${shownRegions.map((r) => r.id).join(',')}`;
   if (key === st.key) return;
   st.key = key;
   for (const m of st.marks) m.el.remove();
@@ -144,6 +148,24 @@ function read(st: State, layer: HTMLElement): void {
     layer.append(el);
     return { id: `region:${r.id}`, x: r.title?.x ?? r.block[0] * BLOCK + BLOCK / 2, z: r.title?.z ?? r.block[1] * BLOCK + BLOCK / 2, el, label, w: 0, h: 0, region: true, rank: RANK.region, shown: '' };
   });
+  for (const a of areas?.named ?? []) {
+    const el = document.createElement('div');
+    el.dataset.ui = 'area-mark';
+    el.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0';
+    el.innerHTML = '<span class="lc-chain-label" style="left:0;top:0;transform:none;font-size:19px;font-weight:700;letter-spacing:0.03em"></span>';
+    const label = el.querySelector<HTMLElement>('.lc-chain-label')!;
+    label.textContent = a.name;
+    layer.append(el);
+    st.marks.push({ id: a.id, x: a.x, z: a.z, el, label, w: 0, h: 0, region: true, rank: RANK.area, shown: '' });
+  }
+  layer.querySelector('.lc-area-count')?.remove();
+  if (areas) {
+    const n = document.createElement('div');
+    n.className = 'lc-area-count';
+    n.dataset.ui = 'area-count';
+    n.textContent = areas.count;
+    layer.append(n);
+  }
   if (dock) {
     const el = document.createElement('div');
     el.dataset.ui = 'race-mark';
@@ -180,7 +202,7 @@ function read(st: State, layer: HTMLElement): void {
 
 /** A mark's name's places (CSS pixels, about the screen): a place's beside its dot, a region's over its middle, a row up or down. */
 function placesOf(m: Mark, x: number, y: number): Box[] {
-  if (m.region) return [0, -1, 1].map((k) => ({ x: x - m.w / 2, y: y - m.h / 2 + k * (m.h + 4), w: m.w, h: m.h }));
+  if (m.region) return (m.rank === RANK.area ? [0, 1, -1, 2, -2] : [0, -1, 1]).map((k) => ({ x: x - m.w / 2, y: y - m.h / 2 + k * (m.h + 4), w: m.w, h: m.h }));
   return besideMark({ x: x - DOT / 2 - 2, y: y - DOT / 2 - 2, w: DOT + 4, h: DOT + 4 }, m.w, m.h, 1);
 }
 

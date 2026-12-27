@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { blendField, exploredInto, maskChange, mistCoverOf, VEIL_WATER, EDGE_MIST, EDGE_SOFT, seenPatch, VEIL_DAY, VEIL_NIGHT, SPREAD_FIRE, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
+import { SEEN_SHARE, blendField, exploredInto, maskChange, mistCoverOf, VEIL_WATER, EDGE_MIST, EDGE_SOFT, seenPatch, VEIL_DAY, VEIL_NIGHT, SPREAD_FIRE, EDGE_WOBBLE, edgeAt, edgeClear, edgeOpen, frontAt, mistField, newShare, revealOf, SPREAD_GREAT, SPREAD_SMALL, standInMask } from './mist';
 
 describe('the mist field', () => {
   const size = 96;
   const mask = standInMask(size, 48, 48, 20);
   const f = mistField(size, mask.bytes);
-  const seen = (x: number, z: number): number => f[(z * size + x) * 4 + 1]! / 255;
+  const seen = (x: number, z: number): number => Math.min(1, f[(z * size + x) * 4 + 1]! / 255 / SEEN_SHARE);
   /** How clear the drawn mist is at a point, as the shaders draw it, with the outline's drift at `w`. */
   const clear = (x: number, z: number, w = 0): number => edgeClear(edgeAt(f, size, x, z) + w);
 
@@ -220,7 +220,7 @@ describe('explored ground shows through a thin veil (Derek, 2026-12-09: "boats s
     }
   }
   const f = mistField(size, bytes);
-  const seen = (x: number, z: number): number => f[(Math.floor(z) * size + Math.floor(x)) * 4 + 1]! / 255;
+  const seen = (x: number, z: number): number => f[(Math.floor(z) * size + Math.floor(x)) * 4 + 1]! / 255 / SEEN_SHARE;
   const cover = (x: number, z: number, night: number, drift: number): number => mistCoverOf(seen(x, z), edgeAt(f, size, x, z), night, drift);
 
   test('explored water a column or more from its bank and the border lies under the veil only, by day and night', () => {
@@ -268,7 +268,11 @@ describe('explored ground shows through a thin veil (Derek, 2026-12-09: "boats s
       const at = [...a.keys()].filter((i) => a[i] !== b[i]);
       if (at.length === 0) return null;
       const xs = at.map((i) => i % n), zs = at.map((i) => Math.floor(i / n));
-      return { rect: [Math.min(...xs), Math.min(...zs), Math.max(...xs) + 1, Math.max(...zs) + 1], clear: at.some((i) => (a[i] === 2) !== (b[i] === 2)) };
+      const lit = at.filter((i) => (a[i] === 2) !== (b[i] === 2)), lx = lit.map((i) => i % n), lz = lit.map((i) => Math.floor(i / n));
+      return {
+        rect: [Math.min(...xs), Math.min(...zs), Math.max(...xs) + 1, Math.max(...zs) + 1], clear: lit.length > 0,
+        lit: lit.length > 0 ? [Math.min(...lx), Math.min(...lz), Math.max(...lx) + 1, Math.max(...lz) + 1] : [n, n, 0, 0],
+      };
     };
     const was = Uint8Array.from({ length: n * n }, (_, i) => (i * 7919) % 3);
     expect(maskChange(n, was, was.slice())).toBeNull();
@@ -333,7 +337,7 @@ describe('what a ship explored shows at once, even while a light spreads (the ma
     exploredInto(size, old, now, [0, 0, size, size]);
     // Out on her swath the old field (shown outside the front) now holds it explored, at once.
     expect(old[i(45, 32) + 1]).toBe(now[i(45, 32) + 1]);
-    expect(old[i(45, 32) + 1]).toBeGreaterThan(200);
+    expect(old[i(45, 32) + 1]).toBeGreaterThan(200 * SEEN_SHARE);
     // The light's edge in the old field is untouched: only its front moves it.
     expect(old[i(28, 32)]).toBe(mistField(size, a)[i(28, 32)]);
     expect(old[i(28, 32) + 3]).toBe(mistField(size, a)[i(28, 32) + 3]);

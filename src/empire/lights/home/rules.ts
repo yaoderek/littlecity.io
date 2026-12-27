@@ -35,7 +35,7 @@ import { holdShare } from '../sea/gear';
 import { TAKEN } from '../places/tuning';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
-const homeOf = new WeakMap<Ctx, { wouldGrow(cells: readonly CellKey[], what: 'garden' | 'tree'): number; ideas: Ideas; offered(thing: string): boolean | undefined; reach: Reach; prizeTown(): PrizeTown; shownRate(): number; reached(): { towns: number; lights: number }; works: WorksBag; joins(piece: string, cells: readonly CellKey[], n: number): ReturnType<NonNullable<Empire['joins']>> }>();
+const homeOf = new WeakMap<Ctx, { wouldGrow(cells: readonly CellKey[], what: 'garden' | 'tree'): number; ideas: Ideas; offered(thing: string): boolean | undefined; reach: Reach; prizeTown(): PrizeTown; shownRate(): number; reached(): { towns: number; lights: number; areas: number }; works: WorksBag; joins(piece: string, cells: readonly CellKey[], n: number): ReturnType<NonNullable<Empire['joins']>> }>();
 
 /** The sky of a game that opens at dawn (Home 02): its first dusk comes FIRST_DUSK seconds of play in. */
 export function skyFromDawn(t: number): ReturnType<typeof skyAt> {
@@ -115,11 +115,14 @@ export function installHome(ctx: Ctx): void {
     }
   }
   /** (Home 38) How far she reaches: the towns that joined her, the lighthouses lit (a fort's by its nation beaten). Read from the save alone. */
-  const reached = (): { towns: number; lights: number } => ({
+  const reached = (): { towns: number; lights: number; areas: number } => ({
     towns: Object.values(s.towns).filter((t) => t.joined).length,
     lights: s.relit.length + s.forts.filter((f) => s.nations[f.id]?.beaten && !s.relit.some((r) => r.id === `fort:${f.id}`)).length,
+    // (Sea 49) The areas she discovered (src/life/lights/sea/areas/areas.rules.ts keeps them; home is not among them).
+    areas: (s.content.areas as { found?: readonly string[] } | undefined)?.found?.length ?? 0,
   });
-  const times = (): number => reachTimes(reached().towns + reached().lights);
+  const timesOf = (r: { towns: number; lights: number; areas: number }): number => reachTimes(r.towns + r.lights, r.areas);
+  const times = (): number => timesOf(reached());
   /** What `times` was as the rates were last made. */
   let timesThen = 1;
   /** People counted: those whose homes stand on clear land (a lost light's people sleep with its land). */
@@ -596,7 +599,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       const share = shareOf(kind, n), more = ctx.realm.share(kind, townAt(at ?? null));
       if (isWork(kind)) return { gold: 0, blocks: blocksAt(kind, 1, good, share * more), share };
       const kinds = ctx.found.map((p) => p.kind);
-      return { gold: paidAt(plainRates([...kinds, kind])(kind), share * more * reachTimes(home.reached().towns + home.reached().lights)), blocks: 0, share };
+      return { gold: paidAt(plainRates([...kinds, kind])(kind), share * more * reachTimes(home.reached().towns + home.reached().lights, home.reached().areas)), blocks: 0, share };
     },
     joins: (piece, cells, n = 1) => home.joins(piece, cells, n),
     standing: (kind, at) => inTown(kind, at),
@@ -656,7 +659,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     tells: (cell, id, cells) => {
       const x = tellsOf(ctx, cell, id, cells);
       if (!x || x.gold <= 0) return x;
-      const r = home.reached(), at = ctx.found.find((p) => p.kind === x.kind && p.cells === x.cells), times = reachTimes(r.towns + r.lights);
+      const r = home.reached(), at = ctx.found.find((p) => p.kind === x.kind && p.cells === x.cells), times = reachTimes(r.towns + r.lights, r.areas);
       const houses = at && joinedOf(ctx).by.get(at.key)?.houses.length || 0, brings = at ? roadTimes(at.kind, houses) : 1;
       return { ...x, reach: { ...r, times }, own: x.gold / times / brings, ...(at && sells(at.kind) ? { roads: { houses, most: SERVES[at.kind]!, adds: brings - 1 } } : {}) };
     },

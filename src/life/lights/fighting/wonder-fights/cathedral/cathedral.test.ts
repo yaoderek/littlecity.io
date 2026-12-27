@@ -1,6 +1,7 @@
 // The Drowned Cathedral's fight (Fighting 25): what a save holds of it is read, an old conquest and a broken bag alike.
 import { describe, expect, test } from 'vitest';
 import { foesOf } from '@/empire/lights/fighting/foes';
+import { WONDER_MENDS } from '../fights';
 import { fightSea, type FightSea, type FightSeaOptions } from '../fight.sea';
 import cathedral, { type Choir } from './cathedral.rules';
 import { DOOR, MIDDLE, NAVE, SINGERS } from './place';
@@ -31,6 +32,11 @@ describe('the Drowned Cathedral', () => {
     expect(again.api.now.verse).toBe(1);
     expect(again.api.now.singers).toEqual([1, 0, 0, 0, 0]);
     expect(mine(again).length).toBe(4);
+    // A minute out of the nave, that verse begins anew; those before it stay sung.
+    Object.assign(again.boat, { x: OUTSIDE.x, z: OUTSIDE.z });
+    again.run(WONDER_MENDS + 8);
+    expect(again.api.now.singers).toEqual([0, 0, 0, 0, 0]);
+    expect(again.api.now.verse).toBe(1);
   });
 
   test('an old save that had won it has it at peace; a broken bag never throws', () => {

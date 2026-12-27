@@ -42,7 +42,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { chartShare, DYES, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hullShare, lampShare, LOOKS, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, turnShare, USED, type GearId, type GearKind } from '@/empire/lights/sea/gear';
+import { chartShare, DYES, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hullShare, lampShare, LOOKS, OWNED, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, turnShare, USED, type GearId, type GearKind } from '@/empire/lights/sea/gear';
 import { CRAFT, LAMP } from '@/empire/lights/sea/tuning';
 import { levelsOf, paceWith, shipKey, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -653,7 +653,7 @@ export function createDockUi(o: {
     const btn = el('button', {
       class: `lc-text-btn lc-ship-build lc-dock-buy${isOpen ? '' : ' lc-dock-unlock'}`,
       attrs: { type: 'button', 'data-ui': `${isOpen ? 'buy' : 'unlock'}-${id}`, ...(gold < price ? { 'aria-disabled': 'true' } : {}) },
-    }, [el('span', { class: 'lc-dock-buy-word', text: shopLines.line(isOpen ? 'shop.buy' : 'shop.unlock') }), cost]);
+    }, [el('span', { class: 'lc-dock-buy-word', text: shopLines.line(isOpen || OWNED.includes(id) ? 'shop.buy' : 'shop.unlock') }), cost]);
     const pic = el('span', { class: `lc-deal-pic lc-dock-gear-pic${isOpen ? '' : ' lc-dock-locked'}`, html: gearIcon(id) + (isOpen ? '' : LOCK) });
     btn.addEventListener('click', (ev) => {
       const s = shop();
@@ -673,7 +673,7 @@ export function createDockUi(o: {
         const row = body.querySelector(`[data-gear="${id}"]`);
         row?.classList.add('lc-dock-new');
         pop(row?.querySelector('.lc-dock-gear-pic') ?? null);
-        if (on !== null && find(on)) sayOver(on, shopLines.line('shop.new'), gearName(id), true);
+        if (on !== null && find(on)) sayOver(on, shopLines.line(OWNED.includes(id) ? 'shop.yours' : 'shop.new'), gearName(id), true);
         return;
       }
       const ship = forShip?.ship ?? null;
@@ -700,7 +700,10 @@ export function createDockUi(o: {
     // (Fighting 23) On her: said plainly, with Take off; in the store and free to go on her: Fit.
     const here: HTMLElement[] = [];
     const looks = LOOKS.includes(id);
-    if (looks && isOpen) {
+    if (OWNED.includes(id)) {
+      // (Fighting 41) Bought once: hers, on no ship.
+      if (isOpen) here.push(el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-here' }, [el('span', { class: 'lc-dock-here-on', text: shopLines.line('shop.yours') })]));
+    } else if (looks && isOpen) {
       if (forShip) here.push(lookRow(id, forShip.ship));
     } else if (forShip && isOpen && id !== 'spear') {
       if (fittedHere) {
@@ -718,7 +721,7 @@ export function createDockUi(o: {
       }
     }
     return el('div', { class: `lc-deal lc-dock-up lc-dock-gear${isOpen ? '' : ' lc-dock-gear-locked'}${fittedHere ? ' lc-dock-gear-on' : ''}`, attrs: { 'data-gear': id } }, [
-      el('div', { class: 'lc-deal-words' }, [el('p', { class: 'lc-deal-head' }, [pic, el('span', { class: 'lc-ship-name lc-dock-gear-name', text: gearName(id) }), ...(looks && isOpen ? [] : [btn])]), el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: sub }), ...here]),
+      el('div', { class: 'lc-deal-words' }, [el('p', { class: 'lc-deal-head' }, [pic, el('span', { class: 'lc-ship-name lc-dock-gear-name', text: gearName(id) }), ...((looks || OWNED.includes(id)) && isOpen ? [] : [btn])]), el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: sub }), ...here]),
     ]);
   };
   /** (Sea 43) How she looks, for nothing once it is unlocked: a swatch for each sail colour, her lanterns on or off. */
