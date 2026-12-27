@@ -4655,7 +4655,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (mistTex && (skyClouds || airNow())) {
         if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
         // (Platform 36: not while the first pictures are still being made.)
-        if (shownYet) skyClouds.ahead(workTill(4, 1.5));
+        if (shownYet) skyClouds.ahead(workTill('sky', 4, 2));
       }
       // (Only where the picture's top is over the horizon, and not by night.)
       if (mistTex && lens && grade.glow < 0.98 && lens.forward[1] + lens.up[1] * lens.tanY + Math.abs(lens.right[1]) * lens.tanX > 0) {

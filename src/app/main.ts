@@ -850,8 +850,8 @@ function workedAhead(edits: readonly Edit[]): boolean {
   aheadLast = from;
   if (ahead?.key !== key || ahead.world !== game.world) ahead = { key, world: game.world, steps: townAhead(edits) };
   const waited = from - aheadSince, hurry = mischief.striking || waited > 3 * AHEAD_SOON ? 3 : waited > AHEAD_SOON ? 2 : 1, late = mischief.unhurried && waited > AHEAD_GREAT;
-  // (Platform 38: no longer than the frame has left, or a part of it; a great wave's never all in one, however long it has waited.)
-  const until = late ? from + slice(3 * DRESS_SLICE_MS) : workTill(hurry * DRESS_SLICE_MS, waited > 0 ? hurry * 1.5 : 0, from);
+  // (Platform 38: no longer than the frame has left, or its turn; a great wave's never all in one, however long it has waited.)
+  const until = late ? from + slice(3 * DRESS_SLICE_MS) : workTill('ahead', hurry * DRESS_SLICE_MS, 2 + hurry, from);
   let done = !mischief.unhurried && waited > AHEAD_MOST;
   while (!done && performance.now() < until) done = ahead.steps.next().done === true;
   aheadMs += performance.now() - from;

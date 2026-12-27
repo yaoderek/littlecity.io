@@ -96,7 +96,7 @@ function makeReady(st: State): void {
     return;
   }
   const a = st.aimed;
-  for (const till = workTill(3, 1); (a.now || a.left.length) && performance.now() < till; ) if ((a.now ??= drawingOf(shape, a.left.pop()!)).next().done) a.now = null;
+  for (const till = workTill('fall', 3, 3); (a.now || a.left.length) && performance.now() < till; ) if ((a.now ??= drawingOf(shape, a.left.pop()!)).next().done) a.now = null;
 }
 
 function begin(st: State, b: Burst, shape: ShapePlan, own: Monuments): void {

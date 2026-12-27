@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { FRAME_WORK_MS, FrameShare, forgetFrames, frameBegins, frameEnds, frameLeft, frameStage, WAIT_MAX } from './frame-work';
+import { FRAME_WORK_MS, FrameShare, forgetFrames, frameBegins, frameEnds, frameLeft, frameStage, WAIT_MAX, workTill } from './frame-work';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -70,4 +70,19 @@ test('(Platform 33) once the frames are known, what may wait has what their ordi
   expect([0, 1, 2].map(() => share.budget(30))).toEqual([0, 0, 5]);
   forgetFrames();
   expect(frameLeft(0)).toBe(Infinity);
+});
+
+test('(Platform 38) with nothing left of the frame one worker goes on in each, and all of them get their turn', () => {
+  forgetFrames();
+  const got: string[] = [];
+  for (let f = 1; f <= 8; f++) {
+    frameBegins(f * 17);
+    const now = f * 17 + FRAME_WORK_MS + 3;
+    got.push(['fall', 'soon', 'ahead', 'sky'].filter((who) => workTill(who, 4, 3, now) > now).join('+'));
+  }
+  expect(got.slice(0, 4).sort()).toEqual(['ahead', 'fall', 'sky', 'soon']);
+  expect(got.slice(4).sort()).toEqual(['ahead', 'fall', 'sky', 'soon']);
+  // With room they all go on, each no longer than its own.
+  frameBegins(1000);
+  expect(['fall', 'soon'].map((who) => workTill(who, 4, 3, 1000) - 1000)).toEqual([4, 4]);
 });

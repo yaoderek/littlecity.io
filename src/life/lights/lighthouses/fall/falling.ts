@@ -139,19 +139,18 @@ export class Falling {
 
   private work(): boolean {
     if (this.cutting) {
-      const end = workTill(WORK.ms, 1.5);
-      do {
+      for (const end = workTill('fall', WORK.ms, WORK.ms); performance.now() < end; ) {
         const r = this.cutting.next();
         if (r.done) {
           this.stones = r.value;
           this.cutting = null;
           break;
         }
-      } while (performance.now() < end);
+      }
       return false;
     }
-    const till = workTill(WORK.ms, 1.5);
-    for (let n = 0; n < (this.lumps ? WORK.lumps : WORK.stones) && this.drawn.length < this.stones.length && (n === 0 || performance.now() < till); n++) this.drawn.push(this.stage.spawnMesh(this.stones[this.drawn.length]!.mesh, HIDDEN));
+    const till = workTill('fall', WORK.ms, WORK.ms);
+    for (let n = 0; n < (this.lumps ? WORK.lumps : WORK.stones) && this.drawn.length < this.stones.length && performance.now() < till; n++) this.drawn.push(this.stage.spawnMesh(this.stones[this.drawn.length]!.mesh, HIDDEN));
     if (this.drawn.length < this.stones.length) return false;
     if (!this.fx.length) {
       this.fx = [new Fx(this.stage), new Fx(this.stage), new Fx(this.stage)];

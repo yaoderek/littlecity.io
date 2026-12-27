@@ -13,8 +13,7 @@ import { fewer, fewerThanDesk } from '../quality';
 import { CELL_H, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { compose, multiply, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
-import { slice } from '@/core/slices';
-import { frameLeft } from '@/render/frame-work';
+import { workTill } from '@/render/frame-work';
 import { blastChunks, blastSteps, heapsOf, heapSteps, removedMesh, roofSamplerOfMesh, type withDamage } from '@/gen/damage/damage';
 import { chunkMatrix, flightMatrix, landsAt, restMatrix, restsAt, type Chunk } from '@/gen/damage/debris';
 import { CRACK, pathOf, sectionAt } from '@/gen/damage/fall';
@@ -449,7 +448,7 @@ const SOON_MOST = 0.35;
 function stepSoon(st: State, dt: number): void {
   if (st.soon.size === 0) return;
   // (And no longer than the frame has left: a second blow's pieces, on a slow machine, on top of all else.)
-  const from = performance.now(), till = from + Math.min(slice(SOON_MS), Math.max(1, frameLeft(from)));
+  const till = workTill('soon', SOON_MS, SOON_MS);
   let forced: StructureId | null = null;
   for (const [id, p] of st.soon) {
     p.age += dt;

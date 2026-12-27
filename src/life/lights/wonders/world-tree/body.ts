@@ -11,6 +11,7 @@ import { slice } from '@/core/slices';
 import type { MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage, Signals } from '@/life/api';
 import { easeOut } from '@/life/motion/ease';
+import { workTill } from '@/render/frame-work';
 import type { ShapePlan } from '@/resolve/plan';
 import { ruinStage } from '@/world/damage';
 import { Owners, sift } from './bones';
@@ -243,7 +244,7 @@ export class Body {
   }
 
   private go(w: Work, dt: number): void {
-    const till = performance.now() + slice(this.waits ? WORK / 2 : WORK), fine = FINE[w.look], torn = this.edge(w.dead);
+    const till = this.look === null ? performance.now() + slice(WORK) : workTill('tree', this.waits ? WORK / 2 : WORK, WORK / 2), fine = FINE[w.look], torn = this.edge(w.dead);
     while (w.left.length && performance.now() < till) {
       const i = w.left.pop()!, p = this.parts[i]!;
       if (w.look === 'far' && !p.far) {

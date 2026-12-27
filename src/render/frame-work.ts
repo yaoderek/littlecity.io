@@ -42,6 +42,7 @@ let frames = 0;
 /** The frame has begun (main.ts, first thing in each animation frame). */
 export function frameBegins(now: number = performance.now()): void {
   began = now;
+  begun++;
   stage = 0;
   from.fill(NaN);
   from[0] = now;
@@ -82,10 +83,25 @@ export function frameLeft(now: number = performance.now()): number {
 }
 
 /**
- * (Platform 38) Till when a piece of waiting work may go on in this frame: `ms` of it, or what the frame has left, but `least` whatever it
- * has (so it gets there). Several at once, each with its own few milliseconds, were a second of late frames after every great blast.
+ * (Platform 38) Till when `who`, a piece of waiting work, may go on in this frame: `ms` of it, or what the frame has left. With nothing left
+ * one of those who ask gets `least` in each frame, in turn, and the others wait (what is returned is `now` or before: do nothing). Each with
+ * its own few milliseconds on top of a full frame, they were a second or two of late frames after every great blast.
  */
-export const workTill = (ms: number, least: number, now = performance.now()): number => now + Math.min(slice(ms), Math.max(least, frameLeft(now)));
+export function workTill(who: string, ms: number, least: number, now = performance.now()): number {
+  const left = frameLeft(now);
+  if (left >= least) return now + Math.min(slice(ms), left);
+  const mine = waits.get(who), n = mine && mine.frame >= begun - 1 ? mine.n : 0;
+  if (served === begun || [...waits].some(([other, w]) => other !== who && w.frame >= begun - 1 && w.n > n)) {
+    waits.set(who, { n: n + 1, frame: begun });
+    return now;
+  }
+  served = begun;
+  waits.delete(who);
+  return now + slice(least);
+}
+/** The frame's number, and the one in which one was let go on last; how often each has been refused in a row, and when last (one that asks no more is not waited for). */
+let begun = 0, served = -1;
+const waits = new Map<string, { n: number; frame: number }>();
 
 /** One worker's share of each frame's spare time. */
 export class FrameShare {
