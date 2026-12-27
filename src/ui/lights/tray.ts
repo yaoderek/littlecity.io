@@ -47,7 +47,7 @@ export interface LightsTray extends TrayOptions {
   /** The Blocks count bumps (blocks arrived). */
   bump(): void;
   /** A special piece's price shakes (not enough gold for it). */
-  shakePrice(piece: SpecialPiece | null): void;
+  shakePrice(piece: SpecialPiece | 'dock' | null): void;
   openTag(): void;
   close(): boolean;
   readonly isOpen: boolean;

@@ -20,7 +20,7 @@ import { SPECIAL } from './words';
 /** The reason a refused edit carries: the interface shows the Empire's refusal instead of a line. */
 export const LIGHTS_REFUSED = 'lights gate';
 
-export type LightsRefusal = { why: 'blocks' } | { why: 'special'; piece: SpecialPiece | null };
+export type LightsRefusal = { why: 'blocks' } | { why: 'gold'; price: number } | { why: 'special'; piece: SpecialPiece | null };
 
 /**
  * What going from `now` to `to` puts into the town, as edits the Empire can price: every block that is new
@@ -109,7 +109,8 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
       }
     }
     if (!answer.ok) {
-      refused({ why: 'blocks' });
+      // (Home 41: a Dock she has not the gold for said "No blocks left".)
+      refused(answer.why === 'gold' ? { why: 'gold', price: e.bridgePrice?.(edits) ?? 0 } : { why: 'blocks' });
       return null;
     }
     // A run may be cut to what the Blocks pay for; what is allowed is paid for, and placed.

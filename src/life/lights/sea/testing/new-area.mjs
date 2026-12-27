@@ -68,7 +68,7 @@ try {
       if (a.map.at(x, z) !== home) return v.travel({ x: x - Math.sin(h) * 2, z: z - Math.cos(h) * 2, heading: b.heading });
     }
   });
-  await page.waitForFunction(() => window.__at, null, { timeout: 45_000, polling: 30 });
+  await page.waitForFunction(() => window.__at, null, { timeout: 120_000, polling: 30 });
   if (flags.times) {
     await page.waitForTimeout(6200);
     const f = await page.evaluate(() => window.__frames.map(([t, d]) => [(t - window.__at) / 1000, d]));

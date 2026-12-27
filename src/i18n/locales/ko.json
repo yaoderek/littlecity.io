@@ -316,13 +316,12 @@
   "Sail there": "거기로 항해",
   "Build up the fire for {gold} gold: its light reaches further": "{gold} 골드로 불을 키우세요: 불빛이 더 멀리 닿아요",
   "Next": "다음",
-  "A trader is here! Tap the bubble to see what’s for sale.": "상인이 왔어요! 말풍선을 탭해서 뭘 파는지 보세요.",
+  "A trader is here! See what’s for sale.": "상인이 왔어요! 뭘 파는지 보세요.",
   "Raiders will come out of the mist. Set a Cannon by the shore.": "안개 속에서 약탈자가 나타날 거예요. 해안가에 대포를 놓으세요.",
   "{n} more people to house. Boats come to empty homes.": {
     "other": "{n}명이 살 집이 더 필요해요. 빈집이 있으면 배가 와요."
   },
   "Bakery": "빵집",
-  "No blocks left: fell a tree, discover a building, or buy some": "블록이 없어요: 나무를 베거나, 건물을 발견하거나, 사세요",
   "{n} blocks": {
     "other": "블록 {n}개"
   },
