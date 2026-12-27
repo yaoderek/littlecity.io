@@ -72,7 +72,7 @@ import { qualityLevels, type Quality } from './quality';
 import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, stepWithin } from './rebuild-budget';
 import { paperOf, seasonFrame, seasonGrade } from './season';
 import { slice } from '@/core/slices';
-import { FrameShare } from './frame-work';
+import { FrameShare, workTill } from './frame-work';
 import { PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { ballAt, sidesOf } from './cull';
 import { firstCorner } from './first-corner';
@@ -4655,7 +4655,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (mistTex && (skyClouds || airNow())) {
         if (!skyClouds) compositeUniforms.tClouds.value = (skyClouds = createSkyClouds(renderer)).texture;
         // (Platform 36: not while the first pictures are still being made.)
-        if (shownYet) skyClouds.ahead(4);
+        if (shownYet) skyClouds.ahead(workTill(4, 1.5));
       }
       // (Only where the picture's top is over the horizon, and not by night.)
       if (mistTex && lens && grade.glow < 0.98 && lens.forward[1] + lens.up[1] * lens.tanY + Math.abs(lens.right[1]) * lens.tanX > 0) {

@@ -59,11 +59,15 @@ function* heap(seed: number): Generator<void, Heap> {
   const f = new Float32Array(nx * ny * nz);
   for (let k = 0; k < nz; k++) {
     yield;
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) f[ix(i, j, k)] = at(o[0] + i * S, o[1] + j * S, o[2] + k * S);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      if (i === 0 && j === ny >> 1) yield;
+      f[ix(i, j, k)] = at(o[0] + i * S, o[1] + j * S, o[2] + k * S);
+    }
   }
   const pts = new Map<number, [number, number, number]>();
   const ends = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]] as const;
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    if (i === 0 && j % 5 === 0) yield;
     let n = 0, x = 0, y = 0, z = 0;
     for (let a = 0; a < 8; a++) for (const d of [1, 2, 4]) {
       if (a & d) continue;
@@ -174,8 +178,7 @@ export function createSkyClouds(renderer: THREE.WebGLRenderer): SkyClouds {
     places[Math.floor(r() * SHAPES)]!.push(((i % side) + 0.15 + 0.7 * r()) * (FIELD / side), (Math.floor(i / side) + 0.15 + 0.7 * r()) * (FIELD / side), 70 + 150 * grow * grow + 40 * r(), 0.75 + 0.55 * r());
   }
   let made = 0, making: Generator<void, Heap> | null = null;
-  const ahead = (ms: number): void => {
-    const until = performance.now() + ms;
+  const ahead = (until: number): void => {
     while (made < SHAPES && performance.now() < until) {
       const next = (making ??= heap(made + 1)).next();
       if (next.done) {

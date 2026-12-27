@@ -460,6 +460,11 @@ const facesOf = (intact: MeshData, prof: Profile): Poly[] => {
   return polys;
 };
 
+/** One already known. */
+// eslint-disable-next-line require-yield
+function* told(look: Look): Generator<void, Look> {
+  return look;
+}
 function* lookSteps(polys: readonly Poly[], prof: Profile, field: Field): Generator<void, Look> {
   const walls = wallInks(polys);
   yield;
@@ -733,7 +738,7 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
   if (!settling && rubble) {
     const mending = [...prof.columns.values()].some((c) => c.mending);
     // (What was thrown out along the ground is cleared first, as the mending begins.)
-    const chunks = chunksOf(intact, broken.removed, prof, () => ({ walls, wall: wallColor, field, shaft })).filter((ch) => !ch.gone && !(mending && ch.thrown));
+    const chunks = chunksOf(intact, broken.removed, prof, () => told({ walls, wall: wallColor, field, shaft })).filter((ch) => !ch.gone && !(mending && ch.thrown));
     for (const [i, ch] of chunks.entries()) {
       const col = prof.columnNear(ch.from[0], ch.from[2]);
       // Carried away a piece at a time while the rubble is cleared.
