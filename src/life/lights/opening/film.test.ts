@@ -142,13 +142,13 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     expect(isCovered()).toBe(true);
     p.run(FILM.under + 0.1);
     expect(isCovered()).toBe(false);
-    p.run(FILM.sand + 0.1);
-    expect(p.handle.left()).toBe(2);
-    // The two stay beside her for a while; then up to the fire.
+    // The two climb out of her; then up to the fire, while the water still draws back.
     p.run(LEAVE - 0.1);
     expect(h.calls).not.toContain('ashore');
     p.run(LEAVE + 0.1);
     expect(h.calls).toContain('ashore');
+    p.run(FILM.sand + 0.1);
+    expect(p.handle.left()).toBe(2);
     p.run(FILM.length - 0.1);
     expect(p.handle.over).toBe(false);
     p.run(FILM.length + 0.25);
@@ -224,7 +224,7 @@ describe('the opening plays once and gets out of the way (Home 04b)', () => {
     // What is late (or never comes) is waited for two seconds in the dark, and all of the film is played without it.
     h.tower = Infinity;
     const late = page('?empire=new&seed=7');
-    late.run(2.8);
+    late.run(2 + AT.lit[0] - 0.05);
     expect(late.handle.t).toBeLessThan(AT.lit[0]);
     late.run(3.4);
     expect(late.handle.t).toBeGreaterThan(AT.lit[0]);

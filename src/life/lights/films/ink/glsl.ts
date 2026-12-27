@@ -119,16 +119,20 @@ vec3 lantern(vec3 c, vec3 a, vec3 p, vec3 n){
 /** ... and on water: broken strokes of amber lying along it, thick by her and few further off. */
 vec3 onWater(vec3 c, vec3 p, vec3 n){
   if (uEmber.w <= 0.0) return c;
-  vec3 d = uEmber.xyz - p; float l = length(d), k = 1.0 - l / uEmber.w, lum = dot(c, vec3(0.3, 0.5, 0.2));
-  if (k <= 0.0) return c;
+  vec3 d = uEmber.xyz - p, was = c; float l = length(d), k = 1.0 - l / uEmber.w, lum = dot(c, vec3(0.3, 0.5, 0.2)), in_ = smoothstep(0.0, 0.05, k);
+  // (Left a little outside where it ends: at the very edge the card would draw the leaving as a ring.)
+  if (k <= -0.08) return c;
   k *= 0.55 + 0.45 * dot(n, d / max(l, 1e-3));
-  c = mix(c, vec3(0.5, 0.27, 0.08) + lum * 0.4, 0.4 * smoothstep(0.1, 0.9, k));
+  // (Seen from over it, a pool in flat rings, and no strokes: those are its light lying toward a low eye.)
+  float steep = smoothstep(0.5, 0.86, normalize(uEye - p).y), rough = (no3(vec3(p.xz * 0.13, uTwo * 0.12)).r - 0.5) * 0.3;
+  c = mix(c, vec3(0.5, 0.27, 0.08) + lum * 0.4, 0.4 * smoothstep(0.1, 0.9, k) * (1.0 - steep));
+  c = mix(c, vec3(0.62, 0.36, 0.14), steep * (0.26 * cut(k + rough - 0.16, 0.01) + 0.3 * cut(k + rough - 0.42, 0.01)));
   for (int i = 0; i < 2; i++) {
     float s = i == 0 ? 1.5 : 2.7, y = p.z * s + 0.9 * sin(p.x * 0.55 + float(i) * 2.0) + 0.5 * sin(p.x * 1.3 + uT * 1.4), r = floor(y);
-    float on = no3(vec3(p.x * 0.09 * s, r * 0.137, uTwo * 0.09 + float(i) * 0.4)).r + 0.75 * k - (i == 0 ? 0.78 : 0.92);
+    float on = no3(vec3(p.x * 0.09 * s, r * 0.137, uTwo * 0.09 + float(i) * 0.4)).r + 0.75 * k - (i == 0 ? 0.78 : 0.92) - 0.8 * steep;
     c = mix(c, i == 0 ? vec3(0.78, 0.44, 0.13) : vec3(1.0, 0.72, 0.32), cut(on, 0.02) * cut(min(0.42, 0.12 + on * 1.3) - abs(fract(y) - 0.5), 0.05));
   }
-  return c;
+  return mix(was, c, in_);
 }
 vec3 air(vec3 c, vec3 p, out float k){
   vec3 d = p - uEye; float l = length(d); d /= l;
@@ -584,7 +588,7 @@ vec3 wallAt(float u, float v){
   // (By her it is thrown no further than its section says: the eye is close to it there.)
   b *= smoothstep(4.0, 46.0, abs(x - 8.0));
   tall *= 1.0 + uWallB.x * 0.2 * a * up;
-  return vec3(x, q.y * tall, q.x * uWall.x * (1.0 + 0.12 * w * v) + uWallB.x * uWall.x * 0.13 * b * up - (uWallB.y > 0.0 ? uWallB.y : uWall.x * 0.35) * u * u);
+  return vec3(x, q.y * tall, q.x * uWall.x * (1.0 + 0.12 * w * (uWallB.w > 0.5 ? 1.0 - v : v)) + uWallB.x * uWall.x * 0.13 * b * up - (uWallB.y > 0.0 ? uWallB.y : uWall.x * 0.35) * u * u);
 }
 `;
 export const WALL_V = COMMON + WALL_SUM + /* glsl */ `
@@ -755,7 +759,7 @@ void main(){
   if (uNear < 0.5) c = foam > 0.5 ? ember(c, uWallC[4], vP, n) : onWater(c, vP, n);
   float k; c = air(c, vP, k);
   // (Its ends go into spray and the dark.)
-  if (uWallB.y > 0.0) { float e = smoothstep(0.45, 0.92, abs(vUV.x) + 0.12 * (flow - 0.5)); c = mix(c, uAirB.rgb * 1.15, e); ink *= 1.0 - e; }
+  if (uWallB.y > 0.0) { float e = smoothstep(0.45, 0.92, abs(vUV.x) + 0.12 * (flow - 0.5)); c = mix(c, uAirB.rgb * 1.15, e); ink *= 1.0 - e; if (uNear > 0.5) { ink *= 1.0 - smoothstep(0.35, 0.8, k); if (max(e, k) > 0.95) id = 30.0; } }
   put(c, ink * (1.0 - 0.7 * k), n * 0.25, id);
 }
 `;
@@ -919,10 +923,10 @@ uniform vec3 uRay[3], uFrom; // the eye: right, up (times the lens), forward; wh
 float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uLens.x * uLens.y / (uLens.y + uLens.x - z * (uLens.y - uLens.x)); }
 float h1(float n){ return fract(sin(n * 127.1 + 74.7) * 43758.5453); }
 /** What of the drawn picture stands whatever has opened: 1 water of the wave, her as long as she is drawn; 0 the sea and the sky. */
-float stands(vec4 id, float d){ float n = floor(id.z * 255.0 + 0.5) * 256.0 + floor(id.w * 255.0 + 0.5); return d >= 0.99999 || n < 30.5 ? 0.0 : n < 36.5 ? 1.0 : uOpen.w; }
+float stands(vec4 id, float d){ float n = floor(id.z * 255.0 + 0.5) * 256.0 + floor(id.w * 255.0 + 0.5); return d >= 0.99999 || n < 30.5 ? 0.0 : n < 56.5 ? 1.0 : uOpen.w; }
 /**
  * Has it opened here (more than 0: how far inside its edge)? The cloud tears from over the landing outward; on the water the storm's dark
- * runs back from the landing toward us, and to both sides.
+ * runs back from the landing toward us, and to both sides as the cloud's own edge does (a border of its own out there would lie as a ruled line).
  */
 float opened(vec2 uv, out float lump){
   vec3 d = normalize(uRay[2] + uRay[0] * uv.x + uRay[1] * uv.y); vec2 to = uOpenAt.xy - uFrom.xz;
@@ -932,8 +936,7 @@ float opened(vec2 uv, out float lump){
   float k = uOpen.z, side = 0.12 + 3.4 * k * k + 60.0 * pow(k, 9.0), over = 0.02 + 2.2 * k * k;
   float sky = 1.0 - length(vec2(az / side, max(el, 0.0) / over)) + (lump - 0.42) * 0.5;
   if (d.y >= -0.0008) return sky;
-  vec2 p = uFrom.xz + d.xz * (uOpenAt.z / -d.y); vec2 r = p - uOpenAt.xy, way = normalize(to); float on = dot(r, way); r -= way * max(0.0, on); float far = length(r) / (1.0 + max(0.0, on) * 0.6);
-  float n = texture(tNoise, vec3(p * 0.045, 0.3)).r - 0.5, sea = 1.0 - far / max(uOpen.y, 0.01) + n * 0.2;
+  vec2 p = uFrom.xz + d.xz * (uOpenAt.z / -d.y);   float n = texture(tNoise, vec3(p * 0.045, 0.3)).r - 0.5, near = length(to) - length(p - uFrom.xz), sea = 1.0 - near / max(uOpen.y, 0.01) + n * 0.2;
   return min(sea, 1.0 - abs(az) / side + (lump - 0.42) * 0.5);
 }
 void main(){
@@ -982,7 +985,7 @@ void main(){
   if (uOpen.x > 0.0) {
     // (It has no rim: the cloud thins out over what it uncovers in washes, each with a lumpy edge of its own, and the morning spills back over
     // the storm the same way. In the sky it is white cloud; on the water only light, or the land would lie in a ring.)
-    float way = normalize(uRay[2] + uRay[0] * sUv.x + uRay[1] * sUv.y).y, wet = smoothstep(0.02, -0.03, way), a = o + (lump - 0.42) * 0.3, b = o + (0.42 - lump) * 0.35;
+    float way = normalize(uRay[2] + uRay[0] * sUv.x + uRay[1] * sUv.y).y, wet = smoothstep(0.13, -0.17, way + (lump - 0.42) * 0.5), a = o + (lump - 0.42) * 0.3, b = o + (0.42 - lump) * 0.35;
     #define WASH(at, v) smoothstep((at) - px, (at) + px, v)
     if (held < 0.5) {
       vec3 far = mix(vec3(0.42, 0.62, 0.86), vec3(0.2, 0.33, 0.55), wet), mid = mix(vec3(0.72, 0.84, 0.96), vec3(0.33, 0.47, 0.68), wet), near = mix(vec3(0.97, 0.97, 0.96), vec3(0.5, 0.6, 0.76), wet);
@@ -992,12 +995,12 @@ void main(){
     al = max(1.0 - thin, max(held, ink));
   }
   c = mix(c, uInk.rgb, ink * uInk.w);
-  // Rain, drawn: long strokes on a slant, new ones every drawing.
+  // Rain, drawn: long strokes on a slant, that fall.
   if (uRain.x > 0.0) for (int k = 0; k < 2; k++) {
     float fk = float(k), z = uRain.w * (1.0 + fk * 1.1);
     vec2 p = vec2(uv.x * uAspect, uv.y); p.x += p.y * uRain.y;
-    float x = p.x * z * 34.0, i = floor(x), r = h1(i + floor(uTwo * 12.0) * 17.0 + fk * 311.0);
-    float y = fract(p.y * (0.55 + 0.3 * r) + r * 9.0);
+    float x = p.x * z * 34.0, i = floor(x), r = h1(i + fk * 311.0);
+    float y = fract(p.y * (0.55 + 0.3 * r) + r * 9.0 + uT * (2.6 + 1.6 * r));
     float len = 0.1 + 0.32 * r * r, w = (0.05 + 0.07 * h1(i + 3.0)) * sin(clamp(y / len, 0.0, 1.0) * 3.1416);
     float l = step(y, len) * step(1.0 - uRain.x * 0.62, h1(r * 91.0)) * smoothstep(w + 0.03, w, abs(fract(x) - 0.5));
     c = mix(c, uRainC, l * (0.62 - 0.25 * fk));

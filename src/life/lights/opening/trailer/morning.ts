@@ -3,12 +3,14 @@
 
 import type { EyePose } from '@/render/api';
 import { clamp, hash, smooth } from '../../films/ink/maths';
-import { FILM, TITLE } from './beats';
+import { TITLE } from './beats';
 import type { Tower } from './tower';
 import { dropTitle, writeTitle } from './title';
 
 const DEG = Math.PI / 180;
 
+/** What is painted on the morning's sky is there from here. */
+const MORNING = TITLE.from - 0.7;
 export class Morning {
   readonly canvas = document.createElement('canvas');
   private readonly g: CanvasRenderingContext2D | null;
@@ -44,24 +46,24 @@ export class Morning {
     g.clearRect(0, 0, w, h);
     const title = (k: number, off: number): void => writeTitle(g, k, w * (w < h ? 0.585 : 0.53), h * 0.2, Math.min(w * (w < h ? 0.74 : 0.82), 860, h * 0.95), dark, off, dpr);
     // (Drawn once under the film's first dark: made as it is first seen, it would hold the morning up.)
-    if (t < FILM.sand - 0.6 && this.tried < 3) {
+    if (t < MORNING && this.tried < 3) {
       this.tried++;
       title(1, 0);
     }
-    if (t < FILM.sand - 0.6 || t >= TITLE.gone || !eye) return;
+    if (t < MORNING || t >= TITLE.gone || !eye) return;
     // (The tower keeps the place the still view gives it once the eye comes down: not the first eye seen, which may not have come to the beach yet.)
-    if (this.yaw === null || t <= FILM.down) this.yaw = eye.yaw;
+    if (this.yaw === null) this.yaw = eye.yaw + side * -1;
     const f = h / 2 / Math.tan((eye.fov * DEG) / 2), flat = h / 2 + Math.tan(eye.pitch * DEG) * f, left = 1 - smooth(TITLE.go, TITLE.gone, t);
     // The tower, ten degrees high, its foot lost in the morning's mist.
     const off = ((this.yaw + side * (w < h ? -8 : -24) - eye.yaw) * DEG), x = w / 2 - Math.tan(off) * f, tall = Math.tan(11 * DEG) * f;
     if (Math.abs(off) < 1 && tall < h * 2) {
-      g.globalAlpha = 0.55 * left * smooth(FILM.sand - 0.6, FILM.sand + 0.2, t);
+      g.globalAlpha = 0.55 * left * smooth(MORNING, MORNING + 0.8, t);
       if (this.tower) g.drawImage(this.tower, x - (tall * this.across) / 2, flat - tall, tall * this.across, tall);
       g.globalAlpha = 1;
     }
     // Gulls, on twos; over the title or under it, never across it.
     const two = Math.floor(t * 12);
-    g.globalAlpha = 0.85 * left * smooth(FILM.sand - 0.4, FILM.sand + 0.4, t);
+    g.globalAlpha = 0.85 * left * smooth(MORNING + 0.2, MORNING + 1, t);
     g.strokeStyle = dark;
     g.lineCap = 'round';
     for (let i = 0; i < 6; i++) {
