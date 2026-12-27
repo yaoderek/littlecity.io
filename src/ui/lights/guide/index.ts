@@ -1257,14 +1257,19 @@ export function createGuide(o: {
     const left = row?.getBoundingClientRect().left ?? 0, key = row ? `${Math.round(x - left)}|${row.clientWidth}` : '';
     if (key === asideKey) return;
     asideKey = key;
-    if (aside) aside.style.marginLeft = '';
+    const was = aside;
     aside = null;
+    if (was) was.style.marginLeft = '';
     if (!row) return;
-    // (Laid out as without a push: offsets, which no running transition moves.)
+    // (Laid out as without a push: the last one gone at once, not still sliding away as the tabs are measured.)
+    if (was) {
+      was.style.transition = 'none';
+      void was.offsetLeft;
+      was.style.transition = '';
+    }
     const from = x - left - size / 2, to = x - left + size / 2;
     const tabs = [...row.querySelectorAll<HTMLElement>('.lc-tab')], last = tabs[tabs.length - 1];
-    // (A tab's offset is from the bar, not from its row, where the row is not placed.)
-    const base = last && last.offsetParent === row ? 0 : row.offsetLeft, at = (b: HTMLElement): number => b.offsetLeft - base;
+    const base = last?.offsetParent === row ? 0 : row.offsetLeft, at = (b: HTMLElement): number => b.offsetLeft - base;
     const hit = tabs.find((b) => at(b) + b.offsetWidth - TAB_PAD > from && at(b) + TAB_PAD < to);
     if (!hit || !last) return;
     const push = Math.ceil(to - at(hit));
