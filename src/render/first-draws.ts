@@ -31,6 +31,8 @@ export interface FirstDraws {
   step(): boolean;
   /** Whether one that cannot wait is linked, to be drawn now. */
   ready(): boolean;
+  /** How many are still to be drawn. */
+  readonly left: number;
   /** Whether all are drawn; `needed`: all that cannot wait. */
   done(needed?: boolean): boolean;
 }
@@ -56,6 +58,8 @@ export function createFirstDraws(renderer: Drawer): FirstDraws {
       const needed = waiting.findIndex((w) => w.linked && !w.draw.later), i = needed >= 0 ? needed : waiting.findIndex((w) => w.linked);
       if (i < 0) return waiting.length === 0;
       const { draw } = waiting.splice(i, 1)[0]!;
+      // (Told to the tools: the page waits for nothing here, the next pictures may.)
+      performance.mark(`lc:first:${draw.name}`);
       const was = renderer.getRenderTarget(), depth = renderer.state.buffers.depth;
       renderer.setRenderTarget(draw.target);
       if (draw.reversed) depth.setReversed(true);
@@ -63,6 +67,9 @@ export function createFirstDraws(renderer: Drawer): FirstDraws {
       if (draw.reversed) depth.setReversed(false);
       renderer.setRenderTarget(was);
       return waiting.length === 0;
+    },
+    get left() {
+      return waiting.length;
     },
     ready: () => waiting.some((w) => w.linked && !w.draw.later),
     done: (needed = false) => (needed ? waiting.every((w) => w.draw.later) : waiting.length === 0),

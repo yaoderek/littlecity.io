@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-/* global performance, setTimeout, requestAnimationFrame, KeyboardEvent, PointerEvent */
+/* global WebGL2RenderingContext, performance, setTimeout, requestAnimationFrame, KeyboardEvent, PointerEvent */
 // (Platform 38) Single slow frames: plays a moment by script on the BUILT page and names what held up each frame over 33 ms.
 //   npx vite build --sourcemap --outDir <dir>
 //   tools/turn.sh alone node tools/slow-frames.mjs open,tree,shop --dist <dir> [--runs 1] [--cpu 1] [--top 6] [--min 3]
-//        [--deep 16] [--bare] [--shots dir] [--quality high] [--out file.json]
+//        [--deep 16] [--bare] [--shots dir] [--quality high] [--cold] [--phone] [--out file.json]
 // (`alone`: a timing means something only while no other browser runs, and any other one seen is told of. `gpu` does to find a cause.)
 // --bare: no profiler (it costs a little itself): only the frames' times. A frame of 33 ms is one missed refresh, 50 two.
 // A cause of `(program)` or `(idle)`: the page itself had nothing to do, the card or the browser had.
@@ -48,10 +48,28 @@ const press = async (page, sel, what) => {
   const ok = await page.evaluate((sel) => { const b = document.querySelector(sel); b?.click(); return !!b; }, sel);
   await say(page, ok ? what : `NOT THERE: ${what}`);
 };
+/** Sails her by the game's own course to each in turn (a town's name or a find's id): to its waters, then on to the next. */
+const sail = (page, names) => page.evaluate((names) => {
+  const lc = window.__lc, left = names.map((n) => lc.towns.list.find((t) => t.name === n) ?? lc.sea.debug().finds.find((f) => f.id === n));
+  let to = null, n = 0;
+  const step = () => {
+    const b = lc.sea.voyage.boat;
+    if (!to || Math.hypot(b.x - to.x, b.z - to.z) < 26 || !lc.sea.voyage.course) {
+      to = left.shift();
+      if (!to) return void window.__say('there');
+      window.__say(`for ${to.name ?? to.id}: ${(to.name ? lc.towns.sail(to.id) !== false : lc.sea.sail(to)) ? `${Math.round(Math.hypot(b.x - to.x, b.z - to.z))} columns` : 'SHE CANNOT'}`);
+    }
+    if (++n % 40 === 0) window.__say(`${Math.round(Math.hypot(b.x - to.x, b.z - to.z))} left, ${b.speed.toFixed(1)} a second`);
+    setTimeout(step, 250);
+  };
+  step();
+}, names);
 /** Each moment: `q` the address, `settle` seconds up before it is watched, `run` what is done. */
 const MOMENTS = {
   open: { q: 'empire=new&seed=7', settle: 0, async run(p) { await wait(3000); await p.keyboard.press('Escape'); await say(p, 'film skipped'); await wait(27000); } },
-  town: { q: 'ready=harbour-full', settle: 0, run: () => wait(25000) },
+  // (The opening's film to its end and the first moments ashore, not skipped.)
+  film: { q: 'empire=new&seed=7', settle: 0, run: () => wait(Number(flags.secs ?? 38) * 1000) },
+  town: { q: 'ready=harbour-full', settle: 0, run: () => wait(Number(flags.secs ?? 25) * 1000) },
   sea: { q: 'ready=open-sea', settle: 0, async run(p) { await p.evaluate(() => window.__lc.sea?.takeHelm()); await p.keyboard.down('w'); await wait(25000); await p.keyboard.up('w'); } },
   auto: { q: 'ready=grey-patrol&quality=auto', helm: 1, settle: 6, async run(p, cdp) { for (const [r, s] of [[4, 12], [1, 24]]) { await cdp.send('Emulation.setCPUThrottlingRate', { rate: r }); await say(p, `processor /${r}`); await wait(s * 1000); } } },
   levels: { q: 'ready=grey-patrol', helm: 1, settle: 6, async run(p) { for (const l of ['medium', 'low', 'medium', 'high']) { await say(p, `level ${l}`); await p.evaluate((l) => window.__lc.graphics.choose(l), l); await wait(4000); } } },
@@ -62,6 +80,11 @@ const MOMENTS = {
   tree: { q: 'ready=missile-tree', settle: 5, async run(p) { await fly(p, { up: 26 }); await wait(24000); } },
   colossus: { q: 'ready=missile-colossus', settle: 5, async run(p) { await fly(p, { up: 30 }); await wait(24000); } },
   ship: { q: 'ready=shipyard-shop', settle: 4, async run(p) { await press(p, '[data-ui="unlock-frigate"]', 'frigate unlocked'); await wait(5000); await p.keyboard.press('Escape'); await wait(1200); await press(p, '[data-ui="build-skiff"]', 'skiff bought'); await wait(28000); } },
+  // (The new world, by "Sail there": from home past Haverstock and Penmarsh to the first small lighthouse, about a minute and a half.)
+  voyage: { q: 'ready=set-sail', helm: 1, settle: 5, async run(p) { await sail(p, ['Haverstock', 'Penmarsh', 'beacon']); await wait(Number(flags.secs ?? 100) * 1000); } },
+  // (An island with a stop comes into view; E there opens it.)
+  ashore: { q: 'ready=ashore-chest', settle: 0, async run(p) { await p.keyboard.down('w'); await wait(14000); await p.keyboard.up('w'); await p.keyboard.press('e'); await say(p, 'E'); await wait(6000); } },
+  storm: { q: 'ready=film-storm', settle: 0, run: () => wait(16000) },
   menus: { q: 'ready=helm-chart', helm: 1, settle: 5, async run(p) { for (const k of ['m', 'm', 'b', 'b', 'm', 'm', 'b', 'b']) { await say(p, `key ${k}`); await p.keyboard.press(k); await wait(2500); } } },
   raid: { q: 'ready=raid-steals', settle: 1, run: () => wait(45000) },
 };
@@ -169,8 +192,31 @@ try {
     for (let run = 0; run < Number(flags.runs ?? 1); run++) {
       const m = MOMENTS[name];
       if (!m) throw new Error(`no moment ${name} (${Object.keys(MOMENTS).join(', ')})`);
-      const ctx = await browser.newContext({ viewport: { width: Number(flags.width ?? 2560), height: Number(flags.height ?? 1440) } }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page), errors = [];
+      const ctx = await browser.newContext(flags.phone ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } : { viewport: { width: Number(flags.width ?? 2560), height: Number(flags.height ?? 1440) } }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page), errors = [];
       page.on('pageerror', (e) => errors.push(String(e?.stack ?? e).slice(0, 400)));
+      // (--cold: the page's shaders are new to the driver, as they are to a player's first visit. macOS keeps what it has built, for every
+      // browser started later, so a build timed twice shows none of it. A number of this run's own goes into each, that changes nothing drawn.)
+      if (flags.cold) await page.addInitScript((n) => {
+        const P = WebGL2RenderingContext.prototype, set = P.shaderSource, kind = new WeakMap(), make = P.createShader;
+        P.createShader = function (t) { const s = make.call(this, t); kind.set(s, t); return s; };
+        P.shaderSource = function (s, src) {
+          const own = src.replace(/void\s+main\s*\(\s*(void)?\s*\)/, 'void lcMain()');
+          set.call(this, s, own === src ? src : `${own}\nvoid main() { lcMain(); ${kind.get(s) === this.VERTEX_SHADER ? `gl_Position.x += ${n}e-30;` : `if (gl_FragCoord.x < -${n}) discard;`} }\n`);
+        };
+      }, (1 + Math.random()).toFixed(6));
+      // (What the page asks of the card and has to wait for: each is told, with the shader's name.)
+      await page.addInitScript(() => {
+        const P = WebGL2RenderingContext.prototype, name = new WeakMap(), of = new WeakMap(), src = P.shaderSource, att = P.attachShader;
+        P.shaderSource = function (s, t) { name.set(s, /#define SHADER_NAME (\S+)/.exec(t)?.[1] ?? [...t.matchAll(/^(?:void|float|vec\d) (\w+)\(/gm)].slice(0, 3).map((m) => m[1]).join('+')); return src.call(this, s, t); };
+        // (And each program's first use, by when: what the driver makes then holds up the pictures after it, not the page.)
+        const use = P.useProgram, used = new WeakSet();
+        P.useProgram = function (p) { if (p && !used.has(p)) { used.add(p); window.__say?.(`first use:${of.get(p)}`); } return use.call(this, p); };
+        P.attachShader = function (p, s) { of.set(p, `${of.get(p) ?? ''} ${name.get(s)}`); return att.call(this, p, s); };
+        for (const f of ['getProgramParameter', 'getProgramInfoLog', 'getShaderParameter', 'getShaderInfoLog', 'getActiveUniform', 'getUniformLocation', 'checkFramebufferStatus', 'readPixels', 'getBufferSubData', 'getError', 'finish', 'clientWaitSync']) {
+          const was = P[f];
+          P[f] = function (...a) { const t = performance.now(), r = was.apply(this, a), ms = performance.now() - t; if (ms > 5) window.__say?.(`WAITED ${ms.toFixed(0)} ms: ${f}${of.get(a[0]) ?? ''}`); return r; };
+        }
+      });
       await page.addInitScript(() => {
         const raf = window.requestAnimationFrame.bind(window), fr = (window.__fr = []);
         let last = 0;
@@ -216,14 +262,14 @@ try {
       await Promise.all(views);
       // (The profile's clock is the machine's, the page's is laid on it by a call seen on both.)
       const mark = await page.evaluate(function slowFramesMark() { const a = performance.now(); while (performance.now() - a < 12); return a; });
-      const { fr, said, towns } = await page.evaluate(() => ({ fr: window.__fr, said: window.__said, towns: window.__towns ?? [] }));
+      const { fr, said, towns } = await page.evaluate(() => ({ fr: window.__fr, said: [...window.__said, ...performance.getEntriesByType('mark').filter((m) => m.name.startsWith('lc:first:')).map((m) => [m.startTime, `drew ${m.name.slice(9)}`])].sort((a, b) => a[0] - b[0]), towns: window.__towns ?? [] }));
       const profile = flags.bare ? null : (await cdp.send('Profiler.stop')).profile;
       if (flags.shots) { fs.mkdirSync(String(flags.shots), { recursive: true }); await page.screenshot({ path: path.join(String(flags.shots), `${name}-${flags.label ?? 'end'}.png`) }); }
       const also = Math.max(crowd, others(1)), seen = fr.filter((f) => f.at >= from), slow = seen.filter((f) => f.gap > 30);
       const count = (ms) => slow.filter((f) => f.gap > ms).length;
       console.log(`\n### ${name} run ${run + 1}: ${seen.length} frames, over 33 ms: ${slow.length}, over 50: ${count(45)}, over 66: ${count(62)}; worst ${slow.map((f) => f.gap).sort((a, b) => b - a).slice(0, 8).map((x) => x.toFixed(0)).join(' ') || 'none'}${also > 0 ? `  !! ${also} other browser(s) ran` : ''}`);
       for (const e of new Set(errors)) console.log(`  THREW ${e}`);
-      console.log(`  ${said.map(([t, s]) => `${((t - from) / 1000).toFixed(1)} ${s}`).join(' | ')}`);
+      console.log(`  ${said.filter(([t]) => t >= from - 1500).map(([t, s]) => `${((t - from) / 1000).toFixed(1)} ${s}`).join(' | ')}`);
       console.log(`  the town another at: ${towns.filter((t) => t >= from).map((t) => ((t - from) / 1000).toFixed(1)).join(' ')}`);
       kept.push({ name, run, also, slow: slow.map((f) => [((f.at - from) / 1000).toFixed(2), Math.round(f.gap)]) });
       console.log(`  all: ${slow.map((f) => `${((f.at - from) / 1000).toFixed(1)}s ${f.gap.toFixed(0)}`).join(', ')}`);

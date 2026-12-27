@@ -31,6 +31,7 @@ import { eyeMatchingOrbit } from '@/render/eyecam';
 import { eyeFocus } from '@/render/stream';
 import { setEvening } from '@/render/evening';
 import { appView } from '../view';
+import { Ahead, shownIn, type Asks } from './ahead';
 import type { Film, FilmKit, Place, Playing } from './film';
 import lines from './films.lines';
 import rules, { type Films } from './films.rules';
@@ -72,6 +73,8 @@ interface FilmView {
   nav?: { shown(): CameraPose; drawn(p: CameraPose): CameraPose; map(): { k: number; moving: boolean } };
   aheadAt?(x: number, z: number, reach?: number): void;
   aheadWhole?(): boolean;
+  expectAt?(x: number, z: number, reach: number): void;
+  expectWhole?(): boolean;
   canvas?: HTMLCanvasElement;
 }
 
@@ -98,6 +101,8 @@ interface Reel {
   frame: Frame;
   playing: Playing | null;
   shots: readonly Shot[];
+  /** (Platform 38) The far places its shots show, made ready before they do. */
+  ahead: Ahead | null;
   over: Overlay;
   free: (() => void) | null;
   skipped: boolean;
@@ -192,6 +197,8 @@ function lay(st: State, r: Reel, k: FilmKit): boolean {
     r.shots = r.film.shots(k, r.place);
     Object.assign(r.frame, r.place, { side: r.film.sided === false ? 1 : (r.film.side?.(k, r.place) ?? sideOf(k, r.shots, r.place)) });
     r.playing = r.film.open(k, r.frame, r.again);
+    const [w, h] = sizeOf(appView() as FilmView | undefined);
+    r.ahead = new Ahead(r.way === 'fade' ? [] : shownIn(r.shots, r.frame, w / h));
     r.title = r.film.titled?.(k) ?? r.film.name();
     return true;
   } catch (error) {
@@ -205,7 +212,7 @@ function begin(st: State, films: Films, film: Film, place: Place, again: HerCraf
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, helm = atHelm();
   const reel: Reel = {
     film, place: { ...place }, again: !!again, way: lessMotion() ? 'fade' : 'flight', phase: 'in', pt: 0, t: 0, in: 0, out: 0, from: 1, town: null, map: false, far: false, drift: null,
-    frame: { ...place, side: 1 }, playing: null, shots: [], over: mountOverlay(document.body, getComputedStyle(ui).fontFamily, touch ? lines.line('films.skip-tap') : t('Skip')),
+    frame: { ...place, side: 1 }, playing: null, shots: [], ahead: null, over: mountOverlay(document.body, getComputedStyle(ui).fontFamily, touch ? lines.line('films.skip-tap') : t('Skip')),
     free: null, skipped: false, title: '', camera: null, eye: false, craft: again, her: null, kit: null,
   };
   if (!again) films.begin(film.id, { ...place, ...craftNow(k.voyage) });
@@ -310,6 +317,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
   k = r.kit ?? k;
   r.her?.step(signals);
   const view = appView() as FilmView | undefined;
+  if (r.phase === 'in' || r.phase === 'playing') r.ahead?.step(view as Asks | undefined);
   const go = (p: Phase): void => {
     r.phase = p;
     r.pt = 0;
