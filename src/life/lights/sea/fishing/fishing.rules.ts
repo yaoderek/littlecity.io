@@ -11,7 +11,7 @@ import { key } from '@/core/grid';
 import { defineRules } from '@/empire/lights/shared/content';
 import { fishAboard } from '@/empire/lights/neighbours/owed';
 import { atHelmOf } from '@/empire/lights/fighting/foes';
-import { holdShare } from '@/empire/lights/sea/gear';
+import { GEAR_FX, hasRare, holdShare } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 
 export const FISHING = {
@@ -78,7 +78,7 @@ export default defineRules<FishingBag, Fishing>({
         haul(id, x, z, fish, share = 1) {
           if (thin(id)) return 0;
           // (Fighting 23 §5) A big hold brings in more of it.
-          const gold = Math.round((PAY.fish[fish] ? at(PAY.fish[fish], stageOf(s, x, z)) : 0) * share * holdShare(s.content.shop, craftUpKey(atHelmOf(ctx)?.craft ?? { kind: 'first', ship: null })));
+          const gold = Math.round((PAY.fish[fish] ? at(PAY.fish[fish], stageOf(s, x, z)) : 0) * share * (hasRare(s.content.shop, 'goldnet') ? GEAR_FX.goldnet : 1) * holdShare(s.content.shop, craftUpKey(atHelmOf(ctx)?.craft ?? { kind: 'first', ship: null })));
           if (gold <= 0) return 0;
           bag.thin[id] = s.played + FISHING.again;
           bag.caught++;

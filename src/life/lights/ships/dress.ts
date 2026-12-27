@@ -35,7 +35,7 @@ import type { Mat4, Mat4Like, Vec3 } from '@/core/mat4';
 import { compose, rotationX, rotationZ, translation } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { craftUpKey, shipKey, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
-import { GEAR_IDS, type GearId } from '@/empire/lights/sea/gear';
+import { GEAR_IDS, RARES, type GearId, type RareId } from '@/empire/lights/sea/gear';
 import { harpoon } from '../fighting/kraken/kraken.meshes';
 import { hasScale } from '../fighting/serpent/scale';
 import { figureheadMesh } from '../fighting/serpent/scale.mesh';
@@ -48,6 +48,8 @@ import shopRules from '../sea/shop/shop.rules';
 import { keepsakeMesh, WORN_AT } from '../sea/treasure/keepsakes';
 import { isCloth, KEEPSAKES, type Cloth, type Keepsake } from '../sea/treasure/maps';
 import { wornBy } from '../sea/treasure/worn';
+import { rareMesh } from '../sea/wrecks/rares.meshes';
+import wreckRules from '../sea/wrecks/wrecks.rules';
 import { seaOf } from '../sea/show';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { lateenFrame } from '@/parts/actors/ships/sail.part';
@@ -126,12 +128,16 @@ const NONE: Levels = { hull: 0, guns: 0, sails: 0 };
 /** (Sea 29) Her levels, and what is fitted to her from the Shop. */
 export type Dressed = Levels & { gear?: readonly Fitting[] };
 /** (Fighting 24) What stands on her: a piece from the Shop, or the sea serpent's scale, a figurehead on her stem. */
-export type Fitting = GearId | 'figurehead' | Worn;
+export type Fitting = GearId | 'figurehead' | Worn | Rare;
+/** (Sea 50) What a wreck gave that the Shop never sells, on the ship she steers; the patched sails are her canvas's own. */
+type Rare = Exclude<RareId, 'patched'>;
+const RARE = RARES.filter((k): k is Rare => k !== 'patched');
+const isRare = (id: Fitting): id is Rare => (RARE as readonly Fitting[]).includes(id);
 /** (Sea 42) What a treasure map led to, stood on the ship she steers (../sea/treasure/keepsakes.ts); her cloths are her sails' own. */
 type Worn = Exclude<Keepsake, Cloth>;
 const WORN = KEEPSAKES.filter((k): k is Worn => !isCloth(k));
 const isWorn = (id: Fitting): id is Worn => (WORN as readonly Fitting[]).includes(id);
-const FITTINGS: readonly Fitting[] = [...GEAR_IDS, 'figurehead', ...WORN];
+const FITTINGS: readonly Fitting[] = [...GEAR_IDS, 'figurehead', ...WORN, ...RARE];
 /** Each town's figurehead (and, Sea 42, treasures) put up already: each has its moment once, not again as it goes over to the next ship she steers. */
 const headed = new WeakMap<LifeStage, Set<Fitting>>();
 /** Her levels as the empire played on this stage has them (none: level 0), and (Sea 29) what is fitted to her. */
@@ -150,6 +156,10 @@ function gearOf(e: object, ship: 'first' | number, stage: LifeStage): readonly F
   const worn = wornBy(stage, e, ship), lights = sh?.look(ship).lanterns ?? false;
   // (Fighting 33) With the Serpent's Crest the serpent itself rears at her stem.
   const crested = typeof ship === 'number' && contentOf(e, giftRules)?.worn(ship) === 'serpents-crest';
+  // (Sea 50) What the wrecks gave, on the ship she steers: once it has flown to her. The golden net hangs in her net's place.
+  const held = contentOf(e, wreckRules)?.raised.find((q) => q.how === 'ask' && q.thing.kind === 'rare')?.thing;
+  const rare = sh?.bag.rare.length && craftUpKey(seaOf(stage)?.voyage.craft) === shipKey(ship) ? RARE.filter((k) => sh.bag.rare.includes(k) && !(held?.kind === 'rare' && held.id === k)) : [];
+  if (rare.length) return [...on.filter((k) => k !== 'net' || !rare.includes('goldnet')), ...rare, ...(lights ? (['lanterns'] as const) : []), ...(spear ? (['spear'] as const) : []), ...(head && !worn.includes('goldhead') && !crested ? (['figurehead'] as const) : []), ...worn.filter((k): k is Worn => !isCloth(k))];
   return spear || head || lights || worn.length ? [...on, ...(lights ? (['lanterns'] as const) : []), ...(spear ? (['spear'] as const) : []), ...(head && !worn.includes('goldhead') && !crested ? (['figurehead'] as const) : []), ...worn.filter((k): k is Worn => !isCloth(k))] : on;
 }
 
@@ -332,6 +342,14 @@ const GEAR_AT: Record<Exclude<Fitting, Worn | 'dye'>, { t: number; side: number;
   decoy: { t: 0.36, side: 0, size: 0.95, deck: true, dx: 0.45 },
   maiden: { t: 1, side: 0, size: 1.1 },
   rocket: { t: 0.32, side: 0, size: 0.9, deck: true, dx: -0.5 },
+  // (Sea 50)
+  goldnet: { t: 0.34, side: 0, size: 1 },
+  ghostlamp: { t: 0.2, side: 1, size: 0.95 },
+  pirateflag: { t: 0.05, side: 0, size: 0.95, dx: -0.5 },
+  cat: { t: 0.12, side: 0, size: 0.95, deck: true, dx: -0.45 },
+  oldbell: { t: 0.8, side: 0, size: 0.75, deck: true, dx: -0.2 },
+  luckycoin: { t: 0.5, side: 0, size: 0.9 },
+  wheel: { t: 0.2, side: 0, size: 0.95, deck: true, dx: 0.05 },
 };
 
 /** (Sea 29) A piece's spot on a hull. */
@@ -355,8 +373,10 @@ export function gearSpot(h: DressHull, id: Fitting): GearSpot {
   }
   // (The bright lamp hangs on her mast, under her yard: seen from any side, and from far off.)
   if (id === 'lamp' && h.yard) return { x: h.yard[0], y: Math.max(top, h.yard[1] - h.halfBeam * 1.9), z: h.yard[2] + fz * h.halfBeam * 0.14, fz, size: a.size * (h.small ? 0.85 : 1) };
+  // (Sea 50) The lucky coin is nailed to her mast at a man's height, its face to the helm.
+  if (id === 'luckycoin' && h.yard) return { x: h.yard[0], y: top + h.halfBeam * 0.55, z: h.yard[2] - fz * h.halfBeam * 0.16, fz, size: a.size * (h.small ? 0.85 : 1) };
   // (The net is hung over both her rails to dry, half beam out from her middle each side.)
-  if (id === 'net') return { x: 0, y: top, z: h.z(a.t, top), fz, size: (h.outer(a.t, top) + h.halfBeam * 0.02) / h.halfBeam };
+  if (id === 'net' || id === 'goldnet') return { x: 0, y: top, z: h.z(a.t, top), fz, size: (h.outer(a.t, top) + h.halfBeam * 0.02) / h.halfBeam };
   return { x, y, z: h.z(a.t, top), fz, size: a.size * (h.small ? 0.85 : 1) };
 }
 
@@ -415,9 +435,11 @@ function hullGearMesh(h: DressHull, id: Fitting): MeshData {
 }
 
 /** (Sea 29) A piece's drawing, in half beams: +Z toward her bow, +Y up, its foot at the origin (the net hangs from it). */
-function gearMesh(id: Fitting): MeshData {
+/** (Sea 50: also what is held up over a wreck, ../sea/wrecks/things.meshes.ts.) */
+export function gearMesh(id: Fitting): MeshData {
   if (id === 'figurehead') return figureheadMesh();
   if (isWorn(id)) return keepsakeMesh(id);
+  if (isRare(id) && id !== 'goldnet') return rareMesh(id);
   return cached(`dress-gear:3:${id}`, () => {
     const b = new MeshBuilder({ ink: `dress-gear-${id}` });
     if (beltPiece(b, id)) return b.build(); // (Sea 43)
@@ -494,11 +516,12 @@ function gearMesh(id: Fitting): MeshData {
         b.box([-0.12, 0.33, -0.03], [0.12, 0.38, 0.03]);
         b.at(compose(translation(-0.25, 0.46, 0), rotationZ(-Math.PI / 2)), () => b.lathe([[0, 0], [0.09, 0.02], [0.08, 0.12], [0.06, 0.65], [0.08, 0.67], [0.08, 0.72], [0.04, 0.72]], { segments: 8 }));
       });
-    } else if (id === 'net') {
+    } else if (id === 'net' || id === 'goldnet') {
+      const [cloth, line, float] = id === 'net' ? [NET, NET_LINE, FLOAT] : ['#f4c84e', '#b57a16', '#fff0b0'];
       // Hung over both her rails to dry (x = ±1 is her side): over the rail's top, then down her side toward the water,
       // bellying out a little at its foot; a few dark lines of its mesh, its cork floats along the rail.
       for (const sd of [1, -1]) {
-        b.with({ color: NET, pattern: PATTERN.none, ink: 'net' }, () => {
+        b.with({ color: cloth, pattern: PATTERN.none, ink: 'net' }, () => {
           const rows: [number, number][] = [[0.06, 0.86], [0.02, 1.02], [-0.32, 1.06], [-0.62, 1.12]];
           for (let i = 0; i < rows.length - 1; i++) {
             const [y0, x0] = rows[i]!, [y1, x1] = rows[i + 1]!;
@@ -508,11 +531,11 @@ function gearMesh(id: Fitting): MeshData {
             b.quad(p[3]!, p[2]!, p[1]!, p[0]!);
           }
         });
-        b.with({ color: NET_LINE, pattern: PATTERN.none, ink: 'mesh' }, () => {
+        b.with({ color: line, pattern: PATTERN.none, ink: 'mesh' }, () => {
           for (const z of [-0.24, 0, 0.24]) b.box([sd > 0 ? 1.04 : -1.12, -0.58, z - 0.012], [sd > 0 ? 1.12 : -1.04, 0.02, z + 0.012]);
           b.box([sd > 0 ? 1.05 : -1.11, -0.31, -0.45], [sd > 0 ? 1.11 : -1.05, -0.28, 0.45]);
         });
-        b.with({ color: FLOAT, pattern: PATTERN.none, ink: 'floats' }, () => {
+        b.with({ color: float, pattern: PATTERN.none, ink: 'floats' }, () => {
           for (const z of [-0.34, 0, 0.34]) b.box([sd > 0 ? 0.98 : -1.1, 0.02, z - 0.06], [sd > 0 ? 1.1 : -0.98, 0.13, z + 0.06]);
         });
       }
@@ -715,7 +738,7 @@ export class Dress {
     for (const id of list) {
       if (this.gear.has(id) || !FITTINGS.includes(id)) continue;
       this.gear.set(id, this.stage.spawnMesh(HULL_GEAR.has(id) ? hullGearMesh(this.hull, id) : gearMesh(id), HIDDEN));
-      const once = id === 'figurehead' || isWorn(id);
+      const once = id === 'figurehead' || isWorn(id) || isRare(id);
       let put = headed.get(this.stage);
       if (!put) headed.set(this.stage, (put = new Set()));
       const again = once && put.has(id);

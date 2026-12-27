@@ -1,0 +1,11 @@
+/* What came up out of a wreck (Sea 50): its name over it as it hangs by her, straight on the picture, a new area's own lettering. */
+.lc-find { position: fixed; left: 0; top: 0; z-index: 2; width: min(400px, 78vw); pointer-events: none; text-align: center; color: var(--lc-ink, #3a2f2a); opacity: 0; transition: opacity 0.35s ease; text-shadow: 0 0 3px var(--lc-card, #fdfaf3), 0 0 6px var(--lc-card, #fdfaf3), 0 0 10px var(--lc-card, #fdfaf3), 0 0 18px var(--lc-card, #fdfaf3), 0 0 30px var(--lc-card, #fdfaf3); }
+.lc-find.lc-on { opacity: 1; }
+.lc-find-name { font-size: 30px; line-height: 1.1; font-weight: 700; }
+.lc-find-what { font-size: 17px; line-height: 1.25; font-weight: 600; margin-top: 2px; }
+.lc-find-note { font-size: 15px; font-weight: 600; margin-top: 2px; color: #9a5f06; }
+@media (max-width: 620px), (max-height: 520px) {
+  .lc-find-name { font-size: 22px; }
+  .lc-find-what { font-size: 14px; }
+  .lc-find-note { font-size: 13px; }
+}

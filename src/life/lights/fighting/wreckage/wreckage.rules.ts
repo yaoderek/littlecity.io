@@ -44,6 +44,9 @@ export const WRECK = {
 const NOT = new Set(['town-guns', 'hulk', 'wonder-guns', 'kraken', 'serpent', 'harpooners', 'grey-navy', 'red-pair', 'iron-fleet', 'fight-colossus', 'fight-floating-isles', 'fight-cathedral']);
 
 export type WreckFrom = 'foe' | 'ship' | 'gun';
+/** (Sea 50) What sort of ship a wreck was: it tells what is in her (src/life/lights/sea/wrecks). */
+export const WRECK_SHIPS = ['fisher', 'trader', 'warship', 'whaler', 'explorer'] as const;
+export type WreckShip = (typeof WRECK_SHIPS)[number];
 
 /** Wreckage afloat: its id, where (columns), since when (seconds of play), what went down, and what it is worth. */
 export interface Wreck {
@@ -54,6 +57,8 @@ export interface Wreck {
   from: WreckFrom;
   gold: number;
   blocks: number;
+  /** (Sea 50) A captain's or a big ship's: a thing is in it besides its gold. */
+  ship?: WreckShip;
 }
 
 /** Wreckage taken: which, by which of her ships (its key), when (seconds of play). */
@@ -83,7 +88,14 @@ export interface Wreckage {
 const byCtx = new WeakMap<Ctx, Wreckage>();
 
 /** (World 08) Leaves wreckage of `worth` at (x, z) (a raider camp's stash floating out): null without the wreckage rules. */
-export const leaveWreck = (ctx: Ctx, x: number, z: number, worth: { gold: number; blocks: number }, from: WreckFrom = 'foe'): Wreck | null => byCtx.get(ctx)?.leave(x, z, from, undefined, worth) ?? null;
+export const leaveWreck = (ctx: Ctx, x: number, z: number, worth: { gold: number; blocks: number }, from: WreckFrom = 'foe', ship?: WreckShip): Wreck | null => {
+  const w = byCtx.get(ctx)?.leave(x, z, from, undefined, worth) ?? null;
+  if (w && ship) w.ship = ship;
+  return w;
+};
+
+/** (Sea 50) What was taken in the last seconds. */
+export const wrecksTaken = (ctx: Ctx): readonly WreckTaken[] => byCtx.get(ctx)?.taken ?? [];
 
 /** (Sea 45) What floats now, for another rules to move. */
 export const wrecksAfloat = (ctx: Ctx): Wreck[] => (byCtx.get(ctx)?.afloat as Wreck[] | undefined) ?? [];
@@ -94,7 +106,7 @@ function readWreck(v: unknown): Wreck | null {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   if (typeof o.x !== 'number' || typeof o.z !== 'number' || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return null;
   const from: WreckFrom = o.from === 'ship' || o.from === 'gun' ? o.from : 'foe';
-  return { id: num(o.id, 0), x: o.x, z: o.z, at: num(o.at, 0), from, gold: Math.max(0, Math.floor(num(o.gold, 0))), blocks: Math.max(0, Math.floor(num(o.blocks, 0))) };
+  return { id: num(o.id, 0), x: o.x, z: o.z, at: num(o.at, 0), from, gold: Math.max(0, Math.floor(num(o.gold, 0))), blocks: Math.max(0, Math.floor(num(o.blocks, 0))), ...(WRECK_SHIPS.includes(o.ship as WreckShip) ? { ship: o.ship as WreckShip } : {}) };
 }
 
 /** What wreckage of `from` is worth: a foe or a ship of hers by its `kind`, a gun by its water (the one table: @/empire/lights/sea/pay). */

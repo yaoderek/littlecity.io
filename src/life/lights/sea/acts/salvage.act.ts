@@ -1,22 +1,16 @@
-// Salvage: a wreck on her reef or the stand of good timber (Slice 03 cut the grapnel it once needed). (Slice 02) There is no salvage boat: E alongside the wreck takes its crates at once (paid there, the
-// coin rising from the wreck), as wreckage sailed through is taken (../../fighting/wreckage). A wreck is never
-// offered while a foe's ring lies on her. (Its reach stays the finds' own, where "Sail there" brings her.)
+// Salvage: the stand of good timber, from her boat: E takes its Blocks. (Sea 50) A wreck is no longer asked for here: she sails
+// close by it and what is in her comes up by itself (../wrecks).
 
 import { t } from '@/i18n';
-import { contentOf } from '@/empire/lights/shared/content';
-import duel from '@/life/lights/fighting/duel/duel.rules';
 import { FIND_REACH } from '@/world/big/finds';
-import { defineAct, type ActWorld } from './act';
-
-/** A foe's ring lies on her now. */
-const underFire = (w: ActWorld): boolean => (contentOf(w.empire, duel)?.rings().length ?? 0) > 0;
+import { defineAct } from './act';
 
 export default defineAct({
   name: 'salvage',
   targets: (w) =>
     w.finds
-      .filter((f) => (f.kind === 'wreck' || f.kind === 'timber') && w.status(f.id).found && !w.status(f.id).done && !(f.kind === 'wreck' && underFire(w)))
-      .map((f) => ({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, reach: FIND_REACH, r: f.kind === 'wreck' ? 2.4 : 1.6 })),
+      .filter((f) => f.kind === 'timber' && w.status(f.id).found && !w.status(f.id).done)
+      .map((f) => ({ id: f.id, x: f.x + 0.5, z: f.z + 0.5, reach: FIND_REACH, r: 1.6 })),
   word: () => t('Salvage'),
   can: (w, target) => w.empire.salvageWhy(target.id) === null,
   do(w, target) {

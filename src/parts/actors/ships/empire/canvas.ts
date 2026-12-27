@@ -31,12 +31,14 @@ export const TOWN_CLOTHS: readonly ClothLook[] = [
   { cloth: '#e09a2c', emblem: '#fbf1dc', seam: '#785320' },
   { cloth: '#4d6fa3', emblem: '#f2c04e', seam: '#2e3c52' },
 ];
-/** By a spawn's `canvas`: 1 the stripes, 2 the ghost's, then the dyes, then the towns'. */
-export const CANVASES: readonly (ClothLook | null)[] = [null, STRIPE_CLOTH, GHOST_CLOTH, ...DYED, ...TOWN_CLOTHS];
+/** (Sea 50) The patched sails out of a wreck: sun-bleached rust and old blue, cloth by cloth, their seams dark. */
+export const PATCHED_CLOTH: ClothLook = { cloth: '#d98a5e', emblem: '#6f93ad', seam: '#5d4238' };
+/** By a spawn's `canvas`: 1 the stripes, 2 the ghost's, then the dyes, then the towns', the patched last. */
+export const CANVASES: readonly (ClothLook | null)[] = [null, STRIPE_CLOTH, GHOST_CLOTH, ...DYED, ...TOWN_CLOTHS, PATCHED_CLOTH];
 /** The canvas of a town, by its seed (as its banner's own colour is picked). */
 export const canvasOfTown = (seed: number): number => 3 + DYED.length + (Math.abs(seed) % TOWN_CLOTHS.length);
-/** The canvas of a dye (0: her own). */
-export const canvasOfDye = (dye: number): number => (dye > 0 ? 2 + dye : 0);
+/** The canvas of a dye (0: her own; one past the last: the patched sails). */
+export const canvasOfDye = (dye: number): number => (dye > DYED.length ? CANVASES.length - 1 : dye > 0 ? 2 + dye : 0);
 
 /** A livery with another canvas (its cloths in turn, up and down). */
 export function onCanvas(liv: Livery, canvas = 0): Livery {

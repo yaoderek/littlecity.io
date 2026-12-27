@@ -281,6 +281,13 @@ function rows(st: State): TodoLine[] {
   return [{ id: `treasure-lead-${n.id}`, text: leadLine(n), picture: 'guide', at: { x: api.lead.x, z: api.lead.z }, ...(n.lies?.how === 'captain' ? { hint: treasureLines.line('treasure.captain-hint') } : {}) }];
 }
 
+/** (Sea 50) The map just given her (out of a wreck) unrolls, as one taken up from the water does. */
+const shown = new WeakMap<LifeStage, State>();
+export function unrollMap(stage: LifeStage): void {
+  const st = shown.get(stage);
+  if (st) st.later = { what: 'found' };
+}
+
 export default defineSystem<State>({
   id: 'lights.treasure',
   // (Before the ships are dressed: what is held up over its chest is not on her that frame.)
@@ -299,6 +306,7 @@ export default defineSystem<State>({
       },
       typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
     );
+    shown.set(ctx.stage, st);
     return st;
   },
   sync(st, next) {

@@ -1,8 +1,7 @@
 // (World 07) Call at a place of the chart: a fishing village's pier, a trading post's chart, a hermit's door, a
-// wrecked barge, a small island's chest, a ruin's relic, a ring of stones, a fallen watchtower, Greenhaven's quay,
+// small island's chest, a ruin's relic, a ring of stones, a fallen watchtower, Greenhaven's quay,
 // (World 08) Red Harbour's harbourmaster, shut to her till the Red Gate is hers
-// (@/empire/lights/places/places.rules.ts says what each pays, once). The ring lies at the place's pier, or on the
-// wreck; the word above it is the place's name and what E does there; what is found is said as it is done.
+// (@/empire/lights/places/places.rules.ts says what each pays, once). (Sea 50: a wreck is ../wrecks.) The ring lies at the place's pier; the word above it is the place's name and what E does there; what is found is said as it is done.
 // Owner: World (its rules), in Sea's folder by the act slot's rule.
 
 import { hash } from '@/core/rand';
@@ -17,9 +16,9 @@ const ID = 'place:';
 const of = (w: ActWorld): Places | null => contentOf(w.empire, places) ?? null;
 /** A place's name, from its region's lines (`<region>.<id>`). */
 export const placeName = (p: Pick<WorldPlace, 'region' | 'id'>): string => t(`${p.region}.${p.id}`);
-/** Her boat comes to a place's pier; to a wreck itself. */
+/** Her boat comes to a place's pier. */
 const berth = (p: WorldPlace): { x: number; z: number } => {
-  const m = p.marks.find((q) => q.kind === (p.kind === 'wreck' ? 'find' : 'pier')) ?? p.marks.find((q) => q.kind === 'pier');
+  const m = p.marks.find((q) => q.kind === 'pier');
   return m ? { x: m.x + 0.5, z: m.z + 0.5 } : { x: p.x + 0.5, z: p.z + 0.5 };
 };
 /** One of a speaker's two or three lines, picked by the place. */
@@ -33,8 +32,8 @@ export default defineAct({
     const boat = w.voyage.boat;
     return api
       .all()
-      .filter((p) => api.deal(p.id) !== null && (!boat || Math.hypot(boat.x - p.x, boat.z - p.z) < 60))
-      .map((p) => ({ id: ID + p.id, ...berth(p), reach: PLACE_REACH, r: p.kind === 'wreck' ? 2.4 : 1.6 }));
+      .filter((p) => p.kind !== 'wreck' && api.deal(p.id) !== null && (!boat || Math.hypot(boat.x - p.x, boat.z - p.z) < 60))
+      .map((p) => ({ id: ID + p.id, ...berth(p), reach: PLACE_REACH, r: 1.6 }));
   },
   word(w, target) {
     const api = of(w), p = api?.all().find((q) => ID + q.id === target.id);
@@ -61,7 +60,6 @@ export default defineAct({
       v.deal === 'village' ? t(`fishing-village.headman-${pick(p, 3)}`)
       : v.deal === 'chart' ? t('trading-post.bought', { region: t(`${p.region}.name`) })
       : v.deal === 'hermit' ? (named ? t(`lone-house.hermit-${pick(named, 3)}`, { place: placeName(named) }) : t('lone-house.none'))
-      : v.deal === 'wreck' ? t('wreck.said')
       : v.deal === 'chest' ? t('small-island.chest')
       : v.deal === 'relic' ? t('ruin.relic')
       : v.deal === 'stones' ? t('shrine.stones')

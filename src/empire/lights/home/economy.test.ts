@@ -23,7 +23,7 @@ import { loadContentRules } from '@/empire/lights/shared/content';
 import { SPECIAL } from '@/empire/lights/shared/tuning';
 import { TAKEN } from '@/empire/lights/places/tuning';
 import { GEAR, type GearId } from '@/empire/lights/sea/gear';
-import { at, PAY, TRIP, type Stage as Water } from '@/empire/lights/sea/pay';
+import { AFLOAT, at, PAY, TRIP, type Stage as Water } from '@/empire/lights/sea/pay';
 import { shipBlocks, SHIPS } from '@/empire/lights/sea/tuning';
 import { UPGRADE_PRICE } from '@/empire/lights/sea/upgrades';
 import { buildTier } from '@/life/lights/ships/scenes/tiers';
@@ -85,13 +85,13 @@ function townGold(i: number, reach = true): number {
 const EARLY: readonly (readonly ProducerKind[])[] = [['stall', 'orchard'], ['stall', 'orchard', 'wheat-field', 'windmill']];
 const early = (trips: number): number => (EARLY[trips] ? EARLY[trips].reduce((n, k) => n + RATE[k], 0) : townGold(0));
 
-/** An ordinary trip of each stage: what she meets and beats in the minutes the model gives it. */
+/** An ordinary trip of each stage (Sea 50: a wreck gives a thing, no gold: the first her net, counted at its price): what she meets and beats in the minutes the model gives it. */
 const wreck = (f: { pieces: number; gold: number }, n = 1): number => f.pieces * f.gold * n;
 const tower = (t: { gold: number }): number => t.gold * (1 + PAY.towerChest.times / 3);
 const TRIPS: readonly (readonly [string, number])[][] = [
-  [['a wreck', at(PAY.places.wreck.gold, 1)], ['a chest', at(PAY.places.chest.gold, 1)], ['a crab', at(PAY.beasts.crab, 1)], ['three shoals', 3 * at(PAY.fish.cod, 1)]],
+  [['the net in a wreck', GEAR.net.unlock + GEAR.net.price], ['two things afloat', 2 * at(AFLOAT, 1)], ['a chest', at(PAY.places.chest.gold, 1)], ['a crab', at(PAY.beasts.crab, 1)], ['three shoals', 3 * at(PAY.fish.cod, 1)]],
   [['a near tower', tower(PAY.towers.near)], ['a sloop', wreck(PAY.foes.sloop)], ['a village', at(PAY.places.village.gold, 2)], ['a relic', at(PAY.places.relic.gold, 2)], ['a manta', at(PAY.beasts.manta, 2)], ['two longships', wreck(PAY.foes.longship, 2)], ['two shoals', 2 * at(PAY.fish.tuna, 2)]],
-  [['a two-gun tower', tower(PAY.towers.far)], ['the Red Sails’ pair', wreck(PAY.foes.brig, 2) + PAY.pairChest.gold], ['a wreck', at(PAY.places.wreck.gold, 3)], ['a manta', at(PAY.beasts.manta, 3)]],
+  [['a two-gun tower', tower(PAY.towers.far)], ['the Red Sails’ pair', wreck(PAY.foes.brig, 2) + PAY.pairChest.gold], ['a manta', at(PAY.beasts.manta, 3)]],
   [['a Grey Court patrol', wreck(PAY.foes.line) + wreck(PAY.foes.frigate, 2)], ['a Court tower', tower(PAY.towers.court)], ['a place', at(PAY.places.village.gold, 4)], ['a crab', at(PAY.beasts.crab, 4)]],
   [['an Iron squadron', wreck(PAY.foes.ironclad) + wreck(PAY.foes.turret, 2)], ['a kraken', wreck({ pieces: PAY.monsters.kraken.pieces, gold: at(PAY.monsters.kraken.gold, 5) })], ['a Court tower', tower(PAY.towers.court)], ['a chest', at(PAY.places.chest.gold, 5)], ['a ghost ship', at(PAY.beasts.ghost, 5)]],
 ];

@@ -10,7 +10,7 @@
 
 import { defineRules } from '@/empire/lights/shared/content';
 import { shipKey } from '@/empire/lights/sea/upgrades';
-import { buyWhy, DYES, fitGear, fitWhy, GEAR, GEAR_IDS, lookOn, openIn, readGear, SLOTS, unfitGear, unlockWhy, type BuyWhy, type FitWhy, type GearBag, type GearId, type GearKind, type Look, type UnlockWhy } from '@/empire/lights/sea/gear';
+import { buyWhy, fitGear, fitWhy, GEAR, GEAR_IDS, hasRare, lookOn, openIn, PATCHED, readGear, SLOTS, unfitGear, unlockWhy, type BuyWhy, type FitWhy, type GearBag, type GearId, type GearKind, type Look, type UnlockWhy } from '@/empire/lights/sea/gear';
 
 export type ShipRef = 'first' | number;
 
@@ -80,10 +80,10 @@ export default defineRules<GearBag, Shop>({
       },
       look: (ship) => lookOn(bag, shipKey(ship)),
       wear(ship, l) {
-        if (!kindOf(ship) || (l.dye !== undefined && !bag.open.includes('dye')) || (l.lanterns !== undefined && !bag.open.includes('lanterns'))) return false;
+        if (!kindOf(ship) || (!!l.dye && (l.dye === PATCHED ? !hasRare(bag, 'patched') : !bag.open.includes('dye'))) || (l.lanterns !== undefined && !bag.open.includes('lanterns'))) return false;
         const key = shipKey(ship), now: Look = { ...lookOn(bag, key) };
         if (l.dye !== undefined) {
-          if (l.dye >= 1 && l.dye < DYES) now.dye = Math.floor(l.dye);
+          if (l.dye >= 1 && l.dye <= PATCHED) now.dye = Math.floor(l.dye);
           else delete now.dye;
         }
         if (l.lanterns !== undefined) {

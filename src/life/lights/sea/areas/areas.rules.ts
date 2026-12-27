@@ -32,19 +32,28 @@ export interface Areas {
   readonly found: number;
   /** She sails into this one: found, and paid at `cell`. Null: it was found already. */
   discover(i: number, cell: CellKey): Discovered | null;
+  /** (Sea 50) An old chart shows her one she has not found: the nearest to (x, z), marked on her maps till she sails into it. Null: none left to show. */
+  chart(x: number, z: number): number | null;
+  /** Those shown so and not found yet. */
+  readonly charted: readonly number[];
   /** The mist is off home's own area. */
   readonly homeOpen: boolean;
   openHome(): void;
 }
 
-export default defineRules<{ found: string[]; home: boolean; swept: number }, Areas>({
+/** (Sea 50) Each empire's areas, by its context: a wreck's chart shows the next. */
+const byCtx = new WeakMap<object, Areas>();
+export const areasIn = (ctx: object): Areas | null => byCtx.get(ctx) ?? null;
+
+export default defineRules<{ found: string[]; home: boolean; swept: number; charted: string[] }, Areas>({
   name: 'areas',
   read(saved) {
-    const s = (saved && typeof saved === 'object' ? saved : {}) as { found?: unknown; home?: unknown; swept?: unknown };
+    const s = (saved && typeof saved === 'object' ? saved : {}) as { found?: unknown; home?: unknown; swept?: unknown; charted?: unknown };
     return {
       found: Array.isArray(s.found) ? [...new Set(s.found.filter((v): v is string => typeof v === 'string'))] : [],
       home: s.home === true,
       swept: Math.max(0, Math.floor(Number(s.swept) || 0)),
+      charted: Array.isArray(s.charted) ? s.charted.filter((v): v is string => typeof v === 'string') : [],
     };
   },
   install({ ctx, bag }) {
@@ -61,44 +70,60 @@ export default defineRules<{ found: string[]; home: boolean; swept: number }, Ar
       ctx.restaff();
       ctx.emit('changed', null);
     };
-    return {
-      api: {
-        get map() {
-          return map;
-        },
-        get found() {
-          return map ? map.list.filter((_a, i) => has(i)).length : 0;
-        },
-        get homeOpen() {
-          return bag.home;
-        },
-        has,
-        openHome() {
-          bag.home = true;
-        },
-        begin(m, been, cell) {
-          map = m;
-          if (bag.swept === m.list.length) return null;
-          bag.swept = m.list.length;
-          let n = 0, gold = 0;
-          m.list.forEach((_a, i) => {
-            if (!ctx.s.sea.sailed || has(i) || !been(i)) return;
-            n++;
-            gold += take(i);
-          });
-          if (n === 0) return null;
-          ctx.payGold(gold, cell, 'discovery');
-          settled();
-          return { n, gold };
-        },
-        discover(i, cell) {
-          if (!map?.list[i] || has(i)) return null;
-          const was = ctx.rate * 60, gold = take(i);
-          ctx.payGold(gold, cell, 'discovery');
-          settled();
-          return { gold, was, now: ctx.rate * 60 };
-        },
+    const api: Areas = {
+      get map() {
+        return map;
+      },
+      get found() {
+        return map ? map.list.filter((_a, i) => has(i)).length : 0;
+      },
+      get homeOpen() {
+        return bag.home;
+      },
+      has,
+      get charted() {
+        return map ? map.list.flatMap((a, i) => (bag.charted.includes(a.id) && !has(i) ? [i] : [])) : [];
+      },
+      chart(x, z) {
+        let best = -1, far = Infinity;
+        for (const [i, a] of (map?.list ?? []).entries()) {
+          const d = Math.hypot(a.x - x, a.z - z);
+          if (d >= far || has(i) || bag.charted.includes(a.id)) continue;
+          best = i;
+          far = d;
+        }
+        if (best < 0) return null;
+        bag.charted.push(map!.list[best]!.id);
+        ctx.emit('changed', null);
+        return best;
+      },
+      openHome() {
+        bag.home = true;
+      },
+      begin(m, been, cell) {
+        map = m;
+        if (bag.swept === m.list.length) return null;
+        bag.swept = m.list.length;
+        let n = 0, gold = 0;
+        m.list.forEach((_a, i) => {
+          if (!ctx.s.sea.sailed || has(i) || !been(i)) return;
+          n++;
+          gold += take(i);
+        });
+        if (n === 0) return null;
+        ctx.payGold(gold, cell, 'discovery');
+        settled();
+        return { n, gold };
+      },
+      discover(i, cell) {
+        if (!map?.list[i] || has(i)) return null;
+        const was = ctx.rate * 60, gold = take(i);
+        ctx.payGold(gold, cell, 'discovery');
+        settled();
+        return { gold, was, now: ctx.rate * 60 };
       },
     };
+    byCtx.set(ctx, api);
+    return { api };
   },
 });

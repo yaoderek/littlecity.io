@@ -41,17 +41,17 @@ describe('the acts at sea', () => {
 
   it('one thing wears the ring: the nearest in reach of her, or the one picked while it stays in reach', () => {
     const finds = [
-      { id: 'wreck-a', kind: 'wreck', x: 20, z: 16 },
+      { id: 'stand', kind: 'timber', x: 20, z: 16 },
       { id: 'bottle', kind: 'fragment', x: 22, z: 20 },
-      { id: 'far-wreck', kind: 'wreck', x: 60, z: 60 },
+      { id: 'far-stand', kind: 'timber', x: 60, z: 60 },
     ];
     const w = world(finds, { x: 20.5, z: 20.5 });
     const offers = inReach(allActs(), w);
-    expect(offers.map((o) => o.target.id)).toEqual(['bottle', 'wreck-a']);
+    expect(offers.map((o) => o.target.id)).toEqual(['bottle', 'stand']);
     expect(ringed(offers, null)?.target.id).toBe('bottle');
-    expect(ringed(offers, 'wreck-a')?.target.id).toBe('wreck-a');
+    expect(ringed(offers, 'stand')?.target.id).toBe('stand');
     // (Picked, then sailed out of its reach: the ring goes back to the nearest.)
-    expect(ringed(offers, 'far-wreck')?.target.id).toBe('bottle');
+    expect(ringed(offers, 'far-stand')?.target.id).toBe('bottle');
     expect(ringed([], 'bottle')).toBeNull();
   });
 
@@ -61,24 +61,24 @@ describe('the acts at sea', () => {
     expect(fromHer({ x: 10, z: 10, heading: 0 }, 13, 10)).toBeCloseTo(3, 5);
   });
 
-  it('says what is lacking in place of the act: no light (a seen wreck needs nothing more since Slice 03)', () => {
-    const finds = [{ id: 'wreck-a', kind: 'wreck', x: 20, z: 18 }, { id: 'hut', kind: 'ruin', x: 22, z: 21 }];
+  it('says what is lacking in place of the act: no light (good timber needs nothing more)', () => {
+    const finds = [{ id: 'stand', kind: 'timber', x: 20, z: 18 }, { id: 'hut', kind: 'ruin', x: 22, z: 21 }];
     let rowed = 0;
     const bare = world(finds, { x: 20.5, z: 20.5 }, { mist: () => 1, town: () => (rowed++, true) });
     (bare.empire as unknown as { salvageWhy: () => string | null }).salvageWhy = () => 'done';
     const offers = inReach(allActs(), bare);
-    const wreck = offers.find((o) => o.target.id === 'wreck-a')!, hut = offers.find((o) => o.target.id === 'hut')!;
-    expect(wreck.act.name).toBe('salvage');
-    expect(wreck.act.word(bare, wreck.target)).toBe('Salvage');
-    expect(wreck.act.can(bare, wreck.target)).toBe(false);
-    expect(wreck.act.do(bare, wreck.target)).toBe(false);
+    const stand = offers.find((o) => o.target.id === 'stand')!, hut = offers.find((o) => o.target.id === 'hut')!;
+    expect(stand.act.name).toBe('salvage');
+    expect(stand.act.word(bare, stand.target)).toBe('Salvage');
+    expect(stand.act.can(bare, stand.target)).toBe(false);
+    expect(stand.act.do(bare, stand.target)).toBe(false);
     expect(hut.act.word(bare, hut.target)).toBe('Needs a light near');
     expect(hut.act.do(bare, hut.target)).toBe(false);
     expect(rowed).toBe(0);
     const fitted = world(finds, { x: 20.5, z: 20.5 }, { town: () => (rowed++, true) });
-    const again = inReach(allActs(), fitted).find((o) => o.target.id === 'wreck-a')!;
+    const again = inReach(allActs(), fitted).find((o) => o.target.id === 'stand')!;
     expect(again.act.word(fitted, again.target)).toBe('Salvage');
-    // (Slice 02) No boat is rowed: the wreck is salvaged at once.
+    // (Slice 02) No boat is rowed: its Blocks are hers at once.
     let salvaged = 0;
     (fitted.empire as unknown as { salvage: () => unknown }).salvage = () => (salvaged++, { gold: 0, blocks: 0 });
     expect(again.act.do(fitted, again.target)).toBe(true);
