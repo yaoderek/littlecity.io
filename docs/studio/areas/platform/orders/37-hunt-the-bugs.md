@@ -51,12 +51,14 @@ Worst first. Round 1 went out as v174, round 2 as v177, landing 15 as v179. The 
 5. The outposts' sloops lay across their own piers.
 6. A longship rowed straight through a shipwreck on its way in to a raid. It goes round, where there is a way.
 7. The key hints lay over the count of Blocks when the build bar is wide and the window narrow. They stand over the bar then.
+8. **The Sky Village's light could not be lit from the boat** (start 4; any light beside a dock of hers). "Moor" is always the nearest act, for its place goes along with her, so E moored her and never lit. What is done once and for good (a light, timber, a treasure, a bottle, castaways) now comes before the mooring while it can be done (test in `acts.test.ts`).
 
 ### Looked at in round 5 and not a bug
 - **Old saves:** 68 from landings 2, 3, 5, 7, 8, 9 and 10 give the same in v177 and now, 5 of them on the page too. The ships lost in the hard-fight saves are lost in v177 as well.
 - **Raids** (`tools/hunt-raids.mjs`): shelling, night and siege on eleven starts, and a landing from twelve bearings: all arrive, fire and go. The siege's great ship brushes a shore corner by 0.4 of a column on four of them.
 - **Missile and rocket on the new towns** (starts 7, 8, 23): what they hit breaks. A rocket that lands on bare ground breaks nothing, by its rules.
 - **The Red Sails' fort** on the 54 new places and start 11: both boats reach it, five longships lie clear, come out and can be beaten (by the rules; the fight itself not played).
+- **A new game played far** (`tools/hunt-far.mjs`): starts 7 (World Tree), 28 (Sea Wall), 8 (Star Fortress), 176 (Upside-Down City), 4 (Sky Village): out, the areas found, home with H, a raid that waits till she is back. The guards ashore can sink the starter boat; she is told to buy a new one. The guards were beaten by command, not fought.
 - **Phones, what is made late** (`canWait`): on a small screen, at the helm and flying a missile at five things, all is made in the first second and nothing near the eye was ever late. In the town's view what still waits is past the edge.
 
 ### Looked at and not a bug

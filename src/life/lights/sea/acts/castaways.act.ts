@@ -8,6 +8,7 @@ import { defineAct } from './act';
 
 export default defineAct({
   name: 'castaways',
+  first: true,
   targets: (w) => {
     const r = contentOf(w.empire, castaways)?.raft;
     return r ? [{ id: 'castaways', x: r.x, z: r.z, reach: CAST.reach, r: 1.6 }] : [];

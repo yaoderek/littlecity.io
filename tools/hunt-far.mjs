@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global setTimeout, performance */
+/* global setTimeout, performance, setInterval */
 // A new game played far (Platform 37), on the page, headless: from her helm by the town, sailed with the keys along the way a merchant
 // would take, through area after area to a wonder; its guards sunk by the rules, its light lit with E, home again and a raid.
 //   tools/turn.sh gpu node tools/hunt-far.mjs 7 [11 …] [--to world-tree] [--scene raid-waits] [--shots .context/far]
@@ -21,6 +21,7 @@ for (const seed of positional.length ? positional : ['7']) {
   const tell = async (what) => {
     const s = await page.evaluate(() => window.__says());
     console.log(`${String(Math.round((performance.now() - from) / 1000)).padStart(4)} s  ${what}\n        ${JSON.stringify(s)}`);
+    for (const l of await page.evaluate(() => (window.__log ?? []).splice(0))) console.log(`          · ${l}`);
     await page.screenshot({ path: `${shots}/${seed}-${String(n++).padStart(2, '0')}-${what.replace(/[^a-z0-9]+/gi, '-').slice(0, 30)}.jpg`, type: 'jpeg', quality: 70 });
     return s;
   };
@@ -75,6 +76,14 @@ for (const seed of positional.length ? positional : ['7']) {
       const txt = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => e.textContent.trim().replace(/\s+/g, ' ')).filter(Boolean);
       window.__says = () => ({ gold: Math.round(ctx.s.gold), raid: lc.lights.raiding, due: lc.lights.raidDue, chapter: ctx.s.chapter, missions: txt('.lc-todo, .lc-missions, .lc-lights-goal, [class*=mission]').slice(0, 2).map((s) => s.slice(0, 260)), lines: txt('.lc-toast, .lc-lights-line, .lc-tutor-note, .lc-unlock').slice(0, 5), tags: txt('[class*=tag], [class*=prompt]').slice(0, 6).map((s) => s.slice(0, 80)), areas: Object.values(ctx.s.content).flatMap((b) => (b && Array.isArray(b.found) ? [b.found.length] : [])).slice(0, 1), helm: !!foes.atHelmOf(ctx), film: hold.filmHolds() });
       void areas;
+      // (All that is said to her, her hull and who is near, as they change.)
+      const log = (window.__log = []), from = performance.now();
+      let was = {};
+      setInterval(() => {
+        const me = foes.atHelmOf(ctx), now = { said: txt('[class*=toast], [class*=passing], [class*=pass-], .lc-lights-line, .lc-sea-line, [class*=area-name], [class*=lost], [class*=banner], [class*=letter], [class*=sunk]').join(' / ').slice(0, 220), helm: me ? `${me.craft?.kind ?? '?'} ${me.craft?.ship ?? ''}` : 'none', ships: ctx.s.ships.map((q) => `${q.kind} ${q.state}`).join(), hurt: JSON.stringify(ctx.s.content.duel ?? null).slice(0, 160), near: me ? foes.foesOf(ctx).filter((q) => Math.hypot(q.x - me.x, q.z - me.z) < 40).map((q) => q.id).sort().join() : '' };
+        for (const k of Object.keys(now)) if (now[k] !== was[k]) log.push(`${((performance.now() - from) / 1000).toFixed(1)} ${k}: ${now[k]}`);
+        was = now;
+      }, 250);
     });
     await wait(1500);
     await tell('at the start');
@@ -83,7 +92,7 @@ for (const seed of positional.length ? positional : ['7']) {
     if (Array.isArray(goal)) throw new Error('no such light');
     // Out in stages, so what she is told on the way is seen.
     for (const [k, r] of [['a third of the way', 0.66], ['two thirds', 0.33], ['the wonder', 0]]) {
-      const at = await page.evaluate(([g, f]) => { const me = window.__foes.atHelmOf(window.__ctx); window.__o ??= { x: me.x, z: me.z }; const n = window.__way(g.x, g.z); void n; return Math.max(9, Math.hypot(g.x - window.__o.x, g.z - window.__o.z) * f); }, [goal, r]);
+      const at = await page.evaluate(([g, f]) => { const me = window.__foes.atHelmOf(window.__ctx); window.__o ??= { x: me.x, z: me.z }; const n = window.__way(g.x, g.z); void n; return Math.max(f ? 9 : 2.5, Math.hypot(g.x - window.__o.x, g.z - window.__o.z) * f); }, [goal, r]);
       const how = await sail(goal.x, goal.z, at, 150);
       await tell(`${k} — ${how}`);
       if (!how.startsWith('there')) break;

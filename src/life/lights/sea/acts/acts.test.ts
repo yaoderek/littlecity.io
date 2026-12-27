@@ -55,6 +55,18 @@ describe('the acts at sea', () => {
     expect(ringed([], 'bottle')).toBeNull();
   });
 
+  it('a dark light she may light comes before a mooring that is nearer (the Sky Village could not be lit)', () => {
+    const finds = [{ id: 'light', kind: 'beacon', x: 20, z: 24 }], at = { x: 20.5, z: 20.5 };
+    const by = (may: boolean): ActWorld => {
+      const w = world(finds, at, { dock: () => ({ ...at, heading: 0 }) });
+      Object.assign(w.empire, { relightBlock: () => null });
+      Object.assign(w.voyage, { reached: finds[0], offersRelight: () => may });
+      return w;
+    };
+    expect(ringed(inReach(allActs(), by(true)), null)?.act.name).toBe('relight');
+    expect(ringed(inReach(allActs(), by(false)), null)?.act.name).toBe('moor');
+  });
+
   it('measures reach from her bow, her middle and her stern', () => {
     expect(fromHer({ x: 10, z: 10, heading: 0 }, 10, 6)).toBeCloseTo(2.5, 5);
     expect(fromHer({ x: 10, z: 10, heading: 0 }, 10, 14)).toBeCloseTo(2.5, 5);

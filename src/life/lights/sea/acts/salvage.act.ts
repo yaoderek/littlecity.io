@@ -7,6 +7,7 @@ import { defineAct } from './act';
 
 export default defineAct({
   name: 'salvage',
+  first: true,
   targets: (w) =>
     w.finds
       .filter((f) => f.kind === 'timber' && w.status(f.id).found && !w.status(f.id).done)
