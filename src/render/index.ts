@@ -1145,7 +1145,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let heightsBare = false;
   const toHeights = (): void => {
     renderer.setRenderTarget(heightRT);
-    if (heightsBare || !wideMap) return;
+    // (Platform 36: not in the first pictures. Asking the card whether it will do waits for all it was given before: every shader.)
+    if (heightsBare || !wideMap || !shownYet) return;
     heightsBare = true;
     const gl = renderer.getContext();
     const colour = (renderer.properties.get(heightRT.texture) as { __webglTexture?: WebGLTexture }).__webglTexture;
