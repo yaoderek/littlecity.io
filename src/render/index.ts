@@ -5017,6 +5017,15 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   /** (Tiles 1) What the veil shows, as one number (a change runs the cut again). */
   let veilHash = 0;
 
+  /**
+   * (Platform 35) A chunk drawn before the shapes that stand in it were worked out (on a phone the far ones come one after
+   * another): there is nothing on it, and shown in place of the coarse tile over it a wonder was gone for a second.
+   */
+  const drawnBare = (k: number): boolean => {
+    if (tileLevel(k) !== 0) return false;
+    const x = tileX(k), y = tileY(k), at = chunkKeyAt[y * CHUNKS_X + x]!;
+    return (byChunk.get(at)?.length ?? 0) > 0 && !finePools[pageOf(x, y)]?.pool.entries.get(`f:s:${at}`)?.count;
+  };
   /** (Tiles 1) What the cut reads of each tile (./tiles/quadtree.ts). */
   const tileSource: TileSource = {
     visible: (k) => {
@@ -5024,7 +5033,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const L = tileLevel(k), x = tileX(k), y = tileY(k);
       return L === 0 ? veilShown[y * CHUNKS_X + x] === 1 : L === PAGE ? pageShown[y * pagesX + x] === 1 : L === VEC ? vecShown[y * vecsX + x] === 1 : blockShown[y * blocksX + x] === 1;
     },
-    ready: (k, idx) => tiles.state[idx]! >= TILE.ready || (tileLevel(k) === 0 && wholeAt[tileY(k) * CHUNKS_X + tileX(k)] === 1),
+    ready: (k, idx) => (tiles.state[idx]! >= TILE.ready && !(phone && tiles.state[idx] === TILE.stale && drawnBare(k))) || (tileLevel(k) === 0 && wholeAt[tileY(k) * CHUNKS_X + tileX(k)] === 1),
     stale: (_k, idx) => tiles.state[idx] === TILE.stale,
     mustRefine: (k) => {
       const L = tileLevel(k), x = tileX(k), y = tileY(k);
