@@ -18,8 +18,9 @@ beforeAll(async () => {
 
 const WIND = { dirX: 1, dirZ: 0, strength: 0.8 };
 
+// (Haverstock's front looks west in the world of 7 and north in 4's: the two ways it is laid, and the ships lie otherwise in each.)
 describe('six ships at one pier (Sea 47)', () => {
-  for (const [where, seed] of [['Haverstock', 7], ['Haverstock', 12], ['home', 7], ['home', 12]] as const)
+  for (const [where, seed] of [['Haverstock', 7], ['Haverstock', 4], ['home', 7], ['home', 12]] as const)
     test(`${where}, seed ${seed}`, () => {
       readyScene('fleet', seed, 1_700_000_000_000, [], defineScene({
         id: 'many', name: '', sees: '', from: 'fleet',
