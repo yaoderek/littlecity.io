@@ -34,6 +34,7 @@ import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import { generateTerrain } from '@/terrain/terrain';
 import { MAT_RIVER } from '@/terrain/terrain2';
 import { placeFinds, type Find } from './finds';
+import { composeLights, type LightPlace } from './near-lights';
 import { ISLES_REACH } from './near-places';
 import { greenLands } from './greens';
 import { landOfLaid, reserveTowns, settleTowns, type WorldTown } from './towns';
@@ -185,6 +186,8 @@ export interface WorldPlan {
    * last, so nothing earlier moves. Numbers 2 to 5 and 7 to 10 and the Great one are also `beacon` finds.
    */
   lighthouses: WorldLighthouse[];
+  /** (World 22) The composed islands of the small lights and those in their view (./near-lights.ts), where each was laid. None before landing 12. */
+  lightPlaces?: LightPlace[];
   /**
    * (World 01.) The chart's wonders (./chart.ts), each in its slot beyond the near sea: built ones standing, the
    * rest open sea kept for them. None in an Empire begun before the chart (landing 1 to 3).
@@ -421,7 +424,7 @@ function nearWorld(seed: number, opts: { nations?: boolean; landing: NearShape }
  * with it, so no saved landing, fire or town ever moves. `generateEmpireWorld(seed)` with no `landing` said
  * shapes it as 1; a new Empire and every prepared scene ask for LANDING (src/app/lights.ts, lights-ready.ts).
  */
-export const LANDING = 12;
+export const LANDING = 13;
 /**
  * How a landing may be shaped: 1 (before Home 04), 2 (Home 04), 3 (Platform 06: the strand at the water's level, its
  * crates on it), 4 (World 01: landed as 3, on the hand-made chart with its wonders), 5 (World 06: as 4 on the wide
@@ -430,22 +433,24 @@ export const LANDING = 12;
  * laid in the chart's block (1,1), ./chart.ts NEAR_AT, the chart's blocks rearranged round it), 8 (World 17: as 7, but
  * the sea's mountains have sharp ridges: `landOf`), 9 (Sea 46: as 8, but the shipwrecked lie on rocks off the harbour's tip,
  * and nothing else is found in the home waters: ./finds.ts `rescue`), 10 (as 9, but there is water all round those rocks),
- * 11 (World 21: as 10, but the first town and the islands round it are composed: ./near-places.ts). 12 (World 23: as 11, but the ordinary islands, near and far, are each one thing: ./isles). 7 to 11 are opened as they were made, for good. 4 to 6 are never made
+ * 11 (World 21: as 10, but the first town and the islands round it are composed: ./near-places.ts), 12 (World 22: as 11, but
+ * each small lighthouse stands on an island of its own, and the bare ones in its view are composed: ./near-lights.ts), 13 (World 23: as 12,
+ * but the ordinary islands, near and far, are each one thing: ./isles). 7 to 12 are opened as they were made, for good. 4 to 6 are never made
  * new, and a save of 4 to 6 is not opened (src/app/lights.ts: it is put aside and a new Empire begun).
  */
-export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 /** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
 export function shapeOf(v: unknown): Shape {
   return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 || v === 9 || v === 10 || v === 11 || v === 12 ? v : 1;
 }
 /** (World 17) The land beyond the near sea that an Empire of this landing was begun on, and keeps (./geography). */
 export function landOf(landing: number): Land {
-  return landing >= 12 ? 6 : landing >= 8 ? 5 : 4;
+  return landing >= 13 ? 6 : landing >= 8 ? 5 : 4;
 }
-/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 to 8 the harbour home, 9 the shipwrecked off its tip, 10 water all round them, 11 the first town composed, 12 the ordinary islands. */
-type NearShape = 1 | 2 | 3 | 6 | 9 | 10 | 11 | 12;
+/** How the near sea of a landing is made: 1 to 3 as they always were (4 and 5 are 3 on the chart), 6 to 8 the harbour home, 9 the shipwrecked off its tip, 10 water all round them, 11 the first town composed, 12 the lights' islands, 13 the ordinary islands. */
+type NearShape = 1 | 2 | 3 | 6 | 9 | 10 | 11 | 12 | 13;
 function nearShape(landing: Shape): NearShape {
-  return landing >= 12 ? 12 : landing >= 11 ? 11 : landing >= 10 ? 10 : landing >= 9 ? 9 : landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
+  return landing >= 13 ? 13 : landing >= 12 ? 12 : landing >= 11 ? 11 : landing >= 10 ? 10 : landing >= 9 ? 9 : landing >= 6 ? 6 : landing >= 4 ? 3 : (landing as 1 | 2 | 3);
 }
 
 /**
@@ -773,7 +778,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
       if (crowd[Math.round(x + dx * 0.8) + Math.round(z + dz * 0.8) * size]! > 0) return null;
     }
     // (World 23) From landing 12 an ordinary island is made for what it is, its front toward home; as wide as it would have been.
-    const drawn = landingV >= 12 ? naturalIsle(band, islandSeed, scale, x, z, islet) : null;
+    const drawn = landingV >= 13 ? naturalIsle(band, islandSeed, scale, x, z, islet) : null;
     const land = stamp(drawn?.land ?? drawIsland(island(islandSeed), scale), x, z, m, islet);
     if (!land) return null;
     settle(land);
@@ -825,7 +830,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     fire: landingPlan.fire,
     fireReach: SHAPED_FOR.fireReach,
     margins: { near: MARGIN_HOME + 2, far: MARGIN_LAND },
-    composed: landingV >= 13 ? 2 : landingV >= 11 ? 1 : 0,
+    composed: landingV >= 14 ? 2 : landingV >= 11 ? 1 : 0,
   });
   const townLands = new Set(reserved.map((r) => r.land.id));
   for (const l of lands) if (l.theirs) townLands.add(l.id);
@@ -965,15 +970,18 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   for (const t of its) seq = greenLands({ seed, size, height, material, owner, lands: plain, town: { x: t.x, z: t.z, landmass: t.land.id }, blocks, nextSeq: seq });
 
   // Pairs near enough to bridge: the narrowest water between their land (searched within BRIDGE).
-  const near: [number, number, number][] = [];
-  for (let a = 0; a < lands.length; a++) {
-    for (let b = a + 1; b < lands.length; b++) {
-      const A = lands[a]!, B = lands[b]!;
-      if (A.box[0] - BRIDGE > B.box[2] || B.box[0] - BRIDGE > A.box[2] || A.box[1] - BRIDGE > B.box[3] || B.box[1] - BRIDGE > A.box[3]) continue;
-      const g = gapBetween(landCols(A), landCols(B), size, BRIDGE);
-      if (g <= BRIDGE) near.push([a, b, g]);
+  const nearPairs = (): [number, number, number][] => {
+    const near: [number, number, number][] = [];
+    for (let a = 0; a < lands.length; a++) {
+      for (let b = a + 1; b < lands.length; b++) {
+        const A = lands[a]!, B = lands[b]!;
+        if (A.box[0] - BRIDGE > B.box[2] || B.box[0] - BRIDGE > A.box[2] || A.box[1] - BRIDGE > B.box[3] || B.box[1] - BRIDGE > A.box[3]) continue;
+        const g = gapBetween(landCols(A), landCols(B), size, BRIDGE);
+        if (g <= BRIDGE) near.push([a, b, g]);
+      }
     }
-  }
+    return near;
+  };
 
   // The home landmass's woods and the old empire's ruins are the only pieces at the start.
   const world: World = { version: 1, seed, terrainGen: 2, nextSeq: seq, blocks, floors, edges };
@@ -983,7 +991,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     landing: { land: lp.id, x: lp.x, z: lp.z, fire: landingPlan.fire, cove: landingPlan.cove, stream: landingPlan.stream, finds: landingPlan.finds, ...(landingPlan.wreck ? { wreck: landingPlan.wreck } : {}), ...(landingPlan.bay ? { bay: landingPlan.bay } : {}) },
     capital: { land: cp.id, x: cp.x, z: cp.z },
     lands,
-    near,
+    near: landingV >= 12 ? [] : nearPairs(),
     finds: placed.finds,
     seaway: placed.seaway,
     towns: grown.towns,
@@ -1000,7 +1008,15 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
       .filter((l) => l.kind !== 'fort' && l.id !== 'beacon')
       .map((l): Find => ({ id: l.id, kind: 'beacon', x: l.x, z: l.z, landmass: l.landmass })),
   ];
-  // (World 23) What grows and stands on the ordinary islands, after everything: clear of whatever is found, lit or held there.
+  // (World 22) The small lights' islands, once every other thing of the near sea is where it is.
+  if (landingV >= 12) {
+    world.nextSeq = composeLights({ plan, height, material, owner, blocks, floors, edges, nextSeq: seq, margin: MARGIN_LAND, river: MAT_RIVER });
+    for (const list of cols) list.length = 0;
+    owner.forEach((id, c) => id >= 0 && cols[id]?.push(c));
+    plan.near = nearPairs();
+  }
+  // (World 23) What grows and stands on the ordinary islands, after everything: clear of whatever is found, lit or held
+  // there. An island whose ground has been given to a light (its columns are no longer its own) is left alone.
   if (isles.size) {
     const kept = keptClear(plan, blocks, size);
     for (const [id, i] of isles) if (lands[id]) world.nextSeq = layIsle(laidAt(i.isle, i.x, i.z), { size, height, blocks, floors, edges, nextSeq: world.nextSeq }, (x, z) => !kept[x + z * size]);

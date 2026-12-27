@@ -15,6 +15,7 @@ import { TIME } from '@/style/time';
 import { defineBehaviour, type LifeContext, type Signals, type TimeSignal } from '../api';
 import { place } from '../motion/pose';
 import { partPhases } from '../signals';
+import { empireOf } from '../lights/empire';
 import { beamTargetOf } from './beam-target';
 
 /** How strongly the beam shows, 0–1: up over the first seconds of night, down over the first of dawn. */
@@ -37,7 +38,8 @@ const scratch: Mat4 = new Array<number>(16).fill(0);
 function turn(state: { shown: boolean; held?: number }, signals: Signals, ctx: LifeContext, y: number | null): void {
   // Held on a raid's sail (beam-target.ts): full strength, turning to it.
   const target = beamTargetOf(ctx.stage);
-  const level = target ? 1 : beamLevel(signals.time);
+  // (World 22) In an empire it is lit with the lamps, at dusk, as the great ones' are; Free build keeps its hour.
+  const level = target ? 1 : signals.time.isDusk && empireOf(ctx.stage) ? Math.max(0, Math.min(1, (0.62 - signals.time.light) * 4)) : beamLevel(signals.time);
   if (level <= 0) {
     if (state.shown) {
       state.shown = false;
