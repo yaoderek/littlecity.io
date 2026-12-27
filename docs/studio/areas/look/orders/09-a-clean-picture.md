@@ -129,5 +129,4 @@ The pass that draws the beams never has SEA_DEPTH, only LIGHT_MIST (surface.ts):
 7. Ice floes darken by night with the sea (surface.ts).
 9. The orange blobs were the far lights of lit lands (sea/horizon.ts), hung over bare water that the prepared scenes light to open the view. Such a light now stands only over land. In play hardly any stood over water: it is the scenes' pictures that change.
 
-Still open: 8, the brown wedges. They are the cliff's own wall (its cracks run on in them) melting into the grass; what melts them is not found.
-
+8. The brown wedges: a meadow beside rock faded toward rock, but rock drawn square (src/gen/terrain/crag.ts) has its own straight edge, which cut the fade off half-way. Beside such rock the grass now stays grass (terrain.gen.ts, only the picture; the levels are as they were).
