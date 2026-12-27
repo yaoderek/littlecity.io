@@ -128,8 +128,10 @@ export interface PlanLand {
   holds: Holding[];
   /** (World 21) One of the first town's own islands (./near-places.ts ISLES). */
   theirs?: true;
-  /** (World 23) What an ordinary island is (./isles/isle.ts), from landing 12. */
+  /** (World 23) What an ordinary island is (./isles/isle.ts), from landing 13. */
   isle?: IsleKind;
+  /** (World 23) The middle of a level place by its shore, three columns a side with nothing on it, for something worth stopping for. */
+  stop?: { x: number; z: number };
 }
 
 export interface WorldPlan {
@@ -188,6 +190,8 @@ export interface WorldPlan {
   lighthouses: WorldLighthouse[];
   /** (World 22) The composed islands of the small lights and those in their view (./near-lights.ts), where each was laid. None before landing 12. */
   lightPlaces?: LightPlace[];
+  /** (World 23) The ordinary islands of the whole chart, near and far, from landing 13: what each is, its middle, and the level place by its shore left open for something worth stopping for (none: it had no room). */
+  isles?: { kind: IsleKind; x: number; z: number; stop?: { x: number; z: number } }[];
   /**
    * (World 01.) The chart's wonders (./chart.ts), each in its slot beyond the near sea: built ones standing, the
    * rest open sea kept for them. None in an Empire begun before the chart (landing 1 to 3).
@@ -441,7 +445,7 @@ export const LANDING = 13;
 export type Shape = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 /** A save's landing number, read so that a missing or broken one is 1 and a known one is itself. */
 export function shapeOf(v: unknown): Shape {
-  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 || v === 9 || v === 10 || v === 11 || v === 12 ? v : 1;
+  return v === 2 || v === 3 || v === 4 || v === 5 || v === 6 || v === 7 || v === 8 || v === 9 || v === 10 || v === 11 || v === 12 || v === 13 ? v : 1;
 }
 /** (World 17) The land beyond the near sea that an Empire of this landing was begun on, and keeps (./geography). */
 export function landOf(landing: number): Land {
@@ -511,9 +515,14 @@ function onChart(near: EmpireWorld, withWonders: boolean, at: { x: number; z: nu
     }
   }
   // (World 23) What stands on the ordinary islands out there, clear of the wonders and the places.
+  const isles: NonNullable<WorldPlan['isles']> = plan.lands.filter((l) => l.isle).map((l) => ({ kind: l.isle!, x: l.x, z: l.z, ...(l.stop ? { stop: l.stop } : {}) }));
   if (geo?.isles) {
     const boxes = [...stamped.wonders.map((w) => w.box), ...placed.places.map((p) => p.box)];
-    for (const i of geo.isles) seq = layIsle(i, { size, height, blocks, floors, edges, nextSeq: seq }, (x, z) => !boxes.some(([x0, z0, x1, z1]) => x >= x0 - 1 && x <= x1 && z >= z0 - 1 && z <= z1));
+    const free = (x: number, z: number): boolean => !boxes.some(([x0, z0, x1, z1]) => x >= x0 - 1 && x <= x1 && z >= z0 - 1 && z <= z1);
+    for (const i of geo.isles) {
+      seq = layIsle(i, { size, height, blocks, floors, edges, nextSeq: seq }, free);
+      isles.push({ kind: i.kind, x: i.x + (i.w >> 1), z: i.z + (i.w >> 1), ...(i.stop && free(i.stop.x, i.stop.z) ? { stop: i.stop } : {}) });
+    }
   }
   const great = new Set(lit.filter((l) => l.kind === 'great').map((l) => l.id));
   return {
@@ -525,6 +534,7 @@ function onChart(near: EmpireWorld, withWonders: boolean, at: { x: number; z: nu
       landing,
       wonders: stamped.wonders,
       places: placed.places,
+      ...(isles.length ? { isles } : {}),
       // (World 04) With the Great Lighthouse built, the Great one is its light: the near sea's is taken away.
       lighthouses: [...(plan.lighthouses ?? []).filter((l) => !great.has(l.id)), ...lit],
       finds: [...plan.finds.filter((f) => !great.has(f.id)), ...lit.map((l): Find => ({ id: l.id, kind: 'beacon', x: l.x, z: l.z, landmass: l.landmass }))],
@@ -757,7 +767,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
   lp.band = 'landing';
 
   /** (World 23) The ordinary islands made, by their landmass: the drawing, and where its own first column lies. */
-  const isles = new Map<number, { isle: Isle; x: number; z: number }>();
+  const isles = new Map<number, { isle: Isle; x: number; z: number; box: string }>();
   /** The next of the band's own islands (./isles/waters.ts), drawn. */
   const naturalIsle = (band: Band, s: number, scale: number, x: number, z: number, islet: boolean): { isle: Isle; land: Drawn } => {
     const list = (islet ? NEAR_ISLETS : NEAR_ISLES)[band] ?? NEAR_ISLES.wilds!;
@@ -777,14 +787,14 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]] as const) {
       if (crowd[Math.round(x + dx * 0.8) + Math.round(z + dz * 0.8) * size]! > 0) return null;
     }
-    // (World 23) From landing 12 an ordinary island is made for what it is, its front toward home; as wide as it would have been.
+    // (World 23) From landing 13 an ordinary island is made for what it is, its front toward home; as wide as it would have been.
     const drawn = landingV >= 13 ? naturalIsle(band, islandSeed, scale, x, z, islet) : null;
     const land = stamp(drawn?.land ?? drawIsland(island(islandSeed), scale), x, z, m, islet);
     if (!land) return null;
     settle(land);
     if (drawn && land.band === band) {
       land.isle = drawn.isle.kind;
-      isles.set(land.id, { isle: drawn.isle, x: land.box[0] - drawn.land.x0, z: land.box[1] - drawn.land.z0 });
+      isles.set(land.id, { isle: drawn.isle, x: land.box[0] - drawn.land.x0, z: land.box[1] - drawn.land.z0, box: land.box.join() });
     }
     // A drawn island's middle can fall a little outside the band it was aimed at: keep it only inside.
     if (land.band !== band) {
@@ -965,7 +975,7 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
       })
     : { nations: [], nextSeq: seq };
   seq = settled.nextSeq;
-  // (World 21, landing 11) Woods on the plain islands just past the composed towns' own (from landing 12, those not made for what they are).
+  // (World 21, landing 11) Woods on the plain islands just past the composed towns' own (from landing 13, those not made for what they are).
   const plain = isles.size ? lands.filter((l) => !isles.has(l.id)) : lands;
   for (const t of its) seq = greenLands({ seed, size, height, material, owner, lands: plain, town: { x: t.x, z: t.z, landmass: t.land.id }, blocks, nextSeq: seq });
 
@@ -1016,10 +1026,20 @@ function generate(seed: number, variant: number, withNations: boolean, landingV:
     plan.near = nearPairs();
   }
   // (World 23) What grows and stands on the ordinary islands, after everything: clear of whatever is found, lit or held
-  // there. An island whose ground has been given to a light (its columns are no longer its own) is left alone.
+  // there. One that gave way to a light's island is no longer what it was made.
   if (isles.size) {
     const kept = keptClear(plan, blocks, size);
-    for (const [id, i] of isles) if (lands[id]) world.nextSeq = layIsle(laidAt(i.isle, i.x, i.z), { size, height, blocks, floors, edges, nextSeq: world.nextSeq }, (x, z) => !kept[x + z * size]);
+    for (const [id, i] of isles) {
+      const land = lands[id];
+      if (!land) continue;
+      if (land.box.join() !== i.box) {
+        delete land.isle;
+        continue;
+      }
+      const at = laidAt(i.isle, i.x, i.z);
+      if (at.stop && !kept[at.stop.x + at.stop.z * size]) land.stop = at.stop;
+      world.nextSeq = layIsle(at, { size, height, blocks, floors, edges, nextSeq: world.nextSeq }, (x, z) => !kept[x + z * size]);
+    }
   }
   return { world, terrain, plan };
 }

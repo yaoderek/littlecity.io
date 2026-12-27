@@ -15,8 +15,10 @@ export interface LaidIsle {
   /** The ground its things were set on, by the square of its grid (`w` wide). */
   w: number;
   height: Uint8Array;
+  /** The open place by its shore (./isle.ts), in the sea's columns. */
+  stop?: { x: number; z: number };
 }
-export const laidAt = (i: Isle, x: number, z: number): LaidIsle => ({ kind: i.kind, x, z, groups: i.groups, w: i.w, height: i.height });
+export const laidAt = (i: Isle, x: number, z: number): LaidIsle => ({ kind: i.kind, x, z, groups: i.groups, w: i.w, height: i.height, ...(i.stop ? { stop: { x: x + i.stop.x, z: z + i.stop.z } } : {}) });
 
 /** Lays an island's groups, each whole or not at all: `free` says whether a column may be built on. Returns the next number. */
 export function layIsle(

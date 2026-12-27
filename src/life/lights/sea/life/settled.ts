@@ -13,7 +13,7 @@
 //   sheep        green islands: the Free game's own sheep, grazing (the body nods as it crops, on twos) and ambling
 //                to fresh grass as they do on a meadow
 //
-// And the water between the islands (World 23, ./between.ts): corals, kelp, bars of sand, driftwood, buoys, fishers, seals,
+// And the water between the islands (World 23, ./between.ts): corals, kelp, bars of sand, buoys, fishers, seals,
 // nests, herons, reeds, brooks falling into the sea.
 //
 // Life 01's seals, puffins, crabs and goats are gone (Look 03): the Free game has no drawing of them, at the helm's distance

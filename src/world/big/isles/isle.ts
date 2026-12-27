@@ -35,6 +35,8 @@ export interface Isle {
   height: Uint8Array;
   material: Uint8Array;
   groups: Piece[][];
+  /** A level place by the shore, three columns a side, left open for something worth stopping for (Sea 49): its middle. */
+  stop?: { x: number; z: number };
 }
 
 // --- the ground ------------------------------------------------------------------------------------------------------
@@ -386,6 +388,13 @@ function dress(o: Isle, l: Lie): void {
     }
   };
   const drift = (x: number, z: number, tag: string, wide: number): number => noise(seed, tag, x / wide, z / wide);
+
+  // Room for something worth stopping for: by the front's shore, off its middle, seen from the water.
+  const stop = best((x, z) => level(x, z, 1) && shore[x + z * w]! >= 2 && shore[x + z * w]! <= 4.5, (x, z) => l.fore(x, z) - 0.6 * Math.abs(Math.abs(l.side(x, z)) - 0.4));
+  if (stop) {
+    o.stop = stop;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) taken.add(stop.x + a + (stop.z + b) * w);
+  }
 
   switch (kind) {
     case 'cay': {

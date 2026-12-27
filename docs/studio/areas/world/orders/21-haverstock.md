@@ -18,3 +18,35 @@ What made Haverstock good becomes a town maker for the sea's towns: a front, a s
 Empire only, digest the same. Old saves: her own pieces, a town she has taken or that joined her, and ships at its pier lose nothing; if a town's old shape has to stay in an old save, say so and why. No slower to make, draw or keep in memory than now. The mist, the map's picture and the missile's falling go on working with it.
 First two stills of part 1, from the helm by day and at dusk, old beside new; send them before the rest. Judge them yourself at full size beside the best of the game. Scenes: `haverstock` (sailing in), `small-lights`.
 Sea 49 makes "New area discovered" and gives islands their one thing to find at the same time (`places`): keep the places' marks where they can be reached from the water.
+
+## Result, part 1: Haverstock and its islands (2026-12-26)
+**What she sees.** From the water: a stone quay with its pier before the street, a row of tall narrow houses under red roofs, one street up to the
+square and the church, whose spire is the highest thing; windmill, lighthouse on its rock, a crane, fish racks, nets, moored boats. Round it: the
+chapel rock over a footbridge, the fisher's islet, the shepherd's island with its flock, the wood with its jetty, the old hall, the reef light. The
+plain islands just past them have woods. At dusk the windows and quay lanterns are lit and lie on the water, and the last light is warm, not plum.
+
+**How it is made.** Recipes on small maps of their own (`src/life/lights/towns/haverstock/`), laid by `src/world/big/near-places.ts` (`COMPOSED`: which
+town, which islands, where). What no block draws (nets, racks, boats, lamps, sheep) is `src/life/lights/towns/dress/`: one still mesh a place, made within
+120 columns of her boat and let go past 150; a thing whose ground is gone goes with it.
+
+**Old saves keep their old town, and its islets.** A save builds its world again from its start number, so the new town would move land under her
+pieces and her ships. It is therefore landing 11: new Empires only. In a new Empire the towns and lands near the first town lie elsewhere than before.
+
+**Shared files changed**
+- `src/render/grade.ts`: the Empire's late dusk is lamplit instead of plum, everywhere in the Empire.
+- `src/render/warmlight.ts`, `shaders/composite.ts`: three warm lights instead of two.
+- `src/life/lights/sea/horizon.ts`, `sea/start.ts`: a composed town's far glow hangs on its lighthouse and thins away once the town is in sight.
+- `src/empire/light.ts`, `src/app/lights.ts`: a town's islands are lit with it, are its own ground, and join with it.
+- `src/world/big/finds.ts`: no wreck, shoal or bottle in the town's waters; a mendable ruin with no room takes the next land.
+
+**Traps**
+- Once this is live, the ground in these recipes may not change: a landing 11 save makes them again each time it opens. A new shape needs a new number.
+- Landing 12 is World 23's, 13 is Penmarsh's (`empire-world.ts`).
+- The town's name goes by the start number; the character goes with the town's place in `COMPOSED`.
+
+**Cost, old beside new** (Derek's Mac, headless, dev server, scene `voyage`, 3 openings each, run twice in either order)
+- Frame 16.7 ms both; opening 6.2 to 7.0 s new, 6.4 old, on the quiet run. Making the world: no slower (four start numbers).
+- Page memory: 154 to 158 MB of heap (+4), buffers the same (231 to 234). About 600 to 960 more pieces of 66,000, mostly trees.
+
+**Checked on GitHub.** Typecheck, lint, the Free digest, and the tests of world/big (old saves among them), towns, sea, ruins and the opening's sound.
+Start numbers 7, 3, 12 and 23: all nine mendable ruins; every island but the reef light in 12, which has no room for it.

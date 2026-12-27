@@ -126,7 +126,7 @@ export function createHorizon(layer: HTMLElement): Horizon {
       // Far ones first, so a near glow stands over a far one's halo.
       const order = [...v.things].map((s) => ({ s, d: Math.hypot(s.x - v.from.x, s.z - v.from.z) })).sort((a, b) => b.d - a.d);
       for (const { s, d } of order) {
-          const want = shows(d, Math.max(v.sight, s.sight ?? 0), s.clear) * (BY_DAY + (1 - BY_DAY) * v.dark);
+        const want = shows(d, Math.max(v.sight, s.sight ?? 0), s.clear) * (BY_DAY + (1 - BY_DAY) * v.dark);
         const was = presence.get(s.id) ?? (time < 0.5 ? want : 0);
         const a = was + (want - was) * Math.min(1, v.dt * 2.2);
         if (a < 0.004 && want <= 0) {

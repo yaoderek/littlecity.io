@@ -5,7 +5,6 @@
 //   corals      clear warm shallows: a garden of them seen through the water
 //   kelp        cool and mild shallows: long blades streaming, swaying together
 //   sandbar     an open shoal: a pale bar just under the water
-//   driftwood   open water: an old silver tree afloat, pushed aside by her bow
 //   buoy        a shoal's edge, where the deep begins: a red can marking it, leaning on the swell
 //   fishers     fishing water: a small boat lying to a ring of corks, now and then hauling round it
 //   flock       gulls wheeling over an open shoal, where the small fish are
@@ -15,6 +14,7 @@
 //   reeds       the edges of the same water
 //   fall        a hill that ends sheer at the sea: its brook goes over the edge
 //
+// What drifts and pays (barrels, crates, empty boats, coins) is ../afloat's; nothing here looks like it.
 // Only drawings: the ground, the ways between islands and every fight's water are what they were.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
@@ -25,7 +25,7 @@ import { easeInOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { onTwos } from '@/life/motion/twos';
 import { MAT_RIVER } from '@/terrain/terrain2';
-import { buoyMesh, coralMesh, driftwoodMesh, fallMesh, heronMesh, kelpMesh, nestsMesh, netMesh, reedsMesh, sandbarMesh, sealMesh, streakMesh } from './between.meshes';
+import { buoyMesh, coralMesh, fallMesh, heronMesh, kelpMesh, nestsMesh, netMesh, reedsMesh, sandbarMesh, sealMesh, streakMesh } from './between.meshes';
 import type { Resident } from './residents';
 import type { Drawing, Frame } from './settled';
 import type { Waters } from './waters';
@@ -55,7 +55,6 @@ export const BETWEEN = {
   coral: kind(7, 0.4, 6, 30, [5, 3, 2], (w, x, z) => sea(w, x, z) && w.warmth(x, z) > 0.2 && w.depth(x, z) >= 0.72 && w.open(x, z, 2)),
   kelp: kind(7, 0.4, 6, 30, [5, 3, 2], (w, x, z) => sea(w, x, z) && w.warmth(x, z) < 0.25 && w.depth(x, z) >= 0.6 && w.depth(x, z) < 0.95 && w.open(x, z, 2)),
   sandbar: kind(16, 0.4, 8, 36, [2, 2, 1], (w, x, z) => sea(w, x, z) && w.warmth(x, z) > -0.4 && w.depth(x, z) >= 0.8 && w.open(x, z, 4)),
-  driftwood: kind(30, 0.35, 6, 38, [1, 1, 1], (w, x, z) => sea(w, x, z) && w.open(x, z, 3)),
   buoy: kind(26, 0.4, 24, 46, [2, 1, 1], (w, x, z) => sea(w, x, z) && w.depth(x, z) >= 0.5 && w.depth(x, z) < 0.62 && w.open(x, z, 4)),
   fishers: kind(44, 0.45, 16, 60, [1, 1, 1], (w, x, z) => sea(w, x, z) && w.warmth(x, z) > -0.7 && w.depth(x, z) >= 0.35 && w.depth(x, z) < 0.8 && w.open(x, z, 6)),
   flock: kind(34, 0.35, 12, 44, [1, 1, 0], (w, x, z) => sea(w, x, z) && w.depth(x, z) >= 0.75 && w.open(x, z, 4)),
@@ -88,14 +87,6 @@ function aside(x: number, z: number, f: Frame, near: number): [number, number] {
   if (d >= near || d < 0.01) return [x, z];
   const push = (near - d) * 0.9;
   return [x + (dx / d) * push, z + (dz / d) * push];
-}
-
-function driftwood(stage: LifeStage): Drawing {
-  const h = stage.spawnMesh(driftwoodMesh(), HIDDEN);
-  return one(h, (r, f) => {
-    const p = r.r * 50, t = f.t, [x, z] = aside(r.x + Math.sin(t * 0.04 + p), r.z + Math.cos(t * 0.05 + p), f, 2.6);
-    h.setMatrix(fly(x, SEA_Y - 0.02 + 0.025 * Math.sin(t * 1.2 + p), z, p + t * 0.015, 0.05 * Math.sin(t * 0.9 + p), 0.1 * Math.sin(t * 0.7 + p), 1.15, M));
-  });
 }
 
 function buoy(stage: LifeStage): Drawing {
@@ -221,8 +212,6 @@ export function makeBetween(stage: LifeStage, name: Exclude<BetweenName, 'flock'
       return under(stage, kelpMesh(variant), 0.5, 0.12, 1.1);
     case 'sandbar':
       return under(stage, sandbarMesh(), 0.34, 0, 1.2);
-    case 'driftwood':
-      return driftwood(stage);
     case 'buoy':
       return buoy(stage);
     case 'fishers':

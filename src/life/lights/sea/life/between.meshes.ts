@@ -1,5 +1,5 @@
 // What lies in the water between the islands, as drawn (World 23): seen through the shallows, corals, kelp and a pale
-// bar of sand (each a soft wash lying on the surface, MIST, param a its strength); afloat, a driftwood tree and a
+// bar of sand (each a soft wash lying on the surface, MIST, param a its strength); afloat, a
 // channel buoy; ashore, a seal, a rock's nesting birds, a heron, a stand of reeds; and a hill brook's fall into the sea.
 // Drawn as ./sealife.meshes.ts is: smooth turned bodies in one ink group, few colours, all from the game's palette.
 // Sizes in columns; whatever has a front faces +Z.
@@ -17,8 +17,6 @@ export const BETWEEN_LOOK = {
   kelp: '#5d7a4e',
   kelpPale: '#86975a',
   sand: '#f2e4b8',
-  drift: '#a08a72',
-  driftEnd: '#d9c7a6',
   buoy: '#d9584a',
   buoyBand: '#f6f1e4',
   seal: '#7f8790',
@@ -88,28 +86,6 @@ export function sandbarMesh(): MeshData {
     lying(b, blob(0, 0, 1.25, 2.6, 1, 22));
     lying(b, blob(0.1, 0.1, 0.8, 1.9, 2, 20), 0.002);
     lying(b, blob(0.15, 0.2, 0.36, 1.2, 3, 16), 0.004);
-    return b.build();
-  });
-}
-
-/** A tree the sea has had for years, afloat: a bare silver trunk, its root end up, one broken limb. About 1.5 long; its waterline at y 0. */
-export function driftwoodMesh(): MeshData {
-  return cached('between-driftwood', () => {
-    const b = new MeshBuilder({ ink: 'between-drift' });
-    b.setPattern(PATTERN.none).setInk('wood');
-    const bark = (v: number, u: number): Rgb => mix(BETWEEN_LOOK.drift, BETWEEN_LOOK.driftEnd, 0.35 * smooth(0, 1, v) + 0.5 * smooth(0.94, 1, u));
-    loft(b, [[0.78, 0.02, 0.02, 0.02, 0.01], [0.76, 0.06, 0.06, 0.06, 0.01], [0.4, 0.075, 0.075, 0.075, 0.02], [0, 0.085, 0.085, 0.085, 0.02], [-0.45, 0.1, 0.1, 0.1, 0.03], [-0.66, 0.15, 0.13, 0.12, 0.05], [-0.7, 0.02, 0.02, 0.02, 0.05]], bark, 8);
-    // Roots, and the limb.
-    const limb = (p: Vec3, q: Vec3, r: number): void => {
-      b.setColor(BETWEEN_LOOK.drift);
-      for (let i = 0; i <= 12; i++) {
-        const t = i / 12, n = r * (1 - 0.55 * t);
-        ball(b, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, n, n, n, 6, 4);
-      }
-    };
-    limb([0.05, 0.1, -0.66], [0.24, 0.32, -0.8], 0.05);
-    limb([-0.06, 0.1, -0.66], [-0.22, 0.24, -0.84], 0.045);
-    limb([0, 0.08, 0.15], [0.12, 0.38, 0.34], 0.045);
     return b.build();
   });
 }

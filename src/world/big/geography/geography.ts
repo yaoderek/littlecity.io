@@ -708,7 +708,7 @@ function arrange(g: Geography): Geography {
   if (!g.isles) return { size, height, material, shelf, trees };
   const isles = g.isles.map((i) => {
     const m = i.w >> 1, [cx, cz] = arranged(i.x + m, i.z + m);
-    return { ...i, x: cx - m, z: cz - m };
+    return { ...i, x: cx - m, z: cz - m, ...(i.stop ? { stop: { x: i.stop.x + cx - m - i.x, z: i.stop.z + cz - m - i.z } } : {}) };
   });
   return { size, height, material, shelf, trees, isles };
 }
