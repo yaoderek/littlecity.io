@@ -66,7 +66,7 @@ Old is v178. No other browser running, no profiler unless said; the frames of ea
 |---|---|---|---|
 | A town, first visit | Two of the helm view's shaders used first in the town's first second and a half; now behind the loader | 283, 183, 67; 217, 150, 50 | 50, 33, 33; 50, 33, 33 |
 | The opening film's end, first visit | Not named by the profiler. Gone in every build that draws those two shaders behind the loader, there in every one that did not: so very likely the town's own first use of them | 667; 617; 567 | none; none; none |
-| The opening film's first half second, first visit | The other shaders, drawn once each while the picture is still dark, on purpose | 67 to 83 | 100 to 117, in the dark |
+| The opening film's first half second, first visit | The other shaders, drawn once each while the picture is still dark, on purpose | worst of each run 67, 117, 83, 117 | 100, 117, 283, 133, 117: more of them, all in the dark |
 | An island's stop, 20 s, desktop | 29 ms of a ruin's stones cut in one, just after the loader; now a little each frame. (That could come at any time in play: as she could first pay for a ruin) | 50, 50, 67 | 33, 33, 33 |
 | The same at phone size | The game's first frames | 33, 33 | 33, 33 |
 | The voyage, home past Haverstock and Penmarsh to the first small lighthouse, 110 s, profiled, desktop and phone size | | not timed | none in 6604 frames, each |
@@ -75,3 +75,5 @@ Old is v178. No other browser running, no profiler unless said; the frames of ea
 | The map, the Shop | None of their own. Once in a fight behind them: 42 ms, a fleet ship's way laid anew round what lay across it (`layRound`) | 50, once | left |
 
 Sea 49's 83 and 150 ms as a stop comes into view were not seen, old or new. Stops are now drawn one a frame in any case, not up to nine in one.
+
+**What it costs.** On a first visit the opening film's loader goes 0.4 s later (5.4, 5.6, 5.6 s; was 5.4, 5.2, 4.9). A town's: 5.7 and 5.5 s, was 6.1 and 5.0. With the shaders known to the card a town's is the same (4.1, 4.2; was 4.0, 4.3).
