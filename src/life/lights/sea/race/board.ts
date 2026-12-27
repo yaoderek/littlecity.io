@@ -4,6 +4,7 @@
 
 import { num } from '@/i18n';
 import { COIN_PICTURE } from '@/life/lights/sea/touch/pictures';
+import { ask, askClose, unask } from '@/life/lights/ask/ask';
 import { DYED } from '@/parts/actors/ships/empire/canvas';
 import { clockTenth } from './clock';
 import { MEDALS, SHARE, timeFor, type Captain, type Course, type Medal, type RaceId } from './courses';
@@ -56,22 +57,15 @@ export class RaceCard {
   close(): void {
     if (!this.showing) return;
     this.showing = null;
+    unask('race');
     this.el?.remove();
     this.el = this.table = null;
     this.o.closed();
   }
 
   key(code: string): boolean {
-    if (this.showing === 'result') {
-      if (code !== 'Enter' && code !== 'KeyE') return false;
-      this.close();
-      return true;
-    }
+    if (this.showing === 'result') return false;
     const n = code === 'Enter' ? 0 : /^Digit[1-9]$/.test(code) ? Number(code.slice(5)) - 1 : -1;
-    if (code === 'KeyE') {
-      this.close();
-      return true;
-    }
     if (!this.ids[n] || !this.may) return false;
     this.o.start(this.ids[n]!);
     return true;
@@ -89,7 +83,7 @@ export class RaceCard {
     x.type = 'button';
     x.className = 'lc-race-x';
     x.setAttribute('aria-label', lines.line('race.close'));
-    x.innerHTML = this.o.touch ? '<svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>' : '<kbd>Esc</kbd>';
+    x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
     x.addEventListener('click', () => this.close());
     el.append(x);
     this.o.layer.append(el);
@@ -102,6 +96,8 @@ export class RaceCard {
     this.ids = courses.map((c) => c.id);
     this.may = may;
     const el = this.open('board', `<h2>${esc(lines.line('race.board'))}</h2>${may ? '' : `<p class="lc-race-no">${esc(lines.line('race.too-slow'))}</p>`}<div class="lc-race-rows"></div>`);
+    // (Enter is the first race's, as its number is.)
+    askClose('race', () => this.close(), { enter: false });
     const rows = el.querySelector('.lc-race-rows')!;
     courses.forEach((c, i) => {
       const k = r.of(c.id), b = document.createElement('button');
@@ -126,12 +122,7 @@ export class RaceCard {
       `<p>${esc(x.paid.best && x.had !== null ? lines.line('race.best-now', { t: clockTenth(x.had) }) : m === 'gold' ? lines.line('race.gold-is') : lines.line('race.next-medal', { t: clockTenth(timeFor(x.course, m === 'silver' ? 'gold' : m === 'bronze' ? 'silver' : 'bronze')) }))}</p>` +
       `<ol></ol><footer>${x.paid.gold ? `<span class="lc-race-prize"><i class="lc-race-coin">${COIN_PICTURE}</i>+${num(x.paid.gold)}</span>` : '<span></span>'}</footer>`);
     this.table = el.querySelector('ol');
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'lc-race-go';
-    b.innerHTML = `${this.o.touch ? '' : '<kbd>R</kbd>'}${esc(lines.line('race.again'))}`;
-    b.addEventListener('click', () => this.o.again());
-    el.querySelector('footer')!.append(b);
+    ask('race', { words: lines.line('race.close'), act: () => this.close() }, { key: 'R', words: lines.line('race.again'), act: () => this.o.again() });
     this.drawn = '';
     this.field(x.field);
   }

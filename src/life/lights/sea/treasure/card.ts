@@ -8,6 +8,7 @@
 // It never stops her: she sails on under it, W and the rest go to the helm as ever. The large one is drawn once each time it opens.
 
 import { seaLayer } from '@/life/page';
+import { askClose, unask } from '@/life/lights/ask/ask';
 import { rand } from '@/core/rand';
 import { drawParchment, PAPER, type MapPicture } from './parchment';
 import { CornerMap } from './corner';
@@ -135,6 +136,7 @@ export class MapCard {
       }
     }
     this.now = ask;
+    askClose('treasure-map', () => this.close());
     this.folded = false;
     this.left = ask.life ?? Infinity;
     this.shut = 0;
@@ -144,6 +146,7 @@ export class MapCard {
   close(): void {
     if (!this.now) return;
     this.now = null;
+    unask('treasure-map');
     const f = this.host.frame();
     if (f && f.escapeFirst === this.escape) f.escapeFirst = this.hadEscape;
     // It goes where its piece will lie.
