@@ -78,6 +78,8 @@ export interface JobFrame {
   hand(who: string, on: boolean): void;
   /** (Sea 29) A key a job's own drawing takes first (the mortar's R at the helm): true, it was taken. */
   keyFirst: ((e: KeyboardEvent) => boolean) | null;
+  /** (Home 41) What waits for her answer (src/life/lights/ask/ask.ts) hears a key before all else at a job: true, it was the answer's. */
+  askFirst: ((e: KeyboardEvent) => boolean) | null;
   dispose(): void;
 }
 
@@ -332,6 +334,11 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   leaveButton.addEventListener('click', () => api.leave());
   const onKey = (e: KeyboardEvent): void => {
     if (!running) return;
+    if (e.key !== 'Escape' && api.askFirst?.(e)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (e.key !== 'Escape' && api.keyFirst?.(e)) {
       e.stopImmediatePropagation();
       return;
@@ -479,6 +486,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
 
   const api: JobFrame = {
     escapeFirst: null,
+    askFirst: null,
     keyFirst: null,
     el: layer,
     hand(who, on) {

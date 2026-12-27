@@ -1,0 +1,49 @@
+/* What E does while something waits for her (Home 41, ./ask.ts): one place, one size, one look. */
+.lc-ask {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  z-index: 2147482001;
+  display: flex;
+  gap: 10px;
+  font-family: var(--lc-font);
+  pointer-events: none;
+  animation: lc-ask-in 0.2s ease-out;
+}
+.lc-ask button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 7px 18px 7px 12px;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+/* A key of the keyboard, drawn: its cap stands a little over its foot. */
+.lc-key-cap {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 25px;
+  padding: 2px 6px 3px;
+  font: 800 14px/1.2 var(--lc-font);
+  text-align: center;
+  background: var(--lc-card);
+  border: 1.6px solid var(--lc-ink);
+  border-bottom-width: 3.5px;
+  border-radius: 6px;
+}
+/* (No key where there is no keyboard: the button alone.) */
+@media (hover: none), (pointer: coarse) {
+  .lc-key-cap { display: none; }
+  .lc-ask button { min-height: 46px; padding: 8px 20px; }
+}
+/* Nothing else says E or lies at the foot while it is up. */
+.lc-asking .lc-job-hint.lc-sea-keys.lc-sea-keys-on, .lc-asking .lc-job > .lc-job-hint { visibility: hidden; transition: none; }
+.lc-asking .lc-act-tag[data-how='e'] { opacity: 0 !important; pointer-events: none; }
+.lc-asking .lc-pass { translate: -50% -52px; }
+@keyframes lc-ask-in { from { opacity: 0; translate: -50% 10px; } }
+@media (prefers-reduced-motion: reduce) { .lc-ask { animation: none; } }

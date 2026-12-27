@@ -47,3 +47,26 @@ For Platform 37: closing the page loses up to the last 15 seconds. The empire's 
 Proposals, not built (they change how it is played):
 - The next lighthouse stays the one she set out for, instead of changing to the nearest as she sails. She would never see her goal swap on the way.
 - Buying Blocks: the first costs 14, ten together 590 in `earning-town`. The first ten could cost alike, so "Buy 10" is not such a shock.
+
+## E answers what waits for her at the helm (Derek, 2026-12-27)
+
+One piece: `ask(id, { words, act }, { key: 'X', words, act })` in `src/life/lights/ask/ask.ts` (`askClose(id, close)` for "E Close", `unask(id)` puts it away, `keyCap('E')` is the drawn key alone). At the foot of the screen in the middle, always. While it is up, E and Enter are its alone; the helm's own E and its tags wait. A click does the same; on a phone it is the button without the key.
+
+What waits for her at the helm, and what it did before:
+
+| What | Before | Now |
+| --- | --- | --- |
+| The shipwrecked's talk, each line | the word "Next", no key | E Continue |
+| Their question | two buttons without keys (E said yes) | E Come aboard, X Not now |
+| A giant's item, or one hauled up from under the X | a small E in the card; "Later" had no key | E Fit it, X Later |
+| The same on a ship too small for it | no key shown, E did nothing | E Keep it in the store |
+| The board of the races | an Esc in its corner (E closed it, unsaid) | E Close (a race by its number, as before) |
+| How a race ended | an Esc in its corner, R in its foot | E Close, R Again |
+| The treasure map, large | nothing shown (N or Esc) | E Close |
+| The world map (M) | a cross | E Close |
+| A ship of hers chosen on it | a button without a key | E Take the helm, X Close |
+| The ship menu (B): ship, shop, fleet, trade | a cross | E Close |
+| A lighthouse lit: its picture and what it gives | any key ended it, unsaid | E Continue (it still goes by itself) |
+
+Do not wait for her, so they have no answer at the foot: the films (they play on; their quiet corner says "E Skip" with the same drawn key), the passing lines (a town's words, an unlock, a fight won or lost, her ship sunk and brought home), a new area's name, the Missions, the fleet lesson's note (X skips it, as it said), the raid's alert. What she sails up to (moor, talk, take, raise, tow, cargo) had its E on its own tag already.
+In the town: a launched ship's line "Take her helm?" shows the same key.

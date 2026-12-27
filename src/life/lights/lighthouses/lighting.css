@@ -2,7 +2,7 @@
 .lc-light-won {
   position: absolute;
   left: 50%;
-  bottom: 5%;
+  bottom: max(5%, 72px);
   z-index: 6;
   display: flex;
   flex-direction: column;

@@ -125,7 +125,7 @@ import { cloudPlain, SEA_LIGHTS, seaLook, skyAt } from './cloud';
 import { createSkyClouds, SUN, type SkyClouds } from './sky-clouds';
 import { airNow } from './air';
 import { createAirClouds, type AirClouds } from './air-clouds';
-import { blastNow } from './blasts';
+import { blastNow, smallBlastsNow } from './blasts';
 import { createBlastPass, type BlastPass } from './blast-pass';
 import { isFilming, seaStorm, stormRows } from './sea-storm';
 
@@ -427,6 +427,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let skyClouds: SkyClouds | null = null;
   /** (Look 07) The missile's blast (./blast-pass.ts), made when one is first told. */
   let blastPass: BlastPass | null = null;
+  /** (Fighting 41) The small blasts', beside it, and the views (the town's, an eye's) its shaders are built for. */
+  let smallPass: BlastPass | null = null;
+  const smallFor = new Set<boolean>();
   /** (Look 07) The clouds in the world (./air-clouds.ts), made when they are first told: an Empire's. */
   let airClouds: AirClouds | null = null;
   const halfPage = (): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
@@ -1156,6 +1159,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const shown = moverPools.map((p) => p.mesh.visible);
     paperMesh.visible = false;
     if (blastPass) blastPass.solid.visible = false;
+    if (smallPass) smallPass.solid.visible = false;
     for (const p of moverPools) p.mesh.visible = false;
     for (const c of moverCaps) c.visible = false;
     if (patch) findGrounds(patch);
@@ -1194,6 +1198,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     paperMesh.visible = true;
     if (blastPass) blastPass.solid.visible = true;
+    if (smallPass) smallPass.solid.visible = true;
     moverPools.forEach((p, i) => (p.mesh.visible = shown[i]!));
   };
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -4578,6 +4583,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       // (A light alone is told at the opening, to be made behind the loader: seen through her helm's eye only.)
       const blasting = blastPass?.take(blastPass.room === 0 && !lens ? null : blast, lens ? lens.eye : frame.eye, lens !== null, grade.glow) ?? false;
+      const smalls = smallBlastsNow();
+      if (smalls && !smallPass) {
+        smallPass = createBlastPass({ light: surfaceUniforms.uLight, page: compositeUniforms, revz, town: townPass, screen: screenGeometry, screenVertex }, smalls);
+        scene.add(smallPass.solid);
+      }
+      if (smallPass && !smallFor.has(lens !== null)) {
+        smallFor.add(lens !== null);
+        const { solid, over } = smallPass.ahead(lens !== null);
+        (firsts ??= createFirstDraws(renderer)).add([{ name: 'small blast', scene: solid, camera: eyeCamera, target: target.draw, reversed }, { name: 'small blast light', scene: over, camera: eyeCamera, target: null }]);
+      }
+      const smallOn = smallPass?.take(smalls, lens ? lens.eye : frame.eye, lens !== null, grade.glow) ?? false;
       renderer.setRenderTarget(target.draw);
       if (reversed) depthBuffer.setReversed(true);
       renderer.clear(true, true, false);
@@ -4655,6 +4671,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         renderer.render(overlayScene, eyeCamera);
         if (reversed) depthBuffer.setReversed(false);
         mark('overlay');
+      }
+      if (smallOn) {
+        const over = smallPass!.over(lens !== null, Math.round(width * pixelRatio), Math.round(height * pixelRatio));
+        if (over) renderer.render(over, eyeCamera);
+        mark('small blast');
       }
       if (blasting) {
         const over = blastPass!.over(lens !== null, Math.round(width * pixelRatio), Math.round(height * pixelRatio));
@@ -4804,6 +4825,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       inkRT?.dispose();
       skyClouds?.dispose();
       blastPass?.dispose();
+      smallPass?.dispose();
       airClouds?.dispose();
       slotTex.dispose();
       windTex.dispose();
