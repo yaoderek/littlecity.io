@@ -453,11 +453,17 @@ const buildingsOf = keptBy((part: ShapePlan) => {
   return out;
 });
 
-export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[], towns: readonly { x: number; z: number }[] = []): Light[] {
+/** A town as its light sees it: its middle, and (World 21) the rounds of its islands. */
+export interface LitTown {
+  x: number;
+  z: number;
+  isles?: readonly { x: number; z: number; r: number }[];
+}
+export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[], towns: readonly LitTown[] = []): Light[] {
   const out: Light[] = [...great];
   // Towns (Stage 3): a survivor town's buildings are theirs: they light nothing of the player's (its own light
   // is the town's, given in `great`).
-  const theirs = (x: number, z: number): boolean => towns.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 <= (TOWN_REACH + 0.5) ** 2);
+  const theirs = (x: number, z: number): boolean => towns.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 <= (TOWN_REACH + 0.5) ** 2 || !!t.isles?.some((l) => (l.x - x) ** 2 + (l.z - z) ** 2 <= (l.r + 0.5) ** 2));
   const ruined = new Set<StructureId>();
   for (const cell of ruinedCells(world)) {
     if (ruinStage(world.blocks.get(cell)!.ruin) < 2) continue;
@@ -592,6 +598,11 @@ export function mayBuild(mask: LightMask, edit: Edit): EditResult {
 /** Towns (Stage 3): a survivor town's own light (theirs: see `Light.town`). */
 export function townLight(t: { id: string; x: number; z: number }): Light {
   return { id: `town:${t.id}`, x: t.x, z: t.z, great: true, reach: TOWN_REACH, town: t.id };
+}
+
+/** (World 21) Its own light and its islands', every one theirs. */
+export function townLights(t: LitTown & { id: string }): Light[] {
+  return [townLight(t), ...(t.isles ?? []).map((l, i) => ({ id: `town:${t.id}:${i}`, x: l.x, z: l.z, great: true, reach: l.r, town: t.id }))];
 }
 
 /**

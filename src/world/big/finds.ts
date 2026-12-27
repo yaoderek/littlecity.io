@@ -100,6 +100,8 @@ export interface FindsInput {
    * no beacon or wreck that stands today moves.
    */
   lenient?: boolean;
+  /** (World 21, landing 11) The composed first town's waters: no wreck, shoal or bottle lies in them, so nothing spoils the way in. */
+  waters?: { x: number; z: number; reach: number };
   /** (Sea 46) Landing 9: the harbour's bay, and where the Great Lighthouse lies: the shipwrecked are on the horn on that side. */
   bay?: { x: number; z: number; across: number; deep: number; out: { x: number; z: number } };
   great?: { x: number; z: number };
@@ -356,7 +358,9 @@ export function placeFinds(o: FindsInput): FindsOut {
   // ── the beacon: a headland of the nearest wild landmass ──
   // (Towns, Stage 3: a survivor town's island is theirs: no beacon, ruin or wreck of the player's on or by it.)
   const townsAt = o.lands.flatMap((l) => l.holds.filter((h) => h.kind === 'survivor-town'));
-  const byTown = (p: { x: number; z: number }): boolean => townsAt.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 15);
+  const w0 = o.lenient ? undefined : o.waters;
+  const inWaters = (p: { x: number; z: number }): boolean => !!w0 && Math.hypot(w0.x - p.x, w0.z - p.z) < w0.reach;
+  const byTown = (p: { x: number; z: number }): boolean => townsAt.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 15) || inWaters(p);
   const wild = o.lands.filter((l) => l.band === 'wilds' && !l.islet && !l.theirs && !l.holds.some((h) => h.kind === 'survivor-town'));
   // The wild landmasses by the water between them and home, nearest first (the generator's `next` among
   // the nearest when it ties).
@@ -534,7 +538,7 @@ export function placeFinds(o: FindsInput): FindsOut {
           const rc = { x: Math.round(p.x + nx * off), z: Math.round(p.z + nz * off) };
           const rcC = rc.x + rc.z * size;
           // Open water, well off land and the map's edge, not seen at the start, apart from other finds.
-          if (height[rcC] !== 0 || dl[rcC]! < 5 || edge(rc.x, rc.z) < o.margin || !unseenAtStart(rc.x, rc.z) || calm(rc) || !farFromTaken(rc, 14) || (!spare && byTown(rc))) continue;
+          if (height[rcC] !== 0 || dl[rcC]! < 5 || edge(rc.x, rc.z) < o.margin || !unseenAtStart(rc.x, rc.z) || calm(rc) || !farFromTaken(rc, 14) || (!spare && byTown(rc)) || inWaters(rc)) continue;
           // The reef: its middle and one to three rock columns beside it.
           const reef = [rc];
           const n = randInt(1, 3, seed, 'reef-n', target, t);
@@ -693,9 +697,12 @@ export function placeFinds(o: FindsInput): FindsOut {
   }
   finds.push({ id: 'timber', kind: 'timber', x: o.timber.x, z: o.timber.z, landmass: o.home });
   const dw = distanceToWater(height, size);
-  const ruinLands = [o.lands[nextId]!, ...wild.filter((l) => l.id !== nextId).sort((a, b) => dist(a, B) - dist(b, B))].filter((l) => o.share(l.x, l.z) < SKIFF_BAND).slice(0, 3);
+  const ruinFrom = [o.lands[nextId]!, ...wild.filter((l) => l.id !== nextId).sort((a, b) => dist(a, B) - dist(b, B))], ashore = ruinFrom.filter((l) => o.share(l.x, l.z) < SKIFF_BAND);
+  // (World 21, landing 11: with a town's isles among them the first three may have no room for one, and the next land takes it.)
+  const ruinLands = o.waters ? [...ashore, ...ruinFrom.filter((l) => !ashore.includes(l))] : ashore.slice(0, 3);
   let ruins = 0;
   for (const land of ruinLands) {
+    if (ruins === 3) break;
     // Near its shore (seen from the sea within 14) on the side facing home, apart from the beacon.
     const cands: { x: number; z: number; s: number }[] = [];
     for (let c = 0; c < size * size; c++) {

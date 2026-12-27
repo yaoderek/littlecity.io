@@ -1720,6 +1720,9 @@ export function startSea(host: SeaHost): Sea {
     const next = [...towns].sort((p, q) => off(p) - off(q)).slice(0, 1).map((t) => ({ id: `town:${t.id}`, x: t.x + 0.5, z: t.z + 0.5, sight: 110 }));
     return [...lit, ...home, ...next].map((l) => {
       const y = Math.max(groundAt(l.x, l.z), CLOUD_TOP);
+      // (World 21) A town with a lighthouse of its own is seen by its lamp.
+      const lamp = /^(hail|town):/.test(l.id) ? plan.towns?.find((t) => l.id.endsWith(`:${t.id}`))?.lamp : undefined;
+      if (lamp) return { id: l.id, x: lamp.x, z: lamp.z, foot: lamp.y - 1.4, head: lamp.y + 0.2, ...('sight' in l ? { sight: l.sight as number, top: true } : {}) };
       return { id: l.id, x: l.x, z: l.z, foot: y, head: y + 1.6, ...('sight' in l ? { sight: l.sight as number, top: true } : {}) };
     });
   };
