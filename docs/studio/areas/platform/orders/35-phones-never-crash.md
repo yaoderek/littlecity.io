@@ -255,6 +255,25 @@ The rest is scraps: in Chrome 719 MB were made in the first 1.5 s, against some 
 The same places go with the same bones (compared with the old way, four sizes of tree). What rules the peak now is a second climb some 5 to 8 s after
 she takes the helm.
 
+Then what comes in during that climb, 3 runs each by turns, a 12 s stay at the helm:
+
+| | the page's highest | 12 s after she takes the helm |
+|---|---|---|
+| as it was | 1111 (1094 to 1153) | 1002 (941 to 1028) |
+| the island not made ready for the land tools at sea | 1120 (1078 to 1154) | 948 (941 to 963) |
+| nothing past 300 columns made at sea | 1067 (1055 to 1069) | 924 (919 to 932) |
+| both: the most to win, but the wonders far off are gone | 986 (912 to 1038) | 910 (888 to 916) |
+
+Kept: both, but a wonder is still made at any distance, and all is when she flies high. 3 more runs each by turns:
+
+| | before | after |
+|---|---|---|
+| the page 12 s after she takes the helm | 1015 (989 to 1020) | 910 (899 to 935) |
+| the page's highest | 1111 (1103 to 1171) | 1074 (1013 to 1145): the runs overlap, not claimed |
+
+Pictures in Chrome at a phone's size, eight ways round from the harbour and four from each of two places out at sea: the same.
+Measured with a trial switch; the version kept was built for the sea pictures, not measured again, and the rule for flying high came after it.
+
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
 the time. Nothing lost at a desktop: same picture there, same Free digest.

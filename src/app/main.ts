@@ -1186,10 +1186,11 @@ if (lightsBoot && mineNow) {
     lazyShapes: true,
     worker: () => helper?.districts ?? null,
     soon: () => view.expecting?.() ?? null,
-    // (From her town nothing past HOME_SEES is to be seen: it is made once she is out at sea or has the chart before her,
-    // and at sea still one after another past that, the nearest first.)
+    // (From her town nothing past HOME_SEES is to be seen: it is made once she has the chart before her, a wonder once she
+    // is out at sea, and the rest there as she comes that near or flies high; one after another, the nearest first.)
     ...(turns ? {
-      farthest: () => (view.getEyeCamera() || view.tiled?.() || view.expecting?.() ? Infinity : HOME_SEES),
+      farthest: (large: boolean) => ((view.getEyeCamera() && (large || eyeLift() > 0)) || view.tiled?.() || view.expecting?.() ? Infinity : HOME_SEES),
+      warm: () => !view.getEyeCamera(),
       turn: (large: boolean, far: number) => !!view.tiled?.() || !!view.expecting?.() || (far <= HOME_SEES && far > 0 && !!view.getEyeCamera()) || (loaderGoneAt > 0 && turns.take(performance.now(), large)),
     } : {}),
     ...(phoneEmpire ? { shapeNear: PHONE_NEAR } : {}),
