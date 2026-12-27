@@ -169,6 +169,6 @@ Waits, with nothing asked of her but to wait:
 
 An untouched town rests after about two minutes and earns a quarter: 97 fell to 24 a minute while the chart was open.
 
-Proposal, not built (how it is played): the Red Sails pair leaves her home water alone till she has sunk something smaller or has a frigate. It is the first enemy she meets once she has a yard: two brigs, 31 hits each, faster than her first boat and her cog. In world 12 it sank four of her ships (one while she stood in her town, eight seconds after they reached it), 600 gold and 25 Blocks each. The script fights badly; a person may do better.
+Proposal, not built (how it is played): the Red Sails pair leaves her home water alone till she has sunk something smaller or has a frigate. It is the first enemy she meets once she has a yard: two brigs, 31 hits each, faster than her first boat and her cog. In world 12 it sank four of her ships (her first boat and three cogs; one cog lay off Saltash while she stood in her town, and was gone about ten seconds after they reached it; the last had the wreckers' sloop on it too). A cog is 600 gold and 25 Blocks. The script fights badly; a person may do better.
 
 For Sea 52 (told): the pin goes out 12 columns from the lighthouse, "Light it" comes within 6.
