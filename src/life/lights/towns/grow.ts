@@ -6,6 +6,7 @@
 import { planTown } from '@/townmaker';
 // (World 01.) The chart's wonders are handed over with the towns: whoever makes a world, makes it whole.
 import '@/life/lights/wonders/make';
+import '@/life/lights/lighthouses/places/make';
 import '@/life/lights/places/make';
 import { setNearMaker } from '@/world/big/near-places';
 import { setTownGrower } from '@/world/big/towns';
