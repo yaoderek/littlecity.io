@@ -50,3 +50,10 @@ Mended: 1, 2, 3, 5, 6, 7, 8, 9, 14, 15, and 10 in part (smoke blends now; by nig
 Pictures, old left, new right: `.context/look-09/` in the workspace. Again: `tools/scene-look.mjs`.
 Traps: the Empire's water is drawn by `surface.ts` under SEA_DEPTH, not by `shaders/sea.ts`. A picture taken right after a scene opens
 always has the same cloud's shadow by the fire.
+
+## Result, part 2
+
+Mended: 17, 18, 19, 20, 21, 22, the rest of 10, and 13 (powder smoke is one cloud with one line round it; seen by day only).
+16 and 12 are no longer to be seen: the water of great-lighthouse and hard-fight is discovered now. 11 is still open.
+Tools: `lyingSoft` (parts/lights/art.ts) lays a flat wash with a soft rim; `wakeRing` for the Empire is in life/lights/sea/wake.show.ts.
+Traps: `tools/check.sh` with no folder named fails every test part. `tools/turn.sh` gives up after 30 minutes.
