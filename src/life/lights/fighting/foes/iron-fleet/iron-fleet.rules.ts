@@ -80,6 +80,8 @@ export const FLEET = {
    * let her go and hold their fire, unless she struck one in the last `stung` seconds.
    */
   lighter: 0.5,
+  /** (Fighting 46) How much longer the walls' ships take to lay and load than their kind: the city's guns fire at her too. */
+  slower: 1.5,
   follow: 84,
   stung: 8,
   /** (Fighting 46) The walls' ships' pace on their way to her once the city has called them, of their own. */
@@ -207,6 +209,8 @@ export function hullOfIron(kind: IronKind): { long: number; beam: number; mid: n
   return { long: bow - stern, beam: (2 * rig.halfBeam + 0.06) * k.scale, mid: (bow + stern) / 2 };
 }
 
+const slowed = (a: Required<FoeArms>): Required<FoeArms> => ({ ...a, wait: a.wait * FLEET.slower, reload: a.reload * FLEET.slower });
+const WALL_ARMS: Record<IronKind, Required<FoeArms>> = { ironclad: slowed(FLEET.kinds.ironclad.arms), turret: slowed(FLEET.kinds.turret.arms) };
 /** (Fighting 46) A ship's hits: the walls' are lighter built, for they come two and two. */
 const hitsOf = (kind: IronKind, squadron: string): number => Math.round(FLEET.kinds[kind].hits * (squadron === PAIRED ? FLEET.lighter : 1));
 
@@ -440,7 +444,7 @@ export default defineRules<IronBag, IronFleet>({
         hits: ofHits(sh),
         taken: sh.taken,
         afloat: true,
-        ...((sh.squadron === PAIRED ? p?.fight && bears(sh) : !p || p.fight || !outside(sh.squadron) || !staysOut(ctx, sh.x, sh.z)) ? { armed: k.arms } : {}),
+        ...((sh.squadron === PAIRED ? p?.fight && bears(sh) : !p || p.fight || !outside(sh.squadron) || !staysOut(ctx, sh.x, sh.z)) ? { armed: sh.squadron === PAIRED ? WALL_ARMS[sh.kind] : k.arms } : {}),
         moves: 'drift',
         home: p?.water ?? null,
         muzzle: SEA_Y + 0.6 * k.scale,
