@@ -446,6 +446,17 @@ describe('the boat', () => {
     expect(turned).toBeLessThan(1e-6);
   });
 
+  test('a shoal nearer than the dead beacon does not keep her from lighting it', () => {
+    const w = worldOf(7), end = w.plan.seaway[w.plan.seaway.length - 1]!, fire = w.plan.landing.fire;
+    const shoal = { ...w.plan.finds.find((f) => f.id === 'beacon')!, id: 'shoal', kind: 'shoal', x: end.x, z: end.z } as (typeof w.plan.finds)[number];
+    const field = maskOf(w.plan.size, [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }], new Uint8Array(w.plan.size ** 2));
+    const v = createVoyage({ plan: { ...w.plan, finds: [...w.plan.finds, shoal] }, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules: fakeRules() });
+    sailTheWay(v, w);
+    expect(v.reached?.id).toBe('beacon');
+    expect(v.relight()).toBeNull();
+    expect(v.reached?.id).toBe('shoal');
+  });
+
   test.each(SEEDS)('seed %i: lying off the dead beacon E lights it at once, free; and home', (seed) => {
     const { v, w, rules } = boatIn(seed);
     sailTheWay(v, w);

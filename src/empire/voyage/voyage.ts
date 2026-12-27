@@ -794,7 +794,12 @@ export function createVoyage(host: VoyageHost): Voyage {
     }
     return best;
   };
-
+  /**
+   * (Home 41) The dark lighthouse in reach comes before whatever else is: a fishing shoal off Firstlight's foot lay nearer
+   * from the side the way leads in, and the light could not be lit from there.
+   */
+  const reachedFirst = (): Find | null =>
+    reachedNow((f) => f.kind === 'beacon' && !rules.finds().relit.includes(f.id)) ?? reachedNow();
 
   /** (Sea 37) Sailing in to moor: her way in, and which of the helm's keys have been let go since it began. */
   let sailIn: { way: SailIn; how: Mooring['how']; steer: number; throttle: number; /** Seconds more alongside, her ropes going over; null: on her way. */ ropes: number | null } | null = null;
@@ -1166,7 +1171,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       return sh && sh.state !== 'building' ? null : 'no-ship';
     },
     get reached() {
-      return rules.boat.repaired ? reachedNow() : null;
+      return rules.boat.repaired ? reachedFirst() : null;
     },
     get launching() {
       return launching !== null;
@@ -1285,12 +1290,12 @@ export function createVoyage(host: VoyageHost): Voyage {
       return rules.finds().relit.includes(id);
     },
     offersRelight() {
-      const f = reachedNow();
+      const f = reachedFirst();
       if (!f || f.kind !== 'beacon' || !rules.boat.repaired || launching !== null || rules.finds().relit.includes(f.id) || !field.seen(f.x, f.z)) return false;
       return !rules.relightBlock?.(f.id);
     },
     relight() {
-      const f = reachedNow();
+      const f = reachedFirst();
       if (!f || f.kind !== 'beacon') return 'far';
       if (rules.finds().relit.includes(f.id)) return 'done';
       const light = rules.relight(f.id);
