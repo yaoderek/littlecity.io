@@ -72,7 +72,7 @@ import { realmDone, realmStep } from './realm-todo';
 import { litLights, lightTodo, nextLight } from './next-light';
 import { advance, cardLine, firstThing, keptOf, missionStep, outOfSight, progressFrom, speaksOf, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import { phoneHint } from '../phone/hint';
-import { touchLook } from '../phone/look';
+import { THUMB, touchLook } from '../phone/look';
 import { createAway } from '../phone/away';
 import { shownInRow } from '../phone/tray-row';
 import { attr } from '@/life/page';
@@ -1586,6 +1586,17 @@ export function createGuide(o: {
         const t = (m.top - origin[1]) / dir[1];
         const x = origin[0] + dir[0] * t, z = origin[2] + dir[2] * t;
         if (t > 0 && t < bestT && x >= m.x && x < m.x + 1 && z >= m.z && z < m.z + 1) [bestT, best] = [t, m.cell];
+      }
+      // (Home 41) A thumb beside a square means that square: on a phone one is a dozen pixels high.
+      if (best === null && touchLook() && dir[1] < -1e-3) {
+        let near: number = THUMB;
+        for (const m of marks) {
+          if (m.piece !== item) continue;
+          const t = (m.top - origin[1]) / dir[1];
+          const [ax, ay] = o.worldToScreen([origin[0] + dir[0] * t, m.top, origin[2] + dir[2] * t]), [bx, by] = o.worldToScreen([m.x + 0.5, m.top, m.z + 0.5]);
+          const d = Math.hypot(ax - bx, ay - by);
+          if (t > 0 && d <= near) [near, best] = [d, m.cell];
+        }
       }
       return best;
     },

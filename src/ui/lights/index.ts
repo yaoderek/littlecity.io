@@ -69,6 +69,7 @@ import { createGuide, type Guide, type GuideSource } from './guide';
 import { createLogbook, type Logbook } from './logbook';
 import { momentOf } from '@/life/lights/sound/hooks';
 // Look 04: the town on a phone (./phone/phone.ts).
+import { THUMB } from './phone/look';
 import { createPhone, type Phone } from './phone/phone';
 // Slice 04b: the Almanac back, on the right above the Missions (./almanac.ts).
 import { createAlmanac, piecesOf, type Almanac } from './almanac';
@@ -228,7 +229,7 @@ export interface LightsUi {
    * (Home 17) A left-click with nothing in hand (or Auto) at canvas pixels (x, y): a tree she may fell there is chopped
    * down with the axe (its Block comes), and true is returned. False: the click goes on as before.
    */
-  chop?(x: number, y: number, pick: Picker): boolean;
+  chop?(x: number, y: number, pick: Picker, beside?: boolean): boolean;
   /**
    * (Sea 29) A right-click (or the eraser's click) on the town at canvas pixels (x, y): on a ship of hers it opens her
    * card, and true is returned, so nothing is erased. (Home 17: trees are chopped by a left-click now, not felled here.)
@@ -1338,8 +1339,8 @@ export function createLightsUi(o: {
     words: { turn: turnWord(), noRoom: noRoom() },
     keys: keysTag.show,
     hers: (b) => empire().hers?.(b) ?? false,
-    chop(x, y, pick) {
-      if (!felling || !axeOn() || !felling.chop(x, y, pick)) return false;
+    chop(x, y, pick, beside) {
+      if (!felling || !axeOn() || !felling.chop(x, y, pick, beside ? THUMB : 0)) return false;
       hush = { x, y };
       // The pointer's axe has gone to chop: the pointer is a plain pointer again (the press's end puts it back).
       return true;

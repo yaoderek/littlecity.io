@@ -1768,6 +1768,8 @@ export function createInterface(host: InterfaceHost): Interface {
         // Just looking: a click does nothing. (Home 40: on a phone it points at a building of hers, for the turn button.)
         const s = lightsUi && coarse() ? standingAt(x, y) : null;
         tapped = s && lightsUi?.turns?.(s.kind) ? s : null;
+        // (Home 41) A thumb beside a tree, on bare ground: that tree. After the bubbles, which it would else take the tap from.
+        if (lightsUi && coarse() && !s) lightsUi.chop?.(x, y, treePick, true);
         showStepper();
         return;
       }
