@@ -49,7 +49,7 @@ describe('the steps, said once (pure)', () => {
   });
 
   test('gold short: the mend says by how much', () => {
-    expect(at(boatSteps(facts({ gold: BOAT_REPAIR - 40 })), 'mend')).toEqual({ step: 'mend', done: false, gold: BOAT_REPAIR, stop: 'gold', short: 40 });
+    expect(at(boatSteps(facts({ gold: BOAT_REPAIR - 20 })), 'mend')).toEqual({ step: 'mend', done: false, gold: BOAT_REPAIR, stop: 'gold', short: 20 });
   });
 
   test('(Home 32) mended, no pier: she may cast off at once; her pier can wait', () => {

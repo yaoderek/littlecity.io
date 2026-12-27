@@ -2,6 +2,7 @@
 // drew its puffs, splashes and splinters for a close view of one gun; a fight of four ships and five longships is
 // watched from further out, where they shrank to specks. `ZoomedFx` plays them the same, each grown about where it
 // starts by `readScale()`: 1 at READ.zoom and nearer, more as the camera draws out, never past READ.most.
+import { LAID } from '../blast/stone';
 import type { MeshData } from '@/gen/mesh';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { appView } from '@/life/lights/view';
@@ -37,7 +38,7 @@ export class ZoomedFx extends Fx {
 
   override play(key: string, mesh: () => MeshData, life: number, pose: (t: number, m: number[]) => void, delay = 0): void {
     const k = this.k, c = this.at;
-    if (k === 1) return super.play(key, mesh, life, pose, delay);
+    if (k === 1 || key === LAID) return super.play(key, mesh, life, pose, delay);
     super.play(key, mesh, life, (t, m) => {
       pose(t, m);
       for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) m[i] = m[i]! * k;

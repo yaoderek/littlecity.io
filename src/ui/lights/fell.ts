@@ -94,8 +94,8 @@ export interface Felling {
   readonly busy: boolean;
   /** The pointer moved (null: it left, or felling is not on now): the tree under it wears the axe. */
   hover(x: number | null, y: number, pick: Picker | null): CellKey | null;
-  /** A left-click with nothing in hand: the tree under it is chopped. False: no tree of hers there. */
-  chop(x: number, y: number, pick: Picker | null): boolean;
+  /** A left-click with nothing in hand: the tree under it is chopped (`thumb`: or, on bare ground, the nearest within so many px). False: no tree of hers there. */
+  chop(x: number, y: number, pick: Picker | null, thumb?: number): boolean;
   /** Each frame: the axes follow their trees; `on` false (the map, a piece in hand): no tree is under the pointer. */
   frame(on: boolean): void;
   dispose(): void;
@@ -191,6 +191,17 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
     return best;
   };
 
+  /** (Home 41) On bare ground: the tree whose crown is nearest, within `thumb` px. */
+  const beside = (x: number, y: number, pick: Picker | null, thumb: number): Tree | null => {
+    if (empireOf(stage)?.homes === 0 || (pick?.(x, y)?.cell ?? null) !== null) return null;
+    let best: Tree | null = null, bd = thumb;
+    for (const q of candidates()) {
+      const d = drawn(q), far = Math.hypot(x - d.cx, y - d.cy);
+      if (d.h >= 3 && far <= bd) [bd, best] = [far, q];
+    }
+    return best;
+  };
+
   let over: Tree | null = null;
   let lastX = 0, lastY = 0;
   let picker: Picker | null = null;
@@ -241,8 +252,8 @@ export function createFelling(stage: LifeStage, worldToScreen: (p: Vec3) => read
       over = under(x, y, pick);
       return over?.cell ?? null;
     },
-    chop(x, y, pick) {
-      const q = under(x, y, pick);
+    chop(x, y, pick, thumb = 0) {
+      const q = under(x, y, pick) ?? (thumb > 0 ? beside(x, y, pick, thumb) : null);
       if (!q || !chopTree(stage, q.cell, viewAt(q.x, q.foot, q.z))) return false;
       // The pointer's own axe leaves the hand and goes to chop (the pointer is a plain one meanwhile): one axe.
       const from = cursorPivot(x, y);

@@ -9,9 +9,10 @@ import { BOAT_KINDS, ofBoats } from './boats';
 /**
  * Mending the settlers' boat: this much gold, no Blocks. (Home 36) 50: the guide falls silent at the orchard and no longer
  * asks for bread, a shop and a second stall, so the first stall alone earns it (about 0.35 a second): two and a half
- * minutes. It was 150, which those errands earned in one.
+ * minutes. It was 150, which those errands earned in one. (Home 41) 25: those minutes were three with nothing to do, before
+ * she has once been at sea.
  */
-export const BOAT_REPAIR = 50;
+export const BOAT_REPAIR = 25;
 
 /** Lit water: the sea within this many columns of the home pier, a lit lighthouse, a relit beacon or a sea light. Calm and bright. */
 export const LIT_WATER = 30;
@@ -47,7 +48,7 @@ export const DINGHY = { sight: 10, run: 2.0, cone: 45, home: 4 } as const;
 export const FAR_SIGHT = 90;
 
 
-/** What salvage pays, once (design 8): a wreck's chest (half the boat's repair again: a minute of the flagged town's gold, 1.28 g/s), the good timber's stand (a house's worth of blocks), a chart fragment's bottle (a little gold, half a minute's: its worth is the shape it shows). Kept by Platform 05. */
+/** What salvage pays, once (design 8): the good timber's stand (a house's worth of blocks), a chart fragment's bottle (a little gold, half a minute's: its worth is the shape it shows). Kept by Platform 05. */
 export const SALVAGE = PAY.finds;
 
 /** The good timber's stand: its trees within this many columns of the find (the woodcutter leaves them to salvage). */

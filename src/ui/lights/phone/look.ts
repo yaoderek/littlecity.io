@@ -9,3 +9,6 @@ export const TOUCH_LOOK = '(pointer: coarse), (max-width: 640px)';
 export function touchLook(): boolean {
   return holds(TOUCH_LOOK);
 }
+
+/** (Home 41) A thumb's miss: a tap within this many pixels of a small thing's middle (a marked square, a tree) is on it. */
+export const THUMB = 22;

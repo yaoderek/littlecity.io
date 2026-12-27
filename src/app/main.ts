@@ -763,6 +763,7 @@ function syncJobs(): void {
       }),
     busy: () => hud.hidden === true || jobs?.frame.active != null,
     held: () => ui?.lights?.pieceHeld?.() ?? false,
+    helmAsked: () => ['set-sail', 'fleet-helm'].includes(ui?.lights?.calls?.() ?? ''),
     told: () => ui?.lights?.calls?.() === 'fleet-helm' || (ui?.lights?.joining?.() ?? false),
     // (The visiting trader's cog parts the cloud too, from her first call: the Towns owner's drawing of her.)
     trader: () => {

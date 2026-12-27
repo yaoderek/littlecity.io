@@ -36,16 +36,21 @@ export interface Shot {
   craft: string;
   volley?: true;
   power?: number;
+  fired?: number;
+  lands?: number;
 }
 
 /** How far gone the circle of a ball `left` seconds from landing is, or null: not up yet (or landed). */
-export const goneOf = (left: number): number | null => (left > LANDING.shown || left <= 0 ? null : 1 - left / LANDING.shown);
+export const goneOf = (left: number, shown: number = LANDING.shown): number | null => (left > shown || left <= 0 ? null : 1 - left / shown);
+
+/** (Fighting 45) Seconds a ball's circle is up: a guarded place's slow ball at a small ship shows its circle nearly all its way. */
+const shownOf = (b: Shot): number => Math.max(LANDING.shown, (b.lands ?? 0) - (b.fired ?? 0) - 0.2);
 
 /** How big the circle of a ball is. */
 export const sizeOf = (b: Pick<Shot, 'volley' | 'power'>): number => (b.volley ? LANDING.volley : (b.power ?? 1) > 1 ? LANDING.heavy : LANDING.one);
 
 /** The circle of a duel's ball `left` seconds from landing, `helm` the key of her ship at the helm (null: none). */
 export function circleOf(b: Shot, left: number, helm: string | null): Circle | null {
-  const e = goneOf(left);
+  const e = goneOf(left, b.lands !== undefined && b.lands - (b.fired ?? 0) > 1.2 ? shownOf(b) : undefined);
   return e === null ? null : { x: b.x, z: b.z, r: sizeOf(b), e, strong: b.craft === helm ? LANDING.hers : LANDING.fleet };
 }

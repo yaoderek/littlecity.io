@@ -56,6 +56,8 @@ export function fishingTodos(first: { x: number; z: number } | null, caught: num
 export const HAUL = { fill: 2.6, /** (Sea 43) A smack's, crossing at full speed; and how much wider her nets reach. */ smack: 0.7, wide: 1.2, slow: 1.45, up: 1.6, pill: 2.8 } as const;
 /** Columns from her within which the first shoal she sees gives its Missions row. */
 const FIRST_SEEN = 32;
+/** (Home 41) Columns from a dark lighthouse within which the net she lacks is not spoken of. */
+const LIGHT_FIRST = 20;
 /** (Sea 31) Gulls wheeling over a full shoal (Life 01 had three). */
 const SPOT_GULLS = 2;
 const M = new Array<number>(16).fill(0);
@@ -337,7 +339,8 @@ export default defineSystem<State>({
     const sx = boat.x + Math.cos(yaw) * (beam / 2 + 0.75), sz = boat.z - Math.sin(yaw) * (beam / 2 + 0.75);
     if (inside && v.helm && !st.haul) {
       if (!net) {
-        if (!st.told.noNet) {
+        // (Home 41) Not while a dark lighthouse is at hand, nor under a new area's name: she came for that. Said after, if she is still in the shoal.
+        if (!st.told.noNet && !v.darkNear(LIGHT_FIRST) && !show?.discovering) {
           say(st, 'fishing.no-net', boat.x, boat.z);
           st.told.noNet = true;
         }

@@ -228,6 +228,14 @@
 
 /* Something is said in its place: gone at once. */
 .lc-job-hint.lc-sea-keys.lc-sea-keys-cut { transition: none; }
+/* (Platform 37) Clear of the buttons beside the small chart (./chart/world-map.css, ./treasure/treasure.css), which hid its first
+   words: narrower in the middle while that leaves it room, else between them and the button on the right. (No touch screen has it.) */
+@media (max-width: 1459px) {
+  .lc-job-hint.lc-sea-keys { max-width: calc(100% - 764px); }
+}
+@media (max-width: 1179px) {
+  .lc-job-hint.lc-sea-keys { left: 368px; right: 90px; translate: none; width: fit-content; max-width: none; margin-inline: auto; }
+}
 
 /* A kit crate's tag (order 04): its name and price over the crate on the pier, on a short stalk (`--lift`,
    at most 40 px with its lean: Sea 16i, tag-spots.ts), so no tag lies over another, a ship or a bubble. */
@@ -279,6 +287,8 @@
    crew loads, the ticks still to load are faint and the newest one loaded is warm and bold a moment; four ticks point
    in at a small centre ring. Loaded, the centre fills with the lamp's yellow and one warm ring swells out once. Past
    the reach it greys. */
+/* (Look 09) Under the words over a thing (../tag: -1), whose letters it lay across: "Moor", "Talk to Haverstock". */
+.lc-sea-aim, .lc-sea-cross { z-index: -2; }
 .lc-sea-aim .lc-sea-ring-under {
   stroke-width: 8;
   stroke: rgba(255, 246, 220, 0.8);

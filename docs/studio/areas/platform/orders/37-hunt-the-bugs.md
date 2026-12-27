@@ -82,8 +82,43 @@ Worst first. Round 1 went out as v174, round 2 as v177, landing 15 as v179. The 
 - The sea laid anew after an update (`tools/hunt-saves.mjs --relay`): the only blocks gone are the four cannons of a wonder already taken, as `relay.ts` has it.
 - Four minutes' standing in two scenes: after the first minute the heap grows by about 0.4 MB a minute in a town; in a fight by 4 MB in the second minute, then by under 1 MB a minute.
 
-### Not hunted yet
-A whole hour's running; the serpent's film after a blast, and a real kraken beaten by a missile (the waiting was shown with the kraken's film made due).
+### An hour in one page (`tools/hunt-hour.mjs`)
+An earning town in the built game: the town, the helm, the map and home, over and over for 60 minutes. 57 to 61 frames a second at every reading; the heap 194 MB after five minutes and 202 after sixty (192 to 216 between); textures 38, programs 46, listeners 427 to 433 throughout; nothing said by the console. The count of buffers was wrong in that run (some are deleted twice) and is mended in the tool, not read again.
 
+### A kraken and a serpent under her missile
+The missile takes a quarter of its health and always leaves one hit (`missile.rules.ts`), so it never finishes one. Finished by another hit during the blast, both on the page: won once, the film comes about a second after the blast has been looked at, plays, and ends at her helm; no error.
+**Mended:** the picture was not: the kraken's film was all white, in the middle of the blast's cloud, and the serpent's half hidden behind the missile's own smoke. As a film comes in the smoke goes, and a blast within 60 columns of her boat.
+**Mended:** at the helm in a window under some 1300 wide the long key line ran in under the M, B and H buttons and lost its first words. It keeps clear of them (measured at eight widths, 900 to 1920).
+
+### The far fights, played on the page (round 7, `tools/hunt-fight.mjs`)
+A script's hands on the real keys and mouse (W, A, S, D, the crosshair brought to the mark, click, T, E), its pictures and lines read by me. It circles at a gun's length, weaves, finishes one gun before the next and never turns back to mend.
+
+| Fight | Her ships | What came of it |
+|---|---|---|
+| Red Sails' fort | galleon, three cogs | won in 33 s, hardly touched; "The Red Fort conquered" |
+| Sea Wall | galleon, two cogs, no upgrades | lost after about 60 s, 3 of 7 guns down |
+| Sea Wall | frigate, galleon, frigate (Hull 3, Guns 3, Sails 1) | won three times of three, in 68 to 101 s, one frigate lost in two of them |
+| Star Fortress | galleon, two cogs, no upgrades | the galleon down in 25 s, 1 of 15 guns |
+| Star Fortress | frigate, galleon, frigate (3, 3, 1) | lost in about 130 s, 12 of 15 guns down |
+| Star Fortress | an ironclad and the same three | won in 103 s, none lost, the ironclad at 11 of 36 |
+| Iron City, from the outside | frigate, galleon, frigate, galleon (3, 3, 2) | the gate in 30 s, then lost at about 125 s; 7 of 21 guns and no ironclad down |
+| Iron City, from the outside | two ironclads, frigate, galleon | lost at about 90 s, 4 of 21 guns and one ironclad down |
+| Its ironclads alone (`iron-fleet`) | frigate, galleon, frigate, galleon (3, 3, 2) | lost in 57 s |
+| Iron City, its last stage | the first of these | won in 112 s, lit, about 44,000 gold and the iron plate |
+
+**Mended**
+1. **The Sea Wall and Babel could not be paid for.** All their gold (7,000 and 18,000) floats off as their guns fall. Four of the Sea Wall's seven lots lay where no frigate or galleon can come, four of Babel's six on dry land, and what was not taken in a minute sank, with the other guns still firing. Now each lies in open water off the walls, with a coin turning over it, and waits till she takes it. By the rules all 28 lots of the three wonders can be reached by a cog, a frigate, a galleon and an ironclad.
+2. **Nothing said what to do at the Sea Wall, the Star Fortress and Babel.** The Missions named other things all through the fight and after it. Now: "The Sea Wall: silence its guns (2 of 7)", then its gold, then "Light The Sea Wall".
+3. **Black rings hung in the sky by the guns** for a quarter of a minute: the soot of a ball on a wall, drawn bigger the farther she looks, and left there when the wall had fallen. It lies on its own block now and goes with it.
+4. **The Star Fortress broke its own wall**: every ball of a wonder's gun was a blast where it fell, and one that missed her under the wall cracked the stone for four columns round. By its own stone it is now a splash, or the hit on her. An ironclad lying silent under it for about 50 s: 251 of its 4,969 blocks cracked before, none now.
+5. **The Thorn is no bug:** a boat can lie 12 columns off it from the south, her gun reaches 19, its guns 22.5. `tools/arrive.mjs` wants a straight run in, which it has not. (By the rules' water; not played.)
+
+**Only told**
+- The Star Fortress stands where a pair of Red Sails brigs sails round, and Ember Watch and the Red Gate reach into the same water: in its first half minute she may be fought by all of them.
+- The Iron City's five ironclads, its wall, a storm and a Grey Court patrol all came inside two minutes. In the storm "Get out of the storm" goes on top of the siege's row and its words change every second or two as she turns.
+- "You need a fishing net" was said in the middle of two fights.
+
+### Not hunted yet
+A real phone; Derek's own save; Babel's fight, and the Iron City won from its start to its end over several visits. 
 ### The Free game, looked at only
 The black picture shows there too, the same on `main`: after a lost graphics context, whenever a piece in hand has its preview over the ground, all but the preview is black. With the pointer off the ground it is not. The mend is ours without its condition (`webglcontextrestored` in `src/render/index.ts`). Nothing changed there.

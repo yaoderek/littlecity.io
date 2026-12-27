@@ -14,6 +14,8 @@ export interface AwayShip {
 export interface Away {
   /** The ship that leads it: the mark points at her, and her helm is the one taken. */
   lead: FleetShip;
+  /** (Home 41) "The Gull is in a fight": the mark's own words. */
+  words: string;
   x: number;
   z: number;
   /** Her ships in it, the leading one first; one sunk in it stays, sunk. */

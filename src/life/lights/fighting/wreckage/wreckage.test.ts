@@ -34,6 +34,20 @@ describe('wreckage', () => {
     expect(after.blocks - before.blocks).toBe(PAY.gun.blocks);
   });
 
+  test("a wonder's gold lies in open water off its walls, and waits for her past a save (Platform 37)", () => {
+    const sea = gunSea({ more: [wreckage] }), mid = { x: HER.x + 60, z: HER.z };
+    // Its gun stands on the land's edge, a pond a few columns off inside the walls.
+    const wet = (x: number, z: number): boolean => Math.hypot(x + 0.5 - mid.x, z + 0.5 - mid.z) > 20 || Math.hypot(x + 0.5 - mid.x + 10, z + 0.5 - mid.z) < 6;
+    sea.e.setWater(wet);
+    sea.run(0.2);
+    const w = contentOf(sea.e, wreckage)!.leave(mid.x - 18, mid.z, 'gun', undefined, { gold: 1000, blocks: 1 }, mid);
+    for (let dz = -WRECK.room; dz <= WRECK.room; dz++) for (let dx = -WRECK.room; dx <= WRECK.room; dx++) expect(wet(Math.floor(w.x) + dx, Math.floor(w.z) + dz)).toBe(true);
+    expect(Math.hypot(w.x - mid.x, w.z - mid.z)).toBeGreaterThan(20);
+    sea.run(WRECK.floats + 1);
+    const again = gunSea({ more: [wreckage], saved: { content: { wreckage: (sea.e.snapshot() as { content: Record<string, unknown> }).content.wreckage } } });
+    expect(contentOf(again.e, wreckage)!.afloat).toMatchObject([{ gold: 1000, stays: true }]);
+  });
+
   test('left alone it goes under after a minute and pays nothing', () => {
     const sea = gunSea({ more: [wreckage] });
     sea.run(0.2);

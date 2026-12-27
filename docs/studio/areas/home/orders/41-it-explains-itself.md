@@ -137,3 +137,38 @@ Clear as they are on a phone: the arrow to the pale squares, the squares, "Tap t
 
 Proposal, not built: the boat's 50 gold is a wait of three minutes at 17 a minute, with 10 Blocks in hand and nothing asked; a second stall adds only 4 a minute. Either 25 gold for the first mend, or a mission in between that pays.
 For Sea: the pin's distance can lie half under the small map ("90 m" by its right edge, after Firstlight is lit).
+
+## The first boat at 25 gold, two other worlds, and on to the first fight, raid and further areas (2026-12-27)
+
+Played by script: world 23 at 390 by 844 with taps and world 7 with the mouse, each unbroken from the beach to Firstlight lit; world 12 on from its first light, about 20 minutes in kept pieces; `first-raid-tools`, `fight-from-town`.
+
+| World | At the helm | Firstlight lit |
+| --- | --- | --- |
+| 12, mouse | | 3 min 21 s |
+| 23, phone | 2 min 4 s | 3 min 48 s |
+| 7, mouse | 2 min 13 s | about 3 min |
+
+Mended, worst first:
+1. A wreck emptied on the first voyage ended the errand wherever another wreck lay nearer than the dark lighthouse: no pin, no line, out at sea (world 23). It goes on to the lighthouse.
+2. "Defend your harbor" clicked under attack opened the chart and hid the attack. It goes to the raiders as "See" does. A mission in her own town goes to its place, never to the chart.
+3. A mission's click says how it is done (the hint it had at the helm), on the chart too, where nothing was said.
+4. Her ship's fight out of the view was a bare red arrow for seconds, then "The Gull has sunk". The arrow says "The Gull is in a fight".
+5. Phone: three places where taps came to nothing (a marked square by the light's edge, a tree at a finger's tip, the hammer off the screen); a tap on the boat takes the helm when that is asked.
+6. A ship lost ticked "Frigate: 1,812 more gold" as done. The keys' tag shows no more over what lies behind an open card.
+7. "You need a fishing net" waits while a dark lighthouse is within 20 columns.
+
+Waits, with nothing asked of her but to wait:
+
+| Wait | Length | What fills it |
+| --- | --- | --- |
+| The boat's 25 gold | 63 to 91 s (was about 3 min) | the Almanac, trees |
+| A cog on the slip | 29 s | road, field, mill |
+| The frigate's 2,900 gold, from about 2,100 after the second light | about 8 min at 97 a minute; a lost cog adds 6 | fish market, counting house, traders, areas at 500 each |
+| The first raid | 33 to 58 min in (Platform 37's figures) | never announced, so nobody waits for it |
+| At sea, first light to the fourth area | none over 30 s | |
+
+An untouched town rests after about two minutes and earns a quarter: 97 fell to 24 a minute while the chart was open.
+
+Proposal, not built (how it is played): the Red Sails pair leaves her home water alone till she has sunk something smaller or has a frigate. It is the first enemy she meets once she has a yard: two brigs, 31 hits each, faster than her first boat and her cog. In world 12 it sank four of her ships (her first boat and three cogs; one cog lay off Saltash while she stood in her town, and was gone about ten seconds after they reached it; the last had the wreckers' sloop on it too). A cog is 600 gold and 25 Blocks. The script fights badly; a person may do better.
+
+For Sea 52 (told): the pin goes out 12 columns from the lighthouse, "Light it" comes within 6.

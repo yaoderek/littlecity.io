@@ -12,6 +12,7 @@ import { rand } from '@/core/rand';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { soonAt } from '@/life/lights/sound/hooks';
+import { filmLaid } from '@/life/lights/films/hold';
 import { splashAt, warmHits } from '@/life/lights/fighting/blast/hit';
 import { ashMesh, dustMesh, dustWallMesh, emberMesh, fireLobeMesh, firelightMesh, nukeCoreMesh, shockBandMesh, shockRingMesh, smokeMesh, sprayMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
@@ -297,9 +298,11 @@ export default defineSystem<State>({
       st.wind = [];
     }
     // The trail stays in the sky: each puff opens behind it, hangs, and thins away at the end.
+    // (Platform 37) A film has no place for it: hers by the serpent's head was half hidden behind it.
     let kept = 0;
+    const film = filmLaid();
     for (const p of st.trail) {
-      const age = st.clock - p.born, life = p.turn < TRAIL.near ? 5 : TRAIL.life, thins = p.turn < TRAIL.near ? 3 : 7;
+      const age = film ? Infinity : st.clock - p.born, life = p.turn < TRAIL.near ? 5 : TRAIL.life, thins = p.turn < TRAIL.near ? 3 : 7;
       if (age > life) {
         p.h.setMatrix(HIDDEN);
         st.spare[p.turn % 3]!.push(p.h);

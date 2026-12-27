@@ -3,6 +3,7 @@
 
 import { CELL_H, columnIndex, inColumnBounds, key, SEA_Y, SIZE_Y } from '@/core/grid';
 import { defineSystem, type LifeStage } from '@/life/api';
+import { filmLaid } from '@/life/lights/films/hold';
 import { inSolid } from '@/life/lights/fighting/blast/solid';
 import { fewer } from '@/life/quality';
 import { mischiefOf, type MischiefEvent } from '@/life/mischief/director';
@@ -11,6 +12,7 @@ import type { ShapePlan } from '@/resolve/plan';
 import { rgb } from '@/style/damage';
 import { rampColor } from '@/style/palette';
 import { unpackRuin } from '@/world/damage';
+import { seaOf } from '../../show';
 import { missileOn, PILOT } from '../pilot';
 import { BEAT, layBlast, planBlast, ROOM, type Ground, type Struck } from './shape';
 
@@ -23,6 +25,9 @@ interface State {
   frame: number;
   off: () => void;
 }
+
+/** (Platform 37) A film told this near a blast is told without it: the kraken's was all white, in the middle of its cloud. */
+const CLEAR = 60;
 
 const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -108,7 +113,8 @@ export default defineSystem<State>({
     if (st.frame === Infinity) return;
     // (The first frame of it is the hit itself, however long that frame was.)
     if (st.frame >= 0) st.t += st.t < BEAT.flash ? Math.min(dt, 1 / 30) : dt;
-    if (st.t > BEAT.mark) {
+    const boat = filmLaid() ? seaOf(ctx.stage)?.voyage.boat : null;
+    if (st.t > BEAT.mark || (boat && Math.hypot(boat.x - st.plan.s.x, boat.z - st.plan.s.z) < CLEAR)) {
       st.plan = null;
       setBlast(null);
       return;

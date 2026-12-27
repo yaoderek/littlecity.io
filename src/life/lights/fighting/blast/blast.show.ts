@@ -17,6 +17,7 @@ import { mischiefOf } from '@/life/mischief/director';
 import gun from '../../sea/acts/gun.rules';
 import wonderGuns from '../wonder-guns/wonder-guns.rules';
 import { FALL_Y, SHOT } from './arc';
+import { tellWorld } from './stone';
 
 /** A fall to blast: where, and at what height (world units; left out: its source's). */
 export interface BlockFall {
@@ -53,6 +54,7 @@ export default defineSystem<State>({
   id: 'lights.fighting.blast',
   order: 44,
   create: (ctx) => ({ stage: ctx.stage, seen: new WeakSet(), recent: [] }),
+  sync: (st, next) => tellWorld(st.stage, next.shape.world),
   update(st, dt) {
     for (const r of st.recent) r.age += dt;
     st.recent = st.recent.filter((r) => r.age < ONE.within);

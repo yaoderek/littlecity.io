@@ -4,6 +4,12 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+sea-wall | NEW: win the Sea Wall | Missions count its guns. All the gold can be reached now.
+star-fortress | NEW: the Star Fortress | The same. What you break stays broken for the next visit.
+first-raid-tools | NEW: find the raiders | Click "Defend your harbor" and it takes you to them.
+fight-from-town | NEW: your ship is in a fight | The red arrow says which one.
+warned | NEW: forts warn you first | Hold W to the Star Fortress in your first boat, then turn away when the shots start.
+warned-frigate | NEW: a frigate at the Sea Wall | Turn away, or stay and fight.
 harbour | NEW: home by night | Trees you can tell apart, and soft lighthouse beams. Wait for dark.
 upside-down | NEW: clearer sky by the wonders | No more grey slabs of cloud overhead.
 set-sail | NEW: a pin that knows the way | Take the helm and follow the pin: it leads round the land, not over it.
@@ -100,7 +106,6 @@ missile-fleet | NEW: fly the missile at a fleet | Eight warships ahead.
 fleet-lesson | NEW: learn to lead your fleet | Your new ship launches. Click "Add her to your fleet" after about 20 seconds, then "Learn to lead your fleet" in Missions. One small fight, under a minute.
 iron-high-guns | NEW: the Iron City's high guns can be hit | Move the mouse up and the crosshair climbs to them.
 incoming | NEW: enemy shots show where they land | Small red circles on the water. Dodge them.
-fight-from-town | NEW: a fight goes on without you | Leave the helm and your fleet keeps fighting.
 hard-fight | Your fleet against a Grey Court patrol | NEW: every gun reaches a quarter further.
 fleet-target | Target with T, switch ships with R | You lead three ships against two brigs. NEW: a red crosshair, no flag.
 command-passes | Your ship sinks, you get the next one | What happens when the ship you steer is lost.
@@ -138,7 +143,6 @@ krakens-arm-fight | NEW: the Kraken's Arm, in a fight | G sends two great arms t
 serpents-crest-fight | NEW: the Serpent's Crest, in a fight | G makes you dash behind a wave that throws enemies aside.
 gift-fist | NEW: the Bronze Fist | The whole ship cast in bronze. Ram something.
 # Raids on your town
-first-raid-tools | NEW: the first raid teaches lightning, the bomb and the Big One | You're given one of each. The hand shows you where to strike.
 bolt-on-ship | NEW: lightning on a raider ship | Tools, Lightning, then click a ship.
 raid-steals | NEW: raiders come for your gold | They land, take a quarter of it and run.
 raid-chase | NEW: chase the ship with your gold | Sink it and every coin comes back.

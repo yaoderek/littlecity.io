@@ -27,7 +27,7 @@ import { LIGHT_ID, lightDone } from './next-light';
 import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
 import start from './start.lines';
-import { nextShipText } from './next-ship';
+import { LADDER, nextShipText } from './next-ship';
 import type { Earner } from './earner-plan';
 import earnLines from './earn.lines';
 import { almanacSeen, broughtBack, claimed, docked, earnerUp, felled, homeAgain, roadAsked, sailed, twoHouses, waitsForGold } from './half-hour';
@@ -501,7 +501,8 @@ export function todoDone(f: Facts, id: string, o: { steps?: readonly Step[]; sto
   const light = lightDone(id, f.lit);
   if (light !== null) return light;
   // (Home 33) The next ship's line gone from the list: she is hers, and the one after is asked.
-  if (id.startsWith(NEXT_ID)) return f.next?.kind !== id.slice(NEXT_ID.length);
+  // (Home 41: only a ship further up the ladder. Her cog sunk, "Frigate: 1,812 more gold" was ticked as done.)
+  if (id.startsWith(NEXT_ID)) return f.next ? LADDER.indexOf(f.next.kind) > (LADDER as readonly string[]).indexOf(id.slice(NEXT_ID.length)) : f.ships > 0;
   if (id.startsWith(REALM_ID)) return f.realmDone?.has(id) === true;
   // (Neighbours 09) A town's stop gone from the list (she was hailed, or joined, and the next is asked): the rules' word.
   const town = townStepDone(id);

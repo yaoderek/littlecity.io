@@ -184,7 +184,7 @@ function drawShots(st: State, f: Fleet, signals: Signals, dt: number): boolean {
         const foe = foeNow(st, fall.foe);
         const at = foe ? hullSide(fall, foe) : fall;
         hitAt(st.fx, st.stage, at.x, SEA_Y + 0.6, at.z, { kill: !foe || foe.taken >= foe.hits, flesh: fleshAt(st.stage, fall.x, fall.z) });
-      } else if (fall.stop) stopAt(st.fx, fall.x, fall.z, fall.stop);
+      } else if (fall.stop) stopAt(st.fx, st.stage, fall.x, fall.z, fall.stop);
       else if (seaOf(st.stage)?.voyage.solid(fall.x, fall.z)) thudAt(st.fx, fall.x, SEA_Y + 0.3, fall.z);
       else bigSplashAt(st.fx, st.stage, fall.x, fall.z);
     });

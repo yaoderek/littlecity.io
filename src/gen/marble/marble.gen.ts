@@ -8,7 +8,7 @@
 // steps at the foot of its pillars (R-M01); a quay wall has bollards, rings
 // and stairs to the water (R-M05); a plinth is a pedestal (R-M06).
 
-import { above, below, CELL_H, columnIndex, DIR4, inColumnBounds, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
+import { above, below, CELL_H, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import { compose, rotationY, translation, type Mat4Like } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { defineGenerator, placeFeature } from '@/gen/api';
@@ -21,6 +21,7 @@ import { ownSockets } from '@/parts/monuments/kit';
 import { bollard, pedestal, pediment, quayStair } from '@/parts/monuments/marble-parts';
 import { arrowSlit, slitWindow, towerDoor } from '@/parts/monuments/openings';
 import { obelisk, victoryColumn } from '@/parts/structures/obelisk';
+import { cragMap } from '@/terrain/steep';
 import { drawPavilion, pavilionLayout, type Pavilion } from './pavilion';
 
 const FACE: readonly BoxFace[] = ['n', 'e', 's', 'w'];
@@ -137,6 +138,26 @@ export function pavilionOf(s: Structure, plan: ShapePlan): Pavilion {
   return pavilionLayout({ cells: s.cells.map((c) => [keyX(c), keyZ(c)]), ground: Math.max(...hs), low: Math.min(...hs), level: Math.min(...s.cells.map(keyY)) });
 }
 
+/**
+ * (Look 09) A fort's merlons are single blocks set on its wall's top, every other square: whole, each as big as the gap beside
+ * it, they made a chessboard of the wall seen from above. Such a one (marble under it, none beside it, another cornerwise)
+ * is drawn as a merlon. The block itself is as it was: only its drawing, and only in an Empire.
+ */
+function isMerlon(s: Structure, plan: ShapePlan): boolean {
+  if (!cragMap() || s.cells.length !== 1) return false;
+  const c = s.cells[0]!, x = keyX(c), y = keyY(c), z = keyZ(c), up = above(c);
+  if (y === 0 || plan.kinds.get(below(c)) !== 'marble' || (up !== NO_CELL && plan.kinds.has(up))) return false;
+  if ([0, 1, 2, 3].some((d) => plan.kinds.get(neighbor(c, d as Dir4)) === 'marble')) return false;
+  return [[-1, -1], [1, -1], [-1, 1], [1, 1]].some(([dx, dz]) => inColumnBounds(x + dx!, z + dz!) && plan.kinds.get(key(x + dx!, y, z + dz!)) === 'marble');
+}
+/** It: in from the wall's edge, lower than a storey, under a cap. */
+function merlon(b: MeshBuilder, stone: string): void {
+  const body = 0.35, cap = 0.39, high = 0.56 * CELL_H, top = 0.66 * CELL_H;
+  b.setColor(stone).setPattern(PATTERN.marble).setInk('mass');
+  b.box([-body, 0, -body], [body, high, body], { skip: ['top', 'bottom'] });
+  b.with({ pattern: PATTERN.none, ink: 'cornice' }, () => b.box([-cap, high, -cap], [cap, top, cap]));
+}
+
 export default defineGenerator({
   kind: 'marble',
   build(s, plan, parts) {
@@ -146,6 +167,12 @@ export default defineGenerator({
     const role = plan.roles.get(s.id)?.role;
     const paved = plan.tags.get(s.id)?.has('top:paved') ?? false;
     const features = plan.featuresByStructure.get(s.id) ?? [];
+
+    if (isMerlon(s, plan)) {
+      const c = s.cells[0]!;
+      b.at(translation(keyX(c) + 0.5, keyY(c) * CELL_H, keyZ(c) + 0.5), () => merlon(b, stone));
+      return { mesh: b.build(), anchors };
+    }
 
     if (role === 'plinth' && s.cells.length === 1) {
       const c = s.cells[0]!;

@@ -69,6 +69,7 @@ import { createGuide, type Guide, type GuideSource } from './guide';
 import { createLogbook, type Logbook } from './logbook';
 import { momentOf } from '@/life/lights/sound/hooks';
 // Look 04: the town on a phone (./phone/phone.ts).
+import { THUMB } from './phone/look';
 import { createPhone, type Phone } from './phone/phone';
 // Slice 04b: the Almanac back, on the right above the Missions (./almanac.ts).
 import { createAlmanac, piecesOf, type Almanac } from './almanac';
@@ -88,6 +89,9 @@ import { NEXT_ID } from './guide/todo';
 import { createCharterUi, type CharterUi } from './works/charter-ui';
 import { createGreatUi, type GreatUi } from './works/great-ui';
 import { createAttackAlert, type AttackAlert } from './works/attack-alert';
+import { landingOf } from '@/life/lights/empire';
+import { passLine } from '@/life/lights/tag/passing';
+import { todosOf } from '@/life/lights/todo';
 import { automendRow, createMendingUi, type MendingUi } from './works/mending-ui';
 import { safeRow, safetyNow, safeText } from './works/safe-row';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
@@ -228,7 +232,7 @@ export interface LightsUi {
    * (Home 17) A left-click with nothing in hand (or Auto) at canvas pixels (x, y): a tree she may fell there is chopped
    * down with the axe (its Block comes), and true is returned. False: the click goes on as before.
    */
-  chop?(x: number, y: number, pick: Picker): boolean;
+  chop?(x: number, y: number, pick: Picker, beside?: boolean): boolean;
   /**
    * (Sea 29) A right-click (or the eraser's click) on the town at canvas pixels (x, y): on a ship of hers it opens her
    * card, and true is returned, so nothing is erased. (Home 17: trees are chopped by a left-click now, not felled here.)
@@ -427,7 +431,7 @@ export function createLightsUi(o: {
     if (!a) return fightMark.frame(null, [], w, h, map);
     const [x, y] = view.worldToScreen([a.x, 1, a.z]);
     // (`top`: over her mastheads.)
-    fightMark.frame({ x, y, top: view.worldToScreen([a.x, 6.5, a.z])[1] }, a.ships, w, h, map);
+    fightMark.frame({ x, y, top: view.worldToScreen([a.x, 6.5, a.z])[1] }, a.ships, w, h, map, a.words);
   };
   const raidFrame = (map: boolean): void => {
     if (!raidMark || !view) return;
@@ -607,6 +611,8 @@ export function createLightsUi(o: {
     glide(keyX(y.at) + 0.5, keyZ(y.at) + 0.5, 2.8);
     return api.openYard?.(y.key) ?? false;
   };
+  /** (Home 41) Columns from her fire within which a mission's place is in her town. */
+  const AT_HOME = 34;
   /** (Sea 47) A mission that is somewhere, clicked: it is the one chosen, and the map opens there. */
   const toGoal = (id: string): boolean => {
     const boat = view && seaOf(view.stage)?.voyage?.boat;
@@ -615,6 +621,15 @@ export function createLightsUi(o: {
     const g = goalsOf(view.stage, boat).find((q) => isPicked(q.id));
     if (!g) return false;
     if (phone.on) phone.close();
+    // (Home 41) What to do there is said too, as at the helm (the chart, the Missions put away, said nothing).
+    const how = todosOf(view.stage).find((r) => r.id === g.id)?.hint;
+    if (how) passLine(view.stage, { key: 'mission-how', text: how, life: 6 });
+    // (Home 41) In her own town the view goes to the place itself, never to the map (under attack she looked at a chart of it).
+    const fire = landingOf(view.stage)?.fire;
+    if (fire && Math.hypot(g.x - fire.x, g.z - fire.z) < AT_HOME) {
+      if (!(g.id === 'town-attack' && attack?.see())) glide(g.x, g.z, 2.4);
+      return true;
+    }
     // (Home 41) Far enough back that her boat is on it too: a mark alone in the mist does not say where it is. (The map is
     // seen straight down: 48 columns from top to bottom at zoom 1.)
     const wide = innerWidth / Math.max(1, innerHeight), room = 1.5;
@@ -1336,10 +1351,13 @@ export function createLightsUi(o: {
     turning: (s) => turnEdits(s, { game: o.game, kept: (c) => api.kept!(c), harbour: (shape) => (view ? harboursideOf(view.stage, shape) : null) }),
     turns: turnsStanding,
     words: { turn: turnWord(), noRoom: noRoom() },
-    keys: keysTag.show,
+    keys(at, does) {
+      // (Home 41) Not over what stands behind an open card: "R turn, take back" lay under the shipyard's, about her yard.
+      keysTag.show(does?.back && keysTag.el.parentElement?.querySelector('.lc-lights-card:not([hidden])') ? null : at, does);
+    },
     hers: (b) => empire().hers?.(b) ?? false,
-    chop(x, y, pick) {
-      if (!felling || !axeOn() || !felling.chop(x, y, pick)) return false;
+    chop(x, y, pick, beside) {
+      if (!felling || !axeOn() || !felling.chop(x, y, pick, beside ? THUMB : 0)) return false;
       hush = { x, y };
       // The pointer's axe has gone to chop: the pointer is a plain pointer again (the press's end puts it back).
       return true;
