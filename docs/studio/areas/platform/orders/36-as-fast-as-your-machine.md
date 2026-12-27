@@ -37,3 +37,16 @@ Card, ms a frame, 2560x1440, the least of three rounds beside seven other agents
 - On the card sharpness counts most, then the pencil marks (grass strokes, the pen's wobble, the paper). Clouds, cloud shadows, tile detail and the amount of life save nothing measurable there.
 - On a processor four times slower the levels hardly help: the page takes 26 to 32 ms a frame in a fight at every level. Part 2 needs something to give up there.
 - At one sample a pixel the ground's thin step beside a beach shows as faint dots; it did before, under the grass strokes.
+
+## Part 2, the result (2026-12-27)
+**Auto finds its level in play** (`src/render/auto.ts`, pure and tested; wired in `src/app/main.ts` beside the governor and the pacer, which still find the sharpness). Two halves: the card's (sharpness, pencil marks, clouds) follows the sharpness once it has stayed two seconds; the page's (people, small life, how far the full detail reaches, turns, memory kept) goes by the page's own work in a frame. So a slow processor keeps a sharp picture and a slow card keeps its people. The menu says the lower of the two.
+- First guess before anything is drawn: the card's name, cores, memory, phone or not, or what it found last time (`lc:graphics.found`, dropped when `TABLE` in auto.ts goes up).
+- Down after about two slow seconds, a level at a time; up after twelve quiet ones and only where the level above has room; a level up that had to be taken back waits a minute, then two, up to sixteen.
+- Marks, small life, rain and the near distance go over in seconds, not at once.
+- A phone: never Ultra by itself; a level down when Chrome says the heap is three quarters full, or when the last visit never ended (its browser closed the page). Safari does not tell its memory.
+
+Seen in a fight at 2560x1440 with the processor slowed four times: High to Medium to Low in five seconds, longest gap 33 ms meanwhile, the sharpness kept for eleven; back at full speed up again after eleven seconds.
+
+**The fight on Low at a quarter of the speed: 18 to 26 ms of page work a frame, not 16** (accepted). What stands still or is only read takes turns, far fleets think less often. What is left is a flat list (rules 1.1 ms, life 1.6, drawing 1.0 at full speed, nothing in it over .3); the one large saving is running the fight's rules every other frame, and ships beside her would stutter against the view.
+
+**The dots on the grass at Low:** where ground marked for the page met ground that shaded itself, single pixels were shaded wrong. They take their neighbour's colour now (`seamStep`, page-ground.ts).

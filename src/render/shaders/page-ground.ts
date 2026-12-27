@@ -464,16 +464,17 @@ void groundUnder(vec3 o, vec3 d, float y){
 }
 
 #ifdef PAGE_GROUND
-// (Platform 36) With no grass drawn over it, the ground's own thin step (a riser less than a pixel tall, at the back of a
-// beach) shows as a row of dots: such a pixel, open grass on both sides of it and of the same ink, is drawn as that grass.
-bool grassMark(ivec2 p){
-  float k = floor(texelFetch(tColor, p, 0).a * 255.0 + 0.5);
-  return k == ${PAGE_GRASS}.0 || k == ${PAGE_LAWN}.0;
-}
-bool thinStep(ivec2 p, ivec2 by){
-  if (!grassMark(p - by) || !grassMark(p + by)) return false;
-  vec2 own = texelFetch(tId, p, 0).zw;
-  return own == texelFetch(tId, p - by, 0).zw && own == texelFetch(tId, p + by, 0).zw;
+// (Platform 36) Where the ground marked for the page meets ground of the same piece that shaded itself, a pixel here and there
+// is shaded wrong (its neighbours in the card's block of four had left the shader: it knows no slope), a row of dots with no
+// grass drawn over it. Such a one, unlike the shaded one beyond it and marked on its other side, is drawn as that one.
+ivec2 seamStep(ivec2 p, ivec2 by, vec3 c, vec2 own){
+  vec4 a = texelFetch(tColor, p + by, 0), b = texelFetch(tColor, p - by, 0);
+  bool m = a.a > 0.0 && a.a < 3.5 / 255.0, n = b.a > 0.0 && b.a < 3.5 / 255.0;
+  if (m == n) return ivec2(0);
+  ivec2 to = m ? -by : by;
+  vec3 d = abs((m ? b.rgb : a.rgb) - c);
+  if (max(d.r, max(d.g, d.b)) < 0.03) return ivec2(0);
+  return own == texelFetch(tId, p + by, 0).zw && own == texelFetch(tId, p - by, 0).zw ? to : ivec2(0);
 }
 #endif
 
@@ -482,9 +483,12 @@ vec4 pageGround(vec2 uv, bool hidden){
 #ifdef PAGE_GROUND
   if (FINE <= 0.0) {
     ivec2 p = clamp(ivec2(floor(uv * vec2(size))), ivec2(1), size - 2);
-    if (texelFetch(tColor, p, 0).a <= 0.0) {
-      if (thinStep(p, ivec2(0, 1))) uv.y += 1.0 / float(size.y);
-      else if (thinStep(p, ivec2(1, 0))) uv.x += 1.0 / float(size.x);
+    vec4 c = texelFetch(tColor, p, 0);
+    if (c.a <= 0.0) {
+      vec2 own = texelFetch(tId, p, 0).zw;
+      ivec2 to = seamStep(p, ivec2(0, 1), c.rgb, own);
+      if (to == ivec2(0)) to = seamStep(p, ivec2(1, 0), c.rgb, own);
+      uv += vec2(to) / vec2(size);
     }
   }
 #endif
