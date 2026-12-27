@@ -4,7 +4,7 @@
 // (a coin and the price, in ink; in the refusal colour when the gold is short). A tap on the pill pays: the
 // rules' `feedFire()` answers the fire's new great light, which the shell gives to the light field (the clear
 // land eases outward, the mist drawing back) and the town builds the fire up a size. Short of gold, it is
-// refused plainly: the pill shakes, the count shakes, "Not enough gold". It closes on a tap
+// refused plainly: the pill shakes, the count shakes, and how much more it takes is said. It closes on a tap
 // anywhere else, after a few seconds left alone, or when it has been used.
 //
 //          ┌──────────┐
@@ -44,7 +44,7 @@ export function createFirePill(o: {
   /** The fire was built up: its new great light, for the shell to give to the light field. */
   fed(light: Light): void;
   /** Refused for want of gold: the count shakes and the words are said by the pointer. */
-  short(x: number, y: number): void;
+  short(x: number, y: number, price: number): void;
   track?(event: string, props: Record<string, string | number>): void;
   /**
    * (Home 06b5) The guide's note asks for the fire ("Tap the fire to build it up"): a tap on it builds it up at
@@ -115,7 +115,7 @@ export function createFirePill(o: {
         paint();
         shake();
         const r = pill.getBoundingClientRect();
-        o.short(r.left + r.width / 2, r.top);
+        o.short(r.left + r.width / 2, r.top, now.price);
         until = performance.now() + LINGER_MS;
         return;
       }

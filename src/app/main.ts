@@ -757,6 +757,10 @@ const shipMenu = {
     }
     dockUi?.toggle(aboard);
   },
+  close: (): void => {
+    dockUi?.close();
+    shipyardUi?.close();
+  },
 };
 /** Every Empire card closes (the interface's, the shipyard's, the dock's); true if one was open. */
 function closeCards(): boolean {

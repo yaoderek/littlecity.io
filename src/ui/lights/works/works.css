@@ -4,6 +4,9 @@
 .lc-pays-tag .lc-works-block { width: 15px; height: 15px; flex: none; }
 .lc-pays-tag > i { font-style: normal; font-weight: 600; opacity: 0.72; }
 .lc-pays-tag > i::before { content: '· '; }
+/* (Home 41) How much more gold, under what it makes: a line of its own. */
+.lc-pays-tag > em { flex-basis: 100%; font-style: normal; font-weight: 600; text-align: center; color: var(--lc-refuse); }
+.lc-pays-tip:has(> em), .lc-pays-tip:not(:has(> b)) { white-space: normal; border-radius: 14px; flex-wrap: wrap; justify-content: center; max-width: 300px; width: max-content; }
 .lc-pays-said { animation: lc-yard-tag-in 0.18s ease-out; }
 .lc-pays-tip { bottom: auto; z-index: 4; }
 

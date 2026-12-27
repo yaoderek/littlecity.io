@@ -15,3 +15,21 @@ You are a new player's eyes. Play the first hour from an empty game, and then an
 Mend by making the thing itself clear (its look, its place, its answer to the pointer) before adding a word. No new mechanic, price, tutorial, card or message series. Small finished mends, a commit each.
 Borders: phone layout is Platform 35's, the Graphics menu Platform 36's, areas and the map's areas Sea 49's, crashes and wrong behaviour Platform 37's, plain looks Look 09's. What you find for them, send to the director in your report.
 A mend that changes how something is played, not only how clear it is: do not build it, put it in the report as a proposal of two lines.
+
+## The list (2026-12-26, played by script: the first minutes from an empty game, `earning-town`, `map-fleet`; worst first)
+
+1. No Blocks left with a House in hand: the note says "Click a tree", and the click only answers "No blocks left", which also says to buy some before there is any gold.
+2. While a new ship waits to join the fleet, no building in town says its name or what it earns.
+3. The Buildings bar is pictures and prices: what does not earn (Dry dock, Sea fort, Cannon, Lighthouse) has no name anywhere but the browser's own slow label.
+4. "Not enough gold" never says how much, nor how long until she has it. A Dock refused for gold said "No blocks left".
+5. Esc does nothing on the town's map; on the same map at a helm it closes it.
+6. A click on the town leaves the ship menu and the shipyard's card open; every other card closes.
+7. With no Blocks the square is a red cage, with no word why until it is clicked.
+8. "Nothing in hand: just look around" comes up when she only opens another tab of the bar.
+9. Two refusals in a row lie over each other.
+10. The fire's price is a bare red "60": of what, for what?
+11. The Missions in town and at the helm name different lighthouses ("The Fallen Tower", "Wreckers' Rock").
+12. "Tap the bubble" on a computer, where everything else says click.
+13. The guide's hand covers the name of the Buildings tab.
+14. The second house empties her hand without a word: the next click on the ground does nothing.
+15. After Esc at the helm, out at sea: nothing says how to take the helm again until the pointer finds the ship.
