@@ -36,7 +36,7 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
 import { IRON_LOOK, rigOf } from '@/parts/actors/ships/rig';
 import { hullLeft, liesStill } from '../../duel/duel.rules';
-import { outOf, siegeOf, staysOut } from '../../siege/siege.rules';
+import { outOf, provoked, siegeOf, staysOut } from '../../siege/siege.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { aroundHer, helmsman, nearestTo } from '../helmsman';
 import { MUSTER, moreFor, strengthOf } from '../muster';
@@ -385,7 +385,7 @@ export default defineRules<IronBag, IronFleet>({
       if (!sh || sh.sunk) return;
       sh.taken++;
       if (sh.squadron === PAIRED && bag.squadrons[PAIRED]) bag.squadrons[PAIRED]!.stung = s.played;
-      if (outside(sh.squadron) && staysOut(ctx, sh.x, sh.z) && bag.squadrons[sh.squadron]) bag.squadrons[sh.squadron]!.fight = true;
+      if (outside(sh.squadron) && bag.squadrons[sh.squadron]?.fight === false && provoked(ctx, sh.squadron, sh.x, sh.z)) bag.squadrons[sh.squadron]!.fight = true;
       if (sh.taken >= ofHits(sh)) {
         sh.sunk = true;
         sh.taken = ofHits(sh);

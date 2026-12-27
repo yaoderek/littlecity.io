@@ -7,9 +7,10 @@
 //   its water      SIEGE_WATER.clear columns round its edge.
 //   squadrons      of others (the Grey Court's, the Red Sails', the Iron Fleet's own that are not the walls') that are not
 //                  fighting her already see nothing, hold their fire, and go home till it is over (`staysOut`, asked by
-//                  their own rules). One she strikes herself fights back.
+//                  their own rules). One she strikes STRAY times fights back.
 //   lone ships     (`LONE`: the wreckers' sloops, longships, harpooners …) are held at the foes' list: no gun, no chase,
-//                  unless they were at her as it began, or she strikes them.
+//                  unless they were at her as it began, or she strikes them so.
+//   others' guns   a small place's battery in its water holds its fire, unless she comes close to it or breaks a gun of it.
 //   storms         none gathers, and one over her when it begins blows itself out (../../sea/hostile/rough-sea).
 //
 // `told`: what is left standing as she leaves, for ./siege.show.ts.
@@ -19,9 +20,18 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { SLOTS } from '@/world/big/chart';
 import { fightOf } from '../wonder-fights/fights';
-import { gunsFound } from '../wonder-guns/wonder-guns.rules';
+import { gunsFound, isWonderGun, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
 
 export const SIEGE_WATER = { on: 34, off: 62, gone: 6, clear: 75 } as const;
+
+/**
+ * Hits of hers in one siege on a ship that keeps out of it before it (and its mates) answers: a ball that goes astray in a
+ * broadside at the walls rouses nobody. And within this of a ship of hers the guns of another place close by do fire.
+ */
+const STRAY = 5, BY = 16;
+
+/** The place a wonder's gun belongs to, by its id. */
+const placeOf = (id: string): string => id.slice('wgun-'.length).replace(/-\d+$/, '');
 
 /** Owners of foes that sail alone, the duel moving them: held here. */
 const LONE: ReadonlySet<string> = new Set(['sloop', 'longship', 'harpooners', 'hulk', 'warship', 'route-raid']);
@@ -43,6 +53,15 @@ export interface Sieges {
 }
 
 const byCtx = new WeakMap<Ctx, () => SiegeNow | null>();
+const strays = new WeakMap<SiegeNow, Map<string, number>>();
+/** She struck a ship of this company, which sails at (x, z) and keeps out of the siege: whether it has had enough of it. */
+export function provoked(ctx: Ctx, company: string, x: number, z: number): boolean {
+  const w = siegeOf(ctx);
+  if (!w || !staysOut(ctx, x, z)) return false;
+  const all = strays.get(w) ?? new Map<string, number>(), n = (all.get(company) ?? 0) + 1;
+  strays.set(w, all.set(company, n));
+  return n >= STRAY;
+}
 /** The siege she is in now, or null. */
 export const siegeOf = (ctx: Ctx): SiegeNow | null => byCtx.get(ctx)?.() ?? null;
 
@@ -66,14 +85,31 @@ export default defineRules<Record<string, never>, Sieges>({
     let now: SiegeNow | null = null, left: { place: string; at: number } | null = null, near = 0;
     /** Lone ships that were at her as it began, or that she has struck since. */
     let since = new Map<string, number>();
+    /** Other places' batteries close by that hold their fire, and their guns as it began. */
+    let quiet = new Set<string>();
+    const guns = new Map<string, number>();
+    let hushed = 0;
     byCtx.set(ctx, () => now);
     const inside = (f: FoeClaim): boolean => !!now && Math.hypot(f.x - now.x, f.z - now.z) <= now.r + SIEGE_WATER.clear;
     holdFoes(ctx, (owner, f) => {
-      if (!now || !LONE.has(owner) || !inside(f)) return false;
+      if (!now) return false;
+      if (isWonderGun(f.id)) return quiet.has(placeOf(f.id));
+      if (!LONE.has(owner) || !inside(f)) return false;
       const was = since.get(f.id);
-      return was === undefined || f.taken <= was;
+      return was !== -1 && f.taken < (was ?? 0) + STRAY;
     });
     const dark = (id: string): boolean => !ctx.lighthouseLit(`wonder-${id}`) && (gunsFound(ctx, id) > 0 || !!fightOf(ctx, id));
+    /** The batteries of other places in its water hold their fire, but one she comes close to or has broken a gun of. */
+    const hush = (ships: readonly { x: number; z: number }[]): void => {
+      hushed = s.played;
+      const up = new Map<string, WonderGun[]>();
+      for (const g of standingGuns(ctx)) if (now && !g.wonder.startsWith(now.place) && Math.hypot(g.x - now.x, g.z - now.z) <= now.r + SIEGE_WATER.clear) up.set(g.wonder, [...(up.get(g.wonder) ?? []), g]);
+      quiet = new Set();
+      for (const [id, list] of up) {
+        if (!guns.has(id)) guns.set(id, list.length);
+        if (list.length >= guns.get(id)! && !list.some((g) => ships.some((o) => Math.hypot(o.x - g.x, o.z - g.z) <= BY))) quiet.add(id);
+      }
+    };
     return {
       tick() {
         const ships = shipsSeen(ctx);
@@ -81,7 +117,10 @@ export default defineRules<Record<string, never>, Sieges>({
         if (now) {
           if (off(now) <= SIEGE_WATER.off) near = s.played;
           const lit = !dark(now.place);
-          if (!lit && s.played - near < SIEGE_WATER.gone) return false;
+          if (!lit && s.played - near < SIEGE_WATER.gone) {
+            if (s.played - hushed >= 0.25) hush(ships);
+            return false;
+          }
           if (!lit) left = { place: now.place, at: s.played };
           now = null;
           return false;
@@ -90,10 +129,12 @@ export default defineRules<Record<string, never>, Sieges>({
           const p = { x: sl.x, z: sl.z, r: sl.across / 2 };
           if (off(p) > SIEGE_WATER.on || !dark(sl.id)) continue;
           const at = foesOf(ctx).filter((f) => LONE.has(f.owner) && f.armed && ships.some((o) => Math.hypot(o.x - f.x, o.z - f.z) <= f.armed!.reach + 2));
-          // (-1: held never; else held till it has more hits than it had.)
+          // (-1: held never; else held till she has struck it STRAY times.)
           since = new Map(foesOf(ctx).filter((f) => LONE.has(f.owner)).map((f) => [f.id, at.includes(f) ? -1 : f.taken]));
           now = { place: sl.id, ...p, since: s.played };
           near = s.played;
+          guns.clear();
+          hush(ships);
           break;
         }
         return false;

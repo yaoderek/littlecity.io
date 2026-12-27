@@ -7,7 +7,8 @@ From the director, 2026-12-27, after Platform 37 played the far fights by script
 - **A siege** (`fighting/siege/siege.rules.ts`) begins when a ship of hers comes within 34 columns of the edge of a guarded wonder whose light is dark, and is over when the light is lit or she has been 62 columns off for 6 seconds. While it lasts:
   - the Grey Court's patrols, the Red Sails' pairs and the Iron Fleet's other squadron that are not fighting her already see nothing, hold their fire and sail home; lookouts cannot call them;
   - sloops, longships and harpooners that were not at her as it began lie still and hold their fire (`holdFoes` in `foes.ts`);
-  - one she strikes herself fights back;
+  - one she strikes five times fights back, its mates with it (a stray ball of a broadside rouses nobody);
+  - another place's guns that stand in the siege's water (Cinder Point's, by the Star Fortress) hold their fire, unless she comes within 16 columns of them or breaks one;
   - no storm gathers, one gathering goes, one over her blows itself out in 6 seconds.
 - **The ironclads** (`iron-fleet.rules.ts`, the walls' squadron): one pair out, the other at its berth under the east wall. The next pair puts out when none of the last is left in the line, or 70 seconds after the gate falls if she is still there (`SIEGE.steam`: the gate can fall in 15 seconds, and four at once was what sank her). Their hulls are 0.65 of their kind's. They follow her to 84 columns of the city's middle and then let her go and hold their fire, unless she has struck one in the last 8 seconds. No fifth ship comes against a strong fleet any more. One beaten home is mended by half at the most.
 - **The Missions**: a siege's own row stands before all others at the helm. Away from the Iron City its row tells the whole count (gate, ironclads, inner ring); leaving any great place, the count is said once.

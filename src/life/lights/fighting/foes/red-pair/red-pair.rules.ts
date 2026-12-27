@@ -46,7 +46,7 @@ import { craftUpKey, levelsOf, UPGRADE_TOP } from '@/empire/lights/sea/upgrades'
 import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
 import { RED_LOOK, rigOf } from '@/parts/actors/ships/rig';
 import { answerTowerCalls } from '../../towers/towers.rules';
-import { outOf, staysOut } from '../../siege/siege.rules';
+import { outOf, provoked, staysOut } from '../../siege/siege.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { helmsman } from '../helmsman';
 
@@ -410,7 +410,7 @@ export default defineRules<PairBag, RedPairs>({
       if (!b || b.sunk) return;
       b.taken++;
       // (Fighting 46) Struck while it keeps out of a siege, the pair answers.
-      if (staysOut(ctx, b.x, b.z) && bag.pairs[b.pair]) bag.pairs[b.pair]!.fight = true;
+      if (bag.pairs[b.pair]?.fight === false && provoked(ctx, b.pair, b.x, b.z)) bag.pairs[b.pair]!.fight = true;
       if (bag.mission === null) bag.mission = b.pair;
       if (b.taken >= BRIG.hits) {
         b.sunk = true;

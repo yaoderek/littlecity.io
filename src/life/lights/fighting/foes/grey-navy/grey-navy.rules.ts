@@ -52,7 +52,7 @@ import { hullLeft, liesStill } from '../../duel/duel.rules';
 import { aroundHer, helmsman, nearestTo } from '../helmsman';
 import { MUSTER, moreFor, strengthOf } from '../muster';
 import { answerTowerCalls } from '../../towers/towers.rules';
-import { outOf, staysOut } from '../../siege/siege.rules';
+import { outOf, provoked, staysOut } from '../../siege/siege.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 
 export type NavyKind = 'frigate' | 'line';
@@ -413,7 +413,7 @@ export default defineRules<NavyBag, Navy>({
       if (!sh || sh.sunk) return;
       sh.taken++;
       // (Fighting 46) Struck while it keeps out of a siege, its patrol answers.
-      if (staysOut(ctx, sh.x, sh.z) && bag.patrols[sh.patrol]) bag.patrols[sh.patrol]!.fight = true;
+      if (bag.patrols[sh.patrol]?.fight === false && provoked(ctx, sh.patrol, sh.x, sh.z)) bag.patrols[sh.patrol]!.fight = true;
       // (Her first blow on the Court is her mission too, if no patrol has seen her yet: a limping ship caught alone.)
       if (bag.mission === null) bag.mission = sh.patrol;
       if (sh.taken >= ofHits(sh)) {
